@@ -7,10 +7,10 @@ import { collectionParCle, variableDuCatalogue, variableRetireeDeLibrary, type C
 import { candidatDeLongueur, candidatDeLongueurParEtapes, classerLesCandidatsParEtapes, EGALITE_EN_PIXELS, type CandidatDeLongueur } from './candidatsDeLongueur.js';
 import { liaisonsDePeintureDUneLibraryAbsente, longueurDuLayer, verdictDeLaValeur } from './ancienneLibrary.js';
 import type { Constat, Correction } from './constat.js';
-import { axesDuReleve, axesDuReleveParEtapes, estLaFamilleCouleur, estUnePieceInterne, etatReconnu, memeValeurDAxe, rangDuSegmentDAxe, roleDuToken, segmentDAxe, segmentEcritPourLaValeur, tokenVautPourLeLayer, tokensDuComposant, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
+import { axesDuReleve, axesDuReleveParEtapes, candidatsLibresParEtapes, estLaFamilleCouleur, estUnePieceInterne, etatReconnu, memeValeurDAxe, rangDuSegmentDAxe, roleDuToken, segmentDAxe, segmentEcritPourLaValeur, tokenVautPourLeLayer, tokensDuComposant, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { rolesAdmisDuLayer } from './mapping.js';
-import type { NiveauWcag } from './accessibilite.js';
-import { gardeLeDessin } from './gardeDuDessin.js';
+import { combinaisonDuLayer, couleurDeLiaison, type NiveauWcag } from './accessibilite.js';
+import { gardeLeDessin, memeCouleur } from './gardeDuDessin.js';
 import { contexteEtabli, type ContexteDHote } from './contexteDHote.js';
 import type { CouleurDePieceJugee } from './couleursDesPieces.js';
 import { champSansEffet, epaisseurSeVoit, familleDeChampSansEffet, lecturesDesPeintures } from './liaisonsSansEffet.js';
@@ -187,6 +187,7 @@ function constatDerive(source: Constat, code: 'C22' | 'C24'): Constat {
  * relevé et du catalogue. Le relevé et le catalogue ne changent pas pendant l'appel.
  */
 interface IndexDeCorrection {
+  readonly libre: boolean;
   /** Le niveau d'accessibilité de l'analyse : une proposition de couleur ne descend jamais sous lui (`gardeLeDessin`). */
   readonly niveau: NiveauWcag;
   readonly layers: ReadonlyMap<string, readonly LayerLu[]>;
@@ -204,6 +205,7 @@ interface IndexDeCorrection {
 }
 
 function* indexerLeReleve(releve: ReleveDeComposant, catalogue: CatalogueDeReference, niveau: NiveauWcag): Generator<void, IndexDeCorrection> {
+  const libre = catalogue.architecture === 'libre';
   const layers = new Map<string, LayerLu[]>();
   const variants = new Map<string, { variant: VariantLu; rang: number }>();
   for (const [rang, variant] of variantsDuReleve(releve).entries()) {
@@ -226,7 +228,7 @@ function* indexerLeReleve(releve: ReleveDeComposant, catalogue: CatalogueDeRefer
   let axes: ReturnType<typeof axesDuReleve> | undefined;
   let lus: boolean | undefined;
   return {
-    niveau, layers, variants, variablesParNom, candidatsDeCouleur: new Map(),
+    libre, niveau, layers, variants, variablesParNom, candidatsDeCouleur: new Map(),
     cleDeCollection: (liaison) => {
       const variable = variableDuCatalogue(catalogue, liaison.variable.cle);
       return variable === 'absente' ? undefined : variable.collection;
@@ -237,7 +239,7 @@ function* indexerLeReleve(releve: ReleveDeComposant, catalogue: CatalogueDeRefer
       const tokens = yield* tokensDuComposantParEtapes(releve, catalogue);
       return tokens.filter(({ variable }) => !variableRetireeDeLibrary(catalogue.librariesActives, variable));
     },
-    tokensDeTailleLus: () => (lus ??= collectionDesComposantsLue(catalogue)),
+    tokensDeTailleLus: () => (lus ??= libre || collectionDesComposantsLue(catalogue)),
   };
 }
 
@@ -486,6 +488,11 @@ function collectionDesComposantsLue(catalogue: CatalogueDeReference): boolean {
  * (une liaison à reprendre, C80 et C86), un segment d'axe que le jeu ne porte pas en axe ne retire pas le token.
  */
 function* tokensDeTailleDuLayer(index: IndexDeCorrection, layer: LayerLu, variant: VariantLu | undefined, champ: string, axeAbsentAdmis = false): Generator<void, TokenDuComposant[]> {
+  const libre = index.libre;
+  if (libre) {
+    const tokens = yield* index.tokens();
+    return yield* candidatsLibresParEtapes(tokens, 'FLOAT', variant);
+  }
   const proprietes = proprietesDeComposantDuChamp(champ);
   if (proprietes.length === 0) return [];
   const tokens = yield* index.tokens();
@@ -521,6 +528,8 @@ function* tokensDeTailleDuLayer(index: IndexDeCorrection, layer: LayerLu, varian
  * ou à une ancienne library) : sans la valeur du token du composant, `tokenDeTailleDuComposant` ne propose rien.
  */
 export function clesDesTokensDeTailleAttendus(releve: ReleveDeComposant, catalogue: CatalogueDeReference): string[] {
+  const libre = catalogue.architecture === 'libre';
+  if (libre) return tokensDuComposant(releve, catalogue, { types: ['FLOAT'] }).map(({ variable }) => variable.cle);
   const champs = new Set(constatsDeValeursEnDur(releve).map((constat) => String(constat.faits.champ)));
   for (const variant of variantsDuReleve(releve)) for (const layer of variant.layers) for (const liaison of layer.liaisons) champs.add(liaison.champ);
   const proprietes = new Set([...champs].flatMap((champ) => proprietesDeComposantDuChamp(champ)));
@@ -607,6 +616,7 @@ export function clesDesTokensDeCouleurAttendus(releve: ReleveDeComposant, catalo
 }
 
 function* clesDesTokensDeCouleurParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, string[]> {
+  const libre = catalogue.architecture === 'libre';
   // Un sur-ensemble des C25 que l'analyse retient : les clés se chargent avant les verdicts de l'hôte, qui n'en retirent que.
   const constats = yield* constatsManquantsParEtapes(releve, [], undefined);
   // C86 sans remplaçant compare la valeur des candidats du composant à celle que le layer rend : ses liaisons de peinture ajoutent leurs cibles.
@@ -615,6 +625,16 @@ function* clesDesTokensDeCouleurParEtapes(releve: ReleveDeComposant, catalogue: 
   const variants = new Map(releve.variants.map((variant) => [variant.id, variant] as const));
   const layers = new Map(releve.variants.flatMap((variant) => variant.layers).map((layer) => [layer.id, layer] as const));
   const tokens = tokensDuComposant(releve, catalogue, { types: ['COLOR'] });
+  if (libre) {
+    const cles = new Set<string>();
+    const variantes = new Set(constats.flatMap((constat) => constat.variants));
+    for (const id of variantes) {
+      const variant = variants.get(id);
+      const candidats = yield* candidatsLibresParEtapes(tokens, 'COLOR', variant);
+      for (const { variable } of candidats) cles.add(variable.cle);
+    }
+    return [...cles];
+  }
   const axes = axesDuReleve(releve, catalogue);
   const cles = new Set<string>();
   const vus = new Set<string>();
@@ -660,6 +680,7 @@ function* candidatsDeCouleurDuLayer(index: IndexDeCorrection, variant: VariantLu
  * pas ne se départage pas. Un seul candidat qui garde le dessin (`gardeLeDessin`, D19) donne une correction, sinon une question sans réponse cochée (N-11, E-25).
  */
 function* corrigerLiaisonManquante(constat: Constat, releve: ReleveDeComposant, catalogue: CatalogueDeReference, index: IndexDeCorrection): Generator<void, Pick<Constat, 'correction' | 'question'> | undefined> {
+  const libre = catalogue.architecture === 'libre';
   const layer = layerDuConstat(constat, index);
   const variant = variantDuConstat(constat, index);
   const champ = chaine(constat.faits.champ);
@@ -668,9 +689,12 @@ function* corrigerLiaisonManquante(constat: Constat, releve: ReleveDeComposant, 
   const fin = typeof constat.faits.plageFin === 'number' ? constat.faits.plageFin : undefined;
   if (!layer || !variant || (champ !== 'fills' && champ !== 'strokes')) return undefined;
   const plage = debut !== undefined && fin !== undefined ? { debut, fin } : undefined;
-  const roles = rolesAdmisDuLayer(layer, champ, plage);
+  const roles = libre ? [] : rolesAdmisDuLayer(layer, champ, plage);
   if (!roles) return undefined;
-  const candidats = yield* candidatsDeCouleurDuLayer(index, variant, layer, roles);
+  const candidats = libre
+    ? yield* candidatsDeCouleurLibre(index, catalogue, variant, layer, champ, indice ?? 0, plage)
+    : yield* candidatsDeCouleurDuLayer(index, variant, layer, roles);
+  if (libre && candidats.length === 0) return undefined;
   if (candidats.length !== 1) {
     const choix: { cle: string; nom: string }[] = [];
     for (const candidat of candidats) {
@@ -680,15 +704,41 @@ function* corrigerLiaisonManquante(constat: Constat, releve: ReleveDeComposant, 
     return { question: { id: constat.id, candidats: choix } };
   }
   // D19 : un token qui change la couleur du calque est une question, jamais une correction.
-  if (gardeLeDessin(catalogue, { variant, layer, champ, ...(plage ? { plage } : { indice: indice ?? 0 }), candidat: candidats[0] }, index.niveau) !== 'garde') {
+  if (!libre && gardeLeDessin(catalogue, { variant, layer, champ, ...(plage ? { plage } : { indice: indice ?? 0 }), candidat: candidats[0] }, index.niveau) !== 'garde') {
     return { question: { id: constat.id, candidats: [{ cle: candidats[0].cle, nom: candidats[0].nom }] } };
   }
   return { correction: {
     id: constat.id, sorte: 'liaison',
     cible: { layer: layer.id, champ, ...(plage ? { plage } : { indice: indice ?? 0 }) },
     avant: null, apres: { cle: candidats[0].cle, nom: candidats[0].nom },
-    aRelire: { axes: variant.valeurs, regle: `Une peinture visible reçoit un token components dont le rôle est ${roles[0]}${roles.length > 1 ? ` ou ${roles.slice(1).join(', ')}` : ''}.`, avant: null },
+    aRelire: { axes: variant.valeurs, regle: libre ? 'Le token du composant porte la même couleur que la peinture, dans le mode du calque.' : `Une peinture visible reçoit un token components dont le rôle est ${roles[0]}${roles.length > 1 ? ` ou ${roles.slice(1).join(', ')}` : ''}.`, avant: null },
   } };
+}
+
+function* candidatsDeCouleurLibre(
+  index: IndexDeCorrection, catalogue: CatalogueDeReference, variant: VariantLu, layer: LayerLu,
+  champ: 'fills' | 'strokes', indice: number, plage?: { debut: number; fin: number },
+): Generator<void, VariableDuCatalogue[]> {
+  const peintures = plage ? layer.texte?.plages.find((p) => p.debut === plage.debut && p.fin === plage.fin)?.peintures : layer.peintures;
+  const peinture = peintures?.find((p) => p.champ === champ && p.indice === indice);
+  if (peinture?.type !== 'SOLID' || !peinture.couleur) return [];
+  const modes = new Map<string, string>();
+  for (const collection of catalogue.collections) {
+    const mode = collection.modeParDefaut ?? collection.modes[0]?.id;
+    if (mode !== undefined) modes.set(collection.cle, mode);
+  }
+  const vue = combinaisonDuLayer(variant, layer, { modes, etiquette: '' }, catalogue);
+  const tokens = yield* index.tokens();
+  const possibles = yield* candidatsLibresParEtapes(tokens, 'COLOR', variant);
+  const candidats: VariableDuCatalogue[] = [];
+  for (const { variable } of possibles) {
+    yield;
+    if (variable.etat !== 'presente') continue;
+    const couleur = couleurDeLiaison(catalogue, variant, vue, variable.cle);
+    if (couleur === 'mode-illisible') continue;
+    if (memeCouleur(couleur, peinture.couleur, peinture.opacite)) candidats.push(variable);
+  }
+  return candidats;
 }
 
 function* corrigerValeurEnDur(constat: Constat, releve: ReleveDeComposant, catalogue: CatalogueDeReference, index: IndexDeCorrection): Generator<void, Partial<Pick<Constat, 'correction' | 'question' | 'faits'>> | undefined> {
@@ -708,7 +758,8 @@ function* corrigerValeurEnDur(constat: Constat, releve: ReleveDeComposant, catal
 function* tokenDeTailleDuComposant(
   constat: Constat, catalogue: CatalogueDeReference, index: IndexDeCorrection, layer: LayerLu, champ: string, valeur: number, liaison: LiaisonLue | undefined,
 ): Generator<void, Partial<Pick<Constat, 'correction' | 'question' | 'faits'>> | undefined> {
-  if (proprietesDeComposantDuChamp(champ).length === 0) return undefined;
+  const libre = catalogue.architecture === 'libre';
+  if (!libre && proprietesDeComposantDuChamp(champ).length === 0) return undefined;
   // Un layer ne se lie qu'aux tokens de son composant : `layout` n'est jamais un candidat, même d'une valeur exacte.
   const possibles = yield* tokensDeTailleDuLayer(index, layer, variantDuConstat(constat, index), champ, liaison !== undefined);
   if (!index.tokensDeTailleLus()) return liaison ? undefined : { faits: { ...constat.faits, recherche: 'incomplete' } };
@@ -722,7 +773,7 @@ function* tokenDeTailleDuComposant(
     candidats.push(yield* candidatDeLongueurParEtapes(catalogue, variable));
   }
   const { exacts, proches } = yield* classerLesCandidatsParEtapes(candidats, valeur);
-  if (exacts.length === 0 && proches.length > 0 && !liaison) {
+  if (!libre && exacts.length === 0 && proches.length > 0 && !liaison) {
     // Un token proche change le rendu : le designer choisit, rien n'est proposé comme correction.
     return {
       faits: { ...constat.faits, proche: 1 },

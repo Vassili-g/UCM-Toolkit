@@ -1,0 +1,175 @@
+/** C25, C29, C24 et C81 cherchent les tokens sans grammaire dans les trois rangements libres. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { clesDesTokensDeCouleurAttendus, clesDesTokensDeTailleAttendus, proposerLesCorrections } from '../src/controles/corrections.js';
+import { candidatsDeModele, proposerLaPropagation } from '../src/controles/propagation.js';
+import { convientALaVariante, nomLibrePourLaVariante, tokensDuComposant, tokensDuComposantParEtapes } from '../src/controles/nommage.js';
+import { couleurLibre, FORMES_LIBRES, structureLibre } from './aides/structuresLibres.js';
+
+for (const forme of FORMES_LIBRES) {
+  const constat = (jeu: ReturnType<typeof structureLibre>, code = 'C25') => {
+    const trouve = proposerLesCorrections(jeu.releve, jeu.catalogue, []).find((c) => c.code === code && c.layers.includes(jeu.layer.id));
+    assert.ok(trouve, `${code} sur Fond`);
+    return trouve;
+  };
+  test(`${forme} C25 choisit le token du composant et du variant`, () => {
+    const jeu = structureLibre(forme);
+    jeu.couleur('cible');
+    jeu.couleur('repos', 'accent', 'repos', '445566');
+    const autre = jeu.couleur('autre');
+    autre.nom = 'autre/accent/survol/fond'; autre.collection = 'Autre';
+    const c = constat(jeu);
+    assert.equal(c.correction?.apres.cle, 'cible');
+    assert.equal(c.correction?.aRelire.regle, 'Le token du composant porte la même couleur que la peinture, dans le mode du calque.');
+    assert.equal(c.question, undefined);
+  });
+  test(`${forme} C25 pose une question pour deux couleurs exactes`, () => {
+    const jeu = structureLibre(forme);
+    jeu.couleur('fond'); jeu.couleur('bord', 'accent', 'survol', '112233', 'bord');
+    const c = constat(jeu);
+    assert.equal(c.correction, undefined);
+    assert.deepEqual(c.question?.candidats.map((c) => c.cle), ['fond', 'bord']);
+  });
+  test(`${forme} C25 ne propose rien pour un canal différent`, () => {
+    const jeu = structureLibre(forme);
+    jeu.couleur('fond'); jeu.layer.peintures[0].couleur = couleurLibre('112234');
+    const c = constat(jeu);
+    assert.equal(c.correction, undefined); assert.equal(c.question, undefined);
+  });
+  for (const [mode, peinture, attendue] of [[undefined, '112233', true], ['sombre', '112233', false], ['sombre', '000000', true]] as const) {
+    test(`${forme} C25 compare le mode ${mode ?? 'par défaut'} avec ${peinture}`, () => {
+      const jeu = structureLibre(forme);
+      const token = jeu.couleur('fond'); token.valeurs!.sombre = { valeur: couleurLibre('000000') };
+      if (mode) jeu.layer.modesExplicites = { [token.collection]: mode };
+      jeu.layer.peintures[0].couleur = couleurLibre(peinture);
+      const c = constat(jeu);
+      assert.equal(c.correction?.apres.cle, attendue ? 'fond' : undefined);
+      assert.equal(c.question, undefined);
+    });
+  }
+  test(`${forme} C25 charge les candidats non chargés du variant`, () => {
+    const jeu = structureLibre(forme);
+    const token = jeu.couleur('fond'); token.etat = 'non-chargee'; delete token.valeurs;
+    jeu.couleur('repos', 'accent', 'repos');
+    assert.deepEqual(clesDesTokensDeCouleurAttendus(jeu.releve, jeu.catalogue), ['fond']);
+  });
+  test(`${forme} C25 suit les alias et le mode du plus proche ancêtre`, () => {
+    const jeu = structureLibre(forme);
+    const token = jeu.couleur('fond');
+    token.valeurs = { clair: { alias: 'source' }, sombre: { alias: 'source' } };
+    const source = jeu.couleur('source', 'accent', 'repos');
+    source.valeurs!.sombre = { valeur: couleurLibre('000000') };
+    const parent = { ...jeu.variant.layers[0], id: 'parent', parent: jeu.variant.id, modesExplicites: { [token.collection]: 'sombre' } };
+    jeu.variant.layers.push(parent); jeu.layer.parent = parent.id;
+    jeu.layer.peintures[0].couleur = couleurLibre('000000');
+    assert.equal(constat(jeu).correction?.apres.cle, 'fond');
+  });
+  test(`${forme} C25 prend le défaut déclaré avant le premier mode`, () => {
+    const jeu = structureLibre(forme);
+    const token = jeu.couleur('fond'); token.valeurs!.sombre = { valeur: couleurLibre('000000') };
+    jeu.catalogue.collections.find((c) => c.cle === token.collection)!.modeParDefaut = 'sombre';
+    jeu.layer.peintures[0].couleur = couleurLibre('000000');
+    assert.equal(constat(jeu).correction?.apres.cle, 'fond');
+  });
+  test(`${forme} C25 arrondit les canaux et l'alpha effectif à huit bits`, () => {
+    const jeu = structureLibre(forme);
+    const token = jeu.couleur('fond');
+    token.valeurs = { clair: { valeur: { ...couleurLibre(), a: 0.2 } }, sombre: { valeur: { ...couleurLibre(), a: 0.2 } } };
+    jeu.layer.peintures[0].couleur!.r += 0.1 / 255;
+    jeu.layer.peintures[0].couleur!.a = 0.999; jeu.layer.peintures[0].opacite = 0.2;
+    assert.equal(constat(jeu).correction?.apres.cle, 'fond');
+  });
+  // L'opacité de la peinture multiplie le seul alpha de la peinture : 0,5 × 0,5 donne 0,25, que seul un token d'alpha 0,25 rend.
+  for (const [alpha, attendue] of [[0.25, true], [0.5, false], [1, false]] as const) {
+    test(`${forme} C25 compare l'alpha effectif ${alpha}`, () => {
+      const jeu = structureLibre(forme);
+      const token = jeu.couleur('fond');
+      token.valeurs = { clair: { valeur: { ...couleurLibre(), a: alpha } }, sombre: { valeur: { ...couleurLibre(), a: alpha } } };
+      jeu.layer.peintures[0].couleur!.a = 0.5; jeu.layer.peintures[0].opacite = 0.5;
+      const c = constat(jeu);
+      assert.equal(c.correction?.apres.cle, attendue ? 'fond' : undefined);
+      assert.equal(c.question, undefined);
+    });
+  }
+  for (const cas of ['exact', 'double', 'proche'] as const) {
+    test(`${forme} C29 traite le rayon ${cas}`, () => {
+      const jeu = structureLibre(forme);
+      jeu.layer.valeursEnDur = [{ champ: 'cornerRadius', valeur: 4 }];
+      jeu.taille('petite', cas === 'proche' ? 5 : 4);
+      jeu.taille('grande', 8, 'grande');
+      if (cas === 'double') jeu.taille('seconde', 4, 'petite', 'autre');
+      const c = constat(jeu, 'C29');
+      assert.equal(c.correction?.apres.cle, cas === 'exact' ? 'petite' : undefined);
+      assert.deepEqual(c.question?.candidats.map((c) => c.cle), cas === 'double' ? ['petite', 'seconde'] : undefined);
+      assert.deepEqual(clesDesTokensDeTailleAttendus(jeu.releve, jeu.catalogue), cas === 'double' ? ['petite', 'grande', 'seconde'] : ['petite', 'grande']);
+    });
+  }
+  test(`${forme} C24 et C81 propagent le ton du variant visé`, () => {
+    const jeu = structureLibre(forme);
+    const source = jeu.couleur('accent'); jeu.couleur('neutre', 'neutre');
+    jeu.layer.liaisons.push({ champ: 'fills', indice: 0, porteur: jeu.layer.id, variable: { id: 'accent', cle: source.cle, nom: source.nom, collection: source.collection, distante: false } });
+    const propositions = proposerLaPropagation(jeu.releve, jeu.catalogue, jeu.variant.id);
+    assert.equal(propositions[0]?.correction?.apres.cle, 'neutre');
+    assert.equal(candidatsDeModele(jeu.releve, jeu.catalogue)[0]?.liaisons, 1);
+  });
+  test(`${forme} sans architecture libre les noms restent hors UCM`, () => {
+    const jeu = structureLibre(forme);
+    jeu.couleur('fond'); jeu.taille('petite', 4); delete jeu.catalogue.architecture;
+    assert.deepEqual(tokensDuComposant(jeu.releve, jeu.catalogue), []);
+    assert.equal(constat(jeu).correction, undefined);
+  });
+  test(`${forme} les voies de lecture des tokens libres concordent`, () => {
+    const jeu = structureLibre(forme); jeu.couleur('fond');
+    const calcul = tokensDuComposantParEtapes(jeu.releve, jeu.catalogue);
+    let etape = calcul.next(); while (!etape.done) etape = calcul.next();
+    assert.equal(etape.value.length, 1);
+    assert.deepEqual(etape.value, tokensDuComposant(jeu.releve, jeu.catalogue));
+    assert.deepEqual(etape.value[0].lecture, []);
+  });
+}
+
+test('Un segment libre peut désigner les valeurs de deux propriétés', () => {
+  const jeu = structureLibre('B');
+  jeu.releve.proprietes.push({ nom: 'Aspect', type: 'VARIANT', valeurs: ['Accent', 'Uni'], defaut: 'Uni' });
+  jeu.couleur('fond');
+  const token = tokensDuComposant(jeu.releve, jeu.catalogue)[0];
+  assert.deepEqual(token.valeursLibres, [{ rang: 2, proprietes: ['Ton', 'Aspect'] }, { rang: 3, proprietes: ['État'] }]);
+  assert.ok(convientALaVariante(token, { valeurs: { Ton: 'Neutre', Aspect: 'Accent', État: 'Survol' } }));
+  assert.equal(convientALaVariante(token, { valeurs: { Ton: 'Neutre', Aspect: 'Uni', État: 'Survol' } }), false);
+  assert.equal(convientALaVariante(token, { valeurs: { Ton: 'Accent', État: 'Repos' } }), false);
+});
+
+test('Les valeurs absentes des options se lisent dans les variants et les noms se comparent par formeReconnue', () => {
+  const jeu = structureLibre('C');
+  jeu.releve.jeu.nom = 'Car te'; jeu.catalogue.collections[0].nom = 'car_te';
+  jeu.releve.proprietes.forEach((p) => { delete p.valeurs; });
+  jeu.variant.valeurs.Ton = 'Ac cent'; jeu.variant.valeurs.État = 'Sur vol';
+  const variable = jeu.couleur('fond'); variable.nom = 'AC_CENT/Sur-vol/Fill';
+  const token = tokensDuComposant(jeu.releve, jeu.catalogue)[0];
+  assert.ok(convientALaVariante(token, jeu.variant));
+  assert.equal(token.valeursLibres?.length, 2);
+});
+
+test('La propagation reprend la casse des tokens au même rang puis la valeur de la variante en repli', () => {
+  const jeu = structureLibre('B');
+  jeu.couleur('accent'); const neutre = jeu.couleur('neutre', 'NEUTRE');
+  const tokens = tokensDuComposant(jeu.releve, jeu.catalogue);
+  assert.equal(nomLibrePourLaVariante(tokens[0], jeu.releve.variants[1], tokens), neutre.nom);
+  assert.equal(nomLibrePourLaVariante(tokens[0], jeu.releve.variants[1], [tokens[0]]), 'carte/plein/Neutre/survol/bg');
+});
+
+test('Un token libre sans valeur de variant ne sert pas de modèle', () => {
+  const jeu = structureLibre('C'); const token = jeu.couleur('fond'); token.nom = 'Commun/Fill';
+  jeu.layer.liaisons.push({ champ: 'fills', indice: 0, porteur: jeu.layer.id, variable: { id: 'fond', cle: token.cle, nom: token.nom, collection: token.collection, distante: false } });
+  assert.deepEqual(proposerLaPropagation(jeu.releve, jeu.catalogue, jeu.variant.id), []);
+  assert.deepEqual(candidatsDeModele(jeu.releve, jeu.catalogue), []);
+});
+
+test('La recherche libre cède après 256 variables hors du composant', () => {
+  const jeu = structureLibre('B');
+  for (let rang = 0; rang < 512; rang++) { const variable = jeu.couleur(`autre${rang}`); variable.nom = `autre/${rang}`; }
+  const calcul = tokensDuComposantParEtapes(jeu.releve, jeu.catalogue);
+  let pauses = 0; let etape = calcul.next();
+  while (!etape.done) { pauses++; etape = calcul.next(); }
+  assert.equal(pauses, 2); assert.deepEqual(etape.value, []);
+});

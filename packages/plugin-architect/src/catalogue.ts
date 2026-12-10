@@ -75,7 +75,7 @@ export function catalogueDuFichier(releve: Pick<Releve, 'collections' | 'variabl
   const lues = new Set(releve.variables.map((v) => v.id));
   // Un membre que la lecture n'a pas rendu (refusé, ou d'une collection distante dont seules les cibles d'alias se lisent) marque la collection lue en partie.
   const brutes = releve.collections.map((c) => ({
-    cle: c.id, nom: c.nom, modes: c.modes.map((m) => ({ id: m.id, nom: m.nom })), etat: 'lue' as const,
+    cle: c.id, nom: c.nom, modes: c.modes.map((m) => ({ id: m.id, nom: m.nom })), ...(c.modeParDefaut ? { modeParDefaut: c.modeParDefaut } : {}), etat: 'lue' as const,
     ...(c.variables.some((id) => !lues.has(id)) ? { lectureEnPartie: true as const } : {}),
   }));
   const cles = new Map(releve.variables.map((v) => [v.id, v.cle ?? v.id] as const));
@@ -215,7 +215,10 @@ export async function chargerLesValeurs(
     };
   });
   const modes = await lireLesModes(port, identifiants, annulee);
-  const collections = catalogue.collections.map((c) => (modes.has(c.cle) && c.modes.length === 0 ? { ...c, modes: modes.get(c.cle)! } : c));
+  const collections = catalogue.collections.map((c) => {
+    const lus = modes.get(c.cle);
+    return lus && c.modes.length === 0 ? { ...c, modes: lus.modes, ...(lus.defaut ? { modeParDefaut: lus.defaut } : {}) } : c;
+  });
 
   // Les cibles hors du catalogue y entrent sous la collection qui les range, lue une fois, avec ses modes.
   const ajoutees = new Map<string, CatalogueDeReference['collections'][number]>();
@@ -228,8 +231,9 @@ export async function chargerLesValeurs(
       if (!lueDeFigma) continue;
       // Seule la cible d'un alias de cette collection est lue : ses autres variables manquent au catalogue.
       [collection] = collectionsDeReference([{
-        cle: lueDeFigma.key || lueDeFigma.id, nom: lueDeFigma.name, modes: lueDeFigma.modes.map((m) => ({ id: m.modeId, nom: m.name })), etat: 'lue', lectureEnPartie: true,
-      }], 'ucm');
+        cle: lueDeFigma.key || lueDeFigma.id, nom: lueDeFigma.name, modes: lueDeFigma.modes.map((m) => ({ id: m.modeId, nom: m.name })),
+        ...(lueDeFigma.defaultModeId ? { modeParDefaut: lueDeFigma.defaultModeId } : {}), etat: 'lue', lectureEnPartie: true,
+      }], catalogue.architecture ?? 'ucm');
       ajoutees.set(lue.collection, collection);
     }
     variables.push({
@@ -301,14 +305,14 @@ async function lireLesModes(
   port: Partial<Pick<PortDeLecture, 'getVariableCollectionByIdAsync'>>,
   identifiants: ReadonlyMap<string, string>,
   annulee: () => boolean,
-): Promise<Map<string, { id: string; nom: string }[]>> {
-  const rendus = new Map<string, { id: string; nom: string }[]>();
+): Promise<Map<string, { modes: { id: string; nom: string }[]; defaut?: string }>> {
+  const rendus = new Map<string, { modes: { id: string; nom: string }[]; defaut?: string }>();
   const lire = port.getVariableCollectionByIdAsync;
   if (!lire) return rendus;
   await executerAuPlus([...identifiants], async ([cle, id]) => {
     try {
       const collection = await lire.call(port, id);
-      if (collection) rendus.set(cle, collection.modes.map((m) => ({ id: m.modeId, nom: m.name })));
+      if (collection) rendus.set(cle, { modes: collection.modes.map((m) => ({ id: m.modeId, nom: m.name })), ...(collection.defaultModeId ? { defaut: collection.defaultModeId } : {}) });
     } catch {
       // Sans ses modes, la collection reste lue sans mode : le contraste le dit en limite.
     }

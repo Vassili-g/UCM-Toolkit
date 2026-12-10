@@ -9,7 +9,7 @@
 import { natureDuChamp } from '../referentiel/architecture.js';
 import type { CatalogueDeReference, VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
-import { axesDuReleve, constatDuComposant, estUnePieceInterne, segmentEcritPourLaValeur, tokensDuComposant, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
+import { axesDuReleve, constatDuComposant, estUnePieceInterne, nomLibrePourLaVariante, segmentEcritPourLaValeur, tokensDuComposant, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { champSansEffet, lecturesDesPeintures, liaisonARetirer } from './liaisonsSansEffet.js';
 import { identiteDuCalque, lectureManquee, liaisonsPropres, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
@@ -34,8 +34,9 @@ function layerHomologue(modele: VariantLu, layer: LayerLu, vise: VariantLu): Lay
 }
 
 /** Le nom du token que le variant visé lie : chaque segment d'axe prend l'écriture que les tokens du composant donnent à sa valeur. */
-function nomVise(nom: string, token: TokenDuComposant | undefined, axes: Partial<Record<AxeDuComposant, { nom: string }>>, vise: VariantLu, tokens: readonly TokenDuComposant[]): string {
+function nomVise(nom: string, token: TokenDuComposant | undefined, axes: Partial<Record<AxeDuComposant, { nom: string }>>, vise: VariantLu, tokens: readonly TokenDuComposant[], libre: boolean): string {
   if (!token) return nom;
+  if (libre) return nomLibrePourLaVariante(token, vise, tokens);
   const segments = [...token.segments];
   for (const [axe, propriete] of Object.entries(axes) as [AxeDuComposant, { nom: string }][]) {
     const rang = token.lecture.findIndex((segment) => segment.role === axe);
@@ -48,7 +49,8 @@ function nomVise(nom: string, token: TokenDuComposant | undefined, axes: Partial
 interface Proposition { layer: LayerLu; liaison: LiaisonLue; constat: Constat }
 
 function propositions(releve: ReleveDeComposant, catalogue: CatalogueDeReference, modele: VariantLu): Proposition[] {
-  const axes = axesDuReleve(releve, catalogue);
+  const libre = catalogue.architecture === 'libre';
+  const axes = libre ? {} : axesDuReleve(releve, catalogue);
   const tokens = tokensDuComposant(releve, catalogue);
   const trouvees: Proposition[] = [];
   for (const layer of modele.layers) {
@@ -57,7 +59,7 @@ function propositions(releve: ReleveDeComposant, catalogue: CatalogueDeReference
       const source = catalogue.variables.find(({ cle }) => cle === liaison.variable.cle);
       if (!source || source.etat !== 'presente') continue;
       const token = tokens.find((entree) => entree.variable.cle === source.cle);
-      if (!token || token.lecture.length === 0) continue;
+      if (!token || (libre ? !token.valeursLibres?.length : token.lecture.length === 0)) continue;
       for (const vise of releve.variants) {
         if (vise.id === modele.id) continue;
         const constat = constatDeLaPropagation(releve, catalogue, modele, layer, liaison, source, token, axes, vise);
@@ -174,7 +176,8 @@ function constatDeLaPropagation(
   if (peinture && !peintureDuLayer(homologue, liaison.champ, liaison.plage !== undefined, liaison.indice)) return undefined;
   // Une épaisseur ou un rayon qui ne se voit pas dans le variant visé (aucun contour visible) ne reçoit pas la liaison : C93 la retirerait.
   if (!estUnePieceInterne(releve) && champSansEffet(homologue, liaison.champ, lecturesDesPeintures(releve.lecture.manquees, homologue.id))) return undefined;
-  const nom = nomVise(source.nom, token, axes, vise, tokensDuComposant(releve, catalogue));
+  const libre = catalogue.architecture === 'libre';
+  const nom = nomVise(source.nom, token, axes, vise, tokensDuComposant(releve, catalogue), libre);
   const candidats = catalogue.variables.filter((variable) => variable.nom === nom && variable.collection === source.collection && variable.etat === 'presente');
   if (candidats.length !== 1) return question(candidats);
   const correction: Correction = {

@@ -21,6 +21,69 @@ export interface TokenDuComposant {
   variable: VariableDuCatalogue;
   segments: string[];
   lecture: readonly SegmentReconnu[];
+  valeursLibres?: readonly { rang: number; proprietes: readonly string[] }[];
+}
+
+/** Chaque segment de valeur libre doit correspondre à au moins une des propriétés qu'il désigne. */
+export function convientALaVariante(token: TokenDuComposant, variant: { readonly valeurs: Readonly<Record<string, string>> }): boolean {
+  return (token.valeursLibres ?? []).every(({ rang, proprietes }) => proprietes.some((nom) => {
+    const valeur = variant.valeurs[nom];
+    return valeur !== undefined && formeReconnue(valeur) === formeReconnue(token.segments[rang]);
+  }));
+}
+
+/** Les tokens libres du type demandé qui conviennent à la variante, sans lecture UCM ni filtre sur les autres segments. */
+export function* candidatsLibresParEtapes(tokens: readonly TokenDuComposant[], type: VariableDuCatalogue['type'], variant: { readonly valeurs: Readonly<Record<string, string>> } | undefined): Generator<void, TokenDuComposant[]> {
+  const retenus: TokenDuComposant[] = [];
+  let parcourus = 0;
+  for (const token of tokens) {
+    if (++parcourus % 256 === 0) yield;
+    if (token.valeursLibres && token.variable.type === type && variant && convientALaVariante(token, variant)) retenus.push(token);
+  }
+  return retenus;
+}
+
+/** Remplace les valeurs libres par celles de la variante visée, avec l'écriture d'un token du composant au même rang quand elle existe. */
+export function nomLibrePourLaVariante(token: TokenDuComposant, variant: { readonly valeurs: Readonly<Record<string, string>> }, tokens: readonly TokenDuComposant[]): string {
+  const segments = [...token.segments];
+  for (const { rang, proprietes } of token.valeursLibres ?? []) {
+    const valeur = proprietes.map((nom) => variant.valeurs[nom]).find((valeur) => valeur !== undefined);
+    if (valeur === undefined) continue;
+    const ecriture = tokens.find((autre) => autre.valeursLibres && autre.segments[rang] !== undefined && formeReconnue(autre.segments[rang]) === formeReconnue(valeur));
+    segments[rang] = ecriture?.segments[rang] ?? valeur;
+  }
+  return segments.join('/');
+}
+
+function* tokensLibresParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference, nomDuJeu: string, types?: readonly VariableDuCatalogue['type'][]): Generator<void, TokenDuComposant[]> {
+  const jeu = formeReconnue(nomDuJeu);
+  const valeurs = new Map<string, Set<string>>();
+  for (const propriete of releve.proprietes) {
+    if (propriete.type !== 'VARIANT') continue;
+    const options = [...(propriete.valeurs ?? []), ...releve.variants.flatMap((variant) => variant.valeurs[propriete.nom] === undefined ? [] : [variant.valeurs[propriete.nom]])];
+    for (const valeur of options) {
+      const forme = formeReconnue(valeur);
+      const proprietes = valeurs.get(forme) ?? new Set<string>();
+      proprietes.add(propriete.nom);
+      valeurs.set(forme, proprietes);
+    }
+  }
+  const tokens: TokenDuComposant[] = [];
+  let parcourues = 0;
+  for (const variable of catalogue.variables) {
+    if (++parcourues % 256 === 0) yield;
+    if (types && !types.includes(variable.type)) continue;
+    const segments = variable.nom.split('/');
+    if (!segments.some((segment) => formeReconnue(segment) === jeu) && formeReconnue(collectionParCle(catalogue, variable.collection)?.nom ?? '') !== jeu) continue;
+    const valeursLibres = segments.flatMap((segment, rang) => {
+      const forme = formeReconnue(segment);
+      const proprietes = forme !== jeu ? valeurs.get(forme) : undefined;
+      return proprietes ? [{ rang, proprietes: [...proprietes] }] : [];
+    });
+    tokens.push({ variable, segments, lecture: [], valeursLibres });
+    yield;
+  }
+  return tokens;
 }
 
 const ROLE_PAR_NOM = new Map((Object.entries(NOMS_D_AXES) as [Exclude<AxeDuComposant, 'etat'>, readonly string[]][])
@@ -294,6 +357,7 @@ function epuiser<T>(calcul: Generator<void, T>): T {
 }
 
 interface TokensMemorises {
+  readonly architecture: CatalogueDeReference['architecture'];
   readonly variables: CatalogueDeReference['variables'];
   readonly nombreDeVariables: number;
   readonly collections: CatalogueDeReference['collections'];
@@ -310,9 +374,9 @@ const tokensMemorises = new WeakMap<CatalogueDeReference, TokensMemorises>();
 function memoireDuCatalogue(catalogue: CatalogueDeReference): TokensMemorises {
   const { variables, collections } = catalogue;
   let memoire = tokensMemorises.get(catalogue);
-  if (!memoire || memoire.variables !== variables || memoire.nombreDeVariables !== variables.length
+  if (!memoire || memoire.architecture !== catalogue.architecture || memoire.variables !== variables || memoire.nombreDeVariables !== variables.length
     || memoire.collections !== collections || memoire.nombreDeCollections !== collections.length) {
-    memoire = { variables, nombreDeVariables: variables.length, collections, nombreDeCollections: collections.length, parProprietes: new WeakMap(), axes: new WeakMap() };
+    memoire = { architecture: catalogue.architecture, variables, nombreDeVariables: variables.length, collections, nombreDeCollections: collections.length, parProprietes: new WeakMap(), axes: new WeakMap() };
     tokensMemorises.set(catalogue, memoire);
   }
   return memoire;
@@ -344,10 +408,11 @@ export function tokensDuComposant(releve: ReleveDeComposant, catalogue: Catalogu
  */
 export function* tokensDuComposantParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, TokenDuComposant[]> {
   const nomDuJeu = releve.jeu.nom;
-  const connus = resultatsMemorises(releve, catalogue).get(nomDuJeu);
+  const cle = catalogue.architecture === 'libre' ? JSON.stringify([nomDuJeu, releve.variants.map(({ valeurs }) => valeurs)]) : nomDuJeu;
+  const connus = resultatsMemorises(releve, catalogue).get(cle);
   if (connus) return connus;
   const tokens = figer(yield* calculerLesTokensParEtapes(releve, catalogue, nomDuJeu));
-  resultatsMemorises(releve, catalogue).set(nomDuJeu, tokens);
+  resultatsMemorises(releve, catalogue).set(cle, tokens);
   return tokens;
 }
 
@@ -361,6 +426,8 @@ function figer(tokens: TokenDuComposant[]): TokenDuComposant[] {
  * découpage du nom, la copie pour la grammaire et la lecture ne concernent que les variables retenues.
  */
 function* calculerLesTokensParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference, nomDuJeu: string, types?: readonly VariableDuCatalogue['type'][]): Generator<void, TokenDuComposant[]> {
+  const libre = catalogue.architecture === 'libre';
+  if (libre) return yield* tokensLibresParEtapes(releve, catalogue, nomDuJeu, types);
   const axes = yield* axesDuReleveParEtapes(releve, catalogue);
   // Un token écrit une valeur de variant par son segment (`Small` donne `sm`, `1.5` donne `1-5`) : la grammaire accepte les deux écritures.
   const valeursDAxes = Object.fromEntries((Object.entries(axes) as [AxeDuComposant, ProprieteDAxe][]).map(([axe, propriete]) => [
