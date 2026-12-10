@@ -118,6 +118,12 @@ sélection de composant attend sa fin. Le mode Tokens ignore la sélection.
 Passer en Composant analyse la sélection courante si son sujet diffère du sujet
 affiché. Actualiser et Publier transmettent l’identifiant du sujet affiché.
 L’offre de création des règles internes lit le résultat de cette même analyse.
+Une retouche du composant analysé sur la page courante relance cette analyse
+après 800 ms sans nouveau `nodechange`. Le jeu, ses variantes et leurs calques
+appartiennent au sujet. Un changement hors du sujet ne relance rien.
+Pendant une analyse, une publication ou une création des règles, les retouches
+ne relancent rien. Une pièce interne retouchée sur une autre page n’émet aucun
+`nodechange` sur la page courante. Le refus au départ de Publier la couvre.
 Une panne de configuration laisse téléchargeable le fichier déjà produit.
 
 L'analyse d'un composant compare chaque référence du contrat au `tokens.json`

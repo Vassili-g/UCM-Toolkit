@@ -99,6 +99,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
   /** Les traces que le routeur imprime dans la console. */
   const traces: string[] = [];
   const evenements = new Map<string, () => void>();
+  const evenementsDePage = new Map<string, (evenement: unknown) => void>();
   const temporisations = new Map<number, () => void>();
   const delais = new Map<number, number>();
   let prochainTimer = 0;
@@ -163,7 +164,9 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     viewport: { scrollAndZoomIntoView(cibles: unknown[]) { appels.cadrages.push(cibles); } },
     currentPage: {
       selection,
-    },
+      on: (nom: string, rappel: (evenement: unknown) => void) => evenementsDePage.set(nom, rappel),
+      off: (nom: string) => evenementsDePage.delete(nom),
+    } as { selection: typeof selection; on?: (nom: string, rappel: (evenement: unknown) => void) => unknown; off?: (nom: string) => unknown },
     setCurrentPageAsync: async (page: { selection: ReturnType<typeof selectionDe>[] }) => { runtime.currentPage = page; },
     ui: { postMessage: (message: PluginMessage) => messages.push(message), resize() {}, onmessage: async (_message: UiRequest) => {} },
     on: (nom: string, rappel: () => void) => evenements.set(nom, rappel),
@@ -273,6 +276,20 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     lecturesDuMode, forge, lireModeTokens,
     messages, traces, appels, alteration, racine, delais, interne, exporte, publication, lecture, connexionDe, temporisations, releve, regles, resolution, creation, runtime, stockage,
     envoyer: (message: UiRequest) => runtime.ui.onmessage(message),
+    retoucher(noeud: { id: string; parent?: unknown }) {
+      evenementsDePage.get('nodechange')?.({ nodeChanges: [{ type: 'PROPERTY_CHANGE', node: noeud }] });
+    },
+    supprimer(id: string) {
+      evenementsDePage.get('nodechange')?.({ nodeChanges: [{ type: 'DELETE', node: { id, type: 'FRAME', removed: true } }] });
+    },
+    async attendreLesRetouches() {
+      for (const [id, rappel] of temporisations) {
+        if (delais.get(id) !== 800) continue;
+        temporisations.delete(id);
+        rappel();
+      }
+      await tourner();
+    },
     selectionnerNoeuds(selection: ReturnType<typeof selectionDe>[]) {
       runtime.currentPage.selection = selection;
       evenements.get('selectionchange')!();
@@ -661,6 +678,88 @@ test('un composant puis un calque, une sélection vide ou une page gardent le su
   assert.equal(h.messages.filter((m) => m.type === 'cible').at(-1)?.selectionId, 'a');
   await h.envoyer({ type: 'publier', genre: 'component', operation: 2 });
   assert.ok(h.messages.some(({ type }) => type === 'download'));
+});
+
+test('7.1 une retouche relance le sujet, trois retouches attendent 800 ms après la dernière', async () => {
+  const composant = selectionDe('a');
+  const h = ouvrir([composant]);
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  const calque = { id: 'fond', parent: { id: 'variant', parent: composant } };
+  h.retoucher(calque);
+  await h.attendreLesRetouches();
+  assert.equal(h.appels.analyses, 2);
+  for (let i = 0; i < 3; i += 1) h.retoucher(calque);
+  assert.equal([...h.temporisations.keys()].filter((id) => h.delais.get(id) === 800).length, 1);
+  assert.equal(h.appels.analyses, 2);
+  await h.attendreLaSelection();
+  assert.equal(h.appels.analyses, 2);
+  await h.attendreLesRetouches();
+  assert.equal(h.appels.analyses, 3);
+});
+
+test('7.1 une retouche du dessin scellé transmet le nouveau jugement sans geste du designer', async () => {
+  const b = ouvrirUnJeu();
+  b.sceauDuJeu(await sceauPose(b));
+  await b.analyser(contratSerialise());
+  assert.deepEqual(jugementsEnvoyes(b), ['valide']);
+  calqueDe(b.document, 'v').props.paddingLeft = 15;
+  b.h.retoucher({ id: 'v', parent: b.jeu });
+  await b.h.attendreLesRetouches();
+  assert.deepEqual(jugementsEnvoyes(b), ['valide', 'non-valide']);
+});
+
+test('7.1 la suppression d’un calque du composant analysé relance l’analyse', async () => {
+  const calque = { id: 'fond', type: 'FRAME', children: [] };
+  const variante = { id: 'variante', type: 'COMPONENT', children: [calque] };
+  const composant = { ...selectionDe('jeu'), type: 'COMPONENT_SET', children: [variante] };
+  const h = ouvrir([composant]);
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  h.supprimer('hors-du-sujet');
+  await h.attendreLesRetouches();
+  assert.equal(h.appels.analyses, 1);
+  variante.children = [];
+  h.supprimer(calque.id);
+  await h.attendreLesRetouches();
+  assert.equal(h.appels.analyses, 2);
+  h.supprimer(calque.id);
+  await h.attendreLesRetouches();
+  assert.equal(h.appels.analyses, 2);
+});
+
+test('7.1 les retouches hors du sujet ne relancent rien', async () => {
+  const h = ouvrir();
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  h.retoucher(selectionDe('autre'));
+  h.retoucher({ id: 'temoin', parent: h.runtime.currentPage });
+  await h.attendreLesRetouches();
+  assert.equal(h.appels.analyses, 1);
+});
+
+test('7.1 les retouches pendant une publication ou une analyse ne les doublent pas', async () => {
+  const composant = selectionDe('a');
+  const h = ouvrir([composant]);
+  h.connecter();
+  const attente = differe<ReturnType<typeof resultat>>();
+  h.exporte.traiter = () => attente.promesse;
+  const analyse = h.envoyer({ type: 'analyser-composant', operation: 1 });
+  await tourner();
+  h.retoucher(composant);
+  await h.attendreLesRetouches();
+  attente.resoudre(resultat('exemple.contract.json'));
+  await analyse;
+  await h.attendreLesRetouches();
+  assert.equal(h.appels.analyses, 1);
+  const envoi = differe<Awaited<ReturnType<typeof h.publication.traiter>>>();
+  h.publication.traiter = () => envoi.promesse;
+  const publication = h.envoyer({ type: 'publier', genre: 'component', operation: 2 });
+  await tourner();
+  h.retoucher(composant);
+  await h.attendreLesRetouches();
+  envoi.resoudre({ status: 'created', path: 'exemple.contract.json', pullRequestUrl: 'https://github.com/o/r/pull/1' });
+  await publication;
+  await h.attendreLesRetouches();
+  assert.equal(h.appels.analyses, 1);
+  assert.equal(h.appels.publications, 1);
 });
 
 test('un autre component set remplace une analyse en cours après le délai', async () => {

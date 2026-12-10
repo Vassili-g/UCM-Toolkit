@@ -499,16 +499,30 @@ async function afficherLeSujet(component: ComponentNode | ComponentSetNode): Pro
 
 /** Immobilité exigée avant d'analyser une sélection. */
 const SELECTION_DEBOUNCE_MS = 200;
+const RETOUCHE_DEBOUNCE_MS = 800;
 let selectionTimer: number | null = null;
 let sujetAffiche: { composant: ComponentNode | ComponentSetNode; page: PageNode } | null = null;
+let identifiantsDuSujet = new Set<string>();
 let analyseDuSujet: Extract<ResultatDAnalyse, { etat: 'complete' }>['interne'] | null = null;
-let selectionEnAttente: { composant: ComponentNode | ComponentSetNode; page: PageNode; prete: boolean } | null = null;
+let selectionEnAttente: { composant: ComponentNode | ComponentSetNode; page: PageNode; prete: boolean; retouche: boolean } | null = null;
 let derniereOperation = 0;
 
-function programmerAnalyse(composant: ComponentNode | ComponentSetNode): void {
-  if (selectionEnAttente?.composant.id === composant.id) return;
+function releverLesIdentifiantsDuSujet(composant: ComponentNode | ComponentSetNode): Set<string> {
+  const identifiants = new Set<string>();
+  const pile: BaseNode[] = [composant];
+  while (pile.length > 0) {
+    const noeud = pile.pop()!;
+    if (noeud.removed) continue;
+    identifiants.add(noeud.id);
+    if ('children' in noeud) pile.push(...noeud.children);
+  }
+  return identifiants;
+}
+
+function programmerAnalyse(composant: ComponentNode | ComponentSetNode, retouche = false): void {
+  if (!retouche && selectionEnAttente?.composant.id === composant.id) return;
   if (selectionTimer !== null) clearTimeout(selectionTimer);
-  selectionEnAttente = { composant, page: figma.currentPage, prete: false };
+  selectionEnAttente = { composant, page: figma.currentPage, prete: false, retouche };
   if (!publicationEnCours) {
     analysesGardees.delete('component');
     if (operationEnCours === 'component') annulation ??= 'demandee';
@@ -517,7 +531,7 @@ function programmerAnalyse(composant: ComponentNode | ComponentSetNode): void {
     selectionTimer = null;
     if (selectionEnAttente) selectionEnAttente.prete = true;
     void analyserLaSelectionEnAttente().catch(signalerEchec);
-  }, SELECTION_DEBOUNCE_MS);
+  }, retouche ? RETOUCHE_DEBOUNCE_MS : SELECTION_DEBOUNCE_MS);
 }
 
 async function analyserLaSelectionEnAttente(): Promise<void> {
@@ -532,10 +546,53 @@ figma.on('selectionchange', () => {
   const sujet = sujetDeSelection();
   if (!sujet) return;
   if (sujet.id === sujetAffiche?.composant.id) {
-    selectionEnAttente = null;
+    if (!selectionEnAttente?.retouche) selectionEnAttente = null;
     return;
   }
   programmerAnalyse(sujet);
+});
+
+let retirerEcouteDePage: (() => void) | undefined;
+
+function ecouterLesRetouches(): void {
+  retirerEcouteDePage?.();
+  retirerEcouteDePage = undefined;
+  if (selectionEnAttente?.retouche) {
+    selectionEnAttente = null;
+    if (selectionTimer !== null) clearTimeout(selectionTimer);
+    selectionTimer = null;
+  }
+  const page = figma.currentPage;
+  if (typeof page.on !== 'function') return;
+  const relancer = ({ nodeChanges }: NodeChangeEvent) => {
+    if (mode !== 'composant' || operationEnCours !== null || publicationEnCours || !sujetAffiche || sujetAffiche.page !== page) return;
+    if (selectionEnAttente && selectionEnAttente.composant.id !== sujetAffiche.composant.id) return;
+    const toucheLeSujet = nodeChanges.some(({ type, node }) => {
+      if (type === 'DELETE') return identifiantsDuSujet.has(node.id);
+      let courant: BaseNode | RemovedNode | null = node;
+      while (courant) {
+        if (courant.id === sujetAffiche!.composant.id) return true;
+        courant = 'parent' in courant ? courant.parent : null;
+      }
+      return false;
+    });
+    if (toucheLeSujet) programmerAnalyse(sujetAffiche.composant, true);
+  };
+  try {
+    page.on('nodechange', relancer);
+    retirerEcouteDePage = () => {
+      try { page.off?.('nodechange', relancer); } catch { /* La page supprimée n'a plus d'écoute à retirer. */ }
+    };
+  } catch {
+    retirerEcouteDePage = undefined;
+  }
+}
+
+ecouterLesRetouches();
+figma.on('currentpagechange', ecouterLesRetouches);
+figma.on('close', () => {
+  retirerEcouteDePage?.();
+  if (selectionTimer !== null) clearTimeout(selectionTimer);
 });
 
 /**
@@ -949,6 +1006,7 @@ async function analyserComposant(
 ): Promise<void> {
   if (operationEnCours === null) {
     sujetAffiche = sujet;
+    identifiantsDuSujet = new Set();
     analyseDuSujet = null;
     selectionEnAttente = null;
   }
@@ -964,6 +1022,7 @@ async function analyserComposant(
     await afficherLeSujet(sujet.composant);
     return analyse.export;
   }, sujet.composant);
+  if (sujetAffiche === sujet) identifiantsDuSujet = releverLesIdentifiantsDuSujet(sujet.composant);
 }
 
 async function analyser(
