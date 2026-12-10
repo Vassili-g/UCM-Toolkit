@@ -82,7 +82,9 @@ function juger(b: Banc, etat: EtatDuChoix, nom: string): Verdict | null {
   assert.deepEqual(referencesAbsentesDuFichier(arbre), [], `${nom} : références absentes`);
 
   // Un point que l'export complet porte déjà n'est pas une perte due au filtre.
-  const points = bloquantsAbsentsDe(sortie, b.complet);
+  const cleParNom = new Map([...b.nomParCle].map(([cle, variable]) => [variable, cle]));
+  const dejaSansValeur = (variable: string) => (b.reference.valeurs.get(cleParNom.get(variable) ?? '') ?? []).some((valeur) => valeur === null || valeur === undefined);
+  const points = bloquantsAbsentsDe(sortie, b.complet, dejaSansValeur);
   const nommees = new Set(points.flatMap((point) => point.elements ?? []));
   const parNom = new Map<string, Ecart[]>();
   for (const ecart of ecarts) {

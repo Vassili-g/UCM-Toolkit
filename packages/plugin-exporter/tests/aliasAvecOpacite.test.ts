@@ -488,7 +488,9 @@ test('deux alias absents ne donnent qu’un constat par variable', async () => {
     textStyles: [],
   }, 'theme.background.container');
 
-  assert.equal(exporte.warnings.filter((message) => message.includes('background/container')).length, 1, exporte.warnings.join('\n'));
+  // Le point bloquant de la valeur absente nomme aussi la variable : seule la cause compte ici.
+  const causes = exporte.warnings.filter((message) => message.includes('background/container') && exporte.parties.get(message)?.severite !== 'danger');
+  assert.equal(causes.length, 1, exporte.warnings.join('\n'));
 });
 
 test('une couleur composée au milieu d’une chaîne multiplie ses deux opacités', async () => {

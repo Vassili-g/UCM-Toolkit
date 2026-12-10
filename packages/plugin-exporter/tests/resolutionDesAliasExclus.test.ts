@@ -839,3 +839,23 @@ test('des modes par défaut différents entre la feuille et la collection exclue
   assert.equal(points.length, 1);
   assert.deepEqual(points[0].elements, ['Feuilles / color/fond', 'Relais / color/copie']);
 });
+
+test('un alias vers une collection exclue posé dans un mode non défaut d’une autre collection à modes perd ses modes : constat bloquant', () => {
+  // Recette 8.4 : une feuille de Theme cite Mode (Clair, Sombre), décochée, dans sa seule marque Blank. Aucun contexte où un
+  // seul nom de mode vaut pour tous les axes ne réunit Blank et Sombre : la perte ne se voyait que dans leur produit.
+  const exclue = collection('exclue', 'Mode', ['Clair', 'Sombre']);
+  const marques = collection('marques', 'Theme', ['Intencial', 'Blank']);
+  const fichier = {
+    collections: [exclue, marques],
+    variables: [
+      variable(exclue, 'succes', 'success/dark', 'COLOR', [rgba(0, 0.5, 0, 1), rgba(0, 0.2, 0, 1)]),
+      variable(marques, 'fond', 'button/bg', 'COLOR', [rgba(1, 1, 1, 1), alias('succes')]),
+    ],
+    textStyles: [],
+  };
+  const { sortie } = exporter(fichier, sansLaCollection('exclue'));
+  const points = phrasesBloquantes(sortie).map((phrase) => sortie.parties.get(phrase)!);
+  assert.equal(points.length, 1, sortie.warnings.join('\n'));
+  assert.ok(points[0].titre.includes('« Mode »'));
+  assert.deepEqual(points[0].elements, ['Theme / button/bg']);
+});

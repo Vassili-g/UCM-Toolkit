@@ -25,21 +25,66 @@ export function axesDuFichier(document: Arbre): Record<string, Declaration> {
   return (document.$extensions?.[EXTENSION_AXES_TOKENS] ?? {}) as Record<string, Declaration>;
 }
 
+/** Au-delà de ce nombre de combinaisons, le produit des groupes d'axes se réduit à celui de chaque paire de groupes. */
+const PRODUIT_DES_GROUPES_MAXIMAL = 512;
+
 /**
- * Les contextes du fichier complet : pour chaque nom de mode, tous les axes qui portent ce nom le prennent, les autres
- * gardent leur défaut ; puis, pour chaque axe qui a des extensions, ce même contexte avec chaque extension tour à tour.
+ * Les axes liés par un nom de mode commun, de proche en proche. Dans un groupe, un contexte donne un seul nom de mode à
+ * tous les axes qui le portent (FORMAT.md, lecture de chaque maillon dans le mode de même nom) ; chaque groupe rend donc,
+ * pour chacun de ses noms, le contexte partiel où ses axes qui le portent le prennent.
+ */
+function contextesParGroupe(axes: [string, Declaration][]): Contexte[][] {
+  const groupes: { cles: Set<string>; noms: Set<string> }[] = [];
+  for (const [cle, axe] of axes) {
+    const lies = groupes.filter((groupe) => axe.modes.some((mode) => groupe.noms.has(mode)));
+    const fusion = { cles: new Set([cle]), noms: new Set(axe.modes) };
+    for (const groupe of lies) {
+      groupe.cles.forEach((lie) => fusion.cles.add(lie));
+      groupe.noms.forEach((nom) => fusion.noms.add(nom));
+      groupes.splice(groupes.indexOf(groupe), 1);
+    }
+    groupes.push(fusion);
+  }
+  return groupes.map(({ cles, noms }) => [...noms].map((nom) => Object.fromEntries(
+    axes.filter(([cle, axe]) => cles.has(cle) && axe.modes.includes(nom)).map(([cle]) => [cle, nom]),
+  )));
+}
+
+/** Chaque combinaison d'un contexte partiel par groupe ; un axe absent garde son défaut. */
+function produitDesGroupes(groupes: Contexte[][]): Contexte[] {
+  return groupes.reduce<Contexte[]>((contextes, options) => contextes.flatMap((contexte) => options.map((option) => ({ ...contexte, ...option }))), [{}]);
+}
+
+/**
+ * Les contextes du fichier complet : chaque combinaison d'un nom de mode par groupe d'axes. Une feuille d'un axe peut citer,
+ * dans un seul de ses modes, une collection exclue d'un autre groupe (Theme en Blank qui cite Mode en Sombre, recette 8.4
+ * de P23) : la perte ne se voit que dans leur produit. Au-delà de `PRODUIT_DES_GROUPES_MAXIMAL` combinaisons, chaque paire
+ * de groupes donne les siennes, et une perte qui demande trois groupes hors de leur défaut échappe à la comparaison. Puis
+ * chaque contexte avec chaque extension d'un axe, tour à tour.
  */
 export function contextesDuFichierComplet(complet: Arbre): Contexte[] {
-  const axes = axesDuFichier(complet);
-  const noms = [...new Set(Object.values(axes).flatMap((axe) => axe.modes))];
-  const contextes: Contexte[] = [{}];
-  for (const nom of noms) {
-    const base: Contexte = Object.fromEntries(Object.entries(axes).filter(([, axe]) => axe.modes.includes(nom)).map(([cle]) => [cle, nom]));
-    contextes.push(base);
-    for (const [cle, axe] of Object.entries(axes)) {
-      for (const extension of Object.keys(axe.extensions ?? {})) contextes.push({ ...base, [axeDesExtensions(cle)]: extension });
+  const axes = Object.entries(axesDuFichier(complet));
+  const vus = new Set<string>();
+  const contextes: Contexte[] = [];
+  const ajouter = (contexte: Contexte) => {
+    const cle = JSON.stringify(Object.entries(contexte).sort(([a], [b]) => a.localeCompare(b)));
+    if (vus.has(cle)) return;
+    vus.add(cle);
+    contextes.push(contexte);
+  };
+  const avecLesExtensions = (base: Contexte) => {
+    ajouter(base);
+    for (const [cle, axe] of axes) {
+      for (const extension of Object.keys(axe.extensions ?? {})) ajouter({ ...base, [axeDesExtensions(cle)]: extension });
     }
-  }
+  };
+  avecLesExtensions({});
+  const groupes = contextesParGroupe(axes);
+  for (const options of groupes) for (const option of options) avecLesExtensions(option);
+  const produit = groupes.reduce((nombre, options) => nombre * options.length, 1);
+  const combinaisons = produit <= PRODUIT_DES_GROUPES_MAXIMAL ? [groupes]
+    : groupes.flatMap((premier, rang) => groupes.slice(rang + 1).map((second) => [premier, second]));
+  for (const combinaison of combinaisons) for (const contexte of produitDesGroupes(combinaison)) avecLesExtensions(contexte);
   return contextes;
 }
 
@@ -59,6 +104,41 @@ const index = new WeakMap<object, Map<string, Feuille>>();
 function feuilleDe(document: Arbre, chemin: string): Feuille | undefined {
   if (!index.has(document)) index.set(document, indexerTokensDtcg(document) as Map<string, Feuille>);
   return index.get(document)?.get(chemin);
+}
+
+/** Les clés de contexte dont la valeur de chaque feuille peut dépendre, par document. */
+const clesAtteintes = new WeakMap<object, Map<string, ReadonlySet<string>>>();
+
+/**
+ * Les clés de contexte dont la valeur d'une feuille peut dépendre : son axe et ceux de toute feuille que ses références
+ * atteignent, dans tous les modes, avec la clé des extensions de chacun. Une feuille d'un cycle dépend de tous les axes.
+ */
+function clesDeLaFeuille(document: Arbre, chemin: string, enCours: Set<string> = new Set()): ReadonlySet<string> {
+  const memoire = clesAtteintes.get(document) ?? clesAtteintes.set(document, new Map()).get(document) as Map<string, ReadonlySet<string>>;
+  const connues = memoire.get(chemin);
+  if (connues) return connues;
+  if (enCours.has(chemin)) return new Set(Object.keys(axesDuFichier(document)).flatMap((axe) => [axe, axeDesExtensions(axe)]));
+  enCours.add(chemin);
+  const feuille = feuilleDe(document, chemin);
+  const cles = new Set<string>();
+  const axe = feuille?.$extensions?.[EXTENSION_AXE_TOKENS];
+  if (typeof axe === 'string') cles.add(axe).add(axeDesExtensions(axe));
+  for (const reference of collecterReferences([feuille?.$value, feuille?.$extensions])) {
+    const cible = cheminDeReference(reference);
+    if (cible !== null) clesDeLaFeuille(document, cible, enCours).forEach((cle) => cles.add(cle));
+  }
+  enCours.delete(chemin);
+  memoire.set(chemin, cles);
+  return cles;
+}
+
+/**
+ * Le contexte réduit aux axes dont la feuille dépend. Les autres axes ne changent pas sa valeur : deux contextes qui ne
+ * diffèrent que par eux rendent la même lecture, que le cache sert alors une seule fois.
+ */
+export function contexteDeLaFeuille(document: Arbre, chemin: string, contexte: Contexte): Contexte {
+  const cles = clesDeLaFeuille(document, chemin);
+  return Object.fromEntries(Object.entries(contexte).filter(([cle]) => cles.has(cle)));
 }
 
 /**
@@ -89,8 +169,9 @@ function entreeComposee(document: Arbre, chemin: string, contexte: Contexte): Re
  * contexte, dont l'alpha est multiplié par l'opacité (la fraction, ou la valeur de `opacityReference` ramenée de 0 à 1).
  * Sans `reference`, `$value` est la couleur finale.
  */
-export function valeurFinale(document: Arbre, chemin: string, contexte: Contexte, vus: ReadonlySet<string> = new Set()): unknown {
+export function valeurFinale(document: Arbre, chemin: string, contexteDemande: Contexte, vus: ReadonlySet<string> = new Set()): unknown {
   if (vus.has(chemin)) return { cycle: chemin };
+  const contexte = contexteDeLaFeuille(document, chemin, contexteDemande);
   const cle = `${chemin}|${JSON.stringify(contexte)}`;
   const memoire = memoires.get(document) ?? memoires.set(document, new Map()).get(document) as Map<string, unknown>;
   if (memoire.has(cle)) return memoire.get(cle);
@@ -232,6 +313,7 @@ export function referencesAbsentesDuFichier(document: Arbre): string[] {
 function oublierLesLectures(document: Arbre): void {
   index.delete(document);
   memoires.delete(document);
+  clesAtteintes.delete(document);
 }
 
 function valeurLue(document: Arbre, chemin: string, contexte: Contexte): unknown {

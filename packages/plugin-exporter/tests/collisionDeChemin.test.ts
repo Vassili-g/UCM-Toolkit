@@ -68,7 +68,8 @@ test('une collision levée par l’exclusion d’une des deux collections ne ren
 
 test('la collision de la fixture de 1.2 est un point bloquant', () => {
   const { fichier } = fichierDeTaille({ parCollection: 60 });
-  const points = bloquants(exporter(fichier));
+  // La collision, puis les feuilles sans valeur de la fixture (alias vers la perdante, easings sans courbe : recette 8.4 de P23).
+  const points = bloquants(exporter(fichier)).filter((point) => !point.titre.includes('pas de valeur dans un mode'));
   assert.equal(points.length, 1);
   assert.match(points[0].titre, /« primitives\.color\.collision »/);
   assert.equal(points[0].elements?.length, 2);
