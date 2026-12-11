@@ -116,11 +116,12 @@ export type UiRequest =
   /** Le choix entier après chaque case changée (1.5) ; ignoré tant que le choix est « non lu ». */
   | { type: 'choix'; choix: SelectionDeTokens }
   | { type: 'calcul-tokens-repli'; requete: CalculDeTokensEnRepli }
+  | { type: 'tokens-verifies'; operation: number; generation: number; verdict: ExportVerifie; choix: EtatDuChoix }
   | { type: 'analyser-composant'; operation: number; composantId?: string }
   | { type: 'publier'; genre: 'component'; operation: number; composantId?: string }
   /**
    * Publier les tokens avec l'empreinte que le pied affiche (`null` avant la première construction) : le sandbox relit Figma,
-   * reconstruit le contenu du choix affiché et refuse quand l'empreinte diffère (5.8).
+   * le Worker reconstruit le contenu du choix affiché et refuse quand l'empreinte diffère (5.8).
    */
   | { type: 'publier'; genre: 'tokens'; operation: number; empreinte: string | null }
   /** Télécharger les tokens sans lire le dépôt ni ranger d'aplati : le pied le garde quand le choix ou le dépôt n'est pas lu. Même vérification que Publier. */
@@ -277,6 +278,7 @@ export type PluginMessage =
   | { type: 'collections'; releve: ReleveDesCollections }
   /** Une copie sérialisée par génération ; le Worker relève les collections et rapproche le choix résolu. */
   | ({ type: 'lecture-tokens' } & LectureDuModeTokens)
+  | { type: 'verification-tokens'; operation: number; generation: number; empreinte: string | null; choix: SelectionDeTokens | null }
   | { type: 'contrats-tokens'; generation: number; contrats?: ContratsCitantLesTokens }
   | { type: 'reponse-tokens-repli'; reponse: ReponseDuCalculDeTokens }
   /** Le choix affiché, après `collections`. `nonLu` : cases en lecture seule, Publier grisé jusqu'à un Actualiser réussi. */

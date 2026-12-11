@@ -22,11 +22,16 @@ export function creerCircuitDesTokens(options: OptionsDuCircuit) {
   let demande = 0;
   let generation = -Infinity;
   const attendues = new Map<number, RequeteDeTokens>();
+  const operations = new Map<number, number>();
+  let verification: Extract<PluginMessage, { type: 'verification-tokens' }> | null = null;
   const calculateur = creerCalculateurDeTokens({ ...options.calculateur, rendre: recevoirReponse });
   calculateur.demarrer();
 
   function demander(requete: RequeteDeTokens) {
-    for (const [numero, ancienne] of attendues) if (remplaceLaDemande(requete, ancienne)) attendues.delete(numero);
+    for (const [numero, ancienne] of attendues) if (remplaceLaDemande(requete, ancienne)) {
+      attendues.delete(numero);
+      operations.delete(numero);
+    }
     attendues.set(requete.demande, requete);
     calculateur.recevoir(requete);
   }
@@ -34,6 +39,16 @@ export function creerCircuitDesTokens(options: OptionsDuCircuit) {
   function calculerLeChoix(choix: EtatDuChoix) {
     demander({ type: 'vue', choix, generation, demande: ++demande });
     demander({ type: 'contenu', choix, generation, demande: ++demande });
+  }
+
+  function verifier() {
+    if (!verification || !releve || verification.generation !== generation) return;
+    const numero = ++demande;
+    operations.set(numero, verification.operation);
+    const requete: RequeteDeTokens = { type: 'verifier', generation, demande: numero,
+      choix: rapprocherLeChoix(releve, verification.choix), empreinte: verification.empreinte };
+    verification = null;
+    demander(requete);
   }
 
   function recevoirReponse(reponse: ReponseDeTokens | ReponseDuCalculDeTokens) {
@@ -56,6 +71,7 @@ export function creerCircuitDesTokens(options: OptionsDuCircuit) {
         options.rendre({ type: 'collections', releve });
         options.rendre({ type: 'choix', etat: reponse.etat, source: lecture.source, nonLu: lecture.nonLu, publication: lecture.publication });
         calculerLeChoix(reponse.etat);
+        verifier();
         break;
       case 'vue':
         options.rendre({ type: 'vue-du-choix', vue: reponse.vue });
@@ -69,6 +85,13 @@ export function creerCircuitDesTokens(options: OptionsDuCircuit) {
       case 'changements':
         options.rendre({ type: 'changements', changements: reponse.changements });
         break;
+      case 'verifie': {
+        const operation = operations.get(reponse.demande);
+        operations.delete(reponse.demande);
+        if (operation !== undefined && requete.type === 'verifier') options.versSandbox({ type: 'tokens-verifies',
+          operation, generation, verdict: reponse.verdict, choix: requete.choix });
+        break;
+      }
     }
   }
 
@@ -88,6 +111,10 @@ export function creerCircuitDesTokens(options: OptionsDuCircuit) {
         if (lecture && message.generation === generation) demander({ type: 'contrats', demande: ++demande, generation, contrats: message.contrats });
         return true;
       }
+      if (message.type === 'verification-tokens') {
+        if (lecture && message.generation === generation) { verification = message; verifier(); }
+        return true;
+      }
       if (message.type === 'reponse-tokens-repli') {
         recevoirReponse(message.reponse);
         return true;
@@ -104,6 +131,8 @@ export function creerCircuitDesTokens(options: OptionsDuCircuit) {
       lecture = null;
       releve = null;
       attendues.clear();
+      operations.clear();
+      verification = null;
     },
   };
 }

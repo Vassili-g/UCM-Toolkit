@@ -94,7 +94,8 @@ const figmaInitial = globalFigma.figma;
 afterEach(() => { globalFigma.figma = figmaInitial; });
 
 /** L'empreinte que le pied renvoie à Publier : celle du dernier contenu construit. */
-const empreinteAffichee = (h: { messages: PluginMessage[] }) => {
+const empreinteAffichee = (h: { messages: PluginMessage[]; empreinteDuPied?: () => string | null }) => {
+  if (h.empreinteDuPied) return h.empreinteDuPied();
   const message = h.messages.filter(({ type }) => type === 'contenu-construit').at(-1);
   return message?.type === 'contenu-construit' ? message.empreinte : null;
 };
@@ -105,7 +106,7 @@ const publierLesTokens = (h: { messages: PluginMessage[]; envoyer: (message: UiR
 const telechargerLesTokens = (h: { messages: PluginMessage[]; envoyer: (message: UiRequest) => Promise<void> }, operation = 2) =>
   h.envoyer({ type: 'telecharger-tokens', operation, empreinte: empreinteAffichee(h) });
 
-function ouvrir(selection = [selectionDe('a')], depotReel = false) {
+function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent = false) {
   const messages: PluginMessage[] = [];
   /** Les traces que le routeur imprime dans la console. */
   const traces: string[] = [];
@@ -121,6 +122,8 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
   /** Chaque copie de la lecture, et le rappel que le test accroche juste après elle. */
   const copies = { nombre: 0, apres: () => {} };
   const calculsSandbox = { releves: 0, vues: 0, contenus: 0, changements: 0, annonces: 0, rangements: 0 };
+  const verificationsSandbox = { verdicts: 0, choix: 0 };
+  const worker = { absent: workerAbsent, panne: false, retenir: false, verdicts: [] as PluginMessage[], retours: [] as UiRequest[] };
   const lecturesDuMode = { fichiers: [] as string[], demandes: 0, variables: 0 };
   const forge = forgeEnMemoire({ main: {} });
   const lireFichier = forge.lireFichier;
@@ -250,13 +253,15 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     './tokens/contenuConstruit': {
       ...contenuConstruit,
       construireLeContenu: (...entree: Parameters<typeof contenuConstruit.construireLeContenu>) => { calculsSandbox.contenus += 1; appels.constructions.push(entree[1]); return contenuConstruit.construireLeContenu(...entree); },
-      verifierLExport: (lecture: Parameters<typeof contenuConstruit.verifierLExport>[0], etat: Parameters<typeof contenuConstruit.verifierLExport>[1], empreinte: string | null) =>
-        contenuConstruit.verifierLExport(lecture, etat, empreinte, construireAltere),
+      verifierLExport: (lecture: Parameters<typeof contenuConstruit.verifierLExport>[0], etat: Parameters<typeof contenuConstruit.verifierLExport>[1], empreinte: string | null) => {
+        verificationsSandbox.verdicts += 1;
+        return contenuConstruit.verifierLExport(lecture, etat, empreinte, construireAltere);
+      },
     },
     './tokens/collections': { ...collections, releverLesCollections: (...entree: Parameters<typeof collections.releverLesCollections>) => { calculsSandbox.releves += 1; return collections.releverLesCollections(...entree); } },
     './tokens/mesure': require('../src/tokens/mesure'),
     './tokens/instantane': { ...instantane, instantaneDeLaLecture: (lecture: Parameters<typeof instantane.instantaneDeLaLecture>[0]) => { const copie = instantane.instantaneDeLaLecture(lecture); copies.nombre += 1; copies.apres(); return copie; } },
-    './tokens/choix': choix,
+    './tokens/choix': { ...choix, rapprocherLeChoix: (...entree: Parameters<typeof choix.rapprocherLeChoix>) => { verificationsSandbox.choix += 1; return choix.rapprocherLeChoix(...entree); } },
     './tokens/vueDuChoix': { ...vueDuChoix, vueDuChoix: (...entree: Parameters<typeof vueDuChoix.vueDuChoix>) => { calculsSandbox.vues += 1; return vueDuChoix.vueDuChoix(...entree); } },
     './tokens/rangement': rangement,
     './tokens/baseDesChangements': { ...baseDesChangements, changementsDuContenu: (...entree: Parameters<typeof baseDesChangements.changementsDuContenu>) => { calculsSandbox.changements += 1; return baseDesChangements.changementsDuContenu(...entree); } },
@@ -296,8 +301,21 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
   const fileDuWorker: (() => void)[] = [];
   const reprises: Promise<void>[] = [];
   const demandesDuWorker = new Map<number, RequeteDeTokens>();
+  let publicationEnAttente = false;
+  let lecturePendantPublication = false;
+  let empreinteDuPied: string | null = null;
   const travailleur: TravailleurDeTokens = {
-    postMessage: (requete) => { demandesDuWorker.set(requete.demande, requete); portee.onmessage!({ data: requete }); },
+    postMessage: (requete) => {
+      demandesDuWorker.set(requete.demande, requete);
+      if (worker.panne && requete.type === 'verifier') travailleur.onerror?.({} as ErrorEvent);
+      else if (requete.type === 'verifier' && alteration.complet) {
+        // Le défaut injecté dans l'export complet suit désormais la vérification dans le Worker.
+        const lecture = [...demandesDuWorker.values()].filter((r) => r.type === 'lecture').at(-1)!;
+        const verdict = contenuConstruit.verifierLExport(instantane.rehydraterLInstantane(lecture.instantane), requete.choix, requete.empreinte, construireAltere);
+        portee.postMessage({ type: 'verifie', verdict, demande: requete.demande, generation: requete.generation, recuA: 0, calculDebutA: 0, calculFinA: 0 });
+      }
+      else portee.onmessage!({ data: requete });
+    },
     onmessage: null, onerror: null, onmessageerror: null, terminate() {},
   };
   const portee = { onmessage: null as null | ((e: { data: RequeteDeTokens }) => void), postMessage(reponse: ReponseDuTravailleurDeTokens) {
@@ -308,19 +326,24 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     travailleur.onmessage?.({ data: reponse });
   } };
   servirLesCalculsDeTokens(portee, { differer: (rappel) => { fileDuWorker.push(rappel); } });
-  const circuit = creerCircuitDesTokens({ rendre: (message) => { messages.push(message); }, attendre() {}, tracer() {},
-    versSandbox: (message) => { reprises.push(runtime.ui.onmessage(message)); },
-    calculateur: { fabriquer: () => travailleur, planifier: () => () => {} } });
+  const circuit = creerCircuitDesTokens({ rendre: (message) => {
+    messages.push(message);
+    if (message.type === 'contenu-construit' && !lecturePendantPublication) empreinteDuPied = message.empreinte;
+  }, attendre() {}, tracer() {},
+    versSandbox: (message) => { worker.retours.push(message); reprises.push(runtime.ui.onmessage(message)); },
+    calculateur: { fabriquer: () => worker.absent ? null : travailleur, planifier: () => () => {} } });
   const transmettre = runtime.ui.postMessage;
   runtime.ui.postMessage = (message) => {
     const nombre = transmettre(message);
+    if (message.type === 'lecture-tokens') lecturePendantPublication = publicationEnAttente;
+    if (message.type === 'verification-tokens' && worker.retenir) { worker.verdicts.push(message); return nombre; }
     circuit.recevoir(message);
-    if (message.type === 'lecture-tokens' || message.type === 'contrats-tokens') void Promise.resolve().then(viderLeWorker);
+    if (message.type === 'lecture-tokens' || message.type === 'contrats-tokens' || message.type === 'verification-tokens') void Promise.resolve().then(viderLeWorker);
     return nombre;
   };
   function viderLeWorker() { while (fileDuWorker.length) fileDuWorker.shift()!(); }
   return {
-    lecturesDuMode, copies, forge, calculsSandbox, viderLeWorker,
+    lecturesDuMode, copies, forge, calculsSandbox, verificationsSandbox, worker, circuit, demandesDuWorker, viderLeWorker, empreinteDuPied: () => empreinteDuPied,
     lireModeTokens: () => {
       const lu = lireModeTokens();
       if (!lu) return lu;
@@ -329,8 +352,12 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     },
     messages, traces, appels, alteration, racine, delais, interne, exporte, publication, lecture, connexionDe, temporisations, releve, regles, resolution, creation, runtime, stockage,
     envoyer: async (message: UiRequest) => {
-      if (message?.type === 'choix') circuit.changer(message.choix);
-      else await runtime.ui.onmessage(message);
+      if (message?.type === 'choix') { lecturePendantPublication = false; circuit.changer(message.choix); }
+      else {
+        const publication = message?.type === 'publier' || message?.type === 'telecharger-tokens';
+        if (publication) publicationEnAttente = true;
+        try { await runtime.ui.onmessage(message); } finally { if (publication) publicationEnAttente = false; }
+      }
       if (message?.type === 'mode' && message.mode === 'composant') circuit.invalider();
       await Promise.all(reprises.splice(0));
       if (message?.type !== 'choix') viderLeWorker();
@@ -1322,8 +1349,8 @@ const DEUX_DEPOTS = [
   { repoUrl: 'https://gitlab.com/g/p', baseBranch: 'main', jeton: 'glpat-b' },
 ];
 
-function ouvrirModeTokens(selection: ReturnType<typeof selectionDe>[] = [], depotReel = false) {
-  const h = ouvrir(selection, depotReel);
+function ouvrirModeTokens(selection: ReturnType<typeof selectionDe>[] = [], depotReel = false, workerAbsent = false) {
+  const h = ouvrir(selection, depotReel, workerAbsent);
   h.stockage.set('depots', DEUX_DEPOTS);
   h.stockage.set('depotActif', 'github:o/r');
   return h;
@@ -3607,3 +3634,100 @@ for (const [geste, publier] of [['Publier', publierLesTokens], ['Télécharger',
     assert.ok(h.messages.some(({ type }) => type === 'download' || type === 'demande'), `${geste} va jusqu’à l’envoi`);
   });
 }
+
+for (const [geste, executer] of [['Publier', publierLesTokens], ['Télécharger', telechargerLesTokens]] as const) {
+  test(`P48 2.4 ${geste} passe par le Worker sans calcul dans le sandbox`, async () => {
+    const { h, publications, telechargements } = ouvrirPourPublier();
+    await h.envoyer({ type: 'ui-ready' });
+    const contenu = contenuAffiche(h);
+    await executer(h);
+    assert.deepEqual(publications.map((p) => p.contenu), geste === 'Publier' ? [contenu] : []);
+    assert.deepEqual(telechargements(), geste === 'Télécharger' ? [contenu] : []);
+    assert.equal(h.calculsSandbox.releves, 0);
+    assert.deepEqual(h.verificationsSandbox, { verdicts: 0, choix: 0 });
+    assert.equal([...h.demandesDuWorker.values()].filter((r) => r.type === 'verifier').length, 1);
+  });
+}
+
+test('P48 2.4 Publier inchangé reprend la génération et le verdict sans relancer la garde', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  const generation = h.lireModeTokens().generation;
+  const lectures = h.messages.filter((m) => m.type === 'lecture-tokens').length;
+  const avant = contenuConstruit.compteursDeLaReference.verdictsCalcules;
+  await publierLesTokens(h);
+  assert.equal(contenuConstruit.compteursDeLaReference.verdictsCalcules, avant + 1);
+  await publierLesTokens(h, 3);
+  assert.equal(h.lireModeTokens().generation, generation);
+  assert.equal(h.messages.filter((m) => m.type === 'lecture-tokens').length, lectures);
+  assert.equal(contenuConstruit.compteursDeLaReference.verdictsCalcules, avant + 1);
+});
+
+test('P48 2.4 une description dans Keys exclue renouvelle la génération et la garde entière', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'choix', choix: choixSansLaCollection(h, 'Keys').choix });
+  await laisserConstruire(h);
+  const contenu = contenuAffiche(h);
+  await publierLesTokens(h);
+  const generation = h.lireModeTokens().generation;
+  const avant = { ...contenuConstruit.compteursDeLaReference };
+  const keys = (await h.runtime.variables.getLocalVariableCollectionsAsync()).find((c) => c.name === 'Keys')!;
+  const v = (await h.runtime.variables.getLocalVariablesAsync()).find((v) => v.variableCollectionId === keys.id)!;
+  v.description = 'Description inventée renouvelée';
+  const messages = h.messages.length;
+  await publierLesTokens(h, 3);
+  assert.ok(h.lireModeTokens().generation > generation);
+  assert.equal(contenuConstruit.compteursDeLaReference.verdictsCalcules, avant.verdictsCalcules + 1);
+  assert.equal(contenuConstruit.compteursDeLaReference.construites, avant.construites + 1);
+  for (const type of ['collections', 'choix', 'vue-du-choix', 'contenu-construit']) assert.ok(h.messages.slice(messages).some((m) => m.type === type), type);
+  assert.equal(contenuAffiche(h), contenu);
+});
+
+for (const cause of ['indisponible', 'echec'] as const) {
+  test(`P48 2.5 case puis Publier en repli ${cause} gardent contenu, verdict et tokens.json`, async () => {
+    const sorties = [];
+    for (const repli of [false, true]) {
+      const h = ouvrirModeTokens([], false, repli && cause === 'indisponible');
+      h.stockage.set('exportLocal', true);
+      await h.envoyer({ type: 'ui-ready' });
+      await h.envoyer({ type: 'choix', choix: choixSansLaCollection(h, 'Keys').choix });
+      await laisserConstruire(h);
+      h.worker.panne = repli && cause === 'echec';
+      const traces: { voie: string; etapes: Record<string, number> }[] = [];
+      const journaliser = console.log;
+      console.log = (etiquette, trace) => { if (etiquette === '[ucm:mesure-tokens]') traces.push(JSON.parse(trace)); };
+      try { await publierLesTokens(h); } finally { console.log = journaliser; }
+      const retour = h.worker.retours.find((m) => m.type === 'tokens-verifies');
+      assert.ok(retour, 'le verdict revient au sandbox');
+      sorties.push({ contenu: contenuAffiche(h), retour, fichiers: h.messages.filter((m) => m.type === 'download').map((m) => m.content) });
+      if (repli) {
+        assert.ok(h.messages.some((m) => m.type === 'reponse-tokens-repli' && m.reponse.type === 'verifie'));
+        assert.ok(traces.some((trace) => trace.voie === 'sandbox' && 'verifierLExport' in trace.etapes));
+      }
+    }
+    assert.deepEqual(sorties[1], sorties[0]);
+  });
+}
+
+test('P48 2.4 un verdict ancien ou de génération périmée ne déclenche aucun envoi', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  await publierLesTokens(h);
+  const ancien = h.worker.retours.find((m) => m.type === 'tokens-verifies');
+  assert.ok(ancien && ancien.type === 'tokens-verifies');
+  const avant = h.appels.publications;
+  h.worker.retenir = true;
+  const seconde = publierLesTokens(h, 3);
+  await tourner();
+  await h.envoyer(ancien);
+  await h.envoyer({ ...ancien, operation: 3, generation: ancien.generation - 1 });
+  assert.equal(h.appels.publications, avant);
+  h.worker.retenir = false;
+  for (const message of h.worker.verdicts) h.circuit.recevoir(message);
+  h.viderLeWorker();
+  await seconde;
+  assert.equal(h.appels.publications, avant + 1);
+  await h.envoyer(ancien);
+  assert.equal(h.appels.publications, avant + 1);
+});

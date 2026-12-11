@@ -869,8 +869,8 @@ chaque library citée par `figma.teamLibrary` (permission `teamlibrary`), rappro
 par `key` de collection ; sans entrée, ou sur erreur de l'API, la carte porte le
 nom de la collection distante. Une library arrive décochée (M13). Le nombre de
 variables qu'elle affiche, ses conflits de publication et les cibles de library
-illisibles que les valeurs exportées atteignent suivent le choix : le sandbox les
-recalcule dans `vueDuChoix` et les envoie par le message `vue-du-choix`. Une cible
+illisibles que les valeurs exportées atteignent suivent le choix : le Worker les
+recalcule dans `vueDuChoix` et l'écran les rend par le message `vue-du-choix`. Une cible
 illisible atteinte depuis une valeur exportée désactive Publier (M15) et la publication
 la refuse sur sa lecture neuve ; une cible que seule une collection exclue atteint ne
 bloque rien.
@@ -1056,7 +1056,18 @@ l'empreinte pour le pied. Un choix « non lu » se construit une fois à l'ouver
 pour l'empreinte de son téléchargement, et une case ne le reconstruit pas. Une bascule
 de mode ou une lecture remplacée écartent les réponses attendues. Publier et Télécharger
 restent grisés avec « Vérification en cours » jusqu'au contenu du choix affiché.
-Leurs vérifications restent dans le sandbox sur une lecture neuve de Figma.
+Le sandbox relit Figma à Publier et Télécharger, copie les variables et compare
+le texte sérialisé à celui de la dernière génération envoyée. Un texte identique
+conserve la génération et les verdicts calculés par `verifierLExport`.
+Toute différence renouvelle la génération, même dans une collection exclue ou
+une description. L'écran reçoit alors le relevé, le choix, la vue et le contenu neufs.
+L'étape de publication et le bouton occupé restent affichés pendant ce calcul.
+Le pied conserve l'empreinte annoncée avant Publier. Actualiser ou changer une
+case annonce l'empreinte suivante.
+L'écran demande `verifier` au Worker avec le choix rapproché et l'empreinte du pied.
+Le message `tokens-verifies` rend au sandbox le verdict et le choix pour ranger
+l'envoi. La réponse porte le numéro de l'opération et la génération.
+Le sandbox ignore un verdict d'une autre opération ou d'une génération périmée.
 Quand le Worker rend `non-calcule`, l'écran demande le calcul au sandbox, sur sa copie
 gardée, par le même atelier (`calculDesTokensAtelier.ts`).
 
@@ -1104,8 +1115,8 @@ liste tronquée ou lecture refusée, la recherche s'arrête et la bande le dit. 
 partiel ne produit aucune icône. Publier reste indépendant de cette recherche. Sans dépôt
 lu, en export local ou sans dossier, la recherche ne produit aucune mention.
 
-Publier renvoie l'empreinte du pied. Le sandbox relit les variables, reconstruit le
-contenu avec le choix affiché et le refuse dans cet ordre : empreinte différente (le
+Publier renvoie l'empreinte du pied. Le sandbox relit les variables et le Worker
+vérifie le contenu avec le choix affiché. Il le refuse dans cet ordre : empreinte différente (le
 fichier ou le choix a changé), cible de library illisible (M15), point bloquant de
 l'export (modes perdus, collisions de chemin), écart que la garde de l'export filtré
 trouve avec l'export complet du même fichier (`verifierLExport`). Il relit ensuite le
