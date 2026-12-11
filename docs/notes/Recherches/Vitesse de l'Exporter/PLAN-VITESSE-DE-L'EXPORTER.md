@@ -51,7 +51,7 @@ Les variantes mesurées par la recherche 0.3a (`_local/p48/recherche/preparer.cj
   - Dépend de : 1.1. Agent : `implementeur`.
 - [x] 1.4 (1c85e762) Référence de la garde gardée par lecture. Dans `verifierLExport` (`contenuConstruit.ts`), l'export de référence (`choixComplet`) se construit sans les constats des modes perdus, qu'il n'emploie pas, et se garde par lecture. Test : deux vérifications sur la même lecture construisent la référence une fois ; un export altéré glissé par `construire` est encore refusé.
   - Dépend de : 1.1. Agent : `implementeur`.
-- [ ] 1.5 (en cours : implementeur) Sortie et verdict gardés. `construireLesTokens` garde sa sortie par lecture et par choix, et `verifierLExport` son verdict par lecture, choix et empreinte. Le paramètre de test `construire` contourne la mémoire. Test : revenir à un choix déjà construit ne reconstruit rien.
+- [x] 1.5 (c3ccb4f3) Sortie et verdict gardés. `construireLesTokens` garde sa sortie par lecture et par choix, et `verifierLExport` son verdict par lecture, choix et empreinte. Le paramètre de test `construire` contourne la mémoire. Test : revenir à un choix déjà construit ne reconstruit rien.
   - Dépend de : 1.4. Agent : `implementeur`.
 
 ## Étape 2. Calcul dans un Worker de l'interface
