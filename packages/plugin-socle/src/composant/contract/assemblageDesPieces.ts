@@ -392,6 +392,8 @@ export async function assemblerEn15(
   contexte.verifier();
   etape('compaction');
   await calculerParTranches(finirLaCompaction(contexte.tables));
+  // Sous-étapes mesurées : la trace d'un Button de 90 variantes y montrait 81 s sans les situer (P48).
+  etape('compaction.champs');
 
   const racine = proprietaires[0];
   const champsDeLHote = await champsDuProprietaire(racine, rangees.get(racine)!.etendus, rangees.get(racine)!.variants, contexte);
@@ -408,6 +410,7 @@ export async function assemblerEn15(
     };
   }
 
+  etape('compaction.elision');
   const gardes = <T>(reunion: Reunion<T>): Record<string, T> => Object.fromEntries([...reunion.entrees].filter(([cle]) => reunion.utilisees.has(cle)));
   const { componentSet } = hote.pourLaPublication;
   const contrat = await calculerParTranches(elideContractParEtapes<Contract>({
@@ -424,6 +427,7 @@ export async function assemblerEn15(
     ...(Object.keys(entrees).length > 0 ? { pieces: entrees } : {}),
   } as Contract, CATALOGUES_DE_VUES));
   // Les pertes se décident sur le contrat assemblé : le regroupement lit ses vues, et les pertes d'état attendent le verdict du kit.
+  etape('compaction.pertes');
   const sources: ProprietaireDePertes[] = proprietaires.map(({ cle, analyse, conflitsDeRole }) => ({ ...(cle === undefined ? {} : { cle }), analyse, conflitsDeRole }));
   const { diagnostics, partiel } = pertesDuContrat({ contrat, proprietaires: sources, tokensDApercu, apercusEnDur });
   if (diagnostics.length > 0) contrat.meta.diagnostics = diagnostics;
