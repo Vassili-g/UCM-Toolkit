@@ -79,7 +79,7 @@ Le sandbox lit Figma, envoie un instantané, et ne calcule plus le mode Tokens. 
   - Dépend de : 2.3. Agent : `implementeur-exigeant`.
 - [x] 2.5 (829de013) Repli dans le sandbox. Quand le Worker ne démarre pas, ne répond pas ou plante, le sandbox calcule sur l'instantané, comme depuis 1.0, et la console le dit (`[ucm:mesure-tokens]`, voie `sandbox`). Test : avec un Worker absent, une case cochée et Publier rendent le même contenu et le même verdict.
   - Dépend de : 2.3. Agent : `implementeur`.
-- [ ] 2.6 Second passage du banc dans Figma (case 0.5) sur le fichier du client. Si une case fige encore l'interface plus de 500 ms, la garde des modes perdus passe à Publier seulement.
+- [x] 2.6 (mainteneur) Second passage du banc dans Figma (case 0.5) sur le fichier du client. Si une case fige encore l'interface plus de 500 ms, la garde des modes perdus passe à Publier seulement. Le mainteneur a coché des cases puis publié dans l'Exporter, sur le fichier du client : aucune case ne fige l'interface, et Publier répond en 3 s environ. La garde des modes perdus reste donc à chaque contenu.
   - Dépend de : 2.4, 2.5. Agent : le mainteneur, puis la conversation principale.
 
 ## Étape 3. Mode Composant
