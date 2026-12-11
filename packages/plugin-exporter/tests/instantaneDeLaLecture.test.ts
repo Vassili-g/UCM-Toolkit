@@ -4,7 +4,7 @@ import test from 'node:test';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { compteursDeLaReference, construireLeContenu, verifierLExport } from '../src/tokens/contenuConstruit';
-import { construireLesTokens } from '../src/tokens/exportTokens';
+import { compteursDeLaMemoire, construireLesTokens } from '../src/tokens/exportTokens';
 import { cocherUneCollection, cocherUnDossier, rapprocherLeChoix } from '../src/tokens/choix';
 import { releverLesCollections } from '../src/tokens/collections';
 import { fichierDeTaille } from './aides/fichierDeTaille';
@@ -166,4 +166,80 @@ test('un export altéré glissé par construire est refusé, la référence mém
   const resultat = verifierLExport(lecture, complet, empreinte, altere);
   assert.equal(resultat.ok, false);
   assert.match(resultat.ok ? '' : resultat.refus, /^La publication du fichier de tokens est bloquée\. .*perd des données/);
+});
+
+/** Un choix qui ne diffère des autres que par sa clé : la sortie est la même, la mémoire les distingue. */
+const choixNumero = (base: EtatDuChoix, rang: number): EtatDuChoix => ({ ...base, apparues: { collections: [`n${rang}`], libraries: [] } });
+
+test('revenir à un choix déjà construit ne reconstruit rien et rend le même contenu', () => {
+  const lecture = fixture();
+  const [complet, partiel] = choixDe(lecture);
+  const avant = compteursDeLaMemoire.sortiesConstruites;
+  const un = construireLesTokens(lecture, complet).content;
+  const deux = construireLesTokens(lecture, partiel).content;
+  assert.equal(compteursDeLaMemoire.sortiesConstruites - avant, 2);
+  assert.equal(construireLesTokens(lecture, complet).content, un);
+  assert.equal(construireLesTokens(lecture, partiel).content, deux);
+  assert.equal(compteursDeLaMemoire.sortiesConstruites - avant, 2);
+  assert.equal(construireLesTokens(lecture).content, construireLesTokens(lecture).content);
+  assert.equal(compteursDeLaMemoire.sortiesConstruites - avant, 3);
+});
+
+test('une sortie gardée ne se modifie pas : les appelants la partagent', () => {
+  const lecture = fixture();
+  const sortie = construireLesTokens(lecture, choixDe(lecture)[0]);
+  assert.throws(() => (sortie.warnings as string[]).push('x'), TypeError);
+});
+
+test('un second verdict de même choix et de même empreinte ne relance pas la garde, une autre empreinte la relance', () => {
+  const lecture = fixture();
+  const [complet] = choixDe(lecture);
+  const empreinte = construireLeContenu(lecture, complet, depot).empreinte;
+  const avant = compteursDeLaReference.verdictsCalcules;
+  const premier = verifierLExport(lecture, complet, empreinte);
+  assert.deepEqual(verifierLExport(lecture, complet, empreinte), premier);
+  assert.equal(compteursDeLaReference.verdictsCalcules - avant, 1);
+  const refus = verifierLExport(lecture, complet, 'autre');
+  assert.equal(refus.ok, false);
+  assert.equal(compteursDeLaReference.verdictsCalcules - avant, 2);
+  assert.equal(verifierLExport(lecture, complet, 'autre'), refus);
+  assert.equal(compteursDeLaReference.verdictsCalcules - avant, 2);
+});
+
+test('le neuvième choix différent retire le premier de la mémoire, qui se reconstruit ensuite', () => {
+  const lecture = fixture();
+  const [depart] = choixDe(lecture);
+  const avant = compteursDeLaMemoire.sortiesConstruites;
+  for (let rang = 0; rang < 9; rang += 1) construireLesTokens(lecture, choixNumero(depart, rang));
+  assert.equal(compteursDeLaMemoire.sortiesConstruites - avant, 9);
+  construireLesTokens(lecture, choixNumero(depart, 8));
+  assert.equal(compteursDeLaMemoire.sortiesConstruites - avant, 9);
+  construireLesTokens(lecture, choixNumero(depart, 0));
+  assert.equal(compteursDeLaMemoire.sortiesConstruites - avant, 10);
+});
+
+test('construire contourne les deux mémoires, même après un verdict accepté gardé', () => {
+  // Moins de 20 variables par collection : aucune collision de nom, donc un verdict accepté.
+  const f = fichierDeTaille({ parCollection: 15 });
+  const lecture = lectureDuFichier(avecDesCles(f.fichier), f);
+  const [complet] = choixDe(lecture);
+  const empreinte = construireLeContenu(lecture, complet, depot).empreinte;
+  assert.equal(verifierLExport(lecture, complet, empreinte).ok, true);
+  const calcules = compteursDeLaReference.verdictsCalcules;
+  const altere: typeof construireLesTokens = (l, choix) => ({ ...construireLesTokens(l, choix), content: '{}' });
+  assert.equal(verifierLExport(lecture, complet, empreinte, altere).ok, false);
+  assert.equal(compteursDeLaReference.verdictsCalcules - calcules, 1);
+});
+
+test('une nouvelle lecture reconstruit la sortie et le verdict', () => {
+  const lecture = fixture();
+  const [complet] = choixDe(lecture);
+  const empreinte = construireLeContenu(lecture, complet, depot).empreinte;
+  verifierLExport(lecture, complet, empreinte);
+  const sorties = compteursDeLaMemoire.sortiesConstruites;
+  const verdicts = compteursDeLaReference.verdictsCalcules;
+  const neuve = fixture();
+  verifierLExport(neuve, complet, empreinte);
+  assert.ok(compteursDeLaMemoire.sortiesConstruites > sorties);
+  assert.equal(compteursDeLaReference.verdictsCalcules - verdicts, 1);
 });

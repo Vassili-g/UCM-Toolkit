@@ -1903,7 +1903,7 @@ type CompletDeLaLecture = {
 };
 const completsParLecture = new WeakMap<LectureDesVariables, CompletDeLaLecture>();
 /** Compte les exports complets construits, pour que les tests prouvent qu'un second choix ne reconstruit rien. */
-export const compteursDeLaMemoire = { completsConstruits: 0, listesDeContextes: 0, contextesParcourus: 0 };
+export const compteursDeLaMemoire = { sortiesConstruites: 0, completsConstruits: 0, listesDeContextes: 0, contextesParcourus: 0 };
 
 /**
  * Les contextes à comparer pour une feuille : un seul par combinaison des axes qu'elle atteint. La liste garde l'ordre de
@@ -2465,8 +2465,41 @@ function selectionRangee(choix: EtatDuChoix) {
  * jusqu'à la première variable exportée, sinon s'écrit en valeur finale (D2).
  */
 export function construireLesTokens(lecture: LectureDesVariables, choix?: EtatDuChoix): TokensExport {
-  return construireSansLesPertes(lecture, choix, true);
+  return memoireDeLaLecture(sortiesParLecture, lecture).garder(JSON.stringify(choix ?? null), () => {
+    compteursDeLaMemoire.sortiesConstruites += 1;
+    const sortie = construireSansLesPertes(lecture, choix, true);
+    // Rendue à plusieurs appelants : une écriture dans `warnings` fausserait les suivants, elle échoue donc.
+    Object.freeze(sortie.warnings);
+    return Object.freeze(sortie);
+  });
 }
+
+/**
+ * Au plus 8 résultats par lecture et par mémoire : une sortie pèse environ 1 Mo sur un gros fichier, et le designer revient
+ * rarement sur plus de quelques choix. Le plus ancien part le premier.
+ */
+export const RESULTATS_GARDES_PAR_LECTURE = 8;
+
+/** Une mémoire bornée de résultats, indexée par une clé de texte, dans l'ordre d'arrivée. */
+export type MemoireBornee<T> = { garder(cle: string, construire: () => T): T };
+
+/** La mémoire d'une lecture dans `parLecture`, créée au premier usage. La lecture est neuve à chaque lecture de Figma : rien ne survit à un changement du fichier. */
+export function memoireDeLaLecture<T>(parLecture: WeakMap<LectureDesVariables, Map<string, T>>, lecture: LectureDesVariables): MemoireBornee<T> {
+  let gardes = parLecture.get(lecture);
+  if (!gardes) { gardes = new Map(); parLecture.set(lecture, gardes); }
+  const table = gardes;
+  return {
+    garder(cle, construire) {
+      if (table.has(cle)) return table.get(cle) as T;
+      const resultat = construire();
+      table.set(cle, resultat);
+      if (table.size > RESULTATS_GARDES_PAR_LECTURE) table.delete(table.keys().next().value as string);
+      return resultat;
+    },
+  };
+}
+
+const sortiesParLecture = new WeakMap<LectureDesVariables, Map<string, TokensExport>>();
 
 /** Les maillons FLOAT d'une opacité gardent l'unité prouvée par un scope, un chemin ou une couleur composée. */
 function opacitesDuGraphe(graphe: Pick<ExportContext, 'variableById' | 'collectionById' | 'pathById'>): Set<string> {
