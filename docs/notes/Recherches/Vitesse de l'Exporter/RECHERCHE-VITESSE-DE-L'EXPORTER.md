@@ -70,9 +70,54 @@ Le profil CPU de six constructions à 1 500 variables donne 3,26 s, dont 2,70 s 
 - D4. Le mode Tokens garde l'export complet, sa table et la mémoire de ses lectures par objet `LectureDesVariables`. Une lecture neuve (Actualiser, Publier) repart de zéro.
 - D5. Les tests comptent les appels (exports JSON, constructions complètes, lectures de règles), pas des durées. La console écrit `[ucm:mesure-tokens]` avec la durée de chaque construction, pour la recette.
 
+## 4. Options
+
+### Réponse
+
+Recommandation, mesuré et déduit. Garder l'instantané, les mémoires de l'étape 1 et le Worker déjà décidé. Faire répondre `choix.ts` dans l'écran et supprimer les 400 ms de délai. Retirer le minuteur du mode Composant avec une invalidation sur événement et une garde complète avant l'envoi. Aucune combinaison mesurée ne prouve encore toutes les cibles.
+
+Mesuré dans Figma, 0.2. Sur 3 211 variables, la construction passe de 71 à 78 s sur l'hôte à 21 à 22 s sur l'instantané. La vérification passe de 213 à 72 s. Le relevé local de 0.3a contient 3 153 variables. Ses durées servent à classer les options, sans constituer une mesure du fichier de 0.2 dans un Worker Figma.
+
+Mesuré dans Chromium local. Les fonctions de choix essayées demandent au plus 0,3 ms, hors DOM, contre la cible de 100 ms. Le clic de 0.3a passe de 587,8 à 216,9 ms avec les contextes regroupés, soit 222 ms avec le retour du Worker. Un autre passage atteint 517,9 ms. Le complément mesure 135,2 ms pour la vue et 307,5 ms pour le contenu optimisé. Leur somme, 442,7 ms, dépasse 300 ms. La cible de contenu et la borne de gel de 500 ms restent à vérifier dans Figma.
+
+Mesuré et déduit. Publier paie 1 004 ms de lecture, 1 379 ms de copie et 310 ms de sérialisation et d'envoi, soit 2 693 ms avant la garde. Même un verdict repris en 1,7 à 4,3 ms ne ramène pas cette voie sous une seconde. Préparer la lecture au retour sur le plugin déplace cette attente. Cette préparation ne prouve pas qu'aucune variable n'a changé avant le clic. La signature du composant coûte encore 4 065 ms. Le délai réseau d'une publication s'ajoute à ces budgets.
+
+### Options classées
+
+Les gains Node et QuickJS viennent de passages distincts sous charge. Les lignes algorithmiques sont cumulatives. « Égalité » désigne les octets, l'empreinte et le verdict sur le relevé réel et `fichierDeTaille`. Les coûts nomment les fichiers proposés, sans modification dans cette recherche.
+
+| Option | Déclencheur | Gain mesuré | Certitude | Coût proposé | Garantie et maintien | Équivalence |
+|---|---|---|---|---|---|---|
+| 1. Instantané et Worker prêt à l'ouverture | Case et calcul | Figma, construction 71 à 78 s puis 21 à 22 s ; Worker local, clic de base 588 ms | mesuré ; doc | `tokens/instantane.ts`, `code.ts`, `ui/calculDesTokens*.ts`, socle ; 1.0 et 2.1 à 2.3 | Même code pur ; génération et réponse périmée écartée ; repli sandbox | Huit égalités du banc ; réponses comparées en mémoire |
+| 2. Complet, index et lecteurs gardés par lecture | Case | Node, construction 797 à 434 ms ; QuickJS, 11 395 à 6 383 ms | mesuré | `tokens/exportTokens.ts` ; 1.1 | Invalider toute mémoire à lecture différente | Égalité des variantes `complet` et `preparation` |
+| 3. Référence paresseuse et contextes utiles | Case et garde | Node, clic 929 à 362 ms ; QuickJS, 13 623 à 4 240 ms ; Worker, 588 à 217 ms | mesuré | `tokens/garde.ts`, `tokens/exportTokens.ts` ; 1.2 à 1.4 | Garder les métadonnées des feuilles absentes et le premier contexte du diagnostic | Égalité `paresseuse` et `contextes` ; mutations de la garde |
+| 4. Sortie et verdict repris, référence sans constats internes | Publier | Worker local, garde après case 469 à 936 ms selon passage ; reprise 1,7 à 4,3 ms | mesuré | `tokens/contenuConstruit.ts`, `tokens/exportTokens.ts`, Worker ; 1.5 et 2.4 | P23 1.17 reste ; reprise seulement sur instantané entier identique, choix et empreinte identiques | Égalité `fusion` ; description d'une collection exclue invalide la reprise |
+| 5. État local par `choix.ts` | Case visible | Chromium local, au plus 0,3 ms hors DOM ; aucun appel Figma au clic | mesuré ; déduit pour le rendu | `ui/`, `messages.ts` ; 2.3 | Cases et verrouillage locaux ; comptes, conflits et blocages reviennent du Worker | Réemploi des fonctions existantes ; comparer chaque état final au calcul courant |
+| 6. Copier pendant la lecture et lire moins de champs | Publier | Figma, poste copie 1 379 ms ; gain d'une fusion inconnu ; supprimer toute la copie laisserait 1 314 ms avant garde | mesuré pour le poste ; déduit pour le gain | `tokens/exportTokens.ts`, `tokens/instantane.ts` ; un lot de prototype | Garder alias, extensions et styles ; réduire les champs remet en cause l'identité entière exigée par 2.4 | À prouver sur les deux jeux et sur une mutation de chaque champ |
+| 7. Lecture anticipée au retour | Publier préparé | Jusqu'à 2 693 ms déplacés avant le clic ; durée totale inchangée | mesuré pour le poste ; déduit pour la préparation | `code.ts`, `messages.ts`, Worker ; un lot | Lecture fraîche au clic conservée en attendant Q3 ; `focus` ne certifie pas la fraîcheur | Mutation entre préparation et clic ; garde entière si fraîcheur inconnue |
+| 8. Garde incrémentale par dépendances | Case et Publier | Gain non mesuré ; zéro gain établi sur la lecture de Figma | déduit | `tokens/garde.ts`, graphe et Worker ; au moins deux lots | Invalider dépendants, axes, types et feuilles supprimées ; sinon garde entière | À prouver par mutations, cycles, modes et libraries sur les deux jeux |
+| 9. Constats de modes perdus à Publier seulement | Case | Prototype local, contenu 517 ms sur le relevé et 132 ms sur 1 500 variables ; 300 ms non prouvés | mesuré | `tokens/contenuConstruit.ts`, `tokens/exportTokens.ts`, `ui/` ; un lot après 0.5 | Diagnostics retardés ; P23 1.17 et les octets restent à Publier | Contenu et empreinte égaux ; verdict final entier égal |
+| 10. Invalidation sur événement, garde avant envoi | Composant au repos | Figma, 4 065 ms par signature supprimés au repos ; faux nœuds, zéro appel sans événement | mesuré ; doc ; commu | `code.ts`, `messages.ts`, `ui/` ; 3.1 réécrite | Le sceau reste obligatoire ; événement absent, fraîcheur inconnue ; garde complète avant envoi | Signature entière égale sur faux nœuds ; contrat inchangé à vérifier en 0.5 |
+
+### Mode Composant et P34
+
+Doc, lue le `2026-12-11`. [`documentchange`](https://developers.figma.com/docs/plugins/api/properties/figma-on/) exige `loadAllPagesAsync` sous `dynamic-page`. [`nodechange`](https://developers.figma.com/docs/plugins/api/properties/PageNode-on/) écoute une page. Écouter les pages du sujet et des maîtres limite le chargement. La cause de l'absence de 6.7 reste inconnue. Le code actuel ignore les événements pendant une opération et les maîtres des autres pages. Un [signalement de variante imbriquée](https://forum.figma.com/report-a-problem-6/changes-overrides-of-componentproperties-not-exposed-via-the-plugin-api-24016), lu le même jour, interdit de promettre une couverture complète sans recette.
+
+Réécriture proposée de 3.1, déduit. Retirer le minuteur. Charger les pages du sujet et des maîtres, puis enregistrer leurs écoutes. Toute retouche reçue invalide aussitôt la génération affichée, même pendant une analyse. Après regroupement des événements, relancer une seule analyse. Journaliser les événements bruts avant tout filtre. Au retour, à la resélection et avant Publier ou Télécharger, relire la signature complète et le sceau. Une erreur ou une génération changée refuse l'envoi. Garder un état de fraîcheur inconnue quand la couverture des événements manque. Q4 porte ce changement de produit.
+
+Mesuré et déduit. Sur faux nœuds, recomposer le JSON de 90 variantes après une seule variante coûte 24,4 ms sous Node et conserve les octets fabriqués. Le coût hôte manque à cette mesure. Une empreinte réduite de propriétés manque une modification vectorielle. Un rythme adaptatif conserve des appels au repos et retarde la détection. Ces deux voies ne remplacent pas la garde complète.
+
+### À mesurer en 0.5
+
+Mesurer dans Figma de bureau et dans le navigateur, `Developer VM` désactivée. Rendre froid, médiane, maximum et nombre de passages pour le démarrage du Worker, le transfert des 1,8 Mo, la vue, le contenu, la garde neuve et le verdict repris. Rendre séparément clic vers case peinte, clic vers contenu rendu et plus longue tâche du fil de Figma et de l'écran. Essayer dix choix effectifs et des clics rapprochés. Mesurer Publier de bout en bout, avec lecture au clic, puis avec préparation, et isoler le réseau. Comparer les octets et les verdicts sur le même instantané.
+
+Pour P34, compter les événements reçus avant et après filtrage pour une retouche directe, une variante imbriquée, un maître hors page, une suppression, un déplacement, les règles d'usage, le sceau, Ignorer, Annuler, Rétablir et une retouche pendant l'analyse. Mesurer le délai d'invalidation, les pages chargées, les appels au repos pendant 30 s et la garde avant envoi. Tester une variable modifiée entre préparation et clic. Une source muette ou une mesure au-dessus de la cible laisse la cible non validée.
+
 ## Questions au mainteneur
 
 | Question | Choix retenu en attendant |
 |---|---|
 | Q1. Une retouche faite pendant que le designer reste sur le canevas n'est vue qu'à son retour sur le plugin. Le pied peut donc dire « prêt » sur un dessin modifié tant que le plugin n'a pas été survolé. Est-ce acceptable ? | Oui : Publier relit la signature et refuse un dessin changé. |
 | Q2. Revenir sur un composant déjà analysé et inchangé pourrait réafficher son résultat sans relancer le moteur (mémoire des cinq derniers, par signature). Le faire après la recette du lot 2 ? | Décidé après la mesure de la recette. |
+| Q3. Le délai de Publier commence-t-il à la demande de préparation ou au clic après préparation ? | Mesurer depuis la demande de préparation. Garder la lecture au clic tant qu'aucune preuve ne couvre une retouche intercalaire. La seconde reste une cible non atteinte. |
+| Q4. P34 peut-il afficher une fraîcheur inconnue quand les événements ne suffisent pas à établir la validité en direct ? | Oui, avec invalidation immédiate sur tout événement reçu et garde complète avant l'envoi. Ce choix remplace l'accord provisoire de Q1. Si P34 exige un verdict courant en permanence, garder cette exigence non résolue jusqu'à 0.5. |
