@@ -10,6 +10,7 @@ import { extractRules, hasUsableRules } from 'ucm-plugin-socle/src/composant/con
 import type { ExtractedRules, ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { ETAPES_DE_L_ANALYSE, analyserLeComposant, getSelectedComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import type { ResultatDAnalyse } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+import { creerInventairesDeLaDemande, type InventairesDeLaDemande } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
 import { refusDePieceSeule } from 'ucm-plugin-socle/src/composant/contract/refusDePublication';
 import {
   abandonnerLaMesure, avancementCourant, compter, etape, fermerLaMesure, ouvrirLaMesure,
@@ -476,7 +477,7 @@ function sujetDeSelection(): ComponentNode | ComponentSetNode | null {
   return node.type === 'COMPONENT' ? componentOwner(node) : null;
 }
 
-async function afficherLeSujet(component: ComponentNode | ComponentSetNode): Promise<void> {
+async function afficherLeSujet(component: ComponentNode | ComponentSetNode, inventaires?: InventairesDeLaDemande): Promise<void> {
   const token = (selectionToken += 1);
   const lue = await lireLaSelection([component]);
   if (token !== selectionToken) return;
@@ -488,7 +489,9 @@ async function afficherLeSujet(component: ComponentNode | ComponentSetNode): Pro
   });
   if (!etat.cible) return;
 
-  const rules = await extractRules(component, sujetAffiche?.page ?? figma.currentPage);
+  const page = sujetAffiche?.page ?? figma.currentPage;
+  const scan = () => extractRules(component, page);
+  const rules = await (inventaires ? inventaires.reglesDeLaPage(page, component, scan) : scan());
 
   // La sélection a pu changer pendant la lecture asynchrone : on abandonne alors.
   if (token !== selectionToken) return;
@@ -1073,7 +1076,10 @@ async function refusDuSceau(analyse: AnalyseGardee): Promise<string | null> {
   const maitres = await maitresLocauxDe(analyse.noeud).catch(() => []);
   const dessin = await signatureDuSujet(analyse.noeud, maitres);
   const change = dessin.signature === null || dessin.signature !== analyse.dessin?.signature;
-  const refus = texteDuRefus(await jugerLeSceau(analyse.noeud));
+  // La déclaration du fichier ne fait pas partie de la signature du dessin.
+  const jugement = !change && analyse.sceau?.etat === 'verdict' && exigenceDeSceau(figma.root) === 'sceau'
+    ? analyse.sceau : await jugerLeSceau(analyse.noeud);
+  const refus = texteDuRefus(jugement);
   if (change) {
     programmerAnalyse(analyse.noeud, true);
     return refus ?? TEXTES.publication.composantModifie;
@@ -1151,21 +1157,22 @@ async function analyserComposant(
   // La signature se lit avant l'analyse : une retouche faite pendant l'analyse la rend différente à la relecture suivante.
   let lue: DessinLu | undefined;
   await analyser('Analyse du composant…', 'Contrat généré', 'component', operation, async (annoncer, options) => {
+    const inventaires = creerInventairesDeLaDemande();
     etape('signature');
     const maitres = await maitresLocauxDe(sujet.composant).catch(() => []);
     lue = await signatureDuSujet(sujet.composant, maitres);
     dessinAffiche = lue;
     retenirLaSelection();
     etape('sujet');
-    await afficherLeSujet(sujet.composant);
+    await afficherLeSujet(sujet.composant, inventaires);
     verifierAnnulation();
     const refus = refusDePieceSeule(sujet.composant.name);
     if (refus) throw new Error(refus);
-    const analyse = await analyserLeComposant(annoncer, { ...options, ...sujet });
+    const analyse = await analyserLeComposant(annoncer, { ...options, ...sujet, inventaires });
     verifierAnnulation();
     if (analyse.etat === 'annulee') throw new ExportAnnule();
     analyseDuSujet = analyse.interne;
-    await afficherLeSujet(sujet.composant);
+    await afficherLeSujet(sujet.composant, inventaires);
     return analyse.export;
   }, sujet.composant, () => lue);
   if (sujetAffiche !== sujet) return;

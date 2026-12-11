@@ -80,13 +80,16 @@ Le mode Tokens n'analyse rien : il construit le contenu du choix affiché à son
 
 Dans un fichier que sa déclaration pose en structure UCM, la publication d'un
 composant et son téléchargement local exigent le sceau de validation
-qu'UCM Architect a posé sur le composant. Au départ, l'Exporter relit le sceau
+qu'UCM Architect a posé sur le composant. À l'analyse, l'Exporter relit le sceau
 et les constats ignorés, projette le composant Figma par le socle et hache
-la projection par le kit. Il refuse
+la projection par le kit. Au départ, il relit la signature entière du dessin,
+variante par variante, avec le sceau et les clés d'Ignorer. Quand la signature
+est inchangée, il reprend le jugement gardé par l'analyse. Quand elle a changé
+ou reste illisible, il refuse le départ. Il relance alors l'analyse. Il refuse
 quand le sceau est absent, périmé ou invalide. Sans déclaration ou en
 structure libre, il ne lit rien et ne refuse rien. Une déclaration illisible
 ou d'une version future refuse, sans parler du sceau. L'Exporter n'écrit jamais
-le sceau. Il relit aussi le composant à l'analyse et au téléchargement de repli.
+le sceau. Le téléchargement de repli applique la même garde.
 À la fin de l'analyse, il transmet à l'interface le jugement qu'il garde
 (message `sceau`), seulement en structure UCM. Le message conserve chaque cause
 du verdict. Quand ce jugement n'est pas valide, le pied du mode Composant est
