@@ -18,6 +18,16 @@ import { createResizeGrip } from 'ucm-plugin-socle/src/ui/ResizeGrip';
 import { versSandbox } from './pont';
 import { creerCircuitDesTokens } from './calculDesTokensEcran';
 
+let dernierRegard = -Infinity;
+function signalerLeRegard(): void {
+  const maintenant = Date.now();
+  if (maintenant - dernierRegard < 1000) return;
+  dernierRegard = maintenant;
+  versSandbox({ type: 'regard' });
+}
+document.addEventListener('mouseenter', signalerLeRegard);
+window.addEventListener('focus', signalerLeRegard);
+
 /**
  * `index.html` déclare ce conteneur, et ce bundle n'est chargé dans aucun autre
  * document. Son absence signalerait un gabarit cassé, que le build refuse déjà

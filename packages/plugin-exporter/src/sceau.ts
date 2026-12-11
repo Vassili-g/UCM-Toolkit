@@ -16,6 +16,7 @@ import { creerCessionDeLaProjection, projeterLeComposant, type PortDeLaProjectio
 import { DECLARATION_NON_LISIBLE } from './connexion';
 import type { JugementTransmis } from './messages';
 import { TEXTES } from './ui/textes';
+import { ceder } from './cession';
 
 /** Le nœud qui porte le sceau : le component set ou le composant autonome, en lecture seule. */
 export interface NoeudDuSceau {
@@ -38,6 +39,14 @@ export function exigenceDeSceau(racine: RacineDuDocument): ExigenceDeSceau {
 
 /** Un nœud que Figma exporte en JSON : le composant affiché ou le maître local d'une de ses pièces. */
 export interface NoeudExportable {
+  readonly id?: string;
+  readonly type?: string;
+  readonly name?: string;
+  readonly key?: string;
+  readonly description?: string;
+  readonly componentPropertyDefinitions?: unknown;
+  readonly defaultVariant?: { readonly id?: string; readonly name?: string };
+  readonly children?: readonly NoeudExportable[];
   readonly removed?: boolean;
   exportAsync(reglages: { format: 'JSON_REST_V1' }): Promise<unknown>;
 }
@@ -61,20 +70,54 @@ export async function maitresLocauxDe(composant: ComponentNode | ComponentSetNod
   return maitres;
 }
 
-/**
- * Ce que la relecture du composant affiché compare d'une fois à l'autre (case 7.1), ou `null` si un export lève : le sceau
- * et les clés d'Ignorer, que l'export ne porte pas, puis l'export JSON du composant et de chaque maître local de ses pièces.
- * Un seul appel à Figma par nœud remplace les lectures propriété par propriété de la projection. La signature ne juge rien :
- * une signature changée relance l'analyse, qui recalcule l'empreinte du sceau.
- */
-export async function signatureDuDessin(racine: RacineDuDocument, noeud: NoeudDuSceau & NoeudExportable, maitres: readonly NoeudExportable[]): Promise<string | null> {
+/** Les champs hors des variantes que l'analyse et la projection du sceau lisent, ou `null` si une lecture lève. */
+export function enteteDuDessin(racine: RacineDuDocument, noeud: NoeudDuSceau & NoeudExportable, maitres: readonly NoeudExportable[]): string | null {
   try {
-    const parties = [noeud.getSharedPluginData(ESPACE_ARCHITECT, CLE_DU_SCEAU), racine.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.ignorer)];
-    for (const exporte of [noeud, ...maitres]) parties.push(exporte.removed ? 'retiré' : JSON.stringify(await exporte.exportAsync({ format: 'JSON_REST_V1' })));
+    return JSON.stringify([
+      noeud.getSharedPluginData(ESPACE_ARCHITECT, CLE_DU_SCEAU),
+      racine.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.ignorer),
+      ...[noeud, ...maitres].map((sujet) => sujet.removed ? 'retiré' : sujet.type === 'COMPONENT_SET' ? {
+        id: sujet.id, key: sujet.key, type: sujet.type, name: sujet.name, description: sujet.description,
+        componentPropertyDefinitions: sujet.componentPropertyDefinitions,
+        defaultVariant: sujet.defaultVariant && { id: sujet.defaultVariant.id, name: sujet.defaultVariant.name },
+        enfants: sujet.children?.map((enfant) => enfant.id),
+      } : { id: sujet.id, type: sujet.type }),
+    ]);
+  } catch { return null; }
+}
+
+/** La signature d'une variante ou d'un maître autonome, dans une tâche propre ; un nœud retiré n'est jamais exporté. */
+export async function signatureDUneVariante(noeud: NoeudExportable, pause = ceder): Promise<string | null> {
+  try {
+    await pause();
+    if (noeud.removed) return 'retiré';
+    if (noeud.type === 'COMPONENT_SET') return null;
+    return JSON.stringify(await noeud.exportAsync({ format: 'JSON_REST_V1' }));
+  } catch { return null; }
+}
+
+/**
+ * Signature en mémoire, sans jugement ni écriture. Chaque variante et chaque maître local s'exportent dans une tâche propre.
+ * Une différence relance l'analyse, qui recalcule l'empreinte du sceau.
+ */
+export async function signatureDuDessin(racine: RacineDuDocument, noeud: NoeudDuSceau & NoeudExportable, maitres: readonly NoeudExportable[],
+  options: { pause?: () => Promise<void>; retenir?: (noeud: NoeudExportable, signature: string) => void } = {}): Promise<string | null> {
+  try {
+    const entete = enteteDuDessin(racine, noeud, maitres);
+    if (entete === null) return null;
+    const parties = [entete];
+    for (const sujet of [noeud, ...maitres]) {
+      if (sujet.removed) { parties.push('retiré'); continue; }
+      const variantes = sujet.type === 'COMPONENT_SET' ? sujet.children ?? [] : [sujet];
+      for (const variante of variantes) {
+        const signature = await signatureDUneVariante(variante, options.pause);
+        if (signature === null) return null;
+        options.retenir?.(variante, signature);
+        parties.push(signature);
+      }
+    }
     return parties.join('\n');
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 /** Relit le sceau et les clés d'Ignorer, projette le composant Figma et compare son empreinte au sceau. Ne lève jamais. */

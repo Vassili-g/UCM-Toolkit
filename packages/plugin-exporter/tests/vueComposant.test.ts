@@ -392,3 +392,27 @@ test('un refus sans fichier est une carte sans ligne Où', () => {
   const carte = comme(vue(t).querySelector('.carte-constat'));
   assert.equal(carte.querySelector('.carte-constat-ou'), null);
 });
+
+test('P48 3.1 le survol et le focus partagent une limite de regard par seconde', (contexte) => {
+  contexte.mock.timers.enable({ apis: ['Date'], now: 0 });
+  const t = ouvrir();
+  const regards = () => t.envois.filter(({ type }) => type === 'regard').length;
+  t.survoler();
+  t.focaliser();
+  assert.equal(regards(), 1);
+  contexte.mock.timers.tick(999);
+  t.survoler();
+  assert.equal(regards(), 1);
+  contexte.mock.timers.tick(1);
+  t.focaliser();
+  assert.equal(regards(), 2);
+});
+
+test('P48 3.1 le refus provisoire du dessin garde le composant nommé', () => {
+  const t = ouvrir();
+  lancer(t, cibleJeu, 1);
+  t.recevoir({ ...verdict, code: 'a-publier', genre: 'component', action: 'publier' });
+  t.recevoir({ type: 'status', state: 'error', text: TEXTES.publication.composantModifie });
+  assert.ok(comme(vue(t).querySelector('.alerte')).textContent.includes(TEXTES.publication.composantModifie));
+  assert.ok(comme(vue(t).querySelector('.cible-nom')).textContent.includes('Card'));
+});

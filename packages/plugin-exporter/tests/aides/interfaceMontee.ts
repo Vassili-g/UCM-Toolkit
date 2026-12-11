@@ -39,12 +39,18 @@ export function monter(modeInitial: 'tokens' | 'composant' = 'tokens', calculate
   poserLeDom();
   const app = new ElementDeTest('DIV');
   const envois: Message[] = [];
-  const document = Object.assign(globalThis.document, { getElementById: () => app, body: new ElementDeTest('BODY') });
+  const ecoutesDuDocument = new Map<string, () => void>();
+  const ecoutesDeLaFenetre = new Map<string, () => void>();
+  const document = Object.assign(globalThis.document, {
+    getElementById: () => app, body: new ElementDeTest('BODY'),
+    addEventListener: (nom: string, rappel: () => void) => ecoutesDuDocument.set(nom, rappel),
+  });
   const contexte = {
     exports: {},
     onmessage: undefined as undefined | ((evenement: unknown) => void),
     document,
-    window: { addEventListener() {} },
+    window: { addEventListener: (nom: string, rappel: () => void) => ecoutesDeLaFenetre.set(nom, rappel) },
+    Date,
     setTimeout,
     URL,
     Blob,
@@ -72,7 +78,9 @@ export function monter(modeInitial: 'tokens' | 'composant' = 'tokens', calculate
   const barre = () => comme(app.querySelector('.header'));
   const bouton = (libelle: string) => barre().querySelectorAll('button').find((candidat) => candidat.textContent === libelle);
   const vue = (mode: string) => comme(app.querySelector(`[data-vue="${mode}"]`));
-  return { app: comme(app), envois, recevoir, barre, bouton, vue, reglages };
+  return { app: comme(app), envois, recevoir, barre, bouton, vue, reglages,
+    survoler: () => ecoutesDuDocument.get('mouseenter')?.(), focaliser: () => ecoutesDeLaFenetre.get('focus')?.(),
+  };
 }
 
 export type InterfaceMontee = ReturnType<typeof monter>;

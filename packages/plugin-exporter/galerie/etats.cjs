@@ -719,6 +719,18 @@ const ETATS = [
     ],
   },
   {
+    id: 'composant-modifie-depuis-analyse',
+    titre: 'Le composant a changé depuis l’analyse',
+    quand: 'Une variante jamais sélectionnée a changé avant Publier ou Télécharger.',
+    regarder: 'Le refus demande de publier après la nouvelle analyse. Le composant reste nommé.',
+    existe: true,
+    atteinte: [
+      ...PIED_ANALYSE,
+      PIED_A_PUBLIER,
+      { message: { type: 'status', state: 'error', text: TEXTES.publication.composantModifie } },
+    ],
+  },
+  {
     id: 'export-impossible',
     titre: 'Export impossible',
     quand:

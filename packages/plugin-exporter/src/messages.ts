@@ -111,6 +111,7 @@ export type UiRequest =
    * rien ; la publication consomme ce qu'elle a produit.
    */
   | { type: 'ui-ready' }
+  | { type: 'regard' }
   | { type: 'mode'; mode: Mode }
   | { type: 'actualiser' }
   /** Le choix entier après chaque case changée (1.5) ; ignoré tant que le choix est « non lu ». */

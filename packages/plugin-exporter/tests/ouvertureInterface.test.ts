@@ -58,7 +58,7 @@ for (const immediat of [false, true]) {
     };
     const contexte = {
       exports: {}, onmessage: undefined as undefined | ((event: unknown) => void),
-      document: { getElementById: () => app, createElement: element },
+      document: { getElementById: () => app, createElement: element, addEventListener() {} },
       window: { addEventListener() {} },
       require: (nom: string) => { assert.ok(nom in modules, nom); return modules[nom]; },
     };
