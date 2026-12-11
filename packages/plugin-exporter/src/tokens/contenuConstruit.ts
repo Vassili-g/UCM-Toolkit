@@ -11,7 +11,7 @@ import type { EtatDuDepot, LectureDuDepot } from '../depot';
 import { cocherUneLibrary, rapprocherLeChoix } from './choix';
 import type { EtatDuChoix } from './choix';
 import { releverLesCollections } from './collections';
-import { TokensExportError, construireLesTokens, construireSansLesPertes } from './exportTokens';
+import { TokensExportError, construireLesTokens, construireSansLesPertes, memoireDeLaLecture } from './exportTokens';
 import type { LectureDesVariables, TokensExport } from './exportTokens';
 import type { ConstatDeCollection } from './collections';
 import { constatsDeLaGarde, garderLExportFiltre } from './garde';
@@ -72,7 +72,8 @@ function choixComplet(lecture: LectureDesVariables): EtatDuChoix {
 
 const referencesParLecture = new WeakMap<LectureDesVariables, Record<string, unknown>>();
 /** Compte les exports de référence construits, pour que les tests prouvent qu'une seconde vérification sur la même lecture n'en reconstruit aucun. */
-export const compteursDeLaReference = { construites: 0 };
+export const compteursDeLaReference = { construites: 0, verdictsCalcules: 0 };
+const verdictsParLecture = new WeakMap<LectureDesVariables, Map<string, ExportVerifie>>();
 
 /**
  * L'export de référence de la garde, gardé par lecture : chaque clic reconstruisait le même fichier complet. Il se construit sans
@@ -146,6 +147,13 @@ export function verifierLExport(
   empreinte: string | null,
   construire: typeof construireLesTokens = construireLesTokens,
 ): ExportVerifie {
+  if (construire !== construireLesTokens) return calculerLeVerdict(lecture, choix, empreinte, construire);
+  // Le verdict ne dépend que de la lecture, du choix et de l'empreinte, refus compris : une relecture de Figma vide la mémoire.
+  return memoireDeLaLecture(verdictsParLecture, lecture).garder(JSON.stringify([choix, empreinte]), () => calculerLeVerdict(lecture, choix, empreinte, construire));
+}
+
+function calculerLeVerdict(lecture: LectureDesVariables, choix: EtatDuChoix, empreinte: string | null, construire: typeof construireLesTokens): ExportVerifie {
+  compteursDeLaReference.verdictsCalcules += 1;
   let sortie: TokensExport;
   let complet: Record<string, unknown>;
   try {
