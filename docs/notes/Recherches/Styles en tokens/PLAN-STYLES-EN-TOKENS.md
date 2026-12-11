@@ -8,11 +8,11 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
 
 ## Étape 1. Relevé et décisions
 
-- [ ] 1.1 (mainteneur). Lancer le plugin de relevé de `_local/p23/styles/releve-styles/` sur le fichier du client et déposer le JSON dans `_local/p23/styles/releve-styles/resultats/`. Mode d'emploi : section 5 de la recherche.
+- [x] 1.1 (a9be524c) (mainteneur). Lancer le plugin de relevé de `_local/p23/styles/releve-styles/` sur le fichier du client et déposer le JSON dans `_local/p23/styles/releve-styles/resultats/`. Mode d'emploi : section 5 de la recherche.
   - Dépend de : rien. Agent : le mainteneur.
 - [ ] 1.2 (mainteneur). Trancher Q4 : les valeurs en dur sont-elles publiées, avec une mention « à vérifier » ? Section 8 de la recherche.
   - Dépend de : rien. Agent : le mainteneur.
-- [ ] 1.3 Lire le relevé : comptes des trois sortes, unités des interlignes, liaisons des ombres et du dégradé, interlignes « Auto », flous, polices inconnues. Écrire dans la recherche la règle de conversion ou le refus de chaque cas rencontré.
+- [x] 1.3 (a9be524c) Lire le relevé : comptes des trois sortes, unités des interlignes, liaisons des ombres et du dégradé, interlignes « Auto », flous, polices inconnues. Écrire dans la recherche la règle de conversion ou le refus de chaque cas rencontré.
   - Dépend de : 1.1. Agent : la conversation principale.
 
 ## Étape 2. Écran du mode Tokens
