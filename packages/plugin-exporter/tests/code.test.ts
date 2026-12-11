@@ -3262,7 +3262,10 @@ test('5.8 un point bloquant de l’export (modes perdus) refuse la publication',
   assert.equal(points.length, 1);
   assert.equal(points[0].severite, 'danger');
   assert.match(points[0].titre, /« Brand Tokens »/);
-  assert.deepEqual(JSON.parse(JSON.stringify(points[0].elements)), ['Semantic / spacing/chain', 'Semantic / text/weight']);
+  assert.deepEqual(JSON.parse(JSON.stringify(points[0].elements)), [
+    'Semantic / spacing/chain : en Mode 1, cite Brand Tokens / radius/base',
+    'Semantic / text/weight : en Mode 1, cite Brand Tokens / typography/heading-weight',
+  ]);
   assert.equal(points[0].operation, 2);
 });
 
@@ -3299,7 +3302,10 @@ test('7.3 un point bloquant né du choix (modes perdus) suit le choix, sans Publ
   const message = contenusConstruits(h).at(-1);
   assert.ok(message?.type === 'contenu-construit');
   assert.equal(message.bloquants.length, 1);
-  assert.deepEqual(JSON.parse(JSON.stringify(message.bloquants[0].elements)), ['Semantic / spacing/chain', 'Semantic / text/weight']);
+  assert.deepEqual(JSON.parse(JSON.stringify(message.bloquants[0].elements)), [
+    'Semantic / spacing/chain : en Mode 1, cite Brand Tokens / radius/base',
+    'Semantic / text/weight : en Mode 1, cite Brand Tokens / typography/heading-weight',
+  ]);
 });
 
 test('5.8 un export filtré que la garde de 1.17 trouve altéré refuse la publication', async () => {

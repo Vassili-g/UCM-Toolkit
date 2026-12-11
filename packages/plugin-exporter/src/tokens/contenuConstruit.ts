@@ -89,27 +89,15 @@ function referenceDeLaLecture(lecture: LectureDesVariables): Record<string, unkn
   return reference;
 }
 
-/**
- * Les clés des variables que les points bloquants nomment, sur la ligne « collection / variable » que le constat des modes perdus
- * écrit. La garde ne compte pas une seconde fois leurs pertes de contexte.
- */
-function clesNommees(lecture: LectureDesVariables, points: readonly PointACorriger[]): Set<string> {
-  const collections = new Map([...lecture.collections, ...lecture.collectionsDistantes].map(({ id, name }) => [id, name]));
-  const parNom = new Map([...lecture.variables, ...lecture.variablesDistantes]
-    .map((variable) => [`${collections.get(variable.variableCollectionId) ?? ''} / ${variable.name}`, variable.key]));
-  const cles = points.flatMap(({ elements }) => elements ?? []).flatMap((nom) => parNom.get(nom) ?? []);
-  return new Set(cles);
-}
-
 /** Les points `danger` de l'export : seul filtre de la sévérité, que le contenu construit montre avant le clic et que Publier refuse. */
 function pointsDanger(sortie: TokensExport): PointACorriger[] {
   return [...sortie.parties.values()].filter(({ severite }) => severite === 'danger');
 }
 
 /** Les points qui refusent la publication au clic : les points `danger`, puis les écarts de la garde avec l'export complet. */
-function bloquantsDeLExport(lecture: LectureDesVariables, sortie: TokensExport, complet: Record<string, unknown>): PointACorriger[] {
+function bloquantsDeLExport(sortie: TokensExport, complet: Record<string, unknown>): PointACorriger[] {
   const danger = pointsDanger(sortie);
-  const ecarts = garderLExportFiltre(JSON.parse(sortie.content), complet, { modesPerdus: clesNommees(lecture, danger) });
+  const ecarts = garderLExportFiltre(JSON.parse(sortie.content), complet, { modesPerdus: sortie.clesAuxModesPerdus });
   return [...danger, ...constatsDeLaGarde(ecarts)];
 }
 
@@ -167,6 +155,6 @@ function calculerLeVerdict(lecture: LectureDesVariables, choix: EtatDuChoix, emp
   }
   const illisibles = vueDuChoix(lecture, choix).blocages;
   if (illisibles.length > 0) return { ok: false, refus: refusDesCibles(illisibles), points: [] };
-  const points = bloquantsDeLExport(lecture, sortie, complet);
+  const points = bloquantsDeLExport(sortie, complet);
   return points.length > 0 ? { ok: false, refus: refusDesPoints(points), points } : { ok: true, contenu: sortie.content, warnings: sortie.warnings };
 }

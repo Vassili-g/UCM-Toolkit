@@ -77,6 +77,8 @@ export type TokensExport = {
    * `tokens.json`, dont le format DTCG ne prévoit aucun diagnostic UCM.
    */
   parties: ReadonlyMap<string, PointACorriger>;
+  /** Les clés déjà nommées par les modes perdus, pour que la garde ne dépende pas du texte du constat. */
+  clesAuxModesPerdus?: ReadonlySet<string>;
 };
 
 export type LectureDesVariables = {
@@ -1869,7 +1871,7 @@ export function perimetreDeLExport(lecture: LectureDesVariables, choix: EtatDuCh
 }
 
 /** Une collection dont des modes se perdent, et les variables exportées qui en perdent la valeur. */
-type PerteDeModes = { collection: VariableCollection; variables: Variable[] };
+type PerteDeModes = { collection: VariableCollection; variables: Map<Variable, Map<string, Set<Variable>>> };
 
 type FeuilleDeLecture = { $value: unknown; $type?: string; $extensions?: Record<string, any> };
 type DeclarationDAxe = { modes: string[]; default: string; extensions?: Record<string, unknown> };
@@ -2058,13 +2060,20 @@ function modesPerdus(
     return Math.abs(a.alpha - b.alpha) <= Number.EPSILON * 8 * Math.max(Math.abs(a.alpha), Math.abs(b.alpha))
       && canonique({ ...a, alpha: 0 }) === canonique({ ...b, alpha: 0 });
   };
-  type EcartDeContexte = { variable: Variable; chemin: string; dependances: Set<string>; collections: Set<string> };
+  type EcartDeContexte = {
+    variable: Variable; chemin: string; dependances: Set<string>; collections: Set<string>;
+    mode: string; cibles: Map<string, Set<Variable>>;
+  };
   const ecartsParContexte = new Map<string, EcartDeContexte[]>();
-  const noter = (variable: Variable, collectionId: string) => {
+  const noter = (variable: Variable, collectionId: string, mode: string, cibles: Iterable<Variable>) => {
     const collection = ctx.collectionById.get(collectionId);
     if (!collection) return;
-    const perte = pertes.get(collection.id) ?? { collection, variables: [] };
-    if (!perte.variables.includes(variable)) perte.variables.push(variable);
+    const perte = pertes.get(collection.id) ?? { collection, variables: new Map<Variable, Map<string, Set<Variable>>>() };
+    const parMode = perte.variables.get(variable) ?? new Map<string, Set<Variable>>();
+    const citees = parMode.get(mode) ?? new Set<Variable>();
+    for (const cible of cibles) citees.add(cible);
+    parMode.set(mode, citees);
+    perte.variables.set(variable, parMode);
     pertes.set(collection.id, perte);
   };
   for (const [chemin, feuille] of indexFiltre) {
@@ -2088,12 +2097,19 @@ function modesPerdus(
       const obtenue = lireFiltre(chemin, contexteFiltre(contexte));
       if (memesValeurs(attendue.valeur, obtenue.valeur)) continue;
       const cleContexte = cleDeContexte(contexte);
-      const ecart = { variable, chemin, dependances: obtenue.dependances, collections: new Set<string>() };
+      const nomDeLaFeuille = axe ? contexte[nomAxe] ?? axe.default
+        : normalizeName(origine?.modes.find((mode) => mode.modeId === origine.defaultModeId)?.name ?? '');
+      const nomFigma = origine ? nomFigmaDuMode(origine, nomDeLaFeuille) : nomDeLaFeuille;
+      const extension = axe ? contexte[axeDesExtensions(nomAxe)] : undefined;
+      const nomExtension = ctx.axes.get(origine?.id ?? '')?.extensions.find(({ nom }) => nom === extension)?.collection.name ?? extension;
+      const mode = extension !== undefined && extension !== MODE_DE_BASE ? `${nomExtension}, ${nomFigma}` : nomFigma;
+      const ecart: EcartDeContexte = {
+        variable, chemin, dependances: obtenue.dependances, collections: new Set<string>(),
+        mode, cibles: new Map(),
+      };
       const ecarts = ecartsParContexte.get(cleContexte) ?? [];
       ecarts.push(ecart);
       ecartsParContexte.set(cleContexte, ecarts);
-      const nomDeLaFeuille = axe ? contexte[nomAxe] ?? axe.default
-        : normalizeName(origine?.modes.find((mode) => mode.modeId === origine.defaultModeId)?.name ?? '');
       for (const dependance of attendue.dependances) {
         if (dependance === chemin) continue;
         const cible = variablesCompletes.get(dependance);
@@ -2112,6 +2128,9 @@ function modesPerdus(
         const contexteDeBase = { ...contexte, [axeCible]: repli, [axeDesExtensions(axeCible)]: MODE_DE_BASE };
         if (memesValeurs(lireComplet(dependance, contexte).valeur, lireComplet(dependance, contexteDeBase).valeur)) continue;
         ecart.collections.add(collection.id);
+        const cibles = ecart.cibles.get(collection.id) ?? new Set<Variable>();
+        if (cible) cibles.add(cible);
+        ecart.cibles.set(collection.id, cibles);
       }
     }
   }
@@ -2122,16 +2141,22 @@ function modesPerdus(
       for (const cause of ecarts) {
         if (ecart.dependances.has(cause.chemin)) cause.collections.forEach((collectionId) => collections.add(collectionId));
       }
-      collections.forEach((collectionId) => noter(ecart.variable, collectionId));
+      for (const collectionId of collections) {
+        const cibles = new Set(ecart.cibles.get(collectionId));
+        for (const cause of ecarts) {
+          if (ecart.dependances.has(cause.chemin)) cause.cibles.get(collectionId)?.forEach((cible) => cibles.add(cible));
+        }
+        noter(ecart.variable, collectionId, ecart.mode, cibles);
+      }
     }
   }
   return pertes;
 }
 
-/**
- * Dit chaque collection dont des modes se perdent, et les variables exportées qui la citent. Un point bloquant :
- * ce qu'il décrit n'est pas dans le fichier, et rien d'autre ne le dit. Une ligne par variable, avec sa collection.
- */
+function nomFigmaDuMode(collection: VariableCollection, nom: string): string {
+  return collection.modes.find((mode) => normalizeName(mode.name) === nom)?.name ?? nom;
+}
+
 /**
  * Dit chaque variable publiée dont la valeur manque dans un mode : un `null` du fichier, valeur par défaut, mode ou surcharge
  * d'extension. Un point bloquant, décidé par le mainteneur à la recette 8.4 de P23 : aucune valeur absente ne part vers le
@@ -2148,7 +2173,7 @@ function constaterLesValeursAbsentes(
     const variable = variableByPath.get(chemin);
     const collection = variable ? collectionById.get(variable.variableCollectionId) : undefined;
     if (!variable || !collection) continue;
-    const nomFigma = (nom: string) => collection.modes.find((mode) => normalizeName(mode.name) === nom)?.name ?? nom;
+    const nomFigma = (nom: string) => nomFigmaDuMode(collection, nom);
     const modes = new Set<string>();
     const parMode = feuille.$extensions?.[EXTENSION_MODES_TOKENS] as Record<string, unknown> | undefined;
     if (parMode) Object.entries(parMode).forEach(([nom, valeur]) => { if (valeur === null) modes.add(nomFigma(nom)); });
@@ -2169,11 +2194,17 @@ function constaterLesValeursAbsentes(
   }));
 }
 
+/** Un élément par variable, avec les modes et les cibles dont la comparaison prouve la perte. */
 function constaterLesModesPerdus(pertes: ReadonlyMap<string, PerteDeModes>, ctx: ExportContext, warnings: string[]): void {
   const parNom = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const nomVariable = (variable: Variable) => `${ctx.collectionById.get(variable.variableCollectionId)?.name ?? ''} / ${variable.name}`;
   for (const { collection, variables } of [...pertes.values()].sort((a, b) => parNom(a.collection.name, b.collection.name))) {
-    const elements = variables
-      .map((variable) => `${ctx.collectionById.get(variable.variableCollectionId)?.name ?? ''} / ${variable.name}`)
+    const elements = [...variables]
+      .map(([variable, parMode]) => {
+        const causes = [...parMode].sort(([a], [b]) => parNom(a, b))
+          .flatMap(([mode, cibles]) => [...cibles].map(nomVariable).sort(parNom).map((cible) => `en ${mode}, cite ${cible}`));
+        return causes.length > 0 ? `${nomVariable(variable)} : ${causes.join(' ; ')}` : nomVariable(variable);
+      })
       .sort(parNom);
     warnings.push(noterLesParties(warnings, {
       severite: 'danger',
@@ -2181,7 +2212,7 @@ function constaterLesModesPerdus(pertes: ReadonlyMap<string, PerteDeModes>, ctx:
       titre: `Des variables publiées utilisent la collection « ${collection.name} » sans tous ses modes :`,
       elements,
       impact: 'Le développeur reçoit la valeur d’un seul mode pour ces variables.',
-      action: `Dans la fenêtre Variables de Figma, liez ces variables à une variable publiée. Sinon, cochez « ${collection.name} » et tous ses modes dans le plugin.`,
+      action: `Dans la fenêtre Variables de Figma, liez ces variables à une variable publiée dans les modes nommés. Sinon, cochez « ${collection.name} » et tous ses modes dans le plugin.`,
     }));
   }
 }
@@ -2696,7 +2727,7 @@ export function construireSansLesPertes(lecture: LectureDesVariables, choix?: Et
     ...Object.entries(tree),
   ]);
 
-  const sortie = {
+  const sortie: TokensExport = {
     filename: 'tokens.json',
     content: serializeJson(fichier),
     warningCount: warnings.length,
@@ -2704,7 +2735,9 @@ export function construireSansLesPertes(lecture: LectureDesVariables, choix?: Et
     parties: partiesDe(warnings),
   };
   if (verifierLesPertes) {
-    constaterLesModesPerdus(modesPerdus(lecture, choix, sortie, ctx), ctx, warnings);
+    const pertes = modesPerdus(lecture, choix, sortie, ctx);
+    constaterLesModesPerdus(pertes, ctx, warnings);
+    if (pertes.size > 0) sortie.clesAuxModesPerdus = new Set([...pertes.values()].flatMap(({ variables }) => [...variables.keys()].map(({ key }) => key)));
     sortie.warningCount = warnings.length;
     sortie.parties = partiesDe(warnings);
   }
