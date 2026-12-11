@@ -7,6 +7,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { buildSync } from 'esbuild';
 import { getQuickJS } from 'quickjs-emscripten';
+import { execFileSync } from 'node:child_process';
 import { collection, variable } from './fichierDeVariables';
 import { lancerLeBanc } from '../src/banc/index';
 import { PASSAGES_DANS_FIGMA } from '../src/banc/mesures';
@@ -30,9 +31,9 @@ test('la commande du banc ne charge pas code.ts et l’ouverture normale reste s
   }
 });
 
-test('QuickJS démarre le bundle distribué sur chacune des deux entrées du menu', async () => {
-  const bundle = buildSync({ entryPoints: [join(__dirname, '../src/entree.ts')], bundle: true, write: false,
-    platform: 'browser', target: 'chrome80', logLevel: 'silent' }).outputFiles[0].text;
+test('QuickJS démarre le bundle distribué sur les deux entrées du menu', async () => {
+  execFileSync(process.execPath, [join(__dirname, '../scripts/build-code.cjs')]);
+  const bundle = readFileSync(join(__dirname, '../dist/code.js'), 'utf8');
   const qjs = await getQuickJS();
   for (const command of ['ouvrir', 'banc-p48']) {
     const vm = qjs.createVm();
@@ -82,7 +83,9 @@ test('le moteur local QuickJS peut relever la fixture inventée du banc', async 
   } finally { vm.dispose(); }
 });
 
-test('le faux Figma renvoie le transfert et le JSON ne contient aucun nom, identifiant ou valeur du fichier', async () => {
+for (const mode of ['normal', 'muet']) test(`le faux Figma et le Worker ${mode} rendent un bilan complet sans donnée du fichier`, async () => {
+  const { creerCalculateurDuBanc } = await import('../src/banc/clientTravailleur');
+  const { mesurerDansLeTravailleur } = await import('../src/banc/travailleur');
   const c = collection('SECRET-C', 'SECRET-C', ['SECRET-M']);
   const v = variable(c, 'SECRET-V', 'SECRET-N', 'STRING', ['SECRET-VALEUR']);
   Object.assign(c, { key: 'SECRET-KEY-C' });
@@ -97,7 +100,14 @@ test('le faux Figma renvoie le transfert et le JSON ne contient aucun nom, ident
     if (message.type === 'transfert') setTimeout(() => ui.onmessage({ type: 'retour', numero: message.numero, longueur: message.texte.length }), 0);
     if (message.type === 'etape') etapes.push({ etape: message.etape, texte: message.texte });
     if (message.type === 'bilan') bilan = JSON.parse(message.texte);
+    if (message.type === 'worker') client.recevoir(message);
+    if (message.type === 'taches-ecran') setTimeout(() => ui.onmessage({ type: 'taches-ecran-resultat', bilan: { methode: 'longtask', plusLongueMs: 0, plusDe50Ms: 0 } }), 0);
   } };
+  const client = creerCalculateurDuBanc({ envoyer: resultat => ui.onmessage({ type: 'worker-resultat', bilan: resultat }), fabriquer: () => {
+    const faux: any = { terminate() {}, postMessage(requete: any) { if (mode === 'normal') setTimeout(() => faux.onmessage({ data: mesurerDansLeTravailleur(requete) }), 0); } };
+    if (mode === 'normal') setTimeout(() => faux.onmessage({ data: { type: 'demarre' } }), 0);
+    return faux;
+  }, planifier: (rappel, ms) => { const timer = setTimeout(rappel, mode === 'muet' ? 0 : ms); return () => clearTimeout(timer); } });
   (globalThis as any).figma = {
     editorType: 'figma', currentPage: { selection: [] }, ui,
     root: { name: 'SECRET-FICHIER', documentColorProfile: 'SRGB' },
@@ -121,6 +131,10 @@ test('le faux Figma renvoie le transfert et le JSON ne contient aucun nom, ident
   assert.equal(bilan.transfert.erreurs, 0);
   assert.equal(bilan.transfert.passages, PASSAGES_DANS_FIGMA - 1);
   assert.ok(bilan.egalites.every((e: any) => e.egaux === true));
+  if (mode === 'normal') {
+    assert.ok(bilan.egalitesWorker.every((e: any) => e.egaux === true));
+    assert.equal(bilan.worker.type, 'resultat');
+  } else assert.equal(bilan.worker.cause, 'demarrage');
 });
 
 test('une lecture en échec ne fait pas planter le banc ni publier son message', async () => {
