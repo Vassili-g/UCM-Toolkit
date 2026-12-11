@@ -5,15 +5,21 @@ import { creerCalculsTokens, compterLeFichier, parcourirLesChamps } from './calc
 import { ECRAN_DU_BANC } from './ecran';
 import { creerMesures, type Mesure } from './mesures';
 import { mesurerLeComposant, tailleEnOctets } from './composant';
+import { mesurerLaLecture } from './lecture';
+import type { BilanDuWorker } from './clientTravailleur';
 
 /** Protocole privé de l'écran du banc, indépendant des demandes du plugin normal. */
 function ouvrirLEcran() {
   let pret = false;
   let numero = 0;
   let attente: { numero: number; longueur: number; resolve: () => void; reject: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
+  let recevoirWorker: ((bilan: BilanDuWorker) => void) | undefined;
+  let recevoirTaches: ((bilan: unknown) => void) | undefined;
   // L'écran rend la longueur reçue, pas le texte : un écho de l'instantané en recopiait plusieurs mégaoctets dans le sandbox.
-  figma.ui.onmessage = (message: { type?: string; numero?: number; longueur?: number }) => {
+  figma.ui.onmessage = (message: { type?: string; numero?: number; longueur?: number; bilan?: any }) => {
     if (message?.type === 'pret') pret = true;
+    if (message?.type === 'worker-resultat') recevoirWorker?.(message.bilan);
+    if (message?.type === 'taches-ecran-resultat') recevoirTaches?.(message.bilan);
     if (message?.type !== 'retour' || !attente || message.numero !== attente.numero) return;
     const courante = attente;
     attente = null;
@@ -23,6 +29,28 @@ function ouvrirLEcran() {
   figma.showUI(ECRAN_DU_BANC, { width: 680, height: 460, themeColors: false });
   const debut = Date.now();
   return {
+    async worker(texte: string): Promise<BilanDuWorker & { retourVersSandboxMs?: number }> {
+      if (!pret) return { cause: 'indisponible' };
+      return new Promise(resolve => {
+        const timer = setTimeout(() => { recevoirWorker = undefined; resolve({ cause: 'echec' }); }, 600000);
+        recevoirWorker = bilan => {
+          clearTimeout(timer);
+          recevoirWorker = undefined;
+          resolve('cause' in bilan ? bilan : { ...bilan, retourVersSandboxMs: Date.now() - bilan.envoyeA });
+        };
+        try { figma.ui.postMessage({ type: 'worker', demande: 1, texte, envoyeA: Date.now() }); }
+        catch { clearTimeout(timer); recevoirWorker = undefined; resolve({ cause: 'echec' }); }
+      });
+    },
+    async taches(action?: 'debut-signature' | 'fin-signature'): Promise<unknown> {
+      if (!pret) return { methode: 'indisponible' };
+      return new Promise(resolve => {
+        const timer = setTimeout(() => { recevoirTaches = undefined; resolve({ methode: 'indisponible' }); }, 10000);
+        recevoirTaches = bilan => { clearTimeout(timer); recevoirTaches = undefined; resolve(bilan); };
+        try { figma.ui.postMessage({ type: 'taches-ecran', action }); }
+        catch { clearTimeout(timer); recevoirTaches = undefined; resolve({ methode: 'indisponible' }); }
+      });
+    },
     async transfert(texte: string): Promise<void> {
       // L'écran est créé au départ. Le premier message confirme qu'il peut recevoir le transfert.
       if (!pret) throw new Error();
@@ -67,6 +95,8 @@ export async function lancerLeBanc(): Promise<void> {
     bilan.lireLesVariables = await mesures.mesurer(lireLesVariables, (valeur) => { lecture = valeur; });
     bilan.getLocalVariablesAsync = await mesures.mesurer(() => figma.variables.getLocalVariablesAsync());
     if (lecture) {
+      ecran.etape('lecture décomposée', bilan);
+      try { bilan.lectureDecomposee = await mesurerLaLecture(lecture); } catch { erreurs.push(5); }
       ecran.etape('instantané', bilan);
       bilan.proprietesHote = await mesures.mesurer(() => parcourirLesChamps(lecture!));
       // Le parcours de la copie demande une première acquisition, hors des six constructions mesurées ensuite.
@@ -91,6 +121,10 @@ export async function lancerLeBanc(): Promise<void> {
         }
       }
       bilan.egalites = calculs[0] && calculs[1] ? calculs[0].comparer(calculs[1]) : null;
+      const worker = bilan.worker as BilanDuWorker | undefined;
+      if (worker && !('cause' in worker) && calculs[1]) {
+        bilan.egalitesWorker = calculs[1].comparer({ sorties: () => worker.sorties });
+      }
       bilan.longueursContenu = calculs.map((source) => source?.longueurs() ?? []);
     } else erreurs.push(1);
   } catch { erreurs.push(3); }
@@ -98,10 +132,13 @@ export async function lancerLeBanc(): Promise<void> {
   instantane = undefined;
   if (composant) {
     ecran.etape('signature du composant', bilan);
-    try { bilan.composant = await mesurerLeComposant(composant, mesures); }
+    try { bilan.composant = await mesurerLeComposant(composant, mesures, { tachesEcran: {
+      commencer: () => ecran.taches('debut-signature'), terminer: () => ecran.taches('fin-signature'),
+    } }); }
     catch { erreurs.push(4); }
   } else bilan.composant = null;
   bilan.tachesSynchrones = { ...mesures.taches(), methode: 'tranches-instrumentees' };
+  bilan.tachesEcran = await ecran.taches();
   try { ecran.montrer(bilan); } catch {
     // La console garde les chiffres même si la fenêtre a été fermée pendant le banc.
     console.log('[ucm:banc-p48]', JSON.stringify(bilan));
@@ -118,4 +155,6 @@ async function mesurerLeTransfert(instantane: LectureDesVariables, bilan: Record
   const envoye = texte;
   bilan.octetsInstantane = tailleEnOctets(envoye);
   bilan.transfert = { ...(await mesures.mesurer(() => ecran.transfert(envoye))), octets: bilan.octetsInstantane };
+  ecran.etape('Worker de l’écran', bilan);
+  bilan.worker = await ecran.worker(envoye);
 }

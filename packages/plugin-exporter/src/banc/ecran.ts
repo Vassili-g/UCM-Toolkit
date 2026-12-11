@@ -2,7 +2,8 @@
  * Écran réservé au banc. La lecture transférée reste en mémoire et ne rejoint jamais le JSON téléchargeable.
  * Le bilan partiel s'affiche à chaque étape, pour qu'une erreur du sandbox laisse les chiffres déjà pris.
  */
-export const ECRAN_DU_BANC = `<!doctype html><html lang="fr"><meta charset="utf-8">
+declare const __SOURCE_ECRAN_BANC__: string | undefined;
+const ECRAN_COMMUN = `<!doctype html><html lang="fr"><meta charset="utf-8">
 <style>body{background:#181818;color:#eee;font:14px sans-serif;margin:16px}p{margin:0 0 8px}textarea{box-sizing:border-box;width:100%;height:330px;background:#222;color:#eee}button,a{margin:12px 12px 0 0;color:inherit}button{background:#333;border:1px solid #777;padding:4px 10px;border-radius:3px}button:disabled{color:#999;border-color:#444}</style>
 <p role="status">Démarrage du banc. Figma peut se figer plusieurs minutes.</p>
 <textarea aria-label="JSON du banc" readonly></textarea><button disabled>Copier</button><a download="banc-p48.json" hidden>banc-p48.json</a>
@@ -31,7 +32,7 @@ onmessage = ({ data }) => {
     afficher(message.texte);
   }
   if (message.type === 'bilan') {
-    etat.textContent = 'Banc terminé.';
+    etat.textContent = 'Mesure terminée.';
     afficher(message.texte);
   }
 };
@@ -41,3 +42,6 @@ bouton.onclick = async () => {
 };
 parent.postMessage({ pluginMessage: { type: 'pret' } }, '*');
 </script></html>`;
+
+export const ECRAN_DU_BANC = ECRAN_COMMUN.replace('<script>', '<script>' +
+  (typeof __SOURCE_ECRAN_BANC__ === 'string' ? __SOURCE_ECRAN_BANC__.replace(/<\/script/gi, '<\\/script') : '') + '\n</script><script>');
