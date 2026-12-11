@@ -188,7 +188,8 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
   let identique: string | null = null;
 
   function rendreResume() {
-    resultat.hidden = !cibleAffichee || (!resume && !progression);
+    // Le sujet se montre toujours dans la carte, dès qu'il est connu, même avant le début de son analyse.
+    resultat.hidden = !cibleAffichee;
     if (resultat.hidden || !cibleAffichee) { resultat.replaceChildren(); return; }
     const carte = creerCarteResume({ nom: cibleAffichee.nom, genre: cibleAffichee.genre,
       signe: cibleAffichee.genre === 'Component set' ? 'component-set' : 'component', chemin: resume?.chemin,
@@ -270,6 +271,8 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
     sansSource.hidden = offre !== 'document-sans-source';
 
     sujet.hidden = cibleAffichee === null;
+    nom.hidden = cibleAffichee !== null;
+    detail.hidden = cibleAffichee !== null;
     // Une alerte sans sujet (un refus avant tout composant lisible) remplace l'invite : elle dit déjà pourquoi rien ne s'affiche.
     vide.hidden = cibleAffichee !== null || progression !== null || note !== null;
 
