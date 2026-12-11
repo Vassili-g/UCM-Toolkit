@@ -9,8 +9,10 @@ les composants communs et les outils de vérification des plugins.
 | Entrée | Usage |
 |---|---|
 | `build/inline-ui.cjs` | Assemble JavaScript et CSS dans un HTML autonome |
+| `build/travailleur-ui.cjs` | Compile l'interface d'un plugin après son Worker, embarqué comme chaîne dans le bundle |
 | `build/manifest.cjs` | Produit le manifeste importable depuis `dist/` |
 | `build/run-tests.cjs` | Découvre et exécute les tests d'un paquet |
+| `src/clientDeTravailleur.ts` | Client d'un Worker de l'interface : démarrage depuis un `Blob`, délai, requêtes numérotées, repli ; le plugin fournit son protocole |
 | `src/fenetre.ts` | Borne la taille de fenêtre et la conserve dans `clientStorage` |
 | `src/inventaireDeNoms.ts` | Lit les collections et les variables locales d'un fichier par les ports de lecture ; la forme de l'inventaire et la protection sont dans `@ucm-kit/core/nommage` |
 | `src/ui/` | Bouton, onglets, interrupteur, redimensionnement et commandes d'en-tête ; un composant par signal du langage visuel : `Chemin.ts`, `Jeton.ts`, `Terme.ts`, `Alerte.ts`, `Changement.ts`, `Filtre.ts`, `Signe.ts`, `Mention.ts`, `PoigneeDeSeparation.ts` ; la carte d'un constat, d'une correction ou d'une question : `CarteDeConstat.ts`, `EncartDeCarte.ts`, `Morceaux.ts` |
