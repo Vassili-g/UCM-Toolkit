@@ -3,11 +3,11 @@ import type { LectureDesVariables } from './exportTokens';
 import { maintenant } from '../banc/mesures';
 
 export type Declencheur = 'ouverture' | 'case' | 'actualiser' | 'publier' | 'telecharger';
-type Etape = 'lireLesVariables' | 'vueDuChoix' | 'construireLeContenu' | 'verifierLExport';
+type Etape = 'lireLesVariables' | 'instantane' | 'vueDuChoix' | 'construireLeContenu' | 'verifierLExport';
 
 /** Une trace appartient à un déclencheur, même quand les lectures attendent Figma en parallèle. */
 export function ouvrirMesureTokens(declencheur: Declencheur) {
-  const etapes: Record<Etape, number> = { lireLesVariables: 0, vueDuChoix: 0, construireLeContenu: 0, verifierLExport: 0 };
+  const etapes: Record<Etape, number> = { lireLesVariables: 0, instantane: 0, vueDuChoix: 0, construireLeContenu: 0, verifierLExport: 0 };
   function mesurer<T>(etape: Etape, calcul: () => T): T {
     const debut = maintenant();
     try { return calcul(); } finally { etapes[etape] += maintenant() - debut; }

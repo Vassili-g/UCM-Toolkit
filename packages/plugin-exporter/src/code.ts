@@ -19,6 +19,7 @@ import type { EtapePrevue } from 'ucm-plugin-socle/src/composant/contract/mesure
 import { CONTRACT_VERSION, NOM_CONFIGURATION } from '@ucm-kit/core/format';
 import { TEXTES } from './ui/textes';
 import { annonceDuFormat, lireLesVariables } from './tokens/exportTokens';
+import { instantaneDeLaLecture } from './tokens/instantane';
 import type { LectureDesVariables } from './tokens/exportTokens';
 import { releverLesCollections } from './tokens/collections';
 import type { ReleveDesCollections } from './tokens/collections';
@@ -679,6 +680,12 @@ const ARTEFACT_DES_TOKENS = { kind: 'tokens', filename: 'tokens.json' } as const
 /** Le refus quand Publier part malgré le pied grisé par le choix non lu. */
 const CHOIX_NON_LU = TEXTES.publication.raisons.choixNonLu;
 
+/** Figma se lit une fois, lentement ; la copie détachée porte ensuite tout calcul, la case, la vérification et l'envoi (P48, 1.0). */
+async function lireEtCopierLesVariables(mesure: ReturnType<typeof ouvrirMesureTokens>): Promise<LectureDesVariables> {
+  const lue = await mesure.attendre('lireLesVariables', lireLesVariables);
+  return mesure.mesurer('instantane', () => instantaneDeLaLecture(lue));
+}
+
 async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise<void> {
   const mesure = ouvrirMesureTokens(declencheur);
   const generation = ++generationDuModeTokens;
@@ -688,7 +695,7 @@ async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise
   const forge = instantane.validation.config ? forgeDe(instantane.validation.config) : null;
   const [depot, lecture] = await Promise.all([
     lireLeDepot(forge, ARTEFACT_DES_TOKENS),
-    mesure.attendre('lireLesVariables', lireLesVariables),
+    lireEtCopierLesVariables(mesure),
   ]);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
   const releve = releverLesCollections(lecture);
@@ -1454,7 +1461,7 @@ async function lireEtVerifierLesTokens(lu: NonNullable<typeof lectureDuModeToken
   const mesure = ouvrirMesureTokens(declencheur);
   let lecture: LectureDesVariables | null = null;
   try {
-    lecture = await mesure.attendre('lireLesVariables', lireLesVariables);
+    lecture = await lireEtCopierLesVariables(mesure);
     return mesure.mesurer('verifierLExport', () => verifierLExport(lecture!, lu.choix.etat, empreinte));
   } finally { mesure.fermer(lecture); }
 }

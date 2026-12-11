@@ -37,6 +37,7 @@ import * as collections from '../src/tokens/collections';
 import * as choix from '../src/tokens/choix';
 import * as rangement from '../src/tokens/rangement';
 import * as vueDuChoix from '../src/tokens/vueDuChoix';
+import * as instantane from '../src/tokens/instantane';
 import { fichierDeTaille } from './aides/fichierDeTaille';
 import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
 import { cocherUneCollection, rangerLeChoix, rapprocherLeChoix } from '../src/tokens/choix';
@@ -112,6 +113,8 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
   // Une variable sans valeur dans un mode bloque la publication (recette 8.4 de P23) : le banc publie un fichier sans elles.
   const fichierComplet = fichierDeVariables();
   const fichier = avecDesCles({ ...fichierComplet, variables: fichierComplet.variables.filter(({ id }) => !SANS_VALEUR_DANS_UN_MODE.has(id)) });
+  /** Chaque copie de la lecture, et le rappel que le test accroche juste après elle. */
+  const copies = { nombre: 0, apres: () => {} };
   const lecturesDuMode = { fichiers: [] as string[], demandes: 0, variables: 0 };
   const forge = forgeEnMemoire({ main: {} });
   const lireFichier = forge.lireFichier;
@@ -245,6 +248,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     },
     './tokens/collections': collections,
     './tokens/mesure': require('../src/tokens/mesure'),
+    './tokens/instantane': { ...instantane, instantaneDeLaLecture: (lecture: Parameters<typeof instantane.instantaneDeLaLecture>[0]) => { const copie = instantane.instantaneDeLaLecture(lecture); copies.nombre += 1; copies.apres(); return copie; } },
     './tokens/choix': choix,
     './tokens/vueDuChoix': vueDuChoix,
     './tokens/rangement': rangement,
@@ -283,7 +287,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     clearTimeout: (id: number) => temporisations.delete(id),
   });
   return {
-    lecturesDuMode, forge, lireModeTokens,
+    lecturesDuMode, copies, forge, lireModeTokens,
     messages, traces, appels, alteration, racine, delais, interne, exporte, publication, lecture, connexionDe, temporisations, releve, regles, resolution, creation, runtime, stockage,
     envoyer: (message: UiRequest) => runtime.ui.onmessage(message),
     retoucher(noeud: { id: string; parent?: unknown }) {
@@ -3470,3 +3474,49 @@ test('6.6 le sandbox local ne cherche aucun contrat', async () => {
   await h.envoyer({ type: 'ui-ready' });
   assert.equal(changementsAffiches(h).contrats, undefined);
 });
+
+/** P48, 1.0 : les variables et collections de Figma, enveloppées pour compter chaque lecture de propriété. */
+function compterLesLecturesDeFigma(h: ReturnType<typeof ouvrir>) {
+  const compte = { lectures: 0, total: 0 };
+  const enveloppe = <T extends object>(objet: T): T => new Proxy(objet, {
+    get(cible, propriete, recepteur) { compte.lectures += 1; compte.total += 1; return Reflect.get(cible, propriete, recepteur); },
+    has(cible, propriete) { compte.lectures += 1; compte.total += 1; return Reflect.has(cible, propriete); },
+    ownKeys(cible) { compte.lectures += 1; compte.total += 1; return Reflect.ownKeys(cible); },
+    getOwnPropertyDescriptor(cible, propriete) { compte.lectures += 1; compte.total += 1; return Reflect.getOwnPropertyDescriptor(cible, propriete); },
+  });
+  const { getLocalVariablesAsync, getLocalVariableCollectionsAsync } = h.runtime.variables;
+  h.runtime.variables.getLocalVariablesAsync = async () => (await getLocalVariablesAsync()).map(enveloppe);
+  h.runtime.variables.getLocalVariableCollectionsAsync = async () => (await getLocalVariableCollectionsAsync()).map(enveloppe);
+  // La copie rend la lecture au calcul : tout ce qui suit ne doit plus toucher un objet de Figma.
+  h.copies.apres = () => { compte.lectures = 0; };
+  return compte;
+}
+
+for (const [geste, publier] of [['Publier', publierLesTokens], ['Télécharger', telechargerLesTokens]] as const) {
+  test(`${geste} : une fois la lecture copiée, ni la case, ni la vérification, ni l’envoi ne lisent un objet de Figma`, async () => {
+    const h = ouvrirModeTokens();
+    const compte = compterLesLecturesDeFigma(h);
+    await h.envoyer({ type: 'ui-ready' });
+    assert.ok(compte.total > 0, 'la lecture lit bien les objets de Figma');
+    assert.equal(h.copies.nombre, 1, 'l’ouverture copie la lecture');
+    assert.equal(compte.lectures, 0, 'l’ouverture calcule sur la copie');
+
+    const garde = h.lireModeTokens();
+    const id = garde.choix.etat.collections[0].id;
+    // Décocher puis recocher : chaque geste est une case, et le choix final reste publiable.
+    for (const exportee of [false, true]) {
+      const etat = choix.cocherUneCollection(h.lireModeTokens().choix.etat, id, exportee);
+      await h.envoyer({ type: 'choix', choix: { collections: etat.collections.map(({ prefixe, ids, exportee: coche }) => ({ prefixe, ids, exportee: coche })), libraries: [] } });
+      for (const [rang, rappel] of [...h.temporisations]) { h.temporisations.delete(rang); rappel(); }
+      await tourner();
+    }
+    assert.ok(h.messages.filter(({ type }) => type === 'contenu-construit').length >= 3, 'la case reconstruit le contenu');
+    assert.equal(h.copies.nombre, 1, 'une case ne relit pas Figma');
+    assert.equal(compte.lectures, 0, 'la case calcule sur la copie');
+
+    await publier(h);
+    assert.equal(h.copies.nombre, 2, `${geste} relit Figma une fois et copie`);
+    assert.equal(compte.lectures, 0, `la vérification et ${geste} calculent sur la copie`);
+    assert.ok(h.messages.some(({ type }) => type === 'download' || type === 'demande'), `${geste} va jusqu’à l’envoi`);
+  });
+}

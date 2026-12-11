@@ -5,7 +5,7 @@ import { ouvrirMesureTokens, type Declencheur } from '../src/tokens/mesure';
 import { lectureDuFichier } from './aides/lectureDuFichier';
 import { collection, variable } from './fichierDeVariables';
 
-test('chaque déclencheur produit une ligne JSON avec quatre étapes et les comptes', async () => {
+test('chaque déclencheur produit une ligne JSON avec cinq étapes et les comptes', async () => {
   const c = collection('SECRET-C', 'SECRET-C', ['SECRET-M']);
   const lecture = lectureDuFichier({ collections: [c], variables: [variable(c, 'SECRET-V', 'SECRET-N', 'STRING', ['SECRET-VALEUR'])], textStyles: [] });
   const lignes: unknown[][] = [];
@@ -16,6 +16,7 @@ test('chaque déclencheur produit une ligne JSON avec quatre étapes et les comp
       const mesure = ouvrirMesureTokens(declencheur);
       assert.equal(await mesure.attendre('lireLesVariables', async () => 7), 7);
       assert.equal(mesure.mesurer('vueDuChoix', () => 8), 8);
+      assert.equal(mesure.mesurer('instantane', () => 9), 9);
       assert.throws(() => mesure.mesurer('construireLeContenu', () => { throw new Error('SECRET'); }));
       mesure.mesurer('verifierLExport', () => 0);
       mesure.fermer(lecture);
@@ -29,7 +30,7 @@ test('chaque déclencheur produit une ligne JSON avec quatre étapes et les comp
     assert.equal(trace.variables, 1);
     assert.equal(trace.collections, 1);
     assert.equal(trace.modes, 1);
-    assert.deepEqual(Object.keys(trace.etapes), ['lireLesVariables', 'vueDuChoix', 'construireLeContenu', 'verifierLExport']);
+    assert.deepEqual(Object.keys(trace.etapes), ['lireLesVariables', 'instantane', 'vueDuChoix', 'construireLeContenu', 'verifierLExport']);
     assert.ok(Object.values(trace.etapes).every((n) => typeof n === 'number' && n >= 0));
   }
 });
