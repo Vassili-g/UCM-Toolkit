@@ -134,7 +134,7 @@ Le style de police est lié à une variable texte. L'export actuel publie cette 
 
 Les polices de 36 styles ne sont pas installées sur le poste du relevé. La lecture des styles n'en a pas besoin. L'Exporter ne doit donc pas charger les polices.
 
-La taille et l'interligne en dur de chacun des 108 styles existent déjà en variables de la collection Layout, dans le mode qui porte le nom du dossier. Les trois dossiers recopient donc, en dur, trois des quatre modes de Layout. Lier ces deux champs aux variables donnerait 36 styles qui suivent les modes, dont le quatrième. Ce choix revient au designer : la question Q4 en tient compte.
+La taille et l'interligne en dur de chacun des 108 styles existent déjà en variables de la collection Layout, dans le mode qui porte le nom du dossier. Les trois dossiers recopient donc, en dur, trois des quatre modes de Layout. Lier ces deux champs aux variables donnerait 36 styles qui suivent les modes, dont le quatrième. Ce choix revient au designer : la section 8 en tient compte.
 
 ## 6. Les étapes de réalisation
 
@@ -156,14 +156,15 @@ La taille et l'interligne en dur de chacun des 108 styles existent déjà en var
 | Q1 | Les styles entrent-ils dans P23 ou dans une suite ? | Une piste à part, P47, en prio 0. P23 se publie sans les styles. |
 | Q2 | Quelles sortes publier ? | Textes, ombres et dégradés. Pas les styles de couleur, déjà couverts par les variables. Pas les grilles. |
 | Q3 | Quand le plugin est mis à jour, les nouvelles cartes de styles arrivent-elles cochées ? | Cochées. La bande des changements montre les styles en « nouvelles » avant le premier envoi. |
+| Q4 | Une valeur en dur dans un style bloque-t-elle la publication ? | Selon la structure. En structure libre, non : le style se publie, sa carte compte les valeurs en dur en mention non bloquante, et UCM Architect les relève. En structure UCM, oui : le style bloque. Une recherche dit si Architect peut proposer une correction automatique en structure UCM (section 8). |
 | Q5 | Un dossier mêle un style publiable et un style bloquant : faut-il une case par style ? | Non. Le designer corrige le style dans Figma ou décoche le dossier. |
 | Q6 | Qui fournit la correspondance vers les variantes et les ombres de MUI ? | Personne : les dix thèmes MUI du développeur, reçus pendant P23, la montrent déjà. Les typographies y sont rangées par breakpoint, sur trois breakpoints. Deux niveaux d'ombre seulement viennent des tokens, les autres sont le défaut de MUI. Les dégradés y sont recomposés depuis trois variables (deux couleurs et un angle), pas depuis le style de dégradé. |
 
 L'écran de la section 4 est une esquisse. Le mainteneur demande une recherche d'interface et une maquette validée avant tout lot d'écran, car les styles changent l'expérience du mode Tokens.
 
-## 8. Question ouverte
+## 8. Les valeurs en dur (Q4)
 
-Q4. Le mainteneur demande pourquoi seul l'interligne « Auto » bloquerait, et si toute valeur non liée à une variable doit bloquer aussi.
+Le mainteneur demandait pourquoi seul l'interligne « Auto » bloquerait, et si toute valeur non liée à une variable doit bloquer aussi.
 
 L'interligne « Auto » bloque parce qu'aucune valeur DTCG ne le représente. Le publier oblige à inventer un nombre, donc à perdre la donnée. Une taille en dur, elle, s'écrit telle quelle : le développeur reçoit exactement la valeur de Figma, sans perte. Bloquer les valeurs en dur relève d'une autre règle, la qualité du design system, que juge UCM Architect et non la publication.
 
@@ -171,7 +172,13 @@ Le fichier du client a sa taille, son interligne et son espacement des lettres e
 
 Le relevé du 11 décembre ajoute un fait : chaque taille et chaque interligne en dur existe déjà en variable de Layout, dans le mode du dossier (section 5). Le développeur reçoit donc deux fois les mêmes valeurs, une fois par mode de Layout et une fois par dossier de styles.
 
-Recommandation : publier les valeurs en dur, et compter dans la carte les styles qui en portent, en mention « à vérifier » non bloquante. La recherche d'écran fixe la forme de cette mention. Le texte de la mention propose de lier le champ à la variable de même valeur, sans le faire à la place du designer.
+Décision du 11 décembre, selon la structure choisie dans l'Exporter :
+
+- En structure libre, une valeur en dur se publie. La carte compte les styles qui en portent, en mention non bloquante dont la recherche d'écran fixe la forme.
+- En structure UCM, un style qui porte une valeur en dur bloque.
+- Dans les deux structures, UCM Architect lit les styles et relève chaque champ en dur, avec les variables de même valeur. C'est un constat « à corriger », comme le point C30 d'un composant.
+
+Question restante : en structure UCM, Architect peut-il proposer une correction automatique ? Une correction automatique demande une règle écrite et un seul candidat. La valeur seule ne suffit pas : dans le fichier du client, la taille 12 existe dans au moins trois variables de Layout. Le nom UCM du style et celui de la variable de typographie pourraient donner ce candidat unique. Il faut aussi que le style lié garde ses valeurs : un style d'un dossier de point de rupture lié à une variable de Layout prendrait les valeurs du mode du cadre qui l'emploie. Le cas du client demande donc de fusionner les dossiers, pas seulement de lier un champ.
 
 ## 9. Les interfaces du marché
 
