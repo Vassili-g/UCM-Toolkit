@@ -1871,6 +1871,125 @@ export function perimetreDeLExport(lecture: LectureDesVariables, choix: EtatDuCh
 /** Une collection dont des modes se perdent, et les variables exportées qui en perdent la valeur. */
 type PerteDeModes = { collection: VariableCollection; variables: Variable[] };
 
+type FeuilleDeLecture = { $value: unknown; $type?: string; $extensions?: Record<string, any> };
+type DeclarationDAxe = { modes: string[]; default: string; extensions?: Record<string, unknown> };
+type LectureDeFeuille = { valeur: unknown; dependances: Set<string> };
+const axesDeDocument = (document: Record<string, any>): Record<string, DeclarationDAxe> => document.$extensions?.[EXTENSION_AXES_TOKENS] ?? {};
+
+/** Une clé de contexte sans JSON : les longueurs rendent la concaténation sans ambiguïté. Elle ne sort pas dans `tokens.json`. */
+function cleDeContexte(contexte: Record<string, string>): string {
+  let cle = '';
+  for (const nom of Object.keys(contexte)) cle += `${nom.length}:${nom}${contexte[nom].length}:${contexte[nom]}`;
+  return cle;
+}
+
+/**
+ * Ce que `modesPerdus` calcule du seul fichier lu, sans le choix : l'export complet de toutes les libraries, son index, ses
+ * contextes, son lecteur et l'index des variables. La clé est l'objet de la lecture : `instantaneDeLaLecture` en rend un neuf
+ * à chaque lecture de Figma, donc une relecture repart d'une mémoire vide. Personne n'écrit dans ces objets : `modesPerdus` et
+ * ses lecteurs les parcourent sans les modifier, et le lecteur de l'export filtré a sa propre mémoire.
+ */
+type CompletDeLaLecture = {
+  complete: LectureDesVariables;
+  complet: Record<string, any>;
+  indexComplet: Map<string, FeuilleDeLecture>;
+  contextes: Record<string, string>[];
+  lireComplet: ReturnType<typeof lecteurDeModesPerdus>;
+  variablesCompletes: Map<string, Variable>;
+};
+const completsParLecture = new WeakMap<LectureDesVariables, CompletDeLaLecture>();
+/** Compte les exports complets construits, pour que les tests prouvent qu'un second choix ne reconstruit rien. */
+export const compteursDeLaMemoire = { completsConstruits: 0 };
+
+function completDeLaLecture(lecture: LectureDesVariables): CompletDeLaLecture {
+  const connu = completsParLecture.get(lecture);
+  if (connu) return connu;
+  const complete = {
+    ...lecture,
+    collections: [...lecture.collections, ...lecture.collectionsDistantes],
+    variables: [...lecture.variables, ...lecture.variablesDistantes],
+    collectionsDistantes: [], variablesDistantes: [],
+  };
+  compteursDeLaMemoire.completsConstruits += 1;
+  const complet = JSON.parse(construireSansLesPertes(lecture, undefined, false, true).content);
+  const indexComplet = indexerTokensDtcg(complet) as Map<string, FeuilleDeLecture>;
+  const construit = {
+    complete, complet, indexComplet,
+    contextes: contextesDuFichierComplet(complet),
+    lireComplet: lecteurDeModesPerdus(complet, indexComplet),
+    variablesCompletes: indexVariables(complete.variables, new Map(complete.collections.map((collection) => [collection.id, collection]))).variableByPath,
+  };
+  completsParLecture.set(lecture, construit);
+  return construit;
+}
+
+function lecteurDeModesPerdus(document: Record<string, any>, index: Map<string, FeuilleDeLecture>) {
+  const format = etatDuFormatDeTokens(document);
+  const memoire = new Map<string, LectureDeFeuille>();
+  // Deux feuilles par document de lecture évitent de réindexer tout l'export à chaque référence.
+  const documents = new Map([...index].map(([chemin, feuille]) => {
+    const extensions = feuille.$extensions ?? {};
+    const surcharges = extensions[EXTENSION_SURCHARGES_TOKENS] ?? {};
+    const composition = {
+      $value: false,
+      $extensions: {
+        ...extensions,
+        [EXTENSION_MODES_TOKENS]: Object.fromEntries(Object.keys(extensions[EXTENSION_MODES_TOKENS] ?? {}).map((mode) => [mode, false])),
+        [EXTENSION_SURCHARGES_TOKENS]: Object.fromEntries(Object.entries(surcharges).map(([nom, parMode]) => [nom,
+          Object.fromEntries(Object.keys(parMode as object).map((mode) => [mode, true])),
+        ])),
+      },
+    };
+    return [chemin, { $extensions: document.$extensions, feuille, composition }] as const;
+  }));
+  const lire = (chemin: string, contexteDemande: Record<string, string>, vus = new Set<string>()): LectureDeFeuille => {
+    const contexte = contexteDeLaFeuille(document, chemin, contexteDemande);
+    const cle = `${chemin}\u0000${cleDeContexte(contexte)}`;
+    if (vus.has(chemin)) return { valeur: null, dependances: new Set() };
+    const connue = memoire.get(cle);
+    if (connue) return connue;
+    const dependances = new Set([chemin]);
+    const feuille = index.get(chemin);
+    const documentDeLecture = documents.get(chemin);
+    if (!feuille || !documentDeLecture) return { valeur: null, dependances };
+    vus.add(chemin);
+    const reference = (cible: string) => {
+      const lue = lire(cible, contexte, vus);
+      lue.dependances.forEach((dependance) => dependances.add(dependance));
+      return lue.valeur;
+    };
+    const brute = valeurDansLeContexte(documentDeLecture, 'feuille', contexte);
+    const extensions = feuille.$extensions ?? {};
+    const nomAxe = extensions[EXTENSION_AXE_TOKENS];
+    const entrees = extensions[EXTENSION_ALIAS_OPACITE_TOKENS] ?? {};
+    const mode = typeof nomAxe === 'string' ? contexte[nomAxe] ?? axesDeDocument(document)[nomAxe]?.default : undefined;
+    const entree = valeurDansLeContexte(documentDeLecture, 'composition', contexte) === true ? undefined
+      : mode !== undefined ? entrees[mode] : Object.keys(entrees).length === 1 ? Object.values(entrees)[0] : undefined;
+    let valeur = brute;
+    if (entree && typeof entree === 'object') {
+      const composee = entree as Record<string, any>;
+      const couleur = typeof composee.reference === 'string' ? reference(cheminDeReference(composee.reference) ?? '') : brute;
+      const taux = typeof composee.opacityReference === 'string' ? reference(cheminDeReference(composee.opacityReference) ?? '') : undefined;
+      const fraction = typeof composee.opacityReference === 'string'
+        ? fractionDOpaciteSelonVersion(taux, 'version' in format ? format.version : undefined)
+        : composee.opacityReference === undefined ? composee.opacity : null;
+      if (couleur && typeof couleur === 'object' && 'alpha' in couleur && typeof couleur.alpha === 'number' && typeof fraction === 'number') {
+        const alpha = composee.reference === undefined && composee.opacity > 0 ? Math.min(1, couleur.alpha / composee.opacity) : couleur.alpha;
+        valeur = { ...couleur, alpha: alpha * fraction };
+      } else valeur = null;
+    } else {
+      const cible = cheminDeReference(brute);
+      if (cible !== null) valeur = reference(cible);
+    }
+    vus.delete(chemin);
+    const resultat = { valeur, dependances };
+    // Une boucle ne dépend pas seulement de sa feuille d'entrée.
+    if (valeur !== null) memoire.set(cle, resultat);
+    return resultat;
+  };
+  return lire;
+}
+
 /**
  * Compare les valeurs réellement publiées, dans les contextes de même nom du fichier complet.
  * Le lecteur du kit choisit les modes et les surcharges ; les références de couleur et d'opacité
@@ -1884,23 +2003,14 @@ function modesPerdus(
 ): Map<string, PerteDeModes> {
   const pertes = new Map<string, PerteDeModes>();
   if (!choix && lecture.variablesDistantes.length === 0) return pertes;
-  const complete = {
-    ...lecture,
-    collections: [...lecture.collections, ...lecture.collectionsDistantes],
-    variables: [...lecture.variables, ...lecture.variablesDistantes],
-    collectionsDistantes: [], variablesDistantes: [],
-  };
-  const complet = JSON.parse(construireSansLesPertes(lecture, undefined, false, true).content);
+  const { complete, complet, indexComplet: indexCompletGarde, contextes, lireComplet, variablesCompletes } = completDeLaLecture(lecture);
   const reduit = JSON.parse(filtre.content);
-  type Feuille = { $value: unknown; $type?: string; $extensions?: Record<string, any> };
-  type Declaration = { modes: string[]; default: string; extensions?: Record<string, unknown> };
-  type Lecture = { valeur: unknown; dependances: Set<string> };
-  const axesDe = (document: Record<string, any>): Record<string, Declaration> => document.$extensions?.[EXTENSION_AXES_TOKENS] ?? {};
+  type Feuille = FeuilleDeLecture;
+  const axesDe = axesDeDocument;
   const axesComplets = axesDe(complet);
   const axesFiltres = axesDe(reduit);
-  const indexComplet = indexerTokensDtcg(complet) as Map<string, Feuille>;
+  const indexComplet = indexCompletGarde;
   const indexFiltre = indexerTokensDtcg(reduit) as Map<string, Feuille>;
-  const contextes = contextesDuFichierComplet(complet);
   const contexteFiltre = (contexte: Record<string, string>) => Object.fromEntries(Object.entries(contexte).filter(([cle, valeur]) => {
     for (const [nom, axe] of Object.entries(axesFiltres)) {
       if (cle === nom) return axe.modes.includes(valeur);
@@ -1908,73 +2018,7 @@ function modesPerdus(
     }
     return false;
   }));
-  const lecteur = (document: Record<string, any>, index: Map<string, Feuille>) => {
-    const format = etatDuFormatDeTokens(document);
-    const memoire = new Map<string, Lecture>();
-    // Deux feuilles par document de lecture évitent de réindexer tout l'export à chaque référence.
-    const documents = new Map([...index].map(([chemin, feuille]) => {
-      const extensions = feuille.$extensions ?? {};
-      const surcharges = extensions[EXTENSION_SURCHARGES_TOKENS] ?? {};
-      const composition = {
-        $value: false,
-        $extensions: {
-          ...extensions,
-          [EXTENSION_MODES_TOKENS]: Object.fromEntries(Object.keys(extensions[EXTENSION_MODES_TOKENS] ?? {}).map((mode) => [mode, false])),
-          [EXTENSION_SURCHARGES_TOKENS]: Object.fromEntries(Object.entries(surcharges).map(([nom, parMode]) => [nom,
-            Object.fromEntries(Object.keys(parMode as object).map((mode) => [mode, true])),
-          ])),
-        },
-      };
-      return [chemin, { $extensions: document.$extensions, feuille, composition }] as const;
-    }));
-    const lire = (chemin: string, contexteDemande: Record<string, string>, vus = new Set<string>()): Lecture => {
-      const contexte = contexteDeLaFeuille(document, chemin, contexteDemande);
-      const cle = `${chemin}\u0000${JSON.stringify(contexte)}`;
-      if (vus.has(chemin)) return { valeur: null, dependances: new Set() };
-      const connue = memoire.get(cle);
-      if (connue) return connue;
-      const dependances = new Set([chemin]);
-      const feuille = index.get(chemin);
-      const documentDeLecture = documents.get(chemin);
-      if (!feuille || !documentDeLecture) return { valeur: null, dependances };
-      const suivants = new Set(vus).add(chemin);
-      const reference = (cible: string) => {
-        const lue = lire(cible, contexte, suivants);
-        lue.dependances.forEach((dependance) => dependances.add(dependance));
-        return lue.valeur;
-      };
-      const brute = valeurDansLeContexte(documentDeLecture, 'feuille', contexte);
-      const extensions = feuille.$extensions ?? {};
-      const nomAxe = extensions[EXTENSION_AXE_TOKENS];
-      const entrees = extensions[EXTENSION_ALIAS_OPACITE_TOKENS] ?? {};
-      const mode = typeof nomAxe === 'string' ? contexte[nomAxe] ?? axesDe(document)[nomAxe]?.default : undefined;
-      const entree = valeurDansLeContexte(documentDeLecture, 'composition', contexte) === true ? undefined
-        : mode !== undefined ? entrees[mode] : Object.keys(entrees).length === 1 ? Object.values(entrees)[0] : undefined;
-      let valeur = brute;
-      if (entree && typeof entree === 'object') {
-        const composee = entree as Record<string, any>;
-        const couleur = typeof composee.reference === 'string' ? reference(cheminDeReference(composee.reference) ?? '') : brute;
-        const taux = typeof composee.opacityReference === 'string' ? reference(cheminDeReference(composee.opacityReference) ?? '') : undefined;
-        const fraction = typeof composee.opacityReference === 'string'
-          ? fractionDOpaciteSelonVersion(taux, 'version' in format ? format.version : undefined)
-          : composee.opacityReference === undefined ? composee.opacity : null;
-        if (couleur && typeof couleur === 'object' && 'alpha' in couleur && typeof couleur.alpha === 'number' && typeof fraction === 'number') {
-          const alpha = composee.reference === undefined && composee.opacity > 0 ? Math.min(1, couleur.alpha / composee.opacity) : couleur.alpha;
-          valeur = { ...couleur, alpha: alpha * fraction };
-        } else valeur = null;
-      } else {
-        const cible = cheminDeReference(brute);
-        if (cible !== null) valeur = reference(cible);
-      }
-      const resultat = { valeur, dependances };
-      // Une boucle ne dépend pas seulement de sa feuille d'entrée.
-      if (valeur !== null) memoire.set(cle, resultat);
-      return resultat;
-    };
-    return lire;
-  };
-  const lireComplet = lecteur(complet, indexComplet);
-  const lireFiltre = lecteur(reduit, indexFiltre);
+  const lireFiltre = lecteurDeModesPerdus(reduit, indexFiltre);
   const memesValeurs = (a: unknown, b: unknown): boolean => {
     if (canonique(a) === canonique(b)) return true;
     if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || !('alpha' in a) || !('alpha' in b)) return false;
@@ -1983,7 +2027,6 @@ function modesPerdus(
     return Math.abs(a.alpha - b.alpha) <= Number.EPSILON * 8 * Math.max(Math.abs(a.alpha), Math.abs(b.alpha))
       && canonique({ ...a, alpha: 0 }) === canonique({ ...b, alpha: 0 });
   };
-  const variablesCompletes = indexVariables(complete.variables, new Map(complete.collections.map((collection) => [collection.id, collection]))).variableByPath;
   type EcartDeContexte = { variable: Variable; chemin: string; dependances: Set<string>; collections: Set<string> };
   const ecartsParContexte = new Map<string, EcartDeContexte[]>();
   const noter = (variable: Variable, collectionId: string) => {
@@ -2003,7 +2046,7 @@ function modesPerdus(
     // Deux contextes qui ne diffèrent que par des axes que la feuille n'atteint pas rendent la même comparaison.
     const compares = new Set<string>();
     for (const contexte of contextes) {
-      const cleDuContexte = JSON.stringify(contexteDeLaFeuille(complet, chemin, contexte));
+      const cleDuContexte = cleDeContexte(contexteDeLaFeuille(complet, chemin, contexte));
       if (compares.has(cleDuContexte)) continue;
       compares.add(cleDuContexte);
       if (axe) {
@@ -2016,7 +2059,7 @@ function modesPerdus(
       if (attendue.valeur === null || attendue.valeur === undefined) continue;
       const obtenue = lireFiltre(chemin, contexteFiltre(contexte));
       if (memesValeurs(attendue.valeur, obtenue.valeur)) continue;
-      const cleContexte = JSON.stringify(contexte);
+      const cleContexte = cleDeContexte(contexte);
       const ecart = { variable, chemin, dependances: obtenue.dependances, collections: new Set<string>() };
       const ecarts = ecartsParContexte.get(cleContexte) ?? [];
       ecarts.push(ecart);
