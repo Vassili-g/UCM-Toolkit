@@ -45,7 +45,7 @@ L'étape remplace l'ancienne case 1.0. Codex mesure, cherche et prototype. Les �
 
   Le Worker démarre en 1,2 s ; l'instantané lui parvient en 0,2 s et se réhydrate en 15 ms. Ses huit sorties égalent celles du sandbox. Sur le Button du fichier de test d'UCM (90 variantes), la signature complète prend 8,9 s, et l'export du component set (40,8 Mo) fige l'écran du plugin 30 s. L'export d'une variante seule prend 78 ms en médiane (71 à 97 ms, 455 Ko), celui du plus lourd des maîtres 353 ms.
   - Dépend de : 0.4. Agent : le mainteneur.
-- [x] 0.6 Options retenues d'après 0.5, et ajustement des étapes 1 à 3. Le Worker tient la réactivité : une case ne fige plus l'interface, donc la garde des modes perdus reste à chaque contenu (2.6). Le contenu d'un choix nouveau arrive en 1,3 s, au-dessus des 300 ms visés ; le mainteneur dit si ce délai lui suffit. L'export du component set disparaît partout, analyse comprise : la signature devient une suite d'exports par variante, chacun sous 100 ms, avec une main rendue à l'écran entre deux (3.1).
+- [x] 0.6 Options retenues d'après 0.5, et ajustement des étapes 1 à 3. Le Worker tient la réactivité : une case ne fige plus l'interface, donc la garde des modes perdus reste à chaque contenu (2.6). Le banc mesure 1,3 s pour le contenu d'un choix nouveau, au-dessus des 300 ms visés. Le mainteneur a coché des cases dans l'Exporter sur le fichier du client : la mise à jour est plus rapide que ce chiffre, et il accepte ce délai. L'export du component set disparaît partout, analyse comprise : la signature devient une suite d'exports par variante, chacun sous 100 ms, avec une main rendue à l'écran entre deux (3.1).
   - Dépend de : 0.5. Agent : la conversation principale.
 
 ## Étape 1. Calcul du mode Tokens
