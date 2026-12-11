@@ -84,11 +84,11 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - rangement.ts : clé du poste (dépôt, ou fichier en export local), tables du choix et des derniers envois, plafonds des aplatis, source du choix à l'ouverture ; fonctions pures ; tests/rangementDesTokens.test.ts
 
 ## src/banc/
-- index.ts : orchestration des passages, transfert, bilan anonyme et poursuite après erreur
-- calculTokens.ts : opérations communes aux bancs Figma, Node et QuickJS, comptes et égalités privées
-- mesures.ts : passage froid, médiane, bornes et tranches synchrones instrumentées
-- composant.ts : signature du dessin, durées et tailles des exports par rang numérique
-- ecran.ts : copie et téléchargement du bilan, retour du transfert sans lecture
+- index.ts : orchestration des passages, étape annoncée avec le bilan partiel, transfert mesuré avant les calculs, bilan anonyme et poursuite après erreur
+- calculTokens.ts : opérations communes aux bancs Figma, Node et QuickJS, comptes, égalités privées par empreinte des sorties
+- mesures.ts : passage froid, médiane, bornes, arrêt après le froid d'un calcul lourd et tranches synchrones instrumentées
+- composant.ts : signature du dessin, durées des exports par rang numérique et taille UTF-8 comptée une fois sans copie
+- ecran.ts : étape en cours, copie et téléchargement du bilan partiel puis final, longueur du transfert rendue sans écho
 - compatibiliteQuickjs.ts : Array.at pour la machine virtuelle 0.15 du banc local, sans import par le plugin Figma
 
 ## src/forges/
