@@ -43,5 +43,14 @@ bouton.onclick = async () => {
 parent.postMessage({ pluginMessage: { type: 'pret' } }, '*');
 </script></html>`;
 
-export const ECRAN_DU_BANC = ECRAN_COMMUN.replace('<script>', '<script>' +
-  (typeof __SOURCE_ECRAN_BANC__ === 'string' ? __SOURCE_ECRAN_BANC__.replace(/<\/script/gi, '<\\/script') : '') + '\n</script><script>');
+/**
+ * Place le script du Worker avant celui de l'écran. Le remplacement passe par une fonction : dans une chaîne de remplacement,
+ * `String.replace` interprète `$&` et `` $` ``, que le script minifié contient, et le banc se figeait à l'étape du Worker
+ * (même règle que `inlineAssets` de `ucm-plugin-socle/build/inline-ui.cjs`).
+ */
+export function ecranAvecLeScript(source: string | undefined): string {
+  const script = source === undefined ? '' : source.replace(/<\/script/gi, '<\\/script');
+  return ECRAN_COMMUN.replace('<script>', () => `<script>${script}\n</script><script>`);
+}
+
+export const ECRAN_DU_BANC = ecranAvecLeScript(typeof __SOURCE_ECRAN_BANC__ === 'string' ? __SOURCE_ECRAN_BANC__ : undefined);

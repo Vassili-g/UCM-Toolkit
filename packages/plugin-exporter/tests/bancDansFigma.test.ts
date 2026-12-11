@@ -153,3 +153,13 @@ test('une lecture en échec ne fait pas planter le banc ni publier son message',
   assert.equal(bilan.getLocalVariablesAsync.passages, PASSAGES_DANS_FIGMA - 1);
   assert.ok(!JSON.stringify(bilan).includes('SECRET'));
 });
+
+test("l'écran du banc garde le script du Worker à l'octet, `$&` et `` $` `` compris", async () => {
+  const { ecranAvecLeScript } = await import('../src/banc/ecran');
+  const source = "var a=x.replace(/y/g,'$&'),b=`$`+'$1$$';if(a)'</script>'";
+  const html = ecranAvecLeScript(source);
+  assert.ok(html.includes("var a=x.replace(/y/g,'$&'),b=`$`+'$1$$';if(a)'<\\/script>'"));
+  assert.equal(html.split('<script>').length, 3);
+  // Le script de l'écran suit, intact.
+  assert.ok(html.includes("parent.postMessage({ pluginMessage: { type: 'pret' } }, '*');"));
+});
