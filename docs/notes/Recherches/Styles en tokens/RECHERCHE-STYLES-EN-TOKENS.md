@@ -109,6 +109,33 @@ Le plugin de relevé est prêt dans `_local/p23/styles/releve-styles/`. Il lit l
 
 Le relevé tranche ce que la section 1 laisse ouvert : comptes réels, unités des interlignes, liaisons des ombres et du dégradé, présence d'un interligne « Auto » ou d'un flou.
 
+### Ce que montre le relevé du 11 décembre
+
+Le fichier du client a 108 styles de texte, 4 styles d'effet, aucun style de peinture et aucune grille. La lecture a pris 0,35 s, sans erreur ni variable illisible.
+
+| Cas rencontré | Compte | Règle |
+|---|---|---|
+| Style de texte rangé dans un dossier de point de rupture | 3 dossiers de 36 styles, 2 à 4 niveaux | les dossiers deviennent des groupes, comme au tableau de la section 3 |
+| Famille de police liée à une variable `fontFamily` publiée | 108 | référence au token |
+| Style de police lié à une variable texte (« Regular », « Medium », « Bold ») | 108 | voir le paragraphe qui suit ce tableau |
+| Taille en dur | 108 | dimension en px |
+| Interligne en px, en dur | 108 | nombre, hauteur divisée par la taille (de 1,176 à 1,467) ; les px restent dans l'extension |
+| Interligne « Auto » ou en % | 0 | règle de la section 3, sans cas réel |
+| Espacement des lettres en % | 96 à 0 %, 12 à -2 % | dimension en px, taille × pourcentage |
+| Casse, décoration, paragraphes, rognage de l'interligne | tous au défaut de Figma | aucune extension écrite |
+| Description non vide | 46 | `$description` |
+| Ombre portée unique, visible, mode de fusion normal | 4 | une ombre, `inset` faux |
+| Décalage, flou et étalement d'ombre liés à une variable `dimension` publiée | 4 × 4 champs | référence au token ; ces variables ont la même valeur dans les 4 modes |
+| Couleur d'ombre en dur, noir transparent | 4 | couleur en valeur |
+| Ombre interne, flou de calque ou d'arrière-plan | 0 | règle de la section 3, sans cas réel |
+| Dégradé | 0 | règle de la section 3, sans cas réel ; les dégradés du développeur viennent de trois variables (Q6) |
+
+Le style de police est lié à une variable texte. L'export actuel publie cette variable en `string` (« Regular »), car aucun segment de son chemin n'est `font-weight` (`cheminDeGraisse`, `packages/plugin-exporter/src/tokens/graisses.ts`). Une typographie qui la citerait porterait un texte dans `fontWeight`, que DTCG refuse. Règle : la typographie cite la variable seulement si l'export publie son token en `number`, la forme d'une graisse reconnue. Sinon, elle écrit le poids que `poidsDeGraisse` donne à la valeur finale, et la référence reste dans l'extension. Si cette valeur change d'un mode à l'autre, ou si la table ne la connaît pas, le style bloque, comme le prévoit la section 3. Une valeur porte un espace final (« Bold ») ; la table l'ignore et rend 700.
+
+Les polices de 36 styles ne sont pas installées sur le poste du relevé. La lecture des styles n'en a pas besoin. L'Exporter ne doit donc pas charger les polices.
+
+La taille et l'interligne en dur de chacun des 108 styles existent déjà en variables de la collection Layout, dans le mode qui porte le nom du dossier. Les trois dossiers recopient donc, en dur, trois des quatre modes de Layout. Lier ces deux champs aux variables donnerait 36 styles qui suivent les modes, dont le quatrième. Ce choix revient au designer : la question Q4 en tient compte.
+
 ## 6. Les étapes de réalisation
 
 1. Relevé du fichier et réponses aux questions.
@@ -142,7 +169,9 @@ L'interligne « Auto » bloque parce qu'aucune valeur DTCG ne le représente. Le
 
 Le fichier du client a sa taille, son interligne et son espacement des lettres en dur sur chaque style de texte. Bloquer les valeurs en dur bloquerait donc tous ses styles de texte, alors que Supernova les publie aujourd'hui.
 
-Recommandation : publier les valeurs en dur, et compter dans la carte les styles qui en portent, en mention « à vérifier » non bloquante. La recherche d'écran fixe la forme de cette mention.
+Le relevé du 11 décembre ajoute un fait : chaque taille et chaque interligne en dur existe déjà en variable de Layout, dans le mode du dossier (section 5). Le développeur reçoit donc deux fois les mêmes valeurs, une fois par mode de Layout et une fois par dossier de styles.
+
+Recommandation : publier les valeurs en dur, et compter dans la carte les styles qui en portent, en mention « à vérifier » non bloquante. La recherche d'écran fixe la forme de cette mention. Le texte de la mention propose de lier le champ à la variable de même valeur, sans le faire à la place du designer.
 
 ## 9. Les interfaces du marché
 
