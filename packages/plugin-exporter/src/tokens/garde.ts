@@ -239,16 +239,39 @@ export type TableDeReference = {
   document: Arbre;
   contextes: Contexte[];
   feuilles: Map<string, { chemin: string; feuille: Feuille }>;
-  valeurs: Map<string, unknown[]>;
+  valeurs: ValeursDeReference;
 };
 
+/**
+ * Les valeurs attendues de chaque feuille, une par contexte. `get` les calcule à la première demande d'une feuille : la
+ * garde d'un export filtré ne compare que les feuilles gardées, et le complet en compte davantage (163 592 couples
+ * feuille-contexte contre 97 032 sur le relevé réel de la recherche 0.3a). `calculees` nomme les feuilles déjà calculées.
+ */
+export class ValeursDeReference extends Map<string, unknown[]> {
+  readonly calculees = new Set<string>();
+
+  constructor(private readonly document: Arbre, private readonly contextes: Contexte[], private readonly feuilles: Map<string, { chemin: string }>) {
+    super();
+  }
+
+  override get(cle: string): unknown[] | undefined {
+    const connues = super.get(cle);
+    if (connues) return connues;
+    const feuille = this.feuilles.get(cle);
+    if (!feuille) return undefined;
+    const valeurs = this.contextes.map((contexte) => valeurFinale(this.document, feuille.chemin, contexte));
+    this.set(cle, valeurs);
+    this.calculees.add(cle);
+    return valeurs;
+  }
+}
+
+/** Les métadonnées de toutes les feuilles restent présentes, pour voir une feuille absente du filtre ; leurs valeurs viennent à la demande. */
 export function tableDeReference(complet: Arbre): TableDeReference {
   oublierLesLectures(complet);
   const contextes = contextesDuFichierComplet(complet);
   const feuilles = feuillesParCle(complet);
-  const valeurs = new Map<string, unknown[]>();
-  for (const [cle, { chemin }] of feuilles) valeurs.set(cle, contextes.map((contexte) => valeurFinale(complet, chemin, contexte)));
-  return { document: complet, contextes, feuilles, valeurs };
+  return { document: complet, contextes, feuilles, valeurs: new ValeursDeReference(complet, contextes, feuilles) };
 }
 
 /**

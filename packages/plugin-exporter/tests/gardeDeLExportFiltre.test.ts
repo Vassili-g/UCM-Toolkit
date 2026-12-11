@@ -170,3 +170,67 @@ test('deux appels voient une altération du même document sans modifier les ent
   delete b.filtre.theme.dimensions['valeur-1'].$extensions[EXTENSION_ID_TOKENS];
   assert.ok(garderLExportFiltre(b.filtre, b.complet).length > 0);
 });
+
+test('deux cases cochées sur la même lecture construisent l’export complet des modes perdus une seule fois', async () => {
+  const { compteursDeLaMemoire } = await import('../src/tokens/exportTokens');
+  const b = banc();
+  const lecture = { ...b.lecture };
+  const avant = compteursDeLaMemoire.completsConstruits;
+  construireLesTokens(lecture, cocherUneCollection(b.depart, 'components', false));
+  assert.equal(compteursDeLaMemoire.completsConstruits - avant, 1);
+  construireLesTokens(lecture, tiree(b, mulberry32(7)));
+  construireLesTokens(lecture, tiree(b, mulberry32(8)));
+  assert.equal(compteursDeLaMemoire.completsConstruits - avant, 1);
+});
+
+test('deux lectures ne partagent pas la mémoire des modes perdus', async () => {
+  const { compteursDeLaMemoire } = await import('../src/tokens/exportTokens');
+  const b = banc();
+  const choix = cocherUneCollection(b.depart, 'components', false);
+  const avant = compteursDeLaMemoire.completsConstruits;
+  construireLesTokens({ ...b.lecture }, choix);
+  construireLesTokens({ ...b.lecture }, choix);
+  assert.equal(compteursDeLaMemoire.completsConstruits - avant, 2);
+});
+
+test('la mémoire ne change ni le contenu ni les constats des modes perdus', () => {
+  const b = banc();
+  const partagee = { ...b.lecture };
+  for (const graine of [1, 2, 3, 4, 5, 6]) {
+    const choix = graine === 1 ? cocherUneCollection(b.depart, 'components', false) : tiree(b, mulberry32(graine));
+    const memorise = construireLesTokens(partagee, choix);
+    const neuf = construireLesTokens({ ...b.lecture }, choix);
+    assert.equal(memorise.content, neuf.content);
+    assert.deepEqual([...memorise.parties], [...neuf.parties]);
+    assert.deepEqual(memorise.warnings, neuf.warnings);
+  }
+});
+
+test('la garde d’un export filtré calcule les valeurs des seules feuilles gardées', async () => {
+  const { tableDeReference, ecartsAvecLaReference, feuillesParCle } = await import('../src/tokens/garde');
+  const b = banc();
+  const reference = tableDeReference(b.complet);
+  const gardees = new Set([...feuillesParCle(b.filtre).keys()].filter((cle) => reference.feuilles.has(cle)));
+  assert.ok(gardees.size < reference.feuilles.size, 'le filtre écarte des feuilles');
+  assert.equal(reference.valeurs.calculees.size, 0, 'la table ne calcule rien avant la comparaison');
+  assert.deepEqual(ecartsAvecLaReference(b.filtre, reference).ecarts, []);
+  assert.deepEqual([...reference.valeurs.calculees].sort(), [...gardees].sort());
+});
+
+test('une feuille du complet absente de l’export filtré reste refusée sans calculer ses valeurs', async () => {
+  const { tableDeReference, ecartsAvecLaReference } = await import('../src/tokens/garde');
+  const b = banc();
+  delete b.filtre.theme.dimensions['valeur-1'];
+  const reference = tableDeReference(b.complet);
+  const { ecarts } = ecartsAvecLaReference(b.filtre, reference);
+  assert.ok(ecarts.some((e) => e.genre === 'feuille-absente' && e.chemin === 'theme.dimensions.valeur-1'));
+  assert.ok(![...reference.valeurs.calculees].some((cle) => reference.feuilles.get(cle)?.chemin === 'theme.dimensions.valeur-1'));
+});
+
+test('une valeur altérée dans l’export filtré reste refusée avec une table paresseuse', async () => {
+  const { tableDeReference, ecartsAvecLaReference } = await import('../src/tokens/garde');
+  const b = banc();
+  b.filtre.theme.dimensions['valeur-1'].$extensions[EXTENSION_MODES_TOKENS].sombre.value = 9876;
+  const { ecarts } = ecartsAvecLaReference(b.filtre, tableDeReference(b.complet));
+  assert.ok(ecarts.length > 0 && ecarts.every((e) => e.genre === 'valeur' && e.chemin === 'theme.dimensions.valeur-1' && e.contexte.theme === 'sombre'));
+});
