@@ -20,6 +20,13 @@ export const ceder = (): Promise<void> => new Promise((resolve) => setTimeout(re
 /** Passages de chaque mesure dans Figma, le froid compris : sur le fichier du client, six passages figeaient Figma une dizaine de minutes. */
 export const PASSAGES_DANS_FIGMA = 4;
 
+/**
+ * Un froid plus long arrête la mesure à ce seul passage : sur le fichier du client, quatre passages de chaque
+ * calcul lourd figeaient Figma plus de quinze minutes, et le froid d'un calcul lourd diffère de moins de 10 %
+ * des passages chauds (banc Node du relevé réel).
+ */
+export const FROID_D_UN_CALCUL_LOURD_MS = 2000;
+
 /** Chaque passage cède avant son calcul. Le compteur synchrone exclut l'attente des API asynchrones. */
 export function creerMesures(horloge = maintenant, pause = ceder) {
   let plusLongueMs = 0;
@@ -46,6 +53,8 @@ export function creerMesures(horloge = maintenant, pause = ceder) {
       } finally {
         observer((finSynchrone ?? horloge()) - debut);
       }
+      const froid = passages[0];
+      if (i === 0 && froid != null && froid > FROID_D_UN_CALCUL_LOURD_MS) break;
     }
     return { ...statistiques(passages), erreurs: passages.filter((n) => n === null).length };
   }

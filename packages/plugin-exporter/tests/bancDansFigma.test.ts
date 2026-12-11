@@ -92,8 +92,10 @@ test('le faux Figma renvoie le transfert et le JSON ne contient aucun nom, ident
   const traces: string[] = [];
   let ecran = '';
   let bilan: any;
+  const etapes: { etape: string; texte: string }[] = [];
   const ui: any = { postMessage(message: any) {
-    if (message.type === 'transfert') setTimeout(() => ui.onmessage({ type: 'retour', numero: message.numero, texte: message.texte }), 0);
+    if (message.type === 'transfert') setTimeout(() => ui.onmessage({ type: 'retour', numero: message.numero, longueur: message.texte.length }), 0);
+    if (message.type === 'etape') etapes.push({ etape: message.etape, texte: message.texte });
     if (message.type === 'bilan') bilan = JSON.parse(message.texte);
   } };
   (globalThis as any).figma = {
@@ -110,7 +112,12 @@ test('le faux Figma renvoie le transfert et le JSON ne contient aucun nom, ident
   assert.equal(traces.length, 1);
   assert.deepEqual(JSON.parse(traces[0]), bilan);
   assert.ok(!JSON.stringify(bilan).includes('SECRET'));
-  assert.equal(bilan.version, 1);
+  assert.equal(bilan.version, 2);
+  // Chaque étape annonce son nom avec le bilan partiel, sans donnée du fichier.
+  assert.ok(etapes.some((e) => e.etape === 'lecture · construireLeContenu.0'));
+  assert.ok(etapes.some((e) => e.etape === 'instantane · verifierLExport.0'));
+  assert.ok(etapes.every((e) => !e.texte.includes('SECRET') && !e.etape.includes('SECRET')));
+  assert.ok(JSON.parse(etapes[etapes.length - 1].texte).lecture.releverLesCollections);
   assert.equal(bilan.transfert.erreurs, 0);
   assert.equal(bilan.transfert.passages, PASSAGES_DANS_FIGMA - 1);
   assert.ok(bilan.egalites.every((e: any) => e.egaux === true));

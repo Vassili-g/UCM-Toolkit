@@ -53,3 +53,36 @@ test('la signature mesure les exports par rang et continue après un premier exp
     assert.ok(!JSON.stringify(bilan).includes('SECRET'));
   } finally { (globalThis as any).figma = precedent; }
 });
+
+test('un calcul dont le froid dépasse le seuil s’arrête à ce passage', async () => {
+  const { creerMesures, FROID_D_UN_CALCUL_LOURD_MS, PASSAGES_DANS_FIGMA } = await import('../src/banc/mesures');
+  let temps = 0;
+  const mesures = creerMesures(() => temps, async () => {});
+  let appels = 0;
+  const lourd = await mesures.mesurer(() => { appels++; temps += FROID_D_UN_CALCUL_LOURD_MS + 1; });
+  assert.equal(appels, 1);
+  assert.equal(lourd.froid, FROID_D_UN_CALCUL_LOURD_MS + 1);
+  assert.equal(lourd.passages, 0);
+  appels = 0;
+  const leger = await mesures.mesurer(() => { appels++; temps += 10; });
+  assert.equal(appels, PASSAGES_DANS_FIGMA);
+  assert.equal(leger.passages, PASSAGES_DANS_FIGMA - 1);
+});
+
+test('la taille comptée sans copie égale la taille UTF-8', async () => {
+  const { tailleEnOctets } = await import('../src/banc/composant');
+  for (const texte of ['', 'abc', 'é', '€', '😀', 'a😀é€\n', '\ud83d']) {
+    assert.equal(tailleEnOctets(texte), Buffer.byteLength(texte, 'utf8'), JSON.stringify(texte));
+  }
+});
+
+test('le calcul des tokens garde une empreinte de chaque sortie, pas son texte', async () => {
+  const { creerCalculsTokens } = await import('../src/banc/calculTokens');
+  const { fichierDeTaille } = await import('./aides/fichierDeTaille');
+  const { avecDesCles, lectureDuFichier } = await import('./aides/lectureDuFichier');
+  const f = fichierDeTaille({ parCollection: 20 });
+  const plan = creerCalculsTokens(lectureDuFichier(avecDesCles(f.fichier), f));
+  for (const calcul of plan.calculs) calcul.retenir(calcul.calculer());
+  assert.ok(plan.sorties().every((sortie) => typeof sortie === 'string' && /^[0-9a-f]{8}$/.test(sortie)));
+  assert.ok(plan.longueurs().some((longueur) => longueur > 0));
+});

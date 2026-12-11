@@ -5,6 +5,7 @@ import { construireLeContenu, verifierLExport, type ContenuConstruit } from '../
 import { aliasCites, cheminRelatif, type LectureDesVariables } from '../tokens/exportTokens';
 import { vueDuChoix } from '../tokens/vueDuChoix';
 import { CHAMPS_VARIABLE, CHAMPS_COLLECTION, CHAMPS_EXTENSION } from '../tokens/instantane';
+import { empreinteDuTexte } from 'ucm-plugin-socle/src/composant/contract/mesure';
 
 /** Aucun nom de collection ne devient une clé du bilan. L'ordre des comptes suit celui de la lecture. */
 export function compterLeFichier(lecture: LectureDesVariables) {
@@ -44,15 +45,21 @@ export function parcourirLesChamps(lecture: LectureDesVariables): number {
 
 type Calcul = { etape: string; calculer: () => unknown; retenir: (valeur: unknown) => void };
 
-/** Le relevé est mesuré avant de préparer les trois choix. Les valeurs gardées servent seulement aux égalités. */
+/**
+ * Le relevé est mesuré avant de préparer les trois choix. Chaque sortie ne garde que l'empreinte de son premier
+ * passage, pour les égalités : garder les textes entiers épuisait la mémoire du sandbox sur le fichier du client.
+ */
 export function creerCalculsTokens(lecture: LectureDesVariables, supplementaires: readonly EtatDuChoix[] = []) {
   let choix: EtatDuChoix[] = [];
-  const contenus: (ContenuConstruit | undefined)[] = [];
+  const contenus: ({ empreinte: string | null; longueur: number } | undefined)[] = [];
   const sorties: (string | undefined)[] = [];
   const calculs: Calcul[] = [];
   function ajouter(etape: string, calculer: () => unknown, apres?: (valeur: unknown) => void): void {
     const rang = calculs.length;
-    calculs.push({ etape, calculer, retenir(valeur) { sorties[rang] = JSON.stringify(valeur); apres?.(valeur); } });
+    calculs.push({ etape, calculer, retenir(valeur) {
+      if (sorties[rang] === undefined) sorties[rang] = empreinteDuTexte(JSON.stringify(valeur));
+      apres?.(valeur);
+    } });
   }
   ajouter('releverLesCollections', () => releverLesCollections(lecture), (valeur) => {
     const initial = rapprocherLeChoix(valeur as ReturnType<typeof releverLesCollections>, null);
@@ -70,13 +77,16 @@ export function creerCalculsTokens(lecture: LectureDesVariables, supplementaires
   for (let rang = 0; rang < 3 + supplementaires.length; rang++) {
     ajouter(`vueDuChoix.${rang}`, () => vueDuChoix(lecture, obtenir(rang)));
     ajouter(`construireLeContenu.${rang}`, () => construireLeContenu(lecture, obtenir(rang), { etat: 'non-lu', raison: '' }),
-      (valeur) => { contenus[rang] = valeur as ContenuConstruit; });
+      (valeur) => {
+        const { empreinte, contenu } = valeur as ContenuConstruit;
+        contenus[rang] = { empreinte, longueur: contenu?.length ?? 0 };
+      });
   }
   for (const rang of [0, ...supplementaires.map((_, i) => i + 3)]) {
     ajouter(`verifierLExport.${rang}`, () => verifierLExport(lecture, obtenir(rang), contenus[rang]?.empreinte ?? null));
   }
   return { calculs,
-    longueurs: () => contenus.map((c) => c?.contenu?.length ?? 0),
+    longueurs: () => contenus.map((c) => c?.longueur ?? 0),
     comparer(autre: { sorties: () => readonly (string | undefined)[] }) {
       return calculs.map(({ etape }, rang) => ({ etape, egaux: sorties[rang] !== undefined && autre.sorties()[rang] !== undefined ? sorties[rang] === autre.sorties()[rang] : null }));
     },
