@@ -40,6 +40,7 @@ const composant = createVueComposant({
 
 const tokens = createCarteTokens({
   onChoix: (choix) => {
+    lecturePendantPublication = false;
     oublier('tokens');
     tokens.reinitialiser();
     // Les changements affichés restent jusqu'au message du nouveau choix : la bande effacée ferait remonter les cartes sous le clic suivant.
@@ -112,6 +113,9 @@ const modeDeLaCarte = (carte: VueDeCommande): Mode => (carte === tokens ? 'token
 let choixNonLu = false;
 /** Le contenu que le choix affiché produit (5.7) : le pied en renvoie l'empreinte à Publier (5.8). `null` avant la première construction. */
 let contenuDesTokens: Extract<PluginMessage, { type: 'contenu-construit' }> | null = null;
+/** Une lecture de Publier rafraîchit les cartes, mais ne remplace pas l'empreinte annoncée avant ce geste. */
+let empreinteDuPied: string | null = null;
+let lecturePendantPublication = false;
 let verificationDesTokens = false;
 let circuitDesTokensActif = false;
 const circuitDesTokens = creerCircuitDesTokens({ rendre: recevoirMessage, versSandbox, attendre(enCours) {
@@ -308,7 +312,7 @@ function demanderPublication(carte: VueDeCommande) {
   operationLancee += 1;
   versSandbox(carte === composant
     ? { type: 'publier', genre: 'component', operation: operationLancee, composantId }
-    : { type: 'publier', genre: 'tokens', operation: operationLancee, empreinte: contenuDesTokens?.empreinte ?? null });
+    : { type: 'publier', genre: 'tokens', operation: operationLancee, empreinte: empreinteDuPied });
 }
 
 /** Le téléchargement du contenu affiché, sans lecture du dépôt : un résultat s'affiche comme celui d'une publication. */
@@ -319,7 +323,7 @@ function demanderLeTelechargement() {
   operationEnCours = 'publication';
   occuper(true);
   operationLancee += 1;
-  versSandbox({ type: 'telecharger-tokens', operation: operationLancee, empreinte: contenuDesTokens?.empreinte ?? null });
+  versSandbox({ type: 'telecharger-tokens', operation: operationLancee, empreinte: empreinteDuPied });
 }
 
 travail.append(vueTokens, vueComposant);
@@ -333,6 +337,8 @@ const connexion: { dernier: Extract<PluginMessage, { type: 'connection' }> | nul
 let interfaceMontee = false;
 
 function quitterLesTokens() {
+  empreinteDuPied = null;
+  lecturePendantPublication = false;
   circuitDesTokens.invalider();
   circuitDesTokensActif = false;
   verificationDesTokens = false;
@@ -347,12 +353,13 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
 function recevoirMessage(message: PluginMessage): void {
   if (message.type === 'lecture-tokens') {
     circuitDesTokensActif = true;
-    oublier('tokens');
+    lecturePendantPublication = operationEnCours === 'publication';
+    if (operationEnCours !== 'publication') oublier('tokens');
   }
   if (circuitDesTokens.recevoir(message)) return;
 
   if (message.type === 'collections') {
-    oublier('tokens');
+    if (operationEnCours !== 'publication') oublier('tokens');
     choixNonLu = true;
     contenuDesTokens = null;
     tokens.recevoirCollections(message.releve);
@@ -366,6 +373,7 @@ function recevoirMessage(message: PluginMessage): void {
   if (message.type === 'contenu-construit') {
     verificationDesTokens = false;
     contenuDesTokens = message;
+    if (!lecturePendantPublication) empreinteDuPied = message.empreinte;
     tokens.recevoirAvertissements(message.warnings);
     tokens.recevoirBloquants(message.bloquants);
   }

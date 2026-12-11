@@ -1715,6 +1715,7 @@ const ecransDesCollections = [
       choix: null, source: 'defaut', nonLu: false, publication: null } },
     { message: { type: 'reponse-tokens-repli', reponse: { type: 'lue', demande: 1, generation: 1, releve: COLLECTIONS_PRESENTES, etat: choixInitialDesCollections } } },
     { message: { type: 'contrats-tokens', generation: 1, contrats: { etat: 'lu', parToken: {} } } },
+    { message: { type: 'verification-tokens', generation: 1, operation: 1, empreinte: null, choix: null } },
   ]],
   ['tokens-changements-demande', 'Bande des changements, repliée, contre la demande ouverte', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES })]],
   ['tokens-changements-contrats-cites', 'Tokens retiré et renommé cités par un contrat, survolez les icônes À vérifier', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: [retireeDeGalerie('theme.espace.ancien', '12'), renommeeDeGalerie('theme.bordure.defaut', 'theme.bordure.base')], contrats: { etat: 'lu', parToken: { 'theme.espace.ancien': ['composants/Cadran.contract.json'], 'theme.bordure.defaut': ['composants/Cadran.contract.json'] } } }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],

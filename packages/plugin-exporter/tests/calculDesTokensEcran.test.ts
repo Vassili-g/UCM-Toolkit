@@ -183,3 +183,48 @@ for (const nonLu of [false, true]) test(`P48 2.3 pied : vérification en cours a
   const etat = rapprocherLeChoix(releverLesCollections(lecture), choix ?? null);
   assert.equal(publication?.empreinte, construireLeContenu(lecture, etat, message.depot).empreinte);
 });
+
+test('P48 2.4 pied : une génération reçue pendant Publier conserve l’étape et le bouton occupé', async () => {
+  const worker = workerDansLeProcessus();
+  const t = monter('tokens', { fabriquer: () => worker.travailleur, planifier: () => () => {} });
+  t.recevoir(t.reglages(true));
+  const c = collection('dimensions', 'Dimensions', ['Base']);
+  const fichier = avecDesCles({ collections: [c], variables: [variable(c, 'large', 'large', 'FLOAT', [8])], textStyles: [] });
+  const lecture = messageDeLecture(instantaneDeLaLecture(lectureDuFichier(fichier)));
+  t.recevoir(lecture);
+  worker.vider();
+  const pied = () => comme(t.app.querySelector('.pied-publication'));
+  const bouton = pied().querySelectorAll('button').find((b) => b.textContent === 'Publier' && !b.disabled)!;
+  assert.ok(bouton);
+  bouton.clic();
+  const operation = t.envois.find((m) => m.type === 'publier')!.operation;
+  t.recevoir({ type: 'phase', texte: 'Étape inventée', operation });
+  t.recevoir({ ...lecture, generation: 2 });
+  worker.vider();
+  assert.ok(pied().querySelectorAll('button').filter((b) => ['Publier', 'Télécharger'].includes(b.textContent)).every((b) => b.disabled));
+  assert.ok(t.vue('tokens').textContent.includes('Étape inventée'));
+  t.recevoir({ type: 'status', state: 'success', text: 'Publication inventée terminée', operation });
+  assert.ok(pied().textContent.includes('Publication inventée terminée'));
+});
+
+for (const panne of ['perimee', 'echec'] as const) test(`P48 2.5 écran : verifier rendu ${panne} demande le même verdict au sandbox`, async () => {
+  const b = await ecran();
+  const lecture = messageDeLecture();
+  b.circuit.recevoir(lecture);
+  b.worker.vider();
+  const contenu = b.messages.find((m) => m.type === 'contenu-construit')!;
+  assert.ok(contenu.type === 'contenu-construit');
+  const etat = rapprocherLeChoix(releverLesCollections(lectureInventee()), null);
+  b.worker.travailleur.postMessage = (requete) => b.worker.travailleur.onmessage!({ data: {
+    type: panne, demande: requete.demande, generation: requete.generation, recuA: 0, calculDebutA: 0, calculFinA: 0,
+  } });
+  b.circuit.recevoir({ type: 'verification-tokens', operation: 9, generation: 1, empreinte: contenu.empreinte, choix: rangerLeChoix(etat) });
+  const repli = b.envois.find((m) => m.type === 'calcul-tokens-repli');
+  assert.ok(repli && repli.type === 'calcul-tokens-repli' && repli.requete.type === 'verifier');
+  const resultat = creerAtelierDeTokensAvecLecture(lecture).servir(repli.requete);
+  b.circuit.recevoir({ type: 'reponse-tokens-repli', reponse: { ...resultat, demande: repli.requete.demande, generation: 1 } });
+  const retour = b.envois.find((m) => m.type === 'tokens-verifies');
+  const rapproche = rapprocherLeChoix(releverLesCollections(lectureInventee()), rangerLeChoix(etat));
+  assert.deepEqual(retour, { type: 'tokens-verifies', operation: 9, generation: 1, choix: rapproche,
+    verdict: verifierLExport(lectureInventee(), rapproche, contenu.empreinte) });
+});

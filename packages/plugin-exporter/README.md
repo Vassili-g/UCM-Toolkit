@@ -192,8 +192,10 @@ et les sondes sont dans
 La console du plugin écrit `[ucm:mesure-tokens]` par réponse du Worker, avec la voie
 `worker`, la requête, la génération et les durées de démarrage, d'attente, de calcul
 et de retour. La voie `sandbox` porte le déclencheur, les durées des étapes et les
-nombres de variables, collections et modes lors de la lecture, du repli et de la
-vérification de publication ou de téléchargement.
+nombres de variables, collections et modes lors de la lecture et du repli.
+Publier et Télécharger relisent Figma dans le sandbox, puis demandent au Worker
+le verdict sur la copie. Un instantané identique à l'octet conserve sa génération
+et les verdicts déjà calculés. Le repli vérifie par le même atelier dans le sandbox.
 
 Après un build, le menu « Banc de vitesse (P48) » ouvre un écran de mesure séparé.
 Attendez le JSON, puis cliquez sur « Copier » ou sur `banc-p48.json`.

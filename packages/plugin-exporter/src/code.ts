@@ -21,10 +21,8 @@ import { TEXTES } from './ui/textes';
 import { lireLesVariables } from './tokens/exportTokens';
 import { instantaneDeLaLecture, serialiserLInstantane } from './tokens/instantane';
 import type { LectureDesVariables } from './tokens/exportTokens';
-import { collectionsRacines, releverLesCollections } from './tokens/collections';
-import type { ReleveDesCollections } from './tokens/collections';
-import { rangerLeChoix, rapprocherLeChoix } from './tokens/choix';
-import { verifierLExport } from './tokens/contenuConstruit';
+import { collectionsRacines } from './tokens/collections';
+import { rangerLeChoix } from './tokens/choix';
 import type { EtatDuChoix } from './tokens/choix';
 import { aplatirLeContenu, cleDuDepot, cleDuFichier, resoudreLeChoix, selectionDeLaDernierePublication } from './tokens/rangement';
 import type { CleDuPoste, EnvoiRange, SourceDuChoix } from './tokens/rangement';
@@ -666,11 +664,19 @@ let mode = modeDOuverture(figma.currentPage.selection);
 versUi({ type: 'mode', mode });
 
 /** Le choix de l'export de tokens affiché : sa clé sur le poste, son état, d'où il vient et s'il est « non lu ». */
-type ChoixDuMode = { cle: CleDuPoste; selection: SelectionDeTokens | null; etat?: EtatDuChoix; source: SourceDuChoix; nonLu: boolean };
+type ChoixDuMode = { cle: CleDuPoste; selection: SelectionDeTokens | null; source: SourceDuChoix; nonLu: boolean };
 
 /** `destination` : la clé de destination lue avec le dépôt ; Publier refuse quand elle a changé. */
-let lectureDuModeTokens: { generation: number; instantane: LectureDuModeTokens['instantane']; depot: EtatDuDepot; lecture: LectureDesVariables; releve?: ReleveDesCollections; choix: ChoixDuMode; destination: string; envoi: EnvoiRange | null; contrats?: ContratsCitantLesTokens; atelier?: AtelierDeTokens } | null = null;
+type LectureGardeeDesTokens = { generation: number; instantane: LectureDuModeTokens['instantane']; texteInstantane: string; depot: EtatDuDepot; lecture: LectureDesVariables; choix: ChoixDuMode; destination: string; envoi: EnvoiRange | null; contrats?: ContratsCitantLesTokens; atelier?: AtelierDeTokens };
+let lectureDuModeTokens: LectureGardeeDesTokens | null = null;
 let generationDuModeTokens = 0;
+type TokensVerifies = Extract<UiRequest, { type: 'tokens-verifies' }>;
+let verificationDesTokens: { operation: number; generation: number; lu: LectureGardeeDesTokens; resoudre(resultat: TokensVerifies | null): void } | null = null;
+
+function interrompreLaVerificationDesTokens(): void {
+  verificationDesTokens?.resoudre(null);
+  verificationDesTokens = null;
+}
 
 /** L'artefact dont la lecture du dépôt a besoin pour les tokens : son genre et son nom. */
 const ARTEFACT_DES_TOKENS = { kind: 'tokens', filename: 'tokens.json' } as const;
@@ -685,6 +691,7 @@ async function lireEtCopierLesVariables(mesure: ReturnType<typeof ouvrirMesureTo
 }
 
 async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise<void> {
+  interrompreLaVerificationDesTokens();
   const mesure = ouvrirMesureTokens(declencheur);
   const generation = ++generationDuModeTokens;
   if (mode !== 'tokens') return;
@@ -707,7 +714,8 @@ async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
   const resolu = resoudreLeChoix(poste, depot);
   const choix: ChoixDuMode = { cle, selection: resolu.choix, source: resolu.source, nonLu: resolu.nonLu };
-  const lu: NonNullable<typeof lectureDuModeTokens> = { generation, instantane: serialiserLInstantane(lecture), depot, lecture, choix, destination: instantane.destination, envoi };
+  const transfert = serialiserLInstantane(lecture);
+  const lu: NonNullable<typeof lectureDuModeTokens> = { generation, instantane: transfert, texteInstantane: JSON.stringify(transfert), depot, lecture, choix, destination: instantane.destination, envoi };
   lectureDuModeTokens = lu;
   versUi({ type: 'lecture-tokens', ...lecturePourLEcran(lu) });
   mesure.fermer(lecture);
@@ -730,12 +738,6 @@ function lecturePourLEcran(lu: NonNullable<typeof lectureDuModeTokens>): Lecture
     publication: lu.depot.etat === 'lu' ? selectionDeLaDernierePublication(lu.depot) : null };
 }
 
-/** Publier et le repli seuls rapprochent le choix dans le sandbox. Une case ne remplit aucune de ces mémoires. */
-function etatDuChoix(lu: NonNullable<typeof lectureDuModeTokens>): EtatDuChoix {
-  lu.releve ??= releverLesCollections(lu.lecture);
-  return lu.choix.etat ??= rapprocherLeChoix(lu.releve, lu.choix.selection);
-}
-
 function calculerDansLeSandbox(requete: CalculDeTokensEnRepli): void {
   const lu = lectureDuModeTokens;
   if (!lu || mode !== 'tokens' || requete.generation !== lu.generation) return;
@@ -748,7 +750,7 @@ function calculerDansLeSandbox(requete: CalculDeTokensEnRepli): void {
     }
     const resultat = requete.type === 'lecture'
       ? lue ?? lu.atelier.servir({ ...lecturePourLEcran(lu), type: 'lecture', demande: requete.demande })
-      : mesure.mesurer(requete.type === 'vue' ? 'vueDuChoix' : 'construireLeContenu', () => lu.atelier!.servir(requete));
+      : mesure.mesurer(requete.type === 'verifier' ? 'verifierLExport' : requete.type === 'vue' ? 'vueDuChoix' : 'construireLeContenu', () => lu.atelier!.servir(requete));
     versUi({ type: 'reponse-tokens-repli', reponse: { ...resultat, demande: requete.demande, generation: requete.generation } });
   } finally { mesure.fermer(lu.lecture); }
 }
@@ -757,13 +759,14 @@ function calculerDansLeSandbox(requete: CalculDeTokensEnRepli): void {
 async function changerLeChoix(choix: SelectionDeTokens): Promise<void> {
   const lu = lectureDuModeTokens;
   if (!lu || lu.choix.nonLu) return;
-  lu.choix = { ...lu.choix, selection: choix, etat: undefined };
+  lu.choix = { ...lu.choix, selection: choix };
   await parLaFile(() => rangerLeChoixDuPoste(lu.choix.cle, choix));
 }
 
 async function changerMode(nouveauMode: Mode): Promise<void> {
   const change = nouveauMode !== mode;
   if (nouveauMode !== mode) {
+    interrompreLaVerificationDesTokens();
     generationDuModeTokens += 1;
     lectureDuModeTokens = null;
     mode = nouveauMode;
@@ -1259,10 +1262,10 @@ async function annoncerLAnnulation(provenance: Provenance): Promise<void> {
  * Range le choix entier et l'aplati d'un export de tokens envoyé ou téléchargé. Un échec de stockage ne remonte pas :
  * l'envoi est déjà fait, et un secours (échec de publication, configuration invalide, choix « non lu ») n'appelle pas cette fonction.
  */
-async function rangerLEnvoi(lu: NonNullable<typeof lectureDuModeTokens>, contenu: string, date: string | null): Promise<void> {
+async function rangerLEnvoi(lu: NonNullable<typeof lectureDuModeTokens>, etat: EtatDuChoix, contenu: string, date: string | null): Promise<void> {
   if (lu.choix.nonLu) return;
   const { cle } = lu.choix;
-  const choix = rangerLeChoix(etatDuChoix(lu));
+  const choix = rangerLeChoix(etat);
   await parLaFile(() => rangerLeChoixDuPoste(cle, choix)).catch(() => undefined);
   const aplati = aplatirLeContenu(contenu);
   if (aplati) await parLaFile(() => rangerLeDernierEnvoi(cle, aplati, choix, date)).catch(() => undefined);
@@ -1425,21 +1428,35 @@ const SUCCES_DES_TOKENS = 'Tokens exportés';
  * Le contenu vérifié d'une publication tombée avant sa vérification (un stockage ou une lecture de Figma qui échoue), pour le
  * téléchargement de secours. `null` quand la vérification refuse ou ne se relit pas : rien ne se télécharge.
  */
-async function contenuDeSecours(lu: NonNullable<typeof lectureDuModeTokens>, empreinte: string | null): Promise<string | null> {
+async function contenuDeSecours(lu: NonNullable<typeof lectureDuModeTokens>, empreinte: string | null, operation: number): Promise<string | null> {
   try {
-    const controle = await lireEtVerifierLesTokens(lu, empreinte, 'telecharger');
-    return controle.ok ? controle.contenu : null;
+    const resultat = await lireEtVerifierLesTokens(lu, empreinte, 'telecharger', operation);
+    return resultat?.verdict.ok ? resultat.verdict.contenu : null;
   } catch {
     return null;
   }
 }
 
-async function lireEtVerifierLesTokens(lu: NonNullable<typeof lectureDuModeTokens>, empreinte: string | null, declencheur: 'publier' | 'telecharger') {
+async function lireEtVerifierLesTokens(lu: NonNullable<typeof lectureDuModeTokens>, empreinte: string | null, declencheur: 'publier' | 'telecharger', operation: number): Promise<TokensVerifies | null> {
   const mesure = ouvrirMesureTokens(declencheur);
   let lecture: LectureDesVariables | null = null;
   try {
     lecture = await lireEtCopierLesVariables(mesure);
-    return mesure.mesurer('verifierLExport', () => verifierLExport(lecture!, etatDuChoix(lu), empreinte));
+    if (lectureDuModeTokens !== lu || mode !== 'tokens' || lu.generation !== generationDuModeTokens) return null;
+    const instantane = serialiserLInstantane(lecture);
+    const texte = JSON.stringify(instantane);
+    if (texte !== lu.texteInstantane) {
+      lu.lecture = lecture;
+      lu.instantane = instantane;
+      lu.texteInstantane = texte;
+      lu.atelier = undefined;
+      lu.generation = ++generationDuModeTokens;
+      versUi({ type: 'lecture-tokens', ...lecturePourLEcran(lu) });
+    }
+    return await new Promise<TokensVerifies | null>((resoudre) => {
+      verificationDesTokens = { operation, generation: lu.generation, lu, resoudre };
+      versUi({ type: 'verification-tokens', generation: lu.generation, operation, empreinte, choix: lu.choix.selection });
+    });
   } finally { mesure.fermer(lecture); }
 }
 
@@ -1494,7 +1511,9 @@ async function publierLesTokens(operation: number, empreinte: string | null, tel
       postStatus('error', DEPOT_NON_LU, provenance);
       return;
     }
-    const controle = await lireEtVerifierLesTokens(lu, empreinte, telechargement ? 'telecharger' : 'publier');
+    const resultat = await lireEtVerifierLesTokens(lu, empreinte, telechargement ? 'telecharger' : 'publier', operation);
+    if (!resultat) return;
+    const { verdict: controle, choix } = resultat;
     if (!controle.ok) {
       for (const point of controle.points) versUi(diagnosticDuPoint(point, provenance));
       postStatus('error', controle.refus, provenance);
@@ -1505,7 +1524,7 @@ async function publierLesTokens(operation: number, empreinte: string | null, tel
       postDownload('tokens.json', controle.contenu, provenance);
       if (!telechargement) {
         // Le téléchargement voulu (export local) range son aplati ; celui d'une configuration invalide est un secours (M3).
-        if (instantane.exportLocal) await rangerLEnvoi(lu, controle.contenu, new Date().toISOString());
+        if (instantane.exportLocal) await rangerLEnvoi(lu, choix, controle.contenu, new Date().toISOString());
         versUi({ type: 'log', text: TEXTES_DE_REPLI[repliDe(instantane)].journal, ...provenance });
       }
       postStatus('success', `${SUCCES_DES_TOKENS}. Téléchargement terminé.`, provenance);
@@ -1544,17 +1563,17 @@ async function publierLesTokens(operation: number, empreinte: string | null, tel
       }
       postStatus('success', `Aucun changement pour ${publication.path} (${publication.ou}).`, provenance);
       figma.notify(textes.aucunChangement);
-      await rangerLEnvoi(lu, controle.contenu, publication.creeeLe);
+      await rangerLEnvoi(lu, choix, controle.contenu, publication.creeeLe);
       return;
     }
     versUi({ type: 'demande', url: publication.pullRequestUrl, libelle: textes.lienVers(publication.path), ...provenance });
     openExternal(publication.pullRequestUrl);
     postStatus('success', textes.creee(SUCCES_DES_TOKENS), provenance);
     figma.notify(textes.creee(SUCCES_DES_TOKENS));
-    await rangerLEnvoi(lu, controle.contenu, publication.creeeLe);
+    await rangerLEnvoi(lu, choix, controle.contenu, publication.creeeLe);
     if (destinationAnnoncee === lu.destination) void refreshConfiguration().catch(notifierEchec);
   } catch (error) {
-    verifie ??= await contenuDeSecours(lu, empreinte);
+    verifie ??= await contenuDeSecours(lu, empreinte, operation);
     await signalerEchecDePublication(error, termes, { filename: 'tokens.json', content: verifie, destination: lu.destination }, provenance);
   } finally {
     operationEnCours = null;
@@ -1907,6 +1926,15 @@ async function traiterMessage(message: UiRequest): Promise<void> {
 
   if (message.type === 'calcul-tokens-repli') {
     calculerDansLeSandbox(message.requete);
+    return;
+  }
+
+  if (message.type === 'tokens-verifies') {
+    const attente = verificationDesTokens;
+    if (!attente || message.operation !== attente.operation || message.generation !== attente.generation
+      || lectureDuModeTokens !== attente.lu || message.generation !== generationDuModeTokens) return;
+    verificationDesTokens = null;
+    attente.resoudre(message);
     return;
   }
 
