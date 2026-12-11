@@ -67,7 +67,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - components/BandeDesChangements.ts : la bande des changements de 6.2 (message `changements`) : repliée avec le nombre total, dépliée avec cinq puces de nature, puis une ligne de 22 px par entrée rangée par collection dans l'ordre des cartes puis par chemin ; collection repliée au-delà de cinq lignes ; bande verte sans changement, mention « historique non lu » avec Actualiser et « poste trop gros » ; pastilles, jetons et segments du socle ; tests/bandeDesChangements.test.ts compare ses règles à la maquette
 
 ## src/tokens/
-- instantane.ts : acquisition des propriétés hôtes, copie des ensembles et paire de transfert JSON du banc
+- instantane.ts : copie détachée de la lecture des variables, sur laquelle le mode Tokens calcule ; copie des ensembles et paire de transfert JSON du banc
 - mesure.ts : trace par déclencheur du mode Tokens, indépendante de la mesure globale d'une analyse
 - collections.ts : relevé des collections, dossiers, libraries atteintes (nom de library par `teamLibrary` quand elle est activée) et constats bornés aux variables exportées ; réemploie `parcourirLesChaines` et `versionPrincipale` de `exportTokens.ts`
 - vueDuChoix.ts : ce que le choix change sur les cartes, recalculé par le sandbox à chaque choix : variables atteintes par library, `conflitsDePublication`, constats bloquants de library illisible ; tests/librariesDeLaListe.test.ts

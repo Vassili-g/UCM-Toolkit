@@ -1,4 +1,4 @@
-/** Copie détachée de l'hôte pour le banc. Le chemin normal conserve sa lecture Figma. */
+/** Copie détachée de l'hôte de la lecture des variables : le calcul du mode Tokens et le banc ne relisent plus un objet de Figma. */
 import type { LectureDesVariables } from './exportTokens';
 
 export const CHAMPS_VARIABLE = ['id', 'key', 'name', 'variableCollectionId', 'resolvedType', 'valuesByMode', 'scopes', 'description', 'remote', 'hiddenFromPublishing', 'codeSyntax'] as const;
