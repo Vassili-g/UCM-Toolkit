@@ -1490,8 +1490,8 @@
         "Le gain dépend de la part répétitive réelle, que seul l'essai P2 de P30 mesure."
       ],
       "prioDuMainteneur": {
-        "prio": 0,
-        "raison": "Demandé par le mainteneur le 9 décembre : trois cases de P22 (5.4b, 8.4, 8.5) attendent P31, qui suit donc la prio 0 de P22."
+        "prio": 1,
+        "raison": "Demandé par le mainteneur : P31 passe en prio 1, avant P46."
       }
     },
     {
@@ -2207,8 +2207,8 @@
       "raisonImportance": "Les fichiers clients qui ne suivent pas UCM sont le cas courant à l’adoption ; relier leurs composants à la main prend des heures, et le mode Composant leur est fermé.",
       "prio": 2,
       "prioDuMainteneur": {
-        "prio": 0,
-        "raison": "Demandé par le mainteneur : un MVP rapide de la liaison en structure libre."
+        "prio": 2,
+        "raison": "Demandé par le mainteneur : P46 passe en prio 2, après P31."
       },
       "dependances": [],
       "complexite": "l",
