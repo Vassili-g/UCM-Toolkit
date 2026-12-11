@@ -85,7 +85,7 @@ function juger(b: Banc, etat: EtatDuChoix, nom: string): Verdict | null {
   const cleParNom = new Map([...b.nomParCle].map(([cle, variable]) => [variable, cle]));
   const dejaSansValeur = (variable: string) => (b.reference.valeurs.get(cleParNom.get(variable) ?? '') ?? []).some((valeur) => valeur === null || valeur === undefined);
   const points = bloquantsAbsentsDe(sortie, b.complet, dejaSansValeur);
-  const nommees = new Set(points.flatMap((point) => point.elements ?? []));
+  const nommees = new Set(points.flatMap((point) => point.elements ?? []).map((element) => element.split(' : en ')[0]));
   const parNom = new Map<string, Ecart[]>();
   for (const ecart of ecarts) {
     const variable = b.nomParCle.get(ecart.cle) ?? ecart.cle;

@@ -903,7 +903,11 @@ mode écrit aussi l'extension.
 **Un export filtré ne perd aucune valeur sans le dire.** `modesPerdus` compare
 les feuilles produites à l'export complet, où chaque library lue est cochée, par le lecteur du kit
 qui choisit les modes et les surcharges. Chaque variable exportée qui perd une
-valeur est nommée dans un constat bloquant, relais exportés compris. Deux formes
+valeur est nommée dans un constat bloquant, relais exportés compris. Son élément
+nomme chaque mode concerné et chaque variable citée de la collection aux modes
+perdus, avec leurs noms Figma. Une surcharge nomme l'extension puis le mode.
+La garde reçoit les clés de ces variables depuis le résultat de l'export.
+Deux formes
 qui donnent la même valeur finale ne produisent aucun constat.
 
 **Un alias d'un autre type dans un mode se constate après l'arbre.** Le type

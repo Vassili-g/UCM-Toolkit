@@ -500,7 +500,7 @@ test('une collection exclue à plusieurs modes citée depuis une collection qui 
   assert.equal(bloquants.length, 1, sortie.warnings.join('\n'));
   const point = sortie.parties.get(bloquants[0])!;
   assert.ok(point.titre.includes('« Primitives »'));
-  assert.deepEqual(point.elements, ['Composants / button/bg']);
+  assert.deepEqual(point.elements, ['Composants / button/bg : en Mode 1, cite Primitives / color/red']);
   assert.equal(point.famille, 'fichier');
   // Le fichier reste écrit : la valeur du mode par défaut est celle de l'export complet, et la collection qui a les mêmes modes les garde.
   assert.deepEqual(arbre.composants.button.bg.$value.components, [1, 0, 0]);
@@ -540,7 +540,54 @@ test('un constat de modes perdus ne nomme que les variables qui perdent quelque 
   };
   const { sortie } = exporter(fichier, sansLaCollection('exclue'));
   const [phrase] = phrasesBloquantes(sortie);
-  assert.deepEqual(sortie.parties.get(phrase)!.elements, ['Composants / button/bg']);
+  assert.deepEqual(sortie.parties.get(phrase)!.elements, ['Composants / button/bg : en Mode 1, cite Primitives / color/red']);
+});
+
+function fichierMarqueEtAmbiance(valeurs: VariableValue[], modes = ['Alpha', 'Beta']): FichierDeVariables {
+  const marque = collection('marque', 'Marque', modes);
+  const ambiance = collection('ambiance', 'Ambiance', ['Clair', 'Sombre']);
+  return {
+    collections: [marque, ambiance],
+    variables: [
+      variable(ambiance, 'fort', 'texte/fort', 'FLOAT', [10, 20]),
+      variable(ambiance, 'doux', 'texte/doux', 'FLOAT', [30, 40]),
+      variable(marque, 'lien', 'texte/lien', 'FLOAT', valeurs),
+    ],
+    textStyles: [],
+  };
+}
+
+test('8.11 un alias vers une collection décochée dans Beta seulement nomme ce mode et sa cible', () => {
+  const fichier = fichierMarqueEtAmbiance([5, alias('fort')]);
+  const { sortie } = exporter(fichier, sansLaCollection('ambiance'));
+  const [phrase] = phrasesBloquantes(sortie);
+  const point = sortie.parties.get(phrase)!;
+  assert.equal(point.elements?.length, 1);
+  const [element] = point.elements!;
+  assert.match(element, /Marque \/ texte\/lien/);
+  assert.match(element, /Beta/);
+  assert.match(element, /Ambiance \/ texte\/fort/);
+  assert.doesNotMatch(element, /Alpha/);
+});
+
+test('8.11 deux modes qui citent des cibles décochées restent dans un élément ordonné par mode', () => {
+  const fichier = fichierMarqueEtAmbiance([alias('fort'), alias('doux')]);
+  const { sortie } = exporter(fichier, sansLaCollection('ambiance'));
+  const [phrase] = phrasesBloquantes(sortie);
+  assert.deepEqual(sortie.parties.get(phrase)!.elements, [
+    'Marque / texte/lien : en Alpha, cite Ambiance / texte/fort ; en Beta, cite Ambiance / texte/doux',
+  ]);
+});
+
+test('8.11 une surcharge nomme son extension et son mode comme dans Figma', () => {
+  const fichier = fichierMarqueEtAmbiance([5, 5], ['Marque Alpha', 'Marque Bêta']);
+  const [marque] = fichier.collections;
+  fichier.collections.push(extension('ete', 'Série Été', marque, marque, { lien: { 1: alias('fort') } }));
+  const { sortie } = exporter(fichier, sansLaCollection('ambiance'));
+  const [phrase] = phrasesBloquantes(sortie);
+  assert.deepEqual(sortie.parties.get(phrase)!.elements, [
+    'Marque / texte/lien : en Série Été, Marque Bêta, cite Ambiance / texte/fort',
+  ]);
 });
 
 test('un mode écarté d’une collection exportée est aussi perdu pour une collection qui n’a pas ce mode', () => {
@@ -560,7 +607,7 @@ test('un mode écarté d’une collection exportée est aussi perdu pour une col
   const [phrase] = phrasesBloquantes(sortie);
   const point = sortie.parties.get(phrase)!;
   assert.ok(point.titre.includes('« Themes »'));
-  assert.deepEqual(point.elements, ['Composants / button/bg']);
+  assert.deepEqual(point.elements, ['Composants / button/bg : en Mode 1, cite Themes / color/red']);
 });
 
 test('un mode écarté dont la valeur reste lue plus loin par une variable exportée ne perd rien : pas de constat', () => {
@@ -602,7 +649,7 @@ test('les valeurs que les extensions de la collection exclue donnent à la varia
   };
   const { sortie } = exporter(fichier(false), sansLaCollection('exclue'));
   const [phrase] = phrasesBloquantes(sortie);
-  assert.deepEqual(sortie.parties.get(phrase)!.elements, ['Composants / button/bg']);
+  assert.deepEqual(sortie.parties.get(phrase)!.elements, ['Composants / button/bg : en Mode 1, cite Marques / color/red']);
   // Une surcharge qui ne change rien ne perd rien.
   assert.deepEqual(exporter(fichier(true), sansLaCollection('exclue')).sortie.warnings, []);
 });
@@ -654,7 +701,7 @@ test('une library décochée à plusieurs modes citée depuis une collection san
   const [phrase] = phrasesBloquantes(sortie);
   const point = sortie.parties.get(phrase)!;
   assert.ok(point.titre.includes('« Socle partagé »'));
-  assert.deepEqual(point.elements, ['Theme / color/bg']);
+  assert.deepEqual(point.elements, ['Theme / color/bg : en Mode 1, cite Socle partagé / Fond/base']);
 });
 
 test('un export sans exclusion ni library écrit les mêmes alias qu’avant : la référence reste une référence', () => {
@@ -689,7 +736,10 @@ test('une opacité exclue à plusieurs modes nomme chaque couleur exportée qui 
   const { sortie } = exporter(fichier, sansLaCollection('opacites'));
   const points = phrasesBloquantes(sortie).map((phrase) => sortie.parties.get(phrase)!);
   assert.equal(points.length, 1);
-  assert.deepEqual(points[0].elements, ['Feuilles / color/copie', 'Feuilles / color/voile']);
+  assert.deepEqual(points[0].elements, [
+    'Feuilles / color/copie : en Mode 1, cite Opacites / opacity/taux',
+    'Feuilles / color/voile : en Mode 1, cite Opacites / opacity/taux',
+  ]);
 });
 
 test('deux collections exclues dont les modes diffèrent nomment toutes les pertes et les relais exportés', () => {
@@ -708,7 +758,13 @@ test('deux collections exclues dont les modes diffèrent nomment toutes les pert
   const { sortie } = exporter(fichier, (etat) => cocherUneCollection(sansLaCollection('premiere')(etat), 'seconde', false));
   const points = phrasesBloquantes(sortie).map((phrase) => sortie.parties.get(phrase)!);
   assert.equal(points.length, 2);
-  for (const point of points) assert.deepEqual(point.elements, ['Feuilles / color/copie', 'Feuilles / color/fond']);
+  for (const point of points) {
+    const cible = point.titre.includes('Premiere') ? 'Premiere / color/relais' : 'Seconde / color/source';
+    assert.deepEqual(point.elements, [
+      `Feuilles / color/copie : en Mode 1, cite ${cible}`,
+      `Feuilles / color/fond : en Mode 1, cite ${cible}`,
+    ]);
+  }
 });
 
 test('une extension qui remplace un alias par sa valeur finale ne produit aucun constat de perte', () => {
@@ -837,7 +893,10 @@ test('des modes par défaut différents entre la feuille et la collection exclue
   assert.deepEqual(arbre.feuilles.color.fond.$value.components, [1, 0, 0]);
   const points = phrasesBloquantes(sortie).map((phrase) => sortie.parties.get(phrase)!);
   assert.equal(points.length, 1);
-  assert.deepEqual(points[0].elements, ['Feuilles / color/fond', 'Relais / color/copie']);
+  assert.deepEqual(points[0].elements, [
+    'Feuilles / color/fond : en Clair, cite Exclue / color/source',
+    'Relais / color/copie : en Mode 1, cite Exclue / color/source',
+  ]);
 });
 
 test('un alias vers une collection exclue posé dans un mode non défaut d’une autre collection à modes perd ses modes : constat bloquant', () => {
@@ -857,5 +916,5 @@ test('un alias vers une collection exclue posé dans un mode non défaut d’une
   const points = phrasesBloquantes(sortie).map((phrase) => sortie.parties.get(phrase)!);
   assert.equal(points.length, 1, sortie.warnings.join('\n'));
   assert.ok(points[0].titre.includes('« Mode »'));
-  assert.deepEqual(points[0].elements, ['Theme / button/bg']);
+  assert.deepEqual(points[0].elements, ['Theme / button/bg : en Blank, cite Mode / success/dark']);
 });

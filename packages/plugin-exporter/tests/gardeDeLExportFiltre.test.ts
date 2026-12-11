@@ -27,11 +27,8 @@ function banc(parCollection = 60) {
   // Components n'est citée par aucune autre collection de la fixture.
   const choix = cocherUneCollection(depart, 'components', false);
   const sortie = construireLesTokens(lecture, choix);
-  const noms = new Map(lecture.collections.map((c) => [c.id, c.name]));
-  const cleParNom = new Map(lecture.variables.map((v) => [`${noms.get(v.variableCollectionId)} / ${v.name}`, v.key]));
   const options = (exportation: TokensExport) => ({
-    modesPerdus: new Set([...exportation.parties.values()].filter((p) => p.severite === 'danger')
-      .flatMap((p) => p.elements ?? []).flatMap((nom) => cleParNom.has(nom) ? [cleParNom.get(nom)!] : [])),
+    modesPerdus: exportation.clesAuxModesPerdus,
   });
   return { lecture, releve, depart, complet, sortie, filtre: JSON.parse(sortie.content) as Arbre, options };
 }
@@ -106,7 +103,8 @@ test('une perte de modes déjà constatée ne produit pas un second constat', as
   const sortie = construireLesTokens(lecture, cocherUneCollection(depart, 'primitives', false));
   const filtre = JSON.parse(sortie.content);
   assert.ok(garderLExportFiltre(filtre, complet).some((e) => e.contexte.primitives === 'sombre'));
-  const ecarts = garderLExportFiltre(filtre, complet, { modesPerdus: new Set(['cle-bouton']) });
+  assert.deepEqual(sortie.clesAuxModesPerdus, new Set(['cle-bouton']));
+  const ecarts = garderLExportFiltre(filtre, complet, { modesPerdus: sortie.clesAuxModesPerdus });
   assert.deepEqual(ecarts, []);
   const existants = [...sortie.parties.values()].filter((p) => p.severite === 'danger');
   assert.equal(existants.length + constatsDeLaGarde(ecarts).length, 1);
@@ -267,7 +265,9 @@ test('le contexte cité par un constat de mode perdu reste celui du mode perdu s
   const sortie = construireLesTokens(l, cocherUneCollection(rapprocherLeChoix(releverLesCollections(l), null), 'primitives', false));
   const dangers = [...sortie.parties.values()].filter((p) => p.severite === 'danger');
   assert.equal(dangers.length, 1);
-  assert.deepEqual(dangers[0].elements, ['Composants / button/size']);
+  assert.deepEqual(dangers[0].elements, [
+    'Composants / button/size : en Dense, cite Primitives / taille ; en Standard, cite Primitives / taille',
+  ]);
 });
 
 test('la liste des contextes utiles d’un jeu d’axes se calcule une fois par lecture', async () => {
