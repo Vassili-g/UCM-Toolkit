@@ -32,9 +32,20 @@ L'étape remplace l'ancienne case 1.0. Codex mesure, cherche et prototype. Les �
   - Dépend de : 0.2. Agent : Codex, effort `high`, recherche web permise.
 - [x] 0.4 (78772045, 8b558592) Prototypes des deux ou trois meilleures options, derrière un réglage du banc, avec un test qui compare leur sortie à l'implémentation actuelle. Le banc mesure le Worker de l'écran (empreintes comparées à celles du sandbox), la lecture des variables décomposée par API, la signature complète avec les tâches de l'écran, et l'export de chaque variante seule. L'écoute des événements est retirée (Q4).
   - Dépend de : 0.3. Agent : Codex.
-- [ ] 0.5 (mainteneur). Second passage du banc dans Figma, prototypes compris.
+- [x] 0.5 (mainteneur). Second passage du banc dans Figma, prototypes compris ; les JSON v3 restent dans `_local/p48/`. Fichier des variables du client, en secondes :
+
+  | Étape | Sandbox, objets de Figma | Sandbox, instantané | Worker de l'écran |
+  |---|---|---|---|
+  | Relevé des collections | 17,8 | 2,5 | 0,35 |
+  | Vue d'un choix | 11,6 à 16,5 | 1,6 à 2,1 | 0,24 à 0,44 |
+  | Premier contenu | 57 | 22,7 | 2,1 |
+  | Contenu d'un autre choix | 21 à 27 | 5,9 | 1,0 à 1,1 |
+  | Retour à un choix déjà construit | | | 0,005 |
+  | Vérification de l'export | 78 | | 2,8 |
+
+  Le Worker démarre en 1,2 s ; l'instantané lui parvient en 0,2 s et se réhydrate en 15 ms. Ses huit sorties égalent celles du sandbox. Sur le Button du fichier de test d'UCM (90 variantes), la signature complète prend 8,9 s, et l'export du component set (40,8 Mo) fige l'écran du plugin 30 s. L'export d'une variante seule prend 78 ms en médiane (71 à 97 ms, 455 Ko), celui du plus lourd des maîtres 353 ms.
   - Dépend de : 0.4. Agent : le mainteneur.
-- [ ] 0.6 Options retenues d'après 0.5, et ajustement des étapes 1 à 3.
+- [x] 0.6 Options retenues d'après 0.5, et ajustement des étapes 1 à 3. Le Worker tient la réactivité : une case ne fige plus l'interface, donc la garde des modes perdus reste à chaque contenu (2.6). Le contenu d'un choix nouveau arrive en 1,3 s, au-dessus des 300 ms visés ; le mainteneur dit si ce délai lui suffit. L'export du component set disparaît partout, analyse comprise : la signature devient une suite d'exports par variante, chacun sous 100 ms, avec une main rendue à l'écran entre deux (3.1).
   - Dépend de : 0.5. Agent : la conversation principale.
 
 ## Étape 1. Calcul du mode Tokens
@@ -73,8 +84,8 @@ Le sandbox lit Figma, envoie un instantané, et ne calcule plus le mode Tokens. 
 
 ## Étape 3. Mode Composant
 
-- [ ] 3.1 Signature ciblée sur la sélection (Q4). Figma n'envoie aucun événement quand le designer change à la main un paramètre d'un composant (essais du mainteneur), et la signature complète coûte 4 s sur Button. Retirer la relecture complète toutes les 1,5 s (`RELECTURE_DU_DESSIN_MS`, `programmerLaRelecture` de `packages/plugin-exporter/src/code.ts`). Tant que la sélection touche le composant affiché ou un de ses maîtres, le sandbox relit la signature des seules variantes sélectionnées, à un rythme que 0.6 fixe d'après le coût d'une variante mesuré en 0.5 ; une signature changée relance l'analyse. Le sandbox retient les variantes sélectionnées depuis l'analyse, et relit leur signature au retour sur le plugin (`regard` de l'interface, au `mouseenter` et au `focus`, au plus une fois par seconde). Publier et Télécharger relisent la signature complète d'abord : changée, ils refusent avec un texte de `ui/textes.ts` (« Le composant a changé depuis l'analyse. L'analyse reprend. Publiez quand elle est finie. ») et relancent l'analyse. Tests : sélection hors du composant, aucun `exportAsync` pendant 10 s de minuteurs simulés ; une variante sélectionnée puis retouchée relance l'analyse ; une retouche suivie de Publier refuse.
-  - Dépend de : 0.6. Agent : `implementeur-exigeant`.
+- [ ] 3.1 Signature par variante, ciblée sur la sélection (Q4). Figma n'envoie aucun événement quand le designer change à la main un paramètre d'un composant (essais du mainteneur), et l'export du component set fige l'écran 30 s sur Button (0.5). Dans `signatureDuDessin` (`src/sceau.ts`), l'export du set laisse la place aux exports de ses variantes, une à une, avec `ceder` entre deux, plus les champs propres du set que l'analyse lit (à relever dans la projection), les maîtres locaux et les clés du sceau et d'Ignorer ; la signature reste en mémoire et ne juge rien, donc sa forme peut changer. Retirer la relecture complète toutes les 1,5 s (`RELECTURE_DU_DESSIN_MS`, `programmerLaRelecture` de `packages/plugin-exporter/src/code.ts`). Tant que la sélection touche le composant affiché ou un de ses maîtres, le sandbox relit toutes les 1,5 s la signature d'une seule variante sélectionnée à la fois, à tour de rôle (78 ms en médiane, 97 ms au plus) ; une signature changée relance l'analyse. Le sandbox retient les variantes sélectionnées depuis l'analyse, et relit leur signature au retour sur le plugin (`regard` de l'interface, au `mouseenter` et au `focus`, au plus une fois par seconde), une variante par tâche. Publier et Télécharger relisent la signature entière, variante par variante : changée, ils refusent avec un texte de `ui/textes.ts` (« Le composant a changé depuis l'analyse. L'analyse reprend. Publiez quand elle est finie. ») et relancent l'analyse. Tests : sélection hors du composant, aucun `exportAsync` pendant 10 s de minuteurs simulés ; aucun `exportAsync` sur un component set ; une variante sélectionnée puis retouchée relance l'analyse ; une retouche suivie de Publier refuse ; un champ du set lu par l'analyse, changé, change la signature.
+  - Dépend de : 0.6, 2.4. Agent : Codex, effort `high`.
 - [ ] 3.2 Une lecture des règles par analyse (D2). `analyserComposant` crée les `inventaires` de l'analyse (`creerInventairesDeLaDemande`), les passe au moteur, et `afficherLeSujet` lit les règles par `inventaires.reglesDeLaPage`. Test : une analyse appelle `findAllWithCriteria` sur la page une fois pour les textes, au lieu de trois.
   - Dépend de : 3.1. Agent : `implementeur`.
 - [ ] 3.3 Verdict du sceau repris à Publier (D3). Quand la signature lue par 3.1 égale celle de l'analyse, `refusDuSceau` reprend le jugement gardé dans `AnalyseGardee.sceau` au lieu de projeter le composant. Test : Publier sur un dessin inchangé ne lance aucune projection ; sur un sceau retiré entre-temps, la signature change et Publier refuse.
