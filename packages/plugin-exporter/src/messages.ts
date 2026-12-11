@@ -16,7 +16,12 @@ import type { FamilleDePoint } from 'ucm-plugin-socle/src/composant/contract/fam
 import type { DemandeDeTaille } from 'ucm-plugin-socle/src/ui/ResizeGrip';
 import type { ReleveDesCollections } from './tokens/collections';
 import type { VueDuChoix } from './tokens/vueDuChoix';
-import type { ContenuConstruit } from './tokens/contenuConstruit';
+import type { ContenuConstruit, ExportVerifie } from './tokens/contenuConstruit';
+import type { EtatDuDepot as DepotDuCalcul } from './depot';
+import type { EnvoiRange } from './tokens/rangement';
+import type { ContratsCitantLesTokens } from './tokens/contratsCitantLesTokens';
+import type { LecturePourTransfert } from './tokens/instantane';
+import type { CauseDeRepli } from 'ucm-plugin-socle/src/clientDeTravailleur';
 import type { ChangementsDuContenu } from './tokens/baseDesChangements';
 import type { EtatDuChoix } from './tokens/choix';
 import type { SourceDuChoix } from './tokens/rangement';
@@ -354,3 +359,55 @@ export type PluginMessage =
       /** Présent quand le texte est une consigne du dépôt : l'interface la rend par la carte commune. */
       refus?: ConstatDeRefus;
     } & Provenance);
+
+/**
+ * Le Worker des tokens (P48, 2.2) : ce que l'écran lui demande et ce qu'il rend. Ces messages ne traversent pas la frontière sandbox ↔ UI.
+ * Chaque requête porte son numéro de demande et la génération de la lecture qu'elle vise ; la réponse reprend les deux. Une réponse dont la
+ * génération n'est plus celle de la dernière lecture envoyée est ignorée par le client (`ui/calculDesTokens.ts`).
+ */
+type IdentiteDeCalcul = { demande: number; generation: number };
+
+export type RequeteDeTokens =
+  /** La lecture des variables (l'instantané sérialisé), le dépôt lu, le dernier envoi et les contrats : le Worker garde cette seule lecture, celle de `generation`. */
+  | ({ type: 'lecture'; instantane: LecturePourTransfert; depot: DepotDuCalcul; envoi: EnvoiRange | null; contrats?: ContratsCitantLesTokens } & IdentiteDeCalcul)
+  /** La fin de la recherche des contrats : les changements du dernier contenu se redessinent sans le reconstruire. */
+  | ({ type: 'contrats'; contrats?: ContratsCitantLesTokens } & IdentiteDeCalcul)
+  | ({ type: 'vue'; choix: EtatDuChoix } & IdentiteDeCalcul)
+  | ({ type: 'contenu'; choix: EtatDuChoix } & IdentiteDeCalcul)
+  /** Le verdict de Publier sur la lecture gardée, avec l'empreinte que le pied affichait. */
+  | ({ type: 'verifier'; choix: EtatDuChoix; empreinte: string | null } & IdentiteDeCalcul);
+
+/** Ce que le Worker calcule pour une requête, sans son identité ni ses heures. `perimee` : la génération de la requête n'est pas celle de la lecture gardée. */
+export type ResultatDeCalculDeTokens =
+  | { type: 'lue' }
+  | { type: 'vue'; vue: VueDuChoix }
+  /** Le contenu construit, les changements contre sa base (`null` sans contenu) et le format que le fichier annonce (`null` sans contenu ou sans format courant). */
+  | { type: 'contenu'; construit: ContenuConstruit; changements: ChangementsDuContenu | null; annonce: string | null }
+  | { type: 'changements'; changements: ChangementsDuContenu | null }
+  | { type: 'verifie'; verdict: ExportVerifie }
+  | { type: 'perimee' }
+  | { type: 'echec' };
+
+/** Les heures du Worker, en millisecondes d'horloge : réception de la requête, début et fin du calcul. */
+type HorlogeDuTravailleur = { recuA: number; calculDebutA: number; calculFinA: number };
+
+export type ReponseDuTravailleurDeTokens =
+  | { type: 'demarre' }
+  | (ResultatDeCalculDeTokens & IdentiteDeCalcul & HorlogeDuTravailleur);
+
+/** Les heures d'un calcul distant vues de l'écran : `recuA` est celle de l'écran, `demarrage` dit que cette requête a payé l'attente du Worker. */
+export interface MesureDuCalculDeTokens {
+  recuA: number;
+  demarrage: boolean;
+  travailleurRecuA: number;
+  calculDebutA: number;
+  calculFinA: number;
+}
+
+/**
+ * Ce que l'écran rend à son appelant : la réponse du Worker avec sa mesure, ou `non-calcule` quand le Worker ne servira pas la requête
+ * (`cause`, du client du socle). Une requête remplacée ne reçoit aucune réponse.
+ */
+export type ReponseDeTokens =
+  | (Exclude<ResultatDeCalculDeTokens, { type: 'perimee' | 'echec' }> & IdentiteDeCalcul & { mesure: MesureDuCalculDeTokens })
+  | ({ type: 'non-calcule'; requete: RequeteDeTokens['type']; cause: CauseDeRepli } & IdentiteDeCalcul);

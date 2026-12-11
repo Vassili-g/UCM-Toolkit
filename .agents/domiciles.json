@@ -478,7 +478,7 @@
         "packages/kit/src/nommage/**",
         "packages/kit/src/protocoles/**",
         "packages/plugin-socle/src/inventaireDeNoms.ts",
-        "packages/plugin-socle/src/clientDeTravailleur.ts"
+        "packages/plugin-socle/src/clientDeTravailleur.ts", "packages/plugin-socle/src/fileDeTravailleur.ts"
       ],
       "specs": [],
       "lies": [],

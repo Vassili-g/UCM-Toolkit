@@ -40,6 +40,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 ## src/
 - fenetre.ts : taille bornée de la fenêtre, rangée dans clientStorage
 - clientDeTravailleur.ts : le client d'un Worker de l'interface, que le plugin pilote par un `ProtocoleDeTravailleur` (messages, rapprochement des réponses, règle de remplacement, repli) : Worker lancé depuis un `Blob` (`travailleurDepuisSource`), né au montage (`demarrer`), délai de démarrage de 5 s, requêtes numérotées, réponse périmée ignorée, jeté et replié (`indisponible`, `demarrage`, `echec`) sans relance dans la session ; tests/clientDeTravailleur.test.ts
+- fileDeTravailleur.ts : la file d'un Worker de calcul, côté Worker : une requête à la fois, la suivante choisie par le plugin, les requêtes remplacées retirées sans réponse, le service différé pour que les requêtes arrivées entre-temps rejoignent la file ; tests des Workers d'Architect et de l'Exporter
 - inventaireDeNoms.ts : acquisition de l'inventaire depuis Figma : ports de lecture, lecture par lots, lecture du suivi de Palettes ; forme de l'inventaire et protection sont dans `@ucm-kit/core/nommage`
 - bibliotheque.ts : noms des variables des libraries activées (sans valeur), lus huit collections à la fois par `limiteur.ts`, et choix de la library la plus liée
 - identifiantsDeLibrary.ts : clé publiée lue dans l'identifiant d'une variable ou d'une collection de library
