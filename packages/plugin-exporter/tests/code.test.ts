@@ -14,6 +14,8 @@ import * as cible from '../src/cible';
 import * as fenetre from '../src/fenetre';
 import * as prevol from '../src/prevol';
 import * as sceau from '../src/sceau';
+import * as inventaires from 'ucm-plugin-socle/src/composant/analyse/inventaires';
+import { extractRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { TEXTES } from '../src/ui/textes';
 import * as protocoles from '@ucm-kit/core/protocoles';
 import { projeterLeComposant, type PortDeLaProjection } from 'ucm-plugin-socle/src/sceau/projectionDuComposant';
@@ -164,7 +166,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
     },
   };
   /** Ce que la lecture des règles conclut du conteneur ; le test le choisit. */
-  const regles = { exploitables: true, aRediger: 0 };
+  const regles = { exploitables: true, aRediger: 0, lectureNative: false };
   /** Le test de connexion, par configuration reçue. */
   const connexionDe = { traiter: async (_config: { projet: string; jeton: string }): Promise<Diagnostic> => ({ cause: 'connecte', layout: null }) };
   /** Les données partagées de la racine, par `espace|clé` : sans entrée, le fichier ne déclare rien. */
@@ -217,9 +219,11 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
       verdictDuComposant: (...entree: Parameters<typeof sceau.verdictDuComposant>) => { appels.verdictsDeSceau += 1; return sceau.verdictDuComposant(...entree); },
     },
     'ucm-plugin-socle/src/composant/contract/extractRules': {
-      extractRules: async () => ({ releve: releve.actuel, aRediger: regles.aRediger }),
+      extractRules: async (...entree: Parameters<typeof extractRules>) => regles.lectureNative
+        ? extractRules(...entree) : { releve: releve.actuel, aRediger: regles.aRediger },
       hasUsableRules: () => regles.exploitables,
     },
+    'ucm-plugin-socle/src/composant/analyse/inventaires': inventaires,
     'ucm-plugin-socle/src/composant/contract/composedComponents': {
       IndexModifie,
       componentOwner,
@@ -2486,6 +2490,56 @@ const sansSceauNiTelechargement = (b: ReturnType<typeof ouvrirUnJeu>, texte: str
   assert.deepEqual(b.publications, []);
   assert.deepEqual(b.telechargements(), []);
 };
+
+test('P48 3.2 une analyse partage une seule recherche des textes de règles', async () => {
+  const h = ouvrir();
+  h.regles.lectureNative = true;
+  let recherchesDeTextes = 0;
+  const page = Object.assign(h.runtime.currentPage, {
+    id: 'page-regles',
+    findAllWithCriteria: ({ types }: { types: string[] }) => {
+      if (types.includes('TEXT')) recherchesDeTextes += 1;
+      return [];
+    },
+  });
+  const composant = page.selection[0] as unknown as ComponentNode;
+  h.exporte.traiter = async (_annoncer, options) => {
+    const demande = (options as { inventaires?: inventaires.InventairesDeLaDemande }).inventaires;
+    const scan = () => extractRules(composant, page as unknown as PageNode);
+    await (demande ? demande.reglesDeLaPage(page, composant, scan) : scan());
+    return resultat('Exemple.contract.json');
+  };
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  assert.equal(h.appels.analyses, 1);
+  assert.equal(recherchesDeTextes, 1);
+  await h.envoyer({ type: 'analyser-composant', operation: 2 });
+  assert.equal(recherchesDeTextes, 2, 'une nouvelle analyse relit la page');
+});
+
+for (const depot of [true, false]) {
+  test(`P48 3.3 ${depot ? 'Publier' : 'Télécharger'} reprend le jugement sans projection sur un dessin inchangé`, async () => {
+    const b = ouvrirUnJeu({ depot });
+    const contenu = contratSerialise();
+    b.sceauDuJeu(await sceauPose(b));
+    await b.analyser(contenu);
+    assert.deepEqual(jugementsEnvoyes(b), ['valide']);
+    const avant = b.h.appels.verdictsDeSceau;
+    await b.publier();
+    assert.deepEqual(depot ? b.publications : b.telechargements(), [contenu]);
+    assert.equal(b.h.appels.verdictsDeSceau, avant);
+  });
+
+  test(`P48 3.3 un sceau retiré après l’analyse refuse ${depot ? 'Publier' : 'Télécharger'}`, async () => {
+    const b = ouvrirUnJeu({ depot });
+    b.sceauDuJeu(await sceauPose(b));
+    await b.analyser(contratSerialise());
+    b.sceauDuJeu('');
+    await b.publier();
+    sansSceauNiTelechargement(b, TEXTES.publication.sceau.absent.complet);
+    await b.h.attendreLesRetouches();
+    assert.equal(b.h.appels.analyses, 2);
+  });
+}
 
 for (const [nom, depot] of [['la publication vers le dépôt', true], ['le téléchargement local', false]] as const) {
   test(`un composant scellé passe par ${nom}`, async () => {
