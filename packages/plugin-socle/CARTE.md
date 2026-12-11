@@ -34,10 +34,12 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 ## build/
 - inline-ui.cjs : du bundle et des feuilles de style à un HTML autonome
 - manifest.cjs : manifest de distribution
+- travailleur-ui.cjs : `construireUiAvecTravailleur` compile l'interface d'un plugin après son Worker (bundle en mémoire, embarqué comme chaîne sous le nom d'une constante) et rend la taille du Worker ; `lireLaBanniere` lit `--banner:js=` ; le plugin passe son `buildSync`
 - run-tests.cjs : découvreur de tests, que chaque plugin appelle ; lance tsx par Node, sans shell (`commandeDesTests`)
 
 ## src/
 - fenetre.ts : taille bornée de la fenêtre, rangée dans clientStorage
+- clientDeTravailleur.ts : le client d'un Worker de l'interface, que le plugin pilote par un `ProtocoleDeTravailleur` (messages, rapprochement des réponses, règle de remplacement, repli) : Worker lancé depuis un `Blob` (`travailleurDepuisSource`), né au montage (`demarrer`), délai de démarrage de 5 s, requêtes numérotées, réponse périmée ignorée, jeté et replié (`indisponible`, `demarrage`, `echec`) sans relance dans la session ; tests/clientDeTravailleur.test.ts
 - inventaireDeNoms.ts : acquisition de l'inventaire depuis Figma : ports de lecture, lecture par lots, lecture du suivi de Palettes ; forme de l'inventaire et protection sont dans `@ucm-kit/core/nommage`
 - bibliotheque.ts : noms des variables des libraries activées (sans valeur), lus huit collections à la fois par `limiteur.ts`, et choix de la library la plus liée
 - identifiantsDeLibrary.ts : clé publiée lue dans l'identifiant d'une variable ou d'une collection de library

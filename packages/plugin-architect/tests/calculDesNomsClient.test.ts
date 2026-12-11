@@ -1,7 +1,8 @@
 /**
  * Le client du Worker de calcul des noms, vu de l'écran : il passe l'entrée au Worker, rend au sandbox le bilan ou la cause du repli,
- * ignore la réponse d'une requête remplacée et jette un Worker qui ne démarre pas ou qui plante. Le Worker est ici un faux ; son
- * démarrage dans Chromium se joue dans `tests/interface/calculDesNoms.test.mjs`.
+ * ignore la réponse d'une requête remplacée et rapproche chaque réponse de sa demande, sa génération et sa révision. Le Worker est ici un
+ * faux ; son démarrage dans Chromium se joue dans `tests/interface/calculDesNoms.test.mjs`. Le mécanisme commun (délai, repli quand le
+ * Worker manque ou plante, `demarrer` une seule fois) se joue dans `plugin-socle/tests/clientDeTravailleur.test.ts`.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -95,19 +96,6 @@ test('un calcul en échec rend `echec` sans jeter le Worker', () => {
   assert.equal(travailleur!.ferme, false);
 });
 
-test('un Worker impossible à créer rend `indisponible` à chaque requête, sans nouvelle tentative', () => {
-  let tentatives = 0;
-  for (const fabriquer of [() => { tentatives += 1; throw new Error('politique de contenu'); }, () => { tentatives += 1; return null; }]) {
-    tentatives = 0;
-    const { calculateur, reponses } = client({ fabriquer });
-    calculateur.recevoir(requete(1));
-    calculateur.recevoir(requete(2));
-    assert.deepEqual(reponses.map((reponse) => [(reponse as { cause?: string }).cause, reponse.demande]), [['indisponible', 1], ['indisponible', 2]]);
-    assert.equal(tentatives, 1);
-    assert.equal(calculateur.disponible(), false);
-  }
-});
-
 test('un Worker muet au démarrage est jeté après le délai : `demarrage`, puis `indisponible`', () => {
   const { calculateur, reponses, travailleur, delais } = client();
   calculateur.recevoir(requete(1));
@@ -117,35 +105,6 @@ test('un Worker muet au démarrage est jeté après le délai : `demarrage`, pui
   calculateur.recevoir(requete(2));
   assert.equal((reponses[1] as { cause: string }).cause, 'indisponible');
   assert.equal(travailleur!.requetes.length, 1, 'le Worker jeté ne reçoit plus rien');
-});
-
-test('un script qui ne charge pas, une erreur ou un message illisible jettent le Worker', () => {
-  const avantLeDemarrage = client();
-  avantLeDemarrage.calculateur.recevoir(requete(1));
-  avantLeDemarrage.travailleur!.onerror?.({});
-  assert.equal((avantLeDemarrage.reponses[0] as { cause: string }).cause, 'demarrage');
-
-  const apres = client();
-  apres.calculateur.recevoir(requete(1));
-  apres.travailleur!.repondre({ type: 'demarre' });
-  apres.travailleur!.onerror?.({});
-  assert.equal((apres.reponses[0] as { cause: string }).cause, 'echec');
-  assert.equal(apres.calculateur.disponible(), false);
-
-  const illisible = client();
-  illisible.calculateur.recevoir(requete(1));
-  illisible.travailleur!.repondre({ type: 'demarre' });
-  illisible.travailleur!.onmessageerror?.({});
-  assert.equal((illisible.reponses[0] as { cause: string }).cause, 'echec');
-});
-
-test('un Worker qui refuse le message jette le Worker et répond `echec`', () => {
-  const travailleur = fauxTravailleur();
-  travailleur.postMessage = () => { throw new Error('clone impossible'); };
-  const { calculateur, reponses } = client({ travailleur });
-  calculateur.recevoir(requete(1));
-  assert.equal((reponses[0] as { cause: string }).cause, 'echec');
-  assert.equal(calculateur.disponible(), false);
 });
 
 test('sans source embarquée, le client replie tout de suite : Node, galerie sans build', () => {
@@ -167,15 +126,6 @@ test('plusieurs requêtes attendent ensemble ; un nouveau calcul de bilan ne rem
   travailleur!.repondre(bilan(2, 3));
   travailleur!.repondre(bilan(4, 4));
   assert.deepEqual(reponses.map((reponse) => reponse.demande), [3, 2, 4], 'chaque lecture reçoit sa réponse, dans l\'ordre où le Worker les rend');
-});
-
-test('un Worker jeté répond `echec` à toutes les requêtes qu\'il laisse en attente', () => {
-  const { calculateur, reponses, travailleur } = client();
-  calculateur.recevoir(requete(1));
-  calculateur.recevoir(requete(2, 3, 'r1', LIRE));
-  travailleur!.repondre({ type: 'demarre' });
-  travailleur!.onerror?.({});
-  assert.deepEqual(reponses.map((reponse) => [reponse.type, reponse.demande, (reponse as { cause?: string }).cause]), [['noms-non-calcules', 1, 'echec'], ['noms-non-calcules', 2, 'echec']]);
 });
 
 test('le Worker rend le bilan du calcul pur, avec les heures de son calcul, et `echec` sur une entrée qu\'il ne sait pas lire', async () => {
@@ -218,44 +168,4 @@ test('G3 : le client rend à l’écran les étapes du Worker pour la requête e
   travailleur.repondre({ type: 'etape', demande: 8, generation: 3, revision: 'r1', etape: 'questions' });
   travailleur.repondre({ type: 'etape', demande: 7, generation: 3, revision: 'r1', etape: 'questions' });
   assert.deepEqual(vues, [[7, 'lexique'], [7, 'questions']]);
-});
-
-test('G6 : `demarrer` crée le Worker au montage, une seule fois ; une requête avant `demarre` n’en crée pas un second', () => {
-  let creations = 0;
-  const travailleur = fauxTravailleur();
-  const { calculateur, reponses, delais } = client({ fabriquer: () => { creations += 1; return travailleur; } });
-  calculateur.demarrer();
-  calculateur.demarrer();
-  assert.equal(creations, 1, 'le Worker naît avant toute requête');
-  assert.equal(delais.length, 1);
-  calculateur.recevoir(requete(1));
-  assert.equal(creations, 1, 'la requête attend le démarrage en cours');
-  assert.equal(delais.length, 1);
-  assert.equal(travailleur.requetes.length, 1);
-  travailleur.repondre({ type: 'demarre' });
-  travailleur.repondre(bilan(1));
-  assert.equal((reponses[0] as Extract<ReponseDuCalculDesNoms, { type: 'noms-calcules' }>).mesure.demarrage, true, 'la première requête mesure l’attente restante');
-  calculateur.recevoir(requete(2, 4));
-  travailleur.repondre(bilan(2, 4));
-  assert.equal((reponses[1] as Extract<ReponseDuCalculDesNoms, { type: 'noms-calcules' }>).mesure.demarrage, false);
-  assert.equal(creations, 1);
-});
-
-test('G6 : un démarrage refusé mène au repli à la première requête, sans nouvelle tentative', () => {
-  let tentatives = 0;
-  const { calculateur, reponses } = client({ fabriquer: () => { tentatives += 1; return null; } });
-  calculateur.demarrer();
-  assert.deepEqual(reponses, [], 'rien à répondre au montage');
-  calculateur.recevoir(requete(1));
-  calculateur.recevoir(requete(2));
-  assert.deepEqual(reponses.map((reponse) => (reponse as { cause?: string }).cause), ['indisponible', 'indisponible']);
-  assert.equal(tentatives, 1);
-
-  const muet = client();
-  muet.calculateur.demarrer();
-  muet.delais[0].rappel();
-  muet.calculateur.recevoir(requete(1));
-  muet.calculateur.recevoir(requete(2));
-  assert.deepEqual(muet.reponses.map((reponse) => (reponse as { cause?: string }).cause), ['demarrage', 'indisponible'], 'le Worker muet au montage répond `demarrage` à la première requête');
-  assert.equal(muet.travailleur!.ferme, true);
 });
