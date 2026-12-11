@@ -4,9 +4,7 @@
  * mémoires de `tokens/` (le contenu complet, la référence de la garde, les verdicts) sont indexées par cet objet et servent d'une
  * requête à l'autre. L'atelier ne lit rien dans Figma ; il ne connaît ni les messages du Worker ni sa file.
  *
- * Il reprend l'enchaînement de `construireEtMontrer` et de `changerLeChoix` (`code.ts`) : le contenu construit, son aplati, les
- * changements contre la base et l'annonce du format. Le sandbox garde le sien tant que la case 2.3 du plan P48 ne le retire pas ;
- * `tests/calculDesTokens.test.ts` compare les deux.
+ * Le Worker et le repli du sandbox emploient cet atelier. `tests/calculDesTokens.test.ts` le compare au circuit précédent.
  */
 import type { RequeteDeTokens, ResultatDeCalculDeTokens } from '../messages';
 import { changementsDuContenu } from '../tokens/baseDesChangements';
@@ -16,6 +14,8 @@ import type { LectureDesVariables } from '../tokens/exportTokens';
 import { rehydraterLInstantane } from '../tokens/instantane';
 import { aplatirLeContenu } from '../tokens/rangement';
 import { vueDuChoix } from '../tokens/vueDuChoix';
+import { releverLesCollections } from '../tokens/collections';
+import { rapprocherLeChoix } from '../tokens/choix';
 
 type Gardee = Pick<Extract<RequeteDeTokens, { type: 'lecture' }>, 'generation' | 'depot' | 'envoi' | 'contrats'> & {
   readonly lecture: LectureDesVariables;
@@ -28,7 +28,7 @@ export interface AtelierDeTokens {
   servir(requete: RequeteDeTokens): ResultatDeCalculDeTokens;
 }
 
-export function creerAtelierDeTokens(): AtelierDeTokens {
+export function creerAtelierDeTokens(lire = rehydraterLInstantane): AtelierDeTokens {
   let gardee: Gardee | null = null;
 
   function changementsDeLaBase(garde: Gardee) {
@@ -40,8 +40,9 @@ export function creerAtelierDeTokens(): AtelierDeTokens {
       if (requete.type === 'lecture') {
         // Une lecture plus ancienne que celle qu'il garde ne la remplace pas.
         if (gardee !== null && requete.generation < gardee.generation) return { type: 'perimee' };
-        gardee = { generation: requete.generation, lecture: rehydraterLInstantane(requete.instantane), depot: requete.depot, envoi: requete.envoi, contrats: requete.contrats, base: null };
-        return { type: 'lue' };
+        gardee = { generation: requete.generation, lecture: lire(requete.instantane), depot: requete.depot, envoi: requete.envoi, contrats: requete.contrats, base: null };
+        const releve = releverLesCollections(gardee.lecture);
+        return { type: 'lue', releve, etat: rapprocherLeChoix(releve, requete.choix ?? null) };
       }
       const garde = gardee;
       if (garde === null || requete.generation !== garde.generation) return { type: 'perimee' };

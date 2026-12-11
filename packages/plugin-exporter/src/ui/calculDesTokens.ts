@@ -1,7 +1,7 @@
 /**
  * Le client du Worker des tokens. L'écran envoie une requête (`RequeteDeTokens` : la lecture, une vue, un contenu, un verdict) ; le client
  * la passe au Worker et rend à `rendre` sa réponse avec sa mesure, ou `non-calcule` et la cause quand le Worker ne la servira pas, après
- * quoi l'appelant calcule lui-même (case 2.5 du plan P48).
+ * quoi l'écran demande le calcul au sandbox (`calculDesTokensEcran.ts`).
  *
  * Le démarrage depuis un `Blob`, le délai de démarrage, les requêtes numérotées et le repli (`indisponible`, `demarrage`, `echec`) sont ceux
  * du socle (`ucm-plugin-socle/src/clientDeTravailleur`). Ce fichier fournit ce qui tient aux tokens : l'identité d'une réponse (demande et

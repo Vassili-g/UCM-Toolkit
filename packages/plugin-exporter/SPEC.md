@@ -1042,20 +1042,25 @@ publication connue. Pour les tokens, la lecture retrouve aussi la dernière vers
 du fichier dans l'historique de la branche de base, même après sa suppression.
 Elle la date par la création de la plus ancienne demande fusionnée vers cette
 base qui a apporté le commit, sinon par la date d'auteur de ce commit.
-Le mode Tokens lit le dépôt et les variables à son ouverture et à chaque
-Actualiser, garde ces lectures, transmet le relevé des collections à l'interface
-et construit le contenu du choix affiché. En export local, la lecture du dépôt ne
-fait aucun appel réseau.
-Chaque case changée range le choix, renvoie la vue du choix, puis construit le
-contenu 400 ms après le dernier clic (`construireLeContenu`) : `construireLesTokens` sur
-la lecture gardée, jamais une lecture de Figma ni du dépôt, jamais une opération du
-routeur. Le message `contenu-construit` porte le contenu, son empreinte, le verdict de
+Le sandbox lit le dépôt et les variables à l'ouverture du mode Tokens et à chaque
+Actualiser. Il copie les variables et transmet un instantané sérialisé par génération
+à l'interface (`lecture-tokens`). Le Worker relève les collections, rapproche le choix
+résolu du poste et du dépôt, puis calcule la vue et le contenu du choix affiché.
+En export local, la lecture du dépôt ne fait aucun appel réseau.
+Chaque case changée met l'écran à jour sans attendre. Le sandbox range seulement
+le choix. Le Worker calcule la vue puis le contenu (`construireLeContenu`), sur sa lecture
+gardée. Une demande remplace celle de même sorte qui attend. Aucun délai de construction
+ne retient la dernière case. Le message `contenu-construit` porte le contenu, son empreinte, le verdict de
 `jugerLeDepot` rejoué (`null` sans dépôt lu) et l'état du dépôt ; l'interface garde
 l'empreinte pour le pied. Un choix « non lu » se construit une fois à l'ouverture,
 pour l'empreinte de son téléchargement, et une case ne le reconstruit pas. Une bascule
-de mode ou une lecture remplacée annulent la construction.
+de mode ou une lecture remplacée écartent les réponses attendues. Publier et Télécharger
+restent grisés avec « Vérification en cours » jusqu'au contenu du choix affiché.
+Leurs vérifications restent dans le sandbox sur une lecture neuve de Figma.
+Quand le Worker rend `non-calcule`, l'écran demande le calcul au sandbox, sur sa copie
+gardée, par le même atelier (`calculDesTokensAtelier.ts`).
 
-Après chaque `contenu-construit`, le sandbox envoie `changements` (`changementsDuContenu`,
+Après chaque `contenu-construit`, le circuit de l'écran rend `changements` (`changementsDuContenu`,
 `src/tokens/baseDesChangements.ts`) : les entrées de `comparerLesTokens` contre la base,
 et sa source. La base est la dernière publication retenue par M1 (`demande`, `historique`
 ou `base`), sinon l'aplati du poste (`poste`, M3), sinon `aucune`. Un aplati daté passe devant la publication

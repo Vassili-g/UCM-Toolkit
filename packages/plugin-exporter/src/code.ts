@@ -18,18 +18,16 @@ import {
 import type { EtapePrevue } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { CONTRACT_VERSION, NOM_CONFIGURATION } from '@ucm-kit/core/format';
 import { TEXTES } from './ui/textes';
-import { annonceDuFormat, lireLesVariables } from './tokens/exportTokens';
-import { instantaneDeLaLecture } from './tokens/instantane';
+import { lireLesVariables } from './tokens/exportTokens';
+import { instantaneDeLaLecture, serialiserLInstantane } from './tokens/instantane';
 import type { LectureDesVariables } from './tokens/exportTokens';
-import { releverLesCollections } from './tokens/collections';
+import { collectionsRacines, releverLesCollections } from './tokens/collections';
 import type { ReleveDesCollections } from './tokens/collections';
 import { rangerLeChoix, rapprocherLeChoix } from './tokens/choix';
-import { vueDuChoix } from './tokens/vueDuChoix';
-import { construireLeContenu, verifierLExport } from './tokens/contenuConstruit';
+import { verifierLExport } from './tokens/contenuConstruit';
 import type { EtatDuChoix } from './tokens/choix';
 import { aplatirLeContenu, cleDuDepot, cleDuFichier, resoudreLeChoix, selectionDeLaDernierePublication } from './tokens/rangement';
 import type { CleDuPoste, EnvoiRange, SourceDuChoix } from './tokens/rangement';
-import { changementsDuContenu } from './tokens/baseDesChangements';
 import { rechercherLesContrats } from './tokens/contratsCitantLesTokens';
 import type { ContratsCitantLesTokens } from './tokens/contratsCitantLesTokens';
 import type { SelectionDeTokens } from '@ucm-kit/core/format';
@@ -104,6 +102,8 @@ import type { CauseConnexion, CauseDeRepli, PrecisionConnexion } from './connexi
 import { TAILLE_PAR_DEFAUT, creerRedimensionnement, lireTaille } from './fenetre';
 import { ouvrirMesureTokens } from './tokens/mesure';
 import type { Declencheur } from './tokens/mesure';
+import { creerAtelierDeTokens, type AtelierDeTokens } from './ui/calculDesTokensAtelier';
+import type { CalculDeTokensEnRepli, LectureDuModeTokens } from './messages';
 
 /*
  * La fenêtre s'ouvre à sa taille par défaut, puis reprend celle que le designer lui
@@ -666,12 +666,10 @@ let mode = modeDOuverture(figma.currentPage.selection);
 versUi({ type: 'mode', mode });
 
 /** Le choix de l'export de tokens affiché : sa clé sur le poste, son état, d'où il vient et s'il est « non lu ». */
-type ChoixDuMode = { cle: CleDuPoste; etat: EtatDuChoix; source: SourceDuChoix; nonLu: boolean };
+type ChoixDuMode = { cle: CleDuPoste; selection: SelectionDeTokens | null; etat?: EtatDuChoix; source: SourceDuChoix; nonLu: boolean };
 
 /** `destination` : la clé de destination lue avec le dépôt ; Publier refuse quand elle a changé. */
-let lectureDuModeTokens: { depot: EtatDuDepot; lecture: LectureDesVariables; releve: ReleveDesCollections; choix: ChoixDuMode; destination: string; envoi: EnvoiRange | null; contrats?: ContratsCitantLesTokens; base?: BaseDesChangements } | null = null;
-/** Le dernier contenu construit, aplati, et son jumeau : la fin de la recherche des contrats redessine les changements sans reconstruire. */
-type BaseDesChangements = { aplati: NonNullable<ReturnType<typeof aplatirLeContenu>>; jumeau: Parameters<typeof changementsDuContenu>[2] };
+let lectureDuModeTokens: { generation: number; instantane: LectureDuModeTokens['instantane']; depot: EtatDuDepot; lecture: LectureDesVariables; releve?: ReleveDesCollections; choix: ChoixDuMode; destination: string; envoi: EnvoiRange | null; contrats?: ContratsCitantLesTokens; atelier?: AtelierDeTokens } | null = null;
 let generationDuModeTokens = 0;
 
 /** L'artefact dont la lecture du dépôt a besoin pour les tokens : son genre et son nom. */
@@ -698,25 +696,21 @@ async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise
     lireEtCopierLesVariables(mesure),
   ]);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
-  const releve = releverLesCollections(lecture);
   // Sans forge (export local, ou aucun dépôt valide), le choix se range par fichier : nom et `key` des collections.
   const cle = instantane.validation.config
     ? cleDuDepot(identiteDuDepot(instantane.validation.config))
-    : cleDuFichier(figma.root.name, releve.collections.map(({ key }) => key));
+    : cleDuFichier(figma.root.name, collectionsRacines(lecture).map(({ key }) => key));
   const poste = await parLaFile(() => lireLeChoixDuPoste(cle)).catch(() => null);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
   // Le dernier envoi rangé sert de base à 6.1 quand le dépôt ne rend pas de publication ; un stockage illisible n'en donne aucun.
   const envoi = await parLaFile(() => lireLeDernierEnvoi(cle)).catch(() => null);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
   const resolu = resoudreLeChoix(poste, depot);
-  const choix: ChoixDuMode = { cle, etat: rapprocherLeChoix(releve, resolu.choix), source: resolu.source, nonLu: resolu.nonLu };
-  const lu: NonNullable<typeof lectureDuModeTokens> = { depot, lecture, releve, choix, destination: instantane.destination, envoi };
+  const choix: ChoixDuMode = { cle, selection: resolu.choix, source: resolu.source, nonLu: resolu.nonLu };
+  const lu: NonNullable<typeof lectureDuModeTokens> = { generation, instantane: serialiserLInstantane(lecture), depot, lecture, choix, destination: instantane.destination, envoi };
   lectureDuModeTokens = lu;
-  versUi({ type: 'collections', releve });
-  montrerLeChoix(lu);
-  versUi({ type: 'vue-du-choix', vue: mesure.mesurer('vueDuChoix', () => vueDuChoix(lecture, choix.etat)) });
-  // Le pied a une empreinte avant le premier clic, y compris pendant un choix « non lu » : son téléchargement la renvoie.
-  construireEtMontrer(lu, mesure);
+  versUi({ type: 'lecture-tokens', ...lecturePourLEcran(lu) });
+  mesure.fermer(lecture);
   // La recherche des contrats suit l'affichage : jusqu'à 200 lectures de la forge ne retiennent ni l'écran ni la file
   // du stockage, où seuls passent la lecture et l'écriture de son cache (6.6).
   if (depot.etat !== 'lu') return;
@@ -727,61 +721,44 @@ async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise
   const contrats = await rechercherLesContrats(forge, depot.layout.components, cle.cle, stockage).catch(() => undefined);
   if (contrats === undefined || mode !== 'tokens' || lectureDuModeTokens !== lu) return;
   lu.contrats = contrats;
-  if (lu.base) montrerLesChangements(lu, lu.base);
+  versUi({ type: 'contrats-tokens', generation: lu.generation, contrats });
 }
 
-/** Le choix affiché, avec la sélection de la dernière publication que le dépôt lu porte (M2). */
-function montrerLeChoix({ depot, choix }: NonNullable<typeof lectureDuModeTokens>): void {
-  versUi({ type: 'choix', etat: choix.etat, source: choix.source, nonLu: choix.nonLu,
-    publication: depot.etat === 'lu' ? selectionDeLaDernierePublication(depot) : null });
+function lecturePourLEcran(lu: NonNullable<typeof lectureDuModeTokens>): LectureDuModeTokens {
+  return { generation: lu.generation, instantane: lu.instantane, depot: lu.depot, envoi: lu.envoi, contrats: lu.contrats,
+    choix: lu.choix.selection, source: lu.choix.source, nonLu: lu.choix.nonLu,
+    publication: lu.depot.etat === 'lu' ? selectionDeLaDernierePublication(lu.depot) : null };
+}
+
+/** Publier et le repli seuls rapprochent le choix dans le sandbox. Une case ne remplit aucune de ces mémoires. */
+function etatDuChoix(lu: NonNullable<typeof lectureDuModeTokens>): EtatDuChoix {
+  lu.releve ??= releverLesCollections(lu.lecture);
+  return lu.choix.etat ??= rapprocherLeChoix(lu.releve, lu.choix.selection);
+}
+
+function calculerDansLeSandbox(requete: CalculDeTokensEnRepli): void {
+  const lu = lectureDuModeTokens;
+  if (!lu || mode !== 'tokens' || requete.generation !== lu.generation) return;
+  const mesure = ouvrirMesureTokens('case');
+  try {
+    let lue;
+    if (!lu.atelier) {
+      lu.atelier = creerAtelierDeTokens(() => lu.lecture);
+      lue = lu.atelier.servir({ ...lecturePourLEcran(lu), type: 'lecture', demande: requete.demande });
+    }
+    const resultat = requete.type === 'lecture'
+      ? lue ?? lu.atelier.servir({ ...lecturePourLEcran(lu), type: 'lecture', demande: requete.demande })
+      : mesure.mesurer(requete.type === 'vue' ? 'vueDuChoix' : 'construireLeContenu', () => lu.atelier!.servir(requete));
+    versUi({ type: 'reponse-tokens-repli', reponse: { ...resultat, demande: requete.demande, generation: requete.generation } });
+  } finally { mesure.fermer(lu.lecture); }
 }
 
 /** Chaque case changée range le choix entier. « Non lu », rien ne se range : un clic lèverait l'état sans la sélection publiée. */
 async function changerLeChoix(choix: SelectionDeTokens): Promise<void> {
   const lu = lectureDuModeTokens;
   if (!lu || lu.choix.nonLu) return;
-  lu.choix = { ...lu.choix, etat: rapprocherLeChoix(lu.releve, choix) };
-  const mesure = ouvrirMesureTokens('case');
-  versUi({ type: 'vue-du-choix', vue: mesure.mesurer('vueDuChoix', () => vueDuChoix(lu.lecture, lu.choix.etat)) });
-  programmerLaConstruction(lu, mesure);
+  lu.choix = { ...lu.choix, selection: choix, etat: undefined };
   await parLaFile(() => rangerLeChoixDuPoste(lu.choix.cle, choix));
-}
-
-/** Le délai après le dernier clic : un clic de plus le repousse. */
-const DELAI_DE_CONSTRUCTION_MS = 400;
-let constructionTimer: ReturnType<typeof setTimeout> | null = null;
-
-/**
- * Construit le contenu du choix affiché depuis la lecture gardée : ni Figma, ni dépôt, ni opération du routeur.
- * Le message porte l'empreinte que le pied renvoie à Publier ; le format que le fichier annonce part avec lui.
- */
-function construireEtMontrer(lu: NonNullable<typeof lectureDuModeTokens>, mesure = ouvrirMesureTokens('case')): void {
-  if (constructionTimer !== null) clearTimeout(constructionTimer);
-  constructionTimer = null;
-  let construit: ReturnType<typeof construireLeContenu>;
-  try { construit = mesure.mesurer('construireLeContenu', () => construireLeContenu(lu.lecture, lu.choix.etat, lu.depot)); }
-  finally { mesure.fermer(lu.lecture); }
-  versUi({ type: 'contenu-construit', ...construit });
-  const aplati = construit.contenu === null ? null : aplatirLeContenu(construit.contenu);
-  lu.base = aplati === null ? undefined : { aplati, jumeau: construit.verdict?.jumeau ?? null };
-  if (lu.base) montrerLesChangements(lu, lu.base);
-  else versUi({ type: 'changements', changements: null });
-  const annonce = construit.contenu === null ? null : annonceDuFormat(construit.contenu);
-  if (annonce) versUi({ type: 'format-tokens', texte: annonce });
-}
-
-function montrerLesChangements(lu: NonNullable<typeof lectureDuModeTokens>, base: BaseDesChangements): void {
-  versUi({ type: 'changements', changements: changementsDuContenu(base.aplati, lu.depot, base.jumeau, lu.envoi, lu.contrats) });
-}
-
-/** Une lecture remplacée ou un autre mode entre-temps annule la construction. */
-function programmerLaConstruction(lu: NonNullable<typeof lectureDuModeTokens>, mesure: ReturnType<typeof ouvrirMesureTokens>): void {
-  if (constructionTimer !== null) clearTimeout(constructionTimer);
-  constructionTimer = setTimeout(() => {
-    constructionTimer = null;
-    if (mode !== 'tokens' || lectureDuModeTokens !== lu) return;
-    construireEtMontrer(lu, mesure);
-  }, DELAI_DE_CONSTRUCTION_MS);
 }
 
 async function changerMode(nouveauMode: Mode): Promise<void> {
@@ -1284,8 +1261,8 @@ async function annoncerLAnnulation(provenance: Provenance): Promise<void> {
  */
 async function rangerLEnvoi(lu: NonNullable<typeof lectureDuModeTokens>, contenu: string, date: string | null): Promise<void> {
   if (lu.choix.nonLu) return;
-  const { cle, etat } = lu.choix;
-  const choix = rangerLeChoix(etat);
+  const { cle } = lu.choix;
+  const choix = rangerLeChoix(etatDuChoix(lu));
   await parLaFile(() => rangerLeChoixDuPoste(cle, choix)).catch(() => undefined);
   const aplati = aplatirLeContenu(contenu);
   if (aplati) await parLaFile(() => rangerLeDernierEnvoi(cle, aplati, choix, date)).catch(() => undefined);
@@ -1462,7 +1439,7 @@ async function lireEtVerifierLesTokens(lu: NonNullable<typeof lectureDuModeToken
   let lecture: LectureDesVariables | null = null;
   try {
     lecture = await lireEtCopierLesVariables(mesure);
-    return mesure.mesurer('verifierLExport', () => verifierLExport(lecture!, lu.choix.etat, empreinte));
+    return mesure.mesurer('verifierLExport', () => verifierLExport(lecture!, etatDuChoix(lu), empreinte));
   } finally { mesure.fermer(lecture); }
 }
 
@@ -1547,8 +1524,9 @@ async function publierLesTokens(operation: number, empreinte: string | null, tel
       // Les changements se recalculent sur la lecture neuve : le designer les voit avant de republier.
       if (lectureDuModeTokens === lu) {
         lu.depot = relu;
-        montrerLeChoix(lu);
-        construireEtMontrer(lu);
+        lu.atelier = undefined;
+        lu.generation = ++generationDuModeTokens;
+        versUi({ type: 'lecture-tokens', ...lecturePourLEcran(lu) });
       }
       postStatus('error', REFUS_DU_DEPOT[changement], provenance);
       return;
@@ -1924,6 +1902,11 @@ async function traiterMessage(message: UiRequest): Promise<void> {
 
   if (message.type === 'choix') {
     await changerLeChoix(message.choix);
+    return;
+  }
+
+  if (message.type === 'calcul-tokens-repli') {
+    calculerDansLeSandbox(message.requete);
     return;
   }
 

@@ -1,8 +1,8 @@
 /**
  * Le Worker des tokens rend ce que le sandbox calcule (P48, 2.2). Le test appelle le gestionnaire de messages du Worker dans le processus,
  * sans vrai Worker : chaque requête passe par JSON comme par `postMessage`, et la lecture par `serialiserLInstantane` puis
- * `rehydraterLInstantane`. La référence est la suite d'appels que `code.ts` fait à chaque case (`changerLeChoix`, `construireEtMontrer`)
- * et à Publier (`lireEtVerifierLesTokens`), sur la lecture que le sandbox garde : vue, contenu construit, changements, annonce, verdict.
+ * `rehydraterLInstantane`. La référence est la suite d'appels du sandbox avant P48 2.3 à chaque case,
+ * puis à Publier (`lireEtVerifierLesTokens`), sur la lecture gardée : vue, contenu construit, changements, annonce, verdict.
  * Le démarrage dans Chromium est dans `tests/interface/calculDesTokens.test.mjs`.
  */
 import assert from 'node:assert/strict';
@@ -349,19 +349,25 @@ function calculateur(fabriquer?: () => ReturnType<typeof fauxTravailleur>['faux'
   return { client, rendues };
 }
 
-test(`client : une réponse d'une génération périmée est ignorée, celle de la génération courante est rendue avec sa mesure`, () => {
+function clientDemarre() {
   const t = fauxTravailleur();
   const { client, rendues } = calculateur(() => t.faux);
   client.demarrer();
   t.dire({ type: 'demarre' });
+  return { t, client, rendues };
+}
+
+test(`client : une réponse d'une génération périmée est ignorée, celle de la génération courante est rendue avec sa mesure`, () => {
+  const cas = petite();
+  const { t, client, rendues } = clientDemarre();
   client.recevoir(lectureDeClient(1, 1));
   client.recevoir({ type: 'contenu', demande: 2, generation: 1, choix: {} as never });
   // La lecture suivante rend la génération 1 périmée : sa réponse n'arrive jamais à l'appelant.
   client.recevoir(lectureDeClient(3, 2));
   t.dire({ type: 'contenu', demande: 2, generation: 1, construit: {} as never, changements: null, annonce: null, ...horloge });
-  t.dire({ type: 'lue', demande: 1, generation: 1, ...horloge });
+  t.dire({ type: 'lue', demande: 1, generation: 1, releve: releverLesCollections(cas.lecture), etat: cas.choix[0], ...horloge });
   assert.deepEqual(rendues, []);
-  t.dire({ type: 'lue', demande: 3, generation: 2, ...horloge });
+  t.dire({ type: 'lue', demande: 3, generation: 2, releve: releverLesCollections(cas.lecture), etat: cas.choix[0], ...horloge });
   assert.equal(rendues.length, 1);
   const [lue] = rendues as ReponseDeTokens[];
   assert.equal(lue.type, 'lue');
@@ -370,12 +376,10 @@ test(`client : une réponse d'une génération périmée est ignorée, celle de 
 });
 
 test('client : une demande « contenu » plus récente remplace celle qui attend, une vue et Publier se rendent', () => {
-  const t = fauxTravailleur();
-  const { client, rendues } = calculateur(() => t.faux);
-  client.demarrer();
-  t.dire({ type: 'demarre' });
+  const cas = petite();
+  const { t, client, rendues } = clientDemarre();
   client.recevoir(lectureDeClient(1, 1));
-  t.dire({ type: 'lue', demande: 1, generation: 1, ...horloge });
+  t.dire({ type: 'lue', demande: 1, generation: 1, releve: releverLesCollections(cas.lecture), etat: cas.choix[0], ...horloge });
   client.recevoir({ type: 'contenu', demande: 2, generation: 1, choix: {} as never });
   client.recevoir({ type: 'contenu', demande: 3, generation: 1, choix: {} as never });
   client.recevoir({ type: 'verifier', demande: 4, generation: 1, choix: {} as never, empreinte: null });

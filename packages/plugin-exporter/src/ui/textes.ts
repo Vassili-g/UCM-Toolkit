@@ -114,6 +114,7 @@ export const TEXTES = {
     modeSeulement: (mode: string) => `Seulement dans le mode ${mode}`,
   },
   publication: {
+    verificationEnCours: 'Vérification en cours',
     publie: 'Publié',
     controleBloquant: 'Un contrôle bloque la publication',
     /** Le pied compte les points bloquants de l'export que les alertes du fichier détaillent. */

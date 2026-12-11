@@ -50,6 +50,11 @@ const SANS_VALEUR_DANS_UN_MODE = new Set(['incomplet', 'couleur-orpheline', 'poi
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { PluginMessage, UiRequest } from '../src/messages';
+import { creerCircuitDesTokens } from '../src/ui/calculDesTokensEcran';
+import { servirLesCalculsDeTokens } from '../src/ui/calculDesTokensWorker';
+import * as atelierDeTokens from '../src/ui/calculDesTokensAtelier';
+import type { TravailleurDeTokens } from '../src/ui/calculDesTokens';
+import type { RequeteDeTokens, ReponseDuTravailleurDeTokens } from '../src/messages';
 
 const source = ts.transpileModule(readFileSync(join(__dirname, '../src/code.ts'), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -115,6 +120,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
   const fichier = avecDesCles({ ...fichierComplet, variables: fichierComplet.variables.filter(({ id }) => !SANS_VALEUR_DANS_UN_MODE.has(id)) });
   /** Chaque copie de la lecture, et le rappel que le test accroche juste après elle. */
   const copies = { nombre: 0, apres: () => {} };
+  const calculsSandbox = { releves: 0, vues: 0, contenus: 0, changements: 0, annonces: 0, rangements: 0 };
   const lecturesDuMode = { fichiers: [] as string[], demandes: 0, variables: 0 };
   const forge = forgeEnMemoire({ main: {} });
   const lireFichier = forge.lireFichier;
@@ -195,6 +201,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     return exporte.traiter(annoncer, options);
   };
   const modules: Record<string, unknown> = {
+    './ui/calculDesTokensAtelier': atelierDeTokens,
     './ui/textes': { TEXTES },
     '@ucm-kit/core/format': format, '@ucm-kit/core/referentiel': referentiel, './config': config, './connexion': connexion,
     './cible': cible, './selection': { lireLaSelection: async (selection: { type: string; name: string }[]) => selection.map(({ type, name }) => ({ type, name })) }, './fenetre': fenetre, './prevol': prevol,
@@ -239,20 +246,20 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     },
     // La vraie trace : le banc joue ses étapes depuis `exporte.traiter`.
     'ucm-plugin-socle/src/composant/contract/mesure': mesure,
-    './tokens/exportTokens': { lireLesVariables, annonceDuFormat: () => null },
+    './tokens/exportTokens': { lireLesVariables, annonceDuFormat: () => { calculsSandbox.annonces += 1; return null; } },
     './tokens/contenuConstruit': {
       ...contenuConstruit,
-      construireLeContenu: (...entree: Parameters<typeof contenuConstruit.construireLeContenu>) => { appels.constructions.push(entree[1]); return contenuConstruit.construireLeContenu(...entree); },
+      construireLeContenu: (...entree: Parameters<typeof contenuConstruit.construireLeContenu>) => { calculsSandbox.contenus += 1; appels.constructions.push(entree[1]); return contenuConstruit.construireLeContenu(...entree); },
       verifierLExport: (lecture: Parameters<typeof contenuConstruit.verifierLExport>[0], etat: Parameters<typeof contenuConstruit.verifierLExport>[1], empreinte: string | null) =>
         contenuConstruit.verifierLExport(lecture, etat, empreinte, construireAltere),
     },
-    './tokens/collections': collections,
+    './tokens/collections': { ...collections, releverLesCollections: (...entree: Parameters<typeof collections.releverLesCollections>) => { calculsSandbox.releves += 1; return collections.releverLesCollections(...entree); } },
     './tokens/mesure': require('../src/tokens/mesure'),
     './tokens/instantane': { ...instantane, instantaneDeLaLecture: (lecture: Parameters<typeof instantane.instantaneDeLaLecture>[0]) => { const copie = instantane.instantaneDeLaLecture(lecture); copies.nombre += 1; copies.apres(); return copie; } },
     './tokens/choix': choix,
-    './tokens/vueDuChoix': vueDuChoix,
+    './tokens/vueDuChoix': { ...vueDuChoix, vueDuChoix: (...entree: Parameters<typeof vueDuChoix.vueDuChoix>) => { calculsSandbox.vues += 1; return vueDuChoix.vueDuChoix(...entree); } },
     './tokens/rangement': rangement,
-    './tokens/baseDesChangements': baseDesChangements,
+    './tokens/baseDesChangements': { ...baseDesChangements, changementsDuContenu: (...entree: Parameters<typeof baseDesChangements.changementsDuContenu>) => { calculsSandbox.changements += 1; return baseDesChangements.changementsDuContenu(...entree); } },
     './tokens/contratsCitantLesTokens': contratsCitantLesTokens,
     './forges/forge': { ErreurDeForge: Error, ErreurDeDescription },
     './forges/termes': termes,
@@ -286,10 +293,48 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     setTimeout: (rappel: () => void, delai: number) => { const id = ++prochainTimer; temporisations.set(id, rappel); delais.set(id, delai); return id; },
     clearTimeout: (id: number) => temporisations.delete(id),
   });
+  const fileDuWorker: (() => void)[] = [];
+  const reprises: Promise<void>[] = [];
+  const demandesDuWorker = new Map<number, RequeteDeTokens>();
+  const travailleur: TravailleurDeTokens = {
+    postMessage: (requete) => { demandesDuWorker.set(requete.demande, requete); portee.onmessage!({ data: requete }); },
+    onmessage: null, onerror: null, onmessageerror: null, terminate() {},
+  };
+  const portee = { onmessage: null as null | ((e: { data: RequeteDeTokens }) => void), postMessage(reponse: ReponseDuTravailleurDeTokens) {
+    if (reponse.type === 'contenu') {
+      const requete = demandesDuWorker.get(reponse.demande);
+      if (requete?.type === 'contenu') appels.constructions.push(requete.choix);
+    }
+    travailleur.onmessage?.({ data: reponse });
+  } };
+  servirLesCalculsDeTokens(portee, { differer: (rappel) => { fileDuWorker.push(rappel); } });
+  const circuit = creerCircuitDesTokens({ rendre: (message) => { messages.push(message); }, attendre() {}, tracer() {},
+    versSandbox: (message) => { reprises.push(runtime.ui.onmessage(message)); },
+    calculateur: { fabriquer: () => travailleur, planifier: () => () => {} } });
+  const transmettre = runtime.ui.postMessage;
+  runtime.ui.postMessage = (message) => {
+    const nombre = transmettre(message);
+    circuit.recevoir(message);
+    if (message.type === 'lecture-tokens' || message.type === 'contrats-tokens') void Promise.resolve().then(viderLeWorker);
+    return nombre;
+  };
+  function viderLeWorker() { while (fileDuWorker.length) fileDuWorker.shift()!(); }
   return {
-    lecturesDuMode, copies, forge, lireModeTokens,
+    lecturesDuMode, copies, forge, calculsSandbox, viderLeWorker,
+    lireModeTokens: () => {
+      const lu = lireModeTokens();
+      if (!lu) return lu;
+      const releve = messages.filter((m) => m.type === 'collections').at(-1)?.releve;
+      return { ...lu, releve, choix: { ...lu.choix, etat: releve ? rapprocherLeChoix(releve, lu.choix.selection) : undefined } };
+    },
     messages, traces, appels, alteration, racine, delais, interne, exporte, publication, lecture, connexionDe, temporisations, releve, regles, resolution, creation, runtime, stockage,
-    envoyer: (message: UiRequest) => runtime.ui.onmessage(message),
+    envoyer: async (message: UiRequest) => {
+      if (message?.type === 'choix') circuit.changer(message.choix);
+      else await runtime.ui.onmessage(message);
+      if (message?.type === 'mode' && message.mode === 'composant') circuit.invalider();
+      await Promise.all(reprises.splice(0));
+      if (message?.type !== 'choix') viderLeWorker();
+    },
     retoucher(noeud: { id: string; parent?: unknown }) {
       evenementsDePage.get('nodechange')?.({ nodeChanges: [{ type: 'PROPERTY_CHANGE', node: noeud }] });
     },
@@ -2662,6 +2707,50 @@ const choixAffiche = (h: ReturnType<typeof ouvrir>) => {
   assert.ok(message?.type === 'choix');
   return message;
 };
+
+test('P48 2.3 lecture : aucun calcul de tokens dans le sandbox, un instantané par génération', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  assert.deepEqual(h.calculsSandbox, { releves: 0, vues: 0, contenus: 0, changements: 0, annonces: 0, rangements: 0 });
+  const lectures = () => h.messages.filter((m) => m.type === 'lecture-tokens');
+  assert.equal(lectures().length, 1);
+  await h.envoyer({ type: 'actualiser' });
+  assert.equal(lectures().length, 2);
+  assert.notEqual(lectures()[0].generation, lectures()[1].generation);
+});
+
+test('P48 2.3 case : aucun calcul dans le sandbox et un seul rangement du choix', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  const avant = { ...h.calculsSandbox };
+  let ecritures = 0;
+  const ranger = h.runtime.clientStorage.setAsync;
+  h.runtime.clientStorage.setAsync = async (cle, valeur) => { if (cle === 'choixDesTokens') ecritures += 1; await ranger(cle, valeur); };
+  await h.envoyer({ type: 'choix', choix: choixDeTest('inventee') });
+  assert.deepEqual(h.calculsSandbox, avant);
+  assert.equal(ecritures, 1);
+  assert.equal([...h.delais.values()].includes(400), false);
+});
+
+test('P48 2.3 repli : le routeur sert le même contenu sur la copie gardée et écarte une génération périmée', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  const attendu = contenusConstruits(h).at(-1);
+  const lecture = h.messages.find((m) => m.type === 'lecture-tokens');
+  assert.ok(lecture?.type === 'lecture-tokens');
+  const generation = lecture.generation;
+  await h.runtime.ui.onmessage({ type: 'calcul-tokens-repli', requete: { type: 'lecture', generation, demande: 101 } });
+  const lue = h.messages.filter((m) => m.type === 'reponse-tokens-repli').at(-1)?.reponse;
+  assert.ok(lue?.type === 'lue');
+  await h.runtime.ui.onmessage({ type: 'calcul-tokens-repli', requete: { type: 'contenu', generation, demande: 102, choix: lue.etat } });
+  const contenu = h.messages.filter((m) => m.type === 'reponse-tokens-repli').at(-1)?.reponse;
+  assert.ok(contenu?.type === 'contenu');
+  assert.deepEqual({ type: 'contenu-construit', ...contenu.construit }, attendu);
+  assert.equal(h.copies.nombre, 1);
+  const avant = h.messages.length;
+  await h.runtime.ui.onmessage({ type: 'calcul-tokens-repli', requete: { type: 'contenu', generation: generation - 1, demande: 103, choix: lue.etat } });
+  assert.equal(h.messages.length, avant);
+});
 const rangee = (h: ReturnType<typeof ouvrir>, table: string, cle: string) =>
   (h.stockage.get(table) as Record<string, Array<Record<string, unknown>>> | undefined)?.[cle]?.[0];
 const publieAvecChoix = (choix: format.SelectionDeTokens) => JSON.stringify({ theme: {}, $extensions: { 'com.ucm.selection': choix } });
@@ -2737,12 +2826,13 @@ test('chaque case changée range le choix entier sous la clé du dépôt', async
 });
 
 /** P23, 5.9 : la vue du choix (variables de library atteintes, conflits, blocages) part à l'ouverture et à chaque case changée. */
-test('le sandbox envoie la vue du choix à l’ouverture du mode Tokens et après chaque case changée', async () => {
+test('le Worker rend la vue du choix à l’ouverture du mode Tokens et après chaque case changée', async () => {
   const h = ouvrirModeTokens();
   await h.envoyer({ type: 'ui-ready' });
   const vues = () => h.messages.filter(({ type }) => type === 'vue-du-choix');
   assert.equal(vues().length, 1);
   await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
+  h.viderLeWorker();
   assert.equal(vues().length, 2);
   const derniere = vues().at(-1);
   assert.ok(derniere?.type === 'vue-du-choix' && Array.isArray(derniere.vue.libraries));
@@ -2757,19 +2847,15 @@ test('un choix non lu n’envoie pas de vue du choix au clic', async () => {
   assert.equal(h.messages.filter(({ type }) => type === 'vue-du-choix').length, avant);
 });
 
-/** P23, 5.7 : le contenu se construit 400 ms après la dernière case changée, sans relire Figma ni le dépôt. */
+/** P48, 2.3 : le Worker construit le dernier choix en attente, sans relire Figma ni le dépôt. */
 const contenusConstruits = (h: ReturnType<typeof ouvrir>) => h.messages.filter(({ type }) => type === 'contenu-construit');
-/** Fait partir la construction attendue (400 ms) et la laisse finir. */
+/** Sert les requêtes en attente dans le Worker. */
 async function laisserConstruire(h: ReturnType<typeof ouvrir>) {
-  for (const [id, rappel] of [...h.temporisations]) {
-    if (h.delais.get(id) !== 400) continue;
-    h.temporisations.delete(id);
-    rappel();
-  }
+  h.viderLeWorker();
   await tourner();
 }
 
-test('trois cases changées en moins de 400 ms donnent une seule construction, sur le dernier choix', async () => {
+test('trois cases changées rapprochées donnent une seule construction, sur le dernier choix sans minuteur', async () => {
   const h = ouvrirModeTokens();
   await h.envoyer({ type: 'ui-ready' });
   const avant = { constructions: h.appels.constructions.length, messages: contenusConstruits(h).length };
@@ -2777,7 +2863,7 @@ test('trois cases changées en moins de 400 ms donnent une seule construction, s
   await h.envoyer({ type: 'choix', choix: choixDeTest('b') });
   await h.envoyer({ type: 'choix', choix: choixDeTest('c', false) });
   assert.equal(h.appels.constructions.length, avant.constructions);
-  assert.equal([...h.temporisations.keys()].filter((id) => h.delais.get(id) === 400).length, 1);
+  assert.equal([...h.temporisations.keys()].filter((id) => h.delais.get(id) === 400).length, 0);
   await laisserConstruire(h);
   assert.equal(h.appels.constructions.length, avant.constructions + 1);
   assert.deepEqual(h.appels.constructions.at(-1), (h.lireModeTokens() as { choix: { etat: unknown } }).choix.etat);
@@ -2857,14 +2943,14 @@ test('un choix non lu se construit une fois à l’ouverture, pour l’empreinte
   assert.equal(contenusConstruits(h).length, 1);
 });
 
-test('une bascule de mode avant la fin des 400 ms annule la construction', async () => {
+test('une bascule de mode ignore la réponse du contenu en attente', async () => {
   const h = ouvrirModeTokens();
   await h.envoyer({ type: 'ui-ready' });
-  const avant = h.appels.constructions.length;
+  const avant = contenusConstruits(h).length;
   await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
   await h.envoyer({ type: 'mode', mode: 'composant' });
   await laisserConstruire(h);
-  assert.equal(h.appels.constructions.length, avant);
+  assert.equal(contenusConstruits(h).length, avant);
 });
 
 test('la construction sur la fixture de taille s’écrit, sans seuil', () => {
@@ -3508,6 +3594,7 @@ for (const [geste, publier] of [['Publier', publierLesTokens], ['Télécharger',
       const etat = choix.cocherUneCollection(h.lireModeTokens().choix.etat, id, exportee);
       await h.envoyer({ type: 'choix', choix: { collections: etat.collections.map(({ prefixe, ids, exportee: coche }) => ({ prefixe, ids, exportee: coche })), libraries: [] } });
       for (const [rang, rappel] of [...h.temporisations]) { h.temporisations.delete(rang); rappel(); }
+      h.viderLeWorker();
       await tourner();
     }
     assert.ok(h.messages.filter(({ type }) => type === 'contenu-construit').length >= 3, 'la case reconstruit le contenu');

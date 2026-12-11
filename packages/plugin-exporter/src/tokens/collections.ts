@@ -108,6 +108,11 @@ function extensionsDe(parentId: string, etendues: ExtendedVariableCollection[], 
     }));
 }
 
+/** Les collections locales sans les extensions, dans l'ordre de la lecture ; leurs clés identifient le fichier sur le poste. */
+export function collectionsRacines(lecture: LectureDesVariables): VariableCollection[] {
+  return lecture.collections.filter((collection) => !estUneExtension(collection));
+}
+
 /**
  * Garde toutes les collections pour la liste. Les identifiants exportés bornent
  * les constats et le nombre de variables distantes atteintes. Sans périmètre,
@@ -117,7 +122,7 @@ export function releverLesCollections(
   lecture: LectureDesVariables,
   variablesExportees: ReadonlySet<string> = new Set(lecture.variables.map(({ id }) => id)),
 ): ReleveDesCollections {
-  const locales = lecture.collections.filter((collection) => !estUneExtension(collection));
+  const locales = collectionsRacines(lecture);
   const etendues = lecture.collections.filter(estUneExtension).map(commeExtension);
   const collections = new Map([...lecture.collections, ...lecture.collectionsDistantes].map((collection) => [collection.id, collection]));
   const variables = new Map([...lecture.variables, ...lecture.variablesDistantes].map((variable) => [variable.id, variable]));
