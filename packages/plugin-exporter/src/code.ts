@@ -59,7 +59,8 @@ import { forgeDe } from './forges';
 import { TERMES } from './forges/termes';
 import type { TermesDeForge } from './forges/termes';
 import { verdictDePrevol } from './prevol';
-import { exigenceDeSceau, signatureDuDessin, maitresLocauxDe, jugementTransmis, texteDuRefus, verdictDuComposant } from './sceau';
+import { exigenceDeSceau, signatureDuDessin, signatureDUneVariante, enteteDuDessin, maitresLocauxDe, jugementTransmis, texteDuRefus, verdictDuComposant } from './sceau';
+import { ceder } from './cession';
 import type { JugementDuSceau } from './sceau';
 import { collecterReferences, sansEchantillon } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ControleDuComposant } from './messages';
@@ -526,7 +527,8 @@ function releverLesIdentifiantsDuSujet(composant: ComponentNode | ComponentSetNo
 function programmerAnalyse(composant: ComponentNode | ComponentSetNode, retouche = false): void {
   if (!retouche && selectionEnAttente?.composant.id === composant.id) return;
   if (selectionTimer !== null) clearTimeout(selectionTimer);
-  selectionEnAttente = { composant, page: figma.currentPage, prete: false, retouche };
+  const page = retouche && sujetAffiche?.composant.id === composant.id ? sujetAffiche.page : figma.currentPage;
+  selectionEnAttente = { composant, page, prete: false, retouche };
   if (!publicationEnCours) {
     analysesGardees.delete('component');
     if (operationEnCours === 'component') annulation ??= 'demandee';
@@ -547,6 +549,11 @@ async function analyserLaSelectionEnAttente(): Promise<void> {
 
 figma.on('selectionchange', () => {
   if (mode !== 'composant') return;
+  rangDeLaRelecture = 0;
+  if (retenirLaSelection().length > 0) {
+    if (!selectionEnAttente?.retouche) selectionEnAttente = null;
+    return;
+  }
   const sujet = sujetDeSelection();
   if (!sujet) return;
   if (sujet.id === sujetAffiche?.composant.id) {
@@ -592,37 +599,102 @@ function ecouterLesRetouches(): void {
   }
 }
 
-/**
- * Relecture du composant affiché. Dans la recette 6.7, Figma n'a envoyé aucun `nodechange`, même à une écoute posée
- * après `loadAsync`. La signature du dessin (`signatureDuDessin`), relue toutes les 1,5 s au repos, relance l'analyse
- * quand elle change. Elle couvre aussi le maître local d'une pièce interne posé sur une autre page.
- */
-const RELECTURE_DU_DESSIN_MS = 1500;
-let signatureAffichee: string | null = null;
-let maitresDuSujet: (ComponentNode | ComponentSetNode)[] = [];
+/** Une variante sélectionnée se relit par tour ; les variantes vues se relisent au retour sur le plugin. */
+const RELECTURE_DE_LA_SELECTION_MS = 1500;
+type DessinLu = {
+  signature: string | null;
+  entete: string | null;
+  maitres: (ComponentNode | ComponentSetNode)[];
+  parties: Map<string, { noeud: ComponentNode; signature: string }>;
+};
+let dessinAffiche: DessinLu | null = null;
+const partiesVues = new Set<string>();
+let rangDeLaRelecture = 0;
 
-async function signatureDuSujet(composant: ComponentNode | ComponentSetNode, maitres: readonly (ComponentNode | ComponentSetNode)[]): Promise<string | null> {
-  return signatureDuDessin(figma.root, composant, maitres);
+async function signatureDuSujet(composant: ComponentNode | ComponentSetNode, maitres: (ComponentNode | ComponentSetNode)[]): Promise<DessinLu> {
+  const parties: DessinLu['parties'] = new Map();
+  const entete = enteteDuDessin(figma.root, composant, maitres);
+  const signature = await signatureDuDessin(figma.root, composant, maitres, {
+    retenir: (noeud, signature) => {
+      if (noeud.id) parties.set(noeud.id, { noeud: noeud as ComponentNode, signature });
+    },
+  });
+  return { signature, entete, maitres, parties };
+}
+
+function partiesSelectionnees(): string[] {
+  if (!dessinAffiche || !sujetAffiche) return [];
+  const choisies = new Set<string>();
+  for (const selection of figma.currentPage.selection) {
+    let courant: BaseNode | null = selection;
+    while (courant) {
+      if (dessinAffiche.parties.has(courant.id)) { choisies.add(courant.id); break; }
+      if (courant.type === 'COMPONENT_SET' && (courant.id === sujetAffiche.composant.id || dessinAffiche.maitres.some((maitre) => maitre.id === courant!.id))) {
+        const variante = courant.defaultVariant ?? courant.children?.[0];
+        if (variante && dessinAffiche.parties.has(variante.id)) choisies.add(variante.id);
+        break;
+      }
+      courant = courant.parent;
+    }
+  }
+  return [...choisies];
+}
+
+function retenirLaSelection(): string[] {
+  if (!dessinAffiche && sujetAffiche) {
+    for (const selection of figma.currentPage.selection) {
+      let courant: BaseNode | null = selection;
+      while (courant) {
+        if (courant.type === 'COMPONENT') partiesVues.add(courant.id);
+        if (courant.type === 'COMPONENT_SET' && courant.defaultVariant) partiesVues.add(courant.defaultVariant.id);
+        courant = courant.parent;
+      }
+    }
+  }
+  const choisies = partiesSelectionnees();
+  choisies.forEach((id) => partiesVues.add(id));
+  return choisies;
 }
 let relectureTimer: number | null = null;
 let relectureEnCours = false;
+let ferme = false;
 
-function programmerLaRelecture(): void {
-  if (relectureTimer !== null || relectureEnCours) return;
+function programmerLaRelectureCiblee(): void {
+  if (ferme || relectureTimer !== null) return;
   relectureTimer = setTimeout(() => {
     relectureTimer = null;
-    void relireLeDessin().catch(signalerEchec).finally(programmerLaRelecture);
-  }, RELECTURE_DU_DESSIN_MS);
+    void relireLesParties(false).catch(signalerEchec).finally(programmerLaRelectureCiblee);
+  }, RELECTURE_DE_LA_SELECTION_MS);
 }
 
-async function relireLeDessin(): Promise<void> {
-  if (mode !== 'composant' || operationEnCours !== null || publicationEnCours || selectionEnAttente || !sujetAffiche || signatureAffichee === null) return;
-  const sujet = sujetAffiche;
+function relecturePermise(): boolean {
+  return !ferme && mode === 'composant' && operationEnCours === null && !publicationEnCours && !selectionEnAttente
+    && sujetAffiche !== null && dessinAffiche?.signature != null;
+}
+
+async function relireLesParties(regard: boolean): Promise<void> {
+  if (relectureEnCours || !relecturePermise()) return;
+  const sujet = sujetAffiche!;
+  const dessin = dessinAffiche!;
+  const choisies = retenirLaSelection();
+  const aRelire = regard ? [...partiesVues] : choisies.length ? [choisies[rangDeLaRelecture++ % choisies.length]] : [];
+  if (aRelire.length === 0) return;
   relectureEnCours = true;
   try {
-    const signature = await signatureDuSujet(sujet.composant, maitresDuSujet);
-    if (sujet !== sujetAffiche || operationEnCours !== null || publicationEnCours || selectionEnAttente) return;
-    if (signature !== null && signature !== signatureAffichee) programmerAnalyse(sujet.composant, true);
+    for (const id of aRelire) {
+      const partie = dessin.parties.get(id);
+      if (!partie) continue;
+      const signature = await signatureDUneVariante(partie.noeud, async () => {
+        await ceder();
+        if (dessin !== dessinAffiche || !relecturePermise()) throw new Error();
+      });
+      if (dessin !== dessinAffiche || !relecturePermise()) return;
+      const entete = enteteDuDessin(figma.root, sujet.composant, dessin.maitres);
+      if ((signature !== null && signature !== partie.signature) || (entete !== null && entete !== dessin.entete)) {
+        programmerAnalyse(sujet.composant, true);
+        return;
+      }
+    }
   } finally {
     relectureEnCours = false;
   }
@@ -631,6 +703,7 @@ async function relireLeDessin(): Promise<void> {
 ecouterLesRetouches();
 figma.on('currentpagechange', ecouterLesRetouches);
 figma.on('close', () => {
+  ferme = true;
   retirerEcouteDePage?.();
   if (selectionTimer !== null) clearTimeout(selectionTimer);
   if (relectureTimer !== null) clearTimeout(relectureTimer);
@@ -651,6 +724,7 @@ type AnalyseGardee = {
   /** La clé lue au pré-vol : une publication vers une autre destination est refusée. */
   destination: string;
   composantId?: string;
+  dessin?: DessinLu;
   /** Le nœud qui porte le sceau, relu à la publication et au téléchargement. */
   noeud?: ComponentNode | ComponentSetNode;
   /** Ce que l'analyse a lu du sceau ; la publication le relit. L'interface en reçoit le jugement (message `sceau`). */
@@ -996,7 +1070,15 @@ async function jugerLeSceau(noeud: ComponentNode | ComponentSetNode): Promise<Ju
  */
 async function refusDuSceau(analyse: AnalyseGardee): Promise<string | null> {
   if (analyse.kind !== 'component' || !analyse.noeud) return null;
-  return texteDuRefus(await jugerLeSceau(analyse.noeud));
+  const maitres = await maitresLocauxDe(analyse.noeud).catch(() => []);
+  const dessin = await signatureDuSujet(analyse.noeud, maitres);
+  const change = dessin.signature === null || dessin.signature !== analyse.dessin?.signature;
+  const refus = texteDuRefus(await jugerLeSceau(analyse.noeud));
+  if (change) {
+    programmerAnalyse(analyse.noeud, true);
+    return refus ?? TEXTES.publication.composantModifie;
+  }
+  return refus;
 }
 
 /** L'artefact tel que le repository le reçoit. */
@@ -1059,15 +1141,20 @@ async function analyserComposant(
   if (operationEnCours === null) {
     sujetAffiche = sujet;
     identifiantsDuSujet = new Set();
-    signatureAffichee = null;
+    dessinAffiche = null;
+    partiesVues.clear();
+    rangDeLaRelecture = 0;
+    retenirLaSelection();
     analyseDuSujet = null;
     selectionEnAttente = null;
   }
   // La signature se lit avant l'analyse : une retouche faite pendant l'analyse la rend différente à la relecture suivante.
-  let lue: { signature: string | null; maitres: (ComponentNode | ComponentSetNode)[] } | undefined;
+  let lue: DessinLu | undefined;
   await analyser('Analyse du composant…', 'Contrat généré', 'component', operation, async (annoncer, options) => {
     const maitres = await maitresLocauxDe(sujet.composant).catch(() => []);
-    lue = { signature: await signatureDuSujet(sujet.composant, maitres), maitres };
+    lue = await signatureDuSujet(sujet.composant, maitres);
+    dessinAffiche = lue;
+    retenirLaSelection();
     await afficherLeSujet(sujet.composant);
     verifierAnnulation();
     const refus = refusDePieceSeule(sujet.composant.name);
@@ -1078,13 +1165,13 @@ async function analyserComposant(
     analyseDuSujet = analyse.interne;
     await afficherLeSujet(sujet.composant);
     return analyse.export;
-  }, sujet.composant);
+  }, sujet.composant, () => lue);
   if (sujetAffiche !== sujet) return;
   identifiantsDuSujet = releverLesIdentifiantsDuSujet(sujet.composant);
   if (lue !== undefined) {
-    signatureAffichee = lue.signature;
-    maitresDuSujet = lue.maitres;
-    programmerLaRelecture();
+    dessinAffiche = lue;
+    retenirLaSelection();
+    programmerLaRelectureCiblee();
   }
 }
 
@@ -1100,6 +1187,7 @@ async function analyser(
     warnings?: string[];
   }>,
   composant?: ComponentNode | ComponentSetNode,
+  dessin?: () => DessinLu | undefined,
 ): Promise<void> {
   const composantId = composant?.id;
   if (operationEnCours !== null) {
@@ -1141,7 +1229,7 @@ async function analyser(
       avertissements: 0,
       destination: provenance.destination,
       ...(composantId ? { composantId } : {}),
-      ...(composant ? { noeud: composant, sceau: await jugerLeSceau(composant) } : {}),
+      ...(composant ? { noeud: composant, sceau: await jugerLeSceau(composant), dessin: dessin?.() } : {}),
     };
     analyseProduite = analyse;
     const jugement = analyse.sceau ? jugementTransmis(analyse.sceau) : null;
@@ -1216,7 +1304,14 @@ async function analyser(
       return;
     }
     // Le téléchargement de repli suit la règle de la publication : un composant que le sceau ne couvre pas ne part pas.
-    if (analyseProduite && !await refusDuSceau(analyseProduite)) postDownload(analyseProduite.filename, analyseProduite.content, provenance);
+    if (analyseProduite) {
+      const refus = await refusDuSceau(analyseProduite);
+      if (refus === TEXTES.publication.composantModifie) {
+        postStatus('error', refus, provenance);
+        return;
+      }
+      if (!refus) postDownload(analyseProduite.filename, analyseProduite.content, provenance);
+    }
     const message = error instanceof Error ? error.message : 'L’export a échoué sans précision. Relancez l’analyse ; si l’erreur persiste, contactez le mainteneur du plugin.';
     // Un `ucm.config.json` du dépôt mal formé refuse l'export : le fichier est l'objet du refus.
     postStatus('error', message, provenance, error instanceof ErreurDeDescription ? { objets: [{ sorte: 'fichier', chemin: NOM_CONFIGURATION }] } : undefined);
@@ -1916,6 +2011,11 @@ async function traiterMessage(message: UiRequest): Promise<void> {
     // La liste redevient lisible : `settings` repart, et l'interface retrouve
     // l'onglet Dépôts et son bouton d'ajout.
     await refreshConfiguration();
+    return;
+  }
+
+  if (message.type === 'regard') {
+    await relireLesParties(true);
     return;
   }
 

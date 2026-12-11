@@ -133,15 +133,30 @@ après 800 ms sans nouveau `nodechange`. Le jeu, ses variantes et leurs calques
 appartiennent au sujet. Un changement hors du sujet ne relance rien.
 Pendant une analyse, une publication ou une création des règles, les retouches
 ne relancent rien. Dans la recette 6.7, Figma n’a émis aucun `nodechange`, même
-à une écoute posée après `loadAsync`. L’Exporter relit donc le composant
-affiché toutes les 1,5 s quand rien ne court. Il compare l’export JSON de Figma
-(`JSON_REST_V1`) du composant et des maîtres locaux de ses pièces, plus le
-sceau et les clés d’Ignorer, que l’export ne porte pas. Un appel par nœud
-remplace les lectures de la projection. La signature se lit au début de chaque
-analyse, et une signature différente relance l’analyse après 800 ms. L’analyse
-relancée recalcule l’empreinte du sceau. Un déplacement du composant relance
-aussi l’analyse. La relecture couvre une pièce interne retouchée sur une autre
-page et un sceau posé par Architect pendant que l’Exporter est ouvert.
+à une écoute posée après `loadAsync`. L’Exporter relit donc une seule variante
+sélectionnée toutes les 1,5 s quand rien ne court. Plusieurs variantes
+sélectionnées alternent. Un calque intérieur désigne sa variante, un jeu
+sélectionné désigne sa variante par défaut. Un maître local sélectionné garde
+le composant affiché et se relit de même. Une sélection hors de ces parties
+ne déclenche aucun export.
+
+La signature entière se lit au début de chaque analyse, puis avant Publier
+ou Télécharger. Elle compare le sceau, les clés d’Ignorer et les champs propres
+des jeux avec les exports JSON de Figma (`JSON_REST_V1`) des variantes et des
+maîtres autonomes. Chaque export cède la main à Figma avant le suivant.
+Le jeu ne s’exporte jamais. Les champs propres retenus sont l’identité, la clé,
+le nom, la description, les définitions de propriétés, la variante par défaut
+et l’ordre des enfants. La position du jeu sur sa page n’entre pas dans la
+signature, comme dans la projection du sceau.
+
+L’Exporter retient les variantes et maîtres sélectionnés depuis l’analyse.
+Au retour sur le plugin, le survol du document ou le focus de la fenêtre
+envoie `regard`, au plus une fois par seconde. Ces parties se relisent une
+par tâche. Une signature différente relance l’analyse après 800 ms.
+L’analyse relancée recalcule l’empreinte du sceau. Avant l’envoi, un dessin
+changé refuse la sortie et relance l’analyse. Le refus du sceau garde sa
+priorité quand il bloque déjà la sortie. Sinon, le refus demande de publier
+après la nouvelle analyse.
 Une panne de configuration laisse téléchargeable le fichier déjà produit.
 
 L'analyse d'un composant compare chaque référence du contrat au `tokens.json`

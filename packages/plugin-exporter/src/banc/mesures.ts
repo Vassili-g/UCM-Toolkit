@@ -1,4 +1,6 @@
 /** Durées du banc en millisecondes. Les résultats et les messages d'erreur ne quittent jamais le calcul. */
+import { ceder } from '../cession';
+export { ceder } from '../cession';
 export type Statistiques = { froid: number | null; mediane: number | null; minimum: number | null; maximum: number | null; passages: number };
 export type Mesure = Statistiques & { erreurs: number };
 
@@ -15,7 +17,6 @@ export function statistiques(passages: readonly (number | null)[]): Statistiques
 
 /** Figma n'expose pas toujours performance.now dans son sandbox. */
 export const maintenant = (): number => typeof performance !== 'undefined' ? performance.now() : Date.now();
-export const ceder = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** Passages de chaque mesure dans Figma, le froid compris : sur le fichier du client, six passages figeaient Figma une dizaine de minutes. */
 export const PASSAGES_DANS_FIGMA = 4;

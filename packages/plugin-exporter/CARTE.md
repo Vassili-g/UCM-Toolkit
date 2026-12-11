@@ -48,12 +48,13 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 ## src/
 - entree.ts : routage synchrone du menu vers le banc ou le plugin normal
 - code.ts : routage de l'UI vers les commandes
+- cession.ts : pause entre deux exports du dessin, partagée avec le banc
 - base64.ts : encodage UTF-8/Base64 sans dépendance au sandbox
 - config.ts : configuration locale (dépôts, dépôt actif, clé de destination, reprise des anciennes clés) ; lecture et écriture du choix et des derniers envois de tokens par `clientStorage`
 - fenetre.ts : bornes et clé de la fenêtre ; le socle la lit et la range
 - connexion.ts : ce que vaut la connexion au dépôt, et le geste qu'elle demande
 - prevol.ts : ce que l'analyse conclut avant d'écrire, et l'action qu'elle propose
-- sceau.ts : lecture seule du sceau de validation d'Architect : déclaration du fichier, verdict asynchrone de l'empreinte du composant Figma par la projection du socle et le hachage du kit, cause transmise au pied et texte du refus lu dans `ui/textes.ts` ; parcours des maîtres locaux partagé avec le banc P48
+- sceau.ts : lecture seule du sceau de validation d'Architect : déclaration du fichier, verdict asynchrone de l'empreinte du composant Figma par la projection du socle et le hachage du kit, cause transmise au pied et texte du refus lu dans `ui/textes.ts` ; signature du dessin par variantes et parcours des maîtres locaux partagé avec le banc
 - cible.ts : ce sur quoi l'export porte ; cite variantes et layers par les mentions du kit
 - selection.ts : ce que la vue du composant cite de la sélection : jeu et variants, variante choisie
 - depot.ts : où écrire, lecture du dépôt et jugement du jumeau, collision, refus d'une variable absente (collection non exportée nommée), corps de la demande (collections exclues, premiers `com.ucm.id`) et comparaison de la lecture affichée à celle de Publier (`changementDuDepot`) ; tests/code.test.ts

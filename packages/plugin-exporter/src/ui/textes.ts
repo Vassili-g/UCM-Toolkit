@@ -114,6 +114,7 @@ export const TEXTES = {
     modeSeulement: (mode: string) => `Seulement dans le mode ${mode}`,
   },
   publication: {
+    composantModifie: 'Le composant a changé depuis l’analyse. L’analyse reprend. Publiez quand elle est finie.',
     verificationEnCours: 'Vérification en cours',
     publie: 'Publié',
     controleBloquant: 'Un contrôle bloque la publication',

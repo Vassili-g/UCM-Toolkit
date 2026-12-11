@@ -85,6 +85,8 @@ const selectionDe = (id: string, parent?: { type: string }) => ({
   id,
   type: 'COMPONENT',
   name: 'Exemple',
+  getSharedPluginData: () => '',
+  exportAsync: async (): Promise<unknown> => ({ id }),
   componentPropertyDefinitions: { severity: {} },
   findAll: () => [],
   parent,
@@ -108,6 +110,7 @@ const telechargerLesTokens = (h: { messages: PluginMessage[]; envoyer: (message:
 
 function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent = false) {
   const messages: PluginMessage[] = [];
+  const contenusPublies: string[] = [];
   /** Les traces que le routeur imprime dans la console. */
   const traces: string[] = [];
   const evenements = new Map<string, () => void>();
@@ -204,11 +207,15 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
     return exporte.traiter(annoncer, options);
   };
   const modules: Record<string, unknown> = {
+    './cession': { ceder: tourner },
     './ui/calculDesTokensAtelier': atelierDeTokens,
     './ui/textes': { TEXTES },
     '@ucm-kit/core/format': format, '@ucm-kit/core/referentiel': referentiel, './config': config, './connexion': connexion,
     './cible': cible, './selection': { lireLaSelection: async (selection: { type: string; name: string }[]) => selection.map(({ type, name }) => ({ type, name })) }, './fenetre': fenetre, './prevol': prevol,
-    './sceau': { ...sceau, verdictDuComposant: (...entree: Parameters<typeof sceau.verdictDuComposant>) => { appels.verdictsDeSceau += 1; return sceau.verdictDuComposant(...entree); } },
+    './sceau': { ...sceau,
+      signatureDuDessin: (racine: Parameters<typeof sceau.signatureDuDessin>[0], noeud: Parameters<typeof sceau.signatureDuDessin>[1], maitres: Parameters<typeof sceau.signatureDuDessin>[2], options: Parameters<typeof sceau.signatureDuDessin>[3]) => sceau.signatureDuDessin(racine, noeud, maitres, { ...options, pause: async () => {} }),
+      verdictDuComposant: (...entree: Parameters<typeof sceau.verdictDuComposant>) => { appels.verdictsDeSceau += 1; return sceau.verdictDuComposant(...entree); },
+    },
     'ucm-plugin-socle/src/composant/contract/extractRules': {
       extractRules: async () => ({ releve: releve.actuel, aRediger: regles.aRediger }),
       hasUsableRules: () => regles.exploitables,
@@ -283,7 +290,11 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
         return connexionDe.traiter(forge.configuration);
       },
       lireAvantEcriture: depotReel ? lireAvantEcriture : async (_forge: unknown, _artefact: unknown, options: { avecTokens: boolean }) => { appels.lectures += 1; appels.avecTokens.push(options.avecTokens); return lecture.traiter(); },
-      publishArtifact: depotReel ? publishArtifact : async () => { appels.publications += 1; return publication.traiter(); },
+      publishArtifact: depotReel ? publishArtifact : async (_forge: unknown, artefact: { content: string }) => {
+        appels.publications += 1;
+        contenusPublies.push(artefact.content);
+        return publication.traiter();
+      },
     },
   };
   const lireModeTokens = runInNewContext(source + '\n;(() => typeof lectureDuModeTokens === "undefined" ? null : lectureDuModeTokens);', {
@@ -350,7 +361,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
       const releve = messages.filter((m) => m.type === 'collections').at(-1)?.releve;
       return { ...lu, releve, choix: { ...lu.choix, etat: releve ? rapprocherLeChoix(releve, lu.choix.selection) : undefined } };
     },
-    messages, traces, appels, alteration, racine, delais, interne, exporte, publication, lecture, connexionDe, temporisations, releve, regles, resolution, creation, runtime, stockage,
+    messages, contenusPublies, traces, appels, alteration, racine, delais, interne, exporte, publication, lecture, connexionDe, temporisations, releve, regles, resolution, creation, runtime, stockage,
     envoyer: async (message: UiRequest) => {
       if (message?.type === 'choix') { lecturePendantPublication = false; circuit.changer(message.choix); }
       else {
@@ -374,7 +385,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
         temporisations.delete(id);
         rappel();
       }
-      await tourner();
+      for (let tache = 0; tache < 20; tache++) await tourner();
     },
     selectionnerNoeuds(selection: ReturnType<typeof selectionDe>[]) {
       runtime.currentPage.selection = selection;
@@ -1929,6 +1940,7 @@ test('un variant reçoit l’offre de son component set', async () => {
   };
   h.runtime.currentPage.selection = [
     {
+      ...selectionDe('a'),
       id: 'a', type: 'COMPONENT', name: 'Exemple',
       componentPropertyDefinitions: { severity: {} },
       findAll: () => [],
@@ -2433,12 +2445,19 @@ function jeuDeVariants() {
       if (cle === 'ecritures') return cible.ecritures;
       if (cle === 'getSharedPluginData') return (espace: string, nom: string) => donnees.get(`${espace}|${nom}`) ?? '';
       if (cle === 'setSharedPluginData') return () => { cible.ecritures += 1; };
-      // L'export JSON de Figma : le double rend l'état courant du document fabriqué, que la relecture compare.
-      if (cle === 'exportAsync') return async () => ({ document: JSON.parse(JSON.stringify(document)) });
+      if (cle === 'children') return relire().calque('jeu').children.map(exportable);
       return Reflect.get(relire().calque('jeu'), cle);
     },
   });
   const port: PortDeLaProjection = { skipInvisibleInstanceChildren: false, getNodeByIdAsync: async (id) => relire().calque(id) };
+  function exportable(noeud: ComponentNode): ComponentNode {
+    return new Proxy(noeud, {
+      get(cible, cle) {
+        if (cle === 'exportAsync') return () => projeterLeComposant(relire().calque(cible.id), port, { cederSiBesoin() {} });
+        return Reflect.get(cible, cle);
+      },
+    });
+  }
   return { jeu, donnees, document, port };
 }
 
@@ -3730,4 +3749,192 @@ test('P48 2.4 un verdict ancien ou de génération périmée ne déclenche aucun
   assert.equal(h.appels.publications, avant + 1);
   await h.envoyer(ancien);
   assert.equal(h.appels.publications, avant + 1);
+});
+
+/** Le jeu et les signatures fabriqués pour la relecture, sans projection du sceau. */
+function ouvrirPourRelire(depot = false) {
+  const exports: string[] = [];
+  const variantes = ['premiere', 'seconde'].map((id) => ({
+    ...selectionDe(id), valeur: 0, removed: false,
+    exportAsync: async (): Promise<{ id: string; valeur: number }> => { exports.push(id); return { id, valeur: variantes.find((v) => v.id === id)!.valeur }; },
+  }));
+  const jeu = {
+    ...selectionDe('ensemble'), type: 'COMPONENT_SET', description: '', children: variantes,
+    defaultVariant: variantes[0], getSharedPluginData: () => '',
+    exportAsync: async () => { exports.push('COMPONENT_SET'); return variantes.map(({ valeur }) => valeur); },
+  };
+  variantes.forEach((v) => { v.parent = jeu; });
+  const h = ouvrir([jeu]);
+  if (depot) h.connecter();
+  const selectionner = (noeuds: unknown[]) => h.selectionnerNoeuds(noeuds as ReturnType<typeof selectionDe>[]);
+  return { h, jeu, variantes, exports, selectionner,
+    analyser: () => h.envoyer({ type: 'analyser-composant', operation: 1 }),
+    publier: () => h.envoyer({ type: 'publier', genre: 'component', operation: 2 }),
+  };
+}
+
+test('P48 3.1 la sélection hors du composant ne déclenche aucun export pendant dix secondes', async () => {
+  const b = ouvrirPourRelire();
+  await b.analyser();
+  b.selectionner([]);
+  b.exports.length = 0;
+  for (let temps = 1500; temps <= 10500; temps += 1500) await laisserRelire(b.h);
+  assert.deepEqual(b.exports, []);
+});
+
+test('P48 3.1 analyse, repos et Publier ne font aucun export de COMPONENT_SET', async () => {
+  const b = ouvrirPourRelire(true);
+  await b.analyser();
+  await laisserRelire(b.h);
+  await b.publier();
+  assert.ok(b.exports.includes('premiere'));
+  assert.ok(b.exports.includes('seconde'));
+  assert.equal(b.exports.includes('COMPONENT_SET'), false);
+});
+
+test('P48 3.1 une variante se relit seule toutes les 1500 ms et deux variantes alternent', async () => {
+  const b = ouvrirPourRelire();
+  await b.analyser();
+  b.selectionner([b.variantes[0]]);
+  b.exports.length = 0;
+  await laisserRelire(b.h);
+  await laisserRelire(b.h);
+  assert.deepEqual(b.exports, ['premiere', 'premiere']);
+  b.selectionner(b.variantes);
+  b.exports.length = 0;
+  for (let tour = 0; tour < 4; tour++) await laisserRelire(b.h);
+  assert.deepEqual(b.exports, ['premiere', 'seconde', 'premiere', 'seconde']);
+});
+
+test('P48 3.1 une retouche de la variante sélectionnée relance l’analyse', async () => {
+  const b = ouvrirPourRelire();
+  await b.analyser();
+  b.selectionner([b.variantes[1]]);
+  b.variantes[1].valeur++;
+  await laisserRelire(b.h);
+  assert.equal(b.h.appels.analyses, 2);
+});
+
+for (const vue of [true, false]) {
+  test(`P48 3.1 regard relit une variante ${vue ? 'vue' : 'jamais vue'} depuis l’analyse`, async () => {
+    const b = ouvrirPourRelire();
+    await b.analyser();
+    // La sélection du jeu à l'ouverture ne désigne aucune variante précise.
+    if (vue) b.selectionner([b.variantes[1]]);
+    b.selectionner([]);
+    b.variantes[1].valeur++;
+    await b.h.envoyer({ type: 'regard' });
+    await b.h.attendreLesRetouches();
+    assert.equal(b.h.appels.analyses, vue ? 2 : 1);
+  });
+}
+
+for (const depot of [false, true]) {
+  test(`P48 3.1 une variante jamais sélectionnée retouchée refuse ${depot ? 'Publier' : 'Télécharger'} et relance`, async () => {
+    const b = ouvrirPourRelire(depot);
+    await b.analyser();
+    b.selectionner([]);
+    b.variantes[1].valeur++;
+    await b.publier();
+    assert.ok(statuts(b.h).includes(TEXTES.publication.composantModifie));
+    assert.equal(b.h.appels.publications, 0);
+    assert.equal(b.h.messages.some(({ type }) => type === 'download'), false);
+    await b.h.attendreLesRetouches();
+    assert.equal(b.h.appels.analyses, 2);
+  });
+  test(`P48 3.1 ${depot ? 'Publier' : 'Télécharger'} inchangé conserve les octets analysés`, async () => {
+    const b = ouvrirPourRelire(depot);
+    const contenu = '{"name":"Balise","variants":[]}';
+    b.h.exporte.traiter = async () => ({ ...resultat('Balise.contract.json'), content: contenu });
+    await b.analyser();
+    await b.publier();
+    assert.equal(depot ? b.h.contenusPublies[0] : b.h.messages.find((m) => m.type === 'download')?.content, contenu);
+  });
+}
+
+test('P48 3.1 une variante supprimée depuis l’analyse relance', async () => {
+  const b = ouvrirPourRelire();
+  await b.analyser();
+  b.selectionner([b.variantes[0]]);
+  b.variantes[0].removed = true;
+  await laisserRelire(b.h);
+  assert.equal(b.h.appels.analyses, 2);
+});
+
+test('P48 3.1 sélectionner un calque intérieur relit sa variante', async () => {
+  const b = ouvrirPourRelire();
+  await b.analyser();
+  b.selectionner([{ ...selectionDe('texte'), type: 'TEXT', parent: b.variantes[1] }]);
+  b.exports.length = 0;
+  await laisserRelire(b.h);
+  assert.deepEqual(b.exports, ['seconde']);
+});
+
+test('P48 3.1 sélectionner un maître garde le sujet et relit le maître', async () => {
+  const b = ouvrirPourRelire();
+  let valeur = 0;
+  const maitre = { ...selectionDe('maitre'), children: [],
+    exportAsync: async () => { b.exports.push('maitre'); return { valeur }; },
+  };
+  Object.assign(b.variantes[0], { children: [{ id: 'pose', type: 'INSTANCE', getMainComponentAsync: async () => maitre }] });
+  await b.analyser();
+  b.selectionner([maitre]);
+  await b.h.attendreLaSelection();
+  assert.equal(b.h.appels.analyses, 1);
+  b.exports.length = 0;
+  await laisserRelire(b.h);
+  assert.deepEqual(b.exports, ['maitre']);
+  b.selectionner([]);
+  valeur++;
+  await b.h.envoyer({ type: 'regard' });
+  await b.h.attendreLesRetouches();
+  assert.equal(b.h.appels.analyses, 2);
+});
+
+test('P48 3.1 analyse, publication et sélection en attente suspendent les relectures ciblées', async () => {
+  const b = ouvrirPourRelire(true);
+  await b.analyser();
+  b.selectionner([b.variantes[0]]);
+  const analyse = differe<ReturnType<typeof resultat>>();
+  b.h.exporte.traiter = () => analyse.promesse;
+  const enCours = b.analyser();
+  await tourner();
+  b.exports.length = 0;
+  await laisserRelire(b.h);
+  await b.h.envoyer({ type: 'regard' });
+  assert.deepEqual(b.exports, []);
+  analyse.resoudre(resultat('Balise.contract.json'));
+  await enCours;
+  const publication = differe<Awaited<ReturnType<typeof b.h.publication.traiter>>>();
+  b.h.publication.traiter = () => publication.promesse;
+  const envoi = b.publier();
+  await tourner();
+  b.exports.length = 0;
+  await laisserRelire(b.h);
+  await b.h.envoyer({ type: 'regard' });
+  assert.deepEqual(b.exports, []);
+  publication.resoudre({ status: 'created', path: 'Balise.contract.json', pullRequestUrl: 'https://github.com/o/r/pull/1' });
+  await envoi;
+  b.selectionner([selectionDe('autre')]);
+  b.exports.length = 0;
+  await laisserRelire(b.h);
+  await b.h.envoyer({ type: 'regard' });
+  assert.deepEqual(b.exports, []);
+});
+
+test('P48 3.1 un maître sélectionné sur une autre page relance sur la page du sujet', async () => {
+  const b = ouvrirPourRelire();
+  let valeur = 0;
+  const maitre = { ...selectionDe('maitre-hors-page'), children: [], exportAsync: async () => ({ valeur }) };
+  Object.assign(b.variantes[0], { children: [{ id: 'pose', type: 'INSTANCE', getMainComponentAsync: async () => maitre }] });
+  const pageDuSujet = b.h.runtime.currentPage;
+  const pages: unknown[] = [];
+  b.h.exporte.traiter = async (_annoncer, options) => { pages.push(options?.page); return resultat('Balise.contract.json'); };
+  await b.analyser();
+  b.h.runtime.currentPage = { ...pageDuSujet, selection: [] };
+  b.selectionner([maitre]);
+  valeur++;
+  await laisserRelire(b.h);
+  assert.equal(pages.length, 2);
+  assert.equal(pages[1], pageDuSujet);
 });
