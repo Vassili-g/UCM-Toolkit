@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { join } from 'node:path';
 import ts from 'typescript';
-import { construireLeContenu, verifierLExport } from '../src/tokens/contenuConstruit';
+import { compteursDeLaReference, construireLeContenu, verifierLExport } from '../src/tokens/contenuConstruit';
+import { construireLesTokens } from '../src/tokens/exportTokens';
 import { cocherUneCollection, cocherUnDossier, rapprocherLeChoix } from '../src/tokens/choix';
 import { releverLesCollections } from '../src/tokens/collections';
 import { fichierDeTaille } from './aides/fichierDeTaille';
@@ -118,4 +119,51 @@ test('chaque champ de l’hôte est lu une fois et le calcul ne revient jamais �
   assert.deepEqual(CHAMPS_VARIABLE, ['id', 'key', 'name', 'variableCollectionId', 'resolvedType', 'valuesByMode', 'scopes', 'description', 'remote', 'hiddenFromPublishing', 'codeSyntax']);
   assert.deepEqual(CHAMPS_COLLECTION, ['id', 'key', 'name', 'modes', 'defaultModeId', 'variableIds', 'remote', 'hiddenFromPublishing', 'isExtension']);
   assert.deepEqual(CHAMPS_EXTENSION, ['parentVariableCollectionId', 'rootVariableCollectionId', 'variableOverrides']);
+});
+
+test('la référence de la garde se construit une fois par lecture', () => {
+  const lecture = fixture();
+  const [complet, partiel] = choixDe(lecture);
+  const avant = compteursDeLaReference.construites;
+  const un = construireLeContenu(lecture, complet, depot);
+  const deux = construireLeContenu(lecture, partiel, depot);
+  verifierLExport(lecture, complet, un.empreinte);
+  verifierLExport(lecture, partiel, deux.empreinte);
+  assert.equal(compteursDeLaReference.construites - avant, 1);
+  const autre = fixture();
+  verifierLExport(autre, complet, construireLeContenu(autre, complet, depot).empreinte);
+  assert.equal(compteursDeLaReference.construites - avant, 2);
+});
+
+test('un export altéré glissé par construire est refusé, la référence mémorisée ne le masque pas', () => {
+  // Moins de 20 variables par collection : aucune collision de nom, donc aucun point bloquant que l'altération ne cause pas.
+  const f = fichierDeTaille({ parCollection: 15 });
+  const lecture = lectureDuFichier(avecDesCles(f.fichier), f);
+  const [, complet] = choixDe(lecture);
+  verifierLExport(lecture, complet, construireLeContenu(lecture, complet, depot).empreinte);
+  const feuille = (noeud: Record<string, unknown>): Record<string, unknown> | null => {
+    if ('$value' in noeud) return noeud;
+    for (const enfant of Object.values(noeud)) {
+      if (enfant && typeof enfant === 'object') { const trouve = feuille(enfant as Record<string, unknown>); if (trouve) return trouve; }
+    }
+    return null;
+  };
+  let appels = 0;
+  const altere: typeof construireLesTokens = (l, choix) => {
+    const sortie = construireLesTokens(l, choix);
+    appels += 1;
+    if (appels !== 2) return sortie;
+    const arbre = JSON.parse(sortie.content);
+    const touchee = feuille((arbre.primitives ?? arbre) as Record<string, unknown>)!;
+    touchee.$value = 'altéré';
+    // La valeur d'un mode se lit dans l'extension, pas dans `$value`.
+    const modes = (touchee.$extensions as Record<string, Record<string, unknown>>)['com.ucm.modes'];
+    for (const mode of Object.keys(modes)) modes[mode] = 'altéré';
+    return { ...sortie, content: JSON.stringify(arbre) };
+  };
+  const empreinte = construireLeContenu(lecture, complet, depot).empreinte;
+  appels = 0;
+  const resultat = verifierLExport(lecture, complet, empreinte, altere);
+  assert.equal(resultat.ok, false);
+  assert.match(resultat.ok ? '' : resultat.refus, /^La publication du fichier de tokens est bloquée\. .*perd des données/);
 });

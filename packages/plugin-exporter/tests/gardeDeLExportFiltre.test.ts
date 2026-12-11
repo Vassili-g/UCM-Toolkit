@@ -234,3 +234,49 @@ test('une valeur altérée dans l’export filtré reste refusée avec une table
   const { ecarts } = ecartsAvecLaReference(b.filtre, tableDeReference(b.complet));
   assert.ok(ecarts.length > 0 && ecarts.every((e) => e.genre === 'valeur' && e.chemin === 'theme.dimensions.valeur-1' && e.contexte.theme === 'sombre'));
 });
+
+/** Deux axes : `taille` n'atteint que `primitives`, `bouton` n'atteint que `composants`. */
+function deuxAxes() {
+  const primitives = collection('primitives', 'Primitives', ['Clair', 'Sombre']);
+  const composants = collection('composants', 'Composants', ['Standard', 'Dense']);
+  const fichier = avecDesCles({ collections: [primitives, composants], variables: [
+    variable(primitives, 'taille', 'taille', 'FLOAT', [8, 16]),
+    variable(composants, 'bouton', 'button/size', 'FLOAT', [4, 6]),
+  ], textStyles: [] });
+  const lecture = lectureDuFichier(fichier);
+  return { lecture, depart: rapprocherLeChoix(releverLesCollections(lecture), null) };
+}
+
+test('une feuille qui n’atteint qu’un axe est comparée dans les modes de cet axe seulement', async () => {
+  const { compteursDeLaMemoire } = await import('../src/tokens/exportTokens');
+  const { lecture, depart } = deuxAxes();
+  const avant = compteursDeLaMemoire.contextesParcourus;
+  construireLesTokens(lecture, depart);
+  // Deux feuilles, chacune le contexte de base et ses deux modes : 6 contextes parcourus, non 2 feuilles × tous les contextes du fichier.
+  assert.equal(compteursDeLaMemoire.contextesParcourus - avant, 6);
+});
+
+test('le contexte cité par un constat de mode perdu reste celui du mode perdu sur deux axes', () => {
+  const primitives = collection('primitives', 'Primitives', ['Clair', 'Sombre']);
+  const composants = collection('composants', 'Composants', ['Standard', 'Dense']);
+  const fichier = avecDesCles({ collections: [primitives, composants], variables: [
+    variable(primitives, 'taille', 'taille', 'FLOAT', [8, 16]),
+    variable(composants, 'bouton', 'button/size', 'FLOAT', [alias('taille'), alias('taille')]),
+  ], textStyles: [] });
+  const l = lectureDuFichier(fichier);
+  const sortie = construireLesTokens(l, cocherUneCollection(rapprocherLeChoix(releverLesCollections(l), null), 'primitives', false));
+  const dangers = [...sortie.parties.values()].filter((p) => p.severite === 'danger');
+  assert.equal(dangers.length, 1);
+  assert.deepEqual(dangers[0].elements, ['Composants / button/size']);
+});
+
+test('la liste des contextes utiles d’un jeu d’axes se calcule une fois par lecture', async () => {
+  const { compteursDeLaMemoire } = await import('../src/tokens/exportTokens');
+  const { lecture, depart } = deuxAxes();
+  const partagee = { ...lecture };
+  const avant = compteursDeLaMemoire.listesDeContextes;
+  construireLesTokens(partagee, depart);
+  assert.equal(compteursDeLaMemoire.listesDeContextes - avant, 2);
+  construireLesTokens(partagee, cocherUneCollection(depart, 'primitives', false));
+  assert.equal(compteursDeLaMemoire.listesDeContextes - avant, 2);
+});

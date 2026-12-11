@@ -1896,10 +1896,39 @@ type CompletDeLaLecture = {
   contextes: Record<string, string>[];
   lireComplet: ReturnType<typeof lecteurDeModesPerdus>;
   variablesCompletes: Map<string, Variable>;
+  /** Les axes que le fichier complet atteint dans la réunion de ses contextes, calculés à la première feuille. */
+  reunionDesContextes?: Record<string, string>[];
+  /** Les contextes à comparer pour un jeu d'axes atteints, calculés une fois par lecture. */
+  contextesUtiles: Map<string, Record<string, string>[]>;
 };
 const completsParLecture = new WeakMap<LectureDesVariables, CompletDeLaLecture>();
 /** Compte les exports complets construits, pour que les tests prouvent qu'un second choix ne reconstruit rien. */
-export const compteursDeLaMemoire = { completsConstruits: 0 };
+export const compteursDeLaMemoire = { completsConstruits: 0, listesDeContextes: 0, contextesParcourus: 0 };
+
+/**
+ * Les contextes à comparer pour une feuille : un seul par combinaison des axes qu'elle atteint. La liste garde l'ordre de
+ * `contextes` et retient le premier contexte de chaque combinaison, donc le contexte qu'un constat cite reste le premier
+ * contexte complet qui la porte, comme avant le tri. Les axes atteints sont les clés que la feuille garde dans la réunion de
+ * tous les contextes ; la liste se garde par lecture et par jeu d'axes.
+ */
+function contextesUtilesDeLaFeuille(memoire: CompletDeLaLecture, chemin: string): Record<string, string>[] {
+  const { complet, contextes } = memoire;
+  memoire.reunionDesContextes ??= [Object.assign({}, ...contextes)];
+  const axes = Object.keys(contexteDeLaFeuille(complet, chemin, memoire.reunionDesContextes[0]));
+  const jeu = axes.join('\u0000');
+  const connue = memoire.contextesUtiles.get(jeu);
+  if (connue) return connue;
+  compteursDeLaMemoire.listesDeContextes += 1;
+  const vus = new Set<string>();
+  const utiles = contextes.filter((contexte) => {
+    const cle = cleDeContexte(contexteDeLaFeuille(complet, chemin, contexte));
+    if (vus.has(cle)) return false;
+    vus.add(cle);
+    return true;
+  });
+  memoire.contextesUtiles.set(jeu, utiles);
+  return utiles;
+}
 
 function completDeLaLecture(lecture: LectureDesVariables): CompletDeLaLecture {
   const connu = completsParLecture.get(lecture);
@@ -1918,7 +1947,8 @@ function completDeLaLecture(lecture: LectureDesVariables): CompletDeLaLecture {
     contextes: contextesDuFichierComplet(complet),
     lireComplet: lecteurDeModesPerdus(complet, indexComplet),
     variablesCompletes: indexVariables(complete.variables, new Map(complete.collections.map((collection) => [collection.id, collection]))).variableByPath,
-  };
+    contextesUtiles: new Map<string, Record<string, string>[]>(),
+  } satisfies CompletDeLaLecture;
   completsParLecture.set(lecture, construit);
   return construit;
 }
@@ -2003,7 +2033,8 @@ function modesPerdus(
 ): Map<string, PerteDeModes> {
   const pertes = new Map<string, PerteDeModes>();
   if (!choix && lecture.variablesDistantes.length === 0) return pertes;
-  const { complete, complet, indexComplet: indexCompletGarde, contextes, lireComplet, variablesCompletes } = completDeLaLecture(lecture);
+  const memoire = completDeLaLecture(lecture);
+  const { complete, complet, indexComplet: indexCompletGarde, lireComplet, variablesCompletes } = memoire;
   const reduit = JSON.parse(filtre.content);
   type Feuille = FeuilleDeLecture;
   const axesDe = axesDeDocument;
@@ -2044,11 +2075,8 @@ function modesPerdus(
     const axe = typeof nomAxe === 'string' ? axesComplets[nomAxe] : undefined;
     const axeFiltre = typeof nomAxe === 'string' ? axesFiltres[nomAxe] : undefined;
     // Deux contextes qui ne diffèrent que par des axes que la feuille n'atteint pas rendent la même comparaison.
-    const compares = new Set<string>();
-    for (const contexte of contextes) {
-      const cleDuContexte = cleDeContexte(contexteDeLaFeuille(complet, chemin, contexte));
-      if (compares.has(cleDuContexte)) continue;
-      compares.add(cleDuContexte);
+    for (const contexte of contextesUtilesDeLaFeuille(memoire, chemin)) {
+      compteursDeLaMemoire.contextesParcourus += 1;
       if (axe) {
         const mode = contexte[nomAxe];
         if (mode !== undefined && !(axeFiltre?.modes ?? [axe.default]).includes(mode)) continue;
@@ -2487,7 +2515,7 @@ function constaterLesScopesDOpacite(opacites: ReadonlySet<string>, ctx: ExportCo
  * `toutesLesLibraries` : le fichier de référence des pertes, où chaque library lue est cochée. Sans lui, seules les libraries
  * que le choix coche publient leurs variables.
  */
-function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuChoix, verifierLesPertes = false, toutesLesLibraries = false): TokensExport {
+export function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuChoix, verifierLesPertes = false, toutesLesLibraries = false): TokensExport {
   const { document } = lecture;
 
   if (lecture.variables.length === 0) {
