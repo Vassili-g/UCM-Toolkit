@@ -14,10 +14,13 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - scripts/redondance.ts : rapport des candidats de compacité et des références inutiles, sans refus sur un candidat
 - scripts/banc-tokens.cjs : banc P48 sous Node et QuickJS, fixtures et module de lecture externe facultatif
 - scripts/build-code.cjs : Worker embarqué dans l'écran du banc puis dans le sandbox, par le build du socle
+- scripts/build-ui-js.cjs : `dist/ui.js` par `construireUiAvecTravailleur` du socle : le bundle du Worker des tokens est construit d'abord, puis embarqué dans celui de l'écran (`__SOURCE_DU_WORKER_DE_TOKENS__`)
 - scripts/build-manifest.cjs : manifeste distribuable
 - tests/instantaneDeLaLecture.test.ts : égalité des contenus et des vérifications, transfert JSON, garde des champs et des ensembles
 - tests/bancTokens.test.ts : statistiques, poursuite après erreur et mesures des exports du composant
 - tests/bancDansFigma.test.ts : routage du menu, transfert et confidentialité du bilan sur un faux Figma
+- tests/calculDesTokens.test.ts : le Worker des tokens égale le calcul du sandbox (vue, contenu, changements, annonce, verdict) sur `fichierDeTaille` et `fichierDeVariables` ; génération, remplacement, file, replis du client, bundle sans `figma`
+- tests/interface/calculDesTokens.test.mjs : le vrai Worker sous Chromium, hors `test:ui` (`node --test` seul)
 - tests/mesureTokens.test.ts : déclencheurs, étapes et comptes anonymes de la trace Tokens
 - tests/redondance.test.ts : injections de pertes et de couleurs, ajouts de variante et de pièce, références inutiles
 - tests/aides/redondance.ts : empreintes des sous-arbres et des pertes, familles de chemins et estimation du gain d'une table
@@ -54,13 +57,17 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - cible.ts : ce sur quoi l'export porte ; cite variantes et layers par les mentions du kit
 - selection.ts : ce que la vue du composant cite de la sélection : jeu et variants, variante choisie
 - depot.ts : où écrire, lecture du dépôt et jugement du jumeau, collision, refus d'une variable absente (collection non exportée nommée), corps de la demande (collections exclues, premiers `com.ucm.id`) et comparaison de la lecture affichée à celle de Publier (`changementDuDepot`) ; tests/code.test.ts
-- messages.ts : les deux sens de la frontière sandbox ↔ UI
+- messages.ts : les deux sens de la frontière sandbox ↔ UI ; requêtes et réponses du Worker des tokens
 - modeDOuverture.ts : mode initial selon les nœuds sélectionnés
 - ui/ : interface du plugin
 
 ## src/ui/
 - textes.ts : catalogue des textes de la barre, de la vue du composant, du pied de publication, des informations de la configuration, de la carte de constat et des phrases provisoires des collections
 - constats.ts : données de la carte commune pour un point du moteur, un refus ou une consigne du dépôt (`ConstatDeRefus` des messages `status` et `verdict`) et un constat du relevé des collections ; aucun DOM. `carteDeConstatDeCollection` attend l'écran du relevé des collections (P23), qui ne le rend pas encore
+- calculDesTokens.ts : le client du Worker des tokens, sur celui du socle ; rend chaque réponse avec sa mesure, ou `non-calcule` et la cause du repli
+- calculDesTokensWorker.ts : le Worker, un bundle séparé que le build embarque ; sa file sert la lecture, puis la vue, puis le reste
+- calculDesTokensAtelier.ts : la lecture d'une génération et le résultat de chaque requête, par les fonctions de `tokens/`
+- calculDesTokensRemplacement.ts : la règle qui dit qu'une requête en rend une autre inutile, partagée par le client et le Worker
 - components/Barre.ts : la barre du haut, bascule de mode, Actualiser et Configuration
 - components/VueComposant.ts : trois états (vide, analyse, composant analysé), carte résumé et contrôles faits, étapes et résultat de publication dans le corps, reprise du téléchargement de secours, offres de création des règles
 - components/PiedDePublication.ts : le pied fixe, ce qui part, la destination (lien vers la configuration) et l'unique bouton d'action, avec ses états (dont « sans sceau valide » et « déclaration illisible ») et, quand le choix ou le dépôt n'est pas lu, un bouton secondaire de téléchargement

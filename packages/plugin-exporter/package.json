@@ -7,7 +7,7 @@
     "sonde:s2": "esbuild sondes/S2-prechauffage.js --bundle --outfile=dist/S2-prechauffage.js --platform=browser --target=chrome80",
     "typecheck": "tsc --noEmit",
     "build:code": "node scripts/build-code.cjs",
-    "build:ui:js": "esbuild src/ui/index.ts --bundle --outfile=dist/ui.js --format=iife --platform=browser --target=chrome80 --minify",
+    "build:ui:js": "node scripts/build-ui-js.cjs",
     "build:ui": "npm run build:ui:js && node scripts/build-ui.cjs",
     "build:manifest": "node scripts/build-manifest.cjs",
     "galerie": "npm run build:ui && node galerie/build-galerie.cjs",

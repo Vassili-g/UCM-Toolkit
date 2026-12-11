@@ -10,6 +10,7 @@
  */
 import type { TravailDesNoms } from '../../messages/calculDesNoms';
 import type { EtapeDesNoms } from '../../messages/nomenclature';
+import { ouvrirLaFileDuTravailleur } from 'ucm-plugin-socle/src/fileDeTravailleur';
 import { creerAtelier } from '../../nomenclature/atelier';
 
 /** Le message que l'écran passe au Worker. */
@@ -49,37 +50,20 @@ export interface OptionsDuServiceDesCalculs {
  */
 export function servirLesCalculs(portee: Portee, options: OptionsDuServiceDesCalculs = {}): void {
   const atelier = creerAtelier();
-  const differer = options.differer ?? ((rappel) => rappel());
-  const file: { readonly requete: RequeteDuTravailleur; readonly recuA: number }[] = [];
-  let prevu = false;
-
-  function servirLeSuivant(): void {
-    prevu = false;
-    const rang = file.findIndex(({ requete }) => requete.travail.sorte === 'controler');
-    const [suivant] = file.splice(rang >= 0 ? rang : 0, 1);
-    if (!suivant) return;
-    const { demande, generation, revision, travail } = suivant.requete;
-    try {
-      const calculDebutA = Date.now();
-      const resultat = atelier.executer(travail, generation, (etape) => portee.postMessage({ type: 'etape', demande, generation, revision, etape }));
-      portee.postMessage({ type: 'resultat', demande, generation, revision, resultat, recuA: suivant.recuA, calculDebutA, calculFinA: Date.now() });
-    } catch {
-      portee.postMessage({ type: 'echec', demande, generation, revision });
-    }
-    if (file.length > 0) prevoir();
-  }
-
-  function prevoir(): void {
-    if (prevu) return;
-    prevu = true;
-    differer(servirLeSuivant);
-  }
-
-  portee.onmessage = ({ data }) => {
-    if (!data || data.type !== 'travailler') return;
-    file.push({ requete: data, recuA: Date.now() });
-    prevoir();
-  };
+  ouvrirLaFileDuTravailleur<RequeteDuTravailleur>(portee, {
+    accepte: (message) => message?.type === 'travailler',
+    choisir: (file) => Math.max(0, file.findIndex((requete) => requete.travail.sorte === 'controler')),
+    differer: options.differer,
+    servir({ demande, generation, revision, travail }, recuA) {
+      try {
+        const calculDebutA = Date.now();
+        const resultat = atelier.executer(travail, generation, (etape) => portee.postMessage({ type: 'etape', demande, generation, revision, etape }));
+        portee.postMessage({ type: 'resultat', demande, generation, revision, resultat, recuA, calculDebutA, calculFinA: Date.now() });
+      } catch {
+        portee.postMessage({ type: 'echec', demande, generation, revision });
+      }
+    },
+  });
   portee.postMessage({ type: 'demarre' });
 }
 
