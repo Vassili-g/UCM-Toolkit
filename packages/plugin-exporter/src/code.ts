@@ -1151,10 +1151,12 @@ async function analyserComposant(
   // La signature se lit avant l'analyse : une retouche faite pendant l'analyse la rend différente à la relecture suivante.
   let lue: DessinLu | undefined;
   await analyser('Analyse du composant…', 'Contrat généré', 'component', operation, async (annoncer, options) => {
+    etape('signature');
     const maitres = await maitresLocauxDe(sujet.composant).catch(() => []);
     lue = await signatureDuSujet(sujet.composant, maitres);
     dessinAffiche = lue;
     retenirLaSelection();
+    etape('sujet');
     await afficherLeSujet(sujet.composant);
     verifierAnnulation();
     const refus = refusDePieceSeule(sujet.composant.name);

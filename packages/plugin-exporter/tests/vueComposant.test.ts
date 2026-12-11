@@ -416,3 +416,13 @@ test('P48 3.1 le refus provisoire du dessin garde le composant nommé', () => {
   assert.ok(comme(vue(t).querySelector('.alerte')).textContent.includes(TEXTES.publication.composantModifie));
   assert.ok(comme(vue(t).querySelector('.cible-nom')).textContent.includes('Card'));
 });
+
+test('un sujet annoncé hors de toute analyse s’affiche dans la carte, jamais en pastille', () => {
+  const t = ouvrir();
+  t.recevoir({ ...jeuEnAnalyse });
+  const resultat = comme(vue(t).querySelector('.resultat-composant'));
+  assert.equal(resultat.hidden, false);
+  assert.equal(comme(resultat.querySelector('.carte-composant h2')).textContent, 'Card');
+  assert.equal(visible(t, '.cible-nom'), false);
+  assert.equal(visible(t, '.cible-detail'), false);
+});

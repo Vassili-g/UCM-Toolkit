@@ -655,7 +655,7 @@ test('une analyse de composant envoie son avancement, puis sa trace au pied de p
   const rangDeLaMesure = h.messages.findIndex(({ type }) => type === 'mesure');
   assert.ok(rangDuVerdict >= 0 && rangDeLaMesure > rangDuVerdict, 'la trace suit le verdict');
   const envoyee = h.messages[rangDeLaMesure] as Extract<PluginMessage, { type: 'mesure' }>;
-  assert.deepEqual(envoyee.trace.etapes.map(({ nom }) => nom), ['regles', 'structure', 'depot']);
+  assert.deepEqual(envoyee.trace.etapes.map(({ nom }) => nom), ['signature', 'sujet', 'regles', 'structure', 'depot']);
   assert.deepEqual(h.traces.map((trace) => JSON.parse(trace)), [envoyee.trace]);
 });
 
