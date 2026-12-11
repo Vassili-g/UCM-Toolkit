@@ -115,6 +115,7 @@ export type UiRequest =
   | { type: 'actualiser' }
   /** Le choix entier après chaque case changée (1.5) ; ignoré tant que le choix est « non lu ». */
   | { type: 'choix'; choix: SelectionDeTokens }
+  | { type: 'calcul-tokens-repli'; requete: CalculDeTokensEnRepli }
   | { type: 'analyser-composant'; operation: number; composantId?: string }
   | { type: 'publier'; genre: 'component'; operation: number; composantId?: string }
   /**
@@ -274,12 +275,16 @@ export type PluginMessage =
   | { type: 'mesure'; trace: TraceDeMesure }
 
   | { type: 'collections'; releve: ReleveDesCollections }
+  /** Une copie sérialisée par génération ; le Worker relève les collections et rapproche le choix résolu. */
+  | ({ type: 'lecture-tokens' } & LectureDuModeTokens)
+  | { type: 'contrats-tokens'; generation: number; contrats?: ContratsCitantLesTokens }
+  | { type: 'reponse-tokens-repli'; reponse: ReponseDuCalculDeTokens }
   /** Le choix affiché, après `collections`. `nonLu` : cases en lecture seule, Publier grisé jusqu'à un Actualiser réussi. */
   | { type: 'choix'; etat: EtatDuChoix; source: SourceDuChoix; nonLu: boolean; publication?: SelectionDeTokens | null }
-  /** Ce que le choix affiché change sur les cartes (libraries, conflits, cibles illisibles) ; le sandbox le renvoie à chaque choix. */
+  /** Ce que le choix affiché change sur les cartes (libraries, conflits, cibles illisibles). */
   | { type: 'vue-du-choix'; vue: VueDuChoix }
   /**
-   * Le contenu que le choix affiché produit : à l'ouverture du mode Tokens, à Actualiser, et 400 ms après la dernière case changée (5.7).
+   * Le contenu que le choix affiché produit : à l'ouverture du mode Tokens, à Actualiser et après chaque case changée (5.7).
    * Il porte son empreinte, que le pied renvoie à Publier, et le verdict de 5.1 rejoué sans réseau (`null` sans dépôt lu, `depot` dit
    * pourquoi). `erreur` : le choix ne se construit pas, sans contenu.
    */
@@ -361,7 +366,7 @@ export type PluginMessage =
     } & Provenance);
 
 /**
- * Le Worker des tokens (P48, 2.2) : ce que l'écran lui demande et ce qu'il rend. Ces messages ne traversent pas la frontière sandbox ↔ UI.
+ * Le Worker des tokens (P48, 2.2) : ce que l'écran lui demande et ce qu'il rend. Le repli passe la requête sans instantané au sandbox.
  * Chaque requête porte son numéro de demande et la génération de la lecture qu'elle vise ; la réponse reprend les deux. Une réponse dont la
  * génération n'est plus celle de la dernière lecture envoyée est ignorée par le client (`ui/calculDesTokens.ts`).
  */
@@ -369,7 +374,7 @@ type IdentiteDeCalcul = { demande: number; generation: number };
 
 export type RequeteDeTokens =
   /** La lecture des variables (l'instantané sérialisé), le dépôt lu, le dernier envoi et les contrats : le Worker garde cette seule lecture, celle de `generation`. */
-  | ({ type: 'lecture'; instantane: LecturePourTransfert; depot: DepotDuCalcul; envoi: EnvoiRange | null; contrats?: ContratsCitantLesTokens } & IdentiteDeCalcul)
+  | ({ type: 'lecture'; instantane: LecturePourTransfert; depot: DepotDuCalcul; envoi: EnvoiRange | null; contrats?: ContratsCitantLesTokens; choix?: SelectionDeTokens | null } & IdentiteDeCalcul)
   /** La fin de la recherche des contrats : les changements du dernier contenu se redessinent sans le reconstruire. */
   | ({ type: 'contrats'; contrats?: ContratsCitantLesTokens } & IdentiteDeCalcul)
   | ({ type: 'vue'; choix: EtatDuChoix } & IdentiteDeCalcul)
@@ -379,7 +384,7 @@ export type RequeteDeTokens =
 
 /** Ce que le Worker calcule pour une requête, sans son identité ni ses heures. `perimee` : la génération de la requête n'est pas celle de la lecture gardée. */
 export type ResultatDeCalculDeTokens =
-  | { type: 'lue' }
+  | { type: 'lue'; releve: ReleveDesCollections; etat: EtatDuChoix }
   | { type: 'vue'; vue: VueDuChoix }
   /** Le contenu construit, les changements contre sa base (`null` sans contenu) et le format que le fichier annonce (`null` sans contenu ou sans format courant). */
   | { type: 'contenu'; construit: ContenuConstruit; changements: ChangementsDuContenu | null; annonce: string | null }
@@ -387,6 +392,17 @@ export type ResultatDeCalculDeTokens =
   | { type: 'verifie'; verdict: ExportVerifie }
   | { type: 'perimee' }
   | { type: 'echec' };
+
+export type LectureDuModeTokens = Omit<Extract<RequeteDeTokens, { type: 'lecture' }>, 'type' | 'demande' | 'choix'> & {
+  choix: SelectionDeTokens | null;
+  source: SourceDuChoix;
+  nonLu: boolean;
+  publication: SelectionDeTokens | null;
+};
+
+/** Le sandbox possède déjà la copie de cette génération ; le repli ne la retransmet pas. */
+export type CalculDeTokensEnRepli = Exclude<RequeteDeTokens, { type: 'lecture' }> | ({ type: 'lecture' } & IdentiteDeCalcul);
+export type ReponseDuCalculDeTokens = ResultatDeCalculDeTokens & IdentiteDeCalcul;
 
 /** Les heures du Worker, en millisecondes d'horloge : réception de la requête, début et fin du calcul. */
 type HorlogeDuTravailleur = { recuA: number; calculDebutA: number; calculFinA: number };

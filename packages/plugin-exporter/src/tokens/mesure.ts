@@ -1,6 +1,17 @@
 /** Trace du mode Tokens, indépendante de la mesure globale d'une analyse de composant. */
 import type { LectureDesVariables } from './exportTokens';
 import { maintenant } from '../banc/mesures';
+import type { MesureDuCalculDeTokens, RequeteDeTokens } from '../messages';
+
+/** Les durées de transport et de calcul, sans donnée du document. La première requête porte l'attente du démarrage. */
+export function mesureDuWorker(requete: RequeteDeTokens['type'], generation: number, mesure: MesureDuCalculDeTokens) {
+  return { voie: 'worker', requete, generation, etapes: {
+    demarrage: mesure.demarrage ? Math.max(0, mesure.travailleurRecuA - mesure.recuA) : 0,
+    attente: Math.max(0, mesure.calculDebutA - (mesure.demarrage ? mesure.travailleurRecuA : mesure.recuA)),
+    calcul: Math.max(0, mesure.calculFinA - mesure.calculDebutA),
+    retour: Math.max(0, Date.now() - mesure.calculFinA),
+  } };
+}
 
 export type Declencheur = 'ouverture' | 'case' | 'actualiser' | 'publier' | 'telecharger';
 type Etape = 'lireLesVariables' | 'instantane' | 'vueDuChoix' | 'construireLeContenu' | 'verifierLExport';
@@ -17,7 +28,7 @@ export function ouvrirMesureTokens(declencheur: Declencheur) {
     try { return await calcul(); } finally { etapes[etape] += maintenant() - debut; }
   }
   return { mesurer, attendre, fermer(lecture: LectureDesVariables | null): void {
-    console.log('[ucm:mesure-tokens]', JSON.stringify({ declencheur, etapes,
+    console.log('[ucm:mesure-tokens]', JSON.stringify({ voie: 'sandbox', declencheur, etapes,
       variables: lecture ? lecture.variables.length + lecture.variablesDistantes.length : 0,
       collections: lecture ? lecture.collections.length + lecture.collectionsDistantes.length : 0,
       modes: lecture ? [...lecture.collections, ...lecture.collectionsDistantes].reduce((n, c) => n + c.modes.length, 0) : 0,

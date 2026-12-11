@@ -11,6 +11,8 @@ import ts from 'typescript';
 
 import { comme, ElementDeTest, poserLeDom } from '../../../plugin-socle/tests/aides/domDeTest';
 import { detailDeCible, etatDeCible } from '../../src/cible';
+import { creerCircuitDesTokens } from '../../src/ui/calculDesTokensEcran';
+import type { OptionsDuCalculateurDeTokens } from '../../src/ui/calculDesTokens';
 
 /** Le double du socle n'a pas `after`, que la vue du composant emploie pour poser sa liste de variantes. */
 Object.assign(ElementDeTest.prototype, {
@@ -33,7 +35,7 @@ const exiger = createRequire(join(__dirname, '../../src/ui/index.ts'));
 export type Message = Record<string, unknown> & { type: string };
 
 /** Monte l'interface, répond `mode` à `ui-ready` et rend ce que le test pilote. */
-export function monter(modeInitial: 'tokens' | 'composant' = 'tokens') {
+export function monter(modeInitial: 'tokens' | 'composant' = 'tokens', calculateur?: Omit<OptionsDuCalculateurDeTokens, 'rendre'>) {
   poserLeDom();
   const app = new ElementDeTest('DIV');
   const envois: Message[] = [];
@@ -47,6 +49,9 @@ export function monter(modeInitial: 'tokens' | 'composant' = 'tokens') {
     URL,
     Blob,
     require: (nom: string) => {
+      if (nom === './calculDesTokensEcran') return {
+        creerCircuitDesTokens: (options: Parameters<typeof creerCircuitDesTokens>[0]) => creerCircuitDesTokens({ ...options, calculateur }),
+      };
       if (nom === './pont') {
         return { versSandbox: (message: Message) => {
           envois.push(JSON.parse(JSON.stringify(message)));

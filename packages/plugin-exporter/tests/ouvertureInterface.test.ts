@@ -32,6 +32,7 @@ for (const immediat of [false, true]) {
     let actualisationVisible = false;
     const envois: unknown[] = [];
     const modules: Record<string, unknown> = {
+      './calculDesTokensEcran': { creerCircuitDesTokens: () => ({ recevoir: () => false, changer() {}, invalider() {} }) },
       './components/Barre': { createBarre: (options: { onActualiser: () => void }) => {
         actualiser = options.onActualiser;
         return { element: element(), mettreAJour(etat: { actualiser: boolean }) { actualisationVisible = etat.actualiser; } };

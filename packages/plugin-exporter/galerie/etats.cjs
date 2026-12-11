@@ -32,6 +32,7 @@ const {
 const { etatDeCible, detailDeCible } = chargerSandbox('cible');
 const { annonceDuFormat } = chargerSandbox('tokens/exportTokens');
 const { releverLesCollections } = chargerSandbox('tokens/collections');
+const { serialiserLInstantane } = chargerSandbox('tokens/instantane');
 const { rapprocherLeChoix, rangerLeChoix, cocherUneCollection, cocherUnDossier, cocherUneLibrary } = chargerSandbox('tokens/choix');
 const { verdictDePrevol } = chargerSandbox('prevol');
 
@@ -973,7 +974,7 @@ const ETATS = [
     id: 'export-tokens-reussi',
     titre: 'Export des tokens publié',
     quand:
-      'Le mode Tokens ignore la sélection : le sandbox construit le contenu du choix affiché, et Publier le rejoue sur une lecture neuve de Figma. Après la publication, le sandbox renvoie les réglages avant le statut de succès.',
+      'Le mode Tokens ignore la sélection : le Worker construit le contenu du choix affiché, et Publier le rejoue dans le sandbox sur une lecture neuve de Figma. Après la publication, le sandbox renvoie les réglages avant le statut de succès.',
     regarder:
       "Une publication de portée FICHIER menée à son terme SANS sélection : la vue du composant reste sur son état vide, et le libellé de publication a nommé les tokens. Le lien de la pull request reste sous le statut : les réglages rechargés gardent la même destination.",
     existe: true,
@@ -1709,6 +1710,12 @@ const ecransDesCollections = [
   ['tokens-library-cochee', 'Library cochée', libraryCochee, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({})]],
   ['tokens-library-conflit-prefixe', 'Library et collection au même préfixe', choixEnConflit, {}, COLLECTIONS_EN_CONFLIT, [VUE_EN_CONFLIT]],
   ['tokens-contenu-construit', 'Contenu construit, empreinte gardée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT]],
+  ['tokens-lecture-worker', 'Lecture transmise au Worker et contrats reçus', choixInitialDesCollections, {}, COLLECTIONS_PRESENTES, [
+    { message: { type: 'lecture-tokens', generation: 1, instantane: serialiserLInstantane(lectureDeGalerie(true)), depot: { etat: 'local' }, envoi: null,
+      choix: null, source: 'defaut', nonLu: false, publication: null } },
+    { message: { type: 'reponse-tokens-repli', reponse: { type: 'lue', demande: 1, generation: 1, releve: COLLECTIONS_PRESENTES, etat: choixInitialDesCollections } } },
+    { message: { type: 'contrats-tokens', generation: 1, contrats: { etat: 'lu', parToken: {} } } },
+  ]],
   ['tokens-changements-demande', 'Bande des changements, repliée, contre la demande ouverte', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES })]],
   ['tokens-changements-contrats-cites', 'Tokens retiré et renommé cités par un contrat, survolez les icônes À vérifier', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: [retireeDeGalerie('theme.espace.ancien', '12'), renommeeDeGalerie('theme.bordure.defaut', 'theme.bordure.base')], contrats: { etat: 'lu', parToken: { 'theme.espace.ancien': ['composants/Cadran.contract.json'], 'theme.bordure.defaut': ['composants/Cadran.contract.json'] } } }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
   ['tokens-changements-contrats-plafond', 'Recherche arrêtée au-delà de 200 contrats', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES, contrats: { etat: 'arretee', cause: 'plafond' } }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],

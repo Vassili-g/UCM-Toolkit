@@ -16,6 +16,7 @@ import { createPiedDePublication, type DestinationDuPied, type EtatDuPied } from
 import { TEXTES } from './textes';
 import { createResizeGrip } from 'ucm-plugin-socle/src/ui/ResizeGrip';
 import { versSandbox } from './pont';
+import { creerCircuitDesTokens } from './calculDesTokensEcran';
 
 /**
  * `index.html` déclare ce conteneur, et ce bundle n'est chargé dans aucun autre
@@ -44,7 +45,8 @@ const tokens = createCarteTokens({
     // Les changements affichés restent jusqu'au message du nouveau choix : la bande effacée ferait remonter les cartes sous le clic suivant.
     // Le contenu affiché n'est plus celui du choix : le pied attend l'empreinte du nouveau.
     contenuDesTokens = null;
-    versSandbox({ type: 'choix', choix });
+    if (circuitDesTokensActif) circuitDesTokens.changer(choix);
+    else versSandbox({ type: 'choix', choix });
     rafraichirLaBarre();
   },
   onActualiser: () => versSandbox({ type: 'actualiser' }),
@@ -110,6 +112,13 @@ const modeDeLaCarte = (carte: VueDeCommande): Mode => (carte === tokens ? 'token
 let choixNonLu = false;
 /** Le contenu que le choix affiché produit (5.7) : le pied en renvoie l'empreinte à Publier (5.8). `null` avant la première construction. */
 let contenuDesTokens: Extract<PluginMessage, { type: 'contenu-construit' }> | null = null;
+let verificationDesTokens = false;
+let circuitDesTokensActif = false;
+const circuitDesTokens = creerCircuitDesTokens({ rendre: recevoirMessage, versSandbox, attendre(enCours) {
+  verificationDesTokens = enCours;
+  if (enCours) contenuDesTokens = null;
+  rafraichirLaBarre();
+} });
 /** Le nom du composant sélectionné, `null` sans composant exportable. */
 let nomDuComposant: string | null = null;
 /** Le dernier dépôt visé reçu ; son `repli` dit pourquoi l'export sera téléchargé. */
@@ -171,6 +180,7 @@ function etatDuPied(): EtatDuPied | null {
  * le choix ou le dépôt n'est pas lu (le téléchargement reste offert), quand le contenu est identique à la dernière publication.
  */
 function etatDuPiedDesTokens(ici: { quoi: string; destination: DestinationDuPied; alerte?: string }): EtatDuPied {
+  if (verificationDesTokens) return { sorte: 'desactive', ...ici, quoi: TEXTES.publication.verificationEnCours, raison: null };
   // Un point bloquant refuse aussi le téléchargement : le pied n'offre pas le bouton secondaire.
   if (!occupee && tokens.pointsBloquants() > 0) return { sorte: 'desactive', ...ici, quoi: TEXTES.publication.pointsACorriger(tokens.pointsBloquants()), raison: null };
   if (choixNonLu) return { sorte: 'desactive', ...ici, raison: 'choix-non-lu', telecharger: true };
@@ -187,6 +197,7 @@ function etatDuPiedDesTokens(ici: { quoi: string; destination: DestinationDuPied
 
 const barre = createBarre({
   onMode: (mode) => {
+    if (mode === 'composant') quitterLesTokens();
     modeCourant = mode;
     versSandbox({ type: 'mode', mode });
     rafraichirLaBarre();
@@ -321,9 +332,24 @@ const connexion: { dernier: Extract<PluginMessage, { type: 'connection' }> | nul
 
 let interfaceMontee = false;
 
+function quitterLesTokens() {
+  circuitDesTokens.invalider();
+  circuitDesTokensActif = false;
+  verificationDesTokens = false;
+}
+
 onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   const message = event.data.pluginMessage;
   if (!message) return;
+  recevoirMessage(message);
+};
+
+function recevoirMessage(message: PluginMessage): void {
+  if (message.type === 'lecture-tokens') {
+    circuitDesTokensActif = true;
+    oublier('tokens');
+  }
+  if (circuitDesTokens.recevoir(message)) return;
 
   if (message.type === 'collections') {
     oublier('tokens');
@@ -338,6 +364,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
 
   if (message.type === 'vue-du-choix') tokens.recevoirVue(message.vue);
   if (message.type === 'contenu-construit') {
+    verificationDesTokens = false;
     contenuDesTokens = message;
     tokens.recevoirAvertissements(message.warnings);
     tokens.recevoirBloquants(message.bloquants);
@@ -345,6 +372,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   if (message.type === 'changements') tokens.recevoirChangements(message.changements);
 
   if (message.type === 'mode') {
+    if (message.mode === 'composant') quitterLesTokens();
     modeCourant = message.mode;
     if (!interfaceMontee) {
       app.append(barre.element, travail, configPage, pied.element, createResizeGrip(versSandbox));
@@ -357,6 +385,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     const { destination } = message.settings;
     // Un résultat décrit sa destination : il ne survit qu'à des réglages qui la gardent.
     if (destinationCourante !== null && destination !== destinationCourante) {
+      quitterLesTokens();
       composant.changerDeSujet();
       tokens.changerDeSujet();
       configurationPage.effacerLeFormat();
@@ -479,7 +508,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   }
 
   rafraichirLaBarre();
-};
+}
 
 /** Le téléchargement initial et sa reprise utilisent le même contenu reçu du sandbox. */
 function telecharger(filename: string, content: string) {

@@ -189,9 +189,11 @@ et les sondes sont dans
 
 ## Mesurer le mode Tokens
 
-La console du plugin écrit `[ucm:mesure-tokens]` à chaque construction du contenu
-et à chaque vérification de publication ou de téléchargement. La trace porte le
-déclencheur, les durées des étapes et les nombres de variables, collections et modes.
+La console du plugin écrit `[ucm:mesure-tokens]` par réponse du Worker, avec la voie
+`worker`, la requête, la génération et les durées de démarrage, d'attente, de calcul
+et de retour. La voie `sandbox` porte le déclencheur, les durées des étapes et les
+nombres de variables, collections et modes lors de la lecture, du repli et de la
+vérification de publication ou de téléchargement.
 
 Après un build, le menu « Banc de vitesse (P48) » ouvre un écran de mesure séparé.
 Attendez le JSON, puis cliquez sur « Copier » ou sur `banc-p48.json`.

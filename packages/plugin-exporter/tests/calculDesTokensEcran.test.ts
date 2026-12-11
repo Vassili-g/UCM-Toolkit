@@ -1,0 +1,185 @@
+/** Le circuit réel de l'écran, branché sur la file du Worker dans le processus. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { servirLesCalculsDeTokens } from '../src/ui/calculDesTokensWorker';
+import { creerAtelierDeTokens } from '../src/ui/calculDesTokensAtelier';
+import type { TravailleurDeTokens } from '../src/ui/calculDesTokens';
+import type { PluginMessage, UiRequest, RequeteDeTokens } from '../src/messages';
+import { fichierDeTaille } from './aides/fichierDeTaille';
+import { collection, fichierDeVariables, variable } from './fichierDeVariables';
+import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
+import { instantaneDeLaLecture, serialiserLInstantane } from '../src/tokens/instantane';
+import { releverLesCollections } from '../src/tokens/collections';
+import { rapprocherLeChoix, rangerLeChoix } from '../src/tokens/choix';
+import { construireLeContenu, verifierLExport } from '../src/tokens/contenuConstruit';
+import { changementsDuContenu } from '../src/tokens/baseDesChangements';
+import { aplatirLeContenu } from '../src/tokens/rangement';
+import { vueDuChoix } from '../src/tokens/vueDuChoix';
+import { annonceDuFormat } from '../src/tokens/exportTokens';
+import { tiree } from './aides/equivalenceDeLExport';
+import { mulberry32 } from '../../kit/tests/stress/commun/prng';
+import { monter } from './aides/interfaceMontee';
+import { comme } from '../../plugin-socle/tests/aides/domDeTest';
+
+const json = <T>(valeur: T): T => JSON.parse(JSON.stringify(valeur));
+
+function lectureInventee(grande = false) {
+  const f = grande ? fichierDeTaille() : { fichier: fichierDeVariables() };
+  avecDesCles(f.fichier);
+  return instantaneDeLaLecture(lectureDuFichier(f.fichier, 'collectionsDistantes' in f ? f : {}));
+}
+
+function messageDeLecture(lecture = lectureInventee(), generation = 1): Extract<PluginMessage, { type: 'lecture-tokens' }> {
+  return { type: 'lecture-tokens', generation, instantane: serialiserLInstantane(lecture), depot: { etat: 'local' }, envoi: null,
+    choix: null, source: 'defaut', nonLu: false, publication: null };
+}
+
+function workerDansLeProcessus() {
+  const rappels: (() => void)[] = [];
+  const requetes: RequeteDeTokens[] = [];
+  const reponses: string[] = [];
+  const travailleur: TravailleurDeTokens = {
+    postMessage: (requete) => { requetes.push(json(requete)); portee.onmessage!({ data: json(requete) }); },
+    terminate() {}, onmessage: null, onerror: null, onmessageerror: null,
+  };
+  const portee = { onmessage: null as null | ((e: { data: RequeteDeTokens }) => void),
+    postMessage: (reponse: Parameters<NonNullable<TravailleurDeTokens['onmessage']>>[0]['data']) => {
+      reponses.push(reponse.type);
+      travailleur.onmessage?.({ data: json(reponse) });
+    } };
+  servirLesCalculsDeTokens(portee, { differer: (rappel) => { rappels.push(rappel); } });
+  return { travailleur, requetes, reponses, avancer() { rappels.shift()?.(); }, vider() { while (rappels.length) rappels.shift()!(); } };
+}
+
+async function ecran(absent = false) {
+  const { creerCircuitDesTokens } = await import('../src/ui/calculDesTokensEcran');
+  const worker = workerDansLeProcessus();
+  const messages: PluginMessage[] = [];
+  const envois: UiRequest[] = [];
+  const attentes: boolean[] = [];
+  const traces: unknown[] = [];
+  const circuit = creerCircuitDesTokens({ rendre: (m) => { messages.push(json(m)); }, versSandbox: (m) => { envois.push(json(m)); },
+    attendre: (enCours) => { attentes.push(enCours); }, tracer: (trace) => { traces.push(trace); },
+    calculateur: { fabriquer: () => absent ? null : worker.travailleur, planifier: () => () => {} } });
+  return { circuit, worker, messages, envois, attentes, traces };
+}
+
+for (const grande of [false, true]) {
+  test(`P48 2.3 écran : parité lecture et trois choix tirés sur ${grande ? 'fichierDeTaille' : 'fichierDeVariables'}`, async () => {
+    const b = await ecran();
+    const lecture = lectureInventee(grande);
+    const message = messageDeLecture(lecture);
+    b.circuit.recevoir(message);
+    b.worker.vider();
+    const releve = releverLesCollections(lecture);
+    const depart = rapprocherLeChoix(releve, null);
+    assert.deepEqual(b.messages.find((m) => m.type === 'collections'), { type: 'collections', releve });
+    assert.deepEqual(b.messages.find((m) => m.type === 'choix'), { type: 'choix', etat: depart, source: 'defaut', nonLu: false, publication: null });
+    const hasard = mulberry32(20261211);
+    for (const choix of [depart, ...Array.from({ length: 3 }, () => tiree({ releve, depart }, hasard))]) {
+      if (choix !== depart) { b.circuit.changer(rangerLeChoix(choix)); b.worker.vider(); }
+      // Une case rangée est rapprochée par la même fonction que le circuit précédent.
+      const etat = choix === depart ? depart : rapprocherLeChoix(releve, rangerLeChoix(choix));
+      const requete = b.worker.requetes.filter((r) => r.type === 'vue').at(-1);
+      assert.deepEqual(requete?.choix, etat);
+      const construit = construireLeContenu(lecture, etat, message.depot);
+      const aplati = construit.contenu === null ? null : aplatirLeContenu(construit.contenu);
+      const changements = aplati === null ? null : changementsDuContenu(aplati, message.depot, construit.verdict?.jumeau ?? null, null);
+      assert.deepEqual(b.messages.filter((m) => m.type === 'vue-du-choix').at(-1), { type: 'vue-du-choix', vue: vueDuChoix(lecture, etat) });
+      assert.deepEqual(b.messages.filter((m) => m.type === 'contenu-construit').at(-1), { type: 'contenu-construit', ...construit });
+      assert.deepEqual(b.messages.filter((m) => m.type === 'changements').at(-1), { type: 'changements', changements });
+      if (construit.contenu !== null) assert.deepEqual(b.messages.filter((m) => m.type === 'format-tokens').at(-1), { type: 'format-tokens', texte: annonceDuFormat(construit.contenu) });
+      const verifie = creerAtelierDeTokensAvecLecture(message).servir({ type: 'verifier', demande: 50, generation: 1, choix: etat, empreinte: construit.empreinte });
+      assert.equal(verifie.type, 'verifie');
+      if (verifie.type === 'verifie') assert.deepEqual(verifierLExport(lecture, etat, construit.empreinte), verifie.verdict);
+    }
+    assert.equal(b.worker.requetes.filter((r) => r.type === 'lecture').length, 1);
+    assert.equal(b.envois.filter((r) => r.type === 'choix').length, 3);
+    assert.equal(b.traces.length, b.worker.reponses.length - 1);
+  });
+}
+
+function creerAtelierDeTokensAvecLecture(message: ReturnType<typeof messageDeLecture>) {
+  const atelier = creerAtelierDeTokens();
+  atelier.servir({ ...message, type: 'lecture', demande: 1 });
+  return atelier;
+}
+
+test('P48 2.3 écran : trois cases rapprochées ne construisent que le dernier contenu', async () => {
+  const b = await ecran();
+  b.circuit.recevoir(messageDeLecture()); b.worker.vider();
+  const releve = releverLesCollections(lectureInventee());
+  const depart = rapprocherLeChoix(releve, null);
+  const hasard = mulberry32(9);
+  const avant = b.worker.reponses.filter((r) => r === 'contenu').length;
+  for (let i = 0; i < 3; i++) b.circuit.changer(rangerLeChoix(tiree({ releve, depart }, hasard)));
+  assert.equal(b.worker.reponses.filter((r) => r === 'contenu').length, avant);
+  b.worker.vider();
+  assert.equal(b.worker.reponses.filter((r) => r === 'contenu').length, avant + 1);
+  const dernier = b.envois.filter((r) => r.type === 'choix').at(-1)!;
+  const attendu = construireLeContenu(lectureInventee(), rapprocherLeChoix(releve, dernier.choix), { etat: 'local' });
+  assert.deepEqual(b.messages.filter((m) => m.type === 'contenu-construit').at(-1), { type: 'contenu-construit', ...attendu });
+});
+
+test('P48 2.3 écran : Actualiser pendant le calcul ignore toute réponse de la génération précédente', async () => {
+  const b = await ecran();
+  b.circuit.recevoir(messageDeLecture()); b.worker.vider();
+  b.circuit.changer(rangerLeChoix(rapprocherLeChoix(releverLesCollections(lectureInventee()), null)));
+  b.circuit.recevoir(messageDeLecture(lectureInventee(), 2));
+  b.messages.length = 0;
+  b.worker.vider();
+  assert.equal(b.messages.filter((m) => m.type === 'contenu-construit').length, 1);
+  assert.equal(b.worker.requetes.filter((r) => r.type === 'contenu' && r.generation === 2).length, 1);
+});
+
+test('P48 2.3 écran : Worker absent, le sandbox reçoit les requêtes sans instantané et le contenu revient', async () => {
+  const b = await ecran(true);
+  const lecture = messageDeLecture();
+  const atelier = creerAtelierDeTokensAvecLecture(lecture);
+  b.circuit.recevoir(lecture);
+  for (let rang = 0; rang < b.envois.length; rang++) {
+    const envoi = b.envois[rang];
+    if (envoi.type !== 'calcul-tokens-repli') continue;
+    assert.equal('instantane' in envoi.requete, false);
+    const resultat = envoi.requete.type === 'lecture' ? atelier.servir({ ...lecture, ...envoi.requete }) : atelier.servir(envoi.requete);
+    b.circuit.recevoir({ type: 'reponse-tokens-repli', reponse: { ...resultat, demande: envoi.requete.demande, generation: 1 } });
+  }
+  assert.equal(b.messages.filter((m) => m.type === 'contenu-construit').length, 1);
+  assert.deepEqual(b.attentes, [true, false]);
+  const attendu = construireLeContenu(lectureInventee(), rapprocherLeChoix(releverLesCollections(lectureInventee()), null), { etat: 'local' });
+  assert.deepEqual(b.messages.filter((m) => m.type === 'contenu-construit').at(-1), { type: 'contenu-construit', ...attendu });
+});
+
+for (const nonLu of [false, true]) test(`P48 2.3 pied : vérification en cours avant contenu, puis ${nonLu ? 'Télécharger' : 'Publier'} renvoie son empreinte`, async () => {
+  const worker = workerDansLeProcessus();
+  const t = monter('tokens', { fabriquer: () => worker.travailleur, planifier: () => () => {} });
+  const collections = [collection('a', 'Tailles', ['Base']), collection('b', 'Espacements', ['Base'])];
+  const fichier = avecDesCles({ collections, variables: collections.map((c, i) => variable(c, `v-${i}`, 'grand', 'FLOAT', [8])), textStyles: [] });
+  const lecture = instantaneDeLaLecture(lectureDuFichier(fichier));
+  const message = { ...messageDeLecture(lecture), nonLu };
+  t.recevoir(t.reglages(true));
+  t.recevoir(message);
+  worker.avancer();
+  const pied = () => comme(t.app.querySelector('.pied-publication'));
+  const verifierLAttente = () => {
+    assert.ok(pied().textContent.includes('Vérification en cours'));
+    assert.ok(pied().querySelectorAll('button').filter((b) => ['Publier', 'Télécharger'].includes(b.textContent)).every((b) => b.disabled));
+  };
+  verifierLAttente();
+  worker.vider();
+  if (!nonLu) {
+    const caseACocher = comme(t.vue('tokens').querySelector('.case'));
+    caseACocher.checked = false; caseACocher.dispatchEvent(new Event('change'));
+    assert.equal(caseACocher.checked, false);
+    verifierLAttente();
+    worker.vider();
+  }
+  assert.equal(pied().textContent.includes('Vérification en cours'), false);
+  const bouton = pied().querySelectorAll('button').find((b) => b.textContent === (nonLu ? 'Télécharger' : 'Publier') && !b.disabled)!;
+  assert.ok(bouton);
+  bouton.clic();
+  const publication = t.envois.find((m) => m.type === (nonLu ? 'telecharger-tokens' : 'publier'));
+  const choix = t.envois.filter((m) => m.type === 'choix').at(-1)?.choix as ReturnType<typeof rangerLeChoix> | undefined;
+  const etat = rapprocherLeChoix(releverLesCollections(lecture), choix ?? null);
+  assert.equal(publication?.empreinte, construireLeContenu(lecture, etat, message.depot).empreinte);
+});
