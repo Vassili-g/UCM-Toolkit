@@ -6,10 +6,6 @@
   "ui": "dist/ui.html",
   "editorType": ["figma"],
   "documentAccess": "dynamic-page",
-  "menu": [
-    { "name": "UCM Contract Exporter", "command": "ouvrir" },
-    { "name": "Banc de vitesse (P48)", "command": "banc-p48" }
-  ],
   "permissions": ["teamlibrary"],
   "networkAccess": {
     "allowedDomains": ["https://api.github.com", "https://gitlab.com"]

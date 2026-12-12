@@ -197,11 +197,6 @@ Publier et Télécharger relisent Figma dans le sandbox, puis demandent au Worke
 le verdict sur la copie. Un instantané identique à l'octet conserve sa génération
 et les verdicts déjà calculés. Le repli vérifie par le même atelier dans le sandbox.
 
-Après un build, le menu « Banc de vitesse (P48) » ouvre un écran de mesure séparé.
-Attendez le JSON, puis cliquez sur « Copier » ou sur `banc-p48.json`.
-Le bilan ne porte aucun nom, identifiant ni valeur du fichier. La procédure locale
-et les bornes de mesure sont dans [scripts/README.md](./scripts/README.md#banc-de-vitesse-p48).
-
 ## Licence
 
 [MIT](../../LICENSE).

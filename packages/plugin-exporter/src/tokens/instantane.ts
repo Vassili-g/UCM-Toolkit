@@ -1,4 +1,4 @@
-/** Copie détachée de l'hôte de la lecture des variables : le calcul du mode Tokens et le banc ne relisent plus un objet de Figma. */
+/** Copie détachée de l'hôte de la lecture des variables : le calcul du mode Tokens ne relit plus un objet de Figma. */
 import type { LectureDesVariables } from './exportTokens';
 
 export const CHAMPS_VARIABLE = ['id', 'key', 'name', 'variableCollectionId', 'resolvedType', 'valuesByMode', 'scopes', 'description', 'remote', 'hiddenFromPublishing', 'codeSyntax'] as const;
@@ -48,7 +48,7 @@ type CheminsDeSets<T> = T extends readonly unknown[] ? never : {
 
 export const CHAMPS_ENSEMBLES = ['variablesIllisibles', 'collectionsDistantesIllisibles',
   'liaisonsDesTextStyles.parFontFamily', 'liaisonsDesTextStyles.parAutreChampDeChaine'] as const satisfies readonly CheminsDeSets<LectureDesVariables>[];
-// Un nouveau Set du type exige sa règle de transfert avant de compiler le banc.
+// Un nouveau Set du type exige sa règle de transfert avant de compiler le Worker.
 const ensemblesManquants: Record<Exclude<CheminsDeSets<LectureDesVariables>, typeof CHAMPS_ENSEMBLES[number]>, never> = {};
 void ensemblesManquants;
 

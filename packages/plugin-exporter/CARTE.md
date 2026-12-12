@@ -12,15 +12,13 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - tests/opaciteVersionnee.test.ts : fractions du format 3, comparaison des feuilles du format 2, opacités citées et scopes contradictoires
 - redondance.reference.json : familles de chemins admises et raisons fondées sur le format
 - scripts/redondance.ts : rapport des candidats de compacité et des références inutiles, sans refus sur un candidat
-- scripts/banc-tokens.cjs : banc P48 sous Node et QuickJS, fixtures et module de lecture externe facultatif
-- scripts/build-code.cjs : Worker embarqué dans l'écran du banc puis dans le sandbox, par le build du socle
+- scripts/build-code.cjs : bundle du sandbox depuis src/code.ts
 - scripts/build-ui-js.cjs : `dist/ui.js` par `construireUiAvecTravailleur` du socle : le bundle du Worker des tokens est construit d'abord, puis embarqué dans celui de l'écran (`__SOURCE_DU_WORKER_DE_TOKENS__`)
 - scripts/build-manifest.cjs : manifeste distribuable
 - tests/instantaneDeLaLecture.test.ts : égalité des contenus et des vérifications, transfert JSON, garde des champs et des ensembles
-- tests/bancTokens.test.ts : statistiques, poursuite après erreur et mesures des exports du composant
-- tests/bancDansFigma.test.ts : routage du menu, transfert et confidentialité du bilan sur un faux Figma
 - tests/calculDesTokens.test.ts : le Worker des tokens égale le calcul du sandbox (vue, contenu, changements, annonce, verdict) sur `fichierDeTaille` et `fichierDeVariables` ; génération, remplacement, file, replis du client, bundle sans `figma`
 - tests/interface/calculDesTokens.test.mjs : le vrai Worker sous Chromium, hors `test:ui` (`node --test` seul)
+- tests/sansBancDeVitesse.test.ts : absence du menu du banc de vitesse et des imports de son dossier dans les sources
 - tests/mesureTokens.test.ts : déclencheurs, étapes et comptes anonymes de la trace Tokens
 - tests/redondance.test.ts : injections de pertes et de couleurs, ajouts de variante et de pièce, références inutiles
 - tests/aides/redondance.ts : empreintes des sous-arbres et des pertes, familles de chemins et estimation du gain d'une table
@@ -46,15 +44,14 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - tests/aides/segmentInvente.ts : composant inventé de 90 variantes, 4 axes et 3 booléens, de la forme de `.Segment`
 
 ## src/
-- entree.ts : routage synchrone du menu vers le banc ou le plugin normal
 - code.ts : routage de l'UI vers les commandes
-- cession.ts : pause entre deux exports du dessin, partagée avec le banc
+- cession.ts : pause entre deux exports du dessin
 - base64.ts : encodage UTF-8/Base64 sans dépendance au sandbox
 - config.ts : configuration locale (dépôts, dépôt actif, clé de destination, reprise des anciennes clés) ; lecture et écriture du choix et des derniers envois de tokens par `clientStorage`
 - fenetre.ts : bornes et clé de la fenêtre ; le socle la lit et la range
 - connexion.ts : ce que vaut la connexion au dépôt, et le geste qu'elle demande
 - prevol.ts : ce que l'analyse conclut avant d'écrire, et l'action qu'elle propose
-- sceau.ts : lecture seule du sceau de validation d'Architect : déclaration du fichier, verdict asynchrone de l'empreinte du composant Figma par la projection du socle et le hachage du kit, cause transmise au pied et texte du refus lu dans `ui/textes.ts` ; signature du dessin par variantes et parcours des maîtres locaux partagé avec le banc
+- sceau.ts : lecture seule du sceau de validation d'Architect : déclaration du fichier, verdict asynchrone de l'empreinte du composant Figma par la projection du socle et le hachage du kit, cause transmise au pied et texte du refus lu dans `ui/textes.ts` ; signature du dessin par variantes et parcours des maîtres locaux
 - cible.ts : ce sur quoi l'export porte ; cite variantes et layers par les mentions du kit
 - selection.ts : ce que la vue du composant cite de la sélection : jeu et variants, variante choisie
 - depot.ts : où écrire, lecture du dépôt et jugement du jumeau, collision, refus d'une variable absente (collection non exportée nommée), corps de la demande (collections exclues, premiers `com.ucm.id`) et comparaison de la lecture affichée à celle de Publier (`changementDuDepot`) ; tests/code.test.ts
@@ -77,7 +74,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - components/BandeDesChangements.ts : la bande des changements de 6.2 (message `changements`) : repliée avec le nombre total, dépliée avec cinq puces de nature, puis une ligne de 22 px par entrée rangée par collection dans l'ordre des cartes puis par chemin ; collection repliée au-delà de cinq lignes ; bande verte sans changement, mention « historique non lu » avec Actualiser et « poste trop gros » ; pastilles, jetons et segments du socle ; tests/bandeDesChangements.test.ts compare ses règles à la maquette
 
 ## src/tokens/
-- instantane.ts : copie détachée de la lecture des variables, sur laquelle le mode Tokens calcule ; copie des ensembles et paire de transfert JSON du banc et du Worker
+- instantane.ts : copie détachée de la lecture des variables, sur laquelle le mode Tokens calcule ; copie des ensembles et paire de transfert JSON du Worker
 - mesure.ts : traces du mode Tokens, par déclencheur dans le sandbox et par requête dans le Worker ; indépendante de la mesure globale d'une analyse
 - collections.ts : relevé des collections, dossiers, libraries atteintes (nom de library par `teamLibrary` quand elle est activée) et constats bornés aux variables exportées ; `collectionsRacines` donne les collections de la clé locale du poste sans relever les variables ; réemploie `parcourirLesChaines` et `versionPrincipale` de `exportTokens.ts`
 - vueDuChoix.ts : ce que le choix change sur les cartes, recalculé par le Worker à chaque choix (sandbox en repli) : variables atteintes par library, `conflitsDePublication`, constats bloquants de library illisible ; tests/librariesDeLaListe.test.ts
@@ -92,19 +89,6 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - graisses.ts : type d'une graisse STRING, décidé sur tout le graphe d'alias
 - mouvement.ts : une TIMING en durée, une EASING en courbe, et les easings sans courbe
 - rangement.ts : clé du poste (dépôt, ou fichier en export local), tables du choix et des derniers envois, plafonds des aplatis, source du choix à l'ouverture ; fonctions pures ; tests/rangementDesTokens.test.ts
-
-## src/banc/
-- index.ts : passages du sandbox et du Worker, transferts, empreintes comparées et bilan partiel anonyme
-- calculTokens.ts : opérations communes aux bancs Figma, Node et QuickJS, comptes, égalités privées par empreinte des sorties
-- mesures.ts : passage froid, médiane, bornes, arrêt après le froid d'un calcul lourd et tranches synchrones instrumentées
-- composant.ts : signature complète et exports des variantes, statistiques, tailles et rang de la plus lourde
-- ecran.ts : écran du banc, copie et téléchargement des bilans anonymes
-- ecranClient.ts : Worker et observation des tâches de l'écran, fenêtre séparée pour la signature complète
-- clientTravailleur.ts : client du socle adapté aux mesures et aux replis du banc
-- travailleur.ts : froid et chaud des calculs communs, réhydratation et empreintes des sorties
-- entreeTravailleur.ts : port du Worker du banc sans API Figma
-- lecture.ts : relecture chronométrée des quatre API et parcours des valeurs de l'hôte
-- compatibiliteQuickjs.ts : Array.at pour la machine virtuelle 0.15 du banc local, sans import par le plugin Figma
 
 ## src/forges/
 - forge.ts : port des forges, liste des blobs et troncature, lecture et datation communes de l'historique
