@@ -1,7 +1,9 @@
 /** Trace du mode Tokens, indépendante de la mesure globale d'une analyse de composant. */
 import type { LectureDesVariables } from './exportTokens';
-import { maintenant } from '../banc/mesures';
 import type { MesureDuCalculDeTokens, RequeteDeTokens } from '../messages';
+
+/** Figma n'expose pas toujours performance.now dans son sandbox. */
+const maintenant = (): number => typeof performance !== 'undefined' ? performance.now() : Date.now();
 
 /** Les durées de transport et de calcul, sans donnée du document. La première requête porte l'attente du démarrage. */
 export function mesureDuWorker(requete: RequeteDeTokens['type'], generation: number, mesure: MesureDuCalculDeTokens) {

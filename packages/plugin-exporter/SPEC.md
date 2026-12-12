@@ -32,10 +32,6 @@ lecture de Figma.
   en direct sur la sélection, et dans l'onglet Général de la configuration la version de schéma que le
   bundle chargé produit. Figma peut servir un bundle plus ancien que celui du
   disque, et rien d'autre ne le dirait.
-- Le menu de mesure « Banc de vitesse (P48) » lance un écran séparé sans démarrer
-  l'interface d'export. Il appelle les lecteurs et les constructeurs existants sur
-  l'hôte et sur une copie détachée. Son bilan exclut les noms, identifiants et valeurs
-  du fichier. Procédure et bornes dans [scripts/README.md](./scripts/README.md#banc-de-vitesse-p48).
 - Pour la sélection et les libraries, l'Exporter lit les cibles d'alias que les
   variables locales et leurs surcharges citent, par
   `figma.variables.getVariableByIdAsync` : une variable de library n'est jamais
