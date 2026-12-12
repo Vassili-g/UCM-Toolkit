@@ -35,6 +35,7 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Architect en structure libre][architect-en-structure-libre] | Ouvrir l'analyse des composants d'UCM Architect aux fichiers en structure libre, avec les constats qui valent hors UCM | Recherche en cours. |
 | [Styles en tokens][styles-en-tokens] | Publier les styles de texte, d’ombre et de dégradé en tokens composés. | Recherche en cours. |
 | [Vitesse de l'Exporter][vitesse-de-l'exporter] | Où l'Exporter recalcule tout, mesures et plan d'optimisation | Recherche en cours. |
+| [Refonte de l'Exporter][refonte-de-l'exporter] | Pistes de refonte de l'interface d'UCM Exporter, justifiées, faites des seuls éléments du kit. | Recherche en cours. |
 
 La [spécification de Palettes][spec-palettes] demeure la référence de son
 comportement, même si elle est encore rangée dans le dossier de recherche.
@@ -173,6 +174,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [architect-en-structure-libre]: ./Architect%20en%20structure%20libre/RECHERCHE-ARCHITECT-EN-STRUCTURE-LIBRE.md
 [styles-en-tokens]: ./Styles%20en%20tokens/RECHERCHE-STYLES-EN-TOKENS.md
 [vitesse-de-l'exporter]: ./Vitesse%20de%20l'Exporter/RECHERCHE-VITESSE-DE-L'EXPORTER.md
+[refonte-de-l'exporter]: ./Refonte%20de%20l'Exporter/RECHERCHE-REFONTE-DE-L'EXPORTER.md
 [fiabilisation-d'architect]: https://github.com/Vassili-g/UCM-Toolkit/blob/748dd836/docs/notes/Recherches/Fiabilisation%20d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md
 [recette-qualite-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20CRITIQUE%20de%20qualit%C3%A9/PLAN-IMPLEMENTATION.md
 [recette-moteur-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20moteur%20palettes/README.md

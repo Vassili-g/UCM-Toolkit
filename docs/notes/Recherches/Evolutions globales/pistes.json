@@ -2268,7 +2268,8 @@
         "raison": "Demandé par le mainteneur le 10 décembre : suite de P23 en prio 0."
       },
       "dependances": [
-        "P23"
+        "P23",
+        "P49"
       ],
       "complexite": "l",
       "raisonComplexite": "Le kit, la garde de publication, la liste des changements, `ucm check` et la génération CSS ne connaissent que des valeurs simples ; le format de tokens passe en version 4, et l’écran du mode Tokens demande une recherche et une maquette validée.",
@@ -2364,6 +2365,56 @@
       "risques": [
         "Le banc dans Figma peut montrer un coût de lecture des variables ou d’envoi de l’instantané que le banc local ne voit pas.",
         "Si le Worker dépasse encore 500 ms, la garde des modes perdus passe à Publier seulement, et les points bloquants de modes perdus ne se voient plus avant le clic."
+      ]
+    },
+    {
+      "id": "P49",
+      "titre": "UCM Exporter est repensé de bout en bout pour qu’un designer publie sans hésiter : moins de gestes jusqu’à la publication, une action principale par écran, et seulement des éléments du kit d’interface du socle",
+      "titreCourt": "Refonte de l’Exporter",
+      "sujet": "Plugin Exporter",
+      "recherche": "docs/notes/Recherches/Refonte de l'Exporter/RECHERCHE-REFONTE-DE-L'EXPORTER.md",
+      "plan": "docs/notes/Recherches/Refonte de l'Exporter/PLAN-REFONTE-DE-L'EXPORTER.md",
+      "resume": "Ce qu’il fait : une phase de conception propose des pistes de refonte de l’Exporter, du mode Tokens seul à tout le plugin, chacune justifiée par l’état des lieux des écrans, les frictions relevées, les pratiques du marché et ce que le kit d’interface du socle couvre. Le mainteneur choisit une piste, puis la conçoit lui-même en maquettes. Où : docs/notes/Recherches/Refonte de l'Exporter/, puis packages/plugin-exporter/src/ui/ et packages/plugin-socle/src/ui/. Pourquoi : le mainteneur juge le parcours et la hiérarchie de l’Exporter alourdis par les écrans ajoutés par P23, P34, P42, P47 et P48, et veut une interface faite des seuls éléments du kit, complété là où il manque.",
+      "importance": "haute",
+      "raisonImportance": "Les maquettes de P47 (cases 2.2 et 2.4) attendent cette refonte, et chaque piste de l’Exporter ajoute des écrans à une interface que le mainteneur veut repenser.",
+      "prio": 0,
+      "prioDuMainteneur": {
+        "prio": 0,
+        "raison": "Demandé par le mainteneur le 12 décembre : refonte globale de l’UX et de l’UI, phase de conception d’abord."
+      },
+      "dependances": [
+        "P48"
+      ],
+      "complexite": "xl",
+      "raisonComplexite": "Une conception qui couvre les deux modes, la configuration du dépôt et la publication, puis les éléments manquants du kit et la réécriture de l’interface de l’Exporter.",
+      "coutHumain": "Choisir une piste de refonte, puis concevoir les maquettes et les valider.",
+      "porteur": "mainteneur",
+      "promesse": "C",
+      "points": [
+        {
+          "chemin": "docs/notes/Recherches/Refonte de l'Exporter/",
+          "action": "créer",
+          "quoi": "État des lieux, frictions, marché, couverture du kit, pistes de refonte justifiées."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/ui/",
+          "action": "modifier",
+          "quoi": "Écrans réécrits avec les seuls éléments du kit, après le choix d’une piste."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/ui/",
+          "action": "modifier",
+          "quoi": "Éléments manquants du kit : icônes, parties de composant."
+        }
+      ],
+      "criteresDeFin": [
+        "Le mainteneur a choisi une piste de refonte parmi des pistes justifiées par l’état des lieux, les frictions, le marché et la couverture du kit.",
+        "Chaque écran de l’Exporter n’emploie que des éléments du kit d’interface du socle ; un élément manquant entre au kit avant l’écran qui l’emploie.",
+        "Les maquettes validées par le mainteneur sont reproduites et un test compare l’interface à leurs valeurs."
+      ],
+      "risques": [
+        "Une refonte globale touche les tests d’interface et la galerie des deux modes : son coût peut dépasser celui d’une refonte du mode Tokens seul.",
+        "Des éléments ajoutés au kit pour l’Exporter peuvent changer Architect et Palettes, qui les partagent."
       ]
     }
   ]

@@ -24,7 +24,7 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
 - [x] 2.2 (07d3dec4) Maquette sur la galerie réelle du mode Tokens, dans `docs/notes/Recherches/Styles en tokens/Maquettes/`, qui reprend les formes validées de P23 : cartes des styles, dossiers, style qui bloque, mention des valeurs en dur en structure libre et blocage en structure UCM, pied, Publier grisé pendant la vérification du Worker (P48, case 2.3), bande des changements avec un champ modifié. Elle se termine par sa table de questions.
   - Dépend de : 1.3, 2.1. Agent : la conversation principale.
 - [ ] 2.3 (mainteneur). Valider la maquette et répondre à ses questions.
-  - Dépend de : 2.2. Agent : le mainteneur.
+  - Dépend de : 2.2, puis de la piste de refonte de l'Exporter choisie dans P49 (cases 2.3 et 3.1 de [PLAN-REFONTE-DE-L'EXPORTER.md](../Refonte%20de%20l'Exporter/PLAN-REFONTE-DE-L'EXPORTER.md)) : la maquette du mode Tokens sera reprise dans cette piste. Agent : le mainteneur.
 - [x] 2.4 (8e5034d6) Maquette d'UCM Architect sur sa galerie réelle : le constat « à corriger » d'un style à valeurs en dur, avec les variables de même valeur, dans les deux structures, et la correction automatique en structure UCM si 1.4 la retient. Elle reprend les formes validées des constats d'Architect et se termine par sa table de questions.
   - Dépend de : 1.4. Agent : la conversation principale.
 - [ ] 2.5 (mainteneur). Valider la maquette d'Architect et répondre à ses questions.
