@@ -269,7 +269,23 @@ Codex a relu les sections 4 à 9 contre les relevés, le code et les captures : 
 - La table du kit donne un propriétaire à chaque famille locale, et l'autre lecteur reste une hypothèse.
 - Le premier temps de B ne porte plus le sélecteur : toute la destination passe dans le second temps.
 
+## 11. Proposition retenue
+
+Le mainteneur a relu les maquettes des trois pistes ([MAQUETTE-PISTES.html](./Maquettes/MAQUETTE-PISTES.html)), puis trois versions d'une proposition révisée et sa revue par un agent Opus ([MAQUETTE-PROPOSITION.html](./Maquettes/MAQUETTE-PROPOSITION.html), commit `43c257ad`). Il a validé toutes les propositions retenues de cette page. Elles remplacent les pistes A, B et C : la structure de C, la destination de B dans un pied renforcé, le mode Composant inchangé.
+
+- Le plugin s'ouvre à 520 px, sa largeur minimale. À cette largeur, le diff du kit garde ses deux colonnes.
+- La barre garde la bascule. Actualiser et Réglages sont le même bouton à icône du socle, celui de l'engrenage ; Architect l'adopte pour son Actualiser.
+- Le mode Tokens sépare le choix et la revue. La bande d'aujourd'hui ouvre une feuille du kit, collée en haut, de hauteur fixe, avec ses filtres et un tableau à trois colonnes (Nom, Publié, Après la publication) sur la forme de Nomenclature : rouge barré pour ce qui part, vert pour ce qui arrive, signe de type en tête de ligne.
+- Les cartes se rangent en deux groupes sans case, « Variables » (collections puis library) et « Styles » (Textes, Ombres, Dégradés, livrés par P47). Chaque carte porte un signe gris de sa sorte et son compte de changements, tu quand il vaut zéro.
+- Un bloquant vit dans sa collection. La dépendance d'un style à une collection décochée ne se montre que si elle change le style.
+- Le pied renforcé porte la destination, l'état et l'action. L'état prend la forme de la ligne fixe de Palettes, rouge quand un point bloque, vert après publication, sans bouton grisé. La destination ouvre un tiroir qui recouvre le corps sans le déplacer : dépôts et « Télécharger sur ce poste » en options à contour, ajout et gestion des dépôts. Sans dépôt, il s'ouvre sur le formulaire.
+- Les Réglages n'ont plus d'onglets ni d'export local.
+
+La table de la maquette donne les 27 décisions et leur raison. Elle répond aux questions Q1 à Q6 ci-dessous. Le plan des lots est l'étape 4 du [plan](./PLAN-REFONTE-DE-L'EXPORTER.md).
+
 ## Questions au mainteneur
+
+Réponses : section 11.
 
 | Question | Options | Recommandation |
 |---|---|---|
