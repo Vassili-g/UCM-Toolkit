@@ -30,6 +30,7 @@ La phase avance en quatre relevés, confiés à Codex, puis une synthèse :
 3. Les frictions déjà relevées : [RELEVE-FRICTIONS.md](./RELEVE-FRICTIONS.md), résumé en section 6.
 4. Les pratiques du marché : [RELEVE-MARCHE.md](./RELEVE-MARCHE.md), résumé en section 7.
 5. Les pistes, notées sur les critères de la section 8 : section 9.
+6. La relecture contradictoire des pistes par Codex : section 10.
 
 ## 4. État des lieux
 
@@ -63,9 +64,9 @@ UCM Palettes dessine aussi, de son côté, une ligne d'état fixe (`packages/plu
 
 ## 6. Frictions
 
-Le relevé compte 75 frictions : 51 corrigées, 7 contournées, 17 ouvertes. Douze des ouvertes sont des questions des maquettes de P47 ; trois portent sur des signes absents du kit (F16, F48, F50). Chaque correction a traité un écran à la fois, et aucune friction relevée ne décrit la structure d'ensemble.
+Le relevé compte 75 frictions : 51 corrigées, 7 contournées, 17 ouvertes. Quinze des ouvertes sont des questions des maquettes de P47. F48, un signe absent du kit, reste ouverte ; F16 et F50 gardent des écarts de maquette acceptés. Chaque correction a traité un écran à la fois, et aucune friction relevée ne décrit la structure d'ensemble.
 
-Les captures des dispositions et le code montrent six gênes de structure :
+Les captures des dispositions et le code montrent six gênes. G1 et G2 tiennent à l'organisation de la navigation. G3 à G6 peuvent aussi se corriger par la disposition ou la densité d'un écran, sans changer le parcours : c'est la piste C de la section 9.
 
 - G1. Trois mécanismes de navigation dans 400 px. La bascule change de mode. L'engrenage remplace l'écran par la Configuration, que Retour referme. Deux onglets divisent la Configuration. Le nom du dépôt, dans le pied, ouvre aussi la Configuration, sans forme de bouton (`PiedDePublication.ts`, ligne 83).
 - G2. La destination se règle loin de la publication. Le dépôt se choisit dans l'onglet Dépôts, l'export local s'active dans l'onglet Général, et le pied affiche le résultat des deux. Au premier usage, 6 gestes sur 8 se font dans la Configuration.
@@ -80,10 +81,10 @@ Le relevé liste aussi les décisions d'interface déjà prises. Une piste les g
 
 Quatre motifs du relevé répondent aux gênes de la section 6 :
 
-- La case est posée sur la liste des changements elle-même. La publication de bibliothèque de Figma, GitHub Desktop et Visual Studio Code font choisir ce qui part en regardant ce qui change ; Figma part de tout coché. Le designer connaît déjà la fenêtre de Figma.
-- La destination se lit dans la fenêtre de l'envoi. Tokens Studio montre le fournisseur et la branche au moment du push ; TokensBrücke compte la sélection sur le bouton (« Push 2 of 3 collections »).
-- La destination se configure une fois. Supernova et Specify règlent dépôt et branche dans un assistant, puis chaque envoi coûte un geste et affiche son dernier état près du périmètre.
-- Un assistant pas à pas sert la configuration, jamais chaque envoi : aucun outil relevé ne fait traverser plusieurs étapes à chaque publication.
+- Le choix se fait en regardant ce qui change. La publication de bibliothèque de Figma et GitHub Desktop posent la case sur la liste des changements ; Visual Studio Code ajoute chaque fichier au prochain commit par un signe +. Figma part de tout coché. Le designer connaît déjà la fenêtre de Figma.
+- La destination se lit près de l'envoi. TokensBrücke liste le dépôt et la branche de chaque serveur, et compte la sélection sur le bouton (« Push 2 of 3 collections ») ; GitHub Desktop garde la branche courante dans la fenêtre du commit.
+- La destination se configure une fois. Supernova et Specify règlent dépôt et branche dans un assistant ; les envois suivants partent ensuite d'un lancement, manuel ou automatique, et leur dernier état s'affiche près du périmètre.
+- L'assistant pas à pas sert surtout la configuration. Locofy fait tout de même passer chaque envoi par une revue des fichiers avant le push.
 
 Figma ne fournit aucun jeu de composants pour les plugins et recommande de suivre son interface. Le kit du socle est donc la seule source de cohérence entre les trois plugins UCM.
 
@@ -107,58 +108,68 @@ Chaque piste se note sur ces critères, avec le fait qui fonde la note :
 
 Chaque principe répond à une gêne de la section 6 ou à un motif de la section 7.
 
-1. Le corps montre ce qui part. Le pied dit si cela peut partir, où, et porte l'action. Un état se dit à un seul endroit (G4).
-2. La case et le changement qu'elle produit se voient sur la même ligne (G3, publication de bibliothèque de Figma).
-3. La destination se lit et se change dans le pied, là où l'on publie (G1, G2, Tokens Studio, TokensBrücke).
-4. Le premier usage se fait depuis le pied, sans passer par l'engrenage (G2).
-5. Une pièce que l'Exporter dessine et qu'un autre plugin peut employer entre au kit (section 5).
+1. Le corps dit la cause, le geste à faire et le résultat. Le pied dit en une phrase si l'action est possible, et porte l'action. Une phrase du corps qui répète le fichier ou le dépôt du pied se retire (G4).
+2. Un contrôle de sélection (collection, dossier, mode) et le compte des changements qu'il emporte se voient ensemble. Les lignes de changement restent consultables, sans case : le choix ne descend pas à la variable (G3).
+3. La destination se lit et se change depuis le pied, là où l'on publie (G1, G2).
+4. Le premier dépôt s'ajoute depuis le pied, sans passer par l'engrenage. Télécharger reste à un geste sans dépôt (G2).
+5. Chaque famille locale de l'Exporter reçoit un propriétaire dans le kit : une primitive existante, une extension, ou une pièce neuve (section 5).
+
+Une ligne commune à toutes les pistes : les styles de P47 se rangent comme une collection, une carte par sorte (texte, ombre, dégradé), cochable par dossier. Leurs questions restent celles des maquettes de P47 (F61 à F72), à reprendre dans les maquettes de la piste choisie.
 
 ### 9.2 Piste A : le mode Tokens devient une revue de publication
 
-Le mode Tokens montre la liste des changements, rangée par collection. Le titre de chaque collection porte sa case, son compte de changements et son chevron. Dépliée, une collection montre ses dossiers et ses modes cochables, puis ses lignes de changement. Une collection sans changement tient sur une ligne. Un bloquant se place sur la collection ou la ligne qu'il touche, avec la forme de sévérité commune ; le pied en donne le compte. Les libraries restent en fin de liste, décochées par défaut. Les filtres par nature restent des puces au-dessus de la liste.
+Le mode Tokens montre la liste des changements, rangée par collection. Le titre de chaque collection porte sa case, son compte de changements et son chevron. Dépliée, une collection montre d'abord ses dossiers et ses modes cochables, puis au plus cinq lignes de changement, et « Voir les n autres ». Les lignes de changement n'ont pas de case.
+
+La tête de la liste garde ce que la bande actuelle dit : la base comparée (ce poste ou la dernière publication), et l'état d'une comparaison impossible. Une collection sans changement le dit avec sa base ; une collection sans base lisible dit « comparaison indisponible ». Les alertes du fichier se placent sous la tête de la liste ; un bloquant d'une collection se place sur elle, avec la forme de sévérité commune. Les retraits d'une collection supprimée du fichier gardent leur groupe, sans case. Les libraries restent en fin de liste, décochées par défaut. Les filtres par nature restent des puces au-dessus de la liste.
 
 ```
 ┌──────────────────────────────────────┐
-│ [Tokens|Composant]          ⟳   ⚙    │
+│ [Tokens|Composant]     Actualiser ⚙  │
 ├──────────────────────────────────────┤
+│ Comparé à la dernière publication    │
 │ (Tout 52)(Modifiées 4)(Nouvelles 2)… │
 │ ☑ primitives        3 changements  ⌄ │
+│   ☑ Texte  ☑ Fond    ☑ Clair ☑ Sombre│
 │     • espacement/cran-4     16 → 20  │
 │     + rayon/moyen                 6  │
 │ ☑ theme             5 changements  › │
-│ ☐ brands      44 variables retirées  › │
-│ ☑ layout          aucun changement   │
+│ ☐ brands   44 variables, décochée    › │
+│ ☑ layout  identique à la publication │
 │ Libraries                            │
 │ ☐ Fondations          non publiée  › │
 ├──────────────────────────────────────┤
 │ 128 variables · 3 collections        │
-│ → design-system-v3        [Publier]  │
+│ design-system-v3          [Publier]  │
 └──────────────────────────────────────┘
 ```
 
-Le mode Composant et la Configuration ne changent pas, sauf leurs pièces locales, qui entrent au kit pour respecter la demande.
+Une collection décochée garde le résumé que la bande affiche déjà (« 44 variables, collection décochée »). Le Worker calcule toujours le seul contenu du choix ; montrer le détail d'une collection décochée attend la mesure de la section 9.7.
 
 - Gain : G3 disparaît ; G4 disparaît en mode Tokens.
-- Laisse : G1, G2, G5 et le premier usage en 8 gestes.
-- Décisions touchées : la bande « Changements » repliée au-dessus des cartes (P23, Q5 et Q10 de la maquette du mode Tokens) devient la vue elle-même ; le rangement par collection puis par chemin, les filtres et le compte des contrats cités restent.
+- Laisse : G1, G2, G5 et G6, et le premier dépôt en 8 gestes.
+- Décisions touchées : la bande « Changements » repliée au-dessus des cartes (P23, Q5 et Q10 de la maquette du mode Tokens) devient la vue elle-même. Le rangement par collection puis par chemin, les filtres, la base nommée (M16) et le compte des contrats cités restent.
 
 ### 9.3 Piste B : un squelette commun aux deux modes
 
 Les deux modes partagent les trois mêmes zones, faites des mêmes pièces du kit.
 
-- La barre garde la bascule des modes, partagée avec Architect. Actualiser devient un bouton à icône du kit (signe `synchroniser`). L'engrenage ouvre des Réglages réduits à l'ancien onglet Général, sans l'export local.
-- Le corps montre ce qui part. En mode Tokens, c'est la piste A. En mode Composant, une ligne de sujet (signe, nom, chemin du contrat) remplace la carte résumé ; suivent seulement les constats qui demandent un geste, bloquants en tête. Les contrôles tenus se replient en une ligne, « 4 contrôles tenus », que le designer peut déplier. Le résultat d'une publication remplace le corps, avec le lien de la demande.
-- Le pied du kit porte deux lignes. La première nomme la destination dans un sélecteur : les dépôts enregistrés, « Télécharger sur ce poste », « Ajouter un dépôt ». La seconde dit l'état en une phrase avec son signe de sévérité, et porte l'action.
-- « Ajouter un dépôt » ouvre le formulaire dans le corps, en carte du kit ; Enregistrer rend l'écran de travail. L'onglet Dépôts disparaît, et l'export local devient une destination du sélecteur.
+- La barre garde la bascule des modes, partagée avec Architect. Actualiser devient un bouton à icône du kit (signe `synchroniser`, nom accessible « Actualiser »). L'engrenage ouvre des Réglages réduits à l'ancien onglet Général, sans l'export local.
+- Le corps montre ce qui part. En mode Tokens, c'est la piste A. En mode Composant, un résumé compact du composant (signe, nom, chemin du contrat, trois comptes sur une ligne) remplace la carte résumé. Suivent les bloquants, hors des sections, puis le compte rendu rangé par famille de constats dans ses sections repliables (F51). Les contrôles tenus se replient en une ligne, « 4 contrôles tenus ». L'alerte « Le composant peut être publié » disparaît.
+- Le résultat d'une publication remplace le compte rendu, sous le résumé du composant qui reste en place. Chaque mode garde ses filtres, ses replis et son défilement quand le designer passe à l'autre.
+- Le pied du kit porte deux lignes. La première nomme la destination dans un sélecteur : les dépôts enregistrés, « Télécharger sur ce poste », « Ajouter un dépôt », « Gérer les dépôts ». La seconde dit l'état en une phrase avec son signe de sévérité, et porte l'action. Le sélecteur est grisé pendant un envoi.
+- « Ajouter un dépôt » et « Gérer les dépôts » ouvrent la liste des dépôts dans le corps, en cartes du kit : adresse, branche, jeton, suppression confirmée, récupération d'une liste illisible. Enregistrer attend le test de connexion. Réussi, il rend l'écran de travail ; refusé, la carte reste ouverte avec son erreur.
+- L'export local devient la destination « Télécharger sur ce poste ». Le dernier dépôt actif reste mémorisé, et chaque destination garde son choix de tokens, comme aujourd'hui (SPEC, partie 3).
 
 ```
 ┌──────────────────────────────────────┐
 │ [Tokens|Composant]          ⟳   ⚙    │
 ├──────────────────────────────────────┤
 │ ◈ Button / Primary                   │
+│   24 variants · 12 tokens · 1 pièce  │
 │   src/components/Button/…contract    │
 │ ┃ ⊘ Bloquant  Variable absente du    │
 │ ┃   dépôt : color/brand/500          │
+│ › À vérifier (2)                     │
 │ › 4 contrôles tenus                  │
 ├──────────────────────────────────────┤
 │ → design-system-v3 ⌄                 │
@@ -166,58 +177,105 @@ Les deux modes partagent les trois mêmes zones, faites des mêmes pièces du ki
 └──────────────────────────────────────┘
 ```
 
-Au premier usage, le pied dit « Aucune destination » et propose « Ajouter un dépôt » et « Télécharger ». Le parcours coûte alors 5 gestes au lieu de 8 : Ajouter un dépôt, adresse, jeton, Enregistrer, Publier.
+Sans dépôt, le pied dit « Aucun dépôt » et montre deux boutons, « Télécharger » et « Ajouter un dépôt ». Un premier téléchargement coûte 1 geste, comme aujourd'hui. Un premier dépôt, connexion réussie, coûte 5 gestes au lieu de 8 : Ajouter un dépôt, adresse, jeton, Enregistrer, Publier. Ces comptes excluent la création du jeton chez la forge et l'attente du test.
 
 - Gain : G1 à G6.
-- Décisions touchées : la carte du composant avec ses bandes de contrôles (Q1 de la maquette de l'écran Composant) se réduit à une ligne et un repli ; l'alerte de verdict disparaît quand rien ne bloque ; l'onglet Dépôts et l'interrupteur de l'export local disparaissent. Le résultat dans le corps et le pied « Publié » (Q4 de la même maquette) restent, sans l'alerte qui les répétait.
+- Décisions touchées : la carte du composant et ses bandes de contrôles (Q1 de la maquette de l'écran Composant) deviennent un résumé compact et un repli ; l'onglet Dépôts et l'interrupteur de l'export local disparaissent. Le résultat dans le corps et le pied « Publié » (Q4 de la même maquette) restent, sans l'alerte qui les répétait.
 
-### 9.4 Pistes écartées
+### 9.4 Piste C : corriger les dispositions, garder le parcours
 
-- Un seul écran sans modes, qui empilerait les tokens du fichier et le composant sélectionné, chacun avec son action. Les deux cartes empilées ont déjà été retirées parce qu'elles mêlaient les commandes des deux modes (F01, `bf4a24ec`). Deux actions principales contredisent le principe 1. L'analyse du composant tournerait pendant le travail sur les tokens, contre la règle de P48 qui ne fait rien tourner au repos. Architect garde sa bascule : la cohérence entre plugins se perdrait.
-- Un assistant pas à pas (Choisir, Vérifier, Publier) à chaque publication. Il ajoute 2 gestes à une publication qui en coûte 1. Le marché réserve l'assistant à la configuration (section 7), et la piste B le garde pour l'ajout d'un dépôt seulement.
+La relecture de la section 10 a proposé cette piste. Elle garde les deux modes, les deux onglets de la Configuration et le pied actuel.
 
-### 9.5 Comparaison
+- En mode Tokens, chaque collection reçoit le compte de ses changements près de sa case. Ce compte ouvre sa revue, bornée à cinq lignes. La bande garde sa tête et sa base nommée.
+- Le nom du dépôt, dans le pied, prend la forme d'un bouton et ouvre directement l'onglet Dépôts.
+- Actualiser emploie la variante texte du bouton du kit.
+- En mode Composant, la carte résumé prend une variante compacte qui garde les trois comptes ; les contrôles tenus se replient ; le compte rendu garde ses familles.
+- Les phrases qui répètent le fichier ou le dépôt du pied se retirent.
 
-| Critère | Piste A | Piste B |
-|---|---|---|
-| Fluidité | publication courante 1 geste ; premier usage 8 ; case et effet sur la même ligne en mode Tokens | publication courante 1 geste ; premier usage 5 ; case et effet sur la même ligne en mode Tokens |
-| Hiérarchie | mode Tokens seulement : une liste, l'état dans le pied | deux modes : le corps montre ce qui part, le pied dit l'état et porte l'action |
-| Couverture par le kit | les 10 familles locales entrent au kit, dans leur forme actuelle hors du mode Tokens | les 10 familles locales entrent au kit, dans leur forme refondue |
-| Cohérence entre plugins | formes inchangées hors du mode Tokens | pied et sélecteur de destination employables par Palettes à la place de sa ligne fixe et de sa section « Connexion » |
-| Garanties | aucune touchée | aucune touchée ; l'export local devient une destination, et le repli local sur erreur de forge reste |
-| Coût | `CarteTokens.ts`, `BandeDesChangements.ts`, `PiedDePublication.ts`, la part Tokens d'`index.ts` ; 49 états de galerie | les 10 composants de `src/ui/components/` et `index.ts` ; 125 états de galerie |
-| Risque | voir 9.6 | ceux de A, plus la place du sélecteur de destination dans 400 px |
+Un premier dépôt coûte 7 gestes : le dépôt du pied, Ajouter un dépôt, adresse, jeton, Enregistrer, Retour, Publier.
 
-### 9.6 Risques et essais courts
+- Gain : G3 à G6, et G1 en partie (le pied ouvre directement les dépôts).
+- Laisse : les trois mécanismes de navigation (G1), l'export local dans Général et la destination réglée hors du pied (G2).
+- Décisions touchées : aucune.
 
-- Un premier envoi liste toutes les variables en « nouvelles ». Une collection de plusieurs centaines de lignes repousse les autres. Essai : un état de galerie à 500 variables nouvelles, et une collection repliée au-delà d'un seuil, son compte sur le titre.
-- Montrer les changements d'une collection décochée demande son contenu. Le Worker de P48 calcule aujourd'hui le contenu du choix seulement ; la bande actuelle résume une collection décochée en une ligne (« 44 variables, collection décochée »). Essai : mesurer, par la trace `[ucm:mesure-tokens]`, le temps du Worker quand il calcule toutes les collections, sur le fichier de recette. Si le seuil de 300 ms tombe, une collection décochée garde sa ligne de résumé.
-- Le sélecteur de destination doit tenir dans 400 px avec un nom de dépôt long. Essai : un état de galerie avec un nom de 60 caractères, tronqué par une ellipse et entier dans la liste.
+### 9.5 Pistes écartées
 
-### 9.7 Ce qui entre au kit
+- Un seul écran sans modes, qui empilerait les tokens du fichier et le composant sélectionné, chacun avec son action. Les deux cartes empilées ont déjà été retirées parce qu'elles mêlaient les commandes des deux modes (F01, `bf4a24ec`), et deux actions principales contredisent le principe 1. Architect garde sa bascule : la cohérence entre plugins se perdrait.
+- Un assistant pas à pas (Choisir, Vérifier, Publier) à chaque publication. Il ajoute 2 gestes à une publication qui en coûte 1. La revue que l'assistant apporterait est déjà la vue de la piste A.
 
-| Pièce | Vient de | Piste | Autre lecteur possible |
+### 9.6 Comparaison
+
+Les trois pistes partagent un coût : la demande impose que les 10 familles locales reçoivent un propriétaire dans le kit (section 9.8). Le tableau compare ce qui s'y ajoute.
+
+| Critère | Piste A | Piste B | Piste C |
 |---|---|---|---|
-| Liste de changements par collection, avec case sur le titre | `BandeDesChangements.ts`, `CarteTokens.ts`, `Changement.ts` du kit | A, B | Architect (`Changement`) |
-| Pied de publication : destination, état, action | `PiedDePublication.ts` | A, B | Palettes (`ligneFixe.ts`) |
-| Sélecteur de destination | `CarteDepot.ts`, `ListeDesDepots.ts`, pied | B | Palettes (`connexion.ts`, « Changer ») |
-| Champ de formulaire : étiquette, saisie, aide, erreur | `CarteDepot.ts`, règles `.field` de `socle.css` | A, B | Palettes (`destination.ts`) |
-| Section repliable avec compte | `CompteRendu.ts` | A, B | Architect (`Bande`) |
-| Note de progression | `CarteCommande.ts` | A, B | Architect (`Jauge`) |
-| Signes « modifié », « télécharger », « dépôt » | glyphe « • », boutons actuels | A, B | les trois plugins |
+| Fluidité | publication courante 1 geste ; premier dépôt 8 ; contrôle et compte ensemble en mode Tokens | publication courante 1 geste ; premier dépôt 5 ; idem A en mode Tokens | publication courante 1 geste ; premier dépôt 7 ; compte près de chaque case |
+| Hiérarchie | mode Tokens seulement : une liste, l'état dans le pied | deux modes : le corps montre ce qui part, le pied dit l'état et porte l'action | les deux modes gagnent en densité ; la bande reste au-dessus des cartes |
+| Couverture par le kit | 10 familles, dans leur forme actuelle hors du mode Tokens | 10 familles, refondues ; plus sélecteur de destination, pied à deux lignes, résumé compact, bouton à icône | 10 familles, dans leur forme actuelle ; plus résumé compact |
+| Cohérence entre plugins | formes inchangées hors du mode Tokens | pied et sélecteur à confirmer comme besoins de Palettes (9.8) | formes inchangées |
+| Garanties | à vérifier par 9.7 | à vérifier par 9.7, avec les transitions de destination | à vérifier par 9.7 |
+| Coût du parcours | `CarteTokens.ts`, `BandeDesChangements.ts`, la part Tokens d'`index.ts` ; 49 états du mode Tokens | les 10 composants de `src/ui/components/` et `index.ts` ; 125 états | `CarteTokens.ts`, `BandeDesChangements.ts`, `VueComposant.ts`, `Barre.ts`, `index.ts` ; états non comptés |
+| Risque | premier envoi et gros fichier (9.7) | ceux de A, plus le sélecteur dans 380 à 400 px et ses transitions | un compte pris pour le nombre de variables exportées ; une revue prise pour une case |
 
-Dans la piste A, les pièces hors du mode Tokens entrent au kit dans leur forme actuelle : le mode Composant et la Configuration ne changent pas d'aspect.
+### 9.7 Essais et vérifications
 
-### 9.8 Recommandation
+Ces essais tranchent les risques avant les maquettes ou pendant leur conception :
 
-La piste B, livrée en deux temps. Le premier temps fait entrer au kit le pied, le sélecteur de destination, la liste de changements et les signes, puis refond le mode Tokens : c'est la piste A, avec la destination dans le pied. Le second temps refond le mode Composant, les Réglages et le premier usage. Le premier temps apporte le gain le plus net (G3), et il tient seul si le second ne se fait pas.
+- Un premier envoi de 1 001 variables réparties en plusieurs collections, dans la galerie. Mesurer séparément le temps du Worker, le temps du rendu et les gels du fil de Figma, et compter les gestes jusqu'au dernier mode de la dernière collection.
+- Le détail d'une collection décochée : mesurer ce que coûte son contenu dans le Worker avant de le montrer. À défaut, elle garde sa ligne de résumé.
+- Le sélecteur de destination à 380 et 400 px, avec un dépôt GitLab en sous-groupes et une branche longue : ellipse, texte entier dans la liste, nom accessible, retour du focus après le formulaire, sélecteur grisé pendant un envoi.
+
+Chaque piste se vérifie ensuite sur les garanties de la section 2 :
+
+- pour un même choix, tokens.json et le contrat restent identiques à l'octet avant et après la refonte, et la garde refuse les mêmes modes perdus ;
+- changer le choix, puis la destination, pendant le calcul : Publier attend le contenu de la génération affichée ;
+- un jeton refusé sur GitHub puis sur GitLab : la cause, la réponse brute repliée et le téléchargement de secours restent, sans changer de destination ;
+- changer de mode pendant un envoi : l'envoi garde sa destination et son résultat.
+
+### 9.8 Ce qui entre au kit
+
+Chaque famille locale reçoit un propriétaire. L'autre lecteur reste une hypothèse tant que son écran ne l'a pas demandé.
+
+| Famille locale | Propriétaire dans le kit | Pistes | Autre lecteur à confirmer |
+|---|---|---|---|
+| Pied de publication | pièce neuve : fichier, destination, état, action ; deux lignes dans B | A, B, C | Palettes (`ligneFixe.ts`, qui garde 24 px et le focus) |
+| Liste et carte des dépôts | pièce neuve de formulaire, faite de champs et de boutons du kit | A, B, C | aucun |
+| Champs du dépôt | pièce neuve « champ » : étiquette, saisie, aide, erreur | A, B, C | Palettes (`destination.ts`) |
+| Sections du compte rendu | extension de `Bande` : compte et repli ; le rangement par famille reste dans l'Exporter | A, B, C | Architect (`Bande`) |
+| Notes de commande | extension de `Jauge` : texte, compte, temps restant | A, B, C | Architect (`Jauge`) |
+| Informations et trace | extension de `DetailReplie` : liste de valeurs et copie par `PressePapiers` | A, B, C | aucun |
+| Lien Actualiser | variante texte de `Button` (A, C) ; variante à icône de `Button` (B) | A, B, C | les trois plugins |
+| Corps de travail | règle de mise en page de `socle.css` | A, B, C | les trois plugins |
+| Liens et lignes du compte rendu | lien externe et `Mention` du kit | A, B, C | Architect |
+| Point « • » de valeur modifiée | signe « modifié » dans `SIGNES` | A, B, C | Architect (`Changement`) |
+| Résumé du composant | variante compacte de `CarteResume` | B, C | Architect |
+| Sélecteur de destination | pièce neuve de choix, sans vocabulaire de forge | B | Palettes (`connexion.ts`, deux sorties et leurs « Changer ») |
+| Liste de changements par collection | extension de `Changement` et de `CarteCochable` | A, B | aucun |
+
+### 9.9 Recommandation
+
+La piste B, dont le premier temps refond le mode Tokens (la piste A) et fait entrer au kit les familles locales, avec le pied actuel. Le second temps porte toute la destination d'un coup : sélecteur, export local, gestion des dépôts et leurs erreurs, puis le mode Composant et les Réglages. Le premier temps apporte le gain sur G3 et tient seul si le second ne se fait pas.
+
+La piste C est l'option sobre. Elle corrige G3 à G6 sans toucher au parcours, mais elle garde les trois mécanismes de navigation et la destination réglée hors du pied. La demande vise une refonte de l'expérience, et G1 et G2 tiennent à la structure : la piste B les traite, la piste C non. Les essais de 9.7 peuvent changer cette recommandation : si le premier envoi de 1 001 variables noie la liste de la piste A, la piste C garde la bande et ses cartes.
+
+## 10. Relecture contradictoire
+
+Codex a relu les sections 4 à 9 contre les relevés, le code et les captures : [RELECTURE-DES-PISTES.md](./RELECTURE-DES-PISTES.md). Ses 26 constats (4 faux, 10 fragiles, 12 manques) sont intégrés ci-dessus.
+
+- Les quatre faits faux sont corrigés : l'état de F16 et F50, le signe + de Visual Studio Code, le geste d'envoi de Specify et de Supernova, la revue de Locofy avant le push.
+- Les gênes G3 à G6 sont rattachées à une correction possible sans refonte, qui est devenue la piste C.
+- La piste A garde la base comparée, la comparaison indisponible, les retraits sans collection et les alertes du fichier ; les lignes de changement n'ont pas de case.
+- La piste B gère les dépôts existants, garde le dépôt mémorisé pendant l'export local, attend le test de connexion, garde les familles du compte rendu et le résumé du composant.
+- La table du kit donne un propriétaire à chaque famille locale, et l'autre lecteur reste une hypothèse.
+- Le premier temps de B ne porte plus le sélecteur : toute la destination passe dans le second temps.
 
 ## Questions au mainteneur
 
 | Question | Options | Recommandation |
 |---|---|---|
-| Q1. Quelle piste ? | A ; B ; B en deux temps | B en deux temps (9.8) |
+| Q1. Quelle piste ? | A ; B en deux temps ; C | B en deux temps (9.9), sous réserve des essais de 9.7. |
 | Q2. La bascule Tokens / Composant reste-t-elle une bascule, ou devient-elle des onglets ? | garder la bascule ; onglets du kit | La garder : Architect a la même, et P23 a inscrit cette exception à la règle des onglets. |
 | Q3. Les contrôles tenus du mode Composant se replient-ils en une ligne ? | une ligne repliée ; une bande par contrôle, comme aujourd'hui | Une ligne repliée : un contrôle tenu ne demande aucun geste. |
-| Q4. L'export local devient-il une destination du sélecteur ? | destination ; interrupteur des Réglages, comme aujourd'hui | Une destination : le designer choisit où part le travail au même endroit. |
-| Q5. Palettes adopte-t-il le pied et le sélecteur du kit ? | dans P49 ; dans une piste à part ; jamais | Dans une piste à part, après P49. |
+| Q4. Dans la piste B, l'export local devient-il une destination du sélecteur ? | destination ; interrupteur des Réglages, comme aujourd'hui | Une destination, avec le dernier dépôt mémorisé et le choix de tokens propre à chaque destination. |
+| Q5. Palettes adopte-t-il le pied et le sélecteur du kit ? | dans P49 ; dans une piste à part ; jamais | Dans une piste à part, après P49, si ses écrans en confirment le besoin. |
+| Q6. Les maquettes de la piste choisie montrent-elles les styles de P47 ? | oui ; après la refonte | Oui : les styles sans dossier, les blocages et le compte par style changent la liste et ses filtres. |
