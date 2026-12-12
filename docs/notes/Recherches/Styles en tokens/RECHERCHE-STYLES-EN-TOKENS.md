@@ -141,13 +141,28 @@ La taille et l'interligne en dur de chacun des 108 styles existent déjà en var
 1. Relevé du fichier et réponses aux questions.
 2. Forme dans `FORMAT.md` et les types du kit, avec une version 4 du format de tokens : une CLI de format 3 refuse les valeurs composées.
 3. Lecture et contrôle des composés dans le kit : références imbriquées, modes, garde.
-4. Lecture des styles par l'Exporter, en une seule passe avec celle qui sert déjà à reconnaître les familles de tokens.
+4. Lecture des styles par l'Exporter, dans la passe qui lit déjà les styles de texte pour reconnaître les familles de tokens (`liaisonsDesTextStyles`).
 5. Choix du designer : cartes, dossiers, rangement sur le poste.
 6. Construction des typographies, puis des ombres et dégradés, avec un test de chaque conversion.
 7. Garde de 1.17 étendue aux champs des composés.
 8. CSS et `ucm check` pour les composés.
 9. Bande des changements et textes.
 10. Vérification et publication des trois paquets ensemble.
+
+### Ce que P48 impose aux étapes 4 à 9
+
+P48 a sorti le calcul du mode Tokens du sandbox ([plan de P48](../Vitesse%20de%20l'Exporter/PLAN-VITESSE-DE-L'EXPORTER.md), étapes 1 et 2). Les styles suivent le même circuit, sans voie à part. Une case cochée répond en moins de 100 ms et ne fige jamais l'écran plus de 500 ms ; au repos, le plugin n'appelle pas Figma.
+
+- Le sandbox lit les styles une fois, dans `lireEtCopierLesVariables` (`src/code.ts`), à l'ouverture, à Actualiser et à Publier. Il copie chaque champ lu en objet simple dans `LectureDesVariables`, puis ne lit plus aucun objet de Figma. Une propriété lue sur l'hôte coûte environ 50 fois plus qu'une propriété de l'instantané (case 0.2 de P48).
+- L'instantané porte les styles. `instantaneDeLaLecture`, `serialiserLInstantane` et `rehydraterLInstantane` (`src/tokens/instantane.ts`) les copient, et un champ nouveau de la lecture déclare sa règle de transfert.
+- Le Worker de l'écran (`src/ui/calculDesTokens*.ts`) construit les composés, rend la vue, l'aplati, les changements et le verdict de la garde. Le repli du sandbox exécute le même code. Le test d'équivalence entre le Worker et le sandbox couvre une lecture avec styles.
+- Les mémoires indexées par lecture (`exportTokens.ts`, `contenuConstruit.ts`) se gardent par objet de lecture, donc un style changé arrive avec une lecture neuve. La clé d'un choix compte les dossiers de styles cochés.
+- La garde compare les champs d'un composé dans les contextes de ses seuls axes : l'union des axes des tokens qu'il cite (`contexteDeLaFeuille`, case 1.3 de P48). La table de référence paresseuse (case 1.2) calcule un composé seulement quand la garde le compare.
+- Publier reprend le verdict quand l'instantané neuf égale le précédent à l'octet (case 2.4 de P48). Un style changé, même dans un dossier décoché, change l'instantané et relance la garde entière.
+- Une case de dossier de styles met l'écran à jour par les fonctions pures de `tokens/choix.ts`, puis demande le contenu au Worker. Publier reste grisé jusqu'à sa réponse.
+- La trace `[ucm:mesure-tokens]` mesure la lecture des styles à part. Chaque lot ajoute un test qui compte des lectures ou des constructions, jamais une durée.
+
+Le relevé du 11 décembre a lu les 113 styles du fichier du client en 0,35 s, sur les objets de Figma. Le surcoût attendu à la lecture reste donc faible devant celle des 3 211 variables.
 
 ## 7. Décisions du mainteneur
 
