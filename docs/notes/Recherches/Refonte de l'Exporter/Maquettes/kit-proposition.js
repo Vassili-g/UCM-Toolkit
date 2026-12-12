@@ -36,8 +36,8 @@
   monter('entree','Entrée des changements','Bande du kit, sans dépliage',[P.entree()],['La bande ouvre la feuille. Son chevron pointe à droite, comme une entrée qui mène ailleurs.','Le titre tient sur une ligne. Au-delà, il se coupe par une ellipse.']);
   P.monter(planche,'kit-feuille','Feuille de détail',P.ecran({detail:'feuille'}),['Propriétaire proposé. Feuille du socle.','La marge haute reprend espace-page, soit 16 px. La feuille garde sa hauteur. La tête, les filtres et les colonnes restent fixes.']);
   monter('detail','Diff des changements','Changement, Jeton et les colonnes de Nomenclature d’Architect',[P.detail()],['Rouge barré pour ce qui part, vert pour ce qui arrive. Les signes de type, les pastilles de couleur et les étiquettes de mode gardent leur forme.']);
-  monter('compte','Compte sur la carte','CarteCochable et compte du kit',[P.collection('primitives'),P.collection('theme'),P.collection('brands')],['Le compte précède le chevron. La carte décochée garde son compte de retraits.']);
-  monter('styles','Styles de P47','Carte de collection et rangées cochables, forme de P47',[P.carteStyle('Textes'),P.carteStyle('Ombres'),P.carteStyle('Dégradés')],['Textes compte 24 styles répartis entre Bureau, Tablette et Mobile. Ombres compte Carte, Menu et Dialogue. Dégradés compte Aube.','La place et les signes des styles restent hors de cette revue.']);
+  monter('compte','Carte de collection','CarteCochable, compte du kit et tuile Signe',[P.collection('primitives'),P.collection('theme'),P.collection('brands'),P.library()],['Le signe gris de la sorte précède le nom. Le compte précède le chevron. La carte décochée garde son compte de retraits.','La library prend le signe library du kit.']);
+  monter('styles','Carte de styles','Carte de collection et rangées cochables de P47, avec la tuile Signe',[P.carteStyle('Textes'),P.carteStyle('Ombres'),P.carteStyle('Dégradés'),P.carteStyle('Textes',{theme:'sans-perte'})],['Textes prend text-style, Ombres usage-effet, Dégradés le signe neuf degrade.','Dégradés n’a aucun changement : la carte tait son compte.','La dernière carte montre la ligne grise d’une collection décochée sans perte.']);
   monter('champ','Champ','Champ du lot E, étiquette, saisie, aide et erreur',[
     exemple('Adresse',R.knChamp('repoUrl','https://github.com/exemple/design-system-v3',{etiquette:'Adresse du dépôt'})),
     exemple('Branche',R.knChamp('baseBranch','main')),
@@ -46,7 +46,7 @@
   ]);
   const signes=R.el('div','kn-rangee');for(const nom of ['telecharger','depot','modifie'])signes.append(exemple(nom,R.knSigne(nom)));
   const types=R.el('div','kn-rangee');for(const nom of Object.keys(P.traces))types.append(exemple(nom,P.signeType(nom)));
-  monter('signes','Signes neufs et signes repris','SIGNES pour les trois signes neufs du lot E. Signe pour les types Figma et les deux signes de style',[signes,types],['telecharger, depot et modifie restent des propositions de tracé. Les autres existent dans le kit.']);
+  monter('signes','Signes neufs et signes repris','SIGNES pour les signes neufs. Signe pour les signes du kit',[signes,types],['telecharger, depot, modifie, styles et degrade sont des propositions de tracé. Les autres existent dans le kit.','degrade dessine trois bandes de plus en plus claires dans un cadre. styles, quatre pastilles, sert seulement aux langages écartés I1, I2 et I4.']);
   const T='Tranché par la revue. ', M='Décidé par le mainteneur. ';
   const questions=[
     ['Q1. Quelle largeur par défaut et quelle largeur minimale ?', '520 px par défaut. Minimum 400 px ou 520 px.', `${T}520 px par défaut et au minimum. Le diff du kit garde ses deux colonnes à partir de 520 px.`],
@@ -70,6 +70,12 @@
     ['Q19. Comment nommer les sortes ?', 'Textes, Ombres, Dégradés. Styles de texte, Styles d’ombre, Styles de dégradé.', `${T}Textes, Ombres et Dégradés, sous le titre Styles. Le titre évite de répéter le mot.`],
     ['Q20. Où pointe le chevron de la bande des changements ?', 'Vers le bas. À droite.', `${T}À droite. La bande mène à une feuille, comme une entrée de navigation. Elle ne déplie rien sur place.`],
     ['Q21. Le pied de la feuille reste-t-il vide ?', 'Vide. La base comparée. Un bouton Fermer.', `${T}La base comparée. La croix de la tête ferme déjà la feuille.`],
+    ['Q22. Styles et collections sont-ils au même niveau ?', 'A, trois sections sœurs. B, deux groupes. C, deux vues. D, dépendances visibles.', `${T}B, deux groupes, Variables puis Styles. Figma et les outils du marché séparent variables et styles. La library fournit des variables et rejoint les collections.`],
+    ['Q23. Une tête de groupe porte-t-elle une case ?', 'Une case de groupe. Aucune case.', `${T}Aucune case. Chaque carte a la sienne, et une case de groupe retirerait 85 variables d’un clic.`],
+    ['Q24. Quel langage visuel distingue les cartes ?', 'I0 aucun signe. I1 par groupe. I2 par famille. I3 par sorte. I4 par sorte et par groupe.', `${T}I3, un signe gris de 16 px par sorte sur chaque carte. Le signe dit la sorte là où le designer choisit, et la feuille reprend les mêmes signes.`],
+    ['Q25. Quels signes prendre ?', 'Signes du kit. Signes neufs.', `${T}variable pour une collection, library pour une library, text-style pour Textes, usage-effet pour Ombres. degrade est neuf, car le kit n’a pas de signe de dégradé.`],
+    ['Q26. Quand montrer la dépendance d’un style à une collection ?', 'Toujours. Seulement quand une collection décochée change des styles.', `${T}Seulement quand elle change quelque chose. Sans perte, une ligne grise. Avec perte, la forme bloquante d’une collection.`],
+    ['Q27. Une carte sans changement affiche-t-elle 0 ?', 'Afficher 0 changements. Taire le compte.', `${T}Taire le compte. Un zéro ne demande aucun geste.`],
   ];
   window.QUESTIONS_G=questions;
   for(const question of questions){const tr=R.el('tr');question.forEach(t=>tr.append(R.el('td','',t)));document.getElementById('table-questions').append(tr);}

@@ -1,19 +1,5 @@
 /* Corrections de la revue P49. Chargée après maquette-pistes.css, dans la page et dans chaque écran. */
 
-/* La bande des changements : la bande du kit, titre sur une ligne, sans changer sa nature. À fusionner dans kit-neuf.css. */
-.proposition .pf-changements > .bande-element .titre { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
-/* Le compte de la bande garde la taille du compte d'une carte, pour se lire au même niveau. */
-.proposition .pf-changements > .bande-element .nombre { font-size: var(--corps); font-weight: 600; }
-
-/* L'état du pied reprend la ligne fixe de Palettes (ligneFixe.ts) : 24 px, fond de sévérité, police de l'interface. À fusionner dans kit-neuf.css. */
-.proposition .pf-etat-ton { display: inline-flex; flex: none; align-items: center; gap: var(--espace-serre); height: var(--hauteur-secondaire); margin-right: auto; padding: 0 var(--espace-controle); border: 0; border-radius: var(--rayon); font: inherit; font-size: var(--libelle); font-weight: 600; white-space: nowrap; }
-/* Le ton danger de la ligne fixe : le blocage se lit sur son fond. */
-.proposition .pf-etat-ton[data-ton="danger"] { background: var(--fond-danger); color: var(--texte-danger); cursor: pointer; }
-/* Le ton tenu : la même forme, en vert, après la publication. */
-.proposition .pf-etat-ton[data-ton="tenu"] { background: var(--fond-succes); color: var(--texte-succes); }
-/* L'étiquette bloquante est un bouton : son focus suit celui du socle. */
-.proposition .pf-etat-ton:focus-visible { outline: 2px solid var(--bordure-marque); outline-offset: 2px; }
-
 /* La feuille garde sa hauteur quel que soit le filtre : sa tête et son pied ne bougent pas. */
 .proposition .feuille { height: calc(100vh - 2 * var(--espace-page)); }
 /* Le pied de la feuille dit seulement la base comparée. */
@@ -39,16 +25,6 @@
 /* Le compte d'un groupe se range à droite de l'intertitre, en gris. */
 .proposition .pf-groupe > .intertitre .nombre { color: var(--texte-second); font-size: var(--corps); font-weight: 600; }
 
-/* Une destination du tiroir : la hauteur d'une action, le texte décollé du contour. À fusionner dans kit-neuf.css. */
-.proposition .pf-tiroir .pf-option-destination { min-height: calc(var(--hauteur-action) + var(--espace-controle)); padding: var(--espace-serre) var(--espace-bloc); gap: var(--espace-controle); }
-/* Deux destinations se suivent à l'écart serré, sans filet entre elles. */
-.proposition .pf-tiroir .pf-option-destination + .pf-option-destination { margin-top: var(--espace-controle); }
-/* Les filets du menu séparent seulement les destinations des actions. */
-.proposition .pf-tiroir .kn-menu hr { margin: var(--espace-controle) 0; }
-/* Les actions du tiroir s'alignent sur le texte des destinations. */
-.proposition .pf-tiroir .kn-option:not(.pf-option-destination) { padding-inline: var(--espace-bloc); }
-/* Le formulaire du tiroir perd le cadre de sa carte : le tiroir est déjà la surface. À fusionner dans kit-neuf.css. */
-.proposition .pf-tiroir .carte-depot:has(input) { padding: 0; border: 0; background: none; }
 
 /* Les réglages prennent la marge haute d'un panneau du socle. */
 .proposition .kn-panneau > .intertitre { margin-top: 0; }

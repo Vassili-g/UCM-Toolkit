@@ -1,4 +1,4 @@
-/* La revue part des DOM figés du lot E. Elle garde une seule forme par question tranchée. */
+/* La revue part des DOM figés du lot E. Elle garde une seule forme par question tranchée ; collections-et-styles.js montre les options écartées. */
 (() => {
   const R = window.REFONTE;
   const P = window.PROPOSITION = {};
@@ -9,7 +9,7 @@
     if(nom!=='reglages') svg.querySelectorAll('path').forEach(e => e.setAttribute('fill', 'none'));
     b.replaceChildren(svg); return b;
   };
-  // Tracés du kit, repris de packages/kit/src/referentiel/signes.ts.
+  // Tracés repris de packages/kit/src/referentiel/signes.ts, sauf styles et degrade.
   P.traces = {
     'type-color': '<path d="M8 2s4.6 4.9 4.6 7.9a4.6 4.6 0 0 1-9.2 0C3.4 6.9 8 2 8 2z"/>',
     'type-number': '<path d="M6.2 2.5 5 13.5M11 2.5l-1.2 11M2.8 6h10.7M2.5 10h10.7"/>',
@@ -17,10 +17,15 @@
     'type-boolean': '<rect x="1.5" y="4.5" width="13" height="7" rx="3.5"/><circle cx="11" cy="8" r="1.8" fill="currentColor"/>',
     'text-style': '<text x="8" y="12" font-size="10.5" text-anchor="middle" font-weight="650">Aa</text>',
     'usage-effet': '<rect x="2.5" y="2.5" width="8.5" height="8.5" rx="1.5"/><path d="M13.5 5.5v7a1 1 0 0 1-1 1h-7"/>',
+    variable: '<path d="M8 1.8 13.4 4.9v6.2L8 14.2 2.6 11.1V4.9z"/>',
+    library: '<path d="M3 3.5A1.5 1.5 0 0 1 4.5 2h8.5v10H4.5A1.5 1.5 0 0 0 3 13.5zM3 13.5A1.5 1.5 0 0 0 4.5 15H13"/>',
+    // styles et degrade sont proposés par la revue : quatre pastilles pour la famille, trois bandes dégradées dans un cadre.
+    styles: '<circle cx="5" cy="5" r="2.3"/><circle cx="11" cy="5" r="2.3"/><circle cx="5" cy="11" r="2.3"/><circle cx="11" cy="11" r="2.3"/>',
+    degrade: '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><rect x="4.6" y="4.6" width="2.4" height="6.8" fill="currentColor" stroke="none"/><rect x="7.6" y="4.6" width="2" height="6.8" fill="currentColor" stroke="none" opacity=".55"/><rect x="10.2" y="4.6" width="1.4" height="6.8" fill="currentColor" stroke="none" opacity=".25"/>',
   };
   P.libelles = {
     'type-color': 'color', 'type-number': 'number', 'type-string': 'string', 'type-boolean': 'boolean',
-    'text-style': 'text style', 'usage-effet': 'effect style',
+    'text-style': 'text style', 'usage-effet': 'effect style', variable: 'collection', library: 'library', styles: 'styles', degrade: 'dégradé',
   };
   P.signeType = id => {
     const e = R.el('span', 'signe');
@@ -104,7 +109,7 @@
   P.groupe = (nom, lignes = P.valeurs[nom]) => {
     const groupe = R.el('section', 'pf-groupe'); groupe.dataset.groupe = nom;
     const titre = R.clone('tokens-collections', '.intertitre');
-    R.texte(titre, 'h2', nom);
+    R.texte(titre, 'h2', nom); titre.prepend(P.signeType(P.sortes[nom] || 'variable'));
     titre.append(R.el('span', 'nombre', String(lignes ? lignes.length : 44))); groupe.append(titre);
     if (lignes) groupe.append(...lignes.map(P.ligne));
     return groupe;
@@ -134,52 +139,102 @@
     bande.querySelector('.chevron-svg').classList.add('suivant'); bande.dataset.detail = '';
     bloc.append(bande); return bloc;
   };
-  P.collection = (nom, {bloque=false,ouverte=nom==='theme',constat=false}={}) => {
-    const carte=R.carteOrigine(nom,ouverte); const droite=carte.querySelector('.droite');
-    droite.prepend(R.knCompte(nom==='primitives'?3:nom==='theme'?7:44,nom==='brands'));
-    if(bloque) {
-      const badge=R.clone('tokens-constat-collection','.pastille-compte'); badge.textContent='1'; badge.title='1 point bloquant'; droite.prepend(badge);
-    }
+  P.pastille = () => { const badge=R.clone('tokens-constat-collection','.pastille-compte'); badge.textContent='1'; badge.title='1 point bloquant'; return badge; };
+  P.constat = ({phrase, consequence, lignes, geste}) => {
+    const c = R.clone('tokens-points-bloquants', '.carte-constat');
+    R.texte(c, '.carte-constat-phrase', phrase); R.texte(c, '.carte-constat-consequence', consequence);
+    const encart = c.querySelector('.carte-constat-encart'), modele = encart.firstElementChild;
+    encart.replaceChildren(...lignes.map(texte => { const l = modele.cloneNode(true); l.textContent = texte; return l; }));
+    R.texte(c, '.carte-constat-geste > span:last-child', geste); return c;
+  };
+  // Le signe d'une carte se place avant son nom, dans la tête qui la déplie.
+  P.signer = (carte, signe) => { if (signe) carte.querySelector('.tete-bouton').prepend(P.signeType(signe)); return carte; };
+  // Un compte nul ne s'affiche pas : la carte n'a rien à annoncer.
+  P.compte = (nombre, retraits = false, singulier = false) => {
+    if (!nombre) return null; const compte = R.knCompte(nombre, retraits);
+    if (singulier && nombre === 1) compte.lastChild.textContent = ' changement'; return compte;
+  };
+  P.collection = (nom, {bloque=false,ouverte=nom==='theme',constat=false,signe='variable',decochee=nom==='brands'}={}) => {
+    const ouvert=ouverte&&!decochee; const carte=R.carteOrigine(nom,ouvert); const droite=carte.querySelector('.droite');
+    if(decochee && nom!=='brands') { carte.classList.add('ecartee'); const c=carte.querySelector('input'); c.checked=false; c.removeAttribute('checked'); }
+    const compte=P.compte(decochee?(nom==='theme'?42:44):(nom==='primitives'?3:7),decochee); if(compte) droite.prepend(compte);
+    if(bloque) droite.prepend(P.pastille());
     let corps=carte.querySelector('.noms-corps');
     if(!corps) {corps=R.el('div','noms-corps'); carte.append(corps);}
     if(constat) corps.prepend(R.clone('tokens-points-bloquants','.carte-constat'));
-    corps.hidden=!ouverte; carte.querySelector('.tete-bouton').setAttribute('aria-expanded',String(ouverte)); return carte;
+    corps.hidden=!ouvert; carte.querySelector('.tete-bouton').setAttribute('aria-expanded',String(ouvert));
+    return P.signer(carte, signe);
   };
-  P.carteStyle = nom => {
+  P.library = (signe = 'library') => P.signer(R.carteOrigine('Fondations inventées'), signe);
+  P.sortes = { Textes: 'text-style', Ombres: 'usage-effet', Dégradés: 'degrade' };
+  P.dependances = { Textes: 'primitives, theme', Ombres: 'primitives', Dégradés: 'primitives' };
+  P.carteStyle = (nom, {signe=P.sortes[nom], theme='', dependances=false}={}) => {
     const donnees = {
-      Textes: { nombre:24, dossiers:[['Bureau',8],['Tablette',8],['Mobile',8]], styles:['Titre / Grand','Titre / Moyen','Titre / Petit','Corps / Normal','Corps / Fort','Légende / Normal','Bouton / Normal','Note / Normal'] },
-      Ombres: { nombre:3, dossiers:[['Sans dossier',3]], styles:['Carte','Menu','Dialogue'] },
-      Dégradés: { nombre:1, dossiers:[['Sans dossier',1]], styles:['Aube'] },
+      Textes: { nombre:24, changements:1, dossiers:[['Bureau',8],['Tablette',8],['Mobile',8]], styles:['Titre / Grand','Titre / Moyen','Titre / Petit','Corps / Normal','Corps / Fort','Légende / Normal','Bouton / Normal','Note / Normal'] },
+      Ombres: { nombre:3, changements:1, dossiers:[['Sans dossier',3]], styles:['Carte','Menu','Dialogue'] },
+      Dégradés: { nombre:1, changements:0, dossiers:[['Sans dossier',1]], styles:['Aube'] },
     }[nom];
     const carte = R.carteOrigine('theme', true); carte.removeAttribute('data-collection'); carte.dataset.style = nom;
     R.texte(carte, '.nom', nom); R.texte(carte, '.meta', `${donnees.nombre} ${donnees.nombre === 1 ? 'style' : 'styles'}`);
     const choix = carte.querySelector('.tete > input'); choix.checked = true; choix.setAttribute('checked',''); choix.setAttribute('aria-label',`Publier les styles ${nom}`);
-    const compte = R.knCompte(nom === 'Dégradés' ? 0 : 1);
-    if(nom !== 'Dégradés') compte.lastChild.textContent = ' changement';
-    carte.querySelector('.droite').prepend(compte);
+    const compte = P.compte(donnees.changements, false, true); if (compte) carte.querySelector('.droite').prepend(compte);
+    const pile = carte.querySelector('.pile');
+    if (dependances) pile.append(R.el('span', 'meta', `Utilise ${P.dependances[nom]}`));
+    if (theme === 'sans-perte' && nom === 'Textes') pile.append(R.el('span', 'meta', 'Reçoit les valeurs de theme, non publiée'));
     const corps = carte.querySelector('.noms-corps'), modele = corps.querySelector('.rang').cloneNode(true);
     corps.replaceChildren(R.el('p','sous','Dossiers'));
-    for (const [dossier, compte] of donnees.dossiers) {
+    for (const [dossier, nombre] of donnees.dossiers) {
       const ligne = modele.cloneNode(true), caseDossier = ligne.querySelector('input');
       caseDossier.checked = true; caseDossier.setAttribute('checked',''); caseDossier.setAttribute('aria-label',`${nom}, ${dossier}`);
-      ligne.querySelector('span').replaceChildren(document.createTextNode(dossier), R.el('span','compte',String(compte)));
+      ligne.querySelector('span').replaceChildren(document.createTextNode(dossier), R.el('span','compte',String(nombre)));
       ligne.title = nom === 'Textes' ? donnees.styles.map(style => `${dossier} / ${style}`).join('\n') : donnees.styles.join(', ');
       corps.append(ligne);
     }
-    corps.hidden = nom !== 'Textes'; carte.querySelector('.tete-bouton').setAttribute('aria-expanded',String(!corps.hidden)); return carte;
+    const bloque = theme === 'bloque' && nom === 'Textes';
+    if (bloque) {
+      carte.querySelector('.droite').prepend(P.pastille());
+      corps.prepend(P.constat({
+        phrase: '2 styles de texte changent entre Clair et Sombre.',
+        consequence: 'Sans theme, le fichier publié ne garde qu’une des deux valeurs.',
+        lignes: ['Bureau / Titre / Grand', 'Bureau / Corps / Normal'],
+        geste: 'Cochez theme, ou décochez ces deux styles.',
+      }));
+    }
+    corps.hidden = !(nom === 'Textes' && (!theme || bloque)); carte.querySelector('.tete-bouton').setAttribute('aria-expanded',String(!corps.hidden));
+    return P.signer(carte, signe);
   };
-  P.titre = texte => { const t = R.clone('tokens-collections','.intertitre'); R.texte(t,'h2',texte); return t; };
-  // Les cartes de styles et leur place gardent la forme de P47 : la question des styles reste hors de cette revue.
-  P.liste = ({blocage=''}={}) => {
+  P.titre = (texte, signe = '') => {
+    const t = R.clone('tokens-collections','.intertitre'); R.texte(t,'h2',texte);
+    if (signe) t.prepend(P.signeType(signe)); return t;
+  };
+  /* structure : B deux groupes (retenue), A trois sections sœurs, C deux vues, D dépendances visibles.
+     langage : I3 un signe par sorte (retenu), I0 aucun signe, I1 signe de groupe, I2 signe commun par famille, I4 I3 et signe de groupe. */
+  P.liste = ({structure='B',langage='I3',theme='',blocage=''}={}) => {
+    const surCarte = ['I2','I3','I4'].includes(langage), surTitre = ['I1','I4'].includes(langage), commun = langage === 'I2';
     const collections = ['primitives','theme','brands'].map(nom => P.collection(nom, {
       bloque: blocage==='collection' && nom==='primitives',
-      ouverte: nom==='theme' || (nom==='primitives' && blocage==='collection'),
+      ouverte: (nom==='theme' && !theme) || (nom==='primitives' && blocage==='collection'),
       constat: blocage==='collection' && nom==='primitives',
+      decochee: nom==='brands' || (nom==='theme' && !!theme),
+      signe: surCarte ? 'variable' : '',
     }));
-    const styles = ['Textes','Ombres','Dégradés'].map(nom => P.carteStyle(nom));
-    const bloc = R.el('div','tokens-collections');
-    bloc.append(P.titre('Collections'), ...collections, P.titre('Styles'), ...styles, P.titre('Libraries'), R.carteOrigine('Fondations inventées'));
-    return [bloc];
+    const library = P.library(surCarte ? (commun ? 'variable' : 'library') : '');
+    const styles = Object.keys(P.sortes).map(nom => P.carteStyle(nom, {signe: surCarte ? (commun ? 'styles' : P.sortes[nom]) : '', theme, dependances: structure==='D'}));
+    const titre = (texte, signe) => P.titre(texte, surTitre ? signe : '');
+    const bloc = (...enfants) => { const l = R.el('div','tokens-collections'); l.append(...enfants); return l; };
+    if (structure === 'A') return [bloc(titre('Collections','variable'), ...collections, titre('Styles','styles'), ...styles, titre('Libraries','library'), library)];
+    if (structure === 'C') {
+      const onglets = R.clone('configuration-onglet-general', '.onglets'); onglets.setAttribute('aria-label', 'Variables ou styles');
+      const vues = [['variables','Variables',bloc(...collections, library)],['styles','Styles',bloc(...styles)]];
+      [...onglets.children].forEach((onglet, i) => {
+        const [id, libelle, panneau] = vues[i];
+        onglet.id = `onglet-${id}`; onglet.textContent = libelle; onglet.setAttribute('aria-controls', `vue-${id}`);
+        onglet.setAttribute('aria-selected', String(!i)); onglet.tabIndex = i ? -1 : 0;
+        panneau.id = `vue-${id}`; panneau.setAttribute('role','tabpanel'); panneau.setAttribute('aria-labelledby', onglet.id); panneau.hidden = !!i;
+      });
+      return [onglets, ...vues.map(v => v[2])];
+    }
+    return [bloc(titre('Variables','variable'), ...collections, library, titre('Styles','styles'), ...styles)];
   };
   P.pied = ({etat='pret',local=false,desactive=false,composant=false,variables=85}={}) => {
     const pied=R.knPied({deux:true,etat,panneau:desactive}); pied.classList.add('pf-pied');
@@ -237,13 +292,13 @@
     const panneau=R.panneauB('reglages').querySelector('.kn-panneau');
     const fermer=P.icon('fermer','Fermer'); fermer.dataset.fermerReglages=''; panneau.querySelector('.kn-icone').replaceWith(fermer); return panneau;
   };
-  P.ecran = ({scenario='S1',detail='',filtre='tout',blocage='',tiroir='',reglages=false}={}) => {
-    const composant=scenario==='S3'; const bloque=scenario==='S2'||composant; const local=scenario==='S5'||scenario==='S6';
+  P.ecran = ({scenario='S1',detail='',filtre='tout',blocage='',tiroir='',reglages=false,structure='B',langage='I3',theme=''}={}) => {
+    const composant=scenario==='S3'; const bloque=scenario==='S2'||composant||theme==='bloque'; const local=scenario==='S5'||scenario==='S6';
     const doc=composant?R.composant('0','S3'):R.tokens('0',scenario); const app=doc.getElementById('app');
     const barre=doc.querySelector('.barre-lecture'); const refresh=P.icon('synchroniser','Actualiser'); refresh.dataset.actualiserF='';
     const settings=P.icon('reglages','Réglages'); settings.dataset.reglagesF=''; barre.replaceChildren(refresh,settings);
-    if(!composant) doc.querySelector('.vue-tokens').replaceChildren(P.entree(), ...P.liste({blocage}));
-    const pied=P.pied({etat:bloque?'bloque':'pret',local,desactive:reglages,composant,variables:85}); doc.querySelector('.pied-publication').replaceWith(pied);
+    if(!composant) doc.querySelector('.vue-tokens').replaceChildren(P.entree(), ...P.liste({structure,langage,theme,blocage}));
+    const pied=P.pied({etat:bloque?'bloque':'pret',local,desactive:reglages,composant,variables:theme?43:85}); doc.querySelector('.pied-publication').replaceWith(pied);
     if(tiroir) {pied.append(P.tiroir(tiroir));pied.querySelector('[data-destination-f]').setAttribute('aria-expanded','true');}
     if(detail==='feuille') {app.append(P.feuille(filtre));app.querySelector('[data-detail]').setAttribute('aria-expanded','true');}
     if(reglages) doc.querySelector('.travail').replaceChildren(P.reglages());
@@ -338,7 +393,8 @@
   P.monter(rang,'S1-actuel','Aujourd’hui',P.actuel('S1'),['Les données reprennent celles du lot E.'],true);
   let r=P.commun(P.ecran());
   P.marquer(r,'.pf-changements','3','La bande des changements ouvre la feuille. Son chevron pointe à droite.');
-    P.monter(rang,'S1-proposition','Proposition',r,['La bande garde la forme d’aujourd’hui. À 520 px, son titre tient sur une ligne.','Les cartes de styles gardent la forme de P47.']);
+  P.marquer(r,'.tokens-collections > .intertitre','4','Deux groupes, Variables puis Styles, sans case de groupe.');
+    P.monter(rang,'S1-proposition','Proposition',r,['La bande garde la forme d’aujourd’hui. À 520 px, son titre tient sur une ligne.','Deux groupes, Variables puis Styles. Chaque carte porte le signe gris de sa sorte. La comparaison suit S1b.']);
   rang=P.rang('S1b','Lire le détail des changements','La feuille garde sa hauteur et sa tête quel que soit le filtre. Les colonnes reprennent Nomenclature d’Architect.',false);
   for (const [filtre, titre] of [['tout','Tout'],['nouvelle','Nouvelles'],['retiree','Retirées']]) {
     r=P.ecran({detail:'feuille',filtre});
