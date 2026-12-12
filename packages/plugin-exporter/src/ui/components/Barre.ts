@@ -4,7 +4,7 @@
  * connexion n'a plus de pastille ici : le pied de publication le portera.
  */
 import { creerBascule, type BasculeUi } from 'ucm-plugin-socle/src/ui/Bascule';
-import { createBackButton, createSettingsButton } from 'ucm-plugin-socle/src/ui/EnTete';
+import { createBackButton, createSettingsButton, creerBoutonIcone } from 'ucm-plugin-socle/src/ui/EnTete';
 import type { Mode } from '../../messages';
 import { TEXTES } from '../textes';
 
@@ -53,12 +53,11 @@ export function createBarre(
     auClic: onMode,
   });
 
-  const actualiser = document.createElement('button');
-  actualiser.type = 'button';
-  actualiser.className = 'bouton-discret';
-  actualiser.textContent = TEXTES.enTete.actualiser;
+  const actualiser = creerBoutonIcone('synchroniser', {
+    etiquette: TEXTES.enTete.actualiser,
+    infobulle: TEXTES.enTete.actualiser,
+  }, onActualiser);
   actualiser.hidden = true;
-  actualiser.addEventListener('click', () => onActualiser());
 
   const settingsButton = createSettingsButton(onSettings, {
     etiquette: TEXTES.enTete.configuration,

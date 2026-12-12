@@ -28,7 +28,12 @@ test('la barre porte la bascule Tokens/Composant, Actualiser et Configuration', 
   const groupe = racine.querySelector('.bascule');
   assert.ok(groupe, 'la bascule manque');
   assert.deepEqual(textes(groupe.children), ['Tokens', 'Composant']);
-  assert.deepEqual(textes(racine.querySelectorAll('.bouton-discret')), ['Actualiser']);
+  const actualiser = comme(barre.actualiser);
+  assert.ok(actualiser.classList.contains('icon-button'));
+  assert.equal(actualiser.textContent, '');
+  assert.equal(actualiser.getAttribute('aria-label'), 'Actualiser');
+  assert.equal(actualiser.hidden, true);
+  assert.equal(actualiser.querySelector('svg')?.getAttribute('width'), '12');
   const configuration = comme(barre.settingsButton);
   assert.equal(configuration.getAttribute('aria-label'), 'Configuration');
   assert.equal(configuration.textContent, '', 'le bouton Configuration ne porte pas de libellé');

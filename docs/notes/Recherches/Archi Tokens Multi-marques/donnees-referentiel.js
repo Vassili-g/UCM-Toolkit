@@ -546,6 +546,14 @@ window.REFERENTIEL = {
      "grille": 16
     },
     {
+     "id": "degrade",
+     "libelle": "dégradé",
+     "sens": "Un style de dégradé. Pour une ombre, prendre `usage-effet`.",
+     "emploi": "Une carte de styles de dégradé. Pour une ombre, prendre `usage-effet`.",
+     "trace": "<rect x=\"2.5\" y=\"2.5\" width=\"11\" height=\"11\" rx=\"1.5\"/><rect x=\"4.6\" y=\"4.6\" width=\"2.4\" height=\"6.8\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"7.6\" y=\"4.6\" width=\"2\" height=\"6.8\" fill=\"currentColor\" stroke=\"none\" opacity=\".55\"/><rect x=\"10.2\" y=\"4.6\" width=\"1.4\" height=\"6.8\" fill=\"currentColor\" stroke=\"none\" opacity=\".25\"/>",
+     "grille": 16
+    },
+    {
      "id": "usage-inconnue",
      "libelle": "couleur non lue",
      "sens": "Couleur dont la valeur ne se résout pas.",
@@ -1550,6 +1558,22 @@ window.REFERENTIEL = {
    },
    "signes": [
     {
+     "id": "depot",
+     "libelle": "dépôt",
+     "sens": "Un dépôt GitHub ou GitLab. Pour un fichier du dépôt, prendre `fichier`.",
+     "emploi": "Un dépôt GitHub ou GitLab dans le choix de la destination. Pour un fichier du dépôt, prendre `fichier`.",
+     "trace": "<rect x=\"2.5\" y=\"2\" width=\"11\" height=\"12\" rx=\"1.2\"/><path d=\"M5 2v12M8 5.2 6.5 6.7 8 8.2M10.5 5.2 12 6.7l-1.5 1.5\"/>",
+     "grille": 16
+    },
+    {
+     "id": "telecharger",
+     "libelle": "télécharger",
+     "sens": "Télécharge un artefact sur ce poste. Pour un dépôt distant, prendre `depot`.",
+     "emploi": "La destination « Télécharger sur ce poste » du pied de publication. Pour un dépôt distant, prendre `depot`.",
+     "trace": "<path d=\"M8 2v8M4.8 6.8 8 10l3.2-3.2M2.5 10v3.5h11V10\"/>",
+     "grille": 16
+    },
+    {
      "id": "contrat",
      "libelle": "contrat de composant",
      "sens": "Le .contract.json publié.",
@@ -1845,6 +1869,14 @@ window.REFERENTIEL = {
      "sens": "Retire un élément.",
      "emploi": "Retirer un élément d’une liste. Pour fermer une fenêtre, prendre `fermer`. En texte, le caractère « − » (champ glyphe) remplace le dessin.",
      "trace": "<path d=\"M3 8h10\"/>",
+     "grille": 16
+    },
+    {
+     "id": "modifie",
+     "libelle": "modifié",
+     "sens": "Une valeur qui change. Pour un nom qui change, prendre `avant-apres`.",
+     "emploi": "Une ligne de changement dont la valeur change. Pour un nom qui change, prendre `avant-apres`.",
+     "trace": "<path d=\"m4 10.5 6.5-6.5 2 2L6 12.5l-3 .5zM9.5 5l2 2\"/>",
      "grille": 16
     },
     {

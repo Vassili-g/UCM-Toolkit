@@ -238,7 +238,10 @@ function chaine() {
   const app = creerApplication(etat, () => ({ rendre() {}, actualiser: (auDemarrage: boolean) => actualisation.commencer(!auDemarrage) }) as never);
   const barre = creerBarre(app);
   const demarrer = () => app.actualiser(true);
-  const actualiser = lu(comme(barre.element).querySelector('.barre-lecture .bouton-discret'));
+  const actualiser = lu(comme(barre.element).querySelector('.barre-lecture .icon-button'));
+  assert.ok(actualiser.classList.contains('avec-libelle'));
+  assert.equal(actualiser.querySelector('span')?.textContent, 'Actualiser');
+  assert.equal(actualiser.querySelector('svg')?.getAttribute('width'), '12');
   const racineDesConstats = lu(coquille.panneaux.constats.contenu);
   return {
     envois, coquille, actualisation, etat, racineDesConstats, actualiser, demarrer,

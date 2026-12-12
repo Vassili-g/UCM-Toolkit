@@ -153,6 +153,10 @@ const ENGRENAGE = '<path d="M495.9 166.6c3.2 8.7.5 18.4-6.4 24.6l-43.3 39.4c1.1 
  * désigne un autre signe. Un signe sans entrée fait échouer le chargement du module.
  */
 const EMPLOIS: Readonly<Record<string, string>> = {
+  modifie: 'Une ligne de changement dont la valeur change. Pour un nom qui change, prendre `avant-apres`.',
+  degrade: 'Une carte de styles de dégradé. Pour une ombre, prendre `usage-effet`.',
+  depot: 'Un dépôt GitHub ou GitLab dans le choix de la destination. Pour un fichier du dépôt, prendre `fichier`.',
+  telecharger: 'La destination « Télécharger sur ce poste » du pied de publication. Pour un dépôt distant, prendre `depot`.',
   'type-color': 'Une variable de type Color, dans une liste de types. Pour la couleur d’un layer, prendre `usage-fill`.',
   'type-number': 'Une variable de type Number. Pour dire ce que le nombre règle, prendre le signe de la famille « Usage d’un nombre ».',
   'type-string': 'Une variable de type String. Pour un layer texte, prendre `text`.',
@@ -349,6 +353,7 @@ const SIGNES_SANS_EMPLOI: readonly Omit<SigneDuLangage, 'emploi'>[] = [
     ['champ-fill', 'champ fill', '<rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>', 'Le champ fill de Figma, cité sans couleur : un carré plein.'],
     ['champ-stroke', 'champ stroke', '<rect x="3.5" y="3.5" width="9" height="9" rx="2" stroke-width="2.2"/>', 'Le champ stroke de Figma, cité sans couleur : un carré cerné.'],
     ['usage-effet', 'shadow', '<rect x="2.5" y="2.5" width="8.5" height="8.5" rx="1.5"/><path d="M13.5 5.5v7a1 1 0 0 1-1 1h-7"/>', 'Couleur d’un effet.'],
+    ['degrade', 'dégradé', '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><rect x="4.6" y="4.6" width="2.4" height="6.8" fill="currentColor" stroke="none"/><rect x="7.6" y="4.6" width="2" height="6.8" fill="currentColor" stroke="none" opacity=".55"/><rect x="10.2" y="4.6" width="1.4" height="6.8" fill="currentColor" stroke="none" opacity=".25"/>', 'Un style de dégradé. Pour une ombre, prendre `usage-effet`.'],
     ['usage-inconnue', 'couleur non lue', '<path d="M8 2s4.6 4.9 4.6 7.9a4.6 4.6 0 0 1-9.2 0C3.4 6.9 8 2 8 2z" stroke-dasharray="2 1.6"/>', 'Couleur dont la valeur ne se résout pas.'],
   ]),
   ...famille('usage-nombre', [
@@ -462,6 +467,8 @@ const SIGNES_SANS_EMPLOI: readonly Omit<SigneDuLangage, 'emploi'>[] = [
     ['cran', 'cran', '<path d="M2 13.5h3v-3h3v-3h3v-3h3"/>', 'Un pas de la palette : 50 à 950.'],
   ]),
   ...famille('publication', [
+    ['depot', 'dépôt', '<rect x="2.5" y="2" width="11" height="12" rx="1.2"/><path d="M5 2v12M8 5.2 6.5 6.7 8 8.2M10.5 5.2 12 6.7l-1.5 1.5"/>', 'Un dépôt GitHub ou GitLab. Pour un fichier du dépôt, prendre `fichier`.'],
+    ['telecharger', 'télécharger', '<path d="M8 2v8M4.8 6.8 8 10l3.2-3.2M2.5 10v3.5h11V10"/>', 'Télécharge un artefact sur ce poste. Pour un dépôt distant, prendre `depot`.'],
     ['contrat', 'contrat de composant', DOC + tx('{}', 5.5, 8.2, 12), 'Le .contract.json publié.'],
     ['dtcg', 'tokens DTCG', '<path d="M8 1.5 13.5 4.4 8 7.3 2.5 4.4z"/><path d="m2.5 8 5.5 2.9L13.5 8M2.5 11.6l5.5 2.9 5.5-2.9"/>', 'Les tokens exportés.'],
     ['css', 'feuille CSS', DOC + tx('#', 6, 8.2, 12.2), 'La feuille des custom properties.'],
@@ -488,6 +495,7 @@ const SIGNES_SANS_EMPLOI: readonly Omit<SigneDuLangage, 'emploi'>[] = [
     ['menu', 'menu', '<circle cx="3" cy="8" r=".9" fill="currentColor"/><circle cx="8" cy="8" r=".9" fill="currentColor"/><circle cx="13" cy="8" r=".9" fill="currentColor"/>', 'Ouvre les autres actions d’une ligne.'],
     ['ajouter', 'ajouter', '<path d="M8 3v10M3 8h10"/>', 'Ajoute un élément.'],
     ['retirer', 'retirer', '<path d="M3 8h10"/>', 'Retire un élément.'],
+    ['modifie', 'modifié', '<path d="m4 10.5 6.5-6.5 2 2L6 12.5l-3 .5zM9.5 5l2 2"/>', 'Une valeur qui change. Pour un nom qui change, prendre `avant-apres`.'],
     ['avant-apres', 'avant, après', '<path d="M3.2 8h8.8M8.8 4.8 12 8l-3.2 3.2"/>', 'Va d’une valeur d’avant à la valeur d’après.'],
     ['separateur', 'séparateur de chemin', '<path d="m6 3.5 4.5 4.5L6 12.5"/>', 'Sépare deux niveaux d’un chemin.'],
     ['vide', 'vide', '<path d="M8 1.5 14.5 8 8 14.5 1.5 8z" stroke-dasharray="1.1 1.1"/>', 'Rien à montrer dans cette vue.'],

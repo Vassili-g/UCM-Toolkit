@@ -76,7 +76,7 @@ export function monter(modeInitial: 'tokens' | 'composant' = 'tokens', calculate
     settings: { depots: [], actif: null, destination: 'local', tokens, exportLocal: false },
   });
   const barre = () => comme(app.querySelector('.header'));
-  const bouton = (libelle: string) => barre().querySelectorAll('button').find((candidat) => candidat.textContent === libelle);
+  const bouton = (libelle: string) => barre().querySelectorAll('button').find((candidat) => (candidat.getAttribute('aria-label') ?? candidat.textContent) === libelle);
   const vue = (mode: string) => comme(app.querySelector(`[data-vue="${mode}"]`));
   return { app: comme(app), envois, recevoir, barre, bouton, vue, reglages,
     survoler: () => ecoutesDuDocument.get('mouseenter')?.(), focaliser: () => ecoutesDeLaFenetre.get('focus')?.(),

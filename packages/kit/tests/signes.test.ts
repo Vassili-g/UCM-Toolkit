@@ -99,9 +99,9 @@ test('les dix catégories du mode Tokens ont un signe dans rubrique-tokens', () 
   assert.deepEqual([...propres, ...reprises].sort(), ['a-creer', 'couches', 'cran', 'mode', 'nom', 'rangement', 'rompue', 'scope', 'types', 'valeurs']);
 });
 
-test('la famille interface porte quinze signes propres et reprend « différent » à écart', () => {
+test('la famille interface porte seize signes propres et reprend « différent » à écart', () => {
   const propres = SIGNES.filter((signe) => signe.famille === 'interface').map((signe) => signe.id);
-  assert.deepEqual(propres, ['chevron', 'fermer', 'lien-externe', 'reglages', 'poignee', 'loupe', 'tout-replier', 'panneau-lateral', 'synchroniser', 'menu', 'ajouter', 'retirer', 'avant-apres', 'separateur', 'vide']);
+  assert.deepEqual(propres, ['chevron', 'fermer', 'lien-externe', 'reglages', 'poignee', 'loupe', 'tout-replier', 'panneau-lateral', 'synchroniser', 'menu', 'ajouter', 'retirer', 'modifie', 'avant-apres', 'separateur', 'vide']);
   assert.deepEqual(sansEmploi(REPRISES_DE_SIGNES.find((reprise) => reprise.famille === 'interface')?.reprend), [{ id: 'ecart', libelle: 'différent' }]);
   assert.equal(FAMILLES_DE_SIGNES.find((famille) => famille.id === 'interface')?.teinte, null);
 });
@@ -213,4 +213,40 @@ test('svgDuSigne garde le rapport d’une grille qui n’est pas carrée', () =>
   assert.match(svg, /width="38" height="24\.18"/);
   assert.match(svgDuSigne('carte-apercu', 44), /width="44" height="28"/);
   assert.deepEqual(SIGNES.filter((signe) => signe.hauteur !== undefined).map((signe) => signe.famille).filter((famille, rang, liste) => liste.indexOf(famille) === rang), ['pictogramme-palettes']);
+});
+
+test('P49 : telecharger porte son tracé sans glyphe', () => {
+  const signe = SIGNES.find((signe) => signe.id === 'telecharger');
+  assert.ok(signe);
+  assert.equal(signe.trace, "<path d=\"M8 2v8M4.8 6.8 8 10l3.2-3.2M2.5 10v3.5h11V10\"/>");
+  assert.equal(signe.famille, 'publication');
+  assert.ok(signe.emploi);
+  assert.equal(signe.glyphe, undefined);
+});
+
+test('P49 : depot porte son tracé sans glyphe', () => {
+  const signe = SIGNES.find((signe) => signe.id === 'depot');
+  assert.ok(signe);
+  assert.equal(signe.trace, "<rect x=\"2.5\" y=\"2\" width=\"11\" height=\"12\" rx=\"1.2\"/><path d=\"M5 2v12M8 5.2 6.5 6.7 8 8.2M10.5 5.2 12 6.7l-1.5 1.5\"/>");
+  assert.equal(signe.famille, 'publication');
+  assert.ok(signe.emploi);
+  assert.equal(signe.glyphe, undefined);
+});
+
+test('P49 : degrade porte son tracé sans glyphe', () => {
+  const signe = SIGNES.find((signe) => signe.id === 'degrade');
+  assert.ok(signe);
+  assert.equal(signe.trace, "<rect x=\"2.5\" y=\"2.5\" width=\"11\" height=\"11\" rx=\"1.5\"/><rect x=\"4.6\" y=\"4.6\" width=\"2.4\" height=\"6.8\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"7.6\" y=\"4.6\" width=\"2\" height=\"6.8\" fill=\"currentColor\" stroke=\"none\" opacity=\".55\"/><rect x=\"10.2\" y=\"4.6\" width=\"1.4\" height=\"6.8\" fill=\"currentColor\" stroke=\"none\" opacity=\".25\"/>");
+  assert.equal(signe.famille, 'usage-couleur');
+  assert.ok(signe.emploi);
+  assert.equal(signe.glyphe, undefined);
+});
+
+test('P49 : modifie porte son tracé sans glyphe', () => {
+  const signe = SIGNES.find((signe) => signe.id === 'modifie');
+  assert.ok(signe);
+  assert.equal(signe.trace, "<path d=\"m4 10.5 6.5-6.5 2 2L6 12.5l-3 .5zM9.5 5l2 2\"/>");
+  assert.equal(signe.famille, 'interface');
+  assert.ok(signe.emploi);
+  assert.equal(signe.glyphe, undefined);
 });

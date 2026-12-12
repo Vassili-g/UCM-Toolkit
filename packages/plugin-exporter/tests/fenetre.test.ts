@@ -5,16 +5,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TAILLE_MINIMALE, TAILLE_PAR_DEFAUT, tailleValide } from '../src/fenetre';
 
-test('la fenêtre s’ouvre à 400 × 600 sans taille rangée', () => {
-  assert.deepEqual(tailleValide(undefined), { largeur: 400, hauteur: 600 });
+test('la fenêtre s’ouvre à 520 × 600 sans taille rangée', () => {
+  assert.equal(TAILLE_PAR_DEFAUT.largeur, 520);
+  assert.deepEqual(tailleValide(undefined), { largeur: 520, hauteur: 600 });
 });
 
-test('une largeur rangée de 320 est relevée à 400', () => {
-  assert.deepEqual(tailleValide({ largeur: 320, hauteur: 480 }), { largeur: 400, hauteur: 480 });
+test('une largeur rangée de 400 est relevée à 520', () => {
+  assert.deepEqual(tailleValide({ largeur: 400, hauteur: 600 }), { largeur: 520, hauteur: 600 });
 });
 
 test('une taille confortable passe telle quelle', () => {
-  assert.deepEqual(tailleValide({ largeur: 520, hauteur: 640 }), { largeur: 520, hauteur: 640 });
+  assert.deepEqual(tailleValide({ largeur: 700, hauteur: 600 }), { largeur: 700, hauteur: 600 });
 });
 
 test('une fenêtre plus petite que le minimum lisible est remontée au minimum', () => {
@@ -29,8 +30,8 @@ test('chaque dimension est bornée pour elle-même', () => {
 });
 
 test('une taille fractionnaire est arrondie : un pointeur ne rend pas des entiers', () => {
-  assert.deepEqual(tailleValide({ largeur: 480.4, hauteur: 500.6 }), {
-    largeur: 480,
+  assert.deepEqual(tailleValide({ largeur: 580.4, hauteur: 500.6 }), {
+    largeur: 580,
     hauteur: 501,
   });
 });
