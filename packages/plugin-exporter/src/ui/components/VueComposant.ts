@@ -3,7 +3,7 @@
  * L'analyse montre la carte du sujet avec les données de sélection, puis la jauge. Son résumé complète la carte, puis pose un
  * constat et les seuls contrôles effectués. La publication montre ses étapes, son résultat ou son échec avec le téléchargement de secours.
  *
- * Les offres de création des règles d'usage restent sous le nom. Le sujet affiché est le dernier composant analysé : une
+ * Les offres de création des règles d'usage restent sous la carte. Le sujet affiché est le dernier composant analysé : une
  * sélection hors composant ne l'efface pas.
  */
 import type { Cible } from '../../cible';
@@ -23,7 +23,6 @@ import { creerDetailReplie } from 'ucm-plugin-socle/src/ui/DetailReplie';
 import { TEXTES } from '../textes';
 import type { EtatNote, VueDeCommande } from './CarteCommande';
 import { createCompteRendu, creerAlerteDeNote, creerCarteDeRefus } from './CompteRendu';
-import { ecrireLaCible } from './citations';
 
 /** Le message de cible, dépouillé de son enveloppe. */
 type MessageCible = Extract<PluginMessage, { type: 'cible' }>;
@@ -88,22 +87,13 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
 
   const vide = creerEtatVide(TEXTES.composant.vide, true);
 
-  const nom = document.createElement('div');
-  nom.className = 'cible-nom';
-
-  const detail = document.createElement('div');
-  detail.className = 'cible-detail';
-
-  /** La liste des variantes que la mention du nom déplie : un frère du nom, posé seulement quand la mention en a une. */
-  let listeDesVariantes: HTMLElement | null = null;
-
   const avertissement = document.createElement('p');
   avertissement.className = 'cible-avertissement';
   avertissement.hidden = true;
 
   const sujet = document.createElement('div');
   sujet.className = 'sujet-composant';
-  sujet.append(nom, detail, avertissement);
+  sujet.append(avertissement);
 
   const creer = createButton({
     label: 'Créer les règles d’usage',
@@ -271,8 +261,6 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
     sansSource.hidden = offre !== 'document-sans-source';
 
     sujet.hidden = cibleAffichee === null;
-    nom.hidden = cibleAffichee !== null;
-    detail.hidden = cibleAffichee !== null;
     // Une alerte sans sujet (un refus avant tout composant lisible) remplace l'invite : elle dit déjà pourquoi rien ne s'affiche.
     vide.hidden = cibleAffichee !== null || progression !== null || note !== null;
 
@@ -329,20 +317,6 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
       selectionAffichee = message.selectionId;
       cibleAffichee = cible;
 
-      if (cible) {
-        // Le second message d'un même sujet ne redessine pas la mention : une liste dépliée reste dépliée.
-        if (change || !nom.firstChild) {
-          listeDesVariantes?.remove();
-          listeDesVariantes = ecrireLaCible(nom, cible.mention);
-          if (listeDesVariantes) nom.after(listeDesVariantes);
-        }
-        detail.textContent = message.detail ?? '';
-      } else {
-        listeDesVariantes?.remove();
-        listeDesVariantes = null;
-        nom.replaceChildren();
-        detail.textContent = '';
-      }
       avertissement.textContent = texte ?? '';
       avertissement.hidden = !texte;
       offre = cible ? message.offre ?? null : null;

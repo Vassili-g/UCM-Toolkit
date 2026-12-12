@@ -115,8 +115,8 @@ test('en cours, l’écran nomme le composant, avance la jauge et grise le pied'
   t.recevoir(cibleVide);
   lancer(t, cibleJeu, 1);
   assert.equal(comme(vue(t).querySelector('.vc-vide')).hidden, true);
-  assert.equal(comme(vue(t).querySelector('.cible-nom')).textContent.includes('Card'), true);
-  assert.equal(comme(vue(t).querySelector('.cible-detail')).textContent, cibleJeu.detail);
+  assert.equal(comme(vue(t).querySelector('.carte-composant h2')).textContent.includes('Card'), true);
+  assert.equal(comme(vue(t).querySelector('.cc-sous')).textContent, cibleJeu.detail);
   assert.equal(visible(t, '.progression'), true);
   assert.equal(comme(vue(t).querySelector('.progression-ligne')).textContent, 'Analyse du composant…');
 
@@ -160,8 +160,8 @@ test('analysé sans constat, l’écran montre le nom et le détail, aucune aler
   lancer(t, cibleJeu, 1);
   t.recevoir({ type: 'avancement', fraction: 1, operation: 1 });
   t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt à publier dans design-system.', action: 'Publier le composant', operation: 1 });
-  assert.equal(comme(vue(t).querySelector('.cible-nom')).textContent.includes('Card'), true);
-  assert.equal(comme(vue(t).querySelector('.cible-detail')).textContent, cibleJeu.detail);
+  assert.equal(comme(vue(t).querySelector('.carte-composant h2')).textContent.includes('Card'), true);
+  assert.equal(comme(vue(t).querySelector('.cc-sous')).textContent, cibleJeu.detail);
   assert.equal(visible(t, '.progression'), false, 'la jauge disparaît avec l’analyse');
   assert.equal(vue(t).querySelectorAll('.alerte').length, 0);
   assert.equal(boutonsDuPied(t).length, 1);
@@ -191,7 +191,7 @@ test('un refus du dépôt s’affiche par une alerte bloquante, sans jauge', () 
   assert.equal(alertes[0].classList.contains('ton-bloquant'), true);
   assert.equal(alertes[0].textContent.includes(refus), true);
   assert.equal(visible(t, '.progression'), false);
-  assert.equal(comme(vue(t).querySelector('.cible-nom')).textContent.includes('Card'), true);
+  assert.equal(comme(vue(t).querySelector('.carte-composant h2')).textContent.includes('Card'), true);
 });
 
 test('un refus sans composant lisible garde l’alerte et retire l’état vide', () => {
@@ -275,11 +275,11 @@ test('un autre composant remplace le sujet affiché', () => {
   assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, 'Button.contract.json');
 
   lancer(t, cibleJeu, 2);
-  const nom = comme(vue(t).querySelector('.cible-nom')).textContent;
+  const nom = comme(vue(t).querySelector('.carte-composant h2')).textContent;
   assert.equal(nom.includes('Card'), true);
   assert.equal(nom.includes('Button'), false);
   assert.equal(vue(t).querySelectorAll('.alerte').length, 0, 'l’alerte du composant précédent a disparu');
-  assert.equal(comme(vue(t).querySelector('.cible-detail')).textContent, cibleJeu.detail);
+  assert.equal(comme(vue(t).querySelector('.cc-sous')).textContent, cibleJeu.detail);
   assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, '', 'aucun fichier deviné avant le résumé de l’analyse');
 });
 
@@ -291,7 +291,7 @@ test('la sélection d’un calque hors composant garde le sujet et son analyse',
   t.recevoir(cibleVide);
   t.recevoir(cible([{ type: 'FRAME', name: 'Mise en page' }], ''));
   assert.equal(comme(vue(t).querySelector('.vc-vide')).hidden, true);
-  assert.equal(comme(vue(t).querySelector('.cible-nom')).textContent.includes('Card'), true);
+  assert.equal(comme(vue(t).querySelector('.carte-composant h2')).textContent.includes('Card'), true);
   assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, 'Card.contract.json');
   assert.equal(actualiser(t).hidden, false);
   const avant = t.envois.length;
@@ -414,7 +414,7 @@ test('P48 3.1 le refus provisoire du dessin garde le composant nommé', () => {
   t.recevoir({ ...verdict, code: 'a-publier', genre: 'component', action: 'publier' });
   t.recevoir({ type: 'status', state: 'error', text: TEXTES.publication.composantModifie });
   assert.ok(comme(vue(t).querySelector('.alerte')).textContent.includes(TEXTES.publication.composantModifie));
-  assert.ok(comme(vue(t).querySelector('.cible-nom')).textContent.includes('Card'));
+  assert.ok(comme(vue(t).querySelector('.carte-composant h2')).textContent.includes('Card'));
 });
 
 test('un sujet annoncé hors de toute analyse s’affiche dans la carte, jamais en pastille', () => {
@@ -423,6 +423,6 @@ test('un sujet annoncé hors de toute analyse s’affiche dans la carte, jamais 
   const resultat = comme(vue(t).querySelector('.resultat-composant'));
   assert.equal(resultat.hidden, false);
   assert.equal(comme(resultat.querySelector('.carte-composant h2')).textContent, 'Card');
-  assert.equal(visible(t, '.cible-nom'), false);
-  assert.equal(visible(t, '.cible-detail'), false);
+  assert.equal(vue(t).querySelector('.cible-nom'), null);
+  assert.equal(vue(t).querySelector('.cible-detail'), null);
 });

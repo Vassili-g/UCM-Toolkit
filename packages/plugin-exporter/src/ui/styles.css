@@ -63,17 +63,9 @@
   height: auto;
 }
 
-/* Le composant analysé : son nom, puis son genre et son nombre de variants. */
 .sujet-composant {
   display: grid;
   gap: var(--espace-serre);
-}
-
-.cible-nom {
-  font-size: var(--titre);
-  font-weight: 600;
-  line-height: var(--titre-interligne);
-  overflow-wrap: anywhere;
 }
 
 /* L'analyse en cours : la jauge du socle, puis la ligne qui dit l'étape. */
@@ -85,10 +77,6 @@
 .progression-ligne {
   color: var(--texte-second);
   overflow-wrap: anywhere;
-}
-
-.cible-detail {
-  color: var(--texte-second);
 }
 
 .carte-tokens .tokens-resume {
