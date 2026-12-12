@@ -1,11 +1,14 @@
 /**
  * Ce qui change et ce qui vient de changer : les deux colonnes Aujourd'hui et
  * Après l'application, une ligne de diff, la ligne verte d'une écriture réussie
- * et la carte qu'un clic ailleurs vient d'ouvrir. Les classes viennent de
- * `langage.css`.
+ * et la carte qu'un clic ailleurs vient d'ouvrir. Le tableau des changements
+ * (tête de colonnes, ligne, groupe, liste) range des variables et des styles
+ * sous trois colonnes, Nom, Publié et Après la publication, sur le diff et les
+ * colonnes du diff. Les classes viennent de `langage.css`.
  */
 import { texteDuType, type Contenu } from './Alerte';
-import { glypheDe } from './Signe';
+import { creerPastilleDeCouleur, creerSegmentAncien, creerSegmentNouveau } from './Chemin';
+import { creerSigne, glypheDe } from './Signe';
 
 /** La légende des deux colonnes d'un diff. */
 export function creerColonnes(avant: string, apres: string, { avecCase = true }: { avecCase?: boolean } = {}): HTMLDivElement {
@@ -54,6 +57,180 @@ export function creerLigneDeDiff(avant: Contenu, apres: Contenu, { coche = true,
   fleche.textContent = `${glypheDe('avant-apres')} `;
   colonneApres.append(fleche, apres);
   element.append(colonneAvant, colonneApres);
+  return element;
+}
+
+/** Les mots du tableau des changements ; l'appelant écrit les textes définitifs. */
+export interface LibellesDeTableau {
+  readonly nom: string;
+  readonly avant: string;
+  readonly apres: string;
+  /** La cellule d'un renommage, qui garde sa valeur. */
+  readonly memeValeur: string;
+  /** La cellule d'une valeur qui n'existe pas encore ou plus. */
+  readonly absent: string;
+}
+
+const LIBELLES_DU_TABLEAU: LibellesDeTableau = {
+  nom: 'Nom',
+  avant: 'Publié',
+  apres: 'Après la publication',
+  memeValeur: 'Même valeur',
+  absent: '—',
+};
+
+/** La tête du tableau : la colonne Nom, puis les deux colonnes du diff sans case. */
+export function creerTeteDeChangements(libelles: Partial<LibellesDeTableau> = {}): HTMLDivElement {
+  const { nom, avant, apres } = { ...LIBELLES_DU_TABLEAU, ...libelles };
+  const element = document.createElement('div');
+  element.className = 'tete-changements';
+  const colonneNom = document.createElement('span');
+  colonneNom.className = 'colonne-nom';
+  colonneNom.textContent = nom;
+  element.append(colonneNom, creerColonnes(avant, apres, { avecCase: false }));
+  return element;
+}
+
+export type NatureDeChangement = 'modifiee' | 'nouvelle' | 'retiree' | 'renommee';
+
+/** Une valeur du tableau ; `couleur`, une valeur CSS, ajoute la pastille avant le texte. */
+export interface ValeurDeChangement {
+  readonly texte: string;
+  readonly couleur?: string;
+}
+
+export interface LigneDeChangement {
+  readonly nature: NatureDeChangement;
+  /** L'identifiant du signe du kit : le type de la variable (`type-color`…) ou la sorte du style. */
+  readonly signe: string;
+  /** Le nom d'aujourd'hui ; pour un renommage, le nouveau. */
+  readonly nom: string;
+  /** Le nom publié d'un renommage. */
+  readonly ancienNom?: string;
+  /** La valeur publiée. Absente pour une variable nouvelle. */
+  readonly avant?: ValeurDeChangement;
+  /** La valeur après la publication. Absente pour une variable retirée. */
+  readonly apres?: ValeurDeChangement;
+  /** Le mode d'une valeur propre à un mode. */
+  readonly mode?: string;
+  /** Le champ d'un style que la valeur décrit. */
+  readonly champ?: string;
+}
+
+/** Un renommage : le segment qui reste en texte, le segment qui part en rouge barré, le segment qui arrive en vert. */
+function cheminRenomme(ancien: string, nouveau: string): HTMLSpanElement {
+  const element = document.createElement('span');
+  element.className = 'ch';
+  const anciens = ancien.split('/');
+  const nouveaux = nouveau.split('/');
+  for (let rang = 0; rang < Math.max(anciens.length, nouveaux.length); rang += 1) {
+    if (rang > 0) element.append('/');
+    const a = anciens[rang];
+    const n = nouveaux[rang];
+    if (a === n) element.append(n);
+    else if (a === undefined) element.append(creerSegmentNouveau(n));
+    else if (n === undefined) element.append(creerSegmentAncien(a));
+    else element.append(creerSegmentAncien(a), ' ', creerSegmentNouveau(n));
+  }
+  return element;
+}
+
+function cheminDeLigne({ nature, nom, ancienNom }: LigneDeChangement): HTMLSpanElement {
+  if (nature === 'renommee') return cheminRenomme(ancienNom ?? nom, nom);
+  const element = document.createElement('span');
+  element.className = 'ch';
+  if (nature === 'nouvelle') element.append(creerSegmentNouveau(nom));
+  else if (nature === 'retiree') element.append(creerSegmentAncien(nom));
+  else element.append(nom);
+  return element;
+}
+
+function valeurDe({ texte, couleur }: ValeurDeChangement, marque: 'ancienne' | 'nouvelle'): HTMLSpanElement {
+  const element = document.createElement('span');
+  // Un littéral par classe : la loi des styles ne lit que les classes écrites en toutes lettres.
+  if (marque === 'ancienne') element.className = 'valeur-changement seg-ancien';
+  else element.className = 'valeur-changement seg-nouveau';
+  if (couleur !== undefined) element.append(creerPastilleDeCouleur(couleur));
+  element.append(texte);
+  return element;
+}
+
+function valeurAbsente(texte: string): HTMLSpanElement {
+  const element = document.createElement('span');
+  element.className = 'valeur-absente';
+  element.textContent = texte;
+  return element;
+}
+
+/** Une ligne du tableau : le signe, le nom, le mode et le champ, puis le diff Publié / Après la publication. */
+export function creerLigneDeChangement(ligne: LigneDeChangement, libelles: Partial<LibellesDeTableau> = {}): HTMLDivElement {
+  const { memeValeur, absent } = { ...LIBELLES_DU_TABLEAU, ...libelles };
+  const element = document.createElement('div');
+  element.className = 'ligne-changement';
+  element.setAttribute('data-nature', ligne.nature);
+  const tete = document.createElement('div');
+  tete.className = 'ligne-changement-tete';
+  tete.append(creerSigne(ligne.signe), cheminDeLigne(ligne));
+  if (ligne.mode) {
+    const mode = document.createElement('span');
+    mode.className = 'chg-mode';
+    mode.textContent = ligne.mode;
+    tete.append(mode);
+  }
+  if (ligne.champ) {
+    const champ = document.createElement('span');
+    champ.className = 'champ-changement';
+    champ.textContent = ligne.champ;
+    tete.append(champ);
+  }
+  let diff: HTMLDivElement;
+  if (ligne.nature === 'renommee') {
+    diff = creerLigneDeDiff('', '', { coche: null });
+    const meme = document.createElement('span');
+    meme.className = 'meme-valeur';
+    meme.textContent = memeValeur;
+    diff.replaceChildren(meme);
+  } else {
+    diff = creerLigneDeDiff(
+      ligne.nature === 'nouvelle' || !ligne.avant ? valeurAbsente(absent) : valeurDe(ligne.avant, 'ancienne'),
+      ligne.nature === 'retiree' || !ligne.apres ? valeurAbsente(absent) : valeurDe(ligne.apres, 'nouvelle'),
+      { coche: null },
+    );
+  }
+  element.append(tete, diff);
+  return element;
+}
+
+export interface OptionsDeGroupeDeChangements {
+  readonly nom: string;
+  /** Le signe de la sorte du groupe : collection, library, styles. */
+  readonly signe: string;
+  /** Le compte à droite ; le nombre de lignes par défaut. */
+  readonly compte?: number;
+  readonly lignes: readonly HTMLElement[];
+}
+
+/** Un groupe de lignes sous un intertitre : le signe de la sorte, le nom, le compte. */
+export function creerGroupeDeChangements({ nom, signe, compte, lignes }: OptionsDeGroupeDeChangements): HTMLElement {
+  const element = document.createElement('section');
+  element.className = 'groupe-changements';
+  const intertitre = document.createElement('div');
+  intertitre.className = 'intertitre';
+  const titre = document.createElement('h2');
+  titre.textContent = nom;
+  const nombre = document.createElement('span');
+  nombre.className = 'nombre';
+  nombre.textContent = String(compte ?? lignes.length);
+  intertitre.append(creerSigne(signe), titre, nombre);
+  element.append(intertitre, ...lignes);
+  return element;
+}
+
+/** La liste des groupes : l'élément du corps de feuille qui défile. */
+export function creerListeDeChangements(...groupes: readonly HTMLElement[]): HTMLDivElement {
+  const element = document.createElement('div');
+  element.className = 'liste-changements';
+  element.append(...groupes);
   return element;
 }
 

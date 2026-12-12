@@ -515,6 +515,52 @@ select.input:hover {
 }
 
 /*
+ * La feuille ancrée en haut (`createFeuille({ ancrage: 'haut' })`) : le tableau
+ * des changements de l'Exporter. Sa hauteur ne dépend ni du contenu ni du
+ * filtre, pour que sa tête garde la même place d'un filtre à l'autre.
+ */
+/* Le voile colle la feuille en haut et lui laisse la marge de page tout autour. */
+.feuille-voile-haut {
+  align-items: flex-start;
+  padding: var(--espace-page);
+  box-sizing: border-box;
+}
+
+/* La hauteur est fixe : le contenu et le filtre ne la font pas varier. Une feuille posée sur toute la largeur reprend un contour fermé. */
+.feuille-voile-haut .feuille {
+  height: calc(100vh - 2 * var(--espace-page));
+  max-height: calc(100vh - 2 * var(--espace-page));
+  border-bottom: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+}
+
+/* Le corps ne défile plus : ses éléments se rangent en colonne, et seule la liste prend le reste de la hauteur. */
+.feuille-voile-haut .feuille-corps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-bloc);
+  overflow: hidden;
+}
+
+/* Les filtres et la tête de colonnes gardent leur hauteur. */
+.feuille-voile-haut .feuille-corps > * {
+  flex: none;
+}
+
+/* La liste prend la hauteur restante, `min-height: 0` lui permet de défiler. */
+.feuille-voile-haut .feuille-corps > .liste-changements {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Le pied dit seulement la base comparée : un paragraphe gris, sans marge. */
+.feuille-voile-haut .feuille-pied p {
+  margin: 0;
+  color: var(--texte-second);
+  font-size: var(--corps);
+}
+
+/*
  * L'entrée : le voile passe de transparent à `--fond-voile` pendant que la
  * feuille glisse de toute sa hauteur. La sortie rejoue le mouvement à l'envers,
  * sur un voile devenu inerte (`Feuille.ts` pose `sortante`).
