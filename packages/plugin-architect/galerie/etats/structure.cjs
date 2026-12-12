@@ -428,7 +428,7 @@ ETATS.push(
  * précédente restent affichées et désactivées, Noms est en cours tant que le bilan manque et Appliquer est inactif. La durée paraît à la
  * dernière réponse.
  */
-const actualiser = { clic: '.barre-lecture .bouton-discret' };
+const actualiser = { clic: '.barre-lecture .icon-button:first-child' };
 const actualiserEtAttendre = { ...actualiser, attendre: '#panneau-a-appliquer .accueil:not([hidden])' };
 ETATS.push(
   {

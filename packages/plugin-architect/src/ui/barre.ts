@@ -9,7 +9,7 @@
  */
 import { creerBascule } from 'ucm-plugin-socle/src/ui/Bascule';
 import { creerPastilleDeCompte } from 'ucm-plugin-socle/src/ui/Alerte';
-import { createSettingsButton } from 'ucm-plugin-socle/src/ui/EnTete';
+import { createSettingsButton, creerBoutonIcone } from 'ucm-plugin-socle/src/ui/EnTete';
 import { creerSvgDuSigne } from 'ucm-plugin-socle/src/ui/Signe';
 import type { Disposition } from '../fenetre';
 import type { Constat } from '../messages/commun';
@@ -47,12 +47,11 @@ export function creerBarre(app: Application): Composant {
   const lecture = document.createElement('div');
   lecture.className = 'barre-lecture';
 
-  const actualiser = document.createElement('button');
-  actualiser.type = 'button';
-  actualiser.className = 'bouton-discret';
-  actualiser.textContent = TEXTES.actualiser;
-  actualiser.title = TEXTES.actualiserAide;
-  actualiser.addEventListener('click', () => app.actualiser());
+  const actualiser = creerBoutonIcone('synchroniser', {
+    etiquette: TEXTES.actualiser,
+    infobulle: TEXTES.actualiserAide,
+    texte: TEXTES.actualiser,
+  }, () => app.actualiser());
 
   const annuler = document.createElement('button');
   annuler.type = 'button';

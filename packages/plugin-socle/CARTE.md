@@ -44,7 +44,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - inventaireDeNoms.ts : acquisition de l'inventaire depuis Figma : ports de lecture, lecture par lots, lecture du suivi de Palettes ; forme de l'inventaire et protection sont dans `@ucm-kit/core/nommage`
 - bibliotheque.ts : noms des variables des libraries activées (sans valeur), lus huit collections à la fois par `limiteur.ts`, et choix de la library la plus liée
 - identifiantsDeLibrary.ts : clé publiée lue dans l'identifiant d'une variable ou d'une collection de library
-- ui/ : bouton, onglets dont un peut être indisponible (désactivé, sauté par les flèches), interrupteur, chevron `Chevron.ts` (signe `chevron` du kit, SVG qui tourne par CSS), feuille modale, poignée de redimensionnement, bouton « Configuration » (engrenage puis libellé ; tracés `poignee` et `reglages` du kit), bascule de l'en-tête et composants du langage visuel (voir `## src/ui/`)
+- ui/ : bouton, onglets dont un peut être indisponible (désactivé, sauté par les flèches), interrupteur, chevron `Chevron.ts` (signe `chevron` du kit, SVG qui tourne par CSS), feuille modale (option `ancrage: 'haut'` : voile en haut, hauteur fixe, seule la liste défile), poignée de redimensionnement, bouton « Configuration » (engrenage puis libellé ; tracés `poignee` et `reglages` du kit), bascule de l'en-tête et composants du langage visuel (voir `## src/ui/`)
 
 ## src/composant/
 - annonce.ts : le type `Annonce`, par lequel le moteur dit son étape sans dépendre de l'UI
@@ -129,7 +129,8 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - Jeton.ts : jeton d'un renommage, flèche, mot de place
 - Terme.ts : terme de Figma cité dans une phrase, comme un scope (`terme-figma`)
 - Alerte.ts : les cinq types d'alerte, tirés de `TYPES_D_ALERTE` du kit : icône, gravité, alerte, liseré, pastille de compte, lien externe (signe `lien-externe`) ; `svgDeLAlerte` rend l'icône en texte sans DOM, et `texteDuType` lit le repli texte du kit
-- Changement.ts : colonnes et ligne de diff, ligne de réussite, carte ciblée
+- Changement.ts : colonnes et ligne de diff, ligne de réussite, carte ciblée ; le tableau des changements de l'Exporter (`creerTeteDeChangements`, `creerLigneDeChangement`, `creerGroupeDeChangements`, `creerListeDeChangements`) : Nom, Publié, Après la publication, bâti sur `creerColonnes` et `creerLigneDeDiff` sans case
+- EnTete.ts : `creerBoutonIcone` pose un signe du kit en 12 px avec un nom accessible ou un texte visible ; `createSettingsButton` choisit `reglages` ; retour et bascule entre travail et configuration
 - Bascule.ts : `creerBascule`, groupe de deux boutons à `aria-pressed` (`.bascule`, `.bascule-choix`), sans rappel sur le choix actif
 - CarteCochable.ts : `creerCarteCochable`, `.carte > .tete > .case + .tete-bouton(.pile, .droite)` suivi du corps `.noms-corps` (case sœur de la tête, chevron du socle, `.ecartee`, tête sans bouton quand la carte ne se déplie pas), `creerPileDeCarte` (nom et lignes grises), `creerIntertitre` (titre d'une liste de cartes), `creerTitreDeRangees` (titre discret d'un groupe de rangées), `creerRangee` (case, libellé, nombre en gris, verrou avec sa raison) et `creerCaseACocher`
 - Bande.ts : `creerBande` (`.bande-element` : signe, titre, nombre, chevron sous `aria-expanded` ; variante `compacte` de 22 px), `creerBandeTenue` et `creerBandeEnCours` (groupes sans bouton), `creerPuce` (`.puce-element` à `aria-pressed`) et `creerGroupeDePuces` (`.sommaire-elements`, variante `compact`)

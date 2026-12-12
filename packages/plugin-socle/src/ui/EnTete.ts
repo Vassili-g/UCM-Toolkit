@@ -1,29 +1,48 @@
 /**
- * Ce que l'en-tête d'un plugin partage : le bouton en forme d'engrenage qui
+ * Ce que l'en-tête d'un plugin partage : le bouton à icône, l'engrenage qui
  * ouvre la configuration, le bouton de retour, et la bascule entre la vue de
  * travail et la configuration. Chaque plugin compose le reste de son en-tête.
  */
 import { creerSvgDuSigne } from './Signe';
 
 /**
- * L'icône de réglages : le signe `reglages` du kit (Font Awesome Free Solid 6.7.2, gear), embarqué en SVG. Dans le sandbox
- * Figma, le kit distant ne remplace pas toujours les éléments `<i>`.
- */
-function createSettingsIcon(): SVGSVGElement {
-  const icon = creerSvgDuSigne('reglages', 12);
-  icon.setAttribute('focusable', 'false');
-  return icon;
-}
-
-/**
- * Les libellés de l'engrenage ; chaque plugin peut nommer sa configuration.
- * Avec `texte`, le bouton le montre à droite de l'engrenage et ce texte est son
+ * Avec `texte`, le bouton le montre à droite du signe et ce texte est son
  * nom accessible : `etiquette` n'est alors pas posée.
  */
-export interface LibellesDeLEngrenage {
+export interface LibellesDuBoutonIcone {
   readonly etiquette: string;
   readonly infobulle: string;
   readonly texte?: string;
+}
+
+export type LibellesDeLEngrenage = LibellesDuBoutonIcone;
+
+/**
+ * Un bouton fait d'un signe du kit, embarqué en SVG de 12 px : dans le sandbox Figma, le kit distant ne remplace pas
+ * toujours les éléments `<i>`. Le texte visible porte le nom accessible ; sans texte, `etiquette` le porte.
+ */
+export function creerBoutonIcone(
+  signe: string,
+  libelles: LibellesDuBoutonIcone,
+  auClic: () => void,
+): HTMLButtonElement {
+  const bouton = document.createElement('button');
+  bouton.type = 'button';
+  bouton.className = 'icon-button';
+  bouton.title = libelles.infobulle;
+  const icone = creerSvgDuSigne(signe, 12);
+  icone.setAttribute('focusable', 'false');
+  bouton.appendChild(icone);
+  if (libelles.texte === undefined) {
+    bouton.setAttribute('aria-label', libelles.etiquette);
+  } else {
+    bouton.classList.add('avec-libelle');
+    const texte = document.createElement('span');
+    texte.textContent = libelles.texte;
+    bouton.appendChild(texte);
+  }
+  bouton.addEventListener('click', () => auClic());
+  return bouton;
 }
 
 /** Le bouton en forme d'engrenage qui ouvre la configuration ([ENT-21]). */
@@ -31,21 +50,7 @@ export function createSettingsButton(
   onSettings: () => void,
   libelles: LibellesDeLEngrenage = { etiquette: 'Ouvrir la configuration', infobulle: 'Configuration' },
 ): HTMLButtonElement {
-  const settingsButton = document.createElement('button');
-  settingsButton.type = 'button';
-  settingsButton.className = 'icon-button';
-  settingsButton.title = libelles.infobulle;
-  settingsButton.appendChild(createSettingsIcon());
-  if (libelles.texte === undefined) {
-    settingsButton.setAttribute('aria-label', libelles.etiquette);
-  } else {
-    settingsButton.classList.add('avec-libelle');
-    const texte = document.createElement('span');
-    texte.textContent = libelles.texte;
-    settingsButton.appendChild(texte);
-  }
-  settingsButton.addEventListener('click', () => onSettings());
-  return settingsButton;
+  return creerBoutonIcone('reglages', libelles, onSettings);
 }
 
 /** Le bouton qui ramène de la configuration à la vue de travail, masqué au départ. */
