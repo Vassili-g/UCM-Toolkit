@@ -6,20 +6,11 @@
  * neutre ou garde sa place vide : un message qui paraît pendant un geste ne
  * déplace aucun contrôle ([UI-20]).
  */
-import { creerIcone, type TypeDAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
-import { creerSvgDuSigne } from 'ucm-plugin-socle/src/ui/Signe';
+import { creerSqueletteDeLigne, iconeDeLigne, type TonDeLigne } from 'ucm-plugin-socle/src/ui/LigneFixe';
 import { memoriserVues, lireTexte, type Localisation, type Texte } from './localisation';
 
-/** Le ton d'une ligne. Sa couleur ne dit que la sévérité, et son icône la redit sans couleur ([VER-14]). */
-export type TonDeLaLigne = 'neutre' | 'avertissement' | 'danger' | 'butee';
-
-/** Les tons de sévérité prennent l'alerte du socle qui porte leur sens ; la butée, le signe `butee` du kit ; le ton neutre n'a pas d'icône. */
-const ALERTE_DU_TON: Readonly<Record<'avertissement' | 'danger', TypeDAlerte>> = { avertissement: 'corriger', danger: 'bloquant' };
-
-function iconeDuTon(ton: TonDeLaLigne): readonly Node[] {
-  if (ton === 'neutre') return [];
-  return [ton === 'butee' ? creerSvgDuSigne('butee', 12) : creerIcone(ALERTE_DU_TON[ton])];
-}
+/** Le ton d'une ligne de Palettes : ceux du socle, sans le ton `tenu` de la zone de publication. */
+export type TonDeLaLigne = Exclude<TonDeLigne, 'tenu'>;
 
 /** L'écart entre la ligne et sa bulle, et entre la bulle et le bord de la fenêtre. */
 const ECART = 4;
@@ -87,20 +78,10 @@ function construireVues(i18n: Localisation) {
   window.addEventListener('resize', fermer);
 
   function createLigneFixe(): LigneFixeUi {
-    const element = document.createElement('div');
-    element.className = 'ligne-fixe';
-    element.dataset.ton = 'neutre';
-    const icone = document.createElement('span');
-    icone.className = 'ligne-fixe-icone';
-    icone.setAttribute('aria-hidden', 'true');
-    const bouton = document.createElement('button');
-    bouton.type = 'button';
-    bouton.className = 'ligne-fixe-texte';
+    const { element, icone, texte, gestes: gestesDeLaLigne } = creerSqueletteDeLigne();
+    const bouton = texte as HTMLButtonElement;
     bouton.setAttribute('aria-expanded', 'false');
     bouton.setAttribute('aria-controls', bulle.id);
-    const gestesDeLaLigne = document.createElement('span');
-    gestesDeLaLigne.className = 'ligne-fixe-gestes';
-    element.append(icone, bouton, gestesDeLaLigne);
 
     let texteCourant: Texte = '';
     bouton.addEventListener('click', () => {
@@ -113,7 +94,7 @@ function construireVues(i18n: Localisation) {
       poser(texte, ton = 'neutre', gestes = []) {
         texteCourant = texte;
         element.dataset.ton = ton;
-        icone.replaceChildren(...iconeDuTon(ton));
+        icone.replaceChildren(...iconeDeLigne(ton));
         i18n.lier(bouton, 'textContent', texte);
         i18n.lier(bouton, 'title', texte);
         bouton.disabled = lireTexte(texte) === '';

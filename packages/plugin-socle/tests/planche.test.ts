@@ -29,7 +29,7 @@ test('la planche est construite en sombre, à la taille du cadre s-planche, avec
       assert.ok(page.includes('.planche-rangee'), `${mode} : les coques de la planche`);
       assert.ok(!page.includes('class="figma-dark"'), mode);
       for (const { libelle } of TYPES_D_ALERTE) assert.ok(page.includes(libelle), `${mode} : « ${libelle} » vient du kit`);
-      assert.ok(fs.readFileSync(path.join(sortie, mode, 'planche-1.html'), 'utf8').includes('width: 640px; height: 1900px'), mode);
+      assert.ok(fs.readFileSync(path.join(sortie, mode, 'planche-1.html'), 'utf8').includes('width: 640px; height: 3100px'), mode);
     }
     const signes = path.join(racine, 'dist', 'galerie-signes');
     for (const mode of ['sombre']) {

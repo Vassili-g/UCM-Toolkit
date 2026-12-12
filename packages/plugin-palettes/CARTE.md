@@ -76,7 +76,7 @@ Plugin UCM Palettes : ucm-palettes-plugin, privé.
 - bilanDesPalettes.ts : classement de chaque palette, à corriger, à vérifier ou conforme, et son premier constat, sans DOM
 - vueDuBilanDesPalettes.ts : Vérification sans palette ouverte : onglets du bilan, nuancier mis en avant ou atténué, détail, « tout est conforme »
 - nuancierDesPalettes.ts : nuancier partagé de l'accueil de Création et du bilan : carte de trois aplats par palette, point d'état, carte atténuée
-- ligneFixe.ts : un message sur une ligne de 24 px, présente même vide, avec l'alerte du socle de son ton, et sa bulle au clic
+- ligneFixe.ts : un message sur une ligne de 24 px, présente même vide, sur la forme `LigneFixe.ts` du socle (icône du ton et styles), et sa bulle au clic
 - piedDeLaPalette.ts : pied de l'onglet Création, visible seulement en cas de garantie manquée ou d'alerte : bilan, « Vérifier », annonce en fin de geste ; compteur de l'onglet Vérification
 - champs.ts : libellé au-dessus de ses saisies, choix du modèle, deux cartes des intensités de la création, segments des intensités de la configuration et choix du profil porteur
 - carte.ts : une carte de la configuration, fixe ou repliable : glyphe, titre, sous-titre et résumé ; une carte repliable porte un en-tête de bouton de repli puis l'emplacement de ses choix, visible carte ouverte ; sa classe est `.cadre-de-carte`, `.carte` étant celle de la carte cochable du socle

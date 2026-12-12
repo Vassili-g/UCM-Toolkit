@@ -43,3 +43,6 @@
 .planche-cadre { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--espace-controle); width: 520px; padding: 10px; border: 1px solid var(--filet); border-radius: 8px; background: var(--fond); }
 .planche-cadre-etroit { width: 364px; }
 .planche-cadre > * { min-width: 0; }
+.planche-pied { box-sizing: border-box; width: 520px; padding: var(--espace-page); overflow: hidden; border: 1px solid var(--filet); border-radius: 8px; background: var(--fond); }
+.planche-pied + .planche-pied { margin-top: var(--espace-bloc); }
+.planche-pied-ouvert { padding-top: 220px; }

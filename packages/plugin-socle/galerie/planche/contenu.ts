@@ -17,6 +17,7 @@ import { createButton as creerButton } from '../../src/ui/Button';
 import { creerChevron } from '../../src/ui/Chevron';
 import { creerPuceFiltre, creerRechercheActive } from '../../src/ui/Filtre';
 import { creerRenommage } from '../../src/ui/Jeton';
+import { creerOptionDeDestination, creerPiedDePublication, creerSelecteurDeDestination, creerTiroirDeDestination, type EtatDePublication } from '../../src/ui/Publication';
 
 type Partie = string | Node;
 
@@ -178,6 +179,28 @@ function boutonDuPanneau(): HTMLButtonElement {
   return bouton;
 }
 
+/** Un pied de publication dans sa coque : l'état demandé, avec un nom de dépôt inventé ; ouvert, le tiroir de destination monte au-dessus. */
+function piedDePublication(etat: EtatDePublication, ouvert = false): HTMLDivElement {
+  const textes: Record<EtatDePublication, string> = { pret: '85 variables · 28 styles', bloque: '1 point à corriger', envoi: 'Publication en cours…', publie: 'Publié' };
+  const selecteur = creerSelecteurDeDestination({ signe: 'depot', nom: 'design-system-demo', detail: 'main', nomAccessible: 'Destination, design-system-demo, main', infobulle: 'design-system-demo · main' });
+  const tiroir = creerTiroirDeDestination({
+    id: `tiroir-${etat}`,
+    titre: 'Destination',
+    libelleFermer: 'Fermer',
+    contenu: [
+      creerOptionDeDestination({ signe: 'depot', nom: 'design-system-demo', detail: 'main · GitHub', active: true, auClic: () => {} }),
+      creerOptionDeDestination({ signe: 'depot', nom: 'tokens-equipe', detail: 'develop · GitLab', active: false, auClic: () => {} }),
+      creerOptionDeDestination({ signe: 'telecharger', nom: 'Télécharger sur ce poste', detail: 'Sur ce poste', active: false, auClic: () => {} }),
+    ],
+  });
+  const pied = creerPiedDePublication({ etat, texteEtat: textes[etat], libellePublier: 'Publier', auPublier: () => {}, auClicSurLeBlocage: () => {}, infobulleDuBlocage: 'Montrer le point à corriger', selecteur, tiroir });
+  const coque = document.createElement('div');
+  coque.className = ouvert ? 'planche-pied planche-pied-ouvert' : 'planche-pied';
+  coque.append(pied.element);
+  if (ouvert) selecteur.click();
+  return coque;
+}
+
 export function montrerLaPlanche(hote: HTMLElement): void {
   const recherche = creerRechercheActive('terme:background', 'Recherche');
   for (const [nom, valeur] of Object.entries({ width: '220px', height: '28px', padding: '0 8px', borderRadius: '5px', background: 'transparent', color: 'inherit', border: '1px solid' })) {
@@ -238,6 +261,13 @@ export function montrerLaPlanche(hote: HTMLElement): void {
     creerResultat('8 layers liés', 'Ctrl+Z dans Figma défait ce lot.'),
     intertitre('Filtres'),
     paragraphe(recherche, ' ', creerPuceFiltre('collection', 'Interface', 'Enlever le filtre')),
+    intertitre('Pied de publication : prêt, bloqué, envoi, publié'),
+    piedDePublication('pret'),
+    piedDePublication('bloque'),
+    piedDePublication('envoi'),
+    piedDePublication('publie'),
+    intertitre('Tiroir de destination, ouvert'),
+    piedDePublication('pret', true),
     intertitre('Actions'),
     rangee(
       creerButton({ label: 'Appliquer', variant: 'primary', compact: true }),
