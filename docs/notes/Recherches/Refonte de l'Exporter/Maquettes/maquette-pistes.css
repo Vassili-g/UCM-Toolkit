@@ -1,0 +1,26 @@
+/* La page de revue sépare ses dimensions des pièces du plugin. */
+body.revue { margin: 0; padding: 32px; background: #101113; color: #e7e8eb; font: 14px/1.6 system-ui, sans-serif; }
+.revue > header, .revue > section, .scenario { width: 1592px; margin: 0 auto 48px; }
+.revue h1, .revue h2, .revue h3 { line-height: 1.3; }
+.revue h1 { font-size: 30px; }
+.repere, figcaption, .revue .origine { color: #b7bac2; }
+.revue nav { display: flex; flex-wrap: wrap; gap: 16px; }
+.revue a { color: #9ed5ff; }
+.colonnes, .planche { display: grid; grid-template-columns: repeat(4, 380px); gap: 24px; align-items: start; }
+.colonnes.propres-b { grid-template-columns: repeat(3, 380px); }
+.revue figure { margin: 0; min-width: 0; }
+.revue iframe { display: block; width: 380px; height: 1px; border: 0; outline: 1px solid #44474d; background: #2c2c2c; }
+.revue figcaption { font-size: 13px; }
+.revue figcaption ol, .revue figcaption ul { padding-left: 22px; }
+.revue table { border-collapse: collapse; width: 100%; }
+.revue th, .revue td { border: 1px solid #44474d; text-align: left; vertical-align: top; padding: 12px; }
+.revue th { background: #202226; }
+.revue tbody tr:nth-child(even) { background: #17191c; }
+/* Les instantanés grandissent avec leur contenu pour montrer le pied sans défilement interne. */
+html.instantane, .instantane body { height: auto; min-height: 0; overflow: visible; }
+.instantane #app { height: auto; min-height: 0; overflow: visible; }
+.instantane .travail { flex: none; overflow: visible; }
+/* Les marques appartiennent à la revue. Elles ne changent pas les formes du kit. */
+.revue-marque { position: relative; outline: 1px dashed #d7bcff; outline-offset: 2px; }
+.revue-marque::after { content: attr(data-marque); position: absolute; z-index: 20; top: -9px; right: -5px; background: #d7bcff; color: #20192c; border-radius: 12px; padding: 0 5px; min-width: 16px; font: 700 10px/18px system-ui, sans-serif; text-align: center; pointer-events: none; }
+.instantane [hidden] { display: none !important; }

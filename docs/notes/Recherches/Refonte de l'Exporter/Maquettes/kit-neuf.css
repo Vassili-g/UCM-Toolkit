@@ -1,0 +1,82 @@
+/* Signes neufs. A, B, C. Étend Signe et les glyphes de Changement. */
+.kn-signe { display: inline-block; flex: none; vertical-align: middle; }
+.kn-signe-14 { width: 14px; height: 14px; }
+.kn-signe-16 { width: 16px; height: 16px; }
+.kn-signe-24 { width: 24px; height: 24px; }
+/* Bouton à icône. B. Étend Button avec ses couleurs et son focus. */
+.kn-icone.btn { min-height: var(--hauteur-secondaire); width: var(--hauteur-secondaire); padding: 0; border-color: transparent; background: transparent; color: var(--texte-second); }
+.kn-icone.btn:hover:not(:disabled), .kn-icone.kn-survol { background: var(--fond-survol); color: var(--texte); }
+.kn-icone.kn-focus { outline: 2px solid var(--bordure-marque); outline-offset: 2px; }
+/* Pied de publication. A, B, C. Étend le pied actuel, Button et les sévérités du langage. */
+.kn-pied { display: flex; flex-direction: column; gap: var(--espace-controle); padding: var(--espace-bloc) 0 0; border-top: 1px solid var(--bordure); position: relative; }
+.kn-pied-ligne { display: flex; align-items: center; justify-content: space-between; gap: var(--espace-controle); min-width: 0; }
+.kn-pied-etat { display: flex; align-items: center; gap: var(--espace-serre); min-width: 0; color: var(--texte-second); }
+.kn-pied-etat .ico { flex: none; }
+.kn-pied-ligne > .btn-primary { flex: none; }
+.kn-pied-une { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--espace-controle); }
+.kn-pied-une .pub-quoi, .kn-pied-une .pub-depot { min-width: 0; }
+.kn-pied-une > .pub-quoi { grid-column: 1; grid-row: 1; }
+.kn-pied-une > .pub-depot.btn { grid-column: 1; grid-row: 2; }
+.kn-pied-une .pub-depot { grid-column: 1; justify-self: start; max-width: 100%; }
+.kn-pied-une > .btn-primary { grid-column: 2; grid-row: 1 / span 2; }
+.kn-pied-une .pub-repli { grid-column: 1 / -1; }
+/* Sélecteur de destination. B. Étend Button, CarteCochable et le menu du langage. */
+.kn-destination { width: 100%; min-width: 0; }
+.kn-selecteur.btn { width: 100%; min-height: var(--hauteur-action); justify-content: flex-start; padding-inline: var(--espace-controle); color: var(--texte); }
+.kn-destination-nom { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 1; text-align: left; }
+.kn-branche { color: var(--texte-second); font-size: var(--corps); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; }
+.kn-selecteur .chevron-svg { flex: none; }
+.kn-menu { display: flex; flex-direction: column; border: 1px solid var(--bordure); border-radius: var(--rayon); background: var(--fond-bloc); padding: var(--espace-serre); gap: var(--espace-serre); margin-bottom: var(--espace-controle); }
+.kn-option.btn { min-width: 0; width: 100%; justify-content: flex-start; padding: var(--espace-controle); text-align: left; min-height: var(--hauteur-action); }
+.kn-option-texte { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.kn-option-texte > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kn-option[role="menuitemradio"] .kn-option-texte > span { max-width: calc(var(--hauteur-action) * 4); }
+.kn-option-texte small { color: var(--texte-second); font-weight: normal; font-size: var(--corps); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kn-menu hr { border: 0; border-top: 1px solid var(--bordure); width: 100%; margin: var(--espace-serre) 0; }
+.kn-sans-depot { color: var(--texte-second); }
+/* Champ. A, B, C. Étend les classes field et input du socle sans changer leur aspect. */
+.kn-champ { display: flex; flex-direction: column; gap: var(--espace-serre); min-width: 0; }
+.kn-champ .input { min-width: 0; width: 100%; box-sizing: border-box; }
+.kn-champ .field-error, .kn-champ .field-help { margin: 0; }
+.kn-champ [aria-invalid="true"] { border-color: var(--texte-danger); }
+.kn-champ:has(:disabled) { opacity: 0.5; }
+/* Résumé compact. B, C. Étend CarteResume en conservant le signe et le chemin. */
+.kn-resume { display: flex; flex-direction: column; gap: var(--espace-controle); padding: var(--espace-bloc); }
+.kn-resume .cc-sous { display: none; }
+.kn-resume .cc-chemin { margin: 0; }
+.kn-resume .cc-chemin span { min-width: 0; overflow-wrap: anywhere; }
+.kn-comptes { margin: 0; color: var(--texte-second); font-size: var(--corps); }
+/* Ligne de collection et compte. A, B, C. Étend CarteCochable et les lignes de Changement. */
+.kn-collection .tete { align-items: start; }
+.kn-collection:has(.kn-revue-bouton) > .tete { grid-template-columns: var(--libelle) minmax(0, 1fr) auto; align-items: center; }
+.kn-collection .pile { flex: 1; }
+.kn-nom-compte { display: flex; align-items: center; justify-content: space-between; gap: var(--espace-serre); flex-wrap: wrap; }
+.kn-compte { display: inline-flex; align-items: center; gap: var(--espace-serre); font-size: var(--corps); color: var(--texte-second); white-space: nowrap; font-weight: 400; }
+.kn-compte .nombre { font-weight: 600; }
+.kn-retraits { color: var(--texte-danger); }
+.kn-revue { display: flex; flex-direction: column; gap: var(--espace-serre); margin-top: var(--espace-controle); min-width: 0; }
+.kn-revue .chg-rang { min-width: 0; }
+.kn-revue .ch { overflow-wrap: anywhere; }
+.kn-revue .chg-val { flex-wrap: wrap; }
+.kn-revue > .btn-texte { align-self: flex-start; }
+.kn-liste { display: flex; flex-direction: column; gap: var(--espace-bloc); }
+.kn-base { color: var(--texte-second); margin: 0; }
+.kn-revue-bouton.btn { height: auto; min-height: var(--hauteur-secondaire); padding: 0 var(--espace-serre); }
+.kn-selection { display: flex; flex-direction: column; gap: var(--espace-bloc); }
+.kn-selection .sommaire-elements { flex-wrap: wrap; }
+/* Contrôles tenus. B, C. Étend Bande avec un compte et un corps repliable. */
+.kn-controles { display: flex; flex-direction: column; gap: var(--espace-controle); }
+.kn-controles > .bande-element { width: 100%; }
+.kn-controles > .ouvert { display: flex; flex-direction: column; gap: var(--espace-serre); }
+/* Formulaire et panneaux. B. Étend la carte de dépôt et l’intertitre du kit. */
+.kn-panneau { display: flex; flex-direction: column; gap: var(--espace-bloc); }
+.kn-panneau .intertitre { display: flex; align-items: center; justify-content: space-between; }
+.kn-panneau .carte-depot-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kn-panneau .carte-depot-entete { min-width: 0; }
+.kn-panneau-meta { margin: 0; color: var(--texte-second); font-size: var(--corps); overflow-wrap: anywhere; }
+.kn-actions { display: flex; gap: var(--espace-controle); justify-content: flex-end; }
+/* Planche. A, B, C. Compose les pièces du kit sur le fond du plugin. */
+.kn-planche { display: flex; flex-direction: column; gap: var(--espace-page); }
+.kn-exemple { display: flex; flex-direction: column; gap: var(--espace-controle); }
+.kn-exemple > h3 { margin: 0; font-size: var(--libelle); color: var(--texte-second); }
+.kn-rangee { display: flex; align-items: center; flex-wrap: wrap; gap: var(--espace-bloc); }
