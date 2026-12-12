@@ -40,3 +40,7 @@ html.instantane.proposition.pf-planche #app { min-height: 0; }
 .instantane.pf-aujourdhui .chg-section > .bande-element { width: 100%; }
 .instantane.pf-aujourdhui .chg-rang { min-width: 0; }
 .instantane.pf-aujourdhui .chg-val { flex-wrap: wrap; }
+
+/* Les deux filtres de S1b comparent les trois formes à la même largeur. */
+.proposition #S1b .colonnes { grid-template-columns: repeat(3, 520px); }
+.instantane.proposition.pf-planche:has(.feuille) #app { min-height: 760px; }

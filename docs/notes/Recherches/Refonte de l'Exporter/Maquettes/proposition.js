@@ -1,4 +1,4 @@
-/* Prototype F. Les DOM figés et les fabriques du lot E servent les scénarios et la planche. */
+/* Les DOM figés du lot E servent les scénarios. Le lot G compare trois lectures du même détail. */
 (() => {
   const R = window.REFONTE;
   const P = window.PROPOSITION = {};
@@ -15,10 +15,14 @@
     'type-string': '<path d="M4.5 4.5C3.4 5.3 3 6.5 3 8v3h2.6V8H3M10 4.5C8.9 5.3 8.5 6.5 8.5 8v3h2.6V8H8.5"/>',
     'type-boolean': '<rect x="1.5" y="4.5" width="13" height="7" rx="3.5"/><circle cx="11" cy="8" r="1.8" fill="currentColor"/>',
   };
+  P.signesStyle = {
+    'text-style': '<text x="8" y="12" font-size="10.5" text-anchor="middle" font-weight="650">Aa</text>',
+    'usage-effet': '<rect x="2.5" y="2.5" width="8.5" height="8.5" rx="1.5"/><path d="M13.5 5.5v7a1 1 0 0 1-1 1h-7"/>',
+  };
   P.signeType = type => {
     const e = R.el('span', 'signe');
-    const svg = R.chevron(); svg.removeAttribute('class'); svg.innerHTML = P.types[type];
-    e.dataset.signe = type; e.title = type.slice(5); e.append(svg); return e;
+    const svg = R.chevron(); svg.removeAttribute('class'); svg.innerHTML = P.types[type] || P.signesStyle[type];
+    e.dataset.signe = type; e.title = type.startsWith('type-') ? type.slice(5) : type; e.append(svg); return e;
   };
   P.valeurs = {
     primitives: [
@@ -35,6 +39,8 @@
       ['texte/fort', 'color', 'modifiee', 'gris/900', 'noir'],
       ['fond/survol', 'color', 'nouvelle', '—', 'gris/100'],
     ],
+    Textes: [['Corps / Normal', 'text-style', 'modifiee', '16 px', '18 px', '', 'taille']],
+    Ombres: [['Menu', 'usage-effet', 'retiree', '—', '—']],
   };
   const modeleArchitect = new DOMParser().parseFromString(window.GALERIES.architect['a-appliquer-depliee'].corps, 'text/html');
   P.valeur = (texte, couleur) => {
@@ -46,37 +52,100 @@
     }
     e.append(document.createTextNode(texte)); return e;
   };
-  P.groupe = nom => {
+  P.natures = {
+    nouvelle: ['Nouvelles', 'ajouter'], modifiee: ['Modifiées', 'modifie'],
+    renommee: ['Renommées', 'fleche'], retiree: ['Retirées', 'retirer'],
+  };
+  P.fleche = () => {
+    const fleche = R.el('span', 'fleche', '→'); fleche.setAttribute('aria-hidden', 'true'); return fleche;
+  };
+  P.filtres = (detail, nature) => {
+    detail.querySelectorAll('.pf-variable,[data-sous-groupe],[data-retrait-collection]').forEach(ligne => {
+      ligne.hidden = nature !== 'tout' && ligne.dataset.nature !== nature;
+    });
+    detail.querySelectorAll('.pf-groupe').forEach(groupe => {
+      groupe.hidden = ![...groupe.querySelectorAll('.pf-variable,[data-retrait-collection]')].some(ligne => !ligne.hidden);
+    });
+    detail.querySelectorAll('[data-filtre]').forEach(bouton => {
+      const actif = bouton.dataset.filtre === nature;
+      bouton.classList.toggle('actif', actif); bouton.setAttribute('aria-pressed', String(actif));
+    });
+  };
+  P.chemin = ([chemin,,nature,avant,apres], comparer = false) => {
+    const nom = R.el('span', 'ch');
+    if (nature === 'renommee' && comparer) {
+      const anciens = avant.split('/'), nouveaux = apres.split('/');
+      nouveaux.forEach((segment, i) => {
+        if (i) nom.append(document.createTextNode('/'));
+        if (segment === anciens[i]) nom.append(document.createTextNode(segment));
+        else nom.append(R.el('span', 'seg-ancien', anciens[i]), document.createTextNode(' '), R.el('span', 'seg-nouveau', segment));
+      });
+    } else nom.append(R.el('span', nature === 'nouvelle' ? 'seg-nouveau' : nature === 'retiree' ? 'seg-ancien' : '', chemin));
+    return nom;
+  };
+  P.valeurMarquee = (texte, type, marque = '') => {
+    const valeur = P.valeur(texte, type === 'color');
+    if (marque) valeur.classList.add(marque); return valeur;
+  };
+  P.ligne = (donnee, forme) => {
+    const [,type,nature,avant,apres,mode,champ] = donnee;
+    const ligne = R.el('div', `pf-variable pf-${forme}`); ligne.dataset.nature = nature;
+    const tete = R.el('div', 'pf-variable-tete'); tete.append(P.signeType(P.signesStyle[type] ? type : `type-${type}`), P.chemin(donnee, forme !== 'tableau'));
+    if (mode) tete.append(R.el('span', 'chg-mode', mode));
+    if (champ) tete.append(R.el('span', 'pf-champ', champ));
+    ligne.append(tete);
+    if (forme === 'tableau') {
+      const diff = modeleArchitect.querySelector('.diff').cloneNode(true); diff.className = 'diff sans-case';
+      const gauche = R.el('span', 'chemin'), droite = R.el('span', 'chemin-apres');
+      gauche.append(P.valeurMarquee(avant, type, nature === 'nouvelle' ? '' : 'seg-ancien'));
+      droite.append(P.valeurMarquee(nature === 'retiree' ? '—' : apres, type, nature === 'retiree' ? '' : 'seg-nouveau'));
+      diff.replaceChildren(gauche, droite); ligne.append(diff);
+    } else if (nature !== 'renommee') {
+      const valeurs = R.el('span', 'pf-valeurs');
+      if (nature !== 'nouvelle' && avant !== '—') valeurs.append(P.valeurMarquee(avant, type, 'seg-ancien'));
+      if (nature === 'modifiee') valeurs.append(P.fleche());
+      if (nature !== 'retiree') valeurs.append(P.valeurMarquee(apres, type, 'seg-nouveau'));
+      ligne.append(valeurs);
+    }
+    return ligne;
+  };
+  P.groupe = (nom, forme) => {
     const groupe = R.el('section', 'pf-groupe'); groupe.dataset.groupe = nom;
     const titre = R.clone('tokens-collections', '.intertitre');
-    R.texte(titre, 'h2', nom); titre.append(R.el('span', 'nombre', nom === 'primitives' ? '3' : '7')); groupe.append(titre);
-    const colonnes = modeleArchitect.querySelector('.colonnes-tete').cloneNode(true);
-    colonnes.className = 'colonnes-tete sans-case'; colonnes.replaceChildren(R.el('span','','Publié'),R.el('span','','Dans Figma')); groupe.append(colonnes);
-    const natures = {modifiee:'Modifiée',renommee:'Renommée',nouvelle:'Nouvelle',retiree:'Retirée'};
-    for (const [chemin,type,nature,avant,apres,mode] of P.valeurs[nom]) {
-      const rang = R.el('div','pf-variable'); rang.dataset.nature = nature;
-      const tete = R.el('div','pf-variable-tete'); tete.append(P.signeType(`type-${type}`),R.el('span','ch',chemin));
-      if (mode) tete.append(R.el('span','chg-mode',mode));
-      tete.append(R.el('span','pf-nature',natures[nature]));
-      const diff = modeleArchitect.querySelector('.diff').cloneNode(true); diff.className = 'diff sans-case';
-      const gauche = R.el('span','chemin'); gauche.append(P.valeur(avant,type==='color'));
-      const droite = R.el('span','chemin-apres'); droite.append(R.el('span','fleche-ligne','→ '),P.valeur(apres,type==='color'));
-      diff.replaceChildren(gauche,droite); rang.append(tete,diff); groupe.append(rang);
+    R.texte(titre, 'h2', nom); titre.append(R.el('span', 'nombre', String(P.valeurs[nom].length))); groupe.append(titre);
+    if (forme === 'tableau') {
+      const colonnes = modeleArchitect.querySelector('.colonnes-tete').cloneNode(true);
+      colonnes.className = 'colonnes-tete sans-case'; colonnes.replaceChildren(R.el('span','','Publié'), R.el('span','','Dans Figma'));
+      const legende = R.el('div', 'pf-tableau-legende'); legende.append(R.el('span', 'meta', 'Variable'), colonnes); groupe.append(legende);
+    }
+    if (forme === 'nature') {
+      for (const [nature, [libelle, signe]] of Object.entries(P.natures)) {
+        const donnees = P.valeurs[nom].filter(donnee => donnee[2] === nature); if (!donnees.length) continue;
+        const sousGroupe = R.el('section', 'pf-sous-groupe'); sousGroupe.dataset.sousGroupe = ''; sousGroupe.dataset.nature = nature;
+        const tete = R.el('h3', 'pf-nature-titre'); tete.append(signe === 'fleche' ? P.fleche() : R.knSigne(signe, 12), document.createTextNode(libelle));
+        sousGroupe.append(tete, ...donnees.map(donnee => P.ligne(donnee, forme))); groupe.append(sousGroupe);
+      }
+    } else {
+      groupe.append(...P.valeurs[nom].map(donnee => P.ligne(donnee, forme)));
     }
     return groupe;
   };
-  P.detail = () => {
-    const d = R.el('div','pf-detail'); d.append(R.knFiltres(),P.groupe('primitives'),P.groupe('theme'));
-    const brands = R.el('section','pf-groupe'); brands.dataset.nature='retiree';
+  P.detail = (forme = 'architect', filtre = 'tout') => {
+    const d = R.el('div', `pf-detail pf-forme-${forme}`); const liste = R.el('div', 'pf-liste');
+    liste.append(P.groupe('primitives', forme), P.groupe('theme', forme));
+    const brands = R.el('section','pf-groupe');
     const titre = R.clone('tokens-collections','.intertitre'); R.texte(titre,'h2','brands');
-    brands.append(titre,R.el('p','kn-base','44 variables retirées du dépôt')); d.append(brands); return d;
+    const retrait = R.el('p', 'kn-base pf-retrait', '44 variables retirées du dépôt'); retrait.dataset.retraitCollection = ''; retrait.dataset.nature = 'retiree';
+    brands.append(titre, retrait); liste.append(brands, P.groupe('Textes', forme), P.groupe('Ombres', forme));
+    const filtres = R.knFiltres(); const comptes = {tout:'56',modifiee:'6',nouvelle:'3',renommee:'1',retiree:'46'};
+    filtres.querySelectorAll('[data-filtre]').forEach(bouton => { R.texte(bouton, '.nombre', comptes[bouton.dataset.filtre]); bouton.setAttribute('aria-label', bouton.textContent.trim().replace(/\s+/g,' ')); });
+    d.append(filtres, liste); P.filtres(d, filtre); return d;
   };
   P.entree = () => {
-    const bloc = R.el('section','pf-changements'); const titre = R.clone('tokens-collections','.intertitre');
-    R.texte(titre,'h2','Changements'); titre.append(R.el('span','pf-base','depuis la dernière publication'),R.el('span','nombre','54'));
-    const ligne = R.el('div','pf-sommaire'); const filtres=R.knFiltres(); filtres.firstElementChild.remove();
-    const voir=R.knBouton('Voir le détail'); voir.dataset.detail=''; voir.setAttribute('aria-expanded','false');
-    ligne.append(filtres,voir); bloc.append(titre,ligne); return bloc;
+    const bloc = R.el('section','pf-changements');
+    const voir = R.knBouton('Voir les 56 changements depuis la dernière publication', 'secondary');
+    voir.dataset.detail = ''; voir.setAttribute('aria-expanded','false'); voir.setAttribute('aria-haspopup','dialog');
+    bloc.append(voir); return bloc;
   };
   P.collection = (nom, {bloque=false,ouverte=nom==='theme',constat=false}={}) => {
     const carte=R.carteOrigine(nom,ouverte); const droite=carte.querySelector('.droite');
@@ -89,16 +158,40 @@
     if(constat) corps.prepend(R.clone('tokens-points-bloquants','.carte-constat'));
     corps.hidden=!ouverte; carte.querySelector('.tete-bouton').setAttribute('aria-expanded',String(ouverte)); return carte;
   };
-  P.pied = ({etat='pret',local=false,desactive=false,composant=false,voir=true}={}) => {
+  P.carteStyle = nom => {
+    const donnees = {
+      Textes: { nombre:24, dossiers:[['Bureau',8],['Tablette',8],['Mobile',8]], styles:['Titre / Grand','Titre / Moyen','Titre / Petit','Corps / Normal','Corps / Fort','Légende / Normal','Bouton / Normal','Note / Normal'] },
+      Ombres: { nombre:3, dossiers:[['Sans dossier',3]], styles:['Carte','Menu','Dialogue'] },
+      Dégradés: { nombre:1, dossiers:[['Sans dossier',1]], styles:['Aube'] },
+    }[nom];
+    const carte = R.carteOrigine('theme', true); carte.removeAttribute('data-collection'); carte.dataset.style = nom;
+    R.texte(carte, '.nom', nom); R.texte(carte, '.meta', `${donnees.nombre} ${donnees.nombre === 1 ? 'style' : 'styles'}`);
+    const choix = carte.querySelector('.tete > input'); choix.checked = true; choix.setAttribute('checked',''); choix.setAttribute('aria-label',`Publier les styles ${nom}`);
+    const compte = R.knCompte(nom === 'Dégradés' ? 0 : 1);
+    if(nom !== 'Dégradés') compte.lastChild.textContent = ' changement';
+    carte.querySelector('.droite').prepend(compte);
+    const corps = carte.querySelector('.noms-corps'), modele = corps.querySelector('.rang').cloneNode(true);
+    corps.replaceChildren(R.el('p','sous','Dossiers'));
+    for (const [dossier, compte] of donnees.dossiers) {
+      const ligne = modele.cloneNode(true), caseDossier = ligne.querySelector('input');
+      caseDossier.checked = true; caseDossier.setAttribute('checked',''); caseDossier.setAttribute('aria-label',`${nom}, ${dossier}`);
+      ligne.querySelector('span').replaceChildren(document.createTextNode(dossier), R.el('span','compte',String(compte)));
+      ligne.title = nom === 'Textes' ? donnees.styles.map(style => `${dossier} / ${style}`).join('\n') : donnees.styles.join(', ');
+      corps.append(ligne);
+    }
+    corps.hidden = nom !== 'Textes'; carte.querySelector('.tete-bouton').setAttribute('aria-expanded',String(!corps.hidden)); return carte;
+  };
+  P.pied = ({etat='pret',local=false,desactive=false,composant=false}={}) => {
     const pied=R.knPied({deux:true,etat,panneau:desactive}); pied.classList.add('pf-pied');
     const destination=pied.querySelector('.kn-selecteur'); destination.removeAttribute('data-selecteur'); destination.dataset.destinationF='';
     destination.setAttribute('aria-haspopup','dialog'); pied.querySelector('.kn-menu').remove();
     if(local) { destination.querySelector('.kn-signe').replaceWith(R.knSigne('telecharger')); R.texte(destination,'.kn-destination-nom','Sur ce poste'); destination.querySelector('.kn-branche').remove(); destination.title='Sur ce poste'; destination.setAttribute('aria-label','Destination, Sur ce poste'); destination.dataset.sansDepot=''; }
     if(etat==='bloque') {
-      pied.querySelector('.kn-pied-etat').classList.add('ton-bloquant');
-      if(voir) { const bouton=R.knBouton('Voir'); bouton.dataset.voirBlocage=''; pied.querySelector('.kn-pied-etat').after(bouton); }
+      pied.querySelector('.kn-pied-etat').classList.add('jeton', 'petit', 'jeton-retire', 'pf-etiquette');
     }
+    if(etat==='publie') pied.querySelector('.kn-pied-etat').classList.add('jeton', 'petit', 'jeton-retenu', 'pf-etiquette');
     if(composant && etat==='pret') R.texte(pied,'.kn-pied-etat','Button / Primary');
+    if(!composant && etat==='pret') R.texte(pied,'.kn-pied-etat','85 variables · 28 styles');
     if(local) R.texte(pied,'.btn-primary span','Télécharger');
     return pied;
   };
@@ -109,7 +202,13 @@
     const corps=R.el('div','pf-tiroir-corps');
     if(genre==='liste') {
       const menu=R.knDestination({ouverte:true}).querySelector('.kn-menu'); menu.removeAttribute('role');
-      menu.querySelectorAll('[role]').forEach(e=>{e.removeAttribute('role');e.removeAttribute('aria-checked');}); corps.append(menu);
+      menu.querySelectorAll('[data-destination]').forEach(option => {
+        option.removeAttribute('role');
+        if (!['Ajouter un dépôt', 'Gérer les dépôts'].includes(option.dataset.destination)) {
+          option.classList.add('pf-option-destination'); option.setAttribute('aria-pressed', String(option.getAttribute('aria-checked') === 'true'));
+        }
+        option.removeAttribute('aria-checked');
+      }); corps.append(menu);
     } else if(genre==='formulaire') {
       const f=R.formulaire(true); f.querySelector('.carte-depot-entete').remove();
       if(vide) f.querySelectorAll('input').forEach(e=>{if(e.name!=='baseBranch'){e.value='';e.setAttribute('value','');}});
@@ -121,20 +220,20 @@
     } else corps.append(R.clone('tokens-points-bloquants','.carte-constat'));
     tiroir.append(tete,corps); return tiroir;
   };
-  P.feuille = () => {
+  P.feuille = (forme = 'architect', filtre = 'tout') => {
     const voile=R.el('div','feuille-voile'); const feuille=R.el('section','feuille');
     feuille.setAttribute('role','dialog'); feuille.setAttribute('aria-modal','true'); feuille.setAttribute('aria-labelledby','titre-feuille');
     const tete=R.el('header','feuille-entete'); const titre=R.el('h2','feuille-titre','Changements'); titre.id='titre-feuille';
     const retour=R.el('button','feuille-retour'); retour.type='button'; retour.setAttribute('aria-label','Retour'); retour.hidden=true;
     const fermer=R.el('button','feuille-fermer','×'); fermer.type='button'; fermer.setAttribute('aria-label','Fermer'); fermer.dataset.fermerFeuille='';
-    tete.append(retour,titre,fermer); const corps=R.el('div','feuille-corps'); corps.append(P.detail());
+    tete.append(retour,titre,fermer); const corps=R.el('div','feuille-corps'); corps.append(P.detail(forme, filtre));
     feuille.append(tete,corps,R.el('footer','feuille-pied')); voile.append(feuille); return voile;
   };
   P.reglages = () => {
     const panneau=R.panneauB('reglages').querySelector('.kn-panneau');
     const fermer=P.icon('fermer','Fermer'); fermer.dataset.fermerReglages=''; panneau.querySelector('.kn-icone').replaceWith(fermer); return panneau;
   };
-  P.ecran = ({scenario='S1',detail='',blocage='',tiroir='',reglages=false}={}) => {
+  P.ecran = ({scenario='S1',detail='',forme='architect',filtre='tout',blocage='',tiroir='',reglages=false}={}) => {
     const composant=scenario==='S3'; const bloque=scenario==='S2'||composant; const local=scenario==='S5'||scenario==='S6';
     const doc=composant?R.composant('0','S3'):R.tokens('0',scenario); const app=doc.getElementById('app');
     const barre=doc.querySelector('.barre-lecture'); const refresh=P.icon('synchroniser','Actualiser'); refresh.dataset.actualiserF='';
@@ -142,14 +241,15 @@
     if(!composant) {
       const vue=doc.querySelector('.vue-tokens'); const liste=R.el('div','tokens-collections'); liste.append(R.clone('tokens-collections','.intertitre'));
       for(const nom of ['primitives','theme','brands']) liste.append(P.collection(nom,{bloque:bloque&&nom==='primitives',ouverte:nom==='theme'||(nom==='primitives'&&blocage==='collection'),constat:nom==='primitives'&&blocage==='collection'}));
+      const styles = R.clone('tokens-collections','.intertitre'); R.texte(styles,'h2','Styles'); liste.append(styles);
+      for (const nom of ['Textes','Ombres','Dégradés']) liste.append(P.carteStyle(nom));
       const libraries=R.clone('tokens-collections','.intertitre'); R.texte(libraries,'h2','Libraries'); liste.append(libraries,R.carteOrigine('Fondations inventées'));
-      const entree=P.entree(); if(detail==='place') {entree.append(P.detail()); entree.querySelector('[data-detail]').setAttribute('aria-expanded','true');}
-      vue.replaceChildren(entree,liste);
+      vue.replaceChildren(P.entree(),liste);
     }
-    const pied=P.pied({etat:bloque?'bloque':'pret',local,desactive:reglages,composant,voir:blocage!=='collection'&&!composant}); doc.querySelector('.pied-publication').replaceWith(pied);
-    app.dataset.detailMode=detail==='place'?'place':'feuille';
-    if(tiroir||blocage==='pied') {pied.append(P.tiroir(tiroir||'bloquant'));pied.querySelector('[data-destination-f]').setAttribute('aria-expanded','true');}
-    if(detail==='feuille') {app.append(P.feuille());app.querySelector('[data-detail]').setAttribute('aria-expanded','true');}
+    const pied=P.pied({etat:bloque?'bloque':'pret',local,desactive:reglages,composant}); doc.querySelector('.pied-publication').replaceWith(pied);
+    app.dataset.formeDetail=forme;
+    if(tiroir) {pied.append(P.tiroir(tiroir));pied.querySelector('[data-destination-f]').setAttribute('aria-expanded','true');}
+    if(detail==='feuille') {app.append(P.feuille(forme, filtre));app.querySelector('[data-detail]').setAttribute('aria-expanded','true');}
     if(reglages) doc.querySelector('.travail').replaceChildren(P.reglages());
     return {doc,marques:[]};
   };
@@ -174,7 +274,7 @@
         });
         d.querySelector('.pf-tiroir .icon-button').focus();
       };
-      const fermerFeuille=()=>{d.querySelector('.feuille-voile')?.remove();d.querySelector('.travail').inert=false;d.querySelector('.pf-pied').inert=false;d.querySelector('.header').inert=false;ouvreur?.focus();};
+      const fermerFeuille=()=>{d.querySelector('.feuille-voile')?.remove();d.querySelector('.travail').inert=false;d.querySelector('.pf-pied').inert=false;d.querySelector('.header').inert=false;const bouton=d.querySelector('[data-detail]');bouton?.setAttribute('aria-expanded','false');(ouvreur||bouton)?.focus();};
       const focusFeuille=()=>{d.querySelector('.travail').inert=true;d.querySelector('.pf-pied').inert=true;d.querySelector('.header').inert=true;d.querySelector('.feuille-fermer').focus();};
       if(d.querySelector('.feuille-voile')) focusFeuille();
       d.addEventListener('click',e=>{
@@ -182,8 +282,7 @@
         const detail=t.closest('[data-detail]');
         if(detail) {
           ouvreur=detail;
-          if(d.getElementById('app').dataset.detailMode==='place') {const bloc=detail.closest('.pf-changements');const ouvert=bloc.querySelector('.pf-detail');if(ouvert) ouvert.remove();else bloc.append(d.importNode(P.detail(),true));detail.setAttribute('aria-expanded',String(!ouvert));}
-          else {d.getElementById('app').append(d.importNode(P.feuille(),true));focusFeuille();}
+          d.getElementById('app').append(d.importNode(P.feuille(d.getElementById('app').dataset.formeDetail),true));detail.setAttribute('aria-expanded','true');focusFeuille();
         }
         const destination=t.closest('[data-destination-f]');
         if(destination) {ouvreur=destination;if(d.querySelector('.pf-tiroir')) fermerTiroir();else ouvrirTiroir(destination.hasAttribute('data-sans-depot')?'formulaire':'liste',destination.hasAttribute('data-sans-depot'));}
@@ -214,7 +313,7 @@
         if(reglages) {ouvreur=reglages;fermerTiroir();const travail=d.querySelector('.travail');travailSauve=travail.cloneNode(true);actionAvantReglages=d.querySelector('.pf-pied .btn-primary').disabled;travail.replaceChildren(d.importNode(P.reglages(),true));d.querySelector('[data-destination-f]').disabled=true;d.querySelector('.pf-pied .btn-primary').disabled=true;}
         if(t.closest('[data-fermer-reglages]')) {if(travailSauve)d.querySelector('.travail').replaceWith(travailSauve);else d.querySelector('.travail').replaceWith(d.importNode(P.ecran().doc.querySelector('.travail'),true));d.querySelector('[data-destination-f]').disabled=false;d.querySelector('.pf-pied .btn-primary').disabled=actionAvantReglages;ouvreur?.focus();}
         const tete=t.closest('.tete-bouton');if(tete){const corps=tete.closest('.carte').querySelector('.noms-corps');if(corps){corps.hidden=!corps.hidden;tete.setAttribute('aria-expanded',String(!corps.hidden));}}
-        const filtre=t.closest('[data-filtre]');if(filtre){const nature=filtre.dataset.filtre;const conteneur=filtre.closest('.pf-detail');if(conteneur){conteneur.querySelectorAll('[data-nature]').forEach(r=>r.hidden=nature!=='tout'&&r.dataset.nature!==nature);filtre.parentElement.querySelectorAll('button').forEach(b=>{b.classList.toggle('actif',b===filtre);b.setAttribute('aria-pressed',String(b===filtre));});}}
+        const filtre=t.closest('[data-filtre]');if(filtre){const conteneur=filtre.closest('.pf-detail');if(conteneur)P.filtres(conteneur,filtre.dataset.filtre);}
         if(t.closest('.pf-pied .btn-primary'))e.preventDefault();resize();
       });
       d.addEventListener('keydown',e=>{
@@ -233,31 +332,25 @@
   P.actuel=(s)=>({doc:s==='S6'?R.configuration('0'):s==='S3'?R.composant('0','S3'):R.tokens('0',s),marques:[]});
   let rang=P.rang('S1','Publier des tokens modifiés','Le choix des collections reste séparé des changements.');
   P.monter(rang,'S1-actuel','Aujourd’hui',P.actuel('S1'),['Les données reprennent celles du lot E.'],true);
-  let r=P.commun(P.ecran());P.marquer(r,'.pf-changements','3','Changements tient sur deux lignes avant les collections.');P.marquer(r,'[data-collection="theme"] .droite','4','Le compte précède le chevron. Les dossiers et les modes gardent leur forme.');
-  P.monter(rang,'S1-proposition','Proposition',r);
-  rang=P.rang('S1b','Lire le détail des changements','Comparez les deux emplacements du détail.');rang.classList.add('pf-options');
-  const aujourd=P.actuel('S1');aujourd.doc.querySelector('.chg-liste').hidden=false;aujourd.doc.querySelector('.bande-element').setAttribute('aria-expanded','true');
-  const valeursCommunes=[...P.valeurs.primitives,...P.valeurs.theme];
-  aujourd.doc.querySelectorAll('.chg-rang').forEach((ligne,i)=>{
-    const donnee=valeursCommunes[i];if(!donnee)return;
-    const [,type,nature,avant,apres,mode]=donnee;
-    const valeur=ligne.querySelector('.chg-val');valeur.replaceChildren();
-    if(nature==='nouvelle')valeur.append(P.valeur(apres,type==='color'));
-    else if(nature==='retiree')valeur.append(P.valeur(avant,false));
-    else if(nature!=='renommee')valeur.append(P.valeur(avant,type==='color'),R.el('span','fleche','→'),P.valeur(apres,type==='color'));
-    if(mode)ligne.querySelector('.ch').append(R.el('span','chg-mode',mode));
-  });
-  P.monter(rang,'S1b-actuel','Aujourd’hui',aujourd,['État tokens-changements-depliee avec les données communes.'],true);
-  r=P.ecran({detail:'place'});P.marquer(r,'.pf-detail','1','Le détail s’ouvre sous Changements et repousse les collections.');
-  P.monter(rang,'S1b-place','Option 1 · En place',r,['Gain. Les valeurs suivent le résumé dans le même défilement.','Perte. Les collections passent sous les dix lignes de variables.']);
-  r=P.ecran({detail:'feuille'});P.marquer(r,'.feuille','1','La feuille du kit recouvre le corps sans modifier sa disposition.');
-  P.monter(rang,'S1b-feuille','Option 2 · Dans la feuille',r,['Gain. Les collections gardent leur place derrière la feuille.','Perte. Fermez la feuille pour modifier le choix des collections.']);
-  rang=P.rang('S2','Une collection bloque','Le corps garde sa structure habituelle.');rang.classList.add('pf-options');
+  let r=P.commun(P.ecran());P.marquer(r,'.pf-changements','3','Le bouton secondaire ouvre les 56 changements depuis la dernière publication.');P.marquer(r,'[data-collection="theme"] .droite','4','Le compte précède le chevron. Les dossiers et les modes gardent leur forme.');
+  P.monter(rang,'S1-proposition','Proposition',r,['Button secondary donne une action explicite sur une ligne à 520 px. Le bouton occupe la largeur avant Collections. La bande du kit suggérerait un repli sur place.']);
+  rang=P.rang('S1b','Lire le détail des changements','Comparez les trois formes avec Tout, puis avec Nouvelles. La tête reste à 16 px du haut de la fenêtre.',false);
+  P.propositions = [
+    ['architect', '1 · Diff d’Architect', 'Gain. Seuls les segments et les valeurs qui changent prennent une couleur. Le renommage reste dans son chemin.', 'Perte. Les valeurs ne sont pas alignées entre les lignes.'],
+    ['tableau', '2 · Tableau à deux colonnes', 'Gain. Publié et Dans Figma alignent les valeurs de chaque variable sur une ligne à 520 px.', 'Perte. Le chemin du renommage se répète dans les deux colonnes.'],
+    ['nature', '3 · Rangée par nature', 'Gain. Les sous-groupes séparent les ajouts, les modifications, les renommages et les retraits.', 'Perte. Les sous-titres occupent de la hauteur et séparent les chemins d’une collection.'],
+  ];
+  for (const filtre of ['tout', 'nouvelle']) {
+    for (const [forme, titre, gain, perte] of P.propositions) {
+      r=P.ecran({detail:'feuille',forme,filtre});
+      P.marquer(r,'.feuille','1','La feuille garde sa tête et ses filtres en haut. La liste défile dessous.');
+      P.monter(rang,`S1b-${forme}-${filtre}`,`${titre} · ${filtre==='tout'?'Tout':'Nouvelles'}`,r,[gain,perte]);
+    }
+  }
+  rang=P.rang('S2','Une collection bloque','Le constat se lit dans la collection concernée.');
   P.monter(rang,'S2-actuel','Aujourd’hui',P.actuel('S2'),['État tokens-points-bloquants.'],true);
-  r=P.commun(P.ecran({scenario:'S2',blocage:'pied'}));P.marquer(r,'.pf-tiroir','3','Voir ouvre le constat au-dessus du pied. Le tiroir recouvre le corps.');
-  P.monter(rang,'S2-pied','Option 1 · Dans le pied',r,['Gain. Le pied donne accès au point qui bloque Publier.','Perte. Le tiroir masque le bas des collections.']);
   r=P.commun(P.ecran({scenario:'S2',blocage:'collection'}));P.marquer(r,'[data-collection="primitives"]','3','Le constat se lit dans primitives dépliée. Le compte reste visible dans sa tête.');
-  P.monter(rang,'S2-collection','Option 2 · Dans la collection',r,['Gain. Le constat reste près de la collection concernée.','Perte. Le designer doit trouver puis déplier la collection.']);
+  P.monter(rang,'S2-collection','Dans la collection',r,['Le pied reprend Jeton petit, ton retiré, avec le signe bloquant. Le fond danger porte « 1 point à corriger ». La collection primitives montre le constat.']);
   rang=P.rang('S3','Le mode Composant','Le corps du mode Composant ne change pas. L’écran publié S4 suit la même règle.');
   P.monter(rang,'S3-actuel','Aujourd’hui',P.actuel('S3'),['Le lot E compose les deux points À vérifier depuis les constats actuels.'],true);
   P.monter(rang,'S3-proposition','Proposition',P.commun(P.ecran({scenario:'S3'})),['Le corps est identique à Aujourd’hui. La barre et le pied changent.']);
@@ -272,6 +365,6 @@
   for(const [genre,titre] of [['liste','Choisir la destination'],['gestion','Gérer les dépôts'],['reglages','Réglages']]) {
     r=P.commun(P.ecran(genre==='reglages'?{reglages:true}:{tiroir:genre}));
     P.marquer(r,genre==='reglages'?'.kn-panneau':'.pf-tiroir','3',genre==='reglages'?'Réglages garde Gérer les tokens et la version du schéma, sans onglets.':'Le tiroir garde son titre et sa fermeture quand son contenu change.');
-    P.monter(rang,`S7-${genre}`,titre,r,genre==='liste'?['Le dépôt actif est coché. Chaque dépôt donne sa forge et sa branche. Le nom entier reste dans l’infobulle.']:[]);
+    P.monter(rang,`S7-${genre}`,titre,r,genre==='liste'?['Chaque destination reprend la bordure et le rayon du socle. Le dépôt actif garde sa coche, sa bordure marque et le fond de sélection du kit. Télécharger sur ce poste reçoit le même contour. Ajouter un dépôt et Gérer les dépôts restent des actions.','Chaque dépôt donne sa forge et sa branche. Le nom entier reste dans l’infobulle.']:[]);
   }
 })();

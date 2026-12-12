@@ -116,3 +116,36 @@
 .proposition .pf-kit-surface .pf-pied { margin-top: auto; }
 .proposition.pf-planche .pf-pied { margin: 0; }
 .pf-aujourdhui .pf-valeur { display: inline-flex; align-items: center; gap: var(--espace-serre); }
+
+/* Lot G. Ces placements ne concernent que la proposition. Les couleurs viennent du socle. */
+.proposition .pf-changements > .btn-secondary { width: 100%; white-space: nowrap; }
+.proposition .feuille-voile { align-items: flex-start; padding: var(--espace-page); box-sizing: border-box; }
+.proposition .feuille { max-height: calc(100vh - 2 * var(--espace-page)); border-bottom: 1px solid var(--bordure); border-radius: var(--rayon); }
+.proposition .feuille-entete, .proposition .pf-detail > .sommaire-elements { flex: none; }
+.proposition .feuille-corps { min-height: 0; display: flex; overflow: hidden; }
+.proposition .feuille-corps > .pf-detail { flex: 1; min-height: 0; overflow: hidden; gap: var(--espace-bloc); }
+.proposition .pf-detail > .sommaire-elements { flex-wrap: nowrap; gap: calc(var(--espace-serre) / 2); }
+.proposition .pf-liste { display: flex; flex-direction: column; gap: var(--espace-page); min-height: 0; overflow-y: auto; }
+.proposition .pf-groupe > .intertitre { position: sticky; top: 0; z-index: 1; background: var(--fond); padding: var(--espace-serre) 0; }
+.proposition .pf-variable { display: flex; align-items: baseline; gap: var(--espace-controle); padding: var(--espace-controle) 0; }
+.proposition .pf-variable-tete { flex: none; gap: var(--espace-serre); }
+.proposition .pf-variable-tete .signe { flex: none; }
+.proposition .pf-variable .ch, .proposition .pf-variable .pf-valeur { white-space: nowrap; overflow-wrap: normal; }
+.proposition .pf-valeurs { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--espace-serre); font-family: var(--police-chemin); font-size: var(--corps); }
+.proposition .pf-tableau, .proposition .pf-tableau-legende { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 2fr); gap: var(--espace-controle); align-items: baseline; }
+.proposition .pf-tableau .diff { min-width: 0; padding: 0; }
+.proposition .pf-tableau .chemin, .proposition .pf-tableau .chemin-apres { min-width: 0; font-family: var(--police-chemin); font-size: var(--corps); }
+.proposition .pf-tableau[data-nature="nouvelle"] { background: var(--fond-succes); }
+.proposition .pf-tableau[data-nature="retiree"] { background: var(--fond-danger); }
+.proposition .pf-sous-groupe { margin-top: var(--espace-controle); }
+.proposition .pf-nature-titre { display: flex; align-items: center; gap: var(--espace-serre); font-size: var(--corps); margin: 0; }
+.proposition .pf-sous-groupe[data-nature="nouvelle"] .pf-nature-titre { color: var(--texte-succes); }
+.proposition .pf-sous-groupe[data-nature="retiree"] .pf-nature-titre, .proposition .pf-retrait { color: var(--texte-danger); }
+.proposition .pf-sous-groupe[data-nature="modifiee"] .pf-nature-titre { color: var(--ton-corriger); }
+.proposition .pf-sous-groupe[data-nature="renommee"] .pf-nature-titre { color: var(--ton-info); }
+.proposition .pf-nature-titre .fleche { color: inherit; }
+.proposition .pf-pied .kn-pied-ligne:last-of-type .kn-pied-etat.pf-etiquette { flex: none; margin-right: auto; display: inline-flex; align-items: center; gap: var(--espace-serre); }
+.proposition .pf-tiroir .pf-option-destination { border: 1px solid var(--bordure); border-radius: var(--rayon); }
+.proposition .pf-tiroir .pf-option-destination + .pf-option-destination { margin-top: var(--espace-controle); }
+.proposition .pf-tiroir .pf-option-destination[aria-pressed="true"] { background: var(--fond-selection); border-color: var(--bordure-marque); }
+.proposition .pf-champ { color: var(--texte-second); font-size: var(--corps); white-space: nowrap; }
