@@ -21,7 +21,7 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
 
 - [x] 2.1 (22ed1509) Recherche d'interface : comment les outils du marché (Tokens Studio, Supernova, Specify, plugins d'export de styles) présentent le choix des styles à côté des variables, leurs dossiers, leurs erreurs et leurs changements. Une question par `chercheur`.
   - Dépend de : rien. Agent : `chercheur`.
-- [ ] 2.2 Maquette sur la galerie réelle du mode Tokens, dans `docs/notes/Recherches/Styles en tokens/Maquettes/`, qui reprend les formes validées de P23 : cartes des styles, dossiers, style qui bloque, mention des valeurs en dur en structure libre et blocage en structure UCM, pied, Publier grisé pendant la vérification du Worker (P48, case 2.3), bande des changements avec un champ modifié. Elle se termine par sa table de questions.
+- [x] 2.2 (07d3dec4) Maquette sur la galerie réelle du mode Tokens, dans `docs/notes/Recherches/Styles en tokens/Maquettes/`, qui reprend les formes validées de P23 : cartes des styles, dossiers, style qui bloque, mention des valeurs en dur en structure libre et blocage en structure UCM, pied, Publier grisé pendant la vérification du Worker (P48, case 2.3), bande des changements avec un champ modifié. Elle se termine par sa table de questions.
   - Dépend de : 1.3, 2.1. Agent : la conversation principale.
 - [ ] 2.3 (mainteneur). Valider la maquette et répondre à ses questions.
   - Dépend de : 2.2. Agent : le mainteneur.
