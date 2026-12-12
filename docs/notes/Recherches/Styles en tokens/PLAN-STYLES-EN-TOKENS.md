@@ -21,7 +21,7 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
 
 - [x] 2.1 (22ed1509) Recherche d'interface : comment les outils du marché (Tokens Studio, Supernova, Specify, plugins d'export de styles) présentent le choix des styles à côté des variables, leurs dossiers, leurs erreurs et leurs changements. Une question par `chercheur`.
   - Dépend de : rien. Agent : `chercheur`.
-- [ ] 2.2 Maquette sur la galerie réelle du mode Tokens, dans `docs/notes/Recherches/Styles en tokens/Maquettes/`, qui reprend les formes validées de P23 : cartes des styles, dossiers, style qui bloque, mention des valeurs en dur en structure libre et blocage en structure UCM, pied, bande des changements avec un champ modifié. Elle se termine par sa table de questions.
+- [ ] 2.2 Maquette sur la galerie réelle du mode Tokens, dans `docs/notes/Recherches/Styles en tokens/Maquettes/`, qui reprend les formes validées de P23 : cartes des styles, dossiers, style qui bloque, mention des valeurs en dur en structure libre et blocage en structure UCM, pied, Publier grisé pendant la vérification du Worker (P48, case 2.3), bande des changements avec un champ modifié. Elle se termine par sa table de questions.
   - Dépend de : 1.3, 2.1. Agent : la conversation principale.
 - [ ] 2.3 (mainteneur). Valider la maquette et répondre à ses questions.
   - Dépend de : 2.2. Agent : le mainteneur.
@@ -32,7 +32,7 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
 
 ## Étape 3. Réalisation
 
-- [ ] 3.1 Détailler les lots de réalisation dans ce plan, d'après la section 6 de la recherche, l'analyse de Codex et la maquette validée : forme et version 4 du format, lecture et contrôle des composés dans le kit, lecture des styles par l'Exporter, choix du designer, construction, garde de publication, CSS et `ucm check`, bande des changements, textes, puis lecture des styles par Architect, son constat et sa correction si 1.4 la retient. Chaque lot a ses fichiers, ses tests et son agent.
+- [ ] 3.1 Détailler les lots de réalisation dans ce plan, d'après la section 6 de la recherche, dont le circuit imposé par P48 (lecture copiée dans l'instantané, calcul dans le Worker de l'écran, repli du sandbox, verdict repris à Publier), l'analyse de Codex et la maquette validée. Lots : forme et version 4 du format, lecture et contrôle des composés dans le kit, lecture des styles par l'Exporter, choix du designer, construction, garde de publication, CSS et `ucm check`, bande des changements, textes, puis lecture des styles par Architect, son constat et sa correction si 1.4 la retient. Chaque lot a ses fichiers, ses tests et son agent.
   - Dépend de : 2.3, 2.5. Agent : la conversation principale.
 
 ## Étape 4. Fin
