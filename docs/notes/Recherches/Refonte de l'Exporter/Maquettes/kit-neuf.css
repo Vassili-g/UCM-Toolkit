@@ -80,3 +80,39 @@
 .kn-exemple { display: flex; flex-direction: column; gap: var(--espace-controle); }
 .kn-exemple > h3 { margin: 0; font-size: var(--libelle); color: var(--texte-second); }
 .kn-rangee { display: flex; align-items: center; flex-wrap: wrap; gap: var(--espace-bloc); }
+
+/* Proposition F. Les portées laissent les pistes du lot E inchangées. */
+.proposition .pf-pied { background: var(--fond-bloc); padding: var(--espace-page); border-top: 1px solid var(--bordure); box-shadow: 0 -8px 24px color-mix(in srgb, var(--texte) 16%, transparent); margin: var(--espace-bloc) calc(-1 * var(--espace-page)) calc(-1 * var(--espace-page)); gap: var(--espace-bloc); flex: none; }
+.proposition .pf-pied .kn-pied-ligne:last-of-type .kn-pied-etat { flex: 1; }
+.proposition .pf-pied .kn-pied-etat.ton-bloquant { color: var(--ton-bloquant); }
+.proposition .pf-pied .kn-option[aria-checked="true"] { color: var(--texte); }
+.proposition .pf-tiroir { position: absolute; z-index: 5; bottom: 100%; left: 0; right: 0; display: flex; flex-direction: column; max-height: min(460px, 62vh); background: var(--fond-bloc); border: 1px solid var(--bordure); border-radius: var(--rayon) var(--rayon) 0 0; box-shadow: 0 -8px 24px color-mix(in srgb, var(--texte) 16%, transparent); }
+.proposition .pf-tiroir > .intertitre { flex: none; padding: var(--espace-bloc) var(--espace-page); margin: 0; border-bottom: 1px solid var(--bordure); }
+.proposition .pf-tiroir-corps { min-height: 0; overflow-y: auto; padding: var(--espace-bloc) var(--espace-page); }
+.proposition .pf-tiroir .kn-menu { border: 0; margin: 0; padding: 0; }
+.proposition .pf-tiroir .kn-option[role] .kn-option-texte > span { max-width: none; }
+.proposition .pf-tiroir .kn-option-texte > span { max-width: 290px; }
+.proposition .pf-tiroir .kn-option-texte small { color: var(--texte-second); }
+.proposition .pf-changements { display: flex; flex-direction: column; gap: var(--espace-controle); }
+.proposition .pf-changements > .intertitre, .proposition .pf-groupe > .intertitre { display: flex; align-items: center; gap: var(--espace-controle); margin: 0; }
+.proposition .pf-groupe > .intertitre { justify-content: space-between; }
+.proposition .pf-tiroir > .intertitre { display: flex; align-items: center; justify-content: space-between; gap: var(--espace-controle); }
+.proposition .pf-base { flex: 1; color: var(--texte-second); font-size: var(--corps); font-weight: normal; }
+.proposition .pf-sommaire { display: flex; align-items: center; justify-content: space-between; gap: var(--espace-serre); }
+.proposition .pf-sommaire .sommaire-elements { gap: var(--espace-serre); flex-wrap: nowrap; }
+.proposition .pf-sommaire > .btn { flex: none; }
+.proposition .pf-detail { display: flex; flex-direction: column; gap: var(--espace-page); }
+.proposition .pf-changements > .pf-detail { margin-top: var(--espace-bloc); }
+.proposition .pf-groupe { min-width: 0; }
+.proposition .pf-variable { border-top: 1px solid var(--bordure); padding-top: var(--espace-controle); }
+.proposition .pf-variable-tete { display: flex; align-items: center; gap: var(--espace-controle); min-width: 0; }
+.proposition .pf-variable-tete .ch { overflow-wrap: anywhere; }
+.proposition .pf-nature { margin-left: auto; color: var(--texte-second); font-size: var(--corps); }
+.proposition .pf-valeur { display: inline-flex; align-items: center; gap: var(--espace-serre); overflow-wrap: anywhere; }
+.proposition .tokens-collections .droite { gap: var(--espace-controle); }
+.proposition .tokens-collections .kn-compte { font-size: var(--corps); }
+.proposition .pf-kit-icons { display: flex; align-items: center; gap: var(--espace-controle); }
+.proposition .pf-kit-surface { min-height: 560px; display: flex; flex-direction: column; justify-content: flex-end; }
+.proposition .pf-kit-surface .pf-pied { margin-top: auto; }
+.proposition.pf-planche .pf-pied { margin: 0; }
+.pf-aujourdhui .pf-valeur { display: inline-flex; align-items: center; gap: var(--espace-serre); }

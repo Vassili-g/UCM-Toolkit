@@ -29,6 +29,11 @@ const JEUX = {
           'regle-usage-absente', 'tokens-points-a-corriger',
         ].map((etat) => [etat, 'plugin-exporter/dist/galerie/sombre'])),
       },
+      architect: {
+        largeur: 1360,
+        etats: { 'a-appliquer-depliee': 'plugin-architect/dist/galerie/sombre' },
+        fragments: { 'a-appliquer-depliee': '.carte:has(.colonnes-tete)' },
+      },
     },
   },
   'mode-tokens': { sortie: 'galerie', prefixe: '', sources: {
