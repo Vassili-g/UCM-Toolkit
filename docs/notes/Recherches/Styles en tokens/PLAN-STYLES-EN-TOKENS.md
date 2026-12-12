@@ -14,7 +14,7 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
   - Dépend de : rien. Agent : le mainteneur.
 - [x] 1.3 (a9be524c) Lire le relevé : comptes des trois sortes, unités des interlignes, liaisons des ombres et du dégradé, interlignes « Auto », flous, polices inconnues. Écrire dans la recherche la règle de conversion ou le refus de chaque cas rencontré.
   - Dépend de : 1.1. Agent : la conversation principale.
-- [ ] 1.4 Correction automatique d'Architect en structure UCM. Dire si une règle écrite du référentiel (nom UCM du style, nom de la variable de typographie, modes) donne pour chaque champ en dur un seul candidat, et ce que devient un style rangé par point de rupture quand ses champs se lient (section 8 de la recherche). Rendre la règle retenue, ou la raison du refus, dans la recherche.
+- [x] 1.4 (d4ac3b7b) Correction automatique d'Architect en structure UCM. Refusée : aucune règle écrite ne donne un seul candidat, et la fusion des dossiers par point de rupture demande une décision (section 8.1, quatre questions). Dire si une règle écrite du référentiel (nom UCM du style, nom de la variable de typographie, modes) donne pour chaque champ en dur un seul candidat, et ce que devient un style rangé par point de rupture quand ses champs se lient (section 8 de la recherche). Rendre la règle retenue, ou la raison du refus, dans la recherche.
   - Dépend de : 1.2. Agent : Codex, relu par la conversation principale.
 
 ## Étape 2. Écran du mode Tokens
