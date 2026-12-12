@@ -2374,7 +2374,7 @@
       "sujet": "Plugin Exporter",
       "recherche": "docs/notes/Recherches/Refonte de l'Exporter/RECHERCHE-REFONTE-DE-L'EXPORTER.md",
       "plan": "docs/notes/Recherches/Refonte de l'Exporter/PLAN-REFONTE-DE-L'EXPORTER.md",
-      "resume": "Ce qu’il fait : une phase de conception propose des pistes de refonte de l’Exporter, du mode Tokens seul à tout le plugin, chacune justifiée par l’état des lieux des écrans, les frictions relevées, les pratiques du marché et ce que le kit d’interface du socle couvre. Le mainteneur choisit une piste, puis la conçoit lui-même en maquettes. Où : docs/notes/Recherches/Refonte de l'Exporter/, puis packages/plugin-exporter/src/ui/ et packages/plugin-socle/src/ui/. Pourquoi : le mainteneur juge le parcours et la hiérarchie de l’Exporter alourdis par les écrans ajoutés par P23, P34, P42, P47 et P48, et veut une interface faite des seuls éléments du kit, complété là où il manque.",
+      "resume": "Ce qu’il fait : une phase de conception propose des pistes de refonte de l’Exporter, du mode Tokens seul à tout le plugin, chacune justifiée par l’état des lieux des écrans, les frictions relevées, les pratiques du marché et ce que le kit d’interface du socle couvre. Le mainteneur a validé le 12 décembre la proposition retenue (MAQUETTE-PROPOSITION.html) : fenêtre de 520 px, Actualiser en bouton à icône partagé avec Architect, changements dans une feuille ancrée en haut avec un tableau Publié / Après la publication, groupes Variables et Styles marqués d’un signe par sorte, bloquant dans sa collection, destination et dépôts dans un pied renforcé et son tiroir, export local devenu une destination, Réglages sans onglets. La réalisation suit en quatre vagues parallèles, pièces du kit d’abord. Où : docs/notes/Recherches/Refonte de l'Exporter/, puis packages/plugin-exporter/src/ui/ et packages/plugin-socle/src/ui/. Pourquoi : le mainteneur juge le parcours et la hiérarchie de l’Exporter alourdis par les écrans ajoutés par P23, P34, P42, P47 et P48, et veut une interface faite des seuls éléments du kit, complété là où il manque.",
       "importance": "haute",
       "raisonImportance": "Les maquettes de P47 (cases 2.2 et 2.4) attendent cette refonte, et chaque piste de l’Exporter ajoute des écrans à une interface que le mainteneur veut repenser.",
       "prio": 0,
@@ -2387,7 +2387,7 @@
       ],
       "complexite": "xl",
       "raisonComplexite": "Une conception qui couvre les deux modes, la configuration du dépôt et la publication, puis les éléments manquants du kit et la réécriture de l’interface de l’Exporter.",
-      "coutHumain": "Choisir une piste de refonte, puis concevoir les maquettes et les valider.",
+      "coutHumain": "Recette dans Figma des deux modes, de la destination et des Réglages, après la publication des paquets.",
       "porteur": "mainteneur",
       "promesse": "C",
       "points": [
@@ -2399,21 +2399,36 @@
         {
           "chemin": "packages/plugin-exporter/src/ui/",
           "action": "modifier",
-          "quoi": "Écrans réécrits avec les seuls éléments du kit, après le choix d’une piste."
+          "quoi": "Pied et tiroir de destination, Réglages sans onglets, mode Tokens dans la feuille, cartes à signes, textes, galerie."
         },
         {
           "chemin": "packages/plugin-socle/src/ui/",
           "action": "modifier",
-          "quoi": "Éléments manquants du kit : icônes, parties de composant."
+          "quoi": "Bouton à icône, feuille ancrée, tableau des changements, carte cochable étendue, champ, zone de publication et tiroir."
+        },
+        {
+          "chemin": "packages/kit/src/referentiel/signes.ts",
+          "action": "modifier",
+          "quoi": "Signes telecharger, depot et degrade."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/fenetre.ts",
+          "action": "modifier",
+          "quoi": "Fenêtre de 520 px par défaut et au minimum."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/ui/barre.ts",
+          "action": "modifier",
+          "quoi": "Actualiser en bouton à icône du socle."
         }
       ],
       "criteresDeFin": [
-        "Le mainteneur a choisi une piste de refonte parmi des pistes justifiées par l’état des lieux, les frictions, le marché et la couverture du kit.",
+        "Les lots 4.1 à 4.14 du plan sont livrés ; pour un même choix, tokens.json et le contrat restent identiques à l’octet.",
         "Chaque écran de l’Exporter n’emploie que des éléments du kit d’interface du socle ; un élément manquant entre au kit avant l’écran qui l’emploie.",
         "Les maquettes validées par le mainteneur sont reproduites et un test compare l’interface à leurs valeurs."
       ],
       "risques": [
-        "Une refonte globale touche les tests d’interface et la galerie des deux modes : son coût peut dépasser celui d’une refonte du mode Tokens seul.",
+        "Les lots 4.8 et 4.9 écrivent tous deux dans src/ui/index.ts de l’Exporter : chacun garde sa part, et le second relit le premier avant de commiter.",
         "Des éléments ajoutés au kit pour l’Exporter peuvent changer Architect et Palettes, qui les partagent."
       ]
     }
