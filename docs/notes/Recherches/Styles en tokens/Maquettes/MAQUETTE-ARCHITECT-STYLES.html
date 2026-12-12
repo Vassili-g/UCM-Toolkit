@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UCM Architect relève les valeurs en dur des styles</title>
+  <link rel="stylesheet" href="maquette-architect-styles.css">
+  <script src="galerie/architect-styles-architect.js" defer></script>
+  <script src="maquette-architect-styles.js" defer></script>
+</head>
+<body>
+  <h1>UCM Architect relève les valeurs en dur des styles</h1>
+  <p>Les quatre écrans reprennent la galerie sombre d’Architect. Les textes sont provisoires. Les styles, les variables et les valeurs ajoutés sont inventés.</p>
+  <p>Les écrans montrent le panneau Constats du mode Tokens. Le choix de cette vue reste à valider.</p>
+  <main class="ecrans">
+    <figure>
+      <h2>1. Structure libre, style de texte</h2>
+      <iframe id="libre" title="Constat du style de texte en structure libre"></iframe>
+      <figcaption><p>Le panneau reçoit une catégorie Textes et une carte par style. Le constat distingue les trois champs en dur.</p><p>La barre, les onglets et la bande de catégorie viennent de <code>t-structure</code>, la carte C30 et ses lignes de <code>c-carte-modele</code>, et les lignes de candidats de <code>c-questions</code>.</p></figcaption>
+    </figure>
+    <figure>
+      <h2>2. Structure UCM, même style de texte</h2>
+      <iframe id="ucm" title="Constat du style de texte en structure UCM"></iframe>
+      <figcaption><p>La carte ajoute le refus de publication par l’Exporter tant qu’un champ reste en dur. Les valeurs et les variables sont celles du premier écran.</p><p>Les formes viennent des mêmes états <code>t-structure</code>, <code>c-carte-modele</code> et <code>c-questions</code>.</p></figcaption>
+    </figure>
+    <figure>
+      <h2>3. Structure UCM, couleur d’une ombre</h2>
+      <iframe id="ombre" title="Constat de la couleur en dur d’une ombre"></iframe>
+      <figcaption><p>La carte montre seulement la couleur en dur de l’ombre. Les autres champs de cet exemple sont liés à des variables.</p><p>La catégorie Ombres reprend la bande de <code>t-structure</code>, la carte et sa ligne reprennent <code>c-carte-modele</code>, et les candidats reprennent <code>c-questions</code>.</p></figcaption>
+    </figure>
+    <figure>
+      <h2>4. Structure libre, plusieurs styles</h2>
+      <iframe id="groupes" title="Constats de plusieurs styles rangés par sorte"></iframe>
+      <figcaption><p>Les catégories Textes et Ombres reprennent le regroupement par catégorie de <code>t-structure</code>. Les dossiers restent dans le nom des styles.</p><p>Chaque carte reprend <code>c-carte-modele</code> et les candidats de <code>c-questions</code>. Le choix du regroupement figure dans les questions.</p></figcaption>
+    </figure>
+  </main>
+  <section aria-labelledby="questions">
+    <h2 id="questions">Questions</h2>
+    <table>
+      <thead><tr><th>Question</th><th>Options</th><th>Recommandation</th></tr></thead>
+      <tbody>
+        <tr><td>Quel écran porte les constats des styles ?</td><td>Le panneau Constats du mode Tokens. Une vue Styles séparée.</td><td>Ajouter les styles au panneau Constats. Valider aussi son accès en structure libre, où la vue de structure UCM actuelle n’est pas disponible.</td></tr>
+        <tr><td>Comment regrouper plusieurs styles ?</td><td>Par sorte. Par dossier.</td><td>Reprendre les catégories existantes avec Textes et Ombres. Conserver le dossier dans le nom de chaque style.</td></tr>
+        <tr><td>Combien de variables afficher avant un repli ?</td><td>Trois. Cinq. Toutes.</td><td>Afficher trois variables par champ. Proposer un repli pour les suivantes. Le premier écran montre une quatrième variable en ouvrant le repli.</td></tr>
+        <tr><td>Comment présenter un champ sans variable de même valeur ?</td><td>Une phrase dans son encart. Une ligne vide.</td><td>Écrire « Aucune variable de même valeur. » dans l’encart du champ.</td></tr>
+        <tr><td>Que dit Architect des dossiers par point de rupture ?</td><td>Montrer seulement le chemin du style. Ajouter une explication dans chaque carte. Réserver cette explication à une aide.</td><td>Montrer le chemin. Expliquer dans une aide que le mode du cadre fixe la valeur après liaison. Demander au designer de vérifier les usages et les modes avant de lier. La migration des dossiers reste à décider.</td></tr>
+        <tr><td>Comment présenter une variable de même valeur ?</td><td>Une ligne consultable. Une réponse à cocher.</td><td>Reprendre les lignes de candidats sans sélection ni bouton de liaison. Une valeur identique ne prouve pas que la variable convient au champ.</td></tr>
+        <tr><td>Quel mode sert à comparer les valeurs ?</td><td>Le mode choisi par le designer. Tous les modes avec leur nom.</td><td>Afficher la collection et le mode de chaque valeur. Les exemples utilisent le mode Bureau de la collection Mise en page. Ne pas déduire ce mode du dossier du style.</td></tr>
+        <tr><td>Comment comparer un espacement des lettres en pourcentage ?</td><td>Conserver le pourcentage affiché. Ajouter son équivalent en pixels.</td><td>Conserver le pourcentage d’origine. Montrer la mesure en pixels si elle sert à chercher des variables. L’exemple utilise des pixels.</td></tr>
+        <tr><td>Comment avertir du refus de publication en structure UCM ?</td><td>Une phrase dans chaque carte. Une phrase en tête du panneau.</td><td>Placer la conséquence dans chaque carte. Garder les champs concernés sous cette phrase.</td></tr>
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>

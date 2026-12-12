@@ -1,0 +1,18 @@
+/* La page de revue reste lisible hors du plugin et laisse les iframes porter sa feuille réelle. */
+body { margin: 32px auto; padding: 0 24px; max-width: 1440px; background: #101113; color: #e7e8eb; font: 14px/1.6 system-ui, sans-serif; }
+/* Les titres séparent les quatre cas dans la page de revue. */
+h1, h2 { line-height: 1.3; }
+/* Deux colonnes permettent de comparer les deux structures côte à côte. */
+.ecrans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+/* Les figures gardent la largeur du panneau sans la marge native du navigateur. */
+figure { margin: 0; min-width: 0; }
+/* L'iframe isole la feuille réelle d'Architect de la page de revue. Sa hauteur suit son contenu. */
+iframe { display: block; width: 100%; border: 1px solid #44474d; border-radius: 8px; box-sizing: border-box; background: #161719; }
+/* Les légendes se distinguent des textes affichés dans le plugin. */
+figcaption { color: #b7bac2; font-size: 13px; }
+/* Le tableau garde les options et les recommandations sur une même ligne de lecture. */
+table { width: 100%; border-collapse: collapse; }
+/* Les cellules restent alignées quand une recommandation occupe plusieurs lignes. */
+th, td { padding: 12px; border: 1px solid #44474d; text-align: left; vertical-align: top; }
+/* Une colonne évite de comprimer les panneaux sur une fenêtre étroite. */
+@media (max-width: 1000px) { .ecrans { grid-template-columns: minmax(0, 1fr); } }
