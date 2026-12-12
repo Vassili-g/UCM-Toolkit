@@ -93,9 +93,9 @@ Le sandbox lit Figma, envoie un instantané, et ne calcule plus le mode Tokens. 
 
 ## Étape 4. Fin
 
-- [ ] 4.1 Retirer le banc de 0.1 (menu, `src/banc/`, `src/entree.ts`, script local) ; la trace `[ucm:mesure-tokens]` reste.
+- [x] 4.1 (1a634596) Retirer le banc de 0.1 (menu, `src/banc/`, `src/entree.ts`, script local) ; la trace `[ucm:mesure-tokens]` reste.
   - Dépend de : 2.6, 3.3. Agent : `implementeur`.
-- [ ] 4.2 Vérification complète (`npm test`, `npm run typecheck`, `npm run build`), puis `npm run build:plugin -- exporter`.
+- [x] 4.2 (89126cfa, cb75f278) Vérification complète (`npm test`, `npm run typecheck`, `npm run build`), puis `npm run build:plugin -- exporter`.
   - Dépend de : 4.1. Agent : `verificateur`, puis la conversation principale.
 - [ ] 4.3 (mainteneur). Recette dans Figma : mode Composant sur Button, 30 s au repos sans gel, puis une retouche vue par le plugin ; mode Tokens sur le fichier du client, dix cases cochées sans gel, puis Publier.
   - Dépend de : 4.2. Agent : le mainteneur.
