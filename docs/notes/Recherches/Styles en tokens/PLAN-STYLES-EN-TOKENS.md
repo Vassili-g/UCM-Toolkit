@@ -25,7 +25,7 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
   - Dépend de : 1.3, 2.1. Agent : la conversation principale.
 - [ ] 2.3 (mainteneur). Valider la maquette et répondre à ses questions.
   - Dépend de : 2.2. Agent : le mainteneur.
-- [ ] 2.4 Maquette d'UCM Architect sur sa galerie réelle : le constat « à corriger » d'un style à valeurs en dur, avec les variables de même valeur, dans les deux structures, et la correction automatique en structure UCM si 1.4 la retient. Elle reprend les formes validées des constats d'Architect et se termine par sa table de questions.
+- [x] 2.4 (8e5034d6) Maquette d'UCM Architect sur sa galerie réelle : le constat « à corriger » d'un style à valeurs en dur, avec les variables de même valeur, dans les deux structures, et la correction automatique en structure UCM si 1.4 la retient. Elle reprend les formes validées des constats d'Architect et se termine par sa table de questions.
   - Dépend de : 1.4. Agent : la conversation principale.
 - [ ] 2.5 (mainteneur). Valider la maquette d'Architect et répondre à ses questions.
   - Dépend de : 2.4. Agent : le mainteneur.
