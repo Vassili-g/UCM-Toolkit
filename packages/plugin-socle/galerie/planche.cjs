@@ -3,7 +3,7 @@
  * en sombre. Le socle n'a pas d'interface à lui ; ce script en
  * fabrique une (`galerie/planche/`), l'écrit dans `dist/ui.html` et confie le
  * reste au banc. La planche des signaux a la taille du cadre `s-planche` de la
- * maquette d'Architect, 640 × 1900, et s'écrit dans `dist/galerie`. La planche
+ * maquette d'Architect, 640 × 3100, et s'écrit dans `dist/galerie`. La planche
  * des signes, plus haute, s'écrit dans `dist/galerie-signes`. La galerie de la carte de constat (archétypes, états, épreuves à 340 px)
  * s'écrit dans `dist/galerie-cartes`, sur une fenêtre assez large pour les deux colonnes de cartes.
  *
@@ -52,7 +52,7 @@ function construireUneFeuille(racine, entree, options) {
 
 /** Écrit les galeries des signaux (`dist/galerie`), des signes (`dist/galerie-signes`) et des cartes (`dist/galerie-cartes`) sous `racine`. */
 function construirePlanche(racine = RACINE) {
-  construireUneFeuille(racine, 'index.ts', { etats: ETATS, largeur: 640, hauteur: 1900 });
+  construireUneFeuille(racine, 'index.ts', { etats: ETATS, largeur: 640, hauteur: 3100 });
   construireUneFeuille(racine, 'index-signes.ts', { etats: ETATS_DES_SIGNES, largeur: 640, hauteur: HAUTEUR_DES_SIGNES, dossier: 'galerie-signes' });
   construireUneFeuille(racine, 'index-cartes.ts', { etats: ETATS_DES_CARTES, largeur: LARGEUR_DES_CARTES, hauteur: HAUTEUR_DES_CARTES, dossier: 'galerie-cartes' });
 }
