@@ -1,0 +1,4 @@
+/* La page reprend la mise en page de la revue Architect. La largeur de 380 px conserve celle de la galerie Exporter. */
+iframe { width: min(100%, 380px); }
+/* Les cinq filtres dépassent la largeur utile de 380 px dans la galerie. Leur retour à la ligne conserve les libellés et les comptes. */
+.chg-liste .sommaire-elements { flex-wrap: wrap; }
