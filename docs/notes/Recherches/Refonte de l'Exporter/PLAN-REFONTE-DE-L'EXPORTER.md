@@ -38,11 +38,11 @@ Chaque lot cite les valeurs visuelles de la maquette qu'il reproduit (couleurs, 
 
 ### Vague B, pièces du kit qui en dépendent
 
-- [ ] 4.5 Champ du kit : `packages/plugin-socle/src/ui/Champ.ts`, étiquette, saisie, aide, erreur, désactivé, avec son nom accessible et l'erreur liée par `aria-describedby`. Tests.
+- [x] 4.5 (088b0ea7) Champ du kit : `packages/plugin-socle/src/ui/Champ.ts`, étiquette, saisie, aide, erreur, désactivé, avec son nom accessible et l'erreur liée par `aria-describedby`. Tests.
   - Dépend de : 4.1. Agent : Codex.
-- [ ] 4.6 Carte cochable étendue (`packages/plugin-socle/src/ui/CarteCochable.ts`) : signe gris de 16 px avant le nom, compte de changements avant le chevron et tu à zéro, compte bloquant, zone de constat dans la carte, ligne de dépendance ; tête de groupe sans case (« Variables », « Styles »). Tests.
+- [x] 4.6 (088b0ea7) Carte cochable étendue (`packages/plugin-socle/src/ui/CarteCochable.ts`) : signe gris de 16 px avant le nom, compte de changements avant le chevron et tu à zéro, compte bloquant, zone de constat dans la carte, ligne de dépendance ; tête de groupe sans case (« Variables », « Styles »). Tests.
   - Dépend de : 4.1. Agent : Codex, même session que 4.5.
-- [ ] 4.7 Zone de publication du kit : pied renforcé (surface relevée, destination, état, action), état en forme de ligne fixe (ton bloquant, ton tenu) repris de `packages/plugin-palettes/src/ui/ligneFixe.ts` et rangé dans le kit sans changer le rendu de Palettes, tiroir de destination (titre, bouton à icône `fermer`, hauteur bornée à la plus petite de 460 px et 62 %, défilement interne, retour du focus, corps non déplacé), option de destination à contour et option active. Nouveau fichier du socle ; tests.
+- [x] 4.7 (c44e8f2a) Zone de publication du kit : pied renforcé (surface relevée, destination, état, action), état en forme de ligne fixe (ton bloquant, ton tenu) repris de `packages/plugin-palettes/src/ui/ligneFixe.ts` et rangé dans le kit sans changer le rendu de Palettes, tiroir de destination (titre, bouton à icône `fermer`, hauteur bornée à la plus petite de 460 px et 62 %, défilement interne, retour du focus, corps non déplacé), option de destination à contour et option active. Nouveau fichier du socle ; tests.
   - Dépend de : 4.1, 4.2. Agent : Claude, `implementeur-exigeant`.
 
 ### Vague C, écrans de l'Exporter
