@@ -1,6 +1,7 @@
 // Fige des états sombres des galeries d'UCM Exporter et d'UCM Architect : le DOM rendu, sans script, et la feuille de chaque plugin.
 // Une maquette modifie ces écrans réels au lieu de les redessiner. Chaque jeu sert une maquette : `mode-tokens` (défaut) sert
 // MAQUETTE-MODE-TOKENS.html, `ecran-composant` sert MAQUETTE-ECRAN-COMPOSANT.html et écrit ses fichiers avec le préfixe `composant-`.
+// `architect-styles` sert MAQUETTE-ARCHITECT-STYLES.html dans Styles en tokens/Maquettes, avec le préfixe `architect-styles-`.
 // Préalable : `npm run galerie:plugin -- exporter`, et `npm run galerie:plugin -- architect` pour le jeu `mode-tokens`.
 // Lancer depuis la racine du dépôt : `node "docs/notes/Recherches/Plugin Exporter/Maquettes/extraire-galerie.mjs" [jeu]`.
 import { chromium } from 'playwright';
@@ -11,7 +12,7 @@ import path from 'node:path';
 const ici = path.dirname(fileURLToPath(import.meta.url));
 const paquets = path.resolve(ici, '../../../../../packages');
 const JEUX = {
-  'mode-tokens': { prefixe: '', sources: {
+  'mode-tokens': { sortie: 'galerie', prefixe: '', sources: {
   exporter: {
     largeur: 380,
     etats: {
@@ -31,7 +32,7 @@ const JEUX = {
     },
   },
   } },
-  'ecran-composant': { prefixe: 'composant-', sources: {
+  'ecran-composant': { sortie: 'galerie', prefixe: 'composant-', sources: {
     exporter: {
       largeur: 380,
       etats: Object.fromEntries([
@@ -40,15 +41,31 @@ const JEUX = {
       ].map((etat) => [etat, 'plugin-exporter/dist/galerie/sombre'])),
     },
   } },
+  'architect-styles': {
+    sortie: '../../Styles en tokens/Maquettes/galerie',
+    prefixe: 'architect-styles-',
+    sources: {
+      architect: {
+        largeur: 1040,
+        // La maquette ne reprend que le panneau des constats de structure. L'arbre et les autres cartes portent des noms de libraries.
+        fragments: { 't-structure': '.barre, .onglets, .bande-element, [data-constat="afaire:alias"]' },
+        etats: {
+          't-structure': 'plugin-architect/dist/galerie/sombre',
+          'c-carte-modele': 'plugin-architect/dist/galerie-etroite/sombre',
+          'c-questions': 'plugin-architect/dist/galerie-etroite/sombre',
+        },
+      },
+    },
+  },
 };
 const jeu = process.argv[2] ?? 'mode-tokens';
 if (!JEUX[jeu]) throw new Error(`Jeu inconnu : ${jeu}. Jeux admis : ${Object.keys(JEUX).join(', ')}.`);
-const { prefixe, sources: SOURCES } = JEUX[jeu];
+const { prefixe, sortie: dossierDeSortie, sources: SOURCES } = JEUX[jeu];
 
 const navigateur = await chromium.launch();
-const sortie = path.join(ici, 'galerie');
+const sortie = path.resolve(ici, dossierDeSortie);
 mkdirSync(sortie, { recursive: true });
-for (const [plugin, { largeur, etats }] of Object.entries(SOURCES)) {
+for (const [plugin, { largeur, etats, fragments = {} }] of Object.entries(SOURCES)) {
   const page = await navigateur.newPage({ viewport: { width: largeur, height: 760 } });
   // Hors de Figma, `parent` est la fenêtre elle-même : Architect reçoit ses propres demandes comme des réponses. On arrête ces échos.
   await page.addInitScript(() => {
@@ -66,15 +83,16 @@ for (const [plugin, { largeur, etats }] of Object.entries(SOURCES)) {
     await page.goto(pathToFileURL(path.join(paquets, dossier, `${etat}.html`)).href);
     await page.waitForFunction(() => document.documentElement.dataset.galerie === 'pret', null, { timeout: 15000 });
     await page.waitForTimeout(300);
-    const lu = await page.evaluate(() => {
+    const lu = await page.evaluate((selecteur) => {
       document.querySelectorAll('input').forEach((e) => {
         e.setAttribute('value', e.value);
         if (e.checked) e.setAttribute('checked', '');
         if (e.indeterminate) e.setAttribute('data-indetermine', '');
       });
       document.querySelectorAll('script, .largeur-fenetre, .resize-grip, [hidden]').forEach((e) => e.remove());
-      return { corps: document.body.innerHTML, styles: [...document.querySelectorAll('style')].map((s) => s.textContent), classe: document.documentElement.className };
-    });
+      const corps = selecteur ? [...document.querySelectorAll(selecteur)].map((e) => e.outerHTML).join('\n') : document.body.innerHTML;
+      return { corps, styles: [...document.querySelectorAll('style')].map((s) => s.textContent), classe: document.documentElement.className };
+    }, fragments[etat]);
     // La feuille commune vient du premier état. Une galerie qui recadre ses états, comme celle des constats d'Architect,
     // ajoute ses propres règles : elles restent sur l'état, dans `ajout`.
     if (base === null) base = lu.styles;
