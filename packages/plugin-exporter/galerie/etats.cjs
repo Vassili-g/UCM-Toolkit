@@ -365,16 +365,6 @@ const diagnostic = (point, nodeIds) => ({
   message: { type: 'diagnostic', ...point, ...(nodeIds ? { nodeIds } : {}) },
 });
 
-/**
- * Les mentions (P42, lot 5) : la vue du composant cite une variante, des variantes ou une pièce par `creerMention` du socle. Chaque
- * état envoie le message de cible que le sandbox écrirait (`etatDeCible`) pour un composant inventé : `Pastille` (quatre propriétés),
- * `.enveloppePastille` et `Etiquette` (Type et Size à `Default`). La galerie a une seule largeur, 380 px : elle montre déjà la coupure
- * d'un panneau étroit, et aucun état ne la double. Depuis P23 (4.2), la vue ne cite plus de layer, ni un mode, ni une dépendance
- * seule : ces mentions n'ont pas d'état ici.
- */
-const REGARDER_UNE_MENTION = 'La pastille suit le rôle : violet pour le composant et ses variantes, contour lilas sans fond pour la pièce. Le signe du kit précède le nom.';
-const etatDeMention = (id, titre, quand, regarder, atteinte) => ({ id, titre, quand, regarder: regarder ?? REGARDER_UNE_MENTION, existe: true, atteinte });
-
 const variantePropriete = (nom, valeurs) => ({ nom, type: 'VARIANT', valeurs, defaut: valeurs[0] });
 const produitDesPropietes = (proprietes) => proprietes.reduce(
   (acc, p) => acc.flatMap((valeurs) => p.valeurs.map((v) => ({ ...valeurs, [p.nom]: v }))), [{}]);
@@ -384,39 +374,11 @@ const PROPRIETES_PASTILLE = [
   variantePropriete('Etat', ['Repos', 'Survol', 'Inactif']),
   variantePropriete('Taille', ['Petite', 'Moyenne', 'Grande']),
 ];
-const PROPRIETES_ETIQUETTE = [variantePropriete('Type', ['Default', 'Info']), variantePropriete('Size', ['Default', 'Large'])];
 /** Dix-huit variantes de Pastille, toutes rondes : la valeur commune passe devant le nombre. */
 const JEU_PASTILLE = {
   proprietes: PROPRIETES_PASTILLE,
   variants: produitDesPropietes(PROPRIETES_PASTILLE).filter((v) => v.Forme === 'Ronde' && v.Taille !== 'Grande').map((valeurs) => ({ valeurs })),
 };
-const JEU_ETIQUETTE = { proprietes: PROPRIETES_ETIQUETTE, variants: produitDesPropietes(PROPRIETES_ETIQUETTE).map((valeurs) => ({ valeurs })) };
-const VARIANTE_PASTILLE = { Teinte: 'Primaire', Forme: 'Ronde', Etat: 'Repos', Taille: 'Petite' };
-
-/** La vue du composant, devant la sélection que le sandbox lirait. */
-const selectionCitee = (...selection) => [...ouverture('connecte'), cible(selection)];
-const CLIC_SUR_LES_VARIANTES = '.vue-composant .cible-nom .mention';
-
-const ETATS_DES_MENTIONS = [
-  etatDeMention('m-composant', 'Mention, composant analysé', 'Le designer sélectionne le composant « Pastille », sans propriété de variant.',
-    'La vue cite le composant par une pastille violette, le signe du composant devant le nom.',
-    selectionCitee({ type: 'COMPONENT', name: 'Pastille' })),
-  etatDeMention('m-variante', 'Mention, une variante', 'Le designer sélectionne une variante de Pastille, qui a quatre propriétés.',
-    'Une pastille par valeur, dans l’ordre des propriétés du jeu ; la paire Figma complète s’affiche au survol. Le clic ne fait rien.',
-    selectionCitee({ type: 'COMPONENT', name: 'Pastille', jeu: JEU_PASTILLE, variante: VARIANTE_PASTILLE })),
-  etatDeMention('m-variante-prefixe', 'Mention, valeur partagée par deux propriétés', 'Le designer sélectionne la variante d’Etiquette dont Type et Size valent Default.',
-    'Les deux valeurs s’écrivent Type=Default et Size=Default ; jamais « Default » seul.',
-    selectionCitee({ type: 'COMPONENT', name: 'Etiquette', jeu: JEU_ETIQUETTE, variante: { Type: 'Default', Size: 'Default' } })),
-  etatDeMention('m-variantes-repliee', 'Mention, plusieurs variantes, repliée', 'Le designer sélectionne l’ensemble Pastille, qui compte 18 variantes rondes.',
-    'Le nombre porte un chevron qui pointe à droite ; aucune liste n’est visible.',
-    selectionCitee({ type: 'COMPONENT_SET', name: 'Pastille', jeu: JEU_PASTILLE })),
-  etatDeMention('m-variantes-depliee', 'Mention, plusieurs variantes, dépliée', 'Le designer clique « 18 variantes » dans la vue de Pastille.',
-    'Le chevron pointe vers le bas ; la liste montre trois variantes, puis « Voir les 15 autres ».',
-    [...selectionCitee({ type: 'COMPONENT_SET', name: 'Pastille', jeu: JEU_PASTILLE }), { clic: CLIC_SUR_LES_VARIANTES }]),
-  etatDeMention('m-piece', 'Mention, pièce interne', 'Le designer sélectionne la pièce « .enveloppePastille ».',
-    'Un contour lilas sans fond, le signe d’une instance.',
-    selectionCitee({ type: 'COMPONENT', name: '.enveloppePastille' })),
-];
 
 /**
  * Un état : son identité, la situation réelle qui l'amène, la suite exacte qui
@@ -1600,7 +1562,6 @@ const ETATS = [
     existe: false,
     attendu: '5.4',
   },
-  ...ETATS_DES_MENTIONS,
 ];
 
 /**
