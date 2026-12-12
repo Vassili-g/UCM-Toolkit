@@ -308,10 +308,21 @@ p {
   outline-color: var(--fond-danger-plein);
 }
 
+/* Champ : l'aide et l'erreur suivent la saisie dans une colonne qui peut rétrécir. */
 .field {
   display: grid;
+  min-width: 0;
   gap: var(--espace-serre);
 }
+
+/* Champ : les messages n'ajoutent pas de marge à l'écart de la colonne. */
+.field .field-help, .field .field-error { margin: 0; }
+/* Champ : une erreur prend la bordure du texte de danger. */
+.field .input[aria-invalid="true"] { border-color: var(--texte-danger); }
+/* Champ : la désactivation native atténue aussi l'étiquette et les messages. */
+.field:has(:disabled) { opacity: 0.5; }
+/* Champ : une saisie peut rétrécir avec son conteneur. */
+.field .input { min-width: 0; }
 
 .field-label {
   font-size: var(--libelle);
