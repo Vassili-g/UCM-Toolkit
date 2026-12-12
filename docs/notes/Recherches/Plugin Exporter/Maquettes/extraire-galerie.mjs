@@ -3,6 +3,7 @@
 // MAQUETTE-MODE-TOKENS.html, `ecran-composant` sert MAQUETTE-ECRAN-COMPOSANT.html et écrit ses fichiers avec le préfixe `composant-`.
 // `architect-styles` sert MAQUETTE-ARCHITECT-STYLES.html dans Styles en tokens/Maquettes, avec le préfixe `architect-styles-`.
 // `styles-en-tokens` sert MAQUETTE-STYLES-EN-TOKENS.html avec le préfixe `exporter-styles-`.
+// `refonte` sert MAQUETTE-PISTES.html avec le préfixe `refonte-`.
 // Préalable : `npm run galerie:plugin -- exporter`, et `npm run galerie:plugin -- architect` pour le jeu `mode-tokens`.
 // Lancer depuis la racine du dépôt : `node "docs/notes/Recherches/Plugin Exporter/Maquettes/extraire-galerie.mjs" [jeu]`.
 import { chromium } from 'playwright';
@@ -13,6 +14,23 @@ import path from 'node:path';
 const ici = path.dirname(fileURLToPath(import.meta.url));
 const paquets = path.resolve(ici, '../../../../../packages');
 const JEUX = {
+  refonte: {
+    sortie: "../../Refonte de l'Exporter/Maquettes/galerie",
+    prefixe: 'refonte-',
+    sources: {
+      exporter: {
+        largeur: 380,
+        etats: Object.fromEntries([
+          'tokens-collections', 'tokens-collection-depliee', 'tokens-changements-replie',
+          'tokens-changements-depliee', 'tokens-constat-collection', 'tokens-points-bloquants',
+          'tokens-library-decochee', 'export-sans-depot', 'composant-b-pret', 'composant-c-refus',
+          'composant-s1', 'depots-aucun', 'depots-nouveau-erreurs', 'depots-trois-deux-forges',
+          'configuration-onglet-general', 'pied-en-cours', 'composant-c-consigne',
+          'regle-usage-absente', 'tokens-points-a-corriger',
+        ].map((etat) => [etat, 'plugin-exporter/dist/galerie/sombre'])),
+      },
+    },
+  },
   'mode-tokens': { sortie: 'galerie', prefixe: '', sources: {
   exporter: {
     largeur: 380,

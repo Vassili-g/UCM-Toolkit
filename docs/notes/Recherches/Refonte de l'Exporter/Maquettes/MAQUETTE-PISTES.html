@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UCM Exporter, comparaison des pistes A, B et C</title>
+  <link rel="stylesheet" href="maquette-pistes.css">
+  <script src="galerie/refonte-exporter.js" defer></script>
+  <script src="commun.js" defer></script>
+  <script src="aujourdhui.js" defer></script>
+  <script src="piste-a.js" defer></script>
+  <script src="piste-b.js" defer></script>
+  <script src="piste-c.js" defer></script>
+  <script src="kit.js" defer></script>
+</head>
+<body class="revue">
+  <header>
+    <p class="repere">P49 · Case 2.3 · Maquettes de recherche</p>
+    <h1>Comparer les pistes de refonte d’UCM Exporter</h1>
+    <p>Les textes sont provisoires. Les données sont inventées. Chaque écran reprend un DOM de la galerie sombre actuelle.</p>
+    <p>Les contours pointillés désignent les changements. Dans Aujourd’hui, G1 à G6 désignent les gênes de la recherche. Les replis, les filtres et le sélecteur se manipulent pour la revue.</p>
+    <nav aria-label="Scénarios"><a href="#S1">Tokens modifiés</a><a href="#S2">Collection bloquante</a><a href="#S3">Composant bloqué</a><a href="#S4">Composant publié</a><a href="#S5">Aucun dépôt</a><a href="#S6">Premier dépôt</a><a href="#B">Écrans B</a><a href="#kit">Kit</a><a href="#questions">Questions</a></nav>
+  </header>
+  <main id="scenarios"></main>
+  <section id="kit"><h2>Ce qui entre au kit</h2><p>Chaque pièce est définie dans commun.js et kit-neuf.css. La planche emploie les mêmes fonctions que les scénarios.</p><div id="planche" class="planche"></div></section>
+  <section id="proprietaires"><h2>Les familles qui changent de propriétaire</h2><table><thead><tr><th>Famille locale</th><th>Propriétaire dans le kit</th><th>Change à l’écran</th></tr></thead><tbody>
+    <tr><td>Notes de commande</td><td>Jauge</td><td>Non</td></tr>
+    <tr><td>Informations et trace</td><td>DetailReplie et PressePapiers</td><td>Non</td></tr>
+    <tr><td>Liens du compte rendu</td><td>Mention et lien externe</td><td>Non</td></tr>
+    <tr><td>Corps de travail</td><td>socle.css</td><td>Non</td></tr>
+    <tr><td>Sections du compte rendu</td><td>Bande</td><td>Non</td></tr>
+    <tr><td>Carte de dépôt</td><td>Carte de formulaire du kit</td><td>Non</td></tr>
+  </tbody></table></section>
+  <section id="comparaison"><h2>Comparaison</h2><p>Les comptes de premier usage excluent la création du jeton chez la forge et l’attente du test de connexion.</p><table><thead><tr><th>Critère</th><th>Piste A</th><th>Piste B</th><th>Piste C</th></tr></thead><tbody>
+    <tr><td>Fluidité</td><td>Publication courante en 1 geste. Premier dépôt en 8 gestes. Premier téléchargement en 1 geste.</td><td>Publication courante en 1 geste. Premier dépôt en 5 gestes. Premier téléchargement en 1 geste.</td><td>Publication courante en 1 geste. Premier dépôt en 7 gestes. Premier téléchargement en 1 geste.</td></tr>
+    <tr><td>Hiérarchie</td><td>Le choix et ses changements partagent la liste du mode Tokens. Le mode Composant garde sa disposition.</td><td>Les deux modes partagent la barre et le pied. Le corps porte les causes. Le pied porte la destination et l’action.</td><td>La bande reste au-dessus des cartes. Les comptes ouvrent la revue. Le mode Composant emploie le résumé compact.</td></tr>
+    <tr><td>Couverture par le kit</td><td>Les 10 familles locales entrent au kit. La revue par collection étend CarteCochable et Changement.</td><td>Les 10 familles entrent au kit. Le pied à deux lignes, le sélecteur, le bouton à icône et le résumé compact s’y ajoutent.</td><td>Les 10 familles entrent au kit. Le résumé compact et les comptes sur les cartes s’y ajoutent.</td></tr>
+  </tbody></table></section>
+  <section id="questions"><h2>Questions</h2><table><thead><tr><th>Question</th><th>Options</th><th>Recommandation appliquée</th></tr></thead><tbody id="table-questions"></tbody></table></section>
+</body>
+</html>

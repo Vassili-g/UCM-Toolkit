@@ -13,6 +13,7 @@ Recherche : [RECHERCHE-REFONTE-DE-L'EXPORTER.md](./RECHERCHE-REFONTE-DE-L'EXPORT
 
 - [x] 2.1 (fffcf5e5) Deux à quatre pistes de refonte, notées sur les critères de la section 8 (section 9).
 - [x] 2.2 (1695cb18) Relecture contradictoire des pistes (section 10).
+- [ ] 2.2a Maquettes des pistes A, B et C sur la galerie réelle, scénario par scénario, avec les pièces neuves du kit.
 - [ ] 2.3 Le mainteneur choisit une piste.
 
 ## 3. Suite de la piste choisie
