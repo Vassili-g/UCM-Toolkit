@@ -2,6 +2,7 @@
 // Une maquette modifie ces écrans réels au lieu de les redessiner. Chaque jeu sert une maquette : `mode-tokens` (défaut) sert
 // MAQUETTE-MODE-TOKENS.html, `ecran-composant` sert MAQUETTE-ECRAN-COMPOSANT.html et écrit ses fichiers avec le préfixe `composant-`.
 // `architect-styles` sert MAQUETTE-ARCHITECT-STYLES.html dans Styles en tokens/Maquettes, avec le préfixe `architect-styles-`.
+// `styles-en-tokens` sert MAQUETTE-STYLES-EN-TOKENS.html avec le préfixe `exporter-styles-`.
 // Préalable : `npm run galerie:plugin -- exporter`, et `npm run galerie:plugin -- architect` pour le jeu `mode-tokens`.
 // Lancer depuis la racine du dépôt : `node "docs/notes/Recherches/Plugin Exporter/Maquettes/extraire-galerie.mjs" [jeu]`.
 import { chromium } from 'playwright';
@@ -41,6 +42,21 @@ const JEUX = {
       ].map((etat) => [etat, 'plugin-exporter/dist/galerie/sombre'])),
     },
   } },
+  'styles-en-tokens': {
+    sortie: '../../Styles en tokens/Maquettes/galerie',
+    prefixe: 'exporter-styles-',
+    sources: {
+      exporter: {
+        largeur: 380,
+        etats: Object.fromEntries([
+          'tokens-collections', 'tokens-collection-depliee', 'tokens-constat-collection',
+          'tokens-changements-depliee', 'tokens-lecture-worker', 'pied-en-cours',
+          'tokens-changements-nouvelles', 'tokens-points-bloquants',
+          'tokens-avertissements', 'tokens-library-decochee',
+        ].map((etat) => [etat, 'plugin-exporter/dist/galerie/sombre'])),
+      },
+    },
+  },
   'architect-styles': {
     sortie: '../../Styles en tokens/Maquettes/galerie',
     prefixe: 'architect-styles-',

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Les styles dans le mode Tokens d’UCM Exporter</title>
+  <link rel="stylesheet" href="maquette-architect-styles.css">
+  <link rel="stylesheet" href="maquette-styles-en-tokens.css">
+  <script src="galerie/exporter-styles-exporter.js" defer></script>
+  <script src="maquette-styles-en-tokens.js" defer></script>
+</head>
+<body>
+  <h1>Les styles dans le mode Tokens d’UCM Exporter</h1>
+  <p>Les cinq écrans reprennent la galerie sombre de l’Exporter. Les textes sont provisoires. Les noms, les valeurs et les comptes ajoutés sont inventés.</p>
+  <main class="ecrans">
+    <figure>
+      <h2>1. Premier envoi, structure libre</h2>
+      <iframe id="libre" title="Premier envoi avec les styles en structure libre"></iframe>
+      <figcaption><p>La section Styles ajoute trois cartes cochées entre les collections et les libraries. La carte Textes compte six styles à valeurs en dur et renvoie à UCM Architect.</p><p>Les formes viennent de tokens-collections, tokens-collection-depliee, tokens-library-decochee et tokens-avertissements, les changements de tokens-changements-nouvelles et le pied de tokens-collections.</p></figcaption>
+    </figure>
+    <figure>
+      <h2>2. Structure UCM, valeurs en dur</h2>
+      <iframe id="ucm" title="Publication bloquée par les valeurs en dur en structure UCM"></iframe>
+      <figcaption><p>Le même choix bloque la publication en structure UCM. Les alertes nomment les six styles, leur taille en dur et le dossier à décocher.</p><p>Les cartes gardent les formes du premier écran, le compte bloquant vient de tokens-constat-collection, les alertes et le pied de tokens-points-bloquants.</p></figcaption>
+    </figure>
+    <figure>
+      <h2>3. Un interligne Auto</h2>
+      <iframe id="auto" title="Interligne Auto bloquant dans les deux structures"></iframe>
+      <figcaption><p>Le style Bureau / Titre / Grand bloque à cause de son interligne Auto. Les deux boutons de structure montrent le même blocage.</p><p>La carte reprend tokens-collection-depliee, le compte reprend tokens-constat-collection, l’alerte et le pied reprennent tokens-points-bloquants.</p></figcaption>
+    </figure>
+    <figure>
+      <h2>4. Un champ modifié</h2>
+      <iframe id="modifie" title="Taille modifiée et ombre retirée"></iframe>
+      <figcaption><p>Les changements groupent les styles par sorte et montrent la taille modifiée de Corps / Normal. Le fichier contient deux ombres après le retrait de Menu et aucun dégradé.</p><p>La bande, ses groupes et ses lignes viennent de tokens-changements-depliee, les cartes et leurs dossiers des mêmes états que le premier écran.</p></figcaption>
+    </figure>
+    <figure>
+      <h2>5. Vérification en cours</h2>
+      <iframe id="verification" title="Dossier Tablette coché avant la réponse de la vérification"></iframe>
+      <figcaption><p>La case Tablette vient d’être cochée et le compte affiche déjà 28 styles. Publier reste grisé pendant la vérification.</p><p>Les dossiers viennent de tokens-collection-depliee, le pied de tokens-lecture-worker, le bouton désactivé de tokens-points-bloquants et le texte de verificationEnCours dans textes.ts.</p></figcaption>
+    </figure>
+  </main>
+  <section aria-labelledby="questions">
+    <h2 id="questions">Questions</h2>
+    <table>
+      <thead><tr><th>Question</th><th>Options</th><th>Recommandation</th></tr></thead>
+      <tbody>
+        <tr><td>Une sorte sans style garde-t-elle sa carte ?</td><td>Carte absente, carte vide ou carte désactivée.</td><td>Masquer la carte, comme Dégradés à l’écran 4.</td></tr>
+        <tr><td>Où placer la mention des valeurs en dur en structure libre ?</td><td>Sur la carte, dans les alertes du fichier ou aux deux endroits.</td><td>Afficher une mention non bloquante sur la carte, avec le compte des styles et le renvoi vers UCM Architect.</td></tr>
+        <tr><td>En structure UCM, que faut-il décocher pour écarter un style bloquant ?</td><td>Son dossier ou toute la carte.</td><td>Décocher son dossier, selon Q5. La publication entière attend la correction ou ce retrait.</td></tr>
+        <tr><td>Comment choisir les styles sans dossier ?</td><td>Une rangée Sans dossier ou une sélection directe sur la carte.</td><td>Garder la rangée Sans dossier. Les cartes Ombres et Dégradés en montrent une.</td></tr>
+        <tr><td>Où placer la section Styles ?</td><td>Entre les collections et les libraries ou après les libraries.</td><td>La placer entre les collections et les libraries.</td></tr>
+        <tr><td>Comment nommer les sortes ?</td><td>Textes, Ombres, Dégradés ou Styles de texte, Styles d’ombre, Styles de dégradé.</td><td>Garder Textes, Ombres et Dégradés sous le titre Styles.</td></tr>
+        <tr><td>Comment compter les changements de styles ?</td><td>Un compte par style ou par champ modifié.</td><td>Compter les styles. Nommer chaque champ modifié sur sa ligne.</td></tr>
+        <tr><td>Quel titre afficher avant le premier envoi ?</td><td>Changements avant le premier envoi ou Changements depuis la dernière publication.</td><td>Afficher Changements avant le premier envoi et classer les variables et les styles dans Nouvelles.</td></tr>
+        <tr><td>Où signaler le dossier qui bloque ?</td><td>Dans l’alerte seule ou aussi sur la rangée du dossier.</td><td>Ajouter le compte bloquant sur la rangée du dossier, comme sur sa carte.</td></tr>
+        <tr><td>Comment présenter plusieurs styles à corriger ?</td><td>Une alerte par style ou une alerte par champ et dossier.</td><td>Grouper les styles qui demandent la même correction dans le même dossier. L’écran 2 montre six styles dans une alerte.</td></tr>
+        <tr><td>Quel compte garder dans le pied pendant la vérification ?</td><td>Le choix courant ou le dernier choix vérifié.</td><td>Afficher le choix courant et la raison Vérification en cours. Garder Publier grisé jusqu’au résultat.</td></tr>
+        <tr><td>Comment garder les cinq filtres dans la largeur du plugin ?</td><td>Deux lignes, défilement horizontal ou fenêtre élargie.</td><td>Autoriser le retour à la ligne à 380 px. La feuille de la maquette ajoute cette règle aux formes réemployées.</td></tr>
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>
