@@ -147,11 +147,14 @@ export const ETAPES_DE_L_ANALYSE: readonly EtapePrevue[] = [
   { nom: 'structure.typographie-exacte', poids: 12 },
   { nom: 'echantillons', poids: 12 },
   { nom: 'compaction', poids: 1 },
+  { nom: 'compaction.champs', poids: 1 },
+  { nom: 'compaction.elision', poids: 1 },
+  { nom: 'compaction.pertes', poids: 1 },
   { nom: 'serialisation', poids: 1 },
 ];
 
 /** Les étapes que `publierLeContrat` ouvre ; une analyse sans publication ne les traverse pas. */
-export const ETAPES_DE_PUBLICATION: readonly string[] = ['echantillons', 'compaction', 'serialisation'];
+export const ETAPES_DE_PUBLICATION: readonly string[] = ['echantillons', 'compaction', 'compaction.champs', 'compaction.elision', 'compaction.pertes', 'serialisation'];
 
 /** Les étapes d'une analyse sans publication : la barre y atteint 100 % à la fin de `structure.typographie-exacte`. */
 export const ETAPES_SANS_PUBLICATION: readonly EtapePrevue[] =
