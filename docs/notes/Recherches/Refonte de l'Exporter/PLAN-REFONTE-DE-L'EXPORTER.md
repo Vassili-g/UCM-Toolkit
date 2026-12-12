@@ -12,7 +12,7 @@ Recherche : [RECHERCHE-REFONTE-DE-L'EXPORTER.md](./RECHERCHE-REFONTE-DE-L'EXPORT
 ## 2. Pistes
 
 - [x] 2.1 (2afaf8c1) Deux à quatre pistes de refonte, notées sur les critères de la section 8 (section 9).
-- [ ] 2.2 Relecture contradictoire des pistes (section 10).
+- [x] 2.2 (c8790268) Relecture contradictoire des pistes (section 10).
 - [ ] 2.3 Le mainteneur choisit une piste.
 
 ## 3. Suite de la piste choisie
