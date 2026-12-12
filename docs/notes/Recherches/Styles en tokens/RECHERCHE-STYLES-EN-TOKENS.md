@@ -195,6 +195,53 @@ Décision du 11 décembre, selon la structure choisie dans l'Exporter :
 
 Question restante : en structure UCM, Architect peut-il proposer une correction automatique ? Une correction automatique demande une règle écrite et un seul candidat. La valeur seule ne suffit pas : dans le fichier du client, la taille 12 existe dans au moins trois variables de Layout. Le nom UCM du style et celui de la variable de typographie pourraient donner ce candidat unique. Il faut aussi que le style lié garde ses valeurs : un style d'un dossier de point de rupture lié à une variable de Layout prendrait les valeurs du mode du cadre qui l'emploie. Le cas du client demande donc de fusionner les dossiers, pas seulement de lier un champ.
 
+### 8.1 Correction automatique (case 1.4)
+
+La correction automatique est refusée pour les 108 styles du relevé. Aucune règle écrite du référentiel ne donne une cible unique pour leurs champs en dur. Architect peut relever ces champs et présenter les variables de même valeur, comme le prévoit Q4.
+
+Le relevé des styles fournit les 108 tailles, interlignes et espacements des lettres. Il ne contient que les 29 variables déjà liées. Le relevé des variables chargé par `_local/p23/oracle/lecture.ts` complète la mesure avec 3 153 variables locales et distantes. Les valeurs des 29 variables communes sont identiques dans les deux relevés.
+
+La recherche compare chaque champ aux 223 variables numériques de la collection des mises en page. Cette collection est la seule dont les modes correspondent aux dossiers des styles. Les trois dossiers correspondent à trois de ses quatre modes après passage en minuscules. Aucun dossier ne correspond à la casse exacte. Cette correspondance sert la mesure, sans devenir une convention du référentiel.
+
+La comparaison porte sur la valeur numérique exacte, après résolution des alias. La taille et l'interligne sont en pixels. L'espacement des lettres en pourcentage devient une mesure en pixels par multiplication avec la taille, puis division par 100. Les candidats de même valeur ne sont pas encore des cibles valides pour le champ.
+
+| Champ des 108 styles | 0 candidat | 1 candidat | 2 candidats | 3 candidats ou plus |
+|---|---|---|---|---|
+| Taille | 0 | 10 | 33 | 65 |
+| Interligne | 0 | 11 | 23 | 74 |
+| Espacement des lettres | 12 | 0 | 0 | 96 |
+
+Les 96 espacements des lettres nuls rencontrent plusieurs variables de valeur zéro. Les 12 espacements des lettres à −2 % donnent quatre mesures distinctes en pixels, sans variable de même valeur. Une variable de rayon ou d'espacement qui vaut zéro ne devient pas un token d'espacement des lettres par cette égalité.
+
+Les trois essais suivent l'ordre demandé. Chaque distribution ci-dessous donne les comptes pour 0, 1, 2 et 3 candidats ou plus.
+
+| Essai | Taille | Interligne | Espacement des lettres | Résultat |
+|---|---|---|---|---|
+| Nom du style contre rôle et cran UCM du token | 108, 0, 0, 0 | 108, 0, 0, 0 | 108, 0, 0, 0 | Aucun nom du relevé ne donne cette association conforme. |
+| Dossier de la variable déjà liée à la famille de police | 0, 19, 58, 31 | 0, 35, 32, 41 | 108, 0, 0, 0 | Les deux variables de famille de police partagent ce dossier. Le filtre ne désigne aucun cran. |
+| Chemin de token de la référence UCM | 108, 0, 0, 0 | 108, 0, 0, 0 | 108, 0, 0, 0 | Le relevé ne porte aucune collection `typography` ni cible au chemin de référence. |
+
+Le premier essai échoue aussi sur l'autorité de la règle. `packages/kit/src/referentiel/architecture.ts` décrit les chemins des tokens de typographie. Il ne décrit pas une correspondance entre le nom d'un style de texte Figma et ces chemins. Un rapprochement expérimental des noms du relevé donne une cible unique pour 90 tailles et 90 interlignes. Les 18 autres styles restent sans candidat avec ce filtre. Cet essai cherche le dernier dossier du style dans le nom du token et reconnaît les deux propriétés du fichier. Cette règle demanderait une décision du mainteneur avant son écriture dans le référentiel.
+
+Le deuxième essai ne tire aucun rôle de la famille de police. Une même famille de police sert plusieurs rôles et plusieurs tailles. `packages/kit/src/referentiel/reference.ts` range la famille de police dans `primitives` et les trois champs numériques dans `typography`. Il ne porte aucun lien entre la variable de famille de police et les cibles de ces champs. Les 19 tailles et 35 interlignes devenus uniques par le filtre de dossier restent donc sans règle de correction.
+
+Le troisième essai reprend la forme rôle, cran, propriété de `packages/kit/src/referentiel/architecture.ts` et les entrées de `packages/kit/src/referentiel/reference.ts`. Ces entrées donnent les rôles, les crans et les propriétés de départ. Elles ne décrivent pas une migration des variables de typographie rangées dans la collection des mises en page. L'ouverture du registre des propriétés ne donne pas cette migration.
+
+Lier les champs d'un style à une variable de la collection des mises en page les fait suivre le mode du cadre qui emploie ce style. Le dossier du style ne fixe plus leurs valeurs. Une liaison seule peut conserver 108 styles, mais leurs dossiers ne représentent plus des valeurs fixes par point de rupture. Le quatrième mode devient aussi accessible. Le relevé ne contient ni les usages des styles ni les modes des cadres, donc il ne prouve pas la conservation du rendu après liaison.
+
+Retirer le premier dossier des noms donne 36 groupes de trois styles, avec la même description dans chaque groupe. Une fusion viserait donc 36 styles par rôle et déclinaison de police. Seuls 35 groupes ont la même police et les mêmes liaisons. Dans le dernier groupe, un point de rupture porte une autre graisse et une autre liaison de style de police. La fusion en 36 styles demande d'arbitrer cet écart et de remplacer les usages. Aucune règle écrite ne choisit le style conservé ni le traitement de cet écart. Architect ne peut donc pas classer cette fusion en correction automatique.
+
+En structure libre, le constat « à corriger » et la liste des variables de même valeur suffisent pour Q4. Une liste vide signale un champ sans candidat. La liste ne demande aucune convention UCM supplémentaire tant qu'Architect ne choisit aucune cible. La case 2.4 doit représenter cet état avec les formes de constat existantes d'Architect.
+
+Les décisions suivantes reviennent au mainteneur.
+
+| Question | Recommandation |
+|---|---|
+| Faut-il associer le nom d'un style à un rôle et un cran de `typography` ? | Écrire cette correspondance dans le référentiel avant toute correction. Garder les rapprochements propres au fichier comme questions au designer. |
+| Faut-il convertir les styles par point de rupture en styles qui suivent les modes ? | Discuter la migration dans Architect avant sa réalisation. Arbitrer le groupe de graisses différentes et le remplacement des usages. Ne poser aucune fusion manuelle dans Figma comme condition de publication sans cet accord. |
+| Faut-il préserver l'espacement des lettres en pourcentage ou la convertir en pixels liés aux modes ? | Préserver le pourcentage jusqu'à cette décision. Les 12 espacements des lettres non nuls n'ont aucune cible existante après conversion. |
+| Quelle forme donner au constat en structure libre dans la case 2.4 ? | Reprendre le constat et la liste de Q4, sans cible sélectionnée. Prévoir aussi la liste vide. |
+
 ## 9. Les interfaces du marché
 
 Deux recherches ont relu Tokens Studio, Supernova, Tokens Brücke, le plugin « Design Tokens » de Lukas Oppermann et l'export natif de Figma. Specify, arrêté fin 2024, n'a pas pu être lu. Aucune page lue n'est datée.
