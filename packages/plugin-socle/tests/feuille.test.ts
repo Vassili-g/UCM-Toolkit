@@ -310,3 +310,44 @@ test('le chevron est un SVG décoratif de 12 px, tiré du signe chevron du kit e
     assert.equal((creerChevron(sens) as unknown as ElementDeTest).classList.contains(sens), true);
   }
 });
+
+/** Le DOM d'une feuille en une chaîne : balise, classes, attributs, texte et enfants. L'identifiant du titre est tiré au hasard : il est masqué. */
+function serialiser(element: ElementDeTest): string {
+  const classes = [element.className, ...[...element.classes].sort()].filter(Boolean).join('+');
+  const attributs = [...element.attributs.entries()].sort(([a], [b]) => a.localeCompare(b))
+    .map(([nom, valeur]) => `${nom}=${valeur.replace(/feuille-titre-\w+/, 'feuille-titre-ID')}`).join(',');
+  const enfants = element.children.map(serialiser).join('');
+  return `<${element.tagName}${classes ? ` .${classes}` : ''}${attributs ? ` [${attributs}]` : ''}${element.hidden ? ' hidden' : ''}>${element.textContent}${enfants}</${element.tagName}>`;
+}
+
+/** Le DOM que `createFeuille` produisait avant l'option d'ancrage, relevé sur le code d'avant. */
+const FEUILLE_D_AVANT = '<div .feuille-voile><section .feuille [aria-labelledby=feuille-titre-ID,aria-modal=true,role=dialog]><header .feuille-entete><button .feuille-retour [aria-label=Retour]><svg .retour [aria-hidden=true,class=chevron-svg,fill=none,height=12,stroke=currentColor,stroke-linecap=round,stroke-linejoin=round,stroke-width=1.4,viewBox=0 0 16 16,width=12]><path [d=M4 6 8 10 12 6]></path></svg></button><h2 .feuille-titre>Terme</h2><button .feuille-fermer [aria-label=Fermer]>×</button></header><div .feuille-corps><div></div></div><footer .feuille-pied><footer></footer></footer></section></div>';
+
+test('[P49-4.4] sans ancrage, le DOM de la feuille est celui d’avant, à l’octet', () => {
+  documentDeTest.body.children = [];
+  const feuille = createFeuille({ titre: 'Terme', retour: () => {}, corps: corps(), pied: pied(), onFermer: () => {} });
+  const voile = feuille.element as unknown as ElementDeTest;
+  assert.equal(serialiser(voile), FEUILLE_D_AVANT);
+  feuille.fermer();
+  mock.timers.tick(REPLI_DE_SORTIE_MS);
+});
+
+test('[P49-4.4] une feuille ancrée en haut ajoute une seule classe au voile et garde tête, corps et pied', () => {
+  documentDeTest.body.children = [];
+  const feuille = createFeuille({ titre: 'Terme', retour: () => {}, corps: corps(), pied: pied(), onFermer: () => {}, ancrage: 'haut' });
+  const voile = feuille.element as unknown as ElementDeTest;
+  assert.equal(voile.classList.contains('feuille-voile-haut'), true);
+  assert.equal(serialiser(voile).replace(' .feuille-voile+feuille-voile-haut', ' .feuille-voile'), FEUILLE_D_AVANT, 'rien d’autre ne change');
+  const dialogue = voile.children[0];
+  assert.deepEqual(dialogue.children.map((enfant) => enfant.className), ['feuille-entete', 'feuille-corps', 'feuille-pied']);
+  feuille.fermer();
+  mock.timers.tick(REPLI_DE_SORTIE_MS);
+});
+
+test('[P49-4.4] sans option d’ancrage, le voile ne porte pas la classe d’ancrage', () => {
+  documentDeTest.body.children = [];
+  const feuille = createFeuille({ titre: 'Terme', corps: corps(), pied: pied(), onFermer: () => {} });
+  assert.equal((feuille.element as unknown as ElementDeTest).classList.contains('feuille-voile-haut'), false);
+  feuille.fermer();
+  mock.timers.tick(REPLI_DE_SORTIE_MS);
+});

@@ -145,6 +145,53 @@
 .diff.regle { align-items: center; }
 .diff.regle > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--espace-serre) var(--espace-controle); }
 
+/* ---------- Le tableau des changements ----------
+   Trois colonnes : le nom, la valeur publiée, la valeur après la publication.
+   Il reprend le diff de Nomenclature sans case ; aucune ligne ne prend de fond : le rouge et le vert restent sur ce qui part et ce qui arrive. */
+/* La tête et chaque ligne partagent la même grille : le nom, puis le diff en deux colonnes égales. */
+.tete-changements,
+.ligne-changement {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 2fr);
+  gap: var(--espace-controle);
+}
+/* La tête reste fixe sous les filtres, séparée de la liste par un filet. */
+.tete-changements { align-items: baseline; padding-bottom: var(--espace-serre); border-bottom: 1px solid var(--bordure); }
+/* Le mot Nom reprend le gris et la graisse des colonnes du diff, à la hauteur de leur légende. */
+.colonne-nom { padding-top: var(--espace-controle); color: var(--texte-second); font-weight: 600; }
+/* Une ligne : un filet haut, le nom et les deux valeurs centrés sur la même ligne quelle que soit la police. */
+.ligne-changement { align-items: center; padding: var(--espace-controle) 0; border-top: 1px solid var(--bordure); }
+/* Le diff d'une ligne perd son rembourrage : la ligne le porte. */
+.ligne-changement .diff { align-items: center; min-width: 0; padding: 0; }
+.ligne-changement .chemin,
+.ligne-changement .chemin-apres { min-width: 0; font-family: var(--police-chemin); font-size: var(--corps); }
+/* La tête de ligne : le signe, le chemin, puis le mode et le champ, serrés. */
+.ligne-changement-tete { display: flex; align-items: center; gap: var(--espace-serre); min-width: 0; }
+.ligne-changement-tete .signe { flex: none; }
+/* Un chemin long passe à la ligne plutôt que de recouvrir les valeurs. */
+.ligne-changement-tete .ch { overflow-wrap: anywhere; }
+/* L'étiquette du mode, à la taille du corps pour se lire à côté du nom. */
+.ligne-changement .chg-mode { flex: none; margin: 0; padding: 0 4px; border-radius: 3px; background: var(--fond-note); color: var(--texte-second); font-family: inherit; font-size: var(--corps); line-height: var(--corps-interligne); }
+.champ-changement { flex: none; color: var(--texte-second); font-size: var(--corps); white-space: nowrap; }
+/* Une valeur : la pastille d'une couleur avant le texte. */
+.valeur-changement { display: inline-flex; align-items: center; gap: var(--espace-serre); overflow-wrap: anywhere; }
+/* Une cellule sans valeur reste grise. */
+.valeur-absente { color: var(--texte-second); }
+/* Un renommage garde sa valeur : une cellule grise couvre les deux colonnes. */
+.meme-valeur { grid-column: 1 / -1; color: var(--texte-second); }
+/* Un groupe : l'intertitre reste en haut de la liste pendant qu'elle défile. */
+.groupe-changements { min-width: 0; }
+.groupe-changements > .intertitre { position: sticky; top: 0; z-index: 1; gap: 0; padding: var(--espace-serre) 0; background: var(--fond); }
+/* Le signe de la sorte précède le nom à l'écart serré, aligné sur les signes des lignes. */
+.groupe-changements > .intertitre > .signe { margin-right: var(--espace-serre); }
+/* Le nom pousse le compte à droite. */
+.groupe-changements > .intertitre h2 { flex: 1; }
+.groupe-changements > .intertitre .nombre { color: var(--texte-second); font-size: var(--corps); font-weight: 600; }
+/* La première ligne d'un groupe suit l'intertitre sans filet en double. */
+.groupe-changements > .intertitre + .ligne-changement { border-top: 0; }
+/* La liste des groupes : seule elle défile dans la feuille ancrée. */
+.liste-changements { display: flex; flex-direction: column; gap: var(--espace-page); min-height: 0; overflow-y: auto; }
+
 /* Sous 520 px, le nom après passe sous le nom actuel et la légende disparaît. */
 @media (max-width: 519px) {
   .colonnes-tete { display: none; }

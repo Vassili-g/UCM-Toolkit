@@ -15,6 +15,11 @@ export interface OptionsFeuille {
   pied: HTMLElement;
   onFermer: () => void;
   libelles?: Partial<LibellesDeFeuille>;
+  /**
+   * `'haut'` colle la feuille en haut, avec la marge de page tout autour et une hauteur fixe :
+   * seul un élément `liste-changements` du corps défile. Sans l'option, la feuille monte du bas.
+   */
+  ancrage?: 'haut';
 }
 
 export interface ContenuFeuille {
@@ -46,6 +51,7 @@ export interface FeuilleUi {
 export function createFeuille(options: OptionsFeuille): FeuilleUi {
   const element = document.createElement('div');
   element.className = 'feuille-voile';
+  if (options.ancrage === 'haut') element.classList.add('feuille-voile-haut');
 
   const dialogue = document.createElement('section');
   dialogue.className = 'feuille';

@@ -6,7 +6,7 @@
  * de style que dans `planche.css` : un plugin dessine les siennes.
  */
 import { creerAlerte, creerGravite, creerLienExterne, creerPastilleDeCompte, marquerDuTon } from '../../src/ui/Alerte';
-import { creerColonnes, creerLigneDeDiff, creerResultat, marquerCarteCiblee } from '../../src/ui/Changement';
+import { creerColonnes, creerGroupeDeChangements, creerLigneDeChangement, creerLigneDeDiff, creerListeDeChangements, creerResultat, creerTeteDeChangements, marquerCarteCiblee } from '../../src/ui/Changement';
 import { creerChemin, creerCheminEnPhrase, creerCheminLigne, creerSegmentAncien, creerSegmentNouveau } from '../../src/ui/Chemin';
 import {
   mentionDeChamp, mentionDeCollection, mentionDeFichier, mentionDePalette, mentionDeRole, mentionDeScope, mentionDeToken,
@@ -222,6 +222,18 @@ export function montrerLaPlanche(hote: HTMLElement): void {
     constat(),
     intertitre('Carte ciblée'),
     carteOuverte(),
+    intertitre('Tableau des changements'),
+    creerTeteDeChangements(),
+    creerListeDeChangements(creerGroupeDeChangements({
+      nom: 'theme',
+      signe: 'variable',
+      lignes: [
+        creerLigneDeChangement({ nature: 'modifiee', signe: 'type-color', nom: 'fond/page', mode: 'Sombre', avant: { texte: 'blanc', couleur: 'white' }, apres: { texte: 'gris/50', couleur: 'whitesmoke' } }),
+        creerLigneDeChangement({ nature: 'nouvelle', signe: 'type-number', nom: 'rayon/moyen', apres: { texte: '6' } }),
+        creerLigneDeChangement({ nature: 'retiree', signe: 'type-number', nom: 'espace/cran-9', avant: { texte: '36' } }),
+        creerLigneDeChangement({ nature: 'renommee', signe: 'type-color', nom: 'bordure/base', ancienNom: 'bordure/defaut' }),
+      ],
+    })),
     intertitre('Fait'),
     creerResultat('8 layers liés', 'Ctrl+Z dans Figma défait ce lot.'),
     intertitre('Filtres'),
