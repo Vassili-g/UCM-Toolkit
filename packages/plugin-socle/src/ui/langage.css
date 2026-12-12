@@ -479,6 +479,13 @@ button.tete-bouton {
 .tete-bouton .nom { font-weight: 600; }
 .tete-bouton .meta { color: var(--texte-second); }
 
+/* Carte cochable : après le signe, la pile prend la place restante. */
+.tete-bouton > .signe + .pile { flex: 1; }
+/* Carte cochable : le compte garde son nombre et son libellé sur une ligne. */
+.compte-changements { display: inline-flex; align-items: center; gap: var(--espace-serre); font-size: var(--corps); color: var(--texte-second); white-space: nowrap; font-weight: 400; }
+/* Carte cochable : le nombre reprend la puce avec une graisse de 600. */
+.compte-changements .nombre { font-weight: 600; }
+
 /* Un intertitre de liste de cartes : Architect (À appliquer, Corrections) et la vue Tokens de l'Exporter. */
 .intertitre {
   display: flex;
@@ -497,6 +504,286 @@ button.tete-bouton {
   font-weight: 600;
   line-height: var(--libelle-interligne);
 }
+
+/* ===== Ligne fixe et zone de publication (P49, 4.7) : LigneFixe.ts et Publication.ts ===== */
+
+/*
+ * Une ligne fixe ([UI-17]) : 24 px, une ligne, coupée par une ellipse. Sa
+ * hauteur ne dépend ni de son texte ni de ses gestes. Le texte cède sa place
+ * aux gestes, jusqu'à 24 px qui restent cliquables ; au-delà, les gestes se
+ * coupent à leur tour, leur nom accessible entier.
+ */
+.ligne-fixe {
+  display: flex;
+  min-width: 0;
+  height: 24px;
+  align-items: center;
+  gap: var(--espace-serre);
+  color: var(--texte-second);
+}
+
+/* Une alerte se lit sur son fond de sévérité, et l'état tenu sur son fond de succès ; la ligne garde ses 24 px. */
+.ligne-fixe[data-ton='avertissement'],
+.ligne-fixe[data-ton='danger'],
+.ligne-fixe[data-ton='tenu'] {
+  padding: 0 var(--espace-controle);
+  border-radius: var(--rayon);
+}
+
+.ligne-fixe[data-ton='avertissement'] {
+  background: var(--fond-avertissement);
+  color: var(--texte-avertissement);
+}
+
+.ligne-fixe[data-ton='danger'] {
+  background: var(--fond-danger);
+  color: var(--texte-danger);
+}
+
+/* Le ton tenu : la même forme, en vert, pour un état acquis. */
+.ligne-fixe[data-ton='tenu'] {
+  background: var(--fond-succes);
+  color: var(--texte-succes);
+}
+
+.ligne-fixe[data-ton='butee'] {
+  color: var(--texte);
+}
+
+.ligne-fixe-icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.ligne-fixe-icone:empty,
+.ligne-fixe-gestes:empty {
+  display: none;
+}
+
+.ligne-fixe-texte {
+  min-width: 24px;
+  height: 24px;
+  flex: 0 1 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  line-height: 24px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ligne-fixe-texte:disabled {
+  cursor: default;
+}
+
+/* Un texte qui n'ouvre rien n'est pas un bouton : le curseur reste une flèche. */
+.ligne-fixe-texte:not(button) {
+  cursor: default;
+}
+
+.ligne-fixe-texte:focus-visible {
+  outline: 2px solid var(--bordure-marque);
+  outline-offset: -2px;
+}
+
+.ligne-fixe-gestes {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  gap: var(--espace-controle);
+  overflow: hidden;
+}
+
+.ligne-fixe-gestes > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* L'état d'une publication : une ligne fixe à gauche de sa rangée, en 12 px gras, qui laisse le bouton Publier à droite. */
+.etat-de-publication {
+  margin-right: auto;
+  font-size: var(--libelle);
+  font-weight: 600;
+}
+
+/* Le pied renforcé : la surface du bloc, un filet haut et une ombre vers le haut, qui déborde la marge de la page. */
+.pied-de-publication {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--espace-bloc);
+  margin: var(--espace-bloc) calc(-1 * var(--espace-page)) calc(-1 * var(--espace-page));
+  padding: var(--espace-page);
+  border-top: 1px solid var(--bordure);
+  background: var(--fond-bloc);
+  box-shadow: 0 -8px 24px color-mix(in srgb, var(--texte) 16%, transparent);
+}
+
+/* Une rangée du pied : la destination seule, ou l'état et l'action. */
+.pied-de-publication-ligne {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-controle);
+}
+
+.pied-de-publication-ligne > .btn-primary {
+  flex: none;
+}
+
+/* Le bouton de la destination prend toute la largeur, son contenu calé à gauche. */
+.selecteur-de-destination {
+  width: 100%;
+  min-height: var(--hauteur-action);
+  justify-content: flex-start;
+  padding-inline: var(--espace-controle);
+  color: var(--texte);
+}
+
+/* Le nom de la destination prend la place restante et se coupe par une ellipse. */
+.nom-de-destination {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* La branche, en gris, ne dépasse pas près de la moitié du bouton. */
+.branche-de-destination {
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--texte-second);
+  font-size: var(--corps);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Le signe d'une destination, dans le bouton comme dans une option, garde sa taille. */
+.signe-de-destination {
+  flex: none;
+}
+
+.selecteur-de-destination .chevron-svg {
+  flex: none;
+}
+
+/* Le tiroir : posé au-dessus du pied sur sa largeur, il ne déplace pas l'écran derrière. */
+.tiroir-de-destination {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  display: flex;
+  max-height: min(460px, 62vh);
+  flex-direction: column;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon) var(--rayon) 0 0;
+  background: var(--fond-bloc);
+  box-shadow: 0 -8px 24px color-mix(in srgb, var(--texte) 16%, transparent);
+}
+
+/* La tête du tiroir : le titre à gauche, le bouton fermer à droite, un filet dessous. */
+.tiroir-de-destination > .intertitre {
+  flex: none;
+  justify-content: space-between;
+  gap: var(--espace-controle);
+  margin: 0;
+  padding: var(--espace-bloc) var(--espace-page);
+  border-bottom: 1px solid var(--bordure);
+}
+
+/* Le bouton fermer du tiroir est plat, comme les boutons à icône d'une tête. */
+.tiroir-de-destination .icon-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--texte-second);
+}
+
+.tiroir-de-destination .icon-button:hover {
+  background: var(--fond-survol);
+  color: var(--texte);
+}
+
+/* Le corps seul défile : la tête reste en haut du tiroir. */
+.corps-du-tiroir {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--espace-bloc) var(--espace-page);
+}
+
+/* Une destination du tiroir : contour fin, la hauteur d'une action et de son écart, le texte décollé du contour. */
+.option-de-destination {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: calc(var(--hauteur-action) + var(--espace-controle));
+  align-items: center;
+  gap: var(--espace-controle);
+  padding: var(--espace-serre) var(--espace-bloc);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: none;
+  color: var(--texte-second);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+
+/* Deux destinations se suivent à l'écart serré, sans filet entre elles. */
+.option-de-destination + .option-de-destination {
+  margin-top: var(--espace-controle);
+}
+
+.option-de-destination:hover {
+  color: var(--texte);
+}
+
+/* La destination active : fond et contour de la sélection. */
+.option-de-destination[aria-pressed='true'] {
+  border-color: var(--bordure-marque);
+  background: var(--fond-selection);
+}
+
+.option-de-destination:focus-visible {
+  outline: 2px solid var(--bordure-marque);
+  outline-offset: 2px;
+}
+
+/* Le nom, puis la ligne grise, l'un sous l'autre ; chacun se coupe par une ellipse. */
+.option-de-destination-texte {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.option-de-destination-texte > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.option-de-destination-texte > .option-de-destination-detail {
+  color: var(--texte-second);
+  font-size: var(--corps);
+  font-weight: normal;
+}
+
+/* ===== Fin de la zone de publication ===== */
 
 .case {
   width: 12px;

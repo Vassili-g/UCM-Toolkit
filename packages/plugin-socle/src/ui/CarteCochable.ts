@@ -3,11 +3,14 @@
  * Les classes viennent de `langage.css` : `.carte > .tete > .case + .tete-bouton(.pile, .droite)`, puis `.noms-corps`. La case est
  * sœur de la tête, jamais son enfant : un clic sur la case ne déplie pas la carte. Le chevron du socle ferme la droite de la tête
  * et suit `aria-expanded` (à droite replié, en bas déplié). Une carte qui ne se déplie pas a une tête sans bouton ni chevron.
+ * Le signe et la dépendance sont facultatifs ; les comptes se remplacent sans refaire la carte. Un constat ouvre le corps.
  *
  * `creerRangee` pose une rangée du corps : une case et son libellé, un nombre en gris, ou une case grisée dont la raison
  * s'affiche au survol. L'espace coche la case qui a le focus par le comportement natif de la case : aucun écouteur ne le retient.
  */
 import { creerChevron } from './Chevron';
+import { creerSigne } from './Signe';
+import { creerPastilleDeCompte } from './Alerte';
 
 export type EtatDeCase = 'coche' | 'vide' | 'partiel';
 
@@ -52,7 +55,20 @@ export function creerCaseACocher(libelle: string, auChangement: (coche: boolean)
   return caseACocher;
 }
 
-export interface OptionsDeCarteCochable {
+export interface CompteDeCarte {
+  readonly nombre: number;
+  /** Le compte porte sur les retraits ; l'appelant fournit le libellé et son accord. */
+  readonly retraits?: boolean;
+  readonly libelle?: string;
+}
+
+export interface ComptesDeCarte {
+  readonly compte?: CompteDeCarte;
+  readonly bloquants?: number;
+  readonly titreDesBloquants?: string;
+}
+
+export interface OptionsDeCarteCochable extends ComptesDeCarte {
   /** Le nom accessible de la case. */
   readonly libelleDeLaCase: string;
   /** Reçoit l'état que le designer vient de poser sur la case. */
@@ -67,6 +83,9 @@ export interface OptionsDeCarteCochable {
   readonly pile: readonly Node[];
   /** Ce que la droite de la tête montre avant le chevron. */
   readonly droite?: readonly Node[];
+  readonly signe?: string;
+  readonly constat?: Node;
+  readonly dependance?: string;
 }
 
 export interface CarteCochableUi {
@@ -85,9 +104,11 @@ export interface CarteCochableUi {
   poserEcartee(ecartee: boolean): void;
   /** Déplie ou replie le corps et appelle `auDepliage` ; sans effet sur une carte qui ne se déplie pas. */
   deplier(deplie: boolean): void;
+  /** Remplace les deux comptes ; une valeur nulle ou absente retire le compte concerné. */
+  poserLesComptes(comptes: ComptesDeCarte): void;
 }
 
-export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, deplie = false, auDepliage, pile: noeudsDeLaPile, droite: noeudsDeLaDroite = [] }: OptionsDeCarteCochable): CarteCochableUi {
+export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, deplie = false, auDepliage, pile: noeudsDeLaPile, droite: noeudsDeLaDroite = [], signe, compte, bloquants, titreDesBloquants, constat, dependance }: OptionsDeCarteCochable): CarteCochableUi {
   const element = document.createElement('div');
   element.className = 'carte';
   const tete = document.createElement('div');
@@ -100,16 +121,53 @@ export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, d
   const pile = document.createElement('div');
   pile.className = 'pile';
   pile.append(...noeudsDeLaPile);
+  if (dependance) pile.append(...creerPileDeCarte('', [dependance]).slice(1));
   const droite = document.createElement('span');
   droite.className = 'droite';
   droite.append(...noeudsDeLaDroite);
   if (depliable) droite.append(creerChevron());
+  if (signe) bouton.append(creerSigne(signe));
   bouton.append(pile, droite);
   tete.append(caseACocher, bouton);
 
   const corps = document.createElement('div');
   corps.className = 'noms-corps';
+  if (constat) corps.append(constat);
   element.append(tete, corps);
+
+  let compteDeChangements: HTMLSpanElement | undefined;
+  let pastille: HTMLSpanElement | undefined;
+  function poserLesComptes({ compte, bloquants = 0, titreDesBloquants }: ComptesDeCarte): void {
+    const chevron = depliable ? droite.lastChild : null;
+    if (compte && compte.nombre !== 0) {
+      if (!compteDeChangements) {
+        compteDeChangements = document.createElement('span');
+        compteDeChangements.className = 'compte-changements';
+        const nombre = document.createElement('span');
+        nombre.className = 'nombre';
+        compteDeChangements.append(nombre);
+        droite.insertBefore(compteDeChangements, chevron);
+      }
+      compteDeChangements.firstChild!.textContent = String(compte.nombre);
+      compteDeChangements.replaceChildren(compteDeChangements.firstChild!, compte.libelle ? ` ${compte.libelle}` : '');
+    } else {
+      compteDeChangements?.remove();
+      compteDeChangements = undefined;
+    }
+    if (bloquants !== 0) {
+      if (!pastille) {
+        pastille = creerPastilleDeCompte(bloquants, 'bloquant');
+        droite.insertBefore(pastille, compteDeChangements ?? chevron);
+      }
+      pastille.textContent = String(bloquants);
+      if (titreDesBloquants !== undefined) pastille.title = titreDesBloquants;
+      else pastille.removeAttribute('title');
+    } else {
+      pastille?.remove();
+      pastille = undefined;
+    }
+  }
+  poserLesComptes({ compte, bloquants, titreDesBloquants });
 
   function poserLeDepliage(ouvert: boolean): void {
     corps.hidden = !ouvert;
@@ -120,7 +178,7 @@ export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, d
     auDepliage?.(ouvert);
     poserLeDepliage(ouvert);
   }
-  poserLeDepliage(depliable && deplie);
+  poserLeDepliage(depliable && (deplie || constat !== undefined));
   if (depliable) bouton.addEventListener('click', () => deplier(corps.hidden));
 
   return {
@@ -139,6 +197,7 @@ export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, d
       element.classList.toggle('ecartee', ecartee);
     },
     deplier,
+    poserLesComptes,
   };
 }
 
