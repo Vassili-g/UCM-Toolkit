@@ -10,6 +10,8 @@ import { lireLesBibliotheques, lireLesVariablesDuFichier, lireLeSuiviRange } fro
 import { palettesDeLaCollection } from '../src/variables/bibliotheques';
 import { tokensDeLaPalette } from '../src/variables/gestion';
 import { FauxFigma } from './figmaDeTest';
+import * as fr from '../src/i18n/fr';
+import * as en from '../src/i18n/en';
 
 const TAILWIND = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
 const GRAY = ['#F9FAFB', '#F3F4F6', '#E5E7EB', '#D1D5DB', '#9CA3AF', '#6B7280', '#4B5563', '#374151', '#1F2937', '#111827', '#030712'];
@@ -183,8 +185,43 @@ test('[VAR-14] des variables de bibliothèque qui ne portent que des alias n’o
   for (const variable of (collection as unknown as { publiees: { valuesByMode: Record<string, unknown> }[] }).publiees) {
     for (const mode of Object.keys(variable.valuesByMode)) variable.valuesByMode[mode] = { type: 'VARIABLE_ALIAS', id: 'VariableID:0:0' };
   }
-  assert.deepEqual(await copierLaPalette(copie(figma), { empreinteLue: null, palette: 'p-000000b1', source: { collection: collection.key, chemin: 'brand' } }), { issue: 'sans-couleur', importsEffectues: TAILWIND.map((nuance) => `brand/${nuance}`) });
+  assert.deepEqual(await copierLaPalette(copie(figma), { empreinteLue: null, palette: 'p-000000b1', source: { collection: collection.key, chemin: 'brand' } }), { issue: 'sans-couleur', sources: [], importsEffectues: TAILWIND.map((nuance) => `brand/${nuance}`) });
   assert.equal(figma.root.getSharedPluginData('ucm_palettes', 'recette'), '');
+});
+
+/** Une palette « brand » dont chaque variable est liée à la nuance de même rang d'une des palettes d'origine, qui se partagent les nuances à tour de rôle. */
+function paletteLieeA(origines: readonly string[]): { figma: FauxFigma; demande: Parameters<typeof copierLaPalette>[1] } {
+  const figma = new FauxFigma();
+  figma.bibliotheque('Kit', 'Alias', ['Mode 1'], rampe('brand'));
+  figma.bibliotheque('Kit', 'Base', ['Mode 1'], Object.assign({}, ...origines.map((nom) => rampe(nom))));
+  const [collection, sources] = figma.distantes;
+  const parNom = new Map(sources.publiees.map((variable) => [variable.name, variable]));
+  collection.publiees.forEach((variable, rang) => {
+    const cible = parNom.get(`${origines[rang % origines.length]}/${TAILWIND[rang]}`)!;
+    for (const mode of Object.keys(variable.valuesByMode)) variable.valuesByMode[mode] = { type: 'VARIABLE_ALIAS', id: cible.id };
+  });
+  const lire = figma.variables.getVariableByIdAsync;
+  figma.variables.getVariableByIdAsync = async (id) => sources.publiees.find((variable) => variable.id === id) ?? lire(id);
+  return { figma, demande: { empreinteLue: null, palette: 'p-000000b1', source: { collection: collection.key, chemin: 'brand' } } };
+}
+
+test('[VAR-14] une palette liée à une seule palette d’origine la nomme', async () => {
+  const { figma, demande } = paletteLieeA(['neutral']);
+  const issue = await copierLaPalette(copie(figma), demande);
+  assert.equal(issue.issue, 'sans-couleur');
+  assert.deepEqual(issue.issue === 'sans-couleur' ? issue.sources : null, ['neutral']);
+});
+
+test('[VAR-14] une palette liée à deux palettes d’origine les nomme dans l’ordre de ses nuances', async () => {
+  const { figma, demande } = paletteLieeA(['neutral', 'slate']);
+  const issue = await copierLaPalette(copie(figma), demande);
+  assert.deepEqual(issue.issue === 'sans-couleur' ? issue.sources : null, ['neutral', 'slate']);
+});
+
+test('[VAR-14] une palette liée à quatre palettes d’origine les nomme toutes', async () => {
+  const { figma, demande } = paletteLieeA(['neutral', 'slate', 'zinc', 'stone']);
+  const issue = await copierLaPalette(copie(figma), demande);
+  assert.deepEqual(issue.issue === 'sans-couleur' ? issue.sources : null, ['neutral', 'slate', 'zinc', 'stone']);
 });
 
 test('[VAR-14] une collection importée illisible rend un refus de copie', async () => {
@@ -209,4 +246,21 @@ test('[VAR-14] une recette changée pendant l’import reste intacte', async () 
     empreinteLue: null, palette: 'p-000000b1', source: { collection: figma.distantes[0].key, chemin: 'gray' },
   }), { issue: 'modifiee-ailleurs', importsEffectues: TAILWIND.map((nuance) => `gray/${nuance}`) });
   assert.equal(figma.root.getSharedPluginData('ucm_palettes', 'recette'), jsonCanonique(changee));
+});
+
+test('[VAR-14] le constat d’une copie sans couleur cite ses palettes d’origine en mentions, jusqu’à trois puis la première et le compte des autres', () => {
+  const noms = (constat: ReturnType<typeof fr.copieSansCouleur>): string[] =>
+    (constat.quoiMorceaux ?? []).flatMap((morceau) => ('mention' in morceau ? [morceau.mention.segments[0].texte] : []));
+  assert.deepEqual(noms(fr.copieSansCouleur(['neutral'], 'gray')), ['neutral']);
+  assert.equal(fr.copieSansCouleur(['neutral'], 'gray').quoi, 'Toutes ses variables sont liées à celles de neutral.');
+  assert.equal(fr.copieSansCouleur(['neutral'], 'gray').geste, 'Copiez d’abord neutral, puis gray.');
+  assert.deepEqual(fr.copieSansCouleur(['neutral'], 'gray').objets?.map((mention) => mention.segments[0].texte), ['gray']);
+  assert.equal(fr.copieSansCouleur(['neutral', 'slate'], 'gray').quoi, 'Toutes ses variables sont liées à celles de neutral et slate.');
+  assert.equal(en.copieSansCouleur(['neutral', 'slate'], 'gray').geste, 'Copy neutral and slate first, then gray.');
+  const quatre = fr.copieSansCouleur(['neutral', 'slate', 'zinc', 'stone'], 'gray');
+  assert.deepEqual(noms(quatre), ['neutral']);
+  assert.equal(quatre.quoi, 'Toutes ses variables sont liées à celles de neutral et de 3 autres palettes.');
+  assert.equal(quatre.geste, 'Copiez d’abord neutral et 3 autres palettes, puis gray.');
+  assert.equal(en.copieSansCouleur(['neutral', 'slate', 'zinc', 'stone'], 'gray').quoi, 'All its variables are linked to those in neutral and 3 other palettes.');
+  assert.equal(fr.copieSansCouleur().quoi, 'Toutes les variables de cette palette sont liées à celles d’une autre palette.');
 });

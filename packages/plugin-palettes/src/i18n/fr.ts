@@ -6,8 +6,8 @@
  * Les clés `soft`, `vivid`, `light`, `dark` et les codes d'emploi restent
  * ceux des données ; seul leur affichage se traduit ici.
  */
-import { MINIMUMS_ADMIS, SEUIL_TEXTE_AAA, SEUILS_PAR_USAGE, TYPES_D_ALERTE, glypheDuSigne, libellesDesVariables, MODES as MODES_DU_REFERENTIEL, type EncartDeMesure, type Mention, type VariableLibellee } from '@ucm-kit/core/referentiel';
-import { carteDuGroupe, collectionCitee, couleurCitee, intensiteCitee, paletteCitee, themeCite, variableCitee } from './objetsDeConstat';
+import { MINIMUMS_ADMIS, SEUIL_TEXTE_AAA, SEUILS_PAR_USAGE, TYPES_D_ALERTE, glypheDuSigne, libellesDesVariables, MODES as MODES_DU_REFERENTIEL, type EncartDeMesure, type Mention, type Morceau, type VariableLibellee } from '@ucm-kit/core/referentiel';
+import { carteDuGroupe, collectionCitee, couleurCitee, intensiteCitee, copieSansCouleurDesOrigines, paletteCitee, quoiDeLaCouche, texteDesMorceaux, themeCite, variableCitee } from './objetsDeConstat';
 import type { ChampDePalette } from '../importation';
 import type { IssueDeLaPage } from '../ecriture/planche';
 import type { EtatDuCadre } from '../planche/fraicheur';
@@ -1177,6 +1177,10 @@ export interface Constat {
   readonly objets?: readonly Mention[];
   readonly quoi: string;
   readonly geste: string;
+  /** La phrase `quoi` avec ses objets en mentions : la carte la montre à la place du texte, `quoi` en garde le texte seul. */
+  readonly quoiMorceaux?: readonly Morceau[];
+  /** Le geste `geste` avec ses objets en mentions, de même. */
+  readonly gesteMorceaux?: readonly Morceau[];
   /** Les calques que le message cite : l'interface les dessine par la mention de layer du socle, sans porteur. */
   readonly calques?: readonly CalqueCite[];
 }
@@ -2263,11 +2267,13 @@ export function refusDeLaDestination(refus: RefusDeDestination, nom = ''): Const
 
 /** Une couche UCM ne reçoit pas les primitives d'une palette. */
 export function coucheInterdite(palette: string, nom: string): Constat {
+  const quoi = quoiDeLaCouche('Cette collection contient des variables liées à celles de ', (primitives) => `. Les couleurs d’une palette s’écrivent dans ${primitives}.`);
   return {
-    ou: `Tokens non écrits : ${palette}`,
+    ou: `Tokens non écrits : ${palette}, collection ${nom}`,
     titre: 'Tokens non écrits',
-    objets: [paletteCitee(palette)],
-    quoi: refusDeLaDestination('couche', nom).quoi,
+    objets: [paletteCitee(palette), collectionCitee(nom)],
+    quoi: texteDesMorceaux(quoi),
+    quoiMorceaux: quoi,
     geste: 'Changez la destination des tokens : choisissez la collection des primitives.',
   };
 }
@@ -2463,11 +2469,25 @@ export function copieRefusee(): Constat {
 }
 
 /** Les variables importées ne portent que des alias ([VAR-14]). */
-export function copieSansCouleur(): Constat {
+export function copieSansCouleur(origines: readonly string[] = [], palette?: string): Constat {
+  if (origines.length === 0) {
+    return {
+      ou: 'Palette non copiée',
+      quoi: 'Toutes les variables de cette palette sont liées à celles d’une autre palette.',
+      geste: 'Copiez la palette contenant les couleurs d’origine.',
+    };
+  }
   return {
     ou: 'Palette non copiée',
-    quoi: 'Toutes les variables de cette palette sont liées à celles d’une autre palette.',
-    geste: 'Copiez la palette contenant les couleurs d’origine.',
+    titre: 'Palette non copiée',
+    ...copieSansCouleurDesOrigines(origines, palette, {
+      quoi: 'Toutes ses variables sont liées à celles de ',
+      geste: 'Copiez d’abord ',
+      et: ' et ',
+      autresDansLaPhrase: (nombre) => ` et de ${nombre} autres palettes`,
+      autresDansLeGeste: (nombre) => ` et ${nombre} autres palettes`,
+      apresLeGeste: (cible) => (cible === undefined ? '.' : `, puis ${cible}.`),
+    }),
   };
 }
 

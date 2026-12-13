@@ -1323,7 +1323,7 @@ const ETATS = [
       deplierLaBibliotheque,
       { clic: '#panneau-gestion [data-geste="copier"]' },
       { clic: '#panneau-gestion [data-geste="confirmer-copie"]' },
-      { message: { type: 'copie', demande: 3, issue: { issue: 'sans-couleur' } } },
+      { message: { type: 'copie', demande: 3, issue: { issue: 'sans-couleur', sources: ['neutral'] } } },
     ],
   },
   {

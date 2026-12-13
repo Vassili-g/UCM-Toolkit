@@ -8,7 +8,7 @@
  * ceux des données ; seul leur affichage se traduit ici.
  */
 import { MINIMUMS_ADMIS, SEUIL_TEXTE_AAA, SEUILS_PAR_USAGE, TYPES_D_ALERTE, glypheDuSigne, libellesDesVariables, MODES as MODES_DU_REFERENTIEL, type EncartDeMesure, type VariableLibellee } from '@ucm-kit/core/referentiel';
-import { carteDuGroupe, collectionCitee, couleurCitee, intensiteCitee, paletteCitee, themeCite, variableCitee } from './objetsDeConstat';
+import { carteDuGroupe, collectionCitee, couleurCitee, intensiteCitee, copieSansCouleurDesOrigines, paletteCitee, quoiDeLaCouche, texteDesMorceaux, themeCite, variableCitee } from './objetsDeConstat';
 import type { ChampDePalette } from '../importation';
 import type { Constat } from './fr';
 import type { IssueDeLaPage } from '../ecriture/planche';
@@ -2248,11 +2248,13 @@ export function refusDeLaDestination(refus: RefusDeDestination, nom = ''): Const
 
 /** Une couche UCM ne reçoit pas les primitives d'une palette. */
 export function coucheInterdite(palette: string, nom: string): Constat {
+  const quoi = quoiDeLaCouche('This collection contains variables linked to those in ', (primitives) => `. A palette’s colours are written in ${primitives}.`);
   return {
-    ou: `Tokens not written: ${palette}`,
+    ou: `Tokens not written: ${palette}, collection ${nom}`,
     titre: 'Tokens not written',
-    objets: [paletteCitee(palette)],
-    quoi: refusDeLaDestination('couche', nom).quoi,
+    objets: [paletteCitee(palette), collectionCitee(nom)],
+    quoi: texteDesMorceaux(quoi),
+    quoiMorceaux: quoi,
     geste: 'Change the token destination: choose the primitives collection.',
   };
 }
@@ -2448,11 +2450,25 @@ export function copieRefusee(): Constat {
 }
 
 /** Les variables importées ne portent que des alias ([VAR-14]). */
-export function copieSansCouleur(): Constat {
+export function copieSansCouleur(origines: readonly string[] = [], palette?: string): Constat {
+  if (origines.length === 0) {
+    return {
+      ou: "Palette not copied",
+      quoi: 'All the variables in this palette are linked to those in another palette.',
+      geste: 'Copy the palette containing the original colours.',
+    };
+  }
   return {
     ou: "Palette not copied",
-    quoi: 'All the variables in this palette are linked to those in another palette.',
-    geste: 'Copy the palette containing the original colours.',
+    titre: 'Palette not copied',
+    ...copieSansCouleurDesOrigines(origines, palette, {
+      quoi: 'All its variables are linked to those in ',
+      geste: 'Copy ',
+      et: ' and ',
+      autresDansLaPhrase: (nombre) => ` and ${nombre} other palettes`,
+      autresDansLeGeste: (nombre) => ` and ${nombre} other palettes`,
+      apresLeGeste: (cible) => (cible === undefined ? ' first.' : ` first, then ${cible}.`),
+    }),
   };
 }
 
