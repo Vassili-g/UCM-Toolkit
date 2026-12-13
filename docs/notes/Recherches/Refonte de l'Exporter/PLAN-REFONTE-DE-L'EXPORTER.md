@@ -54,13 +54,13 @@ Chaque lot cite les valeurs visuelles de la maquette qu'il reproduit (couleurs, 
 
 ### Vague D, finitions
 
-- [ ] 4.10 Textes de l'interface : tous les textes neufs ou déplacés de `packages/plugin-exporter/src/ui/textes.ts`, selon la skill `rediger-diagnostics-ucm` ; les textes de la maquette étaient provisoires.
+- [x] 4.10 (742739f9) Textes de l'interface : tous les textes neufs ou déplacés de `packages/plugin-exporter/src/ui/textes.ts`, selon la skill `rediger-diagnostics-ucm` ; les textes de la maquette étaient provisoires.
   - Dépend de : 4.8, 4.9. Agent : Codex.
 - [ ] 4.11 `packages/plugin-exporter/src/ui/styles.css` : retrait des blocs repris par le kit, des 30 blocs identiques à un bloc du kit et des dimensions en dur remplacées par les variables du socle.
   - Dépend de : 4.8, 4.9. Agent : Codex, en parallèle de 4.10.
 - [ ] 4.12 Galerie de l'Exporter : états de `packages/plugin-exporter/galerie/etats.cjs` mis à jour et ajoutés pour les écrans de la maquette (tiroir ouvert, formulaire, gestion, feuille par filtre, bloquant dans sa collection, état publié), puis reconstruction des galeries par la conversation principale.
   - Dépend de : 4.10, 4.11. Agent : Codex ; reconstruction : la conversation principale.
-- [ ] 4.13 Documents : partie 3 de `packages/plugin-exporter/SPEC.md` (destination dans le pied, export local comme destination), cartes et en-têtes des fichiers neufs du socle et de l'Exporter, invariants touchés.
+- [x] 4.13 (f110a2d8) Documents : partie 3 de `packages/plugin-exporter/SPEC.md` (destination dans le pied, export local comme destination), cartes et en-têtes des fichiers neufs du socle et de l'Exporter, invariants touchés.
   - Dépend de : 4.8, 4.9. Agent : Codex.
 
 ### Vague E, fin
