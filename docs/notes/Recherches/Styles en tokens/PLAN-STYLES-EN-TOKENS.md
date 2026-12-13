@@ -1,6 +1,6 @@
 # Plan de P47, les styles en tokens
 
-Ce plan publie les styles locaux de texte, d'ombre et de dégradé dans `tokens.json`. La recherche [RECHERCHE-STYLES-EN-TOKENS.md](./RECHERCHE-STYLES-EN-TOKENS.md) donne la forme publiée, les conversions et les décisions Q1 à Q6. Chaque lot de l'étape 3 a ses fichiers, ses tests et son agent. L'étape 3 commence après la fin de P49, qui réécrit le mode Tokens de l'Exporter.
+Ce plan publie les styles locaux de texte, d'ombre et de dégradé dans `tokens.json`. La recherche [RECHERCHE-STYLES-EN-TOKENS.md](./RECHERCHE-STYLES-EN-TOKENS.md) donne la forme publiée, les conversions et les décisions Q1 à Q6. Chaque lot de l'étape 3 a ses fichiers, ses tests et son agent. Le lot 4.9 de P49 a livré la place des styles dans le mode Tokens. Les lots de P47 peuvent commencer sur cette base. La revue, la publication et la recette de P49 restent ouvertes dans son plan.
 
 ## Règle du plan
 
@@ -43,7 +43,7 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
 
 - [x] 3.1 (f7f919d5) Détailler les lots de réalisation dans ce plan, d'après la section 6 de la recherche, dont le circuit imposé par P48 (lecture copiée dans l'instantané, calcul dans le Worker de l'écran, repli du sandbox, verdict repris à Publier), l'analyse de Codex et la maquette validée. Lots : forme et version 4 du format, lecture et contrôle des composés dans le kit, lecture des styles par l'Exporter, choix du designer, construction, garde de publication, CSS et `ucm check`, bande des changements, textes, puis lecture des styles par Architect, son constat et sa correction si 1.4 la retient. Chaque lot a ses fichiers, ses tests et son agent.
   - Dépend de : 2.3, 2.5. Agent : la conversation principale.
-- [ ] 3.2 Forme publiée et version 4. `docs/format/FORMAT.md` décrit le groupe réservé `styles`, ses trois branches, les conversions de la section 3 et l'extension `com.ucm.figmaStyle`. `packages/kit/src/format/types.ts` et `tokens.ts` déclarent les feuilles `typography`, `shadow` et `gradient`, `TOKENS_FORMAT_VERSION` passe à 4 et `VERSIONS_DE_TOKENS_LUES` garde 1 à 3. `CHANGELOG-FORMAT.md` reçoit la version 4, puis `npm run schema`.
+- [ ] 3.2 (en cours : p47_format_v4) Forme publiée et version 4. `docs/format/FORMAT.md` décrit le groupe réservé `styles`, ses trois branches, les conversions de la section 3 et l'extension `com.ucm.figmaStyle`. `packages/kit/src/format/tokens.ts` déclare les feuilles `typography`, `shadow` et `gradient`, `TOKENS_FORMAT_VERSION` passe à 4 et `VERSIONS_DE_TOKENS_LUES` garde 1 à 3. `CHANGELOG-FORMAT.md` reçoit la version 4, puis `npm run schema`.
   - Tests : un document de version 4 avec une feuille de chaque sorte se lit ; un document de version 3 se lit sans changement ; une collection publiée nommée `styles` est refusée ; `schema.test.ts` passe.
   - Dépend de : 3.1. Agent : `implementeur-exigeant` (kit, CLI et adaptateur lisent le format).
 - [ ] 3.3 Lecture et contrôle des composés dans le kit. Les références imbriquées d'un composé se résolvent par `packages/kit/src/format/references.ts`. Le contexte d'un composé est l'union des axes des tokens qu'il cite. Le catalogue de `controles/projection-dtcg.ts` lit les composés sans les prendre pour des variables.
@@ -76,6 +76,6 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
 ## Étape 4. Fin
 
 - [ ] 4.1 Vérification complète et publication des trois paquets ensemble.
-  - Dépend de : 3.1. Agent : la conversation principale.
+  - Dépend de : 3.6, 3.8, 3.11. Agent : la conversation principale.
 - [ ] 4.2 (mainteneur). Recette dans Figma sur le fichier du client, puis comparaison de la sortie des styles avec celle de Supernova. Recette du constat d'Architect sur le même fichier.
   - Dépend de : 4.1. Agent : le mainteneur.

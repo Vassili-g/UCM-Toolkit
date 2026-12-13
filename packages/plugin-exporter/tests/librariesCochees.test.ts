@@ -18,6 +18,7 @@ import type { ConflitDePublication, LectureDesVariables, TokensExport } from '..
 import { alias, collection, collectionDistante, extension, rgba, variable, variableDistante } from './fichierDeVariables';
 import { fichierDeTaille } from './aides/fichierDeTaille';
 import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
+import { avecLaMarqueDuFormat3 } from './aides/marqueDuFormat3';
 import { bloquantsAbsentsDe } from './aides/pointsBloquants';
 import { feuillesParCle, referencesAbsentesDuFichier } from './aides/equivalenceDeLExport';
 
@@ -49,6 +50,47 @@ function exporter(lecture: LectureDesVariables, cochees: string[] = [], exclure?
 const cheminsParCle = (arbre: Arbre) => new Map([...feuillesParCle(arbre)].map(([cle, { chemin }]) => [cle, chemin]));
 
 const empreinte = (contenu: string) => createHash('sha256').update(contenu).digest('hex');
+
+test('une collection dont le préfixe normalisé commence par le groupe styles bloque la publication', () => {
+  for (const nom of ['styles', 'STYLES', 'Styles / Textes', '{$Styles}/Ombres']) {
+    const locale = collection('locale', nom, ['Unique']);
+    const lecture = lectureDuFichier(avecDesCles({ collections: [locale], variables: [variable(locale, 'valeur', 'taille', 'FLOAT', [18])], textStyles: [] }));
+    const choix = choisir(lecture);
+    const [conflit] = conflitsDePublication(lecture, choix);
+    assert.equal(conflit?.genre, 'prefixe-reserve', nom);
+    const sortie = construireLesTokens(lecture, choix);
+    const point = sortie.warnings.map(phrase => sortie.parties.get(phrase)).find(point => point?.titre.includes('nom réservé'));
+    assert.equal(point?.severite, 'danger', nom);
+    assert.equal(point?.titre, `La collection « ${nom} » utilise le nom réservé « styles ».`);
+    assert.equal(point?.action, 'Renommez la collection dans Figma, puis actualisez.');
+    assert.deepEqual(conflitsDePublication(lecture, cocherUneCollection(choix, 'locale', false)), [], nom);
+  }
+});
+
+test('le préfixe stylesheet et un dossier styles sous une autre racine restent publiables', () => {
+  for (const nom of ['Stylesheet', 'Styles-extra', 'Theme/Styles']) {
+    const locale = collection('locale', nom, ['Unique']);
+    const lecture = lectureDuFichier(avecDesCles({ collections: [locale], variables: [variable(locale, 'valeur', 'taille', 'FLOAT', [18])], textStyles: [] }));
+    assert.deepEqual(conflitsDePublication(lecture, choisir(lecture)), [], nom);
+  }
+});
+
+test('une library publiée sous la racine styles bloque, puis sa désélection retire le conflit', () => {
+  const locale = collection('locale', 'Theme', ['Unique']);
+  const distante = collectionDistante('distante', 'Styles/Ombres', ['Unique'], 'styles-key');
+  const cible = variableDistante(distante, 'VariableID:ombre/1', 'taille', 'FLOAT', [18], 'ombre-key');
+  const source = variable(locale, 'locale', 'taille', 'FLOAT', [alias(cible.id)]);
+  const lecture = lectureDuFichier(avecDesCles({ collections: [locale], variables: [source], textStyles: [] }), {
+    collectionsDistantes: [distante], variablesDistantes: [cible],
+  });
+  const choix = cocherUneLibrary(choisir(lecture), 'styles-key', true);
+  const [conflit] = conflitsDePublication(lecture, choix);
+  assert.equal(conflit?.genre, 'prefixe-reserve');
+  assert.deepEqual(conflit?.porteurs, [{ sorte: 'library', id: 'styles-key', nom: 'Styles/Ombres' }]);
+  const sortie = construireLesTokens(lecture, choix);
+  assert.ok([...sortie.parties.values()].some(point => point.severite === 'danger' && point.titre === 'La collection « Styles/Ombres » utilise le nom réservé « styles ».'));
+  assert.deepEqual(conflitsDePublication(lecture, cocherUneLibrary(choix, 'styles-key', false)), []);
+});
 
 test('une library cochée publie sous son préfixe les variables atteintes, et l’alias qui les vise reste une référence', () => {
   const { lecture } = petite();
@@ -230,7 +272,7 @@ test('deux versions de mêmes modes à plusieurs modes donnent un seul axe, et c
 });
 
 /**
- * Empreintes du format 3 pour la petite fixture, library décochée. Chaque choix garde un témoin distinct de son contenu.
+ * Empreintes du format 3 pour la petite fixture, library décochée. La marque seule est ramenée à 3 avant comparaison.
  */
 const EMPREINTES_DU_FORMAT_3: [string, string, (etat: EtatDuChoix, lecture: LectureDesVariables) => EtatDuChoix][] = [
   ['tout coché', 'a8cc1a8871127bde538f6490cf2d271deaa7708da7fbc859253504a76a93942c', (etat) => etat],
@@ -240,9 +282,10 @@ const EMPREINTES_DU_FORMAT_3: [string, string, (etat: EtatDuChoix, lecture: Lect
 ];
 
 for (const [nom, attendue, exclure] of EMPREINTES_DU_FORMAT_3) {
-  test(`une library décochée : le fichier « ${nom} » garde les octets du format 3`, () => {
+  test(`une library décochée : le fichier « ${nom} » garde les octets du format 3 hors marque de version`, () => {
     const { lecture } = petite();
-    assert.equal(empreinte(construireLesTokens(lecture, exclure(choisir(lecture), lecture)).content), attendue);
+    const contenu = construireLesTokens(lecture, exclure(choisir(lecture), lecture)).content;
+    assert.equal(empreinte(avecLaMarqueDuFormat3(contenu)), attendue);
   });
 }
 

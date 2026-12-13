@@ -9,6 +9,7 @@ import { aplatirLesTokens, comparerLesTokens } from '../src/tokens/changements';
 import { construireLesTokens } from '../src/tokens/exportTokens';
 import { collection, fichierDeVariables, variable } from './fichierDeVariables';
 import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
+import { avecLaMarqueDuFormat3 } from './aides/marqueDuFormat3';
 
 function publication(description?: string) {
   const groupe = collection('theme', 'Theme', ['Clair', 'Sombre']);
@@ -36,7 +37,7 @@ for (const description of ['', ' \t\n ']) {
   });
 }
 
-test('retirer les descriptions retrouve les octets du format 3', () => {
+test('retirer les descriptions retrouve les octets du format 3 hors marque de version', () => {
   const fichier = fichierDeVariables();
   for (const variable of fichier.variables) Object.assign(variable, { description: 'Description inventée' });
   const arbre = JSON.parse(construireLesTokens(lectureDuFichier(fichier)).content);
@@ -44,7 +45,7 @@ test('retirer les descriptions retrouve les octets du format 3', () => {
   assert.ok(feuilles.size > 50);
   assert.ok([...feuilles.values()].every((feuille) => (feuille as TokenDeDocument).$description === 'Description inventée'));
   const sansDescriptions = JSON.parse(JSON.stringify(arbre, (cle, valeur) => cle === '$description' ? undefined : valeur));
-  const contenu = serializeJson(new Map(Object.entries(sansDescriptions)));
+  const contenu = avecLaMarqueDuFormat3(serializeJson(new Map(Object.entries(sansDescriptions))));
   assert.equal(Buffer.byteLength(contenu), 6663);
   assert.equal(createHash('sha256').update(contenu).digest('hex'), '68c14ba64dd5d692152551207924a03a85de1c8d35fce5c72aa83875ffeba9a3');
 });

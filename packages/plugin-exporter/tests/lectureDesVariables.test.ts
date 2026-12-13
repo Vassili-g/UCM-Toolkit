@@ -8,6 +8,7 @@ import {
 } from './fichierDeVariables';
 import type { FichierDeVariables } from './fichierDeVariables';
 import { fichierDeTaille } from './aides/fichierDeTaille';
+import { avecLaMarqueDuFormat3 } from './aides/marqueDuFormat3';
 
 type OptionsDeLecture = {
   variablesDistantes?: Variable[];
@@ -61,6 +62,7 @@ function empreinte(contenu: string): string {
   return createHash('sha256').update(contenu, 'utf8').digest('hex');
 }
 
+/** Témoins du format 3, comparés hors marque de version. */
 const capturesDuFormat3 = [
   {
     nom: 'fichierDeVariables', creer: () => ({ fichier: fichierDeVariables() }), octets: 6671,
@@ -89,13 +91,14 @@ test('la lecture puis le relevé des 3 000 variables prennent moins de 2 s dans 
 });
 
 for (const attendu of capturesDuFormat3) {
-  test(`la sortie de ${attendu.nom} garde les octets du format 3`, async () => {
+  test(`la sortie de ${attendu.nom} garde les octets du format 3 hors marque de version`, async () => {
     const { fichier, ...options } = attendu.creer();
     const sortie = await dansFigma(fichier, () => moteur.handleExportTokens(), options);
+    const contenu = avecLaMarqueDuFormat3(sortie.content);
     const mesure = {
-      octets: Buffer.byteLength(sortie.content, 'utf8'),
-      contenu: empreinte(sortie.content),
-      bilan: empreinte(JSON.stringify({ ...sortie, parties: [...sortie.parties] })),
+      octets: Buffer.byteLength(contenu, 'utf8'),
+      contenu: empreinte(contenu),
+      bilan: empreinte(JSON.stringify({ ...sortie, content: contenu, parties: [...sortie.parties] })),
     };
     assert.deepEqual(mesure, { octets: attendu.octets, contenu: attendu.contenu, bilan: attendu.bilan });
   });

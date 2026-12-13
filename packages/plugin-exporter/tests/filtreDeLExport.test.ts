@@ -22,6 +22,7 @@ import { alias, collection, collectionDistante, extension, fichierDeVariables, r
 import type { FichierDeVariables } from './fichierDeVariables';
 import { fichierDeTaille } from './aides/fichierDeTaille';
 import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
+import { avecLaMarqueDuFormat3 } from './aides/marqueDuFormat3';
 
 type Arbre = Record<string, any>;
 
@@ -114,15 +115,17 @@ function lesFeuilles(noeud: Arbre): Arbre[] {
   });
 }
 
-test('sans choix, la fixture de 3 000 variables rend des octets écrits ici, au seul ajout de com.ucm.id près', () => {
+test('sans choix, la fixture de 3 000 variables garde ses octets hors marque de version et ajout de com.ucm.id', () => {
   const sans = fichierDeTaille();
   const avec = fichierDeTaille();
   avecDesCles(avec.fichier);
   const brut = construireLesTokens(lectureDuFichier(sans.fichier, sans));
   const cle = construireLesTokens(lectureDuFichier(avec.fichier, avec));
-  assert.equal(octets(brut.content), 579987);
-  assert.equal(sansIdentifiantNiSelection(cle.content), brut.content);
-  assert.deepEqual({ octets: octets(cle.content), contenu: empreinte(cle.content) }, ATTENDU_FIXTURE_AVEC_CLES);
+  const contenuBrut = avecLaMarqueDuFormat3(brut.content);
+  const contenuAvecCle = avecLaMarqueDuFormat3(cle.content);
+  assert.equal(octets(contenuBrut), 579987);
+  assert.equal(sansIdentifiantNiSelection(contenuAvecCle), contenuBrut);
+  assert.deepEqual({ octets: octets(contenuAvecCle), contenu: empreinte(contenuAvecCle) }, ATTENDU_FIXTURE_AVEC_CLES);
 });
 
 const ATTENDU_FIXTURE_AVEC_CLES = { octets: 690075, contenu: '50690f6010c9c2a0474ba984d0bbe0d30fdef951c9f12a6225956c98efeba04b' };

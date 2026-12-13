@@ -2268,8 +2268,7 @@
         "raison": "Demandé par le mainteneur le 10 décembre : suite de P23 en prio 0."
       },
       "dependances": [
-        "P23",
-        "P49"
+        "P23"
       ],
       "complexite": "l",
       "raisonComplexite": "Le kit, la garde de publication, la liste des changements, `ucm check` et la génération CSS ne connaissent que des valeurs simples ; le format de tokens passe en version 4, et l’écran du mode Tokens demande une recherche et une maquette validée.",

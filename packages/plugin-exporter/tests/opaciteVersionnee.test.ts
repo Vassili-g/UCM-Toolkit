@@ -47,7 +47,7 @@ test('une cible d’opacité qui n’est pas FLOAT garde son type et sa valeur',
   assert.equal(document.tokens.voile.$value, null);
 });
 
-test('70 avec le scope OPACITY sort à 0,7 dans le format 3, avec ses modes et alias', async () => {
+test('70 avec le scope OPACITY sort à 0,7 dans le format 4, avec ses modes et alias', async () => {
   const c = collection('c', 'Tokens', ['Clair', 'Sombre']);
   const sortie = await exporterLeFichier({ fichier: { collections: [c], textStyles: [], variables: [
     variable(c, 'o', 'taux', 'FLOAT', [70, 40], ['OPACITY']),
@@ -59,7 +59,7 @@ test('70 avec le scope OPACITY sort à 0,7 dans le format 3, avec ses modes et a
     ]),
   ] } });
   const document = JSON.parse(sortie.content);
-  assert.equal(document.$extensions['com.ucm.formatVersion'], 3);
+  assert.equal(document.$extensions['com.ucm.formatVersion'], 4);
   assert.equal(document.tokens.taux.$value, 0.7);
   assert.deepEqual(document.tokens.taux.$extensions['com.ucm.modes'], { clair: 0.7, sombre: 0.4 });
   assert.equal(document.tokens.relais.$value, '{tokens.taux}');
@@ -90,7 +90,7 @@ test('fichierDeVariables ne change que les opacités et la version, feuille par 
   const fichier = fichierDeVariables();
   const apres = JSON.parse((await exporterLeFichier({ fichier })).content);
   assert.equal(avant.$extensions['com.ucm.formatVersion'], 2);
-  assert.equal(apres.$extensions['com.ucm.formatVersion'], 3);
+  assert.equal(apres.$extensions['com.ucm.formatVersion'], 4);
   const anciennes = indexerTokensDtcg(avant) as Map<string, Record<string, unknown>>;
   const nouvelles = indexerTokensDtcg(apres);
   assert.deepEqual([...nouvelles.keys()], [...anciennes.keys()]);
