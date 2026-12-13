@@ -10,7 +10,7 @@
  * cite aussi quitte la ligne Où.
  *
  * Appliquer ouvre la rangée d'actions et dit le nombre de liaisons qu'il écrit ; Ignorer et Ne plus proposer sont sous « ⋯ ». Une carte
- * appliquée n'a plus de case ni d'Appliquer ; une carte annulée propose Appliquer de nouveau.
+ * appliquée n'a plus de case ni d'Appliquer ; une carte annulée propose Appliquer de nouveau. La structure libre masque Ignorer et Ne plus proposer.
  */
 import {
   aplatirLesMorceaux, mentionDeToken, mentionDeValeurEnDur, mentionDeVariable, morceauEmphase, morceauMention, morceauTexte, objetsRepetes,
@@ -39,6 +39,8 @@ export interface OptionsDeCorrection {
   readonly selectionnes: readonly string[];
   /** L'analyse est périmée ou provisoire : les cases et les boutons qui agissent sont grisés. */
   readonly inactif: boolean;
+  /** Structure libre : la carte n'a ni Ignorer ni Ne plus proposer. */
+  readonly sansIgnorer?: boolean;
   /** `appliquee` : le lot est écrit ; `annulee` : le designer l'a défait dans Figma. Absent : la carte propose. */
   readonly etat?: 'appliquee' | 'annulee';
 }
@@ -237,6 +239,7 @@ function actionsDeLaCarte(carte: CarteDeCorrections, options: OptionsDeCorrectio
   if (options.etat === 'appliquee') return actions;
   const regles = carte.constats.length > 0 && carte.constats.every((constat) => constat.limite !== true
     && (constat.code === 'C43' || (constat.code === 'C45' && (constat.faits.ecart === 'sans-regle' || constat.faits.ecart === 'sans-valeur'))));
+  if (options.sansIgnorer === true) return actions;
   if (regles) actions.push({ id: ACTIONS_DE_CORRECTION.ignorer, libelle: TEXTES.aFaireDuComposant.ignorer, rare: true, inactive: options.inactif, nomAccessible: TEXTES.aFaireDuComposant.ignorerCeConstat(phrase) });
   if (carte.constats.length > 0) {
     actions.push({ id: ACTIONS_DE_CORRECTION.nePlusProposer, libelle: T.nePlusProposer(carte.layers.length), rare: true, inactive: options.inactif });

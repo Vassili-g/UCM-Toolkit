@@ -1,11 +1,11 @@
 ﻿/**
  * Les questions et leurs réponses passent par la carte commune du socle. Ce module conserve les choix, les saisies et les reports
- * pendant une analyse. Les gestes envoient les réponses du groupe ; seul le sandbox décide de leur correction ou de leur refus.
+ * pendant une analyse. La structure libre retire Ignorer et Ne plus proposer des cartes. Les gestes envoient les réponses du groupe ; seul le sandbox décide de leur correction ou de leur refus.
  */
 import { creerCarteAvecJustification } from '../ignores';
 import { mentionDeToken, morceauMention, morceauTexte, type CarteDeConstat } from '@ucm-kit/core/referentiel';
 import type { Constat } from '../../messages/commun';
-import { analyseApplicable, type AnalyseRecue } from '../composant/analyse';
+import { analyseApplicable, enStructureLibre, type AnalyseRecue } from '../composant/analyse';
 import { sansRepetition } from '../ignores/carte';
 import { morceauxAvecMentions, versLesMorceaux } from '../ignores/modele';
 import { TEXTES } from '../textes';
@@ -42,7 +42,7 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
     const contexte = carte.contexte ?? { composant: carte.composant ?? '', variants: analyse?.variants ?? [], layers: new Map<string, string>() };
     const refus = analyse?.refus?.[carte.id];
     let donnees = carteDeQuestionCommune(groupe, contexte, {
-      selectionnes: options.selectionnes?.() ?? [], inactif, plusTard: plusTard.has(carte.id), saisie: saisies.get(carte.id),
+      selectionnes: options.selectionnes?.() ?? [], inactif, ...(analyse !== null && enStructureLibre(analyse) ? { sansIgnorer: true } : {}), plusTard: plusTard.has(carte.id), saisie: saisies.get(carte.id),
       ...(refus === undefined ? {} : { refus: T.refusDeNom[refus] }),
     });
     const reponse = analyse?.repondues[carte.id];

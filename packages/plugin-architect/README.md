@@ -149,12 +149,17 @@ couleur, forme, espacement, taille, texte.
   l'écriture, ou un changement du composant, le panneau garde ses constats et
   attend Actualiser ou Analyser. Une analyse partielle, annulée ou arrêtée ne
   conclut jamais « aucun constat ».
+  En structure libre, Analyser et le panneau restent accessibles. Le panneau
+  nomme les collections des tokens sous le résumé. Sans token du composant,
+  il affiche le message d'absence à la place des constats. Le sceau, Ignorer
+  et Ne plus proposer sont masqués. Le mode Tokens garde son alerte de fichier
+  non déclaré UCM.
 - **Sans token.** Le pied compte les valeurs qu'aucune variable ne lie, et les
   liste au clic.
 
 ## Préparer les tokens d'un composant
 
-Un composant sans tokens de `components` montre **Préparer les tokens** dans
+Dans un fichier déclaré UCM, un composant sans tokens de `components` montre **Préparer les tokens** dans
 le panneau des constats. Les composants et les tokens vivent souvent dans
 deux fichiers ; la préparation passe de l'un à l'autre.
 

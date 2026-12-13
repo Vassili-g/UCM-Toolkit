@@ -4,13 +4,13 @@
  * fait dans Figma. Sélectionner, dans la rangée d'actions d'une carte qui vise des layers, change la sélection de Figma. Ignorer écarte
  * le constat de la liste après une justification écrite, Ne plus ignorer le rend ; une limite de lecture n'a pas de bouton Ignorer. La carte d'un modèle (C81) passe
  * aussi par ce module : « Proposer les liaisons » prend la place d'Ignorer et l'encart liste les layers du modèle avec leur token. Le
- * panneau choisit les cartes à montrer ; ce module les dessine.
+ * panneau choisit les cartes à montrer ; ce module les dessine. La structure libre retire Ignorer des cartes à faire.
  */
 import { creerCarteDeConstat, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import type { CarteDeConstat } from '@ucm-kit/core/referentiel';
 
 import type { Constat } from '../../messages/commun';
-import { analyseApplicable, type AnalyseRecue } from '../composant/analyse';
+import { analyseApplicable, enStructureLibre, type AnalyseRecue } from '../composant/analyse';
 import { creerIntertitre } from '../structure/carte';
 import { TEXTES } from '../textes';
 import { mentionDesVariants } from '../mentions';
@@ -159,7 +159,7 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
     cartes(cartes) {
       if (!entree) return [];
       const { analyse, contexte } = entree;
-      const reglages = { selectionnes: options.selectionnes?.() ?? [], inactif: !analyseApplicable(analyse) };
+      const reglages = { selectionnes: options.selectionnes?.() ?? [], inactif: !analyseApplicable(analyse), ...(enStructureLibre(analyse) ? { sansIgnorer: true } : {}) };
       const sortie = cartes.map((carte) => creerCarteAvecJustification(carteDeConstat(carte, contexte, reglages, proposees.has(carte.constat.id)), gestesDe(carte), (texte) => {
         for (const membre of carte.groupe) options.ignorer(membre, texte);
       }));

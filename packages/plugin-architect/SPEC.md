@@ -68,7 +68,7 @@ UCM complète, et seulement dans un fichier qui la déclare. L'analyse d'un comp
 a une forme réduite hors UCM (« Structure libre » ci-dessous). La
 déclaration se règle dans la Configuration (« Ce fichier suit l’architecture
 UCM »). Un fichier dont la déclaration est absente ou libre montre une alerte
-à la place des onglets de la barre latérale ; ses noms restent ceux
+à la place des onglets de la barre latérale du mode Tokens ; ses noms restent ceux
 d'aujourd'hui.
 
 ### Structure libre
@@ -81,6 +81,13 @@ une correction ou une question suit son constat. Le message `analyse` porte
 ni aucune marque ne se pose. Le catalogue de la library garde toutes ses
 collections, sans rôle, et dit `architecture: 'libre'`. La lecture anticipée des
 libraries part comme en structure UCM.
+
+Le mode Composant montre Analyser et le panneau des constats. Sous le résumé,
+une ligne nomme les collections envoyées dans `collectionsDesTokens`, dans leur
+ordre (« Tokens de Button lus dans Couleurs, Mesures. »). Sans token du
+composant, le message « Aucun token de Button trouvé » remplace les constats.
+La ligne du sceau, Ignorer et Ne plus proposer sont masqués. La structure UCM
+garde ces gestes et ne montre pas la ligne des collections.
 
 Appliquer écrit les corrections de sorte `liaison`, par le même chemin
 qu'en structure UCM (relecture, import par clé, un point d'annulation). Les sortes

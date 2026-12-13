@@ -5,7 +5,7 @@
  * variables. Le mode Composant n'a ni logo ni nom : il montre Analyser
  * (Actualiser après la première analyse, grisé quand Figma ne sélectionne aucun
  * composant), le bouton Constats qui ouvre le panneau, et Configuration, ces
- * deux derniers sans leur mot. Configuration est une bascule.
+ * deux derniers sans leur mot. Analyser reste visible en structure libre. Configuration est une bascule.
  */
 import { creerBascule } from 'ucm-plugin-socle/src/ui/Bascule';
 import { creerPastilleDeCompte } from 'ucm-plugin-socle/src/ui/Alerte';
@@ -17,7 +17,6 @@ import type { Application, Composant } from './application';
 import { aDesLiaisonsPreparees, calculEnCours, aPreparer, libraryAChoisir, selectionSurLAnalyse, tonLePlusGrave } from './composant/analyse';
 import { estUneInformation } from './panneau/elements';
 import { TEXTES } from './textes';
-import { estHorsUcm } from './vues/horsUcm';
 
 export function creerBarre(app: Application): Composant {
   const element = document.createElement('header');
@@ -103,7 +102,7 @@ export function creerBarre(app: Application): Composant {
       actualiser.hidden = composant;
       annuler.hidden = composant || !enCours;
       actualiser.disabled = enCours;
-      analyser.hidden = !composant || estHorsUcm(etat.architecture);
+      analyser.hidden = !composant;
       constats.hidden = !composant;
       const analyse = etat.analyse;
       const analyseEnCours = analyse !== null && calculEnCours(analyse);

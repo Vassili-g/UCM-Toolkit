@@ -1,6 +1,6 @@
 /**
  * Les états de l'analyse dans le panneau des constats : avant, pendant et après la lecture, et chaque raison pour laquelle le
- * panneau n'a pas de liste à montrer. Les données d'Alert viennent de `corrections.cjs`.
+ * panneau n'a pas de liste à montrer. Les données d'Alert viennent de `corrections.cjs`. `t-libre` et `t-libre-sans-token` montrent la structure libre.
  */
 const { alertEnJeu, analyseAlert, IDENTITE } = require('../composant/donnees.cjs');
 const { preferences, etroite, choisir, sansSelection, composant, apercu } = require('./aide.cjs');
@@ -35,6 +35,21 @@ const PROVISOIRE = { message: { type: 'analyse-provisoire', analyse: IDENTITE, c
 /** Le message du sceau de validation (P34) que le sandbox envoie après une analyse d'un fichier déclaré UCM. */
 const sceau = (etat, reste) => ({ message: { type: 'sceau', analyse: IDENTITE, etat, ...reste } });
 const analyseDuSceau = (constats, ...suite) => [...alertAnalyse, OUVRIR, lu('complete', constats, null, variants), ...suite];
+
+/**
+ * Un fichier hors UCM (structure libre) : le composant `Carte` lit ses tokens dans les collections `Couleurs` et `Mesures`. L'analyse ne garde
+ * que des constats de la structure libre : deux corrections C25, une correction C29 et une question C25 à deux candidats.
+ */
+const carteLibre = { ...alertCorrections, sujet: { ...alertCorrections.sujet, nom: 'Carte' } };
+const parId = (id) => constatsAlert.find((constat) => constat.id === id);
+const constatsEnStructureLibre = [
+  { ...parId('C16:8'), id: 'C25:icone', code: 'C25' },
+  { ...parId('C16:9'), id: 'C25:conteneur', code: 'C25' },
+  { ...parId('C30:18'), id: 'C29:padding', code: 'C29' },
+  { ...parId('C16:12'), id: 'C25:message', code: 'C25', question: { id: 'q:C25:message', candidats: [{ cle: 'cle-fond', nom: 'carte/fond' }, { cle: 'cle-texte', nom: 'carte/texte' }] } },
+].map(({ correction, ...constat }) => (correction ? { ...constat, correction: { ...correction, id: `cor:${constat.id}` } } : constat));
+const analyseLibre = (constats, reste) => [preferences(), etroite, choisir(carteLibre), composant(carteLibre), apercu(carteLibre), { message: { type: 'declaration', architecture: 'libre' } }, OUVRIR,
+  { message: { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats, lecture: null, variants, architecture: 'libre', ...reste } }];
 
 const ETATS = [
   {
@@ -135,7 +150,7 @@ const ETATS = [
   },
   {
     id: 'e-hors', titre: 'Composant hors UCM', quand: 'Le fichier n’est pas déclaré UCM ; le panneau est ouvert.',
-    regarder: 'Une alerte d’information et le bouton « Déclarer dans la Configuration » prennent la place du sommaire.',
+    regarder: 'Analyser est visible. Le panneau invite à analyser le composant.',
     existe: true, atteinte: [...alertLu, { message: { type: 'declaration', architecture: 'absente' } }, OUVRIR],
   },
   {
@@ -207,6 +222,16 @@ const ETATS = [
     id: 'sceau-fichier-libre', titre: 'Fichier libre, aucune ligne de sceau', quand: 'Le fichier n’est pas déclaré UCM : le sandbox n’envoie aucun message du sceau.',
     regarder: 'Le panneau montre l’analyse sans constat comme avant ; aucune ligne ne parle du sceau ni de l’export.',
     existe: true, atteinte: analyseDuSceau([]),
+  },
+  {
+    id: 't-libre', titre: 'Analyse en structure libre', quand: 'Un fichier sans déclaration UCM ; Carte lit ses tokens dans Couleurs et Mesures.',
+    regarder: 'La ligne « Tokens de Carte lus dans Couleurs, Mesures. » sous le résumé ; trois corrections et une question à deux candidats ; ni ligne de sceau, ni Ignorer, ni Ne plus proposer sous « ⋯ ».',
+    existe: true, atteinte: analyseLibre(constatsEnStructureLibre, { sansTokens: false, collectionsDesTokens: ['Couleurs', 'Mesures'] }),
+  },
+  {
+    id: 't-libre-sans-token', titre: 'Structure libre, aucun token', quand: 'Un fichier sans déclaration UCM ; Architect ne trouve aucun token de Carte.',
+    regarder: 'Le message « Aucun token de Carte trouvé » remplace les constats ; aucun bouton de Préparation.',
+    existe: true, atteinte: analyseLibre([], { sansTokens: true }),
   },
 ].map((etat) => ({ ...etat, disposition: 'etroite' }));
 

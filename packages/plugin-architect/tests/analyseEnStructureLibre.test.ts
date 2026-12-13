@@ -1,6 +1,6 @@
 /**
  * Hors structure UCM (déclaration absente ou libre), une analyse s'exécute mais ne garde que les constats de
- * `CONSTATS_DE_LA_STRUCTURE_LIBRE` : le message dit `architecture: 'libre'`, et aucun sceau ne part. En structure UCM, rien ne change.
+ * `CONSTATS_DE_LA_STRUCTURE_LIBRE` : le message dit `architecture: 'libre'` et les collections des tokens du composant. Aucun sceau ne part. En structure UCM, rien ne change.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any -- les messages du sandbox dépassent les types du plugin */
 import assert from 'node:assert/strict';
@@ -15,10 +15,16 @@ import { fichierDeTest } from './outils/sceauDeTest';
 
 const DECLARATIONS: ReadonlyArray<[string, string]> = [['sans déclaration', ''], ['déclarée libre', texteDeLArchitectureDuFichier(false)]];
 
-async function analyser(declaration: string) {
+async function analyser(declaration: string, avecTokensDuComposant = false) {
   const fichier = fichierDeTest({ declaration });
   const messages: any[] = [];
-  const resultat = await analyserDocument(baliseAction(), { declaration, sceau: fichier.rangement, messages });
+  const document = baliseAction();
+  if (avecTokensDuComposant) {
+    for (const variable of document.variables) {
+      if (variable.id === 'labo-depart' || variable.id === 'labo-arrivee' || variable.id === 'l|radius/sm') variable.name = `BaliseAction/${variable.name}`;
+    }
+  }
+  const resultat = await analyserDocument(document, { declaration, sceau: fichier.rangement, messages });
   return { messages, resultat, fichier };
 }
 
@@ -49,3 +55,11 @@ for (const [nom, declaration] of DECLARATIONS) {
     assert.deepEqual(fichier.journal, []);
   });
 }
+
+test('en structure libre, le message dit les collections qui portent les tokens du composant ; en structure UCM, il n’en dit aucune', async () => {
+  const libre = (await analyser(texteDeLArchitectureDuFichier(false), true)).messages.find(({ type }) => type === 'analyse');
+  assert.equal(libre.sansTokens, false, 'le document de test porte des tokens du composant');
+  assert.deepEqual(libre.collectionsDesTokens, ['layout', 'components'], 'ordre du catalogue, sans doublon');
+  const ucm = (await analyser(texteDeLArchitectureDuFichier(true), true)).messages.find(({ type }) => type === 'analyse');
+  assert.equal('collectionsDesTokens' in ucm, false);
+});
