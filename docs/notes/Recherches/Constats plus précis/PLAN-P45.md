@@ -11,7 +11,7 @@ Ce plan suit la piste P45 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 0. Maquette
 
-- [ ] 0.1 Maquette des quatre constats, avant et après (points 1 à 4). Agent : conversation principale. Chaque constat est figé depuis la galerie réelle de son plugin, puis modifié dans son DOM. Le tableau final pose les questions au mainteneur.
+- [x] 0.1 (b5503146) Maquette des quatre constats, avant et après (points 1 à 4). Agent : conversation principale. Chaque constat est figé depuis la galerie réelle de son plugin, puis modifié dans son DOM. Le tableau final pose les questions au mainteneur. Maquette : [MAQUETTE-CONSTATS-PRECIS.html](./Maquettes/MAQUETTE-CONSTATS-PRECIS.html).
 - [ ] 0.2 (mainteneur) Choix sur la maquette. Dépend de : 0.1.
 
 ## Étape 1. Palettes
