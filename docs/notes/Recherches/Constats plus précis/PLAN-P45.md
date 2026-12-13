@@ -31,7 +31,7 @@ Ce plan suit la piste P45 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 2. Carte du socle
 
-- [ ] 2.1 La carte de constat expose son état et ses actions (point 5). Agent : `implementeur-exigeant` (plusieurs lecteurs d'une même carte). Dépend de : commit de la session Architect.
+- [x] 2.1 (a03b6783) La carte de constat expose son état et ses actions (point 5). Agent : `implementeur-exigeant` (plusieurs lecteurs d'une même carte). Dépend de : commit de la session Architect.
   - Objectif : `creerCarteDeConstat` rend, avec l'élément, de quoi figer les réponses et lister les boutons d'action. `aFaire.ts` d'Architect et `ongletVerification.ts` de Palettes passent par là.
   - Tests : un test du socle refuse, hors de `packages/plugin-socle/src/ui/`, toute lecture de `.carte-constat-reponse` ou de `.carte-constat-actions` ; les tests existants des deux onglets passent sans changer leurs attentes.
 
