@@ -15,12 +15,15 @@
  * désignant la collection elle-même.
  */
 import {
+  EXTENSION_ALIAS_OPACITE_TOKENS,
   EXTENSION_AXE_TOKENS,
   EXTENSION_AXES_TOKENS,
   EXTENSION_MODES_TOKENS,
+  EXTENSION_STYLE_FIGMA,
   EXTENSION_SURCHARGES_TOKENS,
   MODE_DE_BASE,
   axeDesExtensions,
+  referencesDtcgDansValeur,
 } from "@ucm-kit/core/format";
 
 import { collecterReferences, sansEchantillon } from "./references-token.mjs";
@@ -342,11 +345,17 @@ export function conesDesAxes(document, axes) {
   const index = indexDe(document);
   const citants = new Map();
   for (const [chemin, feuille] of index) {
-    for (const valeur of valeursDe(feuille)) {
-      const cible = cheminDeReference(valeur);
-      if (cible === null || !index.has(cible)) continue;
-      if (!citants.has(cible)) citants.set(cible, new Set());
-      citants.get(cible).add(chemin);
+    for (const valeur of [
+      ...valeursDe(feuille),
+      extensionsDe(feuille)[EXTENSION_ALIAS_OPACITE_TOKENS],
+      extensionsDe(feuille)[EXTENSION_STYLE_FIGMA],
+    ]) {
+      for (const reference of referencesDtcgDansValeur(valeur)) {
+        const cible = cheminDeReference(reference);
+        if (!index.has(cible)) continue;
+        if (!citants.has(cible)) citants.set(cible, new Set());
+        citants.get(cible).add(chemin);
+      }
     }
   }
 
@@ -633,8 +642,10 @@ export function cyclesActifs(document, axes) {
     }
   };
   const vers = (source, valeur, contexte) => {
-    const cible = cheminDeReference(valeur);
-    if (cible !== null && index.has(cible)) ajouter(source, cible, contexte);
+    for (const reference of referencesDtcgDansValeur(valeur)) {
+      const cible = cheminDeReference(reference);
+      if (index.has(cible)) ajouter(source, cible, contexte);
+    }
   };
 
   for (const [chemin, feuille] of index) {

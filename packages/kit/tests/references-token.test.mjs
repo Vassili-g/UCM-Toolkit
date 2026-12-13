@@ -4,6 +4,10 @@ import test from "node:test";
 
 import { collecterReferences, sansEchantillon } from "../src/lecteurs/references-token.mjs";
 
+test("le relevé des contrats garde sa grammaire dans les valeurs imbriquées", () => {
+  assert.deepEqual([...collecterReferences({ valeur: ["{racine}", { couleur: "{theme.couleur}", texte: "Lire {autre.couleur}" }] })], ["{theme.couleur}"]);
+});
+
 test("un texte de maquette en forme de référence n'est pas une référence", () => {
   // Le cas qui a motivé l'exclusion : un DS d'assurance écrit « {montant.total} »
   // dans une maquette. Sans elle, le rapport enverrait le designer relier une

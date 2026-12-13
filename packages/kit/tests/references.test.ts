@@ -10,6 +10,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as referencesDuFormat from '../src/format/references';
 import {
   REFERENCE_DE_PREMIER_NIVEAU,
   cheminDeReference,
@@ -18,6 +19,42 @@ import {
   refPath,
   toRef,
 } from '../src/format/references';
+
+test('les références DTCG se relèvent dans les objets et tableaux, racine comprise', () => {
+  const valeur = { fontFamily: '{famille}', ombres: [{ color: '{theme.ombre}', valeurs: ['{famille}', null, 0] }], texte: 'Lire {theme.ombre}', invalide: '{a b}' };
+  assert.deepEqual([...referencesDuFormat.referencesDtcgDansValeur(valeur)], ['{famille}', '{theme.ombre}']);
+  assert.deepEqual([...referencesDuFormat.referencesDtcgDansValeur('{racine}')], ['{racine}']);
+});
+
+test('le résolveur DTCG suit les chaînes et diamants sans changer les littéraux ni les entrées', () => {
+  const valeur = Object.freeze({ premier: '{gauche}', second: Object.freeze(['{droite}', false, null, 'Lire {racine}']), dimension: Object.freeze({ value: 18, unit: 'px' }) });
+  const lectures: string[] = [];
+  const valeurs = new Map<string, unknown>([['gauche', '{racine}'], ['droite', '{racine}'], ['racine', Object.freeze(['Inter', 'sans-serif'])]]);
+  const resultat = referencesDuFormat.resoudreReferencesDtcg(valeur, (chemin) => { lectures.push(chemin); return valeurs.get(chemin); });
+  assert.deepEqual(resultat, { resolue: true, valeur: { premier: ['Inter', 'sans-serif'], second: [['Inter', 'sans-serif'], false, null, 'Lire {racine}'], dimension: { value: 18, unit: 'px' } } });
+  assert.deepEqual(lectures, ['gauche', 'racine', 'droite']);
+  assert.equal(valeur.premier, '{gauche}');
+  assert.deepEqual(valeur.second, ['{droite}', false, null, 'Lire {racine}']);
+});
+
+test('le résolveur DTCG refuse les absences et cycles sans rendre de valeur partielle', () => {
+  const valeurs = new Map<string, unknown>([['a', { suivant: '{b}' }], ['b', ['{a}']], ['valide', 4]]);
+  const resultat = referencesDuFormat.resoudreReferencesDtcg({ valide: '{valide}', erreurs: ['{z.absent}', '{a}', '{z.absent}', '{a.absent}'] }, (chemin) => valeurs.get(chemin));
+  assert.deepEqual(resultat, { resolue: false, absentes: ['{a.absent}', '{z.absent}'], cycles: [['a', 'b', 'a']] });
+  assert.equal('valeur' in resultat, false);
+  assert.deepEqual(referencesDuFormat.resoudreReferencesDtcg('{absent}', () => undefined), { resolue: false, absentes: ['{absent}'], cycles: [] });
+  assert.deepEqual(referencesDuFormat.resoudreReferencesDtcg('{a}', () => '{a}'), { resolue: false, absentes: [], cycles: [['a', 'a']] });
+  assert.deepEqual(referencesDuFormat.resoudreReferencesDtcg(['{z}', '{a}', '{z}'], (chemin) => `{${chemin}}`), { resolue: false, absentes: [], cycles: [['a', 'a'], ['z', 'z']] });
+});
+
+test('le résolveur DTCG suit vingt mille alias sans épuiser la pile et garde les clés du JSON', () => {
+  const resultat = referencesDuFormat.resoudreReferencesDtcg('{t0}', (chemin) => {
+    const rang = Number(chemin.slice(1));
+    return rang === 20_000 ? JSON.parse('{"__proto__":{"value":4},"constructor":false}') : `{t${rang + 1}}`;
+  });
+  assert.deepEqual(resultat, { resolue: true, valeur: JSON.parse('{"__proto__":{"value":4},"constructor":false}') });
+  assert.equal(Object.prototype.hasOwnProperty.call(Object.prototype, 'value'), false);
+});
 
 test('une référence se reconnaît à la chaîne entière, jamais dans une phrase', () => {
   assert.equal(isTokenReference('{components.button.sizes.medium.gap}'), true);

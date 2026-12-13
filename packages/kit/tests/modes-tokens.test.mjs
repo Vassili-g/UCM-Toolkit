@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import * as referencesDuFormat from "@ucm-kit/core/format";
 
 import { axeDesExtensions } from "@ucm-kit/core/format";
 import {
@@ -38,6 +39,90 @@ function documentAvec(axes, groupes) {
 
 const THEME = { modes: ["light", "dark"], default: "light" };
 const MARQUE = { modes: ["m1", "m2"], default: "m2" };
+
+test("un composé imbriqué réunit deux axes et se résout dans leurs quatre contextes", () => {
+  const document = documentAvec({ theme: THEME, marque: MARQUE }, {
+    theme: { couleur: feuille("theme", { light: "blanc", dark: "noir" }) },
+    marque: { famille: feuille("marque", { m1: "Inter", m2: "Serif" }) },
+    relais: { couleur: alias("{theme.couleur}") },
+    styles: { titre: { $type: "typography", $value: { fontFamily: "{marque.famille}", ombres: [{ color: "{relais.couleur}" }] } } },
+  });
+  const cones = conesDesAxes(document, axesDeTokens(document).axes);
+  assert.deepEqual([...cones.get("styles.titre")], ["theme", "marque"]);
+  const valeurs = [];
+  for (const theme of THEME.modes) for (const marque of MARQUE.modes) {
+    const contexte = { theme, marque };
+    const brute = valeurDansLeContexte(document, "styles.titre", contexte);
+    assert.equal(brute.fontFamily, "{marque.famille}");
+    const resultat = referencesDuFormat.resoudreReferencesDtcg(brute, (chemin) => valeurDansLeContexte(document, chemin, contexte));
+    assert.equal(resultat.resolue, true);
+    valeurs.push(resultat.valeur);
+  }
+  assert.deepEqual(valeurs, [
+    { fontFamily: "Inter", ombres: [{ color: "blanc" }] }, { fontFamily: "Serif", ombres: [{ color: "blanc" }] },
+    { fontFamily: "Inter", ombres: [{ color: "noir" }] }, { fontFamily: "Serif", ombres: [{ color: "noir" }] },
+  ]);
+});
+
+test("un composé hérite aussi de l'axe de l'opacité liée de sa couleur", () => {
+  const couleur = { colorSpace: "srgb", components: [1, 1, 1], alpha: 0.4 };
+  const document = documentAvec({ theme: THEME, marque: MARQUE }, {
+    marque: { opacite: feuille("marque", { m1: 0.4, m2: 0.8 }) },
+    theme: { couleur: feuille("theme", { light: "blanc", dark: "noir" }) },
+    couleur: { composee: { ...feuille("theme", { light: couleur, dark: couleur }), $type: "color" } },
+    styles: { ombre: { $type: "shadow", $value: [{ color: "{couleur.composee}" }] } },
+  });
+  document.couleur.composee.$extensions["com.ucm.aliasOpacity"] = {
+    light: { reference: "{theme.couleur}", opacityReference: "{marque.opacite}", opacity: 0.4 },
+    dark: { reference: "{theme.couleur}", opacityReference: "{marque.opacite}", opacity: 0.4 },
+  };
+  const cones = conesDesAxes(document, axesDeTokens(document).axes);
+  assert.deepEqual([...cones.get("couleur.composee")], ["theme", "marque"]);
+  assert.deepEqual([...cones.get("styles.ombre")], ["theme", "marque"]);
+});
+
+test("les cônes suivent les références imbriquées propres aux modes et aux surcharges", () => {
+  const etendu = { ...THEME, extensions: { autre: { parent: "base" } } };
+  const document = documentAvec({ theme: etendu, marque: MARQUE, densite: { modes: ["large", "serre"], default: "large" } }, {
+    marque: { valeur: feuille("marque", { m1: 1, m2: 2 }) },
+    densite: { valeur: feuille("densite", { large: 8, serre: 4 }) },
+    theme: { valeur: feuille("theme", { light: { couleur: "blanc" }, dark: { profondeur: ["{marque.valeur}"] } }, { autre: { light: [{ taille: "{densite.valeur}" }] } }) },
+    styles: { ombre: { $type: "shadow", $value: [{ color: "{theme.valeur}" }] } },
+  });
+  const cones = conesDesAxes(document, axesDeTokens(document).axes);
+  const attendus = ["theme", axeDesExtensions("theme"), "marque", "densite"];
+  assert.deepEqual([...cones.get("theme.valeur")], attendus);
+  assert.deepEqual([...cones.get("styles.ombre")], attendus);
+  for (const [contexte, couleur] of [
+    [{ theme: "light" }, { couleur: "blanc" }],
+    [{ theme: "dark", marque: "m1" }, { profondeur: [1] }],
+    [{ theme: "light", densite: "serre", [axeDesExtensions("theme")]: "autre" }, [{ taille: 4 }]],
+  ]) {
+    const resultat = referencesDuFormat.resoudreReferencesDtcg(valeurDansLeContexte(document, "styles.ombre", contexte), (chemin) => valeurDansLeContexte(document, chemin, contexte));
+    assert.deepEqual(resultat, { resolue: true, valeur: [{ color: couleur }] });
+  }
+});
+
+test("un cycle imbriqué actif garde les chemins des cycles simples, racine comprise", () => {
+  const document = documentAvec(undefined, { racine: { $type: "shadow", $value: [{ suivant: "{autre}" }] }, autre: { $type: "shadow", $value: { suivant: "{racine}" } } });
+  assert.deepEqual(cyclesActifs(document, []), { cycles: [["racine", "autre", "racine"]], interrompue: false });
+});
+
+test("les cycles imbriqués respectent les modes incompatibles et les surcharges", () => {
+  const etendu = { ...THEME, extensions: { autre: { parent: "base" } } };
+  const document = documentAvec({ theme: etendu }, {
+    theme: {
+      x: feuille("theme", { light: { suivant: "{theme.y}" }, dark: 1 }),
+      y: feuille("theme", { light: 2, dark: ["{theme.x}"] }, { autre: { light: { suivant: "{theme.x}" } } }),
+    },
+  });
+  const resultat = cyclesActifs(document, axesDeTokens(document).axes);
+  assert.equal(resultat.interrompue, false);
+  assert.equal(resultat.cycles.length, 1);
+  assert.deepEqual(resultat.cycles[0], ["theme.x", "theme.y", "theme.y@autre", "theme.x"]);
+  delete document.theme.y.$extensions["com.ucm.extensions"];
+  assert.deepEqual(cyclesActifs(document, axesDeTokens(document).axes), { cycles: [], interrompue: false });
+});
 
 test("un fichier dont aucune feuille ne porte de modes est sans-modes", () => {
   const sansModes = documentAvec(undefined, { espace: { petit: { $type: "number", $value: 4 } } });
@@ -219,6 +304,19 @@ test("conesDesAxes suit les alias de tous les modes, en losange et sur trois axe
   assert.deepEqual(lire("theme.bas"), ["marque", "theme"]);
   assert.deepEqual(lire("composant.fond"), ["marque", "theme", "densite"]);
   assert.equal(cones.has("isole.valeur"), false);
+});
+
+test("conesDesAxes suit les références des réglages de style Figma", () => {
+  const document = documentAvec({ layout: { modes: ["compact", "large"], default: "compact" } }, {
+    layout: { paragraphe: feuille("layout", { compact: 12, large: 20 }) },
+    styles: { corps: {
+      $type: "typography",
+      $value: { fontFamily: "Inter" },
+      $extensions: { [referencesDuFormat.EXTENSION_STYLE_FIGMA]: { paragraphSpacing: "{layout.paragraphe}" } },
+    } },
+  });
+  const { axes } = axesDeTokens(document);
+  assert.deepEqual([...(conesDesAxes(document, axes).get("styles.corps") ?? [])], ["layout"]);
 });
 
 test("un nom __proto__ reste une donnée, d'axe comme de feuille", () => {

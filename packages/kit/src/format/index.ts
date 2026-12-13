@@ -107,10 +107,13 @@ export {
   TOKEN_REFERENCE,
   cheminDeReference,
   isTokenReference,
+  referencesDtcgDansValeur,
+  resoudreReferencesDtcg,
   referencesDansUnTexte,
   refPath,
   toRef,
 } from './references.js';
+export type { ResolutionDeReferencesDtcg } from './references.js';
 export { comparerIdentiteDeContrat, identiteDeContrat } from './identite.js';
 export type { ArbitreIdentite, IdentiteDeContrat, VerdictIdentite } from './identite.js';
 export {

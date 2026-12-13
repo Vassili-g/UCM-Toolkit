@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as referencesDuFormat from "@ucm-kit/core/format";
 
 import {
   indexerTokensDtcg,
@@ -8,6 +9,18 @@ import {
   cheminDeReference,
   referencesAbsentes,
 } from "../src/lecteurs/tokens-dtcg.mjs";
+
+test("une référence absente dans un composé garde le diagnostic d'une feuille simple", () => {
+  const index = indexerTokensDtcg({ present: { $type: "number", $value: 4 } });
+  const valeur = { fontSize: "{present}", ombres: [{ color: "{z.absent}", suite: ["{a.absent}", "{z.absent}"] }] };
+  const absentes = referencesAbsentes(referencesDuFormat.referencesDtcgDansValeur(valeur), index);
+  assert.deepEqual(absentes, referencesAbsentes(new Set(["{z.absent}", "{a.absent}"]), index));
+  assert.deepEqual(referencesDuFormat.resoudreReferencesDtcg(valeur, (chemin) => index.get(chemin)?.$value), { resolue: false, absentes, cycles: [] });
+  index.set('relais', { $type: 'shadow', $value: [{ color: '{z.absent}' }] });
+  assert.deepEqual(referencesDuFormat.resoudreReferencesDtcg('{relais}', (chemin) => index.get(chemin)?.$value), {
+    resolue: false, absentes: referencesAbsentes(referencesDuFormat.referencesDtcgDansValeur(index.get('relais').$value), index), cycles: [],
+  });
+});
 
 const tokens = {
   primitives: {
