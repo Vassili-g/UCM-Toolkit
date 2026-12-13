@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quatre constats plus précis</title>
+  <link rel="stylesheet" href="maquette-constats-precis.css">
+  <script src="galerie/p45-architect.js" defer></script>
+  <script src="galerie/p45-palettes.js" defer></script>
+  <script src="galerie/p45-mentions.js" defer></script>
+  <script src="maquette-constats-precis.js" defer></script>
+</head>
+<body>
+  <h1>Quatre constats plus précis</h1>
+  <p>Chaque carte « avant » est figée depuis la galerie sombre de son plugin. La carte « après » est la même carte, modifiée dans son DOM. Les mentions viennent des fonctions du kit et du socle. Les textes « après » sont provisoires : Codex les rédige au lot.</p>
+  <main>
+    <section>
+      <h2>1. Architect, variables liées à une couche</h2>
+      <p>Aujourd’hui, la phrase compte les modes sans les nommer. Après, un encart nomme les modes, et la phrase ne les compte plus.</p>
+      <div class="paire">
+        <figure><figcaption>Avant (<code>t-couches-groupees</code>)</figcaption><iframe id="couches-avant" title="Carte des couches, avant"></iframe></figure>
+        <figure><figcaption>Après</figcaption><iframe id="couches-apres" title="Carte des couches, après"></iframe></figure>
+      </div>
+    </section>
+    <section>
+      <h2>2. Architect, le geste nomme la variable et le mode</h2>
+      <p>Aujourd’hui, le geste dit « cette couleur » ou « cette variable ». Après, il cite la variable en mention, et le mode quand la ligne Où ne le cite pas déjà. L’exemple est une question à régler dans Figma. Le geste « modifiez la liaison de cette variable » change de la même façon ; aucun état de la galerie ne le montre.</p>
+      <div class="paire">
+        <figure><figcaption>Avant (<code>t-sens-partage</code>)</figcaption><iframe id="question-avant" title="Question, avant"></iframe></figure>
+        <figure><figcaption>Après</figcaption><iframe id="question-apres" title="Question, après"></iframe></figure>
+      </div>
+    </section>
+    <section>
+      <h2>3. Palettes, palette non copiée</h2>
+      <p>Aujourd’hui, la carte ne nomme ni la palette copiée ni celle qui porte les couleurs d’origine. Après, la ligne Où cite la palette copiée, et la phrase et le geste citent la palette d’origine.</p>
+      <div class="paire">
+        <figure><figcaption>Avant (<code>copie-sans-couleur</code>, état neuf de la galerie)</figcaption><iframe id="copie-avant" title="Palette non copiée, avant"></iframe></figure>
+        <figure><figcaption>Après</figcaption><iframe id="copie-apres" title="Palette non copiée, après"></iframe></figure>
+      </div>
+    </section>
+    <section>
+      <h2>4. Palettes, tokens non écrits</h2>
+      <p>Aujourd’hui, le nom de la collection est fondu dans la phrase, entre guillemets. Après, la ligne Où cite la palette et la collection, et la phrase ne répète plus le nom.</p>
+      <div class="paire">
+        <figure><figcaption>Avant (<code>couche-interdite</code>, état neuf de la galerie)</figcaption><iframe id="couche-avant" title="Tokens non écrits, avant"></iframe></figure>
+        <figure><figcaption>Après</figcaption><iframe id="couche-apres" title="Tokens non écrits, après"></iframe></figure>
+      </div>
+    </section>
+  </main>
+  <section aria-labelledby="questions">
+    <h2 id="questions">Questions</h2>
+    <table>
+      <thead><tr><th>Question</th><th>Options</th><th>Recommandation</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Q1. Où nommer les modes de la carte des couches ?</td>
+          <td>A. Un encart sous la phrase, comme la maquette. B. Dans la phrase, à la place du nombre (« sur Light et Dark »). C. Sur chaque ligne de variable de l’encart déplié.</td>
+          <td>A. La phrase reste courte, et l’encart garde la même place que les autres détails de carte. Avec trois modes ou plus, la phrase B devient longue.</td>
+        </tr>
+        <tr>
+          <td>Q2. Avec un seul mode, la carte nomme-t-elle ce mode ?</td>
+          <td>A. Oui, l’encart dit « Dans le mode Light ». B. Non, aucun encart.</td>
+          <td>A. Le designer sait où regarder dans la fenêtre Variables, même avec un seul mode.</td>
+        </tr>
+        <tr>
+          <td>Q3. Le geste cite-t-il le mode quand la variable n’a qu’un mode ?</td>
+          <td>A. Non, seulement la variable. B. Oui, toujours.</td>
+          <td>A. C’est la règle de <code>mentionDeMode</code> du kit : un mode seul ne change pas le résultat et ne se cite pas.</td>
+        </tr>
+        <tr>
+          <td>Q4. Une palette liée à deux palettes d’origine : que dit la carte ?</td>
+          <td>A. Elle cite les deux palettes dans la phrase et dans le geste. B. Elle cite la première et compte les autres (« et 1 autre »). C. Elle ne cite aucune palette et garde la phrase d’aujourd’hui.</td>
+          <td>A jusqu’à trois palettes, B au-delà. Le cas est rare, et le designer doit copier chaque palette d’origine.</td>
+        </tr>
+        <tr>
+          <td>Q5. Dans « Tokens non écrits », primitives passe-t-elle aussi en mention ?</td>
+          <td>A. Oui, dans la phrase, comme la maquette. B. Non, primitives reste du texte.</td>
+          <td>A. Toute collection citée prend la même forme dans un constat.</td>
+        </tr>
+        <tr>
+          <td>Q6. Quand la ligne Où cite déjà le mode, le geste le répète-t-il ?</td>
+          <td>A. Non, le geste nomme seulement la variable, comme la maquette. B. Oui, le geste nomme toujours la variable et le mode.</td>
+          <td>A. Le mode se lit une fois, en tête de carte ; le geste reste court.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>
