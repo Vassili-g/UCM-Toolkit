@@ -6,7 +6,7 @@
  * aussi par ce module : « Proposer les liaisons » prend la place d'Ignorer et l'encart liste les layers du modèle avec leur token. Le
  * panneau choisit les cartes à montrer ; ce module les dessine. La structure libre retire Ignorer des cartes à faire.
  */
-import { creerCarteDeConstat, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { creerCarteDeConstat, poserAvantLesActions, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import type { CarteDeConstat } from '@ucm-kit/core/referentiel';
 
 import type { Constat } from '../../messages/commun';
@@ -25,9 +25,7 @@ export function afficherLaJustification(element: HTMLElement, justification?: st
   const texte = document.createElement('p');
   texte.className = 'carte-constat-justification';
   texte.textContent = justification;
-  const actions = element.querySelector('.carte-constat-actions');
-  if (actions) actions.before(texte);
-  else element.append(texte);
+  poserAvantLesActions(element, texte);
 }
 
 /** L'action d'une carte de composant qui ignore ; la carte de structure en a deux autres, rangées sous « ⋯ ». */
@@ -92,9 +90,7 @@ export function creerCarteAvecJustification(
     actualiser();
   });
   champ.append(titre, saisie, aide, refus);
-  const actions = element.querySelector('.carte-constat-actions');
-  if (actions) actions.before(champ);
-  else element.append(champ);
+  poserAvantLesActions(element, champ);
   actualiser();
   return element;
 }

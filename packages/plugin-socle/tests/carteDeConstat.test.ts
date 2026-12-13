@@ -25,7 +25,7 @@ import {
   type JeuDeMention,
   type Mention,
 } from '@ucm-kit/core/referentiel';
-import { creerCarteDeConstat, type GestesDeCarte, type TextesDeCarte } from '../src/ui/CarteDeConstat';
+import { boutonsDAction, creerCarteDeConstat, figerLesReponses, poserAvantLesActions, type GestesDeCarte, type TextesDeCarte } from '../src/ui/CarteDeConstat';
 import { feuilleDuLangage } from '../lois/styles';
 import { comme, poserLeDom, textes, type ElementDeTest } from './aides/domDeTest';
 
@@ -546,17 +546,19 @@ test('une liste montre son titre puis une ligne par élément ; une rampe montre
 
 // 7. Les actions.
 
+const ACTIONS_VARIEES: CarteDeConstat['actions'] = [
+  { id: 'sans-suite', libelle: 'Ne plus proposer', rare: true },
+  { id: 'plus-tard', libelle: 'Plus tard' },
+  { id: 'lier', libelle: 'Lier', principale: true },
+  { id: 'ignorer', libelle: 'Ignorer', rare: true },
+  { id: 'selectionner', libelle: 'Sélectionner' },
+];
+
 test('le bouton bordé vient d’abord, puis les boutons texte, puis « ⋯ » qui range les actions rares', () => {
   const actions: string[] = [];
   const racine = creer({
     ...REPONSES,
-    actions: [
-      { id: 'sans-suite', libelle: 'Ne plus proposer', rare: true },
-      { id: 'plus-tard', libelle: 'Plus tard' },
-      { id: 'lier', libelle: 'Lier', principale: true },
-      { id: 'ignorer', libelle: 'Ignorer', rare: true },
-      { id: 'selectionner', libelle: 'Sélectionner' },
-    ],
+    actions: ACTIONS_VARIEES,
   }, { action: (id) => actions.push(id) });
   const rangee = racine.querySelector('.carte-constat-actions')!;
   assert.deepEqual(rangee.children.map((c) => c.textContent), ['Lier', 'Plus tard', 'Sélectionner', '⋯Ne plus proposerIgnorer']);
@@ -617,4 +619,53 @@ test('un morceau discret se pose dans un span gris, un texte simple reste un nœ
   assert.deepEqual(discrets.map((noeud) => noeud.textContent), ['aucun scope']);
   assert.equal(comme(rendue.querySelector('.carte-constat-phrase')).textContent, 'Après : aucun scope');
   assert.match(feuilleDuLangage(), /\.carte-constat-discret \{[^}]*color: var\(--texte-second\)/);
+});
+
+// 8. Les lectures que les plugins font d'une carte dessinée.
+
+test('figerLesReponses désactive chaque réponse de l’encart de choix, puis les réactive', () => {
+  const racine = creer(REPONSES);
+  const radios = racine.querySelectorAll('.carte-constat-reponse input');
+  assert.equal(radios.length, 2);
+  figerLesReponses(racine as unknown as HTMLElement, true);
+  assert.deepEqual(radios.map((r) => r.disabled), [true, true]);
+  figerLesReponses(racine as unknown as HTMLElement, false);
+  assert.deepEqual(radios.map((r) => r.disabled), [false, false]);
+});
+
+test('figerLesReponses ne touche ni les boutons ni les cases d’une carte sans réponse', () => {
+  const racine = creer({ ...COMPLETE, actions: [{ id: 'a', libelle: 'A', principale: true }] });
+  const etats = (): boolean[] => [...racine.querySelectorAll('button'), ...racine.querySelectorAll('input')].map((e) => e.disabled);
+  const avant = etats();
+  assert.ok(avant.length > 0);
+  figerLesReponses(racine as unknown as HTMLElement, true);
+  assert.deepEqual(etats(), avant);
+});
+
+test('boutonsDAction rend les boutons visibles de la rangée dans l’ordre, sans « ⋯ » ni les actions rangées dessous', () => {
+  const racine = creer({
+    ...REPONSES,
+    actions: ACTIONS_VARIEES,
+  });
+  assert.deepEqual(boutonsDAction(racine as unknown as HTMLElement).map((b) => b.textContent), ['Lier', 'Plus tard', 'Sélectionner']);
+});
+
+test('boutonsDAction rend une liste vide pour une carte sans action, et parcourt toutes les cartes d’un conteneur', () => {
+  assert.deepEqual(boutonsDAction(creer({ ...COMPLETE, actions: undefined }) as unknown as HTMLElement), []);
+  const conteneur = comme(document.createElement('div'));
+  conteneur.append(creer({ ...REPONSES }), creer({ ...REPONSES, id: 'autre', actions: [{ id: 'a', libelle: 'A' }, { id: 'b', libelle: 'B', rare: true }] }));
+  assert.deepEqual(boutonsDAction(conteneur as unknown as HTMLElement).map((b) => b.textContent), ['Lier', 'A']);
+});
+
+test('poserAvantLesActions place le nœud juste avant la rangée d’actions, ou en fin de carte sans rangée', () => {
+  const avec = creer(REPONSES);
+  const note = document.createElement('p');
+  poserAvantLesActions(avec as unknown as HTMLElement, note);
+  const enfants = avec.children;
+  assert.equal(enfants[enfants.length - 2], note);
+  assert.ok(enfants[enfants.length - 1]!.classes.has('carte-constat-actions'));
+  const sans = creer({ ...REPONSES, actions: undefined });
+  const autre = document.createElement('p');
+  poserAvantLesActions(sans as unknown as HTMLElement, autre);
+  assert.equal(sans.children[sans.children.length - 1], autre);
 });

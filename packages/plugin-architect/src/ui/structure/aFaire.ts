@@ -15,7 +15,7 @@
  * Un conteneur de plus de `SEUIL_DE_LISTE` cartes les range dans une liste virtuelle (`virtualisation.ts`) : seules les cartes à l'écran
  * existent dans le DOM. Une carte créée est gardée jusqu'à la lecture suivante.
  */
-import { creerCarteDeConstat, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { creerCarteDeConstat, figerLesReponses, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import { creerCarteAvecJustification, afficherLaJustification } from '../ignores';
 import type { JustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { TEXTES } from '../textes';
@@ -111,7 +111,7 @@ export function monterAFaire(
     element.dataset.constat = constat.id;
     if (question) element.classList.add('constat-question');
     // Une question dont le designer donne la réponse dans Figma garde ses réponses en aperçu : on ne les choisit pas d'ici.
-    if (figees || !sEcrit(constat)) element.querySelectorAll('.carte-constat-reponse input').forEach((radio) => { (radio as HTMLInputElement).disabled = true; });
+    if (figees || !sEcrit(constat)) figerLesReponses(element, true);
     return element;
   }
 
