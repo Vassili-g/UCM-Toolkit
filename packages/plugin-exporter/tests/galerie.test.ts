@@ -309,7 +309,7 @@ test('les états de la durée et du format ouvrent la configuration après avoir
     assert.ok(etat, `${id} n'existe pas`);
     const etapes = etat.atteinte ?? [];
     const jeu = etapes.findIndex((etape) => etape.message?.type === message);
-    const ouverture = etapes.findIndex((etape) => etape.clic === '.icon-button');
+    const ouverture = etapes.findIndex((etape) => etape.clic === '.icon-button:last-child');
     assert.ok(jeu >= 0 && ouverture > jeu, `${id} ouvre la configuration avant de jouer ${message}`);
   }
   for (const etat of ETATS) {

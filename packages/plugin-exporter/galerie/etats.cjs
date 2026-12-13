@@ -70,6 +70,12 @@ const POINT_BLOQUANT_EXPORT = {
   action: 'Dans Figma, renommez l’une des deux variables, puis actualisez dans le plugin.',
 };
 
+/** Un point bloquant que le moteur nomme dans sa collection : la carte de « primitives » le porte, le pied le désigne. */
+const POINT_BLOQUANT_DE_COLLECTION = {
+  ...POINT_BLOQUANT_EXPORT,
+  elements: ['primitives / color/red', 'primitives / color/red'],
+};
+
 /** Le format que porte le fichier produit, annoncé par le sandbox et non recopié. */
 const FORMAT_TOKENS = {
   message: {
@@ -334,9 +340,9 @@ const carteTestee = (cle, cause, precision = {}, layout = null) => ({
   },
 });
 
-/** La gestion des dépôts, ouverte dans le tiroir de la destination (P49, 4.8 ; les états neufs sont ceux du lot 4.12). */
-const OUVRIR_DEPOTS = [{ clic: '.selecteur-de-destination' }, { clic: '.actions-du-tiroir .action-du-tiroir:nth-of-type(2)' }];
+/** Le bouton « Ajouter un dépôt » de la vue Gérer les dépôts, et le formulaire d'ajout, seul dans le corps du tiroir. */
 const AJOUTER = '.tiroir-de-destination .corps-du-tiroir > .page-stack > .btn';
+const FORMULAIRE = '.tiroir-de-destination .carte-depot';
 const carte = (rang) => `.tiroir-de-destination .carte-depot:nth-of-type(${rang})`;
 
 /** Les réglages publics rechargés par `refreshConfiguration`, un seul dépôt actif ou aucun. */
@@ -395,6 +401,29 @@ const PIED_ANALYSE = [
   { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
 ];
 const PIED_A_PUBLIER = verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0 });
+
+/**
+ * Le tiroir de destination s'ouvre depuis le pied, qui n'existe qu'une fois un composant analysé : ces gestes précèdent le clic sur
+ * la destination. `repli` met le pied en téléchargement, `destination` pose celle que l'export local a choisie.
+ */
+const PIED_VISIBLE = (repli = null, destination = null) => {
+  const vers = destination ? { destination } : {};
+  return [
+    SELECTION_PRETE,
+    { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse, ...vers } },
+    repli
+      ? { message: { ...verdict({ code: 'sans-depot', genre: 'component', avertissements: 0, repli }).message, ...vers } }
+      : PIED_A_PUBLIER,
+  ];
+};
+const CLIC_DESTINATION = { clic: '.selecteur-de-destination' };
+/** L'engrenage est le dernier bouton de la barre : « Actualiser » le précède dès qu'il y a quelque chose à relire. */
+const CLIC_REGLAGES = '.icon-button:last-child';
+const CLIC_ACTION_DU_TIROIR = (rang) => ({ clic: `.actions-du-tiroir .action-du-tiroir:nth-of-type(${rang})` });
+/** Le tiroir sur la liste des destinations, ou sur le formulaire d'ajout quand aucun dépôt n'est enregistré. */
+const OUVRIR_TIROIR = [...PIED_VISIBLE(), CLIC_DESTINATION];
+/** Le chemin du designer vers la gestion des dépôts : le pied, la destination, puis « Gérer les dépôts ». */
+const OUVRIR_DEPOTS = [...OUVRIR_TIROIR, CLIC_ACTION_DU_TIROIR(2)];
 
 const ETATS = [
   {
@@ -632,7 +661,7 @@ const ETATS = [
           },
         },
       },
-      { clic: '.icon-button' },
+      { clic: CLIC_REGLAGES },
       { clic: '.infos-mesure > summary' },
     ],
   },
@@ -1025,7 +1054,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      { clic: '.icon-button' },
+      { clic: CLIC_REGLAGES },
     ],
   },
   {
@@ -1040,7 +1069,7 @@ const ETATS = [
       SELECTION_VIDE,
       CONTENU_CONSTRUIT,
       FORMAT_TOKENS,
-      { clic: '.icon-button' },
+      { clic: CLIC_REGLAGES },
     ],
   },
   {
@@ -1070,26 +1099,26 @@ const ETATS = [
   {
     id: 'depots-aucun',
     forge: 'aucune',
-    titre: 'Onglet Dépôts, aucun dépôt enregistré',
-    quand: "Premier lancement : l'engrenage mène à l'onglet Dépôts, vide.",
-    regarder: "Le bouton « Ajouter un dépôt », puis la phrase « Ajoutez un dépôt pour publier vos exports. » : rien d'autre ne demande un geste.",
+    titre: 'Aucun dépôt enregistré, le tiroir ouvert sur le formulaire',
+    quand: "Premier lancement : le designer clique la destination du pied, qui dit « Sur ce poste ». Sans dépôt, le tiroir s'ouvre sur le formulaire d'ajout.",
+    regarder: "Le tiroir porte le titre du formulaire et la carte d'un dépôt à ajouter, déjà dépliée : aucune liste vide ne s'affiche avant elle.",
     existe: true,
-    atteinte: [...ouverture('non-configure'), ...OUVRIR_DEPOTS],
+    atteinte: [...ouverture('non-configure'), ...PIED_VISIBLE('aucun-depot'), CLIC_DESTINATION],
   },
   {
     id: 'depots-illisibles',
     forge: 'aucune',
-    titre: 'Onglet Dépôts, liste illisible',
+    titre: 'Gestion des dépôts, liste illisible',
     quand: "La liste des dépôts rangée sur ce poste n'a plus la forme que le plugin écrit. Aucun `settings` ne part : l'interface n'a ni liste, ni dépôt actif, ni destination.",
     regarder:
-      "Le constat, le geste, et « Réinitialiser la liste » : rien d'autre ne s'affiche dans l'onglet, puisque toute autre écriture commencerait par la lecture qui lève. La pastille de l'écran de travail dit « Réglages illisibles » et mène ici.",
+      "Le constat, le geste, et « Réinitialiser la liste » : rien d'autre ne s'affiche dans le tiroir, qui s'ouvre sur la gestion, puisque toute autre écriture commencerait par la lecture qui lève. La pastille de l'écran de travail dit « Réglages illisibles » et mène ici.",
     existe: true,
     atteinte: [
       { message: { type: 'schema-version', version: VERSION_CONTRAT } },
       SELECTION_PRETE,
       { message: { type: 'connection', ...etatDeConnexion('depots-illisibles') } },
       { message: { type: 'depots-illisibles', texte: DEPOTS_ILLISIBLES, geste: GESTE_DEPOTS_ILLISIBLES } },
-      ...OUVRIR_DEPOTS,
+      ...OUVRIR_TIROIR,
     ],
   },
   {
@@ -1099,7 +1128,7 @@ const ETATS = [
     titre: 'Trois dépôts sur deux forges, repliés',
     quand: "Le mainteneur publie vers un repository GitHub et deux autres dépôts, dont un projet GitLab. Le dépôt GitHub est actif et connecté.",
     regarder:
-      "Le compte des objets : titre, « Retour », deux onglets, description, « Ajouter un dépôt », puis le nom et l'état de chaque carte, soit 12. Seul le dépôt actif dit « Connecté » ; les deux autres proposent « Se connecter ».",
+      "Le tiroir « Gérer les dépôts » : une carte par dépôt, puis « Ajouter un dépôt ». Seul le dépôt actif dit « Connecté » ; les deux autres proposent « Se connecter ».",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
@@ -1117,11 +1146,11 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('non-configure'),
-      ...OUVRIR_DEPOTS,
-      { clic: AJOUTER },
-      { saisie: { dans: `${carte(1)} input[name="repoUrl"]`, valeur: 'https://gitlab.example.com/mon-org/ds' } },
-      { saisie: { dans: `${carte(1)} input[name="baseBranch"]`, valeur: '' } },
-      { clic: `${carte(1)} .carte-depot-actions .btn-primary` },
+      ...PIED_VISIBLE('aucun-depot'),
+      CLIC_DESTINATION,
+      { saisie: { dans: `${FORMULAIRE} input[name="repoUrl"]`, valeur: 'https://gitlab.example.com/mon-org/ds' } },
+      { saisie: { dans: `${FORMULAIRE} input[name="baseBranch"]`, valeur: '' } },
+      { clic: `${FORMULAIRE} .carte-depot-actions .btn-primary` },
     ],
   },
   {
@@ -1133,11 +1162,11 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       carteTestee('github', 'connecte', {}, LAYOUT_GITHUB),
-      ...OUVRIR_DEPOTS,
-      { clic: AJOUTER },
-      { saisie: { dans: `${carte(2)} input[name="repoUrl"]`, valeur: 'https://github.com/Mon-Org/Design-System-v3' } },
-      { saisie: { dans: `${carte(2)} input[name="jeton"]`, valeur: 'jeton-exemple' } },
-      { clic: `${carte(2)} .carte-depot-actions .btn-primary` },
+      ...OUVRIR_TIROIR,
+      CLIC_ACTION_DU_TIROIR(1),
+      { saisie: { dans: `${FORMULAIRE} input[name="repoUrl"]`, valeur: 'https://github.com/Mon-Org/Design-System-v3' } },
+      { saisie: { dans: `${FORMULAIRE} input[name="jeton"]`, valeur: 'jeton-exemple' } },
+      { clic: `${FORMULAIRE} .carte-depot-actions .btn-primary` },
       {
         message: {
           type: 'depot-enregistre', requete: 1, carte: 'nouvelle-1', id: null,
@@ -1163,13 +1192,12 @@ const ETATS = [
   {
     id: 'depots-actif-jeton-refuse',
     titre: 'Dépôt actif en échec, carte dépliée',
-    quand: "GitHub refuse le jeton du dépôt actif. Le designer ouvre la configuration par l'engrenage, puis déplie la carte du dépôt.",
+    quand: "GitHub refuse le jeton du dépôt actif. Le designer ouvre la destination du pied, choisit « Gérer les dépôts », puis déplie la carte du dépôt.",
     regarder: "La carte dépliée : « Jeton refusé » en rouge à la place de « Connecté », et le geste en tête de la carte, au-dessus du champ qu'il désigne. L'arrivée directe depuis le pied de publication vient avec le lot 3.4.",
     existe: true,
     atteinte: [
       ...ouverture('jeton-refuse'),
       carteTestee('github', 'jeton-refuse', { statut: 401 }),
-      SELECTION_VIDE,
       ...OUVRIR_DEPOTS,
       { clic: `${carte(1)} .carte-depot-nom` },
     ],
@@ -1184,7 +1212,6 @@ const ETATS = [
     atteinte: [
       ...ouverture('depot-introuvable', TOKENS_PRESENTS, TERMES_GITLAB),
       carteTestee('gitlab', 'depot-introuvable', { statut: 404 }),
-      SELECTION_VIDE,
       ...OUVRIR_DEPOTS,
       { clic: `${carte(1)} .carte-depot-nom` },
     ],
@@ -1215,7 +1242,9 @@ const ETATS = [
       listeDe(['github', 'recette'], null),
       { message: { type: 'connection', ...etatDeConnexion('non-configure', { repli: 'aucun-actif' }) } },
       depot(null, 'aucun-actif'),
-      ...OUVRIR_DEPOTS,
+      ...PIED_VISIBLE('aucun-actif'),
+      CLIC_DESTINATION,
+      CLIC_ACTION_DU_TIROIR(2),
     ],
   },
   {
@@ -1228,22 +1257,24 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       ...exportLocal(['github'], 'github'),
-      { clic: '.icon-button' },
+      { clic: CLIC_REGLAGES },
     ],
   },
   {
     id: 'depots-export-local',
     forge: 'mixte',
     forgeActive: 'github',
-    titre: 'Onglet Dépôts en export local',
+    titre: 'Gestion des dépôts en export local',
     quand: "L'export local est activé, et trois dépôts sont enregistrés. Le dernier dépôt actif reste enregistré pour le rebranchement.",
     regarder:
-      "La ligne ambre sous la description dit pourquoi aucune carte n'est connectée. Chaque carte propose « Se connecter », y compris le dernier dépôt actif. Le compte des objets passe à 13 avec cette ligne.",
+      "Aucune carte n'est connectée : chacune propose « Se connecter », y compris le dernier dépôt actif. La destination du pied reste « Sur ce poste ».",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
       ...exportLocal(['github', 'gitlab', 'recette'], 'github'),
-      ...OUVRIR_DEPOTS,
+      ...PIED_VISIBLE('debranche', destinationDe('local')),
+      CLIC_DESTINATION,
+      CLIC_ACTION_DU_TIROIR(2),
     ],
   },
   {
@@ -1717,6 +1748,16 @@ const ecransDesCollections = [
     { message: { ...CONTENU_CONSTRUIT.message, bloquants: [POINT_BLOQUANT_EXPORT] } },
     changementsDe({ entrees: ENTREES_VARIEES })]],
   ['tokens-ouverture-depot', 'Tokens à l’ouverture, vers le dépôt connecté', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES })]],
+  ['tokens-bloquant-dans-sa-collection', 'Point bloquant lu dans sa collection, étiquette du pied en danger', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}),
+    { message: { ...CONTENU_CONSTRUIT.message, bloquants: [POINT_BLOQUANT_DE_COLLECTION] } },
+    changementsDe({ entrees: ENTREES_VARIEES }),
+    { clic: '.etat-de-publication .ligne-fixe-texte' }]],
+  ['tokens-tiroir-formulaire', 'Premier usage : le tiroir ouvert sur le formulaire d’ajout', choixInitialDesCollections, {}, COLLECTIONS_PRESENTES, [CLIC_DESTINATION]],
+  ['tokens-tiroir-destinations', 'Le tiroir ouvert sur la liste des destinations', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }),
+    listeDe(['github', 'gitlab', 'recette'], 'github'), CLIC_DESTINATION]],
+  ['tokens-tiroir-gestion', 'Le tiroir ouvert sur la gestion des dépôts', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }),
+    listeDe(['github', 'gitlab', 'recette'], 'github'), carteTestee('github', 'connecte', {}, LAYOUT_GITHUB), CLIC_DESTINATION, CLIC_ACTION_DU_TIROIR(2)]],
+  ['tokens-reglages', 'Réglages ouverts depuis la barre', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_REGLAGES }]],
   ['tokens-publication-faite', 'Tokens publiés, pull request ouverte', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, FORMAT_TOKENS, { clic: CLIC_PUBLICATION },
     { message: { type: 'demande', url: URL_PR, libelle: PUBLICATION_GITHUB.lienVers(CHEMIN_TOKENS) } },
     { message: { type: 'status', state: 'success', text: PUBLICATION_GITHUB.creee('Tokens exportés') } }]],
@@ -1734,12 +1775,26 @@ const ecransDesCollections = [
     { message: { type: 'status', state: 'error', text: 'Le fichier de tokens ne part pas. La variable « theme / espacement/cran-2 » atteint une variable de library que Figma ne rend pas. Rendez la library accessible, puis actualisez.' } },
   ]],
 ];
+/** Ce que le mainteneur vérifie sur les écrans de la maquette validée ; les autres écrans gardent la phrase commune. */
+const REGARDER_LES_TOKENS = {
+  'tokens-collections': 'Premier usage sans dépôt (S5) : le pied dit « Sur ce poste » avec le motif en ambre, et le bouton est « Télécharger ».',
+  'tokens-changements-demande': 'La bande des changements est repliée sous le titre, puis le groupe Variables (S1) ; le groupe Styles manque tant que le sandbox ne lit pas les styles.',
+  'tokens-changements-depliee': 'La feuille des changements ouverte sur le filtre Tout (S1b) : toutes les natures, par collection, avec le pied de comparaison.',
+  'tokens-changements-nouvelles': 'La feuille garde sa hauteur et sa tête sur le filtre Nouvelles (S1b) : seules les lignes nouvelles restent.',
+  'tokens-changements-retirees': 'La feuille garde sa hauteur et sa tête sur le filtre Retirées (S1b) : seules les lignes retirées restent, en rouge barré.',
+  'tokens-bloquant-dans-sa-collection': 'Le constat se lit dans la carte « primitives » dépliée, que le clic sur l’étiquette du pied vient d’ouvrir, et l’étiquette est en ton danger (S2).',
+  'tokens-tiroir-formulaire': 'Premier usage (S6) : le clic sur « Sur ce poste » ouvre le tiroir sur le formulaire d’ajout, et le corps Tokens garde sa place.',
+  'tokens-tiroir-destinations': 'Le tiroir « Destination » (S7) : un contour par destination, la destination active en bleu, et deux actions sans contour sous la liste.',
+  'tokens-tiroir-gestion': 'Le tiroir « Gérer les dépôts » (S7) : une carte par dépôt, seul le dépôt actif est connecté, puis « Ajouter un dépôt ».',
+  'tokens-reglages': 'Les Réglages (S7) : « Gérer les tokens » et la version du schéma, sans onglets, et le pied grisé derrière.',
+  'tokens-publication-faite': 'Après la publication : le pied dit « Publié » avec « Ouvrir la demande de fusion », et le corps porte le lien de la demande.',
+};
 for (const [id, titre, etat, options = {}, releve = COLLECTIONS_PRESENTES, vues = []] of ecransDesCollections) {
   const avecContrats = id.startsWith('tokens-changements-contrats-');
-  const surDepot = avecContrats || ['tokens-ouverture-depot', 'tokens-publication-faite'].includes(id);
+  const surDepot = avecContrats || ['tokens-ouverture-depot', 'tokens-publication-faite', 'tokens-bloquant-dans-sa-collection', 'tokens-tiroir-destinations', 'tokens-tiroir-gestion', 'tokens-reglages'].includes(id);
   const enLocal = id === 'tokens-telechargement-fait';
   const ecran = {
-    id, titre, forge: surDepot ? 'github' : (enLocal ? 'mixte' : 'aucune'), ...(enLocal ? { forgeActive: 'github' } : {}), quand: titre, regarder: 'Les cartes, leurs lignes grises, les alertes et le compte du pied.', existe: true,
+    id, titre, forge: surDepot ? 'github' : (enLocal ? 'mixte' : 'aucune'), ...(enLocal ? { forgeActive: 'github' } : {}), quand: titre, regarder: REGARDER_LES_TOKENS[id] ?? 'Les cartes, leurs lignes grises, les alertes et le compte du pied.', existe: true,
     atteinte: [
       ...ouverture(surDepot || enLocal ? 'connecte' : 'non-configure').filter(etape => !['collections', 'choix'].includes(etape.message?.type)),
       ...(enLocal ? exportLocal(['github'], 'github') : []),
@@ -1767,7 +1822,7 @@ function avecProvenance(etat) {
   let operation = 0;
   let creation = false;
   const atteinte = etat.atteinte.map((etape) => {
-    if ((etape.message?.type === 'choix' && !etape.message.nonLu && etape.message.etat.collections.some(c => c.exportee)) || etape.message?.composantId !== undefined || etape.clic?.startsWith('.carte-') || etape.clic === CLIC_CREATION || etape.clic === CLIC_PUBLICATION) {
+    if (etape.message?.composantId !== undefined || etape.clic?.startsWith('.carte-') || etape.clic === CLIC_CREATION || etape.clic === CLIC_PUBLICATION) {
       operation += 1;
       creation = etape.clic === CLIC_CREATION;
     }
@@ -1792,7 +1847,7 @@ function avecSonMode(etat) {
   const rang = etat.atteinte.findIndex((etape) => etape.message?.type === 'mode');
   const surLesTokens = RESTE_EN_MODE_TOKENS.has(etat.id)
     || ecransDesCollections.some(([id]) => id === etat.id)
-    || etat.atteinte.some((etape) => etape.clic?.includes('.carte-tokens') || etape.clic === '.icon-button' || etape.clic?.includes('#onglet'));
+    || etat.atteinte.some((etape) => etape.clic?.includes('.carte-tokens') || etape.clic === CLIC_REGLAGES || etape.clic?.includes('#onglet'));
   const mode = surLesTokens ? MODE_TOKENS : MODE_COMPOSANT;
   const atteinte = [...etat.atteinte];
   if (rang === -1) atteinte.unshift(mode);
