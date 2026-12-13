@@ -19,8 +19,8 @@ function ouvrir() {
 }
 
 const vue = (t: InterfaceMontee) => t.vue('composant');
-const pied = (t: InterfaceMontee) => comme(t.app.querySelector('.pied-publication'));
-const boutonsDuPied = (t: InterfaceMontee) => pied(t).querySelectorAll('.btn').filter((bouton) => !bouton.hidden);
+const pied = (t: InterfaceMontee) => comme(t.app.querySelector('.pied-de-publication'));
+const boutonsDuPied = (t: InterfaceMontee) => pied(t).querySelectorAll('.pied-de-publication-ligne')[1].querySelectorAll('.btn').filter((bouton) => !bouton.hidden);
 const actualiser = (t: InterfaceMontee) => t.bouton(TEXTES.enTete.actualiser)!;
 const visible = (t: InterfaceMontee, selecteur: string) => {
   const element = vue(t).querySelector(selecteur);
@@ -232,7 +232,7 @@ test('le succès d’une publication s’affiche dans le corps, celui d’une cr
   t.recevoir({ type: 'status', state: 'success', text: 'Demande créée.', operation: 2 });
   assert.equal(vue(t).querySelectorAll('.resultat').length, 0);
   assert.ok(comme(vue(t).querySelector('.ton-tenu')).textContent.includes('Demande créée.'));
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, 'Publié');
+  assert.equal(comme(pied(t).querySelector('.etat-de-publication')).textContent, 'Publié');
 
   const c = ouvrir();
   c.recevoir({ ...cibleJeu, offre: 'creer' });
@@ -272,7 +272,7 @@ test('un autre composant remplace le sujet affiché', () => {
   t.recevoir({ type: 'resume-composant', filename: 'Button.contract.json', chemin: 'Button.contract.json', variants: 1, tokens: 0, pieces: 0, controles: [], operation: 1 });
   t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt.', action: 'Publier le composant', operation: 1 });
   t.recevoir({ type: 'status', state: 'error', text: 'Export annulé. Rien n’a été écrit.', operation: 1 });
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, 'Button.contract.json');
+  assert.equal(comme(pied(t).querySelector('.etat-de-publication')).textContent, 'Button.contract.json');
 
   lancer(t, cibleJeu, 2);
   const nom = comme(vue(t).querySelector('.carte-composant h2')).textContent;
@@ -280,7 +280,7 @@ test('un autre composant remplace le sujet affiché', () => {
   assert.equal(nom.includes('Button'), false);
   assert.equal(vue(t).querySelectorAll('.alerte').length, 0, 'l’alerte du composant précédent a disparu');
   assert.equal(comme(vue(t).querySelector('.cc-sous')).textContent, cibleJeu.detail);
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, '', 'aucun fichier deviné avant le résumé de l’analyse');
+  assert.equal(comme(pied(t).querySelector('.etat-de-publication')).textContent, '', 'aucun fichier deviné avant le résumé de l’analyse');
 });
 
 test('la sélection d’un calque hors composant garde le sujet et son analyse', () => {
@@ -292,7 +292,7 @@ test('la sélection d’un calque hors composant garde le sujet et son analyse',
   t.recevoir(cible([{ type: 'FRAME', name: 'Mise en page' }], ''));
   assert.equal(comme(vue(t).querySelector('.vc-vide')).hidden, true);
   assert.equal(comme(vue(t).querySelector('.carte-composant h2')).textContent.includes('Card'), true);
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, 'Card.contract.json');
+  assert.equal(comme(pied(t).querySelector('.etat-de-publication')).textContent, 'Card.contract.json');
   assert.equal(actualiser(t).hidden, false);
   const avant = t.envois.length;
   boutonsDuPied(t)[0].clic();
@@ -319,7 +319,7 @@ for (const cause of ['absent', 'illisible', 'futur', 'perime-empreinte', 'perime
   test(`7.2 le pied rend la ligne courte de ${cause}`, () => {
     const t = analyse(cause, [{ cle: 'sceau', etat: 'bloquant' }]);
     assert.equal(pied(t).hidden, false);
-    assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, TEXTES.publication.sceau[cause].court);
+    assert.deepEqual(textes(pied(t).querySelectorAll('.pub-notes .pub-repli')), [TEXTES.publication.sceau[cause].court]);
     assert.equal(boutonsDuPied(t).length, 1);
     assert.equal(boutonsDuPied(t)[0]!.disabled, true);
   });
@@ -327,14 +327,14 @@ for (const cause of ['absent', 'illisible', 'futur', 'perime-empreinte', 'perime
 
 test('un sceau valide laisse le pied prêt', () => {
   const t = analyse('valide');
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, 'Button.contract.json');
+  assert.equal(comme(pied(t).querySelector('.etat-de-publication')).textContent, 'Button.contract.json');
   assert.equal(boutonsDuPied(t)[0]!.disabled, false);
   assert.equal(boutonsDuPied(t)[0]!.textContent, 'Publier');
 });
 
 test('une déclaration illisible grise le pied et dit que le fichier n’est pas lisible', () => {
   const t = analyse('declaration-illisible');
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, TEXTES.publication.raisons.declarationIllisible);
+  assert.deepEqual(textes(pied(t).querySelectorAll('.pub-notes .pub-repli')), [TEXTES.publication.raisons.declarationIllisible]);
   assert.equal(TEXTES.publication.raisons.declarationIllisible, 'Ce fichier n’est pas lisible par cette version d’UCM Exporter. Ouvrez-le dans UCM Architect.');
   assert.equal(boutonsDuPied(t)[0]!.disabled, true);
 });

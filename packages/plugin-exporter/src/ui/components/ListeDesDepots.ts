@@ -1,54 +1,73 @@
 /**
- * La liste des dépôts de l'onglet Dépôts : une carte par dépôt enregistré,
- * dans l'ordre d'ajout, et les cartes nouvelles en fin de liste.
+ * Les trois vues du tiroir de la destination : la liste des destinations (les dépôts enregistrés, puis « Télécharger sur ce
+ * poste », « Ajouter un dépôt » et « Gérer les dépôts »), le formulaire d'ajout, et la gestion, une carte par dépôt dans l'ordre
+ * d'ajout. Ce module ne sait ni ouvrir ni fermer le tiroir : le pied le fait, et ce module lui dit quelle vue montrer d'abord.
  *
- * La liste se rend par identité : un message `settings` met à jour les cartes
- * existantes sans refermer une carte dépliée ni remplacer une saisie en cours.
+ * Les cartes se rendent par identité : un message `settings` met à jour les cartes existantes sans refermer une carte dépliée
+ * ni remplacer une saisie en cours. Le formulaire d'ajout est une carte à part, neuve à chaque ouverture : un jeton collé ne
+ * survit pas à la fermeture du tiroir.
  */
 import type { PluginMessage, ReglagesPublics } from '../../messages';
+import { TERMES } from '../../forges/termes';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
+import { creerOptionDeDestination } from 'ucm-plugin-socle/src/ui/Publication';
+import { creerSvgDuSigne } from 'ucm-plugin-socle/src/ui/Signe';
 import { createCarteDepot } from './CarteDepot';
 import type { CarteDepotUi } from './CarteDepot';
+import { TEXTES } from '../textes';
 import { versSandbox } from '../pont';
 
 type DepotEnregistre = Extract<PluginMessage, { type: 'depot-enregistre' }>;
 type DepotTeste = Extract<PluginMessage, { type: 'depot-teste' }>;
 type DepotsIllisibles = Extract<PluginMessage, { type: 'depots-illisibles' }>;
 
+/** Les vues du tiroir. */
+export type VueDuTiroir = 'destination' | 'ajout' | 'gestion';
+
+export interface OptionsListeDesDepots {
+  /** Le designer a choisi une destination : le tiroir se referme. */
+  auChoisir: () => void;
+  /** Les boutons « Ajouter un dépôt » et « Gérer les dépôts » de la liste. */
+  auDemanderLaVue: (vue: Extract<VueDuTiroir, 'ajout' | 'gestion'>) => void;
+  /** Le formulaire d'ajout a enregistré un dépôt, ou a été annulé (`id` nul). */
+  auFermerLAjout: (id: string | null) => void;
+}
+
 export interface ListeDesDepotsUi {
-  element: HTMLDivElement;
+  /** La liste des destinations, mise à jour à chaque `settings`. */
+  destination: HTMLElement;
+  /** Les cartes des dépôts enregistrés, ou le constat d'une liste illisible. */
+  gestion: HTMLElement;
+  /** Un formulaire d'ajout neuf. */
+  nouvelAjout(): HTMLElement;
+  /** La vue que le clic sur la destination montre : l'ajout sans dépôt, la gestion d'une liste illisible. */
+  vueParDefaut(): VueDuTiroir;
   accepterReglages(reglages: ReglagesPublics): void;
   recevoirEnregistrement(message: DepotEnregistre): void;
   recevoirTest(message: DepotTeste): void;
   /** Remplace la liste par le constat et le geste, tant qu'elle ne se lit pas. */
   signalerIllisible(message: DepotsIllisibles): void;
-  /** L'arrivée par la pastille : un dépôt actif en échec se déplie et vient dans la vue. */
+  /** L'arrivée par la connexion en échec : le dépôt actif se déplie et vient dans la vue. */
   montrerLActifEnEchec(): void;
   liberer(): void;
 }
 
-export function createListeDesDepots(): ListeDesDepotsUi {
-  const element = document.createElement('div');
-  element.className = 'page-stack';
+export function createListeDesDepots({ auChoisir, auDemanderLaVue, auFermerLAjout }: OptionsListeDesDepots): ListeDesDepotsUi {
+  const destination = document.createElement('div');
+  destination.className = 'page-stack';
 
-  /*
-   * Sans cette ligne, le designer qui ouvre Dépôts en export local voit des
-   * dépôts non connectés sans en lire la raison.
-   */
-  const exportLocal = document.createElement('p');
-  exportLocal.className = 'depot-repli';
-  exportLocal.textContent = 'Export local activé dans Général : les exports sont téléchargés sur votre poste.';
-  exportLocal.hidden = true;
+  const gestion = document.createElement('div');
+  gestion.className = 'page-stack';
 
   const vide = document.createElement('p');
   vide.className = 'subtitle';
-  vide.textContent = 'Ajoutez un dépôt pour publier vos exports.';
+  vide.textContent = TEXTES.depots.vide;
 
   const liste = document.createElement('div');
   liste.className = 'page-stack';
 
   /*
-   * Une liste illisible prend toute la place de l'onglet : le sandbox n'envoie
+   * Une liste illisible prend toute la place de la gestion : le sandbox n'envoie
    * plus de `settings`, donc aucune carte n'est à jour, et toute écriture
    * commence par une lecture qui lève. Ajouter un dépôt échouerait.
    */
@@ -61,13 +80,13 @@ export function createListeDesDepots(): ListeDesDepotsUi {
   const gesteIllisible = document.createElement('p');
   gesteIllisible.className = 'subtitle';
   const reinitialiser = createButton({
-    label: 'Réinitialiser la liste',
+    label: TEXTES.depots.reinitialiser,
     variant: 'secondary',
     onClick: () => versSandbox({ type: 'reinitialiser-depots' }),
   });
   panneauIllisible.append(constatIllisible, gesteIllisible, reinitialiser);
 
-  /** Les cartes, par clé : l'identité enregistrée, ou un identifiant temporaire. */
+  /** Les cartes des dépôts enregistrés, par identité. */
   const cartes = new Map<string, CarteDepotUi>();
   /**
    * Les cartes qui attendent le test de leur enregistrement pour se replier, et
@@ -83,32 +102,22 @@ export function createListeDesDepots(): ListeDesDepotsUi {
   const generations = new Map<string, number>();
   let actif: string | null = null;
   let requetes = 0;
-  let nouvelles = 0;
-
-  function cleDe(carte: CarteDepotUi): string | undefined {
-    return [...cartes].find(([, candidate]) => candidate === carte)?.[0];
-  }
+  let formulaires = 0;
+  let aucunDepot = true;
+  /** Le formulaire d'ajout ouvert : seul celui-là reçoit une réponse d'enregistrement. */
+  let ajout: { cle: string; carte: CarteDepotUi } | null = null;
 
   function creer(cle: string): CarteDepotUi {
     const carte = createCarteDepot({
       cle,
       onEnregistrer(emettrice, settings) {
         requetes += 1;
-        versSandbox({
-          type: 'enregistrer-depot', requete: requetes, carte: cleDe(emettrice) ?? cle, id: emettrice.id(), settings,
-        });
+        versSandbox({ type: 'enregistrer-depot', requete: requetes, carte: cle, id: emettrice.id(), settings });
         return requetes;
       },
       onSupprimer(emettrice) {
         const id = emettrice.id();
-        if (id) {
-          versSandbox({ type: 'supprimer-depot', id });
-          return;
-        }
-        const cleNouvelle = cleDe(emettrice);
-        if (cleNouvelle) cartes.delete(cleNouvelle);
-        emettrice.element.remove();
-        rafraichirVide();
+        if (id) versSandbox({ type: 'supprimer-depot', id });
       },
       onSeConnecter: (id) => versSandbox({ type: 'activer-depot', id }),
     });
@@ -116,55 +125,97 @@ export function createListeDesDepots(): ListeDesDepotsUi {
     return carte;
   }
 
-  function rafraichirVide() {
-    vide.hidden = illisible || cartes.size > 0;
-  }
-
   const ajouter = createButton({
-    label: 'Ajouter un dépôt',
+    label: TEXTES.destination.ajouter,
     variant: 'secondary',
-    onClick: () => {
-      nouvelles += 1;
-      const carte = creer(`nouvelle-${nouvelles}`);
-      liste.appendChild(carte.element);
-      rafraichirVide();
-      carte.element.querySelector('input')?.focus();
-    },
+    onClick: () => auDemanderLaVue('ajout'),
   });
 
-  element.append(exportLocal, panneauIllisible, ajouter, vide, liste);
-  rafraichirVide();
-
-  /** Ce que l'onglet montre selon que la liste se lit ou non. */
-  function afficherSelonLecture() {
+  function rafraichirLaGestion() {
     panneauIllisible.hidden = !illisible;
-    ajouter.hidden = illisible;
     liste.hidden = illisible;
-    rafraichirVide();
+    ajouter.hidden = illisible;
+    vide.hidden = illisible || cartes.size > 0;
+  }
+  gestion.append(panneauIllisible, vide, liste, ajouter);
+  rafraichirLaGestion();
+
+  /** Un bouton d'action du tiroir, sans contour, avec son signe. */
+  function actionDuTiroir(libelle: string, signe: string, vue: Extract<VueDuTiroir, 'ajout' | 'gestion'>): HTMLButtonElement {
+    const bouton = createButton({ label: libelle, variant: 'texte', onClick: () => auDemanderLaVue(vue) });
+    bouton.classList.add('action-du-tiroir');
+    bouton.prepend(creerSvgDuSigne(signe, 14));
+    return bouton;
+  }
+
+  /** La liste des destinations : un dépôt par option, le poste, puis les deux actions. */
+  function rendreLaDestination(reglages: ReglagesPublics) {
+    // Sans dépôt actif, ou en export local, l'export est téléchargé : l'option du poste est celle qui est choisie.
+    const surLePoste = reglages.exportLocal || reglages.actif === null;
+    const options = reglages.depots.map((depot) => creerOptionDeDestination({
+      signe: 'depot',
+      nom: depot.nom,
+      detail: TEXTES.destination.ligneDuDepot(depot.baseBranch, TERMES[depot.forge].forge),
+      active: !surLePoste && depot.id === reglages.actif,
+      auClic: () => {
+        if (surLePoste || depot.id !== reglages.actif) versSandbox({ type: 'activer-depot', id: depot.id });
+        auChoisir();
+      },
+    }));
+    options.push(creerOptionDeDestination({
+      signe: 'telecharger',
+      nom: TEXTES.destination.telechargerSurCePoste,
+      detail: TEXTES.destination.detailDuPoste,
+      active: surLePoste,
+      auClic: () => {
+        if (!surLePoste) versSandbox({ type: 'export-local', valeur: true });
+        auChoisir();
+      },
+    }));
+    const actions = document.createElement('div');
+    actions.className = 'actions-du-tiroir';
+    actions.append(actionDuTiroir(TEXTES.destination.ajouter, 'ajouter', 'ajout'), actionDuTiroir(TEXTES.destination.gerer, 'depot', 'gestion'));
+    destination.replaceChildren(...options, actions);
   }
 
   return {
-    element,
+    destination,
+    gestion,
+    nouvelAjout() {
+      formulaires += 1;
+      const cle = `nouvelle-${formulaires}`;
+      const carte = createCarteDepot({
+        cle,
+        formulaire: { auAnnuler: () => auFermerLAjout(null) },
+        onEnregistrer(emettrice, settings) {
+          requetes += 1;
+          versSandbox({ type: 'enregistrer-depot', requete: requetes, carte: cle, id: null, settings });
+          return requetes;
+        },
+        onSupprimer: () => {},
+        onSeConnecter: () => {},
+      });
+      ajout = { cle, carte };
+      return carte.element;
+    },
+    vueParDefaut: () => (illisible ? 'gestion' : aucunDepot ? 'ajout' : 'destination'),
     accepterReglages(reglages: ReglagesPublics) {
       // Un `settings` prouve que la liste se lit de nouveau.
       illisible = false;
-      afficherSelonLecture();
+      aucunDepot = reglages.depots.length === 0;
       // En export local, aucune carte n'est connectée : toutes proposent « Se connecter ».
       actif = reglages.exportLocal ? null : reglages.actif;
-      exportLocal.hidden = !reglages.exportLocal;
       const recus = new Set(reglages.depots.map(({ id }) => id));
-      for (const [cle, carte] of [...cartes]) {
-        const id = carte.id();
-        if (id !== null && !recus.has(id)) {
-          cartes.delete(cle);
+      for (const [id, carte] of [...cartes]) {
+        if (!recus.has(id)) {
+          cartes.delete(id);
           enAttenteDeTest.delete(carte);
           carte.element.remove();
         }
       }
       const ordre: HTMLElement[] = [];
       for (const depot of reglages.depots) {
-        let carte = cartes.get(depot.id)
-          ?? [...cartes.values()].find((candidate) => candidate.id() === depot.id);
+        let carte = cartes.get(depot.id);
         if (!carte) {
           carte = creer(depot.id);
           carte.deplier(false);
@@ -172,46 +223,21 @@ export function createListeDesDepots(): ListeDesDepotsUi {
         carte.poser(depot, depot.id === actif);
         ordre.push(carte.element);
       }
-      // Les cartes jamais enregistrées restent en fin de liste, avec leur saisie.
-      for (const carte of cartes.values()) if (carte.id() === null) ordre.push(carte.element);
       liste.replaceChildren(...ordre);
-      rafraichirVide();
+      rafraichirLaGestion();
+      rendreLaDestination(reglages);
     },
     recevoirEnregistrement({ requete, carte: cle, id, erreurs }: DepotEnregistre) {
-      const carte = cartes.get(cle);
-      if (!carte) return;
-      // La carte que ce dépôt a déjà, quand un `settings` l'a créée pendant que
-      // la réponse était en vol.
-      const existante = id === null ? undefined : cartes.get(id);
-      /*
-       * La clé suit l'identité dès que le sandbox en rend une, même quand la
-       * carte n'attend plus cette réponse. Le dépôt est alors enregistré, et
-       * une clé restée temporaire faisait créer une seconde carte pour lui au
-       * `settings` suivant.
-       */
-      if (id && cle !== id && !existante) {
-        cartes.delete(cle);
-        cartes.set(id, carte);
-      }
-      if (!carte.recevoirEnregistrement(requete, id, erreurs)) return;
-      /*
-       * Deux cartes pour un dépôt : celle de la saisie n'a pas d'identité et
-       * aucun `settings` ne la retrouve, si bien qu'elle resterait en fin de
-       * liste sans plus jamais rien recevoir. C'est celle des réglages qui
-       * porte le dépôt, et c'est elle qui attend le test.
-       */
-      if (existante && existante !== carte) {
-        cartes.delete(cle);
-        carte.element.remove();
-        rafraichirVide();
-        enAttenteDeTest.set(existante, null);
+      if (ajout?.cle === cle) {
+        // Le formulaire d'ajout garde ses erreurs ; accepté, le tiroir passe à la suite.
+        if (ajout.carte.recevoirEnregistrement(requete, id, erreurs)) auFermerLAjout(id);
         return;
       }
-      enAttenteDeTest.set(carte, null);
+      const carte = cartes.get(cle);
+      if (carte?.recevoirEnregistrement(requete, id, erreurs)) enAttenteDeTest.set(carte, null);
     },
     recevoirTest(message: DepotTeste) {
-      const carte = cartes.get(message.id)
-        ?? [...cartes.values()].find((candidate) => candidate.id() === message.id);
+      const carte = cartes.get(message.id);
       if (!carte || (generations.get(message.id) ?? 0) > message.generation) return;
       generations.set(message.id, message.generation);
       carte.afficherTest(message, message.destination);
@@ -232,17 +258,17 @@ export function createListeDesDepots(): ListeDesDepotsUi {
       illisible = true;
       constatIllisible.textContent = texte;
       gesteIllisible.textContent = geste;
-      exportLocal.hidden = true;
-      afficherSelonLecture();
+      rafraichirLaGestion();
     },
     montrerLActifEnEchec() {
-      const carte = actif ? cartes.get(actif) ?? [...cartes.values()].find((candidate) => candidate.id() === actif) : null;
+      const carte = actif ? cartes.get(actif) : null;
       if (!carte?.enEchec()) return;
       carte.deplier(true);
-      carte.element.scrollIntoView({ block: 'nearest' });
+      carte.element.scrollIntoView?.({ block: 'nearest' });
     },
     liberer() {
       for (const carte of cartes.values()) carte.liberer();
+      ajout?.carte.liberer();
     },
   };
 }

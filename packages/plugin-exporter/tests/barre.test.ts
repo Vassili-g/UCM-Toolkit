@@ -1,4 +1,4 @@
-/** La barre de l'Exporter : bascule de mode, Actualiser et Configuration, sans pastille de connexion. */
+/** La barre de l'Exporter : bascule de mode, Actualiser et Réglages, sans pastille de connexion ni retour. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -15,14 +15,13 @@ async function creer() {
     onMode: (mode) => modes.push(mode),
     onActualiser: () => { actualisations += 1; },
     onSettings: () => {},
-    onBack: () => {},
   });
   return { barre, modes, actualisations: () => actualisations };
 }
 
-const etatDeTravail = (mode: Mode, actualiser = false, bascule = true) => ({ mode, bascule, actualiser, configuration: false });
+const etatDeTravail = (mode: Mode, actualiser = false, bascule = true) => ({ mode, bascule, actualiser });
 
-test('la barre porte la bascule Tokens/Composant, Actualiser et Configuration', async () => {
+test('la barre porte la bascule Tokens/Composant, Actualiser et Réglages', async () => {
   const { barre } = await creer();
   const racine = comme(barre.element);
   const groupe = racine.querySelector('.bascule');
@@ -35,8 +34,8 @@ test('la barre porte la bascule Tokens/Composant, Actualiser et Configuration', 
   assert.equal(actualiser.hidden, true);
   assert.equal(actualiser.querySelector('svg')?.getAttribute('width'), '12');
   const configuration = comme(barre.settingsButton);
-  assert.equal(configuration.getAttribute('aria-label'), 'Configuration');
-  assert.equal(configuration.textContent, '', 'le bouton Configuration ne porte pas de libellé');
+  assert.equal(configuration.getAttribute('aria-label'), 'Réglages');
+  assert.equal(configuration.textContent, '', 'le bouton Réglages ne porte pas de libellé');
   assert.ok(racine.contains(configuration));
 });
 
@@ -83,12 +82,9 @@ test('sans gestion des tokens, la bascule disparaît', async () => {
   assert.equal(comme(barre.bascule.element).hidden, false);
 });
 
-test('dans la configuration, la bascule et Actualiser se masquent, le titre et le retour apparaissent', async () => {
+test('la barre n’a ni titre ni bouton Retour : les Réglages se ferment par leur propre bouton à icône', async () => {
   const { barre } = await creer();
-  barre.mettreAJour({ mode: 'tokens', bascule: true, actualiser: true, configuration: true });
-  assert.equal(comme(barre.bascule.element).hidden, true);
-  assert.equal(comme(barre.actualiser).hidden, true);
-  assert.equal(comme(barre.element).querySelector('.page-title')?.hidden, false);
-  barre.mettreAJour(etatDeTravail('tokens'));
-  assert.equal(comme(barre.element).querySelector('.page-title')?.hidden, true);
+  assert.equal(comme(barre.element).querySelector('.page-title'), null);
+  assert.equal(comme(barre.element).querySelector('.header-back-button'), null);
+  assert.equal('backButton' in barre, false);
 });

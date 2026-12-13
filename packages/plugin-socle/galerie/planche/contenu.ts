@@ -181,7 +181,7 @@ function boutonDuPanneau(): HTMLButtonElement {
 
 /** Un pied de publication dans sa coque : l'état demandé, avec un nom de dépôt inventé ; ouvert, le tiroir de destination monte au-dessus. */
 function piedDePublication(etat: EtatDePublication, ouvert = false): HTMLDivElement {
-  const textes: Record<EtatDePublication, string> = { pret: '85 variables · 28 styles', bloque: '1 point à corriger', envoi: 'Publication en cours…', publie: 'Publié' };
+  const textes: Record<EtatDePublication, string> = { pret: '85 variables · 28 styles', attente: 'Rien de nouveau à publier', bloque: '1 point à corriger', envoi: 'Publication en cours…', publie: 'Publié' };
   const selecteur = creerSelecteurDeDestination({ signe: 'depot', nom: 'design-system-demo', detail: 'main', nomAccessible: 'Destination, design-system-demo, main', infobulle: 'design-system-demo · main' });
   const tiroir = creerTiroirDeDestination({
     id: `tiroir-${etat}`,
@@ -261,8 +261,9 @@ export function montrerLaPlanche(hote: HTMLElement): void {
     creerResultat('8 layers liés', 'Ctrl+Z dans Figma défait ce lot.'),
     intertitre('Filtres'),
     paragraphe(recherche, ' ', creerPuceFiltre('collection', 'Interface', 'Enlever le filtre')),
-    intertitre('Pied de publication : prêt, bloqué, envoi, publié'),
+    intertitre('Pied de publication : prêt, attente, bloqué, envoi, publié'),
     piedDePublication('pret'),
+    piedDePublication('attente'),
     piedDePublication('bloque'),
     piedDePublication('envoi'),
     piedDePublication('publie'),

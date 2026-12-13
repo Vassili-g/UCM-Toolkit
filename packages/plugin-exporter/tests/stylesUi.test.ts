@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { chromium } from 'playwright';
 
 import {
   classesSansRegle,
@@ -97,4 +98,25 @@ test('les classes propres à l’Exporter restent hors du langage partagé', () 
   ]);
   const collisions = [...classesPosees({ ...ENTREES, source: propres })].filter((classe) => reservees.has(classe));
   assert.deepEqual(collisions, []);
+});
+
+test('le formulaire du tiroir reste sans cadre au repos et au survol, la carte de gestion garde son cadre', async () => {
+  const navigateur = await chromium.launch({ headless: true });
+  try {
+    const page = await navigateur.newPage();
+    await page.setContent('<div class="carte-depot">Dépôt</div><div class="carte-depot carte-depot-formulaire">Formulaire</div>');
+    await page.addStyleTag({ content: ENTREES.feuille });
+    const formulaire = page.locator('.carte-depot-formulaire');
+    const lireStyle = () => formulaire.evaluate(element => {
+      const style = getComputedStyle(element);
+      return { bordure: style.borderTopWidth, fond: style.backgroundColor, ombre: style.boxShadow, espace: style.paddingTop };
+    });
+    const attendu = { bordure: '0px', fond: 'rgba(0, 0, 0, 0)', ombre: 'none', espace: '0px' };
+    assert.deepEqual(await lireStyle(), attendu);
+    await formulaire.hover();
+    assert.deepEqual(await lireStyle(), attendu);
+    assert.equal(await page.locator('.carte-depot').first().evaluate(element => getComputedStyle(element).borderTopWidth), '1px');
+  } finally {
+    await navigateur.close();
+  }
 });

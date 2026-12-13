@@ -56,6 +56,22 @@ test('le champ et la carte étendue dans le DOM', async (t) => {
     await t.test('4. le jeton prend le type password et la désactivation native', async () => {
       assert.deepEqual(await page.evaluate(() => { const { saisie } = champ({ type: 'password', desactive: true }); return [saisie.type, saisie.disabled]; }), ['password', true]);
     });
+    await t.test('4 bis. poserAide ajoute, remplace et retire l’aide, et garde l’erreur devant elle dans aria-describedby', async () => {
+      const resultat = await page.evaluate(() => {
+        const { element, saisie, poserErreur, poserAide } = champ({});
+        const sansAide = saisie.getAttribute('aria-describedby');
+        poserAide('Premier texte.');
+        const aide = element.querySelector('p.field-help');
+        poserErreur('Adresse absente.');
+        const erreur = element.querySelector('span.field-error');
+        const lie = saisie.getAttribute('aria-describedby') === `${erreur.id} ${aide.id}`;
+        poserAide('Second texte.');
+        const remplace = element.querySelector('p.field-help') === aide && aide.textContent === 'Second texte.';
+        poserAide();
+        return { sansAide, lie, remplace, retire: !element.querySelector('.field-help'), reste: saisie.getAttribute('aria-describedby') === erreur.id };
+      });
+      assert.deepEqual(resultat, { sansAide: null, lie: true, remplace: true, retire: true, reste: true });
+    });
     await t.test('5. le signe gris précède la pile dans le bouton', async () => {
       const resultat = await page.evaluate(() => {
         const { bouton, pile } = carte({ signe: 'degrade' });
@@ -121,6 +137,23 @@ test('le champ et la carte étendue dans le DOM', async (t) => {
         return { signe: style(c.bouton.firstChild).width, pile: style(c.pile).flexGrow, compte: style(c.droite.querySelector('.compte-changements')).fontSize, nombre: style(c.droite.querySelector('.nombre')).fontWeight, opacite: style(f.element).opacity, bordure: style(invalide.saisie).borderColor === style(invalide.element.querySelector('.field-error')).color };
       });
       assert.deepEqual(resultat, { signe: '16px', pile: '1', compte: '11px', nombre: '600', opacite: '0.5', bordure: true });
+    });
+    await t.test('14. le compte de retraits devient rouge et redevient gris après mise à jour', async () => {
+      const resultat = await page.evaluate(() => {
+        const c = carte({ compte: { nombre: 3, retraits: true, libelle: 'retraits' } });
+        document.body.replaceChildren(c.element);
+        const compte = c.droite.querySelector('.compte-changements');
+        const temoin = document.createElement('span');
+        temoin.style.color = 'var(--texte-danger)';
+        c.element.append(temoin);
+        const rouge = getComputedStyle(compte).color === getComputedStyle(temoin).color;
+        const marque = compte.classList.contains('compte-retraits');
+        c.poserLesComptes({ compte: { nombre: 2, libelle: 'changements' } });
+        temoin.style.color = 'var(--texte-second)';
+        return { rouge, marque, gris: getComputedStyle(compte).color === getComputedStyle(temoin).color,
+          retiree: !compte.classList.contains('compte-retraits'), garde: c.droite.querySelector('.compte-changements') === compte };
+      });
+      assert.deepEqual(resultat, { rouge: true, marque: true, gris: true, retiree: true, garde: true });
     });
   } finally { await navigateur.close(); }
 });

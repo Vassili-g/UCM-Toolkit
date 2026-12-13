@@ -11,13 +11,16 @@ import { creerBoutonIcone } from './EnTete';
 import { creerSqueletteDeLigne, iconeDeLigne, type TonDeLigne } from './LigneFixe';
 import { creerSvgDuSigne } from './Signe';
 
-/** Ce que dit le pied : `pret` publie, `bloque` attend une correction, `envoi` travaille, `publie` a fini. */
-export type EtatDePublication = 'pret' | 'bloque' | 'envoi' | 'publie';
+/**
+ * Ce que dit le pied : `pret` publie, `attente` n'a rien à publier pour le moment (ton neutre, Publier grisé), `bloque` attend une
+ * correction, `envoi` travaille, `publie` a fini.
+ */
+export type EtatDePublication = 'pret' | 'attente' | 'bloque' | 'envoi' | 'publie';
 
 /** Le signe d'une destination : un dépôt distant, ou le poste. */
 export type SigneDeDestination = 'depot' | 'telecharger';
 
-const TON_DE_L_ETAT: Readonly<Record<EtatDePublication, TonDeLigne>> = { pret: 'neutre', bloque: 'danger', envoi: 'neutre', publie: 'tenu' };
+const TON_DE_L_ETAT: Readonly<Record<EtatDePublication, TonDeLigne>> = { pret: 'neutre', attente: 'neutre', bloque: 'danger', envoi: 'neutre', publie: 'tenu' };
 
 export interface OptionsDeLEtat {
   readonly ton: Extract<TonDeLigne, 'neutre' | 'danger' | 'tenu'>;
@@ -51,14 +54,13 @@ export interface OptionsDuSelecteur {
   readonly infobulle: string;
 }
 
-/** Le bouton de la destination : signe, nom coupé, branche, chevron. Il ouvre le tiroir que le pied lui lie. */
-export function creerSelecteurDeDestination({ signe, nom, detail, nomAccessible, infobulle }: OptionsDuSelecteur): HTMLButtonElement {
-  const bouton = createButton({ label: nom, variant: 'secondary' });
-  bouton.classList.add('selecteur-de-destination');
-  const nomCoupe = bouton.querySelector('span') as HTMLElement;
-  nomCoupe.className = 'nom-de-destination';
+/** Le contenu du sélecteur : signe, nom coupé, branche, chevron. Il se repose quand la destination change, sans toucher à `aria-expanded`. */
+export function poserLaDestination(bouton: HTMLButtonElement, { signe, nom, detail, nomAccessible, infobulle }: OptionsDuSelecteur): void {
   const icone = creerSvgDuSigne(signe, 16);
   icone.setAttribute('class', 'signe-de-destination');
+  const nomCoupe = document.createElement('span');
+  nomCoupe.className = 'nom-de-destination';
+  nomCoupe.textContent = nom;
   bouton.replaceChildren(icone, nomCoupe);
   if (detail !== undefined) {
     const branche = document.createElement('span');
@@ -69,6 +71,13 @@ export function creerSelecteurDeDestination({ signe, nom, detail, nomAccessible,
   bouton.append(creerChevron());
   bouton.title = infobulle;
   bouton.setAttribute('aria-label', nomAccessible);
+}
+
+/** Le bouton de la destination. Il ouvre le tiroir que le pied lui lie. */
+export function creerSelecteurDeDestination(options: OptionsDuSelecteur): HTMLButtonElement {
+  const bouton = createButton({ label: options.nom, variant: 'secondary' });
+  bouton.classList.add('selecteur-de-destination');
+  poserLaDestination(bouton, options);
   bouton.setAttribute('aria-haspopup', 'dialog');
   bouton.setAttribute('aria-expanded', 'false');
   return bouton;
@@ -117,6 +126,8 @@ export interface TiroirDeDestination {
   readonly element: HTMLElement;
   readonly fermer: HTMLButtonElement;
   readonly corps: HTMLElement;
+  /** Remplace le titre et le contenu : le tiroir passe de la liste des destinations à un formulaire sans se refermer. */
+  poser(titre: string, contenu: readonly Node[]): void;
 }
 
 /**
@@ -140,7 +151,16 @@ export function creerTiroirDeDestination({ id, titre, libelleFermer, contenu }: 
   corps.className = 'corps-du-tiroir';
   corps.append(...contenu);
   element.append(tete, corps);
-  return { element, fermer, corps };
+  return {
+    element,
+    fermer,
+    corps,
+    poser(nouveauTitre, nouveauContenu) {
+      intitule.textContent = nouveauTitre;
+      element.setAttribute('aria-label', nouveauTitre);
+      corps.replaceChildren(...nouveauContenu);
+    },
+  };
 }
 
 export interface OptionsDeLEtatDuPied {
@@ -150,13 +170,21 @@ export interface OptionsDeLEtatDuPied {
   readonly infobulleDuBlocage?: string;
   /** Ce que fait l'état bloqué : ouvrir le constat. Sans rappel, il n'est pas un bouton. */
   readonly auClicSurLeBlocage?: () => void;
+  /** Le texte entier d'un état que l'ellipse coupe, pour les états sans bouton. */
+  readonly infobulleDeLEtat?: string;
   readonly libellePublier: string;
   readonly auPublier: () => void;
+  /** Une action à côté de Publier, ou seule une fois publié : le lien de la demande ouverte, un téléchargement gardé. */
+  readonly actionSecondaire?: { readonly libelle: string; readonly auClic: () => void } | null;
+  /** Vrai quand une page s'ouvre devant le pied : la destination et les actions se grisent, le tiroir se referme. */
+  readonly gele?: boolean;
 }
 
 export interface OptionsDuPied extends OptionsDeLEtatDuPied {
   readonly selecteur: HTMLButtonElement;
   readonly tiroir?: TiroirDeDestination;
+  /** Appelé juste avant l'ouverture du tiroir, pour qu'il montre le bon contenu dès qu'il apparaît. */
+  readonly auOuvrirLeTiroir?: () => void;
   /** Le nom accessible du pied, s'il en faut un. */
   readonly nomAccessible?: string;
 }
@@ -165,6 +193,7 @@ export interface PiedDePublication {
   readonly element: HTMLElement;
   /** Remplace l'état et l'action ; la destination et le tiroir ne sont pas recréés. */
   poser(etat: Partial<OptionsDeLEtatDuPied>): void;
+  ouvrirLeTiroir(): void;
   fermerLeTiroir(): void;
 }
 
@@ -177,7 +206,7 @@ function rangee(...enfants: Node[]): HTMLDivElement {
 
 /**
  * Le pied de publication. Deux rangées : la destination, puis l'état à gauche et le bouton primaire Publier à droite. La
- * destination est grisée pendant un envoi, qui referme le tiroir. Publié, l'état tenu remplace le bouton.
+ * destination est grisée pendant un envoi ou quand le pied est gelé, ce qui referme le tiroir. Publié, l'état tenu remplace le bouton.
  */
 export function creerPiedDePublication(options: OptionsDuPied): PiedDePublication {
   const { selecteur, tiroir } = options;
@@ -204,7 +233,8 @@ export function creerPiedDePublication(options: OptionsDuPied): PiedDePublicatio
     if (rendreLeFocus) selecteur.focus();
   }
   function ouvrir(): void {
-    if (!tiroir || ouvert) return;
+    if (!tiroir || ouvert || selecteur.disabled) return;
+    options.auOuvrirLeTiroir?.();
     ouvert = true;
     tiroir.element.hidden = false;
     selecteur.setAttribute('aria-expanded', 'true');
@@ -226,19 +256,21 @@ export function creerPiedDePublication(options: OptionsDuPied): PiedDePublicatio
   }
 
   function rendre(): void {
-    const { etat, texteEtat, infobulleDuBlocage, auClicSurLeBlocage, libellePublier } = courant;
+    const { etat, texteEtat, infobulleDuBlocage, infobulleDeLEtat, auClicSurLeBlocage, libellePublier, actionSecondaire, gele = false } = courant;
     const bloque = etat === 'bloque';
     const etatDeLaLigne = creerEtatDePublication({
       ton: TON_DE_L_ETAT[etat] as OptionsDeLEtat['ton'],
       texte: texteEtat,
       auClic: bloque ? auClicSurLeBlocage : undefined,
-      infobulle: bloque ? infobulleDuBlocage : undefined,
+      infobulle: bloque ? infobulleDuBlocage : infobulleDeLEtat,
     });
     publier.setLabel(libellePublier);
-    publier.disabled = etat !== 'pret';
-    selecteur.disabled = etat === 'envoi';
-    if (etat === 'envoi') fermer(false);
-    rangeeDeLAction.replaceChildren(etatDeLaLigne, ...(etat === 'publie' ? [] : [publier]));
+    publier.disabled = etat !== 'pret' || gele;
+    selecteur.disabled = etat === 'envoi' || gele;
+    if (selecteur.disabled) fermer(false);
+    const secondaire = actionSecondaire ? createButton({ label: actionSecondaire.libelle, variant: 'secondary', onClick: () => actionSecondaire.auClic() }) : null;
+    if (secondaire) secondaire.disabled = gele;
+    rangeeDeLAction.replaceChildren(etatDeLaLigne, ...(etat === 'publie' ? [] : [publier]), ...(secondaire ? [secondaire] : []));
   }
   rendre();
 
@@ -248,6 +280,7 @@ export function creerPiedDePublication(options: OptionsDuPied): PiedDePublicatio
       courant = { ...courant, ...etat };
       rendre();
     },
+    ouvrirLeTiroir: ouvrir,
     fermerLeTiroir: () => fermer(false),
   };
 }

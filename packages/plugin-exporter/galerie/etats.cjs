@@ -1,6 +1,6 @@
 
 /**
- * L'inventaire des états de l'interface, sous une forme atteignable.
+ * L'inventaire des états de l'interface, sous une forme atteignable. Les états Tokens ouvrent la feuille de revue et ses filtres.
  */
 const fs = require('fs');
 const path = require('path');
@@ -217,7 +217,7 @@ const aCreer = (offre, nom = COMPOSANT_LONG, avertissement = SANS_REGLE_LISIBLE)
 /** Le clic qui écrit dans le document. Ses messages ne portent aucune destination. */
 const CLIC_CREATION = '.vue-composant .btn-secondary';
 /** Le seul bouton d'action du pied de publication, quand il est actif. */
-const CLIC_PUBLICATION = '.pied-publication .btn-primary:not(:disabled)';
+const CLIC_PUBLICATION = '.pied-de-publication .btn-primary:not(:disabled)';
 
 /*
  * Les textes de la création des règles, copiés de `src/composant/template/sources.ts`,
@@ -334,10 +334,10 @@ const carteTestee = (cle, cause, precision = {}, layout = null) => ({
   },
 });
 
-/** L'onglet Dépôts, ouvert par l'engrenage. */
-const OUVRIR_DEPOTS = [{ clic: '.icon-button' }, { clic: '#onglet-depots' }];
-const AJOUTER = '#panneau-depots > .btn';
-const carte = (rang) => `#panneau-depots .carte-depot:nth-of-type(${rang})`;
+/** La gestion des dépôts, ouverte dans le tiroir de la destination (P49, 4.8 ; les états neufs sont ceux du lot 4.12). */
+const OUVRIR_DEPOTS = [{ clic: '.selecteur-de-destination' }, { clic: '.actions-du-tiroir .action-du-tiroir:nth-of-type(2)' }];
+const AJOUTER = '.tiroir-de-destination .corps-du-tiroir > .page-stack > .btn';
+const carte = (rang) => `.tiroir-de-destination .carte-depot:nth-of-type(${rang})`;
 
 /** Les réglages publics rechargés par `refreshConfiguration`, un seul dépôt actif ou aucun. */
 const reglagesDe = (forge, gestion = true) => ({
@@ -1694,13 +1694,13 @@ const ecransDesCollections = [
   ['tokens-changements-contrats-cites', 'Tokens retiré et renommé cités par un contrat, survolez les icônes À vérifier', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: [retireeDeGalerie('theme.espace.ancien', '12'), renommeeDeGalerie('theme.bordure.defaut', 'theme.bordure.base')], contrats: { etat: 'lu', parToken: { 'theme.espace.ancien': ['composants/Cadran.contract.json'], 'theme.bordure.defaut': ['composants/Cadran.contract.json'] } } }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
   ['tokens-changements-contrats-plafond', 'Recherche arrêtée au-delà de 200 contrats', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES, contrats: { etat: 'arretee', cause: 'plafond' } }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
   ['tokens-changements-contrats-forge', 'Recherche des contrats arrêtée par la forge', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES, contrats: { etat: 'arretee', cause: 'forge' } }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
-  ['tokens-changements-depliee', 'Bande dépliée, toutes les natures, par collection', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
-  ['tokens-changements-modifiees', 'Filtre Modifiées', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.chg-liste .puce-element[data-element="modifiee"]' }]],
-  ['tokens-changements-renommees', 'Filtre Renommées', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.chg-liste .puce-element[data-element="renommee"]' }]],
-  ['tokens-changements-nouvelles', 'Filtre Nouvelles', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.chg-liste .puce-element[data-element="nouvelle"]' }]],
-  ['tokens-changements-retirees', 'Filtre Retirées, avec la collection décochée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.chg-liste .puce-element[data-element="retiree"]' }]],
-  ['tokens-changements-replie', 'Collection de huit lignes, repliée sur un lien', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_LONGUES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
-  ['tokens-changements-replie-deplie', 'Collection de huit lignes, dépliée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_LONGUES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.chg-liste .btn-texte' }]],
+  ['tokens-changements-depliee', 'Feuille des changements, toutes les natures, par collection', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
+  ['tokens-changements-modifiees', 'Filtre Modifiées', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.feuille-corps .puce-element[data-element="modifiee"]' }]],
+  ['tokens-changements-renommees', 'Filtre Renommées', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.feuille-corps .puce-element[data-element="renommee"]' }]],
+  ['tokens-changements-nouvelles', 'Filtre Nouvelles', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.feuille-corps .puce-element[data-element="nouvelle"]' }]],
+  ['tokens-changements-retirees', 'Filtre Retirées, avec la collection décochée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.feuille-corps .puce-element[data-element="retiree"]' }]],
+  ['tokens-changements-replie', 'Feuille avec les huit lignes de la collection', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_LONGUES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
+  ['tokens-changements-replie-deplie', 'Feuille de huit lignes après un changement de filtre', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_LONGUES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.feuille-corps .puce-element[data-element="tout"]' }]],
   ['tokens-changements-rien-a-publier', 'Rien à publier, identique à la demande ouverte', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ identique: true, rienAPublier: true })]],
   ['tokens-changements-historique', 'Identique à la dernière version de l’historique, Publier actif', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'historique', identique: true })]],
   ['tokens-changements-historique-liste', 'Changements contre la dernière version de l’historique', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'historique', entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],

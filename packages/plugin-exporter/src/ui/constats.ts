@@ -1,6 +1,6 @@
 /**
  * Les données de la carte commune pour ce que l'Exporter garde : un point à corriger du moteur (`diagnostic`) et un constat du relevé des
- * collections. Ce fichier ne pose aucun nœud du DOM ; le socle dessine la carte (`creerCarteDeConstat`).
+ * collections. Les noms du point le rattachent aux cartes des collections. Le socle dessine le constat (`creerCarteDeConstat`).
  *
  * La tête dit la gravité : un point `danger` ou un constat bloquant est bloquant, le reste est à vérifier. La ligne Où nomme le fichier
  * du dépôt ou la collection ; l'encart liste porte les éléments, de sorte qu'un objet paraît une fois par carte.
@@ -15,6 +15,16 @@ import type { PointACorriger } from './components/CompteRendu';
 import type { ConstatDeCollection } from '../tokens/collections';
 import type { ConflitDePublication } from '../tokens/exportTokens';
 import { TEXTES } from './textes';
+import type { PointBloquant } from '../tokens/contenuConstruit';
+import type { ReleveDesCollections } from '../tokens/collections';
+
+/** Les points du moteur nomment leurs collections dans le titre ou dans les éléments, sans identifiant de collection. */
+export function collectionsDuPoint(point: PointBloquant, releve: ReleveDesCollections): string[] {
+  return releve.collections.filter(({ nom }) =>
+    point.titre.includes(`collection « ${nom} »`)
+    || point.elements?.some(element => element.startsWith(`${nom} / `) || element.includes(`collection « ${nom} »`) || element === `Collection « ${nom} »`),
+  ).map(({ id }) => id);
+}
 
 /** L'identifiant de l'action qui sélectionne les calques du point. */
 export const ID_SELECTIONNER = 'selectionner';

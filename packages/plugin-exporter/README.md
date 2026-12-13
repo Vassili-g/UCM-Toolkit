@@ -27,8 +27,8 @@ dépôt »](../../README.md#construire-le-plugin-depuis-ce-dépôt).
 | Exporter les tokens | Rien, elle lit le fichier courant | `tokens.json` : les variables locales, avec leurs alias et leurs modes, dans la version 3 du format de tokens |
 
 Une équipe qui ne publie que des contrats désactive « Gérer les tokens » dans
-l'onglet Général de la configuration. La commande des tokens disparaît, et
-l'analyse d'un composant ne vérifie plus que les tokens sont fusionnés.
+les Réglages. La commande des tokens disparaît.
+L'analyse d'un composant ne vérifie plus que les tokens sont fusionnés.
 
 Un contrat cite ses tokens sous les noms que `tokens.json` écrit. `ucm tokens
 css` tire de `tokens.json` une feuille CSS, modes compris
@@ -122,8 +122,10 @@ dans son `ucm.config.json`. Le plugin lit ce fichier au test de connexion : le
 designer découvre un fichier fautif avant d'exporter. Sans ce fichier, les
 valeurs par défaut s'appliquent, les mêmes que celles de `ucm check`.
 
-La configuration contient une liste de dépôts, chacun avec son URL, sa branche
-de base et son jeton, et le dépôt actif, que « Se connecter » choisit. Sur
+La destination du pied ouvre un tiroir pour choisir, ajouter ou gérer les dépôts.
+Chaque dépôt garde son URL, sa branche de base et son jeton.
+« Télécharger sur ce poste » choisit l'export local.
+Chaque destination conserve son choix de tokens. Sur
 GitHub, un fine-grained Personal Access Token limité au repository, avec
 `Contents: Read and write` et `Pull requests: Read and write`. Sur GitLab, un
 jeton personnel fine-grained limité au projet, avec `Project: Read`,
@@ -161,8 +163,8 @@ designer ait besoin de lire.
 
 ## Mesurer une analyse
 
-Chaque analyse se mesure, sans build dédié. Après le verdict, l'onglet Général de la
-configuration affiche « Analyse en 4,2 s » sous la version de schéma. Un clic déplie la
+Chaque analyse se mesure, sans build dédié. Après le verdict, les Réglages
+affichent « Analyse en 4,2 s » sous la version de schéma. Un clic déplie la
 durée de chaque étape, et « Copier la trace » copie l'objet JSON complet. La
 même trace part dans la console du plugin
 (`Plugins > Development > Open console`), sur une ligne `[ucm:mesure]` :

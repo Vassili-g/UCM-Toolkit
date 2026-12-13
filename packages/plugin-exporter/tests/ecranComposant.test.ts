@@ -23,7 +23,7 @@ function ouvrir(bandes = controles, local = false) {
   return t;
 }
 const vue = (t: ReturnType<typeof ouvrir>) => t.vue('composant');
-const publier = (t: ReturnType<typeof ouvrir>) => comme(t.app.querySelector('.pied-publication')).querySelectorAll('button').find((b) => b.classList.contains('btn-primary'))!;
+const publier = (t: ReturnType<typeof ouvrir>) => comme(t.app.querySelector('.pied-de-publication')).querySelectorAll('button').find((b) => b.classList.contains('btn-primary'))!;
 
 test('7.1 le sceau bloquant donne son geste dans l’en-tête', () => {
   const t = ouvrir([{ cle: 'sceau', etat: 'bloquant', cause: 'perime-empreinte' }]);
@@ -59,7 +59,7 @@ test('4.6 variables absentes, bande ouverte et pied grisé', () => {
   assert.equal(comme(vue(t).querySelector('.nombre')).textContent, '2');
   assert.equal(vue(t).querySelectorAll('.bande-element.tenue').length, 2);
   assert.equal(publier(t).disabled, true);
-  assert.ok(comme(t.app.querySelector('.pub-quoi')).textContent.includes('contrôle'));
+  assert.ok(comme(t.app.querySelector('.etat-de-publication')).textContent.includes('contrôle'));
   comme(vue(t).querySelector('.bande-element[aria-expanded]')).clic();
   assert.equal(comme(vue(t).querySelector('.bande-element[aria-expanded]')).getAttribute('aria-expanded'), 'false');
   assert.equal(comme(vue(t).querySelector('.ouvert')).hidden, true);
@@ -76,7 +76,7 @@ test('4.6 publication réussie dans le corps', () => {
   t.recevoir({ type: 'status', state: 'success', text: 'Merge request ouverte.', operation: 2 });
   assert.ok(vue(t).textContent.includes('Ouvrir la merge request'));
   assert.equal(vue(t).querySelectorAll('.bande-element').length, 0);
-  assert.equal(comme(t.app.querySelector('.pub-quoi')).textContent, 'Publié');
+  assert.equal(comme(t.app.querySelector('.etat-de-publication')).textContent, 'Publié');
   vue(t).querySelectorAll('button').find((b) => b.textContent === 'Ouvrir la merge request')!.clic();
   assert.deepEqual(t.envois.at(-1), { type: 'open-external', url: 'https://gitlab.com/o/r/-/merge_requests/1' });
 });
@@ -104,7 +104,7 @@ test('4.6 rien de nouveau dans le corps', () => {
 test('4.6 nom du fichier rendu par l’analyse dans la carte et le pied', () => {
   const t = ouvrir([], true);
   assert.ok(comme(vue(t).querySelector('.cc-chemin')).textContent.includes('Button.contract.json'));
-  assert.equal(comme(t.app.querySelector('.pub-quoi')).textContent, 'Button.contract.json');
+  assert.equal(comme(t.app.querySelector('.etat-de-publication')).textContent, 'Button.contract.json');
 });
 
 test('4.6 un contrat devenu identique pendant la publication garde son information', () => {
@@ -112,7 +112,7 @@ test('4.6 un contrat devenu identique pendant la publication garde son informati
   t.recevoir({ type: 'verdict', code: 'identique', etat: '', texte: 'Déjà publié sur main.', action: null, operation: 2 });
   t.recevoir({ type: 'status', state: 'success', text: 'Aucun changement.', operation: 2 });
   assert.ok(comme(vue(t).querySelector('.ton-info')).textContent.includes('Déjà publié'));
-  assert.notEqual(comme(t.app.querySelector('.pub-quoi')).textContent, 'Publié');
+  assert.notEqual(comme(t.app.querySelector('.etat-de-publication')).textContent, 'Publié');
 });
 
 test('4.6 le résumé d’une ancienne opération ne remplace pas le nouveau sujet', () => {
