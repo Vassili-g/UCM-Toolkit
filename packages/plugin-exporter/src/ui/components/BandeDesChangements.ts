@@ -1,4 +1,4 @@
-/** La bande ouvre la feuille haute du socle. Le tableau groupe toutes les lignes par collection et garde sa tête entre les filtres. */
+/** La bande ouvre la feuille haute du socle. Les filtres et la tête du tableau restent fixes pendant le défilement des collections. */
 import { creerAlerte, creerIcone, libelleDuType } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerBande, creerBandeTenue, creerGroupeDePuces, creerPuce } from 'ucm-plugin-socle/src/ui/Bande';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';

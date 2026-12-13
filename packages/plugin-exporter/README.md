@@ -26,7 +26,7 @@ dépôt »](../../README.md#construire-le-plugin-depuis-ce-dépôt).
 | Exporter le composant | Exactement un composant ou un set de variantes sélectionné | `<IdentifiantCode>.contract.json` : variantes, états, structure, tokens, icônes, règles d'usage |
 | Exporter les tokens | Rien, elle lit le fichier courant | `tokens.json` : les variables locales, avec leurs alias et leurs modes, dans la version 3 du format de tokens |
 
-Une équipe qui ne publie que des contrats désactive « Gérer les tokens » dans
+Une équipe qui ne publie que des contrats désactive la gestion des tokens dans
 les Réglages. La commande des tokens disparaît.
 L'analyse d'un composant ne vérifie plus que les tokens sont fusionnés.
 
@@ -123,8 +123,9 @@ designer découvre un fichier fautif avant d'exporter. Sans ce fichier, les
 valeurs par défaut s'appliquent, les mêmes que celles de `ucm check`.
 
 La destination du pied ouvre un tiroir pour choisir, ajouter ou gérer les dépôts.
+Sans dépôt, le tiroir ouvre le formulaire d'ajout.
 Chaque dépôt garde son URL, sa branche de base et son jeton.
-« Télécharger sur ce poste » choisit l'export local.
+L'option du poste choisit l'export local.
 Chaque destination conserve son choix de tokens. Sur
 GitHub, un fine-grained Personal Access Token limité au repository, avec
 `Contents: Read and write` et `Pull requests: Read and write`. Sur GitLab, un
@@ -134,6 +135,9 @@ jeton personnel fine-grained limité au projet, avec `Project: Read`,
 machine et n'apparaît ni dans l'interface, ni dans les journaux, ni dans le
 document Figma. Il ne part que vers le dépôt pour lequel il a été saisi, dont
 l'adresse ne se modifie plus après l'enregistrement.
+
+L'engrenage ouvre les Réglages sans onglets. Ils portent la gestion des tokens,
+la version du schéma, la mesure de l'analyse et le format de tokens lu.
 
 Un export dont le contenu est identique à ce qui est déjà déposé n'ouvre pas de
 seconde demande. Le plugin dit où il a trouvé le même contenu.
