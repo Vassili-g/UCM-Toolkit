@@ -207,7 +207,7 @@ test('changer de destination par le tiroir : chaque destination retrouve son pro
 
   selecteur(t).clic();
   assert.deepEqual(options(t).map((option) => option.getAttribute('aria-pressed')), ['true', 'false', 'false']);
-  assert.deepEqual(lignes(t), ['principale, GitHub', 'recette, GitLab', TEXTES.destination.detailDuPoste]);
+  assert.deepEqual(lignes(t), [TEXTES.destination.ligneDuDepot(GITHUB.baseBranch, 'GitHub'), TEXTES.destination.ligneDuDepot(GITLAB.baseBranch, 'GitLab'), TEXTES.destination.detailDuPoste]);
   assert.deepEqual(textes(options(t).map((option) => comme(option.querySelector('.option-de-destination-texte')).children[0])), ['systeme-de-test', 'gabarit-de-test', TEXTES.destination.telechargerSurCePoste]);
 
   options(t)[1].clic();
