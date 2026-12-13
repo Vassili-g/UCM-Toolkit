@@ -12,7 +12,13 @@ Ce plan suit la piste P45 de `docs/notes/Recherches/Evolutions globales/pistes.j
 ## Étape 0. Maquette
 
 - [x] 0.1 (b5503146) Maquette des quatre constats, avant et après (points 1 à 4). Agent : conversation principale. Chaque constat est figé depuis la galerie réelle de son plugin, puis modifié dans son DOM. Le tableau final pose les questions au mainteneur. Maquette : [MAQUETTE-CONSTATS-PRECIS.html](./Maquettes/MAQUETTE-CONSTATS-PRECIS.html).
-- [ ] 0.2 (mainteneur) Choix sur la maquette. Dépend de : 0.1.
+- [x] 0.2 (mainteneur) Choix sur la maquette. Dépend de : 0.1. Le mainteneur a délégué les choix : chaque question suit la recommandation de la maquette.
+  - Q1 : les modes de la carte des couches vont dans un encart sous la phrase.
+  - Q2 : avec un seul mode, l'encart nomme ce mode.
+  - Q3 : le geste ne cite pas le mode d'une variable à un seul mode (`mentionDeMode`).
+  - Q4 : la carte cite jusqu'à trois palettes d'origine, puis la première suivie du compte des autres.
+  - Q5 : primitives passe en mention, comme toute collection citée.
+  - Q6 : le geste ne répète pas le mode que la ligne Où cite déjà.
 
 ## Étape 1. Palettes
 
