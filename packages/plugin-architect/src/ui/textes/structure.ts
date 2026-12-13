@@ -83,11 +83,14 @@ export const TEXTES_STRUCTURE = {
   pageDifferente: 'La page de ce fichier (elevation/page) n’a pas la couleur du fond réglé dans UCM Palettes. Palettes et Architect ne vérifient donc pas les contrastes contre la même page.',
   themeNonReconnuStatut: 'Répondez à la question de collection dans la section Noms',
   // Carte groupée des couches (QV-3)
-  variablesQuiVisentUneCouche: (variables: number, modes: number): { readonly debut: string; readonly milieu: string; readonly suite: string; readonly fin: string } => ({
+  variablesQuiVisentUneCouche: (variables: number): { readonly debut: string; readonly milieu: string; readonly fin: string } => ({
     debut: variables === 1 ? '1 variable de ' : `${variables} variables de `,
     milieu: variables === 1 ? ' est liée à une variable de ' : ' sont liées à des variables de ',
-    suite: modes === 1 ? '.' : ', sur ',
-    fin: modes === 1 ? '' : `${modes} modes.`,
+    fin: '.',
+  }),
+  // L'encart des modes de la carte groupée : « Dans le mode Light. », « Dans les modes Light et Dark. »
+  modesDeLaCouche: (modes: number): { readonly debut: string; readonly entre: string; readonly dernier: string; readonly fin: string } => ({
+    debut: modes === 1 ? 'Dans le mode ' : 'Dans les modes ', entre: ', ', dernier: ' et ', fin: '.',
   }),
   // Où le régler : les gestes de structure sont dans le kit, que les constats de composant disent aussi
   ...GESTES_DE_STRUCTURE,
@@ -103,6 +106,10 @@ export const TEXTES_STRUCTURE = {
   choisirLaLibrary: 'Dans la Configuration, choisissez la library qui contient ces variables',
   choisirLaCible: 'Dans la fenêtre Variables, choisissez à quelle variable lier cette couleur',
   changerSaCible: 'Dans la fenêtre Variables, modifiez la liaison de cette variable',
+  // Les mêmes gestes quand le constat nomme sa variable (et son mode) : le texte entoure les mentions
+  choisirLaCibleDe: { debut: 'Dans la fenêtre Variables, choisissez à quelle variable lier ', fin: '.' },
+  changerSaCibleDe: { debut: 'Dans la fenêtre Variables, modifiez la liaison de ', fin: '.' },
+  enModeCite: ' en mode ',
   choisirUneCibleDans: (attendues: string): string => `Dans la fenêtre Variables, liez cette couleur à une variable de ${attendues}`,
   lierAUneCouleur: 'Dans la fenêtre Variables, liez cette variable à une variable de couleur',
   lierALaCouleurDe: (attendues: string): string => `Dans la fenêtre Variables, liez cette variable à une couleur de ${attendues}`,

@@ -322,13 +322,13 @@ const ouvertEnTete = (constats, attendre) => [
 ETATS.push(
   {
     id: 't-sens-partage', titre: 'Tokens, texte des boutons d’une palette partagée', quand: 'Les variables de secondary se répartissent entre les deux tables : UCM ne sait pas quel texte les boutons portent.',
-    regarder: 'Dans Nuances, une carte à vérifier par mode : « Texte sur secondary, que les boutons et les encadrés partagent » ; dessous, deux réponses, « Passer au texte blanc » et « Passer au texte noir », chacune avec un bouton et un encadré dessinés dans la couleur, légendés « Bouton » et « Encadré » ; aucune réponse n’est cochée ; la ligne grise dit le mode.',
+    regarder: 'Dans Nuances, une carte à vérifier par mode : « Texte sur secondary, que les boutons et les encadrés partagent » ; dessous, deux réponses, « Passer au texte blanc » et « Passer au texte noir », chacune avec un bouton et un encadré dessinés dans la couleur, légendés « Bouton » et « Encadré » ; aucune réponse n’est cochée ; la ligne grise dit le mode, et le geste dit « Dans la fenêtre Variables, choisissez à quelle variable lier theme secondary/solid/foreground. » sans répéter le mode.',
     existe: true,
     atteinte: ouvertEnTete(e4a.sensPartage, CARTES_A_FAIRE),
   },
   {
     id: 't-couches-groupees', titre: 'Tokens, couches groupées', quand: 'Huit couleurs de theme visent primitives sur deux modes, une vise layout ; le designer lit la première carte.',
-    regarder: 'Dans Couches, une carte par couple de collection et de couche visée : « 4 variables de theme visent primitives, sur 2 modes. » et « 1 variable de theme vise layout, sur 1 mode. » ; sous la phrase, « Choisissez une cible dans brands ou utility dans la fenêtre Variables » ; l’encart liste les quatre variables, une par ligne.',
+    regarder: 'Dans Couches, une carte par couple de collection et de couche visée : « 4 variables de theme sont liées à des variables de primitives. » et « 1 variable de theme est liée à une variable de layout. » ; l’encart nomme d’abord les modes (« Dans les modes Light et Dark. », « Dans le mode Light. »), puis liste les variables, une par ligne ; sous l’encart, « Dans la fenêtre Variables, liez cette couleur à une variable de brands ou utility ».',
     existe: true,
     atteinte: ouvertEnTete(e4a.couches, CARTES_A_FAIRE),
   },

@@ -82,7 +82,7 @@ test('E4.6 : les couches d’une collection et d’une couche visée forment une
   ], SANS_NOMS);
   assert.equal(lus.length, 2);
   const [primitives, layout] = lus;
-  assert.equal(texte(primitives.phrase), '2 variables de `theme` sont liées à des variables de `primitives`, sur 2 modes.');
+  assert.equal(texte(primitives.phrase), '2 variables de `theme` sont liées à des variables de `primitives`.');
   assert.equal(texte(layout.phrase), '1 variable de `theme` est liée à une variable de `layout`.');
   assert.equal(primitives.statut, 'Dans la fenêtre Variables, liez cette couleur à une variable de brands ou utility');
   assert.deepEqual(primitives.variables, ['theme/primary/page/border', 'theme/primary/page/divider']);
@@ -94,8 +94,8 @@ test('E4.6 : la carte groupée liste ses 2 variables dans l’encart', () => {
   const hote = comme(monter([carte]).couches);
   assert.equal(hote.querySelectorAll('.carte-constat').length, 1);
   const lignes = hote.querySelectorAll('.carte-constat-liste-ligne');
-  assert.equal(lignes.length, 2, 'les deux variables sont listées dans l’encart');
-  assert.deepEqual(lignes.map((ligne) => ligne.querySelectorAll('.mention-variable').length), [1, 1]);
+  assert.equal(lignes.length, 3, 'la ligne des modes, puis les deux variables listées dans l’encart');
+  assert.deepEqual(lignes.map((ligne) => ligne.querySelectorAll('.mention-variable').length), [0, 1, 1]);
 });
 
 test('E4.6 : « Aucune collection n’est reconnue comme theme » est une information en tête, pas une carte', () => {
