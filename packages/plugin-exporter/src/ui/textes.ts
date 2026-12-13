@@ -233,6 +233,11 @@ export const TEXTES = {
     selectionnerLesLayers: (nombre: number) => `Sélectionner les ${nombre} layers`,
     /** Ce que le choix publie sous un même nom ou en plusieurs versions : le texte de la carte de chaque porteur. */
     conflit: {
+      'prefixe-reserve': {
+        quoi: 'Une collection utilise le nom réservé « styles ».',
+        consequence: 'La collection et les styles ne peuvent pas être publiés sous le même nom.',
+        geste: 'Renommez la collection dans Figma, puis actualisez.',
+      },
       'prefixe-partage': {
         quoi: 'Ces collections donnent le même début de nom à leurs variables.',
         consequence: 'Le développeur ne peut plus distinguer les variables de ces collections dans le fichier de tokens.',

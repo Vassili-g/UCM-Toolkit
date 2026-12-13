@@ -529,6 +529,23 @@ Les chemins, les alias, les autres valeurs et le champ `opacity` de `com.ucm.ali
 
 Un lecteur qui divisait les opacités de variables par 100 doit suivre la version du fichier avant de fusionner le premier réexport en version 3. `contractVersion` ne change pas.
 
+### Version 4
+
+Classe 10. Les styles locaux ajoutent trois types composés, `typography`,
+`shadow` et `gradient`, sous le groupe réservé `styles`. La marque de la
+racine vaut `4`. Une collection publiée dont le préfixe normalisé vaut
+`styles` ou commence par `styles.` bloque la publication.
+
+Les champs sans équivalent DTCG restent dans `com.ucm.figmaStyle`, avec leurs
+noms Figma et seulement leurs valeurs différentes du défaut. La
+[forme courante](./FORMAT.md#partie-2--export-tokens) décrit leurs unités et les
+conversions des typographies.
+
+Le kit lit encore les versions 1 à 3, y compris leurs collections nommées
+`styles`. Les valeurs des variables gardent leur forme de la version 3.
+Le consommateur met à jour son lecteur avant le réexport pour lire ces trois
+types composés. `contractVersion` et le schéma `Contract` ne changent pas.
+
 ### Sélection de l'export (`com.ucm.selection`)
 
 Classe 12. Un export fait avec un choix écrit à la racine, après `com.ucm.axes`, `$extensions["com.ucm.selection"]` : pour chaque collection locale et chaque collection de library citée, son préfixe, ses `key` Figma (`ids`, au plus dix) et si elle est exportée, avec les dossiers, modes et rangées d'extension exclus d'une collection exportée. Un export sans choix ne l'écrit pas. `TOKENS_FORMAT_VERSION` ne monte pas : un lecteur de valeurs ignore `$extensions`, et seul le catalogue du kit lit la clé, pour taire les absences qu'une exclusion explique.

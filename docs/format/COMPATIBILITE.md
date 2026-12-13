@@ -121,7 +121,7 @@ lecteur doit pouvoir distinguer les deux sens.
 
 `tokens.json` porte sa version à la racine du document, dans
 `$extensions["com.ucm.formatVersion"]`. C'est un entier positif, et la version
-courante est `3`. Un fichier sans marque est dans la forme d'origine, que le
+courante est `4`. Un fichier sans marque est dans la forme d'origine, que le
 plugin publiait avant la version `1`. [FORMAT.md](./FORMAT.md#partie-2--export-tokens)
 décrit ces formes.
 
@@ -130,9 +130,9 @@ Le kit lit la marque avant tout token, et la classe en cinq états :
 | Valeur observée | État | Effet sur `ucm check` | Qui corrige |
 |---|---|---|---|
 | marque absente | `origine` | lecture du fichier | personne |
-| `3` | `courante` | lecture du fichier | personne |
-| `1` ou `2` | `ancienne` | lecture du fichier | personne ; le prochain réexport monte la version |
-| entier supérieur à `3` | `future` | refus, avant la lecture des tokens | le mainteneur du repository, en mettant à jour les paquets UCM |
+| `4` | `courante` | lecture du fichier | personne |
+| `1`, `2` ou `3` | `ancienne` | lecture du fichier | personne ; le prochain réexport monte la version |
+| entier supérieur à `4` | `future` | refus, avant la lecture des tokens | le mainteneur du repository, en mettant à jour les paquets UCM |
 | toute autre valeur, ou un document ou `$extensions` qui n'est pas un objet | `invalide` | refus, avant la lecture des tokens | le designer, en relançant l'export des tokens |
 
 `VERSIONS_DE_TOKENS_LUES` porte la fenêtre, et elle est énumérée : un entier
@@ -161,6 +161,10 @@ valeurs avant de fusionner le premier réexport d'une nouvelle version.
 
 ### L'ordre d'une nouvelle version du format de tokens
 
+La version 4 ajoute les types composés `typography`, `shadow` et `gradient`
+sous le groupe réservé `styles`. Les versions 1 à 3 restent lues. Les valeurs
+des variables conservent la forme de la version 3.
+
 La version 3 publie les opacités de variables en fractions. Le kit lit encore les versions 1 et 2 en pourcentages lorsqu'une couleur composée cite une variable par `opacityReference`. Le réexport conserve donc la couleur finale. La CLI recopie chaque feuille `number` sans inférence d'unité.
 
 1. Les trois paquets npm sortent ensemble, le kit en premier : un kit qui
@@ -179,7 +183,11 @@ le réexport comme une version future. Aucun des deux ne se rattrape par une
 seule pull request, le producteur et le consommateur vivant dans deux
 repositories.
 
-Les chemins des tokens ne changent pas d'une version à l'autre. Les clés `$value`
+La version 4 réserve le préfixe `styles` à la publication. Le designer renomme
+une collection qui occupe cette racine avant de réexporter, puis le développeur
+adapte les références à cette collection.
+
+Hors de cette racine réservée, les chemins des tokens ne changent pas d'une version à l'autre. Les clés `$value`
 et les références restent les mêmes. Les valeurs changent de forme et la racine
 reçoit la marque. Aucune référence d'un contrat déjà fusionné ne cesse donc de
 résoudre.

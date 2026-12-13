@@ -40,6 +40,8 @@ export {
   EXTENSION_AXE_TOKENS,
   EXTENSION_AXES_TOKENS,
   EXTENSION_ID_TOKENS,
+  EXTENSION_STYLE_FIGMA,
+  GROUPE_STYLES_TOKENS,
   EXTENSION_MODES_TOKENS,
   EXTENSION_SELECTION_TOKENS,
   EXTENSION_SURCHARGES_TOKENS,
@@ -50,10 +52,13 @@ export {
   VERSIONS_DE_TOKENS_LUES,
   etatDuFormatDeTokens,
   fractionDOpaciteSelonVersion,
+  prefixeReserveAuxStyles,
   valeurDuToken,
 } from './tokens.js';
 export type {
   AliasOpaciteDeToken,
+  ArretDeDegrade,
+  ChampDeToken,
   AxeDeTokens,
   CollectionDeLaSelection,
   CouleurDeToken,
@@ -63,12 +68,15 @@ export type {
   DureeDeToken,
   EtatDuFormatDeTokens,
   ExtensionsDuDocument,
+  ExtensionDeStyleFigma,
   FamilleDeToken,
   GroupeDeTokens,
   LibraryDeLaSelection,
+  OmbreDeToken,
   RefusDeValeur,
   SelectionDeTokens,
   TokenDeDocument,
+  TypographieDeToken,
   ValeurDeToken,
 } from './tokens.js';
 export {

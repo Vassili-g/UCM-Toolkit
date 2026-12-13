@@ -30,6 +30,7 @@ import {
   fractionDOpaciteSelonVersion,
   normalizeName,
   poidsDeGraisse,
+  prefixeReserveAuxStyles,
   tokenCssVariable,
 } from '@ucm-kit/core/format';
 import { cheminDeReference, indexerTokensDtcg, refusDesNomsCss, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
@@ -2368,11 +2369,11 @@ export type PorteurDeConflit = { sorte: 'collection' | 'library'; id: string; no
 
 /**
  * Ce qui empêche de publier le choix tel quel, et que la carte de chaque porteur doit dire : une library publiée de même préfixe
- * qu'une autre collection publiée, locale ou de library, ou deux versions d'une collection de library dont les modes ne se concilient pas.
+ * qu'une autre collection publiée, locale ou de library, un préfixe réservé aux styles, ou des versions de library aux modes inconciliables.
  * `id` d'une library : sa `key`.
  */
 export type ConflitDePublication = {
-  genre: 'prefixe-partage' | 'versions-de-library';
+  genre: 'prefixe-partage' | 'prefixe-reserve' | 'versions-de-library';
   /** Le préfixe partagé, ou la `key` de la library. */
   cibleId: string;
   porteurs: PorteurDeConflit[];
@@ -2397,6 +2398,9 @@ function conflitsDeLaPublication(locales: readonly VariableCollection[], bibliot
   }
   const conflits: ConflitDePublication[] = [];
   for (const [prefixe, porteurs] of [...parPrefixe].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (prefixeReserveAuxStyles(prefixe)) {
+      for (const porteur of porteurs) conflits.push({ genre: 'prefixe-reserve', cibleId: prefixe, porteurs: [porteur] });
+    }
     // Deux collections locales de même préfixe gardent leur constat d'avant : les axes et les collisions de chemin.
     if (porteurs.length > 1 && porteurs.some(({ sorte }) => sorte === 'library')) conflits.push({ genre: 'prefixe-partage', cibleId: prefixe, porteurs });
   }
@@ -2449,6 +2453,16 @@ function pointsDeCollisionDeChemin(index: VariableIndex, variables: readonly Var
 function constaterLesConflits(conflits: readonly ConflitDePublication[], bibliotheques: readonly BibliothequePubliee[], warnings: string[]): void {
   const libelle = ({ sorte, nom }: PorteurDeConflit) => `${sorte === 'library' ? 'Library' : 'Collection'} « ${nom} »`;
   for (const conflit of conflits) {
+    if (conflit.genre === 'prefixe-reserve') {
+      warnings.push(noterLesParties(warnings, {
+        severite: 'danger',
+        famille: 'fichier',
+        titre: `La collection « ${conflit.porteurs[0].nom} » utilise le nom réservé « styles ».`,
+        impact: TEXTES.constats.conflit['prefixe-reserve'].consequence,
+        action: TEXTES.constats.conflit['prefixe-reserve'].geste,
+      }));
+      continue;
+    }
     if (conflit.genre === 'prefixe-partage') {
       warnings.push(noterLesParties(warnings, {
         severite: 'danger',

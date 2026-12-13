@@ -249,7 +249,7 @@ test("un fichier incohérent est refusé, même avec --sans-modes", () => {
 });
 
 test("une version future du format est refusée", () => {
-  assert.equal(lancer({ tokens: documentAvec(undefined, { a: { b: nombre(1) } }, 4) }).code, 1);
+  assert.equal(lancer({ tokens: documentAvec(undefined, { a: { b: nombre(1) } }, 5) }).code, 1);
 });
 
 /** Une feuille de `color` surchargée par `marque-b` dans le mode `dark`. */

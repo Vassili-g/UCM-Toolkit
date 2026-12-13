@@ -12,7 +12,7 @@
  */
 
 /** La version du format de tokens que le moteur écrit. */
-export const TOKENS_FORMAT_VERSION = 3;
+export const TOKENS_FORMAT_VERSION = 4;
 
 /**
  * Les versions marquées que ce paquet sait lire, la courante comprise.
@@ -21,7 +21,7 @@ export const TOKENS_FORMAT_VERSION = 3;
  * présumée lisible : chaque version décide nommément laquelle elle accueille
  * encore, et laquelle sort de la fenêtre.
  */
-export const VERSIONS_DE_TOKENS_LUES: readonly number[] = [1, 2, 3];
+export const VERSIONS_DE_TOKENS_LUES: readonly number[] = [1, 2, 3, 4];
 
 /** La clé de `$extensions`, à la racine du document, qui porte la version. */
 export const EXTENSION_VERSION_TOKENS = 'com.ucm.formatVersion';
@@ -53,6 +53,59 @@ export type DureeDeToken = { value: number; unit: 's' };
  */
 export type CourbeDeToken = [number, number, number, number];
 
+/** Une référence peut remplacer chaque champ d'une valeur composée. */
+export type ChampDeToken<T> = T | `{${string}}`;
+
+/** Les cinq champs du type DTCG `typography`, l'interligne étant un rapport. */
+export type TypographieDeToken = {
+  fontFamily: string;
+  fontSize: ChampDeToken<DimensionDeToken>;
+  fontWeight: ChampDeToken<number>;
+  lineHeight: ChampDeToken<number>;
+  letterSpacing: ChampDeToken<DimensionDeToken>;
+};
+
+/** Une ombre conserve sa place dans le tableau et son caractère interne. */
+export type OmbreDeToken = {
+  color: ChampDeToken<CouleurDeToken>;
+  offsetX: ChampDeToken<DimensionDeToken>;
+  offsetY: ChampDeToken<DimensionDeToken>;
+  blur: ChampDeToken<DimensionDeToken>;
+  spread: ChampDeToken<DimensionDeToken>;
+  inset: ChampDeToken<boolean>;
+};
+
+/** La position d'un arrêt de dégradé est une fraction de 0 à 1. */
+export type ArretDeDegrade = {
+  color: ChampDeToken<CouleurDeToken>;
+  position: ChampDeToken<number>;
+};
+
+/** Les réglages Figma sans champ DTCG, écrits seulement hors de leur défaut. */
+export type ExtensionDeStyleFigma = {
+  fontStyle?: string;
+  textCase?: 'ORIGINAL' | 'UPPER' | 'LOWER' | 'TITLE' | 'SMALL_CAPS' | 'SMALL_CAPS_FORCED';
+  textDecoration?: 'NONE' | 'UNDERLINE' | 'STRIKETHROUGH';
+  paragraphSpacing?: ChampDeToken<number>;
+  paragraphIndent?: ChampDeToken<number>;
+  lineHeight?: { unit: 'PIXELS'; value: ChampDeToken<number> };
+  letterSpacing?: { unit: 'PERCENT' | 'PIXELS'; value: ChampDeToken<number> };
+  lineHeightTrim?: 'NONE' | 'CAP_HEIGHT';
+  gradientType?: 'GRADIENT_LINEAR' | 'GRADIENT_RADIAL' | 'GRADIENT_ANGULAR' | 'GRADIENT_DIAMOND';
+  gradientTransform?: [[number, number, number], [number, number, number]];
+};
+
+/** La racine réservée aux styles locaux, indépendante des noms de collections. */
+export const GROUPE_STYLES_TOKENS = 'styles';
+
+/** La clé qui conserve les réglages de style sans équivalent DTCG. */
+export const EXTENSION_STYLE_FIGMA = 'com.ucm.figmaStyle';
+
+/** Un préfixe publié ne peut occuper ni la racine des styles ni un de ses dossiers. */
+export function prefixeReserveAuxStyles(prefixe: string): boolean {
+  return prefixe === GROUPE_STYLES_TOKENS || prefixe.startsWith(`${GROUPE_STYLES_TOKENS}.`);
+}
+
 /**
  * La valeur d'un token dans un mode : une référence `{chemin}` ou un littéral.
  * `null` est écrit quand un alias vise une variable absente.
@@ -62,6 +115,9 @@ export type ValeurDeToken =
   | CourbeDeToken
   | DimensionDeToken
   | DureeDeToken
+  | TypographieDeToken
+  | ChampDeToken<OmbreDeToken>[]
+  | ChampDeToken<ArretDeDegrade>[]
   | FamilleDeToken
   | number
   | string
@@ -77,6 +133,9 @@ export interface TokenDeDocument {
     | 'dimension'
     | 'duration'
     | 'fontFamily'
+    | 'typography'
+    | 'shadow'
+    | 'gradient'
     | 'number'
     | 'string'
     | 'boolean';
@@ -91,6 +150,7 @@ export interface TokenDeDocument {
     [EXTENSION_ALIAS_OPACITE_TOKENS]?: Record<string, AliasOpaciteDeToken>;
     /** La `key` Figma de la variable, locale ou de library. */
     [EXTENSION_ID_TOKENS]?: string;
+    [EXTENSION_STYLE_FIGMA]?: ExtensionDeStyleFigma;
   };
 }
 
@@ -260,7 +320,7 @@ export function etatDuFormatDeTokens(document: unknown): EtatDuFormatDeTokens {
 /** Une opacité de variable en fraction ; sans version (Figma ou forme d'origine), la valeur est un pourcentage. */
 export function fractionDOpaciteSelonVersion(valeur: unknown, version?: number): number | null {
   if (typeof valeur !== 'number' || !Number.isFinite(valeur)) return null;
-  const maximum = version === 3 ? 1 : 100;
+  const maximum = version !== undefined && version >= 3 ? 1 : 100;
   return valeur >= 0 && valeur <= maximum ? valeur / maximum : null;
 }
 

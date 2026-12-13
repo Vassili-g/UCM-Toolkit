@@ -1774,12 +1774,12 @@ groupes, puis les groupes de tokens :
 
 ```json
 {
-  "$extensions": { "com.ucm.formatVersion": 3 },
+  "$extensions": { "com.ucm.formatVersion": 4 },
   "primitives": { "terracota": { "600": { "$value": { "colorSpace": "srgb", "components": [0.7568627450980392, 0.26666666666666666, 0.054901960784313725], "alpha": 1 }, "$type": "color" } } }
 }
 ```
 
-La valeur est un entier positif, et la version courante est `3`. Un groupe ne
+La valeur est un entier positif, et la version courante est `4`. Un groupe ne
 porte jamais cette marque, et une propriété homonyme sous un groupe ne compte
 pas. Un fichier sans marque est dans la **forme d'origine**, celle que le plugin
 publiait avant la version `1` : couleur en hexadécimal `#rrggbb` ou
@@ -1789,6 +1789,50 @@ dans la forme du module, et laisse en `string` les familles, les durées et les
 easings. Ce que le kit fait de chaque valeur de la marque, et qui corrige un
 refus, est dans
 [COMPATIBILITE.md](./COMPATIBILITE.md#la-version-du-format-de-tokens).
+
+La version `4` ajoute les styles locaux sous le groupe réservé `styles`, avec
+les branches `typography`, `shadow` et `gradient`. Les dossiers du nom Figma
+deviennent des groupes normalisés dans leur branche. Une collection publiée
+dont le préfixe normalisé vaut `styles` ou commence par `styles.` bloque la
+publication. `stylesheet` et `theme.styles` restent admis. Cette réserve ne
+change pas la lecture des collections des versions `1` à `3`.
+
+| Style | `$type` | `$value` |
+|---|---|---|
+| Texte | `typography` | objet avec `fontFamily`, `fontSize`, `fontWeight`, `lineHeight`, `letterSpacing` |
+| Ombre | `shadow` | tableau ordonné d'objets avec `color`, `offsetX`, `offsetY`, `blur`, `spread`, `inset` |
+| Dégradé | `gradient` | tableau ordonné d'arrêts avec `color` et `position` |
+
+Une typographie porte une famille de police, une taille en dimension px, une
+graisse numérique, un interligne en rapport et un espacement des lettres en
+dimension px. L'interligne Figma en px est divisé par la taille. L'interligne
+en pourcentage est divisé par 100. L'espacement des lettres en pourcentage
+devient la taille multipliée par ce pourcentage, divisé par 100.
+
+Une ombre conserve l'ordre des effets Figma. Ses décalages, son flou et son
+étalement sont des dimensions en px. `inset` vaut `true` pour une ombre interne
+et `false` pour une ombre portée. Un arrêt de dégradé porte une couleur et une
+position entre 0 et 1. Chaque champ composé peut citer un token par une
+référence entre accolades.
+
+La feuille conserve les réglages sans champ DTCG dans
+`$extensions["com.ucm.figmaStyle"]`, seulement s'ils diffèrent du défaut Figma.
+Les clés gardent les noms Figma. `textCase`, `textDecoration`,
+`paragraphSpacing`, `paragraphIndent` et `lineHeightTrim` conservent leur
+valeur. `lineHeight` conserve `{ "unit": "PIXELS", "value": 24 }` quand le
+rapport provient de pixels. `letterSpacing` conserve son unité `PERCENT` ou
+`PIXELS` et sa valeur avant conversion. `fontStyle` conserve le style de
+police, ou sa référence quand `fontWeight` reçoit une graisse convertie depuis
+la valeur finale. Une typographie cite la variable dans `fontWeight`
+seulement si son token est publié en `number`. Sinon, elle porte le poids
+numérique donné par la table du kit. `gradientType` et `gradientTransform`
+conservent le type et la matrice Figma du dégradé.
+
+Un interligne `AUTO` bloque le style, car DTCG ne le représente pas. Un effet
+de flou de calque ou d'arrière-plan bloque le style pour la même raison. Un
+nom de graisse inconnu de la table du kit bloque la typographie. Une valeur
+finale qui change entre les modes d'une collection exclue bloque le style si
+la résolution de son alias perd cette différence.
 
 **1. Forme des valeurs.** Le `$type` et la forme de `$value` suivent le type de
 la variable Figma :

@@ -10,7 +10,7 @@ the repository that implements the component. The plugin and the readers both
 import the format from this package.
 
 ```sh
-npm install @ucm-kit/core@0.20.6
+npm install @ucm-kit/core@0.21.0
 ```
 
 Most repositories never call this package directly. They run
@@ -90,9 +90,9 @@ of five states:
 | Mark at the root | State | `controlerRepository` |
 |---|---|---|
 | absent | `origine` | reads the file |
-| `2` | `courante` | reads the file |
-| `1` | `ancienne` | reads the file; the next export raises the version |
-| an integer above `2` | `future` | blocks before reading a token; a developer upgrades the UCM packages |
+| `4` | `courante` | reads the file |
+| `1`, `2` or `3` | `ancienne` | reads the file; the next export raises the version |
+| an integer above `4` | `future` | blocks before reading a token; a developer upgrades the UCM packages |
 | any other value, or a document or `$extensions` that is not an object | `invalide` | blocks before reading a token; the designer runs the token export again |
 
 `VERSIONS_DE_TOKENS_LUES` lists the marks this package reads. An integer below
