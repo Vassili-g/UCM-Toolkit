@@ -14,6 +14,8 @@ export interface ChampUi {
   readonly saisie: HTMLInputElement;
   /** Une erreur vide ou absente retire le message et son lien accessible. */
   poserErreur(erreur?: string): void;
+  /** Remplace le texte d'aide ; un texte vide ou absent retire l'aide et son lien accessible. */
+  poserAide(aide?: string): void;
 }
 
 let identifiant = 0;
@@ -35,14 +37,28 @@ export function creerChamp({ nom, valeur = '', etiquette, type = 'text', aide, e
   element.append(libelle, saisie);
 
   let aideDuChamp: HTMLParagraphElement | undefined;
-  if (aide) {
-    aideDuChamp = document.createElement('p');
-    aideDuChamp.className = 'field-help';
-    aideDuChamp.id = `${saisie.id}-aide`;
-    aideDuChamp.textContent = aide;
-    element.append(aideDuChamp);
-  }
   let erreurDuChamp: HTMLSpanElement | undefined;
+  function relierLesDescriptions(): void {
+    saisie.setAttribute('aria-invalid', String(Boolean(erreurDuChamp)));
+    const descriptions = [erreurDuChamp?.id, aideDuChamp?.id].filter(Boolean).join(' ');
+    if (descriptions) saisie.setAttribute('aria-describedby', descriptions);
+    else saisie.removeAttribute('aria-describedby');
+  }
+  function poserAide(texte?: string): void {
+    if (texte) {
+      if (!aideDuChamp) {
+        aideDuChamp = document.createElement('p');
+        aideDuChamp.className = 'field-help';
+        aideDuChamp.id = `${saisie.id}-aide`;
+        element.insertBefore(aideDuChamp, erreurDuChamp ?? null);
+      }
+      aideDuChamp.textContent = texte;
+    } else {
+      aideDuChamp?.remove();
+      aideDuChamp = undefined;
+    }
+    relierLesDescriptions();
+  }
   function poserErreur(texte?: string): void {
     if (texte) {
       if (!erreurDuChamp) {
@@ -56,11 +72,9 @@ export function creerChamp({ nom, valeur = '', etiquette, type = 'text', aide, e
       erreurDuChamp?.remove();
       erreurDuChamp = undefined;
     }
-    saisie.setAttribute('aria-invalid', String(Boolean(erreurDuChamp)));
-    const descriptions = [erreurDuChamp?.id, aideDuChamp?.id].filter(Boolean).join(' ');
-    if (descriptions) saisie.setAttribute('aria-describedby', descriptions);
-    else saisie.removeAttribute('aria-describedby');
+    relierLesDescriptions();
   }
+  poserAide(aide);
   poserErreur(erreur);
-  return { element, saisie, poserErreur };
+  return { element, saisie, poserErreur, poserAide };
 }

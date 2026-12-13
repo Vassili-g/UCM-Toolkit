@@ -1,5 +1,5 @@
 
-/** Collections locales et libraries cochables, alertes du fichier et compte du choix à publier. */
+/** Variables locales et libraries cochables. Chaque collection porte ses changements et ses bloquants. Les styles attendent P47. */
 import type { PluginMessage } from '../../messages';
 import type { CarteCommandeUi } from './CarteCommande';
 import { createCarteCommande } from './CarteCommande';
@@ -9,13 +9,14 @@ import { cocherUneCollection, cocherUneLibrary, cocherUnDossier, cocherUnMode, c
 import type { VueDuChoix } from '../../tokens/vueDuChoix';
 import type { ConflitDePublication } from '../../tokens/exportTokens';
 import { creerCarteCochable, creerIntertitre, creerPileDeCarte, creerRangee, creerTitreDeRangees } from 'ucm-plugin-socle/src/ui/CarteCochable';
-import { creerAlerte, creerPastilleDeCompte } from 'ucm-plugin-socle/src/ui/Alerte';
+import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerCarteDeConstat } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
-import { carteDeConflit, carteDeConstatDeCollection, carteDePoint } from '../constats';
+import { carteDeConflit, carteDeConstatDeCollection, carteDePoint, collectionsDuPoint } from '../constats';
 import { TEXTES } from '../textes';
 import type { ChangementsDuContenu } from '../../tokens/baseDesChangements';
+import { marquerCarteCiblee } from 'ucm-plugin-socle/src/ui/Changement';
 import type { PointBloquant } from '../../tokens/contenuConstruit';
-import { createBandeDesChangements } from './BandeDesChangements';
+import { createBandeDesChangements, nombreDeChangements, rangerLesChangements } from './BandeDesChangements';
 
 /** Ce que le routeur UI pilote sur la carte des tokens. */
 export interface CarteTokensUi extends CarteCommandeUi {
@@ -28,9 +29,14 @@ export interface CarteTokensUi extends CarteCommandeUi {
   recevoirVue(vue: VueDuChoix): void;
   /** Les changements du contenu construit contre sa base (6.1), que la bande sous les alertes montre ; `null` l'efface. */
   recevoirChangements(changements: ChangementsDuContenu | null): void;
+  recevoirBase(depot: string | null, branche?: string): void;
+  /** Les cartes de styles que P47 fournira ; un tableau vide retire le groupe. */
+  recevoirCartesDeStyles(cartes: readonly HTMLElement[]): void;
+  /** Ouvre la première carte bloquante, la montre à l'écran et la marque. */
+  montrerPremierBloquant(): void;
   /** Les avertissements non bloquants de l'export, rangés « à vérifier » avec les alertes du fichier. */
   recevoirAvertissements(avertissements: readonly string[]): void;
-  /** Les points bloquants de l'export, montrés en tête des alertes du fichier avant tout clic sur Publier. */
+  /** Les points bloquants vont dans les collections nommées, sinon dans les alertes du fichier. */
   recevoirBloquants(points: readonly PointBloquant[]): void;
   /** Le nombre de points bloquants du dernier contenu construit : le pied se grise s'il n'est pas nul. */
   pointsBloquants(): number;
@@ -75,6 +81,8 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
   let avertissements: readonly string[] = [];
   let bloquants: readonly PointBloquant[] = [];
   const depliees = new Set<string>();
+  let cartesDeStyles: readonly HTMLElement[] = [];
+  const cartesCochables = new Map<string, { carte: ReturnType<typeof creerCarteCochable>; prefixe: string; bloquants: number }>();
 
   /** Les deux lignes grises d'une carte, séparées par le point médian de la maquette. */
   const ligneGrise = (gauche: string, droite: string) => `${gauche} · ${droite}`;
@@ -95,11 +103,12 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     if (surtitre) (surtitre as HTMLElement).hidden = true;
     alertes.replaceChildren();
     liste.replaceChildren();
+    cartesCochables.clear();
     alerte = null;
-    bloquants.forEach((point, rang) => alertes.append(creerCarteDeConstat(carteDePoint(point, `bloquant-export-${rang}`), {}, TEXTES.carteDeConstat)));
+    bloquants.filter(point => collectionsDuPoint(point, releve!).length === 0).forEach((point, rang) => alertes.append(creerCarteDeConstat(carteDePoint(point, `bloquant-export-${rang}`), {}, TEXTES.carteDeConstat)));
     for (const nom of etat.apparues.collections) alertes.append(creerAlerte('info', { titre: TEXTES.tokens.collectionApparue(nom) }));
     for (const nom of etat.apparues.libraries) alertes.append(creerAlerte('info', { titre: TEXTES.tokens.libraryApparue(nom) }));
-    (vue?.blocages ?? []).forEach((constat, rang) => alertes.append(creerCarteDeConstat(carteDeConstatDeCollection(constat, `blocage-${rang}`), {}, TEXTES.carteDeConstat)));
+    (vue?.blocages ?? []).filter(constat => !constat.variables.some(v => releve!.collections.some(c => c.id === v.collectionId))).forEach((constat, rang) => alertes.append(creerCarteDeConstat(carteDeConstatDeCollection(constat, `blocage-${rang}`), {}, TEXTES.carteDeConstat)));
     if (!nonLu && publication) {
       const publie = rapprocherLeChoix(releve, publication);
       // Les entrées sans paire ne décrivent aucun élément du fichier ouvert.
@@ -114,7 +123,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     }
     for (const phrase of avertissements) alertes.append(creerAlerte('verifier', { texte: phrase }));
     rendreLaBande();
-    liste.append(creerIntertitre(TEXTES.tokens.collections));
+    liste.append(creerIntertitre(TEXTES.tokensP49.variables));
     for (const c of etat.collections) {
       const collection = releve.collections.find(({ id }) => id === c.id)!;
       const declaree = Object.prototype.hasOwnProperty.call(modesDeclares, c.prefixe);
@@ -123,14 +132,19 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
         : nombre(collection.nombreDeVariables, 'variable');
       const modes = collection.modes.filter(m => !c.modes.includes(normalizeName(m.name)));
       const meta = ligneGrise(variables, !c.exportee ? TEXTES.tokens.nonPubliee : modes.length === 1 ? TEXTES.tokens.unMode : modes.map(m => m.name).join(', '));
-      const constats = releve.constats.filter(constat => constat.variables.some(v => v.collectionId === c.id));
+      const constats = (vue ? [...releve.constats.filter(constat => !constat.bloquant), ...vue.blocages] : releve.constats)
+        .filter(constat => constat.variables.some(v => v.collectionId === c.id));
+      const points = bloquants.filter(point => collectionsDuPoint(point, releve!).includes(c.id));
+      const constat = document.createDocumentFragment();
+      points.forEach((point, rang) => constat.append(creerCarteDeConstat(carteDePoint(point, 'point-' + c.id + '-' + rang), {}, TEXTES.carteDeConstat)));
+      constats.forEach((point, rang) => constat.append(creerCarteDeConstat(carteDeConstatDeCollection(point, 'constat-' + c.id + '-' + rang), {}, TEXTES.carteDeConstat)));
       const conflits = conflitsDe('collection', c.id);
+      const nombreDeBloquants = points.length + constats.filter(point => point.bloquant).length + conflits.length;
       const carteCollection = creerCarteCochable({
+        signe: 'variable', bloquants: nombreDeBloquants, constat: nombreDeBloquants || constats.length ? constat : undefined,
         libelleDeLaCase: TEXTES.tokens.exporterCollection(c.nom), depliable: true, pile: creerPileDeCarte(c.nom, [meta]),
         deplie: depliees.has(c.id),
         auDepliage(ouverte) { if (ouverte) depliees.add(c.id); else depliees.delete(c.id); },
-        droite: constats.length + conflits.length
-          ? [creerPastilleDeCompte(constats.length + conflits.length, conflits.length || constats.some(p => p.bloquant) ? 'bloquant' : 'verifier')] : [],
         auChangement(coche) {
           if (nonLu || occupee || declaree || !etat) return;
           etat = cocherUneCollection(etat, c.id, coche);
@@ -138,6 +152,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
           onChoix?.(rangerLeChoix(etat));
         },
       });
+      cartesCochables.set(c.id, { carte: carteCollection, prefixe: c.prefixe, bloquants: nombreDeBloquants });
       carteCollection.poserLEtat(!c.exportee ? 'vide' : restreinte(c) ? 'partiel' : 'coche');
       carteCollection.poserEcartee(!c.exportee);
       carteCollection.caseACocher.disabled = nonLu || occupee || declaree;
@@ -196,7 +211,6 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       ajouterLesConflits(carteCollection, conflits, 'collection', c.id);
       liste.append(carteCollection.element);
     }
-    if (etat.libraries.length) liste.append(creerIntertitre(TEXTES.tokens.libraries));
     for (const l of etat.libraries) {
       const info = releve.libraries.find(({ key }) => key === l.key);
       if (!info) continue;
@@ -210,10 +224,9 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       nature.textContent = TEXTES.tokens.nature;
       pile[0].append(nature);
       const carteLibrary = creerCarteCochable({
-        libelleDeLaCase: TEXTES.tokens.exporterLibrary(nom), depliable: true, pile,
+        libelleDeLaCase: TEXTES.tokens.exporterLibrary(nom), depliable: true, pile, signe: 'library', bloquants: conflits.length,
         deplie: depliees.has(l.key),
         auDepliage(ouverte) { if (ouverte) depliees.add(l.key); else depliees.delete(l.key); },
-        droite: conflits.length ? [creerPastilleDeCompte(conflits.length, 'bloquant')] : [],
         auChangement(coche) {
           if (nonLu || occupee || !etat) return;
           etat = cocherUneLibrary(etat, l.key, coche);
@@ -221,6 +234,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
           onChoix?.(rangerLeChoix(etat));
         },
       });
+      cartesCochables.set(l.key, { carte: carteLibrary, prefixe: l.prefixe, bloquants: conflits.length });
       carteLibrary.poserLEtat(l.exportee ? 'coche' : 'vide');
       carteLibrary.poserEcartee(!l.exportee);
       carteLibrary.caseACocher.disabled = nonLu || occupee;
@@ -231,6 +245,8 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       ajouterLesConflits(carteLibrary, conflits, 'library', l.key);
       liste.append(carteLibrary.element);
     }
+    if (cartesDeStyles.length) liste.append(creerIntertitre(TEXTES.tokensP49.styles), ...cartesDeStyles);
+    poserLesComptes();
   }
 
   /** La bande range ses lignes dans l'ordre des cartes : les collections du choix, puis ses libraries. */
@@ -239,10 +255,22 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       ...etat.collections.map(({ prefixe, nom }) => ({ prefixe, nom })),
       ...etat.libraries.map(({ key, prefixe, nom }) => {
         const info = releve?.libraries.find((candidate) => candidate.key === key);
-        return { prefixe, nom: info ? info.nomDeLibrary ?? info.nom : nom };
+        return { prefixe, nom: info ? info.nomDeLibrary ?? info.nom : nom, signe: 'library' as const };
       }),
     ] : [];
     bande.mettre(changements, cartes);
+    poserLesComptes();
+  }
+
+  function poserLesComptes(): void {
+    const ordre = [...cartesCochables.values()].map(({ prefixe }) => ({ prefixe, nom: prefixe }));
+    const { groupes, decochees } = rangerLesChangements(changements?.entrees ?? [], ordre);
+    for (const { carte, prefixe, bloquants } of cartesCochables.values()) {
+      const retraits = decochees.filter(entree => entree.prefixe === prefixe);
+      const nombre = nombreDeChangements(retraits.length ? retraits : groupes.find(groupe => groupe.prefixe === prefixe)?.lignes ?? []);
+      carte.poserLesComptes({ compte: { nombre, retraits: retraits.length > 0, libelle: TEXTES.tokensP49.compte(nombre, retraits.length > 0) },
+        bloquants, titreDesBloquants: TEXTES.publication.pointsACorriger(bloquants) });
+    }
   }
 
   /** Les conflits de la vue du choix dont la carte `id` de cette sorte est un porteur. */
@@ -252,7 +280,8 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
   function ajouterLesConflits(carteCochable: ReturnType<typeof creerCarteCochable>, conflits: ConflitDePublication[], sorte: 'collection' | 'library', id: string): void {
     conflits.forEach((conflit, rang) => {
       const porteur = conflit.porteurs.find(p => p.sorte === sorte && p.id === id)!;
-      carteCochable.corps.append(creerCarteDeConstat(carteDeConflit(conflit, porteur, `conflit-${conflit.genre}-${rang}`), {}, TEXTES.carteDeConstat));
+      carteCochable.corps.prepend(creerCarteDeConstat(carteDeConflit(conflit, porteur, `conflit-${conflit.genre}-${rang}`), {}, TEXTES.carteDeConstat));
+      carteCochable.deplier(true);
     });
   }
 
@@ -272,6 +301,8 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       nonLu = true;
       alerte = null;
       depliees.clear();
+      cartesCochables.clear();
+      cartesDeStyles = [];
       modesDeclares = {};
       vue = null;
       changements = null;
@@ -289,6 +320,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     recevoirCollections(valeur) {
       releve = valeur;
       etat = null;
+      cartesCochables.clear();
       nonLu = true;
       alerte = null;
       publication = null;
@@ -313,6 +345,16 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       if (JSON.stringify(valeur) === JSON.stringify(bloquants)) return;
       bloquants = valeur;
       rendre();
+    },
+    recevoirBase: (depot, branche) => bande.recevoirBase(depot, branche),
+    recevoirCartesDeStyles(cartes) { cartesDeStyles = cartes; rendre(); },
+    montrerPremierBloquant() {
+      const premiere = [...cartesCochables.values()].find(carte => carte.bloquants > 0);
+      for (const { carte } of cartesCochables.values()) carte.element.classList.remove('carte-ciblee');
+      if (!premiere) return;
+      premiere.carte.deplier(true);
+      marquerCarteCiblee(premiere.carte.element);
+      premiere.carte.element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     },
     pointsBloquants: () => bloquants.length,
     recevoirChoix(message) {

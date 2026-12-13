@@ -3,11 +3,11 @@ import { TEXTES_DE_CARTE_FR } from 'ucm-plugin-socle/src/ui/textesDeCarte';
 const OUVRIR_CONFIGURATION = 'Ouvrir la configuration';
 const OUVRIR_DEMANDE = 'Ouvrir la demande de fusion';
 
-/** Textes de la barre, de la vue du composant, du pied de publication et des informations de la configuration. */
+/** Textes de la barre, du composant, de la publication, de la configuration et de la revue Tokens. */
 export const TEXTES = {
   enTete: {
-    configuration: 'Configuration',
-    ouvrirConfiguration: OUVRIR_CONFIGURATION,
+    configuration: 'Réglages',
+    ouvrirConfiguration: 'Ouvrir les réglages',
     mode: 'Mode',
     modeTokens: 'Tokens',
     modeComposant: 'Composant',
@@ -163,6 +163,46 @@ export const TEXTES = {
       },
     },
   },
+  /** Provisoires, repris de la maquette de P49 : le lot 4.10 les réécrit. Le tiroir de la destination et la liste des dépôts. */
+  destination: {
+    titre: 'Destination',
+    fermer: 'Fermer',
+    surCePoste: 'Sur ce poste',
+    telechargerSurCePoste: 'Télécharger sur ce poste',
+    detailDuPoste: 'Aucun envoi vers un dépôt',
+    ajouter: 'Ajouter un dépôt',
+    gerer: 'Gérer les dépôts',
+    ligneDuDepot: (branche: string, forge: string) => `${branche}, ${forge}`,
+    nomAccessible: (nom: string, branche?: string) => (branche === undefined ? `Destination, ${nom}` : `Destination, ${nom}, ${branche}`),
+    infobulle: (nom: string, branche?: string) => (branche === undefined ? nom : `${nom}, ${branche}`),
+    voirLePoint: 'Montrer le point à corriger',
+  },
+  depots: {
+    ajouterTitre: 'Ajouter un dépôt',
+    gererTitre: 'Gérer les dépôts',
+    vide: 'Ajoutez un dépôt pour publier vos exports.',
+    reinitialiser: 'Réinitialiser la liste',
+    annuler: 'Annuler',
+    carte: {
+      nouveau: 'Nouveau dépôt',
+      seConnecter: 'Se connecter',
+      connexion: 'Connexion…',
+      adresse: 'Adresse du dépôt',
+      adressePlaceholder: 'https://github.com/mon-org/design-system-v3',
+      dossierRetire: 'Cette adresse désignait un dossier : le ucm.config.json du dépôt décide où vont les exports.',
+      projetRetenu: (depot: string, forge: string, projet: string) => `${depot} ${forge} : ${projet}`,
+      branche: 'Branche de base',
+      jeton: 'Jeton d’accès',
+      jetonEnregistre: 'Token enregistré. Laissez ce champ vide pour le conserver.',
+      enregistrer: 'Enregistrer',
+      supprimer: 'Supprimer',
+      confirmerSuppression: 'Confirmer la suppression',
+    },
+  },
+  reglages: {
+    titre: 'Réglages',
+    fermer: 'Fermer les réglages',
+  },
   informations: {
     copierTrace: 'Copier la trace',
     traceCopiee: 'Trace copiée',
@@ -224,5 +264,12 @@ export const TEXTES = {
         geste: 'Vérifiez que la library est activée dans ce fichier Figma, puis actualisez dans le plugin.',
       },
     },
+  },
+  tokensP49: {
+    variables: 'Variables',
+    styles: 'Styles',
+    retrait: (nombre: number) => nombre === 1 ? '1 variable retirée du dépôt' : nombre + ' variables retirées du dépôt',
+    compte: (nombre: number, retraits: boolean) => retraits ? (nombre === 1 ? 'retirée du dépôt' : 'retirées du dépôt') : (nombre === 1 ? 'changement' : 'changements'),
+    base: (depot: string, branche: string) => 'Comparé à la dernière publication dans ' + depot + ', branche ' + branche + '.',
   },
 };

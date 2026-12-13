@@ -1,18 +1,17 @@
 
 /**
  * Point d'entrée de l'interface UCM Contract Exporter.
- * Il assemble les vues et route les messages entre le DOM et le sandbox Figma.
+ * Il assemble les vues et route les messages entre le DOM et le sandbox Figma. Le choix Tokens alimente aussi la feuille de revue.
+ * Le pied ouvre la destination ou montre le constat bloquant du mode affiché.
  */
-import { CONFIGURATION_PAR_DEFAUT } from '@ucm-kit/core/format';
-import type { JugementTransmis, Mode, PluginMessage, Provenance } from '../messages';
+import type { JugementTransmis, Mode, PluginMessage, Provenance, ReglagesPublics } from '../messages';
 import type { VueDeCommande } from './components/CarteCommande';
 import { createBarre } from './components/Barre';
-import { montrerConfiguration, montrerTravail, type ElementsDeBascule } from 'ucm-plugin-socle/src/ui/EnTete';
 import { createConfigurationPage } from './components/ConfigurationPage';
-import type { OngletConfiguration } from './components/ConfigurationPage';
+import { createListeDesDepots } from './components/ListeDesDepots';
 import { createVueComposant } from './components/VueComposant';
 import { createCarteTokens } from './components/CarteTokens';
-import { createPiedDePublication, type DestinationDuPied, type EtatDuPied } from './components/PiedDePublication';
+import { createPiedDePublication, DESTINATION_PAR_DEFAUT, type DestinationDuPied, type EtatDuPied } from './components/PiedDePublication';
 import { TEXTES } from './textes';
 import { createResizeGrip } from 'ucm-plugin-socle/src/ui/ResizeGrip';
 import { versSandbox } from './pont';
@@ -42,7 +41,7 @@ travail.className = 'travail';
 
 const composant = createVueComposant({
   onCreer: () => demanderCreation(),
-  onConfiguration: () => showConfiguration('depots'),
+  onConfiguration: () => ouvrirLaGestion(),
   onTokens: () => { modeCourant = 'tokens'; versSandbox({ type: 'mode', mode: 'tokens' }); rafraichirLaBarre(); },
   onOuvrir: (url) => versSandbox({ type: 'open-external', url }),
   onTelecharger: telecharger,
@@ -73,29 +72,24 @@ vueTokens.append(tokens.element);
 const vueComposant = composant.element;
 vueComposant.setAttribute('data-vue', 'composant');
 
-const configurationPage = createConfigurationPage();
+const configurationPage = createConfigurationPage({ onFermer: () => showExports() });
 const configPage = configurationPage.element;
 
-/**
- * Les deux pages que la barre alterne. L'engrenage rouvre le dernier onglet consulté pendant la session, Général au
- * premier clic.
- */
-function showConfiguration(onglet: OngletConfiguration = configurationPage.ongletActif()) {
-  configurationPage.ouvrirOnglet(onglet);
+/** Les Réglages remplacent la zone de travail sous la barre, qui reste. Le pied se grise. */
+function showConfiguration() {
   enConfiguration = true;
-  montrerConfiguration(navigation());
+  travail.hidden = true;
+  configPage.hidden = false;
   rafraichirLaBarre();
+  configurationPage.fermer.focus();
 }
 
-/** Les éléments que la bascule du socle montre ou masque. */
-function navigation(): ElementsDeBascule {
-  return { travail, configuration: configPage, settingsButton: barre.settingsButton, backButton: barre.backButton };
-}
-
-function showExports() {
+function showExports(rendreLeFocus = true) {
   enConfiguration = false;
-  montrerTravail(navigation());
+  configPage.hidden = true;
+  travail.hidden = false;
   rafraichirLaBarre();
+  if (rendreLeFocus) barre.settingsButton.focus();
 }
 
 /** Ce que chaque mode a appris de sa dernière opération : le geste que le verdict propose, puis le résultat d'une publication. */
@@ -140,50 +134,82 @@ let depotVise: Extract<PluginMessage, { type: 'depot' }> | null = null;
 /** L'opération en cours : seule une publication produit un résultat que le pied affiche. */
 let operationEnCours: 'analyse' | 'creation' | 'publication' | null = null;
 
+/** Les dépôts enregistrés et le tiroir qui les montre : le pied ouvre et referme le tiroir, la liste dit quelle vue y mettre. */
+const depots = createListeDesDepots({
+  auChoisir: () => pied.fermerLeTiroir(),
+  auDemanderLaVue: (vue) => pied.montrerLaVue(vue),
+  auFermerLAjout: (id) => {
+    if (id !== null) {
+      // Le dépôt est rangé ; le `settings` qui suit dit s'il est la destination et referme le tiroir ou rend la liste.
+      depotAjoute = id;
+      return;
+    }
+    if (depots.vueParDefaut() === 'destination') pied.montrerLaVue('destination');
+    else pied.fermerLeTiroir();
+  },
+});
+
+/** Le dépôt que le formulaire d'ajout vient d'enregistrer, tant que les réglages qui le contiennent n'ont pas été reçus. */
+let depotAjoute: string | null = null;
+
+/** Le dernier `settings` reçu : la destination du pied s'en déduit. */
+let reglagesRecus: ReglagesPublics | null = null;
+
 const pied = createPiedDePublication({
   onPublier: () => demanderPublication(CARTES[modeAffiche()]),
   onTelecharger: demanderLeTelechargement,
-  onDestination: ouvrirLaDestination,
   onOuvrir: (url) => versSandbox({ type: 'open-external', url }),
+  onBlocage: montrerLePointBloquant,
+  onConnexion: ouvrirLaGestion,
+  vues: { destination: depots.destination, gestion: depots.gestion, ajout: depots.nouvelAjout, parDefaut: depots.vueParDefaut },
 });
 
-/** La destination ouvre la configuration, et déplie le dépôt actif quand sa connexion échoue. */
-function ouvrirLaDestination() {
-  const enEchec = connexion.dernier?.state === 'disconnected';
-  showConfiguration(enEchec ? 'depots' : undefined);
-  if (enEchec) configurationPage.montrerLActifEnEchec();
+function montrerLePointBloquant() {
+  if (modeAffiche() === 'tokens') tokens.montrerPremierBloquant();
+  else composant.element.querySelector<HTMLElement>('.ton-bloquant')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
-/** Où l'export du mode irait : l'état de la connexion, ou le nom du fichier téléchargé. */
-function destinationDuPied(mode: Mode): DestinationDuPied {
-  const repli = depotVise?.repli ?? null;
-  const local = depotVise !== null ? repli !== null : connexion.dernier?.state === 'local';
-  if (!local) return { libelle: connexion.dernier?.pastille || TEXTES.enTete.configuration };
-  const fichier = mode === 'tokens' ? CONFIGURATION_PAR_DEFAUT.tokens : composant.nomDuFichier() ?? '';
-  return { libelle: fichier, fichier: true, repli: repli === null ? null : depotVise?.ligne ?? null };
+/** La gestion des dépôts s'ouvre dans le tiroir, sur le dépôt actif quand sa connexion échoue. */
+function ouvrirLaGestion() {
+  pied.montrerLaVue('gestion');
+  depots.montrerLActifEnEchec();
 }
 
-/** Ce que le pied montre : `null` sans sujet, ou sur la page de configuration. */
+/**
+ * Où l'export irait : le dépôt actif et sa branche, ou le poste, par choix du designer (export local) ou faute de dépôt actif.
+ * Avant le premier `settings`, le poste.
+ */
+function destinationDuPied(): DestinationDuPied {
+  if (reglagesRecus === null) return DESTINATION_PAR_DEFAUT;
+  const { exportLocal, actif, depots: enregistres } = reglagesRecus;
+  const depot = exportLocal ? undefined : enregistres.find(({ id }) => id === actif);
+  if (depot === undefined) {
+    const faute = depotVise !== null && depotVise.repli !== null ? depotVise.ligne : null;
+    return { ...DESTINATION_PAR_DEFAUT, repli: exportLocal ? null : faute };
+  }
+  const refusee = connexion.dernier?.state === 'disconnected' ? connexion.dernier.pastille : null;
+  return { signe: 'depot', nom: depot.nom, branche: depot.baseBranch, repli: null, connexion: refusee };
+}
+
+/** Ce que le pied montre : `null` sans sujet. */
 function etatDuPied(): EtatDuPied | null {
-  if (enConfiguration) return null;
   const mode = modeAffiche();
   const carte = CARTES[mode];
   if (mode === 'tokens' ? tokens.resumeDuChoix() === null : !nomDuComposant) return null;
-  const destination = destinationDuPied(mode);
   const ceMode = active === carte;
-  const ici = { quoi: mode === 'tokens' ? tokens.resumeDuChoix()! : composant.nomDuFichier() ?? '', destination,
+  const ici = { quoi: mode === 'tokens' ? tokens.resumeDuChoix()! : composant.nomDuFichier() ?? '',
     ...(mode === 'tokens' && tokens.alerteDuChoix() ? { alerte: tokens.alerteDuChoix()! } : {}) };
   const { action, resultat } = suivi[mode];
-  if (occupee && ceMode && operationEnCours === 'publication') return { sorte: 'en-cours', ...ici };
+  if (occupee && ceMode && operationEnCours === 'publication') return { sorte: 'en-cours', quoi: ici.quoi };
   if (resultat && !occupee) {
-    if (mode === 'composant') return { sorte: 'publie', destination };
-    return { sorte: 'resultat', texte: resultat.texte, destination, ...(resultat.url ? { ouvrir: { url: resultat.url } } : {}) };
+    if (mode === 'composant') return { sorte: 'publie' };
+    return { sorte: 'resultat', texte: resultat.texte, ...(resultat.url ? { ouvrir: { url: resultat.url } } : {}) };
   }
   if (mode === 'tokens') return etatDuPiedDesTokens(ici);
   // Le refus reste celui du sandbox au départ de Publier : ici, le pied dit d'avance pourquoi il ne partira pas.
   const { sceau } = suivi[mode];
   if (sceau && sceau !== 'valide') return { sorte: 'desactive', ...ici, raison: sceau };
-  if (composant.publicationBloquee()) return { sorte: 'desactive', quoi: TEXTES.publication.controleBloquant, destination, raison: null };
+  if (composant.publicationBloquee()) return { sorte: 'bloque', quoi: TEXTES.publication.controleBloquant, cliquable: true };
   if (occupee || !carte.estAnalysee() || action === undefined) return { sorte: 'desactive', ...ici, raison: null };
   if (action === null) return { sorte: 'desactive', ...ici, raison: 'rien-a-publier' };
   return { sorte: 'pret', ...ici, libelle: action };
@@ -193,10 +219,10 @@ function etatDuPied(): EtatDuPied | null {
  * Le pied du mode Tokens se déduit du contenu construit (5.7), sans analyse : il se grise tant qu'aucun contenu n'attend, quand
  * le choix ou le dépôt n'est pas lu (le téléchargement reste offert), quand le contenu est identique à la dernière publication.
  */
-function etatDuPiedDesTokens(ici: { quoi: string; destination: DestinationDuPied; alerte?: string }): EtatDuPied {
+function etatDuPiedDesTokens(ici: { quoi: string; alerte?: string }): EtatDuPied {
   if (verificationDesTokens) return { sorte: 'desactive', ...ici, quoi: TEXTES.publication.verificationEnCours, raison: null };
   // Un point bloquant refuse aussi le téléchargement : le pied n'offre pas le bouton secondaire.
-  if (!occupee && tokens.pointsBloquants() > 0) return { sorte: 'desactive', ...ici, quoi: TEXTES.publication.pointsACorriger(tokens.pointsBloquants()), raison: null };
+  if (!occupee && tokens.pointsBloquants() > 0) return { sorte: 'bloque', quoi: TEXTES.publication.pointsACorriger(tokens.pointsBloquants()), cliquable: true };
   if (choixNonLu) return { sorte: 'desactive', ...ici, raison: 'choix-non-lu', telecharger: true };
   if (tokens.aucuneCollection()) return { sorte: 'desactive', ...ici, raison: 'aucune-collection' };
   if (tokens.libraryIllisible()) return { sorte: 'desactive', ...ici, raison: 'library-illisible' };
@@ -211,17 +237,18 @@ function etatDuPiedDesTokens(ici: { quoi: string; destination: DestinationDuPied
 
 const barre = createBarre({
   onMode: (mode) => {
+    if (enConfiguration) showExports(false);
     if (mode === 'composant') quitterLesTokens();
     modeCourant = mode;
     versSandbox({ type: 'mode', mode });
     rafraichirLaBarre();
   },
   onActualiser: () => {
+    if (enConfiguration) showExports(false);
     if (modeAffiche() === 'tokens') versSandbox({ type: 'actualiser' });
     else demanderAnalyse(composant);
   },
-  onSettings: () => showConfiguration(),
-  onBack: showExports,
+  onSettings: () => (enConfiguration ? showExports() : showConfiguration()),
 });
 
 /** Le mode du dernier message `mode` ou du dernier clic sur la bascule. */
@@ -242,8 +269,10 @@ function rafraichirLaBarre() {
     mode,
     bascule: gestionDesTokens === true,
     actualiser: !occupee && (CARTES[mode].estAnalysee() || (mode === 'tokens' && tokens.resumeDuChoix() !== null)),
-    configuration: enConfiguration,
   });
+  pied.poserLaDestination(destinationDuPied());
+  // Rien ne part pendant une publication, d'un mode ou de l'autre, ni derrière les Réglages ouverts.
+  pied.geler(enConfiguration || (occupee && operationEnCours === 'publication'));
   pied.mettreAJour(etatDuPied());
 }
 
@@ -346,6 +375,18 @@ const connexion: { dernier: Extract<PluginMessage, { type: 'connection' }> | nul
 
 let interfaceMontee = false;
 
+/**
+ * Le formulaire d'ajout a rangé un dépôt : devenu la destination, il referme le tiroir ; sinon le tiroir rend la liste des
+ * destinations, où le nouveau dépôt attend d'être choisi. Un tiroir que le designer a refermé entre-temps reste fermé.
+ */
+function suivreLeDepotAjoute({ actif, exportLocal }: ReglagesPublics) {
+  if (depotAjoute === null) return;
+  const id = depotAjoute;
+  depotAjoute = null;
+  if (actif === id && !exportLocal) pied.fermerLeTiroir();
+  else if (pied.tiroirOuvert()) pied.montrerLaVue('destination');
+}
+
 function quitterLesTokens() {
   empreinteDuPied = null;
   lecturePendantPublication = false;
@@ -389,6 +430,11 @@ function recevoirMessage(message: PluginMessage): void {
   }
   if (message.type === 'changements') tokens.recevoirChangements(message.changements);
 
+  if (message.type === 'settings') {
+    const depot = message.settings.depots.find(depot => depot.id === message.settings.destination);
+    tokens.recevoirBase(depot?.projet ?? null, depot?.baseBranch);
+  }
+
   if (message.type === 'mode') {
     if (message.mode === 'composant') quitterLesTokens();
     modeCourant = message.mode;
@@ -400,6 +446,9 @@ function recevoirMessage(message: PluginMessage): void {
 
   if (message.type === 'settings') {
     configurationPage.acceptRemoteSettings(message.settings);
+    depots.accepterReglages(message.settings);
+    reglagesRecus = message.settings;
+    suivreLeDepotAjoute(message.settings);
     const { destination } = message.settings;
     // Un résultat décrit sa destination : il ne survit qu'à des réglages qui la gardent.
     if (destinationCourante !== null && destination !== destinationCourante) {
@@ -463,9 +512,9 @@ function recevoirMessage(message: PluginMessage): void {
     depotVise = message;
     tokens.recevoirModes(message.modes ?? {});
   }
-  if (message.type === 'depot-enregistre') configurationPage.recevoirEnregistrement(message);
-  if (message.type === 'depot-teste') configurationPage.recevoirTest(message);
-  if (message.type === 'depots-illisibles') configurationPage.signalerDepotsIllisibles(message);
+  if (message.type === 'depot-enregistre') depots.recevoirEnregistrement(message);
+  if (message.type === 'depot-teste') depots.recevoirTest(message);
+  if (message.type === 'depots-illisibles') depots.signalerIllisible(message);
   if (message.type === 'connection') connexion.dernier = message;
 
   if (message.type === 'log' && resultatActuel(message)) active.compteRendu.ajouterPublication(message.text, message.level);
@@ -544,7 +593,7 @@ versSandbox({ type: 'ui-ready' });
 
 window.addEventListener('error', (event: ErrorEvent) => {
   occuper(false);
-  configurationPage.releaseSaveButton();
+  depots.liberer();
   active.ecrireNote('error', `Erreur UI : ${event.message}`);
   active.compteRendu.ajouterPublication(`Erreur UI : ${event.message}`, 'error');
 });

@@ -1,15 +1,11 @@
-/**
- * La bande des changements du mode Tokens (6.2) : ce que le contenu construit change contre sa base, du message `changements` de
- * 6.1. Repliée, elle dit le nombre ; dépliée, des puces de nature, puis une ligne de 22 px par entrée, rangée par collection dans
- * l'ordre des cartes puis par chemin (Q10). Au-delà de cinq lignes, une collection se replie sur un lien. Sans changement, la bande
- * tenue le dit en vert ; sans publication précédente, rien ne se dessine. Pas de date de publication (M9).
- */
+/** La bande ouvre la feuille haute du socle. Le tableau groupe toutes les lignes par collection et garde sa tête entre les filtres. */
 import { creerAlerte, creerIcone, libelleDuType } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerBande, creerBandeTenue, creerGroupeDePuces, creerPuce } from 'ucm-plugin-socle/src/ui/Bande';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
-import { creerChemin, creerPastilleDeCouleur, creerSegmentAncien, creerSegmentNouveau } from 'ucm-plugin-socle/src/ui/Chemin';
-import { creerFleche, creerJeton } from 'ucm-plugin-socle/src/ui/Jeton';
-import { creerSigne, glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
+import { creerSigne } from 'ucm-plugin-socle/src/ui/Signe';
+import { creerGroupeDeChangements, creerLigneDeChangement, creerListeDeChangements, creerTeteDeChangements, type ValeurDeChangement } from 'ucm-plugin-socle/src/ui/Changement';
+import { createFeuille, type FeuilleUi } from 'ucm-plugin-socle/src/ui/Feuille';
+import { creerEtatVide } from 'ucm-plugin-socle/src/ui/EtatVide';
 import type { ChangementsDuContenu } from '../../tokens/baseDesChangements';
 import type { ChangementDeToken, FeuilleAplatie } from '../../tokens/changements';
 import { TEXTES } from '../textes';
@@ -18,13 +14,9 @@ import { TEXTES } from '../textes';
 export type FiltreDeNature = 'tout' | 'modifiee' | 'renommee' | 'nouvelle' | 'retiree';
 const FILTRES: readonly FiltreDeNature[] = ['tout', 'modifiee', 'renommee', 'nouvelle', 'retiree'];
 
-/** Au-delà, une collection se replie sur un lien (6.2). */
-export const LIGNES_PAR_COLLECTION = 5;
-/** Un nom de mode plus long s'abrège : quatre lettres et un point (« Desktop », « Desk. »). */
-const LONGUEUR_D_UN_MODE = 5;
 
 /** Une carte du choix : son préfixe de chemin, son nom, dans l'ordre où les cartes s'affichent. */
-export interface CarteDuChoix { readonly prefixe: string; readonly nom: string }
+export interface CarteDuChoix { readonly prefixe: string; readonly nom: string; readonly signe?: 'variable' | 'library' }
 
 export interface GroupeDeChangements {
   readonly nom: string;
@@ -75,121 +67,32 @@ export function rangerLesChangements(entrees: readonly ChangementDeToken[], cart
   return { groupes, decochees };
 }
 
-/** Un mode abrégé pour la cellule de mode ; le nom entier paraît au survol. */
-export const abregerUnMode = (mode: string): string => (mode.length > LONGUEUR_D_UN_MODE ? `${mode.slice(0, LONGUEUR_D_UN_MODE - 1)}.` : mode);
-
-/** Le mode que la ligne montre : celui qui change seul, sinon le premier qui change, sinon le premier. */
+/** Le mode explicite, sinon le premier qui change, sinon le premier publié. */
 function modeDeLaLigne(entree: ChangementDeToken): string {
   if (entree.mode !== undefined) return entree.mode;
   const { avant, apres } = entree;
   const modes = Object.keys((apres ?? avant)?.v ?? {});
-  if (avant && apres) return modes.find((mode) => avant.v[mode] !== apres.v[mode]) ?? modes[0] ?? '';
-  return modes[0] ?? '';
+  return modes.find(mode => avant && apres && avant.v[mode] !== apres.v[mode]) ?? modes[0] ?? '';
 }
 
-/** Un hexadécimal à huit chiffres se lit sans son opacité pleine : « #aabbccff » devient « #aabbcc ». */
-const hexaLisible = (hexa: string): string => (hexa.length === 9 && hexa.toUpperCase().endsWith('FF') ? hexa.slice(0, 7) : hexa);
-
-function pastilleDe(hexa: string): HTMLElement {
-  const pastille = creerPastilleDeCouleur(hexa);
-  pastille.title = hexaLisible(hexa);
-  return pastille;
+function lireLaValeur(feuille: FeuilleAplatie | undefined, mode: string): ValeurDeChangement | undefined {
+  const couleur = feuille?.h?.[mode];
+  const texte = feuille?.a?.[mode];
+  if (texte === undefined && couleur === undefined) return undefined;
+  const lisible = couleur?.length === 9 && couleur.toUpperCase().endsWith('FF') ? couleur.slice(0, 7) : couleur;
+  return { texte: texte?.startsWith('@') ? enSegments(texte.slice(1)) : texte ?? lisible!, couleur };
 }
-
-/** Une valeur lue : une pastille pour une couleur, un jeton pour un alias, le texte sinon ; `null` quand l'aplati n'en garde rien. */
-function lireLaValeur(feuille: FeuilleAplatie | undefined, mode: string): HTMLElement | null {
-  if (!feuille) return null;
-  const hexa = feuille.h?.[mode];
-  const texte = feuille.a?.[mode];
-  if (texte !== undefined && texte.startsWith('@')) {
-    const jeton = creerJeton('', 'neutre');
-    jeton.append(...(hexa === undefined ? [] : [pastilleDe(hexa)]), enSegments(texte.slice(1)));
-    return jeton;
-  }
-  if (texte !== undefined) {
-    const mot = document.createElement('span');
-    mot.textContent = texte;
-    return mot;
-  }
-  return hexa === undefined ? null : pastilleDe(hexa);
-}
-
-/** La valeur d'avant, estompée. */
-function enveloppeDeLAvant(valeur: HTMLElement): HTMLElement {
-  const element = document.createElement('span');
-  element.className = 'avant';
-  element.append(valeur);
-  return element;
-}
-
-function celluleDesValeurs(entree: ChangementDeToken, mode: string): HTMLElement {
-  const cellule = document.createElement('span');
-  cellule.className = 'chg-val';
-  const avant = lireLaValeur(entree.avant, mode);
-  const apres = lireLaValeur(entree.apres, mode);
-  if (entree.nature === 'retiree') {
-    if (avant) cellule.append(enveloppeDeLAvant(avant));
-  } else if (entree.nature === 'nouvelle') {
-    if (apres) cellule.append(apres);
-  } else if (entree.modifiee === true) {
-    if (avant) cellule.append(enveloppeDeLAvant(avant));
-    if (avant && apres) cellule.append(creerFleche());
-    if (apres) cellule.append(apres);
-  }
-  return cellule;
-}
-
-/** Le chemin de la ligne : groupes gris, variable claire ; la variable d'une nouvelle est verte, celle d'une retirée barrée en rouge. */
-function cheminDeLaLigne(chemin: string, variable: 'nouvelle' | 'retiree' | null): HTMLElement {
-  const complet = enSegments(chemin);
-  if (variable === null) return creerChemin(complet);
-  // Les groupes forment un chemin du socle qui finit par « / » ; sans groupe, son seul segment est vide.
-  const coupe = complet.lastIndexOf('/') + 1;
-  const racine = creerChemin(complet.slice(0, coupe));
-  racine.append((variable === 'nouvelle' ? creerSegmentNouveau : creerSegmentAncien)(complet.slice(coupe)));
-  return racine;
-}
-
-/** Une variable renommée : le préfixe commun une fois, l'ancien segment barré, le nouveau en vert. */
-function cheminRenomme(ancien: string, nouveau: string): HTMLElement {
-  const a = enSegments(ancien).split('/');
-  const b = enSegments(nouveau).split('/');
-  let commun = 0;
-  while (commun < Math.min(a.length, b.length) - 1 && a[commun] === b[commun]) commun += 1;
-  // Le préfixe commun est un chemin du socle qui finit par « / » ; sans préfixe, son seul segment est vide.
-  const racine = creerChemin(a.slice(0, commun).map((segment) => `${segment}/`).join(''));
-  racine.append(creerSegmentAncien(a.slice(commun).join('/')), ' ', creerFleche(), ' ', creerSegmentNouveau(b.slice(commun).join('/')));
-  return racine;
-}
-
-/** Le signe de chaque nature ; « • » pour une valeur modifiée, que le kit n'a pas en glyphe. */
-const SIGNES_DE_NATURE = { modifiee: '•', nouvelle: glypheDe('ajouter'), retiree: glypheDe('retirer'), renommee: glypheDe('avant-apres') } as const;
 
 function ligneDe(entree: ChangementDeToken, prefixe: string, contrats: ChangementsDuContenu['contrats']): HTMLElement {
   const nature = natureDeFiltre(entree);
-  const ligne = document.createElement('div');
-  ligne.className = 'chg-rang';
-  if (nature === 'nouvelle') ligne.classList.add('chg-nouveau');
-  if (nature === 'retiree') ligne.classList.add('chg-retire');
-  ligne.setAttribute('data-nature', nature);
-  const signe = document.createElement('span');
-  signe.className = 'chg-signe';
-  signe.textContent = SIGNES_DE_NATURE[nature as keyof typeof SIGNES_DE_NATURE];
-  let chemin: HTMLElement;
-  if (nature === 'renommee') chemin = cheminRenomme(sansPrefixe(entree.avant!.p, prefixe), sansPrefixe(entree.apres!.p, prefixe));
-  else chemin = cheminDeLaLigne(sansPrefixe(cheminDe(entree), prefixe), nature === 'nouvelle' || nature === 'retiree' ? nature : null);
-  const celluleDuMode = document.createElement('span');
-  if (entree.mode !== undefined) {
-    const mode = document.createElement('span');
-    mode.className = 'chg-mode';
-    mode.textContent = abregerUnMode(entree.mode);
-    mode.title = TEXTES.changements.modeSeulement(entree.mode);
-    celluleDuMode.append(mode);
-  }
-  const valeurs = celluleDesValeurs(entree, modeDeLaLigne(entree));
-  ligne.append(signe, chemin, celluleDuMode, valeurs);
-  const cites = contrats?.etat === 'lu' && (nature === 'retiree' || nature === 'renommee')
-    ? contrats.parToken[entree.avant!.p] : undefined;
+  const mode = modeDeLaLigne(entree);
+  const ligne = creerLigneDeChangement({
+    nature, signe: signeDuType((entree.apres ?? entree.avant)?.t),
+    nom: enSegments(sansPrefixe(cheminDe(entree), prefixe)),
+    ancienNom: entree.avant ? enSegments(sansPrefixe(entree.avant.p, prefixe)) : undefined,
+    avant: lireLaValeur(entree.avant, mode), apres: lireLaValeur(entree.apres, mode), mode: entree.mode,
+  });
+  const cites = contrats?.etat === 'lu' && (nature === 'retiree' || nature === 'renommee') ? contrats.parToken[entree.avant!.p] : undefined;
   if (cites?.length) {
     const icone = creerIcone('verifier');
     icone.setAttribute('data-contrats', '');
@@ -197,31 +100,23 @@ function ligneDe(entree: ChangementDeToken, prefixe: string, contrats: Changemen
     icone.setAttribute('role', 'img');
     icone.setAttribute('aria-label', libelleDuType('verifier'));
     icone.title = TEXTES.changements.contratsCites(cites, nature === 'renommee' ? entree.apres!.p : undefined);
-    valeurs.append(' ', icone);
+    ligne.querySelector('.ligne-changement-tete')!.append(icone);
   }
   return ligne;
 }
 
-function ligneDeCollectionDecochee(entree: ChangementDeToken, cartes: readonly CarteDuChoix[]): HTMLElement {
-  const ligne = document.createElement('div');
-  ligne.className = 'chg-rang chg-retire';
-  ligne.setAttribute('data-nature', 'retiree');
-  const signe = document.createElement('span');
-  signe.className = 'chg-signe';
-  signe.textContent = SIGNES_DE_NATURE.retiree;
-  const chemin = cheminDeLaLigne(cartes.find(({ prefixe }) => prefixe === entree.prefixe)?.nom ?? entree.prefixe ?? '', 'retiree');
-  const resume = document.createElement('span');
-  resume.className = 'chg-resume';
-  resume.textContent = TEXTES.changements.collectionDecochee(entree.nombre ?? 0);
-  ligne.append(signe, chemin, document.createElement('span'), resume);
-  return ligne;
+function signeDuType(type: string | undefined): string {
+  if (type === 'fontFamily') return 'type-string';
+  if (type === 'color' || type === 'string' || type === 'boolean') return 'type-' + type;
+  return 'type-number';
 }
 
 export interface BandeDesChangementsUi {
   readonly element: HTMLElement;
   /** Redessine la bande ; `changements` à `null` l'efface. `cartes` : l'ordre des cartes du choix. */
   mettre(changements: ChangementsDuContenu | null, cartes: readonly CarteDuChoix[]): void;
-  /** Referme la bande et oublie le filtre et les collections dépliées : le fichier ou le dépôt a changé. */
+  recevoirBase(depot: string | null, branche?: string): void;
+  /** Ferme la feuille et oublie le filtre quand le fichier ou le dépôt change. */
   reinitialiser(): void;
 }
 
@@ -230,9 +125,13 @@ export function createBandeDesChangements({ onActualiser }: { onActualiser: () =
   element.className = 'chg-section';
   let changements: ChangementsDuContenu | null = null;
   let cartes: readonly CarteDuChoix[] = [];
-  let ouverte = false;
+  let feuille: FeuilleUi | null = null;
+  let base: { depot: string | null; branche?: string } = { depot: null };
+  let filtres: HTMLElement | null = null;
+  let liste: HTMLElement | null = null;
+  let pied: HTMLElement | null = null;
   let filtre: FiltreDeNature = 'tout';
-  const depliees = new Set<string>();
+
 
   function mentions(c: ChangementsDuContenu): HTMLElement[] {
     const liste: HTMLElement[] = [];
@@ -257,51 +156,60 @@ export function createBandeDesChangements({ onActualiser }: { onActualiser: () =
     return bande;
   }
 
-  function lignesDuGroupe(groupe: GroupeDeChangements, lignes: ChangementDeToken[]): HTMLElement[] {
-    const repliable = lignes.length > LIGNES_PAR_COLLECTION;
-    const vues = repliable && !depliees.has(groupe.nom) ? lignes.slice(0, LIGNES_PAR_COLLECTION) : lignes;
-    const sortie = vues.map((entree) => ligneDe(entree, groupe.prefixe, changements?.contrats));
-    if (repliable) {
-      const replie = !depliees.has(groupe.nom);
-      sortie.push(createButton({
-        label: replie ? TEXTES.changements.autres(lignes.length - LIGNES_PAR_COLLECTION) : TEXTES.changements.replier,
-        variant: 'texte',
-        onClick: () => {
-          if (replie) depliees.add(groupe.nom);
-          else depliees.delete(groupe.nom);
-          rendre();
-        },
-      }));
-    }
-    return sortie;
-  }
-
-  function liste(c: ChangementsDuContenu): HTMLElement {
-    const conteneur = document.createElement('div');
-    conteneur.className = 'chg-liste';
-    const puces = FILTRES.map((id) => creerPuce({
+  function rendreLaFeuille(): void {
+    if (!feuille || !changements || !filtres || !liste || !pied) return;
+    const c = changements;
+    const puces = FILTRES.map(id => creerPuce({
       id, libelle: TEXTES.changements.puces[id], nombre: nombreDeChangements(c.entrees, id),
       nomAccessible: TEXTES.changements.nomDUnePuce(TEXTES.changements.puces[id], nombreDeChangements(c.entrees, id)),
       signe: null, actif: id === filtre,
-    }, (choisi) => {
-      filtre = choisi as FiltreDeNature;
-      rendre();
-    }));
-    conteneur.append(creerGroupeDePuces(TEXTES.changements.nomDesPuces, puces));
-    const gardees = c.entrees.filter((entree) => filtre === 'tout' || natureDeFiltre(entree) === filtre);
+    }, choisi => { filtre = choisi as FiltreDeNature; rendreLaFeuille(); }));
+    filtres.replaceChildren(...puces);
+    const gardees = c.entrees.filter(entree => filtre === 'tout' || natureDeFiltre(entree) === filtre);
     const { groupes, decochees } = rangerLesChangements(gardees, cartes);
-    for (const groupe of groupes) {
-      const titre = document.createElement('div');
-      titre.className = 'chg-collection';
-      titre.textContent = `${groupe.nom} · ${groupe.lignes.length}`;
-      conteneur.append(titre, ...lignesDuGroupe(groupe, groupe.lignes));
+    for (const entree of decochees) {
+      const carte = cartes.find(carte => carte.prefixe === entree.prefixe);
+      groupes.push({ nom: carte?.nom ?? entree.prefixe ?? '', prefixe: entree.prefixe ?? '', lignes: [entree] });
     }
-    conteneur.append(...decochees.map((entree) => ligneDeCollectionDecochee(entree, cartes)));
-    return conteneur;
+    const ordre = (prefixe: string) => cartes.findIndex(carte => carte.prefixe === prefixe);
+    groupes.sort((a, b) => (ordre(a.prefixe) < 0 ? cartes.length : ordre(a.prefixe)) - (ordre(b.prefixe) < 0 ? cartes.length : ordre(b.prefixe)));
+    const sections = groupes.filter(groupe => !decochees.some(entree => entree.prefixe === groupe.prefixe) || groupe.lignes[0]?.nature === 'collection-exclue').map(groupe => {
+      const exclue = groupe.lignes.find(entree => entree.nature === 'collection-exclue');
+      const lignes = exclue ? [retraitDe(exclue)] : groupe.lignes.map(entree => ligneDe(entree, groupe.prefixe, c.contrats));
+      return creerGroupeDeChangements({ nom: groupe.nom, signe: cartes.find(carte => carte.prefixe === groupe.prefixe)?.signe ?? 'variable',
+        compte: nombreDeChangements(groupe.lignes), lignes });
+    });
+    liste.replaceChildren(...(sections.length ? sections : [creerEtatVide(TEXTES.changements.aucun, false)]));
+    pied.textContent = base.depot === null ? TEXTES.changements.source[c.source as 'demande' | 'base' | 'historique' | 'poste']
+      : TEXTES.tokensP49.base(base.depot, base.branche ?? '');
+  }
+
+  function retraitDe(entree: ChangementDeToken): HTMLElement {
+    const retrait = document.createElement('p');
+    retrait.className = 'chg-retrait-collection';
+    retrait.setAttribute('data-nature', 'retiree');
+    retrait.textContent = TEXTES.tokensP49.retrait(entree.nombre ?? 0);
+    return retrait;
+  }
+
+  function ouvrirLaFeuille(): void {
+    if (feuille) return;
+    filtres = creerGroupeDePuces(TEXTES.changements.nomDesPuces, []);
+    const corps = document.createElement('div');
+    liste = creerListeDeChangements();
+    pied = document.createElement('p');
+    corps.append(filtres, creerTeteDeChangements(), liste);
+    feuille = createFeuille({ titre: TEXTES.changements.titre, ancrage: 'haut', corps, pied,
+      onFermer() { feuille = null; filtres = null; liste = null; pied = null; },
+    });
+    // Le socle fait défiler la liste quand elle est un enfant direct du corps de feuille.
+    feuille.element.querySelector('.feuille-corps')!.replaceChildren(...Array.from(corps.children));
+    rendreLaFeuille();
   }
 
   function rendre(): void {
     if (changements === null) {
+      feuille?.fermer();
       element.replaceChildren();
       return;
     }
@@ -310,14 +218,15 @@ export function createBandeDesChangements({ onActualiser }: { onActualiser: () =
     const comparaison = c.source === 'demande' || c.source === 'base' || c.source === 'historique' || c.source === 'poste';
     if (comparaison && c.entrees.length === 0) contenu.push(bandeTenue(c));
     else if (comparaison) {
-      if (filtre !== 'tout' && nombreDeChangements(c.entrees, filtre) === 0) filtre = 'tout';
-      const bande = creerBande({
+      const bande = element.querySelector<HTMLElement>('.bande-element[aria-haspopup="dialog"]') ?? creerBande({
         signe: creerSigne('avant-apres', { taille: 24 }), libelle: TEXTES.changements.titre, nombre: nombreDeChangements(c.entrees),
-        nomAccessible: TEXTES.changements.nomDeLaBande(nombreDeChangements(c.entrees)), ouverte,
-      }, (valeur) => {
-        ouverte = valeur;
-        rendre();
-      });
+        nomAccessible: TEXTES.changements.nomDeLaBande(nombreDeChangements(c.entrees)), ouverte: false,
+      }, ouvrirLaFeuille);
+      bande.setAttribute('aria-label', TEXTES.changements.nomDeLaBande(nombreDeChangements(c.entrees)));
+      bande.querySelector('.nombre')!.textContent = String(nombreDeChangements(c.entrees));
+      bande.removeAttribute('aria-expanded');
+      bande.setAttribute('aria-haspopup', 'dialog');
+      bande.querySelector('.chevron-svg')!.classList.add('suivant');
       bande.title = TEXTES.changements.source[c.source as 'demande' | 'base' | 'historique' | 'poste'];
       contenu.push(bande);
       if (c.source === 'poste' || c.source === 'historique') {
@@ -326,9 +235,10 @@ export function createBandeDesChangements({ onActualiser }: { onActualiser: () =
         source.textContent = TEXTES.changements.source[c.source];
         contenu.push(source);
       }
-      if (ouverte) contenu.push(liste(c));
+
     }
     element.replaceChildren(...contenu);
+    rendreLaFeuille();
   }
 
   return {
@@ -338,10 +248,11 @@ export function createBandeDesChangements({ onActualiser }: { onActualiser: () =
       cartes = ordre;
       rendre();
     },
+    recevoirBase(depot, branche) { base = { depot, branche }; rendreLaFeuille(); },
     reinitialiser() {
-      ouverte = false;
+      feuille?.fermer();
       filtre = 'tout';
-      depliees.clear();
+
       changements = null;
       rendre();
     },

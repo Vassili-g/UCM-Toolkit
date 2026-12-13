@@ -1,7 +1,7 @@
 /**
  * Monte le bundle réel de l'interface (`src/ui/index.ts`) sur le DOM de test du socle, avec ses vraies vues. Le sandbox est
  * remplacé par un pont qui garde ses envois et répond `mode` à `ui-ready`. Les tests de `vuesParMode` et de
- * `vueComposant` pilotent l'interface par les messages que le sandbox enverrait.
+ * `vueComposant` pilotent l'interface par les messages que le sandbox enverrait. Le DOM réduit reçoit les accès de la feuille de revue.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,6 +18,10 @@ import type { OptionsDuCalculateurDeTokens } from '../../src/ui/calculDesTokens'
 Object.assign(ElementDeTest.prototype, {
   click(this: ElementDeTest) { this.clic(); },
   removeChild(this: ElementDeTest, enfant: ElementDeTest) { enfant.remove(); return enfant; },
+  prepend(this: ElementDeTest, ...enfants: ElementDeTest[]) {
+    const premier = this.firstChild;
+    for (const enfant of enfants) this.insertBefore(enfant, premier);
+  },
   after(this: ElementDeTest, ...enfants: ElementDeTest[]) {
     const parent = this.parent;
     if (!parent) return;
@@ -26,6 +30,13 @@ Object.assign(ElementDeTest.prototype, {
     for (const enfant of enfants) enfant.parent = parent;
   },
 });
+
+/** Le compte du socle lit `lastChild` et la feuille teste `HTMLElement`, absents du DOM réduit. */
+export function completerLeDomDeRevue(): void {
+  Object.defineProperty(ElementDeTest.prototype, 'lastChild', { configurable: true, get() { return this.childNodes.at(-1) ?? null; } });
+  Object.defineProperty(globalThis, 'HTMLElement', { configurable: true, value: ElementDeTest });
+  Object.assign(document, { removeEventListener() {} });
+}
 
 const source = ts.transpileModule(readFileSync(join(__dirname, '../../src/ui/index.ts'), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
@@ -37,6 +48,7 @@ export type Message = Record<string, unknown> & { type: string };
 /** Monte l'interface, répond `mode` à `ui-ready` et rend ce que le test pilote. */
 export function monter(modeInitial: 'tokens' | 'composant' = 'tokens', calculateur?: Omit<OptionsDuCalculateurDeTokens, 'rendre'>) {
   poserLeDom();
+  completerLeDomDeRevue();
   const app = new ElementDeTest('DIV');
   const envois: Message[] = [];
   const ecoutesDuDocument = new Map<string, () => void>();
@@ -44,7 +56,10 @@ export function monter(modeInitial: 'tokens' | 'composant' = 'tokens', calculate
   const document = Object.assign(globalThis.document, {
     getElementById: () => app, body: new ElementDeTest('BODY'),
     addEventListener: (nom: string, rappel: () => void) => ecoutesDuDocument.set(nom, rappel),
+    removeEventListener: (nom: string) => { ecoutesDuDocument.delete(nom); },
   });
+  // Les composants envoient par `parent.postMessage` (`ui/pont.ts`), sans passer par la substitution de `./pont` ci-dessous.
+  Object.assign(globalThis, { parent: { postMessage: ({ pluginMessage }: { pluginMessage: Message }) => { envois.push(JSON.parse(JSON.stringify(pluginMessage))); } } });
   const contexte = {
     exports: {},
     onmessage: undefined as undefined | ((evenement: unknown) => void),

@@ -1,7 +1,7 @@
 ﻿/** La liste des collections est pilotée par les messages réels du sandbox. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { comme } from '../../plugin-socle/tests/aides/domDeTest';
+import { comme, textes } from '../../plugin-socle/tests/aides/domDeTest';
 import { rapprocherLeChoix, rangerLeChoix, cocherUneCollection, cocherUnDossier } from '../src/tokens/choix';
 import type { ReleveDesCollections } from '../src/tokens/collections';
 import { monter } from './aides/interfaceMontee';
@@ -28,7 +28,7 @@ function ouvrir(etat = initial(), options: Record<string, unknown> = {}, lecture
   return t;
 }
 const cartes = (t: ReturnType<typeof ouvrir>) => t.vue('tokens').querySelectorAll('.carte');
-const pied = (t: ReturnType<typeof ouvrir>) => comme(t.app.querySelector('.pied-publication'));
+const pied = (t: ReturnType<typeof ouvrir>) => comme(t.app.querySelector('.pied-de-publication'));
 
 test('5.5 trois collections locales donnent trois cartes cochées avec leurs comptes', () => {
   const t = ouvrir();
@@ -36,7 +36,7 @@ test('5.5 trois collections locales donnent trois cartes cochées avec leurs com
   assert.deepEqual(cartes(t).map(c => comme(c.querySelector('.case')).checked), [true, true, true]);
   for (const n of [10, 20, 30]) assert.ok(cartes(t).some(c => c.textContent.includes(`${n} variables`)));
   assert.equal(t.vue('tokens').querySelector('.btn-secondary'), null);
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, '60 variables · 3 collections');
+  assert.equal(comme(pied(t).querySelector('.etat-de-publication')).textContent, '60 variables · 3 collections');
 });
 test('5.5 une collection décochée porte non publiée et l’état écarté', () => {
   const t = ouvrir(cocherUneCollection(initial(), 'theme', false));
@@ -47,7 +47,7 @@ test('5.5 un dossier exclu réduit le compte et pose une case partielle', () => 
   const carte = cartes(t).find(c => c.textContent.includes('16 variables sur 20'))!;
   assert.ok(carte);
   assert.equal(comme(carte.querySelector('.case')).indeterminate, true);
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, '56 variables · 3 collections');
+  assert.equal(comme(pied(t).querySelector('.etat-de-publication')).textContent, '56 variables · 3 collections');
 });
 test('5.5 les constats sont comptés sur la collection concernée', () => {
   const t = ouvrir(initial(), {}, { ...releve, constats: [{ genre: 'alias-sans-cible', cibleId: 'absent', bloquant: true,
@@ -81,15 +81,15 @@ test('5.5 une case envoie le choix entier par le geste partagé et actualise le 
   caseACocher.checked = false;
   caseACocher.dispatchEvent(new Event('change'));
   assert.deepEqual(t.envois.filter(e => e.type === 'choix').at(-1), { type: 'choix', choix: rangerLeChoix(cocherUneCollection(initial(), 'theme', false)) });
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, '40 variables · 2 collections');
+  assert.equal(comme(pied(t).querySelector('.etat-de-publication')).textContent, '40 variables · 2 collections');
 });
 test('5.5 aucune collection cochée désactive le pied avec sa raison', () => {
   const etat = initial();
   etat.collections.forEach(c => { c.exportee = false; });
   const t = ouvrir(etat);
   assert.equal(comme(pied(t).querySelector('.btn-primary')).disabled, true);
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, TEXTES.publication.raisons.aucuneCollection);
-  assert.equal(pied(t).dataset.etat, 'desactive');
+  assert.deepEqual(textes(pied(t).querySelectorAll('.pub-notes .pub-repli')), [TEXTES.publication.raisons.aucuneCollection]);
+  assert.equal(comme(pied(t).querySelector('.etat-de-publication')).dataset.ton, 'neutre');
 });
 test('5.5 un choix non lu verrouille les cases et ignore un changement', () => {
   const t = ouvrir(initial(), { nonLu: true });
@@ -297,14 +297,14 @@ test('7.3 un point bloquant de l’export s’affiche en tête des alertes du fi
   assert.ok(carte.textContent.includes(pointBloquant.impact));
   assert.ok(pointBloquant.elements.every((ligne) => carte.textContent.includes(ligne)));
   assert.equal(comme(pied(t).querySelector('.btn-primary')).disabled, true);
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, '1 point à corriger');
-  assert.equal(pied(t).querySelectorAll('.btn-secondary').length, 0, 'le téléchargement suit la règle de Publier');
+  assert.equal(comme(pied(t).querySelector('.etat-de-publication')).textContent, '1 point à corriger');
+  assert.equal(pied(t).querySelectorAll('.pied-de-publication-ligne')[1].querySelectorAll('.btn-secondary').length, 0, 'le téléchargement suit la règle de Publier');
 });
 
 test('7.3 le pied compte les points bloquants', () => {
   const t = ouvrir();
   t.recevoir({ ...contenuConstruit, bloquants: [pointBloquant, { ...pointBloquant, titre: 'Un autre point :' }] });
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, TEXTES.publication.pointsACorriger(2));
+  assert.equal(comme(pied(t).querySelector('.etat-de-publication')).textContent, TEXTES.publication.pointsACorriger(2));
   assert.equal(TEXTES.publication.pointsACorriger(2), '2 points à corriger');
 });
 

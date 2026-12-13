@@ -1,13 +1,13 @@
 /**
  * Les libraries dans la liste du mode Tokens (P23, 5.9) : une carte par library, décochée à l'arrivée, avec le nom que `teamLibrary`
  * rend, un nombre de variables qui suit le choix, les conflits de publication sur la carte de chaque porteur et les cibles illisibles
- * en alerte du fichier et en raison du pied. Les noms de library sont inventés.
+ * dans leur collection et en raison du pied. Les noms de library sont inventés.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { comme } from '../../plugin-socle/tests/aides/domDeTest';
+import { comme, textes } from '../../plugin-socle/tests/aides/domDeTest';
 import { cocherUneCollection, cocherUneLibrary, rangerLeChoix, rapprocherLeChoix } from '../src/tokens/choix';
 import type { EtatDuChoix } from '../src/tokens/choix';
 import { releverLesCollections } from '../src/tokens/collections';
@@ -166,10 +166,10 @@ const vue = (partiel: Partial<VueDuChoix>): { type: string; vue: VueDuChoix } =>
 const cartes = (t: ReturnType<typeof ouvrir>) => [...t.vue('tokens').querySelectorAll('.carte')];
 const carteLibrary = (t: ReturnType<typeof ouvrir>) => cartes(t).find((carte) => carte.querySelector('.nature'))!;
 
-test('5.9 une seule carte « library » sous l’intertitre Libraries, avec le nom de teamLibrary', () => {
+test('5.9 une seule carte « library » dans Variables, avec le nom de teamLibrary', () => {
   const t = ouvrir(releveAvecLibrary('Fondations inventées'));
   const intertitres = [...t.vue('tokens').querySelectorAll('.intertitre')].map((el) => el.textContent);
-  assert.deepEqual(intertitres, ['Collections', 'Libraries']);
+  assert.deepEqual(intertitres, ['Variables']);
   assert.equal(cartes(t).filter((carte) => carte.querySelector('.nature')).length, 1);
   const carte = carteLibrary(t);
   assert.equal(comme(carte.querySelector('.nom')).textContent, 'Fondations inventéeslibrary');
@@ -229,15 +229,16 @@ test('5.9 un conflit de versions est dit sur la carte de la library', () => {
   assert.equal(cartes(t).filter((c) => c.querySelector('.pastille-compte')).length, 1);
 });
 
-test('5.9 une cible illisible est un constat bloquant des alertes du fichier et la raison du pied', () => {
+test('5.9 une cible illisible est un constat bloquant de sa collection et la raison du pied', () => {
   const t = ouvrir(releveAvecLibrary());
-  const pied = comme(t.app.querySelector('.pied-publication'));
+  const pied = comme(t.app.querySelector('.pied-de-publication'));
   assert.equal(comme(pied.querySelector('.btn-primary')).disabled, false);
   const lecture = fichier({ illisible: true });
   t.recevoir(vue({ blocages: vueDuChoix(lecture, choix(lecture)).blocages }));
   const alertes = comme(t.vue('tokens').querySelector('.tokens-alertes'));
-  assert.ok(alertes.textContent.includes(TEXTES.constats.collection['variable-de-library-illisible'].quoi));
-  assert.ok(alertes.textContent.includes('perdue'));
+  const collection = comme(cartes(t).find(carte => carte.textContent.includes('perdue')));
+  assert.ok(collection.textContent.includes(TEXTES.constats.collection['variable-de-library-illisible'].quoi));
+  assert.equal(alertes.textContent.includes('perdue'), false);
   assert.equal(comme(pied.querySelector('.btn-primary')).disabled, true);
-  assert.equal(comme(pied.querySelector('.pub-quoi')).textContent, TEXTES.publication.raisons.libraryIllisible);
+  assert.deepEqual(textes(pied.querySelectorAll('.pub-notes .pub-repli')), [TEXTES.publication.raisons.libraryIllisible]);
 });

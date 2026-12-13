@@ -1,4 +1,4 @@
-/** Le circuit réel de l'écran, branché sur la file du Worker dans le processus. */
+/** Le circuit réel de l'écran et l'attente de son contenu, avec la feuille de revue ouverte ou fermée, sur la file du Worker. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { servirLesCalculsDeTokens } from '../src/ui/calculDesTokensWorker';
@@ -22,6 +22,13 @@ import { monter } from './aides/interfaceMontee';
 import { comme } from '../../plugin-socle/tests/aides/domDeTest';
 
 const json = <T>(valeur: T): T => JSON.parse(JSON.stringify(valeur));
+
+function reglagesDePublication(t: ReturnType<typeof monter>) {
+  const reglages = t.reglages(true);
+  const id = 'github:atelier/interface';
+  return { ...reglages, settings: { ...reglages.settings, destination: id, actif: id,
+    depots: [{ id, forge: 'github', projet: 'atelier/interface', nom: 'interface', repoUrl: 'https://github.com/atelier/interface', baseBranch: 'main', jeton: true }] } };
+}
 
 function lectureInventee(grande = false) {
   const f = grande ? fichierDeTaille() : { fichier: fichierDeVariables() };
@@ -150,28 +157,35 @@ test('P48 2.3 écran : Worker absent, le sandbox reçoit les requêtes sans inst
   assert.deepEqual(b.messages.filter((m) => m.type === 'contenu-construit').at(-1), { type: 'contenu-construit', ...attendu });
 });
 
-for (const nonLu of [false, true]) test(`P48 2.3 pied : vérification en cours avant contenu, puis ${nonLu ? 'Télécharger' : 'Publier'} renvoie son empreinte`, async () => {
+for (const feuilleOuverte of [false, true]) for (const nonLu of [false, true]) test(`P48 2.3 pied ${feuilleOuverte ? 'avec feuille' : 'sans feuille'} : vérification en cours avant contenu, puis ${nonLu ? 'Télécharger' : 'Publier'} renvoie son empreinte`, async () => {
   const worker = workerDansLeProcessus();
   const t = monter('tokens', { fabriquer: () => worker.travailleur, planifier: () => () => {} });
   const collections = [collection('a', 'Tailles', ['Base']), collection('b', 'Espacements', ['Base'])];
   const fichier = avecDesCles({ collections, variables: collections.map((c, i) => variable(c, `v-${i}`, 'grand', 'FLOAT', [8])), textStyles: [] });
   const lecture = instantaneDeLaLecture(lectureDuFichier(fichier));
   const message = { ...messageDeLecture(lecture), nonLu };
-  t.recevoir(t.reglages(true));
+  t.recevoir(reglagesDePublication(t));
   t.recevoir(message);
   worker.avancer();
-  const pied = () => comme(t.app.querySelector('.pied-publication'));
+  const pied = () => comme(t.app.querySelector('.pied-de-publication'));
   const verifierLAttente = () => {
     assert.ok(pied().textContent.includes('Vérification en cours'));
     assert.ok(pied().querySelectorAll('button').filter((b) => ['Publier', 'Télécharger'].includes(b.textContent)).every((b) => b.disabled));
   };
   verifierLAttente();
   worker.vider();
+  if (feuilleOuverte) {
+    t.recevoir({ type: 'changements', changements: { source: 'base', historiqueNonLu: false, posteTropGrand: false,
+      identique: false, rienAPublier: false, entrees: [{ nature: 'nouvelle', apres: { p: 'tailles.grand', t: 'number', v: { '': 'a' }, a: { '': '8' } } }] } });
+    comme(t.vue('tokens').querySelector('.chg-section .bande-element')).clic();
+    assert.ok(document.body.querySelector('.feuille-voile-haut'));
+  }
   if (!nonLu) {
     const caseACocher = comme(t.vue('tokens').querySelector('.case'));
     caseACocher.checked = false; caseACocher.dispatchEvent(new Event('change'));
     assert.equal(caseACocher.checked, false);
     verifierLAttente();
+    if (feuilleOuverte) assert.ok(document.body.querySelector('.feuille-voile-haut'));
     worker.vider();
   }
   assert.equal(pied().textContent.includes('Vérification en cours'), false);
@@ -187,13 +201,13 @@ for (const nonLu of [false, true]) test(`P48 2.3 pied : vérification en cours a
 test('P48 2.4 pied : une génération reçue pendant Publier conserve l’étape et le bouton occupé', async () => {
   const worker = workerDansLeProcessus();
   const t = monter('tokens', { fabriquer: () => worker.travailleur, planifier: () => () => {} });
-  t.recevoir(t.reglages(true));
+  t.recevoir(reglagesDePublication(t));
   const c = collection('dimensions', 'Dimensions', ['Base']);
   const fichier = avecDesCles({ collections: [c], variables: [variable(c, 'large', 'large', 'FLOAT', [8])], textStyles: [] });
   const lecture = messageDeLecture(instantaneDeLaLecture(lectureDuFichier(fichier)));
   t.recevoir(lecture);
   worker.vider();
-  const pied = () => comme(t.app.querySelector('.pied-publication'));
+  const pied = () => comme(t.app.querySelector('.pied-de-publication'));
   const bouton = pied().querySelectorAll('button').find((b) => b.textContent === 'Publier' && !b.disabled)!;
   assert.ok(bouton);
   bouton.clic();
@@ -204,7 +218,7 @@ test('P48 2.4 pied : une génération reçue pendant Publier conserve l’étape
   assert.ok(pied().querySelectorAll('button').filter((b) => ['Publier', 'Télécharger'].includes(b.textContent)).every((b) => b.disabled));
   assert.ok(t.vue('tokens').textContent.includes('Étape inventée'));
   t.recevoir({ type: 'status', state: 'success', text: 'Publication inventée terminée', operation });
-  assert.ok(pied().textContent.includes('Publication inventée terminée'));
+  assert.equal(comme(pied().querySelector('.etat-de-publication .ligne-fixe-texte')).title, 'Publication inventée terminée');
 });
 
 for (const panne of ['perimee', 'echec'] as const) test(`P48 2.5 écran : verifier rendu ${panne} demande le même verdict au sandbox`, async () => {

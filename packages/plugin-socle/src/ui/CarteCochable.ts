@@ -3,7 +3,7 @@
  * Les classes viennent de `langage.css` : `.carte > .tete > .case + .tete-bouton(.pile, .droite)`, puis `.noms-corps`. La case est
  * sœur de la tête, jamais son enfant : un clic sur la case ne déplie pas la carte. Le chevron du socle ferme la droite de la tête
  * et suit `aria-expanded` (à droite replié, en bas déplié). Une carte qui ne se déplie pas a une tête sans bouton ni chevron.
- * Le signe et la dépendance sont facultatifs ; les comptes se remplacent sans refaire la carte. Un constat ouvre le corps.
+ * Le signe et la dépendance sont facultatifs ; les comptes se remplacent sans refaire la carte. Un retrait porte le compte rouge. Un constat ouvre le corps.
  *
  * `creerRangee` pose une rangée du corps : une case et son libellé, un nombre en gris, ou une case grisée dont la raison
  * s'affiche au survol. L'espace coche la case qui a le focus par le comportement natif de la case : aucun écouteur ne le retient.
@@ -150,6 +150,7 @@ export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, d
       }
       compteDeChangements.firstChild!.textContent = String(compte.nombre);
       compteDeChangements.replaceChildren(compteDeChangements.firstChild!, compte.libelle ? ` ${compte.libelle}` : '');
+      compteDeChangements.classList.toggle('compte-retraits', compte.retraits === true);
     } else {
       compteDeChangements?.remove();
       compteDeChangements = undefined;

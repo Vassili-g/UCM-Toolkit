@@ -1,4 +1,4 @@
-/** L'onglet Général dit la version du schéma, la durée de la dernière analyse avec sa trace, et le format de tokens lu. */
+/** Les Réglages disent la version du schéma, la durée de la dernière analyse avec sa trace, et le format de tokens lu. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -33,11 +33,12 @@ function poserLePressePapiers() {
 
 async function creer() {
   const { createConfigurationPage } = await import('../src/ui/components/ConfigurationPage');
-  const page = createConfigurationPage();
-  return { page, racine: comme(page.element), general: comme(page.element.querySelector('.infos-plugin')) };
+  const fermetures = { nombre: 0 };
+  const page = createConfigurationPage({ onFermer: () => { fermetures.nombre += 1; } });
+  return { page, fermetures, racine: comme(page.element), general: comme(page.element.querySelector('.infos-plugin')) };
 }
 
-test('l’onglet Général montre la version du schéma dès qu’elle arrive', async () => {
+test('les Réglages montrent la version du schéma dès qu’elle arrive', async () => {
   const { page, general } = await creer();
   assert.equal(general.hidden, true, 'rien à dire avant la première information');
   page.afficherVersion('15.0');
@@ -45,7 +46,7 @@ test('l’onglet Général montre la version du schéma dès qu’elle arrive', 
   assert.equal(general.querySelector('.infos-version')?.textContent, TEXTES.informations.version('15.0'));
 });
 
-test('l’onglet Général montre la durée de la dernière analyse et ses étapes', async () => {
+test('les Réglages montrent la durée de la dernière analyse et ses étapes', async () => {
   const { page, general } = await creer();
   assert.equal(general.querySelector('.infos-mesure')?.hidden, true);
   page.afficherMesure(TRACE);
@@ -67,7 +68,7 @@ test('« Copier la trace » copie la trace affichée et le dit un instant', asyn
   assert.equal(bouton.textContent, TEXTES.informations.traceCopiee);
 });
 
-test('l’onglet Général montre le format de tokens lu, et l’efface quand une analyse recommence', async () => {
+test('les Réglages montrent le format de tokens lu, et l’efface quand une analyse recommence', async () => {
   const { page, general } = await creer();
   const format = comme(general.querySelector('.infos-format'));
   assert.equal(format.hidden, true);
@@ -78,9 +79,29 @@ test('l’onglet Général montre le format de tokens lu, et l’efface quand un
   assert.equal(format.hidden, true);
 });
 
-test('les informations sont dans le panneau de l’onglet Général, pas dans celui des dépôts', async () => {
+test('les Réglages n’ont ni onglets, ni export local, ni gestion des dépôts', async () => {
+  const { racine } = await creer();
+  assert.equal(racine.querySelectorAll('[role="tab"]').length, 0);
+  assert.equal(racine.querySelector('.onglets'), null);
+  assert.deepEqual(racine.querySelectorAll('.reglage button').map((bouton) => bouton.id), ['gerer-tokens']);
+  assert.equal(racine.querySelector('.carte-depot'), null);
+  assert.equal(racine.querySelectorAll('.reglage').length, 1, 'seul « Gérer les tokens » reste');
+});
+
+test('les Réglages se ferment par un bouton à icône de leur tête', async () => {
+  const { page, racine, fermetures } = await creer();
+  const tete = comme(racine.querySelector('.header-topline'));
+  assert.equal(tete.querySelector('h2')?.textContent, TEXTES.reglages.titre);
+  const fermer = comme(tete.querySelector('.icon-button'));
+  assert.equal(fermer, comme(page.fermer));
+  assert.equal(fermer.getAttribute('aria-label'), TEXTES.reglages.fermer);
+  assert.equal(fermer.textContent, '');
+  fermer.clic();
+  assert.equal(fermetures.nombre, 1);
+});
+
+test('les informations suivent « Gérer les tokens » dans la page', async () => {
   const { racine, general } = await creer();
-  const [, , panneauGeneral, panneauDepots] = racine.children;
-  assert.ok(panneauGeneral.contains(general));
-  assert.equal(panneauDepots.contains(general), false);
+  assert.ok(racine.contains(general));
+  assert.equal(racine.children.at(-1), general);
 });

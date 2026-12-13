@@ -1,11 +1,12 @@
 /**
- * Une carte de la liste des dépôts : repliée, le nom et l'état ou « Se
- * connecter » ; dépliée, les champs du dépôt, le geste de son test et
- * l'endroit où ses exports vont.
+ * Une carte de dépôt : repliée, le nom et l'état ou « Se connecter » ; dépliée, les champs du dépôt, le geste de son test et
+ * l'endroit où ses exports vont. Les champs sont ceux du socle (`creerChamp`).
  *
- * La carte repliée porte deux commandes voisines, le bouton de dépli et
- * « Se connecter » : un bouton ne se place pas dans un autre, et un clic sur
- * « Se connecter » ne déplie pas la carte.
+ * La carte repliée porte deux commandes voisines, le bouton de dépli et « Se connecter » : un bouton ne se place pas dans un
+ * autre, et un clic sur « Se connecter » ne déplie pas la carte.
+ *
+ * En mode formulaire, la carte est le formulaire d'ajout du tiroir : ni en-tête, ni cadre, ni suppression. « Annuler » revient
+ * aux destinations, ou referme le tiroir sans dépôt enregistré.
  */
 import { NOM_CONFIGURATION } from '@ucm-kit/core/format';
 
@@ -15,18 +16,13 @@ import type { EtatDeCarte, ResumeDepot } from '../../connexion';
 import { AIDE_SANS_FORGE, TERMES, avecMajuscule } from '../../forges/termes';
 import type { DepotPublic } from '../../messages';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
+import { creerChamp, type ChampUi } from 'ucm-plugin-socle/src/ui/Champ';
+import { TEXTES } from '../textes';
 
 type NomDeChamp = keyof SettingsInput;
 
 /** Les erreurs de saisie, par champ, et l'erreur générale. */
 export type ErreursDeChamp = SettingsValidation['errors'];
-
-interface ChampUi {
-  wrapper: HTMLLabelElement;
-  input: HTMLInputElement;
-  error: HTMLSpanElement;
-  label: HTMLSpanElement;
-}
 
 /**
  * Découpe un texte autour d'un terme, rendu en gras.
@@ -41,33 +37,6 @@ function enGras(texte: string, terme: string): Node[] {
     fort.textContent = terme;
     return [fort, document.createTextNode(part)];
   });
-}
-
-/** Un champ avec son aide et une zone d'erreur qui ne réserve aucune hauteur. */
-function createField(name: NomDeChamp, label: string, type: string, onChange: () => void): ChampUi {
-  const wrapper = document.createElement('label');
-  wrapper.className = 'field';
-
-  const labelNode = document.createElement('span');
-  labelNode.className = 'field-label';
-  labelNode.textContent = label;
-
-  const input = document.createElement('input');
-  input.className = 'input';
-  input.name = name;
-  input.type = type;
-  input.autocomplete = 'off';
-
-  const error = document.createElement('span');
-  error.className = 'field-error';
-  error.setAttribute('aria-live', 'polite');
-  input.addEventListener('input', () => {
-    error.textContent = '';
-    onChange();
-  });
-
-  wrapper.append(labelNode, input, error);
-  return { wrapper, input, error, label: labelNode };
 }
 
 /** Ce que la liste pilote sur une carte. */
@@ -94,12 +63,15 @@ export interface CarteDepotUi {
 
 export interface OptionsCarteDepot {
   cle: string;
+  /** Présent, la carte est le formulaire d'ajout du tiroir : `auAnnuler` revient à la liste ou ferme le tiroir. */
+  formulaire?: { auAnnuler: () => void };
   onEnregistrer: (carte: CarteDepotUi, settings: SettingsInput) => number;
   onSupprimer: (carte: CarteDepotUi) => void;
   onSeConnecter: (id: string) => void;
 }
 
-export function createCarteDepot({ cle, onEnregistrer, onSupprimer, onSeConnecter }: OptionsCarteDepot): CarteDepotUi {
+export function createCarteDepot({ cle, formulaire, onEnregistrer, onSupprimer, onSeConnecter }: OptionsCarteDepot): CarteDepotUi {
+  const T = TEXTES.depots.carte;
   let depot: DepotPublic | null = null;
   let actif = false;
   let modifiee = false;
@@ -109,6 +81,7 @@ export function createCarteDepot({ cle, onEnregistrer, onSupprimer, onSeConnecte
 
   const element = document.createElement('section');
   element.className = 'carte-depot';
+  if (formulaire) element.classList.add('carte-depot-formulaire');
 
   const entete = document.createElement('div');
   entete.className = 'carte-depot-entete';
@@ -118,7 +91,7 @@ export function createCarteDepot({ cle, onEnregistrer, onSupprimer, onSeConnecte
   const deplier = document.createElement('button');
   deplier.type = 'button';
   deplier.className = 'carte-depot-nom';
-  deplier.textContent = 'Nouveau dépôt';
+  deplier.textContent = T.nouveau;
   deplier.addEventListener('click', (e) => {
     e.stopPropagation();
     api.deplier(corps.hidden);
@@ -129,7 +102,7 @@ export function createCarteDepot({ cle, onEnregistrer, onSupprimer, onSeConnecte
   statut.hidden = true;
 
   const seConnecter = createButton({
-    label: 'Se connecter',
+    label: T.seConnecter,
     variant: 'secondary',
     onClick: (e) => { e.stopPropagation(); if (depot) onSeConnecter(depot.id); },
   });
@@ -162,11 +135,19 @@ export function createCarteDepot({ cle, onEnregistrer, onSupprimer, onSeConnecte
   geste.hidden = true;
 
   const marquerModifiee = () => { modifiee = true; };
-  const repoUrl = createField('repoUrl', 'URL du dépôt', 'text', () => {
+  /** Une saisie efface l'erreur de son champ, puis prévient la carte. */
+  const surSaisie = (champ: ChampUi, suite: () => void) => champ.saisie.addEventListener('input', () => {
+    champ.poserErreur();
+    suite();
+  });
+
+  const repoUrl = creerChamp({ nom: 'repoUrl', etiquette: T.adresse });
+  repoUrl.saisie.autocomplete = 'off';
+  repoUrl.saisie.placeholder = T.adressePlaceholder;
+  surSaisie(repoUrl, () => {
     marquerModifiee();
     suivreLaForge();
   });
-  repoUrl.input.placeholder = 'https://github.com/mon-org/design-system-v3';
 
   /*
    * Ce que l'adresse désigne, lu par la fonction du sandbox. Une adresse de
@@ -176,13 +157,13 @@ export function createCarteDepot({ cle, onEnregistrer, onSupprimer, onSeConnecte
   projetRetenu.className = 'field-help';
   const dossierRetire = document.createElement('span');
   dossierRetire.className = 'field-help';
-  dossierRetire.textContent = 'Cette adresse désignait un dossier : le ucm.config.json du dépôt décide où vont les exports.';
-  repoUrl.wrapper.insertBefore(projetRetenu, repoUrl.error);
-  repoUrl.wrapper.insertBefore(dossierRetire, repoUrl.error);
+  dossierRetire.textContent = T.dossierRetire;
+  repoUrl.element.append(projetRetenu, dossierRetire);
 
-  const baseBranch = createField('baseBranch', 'Branche de base', 'text', marquerModifiee);
-  baseBranch.input.placeholder = 'main';
-  baseBranch.input.value = 'main';
+  const baseBranch = creerChamp({ nom: 'baseBranch', etiquette: T.branche, valeur: 'main' });
+  baseBranch.saisie.autocomplete = 'off';
+  baseBranch.saisie.placeholder = 'main';
+  surSaisie(baseBranch, marquerModifiee);
 
   /* Où les exports de ce dépôt vont, et qui l'a décidé : il se lit, il ne se saisit pas. */
   const destination = document.createElement('div');
@@ -191,40 +172,39 @@ export function createCarteDepot({ cle, onEnregistrer, onSupprimer, onSeConnecte
   destination.append(destinationTitre, destinationDetail);
   destination.hidden = true;
 
-  const jeton = createField('jeton', 'Jeton d’accès', 'password', marquerModifiee);
   /*
-   * Trois enfants du champ plutôt qu'un : la grille de `.field` les espace
-   * elle-même, et chaque droit à cocher tient sa ligne.
+   * L'introduction est l'aide du champ ; les droits à cocher et ce qui convient aussi la suivent en deux éléments : chaque
+   * droit tient sa ligne, que le designer recopie dans l'écran de la forge.
    */
-  const aideIntro = document.createElement('p');
-  aideIntro.className = 'field-help';
+  const jeton = creerChamp({ nom: 'jeton', etiquette: T.jeton, type: 'password', aide: AIDE_SANS_FORGE.intro });
+  jeton.saisie.autocomplete = 'off';
+  surSaisie(jeton, marquerModifiee);
+  const libelleDuJeton = jeton.element.querySelector('.field-label') as HTMLElement;
   const aideDesDroits = document.createElement('ul');
   aideDesDroits.className = 'field-help-droits';
   const aideAussi = document.createElement('p');
   aideAussi.className = 'field-help';
-  jeton.wrapper.insertBefore(aideIntro, jeton.error);
-  jeton.wrapper.insertBefore(aideDesDroits, jeton.error);
-  jeton.wrapper.insertBefore(aideAussi, jeton.error);
+  jeton.element.append(aideDesDroits, aideAussi);
 
   const erreurGenerale = document.createElement('p');
   erreurGenerale.className = 'field-error';
   erreurGenerale.setAttribute('aria-live', 'polite');
 
-  const fields = { repoUrl, baseBranch, jeton };
+  const fields: Record<NomDeChamp, ChampUi> = { repoUrl, baseBranch, jeton };
 
   /**
    * Le libellé, l'aide et le texte du jeton enregistré suivent la forge de
    * l'URL saisie. Sans URL lisible, l'aide nomme les deux forges.
    */
   function suivreLaForge() {
-    const adresse = lireAdresseDuDepot(repoUrl.input.value);
+    const adresse = lireAdresseDuDepot(repoUrl.saisie.value);
     const termes = adresse ? TERMES[adresse.forge] : null;
     projetRetenu.hidden = !adresse;
     dossierRetire.hidden = !adresse?.cheminRetire;
-    if (adresse && termes) projetRetenu.textContent = `${avecMajuscule(termes.depot)} ${termes.forge} : ${adresse.projet}`;
-    jeton.label.textContent = termes ? avecMajuscule(termes.nomDuJeton) : 'Jeton d’accès';
+    if (adresse && termes) projetRetenu.textContent = T.projetRetenu(avecMajuscule(termes.depot), termes.forge, adresse.projet);
+    libelleDuJeton.textContent = termes ? avecMajuscule(termes.nomDuJeton) : T.jeton;
     const aide = termes?.aideDuJeton ?? AIDE_SANS_FORGE;
-    aideIntro.textContent = aide.intro;
+    jeton.poserAide(aide.intro);
     aideDesDroits.replaceChildren(...aide.droits.map((droit) => {
       const ligne = document.createElement('li');
       ligne.textContent = droit;
@@ -233,24 +213,20 @@ export function createCarteDepot({ cle, onEnregistrer, onSupprimer, onSeConnecte
     aideDesDroits.hidden = aide.droits.length === 0;
     aideAussi.textContent = aide.aussi ?? '';
     aideAussi.hidden = aide.aussi === null;
-    jeton.input.placeholder = depot?.jeton && depot.forge === adresse?.forge
-      ? 'Token enregistré. Laissez ce champ vide pour le conserver.'
-      : '';
+    jeton.saisie.placeholder = depot?.jeton && depot.forge === adresse?.forge ? T.jetonEnregistre : '';
   }
 
   function afficherErreurs(erreurs: ErreursDeChamp) {
-    for (const [nom, champ] of Object.entries(fields) as [NomDeChamp, ChampUi][]) {
-      champ.error.textContent = erreurs[nom] ?? '';
-    }
+    for (const [nom, champ] of Object.entries(fields) as [NomDeChamp, ChampUi][]) champ.poserErreur(erreurs[nom]);
     erreurGenerale.textContent = erreurs.general ?? '';
     erreurGenerale.hidden = !erreurs.general;
   }
 
   const enregistrer = createButton({
-    label: 'Enregistrer',
+    label: T.enregistrer,
     variant: 'primary',
     onClick: () => {
-      const settings = { repoUrl: repoUrl.input.value, baseBranch: baseBranch.input.value, jeton: jeton.input.value };
+      const settings = { repoUrl: repoUrl.saisie.value, baseBranch: baseBranch.saisie.value, jeton: jeton.saisie.value };
       // La même validation que le sandbox. Le jeton enregistré n'est connu que
       // par sa présence : un jeton factice le représente.
       const erreurs = validateSettings(
@@ -268,16 +244,19 @@ export function createCarteDepot({ cle, onEnregistrer, onSupprimer, onSeConnecte
   /*
    * Retirer le dépôt, jeton compris. La confirmation est un second clic sur le
    * même bouton, et non une boîte de dialogue : la sandbox n'en offre pas, et
-   * un `confirm()` bloquerait l'iframe. Une carte jamais enregistrée
-   * s'abandonne sans confirmation : rien n'est stocké.
+   * un `confirm()` bloquerait l'iframe.
    */
   const supprimer = createButton({
-    label: 'Supprimer',
+    label: formulaire ? TEXTES.depots.annuler : T.supprimer,
     variant: 'secondary',
     onClick: () => {
+      if (formulaire) {
+        formulaire.auAnnuler();
+        return;
+      }
       if (depot && supprimer.dataset.confirme !== 'oui') {
         supprimer.dataset.confirme = 'oui';
-        supprimer.setLabel('Confirmer la suppression');
+        supprimer.setLabel(T.confirmerSuppression);
         return;
       }
       onSupprimer(api);
@@ -295,7 +274,7 @@ export function createCarteDepot({ cle, onEnregistrer, onSupprimer, onSeConnecte
   function desarmerLaSuppression() {
     if (supprimer.dataset.confirme !== 'oui') return;
     delete supprimer.dataset.confirme;
-    supprimer.setLabel('Supprimer');
+    supprimer.setLabel(T.supprimer);
   }
 
   // Le second clic suit le premier sans quitter le bouton. Partir ailleurs
@@ -306,8 +285,9 @@ export function createCarteDepot({ cle, onEnregistrer, onSupprimer, onSeConnecte
   actions.className = 'carte-depot-actions';
   actions.append(enregistrer, supprimer);
 
-  corps.append(geste, repoUrl.wrapper, baseBranch.wrapper, destination, jeton.wrapper, erreurGenerale, actions);
-  element.append(entete, corps);
+  corps.append(geste, repoUrl.element, baseBranch.element, destination, jeton.element, erreurGenerale, actions);
+  if (formulaire) element.append(corps);
+  else element.append(entete, corps);
 
   /** Le statut à droite du nom : celui du dépôt actif, ou « Se connecter ». */
   function rafraichirEntete() {
@@ -325,16 +305,16 @@ export function createCarteDepot({ cle, onEnregistrer, onSupprimer, onSeConnecte
       actif = estActif;
       deplier.textContent = recu.nom;
       if (changeDActif) {
-        statut.textContent = estActif ? 'Connexion…' : '';
+        statut.textContent = estActif ? T.connexion : '';
         statut.dataset.state = 'checking';
       }
       rafraichirEntete();
       // Un jeton reste attaché au projet pour lequel il a été collé : l'adresse
       // d'un dépôt enregistré se lit, elle ne se modifie plus.
-      repoUrl.input.readOnly = true;
+      repoUrl.saisie.readOnly = true;
       if (!modifiee) {
-        repoUrl.input.value = recu.repoUrl;
-        baseBranch.input.value = recu.baseBranch;
+        repoUrl.saisie.value = recu.repoUrl;
+        baseBranch.saisie.value = recu.baseBranch;
       }
       suivreLaForge();
     },
@@ -364,12 +344,13 @@ export function createCarteDepot({ cle, onEnregistrer, onSupprimer, onSeConnecte
       afficherErreurs(erreurs);
       if (Object.keys(erreurs).length > 0) return false;
       // Le jeton envoyé est rangé : le champ se vide, sauf s'il a été retapé depuis.
-      if (jeton.input.value === jetonEnvoye) jeton.input.value = '';
+      if (jeton.saisie.value === jetonEnvoye) jeton.saisie.value = '';
       jetonEnvoye = null;
       modifiee = false;
       return true;
     },
     deplier(deplie: boolean) {
+      if (formulaire) return;
       corps.hidden = !deplie;
       deplier.setAttribute('aria-expanded', String(deplie));
       // Replier la carte emporte le bouton hors de la vue : le second clic ne

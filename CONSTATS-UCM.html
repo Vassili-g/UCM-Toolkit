@@ -2033,6 +2033,7 @@ button.tete-bouton {
 .compte-changements { display: inline-flex; align-items: center; gap: var(--espace-serre); font-size: var(--corps); color: var(--texte-second); white-space: nowrap; font-weight: 400; }
 /* Carte cochable : le nombre reprend la puce avec une graisse de 600. */
 .compte-changements .nombre { font-weight: 600; }
+.compte-changements.compte-retraits { color: var(--texte-danger); }
 
 /* Un intertitre de liste de cartes : Architect (À appliquer, Corrections) et la vue Tokens de l'Exporter. */
 .intertitre {
@@ -2185,7 +2186,7 @@ button.tete-bouton {
   gap: var(--espace-controle);
 }
 
-.pied-de-publication-ligne > .btn-primary {
+.pied-de-publication-ligne > .btn {
   flex: none;
 }
 

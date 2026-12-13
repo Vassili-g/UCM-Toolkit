@@ -38,7 +38,11 @@ for (const immediat of [false, true]) {
         return { element: element(), mettreAJour(etat: { actualiser: boolean }) { actualisationVisible = etat.actualiser; } };
       } },
       'ucm-plugin-socle/src/ui/EnTete': {},
-      './components/ConfigurationPage': { createConfigurationPage: () => ({ element: element(), afficherVersion() {} }) },
+      './components/ConfigurationPage': { createConfigurationPage: () => ({ element: element(), afficherVersion() {}, fermer: element() }) },
+      './components/ListeDesDepots': { createListeDesDepots: () => ({
+        destination: element(), gestion: element(), nouvelAjout() {}, vueParDefaut: () => 'ajout', accepterReglages() {},
+        recevoirEnregistrement() {}, recevoirTest() {}, signalerIllisible() {}, montrerLActifEnEchec() {}, liberer() {},
+      }) },
       './components/VueComposant': { createVueComposant: carte },
       './components/CarteTokens': { createCarteTokens: carte },
       '@ucm-kit/core/format': { CONFIGURATION_PAR_DEFAUT: { tokens: 'tokens.json' } },
@@ -46,7 +50,7 @@ for (const immediat of [false, true]) {
       './components/PiedDePublication': {
         createPiedDePublication: (options: { onPublier: () => void }) => {
           publier = options.onPublier;
-          return { element: element(), mettreAJour() {}, bouton: () => null };
+          return { element: element(), mettreAJour() {}, poserLaDestination() {}, geler() {}, montrerLaVue() {}, tiroirOuvert: () => false, fermerLeTiroir() {}, bouton: () => null };
         },
       },
       './textes': { TEXTES: { enTete: { configuration: 'Configuration' } } },

@@ -13,6 +13,7 @@ import {
   creerPiedDePublication,
   creerSelecteurDeDestination,
   creerTiroirDeDestination,
+  poserLaDestination,
   type EtatDePublication,
   type OptionsDuPied,
 } from '../src/ui/Publication';
@@ -146,6 +147,77 @@ test('poser change l’état : un blocage corrigé rend Publier, une publication
   assert.equal(element.querySelectorAll('.btn-primary').length, 0);
   zone.poser({ etat: 'pret', texteEtat: '12 variables' });
   assert.equal(element.querySelectorAll('.btn-primary').length, 1);
+});
+
+test('attente : ton neutre, Publier grisé, l’infobulle porte le texte entier', () => {
+  const { element, appels } = pied('attente', { texteEtat: 'Rien de nouveau à publier', infobulleDeLEtat: 'Rien de nouveau à publier, le dépôt est à jour.' });
+  const etat = element.querySelector('.etat-de-publication');
+  assert.equal(etat?.dataset.ton, 'neutre');
+  assert.equal(etat?.querySelector('.ligne-fixe-texte')?.title, 'Rien de nouveau à publier, le dépôt est à jour.');
+  assert.equal(element.querySelector('.btn-primary')?.disabled, true);
+  assert.equal(element.querySelector('.selecteur-de-destination')?.disabled, false, 'la destination reste libre hors envoi');
+  element.querySelector('.btn-primary')?.clic();
+  assert.equal(appels.publier, 0);
+});
+
+test('une action secondaire suit Publier, et reste seule une fois publié', () => {
+  let appels = 0;
+  const secondaire = { libelle: 'Télécharger', auClic: () => { appels += 1; } };
+  const { zone, element } = pied('attente', { actionSecondaire: secondaire });
+  const boutons = element.querySelectorAll('.pied-de-publication-ligne')[1].querySelectorAll('.btn');
+  assert.deepEqual(boutons.map((bouton) => bouton.textContent), ['Publier', 'Télécharger']);
+  assert.ok(boutons[1].classes.has('btn-secondary'));
+  boutons[1].clic();
+  assert.equal(appels, 1);
+  zone.poser({ etat: 'publie', texteEtat: 'Publié' });
+  const apres = element.querySelectorAll('.pied-de-publication-ligne')[1].querySelectorAll('.btn');
+  assert.deepEqual(apres.map((bouton) => bouton.textContent), ['Télécharger'], 'publié : le lien seul, sans Publier ni bouton gris');
+  zone.poser({ actionSecondaire: null });
+  assert.equal(element.querySelectorAll('.pied-de-publication-ligne')[1].querySelectorAll('.btn').length, 0);
+});
+
+test('gelé : la destination, Publier et l’action secondaire sont grisés et le tiroir se referme', () => {
+  const lui = tiroir();
+  const bouton = comme(selecteur());
+  const { zone, element } = pied('pret', { selecteur: bouton as unknown as HTMLButtonElement, tiroir: lui, actionSecondaire: { libelle: 'Télécharger', auClic: () => {} } });
+  bouton.clic();
+  zone.poser({ gele: true });
+  assert.equal(comme(lui.element).hidden, true);
+  assert.equal(bouton.disabled, true);
+  const actions = () => element.querySelectorAll('.pied-de-publication-ligne')[1].querySelectorAll('.btn').map((b) => b.disabled);
+  assert.deepEqual(actions(), [true, true]);
+  zone.ouvrirLeTiroir();
+  assert.equal(comme(lui.element).hidden, true, 'un pied gelé n’ouvre pas son tiroir');
+  zone.poser({ gele: false });
+  assert.equal(bouton.disabled, false);
+  assert.deepEqual(actions(), [false, false]);
+});
+
+test('ouvrirLeTiroir ouvre le tiroir sans clic, après auOuvrirLeTiroir ; le tiroir change de titre et de contenu par poser', () => {
+  const lui = tiroir();
+  const bouton = comme(selecteur());
+  const ordre: string[] = [];
+  const { zone } = pied('pret', { selecteur: bouton as unknown as HTMLButtonElement, tiroir: lui, auOuvrirLeTiroir: () => { ordre.push(`ouverture, caché : ${comme(lui.element).hidden}`); lui.poser('Ajouter un dépôt', [new ElementDeTest('FORM') as unknown as Node]); } });
+  zone.ouvrirLeTiroir();
+  assert.deepEqual(ordre, ['ouverture, caché : true']);
+  const noeud = comme(lui.element);
+  assert.equal(noeud.hidden, false);
+  assert.equal(noeud.getAttribute('aria-label'), 'Ajouter un dépôt');
+  assert.equal(noeud.querySelector('.intertitre h2')?.textContent, 'Ajouter un dépôt');
+  assert.deepEqual(noeud.querySelector('.corps-du-tiroir')?.children.map((enfant) => enfant.tagName), ['FORM']);
+  zone.ouvrirLeTiroir();
+  assert.equal(ordre.length, 1, 'un tiroir déjà ouvert ne rappelle pas auOuvrirLeTiroir');
+});
+
+test('poserLaDestination remplace le contenu du sélecteur sans toucher à aria-expanded', () => {
+  const bouton = comme(selecteur());
+  bouton.setAttribute('aria-expanded', 'true');
+  poserLaDestination(bouton as unknown as HTMLButtonElement, { signe: 'telecharger', nom: 'Sur ce poste', nomAccessible: 'Destination, Sur ce poste', infobulle: 'Sur ce poste' });
+  assert.deepEqual(bouton.children.map((enfant) => [...enfant.classes][0] ?? enfant.tagName.toLowerCase()), ['signe-de-destination', 'nom-de-destination', 'chevron-svg']);
+  assert.equal(bouton.querySelector('.nom-de-destination')?.textContent, 'Sur ce poste');
+  assert.equal(bouton.getAttribute('aria-label'), 'Destination, Sur ce poste');
+  assert.equal(bouton.title, 'Sur ce poste');
+  assert.equal(bouton.getAttribute('aria-expanded'), 'true');
 });
 
 test('l’icône d’un ton : aucune au ton neutre, l’alerte du socle aux autres', () => {
