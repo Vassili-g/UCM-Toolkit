@@ -22,10 +22,10 @@ Ce plan suit la piste P45 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 1. Palettes
 
-- [ ] 1.1 La palette source du constat « Palette non copiée » (point 3). Agent : Codex. Dépend de : 0.2.
+- [x] 1.1 (20555462) La palette source du constat « Palette non copiée » (point 3). Agent : Codex. Dépend de : 0.2.
   - Objectif : l'écriture qui rend l'issue `sans-couleur` rend aussi la palette dont les variables portent les couleurs d'origine. `copieSansCouleur(source)` la cite en mention, en français et en anglais. `ongletGestion.ts` lui passe cette palette.
   - Tests : une palette liée à une seule palette source nomme cette source ; une palette liée à deux sources les nomme toutes deux, ou suit le choix de 0.2.
-- [ ] 1.2 La collection du constat « Tokens non écrits » (point 4). Agent : Codex. Dépend de : 0.2.
+- [x] 1.2 (20555462) La collection du constat « Tokens non écrits » (point 4). Agent : Codex. Dépend de : 0.2.
   - Objectif : `coucheInterdite(palette, nom)` cite la collection dans une mention propre, et la phrase ne la répète plus.
   - Test : le constat d'une destination dans Theme porte deux mentions, la palette et la collection.
 
