@@ -44,7 +44,7 @@ Chaque forme vérifie une correction exacte, une question à deux candidats de m
 
 ## Étape 2. Le plugin
 
-- [ ] 2.1 Catalogue de la library en structure libre. `lireLeCatalogueDeLibrary` garde toutes les collections de la library et pose `architecture: 'libre'`. Quand les liaisons ne désignent aucune library, la library retenue est celle dont des variables sont des tokens du composant (règle 1). Si plusieurs libraries en portent, l'écran « library à choisir » s'ouvre aussi en structure libre. La lecture anticipée des libraries se lance aussi en structure libre.
+- [x] 2.1 (45427798) Catalogue de la library en structure libre. `lireLeCatalogueDeLibrary` garde toutes les collections de la library et pose `architecture: 'libre'`. Quand les liaisons ne désignent aucune library, la library retenue est celle dont des variables sont des tokens du composant (règle 1). Si plusieurs libraries en portent, l'écran « library à choisir » s'ouvre aussi en structure libre. La lecture anticipée des libraries se lance aussi en structure libre.
   - Fichiers : `src/catalogue.ts`, `src/sandbox/analyse.ts` (`libraryAChoisir`, `catalogueSansFonds`), `src/sandbox/composant.ts`. Dépend de : 1.1. Agent : `implementeur`.
 - [x] 2.2 (0109a181) Analyse en structure libre. Analyser s'exécute et garde seulement les constats de `CONSTATS_DE_LA_STRUCTURE_LIBRE`. Ni sceau, ni marque, ni Ignorer. Le message de l'analyse porte les noms des collections où les tokens du composant ont été trouvés.
   - Fichiers : `src/sandbox/analyse.ts`, `src/sandbox/sceau.ts`, `src/messages/analyse.ts`. Dépend de : 1.1. Agent : `implementeur`, avec 2.1.
