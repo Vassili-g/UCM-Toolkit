@@ -37,10 +37,10 @@ Ce plan suit la piste P45 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 3. Architect
 
-- [ ] 3.1 Les modes nommés dans la carte des variables liées à une couche (point 1). Agent : Codex. Dépend de : 0.2, commit de la session Architect.
+- [x] 3.1 (30dddffb) Les modes nommés dans la carte des variables liées à une couche (point 1). Agent : Codex. Dépend de : 0.2, commit de la session Architect.
   - Objectif : `carteDeCouche` (`src/ui/structure/lecture.ts`) pose les modes du groupe dans un encart de la carte. `variablesQuiVisentUneCouche` ne compte plus les modes.
   - Test : un groupe sur les modes Light et Dark rend un encart qui les nomme, et une phrase sans nombre de modes.
-- [ ] 3.2 La variable et le mode dans les gestes « choisir la cible » et « changer sa cible » (point 2). Agent : Codex. Dépend de : 0.2, 3.1.
+- [x] 3.2 (30dddffb) La variable et le mode dans les gestes « choisir la cible » et « changer sa cible » (point 2). Agent : Codex. Dépend de : 0.2, 3.1.
   - Objectif : les fonctions de `src/ui/structure/lecture.ts` qui choisissent `choisirLaCible` ou `changerSaCible` passent la variable et le mode du constat. Le geste les cite en mention.
   - Tests : un lien à corriger nomme sa variable et son mode ; une question sans candidat nomme la variable.
 
