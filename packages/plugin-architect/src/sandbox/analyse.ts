@@ -1,6 +1,6 @@
 /**
  * Le domaine `analyse` : l'analyse du composant sélectionné, son identité et ce
- * qui la rend périmée.
+ * qui la rend périmée. En structure libre, le message final nomme les collections des tokens reconnus par le kit.
  *
  * `analyser` lit le relevé du jeu de variants et le catalogue de référence (la
  * library choisie, sinon les variables du fichier), lance le moteur de
@@ -2252,18 +2252,21 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     terminee = true;
     if (statut === 'annulee' && discrete) noterLaPrelecture('prelecturesAnnulees');
     phase('projection');
-    const sansTokens = (lu: ReleveDeComposant | null): boolean => {
-      if (lu === null || catalogueLu === null || estUnePieceInterne(lu)) return false;
-      const nombre = tokensDuComposant(lu, catalogueLu).length;
-      compter('tokensDuComposant', nombre);
-      return nombre === 0;
+    const lireLesTokens = (lu: ReleveDeComposant | null): { readonly sansTokens: boolean; readonly collections: readonly string[] } => {
+      if (lu === null || catalogueLu === null || estUnePieceInterne(lu)) return { sansTokens: false, collections: [] };
+      const tokens = tokensDuComposant(lu, catalogueLu);
+      compter('tokensDuComposant', tokens.length);
+      const cles = new Set(tokens.map(({ variable }) => variable.collection));
+      return { sansTokens: tokens.length === 0, collections: [...new Set(catalogueLu.collections.filter(({ cle }) => cles.has(cle)).map(({ nom }) => nom))] };
     };
+    const lecture = lireLesTokens(releve);
+    const libre = horsUcm();
     if (statut === 'complete' || statut === 'partielle') mesurerLeCalcul(() => retenirLesCorrections(identite as IdentiteDAnalyse, constats, releve, tous, catalogueLu, nomsDesIcones, noeudDuSujet === null ? null : { noeud: noeudDuSujet, statut }), 'projection');
     const sortie = mesurerLeCalcul(() => ({
       constats: tous,
       lecture: releve?.lecture ?? null,
       variants: releve?.variants.map(({ id, nom }) => ({ id, nom })) ?? [],
-      sansTokens: sansTokens(releve),
+      sansTokens: lecture.sansTokens,
       ...(hotes ? { hotes: hotes.resume } : {}),
     }), 'projection');
     const contenu = mesureOuverte ? JSON.stringify(sortie) : '';
@@ -2274,7 +2277,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       envoyee.envois['resultat-final'] = Date.now();
       if (tous.length && envoyee.envois['premiers-constats'] === undefined) envoyee.envois['premiers-constats'] = Date.now();
     }
-    emettre({ type: 'analyse', analyse: identite as IdentiteDAnalyse, ...(demande.demande !== undefined ? { demande: demande.demande } : {}), statut, architecture: horsUcm() ? 'libre' : 'ucm', ...sortie, ...(causes.length > 0 ? { causes } : {}), progression: { phase: 'projection', fraction: 1 }, ...(mesure ? { mesure } : {}) });
+    emettre({ type: 'analyse', analyse: identite as IdentiteDAnalyse, ...(demande.demande !== undefined ? { demande: demande.demande } : {}), statut, architecture: libre ? 'libre' : 'ucm', ...(libre && lecture.collections.length > 0 ? { collectionsDesTokens: lecture.collections } : {}), ...sortie, ...(causes.length > 0 ? { causes } : {}), progression: { phase: 'projection', fraction: 1 }, ...(mesure ? { mesure } : {}) });
     // Les propositions retirées partent avec les ignorés : sans elles, une nouvelle analyse rendrait la correction ou la question.
     if (releve !== null) {
       const justifications = lireLesJustificationsDesIgnores(contexte.figma);

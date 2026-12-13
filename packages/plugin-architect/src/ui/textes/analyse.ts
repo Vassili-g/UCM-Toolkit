@@ -1,4 +1,4 @@
-/** Les textes du panneau des constats : ses états et l'alerte du composant périmé. Les textes des cartes de Corrections sont dans `corrections.ts`. */
+/** Les textes du panneau des constats, dont les collections lues et l'absence de token en structure libre. Les textes des cartes de Corrections sont dans `corrections.ts`. */
 
 /** « de » devant une consonne, « d’ » devant une voyelle ou un h. */
 export const de = (nom: string): string => (/^[aeiouyàâéèêîôûh]/i.test(nom) ? `d’${nom}` : `de ${nom}`);
@@ -22,9 +22,8 @@ import { TEXTES as TEXTES_NOMENCLATURE } from './nomenclature';
 export const TEXTES_ANALYSE = {
   panneauDesConstats: {
     aucunComposant: 'Sélectionnez un composant dans Figma.',
-    horsUcmTitre: 'Ce fichier n’est pas déclaré UCM.',
-    horsUcmTexte: 'L’analyse des composants s’ouvre après la déclaration.',
-    declarer: 'Déclarer dans la Configuration',
+    collectionsDesTokens: (composant: string, collections: readonly string[]): string => `Tokens de ${composant} lus dans ${collections.join(', ')}.`,
+    sansTokenLibreTitre: (composant: string): string => `Aucun token de ${composant} trouvé`,
     libraryTitre: 'Choisissez la library de tokens.',
     libraryTexte: (libraries: number): string => `${MOTS[libraries] ?? libraries} libraries activées portent des variables. Aucune n’est encore liée à ce composant.`,
     ouvrirLaConfiguration: 'Ouvrir la Configuration',

@@ -2,7 +2,7 @@
  * Les corrections du panneau des constats : la carte de chaque règle, avec la case de chaque ligne dans son encart et son bouton Appliquer,
  * le pied qui compte ce qui est coché, la ligne de réussite d'un lot écrit et le message du composant périmé. Le panneau range les cartes
  * dans les sections ; ce module en pose le DOM par la carte commune du socle (`creerCarteDeConstat`), dont `./carte.ts` donne les données,
- * et garde ce que le designer a coché.
+ * et garde ce que le designer a coché. La structure libre retire les actions d'Ignorer des données de carte.
  *
  * Appliquer, sur une carte, n'envoie que les lignes cochées de cette carte. « Appliquer tout », dans le pied, envoie toutes les lignes
  * cochées, de toutes les cartes du panneau, qu'une section les montre ou non. Une carte est toujours dépliée : elle dit la propriété et la
@@ -17,7 +17,7 @@ import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
 
 import type { Constat } from '../../messages/commun';
 import { estEcrite } from '../../messages/corrections';
-import { analyseApplicable, type AnalyseRecue } from '../composant/analyse';
+import { analyseApplicable, enStructureLibre, type AnalyseRecue } from '../composant/analyse';
 import { TEXTES } from '../textes';
 import { ACTIONS_DE_CORRECTION, carteDeCorrection } from './carte';
 import type { CarteDeCorrections, ContexteDeCartes, LigneDeCarte } from './modele';
@@ -200,6 +200,7 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
       cochees,
       selectionnes: options.selectionnes?.() ?? [],
       inactif: !applicable(),
+      ...(enStructureLibre(entree!.analyse) ? { sansIgnorer: true } : {}),
       ...(carte.appliquee === true ? { etat: 'appliquee' as const } : {}),
     });
     return creerCarteAvecJustification(donnees, gestesDe(carte, idsDeLigne), (texte) => options.ignorerLesConstats(carte.constats, texte));

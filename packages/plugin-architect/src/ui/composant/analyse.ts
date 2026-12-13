@@ -3,7 +3,7 @@
  * Constats compte, que la section Variants répartit par valeur et que le
  * panneau des constats range en onglets. Une seule analyse est retenue, sous
  * son identité (sujet, génération) : le message d'une autre identité est
- * ignoré, sauf celui qui ouvre une analyse.
+ * ignoré, sauf celui qui ouvre une analyse. La structure et les collections annoncées suivent ce résultat.
  */
 import { sansLaProposition, type RefusDeNom, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import { TYPES_D_ALERTE, type TypeDAlerte } from '@ucm-kit/core/referentiel';
@@ -16,6 +16,7 @@ import type { MessageDuSceau } from '../../messages/sceau';
 import type { PreparationVue } from '../../messages/preparation';
 import type { LiaisonEnAttente } from '../../preparations';
 import type { Etat } from '../etat';
+import { estHorsUcm } from '../vues/horsUcm';
 import type { JustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 
 /** Les messages qui touchent l'analyse retenue. */
@@ -56,8 +57,12 @@ export interface AnalyseRecue {
   readonly lecture: ReleveDeComposant['lecture'] | null;
   /** Pourquoi le statut est `partielle` ; vide quand l'analyse est complète. */
   readonly causes: readonly CauseDePartielle[];
-  /** Le composant n'a aucun token `components` : le panneau propose de les préparer. */
+  /** Le composant n'a aucun token reconnu par le kit. La structure UCM permet de les préparer. */
   readonly sansTokens: boolean;
+  /** `libre` : le fichier n'est pas déclaré UCM, l'analyse n'a gardé que les constats de la structure libre. Absent des états construits avant le message. */
+  readonly architecture?: 'ucm' | 'libre';
+  /** En structure libre, les collections qui portent un token du composant (message `analyse`) ; absent sans token. */
+  readonly collectionsDesTokens?: readonly string[];
   /** Le résultat de la pose du sceau (P34) pour cette analyse ; absent tant que le sandbox n'en a pas envoyé, et d'un fichier sans déclaration UCM. */
   readonly sceau?: MessageDuSceau;
   /** La recherche du composant qui pose une pièce interne analysée seule (P41) ; absent d'un autre composant. */
@@ -142,6 +147,9 @@ export function sansLesTokensQueRelieUneCorrection(constats: readonly Constat[])
   return constats.filter(({ code, id, faits }) => !(code === 'C32' && faits.motif === 'inutilise' && (relies.has(`cle:${id.slice('C32:'.length)}`) || relies.has(String(faits.token)))));
 }
 
+/** La structure annoncée par le sandbox prime sur la déclaration courante du fichier. */
+export const enStructureLibre = (analyse: Pick<AnalyseRecue, 'architecture'>): boolean => analyse.architecture === 'libre';
+
 /** Vrai tant que le résultat final manque, provisoire reçu ou non. Une analyse périmée ne calcule plus pour l'interface : son final sera refusé, Analyser redevient possible. */
 export const calculEnCours = (analyse: Pick<AnalyseRecue, 'statut' | 'perimee'>): boolean => (analyse.statut === 'en-cours' || analyse.statut === 'provisoire') && !analyse.perimee;
 
@@ -155,7 +163,7 @@ export function recevoirUneAnalyse(etat: Etat, message: MessageRecuDeLAnalyse): 
   if (message.type === 'analyse-commencee') {
     if (courante && message.analyse.generation <= courante.identite.generation) return;
     etat.analyse = {
-      identite: message.analyse, statut: 'en-cours', constats: [], tous: [], ignores: [], repondues: {}, variants: [], lecture: null, causes: [], sansTokens: false, progression: null,
+      identite: message.analyse, statut: 'en-cours', constats: [], tous: [], ignores: [], repondues: {}, variants: [], lecture: null, causes: [], sansTokens: false, architecture: estHorsUcm(etat.architecture) ? 'libre' : 'ucm', progression: null,
       perimee: false, cause: null, ecriture: null, refusPendantEcriture: false, lot: null, appliquees: [], liaisons: null, liaisonsDemandees: false, recueA: Date.now(),
       ...(etat.composant?.selection ? { selection: etat.composant.selection.id } : {}),
     };
@@ -167,7 +175,7 @@ export function recevoirUneAnalyse(etat: Etat, message: MessageRecuDeLAnalyse): 
     const ignores = provisoire ? message.ignores : [];
     etat.analyse = {
       identite: message.analyse, statut: provisoire ? 'provisoire' : message.statut, constats: visibles(message.constats, ignores), tous: message.constats, ignores, repondues: {}, variants: message.variants,
-      lecture: message.lecture, causes: provisoire ? [] : message.causes ?? [], sansTokens: provisoire ? false : message.sansTokens, ...(message.hotes ? { hotes: message.hotes } : {}), progression: null, perimee: false, cause: null, ecriture: null, refusPendantEcriture: false, lot: null, appliquees: [], liaisons: null, liaisonsDemandees: false, recueA: Date.now(),
+      lecture: message.lecture, causes: provisoire ? [] : message.causes ?? [], sansTokens: provisoire ? false : message.sansTokens, architecture: provisoire ? (estHorsUcm(etat.architecture) ? 'libre' : 'ucm') : message.architecture ?? 'ucm', ...(!provisoire && message.collectionsDesTokens ? { collectionsDesTokens: message.collectionsDesTokens } : {}), ...(message.hotes ? { hotes: message.hotes } : {}), progression: null, perimee: false, cause: null, ecriture: null, refusPendantEcriture: false, lot: null, appliquees: [], liaisons: null, liaisonsDemandees: false, recueA: Date.now(),
       ...(dureeMs !== undefined ? { dureeMs } : {}),
       ...(etat.composant?.selection ? { selection: etat.composant.selection.id } : {}),
     };
@@ -190,7 +198,7 @@ export function recevoirUneAnalyse(etat: Etat, message: MessageRecuDeLAnalyse): 
       // Le sandbox garde périmée l'analyse qu'un `perime` a atteinte : le message final ne la rend pas applicable.
       etat.analyse = {
         ...courante, statut: message.statut, constats: visibles(message.constats, courante.ignores, courante.propositions), tous: message.constats, variants: message.variants,
-        lecture: message.lecture, causes: message.causes ?? [], sansTokens: message.sansTokens, ...(message.hotes ? { hotes: message.hotes } : {}), progression: null, recueA: Date.now(),
+        lecture: message.lecture, causes: message.causes ?? [], sansTokens: message.sansTokens, architecture: message.architecture ?? 'ucm', ...(message.collectionsDesTokens ? { collectionsDesTokens: message.collectionsDesTokens } : {}), ...(message.hotes ? { hotes: message.hotes } : {}), progression: null, recueA: Date.now(),
         ...(dureeMs !== undefined ? { dureeMs } : {}),
       };
       return;
@@ -297,7 +305,7 @@ export function noterLaDemandeDesLiaisons(etat: Etat): void {
 export const aDesLiaisonsPreparees = (analyse: AnalyseRecue | null): boolean => analyse !== null && !analyse.perimee && analyse.liaisons !== null && analyse.liaisons.corrections.length + analyse.liaisons.enAttente.length > 0;
 
 /** Vrai quand le composant analysé n'a aucun token et que l'analyse n'est pas périmée : le panneau le dit et propose de les préparer. */
-export const aPreparer = (analyse: AnalyseRecue | null): boolean => analyseApplicable(analyse) && analyse!.sansTokens;
+export const aPreparer = (analyse: AnalyseRecue | null): boolean => analyseApplicable(analyse) && !enStructureLibre(analyse!) && analyse!.sansTokens;
 
 /** Seul un résultat final non périmé autorise une action d'écriture : réponse, Ignorer, correction, modèle, préparation. */
 export const analyseApplicable = (analyse: AnalyseRecue | null): boolean => analyse !== null && (analyse.statut === 'complete' || analyse.statut === 'partielle') && !analyse.perimee;

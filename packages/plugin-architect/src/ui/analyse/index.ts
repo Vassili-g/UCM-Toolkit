@@ -1,6 +1,6 @@
 /**
  * Le panneau des constats du mode Composant : le résumé du composant, puis ce que l'analyse en dit. Chaque état de l'analyse a son
- * écran : aucune sélection, fichier hors UCM, library à choisir, pas encore analysé, en cours, arrêtée, annulée, partielle, sans
+ * écran : aucune sélection, structure libre, library à choisir, pas encore analysé, en cours, arrêtée, annulée, partielle, sans
  * constat, périmée. Une analyse partielle, annulée ou arrêtée ne dit jamais « aucun constat ».
  *
  * Une analyse rendue se lit par élément du composant (`../panneau/elements.ts`) : un sommaire de puces, puis une section par élément qui
@@ -21,7 +21,7 @@ import { champDe, natureDe, type LectureDeComposant } from '../../composant';
 import type { Constat } from '../../messages/commun';
 import { cleDeCible } from '../../messages/questions';
 import type { Application } from '../application';
-import { analyseApplicable, calculEnCours, demandeDAnalyseEnCours, analyseDuComposant, aDesLiaisonsPreparees, aPreparer, libraryAChoisir, type AnalyseRecue } from '../composant/analyse';
+import { analyseApplicable, calculEnCours, demandeDAnalyseEnCours, analyseDuComposant, aDesLiaisonsPreparees, aPreparer, enStructureLibre, libraryAChoisir, type AnalyseRecue } from '../composant/analyse';
 import { monterLesCorrections, noteDeLEcriture, resultatDuLotEcrit } from '../corrections';
 import { carteDesLiaisonsPreparees } from '../corrections/liaisons';
 import { cartesDeCorrections, type CarteDeCorrections, type ContexteDeCartes } from '../corrections/modele';
@@ -36,7 +36,6 @@ import { monterLesQuestions } from '../questions';
 import { TEXTES } from '../textes';
 import { telecharger } from '../telechargement';
 import type { VueComposant } from '../vues/composant';
-import { estHorsUcm } from '../vues/horsUcm';
 import { creerLAlerteDeLHote } from './hote';
 import { contenuDuRapport, nomDuRapport } from './rapport';
 import { ligneDuSceau } from './sceau';
@@ -83,7 +82,7 @@ const correctionsDe = (element: Pick<ElementDuPanneau, 'corrections'> & { readon
   [...(element.preparee ? [element.preparee] : []), ...element.corrections];
 
 /** Les constats que le designer a ignorés, informations exclues : elles n'ont ni carte, ni « Ne plus ignorer ». */
-const ignoresDe = (analyse: AnalyseRecue): Constat[] => analyse.tous.filter((constat) => analyse.ignores.includes(constat.id) && !estUneInformation(constat));
+const ignoresDe = (analyse: AnalyseRecue): Constat[] => enStructureLibre(analyse) ? [] : analyse.tous.filter((constat) => analyse.ignores.includes(constat.id) && !estUneInformation(constat));
 
 /** Une autre sélection n'a rien changé dans le document : ses trois textes ne disent pas que le composant a changé. */
 const titreDePeremption = (cause: AnalyseRecue['cause']): string => (cause === 'selection' ? T.selectionTitre : T.perimeTitre);
@@ -463,15 +462,18 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
 
   /** La ligne du sceau, sous le résumé ; une analyse périmée ne la montre plus. */
   const alerteDuSceau = (analyse: AnalyseRecue): HTMLElement[] => {
-    if (!analyse.sceau || analyse.perimee) return [];
+    if (!analyse.sceau || analyse.perimee || enStructureLibre(analyse)) return [];
     const { type, texte } = ligneDuSceau(analyse.sceau);
     return [creerAlerte(type, { texte })];
   };
 
+  /** En structure libre, la ligne qui dit dans quelles collections Architect a lu les tokens du composant. */
+  const ligneDesCollections = (analyse: AnalyseRecue, lecture: LectureDeComposant): HTMLElement[] => (enStructureLibre(analyse) && analyse.collectionsDesTokens !== undefined && analyse.collectionsDesTokens.length > 0
+    ? [creerAlerte('info', { texte: T.collectionsDesTokens(lecture.sujet.nom, analyse.collectionsDesTokens) })] : []);
+
   function enfants(): HTMLElement[] {
     const { lecture } = etat.composant;
     const brute = etat.analyse;
-    if (estHorsUcm(etat.architecture)) return [creerAlerte('info', { titre: T.horsUcmTitre, texte: T.horsUcmTexte, actions: [bouton(T.declarer, ouvrirLaConfiguration)] })];
     if (!lecture) return [creerAlerte('info', { texte: T.aucunComposant })];
     const variants = Math.max(1, lecture.sujet.variants.length);
 
@@ -511,6 +513,10 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
       return [resume(lecture, P.pasAnalyse), creerAlerte('info', { texte: P.avantAnalyse(variants, lecture.sujet.nom), meta: P.duree })];
     }
 
+    if (enStructureLibre(analyse) && analyse.sansTokens) {
+      return [resume(lecture, P.analyseA(heure(analyse.recueA), analyse.dureeMs), analyse.variants.length), creerAlerte('info', { texte: T.sansTokenLibreTitre(lecture.sujet.nom) })];
+    }
+
     const alertes: HTMLElement[] = [];
     // La déclaration annoncée est illisible ou plus récente que le plugin : si l'analyse ne l'a pas dit, l'écran le dit.
     const declaration = etat.architecture === 'illisible' || etat.architecture === 'future' ? etat.architecture : null;
@@ -521,7 +527,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     if (analyse.statut === 'partielle') {
       if (!analyse.perimee) alertes.push(alerteDeLaPartielle(analyse.causes));
     } else if (analyse.constats.length === 0 && ignoresDe(analyse).length === 0 && !aPreparer(analyse) && !aDesLiaisonsPreparees(analyse) && !analyse.perimee && analyse.ecriture === null) {
-      return [resume(lecture, P.analyseA(heure(analyse.recueA), analyse.dureeMs), analyse.variants.length), ...alerteDuSceau(analyse), ...alerteDeLHote(analyse), ...declarationIncertaine, creerAlerte('tenu', { titre: T.aucunTitre(lecture.sujet.nom, variants), meta: T.aucunMeta })];
+      return [resume(lecture, P.analyseA(heure(analyse.recueA), analyse.dureeMs), analyse.variants.length), ...alerteDuSceau(analyse), ...ligneDesCollections(analyse, lecture), ...alerteDeLHote(analyse), ...declarationIncertaine, creerAlerte('tenu', { titre: T.aucunTitre(lecture.sujet.nom, variants), meta: T.aucunMeta })];
     }
     alertes.push(...alerteDeLHote(analyse), ...declarationIncertaine);
     if (analyse.perimee) alertes.push(creerAlerte('info', { titre: titreDePeremption(analyse.cause), texte: `${metaDePeremption(analyse.cause)} ${texteDePeremption(analyse.cause)}` }));
@@ -531,7 +537,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     // Un provisoire périmé n'a pas d'heure d'analyse à dire : seuls ses points sont connus.
     const analyseA = analyse.statut === 'provisoire' ? P.pasAnalyse : P.analyseA(heure(analyse.recueA), analyse.dureeMs);
     const etatDeLAnalyse = points > 0 ? `${analyse.statut === 'provisoire' ? '' : `${analyseA}, `}${TEXTES.elementsDuPanneau.points(points)}` : analyseA;
-    return [resume(lecture, etatDeLAnalyse, analyse.variants.length), ...alerteDuSceau(analyse), ...alertes, ...elements];
+    return [resume(lecture, etatDeLAnalyse, analyse.variants.length), ...alerteDuSceau(analyse), ...ligneDesCollections(analyse, lecture), ...alertes, ...elements];
   }
 
   return {

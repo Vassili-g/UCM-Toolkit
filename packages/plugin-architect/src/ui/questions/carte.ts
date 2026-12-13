@@ -1,4 +1,4 @@
-/** Les choix et les saisies du moteur en carte commune, sans DOM. */
+/** Les choix et les saisies du moteur en carte commune, sans DOM. La structure libre masque Ignorer et Ne plus proposer. */
 import { phraseDeConstat } from '@ucm-kit/core/controles';
 import { mentionDeChamp, mentionDeToken, mentionDeValeurEnDur, morceauEmphase, morceauMention, morceauTexte, objetsRepetes, type CarteDeConstat, type Mention, type Morceau } from '@ucm-kit/core/referentiel';
 import { boutonSelectionner, sansRepetition, type OptionsDeCarte } from '../ignores/carte';
@@ -82,8 +82,10 @@ export function carteDeQuestionCommune(groupe: GroupeDeQuestions, contexte: Cont
       { id: 'lier', libelle: principale, principale: true, inactive: options.inactif, nomAccessible: T.repondre(principale, carte.titreEnTexte) },
       ...boutonSelectionner(layersDuGroupe(groupe), carte.titreEnTexte, options, false),
       { id: 'plus-tard', libelle: T.plusTard, inactive: options.inactif, nomAccessible: T.plusTardPour(carte.titreEnTexte) },
-      { id: 'ne-plus-proposer', libelle: TEXTES.correctionsDuComposant.nePlusProposer(0), rare: true, inactive: options.inactif },
-      { id: 'ignorer', libelle: TEXTES.aFaireDuComposant.ignorer, rare: true, inactive: options.inactif, nomAccessible: TEXTES.aFaireDuComposant.ignorerCeConstat(carte.titreEnTexte) },
+      ...(options.sansIgnorer === true ? [] : [
+        { id: 'ne-plus-proposer', libelle: TEXTES.correctionsDuComposant.nePlusProposer(0), rare: true, inactive: options.inactif },
+        { id: 'ignorer', libelle: TEXTES.aFaireDuComposant.ignorer, rare: true, inactive: options.inactif, nomAccessible: TEXTES.aFaireDuComposant.ignorerCeConstat(carte.titreEnTexte) },
+      ]),
     ],
   });
 }

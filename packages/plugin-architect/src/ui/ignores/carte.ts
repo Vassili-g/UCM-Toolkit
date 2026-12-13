@@ -1,6 +1,6 @@
 /**
  * Les données de la carte commune pour les constats à faire dans Figma, les informations, les bloquants et les ignorés : une
- * `CarteDeConstat` du kit (`referentiel/carte.ts`) que le socle dessine (`creerCarteDeConstat`). Ce fichier ne pose aucun nœud du DOM.
+ * `CarteDeConstat` du kit (`referentiel/carte.ts`) que le socle dessine (`creerCarteDeConstat`). La structure libre masque Ignorer. Ce fichier ne pose aucun nœud du DOM.
  *
  * La tête dit la gravité du constat. La ligne Où range les mentions du lieu (`lieuDe`), du plus large au plus précis ; une section du
  * composant que le kit nomme en texte (« Tokens du composant », « Toutes les variantes ») devient la collection ou les variantes qu'elle
@@ -34,6 +34,8 @@ export interface OptionsDeCarte {
   readonly selectionnes: readonly string[];
   /** L'analyse est périmée : les boutons qui agissent sont grisés. */
   readonly inactif: boolean;
+  /** Structure libre : aucune clé d'Ignorer ne s'écrit, la carte n'a ni Ignorer ni Ne plus proposer. */
+  readonly sansIgnorer?: boolean;
 }
 
 const cle = (mention: Mention): string => `${mention.sorte}\u0000${mention.segments.map((segment) => segment.texte).join('\u0001')}`;
@@ -183,7 +185,7 @@ export function carteDeConstat(carte: CarteDAFaire, contexte: ContexteDAFaire, o
   const { encart, reste } = encartEtReste(complements, carte.details);
   const consequence = consequenceAvecLeReste(carte.consequence, reste);
   const actions: ActionDeCarte[] = boutonSelectionner(carte.aSelectionner, sansPhrase, options, true);
-  if (constat.limite !== true) {
+  if (constat.limite !== true && options.sansIgnorer !== true) {
     const seul = carte.groupe.length === 1 && constat.layers.length === 1;
     actions.push({ id: ACTIONS_DE_CARTE.ignorer, libelle: seul ? T.ignorerCeLayer : T.ignorer, inactive: options.inactif, nomAccessible: T.ignorerCeConstat(sansPhrase) });
   }

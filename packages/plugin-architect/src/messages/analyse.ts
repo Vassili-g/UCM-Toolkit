@@ -1,5 +1,5 @@
 /**
- * Les messages de l'analyse d'un composant. Une seule opération à la fois : une
+ * Les messages de l'analyse d'un composant, dont les collections des tokens en structure libre. Une seule opération à la fois : une
  * demande reçue pendant une opération rend `occupe` ; avec `demande`, c'est un
  * Analyser ou un Actualiser refusé, et l'écriture en cours continue. Après une écriture, un
  * Ctrl+Z ou la sélection d'un autre jeu de variants, le sandbox envoie
@@ -100,6 +100,8 @@ export type MessageDAnalyse =
        * Le sandbox l'envoie toujours ; absent, l'écran lit `ucm`.
        */
       architecture?: 'ucm' | 'libre';
+      /** En structure libre, les noms des collections qui portent un token du composant, dans l'ordre du catalogue ; absent sans token ou en structure UCM. */
+      collectionsDesTokens?: readonly string[];
       /** Vrai quand le relevé et le catalogue sont lus et que la collection `components` n'a aucune variable du jeu. */
       sansTokens: boolean;
       /** Pourquoi le statut est `partielle`, dans l'ordre où l'interface les dit ; absent ou vide quand l'analyse est complète. */
