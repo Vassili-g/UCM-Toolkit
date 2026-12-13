@@ -68,6 +68,17 @@ export interface ConstatAFaire {
   readonly choix: readonly ChoixDeCarte[];
   /** Les noms entiers que la carte groupée de QV-3 déplie ; vide pour toute autre carte. */
   readonly variables: readonly string[];
+  /** Les modes que l'encart d'une carte groupée de couches nomme, dans la collection source ; absent pour toute autre carte. */
+  readonly modes?: { readonly collection: string; readonly noms: readonly string[] };
+  /**
+   * La variable (et le mode) que le geste « choisir la cible » ou « changer sa cible » cite. Absent quand le constat ne nomme pas de
+   * variable : `statut` dit alors « cette couleur » ou « cette variable ». `mode` est absent quand la ligne Où cite déjà le mode.
+   */
+  readonly ciblage?: {
+    readonly choisir: boolean;
+    readonly variable: string;
+    readonly mode?: { readonly mode: string; readonly collection: string; readonly modesDeLaCollection: number };
+  };
 }
 
 type GenreDeConstat =
@@ -120,6 +131,8 @@ export interface Noms {
   /** Les couleurs d'une palette de `primitives`, du cran le plus clair au plus foncé ; `null` quand le relevé ne les donne pas. */
   rampe?(palette: string): readonly string[] | null;
   mode?(collection: string, id: string): string | null;
+  /** Le nombre de modes de la collection d'une variable, par son nom entier ; absent ou `null` : le relevé ne le dit pas. */
+  modesDe?(nom: string): number | null;
 }
 
 /** Les couleurs de la branche Light d'une palette de `primitives` (`color/ambre/light/50`…), du cran le plus clair au plus foncé ; sans branche Light, toutes les variables numérotées de la palette ; `null` sans aucune. La couleur lue est celle du premier mode. */
@@ -450,6 +463,32 @@ function statutDe(genre: GenreDeConstat, lecture: Lecture): string | null {
   }
 }
 
+/**
+ * La variable et le mode que le geste cite. Le mode manque quand la ligne Où le cite déjà, ou quand le constat n'en dit pas ; le nombre de
+ * modes de la collection (2 si le relevé ne le dit pas) laisse `mentionDeMode` écarter le mode d'une collection à un seul mode.
+ */
+function ciblageDe(genre: GenreDeConstat, lecture: Lecture, lieu: readonly MorceauDeLieu[], noms: Noms): ConstatAFaire['ciblage'] {
+  const { constat, variable, candidats } = lecture;
+  const choisir = genre === 'sens-partage' || (genre === 'cran' ? constat.question !== undefined : genre !== 'lien-a-corriger');
+  if (genre === 'rampe-autre-palette' || genre === 'branche-de-mode') {
+    if (candidats.length > 0) return undefined;
+  } else if (genre !== 'sens-partage' && genre !== 'lien-a-corriger' && genre !== 'cran') return undefined;
+  const collectionDuFait = fait(constat, 'collection');
+  // Le fait `variable` d'une palette partagée est un groupe : la variable à lier est le texte de ses boutons.
+  const nom = genre === 'sens-partage'
+    ? `${COLLECTION_DU_THEME}/${fait(constat, 'groupe')}/solid/foreground`
+    : variable === null ? null : nomEntierDe(lecture, collectionDuFait === '' ? COLLECTION_DU_THEME : collectionDuFait);
+  if (nom === null || (genre === 'sens-partage' && fait(constat, 'groupe') === '')) return undefined;
+  const mode = fait(constat, 'mode');
+  const collection = nom.split('/')[0];
+  const ouCiteLeMode = lieu.some((morceau) => typeof morceau === 'object' && 'mode' in morceau);
+  return {
+    choisir,
+    variable: nom,
+    ...(mode === '' || ouCiteLeMode ? {} : { mode: { mode: libelleDuMode(mode), collection, modesDeLaCollection: noms.modesDe?.(nom) ?? 2 } }),
+  };
+}
+
 function faitsDe(genre: GenreDeConstat, lecture: Lecture): readonly FaitDeConstat[] {
   const { constat, candidats } = lecture;
   if (genre === 'cran' && candidats.length > 0 && !estLeTexteDesBoutons(lecture)) {
@@ -522,12 +561,12 @@ function carteDeCouche(groupe: ReturnType<typeof grouperLesCouches>[number], typ
   const collection = groupe.collection === '' ? COLLECTION_DU_THEME : groupe.collection;
   const couche = collectionUcmReconnue(collection);
   const attendues = couche ? TEXTES.attendues(ciblesAdmises(couche, 'couleur')) : null;
-  const { debut, milieu, suite, fin } = TEXTES.variablesQuiVisentUneCouche(groupe.variables.length, groupe.modes.length);
+  const { debut, milieu, fin } = TEXTES.variablesQuiVisentUneCouche(groupe.variables.length);
   return {
     id: groupe.id,
     type,
     groupe: 'couches',
-    phrase: [debut, { chemin: collection }, milieu, { chemin: groupe.coucheCible }, `${suite}${fin}`],
+    phrase: [debut, { chemin: collection }, milieu, { chemin: groupe.coucheCible }, fin],
     lieu: [],
     statut: attendues === null ? TEXTES.autreCible : TEXTES.choisirUneCibleDans(attendues),
     faits: [],
@@ -535,6 +574,7 @@ function carteDeCouche(groupe: ReturnType<typeof grouperLesCouches>[number], typ
     role: null,
     choix: [],
     variables: groupe.variables.map((nom) => `${collection}/${nom}`),
+    ...(groupe.modes.length === 0 ? {} : { modes: { collection, noms: groupe.modes.map(libelleDuMode) } }),
   };
 }
 
@@ -555,14 +595,17 @@ export function lireLesConstats(constats: readonly Constat[], noms: Noms): reado
     const variable = variableDe(constat, genre, noms);
     const candidats = (constat.question?.candidats ?? []).map(({ cle, nom }) => ({ chemin: (cle ? noms.nom(cle) : null) ?? nom, ...(cle ? { cle } : {}) }));
     const lecture: Lecture = { constat, variable, candidats };
+    const lieu = lieuDe(genre, lecture);
+    const ciblage = ciblageDe(genre, lecture, lieu, noms);
     lus.push({
       id: constat.id,
       ...(offreIgnorerEnStructure(constat) ? { constat } : {}),
       type: constat.type,
       groupe: GROUPE_DU_GENRE[genre],
       phrase: phraseDe(genre, lecture),
-      lieu: lieuDe(genre, lecture),
+      lieu,
       statut: statutDe(genre, lecture),
+      ...(ciblage === undefined ? {} : { ciblage }),
       faits: faitsDe(genre, lecture),
       variable: SANS_VARIABLE.includes(genre) || variable === null ? null : { nom: variable.nom, cle: variable.cle },
       role: genre === 'variable-absente' ? (variableDuThemeReconnue(fait(constat, 'variable')) ?? null) : null,

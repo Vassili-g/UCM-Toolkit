@@ -139,6 +139,31 @@ export function choixDeLaReponse(constat: ConstatAFaire, id: string | undefined)
   return id === undefined ? undefined : constat.choix[Number(id.slice(1))];
 }
 
+/**
+ * La ligne des modes d'une carte groupée de couches. Elle nomme le mode même quand il est seul : le designer sait où regarder dans la
+ * fenêtre Variables, et `modesDeLaCollection: 2` écarte la règle qui tait un mode seul.
+ */
+function ligneDesModes({ modes }: ConstatAFaire): MorceauDeCarte[][] {
+  if (modes === undefined || modes.noms.length === 0) return [];
+  const { debut, entre, dernier, fin } = TEXTES.modesDeLaCouche(modes.noms.length);
+  const mentions = modes.noms.flatMap((mode) => {
+    const mention = mentionDeMode([{ collection: modes.collection, mode, modesDeLaCollection: 2, changeLeResultat: true }], { collectionsNommees: [modes.collection] });
+    return mention === null ? [] : [morceauMention(mention)];
+  });
+  return [[
+    morceauTexte(debut),
+    ...mentions.flatMap((mention, rang) => [...(rang === 0 ? [] : [morceauTexte(rang === mentions.length - 1 ? dernier : entre)]), mention]),
+    morceauTexte(fin),
+  ]];
+}
+
+/** Le geste d'un constat qui nomme sa variable : le texte entoure la mention de la variable, puis celle du mode quand il en reste un. */
+function gesteDeCiblage({ choisir, variable, mode }: NonNullable<ConstatAFaire['ciblage']>): MorceauDeCarte[] {
+  const { debut, fin } = choisir ? TEXTES.choisirLaCibleDe : TEXTES.changerSaCibleDe;
+  const mentionDuMode = mode === undefined ? null : mentionDeMode([{ collection: mode.collection, mode: mode.mode, modesDeLaCollection: mode.modesDeLaCollection, changeLeResultat: true }], { collectionsNommees: [mode.collection] });
+  return [morceauTexte(debut), morceauMention(variableDuNom(variable)), ...(mentionDuMode === null ? [] : [morceauTexte(TEXTES.enModeCite), morceauMention(mentionDuMode)]), morceauTexte(fin)];
+}
+
 function encartDuConstat(constat: ConstatAFaire, lignesDuLieu: readonly MorceauDeCarte[][], options: OptionsDeConstat): EncartDeCarte | undefined {
   if (constat.choix.length > 0) {
     return {
@@ -149,7 +174,7 @@ function encartDuConstat(constat: ConstatAFaire, lignesDuLieu: readonly MorceauD
   }
   const faits = constat.faits.map(({ etiquette, valeur }): MorceauDeCarte[] => [morceauTexte(`${etiquette} : `), ...enMorceaux(valeur)]);
   const variables = constat.variables.map((nom): MorceauDeCarte[] => [morceauMention(variableDuNom(nom))]);
-  const lignes = [...lignesDuLieu, ...variables, ...faits];
+  const lignes = [...ligneDesModes(constat), ...lignesDuLieu, ...variables, ...faits];
   return lignes.length === 0 ? undefined : { forme: 'liste', lignes };
 }
 
@@ -178,7 +203,7 @@ export function carteDeConstatDeStructure(constat: ConstatAFaire, options: Optio
     ou,
     quoi: enMorceaux(constat.phrase),
     ...(encart === undefined ? {} : { encart }),
-    ...(constat.statut === null ? {} : { geste: [morceauTexte(constat.statut)] }),
+    ...(constat.ciblage !== undefined ? { geste: gesteDeCiblage(constat.ciblage) } : constat.statut === null ? {} : { geste: [morceauTexte(constat.statut)] }),
     ...(actions.length === 0 ? {} : { actions }),
   });
 }

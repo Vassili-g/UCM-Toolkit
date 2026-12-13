@@ -153,6 +153,10 @@ const noms: Noms = {
     return trouvee?.id ?? null;
   },
   rampe: (palette) => rampeDeLaPalette(etat.index, palette),
+  modesDe(nom) {
+    const collection = [...(etat.index?.collections.values() ?? [])].find((candidate) => candidate.nom === nom.split('/')[0]);
+    return collection ? collection.modes.length : null;
+  },
 };
 /** L'actualisation du mode Tokens : le message de lecture dans l'onglet Constats, puis la durée de l'analyse à sa fin. */
 const actualisation = creerActualisation({
