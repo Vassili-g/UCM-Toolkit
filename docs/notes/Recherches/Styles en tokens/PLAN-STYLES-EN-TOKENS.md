@@ -27,7 +27,16 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
   - Dépend de : 2.2, puis de la piste de refonte de l'Exporter choisie dans P49 (cases 2.3 et 3.1 de [PLAN-REFONTE-DE-L'EXPORTER.md](../Refonte%20de%20l'Exporter/PLAN-REFONTE-DE-L'EXPORTER.md)) : la maquette du mode Tokens sera reprise dans cette piste. Agent : le mainteneur.
 - [x] 2.4 (8e5034d6) Maquette d'UCM Architect sur sa galerie réelle : le constat « à corriger » d'un style à valeurs en dur, avec les variables de même valeur, dans les deux structures, et la correction automatique en structure UCM si 1.4 la retient. Elle reprend les formes validées des constats d'Architect et se termine par sa table de questions.
   - Dépend de : 1.4. Agent : la conversation principale.
-- [ ] 2.5 (mainteneur). Valider la maquette d'Architect et répondre à ses questions.
+- [x] 2.5 (mainteneur). Valider la maquette d'Architect et répondre à ses questions. Le mainteneur a délégué les choix : chaque question suit la recommandation de la maquette.
+  - Les constats des styles entrent dans le panneau Constats du mode Tokens, accessible aussi en structure libre.
+  - Les styles se rangent dans les catégories existantes, plus Textes et Ombres. Chaque nom garde son dossier.
+  - Chaque champ montre trois variables, puis un repli pour les suivantes.
+  - Un champ sans candidat dit « Aucune variable de même valeur. » dans son encart.
+  - Un dossier par point de rupture montre son chemin. Une aide dit que le mode du cadre fixe la valeur après liaison. La migration des dossiers reste hors de P47.
+  - Une variable de même valeur est une ligne consultable, sans sélection ni bouton de liaison.
+  - Chaque valeur montre sa collection et son mode. Le mode ne se déduit jamais du dossier du style.
+  - Un espacement des lettres garde son pourcentage, avec sa mesure en pixels quand elle sert à chercher des variables.
+  - En structure UCM, chaque carte dit que la publication sera refusée, au-dessus de ses champs.
   - Dépend de : 2.4. Agent : le mainteneur.
 
 ## Étape 3. Réalisation
