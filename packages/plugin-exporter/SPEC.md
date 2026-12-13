@@ -157,7 +157,8 @@ par tâche. Une signature différente relance l’analyse après 800 ms.
 L’analyse relancée recalcule l’empreinte du sceau. Avant l’envoi, un dessin
 changé refuse la sortie et relance l’analyse. Le refus du sceau garde sa
 priorité quand il bloque déjà la sortie. Sinon, le refus demande de publier
-après la nouvelle analyse.
+après la nouvelle analyse. Revenir sur un composant déjà analysé relance
+l'analyse, sans mémoire des résultats précédents.
 Une panne de configuration laisse téléchargeable le fichier déjà produit.
 
 L'analyse d'un composant compare chaque référence du contrat au `tokens.json`

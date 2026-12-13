@@ -151,7 +151,7 @@ La taille et l'interligne en dur de chacun des 108 styles existent déjà en var
 
 ### Ce que P48 impose aux étapes 4 à 9
 
-P48 a sorti le calcul du mode Tokens du sandbox ([plan de P48](../Vitesse%20de%20l'Exporter/PLAN-VITESSE-DE-L'EXPORTER.md), étapes 1 et 2). Les styles suivent le même circuit, sans voie à part. Une case cochée répond en moins de 100 ms et ne fige jamais l'écran plus de 500 ms ; au repos, le plugin n'appelle pas Figma.
+P48 a sorti le calcul du mode Tokens du sandbox ([plan de P48](https://github.com/Vassili-g/UCM-Toolkit/blob/01d61103/docs/notes/Recherches/Vitesse%20de%20l'Exporter/PLAN-VITESSE-DE-L'EXPORTER.md), étapes 1 et 2). Les styles suivent le même circuit, sans voie à part. Une case cochée répond en moins de 100 ms et ne fige jamais l'écran plus de 500 ms ; au repos, le plugin n'appelle pas Figma.
 
 - Le sandbox lit les styles une fois, dans `lireEtCopierLesVariables` (`src/code.ts`), à l'ouverture, à Actualiser et à Publier. Il copie chaque champ lu en objet simple dans `LectureDesVariables`, puis ne lit plus aucun objet de Figma. Une propriété lue sur l'hôte coûte environ 50 fois plus qu'une propriété de l'instantané (case 0.2 de P48).
 - L'instantané porte les styles. `instantaneDeLaLecture`, `serialiserLInstantane` et `rehydraterLInstantane` (`src/tokens/instantane.ts`) les copient, et un champ nouveau de la lecture déclare sa règle de transfert.
