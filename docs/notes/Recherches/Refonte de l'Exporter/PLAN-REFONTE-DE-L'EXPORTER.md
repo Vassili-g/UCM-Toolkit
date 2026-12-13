@@ -58,7 +58,7 @@ Chaque lot cite les valeurs visuelles de la maquette qu'il reproduit (couleurs, 
   - Dépend de : 4.8, 4.9. Agent : Codex.
 - [x] 4.11 (4f02d05a) `packages/plugin-exporter/src/ui/styles.css` : retrait des blocs repris par le kit, des 30 blocs identiques à un bloc du kit et des dimensions en dur remplacées par les variables du socle.
   - Dépend de : 4.8, 4.9. Agent : Codex, en parallèle de 4.10.
-- [ ] 4.12 Galerie de l'Exporter : états de `packages/plugin-exporter/galerie/etats.cjs` mis à jour et ajoutés pour les écrans de la maquette (tiroir ouvert, formulaire, gestion, feuille par filtre, bloquant dans sa collection, état publié), puis reconstruction des galeries par la conversation principale.
+- [x] 4.12 (7a348d47) Galerie de l'Exporter : états de `packages/plugin-exporter/galerie/etats.cjs` mis à jour et ajoutés pour les écrans de la maquette (tiroir ouvert, formulaire, gestion, feuille par filtre, bloquant dans sa collection, état publié), puis reconstruction des galeries par la conversation principale.
   - Dépend de : 4.10, 4.11. Agent : Codex ; reconstruction : la conversation principale.
 - [x] 4.13 (6e69d8af) Documents : partie 3 de `packages/plugin-exporter/SPEC.md` (destination dans le pied, export local comme destination), cartes et en-têtes des fichiers neufs du socle et de l'Exporter, invariants touchés.
   - Dépend de : 4.8, 4.9. Agent : Codex.
