@@ -25,11 +25,11 @@ lecture de Figma.
   valide, ou les dépose sur une branche dédiée de la forge avec une config valide.
 - Deux commandes indépendantes qui partagent le même code Figma :
   **Export composant** (Partie 1) et **Export tokens** (Partie 2). Le réglage
-  « Gérer les tokens », dans l'onglet Général de la configuration, retire la
+  de gestion des tokens, dans les Réglages, retire la
   seconde. Il est activé par défaut et rangé sur le poste.
 - Stack : TypeScript, `@figma/plugin-typings`, build esbuild. L'UI expose le
   statut de la connexion, les commandes, la configuration, un compte rendu, un retour
-  en direct sur la sélection, et dans l'onglet Général de la configuration la version de schéma que le
+  en direct sur la sélection, et dans les Réglages la version de schéma que le
   bundle chargé produit. Figma peut servir un bundle plus ancien que celui du
   disque, et rien d'autre ne le dirait.
 - Pour la sélection et les libraries, l'Exporter lit les cibles d'alias que les
@@ -66,8 +66,10 @@ gestion des tokens, le plugin reste en Composant et la bascule disparaît.
 Changer de mode annule l'analyse ou la lecture en cours, jamais une
 publication. En mode Composant, la sélection d'un composant lance son analyse,
 et le dernier composant analysé reste le sujet. Chaque mode a un pied de
-publication fixe, hors de la zone qui défile. Le pied porte ce qui part, la
-destination et le bouton principal, ou la raison qui le désactive.
+publication fixe, hors de la zone qui défile. Le pied porte la destination,
+l'état et l'action principale. La destination ouvre le tiroir des dépôts et du
+poste. Un blocage désactive l'action et donne sa raison dans le pied.
+Après publication, une ligne en ton tenu remplace le bouton principal.
 
 Le jugement du composant appartient à UCM Architect. Le mode Composant montre une carte résumé (variants, références de tokens distinctes hors échantillons, pièces internes), puis un constat et les contrôles effectivement faits. Le sandbox donne le nom du fichier analysé et son chemin au dépôt. Le sceau ne donne une bande que dans un fichier déclaré UCM. La présence des variables et la fusion des tokens ne donnent une bande que si la lecture du dépôt les a contrôlées. Une bande en échec s'ouvre sur son alerte. Après publication, le corps montre le résultat et le lien de la demande, ou la cause de l'échec, le geste, la réponse repliée de la forge et la reprise du téléchargement de secours. La publication en cours garde les étapes reçues par les messages `phase`. Un contrat identique au dépôt donne une information dans le corps. Les pertes du contrat et les constats sur le dessin restent
 dans `meta.diagnostics` et dans le corps de la demande de fusion.
@@ -88,8 +90,8 @@ ou d'une version future refuse, sans parler du sceau. L'Exporter n'écrit jamais
 le sceau. Le téléchargement de repli applique la même garde.
 À la fin de l'analyse, il transmet à l'interface le jugement qu'il garde
 (message `sceau`), seulement en structure UCM. Le message conserve chaque cause
-du verdict. Quand ce jugement n'est pas valide, le pied du mode Composant est
-désactivé. `src/ui/textes.ts` porte pour chaque cause une ligne courte pour le
+du verdict. Quand ce jugement n'est pas valide, l'action principale du pied du
+mode Composant est désactivée. `src/ui/textes.ts` porte pour chaque cause une ligne courte pour le
 pied et un texte complet pour la bande de contrôle et le refus au départ de
 Publier ou du téléchargement local. Chaque texte nomme le fait et le geste.
 Une validation issue d'une version future demande de mettre à jour UCM Exporter.
@@ -636,11 +638,21 @@ lecture des variables Figma, leurs collisions et leurs alias.
 
 L'export reconnaît une opacité par son scope `OPACITY` (ou `COLOR_OPACITY` rendu par l'API), sinon par le repli du segment `opacity` sans scope précis contraire. Une variable citée comme opacité par une couleur composée porte aussi cette unité. Ses maillons d'alias FLOAT gardent cette unité dans chaque mode et surcharge. Un scope précis contraire sur une variable publiée produit un point bloquant qui la nomme. La [forme publiée](../../docs/format/FORMAT.md#partie-2--export-tokens) fixe les fractions et la lecture des fichiers précédents.
 
-La vue Tokens affiche une carte cochable par collection locale dès l'ouverture.
-Chaque carte compte ses variables et ses constats. Une collection écartée porte
-« non publiée ». Un dossier exclu réduit le compte exporté. Les alertes du
-fichier précèdent la liste. Le pied compte les variables et les collections
-cochées. Il refuse un choix non lu ou sans collection cochée.
+La vue Tokens regroupe les collections locales puis les libraries sous Variables.
+Le titre du groupe ne porte aucune case. Chaque collection a sa carte cochable
+dès l'ouverture. Chaque carte porte le signe de sa sorte, le compte de ses
+variables et celui de ses changements. Le compte des changements disparaît à
+zéro. Une collection écartée indique son exclusion et porte le compte rouge des
+variables retirées. Un dossier exclu réduit le compte exporté. Les cartes de
+styles et leur groupe attendent l'export des styles.
+
+Un point bloquant nommé se lit dans la collection concernée. La carte porte
+son compte bloquant et s'ouvre sur le constat. Les points sans collection,
+les avertissements non bloquants et les alertes du choix précèdent la bande
+des changements, puis la liste. Le pied compte les variables et les collections
+cochées. Il refuse un choix non lu ou sans collection cochée. Son rappel de
+blocage ouvre la première carte bloquante, la marque et la fait défiler dans
+la vue.
 
 La tête d'une collection déplie ses dossiers comptés, ses modes et ses
 collections étendues. Le dépliage survit à un nouveau choix. Le mode par défaut
@@ -775,9 +787,8 @@ portabilité interdit.
 
 **La marque de version vient de la constante du kit.** Le moteur écrit
 `TOKENS_FORMAT_VERSION` sous `$extensions["com.ucm.formatVersion"]`, à la racine
-et avant les groupes. Le résultat de la commande annonce le module et la version
-qu'il lit dans le fichier produit : « DTCG 2025.10, version 2 du format de
-tokens ».
+et avant les groupes. Les Réglages annoncent le module et la version lus dans
+le fichier produit.
 
 **Un axe se décide par collection, avant l'arbre.** `axesDesCollections` examine
 une fois par export chaque collection à plusieurs modes, et chaque collection à
@@ -929,6 +940,20 @@ tokens. Les deux lisent les mêmes refus, par `refusDesNomsCss` du kit.
 
 ## Partie 3 — Configuration et dépôt sur une forge
 
+La destination se choisit dans le pied de chaque mode. Le tiroir superposé au
+corps propose les dépôts enregistrés et le téléchargement sur le poste. Chaque
+option de dépôt donne son nom, sa branche et sa forge. Le tiroir donne aussi
+accès à l'ajout et à la gestion des dépôts. Sans dépôt, il ouvre directement
+le formulaire d'ajout. La gestion conserve une carte par dépôt dans l'ordre
+d'ajout. Le formulaire demande l'adresse, la branche de base et le jeton.
+Chaque ouverture crée un formulaire neuf, sans reprendre le jeton saisi.
+Une liste de dépôts illisible ouvre la gestion avec le constat et la
+réinitialisation de la liste.
+
+Le tiroir ne déplace pas le corps et n'est pas modal. Échap ou un clic dehors
+le referment. Échap et le bouton de fermeture rendent le focus à la destination. Le pied ferme le
+tiroir et désactive la destination pendant un envoi ou l'ouverture des Réglages.
+
 La configuration est optionnelle et locale à la machine via
 `figma.clientStorage`. Elle contient des dépôts, chacun avec son URL, sa branche
 de base et son jeton, et le dépôt actif. Le jeton n'est jamais écrit dans le document Figma, renvoyé à l'UI après
@@ -974,7 +999,7 @@ pour GitLab. L'interface ne reçoit que la présence d'un jeton, par dépôt.
 | Enregistrer un premier dépôt | `depots`, puis `depotActif` hors export local | Dépôt enregistré, aucun dépôt actif |
 | Modifier la branche ou le jeton | `depots` | Aucune étape intermédiaire |
 | Supprimer | `depots` sans l'entrée, puis retrait de `depotActif` si elle était active | `depotActif` désigne une entrée absente, lue comme « aucun dépôt actif » |
-| Se connecter | `depotActif`, puis `exportLocal` à `false` | Dépôt actif changé, export local encore activé |
+| Choisir un dépôt | `depotActif`, puis `exportLocal` à `false` | Dépôt actif changé, export local encore activé |
 
 Une file du sandbox ordonne les écritures de la configuration et les lectures
 qui préparent une analyse, une publication ou `settings` : une modification ne
@@ -983,18 +1008,17 @@ fenêtres du plugin ne partagent pas cette file. Une suppression et une
 modification faites au même instant dans deux fenêtres peuvent encore faire
 revenir une entrée.
 
-**L'export local suspend toute publication vers une forge.** L'interrupteur
-« Activer l'export local » de l'onglet Général écrit la clé `exportLocal`,
-absente par défaut. Activé, il retire la configuration de publication :
+**L'export local est une destination du pied.** Choisir le poste écrit la clé
+`exportLocal`, absente par défaut. Ce choix retire la configuration de publication :
 `loadConfiguration()` n'en rend aucune, et `depotActif` reste écrit pour le
 rebranchement. Aucun test ne part à l'ouverture, et les exports sont
-téléchargés ; l'interface reçoit l'état `export local` comme tout état de
-connexion, et le pied de publication en montre la destination, sans pastille. Seul l'enregistrement d'un dépôt lance
+téléchargés. Le pied de publication montre le poste comme destination. Seul l'enregistrement d'un dépôt lance
 encore un test, dont le résultat ne met à jour que la carte de ce dépôt. Le
-premier dépôt d'une liste vide ne devient pas actif. Désactiver l'export local
-rend la destination au dernier dépôt actif et le teste ; « Se connecter » le
-désactive aussi. Une publication déjà lancée va à son terme vers le dépôt lu à
-son départ.
+premier dépôt d'une liste vide ne devient pas actif tant que l'export local
+est activé. Choisir un dépôt dans le tiroir ou le connecter depuis sa carte
+désactive l'export local et teste ce dépôt. Chaque destination retrouve son
+propre choix de tokens. Une publication déjà lancée va à son terme vers le
+dépôt lu à son départ.
 
 La première ouverture reprend la configuration du plugin à un seul dépôt : les
 clés `repoUrl`, `baseBranch`, `github_pat` et `forge_du_jeton`, où un jeton sans
@@ -1015,10 +1039,13 @@ du contrôle. Le plugin lit ce fichier au test de connexion, avant la
 publication, pour que le designer découvre un fichier fautif avant de
 travailler.
 
-La barre donne accès à la page de configuration par une icône `gear` Font
-Awesome Free embarquée, sans libellé. Aucune pastille n'affiche l'état de la
-connexion : l'interface le reçoit, et le pied de publication en montre la
-destination. Le test lit le
+L'engrenage de la barre ouvre les Réglages par le bouton à icône du socle,
+avec le signe `reglages` du kit. Les Réglages forment une page sans onglets,
+fermée par le bouton à icône de sa tête. Ils portent la gestion des tokens,
+la version du schéma, la mesure de la dernière analyse et le format de tokens
+lu. La destination et les dépôts restent dans le tiroir du pied.
+Le pied nomme le dépôt et sa branche. Une connexion refusée y donne accès à
+la carte du dépôt actif. Le test lit le
 dépôt (`GET /repos/{owner}/{repo}` sur GitHub, `GET /projects/:id` sur GitLab),
 automatiquement à l'ouverture, hors export local, et après chaque sauvegarde. Un 401, un 403 et un
 404 donnent chacun leur cause et leur geste ; sur GitLab, le 404 dit que le
@@ -1073,7 +1100,7 @@ ne retient la dernière case. Le message `contenu-construit` porte le contenu, s
 l'empreinte pour le pied. Un choix « non lu » se construit une fois à l'ouverture,
 pour l'empreinte de son téléchargement, et une case ne le reconstruit pas. Une bascule
 de mode ou une lecture remplacée écartent les réponses attendues. Publier et Télécharger
-restent grisés avec « Vérification en cours » jusqu'au contenu du choix affiché.
+restent grisés pendant la vérification, jusqu'au contenu du choix affiché.
 Le sandbox relit Figma à Publier et Télécharger, copie les variables et compare
 le texte sérialisé à celui de la dernière génération envoyée. Un texte identique
 conserve la génération et les verdicts calculés par `verifierLExport`.
@@ -1102,20 +1129,34 @@ sinon la source est `historique-non-lu` et aucune entrée ne se compte. « Rien 
 contenu identique à l'aplati du poste ou à la dernière version de l'historique donne
 `identique` sans `rienAPublier`, et Publier reste actif (M16).
 
-L'interface dessine `changements` dans la bande de `BandeDesChangements.ts` (6.2), sous les alertes
-du fichier. Elle ne dessine pas de bande pour la source `aucune`. Pour `historique-non-lu` sans aplati,
-elle dit seulement que la dernière publication du dépôt n'a pas pu être lue, avec Actualiser ;
-avec un aplati du poste, cette mention précède la bande. `posteTropGrand` ajoute la mention
-qu'aucune comparaison ne part du dernier envoi du poste. Les lignes se rangent par collection
-dans l'ordre des cartes, puis par chemin. Une couleur se lit par l'hexadécimal `h` de l'aplati,
+L'interface résume `changements` dans la bande de `BandeDesChangements.ts`, sous les alertes
+du fichier. La bande ouvre une feuille du socle ancrée en haut, de hauteur fixe.
+Les filtres et la tête du tableau restent fixes pendant le défilement de la liste.
+Les cinq filtres montrent tout, les modifications, les renommages, les ajouts ou
+les retraits. Le tableau sépare le nom, la valeur publiée et celle qui sera publiée.
+Chaque ligne porte le signe de son type. Une valeur retirée est rouge et barrée,
+une valeur ajoutée est verte. Les lignes se rangent par collection dans l'ordre
+des cartes, puis par chemin. La feuille montre toutes les lignes du filtre.
+Une collection décochée donne une seule ligne qui compte ses variables retirées.
+Le pied de la feuille indique la base comparée, avec le dépôt et la branche
+quand ils sont connus. Sans changement, la bande passe en ton tenu.
+
+La source `aucune` ne donne aucune bande. Pour `historique-non-lu` sans aplati,
+l'interface indique seulement que la dernière publication du dépôt n'a pas pu
+être lue et propose une actualisation. Avec un aplati du poste, cette mention
+précède la bande. `posteTropGrand` ajoute la mention qu'aucune comparaison ne
+part du dernier envoi du poste. Une couleur se lit par l'hexadécimal `h` de l'aplati,
 une valeur simple ou un alias par sa lecture `a` (`@chemin` pour un alias) ; un aplati rangé
 avant 6.2 n'a pas `a`, et la ligne n'écrit alors que la couleur. Le message `contenu-construit`
 porte aussi `warnings`, les avertissements non bloquants de l'export : la carte des tokens les
 affiche à vérifier. Les points `danger` en sont absents. Ils partent dans `bloquants`, filtrés par la même
 fonction que `verifierLExport`. La garde de l'export filtré ne tourne qu'au clic, car elle
 construit l'export complet : 3,3 s sur 3 000 variables dans Node. La carte des tokens
-les montre en tête des alertes du fichier, par la carte commune des constats, et le pied se grise sur
-« N points à corriger », sans bouton de téléchargement. Le refus au clic reste en place.
+les rattache aux collections nommées, par la carte commune des constats.
+Un point sans collection reste dans les alertes du fichier. La collection
+porte son compte bloquant et s'ouvre sur le constat. Le pied désactive la
+publication, sans bouton de téléchargement. Son rappel ouvre et marque la
+première carte bloquante, puis l'amène dans la vue. Le refus au clic reste en place.
 
 À l'ouverture du mode Tokens et à Actualiser, le sandbox relève les références des
 `*.contract.json` du dossier `layout.components` sur la branche de base. Le lecteur du kit
@@ -1126,10 +1167,10 @@ anciennes sortent quand le plafond est dépassé. Un échec du stockage conserve
 de la recherche. La recherche part après l'affichage du mode, et sa fin renvoie seulement
 `changements`, sans reconstruire le contenu.
 
-Le message `changements` porte aussi ce relevé. La bande pose l'icône « À vérifier » sur
-les lignes retirées ou renommées qu'un contrat cite. Le survol nomme les chemins des
+Le message `changements` porte aussi ce relevé. Le tableau de la feuille pose
+l'icône de vérification sur les lignes retirées ou renommées qu'un contrat cite. Le survol nomme les chemins des
 contrats concernés et le nouveau chemin du token renommé. Au-delà de 200 contrats, sur
-liste tronquée ou lecture refusée, la recherche s'arrête et la bande le dit. Un résultat
+liste tronquée ou lecture refusée, la recherche s'arrête et une mention précède la bande. Un résultat
 partiel ne produit aucune icône. Publier reste indépendant de cette recherche. Sans dépôt
 lu, en export local ou sans dossier, la recherche ne produit aucune mention.
 
