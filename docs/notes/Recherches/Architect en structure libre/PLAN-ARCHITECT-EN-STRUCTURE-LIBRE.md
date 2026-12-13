@@ -16,7 +16,7 @@ Le kit les porte, chez un seul propriétaire, et chaque lot du plan les lit sans
 
 ## Étape 0. Mesure
 
-- [ ] 0.1 Banc de la structure libre : un script de `_local/p46/` rejoue une capture d'Architect avec la déclaration forcée à `libre` et compte les C25, les C29, les corrections, les questions, les constats sans candidat et les peintures sous instance qu'aucun constat ne juge. Il se lance sur la capture du jeu du fichier client de `_local/recettes/`, avant l'étape 1 puis après chaque lot.
+- [x] 0.1 (local, `_local/p46/banc-libre.ts`) Banc de la structure libre : un script de `_local/p46/` rejoue une capture d'Architect avec la déclaration forcée à `libre` et compte les C25, les C29, les corrections, les questions, les constats sans candidat et les peintures sous instance qu'aucun constat ne juge. Il se lance sur la capture du jeu du fichier client de `_local/recettes/`, avant l'étape 1 puis après chaque lot.
   - Dépend de : rien. Agent : `implementeur`.
 - [ ] 0.2 (mainteneur). Capturer un Button du fichier client avec le build de capture (`capturer: true`), dans un fichier déclaré en structure libre, et déposer le JSON dans `_local/p46/`. Le jeu déjà capturé n'a qu'une propriété de variant.
   - Dépend de : rien. Agent : le mainteneur.
