@@ -181,7 +181,7 @@ export function createCarteDepot({ cle, formulaire, onEnregistrer, onSupprimer, 
   surSaisie(jeton, marquerModifiee);
   const libelleDuJeton = jeton.element.querySelector('.field-label') as HTMLElement;
   const aideDesDroits = document.createElement('ul');
-  aideDesDroits.className = 'field-help-droits';
+  aideDesDroits.className = 'field-help field-help-droits';
   const aideAussi = document.createElement('p');
   aideAussi.className = 'field-help';
   jeton.element.append(aideDesDroits, aideAussi);

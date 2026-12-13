@@ -2,16 +2,20 @@
  * Les règles propres à UCM Exporter. L'échelle de texte, la trame, les rôles de
  * couleur et les composants communs sont dans le socle.css de
  * packages/plugin-socle, que le build place avant cette feuille.
+ *
+ * Les dimensions viennent des variables du socle (`--espace-*`, `--hauteur-*`,
+ * `--rayon`, `--corps`). Restent écrits en dur, faute de variable de même
+ * valeur : les filets de 1 et 2 px, le rayon de 8 px des cartes, la barre de la
+ * note (3 px de haut, rayon de 2 px), la hauteur maximale de 180 px de la note,
+ * la marge de 6 px de la nature, le remplissage de 1 px 6 px de la pastille du
+ * compte, celui de 2 px de la source, et la colonne de 24 px du signe de la
+ * bande des changements (la largeur du `.signe-24` du socle, pas une hauteur).
  */
-
-.field-help-droits {
-  color: var(--texte-second);
-  line-height: var(--corps-interligne);
-}
 
 /*
  * Un droit à cocher par ligne. GitLab en demande cinq, que le designer recopie
- * un par un dans l'écran de la forge : en paragraphe, il en saute un.
+ * un par un dans l'écran de la forge : en paragraphe, il en saute un. La liste
+ * porte aussi `field-help`, qui donne la couleur et l'interligne de l'aide.
  */
 .field-help-droits {
   margin: 0;
@@ -25,13 +29,21 @@
   gap: var(--espace-controle);
 }
 
+/*
+ * Le cadre commun des cartes de l'Exporter. 8 px n'a pas de variable : `--rayon`
+ * vaut 6 px, et le socle écrit lui aussi 8 px pour sa carte résumé.
+ */
+.carte-commande,
+.carte-depot {
+  border: 1px solid var(--bordure);
+  border-radius: 8px;
+  background: var(--fond-bloc);
+}
+
 .carte-commande {
   display: grid;
   gap: var(--espace-controle);
   padding: var(--espace-bloc);
-  border: 1px solid var(--bordure);
-  border-radius: 8px;
-  background: var(--fond-bloc);
 }
 
 .carte-sujet {
@@ -133,7 +145,7 @@
   margin: 0;
   padding: 0 2px;
   color: var(--texte-second);
-  font-size: 11px;
+  font-size: var(--corps);
 }
 
 /* La collection décochée remplace ses variables par une ligne grise dans la feuille. */
@@ -155,8 +167,13 @@
 }
 
 
-/* Rang 2 : un avertissement porte un filet de sévérité, jamais une puce. */
-.cible-avertissement {
+/*
+ * Rang 2 : un avertissement porte un filet de sévérité, jamais une puce. L'endroit où les exports vont, en
+ * avertissement, le porte aussi : le repository n'a pas choisi cet endroit, et le designer doit l'apprendre avant de
+ * publier, pas après.
+ */
+.cible-avertissement,
+.destination-avertissement {
   padding: var(--espace-controle);
   border-left: 2px solid var(--texte-avertissement);
   border-radius: 0 var(--rayon) var(--rayon) 0;
@@ -164,11 +181,6 @@
   color: var(--texte-avertissement);
 }
 
-/*
- * L'endroit où les exports vont. En avertissement, il porte le filet de
- * sévérité des blocs de rang 2 : le repository n'a pas choisi cet endroit, et
- * le designer doit l'apprendre avant de publier, pas après.
- */
 .destination-info,
 .destination-avertissement {
   line-height: var(--corps-interligne);
@@ -177,14 +189,6 @@
 
 .destination-info {
   color: var(--texte-second);
-}
-
-.destination-avertissement {
-  padding: var(--espace-controle);
-  border-left: 2px solid var(--texte-avertissement);
-  border-radius: 0 var(--rayon) var(--rayon) 0;
-  background: var(--fond-avertissement);
-  color: var(--texte-avertissement);
 }
 
 /*
@@ -241,22 +245,11 @@
   overflow-wrap: anywhere;
 }
 
-.creation-lien:focus-visible,
-.entree-lien:focus-visible {
-  outline: 2px solid var(--bordure-marque);
-  outline-offset: 2px;
-}
-
-/*
- * Une carte de dépôt porte le fond des cartes de commande. Repliée, elle ne montre que son nom et son état.
- */
+/* Repliée, une carte de dépôt ne montre que son nom et son état. */
 .carte-depot {
   display: grid;
   gap: var(--espace-bloc);
   padding: var(--espace-controle) var(--espace-bloc);
-  border: 1px solid var(--bordure);
-  border-radius: 8px;
-  background: var(--fond-bloc);
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
@@ -545,7 +538,9 @@
 }
 
 .bouton-discret:focus-visible,
-.section-bascule:focus-visible {
+.section-bascule:focus-visible,
+.creation-lien:focus-visible,
+.entree-lien:focus-visible {
   outline: 2px solid var(--bordure-marque);
   outline-offset: 2px;
 }
@@ -570,7 +565,7 @@
 .section-tete {
   display: flex;
   min-width: 0;
-  min-height: 24px;
+  min-height: var(--hauteur-secondaire);
   align-items: center;
   gap: var(--espace-controle);
 }
