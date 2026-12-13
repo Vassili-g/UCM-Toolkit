@@ -49,10 +49,12 @@ function colorierL(encart: EncartDeCarte | undefined, rampe: RampeDePalette): En
 export function colorierLaCarte(carte: CarteDeConstat, rampe: RampeDePalette): CarteDeConstat {
   const encart = colorierL(carte.encart, rampe);
   const quoi = colorierLesMorceaux(carte.quoi, rampe);
+  const geste = colorierLesMorceaux(carte.geste, rampe);
   return {
     ...carte,
     ou: carte.ou.map((mention) => colorierLaMention(mention, rampe)),
     ...(quoi === undefined ? {} : { quoi }),
+    ...(geste === undefined ? {} : { geste }),
     ...(encart === undefined ? {} : { encart }),
   };
 }

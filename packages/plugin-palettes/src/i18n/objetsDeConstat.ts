@@ -3,7 +3,7 @@
  * une couleur. Les noms de palettes, de variables et de thèmes ne se traduisent pas : `fr.ts` et `en.ts` appellent les mêmes fonctions et
  * ne changent que les phrases. La mise en forme des mentions appartient au kit (`mentions.ts`) et au socle.
  */
-import { mentionDeCollection, mentionDeMode, mentionDePalette, mentionDeValeurEnDur, mentionDeVariable, type EncartDeMesure, type Mention } from '@ucm-kit/core/referentiel';
+import { aplatirLesMorceaux, DESTINATION_DES_PALETTES, mentionDeCollection, mentionDeMode, mentionDePalette, mentionDeValeurEnDur, mentionDeVariable, morceauMention, morceauTexte, type EncartDeMesure, type Mention, type Morceau } from '@ucm-kit/core/referentiel';
 import { ecrireHexa, type Intensite, type Mode, type Profil, type Promesse } from 'ucm-couleur';
 
 /** La collection des variables de rôle (`surface/foreground`, `ring`) : le nom qu'elle porte dans le fichier. */
@@ -32,6 +32,21 @@ export const paletteCitee = (nom: string, intensite?: Intensite): Mention =>
 export const couleurCitee = (hexa: string): Mention => mentionDeValeurEnDur(hexa);
 
 export const collectionCitee = (nom: string): Mention => mentionDeCollection(nom);
+
+/** Au-delà de ce nombre, une liste de palettes d'origine cite la première et compte les autres. */
+const PALETTES_D_ORIGINE_CITEES = 3;
+
+/** Les palettes d'origine d'une copie, en mentions : jusqu'à trois, puis la première suivie du compte des autres. */
+export function originesCitees(origines: readonly string[], mots: { readonly et: string; readonly autres: (nombre: number) => string }): Morceau[] {
+  if (origines.length > PALETTES_D_ORIGINE_CITEES) return [morceauMention(paletteCitee(origines[0])), morceauTexte(mots.autres(origines.length - 1))];
+  return origines.flatMap((nom, rang): Morceau[] => [
+    ...(rang === 0 ? [] : [morceauTexte(rang === origines.length - 1 ? mots.et : ', ')]),
+    morceauMention(paletteCitee(nom)),
+  ]);
+}
+
+/** Le texte d'une phrase faite de morceaux, pour les lecteurs qui n'affichent pas de mention. */
+export const texteDesMorceaux = (morceaux: readonly Morceau[]): string => aplatirLesMorceaux(morceaux);
 
 const hexaMinuscule = (couleur: Promesse['premier']['couleur']): string => ecrireHexa(couleur).toLowerCase();
 
@@ -76,5 +91,34 @@ export function mesureDeGroupe(
       ratio: ratio(promesse.contraste),
       tenu: promesse.verdict === 'tenue',
     })),
+  };
+}
+
+/** La phrase du constat « Tokens non écrits » : la collection des primitives en mention, puis son nom en clair dans la suite. */
+export function quoiDeLaCouche(avant: string, apres: (primitives: string) => string): Morceau[] {
+  const { collection } = DESTINATION_DES_PALETTES;
+  return [morceauTexte(avant), morceauMention(collectionCitee(collection)), morceauTexte(apres(collection))];
+}
+
+/** Les mots d'une langue pour citer les palettes d'origine d'une copie sans couleur. */
+export interface MotsDesOrigines {
+  readonly quoi: string;
+  readonly geste: string;
+  readonly et: string;
+  readonly autresDansLaPhrase: (nombre: number) => string;
+  readonly autresDansLeGeste: (nombre: number) => string;
+  readonly apresLeGeste: (palette: string | undefined) => string;
+}
+
+/** Ce que la copie sans couleur dit des palettes d'origine : la phrase et le geste en morceaux et en texte, et la palette copiée dans la ligne Où. */
+export function copieSansCouleurDesOrigines(origines: readonly string[], palette: string | undefined, mots: MotsDesOrigines) {
+  const quoi = [morceauTexte(mots.quoi), ...originesCitees(origines, { et: mots.et, autres: mots.autresDansLaPhrase }), morceauTexte('.')];
+  const geste = [morceauTexte(mots.geste), ...originesCitees(origines, { et: mots.et, autres: mots.autresDansLeGeste }), morceauTexte(mots.apresLeGeste(palette))];
+  return {
+    ...(palette === undefined ? {} : { objets: [paletteCitee(palette)] }),
+    quoi: texteDesMorceaux(quoi),
+    quoiMorceaux: quoi,
+    geste: texteDesMorceaux(geste),
+    gesteMorceaux: geste,
   };
 }

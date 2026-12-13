@@ -104,8 +104,9 @@ test('les refus de couche nomment la collection et le choix des primitives dans 
     geste: 'Choisissez la collection des primitives.',
   });
   assert.deepEqual(sansCarte(fr.coucheInterdite('Bleu', 'Theme')), {
-    ou: 'Tokens non écrits : Bleu',
-    quoi: fr.refusDeLaDestination('couche', 'Theme').quoi,
+    ou: 'Tokens non écrits : Bleu, collection Theme',
+    quoi: 'Cette collection contient des variables liées à celles de primitives. Les couleurs d’une palette s’écrivent dans primitives.',
+    quoiMorceaux: fr.coucheInterdite('Bleu', 'Theme').quoiMorceaux,
     geste: 'Changez la destination des tokens : choisissez la collection des primitives.',
   });
   assert.deepEqual(sansCarte(en.refusDeLaDestination('couche', 'Theme')), {
@@ -114,10 +115,19 @@ test('les refus de couche nomment la collection et le choix des primitives dans 
     geste: 'Choose the primitives collection.',
   });
   assert.deepEqual(sansCarte(en.coucheInterdite('Bleu', 'Theme')), {
-    ou: 'Tokens not written: Bleu',
-    quoi: en.refusDeLaDestination('couche', 'Theme').quoi,
+    ou: 'Tokens not written: Bleu, collection Theme',
+    quoi: 'This collection contains variables linked to those in primitives. A palette’s colours are written in primitives.',
+    quoiMorceaux: en.coucheInterdite('Bleu', 'Theme').quoiMorceaux,
     geste: 'Change the token destination: choose the primitives collection.',
   });
+});
+
+test('le constat d’une destination dans Theme cite la palette et la collection dans deux mentions, et la phrase ne répète pas Theme', () => {
+  for (const constat of [fr.coucheInterdite('Bleu', 'Theme'), en.coucheInterdite('Bleu', 'Theme')]) {
+    assert.deepEqual(constat.objets?.map((mention) => [mention.sorte, mention.segments.map((segment) => segment.texte)]), [['palette', ['Bleu']], ['collection', ['Theme']]]);
+    assert.doesNotMatch(constat.quoi, /Theme/);
+    assert.equal(constat.quoiMorceaux?.filter((morceau) => 'mention' in morceau).length, 1, 'la phrase cite primitives en mention');
+  }
 });
 
 test('une reprise UCM dans theme reste écrite dans sa collection d’origine', async () => {

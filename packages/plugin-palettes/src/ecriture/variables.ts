@@ -21,7 +21,7 @@ import { aUneIntensite, jsonCanonique, profilPorteur, validerRecette, type Recet
 import { CLES_PARTAGEES_DE_PALETTES, COUCHES_SANS_PALETTES, SEUIL_DE_PALETTE, collectionUcmReconnue, type ArchitectureDuFichier, architectureDuDocument } from '@ucm-kit/core/referentiel';
 
 import { CLE_RECETTE, ESPACE_PARTAGE, empreinteDuTexte, lireEtat } from '../lecture';
-import { ajouter, nouvellePalette, reprendreDuFichier } from '../edition';
+import { ajouter, nomDeLaReprise, nouvellePalette, reprendreDuFichier } from '../edition';
 import { collectionLue, inventaireLu, lireLeSuiviRange, lireLesDonneesDeNommage, variableLue, variablesDeLaBibliotheque, type FigmaDesBibliotheques } from '../lectureDesVariables';
 import { variablesDeLaRampe } from '../variables/bibliotheques';
 import { memeNomFigma } from '../variables/noms';
@@ -556,7 +556,7 @@ export async function convertirLaReprise(figma: FigmaDesVariablesEcrites, demand
 /** L'API que la copie d'une palette de bibliothèque emploie. */
 export interface FigmaDeLaCopie extends FigmaDesBibliotheques {
   readonly root: FigmaDesVariablesEcrites['root'];
-  readonly variables: Pick<VariablesAPI, 'importVariableByKeyAsync' | 'getVariableCollectionByIdAsync'>;
+  readonly variables: Pick<VariablesAPI, 'importVariableByKeyAsync' | 'getVariableCollectionByIdAsync' | 'getVariableByIdAsync'>;
   commitUndo(): void;
 }
 
@@ -577,12 +577,29 @@ export type IssueDeLaCopie = (
   | { readonly issue: 'modifiee-ailleurs' }
   /** La bibliothèque ne porte plus cette palette. */
   | { readonly issue: 'palette-introuvable' }
-  /** Aucune des variables importées ne porte de couleur dans le thème Light : rien à copier. */
-  | { readonly issue: 'sans-couleur' }
+  /** Aucune des variables importées ne porte de couleur dans le thème Light : rien à copier. `sources` nomme les palettes dont les variables portent les couleurs d'origine, dans l'ordre des nuances. */
+  | { readonly issue: 'sans-couleur'; readonly sources: readonly string[] }
   /** Figma a levé en listant ou en important les variables de la bibliothèque. */
   | { readonly issue: 'bibliotheque-illisible'; readonly message: string }
   | { readonly issue: 'invalide'; readonly refus: readonly Refus[] }
 ) & { readonly importsEffectues?: readonly string[] };
+
+/**
+ * Les palettes dont les variables portent les couleurs d'origine : le nom de la palette de chaque variable que les variables
+ * importées citent en alias, dans l'ordre des nuances, sans doublon. Une cible illisible ne se nomme pas : la carte retombe
+ * sur sa phrase sans palette.
+ */
+async function palettesDOrigine(figma: Pick<FigmaDeLaCopie, 'variables'>, importees: readonly Variable[]): Promise<string[]> {
+  const identifiants = [...new Set(importees.flatMap((variable) => Object.values(variable.valuesByMode).flatMap((valeur) =>
+    typeof valeur === 'object' && valeur !== null && 'type' in valeur && valeur.type === 'VARIABLE_ALIAS' ? [valeur.id] : [])))];
+  const lectures = await Promise.allSettled(identifiants.map((id) => figma.variables.getVariableByIdAsync(id)));
+  const noms = lectures.flatMap((lecture) => {
+    if (lecture.status !== 'fulfilled' || lecture.value === null) return [];
+    const nom = nomDeLaReprise({ chemin: lecture.value.name.split('/').slice(0, -1).join('/'), nomDeLaCollection: '' });
+    return nom === '' ? [] : [nom];
+  });
+  return [...new Set(noms)];
+}
 
 /**
  * Copie une palette de bibliothèque dans le plugin ([VAR-14]) : importe les
@@ -644,7 +661,7 @@ export async function copierLaPalette(figma: FigmaDeLaCopie, demande: DemandeDeC
       reference: nuanceDeReference(nuances),
     };
     const palette = reprendreDuFichier(recette, demande.palette, source, 'recalculees');
-    if (!palette) return echouer({ issue: 'sans-couleur' });
+    if (!palette) return echouer({ issue: 'sans-couleur', sources: await palettesDOrigine(figma, importees) });
     const validee = validerRecette(ajouter(recette, palette));
     if ('refus' in validee) return echouer({ issue: 'invalide', refus: validee.refus });
     const texte = jsonCanonique(validee.recette);

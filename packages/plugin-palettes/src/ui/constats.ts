@@ -66,7 +66,7 @@ function encartDe(constat: ConstatEcrit, titreDuDetail: string | undefined): Enc
 export function carteDeConstat(constat: ConstatEcrit, severite: Severite, options: OptionsDeCarte = {}): CarteDeConstat {
   const objets: readonly Mention[] = constat.objets ?? [];
   const titre = constat.titre ?? (objets.length === 0 ? constat.ou : undefined);
-  const quoi: Morceau[] = [...(titre === undefined ? [] : [{ emphase: titre }, { texte: '. ' }]), { texte: constat.quoi }];
+  const quoi: Morceau[] = [...(titre === undefined ? [] : [{ emphase: titre }, { texte: '. ' }]), ...(constat.quoiMorceaux ?? [{ texte: constat.quoi }])];
   const encart = encartDe(constat, options.titreDuDetail);
   const actions = options.actions ?? [];
   return {
@@ -75,7 +75,7 @@ export function carteDeConstat(constat: ConstatEcrit, severite: Severite, option
     ou: objets,
     quoi,
     ...(encart === undefined ? {} : { encart }),
-    geste: [{ texte: constat.geste }],
+    geste: [...(constat.gesteMorceaux ?? [{ texte: constat.geste }])],
     ...(actions.length === 0 ? {} : { actions }),
   };
 }

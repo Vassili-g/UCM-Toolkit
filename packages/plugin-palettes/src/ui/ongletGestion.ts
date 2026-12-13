@@ -1645,8 +1645,10 @@ function construireVues(i18n: Localisation) {
         if (issue.issue === 'copiee') copieAConfirmer = null;
         // Une recette changée ailleurs ouvre le conflit d'enregistrement, que l'onglet Création dit.
         if (issue.issue === 'palette-introuvable' || issue.issue === 'invalide') zoneDesVariables.replaceChildren(blocDeConstat(copieRefusee(), 'alerte'));
-        else if (issue.issue === 'sans-couleur') zoneDesVariables.replaceChildren(blocDeConstat(copieSansCouleur(), 'alerte'));
-        else if (issue.issue === 'bibliotheque-illisible') zoneDesVariables.replaceChildren(blocDeConstat(bibliothequeIllisible(issue.message), 'alerte'));
+        else if (issue.issue === 'sans-couleur') {
+          const copiee = bibliotheques.palettes.find((palette) => cleDeBibliotheque(palette) === copieAConfirmer);
+          zoneDesVariables.replaceChildren(blocDeConstat(copieSansCouleur(issue.sources, copiee === undefined ? undefined : nomDeBibliotheque(copiee)), 'alerte'));
+        } else if (issue.issue === 'bibliotheque-illisible') zoneDesVariables.replaceChildren(blocDeConstat(bibliothequeIllisible(issue.message), 'alerte'));
         else zoneDesVariables.replaceChildren();
         if (issue.importsEffectues?.length) zoneDesVariables.append(blocDeConstat(referencesImportees(issue.importsEffectues), 'notice'));
         zoneDesVariables.hidden = zoneDesVariables.childElementCount === 0;
