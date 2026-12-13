@@ -12,6 +12,7 @@
  * visible, à la fin d'un geste : un glisser dans Création ne le recalcule pas.
  */
 import type { PaireTropProche } from 'ucm-couleur';
+import { boutonsDAction } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 
 import { verdictDeLaPalette, type CibleDAction } from '../presentation';
 import type { BarreDePaletteUi } from './barreDePalette';
@@ -37,8 +38,11 @@ export interface GestesDeLaVerification {
   versGestion(): void;
 }
 
-/** Les liens de l'onglet : ceux des garanties, et les boutons visibles de la rangée d'actions d'une carte de constat. */
-const LIENS_DE_L_ONGLET = '.lien-de-constat, .carte-constat-actions > button';
+/** Les liens de l'onglet, dans l'ordre du document : ceux des garanties, et les boutons visibles de la rangée d'actions d'une carte de constat. */
+function liensDeLOnglet(corps: HTMLElement): HTMLElement[] {
+  const boutonsDeCarte = new Set<Element>(boutonsDAction(corps));
+  return Array.from(corps.querySelectorAll<HTMLElement>('.lien-de-constat, button')).filter((lien) => boutonsDeCarte.has(lien) || lien.classList.contains('lien-de-constat'));
+}
 
 export interface OngletVerificationUi {
   readonly element: HTMLDivElement;
@@ -211,9 +215,9 @@ function construireVues(i18n: Localisation) {
         if (enRetard) rendre();
         garanties.choisir(numero);
       },
-      rangDuLien: (cherche) => (cherche ? Array.from(corps.querySelectorAll(LIENS_DE_L_ONGLET)).indexOf(cherche) : -1),
+      rangDuLien: (cherche) => (cherche ? liensDeLOnglet(corps).indexOf(cherche as HTMLElement) : -1),
       focaliserLeLien(rang) {
-        corps.querySelectorAll<HTMLElement>(LIENS_DE_L_ONGLET)[rang]?.focus({ preventScroll: true });
+        liensDeLOnglet(corps)[rang]?.focus({ preventScroll: true });
       },
     };
   }

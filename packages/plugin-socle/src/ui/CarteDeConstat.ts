@@ -298,3 +298,26 @@ export function creerCarteDeConstat(carte: CarteDeConstat, gestes: GestesDeCarte
   poserLaValidite();
   return racine;
 }
+
+/**
+ * Les trois lectures qu'un plugin fait d'une carte dessinée. Une carte circule comme `HTMLElement` d'un module à l'autre (Architect
+ * l'enveloppe, Palettes en range plusieurs dans un conteneur) : ces lectures prennent donc l'élément, et seul ce fichier connaît les
+ * classes `carte-constat-reponse` et `carte-constat-actions` (un test du socle refuse leur lecture ailleurs).
+ */
+
+/** Grise les entrées de l'encart de choix, ou les rend. Une carte sans réponse n'a rien à figer. */
+export function figerLesReponses(carte: HTMLElement, figees: boolean): void {
+  carte.querySelectorAll<HTMLInputElement>('.carte-constat-reponse input').forEach((entree) => { entree.disabled = figees; });
+}
+
+/** Les boutons visibles des rangées d'actions sous `racine` (une carte, ou un conteneur de cartes), dans l'ordre du document, sans « ⋯ » ni son menu. */
+export function boutonsDAction(racine: ParentNode): HTMLButtonElement[] {
+  return Array.from(racine.querySelectorAll<HTMLButtonElement>('.carte-constat-actions > button'));
+}
+
+/** Pose `noeud` juste avant la rangée d'actions de la carte, ou en dernier quand elle n'en a pas. */
+export function poserAvantLesActions(carte: HTMLElement, noeud: Node): void {
+  const actions = carte.querySelector('.carte-constat-actions');
+  if (actions) actions.before(noeud);
+  else carte.append(noeud);
+}
