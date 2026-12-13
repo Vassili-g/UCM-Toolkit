@@ -97,7 +97,7 @@ Le sandbox lit Figma, envoie un instantané, et ne calcule plus le mode Tokens. 
   - Dépend de : 2.6, 3.3. Agent : `implementeur`.
 - [x] 4.2 (89126cfa, cb75f278) Vérification complète (`npm test`, `npm run typecheck`, `npm run build`), puis `npm run build:plugin -- exporter`.
   - Dépend de : 4.1. Agent : `verificateur`, puis la conversation principale.
-- [ ] 4.3 (mainteneur). Recette dans Figma : mode Composant sur Button, 30 s au repos sans gel, puis une retouche vue par le plugin ; mode Tokens sur le fichier du client, dix cases cochées sans gel, puis Publier.
+- [x] 4.3 (mainteneur). Recette dans Figma : mode Composant sur Button, 30 s au repos sans gel, puis une retouche vue par le plugin ; mode Tokens sur le fichier du client, dix cases cochées sans gel, puis Publier.
   - Dépend de : 4.2. Agent : le mainteneur.
-- [ ] 4.4 (mainteneur). Trancher Q1 et Q2 de la recherche d'après la recette.
+- [x] 4.4 (mainteneur). Trancher Q1 et Q2 de la recherche d'après la recette.
   - Dépend de : 4.3. Agent : le mainteneur.
