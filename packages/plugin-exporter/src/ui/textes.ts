@@ -163,7 +163,6 @@ export const TEXTES = {
       },
     },
   },
-  /** Provisoires, repris de la maquette de P49 : le lot 4.10 les réécrit. Le tiroir de la destination et la liste des dépôts. */
   destination: {
     titre: 'Destination',
     fermer: 'Fermer',
@@ -172,9 +171,9 @@ export const TEXTES = {
     detailDuPoste: 'Aucun envoi vers un dépôt',
     ajouter: 'Ajouter un dépôt',
     gerer: 'Gérer les dépôts',
-    ligneDuDepot: (branche: string, forge: string) => `${branche}, ${forge}`,
-    nomAccessible: (nom: string, branche?: string) => (branche === undefined ? `Destination, ${nom}` : `Destination, ${nom}, ${branche}`),
-    infobulle: (nom: string, branche?: string) => (branche === undefined ? nom : `${nom}, ${branche}`),
+    ligneDuDepot: (branche: string, forge: string) => `Branche ${branche}, ${forge}`,
+    nomAccessible: (nom: string, branche?: string) => (branche === undefined ? `Choisir la destination, ${nom}` : `Choisir la destination, ${nom}, branche ${branche}`),
+    infobulle: (nom: string, branche?: string) => (branche === undefined ? nom : `${nom}, branche ${branche}`),
     voirLePoint: 'Montrer le point à corriger',
   },
   depots: {
@@ -189,11 +188,11 @@ export const TEXTES = {
       connexion: 'Connexion…',
       adresse: 'Adresse du dépôt',
       adressePlaceholder: 'https://github.com/mon-org/design-system-v3',
-      dossierRetire: 'Cette adresse désignait un dossier : le ucm.config.json du dépôt décide où vont les exports.',
+      dossierRetire: 'Le dossier de cette adresse ne fixe pas la destination des exports. Vérifiez le dépôt retenu avant d’enregistrer.',
       projetRetenu: (depot: string, forge: string, projet: string) => `${depot} ${forge} : ${projet}`,
       branche: 'Branche de base',
       jeton: 'Jeton d’accès',
-      jetonEnregistre: 'Token enregistré. Laissez ce champ vide pour le conserver.',
+      jetonEnregistre: 'Laissez ce champ vide pour conserver le jeton enregistré.',
       enregistrer: 'Enregistrer',
       supprimer: 'Supprimer',
       confirmerSuppression: 'Confirmer la suppression',
@@ -268,8 +267,8 @@ export const TEXTES = {
   tokensP49: {
     variables: 'Variables',
     styles: 'Styles',
-    retrait: (nombre: number) => nombre === 1 ? '1 variable retirée du dépôt' : nombre + ' variables retirées du dépôt',
-    compte: (nombre: number, retraits: boolean) => retraits ? (nombre === 1 ? 'retirée du dépôt' : 'retirées du dépôt') : (nombre === 1 ? 'changement' : 'changements'),
+    retrait: (nombre: number) => nombre === 1 ? '1 variable à retirer du dépôt' : nombre + ' variables à retirer du dépôt',
+    compte: (nombre: number, retraits: boolean) => retraits ? 'à retirer du dépôt' : (nombre === 1 ? 'changement' : 'changements'),
     base: (depot: string, branche: string) => 'Comparé à la dernière publication dans ' + depot + ', branche ' + branche + '.',
   },
 };

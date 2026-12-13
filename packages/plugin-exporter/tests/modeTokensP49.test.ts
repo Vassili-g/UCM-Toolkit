@@ -4,6 +4,7 @@ import test from 'node:test';
 import { comme, ElementDeTest, poserLeDom } from '../../plugin-socle/tests/aides/domDeTest';
 import { createCarteTokens } from '../src/ui/components/CarteTokens';
 import { createBandeDesChangements, nombreDeChangements } from '../src/ui/components/BandeDesChangements';
+import { TEXTES } from '../src/ui/textes';
 import { rapprocherLeChoix } from '../src/tokens/choix';
 import type { ReleveDesCollections } from '../src/tokens/collections';
 import type { ChangementsDuContenu } from '../src/tokens/baseDesChangements';
@@ -91,7 +92,7 @@ test('J3 le signe suit le type primitif, y compris une famille de caractères', 
 test('J3 une collection décochée montre le retrait groupé et aucune variable', () => {
   const { voile } = ouvrir([{ nature: 'collection-exclue', prefixe: 'nuancier', nombre: 9 }]);
   assert.equal(voile.querySelectorAll('.ligne-changement').length, 0);
-  assert.equal(comme(voile.querySelector('.chg-retrait-collection')).textContent, '9 variables retirées du dépôt');
+  assert.equal(comme(voile.querySelector('.chg-retrait-collection')).textContent, TEXTES.tokensP49.retrait(9));
   assert.match(comme(voile.querySelector('.groupe-changements')).textContent, /Nuancier/);
 });
 test('J3 le compte de la carte suit les relevés sans remplacer la carte et se tait à zéro', () => {
@@ -103,7 +104,7 @@ test('J3 le compte de la carte suit les relevés sans remplacer la carte et se t
   assert.equal(comme(collection.querySelector('.compte-changements .nombre')).textContent, '7');
   assert.ok(comme(collection.querySelector('.droite')).childNodes.at(-1) !== collection.querySelector('.compte-changements'));
   ui.recevoirChangements(changements([{ nature: 'collection-exclue', prefixe: 'nuancier', nombre: 9 }]));
-  assert.equal(comme(collection.querySelector('.compte-changements')).textContent, '9 retirées du dépôt');
+  assert.equal(comme(collection.querySelector('.compte-changements')).textContent, `9 ${TEXTES.tokensP49.compte(9, true)}`);
   ui.recevoirChangements(changements([]));
   assert.equal(collection.querySelector('.compte-changements'), null);
 });
