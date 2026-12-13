@@ -2,6 +2,7 @@
 // Une maquette modifie ces écrans réels au lieu de les redessiner. Chaque jeu sert une maquette : `mode-tokens` (défaut) sert
 // MAQUETTE-MODE-TOKENS.html, `ecran-composant` sert MAQUETTE-ECRAN-COMPOSANT.html et écrit ses fichiers avec le préfixe `composant-`.
 // `architect-styles` sert MAQUETTE-ARCHITECT-STYLES.html dans Styles en tokens/Maquettes, avec le préfixe `architect-styles-`.
+// `constats-precis` sert la maquette de P45 dans Constats plus précis/Maquettes, avec le préfixe `p45-`.
 // `styles-en-tokens` sert MAQUETTE-STYLES-EN-TOKENS.html avec le préfixe `exporter-styles-`.
 // `refonte` sert MAQUETTE-PISTES.html avec le préfixe `refonte-`.
 // Préalable : `npm run galerie:plugin -- exporter`, et `npm run galerie:plugin -- architect` pour le jeu `mode-tokens`.
@@ -80,6 +81,24 @@ const JEUX = {
       },
     },
   },
+  'constats-precis': {
+    sortie: '../../Constats plus précis/Maquettes/galerie',
+    prefixe: 'p45-',
+    sources: {
+      architect: {
+        largeur: 1040,
+        etats: Object.fromEntries(['t-couches-groupees', 't-sens-partage']
+          .map((etat) => [etat, 'plugin-architect/dist/galerie/sombre'])),
+        // Ces états finissent par un clic sur `.puce-x`, que l'écran ne pose plus (défaut relevé le 13 décembre) : la galerie ne
+        // signale jamais « prêt ». Leurs cartes sont rendues avant ce geste ; on attend donc les cartes.
+        attendre: '#panneau-a-appliquer .carte-constat',
+      },
+      palettes: {
+        largeur: 480,
+        etats: { 'copie-sans-couleur': 'plugin-palettes/dist/galerie/sombre', 'couche-interdite': 'plugin-palettes/dist/galerie/sombre' },
+      },
+    },
+  },
   'architect-styles': {
     sortie: '../../Styles en tokens/Maquettes/galerie',
     prefixe: 'architect-styles-',
@@ -104,7 +123,7 @@ const { prefixe, sortie: dossierDeSortie, sources: SOURCES } = JEUX[jeu];
 const navigateur = await chromium.launch();
 const sortie = path.resolve(ici, dossierDeSortie);
 mkdirSync(sortie, { recursive: true });
-for (const [plugin, { largeur, etats, fragments = {} }] of Object.entries(SOURCES)) {
+for (const [plugin, { largeur, etats, fragments = {}, attendre }] of Object.entries(SOURCES)) {
   const page = await navigateur.newPage({ viewport: { width: largeur, height: 760 } });
   // Hors de Figma, `parent` est la fenêtre elle-même : Architect reçoit ses propres demandes comme des réponses. On arrête ces échos.
   await page.addInitScript(() => {
@@ -120,7 +139,8 @@ for (const [plugin, { largeur, etats, fragments = {} }] of Object.entries(SOURCE
   let base = null;
   for (const [etat, dossier] of Object.entries(etats)) {
     await page.goto(pathToFileURL(path.join(paquets, dossier, `${etat}.html`)).href);
-    await page.waitForFunction(() => document.documentElement.dataset.galerie === 'pret', null, { timeout: 15000 });
+    if (attendre) await page.waitForSelector(attendre, { timeout: 15000 });
+    else await page.waitForFunction(() => document.documentElement.dataset.galerie === 'pret', null, { timeout: 15000 });
     await page.waitForTimeout(300);
     const lu = await page.evaluate((selecteur) => {
       document.querySelectorAll('input').forEach((e) => {

@@ -1063,6 +1063,21 @@ const ETATS = [
     ],
   },
   {
+    id: 'couche-interdite',
+    titre: 'Tokens refusés par une couche UCM',
+    quand: 'Le designer écrit Ardoise ; la destination de ses tokens est la collection theme, une couche UCM qui ne reçoit pas de primitives.',
+    regarder: 'Sous l’encart d’Ardoise, resté ouvert, la carte de constat « Tokens non écrits », dont la ligne Où cite la palette Ardoise et dont la phrase nomme la collection theme et demande de choisir la collection des primitives.',
+    existe: true,
+    atteinte: [
+      gestionDeTroisPalettes(tokensEcrits(rangee(TROIS_PALETTES), [BLEU, TROIS_PALETTES[1]])),
+      ouvrirLaPlanche,
+      deplier(TROIS_PALETTES[2]),
+      { clic: '#panneau-gestion .palette-depliable[data-palette] [data-geste="ecrire"]' },
+      { clic: '#panneau-gestion .palette-depliable[data-palette] [data-geste="confirmer-ecriture"]' },
+      { message: { type: 'variables-ecrites', demande: 3, resultat: { issue: 'ecrites', palettes: [{ palette: 'p-5c1d0e77', issue: 'couche-interdite', nom: 'theme' }] } } },
+    ],
+  },
+  {
     id: 'nom-pris-par-une-autre-palette',
     titre: 'Nom pris par une autre palette',
     quand: 'Une variable de Jaune porte le nom « color/ardoise/soft/light/50 », que le plan d’Ardoise écrit « color/Ardoise/soft/light/50 ». Le designer déplie Ardoise avant toute écriture.',
@@ -1293,6 +1308,22 @@ const ETATS = [
       { clic: '#panneau-gestion [data-geste="copier"]' },
       { clic: '#panneau-gestion [data-geste="confirmer-copie"]' },
       { message: { type: 'copie', demande: 3, issue: { issue: 'bibliotheque-illisible', message: 'in importVariableByKeyAsync: could not find variable' } } },
+    ],
+  },
+  {
+    id: 'copie-sans-couleur',
+    titre: 'Copie d’une palette sans couleur propre',
+    quand: 'Le designer confirme la copie de gray ; toutes ses variables sont liées aux variables d’une autre palette de la bibliothèque.',
+    regarder: 'Sous le bloc de la connexion, le message « Palette non copiée », qui dit que les variables de la palette sont liées à celles d’une autre palette et demande de copier la palette d’origine.',
+    existe: true,
+    // L'ouverture de l'onglet relit l'état (demande 2) : la copie porte la demande 3.
+    atteinte: [
+      gestionDeTroisPalettes(avecLesBibliotheques(tokensEcrits(rangee(TROIS_PALETTES), [BLEU, TROIS_PALETTES[1]]))),
+      ouvrirLaPlanche,
+      deplierLaBibliotheque,
+      { clic: '#panneau-gestion [data-geste="copier"]' },
+      { clic: '#panneau-gestion [data-geste="confirmer-copie"]' },
+      { message: { type: 'copie', demande: 3, issue: { issue: 'sans-couleur' } } },
     ],
   },
   {
