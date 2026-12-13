@@ -1,7 +1,7 @@
 /**
  * Ce que la page de l'inventaire ne montre pas exprès. `tests/inventaire.test.ts` exige, pour chaque univers, que chaque
  * élément attendu soit montré par la page ou nommé ici avec sa raison. Un nom s'écrit tel quel, jamais en motif ; un nom
- * montré ou disparu n'a pas sa place ici.
+ * montré ou disparu n'a pas sa place ici. La reconnaissance libre reste avec les aides de lecture du composant.
  */
 export interface GroupeExclu {
   /** La raison de l'exclusion, en une phrase. */
@@ -89,7 +89,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Aide de lecture du modèle de composant, des variables ou de la complétude du relevé, appelée par les contrôles.",
-      noms: ["axeDePropriete", "axesDesProprietes", "epaisseurSeVoit", "familleDeChampSansEffet", "champSansEffetDuLayerVivant", "axesDuReleve", "axesDuReleveParEtapes", "candidatsDeModele", "cheminComplet", "cheminDansLaCollection", "cheminDeLaVariable", "clesDesTokensDeCouleurAttendus", "clesDesTokensDeTailleAttendus", "clesDesCandidatsDeRepliDeLAncienneLibrary", "clesDesVariablesDeLayoutDesAliasDeComposant", "remplacantDeLAlias", "collectionDuCatalogue", "collectionsDeReference", "constatsDeModele", "fractionDeLOpacite", "estDuComposant", "estUnTokenDuComposantHote", "estUnInterrupteur", "grouperLesCouches", "layersVisiblesDuVariant", "lectureComplete", "lectureManquee", "nomDAxeEnAnglais", "nomDansFigma", "peintureVisible", "preparerLesTokens", "proprietesDeComposantDuChamp", "proposerLaPropagation", "proposerLesCorrections", "constatDePieceInterne", "estUnePieceInterne", "contexteEtabli", "couleursDeLaPieceSansHote", "proprietaireDesTokens", "proposerLesCorrectionsParEtapes", "rolesDesProprietes", "sansLaCascadeDesVariants", "segmentDAxe", "tokensDuComposant", "tokensDuComposantParEtapes", "variableDuCatalogue", "variableParCheminComplet", "variablesParCheminComplet"],
+      noms: ["axeDePropriete", "axesDesProprietes", "epaisseurSeVoit", "familleDeChampSansEffet", "champSansEffetDuLayerVivant", "axesDuReleve", "axesDuReleveParEtapes", "candidatsDeModele", "cheminComplet", "cheminDansLaCollection", "cheminDeLaVariable", "clesDesTokensDeCouleurAttendus", "clesDesTokensDeTailleAttendus", "clesDesCandidatsDeRepliDeLAncienneLibrary", "clesDesVariablesDeLayoutDesAliasDeComposant", "remplacantDeLAlias", "collectionDuCatalogue", "collectionsDeReference", "constatsDeModele", "fractionDeLOpacite", "estDuComposant", "estUnTokenDuComposantLibre", "estUnTokenDuComposantHote", "estUnInterrupteur", "grouperLesCouches", "layersVisiblesDuVariant", "lectureComplete", "lectureManquee", "nomDAxeEnAnglais", "nomDansFigma", "peintureVisible", "preparerLesTokens", "proprietesDeComposantDuChamp", "proposerLaPropagation", "proposerLesCorrections", "constatDePieceInterne", "estUnePieceInterne", "contexteEtabli", "couleursDeLaPieceSansHote", "proprietaireDesTokens", "proposerLesCorrectionsParEtapes", "rolesDesProprietes", "sansLaCascadeDesVariants", "segmentDAxe", "tokensDuComposant", "tokensDuComposantParEtapes", "variableDuCatalogue", "variableParCheminComplet", "variablesParCheminComplet"],
     },
     {
       motif: "Aide de lecture des layers du relevé, appelée par le catalogue et la prélecture d'Architect.",

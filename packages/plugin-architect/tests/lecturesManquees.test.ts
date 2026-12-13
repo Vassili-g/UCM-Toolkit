@@ -1,4 +1,4 @@
-/** Une lecture manquée ne devient jamais un constat : le relevé garde la liaison illisible, et l'analyse se dit partielle. */
+/** Une lecture manquée garde l'analyse partielle ; plusieurs libraries candidates sans choix arrêtent aussi l'analyse libre. */
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 
@@ -401,8 +401,9 @@ test('N-82 : une prélecture ne lit rien tant que la library reste à choisir', 
   assert.deepEqual(envoyesDeLaDerniereAnalyse, [], 'une prélecture ne parle jamais à l’interface');
 });
 
-test('un fichier déclaré libre n’a pas de library à choisir : l’analyse part', async () => {
+test('un fichier déclaré libre demande de choisir entre deux libraries de tokens du composant', async () => {
   const { base } = lecteursAvecDeuxLibraries();
   const analyse = await analyseDuFichier({ declaration: '{"version":1,"ucm":false}', lecteurs: base });
-  assert.equal(analyse?.statut, 'complete');
+  assert.equal(analyse, null);
+  assert.ok(envoyesDeLaDerniereAnalyse.some(({ type }) => type === 'library-a-choisir'));
 });
