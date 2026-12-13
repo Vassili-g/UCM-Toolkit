@@ -1,5 +1,5 @@
 /**
- * Le domaine `configuration` : la library choisie et le niveau d'accessibilité.
+ * Le domaine `configuration` : la library choisie et le niveau d'accessibilité. En structure libre, les tokens du composant départagent les libraries sans liaison.
  *
  * Le niveau est une préférence du designer, dans `clientStorage`, défaut AA. La library se range dans le document par
  * `ecriture/configuration.ts` : sans choix rangé, celle que `choisirLaLibrary` désigne, sinon aucune. Une library rangée
@@ -11,6 +11,7 @@
  * (origine `configuration`) ; un refus d'écriture ou une valeur identique ne change rien.
  */
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
+import { estUnTokenDuComposantLibre } from '@ucm-kit/core/controles';
 import { choisirLaLibrary, lireLesLibraries, type CollectionDeLibrary, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 
 import { lireLaLibraryRangee, rangerLaLibrary } from '../ecriture/configuration';
@@ -35,10 +36,21 @@ export async function lireLeNiveau(figma: PluginAPI): Promise<NiveauDAccessibili
   }
 }
 
-/** La library de référence : celle rangée si elle est lisible, la seule library du fichier, sinon celle que les liaisons désignent. */
-export function libraryDeReference(collections: readonly CollectionDeLibrary[], liaisons: ReadonlyMap<string, number>, rangee: string | null): string | null {
+/** Les libraries dont au moins une variable est un token du composant selon la reconnaissance libre du kit. */
+export function librariesDuComposant(collections: readonly CollectionDeLibrary[], nomDuJeu: string): readonly string[] {
+  return [...new Set(collections.filter((collection) => collection.variables.some((variable) => estUnTokenDuComposantLibre(variable.nom, collection.nom, nomDuJeu))).map(({ library }) => library))];
+}
+
+/** Sans `nomDuJeuLibre`, le choix UCM reste inchangé. En libre, le choix rangé prime, puis les liaisons, puis les tokens du composant. */
+export function libraryDeReference(collections: readonly CollectionDeLibrary[], liaisons: ReadonlyMap<string, number>, rangee: string | null, nomDuJeuLibre?: string): string | null {
   const libraries = [...new Set(collections.map((collection) => collection.library))];
   if (rangee !== null && libraries.includes(rangee)) return rangee;
+  if (nomDuJeuLibre !== undefined) {
+    const liee = choisirLaLibrary(collections, liaisons).choisie;
+    if (liee !== null) return liee;
+    const candidates = librariesDuComposant(collections, nomDuJeuLibre);
+    return candidates.length === 1 ? candidates[0] : null;
+  }
   return libraries.length === 1 ? libraries[0] : choisirLaLibrary(collections, liaisons).choisie;
 }
 

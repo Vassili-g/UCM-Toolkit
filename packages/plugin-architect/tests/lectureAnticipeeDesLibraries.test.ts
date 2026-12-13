@@ -2,6 +2,7 @@
  * L'analyse lance la lecture des libraries avec le relevé (6.0) : même sortie qu'en séquence, les deux attentes se
  * chevauchent, une annulation ou un arrêt arrête la lecture, une erreur garde le repli sur le fichier. La vérification
  * d'une lecture anticipée finie (6.0b) suit la même règle (16.5) : elle court avec le relevé, le catalogue en attend la fin.
+ * En structure libre, la Configuration, les liaisons puis les tokens du composant départagent les libraries (P46).
  */
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
@@ -18,6 +19,48 @@ import { fermerLaMesure, ouvrirLaMesure } from 'ucm-plugin-socle/src/composant/c
 import type { Contexte } from '../src/sandbox/contexte';
 import { capturerLAnalyse } from './parite';
 import { collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+import { CLES_D_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { retenirLesLiaisons } from '../src/sandbox/bibliotheque';
+
+for (const cas of [
+  { nom: 'une seule porte les tokens', tokensA: true, tokensB: false, attendue: 'Aube' },
+  { nom: 'deux portent les tokens', tokensA: true, tokensB: true, attendue: null },
+  { nom: 'la Configuration prime', tokensA: true, tokensB: true, rangee: 'Brume', attendue: 'Brume' },
+  { nom: 'les liaisons priment', tokensA: true, tokensB: true, liee: true, attendue: 'Aube' },
+  { nom: 'aucune ne porte les tokens', tokensA: false, tokensB: false, attendue: undefined },
+  { nom: 'la seule library sans token laisse le catalogue du fichier', tokensA: false, tokensB: false, seule: true, attendue: undefined },
+  { nom: 'sans déclaration, une seule porte les tokens', tokensA: true, tokensB: false, absente: true, attendue: 'Aube' },
+  { nom: 'UCM garde le choix sans liaison', tokensA: true, tokensB: false, ucm: true, attendue: null },
+  { nom: 'UCM garde le choix par liaison', tokensA: true, tokensB: true, ucm: true, liee: true, attendue: 'Aube' },
+]) {
+  test(`P46 library de référence, ${cas.nom}`, async (t) => {
+    const journal: Journal = { evenements: [], inventaires: 0, lecturesDeCollection: 0 };
+    const bibliotheque: BibliothequeDeTest = [
+      { key: 'cc', name: cas.ucm ? 'components' : 'Couleurs', libraryName: 'Aube', variables: [{ key: 'v-bouton', name: cas.tokensA ? 'composants/alert/fond' : 'autre/fond', resolvedType: 'COLOR' }] },
+      { key: 'c2', name: cas.tokensB ? 'Alert' : 'Mesures', libraryName: 'Brume', variables: [{ key: 'v-autre', name: 'Accent/Survol/Fill', resolvedType: 'COLOR' }] },
+    ];
+    if (cas.seule) bibliotheque.pop();
+    const figma = figmaAvecLibrary(journal, { bibliotheque });
+    Object.assign(figma, { root: { getSharedPluginData: (_espace: string, cle: string) => cle === CLES_D_ARCHITECT.libraryChoisie ? cas.rangee ?? '' : cas.absente ? '' : texteDeLArchitectureDuFichier(!!cas.ucm) } });
+    const { contexte, envoyes } = contexteDe(figma);
+    const releve = releveLie();
+    if (!cas.liee) releve.variants[0].layers[0].liaisons = [];
+    let catalogue: CatalogueDeReference | undefined;
+    const lecteurs = lectures(journal, true, async () => ({ statut: 'lu', releve }));
+    lecteurs.catalogue = async (...args) => { catalogue = await catalogueDeFigma(...args); return catalogue; };
+    await traiterAvec(lecteurs)({ type: 'analyser' }, contexte);
+    t.diagnostic(`API libraries, inventaires=${journal.inventaires}, collections=${journal.lecturesDeCollection}`);
+    assert.equal(envoyes.some(({ type }) => type === 'library-a-choisir'), cas.attendue === null);
+    if (cas.attendue !== null) {
+      assert.ok(envoyes.some(({ type }) => type === 'analyse'), 'un résultat final est envoyé');
+      assert.equal(catalogue?.library?.nom, cas.attendue);
+      if (cas.attendue !== undefined) assert.ok(catalogue?.collections.some(({ cle }) => cle === (cas.attendue === 'Aube' ? 'cc' : 'c2')), 'la collection de la library choisie entre au catalogue');
+      if (!cas.ucm) assert.equal(catalogue?.architecture, 'libre');
+    }
+    assert.equal(journal.inventaires, 1);
+    assert.equal(journal.lecturesDeCollection, bibliotheque.length);
+  });
+}
 
 beforeEach(() => { reinitialiserLAnalyse(); abandonnerLesLibrariesAnticipees(); });
 
@@ -88,6 +131,24 @@ const releveLent = (journal: Journal, ms: number): Lecteurs['releve'] => async (
   journal.evenements.push('releve:fin');
   return jeton.leve ? { statut: 'annule' } : { statut: 'lu', releve: releveLie() };
 };
+
+for (const ambigue of [false, true]) {
+  test(`P46 la prélecture libre ${ambigue ? 's’arrête avant le relevé pour deux candidates' : 'lit le relevé pour une candidate'}`, async () => {
+    retenirLesLiaisons(new Map());
+    const journal: Journal = { evenements: [], inventaires: 0, lecturesDeCollection: 0 };
+    const figma = figmaAvecLibrary(journal, { bibliotheque: [
+      { key: 'cc', name: 'Couleurs', libraryName: 'Aube', variables: [{ key: 'v-bouton', name: 'composants/alert/fond', resolvedType: 'COLOR' }] },
+      { key: 'c2', name: ambigue ? 'Alert' : 'Autres', libraryName: 'Brume', variables: [{ key: 'v-autre', name: 'fond', resolvedType: 'COLOR' }] },
+    ] });
+    let releves = 0;
+    const lecteurs = lectures(journal, true, async () => { releves += 1; return { statut: 'lu', releve: releveLie() }; });
+    lecteurs.sujet = async () => ({ cle: 'alert-set', noeud: { id: 'alert-set', name: 'Alert' } as never, noeuds: ['alert-set', 'v1'] });
+    await traiterAvec(lecteurs, { pauseDiscrete: async () => {} })({ type: 'analyser', origine: 'prelecture' }, contexteDe(figma).contexte);
+    assert.equal(releves, ambigue ? 0 : 1);
+    assert.equal(journal.inventaires, 1);
+    assert.equal(journal.lecturesDeCollection, 2);
+  });
+}
 
 test('les attentes du relevé et des libraries se chevauchent, et la sortie est celle de la lecture en séquence', async () => {
   const sortie = async (enAvance: boolean) => {

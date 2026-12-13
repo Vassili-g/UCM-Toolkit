@@ -1,4 +1,4 @@
-/** Porte des faits et des résultats portables des contrôles de composants. */
+/** Porte des faits et des résultats portables des contrôles de composants, dont la reconnaissance des tokens en structure libre. */
 export type { CalquesPropres, CauseDeNonLu, CouvertureDesEmplacements, DestinationDEcriture, EmplacementDuReleve, EtatDeCouverture, InstanceNonLue, MaitreDeLEmplacement, NonLuSousInstance, EmplacementInventorie, ReleveDeComposant, VariantLu, LayerLu, PeintureLue, LiaisonLue, WrapperLu, PeintureDInstance, PeintureEtLiaison } from './releve.js';
 export { calquesDuReleve, calquesPropresDuReleve, couvertureDesEmplacements, emplacementsDuReleve, lectureComplete, lectureManquee, layersVisiblesDuVariant, peintureVisible } from './releve.js';
 export type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, ExclusionsDeLExport, LibrariesActives, OpaciteDeValeur, ValeurDeMode, VariableDuCatalogue } from './catalogue.js';
@@ -22,7 +22,7 @@ export {
 } from './accessibilite.js';
 export { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 export { adapterLesExpositionsIcones, controlerLaTypographie, controlerLaTypographieParEtapes } from './typographie.js';
-export { axeDePropriete, estUnInterrupteur, nomDAxeEnAnglais, axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, rolesDesProprietes, tokensDuComposant, tokensDuComposantParEtapes, segmentDAxe, controlerNommage, controlerNommageParEtapes, estDuComposant, estUnTokenDuComposantHote, estUnePieceInterne } from './nommage.js';
+export { axeDePropriete, estUnInterrupteur, nomDAxeEnAnglais, axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, rolesDesProprietes, tokensDuComposant, tokensDuComposantParEtapes, segmentDAxe, controlerNommage, controlerNommageParEtapes, estDuComposant, estUnTokenDuComposantLibre, estUnTokenDuComposantHote, estUnePieceInterne } from './nommage.js';
 export type { AxeDuComposant, TokenDuComposant } from './nommage.js';
 export { controlerLeNommageDesCalques, validerUnNomDeCalque } from './nommageDesCalques.js';
 export type { OptionsDuNommageDesCalques, RefusDeNom, VerdictDeNom } from './nommageDesCalques.js';

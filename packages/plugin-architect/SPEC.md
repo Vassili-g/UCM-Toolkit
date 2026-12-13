@@ -82,6 +82,13 @@ ni aucune marque ne se pose. Le catalogue de la library garde toutes ses
 collections, sans rôle, et dit `architecture: 'libre'`. La lecture anticipée des
 libraries part comme en structure UCM.
 
+L'analyse retient la library rangée dans la Configuration, puis celle que les
+liaisons désignent, puis la seule library qui porte des tokens du composant.
+Le kit reconnaît ces tokens par un segment de leur nom ou par leur collection,
+égal au nom du jeu par `formeReconnue`. Plusieurs libraries candidates sans
+choix rangé ni liaison ouvrent « library à choisir ». Sans candidate, l'analyse
+lit le catalogue du fichier. Le choix reprend les noms déjà lus par la demande.
+
 Le mode Composant montre Analyser et le panneau des constats. Sous le résumé,
 une ligne nomme les collections envoyées dans `collectionsDesTokens`, dans leur
 ordre (« Tokens de Button lus dans Couleurs, Mesures. »). Sans token du
@@ -358,8 +365,9 @@ du moteur lance nœud par nœud ne passent pas par cette borne.
 
 L'analyse annonce le relevé, puis le catalogue, puis les contrôles du kit. Elle
 lance la lecture des libraries avec le relevé, car elle n'en dépend pas : le
-catalogue attend ce qui reste de cette lecture, puis choisit la library d'après
-les liaisons du relevé. Le jeton et le budget de l'analyse s'appliquent aux
+catalogue attend ce qui reste de cette lecture, puis choisit la library selon
+la Configuration et les liaisons du relevé. En structure libre, les tokens du
+composant départagent ensuite les libraries (« Structure libre »). Le jeton et le budget de l'analyse s'appliquent aux
 deux lectures ; une annulation ou un arrêt avant le catalogue arrête celle des
 libraries, et une erreur de sa part garde le repli sur les variables du
 fichier. Dans la trace de mesure, la phase `libraries` donne la durée totale de
@@ -441,7 +449,7 @@ ignorés ou de la déclaration UCM, catalogue lu dans le fichier faute de librar
 lisible ou collection de la library inaccessible. Une lecture refusée des dépendances
 ne la rend pas partielle : elle interdit seulement de reprendre une entrée de session.
 Quand plusieurs états se superposent, l'écran suit l'ordre arrêtée, annulée, périmée,
-partielle, complète. Quand plusieurs libraries portent des variables et qu'aucune n'est
+partielle, complète. En structure UCM, quand plusieurs libraries portent des variables et qu'aucune n'est
 choisie, ni la prélecture ni Analyser ne partent : le sandbox répond `library-a-choisir`
 et l'écran demande le choix. Le relevé et le moteur comptent les layers d'un variant avec
 la même fonction (`parcourirLesLayers`). La décision d'admission

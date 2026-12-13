@@ -1,10 +1,21 @@
-/** C25, C29, C24 et C81 cherchent les tokens sans grammaire dans les trois rangements libres. */
+/** La reconnaissance libre et C25, C29, C24 et C81 suivent les trois rangements sans grammaire UCM. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { clesDesTokensDeCouleurAttendus, clesDesTokensDeTailleAttendus, proposerLesCorrections } from '../src/controles/corrections.js';
 import { candidatsDeModele, proposerLaPropagation } from '../src/controles/propagation.js';
 import { convientALaVariante, nomLibrePourLaVariante, tokensDuComposant, tokensDuComposantParEtapes } from '../src/controles/nommage.js';
 import { couleurLibre, FORMES_LIBRES, structureLibre } from './aides/structuresLibres.js';
+import { estUnTokenDuComposantLibre } from '../src/controles/index.js';
+
+test('la reconnaissance libre lit chaque segment ou la collection avec la forme du jeu', () => {
+  for (const [nom, collection] of [
+    ['composants/carte-info/accent/survol/fond', 'Couleurs'],
+    ['CARTE_INFO/taille/petite/radius', 'Tokens'],
+    ['Accent/Survol/Fill', 'Carte Info'],
+  ]) assert.equal(estUnTokenDuComposantLibre(nom, collection, 'Carte info'), true);
+  assert.equal(estUnTokenDuComposantLibre('composants/carte-infos/fond', 'Couleurs', 'Carte info'), false);
+  assert.equal(estUnTokenDuComposantLibre('carte-info-accent-survol-bg', 'Tokens', 'Carte info'), false);
+});
 
 for (const forme of FORMES_LIBRES) {
   const constat = (jeu: ReturnType<typeof structureLibre>, code = 'C25') => {

@@ -1,4 +1,4 @@
-/** Comparaison des axes du composant avec les noms de ses variables de référence. */
+/** Reconnaissance des tokens du composant et comparaison de leurs noms avec ses axes, en structures UCM et libre. */
 import { estUneDependance, sorteDeLImbrique } from '../referentiel/composition.js';
 import { reconnaitreLeChemin, type SegmentReconnu } from '../referentiel/grammaire.js';
 import { estLAxeDEtats, formeReconnue, termeLu, termeReconnu } from '../referentiel/reconnaissance.js';
@@ -55,6 +55,12 @@ export function nomLibrePourLaVariante(token: TokenDuComposant, variant: { reado
   return segments.join('/');
 }
 
+/** Un segment du nom ou le nom de collection vaut celui du jeu par `formeReconnue`. */
+export function estUnTokenDuComposantLibre(nom: string, collection: string, nomDuJeu: string): boolean {
+  const jeu = formeReconnue(nomDuJeu);
+  return nom.split('/').some((segment) => formeReconnue(segment) === jeu) || formeReconnue(collection) === jeu;
+}
+
 function* tokensLibresParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference, nomDuJeu: string, types?: readonly VariableDuCatalogue['type'][]): Generator<void, TokenDuComposant[]> {
   const jeu = formeReconnue(nomDuJeu);
   const valeurs = new Map<string, Set<string>>();
@@ -74,7 +80,7 @@ function* tokensLibresParEtapes(releve: ReleveDeComposant, catalogue: CatalogueD
     if (++parcourues % 256 === 0) yield;
     if (types && !types.includes(variable.type)) continue;
     const segments = variable.nom.split('/');
-    if (!segments.some((segment) => formeReconnue(segment) === jeu) && formeReconnue(collectionParCle(catalogue, variable.collection)?.nom ?? '') !== jeu) continue;
+    if (!estUnTokenDuComposantLibre(variable.nom, collectionParCle(catalogue, variable.collection)?.nom ?? '', nomDuJeu)) continue;
     const valeursLibres = segments.flatMap((segment, rang) => {
       const forme = formeReconnue(segment);
       const proprietes = forme !== jeu ? valeurs.get(forme) : undefined;
