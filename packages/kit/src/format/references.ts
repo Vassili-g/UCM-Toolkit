@@ -1,6 +1,6 @@
 /**
- * La forme d'une référence de token, et les deux gestes qui la posent et
- * l'enlèvent.
+ * La forme des références de tokens, leur relevé et leur résolution dans une
+ * valeur JSON. Le lecteur fourni par l'appelant porte le contexte des tokens.
  *
  * Elle vit dans le format et non chez les lecteurs, parce que les deux côtés en
  * ont besoin et que seul le format voyage partout : le moteur la produit dans
@@ -58,6 +58,89 @@ export function cheminDeReference(value: unknown): string | null {
   return typeof value === 'string' && (TOKEN_REFERENCE.test(value) || REFERENCE_DE_PREMIER_NIVEAU.test(value))
     ? value.slice(1, -1)
     : null;
+}
+
+/** Les références DTCG d'une valeur JSON, dans l'ordre des champs et sans doublon. */
+export function referencesDtcgDansValeur(valeur: unknown): Set<string> {
+  const references = new Set<string>();
+  const pile = [valeur];
+  const vus = new Set<object>();
+  while (pile.length > 0) {
+    const courante = pile.pop();
+    if (cheminDeReference(courante) !== null) references.add(courante as string);
+    else if (courante !== null && typeof courante === 'object' && !vus.has(courante)) {
+      vus.add(courante);
+      const enfants = Object.values(courante);
+      for (let rang = enfants.length - 1; rang >= 0; rang -= 1) pile.push(enfants[rang]);
+    }
+  }
+  return references;
+}
+
+export type ResolutionDeReferencesDtcg =
+  | { resolue: true; valeur: unknown }
+  | { resolue: false; absentes: string[]; cycles: string[][] };
+
+/**
+ * Résout une valeur JSON sans la modifier. `lire` fournit la valeur contextuelle
+ * après application des extensions de valeur, ou `undefined` si le token manque.
+ * Un échec ne rend aucune valeur partielle. Les cycles nomment les
+ * chemins du premier token répété au dernier, puis répètent le premier.
+ */
+export function resoudreReferencesDtcg(
+  valeur: unknown,
+  lire: (chemin: string) => unknown,
+): ResolutionDeReferencesDtcg {
+  const absentes = new Set<string>();
+  const cycles = new Map<string, string[]>();
+  const resolues = new Map<string, unknown>();
+  const actifs = new Map<string, number>();
+  const chaine: string[] = [];
+  const taches: (() => void)[] = [];
+  let resultat: unknown;
+
+  // Les tâches gardent les chaînes longues hors de la pile d'appels.
+  const empiler = (courante: unknown, rendre: (resolue: unknown) => void): void => {
+    taches.push(() => {
+      const chemin = cheminDeReference(courante);
+      if (chemin !== null) {
+        const rang = actifs.get(chemin);
+        if (rang !== undefined) {
+          const cycle = [...chaine.slice(rang), chemin];
+          cycles.set(JSON.stringify(cycle), cycle);
+        } else if (resolues.has(chemin)) rendre(resolues.get(chemin));
+        else {
+          const lue = lire(chemin);
+          if (lue === undefined) absentes.add(courante as string);
+          else {
+            actifs.set(chemin, chaine.length);
+            chaine.push(chemin);
+            let resolue: unknown;
+            taches.push(() => {
+              chaine.pop();
+              actifs.delete(chemin);
+              resolues.set(chemin, resolue);
+              rendre(resolue);
+            });
+            empiler(lue, (finale) => { resolue = finale; });
+          }
+        }
+      } else if (courante !== null && typeof courante === 'object') {
+        const copie = Array.isArray(courante) ? [...courante] : { ...courante };
+        rendre(copie);
+        const champs = Object.entries(courante);
+        for (let rang = champs.length - 1; rang >= 0; rang -= 1) {
+          const [cle, enfant] = champs[rang];
+          empiler(enfant, (finale) => { Reflect.set(copie, cle, finale); });
+        }
+      } else rendre(courante);
+    });
+  };
+  empiler(valeur, (finale) => { resultat = finale; });
+  while (taches.length > 0) taches.pop()!();
+  return absentes.size > 0 || cycles.size > 0
+    ? { resolue: false, absentes: [...absentes].sort(), cycles: [...cycles.keys()].sort().map((cle) => cycles.get(cle)!) }
+    : { resolue: true, valeur: resultat };
 }
 
 /**

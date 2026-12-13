@@ -1818,7 +1818,7 @@ référence entre accolades.
 La feuille conserve les réglages sans champ DTCG dans
 `$extensions["com.ucm.figmaStyle"]`, seulement s'ils diffèrent du défaut Figma.
 Les clés gardent les noms Figma. `textCase`, `textDecoration`,
-`paragraphSpacing`, `paragraphIndent` et `lineHeightTrim` conservent leur
+`paragraphSpacing`, `paragraphIndent` et `leadingTrim` conservent leur
 valeur. `lineHeight` conserve `{ "unit": "PIXELS", "value": 24 }` quand le
 rapport provient de pixels. `letterSpacing` conserve son unité `PERCENT` ou
 `PIXELS` et sa valeur avant conversion. `fontStyle` conserve le style de

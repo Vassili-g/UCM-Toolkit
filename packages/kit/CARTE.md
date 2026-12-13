@@ -19,7 +19,7 @@ Sous-chemin sans dépendance Node ni Figma.
 - chemins-de-tokens.ts : chemin publié d’un token, commun aux plugins
 - axes-de-collections.ts : décision des axes de modes et de leurs collisions, que l'exporteur et le socle appellent
 - roles-de-rendu.ts : table des rôles de rendu (nature, propriétés CSS, repli) dont l'exporteur et le diagnostic des contrastes dérivent
-- references.ts : forme d'une référence de token (complète, de premier niveau, dans un texte), son chemin et son enveloppe
+- references.ts : forme d'une référence de token (complète, de premier niveau, dans un texte), son chemin, son enveloppe, relevé et résolution des références DTCG imbriquées
 - configuration.ts : grammaire de `ucm.config.json`, pour la CI et le plugin
 - identite.ts : « ces deux contrats sont-ils le même composant ? »
 - typography.ts : graisses et styles DTCG qu'un text style emploie
@@ -68,7 +68,7 @@ Ce qui juge un contrat écrit ; `ajv` et `node:fs`.
 - version-contrat.mjs : plage lue, et sens d'un écart de version
 - references-token.mjs : forme d'une référence, et son relevé
 - tokens-dtcg.mjs : ce que le fichier de tokens contient, donc ce qui existe ; `nomsCssDesTokens`, noms CSS et collisions ; `refusDesNomsCss`, les trois refus de la feuille CSS
-- modes-tokens.mjs : axes de modes du fichier de tokens, sans CSS ; `axesDuContrat` suit aussi les dépendances des pièces d'une 15.0
+- modes-tokens.mjs : axes de modes du fichier de tokens, sans CSS ; cônes et cycles suivent les références imbriquées ; `axesDuContrat` suit aussi les dépendances des pièces d'une 15.0
 - caracteristiques.mjs : champs vers les aides, relevés dans l'hôte, les entrées et les renvois de pièces ; dimensions par taille dans les vues 15.0
 - typography-token-types.mjs : types DTCG qu'un style typographique exige
 - schema-contrat.mjs : schéma servi, chargé pour Ajv ; l'argument de version ne sert plus qu'à nommer cette version

@@ -29,6 +29,23 @@ test('une collection sans axe de son nom prend l\'unique axe que ses feuilles no
   assert.deepEqual(catalogue.variables[0].valeurs?.zen, { valeur: { r: 0.4, g: 0.5, b: 0.6, a: 1 } });
 });
 
+for (const type of ['typography', 'shadow', 'gradient']) for (const herite of [false, true]) {
+  test(`un composé ${type} au type ${herite ? 'hérité' : 'direct'} reste sauté dans le catalogue`, () => {
+    const { catalogue, bilan } = catalogueDepuisTokens({
+      styles: {
+        ...(herite ? { $type: type } : {}),
+        exemple: { ...(herite ? {} : { $type: type }), $value: [{ color: '{theme.couleur}', position: 0.5 }] },
+      },
+      theme: { nombre: { $type: 'number', $value: 4 } },
+    });
+    assert.deepEqual(catalogue.variables.map((variable) => variable.nom), ['nombre']);
+    assert.equal(bilan.variables, 1);
+    assert.equal(bilan.jetonsSautes, 1);
+    assert.deepEqual(bilan.jetonsSautesParType, { [type]: 1 });
+    assert.equal(bilan.aliasTotal, 0);
+  });
+}
+
 test('le type d\'un groupe se transmet à ses feuilles, et un type composé est sauté et compté', () => {
   const { catalogue, bilan } = catalogueDepuisTokens({
     layouts: {

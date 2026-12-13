@@ -34,7 +34,7 @@ test('la version 4 conserve chaque champ des trois sortes de styles dans son ind
       typography: { corps: {
         $type: 'typography',
         $value: { fontFamily: '{polices.corps}', fontWeight: 600, fontSize: dimension(18), lineHeight: 1.5, letterSpacing: dimension(0.36) },
-        $extensions: { [EXTENSION_STYLE_FIGMA]: { textCase: 'UPPER', letterSpacing: { unit: 'PERCENT', value: 2 } } },
+        $extensions: { [EXTENSION_STYLE_FIGMA]: { textCase: 'UPPER', leadingTrim: 'CAP_HEIGHT', letterSpacing: { unit: 'PERCENT', value: 2 } } },
       } },
       shadow: { carte: { $type: 'shadow', $value: [{ color: couleur, offsetX: dimension(0), offsetY: dimension(4), blur: dimension(12), spread: dimension(0), inset: false }] } },
       gradient: { accent: { $type: 'gradient', $value: [{ color: couleur, position: 0 }, { color: '{couleurs.fond}', position: 1 }],

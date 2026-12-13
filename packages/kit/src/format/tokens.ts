@@ -90,7 +90,7 @@ export type ExtensionDeStyleFigma = {
   paragraphIndent?: ChampDeToken<number>;
   lineHeight?: { unit: 'PIXELS'; value: ChampDeToken<number> };
   letterSpacing?: { unit: 'PERCENT' | 'PIXELS'; value: ChampDeToken<number> };
-  lineHeightTrim?: 'NONE' | 'CAP_HEIGHT';
+  leadingTrim?: 'NONE' | 'CAP_HEIGHT';
   gradientType?: 'GRADIENT_LINEAR' | 'GRADIENT_RADIAL' | 'GRADIENT_ANGULAR' | 'GRADIENT_DIAMOND';
   gradientTransform?: [[number, number, number], [number, number, number]];
 };
