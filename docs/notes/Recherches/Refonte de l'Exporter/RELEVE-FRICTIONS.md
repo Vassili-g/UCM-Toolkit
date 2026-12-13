@@ -27,8 +27,8 @@ Chaque code ci-dessous désigne le chemin entier indiqué. La table ajoute les l
 | R43 | `docs/notes/Recherches/Lisibilité des constats/GENERALISATION-DES-RETOURS.md`, à `e22893a4` |
 | ME47 | `docs/notes/Recherches/Styles en tokens/Maquettes/MAQUETTE-STYLES-EN-TOKENS.html` |
 | MA47 | `docs/notes/Recherches/Styles en tokens/Maquettes/MAQUETTE-ARCHITECT-STYLES.html` |
-| P48 | `docs/notes/Recherches/Vitesse de l'Exporter/PLAN-VITESSE-DE-L'EXPORTER.md` |
-| R48 | `docs/notes/Recherches/Vitesse de l'Exporter/RECHERCHE-VITESSE-DE-L'EXPORTER.md` |
+| P48 | [plan de P48, archivé](https://github.com/Vassili-g/UCM-Toolkit/blob/b84ae660/docs/notes/Recherches/Vitesse%20de%20l'Exporter/PLAN-VITESSE-DE-L'EXPORTER.md) |
+| R48 | [recherche de P48, archivée](https://github.com/Vassili-g/UCM-Toolkit/blob/b84ae660/docs/notes/Recherches/Vitesse%20de%20l'Exporter/RECHERCHE-VITESSE-DE-L'EXPORTER.md) |
 | MVP | `VALIDATIONS-MVP.md` |
 
 Les dossiers P33, P42 et P43 ont été supprimés après archivage. Le dossier P34 conserve seulement sa maquette de design de la marque. Les sources archivées ont été lues par `git show`, sans restauration.

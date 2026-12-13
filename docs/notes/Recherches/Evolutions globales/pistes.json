@@ -2308,6 +2308,7 @@
       "sujet": "Plugin Exporter",
       "recherche": "docs/notes/Recherches/Vitesse de l'Exporter/RECHERCHE-VITESSE-DE-L'EXPORTER.md",
       "plan": "docs/notes/Recherches/Vitesse de l'Exporter/PLAN-VITESSE-DE-L'EXPORTER.md",
+      "archive": "b84ae660",
       "resume": "Ce qu’il fait : le mode Tokens ne calcule plus dans le sandbox de Figma, environ dix fois plus lent que Node. Le sandbox lit les variables et envoie un instantané à un Worker de l’interface, qui construit, juge et vérifie avec le même code ; le sandbox calcule seulement si le Worker manque. Cinq corrections du calcul, mesurées à contenu identique, divisent son temps par trois. Le mode Composant garde la validité en direct que demande P34, à moindre coût. Où : packages/plugin-exporter/src/tokens/, src/code.ts, l’interface, et le client de Worker d’Architect monté dans le socle. Pourquoi : sur le fichier du client, une case cochée coûte environ 5 à 9 s dans Figma et Publier 16 à 35 s, estimés depuis le banc QuickJS.",
       "importance": "haute",
       "raisonImportance": "Le plugin fige Figma plusieurs secondes à chaque case cochée, et le mainteneur refuse toute case qui fige l’interface plus de 500 ms.",
