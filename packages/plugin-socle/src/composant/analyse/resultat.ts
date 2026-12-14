@@ -34,7 +34,8 @@ import { poserLesProprietesDesPieces } from '../contract/proprietesDesPieces';
 import type { LiaisonsDesPieces } from '../contract/proprietesDesPieces';
 import type { RenvoiDePiece } from '../contract/renvoisDesPieces';
 import { collidingVariantAxes, extractContractPropertyModel, normalizePropKey } from '../contract/parsers';
-import type { ContractPropertyModel } from './proprietesEtEtats';
+import { lesValeursDeVariantConfondues, pointDesValeursConfondues } from './proprietesEtEtats';
+import type { ContractPropertyModel, ValeursConfondues } from './proprietesEtEtats';
 import {
   buildContractPropertySurface,
   finirLesSurfaces,
@@ -73,6 +74,7 @@ import {
   localisationsDe,
   partiesDe,
   pousserLocalise,
+  pousserNote,
   pousserSansNode,
   raisonsSansNode,
   reporterLocalisations,
@@ -193,10 +195,15 @@ export function joindreLesCanaux(entrees: {
   warnings: readonly string[];
   avertissementsDeStructure: readonly string[];
   projectionWarnings: string[];
+  /** Les propriétés du composant dont des valeurs se confondent dans le contrat. */
+  valeursConfondues?: readonly ValeursConfondues[];
 }): JonctionDesCanaux {
   const { warnings, avertissementsDeStructure, projectionWarnings } = entrees;
   const bloquants: string[] = [];
   pousserLesImbriques(bloquants, entrees.composant, entrees.imbriques);
+  for (const confondues of entrees.valeursConfondues ?? []) {
+    pousserNote(bloquants, pointDesValeursConfondues(confondues), { texte: '', nodeId: entrees.composant.id });
+  }
   projectionWarnings.push(...bloquants);
   const allWarnings = Array.from(new Set([...bloquants, ...warnings, ...avertissementsDeStructure]));
   reporterLocalisations(bloquants, allWarnings);
@@ -623,6 +630,7 @@ async function calculerUnProprietaire(
       + `qui diffèrent autrement que par les majuscules, espaces ou tirets, puis relancez l’analyse.`,
     );
   }
+  const valeursConfondues = lesValeursDeVariantConfondues(definitions);
   const propertyModel = extractContractPropertyModel(
     definitions,
     warnings,
@@ -880,6 +888,7 @@ async function calculerUnProprietaire(
     warnings,
     avertissementsDeStructure: extracted.warnings,
     projectionWarnings,
+    valeursConfondues,
   });
   const resultat: ResultatInterne = {
     ...jonction,
@@ -1011,7 +1020,7 @@ async function calculerUnProprietaire(
         proprietesExposees: exposees.posees, liaisonsDesPieces: { restantes: propertyBindings, passees: [] }, icons, iconesEn15 });
       resultat.taillesDIconesExposees = [...exposees.taillesDIcones];
       Object.assign(resultat, joindreLesCanaux({ composant: componentSet, imbriques, warnings,
-        avertissementsDeStructure: extracted.warnings, projectionWarnings }));
+        avertissementsDeStructure: extracted.warnings, projectionWarnings, valeursConfondues }));
       return modeleDeLaSurface(propertyModel, props, exposees.posees, exposees.taillesDIcones);
     },
   });

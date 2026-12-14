@@ -19,8 +19,8 @@ import {
   estLAxeDEtats,
   termeRetenu,
 } from '@ucm-kit/core/referentiel';
-import { pousserSansNode } from '../contract/localisation';
-import type { Constat } from '../contract/localisation';
+import { pointDe, pousserSansNode } from '../contract/localisation';
+import type { Constat, PointACorriger } from '../contract/localisation';
 import type { ContractProp, StateDescriptor, StateModel } from '@ucm-kit/core/format';
 
 /**
@@ -86,6 +86,57 @@ export function normalizePropKey(name: string): string {
 /** Normalise une valeur de variante (minuscules, espaces → tirets). */
 export function normalizePropValue(value: string): string {
   return normalizeName(value).replace(/\./g, '-');
+}
+
+/** Des valeurs Figma d'un même axe que la normalisation réduit à une seule valeur du contrat. */
+export type ValeursConfondues = {
+  /** Le nom Figma de la propriété, sans l'identifiant interne. */
+  readonly propriete: string;
+  /** Les valeurs Figma distinctes, dans l'ordre de l'axe. Deux au moins. */
+  readonly valeurs: readonly string[];
+  /** La valeur que le contrat publierait pour chacune. */
+  readonly normalisee: string;
+};
+
+/**
+ * Les valeurs d'un même axe qui se normalisent pareil (« Large » et « large »,
+ * « Hover/Focus » et « Hover Focus »). Figma les admet, car il compare les valeurs
+ * en respectant la casse ; le contrat les publierait en double, et le développeur
+ * ne distinguerait plus les variants.
+ */
+export function lesValeursDeVariantConfondues(definitions: DefinitionsDeProprietes): ValeursConfondues[] {
+  const confondues: ValeursConfondues[] = [];
+  for (const [nom, definition] of Object.entries(definitions)) {
+    if (definition.type !== 'VARIANT') continue;
+    const parNormalisee = new Map<string, string[]>();
+    for (const valeur of definition.variantOptions ?? []) {
+      const normalisee = normalizePropValue(valeur);
+      const groupe = parNormalisee.get(normalisee) ?? [];
+      if (!groupe.includes(valeur)) groupe.push(valeur);
+      parNormalisee.set(normalisee, groupe);
+    }
+    for (const [normalisee, valeurs] of parNormalisee) {
+      if (valeurs.length > 1) confondues.push({ propriete: nom.replace(/#.*$/, ''), valeurs, normalisee });
+    }
+  }
+  return confondues;
+}
+
+/** Le point bloquant d'un groupe de valeurs confondues : le contrat est déjà faux, le designer doit renommer. */
+export function pointDesValeursConfondues({ propriete, valeurs, normalisee }: ValeursConfondues): PointACorriger {
+  const citees = valeurs.map((valeur) => `« ${valeur} »`);
+  const nommees = `${citees.slice(0, -1).join(', ')} et ${citees[citees.length - 1]}`;
+  return {
+    ...pointDe(`Propriété « ${propriete} »`, {
+      famille: 'proprietes',
+      manque: `les valeurs ${nommees} donnent la même valeur dans le contrat, « ${normalisee} ».`,
+      impact: 'Le développeur ne pourra pas distinguer ces variants.',
+      action: valeurs.length === 2
+        ? 'Renommez l’une des deux valeurs dans Figma, puis réexportez.'
+        : 'Renommez ces valeurs pour qu’elles diffèrent dans Figma, puis réexportez.',
+    }),
+    severite: 'danger',
+  };
 }
 
 /**
@@ -239,7 +290,9 @@ export function lireLeModeleDeProprietes(
     }
 
     if (definition.type === 'VARIANT') {
-      const values = (definition.variantOptions ?? []).map((value) => normalizePropValue(value));
+      // Une valeur confondue avec une autre se publie une fois : le point bloquant de
+      // `pointDesValeursConfondues` dit la perte.
+      const values = [...new Set((definition.variantOptions ?? []).map((value) => normalizePropValue(value)))];
       const semantic = semanticEnumName(values);
       // Le nom sémantique ne s'applique que s'il n'entre en conflit avec
       // aucune clé brute du fichier, pas seulement avec celles déjà traitées.

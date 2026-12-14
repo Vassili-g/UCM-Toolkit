@@ -1018,6 +1018,31 @@ test('une panne du moteur termine l’analyse et permet de recommencer', async (
   assert.ok(h.messages.some(({ type }) => type === 'verdict'));
 });
 
+/** Les messages qui libèrent l'interface pour une opération : un statut qui n'est pas « loading », ou un verdict. */
+const terminauxDeLOperation = (messages: PluginMessage[], operation: number) => messages.filter((m) =>
+  ('operation' in m && m.operation === operation)
+  && ((m.type === 'status' && m.state !== 'loading') || m.type === 'verdict'));
+
+test('une création de règles sans cible se termine par un statut qui libère l’interface', async () => {
+  const h = ouvrir();
+  h.releve.actuel.conteneurDuComposant = true;
+  await h.envoyer({ type: 'creer-regles', operation: 1 });
+  const terminaux = terminauxDeLOperation(h.messages, 1);
+  assert.equal(terminaux.length, 1, 'l’opération 1 reste sur « loading » : l’interface reste occupée');
+  assert.deepEqual({ ...terminaux[0] }, { type: 'status', state: 'success', text: connexion.REGLES_DEJA_POSEES, operation: 1 });
+  assert.equal(connexion.REGLES_DEJA_POSEES, 'Les règles d’usage de ce composant sont déjà posées. Actualisez dans le plugin pour voir l’état à jour.');
+});
+
+test('une analyse demandée pour un composant qui n’est plus affiché reçoit une réponse qui libère l’interface', async () => {
+  const h = ouvrir();
+  await h.envoyer({ type: 'analyser-composant', operation: 1, composantId: 'disparu' });
+  const terminaux = terminauxDeLOperation(h.messages, 1);
+  assert.equal(terminaux.length, 1, 'aucun statut ni verdict pour l’opération 1 : l’interface reste sur « Traitement en cours… »');
+  assert.deepEqual({ ...terminaux[0] }, { type: 'status', state: 'error', text: connexion.COMPOSANT_PLUS_SELECTIONNE, operation: 1 });
+  assert.equal(connexion.COMPOSANT_PLUS_SELECTIONNE, 'Ce composant n’est plus sélectionné. Sélectionnez-le dans Figma, puis analysez de nouveau.');
+  assert.equal(h.appels.analyses, 0);
+});
+
 test('une configuration enregistrée rend le contenu affiché impropre à publier, et le choix du nouveau dépôt se charge', async () => {
   const h = ouvrir([]);
   await h.envoyer({ type: 'ui-ready' });

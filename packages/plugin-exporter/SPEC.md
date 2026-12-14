@@ -252,6 +252,8 @@ une **précondition d'export**.
   `handleExportComponent` lève avant toute extraction, et **aucun artefact ne
   sort**. Le geste appartient au designer : renommer l'une des deux dans Figma.
 
+Deux valeurs d'un même axe que la normalisation réduit à une seule (`Large` et `large`, `Hover/Focus` et `Hover Focus`) ne refusent pas l'export : l'enum de `props` publie la valeur une fois, et un point bloquant (`severite: 'danger'`, famille `proprietes`) nomme la propriété, les valeurs et la valeur du contrat. Les variants restent publiés avec la même valeur, car Figma les admet ; le designer renomme l'une des valeurs. `lesValeursDeVariantConfondues` (`proprietesEtEtats.ts`) les relève, et `joindreLesCanaux` range le point en tête, avec les points des imbriqués.
+
 Une lecture illisible de `componentPropertyDefinitions` sur l'hôte ou une pièce refuse l'export avant la lecture de ses règles. Le refus nomme le composant et demande de corriger les variantes que Figma signale dans le panneau de droite.
 
 Le `defaultValue` d'une `INSTANCE_SWAP` est l'identifiant d'un composant. L'export publie son nom, résolu par `getNodeByIdAsync`, et ne publie aucun défaut s'il ne se résout pas.

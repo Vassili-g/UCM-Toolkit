@@ -91,7 +91,9 @@ import {
   refusDeDestinationChangee,
   textesDePublication,
   GESTE_DEPOTS_ILLISIBLES,
+  COMPOSANT_PLUS_SELECTIONNE,
   OPERATION_DEJA_EN_COURS,
+  REGLES_DEJA_POSEES,
   TEXTES_DE_REPLI,
   TOKENS_DESACTIVES,
 } from './connexion';
@@ -1776,7 +1778,10 @@ async function creerRegles(operation: number): Promise<void> {
       if (sourcesDeLaCible) cibles.push({ composant: piece.composant, modele: piece.modele, sources: sourcesDeLaCible });
     }
 
-    if (cibles.length === 0) return;
+    if (cibles.length === 0) {
+      postStatus('success', REGLES_DEJA_POSEES, provenance);
+      return;
+    }
     const resultat = await creerLesReglesEnUnGeste(cibles, annoncer);
     // Le conteneur posé déclare le composant comme dépendance UCM. La page
     // gardée par l'index l'ignore encore, et `nodechange` arrive par lots : chaque
@@ -2076,6 +2081,7 @@ async function traiterMessage(message: UiRequest): Promise<void> {
         return composant ? { composant, page: figma.currentPage } : null;
       })();
     if (sujet) await analyserComposant(sujet, message.operation);
+    else postStatus('error', COMPOSANT_PLUS_SELECTIONNE, { operation: message.operation });
     return;
   }
 }
