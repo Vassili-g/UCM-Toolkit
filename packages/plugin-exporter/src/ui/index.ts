@@ -245,8 +245,10 @@ const barre = createBarre({
   },
   onActualiser: () => {
     if (enConfiguration) showExports(false);
-    if (modeAffiche() === 'tokens') versSandbox({ type: 'actualiser' });
-    else demanderAnalyse(composant);
+    if (modeAffiche() === 'tokens') {
+      if (lectureEnEchec) effacerLEchecDeLecture();
+      versSandbox({ type: 'actualiser' });
+    } else demanderAnalyse(composant);
   },
   onSettings: () => (enConfiguration ? showExports() : showConfiguration()),
 });
@@ -268,7 +270,7 @@ function rafraichirLaBarre() {
   barre.mettreAJour({
     mode,
     bascule: gestionDesTokens === true,
-    actualiser: !occupee && (CARTES[mode].estAnalysee() || (mode === 'tokens' && tokens.resumeDuChoix() !== null)),
+    actualiser: !occupee && (CARTES[mode].estAnalysee() || (mode === 'tokens' && (tokens.resumeDuChoix() !== null || lectureEnEchec))),
   });
   pied.poserLaDestination(destinationDuPied());
   // Rien ne part pendant une publication, d'un mode ou de l'autre, ni derrière les Réglages ouverts.
@@ -278,6 +280,15 @@ function rafraichirLaBarre() {
 
 let active: VueDeCommande = composant;
 let occupee = false;
+/** La lecture du mode Tokens a échoué hors de toute opération : la carte porte l'échec, et Actualiser relit. */
+let lectureEnEchec = false;
+
+/** Une relecture efface l'échec : la carte revient à « Lecture des variables… » tant qu'aucune lecture n'a réussi. */
+function effacerLEchecDeLecture(): void {
+  lectureEnEchec = false;
+  if (tokens.resumeDuChoix() === null) tokens.sujet.hidden = false;
+  tokens.attendreLaLecture();
+}
 
 /** La destination du dernier `settings` reçu, `null` avant le premier. */
 let destinationCourante: string | null = null;
@@ -403,6 +414,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
 
 function recevoirMessage(message: PluginMessage): void {
   if (message.type === 'lecture-tokens') {
+    if (lectureEnEchec) effacerLEchecDeLecture();
     circuitDesTokensActif = true;
     lecturePendantPublication = operationEnCours === 'publication';
     if (operationEnCours !== 'publication') oublier('tokens');
@@ -535,6 +547,15 @@ function recevoirMessage(message: PluginMessage): void {
       composant.reinitialiser();
       oublier('composant');
       operationEnCours = 'analyse';
+    }
+    // Un échec du routeur sans opération (lecture des variables ou du dépôt) s'écrit sur la carte du mode affiché : `active` peut être la carte masquée de l'autre mode.
+    const echecDeLecture = message.state === 'error' && message.operation === undefined && message.composantId === undefined
+      && operationEnCours === null && modeAffiche() === 'tokens';
+    if (echecDeLecture) {
+      active = tokens;
+      lectureEnEchec = true;
+      // Avant toute lecture réussie, « Lecture des variables… » dirait que la lecture continue.
+      if (tokens.resumeDuChoix() === null) tokens.sujet.hidden = true;
     }
     const actuel = resultatActuel(message);
     const operationFinie = operationEnCours;

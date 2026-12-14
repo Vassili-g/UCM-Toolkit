@@ -250,3 +250,24 @@ test('la carte des tokens rend un refus nommant un fichier par la carte commune,
   assert.equal(carte.querySelector('.carte-constat-ou')?.textContent.includes('ucm.config.json'), true);
   assert.equal(comme(t.vue('tokens').querySelector('.note-texte') ?? t.vue('tokens').querySelector('.note')).hidden, true);
 });
+
+const ECHEC_GENERIQUE = 'La demande n’a pas abouti. Réessayez ; si l’erreur persiste, relancez le plugin.';
+
+test('un échec de lecture du mode Tokens s’écrit dans la vue Tokens, qui propose Actualiser', () => {
+  const t = monter('tokens');
+  t.recevoir(t.reglages(true));
+  t.recevoir({ type: 'mode', mode: 'tokens' });
+  const actualiser = () => t.bouton(TEXTES.enTete.actualiser)!;
+  assert.equal(actualiser().hidden, true, 'pendant la lecture');
+  t.recevoir({ type: 'status', state: 'error', text: ECHEC_GENERIQUE });
+  assert.equal(t.vue('tokens').hidden, false);
+  assert.ok(t.vue('tokens').textContent.includes(ECHEC_GENERIQUE), 'le message d’échec est dans la vue Tokens');
+  const sujet = () => comme(t.vue('tokens').querySelector('.carte-sujet'));
+  assert.equal(sujet().hidden, true, 'la lecture ne se dit plus en cours');
+  assert.equal(actualiser().hidden, false, 'Actualiser relit');
+  actualiser().clic();
+  assert.equal(t.envois.at(-1)?.type, 'actualiser');
+  assert.equal(t.vue('tokens').textContent.includes(ECHEC_GENERIQUE), false, 'l’échec s’efface à la relecture');
+  assert.equal(sujet().hidden, false);
+  assert.ok(sujet().textContent.includes(TEXTES.tokens.lectureDuFichier));
+});

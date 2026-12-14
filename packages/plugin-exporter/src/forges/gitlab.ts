@@ -8,7 +8,7 @@
  */
 import { API_GITLAB } from '@ucm-kit/core/protocoles';
 import { decodeBase64 } from '../base64';
-import { derniereVersionDuFichier, ErreurDeForge } from './forge';
+import { corpsJsonDeLaReponse, derniereVersionDuFichier, ErreurDeForge } from './forge';
 import type { DemandeCreee, DemandeOuverte, EcritureDemandee, FichierLu, Forge, ListeDeFichiers } from './forge';
 import type { ConfigurationDeForge } from './github';
 import { TERMES_GITLAB } from './termes';
@@ -97,7 +97,7 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
     }
 
     if (response.status === 204) return null;
-    return response.json() as Promise<T>;
+    return corpsJsonDeLaReponse<T>(response, 'GitLab');
   }
 
   async function lireFichier(chemin: string, ref = config.baseBranch): Promise<FichierLu | null> {

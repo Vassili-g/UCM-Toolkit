@@ -4057,3 +4057,26 @@ test('P48 3.1 un maître sélectionné sur une autre page relance sur la page du
   assert.equal(pages.length, 2);
   assert.equal(pages[1], pageDuSujet);
 });
+
+// Quand la lecture du mode Tokens lève, le routeur poste l'échec sans opération : l'interface l'écrit sur la carte Tokens.
+const echecGenerique = (h: ReturnType<typeof ouvrir>) => h.messages.filter((m) => m.type === 'status' && m.state === 'error' && m.operation === undefined);
+
+test('une lecture du dépôt qui lève une SyntaxError poste l’échec, sans lecture Tokens', async () => {
+  const h = ouvrir([], true);
+  h.stockage.set('depots', DEUX_DEPOTS);
+  h.stockage.set('depotActif', 'github:o/r');
+  h.forge.lireFichier = async () => { throw new SyntaxError('Unexpected token < in JSON'); };
+  await h.envoyer({ type: 'ui-ready' });
+  await tourner();
+  assert.equal(echecGenerique(h).length, 1);
+  assert.equal(h.messages.some((m) => m.type === 'lecture-tokens'), false);
+});
+
+test('une lecture des variables que Figma refuse poste l’échec, sans lecture Tokens', async () => {
+  const h = ouvrir([]);
+  h.runtime.variables.getLocalVariablesAsync = async () => { throw new Error('Figma a refusé la lecture'); };
+  await h.envoyer({ type: 'ui-ready' });
+  await tourner();
+  assert.equal(echecGenerique(h).length, 1);
+  assert.equal(h.messages.some((m) => m.type === 'lecture-tokens'), false);
+});

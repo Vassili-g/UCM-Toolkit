@@ -26,13 +26,13 @@ Chaque chasseur lit sa surface, écrit un test qui échoue pour chaque faille da
 
 - [x] 3.1 (local, `_local/p50/chasse/3.1/RAPPORT.md`) Surfaces A et B : lecture de Figma vers le contrat (variants, pièces internes, typographie, couleurs, layout, icônes), puis variables et styles vers `tokens.json` (modes, alias, styles, sélection, garde de zéro perte).
   - Dépend de : 2.3. Agent : sous-agent Claude.
-- [ ] 3.2 (en cours : implementeur-exigeant) Surfaces D et E : schéma et FORMAT.md face à la sortie réelle, compatibilité avec les versions publiées, `ucm init`, `ucm check`, `ucm tokens css`, adaptateur TypeScript.
+- [x] 3.2 (local, `_local/p50/chasse/3.2/RAPPORT.md`) Surfaces D et E : schéma et FORMAT.md face à la sortie réelle, compatibilité avec les versions publiées, `ucm init`, `ucm check`, `ucm tokens css`, adaptateur TypeScript.
   - Dépend de : 2.3. Agent : sous-agent Claude.
-- [ ] 3.3 (en cours : implementeur-exigeant) Surfaces C et F : téléchargement local, demande de fusion GitHub et GitLab, configuration du dépôt, erreurs réseau, états de l'interface, blocages et mentions.
+- [x] 3.3 (local, `_local/p50/chasse/3.3/RAPPORT.md`) Surfaces C et F : téléchargement local, demande de fusion GitHub et GitLab, configuration du dépôt, erreurs réseau, états de l'interface, blocages et mentions.
   - Dépend de : 3.1 ou 3.2 terminé. Agent : sous-agent Claude.
-- [ ] 3.4 Trier les failles : doublons, criticité, décision.
+- [x] 3.4 (local, `_local/p50/chasse/TRI-3.4.md`) Trier les failles : doublons, criticité, décision.
   - Dépend de : 3.1, 3.2, 3.3. Agent : la conversation principale.
-- [ ] 3.5 Corriger chaque faille retenue, test d'abord, un lot par faille ou par règle.
+- [ ] 3.5 (en cours : implementeur-exigeant) Corriger chaque faille retenue, test d'abord, un lot par faille ou par règle.
   - Dépend de : 3.4. Agent : `implementeur` ou `implementeur-exigeant`.
 
 ## Étape 4. Second tour

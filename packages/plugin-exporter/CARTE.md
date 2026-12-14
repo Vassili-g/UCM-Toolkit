@@ -98,7 +98,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - stylesComposes.ts : construction des typographies, ombres et dégradés du format 4 depuis les copies ; `stylesAConstruire` donne les sortes présentes au choix ; réglages Figma hors défaut dans leur extension, valeurs en dur selon la structure, constats bloquants des formes non publiables et des chemins en collision ; résolution des liaisons fournie par exportTokens.ts ; tests/stylesComposes.test.ts
 
 ## src/forges/
-- forge.ts : port des forges, liste des blobs et troncature, lecture et datation communes de l'historique
+- forge.ts : port des forges, liste des blobs et troncature, lecture et datation communes de l'historique, lecture du corps JSON d'une réponse réussie (`corpsJsonDeLaReponse`)
 - termes.ts : mots et limites de chaque forge
 - index.ts : l'adaptateur que la configuration désigne
 - github.ts : branche, fichier et pull request par l'API GitHub
