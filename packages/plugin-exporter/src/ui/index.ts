@@ -3,11 +3,14 @@
  * Point d'entrée de l'interface UCM Exporter.
  * Il assemble les vues et route les messages entre le DOM et le sandbox Figma. Le choix Tokens alimente aussi la feuille de revue.
  * Le pied ouvre la destination ou montre le constat bloquant du mode affiché.
+ * Un écran de chargement tient la fenêtre jusqu'à la première vue prête : la vue Tokens après sa première lecture entière, la vue Composant
+ * après son premier message de sujet, ou la vue d'un échec de lecture.
  */
 import type { JugementTransmis, Mode, PluginMessage, Provenance, ReglagesPublics } from '../messages';
 import type { VueDeCommande } from './components/CarteCommande';
 import { createBarre } from './components/Barre';
 import { createConfigurationPage } from './components/ConfigurationPage';
+import { createEcranDeChargement } from './components/EcranDeChargement';
 import { createListeDesDepots } from './components/ListeDesDepots';
 import { createVueComposant } from './components/VueComposant';
 import { createCarteTokens } from './components/CarteTokens';
@@ -34,6 +37,10 @@ window.addEventListener('focus', signalerLeRegard);
  */
 const app = document.getElementById('app') as HTMLElement;
 app.className = 'container';
+/** L'écran de chargement occupe la fenêtre dès l'ouverture : la barre, la vue et le pied restent cachés jusqu'à `finirLeChargement`. */
+const chargement = createEcranDeChargement();
+app.setAttribute('data-chargement', '');
+app.append(chargement.element);
 
 /** Le contenu de l'écran de travail : la vue du mode affiché. */
 const travail = document.createElement('div');
@@ -402,6 +409,40 @@ function monterSiPret() {
 }
 
 /**
+ * L'écran de chargement ne sert qu'à l'ouverture : il cède à la première vue prête, puis ne revient pas. Une relecture, un changement de
+ * destination ou la réactivation de « Gérer les tokens » gardent l'attente de la carte Tokens.
+ */
+let chargementEnCours = true;
+/** Le premier `contenu-construit` est reçu : la vue Tokens est entière. */
+let premiereLectureFaite = false;
+/** Le premier `cible` ou `status` est reçu : la vue Composant montre son sujet, son vide ou son opération au lieu d'un état provisoire. */
+let vueComposantRemplie = false;
+/** Une lecture a échoué (statut d'erreur sans opération, réglages illisibles, erreur de l'interface) : la vue montre l'échec, l'écran cède. */
+let echecDuChargement = false;
+
+function finirLeChargement() {
+  chargementEnCours = false;
+  app.removeAttribute('data-chargement');
+  app.setAttribute('data-apparait', '');
+  chargement.terminer();
+}
+
+/**
+ * Lève l'écran dès que la première vue est prête. Sans réglages ni mode, un échec monte quand même la fenêtre : la vue Composant
+ * porte alors son message, au lieu d'un écran sans fin.
+ */
+function leverLeChargementSiPret() {
+  if (!chargementEnCours) return;
+  if (echecDuChargement) {
+    modeRecu = true;
+    reglagesAnnonces = true;
+    monterSiPret();
+  }
+  if (!interfaceMontee) return;
+  if (echecDuChargement || (modeAffiche() === 'tokens' ? premiereLectureFaite : vueComposantRemplie)) finirLeChargement();
+}
+
+/**
  * Le formulaire d'ajout a rangé un dépôt : devenu la destination, il referme le tiroir ; sinon le tiroir rend la liste des
  * destinations, où le nouveau dépôt attend d'être choisi. Un tiroir que le designer a refermé entre-temps reste fermé.
  */
@@ -454,6 +495,7 @@ function recevoirMessage(message: PluginMessage): void {
     if (!lecturePendantPublication) empreinteDuPied = message.empreinte;
     tokens.recevoirAvertissements(message.warnings);
     tokens.recevoirBloquants(message.bloquants);
+    premiereLectureFaite = true;
     // Le circuit rend `collections`, `choix` et `vue-du-choix` avant lui : la première lecture est entière avec ce message.
     tokens.reveler();
   }
@@ -469,7 +511,10 @@ function recevoirMessage(message: PluginMessage): void {
     modeCourant = message.mode;
     modeRecu = true;
   }
-  if (message.type === 'depots-illisibles') reglagesAnnonces = true;
+  if (message.type === 'depots-illisibles') {
+    reglagesAnnonces = true;
+    echecDuChargement = true;
+  }
 
   if (message.type === 'settings') {
     configurationPage.acceptRemoteSettings(message.settings);
@@ -500,6 +545,7 @@ function recevoirMessage(message: PluginMessage): void {
   }
 
   // Un message sans sujet ne remplace pas le composant affiché : un clic sur un calque garde l'analyse et ce qu'elle publie.
+  if (message.type === 'cible') vueComposantRemplie = true;
   if (message.type === 'cible' && composant.afficher(message)) {
     composantId = message.selectionId;
     nomDuComposant = message.cible?.nom ?? null;
@@ -560,6 +606,8 @@ function recevoirMessage(message: PluginMessage): void {
   }
 
   if (message.type === 'status') {
+    vueComposantRemplie = true;
+    if (message.state === 'error' && message.operation === undefined && message.composantId === undefined) echecDuChargement = true;
     if (message.state === 'loading' && message.composantId !== undefined) {
       composantId = message.composantId;
       operationLancee = message.operation ?? operationLancee;
@@ -615,6 +663,7 @@ function recevoirMessage(message: PluginMessage): void {
     suivi[modeDeLaCarte(active)].libelleDemande = message.libelle;
   }
 
+  leverLeChargementSiPret();
   rafraichirLaBarre();
 }
 
@@ -633,6 +682,8 @@ function telecharger(filename: string, content: string) {
 versSandbox({ type: 'ui-ready' });
 
 window.addEventListener('error', (event: ErrorEvent) => {
+  echecDuChargement = true;
+  leverLeChargementSiPret();
   occuper(false);
   depots.liberer();
   active.ecrireNote('error', `Erreur UI : ${event.message}`);

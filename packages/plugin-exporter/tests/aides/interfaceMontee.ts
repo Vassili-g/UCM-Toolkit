@@ -14,6 +14,12 @@ import { detailDeCible, etatDeCible } from '../../src/cible';
 import { creerCircuitDesTokens } from '../../src/ui/calculDesTokensEcran';
 import type { OptionsDuCalculateurDeTokens } from '../../src/ui/calculDesTokens';
 
+/**
+ * Le bundle importe le logo par `with { type: 'text' }`, que esbuild lit comme une chaîne au build. tsx ne connaît pas cette
+ * forme : l'extension `.svg` se charge ici par la même lecture.
+ */
+(require as NodeJS.Require).extensions['.svg'] = (module, nomDuFichier) => { module.exports = readFileSync(nomDuFichier, 'utf8'); };
+
 /** Le double du socle n'a pas `after`, que la vue du composant emploie pour poser sa liste de variantes. */
 Object.assign(ElementDeTest.prototype, {
   click(this: ElementDeTest) { this.clic(); },
@@ -95,6 +101,8 @@ export function monter(modeInitial: 'tokens' | 'composant' = 'tokens', calculate
   const vue = (mode: string) => comme(app.querySelector(`[data-vue="${mode}"]`));
   return { app: comme(app), envois, recevoir, barre, bouton, vue, reglages,
     survoler: () => ecoutesDuDocument.get('mouseenter')?.(), focaliser: () => ecoutesDeLaFenetre.get('focus')?.(),
+    /** L'erreur que la fenêtre signale à l'interface (`window.onerror`). */
+    signalerUneErreur: (message: string) => (ecoutesDeLaFenetre.get('error') as unknown as (evenement: { message: string }) => void)({ message }),
   };
 }
 

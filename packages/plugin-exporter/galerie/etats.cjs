@@ -437,6 +437,16 @@ const OUVRIR_DEPOTS = [...OUVRIR_TIROIR, CLIC_ACTION_DU_TIROIR(2)];
 
 const ETATS = [
   {
+    id: 'ouverture-chargement',
+    titre: 'Ouverture, chargement',
+    quand: 'Le plugin vient de s’ouvrir en mode Tokens : le sandbox a annoncé le mode, les réglages et les collections, et la première lecture entière n’est pas finie.',
+    regarder: 'Le logo de l’Exporter, en gris, au centre de la fenêtre, sans texte, ni barre, ni pied. Les trois grands faisceaux s’allument l’un après l’autre vers le foyer, les faisceaux intérieurs les suivent, puis le foyer pulse, en boucle de 1,6 s. La capture prend l’image à 2,5 s : une phase où les faisceaux sont encore atténués. Le contenu n’arrive jamais dans cet état : l’écran reste jusqu’au premier contenu construit.',
+    existe: true,
+    atteinte: [
+      ...ouverture('connecte'),
+    ],
+  },
+  {
     id: 'bascule-de-mode',
     titre: 'Bascule de Tokens vers Composant',
     quand: 'Le sandbox annonce le mode Tokens, puis le mode Composant.',
@@ -1947,7 +1957,7 @@ function avecProvenance(etat) {
  * Composant, celui où le sandbox ouvre le plugin quand un composant est sélectionné, sauf s'il porte sur les tokens ou sur la
  * configuration. Un état sans message `mode` en reçoit un en tête : sans lui, l'interface ne se monte pas.
  */
-const RESTE_EN_MODE_TOKENS = new Set(['bascule-de-mode', 'fichier-sans-tokens', 'export-tokens-reussi', 'tokens-points-a-corriger', 'erreur-ui']);
+const RESTE_EN_MODE_TOKENS = new Set(['ouverture-chargement', 'bascule-de-mode', 'fichier-sans-tokens', 'export-tokens-reussi', 'tokens-points-a-corriger', 'erreur-ui']);
 const MODE_COMPOSANT = { message: { type: 'mode', mode: 'composant' } };
 const MODE_TOKENS = { message: { type: 'mode', mode: 'tokens' } };
 

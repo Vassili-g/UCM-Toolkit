@@ -12,7 +12,7 @@ const source = ts.transpileModule(readFileSync(join(__dirname, '../src/ui/index.
 
 for (const immediat of [false, true]) {
   test(`le premier rendu attend mode, reçu ${immediat ? 'en réponse immédiate à ui-ready' : 'après ui-ready'}`, () => {
-    const app = { className: '', enfants: [] as unknown[], append(...elements: unknown[]) { this.enfants.push(...elements); }, setAttribute() {} };
+    const app = { className: '', enfants: [] as unknown[], append(...elements: unknown[]) { this.enfants.push(...elements); }, setAttribute() {}, removeAttribute() {} };
     const element = () => ({ hidden: false, append() {}, setAttribute() {} });
     const notes: string[] = [];
     const carte = () => {
@@ -38,6 +38,7 @@ for (const immediat of [false, true]) {
         return { element: element(), mettreAJour(etat: { actualiser: boolean }) { actualisationVisible = etat.actualiser; } };
       } },
       'ucm-plugin-socle/src/ui/EnTete': {},
+      './components/EcranDeChargement': { createEcranDeChargement: () => ({ element: element(), terminer() {} }) },
       './components/ConfigurationPage': { createConfigurationPage: () => ({ element: element(), afficherVersion() {}, acceptRemoteSettings() {}, fermer: element() }) },
       './components/ListeDesDepots': { createListeDesDepots: () => ({
         destination: element(), gestion: element(), nouvelAjout() {}, vueParDefaut: () => 'ajout', accepterReglages() {},
@@ -73,17 +74,18 @@ for (const immediat of [false, true]) {
     runInNewContext(source, contexte);
     assert.equal(envois.length, 1);
     if (!immediat) {
-      assert.equal(app.enfants.length, 0);
+      assert.equal(app.enfants.length, 1);
       contexte.onmessage!({ data: { pluginMessage: { type: 'schema-version', version: '15.0' } } });
-      assert.equal(app.enfants.length, 0);
+      assert.equal(app.enfants.length, 1);
       recevoir('tokens');
     }
     // `mode` ne suffit pas : sans le réglage « Gérer les tokens », la vue Composant s'afficherait avant celle du sandbox.
-    assert.equal(app.enfants.length, 0);
+    // Seul l'écran de chargement est monté.
+    assert.equal(app.enfants.length, 1);
     contexte.onmessage!({ data: { pluginMessage: { type: 'settings', settings: { depots: [], actif: null, destination: 'local', tokens: false, exportLocal: false } } } });
-    assert.equal(app.enfants.length, 5);
+    assert.equal(app.enfants.length, 6);
     recevoir('composant');
-    assert.equal(app.enfants.length, 5);
+    assert.equal(app.enfants.length, 6);
     const message = (pluginMessage: unknown) => contexte.onmessage!({ data: { pluginMessage } });
     message({ type: 'status', state: 'loading', text: 'Analyse du composant…', composantId: 'balise-action', operation: 7 });
     message({ type: 'cible', selectionId: 'balise-action', cible: { nom: 'BaliseAction' } });
