@@ -995,6 +995,20 @@ window.REFERENTIEL = {
      "emploi": "La rubrique des scopes d’une variable. Pour un scope seul, prendre `scope` dans « État d’un token ».",
      "trace": "<circle cx=\"8\" cy=\"8\" r=\"4.3\"/><path d=\"M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3\"/>",
      "grille": 16
+    },
+    {
+     "id": "text-style",
+     "libelle": "Textes",
+     "emploi": "La rubrique des styles de texte dont des champs sont en dur. Pour le style d’un layer, prendre `text-style` dans « Typographie ».",
+     "trace": "<text x=\"8\" y=\"12\" font-size=\"10.5\" text-anchor=\"middle\" font-weight=\"650\">Aa</text>",
+     "grille": 16
+    },
+    {
+     "id": "usage-effet",
+     "libelle": "Ombres",
+     "emploi": "La rubrique des styles d’ombre dont des champs sont en dur. Pour la couleur d’une ombre, prendre `usage-effet` dans « Usage d’une couleur ».",
+     "trace": "<rect x=\"2.5\" y=\"2.5\" width=\"8.5\" height=\"8.5\" rx=\"1.5\"/><path d=\"M13.5 5.5v7a1 1 0 0 1-1 1h-7\"/>",
+     "grille": 16
     }
    ]
   },
