@@ -93,10 +93,10 @@ test('les cinq signes propres au mode Tokens se rendent', () => {
   }
 });
 
-test('les dix catégories du mode Tokens ont un signe dans rubrique-tokens', () => {
+test('les douze catégories du mode Tokens ont un signe dans rubrique-tokens', () => {
   const propres = SIGNES.filter((signe) => signe.famille === 'rubrique-tokens').map((signe) => signe.id);
   const reprises = REPRISES_DE_SIGNES.filter((reprise) => reprise.famille === 'rubrique-tokens').flatMap((reprise) => reprise.reprend.map((repris) => repris.id));
-  assert.deepEqual([...propres, ...reprises].sort(), ['a-creer', 'couches', 'cran', 'mode', 'nom', 'rangement', 'rompue', 'scope', 'types', 'valeurs']);
+  assert.deepEqual([...propres, ...reprises].sort(), ['a-creer', 'couches', 'cran', 'mode', 'nom', 'rangement', 'rompue', 'scope', 'text-style', 'types', 'usage-effet', 'valeurs']);
 });
 
 test('la famille interface porte seize signes propres et reprend « différent » à écart', () => {

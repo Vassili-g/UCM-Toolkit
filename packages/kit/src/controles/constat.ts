@@ -1,6 +1,7 @@
 /** La forme des résultats que les contrôles rendent à Architect. */
 import type { TypeDAlerte } from '../referentiel/signaux.js';
 import type { CodeDeConstat } from './codes.js';
+import type { ChampDeStyleEnDur } from './styles.js';
 
 /** Ce qu'une correction `variable` crée : une couleur de `theme`, ou un alias vers `primitives` dans `brands` ou `utility`, un alias par mode, ses scopes. */
 export interface CreationDeVariable {
@@ -93,6 +94,8 @@ export interface Constat {
    */
   corrections?: Correction[];
   question?: Question;
+  /** C95 : les champs en dur d'un style local, chacun avec les variables de même valeur. Aucune correction ni question : la liaison se fait dans Figma. */
+  champsDeStyle?: readonly ChampDeStyleEnDur[];
   limite?: true;
 }
 

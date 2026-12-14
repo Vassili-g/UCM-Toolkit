@@ -572,6 +572,8 @@ export const REPRISES_DE_SIGNES: readonly RepriseDeSigne[] = [
       { id: 'rompue', libelle: 'Alias', emploi: 'La rubrique des alias, où se lisent les chaînes rompues. Pour une chaîne seule, prendre `rompue`.' },
       { id: 'mode', libelle: 'Modes', emploi: 'La rubrique des modes d’une collection. Pour un mode seul, prendre `mode` dans « État d’un token ».' },
       { id: 'scope', libelle: 'Scopes', emploi: 'La rubrique des scopes d’une variable. Pour un scope seul, prendre `scope` dans « État d’un token ».' },
+      { id: 'text-style', libelle: 'Textes', emploi: 'La rubrique des styles de texte dont des champs sont en dur. Pour le style d’un layer, prendre `text-style` dans « Typographie ».' },
+      { id: 'usage-effet', libelle: 'Ombres', emploi: 'La rubrique des styles d’ombre dont des champs sont en dur. Pour la couleur d’une ombre, prendre `usage-effet` dans « Usage d’une couleur ».' },
     ],
   },
 ];

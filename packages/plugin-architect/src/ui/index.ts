@@ -37,6 +37,7 @@ import { creerTable } from './table';
 import { TEXTES } from './textes';
 import { creerVueComposant } from './vues/composant';
 import { creerAlerteHorsUcm, estHorsUcm } from './vues/horsUcm';
+import { creerLesStylesHorsUcm } from './vues/stylesHorsUcm';
 import { estUneCapture, recevoirLaCapture } from './capture';
 
 const etat = etatInitial();
@@ -89,7 +90,8 @@ const lateral = document.createElement('aside');
 lateral.className = 'panneau-lateral';
 const hoteDeNomenclature = document.createElement('div');
 const alerteHorsUcm = creerAlerteHorsUcm(app);
-lateral.append(alerteHorsUcm, hoteDeNomenclature);
+const stylesHorsUcm = creerLesStylesHorsUcm();
+lateral.append(alerteHorsUcm, stylesHorsUcm.element, hoteDeNomenclature);
 const nomenclature = monterNomenclature(hoteDeNomenclature, versSandbox, {
   appartient: (identifiant, collection) => identifiant === collection || etat.index?.variables.get(identifiant)?.collection === collection,
   enleverLeFiltre: () => app.enleverLeFiltre(),
@@ -124,6 +126,7 @@ function poserLAlerteHorsUcm(): void {
   const enConfiguration = nomenclature.coquille.etat().ecran === 'configuration';
   alerteHorsUcm.hidden = !hors || enConfiguration;
   hoteDeNomenclature.hidden = hors && !enConfiguration;
+  stylesHorsUcm.element.hidden = !hors || enConfiguration || stylesHorsUcm.vide();
 }
 nomenclature.coquille.surChangement(poserLAlerteHorsUcm);
 app.renommages = {
@@ -176,6 +179,7 @@ nomenclature.coquille.abonner((message) => {
 const structure = monterStructure(nomenclature.coquille, {
   surLotDeVariables: nomenclature.noterLeLotDeVariables,
   envoyer: versSandbox, noms, ouvrirLaFiche: (cle) => app.suivre(cle), preparerLeRapport: (auRetour) => app.preparerLeRapportDeTokens((mesures) => auRetour(mesures === null ? null : joindreLesReperes(mesures, actualisation.reperes()))),
+  surLesStyles: (constats) => { stylesHorsUcm.poser(constats); poserLAlerteHorsUcm(); },
   apresLaStructure: () => { actualisation.noter('structure-rendue'); actualisation.recevoir('structure'); },
 });
 

@@ -1,5 +1,5 @@
 /**
- * Le catalogue des codes de constat : la seule liste des `C7` à `C94` que les contrôles du kit et ceux d'UCM Architect rendent.
+ * Le catalogue des codes de constat : la seule liste des `C7` à `C95` que les contrôles du kit et ceux d'UCM Architect rendent.
  *
  * Chaque code y figure une fois. `Constat.code` ne prend que ces valeurs : un code absent d'ici ne compile pas, et
  * `tests/codesDesConstats.test.ts` relève les codes écrits dans `packages/kit/src/` et `packages/plugin-architect/src/` pour exiger
@@ -81,6 +81,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C92', familles: ['liaisons'], types: ['corriger'], sens: 'Une icône posée dans un composant garde la couleur de son composant : un token de ce composant, ou la peinture en dur de son maître, au lieu d’un token de l’hôte.' },
   { code: 'C93', familles: ['liaisons'], types: ['corriger'], sens: 'Une épaisseur de contour ou un rayon lié à une variable ne dessine rien : le layer n’a ni contour, ni remplissage, ni effet visible, ni découpe qui s’en servent.' },
   { code: 'C94', familles: ['tokens'], types: ['corriger', 'verifier'], sens: 'Un segment de nom de variable n’emploie pas le terme validé du registre de sa position.' },
+  { code: 'C95', familles: ['tokens'], types: ['corriger'], sens: 'Un style local de texte ou d’ombre porte un champ écrit en dur, que des variables de même valeur pourraient remplacer. Rien ne se corrige d’ici : la liaison se fait dans Figma.' },
 ] as const satisfies readonly EntreeDuCatalogue[];
 
 export type CodeDeConstat = (typeof CODES_DES_CONSTATS)[number]['code'];

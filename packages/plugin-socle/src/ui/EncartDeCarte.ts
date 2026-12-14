@@ -10,9 +10,10 @@
  * La forme de l'encart se lit dans `data-forme`. Chaque classe s'écrit en toutes lettres, dans une affectation de `className` ou un `classList.add` : la loi des styles ne lit
  * que les classes littérales.
  */
-import type { EncartDeCarte, EncartDeChoix, EncartDeListe, EncartDeMesure, EncartDeRampe, EncartDeSaisie, EncartDeValeurs } from '@ucm-kit/core/referentiel';
+import type { ChampDeCarte, EncartDeCarte, EncartDeChamps, EncartDeChoix, EncartDeListe, EncartDeMesure, EncartDeRampe, EncartDeSaisie, EncartDeValeurs, ReponseDeChoix } from '@ucm-kit/core/referentiel';
 import { creerAlerte, texteDuType } from './Alerte';
 import { creerCaseACocher } from './CarteCochable';
+import { creerChevron } from './Chevron';
 import type { GestesDeCarte, TextesDeCarte } from './CarteDeConstat';
 import { creerMention } from './Mention';
 import { rendreLesMorceaux, sansListe, texteDesMorceaux } from './Morceaux';
@@ -173,6 +174,18 @@ function creerRampe(couleurs: readonly string[], manque?: number, cible?: number
   return rampe;
 }
 
+/** Le texte d'une réponse, puis sa mesure à droite : les réponses d'une question et les variables de même valeur d'un champ les posent de la même façon. */
+function ajouterLeTexteEtLaMeta(ligne: HTMLElement, reponse: Pick<ReponseDeChoix, 'texte' | 'meta'>): void {
+  const texte = element('span', ...rendreLesMorceaux(reponse.texte));
+  texte.className = 'carte-constat-reponse-texte';
+  ligne.append(texte);
+  if (reponse.meta !== undefined) {
+    const meta = element('span', reponse.meta);
+    meta.className = 'carte-constat-reponse-meta';
+    ligne.append(meta);
+  }
+}
+
 function creerEncartDeChoix(encart: EncartDeChoix, gestes: GestesDeCarte, textes: TextesDeCarte): HTMLElement {
   rangDeGroupe += 1;
   const nom = `carte-constat-groupe-${rangDeGroupe}`;
@@ -208,14 +221,7 @@ function creerEncartDeChoix(encart: EncartDeChoix, gestes: GestesDeCarte, textes
         ligne.append(exemple);
       }
     }
-    const texte = element('span', ...rendreLesMorceaux(reponse.texte));
-    texte.className = 'carte-constat-reponse-texte';
-    ligne.append(texte);
-    if (reponse.meta !== undefined) {
-      const meta = element('span', reponse.meta);
-      meta.className = 'carte-constat-reponse-meta';
-      ligne.append(meta);
-    }
+    ajouterLeTexteEtLaMeta(ligne, reponse);
     radio.addEventListener('change', () => {
       for (const suivie of lignes) suivie.ligne.classList.toggle('carte-constat-choisi', suivie.radio.checked);
       if (radio.checked) gestes.reponseChoisie?.(reponse.id);
@@ -326,6 +332,49 @@ function creerEncartDeSaisie(encart: EncartDeSaisie, gestes: GestesDeCarte): HTM
   return racine;
 }
 
+// ---------- Les champs en dur d'un style et leurs variables de même valeur ----------
+
+/** Une variable de même valeur : une ligne à lire, sans case ni bouton. La première cellule garde la place de la case des réponses. */
+function creerLigneDeCandidate(reponse: ChampDeCarte['candidates'][number]): HTMLElement {
+  const ligne = element('div', element('span'));
+  ligne.className = 'carte-constat-reponse';
+  ajouterLeTexteEtLaMeta(ligne, reponse);
+  return ligne;
+}
+
+function creerUnChamp(champ: ChampDeCarte): HTMLElement {
+  const racine = element('div');
+  racine.className = 'page-stack';
+  const ligne = element('div', element('span', ...rendreLesMorceaux(champ.ligne)));
+  ligne.className = 'carte-constat-ligne';
+  const encart = element('div', colonne(champ.titre));
+  encart.className = 'carte-constat-encart carte-constat-champ';
+  if (champ.vide !== undefined && champ.candidates.length === 0) {
+    const vide = element('div', champ.vide);
+    vide.className = 'carte-constat-liste-ligne';
+    encart.append(vide);
+  }
+  for (const reponse of champ.candidates) encart.append(creerLigneDeCandidate(reponse));
+  if (champ.suite !== undefined && champ.suite.candidates.length > 0) {
+    const suite = element('details');
+    suite.className = 'carte-constat-suite';
+    const resume = element('summary', creerChevron('replie'), champ.suite.titre);
+    resume.className = 'carte-constat-colonne';
+    suite.append(resume);
+    for (const reponse of champ.suite.candidates) suite.append(creerLigneDeCandidate(reponse));
+    encart.append(suite);
+  }
+  racine.append(ligne, encart);
+  return racine;
+}
+
+function creerEncartDeChamps(encart: EncartDeChamps): HTMLElement {
+  const racine = element('div', ...encart.champs.map(creerUnChamp));
+  racine.className = 'page-stack';
+  racine.dataset.forme = 'champs';
+  return racine;
+}
+
 /** L'encart d'une carte, selon sa forme. */
 export function creerEncartDeCarte(encart: EncartDeCarte, gestes: GestesDeCarte, textes: TextesDeCarte, mesure: MesureDeEncart): HTMLElement {
   switch (encart.forme) {
@@ -334,6 +383,7 @@ export function creerEncartDeCarte(encart: EncartDeCarte, gestes: GestesDeCarte,
     case 'saisie': return creerEncartDeSaisie(encart, gestes);
     case 'mesure': return creerEncartDeMesure(encart, textes);
     case 'liste': return creerEncartDeListe(encart);
+    case 'champs': return creerEncartDeChamps(encart);
     case 'rampe': return creerEncartDeRampe(encart);
   }
 }

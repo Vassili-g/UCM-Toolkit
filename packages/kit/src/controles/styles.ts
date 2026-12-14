@@ -1,0 +1,309 @@
+/**
+ * C95 : un style local de texte ou d'ombre dont un champ est écrit en dur, avec les variables qui valent la même chose (P47, 3.10).
+ *
+ * Le contrôle lit des styles déjà copiés hors de Figma (`StyleLocalLu`) et le catalogue du fichier. Il rend un constat par style, qui
+ * porte un champ par valeur en dur et, pour chaque champ, toutes les variables de même valeur avec leur collection et leurs modes. Un
+ * style dont chaque champ est lié ne rend rien. Une variable de même valeur n'est pas une proposition : le constat ne porte ni
+ * correction ni question, et la liaison se fait dans Figma (décision 1.4, une valeur identique ne prouve pas qu'une variable convient).
+ *
+ * Les champs jugés sont ceux que l'Exporter refuse de publier en dur en structure UCM (`stylesComposes.ts` de l'exporteur) : la
+ * famille de police, la graisse, la taille, l'interligne et l'espacement des lettres d'un texte, l'espacement et le retrait des paragraphes
+ * quand ils ne sont pas nuls, et la couleur, les deux décalages, le flou et l'étalement de chaque ombre. Un interligne « Auto » n'a
+ * aucune valeur à lier. Un flou de calque ou d'arrière-plan n'est pas une ombre.
+ *
+ * Un interligne ou un espacement des lettres en pourcentage garde son pourcentage ; `mesure` donne sa mesure en pixels
+ * (taille × pourcentage), sur laquelle les variables se cherchent.
+ *
+ * Le mode d'une valeur vient de la variable, jamais du dossier du style : une variable est candidate pour chaque mode dont la valeur
+ * égale celle du champ, et ses `modes` les nomment.
+ */
+import { poidsDeGraisse } from '../format/typography.js';
+import { hexaDeFigma } from '../emplois/couleur.js';
+import { cheminDeLaVariable, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { candidatDeLongueur, EGALITE_EN_PIXELS, modeDeLaCible } from './candidatsDeLongueur.js';
+import type { Constat } from './constat.js';
+import { memeCouleur } from './gardeDuDessin.js';
+
+/** Au-delà, une chaîne d'alias n'est pas suivie : même borne que les autres résolutions du kit. */
+const PROFONDEUR_MAX = 5;
+
+/** Une couleur de Figma en composantes de 0 à 1. */
+export interface CouleurDeStyle { readonly r: number; readonly g: number; readonly b: number; readonly a?: number }
+
+/** Un style de texte tel que Figma le range. `liees` nomme les champs liés à une variable, avec les noms de `boundVariables`. */
+export interface StyleDeTexteLu {
+  readonly sorte: 'texte';
+  readonly id: string;
+  readonly nom: string;
+  readonly famille?: string;
+  /** Le nom du style de police (`Bold`, `Regular`). */
+  readonly graisse?: string;
+  readonly taille?: number;
+  readonly interligne?: { readonly unite: 'PIXELS' | 'PERCENT' | 'AUTO'; readonly valeur?: number };
+  readonly espacement?: { readonly unite: 'PIXELS' | 'PERCENT'; readonly valeur: number };
+  readonly espacementDesParagraphes?: number;
+  readonly retraitDesParagraphes?: number;
+  readonly liees: readonly string[];
+}
+
+export interface EffetLu {
+  /** `DROP_SHADOW`, `INNER_SHADOW`, `LAYER_BLUR` ou `BACKGROUND_BLUR`. */
+  readonly type: string;
+  readonly couleur?: CouleurDeStyle;
+  readonly x?: number;
+  readonly y?: number;
+  readonly flou?: number;
+  readonly etalement?: number;
+  readonly liees: readonly string[];
+}
+
+/** Un style d'effet. */
+export interface StyleDOmbreLu {
+  readonly sorte: 'ombre';
+  readonly id: string;
+  readonly nom: string;
+  readonly effets: readonly EffetLu[];
+}
+
+export type StyleLocalLu = StyleDeTexteLu | StyleDOmbreLu;
+
+export type CleDeChampDeStyle =
+  | 'famille' | 'graisse' | 'taille' | 'interligne' | 'espacement' | 'espacement-des-paragraphes' | 'retrait-des-paragraphes'
+  | 'couleur' | 'decalage-x' | 'decalage-y' | 'flou' | 'etalement';
+
+export type ValeurDeStyle =
+  | { readonly nombre: number; readonly unite: 'px' | '%' }
+  | { readonly couleur: string }
+  | { readonly texte: string };
+
+export interface CandidatDeStyle {
+  /** La clé de la variable dans le catalogue. */
+  readonly cle: string;
+  /** Le nom de la variable dans sa collection, tel que Figma l'écrit. */
+  readonly nom: string;
+  readonly collection: string;
+  /** Les modes dont la valeur égale celle du champ, dans l'ordre de la collection. Jamais déduits du dossier du style. */
+  readonly modes: readonly { readonly id: string; readonly nom: string }[];
+  /** La valeur de la variable dans ces modes. Une mesure en pixels pour un champ en pourcentage. */
+  readonly valeur: ValeurDeStyle;
+}
+
+export interface ChampDeStyleEnDur {
+  readonly cle: CleDeChampDeStyle;
+  /** Le rang de l'ombre (à partir de 1) quand le style en porte plusieurs ; absent sinon. */
+  readonly effet?: number;
+  readonly valeur: ValeurDeStyle;
+  /** La mesure en pixels d'un champ en pourcentage, quand elle sert à chercher des variables. */
+  readonly mesure?: number;
+  /** Les variables de même valeur, dans l'ordre du catalogue ; vide quand aucune n'a la même valeur. */
+  readonly candidats: readonly CandidatDeStyle[];
+}
+
+/** Un champ en dur avant la recherche des variables : ce qu'il faut chercher. */
+interface ChampACherche {
+  readonly cle: CleDeChampDeStyle;
+  readonly effet?: number;
+  readonly valeur: ValeurDeStyle;
+  readonly recherche: Recherche;
+}
+
+type Recherche =
+  | { readonly sorte: 'longueur'; readonly pixels: number }
+  | { readonly sorte: 'couleur'; readonly couleur: CouleurDeStyle }
+  | { readonly sorte: 'texte'; readonly texte: string }
+  | { readonly sorte: 'graisse'; readonly nom: string };
+
+const px = (nombre: number): ValeurDeStyle => ({ nombre, unite: 'px' });
+const estNombre = (valeur: unknown): valeur is number => typeof valeur === 'number' && Number.isFinite(valeur);
+const memeLongueur = (a: number, b: number): boolean => Math.abs(a - b) <= EGALITE_EN_PIXELS + 1e-9;
+
+/** Une valeur en pixels ou en pourcentage : le pourcentage garde sa valeur et cherche sur sa mesure en pixels. */
+function champDeLongueur(cle: CleDeChampDeStyle, unite: 'PIXELS' | 'PERCENT', valeur: number, taille: number | undefined, effet?: number): ChampACherche | null {
+  const rang = effet === undefined ? {} : { effet };
+  if (unite === 'PIXELS') return { cle, ...rang, valeur: px(valeur), recherche: { sorte: 'longueur', pixels: valeur } };
+  if (!estNombre(taille)) return { cle, ...rang, valeur: { nombre: valeur, unite: '%' }, recherche: { sorte: 'longueur', pixels: Number.NaN } };
+  return { cle, ...rang, valeur: { nombre: valeur, unite: '%' }, recherche: { sorte: 'longueur', pixels: (taille * valeur) / 100 } };
+}
+
+function champsEnDurDuTexte(style: StyleDeTexteLu): ChampACherche[] {
+  const liee = (...champs: string[]): boolean => champs.some((champ) => style.liees.includes(champ));
+  const champs: ChampACherche[] = [];
+  if (style.famille !== undefined && !liee('fontFamily')) {
+    champs.push({ cle: 'famille', valeur: { texte: style.famille }, recherche: { sorte: 'texte', texte: style.famille } });
+  }
+  if (style.graisse !== undefined && !liee('fontWeight', 'fontStyle')) {
+    champs.push({ cle: 'graisse', valeur: { texte: style.graisse }, recherche: { sorte: 'graisse', nom: style.graisse } });
+  }
+  if (estNombre(style.taille) && !liee('fontSize')) champs.push({ cle: 'taille', valeur: px(style.taille), recherche: { sorte: 'longueur', pixels: style.taille } });
+  const interligne = style.interligne;
+  if (interligne !== undefined && interligne.unite !== 'AUTO' && estNombre(interligne.valeur) && !liee('lineHeight')) {
+    const champ = champDeLongueur('interligne', interligne.unite, interligne.valeur, style.taille);
+    if (champ) champs.push(champ);
+  }
+  const espacement = style.espacement;
+  if (espacement !== undefined && estNombre(espacement.valeur) && !liee('letterSpacing')) {
+    const champ = champDeLongueur('espacement', espacement.unite, espacement.valeur, style.taille);
+    if (champ) champs.push(champ);
+  }
+  for (const [cle, valeur, champ] of [
+    ['espacement-des-paragraphes', style.espacementDesParagraphes, 'paragraphSpacing'],
+    ['retrait-des-paragraphes', style.retraitDesParagraphes, 'paragraphIndent'],
+  ] as const) {
+    if (estNombre(valeur) && valeur !== 0 && !liee(champ)) champs.push({ cle, valeur: px(valeur), recherche: { sorte: 'longueur', pixels: valeur } });
+  }
+  return champs;
+}
+
+const EST_UNE_OMBRE = (effet: EffetLu): boolean => effet.type === 'DROP_SHADOW' || effet.type === 'INNER_SHADOW';
+
+function champsEnDurDeLOmbre(style: StyleDOmbreLu): ChampACherche[] {
+  const ombres = style.effets.filter(EST_UNE_OMBRE);
+  const champs: ChampACherche[] = [];
+  ombres.forEach((effet, rang) => {
+    const numero = ombres.length > 1 ? { effet: rang + 1 } : {};
+    if (effet.couleur !== undefined && !effet.liees.includes('color')) {
+      champs.push({ cle: 'couleur', ...numero, valeur: { couleur: hexaDeFigma(effet.couleur, { alpha: true }) }, recherche: { sorte: 'couleur', couleur: effet.couleur } });
+    }
+    for (const [cle, valeur, champ] of [
+      ['decalage-x', effet.x, 'offsetX'], ['decalage-y', effet.y, 'offsetY'], ['flou', effet.flou, 'radius'], ['etalement', effet.etalement ?? 0, 'spread'],
+    ] as const) {
+      if (estNombre(valeur) && !effet.liees.includes(champ)) champs.push({ cle, ...numero, valeur: px(valeur), recherche: { sorte: 'longueur', pixels: valeur } });
+    }
+  });
+  return champs;
+}
+
+const champsEnDur = (style: StyleLocalLu): ChampACherche[] => (style.sorte === 'texte' ? champsEnDurDuTexte(style) : champsEnDurDeLOmbre(style));
+
+/** Vrai quand au moins un champ du style est écrit en dur : sans lui, la recherche des variables n'a pas lieu. */
+export const styleADesChampsEnDur = (style: StyleLocalLu): boolean => champsEnDur(style).length > 0;
+
+// ---------- Les variables de même valeur ----------
+
+interface VariablesParType {
+  readonly longueurs: readonly { variable: VariableDuCatalogue; parMode: Readonly<Record<string, number | undefined>> }[];
+  readonly couleurs: readonly { variable: VariableDuCatalogue; parMode: Readonly<Record<string, CouleurDeStyle | undefined>> }[];
+  readonly textes: readonly { variable: VariableDuCatalogue; parMode: Readonly<Record<string, string | undefined>> }[];
+}
+
+const indexParCatalogue = new WeakMap<CatalogueDeReference, { variables: readonly VariableDuCatalogue[]; nombre: number; index: VariablesParType }>();
+
+/**
+ * La valeur d'une variable dans chaque mode, alias suivis. Un alias se lit dans le mode de la collection visée qui lui répond
+ * (`modeDeLaCible`), sinon la cible doit avoir la même valeur dans tous ses modes. Une valeur qui n'est pas du type attendu est
+ * `undefined`. La résolution des longueurs, elle, est celle de `candidatDeLongueur`.
+ */
+function valeursParMode<T>(
+  catalogue: CatalogueDeReference, variable: VariableDuCatalogue, lire: (valeur: unknown, opacite: number) => T | undefined, egal: (a: T, b: T) => boolean,
+  profondeur = 0, vus: ReadonlySet<string> = new Set(),
+): Record<string, T | undefined> {
+  const resultat: Record<string, T | undefined> = {};
+  if (profondeur > PROFONDEUR_MAX || vus.has(variable.cle)) return resultat;
+  const suivis = new Set(vus).add(variable.cle);
+  for (const [mode, entree] of Object.entries(variable.valeurs ?? {})) {
+    const opacite = entree.opacite === undefined ? 1 : 'fraction' in entree.opacite ? entree.opacite.fraction : Number.NaN;
+    if (Number.isNaN(opacite)) { resultat[mode] = undefined; continue; }
+    if ('valeur' in entree) { resultat[mode] = lire(entree.valeur, opacite); continue; }
+    const cible = variableDuCatalogue(catalogue, entree.alias);
+    if (cible === undefined || cible === 'absente') { resultat[mode] = undefined; continue; }
+    const valeursCibles = valeursParMode(catalogue, cible, lire, egal, profondeur + 1, suivis);
+    const nomDuMode = collectionParCle(catalogue, variable.collection)?.modes.find((candidat) => candidat.id === mode)?.nom ?? mode;
+    const modeCible = modeDeLaCible(catalogue, cible, mode, nomDuMode);
+    if (modeCible && modeCible.id in valeursCibles) { resultat[mode] = valeursCibles[modeCible.id]; continue; }
+    const valeurs = Object.values(valeursCibles);
+    const premiere = valeurs[0];
+    resultat[mode] = premiere !== undefined && valeurs.every((valeur) => valeur !== undefined && egal(valeur, premiere)) ? premiere : undefined;
+  }
+  return resultat;
+}
+
+const lireUneCouleur = (valeur: unknown, opacite: number): CouleurDeStyle | undefined => {
+  const c = valeur as Partial<CouleurDeStyle> | null;
+  if (!c || typeof c !== 'object' || !estNombre(c.r) || !estNombre(c.g) || !estNombre(c.b)) return undefined;
+  return { r: c.r, g: c.g, b: c.b, a: (estNombre(c.a) ? c.a : 1) * opacite };
+};
+const lireUnTexte = (valeur: unknown): string | undefined => (typeof valeur === 'string' ? valeur : undefined);
+
+function variablesParType(catalogue: CatalogueDeReference): VariablesParType {
+  const connu = indexParCatalogue.get(catalogue);
+  if (connu && connu.variables === catalogue.variables && connu.nombre === catalogue.variables.length) return connu.index;
+  const presentes = catalogue.variables.filter((variable) => variable.etat === 'presente' && variable.valeurs !== undefined);
+  const index: VariablesParType = {
+    longueurs: presentes.filter(({ type }) => type === 'FLOAT').map((variable) => ({ variable, parMode: candidatDeLongueur(catalogue, variable).parMode })),
+    couleurs: presentes.filter(({ type }) => type === 'COLOR').map((variable) => ({ variable, parMode: valeursParMode(catalogue, variable, lireUneCouleur, memeCouleur) })),
+    textes: presentes.filter(({ type }) => type === 'STRING').map((variable) => ({ variable, parMode: valeursParMode(catalogue, variable, lireUnTexte, (a, b) => a === b) })),
+  };
+  indexParCatalogue.set(catalogue, { variables: catalogue.variables, nombre: catalogue.variables.length, index });
+  return index;
+}
+
+function candidat<T>(
+  catalogue: CatalogueDeReference, variable: VariableDuCatalogue, parMode: Readonly<Record<string, T | undefined>>, egale: (valeur: T) => boolean, valeur: ValeurDeStyle,
+): CandidatDeStyle | null {
+  const collection = collectionParCle(catalogue, variable.collection);
+  const identifiants = Object.entries(parMode).filter(([, lue]) => lue !== undefined && egale(lue)).map(([mode]) => mode);
+  if (identifiants.length === 0) return null;
+  const modes = collection?.modes.filter(({ id }) => identifiants.includes(id)) ?? identifiants.map((id) => ({ id, nom: id }));
+  const nom = collection ? cheminDeLaVariable(variable.nom, collection).join('/') : variable.nom;
+  return { cle: variable.cle, nom, collection: collection?.nom ?? variable.collection, modes, valeur };
+}
+
+function candidatsDuChamp(catalogue: CatalogueDeReference, champ: ChampACherche): CandidatDeStyle[] {
+  const { recherche } = champ;
+  const index = variablesParType(catalogue);
+  const trouves: (CandidatDeStyle | null)[] = [];
+  if (recherche.sorte === 'longueur') {
+    if (Number.isNaN(recherche.pixels)) return [];
+    for (const { variable, parMode } of index.longueurs) trouves.push(candidat(catalogue, variable, parMode, (lue) => memeLongueur(lue, recherche.pixels), px(recherche.pixels)));
+  } else if (recherche.sorte === 'couleur') {
+    for (const { variable, parMode } of index.couleurs) {
+      trouves.push(candidat(catalogue, variable, parMode, (lue) => memeCouleur(lue, recherche.couleur), { couleur: hexaDeFigma(recherche.couleur, { alpha: true }) }));
+    }
+  } else if (recherche.sorte === 'texte') {
+    for (const { variable, parMode } of index.textes) trouves.push(candidat(catalogue, variable, parMode, (lue) => lue === recherche.texte, { texte: recherche.texte }));
+  } else {
+    // Une graisse se lie à une chaîne (le nom du style de police) ou à un nombre (son poids) : les deux valent le même champ.
+    const poids = poidsDeGraisse(recherche.nom);
+    for (const { variable, parMode } of index.textes) trouves.push(candidat(catalogue, variable, parMode, (lue) => lue === recherche.nom, { texte: recherche.nom }));
+    if (poids !== null) {
+      for (const { variable, parMode } of index.longueurs) trouves.push(candidat(catalogue, variable, parMode, (lue) => lue === poids, { texte: String(poids) }));
+    }
+  }
+  return trouves.filter((trouve): trouve is CandidatDeStyle => trouve !== null);
+}
+
+// ---------- Le contrôle ----------
+
+export interface EntreeDesStyles {
+  readonly styles: readonly StyleLocalLu[];
+  /** Sans catalogue (lecture refusée), aucun champ n'a de candidat. */
+  readonly catalogue: CatalogueDeReference | null;
+  /** Dit si la publication des valeurs en dur est refusée (`ucm`) ou seulement signalée (`libre`). */
+  readonly architecture: 'ucm' | 'libre';
+}
+
+/** Un constat C95 par style dont un champ au moins est écrit en dur, dans l'ordre des styles donnés. */
+export function controlerLesStyles({ styles, catalogue, architecture }: EntreeDesStyles): Constat[] {
+  const constats: Constat[] = [];
+  for (const style of styles) {
+    const champs = champsEnDur(style);
+    if (champs.length === 0) continue;
+    constats.push({
+      id: `C95:${style.id}`,
+      code: 'C95',
+      type: 'corriger',
+      famille: 'tokens',
+      variants: [],
+      layers: [],
+      faits: { genre: 'style-en-dur', style: style.nom, sorte: style.sorte, architecture, champs: champs.length },
+      champsDeStyle: champs.map((champ): ChampDeStyleEnDur => ({
+        cle: champ.cle,
+        ...(champ.effet === undefined ? {} : { effet: champ.effet }),
+        valeur: champ.valeur,
+        ...('nombre' in champ.valeur && champ.valeur.unite === '%' && champ.recherche.sorte === 'longueur' && !Number.isNaN(champ.recherche.pixels) ? { mesure: champ.recherche.pixels } : {}),
+        candidats: catalogue === null ? [] : candidatsDuChamp(catalogue, champ),
+      })),
+    });
+  }
+  return constats;
+}

@@ -130,7 +130,25 @@ export interface EncartDeRampe {
   legende: readonly Morceau[];
 }
 
-export type EncartDeCarte = EncartDeValeurs | EncartDeChoix | EncartDeSaisie | EncartDeMesure | EncartDeListe | EncartDeRampe;
+/**
+ * Un champ d'un style, écrit en dur, et les variables qui valent la même chose (C95). Chaque ligne de `candidates` se lit sans se choisir :
+ * ni case ni bouton. `suite` range les candidates au-delà des premières dans un repli ; `vide` est la phrase d'un champ sans candidate.
+ */
+export interface ChampDeCarte {
+  id: string;
+  ligne: readonly Morceau[];
+  titre: string;
+  candidates: readonly ReponseDeChoix[];
+  suite?: { titre: string; candidates: readonly ReponseDeChoix[] };
+  vide?: string;
+}
+
+export interface EncartDeChamps {
+  forme: 'champs';
+  champs: readonly ChampDeCarte[];
+}
+
+export type EncartDeCarte = EncartDeChamps | EncartDeValeurs | EncartDeChoix | EncartDeSaisie | EncartDeMesure | EncartDeListe | EncartDeRampe;
 
 /** `principale` : le bouton bordé, au plus un par carte. `rare` : la rangée sous « ⋯ ». */
 export interface ActionDeCarte {
@@ -178,6 +196,7 @@ function mentionsDeLEncart(encart: EncartDeCarte | undefined): Mention[] {
     case 'valeurs': return (['qui', 'avant', 'apres'] as const).flatMap((colonne) => uneParCle(encart.lignes.flatMap((l) => mentionsDesMorceaux(l[colonne]))));
     case 'choix': return [...mentionsDesMorceaux(encart.actuel?.valeur), ...encart.reponses.flatMap((r) => mentionsDesMorceaux(r.texte))];
     case 'liste': return encart.lignes.flatMap(mentionsDesMorceaux);
+    case 'champs': return encart.champs.flatMap((champ) => [...mentionsDesMorceaux(champ.ligne), ...[...champ.candidates, ...(champ.suite?.candidates ?? [])].flatMap((r) => mentionsDesMorceaux(r.texte))]);
     case 'rampe': return mentionsDesMorceaux(encart.legende);
     case 'mesure': return [];
     case 'saisie': return [];
@@ -236,6 +255,11 @@ export function erreursDeCarte(carte: CarteDeConstat): string[] {
   } else if (encart?.forme === 'mesure') {
     const courantes = encart.lignes.filter((l) => l.courante === true).length;
     if (courantes > 1) erreurs.push(`encart mesure : une seule ligne peut être la courante, ${courantes} trouvées`);
+  } else if (encart?.forme === 'champs') {
+    for (const id of identifiantsEnDouble(encart.champs.map((c) => c.id))) erreurs.push(`encart champs : l’identifiant « ${id} » est employé deux fois`);
+    for (const champ of encart.champs) {
+      for (const id of identifiantsEnDouble([...champ.candidates, ...(champ.suite?.candidates ?? [])].map((r) => r.id))) erreurs.push(`encart champs : l’identifiant « ${id} » est employé deux fois dans « ${champ.id} »`);
+    }
   } else if (encart?.forme === 'rampe') {
     const dehors = (rang: number | undefined): boolean => rang !== undefined && !(Number.isInteger(rang) && rang >= 0 && rang < encart.couleurs.length);
     if (dehors(encart.manque)) erreurs.push(`encart rampe : le rang manquant ${encart.manque} sort de la rampe`);

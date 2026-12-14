@@ -35,21 +35,21 @@ function donneesDe(id: string): DonneesDesCategories {
   };
 }
 
-const IDENTIFIANTS = ['noms', 'manquantes', 'crans', 'alias', 'modes', 'valeurs', 'couches', 'types', 'rangement', 'scopes'];
-const LIBELLES = ['Noms', 'Variables manquantes', 'Nuances', 'Alias', 'Modes', 'Valeurs', 'Couches', 'Types', 'Rangement', 'Scopes'];
-const SIGNES_ATTENDUS = ['nom', 'a-creer', 'cran', 'rompue', 'mode', 'valeurs', 'couches', 'types', 'rangement', 'scope'];
+const IDENTIFIANTS = ['noms', 'manquantes', 'crans', 'alias', 'modes', 'valeurs', 'couches', 'types', 'rangement', 'scopes', 'textes', 'ombres'];
+const LIBELLES = ['Noms', 'Variables manquantes', 'Nuances', 'Alias', 'Modes', 'Valeurs', 'Couches', 'Types', 'Rangement', 'Scopes', 'Textes', 'Ombres'];
+const SIGNES_ATTENDUS = ['nom', 'a-creer', 'cran', 'rompue', 'mode', 'valeurs', 'couches', 'types', 'rangement', 'scope', 'text-style', 'usage-effet'];
 
 for (const [id, attendus] of [
-  ['a-appliquer', [7, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
-  ['t-integrite-a-faire', [0, 2, 1, 0, 2, 0, 4, 1, 1, 0]],
-  ['t-structure', [7, 0, 0, 2, 2, 2, 1, 0, 0, 1]],
+  ['a-appliquer', [7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+  ['t-integrite-a-faire', [0, 2, 1, 0, 2, 0, 4, 1, 1, 0, 0, 0]],
+  ['t-structure', [7, 0, 0, 2, 2, 2, 1, 0, 0, 1, 0, 0]],
 ] as const) {
-  test(`${id} rend les dix catégories, signes et nombres de cartes`, () => {
+  test(`${id} rend les douze catégories, signes et nombres de cartes`, () => {
     const categories = lireLesCategories(donneesDe(id));
     assert.deepEqual(categories.map(({ id }) => id), IDENTIFIANTS);
     assert.deepEqual(categories.map(({ libelle }) => libelle), LIBELLES);
     assert.deepEqual(categories.map(({ signe }) => signe), SIGNES_ATTENDUS);
-    assert.deepEqual(categories.map(({ famille }) => famille), Array(10).fill('rubrique-tokens'));
+    assert.deepEqual(categories.map(({ famille }) => famille), Array(12).fill('rubrique-tokens'));
     assert.deepEqual(categories.map(({ nombre }) => nombre), attendus);
     assert.deepEqual(categories.map(({ cartes }) => cartes.length), attendus);
     assert.deepEqual(categories.map(({ tenue }) => tenue), attendus.map((nombre) => nombre === 0));

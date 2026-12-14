@@ -8,17 +8,21 @@ import {
 } from '../structure/lecture';
 import { TEXTES } from '../textes';
 import { TEXTES_TOKENS } from '../textes/tokens';
+import { TEXTES_STYLES } from '../textes/stylesEnDur';
+import { categorieDuStyle, estUnConstatDeStyle, type CategorieDeStyle } from '../structure/stylesEnDur';
 
-export type IdDeCategorie = 'noms' | GroupeDeConstat;
+export type IdDeCategorie = 'noms' | GroupeDeConstat | CategorieDeStyle;
 type CorrectionDeStructure = CarteDeVariables | CarteDeCrans | CarteDeModes | CarteDeScopes;
 
 export type CarteDeCategorie =
   | { readonly sorte: 'renommage'; readonly groupe: GroupeVue; readonly estUneQuestion: false }
   | { readonly sorte: 'question-de-nom'; readonly question: QuestionVue; readonly estUneQuestion: true }
   | { readonly sorte: 'constat'; readonly constat: ConstatAFaire; readonly estUneQuestion: boolean }
-  | { readonly sorte: 'correction'; readonly correction: CorrectionDeStructure; readonly estUneQuestion: false };
+  | { readonly sorte: 'correction'; readonly correction: CorrectionDeStructure; readonly estUneQuestion: false }
+  /** Un style local dont des champs sont en dur (C95) : sa carte vient du constat. */
+  | { readonly sorte: 'style'; readonly constat: Constat; readonly estUneQuestion: false };
 
-interface DefinitionDeCategorie {
+export interface DefinitionDeCategorie {
   readonly id: IdDeCategorie;
   readonly libelle: string;
   readonly signe: string;
@@ -44,9 +48,16 @@ const STRUCTURE: Readonly<Record<GroupeDeConstat, { readonly libelle: string; re
   scopes: { libelle: TEXTES.groupeScopes, signe: 'scope' },
 };
 
+/** Les deux catégories des styles locaux (C95), qui reprennent le signe d'un style de texte et celui d'une ombre : le mode Tokens et le panneau d'un fichier hors UCM les montrent de la même façon. */
+export const CATEGORIES_DE_STYLES: readonly (DefinitionDeCategorie & { readonly id: CategorieDeStyle })[] = [
+  { id: 'textes', libelle: TEXTES_STYLES.categorieTextes, signe: 'text-style', famille: 'rubrique-tokens' },
+  { id: 'ombres', libelle: TEXTES_STYLES.categorieOmbres, signe: 'usage-effet', famille: 'rubrique-tokens' },
+];
+
 const CATEGORIES: readonly DefinitionDeCategorie[] = [
   { id: 'noms', libelle: TEXTES_TOKENS.categorieNoms, signe: 'nom', famille: 'rubrique-tokens' },
   ...GROUPES.map((id) => ({ id, ...STRUCTURE[id], famille: 'rubrique-tokens' as const })),
+  ...CATEGORIES_DE_STYLES,
 ];
 
 export interface DonneesDesCategories {
@@ -69,6 +80,7 @@ export function lireLesCategories({ nomenclature, constats, corrections, noms, p
   for (const groupe of nomenclature?.groupes ?? []) ajouter('noms', { sorte: 'renommage', groupe, estUneQuestion: false });
 
   const questions = new Set(constats.filter((constat) => constat.question).map(({ id }) => id));
+  for (const constat of constats.filter(estUnConstatDeStyle)) ajouter(categorieDuStyle(constat), { sorte: 'style', constat, estUneQuestion: false });
   for (const constat of lireLesConstats(constats, noms)) {
     ajouter(constat.groupe, { sorte: 'constat', constat, estUneQuestion: questions.has(constat.id) });
   }
