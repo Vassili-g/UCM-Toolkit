@@ -103,6 +103,10 @@ export const TEXTES = {
   phraseHistorique: 'Annulez la dernière écriture de chaque sorte sur les variables.',
 
   libraryDeTokens: 'Library de tokens',
+  collectionsDesTokensDeComposant: 'Collections des tokens de composant',
+  collectionsDesTokensDeComposantAide: 'Architect cherche les tokens d’un composant dans les collections cochées. Sans case cochée, il cherche le nom du composant dans toutes les collections.',
+  collectionDeCeFichier: 'Ce fichier',
+  sansCollectionDeVariables: 'Ce fichier et sa library n’ont aucune collection de variables.',
   modeComposantLit: 'Le mode Composant lit',
   libraryChoisieParceQue: (nombre: number): string => `Choisie parce que ses variables sont liées à ${nombre} layers de ce fichier.`,
   accessibilite: 'Accessibilité',

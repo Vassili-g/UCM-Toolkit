@@ -22,7 +22,7 @@ export {
 } from './accessibilite.js';
 export { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 export { adapterLesExpositionsIcones, controlerLaTypographie, controlerLaTypographieParEtapes } from './typographie.js';
-export { axeDePropriete, estUnInterrupteur, nomDAxeEnAnglais, axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, rolesDesProprietes, tokensDuComposant, tokensDuComposantParEtapes, segmentDAxe, controlerNommage, controlerNommageParEtapes, estDuComposant, estUnTokenDuComposantLibre, estUnTokenDuComposantHote, estUnePieceInterne } from './nommage.js';
+export { axeDePropriete, estUnInterrupteur, nomDAxeEnAnglais, axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, rolesDesProprietes, tokensDuComposant, tokensDuComposantParEtapes, segmentDAxe, controlerNommage, controlerNommageParEtapes, estDuComposant, estUnTokenDuComposantLibre, variablesDuComposantLibre, choixDeCollectionsApplicable, estUnTokenDuComposantHote, estUnePieceInterne } from './nommage.js';
 export type { AxeDuComposant, TokenDuComposant } from './nommage.js';
 export { controlerLeNommageDesCalques, validerUnNomDeCalque } from './nommageDesCalques.js';
 export type { OptionsDuNommageDesCalques, RefusDeNom, VerdictDeNom } from './nommageDesCalques.js';

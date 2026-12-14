@@ -111,6 +111,11 @@ export interface CatalogueDeReference {
    * son nom et les valeurs de ses variants, jamais par la grammaire UCM (P46). Absent : structure UCM.
    */
   architecture?: 'libre';
+  /**
+   * Les noms des collections que le designer a cochées en structure libre (P46, 3.3). Posé seulement avec `architecture: 'libre'`, et
+   * seulement quand un choix est rangé ; absent, vide ou sans nom qui désigne une collection du catalogue (`choixDeCollectionsApplicable`), la détection par le nom du jeu reste seule. `variablesDuComposantLibre` lit la règle.
+   */
+  collectionsDuComposant?: readonly string[];
   collections: CollectionDuCatalogue[];
   variables: VariableDuCatalogue[];
   /** Absent : l'inventaire des libraries n'a pas été lu (permission, refus), et aucun contrôle ne conclut qu'une library n'est plus activée. */

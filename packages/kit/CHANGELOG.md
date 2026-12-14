@@ -5,6 +5,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.21.2
+
+### ajout
+
+- La porte `controles` exporte `variablesDuComposantLibre` et `choixDeCollectionsApplicable`, et `CatalogueDeReference` reçoit le champ facultatif `collectionsDuComposant`, les noms des collections que le designer coche en structure libre. Sans ce champ, ou quand aucun nom coché ne désigne une collection lue, rien ne change. Avec lui, une collection non cochée n'a aucun token de composant, et une collection cochée dont aucun nom ne porte celui du composant en donne tous ses tokens. Geste dans un module : aucun.
+
+Décidé par le mainteneur (P46 3.3).
+
 ## 0.21.0
 
 ### rupture

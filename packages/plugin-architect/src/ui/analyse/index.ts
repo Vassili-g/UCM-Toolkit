@@ -73,8 +73,10 @@ interface Rendu {
   readonly contexte: ContexteDeCartes;
 }
 
-function bouton(libelle: string, onClick: () => void): HTMLElement {
-  return createButton({ label: libelle, variant: 'secondary', compact: true, onClick });
+function bouton(libelle: string, onClick: () => void, action?: string): HTMLElement {
+  const element = createButton({ label: libelle, variant: 'secondary', compact: true, onClick });
+  if (action !== undefined) element.setAttribute('data-action', action);
+  return element;
 }
 
 /** Les cartes de corrections d'un élément : celles d'une préparation d'abord. */
@@ -230,6 +232,10 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
 
   function ouvrirLaConfiguration(): void {
     app.ouvrirLaConfiguration();
+  }
+
+  function changerLesCollections(): void {
+    app.ouvrirLesCollectionsDesTokens();
   }
 
   /** Les couleurs et les tailles que le variant lu lie à un token : de quoi lister, sur la carte d'un modèle, ce que le modèle lie. */
@@ -467,9 +473,9 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     return [creerAlerte(type, { texte })];
   };
 
-  /** En structure libre, la ligne qui dit dans quelles collections Architect a lu les tokens du composant. */
+  /** En structure libre, la ligne qui dit dans quelles collections Architect a lu les tokens du composant, et « Changer », qui ouvre leur choix dans la Configuration. */
   const ligneDesCollections = (analyse: AnalyseRecue, lecture: LectureDeComposant): HTMLElement[] => (enStructureLibre(analyse) && analyse.collectionsDesTokens !== undefined && analyse.collectionsDesTokens.length > 0
-    ? [creerAlerte('info', { texte: T.collectionsDesTokens(lecture.sujet.nom, analyse.collectionsDesTokens) })] : []);
+    ? [creerAlerte('info', { texte: T.collectionsDesTokens(lecture.sujet.nom, analyse.collectionsDesTokens), actions: [bouton(T.changerLesCollections, changerLesCollections, 'changer-les-collections')] })] : []);
 
   function enfants(): HTMLElement[] {
     const { lecture } = etat.composant;
@@ -514,7 +520,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     }
 
     if (enStructureLibre(analyse) && analyse.sansTokens) {
-      return [resume(lecture, P.analyseA(heure(analyse.recueA), analyse.dureeMs), analyse.variants.length), creerAlerte('info', { texte: T.sansTokenLibreTitre(lecture.sujet.nom) })];
+      return [resume(lecture, P.analyseA(heure(analyse.recueA), analyse.dureeMs), analyse.variants.length), creerAlerte('info', { texte: T.sansTokenLibreTitre(lecture.sujet.nom), actions: [bouton(T.changerLesCollections, changerLesCollections, 'changer-les-collections')] })];
     }
 
     const alertes: HTMLElement[] = [];

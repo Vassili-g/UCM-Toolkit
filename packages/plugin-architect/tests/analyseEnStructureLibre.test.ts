@@ -15,7 +15,7 @@ import { fichierDeTest } from './outils/sceauDeTest';
 
 const DECLARATIONS: ReadonlyArray<[string, string]> = [['sans déclaration', ''], ['déclarée libre', texteDeLArchitectureDuFichier(false)]];
 
-async function analyser(declaration: string, avecTokensDuComposant = false) {
+async function analyser(declaration: string, avecTokensDuComposant = false, collectionsDuComposant?: readonly string[]) {
   const fichier = fichierDeTest({ declaration });
   const messages: any[] = [];
   const document = baliseAction();
@@ -24,7 +24,7 @@ async function analyser(declaration: string, avecTokensDuComposant = false) {
       if (variable.id === 'labo-depart' || variable.id === 'labo-arrivee' || variable.id === 'l|radius/sm') variable.name = `BaliseAction/${variable.name}`;
     }
   }
-  const resultat = await analyserDocument(document, { declaration, sceau: fichier.rangement, messages });
+  const resultat = await analyserDocument(document, { declaration, sceau: fichier.rangement, messages, ...(collectionsDuComposant ? { collectionsDuComposant } : {}) });
   return { messages, resultat, fichier };
 }
 
@@ -62,4 +62,20 @@ test('en structure libre, le message dit les collections qui portent les tokens 
   assert.deepEqual(libre.collectionsDesTokens, ['layout', 'components'], 'ordre du catalogue, sans doublon');
   const ucm = (await analyser(texteDeLArchitectureDuFichier(true), true)).messages.find(({ type }) => type === 'analyse');
   assert.equal('collectionsDesTokens' in ucm, false);
+});
+
+test('en structure libre, l’analyse lit les tokens dans les seules collections cochées ; en structure UCM, le choix rangé ne change rien', async () => {
+  const libre = texteDeLArchitectureDuFichier(false);
+  const choisie = (await analyser(libre, true, ['layout'])).messages.find(({ type }) => type === 'analyse');
+  assert.deepEqual(choisie.collectionsDesTokens, ['layout'], 'la collection non cochée n’est plus lue');
+  const perime = (await analyser(libre, true, ['inexistante'])).messages.find(({ type }) => type === 'analyse');
+  assert.equal(perime.sansTokens, false, 'un choix dont aucun nom ne désigne une collection lue est ignoré');
+  assert.deepEqual(perime.collectionsDesTokens, ['layout', 'components'], 'la règle 1 vaut seule');
+  const catalogue = (await analyser(libre, true, ['layout'])).resultat.catalogue;
+  assert.deepEqual(catalogue.collectionsDuComposant, ['layout']);
+  const ucm = await analyser(texteDeLArchitectureDuFichier(true), true, ['layout']);
+  assert.equal('collectionsDesTokens' in ucm.messages.find(({ type }) => type === 'analyse'), false);
+  assert.equal(ucm.resultat.catalogue.collectionsDuComposant, undefined);
+  const sansChoix = (await analyser(libre, true)).resultat.catalogue;
+  assert.equal(sansChoix.collectionsDuComposant, undefined, 'sans choix rangé, le catalogue ne porte rien');
 });

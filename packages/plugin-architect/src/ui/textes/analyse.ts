@@ -23,6 +23,7 @@ export const TEXTES_ANALYSE = {
   panneauDesConstats: {
     aucunComposant: 'Sélectionnez un composant dans Figma.',
     collectionsDesTokens: (composant: string, collections: readonly string[]): string => `Tokens de ${composant} lus dans ${collections.join(', ')}.`,
+    changerLesCollections: 'Changer',
     sansTokenLibreTitre: (composant: string): string => `Aucun token de ${composant} trouvé`,
     libraryTitre: 'Choisissez la library de tokens.',
     libraryTexte: (libraries: number): string => `${MOTS[libraries] ?? libraries} libraries activées portent des variables. Aucune n’est encore liée à ce composant.`,

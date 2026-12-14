@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { clesDesTokensDeCouleurAttendus, clesDesTokensDeTailleAttendus, proposerLesCorrections } from '../src/controles/corrections.js';
 import { candidatsDeModele, proposerLaPropagation } from '../src/controles/propagation.js';
-import { convientALaVariante, nomLibrePourLaVariante, tokensDuComposant, tokensDuComposantParEtapes } from '../src/controles/nommage.js';
+import { convientALaVariante, nomLibrePourLaVariante, tokensDuComposant, tokensDuComposantParEtapes, variablesDuComposantLibre, choixDeCollectionsApplicable } from '../src/controles/nommage.js';
 import { couleurLibre, FORMES_LIBRES, structureLibre } from './aides/structuresLibres.js';
 import { estUnTokenDuComposantLibre } from '../src/controles/index.js';
 
@@ -183,4 +183,72 @@ test('La recherche libre cède après 256 variables hors du composant', () => {
   let pauses = 0; let etape = calcul.next();
   while (!etape.done) { pauses++; etape = calcul.next(); }
   assert.equal(pauses, 2); assert.deepEqual(etape.value, []);
+});
+
+/** Un fichier libre à trois collections : `Couleurs` porte des noms de Carte, `Btn` des noms sans le nom du jeu, `Autre` un nom de Carte hors choix. */
+function jeuAvecDesCollections() {
+  const jeu = structureLibre('A');
+  const dans = (cle: string, nom: string, collection: string) => jeu.catalogue.variables.push({ cle, nom, collection, type: 'COLOR', etat: 'presente', valeurs: {} });
+  jeu.couleur('carte-fond');
+  dans('carte-seule', 'neutre/repos/fond', 'Couleurs');
+  jeu.catalogue.collections.push({ cle: 'Btn', nom: 'Btn', role: null, etat: 'lue', modes: [{ id: 'clair', nom: 'Clair' }] });
+  dans('btn-fond', 'accent/survol/fond', 'Btn');
+  dans('btn-bord', 'accent/survol/bord', 'Btn');
+  dans('autre-carte', 'composants/carte/accent/survol/fond', 'Autre');
+  const cles = (choix?: readonly string[]) => {
+    const catalogue = choix === undefined ? jeu.catalogue : { ...jeu.catalogue, collectionsDuComposant: choix };
+    return tokensDuComposant(jeu.releve, catalogue).map(({ variable }) => variable.cle);
+  };
+  return { cles };
+}
+
+test('Sans choix rangé, la règle 1 reste seule : un choix absent ou vide ne change rien', () => {
+  const { cles } = jeuAvecDesCollections();
+  assert.deepEqual(cles(), ['carte-fond', 'autre-carte']);
+  assert.deepEqual(cles([]), ['carte-fond', 'autre-carte']);
+});
+
+test('Une collection non cochée est écartée, même quand un nom y porte celui du jeu', () => {
+  const { cles } = jeuAvecDesCollections();
+  assert.deepEqual(cles(['Couleurs']), ['carte-fond']);
+});
+
+test('Une collection cochée garde seulement les variables qui passent la règle 1 quand il y en a', () => {
+  const { cles } = jeuAvecDesCollections();
+  assert.deepEqual(cles(['Couleurs', 'Autre']), ['carte-fond', 'autre-carte']);
+});
+
+test('Une collection cochée dont aucune variable ne passe la règle 1 tient lieu de collection du composant', () => {
+  const { cles } = jeuAvecDesCollections();
+  assert.deepEqual(cles(['Btn']), ['btn-fond', 'btn-bord']);
+  assert.deepEqual(cles(['Couleurs', 'Btn']), ['carte-fond', 'btn-fond', 'btn-bord']);
+});
+
+test('Le choix de collections fait trouver un token que la détection manquait, et la mémoire ne rend pas l’ancien résultat', () => {
+  const jeu = structureLibre('A');
+  jeu.catalogue.collections.push({ cle: 'Btn', nom: 'Btn', role: null, etat: 'lue', modes: [{ id: 'clair', nom: 'Clair' }] });
+  jeu.catalogue.variables.push({ cle: 'btn-fond', nom: 'accent/survol/fond', collection: 'Btn', type: 'COLOR', etat: 'presente', valeurs: {} });
+  assert.deepEqual(tokensDuComposant(jeu.releve, jeu.catalogue), []);
+  const choisi = { ...jeu.catalogue, collectionsDuComposant: ['Btn'] };
+  assert.deepEqual(tokensDuComposant(jeu.releve, choisi).map(({ variable }) => variable.cle), ['btn-fond']);
+  assert.deepEqual(tokensDuComposant(jeu.releve, choisi, { types: ['COLOR'] }).map(({ variable }) => variable.cle), ['btn-fond']);
+  assert.deepEqual(tokensDuComposant(jeu.releve, choisi, { types: ['FLOAT'] }), []);
+});
+
+test('variablesDuComposantLibre applique la même règle à une collection de library', () => {
+  const noms = [{ nom: 'accent/fond' }, { nom: 'carte/bord' }];
+  assert.deepEqual(variablesDuComposantLibre('Tokens', noms, 'Carte'), [{ nom: 'carte/bord' }]);
+  assert.deepEqual(variablesDuComposantLibre('Tokens', noms, 'Carte', ['Tokens']), [{ nom: 'carte/bord' }]);
+  assert.deepEqual(variablesDuComposantLibre('Tokens', noms, 'Carte', ['Autre']), []);
+  assert.deepEqual(variablesDuComposantLibre('Btn', noms.slice(0, 1), 'Carte', ['Btn']), [{ nom: 'accent/fond' }]);
+});
+
+test('Un choix dont aucun nom ne désigne une collection lue (collection renommée) est ignoré : la règle 1 vaut seule', () => {
+  const { cles } = jeuAvecDesCollections();
+  assert.deepEqual(cles(['Btn-ancien-nom']), cles(), 'le choix périmé ne retire aucun token');
+  assert.deepEqual(cles(['Btn-ancien-nom', 'Btn']), ['btn-fond', 'btn-bord'], 'un seul nom lu suffit à garder le choix');
+  assert.equal(choixDeCollectionsApplicable(['Ancien'], ['Btn', 'Couleurs']), undefined);
+  assert.deepEqual(choixDeCollectionsApplicable(['Ancien', 'Btn'], ['Btn']), ['Ancien', 'Btn']);
+  assert.equal(choixDeCollectionsApplicable([], ['Btn']), undefined);
+  assert.equal(choixDeCollectionsApplicable(undefined, ['Btn']), undefined);
 });

@@ -38,10 +38,11 @@ function monterLePanneauLibre(surcharge: Partial<AnalyseRecue> = {}, architectur
     progression: null, perimee: false, cause: null, ecriture: null, lot: null, appliquees: [], liaisons: null, liaisonsDemandees: false, recueA: 0, architecture: 'libre', ...surcharge,
   } as unknown as AnalyseRecue;
   const etat = { composant: { lecture: alertCorrections, index: indexer(alertCorrections.releve) }, analyse, architecture, reference: null, panneau: { ouvert: true, largeurDeLaVue: 400, element: 'tout' } } as unknown as Etat;
-  const app = { etat, selectionner() {}, appliquer() {}, ignorerLaProposition() {}, repondre() {}, ignorer() {}, nePlusIgnorer() {}, ouvrirLaConfiguration() {}, rendre() {}, annulerLaReponse() {}, servirDeModele() {} };
+  const ouvertures = { configuration: 0, collections: 0 };
+  const app = { etat, selectionner() {}, appliquer() {}, ignorerLaProposition() {}, repondre() {}, ignorer() {}, nePlusIgnorer() {}, ouvrirLaConfiguration() { ouvertures.configuration += 1; }, ouvrirLesCollectionsDesTokens() { ouvertures.collections += 1; }, rendre() {}, annulerLaReponse() {}, servirDeModele() {} };
   const panneau = monterLePanneau(app as never, { poserLaSelectionDuPlugin() {}, poserLesCorrections() {} } as never);
   panneau.mettreAJour();
-  return { etat, racine: comme(panneau.element) };
+  return { etat, racine: comme(panneau.element), ouvertures };
 }
 
 const actions = (racine: ElementDeTest): string[] => racine.querySelectorAll('.carte-constat-actions button').map((bouton) => bouton.textContent);
@@ -90,6 +91,17 @@ test('la ligne des collections nomme le composant et suit l’ordre du message',
   assert.ok(!monterLePanneauLibre({}).racine.textContent.includes('Tokens de Alert lus'), 'sans collections, aucune ligne');
 });
 
+test('la ligne des collections porte « Changer » dans la même alerte, et son clic ouvre le choix des collections dans la Configuration', () => {
+  const { racine, ouvertures } = monterLePanneauLibre({ collectionsDesTokens: ['Couleurs'] });
+  const alertes = racine.querySelectorAll('.alerte').filter((alerte) => alerte.textContent.includes('Tokens de Alert lus dans Couleurs.'));
+  assert.equal(alertes.length, 1);
+  const liens = alertes[0].querySelectorAll('button');
+  assert.deepEqual(liens.map((lien) => lien.textContent), ['Changer']);
+  liens[0].clic();
+  assert.deepEqual(ouvertures, { configuration: 0, collections: 1 });
+  assert.equal(monterLePanneauLibre({}).racine.querySelectorAll('button').some((lien) => lien.textContent === 'Changer'), false, 'sans ligne, pas de lien');
+});
+
 test('sans token, le message d’absence remplace tous les constats et la Préparation', () => {
   const { racine } = monterLePanneauLibre({ sansTokens: true });
   const texte = racine.textContent;
@@ -97,6 +109,18 @@ test('sans token, le message d’absence remplace tous les constats et la Prépa
   assert.equal(racine.querySelectorAll('.carte-constat').length, 0);
   assert.ok(!texte.includes(TEXTES_PREPARATION.preparationAlerteTexte('Alert')), 'la carte « sans token » de la Préparation n’y est plus');
   assert.equal(actions(racine).length, 0, 'aucun bouton');
+});
+
+test('sans token, l’alerte porte « Changer », qui ouvre le choix des collections', () => {
+  const { racine, ouvertures } = monterLePanneauLibre({ sansTokens: true });
+  const alertes = racine.querySelectorAll('.alerte').filter((alerte) => alerte.textContent.includes('Aucun token de Alert trouvé'));
+  assert.equal(alertes.length, 1);
+  const liens = alertes[0].querySelectorAll('button');
+  assert.deepEqual(liens.map((lien) => [lien.textContent, lien.getAttribute('data-action')]), [['Changer', 'changer-les-collections']]);
+  liens[0].clic();
+  assert.deepEqual(ouvertures, { configuration: 0, collections: 1 });
+  const { ETATS } = require('../galerie/etats/analyse.cjs') as { ETATS: Array<{ id: string; regarder: string }> };
+  assert.ok(ETATS.find(({ id }) => id === 't-libre-sans-token')!.regarder.includes('Changer'));
 });
 
 test('sans token en structure UCM, la carte de Préparation reste', () => {
@@ -137,6 +161,7 @@ test('les états de la galerie rendent la ligne des collections, trois correctio
   const avec = message('t-libre');
   const { racine } = monterLePanneauLibre({ constats: avec.constats, tous: avec.constats, collectionsDesTokens: avec.collectionsDesTokens });
   assert.ok(racine.textContent.includes('lus dans Couleurs, Mesures.'));
+  assert.ok(racine.querySelectorAll('button').some((lien) => lien.textContent === 'Changer' && lien.getAttribute('data-action') === 'changer-les-collections'), 't-libre montre le lien Changer');
   assert.equal(avec.constats!.filter(({ correction }) => correction !== undefined).length, 3);
   assert.equal(racine.querySelectorAll('.carte-constat').length, 3);
   assert.equal(actions(racine).filter((libelle) => libelle.startsWith('Appliquer')).length, 2);

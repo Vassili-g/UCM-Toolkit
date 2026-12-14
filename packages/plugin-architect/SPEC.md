@@ -89,9 +89,25 @@ Le kit reconnaît ces tokens par un segment de leur nom ou par leur collection,
 choix rangé ni liaison ouvrent « library à choisir ». Sans candidate, l'analyse
 lit le catalogue du fichier. Le choix reprend les noms déjà lus par la demande.
 
+En structure libre, la Configuration liste les collections que l'analyse lit
+(celles de la library retenue, sinon celles du fichier), avec une case par collection (`collections` du
+message `configuration`, absent en structure UCM). Les noms cochés se rangent à
+la racine du document, comme la library (`CLES_D_ARCHITECT.collectionsDuComposant`),
+et le catalogue de l'analyse les porte dans `collectionsDuComposant`. Sans case
+cochée, avec une valeur illisible, ou quand aucun nom rangé ne désigne une
+collection lue (`choixDeCollectionsApplicable`), la reconnaissance ci-dessus
+s'applique seule. Avec une case cochée, le kit applique `variablesDuComposantLibre` : une
+variable d'une collection non cochée n'est jamais un token du composant ; une
+collection cochée garde ses variables qui passent la reconnaissance, et toutes
+ses variables quand aucune ne la passe. Les libraries candidates sont celles qui
+portent une collection cochée qui donne au moins un token. Un changement du choix
+périme l'analyse.
+
 Le mode Composant montre Analyser et le panneau des constats. Sous le résumé,
 une ligne nomme les collections envoyées dans `collectionsDesTokens`, dans leur
-ordre (« Tokens de Button lus dans Couleurs, Mesures. »). Sans token du
+ordre (« Tokens de Button lus dans Couleurs, Mesures. »), suivie du lien
+« Changer », qui ouvre la section « Collections des tokens de composant » de la
+Configuration, onglet Réglages. Sans token du
 composant, le message « Aucun token de Button trouvé » remplace les constats.
 La ligne du sceau, Ignorer et Ne plus proposer sont masqués. La structure UCM
 garde ces gestes et ne montre pas la ligne des collections.
