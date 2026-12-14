@@ -221,6 +221,30 @@ test('sérialisation : la lecture rehydratée après JSON rend les mêmes résul
   }
 });
 
+test('les composés de format 4 rendent les mêmes octets dans le Worker et le sandbox', () => {
+  const styles = stylesLocaux();
+  Object.assign(styles.textStyles[0], { fontName: { family: 'Orbe', style: 'Bold ' }, boundVariables: {},
+    lineHeight: { unit: 'PIXELS', value: 24 } });
+  styles.effectStyles[0].effects = [styles.effectStyles[0].effects[0]];
+  Object.assign(styles.effectStyles[0].effects[0], { boundVariables: {} });
+  Object.assign(styles.paintStyles[0].paints[0], { opacity: 1 });
+  Object.assign((styles.paintStyles[0].paints[0] as GradientPaint).gradientStops[0], { boundVariables: {} });
+  const cas = casDeFichier('composés inventés', { ...fichierDeVariables(), ...styles }, {}, 0, 20261215);
+  const choix = cas.choix[0];
+  const attendu = construireLeContenu(cas.lecture, choix, { etat: 'local' });
+  assert.ok(attendu.contenu);
+  const document = JSON.parse(attendu.contenu);
+  assert.equal(document.styles.typography.texte.corps.$value.fontWeight, 700);
+  assert.ok(document.styles.shadow.effet.carte);
+  assert.ok(document.styles.gradient.peinture.fond);
+  const worker = portee();
+  repondre(worker, { type: 'lecture', demande: 1, generation: 1, instantane: serialiserLInstantane(cas.lecture), depot: { etat: 'local' }, envoi: null }, 'lue');
+  const reponse = repondre(worker, { type: 'contenu', demande: 2, generation: 1, choix }, 'contenu');
+  assert.ok(reponse.type === 'contenu');
+  assert.equal(reponse.construit.contenu, attendu.contenu);
+  assert.deepEqual(reponse.construit, attendu);
+});
+
 test('sérialisation : chaque réponse du Worker passe par JSON sans perte', () => {
   const cas = petite();
   const { depot, envoi } = situations(cas)[4];

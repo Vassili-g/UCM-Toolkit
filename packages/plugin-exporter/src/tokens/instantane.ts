@@ -1,4 +1,4 @@
-/** Copie détachée des variables et des styles : le calcul du mode Tokens ne relit plus un objet de Figma. */
+/** Copie détachée des variables, des styles et de la structure : le calcul du mode Tokens ne relit plus un objet de Figma. */
 import type { LectureDesVariables } from './exportTokens';
 import { copierLesPeintures } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import type { PeintureLue } from 'ucm-plugin-socle/src/composant/analyse/faits';
@@ -80,6 +80,7 @@ export function instantaneDeLaLecture(lecture: LectureDesVariables): LectureDesV
     variables: lecture.variables.map((v) => copierChamps(v, CHAMPS_VARIABLE) as unknown as Variable),
     variablesDistantes: lecture.variablesDistantes.map((v) => copierChamps(v, CHAMPS_VARIABLE) as unknown as Variable),
     document: copieJson(lecture.document),
+    ...(lecture.structure === undefined ? {} : { structure: lecture.structure }),
     liaisonsDesTextStyles: {
       parFontFamily: new Set(lecture.liaisonsDesTextStyles.parFontFamily),
       parAutreChampDeChaine: new Set(lecture.liaisonsDesTextStyles.parAutreChampDeChaine),

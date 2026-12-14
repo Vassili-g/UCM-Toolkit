@@ -1,8 +1,9 @@
 
 /**
  * Commande « Export tokens » : exporte toutes les variables locales du
- * fichier Figma en un arbre DTCG (`tokens.json`), consommable par Style
- * Dictionary 5. Un alias cite la première variable exportée de sa chaîne.
+ * fichier Figma et ses styles locaux en un arbre DTCG (`tokens.json`), consommable par Style
+ * Dictionary 5. Les styles deviennent des typographies, ombres et dégradés.
+ * Un alias cite la première variable exportée de sa chaîne.
  * Une chaîne exclue sans cible exportée et une couleur composée donnent leur valeur finale.
  *
  * Le fichier suit la version `TOKENS_FORMAT_VERSION` du format de tokens :
@@ -10,6 +11,8 @@
  * de version à la racine. docs/format/FORMAT.md en décrit la forme.
  */
 import { TEXTES } from '../ui/textes';
+import { architectureDuDocument, type ArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { construireLesStyles, aliasDesStyles, aDesStylesAConstruire, type ChampDeStyleResolu } from './stylesComposes';
 import { copierLesStylesDeTexte, copierLesStylesDEffet, copierLesStylesDePeinture } from './instantane';
 import type { StyleDeTexteCopie, StyleDEffetCopie, StyleDePeintureCopie } from './instantane';
 import {
@@ -64,7 +67,7 @@ import { serializeJson } from 'ucm-plugin-socle/src/composant/contract/serialize
 import { noterLesParties, partiesDe, pointDe, pousserSansNode } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { Constat, PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
-import { contexteDeLaFeuille, contextesDuFichierComplet } from './garde';
+import { contexteDeLaFeuille, contexteDuFichier, contextesDuFichierComplet } from './garde';
 
 /** Ce que la commande renvoie à l'UI : le fichier à télécharger + un bilan. */
 export type TokensExport = {
@@ -94,6 +97,7 @@ export type StylesLocauxCopies = {
 };
 
 export type LectureDesVariables = StylesLocauxCopies & {
+  structure?: ArchitectureDuFichier;
   collections: VariableCollection[];
   variables: Variable[];
   liaisonsDesTextStyles: LiaisonsDeTextStyles;
@@ -115,7 +119,7 @@ export class TokensExportError extends Error {
 }
 
 /** Un token DTCG : sa valeur, son type, et d'éventuelles extensions. */
-type DtcgLeaf = Pick<TokenDeDocument, '$description'> & { $value: unknown; $type: string; $extensions?: Record<string, unknown> };
+export type DtcgLeaf = Pick<TokenDeDocument, '$description'> & { $value: unknown; $type: string; $extensions?: Record<string, unknown> };
 
 /** L'arbre DTCG : des groupes imbriqués dont les feuilles sont des tokens. */
 type DtcgTree = { [key: string]: DtcgTree | DtcgLeaf };
@@ -1485,6 +1489,10 @@ export async function lireLesVariables(mesurerLesStyles: (lire: () => Promise<St
   const variables = await figma.variables.getLocalVariablesAsync();
   const document = { name: figma.root.name, documentColorProfile: figma.root.documentColorProfile };
   const styles = await mesurerLesStyles(lireLesStyles);
+  let structure: ArchitectureDuFichier = 'absente';
+  try {
+    if (typeof figma.root.getSharedPluginData === 'function') structure = architectureDuDocument(figma.root);
+  } catch { structure = 'illisible'; }
 
   const variablesDistantes: Variable[] = [];
   const collectionsDistantes: VariableCollection[] = [];
@@ -1493,6 +1501,7 @@ export async function lireLesVariables(mesurerLesStyles: (lire: () => Promise<St
   const variablesConnues = new Set(variables.map((variable) => variable.id));
   const collectionsConnues = new Set(collections.map((collection) => collection.id));
   const cibles = new Set<string>();
+  for (const cible of aliasDesStyles(styles)) cibles.add(cible.id);
   const releverLesValeurs = (valeurs: Record<string, VariableValue>) => {
     for (const valeur of Object.values(valeurs)) {
       for (const alias of aliasCites(valeur)) cibles.add(alias.id);
@@ -1546,7 +1555,7 @@ export async function lireLesVariables(mesurerLesStyles: (lire: () => Promise<St
   }
 
   return {
-    collections, variables, document,
+    collections, variables, document, structure,
     liaisonsDesTextStyles: liaisonsDesTextStyles(styles.stylesDeTexte),
     ...styles,
     variablesDistantes, collectionsDistantes, variablesIllisibles, collectionsDistantesIllisibles,
@@ -2355,6 +2364,16 @@ function bibliothequesAPublier(
     (_origine, id, variable) => { if (variable && aPublier.has(variable.variableCollectionId)) atteintes.add(id); },
     (variable) => aPublier.has(variable.variableCollectionId),
   );
+  const ciblesDesStyles = aliasDesStyles(lecture).flatMap(({ id }) => {
+    const cible = variables.get(id);
+    if (cible && aPublier.has(cible.variableCollectionId)) atteintes.add(id);
+    return cible ? [cible] : [];
+  });
+  if (ciblesDesStyles.length) parcourirLesChaines(
+    ciblesDesStyles, { racines: connues, connues, variables, axes: axesDesCollections([...connues.values()]).axes },
+    (_origine, id, variable) => { if (variable && aPublier.has(variable.variableCollectionId)) atteintes.add(id); },
+    (variable) => aPublier.has(variable.variableCollectionId),
+  );
   const publiees = lecture.variablesDistantes.filter(({ id }) => atteintes.has(id));
   const nombreParCollection = new Map<string, number>();
   for (const variable of publiees) nombreParCollection.set(variable.variableCollectionId, (nombreParCollection.get(variable.variableCollectionId) ?? 0) + 1);
@@ -2605,18 +2624,91 @@ function constaterLesScopesDOpacite(opacites: ReadonlySet<string>, ctx: ExportCo
   }
 }
 
+/** D2 reste la seule résolution des liaisons de styles, y compris quand une collection n'est pas publiée. */
+function resoudreLeChampDeStyle(alias: VariableAlias, ctx: ExportContext, types: ReadonlyMap<string, string>, reference: ReferenceDesStyles, filtre: ReferenceDesStyles, convertir: (valeur: unknown) => unknown = (v) => v): ChampDeStyleResolu {
+  const cible = ctx.variableById.get(alias.id);
+  const collection = cible && ctx.collectionById.get(cible.variableCollectionId);
+  const defaut = collection?.modes.find(({ modeId }) => modeId === collection.defaultModeId)?.name ?? '';
+  const noms = new Set([normalizeName(defaut)]);
+  const vus = new Set<string>();
+  const visiter = (id: string) => {
+    if (vus.has(id)) return;
+    vus.add(id);
+    const variable = ctx.variableById.get(id);
+    const proprietaire = variable && ctx.collectionById.get(variable.variableCollectionId);
+    if (!variable || !proprietaire) return;
+    for (const mode of proprietaire.modes) {
+      noms.add(normalizeName(mode.name));
+      for (const suivant of aliasCites(variable.valuesByMode[mode.modeId])) visiter(suivant.id);
+    }
+  };
+  visiter(alias.id);
+  const depart: MaillonDAlias = { couleur: { alias }, opacite: null };
+  const valeurs = [...noms].map((nom) => {
+    const citation = suivre(depart, nom, ctx, 'citation');
+    const finale = suivre(depart, nom, ctx, 'fin');
+    const valeur = cible?.resolvedType === 'COLOR'
+      ? couleurFinale(depart, nom, ctx).couleur
+      : finale.fin.genre === 'valeur' ? finale.fin.brute : undefined;
+    const id = citation.fin.genre === 'citation' && citation.opacites.length === 0 ? citation.fin.id : undefined;
+    return { valeur: convertir(valeur), id, reference: id ? `{${ctx.pathById.get(id)}}` : undefined };
+  });
+  const premiere = valeurs[0];
+  let constante = valeurs.every(({ valeur }) => canonique(valeur) === canonique(premiere.valeur));
+  let conservable = valeurs.every(({ valeur, reference }) => premiere.reference
+    ? reference === premiere.reference
+    : reference === undefined && canonique(valeur) === canonique(premiere.valeur));
+  const chemin = ctx.cheminsConnus?.get(alias.id);
+  if (chemin) {
+    const brut = (valeur: unknown): unknown => {
+      if (valeur && typeof valeur === 'object' && 'unit' in valeur && 'value' in valeur) return valeur.value;
+      if (valeur && typeof valeur === 'object' && 'components' in valeur && 'alpha' in valeur) {
+        const couleur = valeur as CouleurDeToken;
+        return { r: couleur.components[0], g: couleur.components[1], b: couleur.components[2], a: couleur.alpha };
+      }
+      return valeur;
+    };
+    const cles = Object.fromEntries(Object.keys(axesDeDocument(reference.document)).flatMap((cle) => [[cle, ''], [axeDesExtensions(cle), '']]));
+    const utiles = contexteDeLaFeuille(reference.document, chemin, cles);
+    const axes = Object.fromEntries(Object.entries(axesDeDocument(reference.document)).filter(([cle]) => Object.prototype.hasOwnProperty.call(utiles, cle)));
+    const contextes = contextesDuFichierComplet({ $extensions: { [EXTENSION_AXES_TOKENS]: axes } });
+    for (const contexte of contextes) {
+      const finale = convertir(brut(reference.lire(chemin, contexte).valeur));
+      if (canonique(finale) !== canonique(premiere.valeur)) constante = false;
+      const publiee = premiere.reference
+        ? convertir(brut(filtre.lire(cheminDeReference(premiere.reference)!, contexteDuFichier(filtre.document, contexte)).valeur))
+        : premiere.valeur;
+      if (finale === null || finale === undefined || canonique(finale) !== canonique(publiee)) conservable = false;
+    }
+  }
+  return { valeur: premiere.valeur, reference: premiere.reference, type: premiere.id ? types.get(ctx.pathById.get(premiere.id)!) : undefined, constante, conservable };
+}
+
+type ReferenceDesStyles = { document: Record<string, any>; lire: ReturnType<typeof lecteurDeModesPerdus> };
+const referencesDesStyles = new WeakMap<LectureDesVariables, ReferenceDesStyles>();
+/** La référence sans composés évite de relancer leur construction pendant la résolution d'un champ. */
+function referenceDesStyles(lecture: LectureDesVariables): ReferenceDesStyles {
+  const connue = referencesDesStyles.get(lecture);
+  if (connue) return connue;
+  const document = JSON.parse(construireSansLesPertes(lecture, undefined, false, true, false).content);
+  const reference = { document, lire: lecteurDeModesPerdus(document, indexerTokensDtcg(document) as Map<string, FeuilleDeLecture>) };
+  referencesDesStyles.set(lecture, reference);
+  return reference;
+}
+
 /**
  * `toutesLesLibraries` : le fichier de référence des pertes, où chaque library lue est cochée. Sans lui, seules les libraries
  * que le choix coche publient leurs variables.
  */
-export function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuChoix, verifierLesPertes = false, toutesLesLibraries = false): TokensExport {
+export function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuChoix, verifierLesPertes = false, toutesLesLibraries = false, avecStyles = true): TokensExport {
   const { document } = lecture;
 
-  if (lecture.variables.length === 0) {
+  const avecDesStyles = aDesStylesAConstruire(lecture);
+  if (lecture.variables.length === 0 && !avecDesStyles) {
     throw new TokensExportError('Ce fichier ne contient aucune variable locale. Ouvrez le fichier qui contient vos variables, puis relancez l’analyse.');
   }
   const perimetre = perimetreDeLExport(lecture, choix);
-  if (perimetre.variables.length === 0) {
+  if (perimetre.variables.length === 0 && !avecDesStyles) {
     throw new TokensExportError('Le choix exclut toutes les variables du fichier. Cochez au moins une collection ou un dossier dans le plugin.');
   }
 
@@ -2678,11 +2770,15 @@ export function construireSansLesPertes(lecture: LectureDesVariables, choix?: Et
   for (const [id, chemin] of pathById) cheminsConnus.set(id, chemin);
   const graphe = { collectionById: collectionConnueById, variableById, pathById: cheminsConnus };
   const graisses = graissesNumeriques(graphe);
-  if (lecture.stylesDeTexteIllisibles) {
+  for (const [illisibles, sorte] of [
+    [lecture.stylesDeTexteIllisibles, 'texte'],
+    [lecture.stylesDEffetIllisibles, 'effet'],
+    [lecture.stylesDePeintureIllisibles, 'peinture'],
+  ] as const) if (illisibles) {
     pousserSansNode(warnings, `Fichier « ${document.name} »`, {
       famille: 'fichier',
-      manque: 'ses styles de texte n’ont pas pu être lus.',
-      impact: 'Les variables de police risquent de ne pas être reconnues comme des familles typographiques.',
+      manque: `ses styles de ${sorte} n’ont pas pu être lus.`,
+      impact: sorte === 'texte' ? 'Les variables de police risquent de ne pas être reconnues comme des familles typographiques.' : 'Le développeur ne recevra pas ces styles.',
       action: 'Relancez l’analyse ; si l’erreur persiste, signalez-la au mainteneur du '
         + 'plugin.',
     });
@@ -2741,6 +2837,17 @@ export function construireSansLesPertes(lecture: LectureDesVariables, choix?: Et
   constatsDeTypesParMode(feuillesAModes, typeParChemin, variableByPath, axes, warnings);
   constatsDeNomsCss([...typeParChemin.keys()], variableByPath, warnings);
   constaterLesValeursAbsentes(tree, variableByPath, collectionById, warnings);
+  const documentDesVariables = { $extensions: { [EXTENSION_VERSION_TOKENS]: TOKENS_FORMAT_VERSION,
+    [EXTENSION_AXES_TOKENS]: declarationDesAxes(collections, axes, feuillesAModes) }, ...tree };
+  let referenceFiltree: ReferenceDesStyles | undefined;
+  if (avecStyles) construireLesStyles(lecture, {
+    resoudre: (alias, convertir) => {
+      referenceFiltree ??= { document: documentDesVariables, lire: lecteurDeModesPerdus(documentDesVariables, indexerTokensDtcg(documentDesVariables) as Map<string, FeuilleDeLecture>) };
+      return resoudreLeChampDeStyle(alias, ctx, typeParChemin, referenceDesStyles(lecture), referenceFiltree, convertir);
+    },
+    couleur: (valeur) => couleurDtcg(valeur, ctx.espace),
+    inserer: (chemin, feuille) => insert(tree, chemin, feuille, warnings),
+  }, warnings);
 
   // La marque s'écrit une fois, à la racine et avant les groupes. Une `Map` tient
   // cet ordre même devant une collection au nom entier, qu'un objet rangerait

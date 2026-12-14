@@ -1,8 +1,8 @@
 # UCM Contract Exporter, le plugin Figma
 
 Le plugin lit un composant Figma et en écrit un contrat JSON versionné, posé à
-côté du code de ce composant. Il exporte aussi les variables locales du fichier
-au format DTCG.
+côté du code de ce composant. Il exporte aussi les variables et les styles locaux
+du fichier au format DTCG.
 
 Ce document dit comment l'ouvrir et ce qu'il produit.
 [docs/guides/POUR-LES-DESIGNERS.md](../../docs/guides/POUR-LES-DESIGNERS.md) décrit le geste du
@@ -24,7 +24,7 @@ dépôt »](../../README.md#construire-le-plugin-depuis-ce-dépôt).
 | Commande | Ce qu'elle attend | Ce qu'elle écrit |
 |---|---|---|
 | Exporter le composant | Exactement un composant ou un set de variantes sélectionné | `<IdentifiantCode>.contract.json` : variantes, états, structure, tokens, icônes, règles d'usage |
-| Exporter les tokens | Rien, elle lit le fichier courant | `tokens.json` : les variables locales, avec leurs alias et leurs modes, dans la version 4 du format de tokens |
+| Exporter les tokens | Rien, elle lit le fichier courant | `tokens.json` : les variables locales, avec leurs alias et leurs modes, et les styles de texte, d'ombre et de dégradé, dans la version 4 du format de tokens |
 
 Une équipe qui ne publie que des contrats désactive la gestion des tokens dans
 les Réglages. La commande des tokens disparaît.

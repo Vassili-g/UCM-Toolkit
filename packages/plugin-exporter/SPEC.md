@@ -635,7 +635,7 @@ survoler la liste qui porte les gestes à faire.
 
 La forme de `tokens.json` est décrite par [Partie 2 : Export
 tokens](../../docs/format/FORMAT.md#partie-2--export-tokens). Ce document garde la
-lecture des variables Figma, leurs collisions et leurs alias.
+lecture des variables et des styles Figma, leurs collisions et leurs alias.
 
 L'export reconnaît une opacité par son scope `OPACITY` (ou `COLOR_OPACITY` rendu par l'API), sinon par le repli du segment `opacity` sans scope précis contraire. Une variable citée comme opacité par une couleur composée porte aussi cette unité. Ses maillons d'alias FLOAT gardent cette unité dans chaque mode et surcharge. Un scope précis contraire sur une variable publiée produit un point bloquant qui la nomme. La [forme publiée](../../docs/format/FORMAT.md#partie-2--export-tokens) fixe les fractions et la lecture des fichiers précédents.
 
@@ -645,7 +645,7 @@ dès l'ouverture. Chaque carte porte le signe de sa sorte, le compte de ses
 variables et celui de ses changements. Le compte des changements disparaît à
 zéro. Une collection écartée indique son exclusion et porte le compte rouge des
 variables retirées. Un dossier exclu réduit le compte exporté. Les cartes de
-styles et leur groupe attendent l'export des styles.
+styles attendent le choix des dossiers. Le moteur construit tous les styles locaux lus.
 
 Un point bloquant nommé se lit dans la collection concernée. La carte porte
 son compte bloquant et s'ouvre sur le constat. Les points sans collection,
@@ -688,6 +688,42 @@ autres sortes de styles.
 JSON conserve les styles jusqu'au Worker de l'écran. Les calculs ne relisent
 aucun style de Figma. La trace `[ucm:mesure-tokens]` mesure la lecture et la
 copie des styles dans `lireLesStyles`, à part de la copie de l'instantané.
+
+La lecture transporte aussi la structure du fichier, lue par
+`architectureDuDocument` du kit. Le Worker et le repli du sandbox appliquent
+la même construction, dans `tokens/stylesComposes.ts`, appelée par
+`construireLesTokens`. Un fichier qui porte seulement des styles peut produire
+`tokens.json`.
+
+Les textes deviennent des typographies. Les effets deviennent des tableaux
+d'ombres dans leur ordre Figma. Les peintures de dégradé deviennent des tableaux
+d'arrêts. Le chemin du style passe par `joinTokenPath`, sous la branche réservée
+de sa sorte. La description non vide devient `$description`. La
+[forme publiée](../../docs/format/FORMAT.md#partie-2--export-tokens) fixe les
+conversions et les réglages conservés dans `com.ucm.figmaStyle`.
+
+Un champ lié cite la première variable publiée de sa chaîne (D2). Une library
+cochée publie aussi les variables que seuls les styles atteignent. Une couleur
+liée peut citer une variable de couleur composée. La référence conserve alors
+les modes et l'opacité de cette variable. Une graisse cite son token seulement
+s'il est publié en `number`. Sinon, le style écrit le poids reconnu et conserve
+la référence texte dans `com.ucm.figmaStyle.fontStyle`.
+
+Une conversion d'interligne en pixels conserve la référence de hauteur dans
+l'extension et écrit le rapport. L'espacement en pourcentage conserve sa mesure
+Figma dans l'extension et écrit la dimension calculée. La construction compare
+les valeurs finales dans les modes et les extensions des variables atteintes.
+Une différence que la valeur publiée perd bloque le style.
+
+Une valeur en dur reçoit un constat « à vérifier » en structure libre. Elle
+bloque en structure UCM. Un interligne Auto, une graisse inconnue, un flou,
+un type d'effet ou de peinture inconnu et une collision de chemins bloquent
+aussi. Chaque constat nomme le style, le champ et la correction dans Figma.
+Un style de peinture sans dégradé reste hors de l'export. Plusieurs peintures
+ne peuvent pas former un seul token de dégradé.
+
+Une erreur de lecture des styles d'effet ou de peinture reçoit le même constat
+non bloquant que celle des styles de texte. Les autres sortes restent lues.
 
 **Le profil colorimétrique se lit sur le document, une fois par export.**
 `documentColorProfile` vaut `SRGB`, `DISPLAY_P3` ou `LEGACY`. Les deux premiers
