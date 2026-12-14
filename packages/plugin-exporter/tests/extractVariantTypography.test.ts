@@ -144,6 +144,7 @@ test('un texte sans style et une liaison incomplète avertissent sans valeur bru
       type: 'TEXT',
       name: 'Body/Small',
       boundVariables: { fontSize: alias('size') },
+      letterSpacing: { unit: 'PERCENT', value: 2 },
     } as unknown as BaseStyle),
   );
 
@@ -209,15 +210,9 @@ function variantAUnTexte(id: string, calque: string, extra: object = {}) {
   ], { layoutMode: 'HORIZONTAL' }) as ComponentNode;
 }
 
-test('un style de texte sans variable est publié avec ses literals et sans tokens', async () => {
-  const component = variantAUnTexte('default', 'Label', {
-    textCase: 'UPPER',
-    textAlignHorizontal: 'CENTER',
-    textTruncation: 'ENDING',
-    maxLines: 2,
-  });
+/** Extrait un variant à un texte dont le style Figma n'a aucune variable liée. */
+async function extraireSansVariable(component: ComponentNode, styleFigma: object) {
   const warnings: string[] = [];
-
   const result = await extractVariantTypography(
     { axes: ['state'], variants: [{ values: { state: 'default' }, component }] },
     nodesDeLayout(component),
@@ -226,10 +221,21 @@ test('un style de texte sans variable est publié avec ses literals et sans toke
     new Map(),
     new Set(),
     undefined,
-    async () => ({
-      type: 'TEXT', name: 'Overline', boundVariables: {}, textCase: 'UPPER',
-    } as unknown as BaseStyle),
+    async () => styleFigma as unknown as BaseStyle,
   );
+  return { result, warnings };
+}
+
+test('un style de texte sans variable est publié avec ses literals et sans tokens', async () => {
+  const component = variantAUnTexte('default', 'Label', {
+    textCase: 'UPPER',
+    textAlignHorizontal: 'CENTER',
+    textTruncation: 'ENDING',
+    maxLines: 2,
+  });
+  const { result, warnings } = await extraireSansVariable(component, {
+    type: 'TEXT', name: 'Overline', boundVariables: {}, textCase: 'UPPER', fontSize: 12,
+  });
 
   assert.deepEqual(result.textStyles.overline, {
     figmaName: 'Overline',
@@ -318,6 +324,30 @@ test('paragraphSpacing et paragraphIndent ne réclament une variable que si leur
   });
   assert.ok(warnings.some((warning) => warning.includes('paragraph spacing')));
   assert.ok(warnings.every((warning) => !warning.includes('paragraph indent')));
+});
+
+test('un champ à zéro ou sans valeur à lier (interligne Auto) n’avertit pas, un espacement des lettres à 2 % avertit', async () => {
+  const lire = async (extra: object) => {
+    const { warnings } = await extraireSansVariable(variantAUnTexte('default', 'Label'), {
+      type: 'TEXT', name: 'Body', boundVariables: {},
+      fontName: { family: 'Inter', style: 'Regular' }, fontSize: 16,
+      paragraphSpacing: 0, paragraphIndent: 0,
+      ...extra,
+    });
+    return warnings;
+  };
+
+  const neutres = await lire({ letterSpacing: { unit: 'PERCENT', value: 0 }, lineHeight: { unit: 'AUTO' } });
+  for (const label of ['letter spacing', 'line height', 'paragraph spacing', 'paragraph indent']) {
+    assert.ok(neutres.every((warning) => !warning.includes(label)), label);
+  }
+
+  const pixelsNuls = await lire({ letterSpacing: { unit: 'PIXELS', value: 0 }, lineHeight: { unit: 'AUTO' } });
+  assert.ok(pixelsNuls.every((warning) => !warning.includes('letter spacing')));
+
+  const enDur = await lire({ letterSpacing: { unit: 'PERCENT', value: 2 }, lineHeight: { unit: 'PIXELS', value: 24 } });
+  assert.ok(enDur.some((warning) => warning.includes('letter spacing')));
+  assert.ok(enDur.some((warning) => warning.includes('line height')));
 });
 
 test('fontStyle italic est publié, sauf si tokens.fontWeight cite la variable reliée à fontStyle', async () => {

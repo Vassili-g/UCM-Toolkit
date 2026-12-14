@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { CHAMPS_DES_STYLES, champsEnDurDuStyle } from '../src/referentiel/architecture.js';
 import { controlerLesStyles, styleADesChampsEnDur, type CatalogueDeReference, type StyleDeTexteLu, type StyleDOmbreLu, type VariableDuCatalogue } from '../src/controles/index.js';
 
 type Valeurs = NonNullable<VariableDuCatalogue['valeurs']>;
@@ -105,4 +106,15 @@ test('un interligne Auto, un flou de calque et des paragraphes nuls ne sont pas 
 test('sans catalogue, chaque champ en dur reste sans candidat', () => {
   const [constat] = controlerLesStyles({ styles: [titre()], catalogue: null, architecture: 'libre' });
   assert.deepEqual(constat.champsDeStyle?.[0].candidats, []);
+});
+
+test('champsEnDurDuStyle : la valeur zéro ou l’interligne Auto d’un champ de texte n’est jamais en dur, sa valeur non nulle l’est', () => {
+  for (const { champ, regle } of CHAMPS_DES_STYLES.texte) {
+    if (regle === 'texte') continue;
+    const zero = regle === 'mesure' ? { unit: 'PERCENT', value: 0 } : 0;
+    const nonNul = regle === 'mesure' ? { unit: 'PERCENT', value: 2 } : 8;
+    assert.deepEqual(champsEnDurDuStyle('texte', { [champ]: zero }, []), [], `${champ} à zéro`);
+    assert.deepEqual(champsEnDurDuStyle('texte', { [champ]: nonNul }, []).map(definition => definition.champ), [champ], `${champ} non nul`);
+  }
+  assert.deepEqual(champsEnDurDuStyle('texte', { lineHeight: { unit: 'AUTO' } }, []), []);
 });

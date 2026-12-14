@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { candidatsDeLongueur, indexDeLongueurs, candidatDeLongueur, candidatDeLongueurParEtapes, classerLesCandidats, classerLesCandidatsParEtapes } from '../src/controles/candidatsDeLongueur.js';
-import type { CatalogueDeReference, VariableDuCatalogue } from '../src/controles/index.js';
+import { PROFONDEUR_D_ALIAS, type CatalogueDeReference, type VariableDuCatalogue } from '../src/controles/index.js';
 
 type Valeurs = NonNullable<VariableDuCatalogue['valeurs']>;
 const variable = (cle: string, nom: string, valeurs: Valeurs | undefined, over: Partial<VariableDuCatalogue> = {}): VariableDuCatalogue =>
@@ -95,14 +95,15 @@ test('une variable qui vise une primitive de la même valeur est un candidat exa
   assert.deepEqual(cles(cat, 'radius', 8), ['md']);
 });
 
-test('une chaîne d’alias est suivie, bornée à cinq renvois', () => {
+test('une chaîne d’alias est suivie jusqu’à `PROFONDEUR_D_ALIAS` renvois', () => {
   const chaine = (longueur: number) => catalogue([
     variable('c0', 'primitive/base', { v: { valeur: 8 } }, { collection: 'primitives' }),
     ...Array.from({ length: longueur }, (_, i) => variable(`c${i + 1}`, `primitive/n${i + 1}`, { v: { alias: `c${i}` } }, { collection: 'primitives' })),
     variable('visee', 'radius/md', { l: { alias: `c${longueur}` } }),
   ]);
   assert.deepEqual(cles(chaine(4), 'radius', 8), ['visee']);
-  assert.deepEqual(cles(chaine(8), 'radius', 8), []);
+  assert.deepEqual(cles(chaine(PROFONDEUR_D_ALIAS - 1), 'radius', 8), ['visee']);
+  assert.deepEqual(cles(chaine(PROFONDEUR_D_ALIAS), 'radius', 8), []);
 });
 
 test('des modes qui divergent écartent la variable', () => {

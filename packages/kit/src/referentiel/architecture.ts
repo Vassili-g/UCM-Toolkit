@@ -56,6 +56,7 @@ export const CHAMPS_DE_TYPOGRAPHIE: readonly string[] = CHAMPS_DES_STYLES.texte.
  * Les lecteurs adaptent leurs valeurs aux noms Figma. Auto n'a pas de valeur à lier.
  * D6 de P6 définit les valeurs neutres dans VALEURS_NEUTRES (`src/lecteurs/controle-du-code-listes.mjs`) pour le CSS canonisé.
  * Les styles appliquent cette décision aux nombres avant leur conversion en CSS.
+ * Le contrôle des styles (`controles/styles.ts`) et l'extraction typographique du socle (`extractVariantTypography.ts`) la lisent ici, sans seconde liste.
  */
 export function champsEnDurDuStyle<Sorte extends keyof typeof CHAMPS_DES_STYLES>(sorte: Sorte, valeurs: Readonly<Record<string, unknown>>, liees: readonly string[]): (typeof CHAMPS_DES_STYLES)[Sorte][number][] {
   const nombre = (valeur: unknown): valeur is number => typeof valeur === 'number' && Number.isFinite(valeur);

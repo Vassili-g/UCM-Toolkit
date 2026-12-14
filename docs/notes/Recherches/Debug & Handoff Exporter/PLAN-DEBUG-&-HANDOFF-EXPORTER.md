@@ -8,7 +8,7 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
 
 ## Étape 1. Nom du plugin
 
-- [ ] 1.1 Renommer « UCM Contract Exporter » en « UCM Exporter » dans les fichiers vivants : référentiel des produits du kit, manifeste, interface, README, guides, marque et pages générées. Les archives de `docs/notes/Archives/` gardent l'ancien nom.
+- [x] 1.1 (ca6f7c63) Renommer « UCM Contract Exporter » en « UCM Exporter » dans les fichiers vivants : référentiel des produits du kit, manifeste, interface, README, guides, marque et pages générées. Les archives de `docs/notes/Archives/` gardent l'ancien nom.
   - Dépend de : P47 3.11b commité. Agent : `executant`.
 
 ## Étape 2. Factorisation

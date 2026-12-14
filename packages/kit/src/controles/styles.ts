@@ -15,15 +15,12 @@
  * égale celle du champ, et ses `modes` les nomment.
  */
 import { poidsDeGraisse } from '../format/typography.js';
-import { hexaDeFigma } from '../emplois/couleur.js';
+import { hexaDeFigma, PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { champsEnDurDuStyle } from '../referentiel/architecture.js';
 import { cheminDeLaVariable, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import { candidatDeLongueur, EGALITE_EN_PIXELS, modeDeLaCible } from './candidatsDeLongueur.js';
 import type { Constat } from './constat.js';
 import { memeCouleur } from './gardeDuDessin.js';
-
-/** Au-delà, une chaîne d'alias n'est pas suivie : même borne que les autres résolutions du kit. */
-const PROFONDEUR_MAX = 5;
 
 /** Une couleur de Figma en composantes de 0 à 1. */
 export interface CouleurDeStyle { readonly r: number; readonly g: number; readonly b: number; readonly a?: number }
@@ -209,7 +206,7 @@ function valeursParMode<T>(
   profondeur = 0, vus: ReadonlySet<string> = new Set(),
 ): Record<string, T | undefined> {
   const resultat: Record<string, T | undefined> = {};
-  if (profondeur > PROFONDEUR_MAX || vus.has(variable.cle)) return resultat;
+  if (profondeur > PROFONDEUR_D_ALIAS || vus.has(variable.cle)) return resultat;
   const suivis = new Set(vus).add(variable.cle);
   for (const [mode, entree] of Object.entries(variable.valeurs ?? {})) {
     const opacite = entree.opacite === undefined ? 1 : 'fraction' in entree.opacite ? entree.opacite.fraction : Number.NaN;

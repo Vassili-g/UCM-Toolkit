@@ -7,6 +7,7 @@
  * calque.
  */
 import { normalizeName, toRef } from '@ucm-kit/core/format';
+import { CHAMPS_DES_STYLES, champsEnDurDuStyle } from '@ucm-kit/core/referentiel';
 import { firstVariableAlias } from '../variables';
 import type { TokenResolver } from '../variables';
 import type { VariantMatrix } from './componentTree';
@@ -61,11 +62,6 @@ const TYPOGRAPHY_FIELDS: Array<{
   contractField: keyof TypographyTokens;
   figmaFields: VariableBindableTextField[];
   label: string;
-  /**
-   * Propriété du style lue avant de réclamer une variable. À zéro, la variable
-   * n'est pas réclamée : un espacement nul ne change pas le rendu.
-   */
-  valeurFigma?: 'paragraphSpacing' | 'paragraphIndent';
 }> = [
   { contractField: 'fontFamily', figmaFields: ['fontFamily'], label: 'font family' },
   { contractField: 'fontSize', figmaFields: ['fontSize'], label: 'font size' },
@@ -84,13 +80,11 @@ const TYPOGRAPHY_FIELDS: Array<{
     contractField: 'paragraphSpacing',
     figmaFields: ['paragraphSpacing'],
     label: 'paragraph spacing',
-    valeurFigma: 'paragraphSpacing',
   },
   {
     contractField: 'paragraphIndent',
     figmaFields: ['paragraphIndent'],
     label: 'paragraph indent',
-    valeurFigma: 'paragraphIndent',
   },
 ];
 
@@ -206,7 +200,14 @@ async function loadTextStyle(
 
   const tokens: TypographyTokens = {};
   let fontWeightCiteFontStyle = false;
-  for (const { contractField, figmaFields, label, valeurFigma } of TYPOGRAPHY_FIELDS) {
+  // La valeur zéro et l'interligne Auto n'ont rien à lier : la règle du kit les écarte (D6). Seule la valeur du champ non lié se
+  // lit, pour garder l'ordre de lecture de Figma (`projectionDesLecteurs.test.ts`).
+  const valeurDuChamp = (champ: string): unknown => {
+    if (champ === 'fontFamily') return style.fontName?.family;
+    if (champ === 'fontStyle') return style.fontName?.style;
+    return (style as unknown as Readonly<Record<string, unknown>>)[champ];
+  };
+  for (const { contractField, figmaFields, label } of TYPOGRAPHY_FIELDS) {
     let token: string | null = null;
     for (const field of figmaFields) {
       token = await resolver.resolve(firstVariableAlias(style.boundVariables?.[field]), {
@@ -222,9 +223,8 @@ async function loadTextStyle(
       tokens[contractField] = toRef(token);
       continue;
     }
-    if (valeurFigma && !(typeof style[valeurFigma] === 'number' && style[valeurFigma] !== 0)) {
-      continue;
-    }
+    const champDuKit = CHAMPS_DES_STYLES.texte.find(({ liaisons }) => liaisons.some(liaison => figmaFields.some(champ => champ === liaison)));
+    if (!champDuKit || champsEnDurDuStyle('texte', { [champDuKit.champ]: valeurDuChamp(champDuKit.champ) }, []).length === 0) continue;
     pousserSansNode(warnings, `Style de texte « ${style.name} »`, {
       famille: 'variables',
       champ: label,

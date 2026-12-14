@@ -35,8 +35,9 @@ export function hexaDeFigma(
 }
 
 /**
- * Le nombre de renvois d'alias qu'un juge du contraste suit : au-delà, la couleur n'est pas lue. C49, `ucm check`, le catalogue
- * d'Architect et l'aperçu de sa préparation s'arrêtent à la même profondeur. `@ucm-kit/core/controles` la republie.
+ * Le nombre de renvois d'alias que le kit suit : au-delà, la valeur n'est pas lue. Les juges du contraste (C49, `ucm check`), le
+ * catalogue d'Architect, l'aperçu de sa préparation, les styles en dur (C95), les candidats de longueur, les crans d'échelle (C63) et
+ * le rôle du thème qu'un token vise (C17) s'arrêtent à la même profondeur. `@ucm-kit/core/controles` la republie.
  */
 export const PROFONDEUR_D_ALIAS = 10;
 

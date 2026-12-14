@@ -330,8 +330,8 @@ moteur lit l'objet `TextStyle`, conserve son nom exact dans
 `letterSpacing`, `paragraphSpacing` et `paragraphIndent`. La clé du catalogue
 est le nom normalisé du style ; aucun lien vers les tokens n'est déduit de ce
 nom. Chaque propriété non liée produit un warning et n'est jamais remplacée par
-une valeur brute. `paragraphSpacing` et `paragraphIndent` à zéro ne réclament
-aucune variable : un espacement nul ne change pas le rendu. Un texte dont `hasMissingFont` vaut `true` ne produit aucun constat tant que son style se lit : la police absente du poste empêche seulement de la charger dans Figma, et rien ne manque au développeur, qui reçoit le même style.
+une valeur brute. Un champ à zéro (espacement des lettres, des paragraphes, retrait) ou un interligne Auto ne réclame
+aucune variable : le socle suit `champsEnDurDuStyle` du kit (D6). Un texte dont `hasMissingFont` vaut `true` ne produit aucun constat tant que son style se lit : la police absente du poste empêche seulement de la charger dans Figma, et rien ne manque au développeur, qui reçoit le même style.
 
 `textRendering.ts` lit sur le même `TextStyle` les propriétés qu'aucune
 variable ne peut porter, et les publie dans `literals`. Un style sans variable

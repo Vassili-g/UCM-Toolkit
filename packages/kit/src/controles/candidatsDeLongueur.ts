@@ -3,11 +3,9 @@
  * de `components` du composant (`candidatDeLongueur`, `classerLesCandidats`) ; la préparation cherche dans `layout` par
  * l'index, qui se construit une fois par catalogue et suppose le catalogue figé après sa lecture.
  */
+import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { formeReconnue } from '../referentiel/reconnaissance.js';
 import { cheminDansLaCollection, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
-
-/** Au-delà, une chaîne d'alias est lue comme sans valeur. */
-const PROFONDEUR_MAX = 5;
 
 export interface CandidatDeLongueur {
   variable: VariableDuCatalogue;
@@ -100,7 +98,7 @@ const croise = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => {
 function* valeursParMode(
   variable: VariableDuCatalogue, catalogue: CatalogueDeReference, profondeur: number, vus: ReadonlySet<string>, appelant?: Parcours,
 ): Generator<void, ValeursParMode | undefined> {
-  if (profondeur > PROFONDEUR_MAX) return undefined;
+  if (profondeur > PROFONDEUR_D_ALIAS) return undefined;
   if (vus.has(variable.cle)) {
     if (appelant) appelant.coupee = true;
     return undefined;
