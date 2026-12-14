@@ -51,6 +51,7 @@ export {
   TOKENS_FORMAT_VERSION,
   VERSIONS_DE_TOKENS_LUES,
   etatDuFormatDeTokens,
+  fractionDOpaciteDeFigma,
   fractionDOpaciteSelonVersion,
   prefixeReserveAuxStyles,
   valeurDuToken,
@@ -88,6 +89,7 @@ export {
   estUneValeurDesactivee,
   nomFigmaReconstruit,
   normalizeName,
+  sansAccent,
   tokenCssVariable,
 } from './names.js';
 export { estStyleItalique, nomsDeGraisseConnus, poidsDeGraisse } from './typography.js';

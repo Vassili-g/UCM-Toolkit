@@ -44,6 +44,11 @@ export type ChampDeMiseEnPage = (typeof CHAMPS_DE_MISE_EN_PAGE)[number];
 export type ChampsDeMiseEnPage = Pick<ChampsDeNoeud, ChampDeMiseEnPage>;
 export type ValeurScalaire = string | number | boolean | null;
 
+/** Vrai quand ce `layoutMode` dispose les enfants : un auto layout ou une grille. `NONE`, un champ absent ou illisible ne le font pas. */
+export function distribueSesEnfants(mode: unknown): boolean {
+  return typeof mode === 'string' && mode !== 'NONE';
+}
+
 const CHAMPS_TEXTE: ReadonlySet<string> = new Set<ChampDeMiseEnPage>(['layoutMode', 'layoutWrap', 'primaryAxisAlignItems', 'counterAxisAlignItems']);
 /** `counterAxisSpacing` vaut `null` sous un espacement automatique. */
 const CHAMPS_NULLABLES: ReadonlySet<string> = new Set<ChampDeMiseEnPage>(['counterAxisSpacing']);

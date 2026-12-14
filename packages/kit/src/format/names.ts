@@ -47,11 +47,14 @@ export function nomFigmaReconstruit(
   return parties.join(', ');
 }
 
+/** Le texte sans ses accents, après décomposition des caractères de compatibilité : le retrait que les noms de tokens et de code partagent. */
+export function sansAccent(texte: string): string {
+  return texte.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+}
+
 /** Produit l'identifiant TypeScript stable d'un nom Figma libre. */
 export function codeIdentifier(name: string): string {
-  const ascii = name
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
+  const ascii = sansAccent(name)
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2');
   const words = ascii.split(/[^a-zA-Z0-9]+/).filter(Boolean);
   const identifier = words
@@ -106,9 +109,7 @@ export function codeIdentifier(name: string): string {
  * @example tokenCssVariable('layouts.sizing.0,5') // → '--layouts-sizing-0-5'
  */
 export function tokenCssVariable(path: string): string {
-  const kebab = path
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+  const kebab = sansAccent(path)
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '');

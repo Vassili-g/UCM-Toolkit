@@ -24,7 +24,7 @@ import {
   type SegmentProjete, type SurchargeProjetee, type ValeurPure,
 } from '@ucm-kit/core/protocoles';
 import {
-  copierLaMiseEnPage, copierLesPeintures, lectureNative, lireLesPeinturesParEtapes, lireLesSegmentsCooperatif, lireUnChamp, type Cession,
+  copierLaMiseEnPage, copierLesPeintures, distribueSesEnfants, lectureNative, lireLesPeinturesParEtapes, lireLesSegmentsCooperatif, lireUnChamp, type Cession,
 } from '../composant/analyse/acquisition';
 import type { ChampDeSegment, EtatEcrit, PeintureLue } from '../composant/analyse/faits';
 import { estUnePieceInterne } from '../composant/contract/imbriques';
@@ -158,7 +158,7 @@ function trace(valeur: ValeurPure | undefined): ValeurPure | undefined {
 function positionSignificative(noeud: object, parent: object | null): boolean {
   if (!parent) return false;
   const mode = valeurDeLEtat(lireUnChamp(parent, 'layoutMode'));
-  if (typeof mode !== 'string' || mode === 'NONE') return true;
+  if (!distribueSesEnfants(mode)) return true;
   return valeurDeLEtat(lireUnChamp(noeud, 'layoutPositioning')) === 'ABSOLUTE';
 }
 

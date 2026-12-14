@@ -34,6 +34,7 @@ import {
   MARQUEUR_A_COMPLETER,
   porteLeMarqueur,
 } from '@ucm-kit/core/referentiel';
+import { distribueSesEnfants } from '../analyse/acquisition';
 import { cibleCompacte, completerLaSection, nombreDeRegles, reglesManquantes } from './modele';
 import type { ElementDeModele, ModeleDeRegles, SectionDeModele } from './modele';
 import type { SourcesDeCreation } from './sources';
@@ -341,7 +342,7 @@ function placer(conteneur: InstanceNode, composant: ComponentNode | ComponentSet
   const page = pageDuNode(composant);
   if (page && page.id !== figma.currentPage.id) page.appendChild(conteneur);
   const hote = sectionAncetre(composant);
-  if (hote && !('layoutMode' in hote && hote.layoutMode !== 'NONE')) hote.appendChild(conteneur);
+  if (hote && !('layoutMode' in hote && distribueSesEnfants(hote.layoutMode))) hote.appendChild(conteneur);
 
   const origine = conteneur.parent && 'absoluteBoundingBox' in conteneur.parent
     ? conteneur.parent.absoluteBoundingBox ?? { x: 0, y: 0 }

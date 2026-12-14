@@ -111,6 +111,7 @@ function fractionDeLOpacite(index: Index, variable: string, contexte: Contexte, 
   const lue = resoudre(index, variable, contexte, options);
   if (lue.statut === 'inaccessible') return { statut: 'inaccessible', etapes, cible: variable };
   if (lue.statut !== 'resolu' || lue.valeur.nature !== 'nombre') return { statut: 'non-pris-en-charge', etapes, brut: `opacity: ${variable}` };
+  // Copie gardée : le noyau n'importe pas UCM (invariants/explorateur.md). tests/opaciteDeFigma.test.ts la compare au kit.
   return Math.min(1, Math.max(0, lue.valeur.nombre / 100));
 }
 

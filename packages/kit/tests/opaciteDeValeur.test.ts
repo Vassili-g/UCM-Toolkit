@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  controlerLAccessibilite, fractionDeLOpacite, type CatalogueDeReference, type LayerLu, type ReleveDeComposant, type VariableDuCatalogue,
+  controlerLAccessibilite, fractionDeLOpacite, PROFONDEUR_D_ALIAS, type CatalogueDeReference, type LayerLu, type ReleveDeComposant, type VariableDuCatalogue,
 } from '../src/controles/index.js';
 import { variablesQuiVisent } from '../src/controles/catalogue.js';
 
@@ -97,13 +97,12 @@ test('fractionDeLOpacite lit la FLOAT dans le mode que `modeDe` donne à sa coll
   assert.equal(fractionDeLOpacite(catalogue, { alias: 'alpha' }, () => undefined), 0.2);
 });
 
-test('une opacité dont la cible manque, n’est pas une FLOAT ou sort de 0 à 100 est une limite, sans valeur inventée', () => {
+test('une opacité dont la cible manque ou n’est pas une FLOAT est une limite, sans valeur inventée', () => {
   const avec = (opacite: { alias: string }, autres: VariableDuCatalogue[] = []) =>
     verdict([noir, ...autres, couleur('texte', { a: { alias: 'noir', opacite }, b: { alias: 'noir', opacite } })]);
   const limite = { limite: 'mode-illisible', raison: 'opacite-illisible' };
   assert.deepEqual(avec({ alias: 'absente' }), limite);
   assert.deepEqual(avec({ alias: 'noir' }), limite);
-  assert.deepEqual(avec({ alias: 'alpha' }, [nombre('alpha', { x: { valeur: 150 }, y: { valeur: 150 } })]), limite);
   assert.deepEqual(avec({ alias: 'alpha' }, [nombre('alpha', { x: { valeur: 'moitié' }, y: { valeur: 'moitié' } })]), limite);
 });
 
@@ -113,6 +112,24 @@ test('fractionDeLOpacite suit une FLOAT aliasée vers une autre FLOAT, et refuse
   assert.equal(lire([nombre('a', { x: { alias: 'a' } })], 'a'), null);
   assert.equal(fractionDeLOpacite(catalogueDe([]), { fraction: 0.3 }, () => undefined), 0.3);
   assert.equal(fractionDeLOpacite(catalogueDe([]), { fraction: 1.2 }, () => undefined), null);
+});
+
+test('fractionDeLOpacite suit au plus PROFONDEUR_D_ALIAS renvois, l’alias de l’opacité compris', () => {
+  const chaine = (renvois: number) => Array.from({ length: renvois }, (_, rang) => nombre(`v${rang + 1}`, { x: rang + 1 === renvois ? { valeur: 25 } : { alias: `v${rang + 2}` } }));
+  const lire = (renvois: number) => fractionDeLOpacite(catalogueDe(chaine(renvois)), { alias: 'v1' }, () => 'x');
+  assert.equal(PROFONDEUR_D_ALIAS, 10);
+  assert.equal(lire(10), 0.25);
+  assert.equal(lire(11), null);
+});
+
+test('fractionDeLOpacite borne une FLOAT hors de 0 à 100 quand le catalogue vient de Figma, et la refuse dans un tokens.json versionné', () => {
+  const lire = (valeur: number, version?: number) => fractionDeLOpacite({ ...catalogueDe([nombre('a', { x: { valeur } })]), ...(version !== undefined ? { versionDuFormatDeTokens: version } : {}) }, { alias: 'a' }, () => 'x');
+  assert.equal(lire(150), 1);
+  assert.equal(lire(-5), 0);
+  assert.equal(lire(150, 3), null);
+  assert.equal(lire(1.5, 3), null);
+  assert.equal(lire(0.5, 3), 0.5);
+  assert.equal(lire(150, 2), null);
 });
 
 test('une variable FLOAT citée seulement par l’opacité d’une couleur composée est visée par cette couleur', () => {

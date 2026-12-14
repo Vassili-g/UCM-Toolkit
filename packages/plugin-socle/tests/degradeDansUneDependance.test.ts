@@ -95,3 +95,10 @@ test('un dégradé que l\'hôte retourne ou déplace est une perte, un dégradé
   assert.ok((await pertesDeDegrade(droit, [[0, 1, 0], [-1, 0, 1]])).length > 0, 'le dégradé retourné passe sans perte');
   assert.ok((await pertesDeDegrade(droit, [[1, 0, 0.25], [0, 1, 0]])).length > 0, 'le dégradé déplacé passe sans perte');
 });
+
+test('un remplissage d\'ellipse repeint dans une dépendance se lit comme celui des autres tracés : un « icon »', async () => {
+  const messages = async (type: string) => (await analyserLeDessin(dessin(['apercu'], true, type))).contrat.meta.diagnostics.map((d: any) => d.message as string);
+  const ellipse = await messages('ELLIPSE');
+  assert.deepEqual(ellipse, await messages('STAR'));
+  assert.ok(ellipse.some((message: string) => /« icon »/.test(message)), 'l\'ellipse n\'est pas lue comme un tracé');
+});

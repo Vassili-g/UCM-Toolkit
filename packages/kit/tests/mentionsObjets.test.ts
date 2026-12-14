@@ -224,6 +224,10 @@ test('l’encre des six rampes de la maquette tient 4,5:1 sur le fond du cran 50
   }
 });
 
+test('le fond de la mention s’écrit en majuscules, comme toute couleur de Figma que le kit écrit', () => {
+  for (const [nom, rampe] of Object.entries(RAMPES)) assert.match(mentionDePalette(nom, { rampe }).couleurs!.fond, /^#[0-9A-F]{6}$/, nom);
+});
+
 test('l’encre est le cran le plus foncé des rangs 4 à 0 qui tient 4,5:1, sinon le blanc', () => {
   const claire = mentionDePalette('granite', { rampe: RAMPES.granite }).couleurs!;
   assert.ok(RAMPES.granite!.slice(0, 5).includes(claire.encre));

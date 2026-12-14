@@ -31,7 +31,7 @@
  */
 import { cheminDuCalquePeint, epaisseurSeVoit, instanceAComparerAuMaitre, layersVisiblesDuVariant, peintureVisible, type EmplacementInventorie, type LayerLu, type LiaisonLue, type NonLuSousInstance, type PeintureLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from '@ucm-kit/core/controles';
 import { estUneDependance, estUneIconeCertaine, estUneIconeJugee, estUnTraceDeLIcone } from '@ucm-kit/core/referentiel';
-import { copierLaMiseEnPage, copierLesPeinturesParEtapes, lectureNative, lireLesPeinturesParEtapes, lireLesSegmentsCooperatif, lireLesSegmentsParEtapes, type ChampDeMiseEnPage, type ChampsDeMiseEnPage, type EtatDesSegments, type LecteurDeChamp, type PlageLue } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
+import { copierLaMiseEnPage, copierLesPeinturesParEtapes, distribueSesEnfants, lectureNative, lireLesPeinturesParEtapes, lireLesSegmentsCooperatif, lireLesSegmentsParEtapes, type ChampDeMiseEnPage, type ChampsDeMiseEnPage, type EtatDesSegments, type LecteurDeChamp, type PlageLue } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { champDe, type ChampDeSegment, type EtatEcrit, type MaitreLu, type ModeDeCollectionLu, type PeintureLue as PeintureCopiee, type TableDesChamps } from 'ucm-plugin-socle/src/composant/analyse/faits';
 import { creerMemoireDeRessources, type MemoireDeRessources } from 'ucm-plugin-socle/src/composant/analyse/ressources';
 import { admettreDansLeBudget, BUDGET_DE_LAYERS_PAR_DEFAUT, creerBudgetDeLayers, parcourirLesLayers, type BudgetDeLayers, type EtapeDeLayer } from 'ucm-plugin-socle/src/composant/contract/budget';
@@ -185,7 +185,7 @@ async function valeursEnDur(noeud: NoeudLu, liaisons: readonly LiaisonLue[], dim
     if (estUnNombre(valeur) && !liee(champ, ...aussi)) valeurs.push({ champ, valeur });
   };
   const mode = champDe(miseEnPage(noeud, ['layoutMode']), 'layoutMode');
-  if (mode.etat === 'acquis' && typeof mode.valeur === 'string' && mode.valeur !== 'NONE') {
+  if (mode.etat === 'acquis' && distribueSesEnfants(mode.valeur)) {
     const espacements = miseEnPage(noeud, CHAMPS_NUMERIQUES);
     for (const champ of CHAMPS_NUMERIQUES) {
       if (espacementSansEffet(noeud as unknown as SceneNode, champ)) continue;
@@ -798,7 +798,7 @@ async function proprietesDeNommage(noeud: NoeudLu, layer: LayerLu, lecteur: Lect
     manquees.push({ layer: layer.id, champ: 'componentPropertyReferences', motif: messageDErreur(erreur) });
   }
   const mode = champDe(miseEnPage(noeud, ['layoutMode'], lecteur.lire), 'layoutMode');
-  if (mode.etat === 'acquis' && typeof mode.valeur === 'string') layer.autoLayout = mode.valeur !== 'NONE';
+  if (mode.etat === 'acquis' && typeof mode.valeur === 'string') layer.autoLayout = distribueSesEnfants(mode.valeur);
   else if (mode.etat === 'refuse' && mode.raison === 'leve') manquees.push({ layer: layer.id, champ: 'layoutMode', motif: mode.message ?? 'lecture refusée' });
 }
 

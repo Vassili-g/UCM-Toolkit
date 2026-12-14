@@ -7,6 +7,7 @@
  *
  * Après une modification : relancer `npm test` et changer la version du kit.
  */
+import { sansAccent } from '../format/names.js';
 
 /** Les mots qui disent « icône » dans un nom de layer, de propriété ou de composant. */
 export const MOTS_D_ICONE = ['icon', 'icône', 'glyph', 'pictogram', 'symbol'] as const;
@@ -123,7 +124,6 @@ export function estUnVariantDeDessin<T extends LayerPourLeDessin>(layers: readon
 }
 
 const NOMS_MEMORISES_MAX = 20_000;
-const sansAccent = (texte: string): string => texte.normalize('NFD').replace(/\p{M}/gu, '');
 const MOTS = new Set(MOTS_D_ICONE.map((mot) => sansAccent(mot)));
 const memoire = new Map<string, boolean>();
 
