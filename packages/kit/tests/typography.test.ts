@@ -40,6 +40,16 @@ test('un nom inconnu rend null, et ne se replie jamais sur « normal »', () => 
   assert.equal(poidsDeGraisse(600), null);
 });
 
+test('poidsDeGraisse lit la graisse sans ses mots italiques', () => {
+  const attendus: [string, number][] = [
+    ['Bold Italic', 700], ['SemiBoldItalic', 600], ['Light Italic', 300], ['Regular Italic', 400],
+    ['Italic', 400], ['Oblique', 400], ['Bold Oblique', 700], ['bold-italique', 700],
+  ];
+  for (const [nom, poids] of attendus) assert.equal(poidsDeGraisse(nom), poids, nom);
+  assert.equal(poidsDeGraisse('Chunky Italic'), null);
+  assert.equal(poidsDeGraisse(' '), null);
+});
+
 test('la table est déclarée sous sa forme normalisée', () => {
   // Une clé écrite « Semi Bold » dans la table ne serait jamais atteinte : la
   // comparaison normalise le nom reçu, pas les clés.

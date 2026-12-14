@@ -42,6 +42,9 @@ const peintureHorsPerimetre = (type: string) => ['SOLID', 'IMAGE', 'VIDEO', 'EMO
 const px = (value: number): DimensionDeToken => ({ value, unit: 'px' });
 const nombre = (valeur: unknown): valeur is number => typeof valeur === 'number' && Number.isFinite(valeur);
 
+/** Le manque d'un champ en dur en structure libre : la carte de sa sorte de styles le compte en une mention. */
+export const MANQUE_EN_DUR_A_VERIFIER = 'sa valeur est en dur, à vérifier.';
+
 export function construireLesStyles(lecture: LectureDesVariables, port: PortDesStyles, warnings: string[]): void {
   type Style = { name: string; description?: string };
   let style: Style;
@@ -54,7 +57,7 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
   };
   const enUcm = lecture.structure !== undefined && jugeeCommeUcm(lecture.structure);
   const valeurEnDur = (champ: string) => constater(champ,
-    enUcm ? 'sa valeur est en dur.' : 'sa valeur est en dur, à vérifier.',
+    enUcm ? 'sa valeur est en dur.' : MANQUE_EN_DUR_A_VERIFIER,
     'Liez ce champ à une variable dans Figma, puis actualisez dans le plugin.', enUcm);
   const noterLesChampsEnDur = (sorte: keyof typeof CHAMPS_DES_STYLES, valeurs: Record<string, unknown>, liaisons: object, prefixe = '') => {
     for (const champ of champsEnDurDuStyle(sorte, valeurs, Object.keys(liaisons))) valeurEnDur(`${prefixe}${champ.libelle}`);

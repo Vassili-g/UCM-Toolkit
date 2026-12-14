@@ -284,3 +284,29 @@ test('J3 les cibles illisibles se lisent dans la collection, sans alerte en têt
   assert.equal(comme(ui.element.querySelector('.carte .pastille-compte')).textContent, '1');
   assert.match(comme(ui.element.querySelector('.carte .noms-corps')).textContent, /surface/);
 });
+test('les avertissements d’un style ou d’une collection se lisent dans sa carte, sous la bande, et les champs en dur tiennent en une mention', () => {
+  dom();
+  const r = {
+    collections: [{ id: 'c1', key: 'c1', nom: 'Mesures', prefixe: 'mesures', nombreDeVariables: 2, modes: [{ modeId: 'm', name: 'Base' }], modeParDefaut: 'm', extensions: [], dossiers: [] }],
+    libraries: [], constats: [],
+    styles: [
+      { sorte: 'typography' as const, dossiers: [{ segment: 'ecrans', nom: 'Écrans', nombreDeStyles: 2, noms: ['Écrans/Corps', 'Écrans/Titre'] }] },
+      { sorte: 'shadow' as const, dossiers: [{ segment: '', nom: '', nombreDeStyles: 1, noms: ['Flottant'] }] },
+    ],
+  };
+  const ui = createCarteTokens();
+  ui.recevoirCollections(r);
+  ui.recevoirChoix({ type: 'choix', etat: rapprocherLeChoix(r, null), nonLu: false, source: 'poste' });
+  const enDur = (style: string, champ: string) => `Style « ${style} », ${champ} : sa valeur est en dur, à vérifier. Le développeur recevra une valeur indépendante des variables. Liez ce champ à une variable dans Figma, puis actualisez dans le plugin.`;
+  const collision = 'Variables « marge/-4 » et « marge/4 » : leurs tokens « mesures.marge.-4 » et « mesures.marge.4 » portent le même nom dans la feuille CSS. Le développeur ne pourra pas générer la feuille CSS des tokens. Renommez l’une des deux, puis réexportez.';
+  const fichier = 'Le profil du fichier est à vérifier.';
+  ui.recevoirAvertissements([enDur('Écrans/Corps', 'taille'), enDur('Écrans/Corps', 'interligne'), enDur('Écrans/Titre', 'taille'), enDur('Flottant', 'effet 1, couleur'), collision, fichier]);
+  const tete = comme(ui.element.querySelector('.tokens-alertes'));
+  assert.deepEqual(tete.querySelectorAll('.alerte').map(a => a.textContent.trim()), [fichier]);
+  const cartes = comme(ui.element.querySelector('.tokens-collections')).querySelectorAll('.carte');
+  const mentions = (nom: string) => comme(cartes.find(c => comme(c.querySelector('.nom')).textContent.startsWith(nom))).querySelectorAll('.noms-corps .alerte').map(a => a.textContent.trim());
+  assert.deepEqual(mentions('Mesures'), [collision]);
+  assert.deepEqual(mentions('Textes'), [TEXTES.tokens.valeursEnDur(2)]);
+  assert.deepEqual(mentions('Ombres'), [TEXTES.tokens.valeursEnDur(1)]);
+  assert.ok(cartes.every(c => !comme(c.querySelector('.noms-corps')).hidden));
+});

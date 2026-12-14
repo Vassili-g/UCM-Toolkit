@@ -152,8 +152,13 @@ function proprietesDuStyle(chemin, feuille, convertir, index, notes) {
       champs["font-style"] = estStyleItalique(extension.fontStyle) ? "italic" : "normal";
     }
     if (extension.paragraphIndent !== undefined) {
-      const retrait = champ("number", extension.paragraphIndent);
-      champs["text-indent"] = cheminDeReference(extension.paragraphIndent) === null ? `${retrait}px` : `calc(${retrait} * 1px)`;
+      const cibleRetrait = cheminDeReference(extension.paragraphIndent);
+      if (cibleRetrait === null) champs["text-indent"] = `${champ("number", extension.paragraphIndent)}px`;
+      else if (index.get(cibleRetrait)?.$type === "number") champs["text-indent"] = `calc(${champ("number", extension.paragraphIndent)} * 1px)`;
+      else champs["text-indent"] = champ("dimension", extension.paragraphIndent);
+    }
+    if (extension.paragraphSpacing !== undefined) {
+      notes.push(`${chemin} : l'espacement entre paragraphes n'a pas d'équivalent sur un style de texte en CSS. Aucune propriété n'est écrite pour ce champ.`);
     }
     if (extension.leadingTrim !== undefined) {
       champs["text-box-trim"] = extension.leadingTrim === "CAP_HEIGHT" ? "trim-both" : "none";
@@ -196,9 +201,25 @@ function proprietesDuStyle(chemin, feuille, convertir, index, notes) {
       const angleDuTour = (90 + Math.atan2(-c / determinant, d / determinant) * 180 / Math.PI + 360) % 360;
       geometrie = `conic-gradient(from ${angleDuTour}deg at ${centreX * 100}% ${centreY * 100}%`;
     }
+    // Un dégradé linéaire se lit dans l'espace des poignées : `t = a·x + b·y + c`, de 0 à 1 entre elles. Sur la ligne
+    // CSS (longueur `L` de la boîte, centrée), la position d'un arrêt est `échelle · t + décalage`.
+    let echelle = 1;
+    let decalage = 0;
+    if (type === "GRADIENT_LINEAR") {
+      const [[a, b, c]] = matrice;
+      const norme = Math.hypot(a, b);
+      if (norme > 0) {
+        const longueur = (Math.abs(a) + Math.abs(b)) / norme;
+        echelle = 1 / (norme * longueur);
+        decalage = 0.5 - ((a + b) / 2 + c) * echelle;
+      }
+    }
+    const arrondi = (nombre) => Math.round(nombre * 1e6) / 1e6;
     const arrets = valeur.map((arret) => {
       const position = champ("number", arret.position);
-      const pourcentage = cheminDeReference(arret.position) === null ? `${arret.position * 100}%` : `calc(${position} * 100%)`;
+      const pourcentage = cheminDeReference(arret.position) !== null
+        ? (echelle === 1 && decalage === 0 ? `calc(${position} * 100%)` : `calc(${position} * ${arrondi(echelle * 100)}% + ${arrondi(decalage * 100)}%)`)
+        : `${arrondi((arret.position * echelle + decalage) * 100)}%`;
       return `${champ("color", arret.color)} ${pourcentage}`;
     });
     return [[tokenCssVariable(chemin), `${geometrie}, ${arrets.join(", ")})`]];

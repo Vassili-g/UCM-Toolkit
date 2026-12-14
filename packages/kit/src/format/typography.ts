@@ -35,8 +35,14 @@ function cleDeGraisse(nom: string): string {
   return nom.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+/** Les mots d'un style de police italique, forme normalisée. */
+const MOTS_ITALIQUES: readonly string[] = ['italic', 'italique', 'oblique'];
+
 /**
  * Le poids CSS d'un nom de graisse Figma, ou `null` s'il est inconnu.
+ *
+ * Les mots italiques sont lus à part (`estStyleItalique`) : « Bold Italic »
+ * donne 700, et « Italic » seul donne 400 comme « Regular ».
  *
  * Rend `null` plutôt que de lever ou de replier sur 400 : un nom inconnu est
  * une information (le design system emploie un vocabulaire que cette table ne
@@ -44,11 +50,11 @@ function cleDeGraisse(nom: string): string {
  */
 export function poidsDeGraisse(nom: unknown): number | null {
   if (typeof nom !== 'string') return null;
-  return POIDS_PAR_NOM[cleDeGraisse(nom)] ?? null;
+  const cle = cleDeGraisse(nom);
+  const graisse = MOTS_ITALIQUES.reduce((reste, mot) => reste.split(mot).join(''), cle);
+  if (graisse === '') return cle === '' ? null : POIDS_PAR_NOM.regular;
+  return POIDS_PAR_NOM[graisse] ?? null;
 }
-
-/** Les mots d'un style de police italique, forme normalisée. */
-const MOTS_ITALIQUES: readonly string[] = ['italic', 'italique', 'oblique'];
 
 /**
  * Vrai si le style de police Figma est italique.

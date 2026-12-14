@@ -419,6 +419,10 @@ const RESUME_DE_LECTURE = {
   "lecture-incomplete": "Un fichier de ces composants porte une erreur de syntaxe : l'adaptateur TypeScript ne l'a pas lu en entier.",
 };
 
+/** La phrase de l'adaptateur qui a levé, quand la lecture est cassée : elle nomme la vraie cause. */
+const raisonDeLAdaptateur = (lecture, concernes) => (lecture === "adaptateur-casse" ? concernes[0].raisonAdaptateur ?? null : null);
+const resumeDeLecture = (lecture, concernes) => raisonDeLAdaptateur(lecture, concernes) ?? RESUME_DE_LECTURE[lecture];
+
 /** Les lectures que le rapport dit, dans son ordre : les trois premières viennent de la parité, les deux autres du lecteur du code. */
 const LECTURES_RATEES = ["adaptateur-absent", "adaptateur-casse", "fichier-non-lu", "adaptateur-ancien", "lecture-incomplete"];
 
@@ -548,13 +552,15 @@ function sectionsDuCode(entrees, { verdict, bilansDuRapport, maintenant }) {
       title: "Le code TypeScript n'est pas vérifié",
       summary: lecture === "fichier-non-lu"
         ? fichiers.map((fichier) => `L'adaptateur TypeScript ne lit pas \`${fichier}\`.`)
-        : RESUME_DE_LECTURE[lecture],
+        : resumeDeLecture(lecture, concernes),
       items: lecture === "fichier-non-lu"
         ? []
         : (parComposant ? concernes.map(({ id }) => `\`${id}\``) : fichiers.map((fichier) => `\`${fichier}\``)),
       action: lecture === "lecture-incomplete"
         ? "Un développeur doit corriger l'erreur de syntaxe du fichier."
-        : "Un développeur doit installer `@ucm-kit/adapter-typescript` en version exacte et enregistrer `package-lock.json`.",
+        : raisonDeLAdaptateur(lecture, concernes) !== null
+          ? "Un développeur doit corriger cette cause, puis relancer le contrôle."
+          : "Un développeur doit installer `@ucm-kit/adapter-typescript` en version exacte et enregistrer `package-lock.json`.",
       status: bloque ? "La fusion reste bloquée." : "Ce point ne bloque pas votre demande.",
     }));
   }
@@ -995,10 +1001,12 @@ ${GLYPHES.corriger.brut} Un ${PHRASE_AUTRE_CASSE}. ${detail} Ce point ne bloque 
     const bloque = concernes.some(bloqueParLeCode);
     const constat = lecture === "fichier-non-lu"
       ? `l'adaptateur TypeScript ne lit pas ${concernes.map(({ bilan }) => bilan.parite.implementationNonLue).join(", ")}`
-      : RESUME_DE_LECTURE[lecture].replace(/\.$/, "").replace(/^L'a/, "l'a").replace(/^Un fichier/, "un fichier");
+      : resumeDeLecture(lecture, concernes).replace(/\.$/, "").replace(/^L'a/, "l'a").replace(/^Un fichier/, "un fichier");
     const geste = lecture === "lecture-incomplete"
       ? "Un développeur doit corriger l'erreur de syntaxe du fichier."
-      : "Un développeur doit installer @ucm-kit/adapter-typescript en version exacte.";
+      : raisonDeLAdaptateur(lecture, concernes) !== null
+        ? "Un développeur doit corriger cette cause, puis relancer le contrôle."
+        : "Un développeur doit installer @ucm-kit/adapter-typescript en version exacte.";
     fil.push(bloque
       ? { flux: "error", texte: `
 ${GLYPHES.bloquant.brut} Le code TypeScript n'est pas vérifié : ${constat}. ${geste} La fusion reste bloquée.` }
@@ -1438,8 +1446,11 @@ export function controlerRepository(racine, {
     implementations[rang],
     Object.keys(documents.find((document) => document.chemin === chemin)?.contrat?.pieces ?? {}),
   ]));
-  try { apiPublique = adaptateur.lireApiPublique(implementations, racine, identifiants, pieces); } catch {
+  // L'adaptateur dit lui-même ce qui lui manque (un `tsconfig.json` absent, par exemple) : le rapport reprend sa phrase.
+  let raisonAdaptateur = null;
+  try { apiPublique = adaptateur.lireApiPublique(implementations, racine, identifiants, pieces); } catch (erreur) {
     if (adaptateurAttendu !== "sans-adaptateur") adaptateurAttendu = "casse";
+    if (typeof erreur?.message === "string" && erreur.message !== "") raisonAdaptateur = erreur.message;
     adaptateur = ADAPTATEUR_VIDE;
     apiPublique = new Map();
   }
@@ -1527,6 +1538,7 @@ export function controlerRepository(racine, {
     bilan: bilans[rang],
     rangContrat: composants[rang].rangContrat,
     depuis: composants[rang].depuis,
+    raisonAdaptateur,
   }));
   // Un contrat invalide ne refuse que s'il est de ceux dont la demande répond.
   const fautifs = bilans.filter((bilan, rang) => bilanEstBloquant(bilan) && entrees[rang].jugement.bloquant);

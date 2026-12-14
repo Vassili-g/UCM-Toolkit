@@ -623,3 +623,17 @@ for (const cas of ["collection", "mixte", "exportee", "sans-selection", "dossier
     } finally { rmSync(racine, { recursive: true, force: true }); }
   });
 }
+
+test("un adaptateur qui lève sur le tsconfig.json absent : le terminal et le rapport reprennent sa phrase, sans demander de l'installer", () => {
+  const racine = repoAvecCode("export function Widget() { return null; }\n");
+  try {
+    const phrase = "L'adaptateur TypeScript exige un tsconfig.json à la racine du repository : /depot/tsconfig.json";
+    const adaptateur = { ...adaptateurSansCode, lireApiPublique: () => { throw new Error(phrase); } };
+    const { code, tout } = lancer(racine, [], adaptateur);
+    assert.equal(code, 1, tout);
+    assert.match(tout, /exige un tsconfig\.json à la racine du repository/);
+    assert.doesNotMatch(tout, /n'a pas pu se charger|doit installer/);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});

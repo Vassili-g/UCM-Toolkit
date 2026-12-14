@@ -17,6 +17,7 @@ import type { ChangementsDuContenu } from '../../tokens/baseDesChangements';
 import { marquerCarteCiblee } from 'ucm-plugin-socle/src/ui/Changement';
 import type { PointBloquant } from '../../tokens/contenuConstruit';
 import { createBandeDesChangements, nombreDeChangements, rangerLesChangements } from './BandeDesChangements';
+import { MANQUE_EN_DUR_A_VERIFIER } from '../../tokens/stylesComposes';
 
 /** Ce que le routeur UI pilote sur la carte des tokens. */
 export interface CarteTokensUi extends CarteCommandeUi {
@@ -34,7 +35,7 @@ export interface CarteTokensUi extends CarteCommandeUi {
   recevoirCartesDeStyles(cartes: readonly HTMLElement[]): void;
   /** Ouvre la première carte bloquante, la montre à l'écran et la marque. */
   montrerPremierBloquant(): void;
-  /** Les avertissements non bloquants de l'export, rangés « à vérifier » avec les alertes du fichier. */
+  /** Les avertissements non bloquants de l'export : dans la carte du style ou de la collection qu'ils nomment, sinon avec les alertes du fichier. */
   recevoirAvertissements(avertissements: readonly string[]): void;
   /** Les points bloquants vont dans les collections nommées, sinon dans les alertes du fichier. */
   recevoirBloquants(points: readonly PointBloquant[]): void;
@@ -122,7 +123,8 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
         alertes.append(creerAlerte('verifier', { titre: alerte }));
       }
     }
-    for (const phrase of avertissements) alertes.append(creerAlerte('verifier', { texte: phrase }));
+    const parCarte = rangerLesAvertissements();
+    for (const phrase of parCarte.get(null) ?? []) alertes.append(creerAlerte('verifier', { texte: phrase }));
     rendreLaBande();
     liste.append(creerIntertitre(TEXTES.tokensP49.variables));
     for (const c of etat.collections) {
@@ -139,10 +141,12 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       const constat = document.createDocumentFragment();
       points.forEach((point, rang) => constat.append(creerCarteDeConstat(carteDePoint(point, 'point-' + c.id + '-' + rang), {}, TEXTES.carteDeConstat)));
       constats.forEach((point, rang) => constat.append(creerCarteDeConstat(carteDeConstatDeCollection(point, 'constat-' + c.id + '-' + rang), {}, TEXTES.carteDeConstat)));
+      const aVerifier = parCarte.get(c.id) ?? [];
+      for (const phrase of aVerifier) constat.append(creerAlerte('verifier', { texte: phrase }));
       const conflits = conflitsDe('collection', c.id);
       const nombreDeBloquants = points.length + constats.filter(point => point.bloquant).length + conflits.length;
       const carteCollection = creerCarteCochable({
-        signe: 'variable', bloquants: nombreDeBloquants, constat: nombreDeBloquants || constats.length ? constat : undefined,
+        signe: 'variable', bloquants: nombreDeBloquants, constat: nombreDeBloquants || constats.length || aVerifier.length ? constat : undefined,
         libelleDeLaCase: TEXTES.tokens.exporterCollection(c.nom), depliable: true, pile: creerPileDeCarte(c.nom, [meta]),
         deplie: depliees.has(c.id),
         auDepliage(ouverte) { if (ouverte) depliees.add(c.id); else depliees.delete(c.id); },
@@ -246,13 +250,39 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       ajouterLesConflits(carteLibrary, conflits, 'library', l.key);
       liste.append(carteLibrary.element);
     }
-    const styles = rendreLesStyles();
+    const styles = rendreLesStyles(parCarte);
     if (styles.length || cartesDeStyles.length) liste.append(creerIntertitre(TEXTES.tokensP49.styles), ...styles, ...cartesDeStyles);
     poserLesComptes();
   }
 
   function sortesDuPoint(point: PointBloquant): SorteDeStyles[] {
     return releve?.styles?.filter(s => s.dossiers.some(d => d.noms.some(nom => point.titre.includes(`Style « ${nom} »`)))).map(s => s.sorte) ?? [];
+  }
+
+  /** Le style qu'une phrase du moteur nomme en tête, avec sa sorte. */
+  function styleDuTitre(phrase: string): { sorte: SorteDeStyles; nom: string } | null {
+    for (const s of releve?.styles ?? []) {
+      for (const d of s.dossiers) {
+        const nom = d.noms.find(candidat => phrase.startsWith(`Style « ${candidat} »`));
+        if (nom !== undefined) return { sorte: s.sorte, nom };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Range chaque avertissement sous l'identifiant de la carte qu'il nomme : `styles.<sorte>` pour un style, l'identifiant de la
+   * collection dont il cite un token (`« prefixe.… »`), `null` pour les alertes du fichier, au-dessus de la bande.
+   */
+  function rangerLesAvertissements(): Map<string | null, string[]> {
+    const rangees = new Map<string | null, string[]>();
+    for (const phrase of avertissements) {
+      const style = styleDuTitre(phrase);
+      const collection = style ? undefined : releve?.collections.find(c => phrase.includes(`« ${c.prefixe}.`));
+      const cle = style ? `styles.${style.sorte}` : collection?.id ?? null;
+      rangees.set(cle, [...rangees.get(cle) ?? [], phrase]);
+    }
+    return rangees;
   }
 
   function nombreDeStyles(sorte: SorteDeStyles, seulementChoisis: boolean): number {
@@ -262,7 +292,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       .filter(d => !seulementChoisis || !choix?.dossiers.includes(d.segment)).reduce((n, d) => n + d.nombreDeStyles, 0) ?? 0;
   }
 
-  function rendreLesStyles(): HTMLElement[] {
+  function rendreLesStyles(parCarte: ReadonlyMap<string | null, string[]>): HTMLElement[] {
     const signes = { typography: 'text-style', shadow: 'usage-effet', gradient: 'degrade' };
     return (releve?.styles ?? []).map(style => {
       const choix = etat?.styles?.find(s => s.sorte === style.sorte);
@@ -277,8 +307,9 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       const points = bloquants.filter(p => sortesDuPoint(p).includes(style.sorte));
       const constat = document.createDocumentFragment();
       points.forEach((point, rang) => constat.append(creerCarteDeConstat(carteDePoint(point, `${id}-${rang}`), {}, TEXTES.carteDeConstat)));
+      const aVerifier = parCarte.get(id) ?? [];
       const carteStyle = creerCarteCochable({
-        signe: signes[style.sorte], depliable: true, deplie: depliees.has(id),
+        signe: signes[style.sorte], depliable: true, deplie: depliees.has(id) || aVerifier.length > 0,
         pile: creerPileDeCarte(nom, [meta, ...dependances.map(TEXTES.tokens.valeursDeCollection)]),
         libelleDeLaCase: TEXTES.tokens.publierStyles(nom), bloquants: points.length, constat: points.length ? constat : undefined,
         auDepliage(ouverte) { if (ouverte) depliees.add(id); else depliees.delete(id); },
@@ -307,6 +338,10 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
         rangee.caseACocher.disabled = nonLu || occupee;
         carteStyle.corps.append(rangee.element);
       }
+      // Sous les dossiers, comme la maquette P47 (Q4) : les champs en dur tiennent en une mention qui compte leurs styles ; un autre avertissement garde sa phrase.
+      const enDur = new Set(aVerifier.filter(phrase => phrase.includes(MANQUE_EN_DUR_A_VERIFIER)).map(phrase => styleDuTitre(phrase)?.nom));
+      for (const phrase of aVerifier.filter(phrase => !phrase.includes(MANQUE_EN_DUR_A_VERIFIER))) carteStyle.corps.append(creerAlerte('verifier', { texte: phrase }));
+      if (enDur.size) carteStyle.corps.append(creerAlerte('verifier', { texte: TEXTES.tokens.valeursEnDur(enDur.size) }));
       return carteStyle.element;
     });
   }

@@ -147,7 +147,9 @@ for (const [portee, attendu] of [[DEMANDE_DE_CONTRAT, false], [DEMANDE_DE_CODE, 
   });
   assert.equal(resultat.bloquant, attendu);
   assert.equal(resultat.erreurDInvocation, null);
-  assert.match(resultat.rapport, /Un développeur doit installer/);
+  assert.match(resultat.rapport, /tsconfig illisible/);
+  assert.match(resultat.rapport, /Un développeur doit corriger cette cause/);
+  assert.doesNotMatch(resultat.rapport, /Un développeur doit installer/);
 });
 
 test("un rapport trop long pour un commentaire GitHub s'arrête avant la limite et dit où lire la suite", () => {

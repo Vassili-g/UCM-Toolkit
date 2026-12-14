@@ -79,7 +79,9 @@ for (const id of ECRANS_DES_STYLES) test(`la galerie rend l’écran ${id} par l
     assert.equal(comme(pied.querySelector('.btn-primary')).disabled, true);
   }
   if (id.includes('valeurs-en-dur')) {
-    assert.match(ui.vue('tokens').textContent, /valeur est en dur/);
+    // En structure libre, une mention se lit dans la carte Textes, sous la bande. En structure UCM, le point bloquant garde sa phrase.
+    assert.match(ui.vue('tokens').textContent, id.endsWith('ucm') ? /valeur est en dur/ : /1 style porte des valeurs en dur/);
+    if (!id.endsWith('ucm')) assert.equal(ui.vue('tokens').querySelectorAll('.tokens-alertes .alerte').length, 0);
     assert.equal(comme(pied.querySelector('.btn-primary')).disabled, id.endsWith('ucm'));
   }
   if (id === 'tokens-styles-calcul-en-cours') {
