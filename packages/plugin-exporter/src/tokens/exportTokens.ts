@@ -32,6 +32,7 @@ import {
   dureeDeToken,
   espaceDuProfil,
   etatDuFormatDeTokens,
+  fractionDOpaciteDeFigma,
   fractionDOpaciteSelonVersion,
   normalizeName,
   poidsDeGraisse,
@@ -161,9 +162,6 @@ function groupeSansUnite(path: string, scopes: readonly VariableScope[]): string
   return path.split('.').map((segment) => segment.replace(/-/g, '')).find((segment) => UNITLESS_GROUPS.has(segment));
 }
 
-/** Figma borne l'opacité d'une couleur composée, même si sa variable sort de l'intervalle. */
-const fractionDOpaciteFigma = (valeur: number): number | null => fractionDOpaciteSelonVersion(Math.min(100, Math.max(0, valeur)));
-
 /**
  * Refuse un membre de `VariableResolvedDataType` que ce moteur ne traite pas.
  *
@@ -228,7 +226,7 @@ export function formatValue(
       return couleurDtcg(raw as RGB | RGBA, espace);
     case 'FLOAT': {
       const value = raw as number;
-      if (groupeSansUnite(path, scopes) === 'opacity') return fractionDOpaciteFigma(value);
+      if (groupeSansUnite(path, scopes) === 'opacity') return fractionDOpaciteDeFigma(value);
       const dimension: DimensionDeToken = { value, unit: 'px' };
       return isUnitless(path, scopes) ? value : dimension;
     }
@@ -424,7 +422,7 @@ function sourceDOpacite(
     const valeur = valeurDansLeMode(cible, nom, ctx);
     if (typeof valeur === 'number') {
       if (!Number.isFinite(valeur)) return echec('illisible');
-      source.fraction = fractionDOpaciteFigma(valeur);
+      source.fraction = fractionDOpaciteDeFigma(valeur);
       return { source, echecs: [] };
     }
     if (valeur === undefined) return echec('vide');

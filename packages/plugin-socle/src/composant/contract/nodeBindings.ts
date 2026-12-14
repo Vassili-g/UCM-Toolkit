@@ -6,6 +6,7 @@
  * `exportableNodes.ts`.
  */
 import { toRef } from '@ucm-kit/core/format';
+import { distribueSesEnfants } from '../analyse/acquisition';
 import { champDuNoeud, etatDuChamp } from './porteeDAnalyse';
 import { firstVariableAlias } from '../variables';
 import type { TokenResolver } from '../variables';
@@ -205,7 +206,7 @@ type InapplicableReason =
 /** Vrai si le node dispose réellement ses enfants (auto-layout ou grille). */
 function distributesChildren(node: SceneNode): boolean {
   const mode = etatDuChamp(node, 'layoutMode');
-  return mode.etat === 'acquis' && typeof mode.valeur === 'string' && mode.valeur !== 'NONE';
+  return mode.etat === 'acquis' && distribueSesEnfants(mode.valeur);
 }
 
 /**

@@ -177,6 +177,7 @@ export function texteDeValeur(valeur: ValeurTerminale, espace: EspaceDuReleve = 
   }
 }
 
+// Copie de `hexaDeFigma` du kit, gardée parce que le noyau n'importe pas UCM ; `tests/hexaDeCouleur.test.ts` la compare au kit.
 const deuxChiffres = (canal: number): string => canal.toString(16).padStart(2, '0').toUpperCase();
 
 /**

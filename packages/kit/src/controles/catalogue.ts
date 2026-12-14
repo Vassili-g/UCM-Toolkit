@@ -239,12 +239,13 @@ export function variableDuCatalogue(
 
 /**
  * La fraction (0 à 1) d'une opacité, ou `null` quand sa cible ne se lit pas : variable absente, non chargée, hors FLOAT, valeur
- * hors de son intervalle ou chaîne trop longue. Une opacité aliasée se lit dans le mode que `modeDe` donne à la collection de la
+ * qui n'est pas un nombre (lue sans version, une valeur hors de [0, 100] se borne comme dans Figma ; lue avec une version, elle reste
+ * `null`) ou chaîne de plus de `PROFONDEUR_D_ALIAS` renvois, l'alias de l'opacité compris. Une opacité aliasée se lit dans le mode que `modeDe` donne à la collection de la
  * variable, sinon dans le premier mode de cette collection. Seule règle de lecture d'une opacité : chaque résolution de couleur
  * l'appelle.
  */
 export function fractionDeLOpacite(
-  catalogue: CatalogueDeReference, opacite: OpaciteDeValeur, modeDe: (collection: CollectionDuCatalogue) => string | undefined, profondeur = 0,
+  catalogue: CatalogueDeReference, opacite: OpaciteDeValeur, modeDe: (collection: CollectionDuCatalogue) => string | undefined, profondeur = 1,
 ): number | null {
   if ('fraction' in opacite) return Number.isFinite(opacite.fraction) && opacite.fraction >= 0 && opacite.fraction <= 1 ? opacite.fraction : null;
   if (profondeur > PROFONDEUR_D_ALIAS) return null;

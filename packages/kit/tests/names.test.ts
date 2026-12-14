@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { attributDeMode, codeIdentifier, nomFigmaReconstruit, normalizeName, tokenCssVariable } from '../src/format/names';
+import { attributDeMode, codeIdentifier, nomFigmaReconstruit, normalizeName, sansAccent, tokenCssVariable } from '../src/format/names';
 
 test("attributDeMode dérive l'attribut d'un axe de sa propriété CSS", () => {
   assert.equal(attributDeMode('color-brand-tokens'), 'data-color-brand-tokens');
@@ -33,6 +33,13 @@ test('normalizeName suit la convention commune des tokens', () => {
   assert.equal(normalizeName('Brand Tokens/Primary/default'), 'brand-tokens.primary.default');
   assert.equal(normalizeName(' Primitives / Grey   Titanium / 600 '), 'primitives.grey-titanium.600');
   assert.equal(normalizeName('///'), '');
+});
+
+test('sansAccent retire les accents et décompose les caractères de compatibilité', () => {
+  assert.equal(sansAccent('Icône Éléphant'), 'Icone Elephant');
+  assert.equal(sansAccent('ﬁn²'), 'fin2');
+  assert.equal(codeIdentifier('Icône'), 'Icone');
+  assert.equal(tokenCssVariable('Couleur.Été'), '--couleur-ete');
 });
 
 test('codeIdentifier produit un nom TypeScript stable sans perdre le nom Figma du contrat', () => {

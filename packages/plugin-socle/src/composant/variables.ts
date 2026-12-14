@@ -3,7 +3,7 @@
  * commandes du plugin. Principe fondamental : on résout les noms, jamais les
  * valeurs, pour préserver la chaîne d'alias du design system.
  */
-import { joinTokenPath, prefixeDeCollection } from '@ucm-kit/core/format';
+import { fractionDOpaciteDeFigma, joinTokenPath, prefixeDeCollection } from '@ucm-kit/core/format';
 
 import { creerMemoireDeRessources, type MemoireDeRessources } from './analyse/ressources';
 import type { EtatEcrit } from './analyse/faits';
@@ -85,7 +85,10 @@ export function couleurComposee(value: unknown): CouleurComposee | null {
   let opacite: CouleurComposee['opacite'] | null = null;
   const aliasDeLOpacite = Array.isArray(opacity) ? null : firstVariableAlias(opacity);
   if (aliasDeLOpacite) opacite = { alias: aliasDeLOpacite };
-  else if (typeof opacity === 'number' && Number.isFinite(opacity)) opacite = { fraction: Math.min(1, Math.max(0, opacity / 100)) };
+  else {
+    const fraction = fractionDOpaciteDeFigma(opacity);
+    if (fraction !== null) opacite = { fraction };
+  }
   if (!opacite) return null;
 
   return 'alias' in couleur || 'alias' in opacite ? { couleur, opacite } : null;

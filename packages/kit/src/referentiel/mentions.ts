@@ -17,6 +17,7 @@
  */
 import type { LayerLu, ReleveDeComposant } from '../controles/releve.js';
 import { contraste, type Rgb8 } from '../emplois/contraste.js';
+import { hexaDeFigma } from '../emplois/couleur.js';
 import { SEUILS_PAR_USAGE } from './contraste.js';
 import type { Collection } from './architecture.js';
 import { sorteDeLImbrique, type SorteDImbrique } from './composition.js';
@@ -436,7 +437,7 @@ const RANG_DU_CRAN_500 = 5;
 const BLANC = '#ffffff';
 
 const rgb8DeHexa = (hexa: string): Rgb8 => [1, 3, 5].map((debut) => parseInt(hexa.slice(debut, debut + 2), 16)) as unknown as Rgb8;
-const hexaDeRgb8 = (couleur: Rgb8): string => `#${couleur.map((canal) => canal.toString(16).padStart(2, '0')).join('')}`;
+const hexaDeRgb8 = (couleur: Rgb8): string => hexaDeFigma({ r: couleur[0] / 255, g: couleur[1] / 255, b: couleur[2] / 255 });
 
 /** Les couleurs d'une palette citée, d'après sa rampe (hexadécimal, du plus clair au plus foncé, cran 500 au rang 5). `undefined` sans rampe complète. */
 function couleursDeLaPalette(rampe: readonly string[] | undefined): CouleursDeMention | undefined {

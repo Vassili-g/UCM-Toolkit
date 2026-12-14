@@ -323,10 +323,24 @@ export function etatDuFormatDeTokens(document: unknown): EtatDuFormatDeTokens {
   return { etat: 'invalide', valeur };
 }
 
-/** Une opacité de variable en fraction ; sans version (Figma ou forme d'origine), la valeur est un pourcentage. */
-export function fractionDOpaciteSelonVersion(valeur: unknown, version?: number): number | null {
+/**
+ * Une opacité de variable lue dans Figma, en pourcentage, devenue une fraction de 0 à 1. Figma borne l'opacité d'une couleur
+ * composée à l'affichage ; un pourcentage hors de [0, 100] se lit donc 0 ou 1. `null` pour une valeur qui n'est pas un nombre fini.
+ * Seule règle de lecture d'une opacité sans version de format : l'Exporter, le socle, Architect et le catalogue du kit l'appellent.
+ */
+export function fractionDOpaciteDeFigma(valeur: unknown): number | null {
   if (typeof valeur !== 'number' || !Number.isFinite(valeur)) return null;
-  const maximum = version !== undefined && version >= 3 ? 1 : 100;
+  return Math.min(100, Math.max(0, valeur)) / 100;
+}
+
+/**
+ * Une opacité de variable en fraction. Sans version (Figma ou forme d'origine), la valeur est un pourcentage, borné comme
+ * `fractionDOpaciteDeFigma`. Avec une version du format, un fichier publié reste strict : une valeur hors de son intervalle donne `null`.
+ */
+export function fractionDOpaciteSelonVersion(valeur: unknown, version?: number): number | null {
+  if (version === undefined) return fractionDOpaciteDeFigma(valeur);
+  if (typeof valeur !== 'number' || !Number.isFinite(valeur)) return null;
+  const maximum = version >= 3 ? 1 : 100;
   return valeur >= 0 && valeur <= maximum ? valeur / maximum : null;
 }
 

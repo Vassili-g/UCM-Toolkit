@@ -8,7 +8,9 @@
  */
 import { etatDeLaPeintureDInstance, peintureVisible, type PeintureEtLiaison } from '@ucm-kit/core/controles';
 import { toRef } from '@ucm-kit/core/format';
+import { estUnTypeDeTrace } from '@ucm-kit/core/referentiel';
 import type { PeintureLue } from '../analyse/faits';
+import { distribueSesEnfants } from '../analyse/acquisition';
 import { egalesExactement } from '../analyse/validation';
 import { variableAliases } from '../variables';
 import type { TokenResolver } from '../variables';
@@ -60,7 +62,7 @@ export type VariantStrokeColor = VariantColor & {
 /** Le contour intérieur participe à la boîte seulement sous un auto layout qui le compte. */
 function contourDansLaMiseEnPage(node: SceneNode, align: StrokeAlignment | null): boolean {
   const mode = champDuNoeud(node, 'layoutMode');
-  return align === 'inside' && typeof mode === 'string' && mode !== 'NONE'
+  return align === 'inside' && distribueSesEnfants(mode)
     && champDuNoeud(node, 'strokesIncludedInLayout') === true;
 }
 
@@ -630,9 +632,6 @@ export type PerteDePeinture = {
   nodeId: string;
 };
 
-/** Les types de calque dont la couleur peint un tracé : le rôle d'une couleur posée dessus est `icon` (§2.8). */
-const TRACES = new Set(['VECTOR', 'BOOLEAN_OPERATION', 'STAR', 'LINE', 'POLYGON']);
-
 const memesIdentifiants = (gauche: readonly VariableAlias[], droite: readonly VariableAlias[]): boolean =>
   gauche.length === droite.length && gauche.every((alias, rang) => alias.id === droite[rang].id);
 
@@ -801,7 +800,7 @@ export async function couleursDesDependances(
             if (!connue.nodeIds?.includes(dependance.id)) connue.nodeIds = [...(connue.nodeIds ?? []), dependance.id];
             continue;
           }
-          paints.push({ token, role: colorRole(token, { isStroke: false, isText: noeud.type === 'TEXT', isIconTarget: TRACES.has(noeud.type) }), nodeIds: [dependance.id] });
+          paints.push({ token, role: colorRole(token, { isStroke: false, isText: noeud.type === 'TEXT', isIconTarget: estUnTypeDeTrace(noeud.type) }), nodeIds: [dependance.id] });
         }
       }
     }
