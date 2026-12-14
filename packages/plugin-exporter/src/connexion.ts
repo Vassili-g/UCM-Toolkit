@@ -439,6 +439,17 @@ export function refusDeDestinationChangee(
 export const OPERATION_DEJA_EN_COURS =
   'Une autre commande est en cours. Attendez qu’elle se termine, puis relancez.';
 
+/**
+ * La réponse à une création de règles qui n'a plus rien à poser : une retouche du designer entre la proposition et
+ * le clic a déjà posé le bloc. L'opération se termine par ce texte, sans quoi l'interface resterait occupée.
+ */
+export const REGLES_DEJA_POSEES =
+  'Les règles d’usage de ce composant sont déjà posées. Actualisez dans le plugin pour voir l’état à jour.';
+
+/** La réponse à une analyse demandée pour un composant que le sandbox n'affiche plus : la sélection a changé entre l'affichage et le clic. */
+export const COMPOSANT_PLUS_SELECTIONNE =
+  'Ce composant n’est plus sélectionné. Sélectionnez-le dans Figma, puis analysez de nouveau.';
+
 /** Le refus d'une commande des tokens quand leur gestion est désactivée sur ce poste. */
 export const TOKENS_DESACTIVES =
   'La gestion des tokens est désactivée. Activez « Gérer les tokens » dans l’onglet Général de la configuration.';
