@@ -9,6 +9,16 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 
 import { executer } from "../src/ucm.mjs";
+import { stylesDeVersion4 } from "./styles-tokens.mjs";
+
+test("P47 : une référence imbriquée dans un composé devient var(--nom)", () => {
+  const tokens = stylesDeVersion4();
+  const source = `const prose = ${JSON.stringify(tokens.styles.typography.prose.$value)};`;
+  const { code, relus, erreur } = lancer({ "prose.ts": source }, ["prose.ts"], { tokens });
+  assert.equal(code, 0, erreur);
+  assert.ok(relus["prose.ts"].includes('"fontSize":"var(--mesures-corps)"'));
+  assert.ok(relus["prose.ts"].includes('"fontFamily":"var(--polices-famille)"'));
+});
 
 const TOKENS = {
   $extensions: { "com.ucm.formatVersion": 2 },

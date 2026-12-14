@@ -11,14 +11,14 @@ Ligne de commande : @ucm-kit/cli, publiée.
 - ucm.mjs : aiguillage et codes de sortie ; `COMMANDES` (nom, usage, rôle, options) dont `ucm --help` est construit
 - init.mjs : installe ce qui manque, sans jamais écraser ; workflows sans numéro de CLI recopié, exécution du paquet installé dans une stack Node et repli portable sans stack
 - fichiers-du-consommateur.mjs : chemins et noms qu'ucm init écrit chez le consommateur
-- check.mjs : passe les rangs Git et l’état de l’adaptateur au contrôle du kit, imprime, écrit le rapport ; 0 conforme, 1 refus, 2 invocation
+- check.mjs : passe les rangs Git et l’état de l’adaptateur au contrôle du kit, contrôle le graphe des tokens de version 4 par tokens-css.mjs, imprime, écrit le rapport ; 0 conforme, 1 refus, 2 invocation
 - adaptateur.mjs : découvre l'adaptateur de stack installé dans le repo ; table officielle des extensions et état attendu (`present`, `absent`, `casse`, `sans-adaptateur`)
 - rangs.mjs : rangs des contrats, des implémentations et des tokens sur le premier parent, avec dates et changements non commités ; détecte le clone superficiel
 - icons.mjs : icônes que les contrats du repo réclament
 - rapport-github.mjs : commentaire du rapport sur une pull request GitHub ; la règle du commentaire à remplacer vient de `rapportPrecedent` du kit
 - rapport-gitlab.mjs : note du rapport sur une merge request GitLab
 - arguments-rapport.mjs : lecture commune des options des rapports GitHub et GitLab
-- tokens-css.mjs : feuille CSS des tokens et de leurs modes, depuis `tokens.json`
+- tokens-css.mjs : feuille CSS des tokens et de leurs modes, champs des typographies, ombres et dégradés linéaires ; refus du graphe partagé avec check.mjs
 - tokens-references.mjs : `ucm tokens references`, remplace chaque `"{chemin}"` par `"var(--nom)"` ; `--verifier` sert de preuve
 - deroger.mjs : `ucm deroger`, écrit une dérogation du code dans `.ucm/derogations.json`, avec l'export du contrat et l'auteur
 - aides.mjs : `ucm aides` : catalogue, une aide, copie dans les conventions
@@ -27,4 +27,5 @@ Ligne de commande : @ucm-kit/cli, publiée.
 - contrats.mjs : chemins des contrats d'un dossier, `[]` quand le dossier n'existe pas ; toute autre erreur remonte
 
 ## tests/
+- styles-tokens.mjs : fixture de version 4, trois sortes de styles et trois axes
 - cascade/ : feuille des tokens rendue dans trois moteurs, par `npm run cascade`
