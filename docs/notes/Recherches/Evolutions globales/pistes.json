@@ -2431,6 +2431,56 @@
         "Les lots 4.8 et 4.9 écrivent tous deux dans src/ui/index.ts de l’Exporter : chacun garde sa part, et le second relit le premier avant de commiter.",
         "Des éléments ajoutés au kit pour l’Exporter peuvent changer Architect et Palettes, qui les partagent."
       ]
+    },
+    {
+      "id": "P50",
+      "titre": "UCM Exporter tient la séance du 16 décembre avec un client : ses règles ont un seul propriétaire dans le kit, deux tours de chasse aux failles critiques ont corrigé l’Exporter et le format, et le développeur reçoit l’export de sa bibliothèque avec une documentation technique du format",
+      "titreCourt": "Debug & Handoff Exporter",
+      "sujet": "Plugin Exporter",
+      "recherche": "docs/notes/Recherches/Debug & Handoff Exporter/RECHERCHE-DEBUG-&-HANDOFF-EXPORTER.md",
+      "plan": "docs/notes/Recherches/Debug & Handoff Exporter/PLAN-DEBUG-&-HANDOFF-EXPORTER.md",
+      "resume": "Ce qu’il fait : une passe de factorisation réunit chez le kit chaque règle lue à deux endroits ; deux tours de chasse par surface (lecture Figma, tokens et styles, publication, format, outils du développeur, interface) rendent chaque faille critique avec un test qui échoue, puis la corrigent ; une page technique décrit chaque propriété exportée, sa forme et son format. Où : packages/kit/src/, packages/plugin-socle/src/composant/, packages/plugin-exporter/src/, docs/format/. Pourquoi : le lead designer et le développeur d’un client essaient l’Exporter le 16 décembre ; le développeur reçoit d’abord le fichier d’export et la documentation, sans installer les paquets.",
+      "importance": "haute",
+      "raisonImportance": "Une valeur fausse ou perdue sans avertissement devant le client coûterait sa confiance dans le format.",
+      "prio": 0,
+      "prioDuMainteneur": {
+        "prio": 0,
+        "raison": "Demandé par le mainteneur le 14 décembre pour la séance du 16 décembre."
+      },
+      "dependances": [
+        "P47",
+        "P49"
+      ],
+      "complexite": "l",
+      "raisonComplexite": "Six surfaces à éprouver en deux tours, les correctifs de chaque faille et une page générée depuis les sources du format, en deux jours.",
+      "coutHumain": "Export de la bibliothèque du client dans Figma avec le plugin reconstruit, puis relecture de la documentation avant de la remettre.",
+      "porteur": "agent",
+      "promesse": "C",
+      "points": [
+        {
+          "chemin": "packages/kit/src/",
+          "action": "modifier",
+          "quoi": "Propriétaire unique de chaque règle lue par plusieurs paquets."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/",
+          "action": "modifier",
+          "quoi": "Correctifs des failles critiques, chacun avec son test."
+        },
+        {
+          "chemin": "docs/format/",
+          "action": "créer",
+          "quoi": "Page technique des propriétés exportées, générée depuis les sources du format."
+        }
+      ],
+      "criteresDeFin": [
+        "Chaque faille critique trouvée aux deux tours a un test qui échouait et passe.",
+        "Aucune règle de jugement d’une valeur n’a deux lecteurs sans propriétaire commun dans le kit.",
+        "La documentation technique couvre chaque propriété publiée et un test refuse une page périmée."
+      ],
+      "risques": [
+        "Le quota de Codex est bas (11 % sur 7 jours le 14 décembre) : les chasses passent surtout par des sous-agents Claude."
+      ]
     }
   ]
 }
