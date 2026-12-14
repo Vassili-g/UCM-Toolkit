@@ -5,6 +5,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.21.3
+
+### ajout
+
+- La porte `controles` exporte `controlerLesStyles` et `styleADesChampsEnDur`, et `Constat` reçoit le champ facultatif `champsDeStyle`. Le constat `C95` relève chaque champ en dur d'un style de texte ou d'ombre, avec les variables de même valeur. Le modèle de carte du référentiel reçoit l'encart `champs`, et les catégories des tokens reçoivent Textes et Ombres. Geste dans un module : aucun, un module qui ne lit pas `champsDeStyle` reste inchangé.
+
+Décidé par le mainteneur (P47 2.5, lot 3.10).
+
 ## 0.21.2
 
 ### ajout
