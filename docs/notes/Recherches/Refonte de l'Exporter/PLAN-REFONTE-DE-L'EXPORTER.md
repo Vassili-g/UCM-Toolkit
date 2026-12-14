@@ -65,7 +65,7 @@ Chaque lot cite les valeurs visuelles de la maquette qu'il reproduit (couleurs, 
 
 ### Vague E, fin
 
-- [ ] 4.14 Revue de conformité : chaque écran de la galerie comparé à la maquette validée, valeur par valeur ; garanties de la section 2 (artefacts identiques à l'octet, garde des modes perdus, repli local) ; `npm test`, `npm run typecheck`, `npm run build`, `npm run agents:diff`.
+- [x] 4.14 (55750073) Revue de conformité : chaque écran de la galerie comparé à la maquette validée, valeur par valeur ; garanties de la section 2 (artefacts identiques à l'octet, garde des modes perdus, repli local) ; `npm test`, `npm run typecheck`, `npm run build`, `npm run agents:diff`.
   - Dépend de : 4.12, 4.13. Agent : Claude, revue Opus, puis la conversation principale.
 - [ ] 4.15 Publication du kit et des paquets qui en dépendent, après la vérification complète.
   - Dépend de : 4.14. Agent : la conversation principale.
