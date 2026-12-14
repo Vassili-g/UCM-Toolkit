@@ -1,8 +1,7 @@
 /**
- * L'alerte d'un fichier que personne n'a déclaré UCM. Elle prend la place des
- * onglets de la barre latérale du mode Tokens : Corrections, Questions et À
- * faire dans Figma ne s'ouvrent qu'après la déclaration, que la Configuration
- * porte. Le bouton n'écrit rien.
+ * L'alerte d'un fichier sans déclaration UCM précède les onglets du mode Tokens
+ * quand un constat de style existe. Sans constat de style, les onglets restent
+ * masqués. La Configuration porte la déclaration. Le bouton n'écrit rien.
  */
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';

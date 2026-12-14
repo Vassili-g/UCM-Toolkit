@@ -1,7 +1,6 @@
 /**
  * Les états du domaine `structure` : les constats à régler dans Figma et les corrections de structure, rangés par catégorie dans l'onglet
- * Constats du mode Tokens. Le sandbox du
- * domaine n'existe pas encore : l'état joue le message `structure` qu'il rendra, sous la demande 1 de ce domaine, que l'interface numérote à part.
+ * Constats du mode Tokens. Chaque état joue le message `structure` du sandbox sous la demande 1 de ce domaine, que l'interface numérote à part.
  */
 const { releveDeStructure, bilanDeStructure, structure } = require('../structure/donnees.cjs');
 const { messages } = require('../nomenclature/donnees.cjs');
@@ -541,5 +540,7 @@ ETATS.push({
   existe: true,
   atteinte: ouvertIntegrite(integrite.releveDeVocabulaire(), integrite.vocabulaire, CARTES_DE_CORRECTION),
 });
+
+ETATS.push(...require('./styles.cjs').ETATS);
 
 module.exports = { ETATS };
