@@ -1,0 +1,31 @@
+name: Navigateurs des tests
+description: >-
+  Installe les navigateurs de Playwright et la police Inter 3.19 avant les
+  tests. `npm test` porte des tests du socle et de l'Exporter qui ouvrent
+  Chromium et mesurent des lignes à 520 px : sans Chromium ils ne se lancent
+  pas, sans Inter Chromium prend une police plus large et leurs mesures
+  échouent ici seulement. Les jobs `test`, `cascade` et la publication
+  l'appellent, pour que les trois mesurent avec la même police.
+inputs:
+  navigateurs:
+    description: Les navigateurs de Playwright à installer, séparés par des espaces.
+    default: chromium
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: npx playwright install --with-deps ${{ inputs.navigateurs }}
+    # Inter 3.19, en Regular, Medium et SemiBold, est ce que le poste qui écrit
+    # ces tests installe. Figma l'emploie sans que les interfaces l'embarquent.
+    - name: Installer Inter 3.19
+      shell: bash
+      run: |
+        curl -sSL -o inter.zip https://github.com/rsms/inter/releases/download/v3.19/Inter-3.19.zip
+        echo "150ab6230d1762a57bebf35dfc04d606ff91598a31d785f7f100356ecdcc0032  inter.zip" | sha256sum -c
+        mkdir -p ~/.local/share/fonts
+        for graisse in Regular Medium SemiBold; do
+          unzip -j -o inter.zip "Inter Hinted for Windows/Desktop/Inter-$graisse.ttf" -d ~/.local/share/fonts
+        done
+        rm inter.zip
+        fc-cache -f
+        fc-list | grep "Inter-"
