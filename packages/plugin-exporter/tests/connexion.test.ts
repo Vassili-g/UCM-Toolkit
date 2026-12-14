@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  causeDeLErreur,
   causeDepuisStatut,
   etatDeCarte,
   etatDeConnexion,
@@ -20,6 +21,7 @@ const TOUTES: CauseConnexion[] = [
   'jeton-refuse',
   'acces-refuse',
   'depot-introuvable',
+  'branche-introuvable',
   'depot-mal-decrit',
   'forge-indisponible',
   'reseau',
@@ -31,6 +33,30 @@ test('le statut HTTP décide de la cause, et l’absence de réponse aussi', () 
   assert.equal(causeDepuisStatut(404), 'depot-introuvable');
   assert.equal(causeDepuisStatut(500), 'forge-indisponible');
   assert.equal(causeDepuisStatut(null), 'reseau');
+});
+
+test('une branche de base introuvable passe avant le 404 du dépôt', () => {
+  assert.equal(causeDeLErreur({ status: 404, brancheIntrouvable: null }), 'depot-introuvable');
+  assert.equal(causeDeLErreur({ status: 404, brancheIntrouvable: 'master' }), 'branche-introuvable');
+  assert.equal(causeDeLErreur({ status: null, brancheIntrouvable: null }), 'reseau');
+});
+
+test('la branche introuvable nomme la branche dans la pastille et dans le geste, dans les mots de sa forge', () => {
+  const precision = { termes: TERMES_GITLAB, nom: 'design-system', branche: 'master' };
+  assert.equal(etatDeConnexion('branche-introuvable', precision).pastille, 'design-system : Branche « master » introuvable');
+  assert.equal(
+    etatDeConnexion('branche-introuvable', precision).geste,
+    'GitLab ne trouve aucune branche « master » dans ce projet. Corrigez la branche de base dans la configuration, puis enregistrez.',
+  );
+  assert.equal(
+    etatDeConnexion('branche-introuvable', { termes: TERMES_GITHUB, branche: 'master' }).geste,
+    'GitHub ne trouve aucune branche « master » dans ce repository. Corrigez la branche de base dans la configuration, puis enregistrez.',
+  );
+  assert.equal(etatDeCarte('branche-introuvable', precision).statut, 'Branche introuvable');
+  assert.equal(
+    gesteApresEchecDePublication(404, TERMES_GITHUB, 'La branche de base ne peut pas être lue.', 'master'),
+    etatDeConnexion('branche-introuvable', { termes: TERMES_GITHUB, branche: 'master' }).geste,
+  );
 });
 
 test('seules la vérification et le succès n’attendent aucun geste', () => {

@@ -12,11 +12,58 @@ export type { TermesDeForge } from './termes';
 /**
  * Erreur réseau nettoyée : statut et message, jamais les en-têtes. Le statut
  * distingue une panne réseau d'une configuration du dépôt invalide.
+ * `brancheIntrouvable` nomme la branche de base que la forge ne trouve pas,
+ * le dépôt lui-même étant trouvé : le statut 404 seul ne le dit pas.
  */
 export class ErreurDeForge extends Error {
-  constructor(message: string, public readonly status: number | null = null) {
+  constructor(
+    message: string,
+    public readonly status: number | null = null,
+    public readonly brancheIntrouvable: string | null = null,
+  ) {
     super(message);
     this.name = 'ErreurDeForge';
+  }
+}
+
+/** La forge répond 404 sur la branche de base : le test de connexion et la publication la nomment de la même façon. */
+export function erreurDeBrancheIntrouvable(branche: string): ErreurDeForge {
+  return new ErreurDeForge(
+    'La branche de base ne peut pas être lue. Faites vérifier cette branche par un développeur.',
+    404,
+    branche,
+  );
+}
+
+/**
+ * Le test de connexion : lit le dépôt, puis sa branche de base. Un 404 de lecture de fichier vaut « absent » : une branche
+ * fautive ne doit pas passer pour un dépôt sans configuration.
+ */
+export async function testerLeDepotEtSaBranche(lireLeDepot: () => Promise<unknown>, lireLaBranche: () => Promise<unknown>, branche: string): Promise<void> {
+  await lireLeDepot();
+  if (!(await lireLaBranche())) throw erreurDeBrancheIntrouvable(branche);
+}
+
+/** Le délai de chaque appel de forge. Une connexion que le réseau ne ferme ni ne refuse suspendrait sinon l'opération. */
+export const DELAI_D_APPEL_MS = 30_000;
+
+/**
+ * `fetch` borné par `DELAI_D_APPEL_MS`. Le délai rejette l'appel, que les
+ * adaptateurs rangent comme un échec réseau. La course remplace `AbortSignal`,
+ * que les types du sandbox Figma ne déclarent pas pour `fetch` ; la requête
+ * abandonnée se termine d'elle-même, sans qu'on en lise le résultat.
+ */
+export async function fetchAvecDelai(url: string, init: RequestInit): Promise<Response> {
+  let minuteur: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const appel = fetch(url, init);
+    appel.catch(() => undefined);
+    const delai = new Promise<never>((_resoudre, rejeter) => {
+      minuteur = setTimeout(() => rejeter(new Error('Délai dépassé.')), DELAI_D_APPEL_MS);
+    });
+    return await Promise.race([appel, delai]);
+  } finally {
+    if (minuteur !== undefined) clearTimeout(minuteur);
   }
 }
 

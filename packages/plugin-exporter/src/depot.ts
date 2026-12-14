@@ -32,7 +32,7 @@ import { catalogueDepuisTokens } from '@ucm-kit/core/controles';
 import { texteDuType } from 'ucm-plugin-socle/src/ui/Alerte';
 
 import { utf8ByteLength } from './base64';
-import { causeDepuisStatut } from './connexion';
+import { causeDeLErreur } from './connexion';
 import type { CauseConnexion } from './connexion';
 import { dateDeCreation, ErreurDeDescription, ErreurDeForge } from './forges/forge';
 import type { Forge, VersionDeFichier, VersionPubliee } from './forges/forge';
@@ -342,6 +342,8 @@ export type DiagnosticConnexion = {
   cause: CauseConnexion;
   statut?: number | null;
   detail?: string;
+  /** La branche de base que la forge ne trouve pas, pour la cause `branche-introuvable`. */
+  branche?: string;
   layout: RepositoryLayout | null;
 };
 
@@ -361,7 +363,12 @@ export async function diagnostiquerConnexion(forge: Forge): Promise<DiagnosticCo
     // Une erreur qui n'est pas une réponse de la forge ne dit rien du réseau ni
     // des droits : la nommer autrement serait attribuer une cause non établie.
     if (!(error instanceof ErreurDeForge)) return { cause: 'forge-indisponible', layout: null };
-    return { cause: causeDepuisStatut(error.status), statut: error.status, layout: null };
+    return {
+      cause: causeDeLErreur(error),
+      statut: error.status,
+      ...(error.brancheIntrouvable !== null ? { branche: error.brancheIntrouvable } : {}),
+      layout: null,
+    };
   }
 
   /*
@@ -377,7 +384,7 @@ export async function diagnostiquerConnexion(forge: Forge): Promise<DiagnosticCo
       return { cause: 'depot-mal-decrit', detail: error.message, layout: null };
     }
     if (error instanceof ErreurDeForge) {
-      return { cause: causeDepuisStatut(error.status), statut: error.status, layout: null };
+      return { cause: causeDeLErreur(error), statut: error.status, layout: null };
     }
     return { cause: 'forge-indisponible', layout: null };
   }

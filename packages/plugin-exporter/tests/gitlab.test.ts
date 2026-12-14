@@ -375,7 +375,7 @@ test('un jeton ne part que dans l’en-tête de sa forge', async () => {
       await github.testerDepot();
     },
   );
-  const [versGitlab, versGithub] = appels;
+  const [versGitlab, , versGithub] = appels;
   assert.equal(versGitlab.headers['PRIVATE-TOKEN'], 'glpat-jamais-logue');
   assert.equal('Authorization' in versGitlab.headers, false);
   assert.equal(versGithub.headers.Authorization, 'Bearer ghp_x');
