@@ -120,3 +120,68 @@ test('le formulaire du tiroir reste sans cadre au repos et au survol, la carte d
     await navigateur.close();
   }
 });
+
+// [P49, 4.14] Valeurs de la maquette validée que la revue de conformité a trouvées absentes de la galerie.
+
+test('la bande des changements tient son titre sur une ligne en 600, son compte à 11 px en 600, et la bande tenue garde ses règles', async () => {
+  const navigateur = await chromium.launch({ headless: true });
+  try {
+    const page = await navigateur.newPage();
+    await page.setContent('<div class="chg-section"><button class="bande-element"><span class="titre">Titre</span><span class="nombre">56</span></button></div>'
+      + '<div class="chg-section"><button class="bande-element tenue"><span class="titre">Rien</span></button></div>');
+    await page.addStyleTag({ content: ENTREES.feuille });
+    const lire = (selecteur: string) => page.locator(selecteur).evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { poids: style.fontWeight, taille: style.fontSize, blanc: style.whiteSpace, coupe: style.textOverflow };
+    });
+    assert.deepEqual(await lire('.chg-section:first-child .titre'), { poids: '600', taille: '13px', blanc: 'nowrap', coupe: 'ellipsis' });
+    assert.deepEqual(await lire('.chg-section:first-child .nombre'), { poids: '600', taille: '11px', blanc: 'normal', coupe: 'clip' });
+    assert.equal((await lire('.chg-section:last-child .titre')).poids, '500');
+  } finally {
+    await navigateur.close();
+  }
+});
+
+test('la liste des destinations espace ses options de 12 px, ses filets de 8 px, et ses actions prennent toute la largeur', async () => {
+  const navigateur = await chromium.launch({ headless: true });
+  try {
+    const page = await navigateur.newPage({ viewport: { width: 520, height: 600 } });
+    await page.setContent('<div style="width:400px"><div class="destinations-du-tiroir">'
+      + '<button class="option-de-destination">A</button><button class="option-de-destination">B</button><hr class="filet-du-tiroir">'
+      + '<button class="option-de-destination">C</button><hr class="filet-du-tiroir">'
+      + '<div class="actions-du-tiroir"><button class="btn btn-texte action-du-tiroir">Ajouter</button></div></div></div>');
+    await page.addStyleTag({ content: ENTREES.feuille });
+    const boites = await page.locator('.destinations-du-tiroir > *, .action-du-tiroir').evaluateAll((elements) => elements.map((element) => {
+      const { top, bottom, width } = element.getBoundingClientRect();
+      return { top, bottom, width };
+    }));
+    const [a, b, filet, c, , actions, action] = boites;
+    assert.equal(b.top - a.bottom, 12, 'deux options sont à 12 px (écart serré et marge entre options)');
+    assert.equal(filet.top - b.bottom, 4 + 8, 'le filet suit son option à l’écart serré plus sa marge');
+    assert.equal(c.top - filet.bottom, 4 + 8);
+    assert.equal(action.width, actions.width);
+  } finally {
+    await navigateur.close();
+  }
+});
+
+test('les cinq filtres des changements tiennent sur une ligne à la largeur minimale de 520 px', async () => {
+  const navigateur = await chromium.launch({ headless: true });
+  try {
+    const page = await navigateur.newPage({ viewport: { width: 520, height: 900 } });
+    const filtres = [['Tout', 56], ['Modifiées', 6], ['Renommées', 1], ['Nouvelles', 3], ['Retirées', 46]]
+      .map(([nom, compte]) => `<button class="puce-element"><span>${nom}</span><span class="nombre">${compte}</span></button>`).join('');
+    await page.setContent(`<div class="feuille-voile feuille-voile-haut"><section class="feuille"><div class="feuille-corps"><div class="sommaire-elements">${filtres}</div></div></section></div>`);
+    await page.addStyleTag({ content: ENTREES.feuille });
+    const boite = await page.locator('.sommaire-elements').boundingBox();
+    assert.ok(boite);
+    const boutons = await page.locator('.puce-element').evaluateAll((elements) => elements.map((element) => {
+      const { top, right, height } = element.getBoundingClientRect();
+      return { top, right, height };
+    }));
+    assert.deepEqual(boutons.map(({ top }) => top), Array(5).fill(boutons[0].top));
+    assert.ok(boutons.every(({ height, right }) => height === 28 && right <= boite.x + boite.width + 0.1), JSON.stringify({ boite, boutons }));
+  } finally {
+    await navigateur.close();
+  }
+});

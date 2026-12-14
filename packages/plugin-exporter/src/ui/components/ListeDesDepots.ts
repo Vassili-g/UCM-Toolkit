@@ -54,7 +54,7 @@ export interface ListeDesDepotsUi {
 
 export function createListeDesDepots({ auChoisir, auDemanderLaVue, auFermerLAjout }: OptionsListeDesDepots): ListeDesDepotsUi {
   const destination = document.createElement('div');
-  destination.className = 'page-stack';
+  destination.className = 'destinations-du-tiroir';
 
   const gestion = document.createElement('div');
   gestion.className = 'page-stack';
@@ -130,6 +130,7 @@ export function createListeDesDepots({ auChoisir, auDemanderLaVue, auFermerLAjou
     variant: 'secondary',
     onClick: () => auDemanderLaVue('ajout'),
   });
+  ajouter.prepend(creerSvgDuSigne('ajouter', 14));
 
   function rafraichirLaGestion() {
     panneauIllisible.hidden = !illisible;
@@ -144,7 +145,7 @@ export function createListeDesDepots({ auChoisir, auDemanderLaVue, auFermerLAjou
   function actionDuTiroir(libelle: string, signe: string, vue: Extract<VueDuTiroir, 'ajout' | 'gestion'>): HTMLButtonElement {
     const bouton = createButton({ label: libelle, variant: 'texte', onClick: () => auDemanderLaVue(vue) });
     bouton.classList.add('action-du-tiroir');
-    bouton.prepend(creerSvgDuSigne(signe, 14));
+    bouton.prepend(creerSvgDuSigne(signe, 16));
     return bouton;
   }
 
@@ -152,7 +153,7 @@ export function createListeDesDepots({ auChoisir, auDemanderLaVue, auFermerLAjou
   function rendreLaDestination(reglages: ReglagesPublics) {
     // Sans dépôt actif, ou en export local, l'export est téléchargé : l'option du poste est celle qui est choisie.
     const surLePoste = reglages.exportLocal || reglages.actif === null;
-    const options = reglages.depots.map((depot) => creerOptionDeDestination({
+    const optionsDesDepots = reglages.depots.map((depot) => creerOptionDeDestination({
       signe: 'depot',
       nom: depot.nom,
       detail: TEXTES.destination.ligneDuDepot(depot.baseBranch, TERMES[depot.forge].forge),
@@ -162,7 +163,7 @@ export function createListeDesDepots({ auChoisir, auDemanderLaVue, auFermerLAjou
         auChoisir();
       },
     }));
-    options.push(creerOptionDeDestination({
+    const optionDuPoste = creerOptionDeDestination({
       signe: 'telecharger',
       nom: TEXTES.destination.telechargerSurCePoste,
       detail: TEXTES.destination.detailDuPoste,
@@ -171,11 +172,17 @@ export function createListeDesDepots({ auChoisir, auDemanderLaVue, auFermerLAjou
         if (!surLePoste) versSandbox({ type: 'export-local', valeur: true });
         auChoisir();
       },
-    }));
+    });
     const actions = document.createElement('div');
     actions.className = 'actions-du-tiroir';
     actions.append(actionDuTiroir(TEXTES.destination.ajouter, 'ajouter', 'ajout'), actionDuTiroir(TEXTES.destination.gerer, 'depot', 'gestion'));
-    destination.replaceChildren(...options, actions);
+    // Un filet sépare les dépôts, le poste et les deux actions (maquette S7).
+    const filet = () => {
+      const trait = document.createElement('hr');
+      trait.className = 'filet-du-tiroir';
+      return trait;
+    };
+    destination.replaceChildren(...optionsDesDepots, ...(optionsDesDepots.length > 0 ? [filet()] : []), optionDuPoste, filet(), actions);
   }
 
   return {

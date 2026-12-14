@@ -1,5 +1,5 @@
 /**
- * Une carte de dépôt : repliée, le nom et l'état ou « Se connecter » ; dépliée, les champs du dépôt, le geste de son test et
+ * Une carte de dépôt : repliée, le nom, la branche, la forge et l'état ou « Se connecter » ; dépliée, les champs du dépôt, le geste de son test et
  * l'endroit où ses exports vont. Les champs sont ceux du socle (`creerChamp`).
  *
  * La carte repliée porte deux commandes voisines, le bouton de dépli et « Se connecter » : un bouton ne se place pas dans un
@@ -108,6 +108,9 @@ export function createCarteDepot({ cle, formulaire, onEnregistrer, onSupprimer, 
   });
   seConnecter.hidden = true;
   entete.append(deplier, statut, seConnecter);
+
+  const identification = document.createElement('p');
+  identification.className = 'field-help';
 
   // Rendre toute l'entete cliquable pour deplier/replier
   entete.addEventListener('click', (e) => {
@@ -283,11 +286,13 @@ export function createCarteDepot({ cle, formulaire, onEnregistrer, onSupprimer, 
 
   const actions = document.createElement('div');
   actions.className = 'carte-depot-actions';
-  actions.append(enregistrer, supprimer);
+  // L'abandon précède l'action principale dans le formulaire d'ajout validé par la maquette.
+  if (formulaire) actions.append(supprimer, enregistrer);
+  else actions.append(enregistrer, supprimer);
 
   corps.append(geste, repoUrl.element, baseBranch.element, destination, jeton.element, erreurGenerale, actions);
   if (formulaire) element.append(corps);
-  else element.append(entete, corps);
+  else element.append(entete, identification, corps);
 
   /** Le statut à droite du nom : celui du dépôt actif, ou « Se connecter ». */
   function rafraichirEntete() {
@@ -304,6 +309,7 @@ export function createCarteDepot({ cle, formulaire, onEnregistrer, onSupprimer, 
       depot = recu;
       actif = estActif;
       deplier.textContent = recu.nom;
+      identification.textContent = TEXTES.destination.ligneDuDepot(recu.baseBranch, TERMES[recu.forge].forge);
       if (changeDActif) {
         statut.textContent = estActif ? T.connexion : '';
         statut.dataset.state = 'checking';
