@@ -14,6 +14,8 @@ export const CLES_D_ARCHITECT = {
   ignorer: 'ignorer',
   justificationsDesIgnores: 'justifications-des-ignores',
   libraryChoisie: 'library-choisie',
+  /** Les noms des collections de tokens de composant que le designer coche en structure libre : un tableau JSON de textes (P46, 3.3). */
+  collectionsDuComposant: 'collections-du-composant',
   niveauDeContraste: 'niveau-de-contraste',
   cleDuFichierDesTokens: 'cle-du-fichier-des-tokens',
   preparations: 'preparations',

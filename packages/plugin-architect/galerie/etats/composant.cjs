@@ -56,6 +56,19 @@ const ETATS = [
     existe: true, atteinte: [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu), { clic: '.bouton-panneau' }, { clic: '.barre .icon-button', attendre: '.config-liste' }],
   },
   {
+    id: 'configuration-collections-des-tokens', titre: 'Configuration, collections des tokens de composant', quand: 'Le fichier est en structure libre ; le designer ouvre la Configuration, qui liste les collections du fichier et celles de la library retenue, une seule cochée.',
+    regarder: 'Sous Library de tokens, l’intertitre « Collections des tokens de composant », son aide, puis une rangée par collection : Btn (cochée, « Ce fichier »), Couleurs (« Ce fichier ») et Tokens (« Atelier »).',
+    existe: true, atteinte: [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu), { clic: '.barre .icon-button', attendre: '.config-liste' },
+      { message: { type: 'configuration', library: { cle: 'Atelier', nom: 'Atelier', liaisons: 3 }, candidates: [{ cle: 'Atelier', nom: 'Atelier', liaisons: 3 }], niveau: 'AA',
+        collections: [{ nom: 'Btn', library: null, cochee: true }, { nom: 'Couleurs', library: null, cochee: false }, { nom: 'Tokens', library: 'Atelier', cochee: false }] }, attendre: '#collections-des-tokens:not([hidden])' }],
+  },
+  {
+    id: 'configuration-collections-sans-collection', titre: 'Configuration, aucune collection de variables', quand: 'Le fichier est en structure libre ; ni lui ni sa library n’ont de collection de variables.',
+    regarder: 'Sous l’aide de l’intertitre « Collections des tokens de composant », la phrase « Ce fichier et sa library n’ont aucune collection de variables. » ; aucune rangée.',
+    existe: true, atteinte: [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu), { clic: '.barre .icon-button', attendre: '.config-liste' },
+      { message: { type: 'configuration', library: null, candidates: [], niveau: 'AA', collections: [] }, attendre: '#collections-des-tokens:not([hidden])' }],
+  },
+  {
     id: 'u2-variant-en-lecture', titre: 'Autre variant, pendant la lecture', quand: 'Alert est analysé et le designer choisit Severity « error » dans la section Variants ; la lecture n’a pas encore répondu.',
     regarder: 'L’écran ne bouge pas : l’en-tête, l’aperçu, la section Variants et les lignes restent ; une barre fine passe sous l’en-tête ; la puce « error » est choisie, seule dans sa ligne Severity.',
     existe: true, atteinte: [...ouvrir(alertEnJeu), { message: analyseAlert }, { clic: '.valeur-axe[data-propriete="Severity"][data-valeur="error"]' }],

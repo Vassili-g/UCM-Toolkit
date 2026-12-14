@@ -50,7 +50,7 @@ const MESSAGES_DU_SANDBOX = new Set(['preferences', 'preferences-rangees', 'prog
 /** Les demandes qu'un explorateur en lecture seule peut envoyer. */
 const DEMANDES_PERMISES = new Set(['lire-preferences', 'ranger-preferences', 'lire-releve', 'lire-structure', 'annuler', 'lire-composant', 'changer-disposition', 'resize',
   // L'analyse, les corrections, les questions, les ignorés et la configuration.
-  'analyser', 'annuler-analyse', 'appliquer-corrections', 'selectionner', 'servir-de-modele', 'repondre', 'annuler-reponse', 'ignorer', 'ne-plus-ignorer', 'lire-configuration', 'ranger-library', 'ranger-niveau', 'annuler-structure',
+  'analyser', 'annuler-analyse', 'appliquer-corrections', 'selectionner', 'servir-de-modele', 'repondre', 'annuler-reponse', 'ignorer', 'ne-plus-ignorer', 'lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-niveau', 'annuler-structure',
   // La préparation des tokens et la création de ses variables.
   'preparer', 'lire-preparations', 'lire-texte', 'creer-variables', 'abandonner-preparation', 'copier-preparation', 'lier-preparation',
   // La lecture des noms que Nomenclature demande dès que son bilan arrive : l'analyse, les lignes d'un groupe et les termes.

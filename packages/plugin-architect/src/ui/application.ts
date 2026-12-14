@@ -68,6 +68,8 @@ export interface Application {
   ouvrirLaConfiguration(): void;
   /** Vrai tant que la Configuration est ouverte. */
   configurationOuverte(): boolean;
+  /** Ouvre la Configuration, ou la laisse ouverte, sur la section des collections des tokens de composant (structure libre). */
+  ouvrirLesCollectionsDesTokens(): void;
   /** Pose la recherche que le designer tape dans le champ de l'arbre. */
   rechercher(texte: string): void;
   /** Écrit une recherche dans le champ de l'arbre, comme si le designer l'avait tapée, et ferme la fiche. */
@@ -122,6 +124,8 @@ export interface Branchements {
   /** Absents, la Configuration ne se ferme pas par le bouton de la barre et se lit fermée. */
   readonly fermerLaConfiguration?: () => void;
   readonly configurationOuverte?: () => boolean;
+  /** Absent, le lien « Changer » de l'analyse ouvre seulement la Configuration. */
+  readonly ouvrirLesCollectionsDesTokens?: () => void;
   readonly montrerDansLaTable: (variable: string) => void;
   /** Appelé après l'envoi de `lire-releve`, au geste Actualiser comme à l'ouverture (`auDemarrage`) : relance les noms et suit la fin de l'analyse. */
   readonly actualiser?: (auDemarrage: boolean) => void;
@@ -215,6 +219,11 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
     },
     configurationOuverte() {
       return branchements().configurationOuverte?.() ?? false;
+    },
+    ouvrirLesCollectionsDesTokens() {
+      const branchement = branchements();
+      if (branchement.ouvrirLesCollectionsDesTokens) branchement.ouvrirLesCollectionsDesTokens();
+      else if (!branchement.configurationOuverte?.()) branchement.ouvrirLaConfiguration();
     },
     basculerRepli(cle) {
       if (etat.replies.has(cle)) etat.replies.delete(cle);

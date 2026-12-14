@@ -24,6 +24,8 @@ export interface OptionsDAnalyse { readonly garderLaSession?: boolean; readonly 
   readonly declaration?: string;
   /** Les clés d'Ignorer que la racine du fichier range. */
   readonly ignores?: readonly string[];
+  /** Les noms des collections de tokens de composant que la racine du fichier range (P46, 3.3). */
+  readonly collectionsDuComposant?: readonly string[];
   /** Le rangement du sceau : avec lui, l'analyse pose le sceau comme le fait le sandbox après une demande d'Analyser. */
   readonly sceau?: (contexte: any) => Rangement;
   /** Des lecteurs qui remplacent ceux de Figma : une lecture du fichier qui lève rend l'analyse partielle. */
@@ -33,7 +35,8 @@ export interface OptionsDAnalyse { readonly garderLaSession?: boolean; readonly 
 export async function analyserDocument(doc: DocumentGenere, options: OptionsDAnalyse = {}): Promise<ResultatDAnalyse> {
   const { figma: monde, journal } = doubleDuDocument(doc);
   const sansIgnores = options.declaration === undefined ? monde : avecLaDeclaration(monde, options.declaration);
-  const figma = options.ignores === undefined ? sansIgnores : avecLaDonneeDeLaRacine(sansIgnores, CLES_D_ARCHITECT.ignorer, JSON.stringify(options.ignores));
+  const avecIgnores = options.ignores === undefined ? sansIgnores : avecLaDonneeDeLaRacine(sansIgnores, CLES_D_ARCHITECT.ignorer, JSON.stringify(options.ignores));
+  const figma = options.collectionsDuComposant === undefined ? avecIgnores : avecLaDonneeDeLaRacine(avecIgnores, CLES_D_ARCHITECT.collectionsDuComposant, JSON.stringify(options.collectionsDuComposant));
   const globale = globalThis as { figma?: unknown };
   const precedent = globale.figma;
   globale.figma = figma;

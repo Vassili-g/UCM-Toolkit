@@ -304,6 +304,10 @@ branchements = {
   ouvrirLaConfiguration: () => nomenclature.coquille.ouvrirLaConfiguration(),
   fermerLaConfiguration: () => nomenclature.coquille.fermerLaConfiguration(),
   configurationOuverte: () => nomenclature.coquille.etat().ecran === 'configuration',
+  ouvrirLesCollectionsDesTokens() {
+    if (nomenclature.coquille.etat().ecran !== 'configuration') nomenclature.coquille.ouvrirLaConfiguration();
+    nomenclature.montrerLesCollectionsDesTokens();
+  },
   annoncer(texte, zoneDeSecours) {
     annonceTexte.textContent = texte;
     secours.hidden = zoneDeSecours === undefined;

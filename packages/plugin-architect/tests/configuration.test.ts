@@ -2,20 +2,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { CLE_ARCHITECTURE_DU_FICHIER, CLES_D_ARCHITECT, ESPACE_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
 import { journaliserLesCreations } from '../src/ecriture/journal';
+import { lireLesCollectionsRangees } from '../src/ecriture/configuration';
 import { creerPortDeRegles } from '../src/ecriture/noms';
 import type { PluginMessage } from '../src/messages';
 import { retenirLesLiaisons } from '../src/sandbox/bibliotheque';
-import { CLE_DU_NIVEAU, libraryDeReference, lireLeNiveau, traiter } from '../src/sandbox/configuration';
+import { CLE_DU_NIVEAU, librariesDuComposant, libraryDeReference, lireLeNiveau, traiter } from '../src/sandbox/configuration';
 import type { Contexte } from '../src/sandbox/contexte';
 import { commencerUneAnalyse, correctionsDeLAnalyse, curseurDeLAnalyse, journalDesChangements, prendreLaPlaceDUneEcriture, reinitialiserLAnalyse } from '../src/sandbox/analyse';
 import { atelierDEcriture, type VariableDEcriture } from './figmaDeTest';
 
 interface Collection { key: string; name: string; libraryName: string; variables: { key: string; name: string; resolvedType: string }[] }
 
-function banc(collections: Collection[], options: { donnees?: Map<string, string>; sansTeamLibrary?: boolean; stockageQuiLeve?: boolean } = {}) {
+function banc(collections: Collection[], options: { donnees?: Map<string, string>; sansTeamLibrary?: boolean; stockageQuiLeve?: boolean; locales?: { name: string; remote?: boolean }[] } = {}) {
   const stockage = new Map<string, unknown>();
   const donnees = options.donnees ?? new Map<string, string>();
   const envoyes: PluginMessage[] = [];
@@ -28,6 +29,7 @@ function banc(collections: Collection[], options: { donnees?: Map<string, string
       getSharedPluginData(espace: string, cle: string) { return donnees.get(`${espace}/${cle}`) ?? ''; },
       setSharedPluginData(espace: string, cle: string, valeur: string) { donnees.set(`${espace}/${cle}`, valeur); },
     },
+    ...(options.locales ? { variables: { async getLocalVariableCollectionsAsync() { return options.locales!.map(({ name, remote }) => ({ name, remote: remote ?? false })); } } } : {}),
     ...(options.sansTeamLibrary ? {} : {
       teamLibrary: {
         async getAvailableLibraryVariableCollectionsAsync() { return collections.map(({ key, name, libraryName }) => ({ key, name, libraryName })); },
@@ -211,4 +213,107 @@ test('un autre niveau périme l’analyse ; le même niveau ou un stockage qui l
   assert.deepEqual(await changements(banc(deux), { type: 'ranger-niveau', niveau: 'AA' }), { perimes: 0, entrees: [] });
   assert.deepEqual(await changements(banc(deux, { stockageQuiLeve: true }), { type: 'ranger-niveau', niveau: 'AAA' }), { perimes: 0, entrees: [] });
   reinitialiserLAnalyse();
+});
+
+// P46 3.3 : les collections de tokens de composant que le designer coche en structure libre.
+
+const CLE_COLLECTIONS = `${ESPACE_ARCHITECT}/${CLES_D_ARCHITECT.collectionsDuComposant}`;
+const EN_UCM = new Map([[`${ESPACE_ARCHITECT}/${CLE_ARCHITECTURE_DU_FICHIER}`, texteDeLArchitectureDuFichier(true)]]);
+const avecLibrary: Collection[] = [
+  { key: 'a1', name: 'Tokens', libraryName: 'Alpha', variables: [{ key: 'va', name: 'accent/fond', resolvedType: 'COLOR' }] },
+  { key: 'b1', name: 'Autre', libraryName: 'Beta', variables: [{ key: 'vb', name: 'accent/fond', resolvedType: 'COLOR' }] },
+];
+const locales = [{ name: 'Btn' }, { name: 'Couleurs' }, { name: 'Distante', remote: true }];
+
+test('en structure libre, lire-configuration liste les collections que l’analyse lit : celles de la library retenue, pas celles du fichier', async () => {
+  retenirLesLiaisons(new Map([['va', 3]]));
+  const b = banc(avecLibrary, { locales, donnees: new Map([[CLE_COLLECTIONS, JSON.stringify(['Btn', 'Tokens'])]]) });
+  await traiter({ type: 'lire-configuration' }, b.contexte);
+  assert.deepEqual(b.derniere().collections, [{ nom: 'Tokens', library: 'Alpha', cochee: true }]);
+  retenirLesLiaisons(new Map());
+});
+
+test('en structure libre sans library retenue, lire-configuration liste les collections du fichier, cochées d’après le choix rangé', async () => {
+  retenirLesLiaisons(new Map());
+  const b = banc(avecLibrary, { locales, donnees: new Map([[CLE_COLLECTIONS, JSON.stringify(['Btn', 'Tokens'])]]) });
+  await traiter({ type: 'lire-configuration' }, b.contexte);
+  assert.equal(b.derniere().library, null);
+  assert.deepEqual(b.derniere().collections, [
+    { nom: 'Btn', library: null, cochee: true },
+    { nom: 'Couleurs', library: null, cochee: false },
+  ]);
+});
+
+test('en structure UCM, lire-configuration n’envoie aucune liste de collections, même avec un choix rangé', async () => {
+  const donnees = new Map([...EN_UCM, [CLE_COLLECTIONS, JSON.stringify(['Btn'])]]);
+  const b = banc(avecLibrary, { locales, donnees });
+  await traiter({ type: 'lire-configuration' }, b.contexte);
+  assert.equal('collections' in b.derniere(), false);
+});
+
+test('une library illisible ou sans teamLibrary laisse les collections du fichier ; une lecture locale qui lève laisse la liste vide', async () => {
+  const sans = banc(avecLibrary, { locales, sansTeamLibrary: true });
+  await traiter({ type: 'lire-configuration' }, sans.contexte);
+  assert.deepEqual(sans.derniere().collections?.map(({ nom }) => nom), ['Btn', 'Couleurs']);
+  const aucune = banc([]);
+  await traiter({ type: 'lire-configuration' }, aucune.contexte);
+  assert.deepEqual(aucune.derniere().collections, []);
+});
+
+test('ranger-collections range les noms triés, sans doublon, dans le document ; la liste rangée se relit et se coche', async () => {
+  const b = banc(avecLibrary, { locales });
+  await traiter({ type: 'ranger-collections', noms: ['Couleurs', 'Btn', 'Btn'] }, b.contexte);
+  assert.equal(b.donnees.get(CLE_COLLECTIONS), '["Btn","Couleurs"]');
+  assert.deepEqual(lireLesCollectionsRangees(b.figma), ['Btn', 'Couleurs']);
+  assert.deepEqual(b.derniere().collections?.filter(({ cochee }) => cochee).map(({ nom }) => nom), ['Btn', 'Couleurs']);
+  assert.equal(b.stockage.size, 0, 'rien dans clientStorage : le choix est partagé par l’équipe');
+});
+
+test('une valeur rangée illisible vaut aucun choix', async () => {
+  for (const illisible of ['{pas du json', '"Btn"', '{"a":1}', '[1,2]', '[null]']) {
+    const b = banc(avecLibrary, { locales, donnees: new Map([[CLE_COLLECTIONS, illisible]]) });
+    assert.deepEqual(lireLesCollectionsRangees(b.figma), [], illisible);
+    await traiter({ type: 'lire-configuration' }, b.contexte);
+    assert.deepEqual(b.derniere().collections?.filter(({ cochee }) => cochee), [], illisible);
+  }
+  const quiLeve = banc(avecLibrary);
+  (quiLeve.figma.root as unknown as { getSharedPluginData(): string }).getSharedPluginData = () => { throw new Error('lecture refusée'); };
+  assert.deepEqual(lireLesCollectionsRangees(quiLeve.figma), []);
+});
+
+test('un autre choix de collections périme l’analyse et entre au journal ; la même liste, un refus d’écriture ou l’effacement d’un choix absent ne changent rien', async () => {
+  const rangee = () => new Map([[CLE_COLLECTIONS, '["Btn","Couleurs"]']]);
+  assert.deepEqual(await changements(banc(avecLibrary, { locales }), { type: 'ranger-collections', noms: ['Btn'] }), { perimes: 1, entrees: ['configuration'] });
+  assert.deepEqual(await changements(banc(avecLibrary, { locales, donnees: rangee() }), { type: 'ranger-collections', noms: ['Btn', 'Couleurs'] }), { perimes: 0, entrees: [] });
+  assert.deepEqual(await changements(banc(avecLibrary, { locales, donnees: rangee() }), { type: 'ranger-collections', noms: ['Couleurs', 'Btn'] }), { perimes: 0, entrees: [] }, 'l’ordre des cases ne change pas le choix');
+  assert.deepEqual(await changements(banc(avecLibrary, { locales }), { type: 'ranger-collections', noms: [] }), { perimes: 0, entrees: [] });
+  const refus = banc(avecLibrary, { locales });
+  (refus.figma.root as unknown as { setSharedPluginData(): void }).setSharedPluginData = () => { throw new Error('refus'); };
+  assert.deepEqual(await changements(refus, { type: 'ranger-collections', noms: ['Btn'] }), { perimes: 0, entrees: [] });
+  reinitialiserLAnalyse();
+});
+
+test('une liste vide efface le choix rangé et périme l’analyse', async () => {
+  const b = banc(avecLibrary, { locales, donnees: new Map([[CLE_COLLECTIONS, '["Btn"]']]) });
+  assert.deepEqual(await changements(b, { type: 'ranger-collections', noms: [] }), { perimes: 1, entrees: ['configuration'] });
+  assert.equal(b.donnees.get(CLE_COLLECTIONS), '');
+  assert.deepEqual(lireLesCollectionsRangees(b.figma), []);
+  reinitialiserLAnalyse();
+});
+
+test('les libraries candidates d’un composant sont celles qui portent une collection cochée qui donne au moins un token', () => {
+  const collections = [
+    { cle: 'a1', nom: 'Tokens', library: 'Alpha', variables: [{ cle: 'va', nom: 'accent/fond', type: 'COLOR' as const }] },
+    { cle: 'b1', nom: 'Btn', library: 'Beta', variables: [{ cle: 'vb', nom: 'accent/fond', type: 'COLOR' as const }, { cle: 'vc', nom: 'accent/bord', type: 'COLOR' as const }] },
+    { cle: 'c1', nom: 'Carte', library: 'Gamma', variables: [{ cle: 'vd', nom: 'accent/fond', type: 'COLOR' as const }] },
+  ];
+  assert.deepEqual(librariesDuComposant(collections, 'Carte'), ['Gamma'], 'sans choix, la règle du nom du jeu');
+  assert.deepEqual(librariesDuComposant(collections, 'Carte', ['Btn']), ['Beta'], 'une collection cochée sans nom de jeu tient lieu de collection du composant');
+  assert.deepEqual(librariesDuComposant(collections, 'Carte', ['Tokens', 'Btn']), ['Alpha', 'Beta']);
+  assert.deepEqual(librariesDuComposant(collections, 'Carte', ['Inconnue']), ['Gamma'], 'un choix dont aucun nom désigne une collection lue est ignoré');
+  assert.deepEqual(librariesDuComposant(collections, 'Carte', ['Inconnue', 'Btn']), ['Beta'], 'un seul nom lu garde le choix');
+  assert.equal(libraryDeReference(collections, new Map(), null, 'Carte', ['Inconnue']), 'Gamma');
+  assert.equal(libraryDeReference(collections, new Map(), null, 'Carte'), 'Gamma');
+  assert.equal(libraryDeReference(collections, new Map(), null, 'Carte', ['Btn']), 'Beta');
+  assert.equal(libraryDeReference(collections, new Map(), null, 'Carte', ['Tokens', 'Btn']), null, 'deux libraries candidates : le choix reste à faire');
 });

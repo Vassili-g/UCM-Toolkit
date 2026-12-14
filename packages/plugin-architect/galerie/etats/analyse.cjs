@@ -225,12 +225,19 @@ const ETATS = [
   },
   {
     id: 't-libre', titre: 'Analyse en structure libre', quand: 'Un fichier sans déclaration UCM ; Carte lit ses tokens dans Couleurs et Mesures.',
-    regarder: 'La ligne « Tokens de Carte lus dans Couleurs, Mesures. » sous le résumé ; trois corrections et une question à deux candidats ; ni ligne de sceau, ni Ignorer, ni Ne plus proposer sous « ⋯ ».',
+    regarder: 'La ligne « Tokens de Carte lus dans Couleurs, Mesures. » sous le résumé, suivie du bouton « Changer » dans la même alerte ; trois corrections et une question à deux candidats ; ni ligne de sceau, ni Ignorer, ni Ne plus proposer sous « ⋯ ».',
     existe: true, atteinte: analyseLibre(constatsEnStructureLibre, { sansTokens: false, collectionsDesTokens: ['Couleurs', 'Mesures'] }),
   },
   {
+    id: 't-libre-changer', titre: 'Structure libre, Changer les collections', quand: 'Le designer clique « Changer » sur la ligne des collections de Carte.',
+    regarder: 'La Configuration s’ouvre sur l’onglet Réglages ; l’intertitre « Collections des tokens de composant » est en haut de la vue, avec ses trois collections et Btn cochée.',
+    existe: true, atteinte: [...analyseLibre(constatsEnStructureLibre, { sansTokens: false, collectionsDesTokens: ['Couleurs', 'Mesures'] }),
+      { clic: '[data-action="changer-les-collections"]', attendre: '#collections-des-tokens' },
+      { message: { type: 'configuration', library: null, candidates: [], niveau: 'AA', collections: [{ nom: 'Couleurs', library: null, cochee: true }, { nom: 'Mesures', library: null, cochee: true }, { nom: 'Tokens', library: 'Atelier', cochee: false }] } }],
+  },
+  {
     id: 't-libre-sans-token', titre: 'Structure libre, aucun token', quand: 'Un fichier sans déclaration UCM ; Architect ne trouve aucun token de Carte.',
-    regarder: 'Le message « Aucun token de Carte trouvé » remplace les constats ; aucun bouton de Préparation.',
+    regarder: 'Le message « Aucun token de Carte trouvé » remplace les constats, suivi du bouton « Changer » dans la même alerte ; aucun bouton de Préparation.',
     existe: true, atteinte: analyseLibre([], { sansTokens: true }),
   },
 ].map((etat) => ({ ...etat, disposition: 'etroite' }));

@@ -78,7 +78,7 @@ import { constatsDuMoteur, sansLesDoublonsDuMoteur, sansLesPointsDUnProprietaire
 import { avecLesMentionsDeLayers } from '../mentionsDesConstats';
 import { enregistrerLesImports, idsDesLocales, lireLesVariables } from '../lecture';
 import { sujetDe, type PortDuComposant } from '../lectureDuComposant';
-import { lireLaLibraryRangee } from '../ecriture/configuration';
+import { lireLaLibraryRangee, lireLesCollectionsRangees } from '../ecriture/configuration';
 import { propositionsRetirees, separerLesIgnores } from '../ecriture/ignores';
 import { lireLesIgnores, lireLesJustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import type { PluginMessage } from '../messages';
@@ -1210,9 +1210,20 @@ function portDuComposant({ figma }: Contexte): PortDuComposant {
 }
 
 /** Une déclaration incertaine garde le choix UCM ; seules les déclarations absente ou libre ouvrent la reconnaissance libre. */
-function nomDuJeuLibre(figma: PluginAPI, nom: string): string | undefined {
+export function fichierEnStructureLibre(figma: PluginAPI): boolean {
   const declaration = declarationDuFichier(figma);
-  return declaration === 'absente' || declaration === 'libre' ? nom : undefined;
+  return declaration === 'absente' || declaration === 'libre';
+}
+
+function nomDuJeuLibre(figma: PluginAPI, nom: string): string | undefined {
+  return fichierEnStructureLibre(figma) ? nom : undefined;
+}
+
+/** Les collections cochées, seulement en structure libre : en structure UCM un choix rangé ne change rien. */
+function collectionsChoisies(figma: PluginAPI): readonly string[] | undefined {
+  if (!fichierEnStructureLibre(figma)) return undefined;
+  const choix = lireLesCollectionsRangees(figma);
+  return choix.length > 0 ? choix : undefined;
 }
 
 /** En libre, seules les libraries de tokens du composant demandent un choix. Le choix UCM porte sur toutes les libraries. */
@@ -1221,8 +1232,9 @@ async function libraryAChoisir(libraries: LibrariesEnAvance, liaisons: ReadonlyM
   if ('erreur' in issue || issue.lecture.etat !== 'lue') return false;
   const { collections } = issue.lecture;
   const libre = nomDuJeuLibre(figma, nomDuJeu);
-  const candidates = libre === undefined ? [...new Set(collections.map(({ library }) => library))] : librariesDuComposant(collections, libre);
-  return candidates.length > 1 && libraryDeReference(collections, liaisons, lireLaLibraryRangee(figma), libre) === null;
+  const choix = collectionsChoisies(figma);
+  const candidates = libre === undefined ? [...new Set(collections.map(({ library }) => library))] : librariesDuComposant(collections, libre, choix);
+  return candidates.length > 1 && libraryDeReference(collections, liaisons, lireLaLibraryRangee(figma), libre, choix) === null;
 }
 
 /** Le nombre de calques liés, par clé de variable : de quoi départager des libraries. */
@@ -1255,7 +1267,9 @@ function identifiantsParCle(releve: ReleveDeComposant): Map<string, string> {
  */
 export async function catalogueDeFigma(releve: ReleveDeComposant, jeton: JetonDAnnulation, contexte: Contexte, cooperation?: ContexteCooperatif, libraries?: LibrariesEnAvance, inventaires?: InventairesDeLaDemande, options: OptionsDeCatalogue = {}): Promise<CatalogueDeReference> {
   const retenues: { actives?: LibrariesActives } = {};
-  const catalogue = avecLesFondsDElevation(await catalogueSansFonds(releve, jeton, contexte, cooperation, libraries, inventaires, options, retenues));
+  const choix = collectionsChoisies(contexte.figma);
+  const lu = avecLesFondsDElevation(await catalogueSansFonds(releve, jeton, contexte, cooperation, libraries, inventaires, options, retenues));
+  const catalogue = choix === undefined ? lu : { ...lu, collectionsDuComposant: choix };
   const page = fondDeLaPageFigma(contexte.figma.currentPage);
   const avecLesLibraries = retenues.actives ? { ...catalogue, librariesActives: retenues.actives } : catalogue;
   return page ? { ...avecLesLibraries, fondDeLaPageFigma: page } : avecLesLibraries;
@@ -1297,7 +1311,7 @@ async function catalogueSansFonds(releve: ReleveDeComposant, jeton: JetonDAnnula
     if (lecture.etat === 'illisible') options.repliSurLeFichier?.(lireLaLibraryRangee(figma));
     if (lecture.etat === 'lue') {
       retenues.actives = librariesActivesDe(lecture);
-      const choisie = libraryDeReference(lecture.collections, liaisons, lireLaLibraryRangee(figma), nomDuJeuLibre(figma, releve.jeu.nom));
+      const choisie = libraryDeReference(lecture.collections, liaisons, lireLaLibraryRangee(figma), nomDuJeuLibre(figma, releve.jeu.nom), collectionsChoisies(figma));
       if (choisie !== null) {
         const catalogue = await lireLeCatalogueDeLibrary(figma as unknown as PortDeBibliotheque, choisie, lecture, architectureLue(figma));
         if (catalogue.etat === 'lu') {
