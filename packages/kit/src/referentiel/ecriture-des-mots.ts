@@ -19,12 +19,26 @@ const decompositions = new Map([...termesDecomposables, ...COLLECTIONS, ...Objec
   return mots.length > 1 ? [[mots.join('').toLowerCase(), mots] as const] : [];
 }));
 
+/** Le mot qui écrit le signe moins d'un nombre : `-4` s'écrit `negative-4` (Atlassian : `space.negative.100`). */
+export const MOT_DU_NOMBRE_NEGATIF = 'negative';
+
+/**
+ * Le nombre que `segment` écrit en négatif, sans son signe (`4` pour `-4`, `0.5` pour `-0.5`) ; `undefined` quand le segment ne commence pas
+ * par un signe moins suivi d'un chiffre. Un tiret ailleurs reste un séparateur (`space-4`). Seule règle du signe : le découpage, l'écriture
+ * du segment d'un token et la normalisation la lisent, car le découpage sur les tirets perdrait ce signe (`sizing/-4` deviendrait `sizing/4`).
+ */
+export function nombreNegatif(segment: string): string | undefined {
+  return /^-\d/u.test(segment) ? segment.slice(1) : undefined;
+}
+
 /**
  * Découpe un segment, sans deviner les mots d'une forme soudée absente du registre. Une forme soudée que le registre connaît (`fontfamily`)
  * se coupe où qu'elle soit : seule (`fontfamily`) ou jointe à d'autres mots (`fontfamily-thin`), sans quoi le renommage vers `font-family`
  * ne la reconnaîtrait que seule (E14, S5).
  */
 export function decouperSegment(segment: string): string[] {
+  const nombre = nombreNegatif(segment);
+  if (nombre !== undefined) return [MOT_DU_NOMBRE_NEGATIF, ...decouperSegment(nombre)];
   return frontieres(segment).split(/[-_\s\0]+/u).filter(Boolean).flatMap((mot) => {
     const decomposition = decompositions.get(mot.toLowerCase());
     if (!decomposition) return trancherUnBlocSoude(mot);
@@ -132,6 +146,9 @@ export function motsAvecCasse(mots: readonly string[], casse: Casse): string[] {
 
 export function assembler(segment: string, mots: readonly string[], separateur: Separateur): string {
   if (separateur === 'inchange') {
+    // Le signe moins n'est pas un séparateur : il devient le mot `negative`, séparé du nombre par un tiret, les séparateurs du nombre restent.
+    const nombre = nombreNegatif(segment);
+    if (nombre !== undefined && mots[0]?.toLowerCase() === MOT_DU_NOMBRE_NEGATIF) return `${mots[0]}-${assembler(nombre, mots.slice(1), 'inchange')}`;
     // Le nombre de mots change : la jonction reprend le premier séparateur du segment, ou soude les mots s'il n'en a pas.
     if (frontieres(segment).split(/[-_\s\0]+/u).filter(Boolean).length !== mots.length) return mots.join(/[-_\s]/u.exec(segment)?.[0] ?? '');
     let rang = 0;
@@ -211,12 +228,15 @@ export function ecritureDuVariant(role: RoleDeValeur, valeur: string): EcritureD
 /**
  * Le segment qu'un token écrit pour une valeur de variant : l'identifiant du terme connu dans `role` (`Small` donne `sm`), sinon la valeur en
  * minuscules, ses mots joints par un tiret, où le point et la barre deviennent un tiret aussi (`16/9` donne `16-9`, `1.5` donne `1-5`).
+ * Un nombre négatif prend le mot `negative` (`-4` donne `negative-4`, `-0.5` donne `negative-0-5`).
  */
 export function segmentDeToken(valeur: string, role?: RoleDeValeur): string {
   const connue = role ? ecritureDuVariant(role, valeur) : undefined;
   if (connue) return connue.token;
   const { casse, separateur } = CONVENTION_DE_SEGMENT_DE_TOKEN;
-  return assembler('', motsAvecCasse(valeur.split(/[\s./_-]+/u).filter(Boolean), casse), separateur);
+  const nombre = nombreNegatif(valeur);
+  const mots = (nombre ?? valeur).split(/[\s./_-]+/u).filter(Boolean);
+  return assembler('', motsAvecCasse(nombre === undefined ? mots : [MOT_DU_NOMBRE_NEGATIF, ...mots], casse), separateur);
 }
 
 export function categorieDuSegment(nom: NomANormaliser, rang: number): CategorieDeNom {
@@ -255,7 +275,8 @@ export function commencerDetectionDesConventions(): {
       for (const [categorie, tous] of parCategorie) {
         const compte = comptes[categorie];
         compte.total++;
-        const segments = tous.filter((segment) => /\p{L}/u.test(segment));
+        // Un nombre négatif (`-4px`) ne dit rien d'une convention : son tiret est un signe, pas un séparateur.
+        const segments = tous.filter((segment) => /\p{L}/u.test(segment) && nombreNegatif(segment) === undefined);
         const candidatsCasse: Casse[] = ['minuscules', 'initiale', 'camelCase', 'PascalCase'];
         const compatibles = candidatsCasse.filter((casse) => segments.every((segment) =>
           assembler(segment, motsAvecCasse(mots.get(segment) ?? decouperSegment(segment), casse), 'inchange') === segment));

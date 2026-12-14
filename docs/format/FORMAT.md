@@ -46,6 +46,9 @@ arrive composé ou décomposé ; le chemin du token, lui, garde ses accents. Ell
 ne coupe pas sur les bosses de casse, ce qui la distingue d'un `kebabCase` de
 bibliothèque. Elle n'est pas une bijection, `50%` et `50` se rejoignant : c'est
 au consommateur de refuser la collision, le format ne prétend pas l'empêcher.
+Le signe moins d'un nombre disparaît de même : `sizing/-4` et `sizing/4` donnent
+`--sizing-4`. Le kit écrit un tel segment avec le mot `negative`
+(`sizing/negative-4`), et le constat de l'Exporter le propose.
 
 ## Hypothèses sur le design system
 

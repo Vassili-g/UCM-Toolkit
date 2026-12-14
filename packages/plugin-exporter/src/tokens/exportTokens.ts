@@ -11,7 +11,7 @@
  * de version à la racine. docs/format/FORMAT.md en décrit la forme.
  */
 import { TEXTES } from '../ui/textes';
-import { architectureDuDocument, type ArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { architectureDuDocument, nombreNegatif, segmentDeToken, type ArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import { construireLesStyles, aliasDesStyles, aDesStylesAConstruire, type ChampDeStyleResolu } from './stylesComposes';
 import { copierLesStylesDeTexte, copierLesStylesDEffet, copierLesStylesDePeinture } from './instantane';
 import type { StyleDeTexteCopie, StyleDEffetCopie, StyleDePeintureCopie } from './instantane';
@@ -1295,14 +1295,15 @@ function conseilPourLeSigneMoins(
     const variable = variableByPath.get(chemin);
     const autre = variableByPath.get(porteurs.find(porteur => porteur !== chemin)!);
     if (!variable || !autre || variable.variableCollectionId !== autre.variableCollectionId) continue;
-    const signe = /(^|\/)-(\d+)$/.exec(variable.name);
-    if (!signe) continue;
-    const debut = signe.index + signe[1].length;
-    if (variable.name.slice(0, debut) + variable.name.slice(debut + 1) !== autre.name) continue;
+    const segments = variable.name.split('/');
+    const dernier = segments[segments.length - 1];
+    const nombre = nombreNegatif(dernier);
+    if (nombre === undefined) continue;
+    if ([...segments.slice(0, -1), nombre].join('/') !== autre.name) continue;
     const cause = ` Le signe « - » de « ${variable.name} » disparaît dans le code.`;
     const collection = collectionById.get(variable.variableCollectionId);
     if (!collection) return { cause };
-    const exemple = `${variable.name.slice(0, debut)}minus-${signe[2]}`;
+    const exemple = [...segments.slice(0, -1), segmentDeToken(dernier)].join('/');
     const candidat = joinTokenPath(collection.name, exemple);
     const restants = chemins.filter(porteur => porteur !== chemin);
     const refus = refusDesNomsCss([...restants, candidat]);
