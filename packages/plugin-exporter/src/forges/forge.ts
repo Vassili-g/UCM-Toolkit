@@ -20,6 +20,18 @@ export class ErreurDeForge extends Error {
   }
 }
 
+/**
+ * Le corps JSON d'une réponse réussie. Un proxy d'entreprise ou un portail captif sert une page HTML en 200 :
+ * l'analyse lèverait une `SyntaxError`, que ni la lecture du dépôt ni le routeur ne rangent comme une panne de forge.
+ */
+export async function corpsJsonDeLaReponse<T>(response: Response, forge: string): Promise<T> {
+  try {
+    return await response.json() as T;
+  } catch {
+    throw new ErreurDeForge(`${forge} a répondu ${response.status} avec un contenu illisible.`, response.status);
+  }
+}
+
 /** Le dépôt répond, mais il se décrit mal. */
 export class ErreurDeDescription extends ErreurDeForge {
   constructor(message: string) {

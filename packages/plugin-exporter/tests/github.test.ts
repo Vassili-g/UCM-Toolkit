@@ -1360,3 +1360,25 @@ test('la liste des pull requests ouvertes ne passe jamais par le cache du naviga
   assert.ok(caches.length > 0);
   assert.deepEqual(caches, caches.map(() => 'no-store'));
 });
+
+// Un proxy d'entreprise ou un portail captif sert une page HTML en 200 : c'est une panne de forge, jamais une SyntaxError.
+for (const [nom, forge] of [
+  ['GitHub', () => forgeGithub({ projet: 'o/r', baseBranch: 'main', jeton: 'ghp_x' })],
+  ['GitLab', () => forgeGitlab({ projet: 'g/p', baseBranch: 'main', jeton: 'glpat-x' })],
+] as const) {
+  const portail = () => new Response('<html><body>Veuillez vous authentifier</body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+
+  test(`${nom} : une réponse 200 non JSON se lit comme un dépôt non lu`, async () => {
+    const etat = await avecFetch(portail, () => lireLeDepot(forge(), { kind: 'tokens', filename: 'tokens.json' }));
+    assert.equal(etat.etat, 'non-lu');
+  });
+
+  test(`${nom} : publier sur une réponse 200 non JSON rend une ErreurDeForge`, async () => {
+    await avecFetch(portail, async () => {
+      await assert.rejects(
+        publishArtifact(forge(), { kind: 'tokens', filename: 'tokens.json', content: '{}', warnings: [] }),
+        (erreur: unknown) => erreur instanceof ErreurDeForge && erreur.status === 200,
+      );
+    });
+  });
+}

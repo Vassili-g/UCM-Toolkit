@@ -5,7 +5,7 @@
  */
 import { API_GITHUB } from '@ucm-kit/core/protocoles';
 import { decodeBase64, encodeBase64 } from '../base64';
-import { derniereVersionDuFichier, ErreurDeForge } from './forge';
+import { corpsJsonDeLaReponse, derniereVersionDuFichier, ErreurDeForge } from './forge';
 import type { DemandeCreee, DemandeOuverte, EcritureDemandee, FichierLu, Forge, ListeDeFichiers } from './forge';
 import { TERMES_GITHUB } from './termes';
 
@@ -98,7 +98,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
     }
 
     if (response.status === 204) return null;
-    return response.json() as Promise<T>;
+    return corpsJsonDeLaReponse<T>(response, 'GitHub');
   }
 
   /**
