@@ -42,7 +42,7 @@
  * événement du document la lève.
  */
 import { adapterLesExpositionsIcones, CONSTATS_DE_LA_STRUCTURE_LIBRE } from '@ucm-kit/core/controles';
-import { documentEnUcmComplet, type ArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { documentEnUcmComplet, jugeeCommeUcm, type ArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import {
   calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLeContrasteDeLaPieceParEtapes, controlerLeNommageDesCalques, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, sansLesConstatsDesIconesCorrigees, clesDesCandidatsDeRepliDeLAncienneLibrary, clesDesTokensDeCouleurAttendus, clesDesVariablesDeLayoutDesAliasDeComposant, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
   type CatalogueDeReference, type Constat, type ContexteDHote, type Correction, type CouleurDePieceJugee, type OccurrenceDeContraste, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
@@ -2473,7 +2473,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     const actuelles = new Map<NomDEntree, unknown>([['releve', releve], ['catalogue', catalogue], ['niveau', niveau]]);
     const declarationIncertaine = declaration === 'illisible' || declaration === 'future';
     if (declarationIncertaine) lecturesRefusees.push('declaration');
-    const architectureUcm = declaration === 'ucm' || declarationIncertaine;
+    const architectureUcm = jugeeCommeUcm(declaration);
     actuelles.set('architectureUcm', architectureUcm);
     // Une lecture des règles qui lève ne coûte que C43, C45 et les noms que C89 à C91 proposent (`nomsDesIconesCites`) : le reste de l'analyse reste vrai.
     const lireLesReglesDe: RelireLesRegles = (surface) => attendrePourLaMesure(async () => {
