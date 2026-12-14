@@ -1,5 +1,5 @@
 /**
- * Les Réglages de l'UI UCM Contract Exporter : une page sans onglets, ouverte par l'engrenage de la barre et fermée par le
+ * Les Réglages de l'UI UCM Exporter : une page sans onglets, ouverte par l'engrenage de la barre et fermée par le
  * bouton à icône de sa tête. Le titre et sa rangée reprennent les styles d'en-tête du socle.
  * Elle porte « Gérer les tokens » et ce que le plugin sait de lui-même. Le tiroir de la destination
  * choisit l'export local et gère les dépôts.

@@ -29,7 +29,7 @@ Il vous faut :
 
 1. **Node 22 ou plus**, vérifiable par `node -v` ;
 2. **l'application de bureau Figma**, avec le fichier du design system ouvert ;
-3. **le plugin UCM Contract Exporter**, installé depuis la Figma Community ;
+3. **le plugin UCM Exporter**, installé depuis la Figma Community ;
 4. **un Personal Access Token GitHub** ayant le droit d'écrire sur
    `Vassili-g/UCM-Playground`.
 
@@ -72,7 +72,7 @@ première ligne de `src/index.css`, qui importe cette feuille. Retirez enfin de
 ## Étape 1 : ouvrir le plugin dans Figma
 
 1. Dans l'application de bureau Figma, ouvrez le fichier du design system.
-2. Menu **Plugins**, puis **UCM Contract Exporter**. Lancez-le.
+2. Menu **Plugins**, puis **UCM Exporter**. Lancez-le.
 
 Le plugin est publié sur la Figma Community : il n'y a ni build local à faire,
 ni manifeste à importer. Si vous ne le voyez pas dans la liste, installez-le une

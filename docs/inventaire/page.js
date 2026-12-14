@@ -623,7 +623,7 @@
   // rendu des pistes, sur le texte seul : un lien, du code, un titre, un bouton ou un résumé de pli gardent leur texte. Une carte ne
   // s'étiquette pas elle-même. Un lien écrit vers une carte (href="#outil-…") prend la même étiquette.
   var PRODUITS = [
-    ['exporter', /UCM Contract Exporter|Contract Exporter|Exporter/],
+    ['exporter', /UCM Exporter|Exporter/],
     ['palettes', /UCM Palettes|Palettes/],
     ['architect', /UCM Architect|Architect/],
     ['adaptateur', /[Aa]daptateur TypeScript|adaptateur/],

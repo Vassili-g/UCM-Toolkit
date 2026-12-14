@@ -1,6 +1,6 @@
 
 /**
- * Point d'entrée de l'interface UCM Contract Exporter.
+ * Point d'entrée de l'interface UCM Exporter.
  * Il assemble les vues et route les messages entre le DOM et le sandbox Figma. Le choix Tokens alimente aussi la feuille de revue.
  * Le pied ouvre la destination ou montre le constat bloquant du mode affiché.
  */

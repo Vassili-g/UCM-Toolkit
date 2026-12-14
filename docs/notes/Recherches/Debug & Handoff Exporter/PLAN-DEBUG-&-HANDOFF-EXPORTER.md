@@ -13,11 +13,11 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
 
 ## Étape 2. Factorisation
 
-- [ ] 2.1 Relever les blocs copiés de `packages/*/src/` par un détecteur de copies, dans `_local/p50/factorisation/`.
+- [x] 2.1 (local, `_local/p50/factorisation/COPIES-2.1.md`) Relever les blocs copiés de `packages/*/src/` par un détecteur de copies, dans `_local/p50/factorisation/`.
   - Dépend de : rien. Agent : `verificateur`.
-- [ ] 2.2 Relever, notion par notion, les règles qui jugent une valeur et leurs lecteurs : valeur en dur, valeur neutre (D6), normalisation des noms et des chemins de tokens, unités, scopes, modes, alias, champs des styles, sévérité selon la structure. Une règle lue à deux endroits sans propriétaire commun est un écart.
+- [x] 2.2 (local, `_local/p50/factorisation/RELEVE-2.2-REGLES-A-DEUX-LECTEURS.md`) Relever, notion par notion, les règles qui jugent une valeur et leurs lecteurs : valeur en dur, valeur neutre (D6), normalisation des noms et des chemins de tokens, unités, scopes, modes, alias, champs des styles, sévérité selon la structure. Une règle lue à deux endroits sans propriétaire commun est un écart.
   - Dépend de : rien. Agent : `Explore`.
-- [ ] 2.3 Trier 2.1 et 2.2, puis donner à chaque écart un propriétaire dans le kit et un test croisé, un lot par règle.
+- [ ] 2.3 (en cours : implementeur-exigeant) Trier 2.1 et 2.2, puis donner à chaque écart un propriétaire dans le kit et un test croisé, un lot par règle.
   - Dépend de : 2.1, 2.2. Agent : `implementeur-exigeant`.
 
 ## Étape 3. Premier tour de chasse

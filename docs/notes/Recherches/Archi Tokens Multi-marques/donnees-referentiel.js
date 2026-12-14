@@ -1987,7 +1987,7 @@ window.REFERENTIEL = {
   },
   {
    "id": "exporter",
-   "libelle": "UCM Contract Exporter",
+   "libelle": "UCM Exporter",
    "definition": "Publie les contrats de composants et les tokens DTCG ; seule la création des règles d’usage écrit dans Figma."
   },
   {

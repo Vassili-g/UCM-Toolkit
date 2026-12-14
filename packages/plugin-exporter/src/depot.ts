@@ -831,7 +831,7 @@ export async function publishArtifact(
   if (refus) throw new ErreurDeForge(refus);
 
   const branch = exportBranchName(artifact.kind, date);
-  const titre = `UCM Contract Exporter: export ${artifact.filename}`;
+  const titre = `UCM Exporter: export ${artifact.filename}`;
   annoncer?.(TEXTES.tokens.ecritureFichier(artifact.filename));
   const demande = await forge.publier({
     branche: branch,

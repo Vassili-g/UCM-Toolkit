@@ -12,7 +12,7 @@ La [page de l'inventaire](https://vassili-g.github.io/UCM-Toolkit/INVENTAIRE-UCM
 |---|---|---|
 | Créer des palettes Light et Dark, vérifier leurs contrastes et écrire leurs variables dans Figma | UCM Palettes | [Utilisation et installation](./packages/plugin-palettes/README.md) |
 | Parcourir les variables, renommer les collections et les variables, analyser un composant et préparer ses tokens | UCM Architect | [Utilisation et installation](./packages/plugin-architect/README.md) |
-| Exporter un composant et ses règles d'usage, ou les variables du fichier | UCM Contract Exporter | [Ouvrir le plugin](#ouvrir-le-plugin) |
+| Exporter un composant et ses règles d'usage, ou les variables du fichier | UCM Exporter | [Ouvrir le plugin](#ouvrir-le-plugin) |
 | Recevoir les exports et les contrôler dans GitHub ou GitLab | `@ucm-kit/cli` | [Brancher un repository](#brancher-un-repository) |
 | Appeler les validateurs depuis du code | `@ucm-kit/core` | [API du kit](./packages/kit/README.md) |
 | Comparer un contrat à une API TypeScript et dériver ses unions | `@ucm-kit/adapter-typescript` | [Adaptateur optionnel](./packages/adapter-typescript/README.md) |
@@ -55,7 +55,7 @@ du rendu avec Figma reste une opération de recette.
 
 ## Ouvrir le plugin
 
-Le lien Community d'UCM Contract Exporter est :
+Le lien Community d'UCM Exporter est :
 
 **<https://www.figma.com/community/plugin/1678431364325816914>**
 
@@ -74,7 +74,7 @@ donnent leurs prérequis propres.
 Avec Node 22 ou plus, à la racine du dépôt consommateur :
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.110 init
+npx --yes @ucm-kit/cli@0.4.111 init
 ```
 
 `init` crée la configuration et la CI de la forge détectée, sans écraser les
@@ -91,7 +91,7 @@ consommateur peut utiliser une autre technologie que Node.
 Pour choisir d'autres chemins dès l'installation :
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.110 init \
+npx --yes @ucm-kit/cli@0.4.111 init \
   --components src/components \
   --tokens src/tokens \
   --implementation '{dir}/{id}.vue'
@@ -100,7 +100,7 @@ npx --yes @ucm-kit/cli@0.4.110 init \
 Pour contrôler les exports sur le poste :
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.110 check --report ci-report.md
+npx --yes @ucm-kit/cli@0.4.111 check --report ci-report.md
 ```
 
 Gardez une version exacte. Le [README du CLI](./packages/cli/README.md)
@@ -137,7 +137,7 @@ Dans Figma Desktop, ouvrez `Plugins > Development > Import plugin from manifest`
 
 | Plugin | Manifeste construit |
 |---|---|
-| UCM Contract Exporter | `packages/plugin-exporter/dist/manifest.json` |
+| UCM Exporter | `packages/plugin-exporter/dist/manifest.json` |
 | UCM Palettes | `packages/plugin-palettes/dist/manifest.json` |
 | UCM Architect | `packages/plugin-architect/dist/manifest.json` |
 

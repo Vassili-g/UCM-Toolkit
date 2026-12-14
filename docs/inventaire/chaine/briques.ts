@@ -207,7 +207,7 @@ export const BRIQUES: readonly Brique[] = [
     fait: ['L\'Exporter pose une règle d\'usage à remplir par propriété, à côté du composant.'],
     donnee: 'composants', lit: ['variables'],
     recoit: [{ de: 'architecture', rang: 2, port: 'bas', donnee: 'variables' }] },
-  { id: 'exporter', genre: 'outil', zone: 'figma', produit: 'exporter', x: 446, y: 140, logo: 'ucm-contract-exporter', nom: 'UCM Contract Exporter', type: 'Plugin Figma · Community',
+  { id: 'exporter', genre: 'outil', zone: 'figma', produit: 'exporter', x: 446, y: 140, logo: 'ucm-exporter', nom: 'UCM Exporter', type: 'Plugin Figma · Community',
     phrase: 'Envoie le contrat de chaque composant et tokens.json par pull request.',
     fait: ['Une pull request par fichier, jamais fusionnée seule.', 'Signale ce qui manque avant de publier.'],
     pieces: [{ texte: 'Export du composant', preuve: { produit: 'exporter', ecrit: 'contrats' } }, { texte: 'Export des tokens', preuve: { produit: 'exporter', ecrit: 'tokens-dtcg' } }, { texte: 'Choix des collections exportées', piste: 'P23' }],

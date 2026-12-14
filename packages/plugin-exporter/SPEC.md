@@ -1,4 +1,4 @@
-# UCM Contract Exporter — spécification
+# UCM Exporter — spécification
 
 Ce document décrit le **moteur** : ce que le plugin lit dans Figma, ce qu'il
 élit, ce dont il avertit, et ce qu'il dépose sur une forge. La forme de ce qu'il
