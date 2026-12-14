@@ -649,7 +649,7 @@ styles se rangent sous Styles dans l'ordre Textes, Ombres, Dégradés, avec les
 signes `text-style`, `usage-effet` et `degrade`. Une sorte sans style n'a pas de
 carte. Chaque carte reprend les dossiers cochables des collections. Les styles
 sans `/` se rangent sous Sans dossier. Le moteur construit les seuls styles
-choisis. Une sorte nouvelle arrive cochée. Le poste conserve les exclusions.
+choisis. Textes arrive ouvert. Une sorte nouvelle arrive cochée. Le poste conserve les exclusions.
 Un fichier local sans collection se retrouve par les key de ses styles.
 Un fichier avec collections conserve sa clé de rangement précédente.
 Une collection décochée se dit dans la tête des seules sortes dont un style

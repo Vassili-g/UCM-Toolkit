@@ -9,6 +9,8 @@ import test from 'node:test';
 import { createRequire } from 'node:module';
 
 import { MOTS_DE_FORGE } from './motsDeForge';
+import { monter } from './aides/interfaceMontee';
+import { comme } from '../../plugin-socle/tests/aides/domDeTest';
 
 type Etape = {
   message?: { type: string; titre?: string; impact?: string; action?: string; composantId?: string; operation?: number };
@@ -42,6 +44,57 @@ const require_ = createRequire(import.meta.url);
 const { ETATS } = require_('../galerie/etats.cjs') as { ETATS: Etat[] };
 const racine = path.resolve(__dirname, '..');
 const lire = (relatif: string): string => fs.readFileSync(path.join(racine, relatif), 'utf8');
+
+const ECRANS_DES_STYLES = [
+  'tokens-styles-cartes', 'tokens-styles-collection-ecartee', 'tokens-styles-interligne-auto',
+  'tokens-styles-valeurs-en-dur-libre', 'tokens-styles-valeurs-en-dur-ucm',
+  'tokens-styles-calcul-en-cours', 'tokens-styles-changements',
+];
+for (const id of ECRANS_DES_STYLES) test(`la galerie rend l’écran ${id} par l’interface réelle`, () => {
+  const etat = ETATS.find(e => e.id === id);
+  assert.ok(etat?.existe, id);
+  const ui = monter();
+  for (const etape of etat.atteinte ?? []) {
+    if (etape.message) ui.recevoir(etape.message);
+    if (!etape.clic) continue;
+    const cible = comme(ui.app.querySelector(etape.clic));
+    assert.ok(cible, etape.clic);
+    cible.clic();
+  }
+  const cartes = ui.vue('tokens').querySelectorAll('.tokens-collections .carte');
+  const textes = cartes.find(c => c.querySelector('.nom')?.textContent === 'Textes');
+  assert.ok(textes);
+  assert.deepEqual(cartes.slice(-3).map(c => c.querySelector('.nom')?.textContent), ['Textes', 'Ombres', 'Dégradés']);
+  const pied = comme(ui.app.querySelector('.pied-de-publication'));
+  if (id === 'tokens-styles-cartes') {
+    assert.ok(cartes.every(c => comme(c.querySelector('input')).checked));
+    assert.match(textes.textContent, /Écrans/);
+    assert.match(cartes.at(-2)!.textContent, /Sans dossier/);
+    assert.equal(comme(pied.querySelector('.btn-primary')).disabled, false);
+  }
+  if (id === 'tokens-styles-collection-ecartee') assert.match(comme(textes.querySelector('.tete')).textContent, /Reçoit les valeurs de Mesures, non publiée/);
+  if (id === 'tokens-styles-interligne-auto') {
+    assert.match(textes.textContent, /Auto/);
+    assert.match(comme(pied.querySelector('.etat-de-publication')).textContent, /1 point à corriger/);
+    assert.equal(comme(pied.querySelector('.btn-primary')).disabled, true);
+  }
+  if (id.includes('valeurs-en-dur')) {
+    assert.match(ui.vue('tokens').textContent, /valeur est en dur/);
+    assert.equal(comme(pied.querySelector('.btn-primary')).disabled, id.endsWith('ucm'));
+  }
+  if (id === 'tokens-styles-calcul-en-cours') {
+    assert.equal(comme(textes.querySelector('input[aria-label="Textes, Écrans"]')).checked, false);
+    assert.equal(comme(pied.querySelector('.btn-primary')).disabled, true);
+    assert.ok(ui.envois.some(m => m.type === 'choix'));
+  }
+  if (id === 'tokens-styles-changements') {
+    const feuille = comme(document.body.querySelector('.feuille-voile-haut'));
+    assert.match(feuille.textContent, /taille/);
+    assert.match(feuille.textContent, /18 px/);
+    assert.match(feuille.textContent, /20 px/);
+    assert.match(feuille.textContent, /aurore/);
+  }
+});
 
 test('la galerie joue le mode avant le premier affichage et une bascule de mode', () => {
   const ouverture = ETATS.find(({ id }) => id === 'selection-absente')!;

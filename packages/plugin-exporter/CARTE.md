@@ -7,7 +7,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - SPEC.md : le moteur, ce que le plugin lit, élit et signale
 - manifest.json : chargé dans Figma depuis `dist/` ; la permission `teamlibrary` donne le nom des libraries
 - invariants/ : les invariants du paquet, un fichier par groupe
-- galerie/ : états de l'UI, atteignables hors de Figma
+- galerie/ : états de l'UI, atteignables hors de Figma ; cartes des styles, collection décochée citée, interligne Auto, valeurs en dur selon la structure, calcul après une case et feuille des changements ; tests/galerie.test.ts
 - tests/ : tests du paquet
 - tests/opaciteVersionnee.test.ts : fractions du format 3, comparaison des feuilles du format 2, opacités citées et scopes contradictoires
 - redondance.reference.json : familles de chemins admises et raisons fondées sur le format

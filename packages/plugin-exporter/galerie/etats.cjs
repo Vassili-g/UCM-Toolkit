@@ -9,7 +9,7 @@ const path = require('path');
  * Les textes de connexion sont lus au sandbox, jamais recopiés ici.
  */
 function chargerSandbox(nom) {
-  const compile = path.resolve(__dirname, `../dist/galerie-${nom}.cjs`);
+  const compile = path.resolve(__dirname, `../dist/galerie-${nom.replace(/[^\w-]/g, '-')}.cjs`);
   require('esbuild').buildSync({
     entryPoints: [path.resolve(__dirname, `../src/${nom}.ts`)],
     outfile: compile,
@@ -35,6 +35,11 @@ const { releverLesCollections } = chargerSandbox('tokens/collections');
 const { serialiserLInstantane } = chargerSandbox('tokens/instantane');
 const { rapprocherLeChoix, rangerLeChoix, cocherUneCollection, cocherUnDossier, cocherUneLibrary } = chargerSandbox('tokens/choix');
 const { verdictDePrevol } = chargerSandbox('prevol');
+const { stylesLocaux, collection, variable, alias } = chargerSandbox('../tests/fichierDeVariables');
+const { lectureDuFichier } = chargerSandbox('../tests/aides/lectureDuFichier');
+const { vueDuChoix: calculerVueDuChoix } = chargerSandbox('tokens/vueDuChoix');
+const { construireLeContenu } = chargerSandbox('tokens/contenuConstruit');
+const { aplatirLesTokens, comparerLesTokens } = chargerSandbox('tokens/changements');
 
 /** Le verdict du pré-vol ; un verdict `a-publier` nomme le repository GitHub, sauf mention contraire. */
 const verdict = (entree) => ({ message: { type: 'verdict', ...verdictDePrevol({ nom: 'design-system-v3', ...entree }) } });
@@ -1701,7 +1706,85 @@ const collectionsDepliees = {
 const choixDeplie = rapprocherLeChoix(collectionsDepliees, null);
 const dossierCiteEcarte = cocherUnDossier(choixDeplie, 'c2', 'texte', false);
 const CLIC_BANDE_DES_CHANGEMENTS = '.chg-section .bande-element';
+
+/** Les styles inventés des tests passent par la lecture et la construction du mode Tokens. */
+function lectureDesStyles() {
+  const c = collection('mesures', 'Mesures', ['Clair', 'Sombre']);
+  const variables = [];
+  const lier = (id, valeur, type = 'FLOAT') => {
+    variables.push(variable(c, id, id, type, [valeur, valeur]));
+    return alias(id);
+  };
+  const source = stylesLocaux();
+  const texte = { ...source.textStyles[0], name: 'Écrans/Corps', description: '',
+    fontName: { family: 'Orbe', style: 'Regular' }, fontSize: 20,
+    lineHeight: { unit: 'PERCENT', value: 150 }, letterSpacing: { unit: 'PIXELS', value: 0 },
+    textDecoration: 'NONE', leadingTrim: 'NONE', paragraphIndent: 0, paragraphSpacing: 0,
+    boundVariables: { fontFamily: lier('famille', 'Orbe', 'STRING'), fontWeight: lier('fontWeight', 400),
+      fontSize: lier('taille', 20), lineHeight: lier('interligne', 150), letterSpacing: lier('espacement', 0) },
+  };
+  const couleur = lier('couleur', { r: 0.2, g: 0.3, b: 0.5, a: 1 }, 'COLOR');
+  const effet = { ...source.effectStyles[0], name: 'Halo', description: '', boundVariables: {},
+    effects: [{ ...source.effectStyles[0].effects[0], boundVariables: { color: couleur,
+      offsetX: lier('horizontal', 1), offsetY: lier('vertical', 2), radius: lier('flou', 4), spread: lier('etalement', 3) } }],
+  };
+  const peinture = { ...source.paintStyles[0], name: 'Aurore', description: '', boundVariables: {},
+    paints: [{ ...source.paintStyles[0].paints[0], opacity: 1,
+      gradientStops: source.paintStyles[0].paints[0].gradientStops.map(arret => ({ ...arret, boundVariables: { color: couleur } })),
+    }],
+  };
+  return lectureDuFichier({ collections: [c], variables,
+    textStyles: [texte, { ...texte, id: 'legende', key: 'cle-legende', name: 'Légende' }],
+    effectStyles: [effet], paintStyles: [peinture] });
+}
+const lectureStyles = lectureDesStyles();
+const lectureAuto = lectureDesStyles();
+lectureAuto.stylesDeTexte[0].lineHeight = { unit: 'AUTO' };
+const lectureLibre = lectureDesStyles();
+delete lectureLibre.stylesDeTexte[0].boundVariables.fontSize;
+const lectureUcm = { ...lectureLibre, structure: 'ucm' };
+const releveStyles = releverLesCollections(lectureStyles);
+const choixStyles = rapprocherLeChoix(releveStyles, null);
+const choixStylesSansCollection = cocherUneCollection(choixStyles, 'mesures', false);
+const contenuDesStyles = (lecture, choix = choixStyles) => ({ message: {
+  type: 'contenu-construit', ...construireLeContenu(lecture, choix, { etat: 'local' }),
+} });
+const vuesDesStyles = (lecture, choix = choixStyles) => [
+  { message: { type: 'vue-du-choix', vue: calculerVueDuChoix(lecture, choix) } }, contenuDesStyles(lecture, choix),
+];
+const avantStyles = JSON.parse(contenuDesStyles(lectureStyles).message.contenu);
+const apresStyles = JSON.parse(JSON.stringify(avantStyles));
+// La taille littérale et le premier dégradé montrent les deux natures de changement de la maquette.
+avantStyles.styles.typography['écrans'].corps.$value.fontSize = { value: 18, unit: 'px' };
+apresStyles.styles.typography['écrans'].corps.$value.fontSize = { value: 20, unit: 'px' };
+delete avantStyles.styles.gradient.aurore;
+const ECRANS_DES_STYLES = [
+  ['tokens-styles-cartes', 'Styles cochés avec dossiers et Sans dossier', choixStyles, lectureStyles,
+    vuesDesStyles(lectureStyles), 'CS1 et CS3. Variables puis Styles, trois signes et les cases cochées. Textes arrive ouvert.'],
+  ['tokens-styles-collection-ecartee', 'Collection décochée reçue par les styles', choixStylesSansCollection, lectureStyles,
+    vuesDesStyles(lectureStyles, choixStylesSansCollection), 'CS2. La tête de Textes nomme Mesures, non publiée.'],
+  ['tokens-styles-interligne-auto', 'Interligne Auto dans la carte Textes', choixStyles, lectureAuto,
+    vuesDesStyles(lectureAuto), 'Le constat Auto ouvre Textes et le pied porte son étiquette bloquante.'],
+  ['tokens-styles-valeurs-en-dur-libre', 'Taille en dur en structure libre', choixStyles, lectureLibre,
+    vuesDesStyles(lectureLibre), 'La mention À vérifier laisse la publication disponible.'],
+  ['tokens-styles-valeurs-en-dur-ucm', 'Taille en dur en structure UCM', choixStyles, lectureUcm,
+    vuesDesStyles(lectureUcm), 'Le constat dans Textes bloque la publication.'],
+  ['tokens-styles-calcul-en-cours', 'Calcul après une case de dossier de styles', choixStyles, lectureStyles, [
+    { message: { type: 'lecture-tokens', generation: 1, instantane: serialiserLInstantane(lectureStyles), depot: { etat: 'local' },
+      envoi: null, choix: null, source: 'defaut', nonLu: false, publication: null } },
+    { message: { type: 'reponse-tokens-repli', reponse: { type: 'lue', demande: 1, generation: 1, releve: releveStyles, etat: choixStyles } } },
+    { message: { type: 'reponse-tokens-repli', reponse: { type: 'vue', demande: 2, generation: 1, vue: calculerVueDuChoix(lectureStyles, choixStyles) } } },
+    { message: { type: 'reponse-tokens-repli', reponse: { type: 'contenu', demande: 3, generation: 1,
+      construit: contenuDesStyles(lectureStyles).message, changements: changementsDe({ source: 'aucune' }).message.changements } } },
+    { clic: '.tokens-collections input[aria-label="Textes, Écrans"]' },
+  ], 'La case Écrans est décochée et le pied attend le contenu suivant. La galerie retient la réponse du calcul.'],
+  ['tokens-styles-changements', 'Champ de style modifié et style nouveau', choixStyles, lectureStyles, [
+    ...vuesDesStyles(lectureStyles), changementsDe({ entrees: comparerLesTokens(aplatirLesTokens(avantStyles), aplatirLesTokens(apresStyles)) }),
+    { clic: CLIC_BANDE_DES_CHANGEMENTS },
+  ], 'La feuille nomme la taille de Corps, 18 px puis 20 px, et le dégradé Aurore nouveau.'],
+];
 const ecransDesCollections = [
+  ...ECRANS_DES_STYLES.map(([id, titre, choix, lecture, vues]) => [id, titre, choix, {}, releverLesCollections(lecture), vues]),
   ['tokens-collection-depliee', 'Collection dépliée', choixDeplie, {}, collectionsDepliees],
   ['tokens-dossier-cite', 'Dossier écarté cité par sept variables', dossierCiteEcarte, {}, collectionsDepliees],
   ['tokens-axe-declare', 'Collection utilisée par le dépôt, cases verrouillées', dossierCiteEcarte, {}, collectionsDepliees],
@@ -1778,7 +1861,7 @@ const ecransDesCollections = [
 /** Ce que le mainteneur vérifie sur les écrans de la maquette validée ; les autres écrans gardent la phrase commune. */
 const REGARDER_LES_TOKENS = {
   'tokens-collections': 'Premier usage sans dépôt (S5) : le pied dit « Sur ce poste » avec le motif en ambre, et le bouton est « Télécharger ».',
-  'tokens-changements-demande': 'La bande des changements est repliée sous le titre, puis le groupe Variables (S1) ; le groupe Styles manque tant que le sandbox ne lit pas les styles.',
+  'tokens-changements-demande': 'La bande des changements est repliée sous le titre, puis le groupe Variables (S1), dans un fichier sans styles.',
   'tokens-changements-depliee': 'La feuille des changements ouverte sur le filtre Tout (S1b) : toutes les natures, par collection, avec le pied de comparaison.',
   'tokens-changements-nouvelles': 'La feuille garde sa hauteur et sa tête sur le filtre Nouvelles (S1b) : seules les lignes nouvelles restent.',
   'tokens-changements-retirees': 'La feuille garde sa hauteur et sa tête sur le filtre Retirées (S1b) : seules les lignes retirées restent, en rouge barré.',
@@ -1794,7 +1877,7 @@ for (const [id, titre, etat, options = {}, releve = COLLECTIONS_PRESENTES, vues 
   const surDepot = avecContrats || ['tokens-ouverture-depot', 'tokens-publication-faite', 'tokens-bloquant-dans-sa-collection', 'tokens-tiroir-destinations', 'tokens-tiroir-gestion', 'tokens-reglages'].includes(id);
   const enLocal = id === 'tokens-telechargement-fait';
   const ecran = {
-    id, titre, forge: surDepot ? 'github' : (enLocal ? 'mixte' : 'aucune'), ...(enLocal ? { forgeActive: 'github' } : {}), quand: titre, regarder: REGARDER_LES_TOKENS[id] ?? 'Les cartes, leurs lignes grises, les alertes et le compte du pied.', existe: true,
+    id, titre, forge: surDepot ? 'github' : (enLocal ? 'mixte' : 'aucune'), ...(enLocal ? { forgeActive: 'github' } : {}), quand: titre, regarder: ECRANS_DES_STYLES.find(e => e[0] === id)?.[5] ?? REGARDER_LES_TOKENS[id] ?? 'Les cartes, leurs lignes grises, les alertes et le compte du pied.', existe: true,
     atteinte: [
       ...ouverture(surDepot || enLocal ? 'connecte' : 'non-configure').filter(etape => !['collections', 'choix'].includes(etape.message?.type)),
       ...(enLocal ? exportLocal(['github'], 'github') : []),
