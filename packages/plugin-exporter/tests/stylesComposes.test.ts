@@ -1,7 +1,7 @@
 /** Les styles inventés éprouvent les conversions du format 4 sur le calcul partagé. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { etatDuFormatDeTokens, EXTENSION_STYLE_FIGMA, resoudreReferencesDtcg, referencesDtcgDansValeur } from '@ucm-kit/core/format';
+import { etatDuFormatDeTokens, EXTENSION_STYLE_FIGMA, poidsDeGraisse, resoudreReferencesDtcg, referencesDtcgDansValeur } from '@ucm-kit/core/format';
 import { construireLesTokens, type LectureDesVariables } from '../src/tokens/exportTokens';
 import { instantaneDeLaLecture, serialiserLInstantane, rehydraterLInstantane } from '../src/tokens/instantane';
 import { cocherUneCollection, cocherUneLibrary, rapprocherLeChoix } from '../src/tokens/choix';
@@ -187,6 +187,20 @@ test('espacement des lettres en pixels', () => assert.deepEqual(feuille(lecture(
 for (const style of ['Bold', 'Bold ']) test(`graisse ${JSON.stringify(style)} donne 700`, () => {
   assert.equal(feuille(lecture(texte({ fontName: { family: 'Orbe', style } }))).$value.fontWeight, 700);
 });
+const stylesItaliques: [string, number][] = [['Bold Italic', 700], ['Italic', 400], ['Regular Italic', 400], ['SemiBoldItalic', 600], ['Oblique', 400]];
+for (const [style, poids] of stylesItaliques) test(`style de police « ${style} » publie ${poids} et son italique`, () => {
+  const s = sortie(lecture(texte({ fontName: { family: 'Orbe', style } })));
+  assert.deepEqual(s.points.filter((p) => p.severite === 'danger').map((p) => p.titre), []);
+  const f = s.document.styles.typography['écrans'].corps;
+  assert.equal(f.$value.fontWeight, poids);
+  assert.equal(f.$extensions[EXTENSION_STYLE_FIGMA].fontStyle, style);
+});
+test('un nom italique inconnu garde son constat', () => bloquant(lecture(texte({ fontName: { family: 'Orbe', style: 'Lunaire Italic' } })), 'style de police'));
+test('la graisse publiée d\u2019un style italique est celle que lit le kit', () => {
+  for (const style of ['Bold Italic', 'Light Italic', 'Italic']) {
+    assert.equal(feuille(lecture(texte({ fontName: { family: 'Orbe', style } }))).$value.fontWeight, poidsDeGraisse(style), style);
+  }
+});
 test('style de police inconnu bloque', () => bloquant(lecture(texte({ fontName: { family: 'Orbe', style: 'Lunaire' } })), 'style de police'));
 test('une graisse texte liée inconnue nomme sa valeur sans la dire illisible', () => {
   const l = lecture(texte({ boundVariables: { fontStyle: alias('graisse') } }));
@@ -201,6 +215,14 @@ for (const [nom, reference] of [['font-weight/corps', true], ['style/corps', fal
   const f = feuille(l);
   assert.equal(f.$value.fontWeight, reference ? '{mesures.font-weight.corps}' : 700);
   if (!reference) assert.equal(f.$extensions[EXTENSION_STYLE_FIGMA].fontStyle, '{mesures.style.corps}');
+});
+test('une graisse liée dont un nom est italique reste une chaîne : le poids perdrait l\u2019italique', () => {
+  const l = lecture(texte({ boundVariables: { fontStyle: alias('graisse') } }));
+  l.variables.push(variable(l.collections[0], 'graisse', 'font-weight/corps', 'STRING', ['Bold Italic', 'Bold Italic']));
+  const s = sortie(l);
+  assert.deepEqual(s.points.filter((p) => p.severite === 'danger').map((p) => p.titre), []);
+  assert.equal(s.document.mesures['font-weight'].corps.$value, 'Bold Italic');
+  assert.equal(s.document.styles.typography['écrans'].corps.$value.fontWeight, 700);
 });
 test('graisse FLOAT publiée en number reste une référence', () => {
   const l = lecture(texte({ boundVariables: { fontWeight: alias('graisse') } }));

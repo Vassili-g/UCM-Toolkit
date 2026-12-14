@@ -762,7 +762,8 @@ L'index des variables est construit d'abord, puis chaque `STRING` reçoit un typ
 une seule fois, sur l'ensemble de ses modes :
 
 1. chaque valeur littérale est classée par `poidsDeGraisse()`, la table
-   partagée du kit, que le plugin ne recopie pas ;
+   partagée du kit, que le plugin ne recopie pas ; un nom italique (« Bold
+   Italic ») reste une chaîne, car le poids perdrait l'italique ;
 2. chaque alias est suivi jusqu'à une variable dont le type est décidé ;
 3. une variable dont le chemin contient le segment `fontweight` ou
    `font-weight` devient `number` si tous ses littéraux sont reconnus et si
@@ -1223,8 +1224,9 @@ se rangent dans `c`, par mode, avec leur empreinte et leur lecture.
 Un aplati sans `c` conserve sa comparaison par empreinte de feuille.
 L'ajout de `c` ne crée aucun changement sur un document identique.
 Le message `contenu-construit`
-porte aussi `warnings`, les avertissements non bloquants de l'export : la carte des tokens les
-affiche à vérifier. Les points `danger` en sont absents. Ils partent dans `bloquants`, filtrés par la même
+porte aussi `warnings`, les avertissements non bloquants de l'export. La carte des tokens les
+affiche à vérifier dans la carte du style ou de la collection qu'ils nomment. En structure libre,
+les champs en dur d'une sorte de styles tiennent en une mention qui compte leurs styles. Les points `danger` en sont absents. Ils partent dans `bloquants`, filtrés par la même
 fonction que `verifierLExport`. La garde de l'export filtré ne tourne qu'au clic, car elle
 construit l'export complet : 3,3 s sur 3 000 variables dans Node. La carte des tokens
 les rattache aux collections nommées, par la carte commune des constats.

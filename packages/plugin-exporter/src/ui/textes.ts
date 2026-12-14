@@ -64,6 +64,8 @@ export const TEXTES = {
     sansDossier: 'Sans dossier',
     publierStyles: (nom: string) => `Publier les styles ${nom}`,
     valeursDeCollection: (nom: string) => `Reçoit les valeurs de ${nom}, non publiée`,
+    /** La mention non bloquante de la carte d'une sorte de styles en structure libre (P47, Q4). */
+    valeursEnDur: (nombre: number) => `${nombre === 1 ? '1 style porte' : `${nombre} styles portent`} des valeurs en dur. Ouvrez UCM Architect pour les lier à des variables.`,
     resumeAvecStyles: (variables: string, styles: string) => `${variables} et ${styles}`,
     nombre: (n: number, mot: string) => `${n} ${mot}${n === 1 ? '' : 's'}`,
     comptePartiel: (variables: string, total: number) => `${variables} sur ${total}`,
