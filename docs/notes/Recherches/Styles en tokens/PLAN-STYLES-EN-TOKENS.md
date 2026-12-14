@@ -70,7 +70,7 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
 - [x] 3.10 (90e20a75) Constat des styles dans Architect. Architect lit les styles locaux et relève chaque champ en dur dans un constat « à corriger » du kit, avec les variables de même valeur, selon les choix de 2.5. Le constat entre dans le panneau Constats du mode Tokens, dans les deux structures. Aucune correction automatique (1.4).
   - Tests : un style à taille en dur rend son constat avec trois variables puis un repli ; un champ sans candidat dit qu'aucune variable n'a la même valeur ; un espacement des lettres garde son pourcentage.
   - Dépend de : 3.3. Agent : `implementeur-exigeant`.
-- [ ] 3.11 (en cours : p47_galeries) Galeries et documents. États de galerie de l'Exporter et d'Architect pour chaque écran des maquettes ; `packages/plugin-exporter/SPEC.md`, `packages/plugin-architect/SPEC.md`, cartes et invariants touchés.
+- [x] 3.11 (c90083c2, 3c0ca6d2) Galeries et documents. États de galerie de l'Exporter et d'Architect pour chaque écran des maquettes ; `packages/plugin-exporter/SPEC.md`, `packages/plugin-architect/SPEC.md`, cartes et invariants touchés.
   - Dépend de : 3.7, 3.9, 3.10. Agent : `implementeur`, puis reconstruction des galeries par la conversation principale.
 
 ## Étape 4. Fin
