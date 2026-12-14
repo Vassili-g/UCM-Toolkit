@@ -14,7 +14,7 @@ import { releverLesCollections } from './collections';
 import { TokensExportError, construireLesTokens, construireSansLesPertes, memoireDeLaLecture } from './exportTokens';
 import type { LectureDesVariables, TokensExport } from './exportTokens';
 import type { ConstatDeCollection } from './collections';
-import { constatsDeLaGarde, garderLExportFiltre } from './garde';
+import { constatsDeLaGarde, garderAvecLaReference, tableDeReference, type TableDeReference } from './garde';
 import { vueDuChoix } from './vueDuChoix';
 
 /**
@@ -70,7 +70,7 @@ function choixComplet(lecture: LectureDesVariables): EtatDuChoix {
   return etat;
 }
 
-const referencesParLecture = new WeakMap<LectureDesVariables, Record<string, unknown>>();
+const referencesParLecture = new WeakMap<LectureDesVariables, TableDeReference>();
 /** Compte les exports de référence construits, pour que les tests prouvent qu'une seconde vérification sur la même lecture n'en reconstruit aucun. */
 export const compteursDeLaReference = { construites: 0, verdictsCalcules: 0 };
 const verdictsParLecture = new WeakMap<LectureDesVariables, Map<string, ExportVerifie>>();
@@ -80,11 +80,11 @@ const verdictsParLecture = new WeakMap<LectureDesVariables, Map<string, ExportVe
  * les constats des modes perdus, que `bloquantsDeLExport` ne lit pas (il ne lit que l'arbre, que la garde ne modifie pas). La lecture
  * est neuve à chaque lecture de Figma, donc la mémoire ne survit pas à un changement du fichier.
  */
-function referenceDeLaLecture(lecture: LectureDesVariables): Record<string, unknown> {
+function referenceDeLaLecture(lecture: LectureDesVariables): TableDeReference {
   const connue = referencesParLecture.get(lecture);
   if (connue) return connue;
   compteursDeLaReference.construites += 1;
-  const reference = JSON.parse(construireSansLesPertes(lecture, choixComplet(lecture), false).content);
+  const reference = tableDeReference(JSON.parse(construireSansLesPertes(lecture, choixComplet(lecture), false).content));
   referencesParLecture.set(lecture, reference);
   return reference;
 }
@@ -95,9 +95,9 @@ function pointsDanger(sortie: TokensExport): PointACorriger[] {
 }
 
 /** Les points qui refusent la publication au clic : les points `danger`, puis les écarts de la garde avec l'export complet. */
-function bloquantsDeLExport(sortie: TokensExport, complet: Record<string, unknown>): PointACorriger[] {
+function bloquantsDeLExport(sortie: TokensExport, complet: TableDeReference): PointACorriger[] {
   const danger = pointsDanger(sortie);
-  const ecarts = garderLExportFiltre(JSON.parse(sortie.content), complet, { modesPerdus: sortie.clesAuxModesPerdus });
+  const ecarts = garderAvecLaReference(JSON.parse(sortie.content), complet, { modesPerdus: sortie.clesAuxModesPerdus });
   return [...danger, ...constatsDeLaGarde(ecarts)];
 }
 
@@ -143,12 +143,12 @@ export function verifierLExport(
 function calculerLeVerdict(lecture: LectureDesVariables, choix: EtatDuChoix, empreinte: string | null, construire: typeof construireLesTokens): ExportVerifie {
   compteursDeLaReference.verdictsCalcules += 1;
   let sortie: TokensExport;
-  let complet: Record<string, unknown>;
+  let complet: TableDeReference;
   try {
     sortie = construire(lecture, choix);
     if (empreinteDuTexte(sortie.content) !== empreinte) return { ok: false, refus: CONTENU_CHANGE, points: [] };
     // Le paramètre de test contourne la mémoire : l'export altéré qu'il glisse doit servir aussi à la référence.
-    complet = construire === construireLesTokens ? referenceDeLaLecture(lecture) : JSON.parse(construire(lecture, choixComplet(lecture)).content);
+    complet = construire === construireLesTokens ? referenceDeLaLecture(lecture) : tableDeReference(JSON.parse(construire(lecture, choixComplet(lecture)).content));
   } catch (erreur) {
     if (erreur instanceof TokensExportError) return { ok: false, refus: erreur.message, points: [] };
     throw erreur;
