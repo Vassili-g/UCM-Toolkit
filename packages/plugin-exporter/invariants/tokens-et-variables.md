@@ -40,6 +40,8 @@
 
 - **La recherche des contrats ne conditionne jamais la publication.** Lecture à l'ouverture du mode Tokens et à Actualiser, jamais aux clics du choix. Références normatives du kit, sans `samples` ni `meta`, seules rangées par blob et dépôt ; empreintes disparues retirées, cache de 1 Mo au plus, échec de stockage ignoré. Borne : aucune recherche sans dépôt lu ou dossier ; abandon au-delà de 200 contrats, sur liste tronquée ou lecture refusée, mention avant la bande et aucune icône déduite d'un résultat partiel. Les icônes de vérification se lisent dans le tableau de la feuille. Autorité : `src/tokens/contratsCitantLesTokens.ts` `rechercherLesContrats`. Tests : `tests/contratsCitantLesTokens.test.ts`, `tests/bandeDesChangements.test.ts`, `tests/code.test.ts` (« 6.6 »). Spec : [S3]
 
+- **Un champ composé modifié donne une ligne de changement.** Champs et lectures par mode dans `c`, référence montrée par le nom du token cité ; Textes, Ombres, Dégradés après les collections. Borne : empreintes de feuille conservées pour comparer les aplatis sans `c` ; une variable citée ne change pas le style tant que sa valeur publiée reste identique ; sans base, aucune bande. Autorité : `src/tokens/changements.ts` `aplatirLesTokens`, `comparerLesTokens`, `src/ui/components/BandeDesChangements.ts` `rangerLesChangements`. Tests : `tests/changements.test.ts`, `tests/bandeDesChangements.test.ts`. Spec : [S3]
+
 [§2]: ../../../docs/format/FORMAT.md#partie-2--export-tokens
 [§N]: ../../../docs/format/FORMAT.md#nommer-et-citer-un-token
 [S2]: ../SPEC.md#partie-2--export-tokens

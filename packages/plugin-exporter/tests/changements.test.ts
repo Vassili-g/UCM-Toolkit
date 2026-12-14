@@ -16,6 +16,69 @@ function feuille(valeur: TokenDeDocument['$value'] = 8, id?: string, type: Token
   return { $type: type, $value: valeur, ...(id ? { $extensions: { [EXTENSION_ID_TOKENS]: id } } : {}) };
 }
 const document = (feuilles: Record<string, TokenDeDocument>): DocumentDeTokens => ({ theme: feuilles });
+const typographieP47 = (taille: number | `{${string}}` = 18, graisse = 400) => ({
+  fontFamily: 'Aurore', fontSize: typeof taille === 'number' ? { value: taille, unit: 'px' as const } : taille, fontWeight: graisse,
+  lineHeight: 1.5, letterSpacing: { value: 0, unit: 'px' as const },
+});
+const texteP47 = (taille = 18, graisse = 400): DocumentDeTokens => ({ styles: { typography: {
+  legende: feuille(typographieP47(taille, graisse), undefined, 'typography'),
+} } });
+
+test('P47 une taille changée garde le champ et les deux mesures', async () => {
+  const lignes = await comparer(texteP47(), texteP47(20));
+  assert.equal(lignes.length, 1);
+  assert.equal(lignes[0].champ, 'fontSize');
+  assert.equal(lignes[0].avant?.c?.[''].fontSize.a, '18 px');
+  assert.equal(lignes[0].apres?.c?.[''].fontSize.a, '20 px');
+});
+
+test('P47 deux champs changés donnent deux lignes', async () => {
+  assert.deepEqual((await comparer(texteP47(), texteP47(20, 600))).map(l => l.champ), ['fontSize', 'fontWeight']);
+});
+
+test('P47 un style ajouté ou retiré garde sa nature', async () => {
+  assert.deepEqual((await comparer({}, texteP47())).map(l => l.nature), ['nouvelle']);
+  assert.deepEqual((await comparer(texteP47(), {})).map(l => l.nature), ['retiree']);
+});
+
+test('P47 un ancien aplati sans champs composés reste comparable', async () => {
+  const { aplatirLesTokens, comparerLesTokens } = await charger();
+  const ancien = aplatirLesTokens(texteP47());
+  for (const feuille of ancien.f) delete feuille.c;
+  assert.deepEqual(comparerLesTokens(ancien, aplatirLesTokens(texteP47())), []);
+});
+
+test('P47 seule la couleur changée de l’ombre produit une ligne', async () => {
+  const ombre = (r: number): DocumentDeTokens => ({ styles: { shadow: { halo: feuille([{
+    color: couleur(r), offsetX: { value: 0, unit: 'px' }, offsetY: { value: 2, unit: 'px' },
+    blur: { value: 4, unit: 'px' }, spread: { value: 0, unit: 'px' }, inset: false,
+  }], undefined, 'shadow') } } });
+  const lignes = await comparer(ombre(0), ombre(1));
+  assert.deepEqual(lignes.map(l => l.champ), ['0.color']);
+});
+
+test('P47 une variable citée change seule tant que le champ publié reste une référence', async () => {
+  const doc = (valeur: number): DocumentDeTokens => ({
+    ...texteP47(), theme: { taille: feuille(valeur) },
+    styles: { typography: { legende: feuille(typographieP47('{theme.taille}'), undefined, 'typography') } },
+  });
+  assert.deepEqual((await comparer(doc(18), doc(20))).map(l => l.apres?.p), ['theme.taille']);
+});
+
+test('P47 une référence de champ garde le nom entier du token cité', async () => {
+  const { aplatirLesTokens } = await charger();
+  const doc: DocumentDeTokens = { styles: { typography: { legende: feuille(
+    typographieP47('{mesures.typographie.legende.grande}'), undefined, 'typography',
+  ) } } };
+  assert.equal(aplatirLesTokens(doc).f[0].c?.[''].fontSize.a, '@mesures.typographie.legende.grande');
+});
+
+test('P47 chaque arrêt de dégradé et chaque ombre garde sa place', async () => {
+  const doc = (position: number): DocumentDeTokens => ({ styles: { gradient: { aube: feuille([
+    { color: couleur(0), position: 0 }, { color: couleur(1), position },
+  ], undefined, 'gradient') } } });
+  assert.deepEqual((await comparer(doc(0.8), doc(1))).map(l => l.champ), ['1.position']);
+});
 async function comparer(ancien: DocumentDeTokens, nouveau: DocumentDeTokens) {
   const { aplatirLesTokens, comparerLesTokens } = await charger();
   return comparerLesTokens(aplatirLesTokens(ancien), aplatirLesTokens(nouveau));

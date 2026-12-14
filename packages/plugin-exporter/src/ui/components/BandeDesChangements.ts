@@ -30,6 +30,8 @@ const poids = (entree: ChangementDeToken): number => (entree.nature === 'collect
 const cheminDe = (entree: ChangementDeToken): string => (entree.apres ?? entree.avant)?.p ?? '';
 const enSegments = (chemin: string): string => chemin.split('.').join('/');
 const sansPrefixe = (chemin: string, prefixe: string): string => (prefixe !== '' && chemin.startsWith(`${prefixe}.`) ? chemin.slice(prefixe.length + 1) : chemin);
+const SORTES = ['typography', 'shadow', 'gradient'] as const;
+const signesDesStyles = { typography: 'text-style', shadow: 'usage-effet', gradient: 'degrade' };
 
 /** Le nombre de variables que les entrées touchent ; une collection décochée compte ses variables retirées. */
 export function nombreDeChangements(entrees: readonly ChangementDeToken[], filtre: FiltreDeNature = 'tout'): number {
@@ -41,7 +43,10 @@ export function nombreDeChangements(entrees: readonly ChangementDeToken[], filtr
  * chemin n'a pas de carte (collection supprimée du fichier) forme un groupe nommé par son premier segment, après les cartes.
  */
 export function rangerLesChangements(entrees: readonly ChangementDeToken[], cartes: readonly CarteDuChoix[]): { groupes: GroupeDeChangements[]; decochees: ChangementDeToken[] } {
-  const parRang: GroupeDeChangements[] = cartes.map(({ prefixe, nom }) => ({ nom, prefixe, lignes: [] }));
+  const parRang: GroupeDeChangements[] = [
+    ...cartes.filter(carte => !carte.prefixe.startsWith('styles.')).map(({ prefixe, nom }) => ({ nom, prefixe, lignes: [] })),
+    ...SORTES.map(sorte => ({ nom: TEXTES.tokens.sortesDeStyles[sorte], prefixe: `styles.${sorte}`, lignes: [] })),
+  ];
   const autres = new Map<string, GroupeDeChangements>();
   const decochees: ChangementDeToken[] = [];
   const parPrefixeLePlusLong = [...parRang].sort((a, b) => b.prefixe.length - a.prefixe.length);
@@ -62,7 +67,7 @@ export function rangerLesChangements(entrees: readonly ChangementDeToken[], cart
     autres.get(nom)!.lignes.push(entree);
   }
   const parChemin = (a: ChangementDeToken, b: ChangementDeToken) => (cheminDe(a) < cheminDe(b) ? -1 : cheminDe(a) > cheminDe(b) ? 1 : 0);
-  const groupes = [...parRang, ...[...autres.values()].sort((a, b) => (a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0))].filter(({ lignes }) => lignes.length > 0);
+  const groupes = [...parRang.filter(g => !g.prefixe.startsWith('styles.')), ...[...autres.values()].sort((a, b) => (a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0)), ...parRang.filter(g => g.prefixe.startsWith('styles.'))].filter(({ lignes }) => lignes.length > 0);
   for (const groupe of groupes) groupe.lignes.sort(parChemin);
   return { groupes, decochees };
 }
@@ -75,12 +80,25 @@ function modeDeLaLigne(entree: ChangementDeToken): string {
   return modes.find(mode => avant && apres && avant.v[mode] !== apres.v[mode]) ?? modes[0] ?? '';
 }
 
-function lireLaValeur(feuille: FeuilleAplatie | undefined, mode: string): ValeurDeChangement | undefined {
-  const couleur = feuille?.h?.[mode];
-  const texte = feuille?.a?.[mode];
+function lireLaValeur(feuille: FeuilleAplatie | undefined, mode: string, champ?: string): ValeurDeChangement | undefined {
+  const couleur = champ === undefined ? feuille?.h?.[mode] : feuille?.c?.[mode]?.[champ]?.h;
+  const texte = champ === undefined ? feuille?.a?.[mode] : feuille?.c?.[mode]?.[champ]?.a;
   if (texte === undefined && couleur === undefined) return undefined;
   const lisible = couleur?.length === 9 && couleur.toUpperCase().endsWith('FF') ? couleur.slice(0, 7) : couleur;
   return { texte: texte?.startsWith('@') ? enSegments(texte.slice(1)) : texte ?? lisible!, couleur };
+}
+
+function nomDuChamp(champ: string | undefined, type: string | undefined): string | undefined {
+  if (champ === undefined) return undefined;
+  const noms: Record<string, string> = {
+    fontSize: 'taille', lineHeight: 'interligne', letterSpacing: 'espacement des lettres', fontFamily: 'famille de police',
+    fontWeight: 'graisse', color: 'couleur', offsetX: 'décalage horizontal', offsetY: 'décalage vertical', blur: 'flou', spread: 'étalement',
+    position: 'position', inset: 'ombre interne',
+  };
+  const segments = champ.split('.');
+  const nom = noms[segments.at(-1)!] ?? segments.at(-1)!;
+  if (segments.length === 1) return nom;
+  return `${type === 'gradient' ? 'arrêt' : 'ombre'} ${Number(segments[0]) + 1}, ${nom}`;
 }
 
 function ligneDe(entree: ChangementDeToken, prefixe: string, contrats: ChangementsDuContenu['contrats']): HTMLElement {
@@ -90,7 +108,8 @@ function ligneDe(entree: ChangementDeToken, prefixe: string, contrats: Changemen
     nature, signe: signeDuType((entree.apres ?? entree.avant)?.t),
     nom: enSegments(sansPrefixe(cheminDe(entree), prefixe)),
     ancienNom: entree.avant ? enSegments(sansPrefixe(entree.avant.p, prefixe)) : undefined,
-    avant: lireLaValeur(entree.avant, mode), apres: lireLaValeur(entree.apres, mode), mode: entree.mode,
+    avant: lireLaValeur(entree.avant, mode, entree.champ), apres: lireLaValeur(entree.apres, mode, entree.champ), mode: entree.mode,
+    champ: nomDuChamp(entree.champ, (entree.apres ?? entree.avant)?.t),
   });
   const cites = contrats?.etat === 'lu' && (nature === 'retiree' || nature === 'renommee') ? contrats.parToken[entree.avant!.p] : undefined;
   if (cites?.length) {
@@ -106,6 +125,7 @@ function ligneDe(entree: ChangementDeToken, prefixe: string, contrats: Changemen
 }
 
 function signeDuType(type: string | undefined): string {
+  if (SORTES.includes(type as typeof SORTES[number])) return signesDesStyles[type as typeof SORTES[number]];
   if (type === 'fontFamily') return 'type-string';
   if (type === 'color' || type === 'string' || type === 'boolean') return 'type-' + type;
   return 'type-number';
@@ -171,12 +191,12 @@ export function createBandeDesChangements({ onActualiser }: { onActualiser: () =
       const carte = cartes.find(carte => carte.prefixe === entree.prefixe);
       groupes.push({ nom: carte?.nom ?? entree.prefixe ?? '', prefixe: entree.prefixe ?? '', lignes: [entree] });
     }
-    const ordre = (prefixe: string) => cartes.findIndex(carte => carte.prefixe === prefixe);
+    const ordre = (prefixe: string) => prefixe.startsWith('styles.') ? cartes.length + 1 + SORTES.findIndex(sorte => prefixe === `styles.${sorte}`) : cartes.findIndex(carte => carte.prefixe === prefixe);
     groupes.sort((a, b) => (ordre(a.prefixe) < 0 ? cartes.length : ordre(a.prefixe)) - (ordre(b.prefixe) < 0 ? cartes.length : ordre(b.prefixe)));
     const sections = groupes.filter(groupe => !decochees.some(entree => entree.prefixe === groupe.prefixe) || groupe.lignes[0]?.nature === 'collection-exclue').map(groupe => {
       const exclue = groupe.lignes.find(entree => entree.nature === 'collection-exclue');
       const lignes = exclue ? [retraitDe(exclue)] : groupe.lignes.map(entree => ligneDe(entree, groupe.prefixe, c.contrats));
-      return creerGroupeDeChangements({ nom: groupe.nom, signe: cartes.find(carte => carte.prefixe === groupe.prefixe)?.signe ?? 'variable',
+      return creerGroupeDeChangements({ nom: groupe.nom, signe: groupe.prefixe.startsWith('styles.') ? signeDuType(groupe.prefixe.slice(7)) : cartes.find(carte => carte.prefixe === groupe.prefixe)?.signe ?? 'variable',
         compte: nombreDeChangements(groupe.lignes), lignes });
     });
     liste.replaceChildren(...(sections.length ? sections : [creerEtatVide(TEXTES.changements.aucun, false)]));
