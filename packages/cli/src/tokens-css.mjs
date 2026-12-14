@@ -112,7 +112,7 @@ function litteral(type, valeur, repliDeFamille) {
 }
 
 /** Les propriétés CSS d'un composé gardent les références de chaque champ. */
-function proprietesDuStyle(chemin, feuille, convertir, index) {
+function proprietesDuStyle(chemin, feuille, convertir, index, notes) {
   const valeur = feuille.$value;
   const extension = feuille.$extensions?.[EXTENSION_STYLE_FIGMA] ?? {};
   const champ = (type, valeur) => convertir(chemin, { $type: type }, valeur);
@@ -125,7 +125,7 @@ function proprietesDuStyle(chemin, feuille, convertir, index) {
     if (!resolution.resolue) return null;
     const terminale = index.get(resolution.valeur.chemin);
     if (terminale.$type !== feuille.$type) return null;
-    const proprietes = proprietesDuStyle(resolution.valeur.chemin, terminale, convertir, index);
+    const proprietes = proprietesDuStyle(resolution.valeur.chemin, terminale, convertir, index, notes);
     return proprietes?.map(([nom]) => [
       `${tokenCssVariable(chemin)}${nom.slice(tokenCssVariable(resolution.valeur.chemin).length)}`,
       `var(${nom})`,
@@ -173,15 +173,35 @@ function proprietesDuStyle(chemin, feuille, convertir, index) {
     return [[tokenCssVariable(chemin), couches.join(", ")]];
   }
   if (feuille.$type === "gradient") {
-    if (extension.gradientType !== undefined && extension.gradientType !== "GRADIENT_LINEAR") return null;
+    const type = extension.gradientType === undefined ? "GRADIENT_LINEAR" : extension.gradientType;
+    if (type === "GRADIENT_DIAMOND") {
+      notes.push(`${chemin} : le dégradé en losange n'a pas d'équivalent CSS. Aucune propriété n'est écrite pour ce style.`);
+      return [];
+    }
+    if (!["GRADIENT_LINEAR", "GRADIENT_RADIAL", "GRADIENT_ANGULAR"].includes(type)) return null;
     const matrice = extension.gradientTransform ?? [[1, 0, 0], [0, 1, 0]];
     const angle = Math.atan2(matrice[0][0], -matrice[0][1]) * 180 / Math.PI;
+    let geometrie = `linear-gradient(${angle}deg`;
+    if (type === "GRADIENT_RADIAL") {
+      geometrie = "radial-gradient(ellipse at center";
+      notes.push(`${chemin} : le centre et le rayon du dégradé radial ne sont pas reproduits. Le CSS utilise ellipse at center.`);
+    }
+    if (type === "GRADIENT_ANGULAR") {
+      const [[a, b, x], [c, d, y]] = matrice;
+      const determinant = a * d - b * c;
+      if (determinant === 0) return null;
+      // La matrice Figma va de la boîte vers le dégradé. Son inverse replace le centre (0.5, 0.5).
+      const centreX = (d * (0.5 - x) - b * (0.5 - y)) / determinant;
+      const centreY = (a * (0.5 - y) - c * (0.5 - x)) / determinant;
+      const angleDuTour = (90 + Math.atan2(-c / determinant, d / determinant) * 180 / Math.PI + 360) % 360;
+      geometrie = `conic-gradient(from ${angleDuTour}deg at ${centreX * 100}% ${centreY * 100}%`;
+    }
     const arrets = valeur.map((arret) => {
       const position = champ("number", arret.position);
       const pourcentage = cheminDeReference(arret.position) === null ? `${arret.position * 100}%` : `calc(${position} * 100%)`;
       return `${champ("color", arret.color)} ${pourcentage}`;
     });
-    return [[tokenCssVariable(chemin), `linear-gradient(${angle}deg, ${arrets.join(", ")})`]];
+    return [[tokenCssVariable(chemin), `${geometrie}, ${arrets.join(", ")})`]];
   }
   return null;
 }
@@ -459,7 +479,7 @@ export function feuilleDesTokens(document, { axes = [], attributs = new Map(), r
     const nom = tokenCssVariable(chemin);
     if (!axe) {
       if (["typography", "shadow", "gradient"].includes(feuille.$type)) {
-        const proprietes = proprietesDuStyle(chemin, feuille, texteDe, index);
+        const proprietes = proprietesDuStyle(chemin, feuille, texteDe, index, notes);
         if (proprietes === null) refus.push(`${lieuDeLaValeur(chemin)} porte une valeur que le type « ${feuille.$type} » ne décrit pas.`);
         for (const [nom, valeur] of proprietes ?? []) variables.push({ nom, axe: null, valeur, style: chemin });
         continue;
