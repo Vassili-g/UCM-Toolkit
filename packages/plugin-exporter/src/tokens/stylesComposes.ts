@@ -3,6 +3,7 @@ import { EXTENSION_STYLE_FIGMA, GROUPE_STYLES_TOKENS, poidsDeGraisse, type Dimen
 import { champsEnDurDuStyle, jugeeCommeUcm, type CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
 import { joinTokenPath, firstVariableAlias } from 'ucm-plugin-socle/src/composant/variables';
 import { noterLesParties, pointDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
+import { ecartDeLOmbre } from 'ucm-plugin-socle/src/composant/contract/effectStyles';
 import type { LectureDesVariables, DtcgLeaf as Feuille } from './exportTokens';
 import type { StyleDeTexteCopie, EffetCopie } from './instantane';
 
@@ -176,6 +177,13 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
       constater(nom, manque, 'Retirez cet effet ou remplacez-le par une ombre dans Figma, puis actualisez dans le plugin.');
       return null;
     }
+    const ecart = ecartDeLOmbre(effet);
+    if (ecart) {
+      constater(nom, ecart.propriete === 'blendMode' ? `son mode de fusion « ${ecart.fusion} » ne peut pas être publié.` : 'l’ombre visible derrière les zones transparentes ne peut pas être publiée.',
+        ecart.propriete === 'blendMode' ? 'Choisissez le mode de fusion Normal pour cette ombre dans Figma, puis actualisez dans le plugin.'
+          : 'Décochez « Show behind transparent areas » sur cette ombre dans Figma, puis actualisez dans le plugin.');
+      return null;
+    }
     const b = effet.boundVariables ?? {};
     noterLesChampsEnDur('ombre', { ...effet, offsetX: effet.offset?.x, offsetY: effet.offset?.y, spread: effet.spread ?? 0 }, b, `${nom}, `);
     return { color: couleur(effet.color, b.color, `${nom}, couleur`),
@@ -186,17 +194,19 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
   };
   for (const effet of lecture.stylesDEffet) {
     commencer(effet);
-    const ombres = effet.effects.map(construireOmbre);
+    // Un effet masqué ne se rend pas : il ne se publie pas et n'avertit pas, comme dans le contrat.
+    const ombres = effet.effects.filter((e) => e.visible !== false).map(construireOmbre);
     if (ombres.length) publier('shadow', ombres);
   }
   for (const peinture of lecture.stylesDePeinture) {
     commencer(peinture);
-    const degrades = peinture.paints.filter((p) => p.type.startsWith('GRADIENT_'));
-    for (const p of peinture.paints) if (!peintureHorsPerimetre(p.type) && !['GRADIENT_LINEAR', 'GRADIENT_RADIAL', 'GRADIENT_ANGULAR', 'GRADIENT_DIAMOND'].includes(p.type)) {
+    const peintures = peinture.paints.filter((p) => p.visible !== false);
+    const degrades = peintures.filter((p) => p.type.startsWith('GRADIENT_'));
+    for (const p of peintures) if (!peintureHorsPerimetre(p.type) && !['GRADIENT_LINEAR', 'GRADIENT_RADIAL', 'GRADIENT_ANGULAR', 'GRADIENT_DIAMOND'].includes(p.type)) {
       constater('peinture', `le type « ${p.type} » ne peut pas être publié.`, 'Remplacez cette peinture par un dégradé pris en charge dans Figma, puis actualisez dans le plugin.');
     }
     if (!degrades.length) continue;
-    if (peinture.paints.length !== 1) {
+    if (peintures.length !== 1) {
       constater('peinture', 'plusieurs peintures ne peuvent pas former un seul dégradé.', 'Gardez un seul dégradé dans ce style Figma, puis actualisez dans le plugin.');
       continue;
     }
