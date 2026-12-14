@@ -7,6 +7,45 @@ import {
   cocherUnDossier, cocherUneCollection, cocherUneExtension, cocherUneLibrary, cocherUnMode, rangerLeChoix, rapprocherLeChoix,
 } from '../src/tokens/choix';
 import type { ReleveDesCollections } from '../src/tokens/collections';
+import * as choixDeStyles from '../src/tokens/choix';
+import { construireLesTokens } from '../src/tokens/exportTokens';
+import { releverLesCollections } from '../src/tokens/collections';
+import { lectureDuFichier } from './aides/lectureDuFichier';
+import { selectionLisible, cleDuDepot, poserLaRangee, trouverLaRangee } from '../src/tokens/rangement';
+
+test('P47 3.7 le choix des dossiers change sa clé, se range et filtre les styles construits', () => {
+  const lecture = lectureDuFichier({ collections: [], variables: [], textStyles: [] });
+  lecture.stylesDeTexte = ['Bureau/Corps', 'Poche/Titre', 'Légende'].map((name, i) => ({
+    id: `s${i}`, key: `k${i}`, name, description: '', fontName: { family: 'Orbe', style: 'Regular' }, fontSize: 16,
+    textCase: 'ORIGINAL', textDecoration: 'NONE', leadingTrim: 'NONE', paragraphSpacing: 0, paragraphIndent: 0,
+    lineHeight: { unit: 'PERCENT', value: 150 }, letterSpacing: { unit: 'PIXELS', value: 0 },
+  }));
+  const releve = releverLesCollections(lecture);
+  const depart = rapprocherLeChoix(releve, null);
+  assert.deepEqual(depart.styles?.map(s => [s.sorte, s.exportee, s.dossiers]), [['typography', true, []]]);
+  assert.deepEqual(releve.styles?.[0].dossiers.map(d => [d.nom, d.nombreDeStyles]), [['Bureau', 1], ['Poche', 1], ['', 1]]);
+  const cocher = choixDeStyles.cocherUnDossierDeStyles;
+  const suivant = cocher(depart, 'typography', 'bureau', false);
+  assert.notEqual(JSON.stringify(suivant), JSON.stringify(depart));
+  assert.equal(construireLesTokens(lecture, suivant).content.includes('"corps"'), false);
+  assert.equal(construireLesTokens(lecture, depart).content.includes('"corps"'), true);
+  const cle = cleDuDepot('atelier/styles');
+  const table = poserLaRangee({}, cle, { choix: rangerLeChoix(suivant) }, 1);
+  const range = trouverLaRangee<{ choix: unknown }>(table, cle)!;
+  const selection = selectionLisible(JSON.parse(JSON.stringify(range.choix)));
+  assert.ok(selection);
+  assert.deepEqual(rapprocherLeChoix(releve, selection).styles, suivant.styles);
+  assert.deepEqual(cocher(suivant, 'typography', 'bureau', true).styles, depart.styles);
+  lecture.stylesDEffet.push({ id: 'ombre', key: 'ko', name: 'Flottant', description: '', effects: [{ type: 'LAYER_BLUR', radius: 4, visible: true }] });
+  assert.equal(rapprocherLeChoix(releverLesCollections(lecture), selection).styles?.find(s => s.sorte === 'shadow')?.exportee, true);
+  assert.equal(selectionLisible({ ...selection, styles: [{ sorte: 'typography', exportee: true, dossiers: [4] }] }), null);
+});
+
+test('P47 3.7 les anciens relevés de galerie sans copies de styles gardent leurs collections', () => {
+  const lecture = lectureDuFichier({ collections: [], variables: [], textStyles: [] });
+  const ancienneLecture = { ...lecture, stylesDeTexte: undefined, stylesDEffet: undefined, stylesDePeinture: undefined };
+  assert.equal(releverLesCollections(ancienneLecture as unknown as typeof lecture).styles, undefined);
+});
 
 type Locale = { id: string; key: string; nom: string; extensions?: ReleveDesCollections['collections'][number]['extensions'] };
 

@@ -19,7 +19,7 @@ import {
   valeurDuToken,
   prefixeReserveAuxStyles,
 } from '../src/format/tokens';
-import type { DocumentDeTokens, GroupeDeTokens } from '../src/format/tokens';
+import type { DocumentDeTokens, GroupeDeTokens, SelectionDeTokens } from '../src/format/tokens';
 import * as porte from '@ucm-kit/core/format';
 import { indexerTokensDtcg } from '@ucm-kit/core/lecteurs';
 
@@ -205,4 +205,16 @@ test('T2 : valeurDuToken ne lit une couleur que dans la forme de FORMAT.md, alph
   }
   assert.equal((valeurDuToken('color', { ...rouge, colorSpace: 'oklch' }) as { refus: { cause: string } }).refus.cause, 'espace-inconnu');
   assert.equal((valeurDuToken('color', sansAlpha) as { refus: { cause: string } }).refus.cause, 'forme-inconnue');
+});
+test('P47 3.7 un choix ancien et un choix de styles restent lisibles en version 4', () => {
+  const ancien: SelectionDeTokens = { collections: [], libraries: [] };
+  const avecStyles: SelectionDeTokens = { ...ancien, styles: [{ sorte: 'typography', exportee: true, dossiers: ['poche', ''] },
+    { sorte: 'shadow', exportee: false }] };
+  for (const selection of [ancien, avecStyles]) {
+    const document = JSON.parse(JSON.stringify({ $extensions: { 'com.ucm.formatVersion': 4, 'com.ucm.selection': selection },
+      styles: { gradient: { aube: { $type: 'gradient', $value: [] } } } }));
+    assert.deepEqual(document.$extensions['com.ucm.selection'], selection);
+    assert.equal(etatDuFormatDeTokens(document).etat, 'courante');
+    assert.deepEqual([...indexerTokensDtcg(document).keys()], ['styles.gradient.aube']);
+  }
 });

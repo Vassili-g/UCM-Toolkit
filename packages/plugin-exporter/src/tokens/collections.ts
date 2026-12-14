@@ -7,6 +7,7 @@ import {
   estUneExtension, parcourirLesChaines, releverLesAliasesManquants, versionPrincipale,
 } from './exportTokens';
 import type { LectureDesVariables } from './exportTokens';
+import { releverLesStyles, type StylesReleves } from './choix';
 
 type OrigineLocale = { id: string; nom: string; collectionId: string; collectionNom: string };
 
@@ -32,6 +33,7 @@ type ExtensionRelevee = {
 };
 
 export type ReleveDesCollections = {
+  styles?: StylesReleves[];
   collections: {
     id: string;
     key: string;
@@ -192,6 +194,7 @@ export function releverLesCollections(
     }
   }
 
+  const styles = releverLesStyles(lecture);
   return {
     collections: locales.map((collection) => {
       const membres = lecture.variables.filter((variable) => variable.variableCollectionId === collection.id);
@@ -213,6 +216,7 @@ export function releverLesCollections(
       };
     }),
     libraries: librariesParCle(lecture, atteintes),
+    ...(styles.length ? { styles } : {}),
     constats: [...constats, ...blocages.values()],
   };
 }

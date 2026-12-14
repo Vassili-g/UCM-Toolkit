@@ -31,6 +31,19 @@ function depot(partie: Partial<DepotLu>): DepotLu {
   };
 }
 const version = (contenu: string, creeeLe: string | null) => ({ contenu, version: {}, creeeLe });
+
+test('P47 3.7 le choix local des styles se retrouve dans un fichier sans collection', async () => {
+  stockage();
+  const cle = cleDuFichier('Atelier', [], ['style-orbe']);
+  const choix: SelectionDeTokens = { collections: [], libraries: [], styles: [{ sorte: 'typography', exportee: true, dossiers: ['poche'] }] };
+  await rangerLeChoixDuPoste(cle, choix);
+  assert.deepEqual(await lireLeChoixDuPoste(cleDuFichier('Atelier', [], ['style-orbe', 'style-neuf'])), choix);
+  assert.equal(await lireLeChoixDuPoste(cleDuFichier('Atelier', [], ['autre-style'])), null);
+});
+
+test('P47 3.7 un fichier avec collections garde exactement sa clé locale', () => {
+  assert.deepEqual(cleDuFichier('Atelier', ['collection-orbe'], ['style-orbe']), cleDuFichier('Atelier', ['collection-orbe']));
+});
 const enVol = (contenu: string, creeeLe: string | null) => ({ contenu, ou: 'demande', url: null, branche: 'b', creeeLe });
 
 function stockage(initial: Record<string, unknown> = {}, refuse: string[] = []) {

@@ -228,6 +228,12 @@ export type LibraryDeLaSelection = {
 export type SelectionDeTokens = {
   collections: CollectionDeLaSelection[];
   libraries: LibraryDeLaSelection[];
+  /** Absence : toutes les sortes et tous leurs dossiers sont publiés. Le segment vide désigne les styles sans dossier. */
+  styles?: {
+    sorte: 'typography' | 'shadow' | 'gradient';
+    exportee: boolean;
+    dossiers?: string[];
+  }[];
 };
 
 /**

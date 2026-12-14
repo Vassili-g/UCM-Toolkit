@@ -5,11 +5,14 @@
  */
 import { releverLesCollections } from './collections';
 import type { ConstatDeCollection } from './collections';
-import { conflitsDePublication, perimetreDeLExport } from './exportTokens';
+import { aliasCites, conflitsDePublication, perimetreDeLExport } from './exportTokens';
 import type { ConflitDePublication, LectureDesVariables } from './exportTokens';
 import type { EtatDuChoix } from './choix';
+import { stylesChoisis, type SorteDeStyles } from './choix';
+import { aliasDesStyles, stylesAConstruire } from './stylesComposes';
 
 export type VueDuChoix = {
+  styles?: { sorte: SorteDeStyles; collectionsNonPubliees: string[] }[];
   libraries: { key: string; nombreDeVariables: number }[];
   conflits: ConflitDePublication[];
   /** Les constats bloquants : une cible de library illisible atteinte depuis une variable exportée. Une cible que seule une collection exclue atteint n'y figure pas. */
@@ -20,8 +23,32 @@ export function vueDuChoix(lecture: LectureDesVariables, choix: EtatDuChoix): Vu
   const exportees = new Set(perimetreDeLExport(lecture, choix).variables.map(({ id }) => id));
   const releve = releverLesCollections(lecture, exportees);
   return {
+    ...(choix.styles?.length ? { styles: dependancesDesStyles(lecture, choix) } : {}),
     libraries: releve.libraries.map(({ key, nombreDeVariables }) => ({ key, nombreDeVariables })),
     conflits: conflitsDePublication(lecture, choix),
     blocages: releve.constats.filter(({ bloquant }) => bloquant),
   };
+}
+
+/** Une collection n'est mentionnée que si un champ choisi atteint une de ses variables. */
+function dependancesDesStyles(lecture: LectureDesVariables, choix: EtatDuChoix): NonNullable<VueDuChoix['styles']> {
+  const styles = stylesChoisis(lecture, choix);
+  const variables = new Map([...lecture.variables, ...lecture.variablesDistantes].map(v => [v.id, v]));
+  return stylesAConstruire(styles).map(([sorte]) => {
+    const source = { stylesDeTexte: sorte === 'typography' ? styles.stylesDeTexte : [],
+      stylesDEffet: sorte === 'shadow' ? styles.stylesDEffet : [], stylesDePeinture: sorte === 'gradient' ? styles.stylesDePeinture : [] };
+    const aLire = aliasDesStyles(source).map(a => a.id);
+    const lues = new Set<string>();
+    const collections = new Set<string>();
+    while (aLire.length) {
+      const id = aLire.pop()!;
+      if (lues.has(id)) continue;
+      lues.add(id);
+      const variable = variables.get(id);
+      if (!variable) continue;
+      collections.add(variable.variableCollectionId);
+      for (const valeur of Object.values(variable.valuesByMode)) aLire.push(...aliasCites(valeur).map(a => a.id));
+    }
+    return { sorte, collectionsNonPubliees: choix.collections.filter(c => !c.exportee && collections.has(c.id)).map(c => c.nom) };
+  });
 }

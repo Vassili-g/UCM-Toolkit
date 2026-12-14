@@ -25,9 +25,15 @@ export function aliasDesStyles(styles: Pick<LectureDesVariables, 'stylesDeTexte'
 }
 
 export function aDesStylesAConstruire(lecture: LectureDesVariables): boolean {
-  return lecture.stylesDeTexte.some((style) => style.fontName || style.fontSize !== undefined)
-    || lecture.stylesDEffet.some((style) => style.effects.length > 0)
-    || lecture.stylesDePeinture.some((style) => style.paints.some((p) => !peintureHorsPerimetre(p.type)));
+  return stylesAConstruire(lecture).some(([, styles]) => styles.length > 0);
+}
+
+export function stylesAConstruire(lecture: LectureDesVariables) {
+  return [
+    ['typography', (lecture.stylesDeTexte ?? []).filter(style => style.fontName || style.fontSize !== undefined)],
+    ['shadow', (lecture.stylesDEffet ?? []).filter(style => style.effects.length > 0)],
+    ['gradient', (lecture.stylesDePeinture ?? []).filter(style => style.paints.some(p => !peintureHorsPerimetre(p.type)))],
+  ] as const;
 }
 
 const peintureHorsPerimetre = (type: string) => ['SOLID', 'IMAGE', 'VIDEO', 'EMOJI', 'PATTERN'].includes(type);

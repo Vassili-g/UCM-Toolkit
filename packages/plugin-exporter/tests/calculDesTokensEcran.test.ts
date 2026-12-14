@@ -21,6 +21,32 @@ import { mulberry32 } from '../../kit/tests/stress/commun/prng';
 import { monter } from './aides/interfaceMontee';
 import { comme } from '../../plugin-socle/tests/aides/domDeTest';
 
+test('P47 3.7 Publier attend le contenu du Worker après une case de dossier de styles', () => {
+  const worker = workerDansLeProcessus();
+  const t = monter('tokens', { fabriquer: () => worker.travailleur, planifier: () => () => {} });
+  t.recevoir(reglagesDePublication(t));
+  const c = collection('dimensions', 'Dimensions', ['Base']);
+  const l = instantaneDeLaLecture(lectureDuFichier(avecDesCles({ collections: [c], variables: [variable(c, 'large', 'large', 'FLOAT', [8])], textStyles: [] })));
+  l.stylesDEffet.push({ id: 'ombre', key: 'ko', name: 'Reliefs/Flottant', description: '', effects: [{
+    type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.3 }, offset: { x: 0, y: 2 }, radius: 4, spread: 0,
+  }] });
+  t.recevoir(messageDeLecture(l));
+  worker.vider();
+  const cartes = comme(t.vue('tokens')).querySelectorAll('.carte');
+  const ombres = cartes.find(c => comme(c.querySelector('.nom')).textContent === 'Ombres');
+  assert.ok(ombres);
+  const caseDossier = comme(ombres.querySelector('.rang input'));
+  caseDossier.checked = false;
+  caseDossier.dispatchEvent(new Event('change'));
+  const pied = () => comme(t.app.querySelector('.pied-de-publication'));
+  assert.match(pied().textContent, /Vérification en cours/);
+  assert.ok(pied().querySelectorAll('button').filter(b => b.textContent === 'Publier').every(b => b.disabled));
+  assert.equal(t.envois.filter(m => m.type === 'calcul-tokens-repli').length, 0);
+  worker.vider();
+  assert.doesNotMatch(pied().textContent, /Vérification en cours/);
+  assert.ok(pied().querySelectorAll('button').some(b => b.textContent === 'Publier' && !b.disabled));
+});
+
 const json = <T>(valeur: T): T => JSON.parse(JSON.stringify(valeur));
 
 function reglagesDePublication(t: ReturnType<typeof monter>) {
