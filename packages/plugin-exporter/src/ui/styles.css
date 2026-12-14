@@ -124,6 +124,20 @@
   font-weight: 400;
 }
 
+/*
+ * La carte des tokens paraît d'un coup, après la première lecture entière : un fondu d'opacité de 150 ms, sans mouvement,
+ * instantané avec `prefers-reduced-motion`. L'image `fondu` est celle du socle ; ni lui ni le langage n'ont de variable de durée.
+ */
+[data-apparait] > * {
+  animation: fondu 150ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-apparait] > * {
+    animation: none;
+  }
+}
+
 .tokens-alertes:empty,
 .tokens-resultat:empty {
   display: none;

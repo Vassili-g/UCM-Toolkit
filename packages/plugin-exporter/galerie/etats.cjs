@@ -177,6 +177,11 @@ const ENTREES_VARIEES = [
 const ENTREES_LONGUES = Array.from({ length: 8 }, (_, rang) => nombreDeGalerie(`theme.espace.cran-${rang + 1}`, String(rang * 4), String(rang * 4 + 2)));
 const changementsDe = (reste) => ({ message: { type: 'changements', changements: { source: 'demande', historiqueNonLu: false, posteTropGrand: false, identique: false, rienAPublier: false, entrees: [], ...reste } } });
 const contenuSans = (depot) => ({ message: { ...CONTENU_CONSTRUIT.message, depot, verdict: null } });
+/**
+ * Ce que le circuit rend après `collections` et `choix` : le contenu construit, puis les changements, absents sans base. Sans ces deux
+ * messages, la carte des tokens garde son attente (`CarteTokens.reveler`) : un état qui montre la carte les porte.
+ */
+const LECTURE_ENTIERE = [CONTENU_CONSTRUIT, { message: { type: 'changements', changements: null } }];
 const lectureDeGalerie = (presente) => ({
   collections: presente ? ['primitives', 'brands', 'theme'].map((name, rang) => ({
     id: `c${rang}`, key: `collection-${rang}`, name, defaultModeId: 'clair',
@@ -439,6 +444,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
+      ...LECTURE_ENTIERE,
       SELECTION_VIDE,
       { message: { type: 'mode', mode: 'composant' } },
     ],
@@ -641,6 +647,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
+      ...LECTURE_ENTIERE,
       SELECTION_PRETE,
       { message: { type: 'schema-version', version: VERSION_CONTRAT } },
       {
@@ -928,6 +935,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte', TOKENS_ABSENTS),
+      ...LECTURE_ENTIERE,
       SELECTION_PRETE,
     ],
   },
@@ -1047,6 +1055,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
+      ...LECTURE_ENTIERE,
       { erreurUi: "Cannot read properties of undefined (reading 'name')" },
     ],
   },
@@ -1059,6 +1068,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
+      ...LECTURE_ENTIERE,
       { clic: CLIC_REGLAGES },
     ],
   },
@@ -1262,6 +1272,9 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       ...exportLocal(['github'], 'github'),
+      // La destination change : le sandbox relit les variables, et la carte des tokens attend de nouveau sa première lecture entière.
+      ...ouverture('connecte').slice(-2),
+      ...LECTURE_ENTIERE,
       { clic: CLIC_REGLAGES },
     ],
   },
@@ -1883,7 +1896,7 @@ for (const [id, titre, etat, options = {}, releve = COLLECTIONS_PRESENTES, vues 
       ...(enLocal ? exportLocal(['github'], 'github') : []),
       { message: { type: 'collections', releve } },
       { message: { type: 'choix', etat, source: 'poste', nonLu: false, ...options } },
-      ...(etat.collections.some(c => c.exportee) ? [contenuSans(id === 'pied-depot-non-lu' ? 'non-lu' : 'local')] : []),
+      ...(etat.collections.some(c => c.exportee) || id === 'pied-aucune-collection' ? [contenuSans(id === 'pied-depot-non-lu' ? 'non-lu' : 'local')] : []),
       ...vues,
       ...(id === 'tokens-axe-declare' ? [{ message: { type: 'depot', resume: null, ligne: null, repli: null, modes: { theme: 'data-theme' } } }] : []),
       ...(['tokens-collection-depliee', 'tokens-dossier-cite', 'tokens-axe-declare'].includes(id)
