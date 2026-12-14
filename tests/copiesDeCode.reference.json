@@ -2187,12 +2187,12 @@
     "raison": "Lâ€™acquisition lit les valeurs scalaires de mise en page et lâ€™arbre reconnaÃ®t les liaisons contractuelles, deux listes de champs de rÃ´les distincts."
   },
   {
-    "empreinte": "13991eb46282",
+    "empreinte": "36c960bc2f8f",
     "fichiers": [
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
-    "lignes": 23,
+    "lignes": 19,
     "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
   },
   {
