@@ -1815,6 +1815,12 @@ et `false` pour une ombre portée. Un arrêt de dégradé porte une couleur et u
 position entre 0 et 1. Chaque champ composé peut citer un token par une
 référence entre accolades.
 
+Une valeur de style sans liaison à une variable est en dur. Une valeur
+neutre suit D6 selon les [champs des styles du kit](../../packages/kit/invariants/referentiel.md#champs-des-styles),
+avant conversion en CSS. Une valeur en dur se publie avec un constat en
+structure libre et bloque la publication en structure UCM. Un champ requis
+absent ou illisible bloque le style.
+
 La feuille conserve les réglages sans champ DTCG dans
 `$extensions["com.ucm.figmaStyle"]`, seulement s'ils diffèrent du défaut Figma.
 Les clés gardent les noms Figma. `textCase`, `textDecoration`,

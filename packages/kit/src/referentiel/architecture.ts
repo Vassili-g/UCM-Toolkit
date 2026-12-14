@@ -25,10 +25,55 @@ export const CIBLES_DES_COLLECTIONS: Readonly<Record<Collection, readonly Collec
 export const CIBLES_DES_COULEURS_DE_COMPOSANT = ['theme'] as const;
 export type NatureDeCible = 'couleur' | 'dimension' | 'typographie';
 
+type RegleDeChampDeStyle = 'texte' | 'nombre' | 'mesure' | 'couleur';
+const champDeStyle = <Champ extends string>(champ: Champ, libelle: string, regle: RegleDeChampDeStyle, autresLiaisons: readonly string[] = []) =>
+  ({ champ, libelle, regle, liaisons: [champ, ...autresLiaisons] as readonly string[] });
+
+/** FontStyle et fontWeight lient le même champ ; un seul de ces liens suffit. */
+export const CHAMPS_DES_STYLES = {
+  texte: [
+    champDeStyle('fontFamily', 'famille de police', 'texte'),
+    champDeStyle('fontSize', 'taille', 'nombre'),
+    champDeStyle('fontStyle', 'style de police', 'texte', ['fontWeight']),
+    champDeStyle('lineHeight', 'interligne', 'mesure'),
+    champDeStyle('letterSpacing', 'espacement des lettres', 'mesure'),
+    champDeStyle('paragraphSpacing', 'espacement des paragraphes', 'nombre'),
+    champDeStyle('paragraphIndent', 'retrait des paragraphes', 'nombre'),
+  ],
+  ombre: [
+    champDeStyle('color', 'couleur', 'couleur'),
+    champDeStyle('offsetX', 'décalage horizontal', 'nombre'),
+    champDeStyle('offsetY', 'décalage vertical', 'nombre'),
+    champDeStyle('radius', 'flou', 'nombre'),
+    champDeStyle('spread', 'étalement', 'nombre'),
+  ],
+} as const;
+
 /** Les huit champs d'un texte que Figma laisse lier à une variable. */
-export const CHAMPS_DE_TYPOGRAPHIE: readonly string[] = [
-  'fontFamily', 'fontSize', 'fontStyle', 'fontWeight', 'lineHeight', 'letterSpacing', 'paragraphSpacing', 'paragraphIndent',
-];
+export const CHAMPS_DE_TYPOGRAPHIE: readonly string[] = CHAMPS_DES_STYLES.texte.flatMap(champ => champ.liaisons);
+
+/**
+ * Les lecteurs adaptent leurs valeurs aux noms Figma. Auto n'a pas de valeur à lier.
+ * D6 de P6 définit les valeurs neutres dans VALEURS_NEUTRES (`src/lecteurs/controle-du-code-listes.mjs`) pour le CSS canonisé.
+ * Les styles appliquent cette décision aux nombres avant leur conversion en CSS.
+ */
+export function champsEnDurDuStyle<Sorte extends keyof typeof CHAMPS_DES_STYLES>(sorte: Sorte, valeurs: Readonly<Record<string, unknown>>, liees: readonly string[]): (typeof CHAMPS_DES_STYLES)[Sorte][number][] {
+  const nombre = (valeur: unknown): valeur is number => typeof valeur === 'number' && Number.isFinite(valeur);
+  const definitions: readonly (typeof CHAMPS_DES_STYLES)[Sorte][number][] = CHAMPS_DES_STYLES[sorte];
+  return definitions.filter(definition => {
+    if (definition.liaisons.some(champ => liees.includes(champ))) return false;
+    const valeur = valeurs[definition.champ];
+    switch (definition.regle) {
+      case 'texte': return typeof valeur === 'string';
+      case 'nombre': return nombre(valeur) && valeur !== 0;
+      case 'couleur': return valeur !== undefined && valeur !== null;
+      case 'mesure': {
+        const mesure = valeur as { unit?: string; value?: unknown } | undefined;
+        return (mesure?.unit === 'PIXELS' || mesure?.unit === 'PERCENT') && nombre(mesure.value) && mesure.value !== 0;
+      }
+    }
+  });
+}
 
 /** La nature de ce qu'un champ lié reçoit : une peinture ou une variable COLOR est une couleur, un champ de texte de la typographie, le reste une dimension. */
 export function natureDuChamp(champ: string, type: string): NatureDeCible {
