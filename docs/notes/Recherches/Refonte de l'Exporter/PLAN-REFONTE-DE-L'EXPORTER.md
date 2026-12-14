@@ -67,7 +67,7 @@ Chaque lot cite les valeurs visuelles de la maquette qu'il reproduit (couleurs, 
 
 - [x] 4.14 (dcaba4c4) Revue de conformité : chaque écran de la galerie comparé à la maquette validée, valeur par valeur ; garanties de la section 2 (artefacts identiques à l'octet, garde des modes perdus, repli local) ; `npm test`, `npm run typecheck`, `npm run build`, `npm run agents:diff`.
   - Dépend de : 4.12, 4.13. Agent : Claude, revue Opus, puis la conversation principale.
-- [ ] 4.15 Publication du kit et des paquets qui en dépendent, après la vérification complète.
+- [x] 4.15 (9c89afeb) Publication du kit et des paquets qui en dépendent, après la vérification complète.
   - Dépend de : 4.14. Agent : la conversation principale.
 - [ ] 4.16 (mainteneur). Recette dans Figma des deux modes, de la destination et des Réglages, plugins reconstruits par la conversation principale.
   - Dépend de : 4.15. Agent : le mainteneur.
