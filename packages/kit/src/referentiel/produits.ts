@@ -79,7 +79,7 @@ export type Produit = {
 
 export const PRODUITS: readonly Produit[] = [
   {
-    id: 'exporter', libelle: { fr: 'UCM Contract Exporter', en: 'UCM Contract Exporter' },
+    id: 'exporter', libelle: { fr: 'UCM Exporter', en: 'UCM Exporter' },
     definition: { fr: 'Publie les contrats de composants et les tokens DTCG ; seule la création des règles d’usage écrit dans Figma.', en: 'Publishes component contracts and DTCG tokens; only usage rule creation writes to Figma.' },
     lit: ['composants', 'variables', 'regles-usage', 'configuration'], execution: 'figma',
     ecrit: [{ donnees: ['contrats', 'tokens-dtcg'], destination: 'repository' }, { donnees: ['regles-usage'], destination: 'document-figma' }],

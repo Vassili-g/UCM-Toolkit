@@ -99,7 +99,7 @@ test('les huit produits décrivent leurs responsabilités et leurs destinations'
     { donnees: ['noms-collections', 'noms-variables', 'variables', 'composants'], destination: 'document-figma' },
     { donnees: ['regles-de-nommage', 'architecture-du-fichier'], destination: 'donnees-partagees-figma' },
   ]);
-  assert.deepEqual(PRODUITS.find(({ id }) => id === 'exporter')?.libelle, { fr: 'UCM Contract Exporter', en: 'UCM Contract Exporter' });
+  assert.deepEqual(PRODUITS.find(({ id }) => id === 'exporter')?.libelle, { fr: 'UCM Exporter', en: 'UCM Exporter' });
   assert.equal(ESPACE_PARTAGE, 'ucm_palettes');
   assert.equal(CLE_RECETTE, 'recette');
   assert.deepEqual(CLES_PARTAGEES_DE_PALETTES, { variables: 'variables', palette: 'palette', cle: 'cle' });

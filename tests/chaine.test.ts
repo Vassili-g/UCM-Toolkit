@@ -124,6 +124,9 @@ test('donneesDeLaChaine() ne s\'écarte de la sortie de A3 que par les écarts a
     `NOEUDS composants fait : ["Une règle d'usage par propriété, posée à côté du composant."] -> ["L'Exporter pose une règle d'usage à remplir par propriété, à côté du composant."]`,
     `NOEUDS composants phrase : "Le designer dessine chaque composant, ses variantes et ses états, liés à ses tokens." -> "Le designer conçoit chaque composant dans Figma, ses variantes et ses états, liés à ses tokens."`,
     `NOEUDS composants type : "Dessin du designer" -> "Conçu par le designer"`,
+    // P50 1.1 : le plugin s'appelle UCM Exporter.
+    'NOEUDS exporter logo : "ucm-contract-exporter" -> "ucm-exporter"',
+    'NOEUDS exporter nom : "UCM Contract Exporter" -> "UCM Exporter"',
     'NOEUDS contrat texte : "Un fichier par composant, rangé à côté de son code. Il décrit ce que Figma dessine." -> "Un fichier par composant, rangé à côté de son code. Il décrit la partie visuelle du composant, exportée de Figma."',
     'NOEUDS palettes fait : ["Chaque nuance sert un usage du thème, fond de bouton, texte, fond teinté, bordure.","Les 9 paires texte-fond tiennent le contraste WCAG AA, 4,5:1 pour un texte, 3:1 pour une bordure.","Light et Dark calculés ensemble depuis une seule teinte."] -> ["Chaque nuance sert un usage du thème, fond de bouton, texte, fond teinté, bordure.","Les 9 garanties de contraste tiennent WCAG AA, 4,5:1 pour un texte, 3:1 pour un fond de bouton, une bordure ou un anneau de focus.","Light et Dark calculés ensemble depuis une couleur de référence."]',
     `NOEUDS rendu fait : ["Lancé en local par le développeur, puis par la CI à chaque pull request.","Ajoute ses écarts au rapport du Contrôle UCM, qui bloque la fusion.","Envoie l'état de chaque composant à la page Santé."] -> ["Lancé en local par le développeur, puis par la CI à chaque pull request.","Ajoute ses écarts au rapport du Contrôle UCM.","Envoie l'état de chaque composant à la page Santé."]`,

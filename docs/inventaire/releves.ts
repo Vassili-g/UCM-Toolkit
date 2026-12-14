@@ -322,7 +322,7 @@ export function codesDesConstats(): [string, string, string, readonly string[]][
 const PAQUETS: Readonly<Record<string, string>> = {
   'plugin-palettes': 'UCM Palettes',
   'plugin-architect': 'UCM Architect',
-  'plugin-exporter': 'Contract Exporter',
+  'plugin-exporter': 'Exporter',
   'plugin-socle': 'Socle',
   cli: 'CLI',
   'adapter-typescript': 'Adaptateur TypeScript',
@@ -730,7 +730,7 @@ export function logosDesOutils() {
   const outils: { outil: string; fichier: string; signe?: string }[] = [
     { outil: 'palettes', fichier: 'ucm-palettes' },
     { outil: 'architect', fichier: 'ucm-token-explorer' },
-    { outil: 'exporter', fichier: 'ucm-contract-exporter' },
+    { outil: 'exporter', fichier: 'ucm-exporter' },
     { outil: 'cli', fichier: 'ucm-toolkit', signe: 'fusion' },
     { outil: 'adaptateur', fichier: 'ucm-toolkit', signe: 'prop-variant' },
   ];

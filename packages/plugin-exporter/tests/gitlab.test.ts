@@ -276,7 +276,7 @@ test('un nouveau fichier part en create depuis la tête de la base, puis la merg
   assert.deepEqual(appels[4].body, {
     branch: 'ucm-exporter/export-component-20260717-090500',
     start_sha: 'sha-tete',
-    commit_message: 'UCM Contract Exporter: export IconButton.contract.json',
+    commit_message: 'UCM Exporter: export IconButton.contract.json',
     actions: [{ action: 'create', file_path: 'components/IconButton/IconButton.contract.json', content: '{}' }],
   });
   const ouverture = appels[5].body as Record<string, unknown>;

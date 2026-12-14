@@ -174,7 +174,7 @@ suspend l'enregistrement pour éviter d'écraser une recette plus récente.
 Le plugin fonctionne sans accès réseau. Son manifest déclare la permission
 `teamlibrary`, pour lire les collections des bibliothèques activées. Il ne
 produit pas de `tokens.json` : l'export des variables locales appartient à
-[UCM Contract Exporter](../plugin-exporter/README.md).
+[UCM Exporter](../plugin-exporter/README.md).
 
 ## Vérifier une modification
 

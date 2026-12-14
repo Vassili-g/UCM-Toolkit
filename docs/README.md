@@ -12,7 +12,7 @@ La [page de l'inventaire](../INVENTAIRE-UCM.html), à la racine du dépôt, mont
 |---|---|
 | Créer, vérifier et écrire une palette dans Figma | [UCM Palettes](../packages/plugin-palettes/README.md) |
 | Lire les alias ou les tokens d'un composant | [UCM Architect](../packages/plugin-architect/README.md) |
-| Ouvrir l'exporteur et choisir sa commande | [UCM Contract Exporter](../packages/plugin-exporter/README.md) |
+| Ouvrir l'exporteur et choisir sa commande | [UCM Exporter](../packages/plugin-exporter/README.md) |
 | Préparer un composant, exporter et relire sa demande de fusion | [Guide designer](./guides/POUR-LES-DESIGNERS.md) |
 | Comparer les rampes du moteur à celles de Tailwind 3.4 | [Planche du moteur](../packages/couleur/planche/PLANCHE-DU-MOTEUR.html) |
 | Installer les maîtres des règles d'usage | [Kit de règles](./guides/KIT-DE-REGLES.md) |

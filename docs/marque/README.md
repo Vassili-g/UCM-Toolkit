@@ -14,7 +14,7 @@ node docs/marque/generer-marque.mjs
 | Produit | Logo | Carte |
 |---|---|---|
 | UCM Toolkit | [ucm-toolkit.svg](./logos/ucm-toolkit.svg) | [carte](./cartes/ucm-toolkit.svg) |
-| UCM Contract Exporter | [ucm-contract-exporter.svg](./logos/ucm-contract-exporter.svg) | [carte](./cartes/ucm-contract-exporter.svg) |
+| UCM Exporter | [ucm-exporter.svg](./logos/ucm-exporter.svg) | [carte](./cartes/ucm-exporter.svg) |
 | UCM Palettes | [ucm-palettes.svg](./logos/ucm-palettes.svg) | [carte](./cartes/ucm-palettes.svg) |
 | UCM Architect | [ucm-token-explorer.svg](./logos/ucm-token-explorer.svg) | [carte](./cartes/ucm-token-explorer.svg) |
 
@@ -27,7 +27,7 @@ Chaque signe dessine un phénomène optique :
 | Produit | Signe |
 |---|---|
 | Toolkit | Trois faisceaux droits qui se croisent en triangle. Chaque croisement a sa couleur. |
-| Contract Exporter | Trois faisceaux en coin qui convergent sur un foyer blanc. |
+| Exporter | Trois faisceaux en coin qui convergent sur un foyer blanc. |
 | Palettes | La lumière blanche qui se déploie en secteurs depuis le coin bas gauche. |
 | Token Explorer | Une spirale qui conduit du bord vers un cœur sombre. |
 
@@ -42,7 +42,7 @@ plusieurs couleurs voisines. Toolkit reprend une couleur de chaque tranche.
 | Produit | Tranche | Fond | Couleurs principales |
 |---|---|---|---|
 | Toolkit | Toutes | `#1a1030` | `#ff6f5e`, `#3fc4e0`, `#c04ad8` |
-| Contract Exporter | Cyan à bleu | `#0d1b45` | `#2a62b8`, `#2f9fc4`, `#1f7fa8` |
+| Exporter | Cyan à bleu | `#0d1b45` | `#2a62b8`, `#2f9fc4`, `#1f7fa8` |
 | Palettes | Rouge à ambre | Aucun : les secteurs couvrent tout | `#f1e6d0`, `#ffc24f`, `#ff6f5e`, `#c2457e` |
 | Token Explorer | Violet à magenta | `#240a30` | `#8a3fd8`, `#e0459e` |
 

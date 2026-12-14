@@ -121,7 +121,7 @@ function explorer(k) {
 
 const PRODUITS = [
   { nom: 'ucm-toolkit', titre: 'Toolkit', formes: toolkit, couleurs: COULEURS.toolkit, etiquette: 'Dépôt et CLI', texte: ['Les plugins, le format des contrats, les', 'lecteurs, la CLI et les contrôles du dépôt.'] },
-  { nom: 'ucm-contract-exporter', titre: 'Contract Exporter', formes: exporter, couleurs: COULEURS.exporter, etiquette: 'Plugin Figma', texte: ['Analyse les composants Figma', 'et publie leurs contrats.'] },
+  { nom: 'ucm-exporter', titre: 'Exporter', formes: exporter, couleurs: COULEURS.exporter, etiquette: 'Plugin Figma', texte: ['Analyse les composants Figma', 'et publie leurs contrats.'] },
   { nom: 'ucm-palettes', titre: 'Palettes', formes: palettes, couleurs: COULEURS.palettes, etiquette: 'Plugin Figma', texte: ['Crée les gammes de couleur et les', 'synchronise avec les variables.'] },
   { nom: 'ucm-token-explorer', titre: 'Token Explorer', formes: explorer, couleurs: COULEURS.explorer, etiquette: 'Plugin Figma', texte: ['Suit les alias des variables', 'jusqu’à leur origine.'] },
 ];

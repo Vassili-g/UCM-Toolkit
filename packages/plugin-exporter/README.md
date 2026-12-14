@@ -1,4 +1,4 @@
-# UCM Contract Exporter, le plugin Figma
+# UCM Exporter, le plugin Figma
 
 Le plugin lit un composant Figma et en écrit un contrat JSON versionné, posé à
 côté du code de ce composant. Il exporte aussi les variables et les styles locaux
@@ -11,7 +11,7 @@ Figma, et [docs/format/FORMAT.md](../../docs/format/FORMAT.md) la forme de ce qu
 
 ## Ouvrir le plugin
 
-Il est publié sur la Figma Community, sous le nom « UCM Contract Exporter » :
+Il est publié sur la Figma Community, sous le nom « UCM Exporter » :
 
 **<https://www.figma.com/community/plugin/1678431364325816914>**
 
