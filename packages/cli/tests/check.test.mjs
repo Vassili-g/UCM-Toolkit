@@ -13,6 +13,36 @@ import { check, lireArguments, releveDuDiff } from "../src/check.mjs";
 import { executer } from "../src/ucm.mjs";
 import { adaptateurTypeScript } from "../../adapter-typescript/src/index.mjs";
 import { BASES_15 } from "../../kit/tests/banc/contrats-15.mjs";
+import { stylesDeVersion4 } from "./styles-tokens.mjs";
+
+test("P47 : check refuse une référence absente dans un composé comme dans une feuille simple", () => {
+  const resultats = [];
+  for (const compose of [false, true]) {
+    const tokens = stylesDeVersion4();
+    tokens.styles.typography.prose.$value = compose
+      ? { ...tokens.styles.typography.prose.$value, fontSize: "{absent.taille}" }
+      : "{absent.taille}";
+    const racine = repoJouet({ composants: {}, tokens });
+    try { resultats.push(lancer(racine)); }
+    finally { rmSync(racine, { recursive: true, force: true }); }
+  }
+  for (const { code, tout } of resultats) {
+    assert.equal(code, 1, tout);
+    assert.match(tout, /absent\.taille/);
+  }
+  assert.equal(resultats[0].tout, resultats[1].tout);
+});
+
+test("P47 : check conserve le résultat de version 3 sans styles", () => {
+  const resultats = [3, 4].map((version) => {
+    const tokens = { ...TOKENS, $extensions: { "com.ucm.formatVersion": version } };
+    const racine = repoJouet({ tokens });
+    try { return lancer(racine); }
+    finally { rmSync(racine, { recursive: true, force: true }); }
+  });
+  assert.equal(resultats[0].code, 0, resultats[0].tout);
+  assert.deepEqual(resultats[0], resultats[1]);
+});
 
 for (const cas of ["fichier", "index", "sans-interface", "absente"]) {
   test(`check compare une pièce dans un repository temporaire, cas ${cas}`, () => {

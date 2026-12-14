@@ -17,6 +17,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import {
   EXTENSION_MODES_TOKENS,
   EXTENSION_SURCHARGES_TOKENS,
+  EXTENSION_STYLE_FIGMA,
   MODE_DE_BASE,
   NOM_CONFIGURATION,
   PREFIXE_DES_INTERMEDIAIRES,
@@ -25,12 +26,16 @@ import {
   etatDuFormatDeTokens,
   tokenCssVariable,
   valeurDuToken,
+  referencesDtcgDansValeur,
+  resoudreReferencesDtcg,
+  estStyleItalique,
 } from "@ucm-kit/core/format";
 import {
   axesDeTokens,
   cheminDeReference,
   collecterReferences,
   contextesDesAxes,
+  conesDesAxes,
   cyclesActifs,
   indexerTokensDtcg,
   lireConfiguration,
@@ -99,9 +104,86 @@ function litteral(type, valeur, repliDeFamille) {
       return typeof valeur === "string" ? chaineCss(valeur) : null;
     case "boolean":
       return typeof valeur === "boolean" ? String(valeur) : null;
+    case "inset":
+      return typeof valeur === "boolean" ? (valeur ? "inset" : " ") : null;
     default:
       return null;
   }
+}
+
+/** Les propriétés CSS d'un composé gardent les références de chaque champ. */
+function proprietesDuStyle(chemin, feuille, convertir, index) {
+  const valeur = feuille.$value;
+  const extension = feuille.$extensions?.[EXTENSION_STYLE_FIGMA] ?? {};
+  const champ = (type, valeur) => convertir(chemin, { $type: type }, valeur);
+  const cible = cheminDeReference(valeur);
+  if (cible !== null) {
+    const resolution = resoudreReferencesDtcg(valeur, (reference) => {
+      const lue = index.get(reference)?.$value;
+      return lue === undefined || cheminDeReference(lue) !== null ? lue : { chemin: reference };
+    });
+    if (!resolution.resolue) return null;
+    const terminale = index.get(resolution.valeur.chemin);
+    if (terminale.$type !== feuille.$type) return null;
+    const proprietes = proprietesDuStyle(resolution.valeur.chemin, terminale, convertir, index);
+    return proprietes?.map(([nom]) => [
+      `${tokenCssVariable(chemin)}${nom.slice(tokenCssVariable(resolution.valeur.chemin).length)}`,
+      `var(${nom})`,
+    ]) ?? null;
+  }
+  if (feuille.$type === "typography") {
+    if (!valeur || typeof valeur !== "object" || Array.isArray(valeur)) return null;
+    const champs = {
+      "font-family": champ("fontFamily", valeur?.fontFamily),
+      "font-size": champ("dimension", valeur?.fontSize),
+      "font-weight": champ("number", valeur?.fontWeight),
+      "line-height": champ("number", valeur?.lineHeight),
+      "letter-spacing": champ("dimension", valeur?.letterSpacing),
+    };
+    if (extension.textCase !== undefined) {
+      const casse = extension.textCase;
+      if (casse === "SMALL_CAPS" || casse === "SMALL_CAPS_FORCED") champs["font-variant-caps"] = "small-caps";
+      champs["text-transform"] = { UPPER: "uppercase", LOWER: "lowercase", TITLE: "capitalize" }[casse] ?? "none";
+    }
+    if (extension.textDecoration !== undefined) {
+      champs["text-decoration"] = { NONE: "none", UNDERLINE: "underline", STRIKETHROUGH: "line-through" }[extension.textDecoration];
+    }
+    if (extension.fontStyle !== undefined && cheminDeReference(extension.fontStyle) === null) {
+      champs["font-style"] = estStyleItalique(extension.fontStyle) ? "italic" : "normal";
+    }
+    if (extension.paragraphIndent !== undefined) {
+      const retrait = champ("number", extension.paragraphIndent);
+      champs["text-indent"] = cheminDeReference(extension.paragraphIndent) === null ? `${retrait}px` : `calc(${retrait} * 1px)`;
+    }
+    if (extension.leadingTrim !== undefined) {
+      champs["text-box-trim"] = extension.leadingTrim === "CAP_HEIGHT" ? "trim-both" : "none";
+      if (extension.leadingTrim === "CAP_HEIGHT") champs["text-box-edge"] = "cap alphabetic";
+    }
+    return Object.entries(champs).map(([nom, texte]) => [tokenCssVariable(`${chemin}.${nom}`), texte]);
+  }
+  if (!Array.isArray(valeur) || valeur.length === 0) return null;
+  if (feuille.$type === "shadow") {
+    const couches = valeur.map((couche) => [
+      ...(cheminDeReference(couche.inset) !== null
+        ? [`var(${tokenCssVariable(`${cheminDeReference(couche.inset)}.inset`)})`]
+        : couche.inset ? ["inset"] : []),
+      ...["offsetX", "offsetY", "blur", "spread"].map((cle) => champ("dimension", couche[cle])),
+      champ("color", couche.color),
+    ].join(" "));
+    return [[tokenCssVariable(chemin), couches.join(", ")]];
+  }
+  if (feuille.$type === "gradient") {
+    if (extension.gradientType !== undefined && extension.gradientType !== "GRADIENT_LINEAR") return null;
+    const matrice = extension.gradientTransform ?? [[1, 0, 0], [0, 1, 0]];
+    const angle = Math.atan2(matrice[0][0], -matrice[0][1]) * 180 / Math.PI;
+    const arrets = valeur.map((arret) => {
+      const position = champ("number", arret.position);
+      const pourcentage = cheminDeReference(arret.position) === null ? `${arret.position * 100}%` : `calc(${position} * 100%)`;
+      return `${champ("color", arret.color)} ${pourcentage}`;
+    });
+    return [[tokenCssVariable(chemin), `linear-gradient(${angle}deg, ${arrets.join(", ")})`]];
+  }
+  return null;
 }
 
 /**
@@ -237,17 +319,19 @@ export function refusDuGrapheDesTokens(document, axes = []) {
   for (const axe of axes) for (const chemin of axe.feuilles) proprietaire.set(chemin, axe);
 
   const juger = (chemin, feuille, valeur, mode, extension) => {
-    const cible = cheminDeReference(valeur);
-    if (cible === null) return;
     const ou = lieuDeLaValeur(chemin, mode, extension);
-    if (!index.has(cible)) {
-      refus.push(`${ou} cite « ${cible} », absente du fichier de tokens.`);
-    } else if (mode !== undefined && index.get(cible).$type !== feuille.$type) {
-      refus.push(`${ou} cite « ${cible} », de type « ${index.get(cible).$type} » et non « ${feuille.$type} ».`);
+    for (const reference of referencesDtcgDansValeur(valeur)) {
+      const cible = cheminDeReference(reference);
+      if (!index.has(cible)) {
+        refus.push(`${ou} cite « ${cible} », absente du fichier de tokens.`);
+      } else if (cheminDeReference(valeur) !== null && mode !== undefined && index.get(cible).$type !== feuille.$type) {
+        refus.push(`${ou} cite « ${cible} », de type « ${index.get(cible).$type} » et non « ${feuille.$type} ».`);
+      }
     }
   };
 
   for (const [chemin, feuille] of index) {
+    juger(chemin, feuille, feuille.$extensions?.[EXTENSION_STYLE_FIGMA]);
     const axe = proprietaire.get(chemin);
     if (!axe) {
       juger(chemin, feuille, feuille.$value);
@@ -318,6 +402,23 @@ export function feuilleDesTokens(document, { axes = [], attributs = new Map(), r
   const proprietaire = new Map();
   for (const axe of axes) for (const chemin of axe.feuilles) proprietaire.set(chemin, axe);
 
+  // CSS ne transforme pas true et false en mot-clé. La projection parallèle
+  // suit les mêmes alias, modes et surcharges que le booléen publié.
+  const insetLie = [...index.values()].some((feuille) => feuille.$type === "shadow"
+    && Array.isArray(feuille.$value) && feuille.$value.some((couche) => cheminDeReference(couche.inset) !== null));
+  if (insetLie) {
+    for (const [chemin, feuille] of [...index]) {
+      if (feuille.$type !== "boolean") continue;
+      const projection = `${chemin}.inset`;
+      if (index.has(projection)) {
+        refus.push(`La projection inset de « ${chemin} » rencontre la feuille « ${projection} ».`);
+        continue;
+      }
+      index.set(projection, { ...feuille, $type: "inset" });
+      if (proprietaire.has(chemin)) proprietaire.set(projection, proprietaire.get(chemin));
+    }
+  }
+
   for (const { genre, nom, chemins } of refusDesNomsCss(index.keys())) {
     if (genre === "vide") {
       for (const chemin of chemins) refus.push(`La feuille « ${chemin} » ne donne aucun nom CSS.`);
@@ -343,7 +444,7 @@ export function feuilleDesTokens(document, { axes = [], attributs = new Map(), r
     }
     // Une cible absente ou d'un autre type se refuse dans `refusDuGrapheDesTokens`.
     const cible = cheminDeReference(valeur);
-    if (cible !== null) return `var(${tokenCssVariable(cible)})`;
+    if (cible !== null) return `var(${tokenCssVariable(feuille.$type === "inset" ? `${cible}.inset` : cible)})`;
     const texte = litteral(feuille.$type, valeur, repliDeFamille);
     if (typeof texte === "string") return texte;
     refus.push(texte === null
@@ -357,6 +458,12 @@ export function feuilleDesTokens(document, { axes = [], attributs = new Map(), r
     const axe = proprietaire.get(chemin);
     const nom = tokenCssVariable(chemin);
     if (!axe) {
+      if (["typography", "shadow", "gradient"].includes(feuille.$type)) {
+        const proprietes = proprietesDuStyle(chemin, feuille, texteDe, index);
+        if (proprietes === null) refus.push(`${lieuDeLaValeur(chemin)} porte une valeur que le type « ${feuille.$type} » ne décrit pas.`);
+        for (const [nom, valeur] of proprietes ?? []) variables.push({ nom, axe: null, valeur, style: chemin });
+        continue;
+      }
       variables.push({ nom, axe: null, valeur: texteDe(chemin, feuille, feuille.$value) });
       continue;
     }
@@ -408,6 +515,12 @@ export function feuilleDesTokens(document, { axes = [], attributs = new Map(), r
 
   refus.push(...refusDuGrapheDesTokens(document, axes));
 
+  const nomsDeclares = new Set();
+  for (const { nom } of variables) {
+    if (nomsDeclares.has(nom)) refus.push(`Plusieurs déclarations donnent la même propriété CSS « ${nom} ».`);
+    nomsDeclares.add(nom);
+  }
+
   if (refus.length > 0) return { css: "", refus, notes };
 
   // Les cônes se calculent sur les variables CSS, intermédiaires compris : une
@@ -420,9 +533,11 @@ export function feuilleDesTokens(document, { axes = [], attributs = new Map(), r
       citants.get(cite).push(variable.nom);
     }
   }
+  const cones = conesDesAxes(document, axes);
   const coneDe = (axe) => {
     const atteintes = new Set();
-    const pile = variables.filter((variable) => variable.axe === axe.nom).map((variable) => variable.nom);
+    const pile = variables.filter((variable) => variable.axe === axe.nom || cones.get(variable.style)?.has(axe.nom)).map((variable) => variable.nom);
+    for (const variable of variables) if (cones.get(variable.style)?.has(axe.nom)) atteintes.add(variable.nom);
     while (pile.length > 0) {
       for (const citant of citants.get(pile.pop()) ?? []) {
         if (atteintes.has(citant)) continue;

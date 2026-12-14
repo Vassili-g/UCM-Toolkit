@@ -12,6 +12,76 @@ import test from "node:test";
 import { attributsDesAxes, tokensCss } from "../src/tokens-css.mjs";
 import { executer } from "../src/ucm.mjs";
 import { DEUX_AXES, TROIS_AXES, avecOrdreDesAxes } from "./cascade/documents.mjs";
+import { stylesDeVersion4 } from "./styles-tokens.mjs";
+
+test("P47 : chaque champ de typographie donne sa propriété CSS", () => {
+  const { code, css, erreur } = lancer({ tokens: stylesDeVersion4() });
+  assert.equal(code, 0, erreur);
+  for (const [champ, valeur] of Object.entries({
+    "font-family": "var(--polices-famille)", "font-size": "var(--mesures-corps)",
+    "font-weight": "550", "line-height": "1.5", "letter-spacing": "0.4px",
+    "text-transform": "uppercase", "text-decoration": "underline", "text-indent": "12px",
+  })) assert.ok(css.includes(`--styles-typography-prose-${champ}: ${valeur};`), champ);
+});
+
+test("P47 : une box-shadow garde ses couches et inset", () => {
+  const { code, css, erreur } = lancer({ tokens: stylesDeVersion4() });
+  assert.equal(code, 0, erreur);
+  assert.ok(css.includes("--styles-shadow-relief: 1px 2px 3px 4px var(--encres-douce), inset 0px 1px 2px 0px color(srgb 0.2 0.3 0.4 / 0.5);"));
+});
+
+test("P47 : le dégradé linéaire garde ses arrêts et positions", () => {
+  const { code, css, erreur } = lancer({ tokens: stylesDeVersion4() });
+  assert.equal(code, 0, erreur);
+  assert.ok(css.includes("--styles-gradient-horizon: linear-gradient(90deg, var(--encres-douce) 0%, color(srgb 0.2 0.3 0.4 / 0.5) 100%);"));
+});
+
+test("P47 : les champs de typographie suivent l'union des axes cités", () => {
+  const { code, css, erreur } = lancer({ tokens: stylesDeVersion4() });
+  assert.equal(code, 0, erreur);
+  const blocs = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  const contextes = blocs.filter(([, , corps]) => corps.includes("--styles-typography-prose-font-size:"));
+  assert.equal(contextes.length, 3);
+  assert.ok(contextes.some(([, selecteur]) => selecteur.includes("data-lecture")));
+  assert.ok(contextes.some(([, selecteur]) => selecteur.includes("data-identite")));
+  assert.ok(contextes.every(([, selecteur]) => !selecteur.includes("data-mouvement")));
+});
+
+test("P47 : un alias de typographie cite les propriétés de sa cible", () => {
+  const tokens = stylesDeVersion4();
+  tokens.styles.typography.copie = { $type: "typography", $value: "{styles.typography.prose}" };
+  const { code, css, erreur } = lancer({ tokens });
+  assert.equal(code, 0, erreur);
+  assert.ok(css.includes("--styles-typography-copie-font-size: var(--styles-typography-prose-font-size);"));
+});
+
+test("P47 : une référence absente dans un composé conserve la feuille précédente", () => {
+  const tokens = stylesDeVersion4();
+  tokens.styles.shadow.relief.$value[0].color = "{absent.encre}";
+  const { code, css, erreur } = lancer({ tokens, existante: "feuille précédente" });
+  assert.equal(code, 1);
+  assert.equal(css, "feuille précédente");
+  assert.match(erreur, /cite « absent.encre », absente du fichier de tokens/);
+});
+
+test("P47 : un champ de typographie et une feuille ne partagent pas leur propriété CSS", () => {
+  const tokens = stylesDeVersion4();
+  tokens["styles-typography-prose-font-size"] = nombre(8);
+  const { code, erreur } = lancer({ tokens });
+  assert.equal(code, 1);
+  assert.match(erreur, /--styles-typography-prose-font-size/);
+});
+
+test("P47 : un inset lié suit les modes de son booléen", () => {
+  const tokens = stylesDeVersion4();
+  tokens.effets = { interne: feuille("lecture", { compact: false, large: true }, "boolean") };
+  tokens.styles.shadow.relief.$value[0].inset = "{effets.interne}";
+  const { code, css, erreur } = lancer({ tokens });
+  assert.equal(code, 0, erreur);
+  assert.ok(css.includes("--styles-shadow-relief: var(--effets-interne-inset) 1px 2px 3px 4px var(--encres-douce)"));
+  assert.match(css, /\[data-lecture="compact"\] \{[^}]*--effets-interne-inset:  ;/);
+  assert.match(css, /\[data-lecture="large"\] \{[^}]*--effets-interne-inset: inset;/);
+});
 
 const EN_TETE = "/* Généré par ucm tokens css depuis tokens.json. Relancer la commande plutôt que modifier ce fichier. */\n";
 const SORTIE = ["css", "--out", "generated/tokens.css"];

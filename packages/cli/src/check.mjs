@@ -1,6 +1,6 @@
 /**
- * Publie le contrôle défini par `@ucm-kit/core/lecteurs` : cette commande ne
- * redéfinit ni le contrôle ni le rapport. `--report` commande explicitement
+ * Publie le contrôle des contrats défini par `@ucm-kit/core/lecteurs` et ajoute
+ * le contrôle du graphe des tokens de version 4. `--report` commande explicitement
  * l'écriture ; `--base` reçoit de la CI le SHA qui borne la pull request.
  * Codes : 0 succès, 1 contrôles rouges, 2 invocation ou configuration fautive.
  */
@@ -8,10 +8,10 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
-import { controlerRepository, lireConfiguration } from "@ucm-kit/core/lecteurs";
-import { NOM_CONFIGURATION } from "@ucm-kit/core/format";
+import { axesDeTokens, controlerRepository, lireConfiguration, lireJsonDuDepot } from "@ucm-kit/core/lecteurs";
+import { NOM_CONFIGURATION, etatDuFormatDeTokens } from "@ucm-kit/core/format";
 import { contratsDuDossier } from "./contrats.mjs";
-import { memeFichier } from "./tokens-css.mjs";
+import { memeFichier, refusDuGrapheDesTokens } from "./tokens-css.mjs";
 import { etatDeLAdaptateur } from "./adaptateur.mjs";
 import { mesurerLesRangs } from "./rangs.mjs";
 import { noyauEnDesaccord } from "./guide.mjs";
@@ -179,6 +179,24 @@ export function check(arguments_, {
     ...mesures,
     ...perimetre,
   });
+
+  // Les versions antérieures gardent leur verdict. Le noyau rend déjà les
+  // erreurs de lecture du fichier ; ce contrôle ajoute le graphe de version 4.
+  let document;
+  try { document = lireJsonDuDepot(resolve(racine, configuration.tokens)); } catch { /* Le verdict porte l'erreur de lecture. */ }
+  if (document && etatDuFormatDeTokens(document).version === 4) {
+    const refus = refusDuGrapheDesTokens(document, axesDeTokens(document).axes);
+    if (refus.length > 0) {
+      const texte = [`${configuration.tokens} porte des références invalides :`, ...refus.map((ligne) => `  ${ligne}`)].join("\n");
+      if (!verdict.bloquant) {
+        verdict.terminal = verdict.terminal.filter(({ flux }) => flux !== "log");
+        verdict.rapport = "## Références de tokens invalides";
+      }
+      verdict.bloquant = true;
+      verdict.terminal.push({ flux: "error", texte });
+      verdict.rapport += `\n\n${texte}`;
+    }
+  }
 
   // Le terminal, toujours, quoi qu'il arrive : c'est le seul canal qu'un
   // développeur lise en local, et le rapport ne s'écrit que sur demande.
