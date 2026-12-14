@@ -130,7 +130,7 @@
 }
 
 /*
- * La bande ouvre la feuille haute du socle. Le tableau et les filtres prennent les règles de langage.css.
+ * La bande ouvre la feuille haute du socle. Le tableau prend les règles de langage.css.
  */
 .chg-section {
   display: grid;
@@ -139,6 +139,25 @@
 
 .chg-section:empty {
   display: none;
+}
+
+/* À 520 px le titre de la bande tient sur une ligne, et son compte a la taille de celui d'une carte (maquette, bande des changements). */
+.chg-section > .bande-element:not(.tenue):not(.en-cours) .titre {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chg-section > .bande-element:not(.tenue) .nombre {
+  font-size: var(--corps);
+  font-weight: 600;
+}
+
+/* Les cinq filtres restent sur une ligne à la largeur minimale du plugin. */
+.feuille-voile-haut .sommaire-elements {
+  flex-wrap: nowrap;
+  gap: calc(var(--espace-serre) / 2);
 }
 
 .chg-source {
@@ -219,16 +238,31 @@
   overflow-wrap: anywhere;
 }
 
-/* Les deux actions du tiroir, « Ajouter un dépôt » et « Gérer les dépôts », sans contour sous les options. */
+/* La liste des destinations : une colonne à l'écart serré, que des filets coupent entre les dépôts, le poste et les actions. */
+.destinations-du-tiroir {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-serre);
+}
+
+.filet-du-tiroir {
+  width: 100%;
+  margin: var(--espace-controle) 0;
+  border: 0;
+  border-top: 1px solid var(--bordure);
+}
+
+/* Les deux actions du tiroir, « Ajouter un dépôt » et « Gérer les dépôts », sans contour sous les options, sur toute la largeur. */
 .actions-du-tiroir {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: var(--espace-serre);
 }
 
 .action-du-tiroir {
   justify-content: flex-start;
+  padding: var(--espace-controle) var(--espace-bloc);
 }
 
 /* Le formulaire d'ajout occupe le tiroir : pas de second cadre autour de ses champs. */
@@ -245,7 +279,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Repliée, une carte de dépôt ne montre que son nom et son état. */
+/* La branche et la forge identifient le dépôt même quand sa carte est repliée. */
 .carte-depot {
   display: grid;
   gap: var(--espace-bloc);

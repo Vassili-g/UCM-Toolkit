@@ -440,3 +440,57 @@ test('Réglages ouverts : le tiroir se referme et la destination est grisée', (
   assert.equal(tiroir(t).hidden, true);
   assert.equal(selecteur(t).disabled, true);
 });
+
+// [P49, 4.14] Écarts à la maquette corrigés par la revue de conformité.
+
+test('revue 4.14, S6 : le formulaire d’ajout range Annuler avant Enregistrer, la carte d’un dépôt garde Enregistrer d’abord', () => {
+  const t = monter('tokens');
+  t.recevoir(reglages([GITHUB], GITHUB.id));
+  lireLeFichier(t);
+  selecteur(t).clic();
+  comme(tiroir(t).querySelectorAll('.action-du-tiroir')[0]).clic();
+  const formulaire = tiroir(t).querySelectorAll('.carte-depot-actions .btn');
+  assert.deepEqual(formulaire.map((bouton) => [bouton.classList.contains('btn-secondary'), bouton.textContent]), [[true, TEXTES.depots.annuler], [false, TEXTES.depots.carte.enregistrer]]);
+  comme(tiroir(t).querySelector('.icon-button')).clic();
+  selecteur(t).clic();
+  comme(tiroir(t).querySelectorAll('.action-du-tiroir')[1]).clic();
+  const carte = tiroir(t).querySelectorAll('.carte-depot-actions .btn');
+  assert.deepEqual(carte.map((bouton) => bouton.classList.contains('btn-primary')), [true, false]);
+});
+
+test('revue 4.14, S7 : la liste des destinations sépare les dépôts, le poste et les actions par des filets', () => {
+  const t = monter('tokens');
+  t.recevoir(reglages([GITHUB, GITLAB], GITHUB.id));
+  lireLeFichier(t);
+  selecteur(t).clic();
+  const liste = comme(tiroir(t).querySelector('.destinations-du-tiroir'));
+  assert.deepEqual(liste.children.map((enfant) => enfant.className.split(' ')[0]), [
+    'option-de-destination', 'option-de-destination', 'filet-du-tiroir', 'option-de-destination', 'filet-du-tiroir', 'actions-du-tiroir',
+  ]);
+  assert.equal(comme(liste.querySelector('.actions-du-tiroir')).querySelectorAll('svg').length, 2);
+});
+
+test('revue 4.14, S7 : « Ajouter un dépôt » de la gestion porte son signe', () => {
+  const t = monter('tokens');
+  t.recevoir(reglages([GITHUB], GITHUB.id));
+  lireLeFichier(t);
+  selecteur(t).clic();
+  comme(tiroir(t).querySelectorAll('.action-du-tiroir')[1]).clic();
+  const ajouter = comme(tiroir(t).querySelectorAll('.btn-secondary').find((bouton) => bouton.textContent === TEXTES.destination.ajouter));
+  assert.equal(ajouter.textContent, TEXTES.destination.ajouter);
+  assert.equal(ajouter.querySelectorAll('svg').length, 1);
+  assert.equal(comme(ajouter.querySelector('svg')).getAttribute('width'), '14');
+});
+
+test('revue 4.14, S7 : les cartes repliées identifient la branche et la forge et suivent les réglages reçus', () => {
+  const t = monter('tokens');
+  t.recevoir(reglages([GITHUB, GITLAB], GITHUB.id));
+  lireLeFichier(t);
+  selecteur(t).clic();
+  comme(tiroir(t).querySelectorAll('.action-du-tiroir')[1]).clic();
+  const details = () => tiroir(t).querySelectorAll('.carte-depot > .field-help').map((ligne) => ligne.textContent);
+  assert.deepEqual(details(), [TEXTES.destination.ligneDuDepot('principale', 'GitHub'), TEXTES.destination.ligneDuDepot('recette', 'GitLab')]);
+  t.recevoir(reglages([{ ...GITHUB, baseBranch: 'integration' }, GITLAB], GITHUB.id));
+  assert.deepEqual(details(), [TEXTES.destination.ligneDuDepot('integration', 'GitHub'), TEXTES.destination.ligneDuDepot('recette', 'GitLab')]);
+  assert.ok(tiroir(t).querySelectorAll('.carte-depot-corps').every((corps) => comme(corps).hidden));
+});
