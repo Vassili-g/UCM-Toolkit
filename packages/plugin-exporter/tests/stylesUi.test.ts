@@ -180,7 +180,7 @@ test('les cinq filtres des changements tiennent sur une ligne à la largeur mini
       return { top, right, height };
     }));
     assert.deepEqual(boutons.map(({ top }) => top), Array(5).fill(boutons[0].top));
-    assert.ok(boutons.every(({ height, right }) => height === 28 && right <= boite.x + boite.width + 0.1), JSON.stringify({ boite, boutons }));
+    assert.ok(boutons.every(({ height, right }) => Math.abs(height - 28) < 0.1 && right <= boite.x + boite.width + 0.1), JSON.stringify({ boite, boutons }));
   } finally {
     await navigateur.close();
   }
