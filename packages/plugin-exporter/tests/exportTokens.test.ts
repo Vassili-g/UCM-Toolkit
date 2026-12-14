@@ -351,6 +351,8 @@ test('un token de collection « $Brand » ou « {Brand} » se trouve par la réf
         collections.find((entry) => entry.id === id) ?? null,
     },
     getLocalTextStylesAsync: async () => [],
+    getLocalEffectStylesAsync: async () => [],
+    getLocalPaintStylesAsync: async () => [],
   };
 
   try {

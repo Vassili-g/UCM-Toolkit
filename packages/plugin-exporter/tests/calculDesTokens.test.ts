@@ -28,7 +28,7 @@ import { creerCalculateurDeTokens } from '../src/ui/calculDesTokens';
 import { remplaceLaDemande } from '../src/ui/calculDesTokensRemplacement';
 import { servirLesCalculsDeTokens } from '../src/ui/calculDesTokensWorker';
 import { mulberry32 as generateur } from '../../kit/tests/stress/commun/prng';
-import { fichierDeVariables } from './fichierDeVariables';
+import { fichierDeVariables, stylesLocaux } from './fichierDeVariables';
 import { fichierDeTaille } from './aides/fichierDeTaille';
 import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
 import { tiree } from './aides/equivalenceDeLExport';
@@ -204,11 +204,16 @@ test('parité : un choix qui ne se construit pas rend un contenu nul, sans chang
 /* ---------- 2. Sérialisation ---------- */
 
 test('sérialisation : la lecture rehydratée après JSON rend les mêmes résultats que la lecture du sandbox', () => {
-  const cas = petite();
+  const cas = casDeFichier('styles locaux', { ...fichierDeVariables(), ...stylesLocaux() }, {}, 0, 20261214);
   const rehydratee = rehydraterLInstantane(JSON.parse(JSON.stringify(serialiserLInstantane(cas.lecture))));
   assert.deepEqual(rehydratee, cas.lecture);
+  const worker = portee();
+  repondre(worker, { type: 'lecture', demande: 1, generation: 1, instantane: serialiserLInstantane(cas.lecture), depot: { etat: 'local' }, envoi: null }, 'lue');
   assert.ok(rehydratee.variablesIllisibles instanceof Set && rehydratee.liaisonsDesTextStyles.parFontFamily instanceof Set, 'les quatre ensembles sont rendus');
   for (const choix of cas.choix) {
+    const attendu = calculDuSandbox(cas.lecture, choix, { etat: 'local' }, null);
+    const contenuWorker = repondre(worker, { type: 'contenu', demande: 2, generation: 1, choix }, 'contenu');
+    assert.deepEqual(sansHorloge(contenuWorker), { type: 'contenu', construit: attendu.construit, changements: attendu.changements, annonce: attendu.annonce });
     assert.deepEqual(vueDuChoix(rehydratee, choix), vueDuChoix(cas.lecture, choix));
     const contenu = construireLeContenu(rehydratee, choix, { etat: 'local' });
     assert.deepEqual(contenu, construireLeContenu(cas.lecture, choix, { etat: 'local' }));

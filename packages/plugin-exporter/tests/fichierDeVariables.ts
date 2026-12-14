@@ -25,7 +25,34 @@ export type FichierDeVariables = {
   variables: Variable[];
   /** Les text styles locaux, dont les liaisons prouvent l'usage d'une famille. */
   textStyles: TextStyle[];
+  effectStyles?: EffectStyle[];
+  paintStyles?: PaintStyle[];
 };
+
+/** Trois styles inventés, avec des champs sans conversion DTCG et des alias imbriqués. */
+export function stylesLocaux() {
+  const commun = { key: 'cle-style', description: 'Description inventée', descriptionMarkdown: '**Description inventée**', remote: false };
+  return {
+    textStyles: [{ ...commun, id: 'texte', type: 'TEXT', name: 'Texte/corps', fontName: { family: 'Police absente', style: 'Style sans graisse connue' },
+      fontSize: 16, lineHeight: { unit: 'AUTO' }, letterSpacing: { unit: 'PERCENT', value: -2 },
+      textCase: 'ORIGINAL', textDecoration: 'UNDERLINE', paragraphIndent: 2, paragraphSpacing: 4,
+      leadingTrim: 'CAP_HEIGHT', textWrapStyle: 'BALANCE', listSpacing: 3, hangingPunctuation: true, hangingList: true,
+      boundVariables: { fontFamily: alias('famille-style') },
+    }] as unknown as TextStyle[],
+    effectStyles: [{ ...commun, id: 'effet', type: 'EFFECT', name: 'Effet/carte', boundVariables: { effects: [alias('effets-style')] },
+      effects: [{ type: 'DROP_SHADOW', color: rgba(0, 0, 0, 0.3), offset: { x: 1, y: 2 }, radius: 4, spread: 3,
+        visible: true, blendMode: 'NORMAL', boundVariables: { radius: alias('rayon-style') } },
+      { type: 'LAYER_BLUR', radius: 6, visible: true }],
+    }] as unknown as EffectStyle[],
+    paintStyles: [{ ...commun, id: 'peinture', type: 'PAINT', name: 'Peinture/fond', boundVariables: { paints: [alias('peintures-style')] },
+      paints: [{ type: 'GRADIENT_LINEAR', visible: true, opacity: 0.8, blendMode: 'NORMAL',
+        gradientTransform: [[1, 0, 0.25], [0, 1, 0.5]], gradientStops: [
+          { position: 0, color: rgba(1, 0, 0, 1), boundVariables: { color: alias('couleur-style') } },
+          { position: 1, color: rgba(0, 0, 1, 0.5) }],
+      }],
+    }] as unknown as PaintStyle[],
+  };
+}
 
 type Valeur = VariableValue | undefined;
 
@@ -258,6 +285,8 @@ export async function exporterLeFichier(
   (globalThis as { figma?: unknown }).figma = {
     root: { documentColorProfile: profil, name: 'Fichier de variables' },
     getLocalTextStylesAsync: async () => textStyles,
+    getLocalEffectStylesAsync: async () => fichier.effectStyles ?? [],
+    getLocalPaintStylesAsync: async () => fichier.paintStyles ?? [],
     variables: {
       getLocalVariableCollectionsAsync: async () => collections,
       getLocalVariablesAsync: async () => variables,

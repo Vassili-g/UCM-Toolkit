@@ -144,6 +144,7 @@ test('l’aplati de la fixture est sérialisable et identique à lui-même', asy
     document: { name: 'Fichier inventé', documentColorProfile: 'SRGB' },
     liaisonsDesTextStyles: { parFontFamily: new Set(), parAutreChampDeChaine: new Set() },
     stylesDeTexteIllisibles: false, variablesIllisibles: new Set(), collectionsDistantesIllisibles: new Set(),
+    stylesDeTexte: [], stylesDEffet: [], stylesDePeinture: [], stylesDEffetIllisibles: false, stylesDePeintureIllisibles: false,
     collectionsDistantes, variablesDistantes,
   });
   const aplati = aplatirLesTokens(JSON.parse(sortie.content));

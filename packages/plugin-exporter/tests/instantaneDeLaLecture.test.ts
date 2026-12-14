@@ -9,7 +9,7 @@ import { cocherUneCollection, cocherUnDossier, rapprocherLeChoix } from '../src/
 import { releverLesCollections } from '../src/tokens/collections';
 import { fichierDeTaille } from './aides/fichierDeTaille';
 import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
-import { fichierDeVariables } from './fichierDeVariables';
+import { fichierDeVariables, stylesLocaux } from './fichierDeVariables';
 import { tiree } from './aides/equivalenceDeLExport';
 import { mulberry32 } from '../../kit/tests/stress/commun/prng';
 import type { LectureDesVariables } from '../src/tokens/exportTokens';
@@ -47,9 +47,17 @@ test('la vérification rend le même verdict pour les trois choix', async () => 
 
 test('le transfert JSON conserve les données et le contenu', async () => {
   const { instantaneDeLaLecture, serialiserLInstantane, rehydraterLInstantane, CHAMPS_ENSEMBLES } = await import('../src/tokens/instantane');
-  const lecture = fixture();
+  const lecture = lectureDuFichier({ ...fichierDeVariables(), ...stylesLocaux() });
   const instantane = instantaneDeLaLecture(lecture);
-  const copie = rehydraterLInstantane(JSON.parse(JSON.stringify(serialiserLInstantane(instantane))));
+  const texte = JSON.stringify(serialiserLInstantane(instantane));
+  const copie = rehydraterLInstantane(JSON.parse(texte));
+  assert.equal(JSON.stringify(serialiserLInstantane(copie)), texte);
+  assert.equal(copie.stylesDeTexte.length, 1);
+  assert.equal(copie.stylesDEffet.length, 1);
+  assert.equal(copie.stylesDePeinture.length, 1);
+  assert.deepEqual(copie.stylesDeTexte, lecture.stylesDeTexte);
+  assert.deepEqual(copie.stylesDEffet, lecture.stylesDEffet);
+  assert.deepEqual(copie.stylesDePeinture, lecture.stylesDePeinture);
   assert.deepEqual(copie, instantane);
   const ensembles: string[] = [];
   const visiter = (objet: unknown, chemin = ''): void => {
@@ -73,7 +81,7 @@ test('la liste des ensembles suit le type LectureDesVariables, même pour un cha
   function visiter(type: ts.Type, prefixe: string, vus = new Set<ts.Type>()): void {
     type = controleur.getNonNullableType(type);
     if (['ReadonlySet', 'Set'].includes(type.getSymbol()?.getName() ?? '')) { ensembles.push(prefixe); return; }
-    if (!(type.flags & ts.TypeFlags.Object) || controleur.isArrayType(type) || controleur.isTupleType(type) || vus.has(type)) return;
+    if (!(type.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection)) || controleur.isArrayType(type) || controleur.isTupleType(type) || vus.has(type)) return;
     const suite = new Set(vus).add(type);
     for (const propriete of type.getProperties()) {
       visiter(controleur.getTypeOfSymbolAtLocation(propriete, propriete.valueDeclaration ?? declaration),
