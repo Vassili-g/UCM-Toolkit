@@ -23,6 +23,13 @@ import { MANQUE_EN_DUR_A_VERIFIER } from '../../tokens/stylesComposes';
 export interface CarteTokensUi extends CarteCommandeUi {
   /** Revient à l'état d'avant la lecture des collections. */
   attendreLaLecture(): void;
+  /**
+   * Garde la carte à son état d'attente tant que `reveler()` n'est pas appelé : le contenu se construit sans s'afficher.
+   * Sans cet appel, la carte montre son contenu au fil des messages.
+   */
+  attendreLaPremiereLecture(): void;
+  /** Montre d'un coup le contenu construit, par un fondu ; sans effet hors de l'attente. */
+  reveler(): void;
   recevoirCollections(releve: ReleveDesCollections): void;
   recevoirChoix(message: Extract<PluginMessage, { type: 'choix' }>): void;
   recevoirModes(modes: Record<string, string>): void;
@@ -81,6 +88,8 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
   let changements: ChangementsDuContenu | null = null;
   let avertissements: readonly string[] = [];
   let bloquants: readonly PointBloquant[] = [];
+  /** Vrai de `attendreLaPremiereLecture()` à `reveler()` : la carte garde son sujet (« Lecture des variables… ») et cache le contenu. */
+  let enAttente = false;
   const depliees = new Set<string>();
   const stylesDejaVus = new Set<SorteDeStyles>();
   let cartesDeStyles: readonly HTMLElement[] = [];
@@ -96,13 +105,23 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       .filter(({ segment }) => c.dossiers.includes(segment))
       .reduce((somme, dossier) => somme + dossier.nombreDeVariables, 0);
   }
-  function rendre(): void {
-    if (!releve || !etat) return;
-    element.className = 'vue-tokens';
+  /** La coquille de la commande cède la place au contenu : plus de surtitre ni de sujet. */
+  function presenterLeResultat(): void {
     carte.element.className = 'tokens-resultat';
     carte.sujet.hidden = true;
     const surtitre = carte.element.querySelector('.carte-surtitre');
     if (surtitre) (surtitre as HTMLElement).hidden = true;
+  }
+  /** En attente, la coquille garde la place seule : les alertes, la bande et les cartes se construisent sans paraître. */
+  function masquerLeContenu(masque: boolean): void {
+    alertes.hidden = masque;
+    bande.element.hidden = masque;
+    liste.hidden = masque;
+  }
+  function rendre(): void {
+    if (!releve || !etat) return;
+    element.className = 'vue-tokens';
+    if (!enAttente) presenterLeResultat();
     alertes.replaceChildren();
     liste.replaceChildren();
     cartesCochables.clear();
@@ -416,6 +435,19 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     attendreLaLecture() {
       carte.reinitialiser();
       resume.textContent = EN_LECTURE;
+    },
+    attendreLaPremiereLecture() {
+      enAttente = true;
+      element.removeAttribute('data-apparait');
+      masquerLeContenu(true);
+    },
+    reveler() {
+      if (!enAttente) return;
+      enAttente = false;
+      masquerLeContenu(false);
+      if (releve && etat) presenterLeResultat();
+      // L'attribut reste posé : `rendre()` réécrit `className`, et retirer la classe en cours de fondu l'interromprait.
+      element.setAttribute('data-apparait', '');
     },
     recevoirCollections(valeur) {
       releve = valeur;

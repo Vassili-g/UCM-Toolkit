@@ -61,6 +61,8 @@ const tokens = createCarteTokens({
   },
   onActualiser: () => versSandbox({ type: 'actualiser' }),
 });
+// Avant la première lecture entière, la carte garde son attente : `contenu-construit` la révèle d'un coup.
+tokens.attendreLaPremiereLecture();
 
 const CARTES: Record<Mode, VueDeCommande> = { tokens, composant };
 
@@ -384,7 +386,20 @@ travail.append(vueTokens, vueComposant);
  */
 const connexion: { dernier: Extract<PluginMessage, { type: 'connection' }> | null } = { dernier: null };
 
+/**
+ * Rien ne paraît avant que le mode d'ouverture (`mode`) et le réglage « Gérer les tokens » (`settings`) soient connus : l'un
+ * sans l'autre montrerait d'abord la vue Composant, puis basculerait. Sans réglages lisibles (`depots-illisibles`), la vue
+ * Composant s'affiche.
+ */
 let interfaceMontee = false;
+let modeRecu = false;
+let reglagesAnnonces = false;
+
+function monterSiPret() {
+  if (interfaceMontee || !modeRecu || !reglagesAnnonces) return;
+  app.append(barre.element, travail, configPage, pied.element, createResizeGrip(versSandbox));
+  interfaceMontee = true;
+}
 
 /**
  * Le formulaire d'ajout a rangé un dépôt : devenu la destination, il referme le tiroir ; sinon le tiroir rend la liste des
@@ -439,6 +454,8 @@ function recevoirMessage(message: PluginMessage): void {
     if (!lecturePendantPublication) empreinteDuPied = message.empreinte;
     tokens.recevoirAvertissements(message.warnings);
     tokens.recevoirBloquants(message.bloquants);
+    // Le circuit rend `collections`, `choix` et `vue-du-choix` avant lui : la première lecture est entière avec ce message.
+    tokens.reveler();
   }
   if (message.type === 'changements') tokens.recevoirChangements(message.changements);
 
@@ -450,11 +467,9 @@ function recevoirMessage(message: PluginMessage): void {
   if (message.type === 'mode') {
     if (message.mode === 'composant') quitterLesTokens();
     modeCourant = message.mode;
-    if (!interfaceMontee) {
-      app.append(barre.element, travail, configPage, pied.element, createResizeGrip(versSandbox));
-      interfaceMontee = true;
-    }
+    modeRecu = true;
   }
+  if (message.type === 'depots-illisibles') reglagesAnnonces = true;
 
   if (message.type === 'settings') {
     configurationPage.acceptRemoteSettings(message.settings);
@@ -467,6 +482,7 @@ function recevoirMessage(message: PluginMessage): void {
       quitterLesTokens();
       composant.changerDeSujet();
       tokens.changerDeSujet();
+      tokens.attendreLaPremiereLecture();
       configurationPage.effacerLeFormat();
       oublier('tokens');
       oublier('composant');
@@ -476,9 +492,11 @@ function recevoirMessage(message: PluginMessage): void {
     // premier `settings`, le résumé a pu arriver avant lui et reste.
     if (message.settings.tokens && gestionDesTokens === false) {
       tokens.attendreLaLecture();
+      tokens.attendreLaPremiereLecture();
       configurationPage.effacerLeFormat();
     }
     gestionDesTokens = message.settings.tokens;
+    reglagesAnnonces = true;
   }
 
   // Un message sans sujet ne remplace pas le composant affiché : un clic sur un calque garde l'analyse et ce qu'elle publie.
@@ -486,6 +504,8 @@ function recevoirMessage(message: PluginMessage): void {
     composantId = message.selectionId;
     nomDuComposant = message.cible?.nom ?? null;
   }
+
+  monterSiPret();
 
   if (message.type === 'recherche-regles') composant.suivreLaRecherche(message.rang, message.total);
 

@@ -21,7 +21,7 @@ for (const immediat of [false, true]) {
         element: element(), estAnalysee: () => analysee,
         marquerAnalysee() { analysee = true; },
         reinitialiser() { analysee = false; },
-        afficher() {}, marquerOccupee() {},
+        afficher() {}, marquerOccupee() {}, attendreLaPremiereLecture() {}, reveler() {}, recevoirBase() {},
         commencerPublication() {}, terminerPublication() {},
         publicationBloquee: () => false, nomDuFichier: () => null,
         ecrireNote(_etat: string, texte: string) { notes.push(texte); },
@@ -38,7 +38,7 @@ for (const immediat of [false, true]) {
         return { element: element(), mettreAJour(etat: { actualiser: boolean }) { actualisationVisible = etat.actualiser; } };
       } },
       'ucm-plugin-socle/src/ui/EnTete': {},
-      './components/ConfigurationPage': { createConfigurationPage: () => ({ element: element(), afficherVersion() {}, fermer: element() }) },
+      './components/ConfigurationPage': { createConfigurationPage: () => ({ element: element(), afficherVersion() {}, acceptRemoteSettings() {}, fermer: element() }) },
       './components/ListeDesDepots': { createListeDesDepots: () => ({
         destination: element(), gestion: element(), nouvelAjout() {}, vueParDefaut: () => 'ajout', accepterReglages() {},
         recevoirEnregistrement() {}, recevoirTest() {}, signalerIllisible() {}, montrerLActifEnEchec() {}, liberer() {},
@@ -78,6 +78,9 @@ for (const immediat of [false, true]) {
       assert.equal(app.enfants.length, 0);
       recevoir('tokens');
     }
+    // `mode` ne suffit pas : sans le réglage « Gérer les tokens », la vue Composant s'afficherait avant celle du sandbox.
+    assert.equal(app.enfants.length, 0);
+    contexte.onmessage!({ data: { pluginMessage: { type: 'settings', settings: { depots: [], actif: null, destination: 'local', tokens: false, exportLocal: false } } } });
     assert.equal(app.enfants.length, 5);
     recevoir('composant');
     assert.equal(app.enfants.length, 5);
