@@ -13,6 +13,131 @@ import { completerLeDomDeRevue } from './aides/interfaceMontee';
 import { svgDuSigne } from '@ucm-kit/core/referentiel';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import { lectureDuFichier } from './aides/lectureDuFichier';
+import { releverLesCollections } from '../src/tokens/collections';
+import { cocherUneCollection, cocherUnDossierDeStyles } from '../src/tokens/choix';
+import { vueDuChoix } from '../src/tokens/vueDuChoix';
+import { collection, variable, alias } from './fichierDeVariables';
+
+function fichierAvecStyles() {
+  const c = collection('mesures', 'Mesures', ['Base']);
+  const l = lectureDuFichier({ collections: [c], variables: [variable(c, 'taille', 'taille', 'FLOAT', [16])], textStyles: [] });
+  l.stylesDeTexte.push({ id: 'texte', key: 'kt', name: 'Écrans/Corps', fontSize: 16, description: '',
+    lineHeight: { unit: 'PERCENT', value: 150 }, letterSpacing: { unit: 'PIXELS', value: 0 },
+    textCase: 'ORIGINAL', textDecoration: 'NONE', leadingTrim: 'NONE', paragraphSpacing: 0, paragraphIndent: 0,
+    fontName: { family: 'Orbe', style: 'Regular' }, boundVariables: { fontSize: alias('taille') } });
+  l.stylesDEffet.push({ id: 'ombre', key: 'ko', name: 'Flottant', description: '', effects: [{ type: 'LAYER_BLUR', radius: 4, visible: true }] });
+  l.stylesDePeinture.push({ id: 'peinture', key: 'kp', name: 'Aube', description: '', paints: [{ type: 'GRADIENT_LINEAR' }] });
+  return l;
+}
+
+test('P47 3.7 les cartes reprennent les valeurs et les classes de la maquette validée', () => {
+  dom();
+  const proposition = readFileSync(join(__dirname, '../../../docs/notes/Recherches/Refonte de l\'Exporter/Maquettes/proposition.js'), 'utf8');
+  const signes = runInNewContext(`(${proposition.match(/P\.sortes = (\{[^;]+\});/)![1]})`) as Record<string, string>;
+  const donnees = JSON.parse(JSON.stringify(runInNewContext(`(${proposition.slice(proposition.indexOf('const donnees = {') + 'const donnees = '.length, proposition.indexOf('}[nom];') + 1)})`))) as Record<string, { nombre: number; dossiers: [string, number][]; styles: string[] }>;
+  const sortes = ['typography', 'shadow', 'gradient'] as const;
+  const styles = Object.entries(donnees).map(([nom, d], i) => ({ sorte: sortes[i], dossiers: d.dossiers.map(([dossier, n]) => ({
+    segment: dossier === 'Sans dossier' ? '' : dossier.toLowerCase(), nom: dossier === 'Sans dossier' ? '' : dossier,
+    nombreDeStyles: n, noms: [...d.styles],
+  })) }));
+  const r = { collections: [], libraries: [], constats: [], styles };
+  const ui = createCarteTokens();
+  ui.recevoirCollections(r);
+  ui.recevoirChoix({ type: 'choix', etat: rapprocherLeChoix(r, null), nonLu: false, source: 'poste' });
+  assert.equal(ui.aucuneCollection(), false);
+  const cartes = comme(ui.element.querySelector('.tokens-collections')).querySelectorAll('.carte');
+  assert.deepEqual(cartes.map(c => comme(c.querySelector('.nom')).textContent), Object.keys(signes));
+  cartes.forEach((carte, i) => {
+    const nom = Object.keys(signes)[i];
+    const attendu = donnees[nom];
+    assert.equal(comme(carte.querySelector('.signe')).innerHTML, svgDuSigne(signes[nom], 12));
+    assert.equal(comme(carte.querySelector('.meta')).textContent, `${attendu.nombre} ${attendu.nombre === 1 ? 'style' : 'styles'}`);
+    assert.equal(comme(carte.querySelector('.case')).getAttribute('aria-label'), `Publier les styles ${nom}`);
+    assert.equal(comme(carte.querySelector('.noms-corps')).hidden, nom !== 'Textes');
+    assert.equal(comme(carte.querySelector('.sous')).textContent, 'Dossiers');
+    assert.deepEqual(carte.querySelectorAll('.rang').map(l => l.textContent), attendu.dossiers.map(([n, total]) => `${n}${total}`));
+    assert.ok(carte.querySelectorAll('.case').every(c => c.checked));
+    assert.ok(carte.querySelector('.tete .pile'));
+    assert.ok(carte.querySelector('.tete .droite'));
+  });
+});
+
+test('P47 3.7 trois sortes ordonnées portent les signes et un dossier répond sans sandbox', () => {
+  dom();
+  const l = fichierAvecStyles();
+  const r = releverLesCollections(l);
+  const envois: unknown[] = [];
+  let calculsSandbox = 0;
+  Object.assign(globalThis, { parent: { postMessage() { calculsSandbox++; } } });
+  const ui = createCarteTokens({ onChoix: c => envois.push(c) });
+  ui.recevoirCollections(r);
+  ui.recevoirChoix({ type: 'choix', etat: rapprocherLeChoix(r, null), nonLu: false, source: 'poste' });
+  const liste = comme(ui.element.querySelector('.tokens-collections'));
+  assert.deepEqual(liste.querySelectorAll('.nom').map(n => n.textContent), ['Mesures', 'Textes', 'Ombres', 'Dégradés']);
+  assert.deepEqual(liste.querySelectorAll('.signe').map(s => s.innerHTML), ['variable', 'text-style', 'usage-effet', 'degrade'].map(s => svgDuSigne(s, 12)));
+  assert.match(liste.querySelectorAll('.carte')[2].textContent, /Sans dossier/);
+  const texte = liste.querySelectorAll('.carte')[1];
+  const caseDossier = comme(texte.querySelector('.rang input'));
+  caseDossier.checked = false;
+  caseDossier.dispatchEvent(new Event('change'));
+  assert.equal(envois.length, 1);
+  assert.equal(calculsSandbox, 0);
+  assert.equal(comme(liste.querySelectorAll('.carte')[1].querySelector('.rang input')).checked, false);
+  assert.match(ui.resumeDuChoix()!, /2 styles/);
+});
+
+test('P47 3.7 seule une collection dont dépend un style choisi se dit dans sa tête', () => {
+  dom();
+  const l = fichierAvecStyles();
+  const r = releverLesCollections(l);
+  let etat = cocherUneCollection(rapprocherLeChoix(r, null), 'mesures', false);
+  const ui = createCarteTokens();
+  ui.recevoirCollections(r);
+  ui.recevoirChoix({ type: 'choix', etat, source: 'poste', nonLu: false });
+  ui.recevoirVue(vueDuChoix(l, etat));
+  const metas = () => comme(ui.element.querySelector('.tokens-collections')).querySelectorAll('.carte').slice(1).map(c => comme(c.querySelector('.pile')).textContent);
+  assert.match(metas()[0], /Reçoit les valeurs de Mesures, non publiée/);
+  assert.doesNotMatch(metas()[1], /Reçoit/);
+  etat = cocherUnDossierDeStyles(etat, 'typography', 'écrans', false);
+  ui.recevoirChoix({ type: 'choix', etat, source: 'poste', nonLu: false });
+  ui.recevoirVue(vueDuChoix(l, etat));
+  assert.doesNotMatch(metas()[0], /Reçoit/);
+});
+
+test('P47 3.7 un style bloquant ouvre sa carte et le rappel du pied la cible', () => {
+  dom();
+  const ui = createCarteTokens();
+  const r = releverLesCollections(fichierAvecStyles());
+  ui.recevoirCollections(r);
+  ui.recevoirChoix({ type: 'choix', etat: rapprocherLeChoix(r, null), nonLu: false, source: 'poste' });
+  ui.recevoirBloquants([{ severite: 'danger', famille: 'fichier', titre: 'Style « Écrans/Corps », interligne Auto.',
+    impact: 'La publication de ce style est refusée.', action: 'Choisissez un interligne en pixels.' }]);
+  const texte = comme(ui.element.querySelector('.tokens-collections')).querySelectorAll('.carte')[1];
+  assert.equal(comme(texte.querySelector('.pastille-compte')).textContent, '1');
+  assert.equal(comme(texte.querySelector('.noms-corps')).hidden, false);
+  assert.equal(ui.element.querySelectorAll('.tokens-alertes .carte-constat').length, 0);
+  comme(texte.querySelector('.tete-bouton')).clic();
+  Object.assign(texte, { scrollIntoView() {} });
+  ui.montrerPremierBloquant();
+  assert.ok(texte.classes.has('carte-ciblee'));
+  assert.equal(comme(texte.querySelector('.noms-corps')).hidden, false);
+});
+
+test('P47 3.7 un point de style homonyme reste visible dans chaque sorte concernée', () => {
+  dom();
+  const l = fichierAvecStyles();
+  l.stylesDEffet[0].name = 'Écrans/Corps';
+  const r = releverLesCollections(l);
+  const ui = createCarteTokens();
+  ui.recevoirCollections(r);
+  ui.recevoirChoix({ type: 'choix', etat: rapprocherLeChoix(r, null), nonLu: false, source: 'poste' });
+  ui.recevoirBloquants([{ severite: 'danger', famille: 'fichier', titre: 'Style « Écrans/Corps », champ illisible.',
+    impact: 'Le style manque.', action: 'Vérifiez le style dans Figma.' }]);
+  assert.equal(ui.element.querySelectorAll('.tokens-collections .pastille-compte').length, 2);
+  assert.equal(ui.element.querySelectorAll('.tokens-alertes .carte-constat').length, 0);
+});
 
 const releve: ReleveDesCollections = {
   collections: [{ id: 'c1', key: 'k1', nom: 'Nuancier', prefixe: 'nuancier', nombreDeVariables: 9,

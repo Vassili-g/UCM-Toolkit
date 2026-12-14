@@ -18,14 +18,16 @@ export const PLAFOND_DES_APLATIS = 2 * 1024 * 1024;
 
 /**
  * L'entrée d'une table : l'identité du dépôt, ou `local:` et le nom du fichier Figma. `collections` porte les `key` des
- * collections du fichier ouvert, seulement en export local : le plugin n'a pas d'identité stable du document, et les `id`
+ * collections du fichier ouvert, ou des styles quand le fichier n'a aucune collection, seulement en export local : le plugin n'a pas d'identité stable du document, et les `id`
  * d'une copie sont ceux de l'original (I1).
  */
 export type CleDuPoste = { cle: string; collections: string[] | null };
 
 export const cleDuDepot = (identite: string): CleDuPoste => ({ cle: identite, collections: null });
 
-export const cleDuFichier = (nom: string, collections: readonly string[]): CleDuPoste => ({ cle: `local:${nom}`, collections: [...collections] });
+export const cleDuFichier = (nom: string, collections: readonly string[], styles: readonly string[] = []): CleDuPoste => ({
+  cle: `local:${nom}`, collections: [...(collections.length ? collections : styles)],
+});
 
 /** Le dernier contenu envoyé : son aplati, le choix qui l'a produit et sa date (M3). */
 export type EnvoiRange = {
@@ -54,7 +56,9 @@ export function selectionLisible(valeur: unknown): SelectionDeTokens | null {
   const collections = valeur.collections.every((c) => estUnObjet(c) && typeof c.prefixe === 'string' && estUneListeDeTextes(c.ids)
     && typeof c.exportee === 'boolean' && facultative(c.dossiers) && facultative(c.modes) && facultative(c.extensions));
   const libraries = valeur.libraries.every((l) => estUnObjet(l) && typeof l.prefixe === 'string' && typeof l.key === 'string' && typeof l.exportee === 'boolean');
-  return collections && libraries ? (valeur as unknown as SelectionDeTokens) : null;
+  const styles = valeur.styles === undefined || (Array.isArray(valeur.styles) && valeur.styles.every(s => estUnObjet(s)
+    && ['typography', 'shadow', 'gradient'].includes(String(s.sorte)) && typeof s.exportee === 'boolean' && facultative(s.dossiers)));
+  return collections && libraries && styles ? (valeur as unknown as SelectionDeTokens) : null;
 }
 
 function rangeeLisible(valeur: unknown): valeur is Rangee<Record<string, unknown>> {
@@ -73,7 +77,7 @@ function correspond(rangee: { collections: string[] | null }, { collections }: C
   return rangee.collections !== null && rangee.collections.some((key) => collections.includes(key));
 }
 
-/** La rangée de cette clé ; en export local, celle dont une `key` de collection se retrouve dans le fichier ouvert, la plus récente. */
+/** La rangée de cette clé ; en export local, celle dont une `key` de collection ou de style se retrouve dans le fichier ouvert, la plus récente. */
 export function trouverLaRangee<T>(table: unknown, cle: CleDuPoste): Rangee<T> | null {
   const trouvees = rangeesDe<T>(table, cle.cle).filter((rangee) => correspond(rangee, cle));
   return trouvees.sort((a, b) => b.ecritLe - a.ecritLe)[0] ?? null;

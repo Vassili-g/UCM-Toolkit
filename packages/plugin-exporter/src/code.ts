@@ -780,10 +780,11 @@ async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise
     lireEtCopierLesVariables(mesure),
   ]);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
-  // Sans forge (export local, ou aucun dépôt valide), le choix se range par fichier : nom et `key` des collections.
+  // Les fichiers sans collection se reconnaissent par les styles ; les autres gardent leur clé déjà rangée.
   const cle = instantane.validation.config
     ? cleDuDepot(identiteDuDepot(instantane.validation.config))
-    : cleDuFichier(figma.root.name, collectionsRacines(lecture).map(({ key }) => key));
+    : cleDuFichier(figma.root.name, collectionsRacines(lecture).map(({ key }) => key),
+      [...lecture.stylesDeTexte, ...lecture.stylesDEffet, ...lecture.stylesDePeinture].map(({ key }) => key));
   const poste = await parLaFile(() => lireLeChoixDuPoste(cle)).catch(() => null);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
   // Le dernier envoi rangé sert de base à 6.1 quand le dépôt ne rend pas de publication ; un stockage illisible n'en donne aucun.

@@ -1,11 +1,11 @@
 
-/** Variables locales et libraries cochables. Chaque collection porte ses changements et ses bloquants. Les styles attendent P47. */
+/** Choix des variables et styles, avec leurs dossiers, leurs changements et leurs bloquants. */
 import type { PluginMessage } from '../../messages';
 import type { CarteCommandeUi } from './CarteCommande';
 import { createCarteCommande } from './CarteCommande';
 import { normalizeName, type SelectionDeTokens } from '@ucm-kit/core/format';
 import type { ReleveDesCollections } from '../../tokens/collections';
-import { cocherUneCollection, cocherUneLibrary, cocherUnDossier, cocherUnMode, cocherUneExtension, rapprocherLeChoix, rangerLeChoix, type EtatDuChoix } from '../../tokens/choix';
+import { cocherUneCollection, cocherUneLibrary, cocherUnDossier, cocherUnMode, cocherUneExtension, cocherUnDossierDeStyles, cocherUneSorteDeStyles, rapprocherLeChoix, rangerLeChoix, type EtatDuChoix, type SorteDeStyles } from '../../tokens/choix';
 import type { VueDuChoix } from '../../tokens/vueDuChoix';
 import type { ConflitDePublication } from '../../tokens/exportTokens';
 import { creerCarteCochable, creerIntertitre, creerPileDeCarte, creerRangee, creerTitreDeRangees } from 'ucm-plugin-socle/src/ui/CarteCochable';
@@ -30,7 +30,7 @@ export interface CarteTokensUi extends CarteCommandeUi {
   /** Les changements du contenu construit contre sa base (6.1), que la bande sous les alertes montre ; `null` l'efface. */
   recevoirChangements(changements: ChangementsDuContenu | null): void;
   recevoirBase(depot: string | null, branche?: string): void;
-  /** Les cartes de styles que P47 fournira ; un tableau vide retire le groupe. */
+  /** Cartes supplémentaires fournies par un consommateur de la vue. */
   recevoirCartesDeStyles(cartes: readonly HTMLElement[]): void;
   /** Ouvre la première carte bloquante, la montre à l'écran et la marque. */
   montrerPremierBloquant(): void;
@@ -81,6 +81,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
   let avertissements: readonly string[] = [];
   let bloquants: readonly PointBloquant[] = [];
   const depliees = new Set<string>();
+  const stylesDejaVus = new Set<SorteDeStyles>();
   let cartesDeStyles: readonly HTMLElement[] = [];
   const cartesCochables = new Map<string, { carte: ReturnType<typeof creerCarteCochable>; prefixe: string; bloquants: number }>();
 
@@ -105,7 +106,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     liste.replaceChildren();
     cartesCochables.clear();
     alerte = null;
-    bloquants.filter(point => collectionsDuPoint(point, releve!).length === 0).forEach((point, rang) => alertes.append(creerCarteDeConstat(carteDePoint(point, `bloquant-export-${rang}`), {}, TEXTES.carteDeConstat)));
+    bloquants.filter(point => !sortesDuPoint(point).length && collectionsDuPoint(point, releve!).length === 0).forEach((point, rang) => alertes.append(creerCarteDeConstat(carteDePoint(point, `bloquant-export-${rang}`), {}, TEXTES.carteDeConstat)));
     for (const nom of etat.apparues.collections) alertes.append(creerAlerte('info', { titre: TEXTES.tokens.collectionApparue(nom) }));
     for (const nom of etat.apparues.libraries) alertes.append(creerAlerte('info', { titre: TEXTES.tokens.libraryApparue(nom) }));
     (vue?.blocages ?? []).filter(constat => !constat.variables.some(v => releve!.collections.some(c => c.id === v.collectionId))).forEach((constat, rang) => alertes.append(creerCarteDeConstat(carteDeConstatDeCollection(constat, `blocage-${rang}`), {}, TEXTES.carteDeConstat)));
@@ -134,7 +135,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       const meta = ligneGrise(variables, !c.exportee ? TEXTES.tokens.nonPubliee : modes.length === 1 ? TEXTES.tokens.unMode : modes.map(m => m.name).join(', '));
       const constats = (vue ? [...releve.constats.filter(constat => !constat.bloquant), ...vue.blocages] : releve.constats)
         .filter(constat => constat.variables.some(v => v.collectionId === c.id));
-      const points = bloquants.filter(point => collectionsDuPoint(point, releve!).includes(c.id));
+      const points = bloquants.filter(point => !sortesDuPoint(point).length && collectionsDuPoint(point, releve!).includes(c.id));
       const constat = document.createDocumentFragment();
       points.forEach((point, rang) => constat.append(creerCarteDeConstat(carteDePoint(point, 'point-' + c.id + '-' + rang), {}, TEXTES.carteDeConstat)));
       constats.forEach((point, rang) => constat.append(creerCarteDeConstat(carteDeConstatDeCollection(point, 'constat-' + c.id + '-' + rang), {}, TEXTES.carteDeConstat)));
@@ -245,8 +246,69 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       ajouterLesConflits(carteLibrary, conflits, 'library', l.key);
       liste.append(carteLibrary.element);
     }
-    if (cartesDeStyles.length) liste.append(creerIntertitre(TEXTES.tokensP49.styles), ...cartesDeStyles);
+    const styles = rendreLesStyles();
+    if (styles.length || cartesDeStyles.length) liste.append(creerIntertitre(TEXTES.tokensP49.styles), ...styles, ...cartesDeStyles);
     poserLesComptes();
+  }
+
+  function sortesDuPoint(point: PointBloquant): SorteDeStyles[] {
+    return releve?.styles?.filter(s => s.dossiers.some(d => d.noms.some(nom => point.titre.includes(`Style « ${nom} »`)))).map(s => s.sorte) ?? [];
+  }
+
+  function nombreDeStyles(sorte: SorteDeStyles, seulementChoisis: boolean): number {
+    const choix = etat?.styles?.find(s => s.sorte === sorte);
+    if (seulementChoisis && choix?.exportee === false) return 0;
+    return releve?.styles?.find(s => s.sorte === sorte)?.dossiers
+      .filter(d => !seulementChoisis || !choix?.dossiers.includes(d.segment)).reduce((n, d) => n + d.nombreDeStyles, 0) ?? 0;
+  }
+
+  function rendreLesStyles(): HTMLElement[] {
+    const signes = { typography: 'text-style', shadow: 'usage-effet', gradient: 'degrade' };
+    return (releve?.styles ?? []).map(style => {
+      const choix = etat?.styles?.find(s => s.sorte === style.sorte);
+      const exportee = choix?.exportee ?? true;
+      const exclusions = choix?.dossiers ?? [];
+      const nom = TEXTES.tokens.sortesDeStyles[style.sorte];
+      const id = `styles.${style.sorte}`;
+      const total = nombreDeStyles(style.sorte, false);
+      const compte = exclusions.length ? TEXTES.tokens.comptePartiel(nombre(nombreDeStyles(style.sorte, true), 'style'), total) : nombre(total, 'style');
+      const meta = exportee ? compte : ligneGrise(nombre(total, 'style'), TEXTES.tokens.nonPubliee);
+      const dependances = exportee ? (vue?.styles?.find(s => s.sorte === style.sorte)?.collectionsNonPubliees ?? []) : [];
+      const points = bloquants.filter(p => sortesDuPoint(p).includes(style.sorte));
+      const constat = document.createDocumentFragment();
+      points.forEach((point, rang) => constat.append(creerCarteDeConstat(carteDePoint(point, `${id}-${rang}`), {}, TEXTES.carteDeConstat)));
+      const carteStyle = creerCarteCochable({
+        signe: signes[style.sorte], depliable: true, deplie: depliees.has(id),
+        pile: creerPileDeCarte(nom, [meta, ...dependances.map(TEXTES.tokens.valeursDeCollection)]),
+        libelleDeLaCase: TEXTES.tokens.publierStyles(nom), bloquants: points.length, constat: points.length ? constat : undefined,
+        auDepliage(ouverte) { if (ouverte) depliees.add(id); else depliees.delete(id); },
+        auChangement(coche) {
+          if (nonLu || occupee || !etat) return;
+          etat = cocherUneSorteDeStyles(etat, style.sorte, coche);
+          rendre();
+          onChoix?.(rangerLeChoix(etat));
+        },
+      });
+      cartesCochables.set(id, { carte: carteStyle, prefixe: id, bloquants: points.length });
+      carteStyle.poserLEtat(!exportee ? 'vide' : exclusions.length ? 'partiel' : 'coche');
+      carteStyle.poserEcartee(!exportee);
+      carteStyle.caseACocher.disabled = nonLu || occupee;
+      carteStyle.corps.append(creerTitreDeRangees(TEXTES.tokens.dossiers));
+      for (const dossier of style.dossiers) {
+        const rangee = creerRangee({ libelle: dossier.nom || TEXTES.tokens.sansDossier, nombre: String(dossier.nombreDeStyles),
+          coche: !exclusions.includes(dossier.segment), auChangement(coche) {
+            if (nonLu || occupee || !etat) return;
+            etat = cocherUnDossierDeStyles(etat, style.sorte, dossier.segment, coche);
+            rendre();
+            onChoix?.(rangerLeChoix(etat));
+          } });
+        rangee.caseACocher.setAttribute('aria-label', `${nom}, ${dossier.nom || TEXTES.tokens.sansDossier}`);
+        rangee.element.title = dossier.noms.join('\n');
+        rangee.caseACocher.disabled = nonLu || occupee;
+        carteStyle.corps.append(rangee.element);
+      }
+      return carteStyle.element;
+    });
   }
 
   /** La bande range ses lignes dans l'ordre des cartes : les collections du choix, puis ses libraries. */
@@ -301,6 +363,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       nonLu = true;
       alerte = null;
       depliees.clear();
+      stylesDejaVus.clear();
       cartesCochables.clear();
       cartesDeStyles = [];
       modesDeclares = {};
@@ -319,6 +382,10 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     },
     recevoirCollections(valeur) {
       releve = valeur;
+      for (const style of valeur.styles ?? []) {
+        if (style.sorte === 'typography' && !stylesDejaVus.has(style.sorte)) depliees.add('styles.typography');
+        stylesDejaVus.add(style.sorte);
+      }
       etat = null;
       cartesCochables.clear();
       nonLu = true;
@@ -375,9 +442,12 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     resumeDuChoix() {
       if (!releve || !etat) return null;
       const cochees = etat.collections.filter(c => c.exportee);
+      const styles = (releve.styles ?? []).reduce((n, s) => n + nombreDeStyles(s.sorte, true), 0);
+      if (releve.styles?.length) return TEXTES.tokens.resumeAvecStyles(nombre(cochees.reduce((somme, c) => somme + compte(c), 0), 'variable'), nombre(styles, 'style'));
       return TEXTES.tokens.resumeDuChoix(nombre(cochees.reduce((somme, c) => somme + compte(c), 0), 'variable'), nombre(cochees.length, 'collection'));
     },
-    aucuneCollection: () => etat !== null && !etat.collections.some(c => c.exportee),
+    aucuneCollection: () => etat !== null && !etat.collections.some(c => c.exportee)
+      && !(releve?.styles ?? []).some(s => nombreDeStyles(s.sorte, true) > 0),
     alerteDuChoix: () => alerte,
   };
 }

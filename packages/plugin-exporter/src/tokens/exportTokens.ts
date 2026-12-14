@@ -43,7 +43,7 @@ import { famillesDeTokens } from './familles';
 import type { LiaisonsDeTextStyles } from './familles';
 import { graissesNumeriques } from './graisses';
 import { easingsSansCourbe } from './mouvement';
-import { rangerLeChoix } from './choix';
+import { rangerLeChoix, stylesChoisis } from './choix';
 import type { EtatDuChoix } from './choix';
 import type {
   CauseSansCourbe,
@@ -2703,7 +2703,8 @@ function referenceDesStyles(lecture: LectureDesVariables): ReferenceDesStyles {
 export function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuChoix, verifierLesPertes = false, toutesLesLibraries = false, avecStyles = true): TokensExport {
   const { document } = lecture;
 
-  const avecDesStyles = aDesStylesAConstruire(lecture);
+  const styles = stylesChoisis(lecture, choix);
+  const avecDesStyles = aDesStylesAConstruire(styles);
   if (lecture.variables.length === 0 && !avecDesStyles) {
     throw new TokensExportError('Ce fichier ne contient aucune variable locale. Ouvrez le fichier qui contient vos variables, puis relancez l’analyse.');
   }
@@ -2714,7 +2715,7 @@ export function construireSansLesPertes(lecture: LectureDesVariables, choix?: Et
 
   // Les variables que le fichier publie : les locales du choix, et celles des libraries cochées que leurs valeurs atteignent.
   const bibliotheques = bibliothequesAPublier(
-    lecture, toutesLesLibraries ? new Set(lecture.collectionsDistantes.map(({ key }) => key)) : librariesCochees(choix), perimetre,
+    styles, toutesLesLibraries ? new Set(lecture.collectionsDistantes.map(({ key }) => key)) : librariesCochees(choix), perimetre,
   );
   const collections = [...perimetre.collections, ...bibliotheques.principales, ...bibliotheques.secondaires];
   const variables = [...perimetre.variables, ...bibliotheques.variables];
@@ -2840,7 +2841,7 @@ export function construireSansLesPertes(lecture: LectureDesVariables, choix?: Et
   const documentDesVariables = { $extensions: { [EXTENSION_VERSION_TOKENS]: TOKENS_FORMAT_VERSION,
     [EXTENSION_AXES_TOKENS]: declarationDesAxes(collections, axes, feuillesAModes) }, ...tree };
   let referenceFiltree: ReferenceDesStyles | undefined;
-  if (avecStyles) construireLesStyles(lecture, {
+  if (avecStyles) construireLesStyles(styles, {
     resoudre: (alias, convertir) => {
       referenceFiltree ??= { document: documentDesVariables, lire: lecteurDeModesPerdus(documentDesVariables, indexerTokensDtcg(documentDesVariables) as Map<string, FeuilleDeLecture>) };
       return resoudreLeChampDeStyle(alias, ctx, typeParChemin, referenceDesStyles(lecture), referenceFiltree, convertir);

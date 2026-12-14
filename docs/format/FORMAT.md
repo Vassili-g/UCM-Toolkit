@@ -2043,6 +2043,10 @@ Un export sans choix ne l'écrit pas.
   ],
   "libraries": [
     { "prefixe": "core", "key": "d4e5f6", "exportee": false }
+  ],
+  "styles": [
+    { "sorte": "typography", "exportee": true, "dossiers": ["print", ""] },
+    { "sorte": "shadow", "exportee": false }
   ]
 }
 ```
@@ -2064,6 +2068,13 @@ Un export sans choix ne l'écrit pas.
   library, il n'écrit aucune de ses variables : leurs valeurs servent seulement
   aux alias qui les visent (D2).
 - Chaque liste est triée par préfixe.
+- `styles` est facultatif. Chaque entrée porte une `sorte` (`typography`,
+  `shadow` ou `gradient`), son état `exportee` et ses `dossiers` exclus.
+  Le premier dossier du nom Figma donne son segment normalisé. Le segment
+  vide désigne les styles sans `/`. Une sorte décochée exclut tous ses styles.
+  Les entrées sont triées par sorte et les exclusions par segment.
+  Sans entrée pour une sorte, tous ses styles sont cochés. Sans `styles`,
+  toutes les sortes et tous leurs dossiers sont cochés.
 - Un lecteur de `tokens.json` ignore cette clé. Seul le catalogue du kit la lit,
   pour taire les absences qu'une exclusion explique.
 

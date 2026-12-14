@@ -645,15 +645,28 @@ dès l'ouverture. Chaque carte porte le signe de sa sorte, le compte de ses
 variables et celui de ses changements. Le compte des changements disparaît à
 zéro. Une collection écartée indique son exclusion et porte le compte rouge des
 variables retirées. Un dossier exclu réduit le compte exporté. Les cartes de
-styles attendent le choix des dossiers. Le moteur construit tous les styles locaux lus.
+styles se rangent sous Styles dans l'ordre Textes, Ombres, Dégradés, avec les
+signes `text-style`, `usage-effet` et `degrade`. Une sorte sans style n'a pas de
+carte. Chaque carte reprend les dossiers cochables des collections. Les styles
+sans `/` se rangent sous Sans dossier. Le moteur construit les seuls styles
+choisis. Une sorte nouvelle arrive cochée. Le poste conserve les exclusions.
+Un fichier local sans collection se retrouve par les key de ses styles.
+Un fichier avec collections conserve sa clé de rangement précédente.
+Une collection décochée se dit dans la tête des seules sortes dont un style
+choisi utilise ses variables.
 
-Un point bloquant nommé se lit dans la collection concernée. La carte porte
+Un point bloquant nommé se lit dans la collection ou la sorte de styles concernée. La carte porte
 son compte bloquant et s'ouvre sur le constat. Les points sans collection,
 les avertissements non bloquants et les alertes du choix précèdent la bande
-des changements, puis la liste. Le pied compte les variables et les collections
-cochées. Il refuse un choix non lu ou sans collection cochée. Son rappel de
+des changements, puis la liste. Avec des styles, le pied compte les variables
+et les styles choisis. Sans style, il compte les variables et les collections.
+Il refuse un choix non lu ou sans collection ni style choisi. Son rappel de
 blocage ouvre la première carte bloquante, la marque et la fait défiler dans
 la vue.
+
+Une case de dossier de styles met les cartes à jour par les fonctions pures
+du choix. Le Worker construit ensuite le contenu. Publier reste grisé jusqu'à
+sa réponse. Le choix rangé et la clé de calcul comptent les dossiers de styles.
 
 La tête d'une collection déplie ses dossiers comptés, ses modes et ses
 collections étendues. Le dépliage survit à un nouveau choix. Le mode par défaut

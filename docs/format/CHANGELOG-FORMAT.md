@@ -546,6 +546,11 @@ Le kit lit encore les versions 1 à 3, y compris leurs collections nommées
 Le consommateur met à jour son lecteur avant le réexport pour lire ces trois
 types composés. `contractVersion` et le schéma `Contract` ne changent pas.
 
+Le choix des styles ajoute le champ facultatif `styles` à `com.ucm.selection`.
+Chaque sorte y porte son état exporté et ses dossiers exclus. Un ancien choix
+sans ce champ garde tous les styles cochés. Le format reste en version 4,
+car aucun Exporter publié ne produisait encore de styles.
+
 ### Sélection de l'export (`com.ucm.selection`)
 
 Classe 12. Un export fait avec un choix écrit à la racine, après `com.ucm.axes`, `$extensions["com.ucm.selection"]` : pour chaque collection locale et chaque collection de library citée, son préfixe, ses `key` Figma (`ids`, au plus dix) et si elle est exportée, avec les dossiers, modes et rangées d'extension exclus d'une collection exportée. Un export sans choix ne l'écrit pas. `TOKENS_FORMAT_VERSION` ne monte pas : un lecteur de valeurs ignore `$extensions`, et seul le catalogue du kit lit la clé, pour taire les absences qu'une exclusion explique.
