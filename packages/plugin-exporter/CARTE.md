@@ -13,7 +13,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - redondance.reference.json : familles de chemins admises et raisons fondées sur le format
 - scripts/redondance.ts : rapport des candidats de compacité et des références inutiles, sans refus sur un candidat
 - scripts/build-code.cjs : bundle du sandbox depuis src/code.ts
-- scripts/build-ui-js.cjs : `dist/ui.js` par `construireUiAvecTravailleur` du socle : le bundle du Worker des tokens est construit d'abord, puis embarqué dans celui de l'écran (`__SOURCE_DU_WORKER_DE_TOKENS__`)
+- scripts/build-ui-js.cjs : `dist/ui.js` par `construireUiAvecTravailleur` du socle : le bundle du Worker des tokens est construit d'abord, puis embarqué dans celui de l'écran (`__SOURCE_DU_WORKER_DE_TOKENS__`) ; le `buildSync` passé au socle ajoute le chargeur `text` pour `.svg` (logo de l'écran de chargement)
 - scripts/build-manifest.cjs : manifeste distribuable
 - tests/instantaneDeLaLecture.test.ts : égalité des contenus et des vérifications, transfert JSON, garde des champs et des ensembles
 - tests/calculDesTokens.test.ts : le Worker des tokens égale le calcul du sandbox (vue, contenu, changements, annonce, verdict) sur `fichierDeTaille` et `fichierDeVariables`, avec les mêmes octets pour les composés de format 4 ; génération, remplacement, file, replis du client, bundle sans `figma`
@@ -36,7 +36,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - tests/ordreDesEnfants.test.ts : permutation de frères de noms différents
 - tests/echantillonsEtEtatsDuBanc.test.ts : échantillons et états du StressTest, mutations du modèle d'états
 - tests/aides/temoinsDesMutations.ts : dessins inventés et contrats manuscrits depuis les fabriques du kit, pour les dix mutations d'autorité dessin de `constatsDuDessin.test.ts`
-- tests/aides/interfaceMontee.ts : le bundle de l'interface monté sur le DOM de test du socle, avec un pont qui garde les envois au sandbox (ceux de l'index et ceux des composants, par `parent.postMessage`), que `vuesParMode.test.ts`, `vueComposant.test.ts` et `destinationEtReglages.test.ts` pilotent
+- tests/aides/interfaceMontee.ts : le bundle de l'interface (son import `.svg` lu comme chaîne) monté sur le DOM de test du socle, avec un pont qui garde les envois au sandbox (ceux de l'index et ceux des composants, par `parent.postMessage`), que `vuesParMode.test.ts`, `vueComposant.test.ts` et `destinationEtReglages.test.ts` pilotent
 - tests/aides/cacheDesForges.ts : relevé des options de cache des demandes ouvertes
 - tests/aides/acceptationDesTokens.ts : la construction par Style Dictionary 5 (`cssDeStyleDictionary`, `defautsDuCss`), avec le nom CSS de `FORMAT.md` (`name/ucm`), et le refus de `ucm tokens css` (`refusDeLaCli`, avec la section `modes` de la configuration) d'un `tokens.json`, que `styleDictionary.test.ts`, `exportAccepteParLaCli.test.ts` et `aliasAvecOpacite.test.ts` partagent
 - tests/aides/exportFiltreDeTaille.ts : l'export sans choix et deux exports filtrés de la fixture de `fichierDeTaille` (collection, mode, dossier exclus ; library décochée, puis cochée), que les quatre tests d'acceptation jugent (P23, 1.10)
@@ -61,8 +61,10 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - ui/ : interface du plugin
 
 ## src/ui/
-- index.ts : monte la fenêtre seulement quand `mode` et le premier `settings` (ou `depots-illisibles`) sont reçus, et révèle la carte Tokens au premier `contenu-construit` ; routage des messages, destination du pied et gel pendant une publication ou les Réglages ; rappel du blocage vers `CarteTokens.montrerPremierBloquant` ou le constat du mode Composant ; tests/destinationEtReglages.test.ts
-- styles.css : styles propres à l'Exporter ; formulaire du tiroir sans cadre au repos et au survol ; tests/stylesUi.test.ts
+- index.ts : l'écran de chargement tient la fenêtre dès l'ouverture, et la barre, la vue et le pied restent cachés (`data-chargement`) jusqu'à la première vue prête : le premier `contenu-construit` en mode Tokens, le premier `cible` ou `status` en mode Composant, ou un échec (statut d'erreur sans opération, `depots-illisibles`, erreur de l'interface), qui monte la fenêtre au besoin ; monte la fenêtre seulement quand `mode` et le premier `settings` (ou `depots-illisibles`) sont reçus, et révèle la carte Tokens au premier `contenu-construit` ; routage des messages, destination du pied et gel pendant une publication ou les Réglages ; rappel du blocage vers `CarteTokens.montrerPremierBloquant` ou le constat du mode Composant ; tests/destinationEtReglages.test.ts
+- svg.d.ts : le type d'un `.svg` importé comme chaîne, que `scripts/build-ui-js.cjs` charge par le chargeur `text` d'esbuild
+- components/EcranDeChargement.ts : le logo de la marque (`docs/marque/logos/ucm-exporter.svg`, importé tel quel) dans l'écran de chargement ; `terminer` le retire par un fondu, ou sans fondu avant son délai de 120 ms ; la feuille recolore les formes par rang et les anime ; tests/ecranDeChargement.test.ts
+- styles.css : styles propres à l'Exporter ; écran de chargement (gris des variables du socle, boucle de 1,6 s, mouvement réduit statique) ; formulaire du tiroir sans cadre au repos et au survol ; tests/stylesUi.test.ts
 - textes.ts : catalogue de la barre, du composant, de la publication, de la destination et des dépôts, des Réglages, des constats et de la revue Tokens (`tokensP49`)
 - constats.ts : données des constats du moteur, du dépôt (`ConstatDeRefus`, messages `status` et `verdict`) et des collections ; `carteDeConstatDeCollection` alimente les cartes Tokens ; `collectionsDuPoint` rattache les points aux collections nommées ; aucun DOM
 - calculDesTokens.ts : le client du Worker des tokens, sur celui du socle ; rend chaque réponse avec sa mesure, ou `non-calcule` et la cause du repli

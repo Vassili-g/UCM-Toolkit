@@ -13,7 +13,7 @@ import test from 'node:test';
 import { comme } from '../../plugin-socle/tests/aides/domDeTest';
 import { rapprocherLeChoix } from '../src/tokens/choix';
 import type { ReleveDesCollections } from '../src/tokens/collections';
-import { monter } from './aides/interfaceMontee';
+import { cibleVide, monter } from './aides/interfaceMontee';
 import type { InterfaceMontee, Message } from './aides/interfaceMontee';
 
 const releve: ReleveDesCollections = {
@@ -33,9 +33,12 @@ const LECTURE: Message[] = [
 ];
 const CONTENU = 'contenu-construit';
 
-/** Les vues que le designer voit : aucune tant que l'interface n'est pas montée dans la fenêtre. */
+/**
+ * Les vues que le designer voit : aucune tant que l'interface n'est pas montée dans la fenêtre, ni tant que l'écran de chargement
+ * les cache (`data-chargement`, que la feuille traduit en `visibility: hidden`).
+ */
 function vuesVisibles(t: InterfaceMontee): string[] {
-  if (t.app.childNodes.length === 0) return [];
+  if (t.app.hasAttribute('data-chargement') || t.app.querySelector('[data-vue]') === null) return [];
   return ['tokens', 'composant'].filter((mode) => !t.vue(mode).hidden);
 }
 
@@ -59,23 +62,28 @@ test('mode seul ne monte rien : ni la vue Composant ni la vue Tokens ne paraisse
   assert.deepEqual(vuesVisibles(t), []);
 });
 
-test('ouverture en mode Tokens : la première vue visible est Tokens, Composant n’apparaît à aucun moment', () => {
+test('ouverture en mode Tokens : la première vue visible est Tokens, au premier contenu construit ; Composant n’apparaît à aucun moment', () => {
   const t = monter('tokens');
   const histoire = rejouer(t, [t.reglages(true), ...LECTURE]);
-  assert.deepEqual(histoire.slice(0, 2), [{ apres: 'mode', vues: [] }, { apres: 'settings', vues: ['tokens'] }]);
-  for (const { apres, vues } of histoire.slice(1)) assert.deepEqual(vues, ['tokens'], `après ${apres}`);
+  assert.deepEqual(histoire.slice(0, 2), [{ apres: 'mode', vues: [] }, { apres: 'settings', vues: [] }]);
+  let contenuRecu = false;
+  for (const { apres, vues } of histoire.slice(1)) {
+    contenuRecu ||= apres === CONTENU;
+    assert.deepEqual(vues, contenuRecu ? ['tokens'] : [], `après ${apres}`);
+  }
+  assert.deepEqual(histoire.at(-1)?.vues, ['tokens']);
 });
 
 test('ouverture en mode Composant : la première vue visible est Composant', () => {
   const t = monter('composant');
-  const histoire = rejouer(t, [t.reglages(true)]);
-  assert.deepEqual(histoire, [{ apres: 'mode', vues: [] }, { apres: 'settings', vues: ['composant'] }]);
+  const histoire = rejouer(t, [t.reglages(true), cibleVide]);
+  assert.deepEqual(histoire, [{ apres: 'mode', vues: [] }, { apres: 'settings', vues: [] }, { apres: 'cible', vues: ['composant'] }]);
 });
 
 test('sans gestion des tokens, le mode d’ouverture Tokens cède à la vue Composant dès la première vue', () => {
   const t = monter('tokens');
-  const histoire = rejouer(t, [t.reglages(false)]);
-  assert.deepEqual(histoire, [{ apres: 'mode', vues: [] }, { apres: 'settings', vues: ['composant'] }]);
+  const histoire = rejouer(t, [t.reglages(false), cibleVide]);
+  assert.deepEqual(histoire, [{ apres: 'mode', vues: [] }, { apres: 'settings', vues: [] }, { apres: 'cible', vues: ['composant'] }]);
 });
 
 test('des réglages illisibles montent la vue Composant plutôt qu’une fenêtre vide', () => {
