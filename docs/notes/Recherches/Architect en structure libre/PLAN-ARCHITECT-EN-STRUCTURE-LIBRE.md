@@ -56,8 +56,9 @@ Chaque forme vérifie une correction exacte, une question à deux candidats de m
 ## Étape 3. Fin de la phase 1
 
 - [ ] 3.1 Banc après les étapes 1 et 2, sur les captures de 0.1 et 0.2 : nombre de corrections, de questions et de valeurs sans candidat. Chaque correction relue vise un token de même valeur et de mêmes valeurs de variant.
-  - Dépend de : 1.5, 2.4. Agent : la conversation principale.
-- [ ] 3.2 Couleurs posées sous les instances (icônes), si 3.1 en compte qu'aucun constat ne juge. C25 en structure libre juge aussi les peintures de `dansInstances` du relevé. La correction vise l'emplacement sous l'instance par le chemin d'écriture de la préparation (`instance`, `proprietaire`, `occurrence`).
+  - Attend la capture 0.2. Le banc a tourné le 14 décembre sur les neuf captures disponibles, sans pouvoir conclure : aucune ne porte de couleur en dur à relier. Les composants sont déjà liés, ou leur capture est à l'ancien format, qui arrête l'analyse sur C42. Seul un composant à liens a des tailles sans candidat (12 C29). Aucune peinture sous instance n'échappe aux constats. Relevés : `_local/p46/`.
+  - Dépend de : 0.2, 1.5, 2.4. Agent : la conversation principale.
+- [ ] 3.2 Couleurs posées sous les instances (icônes), si 3.1 en compte qu'aucun constat ne juge. Sur les neuf captures du 14 décembre, il n'y en a aucune : la case se tranche sur la capture 0.2. C25 en structure libre juge aussi les peintures de `dansInstances` du relevé. La correction vise l'emplacement sous l'instance par le chemin d'écriture de la préparation (`instance`, `proprietaire`, `occurrence`).
   - Dépend de : 3.1. Agent : Codex.
 - [x] 3.3 (dbb50fba) Collections choisies par le designer. La Configuration liste les collections du fichier et de la library retenue, avec une case par collection. Les collections cochées remplacent la détection de la règle 1 et se rangent dans les données partagées du document, comme la library choisie. Une collection cochée garde les variables qui passent la règle 1, et toutes ses variables quand aucune ne la passe ; un choix dont aucun nom ne désigne une collection lue est ignoré. La liste montre les collections que l'analyse lit : celles de la library retenue, sinon celles du fichier. La ligne de 2.4 reçoit le lien « Changer », qui ouvre la Configuration.
   - Dépend de : 2.4. Agent : `implementeur`.
