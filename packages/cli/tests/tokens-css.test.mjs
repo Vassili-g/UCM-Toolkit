@@ -36,6 +36,76 @@ test("P47 : le dégradé linéaire garde ses arrêts et positions", () => {
   assert.ok(css.includes("--styles-gradient-horizon: linear-gradient(90deg, var(--encres-douce) 0%, color(srgb 0.2 0.3 0.4 / 0.5) 100%);"));
 });
 
+function documentDuDegrade(nom, gradientType, gradientTransform = [[1, 0, 0], [0, 1, 0]]) {
+  const tokens = stylesDeVersion4();
+  const degrade = tokens.styles.gradient.horizon;
+  degrade.$extensions["com.ucm.figmaStyle"] = { gradientType, gradientTransform };
+  degrade.$value[0].position = 0.15;
+  degrade.$value[1].position = 0.85;
+  tokens.styles.gradient = { [nom]: degrade };
+  return tokens;
+}
+
+test("un dégradé radial garde l'ordre et les positions de ses arrêts avec une note sur la géométrie", () => {
+  const { code, css, erreur } = lancer({ tokens: documentDuDegrade("halo", "GRADIENT_RADIAL") });
+  assert.equal(code, 0, erreur);
+  assert.ok(css.includes("--styles-gradient-halo: radial-gradient(ellipse at center, var(--encres-douce) 15%, color(srgb 0.2 0.3 0.4 / 0.5) 85%);"));
+  assert.match(erreur, /styles\.gradient\.halo.*centre.*rayon/);
+});
+
+test("un dégradé angulaire écrit les positions en pourcentage du tour", () => {
+  const { code, css, erreur } = lancer({ tokens: documentDuDegrade("tourbillon", "GRADIENT_ANGULAR") });
+  assert.equal(code, 0, erreur);
+  assert.ok(css.includes("--styles-gradient-tourbillon: conic-gradient(from 90deg at 50% 50%, var(--encres-douce) 15%, color(srgb 0.2 0.3 0.4 / 0.5) 85%);"));
+});
+
+test("un dégradé angulaire retrouve le centre et l'angle par la matrice inverse", () => {
+  const tokens = documentDuDegrade("spirale", "GRADIENT_ANGULAR", [[0, 2, -1], [-2, 0, 1]]);
+  const { code, css, erreur } = lancer({ tokens });
+  assert.equal(code, 0, erreur);
+  assert.match(css, /conic-gradient\(from 180deg at 25% 75%,/);
+});
+
+test("un dégradé en losange omet sa propriété et nomme le style sans refuser le document", () => {
+  const { code, css, erreur } = lancer({ tokens: documentDuDegrade("facette", "GRADIENT_DIAMOND") });
+  assert.equal(code, 0, erreur);
+  assert.doesNotMatch(css, /--styles-gradient-facette/);
+  assert.match(erreur, /styles\.gradient\.facette.*CSS/);
+  assert.match(css, /--styles-shadow-relief:/);
+  assert.match(css, /--styles-typography-prose-font-size:/);
+});
+
+test("un type de dégradé inconnu refuse toujours le document et garde la feuille précédente", () => {
+  const { code, css, erreur } = lancer({
+    tokens: documentDuDegrade("enigme", "GRADIENT_INCONNU"), existante: "feuille précédente",
+  });
+  assert.equal(code, 1);
+  assert.equal(css, "feuille précédente");
+  assert.match(erreur, /styles\.gradient\.enigme.*gradient/);
+});
+
+test("les dégradés radial et angulaire gardent les références des positions et leurs alias de style", () => {
+  for (const type of ["GRADIENT_RADIAL", "GRADIENT_ANGULAR"]) {
+    const tokens = documentDuDegrade("sillage", type);
+    tokens.reperes = { depart: nombre(0.25) };
+    tokens.styles.gradient.sillage.$value[0].position = "{reperes.depart}";
+    tokens.styles.gradient.echo = { $type: "gradient", $value: "{styles.gradient.sillage}" };
+    const { code, css, erreur } = lancer({ tokens });
+    assert.equal(code, 0, erreur);
+    assert.ok(css.includes("var(--encres-douce) calc(var(--reperes-depart) * 100%)"));
+    assert.ok(css.includes("--styles-gradient-echo: var(--styles-gradient-sillage);"));
+  }
+});
+
+test("un alias de dégradé en losange n'écrit aucune propriété", () => {
+  const tokens = documentDuDegrade("prisme", "GRADIENT_DIAMOND");
+  tokens.styles.gradient.reflet = { $type: "gradient", $value: "{styles.gradient.prisme}" };
+  const { code, css, erreur } = lancer({ tokens });
+  assert.equal(code, 0, erreur);
+  assert.doesNotMatch(css, /--styles-gradient-(prisme|reflet)/);
+  assert.match(css, /--styles-shadow-relief:/);
+});
+
 test("P47 : les champs de typographie suivent l'union des axes cités", () => {
   const { code, css, erreur } = lancer({ tokens: stylesDeVersion4() });
   assert.equal(code, 0, erreur);

@@ -378,6 +378,13 @@ also produce properties for text transform, decoration, indentation, font style
 and trimming. Paragraph spacing has no CSS property and stays in the source
 extension. Shadows produce one ordered `box-shadow` value, including `inset`.
 Linear gradients produce one `linear-gradient()` value with stop positions.
+Radial gradients produce `radial-gradient(ellipse at center, ...)` with a note
+that the original center and radius are not reproduced. Angular gradients
+produce `conic-gradient()` with a center and starting angle derived from the
+inverse Figma transform in normalized box coordinates. Their stop positions
+are percentages of a turn. Diamond gradients produce no CSS property and add
+a note naming the style. Other tokens still produce CSS. Unknown gradient
+types are refused.
 Each style is redeclared under the union of the axes its references reach.
 `ucm check` rejects missing references and active alias cycles in version 4
 tokens, including references inside styles.
