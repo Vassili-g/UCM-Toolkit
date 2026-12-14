@@ -33,6 +33,42 @@ const envoyer = (t: ReturnType<typeof ouvrir>, reste: Partial<ChangementsDuConte
 } });
 const nouvelle = (p: string): ChangementDeToken => ({ nature: 'nouvelle', apres: { p, t: 'number', v: { '': 'a' }, a: { '': '2' } } });
 const bande = (t: ReturnType<typeof ouvrir>) => comme(t.vue('tokens').querySelector('.chg-section .bande-element'));
+test('P47 les styles suivent les collections sous leur sorte', () => {
+  const entrees = ['styles.gradient.aube', 'styles.shadow.halo', 'theme.a', 'styles.typography.legende'].map(nouvelle);
+  assert.deepEqual(rangerLesChangements(entrees, [{ prefixe: 'theme', nom: 'Thème' }]).groupes.map(g => g.nom),
+    ['Thème', 'Textes', 'Ombres', 'Dégradés']);
+});
+
+test('P47 la feuille nomme la taille et montre ses deux mesures', async () => {
+  const { aplatirLesTokens, comparerLesTokens } = await import('../src/tokens/changements');
+  const doc = (value: number) => ({ styles: { typography: { legende: { $type: 'typography' as const,
+    $value: { fontFamily: 'Aurore', fontSize: { value, unit: 'px' as const }, fontWeight: 400, lineHeight: 1.5, letterSpacing: { value: 0, unit: 'px' as const } },
+  } } } });
+  const t = ouvrir();
+  envoyer(t, { entrees: comparerLesTokens(aplatirLesTokens(doc(18)), aplatirLesTokens(doc(20))) });
+  bande(t).clic();
+  const ligne = comme(document.body.querySelector('.ligne-changement')).textContent;
+  assert.match(ligne, /taille/);
+  assert.match(ligne, /18 px/);
+  assert.match(ligne, /20 px/);
+});
+
+test('P47 une base sans styles montre le premier style en nouveau', async () => {
+  const { aplatirLesTokens } = await import('../src/tokens/changements');
+  const { changementsDuContenu } = await import('../src/tokens/baseDesChangements');
+  const { createBandeDesChangements } = await import('../src/ui/components/BandeDesChangements');
+  ouvrir();
+  const ancien = aplatirLesTokens({ theme: { marge: { $type: 'number', $value: 8 } } });
+  const nouveau = aplatirLesTokens({ styles: { gradient: { aube: { $type: 'gradient', $value: [{ color: '{theme.accent}', position: 0 }] } } } });
+  const changements = changementsDuContenu(nouveau, { etat: 'non-lu', raison: 'Dépôt non choisi' }, null, { aplati: ancien } as Parameters<typeof changementsDuContenu>[3]);
+  assert.equal(changements.entrees.find(l => l.apres?.p === 'styles.gradient.aube')?.nature, 'nouvelle');
+  const ui = createBandeDesChangements({ onActualiser() {} });
+  document.body.append(ui.element);
+  ui.mettre(changements, []);
+  comme(ui.element.querySelector('.bande-element')).clic();
+  const ligne = comme(document.body.querySelector('.ligne-changement[data-nature="nouvelle"]'));
+  assert.match(ligne.textContent, /aube/);
+});
 for (const source of ['demande', 'base', 'historique', 'poste'] as const) {
   test('la source ' + source + ' garde son nom et son compte sur la bande', () => {
     const t = ouvrir();

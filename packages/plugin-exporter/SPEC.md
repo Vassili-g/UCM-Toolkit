@@ -1197,7 +1197,12 @@ Les cinq filtres montrent tout, les modifications, les renommages, les ajouts ou
 les retraits. Le tableau sépare le nom, la valeur publiée et celle qui sera publiée.
 Chaque ligne porte le signe de son type. Une valeur retirée est rouge et barrée,
 une valeur ajoutée est verte. Les lignes se rangent par collection dans l'ordre
-des cartes, puis par chemin. La feuille montre toutes les lignes du filtre.
+des cartes, puis par chemin. Les styles suivent les collections sous Textes,
+Ombres et Dégradés. Un champ composé modifié donne une ligne qui nomme ce champ
+et montre ses deux valeurs. Une référence montre le nom du token cité.
+Une variable citée ne donne aucune ligne de style tant que la valeur publiée
+du style reste identique. Un style absent de la base apparaît en nouveau,
+même avant le premier envoi des styles. La feuille montre toutes les lignes du filtre.
 Une collection décochée donne une seule ligne qui compte ses variables retirées.
 Le pied de la feuille indique la base comparée, avec le dépôt et la branche
 quand ils sont connus. Sans changement, la bande passe en ton tenu.
@@ -1208,7 +1213,11 @@ l'interface indique seulement que la dernière publication du dépôt n'a pas pu
 précède la bande. `posteTropGrand` ajoute la mention qu'aucune comparaison ne
 part du dernier envoi du poste. Une couleur se lit par l'hexadécimal `h` de l'aplati,
 une valeur simple ou un alias par sa lecture `a` (`@chemin` pour un alias) ; un aplati rangé
-avant 6.2 n'a pas `a`, et la ligne n'écrit alors que la couleur. Le message `contenu-construit`
+avant 6.2 n'a pas `a`, et la ligne n'écrit alors que la couleur. Les champs composés
+se rangent dans `c`, par mode, avec leur empreinte et leur lecture.
+Un aplati sans `c` conserve sa comparaison par empreinte de feuille.
+L'ajout de `c` ne crée aucun changement sur un document identique.
+Le message `contenu-construit`
 porte aussi `warnings`, les avertissements non bloquants de l'export : la carte des tokens les
 affiche à vérifier. Les points `danger` en sont absents. Ils partent dans `bloquants`, filtrés par la même
 fonction que `verifierLExport`. La garde de l'export filtré ne tourne qu'au clic, car elle

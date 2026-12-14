@@ -23,6 +23,8 @@ export interface FeuilleAplatie {
    * une valeur simple. Absent d'un aplati rangé avant 6.2 et pour une valeur composée ; aucune comparaison ne le lit.
    */
   a?: Record<string, string>;
+  /** Champs composés par mode. Absent des aplatis rangés avant P47 3.9. */
+  c?: Record<string, Record<string, { v: string; a?: string; h?: string }>>;
 }
 
 /** Les feuilles et la sélection du document ; aucune valeur brute n'est conservée. */
@@ -40,6 +42,7 @@ export interface ChangementDeToken {
   mode?: string;
   prefixe?: string;
   nombre?: number;
+  champ?: string;
 }
 
 // Les objets deviennent des entrées triées et marquées : leur ordre ne change pas l'empreinte, ni leur forme avec celle d'un tableau.
@@ -93,6 +96,23 @@ function lectureDeLaValeur(valeur: unknown): string | undefined {
   return `${lecture.slice(0, LONGUEUR_MAXIMALE_D_UNE_LECTURE - 1)}…`;
 }
 
+function champsDuCompose(valeur: unknown): NonNullable<FeuilleAplatie['c']>[string] {
+  const champs: NonNullable<FeuilleAplatie['c']>[string] = {};
+  const objets = Array.isArray(valeur) ? valeur.map((objet, rang) => [String(rang), objet] as const) : [['', valeur] as const];
+  for (const [prefixe, objet] of objets) {
+    if (objet === null || typeof objet !== 'object') continue;
+    for (const [nom, contenu] of Object.entries(objet)) {
+      const chemin = prefixe === '' ? nom : `${prefixe}.${nom}`;
+      const dimension = contenu !== null && typeof contenu === 'object' && 'unit' in contenu && 'value' in contenu;
+      const reference = cheminDeReference(contenu);
+      const a = reference !== null ? `@${reference}` : dimension ? `${contenu.value} ${contenu.unit}` : lectureDeLaValeur(contenu);
+      const h = hexadecimal({}, contenu, {});
+      champs[chemin] = { v: empreinte(contenu), ...(a === undefined ? {} : { a }), ...(h === undefined ? {} : { h }) };
+    }
+  }
+  return champs;
+}
+
 /** Aplatit un document publié ; les empreintes lisent les références brutes et les pastilles seules les résolvent. */
 export function aplatirLesTokens(document: DocumentDeTokens): TokensAplatis {
   const axes = axesDeTokens(document).axes;
@@ -103,6 +123,7 @@ export function aplatirLesTokens(document: DocumentDeTokens): TokensAplatis {
     const valeurs = valeursDe(feuille);
     const h: Record<string, string> = {};
     const a: Record<string, string> = {};
+    const compose = ['typography', 'shadow', 'gradient'].includes(feuille.$type);
     for (const [mode, valeur] of Object.entries(valeurs)) {
       // Une couleur écrite en dur se lit par sa pastille : seul son alias a un nom à dire.
       const lecture = feuille.$type === 'color' && cheminDeReference(valeur) === null ? undefined : lectureDeLaValeur(valeur);
@@ -124,6 +145,7 @@ export function aplatirLesTokens(document: DocumentDeTokens): TokensAplatis {
       ...(extensions?.[EXTENSION_SURCHARGES_TOKENS] === undefined ? {} : { e: empreinte(extensions[EXTENSION_SURCHARGES_TOKENS]) }),
       ...(Object.keys(h).length === 0 ? {} : { h }),
       ...(Object.keys(a).length === 0 ? {} : { a }),
+      ...(compose ? { c: Object.fromEntries(Object.entries(valeurs).map(([mode, valeur]) => [mode, champsDuCompose(valeur)])) } : {}),
     });
   }
   const selection = document.$extensions?.[EXTENSION_SELECTION_TOKENS];
@@ -154,7 +176,19 @@ export function comparerLesTokens(ancien: TokensAplatis, nouveau: TokensAplatis)
     restantes.delete(avant);
     const changement = ecarts(avant, apres);
     if (avant.p !== apres.p) changements.push({ nature: 'renommee', avant, apres, ...changement });
-    else if (changement.modifiee) changements.push({ nature: 'modifiee', avant, apres, ...changement });
+    else if (changement.modifiee) {
+      const lignes: ChangementDeToken[] = [];
+      if (avant.c && apres.c) {
+        for (const mode of new Set([...Object.keys(avant.c), ...Object.keys(apres.c)])) {
+          const a = avant.c[mode] ?? {};
+          const n = apres.c[mode] ?? {};
+          for (const champ of new Set([...Object.keys(a), ...Object.keys(n)])) {
+            if (a[champ]?.v !== n[champ]?.v) lignes.push({ nature: 'modifiee', avant, apres, champ, ...(mode === '' ? {} : { mode }) });
+          }
+        }
+      }
+      changements.push(...(lignes.length ? lignes : [{ nature: 'modifiee' as const, avant, apres, ...changement }]));
+    }
   }
   const selection = nouveau.s;
   const exclues = selection ? [...selection.collections, ...selection.libraries]
