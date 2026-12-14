@@ -10,6 +10,8 @@
  * de version à la racine. docs/format/FORMAT.md en décrit la forme.
  */
 import { TEXTES } from '../ui/textes';
+import { copierLesStylesDeTexte, copierLesStylesDEffet, copierLesStylesDePeinture } from './instantane';
+import type { StyleDeTexteCopie, StyleDEffetCopie, StyleDePeintureCopie } from './instantane';
 import {
   EXTENSION_AXE_TOKENS,
   EXTENSION_ALIAS_OPACITE_TOKENS,
@@ -82,11 +84,19 @@ export type TokensExport = {
   clesAuxModesPerdus?: ReadonlySet<string>;
 };
 
-export type LectureDesVariables = {
+export type StylesLocauxCopies = {
+  stylesDeTexte: StyleDeTexteCopie[];
+  stylesDEffet: StyleDEffetCopie[];
+  stylesDePeinture: StyleDePeintureCopie[];
+  stylesDeTexteIllisibles: boolean;
+  stylesDEffetIllisibles: boolean;
+  stylesDePeintureIllisibles: boolean;
+};
+
+export type LectureDesVariables = StylesLocauxCopies & {
   collections: VariableCollection[];
   variables: Variable[];
   liaisonsDesTextStyles: LiaisonsDeTextStyles;
-  stylesDeTexteIllisibles: boolean;
   document: Pick<DocumentNode, 'documentColorProfile' | 'name'>;
   variablesDistantes: Variable[];
   collectionsDistantes: VariableCollection[];
@@ -1425,7 +1435,7 @@ const CHAMPS_DE_CHAINE = new Set(['fontStyle', 'fontWeight']);
  * sont pas dans cet export : son absence ici ne prouve donc rien contre une
  * variable locale, et laisse seulement la famille sans preuve.
  */
-function liaisonsDesTextStyles(styles: TextStyle[]): LiaisonsDeTextStyles {
+function liaisonsDesTextStyles(styles: readonly StyleDeTexteCopie[]): LiaisonsDeTextStyles {
   const parFontFamily = new Set<string>();
   const parAutreChampDeChaine = new Set<string>();
 
@@ -1458,17 +1468,23 @@ async function nomsDesLibraries(distantes: readonly VariableCollection[]): Promi
   return noms;
 }
 
-export async function lireLesVariables(): Promise<LectureDesVariables> {
+async function lireLesStyles(): Promise<StylesLocauxCopies> {
+  async function lire<T, C>(acquerir: () => Promise<T[]>, copier: (styles: T[]) => C[]): Promise<{ styles: C[]; illisibles: boolean }> {
+    try { return { styles: copier(await acquerir()), illisibles: false }; }
+    catch { return { styles: [], illisibles: true }; }
+  }
+  const texte = await lire(() => figma.getLocalTextStylesAsync(), copierLesStylesDeTexte);
+  const effet = await lire(() => figma.getLocalEffectStylesAsync(), copierLesStylesDEffet);
+  const peinture = await lire(() => figma.getLocalPaintStylesAsync(), copierLesStylesDePeinture);
+  return { stylesDeTexte: texte.styles, stylesDEffet: effet.styles, stylesDePeinture: peinture.styles,
+    stylesDeTexteIllisibles: texte.illisibles, stylesDEffetIllisibles: effet.illisibles, stylesDePeintureIllisibles: peinture.illisibles };
+}
+
+export async function lireLesVariables(mesurerLesStyles: (lire: () => Promise<StylesLocauxCopies>) => Promise<StylesLocauxCopies> = (lire) => lire()): Promise<LectureDesVariables> {
   const collections = await figma.variables.getLocalVariableCollectionsAsync();
   const variables = await figma.variables.getLocalVariablesAsync();
   const document = { name: figma.root.name, documentColorProfile: figma.root.documentColorProfile };
-  let styles: TextStyle[] = [];
-  let stylesDeTexteIllisibles = false;
-  try {
-    styles = await figma.getLocalTextStylesAsync();
-  } catch {
-    stylesDeTexteIllisibles = true;
-  }
+  const styles = await mesurerLesStyles(lireLesStyles);
 
   const variablesDistantes: Variable[] = [];
   const collectionsDistantes: VariableCollection[] = [];
@@ -1531,8 +1547,8 @@ export async function lireLesVariables(): Promise<LectureDesVariables> {
 
   return {
     collections, variables, document,
-    liaisonsDesTextStyles: liaisonsDesTextStyles(styles),
-    stylesDeTexteIllisibles,
+    liaisonsDesTextStyles: liaisonsDesTextStyles(styles.stylesDeTexte),
+    ...styles,
     variablesDistantes, collectionsDistantes, variablesIllisibles, collectionsDistantesIllisibles,
     nomsDeLibrary: await nomsDesLibraries(collectionsDistantes),
   };

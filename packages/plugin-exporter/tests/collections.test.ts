@@ -6,16 +6,7 @@ import type { LectureDesVariables } from '../src/tokens/exportTokens';
 import { alias, collection, collectionDistante, extension, fichierDeVariables, variable, variableDistante } from './fichierDeVariables';
 import type { FichierDeVariables } from './fichierDeVariables';
 import { fichierDeTaille } from './aides/fichierDeTaille';
-
-function lectureDuFichier(fichier: FichierDeVariables, distant: Partial<LectureDesVariables> = {}): LectureDesVariables {
-  return {
-    collections: fichier.collections, variables: fichier.variables,
-    document: { name: 'Fichier inventé', documentColorProfile: 'SRGB' },
-    liaisonsDesTextStyles: { parFontFamily: new Set(), parAutreChampDeChaine: new Set() },
-    stylesDeTexteIllisibles: false, variablesDistantes: [], collectionsDistantes: [],
-    variablesIllisibles: new Set(), collectionsDistantesIllisibles: new Set(), ...distant,
-  };
-}
+import { lectureDuFichier } from './aides/lectureDuFichier';
 
 async function relever(lecture: LectureDesVariables, exportees?: ReadonlySet<string>) {
   return (await import('../src/tokens/collections')).releverLesCollections(lecture, exportees);

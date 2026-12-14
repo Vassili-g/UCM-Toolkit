@@ -106,6 +106,8 @@ async function lireAvec(teamLibrary: unknown): Promise<LectureDesVariables> {
   Object.defineProperty(globalThis, 'figma', { configurable: true, value: {
     root: { documentColorProfile: 'LEGACY', name: 'Fichier inventé' },
     getLocalTextStylesAsync: async () => [],
+    getLocalEffectStylesAsync: async () => [],
+    getLocalPaintStylesAsync: async () => [],
     teamLibrary,
     variables: {
       getLocalVariableCollectionsAsync: async () => lecture.collections,

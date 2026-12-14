@@ -1,5 +1,18 @@
-/** Copie détachée de l'hôte de la lecture des variables : le calcul du mode Tokens ne relit plus un objet de Figma. */
+/** Copie détachée des variables et des styles : le calcul du mode Tokens ne relit plus un objet de Figma. */
 import type { LectureDesVariables } from './exportTokens';
+import { copierLesPeintures } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
+import type { PeintureLue } from 'ucm-plugin-socle/src/composant/analyse/faits';
+import { CHAMPS_DE_TYPOGRAPHIE } from '@ucm-kit/core/referentiel';
+
+const CHAMPS_STYLE = ['id', 'key', 'name', 'description', 'boundVariables'] as const;
+const CHAMPS_TEXTE = [...CHAMPS_STYLE,
+  ...CHAMPS_DE_TYPOGRAPHIE.filter((champ) => !['fontFamily', 'fontStyle', 'fontWeight'].includes(champ)),
+  'textCase', 'textDecoration', 'leadingTrim'];
+export type StyleDeTexteCopie = Pick<TextStyle, typeof CHAMPS_STYLE[number]
+  | Exclude<VariableBindableTextField, 'fontFamily' | 'fontStyle' | 'fontWeight'> | 'fontName' | 'textCase' | 'textDecoration' | 'leadingTrim'>;
+export type EffetCopie = { type: string } & Partial<Pick<DropShadowEffect, 'color' | 'offset' | 'radius' | 'spread' | 'visible' | 'blendMode' | 'boundVariables'>>;
+export type StyleDEffetCopie = Pick<EffectStyle, typeof CHAMPS_STYLE[number]> & { effects: EffetCopie[] };
+export type StyleDePeintureCopie = Pick<PaintStyle, typeof CHAMPS_STYLE[number]> & { paints: PeintureLue[] };
 
 export const CHAMPS_VARIABLE = ['id', 'key', 'name', 'variableCollectionId', 'resolvedType', 'valuesByMode', 'scopes', 'description', 'remote', 'hiddenFromPublishing', 'codeSyntax'] as const;
 export const CHAMPS_COLLECTION = ['id', 'key', 'name', 'modes', 'defaultModeId', 'variableIds', 'remote', 'hiddenFromPublishing', 'isExtension'] as const;
@@ -8,6 +21,8 @@ export const CHAMPS_EXTENSION = ['parentVariableCollectionId', 'rootVariableColl
 function copieJson<T>(valeur: T): T {
   return valeur === undefined ? valeur : JSON.parse(JSON.stringify(valeur));
 }
+function copierChamps<T extends object, K extends keyof T & string>(source: T, champs: readonly K[]): Pick<T, K>;
+function copierChamps(source: object, champs: readonly string[]): Record<string, unknown>;
 function copierChamps(source: object, champs: readonly string[]): Record<string, unknown> {
   const resultat: Record<string, unknown> = {};
   for (const champ of champs) {
@@ -20,6 +35,41 @@ function copierCollection(collection: VariableCollection): VariableCollection {
   const copie = copierChamps(collection, CHAMPS_COLLECTION);
   if (copie.isExtension === true) Object.assign(copie, copierChamps(collection, CHAMPS_EXTENSION));
   return copie as unknown as VariableCollection;
+}
+
+/** Les champs sans conversion ni extension publiée restent hors de la copie. */
+export function copierLesStylesDeTexte(styles: readonly TextStyle[]): StyleDeTexteCopie[] {
+  return styles.map((style) => {
+    const fontName = style.fontName;
+    return { ...copierChamps(style, CHAMPS_TEXTE),
+      ...(fontName ? { fontName: copierChamps(fontName, ['family', 'style']) } : {}),
+    } as StyleDeTexteCopie;
+  });
+}
+
+function copierUnEffet(effet: Effect): EffetCopie {
+  const type = effet.type;
+  const champs = type === 'DROP_SHADOW' || type === 'INNER_SHADOW'
+    ? ['color', 'offset', 'radius', 'spread', 'visible', 'blendMode', 'boundVariables']
+    : type === 'LAYER_BLUR' || type === 'BACKGROUND_BLUR' ? ['radius', 'visible', 'boundVariables'] : [];
+  return { type, ...copierChamps(effet, champs) };
+}
+
+/** Un effet inconnu garde son type pour que la construction puisse le nommer dans son refus. */
+export function copierLesStylesDEffet(styles: readonly EffectStyle[]): StyleDEffetCopie[] {
+  return styles.map((style) => ({ ...copierChamps(style, CHAMPS_STYLE), effects: style.effects.map(copierUnEffet) }) as StyleDEffetCopie);
+}
+
+function copierUnePeinture(peinture: Paint): PeintureLue {
+  const type = peinture.type;
+  if (!['GRADIENT_LINEAR', 'GRADIENT_RADIAL', 'GRADIENT_ANGULAR', 'GRADIENT_DIAMOND'].includes(type)) return { type };
+  const copie = copierLesPeintures([peinture]);
+  return copie.etat === 'acquis' ? copie.valeur[0] : { type };
+}
+
+/** La copie des dégradés appartient au socle ; une autre peinture garde seulement son type. */
+export function copierLesStylesDePeinture(styles: readonly PaintStyle[]): StyleDePeintureCopie[] {
+  return styles.map((style) => ({ ...copierChamps(style, CHAMPS_STYLE), paints: style.paints.map(copierUnePeinture) }) as StyleDePeintureCopie);
 }
 
 /** Chaque propriété de Variable et VariableCollection est acquise une fois, valeurs imbriquées comprises. */
@@ -37,6 +87,11 @@ export function instantaneDeLaLecture(lecture: LectureDesVariables): LectureDesV
     variablesIllisibles: new Set(lecture.variablesIllisibles),
     collectionsDistantesIllisibles: new Set(lecture.collectionsDistantesIllisibles),
     stylesDeTexteIllisibles: lecture.stylesDeTexteIllisibles,
+    stylesDeTexte: copieJson(lecture.stylesDeTexte),
+    stylesDEffet: copieJson(lecture.stylesDEffet),
+    stylesDePeinture: copieJson(lecture.stylesDePeinture),
+    stylesDEffetIllisibles: lecture.stylesDEffetIllisibles,
+    stylesDePeintureIllisibles: lecture.stylesDePeintureIllisibles,
     ...(lecture.nomsDeLibrary ? { nomsDeLibrary: copieJson(lecture.nomsDeLibrary) } : {}),
   };
 }

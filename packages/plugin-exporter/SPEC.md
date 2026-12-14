@@ -678,6 +678,17 @@ const variables   = await figma.variables.getLocalVariablesAsync();
 const profil      = figma.root.documentColorProfile;
 ```
 
+`lireLesVariables` lit une fois les styles locaux de texte, d'effet et de
+peinture, sans charger de police. La lecture copie leurs champs de valeur et
+leurs liaisons en objets simples. `liaisonsDesTextStyles` se déduit des copies
+de texte. Une erreur de lecture d'une sorte conserve les variables et les
+autres sortes de styles.
+
+`instantaneDeLaLecture` détache ces copies avec les variables. Le transfert
+JSON conserve les styles jusqu'au Worker de l'écran. Les calculs ne relisent
+aucun style de Figma. La trace `[ucm:mesure-tokens]` mesure la lecture et la
+copie des styles dans `lireLesStyles`, à part de la copie de l'instantané.
+
 **Le profil colorimétrique se lit sur le document, une fois par export.**
 `documentColorProfile` vaut `SRGB`, `DISPLAY_P3` ou `LEGACY`. Les deux premiers
 donnent `srgb` et `display-p3`. Figma range les canaux d'une variable dans le

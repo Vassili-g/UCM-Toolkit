@@ -4,11 +4,13 @@ import test from 'node:test';
 import * as moteur from '../src/tokens/exportTokens';
 import { releverLesCollections } from '../src/tokens/collections';
 import {
-  alias, collection, collectionDistante, extension, fichierDeVariables, rgba, variable, variableDistante,
+  alias, collection, collectionDistante, extension, fichierDeVariables, rgba, stylesLocaux, variable, variableDistante,
 } from './fichierDeVariables';
 import type { FichierDeVariables } from './fichierDeVariables';
 import { fichierDeTaille } from './aides/fichierDeTaille';
 import { avecLaMarqueDuFormat3 } from './aides/marqueDuFormat3';
+import { instantaneDeLaLecture, serialiserLInstantane, rehydraterLInstantane } from '../src/tokens/instantane';
+import { aplatirLesTokens } from '../src/tokens/changements';
 
 type OptionsDeLecture = {
   variablesDistantes?: Variable[];
@@ -16,21 +18,35 @@ type OptionsDeLecture = {
   refuserVariable?: boolean;
   refuserCollection?: boolean;
   refuserStyles?: boolean;
+  refuserEffets?: boolean;
+  refuserPeintures?: boolean;
 };
 
 async function dansFigma<T>(
   fichier: FichierDeVariables,
-  action: (appels: { variables: string[]; collections: string[]; imports: string[] }) => T | Promise<T>,
+  action: (appels: { variables: string[]; collections: string[]; imports: string[]; styles: string[]; polices: string[] }) => T | Promise<T>,
   options: OptionsDeLecture = {},
 ): Promise<T> {
   const precedent = Object.getOwnPropertyDescriptor(globalThis, 'figma');
-  const appels = { variables: [] as string[], collections: [] as string[], imports: [] as string[] };
+  const appels = { variables: [] as string[], collections: [] as string[], imports: [] as string[], styles: [] as string[], polices: [] as string[] };
   Object.defineProperty(globalThis, 'figma', { configurable: true, value: {
     root: { documentColorProfile: 'LEGACY', name: 'Fichier inventé' },
     getLocalTextStylesAsync: async () => {
+      appels.styles.push('texte');
       if (options.refuserStyles) throw new Error('Styles illisibles');
       return fichier.textStyles;
     },
+    getLocalEffectStylesAsync: async () => {
+      appels.styles.push('effet');
+      if (options.refuserEffets) throw new Error('Effets illisibles');
+      return fichier.effectStyles ?? [];
+    },
+    getLocalPaintStylesAsync: async () => {
+      appels.styles.push('peinture');
+      if (options.refuserPeintures) throw new Error('Peintures illisibles');
+      return fichier.paintStyles ?? [];
+    },
+    loadFontAsync: async (nom: string) => { appels.polices.push(nom); throw new Error('Aucun chargement de police'); },
     variables: {
       getLocalVariableCollectionsAsync: async () => fichier.collections,
       getLocalVariablesAsync: async () => fichier.variables,
@@ -60,6 +76,86 @@ async function dansFigma<T>(
 
 function empreinte(contenu: string): string {
   return createHash('sha256').update(contenu, 'utf8').digest('hex');
+}
+
+test("aucune propriété d'un style n'est relue après la lecture", async () => {
+  let acces = 0;
+  const espionner = <T>(valeur: T): T => {
+    if (!valeur || typeof valeur !== 'object') return valeur;
+    return new Proxy(valeur, { get(cible, propriete, receveur) {
+      acces += 1;
+      return espionner(Reflect.get(cible, propriete, receveur));
+    } });
+  };
+  const styles = stylesLocaux();
+  const fichier = { ...fichierDeVariables(), ...styles,
+    textStyles: styles.textStyles.map(espionner), effectStyles: styles.effectStyles.map(espionner), paintStyles: styles.paintStyles.map(espionner) };
+  const lecture = await dansFigma(fichier, () => moteur.lireLesVariables());
+  assert.ok(acces > 0);
+  acces = 0;
+  assert.equal(lecture.stylesDeTexte.length, 1);
+  assert.equal(lecture.stylesDEffet.length, 1);
+  assert.equal(lecture.stylesDePeinture.length, 1);
+  aplatirLesTokens(JSON.parse(moteur.construireLesTokens(lecture).content));
+  JSON.stringify(serialiserLInstantane(instantaneDeLaLecture(lecture)));
+  assert.equal(acces, 0);
+});
+
+test('la copie garde les champs des styles attendus par les composés', async () => {
+  const styles = stylesLocaux();
+  const lecture = await dansFigma({ ...fichierDeVariables(), ...styles }, () => moteur.lireLesVariables());
+  const { descriptionMarkdown, remote, type, textWrapStyle, listSpacing, hangingPunctuation, hangingList, ...texte } = styles.textStyles[0];
+  assert.deepEqual(lecture.stylesDeTexte, [texte]);
+  const { descriptionMarkdown: markdownEffet, remote: distantEffet, type: typeEffet, ...effet } = styles.effectStyles[0];
+  const { descriptionMarkdown: markdownPeinture, remote: distantPeinture, type: typePeinture, ...peinture } = styles.paintStyles[0];
+  assert.deepEqual(lecture.stylesDEffet, [effet]);
+  assert.deepEqual(lecture.stylesDePeinture, [peinture]);
+  const texteTransfere = JSON.stringify(serialiserLInstantane(instantaneDeLaLecture(lecture)));
+  const rehydratee = rehydraterLInstantane(JSON.parse(texteTransfere));
+  assert.equal(JSON.stringify(serialiserLInstantane(rehydratee)), texteTransfere);
+  assert.deepEqual(rehydratee.stylesDeTexte, lecture.stylesDeTexte);
+  assert.deepEqual(rehydratee.stylesDEffet, lecture.stylesDEffet);
+  assert.deepEqual(rehydratee.stylesDePeinture, lecture.stylesDePeinture);
+  Object.assign(styles.textStyles[0].fontName, { family: 'Famille modifiée' });
+  assert.equal(lecture.stylesDeTexte[0].fontName.family, 'Police absente');
+});
+
+test('les effets et peintures inconnus gardent leur type et le nom du style', async () => {
+  const styles = stylesLocaux();
+  Object.assign(styles.effectStyles[0], { effects: [{ type: 'EFFET_INCONNU', champIgnore: 42 }] });
+  Object.assign(styles.paintStyles[0], { paints: [{ type: 'PEINTURE_INCONNUE', champIgnore: 42 }] });
+  const lecture = await dansFigma({ ...fichierDeVariables(), ...styles }, () => moteur.lireLesVariables());
+  assert.deepEqual(lecture.stylesDEffet[0].effects, [{ type: 'EFFET_INCONNU' }]);
+  assert.deepEqual(lecture.stylesDePeinture[0].paints, [{ type: 'PEINTURE_INCONNUE' }]);
+  assert.equal(lecture.stylesDEffet[0].name, 'Effet/carte');
+  assert.equal(lecture.stylesDePeinture[0].name, 'Peinture/fond');
+});
+
+test("aucune police n'est chargée", async () => {
+  await dansFigma({ ...fichierDeVariables(), ...stylesLocaux() }, async (appels) => {
+    await moteur.lireLesVariables();
+    assert.deepEqual(appels.polices, []);
+  });
+});
+
+test('chaque sorte de styles se lit une fois', async () => {
+  await dansFigma({ ...fichierDeVariables(), ...stylesLocaux() }, async (appels) => {
+    await moteur.lireLesVariables();
+    assert.deepEqual(appels.styles, ['texte', 'effet', 'peinture']);
+  });
+});
+
+for (const sorte of ['Effets', 'Peintures'] as const) {
+  test(`une lecture de ${sorte} refusée conserve les variables et les autres styles`, async () => {
+    const fichier = { ...fichierDeVariables(), ...stylesLocaux() };
+    const lecture = await dansFigma(fichier, () => moteur.lireLesVariables(), { [`refuser${sorte}`]: true });
+    assert.deepEqual(lecture.variables, fichier.variables);
+    assert.equal(lecture.stylesDeTexte.length, 1);
+    assert.equal(lecture.stylesDEffetIllisibles, sorte === 'Effets');
+    assert.equal(lecture.stylesDePeintureIllisibles, sorte === 'Peintures');
+    assert.equal(lecture.stylesDEffet.length, sorte === 'Effets' ? 0 : 1);
+    assert.equal(lecture.stylesDePeinture.length, sorte === 'Peintures' ? 0 : 1);
+  });
 }
 
 /** Témoins du format 3, comparés hors marque de version. */

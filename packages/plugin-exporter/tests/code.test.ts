@@ -178,6 +178,8 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
       setSharedPluginData: () => { appels.ecrituresPartagees += 1; },
     },
     getLocalTextStylesAsync: async () => fichier.textStyles,
+    getLocalEffectStylesAsync: async () => fichier.effectStyles ?? [],
+    getLocalPaintStylesAsync: async () => fichier.paintStyles ?? [],
     variables: {
       getLocalVariableCollectionsAsync: async () => fichier.collections,
       getLocalVariablesAsync: async () => { lecturesDuMode.variables += 1; return fichier.variables; },
@@ -3788,6 +3790,15 @@ for (const cause of ['indisponible', 'echec'] as const) {
     assert.deepEqual(sorties[1], sorties[0]);
   });
 }
+
+test('la trace des tokens mesure la lecture des styles à part', async () => {
+  const h = ouvrirModeTokens();
+  const traces: { etapes: Record<string, number> }[] = [];
+  const journaliser = console.log;
+  console.log = (etiquette, trace) => { if (etiquette === '[ucm:mesure-tokens]') traces.push(JSON.parse(trace)); };
+  try { await h.envoyer({ type: 'ui-ready' }); } finally { console.log = journaliser; }
+  assert.ok(traces.some(({ etapes }) => Object.prototype.hasOwnProperty.call(etapes, 'lireLesStyles') && typeof etapes.lireLesStyles === 'number'));
+});
 
 test('P48 2.4 un verdict ancien ou de génération périmée ne déclenche aucun envoi', async () => {
   const h = ouvrirModeTokens();

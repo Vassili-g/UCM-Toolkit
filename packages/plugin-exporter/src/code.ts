@@ -763,7 +763,7 @@ const CHOIX_NON_LU = TEXTES.publication.raisons.choixNonLu;
 
 /** Figma se lit une fois, lentement ; la copie détachée porte ensuite tout calcul, la case, la vérification et l'envoi (P48, 1.0). */
 async function lireEtCopierLesVariables(mesure: ReturnType<typeof ouvrirMesureTokens>): Promise<LectureDesVariables> {
-  const lue = await mesure.attendre('lireLesVariables', lireLesVariables);
+  const lue = await mesure.attendre('lireLesVariables', () => lireLesVariables((lire) => mesure.attendre('lireLesStyles', lire)));
   return mesure.mesurer('instantane', () => instantaneDeLaLecture(lue));
 }
 
