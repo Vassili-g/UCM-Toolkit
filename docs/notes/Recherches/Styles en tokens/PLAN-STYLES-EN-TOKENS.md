@@ -64,13 +64,13 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
 - [x] 3.8 (6c12d49e) CSS et `ucm check`. `packages/cli/src/tokens-css.mjs` écrit les composés en propriétés CSS, `tokens-references.mjs` suit leurs références imbriquées, et `check.mjs` les contrôle.
   - Tests : sur une fixture de version 4, la feuille CSS porte une propriété par champ de typographie et une ombre en `box-shadow` ; `ucm check` refuse un composé qui cite un token absent.
   - Dépend de : 3.3. Agent : `implementeur`.
-- [ ] 3.9 (en cours : p47_bande) Bande des changements et textes. `changements.ts` aplatit un composé par champ, et la bande nomme le champ modifié (« taille 18 px → 20 px »). Les textes du designer passent par la skill `rediger-diagnostics-ucm`.
+- [x] 3.9 (5b896db8) Bande des changements et textes. `changements.ts` aplatit un composé par champ, et la bande nomme le champ modifié (« taille 18 px → 20 px »). Les textes du designer passent par la skill `rediger-diagnostics-ucm`.
   - Tests : un champ changé rend une ligne qui le nomme ; un style ajouté apparaît en nouvelle avant le premier envoi.
   - Dépend de : 3.5, 3.7. Agent : Codex pour les textes, `implementeur` pour le code.
 - [x] 3.10 (2f6d3600) Constat des styles dans Architect. Architect lit les styles locaux et relève chaque champ en dur dans un constat « à corriger » du kit, avec les variables de même valeur, selon les choix de 2.5. Le constat entre dans le panneau Constats du mode Tokens, dans les deux structures. Aucune correction automatique (1.4).
   - Tests : un style à taille en dur rend son constat avec trois variables puis un repli ; un champ sans candidat dit qu'aucune variable n'a la même valeur ; un espacement des lettres garde son pourcentage.
   - Dépend de : 3.3. Agent : `implementeur-exigeant`.
-- [ ] 3.11 Galeries et documents. États de galerie de l'Exporter et d'Architect pour chaque écran des maquettes ; `packages/plugin-exporter/SPEC.md`, `packages/plugin-architect/SPEC.md`, cartes et invariants touchés.
+- [ ] 3.11 (en cours : p47_galeries) Galeries et documents. États de galerie de l'Exporter et d'Architect pour chaque écran des maquettes ; `packages/plugin-exporter/SPEC.md`, `packages/plugin-architect/SPEC.md`, cartes et invariants touchés.
   - Dépend de : 3.7, 3.9, 3.10. Agent : `implementeur`, puis reconstruction des galeries par la conversation principale.
 
 ## Étape 4. Fin
