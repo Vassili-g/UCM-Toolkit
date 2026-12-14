@@ -3,7 +3,7 @@
 import type { PluginMessage } from '../../messages';
 import type { CarteCommandeUi } from './CarteCommande';
 import { createCarteCommande } from './CarteCommande';
-import { normalizeName, type SelectionDeTokens } from '@ucm-kit/core/format';
+import { normalizeName, tokenCssVariable, type SelectionDeTokens } from '@ucm-kit/core/format';
 import type { ReleveDesCollections } from '../../tokens/collections';
 import { cocherUneCollection, cocherUneLibrary, cocherUnDossier, cocherUnMode, cocherUneExtension, cocherUnDossierDeStyles, cocherUneSorteDeStyles, rapprocherLeChoix, rangerLeChoix, type EtatDuChoix, type SorteDeStyles } from '../../tokens/choix';
 import type { VueDuChoix } from '../../tokens/vueDuChoix';
@@ -272,13 +272,15 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
 
   /**
    * Range chaque avertissement sous l'identifiant de la carte qu'il nomme : `styles.<sorte>` pour un style, l'identifiant de la
-   * collection dont il cite un token (`« prefixe.… »`), `null` pour les alertes du fichier, au-dessus de la bande.
+   * collection dont il cite un token ou un nom CSS, `null` pour les alertes du fichier, au-dessus de la bande.
    */
   function rangerLesAvertissements(): Map<string | null, string[]> {
     const rangees = new Map<string | null, string[]>();
     for (const phrase of avertissements) {
       const style = styleDuTitre(phrase);
-      const collection = style ? undefined : releve?.collections.find(c => phrase.includes(`« ${c.prefixe}.`));
+      const collection = style ? undefined : releve?.collections.find(c => phrase.includes(`« ${c.prefixe}.`))
+        ?? releve?.collections.filter(c => phrase.includes(`« ${tokenCssVariable(c.prefixe)}-`))
+          .sort((a, b) => tokenCssVariable(b.prefixe).length - tokenCssVariable(a.prefixe).length)[0];
       const cle = style ? `styles.${style.sorte}` : collection?.id ?? null;
       rangees.set(cle, [...rangees.get(cle) ?? [], phrase]);
     }

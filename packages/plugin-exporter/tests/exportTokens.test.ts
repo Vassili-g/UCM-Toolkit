@@ -26,6 +26,40 @@ import { serializeJson } from 'ucm-plugin-socle/src/composant/contract/serialize
 import { alias, collection, exporterLeFichier, extension, fichierDeVariables, rgba, variable } from './fichierDeVariables';
 import type { ProfilColorimetrique } from './fichierDeVariables';
 
+for (const [cas, noms] of [
+  ['signe moins', ['sizing/-4', 'sizing/4']],
+  ['espace et tiret', ['Espace/a b', 'Espace/a-b']],
+  ['ponctuation', ['Espace/a_b', 'Espace/a-b']],
+  ['trois variables', ['sizing/-4', 'sizing/4', 'sizing/_4']],
+  ['exemple déjà pris', ['sizing/-4', 'sizing/4', 'sizing/minus-4']],
+] as const) {
+  test(`les noms CSS confondus parlent au designer, ${cas}`, async () => {
+    const mesures = collection('mesures', 'Size tokens', ['Base']);
+    const variables = noms.map((nom, rang) => variable(mesures, `v${rang}`, nom, 'FLOAT', [rang]));
+    const exporte = await exporterLeFichier({ fichier: { collections: [mesures], variables, textStyles: [] } });
+    if (cas === 'espace et tiret') {
+      const texte = JSON.stringify(exporte);
+      for (const nom of noms) assert.ok(texte.includes(nom));
+      assert.match(texte, /Deux variables donnent le même nom/);
+      assert.doesNotMatch(texte, /Le signe|moins/);
+      return;
+    }
+    const point = exporte.warnings.find(texte => texte.startsWith('Variables '))!;
+    for (const nom of noms.filter(nom => nom !== 'sizing/minus-4')) assert.ok(point.includes(`« ${nom} »`));
+    assert.doesNotMatch(point, /size-tokens\./);
+    assert.match(point, /reçoivent le même nom dans le code du développeur/);
+    assert.ok(point.includes(cas === 'ponctuation' ? '--size-tokens-espace-a-b' : '--size-tokens-sizing-4'));
+    if (cas === 'signe moins') {
+      assert.match(point, /Le signe « - » de « sizing\/-4 » disparaît dans le code\./);
+      assert.match(point, /Renommez « sizing\/-4 » en « sizing\/minus-4 », puis réexportez\./);
+    } else {
+      assert.doesNotMatch(point, /en « sizing\/minus-4 »/);
+      if (cas !== 'exemple déjà pris') assert.doesNotMatch(point, /Le signe|moins/);
+      assert.match(point, /Renommez .*variables?.*puis réexportez\./);
+    }
+  });
+}
+
 test('dtcgType mappe les types Figma, dimension vs number selon le groupe', () => {
   assert.equal(dtcgType('COLOR', 'primitives.terracota.600'), 'color');
   assert.equal(dtcgType('FLOAT', 'sizes.spacing.8'), 'dimension');
@@ -529,23 +563,23 @@ test('T3 : deux tokens au même nom CSS, un token au nom réservé aux extension
 
   const homonymes = await exporter('Opacity', ['x_y', 'x-y']);
   assert.deepEqual(homonymes.warnings, [
-    'Variables « x-y » et « x_y » : leurs tokens « opacity.x-y » et « opacity.x_y » portent le même nom dans la '
-      + 'feuille CSS. Le développeur ne pourra pas générer la feuille CSS des tokens. Renommez l’une des deux, '
-      + 'puis réexportez.',
+    'Variables « x-y » et « x_y » : ces variables reçoivent le même nom dans le code du développeur, '
+      + '« --opacity-x-y ». Le développeur ne pourra pas générer la feuille CSS des tokens. '
+      + 'Renommez l’une des deux variables avec un nom distinct dans le code, puis réexportez.',
   ]);
   assert.deepEqual(Object.keys(homonymes.tokens.opacity), ['x_y', 'x-y']);
 
   const reserve = await exporter('UCM', ['x/fond']);
   assert.deepEqual(reserve.warnings, [
-    'Variable « x/fond » : son token « ucm.x.fond » commence par un nom que la feuille CSS réserve aux collections '
+    'Variable « x/fond » : son nom dans le code, « --ucm-x-fond », commence par un nom réservé aux collections '
       + 'étendues. Le développeur ne pourra pas générer la feuille CSS des tokens. Renommez la variable ou sa '
-      + 'collection, puis réexportez.',
+      + 'collection pour changer le début de ce nom, puis réexportez.',
   ]);
 
   const sansNom = await exporter('✦', ['🙂']);
   assert.deepEqual(sansNom.warnings, [
-    'Variable « 🙂 » : son token « ✦.🙂 » ne donne aucun nom dans la feuille CSS. Le développeur ne pourra '
-      + 'pas générer la feuille CSS des tokens. Renommez la variable ou sa collection, puis réexportez.',
+    'Variable « 🙂 » : cette variable n’a aucun nom utilisable dans le code du développeur. Le développeur ne pourra '
+      + 'pas générer la feuille CSS des tokens. Ajoutez un mot au nom de la variable ou de sa collection, puis réexportez.',
   ]);
   assert.deepEqual(Object.keys(sansNom.tokens['✦']), ['🙂']);
 
