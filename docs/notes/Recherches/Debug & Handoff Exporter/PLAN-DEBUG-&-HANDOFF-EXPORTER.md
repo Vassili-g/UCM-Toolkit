@@ -1,0 +1,57 @@
+# Plan de P50, Debug & Handoff Exporter
+
+Le lead designer et le développeur d'un client essaient UCM Exporter le 16 décembre. Le développeur reçoit d'abord le fichier d'export de sa bibliothèque et une documentation technique du format, sans installer les paquets. Ce plan réunit les règles chez le kit, chasse les failles critiques en deux tours et écrit cette documentation.
+
+## Règle du plan
+
+Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du fichier client n'entre dans un fichier suivi. Une faille critique est une valeur publiée fausse ou perdue sans avertissement, un plantage ou un blocage sans issue pour le designer, ou un fichier publié qui viole le schéma ou [FORMAT.md](../../../format/FORMAT.md). Un texte maladroit ou un défaut d'affichage reste hors des tours. Deux agents travaillent à la fois au plus. Le quota de Codex est bas, donc les chasses passent par des sous-agents Claude.
+
+## Étape 1. Nom du plugin
+
+- [ ] 1.1 Renommer « UCM Contract Exporter » en « UCM Exporter » dans les fichiers vivants : référentiel des produits du kit, manifeste, interface, README, guides, marque et pages générées. Les archives de `docs/notes/Archives/` gardent l'ancien nom.
+  - Dépend de : P47 3.11b commité. Agent : `executant`.
+
+## Étape 2. Factorisation
+
+- [ ] 2.1 Relever les blocs copiés de `packages/*/src/` par un détecteur de copies, dans `_local/p50/factorisation/`.
+  - Dépend de : rien. Agent : `verificateur`.
+- [ ] 2.2 Relever, notion par notion, les règles qui jugent une valeur et leurs lecteurs : valeur en dur, valeur neutre (D6), normalisation des noms et des chemins de tokens, unités, scopes, modes, alias, champs des styles, sévérité selon la structure. Une règle lue à deux endroits sans propriétaire commun est un écart.
+  - Dépend de : rien. Agent : `Explore`.
+- [ ] 2.3 Trier 2.1 et 2.2, puis donner à chaque écart un propriétaire dans le kit et un test croisé, un lot par règle.
+  - Dépend de : 2.1, 2.2. Agent : `implementeur-exigeant`.
+
+## Étape 3. Premier tour de chasse
+
+Chaque chasseur lit sa surface, écrit un test qui échoue pour chaque faille dans `_local/p50/chasse/<surface>/` et rend un rapport, sans corriger.
+
+- [ ] 3.1 Surfaces A et B : lecture de Figma vers le contrat (variants, pièces internes, typographie, couleurs, layout, icônes), puis variables et styles vers `tokens.json` (modes, alias, styles, sélection, garde de zéro perte).
+  - Dépend de : 2.3. Agent : sous-agent Claude.
+- [ ] 3.2 Surfaces D et E : schéma et FORMAT.md face à la sortie réelle, compatibilité avec les versions publiées, `ucm init`, `ucm check`, `ucm tokens css`, adaptateur TypeScript.
+  - Dépend de : 2.3. Agent : sous-agent Claude.
+- [ ] 3.3 Surfaces C et F : téléchargement local, demande de fusion GitHub et GitLab, configuration du dépôt, erreurs réseau, états de l'interface, blocages et mentions.
+  - Dépend de : 3.1 ou 3.2 terminé. Agent : sous-agent Claude.
+- [ ] 3.4 Trier les failles : doublons, criticité, décision.
+  - Dépend de : 3.1, 3.2, 3.3. Agent : la conversation principale.
+- [ ] 3.5 Corriger chaque faille retenue, test d'abord, un lot par faille ou par règle.
+  - Dépend de : 3.4. Agent : `implementeur` ou `implementeur-exigeant`.
+
+## Étape 4. Second tour
+
+- [ ] 4.1 Chasse croisée : chaque chasseur reprend la surface d'un autre et éprouve les correctifs de 3.5.
+  - Dépend de : 3.5. Agent : sous-agents Claude.
+- [ ] 4.2 Corriger les failles du second tour, puis un contrôle croisé de ces correctifs. Le plan s'arrête là.
+  - Dépend de : 4.1. Agent : `implementeur`, puis un second relecteur.
+
+## Étape 5. Documentation technique du format
+
+- [ ] 5.1 Écrire une page claire, précise et courte, pour le développeur du client : chaque propriété de Figma lue, le champ publié, son type DTCG, son unité, un exemple, le sens de son absence, et ce qui bloque la publication. La page se génère depuis les sources du format (FORMAT.md, le schéma, `types.ts`, la table de couverture de Figma du socle), en clair, et un test refuse une page périmée.
+  - Dépend de : 3.5 pour les champs corrigés. Agent : la conversation principale pour le contenu, `implementeur-exigeant` pour le générateur.
+- [ ] 5.2 (mainteneur). Relire la page avant de la remettre.
+  - Dépend de : 5.1. Agent : le mainteneur.
+
+## Étape 6. Remise
+
+- [ ] 6.1 Reconstruire Exporter, Architect et Palettes sur le dernier commit poussé, et donner ce hash à la session des recettes.
+  - Dépend de : 4.2, 5.1. Agent : la conversation principale.
+- [ ] 6.2 (mainteneur). Exporter la bibliothèque du client dans Figma et remettre le fichier avec la page de 5.1.
+  - Dépend de : 6.1, 5.2. Agent : le mainteneur.
