@@ -17,18 +17,18 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
   - Dépend de : rien. Agent : `verificateur`.
 - [x] 2.2 (local, `_local/p50/factorisation/RELEVE-2.2-REGLES-A-DEUX-LECTEURS.md`) Relever, notion par notion, les règles qui jugent une valeur et leurs lecteurs : valeur en dur, valeur neutre (D6), normalisation des noms et des chemins de tokens, unités, scopes, modes, alias, champs des styles, sévérité selon la structure. Une règle lue à deux endroits sans propriétaire commun est un écart.
   - Dépend de : rien. Agent : `Explore`.
-- [ ] 2.3 (en cours : implementeur-exigeant) Trier 2.1 et 2.2, puis donner à chaque écart un propriétaire dans le kit et un test croisé, un lot par règle.
+- [x] 2.3 (044782e6, 2a78a713, ebc459a0) Trier 2.1 et 2.2, puis donner à chaque écart un propriétaire dans le kit et un test croisé, un lot par règle.
   - Dépend de : 2.1, 2.2. Agent : `implementeur-exigeant`.
 
 ## Étape 3. Premier tour de chasse
 
 Chaque chasseur lit sa surface, écrit un test qui échoue pour chaque faille dans `_local/p50/chasse/<surface>/` et rend un rapport, sans corriger.
 
-- [ ] 3.1 Surfaces A et B : lecture de Figma vers le contrat (variants, pièces internes, typographie, couleurs, layout, icônes), puis variables et styles vers `tokens.json` (modes, alias, styles, sélection, garde de zéro perte).
+- [x] 3.1 (local, `_local/p50/chasse/3.1/RAPPORT.md`) Surfaces A et B : lecture de Figma vers le contrat (variants, pièces internes, typographie, couleurs, layout, icônes), puis variables et styles vers `tokens.json` (modes, alias, styles, sélection, garde de zéro perte).
   - Dépend de : 2.3. Agent : sous-agent Claude.
-- [ ] 3.2 Surfaces D et E : schéma et FORMAT.md face à la sortie réelle, compatibilité avec les versions publiées, `ucm init`, `ucm check`, `ucm tokens css`, adaptateur TypeScript.
+- [ ] 3.2 (en cours : implementeur-exigeant) Surfaces D et E : schéma et FORMAT.md face à la sortie réelle, compatibilité avec les versions publiées, `ucm init`, `ucm check`, `ucm tokens css`, adaptateur TypeScript.
   - Dépend de : 2.3. Agent : sous-agent Claude.
-- [ ] 3.3 Surfaces C et F : téléchargement local, demande de fusion GitHub et GitLab, configuration du dépôt, erreurs réseau, états de l'interface, blocages et mentions.
+- [ ] 3.3 (en cours : implementeur-exigeant) Surfaces C et F : téléchargement local, demande de fusion GitHub et GitLab, configuration du dépôt, erreurs réseau, états de l'interface, blocages et mentions.
   - Dépend de : 3.1 ou 3.2 terminé. Agent : sous-agent Claude.
 - [ ] 3.4 Trier les failles : doublons, criticité, décision.
   - Dépend de : 3.1, 3.2, 3.3. Agent : la conversation principale.
