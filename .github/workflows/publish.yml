@@ -136,6 +136,7 @@ jobs:
           cat "$npmrc"
 
       - run: npm ci
+      - uses: ./.github/actions/navigateurs-des-tests
       - run: npm test
 
       # Aucun `NODE_AUTH_TOKEN` : npm détecte l'environnement OIDC et s'y

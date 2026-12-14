@@ -152,7 +152,7 @@ Dans Figma Desktop, ouvrez `Plugins > Development > Import plugin from manifest`
 | `npm run cascade` | CSS des tokens dans Chromium, Firefox et WebKit |
 
 Pour `<plugin>`, utilisez `ucm-exporter-plugin`, `ucm-palettes-plugin` ou
-`ucm-architect-plugin`. Les tests d'interface demandent
+`ucm-architect-plugin`. `npm test` et les tests d'interface demandent
 `npx playwright install chromium` ; `cascade` demande aussi Firefox et WebKit.
 
 ## Architecture
