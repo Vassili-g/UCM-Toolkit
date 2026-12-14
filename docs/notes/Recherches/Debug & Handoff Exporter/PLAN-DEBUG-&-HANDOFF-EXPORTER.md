@@ -34,6 +34,14 @@ Chaque chasseur lit sa surface, écrit un test qui échoue pour chaque faille da
   - Dépend de : 3.1, 3.2, 3.3. Agent : la conversation principale.
 - [ ] 3.5 (en cours : implementeur-exigeant) Corriger chaque faille retenue, test d'abord, un lot par faille ou par règle.
   - Dépend de : 3.4. Agent : `implementeur` ou `implementeur-exigeant`.
+  - [x] 3.5a (2b521d6f) Lot 1 : une réponse 200 illisible d'une forge rend la lecture non lue, et un échec de lecture du mode Tokens s'écrit sur sa carte, avec Actualiser.
+  - [x] 3.5b (6775deb3) Lots 2 et 4 : un style italique se publie ; la feuille CSS écrit `text-indent`, les arrêts d'un dégradé selon ses poignées et une note pour l'espacement de paragraphe ; les avertissements du mode Tokens se lisent dans la carte qu'ils nomment.
+  - [x] 3.5c (656e02c1) Lot 3 : une ombre ou une peinture masquée ne se publie pas ; une ombre hors du mode de fusion Normal ou visible derrière les zones transparentes bloque son style.
+  - [x] 3.5d (9448db75) Lot 5 : une couleur composée suit le mode de sa cible dans la feuille CSS (`color-mix` sur `var()`).
+  - [x] 3.5e (22c47597) Lot 6. Une branche de base absente est nommée, un jeton à caractère invalide est refusé, chaque appel de forge échoue après 30 s.
+  - [x] 3.5f (823c3394, 5d977919, 62de3fa3) Recette du mainteneur : le constat des noms CSS confondus parle au designer ; la mention des valeurs en dur donne le geste dans Figma, sans Architect ; l'Exporter s'ouvre dans son mode, sans bascule visible.
+  - [ ] 3.5g (en cours : implementeur-exigeant) Signe moins d'un segment. Le kit écrit `-4` en `negative-4` (`decouperSegment`), Architect propose ce renommage au lieu de `4`, et le constat de l'Exporter lit la même règle.
+  - [ ] 3.5h Lot 7, si le temps : valeurs de variant fusionnées par la casse, réponses de forge sans suite.
 
 ## Étape 4. Second tour
 
