@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { etatDuFormatDeTokens, EXTENSION_STYLE_FIGMA, poidsDeGraisse, resoudreReferencesDtcg, referencesDtcgDansValeur } from '@ucm-kit/core/format';
 import { construireLesTokens, type LectureDesVariables } from '../src/tokens/exportTokens';
-import { instantaneDeLaLecture, serialiserLInstantane, rehydraterLInstantane } from '../src/tokens/instantane';
+import { instantaneDeLaLecture, serialiserLInstantane, rehydraterLInstantane, copierLesStylesDEffet, copierLesStylesDePeinture } from '../src/tokens/instantane';
 import { cocherUneCollection, cocherUneLibrary, rapprocherLeChoix } from '../src/tokens/choix';
 import { releverLesCollections } from '../src/tokens/collections';
 import { alias, collection, collectionDistante, extension, variable, variableDistante, rgba } from './fichierDeVariables';
@@ -158,7 +158,7 @@ for (const valeur of [undefined, Number.NaN]) for (const sorte of ['texte', 'omb
 function bloquant(l: LectureDesVariables, champ: string, nom = 'Écrans/Corps') {
   const point = sortie(l).points.find((p) => p.severite === 'danger' && p.titre.includes(nom) && p.titre.includes(champ));
   assert.ok(point, `constat bloquant de ${nom}, ${champ}`);
-  assert.match(point.action, /^(Choisissez|Liez|Remplacez|Retirez|Vérifiez|Relancez)/);
+  assert.match(point.action, /^(Choisissez|Décochez|Liez|Remplacez|Retirez|Vérifiez|Relancez)/);
   return;
 }
 
@@ -294,6 +294,30 @@ test('les champs liés des ombres restent des références', () => {
   assert.equal(sortie(l).document.styles.shadow.reliefs.carte.$value[0].blur, '{mesures.taille}');
 });
 for (const type of ['LAYER_BLUR', 'BACKGROUND_BLUR', 'EFFET_INCONNU']) test(`${type} bloque avec son geste`, () => bloquant(avecEffets([{ type, radius: 4 }]), 'effet', 'Reliefs/Carte'));
+test('une ombre masquée ne se publie pas et n’avertit pas', () => {
+  const s = sortie(avecEffets([ombre(), ombre({ visible: false, offset: { x: 0, y: 40 }, radius: 80 })]));
+  assert.equal(s.document.styles.shadow.reliefs.carte.$value.length, 1);
+  assert.deepEqual(s.points, sortie(avecEffets([ombre()])).points);
+});
+test('un style aux seuls effets masqués ne publie rien', () => {
+  const s = sortie(avecEffets([ombre({ visible: false }), { type: 'LAYER_BLUR', radius: 4, visible: false }]));
+  assert.equal(s.document.styles, undefined);
+  assert.equal(s.points.length, 0);
+});
+test('une ombre hors du mode de fusion Normal bloque et nomme le mode', () => {
+  bloquant(avecEffets([ombre({ blendMode: 'MULTIPLY' })]), 'effet 1', 'Reliefs/Carte');
+  const point = sortie(avecEffets([ombre({ blendMode: 'COLOR_BURN' })])).points.find((p) => p.severite === 'danger');
+  assert.match(JSON.stringify(point), /« Color burn »/);
+});
+test('une ombre visible derrière les zones transparentes bloque', () => bloquant(avecEffets([ombre({ showShadowBehindNode: true })]), 'effet 1', 'Reliefs/Carte'));
+test('la copie des styles garde le masque et l’option derrière les zones transparentes', () => {
+  const effets = copierLesStylesDEffet([{ id: 'o', key: 'o', name: 'Reliefs/Carte', description: '', boundVariables: {},
+    effects: [ombre({ visible: false }), ombre({ showShadowBehindNode: true })] } as unknown as EffectStyle]);
+  assert.deepEqual(effets[0].effects.map((e) => [e.visible, e.showShadowBehindNode]), [[false, undefined], [true, true]]);
+  const peintures = copierLesStylesDePeinture([{ id: 'p', key: 'p', name: 'Fonds/Aurore', description: '', boundVariables: {},
+    paints: [{ type: 'SOLID', visible: false, color: { r: 0, g: 0, b: 0 }, opacity: 1, blendMode: 'NORMAL' }] } as unknown as PaintStyle]);
+  assert.equal(peintures[0].paints[0].visible, false);
+});
 function avecPeinture(type = 'GRADIENT_RADIAL') {
   const l = lecture(); l.stylesDeTexte = [];
   l.stylesDePeinture = [{ id: 'degrade', key: 'degrade', name: 'Fonds/Aurore', description: 'Fond inventé', boundVariables: {}, paints: [{ type, gradientTransform: [[1, 0, 0.2], [0, 1, 0.3]], gradientStops: [{ position: 0, color: rgba(1, 0, 0, 1) }, { position: 1, color: rgba(0, 0, 1, 0.5) }] }] }];
@@ -311,6 +335,14 @@ for (const type of ['SOLID', 'IMAGE']) test(`${type} sans dégradé reste hors p
 test('une opacité de dégradé bloque au lieu de se perdre', () => {
   const l = avecPeinture(); (l.stylesDePeinture[0].paints[0] as { opacity?: number }).opacity = 0.8;
   bloquant(l, 'peinture', 'Fonds/Aurore');
+});
+test('un dégradé masqué ne se publie pas', () => {
+  const l = avecPeinture(); (l.stylesDePeinture[0].paints[0] as { visible?: boolean }).visible = false;
+  const s = sortie(l); assert.equal(s.document.styles, undefined); assert.equal(s.points.length, 0);
+});
+test('une peinture masquée sous un dégradé ne compte pas comme une seconde peinture', () => {
+  const l = avecPeinture(); (l.stylesDePeinture[0].paints as unknown[]).push({ type: 'SOLID', visible: false });
+  const s = sortie(l); assert.ok(s.document.styles.gradient.fonds.aurore); assert.deepEqual(s.points, sortie(avecPeinture()).points);
 });
 test('peinture inconnue bloque', () => bloquant(avecPeinture('PEINTURE_INCONNUE'), 'peinture', 'Fonds/Aurore'));
 for (const champ of ['stylesDEffetIllisibles', 'stylesDePeintureIllisibles'] as const) test(`${champ} suit le constat des styles de texte`, () => {

@@ -10,7 +10,7 @@ const CHAMPS_TEXTE = [...CHAMPS_STYLE,
   'textCase', 'textDecoration', 'leadingTrim'];
 export type StyleDeTexteCopie = Pick<TextStyle, typeof CHAMPS_STYLE[number]
   | Exclude<VariableBindableTextField, 'fontFamily' | 'fontStyle' | 'fontWeight'> | 'fontName' | 'textCase' | 'textDecoration' | 'leadingTrim'>;
-export type EffetCopie = { type: string } & Partial<Pick<DropShadowEffect, 'color' | 'offset' | 'radius' | 'spread' | 'visible' | 'blendMode' | 'boundVariables'>>;
+export type EffetCopie = { type: string } & Partial<Pick<DropShadowEffect, 'color' | 'offset' | 'radius' | 'spread' | 'visible' | 'blendMode' | 'showShadowBehindNode' | 'boundVariables'>>;
 export type StyleDEffetCopie = Pick<EffectStyle, typeof CHAMPS_STYLE[number]> & { effects: EffetCopie[] };
 export type StyleDePeintureCopie = Pick<PaintStyle, typeof CHAMPS_STYLE[number]> & { paints: PeintureLue[] };
 
@@ -50,7 +50,7 @@ export function copierLesStylesDeTexte(styles: readonly TextStyle[]): StyleDeTex
 function copierUnEffet(effet: Effect): EffetCopie {
   const type = effet.type;
   const champs = type === 'DROP_SHADOW' || type === 'INNER_SHADOW'
-    ? ['color', 'offset', 'radius', 'spread', 'visible', 'blendMode', 'boundVariables']
+    ? ['color', 'offset', 'radius', 'spread', 'visible', 'blendMode', 'showShadowBehindNode', 'boundVariables']
     : type === 'LAYER_BLUR' || type === 'BACKGROUND_BLUR' ? ['radius', 'visible', 'boundVariables'] : [];
   return { type, ...copierChamps(effet, champs) };
 }
@@ -62,7 +62,8 @@ export function copierLesStylesDEffet(styles: readonly EffectStyle[]): StyleDEff
 
 function copierUnePeinture(peinture: Paint): PeintureLue {
   const type = peinture.type;
-  if (!['GRADIENT_LINEAR', 'GRADIENT_RADIAL', 'GRADIENT_ANGULAR', 'GRADIENT_DIAMOND'].includes(type)) return { type };
+  // Une peinture masquée ne se rend pas : la construction l'écarte avant de compter les peintures du style.
+  if (!['GRADIENT_LINEAR', 'GRADIENT_RADIAL', 'GRADIENT_ANGULAR', 'GRADIENT_DIAMOND'].includes(type)) return { type, ...(peinture.visible === false ? { visible: false } : {}) };
   const copie = copierLesPeintures([peinture]);
   return copie.etat === 'acquis' ? copie.valeur[0] : { type };
 }

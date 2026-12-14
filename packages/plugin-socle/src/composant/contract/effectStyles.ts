@@ -146,6 +146,17 @@ function champsOmisDe(effet: EffetFigma): EffetOmis {
 type EffetNonPris = { nom: string; propriete?: string; effet?: EffetOmis };
 
 /**
+ * Le réglage d'une ombre que CSS ne rend pas, ou `null`. Le contrat et l'export des styles d'effet
+ * (`plugin-exporter/src/tokens/stylesComposes.ts`) lisent cette seule règle.
+ */
+export function ecartDeLOmbre(effet: { blendMode?: unknown; showShadowBehindNode?: unknown }):
+  { propriete: 'blendMode'; fusion: string } | { propriete: 'showShadowBehindNode' } | null {
+  if (effet.blendMode !== undefined && effet.blendMode !== 'NORMAL') return { propriete: 'blendMode', fusion: libelleDeFusion(effet.blendMode) };
+  if (effet.showShadowBehindNode === true) return { propriete: 'showShadowBehindNode' };
+  return null;
+}
+
+/**
  * Le nom de l'effet que le contrat n'écrit pas, ou `null` s'il l'écrit.
  *
  * Une ombre hors du mode « Normal » change sa couleur selon ce qu'elle
@@ -157,10 +168,9 @@ type EffetNonPris = { nom: string; propriete?: string; effet?: EffetOmis };
 function effetNonPris(effet: EffetFigma): EffetNonPris | null {
   const ombre = OMBRES[String(effet.type)];
   if (ombre) {
-    if (effet.blendMode !== undefined && effet.blendMode !== 'NORMAL') {
-      return { nom: `${ombre.nom} en blend mode « ${libelleDeFusion(effet.blendMode)} »`, propriete: 'blendMode' };
-    }
-    if (effet.showShadowBehindNode === true) return { nom: `${ombre.nom} visible derrière le layer`, propriete: 'showShadowBehindNode' };
+    const ecart = ecartDeLOmbre(effet);
+    if (ecart?.propriete === 'blendMode') return { nom: `${ombre.nom} en blend mode « ${ecart.fusion} »`, propriete: 'blendMode' };
+    if (ecart) return { nom: `${ombre.nom} visible derrière le layer`, propriete: 'showShadowBehindNode' };
     return null;
   }
   if (FLOUS[String(effet.type)]) {

@@ -1835,7 +1835,10 @@ numérique donné par la table du kit. `gradientType` et `gradientTransform`
 conservent le type et la matrice Figma du dégradé.
 
 Un interligne `AUTO` bloque le style, car DTCG ne le représente pas. Un effet
-de flou de calque ou d'arrière-plan bloque le style pour la même raison. Un
+de flou de calque ou d'arrière-plan bloque le style pour la même raison, comme
+une ombre hors du mode de fusion « Normal » ou visible derrière les zones
+transparentes. Un effet ou une peinture masqué ne se publie pas et n'avertit
+pas. Un
 nom de graisse inconnu de la table du kit bloque la typographie. Une valeur
 finale qui change entre les modes d'une collection exclue bloque le style si
 la résolution de son alias perd cette différence.
