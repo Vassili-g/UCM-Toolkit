@@ -45,6 +45,11 @@ export function lireLArchitectureDuFichier(texte: string): ArchitectureDuFichier
   return declaration.ucm ? 'ucm' : 'libre';
 }
 
+/** Une déclaration illisible ou future se juge comme une structure UCM, la lecture la plus stricte : seules `absente` et `libre` en dispensent. */
+export function jugeeCommeUcm(architecture: ArchitectureDuFichier): boolean {
+  return architecture === 'ucm' || architecture === 'illisible' || architecture === 'future';
+}
+
 /** La racine d'un document Figma, réduite à la lecture de ses données partagées. */
 export interface RacineDuDocument {
   getSharedPluginData(espace: string, cle: string): string;

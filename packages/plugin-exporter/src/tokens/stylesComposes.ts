@@ -1,6 +1,6 @@
 /** Les copies de styles deviennent des composés DTCG ; la résolution des variables reste dans exportTokens. */
 import { EXTENSION_STYLE_FIGMA, GROUPE_STYLES_TOKENS, poidsDeGraisse, type DimensionDeToken } from '@ucm-kit/core/format';
-import { champsEnDurDuStyle, type CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
+import { champsEnDurDuStyle, jugeeCommeUcm, type CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
 import { joinTokenPath, firstVariableAlias } from 'ucm-plugin-socle/src/composant/variables';
 import { noterLesParties, pointDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { LectureDesVariables, DtcgLeaf as Feuille } from './exportTokens';
@@ -52,9 +52,10 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
     warnings.push(noterLesParties(warnings, { ...point, ...(bloquant ? { severite: 'danger' as const } : {}) }));
     if (bloquant) refuse = true;
   };
+  const enUcm = lecture.structure !== undefined && jugeeCommeUcm(lecture.structure);
   const valeurEnDur = (champ: string) => constater(champ,
-    lecture.structure === 'ucm' ? 'sa valeur est en dur.' : 'sa valeur est en dur, à vérifier.',
-    'Liez ce champ à une variable dans Figma, puis actualisez dans le plugin.', lecture.structure === 'ucm');
+    enUcm ? 'sa valeur est en dur.' : 'sa valeur est en dur, à vérifier.',
+    'Liez ce champ à une variable dans Figma, puis actualisez dans le plugin.', enUcm);
   const noterLesChampsEnDur = (sorte: keyof typeof CHAMPS_DES_STYLES, valeurs: Record<string, unknown>, liaisons: object, prefixe = '') => {
     for (const champ of champsEnDurDuStyle(sorte, valeurs, Object.keys(liaisons))) valeurEnDur(`${prefixe}${champ.libelle}`);
   };

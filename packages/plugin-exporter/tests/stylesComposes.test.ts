@@ -222,6 +222,18 @@ test('champ en dur en structure UCM bloque', () => {
   bloquant(l, 'taille');
   assert.equal(rehydraterLInstantane(JSON.parse(JSON.stringify(serialiserLInstantane(instantaneDeLaLecture(l))))).structure, 'ucm');
 });
+for (const structure of ['illisible', 'future'] as const) {
+  test(`champ en dur sous une déclaration ${structure}, jugé comme en structure UCM`, () => {
+    bloquant({ ...lecture(), structure } as LectureDesVariables, 'taille');
+  });
+}
+for (const structure of ['libre', 'absente'] as const) {
+  test(`champ en dur sous une déclaration ${structure}, à vérifier sans blocage`, () => {
+    const points = sortie({ ...lecture(), structure } as LectureDesVariables).points;
+    assert.ok(points.some((p) => p.titre.includes('taille') && /à vérifier/.test(p.titre)));
+    assert.equal(points.filter((p) => p.severite === 'danger').length, 0);
+  });
+}
 test('une valeur finale perdue entre deux modes bloque', () => {
   const l = lecture(texte({ boundVariables: { fontSize: alias('taille') } }));
   const c = collection('socle', 'Socle', ['Base']);
