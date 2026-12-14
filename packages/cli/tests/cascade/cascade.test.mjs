@@ -24,12 +24,13 @@ import { chromium, firefox, webkit } from "playwright";
 import { attributsDesAxes, feuilleDesTokens, statistiquesDeFeuille } from "../../src/tokens-css.mjs";
 import {
   ARBRES_AXES,
+  ARBRES_COULEURS_COMPOSEES,
   ARBRES_EXTENSIONS,
   ARBRES_SANS_VALEUR,
   ELEMENT_A_TROIS_ATTRIBUTS,
   ORDRES_DE_DECLARATION,
 } from "./arbres.mjs";
-import { DEUX_AXES, EXTENSIONS, SANS_VALEUR, TROIS_AXES, avecOrdreDesAxes, documentDeTaille } from "./documents.mjs";
+import { COULEURS_COMPOSEES, DEUX_AXES, EXTENSIONS, SANS_VALEUR, TROIS_AXES, avecOrdreDesAxes, documentDeTaille } from "./documents.mjs";
 
 const lire = (nom) => readFileSync(new URL(nom, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -158,6 +159,66 @@ for (const [nom, moteur] of Object.entries({ chromium, firefox, webkit })) {
             }, etape);
             const apres = `après ${etape.attribut}=${etape.valeur}`;
             fautes.push(...ecarts(await relever(page, noms), cas).map((faute) => `${apres}, ${faute}`));
+          }
+          assert.deepEqual(fautes, []);
+        });
+      }
+    } finally {
+      await navigateur.close();
+    }
+  });
+}
+
+/** Les quatre nombres d'une couleur que le moteur sérialise en `color(srgb …)` ou en `rgb(…)`, canaux de 0 à 1. */
+function canaux(texte) {
+  const nombres = texte.match(/-?\d*\.?\d+(?:e-?\d+)?/g).map(Number);
+  const [r, g, b, a = 1] = nombres;
+  return texte.startsWith("rgb") ? [r / 255, g / 255, b / 255, a] : [r, g, b, a];
+}
+
+/** Le littéral d'une couleur de l'oracle, sur un fond transparent : alpha de la couleur citée multiplié par l'opacité. */
+function couleurAttendue(document, chemin, contexte) {
+  const feuille = indexerTokensDtcg(document).get(chemin);
+  const entree = feuille.$extensions["com.ucm.aliasOpacity"][contexte.get("theme") ?? "light"];
+  const cible = valeurResolue(document, cheminDeReference(entree.reference), contexte);
+  const opacite = entree.opacityReference === undefined
+    ? entree.opacity
+    : valeurResolue(document, cheminDeReference(entree.opacityReference), contexte);
+  return [...cible.components, cible.alpha * opacite];
+}
+
+for (const [nom, moteur] of Object.entries({ chromium, firefox, webkit })) {
+  test(`une couleur composée suit la marque de sa cible dans ${nom}`, async (contexte) => {
+    const navigateur = await moteur.launch();
+    try {
+      contexte.diagnostic(`${nom} ${navigateur.version()}`);
+      const page = await navigateur.newPage();
+      const css = feuilleDeLaCommande(COULEURS_COMPOSEES);
+      const axes = axesAvecAttributs(COULEURS_COMPOSEES);
+      for (const arbre of ARBRES_COULEURS_COMPOSEES) {
+        await contexte.test(arbre.nom, async () => {
+          await page.setContent(pageDe({ ...arbre, css: `${css}[data-sonde]{width:1px;height:1px}` }));
+          const releves = await page.evaluate(() => Array.from(document.querySelectorAll("[data-sonde]"), (element) => {
+            const chaine = [];
+            for (let noeud = element; noeud; noeud = noeud.parentElement) {
+              chaine.unshift(Object.fromEntries(Array.from(noeud.attributes, (attribut) => [attribut.name, attribut.value])));
+            }
+            const lire = (variable) => {
+              element.style.backgroundColor = `var(${variable})`;
+              return getComputedStyle(element).backgroundColor;
+            };
+            return { sonde: element.getAttribute("data-sonde"), chaine, teinte: lire("--theme-teinte"), voile: lire("--theme-voile") };
+          }));
+          const fautes = [];
+          for (const { sonde, chaine, teinte, voile } of releves) {
+            const lu = contexteDe(chaine, axes);
+            for (const [chemin, rendu] of [["theme.teinte", teinte], ["theme.voile", voile]]) {
+              const attendu = couleurAttendue(COULEURS_COMPOSEES, chemin, lu);
+              const obtenu = canaux(rendu);
+              if (!attendu.every((canal, rang) => Math.abs(canal - obtenu[rang]) < 0.01)) {
+                fautes.push(`sonde ${sonde}, ${chemin} : attendu ${attendu.join(" ")}, rendu ${rendu}`);
+              }
+            }
           }
           assert.deepEqual(fautes, []);
         });

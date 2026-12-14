@@ -15,6 +15,9 @@ import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } fr
 import { dirname, join, relative, resolve } from "node:path";
 
 import {
+  EXTENSION_ALIAS_OPACITE_TOKENS,
+  EXTENSION_AXE_TOKENS,
+  EXTENSION_AXES_TOKENS,
   EXTENSION_MODES_TOKENS,
   EXTENSION_SURCHARGES_TOKENS,
   EXTENSION_STYLE_FIGMA,
@@ -51,6 +54,7 @@ import { contratsDuDossier } from "./contrats.mjs";
 export const USAGE_TOKENS = "ucm tokens css --out <fichier> [--sans-modes]\nucm tokens references [--verifier] <fichiers…>";
 
 const possede = (objet, cle) => Object.prototype.hasOwnProperty.call(objet, cle);
+const objet = (valeur) => typeof valeur === "object" && valeur !== null && !Array.isArray(valeur);
 const fini = (valeur) => typeof valeur === "number" && Number.isFinite(valeur);
 
 /**
@@ -474,6 +478,41 @@ export function feuilleDesTokens(document, { axes = [], attributs = new Map(), r
     }
   }
 
+  // Une valeur citée par `opacityReference` est un pourcentage avant la version 3, une fraction ensuite.
+  const versionDuFormat = etatDuFormatDeTokens(document).version;
+  const echelleDeLOpacite = versionDuFormat !== undefined && versionDuFormat >= 3 ? "100%" : "1%";
+
+  /**
+   * L'écriture d'une couleur composée (alias et opacité) qui garde sa référence : `color-mix` multiplie l'alpha
+   * de la couleur citée par l'opacité, et suit le mode de la collection de la cible. `null` garde le littéral :
+   * entrée absente ou sans `reference`, cible ou opacité liée non déclarée, surcharge d'extension (écrite en
+   * couleur finale, sans entrée). Sans mode, `$value` lit l'entrée du mode par défaut de l'axe de la feuille.
+   */
+  const couleurComposee = (feuille, mode, extension) => {
+    const entrees = feuille.$extensions?.[EXTENSION_ALIAS_OPACITE_TOKENS];
+    if (extension !== undefined || feuille.$type !== "color" || !objet(entrees)) return null;
+    let cle = mode;
+    if (cle === undefined) {
+      const axe = feuille.$extensions[EXTENSION_AXE_TOKENS];
+      const cles = Object.keys(entrees);
+      cle = typeof axe === "string" ? document.$extensions?.[EXTENSION_AXES_TOKENS]?.[axe]?.default : cles.length === 1 ? cles[0] : undefined;
+    }
+    const entree = possede(entrees, cle) ? entrees[cle] : undefined;
+    if (!objet(entree) || typeof entree.reference !== "string") return null;
+    const citee = cheminDeReference(entree.reference);
+    if (citee === null || index.get(citee)?.$type !== "color") return null;
+    let pourcentage;
+    if (entree.opacityReference === undefined) {
+      if (!fini(entree.opacity)) return null;
+      pourcentage = `${Number((entree.opacity * 100).toPrecision(10))}%`;
+    } else {
+      const liee = typeof entree.opacityReference === "string" ? cheminDeReference(entree.opacityReference) : null;
+      if (liee === null || index.get(liee)?.$type !== "number") return null;
+      pourcentage = `calc(var(${tokenCssVariable(liee)}) * ${echelleDeLOpacite})`;
+    }
+    return `color-mix(in srgb, var(${tokenCssVariable(citee)}) ${pourcentage}, transparent)`;
+  };
+
   /** Le texte CSS d'une valeur, ou `null` quand elle ne se déclare pas. */
   const texteDe = (chemin, feuille, valeur, mode, extension) => {
     const ou = lieuDeLaValeur(chemin, mode, extension);
@@ -487,7 +526,7 @@ export function feuilleDesTokens(document, { axes = [], attributs = new Map(), r
     const cible = cheminDeReference(valeur);
     if (cible !== null) return `var(${tokenCssVariable(feuille.$type === "inset" ? `${cible}.inset` : cible)})`;
     const texte = litteral(feuille.$type, valeur, repliDeFamille);
-    if (typeof texte === "string") return texte;
+    if (typeof texte === "string") return couleurComposee(feuille, mode, extension) ?? texte;
     refus.push(texte === null
       ? `${ou} porte une valeur que le type « ${feuille.$type} » ne décrit pas.`
       : `${ou} porte une valeur que le type « ${feuille.$type} » ne décrit pas : ${texte.refus}`);
