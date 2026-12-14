@@ -149,3 +149,61 @@ export function documentDeTaille({ extensions, surchargesParExtension }) {
     composant,
   };
 }
+
+const srgb = (canal, alpha = 1) => ({ colorSpace: "srgb", components: canal, alpha });
+
+/**
+ * Deux couleurs composées vers une feuille de l'axe `marque`, dans l'axe `theme`, telles que l'Exporter les écrit :
+ * `$value` et chaque mode portent l'alpha final, `com.ucm.aliasOpacity` garde la référence. `teinte` a une opacité
+ * de 10 % ; `voile` cite une variable d'opacité qui change avec le thème. `m2` est une couleur déjà semi-transparente.
+ */
+export const COULEURS_COMPOSEES = {
+  $extensions: {
+    ...MARQUE,
+    "com.ucm.formatVersion": 4,
+    "com.ucm.axes": {
+      marque: { modes: ["m1", "m2"], default: "m1" },
+      theme: { modes: ["light", "dark"], default: "light" },
+    },
+  },
+  marque: {
+    primaire: {
+      $type: "color",
+      $value: srgb([1, 0, 0]),
+      $extensions: { "com.ucm.axis": "marque", "com.ucm.modes": { m1: srgb([1, 0, 0]), m2: srgb([0, 0, 1], 0.5) } },
+    },
+  },
+  opacites: {
+    voile: {
+      $type: "number",
+      $value: 0.2,
+      $extensions: { "com.ucm.axis": "theme", "com.ucm.modes": { light: 0.2, dark: 0.6 } },
+    },
+  },
+  theme: {
+    teinte: {
+      $type: "color",
+      $value: srgb([1, 0, 0], 0.1),
+      $extensions: {
+        "com.ucm.axis": "theme",
+        "com.ucm.modes": { light: srgb([1, 0, 0], 0.1), dark: srgb([1, 0, 0], 0.1) },
+        "com.ucm.aliasOpacity": {
+          light: { reference: "{marque.primaire}", opacity: 0.1 },
+          dark: { reference: "{marque.primaire}", opacity: 0.1 },
+        },
+      },
+    },
+    voile: {
+      $type: "color",
+      $value: srgb([1, 0, 0], 0.2),
+      $extensions: {
+        "com.ucm.axis": "theme",
+        "com.ucm.modes": { light: srgb([1, 0, 0], 0.2), dark: srgb([1, 0, 0], 0.6) },
+        "com.ucm.aliasOpacity": {
+          light: { reference: "{marque.primaire}", opacity: 0.2, opacityReference: "{opacites.voile}" },
+          dark: { reference: "{marque.primaire}", opacity: 0.6, opacityReference: "{opacites.voile}" },
+        },
+      },
+    },
+  },
+};

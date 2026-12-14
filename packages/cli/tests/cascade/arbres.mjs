@@ -136,3 +136,14 @@ export const ARBRES_EXTENSIONS = [
     ))).join(""),
   },
 ];
+
+/** Les deux imbrications d'un thème et d'une marque, et leur réunion sur un élément : une couleur composée suit la marque dans chacune. */
+export const ARBRES_COULEURS_COMPOSEES = [
+  { nom: "aucun attribut", corps: sonde("seule") },
+  ...["m1", "m2"].flatMap((marque) => ["light", "dark"].map((theme) => ({
+    nom: `${marque} et ${theme}`,
+    corps: `<div data-sonde="meme" data-marque="${marque}" data-theme="${theme}"></div>`
+      + `<div data-marque="${marque}"><div data-theme="${theme}">${sonde("marque-puis-theme")}</div></div>`
+      + `<div data-theme="${theme}"><div data-marque="${marque}">${sonde("theme-puis-marque")}</div></div>`,
+  }))),
+];
