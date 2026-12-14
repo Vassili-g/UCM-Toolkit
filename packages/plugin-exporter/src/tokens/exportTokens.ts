@@ -1284,15 +1284,47 @@ function constatsDeTypesParMode(
   }
 }
 
+function conseilPourLeSigneMoins(
+  porteurs: readonly string[],
+  chemins: readonly string[],
+  variableByPath: ReadonlyMap<string, Variable>,
+  collectionById: ReadonlyMap<string, VariableCollection>,
+): { cause: string; action?: string } | undefined {
+  if (porteurs.length !== 2) return undefined;
+  for (const chemin of porteurs) {
+    const variable = variableByPath.get(chemin);
+    const autre = variableByPath.get(porteurs.find(porteur => porteur !== chemin)!);
+    if (!variable || !autre || variable.variableCollectionId !== autre.variableCollectionId) continue;
+    const signe = /(^|\/)-(\d+)$/.exec(variable.name);
+    if (!signe) continue;
+    const debut = signe.index + signe[1].length;
+    if (variable.name.slice(0, debut) + variable.name.slice(debut + 1) !== autre.name) continue;
+    const cause = ` Le signe « - » de « ${variable.name} » disparaît dans le code.`;
+    const collection = collectionById.get(variable.variableCollectionId);
+    if (!collection) return { cause };
+    const exemple = `${variable.name.slice(0, debut)}minus-${signe[2]}`;
+    const candidat = joinTokenPath(collection.name, exemple);
+    const restants = chemins.filter(porteur => porteur !== chemin);
+    const refus = refusDesNomsCss([...restants, candidat]);
+    const conflit = restants.some(porteur => porteur.startsWith(`${candidat}.`) || candidat.startsWith(`${porteur}.`));
+    return {
+      cause,
+      action: conflit || refus.some(refus => refus.chemins.includes(candidat))
+        ? undefined
+        : `Renommez « ${variable.name} » en « ${exemple} », puis réexportez.`,
+    };
+  }
+  return undefined;
+}
+
 /**
- * Nomme les tokens que `ucm tokens css` refuse de déclarer, sur les refus que
- * `refusDesNomsCss` rend à la CLI : un token sans nom CSS, un token dont la
- * propriété commence par `PREFIXE_DES_INTERMEDIAIRES`, et deux tokens qui
- * donnent la même propriété. Les tokens restent dans le fichier.
+ * Nomme les variables dont `ucm tokens css` refuse les tokens, sur les refus
+ * de `refusDesNomsCss` du kit. Les tokens restent dans le fichier.
  */
 function constatsDeNomsCss(
   chemins: readonly string[],
   variableByPath: ReadonlyMap<string, Variable>,
+  collectionById: ReadonlyMap<string, VariableCollection>,
   warnings: string[],
 ): void {
   const impact = 'Le développeur ne pourra pas générer la feuille CSS des tokens.';
@@ -1300,13 +1332,14 @@ function constatsDeNomsCss(
 
   for (const { genre, chemins: porteurs } of refusDesNomsCss(chemins)) {
     if (genre === 'meme-nom') {
+      const conseil = conseilPourLeSigneMoins(porteurs, chemins, variableByPath, collectionById);
       pousserSansNode(warnings, `Variables ${porteurs.map((chemin) => `« ${nomDe(chemin)} »`).join(' et ')}`, {
         famille: 'fichier',
-        manque: `leurs tokens ${porteurs.map((chemin) => `« ${chemin} »`).join(' et ')} portent le même nom dans la feuille CSS.`,
+        manque: `ces variables reçoivent le même nom dans le code du développeur, « ${tokenCssVariable(porteurs[0])} ».${conseil?.cause ?? ''}`,
         impact,
-        action: porteurs.length === 2
-          ? 'Renommez l’une des deux, puis réexportez.'
-          : 'Renommez-les pour que leurs noms diffèrent, puis réexportez.',
+        action: conseil?.action ?? (porteurs.length === 2
+          ? 'Renommez l’une des deux variables avec un nom distinct dans le code, puis réexportez.'
+          : 'Renommez les variables avec des noms distincts dans le code, puis réexportez.'),
       });
       continue;
     }
@@ -1314,10 +1347,12 @@ function constatsDeNomsCss(
       pousserSansNode(warnings, `Variable « ${nomDe(chemin)} »`, {
         famille: 'fichier',
         manque: genre === 'vide'
-          ? `son token « ${chemin} » ne donne aucun nom dans la feuille CSS.`
-          : `son token « ${chemin} » commence par un nom que la feuille CSS réserve aux collections étendues.`,
+          ? 'cette variable n’a aucun nom utilisable dans le code du développeur.'
+          : `son nom dans le code, « ${tokenCssVariable(chemin)} », commence par un nom réservé aux collections étendues.`,
         impact,
-        action: 'Renommez la variable ou sa collection, puis réexportez.',
+        action: genre === 'vide'
+          ? 'Ajoutez un mot au nom de la variable ou de sa collection, puis réexportez.'
+          : 'Renommez la variable ou sa collection pour changer le début de ce nom, puis réexportez.',
       });
     }
   }
@@ -2835,7 +2870,7 @@ export function construireSansLesPertes(lecture: LectureDesVariables, choix?: Et
     }
   }
   constatsDeTypesParMode(feuillesAModes, typeParChemin, variableByPath, axes, warnings);
-  constatsDeNomsCss([...typeParChemin.keys()], variableByPath, warnings);
+  constatsDeNomsCss([...typeParChemin.keys()], variableByPath, collectionById, warnings);
   constaterLesValeursAbsentes(tree, variableByPath, collectionById, warnings);
   const documentDesVariables = { $extensions: { [EXTENSION_VERSION_TOKENS]: TOKENS_FORMAT_VERSION,
     [EXTENSION_AXES_TOKENS]: declarationDesAxes(collections, axes, feuillesAModes) }, ...tree };
