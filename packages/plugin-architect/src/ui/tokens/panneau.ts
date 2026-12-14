@@ -39,7 +39,7 @@ export type CategorieDeStructure = Exclude<IdDeCategorie, 'noms'>;
  * Ce que le domaine structure rend à la lecture : les constats et corrections reçus, et les noms qui les écrivent. `partielle` est vrai
  * quand la lecture n'a pas abouti : une catégorie sans carte n'a pas été lue, elle ne se dit pas tenue.
  */
-export type StructureLue = Pick<DonneesDesCategories, 'constats' | 'corrections' | 'noms'> & { readonly partielle?: boolean };
+export type StructureLue = Pick<DonneesDesCategories, 'constats' | 'corrections' | 'noms' | 'stylesSeuls'> & { readonly partielle?: boolean };
 
 /** Les trois conteneurs que Nomenclature remplit : le panneau les attache dans la section Noms. */
 export interface HotesDeNomenclature {
@@ -251,6 +251,7 @@ export function monterLePanneauDesTokens({ racine, nomenclature, auChangement }:
     const attente = attenteEffective();
     categories = lireLesCategories({
       nomenclature: donnees.bilan,
+      stylesSeuls: structure?.stylesSeuls,
       constats: structure?.constats ?? [],
       corrections: structure?.corrections ?? [],
       noms: structure?.noms ?? SANS_NOMS,
@@ -465,7 +466,7 @@ export function monterLePanneauDesTokens({ racine, nomenclature, auChangement }:
     },
     poserLaStructure(suivante) {
       if (suivante === null && structure === null) return;
-      if (suivante && structure && suivante.constats === structure.constats && suivante.corrections === structure.corrections && suivante.noms === structure.noms && suivante.partielle === structure.partielle) return;
+      if (suivante && structure && suivante.constats === structure.constats && suivante.corrections === structure.corrections && suivante.noms === structure.noms && suivante.partielle === structure.partielle && suivante.stylesSeuls === structure.stylesSeuls) return;
       structure = suivante;
       recalculer();
       rendre();

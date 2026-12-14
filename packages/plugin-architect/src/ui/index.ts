@@ -13,6 +13,7 @@ import { createResizeGrip } from 'ucm-plugin-socle/src/ui/ResizeGrip';
 
 import type { Disposition } from '../fenetre';
 import type { PluginMessage } from '../messages';
+import type { Constat } from '../messages/commun';
 import type { MessageDePreparation } from '../messages/preparation';
 import { estMessageDeNomenclature } from '../messages/nomenclature';
 import { creerApplication, type Branchements, type Zone } from './application';
@@ -37,7 +38,7 @@ import { creerTable } from './table';
 import { TEXTES } from './textes';
 import { creerVueComposant } from './vues/composant';
 import { creerAlerteHorsUcm, estHorsUcm } from './vues/horsUcm';
-import { creerLesStylesHorsUcm } from './vues/stylesHorsUcm';
+import { ongletsTokensAccessibles } from './tokens/stylesLibres';
 import { estUneCapture, recevoirLaCapture } from './capture';
 
 const etat = etatInitial();
@@ -90,8 +91,8 @@ const lateral = document.createElement('aside');
 lateral.className = 'panneau-lateral';
 const hoteDeNomenclature = document.createElement('div');
 const alerteHorsUcm = creerAlerteHorsUcm(app);
-const stylesHorsUcm = creerLesStylesHorsUcm();
-lateral.append(alerteHorsUcm, stylesHorsUcm.element, hoteDeNomenclature);
+let constatsDesStyles: readonly Constat[] = [];
+lateral.append(alerteHorsUcm, hoteDeNomenclature);
 const nomenclature = monterNomenclature(hoteDeNomenclature, versSandbox, {
   appartient: (identifiant, collection) => identifiant === collection || etat.index?.variables.get(identifiant)?.collection === collection,
   enleverLeFiltre: () => app.enleverLeFiltre(),
@@ -120,13 +121,12 @@ nomenclature.coquille.surChangement(() => {
   app.rendre(['table']);
 });
 
-/** Hors UCM l'alerte remplace les onglets, sauf dans la Configuration, qui porte la déclaration. */
+/** Hors UCM l'alerte précède les onglets accessibles quand un constat de style existe. La Configuration porte la déclaration. */
 function poserLAlerteHorsUcm(): void {
   const hors = estHorsUcm(etat.architecture);
   const enConfiguration = nomenclature.coquille.etat().ecran === 'configuration';
   alerteHorsUcm.hidden = !hors || enConfiguration;
-  hoteDeNomenclature.hidden = hors && !enConfiguration;
-  stylesHorsUcm.element.hidden = !hors || enConfiguration || stylesHorsUcm.vide();
+  hoteDeNomenclature.hidden = !enConfiguration && !ongletsTokensAccessibles(etat.architecture, constatsDesStyles);
 }
 nomenclature.coquille.surChangement(poserLAlerteHorsUcm);
 app.renommages = {
@@ -179,7 +179,8 @@ nomenclature.coquille.abonner((message) => {
 const structure = monterStructure(nomenclature.coquille, {
   surLotDeVariables: nomenclature.noterLeLotDeVariables,
   envoyer: versSandbox, noms, ouvrirLaFiche: (cle) => app.suivre(cle), preparerLeRapport: (auRetour) => app.preparerLeRapportDeTokens((mesures) => auRetour(mesures === null ? null : joindreLesReperes(mesures, actualisation.reperes()))),
-  surLesStyles: (constats) => { stylesHorsUcm.poser(constats); poserLAlerteHorsUcm(); },
+  stylesSeuls: () => estHorsUcm(etat.architecture),
+  surLesStyles: (constats) => { constatsDesStyles = constats; poserLAlerteHorsUcm(); },
   apresLaStructure: () => { actualisation.noter('structure-rendue'); actualisation.recevoir('structure'); },
 });
 

@@ -1,4 +1,4 @@
-/** Les cartes du mode Tokens, classées sans DOM dans les dix catégories du sommaire. */
+/** Les cartes du mode Tokens, classées sans DOM dans les douze catégories du sommaire. */
 import type { Bilan, GroupeVue, QuestionVue } from '../../messages/nomenclature';
 import type { Constat, Correction } from '../../messages/commun';
 import {
@@ -48,7 +48,7 @@ const STRUCTURE: Readonly<Record<GroupeDeConstat, { readonly libelle: string; re
   scopes: { libelle: TEXTES.groupeScopes, signe: 'scope' },
 };
 
-/** Les deux catégories des styles locaux (C95), qui reprennent le signe d'un style de texte et celui d'une ombre : le mode Tokens et le panneau d'un fichier hors UCM les montrent de la même façon. */
+/** Les deux catégories des styles locaux (C95), communes aux structures UCM et libre. */
 export const CATEGORIES_DE_STYLES: readonly (DefinitionDeCategorie & { readonly id: CategorieDeStyle })[] = [
   { id: 'textes', libelle: TEXTES_STYLES.categorieTextes, signe: 'text-style', famille: 'rubrique-tokens' },
   { id: 'ombres', libelle: TEXTES_STYLES.categorieOmbres, signe: 'usage-effet', famille: 'rubrique-tokens' },
@@ -67,13 +67,14 @@ export interface DonneesDesCategories {
   readonly corrections: readonly Correction[];
   readonly noms: Noms;
   readonly partielle: boolean;
+  readonly stylesSeuls?: boolean;
 }
 
 /**
  * Reprend les cartes et regroupements des lecteurs existants, sans changer les objets reçus.
  * Les questions précèdent les autres cartes de leur catégorie. Une lecture partielle ne déclare aucune catégorie tenue.
  */
-export function lireLesCategories({ nomenclature, constats, corrections, noms, partielle }: DonneesDesCategories): readonly CategorieDeTokens[] {
+export function lireLesCategories({ nomenclature, constats, corrections, noms, partielle, stylesSeuls = false }: DonneesDesCategories): readonly CategorieDeTokens[] {
   const parCategorie = new Map<IdDeCategorie, CarteDeCategorie[]>(CATEGORIES.map(({ id }) => [id, []]));
   const ajouter = (id: IdDeCategorie, carte: CarteDeCategorie): void => { parCategorie.get(id)!.push(carte); };
   for (const question of nomenclature?.questions ?? []) ajouter('noms', { sorte: 'question-de-nom', question, estUneQuestion: true });
@@ -90,7 +91,7 @@ export function lireLesCategories({ nomenclature, constats, corrections, noms, p
   for (const correction of lues.modes) ajouter(correction.groupe ?? 'modes', { sorte: 'correction', correction, estUneQuestion: false });
   for (const correction of lues.scopes) ajouter('scopes', { sorte: 'correction', correction, estUneQuestion: false });
 
-  return CATEGORIES.map((definition) => {
+  return (stylesSeuls ? CATEGORIES_DE_STYLES : CATEGORIES).map((definition) => {
     const cartes = parCategorie.get(definition.id)!;
     const ordonnees = [...cartes.filter(({ estUneQuestion }) => estUneQuestion), ...cartes.filter(({ estUneQuestion }) => !estUneQuestion)];
     return { ...definition, cartes: ordonnees, nombre: cartes.length, tenue: !partielle && cartes.length === 0 };

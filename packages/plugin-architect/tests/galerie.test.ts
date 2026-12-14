@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import type { PluginMessage } from '../src/messages';
 
 import {
   ecartsDesMessages,
@@ -26,6 +27,33 @@ const DOMAINES_DE_MESSAGES: readonly (readonly [string, string])[] = [['commun.t
 const { ETATS: TOUS } = require('../galerie/etats.cjs') as { ETATS: EtatDeGalerie[] };
 /** Les états d'Architect ; ceux de Nomenclature sont jugés par `nomenclatureSocle.test.ts`. */
 const ETATS = TOUS.filter((etat) => (etat as { domaine?: string }).domaine !== 'nomenclature');
+
+const IDS_DES_STYLES = ['t-style-texte-libre', 't-style-texte-ucm', 't-style-ombre-ucm', 't-styles-dossiers', 't-styles-hors-ucm', 't-style-sans-candidat'];
+
+test('les six écrans des styles ont un scénario dans la galerie', () => {
+  assert.deepEqual(ETATS.filter(({ id }) => IDS_DES_STYLES.includes(id)).map(({ id }) => id), IDS_DES_STYLES);
+});
+
+test('la galerie joue trois champs de texte avec quatre candidats de taille puis un champ sans candidat', () => {
+  const etat = TOUS.find(({ id }) => id === 't-style-texte-ucm');
+  assert.ok(etat);
+  const etapes = etat.atteinte as readonly { message?: PluginMessage }[];
+  const reponse = etapes.find(({ message }) => message?.type === 'structure')?.message;
+  assert.ok(reponse?.type === 'structure');
+  const champs = reponse.constats[0].champsDeStyle;
+  assert.ok(champs);
+  assert.deepEqual(champs.map(({ cle, candidats }) => [cle, candidats.length]), [['taille', 4], ['interligne', 2], ['espacement', 0]]);
+});
+
+test('les styles libres gardent la déclaration libre et les dossiers de leurs deux sortes', () => {
+  const etat = TOUS.find(({ id }) => id === 't-styles-dossiers');
+  assert.ok(etat);
+  const messages = etat.atteinte?.flatMap((etape) => 'message' in etape ? [etape.message] : []) as { type: string; architecture?: string; constats?: { faits: { style: string; sorte: string } }[] }[];
+  assert.ok(messages.some((message) => message.type === 'declaration' && message.architecture === 'libre'));
+  assert.deepEqual(messages.find((message) => message.type === 'structure')?.constats?.map(({ faits }) => [faits.style, faits.sorte]), [
+    ['Bureau/Corps/Normal', 'texte'], ['Tablette/Titre/Grand', 'texte'], ['Mobile/Ombre/Douce', 'ombre'],
+  ]);
+});
 
 test('chaque état porte son identité et sa situation', () => {
   assert.deepEqual(fautesDIdentite(ETATS), []);

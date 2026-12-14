@@ -17,6 +17,7 @@ import { lireLesCategories } from '../src/ui/tokens/categories';
 import { monterLePanneauDesTokens, SEUIL_DE_REPLI, type PanneauDesTokens, type StructureLue } from '../src/ui/tokens/panneau';
 import type { Bilan } from '../src/messages/nomenclature';
 import { TEXTES_TOKENS } from '../src/ui/textes/tokens';
+import { ongletsTokensAccessibles } from '../src/ui/tokens/stylesLibres';
 
 interface EtatDeGalerie {
   readonly id: string;
@@ -52,6 +53,26 @@ interface Banc {
   readonly nomenclature: { readonly questions: HTMLElement; readonly renommages: HTMLElement; readonly remises: HTMLElement };
   changements: number;
 }
+
+test('en structure libre avec un style en dur les onglets restent accessibles et Constats ne montre que les styles', () => {
+  const { panneau, racine, donnees } = monter('t-style-texte-libre');
+  assert.equal(ongletsTokensAccessibles('libre', donnees.structure.constats), true);
+  assert.equal(ongletsTokensAccessibles('absente', donnees.structure.constats), true);
+  panneau.poserLaStructure({ ...donnees.structure, stylesSeuls: true });
+  assert.deepEqual(racine.querySelectorAll('.section-element').map((section) => section.dataset.element), ['textes', 'ombres']);
+  assert.equal(panneau.total(), 1);
+});
+
+test('en structure libre sans style en dur les onglets restent masqués', () => {
+  assert.equal(ongletsTokensAccessibles('libre', []), false);
+  assert.equal(ongletsTokensAccessibles('absente', []), false);
+});
+
+test('en structure UCM les onglets et les douze catégories restent accessibles', () => {
+  const { racine } = monter('t-style-texte-ucm');
+  assert.equal(ongletsTokensAccessibles('ucm', []), true);
+  assert.equal(racine.querySelectorAll('.section-element').length, 12);
+});
 
 function monter(id: string): Banc & { donnees: ReturnType<typeof lireUnEtat> } {
   const donnees = lireUnEtat(id);
