@@ -1,4 +1,10 @@
-﻿# Référentiel
+# Référentiel
+
+## Champs des styles
+
+- **Une valeur neutre (D6) n'est jamais en dur.** `CHAMPS_DES_STYLES` porte les champs liables des textes et des ombres, leurs noms Figma et leurs liaisons, dont `fontStyle` ou `fontWeight` pour la graisse. `champsEnDurDuStyle` applique D6 aux valeurs numériques avant leur conversion en CSS. Un interligne Auto et une valeur absente ou illisible ne comptent pas comme en dur. Autorité : `src/referentiel/architecture.ts` ; D6 de `/docs/notes/Recherches/Linter Dev/RECHERCHE-CADRAGE-P6.md`, `VALEURS_NEUTRES` de `src/lecteurs/controle-du-code-listes.mjs`. Tests : `tests/stylesEnDur.test.ts`, `plugin-exporter/tests/stylesComposes.test.ts`.
+
+## Définitions du référentiel
 
 - **Deux formes d'un même mot observées à une place partagée donnent une question quand ni le pluriel ni la terminaison ne les relient.** Indice `synonymes` ; aucune forme seule sans terme UCM unique ; les réponses distinctes, voulues ou reportées écartent la question. Deux termes UCM synonymes dans le fichier (deux membres d'un groupe de `SYNONYMES_COURANTS`, identifiants ou formes tolérées d'un registre : `error` et `danger`, `separator` et `divider`) donnent la question même sans place partagée, rien n'est coché, le terme le plus employé est proposé. Un seul des deux ne donne rien. Un groupe de `SYNONYMES_COURANTS` réunit au plus un identifiant de registre, sinon la question proposerait de renommer un terme UCM et le contrôle des conflits refuserait la réponse. `border` n'a aucun synonyme. `stroke` est la famille de layout de l'épaisseur, et `outline` nomme aussi un anneau de focus, un style de bouton et `outline-weight`. Autorité : `src/referentiel/questions.ts` `detecterParEtapes`, `src/referentiel/vocabulaire.ts` `SYNONYMES_COURANTS`. Tests : `tests/questionsReferentiel.test.ts` (`gray`/`grey`, `stroke/outline-weight`).
 

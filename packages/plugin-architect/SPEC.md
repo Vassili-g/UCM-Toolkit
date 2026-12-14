@@ -151,7 +151,7 @@ Toutes les cases de l'onglet arrivent décochées, sauf le remplacement unique d
 
 `lire-structure` lit les styles locaux de texte et d'effet une fois (`getLocalTextStylesAsync` et `getLocalEffectStylesAsync`, jamais les styles de peinture) et rend un constat C95 par style dont un champ est écrit en dur. Le constat existe en structure UCM et en structure libre. Hors UCM, le catalogue des variables du fichier ne se lit que si un champ est en dur.
 
-Les champs jugés sont ceux que l'Exporter refuse de publier en dur : famille de police, style de police, taille, interligne (sauf « Auto »), espacement des lettres, espacement et retrait des paragraphes quand ils ne sont pas nuls, puis, pour chaque ombre, la couleur, les deux décalages, le flou et l'étalement. Un flou de calque ou d'arrière-plan n'est pas jugé.
+Les [champs des styles du kit](../kit/invariants/referentiel.md#champs-des-styles) définissent la règle commune à C95 et à l'Exporter, avec la neutralité de D6 avant conversion en CSS (`CHAMPS_DES_STYLES`, `champsEnDurDuStyle`). Un flou de calque ou d'arrière-plan n'est pas jugé.
 
 Chaque champ montre toutes les variables de même valeur : une longueur à 1e-6 px près, une couleur à 8 bits par canal, une chaîne identique, une graisse par son nom ou son poids. Un interligne ou un espacement des lettres en pourcentage garde son pourcentage et se cherche sur sa mesure en pixels (taille × pourcentage). La carte donne la collection de la variable, et les modes où sa valeur égale celle du champ ; le mode ne se déduit jamais du dossier du style. La carte montre trois variables, puis un repli pour les suivantes, ou « Aucune variable de même valeur. ».
 

@@ -6,10 +6,7 @@
  * style dont chaque champ est lié ne rend rien. Une variable de même valeur n'est pas une proposition : le constat ne porte ni
  * correction ni question, et la liaison se fait dans Figma (décision 1.4, une valeur identique ne prouve pas qu'une variable convient).
  *
- * Les champs jugés sont ceux que l'Exporter refuse de publier en dur en structure UCM (`stylesComposes.ts` de l'exporteur) : la
- * famille de police, la graisse, la taille, l'interligne et l'espacement des lettres d'un texte, l'espacement et le retrait des paragraphes
- * quand ils ne sont pas nuls, et la couleur, les deux décalages, le flou et l'étalement de chaque ombre. Un interligne « Auto » n'a
- * aucune valeur à lier. Un flou de calque ou d'arrière-plan n'est pas une ombre.
+ * Le référentiel (`architecture.ts`) définit les champs en dur, comme pour l'Exporter. Un flou de calque ou d'arrière-plan n'est pas une ombre.
  *
  * Un interligne ou un espacement des lettres en pourcentage garde son pourcentage ; `mesure` donne sa mesure en pixels
  * (taille × pourcentage), sur laquelle les variables se cherchent.
@@ -19,6 +16,7 @@
  */
 import { poidsDeGraisse } from '../format/typography.js';
 import { hexaDeFigma } from '../emplois/couleur.js';
+import { champsEnDurDuStyle } from '../referentiel/architecture.js';
 import { cheminDeLaVariable, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import { candidatDeLongueur, EGALITE_EN_PIXELS, modeDeLaCible } from './candidatsDeLongueur.js';
 import type { Constat } from './constat.js';
@@ -126,30 +124,41 @@ function champDeLongueur(cle: CleDeChampDeStyle, unite: 'PIXELS' | 'PERCENT', va
 }
 
 function champsEnDurDuTexte(style: StyleDeTexteLu): ChampACherche[] {
-  const liee = (...champs: string[]): boolean => champs.some((champ) => style.liees.includes(champ));
+  const mesure = (valeur: StyleDeTexteLu['interligne'] | StyleDeTexteLu['espacement']) =>
+    valeur && { unit: valeur.unite, value: valeur.valeur };
+  const valeurs = {
+    fontFamily: style.famille, fontStyle: style.graisse, fontSize: style.taille,
+    lineHeight: mesure(style.interligne), letterSpacing: mesure(style.espacement),
+    paragraphSpacing: style.espacementDesParagraphes, paragraphIndent: style.retraitDesParagraphes,
+  };
   const champs: ChampACherche[] = [];
-  if (style.famille !== undefined && !liee('fontFamily')) {
-    champs.push({ cle: 'famille', valeur: { texte: style.famille }, recherche: { sorte: 'texte', texte: style.famille } });
-  }
-  if (style.graisse !== undefined && !liee('fontWeight', 'fontStyle')) {
-    champs.push({ cle: 'graisse', valeur: { texte: style.graisse }, recherche: { sorte: 'graisse', nom: style.graisse } });
-  }
-  if (estNombre(style.taille) && !liee('fontSize')) champs.push({ cle: 'taille', valeur: px(style.taille), recherche: { sorte: 'longueur', pixels: style.taille } });
-  const interligne = style.interligne;
-  if (interligne !== undefined && interligne.unite !== 'AUTO' && estNombre(interligne.valeur) && !liee('lineHeight')) {
-    const champ = champDeLongueur('interligne', interligne.unite, interligne.valeur, style.taille);
-    if (champ) champs.push(champ);
-  }
-  const espacement = style.espacement;
-  if (espacement !== undefined && estNombre(espacement.valeur) && !liee('letterSpacing')) {
-    const champ = champDeLongueur('espacement', espacement.unite, espacement.valeur, style.taille);
-    if (champ) champs.push(champ);
-  }
-  for (const [cle, valeur, champ] of [
-    ['espacement-des-paragraphes', style.espacementDesParagraphes, 'paragraphSpacing'],
-    ['retrait-des-paragraphes', style.retraitDesParagraphes, 'paragraphIndent'],
-  ] as const) {
-    if (estNombre(valeur) && valeur !== 0 && !liee(champ)) champs.push({ cle, valeur: px(valeur), recherche: { sorte: 'longueur', pixels: valeur } });
+  const ordre = Object.keys(valeurs);
+  const enDur = champsEnDurDuStyle('texte', valeurs, style.liees).sort((a, b) => ordre.indexOf(a.champ) - ordre.indexOf(b.champ));
+  for (const { champ } of enDur) {
+    switch (champ) {
+      case 'fontFamily':
+        champs.push({ cle: 'famille', valeur: { texte: style.famille! }, recherche: { sorte: 'texte', texte: style.famille! } });
+        break;
+      case 'fontStyle':
+        champs.push({ cle: 'graisse', valeur: { texte: style.graisse! }, recherche: { sorte: 'graisse', nom: style.graisse! } });
+        break;
+      case 'fontSize':
+        champs.push({ cle: 'taille', valeur: px(style.taille!), recherche: { sorte: 'longueur', pixels: style.taille! } });
+        break;
+      case 'lineHeight':
+      case 'letterSpacing': {
+        const valeur = valeurs[champ]!;
+        const longueur = champDeLongueur(champ === 'lineHeight' ? 'interligne' : 'espacement', valeur.unit as 'PIXELS' | 'PERCENT', valeur.value!, style.taille);
+        if (longueur) champs.push(longueur);
+        break;
+      }
+      case 'paragraphSpacing':
+      case 'paragraphIndent': {
+        const valeur = valeurs[champ]!;
+        champs.push({ cle: champ === 'paragraphSpacing' ? 'espacement-des-paragraphes' : 'retrait-des-paragraphes', valeur: px(valeur), recherche: { sorte: 'longueur', pixels: valeur } });
+        break;
+      }
+    }
   }
   return champs;
 }
@@ -161,13 +170,15 @@ function champsEnDurDeLOmbre(style: StyleDOmbreLu): ChampACherche[] {
   const champs: ChampACherche[] = [];
   ombres.forEach((effet, rang) => {
     const numero = ombres.length > 1 ? { effet: rang + 1 } : {};
-    if (effet.couleur !== undefined && !effet.liees.includes('color')) {
-      champs.push({ cle: 'couleur', ...numero, valeur: { couleur: hexaDeFigma(effet.couleur, { alpha: true }) }, recherche: { sorte: 'couleur', couleur: effet.couleur } });
-    }
-    for (const [cle, valeur, champ] of [
-      ['decalage-x', effet.x, 'offsetX'], ['decalage-y', effet.y, 'offsetY'], ['flou', effet.flou, 'radius'], ['etalement', effet.etalement ?? 0, 'spread'],
-    ] as const) {
-      if (estNombre(valeur) && !effet.liees.includes(champ)) champs.push({ cle, ...numero, valeur: px(valeur), recherche: { sorte: 'longueur', pixels: valeur } });
+    const valeurs = { color: effet.couleur, offsetX: effet.x, offsetY: effet.y, radius: effet.flou, spread: effet.etalement ?? 0 };
+    for (const { champ } of champsEnDurDuStyle('ombre', valeurs, effet.liees)) {
+      if (champ === 'color') {
+        champs.push({ cle: 'couleur', ...numero, valeur: { couleur: hexaDeFigma(effet.couleur!, { alpha: true }) }, recherche: { sorte: 'couleur', couleur: effet.couleur! } });
+      } else {
+        const cle = ({ offsetX: 'decalage-x', offsetY: 'decalage-y', radius: 'flou', spread: 'etalement' } as const)[champ];
+        const valeur = valeurs[champ]!;
+        champs.push({ cle, ...numero, valeur: px(valeur), recherche: { sorte: 'longueur', pixels: valeur } });
+      }
     }
   });
   return champs;

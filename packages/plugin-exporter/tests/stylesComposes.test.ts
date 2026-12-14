@@ -9,6 +9,8 @@ import { releverLesCollections } from '../src/tokens/collections';
 import { alias, collection, collectionDistante, extension, variable, variableDistante, rgba } from './fichierDeVariables';
 import { referencesAbsentes, indexerTokensDtcg, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
 import { lectureDuFichier } from './aides/lectureDuFichier';
+import { CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
+import { styleADesChampsEnDur, type StyleLocalLu } from '@ucm-kit/core/controles';
 
 const px = (value: number) => ({ value, unit: 'px' });
 const texte = (champs: Partial<TextStyle> = {}) => ({
@@ -32,6 +34,127 @@ function sortie(l: LectureDesVariables, choix?: Parameters<typeof construireLesT
   return { ...exporte, document: JSON.parse(exporte.content), points: [...exporte.parties.values()] };
 }
 const feuille = (l: LectureDesVariables) => sortie(l).document.styles.typography['écrans'].corps;
+
+const valeursDesChamps = {
+  fontFamily: 'Orbe', fontStyle: 'Regular', fontWeight: 400, fontSize: 20,
+  lineHeight: 150, letterSpacing: 10, paragraphSpacing: 8, paragraphIndent: 4,
+  color: rgba(0, 0, 0, 0.3), offsetX: 1, offsetY: 4, radius: 8, spread: 2,
+};
+function comparerLesLecteurs(sorte: 'texte' | 'ombre', sansLiaison?: readonly string[], options: {
+  paragraphesNuls?: boolean; liaisonDeGraisse?: string; texte?: Partial<TextStyle>; ombre?: Partial<DropShadowEffect>; structure?: 'ucm' | 'libre';
+} = {}) {
+  const { paragraphesNuls = false, liaisonDeGraisse = 'fontStyle', texte: champsDeTexte = {}, ombre: champsDOmbre = {}, structure = 'libre' } = options;
+  const c = collection('mesures', 'Mesures', ['Clair']);
+  const champs = CHAMPS_DES_STYLES[sorte].flatMap(champ => [...champ.liaisons]);
+  const liaisons = Object.fromEntries(champs.filter(champ =>
+    !sansLiaison?.includes(champ) && (!['fontStyle', 'fontWeight'].includes(champ) || champ === liaisonDeGraisse),
+  ).map(champ => [champ, alias(champ)]));
+  const variables = champs.map(champ => {
+    const valeur = valeursDesChamps[champ as keyof typeof valeursDesChamps];
+    return variable(c, champ, champ, typeof valeur === 'string' ? 'STRING' : typeof valeur === 'number' ? 'FLOAT' : 'COLOR', [valeur]);
+  });
+  const source = texte({ boundVariables: liaisons, letterSpacing: { unit: 'PERCENT', value: 10 }, paragraphSpacing: paragraphesNuls ? 0 : 8, paragraphIndent: paragraphesNuls ? 0 : 4, ...champsDeTexte });
+  const effet = ombre({ boundVariables: liaisons, ...champsDOmbre });
+  const l = lectureDuFichier({ collections: [c], variables, textStyles: sorte === 'texte' ? [source] : [] });
+  l.structure = structure;
+  if (sorte === 'ombre') l.stylesDEffet = [{ id: 'ombre', key: 'ombre', name: 'Reliefs/Carte', description: '', boundVariables: {}, effects: [effet] }];
+  const lu: StyleLocalLu = sorte === 'texte' ? {
+    sorte, id: source.id, nom: source.name, famille: source.fontName.family, graisse: source.fontName.style,
+    taille: source.fontSize,
+    interligne: source.lineHeight && { unite: source.lineHeight.unit, valeur: 'value' in source.lineHeight ? source.lineHeight.value : undefined },
+    espacement: source.letterSpacing && { unite: source.letterSpacing.unit, valeur: source.letterSpacing.value },
+    espacementDesParagraphes: source.paragraphSpacing, retraitDesParagraphes: source.paragraphIndent, liees: Object.keys(liaisons),
+  } : {
+    sorte, id: 'ombre', nom: 'Reliefs/Carte', effets: [{ type: effet.type, couleur: effet.color, x: effet.offset.x, y: effet.offset.y,
+      flou: effet.radius, etalement: effet.spread, liees: Object.keys(liaisons) }],
+  };
+  const resultat = sortie(l);
+  return { kit: styleADesChampsEnDur(lu), mentions: resultat.points.filter(point => point.titre.includes('sa valeur est en dur')), resultat };
+}
+
+test('chaque champ du référentiel est en dur pour les deux lecteurs', async t => {
+  assert.ok(CHAMPS_DES_STYLES, 'le kit publie la liste commune');
+  for (const sorte of ['texte', 'ombre'] as const) for (const champ of CHAMPS_DES_STYLES[sorte]) {
+    await t.test(`${sorte}, ${champ.champ}`, () => {
+      const { kit, mentions, resultat } = comparerLesLecteurs(sorte, champ.liaisons);
+      assert.equal(kit, true);
+      assert.equal(mentions.length, 1);
+      assert.notEqual(mentions[0].severite, 'danger');
+      assert.ok(resultat.document.styles);
+    });
+  }
+});
+test('un style entièrement lié ne donne aucune mention dans les deux lecteurs', () => {
+  for (const sorte of ['texte', 'ombre'] as const) for (const liaison of ['fontStyle', 'fontWeight']) {
+    const { kit, mentions } = comparerLesLecteurs(sorte, undefined, { liaisonDeGraisse: liaison });
+    assert.equal(kit, false);
+    assert.deepEqual(mentions, []);
+  }
+});
+test('les paragraphes à zéro ne sont en dur pour aucun lecteur', () => {
+  const { kit, mentions } = comparerLesLecteurs('texte', ['paragraphSpacing', 'paragraphIndent'], { paragraphesNuls: true });
+  assert.equal(kit, false);
+  assert.deepEqual(mentions, []);
+});
+for (const unit of ['PIXELS', 'PERCENT'] as const) test(`l’espacement des lettres à zéro ${unit} n’est en dur pour aucun lecteur`, () => {
+  for (const structure of ['libre', 'ucm'] as const) {
+    const { kit, mentions, resultat } = comparerLesLecteurs('texte', ['letterSpacing'], { structure, texte: { letterSpacing: { unit, value: 0 } } });
+    assert.equal(kit, false);
+    assert.deepEqual(mentions, []);
+    assert.ok(resultat.points.every(point => point.severite !== 'danger'));
+    assert.deepEqual(resultat.document.styles.typography['écrans'].corps.$value.letterSpacing, px(0));
+  }
+});
+for (const champ of ['offsetX', 'offsetY', 'radius', 'spread'] as const) test(`une ombre avec ${champ} à zéro n’est en dur pour aucun lecteur`, () => {
+  const valeur = champ === 'offsetX' ? { offset: { x: 0, y: 4 } } : champ === 'offsetY' ? { offset: { x: 1, y: 0 } } : { [champ]: 0 };
+  for (const structure of ['libre', 'ucm'] as const) {
+    const { kit, mentions, resultat } = comparerLesLecteurs('ombre', [champ], { structure, ombre: valeur });
+    assert.equal(kit, false);
+    assert.deepEqual(mentions, []);
+    assert.ok(resultat.points.every(point => point.severite !== 'danger'));
+    const cle = champ === 'radius' ? 'blur' : champ;
+    assert.deepEqual(resultat.document.styles.shadow.reliefs.carte.$value[0][cle], px(0));
+  }
+});
+for (const texte of [{ fontSize: 0 }, { lineHeight: { unit: 'PIXELS' as const, value: 0 } }, { lineHeight: { unit: 'PERCENT' as const, value: 0 } }]) {
+  test(`la mesure de texte à zéro ${JSON.stringify(texte)} n’est en dur pour aucun lecteur`, () => {
+    for (const structure of ['libre', 'ucm'] as const) {
+      const { kit, mentions, resultat } = comparerLesLecteurs('texte', Object.keys(texte), { texte, structure });
+      assert.equal(kit, false);
+      assert.deepEqual(mentions, []);
+      assert.ok(resultat.points.every(point => point.severite !== 'danger'));
+      const valeur = resultat.document.styles.typography['écrans'].corps.$value;
+      if (texte.fontSize === 0) assert.deepEqual(valeur.fontSize, px(0));
+      else assert.equal(valeur.lineHeight, 0);
+    }
+  });
+}
+for (const [champ, libelle] of [['lineHeight', 'interligne'], ['letterSpacing', 'espacement des lettres']] as const) {
+  for (const valeur of [undefined, { unit: 'PERCENT' as const, value: Number.NaN }]) {
+    test(`${champ} ${valeur ? 'non fini' : 'absent'} reste illisible sans être en dur`, () => {
+      const { kit, mentions, resultat } = comparerLesLecteurs('texte', [champ], { texte: { [champ]: valeur } });
+      assert.equal(kit, false);
+      assert.deepEqual(mentions, []);
+      assert.ok(resultat.points.some(point => point.severite === 'danger' && point.titre.includes(libelle) && point.titre.includes('illisible')));
+    });
+  }
+}
+test('un interligne Auto bloque dans l’Exporter sans être en dur pour aucun lecteur', () => {
+  const { kit, mentions, resultat } = comparerLesLecteurs('texte', ['lineHeight'], { texte: { lineHeight: { unit: 'AUTO' } } });
+  assert.equal(kit, false);
+  assert.deepEqual(mentions, []);
+  assert.ok(resultat.points.some(point => point.severite === 'danger' && point.titre.includes('Auto')));
+});
+for (const valeur of [undefined, Number.NaN]) for (const sorte of ['texte', 'ombre'] as const) {
+  test(`la dimension requise ${sorte} ${valeur === undefined ? 'absente' : 'non finie'} reste illisible sans être en dur`, () => {
+    const champ = sorte === 'texte' ? 'fontSize' : 'radius';
+    const options = sorte === 'texte' ? { texte: { fontSize: valeur } } : { ombre: { radius: valeur } };
+    const { kit, mentions, resultat } = comparerLesLecteurs(sorte, [champ], options);
+    assert.equal(kit, false);
+    assert.deepEqual(mentions, []);
+    assert.ok(resultat.points.some(point => point.severite === 'danger' && point.titre.includes('illisible')));
+  });
+}
 function bloquant(l: LectureDesVariables, champ: string, nom = 'Écrans/Corps') {
   const point = sortie(l).points.find((p) => p.severite === 'danger' && p.titre.includes(nom) && p.titre.includes(champ));
   assert.ok(point, `constat bloquant de ${nom}, ${champ}`);

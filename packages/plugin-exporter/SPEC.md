@@ -728,8 +728,13 @@ Figma dans l'extension et écrit la dimension calculée. La construction compare
 les valeurs finales dans les modes et les extensions des variables atteintes.
 Une différence que la valeur publiée perd bloque le style.
 
+Le référentiel du kit définit les champs liables et leurs règles de valeur en
+dur (`CHAMPS_DES_STYLES`, `champsEnDurDuStyle`), que C95 d'Architect emploie aussi.
 Une valeur en dur reçoit un constat « à vérifier » en structure libre. Elle
-bloque en structure UCM. Un interligne Auto, une graisse inconnue, un flou,
+bloque en structure UCM. Les [champs des styles du kit](../kit/invariants/referentiel.md#champs-des-styles)
+appliquent D6 aux valeurs neutres avant leur conversion en CSS. Un champ requis
+absent ou illisible bloque le style sans compter comme en dur.
+Un interligne Auto, une graisse inconnue, un flou,
 un type d'effet ou de peinture inconnu et une collision de chemins bloquent
 aussi. Chaque constat nomme le style, le champ et la correction dans Figma.
 Un style de peinture sans dégradé reste hors de l'export. Plusieurs peintures

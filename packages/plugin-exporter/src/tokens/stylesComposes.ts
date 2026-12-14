@@ -1,5 +1,6 @@
 /** Les copies de styles deviennent des composés DTCG ; la résolution des variables reste dans exportTokens. */
 import { EXTENSION_STYLE_FIGMA, GROUPE_STYLES_TOKENS, poidsDeGraisse, type DimensionDeToken } from '@ucm-kit/core/format';
+import { champsEnDurDuStyle, type CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
 import { joinTokenPath, firstVariableAlias } from 'ucm-plugin-socle/src/composant/variables';
 import { noterLesParties, pointDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { LectureDesVariables, DtcgLeaf as Feuille } from './exportTokens';
@@ -54,8 +55,13 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
   const valeurEnDur = (champ: string) => constater(champ,
     lecture.structure === 'ucm' ? 'sa valeur est en dur.' : 'sa valeur est en dur, à vérifier.',
     'Liez ce champ à une variable dans Figma, puis actualisez dans le plugin.', lecture.structure === 'ucm');
+  const noterLesChampsEnDur = (sorte: keyof typeof CHAMPS_DES_STYLES, valeurs: Record<string, unknown>, liaisons: object, prefixe = '') => {
+    for (const champ of champsEnDurDuStyle(sorte, valeurs, Object.keys(liaisons))) valeurEnDur(`${prefixe}${champ.libelle}`);
+  };
   const perdre = (champ: string) => constater(champ, 'sa valeur change entre les modes et ne peut pas être conservée.',
     'Liez ce champ à une variable publiée qui conserve ses valeurs dans chaque mode, puis actualisez dans le plugin.');
+  const illisible = (champ: string) => constater(champ, 'sa valeur est illisible.',
+    'Vérifiez ce champ dans Figma, puis actualisez dans le plugin.');
   const lie = (champ: string, liaison: VariableAlias, convertir?: (valeur: unknown) => unknown) => {
     const resultat = port.resoudre(liaison, convertir);
     if (!resultat.conservable) perdre(champ);
@@ -65,11 +71,11 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
   };
   const champ = (nom: string, brute: unknown, liaison: VariableAlias | undefined, convertir: (valeur: any) => unknown = (v) => v) => {
     if (!liaison) {
-      if (brute === undefined || brute === null) {
-        constater(nom, 'sa valeur est illisible.', 'Vérifiez ce champ dans Figma, puis actualisez dans le plugin.');
+      if (brute === undefined || brute === null || typeof brute === 'number' && !nombre(brute)) {
+        illisible(nom);
         return null;
       }
-      valeurEnDur(nom); return convertir(brute);
+      return convertir(brute);
     }
     const resultat = lie(nom, liaison);
     if (resultat.valeur === undefined || resultat.valeur === null) return null;
@@ -91,6 +97,7 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
     // Une copie qui ne porte que des liaisons ne définit aucun composé.
     if (!texte.fontName && texte.fontSize === undefined) continue;
     const liaisons = texte.boundVariables ?? {};
+    noterLesChampsEnDur('texte', { ...texte, fontFamily: texte.fontName?.family, fontStyle: texte.fontName?.style }, liaisons);
     const extension: Record<string, unknown> = {};
     const fontFamily = champ('famille de police', texte.fontName?.family, liaisons.fontFamily);
     const fontSize = champ('taille', texte.fontSize, liaisons.fontSize, px);
@@ -110,7 +117,6 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
         if (resultat.reference) extension.fontStyle = resultat.reference;
       }
     } else {
-      valeurEnDur('style de police');
       fontWeight = poidsDeGraisse(texte.fontName?.style);
       if (texte.fontName?.style !== undefined && texte.fontName.style !== 'Regular') extension.fontStyle = texte.fontName.style;
     }
@@ -122,8 +128,8 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
     else {
       const liaison = liaisons.lineHeight;
       const hauteur = liaison ? lie('interligne', liaison) : undefined;
-      if (!liaison) valeurEnDur('interligne');
       const brute = hauteur?.valeur ?? (texte.lineHeight as { value?: number })?.value;
+      if (!texte.lineHeight || !nombre(brute)) illisible('interligne');
       if (texte.lineHeight?.unit === 'PIXELS') {
         if (!nombre(brute) || !nombre(taille) || taille <= 0) constater('interligne', 'le rapport entre la hauteur et la taille est illisible.',
           'Vérifiez la taille et l’interligne du style dans Figma, puis actualisez dans le plugin.');
@@ -137,8 +143,8 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
     }
     const espacement = texte.letterSpacing;
     const espacementLie = liaisons.letterSpacing ? lie('espacement des lettres', liaisons.letterSpacing) : undefined;
-    if (!espacementLie) valeurEnDur('espacement des lettres');
     const espace = espacementLie?.valeur ?? espacement?.value;
+    if (!espacement || !nombre(espace)) illisible('espacement des lettres');
     let letterSpacing: unknown;
     if (espacement?.unit === 'PIXELS') letterSpacing = espacementLie?.reference ?? px(espace as number);
     else {
@@ -152,7 +158,6 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
       if (liaison) extension[cle] = champ(cle === 'paragraphSpacing' ? 'espacement des paragraphes' : 'retrait des paragraphes', valeur, liaison);
       else if (valeur !== undefined && valeur !== defaut) {
         extension[cle] = valeur;
-        if (cle === 'paragraphSpacing' || cle === 'paragraphIndent') valeurEnDur(cle === 'paragraphSpacing' ? 'espacement des paragraphes' : 'retrait des paragraphes');
       }
     }
     publier('typography', { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing }, extension);
@@ -168,6 +173,7 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
       return null;
     }
     const b = effet.boundVariables ?? {};
+    noterLesChampsEnDur('ombre', { ...effet, offsetX: effet.offset?.x, offsetY: effet.offset?.y, spread: effet.spread ?? 0 }, b, `${nom}, `);
     return { color: couleur(effet.color, b.color, `${nom}, couleur`),
       offsetX: champ(`${nom}, décalage horizontal`, effet.offset?.x, b.offsetX, px),
       offsetY: champ(`${nom}, décalage vertical`, effet.offset?.y, b.offsetY, px),
@@ -194,7 +200,10 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
     // Le format n'a pas d'opacité de dégradé : la publier sans elle changerait le rendu.
     if (degrade.opacity !== undefined && degrade.opacity !== 1) constater('peinture', 'l’opacité du dégradé ne peut pas être publiée.',
       'Remplacez l’opacité du dégradé par 100 % et portez la transparence dans les couleurs de ses arrêts, puis actualisez dans le plugin.');
-    const arrets = degrade.gradientStops?.map((arret, rang) => ({ color: couleur(arret.color, arret.boundVariables?.color, `arrêt ${rang + 1}, couleur`), position: arret.position }));
+    const arrets = degrade.gradientStops?.map((arret, rang) => {
+      noterLesChampsEnDur('ombre', { color: arret.color }, arret.boundVariables ?? {}, `arrêt ${rang + 1}, `);
+      return { color: couleur(arret.color, arret.boundVariables?.color, `arrêt ${rang + 1}, couleur`), position: arret.position };
+    });
     publier('gradient', arrets, { gradientType: degrade.type, gradientTransform: degrade.gradientTransform });
   }
 }
