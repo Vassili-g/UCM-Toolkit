@@ -1002,10 +1002,11 @@ propriété, et un token dont la propriété commence par
 `PREFIXE_DES_INTERMEDIAIRES` restent dans le fichier. `ucm tokens css` refuse
 pourtant d'en écrire la feuille. Le constat nomme les variables Figma.
 Il montre leur nom commun dans le code en cas de collision. Si deux noms d'une
-même collection ne diffèrent que par un signe moins devant un entier final,
+même collection ne diffèrent que par un signe moins devant un nombre final,
 le constat explique sa disparition.
-Il propose de remplacer ce signe par `minus-` si ce nom évite les collisions
-dans l'export. Les deux lisent les mêmes refus, par `refusDesNomsCss` du kit.
+Il propose d'écrire ce signe avec le mot `negative` (`sizing/-4` devient
+`sizing/negative-4`), par `segmentDeToken` du kit, si ce nom évite les
+collisions dans l'export. Les deux lisent les mêmes refus, par `refusDesNomsCss` du kit.
 
 ---
 

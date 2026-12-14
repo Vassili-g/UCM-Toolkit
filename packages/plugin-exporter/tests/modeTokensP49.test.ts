@@ -298,7 +298,7 @@ test('les avertissements d’un style ou d’une collection se lisent dans sa ca
   ui.recevoirCollections(r);
   ui.recevoirChoix({ type: 'choix', etat: rapprocherLeChoix(r, null), nonLu: false, source: 'poste' });
   const enDur = (style: string, champ: string) => `Style « ${style} », ${champ} : sa valeur est en dur, à vérifier. Le développeur recevra une valeur indépendante des variables. Liez ce champ à une variable dans Figma, puis actualisez dans le plugin.`;
-  const collision = 'Variables « marge/-4 » et « marge/4 » : ces variables reçoivent le même nom dans le code du développeur, « --mesures-marge-4 ». Le signe « - » de « marge/-4 » disparaît dans le code. Le développeur ne pourra pas générer la feuille CSS des tokens. Renommez « marge/-4 » en « marge/minus-4 », puis réexportez.';
+  const collision = 'Variables « marge/-4 » et « marge/4 » : ces variables reçoivent le même nom dans le code du développeur, « --mesures-marge-4 ». Le signe « - » de « marge/-4 » disparaît dans le code. Le développeur ne pourra pas générer la feuille CSS des tokens. Renommez « marge/-4 » en « marge/negative-4 », puis réexportez.';
   const fichier = 'Le profil du fichier est à vérifier.';
   ui.recevoirAvertissements([enDur('Écrans/Corps', 'taille'), enDur('Écrans/Corps', 'interligne'), enDur('Écrans/Titre', 'taille'), enDur('Flottant', 'effet 1, couleur'), collision, fichier]);
   const tete = comme(ui.element.querySelector('.tokens-alertes'));

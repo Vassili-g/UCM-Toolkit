@@ -5,14 +5,14 @@
  */
 import { COLLECTIONS, DESTINATION_DES_PALETTES, FORMES_ANCIENNES_DES_COLLECTIONS, REGISTRES_ARCHITECTURE, type Collection } from './architecture.js';
 import { type Casse, type Separateur, type Convention, type NomANormaliser, type ConventionsParCategorie, type CategorieDeNom } from './conventions.js';
-import { assembler, capitale, categorieDuSegment, commencerDetectionDesConventions, decouperSegment, motsAvecCasse } from './ecriture-des-mots.js';
+import { assembler, capitale, categorieDuSegment, commencerDetectionDesConventions, decouperSegment, motsAvecCasse, nombreNegatif } from './ecriture-des-mots.js';
 import { REGISTRES } from './vocabulaire.js';
 import { termePourCategorie } from './termes.js';
 import { formeReconnue } from './reconnaissance.js';
 
-export { assembler, categorieDuSegment, decouperSegment, motsAvecCasse } from './ecriture-des-mots.js';
+export { assembler, categorieDuSegment, decouperSegment, motsAvecCasse, MOT_DU_NOMBRE_NEGATIF, nombreNegatif } from './ecriture-des-mots.js';
 
-export type RaisonDeNormalisation = 'casse' | 'separateur' | 'terme-tolere';
+export type RaisonDeNormalisation = 'casse' | 'separateur' | 'terme-tolere' | 'signe-moins';
 export type PropositionDeNom = Omit<NomANormaliser, 'nom'> & {
   readonly ancienNom: string;
   readonly nouveauNom: string;
@@ -72,6 +72,7 @@ function proposer(nom: NomANormaliser, conventions: ConventionsParCategorie, ter
     const choix = conventions[categorie] ?? { casse: 'inchangee', separateur: 'inchange' };
     const originaux = decouperSegment(segment);
     if (originaux.length === 0) return segment;
+    if (nombreNegatif(segment) !== undefined) raisons.add('signe-moins');
     const mots = termesUcm ? remplacerLesTermes(originaux, categorie) : originaux;
     if (mots.some((mot, rang) => mot !== originaux[rang])) raisons.add('terme-tolere');
     const avecCasse = motsAvecCasse(mots, choix.casse);
@@ -82,7 +83,7 @@ function proposer(nom: NomANormaliser, conventions: ConventionsParCategorie, ter
   }).join('/');
   if (nouveauNom === nom.nom) return undefined;
   const { nom: ancienNom, ...identite } = nom;
-  return { ...identite, ancienNom, nouveauNom, raisons: ['casse', 'separateur', 'terme-tolere'].filter((raison) => raisons.has(raison as RaisonDeNormalisation)) as RaisonDeNormalisation[] };
+  return { ...identite, ancienNom, nouveauNom, raisons: ['casse', 'separateur', 'terme-tolere', 'signe-moins'].filter((raison) => raisons.has(raison as RaisonDeNormalisation)) as RaisonDeNormalisation[] };
 }
 
 /** Compare toutes les destinations d'une portée, puis retire les propositions bloquées jusqu'à stabilisation. */

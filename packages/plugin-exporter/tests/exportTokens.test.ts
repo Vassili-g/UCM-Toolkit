@@ -31,7 +31,7 @@ for (const [cas, noms] of [
   ['espace et tiret', ['Espace/a b', 'Espace/a-b']],
   ['ponctuation', ['Espace/a_b', 'Espace/a-b']],
   ['trois variables', ['sizing/-4', 'sizing/4', 'sizing/_4']],
-  ['exemple déjà pris', ['sizing/-4', 'sizing/4', 'sizing/minus-4']],
+  ['exemple déjà pris', ['sizing/-4', 'sizing/4', 'sizing/negative-4']],
 ] as const) {
   test(`les noms CSS confondus parlent au designer, ${cas}`, async () => {
     const mesures = collection('mesures', 'Size tokens', ['Base']);
@@ -45,15 +45,15 @@ for (const [cas, noms] of [
       return;
     }
     const point = exporte.warnings.find(texte => texte.startsWith('Variables '))!;
-    for (const nom of noms.filter(nom => nom !== 'sizing/minus-4')) assert.ok(point.includes(`« ${nom} »`));
+    for (const nom of noms.filter(nom => nom !== 'sizing/negative-4')) assert.ok(point.includes(`« ${nom} »`));
     assert.doesNotMatch(point, /size-tokens\./);
     assert.match(point, /reçoivent le même nom dans le code du développeur/);
     assert.ok(point.includes(cas === 'ponctuation' ? '--size-tokens-espace-a-b' : '--size-tokens-sizing-4'));
     if (cas === 'signe moins') {
       assert.match(point, /Le signe « - » de « sizing\/-4 » disparaît dans le code\./);
-      assert.match(point, /Renommez « sizing\/-4 » en « sizing\/minus-4 », puis réexportez\./);
+      assert.match(point, /Renommez « sizing\/-4 » en « sizing\/negative-4 », puis réexportez\./);
     } else {
-      assert.doesNotMatch(point, /en « sizing\/minus-4 »/);
+      assert.doesNotMatch(point, /en « sizing\/negative-4 »/);
       if (cas !== 'exemple déjà pris') assert.doesNotMatch(point, /Le signe|moins/);
       assert.match(point, /Renommez .*variables?.*puis réexportez\./);
     }
