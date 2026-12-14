@@ -40,7 +40,7 @@ Chaque chasseur lit sa surface, écrit un test qui échoue pour chaque faille da
   - [x] 3.5d (9448db75) Lot 5 : une couleur composée suit le mode de sa cible dans la feuille CSS (`color-mix` sur `var()`).
   - [x] 3.5e (22c47597) Lot 6. Une branche de base absente est nommée, un jeton à caractère invalide est refusé, chaque appel de forge échoue après 30 s.
   - [x] 3.5f (823c3394, 5d977919, 62de3fa3) Recette du mainteneur : le constat des noms CSS confondus parle au designer ; la mention des valeurs en dur donne le geste dans Figma, sans Architect ; l'Exporter s'ouvre dans son mode, sans bascule visible.
-  - [ ] 3.5g (en cours : implementeur-exigeant) Signe moins d'un segment. Le kit écrit `-4` en `negative-4` (`decouperSegment`), Architect propose ce renommage au lieu de `4`, et le constat de l'Exporter lit la même règle.
+  - [x] 3.5g (67d147c9) Signe moins d'un segment. Le kit écrit `-4` en `negative-4` (`decouperSegment`), Architect propose ce renommage au lieu de `4`, et le constat de l'Exporter lit la même règle.
   - [ ] 3.5h Lot 7, si le temps : valeurs de variant fusionnées par la casse, réponses de forge sans suite.
 
 ## Étape 4. Second tour
