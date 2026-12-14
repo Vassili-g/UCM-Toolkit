@@ -77,6 +77,7 @@ export function rolesAdmisDuLayer(layer: LayerLu, champ: string, plage?: unknown
 function viseLeRoleDuTheme(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, role: string): boolean {
   const resultats = new Map<string, boolean>();
   function tousLesModesVisentLeRole(courante: VariableDuCatalogue, profondeur: number): boolean {
+    // `profondeur` compte les renvois déjà suivis ; l'appel en examine un de plus, donc `>=` suit autant de renvois que les `>` des autres gardes.
     if (profondeur >= PROFONDEUR_D_ALIAS) return false;
     const cle = `${courante.cle}:${profondeur}`;
     const connu = resultats.get(cle);

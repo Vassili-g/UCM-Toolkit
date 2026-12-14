@@ -2,7 +2,7 @@
 
 ## Champs des styles
 
-- **Une valeur neutre (D6) n'est jamais en dur.** `CHAMPS_DES_STYLES` porte les champs liables des textes et des ombres, leurs noms Figma et leurs liaisons, dont `fontStyle` ou `fontWeight` pour la graisse. `champsEnDurDuStyle` applique D6 aux valeurs numériques avant leur conversion en CSS. Un interligne Auto et une valeur absente ou illisible ne comptent pas comme en dur. Autorité : `src/referentiel/architecture.ts` ; D6 de `/docs/notes/Recherches/Linter Dev/RECHERCHE-CADRAGE-P6.md`, `VALEURS_NEUTRES` de `src/lecteurs/controle-du-code-listes.mjs`. Tests : `tests/stylesEnDur.test.ts`, `plugin-exporter/tests/stylesComposes.test.ts`.
+- **Une valeur neutre (D6) n'est jamais en dur.** `CHAMPS_DES_STYLES` porte les champs liables des textes et des ombres, leurs noms Figma et leurs liaisons, dont `fontStyle` ou `fontWeight` pour la graisse. `champsEnDurDuStyle` applique D6 aux valeurs numériques avant leur conversion en CSS. Un interligne Auto et une valeur absente ou illisible ne comptent pas comme en dur. Autorité : `src/referentiel/architecture.ts` ; D6 de `/docs/notes/Recherches/Linter Dev/RECHERCHE-CADRAGE-P6.md`, `VALEURS_NEUTRES` de `src/lecteurs/controle-du-code-listes.mjs`. Lecteurs : `controles/styles.ts` et l'extraction typographique du socle. Tests : `tests/stylesEnDur.test.ts`, `plugin-exporter/tests/stylesComposes.test.ts`, `plugin-exporter/tests/extractVariantTypography.test.ts`.
 
 ## Définitions du référentiel
 

@@ -2,6 +2,7 @@
 import { formeDuChemin, formeReconnue } from '../referentiel/reconnaissance.js';
 import { nombreDuSegment } from '../referentiel/reference.js';
 import { modeDuThemeReconnu, variableDuThemeReconnue } from '../referentiel/theme.js';
+import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { SUPPORT_DES_VARIABLES, cranDeLaVariable, type ModeDuTheme, type SensDuTheme } from '../emplois/dossiers.js';
 import { cheminDansLaCollection, collectionParCle, variableParCle, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { CodeDeConstat } from './codes.js';
@@ -299,7 +300,6 @@ function* controlerLesValeursVides(releve: ReleveDeComposant, catalogue: Catalog
 
 /** L'écart sous lequel deux valeurs d'une échelle sont la même : le calcul décimal de Figma n'est pas exact (`0,1 + 0,2` et `0,3`). */
 const TOLERANCE_D_ECHELLE = 1e-6;
-const PROFONDEUR_DES_ALIAS = 16;
 
 /** Le cran d'une échelle : un nombre (`1,5`) ou une taille du registre (`md`). */
 function estUnCranDEchelle(segment: string): boolean {
@@ -315,7 +315,7 @@ function valeurDeLEchelle(catalogue: CatalogueDeReference, variable: VariableDuC
   let courante = variable;
   let id = idDeMode;
   let nomCourant = nomDuMode;
-  for (let pas = 0; pas <= PROFONDEUR_DES_ALIAS; pas++) {
+  for (let pas = 0; pas <= PROFONDEUR_D_ALIAS; pas++) {
     const valeur = courante.valeurs?.[id];
     if (!valeur) return undefined;
     if ('valeur' in valeur) return typeof valeur.valeur === 'number' && Number.isFinite(valeur.valeur) ? valeur.valeur : undefined;
