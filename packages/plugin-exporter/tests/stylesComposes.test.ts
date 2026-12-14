@@ -1,0 +1,219 @@
+/** Les styles inventés éprouvent les conversions du format 4 sur le calcul partagé. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { etatDuFormatDeTokens, EXTENSION_STYLE_FIGMA, resoudreReferencesDtcg, referencesDtcgDansValeur } from '@ucm-kit/core/format';
+import { construireLesTokens, type LectureDesVariables } from '../src/tokens/exportTokens';
+import { instantaneDeLaLecture, serialiserLInstantane, rehydraterLInstantane } from '../src/tokens/instantane';
+import { cocherUneCollection, cocherUneLibrary, rapprocherLeChoix } from '../src/tokens/choix';
+import { releverLesCollections } from '../src/tokens/collections';
+import { alias, collection, collectionDistante, extension, variable, variableDistante, rgba } from './fichierDeVariables';
+import { referencesAbsentes, indexerTokensDtcg, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
+import { lectureDuFichier } from './aides/lectureDuFichier';
+
+const px = (value: number) => ({ value, unit: 'px' });
+const texte = (champs: Partial<TextStyle> = {}) => ({
+  id: 'style-orbe', key: 'cle-orbe', name: 'Écrans/Corps', description: 'Texte inventé',
+  fontName: { family: 'Orbe', style: 'Regular' }, fontSize: 20,
+  lineHeight: { unit: 'PERCENT', value: 150 }, letterSpacing: { unit: 'PERCENT', value: 0 },
+  textCase: 'ORIGINAL', textDecoration: 'NONE', paragraphSpacing: 0, paragraphIndent: 0,
+  leadingTrim: 'NONE', boundVariables: {}, ...champs,
+} as TextStyle);
+const ombre = (champs: Partial<DropShadowEffect | InnerShadowEffect> = {}) => ({
+  type: 'DROP_SHADOW', color: rgba(0, 0, 0, 0.3), offset: { x: 1, y: 4 }, radius: 8, spread: 2,
+  visible: true, blendMode: 'NORMAL', ...champs,
+} as DropShadowEffect);
+function lecture(style = texte()) {
+  const c = collection('mesures', 'Mesures', ['Clair', 'Sombre']);
+  const variables = [variable(c, 'taille', 'taille', 'FLOAT', [20, 24])];
+  return lectureDuFichier({ collections: [c], variables, textStyles: [style] });
+}
+function sortie(l: LectureDesVariables, choix?: Parameters<typeof construireLesTokens>[1]) {
+  const exporte = construireLesTokens(l, choix);
+  return { ...exporte, document: JSON.parse(exporte.content), points: [...exporte.parties.values()] };
+}
+const feuille = (l: LectureDesVariables) => sortie(l).document.styles.typography['écrans'].corps;
+function bloquant(l: LectureDesVariables, champ: string, nom = 'Écrans/Corps') {
+  const point = sortie(l).points.find((p) => p.severite === 'danger' && p.titre.includes(nom) && p.titre.includes(champ));
+  assert.ok(point, `constat bloquant de ${nom}, ${champ}`);
+  assert.match(point.action, /^(Choisissez|Liez|Remplacez|Retirez|Vérifiez|Relancez)/);
+  return;
+}
+
+test('taille en px, chemin normalisé et description', () => {
+  const f = feuille(lecture());
+  assert.equal(f.$type, 'typography');
+  assert.deepEqual(f.$value.fontSize, px(20));
+  assert.equal(f.$description, 'Texte inventé');
+});
+test('taille liée à une variable publiée', () => {
+  assert.equal(feuille(lecture(texte({ boundVariables: { fontSize: alias('taille') } }))).$value.fontSize, '{mesures.taille}');
+});
+test('interligne en px, rapport et mesure Figma', () => {
+  const f = feuille(lecture(texte({ lineHeight: { unit: 'PIXELS', value: 30 } })));
+  assert.equal(f.$value.lineHeight, 1.5);
+  assert.deepEqual(f.$extensions[EXTENSION_STYLE_FIGMA].lineHeight, { unit: 'PIXELS', value: 30 });
+});
+test('interligne en pourcentage', () => assert.equal(feuille(lecture()).$value.lineHeight, 1.5));
+test('interligne Auto bloque avec son geste', () => bloquant(lecture(texte({ lineHeight: { unit: 'AUTO' } })), 'interligne'));
+test('espacement des lettres en pourcentage', () => {
+  const f = feuille(lecture(texte({ letterSpacing: { unit: 'PERCENT', value: -2 } })));
+  assert.deepEqual(f.$value.letterSpacing, px(-0.4));
+  assert.deepEqual(f.$extensions[EXTENSION_STYLE_FIGMA].letterSpacing, { unit: 'PERCENT', value: -2 });
+});
+test('espacement des lettres en pixels', () => assert.deepEqual(feuille(lecture(texte({ letterSpacing: { unit: 'PIXELS', value: 2 } }))).$value.letterSpacing, px(2)));
+for (const style of ['Bold', 'Bold ']) test(`graisse ${JSON.stringify(style)} donne 700`, () => {
+  assert.equal(feuille(lecture(texte({ fontName: { family: 'Orbe', style } }))).$value.fontWeight, 700);
+});
+test('style de police inconnu bloque', () => bloquant(lecture(texte({ fontName: { family: 'Orbe', style: 'Lunaire' } })), 'style de police'));
+test('une graisse texte liée inconnue nomme sa valeur sans la dire illisible', () => {
+  const l = lecture(texte({ boundVariables: { fontStyle: alias('graisse') } }));
+  l.variables.push(variable(l.collections[0], 'graisse', 'style/corps', 'STRING', ['Lunaire', 'Lunaire']));
+  const points = sortie(l).points.filter((p) => p.severite === 'danger' && p.titre.includes('style de police'));
+  assert.ok(points.some((p) => p.titre.includes('Lunaire')));
+  assert.equal(points.some((p) => p.titre.includes('aucune valeur lisible')), false);
+});
+for (const [nom, reference] of [['font-weight/corps', true], ['style/corps', false]] as const) test(`graisse liée à ${nom}`, () => {
+  const l = lecture(texte({ boundVariables: { fontStyle: alias('graisse') } }));
+  l.variables.push(variable(l.collections[0], 'graisse', nom, 'STRING', ['Bold', 'Bold ']));
+  const f = feuille(l);
+  assert.equal(f.$value.fontWeight, reference ? '{mesures.font-weight.corps}' : 700);
+  if (!reference) assert.equal(f.$extensions[EXTENSION_STYLE_FIGMA].fontStyle, '{mesures.style.corps}');
+});
+test('graisse FLOAT publiée en number reste une référence', () => {
+  const l = lecture(texte({ boundVariables: { fontWeight: alias('graisse') } }));
+  l.variables.push(variable(l.collections[0], 'graisse', 'font-weight/corps', 'FLOAT', [400, 700], ['FONT_WEIGHT']));
+  assert.equal(feuille(l).$value.fontWeight, '{mesures.font-weight.corps}');
+});
+test('les défauts Figma ne créent aucune extension', () => assert.equal(feuille(lecture()).$extensions, undefined));
+test('les réglages de texte hors défaut restent dans leur extension', () => {
+  const f = feuille(lecture(texte({ textCase: 'UPPER', textDecoration: 'UNDERLINE', paragraphSpacing: 8, paragraphIndent: 2, leadingTrim: 'CAP_HEIGHT' })));
+  assert.deepEqual(f.$extensions[EXTENSION_STYLE_FIGMA], { textCase: 'UPPER', textDecoration: 'UNDERLINE', paragraphSpacing: 8, paragraphIndent: 2, leadingTrim: 'CAP_HEIGHT' });
+});
+test('champ en dur en structure libre, à vérifier sans blocage', () => {
+  const points = sortie(lecture()).points;
+  assert.ok(points.some((p) => p.titre.includes('taille') && /à vérifier/.test(p.titre) && p.severite !== 'danger'));
+  assert.equal(points.filter((p) => p.severite === 'danger').length, 0);
+});
+test('champ en dur en structure UCM bloque', () => {
+  const l = { ...lecture(), structure: 'ucm' } as LectureDesVariables;
+  bloquant(l, 'taille');
+  assert.equal(rehydraterLInstantane(JSON.parse(JSON.stringify(serialiserLInstantane(instantaneDeLaLecture(l))))).structure, 'ucm');
+});
+test('une valeur finale perdue entre deux modes bloque', () => {
+  const l = lecture(texte({ boundVariables: { fontSize: alias('taille') } }));
+  const c = collection('socle', 'Socle', ['Base']);
+  l.collections.push(c); l.variables.push(variable(c, 'autre', 'espace', 'FLOAT', [4]));
+  const choix = cocherUneCollection(rapprocherLeChoix(releverLesCollections(l), null), 'mesures', false);
+  const point = sortie(l, choix).points.find((p) => p.severite === 'danger' && p.titre.includes('Écrans/Corps') && p.titre.includes('taille'));
+  assert.ok(point); assert.match(point.action, /^(Liez|Cochez)/);
+});
+test('D2 cite la première variable publiée de la chaîne exclue', () => {
+  const l = lecture(texte({ boundVariables: { fontSize: alias('intermediaire') } }));
+  const c = collection('cache', 'Cache', ['Clair', 'Sombre']);
+  l.collections.push(c); l.variables.push(variable(c, 'intermediaire', 'taille', 'FLOAT', [alias('taille'), alias('taille')]));
+  const choix = cocherUneCollection(rapprocherLeChoix(releverLesCollections(l), null), 'cache', false);
+  assert.equal(sortie(l, choix).document.styles.typography['écrans'].corps.$value.fontSize, '{mesures.taille}');
+});
+test('D2 écrit la valeur constante sans référence exclue', () => {
+  const l = lecture(texte({ boundVariables: { fontSize: alias('fixe') } }));
+  const c = collection('cache', 'Cache', ['Clair', 'Sombre']);
+  l.collections.push(c); l.variables.push(variable(c, 'fixe', 'taille', 'FLOAT', [18, 18]));
+  const choix = cocherUneCollection(rapprocherLeChoix(releverLesCollections(l), null), 'cache', false);
+  assert.deepEqual(sortie(l, choix).document.styles.typography['écrans'].corps.$value.fontSize, px(18));
+});
+function avecEffets(effects: unknown[]) {
+  const l = lecture(); l.stylesDeTexte = [];
+  l.stylesDEffet = [{ id: 'ombre', key: 'ombre', name: 'Reliefs/Carte', description: '', boundVariables: {}, effects }] as LectureDesVariables['stylesDEffet'];
+  return l;
+}
+test('ombre portée et ombre interne gardent leur ordre', () => {
+  const valeurs = sortie(avecEffets([ombre(), ombre({ type: 'INNER_SHADOW', offset: { x: -1, y: 2 } })])).document.styles.shadow.reliefs.carte.$value;
+  assert.equal(valeurs.length, 2);
+  assert.deepEqual(valeurs.map((v: any) => v.inset), [false, true]);
+  assert.deepEqual(valeurs[0], { color: { colorSpace: 'srgb', components: [0, 0, 0], alpha: 0.3 }, offsetX: px(1), offsetY: px(4), blur: px(8), spread: px(2), inset: false });
+});
+test('les champs liés des ombres restent des références', () => {
+  const l = avecEffets([ombre({ boundVariables: { radius: alias('taille') } })]);
+  assert.equal(sortie(l).document.styles.shadow.reliefs.carte.$value[0].blur, '{mesures.taille}');
+});
+for (const type of ['LAYER_BLUR', 'BACKGROUND_BLUR', 'EFFET_INCONNU']) test(`${type} bloque avec son geste`, () => bloquant(avecEffets([{ type, radius: 4 }]), 'effet', 'Reliefs/Carte'));
+function avecPeinture(type = 'GRADIENT_RADIAL') {
+  const l = lecture(); l.stylesDeTexte = [];
+  l.stylesDePeinture = [{ id: 'degrade', key: 'degrade', name: 'Fonds/Aurore', description: 'Fond inventé', boundVariables: {}, paints: [{ type, gradientTransform: [[1, 0, 0.2], [0, 1, 0.3]], gradientStops: [{ position: 0, color: rgba(1, 0, 0, 1) }, { position: 1, color: rgba(0, 0, 1, 0.5) }] }] }];
+  return l;
+}
+test('dégradé, arrêts, type et géométrie', () => {
+  const f = sortie(avecPeinture()).document.styles.gradient.fonds.aurore;
+  assert.equal(f.$type, 'gradient');
+  assert.deepEqual(f.$value, [{ color: { colorSpace: 'srgb', components: [1, 0, 0], alpha: 1 }, position: 0 }, { color: { colorSpace: 'srgb', components: [0, 0, 1], alpha: 0.5 }, position: 1 }]);
+  assert.deepEqual(f.$extensions[EXTENSION_STYLE_FIGMA], { gradientType: 'GRADIENT_RADIAL', gradientTransform: [[1, 0, 0.2], [0, 1, 0.3]] });
+});
+for (const type of ['SOLID', 'IMAGE']) test(`${type} sans dégradé reste hors périmètre`, () => {
+  const s = sortie(avecPeinture(type)); assert.equal(s.document.styles, undefined); assert.equal(s.points.length, 0);
+});
+test('une opacité de dégradé bloque au lieu de se perdre', () => {
+  const l = avecPeinture(); (l.stylesDePeinture[0].paints[0] as { opacity?: number }).opacity = 0.8;
+  bloquant(l, 'peinture', 'Fonds/Aurore');
+});
+test('peinture inconnue bloque', () => bloquant(avecPeinture('PEINTURE_INCONNUE'), 'peinture', 'Fonds/Aurore'));
+for (const champ of ['stylesDEffetIllisibles', 'stylesDePeintureIllisibles'] as const) test(`${champ} suit le constat des styles de texte`, () => {
+  const l = lecture(); l.stylesDeTexte = []; l[champ] = true;
+  const p = sortie(l).points.find((p) => /n’ont pas pu être lus/.test(p.titre));
+  assert.ok(p); assert.match(p.action, /Relancez l’analyse/); assert.equal(p.severite, undefined);
+});
+test('le document de styles se lit en version 4', () => {
+  const document = sortie(lecture()).document;
+  assert.equal(document.$extensions['com.ucm.formatVersion'], 4);
+  assert.equal(etatDuFormatDeTokens(document).etat, 'courante');
+  assert.ok(document.styles.typography);
+});
+test('une collection qui commence par styles bloque', () => {
+  const l = lecture(); Object.assign(l.collections[0], { name: 'Styles/Police' });
+  assert.ok(sortie(l).points.some((p) => p.severite === 'danger' && /styles/i.test(p.titre)));
+});
+
+test('une library atteinte seulement par un style se publie quand elle est cochée', () => {
+  const l = lecture(texte({ boundVariables: { fontSize: alias('distante') } }));
+  const c = collectionDistante('library', 'Briques', ['Clair', 'Sombre'], 'cle-library');
+  l.collectionsDistantes.push(c); l.variablesDistantes.push(variableDistante(c, 'distante', 'taille', 'FLOAT', [18, 22], 'cle-distante'));
+  const choix = cocherUneLibrary(rapprocherLeChoix(releverLesCollections(l), null), c.key, true);
+  const s = sortie(l, choix);
+  assert.equal(s.document.styles.typography['écrans'].corps.$value.fontSize, '{briques.taille}');
+  assert.ok(s.document.briques.taille);
+  assert.deepEqual(referencesAbsentes(referencesDtcgDansValeur(s.document), indexerTokensDtcg(s.document)), []);
+});
+test('une surcharge exclue qui change une valeur finale bloque le style', () => {
+  const l = lecture(texte({ boundVariables: { fontSize: alias('fixe') } }));
+  const c = collection('cache', 'Cache', ['Clair']);
+  l.collections.push(c); l.variables.push(variable(c, 'fixe', 'taille', 'FLOAT', [18]));
+  l.collections.push(extension('etendue', 'Cache distant', c, c, { fixe: { 0: 22 } }));
+  const choix = cocherUneCollection(rapprocherLeChoix(releverLesCollections(l), null), c.id, false);
+  assert.ok(sortie(l, choix).points.some((p) => p.severite === 'danger' && p.titre.includes('Écrans/Corps') && p.titre.includes('taille')));
+});
+test('un fichier de styles en dur sans variable se construit en structure libre', () => {
+  const l = lecture(); l.variables = []; l.collections = [];
+  assert.equal(feuille(l).$value.fontFamily, 'Orbe');
+});
+test('deux noms de styles normalisés identiques bloquent sans écrasement', () => {
+  const l = lecture(); l.stylesDeTexte.push(texte({ id: 'autre-style', name: 'Écrans/Corps ' }));
+  const s = sortie(l);
+  assert.ok(s.points.some((p) => p.severite === 'danger' && p.titre.includes('Écrans/Corps ')));
+  assert.equal(s.document.styles.typography['écrans'].corps.$description, 'Texte inventé');
+});
+test('les couleurs composées des variables liées restent des références dans une ombre', () => {
+  const l = avecEffets([ombre({ boundVariables: { color: alias('teinte') } })]);
+  const c = l.collections[0];
+  l.variables.push(variable(c, 'base', 'base', 'COLOR', [rgba(1, 0, 0, 0.8), rgba(0, 0, 1, 0.6)]));
+  l.variables.push(variable(c, 'teinte', 'teinte', 'COLOR', [
+    { color: alias('base'), opacity: 50 } as unknown as VariableValue,
+    { color: alias('base'), opacity: 50 } as unknown as VariableValue,
+  ]));
+  const s = sortie(l);
+  assert.equal(s.document.styles.shadow.reliefs.carte.$value[0].color, '{mesures.teinte}');
+  const valeurs = ['clair', 'sombre'].map((mode) => {
+    const contexte = { mesures: mode };
+    const resultat = resoudreReferencesDtcg(valeurDansLeContexte(s.document, 'styles.shadow.reliefs.carte', contexte), (chemin) => valeurDansLeContexte(s.document, chemin, contexte));
+    assert.ok(resultat.resolue); return resultat.valeur as any[];
+  });
+  assert.deepEqual(valeurs.map((v) => v[0].color.alpha), [0.4, 0.3]);
+});
