@@ -5,6 +5,8 @@ export type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, Exclu
 export { cheminComplet, cheminDansLaCollection, cheminDeLaVariable, collectionsDeReference, fractionDeLOpacite, nomDansFigma, variableDuCatalogue, variableParCheminComplet, variablesParCheminComplet, collectionDuCatalogue } from './catalogue.js';
 export type { CibleDeSaisie, Constat, Correction, CreationDeVariable, Question } from './constat.js';
 export { constatPorteUneProposition, sansLaProposition } from './constat.js';
+export type { CandidatDeStyle, ChampDeStyleEnDur, CleDeChampDeStyle, CouleurDeStyle, EffetLu, EntreeDesStyles, StyleDeTexteLu, StyleDOmbreLu, StyleLocalLu, ValeurDeStyle } from './styles.js';
+export { controlerLesStyles, styleADesChampsEnDur } from './styles.js';
 export type { TypeDAlerte } from '../referentiel/signaux.js';
 export type { CodeDeConstat } from './codes.js';
 export { CODES_DES_CONSTATS, CONSTATS_DE_LA_STRUCTURE_LIBRE } from './codes.js';

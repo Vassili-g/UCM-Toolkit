@@ -22,6 +22,7 @@ import { enMorceaux } from './carte';
 import { monterLesCorrections } from './corrections';
 import { GROUPES, lireLInformationDuTheme, lireLesConstats, lireLesCorrections, type GroupeDeConstat, type Noms } from './lecture';
 import { creerLesMesuresDuPanneau, monterLeRapportDeTokens } from './rapport';
+import { monterLesStylesEnDur } from './stylesEnDur';
 
 export interface OptionsDeStructure {
   readonly envoyer: (message: DemandeDeStructure) => void;
@@ -33,6 +34,8 @@ export interface OptionsDeStructure {
   readonly preparerLeRapport?: (auRetour: (mesures: string | null) => void) => void;
   readonly telecharger?: (nom: string, contenu: string, type: string) => void;
   readonly maintenant?: () => Date;
+  /** Reçoit les constats des styles (C95) de chaque réponse `structure` retenue : un fichier hors UCM les montre sans le panneau Constats. */
+  readonly surLesStyles?: (constats: readonly Constat[]) => void;
   /** Appelée après le rendu de chaque réponse `structure` retenue, que ce soit la lecture d'un Actualiser ou celle d'un Ignorer. */
   readonly apresLaStructure?: () => void;
   /** Rend le dernier lot écrit accessible dans l'Historique. */
@@ -49,7 +52,7 @@ export interface Structure {
   recevoir(message: MessageDeStructure): void;
 }
 
-export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFiche, preparerLeRapport, telecharger, maintenant, apresLaStructure, surLotDeVariables, horloge = () => globalThis.performance?.now() ?? Date.now() }: OptionsDeStructure): Structure {
+export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFiche, preparerLeRapport, telecharger, maintenant, apresLaStructure, surLesStyles, surLotDeVariables, horloge = () => globalThis.performance?.now() ?? Date.now() }: OptionsDeStructure): Structure {
   const mesures = creerLesMesuresDuPanneau();
   const rapport = preparerLeRapport
     ? monterLeRapportDeTokens({ preparer: preparerLeRapport, mesures, ...(telecharger ? { telecharger } : {}), ...(maintenant ? { maintenant } : {}) })
@@ -84,6 +87,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
   const hotesDAFaire = Object.fromEntries(GROUPES.map((groupe) => [groupe, sousHote(groupe)])) as Record<GroupeDeConstat, HTMLElement>;
   /** Les listes longues ne gardent que les cartes à question sous la puce Questions du sommaire. */
   const questionsSeules = (): boolean => tokens.choix() === QUESTIONS;
+  const stylesEnDur = monterLesStylesEnDur({ textes: sousHote('textes'), ombres: sousHote('ombres') }, questionsSeules);
   const aFaire = monterAFaire(hotesDAFaire, tokens.ignores, ({ nom, cle }) => {
     const cible = cle ?? noms.cle(nom);
     if (cible !== null) ouvrirLaFiche(cible);
@@ -148,6 +152,8 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     const constats = recu ? lireLesConstats(recu.constats, noms) : null;
     const questions = new Set(recu?.constats.filter((constat) => constat.question).map(({ id }) => id));
     aFaire.poser(constats, recu ? { constats: lireLesConstats(recu.ignores.constats, noms), roles: recu.ignores.roles } : undefined, questions);
+    stylesEnDur.poser(recu?.constats ?? []);
+    surLesStyles?.(recu?.constats ?? []);
     corrections.poser(recu ? lireLesCorrections(recu.corrections, noms, recu.constats) : null);
     const information = recu ? lireLInformationDuTheme(recu.constats) : null;
     hoteDeLInformation.hidden = information === null;

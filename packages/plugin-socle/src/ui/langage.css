@@ -1223,3 +1223,8 @@ button.tete-bouton {
 
 
 details.brut[open] .chevron-svg.replie { transform: rotate(0deg); }
+/* Les variables de même valeur d'un champ en dur se lisent seulement : la ligne n'est pas un choix. */
+.carte-constat-champ .carte-constat-reponse { cursor: default; }
+.carte-constat-suite summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; }
+.carte-constat-suite summary::-webkit-details-marker { display: none; }
+.carte-constat-suite[open] .chevron-svg.replie { transform: rotate(0deg); }

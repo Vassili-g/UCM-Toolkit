@@ -41,8 +41,8 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, sansLaProposition } from '@ucm-kit/core/controles';
-import type { CatalogueDeReference, Constat, Correction } from '@ucm-kit/core/controles';
+import { controlerLesStyles, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, sansLaProposition, styleADesChampsEnDur } from '@ucm-kit/core/controles';
+import type { CatalogueDeReference, Constat, Correction, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 
@@ -51,6 +51,7 @@ import { cleDUnRoleIgnore, ignorerUnConstat, ignorerUnRole, nePlusIgnorer, retab
 import { lireLesIgnores, lireLesJustificationsDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { ecrireLaStructure, fusionnerLesVariables, type DemandeDeFusion, type ResultatDEcritureDeStructure, type ResultatDeFusion } from '../ecriture/structure';
 import { compterLesAppelsDuPort, idsDesLocales, lireLesVariables, mesurerUnePhaseDeTokens, type AppelsDePhase } from '../lecture';
+import { lireLesStylesLocaux, type PortDesStyles } from '../lectureDesStyles';
 import type { DemandeDeStructure, EchecDeLecture, IgnoresDeStructure } from '../messages/structure';
 import { creerControlesDistants, type ControlesDistants } from '../nomenclature/controlesDistants';
 import { fondClairDeLaRecetteDeFigma } from '../nomenclature/lectureFigma';
@@ -100,6 +101,10 @@ export interface Acces {
   horsUcm?(contexte: Contexte): boolean;
   /** Le fond Light de la recette de Palettes en `#RRGGBB` majuscules, `null` sans recette lue. Absent, aucune comparaison. */
   fondDeLaRecette?(contexte: Contexte): string | null;
+  /** Les styles locaux de texte et d'effet, lus en une passe pour C95. Absent, aucun style n'est jugé. */
+  styles?(contexte: Contexte): Promise<readonly StyleLocalLu[]>;
+  /** Le catalogue d'un fichier hors UCM, que C95 cherche pour proposer les variables de même valeur ; `null` quand la lecture n'aboutit pas. Absent, les champs en dur n'ont aucun candidat. */
+  catalogueLibre?(contexte: Contexte, appels?: AppelsDePhase): Promise<CatalogueDeReference | null>;
 }
 
 /** Le refus de Figma de lire les variables locales : `lecture-levee` ne le couvre pas, l'écran dit que Figma a refusé. */
@@ -109,13 +114,13 @@ export class RefusDeFigma extends Error {}
  * Le catalogue par lecture de Figma : les variables locales, chacune relue par identifiant, puis les cibles de leurs alias. Le
  * chemin de `lire-structure` sans acquisition, et la référence à laquelle les tests comparent le catalogue de l'acquisition.
  */
-export async function catalogueParLesLectures(figma: PluginAPI, appels: AppelsDePhase = {}): Promise<CatalogueDeReference | null> {
+export async function catalogueParLesLectures(figma: PluginAPI, appels: AppelsDePhase = {}, architecture: 'ucm' | 'libre' = 'ucm'): Promise<CatalogueDeReference | null> {
   const port = compterLesAppelsDuPort(portDeLecture(figma), appels);
   let locales: Awaited<ReturnType<typeof port.getLocalVariablesAsync>>;
   try { locales = await port.getLocalVariablesAsync(); } catch { throw new RefusDeFigma('Figma refuse la lecture des variables'); }
   const lues = await lireLesVariables(port, locales.map((variable) => variable.id), { annulee: () => false }, idsDesLocales(locales));
   if (!lues) return null;
-  const catalogue = catalogueDuFichier({ collections: [...lues.collections.values()], variables: [...lues.variables.values()], manquees: [...lues.manquees.values()] }, 'ucm');
+  const catalogue = catalogueDuFichier({ collections: [...lues.collections.values()], variables: [...lues.variables.values()], manquees: [...lues.manquees.values()] }, architecture);
   if ([...lues.manquees.values()].some((manquee) => manquee.issue === 'refusee')) cataloguesAvecUnRefus.add(catalogue);
   return catalogue;
 }
@@ -144,6 +149,8 @@ export const ACCES_DE_FIGMA: Acces = {
   rangement: ({ figma }) => rangementDeFigma(figma as unknown as PortDIgnores),
   horsUcm: ({ figma }) => !documentEnUcmComplet(figma.root),
   fondDeLaRecette: ({ figma }) => fondClairDeLaRecetteDeFigma(figma),
+  styles: ({ figma }) => lireLesStylesLocaux(figma as unknown as PortDesStyles),
+  catalogueLibre: ({ figma }, appels = {}) => catalogueParLesLectures(figma, appels, 'libre'),
 };
 
 /** Les corrections du dernier `structure` envoyé, par identifiant. */
@@ -173,6 +180,8 @@ interface LectureGardee {
   readonly roles: readonly VariableDuTheme[];
   /** Les constats des deux contrôles avant `separerLesIgnores`, sans doublon. */
   readonly tous: readonly Constat[];
+  /** Les constats C95 des styles, lus une fois avec la lecture : Ignorer et Ne plus ignorer ne relisent pas les styles. */
+  readonly styles: readonly Constat[];
   readonly reper: string;
   readonly pageDifferente: boolean;
 }
@@ -203,6 +212,22 @@ async function controler(numero: number, acces: Acces, contexte: Contexte, catal
   const controles = acces.controles?.(contexte) ?? creerControlesDistants({ port: null });
   const { constats } = await controles.controler(numero, { catalogue, ecriture, roles });
   return sansDoublon([...constats.catalogue, ...constats.integrite]);
+}
+
+/**
+ * Les constats C95 des styles locaux : un par style dont un champ est en dur. Les styles se lisent d'abord ; le catalogue d'un fichier hors UCM
+ * ne se lit que si un champ est en dur, pour chercher les variables de même valeur. Une lecture des styles qui lève ne rend aucun constat.
+ */
+async function constatsDesStyles(acces: Acces, contexte: Contexte, catalogue: CatalogueDeReference | null, architecture: 'ucm' | 'libre'): Promise<Constat[]> {
+  if (!acces.styles) return [];
+  let styles: readonly StyleLocalLu[];
+  try { styles = await acces.styles(contexte); } catch { return []; }
+  if (!styles.some(styleADesChampsEnDur)) return [];
+  let lu = catalogue;
+  if (lu === null && architecture === 'libre') {
+    try { lu = (await acces.catalogueLibre?.(contexte)) ?? null; } catch { lu = null; }
+  }
+  return controlerLesStyles({ styles, catalogue: lu, architecture });
 }
 
 /** Vrai quand la page du fichier et le fond de la recette de Palettes diffèrent ; faux sans recette lue ou sans fond Light lu dans le thème. */
@@ -247,7 +272,10 @@ async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte,
   if (!catalogue) {
     let horsUcm = false;
     try { horsUcm = acces.horsUcm?.(contexte) ?? false; } catch { /* une déclaration illisible ne rend pas le fichier hors UCM */ }
-    rendre(numero, contexte, [], [], [], echec ?? (horsUcm ? undefined : 'catalogue-absent'));
+    // Hors UCM, les styles se jugent quand même : leurs variables de même valeur se cherchent dans les variables du fichier.
+    const stylesLibres = horsUcm && echec === undefined ? await constatsDesStyles(acces, contexte, null, 'libre') : [];
+    if (lecture !== numeroDeLecture) return;
+    rendre(numero, contexte, stylesLibres, [], [], echec ?? (horsUcm ? undefined : 'catalogue-absent'));
     return;
   }
   if (cataloguesAvecUnRefus.has(catalogue)) echec = 'refus-de-figma';
@@ -256,10 +284,12 @@ async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte,
   try { reglages = await acces.reglages(contexte); } catch { lus = false; /* sans réglages : aucune création, aucun constat écarté */ }
   const roles = rolesIgnoresDe(reglages.cles);
   const pageDifferente = laPageDiffere(acces, contexte, catalogue);
-  const tous = await controler(numero, acces, contexte, catalogue, reglages.ecriture, roles);
+  const controles = await controler(numero, acces, contexte, catalogue, reglages.ecriture, roles);
+  const styles = await constatsDesStyles(acces, contexte, catalogue, 'ucm');
+  const tous = [...controles, ...styles];
   // Une lecture plus récente a commencé pendant les contrôles : elle répond, celle-ci ne touche ni aux corrections retenues ni à la lecture gardée.
   if (lecture !== numeroDeLecture) return;
-  if (lus && !cataloguesAvecUnRefus.has(catalogue) && reper === reperDesLectures()) gardee = { catalogue, ecriture: reglages.ecriture, roles, tous, reper, pageDifferente };
+  if (lus && !cataloguesAvecUnRefus.has(catalogue) && reper === reperDesLectures()) gardee = { catalogue, ecriture: reglages.ecriture, roles, tous, styles, reper, pageDifferente };
   rendre(numero, contexte, tous, reglages.cles, roles, echec, pageDifferente);
 }
 
@@ -280,7 +310,7 @@ async function refiltrerLaLectureGardee(numero: number, acces: Acces, contexte: 
     const roles = rolesIgnoresDe(reglages.cles);
     // Les rôles ignorés (ou l'écriture choisie) ont changé : C82 se recalcule sur le catalogue gardé. Sinon les constats sont ceux de la lecture.
     const memeSource = roles.join('|') === garde.roles.join('|') && JSON.stringify(reglages.ecriture) === JSON.stringify(garde.ecriture);
-    const tous = memeSource ? garde.tous : await controler(numero, acces, contexte, garde.catalogue, reglages.ecriture, roles);
+    const tous = memeSource ? garde.tous : [...(await controler(numero, acces, contexte, garde.catalogue, reglages.ecriture, roles)), ...garde.styles];
     if (lecture !== numeroDeLecture || garde.reper !== reperDesLectures()) { sansEnvoi = true; return; }
     if (!memeSource) gardee = { ...garde, ecriture: reglages.ecriture, roles, tous };
     rendre(numero, contexte, tous, reglages.cles, roles, undefined, garde.pageDifferente);

@@ -133,8 +133,9 @@ chevron replie l'arbre sans changer la table.
 
 ### Catégories du mode Tokens
 
-Le modèle `src/ui/tokens/categories.ts` classe les cartes dans dix catégories ordonnées.
-Les catégories sont Noms, Variables manquantes, Crans, Alias, Modes, Valeurs, Couches, Types, Rangement et Scopes.
+Le modèle `src/ui/tokens/categories.ts` classe les cartes dans douze catégories ordonnées.
+Les catégories sont Noms, Variables manquantes, Crans, Alias, Modes, Valeurs, Couches, Types, Rangement, Scopes, Textes et Ombres.
+Textes et Ombres rangent les styles locaux dont des champs sont en dur (C95). Leur signe est celui d'un style de texte et celui d'une ombre, repris par la famille `rubrique-tokens`.
 Chaque catégorie porte son signe de la famille `rubrique-tokens` du kit et son nombre de cartes. Une carte peut regrouper plusieurs corrections.
 Les questions précèdent les autres cartes. Une catégorie vide est tenue seulement si l'analyse est complète. Si tous les constats sont ignorés, aucune catégorie n'est tenue.
 
@@ -145,6 +146,16 @@ C20 (genre `alias-de-composant`) juge un token de dimension de `components`, loc
 Les genres de structure que le kit rend sans correction ont leur carte : `variable-inconnue` va dans Variables manquantes, `rampe-autre-palette` et `sens-partage` dans Crans, `branche-de-mode` dans Modes, `role-en-double` dans Valeurs, `cible-inaccessible` dans Alias, `theme-en-double` dans Rangement. Les constats `couche` d'une même collection et d'une même couche visée forment une seule carte, qui compte les variables et les modes et déplie la liste des variables. `theme-non-reconnu` est une information en tête du mode Tokens, hors des cartes et de leurs nombres. Une question de structure montre ses réponses sans en cocher aucune ; la question du texte des boutons décrit le rendu, texte noir ou texte blanc, jamais le sens de la palette.
 
 Toutes les cases de l'onglet arrivent décochées, sauf le remplacement unique d'un alias C20 : un seul pied compte les noms cochés de Noms et les corrections de structure cochées. Appliquer écrit d'abord les renommages, puis les corrections de structure par identifiant de variable, que le sandbox relit avant d'écrire. Un échec des renommages arrête les corrections. Quand des renommages sont écrits et qu'aucune correction n'est cochée, Appliquer relit la structure après le `bilan` des renommages ; un refus, une erreur ou un abandon ne relit rien. Avant d'écrire une correction de scope ou d'alias de mode, le sandbox vérifie que la variable porte encore le nom lu avec le constat ; sinon il saute la correction en `objet-change`, et la relecture la propose de nouveau si elle tient. Chaque section qui a des cases porte « Tout cocher » et « Tout décocher » ; le pied porte « Tout cocher » global.
+
+### Styles locaux (C95)
+
+`lire-structure` lit les styles locaux de texte et d'effet une fois (`getLocalTextStylesAsync` et `getLocalEffectStylesAsync`, jamais les styles de peinture) et rend un constat C95 par style dont un champ est écrit en dur. Le constat existe en structure UCM et en structure libre. Hors UCM, le catalogue des variables du fichier ne se lit que si un champ est en dur.
+
+Les champs jugés sont ceux que l'Exporter refuse de publier en dur : famille de police, style de police, taille, interligne (sauf « Auto »), espacement des lettres, espacement et retrait des paragraphes quand ils ne sont pas nuls, puis, pour chaque ombre, la couleur, les deux décalages, le flou et l'étalement. Un flou de calque ou d'arrière-plan n'est pas jugé.
+
+Chaque champ montre toutes les variables de même valeur : une longueur à 1e-6 px près, une couleur à 8 bits par canal, une chaîne identique, une graisse par son nom ou son poids. Un interligne ou un espacement des lettres en pourcentage garde son pourcentage et se cherche sur sa mesure en pixels (taille × pourcentage). La carte donne la collection de la variable, et les modes où sa valeur égale celle du champ ; le mode ne se déduit jamais du dossier du style. La carte montre trois variables, puis un repli pour les suivantes, ou « Aucune variable de même valeur. ».
+
+Le constat ne porte ni correction ni question : une valeur identique ne prouve pas que la variable convient (décision 1.4 de P47). La carte n'a aucune action. En structure UCM elle dit que la publication sera refusée ; en structure libre, que l'Exporter peut publier les valeurs en dur. Dans un fichier hors UCM, les catégories Textes et Ombres s'affichent sous l'alerte, à la place des onglets (`vues/stylesHorsUcm.ts`).
 
 ## Lecture
 
