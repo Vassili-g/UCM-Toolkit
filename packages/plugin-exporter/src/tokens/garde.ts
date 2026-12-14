@@ -6,11 +6,14 @@ import {
   EXTENSION_ID_TOKENS,
   EXTENSION_MODES_TOKENS,
   EXTENSION_SELECTION_TOKENS,
+  EXTENSION_STYLE_FIGMA,
+  GROUPE_STYLES_TOKENS,
   axeDesExtensions,
   etatDuFormatDeTokens,
   fractionDOpaciteSelonVersion,
+  resoudreReferencesDtcg,
 } from '@ucm-kit/core/format';
-import { cheminDeReference, collecterReferences, indexerTokensDtcg, referencesAbsentes, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
+import { axesDeTokens, cheminDeReference, collecterReferences, conesDesAxes, indexerTokensDtcg, referencesAbsentes, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
 import type { SelectionDeTokens } from '@ucm-kit/core/format';
 import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 
@@ -55,6 +58,10 @@ function produitDesGroupes(groupes: Contexte[][]): Contexte[] {
   return groupes.reduce<Contexte[]>((contextes, options) => contextes.flatMap((contexte) => options.map((option) => ({ ...contexte, ...option }))), [{}]);
 }
 
+function cleDuContexte(contexte: Contexte): string {
+  return JSON.stringify(Object.entries(contexte).sort(([a], [b]) => a.localeCompare(b)));
+}
+
 /**
  * Les contextes du fichier complet : chaque combinaison d'un nom de mode par groupe d'axes. Une feuille d'un axe peut citer,
  * dans un seul de ses modes, une collection exclue d'un autre groupe (Theme en Blank qui cite Mode en Sombre, recette 8.4
@@ -67,7 +74,7 @@ export function contextesDuFichierComplet(complet: Arbre): Contexte[] {
   const vus = new Set<string>();
   const contextes: Contexte[] = [];
   const ajouter = (contexte: Contexte) => {
-    const cle = JSON.stringify(Object.entries(contexte).sort(([a], [b]) => a.localeCompare(b)));
+    const cle = cleDuContexte(contexte);
     if (vus.has(cle)) return;
     vus.add(cle);
     contextes.push(contexte);
@@ -111,25 +118,15 @@ const clesAtteintes = new WeakMap<object, Map<string, ReadonlySet<string>>>();
 
 /**
  * Les clés de contexte dont la valeur d'une feuille peut dépendre : son axe et ceux de toute feuille que ses références
- * atteignent, dans tous les modes, avec la clé des extensions de chacun. Une feuille d'un cycle dépend de tous les axes.
+ * atteignent, dans tous les modes et surcharges, y compris les références des réglages Figma d'un style.
  */
-function clesDeLaFeuille(document: Arbre, chemin: string, enCours: Set<string> = new Set()): ReadonlySet<string> {
-  const memoire = clesAtteintes.get(document) ?? clesAtteintes.set(document, new Map()).get(document) as Map<string, ReadonlySet<string>>;
-  const connues = memoire.get(chemin);
-  if (connues) return connues;
-  if (enCours.has(chemin)) return new Set(Object.keys(axesDuFichier(document)).flatMap((axe) => [axe, axeDesExtensions(axe)]));
-  enCours.add(chemin);
-  const feuille = feuilleDe(document, chemin);
-  const cles = new Set<string>();
-  const axe = feuille?.$extensions?.[EXTENSION_AXE_TOKENS];
-  if (typeof axe === 'string') cles.add(axe).add(axeDesExtensions(axe));
-  for (const reference of collecterReferences([feuille?.$value, feuille?.$extensions])) {
-    const cible = cheminDeReference(reference);
-    if (cible !== null) clesDeLaFeuille(document, cible, enCours).forEach((cle) => cles.add(cle));
+function clesDeLaFeuille(document: Arbre, chemin: string): ReadonlySet<string> {
+  if (!clesAtteintes.has(document)) {
+    // Le kit indexe par objet : une nouvelle racine permet de relire un document altéré entre deux appels de la garde.
+    const racine = { ...document };
+    clesAtteintes.set(document, conesDesAxes(racine, axesDeTokens(racine).axes));
   }
-  enCours.delete(chemin);
-  memoire.set(chemin, cles);
-  return cles;
+  return clesAtteintes.get(document)?.get(chemin) ?? new Set();
 }
 
 /**
@@ -204,8 +201,13 @@ function calculerLaValeurFinale(document: Arbre, chemin: string, contexte: Conte
   }
   const valeur = valeurLue(document, chemin, contexte);
   const cible = typeof valeur === 'string' ? cheminDeReference(valeur) : null;
-  if (cible === null) return valeur;
+  if (cible === null) return resoudreLesChamps(document, valeur, contexte, chaine);
   return valeurFinale(document, cible, contexte, chaine);
+}
+
+function resoudreLesChamps(document: Arbre, valeur: unknown, contexte: Contexte, vus: ReadonlySet<string> = new Set()): unknown {
+  const resolution = resoudreReferencesDtcg(valeur, (chemin) => valeurFinale(document, chemin, contexte, vus));
+  return resolution.resolue ? resolution.valeur : resolution;
 }
 
 /** Les feuilles d'un fichier, par `com.ucm.id`, avec leur chemin. */
@@ -225,6 +227,7 @@ export type Ecart = {
   attendu: unknown;
   obtenu: unknown;
   genre: 'valeur' | 'type' | 'reference-absente' | 'feuille-absente';
+  champ?: string;
 };
 
 export type OptionsDeLaGarde = {
@@ -249,8 +252,10 @@ export type TableDeReference = {
  */
 export class ValeursDeReference extends Map<string, unknown[]> {
   readonly calculees = new Set<string>();
+  private readonly contextesParCle = new Map<string, Contexte[]>();
+  readonly reglages = new Map<string, unknown[]>();
 
-  constructor(private readonly document: Arbre, private readonly contextes: Contexte[], private readonly feuilles: Map<string, { chemin: string }>) {
+  constructor(private readonly document: Arbre, private readonly contextes: Contexte[], private readonly feuilles: Map<string, { chemin: string; feuille: Feuille }>) {
     super();
   }
 
@@ -259,11 +264,49 @@ export class ValeursDeReference extends Map<string, unknown[]> {
     if (connues) return connues;
     const feuille = this.feuilles.get(cle);
     if (!feuille) return undefined;
-    const valeurs = this.contextes.map((contexte) => valeurFinale(this.document, feuille.chemin, contexte));
+    const contextes = this.contextesDe(cle);
+    const valeurs = contextes.map((contexte) => valeurFinale(this.document, feuille.chemin, contexte));
     this.set(cle, valeurs);
     this.calculees.add(cle);
+    if (feuille.chemin.startsWith(`${GROUPE_STYLES_TOKENS}.`)) {
+      this.reglages.set(cle, contextes.map((contexte) => resoudreLesChamps(this.document, feuille.feuille.$extensions?.[EXTENSION_STYLE_FIGMA], contexte)));
+      compteursDeLaGarde.composesCalcules += 1;
+    }
     return valeurs;
   }
+
+  /** Chaque contexte réduit aux axes de la feuille est calculé et comparé une fois. */
+  contextesDe(cle: string): Contexte[] {
+    const connus = this.contextesParCle.get(cle);
+    if (connus) return connus;
+    const feuille = this.feuilles.get(cle);
+    if (!feuille) return [];
+    const uniques = new Map<string, Contexte>();
+    for (const contexte of this.contextes) {
+      const reduit = contexteDeLaFeuille(this.document, feuille.chemin, contexte);
+      uniques.set(cleDuContexte(reduit), reduit);
+    }
+    const contextes = [...uniques.values()];
+    this.contextesParCle.set(cle, contextes);
+    return contextes;
+  }
+}
+
+/** Les tests comptent les calculs des composés et les comparaisons, sans dépendre de leur durée. */
+export const compteursDeLaGarde = { composesCalcules: 0, contextesCompares: 0 };
+
+function contextesDeLaComparaison(filtre: Arbre, chemin: string, reference: TableDeReference, cle: string): Contexte[] {
+  const clesDeReference = clesDeLaFeuille(reference.document, reference.feuilles.get(cle)!.chemin);
+  const clesDuFiltre = clesDeLaFeuille(filtre, chemin);
+  if ([...clesDuFiltre].every((cle) => clesDeReference.has(cle))) return reference.valeurs.contextesDe(cle);
+  // Une référence altérée peut ajouter un axe au filtre : ses autres modes doivent aussi révéler la perte.
+  const cles = new Set([...clesDeReference, ...clesDuFiltre]);
+  const uniques = new Map<string, Contexte>();
+  for (const contexte of reference.contextes) {
+    const reduit = Object.fromEntries(Object.entries(contexte).filter(([cle]) => cles.has(cle)));
+    uniques.set(cleDuContexte(reduit), reduit);
+  }
+  return [...uniques.values()];
 }
 
 /** Les métadonnées de toutes les feuilles restent présentes, pour voir une feuille absente du filtre ; leurs valeurs viennent à la demande. */
@@ -295,7 +338,8 @@ export function ecartsAvecLaReference(filtre: Arbre, reference: TableDeReference
     const axe = complete.feuille.$extensions?.[EXTENSION_AXE_TOKENS];
     const declaration = typeof axe === 'string' ? axesDuComplet[axe] : undefined;
     const attendues = reference.valeurs.get(cle) as unknown[];
-    reference.contextes.forEach((contexte, rang) => {
+    const parContexte = new Map(reference.valeurs.contextesDe(cle).map((contexte, rang) => [cleDuContexte(contexte), rang]));
+    contextesDeLaComparaison(filtre, chemin, reference, cle).forEach((contexte) => {
       if (typeof axe === 'string' && declaration) {
         const mode = contexte[axe];
         const choix = collectionDuChoix(filtre, complete.chemin);
@@ -303,26 +347,54 @@ export function ecartsAvecLaReference(filtre: Arbre, reference: TableDeReference
         const extension = contexte[axeDesExtensions(axe)];
         if (extension !== undefined && choix?.extensions?.includes(extension)) return;
       }
+      compteursDeLaGarde.contextesCompares += 1;
+      const rang = parContexte.get(cleDuContexte(contexteDeLaFeuille(reference.document, complete.chemin, contexte)))!;
       const attendu = attendues[rang];
       const obtenu = valeurFinale(filtre, chemin, contexteDuFichier(filtre, contexte));
       if (attendu === null || attendu === undefined) {
         if (obtenu !== null && obtenu !== undefined && !gains.includes(cle)) gains.push(cle);
         return;
       }
-      if (JSON.stringify(attendu) === JSON.stringify(obtenu)) return;
-      if (perteDejaConstatee(filtre, reference.document, chemin, contexte, options.modesPerdus)) return;
-      ecarts.push({ cle, chemin, contexte, attendu, obtenu, genre: 'valeur' });
+      const compose = chemin.startsWith(`${GROUPE_STYLES_TOKENS}.`);
+      if (!memeValeur(attendu, obtenu) && !perteDejaConstatee(filtre, reference.document, chemin, contexte, options.modesPerdus)) {
+        const ecart: Ecart = { cle, chemin, contexte, attendu, obtenu, genre: 'valeur' };
+        ecarts.push(...(compose ? ecartsDesChamps(ecart) : [ecart]));
+      }
+      if (compose) {
+        const attendu = reference.valeurs.reglages.get(cle)?.[rang];
+        const obtenu = resoudreLesChamps(filtre, feuille.$extensions?.[EXTENSION_STYLE_FIGMA], contexteDuFichier(filtre, contexte));
+        ecarts.push(...ecartsDesChamps({ cle, chemin, contexte, attendu, obtenu, genre: 'valeur' }, EXTENSION_STYLE_FIGMA));
+      }
     });
   }
   for (const [cle, { chemin, feuille }] of reference.feuilles) {
     if (feuilles.has(cle)) continue;
     const choix = collectionDuChoix(filtre, chemin);
     const selection = filtre.$extensions?.[EXTENSION_SELECTION_TOKENS] as SelectionDeTokens | undefined;
-    const attendue = options.feuillesGardees?.has(cle) ?? (!selection || (choix?.exportee === true
+    const style = chemin.startsWith(`${GROUPE_STYLES_TOKENS}.`);
+    const attendue = options.feuillesGardees?.has(cle) ?? (style ? styleAttendu(selection, chemin) : !selection || (choix?.exportee === true
       && !choix.dossiers?.includes(chemin.slice(choix.prefixe.length + 1).split('.')[0])));
     if (attendue) ecarts.push({ cle, chemin, contexte: {}, attendu: feuille, obtenu: undefined, genre: 'feuille-absente' });
   }
   return { ecarts, gains };
+}
+
+function styleAttendu(selection: SelectionDeTokens | undefined, chemin: string): boolean {
+  const [, sorte, ...segments] = chemin.split('.');
+  const choix = selection?.styles?.find((style) => style.sorte === sorte);
+  return !choix || (choix.exportee && !choix.dossiers?.includes(segments.length > 1 ? segments[0] : ''));
+}
+
+function ecartsDesChamps(ecart: Ecart, champ = ''): Ecart[] {
+  if (memeValeur(ecart.attendu, ecart.obtenu)) return [];
+  if (ecart.attendu && typeof ecart.attendu === 'object' && ecart.obtenu && typeof ecart.obtenu === 'object'
+    && Array.isArray(ecart.attendu) === Array.isArray(ecart.obtenu)) {
+    const cles = new Set([...Object.keys(ecart.attendu), ...Object.keys(ecart.obtenu)]);
+    return [...cles].flatMap((cle) => ecartsDesChamps({ ...ecart,
+      attendu: (ecart.attendu as Arbre)[cle], obtenu: (ecart.obtenu as Arbre)[cle],
+    }, champ ? `${champ}.${cle}` : cle));
+  }
+  return [{ ...ecart, champ: champ || '$value' }];
 }
 
 /** Les références du fichier, `com.ucm.aliasOpacity` comprises, qui ne désignent aucune feuille. */
@@ -379,7 +451,7 @@ function memeValeur(a: unknown, b: unknown): boolean {
 function sansDoublons(ecarts: Ecart[]): Ecart[] {
   const gardes: Ecart[] = [];
   for (const ecart of ecarts) {
-    if (gardes.some((ancien) => ancien.cle === ecart.cle && ancien.genre === ecart.genre
+    if (gardes.some((ancien) => ancien.cle === ecart.cle && ancien.genre === ecart.genre && ancien.champ === ecart.champ
       && memeValeur(ancien.attendu, ecart.attendu) && memeValeur(ancien.obtenu, ecart.obtenu)
       && Object.entries(ancien.contexte).every(([axe, mode]) => ecart.contexte[axe] === mode))) continue;
     gardes.push(ecart);
@@ -393,14 +465,19 @@ function sansDoublons(ecarts: Ecart[]): Ecart[] {
  * Une entrée sans identifiant se compare par son chemin. Les documents ne sont pas modifiés et chaque appel les relit.
  */
 export function garderLExportFiltre(filtre: Arbre, complet: Arbre, options: OptionsDeLaGarde = {}): Ecart[] {
-  const reference = tableDeReference(complet);
+  return garderAvecLaReference(filtre, tableDeReference(complet), options);
+}
+
+/** Compare un fichier à une table gardée par lecture, dont les valeurs restent calculées à la demande. */
+export function garderAvecLaReference(filtre: Arbre, reference: TableDeReference, options: OptionsDeLaGarde = {}): Ecart[] {
+  const complet = reference.document;
   const { ecarts } = ecartsAvecLaReference(filtre, reference, options);
   const absentes = referencesAbsentesDuFichier(filtre);
   if (absentes.length) {
     for (const [cle, { chemin, feuille }] of feuillesParCle(filtre)) {
       const manquantes = referencesAbsentes(collecterReferences(feuille), index.get(filtre)!) as string[];
       const situees = new Set<string>();
-      for (const contexte of reference.contextes) {
+      for (const contexte of reference.valeurs.contextesDe(cle)) {
         const local = contexteDuFichier(filtre, contexte);
         const citees = collecterReferences([valeurLue(filtre, chemin, local), entreeComposee(filtre, chemin, local)]);
         for (const absente of manquantes.filter((r) => citees.has(r))) {
@@ -419,12 +496,15 @@ export function garderLExportFiltre(filtre: Arbre, complet: Arbre, options: Opti
 /** Un point bloquant par écart, au format des autres constats de l'export de tokens. */
 export function constatsDeLaGarde(ecarts: readonly Ecart[]): PointACorriger[] {
   const causes = { valeur: 'Valeur différente', type: 'Type différent', 'reference-absente': 'Variable liée absente', 'feuille-absente': 'Variable absente' };
-  return ecarts.map((ecart) => ({
-    severite: 'danger',
-    famille: 'fichier',
-    titre: `La variable « ${ecart.chemin} » perd des données dans le fichier de tokens (${Object.entries(ecart.contexte).map(([axe, mode]) => `${axe} / ${mode}`).join(', ') || 'mode par défaut'}) :`,
-    elements: [`${causes[ecart.genre]}, valeur attendue ${JSON.stringify(ecart.attendu) ?? 'absente'}, valeur obtenue ${JSON.stringify(ecart.obtenu) ?? 'absente'}`],
-    impact: 'Le fichier de tokens ne conserve pas les données de cette variable.',
-    action: 'Transmettez ce constat au mainteneur du plugin. Actualisez dans le plugin après correction.',
-  }));
+  return ecarts.map((ecart) => {
+    const style = ecart.chemin.startsWith(`${GROUPE_STYLES_TOKENS}.`);
+    return {
+      severite: 'danger',
+      famille: 'fichier',
+      titre: `${style ? 'Le style' : 'La variable'} « ${ecart.chemin} » perd des données dans le fichier de tokens (${Object.entries(ecart.contexte).map(([axe, mode]) => `${axe} / ${mode}`).join(', ') || 'mode par défaut'}) :`,
+      elements: [`${ecart.champ ? `${ecart.champ}, ` : ''}${causes[ecart.genre]}, valeur attendue ${JSON.stringify(ecart.attendu) ?? 'absente'}, valeur obtenue ${JSON.stringify(ecart.obtenu) ?? 'absente'}`],
+      impact: `Le fichier de tokens ne conserve pas les données de ${style ? 'ce style' : 'cette variable'}.`,
+      action: 'Transmettez ce constat au mainteneur du plugin. Actualisez dans le plugin après correction.',
+    };
+  });
 }

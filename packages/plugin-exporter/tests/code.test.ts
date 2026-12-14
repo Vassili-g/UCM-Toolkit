@@ -3744,6 +3744,54 @@ test('P48 2.4 Publier inchangé reprend la génération et le verdict sans relan
   assert.equal(contenuConstruit.compteursDeLaReference.verdictsCalcules, avant + 1);
 });
 
+async function ajouterLesStylesDeLaGarde(h: ReturnType<typeof ouvrir>) {
+  const styles = ['Écrans/Orbe', 'Brouillons/Astre'].map((name, rang) => ({
+    id: `style-invente-${rang}`, key: `cle-style-inventee-${rang}`, name, description: '',
+    fontName: { family: 'Orbe', style: 'Regular' }, fontSize: 18,
+    lineHeight: { unit: 'PERCENT', value: 150 }, letterSpacing: { unit: 'PIXELS', value: 0 }, boundVariables: {},
+  } as TextStyle));
+  (await h.runtime.getLocalTextStylesAsync()).push(...styles);
+  return styles;
+}
+
+test('P47 3.6 Publier sur les mêmes octets reprend le verdict avec les styles', async () => {
+  const h = ouvrirModeTokens();
+  await ajouterLesStylesDeLaGarde(h);
+  await h.envoyer({ type: 'ui-ready' });
+  assert.ok(JSON.parse(contenuAffiche(h)).styles.typography['écrans'].orbe);
+  const generation = h.lireModeTokens().generation;
+  const instantaneAvant = JSON.stringify(h.lireModeTokens().instantane);
+  const avant = contenuConstruit.compteursDeLaReference.verdictsCalcules;
+  await publierLesTokens(h);
+  assert.equal(contenuConstruit.compteursDeLaReference.verdictsCalcules, avant + 1);
+  await publierLesTokens(h, 3);
+  assert.equal(h.lireModeTokens().generation, generation);
+  assert.equal(JSON.stringify(h.lireModeTokens().instantane), instantaneAvant);
+  assert.equal(contenuConstruit.compteursDeLaReference.verdictsCalcules, avant + 1);
+});
+
+test('P47 3.6 un style changé dans un dossier décoché renouvelle l’instantané et la garde entière', async () => {
+  const h = ouvrirModeTokens();
+  const styles = await ajouterLesStylesDeLaGarde(h);
+  await h.envoyer({ type: 'ui-ready' });
+  const etat = h.lireModeTokens().choix.etat;
+  await h.envoyer({ type: 'choix', choix: rangerLeChoix(choix.cocherUnDossierDeStyles(etat, 'typography', 'brouillons', false)) });
+  await laisserConstruire(h);
+  const contenu = contenuAffiche(h);
+  assert.equal(JSON.parse(contenu).styles.typography.brouillons, undefined);
+  await publierLesTokens(h);
+  const generation = h.lireModeTokens().generation;
+  const instantaneAvant = JSON.stringify(h.lireModeTokens().instantane);
+  const avant = { ...contenuConstruit.compteursDeLaReference };
+  styles[1].fontSize = 23;
+  await publierLesTokens(h, 3);
+  assert.notEqual(JSON.stringify(h.lireModeTokens().instantane), instantaneAvant);
+  assert.ok(h.lireModeTokens().generation > generation);
+  assert.equal(contenuAffiche(h), contenu);
+  assert.equal(contenuConstruit.compteursDeLaReference.verdictsCalcules, avant.verdictsCalcules + 1);
+  assert.equal(contenuConstruit.compteursDeLaReference.construites, avant.construites + 1);
+});
+
 test('P48 2.4 une description dans Keys exclue renouvelle la génération et la garde entière', async () => {
   const h = ouvrirModeTokens();
   await h.envoyer({ type: 'ui-ready' });

@@ -15,6 +15,124 @@ import { mulberry32 } from '../../kit/tests/stress/commun/prng';
 
 type Arbre = Record<string, any>;
 
+function composesInventes(): Arbre {
+  return {
+    $extensions: { 'com.ucm.formatVersion': 4, 'com.ucm.axes': {
+      mesures: { modes: ['petit', 'grand'], default: 'petit' },
+      encres: { modes: ['jour', 'nuit'], default: 'jour' },
+      inutile: { modes: ['est', 'ouest'], default: 'est' },
+    } },
+    mesures: { taille: { $type: 'dimension', $value: { value: 18, unit: 'px' }, $extensions: {
+      'com.ucm.axis': 'mesures', 'com.ucm.modes': { petit: { value: 18, unit: 'px' }, grand: { value: 24, unit: 'px' } },
+    } } },
+    encres: { encre: { $type: 'color', $value: { colorSpace: 'srgb', components: [0, 0, 0], alpha: 1 }, $extensions: {
+      'com.ucm.axis': 'encres', 'com.ucm.modes': {
+        jour: { colorSpace: 'srgb', components: [0, 0, 0], alpha: 1 }, nuit: { colorSpace: 'srgb', components: [1, 1, 1], alpha: 1 },
+      },
+    } } },
+    styles: {
+      typography: { orbe: { $type: 'typography', $value: { fontSize: '{mesures.taille}', fontFamily: 'Orbe', fontWeight: 400, lineHeight: 1.5, letterSpacing: { value: 0, unit: 'px' } } } },
+      shadow: { halo: { $type: 'shadow', $value: [{ color: '{encres.encre}', offsetX: '{mesures.taille}', offsetY: { value: 2, unit: 'px' }, blur: { value: 4, unit: 'px' }, spread: { value: 0, unit: 'px' }, inset: false }] } },
+      gradient: { aube: { $type: 'gradient', $value: [{ color: '{encres.encre}', position: 0 }, { color: '{encres.encre}', position: 1 }] } },
+    },
+  };
+}
+
+for (const [sorte, nom, champ, alterer] of [
+  ['typography', 'orbe', 'fontSize', (v: Arbre) => { v.fontSize = { value: 97, unit: 'px' }; }],
+  ['shadow', 'halo', '0.color', (v: Arbre) => { v[0].color = { colorSpace: 'srgb', components: [0.2, 0.3, 0.4], alpha: 1 }; }],
+  ['gradient', 'aube', '1.position', (v: Arbre) => { v[1].position = 0.8; }],
+] as const) {
+  test(`P47 3.6 le champ ${champ} altéré du composé ${nom} est refusé avec son chemin et son champ`, async () => {
+    const { garderLExportFiltre, constatsDeLaGarde } = await import('../src/tokens/garde');
+    const complet = composesInventes();
+    const filtre = structuredClone(complet);
+    alterer(filtre.styles[sorte][nom].$value);
+    const ecarts = garderLExportFiltre(filtre, complet);
+    assert.ok(ecarts.some((e) => e.champ?.startsWith(champ)));
+    const points = constatsDeLaGarde(ecarts);
+    assert.ok(points.some((p) => p.severite === 'danger' && p.titre.includes(`styles.${sorte}.${nom}`)
+      && p.elements?.some((e) => e.includes(champ))));
+  });
+}
+
+test('P47 3.6 un composé compare les valeurs finales de ses références imbriquées', async () => {
+  const { garderLExportFiltre } = await import('../src/tokens/garde');
+  const complet = composesInventes();
+  delete complet.$extensions['com.ucm.axes'];
+  delete complet.mesures.taille.$extensions;
+  const filtre = structuredClone(complet);
+  filtre.styles.typography.orbe.$value.fontSize = { value: 18, unit: 'px' };
+  assert.deepEqual(garderLExportFiltre(filtre, complet), []);
+});
+
+test('P47 3.6 le composé compare neuf contextes de ses deux axes et aucun de l’axe inutile', async () => {
+  const { tableDeReference, ecartsAvecLaReference, compteursDeLaGarde } = await import('../src/tokens/garde');
+  const complet = composesInventes();
+  const filtre = structuredClone(complet);
+  filtre.styles = { shadow: filtre.styles.shadow };
+  delete filtre.mesures;
+  delete filtre.encres;
+  const reference = tableDeReference(complet);
+  assert.equal(reference.valeurs.calculees.size, 0);
+  const avant = compteursDeLaGarde.contextesCompares;
+  const { ecarts } = ecartsAvecLaReference(filtre, reference, { feuillesGardees: new Set() });
+  assert.equal(compteursDeLaGarde.contextesCompares - avant, 9);
+  assert.equal(new Set(ecarts.map((e) => JSON.stringify(e.contexte))).size, 9);
+  assert.ok(ecarts.every((e) => !('inutile' in e.contexte)));
+  assert.equal(reference.valeurs.get('styles.shadow.halo')?.length, 9);
+  assert.deepEqual([...reference.valeurs.calculees], ['styles.shadow.halo']);
+});
+
+test('P47 3.6 deux vérifications de la même lecture calculent la référence du composé une fois', async () => {
+  const { construireLeContenu, verifierLExport } = await import('../src/tokens/contenuConstruit');
+  const garde = await import('../src/tokens/garde');
+  const { lecture, depart } = deuxAxes();
+  lecture.stylesDeTexte.push({ id: 'orbe', key: 'orbe', name: 'Écrans/Orbe', description: '',
+    fontName: { family: 'Orbe', style: 'Regular' }, fontSize: 18, lineHeight: { unit: 'PERCENT', value: 150 },
+    letterSpacing: { unit: 'PIXELS', value: 0 }, boundVariables: {},
+  } as TextStyle);
+  const avant = garde.compteursDeLaGarde.composesCalcules;
+  for (const choix of [depart, cocherUneCollection(depart, 'composants', false)]) {
+    const contenu = construireLeContenu(lecture, choix, { etat: 'local' });
+    assert.equal(verifierLExport(lecture, choix, contenu.empreinte).ok, true);
+  }
+  assert.equal(garde.compteursDeLaGarde.composesCalcules - avant, 1);
+});
+
+test('P47 3.6 une référence altérée qui ajoute un axe ne masque pas sa perte hors défaut', async () => {
+  const { garderLExportFiltre } = await import('../src/tokens/garde');
+  const complet = composesInventes();
+  complet.styles.typography.orbe.$value.fontSize = { value: 18, unit: 'px' };
+  const filtre = structuredClone(complet);
+  filtre.styles.typography.orbe.$value.fontSize = '{mesures.taille}';
+  const ecarts = garderLExportFiltre(filtre, complet);
+  assert.ok(ecarts.some((e) => e.chemin === 'styles.typography.orbe' && e.contexte.mesures === 'grand' && e.champ?.startsWith('fontSize')));
+});
+
+test('P47 3.6 un réglage Figma altéré nomme son champ dans le composé', async () => {
+  const { garderLExportFiltre } = await import('../src/tokens/garde');
+  const complet = composesInventes();
+  complet.styles.typography.orbe.$extensions = { 'com.ucm.figmaStyle': { textCase: 'UPPER' } };
+  const filtre = structuredClone(complet);
+  filtre.styles.typography.orbe.$extensions['com.ucm.figmaStyle'].textCase = 'LOWER';
+  const ecarts = garderLExportFiltre(filtre, complet);
+  assert.ok(ecarts.some((e) => e.chemin === 'styles.typography.orbe' && e.champ === 'com.ucm.figmaStyle.textCase'));
+});
+
+test('P47 3.6 un style gardé absent est refusé et un dossier décoché reste volontaire', async () => {
+  const { garderLExportFiltre } = await import('../src/tokens/garde');
+  const complet = composesInventes();
+  complet.styles.typography = { atelier: { orbe: complet.styles.typography.orbe } };
+  for (const dossiers of [[], ['atelier']]) {
+    const filtre = structuredClone(complet);
+    delete filtre.styles.typography.atelier.orbe;
+    filtre.$extensions['com.ucm.selection'] = { collections: [], libraries: [], styles: [{ sorte: 'typography', exportee: true, dossiers }] };
+    const ecarts = garderLExportFiltre(filtre, complet);
+    assert.equal(ecarts.some((e) => e.genre === 'feuille-absente' && e.chemin === 'styles.typography.atelier.orbe'), dossiers.length === 0);
+  }
+});
+
 function banc(parCollection = 60) {
   const f = fichierDeTaille({ parCollection });
   avecDesCles(f.fichier);
