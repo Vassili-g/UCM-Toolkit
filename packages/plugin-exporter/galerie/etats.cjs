@@ -106,7 +106,7 @@ const PUBLICATION_GITLAB = textesDePublication(TERMES_GITLAB);
  * Gestion des tokens désactivée, les collections du fichier ne sont pas lues :
  * aucun résumé n'arrive.
  */
-const ouverture = (cause, tokens = TOKENS_PRESENTS, termes = TERMES_GITHUB, gestion = true) => {
+const ouverture = (cause, tokens = TOKENS_PRESENTS, termes = TERMES_GITHUB, gestion = true, precision = {}) => {
   // Sans configuration valide, le sandbox n'envoie aucun dépôt visé.
   const sansDepot = cause === 'non-configure';
   const gitlab = termes === TERMES_GITLAB;
@@ -119,7 +119,7 @@ const ouverture = (cause, tokens = TOKENS_PRESENTS, termes = TERMES_GITHUB, gest
         type: 'connection',
         ...etatDeConnexion(cause, sansDepot
           ? { repli: 'aucun-depot' }
-          : { termes, nom: DEPOTS_PUBLICS[gitlab ? 'gitlab' : 'github'].nom }),
+          : { termes, nom: DEPOTS_PUBLICS[gitlab ? 'gitlab' : 'github'].nom, ...precision }),
       },
     },
     sansDepot
@@ -1227,6 +1227,19 @@ const ETATS = [
     atteinte: [
       ...ouverture('depot-introuvable', TOKENS_PRESENTS, TERMES_GITLAB),
       carteTestee('gitlab', 'depot-introuvable', { statut: 404 }),
+      ...OUVRIR_DEPOTS,
+      { clic: `${carte(1)} .carte-depot-nom` },
+    ],
+  },
+  {
+    id: 'depots-actif-branche-introuvable',
+    titre: 'Branche de base introuvable, carte dépliée',
+    quand: 'Le dépôt répond, mais la branche de base écrite dans la configuration n’existe pas : « master » au lieu de « main ».',
+    regarder: "La pastille et la carte nomment la branche fautive, sans accuser l'adresse du dépôt. Le geste renvoie à la branche de base de la configuration.",
+    existe: true,
+    atteinte: [
+      ...ouverture('branche-introuvable', TOKENS_PRESENTS, TERMES_GITHUB, true, { branche: 'master' }),
+      carteTestee('github', 'branche-introuvable', { statut: 404, branche: 'master' }),
       ...OUVRIR_DEPOTS,
       { clic: `${carte(1)} .carte-depot-nom` },
     ],

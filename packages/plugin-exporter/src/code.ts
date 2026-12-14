@@ -231,7 +231,7 @@ async function testerDepot(id: string): Promise<void> {
   const diagnostic = await diagnostiquerConnexion(forgeDe(lu.config));
   if (generationsDesDepots.get(id) !== generation) return;
   const destination = etatDuDepot(diagnostic.layout, depotVise(lu.config), lu.tokens).resume;
-  postDepotTeste(id, generation, diagnostic.cause, { statut: diagnostic.statut, detail: diagnostic.detail, termes }, destination);
+  postDepotTeste(id, generation, diagnostic.cause, { statut: diagnostic.statut, detail: diagnostic.detail, branche: diagnostic.branche, termes }, destination);
 }
 
 /** Un point bloquant de l'export, dans la forme que l'interface rend par la carte commune des constats. */
@@ -346,7 +346,7 @@ async function testerConnexion(instantane: Instantane, generation: number): Prom
   postDepotTeste(actif, generationDeCarte, 'verification', { termes }, null);
   const diagnostic = await diagnostiquerConnexion(forgeDe(validation.config));
   if (generation !== generationDeConnexion) return;
-  const precision = { statut: diagnostic.statut, detail: diagnostic.detail, termes };
+  const precision = { statut: diagnostic.statut, detail: diagnostic.detail, branche: diagnostic.branche, termes };
   postConnection(diagnostic.cause, { ...precision, nom });
   postDepot(diagnostic.layout, validation.config, tokens);
   if (generationsDesDepots.get(actif) === generationDeCarte) {
@@ -1484,6 +1484,7 @@ async function signalerEchecDePublication(
 ): Promise<void> {
   const message = error instanceof Error ? error.message : 'Erreur inconnue.';
   const statut = error instanceof ErreurDeForge ? error.status : null;
+  const brancheIntrouvable = error instanceof ErreurDeForge ? error.brancheIntrouvable ?? null : null;
   // La réponse de la forge est un fait de publication ; le verdict dit ce que le
   // designer a entre les mains.
   const textes = termes ? textesDePublication(termes) : null;
@@ -1504,10 +1505,13 @@ async function signalerEchecDePublication(
   const sansFichier = fichier.content === null;
   postStatus('error', textes?.echec ?? (sansFichier ? ECHEC_GENERIQUE : 'Échec de la publication. Le fichier a été téléchargé sur votre poste.'), provenance);
   const geste = termes
-    ? gesteApresEchecDePublication(statut, termes, message)
+    ? gesteApresEchecDePublication(statut, termes, message, brancheIntrouvable)
     : 'La demande n’a pas abouti. Réessayez ; si l’erreur persiste, relancez le plugin.';
   versUi({ type: 'echec-publication', cause: termes && statut !== null
-    ? etatDeConnexion(causeDepuisStatut(statut), { statut, termes }).pastille : TEXTES.composant.echecPublication, geste,
+    ? etatDeConnexion(
+      brancheIntrouvable !== null ? 'branche-introuvable' : causeDepuisStatut(statut),
+      { statut, termes, ...(brancheIntrouvable !== null ? { branche: brancheIntrouvable } : {}) },
+    ).pastille : TEXTES.composant.echecPublication, geste,
     reponse: message, forge: termes?.forge ?? '', ...provenance });
   versUi({
     type: 'verdict',

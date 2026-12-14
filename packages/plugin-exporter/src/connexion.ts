@@ -26,6 +26,12 @@ export type CauseConnexion =
   | 'acces-refuse'
   | 'depot-introuvable'
   /**
+   * Le dépôt répond, mais la forge ne trouve pas sa branche de base. Sans cette
+   * cause, une branche fautive passait pour un dépôt connecté, puis pour une
+   * adresse fausse à la publication.
+   */
+  | 'branche-introuvable'
+  /**
    * Le repository répond, mais son `ucm.config.json` est illisible et
    * `repositoryLayout` refuse alors l'export. Le lire au test de connexion
    * transforme un blocage découvert après le travail en information immédiate :
@@ -64,6 +70,14 @@ export function causeDepuisStatut(statut: number | null): CauseConnexion {
   return 'forge-indisponible';
 }
 
+/** Ce que `causeDeLErreur` lit d'une erreur de forge : sa forme, sans importer la classe. */
+type ErreurLue = { status: number | null; brancheIntrouvable: string | null };
+
+/** La cause d'une erreur de forge : une branche de base introuvable passe avant le statut 404. */
+export function causeDeLErreur(erreur: ErreurLue): CauseConnexion {
+  return erreur.brancheIntrouvable === null ? causeDepuisStatut(erreur.status) : 'branche-introuvable';
+}
+
 /** Ce que `etatDeConnexion` lit en plus de la cause. */
 export type PrecisionConnexion = {
   /** Le statut qu'a rendu la forge. */
@@ -72,6 +86,8 @@ export type PrecisionConnexion = {
   detail?: string;
   /** Les termes de la forge visée ; absents tant que l'URL ne se lit pas. */
   termes?: TermesDeForge | null;
+  /** La branche de base que la forge ne trouve pas, pour la cause `branche-introuvable`. */
+  branche?: string;
   /** Le nom du dépôt actif, dernier segment de son adresse. */
   nom?: string;
   /** Pourquoi aucun dépôt n'est visé, pour la cause `non-configure`. */
@@ -138,6 +154,14 @@ export function etatDeConnexion(cause: CauseConnexion, precision: PrecisionConne
         geste:
           `${termes?.forge ?? 'La forge'} ne trouve aucun ${depot} à cette adresse avec ce jeton. `
           + `Vérifiez l’URL. Si le ${depot} est privé, donnez au jeton l’accès à ce ${depot}.`,
+      };
+    case 'branche-introuvable':
+      return {
+        state: 'disconnected',
+        pastille: nomme(`Branche « ${precision.branche ?? 'de base'} » introuvable`),
+        geste:
+          `${forge} ne trouve aucune branche « ${precision.branche ?? 'de base'} » dans ce ${depot}. `
+          + 'Corrigez la branche de base dans la configuration, puis enregistrez.',
       };
     case 'reseau':
       return {
@@ -206,6 +230,7 @@ export function etatDeCarte(cause: CauseConnexion, precision: PrecisionConnexion
     'jeton-refuse': 'Jeton refusé',
     'acces-refuse': 'Accès refusé',
     'depot-introuvable': `${avecMajuscule(depot)} introuvable`,
+    'branche-introuvable': 'Branche introuvable',
     'depot-mal-decrit': `Configuration du dépôt invalide`,
     reseau: `${termes?.forge ?? 'Forge'} injoignable`,
     'forge-indisponible': `${termes?.forge ?? 'Forge'} indisponible`,
@@ -234,7 +259,15 @@ export function etatDeCarte(cause: CauseConnexion, precision: PrecisionConnexion
  * le vocabulaire de la connexion, parce que ce sont les mêmes faits vus au même
  * endroit. Les recopier ici en ferait un second domicile, promis à diverger.
  */
-export function gesteApresEchecDePublication(statut: number | null, termes: TermesDeForge, reponse = ''): string {
+export function gesteApresEchecDePublication(
+  statut: number | null,
+  termes: TermesDeForge,
+  reponse = '',
+  brancheIntrouvable: string | null = null,
+): string {
+  if (brancheIntrouvable !== null) {
+    return etatDeConnexion('branche-introuvable', { termes, branche: brancheIntrouvable }).geste ?? '';
+  }
   if (statut === null && reponse) {
     return `${reponse} Si le problème persiste, transmettez ce message au mainteneur du plugin.`;
   }

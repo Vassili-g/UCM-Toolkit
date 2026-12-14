@@ -1063,7 +1063,10 @@ dépôt. Un projet ne s'enregistre qu'une fois. `validateSettings()` valide
 chaque entrée avec son propre jeton : l'ouverture, le pré-vol, la publication et
 l'enregistrement passent tous par elle. À la saisie, un jeton dont le préfixe
 désigne l'autre forge est refusé : `ghp_` et `github_pat_` pour GitHub, `glpat-`
-pour GitLab. L'interface ne reçoit que la présence d'un jeton, par dépôt.
+pour GitLab. Un jeton qui contient un caractère hors de l'ASCII visible (espace,
+retour à la ligne, caractère typographique) est refusé aussi, qu'il soit saisi
+ou enregistré : `fetch` ne peut pas l'envoyer. L'interface ne reçoit que la
+présence d'un jeton, par dépôt.
 
 | Geste | Écritures | Interruption entre deux écritures |
 |---|---|---|
@@ -1117,10 +1120,14 @@ la version du schéma, la mesure de la dernière analyse et le format de tokens
 lu. La destination et les dépôts restent dans le tiroir du pied.
 Le pied nomme le dépôt et sa branche. Une connexion refusée y donne accès à
 la carte du dépôt actif. Le test lit le
-dépôt (`GET /repos/{owner}/{repo}` sur GitHub, `GET /projects/:id` sur GitLab),
-automatiquement à l'ouverture, hors export local, et après chaque sauvegarde. Un 401, un 403 et un
+dépôt (`GET /repos/{owner}/{repo}` sur GitHub, `GET /projects/:id` sur GitLab), puis sa
+branche de base (`GET /repos/{owner}/{repo}/branches/{branche}`,
+`GET /projects/:id/repository/branches/:branche`), automatiquement à l'ouverture, hors export local, et après chaque sauvegarde. Un 401, un 403 et un
 404 donnent chacun leur cause et leur geste ; sur GitLab, le 404 dit que le
-projet peut être privé et que le jeton doit y avoir accès. Le manifest n'autorise
+projet peut être privé et que le jeton doit y avoir accès. Un 404 sur la branche, le
+dépôt étant trouvé, donne la cause `branche-introuvable` ; la publication la
+reprend quand la référence de la base répond 404. Chaque appel de forge échoue
+après `DELAI_D_APPEL_MS` (30 s, `src/forges/forge.ts`), comme un échec réseau. Le manifest n'autorise
 que `https://api.github.com` et `https://gitlab.com`.
 
 **Les mots d'une forge se lisent à un seul endroit.** `src/forges/termes.ts`

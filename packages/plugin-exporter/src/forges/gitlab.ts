@@ -8,7 +8,7 @@
  */
 import { API_GITLAB } from '@ucm-kit/core/protocoles';
 import { decodeBase64 } from '../base64';
-import { corpsJsonDeLaReponse, derniereVersionDuFichier, ErreurDeForge } from './forge';
+import { corpsJsonDeLaReponse, derniereVersionDuFichier, erreurDeBrancheIntrouvable, ErreurDeForge, fetchAvecDelai, testerLeDepotEtSaBranche } from './forge';
 import type { DemandeCreee, DemandeOuverte, EcritureDemandee, FichierLu, Forge, ListeDeFichiers } from './forge';
 import type { ConfigurationDeForge } from './github';
 import { TERMES_GITLAB } from './termes';
@@ -70,7 +70,7 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
   async function gitlabRequest<T>(path: string, init: RequestInit = {}, allowNotFound = false): Promise<T | null> {
     let response: Response;
     try {
-      response = await fetch(`${API_GITLAB}${path}`, {
+      response = await fetchAvecDelai(`${API_GITLAB}${path}`, {
         ...init,
         // Une lecture servie par le cache du navigateur peut montrer ouverte
         // une merge request déjà fermée : l'export la croirait déposée.
@@ -186,8 +186,11 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
     if (!startSha) {
       const base = await gitlabRequest<{ commit?: { id?: string } }>(
         `${projet}/repository/branches/${encodeURIComponent(ecriture.base)}`,
+        {},
+        true,
       );
-      startSha = base?.commit?.id;
+      if (!base) throw erreurDeBrancheIntrouvable(ecriture.base);
+      startSha = base.commit?.id;
       if (!startSha) throw new ErreurDeForge('La branche de base ne peut pas être lue. Faites vérifier cette branche par un développeur.');
     }
 
@@ -236,7 +239,8 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
   return {
     termes: TERMES_GITLAB,
     baseBranch: config.baseBranch,
-    testerDepot: async () => { await gitlabRequest(projet); },
+    testerDepot: () => testerLeDepotEtSaBranche(() => gitlabRequest(projet),
+      () => gitlabRequest(`${projet}/repository/branches/${encodeURIComponent(config.baseBranch)}`, {}, true), config.baseBranch),
     lireFichier,
     listerFichiers,
     derniereVersion,

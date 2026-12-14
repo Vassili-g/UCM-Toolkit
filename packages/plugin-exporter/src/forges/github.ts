@@ -5,7 +5,7 @@
  */
 import { API_GITHUB } from '@ucm-kit/core/protocoles';
 import { decodeBase64, encodeBase64 } from '../base64';
-import { corpsJsonDeLaReponse, derniereVersionDuFichier, ErreurDeForge } from './forge';
+import { corpsJsonDeLaReponse, derniereVersionDuFichier, erreurDeBrancheIntrouvable, ErreurDeForge, fetchAvecDelai, testerLeDepotEtSaBranche } from './forge';
 import type { DemandeCreee, DemandeOuverte, EcritureDemandee, FichierLu, Forge, ListeDeFichiers } from './forge';
 import { TERMES_GITHUB } from './termes';
 
@@ -67,7 +67,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
   async function githubRequest<T>(path: string, init: RequestInit = {}, allowNotFound = false): Promise<T | null> {
     let response: Response;
     try {
-      response = await fetch(`${API_GITHUB}${path}`, {
+      response = await fetchAvecDelai(`${API_GITHUB}${path}`, {
         ...init,
         // GitHub sert ses lectures avec `Cache-Control: max-age=60`. Le cache
         // du navigateur rendait alors, une minute durant, une pull request
@@ -192,8 +192,10 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
   async function publier(ecriture: EcritureDemandee): Promise<DemandeCreee> {
     const baseRef = await githubRequest<{ object: { sha: string } }>(
       `/repos/${repository}/git/ref/heads/${encodePath(ecriture.base)}`,
+      {},
+      true,
     );
-    if (!baseRef) throw new ErreurDeForge('La branche de base ne peut pas être lue. Faites vérifier cette branche par un développeur.');
+    if (!baseRef) throw erreurDeBrancheIntrouvable(ecriture.base);
 
     await githubRequest(`/repos/${repository}/git/refs`, {
       method: 'POST',
@@ -236,7 +238,8 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
   return {
     termes: TERMES_GITHUB,
     baseBranch: config.baseBranch,
-    testerDepot: async () => { await githubRequest(`/repos/${repository}`); },
+    testerDepot: () => testerLeDepotEtSaBranche(() => githubRequest(`/repos/${repository}`),
+      () => githubRequest(`/repos/${repository}/branches/${encodePath(config.baseBranch)}`, {}, true), config.baseBranch),
     lireFichier,
     listerFichiers,
     derniereVersion,

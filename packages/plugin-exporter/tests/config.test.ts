@@ -127,6 +127,52 @@ test('un jeton saisi dont le préfixe désigne l’autre forge est refusé à la
   assert.match(versGithub.errors.jeton ?? '', /jeton GitLab\. Collez un Personal Access Token GitHub/);
 });
 
+/**
+ * Régression C3 (P50 3.3) : un jeton collé avec un retour à la ligne, une espace intérieure ou un caractère
+ * typographique était accepté, puis `fetch` levait `TypeError` à chaque appel et la pastille disait « injoignable ».
+ */
+test('un jeton que fetch ne peut pas envoyer est refusé à la saisie, avec le geste de sa forge', () => {
+  // Une espace ou une tabulation passe dans un en-tête, mais n'appartient à aucun jeton : le refus les couvre avec le reste.
+  for (const jeton of ['ghp_abc\ndef', 'ghp_abc def', 'ghp_abc…def', 'ghp_abc\tdef', 'ghp_é']) {
+    if (/[\n…]/.test(jeton)) assert.throws(() => new Headers({ Authorization: `Bearer ${jeton}` }), TypeError, `précondition : fetch refuse ${JSON.stringify(jeton)}`);
+    const validation = validateSettings({ repoUrl: 'https://github.com/o/r', baseBranch: 'main', jeton });
+    assert.equal(validation.valid, false, JSON.stringify(jeton));
+    assert.equal(validation.config, null);
+    assert.equal(
+      validation.errors.jeton,
+      'Ce jeton contient une espace ou un caractère invalide. Copiez de nouveau le Personal Access Token depuis GitHub, puis collez-le ici.',
+    );
+  }
+  const gitlab = validateSettings({ repoUrl: 'https://gitlab.com/g/p', baseBranch: 'main', jeton: 'glpat-a b' });
+  assert.match(gitlab.errors.jeton ?? '', /^Ce jeton contient une espace ou un caractère invalide\. Copiez de nouveau le jeton d’accès depuis GitLab, puis collez-le ici\.$/);
+});
+
+test('une espace ou un retour à la ligne en bordure du jeton est retiré, pas refusé', () => {
+  const validation = validateSettings({ repoUrl: 'https://github.com/o/r', baseBranch: 'main', jeton: '  ghp_abc\n' });
+  assert.equal(validation.valid, true);
+  assert.equal(validation.config?.jeton, 'ghp_abc');
+});
+
+test('une adresse illisible refuse aussi un jeton invalide, sans nommer de forge', () => {
+  const validation = validateSettings({ repoUrl: 'pas une adresse', baseBranch: 'main', jeton: 'ghp_abc\ndef' });
+  assert.equal(validation.errors.jeton, 'Ce jeton contient une espace ou un caractère invalide. Copiez-le de nouveau, puis collez-le ici.');
+});
+
+test('un jeton enregistré invalide ne se conserve pas quand le champ reste vide', () => {
+  const conserve = validateSettings(
+    { repoUrl: 'https://github.com/o/r', baseBranch: 'main', jeton: '' },
+    { jeton: 'ghp_abc\ndef', forge: 'github' },
+  );
+  assert.equal(conserve.valid, false);
+  assert.equal(conserve.config, null);
+  assert.match(conserve.errors.jeton ?? '', /^Ce jeton contient une espace ou un caractère invalide\. Copiez de nouveau le Personal Access Token depuis GitHub/);
+  const valide = validateSettings(
+    { repoUrl: 'https://github.com/o/r', baseBranch: 'main', jeton: '' },
+    { jeton: 'ghp_abc', forge: 'github' },
+  );
+  assert.equal(valide.config?.jeton, 'ghp_abc');
+});
+
 /** Un `clientStorage` en mémoire, qui relève chaque écriture et peut tomber en panne. */
 function stockageFigma(initial: Record<string, unknown> = {}) {
   const valeurs = new Map(Object.entries(initial));

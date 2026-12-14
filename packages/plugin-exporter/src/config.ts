@@ -154,6 +154,13 @@ export function forgeDuPrefixe(jeton: string): NomDeForge | null {
   return null;
 }
 
+/**
+ * Un jeton que `fetch` peut envoyer dans un en-tête : l'ASCII visible seul. Un
+ * retour à la ligne, une espace intérieure ou un caractère typographique collé
+ * avec lui faisait lever `TypeError` à chaque appel, lu comme une panne réseau.
+ */
+const JETON_ENVOYABLE = /^[\x21-\x7e]+$/;
+
 /** Le jeton enregistré pour un dépôt, et la forge qui l'a reçu. */
 export type JetonEnregistre = { jeton: string; forge: NomDeForge | null };
 
@@ -184,11 +191,16 @@ export function validateSettings(
   if (adresse) {
     const termes = TERMES[adresse.forge];
     const prefixe = forgeDuPrefixe(saisi);
-    if (saisi && prefixe && prefixe !== adresse.forge) {
+    const invalide = `Ce jeton contient une espace ou un caractère invalide. Copiez de nouveau le ${termes.nomDuJeton} depuis ${termes.forge}, puis collez-le ici.`;
+    if (saisi && !JETON_ENVOYABLE.test(saisi)) {
+      errors.jeton = invalide;
+      jeton = '';
+    } else if (saisi && prefixe && prefixe !== adresse.forge) {
       errors.jeton = `Ce jeton est un jeton ${TERMES[prefixe].forge}. Collez un ${termes.nomDuJeton} ${termes.forge}.`;
       jeton = '';
     } else if (!saisi && stocke && forgeStockee === adresse.forge) {
-      jeton = stocke;
+      if (JETON_ENVOYABLE.test(stocke)) jeton = stocke;
+      else errors.jeton = invalide;
     } else if (!saisi && stocke) {
       errors.jeton = `Le jeton enregistré ne sert pas pour ${termes.forge}. Collez un ${termes.nomDuJeton} ${termes.forge}.`;
     } else if (!saisi) {
@@ -196,6 +208,9 @@ export function validateSettings(
     }
   } else if (!saisi && !stocke) {
     errors.jeton = 'Collez un jeton d’accès pour connecter ce dépôt.';
+  } else if (!JETON_ENVOYABLE.test(saisi || stocke)) {
+    errors.jeton = 'Ce jeton contient une espace ou un caractère invalide. Copiez-le de nouveau, puis collez-le ici.';
+    jeton = '';
   }
 
   if (!adresse || !baseBranch || !jeton || errors.jeton) {
