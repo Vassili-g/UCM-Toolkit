@@ -61,7 +61,7 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
 - [ ] 3.7 (en cours : p47_choix) Choix du designer. `tokens/choix.ts`, `vueDuChoix.ts` et `rangement.ts` traitent les dossiers de styles comme les collections : case par dossier, rangée « Sans dossier », choix rangé sur le poste, nouvelles cartes cochées (Q3). Le groupe Styles posé par P49 (lot 4.9) reçoit une carte par sorte avec son signe, selon la proposition de P49.
   - Tests : une case de dossier met l'écran à jour sans calcul du sandbox ; la clé du choix compte les dossiers cochés ; Publier reste grisé jusqu'à la réponse du Worker.
   - Dépend de : 3.5. Agent : `implementeur-exigeant` (écran fidèle à la maquette).
-- [ ] 3.8 CSS et `ucm check`. `packages/cli/src/tokens-css.mjs` écrit les composés en propriétés CSS, `tokens-references.mjs` suit leurs références imbriquées, et `check.mjs` les contrôle.
+- [x] 3.8 (6c12d49e) CSS et `ucm check`. `packages/cli/src/tokens-css.mjs` écrit les composés en propriétés CSS, `tokens-references.mjs` suit leurs références imbriquées, et `check.mjs` les contrôle.
   - Tests : sur une fixture de version 4, la feuille CSS porte une propriété par champ de typographie et une ombre en `box-shadow` ; `ucm check` refuse un composé qui cite un token absent.
   - Dépend de : 3.3. Agent : `implementeur`.
 - [ ] 3.9 Bande des changements et textes. `changements.ts` aplatit un composé par champ, et la bande nomme le champ modifié (« taille 18 px → 20 px »). Les textes du designer passent par la skill `rediger-diagnostics-ucm`.
