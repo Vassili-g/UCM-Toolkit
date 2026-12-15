@@ -131,7 +131,7 @@ function versUi(message: PluginMessage): void {
  * Envoie un état (chargement / succès / erreur) à l'UI, avec trace dans le journal.
  * Sans provenance, l'état ne vient d'aucune opération.
  */
-function postStatus(state: 'loading' | 'success' | 'error', text: string, provenance: Partial<Provenance> = {}, refus?: ConstatDeRefus): void {
+function postStatus(state: 'loading' | 'success' | 'info' | 'error', text: string, provenance: Partial<Provenance> = {}, refus?: ConstatDeRefus): void {
   versUi({ type: 'status', state, text, ...(refus ? { refus } : {}), ...provenance });
 }
 
@@ -1779,7 +1779,7 @@ async function creerRegles(operation: number): Promise<void> {
     }
 
     if (cibles.length === 0) {
-      postStatus('success', REGLES_DEJA_POSEES, provenance);
+      postStatus('info', REGLES_DEJA_POSEES, provenance);
       return;
     }
     const resultat = await creerLesReglesEnUnGeste(cibles, annoncer);

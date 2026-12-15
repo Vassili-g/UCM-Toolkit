@@ -276,10 +276,10 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
       notes.replaceChildren();
     } else if (note.etat === 'success') {
       notes.replaceChildren(creerResultat(note.texte));
-    } else if (note.refus) {
+    } else if (note.refus && note.etat !== 'info') {
       notes.replaceChildren(creerCarteDeRefus(note.etat, note.texte, note.refus));
     } else {
-      notes.replaceChildren(creerAlerteDeNote(note.etat === 'error' ? 'bloquant' : 'verifier', note.texte));
+      notes.replaceChildren(creerAlerteDeNote(note.etat === 'error' ? 'bloquant' : note.etat === 'info' ? 'info' : 'verifier', note.texte));
     }
     if (resume || (progression && cibleAffichee)) {
       sujet.hidden = true;

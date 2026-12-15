@@ -243,7 +243,7 @@ export type PluginMessage =
    * L'état de l'action en cours, annoncé et repris dans le compte rendu. Sans
    * provenance, il vient du routeur, hors de toute opération.
    */
-  | ({ type: 'status'; state: 'loading' | 'success' | 'error'; text: string; composantId?: string; refus?: ConstatDeRefus } & Partial<Provenance>)
+  | ({ type: 'status'; state: 'loading' | 'success' | 'info' | 'error'; text: string; composantId?: string; refus?: ConstatDeRefus } & Partial<Provenance>)
   /** Le téléchargement part toujours ; sa ligne de compte rendu suit la provenance. */
   | ({ type: 'download'; filename: string; content: string } & Partial<Provenance>)
   /** Le lien de la demande ouverte ou déjà en vol, et son libellé dans les mots de la forge. */

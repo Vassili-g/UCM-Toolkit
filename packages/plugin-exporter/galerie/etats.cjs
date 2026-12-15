@@ -562,6 +562,18 @@ const ETATS = [
     ],
   },
   {
+    id: 'creation-deja-faite',
+    titre: 'Les règles étaient déjà posées',
+    quand: 'Une retouche entre la proposition et le clic a déjà posé le bloc : « Créer les règles d’usage » ne crée rien.',
+    regarder:
+      'La note est une information (ton bleu du socle), pas un succès : rien n’a été créé. Le bouton de création redevient actif ; Actualiser relance l’analyse.',
+    existe: true,
+    atteinte: [
+      ...lancerLaCreation(),
+      { message: { type: 'status', state: 'info', text: 'Les règles d’usage de ce composant sont déjà posées. Actualisez dans le plugin pour voir l’état à jour.' } },
+    ],
+  },
+  {
     id: 'creation-echec-conteneur-retire',
     titre: 'Création interrompue, document inchangé',
     quand: 'Une écriture perdue en route. Le conteneur à moitié posé a pu être supprimé.',
