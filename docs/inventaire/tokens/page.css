@@ -1,13 +1,13 @@
 /* La page est claire et sobre : elle se lit à l'écran comme sur papier. */
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: #fff; color: #1f2937; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px; }
+main { max-width: 1480px; margin: 0 auto; padding: 32px 24px 64px; }
 h1 { margin: 0 0 12px; font-size: 28px; }
 h2 { margin: 48px 0 8px; padding-top: 16px; border-top: 1px solid #d5dbe3; font-size: 22px; break-after: avoid; }
 h3 { margin: 28px 0 8px; font-size: 17px; break-after: avoid; }
 p { margin: 0 0 12px; max-width: 80ch; }
 a { color: #1d4ed8; }
-code { padding: 1px 4px; border-radius: 3px; background: #eef2f7; font: 0.9em ui-monospace, "SFMono-Regular", Consolas, monospace; overflow-wrap: anywhere; }
+code { padding: 1px 4px; border-radius: 3px; background: #eef2f7; font: 0.9em ui-monospace, "SFMono-Regular", Consolas, monospace; }
 .defini, .chemin, .doux { color: #5b6573; font-size: 13px; }
 nav ol { margin: 12px 0 0; padding-left: 20px; }
 ul { margin: 0 0 12px; padding-left: 20px; }
@@ -17,8 +17,10 @@ table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 
 th, td { padding: 6px 10px; border: 1px solid #d5dbe3; text-align: left; vertical-align: top; }
 th { background: #eef2f7; font-weight: 600; }
 tr { break-inside: avoid; }
-td code { display: inline-block; max-width: 100%; white-space: pre-wrap; }
-.chemin { display: block; margin-top: 3px; overflow-wrap: anywhere; }
+/* Un chemin, une clé ou un nom tient sur une ligne ; seule une valeur JSON d'exemple se coupe, à ses espaces. */
+td code { white-space: nowrap; }
+td .exemple code { white-space: normal; }
+.chemin { display: block; margin-top: 3px; white-space: nowrap; }
 td .exemple + .exemple { margin-top: 8px; }
 
 pre { margin: 12px 0 20px; padding: 12px 14px; border: 1px solid #d5dbe3; border-radius: 4px; background: #f6f8fb; font: 12.5px/1.45 ui-monospace, "SFMono-Regular", Consolas, monospace; overflow-x: auto; }
@@ -32,4 +34,3 @@ pre code { padding: 0; background: none; font: inherit; }
   pre { white-space: pre-wrap; overflow: visible; font-size: 9.5px; }
   a { color: inherit; text-decoration: none; }
 }
-td code.type { white-space: nowrap; overflow-wrap: normal; }
