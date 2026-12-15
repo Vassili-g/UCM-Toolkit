@@ -313,21 +313,14 @@ ${table(['Clé', 'Emplacement', 'Contenu', 'Sens de l’absence', 'Exemple'], ex
 </ul>
 </section>`;
 
-  // ---- 8. Le fichier complet
-  const section8 = `<section id="exemple">
-<h2>8. Le fichier complet</h2>
-<p>${avecCode('L’Exporter produit ce `tokens.json` complet depuis le fichier Figma de démonstration. Toutes les collections et tous les styles sont cochés. Les collections sont `brand`, `spacing`, `typography`, `misc`, `motion` et `theme`.')}</p>
-<pre><code>${echapper(indente(document))}</code></pre>
-</section>`;
-
   const sections: [string, string][] = [
     ['fichier', '1. Le fichier'], ['variables', '2. Les variables'], ['alias', '3. Les alias et les couleurs composées'], ['modes', '4. Les modes et les axes'],
-    ['styles', '5. Les styles'], ['extensions', '6. Les extensions com.ucm.*'], ['absences', '7. Ce que le fichier ne contient pas'], ['exemple', '8. Le fichier complet'],
+    ['styles', '5. Les styles'], ['extensions', '6. Les extensions com.ucm.*'], ['absences', '7. Ce que le fichier ne contient pas'],
   ];
   const page = remplir(lire(dossier, 'gabarit.html'), {
     css: lire(dossier, 'page.css'),
     sommaire: sections.map(([id, titreDeSection]) => `<li><a href="#${id}">${echapper(titreDeSection.replace(/^\d+\. /, ''))}</a></li>`).join(''),
-    sections: [section1, section2, section3, section4, section5, section6, section7, section8].join('\n'),
+    sections: [section1, section2, section3, section4, section5, section6, section7].join('\n'),
   });
   return { page, exemples };
 }
