@@ -99,7 +99,10 @@ test("une feuille sans axe lit sa seule entrée", () => {
 test("le littéral reste quand la référence ne se déclare pas ou manque", () => {
   const litteral = /--theme-teinte: color\(srgb 1 0 0 \/ 0\.1\);/;
   const cas = {
-    "couleur brute, sans reference": { opacity: 0.1, opacityReference: "{opacites.voile}" },
+    "couleur brute à opacité nulle, dont la couleur d'origine ne se lit plus": { opacity: 0, opacityReference: "{opacites.voile}" },
+    "couleur brute à opacité inconnue": { opacity: null, opacityReference: "{opacites.voile}" },
+    "couleur brute, opacité liée à une feuille absente": { opacity: 0.1, opacityReference: "{opacites.absente}" },
+    "couleur brute, opacité liée à une feuille d'un autre type": { opacity: 0.1, opacityReference: "{marque.primaire}" },
     "reference nulle": { reference: null, opacity: 0.1 },
     "cible absente du fichier": { reference: "{marque.absente}", opacity: 0.1 },
     "cible d'un autre type": { reference: "{opacites.voile}", opacity: 0.1 },
@@ -137,4 +140,39 @@ test("une surcharge d'extension qui est une couleur composée garde sa couleur f
   assert.deepEqual(refus, []);
   assert.ok(css.includes("--ucm-x-sous--theme-teinte: color(srgb 1 0 0 / 0.3);"));
   assert.ok(css.includes(`--ucm-x-base--theme-teinte: ${MIX};`));
+});
+
+test("H7 : une couleur brute à opacité liée suit l'axe de sa variable d'opacité", () => {
+  // `$value` porte l'alpha final : 0.2 (couleur) * 0.5 (opacité du mode par défaut de l'axe de la variable).
+  const entree = { opacity: 0.5, opacityReference: "{opacites.voile}" };
+  const doc = document({ entree });
+  doc.theme.teinte.$value = rouge(0.1);
+  doc.theme.teinte.$extensions["com.ucm.modes"] = { light: rouge(0.1), dark: rouge(0.1) };
+  const { css, refus } = feuille(doc);
+  assert.deepEqual(refus, []);
+  const brute = "color-mix(in srgb, color(srgb 1 0 0 / 0.2) calc(var(--opacites-voile) * 100%), transparent)";
+  assert.deepEqual([...new Set(lignes(css, "--theme-teinte").filter((ligne) => ligne.includes("color-mix")))], [`--theme-teinte: ${brute};`]);
+  // Sans mode, `$value` lit l'entrée du mode par défaut.
+  assert.deepEqual(lignes(feuille(doc, { sansModes: true }).css, "--theme-teinte"), [`--theme-teinte: ${brute};`]);
+  // Avant la version 3, la valeur citée est un pourcentage.
+  const ancien = feuille(document({ version: 2, entree }));
+  assert.match(ancien.css, /--theme-teinte: color-mix\(in srgb, color\(srgb 1 0 0 \/ 0\.2\) calc\(var\(--opacites-voile\) \* 1%\), transparent\);/);
+});
+
+test("H7 : la couleur d'origine d'une couleur brute garde son alpha propre", () => {
+  const doc = document({ entree: { opacity: 0.25, opacityReference: "{opacites.voile}" } });
+  doc.theme.teinte.$value = rouge(0.1);
+  doc.theme.teinte.$extensions["com.ucm.modes"] = { light: rouge(0.1), dark: rouge(0.1) };
+  assert.match(feuille(doc).css, /color-mix\(in srgb, color\(srgb 1 0 0 \/ 0\.4\) calc\(var\(--opacites-voile\) \* 100%\), transparent\)/);
+});
+
+test("H9 : un axe écarté laisse la valeur par défaut à son littéral, l'entrée d'un autre mode ne la décrit pas", () => {
+  const doc = document({ mode: "dark", entree: { reference: "{marque.primaire}", opacity: 0.3 } });
+  delete doc.theme.teinte.$extensions["com.ucm.axis"];
+  doc.theme.teinte.$value = { colorSpace: "srgb", components: [0, 1, 0], alpha: 1 };
+  doc.theme.teinte.$extensions["com.ucm.modes"] = { light: doc.theme.teinte.$value, dark: rouge(0.3) };
+  const { css, refus } = feuille(doc, { sansModes: true });
+  assert.deepEqual(refus, []);
+  assert.deepEqual(lignes(css, "--theme-teinte"), ["--theme-teinte: color(srgb 0 1 0 / 1);"]);
+  assert.ok(!css.includes("color-mix"));
 });

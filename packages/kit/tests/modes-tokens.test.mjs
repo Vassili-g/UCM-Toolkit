@@ -17,6 +17,7 @@ import {
   contextesDesAxes,
   contextesDeVerification,
   cyclesActifs,
+  entreeAliasOpacite,
   valeurDansLeContexte,
 } from "@ucm-kit/core/lecteurs";
 import { contrat15, entree } from "./banc/contrats-15.mjs";
@@ -534,4 +535,22 @@ test("axesDuContrat garde sa sortie sur un contrat 14.0 du corpus", () => {
   const cones = conesDesAxes(document, axesDeTokens(document).axes);
   const bouton = JSON.parse(readFileSync(new URL("../fixtures/contrats/14.0/Button.contract.json", import.meta.url), "utf8"));
   assert.deepEqual(axesDuContrat(bouton, new Map(), cones), { axes: [], croisements: [], manquantes: [] });
+});
+
+test("une entrée aliasOpacity ne sert qu'au mode qu'elle nomme ; sans mode, seule une collection à un mode la lit", () => {
+  const sombre = { reference: "{p.bleu}", opacity: 0.3 };
+  const feuilleComposee = (modes) => ({
+    $type: "color",
+    $value: "{p.vert}",
+    $extensions: { ...(modes ? { "com.ucm.modes": modes } : {}), "com.ucm.aliasOpacity": { dark: sombre } },
+  });
+  assert.equal(entreeAliasOpacite(feuilleComposee(), "dark"), sombre);
+  assert.equal(entreeAliasOpacite(feuilleComposee(), "light"), undefined);
+  assert.equal(entreeAliasOpacite(feuilleComposee(), "__proto__"), undefined);
+  assert.equal(entreeAliasOpacite(feuilleComposee(), undefined), sombre, "une collection à un mode lit son unique entrée");
+  assert.equal(entreeAliasOpacite(feuilleComposee({ dark: "x" }), undefined), sombre);
+  // Un axe écarté laisse plusieurs modes sans axe : l'entrée décrit « dark », `$value` est le mode par défaut.
+  assert.equal(entreeAliasOpacite(feuilleComposee({ light: "a", dark: "b" }), undefined), undefined);
+  assert.equal(entreeAliasOpacite({ $type: "color", $value: "x" }, "dark"), undefined);
+  assert.equal(entreeAliasOpacite(undefined, undefined), undefined);
 });

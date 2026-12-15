@@ -444,6 +444,15 @@ declare module "@ucm-kit/core/lecteurs" {
   ): unknown;
 
   /**
+   * L'entrée de `com.ucm.aliasOpacity` d'une feuille pour le mode lu, `undefined` si elle n'en a pas. Sans mode, elle
+   * ne rend l'unique entrée que pour une feuille à un seul mode.
+   */
+  export function entreeAliasOpacite(
+    feuille: unknown,
+    mode?: string,
+  ): { reference?: string | null; opacity: number | null; opacityReference?: string | null } | undefined;
+
+  /**
    * Les axes et leurs axes d'extension, chacun juste après son parent. Un axe
    * d'extension a pour contextes `base` puis les extensions, et nomme son axe
    * dans `parent`.

@@ -318,6 +318,24 @@ export function valeurDansLeContexte(document, chemin, contexte = {}) {
   return modes[mode];
 }
 
+/**
+ * L'entrée de `com.ucm.aliasOpacity` d'une feuille pour un mode, ou `undefined`. Une entrée ne sert qu'au mode qu'elle
+ * nomme. `mode` est le mode lu, celui du contexte ou le défaut de l'axe de la feuille ; sans lui (feuille sans axe,
+ * ou axe non déclaré), la feuille lit `$value`, et l'unique entrée ne lui revient que si la collection n'a qu'un mode :
+ * une feuille qui porte plusieurs modes sans axe est celle d'un axe écarté, dont l'entrée peut décrire un autre mode
+ * que `$value`.
+ */
+export function entreeAliasOpacite(feuille, mode) {
+  const extensions = extensionsDe(feuille);
+  const entrees = extensions[EXTENSION_ALIAS_OPACITE_TOKENS];
+  if (!estObjet(entrees)) return undefined;
+  if (typeof mode === "string") return possede(entrees, mode) && estObjet(entrees[mode]) ? entrees[mode] : undefined;
+  const cles = Object.keys(entrees);
+  const modes = extensions[EXTENSION_MODES_TOKENS];
+  if (cles.length !== 1 || (estObjet(modes) && Object.keys(modes).length > 1)) return undefined;
+  return estObjet(entrees[cles[0]]) ? entrees[cles[0]] : undefined;
+}
+
 /** Toutes les valeurs qu'une feuille peut prendre : `$value`, chaque mode, chaque surcharge. */
 function valeursDe(feuille) {
   const extensions = extensionsDe(feuille);

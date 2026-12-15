@@ -65,6 +65,7 @@ declare module "@ucm-kit/core/lecteurs/navigateur" {
     contextesDeVerification,
     cyclesActifs,
     valeurDansLeContexte,
+    entreeAliasOpacite,
     CARACTERISTIQUES,
     CHAMPS,
     SANS_AIDE,

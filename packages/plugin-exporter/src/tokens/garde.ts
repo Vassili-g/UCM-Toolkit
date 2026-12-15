@@ -13,7 +13,7 @@ import {
   fractionDOpaciteSelonVersion,
   resoudreReferencesDtcg,
 } from '@ucm-kit/core/format';
-import { axesDeTokens, cheminDeReference, collecterReferences, conesDesAxes, indexerTokensDtcg, referencesAbsentes, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
+import { axesDeTokens, cheminDeReference, collecterReferences, conesDesAxes, entreeAliasOpacite, indexerTokensDtcg, referencesAbsentes, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
 import type { SelectionDeTokens } from '@ucm-kit/core/format';
 import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 
@@ -140,14 +140,13 @@ export function contexteDeLaFeuille(document: Arbre, chemin: string, contexte: C
 
 /**
  * L'entrée de `com.ucm.aliasOpacity` que le lecteur applique à une feuille dans un contexte : celle du mode que le contexte
- * choisit, ou l'entrée unique d'une feuille sans axe.
+ * choisit, ou, pour une feuille sans axe, ce que `entreeAliasOpacite` du kit en dit.
  */
 function entreeComposee(document: Arbre, chemin: string, contexte: Contexte): Record<string, any> | undefined {
   const feuille = feuilleDe(document, chemin);
-  const entrees = feuille?.$extensions?.[EXTENSION_ALIAS_OPACITE_TOKENS] as Record<string, Record<string, any>> | undefined;
-  if (!entrees) return undefined;
+  if (!feuille?.$extensions?.[EXTENSION_ALIAS_OPACITE_TOKENS]) return undefined;
   const cleDAxe = feuille?.$extensions?.[EXTENSION_AXE_TOKENS];
-  if (typeof cleDAxe !== 'string') return Object.keys(entrees).length === 1 ? Object.values(entrees)[0] : undefined;
+  if (typeof cleDAxe !== 'string') return entreeAliasOpacite(feuille, undefined);
   // Le lecteur du kit choisit aussi si une surcharge remplace la valeur composée de base.
   const extensions = feuille?.$extensions ?? {};
   const presence = {
@@ -157,7 +156,7 @@ function entreeComposee(document: Arbre, chemin: string, contexte: Contexte): Re
   const sansBase = { $extensions: document.$extensions, feuille: { $value: undefined, $extensions: presence } };
   if (valeurDansLeContexte(sansBase, 'feuille', contexte) !== undefined) return undefined;
   const mode = contexte[cleDAxe] ?? axesDuFichier(document)[cleDAxe]?.default;
-  return mode !== undefined && Object.prototype.hasOwnProperty.call(entrees, mode) ? entrees[mode] : undefined;
+  return entreeAliasOpacite(feuille, mode);
 }
 
 /**

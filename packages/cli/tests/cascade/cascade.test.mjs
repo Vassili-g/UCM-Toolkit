@@ -180,7 +180,10 @@ function canaux(texte) {
 function couleurAttendue(document, chemin, contexte) {
   const feuille = indexerTokensDtcg(document).get(chemin);
   const entree = feuille.$extensions["com.ucm.aliasOpacity"][contexte.get("theme") ?? "light"];
-  const cible = valeurResolue(document, cheminDeReference(entree.reference), contexte);
+  // Une couleur brute n'a pas de cible : sa couleur d'origine est celle du mode, dont l'alpha porte déjà l'opacité.
+  const cible = entree.reference === undefined
+    ? { ...valeurDansLeContexte(document, chemin, contexte), alpha: valeurDansLeContexte(document, chemin, contexte).alpha / entree.opacity }
+    : valeurResolue(document, cheminDeReference(entree.reference), contexte);
   const opacite = entree.opacityReference === undefined
     ? entree.opacity
     : valeurResolue(document, cheminDeReference(entree.opacityReference), contexte);
@@ -207,12 +210,12 @@ for (const [nom, moteur] of Object.entries({ chromium, firefox, webkit })) {
               element.style.backgroundColor = `var(${variable})`;
               return getComputedStyle(element).backgroundColor;
             };
-            return { sonde: element.getAttribute("data-sonde"), chaine, teinte: lire("--theme-teinte"), voile: lire("--theme-voile") };
+            return { sonde: element.getAttribute("data-sonde"), chaine, teinte: lire("--theme-teinte"), voile: lire("--theme-voile"), brute: lire("--theme-brute") };
           }));
           const fautes = [];
-          for (const { sonde, chaine, teinte, voile } of releves) {
+          for (const { sonde, chaine, teinte, voile, brute } of releves) {
             const lu = contexteDe(chaine, axes);
-            for (const [chemin, rendu] of [["theme.teinte", teinte], ["theme.voile", voile]]) {
+            for (const [chemin, rendu] of [["theme.teinte", teinte], ["theme.voile", voile], ["theme.brute", brute]]) {
               const attendu = couleurAttendue(COULEURS_COMPOSEES, chemin, lu);
               const obtenu = canaux(rendu);
               if (!attendu.every((canal, rang) => Math.abs(canal - obtenu[rang]) < 0.01)) {

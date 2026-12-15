@@ -40,7 +40,7 @@ import {
   prefixeReserveAuxStyles,
   tokenCssVariable,
 } from '@ucm-kit/core/format';
-import { cheminDeReference, indexerTokensDtcg, refusDesNomsCss, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
+import { cheminDeReference, entreeAliasOpacite, indexerTokensDtcg, refusDesNomsCss, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
 import { famillesDeTokens } from './familles';
 import type { LiaisonsDeTextStyles } from './familles';
 import { graissesNumeriques } from './graisses';
@@ -2054,10 +2054,9 @@ function lecteurDeModesPerdus(document: Record<string, any>, index: Map<string, 
     const brute = valeurDansLeContexte(documentDeLecture, 'feuille', contexte);
     const extensions = feuille.$extensions ?? {};
     const nomAxe = extensions[EXTENSION_AXE_TOKENS];
-    const entrees = extensions[EXTENSION_ALIAS_OPACITE_TOKENS] ?? {};
     const mode = typeof nomAxe === 'string' ? contexte[nomAxe] ?? axesDeDocument(document)[nomAxe]?.default : undefined;
     const entree = valeurDansLeContexte(documentDeLecture, 'composition', contexte) === true ? undefined
-      : mode !== undefined ? entrees[mode] : Object.keys(entrees).length === 1 ? Object.values(entrees)[0] : undefined;
+      : entreeAliasOpacite(feuille, mode);
     let valeur = brute;
     if (entree && typeof entree === 'object') {
       const composee = entree as Record<string, any>;
