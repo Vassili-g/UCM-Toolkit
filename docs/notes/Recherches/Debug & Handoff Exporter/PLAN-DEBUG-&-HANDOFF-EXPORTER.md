@@ -46,7 +46,7 @@ Chaque chasseur lit sa surface, écrit un test qui échoue pour chaque faille da
 
 ## Étape 4. Second tour
 
-- [ ] 4.1 Chasse croisée : chaque chasseur reprend la surface d'un autre et éprouve les correctifs de 3.5.
+- [x] 4.1 (local, `_local/p50/chasse/TRI-4.1.md`) Chasse croisée : chaque chasseur reprend la surface d'un autre et éprouve les correctifs de 3.5.
   - Dépend de : 3.5. Agent : sous-agents Claude.
 - [ ] 4.2 Corriger les failles du second tour, puis un contrôle croisé de ces correctifs. Le plan s'arrête là.
   - Dépend de : 4.1. Agent : `implementeur`, puis un second relecteur.
