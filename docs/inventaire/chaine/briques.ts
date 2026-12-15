@@ -257,7 +257,7 @@ export const BRIQUES: readonly Brique[] = [
   { id: 'developpement', genre: 'geste', zone: 'developpeur', x: 894, y: 484, picto: 'personne', nom: 'Code du composant', type: 'Écrit par le développeur', paquets: ['cli', 'adapter'],
     phrase: 'Écrit contre le contrat. Le comportement et l\'accessibilité n\'appartiennent qu\'au code.',
     fait: ['Lit le contrat, et les variables CSS tirées de tokens.json.', 'Envoie chaque changement par pull request.'],
-    pieces: [{ texte: '<code>ucm tokens css</code> variables Light et Dark', preuve: { commande: 'tokens css' } }, { texte: '<code>ucm deroger</code> exception motivée', preuve: { commande: 'deroger' } }, { texte: 'Types générés par l\'adaptateur', preuve: { produit: 'adapter-typescript', ecrit: 'types' } }, { texte: 'Sortie Style Dictionary', piste: 'P23' }],
+    pieces: [{ texte: '<code>ucm tokens css</code> variables Light et Dark', preuve: { commande: 'tokens css' } }, { texte: '<code>ucm deroger</code> exception motivée', preuve: { commande: 'deroger' } }, { texte: 'Types générés par l\'adaptateur', preuve: { produit: 'adapter-typescript', ecrit: 'types' } }],
     lit: ['contrats', 'tokens-dtcg'], ecrit: ['implementation'],
     recoit: [{ de: 'linter', rang: 10, donnee: 'aide' }, { de: 'contrat', rang: 17, port: 'bas', donnee: 'contrats' }, { de: 'tokensjson', rang: 18, port: 'bas', donnee: 'tokens-dtcg' }] },
   { id: 'linter', genre: 'module', zone: 'developpeur', piste: 'P26', x: 684, y: 484, picto: 'loupe', nom: 'Linter', type: 'Module ESLint', paquets: ['core', 'adapter'],

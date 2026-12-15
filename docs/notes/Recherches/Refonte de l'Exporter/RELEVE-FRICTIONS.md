@@ -12,12 +12,12 @@ Chaque code ci-dessous désigne le chemin entier indiqué. La table ajoute les l
 
 | Code | Chemin et version |
 |---|---|
-| P23 | `docs/notes/Recherches/Plugin Exporter/PLAN-MODE-TOKENS.md`, version de travail consultée |
-| C1 | `docs/notes/Recherches/Plugin Exporter/CRITIQUE-PLAN-MODE-TOKENS.md` |
-| C2 | `docs/notes/Recherches/Plugin Exporter/CRITIQUE-2-PLAN-MODE-TOKENS.md` |
-| C3 | `docs/notes/Recherches/Plugin Exporter/CRITIQUE-3-PLAN-MODE-TOKENS.md` |
-| C4 | `docs/notes/Recherches/Plugin Exporter/CRITIQUE-4-PLAN-MODE-TOKENS.md` |
-| C5 | `docs/notes/Recherches/Plugin Exporter/CRITIQUE-5-PLAN-MODE-TOKENS.md` |
+| P23 | [plan de P23, archivé](https://github.com/Vassili-g/UCM-Toolkit/blob/389b2592/docs/notes/Recherches/Plugin%20Exporter/PLAN-MODE-TOKENS.md), version de travail consultée |
+| C1 | [critique 1, archivée](https://github.com/Vassili-g/UCM-Toolkit/blob/389b2592/docs/notes/Recherches/Plugin%20Exporter/CRITIQUE-PLAN-MODE-TOKENS.md) |
+| C2 | [critique 2, archivée](https://github.com/Vassili-g/UCM-Toolkit/blob/389b2592/docs/notes/Recherches/Plugin%20Exporter/CRITIQUE-2-PLAN-MODE-TOKENS.md) |
+| C3 | [critique 3, archivée](https://github.com/Vassili-g/UCM-Toolkit/blob/389b2592/docs/notes/Recherches/Plugin%20Exporter/CRITIQUE-3-PLAN-MODE-TOKENS.md) |
+| C4 | [critique 4, archivée](https://github.com/Vassili-g/UCM-Toolkit/blob/389b2592/docs/notes/Recherches/Plugin%20Exporter/CRITIQUE-4-PLAN-MODE-TOKENS.md) |
+| C5 | [critique 5, archivée](https://github.com/Vassili-g/UCM-Toolkit/blob/389b2592/docs/notes/Recherches/Plugin%20Exporter/CRITIQUE-5-PLAN-MODE-TOKENS.md) |
 | MT | `docs/notes/Recherches/Plugin Exporter/Maquettes/MAQUETTE-MODE-TOKENS.html` |
 | MC | `docs/notes/Recherches/Plugin Exporter/Maquettes/MAQUETTE-ECRAN-COMPOSANT.html` |
 | P33 | `docs/notes/Recherches/Exporter sans controles/RECHERCHE-EXPORTER-SANS-CONTROLES.md`, à `cb520d0f` |
