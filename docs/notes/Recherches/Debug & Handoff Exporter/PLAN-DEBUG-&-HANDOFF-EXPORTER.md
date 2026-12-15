@@ -60,7 +60,7 @@ Chaque chasseur lit sa surface, écrit un test qui échoue pour chaque faille da
 
 ## Étape 6. Remise
 
-- [ ] 6.1 Reconstruire Exporter, Architect et Palettes sur le dernier commit poussé, et donner ce hash à la session des recettes.
+- [x] 6.1 (plugins construits sur 367577a1 ; kit 0.21.15, cli 0.4.121, adaptateur 0.3.122 publiés) Reconstruire Exporter, Architect et Palettes sur le dernier commit poussé, et donner ce hash à la session des recettes.
   - Dépend de : 4.2, 5.1. Agent : la conversation principale.
 - [ ] 6.2 (mainteneur). Exporter la bibliothèque du client dans Figma et remettre le fichier avec la page de 5.1.
   - Dépend de : 6.1, 5.2. Agent : le mainteneur.
