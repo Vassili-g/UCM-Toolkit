@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Généré par docs/inventaire/tokens/generer-page-tokens.ts ; ne pas modifier à la main. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Format des tokens UCM</title>
+<style>
+{{css}}</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Format des tokens UCM</h1>
+  <p>L’Exporter UCM écrit <code>tokens.json</code> depuis les variables et les styles locaux d’un fichier Figma. Cette page décrit chaque propriété Figma qu’il lit : le champ publié, son type DTCG, son unité, ce que son absence veut dire et ce qui bloque la publication.</p>
+  <p>Le fichier se lit sans paquet UCM. La version du format est {{version}}. La CLI <code>ucm tokens css</code> écrit une feuille CSS depuis ce fichier.</p>
+  <p>Chaque exemple est une valeur que l’Exporter a écrite, lue dans le fichier de démonstration de la section 8. Les noms de la démonstration sont inventés.</p>
+  <p class="defini">Sources dans le dépôt UCM : la forme publiée dans <code>docs/format/FORMAT.md</code>, Partie 2, et la lecture de Figma dans <code>packages/plugin-exporter/SPEC.md</code>, Partie 2. En cas d’écart, ces deux documents font foi.</p>
+  <nav><ol>{{sommaire}}</ol></nav>
+</header>
+
+{{sections}}
+</main>
+</body>
+</html>

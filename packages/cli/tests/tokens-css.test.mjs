@@ -24,6 +24,22 @@ test("P47 : chaque champ de typographie donne sa propriété CSS", () => {
   })) assert.ok(css.includes(`--styles-typography-prose-${champ}: ${valeur};`), champ);
 });
 
+test("un style de police lié à une variable italique écrit font-style, une variable qui change d'italique selon le mode écrit une note", () => {
+  const avecStyle = (valeurs) => {
+    const tokens = stylesDeVersion4();
+    tokens.polices.style = { $type: "string", $value: Object.values(valeurs)[0], $extensions: { "com.ucm.axis": "identite", "com.ucm.modes": valeurs } };
+    tokens.styles.typography.prose.$extensions["com.ucm.figmaStyle"].fontStyle = "{polices.style}";
+    return lancer({ tokens });
+  };
+  const stable = avecStyle({ aurore: "Bold Italic", brume: "Italic" });
+  assert.equal(stable.code, 0, stable.erreur);
+  assert.ok(stable.css.includes("--styles-typography-prose-font-style: italic;"));
+  const variable = avecStyle({ aurore: "Bold Italic", brume: "Bold" });
+  assert.equal(variable.code, 0, variable.erreur);
+  assert.ok(!variable.css.includes("prose-font-style"));
+  assert.match(`${variable.log}\n${variable.erreur}`, /italique change selon le mode/);
+});
+
 test("P47 : une box-shadow garde ses couches et inset", () => {
   const { code, css, erreur } = lancer({ tokens: stylesDeVersion4() });
   assert.equal(code, 0, erreur);
@@ -33,7 +49,7 @@ test("P47 : une box-shadow garde ses couches et inset", () => {
 test("P47 : le dégradé linéaire garde ses arrêts et positions", () => {
   const { code, css, erreur } = lancer({ tokens: stylesDeVersion4() });
   assert.equal(code, 0, erreur);
-  assert.ok(css.includes("--styles-gradient-horizon: linear-gradient(90deg, var(--encres-douce) 0%, color(srgb 0.2 0.3 0.4 / 0.5) 100%);"));
+  assert.ok(css.includes("--styles-gradient-horizon: linear-gradient(90deg in srgb, var(--encres-douce) 0%, color(srgb 0.2 0.3 0.4 / 0.5) 100%);"));
 });
 
 function documentDuDegrade(nom, gradientType, gradientTransform = [[1, 0, 0], [0, 1, 0]]) {
@@ -49,21 +65,21 @@ function documentDuDegrade(nom, gradientType, gradientTransform = [[1, 0, 0], [0
 test("un dégradé radial garde l'ordre et les positions de ses arrêts avec une note sur la géométrie", () => {
   const { code, css, erreur } = lancer({ tokens: documentDuDegrade("halo", "GRADIENT_RADIAL") });
   assert.equal(code, 0, erreur);
-  assert.ok(css.includes("--styles-gradient-halo: radial-gradient(ellipse at center, var(--encres-douce) 15%, color(srgb 0.2 0.3 0.4 / 0.5) 85%);"));
+  assert.ok(css.includes("--styles-gradient-halo: radial-gradient(ellipse at center in srgb, var(--encres-douce) 15%, color(srgb 0.2 0.3 0.4 / 0.5) 85%);"));
   assert.match(erreur, /styles\.gradient\.halo.*centre.*rayon/);
 });
 
 test("un dégradé angulaire écrit les positions en pourcentage du tour", () => {
   const { code, css, erreur } = lancer({ tokens: documentDuDegrade("tourbillon", "GRADIENT_ANGULAR") });
   assert.equal(code, 0, erreur);
-  assert.ok(css.includes("--styles-gradient-tourbillon: conic-gradient(from 90deg at 50% 50%, var(--encres-douce) 15%, color(srgb 0.2 0.3 0.4 / 0.5) 85%);"));
+  assert.ok(css.includes("--styles-gradient-tourbillon: conic-gradient(from 90deg at 50% 50% in srgb, var(--encres-douce) 15%, color(srgb 0.2 0.3 0.4 / 0.5) 85%);"));
 });
 
 test("un dégradé angulaire retrouve le centre et l'angle par la matrice inverse", () => {
   const tokens = documentDuDegrade("spirale", "GRADIENT_ANGULAR", [[0, 2, -1], [-2, 0, 1]]);
   const { code, css, erreur } = lancer({ tokens });
   assert.equal(code, 0, erreur);
-  assert.match(css, /conic-gradient\(from 180deg at 25% 75%,/);
+  assert.match(css, /conic-gradient\(from 180deg at 25% 75% in srgb,/);
 });
 
 test("un dégradé en losange omet sa propriété et nomme le style sans refuser le document", () => {

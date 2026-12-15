@@ -51,7 +51,7 @@ function copierUnEffet(effet: Effect): EffetCopie {
   const type = effet.type;
   const champs = type === 'DROP_SHADOW' || type === 'INNER_SHADOW'
     ? ['color', 'offset', 'radius', 'spread', 'visible', 'blendMode', 'showShadowBehindNode', 'boundVariables']
-    : type === 'LAYER_BLUR' || type === 'BACKGROUND_BLUR' ? ['radius', 'visible', 'boundVariables'] : [];
+    : type === 'LAYER_BLUR' || type === 'BACKGROUND_BLUR' ? ['radius', 'visible', 'boundVariables'] : ['visible'];
   return { type, ...copierChamps(effet, champs) };
 }
 

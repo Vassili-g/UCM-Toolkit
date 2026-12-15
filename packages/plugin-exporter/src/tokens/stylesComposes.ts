@@ -1,9 +1,9 @@
 /** Les copies de styles deviennent des composés DTCG ; la résolution des variables reste dans exportTokens. */
-import { EXTENSION_STYLE_FIGMA, GROUPE_STYLES_TOKENS, poidsDeGraisse, type DimensionDeToken } from '@ucm-kit/core/format';
+import { estStyleItalique, EXTENSION_STYLE_FIGMA, GROUPE_STYLES_TOKENS, poidsDeGraisse, type DimensionDeToken } from '@ucm-kit/core/format';
 import { champsEnDurDuStyle, jugeeCommeUcm, type CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
 import { joinTokenPath, firstVariableAlias } from 'ucm-plugin-socle/src/composant/variables';
 import { noterLesParties, pointDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
-import { ecartDeLOmbre } from 'ucm-plugin-socle/src/composant/contract/effectStyles';
+import { ecartDeLOmbre, libelleDeFusion } from 'ucm-plugin-socle/src/composant/contract/effectStyles';
 import type { LectureDesVariables, DtcgLeaf as Feuille } from './exportTokens';
 import type { StyleDeTexteCopie, EffetCopie } from './instantane';
 
@@ -115,7 +115,11 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
     if (poidsLie) {
       const resultat = lie('style de police', poidsLie, (v) => nombre(v) ? v : poidsDeGraisse(v) ?? v);
       nomDeGraisse = resultat.valeur;
-      if (resultat.type === 'number' && resultat.reference) { fontWeight = resultat.reference; graisseCitee = true; }
+      if (resultat.type === 'number' && resultat.reference) {
+        fontWeight = resultat.reference; graisseCitee = true;
+        // La variable porte la graisse seule : l'italique du style reste dans son nom Figma.
+        if (estStyleItalique(texte.fontName?.style)) extension.fontStyle = texte.fontName!.style;
+      }
       else {
         fontWeight = resultat.valeur;
         if (!resultat.constante) perdre('style de police');
@@ -211,6 +215,11 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
       continue;
     }
     const degrade = degrades[0];
+    if (degrade.blendMode !== undefined && degrade.blendMode !== 'NORMAL') {
+      constater('peinture', `son mode de fusion « ${libelleDeFusion(degrade.blendMode)} » ne peut pas être publié.`,
+        'Choisissez le mode de fusion Normal pour ce dégradé dans Figma, puis actualisez dans le plugin.');
+      continue;
+    }
     // Le format n'a pas d'opacité de dégradé : la publier sans elle changerait le rendu.
     if (degrade.opacity !== undefined && degrade.opacity !== 1) constater('peinture', 'l’opacité du dégradé ne peut pas être publiée.',
       'Remplacez l’opacité du dégradé par 100 % et portez la transparence dans les couleurs de ses arrêts, puis actualisez dans le plugin.');

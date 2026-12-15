@@ -50,6 +50,15 @@
       "packages/plugin-architect/src/**",
       "packages/plugin-palettes/src/**",
       "packages/plugin-exporter/src/**"
+    ],
+    "FORMAT-TOKENS-UCM.html": [
+      "docs/inventaire/tokens/**",
+      "packages/kit/src/format/**",
+      "packages/kit/src/referentiel/architecture.ts",
+      "packages/plugin-exporter/src/tokens/**",
+      "packages/plugin-exporter/tests/fichierDeVariables.ts",
+      "packages/plugin-exporter/tests/aides/lectureDuFichier.ts",
+      "packages/plugin-socle/src/composant/**"
     ]
   },
   "sections": {

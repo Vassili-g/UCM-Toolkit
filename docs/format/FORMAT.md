@@ -1764,7 +1764,10 @@ d'alias préservée sur tous les tiers et tous les types, **modes de Brand Token
 inclus**. Les couleurs, les dimensions, les familles, les durées et les courbes
 suivent le module de format DTCG `2025.10`. Style Dictionary 5 lit ces valeurs
 avec ses transforms standard, la durée exceptée : son groupe `css` n'en porte
-aucun, et le consommateur enregistre le sien. Style Dictionary 4 ne lit aucune
+aucun, et le consommateur enregistre le sien. Il ne lit pas les styles de
+dégradé du groupe `styles` : il écrit `[object Object]` à leur place, et le
+consommateur enregistre un transform ou lit la feuille de `ucm tokens css`.
+Style Dictionary 4 ne lit aucune
 de ces formes : il écrit `[object Object]` à la place, sans faire échouer le
 build.
 
@@ -1832,7 +1835,8 @@ valeur. `lineHeight` conserve `{ "unit": "PIXELS", "value": 24 }` quand le
 rapport provient de pixels. `letterSpacing` conserve son unité `PERCENT` ou
 `PIXELS` et sa valeur avant conversion. `fontStyle` conserve le style de
 police, ou sa référence quand `fontWeight` reçoit une graisse convertie depuis
-la valeur finale. Une typographie cite la variable dans `fontWeight`
+la valeur finale. Quand `fontWeight` cite une variable de graisse, `fontStyle`
+garde le nom d'un style italique, que la variable ne porte pas. Une typographie cite la variable dans `fontWeight`
 seulement si son token est publié en `number`. Sinon, elle porte le poids
 numérique donné par la table du kit. `gradientType` et `gradientTransform`
 conservent le type et la matrice Figma du dégradé.
@@ -1840,9 +1844,11 @@ conservent le type et la matrice Figma du dégradé.
 Un interligne `AUTO` bloque le style, car DTCG ne le représente pas. Un effet
 de flou de calque ou d'arrière-plan bloque le style pour la même raison, comme
 une ombre hors du mode de fusion « Normal » ou visible derrière les zones
-transparentes. Un effet ou une peinture masqué ne se publie pas et n'avertit
+transparentes, et un dégradé hors du mode de fusion « Normal ». Un effet ou une peinture masqué ne se publie pas et n'avertit
 pas. Un
-nom de graisse inconnu de la table du kit bloque la typographie. Une valeur
+nom de graisse inconnu de la table du kit bloque la typographie. Les mots
+italiques et les mots de chasse (« Condensed », « Expanded ») ne changent pas
+la graisse : « Condensed Bold » donne 700, « Condensed » seul reste inconnu. Une valeur
 finale qui change entre les modes d'une collection exclue bloque le style si
 la résolution de son alias perd cette différence.
 
