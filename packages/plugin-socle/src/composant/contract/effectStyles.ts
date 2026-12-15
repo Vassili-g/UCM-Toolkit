@@ -108,7 +108,7 @@ const NOMS_NON_PRIS: Readonly<Record<string, string>> = {
 };
 
 /** `COLOR_BURN` devient « Color burn », comme dans le menu des modes de fusion. */
-function libelleDeFusion(mode: unknown): string {
+export function libelleDeFusion(mode: unknown): string {
   const texte = String(mode).toLowerCase().replace(/_/g, ' ');
   return texte.charAt(0).toUpperCase() + texte.slice(1);
 }

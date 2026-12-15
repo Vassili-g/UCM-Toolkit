@@ -8,12 +8,16 @@
 /** Noms de graisse connus → poids CSS, clés déjà normalisées. */
 const POIDS_PAR_NOM: Readonly<Record<string, number>> = {
   thin: 100,
+  hairline: 100,
   extralight: 200,
   ultralight: 200,
   light: 300,
+  semilight: 350,
+  demilight: 350,
   regular: 400,
   normal: 400,
   book: 400,
+  roman: 400,
   medium: 500,
   semibold: 600,
   demibold: 600,
@@ -22,6 +26,8 @@ const POIDS_PAR_NOM: Readonly<Record<string, number>> = {
   ultrabold: 800,
   black: 900,
   heavy: 900,
+  extrablack: 950,
+  ultrablack: 950,
 };
 
 /**
@@ -39,10 +45,19 @@ function cleDeGraisse(nom: string): string {
 const MOTS_ITALIQUES: readonly string[] = ['italic', 'italique', 'oblique'];
 
 /**
+ * Les mots de chasse d'un style de police, forme normalisée, du plus long au plus court : « SemiCondensed » se retire avant
+ * « Condensed ». CSS les porte dans `font-stretch`, que le format ne publie pas ; ils ne changent pas la graisse.
+ */
+const MOTS_DE_CHASSE: readonly string[] = ['ultracondensed', 'extracondensed', 'semicondensed', 'condensed', 'compressed', 'narrow',
+  'ultraexpanded', 'extraexpanded', 'semiexpanded', 'expanded', 'extended', 'wide'];
+
+/**
  * Le poids CSS d'un nom de graisse Figma, ou `null` s'il est inconnu.
  *
  * Les mots italiques sont lus à part (`estStyleItalique`) : « Bold Italic »
- * donne 700, et « Italic » seul donne 400 comme « Regular ».
+ * donne 700, et « Italic » seul donne 400 comme « Regular ». Les mots de
+ * chasse se retirent à côté d'un mot de graisse : « Condensed Bold » donne
+ * 700, « Condensed » seul reste inconnu.
  *
  * Rend `null` plutôt que de lever ou de replier sur 400 : un nom inconnu est
  * une information (le design system emploie un vocabulaire que cette table ne
@@ -51,9 +66,11 @@ const MOTS_ITALIQUES: readonly string[] = ['italic', 'italique', 'oblique'];
 export function poidsDeGraisse(nom: unknown): number | null {
   if (typeof nom !== 'string') return null;
   const cle = cleDeGraisse(nom);
-  const graisse = MOTS_ITALIQUES.reduce((reste, mot) => reste.split(mot).join(''), cle);
-  if (graisse === '') return cle === '' ? null : POIDS_PAR_NOM.regular;
-  return POIDS_PAR_NOM[graisse] ?? null;
+  const sansItalique = MOTS_ITALIQUES.reduce((reste, mot) => reste.split(mot).join(''), cle);
+  if (sansItalique === '') return cle === '' ? null : POIDS_PAR_NOM.regular;
+  // Un nom fait des seuls mots de chasse, « Condensed », ne nomme aucune graisse : il reste inconnu.
+  const graisse = MOTS_DE_CHASSE.reduce((reste, mot) => reste.split(mot).join(''), sansItalique);
+  return graisse === '' ? null : POIDS_PAR_NOM[graisse] ?? null;
 }
 
 /**

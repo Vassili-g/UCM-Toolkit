@@ -229,6 +229,13 @@ test('graisse FLOAT publiée en number reste une référence', () => {
   l.variables.push(variable(l.collections[0], 'graisse', 'font-weight/corps', 'FLOAT', [400, 700], ['FONT_WEIGHT']));
   assert.equal(feuille(l).$value.fontWeight, '{mesures.font-weight.corps}');
 });
+test('une graisse FLOAT citée garde l’italique du style dans son extension', () => {
+  const l = lecture(texte({ fontName: { family: 'Orbe', style: 'Bold Italic' }, boundVariables: { fontWeight: alias('graisse') } }));
+  l.variables.push(variable(l.collections[0], 'graisse', 'font-weight/corps', 'FLOAT', [700, 700], ['FONT_WEIGHT']));
+  const f = feuille(l);
+  assert.equal(f.$value.fontWeight, '{mesures.font-weight.corps}');
+  assert.equal(f.$extensions[EXTENSION_STYLE_FIGMA].fontStyle, 'Bold Italic');
+});
 test('les défauts Figma ne créent aucune extension', () => assert.equal(feuille(lecture()).$extensions, undefined));
 test('les réglages de texte hors défaut restent dans leur extension', () => {
   const f = feuille(lecture(texte({ textCase: 'UPPER', textDecoration: 'UNDERLINE', paragraphSpacing: 8, paragraphIndent: 2, leadingTrim: 'CAP_HEIGHT' })));
@@ -304,6 +311,13 @@ test('un style aux seuls effets masqués ne publie rien', () => {
   assert.equal(s.document.styles, undefined);
   assert.equal(s.points.length, 0);
 });
+for (const type of ['NOISE', 'TEXTURE', 'GLASS']) test(`un effet ${type} masqué à côté d’une ombre ne bloque pas le style`, () => {
+  const effets = copierLesStylesDEffet([{ id: 'o', key: 'o', name: 'Reliefs/Carte', description: '', boundVariables: {},
+    effects: [ombre(), { type, visible: false, blendMode: 'NORMAL' }] } as unknown as EffectStyle])[0].effects;
+  const s = sortie(avecEffets(effets));
+  assert.equal(s.document.styles.shadow.reliefs.carte.$value.length, 1);
+  assert.deepEqual(s.points, sortie(avecEffets([ombre()])).points);
+});
 test('une ombre hors du mode de fusion Normal bloque et nomme le mode', () => {
   bloquant(avecEffets([ombre({ blendMode: 'MULTIPLY' })]), 'effet 1', 'Reliefs/Carte');
   const point = sortie(avecEffets([ombre({ blendMode: 'COLOR_BURN' })])).points.find((p) => p.severite === 'danger');
@@ -335,6 +349,13 @@ for (const type of ['SOLID', 'IMAGE']) test(`${type} sans dégradé reste hors p
 test('une opacité de dégradé bloque au lieu de se perdre', () => {
   const l = avecPeinture(); (l.stylesDePeinture[0].paints[0] as { opacity?: number }).opacity = 0.8;
   bloquant(l, 'peinture', 'Fonds/Aurore');
+});
+test('un dégradé hors du mode de fusion Normal bloque et nomme le mode', () => {
+  const peintures = copierLesStylesDePeinture([{ id: 'p', key: 'p', name: 'Fonds/Aurore', description: '', boundVariables: {},
+    paints: [{ ...avecPeinture().stylesDePeinture[0].paints[0], visible: true, opacity: 1, blendMode: 'MULTIPLY' }] } as unknown as PaintStyle]);
+  const l = avecPeinture(); l.stylesDePeinture = peintures;
+  bloquant(l, 'peinture', 'Fonds/Aurore');
+  assert.match(JSON.stringify(sortie(l).points.find((p) => p.severite === 'danger')), /« Multiply »/);
 });
 test('un dégradé masqué ne se publie pas', () => {
   const l = avecPeinture(); (l.stylesDePeinture[0].paints[0] as { visible?: boolean }).visible = false;

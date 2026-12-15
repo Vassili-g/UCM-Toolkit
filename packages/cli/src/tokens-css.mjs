@@ -115,6 +115,29 @@ function litteral(type, valeur, repliDeFamille) {
   }
 }
 
+/** Les noms de style de police que la référence atteint, dans `$value` et chaque mode de chaque maillon. */
+function nomsDeStyleAtteints(reference, index, vus = new Set()) {
+  const chemin = cheminDeReference(reference);
+  if (chemin === null) return typeof reference === "string" ? [reference] : [];
+  if (vus.has(chemin)) return [];
+  vus.add(chemin);
+  const feuille = index.get(chemin);
+  if (feuille === undefined) return [];
+  const valeurs = [feuille.$value, ...Object.values(feuille.$extensions?.[EXTENSION_MODES_TOKENS] ?? {})];
+  return valeurs.flatMap((valeur) => nomsDeStyleAtteints(valeur, index, vus));
+}
+
+/** L'espace colorimétrique du premier arrêt lisible, littéral ou cité ; `srgb` par défaut. */
+function espaceDesArrets(arrets, index) {
+  for (const arret of arrets) {
+    let couleur = arret?.color;
+    for (let pas = 0; pas < 32 && cheminDeReference(couleur) !== null; pas += 1) couleur = index.get(cheminDeReference(couleur))?.$value;
+    if (couleur?.colorSpace === "display-p3") return "display-p3";
+    if (couleur?.colorSpace === "srgb") return "srgb";
+  }
+  return "srgb";
+}
+
 /** Les propriétés CSS d'un composé gardent les références de chaque champ. */
 function proprietesDuStyle(chemin, feuille, convertir, index, notes) {
   const valeur = feuille.$value;
@@ -154,6 +177,11 @@ function proprietesDuStyle(chemin, feuille, convertir, index, notes) {
     }
     if (extension.fontStyle !== undefined && cheminDeReference(extension.fontStyle) === null) {
       champs["font-style"] = estStyleItalique(extension.fontStyle) ? "italic" : "normal";
+    } else if (extension.fontStyle !== undefined) {
+      // Un style de police lié à une variable : l'italique se lit dans chaque valeur que la chaîne atteint, mode par mode.
+      const italiques = new Set(nomsDeStyleAtteints(extension.fontStyle, index).map(estStyleItalique));
+      if (italiques.size === 1) champs["font-style"] = italiques.has(true) ? "italic" : "normal";
+      else notes.push(`${chemin} : le style de police suit une variable dont l'italique change selon le mode. La feuille n'écrit pas font-style pour ce style.`);
     }
     if (extension.paragraphIndent !== undefined) {
       const cibleRetrait = cheminDeReference(extension.paragraphIndent);
@@ -226,7 +254,9 @@ function proprietesDuStyle(chemin, feuille, convertir, index, notes) {
         : `${arrondi((arret.position * echelle + decalage) * 100)}%`;
       return `${champ("color", arret.color)} ${pourcentage}`;
     });
-    return [[tokenCssVariable(chemin), `${geometrie}, ${arrets.join(", ")})`]];
+    // Figma mélange les arrêts dans l'espace du document. Sans espace nommé, CSS Color 4 mélange en Oklab dès qu'un arrêt est
+    // écrit en `color()` : le milieu d'un rouge vers un bleu tournerait au mauve.
+    return [[tokenCssVariable(chemin), `${geometrie} in ${espaceDesArrets(valeur, index)}, ${arrets.join(", ")})`]];
   }
   return null;
 }

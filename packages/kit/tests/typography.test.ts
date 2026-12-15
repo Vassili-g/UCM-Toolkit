@@ -69,3 +69,14 @@ test('estStyleItalique trouve Italic ou Oblique dans un style de police qui port
     assert.equal(estStyleItalique(nom), false, String(nom));
   }
 });
+
+test('les noms courants des fonderies et les mots de chasse donnent une graisse', () => {
+  const attendus: [string, number][] = [
+    ['Hairline', 100], ['Semilight', 350], ['Semi Light', 350], ['Roman', 400], ['Book Oblique', 400],
+    ['ExtraBlack', 950], ['Extra Black', 950], ['Condensed Bold', 700], ['Condensed Medium', 500],
+    ['SemiCondensed ExtraBold Italic', 800], ['Wide Light', 300],
+  ];
+  for (const [nom, poids] of attendus) assert.equal(poidsDeGraisse(nom), poids, nom);
+  assert.equal(poidsDeGraisse('Condensed Chunky'), null);
+  assert.equal(poidsDeGraisse('Condensed'), null, 'un nom fait des seuls mots de chasse ne nomme aucune graisse');
+});
