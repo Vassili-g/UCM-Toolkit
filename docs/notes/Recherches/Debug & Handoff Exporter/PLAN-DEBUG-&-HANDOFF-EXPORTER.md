@@ -53,7 +53,7 @@ Chaque chasseur lit sa surface, écrit un test qui échoue pour chaque faille da
 
 ## Étape 5. Documentation technique du format
 
-- [ ] 5.1 Écrire une page claire, précise et courte, pour le développeur du client : chaque propriété de Figma lue, le champ publié, son type DTCG, son unité, un exemple, le sens de son absence, et ce qui bloque la publication. La page se génère depuis les sources du format (FORMAT.md, le schéma, `types.ts`, la table de couverture de Figma du socle), en clair, et un test refuse une page périmée.
+- [x] 5.1 (dfe651cc) Écrire une page claire, précise et courte, pour le développeur du client : chaque propriété de Figma lue, le champ publié, son type DTCG, son unité, un exemple, le sens de son absence, et ce qui bloque la publication. La page se génère depuis les sources du format (FORMAT.md, le schéma, `types.ts`, la table de couverture de Figma du socle), en clair, et un test refuse une page périmée.
   - Dépend de : 3.5 pour les champs corrigés. Agent : la conversation principale pour le contenu, `implementeur-exigeant` pour le générateur.
 - [ ] 5.2 (mainteneur). Relire la page avant de la remettre.
   - Dépend de : 5.1. Agent : le mainteneur.
