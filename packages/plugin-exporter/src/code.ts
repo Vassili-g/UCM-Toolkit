@@ -1623,7 +1623,11 @@ async function publierLesTokens(operation: number, empreinte: string | null, tel
       return;
     }
     const resultat = await lireEtVerifierLesTokens(lu, empreinte, telechargement ? 'telecharger' : 'publier', operation);
-    if (!resultat) return;
+    // Une relecture des variables a changé de génération : sans statut terminal, l'interface resterait occupée.
+    if (!resultat) {
+      postStatus('error', TEXTES.publication.raisons.lectureRelue, provenance);
+      return;
+    }
     const { verdict: controle, choix } = resultat;
     if (!controle.ok) {
       for (const point of controle.points) versUi(diagnosticDuPoint(point, provenance));

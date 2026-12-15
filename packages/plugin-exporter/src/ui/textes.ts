@@ -140,6 +140,8 @@ export const TEXTES = {
       aucuneCollection: 'Aucune collection cochée',
       choixNonLu: 'Le plugin n’a pas pu lire le choix de la dernière publication. Actualisez dans le plugin.',
       depotNonLu: 'Le plugin n’a pas pu lire le dépôt. Actualisez dans le plugin.',
+      /** Une relecture des variables a remplacé celle que la publication vérifiait ; rien n'est publié. */
+      lectureRelue: 'Le plugin a relu les variables pendant la vérification. Actualisez dans le plugin, puis relancez.',
       cibleIllisible: 'Figma ne peut pas lire le composant sélectionné. Sélectionnez de nouveau ce composant dans Figma.',
       libraryIllisible: 'Figma ne peut pas lire une variable de library. Activez cette library dans ce fichier Figma avant de publier.',
       /** Le refus du sandbox dit la même phrase (`DECLARATION_NON_LISIBLE`). */
