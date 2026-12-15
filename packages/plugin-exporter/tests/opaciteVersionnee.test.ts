@@ -100,3 +100,20 @@ test('fichierDeVariables ne change que les opacités et la version, feuille par 
   }
   assert.deepEqual({ ...apres.$extensions, 'com.ucm.formatVersion': 2 }, avant.$extensions);
 });
+
+test('H9 : un axe écarté lit $value, pas l’unique entrée aliasOpacity d’un autre mode', () => {
+  const vert = { colorSpace: 'srgb', components: [0, 1, 0], alpha: 1 };
+  const document = {
+    $extensions: { 'com.ucm.formatVersion': 4, 'com.ucm.axes': {} },
+    tokens: {
+      bleu: { $type: 'color', $value: { colorSpace: 'srgb', components: [0, 0, 1], alpha: 1 } },
+      // Sans `com.ucm.axis`, comme après un axe écarté : `$value` est le mode par défaut, l'entrée décrit « dark ».
+      teinte: { $type: 'color', $value: vert, $extensions: {
+        'com.ucm.modes': { light: vert, dark: { colorSpace: 'srgb', components: [0, 0, 1], alpha: 0.3 } },
+        'com.ucm.aliasOpacity': { dark: { reference: '{tokens.bleu}', opacity: 0.3 } },
+      } },
+    },
+  };
+  assert.deepEqual(valeurFinale(document, 'tokens.teinte', {}), vert);
+});
+

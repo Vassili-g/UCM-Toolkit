@@ -68,7 +68,7 @@ Ce qui juge un contrat écrit ; `ajv` et `node:fs`.
 - version-contrat.mjs : plage lue, et sens d'un écart de version
 - references-token.mjs : forme d'une référence, et son relevé
 - tokens-dtcg.mjs : ce que le fichier de tokens contient, donc ce qui existe ; `nomsCssDesTokens`, noms CSS et collisions ; `refusDesNomsCss`, les trois refus de la feuille CSS
-- modes-tokens.mjs : axes de modes du fichier de tokens, sans CSS ; cônes et cycles suivent les références imbriquées ; `axesDuContrat` suit aussi les dépendances des pièces d'une 15.0
+- modes-tokens.mjs : axes de modes du fichier de tokens, sans CSS ; `entreeAliasOpacite` choisit l'entrée `com.ucm.aliasOpacity` d'un mode, seule lectrice pour la garde, l'Exporter et la CLI ; cônes et cycles suivent les références imbriquées ; `axesDuContrat` suit aussi les dépendances des pièces d'une 15.0
 - caracteristiques.mjs : champs vers les aides, relevés dans l'hôte, les entrées et les renvois de pièces ; dimensions par taille dans les vues 15.0
 - typography-token-types.mjs : types DTCG qu'un style typographique exige
 - schema-contrat.mjs : schéma servi, chargé pour Ajv ; l'argument de version ne sert plus qu'à nommer cette version

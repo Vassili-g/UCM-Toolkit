@@ -16,7 +16,7 @@ matches them.
 Requires Node 22 or later. At the root of the repository:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.118 init
+npx --yes @ucm-kit/cli@0.4.119 init
 ```
 
 1. Commit and push the files `init` wrote.
@@ -27,7 +27,7 @@ npx --yes @ucm-kit/cli@0.4.118 init
 To run the check locally:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.118 check --report ci-report.md
+npx --yes @ucm-kit/cli@0.4.119 check --report ci-report.md
 ```
 
 `--yes` skips the npx confirmation prompt. Pin an exact version, without `^`:
@@ -87,7 +87,7 @@ contract would resolve to the same file. A repository that does not write React
 states its own extension:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.118 init --components Sources/DesignSystem --implementation '{dir}/{id}.swift'
+npx --yes @ucm-kit/cli@0.4.119 init --components Sources/DesignSystem --implementation '{dir}/{id}.swift'
 ```
 
 The three path options act only on a first install. `ucm init` never overwrites
@@ -159,7 +159,7 @@ job runs no code from the repository: it receives the report as an artifact
 and posts it with `ucm rapport-github`, replacing its previous comment:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.118 rapport-github --depot "$GITHUB_REPOSITORY" --demande "$NUMERO" --fichier ci-report.md
+npx --yes @ucm-kit/cli@0.4.119 rapport-github --depot "$GITHUB_REPOSITORY" --demande "$NUMERO" --fichier ci-report.md
 ```
 
 | Option | Effect |
@@ -222,7 +222,7 @@ directory. It writes a minimal report when the check stopped before writing
 one, then posts the report:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.118 rapport-gitlab --projet "$CI_PROJECT_ID" --merge-request "$CI_MERGE_REQUEST_IID" --fichier "$CI_PROJECT_DIR/ci-report.md" --api "$CI_API_V4_URL"
+npx --yes @ucm-kit/cli@0.4.119 rapport-gitlab --projet "$CI_PROJECT_ID" --merge-request "$CI_MERGE_REQUEST_IID" --fichier "$CI_PROJECT_DIR/ci-report.md" --api "$CI_API_V4_URL"
 ```
 
 | Option | Effect |
@@ -374,8 +374,14 @@ names and writes custom properties for its tokens. Each property is named by
 alias with an opacity) that keeps its reference in `com.ucm.aliasOpacity` is
 written `color-mix(in srgb, var(--target) 10%, transparent)`, so it follows the
 mode of its target. The opacity is a percentage, or `calc(var(--opacity) * 100%)`
-when it is a variable (`* 1%` before version 3). A reference the file does not
-declare keeps the final colour, and so does an extension override.
+when it is a variable (`* 1%` before version 3). A raw colour whose opacity is a
+variable keeps its own colour in the mix, with the alpha it had before the
+opacity, so the opacity follows the axis of its variable. An entry of
+`com.ucm.aliasOpacity` applies only to the mode it names: without an entry for
+the mode read (`--sans-modes` reads the default mode), the property keeps the
+literal `$value`. A reference the file does not declare keeps the final colour,
+and so does an extension override, a raw colour whose opacity is 0 (its own
+colour is lost) and a mode without an entry.
 
 Version 4 styles produce one property per typography field, such as
 `--styles-typography-prose-font-size`. Typography settings with a CSS property

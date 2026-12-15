@@ -93,6 +93,7 @@ export {
   contextesDeVerification,
   cyclesActifs,
   valeurDansLeContexte,
+  entreeAliasOpacite,
 } from "./modes-tokens.mjs";
 
 /** Les caractéristiques d'un contrat, qui décident des aides à imprimer. */

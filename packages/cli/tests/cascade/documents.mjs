@@ -156,6 +156,8 @@ const srgb = (canal, alpha = 1) => ({ colorSpace: "srgb", components: canal, alp
  * Deux couleurs composées vers une feuille de l'axe `marque`, dans l'axe `theme`, telles que l'Exporter les écrit :
  * `$value` et chaque mode portent l'alpha final, `com.ucm.aliasOpacity` garde la référence. `teinte` a une opacité
  * de 10 % ; `voile` cite une variable d'opacité qui change avec le thème. `m2` est une couleur déjà semi-transparente.
+ * `brute` est une couleur littérale (bleu à 50 %) dont l'opacité cite une variable de l'axe `marque` : `$value` et les modes
+ * portent l'alpha du mode par défaut de la marque (0,5 x 0,4).
  */
 export const COULEURS_COMPOSEES = {
   $extensions: {
@@ -179,8 +181,25 @@ export const COULEURS_COMPOSEES = {
       $value: 0.2,
       $extensions: { "com.ucm.axis": "theme", "com.ucm.modes": { light: 0.2, dark: 0.6 } },
     },
+    marque: {
+      $type: "number",
+      $value: 0.4,
+      $extensions: { "com.ucm.axis": "marque", "com.ucm.modes": { m1: 0.4, m2: 0.9 } },
+    },
   },
   theme: {
+    brute: {
+      $type: "color",
+      $value: srgb([0, 0, 1], 0.2),
+      $extensions: {
+        "com.ucm.axis": "theme",
+        "com.ucm.modes": { light: srgb([0, 0, 1], 0.2), dark: srgb([0, 0, 1], 0.2) },
+        "com.ucm.aliasOpacity": {
+          light: { opacity: 0.4, opacityReference: "{opacites.marque}" },
+          dark: { opacity: 0.4, opacityReference: "{opacites.marque}" },
+        },
+      },
+    },
     teinte: {
       $type: "color",
       $value: srgb([1, 0, 0], 0.1),
