@@ -1029,7 +1029,7 @@ test('une création de règles sans cible se termine par un statut qui libère l
   await h.envoyer({ type: 'creer-regles', operation: 1 });
   const terminaux = terminauxDeLOperation(h.messages, 1);
   assert.equal(terminaux.length, 1, 'l’opération 1 reste sur « loading » : l’interface reste occupée');
-  assert.deepEqual({ ...terminaux[0] }, { type: 'status', state: 'success', text: connexion.REGLES_DEJA_POSEES, operation: 1 });
+  assert.deepEqual({ ...terminaux[0] }, { type: 'status', state: 'info', text: connexion.REGLES_DEJA_POSEES, operation: 1 });
   assert.equal(connexion.REGLES_DEJA_POSEES, 'Les règles d’usage de ce composant sont déjà posées. Actualisez dans le plugin pour voir l’état à jour.');
 });
 

@@ -5,7 +5,7 @@ import type { CompteRenduUi } from './CompteRendu';
 import { createCompteRendu, creerCarteDeRefus } from './CompteRendu';
 
 /** État visuel d'une note. La chaîne vide efface la note et la masque. */
-export type EtatNote = '' | 'loading' | 'warning' | 'error' | 'success';
+export type EtatNote = '' | 'loading' | 'warning' | 'error' | 'success' | 'info';
 
 export interface OptionsCarteCommande {
   surtitre: string;

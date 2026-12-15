@@ -552,6 +552,10 @@
   color: var(--texte-succes);
 }
 
+.note[data-state='info'] {
+  color: var(--ton-info);
+}
+
 .note[data-state='warning'] {
   background: var(--fond-avertissement);
   color: var(--texte-avertissement);

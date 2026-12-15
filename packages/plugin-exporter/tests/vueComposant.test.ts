@@ -242,6 +242,19 @@ test('le succès d’une publication s’affiche dans le corps, celui d’une cr
   assert.equal(vue(c).querySelectorAll('.resultat').length, 1);
 });
 
+test('des règles déjà posées se terminent par une information, pas par un succès', () => {
+  const t = ouvrir();
+  t.recevoir({ ...cibleJeu, offre: 'creer' });
+  comme(vue(t).querySelector('.btn-secondary')).clic();
+  t.recevoir({ type: 'status', state: 'loading', text: 'Création des règles d’usage…', operation: 1 });
+  assert.equal(comme(vue(t).querySelector('.btn-secondary')).disabled, true);
+  const texte = 'Les règles d’usage de ce composant sont déjà posées. Actualisez dans le plugin pour voir l’état à jour.';
+  t.recevoir({ type: 'status', state: 'info', text: texte, operation: 1 });
+  assert.equal(comme(vue(t).querySelector('.btn-secondary')).disabled, false, 'l’opération est terminée');
+  assert.equal(vue(t).querySelectorAll('.resultat').length, 0, 'ce n’est pas un succès');
+  assert.ok(comme(vue(t).querySelector('.ton-info')).textContent.includes(texte));
+});
+
 test('les offres de création gardent leur forme : bouton, libellé et note de recherche', () => {
   const t = ouvrir();
   t.recevoir({ ...cibleJeu, offre: 'creer', avertissement: 'Aucune règle d’usage exploitable.' });
