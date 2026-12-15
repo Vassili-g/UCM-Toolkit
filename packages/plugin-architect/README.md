@@ -145,7 +145,8 @@ couleur, forme, espacement, taille, texte.
   sinon. La section Informations, en dernier et repliée, range ce que
   l'analyse n'a pas mesuré : les variants désactivés, un fond ou une peinture
   illisible. Ses lignes ne comptent dans aucun nombre. Ignorer écarte un
-  constat, et les constats ignorés restent sous Ignorés, avec Ne plus ignorer. Après
+  constat avec la justification que le designer écrit, et une justification vide
+  est refusée. Les constats ignorés restent sous Ignorés, avec Ne plus ignorer. Après
   l'écriture, ou un changement du composant, le panneau garde ses constats et
   attend Actualiser ou Analyser. Une analyse partielle, annulée ou arrêtée ne
   conclut jamais « aucun constat ».

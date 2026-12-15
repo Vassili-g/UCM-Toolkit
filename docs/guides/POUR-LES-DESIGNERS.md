@@ -95,9 +95,13 @@ Il apparaît ensuite dans votre menu `Plugins`. Sa barre a deux modes.
 | Mode | Ce qu'il publie |
 |---|---|
 | Composant | Un fichier `<Nom>.contract.json` pour le composant sélectionné dans Figma : variants, structure, tokens, icônes, règles d'usage |
-| Tokens | Un fichier `tokens.json` : les collections que vous cochez, avec leurs alias et leurs modes |
+| Tokens | Un fichier `tokens.json` : les collections que vous cochez, avec leurs alias et leurs modes, et vos styles de texte, d'ombre et de dégradé |
 
-Le pied du plugin dit ce qui partira et où, avec le bouton Publier.
+Le pied du plugin dit où partira l'export et dans quel état il est, avec le bouton Publier. Cliquez sa destination pour ouvrir le tiroir : il choisit le dépôt actif, l'export sur ce poste, et ajoute ou gère les dépôts.
+
+Le développeur qui reçoit `tokens.json` a besoin de sa notice : remettez-lui la
+page [Format des tokens UCM](https://vassili-g.github.io/UCM-Toolkit/FORMAT-TOKENS-UCM.html).
+Elle explique le fichier sans rien installer.
 
 Le fichier est toujours téléchargeable. Si un dépôt a été configuré dans le
 plugin, l'export crée en plus une branche et une demande de fusion contenant ce
@@ -110,13 +114,13 @@ plugin vous dit où il a trouvé le même contenu.
 
 Dans un fichier en structure UCM, validez le composant dans UCM Architect avant
 de l'exporter. Architect analyse le composant. Quand chaque constat est corrigé
-ou ignoré, Architect affiche « Validé pour l’export. ». L'Exporter refuse un
+ou ignoré, avec la justification que « Ignorer » demande, Architect affiche « Validé pour l’export. ». L'Exporter refuse un
 composant qui n'est pas validé. Il refuse aussi un composant modifié depuis sa
 validation. Relancez alors l'analyse dans Architect, puis l'export. Un fichier
 en structure libre n'a pas besoin de cette validation.
 
 Si votre équipe ne publie pas de tokens, désactivez « Gérer les tokens » dans
-l'onglet Général de la configuration : seule la commande du composant reste.
+les Réglages, que l'engrenage de la barre ouvre : seul le mode Composant reste.
 
 **Quand la gestion des tokens est activée, dans un repository neuf, exportez
 les tokens en premier**, et faites fusionner
@@ -128,8 +132,9 @@ les tokens, puis relancez son contrôle : aucun nouvel export n'est nécessaire.
 
 ### Choisir ce que publient les tokens
 
-Le mode Tokens montre une carte par collection locale, puis une carte par
-library dont le fichier utilise les variables. Cochez une carte pour la
+Le mode Tokens montre une carte par collection locale sous « Variables », une
+carte par library dont le fichier utilise les variables, puis sous « Styles » une
+carte par sorte de style : Textes, Ombres, Dégradés. Cochez une carte pour la
 publier. Le chevron ouvre ses dossiers, ses modes et ses collections étendues :
 décochez une rangée pour l'écarter. Un cadenas marque une rangée que le dépôt
 utilise. Son survol dit pourquoi elle reste publiée.
@@ -155,8 +160,9 @@ local, le choix se range sous le nom du fichier Figma.
 
 ### Relire les changements
 
-La bande « Changements depuis la dernière publication » liste ce que votre
-publication change, collection par collection. Ses filtres trient les variables
+La bande « Changements depuis la dernière publication » compte ce que votre
+publication change. Cliquez-la : une Feuille liste les changements, groupe par
+groupe, sous le même découpage Variables et Styles. Ses filtres trient les variables
 modifiées, renommées, nouvelles et retirées. Une icône « À vérifier » marque une
 variable retirée ou renommée qu'un contrat de composant du dépôt utilise :
 prévenez le développeur. Quand rien n'a changé, la bande le dit en vert, et
@@ -167,9 +173,9 @@ refuse tant qu'il n'est pas corrigé.
 
 ### Configurer le dépôt
 
-Ouvrez `Configuration` depuis l'en-tête du plugin, puis l'onglet `Dépôts`. Un
+Cliquez la destination dans le pied du plugin pour ouvrir le tiroir. Un
 développeur doit avoir branché le repository au préalable. Le plugin garde
-plusieurs dépôts ; les exports vont dans le dépôt actif, marqué « Connecté ».
+plusieurs dépôts ; les exports vont dans le dépôt actif.
 
 1. Cliquez « Ajouter un dépôt », puis collez dans le champ « URL du dépôt »
    l'adresse du repository, ou celle de n'importe quelle
@@ -196,15 +202,13 @@ plusieurs dépôts ; les exports vont dans le dépôt actif, marqué « Connect�
    activé.
 
 Pour publier dans un autre dépôt, cliquez « Se connecter » sur sa carte : il
-devient actif, la pastille de l'en-tête le nomme, et le verdict de l'analyse
-suivante aussi. Une analyse faite
+devient actif, et le pied le nomme. Une analyse faite
 pour l'ancien dépôt ne se publie pas dans le nouveau ; relancez-la.
 
 Pour télécharger vos exports sans ouvrir de demande de fusion, activez
-« Activer l'export local » dans l'onglet Général. La pastille de l'en-tête dit
-alors « Export en local », et aucune carte n'est « Connecté ». Vos dépôts restent
-enregistrés. Pour publier de nouveau, désactivez l'interrupteur, ou cliquez
-« Se connecter » sur un dépôt. Une analyse faite avant ce changement ne se
+« Télécharger sur ce poste » dans le tiroir de la destination. Le pied dit alors
+« Sur ce poste ». Vos dépôts restent enregistrés. Pour publier de nouveau,
+cliquez « Se connecter » sur un dépôt. Une analyse faite avant ce changement ne se
 publie pas ; relancez-la.
 
 Un jeton ne part que vers le dépôt pour lequel vous l'avez collé. L'adresse

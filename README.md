@@ -12,16 +12,16 @@ La [page de l'inventaire](https://vassili-g.github.io/UCM-Toolkit/INVENTAIRE-UCM
 |---|---|---|
 | Créer des palettes Light et Dark, vérifier leurs contrastes et écrire leurs variables dans Figma | UCM Palettes | [Utilisation et installation](./packages/plugin-palettes/README.md) |
 | Parcourir les variables, renommer les collections et les variables, analyser un composant et préparer ses tokens | UCM Architect | [Utilisation et installation](./packages/plugin-architect/README.md) |
-| Exporter un composant et ses règles d'usage, ou les variables du fichier | UCM Exporter | [Ouvrir le plugin](#ouvrir-le-plugin) |
+| Exporter un composant et ses règles d'usage, ou publier en tokens les variables et styles choisis | UCM Exporter | [Ouvrir le plugin](#ouvrir-le-plugin) |
+| Lire le `tokens.json` reçu, sans rien installer d'UCM | Page du format | [FORMAT-TOKENS-UCM.html](https://vassili-g.github.io/UCM-Toolkit/FORMAT-TOKENS-UCM.html) |
 | Recevoir les exports et les contrôler dans GitHub ou GitLab | `@ucm-kit/cli` | [Brancher un repository](#brancher-un-repository) |
 | Appeler les validateurs depuis du code | `@ucm-kit/core` | [API du kit](./packages/kit/README.md) |
 | Comparer un contrat à une API TypeScript et dériver ses unions | `@ucm-kit/adapter-typescript` | [Adaptateur optionnel](./packages/adapter-typescript/README.md) |
 
-Les plugins s'utilisent séparément. Palettes écrit les couleurs ; l'exporteur
-publie les variables locales en tokens DTCG ; UCM Architect parcourt, renomme et corrige les variables, et analyse les composants. Il fonctionne aussi
-sans contrat UCM. [CONCEPT.md](./CONCEPT.md#les-produits-et-les-deux-périmètres)
-donne le rôle de chaque produit et distingue le périmètre structure UCM, que suivent
-les outils, du périmètre structure libre, que seul l'exporteur offre en option.
+Les plugins s'utilisent séparément. Un fichier Figma qui ne suit pas
+l'architecture UCM peut quand même publier ses tokens : l'exporteur offre cette
+structure libre en option. [CONCEPT.md](./CONCEPT.md#les-produits-et-les-deux-périmètres)
+donne le rôle de chaque produit et les deux périmètres.
 
 ## Les dépôts UCM
 
@@ -39,7 +39,7 @@ ils servent à éprouver le contrat, pas à constituer une bibliothèque de prod
 ```text
 Figma                     Dépôt consommateur
 composant et règles  →    components/Button/Button.contract.json
-variables locales    →    tokens.json
+variables et styles  →    tokens.json
                           components/Button/Button.<ext>
                           contrôle UCM dans la CI
 ```
@@ -171,9 +171,9 @@ Pour `<plugin>`, utilisez `ucm-exporter-plugin`, `ucm-palettes-plugin` ou
 ## État et documentation
 
 Le projet reste un prototype avancé ; les API des paquets `@ucm-kit/*` sont en
-0.x. Le build local exporte le contrat **15.0** et les tokens au format **2**.
-Le kit lit les contrats **14.0 et 15.0**. La recette Palettes est au format **12** ;
-ces trois numérotations sont indépendantes.
+0.x. L'exporteur écrit le contrat **15.0** et les tokens au format **4**. Le kit
+lit les contrats depuis la 14.0 et les tokens des formats 1 à 4. Les deux
+numérotations sont indépendantes.
 
 [VALIDATIONS-MVP.md](./VALIDATIONS-MVP.md) distingue l'implémentation, les validations et la
 publication. Le [sommaire documentaire](./docs/README.md) donne les références
