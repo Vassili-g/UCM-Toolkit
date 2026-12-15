@@ -221,6 +221,11 @@ test('une surcharge qui cite un autre type de token, ou une graisse inconnue, no
 
   const voisin = await exporterAvec(alias('huit'), 'SemiBold');
   assert.deepEqual(voisin.warnings, []);
+
+  // N1 : une surcharge qui nomme une chasse garde son nom et le dit, comme un italique.
+  const chasse = await exporterAvec(alias('huit'), 'Condensed Bold');
+  assert.equal(chasse.warnings.filter((avertissement: string) => avertissement.includes('sa graisse « Condensed Bold »')).length, 1);
+  assert.ok(JSON.stringify(chasse.tokens.theme.fontweight.base.$extensions).includes('Condensed Bold'));
 });
 
 test('une collection étendue ne devient pas un axe, et ses modes hérités ne répètent pas une collision', () => {

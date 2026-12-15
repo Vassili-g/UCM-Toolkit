@@ -35,6 +35,7 @@ import {
   fractionDOpaciteDeFigma,
   fractionDOpaciteSelonVersion,
   normalizeName,
+  chasseDuStyle,
   estStyleItalique,
   poidsDeGraisse,
   prefixeReserveAuxStyles,
@@ -712,7 +713,7 @@ export function buildLeaf(
   /** Un littéral dans la forme de `$value`. Chaque littéral d'une graisse `number` est un nom que la table connaît. */
   const litteral = (brute: VariableValue): unknown => {
     // Une surcharge d'extension n'entre pas dans la décision de graisse : un nom qu'elle seule porte reste la chaîne de Figma.
-    if (graisse) return estStyleItalique(brute) ? brute : poidsDeGraisse(brute) ?? brute;
+    if (graisse) return estStyleItalique(brute) || chasseDuStyle(brute) !== null ? brute : poidsDeGraisse(brute) ?? brute;
     return formatValue(brute, variable.resolvedType, rootPath, ctx.opacites?.has(variable.id) ? ['OPACITY'] : root.scopes, ctx.espace);
   };
 
@@ -782,7 +783,7 @@ export function buildLeaf(
    * chaîne de Figma dans une feuille `number`, ce que le designer doit savoir.
    */
   const formaterSurcharge = (raw: VariableValue, extension: ExtensionDeCollection, mode: string): unknown => {
-    if (graisse && typeof raw === 'string' && (poidsDeGraisse(raw) === null || estStyleItalique(raw))) {
+    if (graisse && typeof raw === 'string' && (poidsDeGraisse(raw) === null || estStyleItalique(raw) || chasseDuStyle(raw) !== null)) {
       pousserSansNode(warnings, `Variable « ${variable.name} »`, {
         famille: 'fichier',
         manque: `dans le mode « ${mode} » de la collection « ${extension.collection.name} », sa graisse « ${raw} » n’est pas un nom de graisse connu.`,

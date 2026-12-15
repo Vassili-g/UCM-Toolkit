@@ -58,6 +58,16 @@ test("M3 : un style de police qui nomme une chasse écrit font-stretch, une chas
   assert.ok(!avecStyle("Bold").css.includes("prose-font-stretch"));
 });
 
+test("N2 : un style de police lié à une variable publiée en poids n'écrit ni font-style ni note", () => {
+  const tokens = stylesDeVersion4();
+  tokens.polices.style = { $type: "number", $value: 400, $extensions: { "com.ucm.axis": "identite", "com.ucm.modes": { aurore: 400, brume: 400 } } };
+  tokens.styles.typography.prose.$extensions["com.ucm.figmaStyle"].fontStyle = "{polices.style}";
+  const { code, css, erreur, log } = lancer({ tokens });
+  assert.equal(code, 0, erreur);
+  assert.ok(!css.includes("prose-font-style"));
+  assert.doesNotMatch(`${log}\n${erreur}`, /change selon le mode/);
+});
+
 test("P47 : une box-shadow garde ses couches et inset", () => {
   const { code, css, erreur } = lancer({ tokens: stylesDeVersion4() });
   assert.equal(code, 0, erreur);

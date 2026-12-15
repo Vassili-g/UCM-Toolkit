@@ -183,7 +183,8 @@ function proprietesDuStyle(chemin, feuille, convertir, index, notes) {
       // Un style de police lié à une variable : l'italique se lit dans chaque valeur que la chaîne atteint, mode par mode.
       const italiques = new Set(nomsDeStyleAtteints(extension.fontStyle, index).map(estStyleItalique));
       if (italiques.size === 1) champs["font-style"] = italiques.has(true) ? "italic" : "normal";
-      else notes.push(`${chemin} : le style de police suit une variable dont l'italique change selon le mode. La feuille n'écrit pas font-style pour ce style.`);
+      // Aucun nom atteint : la variable est publiée en poids, donc sans italique, ou manque, ce que `ucm check` refuse.
+      else if (italiques.size > 1) notes.push(`${chemin} : le style de police suit une variable dont l'italique change selon le mode. La feuille n'écrit pas font-style pour ce style.`);
     }
     if (extension.fontStyle !== undefined) {
       // La chasse se lit comme l'italique : le nom du style, ou chaque valeur que sa variable atteint.
