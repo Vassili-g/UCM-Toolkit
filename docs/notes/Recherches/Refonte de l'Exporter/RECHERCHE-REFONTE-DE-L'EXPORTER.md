@@ -8,7 +8,7 @@ Le mainteneur veut repenser l'expérience et l'interface de l'Exporter : le parc
 
 Le kit désigne le kit d'interface du socle : les composants de `packages/plugin-socle/src/ui/`, ses feuilles `socle.css` et `langage.css`, et les icônes qu'ils portent. Un élément absent du kit y entre avant l'écran qui l'emploie.
 
-Les maquettes de P47 (cases 2.2 et 2.4 de [PLAN-STYLES-EN-TOKENS.md](../Styles%20en%20tokens/PLAN-STYLES-EN-TOKENS.md)) seront reprises dans la piste choisie.
+Les maquettes de P47 (cases 2.2 et 2.4 de [PLAN-STYLES-EN-TOKENS.md](https://github.com/Vassili-g/UCM-Toolkit/blob/c9a59c08/docs/notes/Recherches/Styles%20en%20tokens/PLAN-STYLES-EN-TOKENS.md)) seront reprises dans la piste choisie.
 
 ## 2. Ce qui ne change pas
 

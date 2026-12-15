@@ -934,6 +934,7 @@
         "Une chaîne qui traverse deux axes demande une combinaison des modes (D5) ; le fichier mesuré n'en a aucune."
       ],
       "plan": "docs/notes/Recherches/Plugin Exporter/PLAN-MODE-TOKENS.md",
+      "archive": "c9a59c08",
       "prioDuMainteneur": {
         "prio": 0,
         "raison": "Demandé par le mainteneur le 9 décembre : P22 et P23 passent en prio 0, avec les pistes qui les complètent."
@@ -2259,6 +2260,7 @@
       "sujet": "Plugin Exporter",
       "recherche": "docs/notes/Recherches/Styles en tokens/RECHERCHE-STYLES-EN-TOKENS.md",
       "plan": "docs/notes/Recherches/Styles en tokens/PLAN-STYLES-EN-TOKENS.md",
+      "archive": "c9a59c08",
       "resume": "Ce qu’il fait : le mode Tokens lit les styles locaux de texte, d’ombre et de dégradé du fichier et les publie dans `tokens.json` sous le groupe `styles`, en feuilles `typography`, `shadow` et `gradient`. Un champ lié à une variable cite son token et suit ses modes ; un champ en dur s’écrit en valeur. Le designer choisit les styles par sorte et par dossier. Où : la lecture et la construction dans `packages/plugin-exporter/src/tokens/`, les types et lecteurs composés dans `packages/kit/`, la génération CSS et `ucm check` dans `packages/cli/`. Pourquoi : la chaîne Supernova que P23 remplace publie aussi les typographies, les ombres et le dégradé du fichier ; sans eux, le développeur garde Supernova pour ces valeurs.",
       "importance": "haute",
       "raisonImportance": "Le remplacement de Supernova reste incomplet tant que les styles de texte, d’ombre et de dégradé ne sont pas publiés.",
@@ -2439,6 +2441,7 @@
       "sujet": "Plugin Exporter",
       "recherche": "docs/notes/Recherches/Debug & Handoff Exporter/RECHERCHE-DEBUG-&-HANDOFF-EXPORTER.md",
       "plan": "docs/notes/Recherches/Debug & Handoff Exporter/PLAN-DEBUG-&-HANDOFF-EXPORTER.md",
+      "archive": "c9a59c08",
       "resume": "Ce qu’il fait : une passe de factorisation réunit chez le kit chaque règle lue à deux endroits ; deux tours de chasse par surface (lecture Figma, tokens et styles, publication, format, outils du développeur, interface) rendent chaque faille critique avec un test qui échoue, puis la corrigent ; une page technique décrit chaque propriété exportée, sa forme et son format. Où : packages/kit/src/, packages/plugin-socle/src/composant/, packages/plugin-exporter/src/, docs/format/. Pourquoi : le lead designer et le développeur d’un client essaient l’Exporter le 16 décembre ; le développeur reçoit d’abord le fichier d’export et la documentation, sans installer les paquets.",
       "importance": "haute",
       "raisonImportance": "Une valeur fausse ou perdue sans avertissement devant le client coûterait sa confiance dans le format.",

@@ -16,7 +16,6 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Palettes : recette v10][palettes-v10] | Corriger les décalages du nuancier et les interactions de l'onglet Comparaison. | Modifications retenues implémentées. L'accueil partagé du nuancier est abandonné ; les tests d'interface de I1 restent à réécrire. La proximité des palettes suit désormais le plan des crans clairs. |
 | [UCM Architect : vitesse d'analyse][vitesse] | Réduire les lectures répétées et le délai d'affichage des constats, avec annulation et reprise. | Partiellement implémenté. Retrait de l'ancien chemin de production encore ouvert ; signatures, worker et échanges différentiels abandonnés. |
 | [UCM Architect : fusion et préparation][architect] | Réunir l'exploration des variables, leur nommage et la préparation des tokens d'un composant. | Implémenté pour le périmètre retenu. L'adaptation des noms de préparation à la convention Figma reste conditionnelle. |
-| [Exporter : sélection et Style Dictionary][exporter-selection] | Aligner la bascule Composant et Tokens sur celle d'UCM Architect, choisir les collections et les modes exportés, puis convertir `tokens.json` pour Style Dictionary. | Recherche proposée, non implémentée ; décisions du mainteneur attendues. |
 | [Socle d'intencial-library][socle-intencial] | Donner à intencial-library son socle React et TypeScript, la CLI et l'adaptateur UCM épinglés, et la feuille CSS des tokens. | En cours ; plan à cases suivi par l'inventaire. |
 | [Diff sémantique][diff] | Comparer deux ensembles de contrats et de tokens pour identifier les changements et les composants touchés. | Proposé, non implémenté ; périmètre de l'expérimentation à valider. |
 | [Pièces internes][pieces-internes] | Décrire dans le contrat de l'hôte toutes les variantes et propriétés d'une pièce interne (P22). | Recherche en cours, non implémentée ; cinq choix de format attendent le mainteneur, et un prompt confie l'audit et le plan à un agent. |
@@ -33,9 +32,7 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Corpus de composants][corpus-de-composants] | Kits Figma publics capturés et rejoués comme banc de test du moteur. | Recherche en cours. |
 | [Constats plus précis][constats-plus-precis] | Les constats d'Architect et de Palettes nomment les modes, la variable visée, la palette source et la collection ; la carte du socle expose son état. | Recherche en cours. |
 | [Architect en structure libre][architect-en-structure-libre] | Ouvrir l'analyse des composants d'UCM Architect aux fichiers en structure libre, avec les constats qui valent hors UCM | Recherche en cours. |
-| [Styles en tokens][styles-en-tokens] | Publier les styles de texte, d’ombre et de dégradé en tokens composés. | Recherche en cours. |
 | [Refonte de l'Exporter][refonte-de-l'exporter] | Pistes de refonte de l'interface d'UCM Exporter, justifiées, faites des seuls éléments du kit. | Recherche en cours. |
-| [Debug & Handoff Exporter][debug-&-handoff-exporter] | Fiabiliser l'Exporter et le format avant la séance client du 16 décembre, et remettre au développeur l'export et une documentation technique du format. | Recherche en cours. |
 
 La [spécification de Palettes][spec-palettes] demeure la référence de son
 comportement, même si elle est encore rangée dans le dossier de recherche.
@@ -80,6 +77,9 @@ Leurs recettes Figma reportées restent dans leurs plans.
 
 | Sujet | Utilité | Statut |
 |---|---|---|
+| [Remplacer Supernova][exporter-selection] | Modes Tokens et Composant de l'Exporter, choix des collections exportées et résolution des alias écartés (P23). | Implémenté et archivé ; la recherche reste, citée par le code, la forme vit dans `docs/format/FORMAT.md` et la lecture dans `packages/plugin-exporter/SPEC.md`, et le plan se lit au commit c9a59c08. |
+| [Styles en tokens][styles-en-tokens] | Publier les styles de texte, d’ombre et de dégradé en tokens composés (P47). | Implémenté et archivé ; la recherche et ses maquettes restent, la forme vit dans `docs/format/FORMAT.md`, et le plan se lit au commit c9a59c08. |
+| [Debug & Handoff Exporter][debug-&-handoff-exporter] | Fiabiliser l'Exporter et le format avant la séance client, et remettre au développeur l'export et une documentation du format (P50). | Implémenté et archivé ; la page vit dans `FORMAT-TOKENS-UCM.html`, générée par `docs/inventaire/tokens/`, et la recherche et le plan se lisent au commit c9a59c08. |
 | [Vitesse de l'Exporter][vitesse-de-l'exporter] | Sortir le calcul du mode Tokens du sandbox de Figma et garder la validité en direct du mode Composant (P48). | Implémenté et archivé ; la règle vit dans `packages/plugin-exporter/SPEC.md` et le circuit du Worker dans `packages/plugin-exporter/src/`, et la recherche et le plan se lisent au commit b84ae660. |
 | [Sceau de validation][sceau-de-validation] | Empreinte du composant Figma et sceau qu'UCM Architect pose sur un composant validé, que l'Exporter relit avant de publier (P34). | Implémenté et archivé ; la règle vit dans `packages/plugin-architect/SPEC.md`, `packages/plugin-exporter/SPEC.md` et `packages/plugin-socle/src/sceau/`, et la maquette de la marque reste dans [le dossier][sceau-de-validation-dossier]. |
 | [Inventaire à jour][inventaire-a-jour] | Écarts entre l’inventaire et les livraisons, panneau des variables, garde des sections (P44). | Implémenté et archivé ; la table section → sources vit dans `docs/inventaire/sources.json` et la relecture dans la skill `archiver-un-sujet`. |
@@ -176,7 +176,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [styles-en-tokens]: ./Styles%20en%20tokens/RECHERCHE-STYLES-EN-TOKENS.md
 [vitesse-de-l'exporter]: https://github.com/Vassili-g/UCM-Toolkit/blob/b84ae660/docs/notes/Recherches/Vitesse%20de%20l'Exporter/RECHERCHE-VITESSE-DE-L'EXPORTER.md
 [refonte-de-l'exporter]: ./Refonte%20de%20l'Exporter/RECHERCHE-REFONTE-DE-L'EXPORTER.md
-[debug-&-handoff-exporter]: ./Debug%20%26%20Handoff%20Exporter/RECHERCHE-DEBUG-&-HANDOFF-EXPORTER.md
+[debug-&-handoff-exporter]: https://github.com/Vassili-g/UCM-Toolkit/blob/c9a59c08/docs/notes/Recherches/Debug%20%26%20Handoff%20Exporter/RECHERCHE-DEBUG-%26-HANDOFF-EXPORTER.md
 [fiabilisation-d'architect]: https://github.com/Vassili-g/UCM-Toolkit/blob/748dd836/docs/notes/Recherches/Fiabilisation%20d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md
 [recette-qualite-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20CRITIQUE%20de%20qualit%C3%A9/PLAN-IMPLEMENTATION.md
 [recette-moteur-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20moteur%20palettes/README.md

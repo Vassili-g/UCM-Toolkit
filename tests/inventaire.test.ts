@@ -307,8 +307,6 @@ test('un lot lancé est affiché en cours avec son porteur, y compris à sous-ca
 test("les questions d'une piste qui a une recherche viennent de sa section « Questions au mainteneur »", () => {
   const { pistes: aSuivre } = roadmap(transversesDuDepot());
   const questions = (id: string): string[] => aSuivre.find((piste) => piste.id === id)!.questions;
-  assert.equal(questions('P23').length, 9);
-  assert.equal(questions('P23')[0], "Q1. La forme de la bascule de l'Exporter.");
   assert.equal(questions('P20').length, 14);
   assert.equal(questions('P22').length, 4);
   assert.deepEqual(questions('P18'), [], "P18 n'a pas de section de questions");
