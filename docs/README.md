@@ -12,7 +12,8 @@ La [page de l'inventaire](../INVENTAIRE-UCM.html), à la racine du dépôt, mont
 |---|---|
 | Créer, vérifier et écrire une palette dans Figma | [UCM Palettes](../packages/plugin-palettes/README.md) |
 | Lire les alias ou les tokens d'un composant | [UCM Architect](../packages/plugin-architect/README.md) |
-| Ouvrir l'exporteur et choisir sa commande | [UCM Exporter](../packages/plugin-exporter/README.md) |
+| Exporter un composant ou les tokens d'un fichier Figma | [UCM Exporter](../packages/plugin-exporter/README.md) |
+| Lire un `tokens.json` reçu, sans rien installer | [Format des tokens UCM](https://vassili-g.github.io/UCM-Toolkit/FORMAT-TOKENS-UCM.html), page source [`FORMAT-TOKENS-UCM.html`](../FORMAT-TOKENS-UCM.html) |
 | Préparer un composant, exporter et relire sa demande de fusion | [Guide designer](./guides/POUR-LES-DESIGNERS.md) |
 | Comparer les rampes du moteur à celles de Tailwind 3.4 | [Planche du moteur](../packages/couleur/planche/PLANCHE-DU-MOTEUR.html) |
 | Installer les maîtres des règles d'usage | [Kit de règles](./guides/KIT-DE-REGLES.md) |
@@ -65,7 +66,7 @@ chaque chantier et les sources qui attestent son implémentation.
 | Ensemble | Entrée |
 |---|---|
 | Palettes, ergonomie, langues et écriture des variables | [Bilan Palettes](./notes/Recherches/Plugin%20Palettes/README.md) |
-| Diagnostics et propriétés visuelles du contrat 14.0 | [Spécification du moteur](../packages/plugin-exporter/SPEC.md) et [format](./format/FORMAT.md) |
+| Diagnostics et propriétés visuelles du contrat | [Spécification du moteur](../packages/plugin-exporter/SPEC.md) et [format](./format/FORMAT.md) |
 | Performance de l'export | [Plan partiellement implémenté](https://github.com/Vassili-g/UCM-Toolkit/blob/5d7435d/docs/notes/Recherches/Performance%20de%20l'analyse/PLAN-IMPLEMENTATION-PERFORMANCE-ANALYSE.md) |
 | Coût de génération et projet d'implémenteur | [Études et plan](./notes/Recherches/Optimisation%20Tokens/README.md) |
 | Identité graphique | [Marque UCM](./marque/README.md), issue de la [recherche optique](https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Direction%20artistique/Optique/README.md) |

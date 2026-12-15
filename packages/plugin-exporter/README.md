@@ -1,8 +1,8 @@
 # UCM Exporter, le plugin Figma
 
 Le plugin lit un composant Figma et en écrit un contrat JSON versionné, posé à
-côté du code de ce composant. Il exporte aussi les variables et les styles locaux
-du fichier au format DTCG.
+côté du code de ce composant. Il publie aussi les variables et les styles locaux
+du fichier en tokens DTCG.
 
 Ce document dit comment l'ouvrir et ce qu'il produit.
 [docs/guides/POUR-LES-DESIGNERS.md](../../docs/guides/POUR-LES-DESIGNERS.md) décrit le geste du
@@ -19,22 +19,30 @@ Installez-le une fois, puis lancez-le depuis le menu `Plugins` de l'application
 de bureau. Pour modifier le moteur, suivez [« Construire le plugin depuis ce
 dépôt »](../../README.md#construire-le-plugin-depuis-ce-dépôt).
 
-## Les deux commandes
+## Les deux modes
 
-| Commande | Ce qu'elle attend | Ce qu'elle écrit |
+| Mode | Ce qu'il lit | Ce qu'il publie |
 |---|---|---|
-| Exporter le composant | Exactement un composant ou un set de variantes sélectionné | `<IdentifiantCode>.contract.json` : variantes, états, structure, tokens, icônes, règles d'usage |
-| Exporter les tokens | Rien, elle lit le fichier courant | `tokens.json` : les variables locales, avec leurs alias et leurs modes, et les styles de texte, d'ombre et de dégradé, dans la version 4 du format de tokens |
+| Composant | Exactement un composant ou un set de variantes sélectionné | `<IdentifiantCode>.contract.json` : variantes, états, structure, tokens, icônes, règles d'usage |
+| Tokens | Les variables et les styles locaux du fichier | `tokens.json`, au format de tokens 4 : les collections et les dossiers cochés, avec leurs alias et leurs modes, puis les styles de texte, d'ombre et de dégradé |
 
-Une équipe qui ne publie que des contrats désactive la gestion des tokens dans
-les Réglages. La commande des tokens disparaît.
-L'analyse d'un composant ne vérifie plus que les tokens sont fusionnés.
+Le mode Tokens range les collections sous Variables, les styles sous Styles.
+Une variable liée à une collection décochée publie la première variable cochée
+de sa chaîne d'alias, sinon sa valeur finale. La bande « Changements depuis la
+dernière publication » compare le choix courant à la dernière publication du
+dépôt, ou au dernier téléchargement du poste.
 
-Un contrat cite ses tokens sous les noms que `tokens.json` écrit. `ucm tokens
-css` tire de `tokens.json` une feuille CSS, modes compris
-([README du CLI](../cli/README.md#the-token-stylesheet)). Un autre lecteur de
-tokens doit lire le module DTCG `2025.10`
-([docs/format/FORMAT.md](../../docs/format/FORMAT.md#partie-2--export-tokens)).
+Dans un fichier en structure UCM, le mode Composant publie seulement un
+composant validé par UCM Architect et que personne n'a retouché depuis. Une
+équipe qui ne publie que des contrats désactive la gestion des tokens dans les
+Réglages : le mode Tokens disparaît, et l'analyse ne vérifie plus que les tokens
+sont fusionnés.
+
+Un contrat cite ses tokens sous les noms que `tokens.json` écrit. La page
+[FORMAT-TOKENS-UCM.html](https://vassili-g.github.io/UCM-Toolkit/FORMAT-TOKENS-UCM.html)
+explique ce fichier au développeur qui le reçoit, sans rien d'UCM à installer.
+`ucm tokens css` en tire une feuille CSS, modes compris
+([README du CLI](../cli/README.md#the-token-stylesheet)).
 
 ## Documenter les règles d'usage
 

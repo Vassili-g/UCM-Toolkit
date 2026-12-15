@@ -78,8 +78,8 @@ Le plugin est publié sur la Figma Community : il n'y a ni build local à faire,
 ni manifeste à importer. Si vous ne le voyez pas dans la liste, installez-le une
 fois depuis la Community, il y restera.
 
-**L'onglet Général de la configuration porte la version de schéma que ce
-bundle produit.** Notez-la : elle seule distingue le plugin servi par la Community du
+**Les Réglages, que l'engrenage de la barre ouvre, portent la version de schéma
+que ce bundle produit.** Notez-la : elle seule distingue le plugin servi par la Community du
 code de ce dépôt. Sans elle, un export « sans changement » ne se comprend pas.
 
 ---
@@ -225,30 +225,30 @@ git push
 
 ## Étape 4 : exporter les tokens depuis Figma
 
-Dans le plugin, ouvrez d'abord la page de configuration et renseignez :
+Dans le plugin, cliquez la destination dans le pied pour ouvrir le tiroir, puis
+« Ajouter un dépôt » et renseignez :
 
 | Champ | Valeur |
 |---|---|
-| URL du repository | `https://github.com/Vassili-g/UCM-Playground` |
+| Adresse du dépôt | `https://github.com/Vassili-g/UCM-Playground` |
 | Branche de base | `main` |
-| Personal Access Token | le vôtre |
+| Jeton d'accès | le vôtre |
 
 Aucun chemin ne se saisit ici. Le plugin lit le `ucm.config.json` du Playground
 et affiche, sous la branche de base, où l'export ira atterrir. Vérifiez que
 cette phrase nomme bien `components` et `tokens.json` : c'est le même fichier
 que `ucm check` lit pour savoir où chercher.
 
-Revenez à l'écran principal, ouvrez le mode Tokens, puis publiez.
+Fermez le tiroir, ouvrez le mode Tokens, puis publiez.
 
 Attendu :
 
 1. le plugin annonce « Prêt à publier dans `tokens.json` » et dit d'où vient ce
    chemin ;
-2. sous le résumé des tokens, il annonce « DTCG 2025.10, version 2 du format de
-   tokens » ;
+2. les Réglages annoncent « DTCG 2025.10, version 4 du format de tokens » ;
 3. après publication, il affiche un lien vers une pull request ;
 4. sur GitHub, la pull request contient un seul fichier, `tokens.json`, et son
-   en-tête annonce « Version du format de tokens : `2` » ;
+   en-tête annonce « Version du format de tokens : `4` » ;
 5. la CI tourne et publie un commentaire sur la pull request.
 
 **Lisez ce commentaire.** C'est le troisième critère du test : un rapport
@@ -495,7 +495,7 @@ de scope `api` ayant le rôle Developer sur ce projet. Dans ce qui suit,
 
 ### Configurer le plugin
 
-Dans la configuration du plugin publié sur la Community :
+Dans le plugin publié sur la Community, ouvrez le tiroir de la destination, puis « Ajouter un dépôt » :
 
 1. collez l'adresse d'un dossier du projet, par exemple
    `https://gitlab.com/<groupe>/<projet>/-/tree/main/components` ;
@@ -503,7 +503,7 @@ Dans la configuration du plugin publié sur la Community :
    puis la ligne qui dit que l'adresse désignait un dossier ;
 3. vérifiez que le libellé du champ du jeton devient « Jeton d’accès » et que
    son aide demande le scope api ;
-4. collez le jeton, enregistrez, et vérifiez que la pastille passe au vert.
+4. collez le jeton, enregistrez, et vérifiez que la carte du dépôt se replie, ce qui prouve que le plugin a joint le dépôt.
 
 ### Exporter et relire
 
