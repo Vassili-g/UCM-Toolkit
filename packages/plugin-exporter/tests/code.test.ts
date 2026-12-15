@@ -1023,6 +1023,24 @@ const terminauxDeLOperation = (messages: PluginMessage[], operation: number) => 
   ('operation' in m && m.operation === operation)
   && ((m.type === 'status' && m.state !== 'loading') || m.type === 'verdict'));
 
+for (const geste of ['telecharger-tokens', 'publier'] as const) test(`« ${geste} » après un Actualiser dont la lecture échoue se termine par un statut`, async () => {
+  const h = ouvrir([]);
+  await h.envoyer({ type: 'ui-ready' });
+  await tourner();
+  const empreinte = empreinteAffichee(h);
+  assert.ok(empreinte, 'précondition : un contenu est affiché');
+  const lire = h.runtime.variables.getLocalVariablesAsync;
+  h.runtime.variables.getLocalVariablesAsync = async () => { throw new Error('Figma a refusé la lecture'); };
+  await h.envoyer({ type: 'actualiser' });
+  h.runtime.variables.getLocalVariablesAsync = lire;
+  await h.envoyer(geste === 'publier' ? { type: 'publier', genre: 'tokens', operation: 2, empreinte } : { type: 'telecharger-tokens', operation: 2, empreinte });
+  await tourner();
+  const terminaux = terminauxDeLOperation(h.messages, 2);
+  assert.equal(terminaux.length, 1, 'l’opération 2 reste sans réponse : l’interface reste occupée');
+  const { destination: _destination, ...statut } = terminaux[0] as PluginMessage & { destination?: string };
+  assert.deepEqual(statut, { type: 'status', state: 'error', text: TEXTES.publication.raisons.lectureRelue, operation: 2 });
+});
+
 test('une création de règles sans cible se termine par un statut qui libère l’interface', async () => {
   const h = ouvrir();
   h.releve.actuel.conteneurDuComposant = true;
