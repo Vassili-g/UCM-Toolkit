@@ -765,7 +765,8 @@ une seule fois, sur l'ensemble de ses modes :
 
 1. chaque valeur littérale est classée par `poidsDeGraisse()`, la table
    partagée du kit, que le plugin ne recopie pas ; un nom italique (« Bold
-   Italic ») reste une chaîne, car le poids perdrait l'italique ;
+   Italic ») ou de chasse (« Condensed Bold ») reste une chaîne, car le poids
+   perdrait l'italique ou la chasse ;
 2. chaque alias est suivi jusqu'à une variable dont le type est décidé ;
 3. une variable dont le chemin contient le segment `fontweight` ou
    `font-weight` devient `number` si tous ses littéraux sont reconnus et si

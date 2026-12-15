@@ -31,6 +31,7 @@ import {
   valeurDuToken,
   referencesDtcgDansValeur,
   resoudreReferencesDtcg,
+  chasseDuStyle,
   estStyleItalique,
 } from "@ucm-kit/core/format";
 import {
@@ -183,6 +184,12 @@ function proprietesDuStyle(chemin, feuille, convertir, index, notes) {
       const italiques = new Set(nomsDeStyleAtteints(extension.fontStyle, index).map(estStyleItalique));
       if (italiques.size === 1) champs["font-style"] = italiques.has(true) ? "italic" : "normal";
       else notes.push(`${chemin} : le style de police suit une variable dont l'italique change selon le mode. La feuille n'écrit pas font-style pour ce style.`);
+    }
+    if (extension.fontStyle !== undefined) {
+      // La chasse se lit comme l'italique : le nom du style, ou chaque valeur que sa variable atteint.
+      const chasses = new Set(nomsDeStyleAtteints(extension.fontStyle, index).map(chasseDuStyle));
+      if (chasses.size === 1 && !chasses.has(null)) champs["font-stretch"] = [...chasses][0];
+      else if (chasses.size > 1) notes.push(`${chemin} : le style de police suit une variable dont la chasse change selon le mode. La feuille n'écrit pas font-stretch pour ce style.`);
     }
     if (extension.paragraphIndent !== undefined) {
       const cibleRetrait = cheminDeReference(extension.paragraphIndent);
@@ -522,7 +529,7 @@ export function feuilleDesTokens(document, { axes = [], attributs = new Map(), r
    * couleur brute dont l'opacité ne permet pas de retrouver l'origine, surcharge d'extension (écrite en couleur
    * finale, sans entrée). Sans mode, `$value` lit l'entrée du mode par défaut de l'axe de la feuille.
    */
-  const couleurComposee = (feuille, valeur, mode, extension) => {
+  const couleurComposee = (feuille, valeur, mode, extension, ou) => {
     if (extension !== undefined || feuille.$type !== "color" || !objet(feuille.$extensions?.[EXTENSION_ALIAS_OPACITE_TOKENS])) return null;
     const axe = feuille.$extensions[EXTENSION_AXE_TOKENS];
     const lu = mode ?? (typeof axe === "string" ? document.$extensions?.[EXTENSION_AXES_TOKENS]?.[axe]?.default : undefined);
@@ -530,6 +537,11 @@ export function feuilleDesTokens(document, { axes = [], attributs = new Map(), r
     if (entree === undefined) return null;
     let couleur;
     if (entree.reference === undefined) {
+      if (entree.opacityReference !== undefined && entree.opacity === 0) {
+        // Une opacité nulle efface l'alpha de la couleur d'origine : la feuille ne peut pas la retrouver.
+        notes.push(`${ou} : la couleur suit une opacité qui vaut 0 dans ce mode. La feuille écrit la couleur transparente, sans suivre les autres modes de l'opacité.`);
+        return null;
+      }
       if (entree.opacityReference === undefined || !fini(entree.opacity) || entree.opacity <= 0 || !fini(valeur?.alpha)) return null;
       couleur = litteral("color", { ...valeur, alpha: Math.min(1, Number((valeur.alpha / entree.opacity).toPrecision(10))) });
       if (typeof couleur !== "string") return null;
@@ -563,7 +575,7 @@ export function feuilleDesTokens(document, { axes = [], attributs = new Map(), r
     const cible = cheminDeReference(valeur);
     if (cible !== null) return `var(${tokenCssVariable(feuille.$type === "inset" ? `${cible}.inset` : cible)})`;
     const texte = litteral(feuille.$type, valeur, repliDeFamille);
-    if (typeof texte === "string") return couleurComposee(feuille, valeur, mode, extension) ?? texte;
+    if (typeof texte === "string") return couleurComposee(feuille, valeur, mode, extension, ou) ?? texte;
     refus.push(texte === null
       ? `${ou} porte une valeur que le type « ${feuille.$type} » ne décrit pas.`
       : `${ou} porte une valeur que le type « ${feuille.$type} » ne décrit pas : ${texte.refus}`);

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { estStyleItalique, nomsDeGraisseConnus, poidsDeGraisse } from '../src/format/typography.js';
+import { chasseDuStyle, estStyleItalique, nomsDeGraisseConnus, poidsDeGraisse } from '../src/format/typography.js';
 
 test('un nom de graisse Figma se traduit en poids CSS', () => {
   assert.equal(poidsDeGraisse('Regular'), 400);
@@ -79,4 +79,12 @@ test('les noms courants des fonderies et les mots de chasse donnent une graisse'
   for (const [nom, poids] of attendus) assert.equal(poidsDeGraisse(nom), poids, nom);
   assert.equal(poidsDeGraisse('Condensed Chunky'), null);
   assert.equal(poidsDeGraisse('Condensed'), null, 'un nom fait des seuls mots de chasse ne nomme aucune graisse');
+});
+
+test('chasseDuStyle donne le mot-clé CSS de font-stretch', () => {
+  const attendus: [unknown, string | null][] = [
+    ['Condensed Bold', 'condensed'], ['SemiCondensed ExtraBold Italic', 'semi-condensed'], ['Ultra Condensed Light', 'ultra-condensed'],
+    ['Bold Extended', 'expanded'], ['ExtraLight Narrow', 'condensed'], ['Wide', 'expanded'], ['Bold', null], ['Italic', null], [undefined, null],
+  ];
+  for (const [nom, chasse] of attendus) assert.equal(chasseDuStyle(nom), chasse, String(nom));
 });

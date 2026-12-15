@@ -8,7 +8,7 @@
  * seule table des noms, et ce module ne la recopie pas.
  * packages/plugin-exporter/SPEC.md énumère les règles appliquées ici.
  */
-import { estStyleItalique, poidsDeGraisse } from '@ucm-kit/core/format';
+import { chasseDuStyle, estStyleItalique, poidsDeGraisse } from '@ucm-kit/core/format';
 
 import { firstVariableAlias } from 'ucm-plugin-socle/src/composant/variables';
 
@@ -59,8 +59,8 @@ export function graissesNumeriques(graphe: GrapheDesVariables): Set<string> {
         if (!estNumerique(alias.id)) return false;
         continue;
       }
-      // Un nom italique reste une chaîne : le poids ne porterait pas l'italique.
-      if (poidsDeGraisse(valeur) === null || estStyleItalique(valeur)) return false;
+      // Un nom italique ou de chasse reste une chaîne : le poids ne porterait ni l'italique ni la largeur.
+      if (poidsDeGraisse(valeur) === null || estStyleItalique(valeur) || chasseDuStyle(valeur) !== null) return false;
       litteral = true;
     }
     return !litteral || cheminDeGraisse(chemin);

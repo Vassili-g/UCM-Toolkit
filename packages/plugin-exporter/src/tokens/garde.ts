@@ -163,7 +163,9 @@ function entreeComposee(document: Arbre, chemin: string, contexte: Contexte): Re
  * La valeur finale d'un chemin dans un contexte : les références se suivent, dans ce même contexte, jusqu'à un littéral.
  * Une couleur composée qui cite sa couleur (`reference`) se lit comme le consommateur la lit : la couleur citée, dans ce
  * contexte, dont l'alpha est multiplié par l'opacité (la fraction, ou la valeur de `opacityReference` ramenée de 0 à 1).
- * Sans `reference`, `$value` est la couleur finale.
+ * Sans `reference`, la valeur du mode se lit telle quelle. Une couleur brute dont l'opacité suit une variable d'un autre axe
+ * se lit donc à l'opacité écrite pour ce mode, alors que la CLI la fait suivre. Une exclusion qui perdrait cet écart
+ * retire un mode de la collection de l'opacité, ce que le point « collection sans tous ses modes » signale déjà.
  */
 export function valeurFinale(document: Arbre, chemin: string, contexteDemande: Contexte, vus: ReadonlySet<string> = new Set()): unknown {
   if (vus.has(chemin)) return { cycle: chemin };

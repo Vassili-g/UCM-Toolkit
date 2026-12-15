@@ -236,6 +236,36 @@ test('une graisse FLOAT citée garde l’italique du style dans son extension', 
   assert.equal(f.$value.fontWeight, '{mesures.font-weight.corps}');
   assert.equal(f.$extensions[EXTENSION_STYLE_FIGMA].fontStyle, 'Bold Italic');
 });
+for (const [lien, type, valeur, scope] of [['fontWeight', 'FLOAT', 700, 'FONT_WEIGHT'], ['fontStyle', 'STRING', 'Bold Italic', 'FONT_STYLE']] as const) {
+  test(`une graisse liée par ${lien} à une collection décochée garde l’italique du style`, () => {
+    const l = lecture(texte({ fontName: { family: 'Orbe', style: 'Bold Italic' }, boundVariables: { [lien]: alias('graisse') } }));
+    const cachee = collection('cachee', 'Cachée', ['Mode 1']);
+    l.collections.push(cachee);
+    l.variables.push(variable(cachee, 'graisse', 'police/lien', type, [valeur as never], [scope]));
+    const s = sortie(l, cocherUneCollection(rapprocherLeChoix(releverLesCollections(l), null), 'cachee', false));
+    const f = s.document.styles.typography['écrans'].corps;
+    assert.equal(f.$value.fontWeight, 700);
+    assert.equal(f.$extensions[EXTENSION_STYLE_FIGMA].fontStyle, 'Bold Italic');
+  });
+}
+test('une graisse FLOAT et un style de police liés gardent la référence du style', () => {
+  const l = lecture(texte({ fontName: { family: 'Orbe', style: 'Italic' }, boundVariables: { fontWeight: alias('graisse'), fontStyle: alias('style') } }));
+  l.variables.push(variable(l.collections[0], 'graisse', 'font-weight/corps', 'FLOAT', [400, 400], ['FONT_WEIGHT']));
+  l.variables.push(variable(l.collections[0], 'style', 'style/corps', 'STRING', ['Italic', 'Regular'], ['FONT_STYLE']));
+  const f = feuille(l);
+  assert.equal(f.$value.fontWeight, '{mesures.font-weight.corps}');
+  assert.equal(f.$extensions[EXTENSION_STYLE_FIGMA].fontStyle, '{mesures.style.corps}');
+});
+test('une variable de graisse dont un nom porte une chasse reste une chaîne', () => {
+  const l = lecture();
+  l.variables.push(variable(l.collections[0], 'graisse', 'font-weight/titre', 'STRING', ['Bold', 'Condensed Bold']));
+  assert.equal(sortie(l).document.mesures['font-weight'].titre.$type, 'string');
+});
+test('un style de police avec une chasse garde son nom dans fontStyle', () => {
+  const f = feuille(lecture(texte({ fontName: { family: 'Orbe', style: 'Condensed Bold' } })));
+  assert.equal(f.$value.fontWeight, 700);
+  assert.equal(f.$extensions[EXTENSION_STYLE_FIGMA].fontStyle, 'Condensed Bold');
+});
 test('les défauts Figma ne créent aucune extension', () => assert.equal(feuille(lecture()).$extensions, undefined));
 test('les réglages de texte hors défaut restent dans leur extension', () => {
   const f = feuille(lecture(texte({ textCase: 'UPPER', textDecoration: 'UNDERLINE', paragraphSpacing: 8, paragraphIndent: 2, leadingTrim: 'CAP_HEIGHT' })));

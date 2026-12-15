@@ -1,5 +1,5 @@
 /** Les copies de styles deviennent des composés DTCG ; la résolution des variables reste dans exportTokens. */
-import { estStyleItalique, EXTENSION_STYLE_FIGMA, GROUPE_STYLES_TOKENS, poidsDeGraisse, type DimensionDeToken } from '@ucm-kit/core/format';
+import { chasseDuStyle, estStyleItalique, EXTENSION_STYLE_FIGMA, GROUPE_STYLES_TOKENS, poidsDeGraisse, type DimensionDeToken } from '@ucm-kit/core/format';
 import { champsEnDurDuStyle, jugeeCommeUcm, type CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
 import { joinTokenPath, firstVariableAlias } from 'ucm-plugin-socle/src/composant/variables';
 import { noterLesParties, pointDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
@@ -115,11 +115,7 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
     if (poidsLie) {
       const resultat = lie('style de police', poidsLie, (v) => nombre(v) ? v : poidsDeGraisse(v) ?? v);
       nomDeGraisse = resultat.valeur;
-      if (resultat.type === 'number' && resultat.reference) {
-        fontWeight = resultat.reference; graisseCitee = true;
-        // La variable porte la graisse seule : l'italique du style reste dans son nom Figma.
-        if (estStyleItalique(texte.fontName?.style)) extension.fontStyle = texte.fontName!.style;
-      }
+      if (resultat.type === 'number' && resultat.reference) { fontWeight = resultat.reference; graisseCitee = true; }
       else {
         fontWeight = resultat.valeur;
         if (!resultat.constante) perdre('style de police');
@@ -129,6 +125,15 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
       fontWeight = poidsDeGraisse(texte.fontName?.style);
       if (texte.fontName?.style !== undefined && texte.fontName.style !== 'Regular') extension.fontStyle = texte.fontName.style;
     }
+    // Une graisse liée porte le poids seul. L'italique et la chasse se lisent dans le style de police : sa variable quand
+    // elle est liée à côté d'une graisse, sinon le nom Figma du style.
+    if (extension.fontStyle === undefined && liaisons.fontWeight && liaisons.fontStyle) {
+      const style = lie('style de police', liaisons.fontStyle);
+      if (style.reference) extension.fontStyle = style.reference;
+      else if (estStyleItalique(style.valeur) || chasseDuStyle(style.valeur) !== null) extension.fontStyle = style.valeur;
+    }
+    const nomDuStyle = texte.fontName?.style;
+    if (extension.fontStyle === undefined && (estStyleItalique(nomDuStyle) || chasseDuStyle(nomDuStyle) !== null)) extension.fontStyle = nomDuStyle;
     if (!graisseCitee && !nombre(fontWeight)) constater('style de police', `le nom « ${nomDeGraisse ?? ''} » ne donne aucune graisse connue.`,
       'Choisissez un style de police dont la graisse est reconnue, puis actualisez dans le plugin.');
     let lineHeight: unknown;

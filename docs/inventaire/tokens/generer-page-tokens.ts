@@ -176,7 +176,7 @@ function construire(): { page: string; exemples: ExempleDeLaPage[] } {
 ${table(['Variable Figma', '<code>$type</code>', 'Unité', 'Exemple', 'Règle', 'Absence ou exclusion'],
     lignesDeVariables.map((entree) => ligne([avecCode(entree.figma), `<code class="type">${entree.type}</code>`, avecCode(entree.unite), entree.ex, avecCode(entree.regle), entree.absence.startsWith('<a ') ? entree.absence : avecCode(entree.absence)])))}
 <h3>Les noms de graisse connus</h3>
-<p>${avecCode('La comparaison ignore la casse et les séparateurs. Ainsi, `Semi Bold` vaut `semibold`. La comparaison ignore `italic`, `italique` et `oblique`. Ainsi, `Bold Italic` donne 700. La comparaison ignore les mots de chasse (`Condensed`, `Expanded`, `Narrow`, `Wide`…) associés à une graisse. Ainsi, `Condensed Bold` donne 700. `Condensed` seul reste inconnu. Un nom absent de la table est inconnu.')}</p>
+<p>${avecCode('La comparaison ignore la casse et les séparateurs. Ainsi, `Semi Bold` vaut `semibold`. La comparaison ignore `italic`, `italique` et `oblique`. Ainsi, `Bold Italic` donne 700. La comparaison ignore les mots de chasse (`Condensed`, `Expanded`, `Narrow`, `Wide`…) associés à une graisse. Ainsi, `Condensed Bold` donne 700. `Condensed` seul reste inconnu. Un nom absent de la table est inconnu. Une variable de graisse dont une valeur nomme un italique ou une chasse reste un token `string`.')}</p>
 ${table(['Poids', 'Noms'], [...groupesDeGraisse].map(([poids, noms]) => ligne([`<code>${poids}</code>`, noms.map((nom) => `<code>${nom}</code>`).join(', ')])))}
 </section>`;
 
@@ -234,7 +234,7 @@ ${avecCode('D2 ne couvre pas les variables écartées par l’Exporter pour coll
       absence: 'Toujours écrit.', bloque: `${lien('champ-absent', 'Champ absent ou illisible')}. ${valeurEnDur}.` },
     { champ: 'fontStyle', figma: '`fontName.style`', publie: '`$value.fontWeight`, et `fontStyle` dans `com.ucm.figmaStyle`', type: 'number', unite: 'poids CSS',
       ex: `${exemple(...titre, '$value', 'fontWeight')}${exemple(...extStyle(...titre), 'fontStyle')}`,
-      absence: '`fontStyle` absent de `com.ucm.figmaStyle` : le style de police est `Regular`, ou `fontWeight` cite une variable de graisse et le style n’est pas italique.', bloque: lien('graisse-inconnue', 'Nom de graisse inconnu de la table') },
+      absence: '`fontStyle` absent de `com.ucm.figmaStyle` : le style de police est `Regular`, ou `fontWeight` cite une variable de graisse et le style ne nomme ni italique ni chasse.', bloque: lien('graisse-inconnue', 'Nom de graisse inconnu de la table') },
     { champ: 'lineHeight', figma: '`lineHeight`', publie: '`$value.lineHeight`, et `lineHeight` dans `com.ucm.figmaStyle` quand le rapport vient de pixels', type: 'number', unite: 'rapport à la taille',
       ex: `${exemple(...corps, '$value', 'lineHeight')}${exemple(...extStyle(...corps), 'lineHeight')}`,
       absence: '`lineHeight` absent de `com.ucm.figmaStyle` : l’interligne Figma était en pourcentage.', bloque: lien('interligne-auto', 'Interligne `AUTO`') },
@@ -296,7 +296,7 @@ ${avecCode('D2 ne couvre pas les variables écartées par l’Exporter pour coll
 <p>${avecCode('Un champ lié à une variable cite son token par une référence `{chemin}`. Un champ sans liaison est une valeur en dur, sauf une valeur nulle (`0`), qui n’est jamais en dur. En structure libre, cette valeur est publiée avec un constat « à vérifier ». En structure UCM, elle bloque la publication. Un fichier déclare sa structure UCM avec UCM Architect. Sans déclaration, il est en structure libre.')}</p>
 <p>${avecCode('Un effet ou une peinture masqué ne se publie pas. Un style de peinture sans dégradé reste hors du fichier. `$extensions["com.ucm.figmaStyle"]` contient les réglages sans champ DTCG qui diffèrent des valeurs par défaut de Figma. Les clés gardent les noms de Figma.')}</p>
 <h3>Les textes</h3>
-<p>${avecCode('Le `$value` d’un style de texte a cinq champs : `fontFamily`, `fontSize`, `fontWeight`, `lineHeight` et `letterSpacing`. `fontWeight` cite une variable de graisse seulement si son token est publié en `number`. Sinon, `fontWeight` porte le poids de la table de la section 2. `fontStyle` garde alors la référence. Quand `fontWeight` cite une variable de graisse, `fontStyle` garde le nom d’un style italique, que la variable ne porte pas.')}</p>
+<p>${avecCode('Le `$value` d’un style de texte a cinq champs : `fontFamily`, `fontSize`, `fontWeight`, `lineHeight` et `letterSpacing`. `fontWeight` cite une variable de graisse seulement si son token est publié en `number`. Sinon, `fontWeight` porte le poids de la table de la section 2. `fontStyle` garde alors la référence. Quand `fontWeight` cite une variable de graisse, `fontStyle` garde le nom d’un style italique ou d’une chasse, que la variable ne porte pas. La chasse se lit dans ce nom par `chasseDuStyle` de `@ucm-kit/core/format` : `Condensed Bold` donne `condensed`, la valeur CSS de `font-stretch`.')}</p>
 <ul>
 <li>${avecCode(`L’interligne en pixels est divisé par la taille : ${interlignePx} px sur ${taillePx} px donnent \`${(lueDirecte([...corps, '$value', 'lineHeight']) as number)}\`.`)}</li>
 <li>${avecCode(`L’interligne en pourcentage est divisé par 100 : ${interlignePct * 100} % donnent \`${interlignePct}\`.`)}</li>

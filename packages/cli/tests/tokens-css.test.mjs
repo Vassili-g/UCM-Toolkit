@@ -40,6 +40,24 @@ test("un style de police lié à une variable italique écrit font-style, une va
   assert.match(`${variable.log}\n${variable.erreur}`, /italique change selon le mode/);
 });
 
+test("M3 : un style de police qui nomme une chasse écrit font-stretch, une chasse qui change selon le mode écrit une note", () => {
+  const avecStyle = (fontStyle, valeurs) => {
+    const tokens = stylesDeVersion4();
+    if (valeurs) tokens.polices.style = { $type: "string", $value: Object.values(valeurs)[0], $extensions: { "com.ucm.axis": "identite", "com.ucm.modes": valeurs } };
+    tokens.styles.typography.prose.$extensions["com.ucm.figmaStyle"].fontStyle = fontStyle;
+    return lancer({ tokens });
+  };
+  const nom = avecStyle("Condensed Bold");
+  assert.equal(nom.code, 0, nom.erreur);
+  assert.ok(nom.css.includes("--styles-typography-prose-font-stretch: condensed;"));
+  assert.ok(nom.css.includes("--styles-typography-prose-font-style: normal;"));
+  const variable = avecStyle("{polices.style}", { aurore: "Condensed Bold", brume: "Bold" });
+  assert.equal(variable.code, 0, variable.erreur);
+  assert.ok(!variable.css.includes("prose-font-stretch"));
+  assert.match(`${variable.log}\n${variable.erreur}`, /chasse change selon le mode/);
+  assert.ok(!avecStyle("Bold").css.includes("prose-font-stretch"));
+});
+
 test("P47 : une box-shadow garde ses couches et inset", () => {
   const { code, css, erreur } = lancer({ tokens: stylesDeVersion4() });
   assert.equal(code, 0, erreur);

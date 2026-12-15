@@ -1836,7 +1836,9 @@ rapport provient de pixels. `letterSpacing` conserve son unité `PERCENT` ou
 `PIXELS` et sa valeur avant conversion. `fontStyle` conserve le style de
 police, ou sa référence quand `fontWeight` reçoit une graisse convertie depuis
 la valeur finale. Quand `fontWeight` cite une variable de graisse, `fontStyle`
-garde le nom d'un style italique, que la variable ne porte pas. Une typographie cite la variable dans `fontWeight`
+garde le nom d'un style italique ou d'une chasse, que la variable ne porte pas,
+même quand cette variable est écartée de la publication. Quand `fontWeight` et
+`fontStyle` sont reliés à deux variables, `fontStyle` cite la seconde. Une typographie cite la variable dans `fontWeight`
 seulement si son token est publié en `number`. Sinon, elle porte le poids
 numérique donné par la table du kit. `gradientType` et `gradientTransform`
 conservent le type et la matrice Figma du dégradé.
@@ -1848,7 +1850,10 @@ transparentes, et un dégradé hors du mode de fusion « Normal ». Un effet ou 
 pas. Un
 nom de graisse inconnu de la table du kit bloque la typographie. Les mots
 italiques et les mots de chasse (« Condensed », « Expanded ») ne changent pas
-la graisse : « Condensed Bold » donne 700, « Condensed » seul reste inconnu. Une valeur
+la graisse : « Condensed Bold » donne 700, « Condensed » seul reste inconnu.
+`fontStyle` garde alors le nom du style, d'où le consommateur lit la chasse
+(`chasseDuStyle` du kit). Une variable de graisse dont une valeur nomme un
+italique ou une chasse reste une `string`. Une valeur
 finale qui change entre les modes d'une collection exclue bloque le style si
 la résolution de son alias perd cette différence.
 

@@ -73,6 +73,27 @@ export function poidsDeGraisse(nom: unknown): number | null {
   return graisse === '' ? null : POIDS_PAR_NOM[graisse] ?? null;
 }
 
+/** Chaque mot de chasse, forme normalisée, et le mot-clé CSS de `font-stretch` qu'il nomme. */
+const CHASSE_CSS: Readonly<Record<string, string>> = {
+  ultracondensed: 'ultra-condensed', extracondensed: 'extra-condensed', semicondensed: 'semi-condensed', condensed: 'condensed',
+  compressed: 'extra-condensed', narrow: 'condensed',
+  ultraexpanded: 'ultra-expanded', extraexpanded: 'extra-expanded', semiexpanded: 'semi-expanded', expanded: 'expanded',
+  extended: 'expanded', wide: 'expanded',
+};
+
+/**
+ * Le mot-clé CSS de `font-stretch` que nomme le style de police Figma, ou `null` sans mot de chasse.
+ *
+ * « Condensed Bold » donne `condensed`. Le poids ne porte pas la chasse : un lecteur qui l'ignore rendrait la
+ * police en largeur normale.
+ */
+export function chasseDuStyle(nom: unknown): string | null {
+  if (typeof nom !== 'string') return null;
+  const cle = cleDeGraisse(nom);
+  const mot = MOTS_DE_CHASSE.find((candidat) => cle.includes(candidat));
+  return mot === undefined ? null : CHASSE_CSS[mot];
+}
+
 /**
  * Vrai si le style de police Figma est italique.
  *
