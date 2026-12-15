@@ -12,10 +12,10 @@
 <main>
 <header>
   <h1>Format des tokens UCM</h1>
-  <p>L’Exporter UCM écrit <code>tokens.json</code> depuis les variables et les styles locaux d’un fichier Figma. Cette page décrit chaque propriété Figma qu’il lit : le champ publié, son type DTCG, son unité, ce que son absence veut dire et ce qui bloque la publication.</p>
+  <p><code>tokens.json</code> contient les variables et les styles locaux d’un fichier Figma, exportés par l’Exporter UCM. Cette page décrit les champs publiés pour chaque propriété Figma lue, leur type DTCG, leur unité, le sens de leur absence et les blocages de publication.</p>
   <p>Le fichier se lit sans paquet UCM. La version du format est {{version}}. La CLI <code>ucm tokens css</code> écrit une feuille CSS depuis ce fichier.</p>
-  <p>Chaque exemple est une valeur que l’Exporter a écrite, lue dans le fichier de démonstration de la section 8. Les noms de la démonstration sont inventés.</p>
-  <p class="defini">Sources dans le dépôt UCM : la forme publiée dans <code>docs/format/FORMAT.md</code>, Partie 2, et la lecture de Figma dans <code>packages/plugin-exporter/SPEC.md</code>, Partie 2. En cas d’écart, ces deux documents font foi.</p>
+  <p>Les exemples viennent de l’export du fichier de démonstration de la section 8. Ses noms sont inventés.</p>
+  <p class="defini">Les sources du dépôt UCM font foi. La forme publiée est décrite dans <code>docs/format/FORMAT.md</code>, Partie 2. La lecture de Figma est décrite dans <code>packages/plugin-exporter/SPEC.md</code>, Partie 2.</p>
   <nav><ol>{{sommaire}}</ol></nav>
 </header>
 
