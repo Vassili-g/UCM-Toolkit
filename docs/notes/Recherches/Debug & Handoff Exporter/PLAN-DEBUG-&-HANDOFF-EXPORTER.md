@@ -55,12 +55,12 @@ Chaque chasseur lit sa surface, écrit un test qui échoue pour chaque faille da
 
 - [x] 5.1 (dfe651cc) Écrire une page claire, précise et courte, pour le développeur du client : chaque propriété de Figma lue, le champ publié, son type DTCG, son unité, un exemple, le sens de son absence, et ce qui bloque la publication. La page se génère depuis les sources du format (FORMAT.md, le schéma, `types.ts`, la table de couverture de Figma du socle), en clair, et un test refuse une page périmée.
   - Dépend de : 3.5 pour les champs corrigés. Agent : la conversation principale pour le contenu, `implementeur-exigeant` pour le générateur.
-- [ ] 5.2 (mainteneur). Relire la page avant de la remettre.
+- [x] 5.2 (relue par le mainteneur, corrections 2744e82a et d82b3a4e) (mainteneur). Relire la page avant de la remettre.
   - Dépend de : 5.1. Agent : le mainteneur.
 
 ## Étape 6. Remise
 
 - [x] 6.1 (plugins construits sur cc1bd615 ; kit 0.21.15, cli 0.4.121, adaptateur 0.3.122 publiés) Reconstruire Exporter, Architect et Palettes sur le dernier commit poussé, et donner ce hash à la session des recettes.
   - Dépend de : 4.2, 5.1. Agent : la conversation principale.
-- [ ] 6.2 (mainteneur). Exporter la bibliothèque du client dans Figma et remettre le fichier avec la page de 5.1.
+- [x] 6.2 (export contrôlé, 0 valeur null et 0 référence cassée) (mainteneur). Exporter la bibliothèque du client dans Figma et remettre le fichier avec la page de 5.1.
   - Dépend de : 6.1, 5.2. Agent : le mainteneur.

@@ -75,7 +75,7 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
 
 ## Étape 4. Fin
 
-- [ ] 4.1 Vérification complète et publication des trois paquets ensemble.
+- [x] 4.1 (paquets publiés en 0.21.15 par le run 49492103043, e95ddad0) Vérification complète et publication des trois paquets ensemble.
   - Dépend de : 3.6, 3.8, 3.11. Agent : la conversation principale.
-- [ ] 4.2 (mainteneur). Recette dans Figma sur le fichier du client, puis comparaison de la sortie des styles avec celle de Supernova. Recette du constat d'Architect sur le même fichier.
+- [x] 4.2 (recette validée par le mainteneur ; l'export du fichier du client porte 108 typographies et 4 ombres, contrôlées par la lecture à froid de P50) (mainteneur). Recette dans Figma sur le fichier du client, puis comparaison de la sortie des styles avec celle de Supernova. Recette du constat d'Architect sur le même fichier.
   - Dépend de : 4.1. Agent : le mainteneur.
