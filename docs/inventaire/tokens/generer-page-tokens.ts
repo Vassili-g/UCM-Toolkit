@@ -124,11 +124,11 @@ function construire(): { page: string; exemples: ExempleDeLaPage[] } {
   const section1 = `<section id="fichier">
 <h2>1. Le fichier</h2>
 <p>${avecCode('`tokens.json` suit le module de format DTCG `2025.10`. Il s’en écarte sur trois points : `"$type": "boolean"` et `"$type": "string"`, que le module ne définit pas, et `"$value": null`, écrit quand un alias vise une variable que le fichier ne publie pas.')}</p>
-<p>${avecCode(`La racine est l’objet JSON de premier niveau. Elle porte d’abord \`$extensions\`, avec la version du format dans \`${EXTENSION_VERSION_TOKENS}\` (\`${TOKENS_FORMAT_VERSION}\` aujourd’hui), puis les groupes de tokens. Il y a un groupe par collection de variables, et le groupe réservé \`${GROUPE_STYLES_TOKENS}\` pour les styles locaux.`)}</p>
-<p>${avecCode('Le chemin d’un token commence par le préfixe de sa collection, nom normalisé, puis suit le nom de la variable : la variable `color/blue-600` de la collection `brand` s’écrit `brand.color.blue-600`. Une référence cite ce chemin entre accolades.')}</p>
-<p>${avecCode(`Une feuille est un token. Une feuille de variable écrit ses clés dans l’ordre ${ordre(lueDirecte(feuilleDeVariable))}, et une feuille de style dans l’ordre ${ordre(lueDirecte(corps))}. L’ordre n’a aucun sens pour un lecteur JSON. \`$description\` reprend la description Figma quand elle n’est pas vide.`)}</p>
+<p>${avecCode(`La racine, objet JSON de premier niveau, porte d’abord \`$extensions\`, avec la version du format dans \`${EXTENSION_VERSION_TOKENS}\` (\`${TOKENS_FORMAT_VERSION}\` aujourd’hui), puis les groupes de tokens. Chaque collection de variables a son groupe. Le groupe réservé \`${GROUPE_STYLES_TOKENS}\` contient les styles locaux.`)}</p>
+<p>${avecCode('Le chemin d’un token suit le préfixe normalisé de sa collection, puis le nom de la variable. Ainsi, la variable `color/blue-600` de la collection `brand` s’écrit `brand.color.blue-600`. Une référence cite ce chemin entre accolades.')}</p>
+<p>${avecCode(`Une feuille contient un token. Les clés d’une variable suivent l’ordre ${ordre(lueDirecte(feuilleDeVariable))}. Celles d’un style suivent l’ordre ${ordre(lueDirecte(corps))}. L’ordre des clés ne change pas la lecture du JSON. \`$description\` reprend la description Figma quand elle n’est pas vide.`)}</p>
 <pre><code>${echapper(indente({ 'brand': { color: { 'blue-600': lueDirecte(['brand', 'color', 'blue-600']) } } }))}</code></pre>
-<p>${avecCode('Style Dictionary 5 lit les valeurs des variables avec ses transforms standard, sauf la durée : son groupe `css` n’en porte aucune, et le consommateur enregistre la sienne. Il ne lit pas les styles de dégradé du groupe `styles` et écrit `[object Object]` à leur place. Le consommateur enregistre un transform, ou lit la feuille de `ucm tokens css`. Style Dictionary 4 n’en lit aucune et écrit `[object Object]` à la place, sans faire échouer le build.')}</p>
+<p>${avecCode('Style Dictionary 5 lit les valeurs des variables avec ses transforms standard, sauf les durées. Son groupe `css` n’a pas de transform de durée. Enregistrez le vôtre. Il ne lit pas les styles de dégradé du groupe `styles` et écrit `[object Object]` à leur place. Enregistrez un transform ou utilisez la feuille CSS de `ucm tokens css`. Style Dictionary 4 n’en lit aucune et écrit `[object Object]` à la place, sans faire échouer le build.')}</p>
 </section>`;
   exemples.push({ source: 'demonstration', chemin: ['brand', 'color', 'blue-600'], valeur: lueDirecte(['brand', 'color', 'blue-600']), affichage: 'bloc' });
   exemples.push({ source: 'demonstration', chemin: feuilleDeVariable, valeur: lueDirecte(feuilleDeVariable), affichage: 'bloc' });
@@ -137,32 +137,32 @@ function construire(): { page: string; exemples: ExempleDeLaPage[] } {
   // ---- 2. Les variables
   const lignesDeVariables = [
     { figma: '`COLOR`', type: 'color', unite: 'aucune', ex: exemple('brand', 'color', 'blue-600', '$value'),
-      regle: '`colorSpace` vaut `srgb` ou `display-p3` d’après le profil colorimétrique du document, et les canaux sont recopiés sans arrondi.',
-      absence: '`alpha` est toujours écrit. Un document sans profil est exporté en `srgb`, et le designer en est averti.' },
+      regle: '`colorSpace` vaut `srgb` ou `display-p3` selon le profil colorimétrique du document. Les canaux gardent leur précision, sans arrondi.',
+      absence: '`alpha` est toujours écrit. Sans profil, le fichier utilise `srgb`. Le designer reçoit un avertissement.' },
     { figma: '`FLOAT` qui mesure une longueur', type: 'dimension', unite: '`px`', ex: exemple('spacing', 'space', '4', '$value'),
-      regle: 'Tout `FLOAT` est une dimension, sauf dans les deux lignes suivantes, et un scope précis (`FONT_SIZE`, `LINE_HEIGHT`, `LETTER_SPACING`) garde la dimension.',
+      regle: 'Un `FLOAT` donne une dimension, sauf dans les deux cas suivants. Les scopes précis `FONT_SIZE`, `LINE_HEIGHT`, `LETTER_SPACING` gardent la dimension.',
       absence: 'Zéro, une fraction et une valeur négative gardent leur nombre.' },
     { figma: '`FLOAT` sans unité', type: 'number', unite: 'aucune', ex: exemple('misc', 'z-index', 'modal', '$value'),
-      regle: 'Le scope est `FONT_WEIGHT`, ou la variable est disponible dans tous les scopes et un segment de son chemin vaut `fontweight`, `font-weight`, `z-index` ou `aspect-ratio` (les tirets sont ignorés), et un alias prend le type de la racine de sa chaîne.',
+      regle: 'Le scope est `FONT_WEIGHT`. Sinon, la variable doit être disponible dans tous les scopes et avoir un segment de chemin égal à `fontweight`, `font-weight`, `z-index` ou `aspect-ratio`, tirets ignorés. Un alias prend le type de la racine de sa chaîne.',
       absence: 'Aucune unité n’est écrite.' },
     { figma: '`FLOAT` d’opacité', type: 'number', unite: 'fraction de 0 à 1', ex: exemple('brand', 'opacity', 'scrim', '$value'),
-      regle: 'Le scope est `OPACITY`, ou un segment du chemin vaut `opacity` sans scope précis contraire, ou une couleur composée cite la variable comme opacité, et la valeur de Figma est divisée par 100 : 60 s’écrit `0.6`.',
+      regle: 'La valeur Figma est divisée par 100. Ainsi, 60 s’écrit `0.6`. Cette règle vaut si le scope est `OPACITY`, si un segment du chemin vaut `opacity` sans scope précis contraire, ou si une couleur composée cite la variable comme opacité.',
       absence: 'Les valeurs de mode et de surcharge suivent la même conversion.' },
     { figma: '`STRING` dont chaque valeur est un nom de graisse', type: 'number', unite: 'poids CSS', ex: exemple('typography', 'font-weight', 'bold', '$value'),
       regle: 'Le chemin contient le segment `fontweight` ou `font-weight`, et chaque mode porte un nom de la table ci-dessous ou un alias vers une graisse.',
-      absence: 'Un nom libre et la chaîne `"700"`, qui n’est pas un nom, restent en `string`, valeur inchangée.' },
+      absence: 'Un nom libre ou la chaîne `"700"` reste en `string`, sans conversion. La chaîne `"700"` n’est pas un nom de graisse.' },
     { figma: '`STRING` d’une famille de police', type: 'fontFamily', unite: 'aucune', ex: exemple('typography', 'font', 'family', 'body', '$value'),
-      regle: 'Un text style local lie la variable à son champ `fontFamily`, ou la variable n’offre que le scope `FONT_FAMILY`, sans conflit. Le nom du token ne décide jamais.',
+      regle: 'La preuve vaut pour toutes les variables reliées à celle-ci par des alias. Un text style local lie l’une d’elles par son champ `fontFamily`, ou l’une d’elles n’offre que le scope `FONT_FAMILY`, sans conflit. Le nom du token ne décide jamais.',
       absence: 'Sans preuve d’usage, ou avec un conflit, la variable reste en `string`.' },
     { figma: 'autre `STRING`', type: 'string', unite: 'aucune', ex: exemple('typography', 'font', 'label', 'variant', '$value'),
-      regle: 'Toute autre chaîne est recopiée telle que Figma la donne.', absence: 'Aucune.' },
+      regle: 'Toute autre chaîne garde sa valeur Figma.', absence: 'Aucune.' },
     { figma: '`BOOLEAN`', type: 'boolean', unite: 'aucune', ex: exemple('misc', 'feature', 'animations', '$value'),
       regle: 'Le booléen est recopié. Le module DTCG ne définit pas ce type.', absence: 'Aucune.' },
     { figma: '`TIMING`', type: 'duration', unite: '`s`', ex: exemple('motion', 'duration', 'fast', '$value'),
-      regle: 'Figma compte une durée en secondes, et le nombre est recopié sans conversion ni arrondi.', absence: 'Aucune.' },
+      regle: 'Le nombre de secondes de Figma est recopié sans conversion ni arrondi.', absence: 'Aucune.' },
     { figma: '`EASING` qui décrit une courbe cubique', type: 'cubicBezier', unite: 'aucune', ex: exemple('motion', 'easing', 'standard', '$value'),
-      regle: 'Quatre points `[x1, y1, x2, y2]` recopiés sans arrondi, abscisses entre 0 et 1, ordonnées libres. `LINEAR` donne `[0, 0, 1, 1]`.',
-      absence: lien('easing-sans-courbe', 'Un ressort, `HOLD` ou un préréglage sans points ne décrit aucune courbe : la variable n’est pas écrite.') },
+      regle: 'Les quatre points `[x1, y1, x2, y2]` sont recopiés sans arrondi. Les abscisses sont entre 0 et 1. Les ordonnées sont libres. `LINEAR` donne `[0, 0, 1, 1]`.',
+      absence: lien('easing-sans-courbe', 'Un ressort, `HOLD` ou un préréglage sans points est exclu du fichier, faute de courbe.') },
   ];
   const groupesDeGraisse = new Map<number, string[]>();
   for (const nom of nomsDeGraisseConnus()) {
@@ -172,26 +172,26 @@ function construire(): { page: string; exemples: ExempleDeLaPage[] } {
   }
   const section2 = `<section id="variables">
 <h2>2. Les variables</h2>
-<p>${avecCode('Le `$type` suit le type de la variable Figma, puis ses scopes et le chemin de la variable. Une ligne par cas.')}</p>
+<p>${avecCode('Le `$type` dépend du type Figma de la variable, de ses scopes et de son chemin.')}</p>
 ${table(['Variable Figma', '<code>$type</code>', 'Unité', 'Exemple', 'Règle', 'Absence ou exclusion'],
     lignesDeVariables.map((entree) => ligne([avecCode(entree.figma), `<code class="type">${entree.type}</code>`, avecCode(entree.unite), entree.ex, avecCode(entree.regle), entree.absence.startsWith('<a ') ? entree.absence : avecCode(entree.absence)])))}
 <h3>Les noms de graisse connus</h3>
-<p>${avecCode('Un nom se compare sans tenir compte de la casse ni des séparateurs : `Semi Bold` vaut `semibold`. Les mots `italic`, `italique` et `oblique` sont retirés avant la comparaison : `Bold Italic` donne 700. Les mots de chasse (`Condensed`, `Expanded`, `Narrow`, `Wide`…) sont retirés à côté d’un mot de graisse : `Condensed Bold` donne 700, `Condensed` seul reste inconnu. Un nom absent de la table n’a pas de graisse connue.')}</p>
+<p>${avecCode('La comparaison ignore la casse et les séparateurs. Ainsi, `Semi Bold` vaut `semibold`. La comparaison ignore `italic`, `italique` et `oblique`. Ainsi, `Bold Italic` donne 700. La comparaison ignore les mots de chasse (`Condensed`, `Expanded`, `Narrow`, `Wide`…) associés à une graisse. Ainsi, `Condensed Bold` donne 700. `Condensed` seul reste inconnu. Un nom absent de la table est inconnu.')}</p>
 ${table(['Poids', 'Noms'], [...groupesDeGraisse].map(([poids, noms]) => ligne([`<code>${poids}</code>`, noms.map((nom) => `<code>${nom}</code>`).join(', ')])))}
 </section>`;
 
   // ---- 3. Les alias et les couleurs composées
   const section3 = `<section id="alias">
 <h2>3. Les alias et les couleurs composées</h2>
-${table(['Cas Figma', 'Ce que le fichier écrit', 'Exemple'], [
-    ligne(['Alias vers une variable', avecCode('Une référence `{chemin}` à la place de la valeur finale, pour tous les types. Une feuille sans alias porte la valeur directe.'), exemple('spacing', 'space', 'card', '$value')]),
+${table(['Cas Figma', 'Valeur publiée', 'Exemple'], [
+    ligne(['Alias vers une variable', avecCode('Une référence `{chemin}` remplace la valeur finale, quel que soit le type. Sans alias, la feuille porte la valeur directe.'), exemple('spacing', 'space', 'card', '$value')]),
     ligne(['Alias dans un mode', avecCode('La référence du mode, dans `com.ucm.modes` (section 4).'), exemple('theme', 'surface', 'background', '$extensions', EXTENSION_MODES_TOKENS, 'dark')]),
-    ligne(['Couleur composée : une couleur et une opacité, dont l’une au moins est un alias', avecCode('La couleur finale, dans `$value` et dans chaque mode. Son `alpha` est celui de la couleur littérale où la chaîne aboutit, multiplié par l’opacité de chaque couleur composée rencontrée. Un lecteur qui ignore les extensions lit donc la bonne couleur.'), exemple('theme', 'overlay', 'scrim', '$value')]),
-    ligne(['Les références de cette couleur composée', avecCode(`Les références se gardent dans \`${EXTENSION_ALIAS_OPACITE_TOKENS}\`, un objet par nom de mode. \`reference\` n’existe que si la couleur est un alias, \`opacityReference\` que si l’opacité en est un, et \`opacity\` est toujours écrite, en fraction.`), exemple('theme', 'overlay', 'scrim', '$extensions', EXTENSION_ALIAS_OPACITE_TOKENS, 'light')]),
+    ligne(['Couleur composée : une couleur et une opacité, dont l’une au moins est un alias', avecCode('`$value` et chaque mode portent la couleur finale. Son `alpha` multiplie l’alpha de la couleur littérale en fin de chaîne par l’opacité de chaque couleur composée traversée. Vous pouvez lire la couleur sans les extensions.'), exemple('theme', 'overlay', 'scrim', '$value')]),
+    ligne(['Les références de cette couleur composée', avecCode(`Les références restent dans \`${EXTENSION_ALIAS_OPACITE_TOKENS}\`, un objet par nom de mode. \`reference\` n’existe que si la couleur est un alias, \`opacityReference\` que si l’opacité en est un, et \`opacity\` est toujours écrite, en fraction.`), exemple('theme', 'overlay', 'scrim', '$extensions', EXTENSION_ALIAS_OPACITE_TOKENS, 'light')]),
     ligne(['Alias vers une variable supprimée, une boucle, une variable que l’Exporter écarte', avecCode('`$value: null`. La publication est refusée tant qu’une feuille publiée porte `null` (section 7).'), exempleDuCas('valeur-absente', 'brand', 'color', 'orphan', '$value')]),
   ])}
-<p>${avecCode('Résolution D2 : quand un alias vise une variable que le choix du designer exclut ou qu’une library décochée porte, la feuille cite la première variable publiée de sa chaîne, et à défaut s’écrit en valeur finale, de la forme de son `$type`.')}
-${avecCode('D2 ne couvre pas une variable que l’Exporter écarte lui-même, par collision de chemin ou parce qu’un `EASING` n’a pas de courbe cubique : un alias vers elle garde `$value: null`.')}</p>
+<p>${avecCode('La résolution D2 traite les alias vers une variable exclue par le designer ou portée par une library décochée. La feuille cite la première variable publiée de la chaîne. À défaut, elle porte la valeur finale dans la forme de son `$type`.')}
+${avecCode('D2 ne couvre pas les variables écartées par l’Exporter pour collision de chemin ou `EASING` sans courbe cubique. Un alias vers ces variables garde `$value: null`.')}</p>
 </section>`;
 
   // ---- 4. Les modes et les axes
@@ -203,9 +203,9 @@ ${avecCode('D2 ne couvre pas une variable que l’Exporter écarte lui-même, pa
   }
   const section4 = `<section id="modes">
 <h2>4. Les modes et les axes</h2>
-<p>${avecCode(`\`$value\` porte la valeur du mode par défaut. Dans l’exemple, la collection \`theme\` a deux modes, \`${axeDuTheme.modes.join('` et `')}\`, et \`$value\` vaut celle du mode \`${axeDuTheme.default}\`.`)}</p>
-<p>${avecCode(`Chaque mode se lit dans \`${EXTENSION_MODES_TOKENS}\`, sous son nom normalisé, avec la forme que le \`$type\` de la feuille donne à \`$value\`. Une collection à un seul mode ne publie que \`$value\`, sauf quand elle est un axe.`)}</p>
-<p>${avecCode(`La racine déclare les axes dans \`${EXTENSION_AXES_TOKENS}\` : pour chaque axe, la liste ordonnée de ses \`modes\` et son mode par défaut, \`default\`. Un lecteur ne déduit jamais le défaut de l’ordre. Chaque feuille d’un axe le nomme dans \`${EXTENSION_AXE_TOKENS}\`.`)}</p>
+<p>${avecCode(`\`$value\` porte la valeur du mode par défaut. Dans l’exemple, la collection \`theme\` a deux modes, \`${axeDuTheme.modes.join('` et `')}\`. \`$value\` porte la valeur du mode \`${axeDuTheme.default}\`.`)}</p>
+<p>${avecCode(`Chaque mode se lit dans \`${EXTENSION_MODES_TOKENS}\`, sous son nom normalisé, dans la forme de \`$value\` définie par le \`$type\` de la feuille. Une collection à un seul mode ne publie que \`$value\`, sauf quand elle est un axe.`)}</p>
+<p>${avecCode(`La racine déclare les axes dans \`${EXTENSION_AXES_TOKENS}\` : pour chaque axe, sa liste ordonnée de \`modes\` et son mode par défaut dans \`default\`. Lisez \`default\` sans déduire le mode par défaut de l’ordre. Chaque feuille d’un axe le nomme dans \`${EXTENSION_AXE_TOKENS}\`.`)}</p>
 <pre><code>${echapper(indente({ $extensions: { [EXTENSION_AXES_TOKENS]: axes } }))}</code></pre>
 <pre><code>${echapper(indente({ theme: { surface: { background: lueDirecte(['theme', 'surface', 'background']) } } }))}</code></pre>
 </section>`;
@@ -234,7 +234,7 @@ ${avecCode('D2 ne couvre pas une variable que l’Exporter écarte lui-même, pa
       absence: 'Toujours écrit.', bloque: `${lien('champ-absent', 'Champ absent ou illisible')}. ${valeurEnDur}.` },
     { champ: 'fontStyle', figma: '`fontName.style`', publie: '`$value.fontWeight`, et `fontStyle` dans `com.ucm.figmaStyle`', type: 'number', unite: 'poids CSS',
       ex: `${exemple(...titre, '$value', 'fontWeight')}${exemple(...extStyle(...titre), 'fontStyle')}`,
-      absence: '`fontStyle` absent de `com.ucm.figmaStyle` : le style de police est `Regular`.', bloque: lien('graisse-inconnue', 'Nom de graisse inconnu de la table') },
+      absence: '`fontStyle` absent de `com.ucm.figmaStyle` : le style de police est `Regular`, ou `fontWeight` cite une variable de graisse et le style n’est pas italique.', bloque: lien('graisse-inconnue', 'Nom de graisse inconnu de la table') },
     { champ: 'lineHeight', figma: '`lineHeight`', publie: '`$value.lineHeight`, et `lineHeight` dans `com.ucm.figmaStyle` quand le rapport vient de pixels', type: 'number', unite: 'rapport à la taille',
       ex: `${exemple(...corps, '$value', 'lineHeight')}${exemple(...extStyle(...corps), 'lineHeight')}`,
       absence: '`lineHeight` absent de `com.ucm.figmaStyle` : l’interligne Figma était en pourcentage.', bloque: lien('interligne-auto', 'Interligne `AUTO`') },
@@ -242,15 +242,15 @@ ${avecCode('D2 ne couvre pas une variable que l’Exporter écarte lui-même, pa
       ex: `${exemple(...corps, '$value', 'letterSpacing')}${exemple(...extStyle(...corps), 'letterSpacing')}`,
       absence: '`letterSpacing` absent de `com.ucm.figmaStyle` : l’espacement valait 0.', bloque: lien('champ-absent', 'Champ absent ou illisible') },
     { champ: 'paragraphSpacing', figma: '`paragraphSpacing`', publie: '`paragraphSpacing` dans `com.ucm.figmaStyle`', type: 'number', unite: 'nombre de Figma, recopié',
-      ex: exemple(...extStyle(...titre), 'paragraphSpacing'), absence: 'Absent : le défaut de Figma, 0.', bloque: sansBlocage },
+      ex: exemple(...extStyle(...titre), 'paragraphSpacing'), absence: 'La valeur par défaut de Figma est 0.', bloque: sansBlocage },
     { champ: 'paragraphIndent', figma: '`paragraphIndent`', publie: '`paragraphIndent` dans `com.ucm.figmaStyle`', type: 'number', unite: 'nombre de Figma, recopié',
-      ex: exemple(...extStyle(...lienTexte), 'paragraphIndent'), absence: 'Absent : le défaut de Figma, 0.', bloque: sansBlocage },
+      ex: exemple(...extStyle(...lienTexte), 'paragraphIndent'), absence: 'La valeur par défaut de Figma est 0.', bloque: sansBlocage },
     { figma: '`textCase`', publie: '`textCase` dans `com.ucm.figmaStyle`', type: 'string', unite: 'aucune', ex: exemple(...extStyle(...titre), 'textCase'),
-      absence: 'Absent : le défaut de Figma, `ORIGINAL`.', bloque: sansBlocage },
+      absence: 'La valeur par défaut de Figma est `ORIGINAL`.', bloque: sansBlocage },
     { figma: '`textDecoration`', publie: '`textDecoration` dans `com.ucm.figmaStyle`', type: 'string', unite: 'aucune', ex: exemple(...extStyle(...lienTexte), 'textDecoration'),
-      absence: 'Absent : le défaut de Figma, `NONE`.', bloque: sansBlocage },
+      absence: 'La valeur par défaut de Figma est `NONE`.', bloque: sansBlocage },
     { figma: '`leadingTrim`', publie: '`leadingTrim` dans `com.ucm.figmaStyle`', type: 'string', unite: 'aucune', ex: exemple(...extStyle(...titre), 'leadingTrim'),
-      absence: 'Absent : le défaut de Figma, `NONE`.', bloque: sansBlocage },
+      absence: 'La valeur par défaut de Figma est `NONE`.', bloque: sansBlocage },
     { figma: '`description`', publie: '`$description`', type: 'string', unite: 'aucune', ex: exemple(...corps, '$description'),
       absence: 'Absent quand la description est vide.', bloque: sansBlocage },
   ];
@@ -264,12 +264,12 @@ ${avecCode('D2 ne couvre pas une variable que l’Exporter écarte lui-même, pa
     { champ: 'radius', figma: '`radius`', publie: '`$value[i].blur`', type: 'dimension', unite: '`px`', ex: exemple(...carte, '$value', 1, 'blur'),
       absence: 'Toujours écrit.', bloque: `${lien('champ-absent', 'Champ absent ou illisible')}. ${valeurEnDur}.` },
     { champ: 'spread', figma: '`spread`', publie: '`$value[i].spread`', type: 'dimension', unite: '`px`', ex: exemple(...carte, '$value', 1, 'spread'),
-      absence: 'Toujours écrit, `0` quand Figma n’en donne pas.', bloque: valeurEnDur },
+      absence: 'Toujours écrit. Sans valeur Figma, il vaut `0`.', bloque: valeurEnDur },
     { figma: '`type` : `DROP_SHADOW` ou `INNER_SHADOW`', publie: '`$value[i].inset`', type: 'boolean', unite: 'aucune', ex: `${exemple(...carte, '$value', 0, 'inset')}${exemple(...carte, '$value', 1, 'inset')}`,
       absence: 'Toujours écrit.', bloque: lien('flou-de-calque', 'Un effet de flou, de calque ou d’arrière-plan') },
     { figma: '`blendMode`', publie: 'aucun', type: 'aucun', unite: 'aucune', ex: 'aucun', absence: 'Seul le mode « Normal » se publie.', bloque: lien('ombre-hors-normal', 'Un mode de fusion autre que « Normal »') },
     { figma: '`showShadowBehindNode`', publie: 'aucun', type: 'aucun', unite: 'aucune', ex: 'aucun', absence: 'Seule l’ombre cachée derrière les zones transparentes se publie.', bloque: lien('ombre-derriere-les-transparences', 'Une ombre visible derrière les zones transparentes') },
-    { figma: '`visible`', publie: 'aucun', type: 'aucun', unite: 'aucune', ex: 'aucun', absence: 'Un effet masqué ne se publie pas et n’avertit pas.', bloque: sansBlocage },
+    { figma: '`visible`', publie: 'aucun', type: 'aucun', unite: 'aucune', ex: 'aucun', absence: 'Un effet masqué est exclu sans avertissement.', bloque: sansBlocage },
   ];
   const degradeDeStyle: LigneDeStyle[] = [
     { figma: '`gradientStops[i].color`', publie: '`$value[i].color`', type: 'color', unite: 'aucune', ex: exemple(...degrade, '$value', 1, 'color'),
@@ -283,7 +283,7 @@ ${avecCode('D2 ne couvre pas une variable que l’Exporter écarte lui-même, pa
     { figma: '`paints`', publie: 'aucun', type: 'aucun', unite: 'aucune', ex: 'aucun', absence: 'Un style de dégradé porte une seule peinture visible.', bloque: lien('plusieurs-peintures', 'Plusieurs peintures visibles') },
     { figma: '`blendMode`', publie: 'aucun', type: 'aucun', unite: 'aucune', ex: 'aucun', absence: 'Seul le mode « Normal » se publie.', bloque: lien('degrade-hors-normal', 'Un mode de fusion autre que « Normal »') },
     { figma: '`opacity`', publie: 'aucun', type: 'aucun', unite: 'aucune', ex: 'aucun', absence: 'Une opacité de 100 % ne change rien.', bloque: lien('opacite-du-degrade', 'Une opacité de dégradé différente de 100 %') },
-    { figma: '`visible`', publie: 'aucun', type: 'aucun', unite: 'aucune', ex: 'aucun', absence: 'Une peinture masquée ne se publie pas et n’avertit pas.', bloque: sansBlocage },
+    { figma: '`visible`', publie: 'aucun', type: 'aucun', unite: 'aucune', ex: 'aucun', absence: 'Une peinture masquée est exclue sans avertissement.', bloque: sansBlocage },
   ];
   const interlignePx = lueDirecte(extStyle(...corps))?.lineHeight?.value as number;
   const taillePx = (lueDirecte(['typography', 'font', 'size', 'body', '$value']) as { value: number }).value;
@@ -292,11 +292,11 @@ ${avecCode('D2 ne couvre pas une variable que l’Exporter écarte lui-même, pa
   const espacementPx = (lueDirecte([...corps, '$value', 'letterSpacing']) as { value: number }).value;
   const section5 = `<section id="styles">
 <h2>5. Les styles</h2>
-<p>${avecCode(`Les styles locaux de Figma se publient sous le groupe réservé \`${GROUPE_STYLES_TOKENS}\`, une branche par sorte : \`typography\`, \`shadow\` et \`gradient\`. Les dossiers du nom Figma deviennent des groupes normalisés : le style \`Corps/Texte\` donne \`styles.typography.corps.texte\`.`)}</p>
-<p>${avecCode('Un champ lié à une variable cite le token de cette variable, par une référence `{chemin}`. Un champ sans liaison est en dur : la valeur est publiée, avec un constat « à vérifier » en structure libre, et la publication est refusée en structure UCM. La structure UCM est l’architecture que le fichier déclare avec UCM Architect ; un fichier sans déclaration est en structure libre.')}</p>
-<p>${avecCode('Un effet ou une peinture masqué ne se publie pas. Un style de peinture sans dégradé reste hors du fichier. Les réglages de Figma sans champ DTCG sont dans `$extensions["com.ucm.figmaStyle"]`, seulement quand ils diffèrent du défaut de Figma, avec les noms de Figma pour clés.')}</p>
+<p>${avecCode(`Le groupe réservé \`${GROUPE_STYLES_TOKENS}\` contient les styles locaux de Figma, par sorte : \`typography\`, \`shadow\` et \`gradient\`. Les dossiers du nom Figma deviennent des groupes normalisés. Le style \`Corps/Texte\` donne \`styles.typography.corps.texte\`.`)}</p>
+<p>${avecCode('Un champ lié à une variable cite son token par une référence `{chemin}`. Un champ sans liaison est une valeur en dur, sauf une valeur nulle (`0`), qui n’est jamais en dur. En structure libre, cette valeur est publiée avec un constat « à vérifier ». En structure UCM, elle bloque la publication. Un fichier déclare sa structure UCM avec UCM Architect. Sans déclaration, il est en structure libre.')}</p>
+<p>${avecCode('Un effet ou une peinture masqué ne se publie pas. Un style de peinture sans dégradé reste hors du fichier. `$extensions["com.ucm.figmaStyle"]` contient les réglages sans champ DTCG qui diffèrent des valeurs par défaut de Figma. Les clés gardent les noms de Figma.')}</p>
 <h3>Les textes</h3>
-<p>${avecCode('Le `$value` d’un style de texte a cinq champs : `fontFamily`, `fontSize`, `fontWeight`, `lineHeight` et `letterSpacing`. Une typographie cite une variable de graisse dans `fontWeight` seulement si son token est publié en `number`. Sinon elle porte le poids numérique de la table de la section 2, et `fontStyle` garde la référence. Quand `fontWeight` cite une variable de graisse, `fontStyle` garde le nom d’un style italique, que la variable ne porte pas.')}</p>
+<p>${avecCode('Le `$value` d’un style de texte a cinq champs : `fontFamily`, `fontSize`, `fontWeight`, `lineHeight` et `letterSpacing`. `fontWeight` cite une variable de graisse seulement si son token est publié en `number`. Sinon, `fontWeight` porte le poids de la table de la section 2. `fontStyle` garde alors la référence. Quand `fontWeight` cite une variable de graisse, `fontStyle` garde le nom d’un style italique, que la variable ne porte pas.')}</p>
 <ul>
 <li>${avecCode(`L’interligne en pixels est divisé par la taille : ${interlignePx} px sur ${taillePx} px donnent \`${(lueDirecte([...corps, '$value', 'lineHeight']) as number)}\`.`)}</li>
 <li>${avecCode(`L’interligne en pourcentage est divisé par 100 : ${interlignePct * 100} % donnent \`${interlignePct}\`.`)}</li>
@@ -304,82 +304,82 @@ ${avecCode('D2 ne couvre pas une variable que l’Exporter écarte lui-même, pa
 </ul>
 ${table(entetesDeStyle, lignesDeStyle('texte', 'texte', texteDeStyle))}
 <h3>Les ombres</h3>
-<p>${avecCode('Le `$value` d’une ombre est un tableau ordonné, dans l’ordre des effets de Figma. Chaque élément porte `color`, `offsetX`, `offsetY`, `blur`, `spread` et `inset`. `inset` vaut `true` pour une ombre interne et `false` pour une ombre portée. Le rayon de Figma devient `blur`.')}</p>
+<p>${avecCode('Le `$value` d’une ombre est un tableau qui suit l’ordre des effets de Figma. Chaque élément porte `color`, `offsetX`, `offsetY`, `blur`, `spread` et `inset`. `inset` vaut `true` pour une ombre interne et `false` pour une ombre portée. Le rayon de Figma devient `blur`.')}</p>
 ${table(entetesDeStyle, lignesDeStyle('ombre', 'ombre', ombreDeStyle))}
 <h3>Les dégradés</h3>
-<p>${avecCode('Le `$value` d’un dégradé est un tableau ordonné d’arrêts, chacun avec une `color` et une `position` entre 0 et 1. Un style de dégradé porte une seule peinture visible : plusieurs peintures ne forment pas un seul token.')}</p>
+<p>${avecCode('Le `$value` d’un dégradé est un tableau ordonné d’arrêts. Chaque arrêt porte une `color` et une `position` entre 0 et 1. Un style de dégradé contient une seule peinture visible. Plusieurs peintures ne forment pas un seul token.')}</p>
 ${table(entetesDeStyle, lignesDeStyle(undefined, 'degrade', degradeDeStyle))}
-<p>${avecCode('Un style dont le chemin normalisé est déjà celui d’un autre style ou d’un dossier est refusé, comme une collision de chemin entre variables (section 7).')}</p>
+<p>${avecCode('Un style est refusé si son chemin normalisé est celui d’un autre style ou d’un dossier. La règle des collisions de variables s’applique (section 7).')}</p>
 </section>`;
 
   // ---- 6. Les extensions
   const extensionsDuKit: { cle: string; ou: string; porte: string; absente: string; ex?: string }[] = [
-    { cle: EXTENSION_VERSION_TOKENS, ou: 'racine', porte: 'La version du format, un entier positif.',
-      absente: 'Le fichier vient d’un export antérieur aux formats décrits ici.', ex: exemple('$extensions', EXTENSION_VERSION_TOKENS) },
+    { cle: EXTENSION_VERSION_TOKENS, ou: 'racine', porte: 'Le numéro de version du format est un entier positif.',
+      absente: 'Le fichier précède les versions décrites ici.', ex: exemple('$extensions', EXTENSION_VERSION_TOKENS) },
     { cle: EXTENSION_AXES_TOKENS, ou: 'racine, après la version', porte: 'Les axes : pour chaque préfixe de collection, `modes`, `default` et, pour les collections étendues, `extensions`.',
       absente: 'Aucune feuille ne porte de modes. La valeur est `{}` quand l’Exporter écarte tous les axes.', ex: exemple('$extensions', EXTENSION_AXES_TOKENS) },
-    { cle: EXTENSION_SELECTION_TOKENS, ou: 'racine, après les axes', porte: 'Le choix du designer : les collections, les libraries et les styles cochés ou exclus. Un lecteur de `tokens.json` l’ignore.',
-      absente: 'L’export a été fait sans choix.', ex: exemple('$extensions', EXTENSION_SELECTION_TOKENS, 'collections', 0) },
-    { cle: EXTENSION_ID_TOKENS, ou: 'feuille de variable, première clé de `$extensions`', porte: 'La `key` Figma de la variable, la même dans une library et dans le fichier qui la consomme.',
+    { cle: EXTENSION_SELECTION_TOKENS, ou: 'racine, après les axes', porte: 'Les collections, les libraries et les styles cochés ou exclus par le designer. Un lecteur de `tokens.json` l’ignore.',
+      absente: 'L’export n’a pas de sélection.', ex: exemple('$extensions', EXTENSION_SELECTION_TOKENS, 'collections', 0) },
+    { cle: EXTENSION_ID_TOKENS, ou: 'feuille de variable, première clé de `$extensions`', porte: 'La `key` Figma identifie la variable dans sa library et dans le fichier qui la consomme.',
       absente: 'La variable n’a pas de `key`.', ex: exemple('brand', 'color', 'blue-600', '$extensions', EXTENSION_ID_TOKENS) },
     { cle: EXTENSION_AXE_TOKENS, ou: 'feuille d’un axe', porte: 'Le nom de l’axe de la feuille.',
       absente: 'La collection n’est pas un axe, ou l’Exporter a écarté son axe.', ex: exemple('theme', 'surface', 'background', '$extensions', EXTENSION_AXE_TOKENS) },
     { cle: EXTENSION_MODES_TOKENS, ou: 'feuille d’un axe', porte: 'La valeur de chaque mode, sous son nom normalisé.',
       absente: 'La collection n’a qu’un mode et n’est pas un axe.', ex: exemple('theme', 'surface', 'background', '$extensions', EXTENSION_MODES_TOKENS) },
-    { cle: EXTENSION_SURCHARGES_TOKENS, ou: 'feuille surchargée par une collection étendue', porte: 'Les surcharges, par extension puis par mode : `{ "marque-b": { "dark": "{palette.bleu-nuit}" } }`. Les collections étendues de Figma sont réservées au plan Enterprise, et leur lecture est expérimentale.',
+    { cle: EXTENSION_SURCHARGES_TOKENS, ou: 'feuille surchargée par une collection étendue', porte: 'Les surcharges sont classées par extension, puis par mode : `{ "marque-b": { "dark": "{palette.bleu-nuit}" } }`. Les collections étendues de Figma demandent le plan Enterprise. Leur lecture est expérimentale.',
       absente: 'Aucune collection étendue ne surcharge la feuille.' },
     { cle: EXTENSION_ALIAS_OPACITE_TOKENS, ou: 'feuille de couleur composée', porte: 'Les références de la couleur composée et son opacité, par mode (section 3).',
       absente: 'La valeur n’est pas une couleur composée.', ex: exemple('theme', 'overlay', 'scrim', '$extensions', EXTENSION_ALIAS_OPACITE_TOKENS, 'light') },
     { cle: EXTENSION_STYLE_FIGMA, ou: 'feuille de style', porte: 'Les réglages de Figma sans champ DTCG (section 5).',
-      absente: 'Tous les réglages valent le défaut de Figma.', ex: exemple(...extStyle(...titre)) },
+      absente: 'Tous les réglages ont leur valeur par défaut de Figma.', ex: exemple(...extStyle(...titre)) },
   ];
   const section6 = `<section id="extensions">
 <h2>6. Les extensions <code>com.ucm.*</code></h2>
-<p>${avecCode('`$extensions` est un membre prévu par le module DTCG, et le préfixe `com.ucm` appartient à UCM. Un lecteur de valeurs peut ignorer `$extensions` : `$value` porte la valeur à lire, en couleur finale pour une couleur composée.')}</p>
-${table(['Clé', 'Où elle s’écrit', 'Ce qu’elle porte', 'Quand elle est absente', 'Exemple'], extensionsDuKit.map((entree) => ligne([`<code>${entree.cle}</code>`, avecCode(entree.ou), avecCode(entree.porte), avecCode(entree.absente), entree.ex ?? 'aucun'], `extension-${entree.cle}`)))}
+<p>${avecCode('Le module DTCG prévoit `$extensions`. Le préfixe `com.ucm` appartient à UCM. Vous pouvez ignorer `$extensions` pour lire les valeurs. `$value` porte la valeur finale, y compris pour une couleur composée.')}</p>
+${table(['Clé', 'Emplacement', 'Contenu', 'Sens de l’absence', 'Exemple'], extensionsDuKit.map((entree) => ligne([`<code>${entree.cle}</code>`, avecCode(entree.ou), avecCode(entree.porte), avecCode(entree.absente), entree.ex ?? 'aucun'], `extension-${entree.cle}`)))}
 </section>`;
 
   // ---- 7. Ce qui bloque la publication
   const casDeBlocage: { id: string; cas: string; effet: string }[] = [
-    { id: 'valeur-absente', cas: 'Une feuille publiée porte `null` dans `$value`, un mode ou une surcharge : alias vers une variable supprimée, boucle d’alias, mode sans valeur.', effet: 'Aucun fichier : la publication et le téléchargement sont refusés.' },
+    { id: 'valeur-absente', cas: 'Une feuille publiée porte `null` dans `$value`, un mode ou une surcharge : alias vers une variable supprimée, boucle d’alias, mode sans valeur.', effet: 'Aucun fichier. La publication et le téléchargement sont refusés.' },
     { id: 'collision-de-chemin', cas: 'Deux variables publiées donnent le même chemin.', effet: 'Aucun fichier. L’Exporter garde la première variable, écarte l’autre et refuse tout alias vers elle.' },
     { id: 'feuille-et-groupe', cas: 'Le chemin d’une variable sert aussi de groupe à une autre.', effet: 'Aucun fichier. La seconde variable est écartée, comme dans une collision de chemin.' },
     { id: 'prefixe-reserve', cas: `Le préfixe d’une collection publiée est \`${GROUPE_STYLES_TOKENS}\`, ou \`${GROUPE_STYLES_TOKENS}\` suivi d’autres segments. \`stylesheet\` et \`theme.styles\` restent admis.`, effet: 'Aucun fichier.' },
-    { id: 'cible-illisible', cas: 'Figma rend une variable de library sans la lire, et une valeur publiée l’atteint. Une cible que seule une collection exclue atteint ne bloque rien.', effet: 'Aucun fichier : sans la cible, aucun fichier juste n’en sort.' },
-    { id: 'prefixe-partage', cas: 'Une collection de library publiée a le même préfixe qu’une autre collection publiée.', effet: 'Aucun fichier : le développeur ne distinguerait pas les variables des deux collections.' },
-    { id: 'modes-perdus', cas: 'Une collection exclue a plusieurs modes, et une variable publiée d’une collection qui n’a pas ces modes la cite.', effet: 'Aucun fichier : il ne garderait que la valeur d’un seul mode.' },
-    { id: 'valeur-en-dur', cas: 'En structure UCM, un champ de style n’est lié à aucune variable. En structure libre, le style est publié avec un constat « à vérifier ».', effet: 'Le style, et aucun fichier tant que le point reste.' },
-    { id: 'interligne-auto', cas: 'L’interligne d’un style de texte est `AUTO`, que DTCG ne représente pas.', effet: 'Le style, et aucun fichier tant que le point reste.' },
-    { id: 'graisse-inconnue', cas: 'Le nom du style de police ne figure pas dans la table des graisses.', effet: 'Le style, et aucun fichier tant que le point reste.' },
-    { id: 'champ-absent', cas: 'Un champ requis du style est absent ou illisible.', effet: 'Le style, et aucun fichier tant que le point reste.' },
-    { id: 'flou-de-calque', cas: 'Un style d’effet contient un flou de calque ou d’arrière-plan.', effet: 'Le style, et aucun fichier tant que le point reste.' },
-    { id: 'ombre-hors-normal', cas: 'Une ombre n’est pas en mode de fusion « Normal ».', effet: 'Le style, et aucun fichier tant que le point reste.' },
-    { id: 'ombre-derriere-les-transparences', cas: 'Une ombre est visible derrière les zones transparentes.', effet: 'Le style, et aucun fichier tant que le point reste.' },
-    { id: 'opacite-du-degrade', cas: 'Un dégradé a une opacité différente de 100 %.', effet: 'Le style, et aucun fichier tant que le point reste.' },
-    { id: 'degrade-hors-normal', cas: 'Un dégradé n’est pas en mode de fusion « Normal ».', effet: 'Le style, et aucun fichier tant que le point reste.' },
-    { id: 'plusieurs-peintures', cas: 'Un style de dégradé porte plusieurs peintures visibles.', effet: 'Le style, et aucun fichier tant que le point reste.' },
-    { id: 'modes-du-style', cas: 'Une valeur finale change entre les modes d’une collection exclue, et la résolution de l’alias perd cette différence.', effet: 'Le style, et aucun fichier tant que le point reste.' },
-    { id: 'easing-sans-courbe', cas: 'Une variable `EASING` est un ressort, un `HOLD`, une courbe personnalisée sans ses quatre points, une abscisse hors de 0 à 1, ou un préréglage dont l’API ne joint pas les points. La publication continue.', effet: 'La variable, et la valeur de tout alias qui la vise : `null`, qui bloque.' },
+    { id: 'cible-illisible', cas: 'Figma renvoie une variable de library sans pouvoir la lire. Une valeur publiée la cite dans sa chaîne. Une cible que seule une collection exclue atteint ne bloque rien.', effet: 'Aucun fichier. La cible illisible empêche un export correct.' },
+    { id: 'prefixe-partage', cas: 'Une collection de library publiée a le même préfixe qu’une autre collection publiée.', effet: 'Aucun fichier. Les variables des deux collections seraient indiscernables.' },
+    { id: 'modes-perdus', cas: 'Une collection exclue a plusieurs modes, et une variable publiée d’une collection qui n’a pas ces modes la cite.', effet: 'Aucun fichier. Il ne garderait que la valeur d’un mode.' },
+    { id: 'valeur-en-dur', cas: 'En structure UCM, un champ de style n’est lié à aucune variable. En structure libre, le style est publié avec un constat « à vérifier ».', effet: 'Le style est exclu. Le fichier est bloqué jusqu’à correction.' },
+    { id: 'interligne-auto', cas: 'L’interligne d’un style de texte est `AUTO`, que DTCG ne représente pas.', effet: 'Le style est exclu. Le fichier est bloqué jusqu’à correction.' },
+    { id: 'graisse-inconnue', cas: 'Le nom du style de police ne figure pas dans la table des graisses.', effet: 'Le style est exclu. Le fichier est bloqué jusqu’à correction.' },
+    { id: 'champ-absent', cas: 'Un champ requis du style est absent ou illisible.', effet: 'Le style est exclu. Le fichier est bloqué jusqu’à correction.' },
+    { id: 'flou-de-calque', cas: 'Un style d’effet contient un flou de calque ou d’arrière-plan.', effet: 'Le style est exclu. Le fichier est bloqué jusqu’à correction.' },
+    { id: 'ombre-hors-normal', cas: 'Une ombre n’est pas en mode de fusion « Normal ».', effet: 'Le style est exclu. Le fichier est bloqué jusqu’à correction.' },
+    { id: 'ombre-derriere-les-transparences', cas: 'Une ombre est visible derrière les zones transparentes.', effet: 'Le style est exclu. Le fichier est bloqué jusqu’à correction.' },
+    { id: 'opacite-du-degrade', cas: 'Un dégradé a une opacité différente de 100 %.', effet: 'Le style est exclu. Le fichier est bloqué jusqu’à correction.' },
+    { id: 'degrade-hors-normal', cas: 'Un dégradé n’est pas en mode de fusion « Normal ».', effet: 'Le style est exclu. Le fichier est bloqué jusqu’à correction.' },
+    { id: 'plusieurs-peintures', cas: 'Un style de dégradé porte plusieurs peintures visibles.', effet: 'Le style est exclu. Le fichier est bloqué jusqu’à correction.' },
+    { id: 'modes-du-style', cas: 'Une valeur finale change entre les modes d’une collection exclue, et la résolution de l’alias perd cette différence.', effet: 'Le style est exclu. Le fichier est bloqué jusqu’à correction.' },
+    { id: 'easing-sans-courbe', cas: 'Une variable `EASING` est un ressort, un `HOLD`, une courbe personnalisée sans ses quatre points, une abscisse hors de 0 à 1, ou un préréglage dont l’API ne joint pas les points. La publication continue.', effet: 'La variable est exclue. Tout alias qui la vise vaut `null` et bloque le fichier.' },
   ];
   const identifiantsDesCas = new Set(casDeBlocage.map(({ id }) => id));
   for (const id of Object.keys(blocages)) if (!identifiantsDesCas.has(id)) throw new Error(`Le cas de blocage « ${id} » n'a pas de ligne dans la page (docs/inventaire/tokens/generer-page-tokens.ts)`);
   const message = (cas: BlocageLu) => [cas.titre, ...(cas.elements.length === 0 ? [] : [`${cas.elements.join(' ; ')}.`]), cas.impact].map(echapper).join(' ');
   const section7 = `<section id="blocages">
 <h2>7. Ce qui bloque la publication</h2>
-<p>${avecCode('Un point bloquant refuse la publication et le téléchargement jusqu’à ce que le designer corrige son fichier Figma. Le message de chaque ligne est celui que l’Exporter écrit sur un petit fichier fautif. Les noms qu’il cite viennent de ce fichier.')}</p>
+<p>${avecCode('La publication et le téléchargement sont bloqués jusqu’à correction du fichier Figma par le designer. Chaque message vient de l’Exporter appliqué à un fichier fautif. Les noms cités viennent de ce fichier.')}</p>
 ${table(['Le cas', 'Ce que le designer voit', 'Ce que le développeur ne reçoit pas'], casDeBlocage.map(({ id, cas, effet }) => ligne([avecCode(cas), message(blocages[id]), avecCode(effet)], `bloc-${id}`)))}
 </section>`;
 
-  // ---- 8. Un exemple complet
+  // ---- 8. Le fichier complet
   const section8 = `<section id="exemple">
-<h2>8. Un exemple complet</h2>
-<p>${avecCode('Le `tokens.json` entier du fichier Figma de démonstration, tel que l’Exporter l’écrit, avec toutes les collections et tous les styles cochés. Ses collections sont `brand`, `spacing`, `typography`, `misc`, `motion` et `theme`.')}</p>
+<h2>8. Le fichier complet</h2>
+<p>${avecCode('L’Exporter produit ce `tokens.json` complet depuis le fichier Figma de démonstration. Toutes les collections et tous les styles sont cochés. Les collections sont `brand`, `spacing`, `typography`, `misc`, `motion` et `theme`.')}</p>
 <pre><code>${echapper(indente(document))}</code></pre>
 </section>`;
 
   const sections: [string, string][] = [
     ['fichier', '1. Le fichier'], ['variables', '2. Les variables'], ['alias', '3. Les alias et les couleurs composées'], ['modes', '4. Les modes et les axes'],
-    ['styles', '5. Les styles'], ['extensions', '6. Les extensions com.ucm.*'], ['blocages', '7. Ce qui bloque la publication'], ['exemple', '8. Un exemple complet'],
+    ['styles', '5. Les styles'], ['extensions', '6. Les extensions com.ucm.*'], ['blocages', '7. Ce qui bloque la publication'], ['exemple', '8. Le fichier complet'],
   ];
   const page = remplir(lire(dossier, 'gabarit.html'), {
     css: lire(dossier, 'page.css'),
