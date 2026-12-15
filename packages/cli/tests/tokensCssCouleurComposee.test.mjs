@@ -166,6 +166,17 @@ test("H7 : la couleur d'origine d'une couleur brute garde son alpha propre", () 
   assert.match(feuille(doc).css, /color-mix\(in srgb, color\(srgb 1 0 0 \/ 0\.4\) calc\(var\(--opacites-voile\) \* 100%\), transparent\)/);
 });
 
+test("M2 : une couleur brute dont l'opacité vaut 0 au mode par défaut garde son littéral et écrit une note", () => {
+  const doc = document({ entree: { opacity: 0, opacityReference: "{opacites.voile}" } });
+  doc.opacites.voile.$value = 0;
+  doc.opacites.voile.$extensions["com.ucm.modes"] = { light: 0, dark: 80 };
+  doc.theme.teinte.$value = rouge(0);
+  doc.theme.teinte.$extensions["com.ucm.modes"] = { light: rouge(0), dark: rouge(0) };
+  const { css, notes } = feuille(doc);
+  assert.ok(!css.includes("color-mix"));
+  assert.ok(notes.some((note) => /opacité qui vaut 0 dans ce mode/.test(note)), notes.join("\n"));
+});
+
 test("H9 : un axe écarté laisse la valeur par défaut à son littéral, l'entrée d'un autre mode ne la décrit pas", () => {
   const doc = document({ mode: "dark", entree: { reference: "{marque.primaire}", opacity: 0.3 } });
   delete doc.theme.teinte.$extensions["com.ucm.axis"];
