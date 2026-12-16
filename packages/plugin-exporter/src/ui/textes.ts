@@ -89,6 +89,27 @@ export const TEXTES = {
     libraryCochee: 'Le fichier de tokens contient les variables utilisées de cette library.',
     libraryDecochee: 'Les variables publiées gardent la valeur des variables de cette library.',
   },
+  /** Les fichiers pour le code (P52). Phrases provisoires du lot 4.2 : le lot 4.4 les réécrit. */
+  sorties: {
+    /** Le titre du point bloquant qui réunit les tokens refusés d'une collection ; `collection` est `null` quand le token n'en a pas. */
+    refus: (nombre: number, collection: string | null) => {
+      const sujet = nombre === 1 ? 'Un token' : `${nombre} tokens`;
+      const lieu = collection === null ? '' : ` de la collection « ${collection} »`;
+      return `${sujet}${lieu} ${nombre === 1 ? 'ne peut' : 'ne peuvent'} pas s’écrire dans les fichiers pour le code :`;
+    },
+    refusImpact: 'Les fichiers pour le code ne peuvent pas être publiés.',
+    refusAction: 'Corrigez ce token dans Figma, puis actualisez dans le plugin.',
+    /** La fin d'une liste de refus que le point ne détaille pas en entier. */
+    refusSuivants: (nombre: number) => (nombre === 1 ? 'Un autre token est refusé.' : `${nombre} autres tokens sont refusés.`),
+    reglageRefuse: 'Le dossier des fichiers pour le code donnerait à l’un d’eux le chemin du fichier de tokens :',
+    reglageRefuseImpact: 'Ce fichier écraserait le fichier de tokens.',
+    reglageRefuseAction: 'Choisissez un autre dossier dans les réglages du plugin, puis actualisez.',
+    /** Le corps de la demande de fusion : d'où vient le réglage, puis un fichier par ligne. */
+    corpsEntete: (provenance: 'depot' | 'plugin') => (provenance === 'depot'
+      ? 'Fichiers pour le code, réglage de `ucm.config.json` :'
+      : 'Fichiers pour le code, réglage du plugin (la CLI ne le connaît pas) :'),
+    corpsEtat: { nouveau: 'ajouté', modifie: 'modifié', retrait: 'supprimé', inchange: 'inchangé' },
+  },
   /** Les changements depuis la publication retenue pour la comparaison. */
   changements: {
     contratsCites: (contrats: readonly string[], nouveau?: string) => `À vérifier. ${contrats.join(', ')} ${contrats.length === 1 ? 'cite' : 'citent'} ce token.${nouveau ? ` Le nouveau chemin est ${nouveau}.` : ''} Demandez à un développeur de mettre à jour les contrats concernés.`,

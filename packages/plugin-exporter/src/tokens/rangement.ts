@@ -39,6 +39,11 @@ export type EnvoiRange = {
   tropGrand: boolean;
   /** Octets de l'aplati rangé. */
   taille: number;
+  /**
+   * Les chemins des fichiers de sortie de cet envoi (P52, 4.2) : la mémoire qui autorise le retrait d'un `.json` que la sortie ne produit
+   * plus. Absent d'un envoi sans sortie réglée, ou d'un envoi d'avant les sorties.
+   */
+  sortis?: string[];
 };
 
 export type Rangee<T> = T & { collections: string[] | null; ecritLe: number };
@@ -114,10 +119,11 @@ export function appliquerLePlafond(table: TableDuPoste<EnvoiRange>, gardee: Rang
 }
 
 /** L'envoi à ranger : l'aplati du contenu publié ou téléchargé, sauf au-delà de `PLAFOND_D_UN_APLATI`. */
-export function preparerUnEnvoi(aplati: TokensAplatis, choix: SelectionDeTokens, date: string | null): EnvoiRange {
+export function preparerUnEnvoi(aplati: TokensAplatis, choix: SelectionDeTokens, date: string | null, sortis?: readonly string[]): EnvoiRange {
   const taille = utf8ByteLength(JSON.stringify(aplati));
-  if (taille > PLAFOND_D_UN_APLATI) return { choix, date, aplati: null, tropGrand: true, taille: 0 };
-  return { choix, date, aplati, tropGrand: false, taille };
+  const memoire = sortis ? { sortis: [...sortis] } : {};
+  if (taille > PLAFOND_D_UN_APLATI) return { choix, date, aplati: null, tropGrand: true, taille: 0, ...memoire };
+  return { choix, date, aplati, tropGrand: false, taille, ...memoire };
 }
 
 /** L'aplati d'un contenu `tokens.json` que l'on vient d'envoyer, ou `null` quand ce n'est pas du JSON. */

@@ -27,6 +27,8 @@ import { rangerLeChoix } from './tokens/choix';
 import type { EtatDuChoix } from './tokens/choix';
 import { aplatirLeContenu, cleDuDepot, cleDuFichier, resoudreLeChoix, selectionDeLaDernierePublication } from './tokens/rangement';
 import type { CleDuPoste, EnvoiRange, SourceDuChoix } from './tokens/rangement';
+import { REGLAGE_DU_PLUGIN_PAR_DEFAUT } from './tokens/sorties';
+import type { ReglageDuPlugin } from './tokens/sorties';
 import { rechercherLesContrats } from './tokens/contratsCitantLesTokens';
 import type { ContratsCitantLesTokens } from './tokens/contratsCitantLesTokens';
 import type { SelectionDeTokens } from '@ucm-kit/core/format';
@@ -47,6 +49,8 @@ import {
   lireLeChoixDuPoste,
   rangerLeChoixDuPoste,
   lireLeDernierEnvoi,
+  lireLeReglageDesSorties,
+  ecrireLeReglageDesSorties,
   rangerLeDernierEnvoi,
   reinitialiserDepots,
   reprendreLAncienneConfiguration,
@@ -777,19 +781,21 @@ async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise
   const instantane = await parLaFile(lireInstantane);
   if (!instantane.tokens || mode !== 'tokens' || generation !== generationDuModeTokens) return;
   const forge = instantane.validation.config ? forgeDe(instantane.validation.config) : null;
+  // Le réglage des fichiers pour le code est rangee par dépôt ; un stockage illisible le laisse éteint.
+  const reglagePlugin = await reglageDesSortiesDuDepot(instantane.validation.config);
   const [depot, lecture] = await Promise.all([
-    lireLeDepot(forge, ARTEFACT_DES_TOKENS),
+    lireLeDepot(forge, ARTEFACT_DES_TOKENS, { reglagePlugin }),
     lireEtCopierLesVariables(mesure),
   ]);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
-  // Les fichiers sans collection se reconnaissent par les styles ; les autres gardent leur clé déjà rangée.
+  // Les fichiers sans collection se reconnaissent par les styles ; les autres gardent leur clé déjà rangeee.
   const cle = instantane.validation.config
     ? cleDuDepot(identiteDuDepot(instantane.validation.config))
     : cleDuFichier(figma.root.name, collectionsRacines(lecture).map(({ key }) => key),
       [...lecture.stylesDeTexte, ...lecture.stylesDEffet, ...lecture.stylesDePeinture].map(({ key }) => key));
   const poste = await parLaFile(() => lireLeChoixDuPoste(cle)).catch(() => null);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
-  // Le dernier envoi rangé sert de base à 6.1 quand le dépôt ne rend pas de publication ; un stockage illisible n'en donne aucun.
+  // Le dernier envoi rangee sert de base à 6.1 quand le dépôt ne rend pas de publication ; un stockage illisible n'en donne aucun.
   const envoi = await parLaFile(() => lireLeDernierEnvoi(cle)).catch(() => null);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
   const resolu = resoudreLeChoix(poste, depot);
@@ -797,6 +803,9 @@ async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise
   const transfert = serialiserLInstantane(lecture);
   const lu: NonNullable<typeof lectureDuModeTokens> = { generation, instantane: transfert, texteInstantane: JSON.stringify(transfert), depot, lecture, choix, destination: instantane.destination, envoi };
   lectureDuModeTokens = lu;
+  if (instantane.validation.config) {
+    versUi({ type: 'sorties-du-plugin', depot: identiteDuDepot(instantane.validation.config), reglage: reglagePlugin, champsInvalides: [] });
+  }
   versUi({ type: 'lecture-tokens', ...lecturePourLEcran(lu) });
   mesure.fermer(lecture);
   // La recherche des contrats suit l'affichage : jusqu'à 200 lectures de la forge ne retiennent ni l'écran ni la file
@@ -810,6 +819,12 @@ async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise
   if (contrats === undefined || mode !== 'tokens' || lectureDuModeTokens !== lu) return;
   lu.contrats = contrats;
   versUi({ type: 'contrats-tokens', generation: lu.generation, contrats });
+}
+
+/** Le réglage des fichiers pour le code que le plugin a rangee pour le dépôt actif ; éteint sans dépôt ou sans valeur lisible. */
+async function reglageDesSortiesDuDepot(config: ConfigurationDuDepot | null): Promise<ReglageDuPlugin> {
+  if (!config) return REGLAGE_DU_PLUGIN_PAR_DEFAUT;
+  return parLaFile(() => lireLeReglageDesSorties(cleDuDepot(identiteDuDepot(config)))).catch(() => REGLAGE_DU_PLUGIN_PAR_DEFAUT);
 }
 
 function lecturePourLEcran(lu: NonNullable<typeof lectureDuModeTokens>): LectureDuModeTokens {
@@ -833,6 +848,21 @@ function calculerDansLeSandbox(requete: CalculDeTokensEnRepli): void {
       : mesure.mesurer(requete.type === 'verifier' ? 'verifierLExport' : requete.type === 'vue' ? 'vueDuChoix' : 'construireLeContenu', () => lu.atelier!.servir(requete));
     versUi({ type: 'reponse-tokens-repli', reponse: { ...resultat, demande: requete.demande, generation: requete.generation } });
   } finally { mesure.fermer(lu.lecture); }
+}
+
+/**
+ * Range le réglage des fichiers pour le code du dépôt actif, puis relit le mode Tokens pour que le réglage effectif et les fichiers suivent.
+ * Un réglage refusé ne s'écrit pas : la réponse rend le réglage resté rangee avec les champs refusés. Sans dépôt actif, rien ne s'écrit.
+ */
+async function reglerLesSorties(reglage: ReglageDuPlugin): Promise<void> {
+  const { validation } = await parLaFile(lireInstantane);
+  const { config } = validation;
+  if (!config) return;
+  const depot = identiteDuDepot(config);
+  const resultat = await parLaFile(() => ecrireLeReglageDesSorties(cleDuDepot(depot), reglage)).catch(() => ({ etat: 'plein' as const }));
+  const rangee = resultat.etat === 'range' ? reglage : await reglageDesSortiesDuDepot(config);
+  versUi({ type: 'sorties-du-plugin', depot, reglage: rangee, champsInvalides: resultat.etat === 'invalide' ? resultat.champs : [] });
+  if (resultat.etat === 'range' && mode === 'tokens') await lireLeModeTokens();
 }
 
 /** Chaque case changée range le choix entier. « Non lu », rien ne se range : un clic lèverait l'état sans la sélection publiée. */
@@ -1369,13 +1399,13 @@ async function annoncerLAnnulation(provenance: Provenance): Promise<void> {
  * Range le choix entier et l'aplati d'un export de tokens envoyé ou téléchargé. Un échec de stockage ne remonte pas :
  * l'envoi est déjà fait, et un secours (échec de publication, configuration invalide, choix « non lu ») n'appelle pas cette fonction.
  */
-async function rangerLEnvoi(lu: NonNullable<typeof lectureDuModeTokens>, etat: EtatDuChoix, contenu: string, date: string | null): Promise<void> {
+async function rangerLEnvoi(lu: NonNullable<typeof lectureDuModeTokens>, etat: EtatDuChoix, contenu: string, date: string | null, sortis?: readonly string[]): Promise<void> {
   if (lu.choix.nonLu) return;
   const { cle } = lu.choix;
   const choix = rangerLeChoix(etat);
   await parLaFile(() => rangerLeChoixDuPoste(cle, choix)).catch(() => undefined);
   const aplati = aplatirLeContenu(contenu);
-  if (aplati) await parLaFile(() => rangerLeDernierEnvoi(cle, aplati, choix, date)).catch(() => undefined);
+  if (aplati) await parLaFile(() => rangerLeDernierEnvoi(cle, aplati, choix, date, undefined, sortis)).catch(() => undefined);
 }
 
 /**
@@ -1651,7 +1681,8 @@ async function publierLesTokens(operation: number, empreinte: string | null, tel
     const textes = textesDePublication(termes);
     postStatus('loading', textes.enCours, provenance);
     versUi({ type: 'phase', texte: TEXTES.tokens.lectureDepot(nomDuDepot(config.projet)), ...provenance });
-    const relu = await lireLeDepot(forge, ARTEFACT_DES_TOKENS);
+    const reglagePlugin = await reglageDesSortiesDuDepot(config);
+    const relu = await lireLeDepot(forge, ARTEFACT_DES_TOKENS, { reglagePlugin });
     if (relu.etat !== 'lu') throw new ErreurDeForge(relu.etat === 'non-lu' ? relu.raison : DEPOT_NON_LU);
     const changement = changementDuDepot(affiche, relu);
     if (changement) {
@@ -1665,27 +1696,31 @@ async function publierLesTokens(operation: number, empreinte: string | null, tel
       postStatus('error', REFUS_DU_DEPOT[changement], provenance);
       return;
     }
+    // Le dernier envoi rangee dit quels `.json` la dernière publication a sortis ; la lecture de l'affichage a pu le laisser derrière elle.
+    const dernier = await parLaFile(() => lireLeDernierEnvoi(lu.choix.cle)).catch(() => null);
     const publication = await publishArtifact(
       forge,
       { kind: 'tokens', filename: 'tokens.json', content: controle.contenu, warnings: controle.warnings },
       new Date(),
       (texte) => { versUi({ type: 'phase', texte, ...provenance }); },
-      { depot: relu },
+      { depot: relu, sortis: dernier?.sortis },
     );
+    // Sans sortie réglée, la mémoire des fichiers sortis reste celle de la dernière publication qui en avait.
+    const sortis = publication.sortis ?? dernier?.sortis;
     if (publication.status === 'unchanged') {
       if (publication.pullRequestUrl) {
         versUi({ type: 'demande', url: publication.pullRequestUrl, libelle: textes.lienVers(publication.path), ...provenance });
       }
       postStatus('success', `Aucun changement pour ${publication.path} (${publication.ou}).`, provenance);
       figma.notify(textes.aucunChangement);
-      await rangerLEnvoi(lu, choix, controle.contenu, publication.creeeLe);
+      await rangerLEnvoi(lu, choix, controle.contenu, publication.creeeLe, sortis);
       return;
     }
     versUi({ type: 'demande', url: publication.pullRequestUrl, libelle: textes.lienVers(publication.path), ...provenance });
     openExternal(publication.pullRequestUrl);
     postStatus('success', textes.creee(SUCCES_DES_TOKENS), provenance);
     figma.notify(textes.creee(SUCCES_DES_TOKENS));
-    await rangerLEnvoi(lu, choix, controle.contenu, publication.creeeLe);
+    await rangerLEnvoi(lu, choix, controle.contenu, publication.creeeLe, sortis);
     if (destinationAnnoncee === lu.destination) void refreshConfiguration().catch(notifierEchec);
   } catch (error) {
     verifie ??= await contenuDeSecours(lu, empreinte, operation);
@@ -2044,6 +2079,11 @@ async function traiterMessage(message: UiRequest): Promise<void> {
 
   if (message.type === 'choix') {
     await changerLeChoix(message.choix);
+    return;
+  }
+
+  if (message.type === 'regler-sorties') {
+    await reglerLesSorties(message.reglage);
     return;
   }
 

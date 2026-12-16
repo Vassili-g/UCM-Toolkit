@@ -151,10 +151,15 @@ export type FichierAEcrire = {
   version: VersionDeFichier | null;
 };
 
+/** Un fichier que la demande retire de la branche de base, avec la version lue : un fichier changé depuis sa lecture refuse l'écriture. */
+export type FichierASupprimer = { chemin: string; version: VersionDeFichier };
+
+/** Au moins un fichier à écrire ou à supprimer : la forge refuse une demande sans changement. */
 export type EcritureDemandee = {
   branche: string;
   base: string;
-  fichiers: readonly [FichierAEcrire, ...FichierAEcrire[]];
+  fichiers: readonly FichierAEcrire[];
+  suppressions?: readonly FichierASupprimer[];
   message: string;
   titre: string;
   corps: string;
@@ -172,6 +177,8 @@ export interface Forge {
   lireFichier(chemin: string, ref?: string): Promise<FichierLu | null>;
   /** Liste récursive des blobs du dossier sur la base par défaut ; dossier absent = liste vide. */
   listerFichiers(dossier: string, ref?: string): Promise<ListeDeFichiers>;
+  /** Les blobs du dossier lui-même, sans ses sous-dossiers, sur la base par défaut ; dossier absent = liste vide. */
+  listerLeDossier(dossier: string, ref?: string): Promise<FichierListe[]>;
   /** Dernier contenu écrit sur la base, daté par sa publication ; `null` si le chemin n'y a jamais existé. */
   derniereVersion(chemin: string): Promise<VersionPubliee | null>;
   /** Les demandes ouvertes vers la branche de base. */

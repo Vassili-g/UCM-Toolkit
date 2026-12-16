@@ -50,7 +50,7 @@ export function creerAtelierDeTokens(lire = rehydraterLInstantane): AtelierDeTok
         case 'vue':
           return { type: 'vue', vue: vueDuChoix(garde.lecture, requete.choix) };
         case 'contenu': {
-          const construit = construireLeContenu(garde.lecture, requete.choix, garde.depot);
+          const construit = construireLeContenu(garde.lecture, requete.choix, garde.depot, garde.envoi?.sortis);
           const aplati = construit.contenu === null ? null : aplatirLeContenu(construit.contenu);
           garde.base = aplati === null ? null : { aplati, jumeau: construit.verdict?.jumeau ?? null };
           return { type: 'contenu', construit, changements: changementsDeLaBase(garde), annonce: construit.contenu === null ? null : annonceDuFormat(construit.contenu) };
@@ -59,7 +59,7 @@ export function creerAtelierDeTokens(lire = rehydraterLInstantane): AtelierDeTok
           garde.contrats = requete.contrats;
           return { type: 'changements', changements: changementsDeLaBase(garde) };
         case 'verifier':
-          return { type: 'verifie', verdict: verifierLExport(garde.lecture, requete.choix, requete.empreinte) };
+          return { type: 'verifie', verdict: verifierLExport(garde.lecture, requete.choix, requete.empreinte, undefined, garde.depot.etat === 'lu' ? garde.depot.sorties : undefined) };
       }
     },
   };

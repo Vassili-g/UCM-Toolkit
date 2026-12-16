@@ -6,7 +6,7 @@
 import { API_GITHUB } from '@ucm-kit/core/protocoles';
 import { decodeBase64, encodeBase64 } from '../base64';
 import { corpsJsonDeLaReponse, derniereVersionDuFichier, erreurDeBrancheIntrouvable, ErreurDeForge, fetchAvecDelai, testerLeDepotEtSaBranche } from './forge';
-import type { DemandeCreee, DemandeOuverte, EcritureDemandee, FichierLu, Forge, ListeDeFichiers } from './forge';
+import type { DemandeCreee, DemandeOuverte, EcritureDemandee, FichierListe, FichierLu, Forge, ListeDeFichiers } from './forge';
 import { TERMES_GITHUB } from './termes';
 
 /** La configuration qu'un adaptateur lit : `projet` vaut `propriétaire/repository`. */
@@ -156,6 +156,27 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
     };
   }
 
+  /**
+   * Les blobs d'un dossier : l'arbre se descend segment par segment, sans `recursive`, que GitHub tronque au-delà de 100 000 entrées.
+   * Un arbre non récursif tronqué ne dit pas tout ce que le dossier contient : l'appel échoue plutôt que de le croire plus petit.
+   */
+  async function listerLeDossier(dossier: string, ref = config.baseBranch): Promise<FichierListe[]> {
+    type Arbre = { tree: Array<{ path: string; type: string; sha: string }>; truncated?: boolean };
+    let sha = ref;
+    for (const segment of [...dossier.split('/').filter((s) => s !== ''), null]) {
+      const arbre = await githubRequest<Arbre>(`/repos/${repository}/git/trees/${encodeURIComponent(sha)}`, {}, true);
+      if (!arbre) return [];
+      if (arbre.truncated === true) throw new ErreurDeForge(`GitHub n’a pas rendu tout le contenu de ${dossier}. Faites vérifier ce dossier par un développeur.`);
+      if (segment === null) {
+        return arbre.tree.filter((entree) => entree.type === 'blob').map((entree) => ({ chemin: `${dossier}/${entree.path}`, empreinte: entree.sha }));
+      }
+      const suivant = arbre.tree.find((entree) => entree.type === 'tree' && entree.path === segment);
+      if (!suivant) return [];
+      sha = suivant.sha;
+    }
+    return [];
+  }
+
   async function demandesOuvertes(): Promise<DemandeOuverte[]> {
     const demandes: DemandeOuverte[] = [];
     for (let page = 1; ; page += 1) {
@@ -202,13 +223,23 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
         throw new ErreurDeForge(`Le fichier ${fichier.chemin} a changé sur la branche de base. Actualisez avant de republier.`);
       }
     }
+    for (const fichier of ecriture.suppressions ?? []) {
+      const blob = arbre?.tree.find((entree) => entree.path === fichier.chemin);
+      if (blob?.type !== 'blob' || blob.sha !== fichier.version.sha) {
+        throw new ErreurDeForge(`Le fichier ${fichier.chemin} a changé sur la branche de base. Actualisez avant de republier.`);
+      }
+    }
     const nouvelArbre = await githubRequest<{ sha: string }>(`/repos/${repository}/git/trees`, {
       method: 'POST',
       body: JSON.stringify({
         base_tree: commit.tree.sha,
-        tree: ecriture.fichiers.map((fichier) => ({
-          path: fichier.chemin, mode: '100644', type: 'blob', content: fichier.contenu,
-        })),
+        tree: [
+          ...ecriture.fichiers.map((fichier) => ({
+            path: fichier.chemin, mode: '100644', type: 'blob', content: fichier.contenu,
+          })),
+          // `sha: null` retire l'entrée de l'arbre de base.
+          ...(ecriture.suppressions ?? []).map((fichier) => ({ path: fichier.chemin, mode: '100644', type: 'blob', sha: null })),
+        ],
       }),
     });
     if (!nouvelArbre) throw new ErreurDeForge('GitHub n’a pas fourni l’arbre créé. Actualisez avant de republier.');
@@ -229,7 +260,10 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
     );
     if (!baseRef) throw erreurDeBrancheIntrouvable(ecriture.base);
 
-    const plusieurs = ecriture.fichiers.length > 1;
+    const suppressions = ecriture.suppressions ?? [];
+    if (ecriture.fichiers.length + suppressions.length === 0) throw new ErreurDeForge('Aucun fichier à écrire dans cette demande.');
+    // L'API Contents écrit un seul fichier ; une suppression ou un second fichier passe par l'arbre.
+    const plusieurs = ecriture.fichiers.length > 1 || suppressions.length > 0;
     const sha = plusieurs ? await creerCommit(ecriture, baseRef.object.sha) : baseRef.object.sha;
     await githubRequest(`/repos/${repository}/git/refs`, {
       method: 'POST',
@@ -279,6 +313,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
       () => githubRequest(`/repos/${repository}/branches/${encodePath(config.baseBranch)}`, {}, true), config.baseBranch),
     lireFichier,
     listerFichiers,
+    listerLeDossier,
     derniereVersion,
     demandesOuvertes,
     publier,

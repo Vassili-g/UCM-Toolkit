@@ -26,6 +26,7 @@ import type { ChangementsDuContenu } from './tokens/baseDesChangements';
 import type { EtatDuChoix } from './tokens/choix';
 import type { SourceDuChoix } from './tokens/rangement';
 import type { SelectionDeTokens } from '@ucm-kit/core/format';
+import type { ReglageDuPlugin } from './tokens/sorties';
 
 export { FAMILLES_DE_POINT } from 'ucm-plugin-socle/src/composant/contract/famillesDePoint';
 export type { FamilleDePoint } from 'ucm-plugin-socle/src/composant/contract/famillesDePoint';
@@ -116,6 +117,11 @@ export type UiRequest =
   | { type: 'actualiser' }
   /** Le choix entier après chaque case changée (1.5) ; ignoré tant que le choix est « non lu ». */
   | { type: 'choix'; choix: SelectionDeTokens }
+  /**
+   * Range le réglage des fichiers pour le code du dépôt actif (P52, 4.2) puis relit le dépôt, que le mode Tokens soit ouvert ou non.
+   * Sans dépôt actif ni en export local, rien ne s'écrit ; un réglage que le kit refuserait revient dans `sorties-du-plugin` avec ses champs.
+   */
+  | { type: 'regler-sorties'; reglage: ReglageDuPlugin }
   | { type: 'calcul-tokens-repli'; requete: CalculDeTokensEnRepli }
   | { type: 'tokens-verifies'; operation: number; generation: number; verdict: ExportVerifie; choix: EtatDuChoix }
   | { type: 'analyser-composant'; operation: number; composantId?: string }
@@ -281,6 +287,12 @@ export type PluginMessage =
   | ({ type: 'lecture-tokens' } & LectureDuModeTokens)
   | { type: 'verification-tokens'; operation: number; generation: number; empreinte: string | null; choix: SelectionDeTokens | null }
   | { type: 'contrats-tokens'; generation: number; contrats?: ContratsCitantLesTokens }
+  /**
+   * Le réglage des fichiers pour le code que le plugin a rangé pour ce dépôt : à chaque lecture du mode Tokens et après chaque écriture.
+   * `champsInvalides` : les champs que le dernier réglage envoyé a fait refuser (le réglage rendu est alors celui qui reste rangé).
+   * Le réglage effectif et sa provenance viennent avec `contenu-construit` (`sorties`).
+   */
+  | { type: 'sorties-du-plugin'; depot: string; reglage: ReglageDuPlugin; champsInvalides: string[] }
   | { type: 'reponse-tokens-repli'; reponse: ReponseDuCalculDeTokens }
   /** Le choix affiché, après `collections`. `nonLu` : cases en lecture seule, Publier grisé jusqu'à un Actualiser réussi. */
   | { type: 'choix'; etat: EtatDuChoix; source: SourceDuChoix; nonLu: boolean; publication?: SelectionDeTokens | null }

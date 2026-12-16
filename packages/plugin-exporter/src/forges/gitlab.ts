@@ -9,7 +9,7 @@
 import { API_GITLAB } from '@ucm-kit/core/protocoles';
 import { decodeBase64 } from '../base64';
 import { corpsJsonDeLaReponse, derniereVersionDuFichier, erreurDeBrancheIntrouvable, ErreurDeForge, fetchAvecDelai, testerLeDepotEtSaBranche } from './forge';
-import type { DemandeCreee, DemandeOuverte, EcritureDemandee, FichierLu, Forge, ListeDeFichiers } from './forge';
+import type { DemandeCreee, DemandeOuverte, EcritureDemandee, FichierListe, FichierLu, Forge, ListeDeFichiers } from './forge';
 import type { ConfigurationDeForge } from './github';
 import { TERMES_GITLAB } from './termes';
 
@@ -131,6 +131,22 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
     return { fichiers, tronque: false };
   }
 
+  /** Les blobs du dossier seul : sans `recursive`, GitLab ne descend pas dans ses sous-dossiers. */
+  async function listerLeDossier(dossier: string, ref = config.baseBranch): Promise<FichierListe[]> {
+    const fichiers: FichierListe[] = [];
+    for (let page = 1; ; page += 1) {
+      const entrees = await gitlabRequest<Array<{ path: string; type: string; id: string }>>(
+        `${projet}/repository/tree?path=${encodeURIComponent(dossier)}&ref=${encodeURIComponent(ref)}&per_page=100${page === 1 ? '' : `&page=${page}`}`,
+        {},
+        true,
+      );
+      if (!entrees) break;
+      fichiers.push(...entrees.filter((entree) => entree.type === 'blob').map((entree) => ({ chemin: entree.path, empreinte: entree.id })));
+      if (entrees.length < 100) break;
+    }
+    return fichiers;
+  }
+
   async function demandesOuvertes(): Promise<DemandeOuverte[]> {
     const demandes: DemandeOuverte[] = [];
     for (let page = 1; ; page += 1) {
@@ -182,7 +198,9 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
    * rien. Seul l'échec de la merge request laisse une branche à retirer.
    */
   async function publier(ecriture: EcritureDemandee): Promise<DemandeCreee> {
-    let startSha = ecriture.fichiers.find((fichier) => fichier.version?.commitId)?.version?.commitId;
+    const suppressions = ecriture.suppressions ?? [];
+    if (ecriture.fichiers.length + suppressions.length === 0) throw new ErreurDeForge('Aucun fichier à écrire dans cette demande.');
+    let startSha = [...ecriture.fichiers, ...suppressions].find((fichier) => fichier.version?.commitId)?.version?.commitId;
     if (!startSha) {
       const base = await gitlabRequest<{ commit?: { id?: string } }>(
         `${projet}/repository/branches/${encodeURIComponent(ecriture.base)}`,
@@ -200,15 +218,18 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
         branch: ecriture.branche,
         start_sha: startSha,
         commit_message: ecriture.message,
-        actions: ecriture.fichiers.map((fichier) =>
-          fichier.version
-            ? {
-              action: 'update',
-              file_path: fichier.chemin,
-              content: fichier.contenu,
-              last_commit_id: fichier.version.lastCommitId,
-            }
-            : { action: 'create', file_path: fichier.chemin, content: fichier.contenu }),
+        actions: [
+          ...ecriture.fichiers.map((fichier) =>
+            fichier.version
+              ? {
+                action: 'update',
+                file_path: fichier.chemin,
+                content: fichier.contenu,
+                last_commit_id: fichier.version.lastCommitId,
+              }
+              : { action: 'create', file_path: fichier.chemin, content: fichier.contenu }),
+          ...suppressions.map((fichier) => ({ action: 'delete', file_path: fichier.chemin, last_commit_id: fichier.version.lastCommitId })),
+        ],
       }),
     });
 
@@ -242,6 +263,7 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
       () => gitlabRequest(`${projet}/repository/branches/${encodeURIComponent(config.baseBranch)}`, {}, true), config.baseBranch),
     lireFichier,
     listerFichiers,
+    listerLeDossier,
     derniereVersion,
     demandesOuvertes,
     publier,

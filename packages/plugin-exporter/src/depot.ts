@@ -27,6 +27,8 @@ import {
   sansEchantillon,
 } from '@ucm-kit/core/lecteurs/navigateur';
 
+import type { ReglageDeSortie } from '@ucm-kit/core/lecteurs/navigateur';
+
 import { TEXTES } from './ui/textes';
 import { catalogueDepuisTokens } from '@ucm-kit/core/controles';
 import { texteDuType } from 'ucm-plugin-socle/src/ui/Alerte';
@@ -37,6 +39,10 @@ import type { CauseConnexion } from './connexion';
 import { dateDeCreation, ErreurDeDescription, ErreurDeForge } from './forges/forge';
 import type { Forge, VersionDeFichier, VersionPubliee } from './forges/forge';
 import type { ObjetDeRefus } from './messages';
+import {
+  REGLAGE_DU_PLUGIN_PAR_DEFAUT, calculerLesSorties, cheminsProduits, estCandidat, reglageEffectif,
+} from './tokens/sorties';
+import type { FichierDeSortieEtat, FichierExistant, ReglageDuPlugin, SortiesDuDepot } from './tokens/sorties';
 
 export type ArtifactKind = 'component' | 'tokens';
 
@@ -61,8 +67,10 @@ export type PublishResult =
     pullRequestUrl: string | null;
     /** Date de la source identique (M3) : celle de sa demande ou de son commit, `null` sans date connue. */
     creeeLe: string | null;
+    /** Les chemins que la sortie produit, ou absent sans sortie réglée : le sandbox les range avec le dernier envoi. */
+    sortis?: string[];
   }
-  | { status: 'created'; path: string; branch: string; pullRequestUrl: string; source: LayoutSource; creeeLe: string | null };
+  | { status: 'created'; path: string; branch: string; pullRequestUrl: string; source: LayoutSource; creeeLe: string | null; sortis?: string[] };
 
 /** Qui a décidé où l'artefact s'écrit : le repository, ou les défauts du kit. */
 export type LayoutSource = typeof NOM_CONFIGURATION | 'les valeurs par défaut';
@@ -79,6 +87,8 @@ export type RepositoryLayout = {
   tokens: string;
   /** Les axes de modes que `ucm.config.json` déclare, absents quand il n'en déclare pas. */
   modes?: Record<string, string>;
+  /** Les sorties que `ucm.config.json` déclare, absentes quand il n'en déclare pas. */
+  sorties?: ReglageDeSortie[];
   source: LayoutSource;
 };
 
@@ -177,6 +187,7 @@ export async function repositoryLayout(forge: Forge): Promise<RepositoryLayout> 
     components: configuration.components,
     tokens: configuration.tokens,
     ...(configuration.modes ? { modes: configuration.modes } : {}),
+    ...(configuration.sorties ? { sorties: configuration.sorties } : {}),
     source: NOM_CONFIGURATION,
   };
 }
@@ -257,7 +268,7 @@ function lignesDIdentite(artifact: RepositoryArtifact, forge: Forge): string[] {
  * Ce que la demande de tokens dit en plus de l'identité du fichier : les collections que le choix exclut (`com.ucm.selection`),
  * et, quand la publication précédente n'avait aucun `com.ucm.id`, que chaque feuille du fichier change.
  */
-function lignesDesTokens(artifact: RepositoryArtifact, forge: Forge, ajouteLesIdentifiants: boolean): string[] {
+function lignesDesTokens(artifact: RepositoryArtifact, forge: Forge, ajouteLesIdentifiants: boolean, sorties: SortiesDeLaDemande | null): string[] {
   const lignes: string[] = [];
   const selection = (lireArtefact(artifact) as { $extensions?: Record<string, unknown> } | null)?.$extensions?.[EXTENSION_SELECTION_TOKENS] as
     { collections?: Array<{ prefixe?: string; exportee?: boolean }> } | undefined;
@@ -268,6 +279,11 @@ function lignesDesTokens(artifact: RepositoryArtifact, forge: Forge, ajouteLesId
   }
   if (ajouteLesIdentifiants) {
     lignes.push('Cette publication ajoute `com.ucm.id` à chaque variable. Chaque feuille du fichier change.');
+  }
+  const touches = sorties?.fichiers.filter(({ etat }) => etat !== 'inchange') ?? [];
+  if (sorties && touches.length > 0) {
+    lignes.push('', TEXTES.sorties.corpsEntete(sorties.provenance),
+      ...touches.map(({ chemin, etat }) => `- \`${chemin}\` : ${TEXTES.sorties.corpsEtat[etat]}`));
   }
   return lignes;
 }
@@ -281,20 +297,29 @@ function contientDesIdentifiants(contenu: string): boolean {
   }
 }
 
+/** Ce que le corps de la demande dit des fichiers de sortie : d'où vient le réglage, et les fichiers avec leur état. */
+export type SortiesDeLaDemande = { provenance: SortiesDuDepot['provenance']; fichiers: readonly Pick<FichierDeSortieEtat, 'chemin' | 'etat'>[] };
+
 /**
  * Corps de la demande ouverte pour un export.
  * L'en-tête porte l'identité de l'artefact ; la liste ne contient que les
  * diagnostics qui demandent un geste dans Figma. Les tokens y nomment aussi les collections exclues.
  * `ajouteLesIdentifiants` : la publication précédente existe et ne portait aucun `com.ucm.id`.
  */
-export function corpsDeLaDemande(path: string, artifact: RepositoryArtifact, forge: Forge, ajouteLesIdentifiants = false): string {
+export function corpsDeLaDemande(
+  path: string,
+  artifact: RepositoryArtifact,
+  forge: Forge,
+  ajouteLesIdentifiants = false,
+  sorties: SortiesDeLaDemande | null = null,
+): string {
   const warnings = artifact.warnings;
   const header = [
     'Export automatique depuis Figma.',
     '',
     `Fichier : \`${path}\``,
     ...lignesDIdentite(artifact, forge),
-    ...(artifact.kind === 'tokens' ? lignesDesTokens(artifact, forge, ajouteLesIdentifiants) : []),
+    ...(artifact.kind === 'tokens' ? lignesDesTokens(artifact, forge, ajouteLesIdentifiants, sorties) : []),
   ].join('\n');
   if (warnings.length === 0) {
     return [header, '', `Aucun avertissement d'export.`].join('\n');
@@ -639,6 +664,8 @@ export type DepotLu = {
   surLaBase: { contenu: string; version: VersionDeFichier } | null;
   enVol: ExportEnVol[];
   historique: { etat: 'lu'; derniereVersion: VersionPubliee | null } | { etat: 'non-lu'; raison: string } | null;
+  /** Le réglage effectif des fichiers pour le code et ce que la base en garde ; absent hors des tokens. */
+  sorties?: SortiesDuDepot;
 };
 
 /**
@@ -656,9 +683,32 @@ async function lireHistorique(forge: Forge, path: string): Promise<DepotLu['hist
   }
 }
 
+/**
+ * Le réglage effectif des sorties et les fichiers candidats de leurs dossiers sur la base : la forge liste chaque dossier sans ses
+ * sous-dossiers, puis lit le contenu de chaque `.ts` et `.json` du dossier. Sans sortie réglée, la forge n'est pas appelée.
+ */
+async function lireLesSorties(forge: Forge, layout: RepositoryLayout, reglagePlugin: ReglageDuPlugin): Promise<SortiesDuDepot> {
+  const effectif = reglageEffectif(layout.sorties, reglagePlugin, layout.tokens);
+  const existants: FichierExistant[] = [];
+  const vus = new Set<string>();
+  for (const reglage of effectif.reglages) {
+    for (const { chemin } of await forge.listerLeDossier(reglage.dossier.replace(/\/+$/, ''))) {
+      if (!estCandidat(chemin, layout.tokens) || vus.has(chemin)) continue;
+      vus.add(chemin);
+      const fichier = await forge.lireFichier(chemin);
+      if (fichier) existants.push({ chemin, contenu: fichier.contenu, version: fichier.version });
+    }
+  }
+  return { ...effectif, reglagePlugin, existants };
+}
+
+/** Ce que la lecture du dépôt reçoit en plus du dépôt : le réglage des sorties que le plugin a rangé pour lui. */
+export type OptionsDeLecture = { reglagePlugin?: ReglageDuPlugin };
+
 async function lireLeDepotOuLever(
   forge: Forge,
   artifact: Pick<RepositoryArtifact, 'kind' | 'filename'>,
+  { reglagePlugin = REGLAGE_DU_PLUGIN_PAR_DEFAUT }: OptionsDeLecture = {},
 ): Promise<DepotLu> {
   // Le repository est interrogé avant toute écriture : il est seul à savoir où
   // ses contrats vivent, et se tromper d'endroit est indétectable ensuite.
@@ -668,7 +718,8 @@ async function lireLeDepotOuLever(
   const enVol = [...await exportsEnVol(forge, artifact.kind, path)]
     .sort((gauche, droite) => dateDeCreation(droite) - dateDeCreation(gauche));
   const historique = artifact.kind === 'tokens' ? await lireHistorique(forge, path) : null;
-  return { etat: 'lu', layout, path, ouLaBase: `branche ${forge.baseBranch}`, surLaBase, enVol, historique };
+  const sorties = artifact.kind === 'tokens' ? await lireLesSorties(forge, layout, reglagePlugin) : undefined;
+  return { etat: 'lu', layout, path, ouLaBase: `branche ${forge.baseBranch}`, surLaBase, enVol, historique, ...(sorties ? { sorties } : {}) };
 }
 
 /**
@@ -680,10 +731,11 @@ async function lireLeDepotOuLever(
 export async function lireLeDepot(
   forge: Forge | null,
   artifact: Pick<RepositoryArtifact, 'kind' | 'filename'>,
+  options: OptionsDeLecture = {},
 ): Promise<EtatDuDepot> {
   if (!forge) return { etat: 'local' };
   try {
-    return await lireLeDepotOuLever(forge, artifact);
+    return await lireLeDepotOuLever(forge, artifact, options);
   } catch (erreur) {
     if (erreur instanceof ErreurDeForge) return { etat: 'non-lu', raison: erreur.message };
     throw erreur;
@@ -805,20 +857,23 @@ function ajouteLesIdentifiants(depot: DepotLu, artifact: RepositoryArtifact): bo
 }
 
 /**
- * Écrit l'unique artefact de l'export sur une branche dédiée, puis ouvre la
- * demande.
+ * Écrit l'artefact de l'export sur une branche dédiée, puis ouvre la demande. Avec des sorties réglées, la même demande dépose
+ * `tokens.json`, les fichiers de sortie nouveaux ou modifiés et le retrait des fichiers que la sortie ne produit plus.
  *
  * Rien n'est écrit avant d'avoir cherché l'artefact aux deux seuls endroits où
  * il peut déjà être : la branche de base, et les demandes d'export encore
  * ouvertes. Une demande vide n'a jamais eu de raison d'exister ; une seconde
- * demande identique non plus.
+ * demande identique non plus : `tokens.json` identique sans fichier de sortie à écrire ni à retirer rend `unchanged`.
+ * Un `tokens.json` identique à une demande ouverte, avec des sorties à écrire, ne s'écrit que si la base en diffère.
+ *
+ * `sortis` : les chemins que la dernière publication du plugin vers ce dépôt a sortis (`EnvoiRange.sortis`), seule marque d'un `.json` retirable.
  */
 export async function publishArtifact(
   forge: Forge,
   artifact: RepositoryArtifact,
   date = new Date(),
   annoncer?: (texte: string) => void,
-  { depot: lu }: { depot?: DepotLu } = {},
+  { depot: lu, sortis }: { depot?: DepotLu; sortis?: readonly string[] } = {},
 ): Promise<PublishResult> {
   const { forge: nomDeForge, limiteDeFichier } = forge.termes;
   if (utf8ByteLength(artifact.content) > limiteDeFichier.octets) {
@@ -832,22 +887,55 @@ export async function publishArtifact(
   // Les tokens passent leur lecture : le sandbox vient de la comparer à celle que le designer voyait.
   const depot = lu ?? await lireLeDepotOuLever(forge, artifact);
   const { layout, path, surLaBase, jumeau, refus } = await lireAvantEcriture(forge, artifact, { depot });
-  if (jumeau) {
-    return { status: 'unchanged', path, source: layout.source, ou: jumeau.ou, pullRequestUrl: jumeau.url, creeeLe: jumeau.creeeLe };
+  const sorties = sortiesAPublier(depot, artifact, limiteDeFichier.octets, nomDeForge, sortis);
+  const modifiees = sorties?.fichiers.filter(({ etat }) => etat !== 'inchange') ?? [];
+  if (jumeau && modifiees.length === 0) {
+    return { status: 'unchanged', path, source: layout.source, ou: jumeau.ou, pullRequestUrl: jumeau.url, creeeLe: jumeau.creeeLe, ...(sorties ? { sortis: sorties.sortis } : {}) };
   }
   if (refus) throw new ErreurDeForge(refus);
 
   const branch = exportBranchName(artifact.kind, date);
   const titre = `UCM Exporter: export ${artifact.filename}`;
   annoncer?.(TEXTES.tokens.ecritureFichier(artifact.filename));
+  const retraits = modifiees.filter(({ etat }) => etat === 'retrait');
+  // Avec des sorties à écrire, un `tokens.json` que la base a déjà ne s'écrit pas : la forge n'a rien à y changer.
+  const ecrireLeFichier = modifiees.length === 0 || !surLaBase || !sameContent(surLaBase.contenu, artifact.content);
   const demande = await forge.publier({
     branche: branch,
     base: forge.baseBranch,
-    fichiers: [{ chemin: path, contenu: artifact.content, version: surLaBase?.version ?? null }],
+    fichiers: [
+      ...(ecrireLeFichier ? [{ chemin: path, contenu: artifact.content, version: surLaBase?.version ?? null }] : []),
+      ...modifiees.filter(({ etat }) => etat === 'nouveau' || etat === 'modifie')
+        .map(({ chemin, contenu, version }) => ({ chemin, contenu: contenu as string, version })),
+    ],
+    ...(retraits.length > 0 ? { suppressions: retraits.map(({ chemin, version }) => ({ chemin, version: version as VersionDeFichier })) } : {}),
     message: titre,
     titre,
-    corps: corpsDeLaDemande(path, artifact, forge, ajouteLesIdentifiants(depot, artifact)),
+    corps: corpsDeLaDemande(path, artifact, forge, ajouteLesIdentifiants(depot, artifact), sorties),
   });
 
-  return { status: 'created', path, branch, pullRequestUrl: demande.url, source: layout.source, creeeLe: demande.creeeLe };
+  return { status: 'created', path, branch, pullRequestUrl: demande.url, source: layout.source, creeeLe: demande.creeeLe, ...(sorties ? { sortis: sorties.sortis } : {}) };
+}
+
+/**
+ * Les fichiers de sortie de la publication d'un `tokens.json`, avec leur état contre la base : `null` sans sortie réglée. Un refus du
+ * kit ou un fichier trop gros lève, car la vérification de l'export les a déjà refusés au pied.
+ */
+function sortiesAPublier(
+  depot: DepotLu,
+  artifact: RepositoryArtifact,
+  limite: number,
+  nomDeForge: string,
+  sortis: readonly string[] | undefined,
+): { provenance: SortiesDuDepot['provenance']; fichiers: FichierDeSortieEtat[]; sortis: string[] } | null {
+  const { sorties } = depot;
+  if (artifact.kind !== 'tokens' || !sorties || sorties.reglages.length === 0) return null;
+  const calcul = calculerLesSorties(artifact.content, sorties, sortis);
+  if ('refus' in calcul) throw new ErreurDeForge(TEXTES.sorties.refus(calcul.refus.length, null) + ` ${calcul.refus[0].detail}`);
+  for (const { chemin, contenu } of calcul.fichiers) {
+    if (contenu !== null && utf8ByteLength(contenu) > limite) {
+      throw new ErreurDeForge(`Le fichier ${chemin} dépasse la limite ${nomDeForge}. Il ne peut pas être publié.`);
+    }
+  }
+  return { provenance: sorties.provenance, fichiers: calcul.fichiers, sortis: cheminsProduits(calcul.fichiers) };
 }

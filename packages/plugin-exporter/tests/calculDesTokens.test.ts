@@ -22,6 +22,8 @@ import type { EnvoiRange } from '../src/tokens/rangement';
 import { changementsDuContenu } from '../src/tokens/baseDesChangements';
 import { vueDuChoix } from '../src/tokens/vueDuChoix';
 import type { DepotLu, EtatDuDepot } from '../src/depot';
+import type { SortiesDuDepot } from '../src/tokens/sorties';
+import { ENTETE_ATTENDUE, lecturePropre } from './aides/sortiesDesTokens';
 import type { RequeteDeTokens, ReponseDeTokens, ReponseDuTravailleurDeTokens } from '../src/messages';
 import { creerAtelierDeTokens } from '../src/ui/calculDesTokensAtelier';
 import { creerCalculateurDeTokens } from '../src/ui/calculDesTokens';
@@ -37,7 +39,7 @@ import { tiree } from './aides/equivalenceDeLExport';
 
 function calculDuSandbox(lecture: LectureDesVariables, choix: EtatDuChoix, depot: EtatDuDepot, envoi: EnvoiRange | null, contrats?: ContratsCitantLesTokens) {
   const vue = vueDuChoix(lecture, choix);
-  const construit = construireLeContenu(lecture, choix, depot);
+  const construit = construireLeContenu(lecture, choix, depot, envoi?.sortis);
   const aplati = construit.contenu === null ? null : aplatirLeContenu(construit.contenu);
   const base = aplati === null ? null : { aplati, jumeau: construit.verdict?.jumeau ?? null };
   const changements = base ? changementsDuContenu(base.aplati, depot, base.jumeau, envoi, contrats) : null;
@@ -115,12 +117,25 @@ const grande = () => {
 const inventee = () => casDeFichier('fichierDeVariables', fichierDeVariables(), {}, 3, 20261213);
 
 /** Un dépôt lu dont le fichier de base porte `contenu` : le contenu identique donne « rien à publier », un autre donne des changements. */
-function depotLu(contenu: string | null): DepotLu {
+function depotLu(contenu: string | null, sorties?: SortiesDuDepot): DepotLu {
   return {
     etat: 'lu', layout: {} as DepotLu['layout'], path: 'tokens.json', ouLaBase: 'branche main',
     surLaBase: contenu === null ? null : { contenu, version: {} as never }, enVol: [], historique: { etat: 'lu', derniereVersion: null },
+    ...(sorties ? { sorties } : {}),
   };
 }
+
+/** Les sorties réglées par le plugin, avec un fichier TypeScript marqué et un JSON que la dernière publication a sorti : deux retraits possibles. */
+const SORTIES: SortiesDuDepot = {
+  provenance: 'plugin',
+  reglagePlugin: { actif: true, format: 'typescript', decoupage: 'type', dossier: 'src/tokens' },
+  reglages: [{ format: 'typescript', decoupage: 'type', resolution: 'valeurs', dossier: 'src/tokens' }],
+  champsInvalides: [],
+  existants: [
+    { chemin: 'src/tokens/ancien.ts', contenu: `${ENTETE_ATTENDUE}\nexport const ancien = {} as const;\n`, version: { sha: 'a' } },
+    { chemin: 'src/tokens/ancien.json', contenu: '{}\n', version: { sha: 'b' } },
+  ],
+};
 
 /** Les dépôts et les derniers envois que chaque cas éprouve, construits d'après le contenu du premier et du dernier choix. */
 function situations(cas: Cas): { nom: string; depot: EtatDuDepot; envoi: EnvoiRange | null }[] {
@@ -135,8 +150,9 @@ function situations(cas: Cas): { nom: string; depot: EtatDuDepot; envoi: EnvoiRa
     { nom: 'dépôt sans fichier', depot: depotLu(null), envoi },
     { nom: 'base identique au premier choix', depot: depotLu(premier), envoi: null },
     { nom: 'base du dernier choix', depot: depotLu(autre), envoi },
+    { nom: 'sorties réglées', depot: depotLu(autre, SORTIES), envoi: { ...envoi, sortis: ['src/tokens/ancien.json'] } },
   ] as { nom: string; depot: EtatDuDepot; envoi: EnvoiRange | null }[];
-  return cas.allegee ? [toutes[0], toutes[4]] : toutes;
+  return cas.allegee ? [toutes[0], toutes[4], toutes[5]] : toutes;
 }
 
 const CONTRATS: ContratsCitantLesTokens = { etat: 'arretee', cause: 'plafond' };
@@ -163,12 +179,39 @@ for (const faire of [petite, inventee, grande]) {
         // Le verdict de Publier : l'empreinte du pied, puis une empreinte périmée, puis aucune.
         for (const empreinte of [attendu.construit.empreinte, 'empreinte-perimee', null]) {
           const verifie = repondre(worker, { type: 'verifier', demande: ++demande, generation, choix, empreinte }, 'verifie');
-          assert.deepEqual(sansHorloge(verifie), { type: 'verifie', verdict: verifierLExport(cas.lecture, choix, empreinte) }, `verdict, ${contexte}, empreinte ${empreinte}`);
+          assert.deepEqual(sansHorloge(verifie), { type: 'verifie', verdict: verifierLExport(cas.lecture, choix, empreinte, undefined, depot.etat === 'lu' ? depot.sorties : undefined) }, `verdict, ${contexte}, empreinte ${empreinte}`);
         }
         comparees += 1;
       }
     }
     assert.equal(comparees, situations(cas).length * cas.choix.length);
+  });
+}
+
+/** Un fichier qui s'écrit, puis le même fichier refusé : le Worker rend ce que le sandbox calcule, sorties et points bloquants compris. */
+for (const [nom, profil] of [['avec des fichiers de sortie', 'SRGB'], ['avec un refus du kit', 'DISPLAY_P3']] as const) {
+  test(`parité : le contenu construit et le verdict du Worker égalent ceux du sandbox ${nom}`, () => {
+    const lecture = lecturePropre(profil);
+    const choix = rapprocherLeChoix(releverLesCollections(lecture), null);
+    const envoi: EnvoiRange = { choix: rangerLeChoix(choix), date: null, aplati: null, tropGrand: false, taille: 0, sortis: ['src/tokens/ancien.json'] };
+    const worker = portee();
+    repondre(worker, { type: 'lecture', demande: 1, generation: 1, instantane: serialiserLInstantane(lecture), depot: depotLu(null, SORTIES), envoi }, 'lue');
+    const attendu = calculDuSandbox(lecture, choix, depotLu(null, SORTIES), envoi);
+    const contenu = repondre(worker, { type: 'contenu', demande: 2, generation: 1, choix }, 'contenu');
+    assert.deepEqual(sansHorloge(contenu), { type: 'contenu', construit: attendu.construit, changements: attendu.changements, annonce: attendu.annonce });
+    const { sorties, bloquants } = attendu.construit;
+    if (profil === 'SRGB') {
+      assert.deepEqual(sorties?.fichiers.map(({ chemin, etat }) => [chemin, etat]), [
+        ['src/tokens/color.ts', 'nouveau'], ['src/tokens/dimension.ts', 'nouveau'], ['src/tokens/ancien.json', 'retrait'], ['src/tokens/ancien.ts', 'retrait'],
+      ]);
+      assert.deepEqual(bloquants, []);
+    } else {
+      assert.deepEqual(sorties?.fichiers, []);
+      assert.equal(bloquants.length, 2);
+    }
+    const verifie = repondre(worker, { type: 'verifier', demande: 3, generation: 1, choix, empreinte: attendu.construit.empreinte }, 'verifie');
+    assert.deepEqual(sansHorloge(verifie), { type: 'verifie', verdict: verifierLExport(lecture, choix, attendu.construit.empreinte, undefined, SORTIES) });
+    assert.equal((verifie as { verdict: { ok: boolean } }).verdict.ok, profil === 'SRGB');
   });
 }
 

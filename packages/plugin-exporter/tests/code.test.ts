@@ -45,6 +45,7 @@ import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
 import { cocherUneCollection, rangerLeChoix, rapprocherLeChoix } from '../src/tokens/choix';
 import { releverLesCollections } from '../src/tokens/collections';
 import { forgeEnMemoire } from './aides/forgeEnMemoire';
+import { ENTETE_ATTENDUE, fichierPropre } from './aides/sortiesDesTokens';
 import { alias, fichierDeVariables, variable as variableDeTest } from './fichierDeVariables';
 
 /** Les variables de `fichierDeVariables()` dont un mode n'a pas de valeur, que le banc de publication retire. */
@@ -266,9 +267,9 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
     './tokens/contenuConstruit': {
       ...contenuConstruit,
       construireLeContenu: (...entree: Parameters<typeof contenuConstruit.construireLeContenu>) => { calculsSandbox.contenus += 1; appels.constructions.push(entree[1]); return contenuConstruit.construireLeContenu(...entree); },
-      verifierLExport: (lecture: Parameters<typeof contenuConstruit.verifierLExport>[0], etat: Parameters<typeof contenuConstruit.verifierLExport>[1], empreinte: string | null) => {
+      verifierLExport: (lecture: Parameters<typeof contenuConstruit.verifierLExport>[0], etat: Parameters<typeof contenuConstruit.verifierLExport>[1], empreinte: string | null, _construire?: unknown, sorties?: Parameters<typeof contenuConstruit.verifierLExport>[4]) => {
         verificationsSandbox.verdicts += 1;
-        return contenuConstruit.verifierLExport(lecture, etat, empreinte, construireAltere);
+        return contenuConstruit.verifierLExport(lecture, etat, empreinte, construireAltere, sorties);
       },
     },
     './tokens/collections': { ...collections, releverLesCollections: (...entree: Parameters<typeof collections.releverLesCollections>) => { calculsSandbox.releves += 1; return collections.releverLesCollections(...entree); } },
@@ -277,6 +278,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
     './tokens/choix': { ...choix, rapprocherLeChoix: (...entree: Parameters<typeof choix.rapprocherLeChoix>) => { verificationsSandbox.choix += 1; return choix.rapprocherLeChoix(...entree); } },
     './tokens/vueDuChoix': { ...vueDuChoix, vueDuChoix: (...entree: Parameters<typeof vueDuChoix.vueDuChoix>) => { calculsSandbox.vues += 1; return vueDuChoix.vueDuChoix(...entree); } },
     './tokens/rangement': rangement,
+    './tokens/sorties': require('../src/tokens/sorties'),
     './tokens/baseDesChangements': { ...baseDesChangements, changementsDuContenu: (...entree: Parameters<typeof baseDesChangements.changementsDuContenu>) => { calculsSandbox.changements += 1; return baseDesChangements.changementsDuContenu(...entree); } },
     './tokens/contratsCitantLesTokens': contratsCitantLesTokens,
     './forges/forge': { ErreurDeForge: Error, ErreurDeDescription },
@@ -4122,4 +4124,152 @@ test('une lecture des variables que Figma refuse poste l’échec, sans lecture 
   await tourner();
   assert.equal(echecGenerique(h).length, 1);
   assert.equal(h.messages.some((m) => m.type === 'lecture-tokens'), false);
+});
+
+/* ---------- P52, 4.2 : les fichiers pour le code, du réglage du plugin à la demande de fusion ---------- */
+
+const REGLAGE_DES_SORTIES = { actif: true, format: 'typescript', decoupage: 'type', dossier: 'src/tokens' } as const;
+const sortiesDuPlugin = (h: ReturnType<typeof ouvrir>) => h.messages.filter((message) => message.type === 'sorties-du-plugin');
+const sortiesAffichees = (h: ReturnType<typeof ouvrir>) => {
+  const message = contenusConstruits(h).at(-1);
+  assert.ok(message?.type === 'contenu-construit');
+  return message;
+};
+
+/** Le banc de publication sur un petit fichier sans défaut : le kit écrit ses fichiers. */
+function ouvrirPourPublierDesSorties(propre = true) {
+  const banc = ouvrirPourPublier();
+  if (propre) {
+    const fichier = fichierPropre();
+    banc.h.runtime.getLocalTextStylesAsync = async () => [];
+    banc.h.runtime.variables.getLocalVariableCollectionsAsync = async () => fichier.collections;
+    banc.h.runtime.variables.getLocalVariablesAsync = async () => fichier.variables;
+  }
+  return banc;
+}
+
+test('P52 4.2 le réglage des sorties s’écrit par un message, revient à l’écran et fait relire le dépôt', async () => {
+  const { h } = ouvrirPourPublierDesSorties();
+  await h.envoyer({ type: 'ui-ready' });
+  assert.deepEqual(sortiesDuPlugin(h).map((message) => message.reglage.actif), [false], 'éteint à la première lecture');
+  assert.equal(sortiesAffichees(h).sorties?.provenance, 'plugin');
+  assert.deepEqual(sortiesAffichees(h).sorties?.fichiers, []);
+  const lectures = h.lecturesDuMode.demandes;
+
+  await h.envoyer({ type: 'regler-sorties', reglage: REGLAGE_DES_SORTIES });
+  await laisserConstruire(h);
+  const rendu = sortiesDuPlugin(h).at(-1)!;
+  assert.deepEqual(JSON.parse(JSON.stringify([rendu.depot, rendu.reglage, rendu.champsInvalides])), ['github:o/r', REGLAGE_DES_SORTIES, []]);
+  assert.equal(h.lecturesDuMode.demandes, lectures + 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(sortiesAffichees(h).sorties?.fichiers.map(({ chemin, etat }) => [chemin, etat]))), [['src/tokens/color.ts', 'nouveau'], ['src/tokens/dimension.ts', 'nouveau']]);
+  assert.deepEqual(rangee(h, 'sortiesDesTokens', 'github:o/r')?.reglage, REGLAGE_DES_SORTIES);
+  assert.equal(h.stockage.has('sortiesDesTokens') && rangee(h, 'sortiesDesTokens', 'gitlab:g/p'), undefined);
+});
+
+test('P52 4.2 un réglage refusé ne s’écrit pas, et sans dépôt actif rien ne s’écrit', async () => {
+  const { h } = ouvrirPourPublierDesSorties();
+  await h.envoyer({ type: 'ui-ready' });
+  const lectures = h.lecturesDuMode.demandes;
+  await h.envoyer({ type: 'regler-sorties', reglage: { ...REGLAGE_DES_SORTIES, dossier: '../dehors' } });
+  const refus = sortiesDuPlugin(h).at(-1)!;
+  assert.deepEqual([refus.champsInvalides, refus.reglage.actif], [['dossier'], false], 'le réglage resté rangé revient avec les champs refusés');
+  assert.equal(h.stockage.has('sortiesDesTokens'), false);
+  assert.equal(h.lecturesDuMode.demandes, lectures, 'aucune relecture');
+
+  const local = ouvrirPourPublierDesSorties();
+  local.h.stockage.delete('depotActif');
+  await local.h.envoyer({ type: 'ui-ready' });
+  await local.h.envoyer({ type: 'regler-sorties', reglage: REGLAGE_DES_SORTIES });
+  assert.equal(local.h.stockage.has('sortiesDesTokens'), false);
+  assert.deepEqual(sortiesDuPlugin(local.h), []);
+});
+
+test('P52 4.2 Publier dépose tokens.json et les fichiers de sortie dans une seule demande, et range les fichiers sortis', async () => {
+  const { h, publications } = ouvrirPourPublierDesSorties();
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'regler-sorties', reglage: REGLAGE_DES_SORTIES });
+  await laisserConstruire(h);
+  await publierLesTokens(h, 3);
+  assert.ok(dernierStatut(h)?.startsWith('Tokens exportés'));
+  assert.equal(publications.length, 1);
+  assert.deepEqual(publications[0].fichiers.map(({ chemin }) => chemin), ['tokens.json', 'src/tokens/color.ts', 'src/tokens/dimension.ts']);
+  assert.equal(publications[0].fichiers[0].contenu, contenuAffiche(h));
+  assert.ok(publications[0].fichiers[1].contenu.startsWith(ENTETE_ATTENDUE));
+  assert.ok(publications[0].corps.includes('réglage du plugin'));
+  assert.equal(publications[0].suppressions, undefined);
+  assert.deepEqual(rangee(h, 'derniersEnvoisDesTokens', 'github:o/r')?.sortis, ['src/tokens/color.ts', 'src/tokens/dimension.ts']);
+});
+
+test('P52 4.2 la publication suivante retire un .json sorti, un .ts marqué, et rien d’autre', async () => {
+  const { h, publications } = ouvrirPourPublierDesSorties();
+  const dossier: Record<string, string> = {
+    'src/tokens/shadow.json': '{}\n',
+    'src/tokens/dimension.json': '{}\n',
+    'src/tokens/gradient.ts': `${ENTETE_ATTENDUE}\nexport const gradient = {} as const;\n`,
+    'src/tokens/duration.ts': 'écrit à la main\n',
+    'src/tokens/index.ts': 'export {};\n',
+  };
+  h.forge.listerLeDossier = async (chemin) => (chemin === 'src/tokens' ? Object.keys(dossier).map((cle) => ({ chemin: cle, empreinte: cle })) : []);
+  const lire = h.forge.lireFichier;
+  h.forge.lireFichier = async (chemin, ref) => (chemin in dossier ? { contenu: dossier[chemin], version: { commitId: 'c', lastCommitId: `l-${chemin}` } } : lire(chemin, ref));
+  h.stockage.set('derniersEnvoisDesTokens', { 'github:o/r': [{
+    choix: { collections: [], libraries: [] }, date: null, aplati: null, tropGrand: false, taille: 0, sortis: ['src/tokens/shadow.json'], collections: null, ecritLe: 1,
+  }] });
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'regler-sorties', reglage: REGLAGE_DES_SORTIES });
+  await laisserConstruire(h);
+  assert.deepEqual(sortiesAffichees(h).sorties?.fichiers.filter(({ etat }) => etat === 'retrait').map(({ chemin }) => chemin), ['src/tokens/gradient.ts', 'src/tokens/shadow.json']);
+  await publierLesTokens(h, 3);
+  assert.deepEqual(publications[0].suppressions?.map(({ chemin, version }) => [chemin, version.lastCommitId]), [
+    ['src/tokens/gradient.ts', 'l-src/tokens/gradient.ts'], ['src/tokens/shadow.json', 'l-src/tokens/shadow.json'],
+  ]);
+  assert.deepEqual(rangee(h, 'derniersEnvoisDesTokens', 'github:o/r')?.sortis, ['src/tokens/color.ts', 'src/tokens/dimension.ts']);
+});
+
+test('P52 4.2 un refus du kit bloque Publier comme un point bloquant et rien ne part', async () => {
+  const { h, publications } = ouvrirPourPublierDesSorties(false);
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'regler-sorties', reglage: REGLAGE_DES_SORTIES });
+  await laisserConstruire(h);
+  const construit = sortiesAffichees(h);
+  assert.equal(construit.bloquants.length, 1);
+  assert.ok(construit.bloquants[0].titre.includes('collection « Semantic »'));
+  assert.ok(construit.bloquants[0].elements?.every((phrase) => phrase.includes('cycle d\'alias')));
+  assert.deepEqual(construit.sorties?.fichiers, []);
+  await publierLesTokens(h, 3);
+  assert.deepEqual(publications, []);
+  assert.match(dernierStatut(h) ?? '', /La publication du fichier de tokens est bloquée\./);
+  assert.equal(h.stockage.has('derniersEnvoisDesTokens'), false);
+});
+
+test('P52 4.2 le réglage de ucm.config.json l’emporte sur celui du plugin et son provenance arrive à l’écran', async () => {
+  const { h, publications } = ouvrirPourPublierDesSorties();
+  const lire = h.forge.lireFichier;
+  const config = JSON.stringify({ sorties: [{ format: 'json', decoupage: 'fichier-unique', resolution: 'valeurs', dossier: 'valeurs' }] });
+  h.forge.lireFichier = async (chemin, ref) => (chemin === 'ucm.config.json' ? { contenu: config, version: {} } : lire(chemin, ref));
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'regler-sorties', reglage: REGLAGE_DES_SORTIES });
+  await laisserConstruire(h);
+  const { sorties } = sortiesAffichees(h);
+  assert.equal(sorties?.provenance, 'depot');
+  assert.deepEqual(sorties?.reglagePlugin, REGLAGE_DES_SORTIES, 'le réglage du plugin reste visible, grisé par l’écran');
+  assert.deepEqual(sorties?.fichiers.map(({ chemin }) => chemin), ['valeurs/tokens.json']);
+  await publierLesTokens(h, 3);
+  assert.deepEqual(publications[0].fichiers.map(({ chemin }) => chemin), ['tokens.json', 'valeurs/tokens.json']);
+  assert.ok(publications[0].corps.includes('réglage de `ucm.config.json`'));
+});
+
+test('P52 4.2 le repli du sandbox calcule les mêmes sorties que le Worker', async () => {
+  const { h } = ouvrirPourPublierDesSorties();
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'regler-sorties', reglage: REGLAGE_DES_SORTIES });
+  await laisserConstruire(h);
+  const duWorker = sortiesAffichees(h);
+  const lu = h.lireModeTokens() as { generation: number; choix: { etat: Parameters<typeof cocherUneCollection>[0] } };
+  await h.runtime.ui.onmessage({ type: 'calcul-tokens-repli', requete: { type: 'lecture', demande: 900, generation: lu.generation } });
+  await h.runtime.ui.onmessage({ type: 'calcul-tokens-repli', requete: { type: 'contenu', demande: 901, generation: lu.generation, choix: lu.choix.etat } });
+  const reponse = h.messages.filter((message) => message.type === 'reponse-tokens-repli').at(-1);
+  assert.ok(reponse?.type === 'reponse-tokens-repli' && reponse.reponse.type === 'contenu');
+  assert.deepEqual(reponse.reponse.construit.sorties, duWorker.sorties);
+  assert.deepEqual(reponse.reponse.construit.bloquants, duWorker.bloquants);
 });
