@@ -80,6 +80,21 @@ test('4.6 publication réussie dans le corps', () => {
   vue(t).querySelectorAll('button').find((b) => b.textContent === 'Ouvrir la merge request')!.clic();
   assert.deepEqual(t.envois.at(-1), { type: 'open-external', url: 'https://gitlab.com/o/r/-/merge_requests/1' });
 });
+// Régression : le sandbox annonce la publication par un `status loading`, dont la jauge restait après le succès.
+test('4.6 la jauge de la publication disparaît au succès et quand le contrat est identique', () => {
+  for (const fin of [
+    [{ type: 'demande', url: 'https://github.com/o/r/pull/9', libelle: 'Ouvrir la pull request', operation: 2 }, { type: 'status', state: 'success', text: 'Pull request créée.', operation: 2 }],
+    [{ type: 'verdict', code: 'identique', etat: '', texte: 'Déjà publié sur main.', action: null, operation: 2 }, { type: 'status', state: 'success', text: 'Aucun changement.', operation: 2 }],
+  ]) {
+    const t = ouvrir(); publier(t).clic();
+    t.recevoir({ type: 'status', state: 'loading', text: 'Publication sur GitHub…', operation: 2 });
+    t.recevoir({ type: 'phase', texte: 'Lecture du dépôt', operation: 2 });
+    for (const message of fin) t.recevoir(message);
+    const carte = comme(vue(t).querySelector('.resultat-composant'));
+    assert.equal(carte.querySelector('.jauge'), null);
+    assert.ok(!carte.textContent.includes('Publication sur GitHub…'));
+  }
+});
 test('4.6 échec, cause et geste, réponse repliée et secours', () => {
   const t = ouvrir(); publier(t).clic();
   t.recevoir({ type: 'echec-publication', cause: 'Le jeton est refusé.', geste: 'Corrigez ses droits dans GitHub.', reponse: '403 : accès refusé', forge: 'GitHub', operation: 2 });
