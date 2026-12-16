@@ -34,6 +34,7 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Architect en structure libre][architect-en-structure-libre] | Ouvrir l'analyse des composants d'UCM Architect aux fichiers en structure libre, avec les constats qui valent hors UCM | Recherche en cours. |
 | [Refonte de l'Exporter][refonte-de-l'exporter] | Pistes de refonte de l'interface d'UCM Exporter, justifiées, faites des seuls éléments du kit. | Implémenté ; reste la recette dans Figma (case 4.16). |
 | [Sorties de l'Exporter][sorties-de-l'exporter] | Fichiers prêts à l'emploi tirés de tokens.json : valeurs finales, un fichier par type, format TypeScript, CSS ou Style Dictionary (P52). | Recherche en cours. |
+| [Styles liés à des variables périmées][styles-lies-a-des-variables-perimees] | Relier les styles locaux aux variables du fichier quand ils citent une variable renommée ou d'une ancienne library. | Recherche en cours. |
 
 La [spécification de Palettes][spec-palettes] demeure la référence de son
 comportement, même si elle est encore rangée dans le dossier de recherche.
@@ -178,6 +179,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [vitesse-de-l'exporter]: https://github.com/Vassili-g/UCM-Toolkit/blob/01d61103/docs/notes/Recherches/Vitesse%20de%20l'Exporter/RECHERCHE-VITESSE-DE-L'EXPORTER.md
 [refonte-de-l'exporter]: ./Refonte%20de%20l'Exporter/RECHERCHE-REFONTE-DE-L'EXPORTER.md
 [sorties-de-l'exporter]: ./Sorties%20de%20l'Exporter/RECHERCHE-SORTIES-DE-L'EXPORTER.md
+[styles-lies-a-des-variables-perimees]: ./Styles%20li%C3%A9s%20%C3%A0%20des%20variables%20p%C3%A9rim%C3%A9es/RECHERCHE-STYLES-LIES-A-DES-VARIABLES-PERIMEES.md
 [debug-&-handoff-exporter]: https://github.com/Vassili-g/UCM-Toolkit/blob/389b2592/docs/notes/Recherches/Debug%20%26%20Handoff%20Exporter/RECHERCHE-DEBUG-%26-HANDOFF-EXPORTER.md
 [fiabilisation-d'architect]: https://github.com/Vassili-g/UCM-Toolkit/blob/797cfd49/docs/notes/Recherches/Fiabilisation%20d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md
 [recette-qualite-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20CRITIQUE%20de%20qualit%C3%A9/PLAN-IMPLEMENTATION.md
