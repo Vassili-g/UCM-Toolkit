@@ -105,7 +105,7 @@ pre code { padding: 0; background: none; font: inherit; }
 <p>Une collection Figma à plusieurs modes devient un axe : des marques, des thèmes ou des tailles d’écran, selon le fichier. <code>$value</code> porte la valeur du mode par défaut de l’axe.</p>
 <p>Chaque mode se lit dans <code>com.ucm.modes</code>, sous son nom normalisé, dans la forme de <code>$value</code> définie par le <code>$type</code> de la feuille. Une collection à un seul mode ne publie que <code>$value</code>, sauf quand elle est un axe.</p>
 <p>La racine déclare les axes dans <code>com.ucm.axes</code> : pour chaque axe, sa liste ordonnée de <code>modes</code> et son mode par défaut dans <code>default</code>. Lisez <code>default</code> sans déduire le mode par défaut de l’ordre. Chaque feuille d’un axe le nomme dans <code>com.ucm.axis</code>.</p>
-<p>Dans le fichier de démonstration, l’axe <code>theme</code> a deux modes, <code>light</code> et <code>dark</code>, et <code>$value</code> porte le mode <code>light</code>.</p>
+<p>Dans l’exemple ci-dessous, l’axe <code>theme</code> a deux modes, <code>light</code> et <code>dark</code>, et <code>$value</code> porte le mode <code>light</code>.</p>
 <pre><code>{
   "$extensions": { "com.ucm.axes": { "theme": { "modes": ["light", "dark"], "default": "light" } } }
 }</code></pre>
@@ -139,6 +139,31 @@ pre code { padding: 0; background: none; font: inherit; }
 <li>L’interligne en pourcentage est divisé par 100 : 125 % donnent <code>1.25</code>.</li>
 <li>L’espacement des lettres en pourcentage devient la taille multipliée par ce pourcentage, divisé par 100 : 2 % de 16 px donnent <code>0.32 px</code>.</li>
 </ul>
+<pre><code>{
+  "styles": {
+    "typography": {
+      "corps": {
+        "texte": {
+          "$type": "typography",
+          "$value": {
+            "fontFamily": "{typography.font.family.body}",
+            "fontSize": "{typography.font.size.body}",
+            "fontWeight": 400,
+            "lineHeight": 1.5,
+            "letterSpacing": { "value": 0.32, "unit": "px" }
+          },
+          "$description": "Texte courant",
+          "$extensions": {
+            "com.ucm.figmaStyle": {
+              "lineHeight": { "unit": "PIXELS", "value": 24 },
+              "letterSpacing": { "unit": "PERCENT", "value": 2 }
+            }
+          }
+        }
+      }
+    }
+  }
+}</code></pre>
 <table>
 <tr><th>Propriété Figma</th><th>Champ publié</th><th>Type DTCG</th><th>Unité</th><th>Exemple</th><th>Absence</th></tr>
 <tr id="texte-fontFamily"><td><code>fontName.family</code> (« famille de police »)</td><td><code>$value.fontFamily</code></td><td><code class="type">fontFamily</code></td><td>aucune</td><td><span class="exemple"><code>"Inter"</code><span class="chemin">styles.typography.titre.section : $value.fontFamily</span></span></td><td>Toujours écrit. Le nom de la famille seul, sans police de secours.</td></tr>
@@ -155,6 +180,36 @@ pre code { padding: 0; background: none; font: inherit; }
 </table>
 <h3>Les ombres</h3>
 <p>Le <code>$value</code> d’une ombre est un tableau qui suit l’ordre des effets de Figma. Chaque élément porte <code>color</code>, <code>offsetX</code>, <code>offsetY</code>, <code>blur</code>, <code>spread</code> et <code>inset</code>. <code>inset</code> vaut <code>true</code> pour une ombre interne et <code>false</code> pour une ombre portée. Le rayon de Figma devient <code>blur</code>.</p>
+<pre><code>{
+  "styles": {
+    "shadow": {
+      "elevation": {
+        "carte": {
+          "$type": "shadow",
+          "$value": [
+            {
+              "color": "{brand.color.gray-900}",
+              "offsetX": { "value": 0, "unit": "px" },
+              "offsetY": { "value": 4, "unit": "px" },
+              "blur": "{spacing.space.4}",
+              "spread": { "value": 0, "unit": "px" },
+              "inset": false
+            },
+            {
+              "color": { "colorSpace": "srgb", "components": [1, 1, 1], "alpha": 0.5 },
+              "offsetX": { "value": 0, "unit": "px" },
+              "offsetY": { "value": 1, "unit": "px" },
+              "blur": { "value": 2, "unit": "px" },
+              "spread": { "value": 1, "unit": "px" },
+              "inset": true
+            }
+          ],
+          "$description": "Ombre d’une carte"
+        }
+      }
+    }
+  }
+}</code></pre>
 <table>
 <tr><th>Propriété Figma</th><th>Champ publié</th><th>Type DTCG</th><th>Unité</th><th>Exemple</th><th>Absence</th></tr>
 <tr id="ombre-color"><td><code>color</code> (« couleur »)</td><td><code>$value[i].color</code></td><td><code class="type">color</code></td><td>aucune</td><td><span class="exemple"><code>{ "colorSpace": "srgb", "components": [1, 1, 1], "alpha": 0.5 }</code><span class="chemin">styles.shadow.elevation.carte : $value[1].color</span></span></td><td>Toujours écrit.</td></tr>
@@ -166,6 +221,27 @@ pre code { padding: 0; background: none; font: inherit; }
 </table>
 <h3>Les dégradés</h3>
 <p>Le <code>$value</code> d’un dégradé est un tableau ordonné d’arrêts. Chaque arrêt porte une <code>color</code> et une <code>position</code> entre 0 et 1.</p>
+<pre><code>{
+  "styles": {
+    "gradient": {
+      "fond": {
+        "degrade": {
+          "$type": "gradient",
+          "$value": [
+            { "color": "{brand.color.blue-600}", "position": 0 },
+            {
+              "color": { "colorSpace": "srgb", "components": [1, 1, 1], "alpha": 1 },
+              "position": 1
+            }
+          ],
+          "$extensions": {
+            "com.ucm.figmaStyle": { "gradientType": "GRADIENT_LINEAR", "gradientTransform": [[1, 0, 0], [0, 1, 0]] }
+          }
+        }
+      }
+    }
+  }
+}</code></pre>
 <table>
 <tr><th>Propriété Figma</th><th>Champ publié</th><th>Type DTCG</th><th>Unité</th><th>Exemple</th><th>Absence</th></tr>
 <tr><td><code>gradientStops[i].color</code></td><td><code>$value[i].color</code></td><td><code class="type">color</code></td><td>aucune</td><td><span class="exemple"><code>{ "colorSpace": "srgb", "components": [1, 1, 1], "alpha": 1 }</code><span class="chemin">styles.gradient.fond.degrade : $value[1].color</span></span></td><td>Toujours écrit.</td></tr>
