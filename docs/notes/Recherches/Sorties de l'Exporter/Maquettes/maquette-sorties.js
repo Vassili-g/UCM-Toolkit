@@ -176,7 +176,8 @@ function choixSegmente(doc, libelle, choix, actif) {
 
 function ecranReglages(id) {
   const doc = lire('configuration-onglet-general');
-  const actif = id === 'reglages';
+  const actif = id !== 'sans-sorties';
+  const parDepot = id === 'par-depot';
   const premier = doc.querySelector('.reglages .reglage');
   const bloc = clone(premier);
   const interrupteur = bloc.querySelector('.interrupteur');
@@ -192,13 +193,14 @@ function ecranReglages(id) {
   aide.textContent = actif
     ? 'En plus de tokens.json, la publication dépose dans design-system-v3 des fichiers que le code emploie tels quels.'
     : 'La publication dépose seulement tokens.json dans design-system-v3.';
+  if (parDepot) interrupteur.disabled = true;
   if (actif) {
     const reglages = doc.createElement('div');
     reglages.className = 'reglage-sous';
     reglages.append(
-      choixSegmente(doc, 'Format', ['TypeScript', 'CSS', 'JSON'], 'TypeScript'),
+      // Premier livrable : TypeScript et JSON, un fichier par type ou un seul. Valeurs reste masqué tant qu'il n'a qu'une valeur.
+      choixSegmente(doc, 'Format', ['TypeScript', 'JSON'], 'TypeScript'),
       choixSegmente(doc, 'Fichiers', ['Un par type', 'Un seul'], 'Un par type'),
-      choixSegmente(doc, 'Valeurs', ['Finales', 'Avec alias'], 'Finales'),
     );
     const champ = clone(lire('depots-actif-deplie').querySelectorAll('.carte-depot-corps label.field')[1]);
     texte(champ, '.field-label', 'Dossier');
@@ -208,7 +210,15 @@ function ecranReglages(id) {
     saisie.name = 'dossier';
     const note = doc.createElement('p');
     note.className = 'field-help';
-    note.textContent = 'Ce choix part dans ucm.config.json du dépôt, avec la prochaine publication.';
+    note.textContent = parDepot
+      ? 'Le dépôt design-system-v3 impose ces réglages. Pour les changer, demandez à un développeur de modifier ucm.config.json.'
+      : 'Ce choix vaut pour le dépôt design-system-v3, sauf si le dépôt impose ses propres réglages.';
+    if (parDepot) {
+      reglages.querySelectorAll('.bascule-choix').forEach((b) => { b.disabled = true; });
+      saisie.setAttribute('readonly', '');
+      reglages.classList.add('reglage-impose');
+      reperer(note, 2);
+    }
     reglages.append(champ, note);
     bloc.append(reglages);
   }
@@ -231,6 +241,7 @@ const ECRANS = {
   changements: () => ecranTokens('changements'),
   refus: () => ecranTokens('refus'),
   reglages: () => ecranReglages('reglages'),
+  'par-depot': () => ecranReglages('par-depot'),
   'sans-sorties': () => ecranReglages('sans-sorties'),
   'barre-avant': () => ecranBarre('barre-avant'),
   'barre-apres': () => ecranBarre('barre-apres'),

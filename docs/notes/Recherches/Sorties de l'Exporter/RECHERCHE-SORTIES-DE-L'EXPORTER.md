@@ -89,7 +89,7 @@ Cette section fixe la forme des fichiers avant tout code (case 1.1 du plan). Les
 
 ### 6.1 Le réglage
 
-La clé `sorties` de `ucm.config.json` liste les sorties du repository. Sans cette clé, l'Exporter et la CLI ne produisent que `tokens.json`, comme aujourd'hui.
+Le designer règle les sorties dans les réglages de l'Exporter, pour chaque dépôt. La clé `sorties` de `ucm.config.json` les impose quand le dépôt la déclare : le plugin montre alors ce réglage, grisé, et la CLI le lit. Sans réglage ni clé, l'Exporter et la CLI ne produisent que `tokens.json`, comme aujourd'hui. La CLI ne lit que `ucm.config.json` : un réglage fait dans le plugin seul ne lui parvient pas.
 
 ```json
 {
@@ -102,16 +102,16 @@ La clé `sorties` de `ucm.config.json` liste les sorties du repository. Sans cet
 
 | Champ | Valeurs admises au premier livrable | Plus tard |
 |---|---|---|
-| `format` | `typescript` | `json`, `css` |
-| `decoupage` | `type` | `collection`, `fichier-unique` |
+| `format` | `typescript`, `json` | `css` |
+| `decoupage` | `type`, `fichier-unique` | `collection` |
 | `resolution` | `valeurs` | `references` |
 | `dossier` | chemin relatif du repository, qui n'en sort pas | aucun |
 
-Une valeur hors de la colonne du premier livrable est refusée par `champsInvalidesDeLaConfiguration`, avec le champ nommé. Le chemin de `tokens.json` reste réglé par la clé `tokens` existante : Q4 ne demande aucun code.
+Une valeur hors de la colonne du premier livrable est refusée par `champsInvalidesDeLaConfiguration`, avec le champ nommé. Le plugin ne montre que ces valeurs, et masque le choix de `resolution` tant qu'il n'en a qu'une. Le chemin de `tokens.json` reste réglé par la clé `tokens` existante : Q4 ne demande aucun code.
 
 ### 6.2 Les fichiers
 
-Un fichier par `$type` présent dans l'export, nommé d'après lui : `color.ts`, `dimension.ts`, `number.ts`, `fontFamily.ts`, `string.ts`, `boolean.ts`, `duration.ts`, `cubicBezier.ts`, `typography.ts`, `shadow.ts`, `gradient.ts`. Un type sans token ne produit pas de fichier. Un fichier de sortie d'un type disparu se supprime dans la même demande de fusion.
+Avec `decoupage: "type"`, un fichier par `$type` présent dans l'export, nommé d'après lui : `color.ts`, `dimension.ts`, `number.ts`, `fontFamily.ts`, `string.ts`, `boolean.ts`, `duration.ts`, `cubicBezier.ts`, `typography.ts`, `shadow.ts`, `gradient.ts`. Un type sans token ne produit pas de fichier. Un fichier de sortie d'un type disparu se supprime dans la même demande de fusion.
 
 Chaque fichier contient un seul export nommé, du nom du type :
 
@@ -134,6 +134,10 @@ export const color = {
 - Clés. L'arbre suit les chemins de `tokens.json`, segments inchangés, groupe compris : `styles.typography.<dossier>.<nom>` reste sous `styles.typography` dans `typography.ts`. Une clé qui n'est pas un identifiant TypeScript s'écrit entre guillemets (`"50"`, `"xs-s"`).
 - Modes. Un token porte un objet avec une clé par mode de son axe, dans l'ordre de `com.ucm.axes` (`theme.texte.clair`). L'axe d'un token est celui de sa feuille, sinon l'axe unique que sa chaîne d'alias atteint. Un token sans axe porte sa valeur seule.
 - Écriture. Indentation de deux espaces, guillemets doubles, virgule finale, fin de ligne LF, une ligne vide à la fin. L'ordre des clés est celui de `tokens.json`. Deux exécutions sur la même entrée rendent les mêmes octets. L'en-tête ne porte ni date ni version, pour qu'un diff ne montre que les valeurs.
+
+Avec `decoupage: "fichier-unique"`, un seul fichier, `tokens.ts` ou `tokens.json`, porte tous les types. En TypeScript, il contient un export nommé par type, dans l'ordre de première apparition, chacun de la forme ci-dessus. Un chemin de sortie égal au chemin de `tokens.json` (clé `tokens`) est refusé par la configuration.
+
+Avec `format: "json"`, chaque fichier porte le même arbre, sans en-tête : `color.json` contient l'objet de `export const color`, et `tokens.json` de sortie un objet dont chaque clé est un type. L'écriture suit JSON : clés entre guillemets, sans virgule finale, deux espaces, LF, une ligne vide à la fin.
 
 ### 6.3 Les valeurs
 
@@ -221,6 +225,6 @@ Cinq constats en sortent :
 | Q2. Comment ranger les modes ? | Répondue : un fichier par type, et dans chaque token une clé par mode de sa seule collection ; un token sans mode porte sa valeur seule. La sortie de Supernova répète tous les modes de toutes les collections sur chaque token, avec une clé `base` en plus. Elle perd les combinaisons de deux axes et duplique les valeurs constantes |
 | Q3. Quelle forme TypeScript ? | Répondue : la forme la plus standard d’abord, un `export const` nommé par fichier, `as const`, clés reprenant les chemins de `tokens.json` ; un réglage plus tard si un consommateur le demande |
 | Q4. `tokens.json` reste-t-il dans la demande de fusion ? | Répondue provisoirement : `tokens.json` se pousse dans un dossier à part (`.ucm/`), chemin réglable, à confirmer avec le consommateur à la fin du plan. Le plugin y relit la dernière publication pour ses changements, le choix publié et le refus d’une publication concurrente (SPEC.md de l’Exporter) ; les contrats le citent et `ucm check` le lit |
-| Q5. Les sorties se règlent-elles dans le plugin ou dans `ucm.config.json` ? | Répondue : dans `ucm.config.json` du repository, pour que le plugin et la CLI produisent les mêmes fichiers |
+| Q5. Les sorties se règlent-elles dans le plugin ou dans `ucm.config.json` ? | Répondue : dans les deux. Le plugin garde un réglage par dépôt ; la clé `sorties` de `ucm.config.json` l'emporte quand le dépôt la déclare, et le plugin grise alors ses choix. La CLI ne lit que `ucm.config.json` |
 | Q6. Écriture d’une couleur | Répondue : `#rrggbb` quand la couleur est opaque, `#rrggbbaa` sinon, en minuscules comme les fichiers actuels du consommateur. CSS lit les deux formes et ignore la casse |
 | Q7. Unités et styles composés | Répondue : la forme de `tokens.json` est gardée pour l’instant |

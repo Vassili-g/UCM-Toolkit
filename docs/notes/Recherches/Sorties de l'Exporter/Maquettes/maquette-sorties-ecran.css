@@ -15,6 +15,9 @@
 .reglage-sous { display: grid; gap: var(--espace-bloc); margin-top: var(--espace-bloc); padding-left: var(--espace-bloc); border-left: 1px solid var(--bordure); }
 .reglage-choix { display: grid; gap: var(--espace-serre); justify-items: start; }
 .reglage-sous .field { margin: 0; }
+/* Un réglage imposé par ucm.config.json du dépôt reste lisible, en retrait, et ne se change pas. */
+.reglage-impose .bascule, .reglage-impose .input { opacity: .55; }
+.reglage-impose .bascule-choix { cursor: default; }
 
 /* Un repère : bordure pointillée de 1 px et pastille numérotée, rappelée par la légende sous l'écran. */
 .repere { position: relative; outline: 1px dashed #f472b6; outline-offset: 2px; }
