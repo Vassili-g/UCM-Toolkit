@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Structure libre sans token du composant</title>
+  <link rel="stylesheet" href="maquette-sans-token.css">
+  <script src="galerie/p46-architect.js" defer></script>
+  <script src="maquette-sans-token.js" defer></script>
+</head>
+<body>
+  <h1>Structure libre sans token du composant</h1>
+  <p>Aujourd’hui, quand Architect ne trouve aucun token du composant, la ligne « Aucun token de Carte trouvé » remplace tous les constats. Après, la ligne reste, et le panneau montre aussi les constats que le fichier prouve seul (vague V1). L’écran vient de la galerie sombre d’Architect, à la largeur du panneau étroit. Les cartes sont celles que rend CONSTATS-UCM.html, avec les données de test du kit : leurs noms de calques et de tokens ne sont pas ceux de Carte.</p>
+  <main>
+    <div class="paire">
+      <figure><figcaption>Avant (<code>t-libre-sans-token</code>)</figcaption><iframe id="avant" title="Aucun token, avant"></iframe></figure>
+      <figure>
+        <figcaption>Après</figcaption>
+        <iframe id="apres" title="Aucun token, après"></iframe>
+        <ol class="legende">
+          <li>La ligne « Aucun token de Carte trouvé » et le bouton Changer restent en tête, sans autre texte.</li>
+          <li>Le sommaire et les sections reviennent, avec les seuls constats que le fichier prouve sans token du composant : liaison différente des autres variants, rayon lié sans effet, scope incompatible, variable d’une ancienne library, calque au nom par défaut.</li>
+          <li>Ce geste propose d’ignorer le constat, alors que la structure libre masque Ignorer. Le lot 5.2 retire cette fin de phrase en structure libre.</li>
+        </ol>
+      </figure>
+    </div>
+  </main>
+  <section aria-labelledby="questions">
+    <h2 id="questions">Questions</h2>
+    <table>
+      <thead><tr><th>Question</th><th>Options</th><th>Recommandation</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Q1. La ligne du haut dit-elle pourquoi des constats restent ?</td>
+          <td>A. « Aucun token de Carte trouvé », comme aujourd’hui. B. Une seconde phrase : « Les autres points ne dépendent pas des tokens. »</td>
+          <td>A. Les cartes se lisent seules, et aucune ne parle des tokens du composant.</td>
+        </tr>
+        <tr>
+          <td>Q2. Sans aucun constat de la vague V1, que montre le panneau ?</td>
+          <td>A. La ligne seule, comme aujourd’hui. B. La ligne, puis les éléments tenus comme dans une analyse sans point.</td>
+          <td>A. Sans token du composant, Architect n’a pas contrôlé les couleurs ni les tailles : les dire tenues serait faux.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>
