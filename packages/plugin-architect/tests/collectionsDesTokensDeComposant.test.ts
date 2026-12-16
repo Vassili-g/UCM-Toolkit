@@ -164,7 +164,7 @@ test('galerie : l’état sans collection rend la phrase d’absence', async () 
   assert.equal(b.lignes().length, 0);
 });
 
-test('galerie : l’état t-libre-changer clique « Changer », puis la Configuration reçoit la liste des collections du fichier', async () => {
+test('galerie : l’état t-libre-changer clique « Choisir les collections », puis la Configuration reçoit la liste des collections du fichier', async () => {
   const etat = ETATS_DE_L_ANALYSE.find(({ id }) => id === 't-libre-changer')!;
   assert.ok(etat.atteinte.some((etape) => etape.clic === '[data-action="changer-les-collections"]'));
   const b = await banc();

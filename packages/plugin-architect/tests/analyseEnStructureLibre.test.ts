@@ -12,6 +12,49 @@ import { texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import { baliseAction } from '../../plugin-socle/tests/generateur/baliseAction';
 import { analyserDocument } from './generateur/analyserDocument';
 import { fichierDeTest } from './outils/sceauDeTest';
+import { calqueDe, surcharger } from '../../plugin-socle/tests/generateur/capacites';
+import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
+import { atelierDEcriture } from './figmaDeTest';
+import { ecrireLesLiaisons, type ApiDeLiaisons } from '../src/ecriture/liaisons';
+
+for (const deplace of [false, true]) {
+  test(`surcharges libres : analyse et écriture du tracé interne, déplacement ${deplace}`, async () => {
+    const doc = dessinerLaboratoire('icones-bouton');
+    calqueDe(doc, 'jeu').name = 'BaliseAction';
+    const trace = doc.noeuds.find((n) => n.type === 'VECTOR' && n.id.startsWith('Ipose;'))!;
+    assert.ok(trace);
+    const color = { r: 0.13, g: 0.27, b: 0.39 };
+    const fills = [{ type: 'SOLID', color, opacity: 1, visible: true }];
+    surcharger(doc, 'pose', 'pose', 'fills', fills);
+    surcharger(doc, 'pose', trace.id, 'fills', fills);
+    trace.props.paddingLeft = 8;
+    calqueDe(doc, 'pose').props.overrides.push({ id: trace.id, overriddenFields: ['paddingLeft'] }, { id: 'introuvable', overriddenFields: ['fills'] });
+    const modele = doc.variables.find((v) => v.resolvedType === 'COLOR')!;
+    const token = { ...modele, id: 'couleur-libre', key: 'cle-couleur-libre', name: 'BaliseAction/encre', scopes: ['ALL_FILLS'],
+      valuesByMode: Object.fromEntries(Object.keys(modele.valuesByMode).map((mode) => [mode, color])) };
+    doc.variables.push(token);
+    doc.collections.find((c) => c.id === token.variableCollectionId)!.variableIds.push(token.id);
+    const resultat = await analyserDocument(doc, { declaration: texteDeLArchitectureDuFichier(false) });
+    assert.ok(!(resultat.constats as any[]).some((c) => c.layers.includes('introuvable') || (c.code === 'C29' && c.layers.includes(trace.id))));
+    const corrections = (resultat.constats as any[]).filter((c) => c.code === 'C25').map((c) => c.correction).filter(Boolean);
+    assert.ok(corrections.some((c) => c.cible.layer === 'pose' && c.apres.cle === token.key));
+    const correction = corrections.find((c) => c.cible.layer === trace.id);
+    assert.ok(correction);
+    assert.equal(correction.aRelire.occurrence, 'pose');
+    assert.equal(correction.aRelire.proprietaire, 'v');
+    const a = atelierDEcriture({ importables: [token] });
+    const jeu = a.layer('jeu', 'COMPONENT_SET');
+    const variant = a.layer('v', 'COMPONENT', { name: calqueDe(doc, 'v').name, variantProperties: resultat.releve.variants[0].valeurs }, jeu);
+    const occurrence = a.layer('pose', 'INSTANCE', {}, variant);
+    const cible = a.layer(trace.id, 'VECTOR', { fills }, deplace ? variant : occurrence);
+    const bilan = await ecrireLesLiaisons([correction], a.api as unknown as ApiDeLiaisons);
+    if (deplace) assert.deepEqual(bilan.sautees.map((s) => s.motif), ['objet-change']);
+    else {
+      assert.deepEqual(bilan.ecrites, [correction.id]);
+      assert.deepEqual((cible.fills as any[])[0].boundVariables.color, { type: 'VARIABLE_ALIAS', id: token.id });
+    }
+  });
+}
 
 const DECLARATIONS: ReadonlyArray<[string, string]> = [['sans déclaration', ''], ['déclarée libre', texteDeLArchitectureDuFichier(false)]];
 

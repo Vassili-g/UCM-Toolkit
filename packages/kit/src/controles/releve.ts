@@ -163,6 +163,8 @@ export interface LayerLu {
    * emplacement changé, ou le relevé ne les a pas lus ; la lecture refusée est une manquée.
    */
   peinturesDInstance?: PeintureDInstance[];
+  /** Les champs que l'entrée de `overrides` de cette instance cite pour elle-même. Absent : non lu, jamais une liste vide. */
+  champsSurcharges?: readonly string[];
   /**
    * Toutes les peintures unies et visibles sous l'instance d'une pièce posée, ou d'une icône certaine, changées ou non, hors celles d'une
    * dépendance imbriquée qui possède ses couleurs (P31, 3.21). Elle est distincte de `peinturesDInstance` et de `VariantLu.dansInstances` : la Préparation

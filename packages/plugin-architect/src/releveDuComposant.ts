@@ -880,6 +880,19 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
     if (dansInstance) {
       if (dansInstance.instanceDe) layer.instanceDe = dansInstance.instanceDe;
     } else if (frontiere) {
+      const surcharges = champLu(noeud, 'overrides', lecteur.lire);
+      if (Array.isArray(surcharges)) {
+        const champs: string[] = [];
+        for (const surcharge of surcharges) {
+          await lecteur.cooperation.cederSiBesoin();
+          if (surcharge.id !== noeud.id) continue;
+          for (const champ of surcharge.overriddenFields) {
+            await lecteur.cooperation.cederSiBesoin();
+            champs.push(champ);
+          }
+        }
+        layer.champsSurcharges = champs;
+      }
       const lues: LiaisonLue[] = [];
       const chaines = new Map<string, InstancesDeSurcharge>();
       const peintesParCalque = new Map<string, { peintures?: PeintureLue[]; strokeWeight?: number }>();

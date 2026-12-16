@@ -1,6 +1,6 @@
 /**
  * Les états de l'analyse dans le panneau des constats : avant, pendant et après la lecture, et chaque raison pour laquelle le
- * panneau n'a pas de liste à montrer. Les données d'Alert viennent de `corrections.cjs`. `t-libre` et `t-libre-sans-token` montrent la structure libre.
+ * panneau n'a pas de liste à montrer. Les données d'Alert viennent de `corrections.cjs`. Les états `t-libre` montrent la structure libre, avec ou sans token et avec ou sans constat.
  */
 const { alertEnJeu, analyseAlert, IDENTITE } = require('../composant/donnees.cjs');
 const { preferences, etroite, choisir, sansSelection, composant, apercu } = require('./aide.cjs');
@@ -225,11 +225,11 @@ const ETATS = [
   },
   {
     id: 't-libre', titre: 'Analyse en structure libre', quand: 'Un fichier sans déclaration UCM ; Carte lit ses tokens dans Couleurs et Mesures.',
-    regarder: 'La ligne « Tokens de Carte lus dans Couleurs, Mesures. » sous le résumé, suivie du bouton « Changer » dans la même alerte ; trois corrections et une question à deux candidats ; ni ligne de sceau, ni Ignorer, ni Ne plus proposer sous « ⋯ ».',
+    regarder: 'La ligne « Tokens de Carte lus dans Couleurs, Mesures. » sous le résumé, suivie du bouton « Choisir les collections » dans la même alerte ; trois corrections et une question à deux candidats ; ni ligne de sceau, ni Ignorer, ni Ne plus proposer sous « ⋯ ».',
     existe: true, atteinte: analyseLibre(constatsEnStructureLibre, { sansTokens: false, collectionsDesTokens: ['Couleurs', 'Mesures'] }),
   },
   {
-    id: 't-libre-changer', titre: 'Structure libre, Changer les collections', quand: 'Le designer clique « Changer » sur la ligne des collections de Carte.',
+    id: 't-libre-changer', titre: 'Structure libre, Choisir les collections', quand: 'Le designer clique « Choisir les collections » sur la ligne des collections de Carte.',
     regarder: 'La Configuration s’ouvre sur l’onglet Réglages ; l’intertitre « Collections des tokens de composant » est en haut de la vue, avec ses trois collections et Btn cochée.',
     existe: true, atteinte: [...analyseLibre(constatsEnStructureLibre, { sansTokens: false, collectionsDesTokens: ['Couleurs', 'Mesures'] }),
       { clic: '[data-action="changer-les-collections"]', attendre: '#collections-des-tokens' },
@@ -237,8 +237,13 @@ const ETATS = [
   },
   {
     id: 't-libre-sans-token', titre: 'Structure libre, aucun token', quand: 'Un fichier sans déclaration UCM ; Architect ne trouve aucun token de Carte.',
-    regarder: 'Le message « Aucun token de Carte trouvé » remplace les constats, suivi du bouton « Changer » dans la même alerte ; aucun bouton de Préparation.',
+    regarder: 'L’alerte « Aucune variable n’a « Carte » dans son nom » explique l’absence de tokens proposés pour les couleurs et les tailles ; le bouton « Choisir les collections » ouvre leur choix ; aucun sommaire, élément tenu ou bouton de Préparation.',
     existe: true, atteinte: analyseLibre([], { sansTokens: true }),
+  },
+  {
+    id: 't-libre-sans-token-constats', titre: 'Structure libre, aucun token avec constats', quand: 'Architect ne trouve aucun token de Carte et rend des constats.',
+    regarder: 'L’alerte sans token et son bouton « Choisir les collections » précèdent le sommaire, puis deux cartes sans proposition de token ; ni élément tenu, ni Préparation, ni Ignorer.',
+    existe: true, atteinte: analyseLibre([parId('C32:21'), parId('C32:23')], { sansTokens: true }),
   },
 ].map((etat) => ({ ...etat, disposition: 'etroite' }));
 
