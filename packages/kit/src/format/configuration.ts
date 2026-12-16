@@ -26,7 +26,20 @@ export const NOM_CONFIGURATION = 'ucm.config.json';
  */
 export const MOTIF_IMPLEMENTATION_PAR_DEFAUT = '{dir}/{id}.tsx';
 
-/** Ce qu'un repository déclare de lui-même : trois chemins et deux sections facultatives, jamais une version. */
+/**
+ * Le réglage d'une sortie de `tokens.json`. Seules ces valeurs existent au
+ * premier livrable ; les suivantes (`json`, `css`, `collection`, `references`)
+ * s'ajoutent ici et dans `VALEURS_DE_SORTIE` quand leur lot arrive.
+ */
+export type ReglageDeSortieConfigure = {
+  format: 'typescript';
+  decoupage: 'type';
+  resolution: 'valeurs';
+  /** Dossier du repository sous lequel les fichiers de la sortie s'écrivent. */
+  dossier: string;
+};
+
+/** Ce qu'un repository déclare de lui-même : trois chemins et trois sections facultatives, jamais une version. */
 export type ConfigurationRepository = {
   /** Dossier sous lequel les contrats sont cherchés, récursivement. */
   components: string;
@@ -42,7 +55,16 @@ export type ConfigurationRepository = {
   modes?: Record<string, string>;
   /** Ce que la feuille CSS des tokens ajoute aux valeurs du fichier. */
   css?: { fontFamilyFallback?: string };
+  /** Les sorties de `tokens.json` en fichiers. Sans cette clé, seul `tokens.json` est produit. */
+  sorties?: ReglageDeSortieConfigure[];
 };
+
+const VALEURS_DE_SORTIE = {
+  format: ['typescript'],
+  decoupage: ['type'],
+  resolution: ['valeurs'],
+} as const;
+const CHAMPS_D_UNE_SORTIE = ['format', 'decoupage', 'resolution', 'dossier'];
 
 /** Les champs qui portent un chemin, et qui ont un défaut. */
 const CHAMPS_DE_CHEMIN = ['components', 'tokens', 'implementation'] as const;
@@ -158,7 +180,32 @@ export function champsInvalidesDeLaConfiguration(configuration: unknown): string
       invalides.push('css.fontFamilyFallback');
     }
   }
+  if (declare(objet, 'sorties')) invalides.push(...champsInvalidesDesSorties(objet.sorties));
   return invalides.sort();
+}
+
+/** Les champs invalides de la clé `sorties`, nommés par leur indice : `sorties[0].format`. */
+function champsInvalidesDesSorties(sorties: unknown): string[] {
+  if (!Array.isArray(sorties)) return ['sorties'];
+  const invalides: string[] = [];
+  const dossiers = new Set<string>();
+  sorties.forEach((sortie: unknown, i) => {
+    const nom = `sorties[${i}]`;
+    if (!estObjet(sortie)) {
+      invalides.push(nom);
+      return;
+    }
+    for (const champ of Object.keys(VALEURS_DE_SORTIE) as (keyof typeof VALEURS_DE_SORTIE)[]) {
+      if (!(VALEURS_DE_SORTIE[champ] as readonly unknown[]).includes(sortie[champ])) invalides.push(`${nom}.${champ}`);
+    }
+    if (!estCheminDuRepository(sortie.dossier)) invalides.push(`${nom}.dossier`);
+    else if (dossiers.has(sortie.dossier as string)) invalides.push(`${nom}.dossier`);
+    else dossiers.add(sortie.dossier as string);
+    for (const champ of Object.keys(sortie)) {
+      if (!CHAMPS_D_UNE_SORTIE.includes(champ)) invalides.push(`${nom}.${champ}`);
+    }
+  });
+  return invalides;
 }
 
 /**
@@ -179,7 +226,7 @@ export function configurationDepuisJson(
       erreur:
         `${NOM_CONFIGURATION} : ${invalides.join(', ')}. `
         + 'Un chemin est relatif au repository, en `/`, sans segment vide, `.` ni `..` ; le motif `implementation` contient `{id}` ; un attribut de `modes` commence par `data-`, '
-        + 'suivi de minuscules, de chiffres ou de tirets ; aucun numéro de version ne s\'y '
+        + 'suivi de minuscules, de chiffres ou de tirets ; une sortie de `sorties` porte `format`, `decoupage`, `resolution` et un `dossier` du repository, jamais deux fois le même ; aucun numéro de version ne s\'y '
         + 'écrit, car la fenêtre de versions lues appartient au paquet installé.',
     };
   }
@@ -191,5 +238,8 @@ export function configurationDepuisJson(
   }
   if (declare(objet, 'modes')) configuration.modes = { ...(objet.modes as Record<string, string>) };
   if (declare(objet, 'css')) configuration.css = { ...(objet.css as { fontFamilyFallback?: string }) };
+  if (declare(objet, 'sorties')) {
+    configuration.sorties = (objet.sorties as ReglageDeSortieConfigure[]).map((sortie) => ({ ...sortie }));
+  }
   return { configuration, erreur: null };
 }

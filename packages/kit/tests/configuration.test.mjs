@@ -220,6 +220,66 @@ test("un repli de famille vide est refusé, un repli écrit est rendu avec les a
   assert.equal(configuration.components, CONFIGURATION_PAR_DEFAUT.components);
 });
 
+const SORTIE = { format: "typescript", decoupage: "type", resolution: "valeurs", dossier: "src/tokens" };
+
+test("sorties : sans la clé rien ne change, une sortie valide est rendue copiée", () => {
+  assert.deepEqual(champsInvalidesDeLaConfiguration({}), []);
+  assert.equal(configurationDepuisJson({}).configuration.sorties, undefined);
+  assert.deepEqual(champsInvalidesDeLaConfiguration({ sorties: [] }), []);
+  assert.deepEqual(champsInvalidesDeLaConfiguration({ sorties: [SORTIE] }), []);
+  const brut = { sorties: [SORTIE] };
+  const { configuration, erreur } = configurationDepuisJson(brut);
+  assert.equal(erreur, null);
+  assert.deepEqual(configuration.sorties, [SORTIE]);
+  assert.notEqual(configuration.sorties[0], SORTIE);
+});
+
+test("sorties : une clé qui n'est pas une liste, un élément qui n'est pas un objet", () => {
+  assert.deepEqual(champsInvalidesDeLaConfiguration({ sorties: SORTIE }), ["sorties"]);
+  assert.deepEqual(champsInvalidesDeLaConfiguration({ sorties: "x" }), ["sorties"]);
+  assert.deepEqual(champsInvalidesDeLaConfiguration({ sorties: [SORTIE, "x", null, []] }), ["sorties[1]", "sorties[2]", "sorties[3]"]);
+});
+
+test("sorties : format, decoupage et resolution hors du premier livrable sont nommés", () => {
+  for (const [champ, valeur] of [
+    ["format", "css"], ["format", "json"], ["format", 3], ["decoupage", "collection"], ["decoupage", "fichier-unique"],
+    ["resolution", "references"], ["resolution", undefined],
+  ]) {
+    const sortie = { ...SORTIE, [champ]: valeur };
+    if (valeur === undefined) delete sortie[champ];
+    assert.deepEqual(champsInvalidesDeLaConfiguration({ sorties: [sortie] }), [`sorties[0].${champ}`], `${champ}=${valeur}`);
+  }
+});
+
+test("sorties : un dossier absent, vide, absolu, avec .. ou \\, ou qui sort est refusé", () => {
+  const sans = { ...SORTIE };
+  delete sans.dossier;
+  assert.deepEqual(champsInvalidesDeLaConfiguration({ sorties: [sans] }), ["sorties[0].dossier"]);
+  for (const dossier of ["", " ", "/src/tokens", "C:/src", "src\\tokens", "../hors", "a/../b", "a//b", ".", 4]) {
+    assert.deepEqual(champsInvalidesDeLaConfiguration({ sorties: [{ ...SORTIE, dossier }] }), ["sorties[0].dossier"], String(dossier));
+  }
+});
+
+test("sorties : un champ inconnu est nommé, deux sorties au même dossier sont refusées", () => {
+  assert.deepEqual(champsInvalidesDeLaConfiguration({ sorties: [{ ...SORTIE, extra: 1 }] }), ["sorties[0].extra"]);
+  assert.deepEqual(
+    champsInvalidesDeLaConfiguration({ sorties: [SORTIE, { ...SORTIE, dossier: "autre" }, { ...SORTIE }] }),
+    ["sorties[2].dossier"],
+  );
+  const { configuration, erreur } = configurationDepuisJson({ sorties: [{ ...SORTIE, format: "css" }] });
+  assert.match(erreur, /sorties\[0\]\.format/);
+  assert.equal(configuration.sorties, undefined);
+});
+
+test("sorties : lireConfiguration rend les sorties du fichier", () => {
+  const racine = repo({ sorties: [SORTIE] });
+  try {
+    assert.deepEqual(lireConfiguration(racine).configuration.sorties, [SORTIE]);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
 test("une configuration qui n'est pas un objet est refusée en bloc", () => {
   assert.deepEqual(champsInvalidesDeLaConfiguration([]), ["ucm.config.json"]);
   assert.deepEqual(champsInvalidesDeLaConfiguration(null), ["ucm.config.json"]);
