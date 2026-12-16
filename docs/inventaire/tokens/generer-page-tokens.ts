@@ -174,7 +174,7 @@ ${table(['Cas Figma', 'Valeur publiée', 'Exemple'], [
 <p>${avecCode('Une collection Figma à plusieurs modes devient un axe : des marques, des thèmes ou des tailles d’écran, selon le fichier. `$value` porte la valeur du mode par défaut de l’axe.')}</p>
 <p>${avecCode(`Chaque mode se lit dans \`${EXTENSION_MODES_TOKENS}\`, sous son nom normalisé, dans la forme de \`$value\` définie par le \`$type\` de la feuille. Une collection à un seul mode ne publie que \`$value\`, sauf quand elle est un axe.`)}</p>
 <p>${avecCode(`La racine déclare les axes dans \`${EXTENSION_AXES_TOKENS}\` : pour chaque axe, sa liste ordonnée de \`modes\` et son mode par défaut dans \`default\`. Lisez \`default\` sans déduire le mode par défaut de l’ordre. Chaque feuille d’un axe le nomme dans \`${EXTENSION_AXE_TOKENS}\`.`)}</p>
-<p>${avecCode(`Dans le fichier de démonstration, l’axe \`theme\` a deux modes, \`${axeDuTheme.modes.join('` et `')}\`, et \`$value\` porte le mode \`${axeDuTheme.default}\`.`)}</p>
+<p>${avecCode(`Dans l’exemple ci-dessous, l’axe \`theme\` a deux modes, \`${axeDuTheme.modes.join('` et `')}\`, et \`$value\` porte le mode \`${axeDuTheme.default}\`.`)}</p>
 <pre><code>${echapper(indente({ $extensions: { [EXTENSION_AXES_TOKENS]: axes } }))}</code></pre>
 <pre><code>${echapper(indente({ theme: { surface: { background: lueDirecte(['theme', 'surface', 'background']) } } }))}</code></pre>
 </section>`;
@@ -250,6 +250,12 @@ ${table(['Cas Figma', 'Valeur publiée', 'Exemple'], [
   const interlignePct = lueDirecte(['styles', 'typography', 'titre', 'section', '$value', 'lineHeight']) as number;
   const espacement = lueDirecte(extStyle(...corps))?.letterSpacing?.value as number;
   const espacementPx = (lueDirecte([...corps, '$value', 'letterSpacing']) as { value: number }).value;
+  /** Un style entier, dans ses groupes, pour lire ses champs ensemble. */
+  const styleComplet = (chemin: Cle[]): string => {
+    exemples.push({ source: 'demonstration', chemin, valeur: lueDirecte(chemin), affichage: 'bloc' });
+    const imbrique = chemin.reduceRight<unknown>((enfant, cle) => ({ [cle]: enfant }), lueDirecte(chemin));
+    return `<pre><code>${echapper(indente(imbrique))}</code></pre>`;
+  };
   const section5 = `<section id="styles">
 <h2>5. Les styles</h2>
 <p>${avecCode(`Le groupe réservé \`${GROUPE_STYLES_TOKENS}\` contient les styles locaux de Figma, par sorte : \`typography\`, \`shadow\` et \`gradient\`. Les dossiers du nom Figma deviennent des groupes normalisés. Le style \`Corps/Texte\` donne \`styles.typography.corps.texte\`.`)}</p>
@@ -264,12 +270,15 @@ ${table(['Cas Figma', 'Valeur publiée', 'Exemple'], [
 <li>${avecCode(`L’interligne en pourcentage est divisé par 100 : ${interlignePct * 100} % donnent \`${interlignePct}\`.`)}</li>
 <li>${avecCode(`L’espacement des lettres en pourcentage devient la taille multipliée par ce pourcentage, divisé par 100 : ${espacement} % de ${taillePx} px donnent \`${espacementPx} px\`.`)}</li>
 </ul>
+${styleComplet(corps)}
 ${table(entetesDeStyle, lignesDeStyle('texte', 'texte', texteDeStyle))}
 <h3>Les ombres</h3>
 <p>${avecCode('Le `$value` d’une ombre est un tableau qui suit l’ordre des effets de Figma. Chaque élément porte `color`, `offsetX`, `offsetY`, `blur`, `spread` et `inset`. `inset` vaut `true` pour une ombre interne et `false` pour une ombre portée. Le rayon de Figma devient `blur`.')}</p>
+${styleComplet(carte)}
 ${table(entetesDeStyle, lignesDeStyle('ombre', 'ombre', ombreDeStyle))}
 <h3>Les dégradés</h3>
 <p>${avecCode('Le `$value` d’un dégradé est un tableau ordonné d’arrêts. Chaque arrêt porte une `color` et une `position` entre 0 et 1.')}</p>
+${styleComplet(degrade)}
 ${table(entetesDeStyle, lignesDeStyle(undefined, 'degrade', degradeDeStyle))}
 </section>`;
 
