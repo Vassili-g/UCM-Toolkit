@@ -23,8 +23,9 @@ export const TEXTES_ANALYSE = {
   panneauDesConstats: {
     aucunComposant: 'Sélectionnez un composant dans Figma.',
     collectionsDesTokens: (composant: string, collections: readonly string[]): string => `Tokens de ${composant} lus dans ${collections.join(', ')}.`,
-    changerLesCollections: 'Changer',
-    sansTokenLibreTitre: (composant: string): string => `Aucun token de ${composant} trouvé`,
+    changerLesCollections: 'Choisir les collections',
+    sansTokenLibreTitre: (composant: string): string => `Aucune variable n’a « ${composant} » dans son nom`,
+    sansTokenLibreTexte: (composant: string): string => `Architect ne propose donc aucun token pour les couleurs et les tailles de ${composant}. Si ses tokens portent un autre nom, choisissez leurs collections.`,
     libraryTitre: 'Choisissez la library de tokens.',
     libraryTexte: (libraries: number): string => `${MOTS[libraries] ?? libraries} libraries activées portent des variables. Aucune n’est encore liée à ce composant.`,
     ouvrirLaConfiguration: 'Ouvrir la Configuration',

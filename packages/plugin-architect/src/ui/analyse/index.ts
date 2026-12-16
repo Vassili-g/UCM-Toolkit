@@ -440,7 +440,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     // Quand tous les constats sont ignorés, un élément « tenu » dirait le contraire de ce que le designer a fait.
     const provisoire = analyse.statut === 'provisoire';
     const toutIgnore = panneau.elements.length === 0 && ignores.length > 0;
-    const tenus = tout && !provisoire && analyse.statut !== 'partielle' && !toutIgnore ? panneau.tenus.map(creerSectionTenue) : [];
+    const tenus = tout && !provisoire && analyse.statut !== 'partielle' && !toutIgnore && !(enStructureLibre(analyse) && analyse.sansTokens) ? panneau.tenus.map(creerSectionTenue) : [];
     const aucunVisible = toutIgnore && tout && !provisoire ? [videIgnores(ignores.length)] : [];
     const informations = tout && panneau.informations.length > 0 ? [sectionDesInformations(analyse, panneau, contexte)] : [];
     const ignoresMontres = tout ? ignores : ignores.filter((constat) => elementDuConstat(constat) === choisi);
@@ -473,7 +473,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     return [creerAlerte(type, { texte })];
   };
 
-  /** En structure libre, la ligne qui dit dans quelles collections Architect a lu les tokens du composant, et « Changer », qui ouvre leur choix dans la Configuration. */
+  /** En structure libre, la ligne qui dit dans quelles collections Architect a lu les tokens du composant, et ouvre leur choix dans la Configuration. */
   const ligneDesCollections = (analyse: AnalyseRecue, lecture: LectureDeComposant): HTMLElement[] => (enStructureLibre(analyse) && analyse.collectionsDesTokens !== undefined && analyse.collectionsDesTokens.length > 0
     ? [creerAlerte('info', { texte: T.collectionsDesTokens(lecture.sujet.nom, analyse.collectionsDesTokens), actions: [bouton(T.changerLesCollections, changerLesCollections, 'changer-les-collections')] })] : []);
 
@@ -519,9 +519,8 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
       return [resume(lecture, P.pasAnalyse), creerAlerte('info', { texte: P.avantAnalyse(variants, lecture.sujet.nom), meta: P.duree })];
     }
 
-    if (enStructureLibre(analyse) && analyse.sansTokens) {
-      return [resume(lecture, P.analyseA(heure(analyse.recueA), analyse.dureeMs), analyse.variants.length), creerAlerte('info', { texte: T.sansTokenLibreTitre(lecture.sujet.nom), actions: [bouton(T.changerLesCollections, changerLesCollections, 'changer-les-collections')] })];
-    }
+    const sansTokenLibre = enStructureLibre(analyse) && analyse.sansTokens;
+    const alerteSansToken = sansTokenLibre ? [creerAlerte('info', { titre: T.sansTokenLibreTitre(lecture.sujet.nom), texte: T.sansTokenLibreTexte(lecture.sujet.nom), actions: [bouton(T.changerLesCollections, changerLesCollections, 'changer-les-collections')] })] : [];
 
     const alertes: HTMLElement[] = [];
     // La déclaration annoncée est illisible ou plus récente que le plugin : si l'analyse ne l'a pas dit, l'écran le dit.
@@ -532,7 +531,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     // rendu leur écran plus haut ; une analyse périmée garde sa liste sous la note « Actualisez » et ne montre plus la bannière partielle.
     if (analyse.statut === 'partielle') {
       if (!analyse.perimee) alertes.push(alerteDeLaPartielle(analyse.causes));
-    } else if (analyse.constats.length === 0 && ignoresDe(analyse).length === 0 && !aPreparer(analyse) && !aDesLiaisonsPreparees(analyse) && !analyse.perimee && analyse.ecriture === null) {
+    } else if (!sansTokenLibre && analyse.constats.length === 0 && ignoresDe(analyse).length === 0 && !aPreparer(analyse) && !aDesLiaisonsPreparees(analyse) && !analyse.perimee && analyse.ecriture === null) {
       return [resume(lecture, P.analyseA(heure(analyse.recueA), analyse.dureeMs), analyse.variants.length), ...alerteDuSceau(analyse), ...ligneDesCollections(analyse, lecture), ...alerteDeLHote(analyse), ...declarationIncertaine, creerAlerte('tenu', { titre: T.aucunTitre(lecture.sujet.nom, variants), meta: T.aucunMeta })];
     }
     alertes.push(...alerteDeLHote(analyse), ...declarationIncertaine);
@@ -543,7 +542,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     // Un provisoire périmé n'a pas d'heure d'analyse à dire : seuls ses points sont connus.
     const analyseA = analyse.statut === 'provisoire' ? P.pasAnalyse : P.analyseA(heure(analyse.recueA), analyse.dureeMs);
     const etatDeLAnalyse = points > 0 ? `${analyse.statut === 'provisoire' ? '' : `${analyseA}, `}${TEXTES.elementsDuPanneau.points(points)}` : analyseA;
-    return [resume(lecture, etatDeLAnalyse, analyse.variants.length), ...alerteDuSceau(analyse), ...ligneDesCollections(analyse, lecture), ...alertes, ...elements];
+    return [resume(lecture, etatDeLAnalyse, analyse.variants.length), ...alerteDuSceau(analyse), ...(sansTokenLibre ? alerteSansToken : ligneDesCollections(analyse, lecture)), ...alertes, ...elements];
   }
 
   return {

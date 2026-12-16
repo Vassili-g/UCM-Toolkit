@@ -151,9 +151,10 @@ couleur, forme, espacement, taille, texte.
   attend Actualiser ou Analyser. Une analyse partielle, annulée ou arrêtée ne
   conclut jamais « aucun constat ».
   En structure libre, Analyser et le panneau restent accessibles. Le panneau
-  nomme les collections des tokens sous le résumé, avec le lien Changer vers
-  le choix de ces collections dans la Configuration. Sans token du composant,
-  il affiche le message d'absence à la place des constats. Le sceau, Ignorer
+  nomme les collections des tokens sous le résumé, avec le bouton Choisir les
+  collections vers leur choix dans la Configuration. Sans token du composant,
+  il affiche une alerte puis les constats ; sans constat, l'alerte reste
+  seule. Le sceau, Ignorer
   et Ne plus proposer sont masqués. Le mode Tokens garde son alerte de fichier
   non déclaré UCM.
 - **Sans token.** Le pied compte les valeurs qu'aucune variable ne lie, et les

@@ -50,7 +50,7 @@ export function* proposerLesCorrectionsParEtapes(releve: ReleveDeComposant, cata
     yield;
   }
   const gardes = constats.filter((constat) => constat.code !== 'C15' && constat.code !== 'C17');
-  nouveaux.push(...(yield* constatsManquantsParEtapes(releve, constats, pieceSeule)), ...(yield* constatsDeValeursEnDurParEtapes(releve)));
+  nouveaux.push(...(yield* constatsManquantsParEtapes(releve, constats, pieceSeule, index.libre)), ...(yield* constatsDeValeursEnDurParEtapes(releve, index.libre)));
   const enrichis: Constat[] = [];
   // C80 et C86 sans remplaçant utilisable : le token du composant remplace la variable liée.
   const horsDuComposant = gardes.filter(estUneLiaisonAReprendreParLeComposant);
@@ -261,7 +261,7 @@ function presentesDeLaCollection(index: IndexDeCorrection, nom: string, liaison:
  * couleur que l'hôte laisse voir. La plage d'un texte uniforme, dont la peinture est celle du calque, suit la même règle ; une plage qui
  * diffère du calque garde son C25. Avec `pieceSeule`, voir `ContexteDUnePieceSeule`.
  */
-function* constatsManquantsParEtapes(releve: ReleveDeComposant, constats: readonly Constat[], pieceSeule: ContexteDUnePieceSeule | undefined): Generator<void, Constat[]> {
+function* constatsManquantsParEtapes(releve: ReleveDeComposant, constats: readonly Constat[], pieceSeule: ContexteDUnePieceSeule | undefined, libre = false): Generator<void, Constat[]> {
   const resultat: Constat[] = [];
   const jugeParLHote = pieceSeule !== undefined && estUnePieceInterne(releve);
   if (jugeParLHote && (!contexteEtabli(pieceSeule?.hote) || pieceSeule?.couleurs === undefined)) return resultat;
@@ -269,11 +269,12 @@ function* constatsManquantsParEtapes(releve: ReleveDeComposant, constats: readon
   const dejaDitsParC87 = new Set(constats.filter((constat) => constat.code === 'C87' && constat.faits.origine === 'en-dur').map(({ id }) => id));
   for (const variant of releve.variants) {
     const masques = masquesDuVariant(variant);
-    for (const layer of variant.layers) {
+    for (const { layer, occurrence, plage: plageInterne } of calquesDeCouleur(variant, libre)) {
       yield;
-      if (layer.type === 'INSTANCE' && layer.parent !== null) continue;
       const peintures = yield* peinturesSansLiaison(releve, layer);
-      for (const { peinture, plage } of peintures) {
+      for (const { peinture, plage: plagePropre } of peintures) {
+        const plage = plageInterne ?? plagePropre;
+        if (!occurrence && !champJuge(layer, peinture.champ, libre)) continue;
         // Une plage dont la peinture est celle du calque entier (texte uniforme) est cette peinture : C87 et le verdict de l'hôte la couvrent.
         // Une plage qui diffère du calque (texte mixte) n'a pas de verdict, et garde son C25.
         const couverte = !plage || layer.peintures.some((entiere) => entiere.champ === peinture.champ && entiere.indice === peinture.indice && memePeinture(entiere, peinture));
@@ -285,8 +286,8 @@ function* constatsManquantsParEtapes(releve: ReleveDeComposant, constats: readon
           id: `C25:${variant.id}:${layer.id}:${peinture.champ}:${lieu}`, code: 'C25', type: 'corriger', famille: 'liaisons',
           variants: [variant.id], layers: [layer.id],
           faits: {
-            calque: layer.nom, champ: peinture.champ, ...(peinture.couleur === undefined ? {} : { valeur: hexaDeFigma(peinture.couleur, { alpha: true }) }),
-            ...(plage ? { plageDebut: plage.debut, plageFin: plage.fin } : { indice: peinture.indice }),
+            calque: layer.nom, champ: peinture.champ, ...(occurrence ? { occurrence } : {}), ...(peinture.couleur === undefined ? {} : { valeur: hexaDeFigma(peinture.couleur, { alpha: true }) }),
+            ...(plage ? { plageDebut: plage.debut, plageFin: plage.fin, ...(occurrence ? { indice: peinture.indice } : {}) } : { indice: peinture.indice }),
             ...faitsDeMasquage(masques.get(layer.id)),
           },
         });
@@ -298,6 +299,28 @@ function* constatsManquantsParEtapes(releve: ReleveDeComposant, constats: readon
 
 /** Comment un layer est masqué : par lui-même, ou par l'ancêtre le plus proche qui l'est. Absent : le layer se voit. */
 type Masquage = { readonly par: 'layer' } | { readonly par: 'ancetre'; readonly ancetre: string };
+
+/** Sans liste lue, aucun champ d'une instance imbriquée ne se prouve surchargé. */
+function champJuge(layer: LayerLu, champ: string, libre: boolean): boolean {
+  return layer.type !== 'INSTANCE' || layer.parent === null || (libre && layer.champsSurcharges?.includes(champ) === true);
+}
+
+/** Les peintures internes réutilisent les règles du calque hôte avec leur type et le mode de l'instance. */
+function* calquesDeCouleur(variant: VariantLu, libre: boolean): Generator<{ layer: LayerLu; occurrence?: string; plage?: { debut: number; fin: number } }> {
+  for (const instance of variant.layers) {
+    yield { layer: instance };
+    if (!libre || instance.type !== 'INSTANCE' || instance.parent === null) continue;
+    for (const emplacement of instance.peinturesDInstance ?? []) {
+      const { calque, posee, inchangee, plage } = emplacement;
+      if (calque.id === instance.id || inchangee || posee.liaison !== null || !posee.peinture.couleur) continue;
+      yield { occurrence: instance.id, plage, layer: {
+        id: calque.id, nom: calque.nom, type: calque.type, parent: instance.id,
+        visible: instance.visible, opacite: instance.opacite, dimensions: instance.dimensions,
+        peintures: [posee.peinture], liaisons: [], valeursEnDur: [], modesExplicites: instance.modesExplicites,
+      } };
+    }
+  }
+}
 
 /** Le masquage de chaque layer masqué du variant. Un parent absent du variant ne masque pas ; un cycle de `parent` s'arrête au premier layer revu. */
 function masquesDuVariant(variant: VariantLu): Map<string, Masquage> {
@@ -362,7 +385,7 @@ function* peinturesSansLiaison(releve: ReleveDeComposant, layer: LayerLu): Gener
 /**
  * C29 ne juge que les longueurs que le designer a écrites. La largeur et la hauteur du relevé viennent de la boîte calculée
  * (hug, fill) : rien ne prouve qu'une taille soit fixée, donc aucune n'est jugée. Un zéro n'est pas une taille à lier, et une valeur
- * d'instance vient de son maître. Un layer masqué ou sous un ancêtre masqué est jugé comme un autre, et le constat le dit (Q-F3-1).
+ * d'instance non surchargée vient de son maître. Un layer masqué ou sous un ancêtre masqué est jugé comme un autre, et le constat le dit (Q-F3-1).
  * Un champ dont la lecture a échoué n'est pas un constat. Une épaisseur sans contour visible lu et un rayon qui ne dessine rien n'en sont pas non plus (`liaisonsSansEffet.ts`).
  */
 function constatsDeValeursEnDur(releve: ReleveDeComposant): Constat[] {
@@ -372,16 +395,15 @@ function constatsDeValeursEnDur(releve: ReleveDeComposant): Constat[] {
   return etape.value;
 }
 
-function* constatsDeValeursEnDurParEtapes(releve: ReleveDeComposant): Generator<void, Constat[]> {
+function* constatsDeValeursEnDurParEtapes(releve: ReleveDeComposant, libre = false): Generator<void, Constat[]> {
   const resultat: Constat[] = [];
   for (const variant of releve.variants) {
     const masques = masquesDuVariant(variant);
     for (const layer of variant.layers) {
       yield;
-      if (layer.type === 'INSTANCE' && layer.parent !== null) continue;
       for (const valeur of layer.valeursEnDur) {
         yield;
-        if (!familleLayoutCompatible(valeur.champ) || valeur.valeur === 0 || lectureManquee(releve, layer.id, valeur.champ)) continue;
+        if (!champJuge(layer, valeur.champ, libre) || !familleLayoutCompatible(valeur.champ) || valeur.valeur === 0 || lectureManquee(releve, layer.id, valeur.champ)) continue;
         if (familleDeChampSansEffet(valeur.champ) === 'epaisseur' ? !epaisseurSeVoit(layer) : champSansEffet(layer, valeur.champ, lecturesDesPeintures(releve.lecture.manquees, layer.id))) continue;
         resultat.push({
           id: `C29:${variant.id}:${layer.id}:${valeur.champ}:${valeur.valeur}`, code: 'C29', type: 'corriger', famille: 'tailles',
@@ -620,7 +642,7 @@ export function clesDesTokensDeCouleurAttendus(releve: ReleveDeComposant, catalo
 function* clesDesTokensDeCouleurParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, string[]> {
   const libre = catalogue.architecture === 'libre';
   // Un sur-ensemble des C25 que l'analyse retient : les clés se chargent avant les verdicts de l'hôte, qui n'en retirent que.
-  const constats = yield* constatsManquantsParEtapes(releve, [], undefined);
+  const constats = yield* constatsManquantsParEtapes(releve, [], undefined, libre);
   // C86 sans remplaçant compare la valeur des candidats du composant à celle que le layer rend : ses liaisons de peinture ajoutent leurs cibles.
   const reprises = liaisonsDePeintureDUneLibraryAbsente(releve, catalogue);
   if (constats.length === 0 && reprises.length === 0) return [];
@@ -693,8 +715,9 @@ function* corrigerLiaisonManquante(constat: Constat, releve: ReleveDeComposant, 
   const plage = debut !== undefined && fin !== undefined ? { debut, fin } : undefined;
   const roles = libre ? [] : rolesAdmisDuLayer(layer, champ, plage);
   if (!roles) return undefined;
+  const indiceInterne = constat.faits.occurrence ? layer.peintures[0]?.indice : undefined;
   const candidats = libre
-    ? yield* candidatsDeCouleurLibre(index, catalogue, variant, layer, champ, indice ?? 0, plage)
+    ? yield* candidatsDeCouleurLibre(index, catalogue, variant, layer, champ, indiceInterne ?? indice ?? 0, constat.faits.occurrence ? undefined : plage)
     : yield* candidatsDeCouleurDuLayer(index, variant, layer, roles);
   if (libre && candidats.length === 0) return undefined;
   if (candidats.length !== 1) {
@@ -711,9 +734,9 @@ function* corrigerLiaisonManquante(constat: Constat, releve: ReleveDeComposant, 
   }
   return { correction: {
     id: constat.id, sorte: 'liaison',
-    cible: { layer: layer.id, champ, ...(plage ? { plage } : { indice: indice ?? 0 }) },
+    cible: { layer: layer.id, champ, ...(plage ? { plage, ...(constat.faits.occurrence ? { indice: indiceInterne } : {}) } : { indice: indice ?? 0 }) },
     avant: null, apres: { cle: candidats[0].cle, nom: candidats[0].nom },
-    aRelire: { axes: variant.valeurs, regle: libre ? 'Le token du composant porte la même couleur que la peinture, dans le mode du calque.' : `Une peinture visible reçoit un token components dont le rôle est ${roles[0]}${roles.length > 1 ? ` ou ${roles.slice(1).join(', ')}` : ''}.`, avant: null },
+    aRelire: { axes: variant.valeurs, ...(typeof constat.faits.occurrence === 'string' ? { occurrence: constat.faits.occurrence, proprietaire: variant.id } : {}), regle: libre ? 'Le token du composant porte la même couleur que la peinture, dans le mode du calque.' : `Une peinture visible reçoit un token components dont le rôle est ${roles[0]}${roles.length > 1 ? ` ou ${roles.slice(1).join(', ')}` : ''}.`, avant: null },
   } };
 }
 
@@ -912,6 +935,14 @@ function liaisonDuConstat(constat: Constat, layer: LayerLu, nomToken: string): L
 }
 /** Un seul layer porte l'identifiant : deux layers de même identifiant ne se départagent pas. */
 function layerDuConstat(constat: Constat, index: IndexDeCorrection): LayerLu | undefined {
+  const occurrence = chaine(constat.faits.occurrence);
+  if (index.libre && occurrence) {
+    const variant = variantDuConstat(constat, index);
+    return variant && [...calquesDeCouleur(variant, true)].find((entree) => entree.occurrence === occurrence
+      && constat.layers.includes(entree.layer.id) && entree.layer.peintures[0]?.champ === constat.faits.champ
+      && (constat.faits.indice === undefined || entree.layer.peintures[0]?.indice === constat.faits.indice)
+      && entree.plage?.debut === constat.faits.plageDebut && entree.plage?.fin === constat.faits.plageFin)?.layer;
+  }
   const layers = [...new Set(constat.layers)].flatMap((id) => index.layers.get(id) ?? []);
   return layers.length === 1 ? layers[0] : undefined;
 }

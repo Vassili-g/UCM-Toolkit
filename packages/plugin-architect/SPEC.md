@@ -103,6 +103,17 @@ ses variables quand aucune ne la passe. Les libraries candidates sont celles qui
 portent une collection cochée qui donne au moins un token. Un changement du choix
 périme l'analyse.
 
+Sur une instance imbriquée, C25 et C29 jugent seulement les champs cités par
+l'entrée de `overrides` qui vise l'instance elle-même. Le relevé garde ces champs
+dans `LayerLu.champsSurcharges`. Une liste absente signifie que la lecture manque.
+C25 juge aussi les peintures internes changées, unies, non liées et de couleur
+lue dans `peinturesDInstance`. Le type du calque interne fixe le scope admis.
+Le mode se lit sur l'instance. La correction vise le calque interne et garde
+l'instance dans `aRelire.occurrence` et le variant hôte dans `aRelire.proprietaire`.
+L'écriture refuse un calque qui a quitté cet emplacement. Les tailles internes
+restent hors du jugement, car le relevé ne les lit pas. La structure UCM conserve
+l'exclusion des instances imbriquées de C25 et C29.
+
 C25 et C29 écartent les tokens dont les scopes connus n'admettent pas le champ du
 calque. La table du kit (`controles/portees.ts`) couvre les remplissages, les
 contours, les marges et espacements, les arrondis, les dimensions et les
@@ -128,10 +139,14 @@ UCM conserve ses règles de choix des candidats.
 
 Le mode Composant montre Analyser et le panneau des constats. Sous le résumé,
 une ligne nomme les collections envoyées dans `collectionsDesTokens`, dans leur
-ordre (« Tokens de Button lus dans Couleurs, Mesures. »), suivie du lien
-« Changer », qui ouvre la section « Collections des tokens de composant » de la
-Configuration, onglet Réglages. Sans token du
-composant, le message « Aucun token de Button trouvé » remplace les constats.
+ordre (« Tokens de Button lus dans Couleurs, Mesures. »), suivie du bouton
+« Choisir les collections », qui ouvre la section « Collections des tokens de
+composant » de la Configuration, onglet Réglages. Sans token du composant,
+l'alerte « Aucune variable n’a « Button » dans son nom » dit qu'Architect ne
+propose aucun token pour les couleurs et les tailles de Button, avec le même
+bouton. Le panneau montre les constats sous cette alerte, avec leur sommaire et
+leurs sections. Sans constat, l'alerte reste seule, sans élément tenu ni carte
+de Préparation.
 La ligne du sceau, Ignorer et Ne plus proposer sont masqués. La structure UCM
 garde ces gestes et ne montre pas la ligne des collections.
 

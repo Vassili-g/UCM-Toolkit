@@ -91,36 +91,64 @@ test('la ligne des collections nomme le composant et suit l’ordre du message',
   assert.ok(!monterLePanneauLibre({}).racine.textContent.includes('Tokens de Alert lus'), 'sans collections, aucune ligne');
 });
 
-test('la ligne des collections porte « Changer » dans la même alerte, et son clic ouvre le choix des collections dans la Configuration', () => {
+test('la ligne des collections porte « Choisir les collections » dans la même alerte, et son clic ouvre le choix des collections dans la Configuration', () => {
   const { racine, ouvertures } = monterLePanneauLibre({ collectionsDesTokens: ['Couleurs'] });
   const alertes = racine.querySelectorAll('.alerte').filter((alerte) => alerte.textContent.includes('Tokens de Alert lus dans Couleurs.'));
   assert.equal(alertes.length, 1);
   const liens = alertes[0].querySelectorAll('button');
-  assert.deepEqual(liens.map((lien) => lien.textContent), ['Changer']);
+  assert.deepEqual(liens.map((lien) => lien.textContent), ['Choisir les collections']);
   liens[0].clic();
   assert.deepEqual(ouvertures, { configuration: 0, collections: 1 });
-  assert.equal(monterLePanneauLibre({}).racine.querySelectorAll('button').some((lien) => lien.textContent === 'Changer'), false, 'sans ligne, pas de lien');
+  assert.equal(monterLePanneauLibre({}).racine.querySelectorAll('button').some((lien) => lien.textContent === 'Choisir les collections'), false, 'sans ligne, pas de lien');
 });
 
-test('sans token, le message d’absence remplace tous les constats et la Préparation', () => {
-  const { racine } = monterLePanneauLibre({ sansTokens: true });
+test('sans token et sans constat, l’alerte reste seule sans Préparation ni élément tenu', () => {
+  const { racine } = monterLePanneauLibre({ sansTokens: true, constats: [], tous: [] });
   const texte = racine.textContent;
-  assert.ok(texte.includes('Aucun token de Alert trouvé'));
+  assert.equal(racine.querySelectorAll('.alerte').length, 1);
+  assert.equal(racine.querySelector('.alerte-titre')?.textContent, 'Aucune variable n’a « Alert » dans son nom');
+  assert.ok(texte.includes('Architect ne propose donc aucun token pour les couleurs et les tailles de Alert. Si ses tokens portent un autre nom, choisissez leurs collections.'));
+  assert.equal(racine.querySelector('.sommaire-elements'), null);
+  assert.equal(racine.querySelectorAll('.section-element').length, 0);
   assert.equal(racine.querySelectorAll('.carte-constat').length, 0);
   assert.ok(!texte.includes(TEXTES_PREPARATION.preparationAlerteTexte('Alert')), 'la carte « sans token » de la Préparation n’y est plus');
   assert.equal(actions(racine).length, 0, 'aucun bouton');
 });
 
-test('sans token, l’alerte porte « Changer », qui ouvre le choix des collections', () => {
+test('sans token, les constats de deux éléments suivent l’alerte et comptent dans la pastille', () => {
+  const constats = [parId('C16:8'), parId('C30:18')];
+  const { racine, etat } = monterLePanneauLibre({ sansTokens: true, constats, tous: constats });
+  assert.equal(racine.querySelectorAll('.alerte').length, 1);
+  const puces = racine.querySelectorAll('.puce-element');
+  assert.deepEqual(puces.map((puce) => [puce.dataset.element, puce.querySelector('.nombre')?.textContent]), [['tout', '2'], ['couleurs', '1'], ['tailles', '1']]);
+  const sections = racine.querySelectorAll('.section-element');
+  assert.equal(sections.length, 2);
+  assert.ok(sections.every((section) => section.querySelectorAll('.carte-constat').length === 1));
+  const texte = racine.textContent;
+  assert.ok(texte.indexOf('Aucune variable') < texte.indexOf('Tout'));
+  const etatDeBarre = Object.assign(etatInitial(), etat, { disposition: 'etroite' });
+  const barre = creerBarre({ etat: etatDeBarre, configurationOuverte: () => false } as never);
+  barre.mettreAJour?.();
+  assert.equal(comme(barre.element).querySelector('.bouton-panneau .pastille-compte')?.textContent, '2');
+});
+
+test('sans token, un constat reste visible sans bouton Ignorer', () => {
+  const constats = [parId('C16:8')];
+  const { racine } = monterLePanneauLibre({ sansTokens: true, constats, tous: constats });
+  assert.equal(racine.querySelectorAll('.carte-constat').length, 1);
+  assert.deepEqual(racine.querySelectorAll('button').filter((bouton) => /Ignorer|Ne plus proposer/.test(bouton.textContent)), []);
+});
+
+test('sans token, l’alerte porte « Choisir les collections », qui ouvre le choix des collections', () => {
   const { racine, ouvertures } = monterLePanneauLibre({ sansTokens: true });
-  const alertes = racine.querySelectorAll('.alerte').filter((alerte) => alerte.textContent.includes('Aucun token de Alert trouvé'));
+  const alertes = racine.querySelectorAll('.alerte').filter((alerte) => alerte.textContent.includes('Aucune variable n’a « Alert » dans son nom'));
   assert.equal(alertes.length, 1);
   const liens = alertes[0].querySelectorAll('button');
-  assert.deepEqual(liens.map((lien) => [lien.textContent, lien.getAttribute('data-action')]), [['Changer', 'changer-les-collections']]);
+  assert.deepEqual(liens.map((lien) => [lien.textContent, lien.getAttribute('data-action')]), [['Choisir les collections', 'changer-les-collections']]);
   liens[0].clic();
   assert.deepEqual(ouvertures, { configuration: 0, collections: 1 });
   const { ETATS } = require('../galerie/etats/analyse.cjs') as { ETATS: Array<{ id: string; regarder: string }> };
-  assert.ok(ETATS.find(({ id }) => id === 't-libre-sans-token')!.regarder.includes('Changer'));
+  assert.ok(ETATS.find(({ id }) => id === 't-libre-sans-token')!.regarder.includes('Choisir les collections'));
 });
 
 test('sans token en structure UCM, la carte de Préparation reste', () => {
@@ -161,12 +189,15 @@ test('les états de la galerie rendent la ligne des collections, trois correctio
   const avec = message('t-libre');
   const { racine } = monterLePanneauLibre({ constats: avec.constats, tous: avec.constats, collectionsDesTokens: avec.collectionsDesTokens });
   assert.ok(racine.textContent.includes('lus dans Couleurs, Mesures.'));
-  assert.ok(racine.querySelectorAll('button').some((lien) => lien.textContent === 'Changer' && lien.getAttribute('data-action') === 'changer-les-collections'), 't-libre montre le lien Changer');
+  assert.ok(racine.querySelectorAll('button').some((lien) => lien.textContent === 'Choisir les collections' && lien.getAttribute('data-action') === 'changer-les-collections'), 't-libre montre le lien Choisir les collections');
   assert.equal(avec.constats!.filter(({ correction }) => correction !== undefined).length, 3);
   assert.equal(racine.querySelectorAll('.carte-constat').length, 3);
   assert.equal(actions(racine).filter((libelle) => libelle.startsWith('Appliquer')).length, 2);
   assert.equal(actions(racine).filter((libelle) => libelle === 'Lier').length, 1);
   assert.deepEqual(actions(racine).filter((libelle) => /Ignorer|Ne plus proposer/.test(libelle)), []);
+  const nouveau = message('t-libre-sans-token-constats');
+  assert.equal(nouveau.sansTokens, true);
+  assert.ok(nouveau.constats!.length > 0);
   const sans = message('t-libre-sans-token');
-  assert.ok(monterLePanneauLibre({ constats: [], tous: [], sansTokens: sans.sansTokens }).racine.textContent.includes('Aucun token de Alert trouvé'));
+  assert.ok(monterLePanneauLibre({ constats: [], tous: [], sansTokens: sans.sansTokens }).racine.textContent.includes('Aucune variable n’a « Alert » dans son nom'));
 });
