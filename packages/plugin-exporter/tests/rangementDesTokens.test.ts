@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SelectionDeTokens } from '@ucm-kit/core/format';
 import {
-  enregistrerDepot, lireLeChoixDuPoste, lireLeDernierEnvoi, rangerLeChoixDuPoste, rangerLeDernierEnvoi,
+  ecrireLeReglageDesSorties, enregistrerDepot, lireLeChoixDuPoste, lireLeDernierEnvoi, lireLeReglageDesSorties, rangerLeChoixDuPoste, rangerLeDernierEnvoi,
 } from '../src/config';
+import { REGLAGE_DU_PLUGIN_PAR_DEFAUT } from '../src/tokens/sorties';
 import type { DepotLu } from '../src/depot';
 import { publishArtifact } from '../src/depot';
 import type { TokensAplatis } from '../src/tokens/changements';
@@ -217,4 +218,56 @@ test('une publication inchangée prend la date de la source identique', async ()
   const base = await publishArtifact(surBase, { kind: 'tokens', filename: 'tokens.json', content: contenu, warnings: [] });
   assert.ok(base.status === 'unchanged');
   assert.equal(base.creeeLe, '2026-12-05T00:00:00Z');
+});
+
+test('P52 4.2 le réglage des fichiers pour le code se range par dépôt, éteint tant qu’il n’est pas écrit', async () => {
+  const valeurs = stockage();
+  const a = cleDuDepot('github:acme/a');
+  const b = cleDuDepot('github:acme/b');
+  assert.deepEqual(await lireLeReglageDesSorties(a), REGLAGE_DU_PLUGIN_PAR_DEFAUT);
+  assert.equal(REGLAGE_DU_PLUGIN_PAR_DEFAUT.actif, false);
+  const reglage = { actif: true, format: 'json', decoupage: 'fichier-unique', dossier: 'src/valeurs' } as const;
+  assert.deepEqual(await ecrireLeReglageDesSorties(a, reglage), { etat: 'range' });
+  assert.deepEqual(await lireLeReglageDesSorties(a), reglage);
+  assert.deepEqual(await lireLeReglageDesSorties(b), REGLAGE_DU_PLUGIN_PAR_DEFAUT, 'un autre dépôt garde le sien');
+  await ecrireLeReglageDesSorties(b, { ...reglage, actif: false, format: 'typescript' });
+  assert.equal((await lireLeReglageDesSorties(a)).format, 'json');
+  assert.equal(JSON.stringify([...valeurs.keys()]).includes('sortiesDesTokens'), true);
+});
+
+test('P52 4.2 un réglage que le kit refuserait ne s’écrit pas et nomme ses champs', async () => {
+  const valeurs = stockage();
+  const cle = cleDuDepot('github:acme/a');
+  const bon = { actif: true, format: 'typescript', decoupage: 'type', dossier: 'src/tokens' } as const;
+  for (const [reglage, champs] of [
+    [{ ...bon, dossier: '../dehors' }, ['dossier']],
+    [{ ...bon, dossier: 'src/tokens/' }, ['dossier']],
+    [{ ...bon, format: 'css' }, ['format']],
+    [{ ...bon, decoupage: 'collection', dossier: '' }, ['decoupage', 'dossier']],
+    [{ ...bon, actif: 'oui' }, ['actif']],
+  ] as const) {
+    assert.deepEqual(await ecrireLeReglageDesSorties(cle, reglage as never), { etat: 'invalide', champs });
+  }
+  assert.equal(valeurs.size, 0);
+});
+
+test('P52 4.2 un stockage qui refuse l’écriture ou rend une valeur illisible laisse le réglage éteint', async () => {
+  const cle = cleDuDepot('github:acme/a');
+  stockage({}, ['sortiesDesTokens']);
+  assert.deepEqual(await ecrireLeReglageDesSorties(cle, { ...REGLAGE_DU_PLUGIN_PAR_DEFAUT, actif: true }), { etat: 'plein' });
+  stockage({ sortiesDesTokens: { 'github:acme/a': [{ reglage: { actif: 'oui' }, collections: null, ecritLe: 1 }] } });
+  assert.deepEqual(await lireLeReglageDesSorties(cle), REGLAGE_DU_PLUGIN_PAR_DEFAUT);
+  stockage({ sortiesDesTokens: 'illisible' });
+  assert.deepEqual(await lireLeReglageDesSorties(cle), REGLAGE_DU_PLUGIN_PAR_DEFAUT);
+});
+
+test('P52 4.2 le dernier envoi garde les fichiers sortis, et un envoi d’avant les sorties n’en a pas', async () => {
+  stockage();
+  const cle = cleDuDepot('github:acme/a');
+  await rangerLeDernierEnvoi(cle, aplatiDe(2000), selection('a'), null, undefined, ['src/tokens/color.json']);
+  assert.deepEqual((await lireLeDernierEnvoi(cle))?.sortis, ['src/tokens/color.json']);
+  await rangerLeDernierEnvoi(cle, aplatiDe(2000), selection('a'), null);
+  assert.equal((await lireLeDernierEnvoi(cle))?.sortis, undefined);
+  stockage({ derniersEnvoisDesTokens: { 'github:acme/a': [{ choix: selection('a'), date: null, aplati: null, tropGrand: false, taille: 0, sortis: [1], collections: null, ecritLe: 1 }] } });
+  assert.equal((await lireLeDernierEnvoi(cle))?.sortis, undefined, 'une liste illisible est ignorée');
 });

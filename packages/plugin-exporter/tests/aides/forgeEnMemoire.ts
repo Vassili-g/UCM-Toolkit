@@ -28,6 +28,12 @@ export function forgeEnMemoire(
       if (liste instanceof Error) throw liste;
       return liste ?? { fichiers: [], tronque: false };
     },
+    listerLeDossier: async (dossier, ref = 'main') => {
+      appels.total += 1;
+      return Object.keys(fichiers[ref] ?? {})
+        .filter((chemin) => chemin.startsWith(`${dossier}/`) && !chemin.slice(dossier.length + 1).includes('/'))
+        .map((chemin) => ({ chemin, empreinte: `blob:${chemin}` }));
+    },
     demandesOuvertes: async () => {
       appels.total += 1;
       return demandes;

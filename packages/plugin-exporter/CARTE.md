@@ -16,9 +16,12 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - scripts/build-ui-js.cjs : `dist/ui.js` par `construireUiAvecTravailleur` du socle : le bundle du Worker des tokens est construit d'abord, puis embarqué dans celui de l'écran (`__SOURCE_DU_WORKER_DE_TOKENS__`) ; le `buildSync` passé au socle ajoute le chargeur `text` pour `.svg` (logo de l'écran de chargement)
 - scripts/build-manifest.cjs : manifeste distribuable
 - tests/instantaneDeLaLecture.test.ts : égalité des contenus et des vérifications, transfert JSON, garde des champs et des ensembles
-- tests/calculDesTokens.test.ts : le Worker des tokens égale le calcul du sandbox (vue, contenu, changements, annonce, verdict) sur `fichierDeTaille` et `fichierDeVariables`, avec les mêmes octets pour les composés de format 4 ; génération, remplacement, file, replis du client, bundle sans `figma`
+- tests/calculDesTokens.test.ts : le Worker des tokens égale le calcul du sandbox (vue, contenu, changements, annonce, verdict) sur `fichierDeTaille` et `fichierDeVariables`, avec les mêmes octets pour les composés de format 4, des sorties réglées et un refus du kit ; génération, remplacement, file, replis du client, bundle sans `figma`
 - tests/stylesComposes.test.ts : conversions des textes, ombres et dégradés, défauts Figma, valeurs en dur selon la structure, références D2, libraries atteintes par les styles, modes et extensions perdus, collisions et constats du format 4
 - tests/interface/calculDesTokens.test.mjs : le vrai Worker sous Chromium, hors `test:ui` (`node --test` seul)
+- tests/sortiesDesTokens.test.ts : réglage effectif, état de chaque fichier de sortie, refus du kit en point bloquant, lecture de la base et publication d'une seule demande, sur forge en mémoire
+- tests/sortiesDansLesForges.test.ts : liste d'un dossier et suppressions dans une demande, GitHub et GitLab, sur réponses simulées
+- tests/aides/sortiesDesTokens.ts : un petit fichier de variables sans défaut, et sa version en `DISPLAY_P3` que le kit refuse
 - tests/sansBancDeVitesse.test.ts : absence du menu du banc de vitesse et des imports de son dossier dans les sources
 - tests/mesureTokens.test.ts : déclencheurs, étapes et comptes anonymes de la trace Tokens
 - tests/redondance.test.ts : injections de pertes et de couleurs, ajouts de variante et de pièce, références inutiles
@@ -48,15 +51,15 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - code.ts : routage de l'UI vers les commandes ; clé du choix local par collections, ou par styles sans collection
 - cession.ts : pause entre deux exports du dessin
 - base64.ts : encodage UTF-8/Base64 sans dépendance au sandbox
-- config.ts : configuration locale (dépôts, dépôt actif, clé de destination, reprise des anciennes clés) ; lecture et écriture du choix et des derniers envois de tokens par `clientStorage`
+- config.ts : configuration locale (dépôts, dépôt actif, clé de destination, reprise des anciennes clés) ; lecture et écriture du choix, des derniers envois de tokens (avec leurs fichiers de sortie) et du réglage des fichiers pour le code par `clientStorage`
 - fenetre.ts : bornes et clé de la fenêtre ; le socle la lit et la range
 - connexion.ts : ce que vaut la connexion au dépôt, et le geste qu'elle demande
 - prevol.ts : ce que l'analyse conclut avant d'écrire, et l'action qu'elle propose
 - sceau.ts : lecture seule du sceau de validation d'Architect : déclaration du fichier, verdict asynchrone de l'empreinte du composant Figma par la projection du socle et le hachage du kit, cause transmise au pied et texte du refus lu dans `ui/textes.ts` ; signature du dessin par variantes et parcours des maîtres locaux
 - cible.ts : ce sur quoi l'export porte ; cite variantes et layers par les mentions du kit
 - selection.ts : ce que la vue du composant cite de la sélection : jeu et variants, variante choisie
-- depot.ts : où écrire, lecture du dépôt et jugement du jumeau, collision, refus d'une variable absente (collection non exportée nommée), corps de la demande (collections exclues, premiers `com.ucm.id`) et comparaison de la lecture affichée à celle de Publier (`changementDuDepot`) ; tests/code.test.ts
-- messages.ts : les deux sens de la frontière sandbox ↔ UI ; requêtes et réponses du Worker des tokens
+- depot.ts : où écrire, lecture du dépôt et jugement du jumeau, collision, refus d'une variable absente (collection non exportée nommée), corps de la demande (collections exclues, premiers `com.ucm.id`, fichiers de sortie touchés et provenance du réglage), lecture des fichiers de sortie de la base, publication de `tokens.json`, des sorties et des retraits en une demande, et comparaison de la lecture affichée à celle de Publier (`changementDuDepot`) ; tests/code.test.ts
+- messages.ts : les deux sens de la frontière sandbox ↔ UI ; requêtes et réponses du Worker des tokens ; `regler-sorties` et `sorties-du-plugin`
 - modeDOuverture.ts : mode initial selon les nœuds sélectionnés
 - ui/ : interface du plugin
 
@@ -96,12 +99,13 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - garde.ts : comparaison pure de l'export filtré au complet par les lecteurs du kit, champs des composés et réglages Figma résolus dans leurs seuls axes, écarts de valeur, type, référence et feuille absente, constats bloquants ; `tableDeReference` calcule chaque feuille à la première comparaison et `garderAvecLaReference` reprend cette table ; tests/gardeDeLExportFiltre.test.ts, tests/equivalenceDeLExportFiltre.test.ts
 - graisses.ts : type d'une graisse STRING, décidé sur tout le graphe d'alias
 - mouvement.ts : une TIMING en durée, une EASING en courbe, et les easings sans courbe
+- sorties.ts : les fichiers pour le code (P52) : réglage effectif (clé `sorties` du dépôt, sinon réglage du plugin), fichiers candidats d'un dossier, état de chaque fichier (`nouveau`, `modifie`, `inchange`, `retrait`) et nombre de lignes, points bloquants des refus du kit rangés par collection ; appelle `fichiersDeSortie` ; sans lecture ; tests/sortiesDesTokens.test.ts, tests/code.test.ts (« P52 4.2 »)
 - rangement.ts : clé du poste (dépôt, ou fichier en export local, key des styles sans collection), tables du choix et des derniers envois, lecture des choix anciens et des dossiers de styles, plafonds des aplatis, source du choix à l'ouverture ; fonctions pures ; tests/rangementDesTokens.test.ts, tests/choix.test.ts
 - stylesComposes.ts : construction des typographies, ombres et dégradés du format 4 depuis les copies ; `stylesAConstruire` donne les sortes présentes au choix ; réglages Figma hors défaut dans leur extension, valeurs en dur selon la structure, constats bloquants des formes non publiables et des chemins en collision ; résolution des liaisons fournie par exportTokens.ts ; tests/stylesComposes.test.ts
 
 ## src/forges/
-- forge.ts : port des forges, liste des blobs et troncature, lecture et datation communes de l'historique, lecture du corps JSON d'une réponse réussie (`corpsJsonDeLaReponse`)
+- forge.ts : port des forges, liste des blobs et troncature, liste d'un dossier sans ses sous-dossiers (`listerLeDossier`), fichiers à écrire et à supprimer d'une demande, lecture et datation communes de l'historique, lecture du corps JSON d'une réponse réussie (`corpsJsonDeLaReponse`)
 - termes.ts : mots et limites de chaque forge
 - index.ts : l'adaptateur que la configuration désigne
-- github.ts : branche, fichiers et pull request par les API Contents et Git Data de GitHub
-- gitlab.ts : commit atomique et merge request par l'API GitLab
+- github.ts : branche, fichiers, suppressions (`sha: null`) et pull request par les API Contents et Git Data de GitHub
+- gitlab.ts : commit atomique (créations, mises à jour, suppressions) et merge request par l'API GitLab

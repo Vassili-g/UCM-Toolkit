@@ -1269,7 +1269,7 @@ lu, en export local ou sans dossier, la recherche ne produit aucune mention.
 Publier renvoie l'empreinte du pied. Le sandbox relit les variables et le Worker
 vérifie le contenu avec le choix affiché. Il le refuse dans cet ordre : empreinte différente (le
 fichier ou le choix a changé), cible de library illisible (M15), point bloquant de
-l'export (modes perdus, collisions de chemin), écart que la garde de l'export filtré
+l'export (modes perdus, collisions de chemin, refus des fichiers pour le code), écart que la garde de l'export filtré
 trouve avec l'export complet du même fichier (`verifierLExport`). Il relit ensuite le
 dépôt et compare à l'affichage la dernière publication retenue (M1), par son contenu et
 son chemin. Il refuse quand l'historique lu à l'affichage ne se lit plus, ou quand la
@@ -1285,6 +1285,39 @@ publication, configuration invalide) et celui que le pied demande quand le choix
 dépôt est « non lu » (`telecharger-tokens`) ne rangent rien. Le secours applique le choix
 rangé sous la clé du dépôt.
 
+**Les fichiers pour le code (P52, 4.2) partent dans la demande de `tokens.json`.** Le kit les écrit
+(`fichiersDeSortie`, lecteurs navigateur) ; le plugin choisit le réglage, lit ce que la base garde, juge
+l'état de chaque fichier et les dépose.
+
+- **Le réglage effectif d'un dépôt.** Une clé `sorties` non vide de son `ucm.config.json` l'emporte, avec la
+  provenance `depot` ; une liste vide ne déclare rien. Sinon le plugin applique son propre réglage, rangé dans la
+  table `sortiesDesTokens` de `clientStorage` par identité de dépôt, avec la provenance `plugin` : un interrupteur
+  (éteint par défaut), un format, un découpage et un dossier. Le kit valide ce réglage comme un
+  `ucm.config.json` (`champsInvalidesDeLaConfiguration`, chemin de `tokens.json` du dépôt compris) ; un réglage
+  refusé ne s'écrit pas, et un réglage devenu invalide face à un dépôt bloque la publication. Interrupteur éteint
+  et clé absente : aucune sortie, aucun fichier retiré. La CLI ne lit que `ucm.config.json` : elle ne connaît pas
+  un réglage du plugin, et le corps de la demande le dit. `regler-sorties` écrit le réglage du dépôt actif et
+  relit le dépôt ; `sorties-du-plugin` le rend à l'écran. Le réglage effectif et sa provenance arrivent
+  avec `contenu-construit` (`sorties`).
+- **La lecture du dépôt** liste le dossier de chaque sortie sans ses sous-dossiers (`listerLeDossier` : GitHub
+  descend l'arbre segment par segment, GitLab lit `repository/tree` page par page), puis lit chaque `.ts` et
+  chaque `.json` du dossier : le kit nomme un fichier d'après son `$type`, sans liste fermée. Le chemin de
+  `tokens.json` du dépôt n'est jamais candidat. Une forge qui refuse une liste rend le dépôt « non lu ».
+- **L'état de chaque fichier** est `nouveau`, `modifie`, `inchange` ou `retrait`, avec un nombre de lignes
+  (le plus grand des lignes ajoutées et retirées, comptées en multiensemble). Un fichier candidat que la sortie ne
+  produit plus est en `retrait` seulement s'il porte la marque d'UCM : l'en-tête du kit en première ligne d'un
+  `.ts`, ou, pour un `.json`, son chemin dans `sortis` du dernier envoi rangé (`derniersEnvoisDesTokens`), seule
+  mémoire des `.json` sortis. Tout autre fichier reste en place.
+- **Un refus du kit** (`reference-nulle`, `cycle`, `deux-axes`, `collection-etendue`, `espace-de-couleur`,
+  `modes-illisibles`, `type-absent`) devient un point bloquant `danger`, un par collection du token (préfixe le
+  plus long du chemin), dont le titre nomme la collection comme les autres points de la carte des collections.
+  `construireLeContenu` le montre, `verifierLExport` le refuse à Publier.
+- **Publier** écrit dans une seule demande `tokens.json`, les fichiers nouveaux ou modifiés et les retraits.
+  Rien n'est à publier quand `tokens.json` est identique et que chaque fichier est inchangé. Quand seuls des
+  fichiers de sortie changent, `tokens.json` n'est écrit que si la base en diffère. Sans sortie réglée, la publication
+  garde son comportement. Le corps de la demande liste les fichiers touchés et d'où vient le réglage. Le plugin
+  range `sortis` avec le dernier envoi ; sans sortie réglée, il garde celui de la publication précédente.
+
 - **GitHub** lit la ref de base. Pour un fichier, il crée la branche, écrit par
   l'API Contents, puis ouvre la pull request. Pour plusieurs fichiers, il lit le
   commit et l'arbre de base. Chaque version fournie doit correspondre au blob
@@ -1292,13 +1325,15 @@ rangé sous la clé du dépôt.
   refuse la publication en nommant le chemin, avant toute création de branche.
   L'API Git Data crée un arbre depuis `base_tree`, puis un commit dont le parent
   est la tête lue. La branche est créée sur ce commit, puis la pull request est
-  ouverte. L'API Contents omet le contenu des
+  ouverte. Un fichier à supprimer porte la version lue et sort de l'arbre par une entrée `sha: null` ;
+  une suppression passe toujours par l'arbre. L'API Contents omet le contenu des
   fichiers supérieurs à 1 Mo : le plugin lit alors le blob Git correspondant
   avant de comparer. Si l'écriture ou l'ouverture échoue, la branche est
   supprimée avant le repli local.
 - **GitLab** crée la branche et les fichiers par un seul commit
   (`POST /projects/:id/repository/commits`). Une action par fichier vaut `update`
-  avec son `last_commit_id` quand il existe sur la base, sinon `create`.
+  avec son `last_commit_id` quand il existe sur la base, sinon `create` ; un fichier à supprimer
+  est une action `delete` avec son `last_commit_id`.
   Le commit part du premier `commit_id` fourni par les versions lues, sinon de
   la tête de la base.
   `force` n'est jamais posé. GitLab refuse en 400 une branche qui existe déjà et
@@ -1309,7 +1344,7 @@ rangé sous la clé du dépôt.
   Le projet, le chemin d'un fichier et le nom d'une branche forment chacun un
   seul segment d'URL, et le jeton part dans l'en-tête `PRIVATE-TOKEN`.
 
-La forge écrit tous les fichiers reçus. L'appelant écarte les fichiers inchangés.
+La forge écrit tous les fichiers reçus et supprime ceux qu'on lui désigne, en un seul commit. L'appelant écarte les fichiers inchangés ; une demande sans fichier à écrire ni à supprimer est refusée.
 
 GitLab ne vérifie pas `last_commit_id` quand le commit donne son point de
 départ. Le commit part de la version lue : un changement de la base entre la

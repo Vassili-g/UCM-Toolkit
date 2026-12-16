@@ -19,6 +19,8 @@ import {
 } from './tokens/rangement';
 import type { CleDuPoste, EnvoiRange } from './tokens/rangement';
 import type { TokensAplatis } from './tokens/changements';
+import { REGLAGE_DU_PLUGIN_PAR_DEFAUT, champsInvalidesDuReglage, reglageDuPluginLisible } from './tokens/sorties';
+import type { ReglageDuPlugin } from './tokens/sorties';
 
 /**
  * Champs visibles et éditables dans la page de configuration.
@@ -68,6 +70,8 @@ const STORAGE_KEYS = {
   choixDesTokens: 'choixDesTokens',
   /** Table de même clé vers le dernier aplati envoyé, le choix qui l'a produit et sa date (M3). */
   derniersEnvoisDesTokens: 'derniersEnvoisDesTokens',
+  /** Table de même clé vers le réglage des fichiers pour le code de ce dépôt (P52, 4.2) ; sans entrée, le réglage éteint. */
+  sortiesDesTokens: 'sortiesDesTokens',
 } as const;
 
 /**
@@ -555,7 +559,10 @@ export async function rangerLeChoixDuPoste(cle: CleDuPoste, choix: SelectionDeTo
 export async function lireLeDernierEnvoi(cle: CleDuPoste): Promise<EnvoiRange | null> {
   const rangee = trouverLaRangee<EnvoiRange>(await figma.clientStorage.getAsync(STORAGE_KEYS.derniersEnvoisDesTokens), cle);
   if (!rangee || selectionLisible(rangee.choix) === null) return null;
-  return { choix: rangee.choix, date: typeof rangee.date === 'string' ? rangee.date : null, aplati: rangee.aplati ?? null, tropGrand: rangee.tropGrand === true, taille: rangee.taille };
+  return {
+    choix: rangee.choix, date: typeof rangee.date === 'string' ? rangee.date : null, aplati: rangee.aplati ?? null, tropGrand: rangee.tropGrand === true, taille: rangee.taille,
+    ...(Array.isArray(rangee.sortis) && rangee.sortis.every((chemin) => typeof chemin === 'string') ? { sortis: rangee.sortis } : {}),
+  };
 }
 
 /**
@@ -564,9 +571,9 @@ export async function lireLeDernierEnvoi(cle: CleDuPoste): Promise<EnvoiRange | 
  * rangement ne doit jamais faire échouer une publication ni l'enregistrement d'un dépôt.
  */
 export async function rangerLeDernierEnvoi(
-  cle: CleDuPoste, aplati: TokensAplatis, choix: SelectionDeTokens, date: string | null, ecritLe = Date.now(),
+  cle: CleDuPoste, aplati: TokensAplatis, choix: SelectionDeTokens, date: string | null, ecritLe = Date.now(), sortis?: readonly string[],
 ): Promise<'range' | 'trop-grand' | 'plein'> {
-  const envoi = preparerUnEnvoi(aplati, choix, date);
+  const envoi = preparerUnEnvoi(aplati, choix, date, sortis);
   try {
     const table = poserLaRangee<EnvoiRange>(await figma.clientStorage.getAsync(STORAGE_KEYS.derniersEnvoisDesTokens), cle, envoi, ecritLe);
     const posee = table[cle.cle].at(-1)!;
@@ -574,5 +581,30 @@ export async function rangerLeDernierEnvoi(
     return envoi.tropGrand ? 'trop-grand' : 'range';
   } catch {
     return 'plein';
+  }
+}
+
+/** Le réglage des fichiers pour le code que ce dépôt a rangé sur ce poste ; éteint quand il n'en a jamais rangé ou que la valeur est illisible. */
+export async function lireLeReglageDesSorties(cle: CleDuPoste): Promise<ReglageDuPlugin> {
+  const rangee = trouverLaRangee<{ reglage: unknown }>(await figma.clientStorage.getAsync(STORAGE_KEYS.sortiesDesTokens), cle);
+  return (rangee && reglageDuPluginLisible(rangee.reglage)) || REGLAGE_DU_PLUGIN_PAR_DEFAUT;
+}
+
+/**
+ * Range le réglage des sorties de ce dépôt. Un réglage que le kit refuserait dans `ucm.config.json` ne s'écrit pas : la réponse nomme ses
+ * champs invalides. Un stockage qui refuse l'écriture rend `plein`.
+ */
+export async function ecrireLeReglageDesSorties(
+  cle: CleDuPoste, reglage: ReglageDuPlugin, ecritLe = Date.now(),
+): Promise<{ etat: 'range' | 'plein' } | { etat: 'invalide'; champs: string[] }> {
+  const champs = [...(typeof reglage.actif === 'boolean' ? [] : ['actif']), ...champsInvalidesDuReglage(reglage)];
+  if (champs.length > 0) return { etat: 'invalide', champs };
+  try {
+    const table = await figma.clientStorage.getAsync(STORAGE_KEYS.sortiesDesTokens);
+    const { actif, format, decoupage, dossier } = reglage;
+    await figma.clientStorage.setAsync(STORAGE_KEYS.sortiesDesTokens, poserLaRangee(table, cle, { reglage: { actif, format, decoupage, dossier } }, ecritLe));
+    return { etat: 'range' };
+  } catch {
+    return { etat: 'plein' };
   }
 }

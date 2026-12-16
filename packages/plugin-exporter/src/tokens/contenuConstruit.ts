@@ -16,6 +16,8 @@ import type { LectureDesVariables, TokensExport } from './exportTokens';
 import type { ConstatDeCollection } from './collections';
 import { constatsDeLaGarde, garderAvecLaReference, tableDeReference, type TableDeReference } from './garde';
 import { vueDuChoix } from './vueDuChoix';
+import { sortiesAffichees, sortiesDuContenu } from './sorties';
+import type { SortiesDuContenu, SortiesDuDepot } from './sorties';
 
 /**
  * Un point bloquant de l'export, tel que la carte commune le rend : ce que `verifierLExport` refuse, montré avant le clic. Les `nodeIds` ne
@@ -28,15 +30,21 @@ export type PointBloquant = Pick<PointACorriger, 'famille' | 'titre' | 'impact' 
  * se grise pas pareil. `warnings` : les avertissements non bloquants de l'export, que la carte des tokens montre à vérifier ; les points
  * `danger` en sont absents. `bloquants` : ces points `danger`, que la carte des tokens montre en tête et qui grisent le pied. La garde de
  * l'export filtré ne tourne qu'au clic (`verifierLExport`) : elle construit l'export complet, trop lent pour chaque case cochée.
+ * `sorties` : le réglage effectif des fichiers pour le code et l'état de chaque fichier ; absent sans dépôt lu. Un refus du kit y est un
+ * point de `bloquants`, rangé par la collection de son token.
  */
 export type ContenuConstruit =
-  | { contenu: string; empreinte: string; verdict: { jumeau: LectureDuDepot['jumeau']; refus: string | null } | null; depot: EtatDuDepot['etat']; erreur: null; warnings: string[]; bloquants: PointBloquant[] }
-  | { contenu: null; empreinte: null; verdict: null; depot: EtatDuDepot['etat']; erreur: string; warnings: string[]; bloquants: PointBloquant[] };
+  | { contenu: string; empreinte: string; verdict: { jumeau: LectureDuDepot['jumeau']; refus: string | null } | null; depot: EtatDuDepot['etat']; erreur: null; warnings: string[]; bloquants: PointBloquant[]; sorties?: SortiesDuContenu }
+  | { contenu: null; empreinte: null; verdict: null; depot: EtatDuDepot['etat']; erreur: string; warnings: string[]; bloquants: PointBloquant[]; sorties?: SortiesDuContenu };
 
-export function construireLeContenu(lecture: LectureDesVariables, choix: EtatDuChoix, depot: EtatDuDepot): ContenuConstruit {
+/**
+ * `sortis` : les fichiers que la dernière publication de ce dépôt a sortis (`EnvoiRange.sortis`), qui seuls autorisent le retrait d'un `.json`.
+ */
+export function construireLeContenu(lecture: LectureDesVariables, choix: EtatDuChoix, depot: EtatDuDepot, sortis?: readonly string[]): ContenuConstruit {
   try {
     const sortie = construireLesTokens(lecture, choix);
     const { content, warnings, parties } = sortie;
+    const sorties = depot.etat === 'lu' ? sortiesDuContenu(content, depot.sorties, sortis, () => releverLesCollections(lecture).collections) : null;
     return {
       contenu: content,
       empreinte: empreinteDuTexte(content),
@@ -44,7 +52,8 @@ export function construireLeContenu(lecture: LectureDesVariables, choix: EtatDuC
       depot: depot.etat,
       erreur: null,
       warnings: warnings.filter((phrase) => parties.get(phrase)?.severite !== 'danger'),
-      bloquants: pointsDanger(sortie).map(pointBloquant),
+      bloquants: [...pointsDanger(sortie), ...(sorties?.points ?? [])].map(pointBloquant),
+      ...(sorties && depot.etat === 'lu' && depot.sorties ? { sorties: sortiesAffichees(depot.sorties, sorties.fichiers) } : {}),
     };
   } catch (erreur) {
     if (erreur instanceof TokensExportError) return { contenu: null, empreinte: null, verdict: null, depot: depot.etat, erreur: erreur.message, warnings: [], bloquants: [] };
@@ -134,13 +143,15 @@ export function verifierLExport(
   choix: EtatDuChoix,
   empreinte: string | null,
   construire: typeof construireLesTokens = construireLesTokens,
+  sorties?: SortiesDuDepot,
 ): ExportVerifie {
-  if (construire !== construireLesTokens) return calculerLeVerdict(lecture, choix, empreinte, construire);
-  // Le verdict ne dépend que de la lecture, du choix et de l'empreinte, refus compris : une relecture de Figma vide la mémoire.
-  return memoireDeLaLecture(verdictsParLecture, lecture).garder(JSON.stringify([choix, empreinte]), () => calculerLeVerdict(lecture, choix, empreinte, construire));
+  if (construire !== construireLesTokens) return calculerLeVerdict(lecture, choix, empreinte, construire, sorties);
+  // Le verdict ne dépend que de la lecture, du choix, de l'empreinte et du réglage des sorties, refus compris : une relecture de Figma vide la mémoire.
+  const cle = JSON.stringify([choix, empreinte, sorties?.reglages ?? null, sorties?.champsInvalides ?? null]);
+  return memoireDeLaLecture(verdictsParLecture, lecture).garder(cle, () => calculerLeVerdict(lecture, choix, empreinte, construire, sorties));
 }
 
-function calculerLeVerdict(lecture: LectureDesVariables, choix: EtatDuChoix, empreinte: string | null, construire: typeof construireLesTokens): ExportVerifie {
+function calculerLeVerdict(lecture: LectureDesVariables, choix: EtatDuChoix, empreinte: string | null, construire: typeof construireLesTokens, reglees?: SortiesDuDepot): ExportVerifie {
   compteursDeLaReference.verdictsCalcules += 1;
   let sortie: TokensExport;
   let complet: TableDeReference;
@@ -155,6 +166,8 @@ function calculerLeVerdict(lecture: LectureDesVariables, choix: EtatDuChoix, emp
   }
   const illisibles = vueDuChoix(lecture, choix).blocages;
   if (illisibles.length > 0) return { ok: false, refus: refusDesCibles(illisibles), points: [] };
-  const points = bloquantsDeLExport(sortie, complet);
+  // Les fichiers pour le code se refusent comme les points de l'export : un refus du kit bloque la publication.
+  const sorties = sortiesDuContenu(sortie.content, reglees, undefined, () => releverLesCollections(lecture).collections);
+  const points = [...bloquantsDeLExport(sortie, complet), ...(sorties?.points ?? [])];
   return points.length > 0 ? { ok: false, refus: refusDesPoints(points), points } : { ok: true, contenu: sortie.content, warnings: sortie.warnings };
 }
