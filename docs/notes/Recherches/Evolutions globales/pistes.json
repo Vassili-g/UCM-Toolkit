@@ -2538,6 +2538,47 @@
       "risques": [
         "Une chaîne d’alias qui traverse deux axes demande une combinaison de modes que l’export ne produit pas (D5 de P23)."
       ]
+    },
+    {
+      "id": "P53",
+      "titre": "UCM Architect relie les styles locaux de texte et d’ombre aux variables du fichier quand ils citent encore une variable renommée ou venue d’une ancienne library",
+      "titreCourt": "Styles liés à des variables périmées",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Styles liés à des variables périmées/RECHERCHE-STYLES-LIES-A-DES-VARIABLES-PERIMEES.md",
+      "plan": "docs/notes/Recherches/Styles liés à des variables périmées/PLAN-STYLES-LIES-A-DES-VARIABLES-PERIMEES.md",
+      "resume": "Ce qu’il fait : Architect lit la variable que chaque champ d’un style local lie, et, quand elle est distante ou absente des collections locales, propose la variable locale de même nom lu (casse et formes tolérées du vocabulaire), seule candidate. Où : packages/kit/src/controles/, packages/plugin-architect/src/. Pourquoi : un composant validé par Architect reste bloqué dans l’Exporter, car ses styles citent typography.label.large.fontsize quand le dépôt publie font-size.",
+      "importance": "haute",
+      "raisonImportance": "Le composant Button, validé par Architect, ne se publie pas : ses quatre champs de typographie citent des variables absentes des tokens du dépôt.",
+      "prio": 1,
+      "prioDuMainteneur": {
+        "prio": 1,
+        "raison": "Demandé par le mainteneur le 16 décembre, après le blocage de Button dans l’Exporter."
+      },
+      "dependances": [
+        "P47"
+      ],
+      "complexite": "m",
+      "raisonComplexite": "La lecture des liaisons des styles, un constat du kit qui reprend le rapprochement de C86, et l’écriture d’une liaison sur un style.",
+      "coutHumain": "Appliquer la correction sur le fichier du consommateur, puis republier Button.",
+      "points": [
+        {
+          "chemin": "packages/kit/src/controles/",
+          "action": "modifier",
+          "quoi": "Constat des champs de style liés à une variable distante ou absente, avec la correction à un seul candidat."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/",
+          "action": "modifier",
+          "quoi": "Lecture de la variable liée par chaque champ de style, et écriture de la nouvelle liaison."
+        }
+      ],
+      "criteresDeFin": [
+        "Un style local lié à une variable dont le nom lu égale celui d’une seule variable locale reçoit une correction cochée qui le relie à celle-ci.",
+        "Après la correction, l’Exporter ne signale plus de variable absente pour ce style."
+      ],
+      "risques": [
+        "Un style venu d’une library ne s’écrit pas depuis le fichier qui l’utilise."
+      ]
     }
   ]
 }

@@ -1,0 +1,31 @@
+# Plan de P53 : relier les styles aux variables du fichier
+
+UCM Architect voit qu'un style local lie une variable distante ou absente des collections locales, et le relie à la seule variable locale de même nom lu. La recherche [RECHERCHE-STYLES-LIES-A-DES-VARIABLES-PERIMEES.md](./RECHERCHE-STYLES-LIES-A-DES-VARIABLES-PERIMEES.md) donne le cas de Button et les questions Q1 à Q3.
+
+## Règle du plan
+
+Chaque case cochée porte le hash de son commit. Le rapprochement des noms a un seul propriétaire, `nomSansCasseNiFamille` de `packages/kit/src/controles/ancienneLibrary.ts` : C96 l'importe et ne le recopie pas. Une correction n'existe que pour un seul candidat. La session P46 modifie `packages/kit/src/controles/` : 1.1 commence après son lot 3.10.
+
+## Étape 1. Le constat
+
+- [ ] 1.1 Lecture. `lectureDesStyles.ts` rend, pour chaque champ lié d'un style local de texte ou d'ombre, la variable liée : identifiant, clé, nom, collection, type, `distante`. Le style d'une library est lu avec sa marque `distant`. Test sur un faux Figma.
+  - Dépend de : Q1, P46 3.10. Agent : `implementeur`.
+- [ ] 1.2 Constat C96 dans `packages/kit/src/controles/styles.ts`, inscrit dans `codes.ts`. Candidats : les variables locales de même collection lue, de même nom lu, du type du champ. Un candidat donne une correction, cochée à valeur égale et décochée sinon. Zéro ou deux candidats, ou un style distant, donnent un constat sans correction. Tests : `fontsize` vers `font-size`, deux candidats, aucun candidat, valeurs différentes, style distant.
+  - Dépend de : 1.1, Q2, Q3. Agent : `implementeur-exigeant`, car C86 et C96 lisent la même règle de nom.
+
+## Étape 2. L'écriture
+
+- [ ] 2.1 Architect applique la correction : `setBoundVariable` sur le style de texte, `setBoundVariableForEffect` sur l'effet du style d'ombre. Un test rejoue l'analyse, puis Appliquer, puis une nouvelle analyse sans C96.
+  - Dépend de : 1.2. Agent : `implementeur`.
+
+## Étape 3. Le message de l'Exporter
+
+- [ ] 3.1 Quand une variable absente vient d'un style, le message de blocage nomme le style et renvoie à Architect. Textes par la skill `rediger-diagnostics-ucm`.
+  - Dépend de : 1.2. Agent : `implementeur`.
+
+## Étape 4. Fin
+
+- [ ] 4.1 Vérification complète, `npm run vues`, publication du kit par la skill `publier-paquets`.
+  - Dépend de : 2.1, 3.1. Agent : conversation principale, `verificateur`.
+- [ ] 4.2 Recette : Architect relie les styles de Button dans le fichier du consommateur, puis l'Exporter publie Button sans blocage.
+  - Dépend de : 4.1. Agent : mainteneur.
