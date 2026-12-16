@@ -16,8 +16,9 @@ Au plus deux agents travaillent en même temps, plus la conversation principale.
 | B | 2.1 (`chercheur`) et 4.1 (Codex), puis 2.2 (conversation principale) | rien ; 2.2 attend 1.1 et 2.1 |
 | C | 3.1 (`implementeur-exigeant`) et 3.2 (`implementeur`) | 1.1 |
 | D | 3.3, puis 3.4 (`implementeur`) | 3.1, 3.2 |
-| E | 5.1 (`implementeur`) et 4.2 (`implementeur-exigeant`) | 3.4, 4.1 |
-| F | 2.3 (mainteneur), puis 4.3 et 4.4 (`implementeur`) | 2.2, 4.2 |
+| E | 3.5 (`implementeur`) et 3.6 (`implementeur`) | 2.3 |
+| F | 4.2 (`implementeur-exigeant`) et 5.1 (`implementeur`) | 3.5, 4.1 |
+| G' | 4.3, puis 4.4 (`implementeur-exigeant`, `implementeur`) | 3.6, 4.2 |
 | G | 6.1 à 6.3 (conversation principale, `verificateur`), puis 7.1 (mainteneur) | tout |
 
 ## Étape 0. Mesures et décisions
@@ -42,7 +43,7 @@ Au plus deux agents travaillent en même temps, plus la conversation principale.
   - Dépend de : rien. Agent : `chercheur`.
 - [x] 2.2 (Maquettes/MAQUETTE-SORTIES.html) Maquettes HTML des options d'export dans le mode Tokens, sur la galerie réelle de l'Exporter, en thème sombre. Trois écrans au moins : les fichiers produits et leur destination sous le choix des collections, le réglage des sorties (format, découpage, valeurs finales ou références) selon Q5, et la bande des changements qui nomme les fichiers de sortie modifiés. Un état de refus montre une chaîne qui traverse deux axes, avec le token et le geste. Textes en phrases simples pour le designer, par la skill `rediger-diagnostics-ucm`. Un tableau de questions termine la maquette.
   - Dépend de : 1.1, 2.1. Agent : la conversation principale.
-- [ ] 2.3 (mainteneur) Validation des maquettes et réponses à leurs questions.
+- [x] 2.3 (mainteneur, maquette seconde version) Validation des maquettes et réponses à leurs questions. Les onze recommandations sont retenues. Le réglage vit dans le plugin, par dépôt, et la clé `sorties` de `ucm.config.json` l'emporte (Q5 révisée, section 6.1 de la recherche). Le premier livrable propose TypeScript et JSON, un fichier par type ou un seul.
   - Dépend de : 2.2. Agent : le mainteneur.
 
 ## Étape 3. Le kit
@@ -56,15 +57,20 @@ Au plus deux agents travaillent en même temps, plus la conversation principale.
 - [x] 3.4 (64c53383) Configuration et oracle. Le kit lit et valide la clé `sorties` de `ucm.config.json` (`packages/kit/src/format/configuration.ts`, `champsInvalidesDeLaConfiguration`), avec son schéma. Le script 0.2 se relance sur la sortie de 3.3 tirée de l'export du client : chaque valeur des thèmes retrouvée à 0.2 sort à l'identique, ou l'écart est listé avec sa raison.
   - Fichiers : `packages/kit/src/format/configuration.ts`, un test du kit, `_local/p52/`. Dépend de : 0.2, 3.3. Agent : `implementeur`, avec 3.3.
 
+- [ ] 3.5 JSON et fichier unique. `fichiersDeSortie` et la validation de la clé `sorties` admettent `format: "json"` et `decoupage: "fichier-unique"`, avec les formes de la section 6.2 de la recherche. La configuration refuse une sortie dont un fichier aurait le chemin de `tokens.json`. Tests : chaque combinaison, octets identiques à deux appels, JSON relu par `JSON.parse` égal à l'objet TypeScript.
+  - Fichiers : `packages/kit/src/lecteurs/fichiers-de-sortie.mjs`, `packages/kit/src/format/configuration.ts`, leurs tests. Dépend de : 2.3. Agent : `implementeur`.
+- [ ] 3.6 Signes. Le référentiel des signes (`packages/kit/src/referentiel/signes.ts`) reçoit `fichiers-produits` et `typescript`, tracés de la maquette. `synchroniser` prend le tracé plein de Font Awesome Free Solid 6.7.2, arrows-rotate, sur sa grille de 512, comme `reglages` ; les barres d'Exporter et d'Architect et le bouton de connexion de Palettes le reçoivent. La planche des signes se régénère par `npm run vues`.
+  - Fichiers : `packages/kit/src/referentiel/signes.ts`, ses tests, les galeries touchées. Dépend de : 2.3. Agent : `implementeur`.
+
 ## Étape 4. Le plugin
 
 - [x] 4.1 (75418a11) Plusieurs fichiers par demande de fusion. `EcritureDemandee` (`src/forges/forge.ts`) porte une liste de fichiers. GitLab les écrit en un commit par la liste `actions` de `POST /repository/commits` (`src/forges/gitlab.ts`). GitHub passe par l'API Git Data : blobs, arbre, commit, puis mise à jour de la branche (`src/forges/github.ts`). Un fichier qui n'a pas changé ne s'écrit pas. Les publications d'un seul fichier, contrat ou `tokens.json`, gardent leur comportement. Tests des deux forges sur des réponses simulées, dont l'échec au milieu d'une écriture.
   - Fichiers : `packages/plugin-exporter/src/forges/`, `tests/github.test.ts`, `tests/gitlab.test.ts`. Dépend de : rien. Agent : Codex (lot isolé aux tests clairs), sinon `implementeur-exigeant`.
-- [ ] 4.2 Sorties dans le calcul du mode Tokens. Le Worker (`src/ui/calculDesTokens*.ts`) appelle la fonction de 3.3 sur le contenu construit, avec le réglage lu dans `ucm.config.json` du dépôt. Le repli du sandbox exécute le même code, et le test d'équivalence entre le Worker et le sandbox couvre une sortie. Un refus de 3.1 bloque la publication comme un point bloquant de l'export. Publier dépose `tokens.json` et les fichiers de sortie dans la même demande, au chemin réglé (Q4).
-  - Fichiers : `src/ui/calculDesTokens*.ts`, `src/tokens/contenuConstruit.ts`, `src/depot.ts`, `src/messages.ts`. Dépend de : 3.4, 4.1. Agent : `implementeur-exigeant`.
-- [ ] 4.3 Interface des sorties, fidèle aux maquettes validées : chaque valeur visuelle de 2.2 citée dans le prompt, et un test qui compare la galerie à la maquette. États de galerie pour chaque écran de 2.2.
-  - Fichiers : `src/ui/`, `galerie/`. Dépend de : 2.3, 4.2. Agent : `implementeur-exigeant`.
-- [ ] 4.4 Textes de l'interface et de la demande de fusion (liste des fichiers de sortie modifiés), par la skill `rediger-diagnostics-ucm`.
+- [ ] 4.2 Sorties dans le calcul du mode Tokens. Le Worker (`src/ui/calculDesTokens*.ts`) appelle la fonction de 3.3 sur le contenu construit. Le réglage vient de la clé `sorties` de `ucm.config.json` quand le dépôt la déclare, sinon du réglage du plugin rangé pour ce dépôt, comme les autres réglages par dépôt. Le repli du sandbox exécute le même code, et le test d'équivalence entre le Worker et le sandbox couvre une sortie. Un refus de 3.1 bloque la publication comme un point bloquant de l'export. Publier dépose `tokens.json` et les fichiers de sortie dans la même demande, au chemin réglé (Q4).
+  - Fichiers : `src/ui/calculDesTokens*.ts`, `src/tokens/contenuConstruit.ts`, `src/depot.ts`, `src/messages.ts`, le rangement des réglages par dépôt. Dépend de : 3.5, 4.1. Agent : `implementeur-exigeant`.
+- [ ] 4.3 Interface des sorties, fidèle à la maquette validée (`Maquettes/MAQUETTE-SORTIES.html`, écrans 1 à 6) : la section Fichiers envoyés et ses comptes, le refus rangé dans la carte de sa collection, l'interrupteur « Fichiers pour le code » des Réglages avec ses deux choix et son dossier, grisés quand `ucm.config.json` impose le réglage. Chaque valeur visuelle de la maquette citée dans le prompt, et un test qui compare la galerie à la maquette. États de galerie pour chaque écran.
+  - Fichiers : `src/ui/`, `galerie/`. Dépend de : 3.6, 4.2. Agent : `implementeur-exigeant`.
+- [ ] 4.4 Textes de l'interface et de la demande de fusion (liste des fichiers de sortie modifiés), par la skill `rediger-diagnostics-ucm`. Le corps de la demande dit d'où vient le réglage, plugin ou `ucm.config.json`, pour qu'un développeur sache que la CLI ne connaît pas un réglage fait dans le plugin seul.
   - Fichiers : `src/ui/textes/`, `src/depot.ts`. Dépend de : 4.3. Agent : `implementeur`.
 
 ## Étape 5. La CLI
