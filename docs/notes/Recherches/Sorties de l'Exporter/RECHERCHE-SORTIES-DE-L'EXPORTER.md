@@ -1,6 +1,6 @@
 # Sorties de l'Exporter
 
-Recherche de P52, ouverte après la séance du 16 décembre avec le développeur d'un consommateur. Elle suit P23 ([recherche](../Plugin%20Exporter/RECHERCHE-SELECTION-ET-STYLE-DICTIONARY.md)) et P47 ([recherche](../Styles%20en%20tokens/RECHERCHE-STYLES-EN-TOKENS.md)). Les fichiers du consommateur restent dans `_local/p52/`, hors du dépôt.
+Recherche de P52, ouverte après la séance du 16 décembre avec le développeur d'un consommateur. Elle suit P23 ([recherche](../Plugin%20Exporter/RECHERCHE-SELECTION-ET-STYLE-DICTIONARY.md)) et P47 ([recherche](../Styles%20en%20tokens/RECHERCHE-STYLES-EN-TOKENS.md)). Les fichiers du consommateur restent dans `_local/client/`, hors du dépôt.
 
 ## 1. La demande
 
