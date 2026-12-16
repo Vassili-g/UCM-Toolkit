@@ -72,7 +72,7 @@ import { anomaliesDesPieces, constatsDesInstances, constatsDesPieces, couleursDe
 import { ouvrirLaMesure, fermerLaMesure, etape, compter, retenirLeMaximum, attendrePourLaMesure, mesurerLeCalcul, mesurerSousCompteur, type Compteur, type TraceDeMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { AnalyseAnnulee, creerContexteCooperatif, verifierLAnnulation, type ContexteCooperatif, type JetonDAnnulation, type OptionsDeCooperation } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 
-import { avecLesFondsDElevation, catalogueDuFichier, chargerLesValeurs, clesDesFondsDElevation, fondDeLaPageFigma, lireLeCatalogueDeLibrary, type OptionsDeCatalogue } from '../catalogue';
+import { avecLesFondsDElevation, catalogueDuFichier, chargerLesTaillesLibres, chargerLesValeurs, clesDesFondsDElevation, fondDeLaPageFigma, lireLeCatalogueDeLibrary, type OptionsDeCatalogue } from '../catalogue';
 import type { NoeudLu } from '../consommateurs';
 import { constatsDuMoteur, sansLesDoublonsDuMoteur, sansLesPointsDUnProprietaire } from '../constatsDuMoteur';
 import { avecLesMentionsDeLayers } from '../mentionsDesConstats';
@@ -1323,11 +1323,14 @@ async function catalogueSansFonds(releve: ReleveDeComposant, jeton: JetonDAnnula
           const replis = retenues.actives ? clesDesCandidatsDeRepliDeLAncienneLibrary(releve, { ...catalogue.catalogue, librariesActives: retenues.actives }) : [];
           // C20 cherche, pour un alias de token vers une primitive, le token de layout de même valeur : les valeurs des variables de layout des familles liées se chargent aussi.
           const remplacants = clesDesVariablesDeLayoutDesAliasDeComposant(releve, catalogue.catalogue);
-          return (await chargerLesValeurs(
+          const charge = (await chargerLesValeurs(
             portDeLecture(figma), catalogue.catalogue, [...liaisons.keys(), ...tailles, ...couleurs, ...replis, ...remplacants, ...clesDesFondsDElevation(catalogue.catalogue)], identifiantsParCle(releve),
             (nom, n) => compter(nom === 'imports' ? 'catalogueImports' : 'catalogueParIdentifiant', n),
             { ...options, annulee: () => jeton.leve },
           )).catalogue;
+          return chargerLesTaillesLibres(portDeLecture(figma), charge, identifiantsParCle(releve),
+            (nom, n) => compter(nom === 'imports' ? 'catalogueImports' : 'catalogueParIdentifiant', n),
+            { annulee: () => jeton.leve });
         }
       }
     }

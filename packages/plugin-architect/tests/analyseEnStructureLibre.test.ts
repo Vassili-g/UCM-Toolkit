@@ -15,6 +15,30 @@ import { fichierDeTest } from './outils/sceauDeTest';
 
 const DECLARATIONS: ReadonlyArray<[string, string]> = [['sans déclaration', ''], ['déclarée libre', texteDeLArchitectureDuFichier(false)]];
 
+test('en structure libre, l’analyse corrige une marge et un arrondi de même valeur par leurs scopes', async () => {
+  const document = baliseAction();
+  const modele = document.variables.find((v) => v.id === 'l|radius/sm')!;
+  assert.ok(modele);
+  for (const variable of document.variables) if (variable.resolvedType === 'FLOAT') variable.scopes = [];
+  const modes = Object.keys(modele.valuesByMode);
+  const valeurs = Object.fromEntries(modes.map((mode) => [mode, 4]));
+  const marge = { ...modele, id: 'marge-libre', key: 'cle-marge-libre', name: 'BaliseAction/alef', scopes: ['GAP'], valuesByMode: valeurs };
+  document.variables.push(marge);
+  document.collections.find((c) => c.id === marge.variableCollectionId)!.variableIds.push(marge.id);
+  modele.name = 'BaliseAction/bet'; modele.scopes = ['CORNER_RADIUS']; modele.valuesByMode = valeurs;
+  const racine = document.noeuds.find((n) => n.id === 'v')!;
+  racine.props.paddingLeft = 4;
+  racine.props.cornerRadius = 4;
+  racine.props.boundVariables = {};
+  const resultat = await analyserDocument(document, { declaration: texteDeLArchitectureDuFichier(false) });
+  for (const [champ, cle] of [['paddingLeft', marge.key], ['cornerRadius', modele.key]]) {
+    const c = resultat.constats.find((c) => c.code === 'C29' && c.layers.includes(racine.id) && c.faits.champ === champ);
+    assert.ok(c, champ);
+    assert.equal(c.correction?.apres.cle, cle);
+    assert.equal(c.question, undefined);
+  }
+});
+
 async function analyser(declaration: string, avecTokensDuComposant = false, collectionsDuComposant?: readonly string[]) {
   const fichier = fichierDeTest({ declaration });
   const messages: any[] = [];

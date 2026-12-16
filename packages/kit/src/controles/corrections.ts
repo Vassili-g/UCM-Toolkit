@@ -8,6 +8,7 @@ import { candidatDeLongueur, candidatDeLongueurParEtapes, classerLesCandidatsPar
 import { liaisonsDePeintureDUneLibraryAbsente, longueurDuLayer, verdictDeLaValeur } from './ancienneLibrary.js';
 import type { Constat, Correction } from './constat.js';
 import { axesDuReleve, axesDuReleveParEtapes, candidatsLibresParEtapes, estLaFamilleCouleur, estUnePieceInterne, etatReconnu, memeValeurDAxe, rangDuSegmentDAxe, roleDuToken, segmentDAxe, segmentEcritPourLaValeur, tokenVautPourLeLayer, tokensDuComposant, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
+import { scopeAdmetLeChamp } from './portees.js';
 import { rolesAdmisDuLayer } from './mapping.js';
 import { combinaisonDuLayer, couleurDeLiaison, type NiveauWcag } from './accessibilite.js';
 import { gardeLeDessin, memeCouleur } from './gardeDuDessin.js';
@@ -491,7 +492,8 @@ function* tokensDeTailleDuLayer(index: IndexDeCorrection, layer: LayerLu, varian
   const libre = index.libre;
   if (libre) {
     const tokens = yield* index.tokens();
-    return yield* candidatsLibresParEtapes(tokens, 'FLOAT', variant);
+    const possibles = yield* candidatsLibresParEtapes(tokens, 'FLOAT', variant);
+    return possibles.filter(({ variable }) => scopeAdmetLeChamp(variable, layer, { champ }));
   }
   const proprietes = proprietesDeComposantDuChamp(champ);
   if (proprietes.length === 0) return [];
@@ -722,23 +724,63 @@ function* candidatsDeCouleurLibre(
   const peintures = plage ? layer.texte?.plages.find((p) => p.debut === plage.debut && p.fin === plage.fin)?.peintures : layer.peintures;
   const peinture = peintures?.find((p) => p.champ === champ && p.indice === indice);
   if (peinture?.type !== 'SOLID' || !peinture.couleur) return [];
-  const modes = new Map<string, string>();
-  for (const collection of catalogue.collections) {
-    const mode = collection.modeParDefaut ?? collection.modes[0]?.id;
-    if (mode !== undefined) modes.set(collection.cle, mode);
-  }
-  const vue = combinaisonDuLayer(variant, layer, { modes, etiquette: '' }, catalogue);
+  const vue = vueDuLayerLibre(catalogue, variant, layer);
   const tokens = yield* index.tokens();
   const possibles = yield* candidatsLibresParEtapes(tokens, 'COLOR', variant);
   const candidats: VariableDuCatalogue[] = [];
   for (const { variable } of possibles) {
     yield;
-    if (variable.etat !== 'presente') continue;
+    if (variable.etat !== 'presente' || !scopeAdmetLeChamp(variable, layer, { champ, plage })) continue;
     const couleur = couleurDeLiaison(catalogue, variant, vue, variable.cle);
     if (couleur === 'mode-illisible') continue;
     if (memeCouleur(couleur, peinture.couleur, peinture.opacite)) candidats.push(variable);
   }
   return candidats;
+}
+
+/** La règle 3 lit le mode forcé du calque ou de son ancêtre, puis le défaut de la collection. */
+function vueDuLayerLibre(catalogue: CatalogueDeReference, variant: VariantLu, layer: LayerLu) {
+  const modes = new Map<string, string>();
+  for (const collection of catalogue.collections) {
+    const mode = collection.modeParDefaut ?? collection.modes[0]?.id;
+    if (mode !== undefined) modes.set(collection.cle, mode);
+  }
+  return combinaisonDuLayer(variant, layer, { modes, etiquette: '' }, catalogue);
+}
+
+/** Les candidats du composant précèdent les autres ; un FLOAT non lu empêche de prouver l'unicité. */
+function* taillesExactesLibres(
+  index: IndexDeCorrection, catalogue: CatalogueDeReference, variant: VariantLu, layer: LayerLu, champ: string, valeur: number,
+  possibles: readonly TokenDuComposant[],
+): Generator<void, { exacts: VariableDuCatalogue[]; complete: boolean }> {
+  const vue = vueDuLayerLibre(catalogue, variant, layer);
+  let complete = true;
+  const exacts: VariableDuCatalogue[] = [];
+  const comparer = function* (variables: readonly VariableDuCatalogue[]): Generator<void> {
+    for (const variable of variables) {
+      yield;
+      if (variable.etat !== 'presente') { complete = false; continue; }
+      if (!scopeAdmetLeChamp(variable, layer, { champ })) continue;
+      const candidat = yield* candidatDeLongueurParEtapes(catalogue, variable);
+      const mode = vue.modes.get(variable.collection);
+      const lue = mode === undefined ? undefined : candidat.parMode[mode];
+      if (lue === undefined) { complete = false; continue; }
+      if (Math.abs(lue - valeur) <= EGALITE_EN_PIXELS + 1e-9) exacts.push(variable);
+    }
+  };
+  yield* comparer(possibles.map(({ variable }) => variable));
+  if (exacts.length === 0) return { exacts, complete };
+  const tokens = yield* index.tokens();
+  const propres = new Set(tokens.map(({ variable }) => variable.cle));
+  const autres: VariableDuCatalogue[] = [];
+  for (const variable of catalogue.variables) {
+    yield;
+    if (variable.type !== 'FLOAT') continue;
+    if (variable.etat !== 'presente') complete = false;
+    if (!propres.has(variable.cle)) autres.push(variable);
+  }
+  yield* comparer(autres);
+  return { exacts, complete };
 }
 
 function* corrigerValeurEnDur(constat: Constat, releve: ReleveDeComposant, catalogue: CatalogueDeReference, index: IndexDeCorrection): Generator<void, Partial<Pick<Constat, 'correction' | 'question' | 'faits'>> | undefined> {
@@ -768,11 +810,12 @@ function* tokenDeTailleDuComposant(
     if (variable.etat !== 'presente') return liaison ? undefined : { faits: { ...constat.faits, recherche: 'incomplete' } };
   }
   const candidats: CandidatDeLongueur[] = [];
-  for (const { variable } of possibles) {
+  if (!libre || liaison) for (const { variable } of possibles) {
     yield;
     candidats.push(yield* candidatDeLongueurParEtapes(catalogue, variable));
   }
-  const { exacts, proches } = yield* classerLesCandidatsParEtapes(candidats, valeur);
+  const libres = libre && !liaison ? yield* taillesExactesLibres(index, catalogue, variantDuConstat(constat, index)!, layer, champ, valeur, possibles) : undefined;
+  const { exacts, proches } = libres ? { exacts: libres.exacts, proches: [] } : yield* classerLesCandidatsParEtapes(candidats, valeur);
   if (!libre && exacts.length === 0 && proches.length > 0 && !liaison) {
     // Un token proche change le rendu : le designer choisit, rien n'est proposé comme correction.
     return {
@@ -782,7 +825,7 @@ function* tokenDeTailleDuComposant(
   }
   // Sans token exact ni proche, le constat reste seul : la préparation propose de créer le token.
   if (exacts.length === 0) return undefined;
-  if (exacts.length > 1) {
+  if (exacts.length > 1 || libres?.complete === false) {
     const choix: { cle: string; nom: string }[] = [];
     for (const variable of exacts) {
       yield;
