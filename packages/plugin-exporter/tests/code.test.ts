@@ -2157,8 +2157,8 @@ test('le composant garde les pertes et les constats du dessin dans la publicatio
   assert.ok(verdict?.type === 'verdict');
   assert.doesNotMatch(verdict.texte, /points? à corriger/);
   assert.equal(ecritures.length, 1);
-  assert.equal(ecritures[0].contenu, content);
-  assert.deepEqual(JSON.parse(ecritures[0].contenu).meta.diagnostics, diagnostics);
+  assert.equal(ecritures[0].fichiers[0].contenu, content);
+  assert.deepEqual(JSON.parse(ecritures[0].fichiers[0].contenu).meta.diagnostics, diagnostics);
   for (const message of messages) assert.ok(ecritures[0].corps.includes(message));
 });
 
@@ -2518,7 +2518,7 @@ function ouvrirUnJeu({ declaration = declarationUcm, depot = true }: { declarati
   if (depot) h.connecter();
   if (declaration !== null) h.racine.set(cleDeLaRacine(referentiel.CLE_ARCHITECTURE_DU_FICHIER), declaration);
   const publications: string[] = [];
-  h.forge.publier = async (ecriture) => { publications.push(ecriture.contenu); return { url: 'https://github.com/o/r/pull/1', creeeLe: null }; };
+  h.forge.publier = async (ecriture) => { publications.push(ecriture.fichiers[0].contenu); return { url: 'https://github.com/o/r/pull/1', creeeLe: null }; };
   const sceauDuJeu = (texte: string) => donnees.set(cleDeLaRacine(referentiel.CLES_D_ARCHITECT.sceauValidation), texte);
   const ignores = (cles: string[]) => h.racine.set(cleDeLaRacine(referentiel.CLES_D_ARCHITECT.ignorer), JSON.stringify(cles));
   const analyser = async (contenu: string) => {
@@ -3240,7 +3240,7 @@ test('5.8 une case cochée puis Publier avant la fin de la construction refuse, 
   const construit = contenuAffiche(h);
   assert.notEqual(construit, ouverture);
   await publierLesTokens(h, 3);
-  assert.deepEqual(publications.map(({ contenu }) => contenu), [construit]);
+  assert.deepEqual(publications.map((publication: EcritureDemandee) => publication.fichiers[0].contenu), [construit]);
 });
 
 test('5.8 une variable modifiée dans Figma après la lecture refuse la publication et le téléchargement', async () => {
@@ -3765,7 +3765,7 @@ for (const [geste, executer] of [['Publier', publierLesTokens], ['Télécharger'
     await h.envoyer({ type: 'ui-ready' });
     const contenu = contenuAffiche(h);
     await executer(h);
-    assert.deepEqual(publications.map((p) => p.contenu), geste === 'Publier' ? [contenu] : []);
+    assert.deepEqual(publications.map((p) => p.fichiers[0].contenu), geste === 'Publier' ? [contenu] : []);
     assert.deepEqual(telechargements(), geste === 'Télécharger' ? [contenu] : []);
     assert.equal(h.calculsSandbox.releves, 0);
     assert.deepEqual(h.verificationsSandbox, { verdicts: 0, choix: 0 });

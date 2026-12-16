@@ -103,5 +103,5 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - forge.ts : port des forges, liste des blobs et troncature, lecture et datation communes de l'historique, lecture du corps JSON d'une réponse réussie (`corpsJsonDeLaReponse`)
 - termes.ts : mots et limites de chaque forge
 - index.ts : l'adaptateur que la configuration désigne
-- github.ts : branche, fichier et pull request par l'API GitHub
+- github.ts : branche, fichiers et pull request par les API Contents et Git Data de GitHub
 - gitlab.ts : commit atomique et merge request par l'API GitLab

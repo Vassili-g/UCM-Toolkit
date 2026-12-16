@@ -1,6 +1,6 @@
 /**
  * Transport GitHub : REST minimal pour lire un dépôt, créer une branche, écrire
- * un fichier et ouvrir une pull request. Aucun jeton n'est logué ni renvoyé à
+ * des fichiers et ouvrir une pull request. Aucun jeton n'est logué ni renvoyé à
  * l'UI.
  */
 import { API_GITHUB } from '@ucm-kit/core/protocoles';
@@ -140,10 +140,14 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
     return { contenu: decodeBase64(file.content), version: { sha: file.sha } };
   }
 
-  async function listerFichiers(dossier: string, ref = config.baseBranch): Promise<ListeDeFichiers> {
-    const arbre = await githubRequest<{ tree: Array<{ path: string; type: string; sha: string }>; truncated?: boolean }>(
+  function lireArbre(ref: string) {
+    return githubRequest<{ tree: Array<{ path: string; type: string; sha: string }>; truncated?: boolean }>(
       `/repos/${repository}/git/trees/${encodeURIComponent(ref)}?recursive=1`,
     );
+  }
+
+  async function listerFichiers(dossier: string, ref = config.baseBranch): Promise<ListeDeFichiers> {
+    const arbre = await lireArbre(ref);
     return {
       fichiers: (arbre?.tree ?? [])
         .filter((entree) => entree.type === 'blob' && entree.path.startsWith(`${dossier}/`))
@@ -188,7 +192,35 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
     });
   }
 
-  /** Branche depuis la tête de la base, fichier par l'API Contents, puis pull request. */
+  async function creerCommit(ecriture: EcritureDemandee, parent: string): Promise<string> {
+    const commit = await githubRequest<{ tree: { sha: string } }>(`/repos/${repository}/git/commits/${encodeURIComponent(parent)}`);
+    if (!commit) throw new ErreurDeForge('GitHub n’a pas fourni le commit de base. Actualisez avant de republier.');
+    const arbre = await lireArbre(commit.tree.sha);
+    for (const fichier of ecriture.fichiers) {
+      const blob = arbre?.tree.find((entree) => entree.path === fichier.chemin);
+      if (fichier.version ? blob?.type !== 'blob' || blob.sha !== fichier.version.sha : blob !== undefined) {
+        throw new ErreurDeForge(`Le fichier ${fichier.chemin} a changé sur la branche de base. Actualisez avant de republier.`);
+      }
+    }
+    const nouvelArbre = await githubRequest<{ sha: string }>(`/repos/${repository}/git/trees`, {
+      method: 'POST',
+      body: JSON.stringify({
+        base_tree: commit.tree.sha,
+        tree: ecriture.fichiers.map((fichier) => ({
+          path: fichier.chemin, mode: '100644', type: 'blob', content: fichier.contenu,
+        })),
+      }),
+    });
+    if (!nouvelArbre) throw new ErreurDeForge('GitHub n’a pas fourni l’arbre créé. Actualisez avant de republier.');
+    const nouveauCommit = await githubRequest<{ sha: string }>(`/repos/${repository}/git/commits`, {
+      method: 'POST',
+      body: JSON.stringify({ message: ecriture.message, tree: nouvelArbre.sha, parents: [parent] }),
+    });
+    if (!nouveauCommit) throw new ErreurDeForge('GitHub n’a pas fourni le commit créé. Actualisez avant de republier.');
+    return nouveauCommit.sha;
+  }
+
+  /** Contents garde la vérification du blob pour un fichier ; Git Data écrit plusieurs fichiers en un commit. */
   async function publier(ecriture: EcritureDemandee): Promise<DemandeCreee> {
     const baseRef = await githubRequest<{ object: { sha: string } }>(
       `/repos/${repository}/git/ref/heads/${encodePath(ecriture.base)}`,
@@ -197,23 +229,28 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
     );
     if (!baseRef) throw erreurDeBrancheIntrouvable(ecriture.base);
 
+    const plusieurs = ecriture.fichiers.length > 1;
+    const sha = plusieurs ? await creerCommit(ecriture, baseRef.object.sha) : baseRef.object.sha;
     await githubRequest(`/repos/${repository}/git/refs`, {
       method: 'POST',
-      body: JSON.stringify({ ref: `refs/heads/${ecriture.branche}`, sha: baseRef.object.sha }),
+      body: JSON.stringify({ ref: `refs/heads/${ecriture.branche}`, sha }),
     });
 
-    // Commit et PR sous le même garde : la branche ne sert qu'à porter la PR.
+    // La branche ne sert qu'à porter la PR.
     let pullRequest: { html_url: string; created_at?: unknown } | null;
     try {
-      await githubRequest(`/repos/${repository}/contents/${encodePath(ecriture.chemin)}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          message: ecriture.message,
-          content: encodeBase64(ecriture.contenu),
-          branch: ecriture.branche,
-          ...(ecriture.version ? { sha: ecriture.version.sha } : {}),
-        }),
-      });
+      if (!plusieurs) {
+        const fichier = ecriture.fichiers[0];
+        await githubRequest(`/repos/${repository}/contents/${encodePath(fichier.chemin)}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            message: ecriture.message,
+            content: encodeBase64(fichier.contenu),
+            branch: ecriture.branche,
+            ...(fichier.version ? { sha: fichier.version.sha } : {}),
+          }),
+        });
+      }
 
       pullRequest = await githubRequest<{ html_url: string; created_at?: unknown }>(`/repos/${repository}/pulls`, {
         method: 'POST',

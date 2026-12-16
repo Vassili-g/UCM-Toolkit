@@ -108,6 +108,27 @@ function ecritureReussie(appel: Appel): Response | null {
   return null;
 }
 
+test('GitLab écrit deux fichiers par un commit avec une action create et une action update', async () => {
+  const { appels } = await avecFetch((appel) => ecritureReussie(appel) ?? introuvable(), () => forge.publier({
+    branche: 'export/tokens', base: 'main', message: 'Exporter les tokens', titre: 'Tokens', corps: 'Export',
+    fichiers: [
+      { chemin: 'tokens/tokens.json', contenu: '{"couleur":1}', version: null },
+      { chemin: 'tokens/sorties/color.ts', contenu: 'export const couleur = 1;\n',
+        version: { commitId: 'sha-lu', lastCommitId: 'sha-sortie' } },
+    ],
+  }));
+  const commits = appels.filter(({ url, method }) => method === 'POST' && url.endsWith('/repository/commits'));
+  assert.equal(commits.length, 1);
+  assert.deepEqual(commits[0].body, {
+    branch: 'export/tokens', start_sha: 'sha-lu', commit_message: 'Exporter les tokens',
+    actions: [
+      { action: 'create', file_path: 'tokens/tokens.json', content: '{"couleur":1}' },
+      { action: 'update', file_path: 'tokens/sorties/color.ts', content: 'export const couleur = 1;\n', last_commit_id: 'sha-sortie' },
+    ],
+  });
+  assert.equal(appels.filter(({ method }) => method === 'POST').length, 2);
+});
+
 test('un fichier inchangé sur la base ne crée ni commit ni merge request', async () => {
   const { resultat, appels } = await avecFetch(
     ({ url }) => (estConfiguration(url) ? introuvable() : estListe(url) || url.includes('/repository/commits?') ? json([]) : fichier('{"same":true}\n')),

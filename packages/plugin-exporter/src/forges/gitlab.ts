@@ -177,12 +177,12 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
   }
 
   /**
-   * Un commit crée la branche et le fichier d'un seul appel, depuis la version
+   * Un commit crée la branche et les fichiers d'un seul appel, depuis la version
    * lue : GitLab refuse en 400 une branche qui existe déjà et ne crée alors
    * rien. Seul l'échec de la merge request laisse une branche à retirer.
    */
   async function publier(ecriture: EcritureDemandee): Promise<DemandeCreee> {
-    let startSha = ecriture.version?.commitId;
+    let startSha = ecriture.fichiers.find((fichier) => fichier.version?.commitId)?.version?.commitId;
     if (!startSha) {
       const base = await gitlabRequest<{ commit?: { id?: string } }>(
         `${projet}/repository/branches/${encodeURIComponent(ecriture.base)}`,
@@ -200,16 +200,15 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
         branch: ecriture.branche,
         start_sha: startSha,
         commit_message: ecriture.message,
-        actions: [
-          ecriture.version
+        actions: ecriture.fichiers.map((fichier) =>
+          fichier.version
             ? {
               action: 'update',
-              file_path: ecriture.chemin,
-              content: ecriture.contenu,
-              last_commit_id: ecriture.version.lastCommitId,
+              file_path: fichier.chemin,
+              content: fichier.contenu,
+              last_commit_id: fichier.version.lastCommitId,
             }
-            : { action: 'create', file_path: ecriture.chemin, content: ecriture.contenu },
-        ],
+            : { action: 'create', file_path: fichier.chemin, content: fichier.contenu }),
       }),
     });
 
