@@ -18,7 +18,7 @@ Le kit les porte, chez un seul propriétaire, et chaque lot du plan les lit sans
 
 - [x] 0.1 (local, `_local/p46/banc-libre.ts`) Banc de la structure libre : un script de `_local/p46/` rejoue une capture d'Architect avec la déclaration forcée à `libre` et compte les C25, les C29, les corrections, les questions, les constats sans candidat et les peintures sous instance qu'aucun constat ne juge. Il se lance sur la capture du jeu du fichier client de `_local/recettes/`, avant l'étape 1 puis après chaque lot.
   - Dépend de : rien. Agent : `implementeur`.
-- [ ] 0.2 (mainteneur). Capturer un Button du fichier client avec le build de capture (`capturer: true`), dans un fichier déclaré en structure libre, et déposer le JSON dans `_local/p46/`. Le jeu déjà capturé n'a qu'une propriété de variant.
+- [ ] 0.2 (mainteneur). Capturer un Button du fichier client tel qu'il est, déjà lié, avec le build de capture (`capturer: true`), dans un fichier déclaré en structure libre, et déposer le JSON dans `_local/p46/`. Le jeu déjà capturé n'a qu'une propriété de variant. Aucun composant non lié n'existe, ni chez le client ni dans les fichiers de la communauté : 3.1 délie une copie de la capture par script.
   - Dépend de : rien. Agent : le mainteneur.
 
 ## Étape 1. Le kit
@@ -55,7 +55,7 @@ Chaque forme vérifie une correction exacte, une question à deux candidats de m
 
 ## Étape 3. Fin de la phase 1
 
-- [ ] 3.1 Banc après les étapes 1 et 2, sur les captures de 0.1 et 0.2 : nombre de corrections, de questions et de valeurs sans candidat. Chaque correction relue vise un token de même valeur et de mêmes valeurs de variant.
+- [ ] 3.1 Banc après les étapes 1 et 2, sur les captures de 0.1 et 0.2 : nombre de corrections, de questions et de valeurs sans candidat. Le banc rejoue aussi une copie de la capture 0.2 déliée par script (liaisons retirées, valeurs gardées) : chaque correction proposée se compare à la variable que le designer avait posée, qui sert d'oracle.
   - Attend la capture 0.2. Le banc a tourné le 14 décembre sur les neuf captures disponibles, sans pouvoir conclure : aucune ne porte de couleur en dur à relier. Les composants sont déjà liés, ou leur capture est à l'ancien format, qui arrête l'analyse sur C42. Seul un composant à liens a des tailles sans candidat (12 C29). Aucune peinture sous instance n'échappe aux constats. Relevés : `_local/p46/`.
   - Dépend de : 0.2, 1.5, 2.4. Agent : la conversation principale.
 - [ ] 3.2 Couleurs posées sous les instances (icônes), si 3.1 en compte qu'aucun constat ne juge. Sur les neuf captures du 14 décembre, il n'y en a aucune : la case se tranche sur la capture 0.2. C25 en structure libre juge aussi les peintures de `dansInstances` du relevé. La correction vise l'emplacement sous l'instance par le chemin d'écriture de la préparation (`instance`, `proprietaire`, `occurrence`).
