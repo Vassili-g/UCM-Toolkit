@@ -28,7 +28,7 @@ Un nouveau constat C96, rangé avec C95 dans `packages/kit/src/controles/styles.
 
 La correction est cochée quand les deux variables valent la même chose dans le mode par défaut. Sinon, elle arrive décochée, avec les deux valeurs. Sans candidat, ou avec deux candidats, le constat reste sans correction et nomme la variable liée.
 
-Un style venu d'une library ne s'écrit pas depuis le fichier qui l'utilise. Son constat dit dans quelle library le corriger.
+Seuls les styles locaux sont jugés : Figma ne rend que ceux-là (`getLocalTextStylesAsync`), et ceux de Button le sont (Q1).
 
 L'Exporter garde son blocage. Son message nomme le style qui cite la variable absente et renvoie à Architect, au lieu de demander de publier les tokens.
 
