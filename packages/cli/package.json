@@ -1,6 +1,6 @@
 {
   "name": "@ucm-kit/cli",
-  "version": "0.4.127",
+  "version": "0.4.128",
   "description": "La ligne de commande UCM : initialiser un repository, lister ce qu'il doit couvrir.",
   "type": "module",
   "license": "MIT",

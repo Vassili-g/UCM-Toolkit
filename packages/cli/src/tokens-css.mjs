@@ -790,6 +790,19 @@ export function memeFichier(chemin, autre) {
 }
 
 /**
+ * Le document de `tokens.json`, ou `null` après avoir dit qu'il n'est pas du JSON valide. Un `tokens.json` qui vaut `null` reste
+ * un document : l'appelant le juge.
+ */
+export function lireLesTokens(source, chemin, alerter) {
+  try {
+    return { document: lireJsonDuDepot(source) };
+  } catch {
+    alerter(`${chemin} est illisible : ce n'est pas du JSON valide. Exportez de nouveau les tokens depuis Figma.`);
+    return null;
+  }
+}
+
+/**
  * Écrit un fichier terminé à sa place, par remplacement : une écriture interrompue ne laisse pas de demi-feuille.
  * Rend l'erreur du système quand l'écriture échoue, le fichier provisoire retiré.
  */
@@ -862,13 +875,9 @@ export function tokensCss(arguments_, {
     return 0;
   }
 
-  let document;
-  try {
-    document = lireJsonDuDepot(source);
-  } catch {
-    alerter(`${configuration.tokens} est illisible : ce n'est pas du JSON valide. Exportez de nouveau les tokens depuis Figma.`);
-    return 1;
-  }
+  const lu = lireLesTokens(source, configuration.tokens, alerter);
+  if (!lu) return 1;
+  const { document } = lu;
 
   const format = etatDuFormatDeTokens(document);
   if (format.etat === "future") {
