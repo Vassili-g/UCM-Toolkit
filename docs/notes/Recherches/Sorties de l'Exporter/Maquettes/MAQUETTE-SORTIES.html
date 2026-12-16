@@ -79,6 +79,28 @@
       </ol></figcaption>
     </figure>
   </main>
+  <h2>Le signe de connexion</h2>
+  <main class="ecrans barres">
+    <figure>
+      <h3>9. Aujourd’hui, dépôt connecté</h3>
+      <iframe id="connexion-avant" title="Pied d’un dépôt connecté, sans signe"></iframe>
+      <figcaption><p>Le pied ne dit rien de la connexion quand elle réussit. Seul un refus s’écrit, en rouge, sous le sélecteur.</p></figcaption>
+    </figure>
+    <figure>
+      <h3>10. Proposé, dépôt connecté</h3>
+      <iframe id="connexion-connecte" title="Pied d’un dépôt connecté, avec un point vert"></iframe>
+      <figcaption><ol>
+        <li>Un point vert devant la branche. Son infobulle dit « Connecté », comme le statut de la carte du dépôt dans le tiroir.</li>
+      </ol></figcaption>
+    </figure>
+    <figure>
+      <h3>11. Proposé, vérification en cours</h3>
+      <iframe id="connexion-verification" title="Pied pendant la vérification de la connexion, avec un point gris"></iframe>
+      <figcaption><ol>
+        <li>Un point gris pendant la vérification, avec l’infobulle « Connexion… ». Un refus garde sa phrase rouge sous le sélecteur, et le point passe au rouge.</li>
+      </ol></figcaption>
+    </figure>
+  </main>
   <section aria-labelledby="questions">
     <h2 id="questions">Questions</h2>
     <table>
@@ -95,6 +117,7 @@
         <tr><td>Une variable refusée bloque-t-elle aussi tokens.json ?</td><td>Tout bloquer, ou publier tokens.json seul avec une alerte.</td><td>Tout bloquer, pour que les fichiers du dépôt disent toujours les mêmes valeurs.</td><td>Décidé</td></tr>
         <tr><td>Que télécharge le plugin sur le poste, ou après un échec de publication ?</td><td>tokens.json seul, une archive zip, ou un téléchargement par fichier.</td><td>tokens.json seul, comme aujourd’hui. Le développeur produit les autres fichiers par la commande ucm tokens sorties (lot 5.1).</td><td>Décidé</td></tr>
         <tr><td>Faut-il un aperçu du contenu d’un fichier avant l’envoi ?</td><td>Aucun aperçu, ou le contenu au clic sur une rangée, comme Tokens Studio et Tokens Brücke.</td><td>Aucun au premier livrable. La bande des changements montre chaque valeur modifiée, et la demande de fusion montre le diff des fichiers.</td><td>Décidé</td></tr>
+        <tr><td>Comment le pied montre-t-il un dépôt connecté ?</td><td>Un point de couleur devant la branche ; le mot « Connecté » en vert ; rien, comme aujourd’hui.</td><td>Le point, avec son infobulle (écrans 10 et 11). Il tient sans allonger le sélecteur, et ses couleurs sont celles du statut des cartes de dépôt.</td><td>À valider</td></tr>
       </tbody>
     </table>
   </section>

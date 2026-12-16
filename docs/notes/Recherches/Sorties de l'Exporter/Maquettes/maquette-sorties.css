@@ -19,4 +19,4 @@ table { width: 100%; border-collapse: collapse; margin-top: 16px; }
 /* Les cellules restent alignées quand une recommandation occupe plusieurs lignes. */
 th, td { padding: 12px; border: 1px solid #44474d; text-align: left; vertical-align: top; }
 /* La barre seule tient sur une ligne : ses deux cadres restent côte à côte. */
-.barres { grid-template-columns: repeat(2, minmax(0, 380px)); }
+.barres { grid-template-columns: repeat(auto-fill, minmax(0, 380px)); }
