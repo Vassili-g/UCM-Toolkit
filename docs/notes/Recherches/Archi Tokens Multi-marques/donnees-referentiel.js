@@ -1620,6 +1620,22 @@ window.REFERENTIEL = {
      "grille": 16
     },
     {
+     "id": "fichiers-produits",
+     "libelle": "fichiers produits",
+     "sens": "Les fichiers qu’une publication dépose pour le code, en plus de tokens.json.",
+     "emploi": "Les fichiers qu’une publication dépose pour le code, en plus de tokens.json. Pour un seul fichier du dépôt, prendre `fichier`.",
+     "trace": "<path d=\"M6 1.8h4.5L13.5 4.8V12.2H6z\"/><path d=\"M10.5 1.8v3h3\"/><path d=\"M3.5 4.8v9.4H10\"/>",
+     "grille": 16
+    },
+    {
+     "id": "typescript",
+     "libelle": "fichier TypeScript",
+     "sens": "Un fichier TypeScript de valeurs de tokens.",
+     "emploi": "Un fichier TypeScript de valeurs de tokens. Pour la feuille CSS, prendre `css`.",
+     "trace": "<path d=\"M4 1.8h5.5L12.5 4.8V14.2H4z\"/><path d=\"M9.5 1.8v3h3\"/><text x=\"8.2\" y=\"12.2\" font-size=\"5.2\" text-anchor=\"middle\" font-weight=\"700\">TS</text>",
+     "grille": 16
+    },
+    {
      "id": "fichier",
      "libelle": "fichier du dépôt",
      "sens": "Un fichier du dépôt : ucm.config.json, un contrat.",
@@ -1858,8 +1874,8 @@ window.REFERENTIEL = {
      "libelle": "synchroniser",
      "sens": "Relit l’état de Figma.",
      "emploi": "Relire l’état de Figma. Pour dire qu’une analyse est périmée, prendre `perime`.",
-     "trace": "<path d=\"M13.5 6.5A5.5 5.5 0 0 0 3.2 5M2.5 2.5v2.7h2.7M2.5 9.5A5.5 5.5 0 0 0 12.8 11M13.5 13.5v-2.7h-2.7\"/>",
-     "grille": 16
+     "trace": "<path d=\"M105.1 202.6c7.7-21.8 20.2-42.3 37.8-59.8c62.5-62.5 163.8-62.5 226.3 0L386.3 160H352c-17.7 0-32 14.3-32 32s14.3 32 32 32H463.5c0 0 0 0 0 0h.4c17.7 0 32-14.3 32-32V80c0-17.7-14.3-32-32-32s-32 14.3-32 32v35.2L414.4 97.6c-87.5-87.5-229.3-87.5-316.8 0C73.2 122 55.6 150.7 44.8 181.4c-5.9 16.7 2.9 34.9 19.5 40.8s34.9-2.9 40.8-19.5zM39 289.3c-5 1.5-9.8 4.2-13.7 8.2c-4 4-6.7 8.8-8.1 14c-.3 1.2-.6 2.5-.8 3.8c-.3 1.7-.4 3.4-.4 5.1V432c0 17.7 14.3 32 32 32s32-14.3 32-32V396.9l17.6 17.5 0 0c87.5 87.4 229.3 87.4 316.7 0c24.4-24.4 42.1-53.1 52.9-83.7c5.9-16.7-2.9-34.9-19.5-40.8s-34.9 2.9-40.8 19.5c-7.7 21.8-20.2 42.3-37.8 59.8c-62.5 62.5-163.8 62.5-226.3 0l-.1-.1L125.6 352H160c17.7 0 32-14.3 32-32s-14.3-32-32-32H48.4c-1.6 0-3.2 .1-4.8 .3s-3.1 .5-4.6 1z\" fill=\"currentColor\" stroke=\"none\"/>",
+     "grille": 512
     },
     {
      "id": "menu",

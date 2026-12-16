@@ -44,11 +44,9 @@ export interface GestesDeLaConnexion {
   basculer(ouverte: boolean): void;
 }
 
-/** Les deux flèches en cercle de « Synchroniser » : elles le distinguent de « Changer ». Le trait garde les 1,5 de la grille de 16. */
+/** Les deux flèches en cercle de « Synchroniser » : elles le distinguent de « Changer ». Le signe est plein : aucun trait à régler. */
 function iconeDeSynchronisation(): SVGSVGElement {
-  const svg = creerSvgDuSigne('synchroniser', 14, { epaisseur: 1.5 });
-  svg.setAttribute('class', 'synchroniser-icone');
-  return svg;
+  return creerSvgDuSigne('synchroniser', 14);
 }
 
 function construireVues(i18n: Localisation) {

@@ -181,3 +181,79 @@ test("la sortie compile en mode strict et se type en chaîne littérale", () => 
   assert.deepEqual(diagnostics(["/sortie/usage.ts"]), []);
   assert.ok(diagnostics(["/sortie/faux.ts"]).length > 0);
 });
+
+const COMBINAISONS = [
+  ["typescript", "type", ["src/tokens/color.ts", "src/tokens/dimension.ts"]],
+  ["typescript", "fichier-unique", ["src/tokens/tokens.ts"]],
+  ["json", "type", ["src/tokens/color.json", "src/tokens/dimension.json"]],
+  ["json", "fichier-unique", ["src/tokens/tokens.json"]],
+];
+const reglageDe = (format, decoupage) => ({ ...REGLAGE, format, decoupage });
+
+/** L'objet que donne chaque export d'un fichier TypeScript de sortie. */
+function exportsDe(contenu) {
+  const { outputText } = ts.transpileModule(contenu, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
+  const module = { exports: {} };
+  new Function("exports", "module", outputText)(module.exports, module);
+  return module.exports;
+}
+
+for (const [format, decoupage, chemins] of COMBINAISONS) {
+  test(`${format} / ${decoupage} : chemins, octets stables, LF`, () => {
+    const fichiers = fichiersDe(fichiersDeSortie(DOCUMENT, reglageDe(format, decoupage)));
+    assert.deepEqual(fichiers.map((f) => f.chemin), chemins);
+    assert.deepEqual(fichiers, fichiersDe(fichiersDeSortie(DOCUMENT, reglageDe(format, decoupage))));
+    for (const f of fichiers) {
+      assert.ok(f.contenu.endsWith("\n") && !f.contenu.endsWith("\n\n") && !f.contenu.includes("\r"));
+    }
+  });
+}
+
+test("typescript / fichier-unique : l'en-tête, puis un export par type séparés d'une ligne vide", () => {
+  const [unique] = fichiersDe(fichiersDeSortie(DOCUMENT, reglageDe("typescript", "fichier-unique")));
+  const [couleurs, dimensions] = fichiersDe(fichiersDeSortie(DOCUMENT, REGLAGE));
+  const corps = (contenu) => contenu.slice(ENTETE.length);
+  assert.equal(unique.contenu, `${ENTETE}${corps(couleurs.contenu)}\n${corps(dimensions.contenu)}`);
+});
+
+test("json : chaque fichier relu égal à l'export TypeScript, sans en-tête", () => {
+  const exportsTs = exportsDe(fichiersDe(fichiersDeSortie(DOCUMENT, REGLAGE)).map((f) => f.contenu).join("\n"));
+  const parType = fichiersDe(fichiersDeSortie(DOCUMENT, reglageDe("json", "type")));
+  for (const f of parType) {
+    assert.ok(f.contenu.startsWith("{\n"));
+    const type = f.chemin.split("/").at(-1).replace(".json", "");
+    assert.deepEqual(JSON.parse(f.contenu), exportsTs[type]);
+  }
+  const [unique] = fichiersDe(fichiersDeSortie(DOCUMENT, reglageDe("json", "fichier-unique")));
+  assert.deepEqual(JSON.parse(unique.contenu), { color: exportsTs.color, dimension: exportsTs.dimension });
+  const unTs = exportsDe(fichiersDe(fichiersDeSortie(DOCUMENT, reglageDe("typescript", "fichier-unique")))[0].contenu);
+  assert.deepEqual(unTs, exportsTs);
+});
+
+test("json : l'ordre des clés est celui de l'arbre, même pour des clés numériques", () => {
+  const [, dimensions] = fichiersDe(fichiersDeSortie(DOCUMENT, reglageDe("json", "type")));
+  assert.equal(dimensions.contenu, `{
+  "espace": {
+    "50": {
+      "value": 4,
+      "unit": "px"
+    },
+    "s": {
+      "value": 8,
+      "unit": "px"
+    },
+    "xs-s": {
+      "value": 6,
+      "unit": "px"
+    }
+  }
+}
+`);
+});
+
+test("json : les refus sont les mêmes que ceux du TypeScript", () => {
+  const document = documentAvec(undefined, { a: { b: { $value: px(1) } } });
+  for (const [format, decoupage] of COMBINAISONS.map(([f, d]) => [f, d])) {
+    assert.deepEqual(refusDe(fichiersDeSortie(document, reglageDe(format, decoupage))).map((r) => r.raison), ["type-absent"]);
+  }
+});
