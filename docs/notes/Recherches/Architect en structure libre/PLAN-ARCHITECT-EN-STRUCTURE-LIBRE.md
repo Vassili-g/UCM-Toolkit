@@ -79,7 +79,7 @@ Le but de la phase 2 : Architect fonctionne en structure libre au maximum de ses
 
 - [ ] 4.1 (en cours : Codex) Inventaire et stratégie de tous les constats en structure libre, dans `INVENTAIRE-DES-CONSTATS.md` de ce dossier. Pour chaque code du catalogue (C7 à C95), chaque constat que l'Exporter remonte dans Architect, chaque contrôle de Nomenclature, C82, C95 et chacun des 13 défauts de la library : ce qu'il juge, les faits UCM qu'il consomme, sa validité hors UCM (tel quel, avec une déclaration, jamais), sa correction en UCM et en libre (exacte, question, aucune), le risque de faux positif, la priorité. Puis la liste minimale des déclarations du designer, les maquettes qu'elles demandent, une stratégie en vagues et les questions. Les chiffres viennent des captures et du relevé de `_local/`, mesurés là où un chiffre change une décision. La préparation et le sceau sont hors périmètre.
   - Dépend de : rien. Agent : Codex.
-- [ ] 4.2 (en cours : chercheur) Relevé des outils du marché qui contrôlent une library de variables ou de tokens, ou les liaisons d'un composant : ce qu'ils relèvent, ce qu'ils corrigent seuls, ce qu'ils demandent de déclarer, avec quel bruit.
+- [x] 4.2 (local, `_local/p46/MARCHE-4.2.md`) Relevé des outils du marché qui contrôlent une library de variables ou de tokens, ou les liaisons d'un composant : ce qu'ils relèvent, ce qu'ils corrigent seuls, ce qu'ils demandent de déclarer, avec quel bruit.
   - Dépend de : rien. Agent : `chercheur`.
 - [ ] 4.3 Relecture de 4.1 croisée avec 4.2 : chaque correction dite exacte a sa règle écrite et son candidat unique, chaque déclaration a son geste dans la Configuration, et les questions au mainteneur sont consolidées.
   - Dépend de : 4.1, 4.2. Agent : la conversation principale.
