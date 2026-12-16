@@ -10,19 +10,20 @@
 </head>
 <body>
   <h1>Les fichiers de sortie dans le mode Tokens d’UCM Exporter</h1>
-  <p>Les cinq écrans reprennent la galerie sombre de l’Exporter. Les textes sont provisoires. Les noms, les valeurs et les comptes ajoutés sont inventés. Un repère rose numéroté entoure chaque ajout, et sa légende suit l’écran.</p>
-  <p>Le dépôt de l’exemple déclare dans son ucm.config.json une sortie TypeScript, un fichier par type de variable, avec les valeurs finales, dans src/tokens. Le plugin montre au designer les fichiers qui partiront.</p>
+  <p>Les écrans reprennent la galerie sombre de l’Exporter. Les textes sont provisoires. Les noms, les valeurs et les comptes ajoutés sont inventés. Un repère rose numéroté entoure chaque ajout, et sa légende suit l’écran.</p>
+  <p>Le dépôt de l’exemple produit des fichiers TypeScript, un par type de variable, avec les valeurs finales, dans src/tokens. Le designer fait ce choix dans les réglages du plugin, qui l’écrivent dans ucm.config.json du dépôt. La CLI lit le même fichier et produit les mêmes fichiers.</p>
+  <h2>Le mode Tokens</h2>
   <main class="ecrans">
     <figure>
-      <h2>1. Les fichiers envoyés</h2>
+      <h3>1. Les fichiers envoyés</h3>
       <iframe id="fichiers" title="Fichiers envoyés sous le choix des collections"></iframe>
       <figcaption><ol>
-        <li>La section Fichiers envoyés suit les collections. Elle nomme tokens.json et un fichier TypeScript par type de variable, avec ce que chacun contient.</li>
+        <li>La carte des fichiers prend l’icône des fichiers produits, à la place de l’hexagone d’une collection, et n’a pas de case. Chaque fichier porte l’icône de son format : les couches de tokens.json, TS pour un fichier TypeScript.</li>
         <li>Le pied compte les variables et les fichiers qui partiront.</li>
       </ol><p>Les cartes et le pied viennent de tokens-changements-depliee et de depots-actif-deplie.</p></figcaption>
     </figure>
     <figure>
-      <h2>2. Les fichiers modifiés</h2>
+      <h3>2. Les fichiers modifiés</h3>
       <iframe id="changements" title="Fichiers modifiés depuis la dernière publication"></iframe>
       <figcaption><ol>
         <li>Chaque fichier modifié porte son nombre de changements, comme une carte de collection. gradient.ts sera retiré du dépôt, car plus aucune variable n’est un dégradé.</li>
@@ -30,27 +31,44 @@
       </ol><p>La bande et les comptes viennent de tokens-changements-depliee.</p></figcaption>
     </figure>
     <figure>
-      <h2>3. Une variable refusée</h2>
-      <iframe id="refus" title="Publication bloquée par une variable qui dépend de deux collections à modes"></iframe>
+      <h3>3. Une variable refusée</h3>
+      <iframe id="refus" title="Variable refusée, montrée dans la carte de sa collection"></iframe>
       <figcaption><ol>
-        <li>La section des fichiers reste affichée.</li>
-        <li>L’alerte bloquante nomme la variable, les deux collections et le geste dans Figma.</li>
+        <li>Le constat se range dans la carte de la collection de la variable, comme les autres constats d’une collection. La pastille rouge de la tête compte ce constat quand la carte est repliée.</li>
         <li>Le pied compte le point à corriger et grise Publier.</li>
-      </ol><p>L’alerte et le pied viennent de tokens-points-bloquants.</p></figcaption>
+      </ol><p>La carte et son constat viennent de tokens-constat-collection, le pied de tokens-points-bloquants.</p></figcaption>
+    </figure>
+  </main>
+  <h2>Les réglages, ouverts par l’engrenage</h2>
+  <main class="ecrans">
+    <figure>
+      <h3>4. Des fichiers pour le code</h3>
+      <iframe id="reglages" title="Réglages avec des fichiers TypeScript pour le code"></iframe>
+      <figcaption><ol>
+        <li>Sous « Gérer les tokens », un interrupteur ajoute des fichiers pour le code. Trois choix segmentés règlent le format, le découpage et les valeurs. Un champ règle le dossier. Le choix part dans ucm.config.json du dépôt actif, avec la prochaine publication.</li>
+      </ol><p>Le panneau vient de configuration-onglet-general. Les choix reprennent la bascule Tokens / Composant, le champ reprend Branche de base de depots-actif-deplie.</p></figcaption>
     </figure>
     <figure>
-      <h2>4. Le réglage du dépôt</h2>
-      <iframe id="reglage" title="Carte du dépôt avec une sortie TypeScript"></iframe>
+      <h3>5. Sans fichier pour le code</h3>
+      <iframe id="sans-sorties" title="Réglages sans fichier pour le code"></iframe>
       <figcaption><ol>
-        <li>La carte du dépôt dit ce que son ucm.config.json déclare : le dossier, un fichier par type de variable et les valeurs finales.</li>
-      </ol><p>La carte vient de depots-actif-deplie.</p></figcaption>
+        <li>L’interrupteur éteint, seul tokens.json part, et les choix disparaissent.</li>
+      </ol><p>Le panneau vient de configuration-onglet-general.</p></figcaption>
+    </figure>
+  </main>
+  <h2>L’icône Actualiser</h2>
+  <main class="ecrans barres">
+    <figure>
+      <h3>6. Aujourd’hui</h3>
+      <iframe id="barre-avant" title="Barre actuelle"></iframe>
+      <figcaption><p>Actualiser est un tracé au trait, sur la grille de 16 des signes du kit. L’engrenage à côté est plein, tiré de Font Awesome.</p></figcaption>
     </figure>
     <figure>
-      <h2>5. Un dépôt sans sortie</h2>
-      <iframe id="sans-sorties" title="Carte d’un dépôt qui ne déclare aucune sortie"></iframe>
+      <h3>7. Proposé</h3>
+      <iframe id="barre-apres" title="Barre avec la nouvelle icône Actualiser"></iframe>
       <figcaption><ol>
-        <li>Sans réglage, seul tokens.json part, et la carte dit qui peut ajouter des fichiers TypeScript.</li>
-      </ol><p>La carte vient de depots-actif-deplie.</p></figcaption>
+        <li>Actualiser devient plein, de la même famille que l’engrenage : Font Awesome Free Solid, arrows-rotate. Les écrans 1 à 5 la montrent aussi.</li>
+      </ol></figcaption>
     </figure>
   </main>
   <section aria-labelledby="questions">
@@ -58,13 +76,16 @@
     <table>
       <thead><tr><th>Question</th><th>Options</th><th>Recommandation</th><th>État</th></tr></thead>
       <tbody>
-        <tr><td>Où montrer les fichiers qui partiront ?</td><td>Sous les collections, dans le pied, ou seulement dans la demande de fusion.</td><td>Sous les collections, dans une section Fichiers envoyés (écran 1).</td><td>Ouvert</td></tr>
-        <tr><td>Quel titre donner à cette section ?</td><td>Fichiers envoyés, Fichiers du dépôt ou Sorties.</td><td>Fichiers envoyés.</td><td>Ouvert</td></tr>
+        <tr><td>Où le designer choisit-il les fichiers pour le code ?</td><td>Dans les réglages du plugin, dans la carte du dépôt, ou seulement dans ucm.config.json par un développeur.</td><td>Dans les réglages (écran 4). Le plugin écrit le choix dans ucm.config.json, qui reste la seule source pour le plugin et la CLI (Q5).</td><td>Ouvert</td></tr>
+        <tr><td>Quels formats le premier livrable propose-t-il ?</td><td>TypeScript seul ; TypeScript et JSON ; TypeScript, JSON et CSS.</td><td>TypeScript et JSON, qui partagent le même calcul. CSS suit, quand la feuille que produit ucm tokens css passe dans le kit.</td><td>Ouvert</td></tr>
+        <tr><td>Quels découpages proposer ?</td><td>Un par type, un seul, un par collection.</td><td>Un par type et un seul. Un par collection attend une demande.</td><td>Ouvert</td></tr>
+        <tr><td>Un choix qui n’a qu’une valeur s’affiche-t-il ?</td><td>Afficher le choix grisé, ou le masquer jusqu’à sa seconde valeur.</td><td>Le masquer. Valeurs n’apparaît qu’avec Avec alias.</td><td>Ouvert</td></tr>
+        <tr><td>Faut-il ajouter les icônes des fichiers au kit ?</td><td>Réemployer le signe fichier du kit, ou ajouter un signe fichiers produits et un signe TypeScript.</td><td>Ajouter les deux signes au référentiel des signes, à côté de css et dtcg (écran 1).</td><td>Ouvert</td></tr>
+        <tr><td>Quel style pour Actualiser ?</td><td>Plein comme l’engrenage, ou un engrenage au trait comme les autres signes.</td><td>Plein, Font Awesome arrows-rotate (écran 7). La barre garde deux icônes de même famille.</td><td>Ouvert</td></tr>
+        <tr><td>Où se range une variable refusée ?</td><td>Dans la carte de sa collection, ou en tête de l’écran.</td><td>Dans la carte de sa collection (écran 3).</td><td>Ouvert</td></tr>
         <tr><td>La carte des fichiers arrive-t-elle dépliée ?</td><td>Dépliée ou repliée.</td><td>Repliée. Sa tête dit le nombre de fichiers et le nombre de fichiers modifiés. Les écrans la montrent dépliée.</td><td>Ouvert</td></tr>
-        <tr><td>Le designer peut-il retirer un fichier de l’envoi ?</td><td>Une case par fichier, ou aucune case.</td><td>Aucune case. Le développeur règle les sorties dans ucm.config.json (Q5), et un fichier retiré resterait en retard sur tokens.json.</td><td>Ouvert</td></tr>
-        <tr><td>Que compte un fichier modifié ?</td><td>Le nombre de variables modifiées, ou le seul mot « modifié ».</td><td>Le nombre de variables modifiées, comme sur une carte de collection (écran 2).</td><td>Ouvert</td></tr>
-        <tr><td>Une variable refusée bloque-t-elle aussi tokens.json ?</td><td>Tout bloquer, ou publier tokens.json seul avec une alerte.</td><td>Tout bloquer, pour que les fichiers du dépôt disent toujours les mêmes valeurs (écran 3).</td><td>Ouvert</td></tr>
-        <tr><td>Que télécharge le plugin sur le poste, ou après un échec de publication ?</td><td>tokens.json seul, une archive zip, ou un téléchargement par fichier.</td><td>tokens.json seul, comme aujourd’hui. Le développeur produit les fichiers TypeScript par la commande ucm tokens sorties (lot 5.1).</td><td>Ouvert</td></tr>
+        <tr><td>Une variable refusée bloque-t-elle aussi tokens.json ?</td><td>Tout bloquer, ou publier tokens.json seul avec une alerte.</td><td>Tout bloquer, pour que les fichiers du dépôt disent toujours les mêmes valeurs.</td><td>Ouvert</td></tr>
+        <tr><td>Que télécharge le plugin sur le poste, ou après un échec de publication ?</td><td>tokens.json seul, une archive zip, ou un téléchargement par fichier.</td><td>tokens.json seul, comme aujourd’hui. Le développeur produit les autres fichiers par la commande ucm tokens sorties (lot 5.1).</td><td>Ouvert</td></tr>
         <tr><td>Faut-il un aperçu du contenu d’un fichier avant l’envoi ?</td><td>Aucun aperçu, ou le contenu au clic sur une rangée, comme Tokens Studio et Tokens Brücke.</td><td>Aucun au premier livrable. La bande des changements montre chaque valeur modifiée, et la demande de fusion montre le diff des fichiers.</td><td>Ouvert</td></tr>
       </tbody>
     </table>

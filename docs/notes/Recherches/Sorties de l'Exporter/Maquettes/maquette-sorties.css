@@ -1,7 +1,9 @@
 /* La page de revue reste lisible hors du plugin et laisse les iframes porter la feuille réelle de l'Exporter. */
 body { margin: 32px auto; padding: 0 24px; max-width: 1440px; background: #101113; color: #e7e8eb; font: 14px/1.6 system-ui, sans-serif; }
 /* Les titres séparent les écrans dans la page de revue. */
-h1, h2 { line-height: 1.3; }
+h1, h2, h3 { line-height: 1.3; }
+/* Les titres de groupe séparent le mode Tokens, les réglages et la barre. */
+h2 { margin-top: 40px; }
 /* Trois colonnes de la largeur du plugin permettent de comparer les écrans côte à côte. */
 .ecrans { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 32px; align-items: start; }
 /* Les figures gardent la largeur du panneau sans la marge native du navigateur. */
@@ -16,3 +18,5 @@ figcaption li::marker { color: #f472b6; font-weight: 600; }
 table { width: 100%; border-collapse: collapse; margin-top: 16px; }
 /* Les cellules restent alignées quand une recommandation occupe plusieurs lignes. */
 th, td { padding: 12px; border: 1px solid #44474d; text-align: left; vertical-align: top; }
+/* La barre seule tient sur une ligne : ses deux cadres restent côte à côte. */
+.barres { grid-template-columns: repeat(2, minmax(0, 380px)); }

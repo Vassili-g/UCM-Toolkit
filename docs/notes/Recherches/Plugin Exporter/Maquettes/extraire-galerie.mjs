@@ -25,6 +25,8 @@ const JEUX = {
         etats: Object.fromEntries([
           'tokens-collections', 'tokens-changements-depliee', 'tokens-points-bloquants',
           'depots-actif-deplie', 'export-tokens-reussi', 'export-local-termine',
+          'configuration-onglet-general', 'general-format-tokens', 'depots-trois-deux-forges',
+          'tokens-constat-collection', 'tokens-collection-depliee',
         ].map((etat) => [etat, 'plugin-exporter/dist/galerie/sombre'])),
       },
     },
