@@ -85,11 +85,12 @@ Une fonction pure du kit produit les fichiers. Le mode Tokens de l'Exporter l'ap
 
 ## Questions au mainteneur
 
-| Question | Recommandation |
+| Question | Réponse ou recommandation |
 |---|---|
-| Q1. Le découpage se fait-il par type (`color`, `typography`…) ou par collection ? | Par type, comme la sortie de Supernova que le développeur lit aujourd'hui |
-| Q2. Les marques et le clair ou sombre donnent-ils un fichier par mode, et les breakpoints une clé par mode ? | Oui, comme les thèmes finaux du consommateur ; le réglage reste par axe |
-| Q3. Quelle forme TypeScript : objet `as const`, noms en camelCase ou chemins d'origine ? | Demander un exemple au développeur |
-| Q4. `tokens.json` reste-t-il dans la demande de fusion à côté des sorties ? | Oui, rangé à part : le plugin y relit la dernière publication pour ses changements, le choix publié et le refus d'une publication concurrente (SPEC.md de l'Exporter) ; les contrats le citent et `ucm check` le lit |
-| Q6. Une couleur opaque s'écrit-elle en 6 chiffres ou toujours en 8 (`ff` final) ? | Demander au développeur ; `hexaDeFigma` écrit 6 chiffres, et ses thèmes mêlent les deux formes |
+| Q1. Le découpage se fait-il par type ou par collection ? | Répondue : par type, comme la sortie de Supernova actuelle |
+| Q2. Comment ranger les modes ? | Recommandation : un fichier par type, et dans chaque token une clé par mode de sa seule collection ; un token sans mode porte sa valeur seule. La sortie de Supernova répète tous les modes de toutes les collections sur chaque token, avec une clé `base` en plus. Elle perd les combinaisons de deux axes et duplique les valeurs constantes |
+| Q3. Quelle forme TypeScript ? | Répondue : la forme la plus standard d’abord, un `export const` nommé par fichier, `as const`, clés reprenant les chemins de `tokens.json` ; un réglage plus tard si un consommateur le demande |
+| Q4. `tokens.json` reste-t-il dans la demande de fusion ? | À discuter avec le consommateur. Le plugin y relit la dernière publication pour ses changements, le choix publié et le refus d’une publication concurrente (SPEC.md de l’Exporter) ; les contrats le citent et `ucm check` le lit |
 | Q5. Les sorties se règlent-elles dans le plugin ou dans `ucm.config.json` ? | Dans `ucm.config.json` du repository, pour que le plugin et la CLI produisent les mêmes fichiers |
+| Q6. Écriture d’une couleur | Recommandation : `#rrggbb` quand la couleur est opaque, `#rrggbbaa` sinon, en minuscules comme les fichiers actuels du consommateur. CSS lit les deux formes et ignore la casse |
+| Q7. Unités et styles composés | Répondue : la forme de `tokens.json` est gardée pour l’instant |
