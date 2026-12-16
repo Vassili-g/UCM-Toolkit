@@ -66,14 +66,14 @@ Chaque forme vérifie une correction exacte, une question à deux candidats de m
   - Fichiers : `packages/kit/src/controles/corrections.ts`, `src/catalogue.ts`, des tests. Dépend de : 3.6. Agent : Codex, avec 3.6.
 - [x] 3.8 (c9527205) Capture des autres pages. La capture garde aussi, pour chaque page qu'elle rencontre, les composants que la lecture des règles d'usage y cherche (`INSTANCE,COMPONENT,COMPONENT_SET`). Le rejeu d'une capture de Button ne s'arrête plus sur C42.
   - Fichiers : `src/sandbox/capture.ts`, son test. Dépend de : rien. Agent : la conversation principale.
-- [ ] 3.9 Banc rejoué sur la capture 0.2 déliée, avec l'oracle, après 3.2, 3.6 et 3.7 : aucune correction fausse, et le compte des corrections, des questions et des valeurs sans candidat.
+- [x] 3.9 Banc rejoué sur la capture 0.2 déliée, avec l'oracle, après 3.2, 3.6 et 3.7 : aucune correction fausse, et le compte des corrections, des questions et des valeurs sans candidat. Résultat : C25 donne 119 corrections justes, 0 fausse, 33 questions qui contiennent toutes la bonne variable et 45 couleurs sans candidat. C29 donne un seul constat, sans candidat : les surcharges de l'instance changeaient la liaison de ses tailles sans changer leur valeur, donc ces tailles restent au composant principal (D10).
   - Dépend de : 3.2, 3.6, 3.7. Agent : la conversation principale.
 - [ ] 3.10 Tailles surchargées des calques internes (D10). Le relevé lit les tailles que les surcharges d'une instance imbriquée citent sur ses calques internes, et seulement elles. C29 les juge avec ses règles de structure libre, et la correction s'écrit sous l'instance par `occurrence` et `proprietaire`, comme les peintures internes de 3.2.
   - Fichiers : la lecture des surcharges dans `src/releveDuComposant.ts`, `packages/kit/src/controles/corrections.ts`, des tests. Dépend de : 3.2. Agent : Codex.
 - [x] 3.3 (dbb50fba) Collections choisies par le designer. La Configuration liste les collections du fichier et de la library retenue, avec une case par collection. Les collections cochées remplacent la détection de la règle 1 et se rangent dans les données partagées du document, comme la library choisie. Une collection cochée garde les variables qui passent la règle 1, et toutes ses variables quand aucune ne la passe ; un choix dont aucun nom ne désigne une collection lue est ignoré. La liste montre les collections que l'analyse lit : celles de la library retenue, sinon celles du fichier. La ligne de 2.4 reçoit le lien « Changer », qui ouvre la Configuration.
   - Dépend de : 2.4. Agent : `implementeur`.
 - [ ] 3.4 Vérification complète (`npm test`, `npm run typecheck`, `npm run build`, `npm run build:plugin -- architect`), `npm run agents:diff`, section « Structure libre » de `packages/plugin-architect/SPEC.md`, version du kit et publication.
-  - Dépend de : 3.3, 3.8, 3.9. Agent : la conversation principale, `verificateur` pour les commandes.
+  - Dépend de : 3.3, 3.8, 3.9, 3.10. Agent : la conversation principale, `verificateur` pour les commandes.
 - [ ] 3.5 (mainteneur). Recette dans Figma : sur un fichier déclaré en structure libre et relié à la library du client, analyser Button, appliquer, puis vérifier quelques variantes.
   - Dépend de : 3.4. Agent : le mainteneur.
 
