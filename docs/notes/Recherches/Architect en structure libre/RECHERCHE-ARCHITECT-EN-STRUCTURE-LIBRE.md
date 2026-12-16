@@ -27,6 +27,7 @@ Le fichier du client range ses tokens de composant en `<dossier>/<composant>/<va
 - D10. En structure libre, C25 et C29 jugent les champs surchargés d'une instance imbriquée et de ses calques internes, que Figma liste dans les surcharges de l'instance. Un champ non surchargé vient du composant principal et reste hors du jugement.
 - D11. En structure libre, un candidat dont les scopes Figma n'admettent pas le champ du calque est écarté. Un token sans scope n'est proposé nulle part.
 - D12. En structure libre, une taille se corrige seulement si aucun autre token de la library n'a la même valeur et un scope qui admet le champ. Sinon, Architect pose une question qui place d'abord les tokens du composant.
+- D13. Phase 2 : les recommandations des questions Q1 à Q13 d'[INVENTAIRE-DES-CONSTATS.md](./INVENTAIRE-DES-CONSTATS.md) sont retenues, avec l'ordre en vagues de sa section 6. La vague V1 ouvre d'abord les constats que le fichier prouve seul, sans déclaration. Les déclarations A à G attendent leurs maquettes, avant les vagues V2 à V4.
 
 ## Phase 2 : les défauts de la library
 
