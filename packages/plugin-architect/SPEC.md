@@ -103,6 +103,29 @@ ses variables quand aucune ne la passe. Les libraries candidates sont celles qui
 portent une collection cochée qui donne au moins un token. Un changement du choix
 périme l'analyse.
 
+C25 et C29 écartent les tokens dont les scopes connus n'admettent pas le champ du
+calque. La table du kit (`controles/portees.ts`) couvre les remplissages, les
+contours, les marges et espacements, les arrondis, les dimensions et les
+épaisseurs de contour. `ALL_SCOPES` admet chaque champ, `ALL_FILLS` les
+remplissages. Une liste vide n'admet aucun champ connu. Un scope inconnu ou un
+champ absent de la table ne filtre pas le candidat.
+
+C29 compare la valeur dans le mode affiché par le calque, comme C25. Quand un
+token du composant convient, C29 compte aussi les autres FLOAT du catalogue de
+même valeur et de scope admis. Une correction exige un candidat unique et
+aucun FLOAT resté non lu. Sinon, la question liste d'abord les tokens du
+composant, puis les autres candidats lus, chaque groupe dans l'ordre du
+catalogue. Sans candidat du composant, C29 ne propose rien. Un FLOAT du
+composant dont la valeur manque conserve `recherche: 'incomplete'`.
+
+La vérification des autres tailles n'ajoute aucun import par clé. Elle reprend
+les variables présentes et lit au plus 200 variables par identifiant connu,
+alias compris. Une variable non chargée, inaccessible ou hors plafond empêche
+la preuve d'unicité. Ce seul motif conserve une question avec les candidats
+connus, même avec un seul candidat, sans `recherche: 'incomplete'`. Sans library
+retenue, C29 juge l'unicité sur les variables FLOAT du fichier. La structure
+UCM conserve ses règles de choix des candidats.
+
 Le mode Composant montre Analyser et le panneau des constats. Sous le résumé,
 une ligne nomme les collections envoyées dans `collectionsDesTokens`, dans leur
 ordre (« Tokens de Button lus dans Couleurs, Mesures. »), suivie du lien

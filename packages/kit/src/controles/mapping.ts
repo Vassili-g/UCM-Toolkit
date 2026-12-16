@@ -4,6 +4,7 @@ import { formeDuChemin, formeReconnue } from '../referentiel/reconnaissance.js';
 import { variableDuThemeReconnue } from '../referentiel/theme.js';
 import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { porteeAttendue, porteeCompatible } from './portees.js';
 import type { Constat } from './constat.js';
 import { liaisonARetirer } from './liaisonsSansEffet.js';
 import { axesDuReleveParEtapes, constatDuComposant, estDuComposant, estUnePieceInterne, tenueParLaDependance, memeValeurDAxe, roleDuToken, segmentDAxe, tokensDuComposantParEtapes, valeurDuTokenGroupe, type AxeDuComposant, type ProprieteDAxe, type TokenDuComposant } from './nommage.js';
@@ -107,23 +108,6 @@ const FORMES_SIMPLES: ReadonlySet<string> = new Set(['RECTANGLE', 'ELLIPSE', 'PO
 function cheminDuCalque(variant: VariantLu, layer: LayerLu, surcharge: LiaisonLue['surcharge']): string {
   const identite = identiteDuCalque(variant, layer).noms;
   return [...identite, ...(surcharge ? [...(surcharge.instances ?? []).map((instance) => instance.nom), surcharge.nom] : [])].join(' › ');
-}
-
-/** Les types de layer que Figma range parmi les formes : leur remplissage porte le scope `SHAPE_FILL`, pas `FRAME_FILL` (N-04, N-05). */
-const TYPES_DE_FORME: ReadonlySet<string> = new Set(['RECTANGLE', 'ELLIPSE', 'POLYGON', 'STAR', 'VECTOR', 'LINE', 'BOOLEAN_OPERATION']);
-
-function porteeAttendue(layer: LayerLu, liaison: LiaisonLue): string | undefined {
-  if (liaison.champ === 'strokes') return 'STROKE_COLOR';
-  if (liaison.champ !== 'fills') return undefined;
-  const type = layerPeint(layer, liaison).type;
-  if (type === 'TEXT' || liaison.plage) return 'TEXT_FILL';
-  return TYPES_DE_FORME.has(type) ? 'SHAPE_FILL' : 'FRAME_FILL';
-}
-
-function porteeCompatible(scopes: readonly string[], attendue: string): boolean {
-  if (scopes.includes('ALL_SCOPES')) return true;
-  if (attendue === 'STROKE_COLOR') return scopes.includes('STROKE_COLOR');
-  return scopes.includes(attendue) || scopes.includes('ALL_FILLS');
 }
 
 function signatureDeCible(retenue: VariableDuCatalogue, catalogue: CatalogueDeReference): string {
@@ -332,7 +316,7 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
         constats.push(constatDuComposant('C19', 'liaisons', 'corriger', lieu, { token: variable.nom, composant: releve.jeu.nom }, [variant.id], [layer.id]));
       }
     }
-    const attendue = porteeAttendue(layer, liaison);
+    const attendue = liaison.champ === 'fills' || liaison.champ === 'strokes' ? porteeAttendue(layer, liaison) : undefined;
     if (attendue && variable.scopes?.length && !porteeCompatible(variable.scopes, attendue)) {
       constats.push(constatDuComposant('C18', 'liaisons', 'verifier', lieu, {
         token: variable.nom, champ: liaison.champ, portee: attendue,

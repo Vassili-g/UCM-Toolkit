@@ -245,6 +245,29 @@ export async function chargerLesValeurs(
   return { catalogue: { ...catalogue, collections: [...collections, ...nouvelles], variables }, motifs };
 }
 
+/**
+ * C29 libre vérifie l'unicité sur les FLOAT déjà lisibles. Ces lectures, alias compris, n'importent aucune variable et
+ * s'arrêtent à 200 appels par identifiant (P46, réponse au coût de 3.7). Les autres FLOAT restent non chargés.
+ */
+export async function chargerLesTaillesLibres(
+  port: Parameters<typeof chargerLesValeurs>[0], catalogue: CatalogueDeReference, idsDesCles: ReadonlyMap<string, string>,
+  compter?: Parameters<typeof chargerLesValeurs>[4], options: OptionsDeCatalogue = {},
+): Promise<CatalogueDeReference> {
+  if (catalogue.architecture !== 'libre' || catalogue.library === null) return catalogue;
+  let lectures = 0;
+  const borne = {
+    ...port,
+    async getVariableByIdAsync(id: string) {
+      if (!port.getVariableByIdAsync || lectures >= 200) return null;
+      lectures += 1;
+      compter?.('parIdentifiant', 1);
+      return port.getVariableByIdAsync(id);
+    },
+  };
+  const cles = catalogue.variables.filter((v) => v.type === 'FLOAT' && v.etat === 'non-chargee' && idsDesCles.has(v.cle)).map((v) => v.cle);
+  return (await chargerLesValeurs(borne, catalogue, cles, idsDesCles, undefined, { sansImport: true, annulee: options.annulee })).catalogue;
+}
+
 /** Les cibles d'alias hors du catalogue : par leur identifiant quand le port le lit, sinon par leur clé. */
 async function lireHorsCatalogue(
   port: Parameters<typeof importerLesValeurs>[0] & Partial<Pick<PortDeLecture, 'getVariableByIdAsync'>>,
