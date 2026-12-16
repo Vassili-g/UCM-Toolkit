@@ -4,7 +4,7 @@ Recherche de P52, ouverte après la séance du 16 décembre avec le développeur
 
 ## 1. La demande
 
-Le développeur veut des valeurs finales, sans aucun alias, rangées dans un fichier par type de donnée, pour les employer directement. Il préférerait des fichiers TypeScript.
+Le développeur veut des valeurs finales, sans aucun alias, rangées dans un fichier par type de donnée, pour les employer directement. Il attend des fichiers TypeScript poussés sur son repository GitLab, et n'a pas besoin de `tokens.json`.
 
 Le mainteneur propose une option du mode Tokens qui exporte des fichiers séparés, puis le choix du format de sortie : TypeScript, CSS, JSON pour Style Dictionary.
 
@@ -90,6 +90,6 @@ Une fonction pure du kit produit les fichiers. Le mode Tokens de l'Exporter l'ap
 | Q1. Le découpage se fait-il par type (`color`, `typography`…) ou par collection ? | Par type, comme la sortie de Supernova que le développeur lit aujourd'hui |
 | Q2. Les marques et le clair ou sombre donnent-ils un fichier par mode, et les breakpoints une clé par mode ? | Oui, comme les thèmes finaux du consommateur ; le réglage reste par axe |
 | Q3. Quelle forme TypeScript : objet `as const`, noms en camelCase ou chemins d'origine ? | Demander un exemple au développeur |
-| Q4. `tokens.json` reste-t-il dans la demande de fusion à côté des sorties ? | Oui : il porte les alias, les contrats le citent, `ucm check` le lit |
+| Q4. `tokens.json` reste-t-il dans la demande de fusion à côté des sorties ? | Oui, rangé à part : le plugin y relit la dernière publication pour ses changements, le choix publié et le refus d'une publication concurrente (SPEC.md de l'Exporter) ; les contrats le citent et `ucm check` le lit |
 | Q6. Une couleur opaque s'écrit-elle en 6 chiffres ou toujours en 8 (`ff` final) ? | Demander au développeur ; `hexaDeFigma` écrit 6 chiffres, et ses thèmes mêlent les deux formes |
 | Q5. Les sorties se règlent-elles dans le plugin ou dans `ucm.config.json` ? | Dans `ucm.config.json` du repository, pour que le plugin et la CLI produisent les mêmes fichiers |
