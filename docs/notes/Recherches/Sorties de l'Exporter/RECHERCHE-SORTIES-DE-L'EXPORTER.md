@@ -14,7 +14,7 @@ Le mainteneur propose une option du mode Tokens qui exporte des fichiers sépar�
 
 Deux jeux de fichiers servent de référence.
 
-- La sortie brute de Supernova : 7 fichiers JSON, un par type (`color`, `dimension`, `gradient`, `shadow`, `string`, `typography`, `z-index`). Chaque token porte une clé par thème Supernova, `base` puis chaque mode de chaque collection mis à plat. Les valeurs sont des chaînes : couleur en hexadécimal, typographie en raccourci CSS (`700 40px/48px Famille`).
+- La sortie brute de Supernova : 7 fichiers JSON, un par type (`color`, `dimension`, `gradient`, `shadow`, `string`, `typography`, `z-index`). Chaque token porte une clé par thème Supernova, `base` puis chaque mode de chaque collection mis à plat. Les valeurs sont des chaînes : couleur en hexadécimal, typographie en raccourci CSS (`600 20px/28px Famille`).
 - Les thèmes finaux du code : 10 fichiers TypeScript, un par marque et par schéma clair ou sombre (5 marques × 2). Chacun exporte un objet de thème MUI (`export const <marque>LightTheme = {…}`).
 
 Les thèmes finaux rangent les modes de deux façons.
@@ -22,18 +22,18 @@ Les thèmes finaux rangent les modes de deux façons.
 | Axe | Rangement | Exemple |
 |---|---|---|
 | Marque, clair ou sombre | un fichier par combinaison | `<marque>DarkTheme.ts` |
-| Breakpoint des espacements | une clé par breakpoint dans la valeur | `"lg1": { "xs": "24px", "md": "24px", "lg": "24px", "xxl": "24px" }` |
-| Breakpoint des typographies | une clé de media query dans la valeur | `"@media (width >= 768px)": { "fontSize": "1.875rem", "lineHeight": "36px" }` |
+| Breakpoint des espacements | une clé par breakpoint dans la valeur | `"gap": { "petit": "12px", "grand": "16px" }` (noms et valeurs inventés) |
+| Breakpoint des typographies | une clé de media query dans la valeur | `"@media (width >= <largeur>px)": { "fontSize": "<taille>rem", "lineHeight": "<hauteur>px" }` |
 
 Les valeurs y sont toutes finales et en chaînes CSS :
 
 - couleur en hexadécimal, `#rrggbb`, ou `#rrggbbaa` avec alpha ;
-- espacement en px, `"24px"` ;
+- espacement en px, `"12px"` ;
 - taille de police en rem, interligne en px ;
-- ombre en chaîne CSS, `"0px 2px 4px 0px #0000001f"` ;
+- ombre en chaîne CSS, `"0px 1px 3px 0px #00000033"` (valeur inventée) ;
 - dégradé en chaîne CSS, `"linear-gradient(135deg, #…, #…)"`.
 
-Les espacements sont identiques d'une marque à l'autre. Les typographies ont 3 breakpoints (0, 768 et 1024 px), les espacements 4.
+Les espacements sont identiques d'une marque à l'autre. Les typographies ont 3 breakpoints, les espacements 4.
 
 Ces thèmes sont des objets MUI complets. Ils mêlent les valeurs des tokens (`palette`, `typography`, `spacings`, `shadows`, `gradients`) aux défauts de MUI et à des fonctions. La forme de l'objet MUI est propre au consommateur.
 
@@ -71,6 +71,8 @@ Une sortie TypeScript est une génération de texte : un module par fichier, un 
 
 Style Dictionary est un outil qui lit du JSON DTCG, pas un format de sortie. `tokens.json` se lit déjà avec Style Dictionary 5.3 et suivantes, sauf ses modes, qu'il ignore. La section 4.4 de la recherche de P23 décrit la sortie qui lui manque : un fichier de base, puis un fichier par mode de chaque axe.
 
+Le développeur demande Style Dictionary pour une raison précise : son transform `color/hex8` écrit une couleur en hexadécimal à 8 chiffres, alpha compris, qu'il colle directement dans son code. Le kit écrit déjà cette forme : `hexaDeFigma` (`packages/kit/src/emplois/couleur.ts`), avec l'option `alpha`, rend `#RRGGBBAA` pour une couleur translucide et `#RRGGBB` pour une couleur opaque. Une sortie de P52 peut donc écrire ses couleurs en `#RRGGBBAA`, quel que soit son format.
+
 Avec des fichiers TypeScript en valeurs finales, la chaîne du consommateur n'a plus besoin de Style Dictionary. Faire tourner Style Dictionary dans le plugin n'apporterait rien de plus.
 
 ### 4.5 Le dépôt de plusieurs fichiers
@@ -89,4 +91,5 @@ Une fonction pure du kit produit les fichiers. Le mode Tokens de l'Exporter l'ap
 | Q2. Les marques et le clair ou sombre donnent-ils un fichier par mode, et les breakpoints une clé par mode ? | Oui, comme les thèmes finaux du consommateur ; le réglage reste par axe |
 | Q3. Quelle forme TypeScript : objet `as const`, noms en camelCase ou chemins d'origine ? | Demander un exemple au développeur |
 | Q4. `tokens.json` reste-t-il dans la demande de fusion à côté des sorties ? | Oui : il porte les alias, les contrats le citent, `ucm check` le lit |
+| Q6. Une couleur opaque s'écrit-elle en 6 chiffres ou toujours en 8 (`ff` final) ? | Demander au développeur ; `hexaDeFigma` écrit 6 chiffres, et ses thèmes mêlent les deux formes |
 | Q5. Les sorties se règlent-elles dans le plugin ou dans `ucm.config.json` ? | Dans `ucm.config.json` du repository, pour que le plugin et la CLI produisent les mêmes fichiers |
