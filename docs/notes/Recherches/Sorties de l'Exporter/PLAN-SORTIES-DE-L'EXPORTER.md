@@ -1,0 +1,87 @@
+# Plan de P52 : des fichiers prêts à l'emploi tirés de tokens.json
+
+Le mode Tokens de l'Exporter dépose dans la demande de fusion des fichiers que le code du consommateur emploie directement : valeurs finales sans alias, un fichier par type, au format TypeScript d'abord. La CLI produit les mêmes fichiers depuis `tokens.json`. La recherche [RECHERCHE-SORTIES-DE-L'EXPORTER.md](./RECHERCHE-SORTIES-DE-L'EXPORTER.md) donne la demande, les fichiers de référence et les questions Q1 à Q7.
+
+## Règle du plan
+
+Chaque case cochée porte le hash de son commit. Une seule fonction du kit produit les sorties, et le plugin comme la CLI l'appellent. Elle lit `tokens.json`, jamais Figma, et ne dépend d'aucun module Node : le Worker de l'écran l'exécute. `tokens.json` reste la forme publiée et ne change pas. Aucun nom ni aucune valeur du client n'entre dans un fichier suivi : les fichiers de référence restent dans `_local/client/`, et les tests utilisent des noms inventés. Les paquets se publient à la fin du plan.
+
+Au plus deux agents travaillent en même temps, plus la conversation principale. Chaque lot délégué suit [CONTRIBUTING.md, Travailler avec des agents](../../../../CONTRIBUTING.md#travailler-avec-des-agents). La conversation principale relit chaque diff, fait relancer les vérifications par un `verificateur` et commite par chemins explicites.
+
+## Les vagues
+
+| Vague | En parallèle | Attend |
+|---|---|---|
+| A | 0.1 et 0.2 (deux `implementeur`), 0.3 et 0.4 (mainteneur), 1.1 (conversation principale) | rien |
+| B | 2.1 (`chercheur`) et 4.1 (Codex), puis 2.2 (conversation principale) | rien ; 2.2 attend 1.1 et 2.1 |
+| C | 3.1 (`implementeur-exigeant`) et 3.2 (`implementeur`) | 1.1 |
+| D | 3.3, puis 3.4 (`implementeur`) | 3.1, 3.2 |
+| E | 5.1 (`implementeur`) et 4.2 (`implementeur-exigeant`) | 3.4, 4.1 |
+| F | 2.3 (mainteneur), puis 4.3 et 4.4 (`implementeur`) | 2.2, 4.2 |
+| G | 6.1 à 6.3 (conversation principale, `verificateur`), puis 7.1 (mainteneur) | tout |
+
+## Étape 0. Mesures et décisions
+
+- [ ] 0.1 Mesure de l'export du client. Un script de `_local/p52/` lit `_local/client/tokens-exportés-par-UCM-Exporter.json` sans la collection `size-tokens` et rend, par `$type`, le nombre de tokens et de valeurs par mode. Il compte les chaînes d'alias qui traversent deux axes, les `null`, les cycles, et les typographies qui citent un token du dossier de typographie de la collection des mises en page. Pour chacune de ces typographies, il dit si la valeur finale change d'un mode à l'autre : c'est le cas qui bloque le style quand ce dossier est décoché (règle de P47).
+  - Dépend de : rien. Agent : `implementeur`.
+- [ ] 0.2 Oracle des thèmes du client. Un script de `_local/p52/` relève chaque valeur des thèmes de `_local/client/themes-mui/` qui vient d'un token (`palette`, `typography`, `spacings`, `shadows`, `gradients`). Il cherche pour chacune le token et le mode de l'export qui donnent la même valeur finale. Il rend la couverture : valeurs retrouvées, valeurs sans token, écarts de forme (casse, unité, alpha). Ce script sert d'oracle à 3.4 et à 7.1.
+  - Dépend de : rien. Agent : `implementeur`.
+- [ ] 0.3 (mainteneur) Décisions : Q2 (une clé par mode de la seule collection du token), Q5 (réglage dans `ucm.config.json`), Q6 (`#rrggbb` opaque, `#rrggbbaa` translucide, minuscules). Q4 (`tokens.json` à côté des sorties) se discute avec le consommateur, et 4.2 garde son chemin réglable.
+  - Dépend de : rien. Agent : le mainteneur.
+- [ ] 0.4 (mainteneur) Export du fichier du client sans `size-tokens` ni le dossier de typographie de la collection des mises en page, en téléchargement local, déposé dans `_local/client/`. 0.1 et 0.2 se relancent sur ce fichier.
+  - Dépend de : rien. Agent : le mainteneur.
+
+## Étape 1. La forme des sorties
+
+- [ ] 1.1 Forme écrite des sorties, dans une section « Sorties » de la recherche, avant tout code. Elle fixe les noms des fichiers par `$type`, les clés (chemins de `tokens.json`), les clés de mode, l'écriture de chaque `$type` en TypeScript (Q7 : la forme de `tokens.json`, couleur en hexadécimal selon Q6), l'en-tête « fichier généré », l'ordre des clés, et les refus (référence `null`, cycle, chaîne qui traverse deux axes, collection étendue). Elle fixe aussi la clé `sorties` de `ucm.config.json` (format, découpage, résolution, dossier de destination) et les types TypeScript de l'interface entre 3.1, 3.2 et 3.3, pour que ces trois lots avancent en même temps. Exemples sur des noms inventés.
+  - Dépend de : 0.3 pour Q2, Q5 et Q6. Agent : la conversation principale.
+
+## Étape 2. Les maquettes des options d'export
+
+- [ ] 2.1 Relevé de l'interface du marché. Comment Tokens Studio, Tokens Brücke, le plugin Design Tokens et Supernova montrent le choix d'un format de sortie, le découpage en fichiers et la destination, et ce qu'ils montrent avant d'envoyer.
+  - Dépend de : rien. Agent : `chercheur`.
+- [ ] 2.2 Maquettes HTML des options d'export dans le mode Tokens, sur la galerie réelle de l'Exporter, en thème sombre. Trois écrans au moins : les fichiers produits et leur destination sous le choix des collections, le réglage des sorties (format, découpage, valeurs finales ou références) selon Q5, et la bande des changements qui nomme les fichiers de sortie modifiés. Un état de refus montre une chaîne qui traverse deux axes, avec le token et le geste. Textes en phrases simples pour le designer, par la skill `rediger-diagnostics-ucm`. Un tableau de questions termine la maquette.
+  - Dépend de : 1.1, 2.1. Agent : la conversation principale.
+- [ ] 2.3 (mainteneur) Validation des maquettes et réponses à leurs questions.
+  - Dépend de : 2.2. Agent : le mainteneur.
+
+## Étape 3. Le kit
+
+- [ ] 3.1 Valeurs finales par mode. Une fonction pure suit chaque référence de `tokens.json` jusqu'à sa valeur, dans chaque mode de l'axe du token, alias avec opacité compris (`com.ucm.aliasOpacity`). Elle réemploie les lecteurs des modes (`contextesDesAxes`, `axesDeTokens`, `resoudreReferencesDtcg`) sans les recopier. Elle refuse, en nommant le token, une référence `null`, un cycle et une chaîne qui traverse deux axes. Tests sur des fixtures inventées : alias simple, chaîne, alias entre deux collections du même axe, alias vers une collection sans mode, alias avec opacité, chaque refus.
+  - Fichiers : `packages/kit/src/format/` ou `packages/kit/src/lecteurs/` selon `npm run agents:domicile`, un test du kit. Dépend de : 1.1. Agent : `implementeur-exigeant`.
+- [ ] 3.2 Écriture des valeurs. Une fonction pure rend la valeur de sortie de chaque `$type` selon 1.1. La couleur passe par `hexaDeFigma` (`packages/kit/src/emplois/couleur.ts`) avec l'alpha, puis en minuscules selon Q6, et une couleur `display-p3` refuse ou se convertit selon 1.1. Un test par `$type`, et un test qui compare la couleur à `ucm tokens css` sur la même entrée.
+  - Fichiers : `packages/kit/src/format/`, un test. Dépend de : 1.1. Agent : `implementeur`, avec 3.1.
+- [ ] 3.3 Découpage et fichier TypeScript. Une fonction pure prend les valeurs de 3.1 et 3.2, range les tokens par `$type`, et rend la liste `{ chemin, contenu }` des fichiers. Le module TypeScript compile avec `tsc --strict` dans le test. Deux exécutions sur la même entrée rendent les mêmes octets.
+  - Fichiers : `packages/kit/src/format/`, export public par `packages/kit/src/format/index.ts`, un test. Dépend de : 3.1, 3.2. Agent : `implementeur`.
+- [ ] 3.4 Configuration et oracle. Le kit lit et valide la clé `sorties` de `ucm.config.json` (`packages/kit/src/format/configuration.ts`, `champsInvalidesDeLaConfiguration`), avec son schéma. Le script 0.2 se relance sur la sortie de 3.3 tirée de l'export du client : chaque valeur des thèmes retrouvée à 0.2 sort à l'identique, ou l'écart est listé avec sa raison.
+  - Fichiers : `packages/kit/src/format/configuration.ts`, un test du kit, `_local/p52/`. Dépend de : 0.2, 3.3. Agent : `implementeur`, avec 3.3.
+
+## Étape 4. Le plugin
+
+- [ ] 4.1 Plusieurs fichiers par demande de fusion. `EcritureDemandee` (`src/forges/forge.ts`) porte une liste de fichiers. GitLab les écrit en un commit par la liste `actions` de `POST /repository/commits` (`src/forges/gitlab.ts`). GitHub passe par l'API Git Data : blobs, arbre, commit, puis mise à jour de la branche (`src/forges/github.ts`). Un fichier qui n'a pas changé ne s'écrit pas. Les publications d'un seul fichier, contrat ou `tokens.json`, gardent leur comportement. Tests des deux forges sur des réponses simulées, dont l'échec au milieu d'une écriture.
+  - Fichiers : `packages/plugin-exporter/src/forges/`, `tests/github.test.ts`, `tests/gitlab.test.ts`. Dépend de : rien. Agent : Codex (lot isolé aux tests clairs), sinon `implementeur-exigeant`.
+- [ ] 4.2 Sorties dans le calcul du mode Tokens. Le Worker (`src/ui/calculDesTokens*.ts`) appelle la fonction de 3.3 sur le contenu construit, avec le réglage lu dans `ucm.config.json` du dépôt. Le repli du sandbox exécute le même code, et le test d'équivalence entre le Worker et le sandbox couvre une sortie. Un refus de 3.1 bloque la publication comme un point bloquant de l'export. Publier dépose `tokens.json` et les fichiers de sortie dans la même demande, au chemin réglé (Q4).
+  - Fichiers : `src/ui/calculDesTokens*.ts`, `src/tokens/contenuConstruit.ts`, `src/depot.ts`, `src/messages.ts`. Dépend de : 3.4, 4.1. Agent : `implementeur-exigeant`.
+- [ ] 4.3 Interface des sorties, fidèle aux maquettes validées : chaque valeur visuelle de 2.2 citée dans le prompt, et un test qui compare la galerie à la maquette. États de galerie pour chaque écran de 2.2.
+  - Fichiers : `src/ui/`, `galerie/`. Dépend de : 2.3, 4.2. Agent : `implementeur-exigeant`.
+- [ ] 4.4 Textes de l'interface et de la demande de fusion (liste des fichiers de sortie modifiés), par la skill `rediger-diagnostics-ucm`.
+  - Fichiers : `src/ui/textes/`, `src/depot.ts`. Dépend de : 4.3. Agent : `implementeur`.
+
+## Étape 5. La CLI
+
+- [ ] 5.1 Commande `ucm tokens sorties` : elle lit `ucm.config.json` et `tokens.json`, appelle la fonction de 3.3 et écrit les fichiers. Codes : 0 fichiers écrits, 1 tokens refusés avec le token nommé, 2 invocation ou configuration fautive. Un refus laisse les fichiers précédents en place, comme `ucm tokens css`. Aide dans `packages/cli/aides/`. Test sur un repository temporaire sans `package.json`. Le test compare les octets à ceux que rend la fonction du kit pour le plugin.
+  - Fichiers : `packages/cli/src/tokens-sorties.mjs` (créé), `packages/cli/src/ucm.mjs`, `packages/cli/aides/`, un test. Dépend de : 3.4. Agent : `implementeur`.
+
+## Étape 6. Documentation, vérification, publication
+
+- [ ] 6.1 Documentation. `packages/plugin-exporter/SPEC.md` (dépôt de plusieurs fichiers, sorties), la clé `sorties` à son domicile, une section « Sorties » de la page `FORMAT-TOKENS-UCM.html` par son générateur (`docs/inventaire/tokens/`), `CHANGELOG.md` du kit et de la CLI, `VALIDATIONS-MVP.md`.
+  - Dépend de : 4.4, 5.1. Agent : la conversation principale.
+- [ ] 6.2 Vérification complète : `npm test`, `npm run typecheck`, `npm run build`, `npm run build:plugin -- exporter`, `npm run vues`, `npm run agents:diff`.
+  - Dépend de : 6.1. Agent : `verificateur`.
+- [ ] 6.3 Versions et publication de `@ucm-kit/core`, `@ucm-kit/cli` et `@ucm-kit/adapter-typescript` par la skill `publier-paquets`, puis reconstruction du plugin.
+  - Dépend de : 6.2. Agent : la conversation principale.
+
+## Étape 7. Recette
+
+- [ ] 7.1 (mainteneur) Recette avec le consommateur. Publier depuis Figma vers le repository GitLab du consommateur, puis faire relire au développeur les fichiers produits. Le script 0.2 compare la sortie publiée à ses thèmes, et chaque écart restant devient une case de ce plan ou une question.
+  - Dépend de : 6.3. Agent : le mainteneur.
