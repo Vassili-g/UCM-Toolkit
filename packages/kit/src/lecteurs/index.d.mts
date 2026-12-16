@@ -524,10 +524,10 @@ declare module "@ucm-kit/core/lecteurs" {
     chemin: string,
   ): { readonly valeur: ValeurDeSortie } | { readonly refus: RefusDeSortie };
 
-  /** Le réglage d'une sortie, tel que `ucm.config.json` le déclare ; seules ces valeurs existent au premier livrable. */
+  /** Le réglage d'une sortie, tel que `ucm.config.json` le déclare. */
   export interface ReglageDeSortie {
-    readonly format: "typescript";
-    readonly decoupage: "type";
+    readonly format: "typescript" | "json";
+    readonly decoupage: "type" | "fichier-unique";
     readonly resolution: "valeurs";
     readonly dossier: string;
   }
@@ -539,9 +539,9 @@ declare module "@ucm-kit/core/lecteurs" {
   }
 
   /**
-   * Un fichier TypeScript par `$type` présent, `export const <type> = { … } as const;`, valeurs finales par mode ; ou
+   * Les fichiers TypeScript (`export const <type> = { … } as const;`) ou JSON, par `$type` ou en fichier unique, valeurs finales par mode ; ou
    * les refus du document : `modes-illisibles` d'abord, puis ceux de `tokensFinaux`, puis `type-absent` et ceux de
-   * `valeurDeSortie`. Un réglage hors du premier livrable lève une `TypeError`.
+   * `valeurDeSortie`. Un réglage hors des valeurs admises lève une `TypeError`.
    */
   export function fichiersDeSortie(
     document: unknown,

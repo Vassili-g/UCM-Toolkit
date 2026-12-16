@@ -148,6 +148,9 @@ const famille = (id: IdDeFamilleDeSignes, entrees: readonly Entree[]): Omit<Sign
 /** Engrenage de Font Awesome Free Solid 6.7.2 (gear, f013), plein, sur sa grille de 512. */
 const ENGRENAGE = '<path d="M495.9 166.6c3.2 8.7.5 18.4-6.4 24.6l-43.3 39.4c1.1 8.3 1.7 16.8 1.7 25.4s-.6 17.1-1.7 25.4l43.3 39.4c6.9 6.2 9.6 15.9 6.4 24.6c-4.4 11.9-9.7 23.3-15.8 34.3l-4.7 8.1c-6.6 11-14 21.4-22.1 31.2c-5.9 7.2-15.7 9.6-24.5 6.8l-55.7-17.7c-13.4 10.3-28.2 18.9-44 25.4l-12.5 57.1c-2 9.1-9 16.3-18.2 17.8c-13.8 2.3-28 3.5-42.5 3.5s-28.7-1.2-42.5-3.5c-9.2-1.5-16.2-8.7-18.2-17.8l-12.5-57.1c-15.8-6.5-30.6-15.1-44-25.4L83.1 425.9c-8.8 2.8-18.6.3-24.5-6.8c-8.1-9.8-15.5-20.2-22.1-31.2l-4.7-8.1c-6.1-11-11.4-22.4-15.8-34.3c-3.2-8.7-.5-18.4 6.4-24.6l43.3-39.4C64.6 273.1 64 264.6 64 256s.6-17.1 1.7-25.4L22.4 191.2c-6.9-6.2-9.6-15.9-6.4-24.6c4.4-11.9 9.7-23.3 15.8-34.3l4.7-8.1c6.6-11 14-21.4 22.1-31.2c5.9-7.2 15.7-9.6 24.5-6.8l55.7 17.7c13.4-10.3 28.2-18.9 44-25.4l12.5-57.1c2-9.1 9-16.3 18.2-17.8C227.3 1.2 241.5 0 256 0s28.7 1.2 42.5 3.5c9.2 1.5 16.2 8.7 18.2 17.8l12.5 57.1c15.8 6.5 30.6 15.1 44 25.4l55.7-17.7c8.8-2.8 18.6-.3 24.5 6.8c8.1 9.8 15.5 20.2 22.1 31.2l4.7 8.1c6.1 11 11.4 22.4 15.8 34.3zM256 336a80 80 0 1 0 0-160 80 80 0 1 0 0 160z" fill="currentColor" stroke="none"/>';
 
+/** Actualiser de Font Awesome Free Solid 6.7.2 (arrows-rotate, f021), plein, sur sa grille de 512. */
+const ACTUALISER = '<path d="M105.1 202.6c7.7-21.8 20.2-42.3 37.8-59.8c62.5-62.5 163.8-62.5 226.3 0L386.3 160H352c-17.7 0-32 14.3-32 32s14.3 32 32 32H463.5c0 0 0 0 0 0h.4c17.7 0 32-14.3 32-32V80c0-17.7-14.3-32-32-32s-32 14.3-32 32v35.2L414.4 97.6c-87.5-87.5-229.3-87.5-316.8 0C73.2 122 55.6 150.7 44.8 181.4c-5.9 16.7 2.9 34.9 19.5 40.8s34.9-2.9 40.8-19.5zM39 289.3c-5 1.5-9.8 4.2-13.7 8.2c-4 4-6.7 8.8-8.1 14c-.3 1.2-.6 2.5-.8 3.8c-.3 1.7-.4 3.4-.4 5.1V432c0 17.7 14.3 32 32 32s32-14.3 32-32V396.9l17.6 17.5 0 0c87.5 87.4 229.3 87.4 316.7 0c24.4-24.4 42.1-53.1 52.9-83.7c5.9-16.7-2.9-34.9-19.5-40.8s-34.9 2.9-40.8 19.5c-7.7 21.8-20.2 42.3-37.8 59.8c-62.5 62.5-163.8 62.5-226.3 0l-.1-.1L125.6 352H160c17.7 0 32-14.3 32-32s-14.3-32-32-32H48.4c-1.6 0-3.2 .1-4.8 .3s-3.1 .5-4.6 1z" fill="currentColor" stroke="none"/>';
+
 /**
  * Quand employer chaque signe, et le signe à prendre à sa place quand il ne convient pas ; un identifiant entre accents graves
  * désigne un autre signe. Un signe sans entrée fait échouer le chargement du module.
@@ -259,6 +262,8 @@ const EMPLOIS: Readonly<Record<string, string>> = {
   dtcg: 'Les tokens exportés. Pour la feuille CSS, prendre `css`.',
   css: 'La feuille des custom properties. Pour les tokens DTCG, prendre `dtcg`.',
   fichier: 'Un fichier du dépôt cité par son chemin. Pour le contrat publié en général, prendre `contrat`.',
+  'fichiers-produits': 'Les fichiers qu’une publication dépose pour le code, en plus de tokens.json. Pour un seul fichier du dépôt, prendre `fichier`.',
+  typescript: 'Un fichier TypeScript de valeurs de tokens. Pour la feuille CSS, prendre `css`.',
   fusion: 'La demande de fusion ouverte, pull request ou merge request. Pour le numéro du kit, prendre `version`.',
   version: 'Le numéro de @ucm-kit/core. Pour une demande de fusion, prendre `fusion`.',
   'carte-apercu': 'Le pictogramme de la carte Aperçu de Création. Pour une palette seule, prendre `palette`.',
@@ -473,6 +478,8 @@ const SIGNES_SANS_EMPLOI: readonly Omit<SigneDuLangage, 'emploi'>[] = [
     ['dtcg', 'tokens DTCG', '<path d="M8 1.5 13.5 4.4 8 7.3 2.5 4.4z"/><path d="m2.5 8 5.5 2.9L13.5 8M2.5 11.6l5.5 2.9 5.5-2.9"/>', 'Les tokens exportés.'],
     ['css', 'feuille CSS', DOC + tx('#', 6, 8.2, 12.2), 'La feuille des custom properties.'],
     ['fusion', 'demande de fusion', '<circle cx="4" cy="3.5" r="1.6"/><circle cx="4" cy="12.5" r="1.6"/><circle cx="12" cy="12.5" r="1.6"/><path d="M4 5.1v5.8M4 6.5c0 3.5 8 2 8 4.4"/>', 'La pull request ou la merge request ouverte.'],
+    ['fichiers-produits', 'fichiers produits', '<path d="M6 1.8h4.5L13.5 4.8V12.2H6z"/><path d="M10.5 1.8v3h3"/><path d="M3.5 4.8v9.4H10"/>', 'Les fichiers qu’une publication dépose pour le code, en plus de tokens.json.'],
+    ['typescript', 'fichier TypeScript', DOC + tx('TS', 5.2, 8.2, 12.2, 700), 'Un fichier TypeScript de valeurs de tokens.'],
     ['fichier', 'fichier du dépôt', '<path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/>', 'Un fichier du dépôt : ucm.config.json, un contrat.'],
     ['version', 'version du kit', '<path d="M2 2h6l6 6-6 6-6-6z"/><circle cx="5.5" cy="5.5" r="1"/>', 'Le numéro de @ucm-kit/core.'],
   ]),
@@ -491,7 +498,7 @@ const SIGNES_SANS_EMPLOI: readonly Omit<SigneDuLangage, 'emploi'>[] = [
     ['loupe', 'loupe', '<circle cx="6.8" cy="6.8" r="4.9"/><path d="m10.5 10.5 4.3 4.3"/>', 'Recherche.'],
     ['tout-replier', 'tout replier', '<path d="M4 2.5l4 3.5 4-3.5M4 13.5l4-3.5 4 3.5"/>', 'Replie toutes les sections sauf celle qui est ouverte.'],
     ['panneau-lateral', 'panneau latéral', '<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M10 2.5v11"/>', 'Montre ou masque le panneau latéral.'],
-    ['synchroniser', 'synchroniser', '<path d="M13.5 6.5A5.5 5.5 0 0 0 3.2 5M2.5 2.5v2.7h2.7M2.5 9.5A5.5 5.5 0 0 0 12.8 11M13.5 13.5v-2.7h-2.7"/>', 'Relit l’état de Figma.'],
+    ['synchroniser', 'synchroniser', ACTUALISER, 'Relit l’état de Figma.'],
     ['menu', 'menu', '<circle cx="3" cy="8" r=".9" fill="currentColor"/><circle cx="8" cy="8" r=".9" fill="currentColor"/><circle cx="13" cy="8" r=".9" fill="currentColor"/>', 'Ouvre les autres actions d’une ligne.'],
     ['ajouter', 'ajouter', '<path d="M8 3v10M3 8h10"/>', 'Ajoute un élément.'],
     ['retirer', 'retirer', '<path d="M3 8h10"/>', 'Retire un élément.'],
@@ -499,7 +506,7 @@ const SIGNES_SANS_EMPLOI: readonly Omit<SigneDuLangage, 'emploi'>[] = [
     ['avant-apres', 'avant, après', '<path d="M3.2 8h8.8M8.8 4.8 12 8l-3.2 3.2"/>', 'Va d’une valeur d’avant à la valeur d’après.'],
     ['separateur', 'séparateur de chemin', '<path d="m6 3.5 4.5 4.5L6 12.5"/>', 'Sépare deux niveaux d’un chemin.'],
     ['vide', 'vide', '<path d="M8 1.5 14.5 8 8 14.5 1.5 8z" stroke-dasharray="1.1 1.1"/>', 'Rien à montrer dans cette vue.'],
-  ]).map((signe) => (signe.id === 'reglages' ? { ...signe, grille: 512 } : signe)),
+  ]).map((signe) => (signe.id === 'reglages' || signe.id === 'synchroniser' ? { ...signe, grille: 512 } : signe)),
 ];
 
 /**

@@ -108,9 +108,10 @@ test('la famille interface porte seize signes propres et reprend « différent �
 
 test('un signe à grille propre déclare sa grille dans le viewBox, les autres gardent 16', () => {
   assert.match(svgDuSigne('reglages'), /viewBox="0 0 512 512"/);
+  assert.match(svgDuSigne('synchroniser'), /viewBox="0 0 512 512".*fill="currentColor" stroke="none"/);
   assert.match(svgDuSigne('chevron'), /viewBox="0 0 16 16"/);
   assert.deepEqual(SIGNES.filter((signe) => signe.grille !== undefined).map((signe) => signe.famille).filter((famille, rang, liste) => liste.indexOf(famille) === rang), ['pictogramme-palettes', 'interface']);
-  assert.deepEqual(SIGNES.filter((signe) => signe.grille === 512).map((signe) => signe.id), ['reglages']);
+  assert.deepEqual(SIGNES.filter((signe) => signe.grille === 512).map((signe) => signe.id), ['reglages', 'synchroniser']);
 });
 
 test('aucune forme d’alerte du socle n’est recopiée dans SIGNES', () => {
@@ -249,4 +250,15 @@ test('P49 : modifie porte son tracé sans glyphe', () => {
   assert.equal(signe.famille, 'interface');
   assert.ok(signe.emploi);
   assert.equal(signe.glyphe, undefined);
+});
+
+test('P52 : fichiers-produits et typescript sont dans la famille publication, avec css, dtcg et fichier', () => {
+  for (const id of ['css', 'dtcg', 'fichier', 'fichiers-produits', 'typescript']) assert.equal(SIGNES.find((signe) => signe.id === id)?.famille, 'publication', id);
+  const fichiers = SIGNES.find((signe) => signe.id === 'fichiers-produits');
+  assert.equal(fichiers?.libelle, 'fichiers produits');
+  assert.equal((fichiers?.trace.match(/<path /gu) ?? []).length, 3);
+  const ts = SIGNES.find((signe) => signe.id === 'typescript');
+  assert.equal(ts?.libelle, 'fichier TypeScript');
+  assert.match(ts?.trace ?? '', /<text x="8.2" y="12.2" font-size="5.2" text-anchor="middle" font-weight="700">TS<\/text>/u);
+  assert.ok(fichiers?.emploi && ts?.emploi);
 });

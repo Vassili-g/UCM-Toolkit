@@ -1501,14 +1501,6 @@
   outline-offset: 2px;
 }
 
-.synchroniser-icone {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.5;
-}
-
 .connexion-ligne {
   display: grid;
   min-height: 28px;

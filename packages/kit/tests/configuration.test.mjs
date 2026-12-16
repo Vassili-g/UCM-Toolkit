@@ -240,9 +240,9 @@ test("sorties : une clé qui n'est pas une liste, un élément qui n'est pas un 
   assert.deepEqual(champsInvalidesDeLaConfiguration({ sorties: [SORTIE, "x", null, []] }), ["sorties[1]", "sorties[2]", "sorties[3]"]);
 });
 
-test("sorties : format, decoupage et resolution hors du premier livrable sont nommés", () => {
+test("sorties : format, decoupage et resolution hors des valeurs admises sont nommés", () => {
   for (const [champ, valeur] of [
-    ["format", "css"], ["format", "json"], ["format", 3], ["decoupage", "collection"], ["decoupage", "fichier-unique"],
+    ["format", "css"], ["format", 3], ["decoupage", "collection"],
     ["resolution", "references"], ["resolution", undefined],
   ]) {
     const sortie = { ...SORTIE, [champ]: valeur };
@@ -334,4 +334,22 @@ test("J5 : jsonSansBom lit un texte avec BOM, et sansBom ne retire que le premie
   assert.deepEqual(jsonSansBom("\uFEFF{\"a\":1}"), { a: 1 });
   assert.equal(sansBom("\uFEFFx"), "x");
   assert.equal(sansBom("x\uFEFF"), "x\uFEFF");
+});
+
+test("sorties : json et fichier-unique sont admis", () => {
+  for (const format of ["typescript", "json"]) {
+    for (const decoupage of ["type", "fichier-unique"]) {
+      assert.deepEqual(champsInvalidesDeLaConfiguration({ sorties: [{ ...SORTIE, format, decoupage }] }), []);
+    }
+  }
+});
+
+test("sorties : un fichier au chemin de la clé tokens est refusé, défaut compris", () => {
+  const json = { ...SORTIE, format: "json", decoupage: "fichier-unique" };
+  assert.deepEqual(champsInvalidesDeLaConfiguration({ tokens: "src/tokens/tokens.json", sorties: [json] }), ["sorties[0].dossier"]);
+  assert.deepEqual(champsInvalidesDeLaConfiguration({ tokens: "autre/tokens.json", sorties: [json] }), []);
+  assert.deepEqual(champsInvalidesDeLaConfiguration({ sorties: [json] }), []);
+  assert.deepEqual(champsInvalidesDeLaConfiguration({ sorties: [{ ...json, dossier: "tokens.json" }] }), []);
+  assert.deepEqual(champsInvalidesDeLaConfiguration({ tokens: "src/tokens/tokens.json", sorties: [{ ...json, decoupage: "type" }] }), []);
+  assert.deepEqual(champsInvalidesDeLaConfiguration({ tokens: "src/tokens/tokens.json", sorties: [{ ...json, format: "typescript" }] }), []);
 });

@@ -1,15 +1,15 @@
 /**
- * Les fichiers TypeScript d'une sortie de l'Exporter (P52, lot 3.3) : un fichier
- * par `$type` présent, `export const <type> = { … } as const;`, ou les refus qui
- * l'en empêchent. Les règles viennent de `axesDeTokens` (état des modes),
+ * Les fichiers d'une sortie de l'Exporter (P52, lots 3.3 et 3.5) : TypeScript
+ * (`export const <type> = { … } as const;`) ou JSON, un fichier par `$type`
+ * présent ou un fichier unique, ou les refus qui l'en empêchent. Les règles viennent de `axesDeTokens` (état des modes),
  * `tokensFinaux` (valeurs finales) et `valeurDeSortie` (écriture des valeurs).
  *
  * La fonction est pure et ne dépend d'aucun module Node : le Worker du plugin et
  * la CLI l'exécutent. Le réglage est validé par `champsInvalidesDeLaConfiguration` ;
- * ici, une valeur hors du premier livrable lève une `TypeError`.
+ * ici, une valeur hors des listes admises lève une `TypeError`.
  *
  * @typedef {import("./sorties-tokens.mjs").RefusDeSortie} RefusDeSortie
- * @typedef {{ readonly format: "typescript", readonly decoupage: "type", readonly resolution: "valeurs", readonly dossier: string }} ReglageDeSortie
+ * @typedef {{ readonly format: "typescript" | "json", readonly decoupage: "type" | "fichier-unique", readonly resolution: "valeurs", readonly dossier: string }} ReglageDeSortie
  * @typedef {{ readonly chemin: string, readonly contenu: string }} FichierDeSortie
  */
 import { axesDeTokens } from "./modes-tokens.mjs";
@@ -19,6 +19,17 @@ import { valeurDeSortie } from "./valeurs-de-sortie.mjs";
 const ENTETE = "// Fichier généré par UCM depuis tokens.json. Ne pas le modifier à la main.";
 const IDENTIFIANT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const ETATS_REFUSES = new Set(["incoherent", "anterieur", "axe-ecarte"]);
+
+const FORMATS = ["typescript", "json"];
+const DECOUPAGES = ["type", "fichier-unique"];
+
+/** Une feuille de l'arbre : sa valeur écrite en TypeScript (`texte`) et en JSON (`valeur`, une Map pour les modes). */
+class Feuille {
+  constructor(texte, valeur) {
+    this.texte = texte;
+    this.valeur = valeur;
+  }
+}
 
 const cle = (nom) => (IDENTIFIANT.test(nom) ? nom : JSON.stringify(nom));
 
@@ -45,15 +56,32 @@ function lignes(noeud, indentation) {
   return sortie;
 }
 
+/** Le JSON d'un arbre : `JSON.stringify(_, null, 2)` sans réordonner les clés numériques, que l'objet JS passerait en tête. */
+function json(noeud, indentation) {
+  if (noeud instanceof Feuille) return json(noeud.valeur, indentation);
+  const interieur = `${indentation}  `;
+  if (noeud instanceof Map) {
+    if (noeud.size === 0) return "{}";
+    const champs = [...noeud].map(([nom, v]) => `${interieur}${JSON.stringify(nom)}: ${json(v, interieur)}`);
+    return `{\n${champs.join(",\n")}\n${indentation}}`;
+  }
+  if (Array.isArray(noeud)) {
+    if (noeud.length === 0) return "[]";
+    return `[\n${noeud.map((v) => `${interieur}${json(v, interieur)}`).join(",\n")}\n${indentation}]`;
+  }
+  if (noeud !== null && typeof noeud === "object") return json(new Map(Object.entries(noeud)), indentation);
+  return JSON.stringify(noeud);
+}
+
 /**
  * @param {unknown} document Le `tokens.json` lu.
  * @param {ReglageDeSortie} reglage
  * @returns {{ readonly fichiers: readonly FichierDeSortie[] } | { readonly refus: readonly RefusDeSortie[] }}
  */
 export function fichiersDeSortie(document, reglage) {
-  if (reglage?.format !== "typescript" || reglage.decoupage !== "type" || reglage.resolution !== "valeurs"
+  if (!FORMATS.includes(reglage?.format) || !DECOUPAGES.includes(reglage.decoupage) || reglage.resolution !== "valeurs"
     || typeof reglage.dossier !== "string") {
-    throw new TypeError("Le réglage de sortie attendu est { format: \"typescript\", decoupage: \"type\", resolution: \"valeurs\", dossier }.");
+    throw new TypeError("Le réglage de sortie attendu est { format: \"typescript\" | \"json\", decoupage: \"type\" | \"fichier-unique\", resolution: \"valeurs\", dossier }.");
   }
 
   const { etat, constats } = axesDeTokens(document);
@@ -102,14 +130,26 @@ export function fichiersDeSortie(document, reglage) {
       if (!(courant.get(segment) instanceof Map)) courant.set(segment, new Map());
       courant = courant.get(segment);
     }
-    courant.set(token.chemin.at(-1), { texte });
+    const valeur = token.axe === null ? ecrites[0][1] : new Map(ecrites);
+    courant.set(token.chemin.at(-1), new Feuille(texte, valeur));
   }
   if (refus.length > 0) return { refus };
 
   const dossier = reglage.dossier.replace(/\/+$/, "");
-  const fichiers = [...arbres].map(([type, arbre]) => ({
-    chemin: `${dossier}/${type}.ts`,
-    contenu: `${[ENTETE, `export const ${type} = {`, ...lignes(arbre, "  "), "} as const;"].join("\n")}\n`,
-  }));
-  return { fichiers };
+  const typescript = reglage.format === "typescript";
+  const bloc = (type, arbre) => (typescript
+    ? [`export const ${type} = {`, ...lignes(arbre, "  "), "} as const;"].join("\n")
+    : json(arbre, ""));
+  if (reglage.decoupage === "type") {
+    return {
+      fichiers: [...arbres].map(([type, arbre]) => ({
+        chemin: `${dossier}/${type}.${typescript ? "ts" : "json"}`,
+        contenu: `${typescript ? `${ENTETE}\n` : ""}${bloc(type, arbre)}\n`,
+      })),
+    };
+  }
+  const contenu = typescript
+    ? `${ENTETE}\n${[...arbres].map(([type, arbre]) => bloc(type, arbre)).join("\n\n")}\n`
+    : `${json(arbres, "")}\n`;
+  return { fichiers: [{ chemin: `${dossier}/tokens.${typescript ? "ts" : "json"}`, contenu }] };
 }

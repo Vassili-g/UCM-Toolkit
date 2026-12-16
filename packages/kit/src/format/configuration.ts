@@ -27,13 +27,12 @@ export const NOM_CONFIGURATION = 'ucm.config.json';
 export const MOTIF_IMPLEMENTATION_PAR_DEFAUT = '{dir}/{id}.tsx';
 
 /**
- * Le réglage d'une sortie de `tokens.json`. Seules ces valeurs existent au
- * premier livrable ; les suivantes (`json`, `css`, `collection`, `references`)
- * s'ajoutent ici et dans `VALEURS_DE_SORTIE` quand leur lot arrive.
+ * Le réglage d'une sortie de `tokens.json`. Les valeurs
+ * suivantes (`css`, `collection`, `references`) s'ajoutent ici et dans `VALEURS_DE_SORTIE` quand leur lot arrive.
  */
 export type ReglageDeSortieConfigure = {
-  format: 'typescript';
-  decoupage: 'type';
+  format: 'typescript' | 'json';
+  decoupage: 'type' | 'fichier-unique';
   resolution: 'valeurs';
   /** Dossier du repository sous lequel les fichiers de la sortie s'écrivent. */
   dossier: string;
@@ -60,8 +59,8 @@ export type ConfigurationRepository = {
 };
 
 const VALEURS_DE_SORTIE = {
-  format: ['typescript'],
-  decoupage: ['type'],
+  format: ['typescript', 'json'],
+  decoupage: ['type', 'fichier-unique'],
   resolution: ['valeurs'],
 } as const;
 const CHAMPS_D_UNE_SORTIE = ['format', 'decoupage', 'resolution', 'dossier'];
@@ -180,12 +179,15 @@ export function champsInvalidesDeLaConfiguration(configuration: unknown): string
       invalides.push('css.fontFamilyFallback');
     }
   }
-  if (declare(objet, 'sorties')) invalides.push(...champsInvalidesDesSorties(objet.sorties));
+  if (declare(objet, 'sorties')) {
+    const cheminDesTokens = declare(objet, 'tokens') ? objet.tokens : CONFIGURATION_PAR_DEFAUT.tokens;
+    invalides.push(...champsInvalidesDesSorties(objet.sorties, cheminDesTokens as string));
+  }
   return invalides.sort();
 }
 
 /** Les champs invalides de la clé `sorties`, nommés par leur indice : `sorties[0].format`. */
-function champsInvalidesDesSorties(sorties: unknown): string[] {
+function champsInvalidesDesSorties(sorties: unknown, cheminDesTokens: string): string[] {
   if (!Array.isArray(sorties)) return ['sorties'];
   const invalides: string[] = [];
   const dossiers = new Set<string>();
@@ -201,6 +203,11 @@ function champsInvalidesDesSorties(sorties: unknown): string[] {
     if (!estCheminDuRepository(sortie.dossier)) invalides.push(`${nom}.dossier`);
     else if (dossiers.has(sortie.dossier as string)) invalides.push(`${nom}.dossier`);
     else dossiers.add(sortie.dossier as string);
+    // Le fichier unique JSON s'appelle `tokens.json` : il ne doit pas écraser celui qu'il lit.
+    if (sortie.format === 'json' && sortie.decoupage === 'fichier-unique' && estCheminDuRepository(sortie.dossier)
+      && `${sortie.dossier as string}/tokens.json` === cheminDesTokens) {
+      invalides.push(`${nom}.dossier`);
+    }
     for (const champ of Object.keys(sortie)) {
       if (!CHAMPS_D_UNE_SORTIE.includes(champ)) invalides.push(`${nom}.${champ}`);
     }
