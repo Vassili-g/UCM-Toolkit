@@ -781,21 +781,21 @@ async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise
   const instantane = await parLaFile(lireInstantane);
   if (!instantane.tokens || mode !== 'tokens' || generation !== generationDuModeTokens) return;
   const forge = instantane.validation.config ? forgeDe(instantane.validation.config) : null;
-  // Le réglage des fichiers pour le code est rangee par dépôt ; un stockage illisible le laisse éteint.
+  // Le réglage des fichiers pour le code est rangé par dépôt ; un stockage illisible le laisse éteint.
   const reglagePlugin = await reglageDesSortiesDuDepot(instantane.validation.config);
   const [depot, lecture] = await Promise.all([
     lireLeDepot(forge, ARTEFACT_DES_TOKENS, { reglagePlugin }),
     lireEtCopierLesVariables(mesure),
   ]);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
-  // Les fichiers sans collection se reconnaissent par les styles ; les autres gardent leur clé déjà rangeee.
+  // Les fichiers sans collection se reconnaissent par les styles ; les autres gardent leur clé déjà rangée.
   const cle = instantane.validation.config
     ? cleDuDepot(identiteDuDepot(instantane.validation.config))
     : cleDuFichier(figma.root.name, collectionsRacines(lecture).map(({ key }) => key),
       [...lecture.stylesDeTexte, ...lecture.stylesDEffet, ...lecture.stylesDePeinture].map(({ key }) => key));
   const poste = await parLaFile(() => lireLeChoixDuPoste(cle)).catch(() => null);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
-  // Le dernier envoi rangee sert de base à 6.1 quand le dépôt ne rend pas de publication ; un stockage illisible n'en donne aucun.
+  // Le dernier envoi rangé sert de base à 6.1 quand le dépôt ne rend pas de publication ; un stockage illisible n'en donne aucun.
   const envoi = await parLaFile(() => lireLeDernierEnvoi(cle)).catch(() => null);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
   const resolu = resoudreLeChoix(poste, depot);
@@ -821,7 +821,7 @@ async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise
   versUi({ type: 'contrats-tokens', generation: lu.generation, contrats });
 }
 
-/** Le réglage des fichiers pour le code que le plugin a rangee pour le dépôt actif ; éteint sans dépôt ou sans valeur lisible. */
+/** Le réglage des fichiers pour le code que le plugin a rangé pour le dépôt actif ; éteint sans dépôt ou sans valeur lisible. */
 async function reglageDesSortiesDuDepot(config: ConfigurationDuDepot | null): Promise<ReglageDuPlugin> {
   if (!config) return REGLAGE_DU_PLUGIN_PAR_DEFAUT;
   return parLaFile(() => lireLeReglageDesSorties(cleDuDepot(identiteDuDepot(config)))).catch(() => REGLAGE_DU_PLUGIN_PAR_DEFAUT);
@@ -852,7 +852,7 @@ function calculerDansLeSandbox(requete: CalculDeTokensEnRepli): void {
 
 /**
  * Range le réglage des fichiers pour le code du dépôt actif, puis relit le mode Tokens pour que le réglage effectif et les fichiers suivent.
- * Un réglage refusé ne s'écrit pas : la réponse rend le réglage resté rangee avec les champs refusés. Sans dépôt actif, rien ne s'écrit.
+ * Un réglage refusé ne s'écrit pas : la réponse rend le réglage resté rangé avec les champs refusés. Sans dépôt actif, rien ne s'écrit.
  */
 async function reglerLesSorties(reglage: ReglageDuPlugin): Promise<void> {
   const { validation } = await parLaFile(lireInstantane);
@@ -1696,7 +1696,7 @@ async function publierLesTokens(operation: number, empreinte: string | null, tel
       postStatus('error', REFUS_DU_DEPOT[changement], provenance);
       return;
     }
-    // Le dernier envoi rangee dit quels `.json` la dernière publication a sortis ; la lecture de l'affichage a pu le laisser derrière elle.
+    // Le dernier envoi rangé dit quels `.json` la dernière publication a sortis ; la lecture de l'affichage a pu le laisser derrière elle.
     const dernier = await parLaFile(() => lireLeDernierEnvoi(lu.choix.cle)).catch(() => null);
     const publication = await publishArtifact(
       forge,
