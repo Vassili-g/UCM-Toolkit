@@ -91,15 +91,29 @@ Le but de la phase 2 : Architect fonctionne en structure libre au maximum de ses
   - Dépend de : rien. Agent : `chercheur`.
 - [x] 4.3 (1d394d28) Relecture de 4.1 croisée avec 4.2 : chaque correction dite exacte a sa règle écrite et son candidat unique, chaque déclaration a son geste dans la Configuration, et les questions au mainteneur sont consolidées.
   - Dépend de : 4.1, 4.2. Agent : la conversation principale.
-- [ ] 4.4 (mainteneur) Décisions : questions Q1 à Q5 de la recherche et questions de 4.3, déclarations retenues.
+- [x] 4.4 (mainteneur, D13) Décisions : questions Q1 à Q5 de la recherche et questions de 4.3, déclarations retenues.
   - Dépend de : 4.3. Agent : le mainteneur.
-- [ ] 4.5 Maquettes de la Configuration et des constats en structure libre, si 4.4 retient des déclarations ou des écrans nouveaux.
+- [ ] 4.5 Maquette du mode Composant en structure libre sans token du composant : la ligne qui le dit, puis les constats de la vague V1 (Q1). Les maquettes des déclarations A à G viennent avec la vague V2.
   - Dépend de : 4.4. Agent : la conversation principale.
 
 ## Étape 5. Lots de la phase 2
 
-- [ ] 5.1 Lots d'implémentation, un par constat ouvert ou règle retenue, avec leurs fichiers, leurs tests et leurs agents.
-  - Dépend de : 4.4, 4.5. Agent : la conversation principale.
+La vague V1 ouvre les constats que le fichier prouve seul. Chaque lot pose `structureLibre: true` sur ses codes dans `packages/kit/src/controles/codes.ts`, seul propriétaire de la liste, et adapte son producteur quand il lit une convention UCM. Les lignes d'[INVENTAIRE-DES-CONSTATS.md](./INVENTAIRE-DES-CONSTATS.md) donnent, pour chaque code, la correction admise et le risque de faux positif. Les lots se suivent, car ils touchent la même liste.
+
+- [ ] 5.1 Constats sans token du composant (Q1). En structure libre, le panneau garde la ligne « aucun token » et montre aussi les constats qui ne dépendent pas des tokens du composant. Ses textes suivent la maquette 4.5.
+  - Fichiers : `packages/plugin-architect/src/ui/analyse/`, `src/sandbox/analyse.ts`, la galerie (`t-libre-sans-token`). Dépend de : 4.5. Agent : Codex.
+- [ ] 5.2 Liaisons natives : C18 (scope incompatible, information), C21 (liaison différente des calques homologues, question), C41 (variable introuvable, suppression prouvée distinguée d'une lecture impossible), C86 (variable d'une library inactive, correction vers le même chemin et le même type dans la library choisie, candidat unique), C93 (rayon ou épaisseur liés sans effet, écriture `delier` ouverte en structure libre).
+  - Fichiers : `packages/kit/src/controles/` (producteurs et `codes.ts`), `packages/plugin-architect/src/ecriture/`. Dépend de : 3.9, 5.1. Agent : Codex.
+- [ ] 5.3 Structure et clés des calques : C30 (fait de l'Exporter, sans obligation UCM de tout lier), C31, C35, C83, C89 (question), C90 (correction exacte de la clé), C91 (question). L'écriture `nom-de-calque` s'ouvre en structure libre.
+  - Fichiers : `packages/plugin-architect/src/constatsDuMoteur.ts`, `packages/kit/src/controles/`, `packages/plugin-architect/src/ecriture/`. Dépend de : 5.2. Agent : Codex.
+- [ ] 5.4 Mode Tokens : les genres physiques de C63 (alias vers une variable absente, library inactive ou cible inaccessible, valeur absente dans un mode) s'ajoutent à C95 dans l'onglet Constats, sans règle de couche UCM.
+  - Fichiers : `packages/plugin-architect/src/sandbox/structure.ts`, `packages/kit/src/controles/structure.ts`. Dépend de : 5.3. Agent : Codex.
+- [ ] 5.5 Contraste du texte (C49, partie texte) : un texte dont le type, les peintures et le fond sont prouvés par le fichier se mesure en structure libre. Une icône ou un fond inconnu reste une limite.
+  - Fichiers : `packages/kit/src/controles/accessibilite.ts`. Dépend de : 5.4. Agent : Codex.
+- [ ] 5.6 Banc rejoué avec l'oracle sur la capture 0.2 et les captures de `_local/recettes/` : aucune correction fausse, compte des constats ouverts par code.
+  - Dépend de : 5.5. Agent : la conversation principale.
+- [ ] 5.7 Vagues V2 à V4 : maquettes des déclarations A à G, puis un lot par groupe de constats de la section 6 de l'inventaire.
+  - Dépend de : 5.6. Agent : la conversation principale.
 
 ## Étape 6. Recette de la phase 2
 
