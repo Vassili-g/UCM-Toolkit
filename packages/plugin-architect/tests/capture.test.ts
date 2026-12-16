@@ -277,7 +277,7 @@ test('la capture n’importe aucune variable : elle ne reprend que les imports q
   assert.deepEqual(avec.libraries?.imports.inconnue, { $: 'erreur', message: 'Clé absente de la bibliothèque' });
 });
 
-test('une capture prise après une analyse porte les textes des pages des propriétaires rencontrés (F43)', async () => {
+test('une capture prise après une analyse porte les textes et les composants des pages des propriétaires rencontrés (F43)', async () => {
   const monde = fabriquerLeMonde({ avecWrapper: true });
   const jeuDeWrapper = monde.jeuDeWrapper as NoeudFabrique;
   const nomDuTexte = noeud('nom-w', 'TEXT', { name: 'component-name', characters: '.sizeWrapperButton' });
@@ -291,8 +291,10 @@ test('une capture prise après une analyse porte les textes des pages des propri
   const lire = monde.figma.getNodeByIdAsync;
   monde.figma.getNodeByIdAsync = async (id: string) => supplementaires.get(id) ?? lire(id);
 
-  await analyserSur(monde.figma);
+  const original = await analyserSur(monde.figma);
   const capture = JSON.parse(JSON.stringify(await capturerLeComposant(monde.figma as unknown as PluginAPI, { jeu: monde.jeu, page: monde.page }))) as CaptureArchitect;
+  assert.ok('INSTANCE,COMPONENT,COMPONENT_SET' in capture.pages['page-autre'].criteres, 'la lecture des règles d’usage cherche aussi les composants de la page du propriétaire');
+  assert.deepEqual(await analyserSur(doubleDepuisCapture(capture).figma), original, 'le rejeu ne s’arrête pas sur la page du propriétaire');
   assert.deepEqual(capture.pages['page-autre'].criteres.TEXT, [{ $: 'noeud', id: 'nom-w' }]);
   assert.equal(capture.noeuds['nom-w'].proprietes.characters, '.sizeWrapperButton');
   assert.equal(capture.noeuds['regles-autres'].superficiel, undefined, 'le conteneur de règles de la page du propriétaire se capture entier');

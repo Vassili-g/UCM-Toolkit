@@ -338,9 +338,9 @@ export async function capturerLeComposant(figma: PluginAPI, options: OptionsDeCa
   await viderLaFile();
 
   // Le scan des règles d'une page : les textes, puis les instances, composants et jeux de variants que le moteur parcourt.
-  // Une autre page rencontrée (celle d'un propriétaire) ne livre que ses textes et leurs instances : l'index des règles
-  // d'usage ne lit rien d'autre, et le rejeu le consulte sur une session neuve.
-  const scannerLaPage = async (pageLive: LecturePage, avecCandidats: boolean): Promise<void> => {
+  // Une autre page rencontrée (celle d'un propriétaire) livre les mêmes listes : la lecture des règles d'usage d'une pièce
+  // interne cherche ses homonymes et ses conteneurs sur la page de son maître, et le rejeu la refait sur une session neuve.
+  const scannerLaPage = async (pageLive: LecturePage): Promise<void> => {
     const criteres = pages[pageLive.id].criteres;
     const lireLesCriteres = (types: string[]): readonly LectureNoeud[] | null => {
       const cle = types.join(',');
@@ -355,7 +355,7 @@ export async function capturerLeComposant(figma: PluginAPI, options: OptionsDeCa
       }
     };
     const textes = lireLesCriteres(['TEXT']) ?? [];
-    const candidats = avecCandidats ? lireLesCriteres(['INSTANCE', 'COMPONENT', 'COMPONENT_SET']) ?? [] : [];
+    const candidats = lireLesCriteres(['INSTANCE', 'COMPONENT', 'COMPONENT_SET']) ?? [];
     const conteneurs = new Map<string, LectureNoeud>();
     for (const texte of textes) {
       try {
@@ -370,19 +370,18 @@ export async function capturerLeComposant(figma: PluginAPI, options: OptionsDeCa
     textes.slice(0, PLAFOND_DE_TEXTES_DE_PAGE).forEach((texte) => demander(texte, false));
     if (textes.length > PLAFOND_DE_TEXTES_DE_PAGE) limites.textesDePageTronques = true;
     for (const candidat of candidats) demander(candidat, conteneurs.has(candidat.id));
-    if (!avecCandidats) for (const conteneur of conteneurs.values()) demander(conteneur, true);
     await viderLaFile();
   };
   // Aucun `loadAsync` ici (loi d'écriture) : l'analyse a chargé ces pages, et une page non chargée donne une erreur encodée.
   const pageDuSujet = page as LecturePage;
-  await scannerLaPage(pageDuSujet, true);
+  await scannerLaPage(pageDuSujet);
   const pagesScannees = new Set<string>([pageDuSujet.id]);
   for (;;) {
     const restantes = [...pagesVives.entries()].filter(([id]) => !pagesScannees.has(id));
     if (restantes.length === 0) break;
     for (const [id, pageLive] of restantes) {
       pagesScannees.add(id);
-      await scannerLaPage(pageLive as LecturePage, false);
+      await scannerLaPage(pageLive as LecturePage);
     }
   }
 
