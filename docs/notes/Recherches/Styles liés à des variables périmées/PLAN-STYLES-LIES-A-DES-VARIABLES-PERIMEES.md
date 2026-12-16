@@ -4,24 +4,24 @@ UCM Architect voit qu'un style local lie une variable distante ou absente des co
 
 ## Règle du plan
 
-Chaque case cochée porte le hash de son commit. Le rapprochement des noms a un seul propriétaire, `nomSansCasseNiFamille` de `packages/kit/src/controles/ancienneLibrary.ts` : C96 l'importe et ne le recopie pas. Une correction n'existe que pour un seul candidat. La session P46 modifie `packages/kit/src/controles/` : 1.1 commence après son lot 3.10.
+Chaque case cochée porte le hash de son commit. Le rapprochement des noms a un seul propriétaire, `nomSansCasseNiFamille` de `packages/kit/src/controles/ancienneLibrary.ts` : C96 l'importe et ne le recopie pas. Une correction n'existe que pour un seul candidat. C96 juge tous les styles locaux dans le mode Tokens d'Architect, catégories Textes et Ombres, comme C95. Chaque lot est confié à une session Codex neuve. La session P46 modifie `packages/kit/src/controles/` : 1.1 commence après son lot 5.2, et P46 attend 1.2 avant son lot 5.3.
 
 ## Étape 1. Le constat
 
 - [ ] 1.1 Lecture. `lectureDesStyles.ts` rend, pour chaque champ lié d'un style local de texte ou d'ombre, la variable liée : identifiant, clé, nom, collection, type, `distante`. Le style d'une library est lu avec sa marque `distant`. Test sur un faux Figma.
-  - Dépend de : Q1, P46 3.10. Agent : `implementeur`.
-- [ ] 1.2 Constat C96 dans `packages/kit/src/controles/styles.ts`, inscrit dans `codes.ts`. Candidats : les variables locales de même collection lue, de même nom lu, du type du champ. Un candidat donne une correction, cochée à valeur égale et décochée sinon. Zéro ou deux candidats, ou un style distant, donnent un constat sans correction. Tests : `fontsize` vers `font-size`, deux candidats, aucun candidat, valeurs différentes, style distant.
-  - Dépend de : 1.1, Q2, Q3. Agent : `implementeur-exigeant`, car C86 et C96 lisent la même règle de nom.
+  - Dépend de : P46 5.2. Agent : Codex.
+- [ ] 1.2 Constat C96 dans `packages/kit/src/controles/styles.ts`, inscrit dans `codes.ts`. Candidats : les variables locales de même collection lue, de même nom lu, du type du champ. Un candidat donne une correction, cochée à valeur égale et décochée sinon : c'est la seconde exception, après C20, à la règle des cases décochées du mode Tokens. Zéro ou deux candidats, ou un style distant, donnent un constat sans correction. Tests : `fontsize` vers `font-size`, deux candidats, aucun candidat, valeurs différentes, style distant.
+  - Dépend de : 1.1. Agent : Codex ; C86 et C96 lisent la même règle de nom.
 
 ## Étape 2. L'écriture
 
-- [ ] 2.1 Architect applique la correction : `setBoundVariable` sur le style de texte, `setBoundVariableForEffect` sur l'effet du style d'ombre. Un test rejoue l'analyse, puis Appliquer, puis une nouvelle analyse sans C96.
-  - Dépend de : 1.2. Agent : `implementeur`.
+- [ ] 2.1 Le mode Tokens range C96 dans Textes et Ombres, et Appliquer écrit la correction : `setBoundVariable` sur le style de texte, `setBoundVariableForEffect` sur l'effet du style d'ombre. Un test rejoue l'analyse, puis Appliquer, puis une nouvelle analyse sans C96.
+  - Dépend de : 1.2. Agent : Codex.
 
 ## Étape 3. Le message de l'Exporter
 
 - [ ] 3.1 Quand une variable absente vient d'un style, le message de blocage nomme le style et renvoie à Architect. Textes par la skill `rediger-diagnostics-ucm`.
-  - Dépend de : 1.2. Agent : `implementeur`.
+  - Dépend de : 1.2. Agent : Codex.
 
 ## Étape 4. Fin
 
