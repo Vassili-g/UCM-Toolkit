@@ -40,7 +40,10 @@
         "packages/kit/src/format/tokens.ts",
         "packages/kit/src/format/chemins-de-tokens.ts",
         "packages/kit/src/format/axes-de-collections.ts",
-        "packages/kit/src/lecteurs/modes-tokens.mjs"
+        "packages/kit/src/lecteurs/modes-tokens.mjs",
+        "packages/kit/src/lecteurs/sorties-tokens.mjs",
+        "packages/kit/src/lecteurs/valeurs-de-sortie.mjs",
+        "packages/kit/src/lecteurs/fichiers-de-sortie.mjs"
       ],
       "specs": [
         "docs/format/FORMAT.md#partie-2--export-tokens",

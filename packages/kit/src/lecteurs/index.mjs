@@ -96,6 +96,11 @@ export {
   entreeAliasOpacite,
 } from "./modes-tokens.mjs";
 
+/** Les sorties de l'Exporter : valeurs finales sans référence, puis leur écriture. */
+export { tokensFinaux } from "./sorties-tokens.mjs";
+export { valeurDeSortie } from "./valeurs-de-sortie.mjs";
+export { fichiersDeSortie } from "./fichiers-de-sortie.mjs";
+
 /** Les caractéristiques d'un contrat, qui décident des aides à imprimer. */
 export {
   CARACTERISTIQUES,
