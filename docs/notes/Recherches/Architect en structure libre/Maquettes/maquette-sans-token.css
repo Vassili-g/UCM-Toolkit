@@ -12,8 +12,6 @@ figcaption { color: #b7bac2; font-size: 13px; margin-bottom: 4px; }
 iframe { display: block; width: 500px; height: 760px; max-width: 100%; border: 1px solid #44474d; border-radius: 8px; background: #161719; }
 /* Le cadre « Après » montre toutes les cartes sans défilement. */
 #apres { height: 1560px; }
-/* Les cadres de Q1 montrent seulement le haut du panneau. */
-iframe.haut { height: 470px; }
 /* Chaque repère numéroté a sa ligne de légende sous le cadre. */
 .legende { margin: 8px 0 0; padding-left: 20px; color: #d6d8dd; }
 /* Le tableau garde les options et les recommandations sur une même ligne de lecture. */
