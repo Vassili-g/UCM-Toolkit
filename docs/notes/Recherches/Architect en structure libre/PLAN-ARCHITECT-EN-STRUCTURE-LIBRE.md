@@ -64,7 +64,7 @@ Chaque forme vérifie une correction exacte, une question à deux candidats de m
   - Fichiers : `packages/kit/src/controles/corrections.ts`, `nommage.ts` ou un module voisin, des tests. Dépend de : 3.1. Agent : Codex, avant 3.2.
 - [ ] 3.7 Taille unique dans la library (D12). En structure libre, C29 compte aussi les tokens de la library hors du composant qui ont la même valeur et un scope admis. Un seul candidat au total donne une correction. Sinon, la question liste d'abord les tokens du composant. L'analyse charge les valeurs nécessaires sans importer toute la library : la mesure de 3.9 dit son coût.
   - Fichiers : `packages/kit/src/controles/corrections.ts`, `src/catalogue.ts`, des tests. Dépend de : 3.6. Agent : Codex, avec 3.6.
-- [ ] 3.8 Capture des autres pages. La capture garde aussi, pour chaque page qu'elle rencontre, les composants que la lecture des règles d'usage y cherche (`INSTANCE,COMPONENT,COMPONENT_SET`). Le rejeu d'une capture de Button ne s'arrête plus sur C42.
+- [x] 3.8 (803418ca) Capture des autres pages. La capture garde aussi, pour chaque page qu'elle rencontre, les composants que la lecture des règles d'usage y cherche (`INSTANCE,COMPONENT,COMPONENT_SET`). Le rejeu d'une capture de Button ne s'arrête plus sur C42.
   - Fichiers : `src/sandbox/capture.ts`, son test. Dépend de : rien. Agent : la conversation principale.
 - [ ] 3.9 Banc rejoué sur la capture 0.2 déliée, avec l'oracle, après 3.2, 3.6 et 3.7 : aucune correction fausse, et le compte des corrections, des questions et des valeurs sans candidat.
   - Dépend de : 3.2, 3.6, 3.7. Agent : la conversation principale.
