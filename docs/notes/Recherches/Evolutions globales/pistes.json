@@ -2484,6 +2484,51 @@
       "risques": [
         "Le quota de Codex est bas (11 % sur 7 jours le 14 décembre) : les chasses passent surtout par des sous-agents Claude."
       ]
+    },
+    {
+      "id": "P51",
+      "titre": "UCM Architect relève, dans une library en structure libre, les défauts de ses variables et de ses styles, que seul un relevé à la main trouve aujourd’hui",
+      "titreCourt": "Library en structure libre",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Library en structure libre/RECHERCHE-LIBRARY-EN-STRUCTURE-LIBRE.md",
+      "plan": "docs/notes/Recherches/Library en structure libre/PLAN-LIBRARY-EN-STRUCTURE-LIBRE.md",
+      "resume": "Ce qu’il fait : le mode Tokens d’Architect juge une library en structure libre comme un relevé à la main l’a jugée : branches parallèles nommées autrement, fautes de frappe, alias vers la branche sœur, modes aux couleurs en dur, styles incohérents avec leurs homologues, valeurs de chaîne mal formées, noms hors identifiant CSS. Chaque règle compare la library à elle-même et ne lit aucun mot du nom, pour valoir sur tout design system. Où : les contrôles dans `packages/kit/src/controles/`, leur lancement hors UCM dans `packages/plugin-architect/src/sandbox/structure.ts`, la section « Structure libre » de `packages/plugin-architect/SPEC.md`. Pourquoi : en structure libre, Architect ne remonte aujourd’hui que les styles en dur (C95), soit 1 défaut sur les 13 du relevé.",
+      "importance": "haute",
+      "raisonImportance": "Sur la library d’un client relevée à la main, Architect en structure libre remonte 1 défaut sur 13. Les 12 autres demandent ce relevé.",
+      "prio": 2,
+      "dependances": [
+        "P46"
+      ],
+      "complexite": "l",
+      "raisonComplexite": "Une dizaine de règles nouvelles, chacune à rendre sûre sur des noms inventés de trois formes, puis leur lancement hors UCM et leurs cartes dans le mode Tokens.",
+      "coutHumain": "Trancher les questions de la recherche, puis une recette dans Figma sur une library en structure libre.",
+      "porteur": "agent",
+      "promesse": "R",
+      "points": [
+        {
+          "chemin": "packages/kit/src/controles/",
+          "action": "modifier",
+          "quoi": "Les contrôles de library valables en structure libre, avec leurs codes au catalogue et `structureLibre`."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/sandbox/structure.ts",
+          "action": "modifier",
+          "quoi": "Hors UCM, `lire-structure` lance ces contrôles en plus de C95."
+        },
+        {
+          "chemin": "packages/plugin-architect/SPEC.md",
+          "action": "modifier",
+          "quoi": "La section « Structure libre » liste les contrôles du mode Tokens."
+        }
+      ],
+      "criteresDeFin": [
+        "Chacun des 13 défauts du relevé de référence a un constat, ou une décision écrite qui l’écarte.",
+        "Les tests tournent sur trois formes de noms inventées, et une library sans défaut ne reçoit aucun constat."
+      ],
+      "risques": [
+        "Une library peut nommer ses branches parallèles autrement exprès : la comparaison entre branches doit rester une vérification, sans correction.",
+        "La recherche des fautes de frappe par proximité de segments peut produire du bruit sur des noms courts."
+      ]
     }
   ]
 }
