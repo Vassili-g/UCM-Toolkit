@@ -25,14 +25,21 @@ function repere(element, numero) {
   element.dataset.repere = String(numero);
 }
 
-function ecranApres() {
+/** Le panneau après le lot. Avec un texte, même vide, l'écran sert à Q1 : il ne porte que le repère B de la seconde phrase. */
+function ecranApres(seconde) {
+  const marquer = seconde === undefined ? repere : () => {};
   const doc = lire('t-libre');
   const total = SECTIONS.reduce((n, section) => n + section.cartes.length, 0);
   doc.querySelector('.arch-resume-titre .meta').textContent = `11 variantes, analysé à 14:26, ${pluriel(total)}`;
-  doc.querySelector('.alerte-corps p').textContent = 'Aucun token de Carte trouvé';
+  const ligne = doc.querySelector('.alerte-corps p');
+  ligne.textContent = 'Aucun token de Carte trouvé';
+  if (seconde) {
+    ligne.textContent += '. ' + seconde;
+    repere(ligne, 'B');
+  }
   // La pastille du bouton compte les constats qui ne sont pas des informations : un par carte ici.
   doc.querySelector('.bouton-panneau .pastille-compte').textContent = String(total);
-  repere(doc.querySelector('.alerte'), 1);
+  marquer(doc.querySelector('.alerte'), 1);
 
   const sommaire = doc.querySelector('.sommaire-elements');
   const tout = sommaire.querySelector('[data-element="tout"]');
@@ -60,9 +67,9 @@ function ecranApres() {
   }
   // En structure libre, Ignorer est masqué (lot 2.4) : les boutons des cartes de test qui le proposent sortent.
   for (const bouton of liste.querySelectorAll('button')) if (bouton.textContent.trim().startsWith('Ignorer')) bouton.remove();
-  repere(sommaire, 2);
+  marquer(sommaire, 2);
   const geste = [...liste.querySelectorAll('.carte-constat-geste')].find((element) => element.textContent.includes('ignorez'));
-  if (geste) repere(geste, 3);
+  if (geste) marquer(geste, 3);
   return doc;
 }
 
@@ -86,3 +93,5 @@ function monter(id, doc) {
 
 monter('avant', lire('t-libre-sans-token'));
 monter('apres', ecranApres());
+monter('q1-a', ecranApres(''));
+monter('q1-b', ecranApres('Les autres points ne dépendent pas des tokens.'));
