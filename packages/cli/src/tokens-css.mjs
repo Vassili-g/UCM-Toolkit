@@ -53,7 +53,7 @@ import { FORMES_ANCIENNES_DES_COLLECTIONS } from "@ucm-kit/core/referentiel";
 
 import { contratsDuDossier } from "./contrats.mjs";
 
-export const USAGE_TOKENS = "ucm tokens css --out <fichier> [--sans-modes]\nucm tokens references [--verifier] <fichiers…>";
+export const USAGE_TOKENS = "ucm tokens css --out <fichier> [--sans-modes]\nucm tokens references [--verifier] <fichiers…>\nucm tokens sorties";
 
 const possede = (objet, cle) => Object.prototype.hasOwnProperty.call(objet, cle);
 const objet = (valeur) => typeof valeur === "object" && valeur !== null && !Array.isArray(valeur);
@@ -793,7 +793,7 @@ export function memeFichier(chemin, autre) {
  * Écrit un fichier terminé à sa place, par remplacement : une écriture interrompue ne laisse pas de demi-feuille.
  * Rend l'erreur du système quand l'écriture échoue, le fichier provisoire retiré.
  */
-function remplacer(cible, contenu, ecrireFichier) {
+export function remplacer(cible, contenu, ecrireFichier) {
   const provisoire = `${cible}.${process.pid}.tmp`;
   try {
     mkdirSync(dirname(cible), { recursive: true });
