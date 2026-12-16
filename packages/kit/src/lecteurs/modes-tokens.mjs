@@ -358,15 +358,18 @@ function valeursDe(feuille) {
  * `axes` est la liste que rend `axesDeTokens`. Le graphe inverse des alias est
  * construit une fois, puis parcouru une fois par axe : `O(A × (V + E))`. Une
  * feuille qu'aucun axe n'atteint est absente de la `Map`.
+ *
+ * `valeursSeules` écarte les références de `com.ucm.aliasOpacity` et de
+ * `com.ucm.figmaStyle` : le cône ne suit alors que les références de `$value`,
+ * des modes et des surcharges, celles dont dépend la valeur finale d'une feuille.
  */
-export function conesDesAxes(document, axes) {
+export function conesDesAxes(document, axes, { valeursSeules = false } = {}) {
   const index = indexDe(document);
   const citants = new Map();
   for (const [chemin, feuille] of index) {
     for (const valeur of [
       ...valeursDe(feuille),
-      extensionsDe(feuille)[EXTENSION_ALIAS_OPACITE_TOKENS],
-      extensionsDe(feuille)[EXTENSION_STYLE_FIGMA],
+      ...(valeursSeules ? [] : [extensionsDe(feuille)[EXTENSION_ALIAS_OPACITE_TOKENS], extensionsDe(feuille)[EXTENSION_STYLE_FIGMA]]),
     ]) {
       for (const reference of referencesDtcgDansValeur(valeur)) {
         const cible = cheminDeReference(reference);

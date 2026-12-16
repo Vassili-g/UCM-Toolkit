@@ -462,8 +462,90 @@ declare module "@ucm-kit/core/lecteurs" {
     axes: readonly AxeLu[],
   ): Array<AxeLu & { parent?: string }>;
 
-  /** Pour chaque feuille atteinte, les axes dont sa valeur dépend. */
-  export function conesDesAxes(document: unknown, axes: readonly AxeLu[]): Map<string, Set<string>>;
+  /**
+   * Pour chaque feuille atteinte, les axes dont sa valeur dépend. `valeursSeules` ne suit que les références de
+   * `$value`, des modes et des surcharges, sans `com.ucm.aliasOpacity` ni `com.ucm.figmaStyle`.
+   */
+  export function conesDesAxes(
+    document: unknown,
+    axes: readonly AxeLu[],
+    options?: { valeursSeules?: boolean },
+  ): Map<string, Set<string>>;
+
+  /** Ce qui empêche d'écrire la valeur finale d'un token. */
+  export type RaisonDeRefus =
+    | "reference-nulle"
+    | "cycle"
+    | "deux-axes"
+    | "collection-etendue"
+    | "espace-de-couleur"
+    | "modes-illisibles"
+    | "type-absent";
+
+  /** Un refus de sortie : le token, sa raison, et une phrase qui nomme le token et la cause. */
+  export interface RefusDeSortie {
+    readonly chemin: string;
+    readonly raison: RaisonDeRefus;
+    readonly detail: string;
+  }
+
+  /** Un token et sa valeur DTCG finale par mode de son axe ; une seule entrée de clé `null` sans axe. */
+  export interface TokenFinal {
+    readonly chemin: readonly string[];
+    readonly type: string;
+    readonly axe: string | null;
+    readonly valeurs: ReadonlyMap<string | null, unknown>;
+  }
+
+  /**
+   * La valeur finale sans référence de chaque feuille de `tokens.json`, par mode de son axe, ou tous les refus du
+   * document. Ne juge pas l'état du fichier : l'appelant refuse d'abord les états d'`axesDeTokens` non lisibles.
+   */
+  export function tokensFinaux(
+    document: unknown,
+  ): { readonly tokens: readonly TokenFinal[] } | { readonly refus: readonly RefusDeSortie[] };
+
+  /** Une valeur écrite dans un fichier de sortie. */
+  export type ValeurDeSortie =
+    | string
+    | number
+    | boolean
+    | readonly ValeurDeSortie[]
+    | { readonly [cle: string]: ValeurDeSortie };
+
+  /**
+   * La valeur à écrire pour une valeur DTCG finale : une couleur sRGB en `#rrggbb` ou `#rrggbbaa` minuscules, les
+   * couleurs des ombres et des dégradés aussi, le reste copié. Une couleur hors sRGB donne `espace-de-couleur`.
+   */
+  export function valeurDeSortie(
+    type: string,
+    valeur: unknown,
+    chemin: string,
+  ): { readonly valeur: ValeurDeSortie } | { readonly refus: RefusDeSortie };
+
+  /** Le réglage d'une sortie, tel que `ucm.config.json` le déclare ; seules ces valeurs existent au premier livrable. */
+  export interface ReglageDeSortie {
+    readonly format: "typescript";
+    readonly decoupage: "type";
+    readonly resolution: "valeurs";
+    readonly dossier: string;
+  }
+
+  /** Un fichier de sortie : son chemin dans le repository et son contenu, en LF. */
+  export interface FichierDeSortie {
+    readonly chemin: string;
+    readonly contenu: string;
+  }
+
+  /**
+   * Un fichier TypeScript par `$type` présent, `export const <type> = { … } as const;`, valeurs finales par mode ; ou
+   * les refus du document : `modes-illisibles` d'abord, puis ceux de `tokensFinaux`, puis `type-absent` et ceux de
+   * `valeurDeSortie`. Un réglage hors du premier livrable lève une `TypeError`.
+   */
+  export function fichiersDeSortie(
+    document: unknown,
+    reglage: ReglageDeSortie,
+  ): { readonly fichiers: readonly FichierDeSortie[] } | { readonly refus: readonly RefusDeSortie[] };
 
   /**
    * Les axes qui touchent un contrat, composition transitive comprise. Tant que
