@@ -1,0 +1,13 @@
+/* Règles ajoutées à la feuille réelle de l'Exporter, dans l'iframe de chaque écran. */
+
+/* Une rangée de fichier reprend l'alignement d'une tête de carte : nom et contenu à gauche, compte à droite. */
+.rang-fichier { display: flex; align-items: center; justify-content: space-between; gap: var(--espace-controle); padding: var(--espace-serre) 0; }
+.rang-fichier .pile { display: flex; flex-direction: column; min-width: 0; }
+.rang-fichier .meta { color: var(--texte-second); }
+/* Le dossier précède le nom du fichier, en second plan, pour que le nom reste lisible. */
+.dossier-fichier { color: var(--texte-second); }
+.nom-fichier { font-weight: 600; overflow-wrap: anywhere; }
+
+/* Un repère : bordure pointillée de 1 px et pastille numérotée, rappelée par la légende sous l'écran. */
+.repere { position: relative; outline: 1px dashed #f472b6; outline-offset: 2px; }
+.repere::after { content: attr(data-repere); position: absolute; top: -9px; right: -6px; min-width: 16px; height: 16px; border-radius: 8px; background: #f472b6; color: #101113; font: 600 11px/16px system-ui, sans-serif; text-align: center; }

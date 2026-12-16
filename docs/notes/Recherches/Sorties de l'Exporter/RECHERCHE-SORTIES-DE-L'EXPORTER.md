@@ -119,16 +119,20 @@ Chaque fichier contient un seul export nommé, du nom du type :
 // Fichier généré par UCM depuis tokens.json. Ne pas le modifier à la main.
 export const color = {
   theme: {
-    clair: {
-      accent: { marqueA: "#b15152", marqueB: "#f5d9a3" },
-      texte: "#202939",
+    accent: {
+      marqueA: { clair: "#b15152", sombre: "#e0868b" },
+      marqueB: { clair: "#f5d9a3", sombre: "#8c6a2f" },
     },
+    texte: { clair: "#202939", sombre: "#eef2f6b3" },
+  },
+  primitives: {
+    noir: "#000000",
   },
 } as const;
 ```
 
 - Clés. L'arbre suit les chemins de `tokens.json`, segments inchangés, groupe compris : `styles.typography.<dossier>.<nom>` reste sous `styles.typography` dans `typography.ts`. Une clé qui n'est pas un identifiant TypeScript s'écrit entre guillemets (`"50"`, `"xs-s"`).
-- Modes. Un token porte une clé par mode de son axe, dans l'ordre de `com.ucm.axes`. L'axe d'un token est celui de sa feuille, sinon l'axe unique que sa chaîne d'alias atteint. Un token sans axe porte sa valeur seule.
+- Modes. Un token porte un objet avec une clé par mode de son axe, dans l'ordre de `com.ucm.axes` (`theme.texte.clair`). L'axe d'un token est celui de sa feuille, sinon l'axe unique que sa chaîne d'alias atteint. Un token sans axe porte sa valeur seule.
 - Écriture. Indentation de deux espaces, guillemets doubles, virgule finale, fin de ligne LF, une ligne vide à la fin. L'ordre des clés est celui de `tokens.json`. Deux exécutions sur la même entrée rendent les mêmes octets. L'en-tête ne porte ni date ni version, pour qu'un diff ne montre que les valeurs.
 
 ### 6.3 Les valeurs
@@ -157,6 +161,8 @@ La sortie entière est refusée, et chaque refus nomme le chemin du token :
 | `deux-axes` | la chaîne d'un token atteint deux axes différents (D5) |
 | `collection-etendue` | le token vient d'une collection étendue (`com.ucm.extensions`), encore expérimentale |
 | `espace-de-couleur` | une couleur `display-p3`, qu'un hexadécimal n'écrit pas sans perte |
+| `modes-illisibles` | `axesDeTokens` classe le fichier `incoherent`, `anterieur` ou `axe-ecarte`, refusés aussi par `ucm tokens css` |
+| `type-absent` | la feuille n'a pas de `$type`, ni le sien ni celui d'un groupe, donc pas de fichier |
 
 Dans le plugin, un refus bloque la publication comme un point bloquant de l'export. Dans la CLI, il fait sortir la commande en 1.
 
@@ -165,7 +171,7 @@ Dans le plugin, un refus bloque la publication comme un point bloquant de l'expo
 Les lots 3.1, 3.2 et 3.3 avancent en même temps sur ces types. Le lot 3.1 les crée dans un fichier du kit que rend `npm run agents:domicile`, et les deux autres les importent.
 
 ```ts
-type RaisonDeRefus = 'reference-nulle' | 'cycle' | 'deux-axes' | 'collection-etendue' | 'espace-de-couleur';
+type RaisonDeRefus = 'reference-nulle' | 'cycle' | 'deux-axes' | 'collection-etendue' | 'espace-de-couleur' | 'modes-illisibles' | 'type-absent';
 type RefusDeSortie = { readonly chemin: string; readonly raison: RaisonDeRefus; readonly detail: string };
 
 /** 3.1 : un token et sa valeur DTCG finale, sans référence, par mode de son axe. */
@@ -187,6 +193,25 @@ type ReglageDeSortie = { readonly format: 'typescript'; readonly decoupage: 'typ
 type FichierDeSortie = { readonly chemin: string; readonly contenu: string };
 declare function fichiersDeSortie(document: unknown, reglage: ReglageDeSortie): { readonly fichiers: readonly FichierDeSortie[] } | { readonly refus: readonly RefusDeSortie[] };
 ```
+
+## 7. L'interface des outils du marché
+
+Relevé de la case 2.1, d'après la documentation publique, sans écran vu. Il sert aux maquettes de 2.2.
+
+| Outil | Format | Découpage | Destination | Avant l'envoi |
+|---|---|---|---|---|
+| [Tokens Studio](https://docs.tokens.studio/token-storage/remote-multi-file-sync) | « Token Format » : legacy (défaut) ou W3C DTCG, dans Settings et dans la barre de synchro | un seul champ : un nom en `.json` donne un fichier, un nom sans extension un dossier avec un fichier par set | « Branch » et « Token storage location » du fournisseur | modale Push à trois onglets, Commit, Diff et JSON ; message de commit obligatoire |
+| [Tokens Brücke](https://github.com/thomasmattheussen/tokens-bruecke) | « DTCG 2025.10 format », et « Color mode » (`HEX` par défaut, sept autres) | deux interrupteurs : « Split collections into separate files », « Split modes into separate files » | « File name », qui devient un dossier quand on découpe ; branche et titre de PR ont un défaut | volet « Show output » avec numéros de ligne, sans diff |
+| [Design Tokens](https://github.com/lukasoppermann/design-tokens) | « Token format » : W3C ou Original ; « Name Conversion » | un seul fichier | URL du serveur et en-tête d'authentification | rien de documenté |
+| [Supernova](https://developers.supernova.io/latest/exporters/delivery-pipelines-BlKUaNI9) | choix d'un exporteur à la création de la pipeline | celui de l'exporteur | « Repository », « Branch », « Relative path » | rien de documenté ; un exporteur ajoute ou modifie des fichiers, sans en supprimer |
+
+Cinq constats en sortent :
+
+- Le découpage est un interrupteur ou un choix entre fichier et dossier, jamais un menu de plusieurs découpages.
+- Aucun de ces outils ne découpe par type de token.
+- La destination est un champ texte libre, dont le sens change avec l'extension ou le découpage.
+- Seul Tokens Studio montre le diff avant l'envoi ; Tokens Brücke montre le contenu sans diff.
+- Les outils qui ouvrent une demande de fusion proposent un nom de branche par défaut et un champ pour le message de commit.
 
 ## Questions au mainteneur
 

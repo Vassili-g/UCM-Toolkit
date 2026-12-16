@@ -5,6 +5,7 @@
 // `constats-precis` sert la maquette de P45 dans Constats plus précis/Maquettes, avec le préfixe `p45-`.
 // `styles-en-tokens` sert MAQUETTE-STYLES-EN-TOKENS.html avec le préfixe `exporter-styles-`.
 // `refonte` sert MAQUETTE-PISTES.html avec le préfixe `refonte-`.
+// `sorties` sert MAQUETTE-SORTIES.html dans Sorties de l'Exporter/Maquettes, avec le préfixe `sorties-`.
 // Préalable : `npm run galerie:plugin -- exporter`, et `npm run galerie:plugin -- architect` pour le jeu `mode-tokens`.
 // Lancer depuis la racine du dépôt : `node "docs/notes/Recherches/Plugin Exporter/Maquettes/extraire-galerie.mjs" [jeu]`.
 import { chromium } from 'playwright';
@@ -15,6 +16,19 @@ import path from 'node:path';
 const ici = path.dirname(fileURLToPath(import.meta.url));
 const paquets = path.resolve(ici, '../../../../../packages');
 const JEUX = {
+  sorties: {
+    sortie: "../../Sorties de l'Exporter/Maquettes/galerie",
+    prefixe: 'sorties-',
+    sources: {
+      exporter: {
+        largeur: 380,
+        etats: Object.fromEntries([
+          'tokens-collections', 'tokens-changements-depliee', 'tokens-points-bloquants',
+          'depots-actif-deplie', 'export-tokens-reussi', 'export-local-termine',
+        ].map((etat) => [etat, 'plugin-exporter/dist/galerie/sombre'])),
+      },
+    },
+  },
   refonte: {
     sortie: "../../Refonte de l'Exporter/Maquettes/galerie",
     prefixe: 'refonte-',
