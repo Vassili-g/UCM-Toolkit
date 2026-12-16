@@ -2214,7 +2214,7 @@
       "dependances": [],
       "complexite": "l",
       "raisonComplexite": "La recherche du token de C25, C29 et C24 lit aujourd’hui la grammaire UCM ; elle reçoit une branche de structure libre qui ne lit aucun mot du nom, et quatre verrous du plugin se lèvent (mode Composant, catalogue de la library, constats gardés, écriture).",
-      "coutHumain": "Une capture d’un Button du fichier client, puis une recette dans Figma sur un fichier en structure libre relié à sa library.",
+      "coutHumain": "Une capture d’un Button du fichier client, puis une recette dans Figma sur un fichier en structure libre relié à sa library. Phase 2 : trancher les questions de l’inventaire des constats et valider les maquettes de la Configuration qu’il demande, puis une recette dans Figma sur une library en structure libre.",
       "porteur": "mainteneur",
       "promesse": "R",
       "points": [

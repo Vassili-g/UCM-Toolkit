@@ -21,6 +21,9 @@ Le fichier du client range ses tokens de composant en `<dossier>/<composant>/<va
 - D4. Les tokens du composant se trouvent par son nom, les valeurs de variant par leurs segments, et le token par l'égalité de valeur. Aucun mot du nom n'est interprété.
 - D5. La détection des collections s'affiche, et la Configuration permet au designer de la corriger. Le rôle de chaque collection attend la phase 2.
 - D6. Les tests utilisent trois formes de noms inventées. Le fichier du client sert seulement à la recette.
+- D7. Phase 2 : une correction automatique n'est proposée que si elle est exacte, quand une règle écrite la déduit d'un fait lu dans Figma, avec un seul candidat. Sinon, Architect pose une question.
+- D8. Phase 2 : une information que la structure UCM donne par convention (rôle d'une collection, branches parallèles, collection des composants) vient du fichier quand la structure la prouve, sinon d'une déclaration du designer dans la Configuration. Une déclaration peut demander des maquettes.
+- D9. Phase 2 : l'inventaire couvre tout le catalogue d'Architect, les constats de l'Exporter, Nomenclature, C82, C95 et les défauts de la library. La préparation et le sceau restent propres à UCM.
 
 ## Phase 2 : les défauts de la library
 
