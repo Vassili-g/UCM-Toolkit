@@ -219,3 +219,24 @@ test('un variant sans exposedInstances publie les props de ses instances qui por
   const { contrat } = await analyser(doc);
   assert.ok(Object.values(contrat.props).some((prop: any) => prop.source));
 });
+
+test('une instance absente reçoit sa perte L6 sans demande d’exposition seule', async () => {
+  const doc = dessinerLaboratoire('exposition-partielle');
+  calqueDe(doc, 'v-bis').children = calqueDe(doc, 'v-bis').children.filter((id) => id !== 'pose-bis');
+  const { contrat } = await analyser(doc);
+  const perte = diagnostics(contrat).find((d) => d.contractPath === 'props.format')!;
+  assert.equal(perte.message, `L’instance « .Cellule » est absente des variants suivants : « ${calqueDe(doc, 'v-bis').name} ». La propriété « format » n’agit pas dans ces variants. Si la propriété doit y agir, ajoutez cette instance à ces variants et exposez-la, puis réexportez.`);
+});
+
+test('une instance absente et une instance sans exposition produisent deux pertes distinctes', async () => {
+  const doc = dessinerLaboratoire('exposition-partielle');
+  const modele = calqueDe(doc, 'v-bis');
+  const axe = Object.keys(modele.props.variantProperties)[0];
+  calqueDe(doc, 'jeu').props.componentPropertyDefinitions[axe].variantOptions.push('Troisieme');
+  poserUnCalque(doc, 'jeu', { id: 'v-absent', type: 'COMPONENT', name: `${axe}=Troisieme`, props: { ...structuredClone(modele.props), variantProperties: { ...modele.props.variantProperties, [axe]: 'Troisieme' } } });
+  const { contrat } = await analyser(doc);
+  const pertes = diagnostics(contrat).filter((d) => d.contractPath === 'props.format');
+  assert.equal(pertes.length, 2);
+  assert.equal(pertes.filter((d) => d.message.includes('n’est pas exposée')).length, 1);
+  assert.equal(pertes.filter((d) => d.message.includes('est absente')).length, 1);
+});

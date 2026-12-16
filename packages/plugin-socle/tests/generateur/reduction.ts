@@ -21,7 +21,7 @@ const compter=(d:DocumentGenere)=>({calques:d.noeuds.length,variants:d.noeuds.fi
 export function retirerNoeuds(d:DocumentGenere,ids:Set<string>){
  let change=true;while(change){change=false;for(const n of d.noeuds)if(n.parent&&ids.has(n.parent)&&!ids.has(n.id)){ids.add(n.id);change=true;}}
  d.noeuds=d.noeuds.filter(n=>!ids.has(n.id));for(const n of d.noeuds){n.children=n.children.filter(id=>!ids.has(id));if(ids.has(n.props.defaultVariant))n.props.defaultVariant=n.children[0];}
- d.oracle.infos=informationsPrevues(d);d.oracle.attendus=[...d.oracle.attendus.filter(a=>a.code!=='C83'&&!(a.code==='C42'&&a.faits?.geste==='non-exportes')),...attendusDeStructure(d)];
+ d.oracle.infos=informationsPrevues(d);d.oracle.attendus=[...d.oracle.attendus.filter(a=>a.code!=='C83'&&a.code!=='C30'&&!(a.code==='C42'&&a.faits?.geste==='non-exportes')),...attendusDeStructure(d)];
 }
 function nettoyer(d:DocumentGenere){
  const utilisees=new Set<string>();const lire=(x:any)=>{if(!x||typeof x!=='object')return;if(x.type==='VARIABLE_ALIAS')utilisees.add(x.id);for(const y of Object.values(x))lire(y);};

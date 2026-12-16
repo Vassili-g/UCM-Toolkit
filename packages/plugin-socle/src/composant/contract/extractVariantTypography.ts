@@ -30,14 +30,16 @@ import {
   PROPRIETES_LITTERALES,
   tronqueSansMaxLines,
   usageDuCalque,
+  estUnCalqueTexte,
 } from './textRendering';
+import type { CalqueTexte } from './textRendering';
 import { estMixed, valeursParPlage, signalerUsagesSansStylePortable } from './unsupportedProperties';
 
 type TextStyleLoader = (id: string) => Promise<BaseStyle | null>;
 
 type TextSlot = {
   slotPath: string[];
-  textNode: TextNode;
+  textNode: CalqueTexte;
   /**
    * Le calque publié qui occupe ce slot.
    *
@@ -141,10 +143,10 @@ function* calculerLesChemins(layoutNode: SceneNode, iconNames: ReadonlySet<strin
       return;
     }
     if ((yield* composedSlotDependenciesParEtapes(child, composed)).length > 0) return;
-    const nodes = child.type === 'TEXT' ? [child] : yield* getAllNodesParEtapes(child, [], composed);
+    const nodes = estUnCalqueTexte(child) ? [child] : yield* getAllNodesParEtapes(child, [], composed);
     for (const textNode of nodes) {
       yield;
-      if (textNode.type !== 'TEXT') continue;
+      if (!estUnCalqueTexte(textNode)) continue;
       resultat.push({ slotPath, textNode, leaf: child });
       break;
     }
@@ -156,7 +158,7 @@ function* calculerLesChemins(layoutNode: SceneNode, iconNames: ReadonlySet<strin
 
 /** Lit les liaisons du style lui-même, jamais celles recopiées sur le calque. */
 async function loadTextStyle(
-  textNode: TextNode,
+  textNode: CalqueTexte,
   resolver: TokenResolver,
   warnings: string[],
   loadStyle: TextStyleLoader,
@@ -263,7 +265,7 @@ const SURCHARGES_SEMANTIQUES = [
  * `loadTextStyle` est mise en cache par style et ne reçoit que le premier
  * calque de chacun : cette fonction est donc appelée pour chaque calque.
  */
-function signalerSurcharges(textNode: TextNode, style: TextStyle, warnings: string[]): void {
+function signalerSurcharges(textNode: CalqueTexte, style: TextStyle, warnings: string[]): void {
   const duCalque = textNode as unknown as Record<string, unknown>;
   const duStyle = style as unknown as Record<string, unknown>;
   for (const { propriete, libelle } of PROPRIETES_LITTERALES) {

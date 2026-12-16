@@ -380,10 +380,16 @@ function pertesDesValeursPreferees(contrat: Contract, proprietaires: readonly Pr
   for (const { cle } of proprietaires) {
     const props: Record<string, ContractProp> = (cle === undefined ? contrat.props : contrat.pieces?.[cle]?.props) ?? {};
     for (const [nom, prop] of Object.entries(props)) {
-      if (prop.type !== 'instance-swap' || (prop as { source?: unknown }).source === undefined) continue;
+      if (prop.type !== 'instance-swap') continue;
+      // La perte va où le code choisit la valeur : une propriété de l'hôte, ou une propriété exposée. Une propriété propre à une
+      // pièce n'atteint le code que par son exposition, qui reçoit la perte.
+      if (cle !== undefined && (prop as { source?: unknown }).source === undefined) continue;
+      // Deux valeurs préférées peuvent désigner la même pièce, par deux de ses variantes : une perte par pièce.
+      const nommees = new Set<string>();
       for (const preferee of prop.preferredValues ?? []) {
         const piece = pieceDeLaValeurPreferee(preferee.key, analyses);
-        if (!piece) continue;
+        if (!piece || nommees.has(piece)) continue;
+        nommees.add(piece);
         const point = pointDe(`Propriété de composant « ${nom} »`, {
           famille: 'proprietes',
           manque: `sa valeur préférée « ${piece} » est un composant interne.`,

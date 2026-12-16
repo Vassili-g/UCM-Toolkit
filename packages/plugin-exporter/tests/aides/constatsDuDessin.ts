@@ -170,17 +170,32 @@ export function constatsNonCouverts(doc: DocumentGenere, contrat: any): ConstatD
   }
 
   const contientCollection = (n: Noeud, collection: string): boolean => {
-    const references: string[] = [];
-    const lire = (v: any) => {
+    // FORME-CONTRAT-15 §2.14 : le mode forcé compte quand la résolution d'une variable liée sous le calque traverse la collection forcée,
+    // directement ou par la chaîne d'alias de sa valeur dans le mode du calque (le mode forcé de `n` remplace celui de la collection).
+    const forces = n.props.explicitVariableModes ?? {};
+    const lire = (v: any, liees: string[]) => {
       if (!v || typeof v !== 'object') return;
-      if (v.type === 'VARIABLE_ALIAS' && typeof v.id === 'string') references.push(v.id);
-      else for (const [cle, valeur] of Object.entries(v)) if (!['overrides', 'explicitVariableModes', 'resolvedVariableModes'].includes(cle)) lire(valeur);
+      if (v.type === 'VARIABLE_ALIAS' && typeof v.id === 'string') liees.push(v.id);
+      else for (const [cle, valeur] of Object.entries(v)) if (!['overrides', 'explicitVariableModes', 'resolvedVariableModes'].includes(cle)) lire(valeur, liees);
     };
     for (const x of descendants(n)) {
-      lire(x.props);
-      for (const id of [x.props.textStyleId, x.props.fillStyleId, x.props.strokeStyleId, x.props.effectStyleId]) lire(doc.styles.find((s) => s.id === id)?.props);
+      const liees: string[] = [];
+      lire(x.props, liees);
+      for (const id of [x.props.textStyleId, x.props.fillStyleId, x.props.strokeStyleId, x.props.effectStyleId]) lire(doc.styles.find((s) => s.id === id)?.props, liees);
+      const modes = { ...(x.props.resolvedVariableModes ?? {}), ...forces };
+      const vues = new Set<string>();
+      while (liees.length) {
+        const id = liees.pop()!;
+        if (vues.has(id)) continue;
+        vues.add(id);
+        const variable = doc.variables.find((v) => v.id === id);
+        if (!variable) continue;
+        if (variable.variableCollectionId === collection) return true;
+        const mode = modes[variable.variableCollectionId] ?? doc.collections.find((c) => c.id === variable.variableCollectionId)?.defaultModeId;
+        lire(variable.valuesByMode[mode], liees);
+      }
     }
-    return references.some((id) => doc.variables.some((v) => v.id === id && v.variableCollectionId === collection));
+    return false;
   };
   for (const u of unites) {
     let modeEfficace = false;
@@ -200,11 +215,12 @@ export function constatsNonCouverts(doc: DocumentGenere, contrat: any): ConstatD
           });
         }
         modeEfficace ||= efficace;
+        // La perte se publie au chemin du calque qui force le mode, `[]` quand c'est l'unité elle-même.
+        if (efficace) exigePerte('modes', 'explicitVariableModes', u, [...u.slots.values()].find((s) => s.noeud.id === n.id)?.adresse ?? []);
       }
       if (u.occurrence && n.type === 'SLOT' && n.children.length) exigePerte('slot-rempli', 'SLOT', u, [], n.name);
     }
-    if (modeEfficace) exigePerte('modes', 'explicitVariableModes', u, []);
-    else if (diagnostics.some((d) => d.contractPath === u.chemin && reconnaitLaPerte(perteDe('modes'), d))) ajouter('explicitVariableModes', u.chemin, u.noeud.id, 'aucune perte de mode inerte', 'perte publiée');
+    if (!modeEfficace && diagnostics.some((d) => d.contractPath === u.chemin && reconnaitLaPerte(perteDe('modes'), d))) ajouter('explicitVariableModes', u.chemin, u.noeud.id, 'aucune perte de mode inerte', 'perte publiée');
     for (const { noeud, adresse } of u.slots.values()) {
       if (!(noeud.props.strokes ?? []).some((p: any) => p.visible !== false)) continue;
       const largeur = noeud.props.strokeWeight;

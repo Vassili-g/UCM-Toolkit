@@ -35,6 +35,7 @@ import { CHAMPS_DES_PEINTURES_NON_PORTEES } from '../analyse/faits';
 import { estPlaceParSesContraintes, layoutConstraints } from './flexLayout';
 import { espacementDesLignesAutomatique } from './nodeBindings';
 import { usageDuCalque } from './textRendering';
+import type { CalqueTexte } from './textRendering';
 import { pointDe, sujet, pousserLocalise } from './localisation';
 import type { DestinationLue, PointACorriger } from './localisation';
 import { champDuNoeud, peinturesDuNoeud, plagesDuNoeud } from './porteeDAnalyse';
@@ -926,7 +927,7 @@ const LIBELLES_DES_USAGES: Readonly<Record<string, string>> = {
 };
 
 /** Les champs d’usage actifs qu’aucun style publié ne peut porter. */
-export function signalerUsagesSansStylePortable(node: TextNode, warnings: string[]): string[] {
+export function signalerUsagesSansStylePortable(node: CalqueTexte, warnings: string[]): string[] {
   const usage = usageDuCalque(node);
   const proprietes = [
     ...(usage.textAlign ? ['textAlignHorizontal'] : []),

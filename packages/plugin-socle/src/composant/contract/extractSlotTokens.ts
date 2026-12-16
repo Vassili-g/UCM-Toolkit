@@ -428,6 +428,8 @@ export async function getSlotTokens(
       visiblesVus += visibles;
       warnPeinturesLibres(node, field, libres, warnings);
       relever(node, field, lues);
+      // Une couleur libre ne dispense pas de relever la largeur que le contrat omet aussi.
+      if (field === 'strokes' && visibles > 0 && aliases.length === 0) await strokeWidth(node, resolver, warnings);
       for (const alias of aliases) {
         let stroke = field === 'strokes' ? strokeStyles.get(node) ?? null : null;
         if (field === 'strokes' && !stroke) {

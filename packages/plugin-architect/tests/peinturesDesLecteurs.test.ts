@@ -129,7 +129,7 @@ const attendus = new Map<string, { releve: unknown; moteur: unknown }>([
   }],
   ['strokes visibles et libres', {
     releve: { peintures: ['strokes0:SOLID:1:NORMAL#0001'], liaisons: [], enDur: ['strokeWeight'], epaisseur: 2, manquees: [], lectures: { fills: 1, strokes: 1 } },
-    moteur: { paints: [], strokes: [], libres: ['Layer « Calque » : son stroke n’est relié à aucune variable '], nonPortees: [], lectures: { fills: 1, strokes: 1 } },
+    moteur: { paints: [], strokes: [], libres: ['Layer « Calque » : son stroke n’est relié à aucune variable ', "Layer « Calque », stroke weight : aucune variable Figma n'es"], nonPortees: [], lectures: { fills: 1, strokes: 1 } },
   }],
   ['strokes visibles et liés', {
     releve: { peintures: ['strokes0:SOLID:1:NORMAL#0001'], liaisons: ['strokes0=couleur/trait'], enDur: ['strokeWeight'], epaisseur: 2, manquees: [], lectures: { fills: 1, strokes: 1 } },

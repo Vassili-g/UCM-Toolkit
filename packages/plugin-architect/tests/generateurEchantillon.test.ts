@@ -101,6 +101,24 @@ test('les attentes de structure se déduisent du document seul', () => {
   assert.deepEqual(attendusDeStructure(doc).map((a: Attendu) => a.code), ['C83']);
 });
 
+test('un mode forcé que la résolution d’une variable liée traverse par alias donne C30, et le produit le publie', async () => {
+  const spec = tirerSpec(4242, 1);
+  spec.nom = 'Compose';
+  spec.anatomie = ['texte'];
+  spec.construction = ['mode-force'];
+  spec.variantes = 1;
+  spec.profondeur = 1;
+  const doc = generer(4242, spec);
+  // Le texte lie « Compose:foreground » (collection c), dont la valeur est un alias de « theme-texte » (collection t, forcée en Dark).
+  assert.deepEqual(attendusDeStructure(doc).filter((a: Attendu) => a.code === 'C30').map((a: Attendu) => a.cibles), [['mode-local']]);
+  const resultat = await analyserDocument(doc);
+  assert.ok(resultat.constats.some((c) => c.code === 'C30'), 'le produit rend C30');
+  assert.equal(comparerConstats(doc, resultat.constats).conformes, true);
+  // Une collection forcée que la résolution ne traverse pas ne change aucun rendu.
+  doc.noeuds.find((n) => n.id === 'mode-local')!.props.explicitVariableModes = { l: 'l:Valeur' };
+  assert.deepEqual(attendusDeStructure(doc).filter((a: Attendu) => a.code === 'C30'), []);
+});
+
 const constat = (code: string, layers: string[], faits: Record<string, unknown>, candidats: string[] = []) =>
   ({ code, type: 'corriger', layers, variants: [], faits, question: { candidats: candidats.map((cle) => ({ cle })) } });
 

@@ -1,6 +1,6 @@
 /** Situe les component properties sur les calques qu'elles contrôlent. */
 import type { VariantMatrix } from './componentTree';
-import { getAllNodesParEtapes } from './exportableNodes';
+import { avecArretAuxPieces, getAllNodesParEtapes, hasAncestorIn } from './exportableNodes';
 import { pointDe, pousserNote, sujet } from './localisation';
 import { champDuNoeud } from './porteeDAnalyse';
 import type { ComposedInstances } from './exportableNodes';
@@ -99,6 +99,7 @@ export function* extractPropertyBindingsParEtapes(
   // réponse : le contrat préfère se taire à trancher au hasard.
   const contested = new Map<string, Set<string>>();
   const unresolved = new Set<string>();
+  const arretAuxPieces = avecArretAuxPieces(composed);
 
   for (const entry of matrix.variants) {
     yield;
@@ -116,6 +117,8 @@ export function* extractPropertyBindingsParEtapes(
         const cleExposee = cleSousUneExposition?.(node, figmaPropName);
         const prop = cleExposee ?? publicKeyByFigmaName.get(figmaPropName);
         if (!prop) {
+          // La pièce publie ses propres liaisons. Une liaison de l'hôte qui la traverse reste traitée ci-dessus (F8).
+          if (hasAncestorIn(node, entry.component, arretAuxPieces)) continue;
           const marker = `${figmaPropName}\u0000${target}`;
           if (!unresolved.has(marker)) {
             unresolved.add(marker);
