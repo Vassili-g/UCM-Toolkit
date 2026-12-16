@@ -75,7 +75,7 @@ Au plus deux agents travaillent en même temps, plus la conversation principale.
 
 ## Étape 5. La CLI
 
-- [ ] 5.1 Commande `ucm tokens sorties` : elle lit `ucm.config.json` et `tokens.json`, appelle la fonction de 3.3 et écrit les fichiers. Codes : 0 fichiers écrits, 1 tokens refusés avec le token nommé, 2 invocation ou configuration fautive. Un refus laisse les fichiers précédents en place, comme `ucm tokens css`. Aide par l'entrée de la commande dans `COMMANDES` (`packages/cli/src/ucm.mjs`), que `ucm --help` imprime. Test sur un repository temporaire sans `package.json`. Le test compare les octets à ceux que rend la fonction du kit pour le plugin.
+- [x] 5.1 (edb43805) Commande `ucm tokens sorties` : elle lit `ucm.config.json` et `tokens.json`, appelle la fonction de 3.3 et écrit les fichiers. Codes : 0 fichiers écrits, 1 tokens refusés avec le token nommé, 2 invocation ou configuration fautive. Un refus laisse les fichiers précédents en place, comme `ucm tokens css`. Aide par l'entrée de la commande dans `COMMANDES` (`packages/cli/src/ucm.mjs`), que `ucm --help` imprime. Test sur un repository temporaire sans `package.json`. Le test compare les octets à ceux que rend la fonction du kit pour le plugin.
   - Fichiers : `packages/cli/src/tokens-sorties.mjs` (créé), `packages/cli/src/ucm.mjs`, un test. Dépend de : 3.4. Agent : `implementeur`.
 
 ## Étape 6. Documentation, vérification, publication
