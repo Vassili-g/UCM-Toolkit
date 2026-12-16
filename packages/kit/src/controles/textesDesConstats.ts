@@ -334,6 +334,7 @@ export const TEXTES_DES_CONSTATS = {
     horsDeLaMajorite: (token: string, autres: number, exemple: string): string =>
       `Ce layer est lié à \`${token}\`. La liaison diffère de celle de ${autres} autres variantes, par exemple \`${exemple}\`.`,
     horsDeLaMajoriteStatut: 'Vérifiez la liaison, ou ignorez ce constat',
+    horsDeLaMajoriteLibreStatut: 'Vérifiez la liaison',
     // C25, C29 : une valeur sans variable, sans candidat unique.
     peintureSansToken: (champ: string, layer: string): string => `Le ${champ} du layer ${layer} n’est lié à aucun token.`,
     peintureSansTokenStatut: 'Liez-le à un token du composant',

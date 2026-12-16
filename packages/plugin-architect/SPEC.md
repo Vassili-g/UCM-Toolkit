@@ -15,11 +15,14 @@ porte l'historique des décisions. Les invariants vérifiés sont dans
 La navigation lit seulement. L'arbre, la table, la fiche d'une variable et la
 vue composant ne changent rien au document.
 
-Le plugin écrit dans un fichier qui se déclare UCM, sauf le nom d'un calque du composant analysé (aucun token n'est écrit), et seulement par un geste
+Le plugin écrit les liaisons, leur retrait sans effet et les noms de calques
+du composant analysé dans tout fichier. Les autres écritures exigent une
+déclaration UCM. Chaque écriture suit un geste
 du designer : Appliquer, Créer, une réponse, Ignorer, un choix de la
 Configuration, une annulation de l'Historique. Chaque écriture relit d'abord
 ce qu'elle va changer et saute ce qui a changé depuis l'analyse. Un fichier
-qui ne déclare plus UCM au moment d'écrire ne reçoit rien, hors noms de calques.
+qui ne déclare plus UCM au moment d'écrire garde l'accès aux liaisons, à leur
+retrait sans effet et aux noms de calques.
 
 | Écriture | Geste | Annulation |
 |---|---|---|
@@ -75,12 +78,30 @@ Tokens restent masqués tant qu'aucun constat de style n'existe.
 
 Dans un fichier dont `documentEnUcmComplet` est faux, l'analyse du mode Composant
 s'exécute et ne garde que les constats de `CONSTATS_DE_LA_STRUCTURE_LIBRE` du kit
-(C24, C25, C29, C81), à l'écran et dans les corrections retenues pour Appliquer ;
+(C18, C21, C24, C25, C29, C81, C86, C93), à l'écran et dans les corrections retenues pour Appliquer ;
 une correction ou une question suit son constat. Le message `analyse` porte
 `architecture: 'libre'`. Aucune clé d'Ignorer rangée ne s'applique, et aucun sceau
 ni aucune marque ne se pose. Le catalogue de la library garde toutes ses
 collections, sans rôle, et dit `architecture: 'libre'`. La lecture anticipée des
 libraries part comme en structure UCM.
+
+C18 signale un scope incompatible sur les champs de `portees.ts`, couleurs et
+tailles comprises. Il demande au designer de vérifier le scope sans le modifier.
+Le contrôle UCM reste limité aux remplissages et aux contours.
+C21 compare les clés des variables liées aux calques homologues et compte les
+variants distincts. Il ne déduit aucune exception d'un rôle ou d'un axe UCM.
+Sa carte demande « Vérifiez la liaison » et ne propose aucune correction.
+C41 reste fermé, car les liaisons relevées ne portent pas de preuve de suppression.
+
+C86 cherche dans la library retenue le même chemin littéral et le même type.
+Le scope doit admettre le champ du calque selon `scopeAdmetLeChamp` (D11).
+Un candidat unique dont la valeur vérifiée égale celle du calque donne une
+correction. Plusieurs candidats de même chemin et type donnent une question
+avec ceux dont la valeur égale celle du calque. Sans candidat vérifié, la carte
+reste sans correction. Une library inaccessible ne prouve aucune désactivation.
+Le contrôle ne cherche aucun synonyme, suffixe ni token de repli du composant.
+C93 garde la règle de dessin décrite dans « Liaisons sans effet » et son écriture
+`delier` s'applique aussi en structure libre.
 
 L'analyse retient la library rangée dans la Configuration, puis celle que les
 liaisons désignent, puis la seule library qui porte des tokens du composant.
@@ -715,7 +736,7 @@ carte de C86 réunit les liaisons d'une même variable : deux variables de même
 nom et de clés différentes font deux cartes, chacune avec ses mesures de
 contraste.
 
-**Variables d'une ancienne library (C86).** Un composant dont les layers lient
+**Variables d'une ancienne library (C86).** En structure UCM, un composant dont les layers lient
 des variables d'une library qui n'est plus activée ne suit plus la library
 active : le designer modifie celle-ci, et le composant ne change pas. Une
 variable est « d'une ancienne library » quand elle est distante et que sa
@@ -746,7 +767,7 @@ contraste porte la même clé de variable qu’une carte visible de cette
 section, la carte indique le nombre de mesures bloquées. La limite revient
 dans Informations si le designer ignore cette carte.
 
-C86 juge aussi une variable distante retirée de sa library encore activée. Le retrait se prouve par la liste complète des variables de sa collection. Une liste refusée ou incomplète ne produit aucun constat de retrait. Le constat porte `motif: 'retiree'`. Le remplacement cherche d'abord le même nom dans les libraries activées, puis un token du composant de même propriété et de même valeur. Un candidat donne une correction. Plusieurs candidats donnent une question. Sans candidat, la Préparation propose le token de taille depuis `layout`. Une variable retirée n'est jamais candidate. Les variants des pièces internes suivent le contrôle de l'hôte. La correction vise le layer du variant de la pièce.
+C86 juge aussi une variable distante retirée de sa library encore activée. Le retrait se prouve par la liste complète des variables de sa collection. Une liste refusée ou incomplète ne produit aucun constat de retrait. Le constat porte `motif: 'retiree'`. En structure UCM, le remplacement cherche d'abord le même nom dans les libraries activées, puis un token du composant de même propriété et de même valeur. Un candidat donne une correction. Plusieurs candidats donnent une question. Sans candidat, la Préparation propose le token de taille depuis `layout`. Une variable retirée n'est jamais candidate. Les variants des pièces internes suivent le contrôle de l'hôte. La correction vise le layer du variant de la pièce.
 
 **Couleurs d'une pièce (C87).** Le maître d'une pièce porte souvent un gris
 d'aperçu que chaque occurrence repeint. Architect juge chaque couleur du maître

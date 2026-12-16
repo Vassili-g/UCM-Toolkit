@@ -778,7 +778,7 @@ function liaisonOuNom(constat: Constat, contexte: Contexte): Contenu | null {
     case 'C19':
       return { phrase: T.autreComposant(texte(faits.token) ?? ''), lieu: surLeLayer, geste: T.autreComposantStatut(texte(faits.composant) ?? contexte.composant) };
     case 'C21':
-      return { phrase: T.horsDeLaMajorite(token(faits.nom), nombre(faits.autres) ?? 0, token(faits.exemple)), lieu: surLeLayer, geste: T.horsDeLaMajoriteStatut };
+      return { phrase: T.horsDeLaMajorite(token(faits.nom), nombre(faits.autres) ?? 0, token(faits.exemple)), lieu: surLeLayer, geste: faits.structure === 'libre' ? T.horsDeLaMajoriteLibreStatut : T.horsDeLaMajoriteStatut };
     case 'C25':
       return { phrase: T.peintureSansToken(champPeint(faits), layerCite(constat, contexte)), lieu: sansLayer, geste: T.peintureSansTokenStatut };
     case 'C29': {

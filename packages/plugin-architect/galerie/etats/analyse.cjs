@@ -51,6 +51,17 @@ const constatsEnStructureLibre = [
 const analyseLibre = (constats, reste) => [preferences(), etroite, choisir(carteLibre), composant(carteLibre), apercu(carteLibre), { message: { type: 'declaration', architecture: 'libre' } }, OUVRIR,
   { message: { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats, lecture: null, variants, architecture: 'libre', ...reste } }];
 
+const liaisonsNativesLibres = [
+  { code: 'C21', type: 'verifier', faits: { nom: 'Pigments/Encre', exemple: 'Pigments/Fond', autres: 3, champ: 'fills', structure: 'libre' } },
+  { code: 'C93', type: 'corriger', faits: { calque: 'Conteneur', champ: 'cornerRadius', variable: 'Mesures/Arrondi', nature: 'rayon' } },
+  { code: 'C18', type: 'verifier', faits: { token: 'Mesures/Arrondi', champ: 'paddingLeft', portee: 'GAP' } },
+  { code: 'C86', type: 'corriger', faits: { ancienne: 'Pigments/Encre', cleVariable: 'ancienne-encre', champ: 'fills', calque: 'Conteneur', library: 'Atelier', motifRemplacement: 'aucun-candidat' } },
+].map((constat) => ({ ...constat, id: `${constat.code}:libre`, famille: 'liaisons', variants: parId('C32:21').variants, layers: parId('C32:21').layers }));
+liaisonsNativesLibres[1].correction = {
+  id: 'cor:C93:libre', sorte: 'delier', cible: { layer: liaisonsNativesLibres[1].layers[0], champ: 'cornerRadius', variable: 'arrondi' },
+  avant: 'Mesures/Arrondi', apres: { nom: '', valeur: 0 }, aRelire: { regle: 'Le rayon sans effet dessiné revient à zéro.', avant: 'Mesures/Arrondi' },
+};
+
 const ETATS = [
   {
     id: 'e-vide', titre: 'Panneau sans composant', quand: 'Rien n’est sélectionné dans Figma ; le panneau est ouvert.',
@@ -242,8 +253,8 @@ const ETATS = [
   },
   {
     id: 't-libre-sans-token-constats', titre: 'Structure libre, aucun token avec constats', quand: 'Architect ne trouve aucun token de Carte et rend des constats.',
-    regarder: 'L’alerte sans token et son bouton « Choisir les collections » précèdent le sommaire, puis deux cartes sans proposition de token ; ni élément tenu, ni Préparation, ni Ignorer.',
-    existe: true, atteinte: analyseLibre([parId('C32:21'), parId('C32:23')], { sansTokens: true }),
+    regarder: 'L’alerte sans token et « Choisir les collections » précèdent quatre cartes. Couleurs montre C21 et « Vérifiez la liaison ». Tailles et forme montre C93 avec le retrait du rayon lié et C18 avec le scope à activer. Variables d’une ancienne library montre C86 sans remplaçant. Chaque carte donne une phrase entière. Ni élément tenu, ni Préparation, ni Ignorer.',
+    existe: true, atteinte: analyseLibre(liaisonsNativesLibres, { sansTokens: true }),
   },
 ].map((etat) => ({ ...etat, disposition: 'etroite' }));
 

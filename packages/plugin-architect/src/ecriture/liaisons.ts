@@ -334,9 +334,6 @@ export async function ecrireLesLiaisonsSansEffet(corrections: readonly Correctio
   const sautees: LiaisonSautee[] = [];
   const aEcrire = corrections.filter((correction) => correction.sorte === 'delier');
   if (aEcrire.length === 0) return { ecrites, sautees };
-  if (!documentEnUcmComplet(api.root)) {
-    return { ecrites, sautees: aEcrire.map(({ id }) => ({ id, motif: 'non-ucm' })) };
-  }
   for (const correction of aEcrire) {
     const saute = (motif: MotifDeLiaisonSaute): void => { sautees.push({ id: correction.id, motif }); };
     try {
@@ -353,7 +350,6 @@ export async function ecrireLesLiaisonsSansEffet(corrections: readonly Correctio
       if (liee?.key !== variable) { saute('objet-change'); continue; }
       // La lecture de la variable liée a attendu Figma : le designer a pu rendre le dessin visible, ou changer la liaison. La dernière relecture
       // et les écritures se suivent sans attente. Un layer que le dessin ne dit plus « sans effet » garde sa liaison et son rayon (D-T2-2).
-      if (!documentEnUcmComplet(api.root)) { saute('non-ucm'); continue; }
       if (layer.removed || (axes && !axesEgaux(axes, valeursDuVariant(layer)))) { saute('objet-change'); continue; }
       const aliasFrais = estUnObjet(layer.boundVariables) ? layer.boundVariables[champ] : undefined;
       if (identifiantDeLaLiaison(aliasFrais) !== identifiantDeLaLiaison(alias) || !estUnNombre((layer as unknown as Record<string, unknown>)[champ])) { saute('objet-change'); continue; }
@@ -392,12 +388,12 @@ export interface OptionsDuLot {
  * valeurs du variant, que le renommage change.
  */
 export async function ecrireLeLot(corrections: readonly Correction[], options: OptionsDuLot = {}, api: ApiDeLiaisons = apiDeFigma()): Promise<ResultatDUnLot> {
-  // Hors UCM, Architect écrit les liaisons (P46) et le nom d'un calque, qui ne touche aucun token (recherche P37, section 6) : `ecrireLesNomsDeCalques`
-  // ne lit pas la déclaration du fichier. Les instances de règles, les noms de valeur, les liaisons sans effet et les expositions restent refusés `non-ucm`.
+  // Hors UCM, Architect écrit les liaisons et leur retrait sans effet (P46), et le nom d'un calque, qui ne touche aucun token (recherche P37, section 6) : `ecrireLesNomsDeCalques`
+  // ne lit pas la déclaration du fichier. Les instances de règles, les noms de valeur et les expositions restent refusés `non-ucm`.
   const horsUcm = !documentEnUcmComplet(api.root);
-  const visees = horsUcm ? corrections.filter((correction) => correction.sorte === 'delier' || correction.sorte === 'regles' || correction.sorte === 'nom-de-valeur' || correction.sorte === 'exposition-instance') : [];
+  const visees = horsUcm ? corrections.filter((correction) => correction.sorte === 'regles' || correction.sorte === 'nom-de-valeur' || correction.sorte === 'exposition-instance') : [];
   const liaisons = await ecrireLesLiaisons(corrections, api);
-  const deliees = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesLiaisonsSansEffet(corrections, api);
+  const deliees = await ecrireLesLiaisonsSansEffet(corrections, api);
   const regles = horsUcm ? { ecrites: [] as string[], sautees: [] as ReglesSautees[], peutAvoirEcrit: undefined } : await ecrireLesRegles(corrections, options.annoncer, options.modeles, options.portDeRegles);
   const noms = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesNomsDeValeurs(corrections, api as unknown as ApiDeNomsDeValeurs);
   const calques = await ecrireLesNomsDeCalques(corrections, api as unknown as ApiDeNomsDeCalques);

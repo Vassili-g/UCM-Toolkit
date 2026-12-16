@@ -197,7 +197,12 @@ test('les états de la galerie rendent la ligne des collections, trois correctio
   assert.deepEqual(actions(racine).filter((libelle) => /Ignorer|Ne plus proposer/.test(libelle)), []);
   const nouveau = message('t-libre-sans-token-constats');
   assert.equal(nouveau.sansTokens, true);
-  assert.ok(nouveau.constats!.length > 0);
+  assert.deepEqual(nouveau.constats!.map(({ code }) => code), ['C21', 'C93', 'C18', 'C86']);
+  const natifs = monterLePanneauLibre({ constats: nouveau.constats, tous: nouveau.constats, sansTokens: true }).racine;
+  assert.equal(natifs.querySelectorAll('.carte-constat').length, 4);
+  assert.ok(!/Constat C\d+\.|«\s*»/.test(natifs.textContent), natifs.textContent);
+  assert.ok(natifs.textContent.includes('Vérifiez la liaison'));
+  assert.ok(!natifs.textContent.includes('ignorez ce constat'));
   const sans = message('t-libre-sans-token');
   assert.ok(monterLePanneauLibre({ constats: [], tous: [], sansTokens: sans.sansTokens }).racine.textContent.includes('Aucune variable n’a « Alert » dans son nom'));
 });

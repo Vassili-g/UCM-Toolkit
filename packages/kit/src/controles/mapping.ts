@@ -119,6 +119,7 @@ function signatureDeCible(retenue: VariableDuCatalogue, catalogue: CatalogueDeRe
 
 /** Réunit la cible de chaque mode, triée : l'écart d'un seul mode change la signature, l'ordre des modes ne la change pas. */
 function* signature(variable: VariableDuCatalogue, catalogue: CatalogueDeReference): Generator<void, string> {
+  if (catalogue.architecture === 'libre') return variable.cle;
   const modes = Object.values(variable.valeurs ?? {});
   const cibles: string[] = [];
   for (const valeur of modes.length ? modes : [{ valeur: null }]) {
@@ -178,8 +179,9 @@ function placeDeLaSurcharge(layer: LayerLu, liaison: LiaisonLue): string {
 }
 
 function* ecartsDeFratrie(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, Constat[]> {
-  const axes = yield* axesDuReleveParEtapes(releve, catalogue);
-  const tokens = new Map((yield* tokensDuComposantParEtapes(releve, catalogue)).map((token) => [token.variable.cle, token]));
+  const libre = catalogue.architecture === 'libre';
+  const axes = libre ? {} : yield* axesDuReleveParEtapes(releve, catalogue);
+  const tokens = new Map((libre ? [] : yield* tokensDuComposantParEtapes(releve, catalogue)).map((token) => [token.variable.cle, token]));
   const groupes = new Map<string, { variant: VariantLu; layer: LayerLu; liaison: LiaisonLue; signe: string }[]>();
   for (const lue of parcourirLesLiaisons(releve)) {
     yield;
@@ -228,6 +230,7 @@ function* ecartsDeFratrie(releve: ReleveDeComposant, catalogue: CatalogueDeRefer
       if (variable !== 'absente' && (yield* porteLesValeursDeSonVariant(entree.variant, variable, axes, tokens))) continue;
       constats.push(constatDuComposant('C21', 'liaisons', 'verifier', `${entree.variant.id}:${entree.layer.id}:${entree.liaison.surcharge?.id ?? ''}:${entree.liaison.champ}:${entree.liaison.indice ?? ''}:${entree.liaison.plage?.debut ?? ''}`, {
         nom: entree.liaison.variable.nom, majorite: majoritaires[0][0], autres: majoritaires[0][1], exemple, champ: entree.liaison.champ,
+        ...(libre ? { structure: 'libre' } : {}),
         ...(entree.liaison.surcharge ? { surcharge: entree.liaison.surcharge.id } : {}),
       }, [entree.variant.id], [entree.layer.id]));
     }
@@ -316,7 +319,7 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
         constats.push(constatDuComposant('C19', 'liaisons', 'corriger', lieu, { token: variable.nom, composant: releve.jeu.nom }, [variant.id], [layer.id]));
       }
     }
-    const attendue = liaison.champ === 'fills' || liaison.champ === 'strokes' ? porteeAttendue(layer, liaison) : undefined;
+    const attendue = catalogue.architecture === 'libre' || liaison.champ === 'fills' || liaison.champ === 'strokes' ? porteeAttendue(layer, liaison) : undefined;
     if (attendue && variable.scopes?.length && !porteeCompatible(variable.scopes, attendue)) {
       constats.push(constatDuComposant('C18', 'liaisons', 'verifier', lieu, {
         token: variable.nom, champ: liaison.champ, portee: attendue,

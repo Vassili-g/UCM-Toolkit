@@ -44,7 +44,7 @@ for (const changement of ['aucun', 'nom', 'cle', 'declaration'] as const) {
 
 for (const route of ['delier', 'nom-de-valeur'] as const) {
   for (const retrait of [false, true]) {
-    test(`${route} revalide la déclaration après lecture (retrait ${retrait})`, async () => {
+    test(`${route} après lecture et changement de déclaration (retrait ${retrait})`, async () => {
       const rayon = { id: 'rayon', key: 'k-rayon', name: 'Radius/md' };
       const a = atelierDEcriture({ lisibles: [rayon] });
       const layer = a.layer('layer', 'FRAME', { cornerRadius: 6, fills: [], strokes: [], effects: [], clipsContent: false, boundVariables: { cornerRadius: alias(rayon.id) } });
@@ -68,12 +68,12 @@ for (const route of ['delier', 'nom-de-valeur'] as const) {
       const resultat = route === 'delier'
         ? await ecrireLesLiaisonsSansEffet([correction], api as unknown as ApiDeLiaisons)
         : await ecrireLesNomsDeValeurs([correction], api as unknown as ApiDeNomsDeValeurs);
-      assert.deepEqual(resultat, retrait
+      assert.deepEqual(resultat, retrait && route === 'nom-de-valeur'
         ? { ecrites: [], sautees: [{ id: 'correction', motif: 'non-ucm' }] }
         : { ecrites: ['correction'], sautees: [] });
       if (route === 'delier') {
-        assert.equal(layer.cornerRadius, retrait ? 6 : 0);
-        assert.deepEqual(layer.boundVariables, retrait ? { cornerRadius: alias(rayon.id) } : {});
+        assert.equal(layer.cornerRadius, 0);
+        assert.deepEqual(layer.boundVariables, {});
       } else assert.equal(jeu.children[0].name, retrait ? 'Size=small' : 'Size=sm');
     });
   }

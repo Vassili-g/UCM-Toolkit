@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { controlerLaStructure, type CatalogueDeReference, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import { CLE_ARCHITECTURE_DU_FICHIER, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import { collectionFigma, portDeTest, variableFigma, atelierDeCalques, atelierDEcriture, type VariableDEcriture } from './figmaDeTest';
 
 import { lireLeReleve } from '../src/releveDuComposant';
@@ -54,12 +55,13 @@ function contexteDeLibrary(avecLaVariable = true): Contexte {
     async getVariablesInLibraryCollectionAsync(cle: string) { return bibliotheque.find((collection) => collection.key === cle)!.variables; },
   };
   const { port } = portDeTest([], []);
-  return { figma: { teamLibrary, root: { getSharedPluginData: () => '' }, variables: port } as never } as unknown as Contexte;
+  return { figma: { teamLibrary, root: { getSharedPluginData: (_espace: string, cle: string) => cle === CLE_ARCHITECTURE_DU_FICHIER ? texteDeLArchitectureDuFichier(true) : '' }, variables: port } as never } as unknown as Contexte;
 }
 
 test('le catalogue de l’analyse porte les libraries activées, et la chaîne rend la correction exacte', async () => {
   const releve = await releveAvecUneVariableDistante();
   const catalogue = await catalogueDeFigma(releve, { leve: false }, contexteDeLibrary());
+  assert.equal(catalogue.architecture, undefined, 'la normalisation de ces noms appartient à la structure UCM');
   assert.deepEqual(catalogue.librariesActives, {
     collections: [{ cle: 'cle-neuve', nom: 'Components', library: 'Library Neuve', lue: true }],
     variables: [{ cle: 'k-neuve', nom: NOUVEAU_NOM, type: 'COLOR', collection: 'cle-neuve' }],

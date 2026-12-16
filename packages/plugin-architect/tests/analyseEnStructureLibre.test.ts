@@ -109,6 +109,18 @@ for (const lie of [false, true]) {
 
 const DECLARATIONS: ReadonlyArray<[string, string]> = [['sans déclaration', ''], ['déclarée libre', texteDeLArchitectureDuFichier(false)]];
 
+test('C41 reste fermé en structure libre sur une variable introuvable dont la suppression n’est pas prouvée', async () => {
+  for (const ucm of [true, false]) {
+    const document = baliseAction();
+    const racine = document.noeuds.find((n) => n.id === 'v')!;
+    racine.props.paddingLeft = 6;
+    racine.props.boundVariables = { paddingLeft: { type: 'VARIABLE_ALIAS', id: 'variable-introuvable' } };
+    const resultat = await analyserDocument(document, { declaration: texteDeLArchitectureDuFichier(ucm) });
+    assert.ok(resultat.releve.lecture.manquees.some((m: any) => m.layer === racine.id && m.champ === 'paddingLeft'));
+    assert.equal(resultat.constats.some((c) => c.code === 'C41'), ucm);
+  }
+});
+
 test('en structure libre, l’analyse corrige une marge et un arrondi de même valeur par leurs scopes', async () => {
   const document = baliseAction();
   const modele = document.variables.find((v) => v.id === 'l|radius/sm')!;
