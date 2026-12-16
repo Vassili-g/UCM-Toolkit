@@ -725,6 +725,8 @@ endroit.
 
 Une note de travail `.md` peut vivre dans `_local/`, que Git ignore. Un sujet de recherche n'y vit jamais.
 
+`_local/client/` garde les fichiers reçus d'un client, que plusieurs pistes relisent. Un agent y range tout fichier client, jamais dans le dossier `_local/` d'une piste. Ni l'archivage d'une piste ni un nettoyage de `_local/` ne le suppriment.
+
 ## API Figma et build
 
 - Préférer les variantes asynchrones de l’API, compatibles avec
