@@ -299,10 +299,10 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
     publicationBloquee: () => resume?.controles.some((c) => c.etat === 'bloquant') ?? false,
     commencerPublication() { publication = true; etapes = []; echec = null; succes = null; identique = null; telechargement = null; rafraichir(); },
     suivrePublication(texte) { if (etapes.at(-1) !== texte) etapes.push(texte); rafraichir(); },
-    terminerPublication(texte, demande) { publication = false; succes = { texte, demande }; rafraichir(); },
-    echouerPublication(message) { publication = false; echec = message; rafraichir(); },
+    terminerPublication(texte, demande) { publication = false; progression = null; succes = { texte, demande }; rafraichir(); },
+    echouerPublication(message) { publication = false; progression = null; echec = message; rafraichir(); },
     garderTelechargement(filename, content) { telechargement = { filename, content }; rafraichir(); },
-    afficherIdentique(texte) { publication = false; identique = texte; rafraichir(); },
+    afficherIdentique(texte) { publication = false; progression = null; identique = texte; rafraichir(); },
 
     marquerOccupee(valeur: boolean) {
       occupee = valeur;
