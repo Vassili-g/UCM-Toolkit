@@ -119,7 +119,12 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
       else {
         fontWeight = resultat.valeur;
         if (!resultat.constante) perdre('style de police');
+        // Variable écartée (D2) : le nom du style de police reste, comme la référence qu'aurait écrite l'export complet.
         if (resultat.reference) extension.fontStyle = resultat.reference;
+        else {
+          const nom = port.resoudre(poidsLie).valeur;
+          if (typeof nom === 'string') extension.fontStyle = nom;
+        }
       }
     } else {
       fontWeight = poidsDeGraisse(texte.fontName?.style);
