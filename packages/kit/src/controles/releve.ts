@@ -165,6 +165,12 @@ export interface LayerLu {
   peinturesDInstance?: PeintureDInstance[];
   /** Les champs que l'entrée de `overrides` de cette instance cite pour elle-même. Absent : non lu, jamais une liste vide. */
   champsSurcharges?: readonly string[];
+  /** Tailles sans liaison citées par les surcharges internes. Absent : non lu. Le dessin du calque porte les gardes de C29. */
+  taillesDInstance?: {
+    calque: Pick<LayerLu, 'id' | 'nom' | 'type' | 'peintures' | 'effetVisible' | 'decoupe'>;
+    champ: string;
+    valeur: number;
+  }[];
   /**
    * Toutes les peintures unies et visibles sous l'instance d'une pièce posée, ou d'une icône certaine, changées ou non, hors celles d'une
    * dépendance imbriquée qui possède ses couleurs (P31, 3.21). Elle est distincte de `peinturesDInstance` et de `VariantLu.dansInstances` : la Préparation
