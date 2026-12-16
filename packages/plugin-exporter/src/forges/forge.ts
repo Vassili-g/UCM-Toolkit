@@ -144,13 +144,17 @@ export async function derniereVersionDuFichier(
 /** `creeeLe` : date de création de la demande, en ISO 8601, `null` quand la forge ne la rend pas. */
 export type DemandeOuverte = { branche: string; url: string | null; creeeLe: string | null };
 
-export type EcritureDemandee = {
-  branche: string;
-  base: string;
+export type FichierAEcrire = {
   chemin: string;
   contenu: string;
   /** La version lue sur la base ; `null` quand le fichier n'y existe pas. */
   version: VersionDeFichier | null;
+};
+
+export type EcritureDemandee = {
+  branche: string;
+  base: string;
+  fichiers: readonly [FichierAEcrire, ...FichierAEcrire[]];
   message: string;
   titre: string;
   corps: string;
@@ -173,7 +177,7 @@ export interface Forge {
   /** Les demandes ouvertes vers la branche de base. */
   demandesOuvertes(): Promise<DemandeOuverte[]>;
   /**
-   * Écrit le fichier sur une nouvelle branche, ouvre la demande et rend son
+   * Écrit les fichiers sur une nouvelle branche, ouvre la demande et rend son
    * URL et sa date de création. La branche est retirée quand l'écriture ou l'ouverture échoue.
    */
   publier(ecriture: EcritureDemandee): Promise<DemandeCreee>;

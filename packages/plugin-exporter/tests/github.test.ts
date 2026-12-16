@@ -14,6 +14,7 @@ import type { RepositoryArtifact } from '../src/depot';
 import { forgeGithub } from '../src/forges/github';
 import { forgeGitlab } from '../src/forges/gitlab';
 import { ErreurDeForge } from '../src/forges/forge';
+import type { EcritureDemandee } from '../src/forges/forge';
 import { forgeEnMemoire } from './aides/forgeEnMemoire';
 import { jugerLeDepot, lireLeDepot } from '../src/depot';
 
@@ -41,11 +42,12 @@ async function avecFetch<T>(
  * seule confondrait la création de la branche et l'ouverture de la PR.
  */
 async function avecMethode<T>(
-  reponse: (url: string, method: string) => Response,
+  reponse: (url: string, method: string, corps: unknown) => Response,
   travail: () => Promise<T>,
 ): Promise<T> {
   const precedent = globalThis.fetch;
-  globalThis.fetch = async (input, init) => reponse(String(input), init?.method ?? 'GET');
+  globalThis.fetch = async (input, init) => reponse(String(input), init?.method ?? 'GET',
+    typeof init?.body === 'string' ? JSON.parse(init.body) : undefined);
   try {
     return await travail();
   } finally {
@@ -72,6 +74,81 @@ const config = {
   jeton: 'secret-never-logged',
 };
 const forge = forgeGithub(config);
+
+const plusieursFichiers: EcritureDemandee = {
+  branche: 'export/tokens', base: 'main', message: 'Exporter les tokens', titre: 'Tokens', corps: 'Export',
+  fichiers: [
+    { chemin: 'tokens/tokens.json', contenu: '{"couleur":1}', version: { sha: 'blob-tokens' } },
+    { chemin: 'tokens/sorties/color.ts', contenu: 'export const couleur = 1;\n', version: null },
+  ],
+};
+
+async function publierPlusieursFichiers(scenario: { blob?: string; nouveauPresent?: boolean; refusPr?: boolean } = {}) {
+  const appels: Array<{ methode: string; chemin: string; corps: unknown }> = [];
+  const json = (corps: unknown, status = 200) => new Response(JSON.stringify(corps), { status });
+  const travail = () => forge.publier(plusieursFichiers);
+  const resultat = await avecMethode((adresse, methode, corps) => {
+    const url = new URL(adresse);
+    const chemin = url.pathname.replace('/repos/acme/design-system', '') + url.search;
+    appels.push({ methode, chemin, corps });
+    if (chemin === '/git/ref/heads/main') return json({ object: { sha: 'commit-base' } });
+    if (chemin === '/git/commits/commit-base') return json({ tree: { sha: 'arbre-base' } });
+    if (chemin === '/git/trees/arbre-base?recursive=1') return json({ tree: [
+      { path: 'tokens/tokens.json', type: 'blob', sha: scenario.blob ?? 'blob-tokens' },
+      ...(scenario.nouveauPresent ? [{ path: 'tokens/sorties/color.ts', type: 'blob', sha: 'blob-sortie' }] : []),
+    ], truncated: false });
+    if (methode === 'POST' && chemin === '/git/trees') return json({ sha: 'arbre-export' }, 201);
+    if (methode === 'POST' && chemin === '/git/commits') return json({ sha: 'commit-export' }, 201);
+    if (methode === 'POST' && chemin === '/git/refs') return json({}, 201);
+    if (methode === 'POST' && chemin === '/pulls') return scenario.refusPr
+      ? json({ message: 'refus de la demande' }, 422)
+      : json({ html_url: 'https://github.com/acme/design-system/pull/1' }, 201);
+    if (methode === 'DELETE') return new Response(null, { status: 204 });
+    assert.fail(`Appel inattendu ${methode} ${chemin}`);
+  }, async () => {
+    if (scenario.blob || scenario.nouveauPresent || scenario.refusPr) {
+      await assert.rejects(travail, (erreur: unknown) => erreur instanceof ErreurDeForge
+        && (scenario.refusPr ? erreur.status === 422
+          : erreur.message.includes(scenario.nouveauPresent ? 'tokens/sorties/color.ts' : 'tokens/tokens.json')));
+      return null;
+    }
+    return travail();
+  });
+  return { appels, resultat };
+}
+
+test('GitHub écrit deux fichiers dans un arbre et un commit avant de créer la branche', async () => {
+  const { appels, resultat } = await publierPlusieursFichiers();
+  assert.deepEqual(appels.map(({ methode, chemin }) => [methode, chemin]), [
+    ['GET', '/git/ref/heads/main'], ['GET', '/git/commits/commit-base'],
+    ['GET', '/git/trees/arbre-base?recursive=1'], ['POST', '/git/trees'],
+    ['POST', '/git/commits'], ['POST', '/git/refs'], ['POST', '/pulls'],
+  ]);
+  assert.deepEqual(appels[3].corps, { base_tree: 'arbre-base', tree: plusieursFichiers.fichiers.map((fichier) => ({
+    path: fichier.chemin, mode: '100644', type: 'blob', content: fichier.contenu,
+  })) });
+  assert.deepEqual(appels[4].corps, { message: 'Exporter les tokens', tree: 'arbre-export', parents: ['commit-base'] });
+  assert.deepEqual(appels[5].corps, { ref: 'refs/heads/export/tokens', sha: 'commit-export' });
+  assert.deepEqual(appels[6].corps, { title: 'Tokens', head: 'export/tokens', base: 'main', body: 'Export' });
+  assert.deepEqual(resultat, { url: 'https://github.com/acme/design-system/pull/1', creeeLe: null });
+});
+
+test('GitHub refuse deux fichiers quand le blob lu a changé sur la base', async () => {
+  const { appels } = await publierPlusieursFichiers({ blob: 'blob-modifie' });
+  assert.ok(appels.every(({ methode }) => methode === 'GET'));
+});
+
+test('GitHub refuse deux fichiers quand le nouveau chemin existe sur la base', async () => {
+  const { appels } = await publierPlusieursFichiers({ nouveauPresent: true });
+  assert.ok(appels.every(({ methode }) => methode === 'GET'));
+});
+
+test('GitHub supprime la branche des deux fichiers quand la pull request échoue', async () => {
+  const { appels } = await publierPlusieursFichiers({ refusPr: true });
+  assert.deepEqual(appels.slice(-2).map(({ methode, chemin }) => [methode, chemin]), [
+    ['POST', '/pulls'], ['DELETE', '/git/refs/heads/export/tokens'],
+  ]);
+});
 
 for (const fournisseur of ['GitHub', 'GitLab'] as const) {
   const github = fournisseur === 'GitHub';

@@ -1285,15 +1285,22 @@ publication, configuration invalide) et celui que le pied demande quand le choix
 dépôt est « non lu » (`telecharger-tokens`) ne rangent rien. Le secours applique le choix
 rangé sous la clé du dépôt.
 
-- **GitHub** lit la ref de base, crée la branche, écrit le fichier par l'API
-  Contents, puis ouvre la pull request. L'API Contents omet le contenu des
+- **GitHub** lit la ref de base. Pour un fichier, il crée la branche, écrit par
+  l'API Contents, puis ouvre la pull request. Pour plusieurs fichiers, il lit le
+  commit et l'arbre de base. Chaque version fournie doit correspondre au blob
+  de ce chemin. Un chemin sans version doit être absent de la base. Un écart
+  refuse la publication en nommant le chemin, avant toute création de branche.
+  L'API Git Data crée un arbre depuis `base_tree`, puis un commit dont le parent
+  est la tête lue. La branche est créée sur ce commit, puis la pull request est
+  ouverte. L'API Contents omet le contenu des
   fichiers supérieurs à 1 Mo : le plugin lit alors le blob Git correspondant
   avant de comparer. Si l'écriture ou l'ouverture échoue, la branche est
   supprimée avant le repli local.
-- **GitLab** crée la branche et le fichier par un seul commit
-  (`POST /projects/:id/repository/commits`). Quand le fichier existe sur la base,
-  le commit part du `commit_id` de sa lecture en action `update`, avec
-  `last_commit_id` ; sinon il part de la tête de la base en action `create`.
+- **GitLab** crée la branche et les fichiers par un seul commit
+  (`POST /projects/:id/repository/commits`). Une action par fichier vaut `update`
+  avec son `last_commit_id` quand il existe sur la base, sinon `create`.
+  Le commit part du premier `commit_id` fourni par les versions lues, sinon de
+  la tête de la base.
   `force` n'est jamais posé. GitLab refuse en 400 une branche qui existe déjà et
   ne crée alors rien : l'adaptateur ne vérifie pas son absence avant. Le même
   statut sert aux règles de push du projet, si bien que le plugin affiche la
@@ -1302,10 +1309,11 @@ rangé sous la clé du dépôt.
   Le projet, le chemin d'un fichier et le nom d'une branche forment chacun un
   seul segment d'URL, et le jeton part dans l'en-tête `PRIVATE-TOKEN`.
 
+La forge écrit tous les fichiers reçus. L'appelant écarte les fichiers inchangés.
+
 GitLab ne vérifie pas `last_commit_id` quand le commit donne son point de
 départ. Le commit part de la version lue : un changement de la base entre la
-lecture et l'écriture apparaît donc en conflit dans la merge request, comme sur
-GitHub.
+lecture et l'écriture apparaît donc en conflit dans la merge request.
 
 | Forge | Au-delà de cette taille, le fichier reste téléchargé | Au-delà, le corps de la demande est refusé |
 |---|---|---|

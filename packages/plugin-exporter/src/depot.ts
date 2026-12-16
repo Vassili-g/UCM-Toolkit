@@ -843,9 +843,7 @@ export async function publishArtifact(
   const demande = await forge.publier({
     branche: branch,
     base: forge.baseBranch,
-    chemin: path,
-    contenu: artifact.content,
-    version: surLaBase?.version ?? null,
+    fichiers: [{ chemin: path, contenu: artifact.content, version: surLaBase?.version ?? null }],
     message: titre,
     titre,
     corps: corpsDeLaDemande(path, artifact, forge, ajouteLesIdentifiants(depot, artifact)),
