@@ -83,6 +83,111 @@ GitLab écrit plusieurs fichiers en un commit : `src/forges/gitlab.ts` publie pa
 
 Une fonction pure du kit produit les fichiers. Le mode Tokens de l'Exporter l'appelle et dépose ses fichiers dans la demande de fusion, à côté de `tokens.json`. Une commande de la CLI l'appelle aussi, pour un repository qui reçoit seulement `tokens.json`.
 
+## 6. Sorties
+
+Cette section fixe la forme des fichiers avant tout code (case 1.1 du plan). Les exemples emploient des noms inventés.
+
+### 6.1 Le réglage
+
+La clé `sorties` de `ucm.config.json` liste les sorties du repository. Sans cette clé, l'Exporter et la CLI ne produisent que `tokens.json`, comme aujourd'hui.
+
+```json
+{
+  "tokens": ".ucm/tokens.json",
+  "sorties": [
+    { "format": "typescript", "decoupage": "type", "resolution": "valeurs", "dossier": "src/tokens" }
+  ]
+}
+```
+
+| Champ | Valeurs admises au premier livrable | Plus tard |
+|---|---|---|
+| `format` | `typescript` | `json`, `css` |
+| `decoupage` | `type` | `collection`, `fichier-unique` |
+| `resolution` | `valeurs` | `references` |
+| `dossier` | chemin relatif du repository, qui n'en sort pas | aucun |
+
+Une valeur hors de la colonne du premier livrable est refusée par `champsInvalidesDeLaConfiguration`, avec le champ nommé. Le chemin de `tokens.json` reste réglé par la clé `tokens` existante : Q4 ne demande aucun code.
+
+### 6.2 Les fichiers
+
+Un fichier par `$type` présent dans l'export, nommé d'après lui : `color.ts`, `dimension.ts`, `number.ts`, `fontFamily.ts`, `string.ts`, `boolean.ts`, `duration.ts`, `cubicBezier.ts`, `typography.ts`, `shadow.ts`, `gradient.ts`. Un type sans token ne produit pas de fichier. Un fichier de sortie d'un type disparu se supprime dans la même demande de fusion.
+
+Chaque fichier contient un seul export nommé, du nom du type :
+
+```ts
+// Fichier généré par UCM depuis tokens.json. Ne pas le modifier à la main.
+export const color = {
+  theme: {
+    clair: {
+      accent: { marqueA: "#b15152", marqueB: "#f5d9a3" },
+      texte: "#202939",
+    },
+  },
+} as const;
+```
+
+- Clés. L'arbre suit les chemins de `tokens.json`, segments inchangés, groupe compris : `styles.typography.<dossier>.<nom>` reste sous `styles.typography` dans `typography.ts`. Une clé qui n'est pas un identifiant TypeScript s'écrit entre guillemets (`"50"`, `"xs-s"`).
+- Modes. Un token porte une clé par mode de son axe, dans l'ordre de `com.ucm.axes`. L'axe d'un token est celui de sa feuille, sinon l'axe unique que sa chaîne d'alias atteint. Un token sans axe porte sa valeur seule.
+- Écriture. Indentation de deux espaces, guillemets doubles, virgule finale, fin de ligne LF, une ligne vide à la fin. L'ordre des clés est celui de `tokens.json`. Deux exécutions sur la même entrée rendent les mêmes octets. L'en-tête ne porte ni date ni version, pour qu'un diff ne montre que les valeurs.
+
+### 6.3 Les valeurs
+
+| `$type` | Sortie | Exemple |
+|---|---|---|
+| `color` | chaîne hexadécimale minuscule, `#rrggbb` opaque, `#rrggbbaa` sinon (Q6) | `"#eef2f6b3"` |
+| `dimension` | objet de `tokens.json` (Q7) | `{ value: 8, unit: "px" }` |
+| `number`, `fontFamily`, `string`, `boolean` | valeur de `tokens.json` | `600`, `"Famille"`, `true` |
+| `duration` | objet de `tokens.json` | `{ value: 0.2, unit: "s" }` |
+| `cubicBezier` | tableau de `tokens.json` | `[0, 0, 0.58, 1]` |
+| `typography` | objet de `tokens.json`, chaque champ en valeur finale | `{ fontFamily: "Famille", fontSize: { value: 18, unit: "px" }, fontWeight: 600, lineHeight: 1.5, letterSpacing: { value: 0, unit: "px" } }` |
+| `shadow` | tableau de `tokens.json`, couleur en chaîne hexadécimale | `[{ color: "#00000033", offsetX: { value: 0, unit: "px" }, … , inset: false }]` |
+| `gradient` | tableau d'arrêts, couleur en chaîne hexadécimale | `[{ color: "#b15152", position: 0 }]` |
+
+Une couleur passe par `hexaDeFigma` avec l'alpha, puis en minuscules. Une couleur composée (`com.ucm.aliasOpacity`) sort en sa couleur finale, déjà écrite dans `$value`. `$description` et `$extensions` ne sortent pas : `tokens.json` les garde.
+
+### 6.4 Les refus
+
+La sortie entière est refusée, et chaque refus nomme le chemin du token :
+
+| Raison | Cas |
+|---|---|
+| `reference-nulle` | `$value` ou la valeur d'un mode vaut `null` |
+| `cycle` | une chaîne d'alias revient sur elle-même |
+| `deux-axes` | la chaîne d'un token atteint deux axes différents (D5) |
+| `collection-etendue` | le token vient d'une collection étendue (`com.ucm.extensions`), encore expérimentale |
+| `espace-de-couleur` | une couleur `display-p3`, qu'un hexadécimal n'écrit pas sans perte |
+
+Dans le plugin, un refus bloque la publication comme un point bloquant de l'export. Dans la CLI, il fait sortir la commande en 1.
+
+### 6.5 Les interfaces entre les lots du kit
+
+Les lots 3.1, 3.2 et 3.3 avancent en même temps sur ces types. Le lot 3.1 les crée dans un fichier du kit que rend `npm run agents:domicile`, et les deux autres les importent.
+
+```ts
+type RaisonDeRefus = 'reference-nulle' | 'cycle' | 'deux-axes' | 'collection-etendue' | 'espace-de-couleur';
+type RefusDeSortie = { readonly chemin: string; readonly raison: RaisonDeRefus; readonly detail: string };
+
+/** 3.1 : un token et sa valeur DTCG finale, sans référence, par mode de son axe. */
+type TokenFinal = {
+  readonly chemin: readonly string[];
+  readonly type: string;
+  readonly axe: string | null;
+  /** Mode → valeur, dans l'ordre de `com.ucm.axes` ; une seule entrée de clé `null` pour un token sans axe. */
+  readonly valeurs: ReadonlyMap<string | null, unknown>;
+};
+declare function tokensFinaux(document: unknown): { readonly tokens: readonly TokenFinal[] } | { readonly refus: readonly RefusDeSortie[] };
+
+/** 3.2 : la valeur écrite dans un fichier de sortie. */
+type ValeurDeSortie = string | number | boolean | readonly ValeurDeSortie[] | { readonly [cle: string]: ValeurDeSortie };
+declare function valeurDeSortie(type: string, valeur: unknown, chemin: string): { readonly valeur: ValeurDeSortie } | { readonly refus: RefusDeSortie };
+
+/** 3.3 : les fichiers d'une sortie. */
+type ReglageDeSortie = { readonly format: 'typescript'; readonly decoupage: 'type'; readonly resolution: 'valeurs'; readonly dossier: string };
+type FichierDeSortie = { readonly chemin: string; readonly contenu: string };
+declare function fichiersDeSortie(document: unknown, reglage: ReglageDeSortie): { readonly fichiers: readonly FichierDeSortie[] } | { readonly refus: readonly RefusDeSortie[] };
+```
+
 ## Questions au mainteneur
 
 | Question | Réponse ou recommandation |
