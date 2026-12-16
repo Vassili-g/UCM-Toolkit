@@ -8,7 +8,7 @@ Le mainteneur publie les tokens sur UCM-Playground, puis analyse Button dans l'E
 
 - Le `tokens.json` de septembre (format 2) nommait ces tokens `fontsize`, `lineheight`, `fontweight` et `letterspacing`.
 - Celui du 16 décembre (format 4) les nomme `font-size`, `line-height`, `font-weight` et `letter-spacing`. Les variables locales ont été renommées selon la décision T13 de la nomenclature, que `PROPRIETES_DE_TEXTE` porte dans `packages/kit/src/referentiel/architecture.ts`.
-- Aucun des 1484 tokens publiés ne s'appelle `fontsize`. Les styles de texte de Button sont donc liés à des variables hors des collections exportées, probablement celles d'une ancienne library.
+- Aucun des 1484 tokens publiés ne s'appelle `fontsize`. Les styles de texte de Button sont locaux au fichier (Q1), et liés à des variables hors des collections exportées, probablement celles d'une ancienne library.
 
 ## Ce que lisent les plugins
 
@@ -20,7 +20,7 @@ Le mainteneur publie les tokens sur UCM-Playground, puis analyse Button dans l'E
 
 ## La réponse retenue
 
-Un nouveau constat C96, rangé avec C95 dans `packages/kit/src/controles/styles.ts`. Un champ de style local qui lie une variable distante, ou une variable absente des collections locales, reçoit une correction quand une seule variable locale remplit trois conditions.
+Un nouveau constat C96, rangé avec C95 dans `packages/kit/src/controles/styles.ts`. Comme C95, il juge tous les styles locaux du fichier dans le mode Tokens d'Architect, catégories Textes et Ombres, qu'un composant les utilise ou non (Q3). Un champ de style local qui lie une variable distante, ou une variable absente des collections locales, reçoit une correction quand une seule variable locale remplit trois conditions.
 
 - Le nom de sa collection, lu par `nomSansCasseNiFamille`, égale celui de la variable liée.
 - Son nom, lu de la même façon, égale celui de la variable liée.
@@ -36,6 +36,6 @@ L'Exporter garde son blocage. Son message nomme le style qui cite la variable ab
 
 | Question | Recommandation | Statut |
 |---|---|---|
-| Q1. Le style `label/large` de Button est-il local au fichier, ou vient-il d'une library ? Le panneau Texte de Figma montre une icône de library à côté d'un style distant. | Le vérifier avant 1.1. Le plan traite les deux cas. | Ouverte |
-| Q2. Une correction dont les deux variables diffèrent de valeur arrive-t-elle décochée ? | Oui, comme les corrections de couleur visibles. | Ouverte |
-| Q3. C96 juge-t-il tous les styles locaux, ou seulement ceux du composant analysé ? | La même portée que C95. | Ouverte |
+| Q1. Le style `label/large` de Button est-il local au fichier, ou vient-il d'une library ? | Le vérifier avant 1.1. | Décidé : local. |
+| Q2. Une correction dont les deux variables diffèrent de valeur arrive-t-elle décochée ? | Oui, comme les corrections de couleur visibles. | Décidé : oui. |
+| Q3. C96 juge-t-il tous les styles locaux, ou seulement ceux du composant analysé ? | La même portée que C95. | Décidé : tous les styles locaux, dans le mode Tokens d'Architect, catégories Textes et Ombres. Ni nouvel onglet, ni jugement composant par composant, qui laisserait faux les styles inutilisés. |
