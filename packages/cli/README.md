@@ -16,7 +16,7 @@ matches them.
 Requires Node 22 or later. At the root of the repository:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.125 init
+npx --yes @ucm-kit/cli@0.4.126 init
 ```
 
 1. Commit and push the files `init` wrote.
@@ -27,7 +27,7 @@ npx --yes @ucm-kit/cli@0.4.125 init
 To run the check locally:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.125 check --report ci-report.md
+npx --yes @ucm-kit/cli@0.4.126 check --report ci-report.md
 ```
 
 `--yes` skips the npx confirmation prompt. Pin an exact version, without `^`:
@@ -51,6 +51,7 @@ Without a Node manifest, the portable check uses the CLI served by npm.
 | `ucm icons` | Lists the icons the contracts ask this repository to draw |
 | [`ucm tokens css --out <file>`](#the-token-stylesheet) | Writes the CSS stylesheet of the tokens and their modes |
 | [`ucm tokens references [--verifier] <files>`](#token-references-in-code) | Replaces `"{path}"` with `"var(--name)"` in code files |
+| [`ucm tokens sorties`](#the-token-output-files) | Writes the TypeScript or JSON files of the tokens, as `sorties` in `ucm.config.json` asks |
 | [`ucm aides [<aide>]`](#implementation-guides) | Lists the implementation guides, or prints one |
 | [`ucm guide <contract>`](#the-guide-of-a-contract) | Prints what an agent reads before implementing that contract |
 | [`ucm rapport-github`](#github) | Posts the report as a comment on a GitHub pull request |
@@ -87,7 +88,7 @@ contract would resolve to the same file. A repository that does not write React
 states its own extension:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.125 init --components Sources/DesignSystem --implementation '{dir}/{id}.swift'
+npx --yes @ucm-kit/cli@0.4.126 init --components Sources/DesignSystem --implementation '{dir}/{id}.swift'
 ```
 
 The three path options act only on a first install. `ucm init` never overwrites
@@ -159,7 +160,7 @@ job runs no code from the repository: it receives the report as an artifact
 and posts it with `ucm rapport-github`, replacing its previous comment:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.125 rapport-github --depot "$GITHUB_REPOSITORY" --demande "$NUMERO" --fichier ci-report.md
+npx --yes @ucm-kit/cli@0.4.126 rapport-github --depot "$GITHUB_REPOSITORY" --demande "$NUMERO" --fichier ci-report.md
 ```
 
 | Option | Effect |
@@ -222,7 +223,7 @@ directory. It writes a minimal report when the check stopped before writing
 one, then posts the report:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.125 rapport-gitlab --projet "$CI_PROJECT_ID" --merge-request "$CI_MERGE_REQUEST_IID" --fichier "$CI_PROJECT_DIR/ci-report.md" --api "$CI_API_V4_URL"
+npx --yes @ucm-kit/cli@0.4.126 rapport-gitlab --projet "$CI_PROJECT_ID" --merge-request "$CI_MERGE_REQUEST_IID" --fichier "$CI_PROJECT_DIR/ci-report.md" --api "$CI_API_V4_URL"
 ```
 
 | Option | Effect |
@@ -362,6 +363,24 @@ CSS name stop the command before any write, with exit 2. A repository whose
 `.ucm/conventions.md` has a `## resolution-token` section keeps its own writing:
 the command refuses to write there, and `--verifier` exits 0.
 `--verifier` writes nothing and exits with 1 when a reference remains.
+
+## The token output files
+
+`ucm tokens sorties` reads the `sorties` key of `ucm.config.json` and the token
+file it names. Each entry is `{ "format": "typescript" | "json", "decoupage": "type" | "fichier-unique", "resolution": "valeurs", "dossier": "<folder>" }`,
+and two entries never share a `dossier`. The command writes the same files the
+Exporter plugin offers for the same `tokens.json`, with the final value of each
+token per mode.
+
+```sh
+npx --no-install ucm tokens sorties
+```
+
+It computes every file before writing the first. Exit 0: files written, and a
+file whose content did not change is not rewritten. Exit 1: a token is refused
+(the output names its path and the reason) or the token file is missing or
+unreadable; the previous files stay. Exit 2: no `sorties` key, an invalid entry,
+or an unknown option. The command never deletes a file.
 
 ## The token stylesheet
 

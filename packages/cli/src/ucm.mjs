@@ -23,6 +23,7 @@ import { rapportGithub } from "./rapport-github.mjs";
 import { rapportGitlab } from "./rapport-gitlab.mjs";
 import { USAGE_TOKENS, tokensCss } from "./tokens-css.mjs";
 import { tokensReferences } from "./tokens-references.mjs";
+import { tokensSorties } from "./tokens-sorties.mjs";
 
 /** Le verdict de tests qu'un orchestrateur de stack peut transmettre au CLI. */
 function echecsDeTestsDepuis(env) {
@@ -101,6 +102,13 @@ export const COMMANDES = [
       { nom: "--verifier", role: "n'écrit rien, sort en 1 s'il reste une référence à\nremplacer ou un cas laissé" },
       { nom: "<fichiers>", role: "les fichiers de code à réécrire" },
     ],
+  },
+  {
+    nom: "tokens sorties",
+    usage: "ucm tokens sorties",
+    role: "écrit les fichiers TypeScript ou JSON des tokens",
+    options: [],
+    note: "Lit la clé sorties de ucm.config.json : une liste de réglages\n{ format, decoupage, resolution, dossier }. Aucun fichier n'est supprimé, un\nfichier inchangé n'est pas réécrit.",
   },
   {
     nom: "aides",
@@ -250,14 +258,14 @@ function executerCommande(arguments_, {
   }
 
   if (commande === "tokens") {
-    if (arguments_[1] !== undefined && arguments_[1] !== "css" && arguments_[1] !== "references") {
-      (sorties.alerter ?? console.error)(`Sous-commande inconnue : ${arguments_[1]}. ucm tokens attend css ou references.
+    if (arguments_[1] !== undefined && arguments_[1] !== "css" && arguments_[1] !== "references" && arguments_[1] !== "sorties") {
+      (sorties.alerter ?? console.error)(`Sous-commande inconnue : ${arguments_[1]}. ucm tokens attend css, references ou sorties.
 
 ${USAGE_TOKENS}`);
       return 2;
     }
-    const sousCommande = arguments_[1] === "references" ? tokensReferences : tokensCss;
-    return sousCommande(arguments_.slice(1).slice(arguments_[1] === "references" ? 1 : 0), {
+    const sousCommande = { references: tokensReferences, sorties: tokensSorties }[arguments_[1]] ?? tokensCss;
+    return sousCommande(arguments_.slice(1).slice(arguments_[1] === "css" || arguments_[1] === undefined ? 0 : 1), {
       racine,
       ecrire,
       alerter: sorties.alerter ?? console.error,

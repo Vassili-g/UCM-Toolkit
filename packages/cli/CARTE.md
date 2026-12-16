@@ -27,5 +27,6 @@ Ligne de commande : @ucm-kit/cli, publiée.
 - contrats.mjs : chemins des contrats d'un dossier, `[]` quand le dossier n'existe pas ; toute autre erreur remonte
 
 ## tests/
+- tokens-sorties.test.mjs : les quatre combinaisons de format et de découpage, octets égaux à `fichiersDeSortie`, refus et configuration sans `sorties`
 - styles-tokens.mjs : fixture de version 4, trois sortes de styles et trois axes
 - cascade/ : feuille des tokens rendue dans trois moteurs, par `npm run cascade`
