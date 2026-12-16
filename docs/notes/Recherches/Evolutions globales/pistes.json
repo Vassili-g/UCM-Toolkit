@@ -2491,6 +2491,52 @@
       "risques": [
         "Le quota de Codex est bas (11 % sur 7 jours le 14 décembre) : les chasses passent surtout par des sous-agents Claude."
       ]
+    },
+    {
+      "id": "P52",
+      "titre": "UCM Exporter livre, en plus de tokens.json, des fichiers prêts à l’emploi : valeurs finales sans alias, un fichier par type de donnée, au format choisi (TypeScript, CSS, JSON pour Style Dictionary)",
+      "titreCourt": "Sorties de l’Exporter",
+      "sujet": "Plugin Exporter",
+      "recherche": "docs/notes/Recherches/Sorties de l'Exporter/RECHERCHE-SORTIES-DE-L'EXPORTER.md",
+      "resume": "Ce qu’il fait : une fonction du kit tire de tokens.json des fichiers selon trois choix (résolution des alias ou valeurs finales, découpage par type ou par collection, format TypeScript, CSS ou JSON), que le mode Tokens de l’Exporter dépose dans la demande de fusion et que la CLI produit aussi. Où : packages/kit/src/, packages/cli/src/, packages/plugin-exporter/src/. Pourquoi : le développeur d’un consommateur veut employer les valeurs directement, sans alias et sans script de conversion.",
+      "importance": "haute",
+      "raisonImportance": "Le consommateur qui remplace Supernova garde aujourd’hui un script de conversion que ces sorties retireraient.",
+      "prio": 1,
+      "prioDuMainteneur": {
+        "prio": 1,
+        "raison": "Demandé par le mainteneur le 16 décembre, après la séance avec le développeur du consommateur."
+      },
+      "dependances": [
+        "P23",
+        "P47"
+      ],
+      "complexite": "l",
+      "raisonComplexite": "Une fonction de sortie dans le kit, trois formats, la résolution de toutes les chaînes d’alias par mode, plusieurs fichiers par demande de fusion et un écran de réglage.",
+      "coutHumain": "Obtenir du développeur la forme attendue des fichiers TypeScript et des modes, puis relire les fichiers produits sur l’export du consommateur.",
+      "points": [
+        {
+          "chemin": "packages/kit/src/",
+          "action": "modifier",
+          "quoi": "Fonction pure qui tire de tokens.json les fichiers de sortie."
+        },
+        {
+          "chemin": "packages/cli/src/",
+          "action": "modifier",
+          "quoi": "Commande qui produit les mêmes fichiers depuis tokens.json."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/",
+          "action": "modifier",
+          "quoi": "Réglage des sorties dans le mode Tokens et dépôt de plusieurs fichiers par demande de fusion."
+        }
+      ],
+      "criteresDeFin": [
+        "Un fichier de sortie en valeurs finales ne contient aucune référence, pour chaque mode.",
+        "Le plugin et la CLI produisent les mêmes fichiers depuis le même tokens.json."
+      ],
+      "risques": [
+        "Une chaîne d’alias qui traverse deux axes demande une combinaison de modes que l’export ne produit pas (D5 de P23)."
+      ]
     }
   ]
 }
