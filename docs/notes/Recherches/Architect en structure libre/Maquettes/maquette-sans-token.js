@@ -29,7 +29,14 @@ function ecranApres() {
   const doc = lire('t-libre');
   const total = SECTIONS.reduce((n, section) => n + section.cartes.length, 0);
   doc.querySelector('.arch-resume-titre .meta').textContent = `11 variantes, analysé à 14:26, ${pluriel(total)}`;
-  doc.querySelector('.alerte-corps p').textContent = 'Aucun token de Carte trouvé';
+  // L'alerte prend la forme titre et texte de creerAlerte (socle) : le fait vérifié, puis sa conséquence et le geste.
+  const ligne = doc.querySelector('.alerte-corps p');
+  ligne.className = 'alerte-titre';
+  ligne.textContent = 'Aucune variable n’a « Carte » dans son nom';
+  const texte = doc.createElement('p');
+  texte.textContent = 'Architect ne propose donc aucun token pour les couleurs et les tailles de Carte. Si ses tokens portent un autre nom, choisissez leurs collections.';
+  ligne.after(texte);
+  doc.querySelector('.alerte-actions button span').textContent = 'Choisir les collections';
   // La pastille du bouton compte les constats qui ne sont pas des informations : un par carte ici.
   doc.querySelector('.bouton-panneau .pastille-compte').textContent = String(total);
   repere(doc.querySelector('.alerte'), 1);

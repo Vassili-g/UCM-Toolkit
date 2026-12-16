@@ -10,7 +10,7 @@
 </head>
 <body>
   <h1>Structure libre sans token du composant</h1>
-  <p>Aujourd’hui, quand Architect ne trouve aucun token du composant, la ligne « Aucun token de Carte trouvé » remplace tous les constats. Après, la ligne reste, et le panneau montre aussi les constats que le fichier prouve seul (vague V1). L’écran vient de la galerie sombre d’Architect, à la largeur du panneau étroit. Les cartes sont celles que rend CONSTATS-UCM.html, avec les données de test du kit : leurs noms de calques et de tokens ne sont pas ceux de Carte.</p>
+  <p>Aujourd’hui, quand Architect ne trouve aucun token du composant, la ligne « Aucun token de Carte trouvé » remplace tous les constats. Après, l’alerte dit ce qu’Architect a cherché et ce que le designer peut faire, et le panneau montre aussi les constats que le fichier prouve seul (vague V1). L’écran vient de la galerie sombre d’Architect, à la largeur du panneau étroit. Les cartes sont celles que rend CONSTATS-UCM.html, avec les données de test du kit : leurs noms de calques et de tokens ne sont pas ceux de Carte.</p>
   <main>
     <div class="paire">
       <figure><figcaption>Avant (<code>t-libre-sans-token</code>)</figcaption><iframe id="avant" title="Aucun token, avant"></iframe></figure>
@@ -18,7 +18,7 @@
         <figcaption>Après</figcaption>
         <iframe id="apres" title="Aucun token, après"></iframe>
         <ol class="legende">
-          <li>La ligne « Aucun token de Carte trouvé » et le bouton Changer restent en tête, sans autre texte.</li>
+          <li>L’alerte nomme ce qu’Architect a cherché : une variable qui a « Carte » dans son nom. Elle dit ensuite ce qui manque, des tokens proposés pour les couleurs et les tailles, et le geste, choisir les collections quand les tokens portent un autre nom. Le bouton Changer devient « Choisir les collections ».</li>
           <li>Le sommaire et les sections reviennent, avec les seuls constats que le fichier prouve sans token du composant : liaison différente des autres variants, rayon lié sans effet, scope incompatible, variable d’une ancienne library, calque au nom par défaut.</li>
           <li>Ce geste propose d’ignorer le constat, alors que la structure libre masque Ignorer. Le lot 5.2 retire cette fin de phrase en structure libre.</li>
         </ol>
@@ -32,7 +32,7 @@
       <tbody>
         <tr>
           <td>Q1. Sans aucun constat de la vague V1, que montre le panneau ?</td>
-          <td>A. La ligne seule, comme aujourd’hui. B. La ligne, puis les éléments tenus comme dans une analyse sans point.</td>
+          <td>A. L’alerte seule. B. L’alerte, puis les éléments tenus comme dans une analyse sans point.</td>
           <td>A, retenue par le mainteneur. Sans token du composant, Architect n’a pas contrôlé les couleurs ni les tailles : les dire tenues serait faux.</td>
         </tr>
       </tbody>
