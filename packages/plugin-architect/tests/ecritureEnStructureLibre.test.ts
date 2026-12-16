@@ -1,5 +1,5 @@
 /**
- * Hors structure UCM (déclaration absente ou libre), Appliquer écrit les corrections de sorte `liaison` et refuse les autres sortes `non-ucm`.
+ * Hors structure UCM (déclaration absente ou libre), Appliquer écrit les corrections de sorte `liaison` et `delier`.
  * Le test rejoue la demande d'Appliquer du domaine corrections jusqu'à `src/ecriture/` : l'analyse courante porte les corrections, le lot
  * passe par `ecrituresDeFigma` et le double de Figma des écritures.
  */
@@ -33,18 +33,23 @@ beforeEach(() => reinitialiserLAnalyse());
 
 for (const [nom, declaration] of [['déclaré libre', texteDeLArchitectureDuFichier(false)], ['sans déclaration', '']] as const) {
   test(`${nom} : Appliquer écrit la liaison, relue ensuite, et saute les autres sortes non-ucm`, async () => {
-    const a = atelierDEcriture({ locales: [couleur], importables: [], declaration });
+    const rayon: VariableDEcriture = { id: 'V:3', key: 'k-rayon', name: 'rayon' };
+    const a = atelierDEcriture({ locales: [couleur, rayon], importables: [], declaration });
     const rectangle = a.layer('1:1', 'RECTANGLE', { fills: [{ type: 'SOLID', color: { r: 1, g: 0, b: 0 }, boundVariables: {} }] });
+    const nu = a.layer('1:2', 'RECTANGLE', { cornerRadius: 6, fills: [], strokes: [], effects: [], clipsContent: false, boundVariables: { cornerRadius: { type: 'VARIABLE_ALIAS', id: rayon.id } } });
+    const retirer = { ...delier, cible: { ...delier.cible, layer: '1:2' } };
     const envoyes: PluginMessage[] = [];
     const contexte: Contexte = { figma: {} as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} };
     const analyse = commencerUneAnalyse('Carte', ['jeu', 'variant'], contexte);
-    retenirLesCorrections(analyse, [liaison, delier, nomDeValeur].map(constatDe));
+    retenirLesCorrections(analyse, [liaison, retirer, nomDeValeur].map(constatDe));
 
     await traiterAvec(ecrituresDeFigma({ liaisons: a.api as unknown as ApiDeLiaisons }))({ type: 'appliquer-corrections', analyse, ids: ['l1', 'd1', 'n1'] }, contexte);
 
     const [rendu] = envoyes.filter((m) => m.type === 'corrections-appliquees') as Array<Extract<PluginMessage, { type: 'corrections-appliquees' }>>;
-    assert.equal(rendu.ecrites, 1);
-    assert.deepEqual(rendu.sautees, [{ id: 'd1', motif: 'non-ucm' }, { id: 'n1', motif: 'non-ucm' }]);
+    assert.equal(rendu.ecrites, 2);
+    assert.deepEqual(rendu.sautees, [{ id: 'n1', motif: 'non-ucm' }]);
+    assert.deepEqual(nu.boundVariables, {});
+    assert.equal(nu.cornerRadius, 0);
     const fills = rectangle.fills as Array<{ boundVariables: { color?: { type: string; id: string } } }>;
     assert.deepEqual(fills[0].boundVariables.color, { type: 'VARIABLE_ALIAS', id: 'V:2' }, 'la liaison se relit sur le calque');
     assert.equal(a.journal.filter((ligne) => ligne === 'commitUndo').length, 1, 'un point d’annulation pour le lot');

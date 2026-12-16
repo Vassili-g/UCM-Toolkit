@@ -2,6 +2,8 @@
  * C86 : un layer lie une variable d'une library désactivée, ou retirée de la liste complète d'une collection encore activée.
  * Les variants des pièces internes de l'hôte suivent le même contrôle. Une variable retirée sans remplaçant de même nom passe aux tokens du composant.
  * Le designer modifie la library active, et le composant ne change pas.
+ * En structure libre, seul le chemin littéral de même type dans la library retenue est candidat. Sa valeur doit garder le dessin du
+ * calque. Plusieurs candidats donnent une question. Les replis et la contrainte de collection UCM ne s'appliquent pas.
  *
  * Une correction n'est proposée que sur une confiance complète : une seule variable des libraries actives, du type que le champ lié
  * reçoit, porte le même nom après la lecture de `nomSansCasseNiFamille` (casse et formes tolérées du vocabulaire du kit). Sans
@@ -33,6 +35,7 @@ import { collectionDuCatalogue, collectionParCle, variableDuCatalogue, variableR
 import type { Constat, Correction } from './constat.js';
 import { liaisonSansEffet } from './liaisonsSansEffet.js';
 import { constatDuComposant, estUnePieceInterne } from './nommage.js';
+import { scopeAdmetLeChamp } from './portees.js';
 import { variantsDuReleve, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 /** Les formes tolérées, de la plus longue à la plus courte : `border-radius` se teste avant `border`. */
@@ -87,7 +90,10 @@ interface Index {
 
 const groupeDe = (nomLu: string): string => nomLu.split('/').slice(0, -1).join('/');
 
-function indexer(actives: LibrariesActives): Index {
+function indexer(actives: LibrariesActives, catalogue: CatalogueDeReference): Index {
+  const libre = catalogue.architecture === 'libre';
+  const collections = libre ? actives.collections.filter(({ library }) => library === catalogue.library?.nom) : actives.collections;
+  const clesCibles = new Set(collections.map(({ cle }) => cle));
   const parNom = new Map<string, VariableActive[]>();
   const parGroupe = new Map<string, VariableActive[]>();
   const ranger = (carte: Map<string, VariableActive[]>, cle: string, variable: VariableActive): void => {
@@ -95,16 +101,17 @@ function indexer(actives: LibrariesActives): Index {
     if (memes) memes.push(variable); else carte.set(cle, [variable]);
   };
   for (const variable of actives.variables) {
-    const lu = nomSansCasseNiFamille(variable.nom);
+    if (libre && !clesCibles.has(variable.collection)) continue;
+    const lu = libre ? variable.nom : nomSansCasseNiFamille(variable.nom);
     ranger(parNom, lu, variable);
     ranger(parGroupe, groupeDe(lu), variable);
   }
-  const libraries = new Set(actives.collections.map((collection) => collection.library));
+  const libraries = new Set(collections.map((collection) => collection.library));
   return {
     parNom, parGroupe,
     cles: new Set(actives.collections.map((collection) => collection.cle)),
     libraryDe: new Map(actives.collections.map((collection) => [collection.cle, collection.library] as const)),
-    toutesLues: actives.collections.every((collection) => collection.lue),
+    toutesLues: (!libre || collections.length > 0) && collections.every((collection) => collection.lue),
     uniqueLibrary: libraries.size === 1 ? [...libraries][0] : null,
   };
 }
@@ -232,21 +239,26 @@ function candidatDeRepli(
 }
 
 /**
- * Les clés des variables actives que C86 peut proposer en repli pour ce relevé, chargées ou non. Une analyse qui lit une library en charge
+ * Les clés des variables actives que C86 peut proposer en repli, ou par chemin littéral en structure libre, chargées ou non. Une analyse qui lit une library en charge
  * les valeurs avec celles des liaisons : sans elles, `candidatDeRepli` ne lit aucune valeur et ne pose aucune question.
  */
 export function clesDesCandidatsDeRepliDeLAncienneLibrary(releve: ReleveDeComposant, catalogue: CatalogueDeReference): string[] {
   // Une pièce interne ne porte aucun constat C86 : ses clés se chargent pour rien, mais `estUnePieceInterne` lit `releve.jeu`, que la mesure d'analyse compte.
   const actives = catalogue.librariesActives;
   if (!actives) return [];
-  const index = indexer(actives);
+  const index = indexer(actives, catalogue);
   if (!index.toutesLues) return [];
   const cles = new Set<string>();
   let utilisees: ReadonlySet<string> | undefined;
   for (const { liaison: { variable, champ } } of liaisonsDistantesQuiDessinent(releve)) {
-    if (index.cles.has(variable.collectionCle!)) continue;
+    if (index.cles.has(variable.collectionCle!) && (catalogue.architecture !== 'libre' || !variableRetireeDeLibrary(actives, { cle: variable.cle, collection: variable.collectionCle! }))) continue;
     const type = typeDuChamp(champ);
-    if (type === null || (index.parNom.get(nomSansCasseNiFamille(variable.nom)) ?? []).some((candidat) => candidat.type === type)) continue;
+    if (type === null) continue;
+    if (catalogue.architecture === 'libre') {
+      for (const candidat of index.parNom.get(variable.nom) ?? []) if (candidat.type === type) cles.add(candidat.cle);
+      continue;
+    }
+    if ((index.parNom.get(nomSansCasseNiFamille(variable.nom)) ?? []).some((candidat) => candidat.type === type)) continue;
     for (const candidat of candidatsAuSuffixe(index, variable.nom, type)) cles.add(candidat.cle);
     for (const candidat of candidatsDuGroupe(index, utilisees ??= liaisonsDuReleve(releve), variable.nom, type)) cles.add(candidat.cle);
   }
@@ -292,6 +304,7 @@ function lieuDeLiaison(variant: VariantLu, layer: LayerLu, liaison: LiaisonLue):
 }
 
 const REGLE_DU_MEME_NOM = 'La variable de même nom de la library active, sans tenir compte de la casse, du pluriel de Colors et Sizes ni des formes que le vocabulaire UCM tolère (Error pour Danger, Border-radius pour Radius).';
+const REGLE_DU_CHEMIN_LITERAL = 'La variable de la library choisie porte le même chemin littéral et le même type. Sa valeur vérifiée garde le dessin du calque.';
 const REGLE_DU_SUFFIXE = 'La variable de la library active qui porte le nom ancien suivi de -weight, chemin de la référence UCM, à la même valeur.';
 
 function correctionDe(constat: Constat, variant: VariantLu, layer: LayerLu, liaison: LiaisonLue, cible: { cle: string; nom: string }, regle = REGLE_DU_MEME_NOM): Correction {
@@ -314,6 +327,7 @@ export function controlerLesLibrariesAnciennes(releve: ReleveDeComposant, catalo
 
 /** Cède après chaque liaison lue. */
 export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, Constat[]> {
+  const libre = catalogue.architecture === 'libre';
   const actives = catalogue.librariesActives;
   if (!actives || estUnePieceInterne(releve)) return [];
   const constats: Constat[] = [];
@@ -331,7 +345,9 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
         if (doublonDePlage(layer, liaison, plageEntiere)) continue;
         const { variable } = liaison;
         if (!estPoseeParLeLayer(liaison) || !variable.distante || !variable.collectionCle) continue;
-        index ??= indexer(actives);
+        index ??= indexer(actives, catalogue);
+        const liee = libre ? variableDuCatalogue(catalogue, variable.cle) : 'absente';
+        if (libre && (collectionParCle(catalogue, variable.collectionCle)?.etat === 'inaccessible' || liee !== 'absente' && liee.etat === 'inaccessible')) continue;
         const retiree = variableRetireeDeLibrary(actives, { cle: variable.cle, collection: variable.collectionCle });
         if (index.cles.has(variable.collectionCle) && !retiree) continue;
         // C93 retire une épaisseur ou un rayon qui ne dessine rien : la library ancienne n'a rien à remplacer.
@@ -342,19 +358,22 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
           const memoire = `${type}\u0000${variable.nom}`;
           let connus = candidats.get(memoire);
           if (!connus) {
-            connus = (index.parNom.get(nomSansCasseNiFamille(variable.nom)) ?? []).filter((candidat) => candidat.type === type);
+            connus = (index.parNom.get(libre ? variable.nom : nomSansCasseNiFamille(variable.nom)) ?? []).filter((candidat) => candidat.type === type);
             candidats.set(memoire, connus);
           }
-          proposes = connus;
+          proposes = libre ? connus.filter((candidat) => {
+            const lue = variableDuCatalogue(catalogue, candidat.cle);
+            return lue !== 'absente' && scopeAdmetLeChamp(lue, layer, liaison);
+          }) : connus;
         }
-        const parNom = index.toutesLues && proposes.length === 1 ? proposes[0] : null;
-        const auSuffixe = !retiree && index.toutesLues && proposes.length === 0 && type !== null ? candidatAuSuffixe(index, catalogue, variant, layer, liaison, type) : null;
+        const parNom = index.toutesLues && proposes.length === 1 && (!libre || verdictDeLaValeur(catalogue, variant, layer, liaison, proposes[0]) === 'egale') ? proposes[0] : null;
+        const auSuffixe = !libre && !retiree && index.toutesLues && proposes.length === 0 && type !== null ? candidatAuSuffixe(index, catalogue, variant, layer, liaison, type) : null;
         const trouve = parNom ?? auSuffixe;
-        const repliTrouve = !retiree && !trouve && index.toutesLues && proposes.length === 0 && type !== null
+        const repliTrouve = !libre && !retiree && !trouve && index.toutesLues && proposes.length === 0 && type !== null
           ? candidatDeRepli(index, utilisees ??= liaisonsDuReleve(releve), catalogue, variant, layer, liaison, type) : null;
         // Un remplaçant hors de `components` n'est ni corrigé ni posé en question.
         const horsDuComposant = trouve ?? repliTrouve;
-        const sort = horsDuComposant !== null && sortDuComposant(catalogue, horsDuComposant, liaison.champ);
+        const sort = !libre && horsDuComposant !== null && sortDuComposant(catalogue, horsDuComposant, liaison.champ);
         const candidat = sort ? null : trouve;
         const repli = sort ? null : repliTrouve;
         const retenu = candidat ?? (sort ? horsDuComposant : null);
@@ -370,8 +389,10 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
           ...(library === null ? {} : { library }),
         };
         const constat = constatDuComposant('C86', 'liaisons', 'corriger', lieuDeLiaison(variant, layer, liaison), faits, [variant.id], [layer.id]);
-        constats.push(candidat ? { ...constat, correction: correctionDe(constat, variant, layer, liaison, candidat, auSuffixe ? REGLE_DU_SUFFIXE : REGLE_DU_MEME_NOM) }
-          : repli ? { ...constat, question: { id: constat.id, candidats: [{ cle: repli.cle, nom: repli.nom }] } } : constat);
+        const choix = libre && index.toutesLues && proposes.length > 1 ? proposes.filter((propose) => verdictDeLaValeur(catalogue, variant, layer, liaison, propose) === 'egale') : [];
+        constats.push(candidat ? { ...constat, correction: correctionDe(constat, variant, layer, liaison, candidat, libre ? REGLE_DU_CHEMIN_LITERAL : auSuffixe ? REGLE_DU_SUFFIXE : REGLE_DU_MEME_NOM) }
+          : choix.length > 0 ? { ...constat, question: { id: constat.id, candidats: choix.map(({ cle, nom }) => ({ cle, nom })) } }
+            : repli ? { ...constat, question: { id: constat.id, candidats: [{ cle: repli.cle, nom: repli.nom }] } } : constat);
       }
     }
   }

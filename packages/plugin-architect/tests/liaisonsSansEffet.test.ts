@@ -84,7 +84,7 @@ test('(7) une variable liée qui a changé depuis l’analyse n’est pas retir�
   assert.deepEqual(a.journal, []);
 });
 
-test('(7) un champ délié depuis l’analyse, un layer disparu ou un fichier hors UCM ne s’écrivent pas', async () => {
+test('(7) un champ délié depuis l’analyse ou un layer disparu ne s’écrivent pas ; le fichier libre se délie', async () => {
   const [correction] = correctionsDeLaJauge();
   const delie = atelierDeLaJauge(rayon);
   delie.racine.boundVariables = {};
@@ -93,8 +93,10 @@ test('(7) un champ délié depuis l’analyse, un layer disparu ou un fichier ho
   assert.deepEqual((await ecrireLeLot([correction], {}, absent.api as unknown as ApiDeLiaisons)).sautees, [{ id: correction.id, motif: 'objet-change' }]);
   const horsUcm = atelierDeLaJauge(rayon);
   const ferme = atelierDEcriture({ declaration: '', lisibles: [rayon] });
-  ferme.layer('1:1', 'COMPONENT', { name: 'Focus=Off', cornerRadius: 6, boundVariables: { cornerRadius: alias(rayon) } }, ferme.layer('1:0', 'COMPONENT_SET', {}));
-  assert.deepEqual((await ecrireLeLot([correction], {}, ferme.api as unknown as ApiDeLiaisons)).sautees, [{ id: correction.id, motif: 'non-ucm' }]);
+  const libre = ferme.layer('1:1', 'COMPONENT', { name: 'Focus=Off', cornerRadius: 6, fills: [], strokes: [], effects: [], clipsContent: false, boundVariables: { cornerRadius: alias(rayon) } }, ferme.layer('1:0', 'COMPONENT_SET', {}));
+  assert.deepEqual((await ecrireLeLot([correction], {}, ferme.api as unknown as ApiDeLiaisons)).ecrites, [correction.id]);
+  assert.deepEqual(libre.boundVariables, {});
+  assert.equal(libre.cornerRadius, 0);
   assert.deepEqual(horsUcm.journal, []);
 });
 

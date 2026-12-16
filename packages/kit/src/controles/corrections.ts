@@ -53,7 +53,7 @@ export function* proposerLesCorrectionsParEtapes(releve: ReleveDeComposant, cata
   nouveaux.push(...(yield* constatsManquantsParEtapes(releve, constats, pieceSeule, index.libre)), ...(yield* constatsDeValeursEnDurParEtapes(releve, index.libre)));
   const enrichis: Constat[] = [];
   // C80 et C86 sans remplaçant utilisable : le token du composant remplace la variable liée.
-  const horsDuComposant = gardes.filter(estUneLiaisonAReprendreParLeComposant);
+  const horsDuComposant = gardes.filter((constat) => (!index.libre || constat.code !== 'C86') && estUneLiaisonAReprendreParLeComposant(constat));
   const aEnrichir = [...gardes.filter((entree) => entree.code === 'C16'), ...nouveaux, ...horsDuComposant];
   const compagnons = ecartsDeLaMemeLiaison(aEnrichir);
   const fusions = new Map<Constat, Pick<Constat, 'correction' | 'question' | 'faits'>>();
