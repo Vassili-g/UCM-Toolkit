@@ -29,7 +29,7 @@ Au plus deux agents travaillent en même temps, plus la conversation principale.
   - Dépend de : rien. Agent : `implementeur`.
 - [x] 0.3 (f68c9bd4) Décisions : Q2 (une clé par mode de la seule collection du token), Q5 (réglage dans `ucm.config.json`), Q6 (`#rrggbb` opaque, `#rrggbbaa` translucide, minuscules). Q4 (`tokens.json` à côté des sorties) se discute avec le consommateur, et 4.2 garde son chemin réglable.
   - Dépend de : rien. Agent : le mainteneur.
-- [ ] 0.4 (mainteneur) Export du fichier du client sans `size-tokens` ni le dossier de typographie de la collection des mises en page, en téléchargement local, déposé dans `_local/client/`. 0.1 et 0.2 se relancent sur ce fichier.
+- [x] 0.4 (local, `_local/p52/mesures-0.4/` et `_local/p52/oracle-0.4/`) Export du fichier du client sans `size-tokens` ni le dossier de typographie de la collection des mises en page, en téléchargement local, déposé dans `_local/client/`. 0.1 et 0.2 se relancent sur ce fichier.
   - Dépend de : rien. Agent : le mainteneur.
 
 ## Étape 1. La forme des sorties
