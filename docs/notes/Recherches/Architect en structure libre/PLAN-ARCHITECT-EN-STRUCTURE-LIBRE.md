@@ -1,4 +1,4 @@
-# Plan de P46, phase 1 : relier un composant en structure libre
+# Plan de P46 : relier un composant en structure libre, puis ouvrir les constats hors UCM
 
 Dans un fichier sans déclaration UCM ou déclaré en structure libre, Analyser propose de relier chaque couleur et chaque taille en dur de toutes les variantes d'un composant aux tokens qui existent déjà. Appliquer écrit ces liaisons. La recherche [RECHERCHE-ARCHITECT-EN-STRUCTURE-LIBRE.md](./RECHERCHE-ARCHITECT-EN-STRUCTURE-LIBRE.md) donne le constat de départ et les décisions D1 à D6.
 
@@ -69,9 +69,30 @@ Chaque forme vérifie une correction exacte, une question à deux candidats de m
 
 Le MVP est prêt pour un premier essai dans Figma après 1.4, 2.4 et un build du plugin, avant 1.5, 3.2 et 3.3.
 
-## Phase 2, à détailler après la recette
+## Phase 2. Les constats ouverts hors UCM
 
-Les autres constats d'Architect s'ouvrent en structure libre un par un, chacun avec son test : alias cassé, calque mal nommé (C89), remplissage sans variable sans token du composant. La Configuration demande alors le rôle de chaque collection (primitives, thème, composants, tailles), qu'un constat comme « calque lié directement à une primitive » exige.
+Deux familles de constats s'ouvrent en structure libre. Les constats du composant existent déjà en structure UCM et s'ouvrent un par un, chacun avec son test : alias cassé, calque mal nommé (C89), remplissage sans variable sans token du composant. La Configuration demande alors le rôle de chaque collection (primitives, thème, composants, tailles), qu'un constat comme « calque lié directement à une primitive » exige. Les constats de la library sont nouveaux : le mode Tokens relève les défauts que la section « Phase 2 » de la [recherche](./RECHERCHE-ARCHITECT-EN-STRUCTURE-LIBRE.md) liste. Aucune règle ne lit le sens d'un mot, et aucun nom du client n'entre dans le dépôt.
+
+## Étape 4. Recherche et décisions de la phase 2
+
+- [ ] 4.1 Relevé des outils du marché qui contrôlent une library de variables ou de tokens (linters de tokens, plugins Figma de contrôle des variables) : ce qu'ils relèvent, comment, avec quel bruit.
+  - Dépend de : rien. Agent : `chercheur`.
+- [ ] 4.2 Chaque règle candidate jouée sur le relevé de référence (`_local/p49/`) et sur une library inventée sans défaut : constats trouvés, faux positifs.
+  - Dépend de : rien. Agent : la conversation principale.
+- [ ] 4.3 (mainteneur) Réponses aux questions Q1 à Q5 de la recherche.
+  - Dépend de : 4.1, 4.2. Agent : le mainteneur.
+
+## Étape 5. Lots de la phase 2
+
+- [ ] 5.1 Lots d'implémentation, un par constat ouvert ou règle retenue, avec leurs fichiers, leurs tests et leurs agents.
+  - Dépend de : 4.3. Agent : la conversation principale.
+
+## Étape 6. Recette de la phase 2
+
+- [ ] 6.1 Le relevé de référence rejoué par le kit : chaque défaut retenu a son constat.
+  - Dépend de : 5.1. Agent : la conversation principale.
+- [ ] 6.2 (mainteneur) Recette dans Figma sur une library en structure libre.
+  - Dépend de : 6.1. Agent : le mainteneur.
 
 ## Risques
 
