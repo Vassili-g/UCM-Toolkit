@@ -236,6 +236,29 @@ function ecranBarre(id) {
   return doc;
 }
 
+/**
+ * Le pied seul, avec le sélecteur du dépôt actif. Proposé : un point devant la branche dit l'état de la connexion, aux couleurs du
+ * statut des cartes de dépôt (vert connecté, gris en vérification), et son infobulle reprend le libellé de la carte.
+ */
+function ecranConnexion(id) {
+  const doc = lire('depots-actif-deplie');
+  const pied = piedConnecte(doc, '128 variables · 5 fichiers');
+  if (id !== 'connexion-avant') {
+    const etat = id === 'connexion-verification' ? 'checking' : 'connected';
+    const libelle = etat === 'checking' ? 'Connexion…' : 'Connecté';
+    const selecteur = pied.querySelector('.selecteur-de-destination');
+    const point = doc.createElement('span');
+    point.className = 'point-de-connexion';
+    point.dataset.state = etat;
+    point.title = libelle;
+    selecteur.querySelector('.nom-de-destination').after(point);
+    selecteur.title += `, ${libelle.toLowerCase()}`;
+    reperer(selecteur, 1);
+  }
+  doc.querySelector('#app').replaceChildren(pied);
+  return doc;
+}
+
 const ECRANS = {
   fichiers: () => ecranTokens('fichiers'),
   changements: () => ecranTokens('changements'),
@@ -245,6 +268,9 @@ const ECRANS = {
   'sans-sorties': () => ecranReglages('sans-sorties'),
   'barre-avant': () => ecranBarre('barre-avant'),
   'barre-apres': () => ecranBarre('barre-apres'),
+  'connexion-avant': () => ecranConnexion('connexion-avant'),
+  'connexion-connecte': () => ecranConnexion('connexion-connecte'),
+  'connexion-verification': () => ecranConnexion('connexion-verification'),
 };
 
 for (const [id, preparer] of Object.entries(ECRANS)) {

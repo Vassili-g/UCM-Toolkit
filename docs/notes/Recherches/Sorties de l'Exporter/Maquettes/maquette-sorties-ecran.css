@@ -22,3 +22,8 @@
 /* Un repère : bordure pointillée de 1 px et pastille numérotée, rappelée par la légende sous l'écran. */
 .repere { position: relative; outline: 1px dashed #f472b6; outline-offset: 2px; }
 .repere::after { content: attr(data-repere); position: absolute; top: -9px; right: -9px; min-width: 16px; height: 16px; border-radius: 8px; background: #f472b6; color: #101113; font: 600 11px/16px system-ui, sans-serif; text-align: center; z-index: 1; }
+
+/* Le point de connexion du sélecteur de dépôt reprend les couleurs du statut des cartes de dépôt (`.carte-depot-statut`). */
+.point-de-connexion { flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; margin-left: 6px; background: var(--texte-succes); }
+.point-de-connexion[data-state='checking'] { background: var(--texte-second); }
+.point-de-connexion[data-state='disconnected'] { background: var(--texte-danger); }
