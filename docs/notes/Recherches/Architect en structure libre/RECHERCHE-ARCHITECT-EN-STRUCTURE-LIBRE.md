@@ -24,6 +24,9 @@ Le fichier du client range ses tokens de composant en `<dossier>/<composant>/<va
 - D7. Phase 2 : une correction automatique n'est proposée que si elle est exacte, quand une règle écrite la déduit d'un fait lu dans Figma, avec un seul candidat. Sinon, Architect pose une question.
 - D8. Phase 2 : une information que la structure UCM donne par convention (rôle d'une collection, branches parallèles, collection des composants) vient du fichier quand la structure la prouve, sinon d'une déclaration du designer dans la Configuration. Une déclaration peut demander des maquettes.
 - D9. Phase 2 : l'inventaire couvre tout le catalogue d'Architect, les constats de l'Exporter, Nomenclature, C82, C95 et les défauts de la library. La préparation et le sceau restent propres à UCM.
+- D10. En structure libre, C25 et C29 jugent les champs surchargés d'une instance imbriquée et de ses calques internes, que Figma liste dans les surcharges de l'instance. Un champ non surchargé vient du composant principal et reste hors du jugement.
+- D11. En structure libre, un candidat dont les scopes Figma n'admettent pas le champ du calque est écarté. Un token sans scope n'est proposé nulle part.
+- D12. En structure libre, une taille se corrige seulement si aucun autre token de la library n'a la même valeur et un scope qui admet le champ. Sinon, Architect pose une question qui place d'abord les tokens du composant.
 
 ## Phase 2 : les défauts de la library
 
