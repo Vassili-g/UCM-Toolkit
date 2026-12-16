@@ -13,9 +13,9 @@ import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { NOM_CONFIGURATION } from "@ucm-kit/core/format";
-import { fichiersDeSortie, lireConfiguration, lireJsonDuDepot } from "@ucm-kit/core/lecteurs";
+import { fichiersDeSortie, lireConfiguration } from "@ucm-kit/core/lecteurs";
 
-import { memeFichier, remplacer } from "./tokens-css.mjs";
+import { lireLesTokens, memeFichier, remplacer } from "./tokens-css.mjs";
 
 export const USAGE_SORTIES = "ucm tokens sorties";
 
@@ -48,13 +48,9 @@ export function tokensSorties(arguments_, {
     alerter(`${configuration.tokens} est introuvable. Exportez les tokens depuis Figma, ou corrigez le chemin tokens de ${NOM_CONFIGURATION}.`);
     return 1;
   }
-  let document;
-  try {
-    document = lireJsonDuDepot(source);
-  } catch {
-    alerter(`${configuration.tokens} est illisible : ce n'est pas du JSON valide. Exportez de nouveau les tokens depuis Figma.`);
-    return 1;
-  }
+  const lu = lireLesTokens(source, configuration.tokens, alerter);
+  if (!lu) return 1;
+  const { document } = lu;
 
   const fichiers = [];
   const refus = [];

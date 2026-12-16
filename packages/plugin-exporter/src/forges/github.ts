@@ -311,12 +311,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
     baseBranch: config.baseBranch,
     testerDepot: () => testerLeDepotEtSaBranche(() => githubRequest(`/repos/${repository}`),
       () => githubRequest(`/repos/${repository}/branches/${encodePath(config.baseBranch)}`, {}, true), config.baseBranch),
-    lireFichier,
-    listerFichiers,
-    listerLeDossier,
-    derniereVersion,
-    demandesOuvertes,
-    publier,
+    lireFichier, listerFichiers, listerLeDossier, derniereVersion, demandesOuvertes, publier,
     sansLienAutomatique: sansLienAutomatiqueGithub,
   };
 }

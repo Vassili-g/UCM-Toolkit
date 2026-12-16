@@ -261,12 +261,7 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
     baseBranch: config.baseBranch,
     testerDepot: () => testerLeDepotEtSaBranche(() => gitlabRequest(projet),
       () => gitlabRequest(`${projet}/repository/branches/${encodeURIComponent(config.baseBranch)}`, {}, true), config.baseBranch),
-    lireFichier,
-    listerFichiers,
-    listerLeDossier,
-    derniereVersion,
-    demandesOuvertes,
-    publier,
+    lireFichier, listerFichiers, listerLeDossier, derniereVersion, demandesOuvertes, publier,
     sansLienAutomatique: sansLienAutomatiqueGitlab,
   };
 }
