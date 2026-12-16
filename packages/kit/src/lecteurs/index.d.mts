@@ -175,6 +175,7 @@ declare module "@ucm-kit/core/lecteurs" {
       implementation: string;
       modes?: Record<string, string>;
       css?: { fontFamilyFallback?: string };
+      sorties?: ReglageDeSortie[];
     };
     chemin: string | null;
     erreur: string | null;
