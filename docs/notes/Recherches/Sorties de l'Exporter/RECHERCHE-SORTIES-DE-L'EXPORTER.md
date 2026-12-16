@@ -4,7 +4,7 @@ Recherche de P52, ouverte après la séance du 16 décembre avec le développeur
 
 ## 1. La demande
 
-Le développeur veut des valeurs finales, sans aucun alias, rangées dans un fichier par type de donnée, pour les employer directement. Il attend des fichiers TypeScript poussés sur son repository GitLab, et n'a pas besoin de `tokens.json`.
+Le développeur veut des valeurs finales, sans aucun alias, rangées dans un fichier par type de donnée, pour les employer directement. Il attend des fichiers TypeScript poussés sur son repository GitLab, et n'a pas besoin de `tokens.json`. Il a relu les fichiers TypeScript tirés d’un export réel et valide leur forme (section 6.2).
 
 Le mainteneur propose une option du mode Tokens qui exporte des fichiers séparés, puis le choix du format de sortie : TypeScript, CSS, JSON pour Style Dictionary.
 
