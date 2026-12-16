@@ -53,7 +53,7 @@ Au plus deux agents travaillent en même temps, plus la conversation principale.
   - Fichiers : `packages/kit/src/format/`, un test. Dépend de : 1.1. Agent : `implementeur`, avec 3.1.
 - [x] 3.3 (070ddd29) Découpage et fichier TypeScript. Une fonction pure prend les valeurs de 3.1 et 3.2, range les tokens par `$type`, et rend la liste `{ chemin, contenu }` des fichiers. Le module TypeScript compile avec `tsc --strict` dans le test. Deux exécutions sur la même entrée rendent les mêmes octets.
   - Fichiers : `packages/kit/src/lecteurs/fichiers-de-sortie.mjs`, à côté de 3.1 et 3.2 qu'il importe, exporté par les portes `lecteurs` et `lecteurs/navigateur`, un test. Dépend de : 3.1, 3.2. Agent : `implementeur`.
-- [ ] 3.4 Configuration et oracle. Le kit lit et valide la clé `sorties` de `ucm.config.json` (`packages/kit/src/format/configuration.ts`, `champsInvalidesDeLaConfiguration`), avec son schéma. Le script 0.2 se relance sur la sortie de 3.3 tirée de l'export du client : chaque valeur des thèmes retrouvée à 0.2 sort à l'identique, ou l'écart est listé avec sa raison.
+- [x] 3.4 (9d137d10) Configuration et oracle. Le kit lit et valide la clé `sorties` de `ucm.config.json` (`packages/kit/src/format/configuration.ts`, `champsInvalidesDeLaConfiguration`), avec son schéma. Le script 0.2 se relance sur la sortie de 3.3 tirée de l'export du client : chaque valeur des thèmes retrouvée à 0.2 sort à l'identique, ou l'écart est listé avec sa raison.
   - Fichiers : `packages/kit/src/format/configuration.ts`, un test du kit, `_local/p52/`. Dépend de : 0.2, 3.3. Agent : `implementeur`, avec 3.3.
 
 ## Étape 4. Le plugin
