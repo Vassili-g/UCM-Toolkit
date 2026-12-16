@@ -2,10 +2,10 @@
  * Les modes de variables forcés par une occurrence (forme 15.0, §2.11 et §2.14).
  *
  * Un calque de l'occurrence force un mode (`explicitVariableModes`) pour une collection. Le contrat ne porte aucun champ de mode par
- * calque : la perte se publie seulement quand le mode change un rendu, c'est-à-dire quand une variable liée sous ce calque appartient à
- * la collection forcée. La convention d'UCM étend la valeur imposée à toutes les variantes que l'occurrence atteint par l'axe d'états
+ * calque : la perte se publie seulement quand une variable liée sous ce calque traverse la collection forcée, directement ou par alias.
+ * La convention d'UCM étend la valeur imposée à toutes les variantes que l'occurrence atteint par l'axe d'états
  * de la pièce ou par un axe que son propriétaire expose (§2.12, étape 6) : une variable liée dans l'une d'elles suffit. Un mode forcé
- * sans variable liée de sa collection ne change rien et ne reçoit aucune perte.
+ * qu'aucune résolution de variable liée ne traverse ne change rien et ne reçoit aucune perte.
  *
  * La perte se range dans `pertesDeValeur` du renvoi ; `pertesDesPieces.ts` la publie au chemin du renvoi.
  *
@@ -18,13 +18,16 @@ import { avecArretAuxPieces, getAllNodes, sansLArretDe } from './exportableNodes
 import { variantesAtteintes } from './jugementDesCouleurs';
 import { localisationsDe, partiesDe, phraseDe, pointDe, pousserLocalise, sujetSansNode } from './localisation';
 import type { PointACorriger } from './localisation';
-import { enfantsDe, champDuNoeud, collectionDeLaVariable, respirerSiBesoin } from './porteeDAnalyse';
+import { enfantsDe, champDuNoeud, respirerSiBesoin, ressourcesDesVariables } from './porteeDAnalyse';
+import { lireUneFoisParIdentifiant, type LectureNative } from '../analyse/ressources';
 import type { PerteDeValeur, RenvoiDePiece } from './renvoisDesPieces';
 
 type Analyse = ResultatInterne;
+type Modes = Readonly<Record<string, string>>;
+type CollectionsDeVariable = (id: string, modes: Modes) => Promise<ReadonlySet<string>>;
 
-/** Les identifiants de variable que ce calque lie : ses liaisons, celles de ses peintures et celles de ses effets. */
-function variablesLiees(noeud: SceneNode): string[] {
+/** Les alias d'une liaison ou d'une valeur, couleur composée comprise. */
+function variablesLieesDans(valeur: unknown): string[] {
   const ids: string[] = [];
   const lire = (valeur: unknown): void => {
     if (!valeur || typeof valeur !== 'object') return;
@@ -32,6 +35,14 @@ function variablesLiees(noeud: SceneNode): string[] {
     if (alias.type === 'VARIABLE_ALIAS' && typeof alias.id === 'string') { ids.push(alias.id); return; }
     for (const suite of Array.isArray(valeur) ? valeur : Object.values(valeur)) lire(suite);
   };
+  lire(valeur);
+  return ids;
+}
+
+/** Les identifiants de variable que ce calque lie : ses liaisons, celles de ses peintures et celles de ses effets. */
+function variablesLiees(noeud: SceneNode): string[] {
+  const ids: string[] = [];
+  const lire = (valeur: unknown) => ids.push(...variablesLieesDans(valeur));
   const champ = (nom: string): unknown => { try { return champDuNoeud(noeud, nom); } catch { return undefined; } };
   lire(champ('boundVariables'));
   for (const nom of ['fills', 'strokes', 'effects']) {
@@ -54,21 +65,52 @@ function modesDe(noeud: SceneNode): Record<string, string> {
 
 const modesForcesDe = (noeud: SceneNode): string[] => Object.keys(modesDe(noeud));
 
-/** Un parcours qui garde la collection de chaque variable, ou `null` quand elle ne se lit pas ; la lecture passe par la mémoire de la demande. */
-function lecteurDeCollections(): (id: string) => Promise<string | null> {
-  const memoire = new Map<string, string | null>();
-  return async (id) => {
-    if (memoire.has(id)) return memoire.get(id) ?? null;
-    const collection = await collectionDeLaVariable(id);
-    memoire.set(id, collection);
-    return collection;
+/**
+ * Les collections de la résolution dans les modes effectifs. Dans une portée, les lectures passent par la mémoire de la demande,
+ * que le relevé partage ; hors portée, par une mémoire propre au lecteur. Les cycles s'arrêtent à la variable déjà visitée.
+ */
+function lecteurDeCollections(): CollectionsDeVariable {
+  const memoire = ressourcesDesVariables();
+  const variablesPropres = new Map<string, Promise<LectureNative<Variable>>>();
+  const collectionsPropres = new Map<string, Promise<LectureNative<VariableCollection>>>();
+  const lireLaVariable = (id: string) => memoire
+    ? memoire.variableNative(id) as Promise<LectureNative<Variable>>
+    : lireUneFoisParIdentifiant(variablesPropres, id, () => figma.variables.getVariableByIdAsync(id));
+  const lireLaCollection = (id: string) => memoire
+    ? memoire.collectionNative(id) as Promise<LectureNative<VariableCollection>>
+    : lireUneFoisParIdentifiant(collectionsPropres, id, () => figma.variables.getVariableCollectionByIdAsync(id));
+  return async (id, modes) => {
+    const trouvees = new Set<string>();
+    const visitees = new Set<string>();
+    const pile = [id];
+    while (pile.length > 0) {
+      await respirerSiBesoin();
+      const courante = pile.pop()!;
+      if (visitees.has(courante)) continue;
+      visitees.add(courante);
+      const lue = await lireLaVariable(courante);
+      if (lue.etat !== 'lu') continue;
+      const variable = lue.natif;
+      const collectionId = variable.variableCollectionId;
+      trouvees.add(collectionId);
+      // Le mode par défaut se lit seulement pour une variable qui a un alias : une variable sans alias n'a rien à suivre.
+      if (variablesLieesDans(variable.valuesByMode).length === 0) continue;
+      let mode = modes[collectionId];
+      if (!mode) {
+        const collection = await lireLaCollection(collectionId);
+        if (collection.etat === 'lu') mode = collection.natif.defaultModeId;
+      }
+      if (mode) pile.push(...variablesLieesDans(variable.valuesByMode[mode]));
+    }
+    return trouvees;
   };
 }
 
-/** Les collections dont une variable est liée sous ce calque, calque compris, à toute profondeur. */
+/** Les collections traversées par les variables liées sous ce calque, calque compris, à toute profondeur. */
 async function collectionsLieesSous(
   racine: SceneNode,
-  collectionDe: (id: string) => Promise<string | null>,
+  collectionDe: CollectionsDeVariable,
+  imposes: Modes,
 ): Promise<Set<string>> {
   const collections = new Set<string>();
   const pile: SceneNode[] = [racine];
@@ -76,8 +118,8 @@ async function collectionsLieesSous(
     await respirerSiBesoin();
     const noeud = pile.pop() as SceneNode;
     for (const id of variablesLiees(noeud)) {
-      const collection = await collectionDe(id);
-      if (collection) collections.add(collection);
+      const modes = { ...champDuNoeud<Modes | undefined>(noeud, 'resolvedVariableModes'), ...imposes };
+      for (const collection of await collectionDe(id, modes)) collections.add(collection);
     }
     pile.push(...enfantsDe(noeud));
   }
@@ -106,22 +148,23 @@ function parNoms(racine: SceneNode, noms: readonly string[]): SceneNode | undefi
   return cible;
 }
 
-/** Vrai quand le mode forcé par ce calque change un rendu : une variable liée sous lui, ou sous son équivalent d'une variante atteinte, vient de la collection forcée. */
+/** Vrai quand la résolution d'une variable liée sous ce calque ou sous son équivalent d'une variante atteinte traverse la collection forcée. */
 async function modeEfficace(
   noeud: SceneNode,
   base: SceneNode,
   candidats: readonly SceneNode[],
-  collectionDe: (id: string) => Promise<string | null>,
+  collectionDe: CollectionsDeVariable,
   forcees: readonly string[] = modesForcesDe(noeud),
 ): Promise<boolean> {
-  const lieesIci = await collectionsLieesSous(noeud, collectionDe);
+  const imposes = modesDe(noeud);
+  const lieesIci = await collectionsLieesSous(noeud, collectionDe, imposes);
   if (forcees.some((collection) => lieesIci.has(collection))) return true;
   const chemin = cheminDeNoms(base, noeud);
   if (!chemin) return false;
   for (const candidat of candidats) {
     const equivalent = parNoms(candidat, chemin);
     if (!equivalent) continue;
-    const lieesLa = await collectionsLieesSous(equivalent, collectionDe);
+    const lieesLa = await collectionsLieesSous(equivalent, collectionDe, imposes);
     if (forcees.some((collection) => lieesLa.has(collection))) return true;
   }
   return false;
@@ -133,7 +176,7 @@ async function modeEfficace(
  */
 async function poserLesModesDesVariantes(
   analyse: Analyse,
-  collectionDe: (id: string) => Promise<string | null>,
+  collectionDe: CollectionsDeVariable,
 ): Promise<void> {
   const { matrix, composed } = analyse.pourLaPublication;
   const montrees = matrix.variants;
@@ -175,7 +218,7 @@ async function pertesDeModeDe(
   proprietaire: Analyse,
   cible: Analyse,
   composed: ReturnType<typeof avecArretAuxPieces>,
-  collectionDe: (id: string) => Promise<string | null>,
+  collectionDe: CollectionsDeVariable,
 ): Promise<PerteDeValeur[]> {
   const arret = sansLArretDe(composed, renvoi.instance.id);
   const forcants = getAllNodes(renvoi.instance, [], arret).filter((noeud) => modesForcesDe(noeud).length > 0);

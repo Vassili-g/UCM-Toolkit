@@ -65,3 +65,21 @@ test('un mode du parent est relevé au parent et ne devient pas un mode explicit
     assert.ok(interne.warnings.some((m) => interne.projectionWarnings.has(m)));
   });
 });
+
+for (const cas of ['alias', 'cycle', 'autre-mode'] as const) {
+  test(`un mode forcé suit la chaîne d’alias entre collections, cas ${cas}`, async () => {
+    const doc = dessinerLaboratoire('mode-efficace');
+    const collection = doc.collections.find((c) => c.id === 'c')!;
+    collection.modes.push({ modeId: 'c:Autre', name: 'Autre' });
+    doc.variables.push({ id: 'relais', key: 'cle-relais', name: 'Relais/Couleur', variableCollectionId: 'c', resolvedType: 'COLOR', scopes: ['ALL_SCOPES'], valuesByMode: {
+      [collection.defaultModeId]: cas === 'autre-mode' ? { r: 0, g: 0, b: 0, a: 1 } : alias('theme-fond'),
+      'c:Autre': alias('theme-fond'),
+    } });
+    if (cas === 'cycle') doc.variables.find((v) => v.id === 'theme-fond')!.valuesByMode['t:Dark'] = alias('relais');
+    calqueDe(doc, 'pose-bis').props.fills = [{ type: 'SOLID', boundVariables: { color: alias('relais') } }];
+    const { contrat } = await analyserLeDessin(doc);
+    const pertes = contrat.meta.diagnostics.filter((d: { figma?: { property?: string } }) => d.figma?.property === 'explicitVariableModes');
+    assert.equal(pertes.length, cas === 'autre-mode' ? 0 : 1);
+    if (cas !== 'autre-mode') assert.equal(pertes[0].contractPath, 'variants[1].pieces[0]');
+  });
+}

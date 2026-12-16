@@ -217,7 +217,7 @@ Le moteur rassemble les pertes de l’hôte, de chaque pièce et de chaque occur
 | l’hôte remplit un `SLOT` de pièce | le renvoi et le slot nommé dans le message | D6 |
 | un `INSTANCE_SWAP` non exposé ne se nomme pas | le renvoi | F10 |
 | une surcharge de peinture dans une dépendance n’est pas celle d’une icône | le slot de la dépendance | D3 |
-| un mode de variable est forcé sur un calque, et une variable liée sous ce calque appartient à la collection forcée | le variant ou le renvoi, avec `explicitVariableModes` nommé | §2.14 ; décision 6 de la confrontation |
+| un mode de variable forcé change la résolution d’une variable liée sous ce calque (§2.14) | le variant ou le renvoi, avec `explicitVariableModes` nommé | §2.14 ; décision 6 de la confrontation |
 | une donnée de rendu manque dans une structure, une peinture, une plage de texte ou un effet | le variant ou le renvoi, avec le champ API nommé | §2.14 |
 
 Deux instances exposées qui présentent la même clé ne produisent ni perte ni refus : la seconde reçoit le préfixe de son slot (§2.5). Deux pièces de même identifiant de code bloquent l’export (F29, gardé par la décision 8 de la confrontation). Un cycle ou un chemin déplié de plus de 12 niveaux fait refuser le contrat (F25). Ces refus ne se remplacent pas par une couverture partielle.
@@ -280,7 +280,7 @@ Le contrat ne reprend pas la [règle de conservation de Figma](https://help.figm
 15. Une perte regroupée sans `slotPath`, ou dont le nombre de variantes diffère du nombre de variantes du propriétaire dont la vue contient `slotPath`.
 16. Deux props d'un même propriétaire de même `source`.
 
-Le contrat seul ne dit pas qu'un mode est forcé, qu'un `SLOT` de pièce est rempli, qu'une instance est exposée ou qu'une perte de maître a été constatée. Les tests du moteur gardent donc ces constats du dessin à côté du contrat. Ils refusent un mode efficace sans perte, une perte de mode sans variable liée de sa collection, un `SLOT` rempli sans perte, une prop d'instance exposée absente de l'API, un échange vers une pièce sans perte et une perte de maître ni publiée seule ni couverte par sa classe.
+Le contrat seul ne dit pas qu'un mode est forcé, qu'un `SLOT` de pièce est rempli, qu'une instance est exposée ou qu'une perte de maître a été constatée. Les tests du moteur gardent donc ces constats du dessin à côté du contrat. Ils refusent un mode efficace sans perte, une perte de mode sans variable liée dont la résolution traverse sa collection, un `SLOT` rempli sans perte, une prop d'instance exposée absente de l'API, un échange vers une pièce sans perte et une perte de maître ni publiée seule ni couverte par sa classe.
 
 ### 2.14 Données de rendu et limites de projection
 
@@ -294,7 +294,7 @@ Les propriétés d’éditeur, comme le verrouillage et le repli des calques, ne
 | couleur d’une ombre | `effectStyles.*.effects[].color` | publier la référence liée ; une couleur absente reçoit une perte au chemin de cette couleur dans `effectStyles`, une fois par style, que la variante qui l’emploie soit posée ou non |
 | proportions d’une contrainte `scale` | `constraints` et `inset` ne suffisent pas aux proportions | déclarer la perte des proportions ; ne pas présenter les seuls offsets en pixels comme une reconstruction exacte |
 | variables liées et styles | feuilles, `textStyles`, `effectStyles`, catalogues de vues | conserver les références ; une partie du style non représentée reçoit une perte nommant son champ API |
-| modes de variables forcés par calque | aucun champ de mode par calque | déclarer la perte de `explicitVariableModes` quand une variable liée sous le calque, dans une variante que l’occurrence atteint par son état ou par un axe exposé (§2.12, étape 6), appartient à la collection forcée, car la convention étend le mode forcé à tous les états ; la référence de token seule ne dit pas ce forçage ; un mode sans variable liée de sa collection ne change aucun rendu et ne reçoit aucune perte |
+| modes de variables forcés par calque | aucun champ de mode par calque | déclarer la perte de `explicitVariableModes` quand la résolution d’une variable liée sous le calque traverse la collection forcée, directement ou par sa chaîne d’alias, dans une variante que l’occurrence atteint par son état ou par un axe exposé (§2.12, étape 6), car la convention étend le mode forcé à tous les états ; la référence de token seule ne dit pas ce forçage ; un mode que la résolution d’aucune variable liée ne traverse ne change aucun rendu et ne reçoit aucune perte |
 | masque, écrêtage, fusion et ordre de peinture particulier | aucun champ général | nommer `isMask`, `maskType`, `clipsContent`, `blendMode`, `itemReverseZIndex` ou `strokesIncludedInLayout` quand leur effet n’est pas conservé |
 | peinture non unie, image, vidéo, motif, peintures superposées | aucune représentation générale de ces peintures | nommer le type et les sous-champs perdus, comme `gradientStops`, `imageTransform` ou `blendMode` ; une couleur unie restante ne couvre pas toute la pile |
 | géométrie vectorielle ou booléenne et contours particuliers | icône nommée si une règle la désigne | nommer les tracés, réseaux, arcs, opération booléenne, lissage, pointes, tirets, jonctions et largeur variable non représentés ; aucun tracé propriétaire ne se publie |

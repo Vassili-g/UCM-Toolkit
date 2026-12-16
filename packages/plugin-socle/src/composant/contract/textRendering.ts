@@ -15,6 +15,13 @@ type Litteral<Champ extends keyof TextStyleLiterals> = NonNullable<TextStyleLite
 /** Les champs d'un `TextStyleUse` lus sur le calque texte. */
 export type UsageDuCalque = Omit<TextStyleUse, 'slotPath' | 'style'>;
 
+/** Les calques qui portent un contenu et un style de texte dans Figma. */
+export type CalqueTexte = TextNode | TextPathNode;
+
+export function estUnCalqueTexte(node: SceneNode): node is CalqueTexte {
+  return node.type === 'TEXT' || node.type === 'TEXT_PATH';
+}
+
 const TEXT_TRANSFORM_PAR_TEXT_CASE: Partial<Record<TextCase, Litteral<'textTransform'>>> = {
   UPPER: 'uppercase',
   LOWER: 'lowercase',
@@ -104,8 +111,8 @@ export function litterauxDuStyle(
 }
 
 /** Vrai si le calque coupe son texte après un nombre de lignes fixé. */
-function coupeApresMaxLines(textNode: TextNode): boolean {
-  return textNode.textTruncation === 'ENDING'
+function coupeApresMaxLines(textNode: CalqueTexte): boolean {
+  return textNode.type === 'TEXT' && textNode.textTruncation === 'ENDING'
     && typeof textNode.maxLines === 'number'
     && textNode.maxLines >= 1;
 }
@@ -118,13 +125,13 @@ function coupeApresMaxLines(textNode: TextNode): boolean {
  * `maxLines`, que `line-clamp` rend à l'identique. Sans `maxLines`,
  * `tronqueSansMaxLines` dit si elle manque au contrat.
  */
-export function usageDuCalque(textNode: TextNode): UsageDuCalque {
+export function usageDuCalque(textNode: CalqueTexte): UsageDuCalque {
   const usage: UsageDuCalque = {};
   const textAlign = TEXT_ALIGN_PAR_TEXT_ALIGN_HORIZONTAL[textNode.textAlignHorizontal];
   if (textAlign) usage.textAlign = textAlign;
   const alignContent = ALIGN_CONTENT_PAR_TEXT_ALIGN_VERTICAL[textNode.textAlignVertical];
   if (alignContent) usage.alignContent = alignContent;
-  if (coupeApresMaxLines(textNode)) {
+  if (textNode.type === 'TEXT' && coupeApresMaxLines(textNode)) {
     usage.lineClamp = textNode.maxLines as number;
     usage.textOverflow = 'ellipsis';
   }
@@ -139,8 +146,8 @@ export function usageDuCalque(textNode: TextNode): UsageDuCalque {
  * hauteur. `text-overflow: ellipsis` ne coupe qu'une ligne, et aucun champ du
  * contrat ne rend cette coupure.
  */
-export function tronqueSansMaxLines(textNode: TextNode): boolean {
-  if (textNode.textTruncation !== 'ENDING' || coupeApresMaxLines(textNode)) return false;
+export function tronqueSansMaxLines(textNode: CalqueTexte): boolean {
+  if (textNode.type !== 'TEXT' || textNode.textTruncation !== 'ENDING' || coupeApresMaxLines(textNode)) return false;
   return textNode.textAutoResize === 'NONE'
     || textNode.textAutoResize === 'TRUNCATE'
     || typeof textNode.maxHeight === 'number';

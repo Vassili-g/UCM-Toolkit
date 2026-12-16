@@ -116,6 +116,12 @@ export interface OptionsDeLaMemoire {
 export interface MemoireDeRessources {
   variable(id: string): Promise<FaitDeVariable>;
   collection(id: string): Promise<FaitDeCollection>;
+  /**
+   * L'objet natif de la variable ou de la collection, sans second appel : il suit la lecture de `variable` ou de `collection`,
+   * refus et attente des imports compris. Il sert aux champs que le fait ne copie pas, comme `valuesByMode` d'un alias suivi.
+   */
+  variableNative(id: string): Promise<LectureNative<object>>;
+  collectionNative(id: string): Promise<LectureNative<object>>;
   /** L'appel natif et son refus, par identifiant de style. */
   styleNatif(id: string): Promise<LectureNative<object>>;
   /** La copie des champs demandés du style, par identifiant de style. */
@@ -234,6 +240,9 @@ export function creerMemoireDeRessources(options: OptionsDeLaMemoire): MemoireDe
   const maitres = new Map<string, Promise<LectureNative<object>>>();
   const faitsDeMaitre = new Map<string, Promise<FaitDuMaitre>>();
   const refuses = { variables: new Set<string>(), collections: new Set<string>() };
+  /** L'objet que Figma a rendu pour chaque variable et collection acquise, pour les champs que le fait ne copie pas. */
+  const variablesNatives = new Map<string, object>();
+  const collectionsNatives = new Map<string, object>();
 
   /** La fin des imports du catalogue tant qu'ils courent (`attendreLesImports`), sinon `null`. */
   let imports: Promise<void> | null = null;
@@ -272,6 +281,7 @@ export function creerMemoireDeRessources(options: OptionsDeLaMemoire): MemoireDe
       return { id, provenance: provenance('inconnue'), etat: refuse('leve', messageDErreur(erreur)) };
     }
     if (!ressource) return { id, provenance: provenance('inconnue'), etat: refuse('introuvable') };
+    (appel === 'getVariableByIdAsync' ? variablesNatives : collectionsNatives).set(id, ressource);
     const { table, origine } = await copier(ressource);
     return { id, provenance: provenance(origine), etat: acquis(table) };
   }
@@ -287,6 +297,27 @@ export function creerMemoireDeRessources(options: OptionsDeLaMemoire): MemoireDe
 
   const styleNatif = (id: string): Promise<LectureNative<object>> =>
     lireUneFoisParIdentifiant(stylesNatifs, id, () => options.lectures().getStyleByIdAsync?.(id), { propager: options.propager });
+
+  const variable = (id: string): Promise<FaitDeVariable> => memoriser(variables, id, () => lire(id, 'getVariableByIdAsync', async (variable) => {
+    const table: Ecrivable<ChampsDeVariable> = {};
+    for (const champ of champsDeVariable) table[champ] = lireUnTexte(variable, champ);
+    table.remote = lireUnTexte(variable, 'remote', 'boolean');
+    return { table, origine: origineDe(table) };
+  }));
+  const collection = (id: string): Promise<FaitDeCollection> => memoriser(collections, id, () => lire(id, 'getVariableCollectionByIdAsync', async (collection) => {
+    const table: Ecrivable<ChampsDeCollection> = {};
+    for (const champ of champsDeCollection) {
+      if (champ === 'modes') table.modes = await copierLesModes(collection, options.cooperation);
+      else table[champ] = lireUnTexte(collection, champ);
+    }
+    table.remote = lireUnTexte(collection, 'remote', 'boolean');
+    return { table, origine: origineDe(table) };
+  }));
+  const natifDe = async <F extends FaitDeRessource<object>>(fait: Promise<F>, natifs: Map<string, object>, id: string): Promise<LectureNative<object>> => {
+    const lu = await fait;
+    const natif = natifs.get(id);
+    return lu.etat.etat === 'refuse' ? lu.etat : natif ? { etat: 'lu', natif } : refuse('introuvable');
+  };
 
   return {
     attendreLesImports: (fin) => {
@@ -315,20 +346,9 @@ export function creerMemoireDeRessources(options: OptionsDeLaMemoire): MemoireDe
       if (typeof id !== 'string') return { id: '', provenance: provenanceDuMaitre(instance, 'inconnue'), etat: id };
       return memoriser(faitsDeMaitre, id, async () => copierLeMaitre(natif, instance, id));
     },
-    variable: (id) => memoriser(variables, id, () => lire(id, 'getVariableByIdAsync', async (variable) => {
-      const table: Ecrivable<ChampsDeVariable> = {};
-      for (const champ of champsDeVariable) table[champ] = lireUnTexte(variable, champ);
-      table.remote = lireUnTexte(variable, 'remote', 'boolean');
-      return { table, origine: origineDe(table) };
-    })),
-    collection: (id) => memoriser(collections, id, () => lire(id, 'getVariableCollectionByIdAsync', async (collection) => {
-      const table: Ecrivable<ChampsDeCollection> = {};
-      for (const champ of champsDeCollection) {
-        if (champ === 'modes') table.modes = await copierLesModes(collection, options.cooperation);
-        else table[champ] = lireUnTexte(collection, champ);
-      }
-      table.remote = lireUnTexte(collection, 'remote', 'boolean');
-      return { table, origine: origineDe(table) };
-    })),
+    variable,
+    collection,
+    variableNative: (id) => natifDe(variable(id), variablesNatives, id),
+    collectionNative: (id) => natifDe(collection(id), collectionsNatives, id),
   };
 }

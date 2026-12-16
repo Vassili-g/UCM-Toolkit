@@ -221,12 +221,49 @@ export function informationsPrevues(doc:DocumentGenere){
  }
  return [...groupes.values()];
 }
+/**
+ * Les collections que traverse la résolution des variables liées sous un calque (FORME-CONTRAT-15 §2.14) : la variable liée, puis chaque alias
+ * de sa valeur dans le mode du calque, que le mode forcé par `racine` remplace. Cette lecture suit la règle écrite, sans le prédicat du moteur.
+ */
+function collectionsTraverseesSous(doc:DocumentGenere,racine:Noeud):Set<string>{
+ const traversees=new Set<string>();
+ const forces=racine.props.explicitVariableModes??{};
+ const alias=(valeur:any,ids:string[]):void=>{if(!valeur||typeof valeur!=='object')return;if(valeur.type==='VARIABLE_ALIAS'&&typeof valeur.id==='string'){ids.push(valeur.id);return;}for(const suite of Object.values(valeur))alias(suite,ids);};
+ const pile:Noeud[]=[racine];
+ while(pile.length){
+  const noeud=pile.pop()!;
+  const liees:string[]=[];
+  alias(noeud.props.boundVariables,liees);
+  for(const champ of ['fills','strokes','effects'])for(const element of noeud.props[champ]??[])alias(element?.boundVariables,liees);
+  const modes={...(noeud.props.resolvedVariableModes??{}),...forces};
+  const vues=new Set<string>();
+  const suivre=[...liees];
+  while(suivre.length){
+   const id=suivre.pop()!;
+   if(vues.has(id))continue;vues.add(id);
+   const variable=doc.variables.find(v=>v.id===id);if(!variable)continue;
+   traversees.add(variable.variableCollectionId);
+   const collection=doc.collections.find(c=>c.id===variable.variableCollectionId);
+   const suite:string[]=[];alias(variable.valuesByMode[modes[variable.variableCollectionId]??collection?.defaultModeId],suite);
+   suivre.push(...suite);
+  }
+  pile.push(...noeud.children.map(id=>doc.noeuds.find(n=>n.id===id)!).filter(Boolean));
+ }
+ return traversees;
+}
 /** D8 : un wrapper non exposé qui porte l'axe de taille que l'hôte n'a pas donne un seul C83, sur les variants qui posent son instance. */
 export function attendusDeStructure(doc:DocumentGenere):Attendu[]{
  const attendus:Attendu[]=[];
  // Une image dans un fill n'est pas exportée : un seul C42 « ce réglage n'est pas pris en charge », sur chaque calque d'image.
  const images=doc.noeuds.filter(n=>n.props.fills?.some((p:any)=>p.type==='IMAGE'));
  if(images.length)attendus.push({code:'C42',type:'verifier',cibles:images.map(n=>n.id),faits:{geste:'non-exportes',calque:images[0].name}});
+ // Un mode forcé que la résolution d'une variable liée sous le calque traverse (directement ou par alias) change le rendu : un seul C30 sur ce calque.
+ for(const calque of doc.noeuds){
+  const forces=Object.keys(calque.props.explicitVariableModes??{});
+  if(!forces.length)continue;
+  const traversees=collectionsTraverseesSous(doc,calque);
+  if(forces.some(collection=>traversees.has(collection)))attendus.push({code:'C30',type:'corriger',cibles:[calque.id],faits:{geste:'variables'}});
+ }
  const wrapper=doc.spec.wrapperTaille;
  if(!wrapper||wrapper.commun)return attendus;
  const instances=doc.noeuds.filter(n=>n.type==='INSTANCE'&&n.name==='.sizeWrapper'+doc.spec.nom&&n.props.isExposedInstance===false);

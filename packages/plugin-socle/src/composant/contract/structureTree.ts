@@ -23,6 +23,7 @@ import type { SlotAssignment } from './slotNames';
 import { composedSlotDependencies, composedSlotDependenciesParEtapes } from './slotRelations';
 import { pointDe, sujet } from './localisation';
 import type { PointACorriger } from './localisation';
+import { estUnCalqueTexte } from './textRendering';
 
 /**
  * Profondeur maximale de `structure.children`.
@@ -75,7 +76,7 @@ export function carriesContractInformation(
   composed: ComposedInstances,
 ): boolean {
   if (composed.has(node.id)) return true;
-  if (node.type === 'TEXT') return true;
+  if (estUnCalqueTexte(node)) return true;
   if (isIconLayer(node, iconNames)) return true;
   return CONTRACTUAL_BINDINGS.some((field) => variableAliases(getBinding(node, field)).length > 0);
 }

@@ -114,6 +114,8 @@ export type OccurrenceExposee = {
   modele: ModeleDeSurface;
   /** L'instance exposée, par id de variant. */
   parVariant: Map<string, InstanceNode>;
+  /** Variants où cette instance existe, exposée ou non. */
+  presentes: Set<string>;
   /** Variants où une instance du même composant existe sans qu'on sache si c'est celle-ci. */
   ambigus: Set<string>;
   identites: Set<string>;
@@ -165,13 +167,13 @@ export function estUneInstanceExposee(instance: SceneNode): boolean {
 }
 
 /** Les instances exposées du variant, sans traverser une autre instance. */
-export function instancesExposeesDuVariant(variant: ComponentNode): InstanceNode[] {
+function instancesDuVariant(variant: ComponentNode): InstanceNode[] {
   const rendues = new Map<string, InstanceNode>();
   const pile: SceneNode[] = [variant];
   while (pile.length > 0) {
     const noeud = pile.pop() as SceneNode;
     if (noeud !== variant && noeud.type === 'INSTANCE') {
-      if (estUneInstanceExposee(noeud)) rendues.set(noeud.id, noeud);
+      rendues.set(noeud.id, noeud);
       continue;
     }
     let enfants: readonly SceneNode[] = [];
@@ -179,6 +181,10 @@ export function instancesExposeesDuVariant(variant: ComponentNode): InstanceNode
     for (let i = enfants.length - 1; i >= 0; i -= 1) pile.push(enfants[i]);
   }
   return [...rendues.values()];
+}
+
+export function instancesExposeesDuVariant(variant: ComponentNode): InstanceNode[] {
+  return instancesDuVariant(variant).filter(estUneInstanceExposee);
 }
 
 /** Composant, chemin des noms depuis la racine du variant et rang parmi les homonymes de chaque niveau. */
@@ -224,9 +230,16 @@ export function lireLesExpositions(
   const parInstance = new Map<string, OccurrenceExposee>();
   const modeles = new Map<string, ModeleDeSurface>();
   const proprietaireDe = new Map<string, string>();
+  const presentes = new Map<string, Array<{ proprietaire: string; identite: string }>>();
 
   for (const variant of variants) {
-    const exposees = instancesExposeesDuVariant(variant);
+    const instances = instancesDuVariant(variant);
+    presentes.set(variant.id, instances.flatMap((instance) => {
+      const maitre = maitres.get(instance.id);
+      const proprietaire = maitre ? componentOwner(maitre) : null;
+      return proprietaire ? [{ proprietaire: proprietaire.id, identite: identiteDe(instance, proprietaire.id, variant) }] : [];
+    }));
+    const exposees = instances.filter(estUneInstanceExposee);
     const ordre = exposees.length > 1 ? ordreDesInstances(variant) : new Map<string, number>();
     const lues: Array<{ instance: InstanceNode; proprietaire: string; nomDuProprietaire: string; identite: string }> = [];
     for (const instance of [...exposees].sort((a, b) => (ordre.get(a.id) ?? Infinity) - (ordre.get(b.id) ?? Infinity))) {
@@ -252,6 +265,7 @@ export function lireLesExpositions(
         composant: lue.nomDuProprietaire,
         get modele() { return surfaces.get(lue.proprietaire) ?? modeles.get(lue.proprietaire) as ModeleDeSurface; },
         parVariant: new Map([[variant.id, lue.instance]]),
+        presentes: new Set(),
         ambigus: new Set(),
         identites: new Set([lue.identite]),
       };
@@ -277,6 +291,16 @@ export function lireLesExpositions(
       if (candidates.length === 0) creer(lue);
       else if (candidates.length === 1 && memeProprietaire.length === 1) poser(candidates[0], lue);
       else for (const candidate of candidates) candidate.ambigus.add(variant.id);
+    }
+  }
+  for (const occurrence of occurrences) {
+    const proprietaire = proprietaireDe.get(occurrence.id);
+    const seule = occurrences.filter((o) => proprietaireDe.get(o.id) === proprietaire).length === 1;
+    for (const [variant, instances] of presentes) {
+      const candidates = instances.filter((instance) => instance.proprietaire === proprietaire);
+      if (candidates.some((instance) => occurrence.identites.has(instance.identite)) || (seule && candidates.length === 1)) {
+        occurrence.presentes.add(variant);
+      }
     }
   }
   return { variants, occurrences, parInstance };
@@ -428,14 +452,28 @@ export function poserLesProprietesExposees(
     }
 
     const sansExposition: string[] = [];
+    const absentes: string[] = [];
     const deplaces: string[] = [];
     for (const variant of expositions.variants) {
       if (occurrence.ambigus.has(variant.id)) { deplaces.push(variant.name); continue; }
-      if (!occurrence.parVariant.has(variant.id)) { sansExposition.push(variant.name); continue; }
+      if (!occurrence.parVariant.has(variant.id)) {
+        (occurrence.presentes.has(variant.id) ? sansExposition : absentes).push(variant.name);
+        continue;
+      }
       const chemin = cheminDe(occurrence, variant);
       if (chemin && JSON.stringify(chemin) !== JSON.stringify(slotPath)) deplaces.push(variant.name);
     }
     for (const cle of publiees) {
+      if (absentes.length > 0) {
+        pertes.push(pousserUnePerte(warnings, {
+          titre: `L’instance « ${occurrence.calque} » est absente des variants suivants :`,
+          elements: entre(absentes),
+          impact: `La propriété « ${cle} » n’agit pas dans ces variants.`,
+          action: 'Si la propriété doit y agir, ajoutez cette instance à ces variants et exposez-la, puis réexportez.',
+          famille: 'proprietes',
+          contractPath: `props.${cle}`,
+        }));
+      }
       if (sansExposition.length > 0) {
         pertes.push(pousserUnePerte(warnings, {
           titre: `L’instance « ${occurrence.calque} » n’est pas exposée dans les variants suivants :`,
