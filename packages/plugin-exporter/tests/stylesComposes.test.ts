@@ -9,6 +9,7 @@ import { releverLesCollections } from '../src/tokens/collections';
 import { alias, collection, collectionDistante, extension, variable, variableDistante, rgba } from './fichierDeVariables';
 import { referencesAbsentes, indexerTokensDtcg, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
 import { lectureDuFichier } from './aides/lectureDuFichier';
+import { garderLExportFiltre } from '../src/tokens/garde';
 import { CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
 import { styleADesChampsEnDur, type StyleLocalLu } from '@ucm-kit/core/controles';
 
@@ -248,6 +249,19 @@ for (const [lien, type, valeur, scope] of [['fontWeight', 'FLOAT', 700, 'FONT_WE
     assert.equal(f.$extensions[EXTENSION_STYLE_FIGMA].fontStyle, 'Bold Italic');
   });
 }
+test('un style de police lié à une variable texte décochée garde sa valeur finale, sans perte pour la garde', () => {
+  const l = lecture(texte({ fontName: { family: 'Orbe', style: 'Regular' }, boundVariables: { fontStyle: alias('graisse') } }));
+  const cachee = collection('cachee', 'Cachée', ['Mode 1']);
+  l.collections.push(cachee);
+  l.variables.push(variable(cachee, 'graisse', 'police/style', 'STRING', ['Regular'], ['FONT_STYLE']));
+  const complet = sortie(l).document;
+  assert.equal(complet.styles.typography['écrans'].corps.$extensions[EXTENSION_STYLE_FIGMA].fontStyle, '{cachée.police.style}');
+  const filtre = sortie(l, cocherUneCollection(rapprocherLeChoix(releverLesCollections(l), null), 'cachee', false)).document;
+  const f = filtre.styles.typography['écrans'].corps;
+  assert.equal(f.$value.fontWeight, 400);
+  assert.equal(f.$extensions[EXTENSION_STYLE_FIGMA].fontStyle, 'Regular');
+  assert.deepEqual(garderLExportFiltre(filtre, complet).filter((ecart) => ecart.chemin.startsWith('styles.')), []);
+});
 test('une graisse FLOAT et un style de police liés gardent la référence du style', () => {
   const l = lecture(texte({ fontName: { family: 'Orbe', style: 'Italic' }, boundVariables: { fontWeight: alias('graisse'), fontStyle: alias('style') } }));
   l.variables.push(variable(l.collections[0], 'graisse', 'font-weight/corps', 'FLOAT', [400, 400], ['FONT_WEIGHT']));
