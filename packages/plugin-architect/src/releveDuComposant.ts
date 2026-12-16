@@ -386,6 +386,17 @@ class Lecteur implements LecteurDePeintures {
     let liaisons: LiaisonLue[];
     try {
       liaisons = await this.liaisons((await liaisonsDuNoeudCooperatives(noeud, this.cooperation, copies, undefined, this.lire)).filter(estUneLiaisonDeCouleur), noeud.id);
+      for (const [champDeStyle, prefixe] of [['fillStyleId', 'fills'], ['strokeStyleId', 'strokes']] as const) {
+        await this.cooperation.cederSiBesoin();
+        const style = champLu(noeud, champDeStyle, this.lire);
+        if (typeof style !== 'string' || style === '') continue;
+        const portees = await liaisonsDeStylePourLeCalque(this, style, noeud.id, champDeStyle, prefixe);
+        if (!portees) return null;
+        for (const liaison of await this.liaisons(portees, noeud.id)) {
+          await this.cooperation.cederSiBesoin();
+          if (!liaisons.some((lue) => lue.champ === liaison.champ && lue.indice === liaison.indice)) liaisons.push({ ...liaison, provenance: 'style' });
+        }
+      }
     } catch (erreur) {
       if (erreur instanceof AnalyseAnnulee) throw erreur;
       manquees.push({ layer: noeud.id, champ: 'liaisons', motif: messageDErreur(erreur) });
@@ -727,15 +738,84 @@ const cleDeStyle = (champ: string, indice: number | undefined, variable: string)
 
 /** Les liaisons du style, par champ de calque (`paints` du style devient `prefixe`, `fills` ou `strokes`) : clés de `cleDeStyle`. */
 async function liaisonsDuStyleDuCalque(lecteur: Lecteur, style: string, layer: string, champDeStyle: string, prefixe: string | null): Promise<Set<string> | null> {
-  const liaisons = await lecteur.liaisonsDuStyle(style, layer, champDeStyle);
+  const liaisons = await liaisonsDeStylePourLeCalque(lecteur, style, layer, champDeStyle, prefixe);
   if (!liaisons) return null;
   const portees = new Set<string>();
   for (const { propriete, variable } of liaisons) {
     const { champ, indice } = decouper(propriete);
-    if (prefixe === null) portees.add(cleDeStyle(champ, indice, variable));
-    else if (champ === 'paints' || champ.startsWith('paints.')) portees.add(cleDeStyle(`${prefixe}${champ.slice('paints'.length)}`, indice, variable));
+    portees.add(cleDeStyle(champ, indice, variable));
   }
   return portees;
+}
+
+async function liaisonsDeStylePourLeCalque(lecteur: Lecteur, style: string, layer: string, champDeStyle: string, prefixe: string | null): Promise<LiaisonDeStyle[] | null> {
+  const liaisons = await lecteur.liaisonsDuStyle(style, layer, champDeStyle);
+  if (!liaisons) return null;
+  const resultat: LiaisonDeStyle[] = [];
+  for (const { propriete, variable } of liaisons) {
+    await lecteur.cooperation.cederSiBesoin();
+    if (prefixe === null) resultat.push({ propriete, variable });
+    else if (propriete.startsWith('paints[') || propriete.startsWith('paints.') || propriete === 'paints') resultat.push({ propriete: `${prefixe}${propriete.slice('paints'.length)}`, variable });
+  }
+  return resultat;
+}
+
+async function taillesDesSurcharges(port: PortDuComposant, instance: NoeudLu, surcharges: readonly { id: string; overriddenFields: readonly string[] }[], lecteur: Lecteur, manquees: Manquee[]): Promise<NonNullable<LayerLu['taillesDInstance']>> {
+  const tailles: NonNullable<LayerLu['taillesDInstance']> = [];
+  const admis = new Set<string>([...CHAMPS_NUMERIQUES, ...RAYONS, 'cornerRadius', 'strokeWeight', 'width', 'height', 'fontSize']);
+  const vues = new Set<string>();
+  for (const surcharge of surcharges) {
+    await lecteur.cooperation.cederSiBesoin();
+    if (surcharge.id === instance.id) continue;
+    const champs: string[] = [];
+    for (const champ of surcharge.overriddenFields) {
+      await lecteur.cooperation.cederSiBesoin();
+      const cle = `${surcharge.id}:${champ}`;
+      if (!admis.has(champ) || vues.has(cle)) continue;
+      vues.add(cle);
+      champs.push(champ);
+    }
+    if (champs.length === 0) continue;
+    try {
+      const noeud = await port.getNodeByIdAsync(surcharge.id);
+      if (!noeud) throw new Error('calque introuvable');
+      const liees = champLu(noeud, 'boundVariables', lecteur.lire);
+      const peintes = await lecteur.peinturesDuCalque(noeud, manquees);
+      if (!peintes) continue;
+      const calque: NonNullable<LayerLu['taillesDInstance']>[number]['calque'] = {
+        id: noeud.id, nom: lecteur.lire<string>(noeud, 'name'), type: noeud.type,
+        peintures: [...peintes.fills, ...peintes.strokes].map(({ peinture }) => peinture),
+      };
+      for (const [champ, destination] of [['effects', 'effetVisible'], ['clipsContent', 'decoupe']] as const) {
+        await lecteur.cooperation.cederSiBesoin();
+        try {
+          const valeur = champLu(noeud, champ, lecteur.lire);
+          if (champ === 'effects' && Array.isArray(valeur)) calque.effetVisible = valeur.some((effet) => effet.visible !== false);
+          else if (destination === 'decoupe' && typeof valeur === 'boolean') calque.decoupe = valeur;
+        } catch (erreur) {
+          if (erreur instanceof AnalyseAnnulee) throw erreur;
+          manquees.push({ layer: noeud.id, champ, motif: messageDErreur(erreur) });
+        }
+      }
+      for (const champ of champs) {
+        await lecteur.cooperation.cederSiBesoin();
+        const autres = champ === 'cornerRadius' ? RAYONS : RAYONS.includes(champ as typeof RAYONS[number]) ? ['cornerRadius']
+          : champ === 'strokeWeight' ? ['strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight'] : [];
+        if (estUnObjet(liees) && [champ, ...autres].some((cle) => liees[cle] !== undefined)) continue;
+        try {
+          const valeur = champLu(noeud, champ, lecteur.lire);
+          if (estUnNombre(valeur)) tailles.push({ calque, champ, valeur });
+        } catch (erreur) {
+          if (erreur instanceof AnalyseAnnulee) throw erreur;
+          manquees.push({ layer: noeud.id, champ, motif: messageDErreur(erreur) });
+        }
+      }
+    } catch (erreur) {
+      if (erreur instanceof AnalyseAnnulee) throw erreur;
+      manquees.push({ layer: surcharge.id, champ: 'taillesDInstance', motif: messageDErreur(erreur) });
+    }
+  }
+  return tailles;
 }
 
 /**
@@ -892,6 +972,7 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
           }
         }
         layer.champsSurcharges = champs;
+        layer.taillesDInstance = await taillesDesSurcharges(port, noeud, surcharges, lecteur, manquees);
       }
       const lues: LiaisonLue[] = [];
       const chaines = new Map<string, InstancesDeSurcharge>();

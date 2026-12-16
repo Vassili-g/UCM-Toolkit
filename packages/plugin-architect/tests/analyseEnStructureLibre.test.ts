@@ -28,31 +28,82 @@ for (const deplace of [false, true]) {
     surcharger(doc, 'pose', 'pose', 'fills', fills);
     surcharger(doc, 'pose', trace.id, 'fills', fills);
     trace.props.paddingLeft = 8;
+    trace.props.layoutMode = 'HORIZONTAL';
     calqueDe(doc, 'pose').props.overrides.push({ id: trace.id, overriddenFields: ['paddingLeft'] }, { id: 'introuvable', overriddenFields: ['fills'] });
     const modele = doc.variables.find((v) => v.resolvedType === 'COLOR')!;
     const token = { ...modele, id: 'couleur-libre', key: 'cle-couleur-libre', name: 'BaliseAction/encre', scopes: ['ALL_FILLS'],
       valuesByMode: Object.fromEntries(Object.keys(modele.valuesByMode).map((mode) => [mode, color])) };
     doc.variables.push(token);
     doc.collections.find((c) => c.id === token.variableCollectionId)!.variableIds.push(token.id);
+    const marge = ajouterUneMarge(doc);
     const resultat = await analyserDocument(doc, { declaration: texteDeLArchitectureDuFichier(false) });
-    assert.ok(!(resultat.constats as any[]).some((c) => c.layers.includes('introuvable') || (c.code === 'C29' && c.layers.includes(trace.id))));
+    assert.ok(!(resultat.constats as any[]).some((c) => c.layers.includes('introuvable')));
+    const taille = resultat.constats.find((c) => c.code === 'C29' && c.layers.includes(trace.id) && c.faits.champ === 'paddingLeft')?.correction;
+    assert.ok(taille);
+    assert.equal(taille.apres.cle, marge.key);
     const corrections = (resultat.constats as any[]).filter((c) => c.code === 'C25').map((c) => c.correction).filter(Boolean);
     assert.ok(corrections.some((c) => c.cible.layer === 'pose' && c.apres.cle === token.key));
     const correction = corrections.find((c) => c.cible.layer === trace.id);
     assert.ok(correction);
     assert.equal(correction.aRelire.occurrence, 'pose');
     assert.equal(correction.aRelire.proprietaire, 'v');
-    const a = atelierDEcriture({ importables: [token] });
+    const a = atelierDEcriture({ importables: [token, marge] });
     const jeu = a.layer('jeu', 'COMPONENT_SET');
     const variant = a.layer('v', 'COMPONENT', { name: calqueDe(doc, 'v').name, variantProperties: resultat.releve.variants[0].valeurs }, jeu);
     const occurrence = a.layer('pose', 'INSTANCE', {}, variant);
-    const cible = a.layer(trace.id, 'VECTOR', { fills }, deplace ? variant : occurrence);
-    const bilan = await ecrireLesLiaisons([correction], a.api as unknown as ApiDeLiaisons);
-    if (deplace) assert.deepEqual(bilan.sautees.map((s) => s.motif), ['objet-change']);
+    const cible = a.layer(trace.id, 'VECTOR', { fills, paddingLeft: 8 }, deplace ? variant : occurrence);
+    const bilan = await ecrireLesLiaisons([correction, taille], a.api as unknown as ApiDeLiaisons);
+    if (deplace) assert.deepEqual(bilan.sautees.map((s) => s.motif), ['objet-change', 'objet-change']);
     else {
-      assert.deepEqual(bilan.ecrites, [correction.id]);
+      assert.deepEqual(bilan.ecrites, [correction.id, taille.id]);
+      assert.deepEqual((cible.boundVariables as any).paddingLeft, { type: 'VARIABLE_ALIAS', id: marge.id });
       assert.deepEqual((cible.fills as any[])[0].boundVariables.color, { type: 'VARIABLE_ALIAS', id: token.id });
     }
+  });
+}
+
+function ajouterUneMarge(doc: ReturnType<typeof dessinerLaboratoire>) {
+  for (const v of doc.variables) if (v.resolvedType === 'FLOAT') v.scopes = [];
+  const modele = doc.variables.find((v) => v.resolvedType === 'FLOAT')!;
+  const marge = { ...modele, id: 'pli-marge', key: 'cle-pli-marge', name: 'BaliseAction/marge', scopes: ['GAP'],
+    valuesByMode: Object.fromEntries(Object.keys(modele.valuesByMode).map((mode) => [mode, 8])) };
+  doc.variables.push(marge);
+  doc.collections.find((c) => c.id === marge.variableCollectionId)!.variableIds.push(marge.id);
+  return marge;
+}
+
+for (const cas of ['exact', 'liee', 'non-citee', 'refusee', 'sans-contour', 'ucm']) {
+  test(`taille interne relevée : ${cas}`, async () => {
+    const doc = dessinerLaboratoire('icones-bouton');
+    calqueDe(doc, 'jeu').name = 'BaliseAction';
+    const trace = doc.noeuds.find((n) => n.type === 'VECTOR' && n.id.startsWith('Ipose;'))!;
+    const marge = ajouterUneMarge(doc);
+    Object.assign(trace.props, { layoutMode: 'HORIZONTAL', paddingLeft: 8, itemSpacing: 8, strokeWeight: 8, strokes: [] });
+    calqueDe(doc, 'pose').props.overrides.push({ id: trace.id, overriddenFields: cas === 'non-citee' ? ['fills'] : ['paddingLeft', 'strokeWeight'] });
+    if (cas === 'liee') trace.props.boundVariables = { paddingLeft: { type: 'VARIABLE_ALIAS', id: marge.id } };
+    if (cas === 'refusee') doc.refus = { recherches: [trace.id] };
+    const r = await analyserDocument(doc, { declaration: texteDeLArchitectureDuFichier(cas === 'ucm') });
+    const cs = r.constats.filter((c) => c.code === 'C29' && c.layers.includes(trace.id));
+    if (cas === 'exact' || cas === 'sans-contour') assert.deepEqual(cs.map((c) => c.faits.champ), ['paddingLeft']);
+    else assert.deepEqual(cs, []);
+    if (cas === 'refusee') assert.ok(r.releve.lecture.manquees.some((m: any) => m.layer === trace.id));
+  });
+}
+
+for (const lie of [false, true]) {
+  test(`peinture interne par style, variable ${lie}`, async () => {
+    const doc = dessinerLaboratoire('icones-bouton');
+    calqueDe(doc, 'jeu').name = 'BaliseAction';
+    const trace = doc.noeuds.find((n) => n.type === 'VECTOR' && n.id.startsWith('Ipose;'))!;
+    const variable = doc.variables.find((v) => v.resolvedType === 'COLOR')!;
+    const color = { r: 0.13, g: 0.27, b: 0.39 };
+    const paints = [{ type: 'SOLID', color, visible: true, opacity: 1,
+      ...(lie ? { boundVariables: { color: { type: 'VARIABLE_ALIAS', id: variable.id } } } : {}) }];
+    doc.styles.push({ id: 'style-pli', name: 'Encre de pli', type: 'PAINT', props: { paints } });
+    surcharger(doc, 'pose', trace.id, 'fills', [{ type: 'SOLID', color, visible: true, opacity: 1 }]);
+    trace.props.fillStyleId = 'style-pli';
+    const r = await analyserDocument(doc, { declaration: texteDeLArchitectureDuFichier(false) });
+    assert.equal(r.constats.some((c) => c.code === 'C25' && c.layers.includes(trace.id)), !lie);
   });
 }
 

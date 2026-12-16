@@ -110,8 +110,16 @@ C25 juge aussi les peintures internes changées, unies, non liées et de couleur
 lue dans `peinturesDInstance`. Le type du calque interne fixe le scope admis.
 Le mode se lit sur l'instance. La correction vise le calque interne et garde
 l'instance dans `aRelire.occurrence` et le variant hôte dans `aRelire.proprietaire`.
-L'écriture refuse un calque qui a quitté cet emplacement. Les tailles internes
-restent hors du jugement, car le relevé ne les lit pas. La structure UCM conserve
+L'écriture refuse un calque qui a quitté cet emplacement. C29 juge les tailles
+internes sans liaison citées par les surcharges dans `LayerLu.taillesDInstance`.
+Le relevé garde l'identifiant, le nom, le type et le dessin du calque avec chaque
+champ et sa valeur. Un champ absent reste non lu. Les gardes du calque hôte
+écartent zéro, l'épaisseur sans contour visible et le rayon sans effet.
+Le type interne fixe le scope admis et le mode vient de l'instance.
+La correction garde le même emplacement que celle d'une peinture interne.
+Une peinture interne dont le style lie une variable reste hors de C25.
+Un style à couleur brute reçoit le même jugement que sur le calque hôte.
+La structure UCM conserve
 l'exclusion des instances imbriquées de C25 et C29.
 
 C25 et C29 écartent les tokens dont les scopes connus n'admettent pas le champ du

@@ -12,6 +12,28 @@ for (const forme of FORMES_LIBRES) {
   }
   const juger = (jeu: ReturnType<typeof instance>) => proposerLesCorrections(jeu.releve, jeu.catalogue, [])
     .filter((c) => c.variants.includes(jeu.variant.id));
+  for (const cas of ['exact', 'ambigu', 'zero', 'sans-contour', 'rayon-sans-effet', 'ucm', 'absent']) {
+    test(`${forme} taille interne : ${cas}`, () => {
+      const jeu = instance();
+      jeu.taille('marge', 8).scopes = ['ALL_SCOPES'];
+      if (cas === 'ambigu') jeu.taille('autre', 8).scopes = ['GAP'];
+      const champ = cas === 'sans-contour' ? 'strokeWeight' : cas === 'rayon-sans-effet' ? 'cornerRadius' : 'paddingLeft';
+      Object.assign(jeu.layer, { taillesDInstance: cas === 'absent' ? undefined : [{
+        calque: { id: 'interne', nom: 'Pli', type: 'FRAME', peintures: [], effetVisible: false, decoupe: false },
+        champ, valeur: cas === 'zero' ? 0 : 8,
+      }] });
+      if (cas === 'ucm') delete jeu.catalogue.architecture;
+      const cs = juger(jeu).filter((c) => c.code === 'C29');
+      if (!['exact', 'ambigu'].includes(cas)) return assert.deepEqual(cs, []);
+      assert.equal(cs.length, 1);
+      assert.deepEqual(cs[0].layers, ['interne']);
+      assert.equal(cs[0].faits.champ, 'paddingLeft');
+      if (cas === 'ambigu') return assert.equal(cs[0].question?.candidats.length, 2);
+      assert.equal(cs[0].correction?.apres.cle, 'marge');
+      assert.equal(cs[0].correction?.aRelire.occurrence, jeu.layer.id);
+      assert.equal(cs[0].correction?.aRelire.proprietaire, jeu.variant.id);
+    });
+  }
   test(`${forme} surcharge libre : fills et paddingLeft sont corrigés, itemSpacing hérité reste hors jugement`, () => {
     const jeu = instance();
     Object.assign(jeu.layer, { champsSurcharges: ['fills', 'paddingLeft'] });

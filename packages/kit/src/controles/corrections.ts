@@ -322,6 +322,21 @@ function* calquesDeCouleur(variant: VariantLu, libre: boolean): Generator<{ laye
   }
 }
 
+/** Les tailles internes gardent le dessin du calque et héritent du mode de l'instance. */
+function* calquesDeTaille(variant: VariantLu, libre: boolean): Generator<{ layer: LayerLu; occurrence?: string }> {
+  for (const instance of variant.layers) {
+    yield { layer: instance };
+    if (!libre || instance.type !== 'INSTANCE' || instance.parent === null) continue;
+    for (const { calque, champ, valeur } of instance.taillesDInstance ?? []) {
+      yield { occurrence: instance.id, layer: {
+        ...calque, parent: instance.id, visible: instance.visible, opacite: instance.opacite,
+        dimensions: instance.dimensions, modesExplicites: instance.modesExplicites,
+        liaisons: [], valeursEnDur: [{ champ, valeur }],
+      } };
+    }
+  }
+}
+
 /** Le masquage de chaque layer masqué du variant. Un parent absent du variant ne masque pas ; un cycle de `parent` s'arrête au premier layer revu. */
 function masquesDuVariant(variant: VariantLu): Map<string, Masquage> {
   const parId = new Map(variant.layers.map((layer) => [layer.id, layer]));
@@ -399,15 +414,15 @@ function* constatsDeValeursEnDurParEtapes(releve: ReleveDeComposant, libre = fal
   const resultat: Constat[] = [];
   for (const variant of releve.variants) {
     const masques = masquesDuVariant(variant);
-    for (const layer of variant.layers) {
+    for (const { layer, occurrence } of calquesDeTaille(variant, libre)) {
       yield;
       for (const valeur of layer.valeursEnDur) {
         yield;
-        if (!champJuge(layer, valeur.champ, libre) || !familleLayoutCompatible(valeur.champ) || valeur.valeur === 0 || lectureManquee(releve, layer.id, valeur.champ)) continue;
+        if ((!occurrence && !champJuge(layer, valeur.champ, libre)) || !familleLayoutCompatible(valeur.champ) || valeur.valeur === 0 || lectureManquee(releve, layer.id, valeur.champ)) continue;
         if (familleDeChampSansEffet(valeur.champ) === 'epaisseur' ? !epaisseurSeVoit(layer) : champSansEffet(layer, valeur.champ, lecturesDesPeintures(releve.lecture.manquees, layer.id))) continue;
         resultat.push({
           id: `C29:${variant.id}:${layer.id}:${valeur.champ}:${valeur.valeur}`, code: 'C29', type: 'corriger', famille: 'tailles',
-          variants: [variant.id], layers: [layer.id], faits: { calque: layer.nom, champ: valeur.champ, valeur: valeur.valeur, ...faitsDeMasquage(masques.get(layer.id)) },
+          variants: [variant.id], layers: [layer.id], faits: { calque: layer.nom, champ: valeur.champ, valeur: valeur.valeur, ...(occurrence ? { occurrence } : {}), ...faitsDeMasquage(masques.get(layer.id)) },
         });
       }
     }
@@ -865,7 +880,8 @@ function* tokenDeTailleDuComposant(
   }
   return { correction: {
     id: constat.id, sorte: 'liaison', cible: { layer: layer.id, champ }, avant: null, apres,
-    aRelire: { axes: axesDuVariant(constat, index), regle, avant: null, valeur },
+    aRelire: { axes: axesDuVariant(constat, index), regle, avant: null, valeur,
+      ...(typeof constat.faits.occurrence === 'string' ? { occurrence: constat.faits.occurrence, proprietaire: variantDuConstat(constat, index)!.id } : {}) },
   } };
 }
 
@@ -938,6 +954,8 @@ function layerDuConstat(constat: Constat, index: IndexDeCorrection): LayerLu | u
   const occurrence = chaine(constat.faits.occurrence);
   if (index.libre && occurrence) {
     const variant = variantDuConstat(constat, index);
+    if (constat.code === 'C29') return variant && [...calquesDeTaille(variant, true)].find((entree) => entree.occurrence === occurrence
+      && constat.layers.includes(entree.layer.id) && entree.layer.valeursEnDur.some(({ champ }) => champ === constat.faits.champ))?.layer;
     return variant && [...calquesDeCouleur(variant, true)].find((entree) => entree.occurrence === occurrence
       && constat.layers.includes(entree.layer.id) && entree.layer.peintures[0]?.champ === constat.faits.champ
       && (constat.faits.indice === undefined || entree.layer.peintures[0]?.indice === constat.faits.indice)
