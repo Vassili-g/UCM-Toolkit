@@ -36,7 +36,7 @@ export type { CouleurDePieceJugee, OccurrenceAffichante, QuestionDeVerdict, Verd
 export type { ContexteDHote, ContexteEtabli, ContexteSansHote, CorrespondanceDuMaitre, HoteDuContexte, LimitesDeLectureDuContexte, OccurrenceDuContexte, StatutDuContexteDHote } from './contexteDHote.js';
 export { contexteEtabli, couleursDeLaPieceSansHote, proprietaireDesTokens } from './contexteDHote.js';
 export { constatsDesCouleursDesPieces, DOSSIER_DES_COMPOSANTS_UCM, verdictDeLaCouleur } from './couleursDesPieces.js';
-export { constatsDesCouleursDInstance, correctionDeCouleurDIcone, emplacementDUnC92, emplacementDUneIcone, etatDeLaPeintureDInstance, instanceAComparerAuMaitre, peintureDInstanceChangee, sansLesConstatsDesIconesCorrigees } from './couleursDansLesInstances.js';
+export { constatsDesCouleursDInstance, correctionDeCouleurDIcone, emplacementDUnC92, emplacementDUneIcone, etatDeLaPeintureDInstance, instanceAComparerAuMaitre, peintureDInstanceChangee, peinturesAttenduesDeLaDependance, sansLesConstatsDesIconesCorrigees } from './couleursDansLesInstances.js';
 export { controlerOublis, controlerOublisParEtapes, constatDePieceInterne, sansLaCascadeDesVariants } from './oublis.js';
 export { preparerLesTokens, sorteDeLEmplacement } from './preparation.js';
 export type { EmplacementPrepare, MaitrePrepare, VerdictDeMaitre, PreparationDesTokens, SorteDePiece, VerdictDEmplacement, CollectionEnDouble, VariableAPreparer, ViseDePreparation, LieuDePreparation, ReponsesDePreparation, TailleSansCible, CouleurSansCible, NomRefuse, OptionsDeLaPreparation } from './preparation.js';

@@ -5,6 +5,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.21.33
+
+### ajout
+
+- La porte `controles` exporte `peinturesAttenduesDeLaDependance`. Dans une instance de dépendance, un glyphe échangé dont chaque peinture liée porte la variable que le maître de la dépendance pose au même emplacement se compare à ce maître, et non au maître du nouveau glyphe : `constatsDesCouleursDInstance` ne rend plus de C88 sur cette peinture. Geste dans un module : aucun.
+
+Décidé par le mainteneur (P22, lot 12.15).
+
 ## 0.21.31
 
 ### ajout

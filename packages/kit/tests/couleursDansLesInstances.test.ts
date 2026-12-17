@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  constatsDesCouleursDInstance, etatDeLaPeintureDInstance, peintureDInstanceChangee, sansLesConstatsDesIconesCorrigees,
+  constatsDesCouleursDInstance, etatDeLaPeintureDInstance, peintureDInstanceChangee, peinturesAttenduesDeLaDependance, sansLesConstatsDesIconesCorrigees,
   type Constat,
   type LayerLu, type LiaisonLue, type PeintureDInstance, type PeintureLue, type ReleveDeComposant, type VariantLu,
 } from '../src/controles/index.js';
@@ -242,4 +242,23 @@ test('R-3 : le C49 d’une icône dont chaque layer porte un C92 corrigeable se 
   assert.deepEqual(sans([c49Icone(['a', 'b']), c92('a', true), c92('b', false)]), ['C49:Vector:icone', 'C92:a', 'C92:b'], 'un C92 sans correction ne couvre rien');
   assert.deepEqual(sans([c49Icone(['a', 'b']), c92('a', true)]), ['C49:Vector:icone', 'C92:a'], 'un layer non couvert garde le constat entier : son rapport est le pire du groupe');
   assert.deepEqual(sans([c49Icone(['a']), texte]), ['C49:Vector:icone', 'C49:Label:texte'], 'sans C92, rien ne change');
+});
+
+test('12.15 un champ dont chaque peinture liée porte la variable que la dépendance pose à cet emplacement se compare à celle-ci', () => {
+  const posee = { peinture: gris, liaison: duMaitre };
+  const duGlyphe = { peinture: gris, liaison: null };
+  const origine = { peinture: gris, liaison: duMaitre };
+  assert.deepEqual(peinturesAttenduesDeLaDependance([posee], [duGlyphe], [origine]), [origine]);
+  assert.equal(peintureDInstanceChangee(posee, duGlyphe), true);
+  assert.equal(peintureDInstanceChangee(posee, origine), false);
+});
+
+test('12.15 une liaison autre, une peinture libre, un indice absent de l\'origine ou aucune origine laissent le maître du nouveau glyphe', () => {
+  const duGlyphe = [{ peinture: gris, liaison: null }];
+  const origine = [{ peinture: gris, liaison: duMaitre }];
+  assert.equal(peinturesAttenduesDeLaDependance([{ peinture: gris, liaison: dUnAutre }], duGlyphe, origine), duGlyphe);
+  assert.equal(peinturesAttenduesDeLaDependance([{ peinture: gris, liaison: null }], duGlyphe, origine), duGlyphe);
+  assert.equal(peinturesAttenduesDeLaDependance([{ peinture: { ...gris, indice: 1 }, liaison: duMaitre }], duGlyphe, origine), duGlyphe);
+  assert.equal(peinturesAttenduesDeLaDependance([{ peinture: gris, liaison: duMaitre }], duGlyphe, null), duGlyphe);
+  assert.equal(peinturesAttenduesDeLaDependance([{ peinture: gris, liaison: { ...duMaitre, illisible: true } }], duGlyphe, origine), duGlyphe);
 });

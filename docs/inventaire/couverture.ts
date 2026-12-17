@@ -105,7 +105,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Jugement des couleurs qu'une instance de pièce ou de dépendance porte, appelé par l'analyse d'Architect ; la page montre ses constats par leur code C88.",
-      noms: ["constatsDesCouleursDInstance", "peintureDInstanceChangee", "instanceAComparerAuMaitre", "correctionDeCouleurDIcone", "emplacementDUnC92", "emplacementDUneIcone", "sansLesConstatsDesIconesCorrigees", "cheminDuCalquePeint"],
+      noms: ["constatsDesCouleursDInstance", "peintureDInstanceChangee", "peinturesAttenduesDeLaDependance", "instanceAComparerAuMaitre", "correctionDeCouleurDIcone", "emplacementDUnC92", "emplacementDUneIcone", "sansLesConstatsDesIconesCorrigees", "cheminDuCalquePeint"],
     },
     {
       motif: "Lecture d'une proposition de correction portée par un constat, appelée par les lecteurs des constats ; la page montre les constats par leurs codes.",
