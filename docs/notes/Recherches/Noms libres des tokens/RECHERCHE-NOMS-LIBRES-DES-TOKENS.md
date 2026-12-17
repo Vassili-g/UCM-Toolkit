@@ -74,7 +74,7 @@ Aucun outil lu ne relie un segment de nom à une valeur de variante d'un composa
 
 Le mainteneur a validé D1 à D6.
 
-- D1. En structure UCM, un token que la grammaire lit garde sa lecture. Un token que la grammaire ne lit pas, et dont le dernier segment est un rôle, reçoit la lecture de la structure libre, par la même fonction. Les lecteurs du tableau choisissent leur branche par token. `valeurDuTokenGroupe` disparaît : sa forme à cinq segments est un cas de D1.
+- D1. En structure UCM, un token que la grammaire lit garde sa lecture. Un token que la grammaire ne lit pas reçoit la lecture de la structure libre, par la même fonction, quand son dernier segment est un rôle (token COLOR), une propriété de longueur (`gap`, `padding-x`, token FLOAT), ou un mot qui suit directement le segment `Color` ou `Size` de son type et n'est pas une valeur de variante (`Size/gap-rows`, `Color/tile`), comme la forme à cinq segments l'acceptait. Les lecteurs du tableau choisissent leur branche par token. `valeurDuTokenGroupe` disparaît : sa forme à cinq segments est un cas de D1.
 - D2. Un segment qui nomme une pièce de l'hôte (`Cellule` pour `.Cellule`) ouvre la lecture des valeurs de variante de cette pièce dans les segments qui le suivent. Ces valeurs se jugent sur l'instance de la pièce (`instanceDe.valeurs`), pas sur la variante de l'hôte.
 - D3. Le nom d'une propriété n'est pas lu comme une valeur : `Selected` est un mot inconnu. La question propose d'abord `Selected = true`.
 - D4. Dans un nom qui porte deux valeurs d'une même propriété, la seconde est un mot inconnu, et sa question ne propose pas cette propriété.
