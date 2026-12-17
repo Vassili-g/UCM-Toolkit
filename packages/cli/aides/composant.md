@@ -54,7 +54,8 @@ TEXT reste indicatif dans l'échantillon. Le renvoi est complet,
 même quand une feuille manque. Ne pas compléter son rendu avec la variante
 citée. Employer `resoudreOccurrence` pour changer d'axes ou d'état. Une valeur
 imposée par l'hôte vaut dans chaque variante atteignable, sur le même calque
-quand il existe. Une sélection non unique et un appariement ambigu restent
+quand il existe, sauf l'axe de `size` du slot égal à celui de la variante citée :
+`resoudreOccurrence` le remplace par celui de la variante résolue. Une sélection non unique et un appariement ambigu restent
 non résolus et se rapportent au développeur.
 
 ## Écriture par défaut

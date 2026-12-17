@@ -107,6 +107,8 @@ Le slot porte l'identité du calque et sa place dans le parent. Le flux intérie
 
 Le slot fait autorité sur sa boîte, y compris par ses champs absents. La racine de la pièce ne réintroduit aucune borne, rotation ou opacité absente du slot.
 
+Un axe de `size` du slot, égal à l'axe `sizing` de la racine de la variante citée par le renvoi, suit la variante que les props résolvent : le lecteur prend l'axe de la racine de la variante résolue, comme Figma, qui ne garde pas à un changement de variante une surcharge égale à la valeur de sa variante (A22d). Un axe différent reste imposé par le slot.
+
 Le moteur construit cet arbre pour chaque variant de l'hôte : son parcours s'arrête à l'instance de la pièce, qui devient un slot `piece` de placement seul, avec l'opacité que Figma donne à l'instance et sa visibilité propre.
 
 #### Renvoi complet

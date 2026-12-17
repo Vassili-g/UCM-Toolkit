@@ -201,12 +201,40 @@ function cheminVisible(resolution, chemin) {
   return true;
 }
 
-/** La boîte de pose remplace aussi les champs absents du slot. */
-function appliquerLaBoite(racine, slot) {
+const AXES_DE_TAILLE = ["width", "height"];
+
+/**
+ * Le `size` du slot d'une pièce, une fois la variante résolue. Figma garde dans les surcharges de l'instance une valeur égale à celle
+ * de sa variante, et la perd quand la variante change (A22d) : un axe que le slot pose comme l'axe `sizing` de la racine de la variante
+ * citée prend l'axe de la racine de la variante résolue, ou retombe sur `Hug` quand cet axe n'est pas un jeton. Un axe différent reste
+ * imposé par le slot. La forme courte, un carré, vaut pour les deux axes et reprend sa forme quand les deux axes sont égaux.
+ */
+function tailleQuiSuitLaVariante(size, racineCitee, racineResolue) {
+  const posee = typeof size === "string" ? { width: size, height: size } : size;
+  const taille = {};
+  for (const axe of AXES_DE_TAILLE) {
+    if (posee[axe] === undefined) continue;
+    if (!meme(posee[axe], racineCitee.sizing?.[axe])) taille[axe] = posee[axe];
+    else if (typeof racineResolue.sizing?.[axe] === "string" && /^\{.*\}$/.test(racineResolue.sizing[axe])) taille[axe] = racineResolue.sizing[axe];
+  }
+  if (taille.width !== undefined && taille.width === taille.height) return taille.width;
+  return Object.keys(taille).length ? taille : undefined;
+}
+
+/**
+ * La boîte de pose remplace aussi les champs absents du slot. `racineCitee`, donnée quand la variante résolue n'est pas celle que le
+ * renvoi cite, laisse le `size` du slot suivre la variante résolue.
+ */
+function appliquerLaBoite(racine, slot, racineCitee) {
   const resultat = { ...racine };
   for (const champ of CHAMPS_DE_BOITE) {
     delete resultat[champ];
     if (slot[champ] !== undefined) resultat[champ] = structuredClone(slot[champ]);
+  }
+  if (racineCitee && slot.size !== undefined) {
+    const taille = tailleQuiSuitLaVariante(slot.size, racineCitee, racine);
+    if (taille === undefined) delete resultat.size;
+    else resultat.size = structuredClone(taille);
   }
   return resultat;
 }
@@ -527,7 +555,8 @@ function ouvrirOccurrence(racine, cle, renvoi, options, contexte) {
   resolution.donnee = { ...resolution.donnee, values: { ...renvoi.values, ...options.valeurs } };
   resolution.values = resolution.donnee.values;
   resolution.variante = cible;
-  if (options.slot) resolution.vue = { ...resolution.vue, structure: appliquerLaBoite(resolution.vue.structure, options.slot) };
+  const racineCitee = cible.nodeId === citee.nodeId ? undefined : vueExacteDuVariant(contrat, citee)?.structure;
+  if (options.slot) resolution.vue = { ...resolution.vue, structure: appliquerLaBoite(resolution.vue.structure, options.slot, racineCitee) };
   return deplierLaResolution(racine, resolution, options, { pile: [...contexte.pile, entree], profondeur: contexte.profondeur, liaisons: contexte.liaisons });
 }
 
