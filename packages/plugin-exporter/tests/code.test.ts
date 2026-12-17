@@ -4166,6 +4166,49 @@ test('P52 4.2 le réglage des sorties s’écrit par un message, revient à l’
   assert.equal(h.stockage.has('sortiesDesTokens') && rangee(h, 'sortiesDesTokens', 'gitlab:g/p'), undefined);
 });
 
+/* ---------- P52, 4.5 : le réglage des fichiers arrive avec les réglages, sans lecture du mode Tokens ---------- */
+
+test('P52 4.5 l’ouverture en mode Composant envoie le réglage rangé du dépôt actif après settings', async () => {
+  const h = ouvrirModeTokens([], true);
+  h.stockage.set('sortiesDesTokens', { 'github:o/r': [{ reglage: REGLAGE_DES_SORTIES, collections: null, ecritLe: 1 }] });
+  await h.envoyer({ type: 'mode', mode: 'composant' });
+  await h.envoyer({ type: 'ui-ready' });
+  await tourner();
+  assert.equal(h.messages.some((message) => message.type === 'lecture-tokens'), false);
+  const envois = sortiesDuPlugin(h);
+  assert.equal(envois.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify([envois[0].depot, envois[0].reglage])), ['github:o/r', REGLAGE_DES_SORTIES]);
+  assert.ok(h.messages.findIndex((message) => message.type === 'settings') < h.messages.indexOf(envois[0]));
+});
+
+test('P52 4.5 sans dépôt actif ou en export local, aucun réglage des fichiers ne part', async () => {
+  const sans = ouvrirModeTokens([], true);
+  sans.stockage.delete('depotActif');
+  await sans.envoyer({ type: 'ui-ready' });
+  await tourner();
+  assert.deepEqual(sortiesDuPlugin(sans), []);
+
+  const local = ouvrirModeTokens([], true);
+  local.stockage.set('exportLocal', true);
+  await local.envoyer({ type: 'ui-ready' });
+  await tourner();
+  assert.deepEqual(sortiesDuPlugin(local), []);
+});
+
+test('P52 4.5 un changement de dépôt actif envoie le réglage du nouveau dépôt', async () => {
+  const h = ouvrirModeTokens([], true);
+  const AUTRE = { ...REGLAGE_DES_SORTIES, dossier: 'autre/tokens' };
+  h.stockage.set('sortiesDesTokens', { 'github:o/r': [{ reglage: REGLAGE_DES_SORTIES, collections: null, ecritLe: 1 }], 'gitlab:g/p': [{ reglage: AUTRE, collections: null, ecritLe: 1 }] });
+  await h.envoyer({ type: 'ui-ready' });
+  await tourner();
+  await h.envoyer({ type: 'activer-depot', id: 'gitlab:g/p' });
+  await tourner();
+  const dernier = sortiesDuPlugin(h).at(-1)!;
+  assert.deepEqual(JSON.parse(JSON.stringify([dernier.depot, dernier.reglage])), ['gitlab:g/p', AUTRE]);
+  const reglages = h.messages.filter((message) => message.type === 'settings');
+  assert.equal(sortiesDuPlugin(h).length, reglages.length, 'un envoi par annonce des réglages');
+});
+
 test('P52 4.2 un réglage refusé ne s’écrit pas, et sans dépôt actif rien ne s’écrit', async () => {
   const { h } = ouvrirPourPublierDesSorties();
   await h.envoyer({ type: 'ui-ready' });

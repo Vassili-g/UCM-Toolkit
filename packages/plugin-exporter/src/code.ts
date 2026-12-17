@@ -330,6 +330,18 @@ function annoncerReglages(instantane: Instantane): void {
       depots: instantane.depots,
     },
   });
+  void annoncerLesSorties(instantane);
+}
+
+/**
+ * Envoie le réglage des fichiers pour le code du dépôt actif, après `settings` : l'écran l'efface en changeant de dépôt.
+ * Sans dépôt valide ou sans gestion des tokens, l'écran n'a pas ce réglage et rien ne part.
+ */
+async function annoncerLesSorties(instantane: Instantane): Promise<void> {
+  const { config, valid } = instantane.validation;
+  if (!instantane.tokens || !valid || !config) return;
+  const reglage = await reglageDesSortiesDuDepot(config);
+  versUi({ type: 'sorties-du-plugin', depot: identiteDuDepot(config), reglage, champsInvalides: [] });
 }
 
 /**
@@ -803,9 +815,6 @@ async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise
   const transfert = serialiserLInstantane(lecture);
   const lu: NonNullable<typeof lectureDuModeTokens> = { generation, instantane: transfert, texteInstantane: JSON.stringify(transfert), depot, lecture, choix, destination: instantane.destination, envoi };
   lectureDuModeTokens = lu;
-  if (instantane.validation.config) {
-    versUi({ type: 'sorties-du-plugin', depot: identiteDuDepot(instantane.validation.config), reglage: reglagePlugin, champsInvalides: [] });
-  }
   versUi({ type: 'lecture-tokens', ...lecturePourLEcran(lu) });
   mesure.fermer(lecture);
   // La recherche des contrats suit l'affichage : jusqu'à 200 lectures de la forge ne retiennent ni l'écran ni la file
