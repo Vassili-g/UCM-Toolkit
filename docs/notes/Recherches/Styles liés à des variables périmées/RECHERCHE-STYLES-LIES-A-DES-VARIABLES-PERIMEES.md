@@ -39,3 +39,4 @@ L'Exporter garde son blocage. Son message nomme le style qui cite la variable ab
 | Q1. Le style `label/large` de Button est-il local au fichier, ou vient-il d'une library ? | Le vérifier avant 1.1. | Décidé : local. |
 | Q2. Une correction dont les deux variables diffèrent de valeur arrive-t-elle décochée ? | Oui, comme les corrections de couleur visibles. | Décidé : oui. |
 | Q3. C96 juge-t-il tous les styles locaux, ou seulement ceux du composant analysé ? | La même portée que C95. | Décidé : tous les styles locaux, dans le mode Tokens d'Architect, catégories Textes et Ombres. Ni nouvel onglet, ni jugement composant par composant, qui laisserait faux les styles inutilisés. |
+| Q4. Les valeurs d'une carte de correction restent-elles en colonnes à toutes les largeurs, au lieu de passer en pile ? | Une maquette de 17 cartes réelles (04a4c94f, retirée ensuite). | Décidé : non, la pile reste. En pile, l'en-tête suit les lignes (3bb31828). |
