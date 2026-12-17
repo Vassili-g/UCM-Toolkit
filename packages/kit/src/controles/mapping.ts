@@ -8,7 +8,7 @@ import { porteeAttendue, porteeCompatible } from './portees.js';
 import type { Constat } from './constat.js';
 import { liaisonARetirer } from './liaisonsSansEffet.js';
 import { convientALaVariante, proprietesDeVariantsLibres, segmentDeValeurLibre, varianteSansTokenLibre } from './nommage.js';
-import { axesDuReleveParEtapes, constatDuComposant, estDuComposant, estUnePieceInterne, tenueParLaDependance, memeValeurDAxe, roleDuToken, segmentDAxe, tokensDuComposantParEtapes, valeurDuTokenGroupe, type AxeDuComposant, type ProprieteDAxe, type TokenDuComposant } from './nommage.js';
+import { axesDuReleveParEtapes, constatDuComposant, estDuComposant, estUnePieceInterne, tenueParLaDependance, memeValeurDAxe, roleDuToken, segmentDAxe, tokensDuComposantParEtapes, type AxeDuComposant, type ProprieteDAxe, type TokenDuComposant } from './nommage.js';
 import { identiteDuCalque, peintureVisible, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 export interface LiaisonDuComposant { variant: VariantLu; layer: LayerLu; liaison: LiaisonLue }
@@ -156,6 +156,8 @@ function* porteLesValeursDeSonVariant(
 ): Generator<void, boolean> {
   const token = tokens.get(variable.cle);
   if (!token) return false;
+  // Un token lu librement porte les valeurs de son variant quand chacune de ses valeurs est celle du variant.
+  if (token.valeursLibres !== undefined) return token.valeursLibres.length > 0 && convientALaVariante(token, variant);
   let lus = 0;
   for (const [axe, propriete] of Object.entries(axes) as [AxeDuComposant, NonNullable<typeof axes[AxeDuComposant]>][]) {
     yield;
@@ -255,13 +257,15 @@ function* ecartsDeFratrie(releve: ReleveDeComposant, catalogue: CatalogueDeRefer
 }
 
 /**
- * Vrai quand le composant a le token groupé de cette valeur de variant au même chemin (`Boite/Success/Cadre/Size/gap` pour
- * `Boite/Info/Cadre/Size/gap`). Sans lui, les variants partagent le token d'une autre valeur : C15 ne juge pas ce chemin.
+ * Vrai quand le composant a le token frère d'un token lu librement pour cette valeur de variant : le même nom, sauf à chaque rang que la
+ * propriété lit, où le segment écrit la valeur (`Boite/Success/Cadre/Size/gap` pour `Boite/Info/Cadre/Size/gap`). Sans lui, les variants
+ * partagent le token d'une autre valeur : en structure UCM, C15 ne juge pas ce chemin.
  */
-function aLeTokenGroupeDeLaValeur(token: TokenDuComposant, axe: AxeDuComposant, valeur: string, tokens: ReadonlyMap<string, TokenDuComposant>): boolean {
+function aLeTokenFrereDeLaValeur(token: TokenDuComposant, propriete: string, valeur: string, tokens: ReadonlyMap<string, TokenDuComposant>): boolean {
+  const rangs = new Set((token.valeursLibres ?? []).filter(({ proprietes }) => proprietes.includes(propriete)).map(({ rang }) => rang));
   for (const autre of tokens.values()) {
-    if (autre === token || autre.lecture.length > 0 || autre.segments.length !== token.segments.length || valeurDuTokenGroupe(autre) === undefined) continue;
-    if (autre.segments.every((segment, rang) => (rang === 1 ? memeValeurDAxe(axe, segment, valeur) : formeReconnue(segment) === formeReconnue(token.segments[rang])))) return true;
+    if (autre === token || autre.valeursLibres === undefined || autre.segments.length !== token.segments.length) continue;
+    if (autre.segments.every((segment, rang) => (rangs.has(rang) ? segmentDeValeurLibre(segment, propriete, valeur, token.motsLibres) : formeReconnue(segment) === formeReconnue(token.segments[rang])))) return true;
   }
   return false;
 }
@@ -278,7 +282,7 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
   if (estUnePieceInterne(releve)) return [];
   const axes = yield* axesDuReleveParEtapes(releve, catalogue);
   const tokens = new Map((yield* tokensDuComposantParEtapes(releve, catalogue)).map((token) => [token.variable.cle, token]));
-  const proprietesLibres = catalogue.architecture === 'libre' ? proprietesDeVariantsLibres(releve) : [];
+  let proprietesLibres: ReturnType<typeof proprietesDeVariantsLibres> | undefined;
   const constats: Constat[] = [];
   for (const lue of parcourirLesLiaisons(releve)) {
     yield;
@@ -294,26 +298,31 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
     if (liaisonARetirer(releve, layer, liaison)) {
       // C18 seul se juge encore : il ne corrige rien.
     } else if (token && lisible) {
-      if (catalogue.architecture === 'libre' && !varianteSansTokenLibre(variant, catalogue.motsDesVariants)) {
-        for (const { rang, proprietes } of token.valeursLibres ?? []) for (const nom of proprietes) {
-          if (convientALaVariante({ ...token, valeursLibres: [{ rang, proprietes }] }, variant)) continue;
-          const valeur = variant.valeurs[nom];
-          if (!valeur || segmentDeValeurLibre(token.segments[rang], nom, valeur, catalogue.motsDesVariants)) continue;
-          const options = proprietesLibres.find((p) => p.nom === nom)?.valeurs ?? [];
-          const autres = options.filter((v) => segmentDeValeurLibre(token.segments[rang], nom, v, catalogue.motsDesVariants));
-          if (autres.length !== 1) continue;
-          const mot = catalogue.motsDesVariants?.[nom]?.[valeur];
-          constats.push(constatDuComposant('C15', 'liaisons', 'corriger', `${lieu}:${nom}`, {
-            axe: nom, valeur, token: variable.nom, segment: autres[0], rangLibre: rang, champ: liaison.champ,
-            ...(typeof mot === 'string' ? { mot } : {}),
-            ...(liaison.surcharge ? { surcharge: liaison.surcharge.id } : {}),
-            ...(liaison.indice === undefined ? {} : { indice: liaison.indice }),
-            ...(liaison.plage ? { plageDebut: liaison.plage.debut, plageFin: liaison.plage.fin } : {}),
-          }, [variant.id], [layer.id]));
-          yield;
+      // Un token lu librement (structure libre, ou nom que la grammaire ne lit pas) se juge par ses valeurs ; un token lu par la grammaire, par ses axes.
+      if (token.valeursLibres !== undefined) {
+        if (!varianteSansTokenLibre(variant, token.motsLibres)) {
+          for (const { rang, proprietes } of token.valeursLibres) for (const nom of proprietes) {
+            if (convientALaVariante({ ...token, valeursLibres: [{ rang, proprietes }] }, variant)) continue;
+            const valeur = variant.valeurs[nom];
+            if (!valeur || segmentDeValeurLibre(token.segments[rang], nom, valeur, token.motsLibres)) continue;
+            proprietesLibres ??= proprietesDeVariantsLibres(releve);
+            const options = proprietesLibres.find((p) => p.nom === nom)?.valeurs ?? [];
+            const autres = options.filter((v) => segmentDeValeurLibre(token.segments[rang], nom, v, token.motsLibres));
+            if (autres.length !== 1) continue;
+            // Les variants d'un composant UCM partagent le token d'une autre valeur quand celle-ci n'a pas de token frère.
+            if (catalogue.architecture !== 'libre' && !aLeTokenFrereDeLaValeur(token, nom, valeur, tokens)) continue;
+            const mot = token.motsLibres?.[nom]?.[valeur];
+            constats.push(constatDuComposant('C15', 'liaisons', 'corriger', `${lieu}:${nom}`, {
+              axe: nom, valeur, token: variable.nom, segment: autres[0], rangLibre: rang, champ: liaison.champ,
+              ...(typeof mot === 'string' ? { mot } : {}),
+              ...(liaison.surcharge ? { surcharge: liaison.surcharge.id } : {}),
+              ...(liaison.indice === undefined ? {} : { indice: liaison.indice }),
+              ...(liaison.plage ? { plageDebut: liaison.plage.debut, plageFin: liaison.plage.fin } : {}),
+            }, [variant.id], [layer.id]));
+            yield;
+          }
         }
-      }
-      for (const [axe, propriete] of (catalogue.architecture === 'libre' ? [] : Object.entries(axes)) as [AxeDuComposant, NonNullable<typeof axes[AxeDuComposant]>][]) {
+      } else for (const [axe, propriete] of Object.entries(axes) as [AxeDuComposant, NonNullable<typeof axes[AxeDuComposant]>][]) {
         yield;
         const dansLeToken = segmentDAxe(token, axe, axes);
         const dansLeVariant = variant.valeurs[propriete.nom];
@@ -324,7 +333,6 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
           if (memeValeurDAxe(axe, valeur, dansLeToken)) { appartientALAxe = true; break; }
         }
         if (!appartientALAxe) continue;
-        if (token.lecture.length === 0 && !aLeTokenGroupeDeLaValeur(token, axe, dansLeVariant, tokens)) continue;
         const code = axe === 'etat' ? 'C16' : 'C15';
         constats.push(constatDuComposant(code, 'liaisons', 'corriger', `${lieu}:${axe}`, {
           axe: propriete.nom, valeur: dansLeVariant, token: variable.nom, segment: dansLeToken,

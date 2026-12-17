@@ -8,7 +8,7 @@ import { categorieDuSegment, ecritureDuVariant, segmentDeToken, type RoleDeValeu
 import { variableDuThemeReconnue } from '../referentiel/theme.js';
 import { termePourCategorie, type Registre, type Terme } from '../referentiel/termes.js';
 import {
-  FAMILLES_PRIMITIVES, FORMES_DES_CHEMINS, INTERRUPTEURS, NOMS_D_AXES, NOMS_D_AXES_FRANCAIS, NOMS_D_AXES_GENERIQUES, REGISTRE_PALETTES_COMPOSANT, REGISTRE_STYLES_COMPOSANT, type RoleDAxe,
+  FAMILLES_PRIMITIVES, FORMES_DES_CHEMINS, INTERRUPTEURS, NOMS_D_AXES, NOMS_D_AXES_FRANCAIS, NOMS_D_AXES_GENERIQUES, REGISTRE_PALETTES_COMPOSANT, REGISTRE_PROPRIETES_COMPOSANT, REGISTRE_STYLES_COMPOSANT, type RoleDAxe,
 } from '../referentiel/architecture.js';
 import { REGISTRE_ETATS, REGISTRE_GROUPES, REGISTRE_ROLES, REGISTRE_TAILLES } from '../referentiel/vocabulaire.js';
 import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type MotsDesVariants, type VariableDuCatalogue } from './catalogue.js';
@@ -139,19 +139,43 @@ function lecturesDesCollectionsLibres(catalogue: CatalogueDeReference, nomDuJeu:
   return new Map(catalogue.collections.map((collection) => [collection.cle, new Set(variablesDuComposantLibre(collection.nom, variables.get(collection.cle) ?? [], nomDuJeu, choix))] as const));
 }
 
-function* tokensLibresParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference, nomDuJeu: string, types?: readonly VariableDuCatalogue['type'][]): Generator<void, TokenDuComposant[]> {
+/**
+ * La lecture libre d'un nom (P46, P55), seule définition : chaque segment qui vaut une valeur de variant du relevé, mots déclarés compris, à
+ * n'importe quel rang, sauf le segment du nom du jeu. La structure libre l'applique à tous ses tokens ; la structure UCM, aux tokens que la
+ * grammaire ne lit pas (`sansLeDernier` : leur dernier segment est le rôle, jamais une valeur). La table des valeurs se construit au premier nom.
+ */
+function lecteurDeValeursLibres(releve: ReleveDeComposant, catalogue: CatalogueDeReference, nomDuJeu: string): (segments: readonly string[], sansLeDernier?: boolean) => Pick<TokenDuComposant, 'valeursLibres' | 'motsLibres'> {
   const jeu = formeReconnue(nomDuJeu);
-  const lectures = lecturesDesCollectionsLibres(catalogue, nomDuJeu);
-  const valeurs = new Map<string, Set<string>>();
-  for (const propriete of proprietesDeVariantsLibres(releve)) {
-    for (const valeur of propriete.valeurs) {
-      for (const forme of formesDeValeurLibre(valeur, catalogue.motsDesVariants?.[propriete.nom]?.[valeur])) {
-        const proprietes = valeurs.get(forme) ?? new Set<string>();
-        proprietes.add(propriete.nom);
-        valeurs.set(forme, proprietes);
+  const mots = catalogue.motsDesVariants;
+  let valeurs: Map<string, Set<string>> | undefined;
+  const tableDesValeurs = (): Map<string, Set<string>> => {
+    if (valeurs) return valeurs;
+    valeurs = new Map();
+    for (const propriete of proprietesDeVariantsLibres(releve)) {
+      for (const valeur of propriete.valeurs) {
+        for (const forme of formesDeValeurLibre(valeur, mots?.[propriete.nom]?.[valeur])) {
+          const proprietes = valeurs.get(forme) ?? new Set<string>();
+          proprietes.add(propriete.nom);
+          valeurs.set(forme, proprietes);
+        }
       }
     }
-  }
+    return valeurs;
+  };
+  return (segments, sansLeDernier = false) => ({
+    valeursLibres: segments.flatMap((segment, rang) => {
+      if (sansLeDernier && rang === segments.length - 1) return [];
+      const forme = formeReconnue(segment);
+      const proprietes = forme !== jeu ? tableDesValeurs().get(forme) : undefined;
+      return proprietes ? [{ rang, proprietes: [...proprietes] }] : [];
+    }),
+    ...(mots ? { motsLibres: mots } : {}),
+  });
+}
+
+function* tokensLibresParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference, nomDuJeu: string, types?: readonly VariableDuCatalogue['type'][]): Generator<void, TokenDuComposant[]> {
+  const lectures = lecturesDesCollectionsLibres(catalogue, nomDuJeu);
+  const lireLesValeurs = lecteurDeValeursLibres(releve, catalogue, nomDuJeu);
   const tokens: TokenDuComposant[] = [];
   let parcourues = 0;
   for (const variable of catalogue.variables) {
@@ -159,12 +183,7 @@ function* tokensLibresParEtapes(releve: ReleveDeComposant, catalogue: CatalogueD
     if (types && !types.includes(variable.type)) continue;
     const segments = variable.nom.split('/');
     if (lectures.size > 0 ? !lectures.get(variable.collection)?.has(variable) : !estUnTokenDuComposantLibre(variable.nom, collectionParCle(catalogue, variable.collection)?.nom ?? '', nomDuJeu)) continue;
-    const valeursLibres = segments.flatMap((segment, rang) => {
-      const forme = formeReconnue(segment);
-      const proprietes = forme !== jeu ? valeurs.get(forme) : undefined;
-      return proprietes ? [{ rang, proprietes: [...proprietes] }] : [];
-    });
-    tokens.push({ variable, segments, lecture: [], valeursLibres, ...(catalogue.motsDesVariants ? { motsLibres: catalogue.motsDesVariants } : {}) });
+    tokens.push({ variable, segments, lecture: [], ...lireLesValeurs(segments) });
     yield;
   }
   return tokens;
@@ -516,7 +535,10 @@ export function tokensDuComposant(releve: ReleveDeComposant, catalogue: Catalogu
  */
 export function* tokensDuComposantParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, TokenDuComposant[]> {
   const nomDuJeu = releve.jeu.nom;
-  const cle = catalogue.architecture === 'libre' ? JSON.stringify([nomDuJeu, releve.variants.map(({ valeurs }) => valeurs), catalogue.collectionsDuComposant ?? null, catalogue.motsDesVariants ?? null]) : nomDuJeu;
+  // La structure UCM ne lit les valeurs de variant que dans les noms que la grammaire ne lit pas : sa clé ne parcourt pas les variants, que la voie coopérative lit par étapes.
+  const cle = catalogue.architecture === 'libre'
+    ? JSON.stringify([nomDuJeu, releve.variants.map(({ valeurs }) => valeurs), catalogue.collectionsDuComposant ?? null, catalogue.motsDesVariants ?? null])
+    : JSON.stringify([nomDuJeu, catalogue.motsDesVariants ?? null]);
   const connus = resultatsMemorises(releve, catalogue).get(cle);
   if (connus) return connus;
   const tokens = figer(yield* calculerLesTokensParEtapes(releve, catalogue, nomDuJeu));
@@ -542,6 +564,7 @@ function* calculerLesTokensParEtapes(releve: ReleveDeComposant, catalogue: Catal
     axe, (propriete.valeurs ?? []).flatMap((valeur) => [valeur, segmentDeToken(valeur, roleDeValeur(axe))]),
   ]));
   const reclameParLAxe = (role: string, segment: string): boolean => (valeursDAxes[role] ?? []).some((valeur) => formeReconnue(valeur) === formeReconnue(segment));
+  const lireLesValeurs = lecteurDeValeursLibres(releve, catalogue, nomDuJeu);
   const tokens: TokenDuComposant[] = [];
   let parcourues = 0;
   for (const variable of catalogue.variables) {
@@ -572,7 +595,12 @@ function* calculerLesTokensParEtapes(releve: ReleveDeComposant, catalogue: Catal
         if (reconnu.conforme) break;
       }
     }
-    tokens.push({ variable, segments, lecture: reconnu.conforme ? reconnu.segments : [] });
+    // D1 : un nom que la grammaire ne lit pas et qui finit par un rôle se lit comme en structure libre ; le rôle n'est jamais une valeur.
+    // Après un segment de famille de tokens, un dernier segment qui vaut une valeur de variant n'est pas un rôle : le nom reste illisible.
+    const fin = reconnu.conforme ? undefined : termeFinalReconnu(variable, segments);
+    const libre = fin === 'terme' || (fin === 'famille' && !lireLesValeurs(segments.slice(-1)).valeursLibres?.length);
+    tokens.push(reconnu.conforme ? { variable, segments, lecture: reconnu.segments }
+      : { variable, segments, lecture: [], ...(libre ? lireLesValeurs(segments, true) : {}) });
   }
   return tokens;
 }
@@ -630,28 +658,34 @@ export function segmentDAxe(token: TokenDuComposant, axe: AxeDuComposant, axes?:
 }
 
 /**
- * La valeur de variant d'un chemin groupé par variant (`Composant/Valeur/Groupe/Famille/propriété`) : la grammaire ne le lit pas, C32 l'accepte
- * quand la famille est `Size` pour une dimension ou `Color` pour une couleur. `undefined` pour toute autre forme.
- */
-export function valeurDuTokenGroupe(token: TokenDuComposant): string | undefined {
-  const [, valeur, groupe, famille, propriete] = token.segments;
-  if (token.segments.length !== 5 || !valeur.trim() || !groupe.trim() || !propriete.trim()) return undefined;
-  if (token.variable.type === 'FLOAT' && estLaFamilleTaille(famille)) return formeReconnue(valeur);
-  if (token.variable.type === 'COLOR' && estLaFamilleCouleur(famille)) return formeReconnue(valeur);
-  return undefined;
-}
-
-/**
- * Le rang du segment d'axe du token, ou -1 : celui que la grammaire lit. Avec les axes du jeu, un chemin groupé par variant que la grammaire
- * ne lit pas donne aussi son deuxième segment, quand il écrit une valeur de cet axe et d'aucun autre. Les contrôles des liaisons (C15, C21) et
- * leurs corrections passent les axes ; les contrôles du nommage lisent seulement la grammaire.
+ * Le rang du segment d'axe du token, ou -1 : celui que la grammaire lit. Avec les axes du jeu, un token lu librement donne aussi le rang
+ * de sa valeur de la propriété que l'axe porte, quand son nom n'en écrit qu'une seule. Les contrôles des liaisons (C15, C21) et leurs
+ * corrections passent les axes ; les contrôles du nommage lisent seulement la grammaire.
  */
 export function rangDuSegmentDAxe(token: TokenDuComposant, axe: AxeDuComposant, axes?: AxesDuReleve): number {
   const rang = token.lecture.findIndex((segment) => segment.role === axe);
-  if (rang >= 0 || !axes || token.lecture.length > 0 || valeurDuTokenGroupe(token) === undefined) return rang;
-  const porteurs = (Object.entries(axes) as [AxeDuComposant, ProprieteDAxe | undefined][])
-    .filter(([role, propriete]) => propriete?.valeurs?.some((valeur) => memeValeurDAxe(role, token.segments[1], valeur)));
-  return porteurs.length === 1 && porteurs[0][0] === axe ? 1 : -1;
+  const propriete = axes?.[axe]?.nom;
+  if (rang >= 0 || propriete === undefined || token.lecture.length > 0) return rang;
+  const portes = (token.valeursLibres ?? []).filter(({ proprietes }) => proprietes.includes(propriete));
+  return portes.length === 1 ? portes[0].rang : -1;
+}
+
+/**
+ * Vrai quand le nom se termine comme un token de composant (D1) : son dernier segment est un rôle (`background`) pour une couleur, une propriété
+ * du composant (`gap`, `padding-x`) pour une longueur (`'terme'`), ou il suit directement un segment de famille de tokens de son type
+ * (`Color/tile`, `Size/gap-rows`, `'famille'`), comme la forme groupée par variant à cinq segments l'acceptait avec n'importe quel dernier mot.
+ * Dans le second cas, l'appelant écarte un dernier segment qui est une valeur de variant.
+ */
+function termeFinalReconnu(variable: VariableDuCatalogue, segments: readonly string[]): 'terme' | 'famille' | undefined {
+  const dernier = segments[segments.length - 1] ?? '';
+  if ((variable.type === 'COLOR' && termeReconnu(REGISTRE_ROLES, dernier) !== undefined) || (variable.type === 'FLOAT' && termeReconnu(REGISTRE_PROPRIETES_COMPOSANT, dernier) !== undefined)) return 'terme';
+  const famille = variable.type === 'COLOR' ? estLaFamilleCouleur : variable.type === 'FLOAT' ? estLaFamilleTaille : undefined;
+  return segments.length > 2 && famille?.(segments[segments.length - 2]) ? 'famille' : undefined;
+}
+
+/** La propriété de longueur que le dernier segment d'un token lu librement écrit (`gap`, `padding-x`), sous son identifiant du registre. */
+export function proprieteDuTokenLibre(token: TokenDuComposant): string | undefined {
+  return token.variable.type === 'FLOAT' ? termeReconnu(REGISTRE_PROPRIETES_COMPOSANT, token.segments[token.segments.length - 1] ?? '')?.id : undefined;
 }
 
 /** Le rôle du token (`foreground`, `icon`, `background`…) : celui que la grammaire lit, sinon le terme que son dernier segment écrit. */
@@ -817,9 +851,16 @@ export function* controlerNommageParEtapes(releve: ReleveDeComposant, catalogue:
       if (segment) segments.push(segment);
     }
     if (!segments.length) continue;
+    // Une valeur que porte un token lu librement (D1) est couverte : le token existe, la grammaire ne le lit pas.
+    const segmentsLibres: string[] = [];
+    for (const token of tokens) {
+      yield;
+      for (const { rang, proprietes } of token.valeursLibres ?? []) if (proprietes.includes(propriete.nom)) segmentsLibres.push(token.segments[rang]);
+    }
     for (const valeur of propriete.valeurs ?? []) {
       yield;
       if (yield* contientUnSegment(segments, (segment) => memeValeurDAxe(axe, segment, valeur))) continue;
+      if (yield* contientUnSegment(segmentsLibres, (segment) => segmentDeValeurLibre(segment, propriete.nom, valeur, catalogue.motsDesVariants))) continue;
       axesOuverts.add(axe);
       constats.push(constatDuComposant('C7', 'variants', 'verifier', `${axe}:${valeur}`, { axe: propriete.nom, valeur }));
     }
