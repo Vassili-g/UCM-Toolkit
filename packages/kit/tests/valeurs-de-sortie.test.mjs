@@ -112,3 +112,19 @@ test("chaque refus de couleur est une phrase entière qui nomme le token (lot 4.
   assert.equal(phrase(srgb([0, 0, 1.2])), `La couleur de « ${chemin} » a une composante hors de 0 à 1.`);
   assert.equal(phrase(srgb([0, 0, 0], 2)), `L'opacité de la couleur de « ${chemin} » est hors de 0 à 100 %.`);
 });
+
+test("la sortie se calcule sans structuredClone, que le sandbox de Figma n'a pas", () => {
+  const original = globalThis.structuredClone;
+  // @ts-ignore le sandbox de Figma n'expose pas structuredClone.
+  delete globalThis.structuredClone;
+  try {
+    const ombre = [{ color: srgb([0, 0, 0], 0.2), offsetX: { value: 0, unit: "px" }, inset: false }];
+    assert.deepEqual(valeurDeSortie("shadow", ombre, "ombre.douce"), { valeur: [{ color: "#00000033", offsetX: { value: 0, unit: "px" }, inset: false }] });
+    const texte = { fontFamily: "Famille", fontSize: { value: 18, unit: "px" } };
+    const sortie = valeurDeSortie("typography", texte, "texte.titre");
+    assert.deepEqual(sortie, { valeur: texte });
+    assert.notEqual(/** @type {{ valeur: unknown }} */ (sortie).valeur, texte, "la valeur est une copie");
+  } finally {
+    globalThis.structuredClone = original;
+  }
+});
