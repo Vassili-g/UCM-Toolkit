@@ -27,5 +27,5 @@ Chaque case cochée porte le hash de son commit. Le rapprochement des noms a un 
 
 - [x] 4.1 (6670ca06) Vérification complète, `npm run vues`, publication du kit par la skill `publier-paquets` : core 0.21.29, CLI 0.4.137, adapter 0.3.138 servis sur npm.
   - Dépend de : 2.1, 3.1. Agent : conversation principale, `verificateur`.
-- [ ] 4.2 Recette : Architect relie les styles de Button dans le fichier du consommateur, puis l'Exporter publie Button sans blocage.
+- [x] 4.2 (e90b8ed8) Recette : les styles de texte ont rejoint le fichier des tokens avec leurs liaisons d'origine, Architect les a reliés aux variables actuelles par C96, puis l'Exporter a publié Button sans blocage.
   - Dépend de : 4.1. Agent : mainteneur.
