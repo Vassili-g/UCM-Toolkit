@@ -538,6 +538,11 @@ export function containerSizing(node: SceneNode): ContainerSizing {
  * designer une liaison qui briserait l'accroche. Un axe accroché au centre
  * garde sa dimension : ses deux côtés ne font que le recentrer.
  *
+ * Un texte suit son contenu sur l'axe que son redimensionnement lui rend :
+ * « Auto width » (`WIDTH_AND_HEIGHT`) sur les deux, « Auto height » (`HEIGHT`)
+ * sur la hauteur. Hors d'un auto layout, Figma affiche pourtant `Fixed` dans le
+ * menu, et le designer ne peut relier aucune variable à cette dimension.
+ *
  * Le parent décide de la lecture (`menuDeDimensionnement`) ; la racine du
  * composant n'en passe pas.
  */
@@ -552,9 +557,14 @@ export function fixedDimensions(
   const figee = (sizing: unknown) => sizing !== 'HUG' && sizing !== 'FILL';
   const accrocheAuxDeuxBords = (ancrage: string | undefined) =>
     ancrage === 'stretch' || ancrage === 'scale';
+  const redimensionnement = node.type === 'TEXT' ? champDuNoeud(node, 'textAutoResize') : undefined;
+  const suitSonTexte = {
+    width: redimensionnement === 'WIDTH_AND_HEIGHT',
+    height: redimensionnement === 'WIDTH_AND_HEIGHT' || redimensionnement === 'HEIGHT',
+  };
   return {
-    width: figee(menu.horizontal) && !accrocheAuxDeuxBords(contraintes?.horizontal),
-    height: figee(menu.vertical) && !accrocheAuxDeuxBords(contraintes?.vertical),
+    width: figee(menu.horizontal) && !accrocheAuxDeuxBords(contraintes?.horizontal) && !suitSonTexte.width,
+    height: figee(menu.vertical) && !accrocheAuxDeuxBords(contraintes?.vertical) && !suitSonTexte.height,
   };
 }
 

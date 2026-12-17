@@ -28,6 +28,7 @@ import { fieldLabel } from 'ucm-plugin-socle/src/composant/contract/nodeBindings
 import { sorteDuPointDeRegles } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { cleDeRegle } from 'ucm-plugin-socle/src/composant/contract/rulesModel';
 import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
+import { PREFIXE_DES_CONSTATS_DU_MOTEUR } from './messages/commun';
 
 /** Les codes que la table donne à un point du moteur ; chacun figure au catalogue des codes du kit (`CODES_DES_CONSTATS`). */
 type CodeDuMoteur = Extract<CodeDeConstat, 'C30' | 'C34' | 'C35' | 'C41' | 'C42' | 'C44'>;
@@ -116,7 +117,7 @@ export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'par
     const noeuds = moteur.localisations.get(phrase) ?? [];
     const code = regle?.code ?? CODE_DU_POINT_INCONNU;
     const elements = [...(point?.elements ?? [])].sort().join('\u001f');
-    const base = `moteur:${code}:${empreinte(`${point?.titre ?? phrase}|${[...noeuds].sort().join(',')}${elements === '' ? '' : `|${elements}`}`)}`;
+    const base = `${PREFIXE_DES_CONSTATS_DU_MOTEUR}${code}:${empreinte(`${point?.titre ?? phrase}|${[...noeuds].sort().join(',')}${elements === '' ? '' : `|${elements}`}`)}`;
     return { phrase, point, regle, noeuds, code, base };
   });
   const jumelles = new Map<string, string[]>();

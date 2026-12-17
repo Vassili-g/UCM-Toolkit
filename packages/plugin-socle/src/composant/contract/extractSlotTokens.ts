@@ -27,6 +27,7 @@ import {
 } from './nodeBindings';
 import { paintSiteRole, roleKind } from './semantics';
 import { isIconLayer } from './slotNames';
+import { estUnCalqueTexte } from './textRendering';
 import type { StrokeAlignment, StrokeWidth } from '@ucm-kit/core/format';
 import { calqueDansSaVariante, estUneRacineDeVariant, phraseDe, pointDe, pousserLocalise, pousserNote, pousserPourLesVariants, sujet, sujetDuChamp, sujetSansNode } from './localisation';
 import { enfantsDe, maitreDansLIndex, champDuNoeud, peinturesDuNoeud } from './porteeDAnalyse';
@@ -483,7 +484,7 @@ export async function getSlotTokens(
     const isStroke = binding.field === 'strokes';
     const role = colorRole(binding.token, {
       isStroke,
-      isText: binding.node.type === 'TEXT',
+      isText: estUnCalqueTexte(binding.node),
       isIconTarget: isIconLayer(binding.node, iconNames),
     });
 
@@ -824,7 +825,7 @@ export async function couleursDesDependances(
             if (!connue.nodeIds?.includes(dependance.id)) connue.nodeIds = [...(connue.nodeIds ?? []), dependance.id];
             continue;
           }
-          paints.push({ token, role: colorRole(token, { isStroke: false, isText: noeud.type === 'TEXT', isIconTarget: estUnTypeDeTrace(noeud.type) }), nodeIds: [dependance.id] });
+          paints.push({ token, role: colorRole(token, { isStroke: false, isText: estUnCalqueTexte(noeud), isIconTarget: estUnTypeDeTrace(noeud.type) }), nodeIds: [dependance.id] });
         }
       }
     }

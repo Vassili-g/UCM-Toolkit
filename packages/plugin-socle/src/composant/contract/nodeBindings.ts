@@ -8,6 +8,7 @@
 import { toRef } from '@ucm-kit/core/format';
 import { distribueSesEnfants } from '../analyse/acquisition';
 import { champDuNoeud, etatDuChamp } from './porteeDAnalyse';
+import { estUnCalqueTexte } from './textRendering';
 import { firstVariableAlias } from '../variables';
 import type { TokenResolver } from '../variables';
 import {
@@ -324,10 +325,11 @@ export function exposesAnyField(node: SceneNode, alternatives: FieldAlternatives
  *
  * Un GROUP, une LINE ou un slice n'en ont pas : la propriété n'existe pas, elle
  * n'est donc ni absente ni écrite à la main, et c'est le troisième état
- * ci-dessus.
+ * ci-dessus. Un texte posé sur un tracé (`TEXT_PATH`) expose `cornerRadius`
+ * dans l'API, à « mixed », alors que le panneau de Figma ne lui montre aucun coin.
  */
 export function hasCornerRadiusProperty(node: SceneNode): boolean {
-  return exposesAnyField(node, BINDING_PATTERNS.radius);
+  return !estUnCalqueTexte(node) && exposesAnyField(node, BINDING_PATTERNS.radius);
 }
 
 /** Nom lisible d'une propriété Figma, ou le champ brut s'il n'en a pas. */
@@ -963,7 +965,9 @@ export async function resolveSlotSize(
 ): Promise<SlotSize | null> {
   const fixed = fixedDimensions(node, parent);
   const cellule = parent ? gridCellSizedAxes(parent, node) : { width: false, height: false };
-  const trace = estUnTrace(node);
+  // Un texte posé sur un tracé (`TEXT_PATH`) a la boîte de sa courbe, et Figma
+  // ne lui offre aucun redimensionnement du texte.
+  const trace = estUnTrace(node) || node.type === 'TEXT_PATH';
   const axe = (field: 'width' | 'height'): Promise<string | null> | null => {
     if (!fixed[field]) return null;
     // Sur un axe que la cellule décide, une dimension citant une variable reste

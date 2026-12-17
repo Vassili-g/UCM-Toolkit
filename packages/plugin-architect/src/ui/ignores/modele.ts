@@ -13,7 +13,7 @@
 import { phraseDeConstat, constatDuGroupe, calqueDe, nomsDesVariants, familleDuChamp, champPeint, sorteDuToken, type ContexteDePhrase, type DetailDePhrase, type LieuDePhrase, type LiaisonDuVariantAffiche, type LigneDeModele } from '@ucm-kit/core/controles';
 import { aplatirLesMorceaux, morceauEmphase, morceauMention, morceauTexte, type Mention, type Morceau } from '@ucm-kit/core/referentiel';
 
-import type { Constat, Correction } from '../../messages/commun';
+import { PREFIXE_DES_CONSTATS_DU_MOTEUR, type Constat, type Correction } from '../../messages/commun';
 import { lireLaMentionDuLayer } from '../../mentionsDesConstats';
 import { type MorceauDeLieu } from '../composant/variants';
 import { mentionDesVariants, mentionDUneVariante, mentionDuLayerNomme, texteDeLaMention } from '../mentions';
@@ -141,11 +141,13 @@ export function lieuDeLaPhrase(lieu: LieuDePhrase, constat: Constat, contexte: C
 
 /**
  * Le calque que peint une surcharge (`faits.surcharge`, aussi celui que C92 peint) : c'est lui que Sélectionner vise, pas le layer lu, qui
- * peut être l'instance entière. Sans surcharge, le layer du constat.
+ * peut être l'instance entière. Sans surcharge, le layer du constat. Un constat du moteur de l'exporteur range la racine d'un variant dans
+ * `variants` et non dans `layers` (`constatsDuMoteur`) : Sélectionner vise les deux, sinon un point écrit pour tous les variants n'a aucune cible.
  */
 export function layersASelectionner(constat: Constat): readonly string[] {
   const peint = texte(constat.faits.surcharge);
-  return peint === null ? constat.layers : [peint];
+  if (peint !== null) return [peint];
+  return constat.id.startsWith(PREFIXE_DES_CONSTATS_DU_MOTEUR) ? [...new Set([...constat.variants, ...constat.layers])] : constat.layers;
 }
 
 /**

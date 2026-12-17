@@ -181,6 +181,8 @@ const EXCEPTIONS: readonly Exception[] = [
   {"fichier":"src/composant/template/ecriture.ts","entree":"?","mot":"SLOT"},
   // Champ de lecture, clé de diagnostic ou type de nœud de l’API, jamais un libellé affiché.
   {"fichier":"src/composant/template/ecriture.ts","entree":"?","mot":"layoutMode"},
+  // Type de nœud de l’API : un texte sur tracé a la boîte de sa courbe (`resolveSlotSize`).
+  {"fichier":"src/composant/contract/nodeBindings.ts","entree":"?","mot":"TEXT_PATH"},
 ];
 
 test('les textes du designer respectent le vocabulaire de Figma et des composants internes', () => {
