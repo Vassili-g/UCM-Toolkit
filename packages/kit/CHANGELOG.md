@@ -5,6 +5,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.21.24
+
+### ajout
+
+- La porte `controles` exporte `styleADesLiaisonsAJuger`. `controlerLesStyles` rend les constats `C96` des liaisons périmées après les `C95`. `Correction.cible.style` désigne le style local à relier. La correction vise l'unique variable locale de même collection, de même nom lu et de même type. Elle porte l'égalité des valeurs dans le mode par défaut. Geste dans un module : aucun.
+
+Décidé par le mainteneur (P53, lot 1.2).
+
 ## 0.21.23
 
 ### ajout

@@ -10,7 +10,7 @@ Chaque case cochée porte le hash de son commit. Le rapprochement des noms a un 
 
 - [x] 1.1 (8f23746a) Lecture. `lectureDesStyles.ts` rend, pour chaque champ lié d'un style local de texte ou d'ombre, la variable liée : identifiant, clé, nom, collection, type, `distante`. Une variable que Figma ne rend pas donne une liaison illisible, sans arrêter la lecture. Test sur un faux Figma.
   - Dépend de : P46 5.2. Agent : Codex.
-- [ ] 1.2 Constat C96 dans `packages/kit/src/controles/styles.ts`, inscrit dans `codes.ts`. Candidats : les variables locales de même collection lue, de même nom lu, du type du champ. Un candidat donne une correction, cochée à valeur égale et décochée sinon : c'est la seconde exception, après C20, à la règle des cases décochées du mode Tokens. Zéro ou deux candidats, ou une liaison illisible, donnent un constat sans correction. Tests : `fontsize` vers `font-size`, deux candidats, aucun candidat, valeurs différentes, liaison illisible.
+- [ ] 1.2 Constat C96 dans `packages/kit/src/controles/styles.ts`, inscrit dans `codes.ts`. Candidats : les variables locales de même collection lue, de même nom lu, du type du champ. Un candidat donne une correction, cochée à valeur égale et décochée sinon : c'est la seconde exception, après C20, à la règle des cases décochées du mode Tokens. Zéro ou deux candidats, ou une liaison illisible, donnent un constat sans correction. Une liaison distante se juge seulement quand une collection locale porte son nom de collection lu. Un fichier consommateur lié à sa library ne reçoit donc aucun C96. Tests : `fontsize` vers `font-size`, deux candidats, aucun candidat, valeurs différentes, liaison illisible.
   - Dépend de : 1.1. Agent : Codex ; C86 et C96 lisent la même règle de nom.
 
 ## Étape 2. L'écriture

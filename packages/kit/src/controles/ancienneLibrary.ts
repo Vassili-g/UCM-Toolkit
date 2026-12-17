@@ -26,7 +26,7 @@
  * remplaçant (`cleCible`, `cibleNom`, `couche`) : `proposerLesCorrections` cherche le token du composant, et la préparation crée le token qui l'aliase.
  */
 import { versOctet, versRgb8 } from '../emplois/couleur.js';
-import { natureDuChamp } from '../referentiel/architecture.js';
+import { natureDuChamp, REGISTRES_ARCHITECTURE } from '../referentiel/architecture.js';
 import { ECHELLES_DE_REFERENCE } from '../referentiel/reference.js';
 import { IDENTIFIANT_DES_FORMES_TOLEREES } from '../referentiel/vocabulaire.js';
 import { combinaisonDuLayer, couleurDeLiaison } from './accessibilite.js';
@@ -38,20 +38,25 @@ import { constatDuComposant, estUnePieceInterne } from './nommage.js';
 import { scopeAdmetLeChamp } from './portees.js';
 import { variantsDuReleve, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
+const IDENTIFIANTS_LUS = new Map([
+  ...REGISTRES_ARCHITECTURE.flatMap(registre => registre.termes.flatMap(terme => (terme.toleres ?? []).map(forme => [forme, terme.id] as const))),
+  ...IDENTIFIANT_DES_FORMES_TOLEREES,
+]);
+
 /** Les formes tolérées, de la plus longue à la plus courte : `border-radius` se teste avant `border`. */
-const FORMES_TOLEREES = [...IDENTIFIANT_DES_FORMES_TOLEREES.keys()].sort((a, b) => b.length - a.length);
+const FORMES_TOLEREES = [...IDENTIFIANTS_LUS.keys()].sort((a, b) => b.length - a.length);
 
 /** Un segment lu : entier, une forme tolérée vaut son identifiant ; composé, une forme tolérée en tête suivie de `-` vaut aussi son identifiant. */
 function segmentLu(segment: string): string {
   const bas = segment.toLowerCase();
-  const entier = IDENTIFIANT_DES_FORMES_TOLEREES.get(bas);
+  const entier = IDENTIFIANTS_LUS.get(bas);
   if (entier !== undefined) return entier;
   const tete = FORMES_TOLEREES.find((forme) => bas.startsWith(`${forme}-`));
-  return tete === undefined ? bas : `${IDENTIFIANT_DES_FORMES_TOLEREES.get(tete)}${bas.slice(tete.length)}`;
+  return tete === undefined ? bas : `${IDENTIFIANTS_LUS.get(tete)}${bas.slice(tete.length)}`;
 }
 
 /**
- * Le nom ramené à la forme qu'on compare : chaque segment en minuscules, puis lu comme l'identifiant du vocabulaire (`referentiel/vocabulaire.ts`)
+ * Le nom ramené à la forme qu'on compare : chaque segment en minuscules, puis lu comme l'identifiant des registres du vocabulaire et de l'architecture
  * dont il est une forme tolérée (`colors` → `color`, `error` → `danger`, `border-radius-tag` → `radius-tag`). Aucune autre équivalence :
  * ni synonyme non écrit, ni tiret, ni distance entre deux chaînes.
  */

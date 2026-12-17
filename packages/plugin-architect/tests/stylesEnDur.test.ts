@@ -207,6 +207,21 @@ test('le sandbox juge aussi les styles d’un fichier hors UCM, avec le catalogu
   assert.equal(message.echec, undefined);
 });
 
+test('hors UCM, une liaison distante sans champ en dur fait lire le catalogue et rend C96', async () => {
+  let cataloguesLus = 0;
+  const message = await lire(acces({
+    horsUcm: () => true,
+    styles: async () => [{ sorte: 'texte', id: 'S:perime', nom: 'Libelle/Grand', taille: 27, liees: ['fontSize'], liaisons: [{ champ: 'fontSize', variable: {
+      id: 'ancienne', cle: 'ancienne-cle', nom: 'texte/a', collection: 'Mesures', type: 'FLOAT', distante: true,
+    } }] }],
+    catalogueLibre: async () => { cataloguesLus += 1; return catalogue(lesVariables); },
+  }));
+  assert.equal(cataloguesLus, 1);
+  assert.equal(message.constats.length, 1);
+  assert.equal(message.constats[0].code, 'C96');
+  assert.equal(message.constats[0].correction?.apres.cle, 'a');
+});
+
 test('hors UCM, des styles entièrement liés ne font lire aucun catalogue et ne rendent aucun constat', async () => {
   let cataloguesLus = 0;
   const message = await lire(acces({

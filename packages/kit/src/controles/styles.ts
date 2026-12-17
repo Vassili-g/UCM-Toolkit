@@ -1,9 +1,9 @@
 /**
- * C95 : un style local de texte ou d'ombre dont un champ est écrit en dur, avec les variables qui valent la même chose (P47, 3.10).
+ * C95 relève les champs en dur des styles locaux. C96 propose de remplacer leurs liaisons périmées par l'unique variable locale de même nom lu.
  *
- * Le contrôle lit des styles déjà copiés hors de Figma (`StyleLocalLu`) et le catalogue du fichier. Il rend un constat par style, qui
+ * Le contrôle lit des styles déjà copiés hors de Figma (`StyleLocalLu`) et le catalogue du fichier. C95 rend un constat par style, qui
  * porte un champ par valeur en dur et, pour chaque champ, toutes les variables de même valeur avec leur collection et leurs modes. Un
- * style dont chaque champ est lié ne rend rien. Une variable de même valeur n'est pas une proposition : le constat ne porte ni
+ * style dont chaque champ est lié ne rend aucun C95. Une variable de même valeur n'est pas une proposition : C95 ne porte ni
  * correction ni question, et la liaison se fait dans Figma (décision 1.4, une valeur identique ne prouve pas qu'une variable convient).
  *
  * Le référentiel (`architecture.ts`) définit les champs en dur, comme pour l'Exporter. Un flou de calque ou d'arrière-plan n'est pas une ombre.
@@ -16,7 +16,8 @@
  */
 import { poidsDeGraisse } from '../format/typography.js';
 import { hexaDeFigma, PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
-import { champsEnDurDuStyle } from '../referentiel/architecture.js';
+import { CHAMPS_DES_STYLES, champsEnDurDuStyle } from '../referentiel/architecture.js';
+import { nomSansCasseNiFamille } from './ancienneLibrary.js';
 import { cheminDeLaVariable, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import { candidatDeLongueur, EGALITE_EN_PIXELS, modeDeLaCible } from './candidatsDeLongueur.js';
 import type { Constat } from './constat.js';
@@ -135,7 +136,7 @@ function champDeLongueur(cle: CleDeChampDeStyle, unite: 'PIXELS' | 'PERCENT', va
   return { cle, ...rang, valeur: { nombre: valeur, unite: '%' }, recherche: { sorte: 'longueur', pixels: (taille * valeur) / 100 } };
 }
 
-function champsEnDurDuTexte(style: StyleDeTexteLu): ChampACherche[] {
+function champsEnDurDuTexte(style: StyleDeTexteLu, champLie?: string): ChampACherche[] {
   const mesure = (valeur: StyleDeTexteLu['interligne'] | StyleDeTexteLu['espacement']) =>
     valeur && { unit: valeur.unite, value: valeur.valeur };
   const valeurs = {
@@ -145,7 +146,9 @@ function champsEnDurDuTexte(style: StyleDeTexteLu): ChampACherche[] {
   };
   const champs: ChampACherche[] = [];
   const ordre = Object.keys(valeurs);
-  const enDur = champsEnDurDuStyle('texte', valeurs, style.liees).sort((a, b) => ordre.indexOf(a.champ) - ordre.indexOf(b.champ));
+  const enDur = (champLie === undefined ? champsEnDurDuStyle('texte', valeurs, style.liees)
+    : CHAMPS_DES_STYLES.texte.filter(definition => definition.liaisons.includes(champLie) && valeurs[definition.champ] !== undefined))
+    .sort((a, b) => ordre.indexOf(a.champ) - ordre.indexOf(b.champ));
   for (const { champ } of enDur) {
     switch (champ) {
       case 'fontFamily':
@@ -160,7 +163,7 @@ function champsEnDurDuTexte(style: StyleDeTexteLu): ChampACherche[] {
       case 'lineHeight':
       case 'letterSpacing': {
         const valeur = valeurs[champ]!;
-        const longueur = champDeLongueur(champ === 'lineHeight' ? 'interligne' : 'espacement', valeur.unit as 'PIXELS' | 'PERCENT', valeur.value!, style.taille);
+        const longueur = valeur.unit === 'AUTO' ? null : champDeLongueur(champ === 'lineHeight' ? 'interligne' : 'espacement', valeur.unit, valeur.value!, style.taille);
         if (longueur) champs.push(longueur);
         break;
       }
@@ -177,13 +180,15 @@ function champsEnDurDuTexte(style: StyleDeTexteLu): ChampACherche[] {
 
 const EST_UNE_OMBRE = (effet: EffetLu): boolean => effet.type === 'DROP_SHADOW' || effet.type === 'INNER_SHADOW';
 
-function champsEnDurDeLOmbre(style: StyleDOmbreLu): ChampACherche[] {
+function champsEnDurDeLOmbre(style: StyleDOmbreLu, champLie?: string): ChampACherche[] {
   const ombres = style.effets.filter(EST_UNE_OMBRE);
   const champs: ChampACherche[] = [];
   ombres.forEach((effet, rang) => {
-    const numero = ombres.length > 1 ? { effet: rang + 1 } : {};
+    const numero = champLie !== undefined || ombres.length > 1 ? { effet: rang + 1 } : {};
     const valeurs = { color: effet.couleur, offsetX: effet.x, offsetY: effet.y, radius: effet.flou, spread: effet.etalement ?? 0 };
-    for (const { champ } of champsEnDurDuStyle('ombre', valeurs, effet.liees)) {
+    const definitions = champLie === undefined ? champsEnDurDuStyle('ombre', valeurs, effet.liees)
+      : CHAMPS_DES_STYLES.ombre.filter(definition => definition.liaisons.includes(champLie) && valeurs[definition.champ] !== undefined);
+    for (const { champ } of definitions) {
       if (champ === 'color') {
         champs.push({ cle: 'couleur', ...numero, valeur: { couleur: hexaDeFigma(effet.couleur!, { alpha: true }) }, recherche: { sorte: 'couleur', couleur: effet.couleur! } });
       } else {
@@ -200,6 +205,40 @@ const champsEnDur = (style: StyleLocalLu): ChampACherche[] => (style.sorte === '
 
 /** Vrai quand au moins un champ du style est écrit en dur : sans lui, la recherche des variables n'a pas lieu. */
 export const styleADesChampsEnDur = (style: StyleLocalLu): boolean => champsEnDur(style).length > 0;
+
+const variableLocale = (variable: VariableDuCatalogue): boolean => variable.distante !== true;
+
+const estLocaleDuCatalogue = (catalogue: CatalogueDeReference, liee: NonNullable<LiaisonDeStyle['variable']>): boolean =>
+  catalogue.variables.some(variable => variableLocale(variable) && (variable.cle === liee.cle || variable.cle === liee.id));
+
+/** Ce que la lecture des styles doit faire lire : une liaison illisible, distante, ou absente du catalogue donné. */
+function liaisonALire(liaison: LiaisonDeStyle, catalogue: CatalogueDeReference | null): boolean {
+  const liee = liaison.variable;
+  return liee === null || liee.distante || (catalogue !== null && !estLocaleDuCatalogue(catalogue, liee));
+}
+
+/**
+ * C96 juge une liaison illisible, une variable non distante absente du catalogue, ou une variable distante dont une collection locale porte
+ * le nom lu. Un style lié à une library dont le fichier n'a aucune collection de ce nom est le montage normal d'un fichier consommateur :
+ * rien ne se juge. Sans catalogue, seule la liaison illisible se juge.
+ */
+function liaisonAJuger(liaison: LiaisonDeStyle, catalogue: CatalogueDeReference | null, lireNom: (nom: string) => string): boolean {
+  const liee = liaison.variable;
+  if (liee === null) return true;
+  if (catalogue === null || estLocaleDuCatalogue(catalogue, liee)) return false;
+  if (!liee.distante) return true;
+  const collection = lireNom(liee.collection);
+  return catalogue.variables.some(variable => variableLocale(variable) && lireNom(collectionParCle(catalogue, variable.collection)?.nom ?? '') === collection);
+}
+
+function liaisonsDuStyle(style: StyleLocalLu): { liaison: LiaisonDeStyle; effet?: number }[] {
+  return style.sorte === 'texte' ? (style.liaisons ?? []).map(liaison => ({ liaison }))
+    : style.effets.flatMap((effet, indice) => EST_UNE_OMBRE(effet) ? (effet.liaisons ?? []).map(liaison => ({ liaison, effet: indice + 1 })) : []);
+}
+
+/** Vrai quand une liaison du style demande la lecture du catalogue pour C96 ; avec un catalogue, les liaisons locales connues sont écartées. */
+export const styleADesLiaisonsAJuger = (style: StyleLocalLu, catalogue: CatalogueDeReference | null = null): boolean =>
+  liaisonsDuStyle(style).some(({ liaison }) => liaisonALire(liaison, catalogue));
 
 // ---------- Les variables de même valeur ----------
 
@@ -295,6 +334,69 @@ function candidatsDuChamp(catalogue: CatalogueDeReference, champ: ChampACherche)
   return trouves.filter((trouve): trouve is CandidatDeStyle => trouve !== null);
 }
 
+function valeurLisible(valeur: ValeurDeStyle): string {
+  if ('nombre' in valeur) return `${valeur.nombre}${valeur.unite}`;
+  return 'couleur' in valeur ? valeur.couleur : valeur.texte;
+}
+
+function champDeLaLiaison(style: StyleLocalLu, liaison: LiaisonDeStyle, effet?: number): ChampACherche | undefined {
+  const champ = style.sorte === 'texte' ? champsEnDurDuTexte(style, liaison.champ)[0]
+    : champsEnDurDeLOmbre({ ...style, effets: [style.effets[effet! - 1]] }, liaison.champ)[0];
+  if (!champ) return undefined;
+  const recherche = champ.recherche;
+  if (recherche.sorte === 'longueur' && !estNombre(recherche.pixels)) return undefined;
+  return champ;
+}
+
+function valeurDuCandidat(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, mode: string | undefined, champ: ChampACherche | undefined): ValeurDeStyle | undefined {
+  if (mode === undefined) return undefined;
+  const index = variablesParType(catalogue);
+  if (variable.type === 'FLOAT') {
+    const nombre = index.longueurs.find(entree => entree.variable === variable)?.parMode[mode];
+    return nombre === undefined ? undefined : champ?.recherche.sorte === 'graisse' ? { texte: String(nombre) } : px(nombre);
+  }
+  if (variable.type === 'STRING') {
+    const texte = index.textes.find(entree => entree.variable === variable)?.parMode[mode];
+    return texte === undefined ? undefined : { texte };
+  }
+  const couleur = index.couleurs.find(entree => entree.variable === variable)?.parMode[mode];
+  return couleur === undefined ? undefined : { couleur: hexaDeFigma(couleur, { alpha: true }) };
+}
+
+function constatsDesLiaisons(style: StyleLocalLu, catalogue: CatalogueDeReference | null, architecture: EntreeDesStyles['architecture']): Constat[] {
+  const lireNom = architecture === 'libre' ? (nom: string) => nom : nomSansCasseNiFamille;
+  return liaisonsDuStyle(style).filter(({ liaison }) => liaisonAJuger(liaison, catalogue, lireNom)).map(({ liaison, effet }): Constat => {
+    const liee = liaison.variable;
+    const candidats = liee === null || catalogue === null ? [] : catalogue.variables.filter(variable => {
+      const collection = collectionParCle(catalogue, variable.collection);
+      return variableLocale(variable) && variable.type === liee.type && collection !== undefined
+        && lireNom(collection.nom) === lireNom(liee.collection) && lireNom(variable.nom) === lireNom(liee.nom);
+    });
+    const id = `C96:${style.id}:${liaison.champ}${effet === undefined ? '' : `:${effet}`}`;
+    const champ = champDeLaLiaison(style, liaison, effet);
+    const constat: Constat = {
+      id, code: 'C96', type: 'corriger', famille: 'tokens', variants: [], layers: [],
+      faits: { genre: 'style-lie-a-une-variable-perimee', style: style.nom, sorte: style.sorte, champ: liaison.champ,
+        ...(effet === undefined ? {} : { effet }), ...(liee === null ? {} : { variable: liee.nom, collection: liee.collection }),
+        candidats: candidats.length, ...(champ === undefined ? {} : { avant: valeurLisible(champ.valeur) }),
+      },
+    };
+    if (candidats.length !== 1 || catalogue === null || liee === null) return constat;
+    const cible = candidats[0];
+    const collection = collectionParCle(catalogue, cible.collection)!;
+    const mode = collection.modeParDefaut ?? collection.modes[0]?.id;
+    const egales = champ !== undefined && candidatsDuChamp(catalogue, champ).some(candidat => candidat.cle === cible.cle && candidat.modes.some(({ id: identifiant }) => identifiant === mode));
+    const apres = valeurDuCandidat(catalogue, cible, mode, champ);
+    constat.faits.valeurs = egales ? 'egales' : 'differentes';
+    if (apres !== undefined) constat.faits.apres = valeurLisible(apres);
+    constat.correction = {
+      id, sorte: 'liaison', cible: { style: style.id, champ: liaison.champ, ...(effet === undefined ? {} : { indice: effet }) },
+      avant: liee.nom, apres: { cle: cible.cle, nom: cible.nom, collection: collection.nom }, aRelire: { regle: 'C96', avant: liee.id },
+    };
+    return constat;
+  });
+}
+
 // ---------- Le contrôle ----------
 
 export interface EntreeDesStyles {
@@ -305,7 +407,7 @@ export interface EntreeDesStyles {
   readonly architecture: 'ucm' | 'libre';
 }
 
-/** Un constat C95 par style dont un champ au moins est écrit en dur, dans l'ordre des styles donnés. */
+/** Les C95 des champs en dur, puis les C96 des liaisons périmées, dans l'ordre des styles donnés. */
 export function controlerLesStyles({ styles, catalogue, architecture }: EntreeDesStyles): Constat[] {
   const constats: Constat[] = [];
   for (const style of styles) {
@@ -328,5 +430,5 @@ export function controlerLesStyles({ styles, catalogue, architecture }: EntreeDe
       })),
     });
   }
-  return constats;
+  return [...constats, ...styles.flatMap(style => constatsDesLiaisons(style, catalogue, architecture))];
 }
