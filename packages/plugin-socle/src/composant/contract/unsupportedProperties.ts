@@ -796,6 +796,13 @@ function aUneAnimation(node: SceneNode): boolean {
   return contientUneLiaison(lire('animations')) || contientUneLiaison(lire('manualKeyframeTracks'));
 }
 
+const SIGNALER_LA_LIMITE = 'signalez cette limite au mainteneur du plugin';
+
+/** Le geste de ce réglage, complété par le signalement de la limite, sauf s'il est déjà ce signalement. */
+function avecSignalement(geste: string): string {
+  return geste.toLowerCase().includes(SIGNALER_LA_LIMITE) ? geste : `${geste}, ou ${SIGNALER_LA_LIMITE}`;
+}
+
 type DonneeNonPortee = {
   propriete: string; valeur?: unknown; champ: string; manque: string; geste: string; lectureRefusee?: true;
   /** Pour `reactions` : ce que Figma rend de chaque destination `CHANGE_TO` consultée. */
@@ -828,7 +835,7 @@ export function donnees3dEtTemporellesNonPortees(node: SceneNode, destinations: 
     const manque = nommees.length === 0 ? reglage.manque
       : `les interactions de ce layer vers ${nommees.length === 1 ? 'le layer' : 'les layers'} ${nommees.join(', ')}, rendu sans leur comportement`;
     return [{ propriete, valeur, ...reglage, manque, ...(lues.length > 0 ? { destinations: lues } : {}),
-      geste: `${reglage.geste}, ou signalez cette limite au mainteneur du plugin` }];
+      geste: avecSignalement(reglage.geste) }];
   });
 }
 
@@ -872,7 +879,7 @@ function transformationsNonPortees(node: SceneNode, values: FigmaPropertyBag): P
   const ajouter = (propriete: string, champ: string, cisaillement = false): void => {
     const entree = REGISTRE_DES_PERTES[propriete];
     const { manque, geste } = cisaillement ? entree.cisaillement! : entree;
-    relevees.push({ propriete, champ, manque, geste: `${geste}, ou signalez cette limite au mainteneur du plugin` });
+    relevees.push({ propriete, champ, manque, geste: avecSignalement(geste) });
   };
 
   const deformation = deformationDe(values.relativeTransform);

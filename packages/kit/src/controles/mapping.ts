@@ -67,7 +67,7 @@ function layerPeint(layer: LayerLu, liaison: LiaisonLue): { nom: string; type: s
 export function rolesAdmisDuLayer(layer: LayerLu, champ: string, plage?: unknown, surcharge?: LiaisonLue['surcharge']): readonly string[] | undefined {
   if (champ !== 'fills' && champ !== 'strokes') return undefined;
   const peint = surcharge ?? layer;
-  const texte = peint.type === 'TEXT' || (champ === 'fills' && !!plage);
+  const texte = peint.type === 'TEXT' || peint.type === 'TEXT_PATH' || (champ === 'fills' && !!plage);
   const designe = texte ? undefined : roleQueLeLayerDesigne(peint);
   if (designe === 'divider' || designe === 'ring') return [designe];
   const dansUneIcone = !!surcharge && (estUneIcone(layer) || estUneIcone(surcharge) || !!surcharge.instances?.some(estUneIcone));
