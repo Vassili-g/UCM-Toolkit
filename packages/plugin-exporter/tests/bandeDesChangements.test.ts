@@ -69,6 +69,26 @@ test('P47 une base sans styles montre le premier style en nouveau', async () => 
   const ligne = comme(document.body.querySelector('.ligne-changement[data-nature="nouvelle"]'));
   assert.match(ligne.textContent, /aube/);
 });
+test('un style de texte nouveau montre ses valeurs dans la colonne après la publication', async () => {
+  const { aplatirLesTokens } = await import('../src/tokens/changements');
+  const { changementsDuContenu } = await import('../src/tokens/baseDesChangements');
+  const { createBandeDesChangements } = await import('../src/ui/components/BandeDesChangements');
+  ouvrir();
+  const ancien = aplatirLesTokens({ theme: { marge: { $type: 'number', $value: 8 } } });
+  const nouveau = aplatirLesTokens({ styles: { typography: { corps: { $type: 'typography', $value: {
+    fontFamily: 'Police inventée', fontWeight: 400, fontSize: { value: 16, unit: 'px' }, lineHeight: 1.5, letterSpacing: { value: 0, unit: 'px' },
+  } } } } });
+  const changements = changementsDuContenu(nouveau, { etat: 'non-lu', raison: 'Dépôt non choisi' }, null, { aplati: ancien } as Parameters<typeof changementsDuContenu>[3]);
+  const ui = createBandeDesChangements({ onActualiser() {} });
+  document.body.append(ui.element);
+  ui.mettre(changements, []);
+  comme(ui.element.querySelector('.bande-element')).clic();
+  const ligne = comme(document.body.querySelector('.ligne-changement[data-nature="nouvelle"]'));
+  const apres = ligne.textContent;
+  assert.match(apres, /Police inventée/);
+  assert.match(apres, /Police inventée · 400 · 16 px · 1\.5 · 0 px/);
+  assert.match(apres, /400/);
+});
 for (const source of ['demande', 'base', 'historique', 'poste'] as const) {
   test('la source ' + source + ' garde son nom et son compte sur la bande', () => {
     const t = ouvrir();

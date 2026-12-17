@@ -80,9 +80,21 @@ function modeDeLaLigne(entree: ChangementDeToken): string {
   return modes.find(mode => avant && apres && avant.v[mode] !== apres.v[mode]) ?? modes[0] ?? '';
 }
 
+/** L'ordre de lecture d'un style de texte ; les champs d'une autre valeur composée gardent l'ordre de l'aplati. */
+const ORDRE_DES_CHAMPS = ['fontFamily', 'fontWeight', 'fontSize', 'lineHeight', 'letterSpacing'];
+
+/** Une valeur composée entière, quand la ligne ne nomme aucun champ (style nouveau ou retiré) : ses champs lisibles, séparés par « · ». `v` est une empreinte, jamais montrée. */
+function resumeDesChamps(champs: NonNullable<FeuilleAplatie['c']>[string]): string {
+  const rang = (nom: string) => (ORDRE_DES_CHAMPS.includes(nom) ? ORDRE_DES_CHAMPS.indexOf(nom) : ORDRE_DES_CHAMPS.length);
+  return Object.entries(champs).sort(([a], [b]) => rang(a) - rang(b))
+    .map(([, { a, h }]) => (a?.startsWith('@') ? enSegments(a.slice(1)) : a ?? h)).filter(texte => texte !== undefined).join(' · ');
+}
+
 function lireLaValeur(feuille: FeuilleAplatie | undefined, mode: string, champ?: string): ValeurDeChangement | undefined {
   const couleur = champ === undefined ? feuille?.h?.[mode] : feuille?.c?.[mode]?.[champ]?.h;
   const texte = champ === undefined ? feuille?.a?.[mode] : feuille?.c?.[mode]?.[champ]?.a;
+  const champs = champ === undefined ? feuille?.c?.[mode] : undefined;
+  if (texte === undefined && couleur === undefined && champs) return { texte: resumeDesChamps(champs) };
   if (texte === undefined && couleur === undefined) return undefined;
   const lisible = couleur?.length === 9 && couleur.toUpperCase().endsWith('FF') ? couleur.slice(0, 7) : couleur;
   return { texte: texte?.startsWith('@') ? enSegments(texte.slice(1)) : texte ?? lisible!, couleur };
