@@ -4,8 +4,7 @@
  * lot. Écrit aussi celles de sorte `delier` (C93) : retirer la liaison d'une
  * épaisseur de contour ou d'un rayon qui ne dessine rien (`ecrireLesLiaisonsSansEffet`).
  *
- * Le fichier doit toujours déclarer UCM, relu au début du lot et après la dernière attente de chaque correction, sinon
- * rien n'est écrit (`non-ucm`). Chaque correction relit ensuite ce que
+ * Hors UCM, seules les sortes que `ecrireLeLot` admet s'écrivent ; les autres sautent `non-ucm`. Chaque correction relit ce que
  * l'analyse avait lu : le layer existe (`objet-change`), les valeurs de son
  * variant sont celles de `aRelire.axes` (`objet-change`), la liaison du champ
  * porte le nom de `aRelire.avant` et, quand la correction donne `cible.variable`, la clé de cette variable (`fait-faux` : une autre variable

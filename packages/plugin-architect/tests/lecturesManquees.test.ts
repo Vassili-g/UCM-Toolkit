@@ -8,11 +8,12 @@ import type { ResultatSansPublication } from 'ucm-plugin-socle/src/composant/con
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 
 import type { PluginMessage } from '../src/messages';
+import { constatsDuMoteur } from '../src/constatsDuMoteur';
 import { lireLeReleve } from '../src/releveDuComposant';
 import { catalogueDeFigma, informationDuPremierVariant, reinitialiserLAnalyse, traiterAvec, type Lecteurs, type SujetAAnalyser } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { atelierDeCalques, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
-import { racineEnUcm } from './outils/declarationDuFichier';
+import { avecLaDeclaration, racineEnUcm } from './outils/declarationDuFichier';
 
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
 const boite = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
@@ -112,24 +113,27 @@ function releveDe(lecture: Partial<ReleveDeComposant['lecture']>): ReleveDeCompo
 
 /** Ce qu'un lecteur refuse ou rend à moitié : le moteur coupé par son budget, et les lectures du fichier qui lèvent. */
 interface Refus {
+  readonly releve?: ReleveDeComposant;
+  readonly moteur?: ResultatInterne;
+  readonly ucm?: boolean;
   readonly couverture?: { etat: 'partielle'; lus: number; nonLus: number | 'inconnu' };
   readonly lectures?: readonly ('regles' | 'niveau' | 'ignores')[];
 }
 
 async function statutAvec(lecture: Partial<ReleveDeComposant['lecture']>, refus: Refus = {}) {
   const envoyes: PluginMessage[] = [];
-  const contexte: Contexte = { figma: { root: racineEnUcm } as unknown as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} };
+  const contexte: Contexte = { figma: avecLaDeclaration({ root: racineEnUcm }, texteDeLArchitectureDuFichier(refus.ucm ?? true)) as unknown as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} };
   const lecteurs: Lecteurs = {
     async sujet() {
       return { cle: 'Alert', noeud: { id: 'jeu-Alert' } as never, noeuds: ['jeu-Alert', 'v-Alert'] } satisfies SujetAAnalyser;
     },
     async releve() {
-      return { statut: 'lu', releve: releveDe(lecture) };
+      return { statut: 'lu', releve: refus.releve ?? releveDe(lecture) };
     },
     async catalogue() {
       return catalogueVide;
     },
-    moteur: async (): Promise<ResultatSansPublication> => ({ etat: 'calculee', interne: { warnings: [], parties: new Map(), localisations: new Map(), couverture: refus.couverture ?? { etat: 'complete' } } as unknown as ResultatInterne }),
+    moteur: async (): Promise<ResultatSansPublication> => ({ etat: 'calculee', interne: refus.moteur ?? { warnings: [], parties: new Map(), localisations: new Map(), couverture: refus.couverture ?? { etat: 'complete' } } as unknown as ResultatInterne }),
     ...(refus.lectures?.includes('regles') ? { regles: async () => { throw new Error('refusée'); } } : {}),
     ...(refus.lectures?.includes('niveau') ? { niveau: async () => { throw new Error('refusé'); } } : {}),
     ...(refus.lectures?.includes('ignores') ? { ignores: async () => { throw new Error('refusés'); } } : {}),
@@ -407,3 +411,61 @@ test('un fichier déclaré libre demande de choisir entre deux libraries de toke
   assert.equal(analyse, null);
   assert.ok(envoyesDeLaDerniereAnalyse.some(({ type }) => type === 'library-a-choisir'));
 });
+
+for (const cas of ['supprimee', 'introuvable', 'refusee', 'inventaire-refuse', 'distante'] as const) {
+  test(`C41 transmet la preuve de la liaison, ${cas}`, async () => {
+    const { a, racine } = composant();
+    const variable = variableFigma('absente', 'c', 'composants/carte/encre', 'FLOAT', { m: 8 }, cas === 'distante');
+    const { port } = portDeTest([collectionFigma('c', 'Nuancier', ['Valeur'], [])], [], [variable]);
+    const variables = { ...port,
+      getVariableByIdAsync: async () => {
+        if (cas === 'refusee') throw new Error('Lecture refusée');
+        return cas === 'introuvable' ? null : variable;
+      },
+      getLocalVariablesAsync: async () => {
+        if (cas === 'inventaire-refuse') throw new Error('Inventaire refusé');
+        return [];
+      },
+    };
+    const issue = await lireLeReleve(a.port(variables), racine);
+    assert.equal(issue.statut, 'lu');
+    if (issue.statut !== 'lu') return;
+    const liaisons = toutesLesLiaisons(issue.releve);
+    const attendue = cas === 'inventaire-refuse' || cas === 'distante' ? undefined : cas;
+    assert.deepEqual(liaisons.map(({ liaison }) => [liaison.variable.id, liaison.champ, liaison.lecture]), [
+      ['absente', 'paddingLeft', attendue], ['absente', 'fills', attendue],
+    ]);
+    assert.ok(liaisons.every(({ liaison }) => liaison.illisible === (cas === 'introuvable' || cas === 'refusee' ? true : undefined)));
+    assert.ok(!issue.releve.variants[0].layers[0].valeursEnDur.some(({ champ }) => champ === 'paddingLeft'));
+    if (cas === 'supprimee' || cas === 'inventaire-refuse') {
+      assert.deepEqual(issue.releve.lecture.manquees, []);
+      assert.ok(liaisons.every(({ liaison }) => liaison.variable.nom === variable.name && liaison.variable.cle === variable.key && liaison.variable.collection === 'Nuancier'));
+      const ancien = await lireLeReleve(a.port({ ...variables, getLocalVariablesAsync: async () => [variable] }), racine);
+      assert.equal(ancien.statut, 'lu');
+      if (ancien.statut === 'lu') {
+        const sansPreuve = structuredClone(issue.releve);
+        for (const { liaison } of toutesLesLiaisons(sansPreuve)) delete liaison.lecture;
+        assert.deepEqual(sansPreuve, ancien.releve);
+      }
+    }
+
+    const moteur = { couverture: { etat: 'complete' }, warnings: ['variable absente'], parties: new Map([['variable absente', {
+      titre: 'Layer « racine », padding : Variable introuvable.', impact: 'Valeur absente.', action: 'Remplacez la variable.', famille: 'variables',
+    }]]), localisations: new Map([['variable absente', ['racine']]]) } as unknown as ResultatInterne;
+    const historique = constatsDuMoteur(moteur, new Set(['racine']));
+    assert.deepEqual(constatsDuMoteur(moteur, new Set(['racine']), { releve: issue.releve, architectureUcm: true }), historique);
+    const libres = constatsDuMoteur(moteur, new Set(['racine']), { releve: issue.releve, architectureUcm: false });
+    const c41 = libres.filter(({ code }) => code === 'C41');
+    assert.equal(c41.length, cas === 'supprimee' ? 2 : 0);
+    const analyse = await statutAvec(issue.releve.lecture, { releve: issue.releve, moteur, ucm: false });
+    assert.deepEqual(analyse?.constats.filter(({ code }) => code === 'C41').map(({ faits }) => [faits.variable, faits.champ]).sort(), c41.map(({ faits }) => [faits.variable, faits.champ]).sort());
+
+    for (const constat of c41) {
+      assert.equal(constat.correction, undefined);
+      assert.equal(constat.question, undefined);
+      assert.equal(constat.faits.issue, 'supprimee');
+      assert.equal(constat.faits.variable, 'absente');
+      assert.match(String(constat.faits.action), /Remplacez/);
+    }
+  });
+}

@@ -43,6 +43,8 @@ export interface LiaisonLue {
   provenance?: 'composant-principal' | 'instance' | 'style' | 'homologue-introuvable';
   /** La variable liée ne s'est pas lue : seul `variable.id` est sûr, `cle`, `nom` et `collection` sont vides. */
   illisible?: true;
+  /** Une suppression prouvée conserve les faits lus de la variable ; `introuvable` et `refusee` accompagnent `illisible`. */
+  lecture?: 'supprimee' | 'introuvable' | 'refusee';
   variable: {
     id: string; cle: string; nom: string; collection: string; distante: boolean;
     /** La clé publiée de la collection d'une variable distante, tirée de son identifiant. Absente pour une variable locale ou quand l'identifiant n'en porte pas. */

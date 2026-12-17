@@ -40,6 +40,7 @@ import { compter } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { cleDeCollectionDeBibliotheque } from 'ucm-plugin-socle/src/identifiantsDeLibrary';
 import { AnalyseAnnulee, creerContexteCooperatif, type ContexteCooperatif, type JetonDAnnulation } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 
+import { estSupprimee } from './lecture';
 import { liaisonsDuNoeudCooperatives, liaisonsDuStyle, type NoeudLu, type SegmentsPartages, type StyleLu } from './consommateurs';
 import { decouper, estUneDependanceDeLImbrique, LiaisonsDesMaitres, marquerLImbrique } from './imbriquesDuReleve';
 import { liaisonsDesSurcharges, type PortDuComposant } from './lectureDuComposant';
@@ -220,6 +221,8 @@ function dimensionsDe(noeud: NoeudLu, manquees: Manquee[]): LayerLu['dimensions'
  * ne se lit jamais deux fois, même si deux demandes se croisent.
  */
 class Lecteur implements LecteurDePeintures {
+  private locales: Promise<ReadonlySet<string> | null> | undefined;
+  private readonly issues = new Map<string, NonNullable<LiaisonLue['lecture']>>();
   private readonly demandees = new Set<string>();
   private readonly styles = new Map<string, string | null>();
   private readonly ressources: MemoireDeRessources;
@@ -294,8 +297,15 @@ class Lecteur implements LecteurDePeintures {
     this.demandees.add(`variable ${id}`);
     const fait = await this.ressources.variable(id);
     if (fait.etat.etat === 'refuse') {
+      this.issues.set(id, fait.etat.raison === 'leve' ? 'refusee' : 'introuvable');
       this.manquees.push({ layer, champ, motif: premiere && fait.etat.raison === 'leve' ? fait.etat.message ?? '' : 'variable illisible' });
       return null;
+    }
+    if (fait.provenance.origine === 'locale') {
+      this.locales ??= this.port.variables.getLocalVariablesAsync()
+        .then((variables) => new Set(variables.map((variable) => variable.id)), () => null);
+      const locales = await this.locales;
+      if (locales !== null && estSupprimee({ id, remote: false }, locales)) this.issues.set(id, 'supprimee');
     }
     const { key, name, variableCollectionId } = fait.etat.valeur;
     const identifiant = variableCollectionId?.etat === 'acquis' ? variableCollectionId.valeur : '';
@@ -319,8 +329,8 @@ class Lecteur implements LecteurDePeintures {
       const lue = await this.variable(variable, porteur, propriete);
       liaisons.push(
         lue
-          ? { ...decouper(propriete), porteur, variable: lue }
-          : { ...decouper(propriete), porteur, illisible: true, variable: { id: variable, cle: '', nom: '', collection: '', distante: false } },
+          ? { ...decouper(propriete), porteur, variable: lue, ...(this.issues.has(variable) ? { lecture: this.issues.get(variable) } : {}) }
+          : { ...decouper(propriete), porteur, illisible: true, lecture: this.issues.get(variable), variable: { id: variable, cle: '', nom: '', collection: '', distante: false } },
       );
     }
     return liaisons;

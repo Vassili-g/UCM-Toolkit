@@ -44,7 +44,7 @@ test('une variable partagée par 90 layers se lit une fois, et les autres faits 
   const issue = await lireLeReleve(portDuComposant, jeu);
   assert.equal(issue.statut, 'lu');
   if (issue.statut !== 'lu') return;
-  for (const id of ['partagee', 'illisible', 'inconnue', 'collection:c']) assert.equal(appels.get(id), 1, id);
+  for (const id of ['partagee', 'illisible', 'inconnue', 'collection:c', 'local:variables']) assert.equal(appels.get(id), 1, id);
   const { releve } = issue as { releve: ReleveDeComposant };
   assert.equal(releve.variants.length, 90);
   // Une entrée par liaison illisible, la première avec le motif de Figma.
@@ -64,7 +64,7 @@ test('une variable partagée par 90 layers se lit une fois, et les autres faits 
     ...releve,
     lecture,
     variants: releve.variants.map((variant) => ({
-      ...variant, layers: variant.layers.map(({ blendMode, flouArrierePlan, effetVisible, decoupe, ...layer }) => layer),
+      ...variant, layers: variant.layers.map(({ blendMode, flouArrierePlan, effetVisible, decoupe, ...layer }) => ({ ...layer, liaisons: layer.liaisons.map(({ lecture: _issue, ...liaison }) => liaison) })),
     })),
   };
   assert.equal(createHash('sha256').update(JSON.stringify(autresFaits)).digest('hex'), EMPREINTE_DU_RELEVE);

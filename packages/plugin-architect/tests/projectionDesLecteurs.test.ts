@@ -167,7 +167,7 @@ test('le relevé lit ces champs dans cet ordre et en tire ces layers', async () 
     ],
     lecture: { layersLus: 8, layersNonLus: 0, variantsNonLus: [], manquees: [], emplacementsLus: true },
   });
-  assert.deepEqual([...appels.entries()], [['collection:c', 1], ['taille', 1], ['fond', 1]], 'chaque variable et chaque collection se lisent une fois');
+  assert.deepEqual([...appels.entries()], [['collection:c', 1], ['taille', 1], ['local:variables', 1], ['fond', 1]], 'chaque variable et chaque collection se lisent une fois');
 });
 
 test('la lecture de la vue Composant lit ces champs dans cet ordre et en tire ces calques, liaisons et valeurs en dur', async () => {

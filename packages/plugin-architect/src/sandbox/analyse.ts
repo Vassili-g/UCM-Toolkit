@@ -2603,7 +2603,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       etape('controle-fusion');
       const variantsDuReleve = releve.variants;
       const information = informationDuPremierVariant({ variants: variantsDuReleve });
-      const duMoteur = constatsDuMoteur(moteur, new Set(variantsDuReleve.map((variant) => variant.id)));
+      const duMoteur = constatsDuMoteur(moteur, new Set(variantsDuReleve.map((variant) => variant.id)), { releve, architectureUcm });
       const estUnePiece = estUnePieceInterne(releve);
       // Les anomalies d'une pièce analysée seule sont celles de son hôte : celles du moteur jugeraient ses sous-pièces sur le nom de la pièce.
       const anomalies = estUnePiece ? (couleursJugees ?? []).filter(({ verdict }) => verdict === 'anomalie') : moteur.couleursDesPieces;

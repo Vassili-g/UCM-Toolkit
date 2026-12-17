@@ -78,7 +78,7 @@ Tokens restent masqués tant qu'aucun constat de style n'existe.
 
 Dans un fichier dont `documentEnUcmComplet` est faux, l'analyse du mode Composant
 s'exécute et ne garde que les constats de `CONSTATS_DE_LA_STRUCTURE_LIBRE` du kit
-(C18, C21, C24, C25, C29, C81, C86, C93), à l'écran et dans les corrections retenues pour Appliquer ;
+(C18, C21, C24, C25, C29, C41, C81, C86, C93), à l'écran et dans les corrections retenues pour Appliquer ;
 une correction ou une question suit son constat. Le message `analyse` porte
 `architecture: 'libre'`. Aucune clé d'Ignorer rangée ne s'applique, et aucun sceau
 ni aucune marque ne se pose. Le catalogue de la library garde toutes ses
@@ -91,7 +91,15 @@ Le contrôle UCM reste limité aux remplissages et aux contours.
 C21 compare les clés des variables liées aux calques homologues et compte les
 variants distincts. Il ne déduit aucune exception d'un rôle ou d'un axe UCM.
 Sa carte demande « Vérifiez la liaison » et ne propose aucune correction.
-C41 reste fermé, car les liaisons relevées ne portent pas de preuve de suppression.
+C41 demande un remplacement seulement si la variable liée est supprimée.
+La suppression suit `estSupprimee`, déjà utilisée par `lireLesVariables`.
+Figma doit rendre un objet non distant absent d'un inventaire local lu en entier.
+La liaison garde son identifiant, son champ et son issue de lecture dans le relevé.
+Une suppression prouvée ajoute seulement son issue aux faits lus de la liaison.
+Un inventaire refusé laisse la variable rendue par Figma lisible, sans manquée nouvelle.
+Un retour absent, une exception ou un inventaire local refusé ne prouve aucune suppression.
+C41 reste alors absent en structure libre. La carte ne propose aucune correction.
+En structure UCM, C41 conserve les résultats du moteur.
 
 C86 cherche dans la library retenue le même chemin littéral et le même type.
 Le scope doit admettre le champ du calque selon `scopeAdmetLeChamp` (D11).
@@ -179,9 +187,9 @@ de Préparation.
 La ligne du sceau, Ignorer et Ne plus proposer sont masqués. La structure UCM
 garde ces gestes et ne montre pas la ligne des collections.
 
-Appliquer écrit les corrections de sorte `liaison`, par le même chemin
+Appliquer écrit les corrections de sorte `liaison`, `delier` et `nom-de-calque`, par le même chemin
 qu'en structure UCM (relecture, import par clé, un point d'annulation). Les sortes
-`delier`, `regles`, `nom-de-valeur` et `exposition-instance` sont sautées `non-ucm`.
+`regles`, `nom-de-valeur` et `exposition-instance` sont sautées `non-ucm`.
 
 L'arbre suit la distinction Figma entre collections et groupes. Un groupe
 vient des segments `/` du nom Figma, et de rien d'autre :
