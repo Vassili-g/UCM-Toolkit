@@ -131,7 +131,7 @@ test('un refus du kit se lit en orange dans la carte de sa collection, sans bloq
   assert.equal(texte(puce), '');
   assert.equal(puce.title, TEXTES.publication.constatsAVerifier(1));
   assert.equal(puces.some((element) => element.classList.contains('ton-bloquant')), false, 'aucune puce rouge');
-  assert.match(theme.textContent, /Un token de la collection « theme » ne peut pas s’écrire dans les fichiers pour le code/);
+  assert.ok(theme.textContent.includes(TEXTES.sorties.refus(1, 'theme')));
   assert.ok(theme.textContent.includes(TEXTES.sorties.refusLimiteAction));
   assert.ok(theme.textContent.includes(TEXTES.sorties.refusImpact));
   assert.equal(ui.vue('tokens').querySelectorAll('.tokens-alertes .carte-constat').length, 0);

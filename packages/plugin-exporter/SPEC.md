@@ -1336,9 +1336,10 @@ l'état de chaque fichier et les dépose.
 - **Un refus du kit** (`reference-nulle`, `cycle`, `deux-axes`, `collection-etendue`, `espace-de-couleur`,
   `modes-illisibles`, `type-absent`) devient un constat à vérifier, sans `severite`, un par couple (collection du
   token, sorte de refus) : la collection est le préfixe le plus long du chemin, et le titre la nomme comme les autres
-  points de la carte des collections. La sorte est « à corriger » pour `reference-nulle` et `cycle` (« Corrigez ce
-  token dans Figma »), « limite des fichiers » pour les autres (« Rien à corriger dans Figma », avec le geste de
-  désactiver les fichiers pour le code). `construireLeContenu` le range dans `aVerifier`, jamais dans `bloquants` ;
+  points de la carte des collections. La sorte est « à corriger » pour `reference-nulle` et `cycle` : le designer
+  corrige chaque token signalé dans Figma, puis actualise dans le plugin. Pour les autres, la sorte est « limite
+  des fichiers » : le token est correct dans Figma ; le designer désactive les fichiers pour le code dans les
+  Réglages pour ne plus voir le constat. `construireLeContenu` le range dans `aVerifier`, jamais dans `bloquants` ;
   `verifierLExport` ne le refuse pas. `tokens.json` se publie seul : `sortiesAPublier` rend `null`, la demande
   n'écrit ni ne retire aucun fichier du dépôt, et `sortis` reste celui de la publication précédente. Seul le
   réglage du plugin que le kit refuse (`champsInvalides`) bloque Publier.
