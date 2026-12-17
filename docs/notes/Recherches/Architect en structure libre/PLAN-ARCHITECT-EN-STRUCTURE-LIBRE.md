@@ -114,7 +114,7 @@ La vague V1 ouvre les constats que le fichier prouve seul. Chaque lot pose `stru
   - Fichiers : `packages/plugin-architect/src/sandbox/structure.ts`, `packages/kit/src/controles/structure.ts`. Dépend de : 5.3. Agent : Codex.
 - [x] 5.5 (f21f7429) Contraste du texte (C49, partie texte) : un texte dont le type, les peintures et le fond sont prouvés par le fichier se mesure en structure libre. Une icône ou un fond inconnu reste une limite.
   - Fichiers : `packages/kit/src/controles/accessibilite.ts`. Dépend de : 5.4. Agent : Codex.
-- [ ] 5.6 Banc rejoué avec l'oracle sur la capture 0.2 et les captures de `_local/recettes/` : aucune correction fausse, compte des constats ouverts par code.
+- [x] 5.6 (banc sur f21f7429) Banc rejoué avec l'oracle sur la capture 0.2 et les captures de `_local/recettes/` : aucune correction fausse, compte des constats ouverts par code. La capture 0.2 donne 231 constats, dont 119 corrections C25 justes et aucune fausse. Les 33 constats ouverts par 5.2 à 5.5 (C21 9, C30 12, C31 10, C49 2) ne portent aucune correction. Sur les huit captures des recettes, les seules corrections sont 240 C93 par Button, qui délient l'épaisseur de contour de 60 calques sans contour visible.
   - Dépend de : 5.5. Agent : la conversation principale.
 - [ ] 5.7 Vagues V2 à V4 : maquettes des déclarations A à G, puis un lot par groupe de constats de la section 6 de l'inventaire.
   - Dépend de : 5.6. Agent : la conversation principale.
