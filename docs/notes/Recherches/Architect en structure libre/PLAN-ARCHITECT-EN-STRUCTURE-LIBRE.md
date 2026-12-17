@@ -95,7 +95,7 @@ Le but de la phase 2 : Architect fonctionne en structure libre au maximum de ses
   - Dépend de : 4.1, 4.2. Agent : la conversation principale.
 - [x] 4.4 (mainteneur, D13) Décisions : questions Q1 à Q5 de la recherche et questions de 4.3, déclarations retenues.
   - Dépend de : 4.3. Agent : le mainteneur.
-- [ ] 4.5 Maquette du mode Composant en structure libre sans token du composant : la ligne qui le dit, puis les constats de la vague V1 (Q1). Les maquettes des déclarations A à G viennent avec la vague V2. Maquette : [MAQUETTE-SANS-TOKEN.html](./Maquettes/MAQUETTE-SANS-TOKEN.html), deux questions à trancher.
+- [x] 4.5 (5d66c67f) Maquette du mode Composant en structure libre sans token du composant : la ligne qui le dit, puis les constats de la vague V1 (Q1). Les maquettes des déclarations A à G viennent avec la vague V2. Maquette : [MAQUETTE-SANS-TOKEN.html](./Maquettes/MAQUETTE-SANS-TOKEN.html), Q1 et Q2 retenues par le mainteneur.
   - Dépend de : 4.4. Agent : la conversation principale.
 
 ## Étape 5. Lots de la phase 2
