@@ -253,6 +253,8 @@
 .recherche-active { border-color: var(--texte-marque) !important; color: var(--texte) !important; }
 
 /* ---------- La barre et ses repères ---------- */
+/* La puce d'une carte qui porte des constats à vérifier : 8 px, au ton de l'alerte, sans nombre. */
+.puce-constat { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--ton); }
 .pastille-compte { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--ton); color: var(--texte-sur-ton); font-size: 11px; font-weight: 700; }
 /* La frontière entre deux vues : elle se tire à la souris. */
 .arch-poignee { flex: 0 0 7px; display: flex; align-items: center; justify-content: center; cursor: col-resize; background: var(--fond); border-left: 1px solid var(--bordure); }

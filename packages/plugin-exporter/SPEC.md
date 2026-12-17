@@ -1039,8 +1039,8 @@ Chaque ouverture crée un formulaire neuf, sans reprendre le jeton saisi.
 Une liste de dépôts illisible ouvre la gestion avec le constat et la
 réinitialisation de la liste.
 
-Le tiroir ne déplace pas le corps et n'est pas modal. Choisir une destination le garde
-ouvert sur la liste, qui marque la nouvelle destination, et l'écran ne défile pas. Échap ou un clic dehors
+Le tiroir ne déplace pas le corps et n'est pas modal. Choisir une destination le referme,
+et l'écran ne défile pas. Échap ou un clic dehors
 le referment. Échap et le bouton de fermeture rendent le focus à la destination. Le pied ferme le
 tiroir et désactive la destination pendant un envoi ou l'ouverture des Réglages.
 
@@ -1192,6 +1192,9 @@ Une collection ou une library absente de ce choix porte sur sa carte la ligne
 « Nouvelle depuis la dernière publication » ou « Nouvelle depuis votre dernier choix ».
 Un choix dont aucune entrée ne se rapproche décrit un autre fichier, et aucune carte
 ne porte alors cette ligne.
+Une carte que le designer replie le reste à chaque rendu et à chaque changement de
+destination, tant que le plugin reste ouvert, même quand elle porte un constat. Sa tête compte
+les bloquants en rouge et les constats à vérifier en orange.
 En export local, la lecture du dépôt ne fait aucun appel réseau.
 Chaque case changée met l'écran à jour sans attendre. Le sandbox range seulement
 le choix. Le Worker calcule la vue puis le contenu (`construireLeContenu`), sur sa lecture

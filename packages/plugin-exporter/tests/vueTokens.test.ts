@@ -322,3 +322,21 @@ test('7.3 sans point bloquant, le pied reste actif ; un contenu neuf sans point 
   assert.equal(t.vue('tokens').querySelectorAll('.tokens-alertes .carte-constat').length, 0);
   assert.equal(comme(pied(t).querySelector('.btn-primary')).disabled, false);
 });
+test('une collection repliée par le designer le reste au rendu suivant, et sa tête garde une puce orange pour ses constats à vérifier', () => {
+  const lecture: ReleveDesCollections = { ...releve, constats: [{ genre: 'alias-sans-cible', cibleId: 'absent', bloquant: false,
+    variables: [{ id: 'v', nom: 'text', collectionId: 'theme', collectionNom: 'theme' }] }] };
+  const t = ouvrir(initial(), {}, lecture);
+  const theme = () => comme([...cartes(t)].find(c => c.querySelector('.nom')?.textContent === 'theme'));
+  const bouton = () => comme(theme().querySelector('.tete-bouton'));
+  assert.equal(bouton().getAttribute('aria-expanded'), 'true', 'un constat ouvre la carte la première fois');
+  const orange = () => theme().querySelectorAll('.puce-constat').filter(p => p.classList.contains('ton-verifier')).map(p => p.getAttribute('aria-label'));
+  assert.deepEqual(orange(), [TEXTES.publication.constatsAVerifier(1)]);
+  bouton().clic();
+  assert.equal(bouton().getAttribute('aria-expanded'), 'false');
+  t.recevoir({ type: 'choix', etat: initial(), source: 'poste', nonLu: false });
+  assert.equal(bouton().getAttribute('aria-expanded'), 'false', 'le rendu suivant garde la carte repliée');
+  assert.deepEqual(orange(), [TEXTES.publication.constatsAVerifier(1)]);
+  bouton().clic();
+  t.recevoir({ type: 'choix', etat: initial(), source: 'poste', nonLu: false });
+  assert.equal(bouton().getAttribute('aria-expanded'), 'true');
+});

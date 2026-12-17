@@ -173,3 +173,17 @@ test('`poser` change la case d’une rangée sans appeler le rappel', () => {
   assert.equal(comme(rangee.caseACocher).checked, false);
   assert.deepEqual(appels, []);
 });
+
+test('un constat ouvre la carte, sauf quand le designer l’a repliée, et une puce orange signale les constats à vérifier', () => {
+  const carte = (replie: boolean) => creerCarteCochable({
+    libelleDeLaCase: 'Exporter theme', auChangement: () => {}, depliable: true, replie, aVerifier: 2, titreDesAVerifier: '2 constats à vérifier',
+    pile: [document.createElement('span')], droite: [document.createElement('span')], constat: document.createElement('div'),
+  });
+  assert.equal(comme(carte(false).corps).hidden, false);
+  const repliee = carte(true);
+  assert.equal(comme(repliee.corps).hidden, true);
+  const puces = comme(repliee.droite).querySelectorAll('.puce-constat');
+  assert.deepEqual(puces.map((p) => [p.classList.contains('ton-verifier'), p.getAttribute('aria-label'), p.textContent]), [[true, '2 constats à vérifier', '']]);
+  repliee.poserLesComptes({ aVerifier: 0 });
+  assert.equal(comme(repliee.droite).querySelectorAll('.puce-constat').length, 0);
+});

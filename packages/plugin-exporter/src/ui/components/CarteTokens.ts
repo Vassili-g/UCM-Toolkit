@@ -109,10 +109,15 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
   /** Vrai de `attendreLaRelecture()` à `finirLaRelecture()`. `resumeDuChoix()` rend alors le dernier résumé tant que le choix manque. */
   let relecture = false;
   let dernierResume: string | null = null;
+  /** Les cartes que le designer a repliées : un constat ne les rouvre plus, jusqu'à ce qu'il les déplie. */
+  const repliees = new Set<string>();
+  const suivreLeDepliage = (id: string) => (ouverte: boolean) => {
+    if (ouverte) { depliees.add(id); repliees.delete(id); } else { depliees.delete(id); repliees.add(id); }
+  };
   const depliees = new Set<string>();
   const stylesDejaVus = new Set<SorteDeStyles>();
   let cartesDeStyles: readonly HTMLElement[] = [];
-  const cartesCochables = new Map<string, { carte: ReturnType<typeof creerCarteCochable>; prefixe: string; bloquants: number }>();
+  const cartesCochables = new Map<string, { carte: ReturnType<typeof creerCarteCochable>; prefixe: string; bloquants: number; aVerifier: number }>();
 
   /** Les deux lignes grises d'une carte, séparées par le point médian de la maquette. */
   const ligneGrise = (gauche: string, droite: string) => `${gauche} · ${droite}`;
@@ -199,11 +204,12 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       for (const phrase of aVerifier) constat.append(creerAlerte('verifier', { texte: phrase }));
       const conflits = conflitsDe('collection', c.id);
       const nombreDeBloquants = points.length + constats.filter(point => point.bloquant).length + conflits.length;
+      const nombreAVerifier = constats.filter(point => !point.bloquant).length + aVerifier.length;
       const carteCollection = creerCarteCochable({
         signe: 'variable', bloquants: nombreDeBloquants, constat: nombreDeBloquants || constats.length || aVerifier.length ? constat : undefined,
         libelleDeLaCase: TEXTES.tokens.exporterCollection(c.nom), depliable: true, pile: creerPileDeCarte(c.nom, [meta, ...mentionDApparue(etat.apparues.collections, c.nom)]),
-        deplie: depliees.has(c.id),
-        auDepliage(ouverte) { if (ouverte) depliees.add(c.id); else depliees.delete(c.id); },
+        deplie: depliees.has(c.id), replie: repliees.has(c.id), auDepliage: suivreLeDepliage(c.id),
+        aVerifier: nombreAVerifier,
         auChangement(coche) {
           if (nonLu || occupee || relecture || declaree || !etat) return;
           etat = cocherUneCollection(etat, c.id, coche);
@@ -211,7 +217,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
           onChoix?.(rangerLeChoix(etat));
         },
       });
-      cartesCochables.set(c.id, { carte: carteCollection, prefixe: c.prefixe, bloquants: nombreDeBloquants });
+      cartesCochables.set(c.id, { carte: carteCollection, prefixe: c.prefixe, bloquants: nombreDeBloquants, aVerifier: nombreAVerifier });
       carteCollection.poserLEtat(!c.exportee ? 'vide' : restreinte(c) ? 'partiel' : 'coche');
       carteCollection.poserEcartee(!c.exportee);
       carteCollection.caseACocher.disabled = nonLu || occupee || relecture || declaree;
@@ -284,8 +290,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       pile[0].append(nature);
       const carteLibrary = creerCarteCochable({
         libelleDeLaCase: TEXTES.tokens.exporterLibrary(nom), depliable: true, pile, signe: 'library', bloquants: conflits.length,
-        deplie: depliees.has(l.key),
-        auDepliage(ouverte) { if (ouverte) depliees.add(l.key); else depliees.delete(l.key); },
+        deplie: depliees.has(l.key), replie: repliees.has(l.key), auDepliage: suivreLeDepliage(l.key),
         auChangement(coche) {
           if (nonLu || occupee || relecture || !etat) return;
           etat = cocherUneLibrary(etat, l.key, coche);
@@ -293,7 +298,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
           onChoix?.(rangerLeChoix(etat));
         },
       });
-      cartesCochables.set(l.key, { carte: carteLibrary, prefixe: l.prefixe, bloquants: conflits.length });
+      cartesCochables.set(l.key, { carte: carteLibrary, prefixe: l.prefixe, bloquants: conflits.length, aVerifier: 0 });
       carteLibrary.poserLEtat(l.exportee ? 'coche' : 'vide');
       carteLibrary.poserEcartee(!l.exportee);
       carteLibrary.caseACocher.disabled = nonLu || occupee || relecture;
@@ -365,10 +370,10 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       points.forEach((point, rang) => constat.append(creerCarteDeConstat(carteDePoint(point, `${id}-${rang}`), {}, TEXTES.carteDeConstat)));
       const aVerifier = parCarte.get(id) ?? [];
       const carteStyle = creerCarteCochable({
-        signe: signes[style.sorte], depliable: true, deplie: depliees.has(id) || aVerifier.length > 0,
+        signe: signes[style.sorte], depliable: true, deplie: depliees.has(id) || aVerifier.length > 0, replie: repliees.has(id), aVerifier: aVerifier.length,
         pile: creerPileDeCarte(nom, [meta, ...dependances.map(TEXTES.tokens.valeursDeCollection)]),
         libelleDeLaCase: TEXTES.tokens.publierStyles(nom), bloquants: points.length, constat: points.length ? constat : undefined,
-        auDepliage(ouverte) { if (ouverte) depliees.add(id); else depliees.delete(id); },
+        auDepliage: suivreLeDepliage(id),
         auChangement(coche) {
           if (nonLu || occupee || relecture || !etat) return;
           etat = cocherUneSorteDeStyles(etat, style.sorte, coche);
@@ -376,7 +381,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
           onChoix?.(rangerLeChoix(etat));
         },
       });
-      cartesCochables.set(id, { carte: carteStyle, prefixe: id, bloquants: points.length });
+      cartesCochables.set(id, { carte: carteStyle, prefixe: id, bloquants: points.length, aVerifier: aVerifier.length });
       carteStyle.poserLEtat(!exportee ? 'vide' : exclusions.length ? 'partiel' : 'coche');
       carteStyle.poserEcartee(!exportee);
       carteStyle.caseACocher.disabled = nonLu || occupee || relecture;
@@ -418,11 +423,11 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
   function poserLesComptes(): void {
     const ordre = [...cartesCochables.values()].map(({ prefixe }) => ({ prefixe, nom: prefixe }));
     const { groupes, decochees } = rangerLesChangements(changements?.entrees ?? [], ordre);
-    for (const { carte, prefixe, bloquants } of cartesCochables.values()) {
+    for (const { carte, prefixe, bloquants, aVerifier } of cartesCochables.values()) {
       const retraits = decochees.filter(entree => entree.prefixe === prefixe);
       const nombre = nombreDeChangements(retraits.length ? retraits : groupes.find(groupe => groupe.prefixe === prefixe)?.lignes ?? []);
       carte.poserLesComptes({ compte: { nombre, retraits: retraits.length > 0, libelle: TEXTES.tokensP49.compte(nombre, retraits.length > 0) },
-        bloquants, titreDesBloquants: TEXTES.publication.pointsACorriger(bloquants) });
+        bloquants, titreDesBloquants: TEXTES.publication.pointsACorriger(bloquants), aVerifier, titreDesAVerifier: TEXTES.publication.constatsAVerifier(aVerifier) });
     }
   }
 
@@ -434,7 +439,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     conflits.forEach((conflit, rang) => {
       const porteur = conflit.porteurs.find(p => p.sorte === sorte && p.id === id)!;
       carteCochable.corps.prepend(creerCarteDeConstat(carteDeConflit(conflit, porteur, `conflit-${conflit.genre}-${rang}`), {}, TEXTES.carteDeConstat));
-      carteCochable.deplier(true);
+      if (!repliees.has(id)) carteCochable.deplier(true);
     });
   }
 
