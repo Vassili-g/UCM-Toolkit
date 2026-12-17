@@ -2913,7 +2913,7 @@ test('à l’ouverture le choix vient du poste, sinon de la dernière publicatio
   await publication.envoyer({ type: 'ui-ready' });
   const lu = choixAffiche(publication);
   assert.equal(lu.source, 'publication');
-  assert.deepEqual(lu.etat.apparues.collections.length, lu.etat.collections.length);
+  assert.deepEqual(lu.etat.apparues, { collections: [], libraries: [] });
 
   const poste = ouvrirModeTokens();
   poste.forge.lireFichier = publication.forge.lireFichier;

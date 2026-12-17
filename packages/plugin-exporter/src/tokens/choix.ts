@@ -70,7 +70,7 @@ export type EtatDuChoix = {
   styles?: StylesAffiches[];
   collections: CollectionAffichee[];
   libraries: LibraryAffichee[];
-  /** Les noms que l'alerte d'ouverture cite : vides sans choix (première ouverture). */
+  /** Les noms que leur carte signale comme nouveaux. Vides sans choix, ou quand rien ne s'y rapproche : le choix décrit alors un autre fichier. */
   apparues: { collections: string[]; libraries: string[] };
   /** Les entrées sans paire, gardées telles quelles et ignorées. */
   sansPaire: SelectionDeTokens;
@@ -187,7 +187,7 @@ export function rapprocherLeChoix(releve: ReleveDesCollections, choix: Selection
       const entree = choix?.styles?.find(s => s.sorte === sorte);
       return { sorte, exportee: entree?.exportee ?? true, dossiers: [...new Set(entree?.dossiers ?? [])].sort() };
     }) } : {}),
-    apparues: choix === null ? { collections: [], libraries: [] } : {
+    apparues: choix === null || (paires.size === 0 && pairesLibraries.size === 0) ? { collections: [], libraries: [] } : {
       collections: collections.filter(({ origine }) => origine === 'apparue').map(({ nom }) => nom),
       libraries: libraries.filter(({ origine }) => origine === 'apparue').map(({ nom }) => nom),
     },
