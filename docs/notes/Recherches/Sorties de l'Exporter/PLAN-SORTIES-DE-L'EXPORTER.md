@@ -18,7 +18,7 @@ Au plus deux agents travaillent en même temps, plus la conversation principale.
 | D | 3.3, puis 3.4 (`implementeur`) | 3.1, 3.2 |
 | E | 3.5 (`implementeur`) et 3.6 (`implementeur`) | 2.3 |
 | F | 4.2 (`implementeur-exigeant`) et 5.1 (`implementeur`) | 3.5, 4.1 |
-| G' | 4.3, puis 4.4, 4.5 et 4.6 (`implementeur-exigeant`, puis `implementeur`) | 3.6, 4.2 |
+| G' | 4.3, puis 4.4 à 4.7 (`implementeur-exigeant`, puis `implementeur` et Codex) | 3.6, 4.2 |
 | G | 6.1 à 6.3 (conversation principale, `verificateur`), puis 7.1 (mainteneur) | tout |
 
 ## Étape 0. Mesures et décisions
@@ -70,13 +70,15 @@ Au plus deux agents travaillent en même temps, plus la conversation principale.
   - Fichiers : `src/ui/calculDesTokens*.ts`, `src/tokens/contenuConstruit.ts`, `src/depot.ts`, `src/messages.ts`, le rangement des réglages par dépôt. Dépend de : 3.5, 4.1. Agent : `implementeur-exigeant`.
 - [x] 4.3 (cae5d16f) Interface des sorties, fidèle à la maquette validée (`Maquettes/MAQUETTE-SORTIES.html`, écrans 1 à 6) : la section Fichiers envoyés et ses comptes, le refus rangé dans la carte de sa collection, l'interrupteur « Fichiers pour le code » des Réglages avec ses deux choix et son dossier, grisés quand `ucm.config.json` impose le réglage. Le sélecteur de dépôt du pied montre aussi l'état de la connexion quand elle réussit, en plus du refus montré depuis P23 3.4 (demande du mainteneur). Ce signe passe d'abord par un écran de la maquette. Chaque valeur visuelle de la maquette citée dans le prompt, et un test qui compare la galerie à la maquette. États de galerie pour chaque écran.
   - Fichiers : `src/ui/`, `galerie/`. Dépend de : 3.6, 4.2. Agent : `implementeur-exigeant`.
-- [ ] 4.4 (en cours : Codex) Textes de l'interface et de la demande de fusion (liste des fichiers de sortie modifiés), par la skill `rediger-diagnostics-ucm`. Le corps de la demande dit d'où vient le réglage, plugin ou `ucm.config.json`, pour qu'un développeur sache que la CLI ne connaît pas un réglage fait dans le plugin seul.
-  - Le lot tranche aussi trois textes provisoires de 4.3 : « nouveau » sur la rangée d'un fichier ajouté, le libellé de la connexion refusée et le message d'un dossier refusé.
+- [x] 4.4 (9a327c59) Textes de l'interface et de la demande de fusion (liste des fichiers de sortie modifiés), par la skill `rediger-diagnostics-ucm`. Le corps de la demande dit d'où vient le réglage, plugin ou `ucm.config.json`, pour qu'un développeur sache que la CLI ne connaît pas un réglage fait dans le plugin seul.
+  - Le lot tranche aussi trois textes provisoires de 4.3 : « nouveau » sur la rangée d'un fichier ajouté, le libellé de la connexion refusée et le message d'un dossier refusé. Les trois restent tels quels.
   - Fichiers : `src/ui/textes/`, `src/depot.ts`. Dépend de : 4.3. Agent : `implementeur`.
 - [ ] 4.5 (en cours : implementeur) Le réglage des fichiers s'affiche dans les Réglages même quand le designer n'est pas passé par le mode Tokens : `src/code.ts` envoie `sorties-du-plugin` à l'ouverture des Réglages, pas seulement pendant une lecture des tokens. Test du routeur.
   - Fichiers : `src/code.ts`, `tests/`. Dépend de : 4.3. Agent : `implementeur`.
 - [ ] 4.6 Une seule source pour le type et le compte d'un fichier de sortie. `fichiersDeSortie` du kit rend `type` (le `$type` du fichier, absent pour un fichier unique) et `nombre` (ses tokens). `sortiesAffichees` les lit, et `typeDuFichier` de `src/tokens/sorties.ts`, qui retrouve le type par le nom du fichier, disparaît. Montée de version du kit, faite quand P46 ne touche plus au kit.
-  - Fichiers : `packages/kit/src/lecteurs/fichiers-de-sortie.mjs`, `src/tokens/sorties.ts`. Dépend de : 4.3. Agent : `implementeur`.
+  - Fichiers : `packages/kit/src/lecteurs/fichiers-de-sortie.mjs`, `src/tokens/sorties.ts`. Dépend de : 4.3. Agent : Codex, avec 4.7.
+- [ ] 4.7 Textes des refus du kit. Chaque `detail` d'un refus de sortie (`packages/kit/src/lecteurs/sorties-tokens.mjs`, `valeurs-de-sortie.mjs`) dit le fait en mots du designer, sans répéter la conséquence ni le geste que le point bloquant de l'Exporter porte déjà. Les réécritures partent des propositions du lot 4.4 et de l'écran 3 de la maquette.
+  - Fichiers : les deux fichiers du kit, leurs tests. Dépend de : 4.4. Agent : Codex, avec 4.6, pour une seule montée de version du kit.
 
 ## Étape 5. La CLI
 
@@ -86,7 +88,7 @@ Au plus deux agents travaillent en même temps, plus la conversation principale.
 ## Étape 6. Documentation, vérification, publication
 
 - [ ] 6.1 Documentation. `packages/plugin-exporter/SPEC.md` (dépôt de plusieurs fichiers, sorties), la clé `sorties` à son domicile, une section « Sorties » de la page `FORMAT-TOKENS-UCM.html` par son générateur (`docs/inventaire/tokens/`), `CHANGELOG.md` du kit et de la CLI, `VALIDATIONS-MVP.md`.
-  - Dépend de : 4.4 à 4.6, 5.1. Agent : la conversation principale.
+  - Dépend de : 4.4 à 4.7, 5.1. Agent : la conversation principale.
 - [ ] 6.2 Vérification complète : `npm test`, `npm run typecheck`, `npm run build`, `npm run build:plugin -- exporter`, `npm run vues`, `npm run agents:diff`.
   - Dépend de : 6.1. Agent : `verificateur`.
 - [ ] 6.3 Versions et publication de `@ucm-kit/core`, `@ucm-kit/cli` et `@ucm-kit/adapter-typescript` par la skill `publier-paquets`, puis reconstruction du plugin.
