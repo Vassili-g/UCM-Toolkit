@@ -15,7 +15,7 @@ Chaque case cochée porte le hash de son commit. Le rapprochement des noms a un 
 
 ## Étape 2. L'écriture
 
-- [ ] 2.1 Le mode Tokens range C96 dans Textes et Ombres, et Appliquer écrit la correction : `setBoundVariable` sur le style de texte, `setBoundVariableForEffect` sur l'effet du style d'ombre. Un test rejoue l'analyse, puis Appliquer, puis une nouvelle analyse sans C96.
+- [x] 2.1 (40ac2cf2) Le mode Tokens range C96 dans Textes et Ombres, et Appliquer écrit la correction : `setBoundVariable` sur le style de texte, `setBoundVariableForEffect` sur l'effet du style d'ombre. Un test rejoue l'analyse, puis Appliquer, puis une nouvelle analyse sans C96.
   - Dépend de : 1.2. Agent : Codex.
 
 ## Étape 3. Le message de l'Exporter
