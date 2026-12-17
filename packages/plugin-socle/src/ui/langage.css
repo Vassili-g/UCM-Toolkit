@@ -1135,9 +1135,7 @@ button.tete-bouton {
 .carte-constat-empile:not(.carte-constat-avec-qui) .carte-constat-avant { grid-column: -3 / -1; }
 .carte-constat-empile .carte-constat-ligne > .carte-constat-paire > .carte-constat-fleche { grid-column: -3 / -2; grid-row: 2; justify-self: end; padding-right: 2px; }
 .carte-constat-empile .carte-constat-apres { grid-column: -2 / -1; grid-row: 2; }
-.carte-constat-empile .carte-constat-titres .carte-constat-paire { display: flex; gap: var(--espace-serre); grid-column: -2 / -1; grid-row: 1; }
-.carte-constat-empile:not(.carte-constat-avec-qui) .carte-constat-titres .carte-constat-paire { grid-column: -3 / -1; }
-.carte-constat-empile .carte-constat-titres .carte-constat-paire > * { grid-column: auto; grid-row: auto; }
+/* Les titres suivent les cellules des lignes : « Aujourd'hui » au-dessus des valeurs d'aujourd'hui, la flèche et « Après » au-dessus de celles d'après. */
 .carte-constat-empile .carte-constat-titres .carte-constat-fleche::before { content: '→'; }
 .carte-constat-empile .carte-constat-ligne + .carte-constat-ligne:not(.carte-constat-titres) { padding-top: 6px; border-top: 1px solid var(--filet); }
 
