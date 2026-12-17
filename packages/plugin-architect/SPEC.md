@@ -862,7 +862,8 @@ plugin n'y signale rien.
 l'hôte, ou dans l'une de ses pièces, garde les couleurs de son composant. Le
 relevé compare chaque calque de l'instance au calque de même position dans le
 maître du composant placé ([FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150)). Un glyphe échangé se compare au
-maître de son nouveau composant, jamais à celui qu'il remplace : l'échange seul
+maître de son nouveau composant ; dans une dépendance, une peinture liée à la variable que
+le maître de la dépendance pose au même emplacement reste celle de la dépendance. L'échange seul
 ne change donc aucune couleur. Un calque que le composant placé tient avec la
 même variable, ou avec la même couleur libre, ne reçoit rien, sauf dans une
 icône (C92, ci-dessous). Dans un fichier

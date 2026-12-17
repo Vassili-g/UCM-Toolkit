@@ -6,7 +6,7 @@
  * autorité, et la décide sur toute la matrice, une clé lue variant par variant
  * changerait d'un état à l'autre.
  */
-import { etatDeLaPeintureDInstance, peintureVisible, type PeintureEtLiaison } from '@ucm-kit/core/controles';
+import { etatDeLaPeintureDInstance, peintureVisible, peinturesAttenduesDeLaDependance, type PeintureEtLiaison } from '@ucm-kit/core/controles';
 import { toRef } from '@ucm-kit/core/format';
 import { estUnTypeDeTrace } from '@ucm-kit/core/referentiel';
 import type { PeintureLue } from '../analyse/faits';
@@ -652,6 +652,11 @@ function suffixeDansLInstance(id: string, instance: string): string {
 export interface Correspondance<N> {
   readonly noeud: N;
   readonly contrepartie: N;
+  /**
+   * Sous un glyphe échangé (P22, 12.15), le calque de même position dans le maître de la dépendance : ce que la dépendance pose à cet
+   * emplacement avant l'échange. Absent ailleurs, et quand le glyphe remplacé n'a pas les mêmes enfants que le glyphe posé.
+   */
+  readonly origine?: N;
 }
 
 /**
@@ -674,7 +679,8 @@ export interface LecteursDeCorrespondance<N extends { readonly id: string; reado
  * seule correspondance, que le moteur et Architect appellent. Les enfants s'apparient par position ; le parcours s'arrête sous un
  * SLOT et quand les nombres d'enfants diffèrent. Une instance intérieure dont le composant a changé (glyphe échangé) se compare au
  * maître de son nouveau composant, jamais à celui qu'elle remplace ; quand les maîtres sont identiques, elle garde l'instance
- * attendue, qui porte les peintures que le maître du propriétaire avait déjà posées. Une instance dont le maître ne se lit pas n'est
+ * attendue, qui porte les peintures que le maître du propriétaire avait déjà posées. Sous le glyphe échangé, `origine` rend le calque
+ * de même position du glyphe remplacé : le lecteur y lit ce que la dépendance pose, et en décide (`peinturesAttenduesDeLaDependance`). Une instance dont le maître ne se lit pas n'est
  * pas comparée.
  */
 export async function* correspondancesDeLaDependance<N extends { readonly id: string; readonly type: string }>(
@@ -684,18 +690,24 @@ export async function* correspondancesDeLaDependance<N extends { readonly id: st
   while (pile.length > 0) {
     const courant = pile.pop() as Correspondance<N>;
     yield courant;
-    const { noeud, contrepartie } = courant;
+    const { noeud, contrepartie, origine } = courant;
     const enfants = lecteurs.enfants(noeud);
     const attendus = lecteurs.enfants(contrepartie);
     if (noeud.type === 'SLOT' || enfants.length !== attendus.length) continue;
+    // Sous un glyphe échangé, l'origine descend avec lui, calque à calque, tant que ses enfants sont aussi nombreux.
+    const anciens = origine === undefined ? [] : lecteurs.enfants(origine);
+    const memeForme = origine !== undefined && anciens.length === enfants.length;
     for (const [rang, enfant] of enfants.entries()) {
       if (lecteurs.ignore(enfant)) continue;
-      if (enfant.type !== 'INSTANCE') { pile.push({ noeud: enfant, contrepartie: attendus[rang] }); continue; }
+      const ancien = memeForme ? { origine: anciens[rang] } : {};
+      if (enfant.type !== 'INSTANCE') { pile.push({ noeud: enfant, contrepartie: attendus[rang], ...ancien }); continue; }
       // Un glyphe échangé se compare au maître de son nouveau composant : ce que l'ancien portait ne lui est pas transmis.
       const posePar = await lecteurs.maitreDeLInstance(enfant);
       const prevue = attendus[rang].type === 'INSTANCE' ? await lecteurs.maitreDeLaContrepartie(attendus[rang]) : null;
       if (!posePar) continue;
-      pile.push({ noeud: enfant, contrepartie: prevue && prevue.id === posePar.id ? attendus[rang] : posePar });
+      if (prevue && prevue.id === posePar.id) { pile.push({ noeud: enfant, contrepartie: attendus[rang], ...ancien }); continue; }
+      // L'ancien glyphe reste lisible : la dépendance y pose ses propres liaisons, que le glyphe échangé peut garder.
+      pile.push({ noeud: enfant, contrepartie: posePar, origine: attendus[rang] });
     }
   }
 }
@@ -704,7 +716,8 @@ export async function* correspondancesDeLaDependance<N extends { readonly id: st
  * Les couleurs qu'un composant pose dans les dépendances qu'il contient (forme 15.0, §2.8, D3 ; F19, F20).
  *
  * Chaque calque d'une instance de dépendance se compare à sa contrepartie (`correspondancesDeLaDependance`) : un glyphe échangé se
- * compare au maître de son nouveau composant, et sa couleur propre n'est pas une couleur posée. La comparaison porte sur les liaisons
+ * compare au maître de son nouveau composant, et sa couleur propre n'est pas une couleur posée. Quand chaque liaison du calque est celle que le
+ * maître de la dépendance pose au même emplacement (`origine`), il se compare à ce maître : la liaison reste celle de la dépendance (12.15). La comparaison porte sur les liaisons
  * effectives, jamais sur `overrides`, qui exclut ce que l'instance
  * hérite du maître de son propriétaire. Une liaison qui diffère se publie ; une peinture à la main ou un contour qui diffère reçoit
  * une perte. Les couleurs se rattachent à l'instance de la dépendance : `paintPlacements` les place au slot qui porte `composes`.
@@ -754,10 +767,19 @@ export async function couleursDesDependances(
     };
     const maitre = await maitreDansLIndex(dependance, maitres);
     if (!maitre) continue;
-    for await (const { noeud, contrepartie } of correspondancesDeLaDependance(dependance, maitre, lecteurs)) {
+    for await (const { noeud, contrepartie, origine } of correspondancesDeLaDependance(dependance, maitre, lecteurs)) {
       for (const champ of BOUND_FIELDS) {
         const posee = lirePeintures(noeud, champ);
-        const attendue = lirePeintures(contrepartie, champ);
+        let attendue = lirePeintures(contrepartie, champ);
+        // Un glyphe échangé garde la liaison que le maître de la dépendance pose à cet emplacement : elle est celle de la dépendance, non une couleur de l'hôte.
+        if (origine && posee.lues && attendue.lues) {
+          const deLOrigine = lirePeintures(origine, champ);
+          const origines = deLOrigine.lues?.map((paint, indice) => peintureDuKit(paint, champ, indice, origine.id));
+          if (origines && peinturesAttenduesDeLaDependance(
+            posee.lues.map((paint, indice) => peintureDuKit(paint, champ, indice, noeud.id)),
+            attendue.lues.map((paint, indice) => peintureDuKit(paint, champ, indice, contrepartie.id)), origines,
+          ) === origines) attendue = deLOrigine;
+        }
         const differe = !memesIdentifiants(posee.aliases, attendue.aliases) || posee.libres !== attendue.libres;
         // Le relevé garde chaque peinture lue du calque, changée ou non : le jugement des pièces les compare à celles de chaque occurrence.
         if (posee.lues) {

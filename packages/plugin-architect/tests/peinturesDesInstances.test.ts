@@ -259,6 +259,56 @@ test('T83-9 une liaison posée au token de l’hôte reste un emplacement relev�
   assert.deepEqual(constatsDesCouleursDInstance(releve, 'components'), []);
 });
 
+/**
+ * P22 12.15 : `Pastille`, une dépendance de l'hôte `Hote`, pose un glyphe `Etoile` dont le tracé est lié à son token (`Pastille/color/foreground`). L'hôte
+ * y pose la dépendance avec le glyphe par défaut ou échangé contre `Lune`, dont le maître est lié à un autre token, puis peint le tracé.
+ */
+function pastilleAuGlypheEchange(d: ReturnType<typeof dessin>, glypheEchange: boolean, tracePose: unknown) {
+  const etoile = d.composant('etoile-main', 'Etoile', lie('etoile-token'));
+  const lune = d.composant('lune-main', 'Lune', lie('lune-token'));
+  const maitre = d.atelier.calque('pastille-main', 'COMPONENT', { name: 'Pastille', key: 'cle-pastille', absoluteBoundingBox: boite }, [
+    d.instance('signe-m', etoile, [d.trace('trace-m', lie('fg-token'))]),
+  ]);
+  const pose = d.instance('pose', maitre, [d.instance('signe-p', glypheEchange ? lune : etoile, [d.trace('trace-p', tracePose)])]);
+  return d.hote([pose], 'Hote');
+}
+
+test('12.15 un glyphe échangé dans une dépendance garde le token que la dépendance pose à cet emplacement : aucun emplacement changé, aucun C88', async () => {
+  const d = dessin();
+  const releve = await d.relever(pastilleAuGlypheEchange(d, true, lie('fg-token')));
+  assert.equal(layerDe(releve, 'hote', 'pose').sorte, 'dependance');
+  assert.deepEqual((layerDe(releve, 'hote', 'pose').peinturesDInstance ?? []).filter(({ inchangee }) => !inchangee), []);
+  assert.deepEqual(constatsDesCouleursDInstance(releve, 'components'), []);
+});
+
+test('12.15 un glyphe échangé dont le tracé porte un autre token que celui de la dépendance reste un C88', async () => {
+  const d = dessin();
+  const releve = await d.relever(pastilleAuGlypheEchange(d, true, lie('icon-token')));
+  assert.deepEqual(constatsDesCouleursDInstance(releve, 'components').map(({ code, layers, faits }) => [code, layers, faits.token]), [['C88', ['pose'], 'components.icon.color.icon']]);
+});
+
+test('12.15 un glyphe échangé peint en dur reste un C88', async () => {
+  const d = dessin();
+  const releve = await d.relever(pastilleAuGlypheEchange(d, true, enDur()));
+  assert.deepEqual(constatsDesCouleursDInstance(releve, 'components').map(({ code, layers, faits }) => [code, layers, faits.origine]), [['C88', ['pose'], 'en-dur']]);
+});
+
+test('12.15 un glyphe échangé qui garde le token de son propre maître ne change pas', async () => {
+  const d = dessin();
+  const releve = await d.relever(pastilleAuGlypheEchange(d, true, lie('lune-token')));
+  assert.deepEqual((layerDe(releve, 'hote', 'pose').peinturesDInstance ?? []).filter(({ inchangee }) => !inchangee), []);
+  assert.deepEqual(constatsDesCouleursDInstance(releve, 'components'), []);
+});
+
+test('12.15 sans échange de glyphe, la comparaison ne change pas : le token de la dépendance est tenu, un autre token est un C88', async () => {
+  const garde = dessin();
+  const releveGarde = await garde.relever(pastilleAuGlypheEchange(garde, false, lie('fg-token')));
+  assert.deepEqual(constatsDesCouleursDInstance(releveGarde, 'components'), []);
+  const change = dessin();
+  const releveChange = await change.relever(pastilleAuGlypheEchange(change, false, lie('icon-token')));
+  assert.deepEqual(constatsDesCouleursDInstance(releveChange, 'components').map(({ code, layers }) => [code, layers]), [['C88', ['pose']]]);
+});
+
 test('C92 : une icône posée dans BaliseAction qui garde la liaison de son maître est jugée ; une Pastille qui n’est pas une icône ne l’est pas', async () => {
   const d = dessin();
   const icone = d.composant('icon-main', 'Icon', lie('icon-token'));

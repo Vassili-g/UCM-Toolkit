@@ -76,6 +76,23 @@ export function etatDeLaPeintureDInstance(posee: PeintureEtLiaison, attendue: Pe
 }
 
 /**
+ * Les peintures qu'un champ d'un calque doit tenir dans une instance de dépendance (P22, 12.15). Un glyphe échangé se compare d'abord au maître de son
+ * nouveau composant (`attendues`), peint sans variable. Mais quand chaque peinture liée du calque porte, au même indice, la variable que le maître de la
+ * dépendance pose à cet emplacement (`origines`, le calque du glyphe qu'il remplace), la dépendance tient cette liaison : le champ se compare à ses
+ * peintures. Une peinture libre, ou liée à une autre variable, laisse la comparaison au maître du nouveau glyphe. Sans `origines`, rien ne change.
+ */
+export function peinturesAttenduesDeLaDependance(
+  posees: readonly PeintureEtLiaison[], attendues: readonly PeintureEtLiaison[], origines: readonly PeintureEtLiaison[] | null,
+): readonly PeintureEtLiaison[] {
+  if (origines === null) return attendues;
+  const liees = posees.filter(({ liaison }) => liaison && !liaison.illisible);
+  if (liees.length === 0) return attendues;
+  const tenues = liees.every(({ peinture, liaison }) => origines.some((origine) => origine.peinture.indice === peinture.indice
+    && origine.liaison && !origine.liaison.illisible && origine.liaison.variable.id === liaison?.variable.id));
+  return tenues ? origines : attendues;
+}
+
+/**
  * Sous une pièce posée, le relevé garde le tracé d'une icône, changé ou non, avec le nom du composant de l'icône : le kit le juge comme
  * une icône. Un relevé sans ce nom ne garde que l'emplacement inchangé. Une dépendance qui n'est pas une icône garde ses couleurs.
  */

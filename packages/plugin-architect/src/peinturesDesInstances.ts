@@ -5,6 +5,10 @@
  * du composant placé, après échange de glyphe. Le relevé lit les deux peintures et leurs liaisons. `peintureDInstanceChangee` du kit retient les
  * emplacements changés ; `constatsDesCouleursDInstance` les juge. Aucune règle de comparaison ne vit ici.
  *
+ * Dans une dépendance (non une pièce posée), le calque d'un glyphe échangé se compare aussi à ce que le maître de la dépendance pose au même
+ * emplacement (`origine` de la correspondance) : une peinture liée à cette variable n'est pas changée (P22, 12.15). Le choix est celui du kit
+ * (`peinturesAttenduesDeLaDependance`), le même pour l'Exporter.
+ *
  * Pour une icône certaine (P38, case 3.1), `garderInchangees` garde aussi les emplacements que `etatDeLaPeintureDInstance` dit inchangés, marqués
  * `inchangee: true` : C92 juge une icône qui garde la couleur de son maître. Pour une pièce posée (P41, décision 8), `imbriques` garde
  * l'emplacement inchangé de chaque tracé qui descend d'une icône de la pièce, et d'eux seuls : C87 juge les autres couleurs de la pièce.
@@ -25,7 +29,7 @@
  *
  * Une lecture refusée, des enfants en nombre différent ou un budget épuisé laissent l'emplacement inconnu : aucun constat.
  */
-import { etatDeLaPeintureDInstance, peintureVisible, type EmplacementInventorie, type NonLuSousInstance, type PeintureDInstance, type PeintureEtLiaison } from '@ucm-kit/core/controles';
+import { etatDeLaPeintureDInstance, peintureVisible, peinturesAttenduesDeLaDependance, type EmplacementInventorie, type NonLuSousInstance, type PeintureDInstance, type PeintureEtLiaison } from '@ucm-kit/core/controles';
 import { estUnTraceDeLIcone } from '@ucm-kit/core/referentiel';
 import type { LecteurDeChamp } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { correspondancesDeLaDependance, type LecteursDeCorrespondance } from 'ucm-plugin-socle/src/composant/contract/extractSlotTokens';
@@ -113,7 +117,7 @@ export async function peinturesDeLInstance(
   };
   const emplacements: PeintureDInstance[] = [];
   let comparees = 0;
-  for await (const { noeud, contrepartie } of correspondancesDeLaDependance(instance, maitre, lecteurs)) {
+  for await (const { noeud, contrepartie, origine } of correspondancesDeLaDependance(instance, maitre, lecteurs)) {
     await lecteur.cooperation.cederSiBesoin();
     if (comparees >= PAIRES_PAR_INSTANCE) {
       const motif = `l'instance dépasse ${PAIRES_PAR_INSTANCE} calques comparés`;
@@ -148,9 +152,12 @@ export async function peinturesDeLInstance(
       noter({ cause: 'peinture-illisible', calque: noeud.id, motif: manquees[avantLesPeintures]?.motif ?? 'lecture refusée' });
       continue;
     }
+    // Une dépendance garde son glyphe échangé : seule une pièce posée compare toujours au maître du nouveau glyphe (T83-3).
+    const origines = origine !== undefined && options.imbriques === undefined && CHAMPS.some((champ) => posee[champ].some(({ liaison }) => liaison)) ? await lecteur.peinturesDuCalque(origine, manquees) : null;
     for (const champ of CHAMPS) {
+      const attendues = peinturesAttenduesDeLaDependance(posee[champ], attendue[champ], origines?.[champ] ?? null);
       for (const lue of posee[champ]) {
-        const prevue = attendue[champ].find(({ peinture }) => peinture.indice === lue.peinture.indice) ?? null;
+        const prevue = attendues.find(({ peinture }) => peinture.indice === lue.peinture.indice) ?? null;
         const etat = etatDeLaPeintureDInstance(lue, prevue);
         const emplacement: PeintureDInstance = {
           calque: { id: noeud.id, nom: lecteur.lire<string>(noeud, 'name'), type: noeud.type }, champ, indice: lue.peinture.indice, posee: lue, attendue: prevue,
