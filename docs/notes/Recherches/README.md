@@ -32,7 +32,6 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Corpus de composants][corpus-de-composants] | Kits Figma publics capturés et rejoués comme banc de test du moteur. | Recherche en cours. |
 | [Architect en structure libre][architect-en-structure-libre] | Ouvrir l'analyse des composants d'UCM Architect aux fichiers en structure libre, avec les constats qui valent hors UCM | Recherche en cours. |
 | [Sorties de l'Exporter][sorties-de-l'exporter] | Fichiers prêts à l'emploi tirés de tokens.json : valeurs finales, un fichier par type, format TypeScript, CSS ou Style Dictionary (P52). | Recherche en cours. |
-| [Styles liés à des variables périmées][styles-lies-a-des-variables-perimees] | Relier les styles locaux aux variables du fichier quand ils citent une variable renommée ou d'une ancienne library. | Recherche en cours. |
 
 La [spécification de Palettes][spec-palettes] demeure la référence de son
 comportement, même si elle est encore rangée dans le dossier de recherche.
@@ -79,6 +78,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 |---|---|---|
 | [Refonte de l'Exporter][refonte-de-l'exporter] | Pistes de refonte de l'interface d'UCM Exporter, justifiées, faites des seuls éléments du kit (P49). | Implémenté et archivé ; la recherche et ses maquettes restent, et le plan et les relevés se lisent au commit 33909cc2. |
 | [Constats plus précis][constats-plus-precis] | Les constats d'Architect et de Palettes nomment les modes, la variable visée, la palette source et la collection ; la carte du socle expose son état (P45). | Implémenté et archivé ; la recherche et ses maquettes restent, et le plan se lit au commit 99470517. |
+| [Styles liés à des variables périmées][styles-lies-a-des-variables-perimees] | Architect relie les styles locaux aux variables du fichier quand ils citent une variable renommée ou d'une ancienne library (P53). | Implémenté et archivé ; la recherche reste, et le plan se lit au commit 2759d48a. |
 | [Remplacer Supernova][exporter-selection] | Modes Tokens et Composant de l'Exporter, choix des collections exportées et résolution des alias écartés (P23). | Implémenté et archivé ; la recherche reste, citée par le code, la forme vit dans `docs/format/FORMAT.md` et la lecture dans `packages/plugin-exporter/SPEC.md`, et le plan se lit au commit c9a59c08. |
 | [Styles en tokens][styles-en-tokens] | Publier les styles de texte, d’ombre et de dégradé en tokens composés (P47). | Implémenté et archivé ; la recherche et ses maquettes restent, la forme vit dans `docs/format/FORMAT.md`, et le plan se lit au commit c9a59c08. |
 | [Debug & Handoff Exporter][debug-&-handoff-exporter] | Fiabiliser l'Exporter et le format avant la séance client, et remettre au développeur l'export et une documentation du format (P50). | Implémenté et archivé ; la page vit dans `FORMAT-TOKENS-UCM.html`, générée par `docs/inventaire/tokens/`, et la recherche et le plan se lisent au commit c9a59c08. |

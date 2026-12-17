@@ -1,6 +1,6 @@
 # Styles liés à des variables périmées
 
-Un composant validé par UCM Architect peut rester bloqué dans UCM Exporter, car ses styles de texte citent des variables que le dépôt ne publie plus sous ce nom. Architect doit voir cette liaison et la reprendre. Le plan : [PLAN-STYLES-LIES-A-DES-VARIABLES-PERIMEES.md](./PLAN-STYLES-LIES-A-DES-VARIABLES-PERIMEES.md).
+Un composant validé par UCM Architect peut rester bloqué dans UCM Exporter, car ses styles de texte citent des variables que le dépôt ne publie plus sous ce nom. Architect doit voir cette liaison et la reprendre. Le plan : [PLAN-STYLES-LIES-A-DES-VARIABLES-PERIMEES.md](https://github.com/Vassili-g/UCM-Toolkit/blob/2759d48a/docs/notes/Recherches/Styles%20li%C3%A9s%20%C3%A0%20des%20variables%20p%C3%A9rim%C3%A9es/PLAN-STYLES-LIES-A-DES-VARIABLES-PERIMEES.md).
 
 ## Le cas
 

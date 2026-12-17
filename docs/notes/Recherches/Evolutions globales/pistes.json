@@ -2548,6 +2548,7 @@
       "sujet": "Plugin Architect",
       "recherche": "docs/notes/Recherches/Styles liés à des variables périmées/RECHERCHE-STYLES-LIES-A-DES-VARIABLES-PERIMEES.md",
       "plan": "docs/notes/Recherches/Styles liés à des variables périmées/PLAN-STYLES-LIES-A-DES-VARIABLES-PERIMEES.md",
+      "archive": "2759d48a",
       "resume": "Ce qu’il fait : Architect lit la variable que chaque champ d’un style local lie, et, quand elle est distante ou absente des collections locales, propose la variable locale de même nom lu (casse et formes tolérées du vocabulaire), seule candidate. Où : packages/kit/src/controles/, packages/plugin-architect/src/. Pourquoi : un composant validé par Architect reste bloqué dans l’Exporter, car ses styles citent typography.label.large.fontsize quand le dépôt publie font-size.",
       "importance": "haute",
       "raisonImportance": "Le composant Button, validé par Architect, ne se publie pas : ses quatre champs de typographie citent des variables absentes des tokens du dépôt.",
