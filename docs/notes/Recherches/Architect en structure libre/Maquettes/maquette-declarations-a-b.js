@@ -90,7 +90,6 @@ function configurationApres() {
     'Architect cherche les tokens d’Alert dans les collections et les groupes cochés. Sans case cochée, il cherche « Alert » dans le nom des variables.',
     arbre);
   tokens.id = 'collections-des-tokens';
-  repere(arbre, 1);
 
   const mots = ['positive', 'caution', 'danger'];
   const titre = doc.createElement('span');
@@ -108,10 +107,35 @@ function configurationApres() {
   const variantes = section(doc, 'Variantes d’Alert',
     'Architect relie chaque variante aux tokens dont le nom contient sa valeur. Quand le nom des tokens dit autre chose, choisissez le mot.',
     titre, valeurs);
-  repere(valeurs, 2);
-  repere(erreur, 3);
+  repere(valeurs, 3);
+  repere(erreur, 4);
 
-  ancienne.replaceWith(tokens, variantes);
+  // Les autres composants réglés, repliés sous le composant analysé. Carte n'a pas de choix propre : il garde celui du fichier (Q2).
+  const autres = doc.createElement('div');
+  autres.className = 'config-liste';
+  autres.append(
+    rangee(doc, { nom: 'Button', detail: 'Tokens/button · 2 mots choisis', ouverte: false }),
+    rangee(doc, { nom: 'Carte', detail: 'Choix du fichier : Btn', ouverte: false }),
+  );
+  for (const coche of autres.querySelectorAll('input')) { coche.parentElement.classList.add('maquette-composant'); coche.remove(); }
+  const suite = section(doc, 'Autres composants', 'Les composants déjà réglés dans ce fichier.', autres);
+  repere(autres, 5);
+
+  // Un onglet de plus dans la Configuration, entre Réglages et Historique : les déclarations A et B quittent Réglages.
+  const onglets = doc.querySelector('.onglets[aria-label="Configuration"]');
+  const [reglages, historique] = onglets.querySelectorAll('.onglet');
+  const composants = reglages.cloneNode(true);
+  composants.id = 'onglet-composants';
+  composants.textContent = 'Composants';
+  reglages.setAttribute('aria-selected', 'false');
+  onglets.insertBefore(composants, historique);
+  repere(onglets, 1);
+  doc.querySelector('.onglets[aria-label="Configuration"] + .subtitle').textContent = 'Les tokens de chaque composant et le mot de ses variantes.';
+  const panneau = doc.getElementById('panneau-reglages');
+  panneau.id = 'panneau-composants';
+  panneau.replaceChildren(tokens, variantes, suite);
+  repere(arbre, 2);
+  ancienne.remove();
   return doc;
 }
 
@@ -155,14 +179,15 @@ function panneauApres() {
   doc.querySelector('.alerte-actions button span').textContent = 'Choisir les tokens d’Alert';
   const pastille = doc.querySelector('.bouton-panneau .pastille-compte');
   if (pastille) pastille.textContent = '1';
-  repere(doc.querySelector('.alerte'), 4);
-  repere(correction, 5);
+  repere(doc.querySelector('.alerte'), 6);
+  repere(correction, 7);
   return doc;
 }
 
 // L'arbre reprend la rangée `config-ligne` avec une colonne de chevron ; un groupe se retire sous sa collection.
 const FEUILLE = `
   .config-ligne.maquette-arbre { grid-template-columns: 20px 14px 1fr auto; }
+  .config-ligne.maquette-composant { grid-template-columns: 20px 1fr auto; }
   .config-ligne.maquette-groupe { padding-left: calc(var(--espace-bloc) + 20px); }
   .config-ligne.maquette-arbre .chevron { height: 20px; }
   .config-ligne.maquette-valeur { grid-template-columns: 1fr minmax(0, 150px); cursor: default; }

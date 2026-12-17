@@ -118,7 +118,7 @@ La vague V1 ouvre les constats que le fichier prouve seul. Chaque lot pose `stru
   - Dépend de : 5.5. Agent : la conversation principale.
 - [ ] 5.7 Vagues V2 à V4 : maquettes des déclarations A à G, puis un lot par groupe de constats de la section 6 de l'inventaire.
   - Dépend de : 5.6. Agent : la conversation principale.
-  - Fait : [MAQUETTE-DECLARATIONS-A-B.html](./Maquettes/MAQUETTE-DECLARATIONS-A-B.html) (701c07dd) et [MAQUETTE-DECLARATIONS-C-D.html](./Maquettes/MAQUETTE-DECLARATIONS-C-D.html) (5eb02c9c). Chacune porte six questions au mainteneur. Les maquettes E à G et les lots de la vague V2 attendent ses réponses.
+  - Fait : [MAQUETTE-DECLARATIONS-A-B.html](./Maquettes/MAQUETTE-DECLARATIONS-A-B.html) (701c07dd) et [MAQUETTE-DECLARATIONS-C-D.html](./Maquettes/MAQUETTE-DECLARATIONS-C-D.html) (5eb02c9c). Le mainteneur a répondu A à Q1–Q6 de A-B et demandé un onglet propre aux tokens des composants ; Q7 (nom de l’onglet) et les sept questions de C-D restent ouvertes. Les maquettes E à G et les lots de la vague V2 attendent ces réponses.
 
 ## Étape 6. Recette de la phase 2
 
