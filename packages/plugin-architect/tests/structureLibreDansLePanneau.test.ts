@@ -4,6 +4,7 @@
  * ni ligne de sceau, ni Ignorer, ni « Ne plus proposer ». Le mode Tokens garde l'alerte.
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import type { Constat, ReleveDeComposant } from '@ucm-kit/core/controles';
@@ -70,6 +71,14 @@ test('le mode Tokens garde la définition de « hors UCM »', () => {
   const alerte = comme(creerAlerteHorsUcm({ ouvrirLaConfiguration() {} } as never));
   assert.ok(alerte.textContent.includes(TEXTES.horsUcm.titre));
   assert.ok(alerte.textContent.includes(TEXTES.horsUcm.declarer));
+});
+
+test('la colonne de l’alerte hors UCM ne pousse pas les onglets sous le bas du panneau', () => {
+  // Régression : la colonne gardait le `min-height: 100vh` de `.container` (socle), et Constats paraissait vide sous l'alerte.
+  const alerte = comme(creerAlerteHorsUcm({ ouvrirLaConfiguration() {} } as never));
+  assert.ok(alerte.className.split(' ').includes('alerte-hors-ucm'));
+  const feuille = readFileSync(`${__dirname}/../src/ui/styles/arbre.css`, 'utf8');
+  assert.match(feuille, /\.panneau-lateral > \.container\.alerte-hors-ucm \{[^}]*min-height: 0;/);
 });
 
 test('le panneau montre l’analyse hors UCM au lieu de l’alerte', () => {

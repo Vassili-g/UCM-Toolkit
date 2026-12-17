@@ -1,7 +1,8 @@
 /**
  * L'alerte d'un fichier sans déclaration UCM précède les onglets du mode Tokens
- * quand un constat de style existe. Sans constat de style, les onglets restent
- * masqués. La Configuration porte la déclaration. Le bouton n'écrit rien.
+ * quand un constat de style ou un défaut physique de C63 existe. Sans constat,
+ * les onglets restent masqués. La Configuration porte la déclaration. Le bouton
+ * n'écrit rien. `alerte-hors-ucm` limite sa colonne à sa hauteur (`arbre.css`).
  */
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
@@ -12,7 +13,7 @@ import { TEXTES } from '../textes';
 export function creerAlerteHorsUcm(app: Application): HTMLElement {
   const T = TEXTES.horsUcm;
   const colonne = document.createElement('div');
-  colonne.className = 'container';
+  colonne.className = 'container alerte-hors-ucm';
   colonne.hidden = true;
   const pile = document.createElement('div');
   pile.className = 'page-stack';
