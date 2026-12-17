@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Structure libre, déclaration E</title>
+  <link rel="stylesheet" href="maquette-sans-token.css">
+  <link rel="stylesheet" href="maquette-declarations.css">
+  <script src="galerie/p46-architect.js" defer></script>
+  <script src="maquette-commun.js" defer></script>
+  <script src="maquette-declaration-e.js" defer></script>
+</head>
+<body class="maquette-e">
+  <h1>Structure libre, déclaration E</h1>
+  <p>Architect a besoin de vos choix pour comparer des styles comme Bureau/Titre/Grand et Mobile/Titre/Grand. Sans ces choix, il signale seulement les champs de style en dur, et ne compare aucun style à un autre.</p>
+  <p>Dans l’onglet Library de la Configuration, cochez les champs qui doivent rester identiques dans chaque jeu de styles. Le mode Tokens signalera ensuite les styles qui ne suivent pas vos choix. Les écrans viennent de la galerie sombre d’Architect. Les noms de la library sont inventés.</p>
+  <main>
+    <div class="trio">
+      <figure><figcaption>Mode Tokens, avant (<code>t-genres-physiques-hors-ucm</code>)</figcaption><iframe id="avant" class="large" title="Mode Tokens, avant"></iframe></figure>
+      <figure>
+        <figcaption>Configuration, après</figcaption>
+        <iframe id="apres" title="Configuration, après"></iframe>
+        <ol class="legende">
+          <li>E entre dans l’onglet Library, sous les sections de C et D (Q1).</li>
+          <li>Architect réunit en jeu les styles de texte au même nom dans des dossiers différents (Q2). La ligne compte les styles du jeu et les différences gardées depuis une carte.</li>
+          <li>Cochez les champs qui doivent rester identiques dans chaque jeu. Le nombre indique dans combien de jeux le champ est déjà identique. Aucun champ n’est coché au départ (Q3, Q4). Ici, le designer a coché Police et Graisse.</li>
+          <li>Cochez cette règle si vos textes n’ont jamais d’espace au début ni à la fin (Q6).</li>
+        </ol>
+      </figure>
+      <figure>
+        <figcaption>Mode Tokens, Constats, après les choix</figcaption>
+        <iframe id="panneau" class="large" title="Mode Tokens, constats de la déclaration E"></iframe>
+        <ol class="legende" start="5">
+          <li>Changez la graisse dans Figma. Si la différence est voulue, cliquez sur « Garder cette différence ». Architect ne signalera plus ce champ pour ce style. La carte ne propose aucune correction (Q7).</li>
+          <li>Retirez l’espace dans la fenêtre Variables. Si elle est voulue, cliquez sur « Garder cette espace ». Architect ne retire jamais une espace lui-même.</li>
+        </ol>
+      </figure>
+    </div>
+  </main>
+  <section aria-labelledby="questions">
+    <h2 id="questions">Questions</h2>
+    <table>
+      <thead><tr><th>Question</th><th>Options</th><th>Recommandation</th><th>État</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Q1. Où le designer déclare-t-il les jeux de styles ?</td>
+          <td>A. Une section « Jeux de styles » dans l’onglet Library. B. Un onglet « Styles » à part.</td>
+          <td>A. Les jeux décrivent la library entière, comme les règles d’alias et les groupes comparés. Un cinquième onglet pour une section alourdit la Configuration.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q2. Comment Architect forme-t-il un jeu ?</td>
+          <td>A. Les styles de texte dont le nom ne diffère que par un dossier, à partir de deux styles. B. Les styles dont les champs se ressemblent.</td>
+          <td>A. Le nom dit l’intention du designer ; des champs proches peuvent appartenir à des styles sans rapport. Mesurer la règle sur les 112 styles relevés avant le lot, comme pour D.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q3. Les champs identiques se déclarent-ils pour toute la library ou pour chaque jeu ?</td>
+          <td>A. Une liste pour toute la library, et « Garder cette différence » sur la carte pour les exceptions. B. Une liste par jeu.</td>
+          <td>A. Une seule liste se remplit en cinq clics. Les exceptions se gardent comme celles des groupes comparés.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q4. Un champ identique dans tous les jeux est-il coché au départ ?</td>
+          <td>A. Non, aucune case n’est cochée au départ. B. Oui, Architect coche les champs identiques partout.</td>
+          <td>A. Une majorité observée ne prouve pas la règle voulue. Le nombre affiché aide le designer à choisir.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q5. Architect signale-t-il un champ lié à la variable d’un autre style du jeu ?</td>
+          <td>A. Plus tard, avec une déclaration qui relie chaque dossier de styles à un groupe de variables. B. Maintenant, en devinant le groupe attendu depuis les autres champs du style.</td>
+          <td>A. Les autres champs d’un style ne prouvent pas la variable attendue pour celui-ci. Le cas reste dans la vague V4.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q6. Architect contrôle-t-il les espaces au début et à la fin des textes ?</td>
+          <td>A. Seulement si le designer coche la règle, avec une carte à vérifier et « Garder cette espace ». B. Jamais.</td>
+          <td>A. Le relevé compte 4 valeurs avec une espace en bord. Une espace peut être voulue, donc la règle reste décochée au départ et la carte ne corrige rien.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q7. Une carte de jeu de styles propose-t-elle une correction ?</td>
+          <td>A. Non, la carte reste à vérifier. B. Oui, une correction décochée vers la valeur des autres styles du jeu.</td>
+          <td>A. Architect n’écrit pas encore dans les styles. Cette écriture demande son étude, comme les champs en dur des styles aujourd’hui.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q8. Où se déclare le style de texte attendu dans les variantes d’un composant ?</td>
+          <td>A. Dans la maquette F, onglet Composants : le designer choisit les propriétés qui peuvent changer le style, comme Taille. B. Dans cette section.</td>
+          <td>A. Ce choix porte sur un composant et non sur la library. L’onglet Composants porte déjà les choix de chaque composant.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>
