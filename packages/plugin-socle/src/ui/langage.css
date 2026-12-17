@@ -637,9 +637,15 @@ button.tete-bouton {
   font-weight: 600;
 }
 
-/* Le pied renforcé : la surface du bloc, un filet haut et une ombre vers le haut, qui déborde la marge de la page. */
+/*
+ * Le pied renforcé : la surface du bloc, un filet haut et une ombre vers le haut, qui déborde la marge de la page. Il reste collé au
+ * bas de la fenêtre : une carte qui se déplie ou une liste qui grandit au-dessus ne le déplace pas. Il passe au-dessus du menu d'une
+ * carte de constat (2) et sous la feuille (10).
+ */
 .pied-de-publication {
-  position: relative;
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
   display: flex;
   flex: none;
   flex-direction: column;

@@ -356,3 +356,9 @@ test('en chargement, l’état porte l’anneau décoratif à la place de son ic
   assert.equal(element.querySelector('.etat-de-publication .chargeur'), null);
   assert.ok(feuilleDuLangage().includes('@keyframes chargeur-tourne'));
 });
+
+test('le pied reste collé au bas de la fenêtre, quoi que fasse le contenu au-dessus', () => {
+  const regle = feuilleDuLangage().match(/\.pied-de-publication \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(regle, /position: sticky;/);
+  assert.match(regle, /bottom: 0;/);
+});
