@@ -220,6 +220,8 @@ export const TEXTES_DES_CONSTATS = {
     // C31, C32, C33 : un variant ou un token manque.
     variantAbsent: (paires: string): string => `${paires} n’existe pas.`,
     variantAbsentStatut: 'Créez la variante, ou ignorez ce constat',
+    // Structure libre : aucun Ignorer, et le produit peut interdire la combinaison. Provisoire : à relire par le mainteneur.
+    variantAbsentLibreStatut: 'Créez la variante si le produit la prévoit',
     variantsAuDelaDeLaBorne: (variants: number, combinaisons: number): string =>
       `${variants} variantes donnent ${combinaisons} combinaisons. Le plugin ne cherche pas les variantes absentes au-delà de 4 096 combinaisons.`,
     variantsAbsentsRestants: (nombre: number): string => (nombre === 1 ? 'Et 1 autre variante absente' : `Et ${nombre} autres variantes absentes`),

@@ -277,7 +277,8 @@ export function controlerLeNommageDesCalques(releve: ReleveDeComposant, options:
   if (estUnePieceInterne(releve)) return [];
   const constats: Constat[] = [];
   const icones: ReadonlySet<string> | 'inconnus' = options.nomsDesIcones === 'inconnus' ? 'inconnus' : new Set(options.nomsDesIcones ?? []);
-  const parCle = options.catalogue ? new Map(tokensDuComposant(releve, options.catalogue).map((token) => [token.variable.cle, token])) : undefined;
+  // En structure libre, aucun token ne porte d'élément : le nom d'un calque ne se déduit d'aucun token (C89 pose alors une question).
+  const parCle = options.catalogue && options.catalogue.architecture !== 'libre' ? new Map(tokensDuComposant(releve, options.catalogue).map((token) => [token.variable.cle, token])) : undefined;
   const proprietaires = calquesPropresDuReleve(releve);
   const lectures = new Map(proprietaires.map((proprietaire) => [proprietaire.identifiant, lireLeProprietaire(releve, proprietaire)]));
   // Un relevé borné ne montre qu'une partie des variants : renommer les homologues lus laisserait l'ancien nom aux autres, donc deux clés pour un même calque.

@@ -62,6 +62,26 @@ liaisonsNativesLibres[1].correction = {
   avant: 'Mesures/Arrondi', apres: { nom: '', valeur: 0 }, aRelire: { regle: 'Le rayon sans effet dessiné revient à zéro.', avant: 'Mesures/Arrondi' },
 };
 
+/**
+ * Les constats de structure et de clés des calques que la structure libre garde (P46, 5.3) : valeur à corriger selon l'Exporter (C30), variante absente (C31), calque masqué (C35),
+ * axe d'une pièce que l'hôte n'expose pas (C83), nom par défaut (C89), texte qui suit son contenu (C90, correction exacte) et propriété sous deux noms (C91). Aucun n'a de candidat d'avance.
+ */
+const premierVariant = variants[0].nom;
+const cibleDeSaisie = (layers, type, noms, reference) => ({ layers, variants: [], type, noms, presents: noms.filter((nom) => !/^(Frame|Rectangle) \d+$/.test(nom)), ...(reference ? { reference } : {}) });
+const constatsDeStructureEtDeClesLibres = [
+  { id: 'C30:libre', code: 'C30', type: 'corriger', famille: 'liaisons', faits: { titre: 'Layer « Fond » : son fill n’est relié à aucune variable.', impact: 'Le contrat publie la couleur écrite dans le fill.', action: 'Reliez le fill à une variable, ou gardez la valeur.', geste: 'variables', calque: 'Fond' } },
+  { id: 'C31:Ton=Sombre,Taille=Grande', code: 'C31', type: 'verifier', famille: 'variants', faits: { Ton: 'Sombre', Taille: 'Grande', structureLibre: 1 } },
+  { id: 'C35:libre', code: 'C35', type: 'verifier', famille: 'visibilite', faits: { titre: 'Layer « Icône » : il est masqué, et aucune propriété ne pilote sa visibilité.', impact: 'Le contrat ne publie pas ce calque.', action: 'Affichez le calque, ou liez sa visibilité à une propriété.', geste: 'disposition', calque: 'Icône' } },
+  { id: 'C83:libre', code: 'C83', type: 'verifier', famille: 'variants', faits: { wrapper: '.anneau', proprietes: 'Teinte', composant: 'Carte' } },
+  { id: 'C89:Carte', code: 'C89', type: 'corriger', famille: 'export', faits: { proprietaire: 'Carte', calques: 1, calque1: 'Frame 12', type1: 'FRAME', variants1: premierVariant },
+    question: { id: 'C89:Carte', candidats: [], saisie: { cibles: [cibleDeSaisie(['alert:l:gauche'], 'FRAME', ['Frame 12'])] } } },
+  { id: 'C90:Carte', code: 'C90', type: 'verifier', famille: 'export', faits: { proprietaire: 'Carte', textes: 1, texte1: 'Texte du message', reference1: 'Message#12:0', variants1: premierVariant },
+    correction: { id: 'cor:C90:libre', sorte: 'nom-de-calque', cible: { layer: 'alert:l:haut', layers: ['alert:l:haut'] }, avant: 'Texte du message', apres: { nom: 'Message' },
+      aRelire: { regle: 'La propriété de texte « Message » pilote ce calque, dont le nom suit le texte.', avant: 'Texte du message', reference: 'Message#12:0' } } },
+  { id: 'C91:Carte', code: 'C91', type: 'verifier', famille: 'export', faits: { proprietaire: 'Carte', references: 1, reference1: 'Icône#7:0', noms1: 2, 'nom1-1': 'Icône gauche', 'variants1-1': premierVariant, 'nom1-2': 'Icône', 'variants1-2': variants[1].nom },
+    question: { id: 'C91:Carte', candidats: [], saisie: { cibles: [cibleDeSaisie(['alert:l:gauche'], 'FRAME', ['Icône gauche', 'Icône'], 'Icône#7:0')] } } },
+].map((constat) => ({ variants: [], layers: [], ...constat }));
+
 const ETATS = [
   {
     id: 'e-vide', titre: 'Panneau sans composant', quand: 'Rien n’est sélectionné dans Figma ; le panneau est ouvert.',
@@ -253,9 +273,9 @@ const ETATS = [
   },
   {
     id: 't-libre-sans-token-constats', titre: 'Structure libre, aucun token avec constats', quand: 'Architect ne trouve aucun token de Carte et rend des constats.',
-    regarder: 'L’alerte sans token et « Choisir les collections » précèdent quatre cartes. Couleurs montre C21 et « Vérifiez la liaison ». Tailles et forme montre C93 avec le retrait du rayon lié et C18 avec le scope à activer. Variables d’une ancienne library montre C86 sans remplaçant. Chaque carte donne une phrase entière. Ni élément tenu, ni Préparation, ni Ignorer.',
-    existe: true, atteinte: analyseLibre(liaisonsNativesLibres, { sansTokens: true }),
+    regarder: 'L’alerte sans token et « Choisir les collections » précèdent onze cartes. Couleurs montre C21 et « Vérifiez la liaison ». Tailles et forme montre C93 avec le retrait du rayon lié et C18 avec le scope à activer. Variables d’une ancienne library montre C86 sans remplaçant. Variantes montre C31 (« Ton=Sombre, Taille=Grande n’existe pas ») avec « Créez la variante si le produit la prévoit », C35 et C83. Tokens montre C89 et C91 avec leur saisie sans nom proposé, et C90 avec sa correction exacte. Couleurs montre aussi C30. Chaque carte donne une phrase entière. Ni élément tenu, ni Préparation, ni Ignorer.',
+    existe: true, atteinte: analyseLibre([...liaisonsNativesLibres, ...constatsDeStructureEtDeClesLibres], { sansTokens: true }),
   },
 ].map((etat) => ({ ...etat, disposition: 'etroite' }));
 
-module.exports = { ETATS };
+module.exports = { ETATS, constatsDeStructureEtDeClesLibres };

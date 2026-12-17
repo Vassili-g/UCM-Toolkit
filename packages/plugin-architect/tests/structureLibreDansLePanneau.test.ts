@@ -198,9 +198,9 @@ test('les états de la galerie rendent la ligne des collections, trois correctio
   assert.deepEqual(actions(racine).filter((libelle) => /Ignorer|Ne plus proposer/.test(libelle)), []);
   const nouveau = message('t-libre-sans-token-constats');
   assert.equal(nouveau.sansTokens, true);
-  assert.deepEqual(nouveau.constats!.map(({ code }) => code), ['C21', 'C93', 'C18', 'C86']);
+  assert.deepEqual(nouveau.constats!.map(({ code }) => code), ['C21', 'C93', 'C18', 'C86', 'C30', 'C31', 'C35', 'C83', 'C89', 'C90', 'C91']);
   const natifs = monterLePanneauLibre({ constats: nouveau.constats, tous: nouveau.constats, sansTokens: true }).racine;
-  assert.equal(natifs.querySelectorAll('.carte-constat').length, 4);
+  assert.equal(natifs.querySelectorAll('.carte-constat').length, 11);
   assert.ok(!/Constat C\d+\.|«\s*»/.test(natifs.textContent), natifs.textContent);
   assert.ok(natifs.textContent.includes('Vérifiez la liaison'));
   assert.ok(!natifs.textContent.includes('ignorez ce constat'));
@@ -218,4 +218,30 @@ test('la carte C41 libre nomme le layer et le champ et demande un remplacement',
   assert.match(texte, /Remplacez/);
   assert.ok(!texte.includes('Constat C41.') && !texte.includes('?  ?'));
   assert.ok(!actions(racine).some((action) => /Appliquer|Lier/.test(action)));
+});
+
+test('hors UCM, chaque carte de structure et de clés des calques rend une phrase entière, sans Ignorer (P46, 5.3)', () => {
+  const { constatsDeStructureEtDeClesLibres: constats } = require('../galerie/etats/analyse.cjs') as { constatsDeStructureEtDeClesLibres: Constat[] };
+  const phrases: Record<string, RegExp> = {
+    C30: /Layer « Fond » : son fill n’est relié à aucune variable\./,
+    C31: /Grande n’existe pas\./,
+    C35: /Layer « Icône » : il est masqué/,
+    C83: /La propriété Teinte de \.anneau ne se choisit pas depuis Carte\./,
+    C89: /Frame 12/,
+    C90: /Texte du message/,
+    C91: /Icône gauche/,
+  };
+  for (const constat of constats) {
+    const { racine } = monterLePanneauLibre({ constats: [constat], tous: [constat], sansTokens: true });
+    const texte = racine.textContent;
+    assert.equal(racine.querySelectorAll('.carte-constat').length, 1, constat.code);
+    assert.match(texte, phrases[constat.code], constat.code);
+    assert.ok(!/Constat C\d+\.|«\s*»/.test(texte), `${constat.code} ${texte}`);
+    assert.deepEqual(racine.querySelectorAll('button').filter((bouton) => /Ignorer|Ne plus proposer/.test(bouton.textContent)), [], constat.code);
+    assert.ok(!/ignorez ce constat/i.test(texte), constat.code);
+  }
+  const c31 = monterLePanneauLibre({ constats: [constats[1]], tous: [constats[1]], sansTokens: true }).racine.textContent;
+  assert.ok(c31.includes('Créez la variante si le produit la prévoit'), c31);
+  const c90 = monterLePanneauLibre({ constats: [constats[5]], tous: [constats[5]], sansTokens: true }).racine;
+  assert.ok(actions(c90).some((libelle) => libelle.startsWith('Appliquer')), 'la correction exacte de C90 s’applique');
 });

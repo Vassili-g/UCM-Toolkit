@@ -78,7 +78,7 @@ Tokens restent masqués tant qu'aucun constat de style n'existe.
 
 Dans un fichier dont `documentEnUcmComplet` est faux, l'analyse du mode Composant
 s'exécute et ne garde que les constats de `CONSTATS_DE_LA_STRUCTURE_LIBRE` du kit
-(C18, C21, C24, C25, C29, C41, C81, C86, C93), à l'écran et dans les corrections retenues pour Appliquer ;
+(C18, C21, C24, C25, C29, C30, C31, C35, C41, C81, C83, C86, C89, C90, C91, C93, C96), à l'écran et dans les corrections retenues pour Appliquer ;
 une correction ou une question suit son constat. Le message `analyse` porte
 `architecture: 'libre'`. Aucune clé d'Ignorer rangée ne s'applique, et aucun sceau
 ni aucune marque ne se pose. Le catalogue de la library garde toutes ses
@@ -110,6 +110,22 @@ reste sans correction. Une library inaccessible ne prouve aucune désactivation.
 Le contrôle ne cherche aucun synonyme, suffixe ni token de repli du composant.
 C93 garde la règle de dessin décrite dans « Liaisons sans effet » et son écriture
 `delier` s'applique aussi en structure libre.
+
+La structure et les clés des calques gardent leur règle, sans lire la grammaire UCM.
+C30 et C35 viennent du moteur de l'Exporter, par `constatsDuMoteur` : C30 garde le fait
+physique sans correction ni blocage, et un champ que C25 ou C29 jugent déjà ne donne
+pas de second constat ; C35 garde le périmètre d'aujourd'hui, un calque masqué que le
+moteur signale ou une propriété qui pilote une visibilité. C31 signale la combinaison
+absente de la matrice des propriétés, sans correction, avec les bornes d'aujourd'hui.
+C83 compare les propriétés de variant de la pièce non exposée à celles de l'hôte par
+nom (`formeReconnue`), sans rôle : la carte fait choisir entre exposer l'axe et fixer
+la valeur interne. C89 ne lit aucun token : la saisie reste sans nom proposé. C90 rend
+une correction `nom-de-calque` exacte quand la référence est complète, qu'un seul
+texte par variant la porte, que le nom de la propriété sans `#…` est libre chez les
+frères et que le relevé est entier ; sinon, une saisie. Elle désactive `autoRename`,
+et l'écriture `nom-de-calque` s'applique hors UCM. C91 fait choisir une clé commune,
+sans candidat. La carte de C31 dit « Créez la variante si le produit la prévoit »,
+car Ignorer n'existe pas hors UCM.
 
 L'analyse retient la library rangée dans la Configuration, puis celle que les
 liaisons désignent, puis la seule library qui porte des tokens du composant.
