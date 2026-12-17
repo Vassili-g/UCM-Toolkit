@@ -117,8 +117,9 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...sous(`${SOUS_LES_INSTANCES}.liaisons.*`, 'champ', 'indice', 'illisible', 'variable.cle', 'variable.nom'),
     ...sous(`${SOUS_LES_INSTANCES}.texte.plages.*`, ...CHAMPS_DE_PLAGE_MESUREE),
     ...sous(`${SOUS_LES_INSTANCES}.texte.plages.*.liaisons.*`, 'champ', 'indice', 'illisible', 'variable.cle', 'variable.nom'),
-    ...sous('catalogue.collections.*', 'cle', 'nom', 'role', 'etat', 'modes'), ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat', 'valeurs'),
-    'catalogue.fondsDElevation', 'catalogue.fondDeLaPageFigma',
+    // En structure libre (`catalogue.architecture`), le contraste d'un texte lit le mode par défaut de chaque collection et ne remplace aucun fond (P46, 5.5).
+    ...sous('catalogue.collections.*', 'cle', 'nom', 'role', 'etat', 'modes', 'modeParDefaut'), ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat', 'valeurs'),
+    'catalogue.architecture', 'catalogue.fondsDElevation', 'catalogue.fondDeLaPageFigma',
   ],
   'controle-typographie': [
     // Le contexte d'hôte : statut, hôte et dossier décident de C66 de couleur d'une pièce.

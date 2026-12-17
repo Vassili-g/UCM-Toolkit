@@ -284,6 +284,10 @@ export const TEXTES_DES_CONSTATS = {
     aucuneGarantiePageFigma: 'Aucune garantie d’UCM Palettes ne s’applique au fond de la page Figma.',
     aucuneGarantieStatut: (composant: string): string => `Vérifiez le fond sur lequel ${composant} se pose`,
     manqueDeContrasteStatut: 'Réglez la palette dans UCM Palettes',
+    // Structure libre : le seuil du WCAG sans garantie de palette. Provisoire : à relire par le mainteneur.
+    manqueDeContrasteLibre: (rapport: string, seuil: string, modes: string | null): string =>
+      `Le texte a un contraste de ${rapport}${modes !== null ? ` en ${modes}` : ''} sur son fond, sous le seuil de ${seuil}. Une variante inactive n’est pas tenue à ce seuil.`,
+    manqueDeContrasteLibreStatut: 'Vérifiez les couleurs du texte et de son fond',
     manqueDeContrasteDuStrokeStatut: 'Réglez le token de border dans le fichier des tokens',
     manqueDeContrasteDeLAnneauStatut: (layer: string): string => `Réglez le token ${layer} dans UCM Palettes`,
     sousLeSeuil: (n: number): string => `${n} sous le seuil`,

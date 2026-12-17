@@ -54,7 +54,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C43', familles: ['regles'], types: ['corriger'], sens: 'Le composant n’a pas d’instance de règles d’usage.' },
   { code: 'C44', familles: ['regles'], types: ['corriger', 'bloquant'], sens: 'Le moteur de l’exporteur relève une règle d’usage invalide.' },
   { code: 'C45', familles: ['regles'], types: ['corriger'], sens: 'Une règle d’usage et les propriétés du composant ne se correspondent pas.' },
-  { code: 'C49', familles: ['contraste'], types: ['corriger', 'verifier', 'info'], sens: 'Le texte ou l’icône a un contraste sous le seuil sur son fond, ou un texte mesure moins de 12 px.' },
+  { code: 'C49', familles: ['contraste'], types: ['corriger', 'verifier', 'info'], sens: 'Le texte ou l’icône a un contraste sous le seuil sur son fond, ou un texte mesure moins de 12 px.', structureLibre: true },
   { code: 'C50', familles: ['contraste'], types: ['corriger', 'verifier', 'info'], sens: 'Un contour ou un anneau de focus a un contraste sous le seuil, ou le variant n’a pas d’anneau.' },
   { code: 'C51', familles: ['contraste'], types: ['verifier'], sens: 'L’anneau de focus est plus fin ou plus proche du layer que la recommandation.' },
   { code: 'C52', familles: ['contraste'], types: ['corriger', 'verifier'], sens: 'La zone cliquable est plus petite que la cible minimale ou la cible tactile recommandée.' },

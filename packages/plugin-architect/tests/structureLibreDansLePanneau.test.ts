@@ -198,9 +198,9 @@ test('les états de la galerie rendent la ligne des collections, trois correctio
   assert.deepEqual(actions(racine).filter((libelle) => /Ignorer|Ne plus proposer/.test(libelle)), []);
   const nouveau = message('t-libre-sans-token-constats');
   assert.equal(nouveau.sansTokens, true);
-  assert.deepEqual(nouveau.constats!.map(({ code }) => code), ['C21', 'C93', 'C18', 'C86', 'C30', 'C31', 'C35', 'C83', 'C89', 'C90', 'C91']);
+  assert.deepEqual(nouveau.constats!.map(({ code }) => code), ['C21', 'C93', 'C18', 'C86', 'C30', 'C31', 'C35', 'C83', 'C89', 'C90', 'C91', 'C49']);
   const natifs = monterLePanneauLibre({ constats: nouveau.constats, tous: nouveau.constats, sansTokens: true }).racine;
-  assert.equal(natifs.querySelectorAll('.carte-constat').length, 11);
+  assert.equal(natifs.querySelectorAll('.carte-constat').length, 12);
   assert.ok(!/Constat C\d+\.|«\s*»/.test(natifs.textContent), natifs.textContent);
   assert.ok(natifs.textContent.includes('Vérifiez la liaison'));
   assert.ok(!natifs.textContent.includes('ignorez ce constat'));
@@ -244,4 +244,17 @@ test('hors UCM, chaque carte de structure et de clés des calques rend une phras
   assert.ok(c31.includes('Créez la variante si le produit la prévoit'), c31);
   const c90 = monterLePanneauLibre({ constats: [constats[5]], tous: [constats[5]], sansTokens: true }).racine;
   assert.ok(actions(c90).some((libelle) => libelle.startsWith('Appliquer')), 'la correction exacte de C90 s’applique');
+});
+
+test('hors UCM, la carte du contraste d’un texte rend une phrase entière avec le ratio, le seuil et les variantes inactives, sans Ignorer (P46, 5.5)', () => {
+  const { constatDeContrasteLibre: constat } = require('../galerie/etats/analyse.cjs') as { constatDeContrasteLibre: Constat };
+  const { racine } = monterLePanneauLibre({ constats: [constat], tous: [constat], sansTokens: true });
+  const texte = racine.textContent;
+  assert.equal(racine.querySelectorAll('.carte-constat').length, 1);
+  assert.match(texte, /Le texte a un contraste de 2,84:1 sur son fond, sous le seuil de 4,5:1\./);
+  assert.match(texte, /Une variante inactive n’est pas tenue à ce seuil\./);
+  assert.ok(texte.includes('Vérifiez les couleurs du texte et de son fond'), texte);
+  assert.ok(!/Constat C\d+\.|«\s*»|sur la page|Palettes/.test(texte), texte);
+  assert.deepEqual(racine.querySelectorAll('button').filter((bouton) => /Ignorer|Ne plus proposer|Appliquer/.test(bouton.textContent)), []);
+  assert.ok(!/ignorez ce constat/i.test(texte));
 });

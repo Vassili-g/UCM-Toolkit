@@ -19,6 +19,7 @@ import { ETATS_FRANCAIS_INTERACTIFS, REGISTRE_ROLES } from '../referentiel/vocab
 import { estUnePieceInterne, etatReconnu } from './nommage.js';
 import { contexteEtabli, couleursDeLaPieceSansHote, type ContexteDHote } from './contexteDHote.js';
 import { vuesDeLaPiece, type CouleursDeLaPiece } from './contrasteDesPieces.js';
+import { FAIT_DE_LA_STRUCTURE_LIBRE } from './phrasesDesConstats.js';
 import { ecritureDeLaDesactivation } from '../format/names.js';
 import type { Constat } from './constat.js';
 import { layersVisiblesDuVariant, lectureManquee, liaisonsPropres, peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
@@ -127,6 +128,8 @@ type Cible = {
 /** Un fond que le relevé ne permet pas de calculer. `sansRepli` : même la page et la carte du thème ne le remplacent pas. */
 type LimiteDeFond = LimiteDetaillee & { sansRepli?: true };
 
+const estEnStructureLibre = (catalogue: CatalogueDeReference): boolean => catalogue.architecture === 'libre';
+
 function limiteDuLayer(layer: LayerLu): Cause | null {
   if (layer.blendMode !== undefined && layer.blendMode !== 'NORMAL' && layer.blendMode !== 'PASS_THROUGH') return 'mode-de-fusion';
   return layer.flouArrierePlan ? 'flou-arriere-plan' : null;
@@ -176,7 +179,7 @@ export function* controlerLAccessibiliteParEtapes(
   options: { niveau: NiveauWcag; hote?: ContexteDHote },
 ): Generator<void, Constat[]> {
   const constats: Constat[] = [];
-  const { desactives, mesures, ecriture } = variantsDuContraste(releve);
+  const { desactives, mesures, ecriture } = variantsDuContraste(releve, estEnStructureLibre(catalogue));
 
   // C53 exclut le contraste, les cibles et l'anneau ; le texte sous 12 px se juge encore (Q-F7-10).
   if (desactives.length > 0) {
@@ -187,22 +190,27 @@ export function* controlerLAccessibiliteParEtapes(
   }
 
   const nonLus = new Set(releve.lecture.variantsNonLus);
-  constats.push(...yield* contrasteDesVues(mesures.map((variant) => ({ variant })), releve, catalogue, options.niveau, options.hote));
+  // En structure libre, aucune page de thème ni page Figma ne remplace un fond : le fichier prouve le fond ou la mesure s'arrête.
+  const sansRepli = estEnStructureLibre(catalogue);
+  constats.push(...yield* contrasteDesVues(mesures.map((variant) => ({ variant, sansRepli })), releve, catalogue, options.niveau, options.hote));
   constats.push(...yield* controlerLesCibles(mesures, estInteractif(releve), releve));
   constats.push(...yield* controlerLeTexteMinimal(releve.variants.filter((v) => !nonLus.has(v.nom)), releve));
   constats.push(...yield* controlerLAnneau(mesures, catalogue, releve));
   return constats;
 }
 
-/** Les variants que le contraste mesure, ceux qu'il exclut parce qu'ils sont désactivés, et l'écriture la plus répandue de la désactivation. */
-function variantsDuContraste(releve: ReleveDeComposant): { desactives: VariantLu[]; mesures: VariantLu[]; ecriture: string } {
+/**
+ * Les variants que le contraste mesure, ceux qu'il exclut parce qu'ils sont désactivés, et l'écriture la plus répandue de la désactivation.
+ * En structure libre (`libre`), aucun mot ne désigne une variante désactivée : toutes se mesurent.
+ */
+function variantsDuContraste(releve: ReleveDeComposant, libre = false): { desactives: VariantLu[]; mesures: VariantLu[]; ecriture: string } {
   const desactives: VariantLu[] = [];
   const mesures: VariantLu[] = [];
   const ecritures = new Map<string, number>();
   const nonLus = new Set(releve.lecture.variantsNonLus);
   for (const v of releve.variants) {
     if (nonLus.has(v.nom)) continue;
-    const ecrit = ecritureDeLaDesactivation(v.valeurs);
+    const ecrit = libre ? null : ecritureDeLaDesactivation(v.valeurs);
     if (ecrit === null) { mesures.push(v); continue; }
     desactives.push(v);
     ecritures.set(ecrit, (ecritures.get(ecrit) ?? 0) + 1);
@@ -277,7 +285,7 @@ export function* controlerLeContrasteDeLaPieceParEtapes(
   options: { niveau: NiveauWcag; hote?: ContexteDHote; couleurs?: CouleursDeLaPiece },
 ): Generator<void, Constat[]> {
   const { hote, couleurs } = options;
-  if (!estUnePieceInterne(releve) || !contexteEtabli(hote) || !couleurs) return [];
+  if (estEnStructureLibre(catalogue) || !estUnePieceInterne(releve) || !contexteEtabli(hote) || !couleurs) return [];
   const { mesures } = variantsDuContraste(releve);
   const vues = yield* vuesDeLaPiece(mesures, couleurs);
   const couverture: Couverture = new Map();
@@ -474,7 +482,21 @@ function modeEffectif(variant: VariantLu, collection: CollectionDuCatalogue): st
 }
 
 /**
- * Le mode effectif du variant d'abord, puis les autres modes de chaque collection atteinte.
+ * Les modes qu'un calque affiche en structure libre tant qu'il n'en force aucun : le mode par défaut de chaque collection, sinon son
+ * premier mode. `combinaisonDuLayer` y superpose les modes que le calque ou ses ancêtres posent. C25 et C49 lisent la même combinaison.
+ */
+export function combinaisonDesModesParDefaut(catalogue: CatalogueDeReference): Combinaison {
+  const modes = new Map<string, string>();
+  for (const collection of catalogue.collections) {
+    const mode = collection.modeParDefaut ?? collection.modes[0]?.id;
+    if (mode !== undefined) modes.set(collection.cle, mode);
+  }
+  return { modes, etiquette: '' };
+}
+
+/**
+ * Le mode effectif du variant d'abord, puis les autres modes de chaque collection atteinte. En structure libre, la seule combinaison que
+ * le calque affiche (`combinaisonDesModesParDefaut`) : le fichier ne dit pas dans quel mode un composant se pose.
  * Rend les `limite` premières combinaisons dans l'ordre du produit (la première collection varie le plus lentement) et le
  * nombre total, calculé sans produire le produit : l'espace suit `limite`, pas le produit.
  * Le total est un `Compte` exact : un produit peut dépasser les entiers qu'un flottant représente.
@@ -482,6 +504,7 @@ function modeEffectif(variant: VariantLu, collection: CollectionDuCatalogue): st
 function* combinaisonsDeModes(
   variant: VariantLu, catalogue: CatalogueDeReference, limite: number, cibles: readonly Cible[], sansRepli = false, fondsInconnus?: ReadonlyMap<string, Cause>,
 ): Generator<void, { prises: Combinaison[]; total: Compte }> {
+  if (estEnStructureLibre(catalogue)) return { prises: limite > 0 ? [combinaisonDesModesParDefaut(catalogue)] : [], total: compte(1) };
   const atteintes = new Map<string, CollectionDuCatalogue>();
   const variables = new Map<string, VariableDuCatalogue[]>();
   const vues = new Set<string>();
@@ -1387,6 +1410,8 @@ function* ciblesDeContraste(
       }
       continue;
     }
+    // En structure libre, C49 ne mesure que le texte : une icône ou un anneau se reconnaît à son nom ou à son rôle, deux conventions UCM.
+    if (estEnStructureLibre(catalogue)) continue;
     const anneau = estUnAnneau(layer, rolesLiesDuLayer(layer, catalogue));
     if ((enInstance ? estUneIconeEnInstance(variant, layer) : estUneIconeMesuree(layer)) && !anneau && aUnePeintureVisible(layer, 'fills') && !lectureManquee(releve, layer.id, 'fills')) {
       poser({
@@ -1446,7 +1471,7 @@ function seuilDeLaMesure(
   fond: FondDeMesure, pile: { couches: Rgba[] },
 ): number {
   const liaison = liaisonUnique(cible);
-  if (niveau !== 'AA' || !liaison || fond.nom === 'page-figma' || cible.usage === 'stroke' || cible.usage === 'anneau') return cible.seuil;
+  if (estEnStructureLibre(catalogue) || niveau !== 'AA' || !liaison || fond.nom === 'page-figma' || cible.usage === 'stroke' || cible.usage === 'anneau') return cible.seuil;
   const surLeFond = fond.nom === undefined ? { layer: cible.layer, produit } : { nom: fond.nom };
   return seuilDeLaPaireGarantie(catalogue, variant, { cle: liaison.variable.cle, vue, pile }, surLeFond, cible.seuil);
 }
@@ -1565,20 +1590,23 @@ function* mesurerLeVariant(
       const cle = `${base}${nom ? `:${nom}` : ''}`;
       const existant = groupes.get(cle);
       const sur = nom ? surUnFondNomme(cible, nom, niveau, catalogue, variant, pire.combinaison) : null;
-      const faitsSur = occurrence ? { ...(sur?.faits ?? {}), occurrence } : sur?.faits;
+      // Aucune garantie du thème en structure libre : l'échec se vérifie, et la phrase du constat le dit par ce fait.
+      const libre = estEnStructureLibre(catalogue);
+      const faitsSur = occurrence || libre ? { ...(sur?.faits ?? {}), ...(occurrence ? { occurrence } : {}), ...(libre ? { [FAIT_DE_LA_STRUCTURE_LIBRE]: 1 } : {}) } : sur?.faits;
+      const typeDeLEchec = sur?.type ?? (libre ? 'verifier' : 'corriger');
       if (existant) {
         if (!existant.constat.variants.includes(variant.nom)) existant.constat.variants.push(variant.nom);
         if (!existant.constat.layers.includes(cible.layer.id)) existant.constat.layers.push(cible.layer.id);
         if (pire.rapport >= existant.pire) continue;
         existant.pire = pire.rapport;
         existant.constat.faits = faitsDeContraste(cible, niveau, pire, echecs, rapports, faitsSur);
-        existant.constat.type = sur?.type ?? 'corriger';
+        existant.constat.type = typeDeLEchec;
         continue;
       }
       groupes.set(cle, {
         pire: pire.rapport,
         constat: {
-          id: cle, code: cible.code, type: sur?.type ?? 'corriger', famille: 'contraste', variants: [variant.nom], layers: [cible.layer.id],
+          id: cle, code: cible.code, type: typeDeLEchec, famille: 'contraste', variants: [variant.nom], layers: [cible.layer.id],
           faits: faitsDeContraste(cible, niveau, pire, echecs, rapports, faitsSur),
         },
       });
@@ -1619,7 +1647,7 @@ function surUnFondNomme(
 
 function faitsDeContraste(
   cible: Cible, niveau: NiveauWcag, pire: { rapport: number; seuil: number; etiquette: string; premierPlan: string; fond: string },
-  echecs: number, rapports: [string, number][], sur: Record<string, string> = {},
+  echecs: number, rapports: [string, number][], sur: Record<string, string | number> = {},
 ): Constat['faits'] {
   return {
     ...sur,

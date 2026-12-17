@@ -352,6 +352,13 @@ function contraste(constat: Constat, contexte: Contexte): Contenu {
   if (fondNomme !== null && mesure !== null) return contrasteSurUnFond(constat, contexte, fondNomme, usage, mesure);
   const { mode, rapports } = modesDuConstat(faits);
   const cites = modesCites(faits, contexte);
+  // Le texte mesuré hors UCM : aucun fond de page ni garantie à citer, un seuil du WCAG, et les variantes inactives n'y sont pas tenues.
+  if (faits[FAIT_DE_LA_STRUCTURE_LIBRE] !== undefined && (usage === 'texte' || usage === 'grand-texte') && mesure !== null) {
+    return {
+      phrase: T.manqueDeContrasteLibre(mesure.rapport, mesure.seuil, cites), lieu: duConstat(), geste: T.manqueDeContrasteLibreStatut,
+      details: [detailDeMesure(faits, mode, mesure)],
+    };
+  }
   const phrase = T.manqueDeContraste(usage, cites);
   if (usage === 'stroke' || usage === 'anneau') {
     const calque = texte(faits.calque) ?? 'ring';

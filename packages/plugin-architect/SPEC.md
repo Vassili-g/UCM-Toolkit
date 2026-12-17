@@ -78,7 +78,7 @@ Tokens restent masqués tant qu'aucun constat de style n'existe.
 
 Dans un fichier dont `documentEnUcmComplet` est faux, l'analyse du mode Composant
 s'exécute et ne garde que les constats de `CONSTATS_DE_LA_STRUCTURE_LIBRE` du kit
-(C18, C21, C24, C25, C29, C30, C31, C35, C41, C81, C83, C86, C89, C90, C91, C93, C96), à l'écran et dans les corrections retenues pour Appliquer ;
+(C18, C21, C24, C25, C29, C30, C31, C35, C41, C49, C81, C83, C86, C89, C90, C91, C93, C96), à l'écran et dans les corrections retenues pour Appliquer ;
 une correction ou une question suit son constat. Le message `analyse` porte
 `architecture: 'libre'`. Aucune clé d'Ignorer rangée ne s'applique, et aucun sceau
 ni aucune marque ne se pose. Le catalogue de la library garde toutes ses
@@ -126,6 +126,19 @@ frères et que le relevé est entier ; sinon, une saisie. Elle désactive `autoR
 et l'écriture `nom-de-calque` s'applique hors UCM. C91 fait choisir une clé commune,
 sans candidat. La carte de C31 dit « Créez la variante si le produit la prévoit »,
 car Ignorer n'existe pas hors UCM.
+
+C49 mesure seulement les calques `TEXT`, sur le fond que `fondsPeintsSous` prouve
+dans le composant : frères plus bas et ancêtres peints. Ni la page du thème ni la
+page Figma ne remplacent un fond ; un fond qui ne couvre pas, un dégradé, une
+image, un mode de fusion ou un calque non lu donne la limite d'aujourd'hui. Une
+peinture liée se lit dans le mode que le calque force ou hérite, sinon dans le
+mode par défaut de la collection. Les seuils sont ceux du WCAG sans rôle (4,5:1,
+3:1 pour le grand texte) : `SEUILS_PAR_ROLE` et les garanties de paires ne
+s'appliquent pas. Le constat est `verifier`, car aucun mot ne désigne une
+variante inactive : toutes se mesurent, et la carte dit « Une variante inactive
+n’est pas tenue à ce seuil ». Une icône, un anneau et un tracé ne donnent aucun
+constat. Le texte sous 12 px ne lit que la taille et reste `verifier`. C49
+n'écrit rien. En structure UCM, rien ne change.
 
 L'analyse retient la library rangée dans la Configuration, puis celle que les
 liaisons désignent, puis la seule library qui porte des tokens du composant.

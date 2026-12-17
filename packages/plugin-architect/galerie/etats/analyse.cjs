@@ -82,6 +82,15 @@ const constatsDeStructureEtDeClesLibres = [
     question: { id: 'C91:Carte', candidats: [], saisie: { cibles: [cibleDeSaisie(['alert:l:gauche'], 'FRAME', ['Icône gauche', 'Icône'], 'Icône#7:0')] } } },
 ].map((constat) => ({ variants: [], layers: [], ...constat }));
 
+/** Le contraste d'un texte que la structure libre mesure (P46, 5.5) : à vérifier, sur le fond que le fichier prouve, sans garantie de palette ni correction. */
+const constatDeContrasteLibre = {
+  id: 'C49:Libellé:texte', code: 'C49', type: 'verifier', famille: 'contraste', variants: [premierVariant], layers: [],
+  faits: {
+    usage: 'texte', champ: 'fills', calque: 'Libellé', rapport: 2.84, seuil: 4.5, niveau: 'AA', mode: '', autresModes: 0,
+    premierPlan: '#999999', fond: '#FFFFFF', rapports: '[["",2.84]]', structureLibre: 1,
+  },
+};
+
 const ETATS = [
   {
     id: 'e-vide', titre: 'Panneau sans composant', quand: 'Rien n’est sélectionné dans Figma ; le panneau est ouvert.',
@@ -273,9 +282,9 @@ const ETATS = [
   },
   {
     id: 't-libre-sans-token-constats', titre: 'Structure libre, aucun token avec constats', quand: 'Architect ne trouve aucun token de Carte et rend des constats.',
-    regarder: 'L’alerte sans token et « Choisir les collections » précèdent onze cartes. Couleurs montre C21 et « Vérifiez la liaison ». Tailles et forme montre C93 avec le retrait du rayon lié et C18 avec le scope à activer. Variables d’une ancienne library montre C86 sans remplaçant. Variantes montre C31 (« Ton=Sombre, Taille=Grande n’existe pas ») avec « Créez la variante si le produit la prévoit », C35 et C83. Tokens montre C89 et C91 avec leur saisie sans nom proposé, et C90 avec sa correction exacte. Couleurs montre aussi C30. Chaque carte donne une phrase entière. Ni élément tenu, ni Préparation, ni Ignorer.',
-    existe: true, atteinte: analyseLibre([...liaisonsNativesLibres, ...constatsDeStructureEtDeClesLibres], { sansTokens: true }),
+    regarder: 'L’alerte sans token et « Choisir les collections » précèdent douze cartes. Couleurs montre C21 et « Vérifiez la liaison ». Tailles et forme montre C93 avec le retrait du rayon lié et C18 avec le scope à activer. Variables d’une ancienne library montre C86 sans remplaçant. Variantes montre C31 (« Ton=Sombre, Taille=Grande n’existe pas ») avec « Créez la variante si le produit la prévoit », C35 et C83. Tokens montre C89 et C91 avec leur saisie sans nom proposé, et C90 avec sa correction exacte. Couleurs montre aussi C30. Contraste montre C49 : « Le texte a un contraste de 2,84:1 sur son fond, sous le seuil de 4,5:1 », avec la phrase sur les variantes inactives et « Vérifiez les couleurs du texte et de son fond ». Chaque carte donne une phrase entière. Ni élément tenu, ni Préparation, ni Ignorer.',
+    existe: true, atteinte: analyseLibre([...liaisonsNativesLibres, ...constatsDeStructureEtDeClesLibres, constatDeContrasteLibre], { sansTokens: true }),
   },
 ].map((etat) => ({ ...etat, disposition: 'etroite' }));
 
-module.exports = { ETATS, constatsDeStructureEtDeClesLibres };
+module.exports = { ETATS, constatsDeStructureEtDeClesLibres, constatDeContrasteLibre };
