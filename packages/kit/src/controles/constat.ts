@@ -20,7 +20,11 @@ export interface Correction {
   /** `delier` : retire la liaison d'une épaisseur de contour ou d'un rayon qui ne dessine rien (C93). `cible.variable` est la clé de la variable liée, `avant` son nom, `apres.nom` reste vide et `apres.valeur` la valeur à écrire une fois la liaison retirée (0 pour un rayon, absente pour une épaisseur). */
   sorte: 'liaison' | 'nom-de-valeur' | 'regles' | 'scope' | 'alias-de-mode' | 'variable' | 'nom-de-calque' | 'delier' | 'exposition-instance';
   /** `layers` : pour `nom-de-calque`, les identifiants de tous les calques que la correction renomme (un calque d'un composant existe dans plusieurs variants) ; `layer` vaut le premier. */
-  cible: { layer?: string; layers?: readonly string[]; champ?: string; indice?: number; plage?: { debut: number; fin: number }; variable?: string; mode?: string };
+  cible: {
+    /** C96 : identifiant du style local ; `champ` nomme son champ Figma, `indice` le rang de l'effet à partir de 1. */
+    style?: string;
+    layer?: string; layers?: readonly string[]; champ?: string; indice?: number; plage?: { debut: number; fin: number }; variable?: string; mode?: string;
+  };
   avant: string | null;
   /** `collection` et `valeur` : le nom de la collection du token et sa valeur en pixels, posés par C29 pour que la carte les montre. */
   apres: { cle?: string; nom: string; collection?: string; valeur?: number };

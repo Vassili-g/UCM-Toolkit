@@ -7,7 +7,7 @@ contracts. It lives outside
 depends on the TypeScript compiler, a 23 MB dependency.
 
 ```sh
-npm install --save-dev --save-exact @ucm-kit/adapter-typescript@0.3.132 @ucm-kit/cli@0.4.131
+npm install --save-dev --save-exact @ucm-kit/adapter-typescript@0.3.133 @ucm-kit/cli@0.4.132
 npx ucm-typescript          # generates the types from the contracts
 npx --no-install ucm check  # checks the contracts, parity included
 ```

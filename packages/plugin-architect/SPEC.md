@@ -216,7 +216,9 @@ Toutes les cases de l'onglet arrivent décochées, sauf le remplacement unique d
 
 ### Styles locaux (C95)
 
-`lire-structure` lit les styles locaux de texte et d'effet une fois (`getLocalTextStylesAsync` et `getLocalEffectStylesAsync`, jamais les styles de peinture) et rend un constat C95 par style dont un champ est écrit en dur. Le constat existe en structure UCM et en structure libre. Hors UCM, le catalogue des variables du fichier ne se lit que si un champ est en dur.
+`lire-structure` lit les styles locaux de texte et d'effet une fois (`getLocalTextStylesAsync` et `getLocalEffectStylesAsync`, jamais les styles de peinture) et rend un constat C95 par style dont un champ est écrit en dur. Le constat existe en structure UCM et en structure libre. Hors UCM, un champ en dur ou une liaison à juger déclenche la lecture du catalogue des variables du fichier.
+
+C96 relève chaque champ lié à une variable illisible, à une variable non distante absente du catalogue local, ou à une variable distante dont une collection locale porte le nom lu. Un style lié à une library dont le fichier n'a aucune collection de ce nom n'est pas jugé, car c'est le montage d'un fichier consommateur. Sans catalogue, seule une liaison illisible est jugée. Il propose l'unique variable locale de même collection, de même nom lu (littéral en structure libre) et de même type. La correction indique si la valeur du candidat dans le mode par défaut égale celle du champ. Sans candidat unique ou sans liaison lisible, le constat reste sans correction.
 
 Le lecteur garde les noms des champs liés dans `liees`. Avec le port `variables`, il ajoute `liaisons` dans le même ordre sur les styles de texte et sur chaque effet. Chaque liaison porte l'identifiant, la clé, le nom Figma, le nom de collection, le type résolu et `distante` de sa variable. Une variable ou une collection absente ou dont la lecture lève donne `variable: null`, sans arrêter les autres champs. Chaque variable et chaque collection se lit une fois par identifiant pendant la lecture. Sans port `variables`, `liaisons` reste absent.
 
@@ -224,7 +226,7 @@ Les [champs des styles du kit](../kit/invariants/referentiel.md#champs-des-style
 
 Chaque champ montre toutes les variables de même valeur : une longueur à 1e-6 px près, une couleur à 8 bits par canal, une chaîne identique, une graisse par son nom ou son poids. Un interligne ou un espacement des lettres en pourcentage garde son pourcentage et se cherche sur sa mesure en pixels (taille × pourcentage). La carte donne la collection de la variable, et les modes où sa valeur égale celle du champ ; le mode ne se déduit jamais du dossier du style. La carte montre trois variables, puis un repli pour les suivantes, ou « Aucune variable de même valeur. ».
 
-Le constat ne porte ni correction ni question : une valeur identique ne prouve pas que la variable convient (décision 1.4 de P47). La carte n'a aucune action. En structure UCM elle dit que la publication sera refusée ; en structure libre, que l'Exporter peut publier les valeurs en dur. Dans un fichier hors UCM avec au moins un constat de style, les onglets restent accessibles sous l'alerte. Constats montre seulement Textes et Ombres. Les autres onglets gardent leur contenu existant.
+Le constat C95 ne porte ni correction ni question : une valeur identique ne prouve pas que la variable convient (décision 1.4 de P47). La carte n'a aucune action. En structure UCM elle dit que la publication sera refusée ; en structure libre, que l'Exporter peut publier les valeurs en dur. Dans un fichier hors UCM avec au moins un constat de style, les onglets restent accessibles sous l'alerte. Constats montre seulement Textes et Ombres. Les autres onglets gardent leur contenu existant.
 
 ## Lecture
 

@@ -41,7 +41,7 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { controlerLesStyles, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, sansLaProposition, styleADesChampsEnDur } from '@ucm-kit/core/controles';
+import { controlerLesStyles, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, sansLaProposition, styleADesChampsEnDur, styleADesLiaisonsAJuger } from '@ucm-kit/core/controles';
 import type { CatalogueDeReference, Constat, Correction, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
@@ -101,7 +101,7 @@ export interface Acces {
   horsUcm?(contexte: Contexte): boolean;
   /** Le fond Light de la recette de Palettes en `#RRGGBB` majuscules, `null` sans recette lue. Absent, aucune comparaison. */
   fondDeLaRecette?(contexte: Contexte): string | null;
-  /** Les styles locaux de texte et d'effet, lus en une passe pour C95. Absent, aucun style n'est jugé. */
+  /** Les styles locaux de texte et d'effet, lus en une passe pour C95 et C96. Absent, aucun style n'est jugé. */
   styles?(contexte: Contexte): Promise<readonly StyleLocalLu[]>;
   /** Le catalogue d'un fichier hors UCM, que C95 cherche pour proposer les variables de même valeur ; `null` quand la lecture n'aboutit pas. Absent, les champs en dur n'ont aucun candidat. */
   catalogueLibre?(contexte: Contexte, appels?: AppelsDePhase): Promise<CatalogueDeReference | null>;
@@ -180,7 +180,7 @@ interface LectureGardee {
   readonly roles: readonly VariableDuTheme[];
   /** Les constats des deux contrôles avant `separerLesIgnores`, sans doublon. */
   readonly tous: readonly Constat[];
-  /** Les constats C95 des styles, lus une fois avec la lecture : Ignorer et Ne plus ignorer ne relisent pas les styles. */
+  /** Les constats C95 et C96 des styles, lus une fois avec la lecture : Ignorer et Ne plus ignorer ne relisent pas les styles. */
   readonly styles: readonly Constat[];
   readonly reper: string;
   readonly pageDifferente: boolean;
@@ -215,14 +215,14 @@ async function controler(numero: number, acces: Acces, contexte: Contexte, catal
 }
 
 /**
- * Les constats C95 des styles locaux : un par style dont un champ est en dur. Les styles se lisent d'abord ; le catalogue d'un fichier hors UCM
- * ne se lit que si un champ est en dur, pour chercher les variables de même valeur. Une lecture des styles qui lève ne rend aucun constat.
+ * Les constats C95 et C96 des styles locaux. Hors UCM, un champ en dur ou une liaison à juger déclenche la lecture du catalogue.
+ * Une lecture des styles qui lève ne rend aucun constat.
  */
 async function constatsDesStyles(acces: Acces, contexte: Contexte, catalogue: CatalogueDeReference | null, architecture: 'ucm' | 'libre'): Promise<Constat[]> {
   if (!acces.styles) return [];
   let styles: readonly StyleLocalLu[];
   try { styles = await acces.styles(contexte); } catch { return []; }
-  if (!styles.some(styleADesChampsEnDur)) return [];
+  if (!styles.some(style => styleADesChampsEnDur(style) || styleADesLiaisonsAJuger(style, catalogue))) return [];
   let lu = catalogue;
   if (lu === null && architecture === 'libre') {
     try { lu = (await acces.catalogueLibre?.(contexte)) ?? null; } catch { lu = null; }
