@@ -1,10 +1,9 @@
 /**
  * En structure libre (déclaration absente ou libre), le mode Composant montre Analyser et le panneau des constats au lieu de l'alerte
  * « hors UCM » : la ligne des collections qui portent les tokens, un message d'absence sans Préparation quand il n'y a aucun token,
- * ni ligne de sceau, ni Ignorer, ni « Ne plus proposer ». Le mode Tokens garde l'alerte.
+ * ni ligne de sceau, ni Ignorer, ni « Ne plus proposer ». Le mode Tokens mentionne la structure.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import type { Constat, ReleveDeComposant } from '@ucm-kit/core/controles';
@@ -22,7 +21,8 @@ import { recevoirUneAnalyse, type AnalyseRecue } from '../src/ui/composant/analy
 import { etatInitial, type Etat } from '../src/ui/etat';
 import { TEXTES } from '../src/ui/textes';
 import { TEXTES_PREPARATION } from '../src/ui/textes/preparation';
-import { creerAlerteHorsUcm, estHorsUcm } from '../src/ui/vues/horsUcm';
+import { creerMentionDeStructure, estHorsUcm } from '../src/ui/vues/horsUcm';
+import { creerCoquille } from '../src/ui/nomenclature/coquille';
 
 const { alertCorrections, constatsAlert } = require('../galerie/etats/corrections.cjs') as {
   alertCorrections: { releve: Parameters<typeof indexer>[0]; sujet: { nom: string; variants: Array<{ id: string; nom: string }> } };
@@ -49,6 +49,28 @@ function monterLePanneauLibre(surcharge: Partial<AnalyseRecue> = {}, architectur
 
 const actions = (racine: ElementDeTest): string[] => racine.querySelectorAll('.carte-constat-actions button').map((bouton) => bouton.textContent);
 
+test('hors UCM sans constat, Constats reste ouvert et Règles quitte la navigation', () => {
+  const hote = document.createElement('div');
+  const coquille = creerCoquille(hote, () => {}, { poignee: false });
+  const { bilans } = require('../galerie/nomenclature/donnees.cjs');
+  const demande = coquille.frontiere.analyser();
+  coquille.frontiere.recevoir({ type: 'bilan', demande, bilan: bilans.rienAFaire });
+  coquille.tokens.poserLaStructure({ constats: [], corrections: [], noms: { nom: () => null, cle: () => null }, horsUcm: true });
+  coquille.choisirOnglet('regles');
+  for (const architecture of ['absente', 'libre']) {
+    coquille.poserArchitecture(architecture);
+    assert.equal(comme(hote).querySelector('[id="onglet-regles"]')?.hidden, true);
+    assert.equal(comme(hote).querySelector('[id="onglet-regles"]')?.getAttribute('aria-disabled'), 'true');
+    assert.equal(comme(hote).querySelector('[id="onglet-a-appliquer"]')?.getAttribute('aria-selected'), 'true');
+    assert.equal(comme(coquille.panneaux.constats.element).hidden, false);
+    assert.equal(coquille.etat().onglet, 'a-appliquer');
+    assert.deepEqual(comme(coquille.panneaux.constats.element).querySelectorAll('.section-element').map((section) => section.dataset.element), ['textes', 'ombres']);
+    assert.equal(coquille.tokens.total(), 0);
+  }
+  coquille.poserArchitecture('ucm');
+  assert.equal(comme(hote).querySelector('[id="onglet-regles"]')?.hidden, false);
+});
+
 function monterLaBarre(architecture: Etat['architecture'], disposition: 'large' | 'etroite') {
   const etat = etatInitial();
   etat.disposition = disposition;
@@ -68,17 +90,36 @@ test('en mode Composant, Analyser reste visible hors UCM ; en mode Tokens, la ba
 
 test('le mode Tokens garde la définition de « hors UCM »', () => {
   assert.deepEqual(['absente', 'libre', 'ucm', 'illisible', 'future', null].map(estHorsUcm), [true, true, false, false, false, false]);
-  const alerte = comme(creerAlerteHorsUcm({ ouvrirLaConfiguration() {} } as never));
-  assert.ok(alerte.textContent.includes(TEXTES.horsUcm.titre));
-  assert.ok(alerte.textContent.includes(TEXTES.horsUcm.declarer));
 });
 
-test('la colonne de l’alerte hors UCM ne pousse pas les onglets sous le bas du panneau', () => {
-  // Régression : la colonne gardait le `min-height: 100vh` de `.container` (socle), et Constats paraissait vide sous l'alerte.
-  const alerte = comme(creerAlerteHorsUcm({ ouvrirLaConfiguration() {} } as never));
-  assert.ok(alerte.className.split(' ').includes('alerte-hors-ucm'));
-  const feuille = readFileSync(`${__dirname}/../src/ui/styles/arbre.css`, 'utf8');
-  assert.match(feuille, /\.panneau-lateral > \.container\.alerte-hors-ucm \{[^}]*min-height: 0;/);
+for (const architecture of ['absente', 'libre', 'ucm'] as const) {
+  test(`le mode Tokens mentionne la structure ${architecture} et ouvre la Configuration`, () => {
+    let ouvertures = 0;
+    const mention = creerMentionDeStructure({ ouvrirLaConfiguration() { ouvertures += 1; } } as never);
+    mention.poser(architecture, false);
+    const racine = comme(mention.element);
+    assert.equal(racine.hidden, false);
+    assert.ok(racine.className.includes('subtitle'));
+    assert.ok(!racine.className.includes('container'));
+    assert.ok(racine.textContent.includes(architecture === 'ucm' ? 'Structure UCM' : 'Structure libre'));
+    assert.ok(!racine.textContent.includes('n’est pas déclaré UCM'));
+    const bouton = racine.querySelector('button')!;
+    assert.equal(bouton.textContent, 'Changer');
+    assert.ok(bouton.className.includes('btn-texte'));
+    assert.equal(bouton.getAttribute('aria-label'), 'Changer la structure dans la Configuration');
+    bouton.clic();
+    assert.equal(ouvertures, 1);
+    mention.poser(architecture, true);
+    assert.equal(racine.hidden, true);
+  });
+}
+
+test('la mention reste absente pour null, illisible et future', () => {
+  const mention = creerMentionDeStructure({ ouvrirLaConfiguration() {} } as never);
+  for (const architecture of [null, 'illisible', 'future']) {
+    mention.poser(architecture, false);
+    assert.equal(comme(mention.element).hidden, true);
+  }
 });
 
 test('le panneau montre l’analyse hors UCM au lieu de l’alerte', () => {
@@ -93,23 +134,23 @@ test('le panneau montre l’analyse hors UCM au lieu de l’alerte', () => {
 
 test('la ligne des collections nomme le composant et suit l’ordre du message', () => {
   const un = monterLePanneauLibre({ collectionsDesTokens: ['Couleurs'] }).racine.textContent;
-  assert.ok(un.includes('Tokens de Alert lus dans Couleurs.'), un.slice(0, 300));
+  assert.ok(un.includes('Tokens d’Alert lus dans Couleurs.'), un.slice(0, 300));
   const deux = monterLePanneauLibre({ collectionsDesTokens: ['Couleurs', 'Mesures'] }).racine.textContent;
-  assert.ok(deux.includes('Tokens de Alert lus dans Couleurs, Mesures.'));
+  assert.ok(deux.includes('Tokens d’Alert lus dans Couleurs, Mesures.'));
   const trois = monterLePanneauLibre({ collectionsDesTokens: ['A', 'B', 'C'] }).racine.textContent;
   assert.ok(trois.includes('lus dans A, B, C.'));
-  assert.ok(!monterLePanneauLibre({}).racine.textContent.includes('Tokens de Alert lus'), 'sans collections, aucune ligne');
+  assert.ok(!monterLePanneauLibre({}).racine.textContent.includes('Tokens d’Alert lus'), 'sans collections, aucune ligne');
 });
 
-test('la ligne des collections porte « Choisir les collections » dans la même alerte, et son clic ouvre le choix des collections dans la Configuration', () => {
+test('la ligne des collections porte « Choisir les tokens d’Alert » dans la même alerte, et son clic ouvre le choix des collections dans la Configuration', () => {
   const { racine, ouvertures } = monterLePanneauLibre({ collectionsDesTokens: ['Couleurs'] });
-  const alertes = racine.querySelectorAll('.alerte').filter((alerte) => alerte.textContent.includes('Tokens de Alert lus dans Couleurs.'));
+  const alertes = racine.querySelectorAll('.alerte').filter((alerte) => alerte.textContent.includes('Tokens d’Alert lus dans Couleurs.'));
   assert.equal(alertes.length, 1);
   const liens = alertes[0].querySelectorAll('button');
-  assert.deepEqual(liens.map((lien) => lien.textContent), ['Choisir les collections']);
+  assert.deepEqual(liens.map((lien) => lien.textContent), ['Choisir les tokens d’Alert']);
   liens[0].clic();
   assert.deepEqual(ouvertures, { configuration: 0, collections: 1 });
-  assert.equal(monterLePanneauLibre({}).racine.querySelectorAll('button').some((lien) => lien.textContent === 'Choisir les collections'), false, 'sans ligne, pas de lien');
+  assert.equal(monterLePanneauLibre({}).racine.querySelectorAll('button').some((lien) => lien.textContent === 'Choisir les tokens d’Alert'), false, 'sans ligne, pas de lien');
 });
 
 test('sans token et sans constat, l’alerte reste seule sans Préparation ni élément tenu', () => {
@@ -149,16 +190,16 @@ test('sans token, un constat reste visible sans bouton Ignorer', () => {
   assert.deepEqual(racine.querySelectorAll('button').filter((bouton) => /Ignorer|Ne plus proposer/.test(bouton.textContent)), []);
 });
 
-test('sans token, l’alerte porte « Choisir les collections », qui ouvre le choix des collections', () => {
+test('sans token, l’alerte porte « Choisir les tokens d’Alert », qui ouvre le choix des collections', () => {
   const { racine, ouvertures } = monterLePanneauLibre({ sansTokens: true });
   const alertes = racine.querySelectorAll('.alerte').filter((alerte) => alerte.textContent.includes('Aucune variable n’a « Alert » dans son nom'));
   assert.equal(alertes.length, 1);
   const liens = alertes[0].querySelectorAll('button');
-  assert.deepEqual(liens.map((lien) => [lien.textContent, lien.getAttribute('data-action')]), [['Choisir les collections', 'changer-les-collections']]);
+  assert.deepEqual(liens.map((lien) => [lien.textContent, lien.getAttribute('data-action')]), [['Choisir les tokens d’Alert', 'changer-les-collections']]);
   liens[0].clic();
   assert.deepEqual(ouvertures, { configuration: 0, collections: 1 });
   const { ETATS } = require('../galerie/etats/analyse.cjs') as { ETATS: Array<{ id: string; regarder: string }> };
-  assert.ok(ETATS.find(({ id }) => id === 't-libre-sans-token')!.regarder.includes('Choisir les collections'));
+  assert.ok(ETATS.find(({ id }) => id === 't-libre-sans-token')!.regarder.includes('Choisir les tokens de Carte'));
 });
 
 test('sans token en structure UCM, la carte de Préparation reste', () => {
@@ -183,7 +224,7 @@ test('hors UCM, ni ligne de sceau ni section Ignorés', () => {
   assert.ok(!racine.textContent.includes(TEXTES.aFaireDuComposant.ignores));
   const ucm = monterLePanneauLibre({ architecture: 'ucm', sceau, collectionsDesTokens: ['Couleurs'] }, 'ucm').racine.textContent;
   assert.ok(ucm.includes(TEXTES.panneauDesConstats.sceau.valide));
-  assert.ok(!ucm.includes('Tokens de Alert lus'));
+  assert.ok(!ucm.includes('Tokens d’Alert lus'));
 });
 
 test('l’analyse retient l’architecture et les collections du message', () => {
@@ -199,7 +240,7 @@ test('les états de la galerie rendent la ligne des collections, trois correctio
   const avec = message('t-libre');
   const { racine } = monterLePanneauLibre({ constats: avec.constats, tous: avec.constats, collectionsDesTokens: avec.collectionsDesTokens });
   assert.ok(racine.textContent.includes('lus dans Couleurs, Mesures.'));
-  assert.ok(racine.querySelectorAll('button').some((lien) => lien.textContent === 'Choisir les collections' && lien.getAttribute('data-action') === 'changer-les-collections'), 't-libre montre le lien Choisir les collections');
+  assert.ok(racine.querySelectorAll('button').some((lien) => lien.textContent === 'Choisir les tokens d’Alert' && lien.getAttribute('data-action') === 'changer-les-collections'), 't-libre montre le lien Choisir les tokens d’Alert');
   assert.equal(avec.constats!.filter(({ correction }) => correction !== undefined).length, 3);
   assert.equal(racine.querySelectorAll('.carte-constat').length, 3);
   assert.equal(actions(racine).filter((libelle) => libelle.startsWith('Appliquer')).length, 2);

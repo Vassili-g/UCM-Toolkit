@@ -78,7 +78,8 @@ import { constatsDuMoteur, sansLesDoublonsDuMoteur, sansLesPointsDUnProprietaire
 import { avecLesMentionsDeLayers } from '../mentionsDesConstats';
 import { enregistrerLesImports, idsDesLocales, lireLesVariables } from '../lecture';
 import { sujetDe, type PortDuComposant } from '../lectureDuComposant';
-import { lireLaLibraryRangee, lireLesCollectionsRangees } from '../ecriture/configuration';
+import { lireLaLibraryRangee, lireLeChoixDuComposant } from '../ecriture/configuration';
+import { variablesDuComposantLibre } from '@ucm-kit/core/controles';
 import { propositionsRetirees, separerLesIgnores } from '../ecriture/ignores';
 import { lireLesIgnores, lireLesJustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import type { PluginMessage } from '../messages';
@@ -1220,19 +1221,19 @@ function nomDuJeuLibre(figma: PluginAPI, nom: string): string | undefined {
 }
 
 /** Les collections cochées, seulement en structure libre : en structure UCM un choix rangé ne change rien. */
-function collectionsChoisies(figma: PluginAPI): readonly string[] | undefined {
+function collectionsChoisies(figma: PluginAPI, cle: string): readonly string[] | undefined {
   if (!fichierEnStructureLibre(figma)) return undefined;
-  const choix = lireLesCollectionsRangees(figma);
+  const choix = lireLeChoixDuComposant(figma, cle);
   return choix.length > 0 ? choix : undefined;
 }
 
 /** En libre, seules les libraries de tokens du composant demandent un choix. Le choix UCM porte sur toutes les libraries. */
-async function libraryAChoisir(libraries: LibrariesEnAvance, liaisons: ReadonlyMap<string, number>, figma: PluginAPI, nomDuJeu: string): Promise<boolean> {
+async function libraryAChoisir(libraries: LibrariesEnAvance, liaisons: ReadonlyMap<string, number>, figma: PluginAPI, nomDuJeu: string, cle: string): Promise<boolean> {
   const issue = await libraries;
   if ('erreur' in issue || issue.lecture.etat !== 'lue') return false;
   const { collections } = issue.lecture;
   const libre = nomDuJeuLibre(figma, nomDuJeu);
-  const choix = collectionsChoisies(figma);
+  const choix = collectionsChoisies(figma, cle);
   const candidates = libre === undefined ? [...new Set(collections.map(({ library }) => library))] : librariesDuComposant(collections, libre, choix);
   return candidates.length > 1 && libraryDeReference(collections, liaisons, lireLaLibraryRangee(figma), libre, choix) === null;
 }
@@ -1267,7 +1268,7 @@ function identifiantsParCle(releve: ReleveDeComposant): Map<string, string> {
  */
 export async function catalogueDeFigma(releve: ReleveDeComposant, jeton: JetonDAnnulation, contexte: Contexte, cooperation?: ContexteCooperatif, libraries?: LibrariesEnAvance, inventaires?: InventairesDeLaDemande, options: OptionsDeCatalogue = {}): Promise<CatalogueDeReference> {
   const retenues: { actives?: LibrariesActives } = {};
-  const choix = collectionsChoisies(contexte.figma);
+  const choix = collectionsChoisies(contexte.figma, releve.jeu?.cle ?? '');
   const lu = avecLesFondsDElevation(await catalogueSansFonds(releve, jeton, contexte, cooperation, libraries, inventaires, options, retenues));
   const catalogue = choix === undefined ? lu : { ...lu, collectionsDuComposant: choix };
   const page = fondDeLaPageFigma(contexte.figma.currentPage);
@@ -1311,7 +1312,7 @@ async function catalogueSansFonds(releve: ReleveDeComposant, jeton: JetonDAnnula
     if (lecture.etat === 'illisible') options.repliSurLeFichier?.(lireLaLibraryRangee(figma));
     if (lecture.etat === 'lue') {
       retenues.actives = librariesActivesDe(lecture);
-      const choisie = libraryDeReference(lecture.collections, liaisons, lireLaLibraryRangee(figma), nomDuJeuLibre(figma, releve.jeu.nom), collectionsChoisies(figma));
+      const choisie = libraryDeReference(lecture.collections, liaisons, lireLaLibraryRangee(figma), nomDuJeuLibre(figma, releve.jeu.nom), collectionsChoisies(figma, releve.jeu.cle));
       if (choisie !== null) {
         const catalogue = await lireLeCatalogueDeLibrary(figma as unknown as PortDeBibliotheque, choisie, lecture, architectureLue(figma));
         if (catalogue.etat === 'lu') {
@@ -2274,7 +2275,9 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       const tokens = tokensDuComposant(lu, catalogueLu);
       compter('tokensDuComposant', tokens.length);
       const cles = new Set(tokens.map(({ variable }) => variable.collection));
-      return { sansTokens: tokens.length === 0, collections: [...new Set(catalogueLu.collections.filter(({ cle }) => cles.has(cle)).map(({ nom }) => nom))] };
+      const collections = catalogueLu.collections.filter(({ cle }) => cles.has(cle));
+      const unites = catalogueLu.collectionsDuComposant?.filter((unite) => collections.some((collection) => variablesDuComposantLibre(collection.nom, tokens.filter(({ variable }) => variable.collection === collection.cle).map(({ variable }) => variable), lu.jeu.nom, [unite]).length > 0));
+      return { sansTokens: tokens.length === 0, collections: unites?.length ? [...new Set(unites)] : [...new Set(collections.map(({ nom }) => nom))] };
     };
     const lecture = lireLesTokens(releve);
     const libre = horsUcm();
@@ -2350,7 +2353,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     }
     // Une prélecture ne lit rien tant que la library reste à choisir (Q-F89-20, N-82) : ni le relevé, ni les libraries au-delà de leur liste.
     const librariesDeLaPrelecture = discrete ? lancerLesLibraries() : null;
-    if (librariesDeLaPrelecture && await libraryAChoisir(librariesDeLaPrelecture, liaisonsRetenues(), contexte.figma, sujet?.noeud.name ?? '')) {
+    if (librariesDeLaPrelecture && await libraryAChoisir(librariesDeLaPrelecture, liaisonsRetenues(), contexte.figma, sujet?.noeud.name ?? '', sujet?.cle ?? '')) {
       terminee = true;
       connaitre({ sujet: sujet?.cle ?? '', generation });
       return;
@@ -2466,7 +2469,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     if (jeton.leve) return rendre('annulee', [], null);
     // Une analyse sans library choisie s'arrête et l'écran demande le choix (Q-F89-20, N-82). La décision attend les libraries que le
     // catalogue attendait déjà : elle ne retarde ni le catalogue, ni les dépendances, ni le moteur.
-    if (!discrete && libraries !== undefined && await libraryAChoisir(libraries, liaisonsDuReleve, contexte.figma, releve.jeu.nom)) {
+    if (!discrete && libraries !== undefined && await libraryAChoisir(libraries, liaisonsDuReleve, contexte.figma, releve.jeu.nom, releve.jeu.cle)) {
       terminee = true;
       emettre({ type: 'library-a-choisir', analyse: identite, ...(demande.demande !== undefined ? { demande: demande.demande } : {}) });
       return;

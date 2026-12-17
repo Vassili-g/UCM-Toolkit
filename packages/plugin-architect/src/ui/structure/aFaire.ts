@@ -70,6 +70,7 @@ export function monterAFaire(
   questionsSeules: () => boolean = () => false,
   /** Les couleurs d'une palette de `primitives`, pour l'aperçu de ses réponses. */
   rampe?: (palette: string) => readonly string[] | null,
+  horsUcm: () => boolean = () => false,
 ): AFaire {
   let justifications: JustificationsDesIgnores = {};
   let justificationsDesRoles: Readonly<Record<string, string>> = {};
@@ -88,7 +89,7 @@ export function monterAFaire(
   }
 
   function dessinerLaCarte(constat: ConstatAFaire, question: boolean): HTMLElement {
-    const donnees = carteDeConstatDeStructure(constat, { inactif: figees, question, choisie: choisies.get(constat.id), ...(rampe === undefined ? {} : { rampe }) });
+    const donnees = carteDeConstatDeStructure(constat, { inactif: figees, question, horsUcm: horsUcm(), choisie: choisies.get(constat.id), ...(rampe === undefined ? {} : { rampe }) });
     const gestesDeLaCarte: GestesDeCarte = {
       reponseChoisie: (id) => {
         choisies.set(constat.id, id);

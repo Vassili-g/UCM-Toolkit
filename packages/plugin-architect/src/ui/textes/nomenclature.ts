@@ -4,6 +4,7 @@
  */
 import { ecrireSeuil } from '@ucm-kit/core/emplois';
 import { SEUILS_PAR_USAGE, type IndiceDePaire } from '@ucm-kit/core/referentiel';
+import { de } from './analyse';
 import type { CauseDeProtection, CodeDErreur, ConflitVue, TypeDeTerme } from '../../messages/nomenclature';
 
 const noms = (nombre: number): string => (nombre === 1 ? '1 nom' : `${nombre} noms`);
@@ -98,13 +99,19 @@ export const TEXTES = {
   choisirLeFichierDeRegles: 'Fichier de règles à importer',
   etiquetteDesOngletsDeLaConfiguration: 'Configuration',
   ongletReglages: 'Réglages',
+  ongletComposants: 'Composants',
   ongletHistorique: 'Historique',
   phraseReglages: 'Les collections que le plugin lit et les règles de ce fichier.',
   phraseHistorique: 'Annulez la dernière écriture de chaque sorte sur les variables.',
 
   libraryDeTokens: 'Library de tokens',
-  collectionsDesTokensDeComposant: 'Collections des tokens de composant',
-  collectionsDesTokensDeComposantAide: 'Architect cherche les tokens d’un composant dans les collections cochées. Sans case cochée, il cherche le nom du composant dans toutes les collections.',
+  tokensDuComposant: (nom: string): string => `Tokens ${de(nom)}`,
+  tokensDuComposantAide: (nom: string): string => `Architect cherche les tokens ${de(nom)} dans les collections et les groupes cochés. Sans case cochée, il cherche « ${nom} » dans le nom des variables.`,
+  analyserPourChoisirLesTokens: 'Analysez un composant pour choisir ses tokens.',
+  autresComposants: 'Autres composants',
+  autresComposantsAide: 'Les composants déjà réglés dans ce fichier.',
+  retirerCeChoix: 'Retirer ce choix',
+  choixDuFichier: (unites: readonly string[]): string => `Les autres composants gardent le choix du fichier : ${unites.join(', ')}.`,
   collectionDeCeFichier: 'Ce fichier',
   sansCollectionDeVariables: 'Ce fichier et sa library n’ont aucune collection de variables.',
   modeComposantLit: 'Le mode Composant lit',

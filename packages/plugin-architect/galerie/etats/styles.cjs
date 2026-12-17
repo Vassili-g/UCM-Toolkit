@@ -80,19 +80,24 @@ function ouvrir(styles, architecture, declaration = architecture, physiques = fa
     preferences(), releve(donneesDuReleve(lu)),
     { message: { type: 'declaration', architecture: declaration } },
     { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
-    { message: { type: 'structure', demande: 1, constats, corrections: constats.flatMap((constat) => (constat.correction ? [constat.correction] : [])), ignores: { constats: [], roles: [] } }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
+    { message: { type: 'structure', demande: 1, constats, corrections: constats.flatMap((constat) => (constat.correction ? [constat.correction] : [])), ignores: { constats: [], roles: [] } }, attendre: constats.length > 0 ? '#panneau-a-appliquer [data-element] .carte-constat' : '#panneau-a-appliquer .section-element' },
   ];
 }
 
 const ETATS = [
   {
+    id: 't-hors-ucm-sans-constat', titre: 'Structure libre, aucun constat', quand: 'Le fichier sans déclaration UCM ne porte aucun style en dur ni défaut physique.',
+    regarder: 'Structure libre et Changer précèdent Constats. Les sections Textes et Ombres montrent leur état vide. Règles ne paraît pas. Changer ouvre la Configuration.',
+    existe: true, atteinte: ouvrir([], 'libre', 'absente'),
+  },
+  {
     id: 't-style-texte-libre', titre: 'Styles, texte en structure libre', quand: 'Le style Bureau/Titre/Grand garde trois champs en dur.',
-    regarder: 'Sous l’alerte, Textes montre la taille 27 px, l’interligne 39 px et l’espacement 0,7 px. La taille montre trois variables puis Voir 1 autre variable. La publication reste possible.',
+    regarder: 'Sous Structure libre et Changer, Textes montre la taille 27 px, l’interligne 39 px et l’espacement 0,7 px. La taille montre trois variables puis Voir 1 autre variable. La publication reste possible.',
     existe: true, atteinte: ouvrir([titre], 'libre'),
   },
   {
     id: 't-style-texte-ucm', titre: 'Styles, texte en structure UCM', quand: 'Le même style de texte appartient à un fichier déclaré UCM.',
-    regarder: 'Dans Constats, Textes montre le refus de publication au-dessus des trois champs. Chaque candidate garde sa collection et son mode. Le repli de la taille garde la quatrième variable.',
+    regarder: 'Sous Structure UCM et Changer, Constats et Règles restent visibles. Textes montre le refus de publication au-dessus des trois champs. Chaque candidate garde sa collection et son mode. Le repli de la taille garde la quatrième variable.',
     existe: true, atteinte: ouvrir([titre], 'ucm'),
   },
   {
@@ -102,17 +107,17 @@ const ETATS = [
   },
   {
     id: 't-styles-dossiers', titre: 'Styles, dossiers en structure libre', quand: 'Deux textes et une ombre gardent leurs dossiers Bureau, Tablette et Mobile.',
-    regarder: 'Textes compte deux cartes et Ombres une carte sous l’alerte. Les chemins des styles restent entiers. La taille du titre Tablette vaut 25 px, sa candidate indique le mode Tablette.',
+    regarder: 'Textes compte deux cartes et Ombres une carte sous Structure libre et Changer. Les chemins des styles restent entiers. La taille du titre Tablette vaut 25 px, sa candidate indique le mode Tablette.',
     existe: true, atteinte: ouvrir(dossiers, 'libre'),
   },
   {
     id: 't-styles-hors-ucm', titre: 'Styles, fichier sans déclaration', quand: 'Le fichier sans déclaration UCM contient le titre et l’ombre.',
-    regarder: 'Sous l’alerte hors UCM, les onglets restent accessibles. Constats montre les cartes de Textes et Ombres, sans autre catégorie.',
+    regarder: 'Structure libre et Changer précèdent Constats. Règles ne paraît pas. Constats montre les cartes de Textes et Ombres, sans autre catégorie.',
     existe: true, atteinte: ouvrir([titre, ombre], 'libre', 'absente'),
   },
   {
     id: 't-genres-physiques-hors-ucm', titre: 'Fichier sans déclaration, défauts physiques des variables', quand: 'Le fichier sans déclaration UCM contient deux variables en défaut et le titre aux champs en dur.',
-    regarder: 'Sous l’alerte hors UCM, Constats montre Alias avec une carte et Modes avec une carte, avant Textes. La carte d’alias dit que le token est lié à une variable introuvable. La carte de Modes dit que le token n’a pas de valeur en Tablette. Aucune carte n’a de case, de bouton Ignorer ni de correction.',
+    regarder: 'Sous Structure libre et Changer, Constats montre Alias avec une carte et Modes avec une carte, avant Textes. La carte d’alias dit que le token est lié à une variable introuvable. La carte de Modes dit que le token n’a pas de valeur en Tablette. Les chemins des variables ne portent aucune pastille de collection ni de rôle. Règles ne paraît pas. Aucune carte n’a de case, de bouton Ignorer ni de correction.',
     existe: true, atteinte: ouvrir([titre], 'libre', 'absente', true),
   },
   {

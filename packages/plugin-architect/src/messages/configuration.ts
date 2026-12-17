@@ -14,20 +14,28 @@ export interface CollectionConfiguree {
   readonly nom: string;
   readonly library: string | null;
   readonly cochee: boolean;
+  readonly groupes?: readonly { readonly nom: string; readonly nombre: number }[];
+}
+
+export interface ChoixDeComposant {
+  readonly cle: string;
+  readonly nom: string;
+  readonly unites: readonly string[];
 }
 
 export type DemandeDeConfiguration =
   | { type: 'lire-configuration' }
   | { type: 'ranger-library'; cle: string }
-  /** Les noms des collections cochées ; une liste vide efface le choix. */
-  | { type: 'ranger-collections'; noms: readonly string[] }
+  /** Sans composant, l'ancien protocole range le choix du fichier. L'interface donne toujours la clé du composant. */
+  | { type: 'ranger-collections'; noms: readonly string[]; composant?: string; nom?: string }
+  | { type: 'retirer-choix-composant'; composant: string }
   | { type: 'ranger-niveau'; niveau: NiveauDAccessibilite }
   /** Défait le dernier lot du journal de structure : scopes, alias de mode et variables créées. */
   | { type: 'annuler-structure'; demande: number };
 
 export type MessageDeConfiguration =
-  /** `collections` : seulement en structure libre, celles que l'analyse lit (la library retenue, sinon le fichier). */
-  | { type: 'configuration'; library: LibraryConfiguree | null; candidates: readonly LibraryConfiguree[]; niveau: NiveauDAccessibilite; collections?: readonly CollectionConfiguree[] }
+  /** `collections` : seulement en structure libre, celles du fichier et de la library retenue. */
+  | { type: 'configuration'; library: LibraryConfiguree | null; candidates: readonly LibraryConfiguree[]; niveau: NiveauDAccessibilite; collections?: readonly CollectionConfiguree[]; composant?: ChoixDeComposant | null; composants?: readonly ChoixDeComposant[]; choixDuFichier?: readonly string[] }
   /**
    * Ce que l'annulation a fait. `refus` : une autre opération court (`occupe`) ou le fichier ne déclare plus UCM (`hors-ucm`), rien n'est
    * touché. `journal` : `absent` sans journal, `illisible` quand il existe sans se lire (laissé tel quel). `sautees` reste au journal ;

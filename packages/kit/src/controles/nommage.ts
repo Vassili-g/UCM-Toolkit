@@ -69,7 +69,7 @@ export function estUnTokenDuComposantLibre(nom: string, collection: string, nomD
 export function choixDeCollectionsApplicable(choix: readonly string[] | undefined, collections: Iterable<string>): readonly string[] | undefined {
   if (!choix?.length) return undefined;
   const lues = new Set(collections);
-  return choix.some((nom) => lues.has(nom)) ? choix : undefined;
+  return choix.some((unite) => [...lues].some((nom) => unite === nom || unite.startsWith(`${nom}/`))) ? choix : undefined;
 }
 
 /** Comment une collection se lit pour un jeu : par la règle 1 (`regle`), toutes ses variables sont des tokens du composant (`toutes`), aucune ne l'est (`aucune`). */
@@ -89,21 +89,30 @@ export function lectureLibreDeLaCollection(collection: string, noms: Iterable<st
 
 /** Les variables d'une collection qui sont des tokens du composant en structure libre, dans leur ordre, selon le choix éventuel du designer. */
 export function variablesDuComposantLibre<V extends { readonly nom: string }>(collection: string, variables: readonly V[], nomDuJeu: string, choix?: readonly string[]): V[] {
-  const lecture = lectureLibreDeLaCollection(collection, variables.map(({ nom }) => nom), nomDuJeu, choix);
-  if (lecture === 'aucune') return [];
-  return lecture === 'toutes' ? [...variables] : variables.filter(({ nom }) => estUnTokenDuComposantLibre(nom, collection, nomDuJeu));
+  if (!choix?.length) return variables.filter(({ nom }) => estUnTokenDuComposantLibre(nom, collection, nomDuJeu));
+  const retenues = new Set<V>();
+  for (const unite of choix) {
+    if (unite !== collection && !unite.startsWith(`${collection}/`)) continue;
+    const groupe = unite === collection ? null : `${unite.slice(collection.length + 1)}/`;
+    const membres = groupe === null ? variables : variables.filter(({ nom }) => nom.startsWith(groupe));
+    const lecture = lectureLibreDeLaCollection(collection, membres.map(({ nom }) => nom), nomDuJeu, [collection]);
+    for (const variable of membres) {
+      if (lecture === 'toutes' || estUnTokenDuComposantLibre(variable.nom, collection, nomDuJeu)) retenues.add(variable);
+    }
+  }
+  return variables.filter((variable) => retenues.has(variable));
 }
 
 /** La lecture de chaque collection du catalogue pour le jeu ; vide sans choix applicable, où la règle 1 vaut partout. */
-function lecturesDesCollectionsLibres(catalogue: CatalogueDeReference, nomDuJeu: string): ReadonlyMap<string, LectureLibreDeLaCollection> {
+function lecturesDesCollectionsLibres(catalogue: CatalogueDeReference, nomDuJeu: string): ReadonlyMap<string, ReadonlySet<VariableDuCatalogue>> {
   const choix = choixDeCollectionsApplicable(catalogue.collectionsDuComposant, catalogue.collections.map(({ nom }) => nom));
   if (!choix) return new Map();
-  const noms = new Map<string, string[]>();
+  const variables = new Map<string, VariableDuCatalogue[]>();
   for (const variable of catalogue.variables) {
-    const liste = noms.get(variable.collection);
-    if (liste) liste.push(variable.nom); else noms.set(variable.collection, [variable.nom]);
+    const liste = variables.get(variable.collection);
+    if (liste) liste.push(variable); else variables.set(variable.collection, [variable]);
   }
-  return new Map(catalogue.collections.map((collection) => [collection.cle, lectureLibreDeLaCollection(collection.nom, noms.get(collection.cle) ?? [], nomDuJeu, choix)] as const));
+  return new Map(catalogue.collections.map((collection) => [collection.cle, new Set(variablesDuComposantLibre(collection.nom, variables.get(collection.cle) ?? [], nomDuJeu, choix))] as const));
 }
 
 function* tokensLibresParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference, nomDuJeu: string, types?: readonly VariableDuCatalogue['type'][]): Generator<void, TokenDuComposant[]> {
@@ -126,8 +135,7 @@ function* tokensLibresParEtapes(releve: ReleveDeComposant, catalogue: CatalogueD
     if (++parcourues % 256 === 0) yield;
     if (types && !types.includes(variable.type)) continue;
     const segments = variable.nom.split('/');
-    const lecture = lectures.get(variable.collection) ?? (lectures.size > 0 ? 'aucune' : 'regle');
-    if (lecture === 'aucune' || (lecture === 'regle' && !estUnTokenDuComposantLibre(variable.nom, collectionParCle(catalogue, variable.collection)?.nom ?? '', nomDuJeu))) continue;
+    if (lectures.size > 0 ? !lectures.get(variable.collection)?.has(variable) : !estUnTokenDuComposantLibre(variable.nom, collectionParCle(catalogue, variable.collection)?.nom ?? '', nomDuJeu)) continue;
     const valeursLibres = segments.flatMap((segment, rang) => {
       const forme = formeReconnue(segment);
       const proprietes = forme !== jeu ? valeurs.get(forme) : undefined;

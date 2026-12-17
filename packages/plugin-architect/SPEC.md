@@ -70,9 +70,13 @@ Les corrections de structure, la préparation et le sceau suivent l'architecture
 UCM complète, et seulement dans un fichier qui la déclare. L'analyse d'un composant
 a une forme réduite hors UCM (« Structure libre » ci-dessous). La
 déclaration se règle dans la Configuration (« Ce fichier suit l’architecture
-UCM »). Un fichier dont la déclaration est absente ou libre montre une alerte.
-Ses noms restent ceux d'aujourd'hui. Les onglets de la barre latérale du mode
-Tokens restent masqués tant qu'aucun constat de style ni aucun défaut physique de C63 n'existe.
+UCM »). Le panneau latéral du mode Tokens montre « Structure libre » pour une
+déclaration absente ou libre, et « Structure UCM » pour un fichier déclaré UCM.
+Le bouton texte « Changer » ouvre la Configuration. La mention disparaît dans
+la Configuration. Les valeurs `null`, `illisible` et `future` ne montrent aucune
+mention et gardent leurs onglets. Hors UCM, les noms restent ceux d'aujourd'hui.
+Constats reste accessible sans constat et montre son état vide. Règles disparaît
+hors UCM.
 
 ### Structure libre
 
@@ -147,19 +151,39 @@ Le kit reconnaît ces tokens par un segment de leur nom ou par leur collection,
 choix rangé ni liaison ouvrent « library à choisir ». Sans candidate, l'analyse
 lit le catalogue du fichier. Le choix reprend les noms déjà lus par la demande.
 
-En structure libre, la Configuration liste les collections que l'analyse lit
-(celles de la library retenue, sinon celles du fichier), avec une case par collection (`collections` du
-message `configuration`, absent en structure UCM). Les noms cochés se rangent à
-la racine du document, comme la library (`CLES_D_ARCHITECT.collectionsDuComposant`),
-et le catalogue de l'analyse les porte dans `collectionsDuComposant`. Sans case
-cochée, avec une valeur illisible, ou quand aucun nom rangé ne désigne une
-collection lue (`choixDeCollectionsApplicable`), la reconnaissance ci-dessus
-s'applique seule. Avec une case cochée, le kit applique `variablesDuComposantLibre` : une
-variable d'une collection non cochée n'est jamais un token du composant ; une
-collection cochée garde ses variables qui passent la reconnaissance, et toutes
-ses variables quand aucune ne la passe. Les libraries candidates sont celles qui
-portent une collection cochée qui donne au moins un token. Un changement du choix
-périme l'analyse.
+En structure libre, la Configuration porte l'onglet Composants entre Réglages et
+Historique. La section « Tokens de {nom} » nomme le composant analysé, avec élision
+devant une voyelle. Sans analyse, elle demande d'analyser un composant. L'arbre
+liste les collections du fichier et de la library retenue, avec leur provenance.
+Chaque collection se déplie sur ses groupes de premier niveau et leur nombre de
+variables. Une collection choisie arrive dépliée. Cocher une collection choisit
+aussi tous ses groupes. Un choix partiel donne une case indéterminée.
+
+Une unité cochée s'écrit « Collection » ou « Collection/groupe ». Le choix propre
+se range à la racine du document sous `CLES_D_ARCHITECT.collectionsParComposant`,
+dans une liste JSON de `{ cle, nom, unites }`. `cle` reprend `jeu.cle`, la clé Figma
+du jeu de variants ou du composant autonome. Le choix du fichier déjà rangé sous
+`CLES_D_ARCHITECT.collectionsDuComposant` s'applique aux composants sans choix
+propre. Décocher toutes les cases garde un choix propre vide et rétablit la
+recherche par nom. « Retirer ce choix » efface le choix propre et rend le choix du
+fichier applicable. L'interface écrit seulement les choix propres.
+
+Le message `configuration` porte `collections` (absent en structure UCM), leurs
+`groupes`, le `composant` analysé, les `composants` réglés et le `choixDuFichier`.
+La section Autres composants liste les autres choix propres, repliés avec leur
+résumé. Chaque détail montre les unités en lecture seule et « Retirer ce choix ».
+Une aide finale nomme le choix du fichier quand il existe. La section disparaît
+sans autre choix propre ni choix du fichier.
+
+Le catalogue de l'analyse porte les unités dans `collectionsDuComposant`.
+`variablesDuComposantLibre` applique la reconnaissance à chaque unité. Une unité
+de groupe garde seulement les noms qui commencent par « groupe/ » dans sa
+collection. Une unité garde les variables reconnues et toutes ses variables
+quand aucune ne l'est. Une variable sans groupe relève seulement de sa
+collection. Sans choix, avec un choix illisible, ou quand aucune unité ne désigne
+une collection lue (`choixDeCollectionsApplicable`), la reconnaissance par nom
+s'applique seule. Les libraries candidates portent une unité choisie qui donne
+au moins un token. Un changement de choix périme l'analyse.
 
 Sur une instance imbriquée, C25 et C29 jugent seulement les champs cités par
 l'entrée de `overrides` qui vise l'instance elle-même. Le relevé garde ces champs
@@ -204,10 +228,10 @@ retenue, C29 juge l'unicité sur les variables FLOAT du fichier. La structure
 UCM conserve ses règles de choix des candidats.
 
 Le mode Composant montre Analyser et le panneau des constats. Sous le résumé,
-une ligne nomme les collections envoyées dans `collectionsDesTokens`, dans leur
-ordre (« Tokens de Button lus dans Couleurs, Mesures. »), suivie du bouton
-« Choisir les collections », qui ouvre la section « Collections des tokens de
-composant » de la Configuration, onglet Réglages. Sans token du composant,
+une ligne nomme les unités envoyées dans `collectionsDesTokens`, groupes compris,
+dans leur ordre (« Tokens de Button lus dans Tokens/button. »). Le bouton
+« Choisir les tokens de Button » ouvre Composants et amène « Tokens de Button »
+dans la vue. Sans token du composant,
 l'alerte « Aucune variable n’a « Button » dans son nom » dit qu'Architect ne
 propose aucun token pour les couleurs et les tailles de Button, avec le même
 bouton. Le panneau montre les constats sous cette alerte, avec leur sommaire et
@@ -255,7 +279,7 @@ Toutes les cases de l'onglet arrivent décochées, sauf le remplacement unique d
 
 Hors UCM, `lire-structure` rend avec C95 et C96 les genres de C63 qui jugent un fait du fichier, sans règle de couche : `alias-supprime` (la cible d'un alias n'est plus dans les variables locales, preuve de `estSupprimee`), `sans-valeur-en-mode` (une variable lue en entier n'a pas de valeur pour un mode de sa collection). Aucun ne porte de correction ni de question cochée ; une voisine de même dernier segment n'est jamais citée. Une cible dont la lecture est refusée ou introuvable n'est jamais un alias supprimé. Les autres genres de C63 (couleur sans alias, scopes, valeur vide, doublons d'échelle, thème, taille selon le mode, axes de style) restent propres à la structure UCM. Un catalogue illisible ou refusé ne rend aucun de ces constats et laisse ceux des styles.
 
-Le mode Tokens range ces cartes dans Alias et Modes, qui ne paraissent hors UCM qu'avec une carte, avant Textes et Ombres. Elles n'offrent ni case, ni Ignorer, ni sceau. Une cible non lue entre au catalogue du fichier sans collection : `library-inactive` et `cible-inaccessible`, que les producteurs du kit rendent seulement avec la collection de la cible, ne sortent donc d'aucune lecture, en UCM comme hors UCM.
+Hors UCM, les cartes citent le chemin de la variable sans pastille de collection ni de rôle. Les cartes UCM gardent leurs pastilles. Le mode Tokens range ces cartes dans Alias et Modes, qui ne paraissent hors UCM qu'avec une carte, avant Textes et Ombres. Elles n'offrent ni case, ni Ignorer, ni sceau. Une cible non lue entre au catalogue du fichier sans collection : `library-inactive` et `cible-inaccessible`, que les producteurs du kit rendent seulement avec la collection de la cible, ne sortent donc d'aucune lecture, en UCM comme hors UCM.
 
 ### Styles locaux (C95)
 
@@ -273,7 +297,7 @@ Les [champs des styles du kit](../kit/invariants/referentiel.md#champs-des-style
 
 Chaque champ montre toutes les variables de même valeur : une longueur à 1e-6 px près, une couleur à 8 bits par canal, une chaîne identique, une graisse par son nom ou son poids. Un interligne ou un espacement des lettres en pourcentage garde son pourcentage et se cherche sur sa mesure en pixels (taille × pourcentage). La carte donne la collection de la variable, et les modes où sa valeur égale celle du champ ; le mode ne se déduit jamais du dossier du style. La carte montre trois variables, puis un repli pour les suivantes, ou « Aucune variable de même valeur. ».
 
-Le constat C95 ne porte ni correction ni question : une valeur identique ne prouve pas que la variable convient (décision 1.4 de P47). La carte n'a aucune action. En structure UCM elle dit que la publication sera refusée ; en structure libre, que l'Exporter peut publier les valeurs en dur. Dans un fichier hors UCM avec au moins un constat de style ou de C63, les onglets restent accessibles sous l'alerte. Constats montre Textes et Ombres, et Alias et Modes quand ils ont une carte. Les autres onglets gardent leur contenu existant.
+Le constat C95 ne porte ni correction ni question : une valeur identique ne prouve pas que la variable convient (décision 1.4 de P47). La carte n'a aucune action. En structure UCM elle dit que la publication sera refusée ; en structure libre, que l'Exporter peut publier les valeurs en dur. Dans un fichier hors UCM, Constats reste accessible sous la mention « Structure libre », même sans constat. Il montre Textes et Ombres, et Alias et Modes quand ils ont une carte. Règles ne paraît pas hors UCM.
 
 ## Lecture
 

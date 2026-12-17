@@ -56,23 +56,28 @@ const APERCU_DU_TEXTE = {
 
 // ---------- Les citations ----------
 
-/** Une variable citée par son nom entier ; un nom sans collection reconnue est une variable du thème. */
-function variableDuNom(nom: string, options: { sansCollection?: boolean } = {}): Mention {
+/** Hors UCM, le chemin reste entier sans signe de couche ; en UCM, un nom sans collection reconnue appartient au thème. */
+function variableDuNom(nom: string, options: { sansCollection?: boolean; horsUcm?: boolean } = {}): Mention {
+  if (options.horsUcm) {
+    const mention = mentionDeVariable('', nom, { sansCollection: true });
+    return { ...mention, segments: mention.segments.map(({ signe: _signe, ...segment }) => segment) };
+  }
   const [premier, ...reste] = nom.split('/');
   if (reste.length > 0 && collectionUcmReconnue(premier) !== undefined) return mentionDeVariable(premier, reste.join('/'), options);
   return mentionDeVariable(COLLECTION_DU_THEME, nom, options);
 }
 
 /** Un chemin de phrase : la collection ou la variable que le kit reconnaît, sinon le chemin en emphase (un rôle, une rampe). */
-function citerLeChemin(chemin: string): MorceauDeCarte {
+function citerLeChemin(chemin: string, horsUcm = false): MorceauDeCarte {
+  if (horsUcm) return morceauMention(variableDuNom(chemin, { horsUcm }));
   const [premier, ...reste] = chemin.split('/');
   if (collectionUcmReconnue(premier) === undefined) return morceauEmphase(chemin);
   return morceauMention(reste.length === 0 ? mentionDeCollection(chemin) : mentionDeVariable(premier, reste.join('/')));
 }
 
 /** Les morceaux d'une phrase de l'écran en morceaux de la carte. */
-export function enMorceaux(morceaux: readonly (string | { readonly chemin: string })[]): MorceauDeCarte[] {
-  return morceaux.map((morceau) => (typeof morceau === 'string' ? morceauTexte(morceau) : citerLeChemin(morceau.chemin)));
+export function enMorceaux(morceaux: readonly (string | { readonly chemin: string })[], horsUcm = false): MorceauDeCarte[] {
+  return morceaux.map((morceau) => (typeof morceau === 'string' ? morceauTexte(morceau) : citerLeChemin(morceau.chemin, horsUcm)));
 }
 
 const enTexte = (texte: string): MorceauDeCarte[] => enMorceaux(morceauxCites(texte));
@@ -87,6 +92,7 @@ function collectionsNommees(mentions: readonly Mention[]): string[] {
 export interface OptionsDeConstat {
   /** La lecture affichée est celle de la révision précédente : les actions qui écrivent sont grisées. */
   readonly inactif: boolean;
+  readonly horsUcm?: boolean;
   /** Le constat pose une question : sa tête est le gabarit question. */
   readonly question: boolean;
   /** Les couleurs d'une palette de `primitives`, pour l'aperçu des réponses d'une question de palette. */
@@ -96,7 +102,7 @@ export interface OptionsDeConstat {
 }
 
 /** Le lieu d'un constat : la ligne Où, et les lignes que la ligne Où ne dit pas (plusieurs variables, texte). */
-function lieuEnOuEtLignes(lieu: readonly MorceauDeLieu[]): { ou: Mention[]; lignes: MorceauDeCarte[][] } {
+function lieuEnOuEtLignes(lieu: readonly MorceauDeLieu[], horsUcm = false): { ou: Mention[]; lignes: MorceauDeCarte[][] } {
   const plusieurs = lieu.filter((morceau) => typeof morceau !== 'string' && 'chemin' in morceau).length > 1;
   const ou: Mention[] = [];
   const lignes: MorceauDeCarte[][] = [];
@@ -105,7 +111,7 @@ function lieuEnOuEtLignes(lieu: readonly MorceauDeLieu[]): { ou: Mention[]; lign
     if (typeof morceau === 'string') {
       if (morceau.replace(/[\s,]|et/g, '') !== '') lignes.push([morceauTexte(morceau)]);
     } else if ('chemin' in morceau) {
-      const mention = citerLeChemin(morceau.chemin);
+      const mention = citerLeChemin(morceau.chemin, horsUcm);
       const dite = 'mention' in mention ? mention.mention : variableDuNom(morceau.chemin);
       if (plusieurs) lignes.push([morceauMention(dite)]);
       else ou.push(dite);
@@ -161,10 +167,10 @@ function ligneDesModes({ modes }: ConstatAFaire): MorceauDeCarte[][] {
 }
 
 /** Le geste d'un constat qui nomme sa variable : le texte entoure la mention de la variable, puis celle du mode quand il en reste un. */
-function gesteDeCiblage({ choisir, variable, mode }: NonNullable<ConstatAFaire['ciblage']>): MorceauDeCarte[] {
+function gesteDeCiblage({ choisir, variable, mode }: NonNullable<ConstatAFaire['ciblage']>, horsUcm = false): MorceauDeCarte[] {
   const { debut, fin } = choisir ? TEXTES.choisirLaCibleDe : TEXTES.changerSaCibleDe;
   const mentionDuMode = mode === undefined ? null : mentionDeMode([{ collection: mode.collection, mode: mode.mode, modesDeLaCollection: mode.modesDeLaCollection, changeLeResultat: true }], { collectionsNommees: [mode.collection] });
-  return [morceauTexte(debut), morceauMention(variableDuNom(variable)), ...(mentionDuMode === null ? [] : [morceauTexte(TEXTES.enModeCite), morceauMention(mentionDuMode)]), morceauTexte(fin)];
+  return [morceauTexte(debut), morceauMention(variableDuNom(variable, { horsUcm })), ...(mentionDuMode === null ? [] : [morceauTexte(TEXTES.enModeCite), morceauMention(mentionDuMode)]), morceauTexte(fin)];
 }
 
 function encartDuConstat(constat: ConstatAFaire, lignesDuLieu: readonly MorceauDeCarte[][], options: OptionsDeConstat): EncartDeCarte | undefined {
@@ -175,15 +181,15 @@ function encartDuConstat(constat: ConstatAFaire, lignesDuLieu: readonly MorceauD
       ...(sEcrit(constat) && options.choisie !== undefined ? { propose: options.choisie } : {}),
     };
   }
-  const faits = constat.faits.map(({ etiquette, valeur }): MorceauDeCarte[] => [morceauTexte(`${etiquette} : `), ...enMorceaux(valeur)]);
-  const variables = constat.variables.map((nom): MorceauDeCarte[] => [morceauMention(variableDuNom(nom))]);
+  const faits = constat.faits.map(({ etiquette, valeur }): MorceauDeCarte[] => [morceauTexte(`${etiquette} : `), ...enMorceaux(valeur, options.horsUcm)]);
+  const variables = constat.variables.map((nom): MorceauDeCarte[] => [morceauMention(variableDuNom(nom, { horsUcm: options.horsUcm }))]);
   const lignes = [...ligneDesModes(constat), ...lignesDuLieu, ...variables, ...faits];
   return lignes.length === 0 ? undefined : { forme: 'liste', lignes };
 }
 
 /** La carte d'un constat à faire dans Figma. */
 export function carteDeConstatDeStructure(constat: ConstatAFaire, options: OptionsDeConstat): CarteDeConstat {
-  const { ou, lignes } = lieuEnOuEtLignes(constat.lieu);
+  const { ou, lignes } = lieuEnOuEtLignes(constat.lieu, options.horsUcm);
   const encart = encartDuConstat(constat, lignes, options);
   const actions: ActionDeCarte[] = [];
   if (constat.constat) actions.push({ id: 'ignorer', libelle: TEXTES.aFaireDuComposant.ignorer, inactive: options.inactif });
@@ -204,9 +210,9 @@ export function carteDeConstatDeStructure(constat: ConstatAFaire, options: Optio
     id: constat.id,
     tete: options.question ? { gabarit: 'question' } : { gravite: constat.type },
     ou,
-    quoi: enMorceaux(constat.phrase),
+    quoi: enMorceaux(constat.phrase, options.horsUcm),
     ...(encart === undefined ? {} : { encart }),
-    ...(constat.ciblage !== undefined ? { geste: gesteDeCiblage(constat.ciblage) } : constat.statut === null ? {} : { geste: [morceauTexte(constat.statut)] }),
+    ...(constat.ciblage !== undefined ? { geste: gesteDeCiblage(constat.ciblage, options.horsUcm) } : constat.statut === null ? {} : { geste: [morceauTexte(constat.statut)] }),
     ...(actions.length === 0 ? {} : { actions }),
   });
 }

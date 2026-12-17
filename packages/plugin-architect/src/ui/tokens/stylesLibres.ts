@@ -1,5 +1,5 @@
-/** Un constat de ce fichier (style ou fait physique de C63) donne accès aux onglets du mode Tokens même sans déclaration UCM. */
-import type { Constat } from '../../messages/commun';
+/** Constats reste accessible dans tout fichier ; Règles demande une structure UCM. */
+import type { Onglet } from '../nomenclature/etat';
 import { estHorsUcm } from '../vues/horsUcm';
 
-export const ongletsTokensAccessibles = (architecture: string | null, constats: readonly Constat[]): boolean => !estHorsUcm(architecture) || constats.length > 0;
+export const ongletsTokensAccessibles = (architecture: string | null): readonly Onglet[] => estHorsUcm(architecture) ? ['a-appliquer'] : ['a-appliquer', 'regles'];

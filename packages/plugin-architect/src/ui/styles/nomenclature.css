@@ -237,6 +237,36 @@
   accent-color: var(--fond-marque);
 }
 
+.config-collection {
+  grid-template-columns: 12px 14px minmax(0, 1fr) auto;
+}
+
+.config-groupe {
+  padding-left: calc(var(--espace-bloc) + 12px + var(--espace-controle));
+}
+
+.config-liste > div + div {
+  border-top: 1px solid var(--bordure);
+}
+
+.config-depliage {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texte-second);
+  cursor: pointer;
+}
+
+.config-choix {
+  display: grid;
+  justify-items: start;
+  gap: var(--espace-controle);
+  padding: var(--espace-controle) var(--espace-bloc);
+}
+
 .config-nom {
   font-family: ui-monospace, 'SF Mono', Consolas, monospace;
   font-size: var(--libelle);

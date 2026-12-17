@@ -104,7 +104,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
       demandeDApplication = nouvelleDemande();
       envoyer({ type: 'fusionner-variables', demande: demandeDApplication, constat, garder });
     },
-  }, questionsSeules, noms.rampe);
+  }, questionsSeules, noms.rampe, horsUcm);
   const hoteDuResultat = document.createElement('div');
   hoteDuResultat.className = 'page-stack';
   let recompter = (): void => {};

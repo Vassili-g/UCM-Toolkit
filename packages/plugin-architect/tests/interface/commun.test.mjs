@@ -47,20 +47,23 @@ test('la bascule passe de l’explorateur de tokens à la vue composant, qui lit
   } finally { await fermer(page); }
 });
 
-test('un fichier hors UCM remplace les onglets de la barre latérale par l’alerte, sans renommage dans la table ; la Configuration reste ouverte', async () => {
+test('un fichier hors UCM mentionne sa structure et garde Constats sans Règles ; Changer ouvre la Configuration', async () => {
   const page = await ouvrir();
   try {
     await avecReleve(page, projetLibre());
     await envoyer(page, { type: 'declaration', architecture: 'absente' });
-    assert.equal(await page.getByText('Ce fichier n’est pas déclaré UCM.').isVisible(), true);
-    assert.equal(await page.locator('.panneau-lateral .onglets:has(#onglet-a-appliquer)').isVisible(), false);
+    assert.equal(await page.getByText('Structure libre', { exact: true }).isVisible(), true);
+    assert.equal(await page.locator('#onglet-a-appliquer').isVisible(), true);
+    assert.equal(await page.locator('#onglet-regles').isVisible(), false);
+    assert.equal(await page.getByText('Ce fichier n’est pas déclaré UCM.').count(), 0);
     assert.equal(await page.locator('.table-ligne .ch-lien').count(), 0);
-    await page.getByRole('button', { name: 'Déclarer dans la Configuration' }).click();
-    assert.equal(await page.getByText('Ce fichier n’est pas déclaré UCM.').isVisible(), false);
+    await page.getByRole('button', { name: 'Changer la structure dans la Configuration' }).click();
+    assert.equal(await page.getByText('Structure libre', { exact: true }).isVisible(), false);
     assert.equal(await page.locator('.panneau-lateral .header-back-button').isVisible(), true);
     await page.locator('.panneau-lateral .header-back-button').click();
-    assert.equal(await page.getByText('Ce fichier n’est pas déclaré UCM.').isVisible(), true);
+    assert.equal(await page.getByText('Structure libre', { exact: true }).isVisible(), true);
     await envoyer(page, { type: 'declaration', architecture: 'ucm' });
-    assert.equal(await page.getByText('Ce fichier n’est pas déclaré UCM.').isVisible(), false);
+    assert.equal(await page.getByText('Structure UCM', { exact: true }).isVisible(), true);
+    assert.equal(await page.locator('#onglet-regles').isVisible(), true);
   } finally { await fermer(page); }
 });

@@ -112,7 +112,7 @@ export interface CatalogueDeReference {
    */
   architecture?: 'libre';
   /**
-   * Les noms des collections que le designer a cochées en structure libre (P46, 3.3). Posé seulement avec `architecture: 'libre'`, et
+   * Les unités Collection ou Collection/groupe choisies en structure libre. Posé seulement avec `architecture: 'libre'`, et
    * seulement quand un choix est rangé ; absent, vide ou sans nom qui désigne une collection du catalogue (`choixDeCollectionsApplicable`), la détection par le nom du jeu reste seule. `variablesDuComposantLibre` lit la règle.
    */
   collectionsDuComposant?: readonly string[];
