@@ -33,6 +33,12 @@ export interface CarteTokensUi extends CarteCommandeUi {
   attendreLaPremiereLecture(): void;
   /** Montre d'un coup le contenu construit, par un fondu ; sans effet hors de l'attente. */
   reveler(): void;
+  /**
+   * Une autre destination se lit : la carte garde ce qu'elle montre, cases grisées, jusqu'à `finirLaRelecture()`. Les collections
+   * et le choix reçus entre-temps remplacent les cartes quand le choix arrive, sans vider la liste avant.
+   */
+  attendreLaRelecture(): void;
+  finirLaRelecture(): void;
   recevoirCollections(releve: ReleveDesCollections): void;
   recevoirChoix(message: Extract<PluginMessage, { type: 'choix' }>): void;
   recevoirModes(modes: Record<string, string>): void;
@@ -100,6 +106,9 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
   let sorties: SortiesDuContenu | undefined;
   /** Vrai de `attendreLaPremiereLecture()` à `reveler()` : la carte garde son sujet (« Lecture des variables… ») et cache le contenu. */
   let enAttente = false;
+  /** Vrai de `attendreLaRelecture()` à `finirLaRelecture()`. `resumeDuChoix()` rend alors le dernier résumé tant que le choix manque. */
+  let relecture = false;
+  let dernierResume: string | null = null;
   const depliees = new Set<string>();
   const stylesDejaVus = new Set<SorteDeStyles>();
   let cartesDeStyles: readonly HTMLElement[] = [];
@@ -196,7 +205,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
         deplie: depliees.has(c.id),
         auDepliage(ouverte) { if (ouverte) depliees.add(c.id); else depliees.delete(c.id); },
         auChangement(coche) {
-          if (nonLu || occupee || declaree || !etat) return;
+          if (nonLu || occupee || relecture || declaree || !etat) return;
           etat = cocherUneCollection(etat, c.id, coche);
           rendre();
           onChoix?.(rangerLeChoix(etat));
@@ -205,19 +214,19 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       cartesCochables.set(c.id, { carte: carteCollection, prefixe: c.prefixe, bloquants: nombreDeBloquants });
       carteCollection.poserLEtat(!c.exportee ? 'vide' : restreinte(c) ? 'partiel' : 'coche');
       carteCollection.poserEcartee(!c.exportee);
-      carteCollection.caseACocher.disabled = nonLu || occupee || declaree;
+      carteCollection.caseACocher.disabled = nonLu || occupee || relecture || declaree;
       if (declaree) carteCollection.caseACocher.title = TEXTES.tokens.collectionDeclaree;
       const ajouterSection = (titre: string) => {
         carteCollection.corps.append(creerTitreDeRangees(titre));
       };
       const ajouterRangee = (libelle: string, coche: boolean, verrouillee: string | undefined, changer: (coche: boolean) => EtatDuChoix, nombre?: string) => {
         const rangee = creerRangee({ libelle, nombre, coche, verrouillee, auChangement(valeur) {
-          if (nonLu || occupee || verrouillee || !etat) return;
+          if (nonLu || occupee || relecture || verrouillee || !etat) return;
           etat = changer(valeur);
           rendre();
           onChoix?.(rangerLeChoix(etat));
         } });
-        rangee.caseACocher.disabled = nonLu || occupee || verrouillee !== undefined;
+        rangee.caseACocher.disabled = nonLu || occupee || relecture || verrouillee !== undefined;
         carteCollection.corps.append(rangee.element);
       };
       if (collection.dossiers.length) {
@@ -278,7 +287,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
         deplie: depliees.has(l.key),
         auDepliage(ouverte) { if (ouverte) depliees.add(l.key); else depliees.delete(l.key); },
         auChangement(coche) {
-          if (nonLu || occupee || !etat) return;
+          if (nonLu || occupee || relecture || !etat) return;
           etat = cocherUneLibrary(etat, l.key, coche);
           rendre();
           onChoix?.(rangerLeChoix(etat));
@@ -287,7 +296,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       cartesCochables.set(l.key, { carte: carteLibrary, prefixe: l.prefixe, bloquants: conflits.length });
       carteLibrary.poserLEtat(l.exportee ? 'coche' : 'vide');
       carteLibrary.poserEcartee(!l.exportee);
-      carteLibrary.caseACocher.disabled = nonLu || occupee;
+      carteLibrary.caseACocher.disabled = nonLu || occupee || relecture;
       const explication = document.createElement('p');
       explication.className = 'tokens-explication';
       explication.textContent = l.exportee ? TEXTES.tokens.libraryCochee : TEXTES.tokens.libraryDecochee;
@@ -361,7 +370,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
         libelleDeLaCase: TEXTES.tokens.publierStyles(nom), bloquants: points.length, constat: points.length ? constat : undefined,
         auDepliage(ouverte) { if (ouverte) depliees.add(id); else depliees.delete(id); },
         auChangement(coche) {
-          if (nonLu || occupee || !etat) return;
+          if (nonLu || occupee || relecture || !etat) return;
           etat = cocherUneSorteDeStyles(etat, style.sorte, coche);
           rendre();
           onChoix?.(rangerLeChoix(etat));
@@ -370,19 +379,19 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       cartesCochables.set(id, { carte: carteStyle, prefixe: id, bloquants: points.length });
       carteStyle.poserLEtat(!exportee ? 'vide' : exclusions.length ? 'partiel' : 'coche');
       carteStyle.poserEcartee(!exportee);
-      carteStyle.caseACocher.disabled = nonLu || occupee;
+      carteStyle.caseACocher.disabled = nonLu || occupee || relecture;
       carteStyle.corps.append(creerTitreDeRangees(TEXTES.tokens.dossiers));
       for (const dossier of style.dossiers) {
         const rangee = creerRangee({ libelle: dossier.nom || TEXTES.tokens.sansDossier, nombre: String(dossier.nombreDeStyles),
           coche: !exclusions.includes(dossier.segment), auChangement(coche) {
-            if (nonLu || occupee || !etat) return;
+            if (nonLu || occupee || relecture || !etat) return;
             etat = cocherUnDossierDeStyles(etat, style.sorte, dossier.segment, coche);
             rendre();
             onChoix?.(rangerLeChoix(etat));
           } });
         rangee.caseACocher.setAttribute('aria-label', `${nom}, ${dossier.nom || TEXTES.tokens.sansDossier}`);
         rangee.element.title = dossier.noms.join('\n');
-        rangee.caseACocher.disabled = nonLu || occupee;
+        rangee.caseACocher.disabled = nonLu || occupee || relecture;
         carteStyle.corps.append(rangee.element);
       }
       // Sous les dossiers, comme la maquette P47 (Q4) : les champs en dur tiennent en une mention qui compte leurs styles ; un autre avertissement garde sa phrase.
@@ -493,10 +502,21 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       avertissements = [];
       bloquants = [];
       sorties = undefined;
+      if (relecture) return;
       rendreLaBande();
       liste.replaceChildren();
       alertes.replaceChildren();
       fichiers.replaceChildren();
+    },
+    attendreLaRelecture() {
+      dernierResume = this.resumeDuChoix();
+      relecture = true;
+      rendre();
+    },
+    finirLaRelecture() {
+      if (!relecture) return;
+      relecture = false;
+      rendre();
     },
     recevoirChangements(valeur) {
       changements = valeur;
@@ -545,7 +565,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     },
     libraryIllisible: () => (vue?.blocages.length ?? 0) > 0,
     resumeDuChoix() {
-      if (!releve || !etat) return null;
+      if (!releve || !etat) return relecture ? dernierResume : null;
       const cochees = etat.collections.filter(c => c.exportee);
       const styles = (releve.styles ?? []).reduce((n, s) => n + nombreDeStyles(s.sorte, true), 0);
       const variables = nombre(cochees.reduce((somme, c) => somme + compte(c), 0), 'variable');

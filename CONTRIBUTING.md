@@ -315,9 +315,13 @@ Quatre bornes, sans quoi la table ne tient pas :
   Composant, le sujet est le dernier composant analysé, et l’analyse d’un autre
   composant le remplace. C’est l’identité du sujet qui décide, jamais l’arrivée
   d’un message, car le sandbox en envoie deux par sélection et le second peut
-  retomber pendant une analyse. La destination fait partie du sujet : les
-  vues se vident quand la clé de destination de `settings` change, et
-  seulement alors ;
+  retomber pendant une analyse. La destination fait partie du sujet : un
+  résultat d'une autre clé de destination est écarté ;
+- **rien ne disparaît pendant une lecture ou une vérification.** La vue garde
+  ce qu'elle montre jusqu'à l'arrivée de la nouvelle lecture. Publier et les
+  contrôles qui changeraient le résultat se grisent, et l'état du pied porte
+  l'anneau de chargement du socle (`chargement`, `.chargeur`). Le mode
+  Composant vide encore sa vue quand la clé de destination change ;
 - **un chevron pointe à droite quand l’élément est replié, vers le bas quand il
   est ouvert**, dans tous les plugins. Le socle porte la règle
   (`socle.css`, `creerChevron`) ; un plugin ne la redéfinit pas. Une liste

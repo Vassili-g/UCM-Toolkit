@@ -562,6 +562,26 @@ button.tete-bouton {
   display: none;
 }
 
+/* Une lecture ou une vérification en cours : un anneau de 12 px, à la couleur du texte de la ligne, qui tourne. */
+.chargeur {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: chargeur-tourne 800ms linear infinite;
+}
+
+@keyframes chargeur-tourne { to { transform: rotate(360deg); } }
+
+/* Sans mouvement, l'anneau tourne trois fois plus lentement : il dit encore que la lecture continue. */
+@media (prefers-reduced-motion: reduce) {
+  .chargeur {
+    animation-duration: 2400ms;
+  }
+}
+
 .ligne-fixe-texte {
   min-width: 24px;
   height: 24px;
