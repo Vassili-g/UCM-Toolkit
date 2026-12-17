@@ -10,6 +10,7 @@ import { aplatirLesMorceaux, erreursDeCarte } from '@ucm-kit/core/referentiel';
 
 import { comme } from '../../plugin-socle/tests/aides/domDeTest';
 import { poserLeNavigateur } from './outils/navigateurDeTest';
+import { accesDeStructure } from './outils/accesDeStructure';
 
 poserLeNavigateur();
 
@@ -165,15 +166,7 @@ test('les styles se rangent dans les catégories Textes et Ombres du mode Tokens
   assert.equal(categories.filter(({ id }) => id !== 'textes' && id !== 'ombres').every(({ nombre: n }) => n === 0), true);
 });
 
-function acces(plus: Partial<Acces>): Acces {
-  return {
-    catalogue: async () => null,
-    reglages: async () => ({ ecriture: null, cles: [] }),
-    ecrire: async () => ({ ecrites: [], sautees: [], sansAnnulation: [] }),
-    rangement: () => { throw new Error('inutile'); },
-    ...plus,
-  };
-}
+const acces = accesDeStructure;
 
 async function lire(a: Acces): Promise<Extract<PluginMessage, { type: 'structure' }>> {
   const envoyes: PluginMessage[] = [];

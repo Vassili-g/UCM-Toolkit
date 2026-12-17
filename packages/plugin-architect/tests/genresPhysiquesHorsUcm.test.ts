@@ -19,6 +19,7 @@ import { estUnConstatDeStyle } from '../src/ui/structure/stylesEnDur';
 import { lireLesCategories } from '../src/ui/tokens/categories';
 import { ongletsTokensAccessibles } from '../src/ui/tokens/stylesLibres';
 import { collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+import { accesDeStructure } from './outils/accesDeStructure';
 
 type Structure = Extract<PluginMessage, { type: 'structure' }>;
 
@@ -124,16 +125,7 @@ const titre: StyleLocalLu = {
   interligne: { unite: 'PIXELS', valeur: 39 }, espacement: { unite: 'PIXELS', valeur: 0.7 }, liees: ['fontFamily', 'fontStyle', 'lineHeight', 'letterSpacing'],
 };
 
-function acces(plus: Partial<Acces>): Acces {
-  return {
-    catalogue: async () => null,
-    reglages: async () => ({ ecriture: null, cles: [] }),
-    ecrire: async () => ({ ecrites: [], sautees: [], sansAnnulation: [] }),
-    rangement: () => { throw new Error('inutile'); },
-    horsUcm: () => true,
-    ...plus,
-  };
-}
+const acces = (plus: Partial<Acces>): Acces => accesDeStructure({ horsUcm: () => true, ...plus });
 
 async function lire(a: Acces): Promise<Structure> {
   const envoyes: PluginMessage[] = [];
