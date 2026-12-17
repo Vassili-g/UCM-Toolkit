@@ -121,20 +121,24 @@ test('un fichier modifié porte son nombre de changements, un fichier retiré le
 
 // Écran 3 : refus
 
-test('un refus du kit se lit dans la carte de sa collection, le pied compte le point et grise Publier', () => {
+test('un refus du kit se lit en orange dans la carte de sa collection, sans bloquer Publier', () => {
   const ui = jouer('tokens-fichiers-refus');
   const cartes = ui.vue('tokens').querySelectorAll('.tokens-collections .carte');
   const theme = comme(cartes.find((carte) => texte(carte.querySelector('.nom')) === 'theme'));
   assert.ok(theme.querySelector('.carte-constat'));
-  const puce = comme(theme.querySelectorAll('.puce-constat').find((element) => element.classList.contains('ton-bloquant')));
+  const puces = theme.querySelectorAll('.puce-constat');
+  const puce = comme(puces.find((element) => element.classList.contains('ton-verifier')));
   assert.equal(texte(puce), '');
-  assert.equal(puce.title, TEXTES.publication.pointsACorriger(1));
+  assert.equal(puce.title, TEXTES.publication.constatsAVerifier(1));
+  assert.equal(puces.some((element) => element.classList.contains('ton-bloquant')), false, 'aucune puce rouge');
   assert.match(theme.textContent, /Un token de la collection « theme » ne peut pas s’écrire dans les fichiers pour le code/);
+  assert.ok(theme.textContent.includes(TEXTES.sorties.refusLimiteAction));
+  assert.ok(theme.textContent.includes(TEXTES.sorties.refusImpact));
   assert.equal(ui.vue('tokens').querySelectorAll('.tokens-alertes .carte-constat').length, 0);
   assert.equal(ui.vue('tokens').querySelector('.carte-fichiers'), null);
   const pied = comme(ui.app.querySelector('.pied-de-publication'));
-  assert.equal(texte(pied.querySelector('.etat-de-publication')), '1 point à corriger');
-  assert.equal(comme(pied.querySelector('.btn-primary')).disabled, true);
+  assert.notEqual(texte(pied.querySelector('.etat-de-publication')), '1 point à corriger');
+  assert.equal(comme(pied.querySelector('.btn-primary')).disabled, false);
 });
 
 // Écrans 4, 5 et 6 : Réglages

@@ -18,7 +18,7 @@ const releve: ReleveDesCollections = {
 };
 const initial = () => rapprocherLeChoix(releve, null);
 /** Le contenu que le sandbox construit pour le choix affiché (5.7) : le pied s'ouvre dessus. */
-const contenuConstruit = { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [] };
+const contenuConstruit = { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [], aVerifier: [] };
 function ouvrir(etat = initial(), options: Record<string, unknown> = {}, lecture = releve) {
   const t = monter();
   t.recevoir(t.reglages(true));
@@ -306,6 +306,19 @@ test('7.3 un point bloquant de l’export s’affiche en tête des alertes du fi
   assert.equal(comme(pied(t).querySelector('.btn-primary')).disabled, true);
   assert.equal(comme(pied(t).querySelector('.etat-de-publication')).textContent, '1 point à corriger');
   assert.equal(pied(t).querySelectorAll('.pied-de-publication-ligne')[1].querySelectorAll('.btn-secondary').length, 0, 'le téléchargement suit la règle de Publier');
+});
+
+test('un constat à vérifier de l’export sans collection s’affiche en orange dans les alertes, sans griser le pied', () => {
+  const t = ouvrir();
+  const { severite: _severite, ...pointAVerifier } = pointBloquant;
+  t.recevoir({ ...contenuConstruit, aVerifier: [pointAVerifier] });
+  const cartes = t.vue('tokens').querySelectorAll('.tokens-alertes .carte-constat');
+  assert.equal(cartes.length, 1);
+  assert.ok(cartes[0].textContent.includes(pointBloquant.titre));
+  assert.equal(comme(pied(t).querySelector('.btn-primary')).disabled, false);
+  assert.notEqual(comme(pied(t).querySelector('.etat-de-publication')).textContent, TEXTES.publication.pointsACorriger(1));
+  t.recevoir(contenuConstruit);
+  assert.equal(t.vue('tokens').querySelectorAll('.tokens-alertes .carte-constat').length, 0);
 });
 
 test('7.3 le pied compte les points bloquants', () => {

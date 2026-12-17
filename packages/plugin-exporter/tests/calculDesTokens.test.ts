@@ -188,7 +188,7 @@ for (const faire of [petite, inventee, grande]) {
   });
 }
 
-/** Un fichier qui s'écrit, puis le même fichier refusé : le Worker rend ce que le sandbox calcule, sorties et points bloquants compris. */
+/** Un fichier qui s'écrit, puis le même fichier refusé : le Worker rend ce que le sandbox calcule, sorties, points bloquants et constats à vérifier compris. */
 for (const [nom, profil] of [['avec des fichiers de sortie', 'SRGB'], ['avec un refus du kit', 'DISPLAY_P3']] as const) {
   test(`parité : le contenu construit et le verdict du Worker égalent ceux du sandbox ${nom}`, () => {
     const lecture = lecturePropre(profil);
@@ -199,19 +199,20 @@ for (const [nom, profil] of [['avec des fichiers de sortie', 'SRGB'], ['avec un 
     const attendu = calculDuSandbox(lecture, choix, depotLu(null, SORTIES), envoi);
     const contenu = repondre(worker, { type: 'contenu', demande: 2, generation: 1, choix }, 'contenu');
     assert.deepEqual(sansHorloge(contenu), { type: 'contenu', construit: attendu.construit, changements: attendu.changements, annonce: attendu.annonce });
-    const { sorties, bloquants } = attendu.construit;
+    const { sorties, bloquants, aVerifier } = attendu.construit;
     if (profil === 'SRGB') {
       assert.deepEqual(sorties?.fichiers.map(({ chemin, etat }) => [chemin, etat]), [
         ['src/tokens/color.ts', 'nouveau'], ['src/tokens/dimension.ts', 'nouveau'], ['src/tokens/ancien.json', 'retrait'], ['src/tokens/ancien.ts', 'retrait'],
       ]);
-      assert.deepEqual(bloquants, []);
+      assert.deepEqual([bloquants, aVerifier], [[], []]);
     } else {
       assert.deepEqual(sorties?.fichiers, []);
-      assert.equal(bloquants.length, 2);
+      assert.deepEqual(bloquants, []);
+      assert.equal(aVerifier.length, 2);
     }
     const verifie = repondre(worker, { type: 'verifier', demande: 3, generation: 1, choix, empreinte: attendu.construit.empreinte }, 'verifie');
     assert.deepEqual(sansHorloge(verifie), { type: 'verifie', verdict: verifierLExport(lecture, choix, attendu.construit.empreinte, undefined, SORTIES) });
-    assert.equal((verifie as { verdict: { ok: boolean } }).verdict.ok, profil === 'SRGB');
+    assert.equal((verifie as { verdict: { ok: boolean } }).verdict.ok, true, 'un refus du kit ne bloque pas Publier');
   });
 }
 

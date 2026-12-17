@@ -4269,20 +4269,24 @@ test('P52 4.2 la publication suivante retire un .json sorti, un .ts marqué, et 
   assert.deepEqual(rangee(h, 'derniersEnvoisDesTokens', 'github:o/r')?.sortis, ['src/tokens/color.ts', 'src/tokens/dimension.ts']);
 });
 
-test('P52 4.2 un refus du kit bloque Publier comme un point bloquant et rien ne part', async () => {
+test('P52 4.2 un refus du kit est un constat à vérifier : tokens.json se publie seul et la mémoire des fichiers sortis reste', async () => {
   const { h, publications } = ouvrirPourPublierDesSorties(false);
   await h.envoyer({ type: 'ui-ready' });
   await h.envoyer({ type: 'regler-sorties', reglage: REGLAGE_DES_SORTIES });
   await laisserConstruire(h);
   const construit = sortiesAffichees(h);
-  assert.equal(construit.bloquants.length, 1);
-  assert.ok(construit.bloquants[0].titre.includes('collection « Semantic »'));
-  assert.ok(construit.bloquants[0].elements?.every((phrase) => phrase.includes('boucle de liens')));
+  assert.deepEqual(construit.bloquants, []);
+  assert.equal(construit.aVerifier.length, 1);
+  assert.ok(construit.aVerifier[0].titre.includes('collection « Semantic »'));
+  assert.ok(construit.aVerifier[0].elements?.every((phrase) => phrase.includes('boucle de liens')));
+  assert.equal(construit.aVerifier[0].action, TEXTES.sorties.refusAction, 'un cycle se corrige dans Figma');
+  assert.equal('severite' in construit.aVerifier[0], false);
   assert.deepEqual(construit.sorties?.fichiers, []);
   await publierLesTokens(h, 3);
-  assert.deepEqual(publications, []);
-  assert.match(dernierStatut(h) ?? '', /La publication du fichier de tokens est bloquée\./);
-  assert.equal(h.stockage.has('derniersEnvoisDesTokens'), false);
+  assert.equal(publications.length, 1);
+  assert.deepEqual(publications[0].fichiers.map(({ chemin }) => chemin), ['tokens.json']);
+  assert.equal('suppressions' in publications[0], false);
+  assert.equal(h.stockage.has('derniersEnvoisDesTokens'), true);
 });
 
 test('P52 4.2 le réglage de ucm.config.json l’emporte sur celui du plugin et son provenance arrive à l’écran', async () => {
@@ -4315,6 +4319,7 @@ test('P52 4.2 le repli du sandbox calcule les mêmes sorties que le Worker', asy
   assert.ok(reponse?.type === 'reponse-tokens-repli' && reponse.reponse.type === 'contenu');
   assert.deepEqual(reponse.reponse.construit.sorties, duWorker.sorties);
   assert.deepEqual(reponse.reponse.construit.bloquants, duWorker.bloquants);
+  assert.deepEqual(reponse.reponse.construit.aVerifier, duWorker.aVerifier);
 });
 
 test('un changement de destination en mode Tokens relit les tokens : l’écran vidé reçoit la lecture de la nouvelle destination', async () => {

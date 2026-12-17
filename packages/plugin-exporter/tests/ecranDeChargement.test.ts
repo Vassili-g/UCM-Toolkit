@@ -30,7 +30,7 @@ const AVANT_LE_CONTENU: Message[] = [
   { type: 'choix', etat: rapprocherLeChoix(releve, null), source: 'defaut', nonLu: false },
   { type: 'vue-du-choix', vue: { libraries: [], conflits: [], blocages: [] } },
 ];
-const CONTENU: Message = { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [] };
+const CONTENU: Message = { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [], aVerifier: [] };
 
 const ecran = (t: InterfaceMontee) => t.app.querySelector('.ecran-chargement');
 /** Vrai tant que la fenêtre garde ses vues cachées derrière l'écran. */

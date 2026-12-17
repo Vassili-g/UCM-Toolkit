@@ -15,11 +15,11 @@ import type { PointACorriger } from './components/CompteRendu';
 import type { ConstatDeCollection } from '../tokens/collections';
 import type { ConflitDePublication } from '../tokens/exportTokens';
 import { TEXTES } from './textes';
-import type { PointBloquant } from '../tokens/contenuConstruit';
+import type { PointAVerifier, PointBloquant } from '../tokens/contenuConstruit';
 import type { ReleveDesCollections } from '../tokens/collections';
 
 /** Les points du moteur nomment leurs collections dans le titre ou dans les éléments, sans identifiant de collection. */
-export function collectionsDuPoint(point: PointBloquant, releve: ReleveDesCollections): string[] {
+export function collectionsDuPoint(point: PointBloquant | PointAVerifier, releve: ReleveDesCollections): string[] {
   return releve.collections.filter(({ nom }) =>
     point.titre.includes(`collection « ${nom} »`)
     || point.elements?.some(element => element.startsWith(`${nom} / `) || element.includes(`collection « ${nom} »`) || element === `Collection « ${nom} »`),

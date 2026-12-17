@@ -107,14 +107,16 @@ export const TEXTES = {
   },
   /** Les fichiers pour le code (P52). Phrases provisoires du lot 4.2 : le lot 4.4 les réécrit. */
   sorties: {
-    /** Le titre du point bloquant qui réunit les tokens refusés d'une collection ; `collection` est `null` quand le token n'en a pas. */
+    /** Le titre du constat à vérifier qui réunit les tokens refusés d'une collection ; `collection` est `null` quand le token n'en a pas. */
     refus: (nombre: number, collection: string | null) => {
       const sujet = nombre === 1 ? 'Un token' : `${nombre} tokens`;
       const lieu = collection === null ? '' : ` de la collection « ${collection} »`;
       return `${sujet}${lieu} ${nombre === 1 ? 'ne peut' : 'ne peuvent'} pas s’écrire dans les fichiers pour le code :`;
     },
-    refusImpact: 'Les fichiers pour le code ne peuvent pas être publiés.',
+    refusImpact: 'Cette publication laisse les fichiers pour le code du dépôt tels quels. Le fichier de tokens se publie.',
     refusAction: 'Corrigez ce token dans Figma, puis actualisez dans le plugin.',
+    /** L'action d'un refus que Figma ne peut pas lever (`deux-axes`, `collection-etendue`…) : seul le réglage des fichiers le fait cesser. */
+    refusLimiteAction: 'Rien à corriger dans Figma. Pour ne plus voir ce constat, désactivez les fichiers pour le code dans les Réglages.',
     /** La fin d'une liste de refus que le point ne détaille pas en entier. */
     refusSuivants: (nombre: number) => (nombre === 1 ? 'Un autre token est refusé.' : `${nombre} autres tokens sont refusés.`),
     reglageRefuse: 'Le dossier des fichiers pour le code donnerait à l’un d’eux le chemin du fichier de tokens :',

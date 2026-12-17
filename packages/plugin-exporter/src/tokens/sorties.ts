@@ -1,6 +1,6 @@
 /**
  * Les fichiers pour le code que l'Exporter dépose avec `tokens.json` (P52, lot 4.2) : le réglage effectif d'un dépôt, les fichiers
- * qu'il laisse sur la base, l'état de chaque fichier de sortie et les points bloquants qu'un refus du kit devient. Les fichiers eux-mêmes
+ * qu'il laisse sur la base, l'état de chaque fichier de sortie et les constats à vérifier qu'un refus du kit devient. Les fichiers eux-mêmes
  * viennent de `fichiersDeSortie`, que ce module appelle sans en recopier aucune règle. Aucune lecture : la forge et le stockage sont ceux
  * de l'appelant (`depot.ts`, `config.ts`), et le Worker comme le sandbox exécutent ce code tel quel.
  */
@@ -202,7 +202,7 @@ export type SortiesDuContenu = {
   reglages: ReglageDeSortie[];
   /** Le fichier de tokens du dépôt et son nombre de tokens ; 0 sans fichier de sortie, où l'écran ne le montre pas. */
   tokens: { chemin: string; nombre: number };
-  /** Les fichiers qu'une publication écrirait ou retirerait, plus les inchangés ; vide quand un refus bloque. */
+  /** Les fichiers qu'une publication écrirait ou retirerait, plus les inchangés ; vide quand le kit refuse un token (la publication laisse alors les fichiers du dépôt tels quels). */
   fichiers: FichierDeSortieAffiche[];
 };
 
@@ -224,24 +224,37 @@ function collectionDuChemin(chemin: string, collections: ReleveDesCollections['c
   return trouvee ? trouvee.nom : null;
 }
 
-/** Un point bloquant par collection qui porte des tokens refusés, et un pour les refus sans collection. `collections` ne se lit que s'il y a un refus. */
+/** Pourquoi le kit refuse un token : « à corriger » dans Figma (`reference-nulle`, `cycle`), ou « limite » des fichiers, qu'aucun geste dans Figma ne lève. */
+type SorteDeRefus = 'a-corriger' | 'limite';
+
+function sorteDuRefus({ raison }: RefusDeSortie): SorteDeRefus {
+  return raison === 'reference-nulle' || raison === 'cycle' ? 'a-corriger' : 'limite';
+}
+
+/**
+ * Un constat à vérifier par couple (collection, sorte de refus) : les tokens refusés d'une collection, un point pour les refus sans
+ * collection. Sans `severite`, donc orange à l'écran et sans effet sur Publier. `collections` ne se lit que s'il y a un refus.
+ */
 function pointsDeRefus(refus: readonly RefusDeSortie[], collections: () => ReleveDesCollections['collections']): PointACorriger[] {
   const releve = collections();
-  const groupes = new Map<string | null, RefusDeSortie[]>();
+  const groupes = new Map<string, { nom: string | null; sorte: SorteDeRefus; liste: RefusDeSortie[] }>();
   for (const un of refus) {
     const nom = collectionDuChemin(un.chemin, releve);
-    groupes.set(nom, [...(groupes.get(nom) ?? []), un]);
+    const sorte = sorteDuRefus(un);
+    const cle = JSON.stringify([nom, sorte]);
+    const groupe = groupes.get(cle) ?? { nom, sorte, liste: [] };
+    groupe.liste.push(un);
+    groupes.set(cle, groupe);
   }
-  return [...groupes].map(([nom, liste]) => {
+  return [...groupes.values()].map(({ nom, sorte, liste }) => {
     const details = liste.map(({ detail }) => detail);
     const omis = details.length - MAX_D_ELEMENTS;
     return {
-      severite: 'danger',
       famille: 'fichier',
       titre: TEXTES.sorties.refus(liste.length, nom),
       elements: omis > 0 ? [...details.slice(0, MAX_D_ELEMENTS), TEXTES.sorties.refusSuivants(omis)] : details,
       impact: TEXTES.sorties.refusImpact,
-      action: TEXTES.sorties.refusAction,
+      action: sorte === 'a-corriger' ? TEXTES.sorties.refusAction : TEXTES.sorties.refusLimiteAction,
     };
   });
 }
@@ -257,11 +270,13 @@ function pointDuReglage(champs: readonly string[]): PointACorriger {
   };
 }
 
-export type SortiesCalculees = { fichiers: FichierDeSortieEtat[]; points: PointACorriger[] };
+/** `points` : le réglage refusé, bloquant. `refus` : les tokens que le kit refuse, des constats à vérifier sans `severite`. */
+export type SortiesCalculees = { fichiers: FichierDeSortieEtat[]; points: PointACorriger[]; refus: PointACorriger[] };
 
 /**
- * Le calcul que `construireLeContenu` et `verifierLExport` partagent : les fichiers de sortie du contenu avec leur état, et les points
- * bloquants (un par collection de tokens refusés, un pour un réglage du plugin refusé). `null` sans sorties lues sur le dépôt.
+ * Le calcul que `construireLeContenu` et `verifierLExport` partagent : les fichiers de sortie du contenu avec leur état, le point
+ * bloquant d'un réglage du plugin refusé, et les constats à vérifier des tokens que le kit refuse (un par collection et sorte de refus).
+ * `null` sans sorties lues sur le dépôt.
  */
 export function sortiesDuContenu(
   contenu: string,
@@ -272,8 +287,8 @@ export function sortiesDuContenu(
   if (!sorties) return null;
   const points = sorties.champsInvalides.length > 0 ? [pointDuReglage(sorties.champsInvalides)] : [];
   const calcul = calculerLesSorties(contenu, sorties, sortis);
-  if ('refus' in calcul) return { fichiers: [], points: [...points, ...pointsDeRefus(calcul.refus, collections)] };
-  return { fichiers: calcul.fichiers, points };
+  if ('refus' in calcul) return { fichiers: [], points, refus: pointsDeRefus(calcul.refus, collections) };
+  return { fichiers: calcul.fichiers, points, refus: [] };
 }
 
 /** Le nombre de tokens de `tokens.json` : les feuilles que l'index du kit rend. */

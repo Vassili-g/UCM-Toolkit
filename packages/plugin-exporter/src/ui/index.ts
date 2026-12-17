@@ -522,6 +522,7 @@ function traiterLeMessage(message: PluginMessage): void {
     configurationPage.recevoirLesFichiers(message.sorties);
     tokens.recevoirAvertissements(message.warnings);
     tokens.recevoirBloquants(message.bloquants);
+    tokens.recevoirAVerifier(message.aVerifier);
     premiereLectureFaite = true;
     finirLaRelecture();
     // Le circuit rend `collections`, `choix` et `vue-du-choix` avant lui : la première lecture est entière avec ce message.
