@@ -1,0 +1,168 @@
+/**
+ * P46, lot 5.7-D : comparer deux groupes d'une même collection en structure libre (`Mode/clair` et `Mode/sombre`). Les paires se proposent
+ * d'après les noms de leurs variables ; sans choix « Comparer », rien ne se juge ; une paire comparée donne un constat par alias qui passe
+ * d'un groupe à l'autre et un constat par nom présent d'un seul côté. Noms inventés.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  controlerLesPairesDeGroupes, lireLesChoixDePaires, pairesDeGroupesAProposer, texteDesChoixDePaires,
+  type CatalogueDeReference, type ChoixDePaire, type VariableDuCatalogue,
+} from '../src/controles/index.js';
+
+const BLEU = { r: 0.2, g: 0.4, b: 0.8, a: 1 };
+const clair = { id: 'clair', nom: 'clair' };
+const sombre = { id: 'sombre', nom: 'sombre' };
+const collection = (cle: string, modes = [{ id: 'm', nom: 'Valeur' }]) => ({ cle, nom: cle, role: null, modes, etat: 'lue' as const });
+const variable = (cle: string, nom: string, collectionCle: string, valeurs: VariableDuCatalogue['valeurs'] = { m: { valeur: BLEU } }): VariableDuCatalogue =>
+  ({ cle, nom, collection: collectionCle, type: 'COLOR', etat: 'presente', valeurs });
+const libre = (collections: CatalogueDeReference['collections'], variables: VariableDuCatalogue[]): CatalogueDeReference =>
+  ({ version: 1, library: null, architecture: 'libre', collections, variables });
+
+/** `nombre` variables `groupe/n01`…, la collection Mode ; `plus` ajoute des variables au groupe. */
+const groupe = (collectionCle: string, nom: string, nombre: number, ...plus: string[]): VariableDuCatalogue[] =>
+  [...Array.from({ length: nombre }, (_, rang) => `n${String(rang + 1).padStart(2, '0')}`), ...plus]
+    .map((nomRelatif) => variable(`${collectionCle}:${nom}/${nomRelatif}`, `${nom}/${nomRelatif}`, collectionCle));
+
+const paire = { collection: 'Mode', a: 'clair', b: 'sombre' };
+const comparer: ChoixDePaire = { ...paire, choix: 'comparer', exceptions: [] };
+
+// ---------- La proposition ----------
+
+test('deux groupes frères aux noms presque identiques se proposent, avec leurs noms en commun sur l’union', () => {
+  const c = libre([collection('Mode', [clair, sombre])], [...groupe('Mode', 'clair', 25), ...groupe('Mode', 'sombre', 24, 'extra')]);
+  assert.deepEqual(pairesDeGroupesAProposer(c), [{ ...paire, communs: 24, union: 26 }]);
+});
+
+test('un groupe de 19 variables ne se propose pas, un groupe de 20 oui', () => {
+  const petit = libre([collection('Mode', [clair, sombre])], [...groupe('Mode', 'clair', 19), ...groupe('Mode', 'sombre', 19)]);
+  assert.deepEqual(pairesDeGroupesAProposer(petit), []);
+  const juste = libre([collection('Mode', [clair, sombre])], [...groupe('Mode', 'clair', 20), ...groupe('Mode', 'sombre', 20)]);
+  assert.deepEqual(pairesDeGroupesAProposer(juste), [{ ...paire, communs: 20, union: 20 }]);
+});
+
+test('sous 80 % de noms en commun, aucune proposition', () => {
+  const c = libre([collection('Mode', [clair, sombre])], [...groupe('Mode', 'clair', 25), ...groupe('Mode', 'sombre', 20, 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7')]);
+  assert.deepEqual(pairesDeGroupesAProposer(c), []);
+});
+
+test('cinq groupes frères qui partagent leurs noms forment une grappe : aucune proposition ; quatre se proposent', () => {
+  const noms = ['button', 'card', 'alert', 'badge', 'chip'];
+  const cinq = libre([collection('Composants')], noms.flatMap((nom) => groupe('Composants', nom, 25)));
+  assert.deepEqual(pairesDeGroupesAProposer(cinq), []);
+  const quatre = libre([collection('Composants')], noms.slice(0, 4).flatMap((nom) => groupe('Composants', nom, 25)));
+  assert.equal(pairesDeGroupesAProposer(quatre).length, 6);
+});
+
+test('des groupes de parents différents ne se comparent pas, un groupe plus profond se propose sous son parent', () => {
+  const c = libre([collection('Layout')], [...groupe('Layout', 'desktop/clair', 22), ...groupe('Layout', 'mobile/clair', 22), ...groupe('Layout', 'desktop/sombre', 22)]);
+  assert.deepEqual(pairesDeGroupesAProposer(c).map(({ collection: nom, a, b }) => [nom, a, b]), [['Layout', 'desktop/clair', 'desktop/sombre']]);
+});
+
+test('la proposition se limite aux collections données ; une collection d’un autre nom ne se mêle pas', () => {
+  const c = libre([collection('Mode', [clair, sombre])], [...groupe('Mode', 'clair', 25), ...groupe('Mode', 'sombre', 25)]);
+  assert.deepEqual(pairesDeGroupesAProposer(c, new Set(['Layout'])), []);
+  assert.equal(pairesDeGroupesAProposer(c, new Set(['Mode'])).length, 1);
+});
+
+test('un choix rangé dont les deux groupes existent se montre même quand la règle ne le propose plus', () => {
+  const c = libre([collection('Mode', [clair, sombre])], [...groupe('Mode', 'clair', 5), ...groupe('Mode', 'sombre', 5, 'x')]);
+  assert.deepEqual(pairesDeGroupesAProposer(c), []);
+  assert.deepEqual(pairesDeGroupesAProposer(c, undefined, [comparer]), [{ ...paire, communs: 5, union: 6 }]);
+  assert.deepEqual(pairesDeGroupesAProposer(c, undefined, [{ ...comparer, b: 'disparu' }]), []);
+});
+
+// ---------- Les constats ----------
+
+const mode = () => libre([collection('Mode')], [
+  variable('c-primaire', 'clair/primaire', 'Mode'),
+  variable('s-primaire', 'sombre/primaire', 'Mode'),
+  variable('c-debut', 'clair/degrade/debut', 'Mode'),
+  variable('s-debut', 'sombre/degrade/debut', 'Mode', { m: { alias: 'c-primaire' } }),
+  variable('c-puce', 'clair/puce/non-choisie', 'Mode'),
+  variable('s-puce', 'sombre/puce/inactive', 'Mode'),
+]);
+const jugees = (c: CatalogueDeReference, choix: readonly ChoixDePaire[]) => controlerLesPairesDeGroupes(c, choix);
+
+test('une paire comparée donne la carte de l’alias qui passe d’un groupe à l’autre', () => {
+  const [carte] = jugees(mode(), [comparer]).filter(({ faits }) => faits.genre === 'alias-entre-groupes');
+  assert.deepEqual([carte.code, carte.type, carte.famille], ['C63', 'verifier', 'liaisons']);
+  assert.deepEqual(
+    [carte.faits.variable, carte.faits.cle, carte.faits.groupe, carte.faits.autreGroupe, carte.faits.cible, carte.faits.exception, carte.faits.collection, carte.faits.groupeA, carte.faits.groupeB],
+    ['Mode/sombre/degrade/debut', 's-debut', 'sombre', 'clair', 'Mode/clair/primaire', 'alias:sombre/degrade/debut', 'Mode', 'clair', 'sombre'],
+  );
+  assert.equal(carte.correction, undefined);
+  assert.equal(carte.corrections, undefined);
+});
+
+test('un nom présent d’un seul côté donne une carte avec le nom le plus proche, dans le même dossier de l’autre groupe', () => {
+  const noms = jugees(mode(), [comparer]).filter(({ faits }) => faits.genre === 'nom-d-un-seul-cote');
+  const sombreSeul = noms.find(({ faits }) => faits.cle === 's-puce')!;
+  assert.deepEqual(
+    [sombreSeul.type, sombreSeul.faits.variable, sombreSeul.faits.groupe, sombreSeul.faits.autreGroupe, sombreSeul.faits.nom, sombreSeul.faits.proche, sombreSeul.faits.exception],
+    ['verifier', 'Mode/sombre/puce/inactive', 'sombre', 'clair', 'puce/inactive', 'Mode/clair/puce/non-choisie', 'nom:sombre/puce/inactive'],
+  );
+  const clairSeul = noms.find(({ faits }) => faits.cle === 'c-puce')!;
+  assert.equal(clairSeul.faits.proche, 'Mode/sombre/puce/inactive');
+});
+
+test('sans homologue dans le même dossier, la carte du nom ne dit aucun nom proche', () => {
+  const c = libre([collection('Mode')], [variable('c-a', 'clair/a/un', 'Mode'), variable('s-b', 'sombre/b/un', 'Mode')]);
+  const noms = jugees(c, [comparer]).filter(({ faits }) => faits.genre === 'nom-d-un-seul-cote');
+  assert.equal(noms.length, 2);
+  assert.ok(noms.every(({ faits }) => faits.proche === undefined));
+});
+
+test('le nom le plus proche est celui dont le dernier segment a la plus petite distance d’édition, puis l’ordre alphabétique', () => {
+  const c = libre([collection('Mode')], [
+    variable('s-1', 'sombre/puce/inactive', 'Mode'), variable('c-1', 'clair/puce/actif', 'Mode'), variable('c-2', 'clair/puce/inactif', 'Mode'), variable('c-3', 'clair/puce/inactivee', 'Mode'),
+  ]);
+  const carte = jugees(c, [comparer]).find(({ faits }) => faits.cle === 's-1')!;
+  assert.equal(carte.faits.proche, 'Mode/clair/puce/inactivee');
+});
+
+test('une exception rangée retire sa carte, une autre carte reste', () => {
+  const avec = jugees(mode(), [{ ...comparer, exceptions: ['alias:sombre/degrade/debut', 'nom:sombre/puce/inactive'] }]);
+  assert.equal(avec.some(({ faits }) => faits.genre === 'alias-entre-groupes'), false);
+  assert.equal(avec.some(({ faits }) => faits.cle === 's-puce'), false);
+  assert.equal(avec.some(({ faits }) => faits.cle === 'c-puce'), true);
+});
+
+test('« Indépendants », sans choix, une paire dont un groupe a disparu et la structure UCM ne jugent rien', () => {
+  assert.deepEqual(jugees(mode(), [{ ...comparer, choix: 'independants' }]), []);
+  assert.deepEqual(jugees(mode(), []), []);
+  assert.deepEqual(jugees(mode(), [{ ...comparer, b: 'disparu', exceptions: ['nom:x'] }]), []);
+  const ucm: CatalogueDeReference = { ...mode() };
+  delete ucm.architecture;
+  assert.deepEqual(jugees(ucm, [comparer]), []);
+});
+
+test('un alias vers une variable de la même collection hors de l’autre groupe ne donne pas de carte', () => {
+  const c = libre([collection('Mode')], [
+    variable('c-a', 'clair/a', 'Mode'), variable('s-a', 'sombre/a', 'Mode', { m: { alias: 'c-a' } }), variable('t', 'autre/t', 'Mode'), variable('s-b', 'sombre/b', 'Mode', { m: { alias: 't' } }),
+    variable('c-b', 'clair/b', 'Mode'),
+  ]);
+  assert.deepEqual(jugees(c, [comparer]).filter(({ faits }) => faits.genre === 'alias-entre-groupes').map(({ faits }) => faits.cle), ['s-a']);
+});
+
+// ---------- Le rangement ----------
+
+test('les choix rangés se relisent : forme invalide écartée, paire triée, doublon unique, texte trié', () => {
+  const brut = [
+    { collection: 'Mode', a: 'sombre', b: 'clair', choix: 'comparer', exceptions: ['nom:z', 'alias:y', 'nom:z', 4] },
+    { collection: 'Mode', a: 'clair', b: 'sombre', choix: 'independants', exceptions: [] },
+    { collection: 'Mode', a: 'x', b: 'x', choix: 'comparer', exceptions: [] },
+    { collection: 'Mode', a: 'x', b: 'y', choix: 'peut-etre', exceptions: [] },
+    { collection: '', a: 'x', b: 'y', choix: 'comparer' },
+    { collection: 'Layout', a: 'desktop', b: 'mobile', choix: 'independants' },
+    7,
+  ];
+  assert.deepEqual(lireLesChoixDePaires(brut), [
+    { collection: 'Layout', a: 'desktop', b: 'mobile', choix: 'independants', exceptions: [] },
+    { collection: 'Mode', a: 'clair', b: 'sombre', choix: 'comparer', exceptions: ['alias:y', 'nom:z'] },
+  ]);
+  assert.deepEqual(lireLesChoixDePaires('pas un tableau'), []);
+  assert.equal(texteDesChoixDePaires([]), '');
+  assert.equal(texteDesChoixDePaires([comparer]), JSON.stringify([comparer]));
+});

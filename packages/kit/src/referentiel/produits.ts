@@ -20,6 +20,8 @@ export const CLES_D_ARCHITECT = {
   collectionsParComposant: 'collections-par-composant',
   /** Les règles d'alias entre collections que le designer coche en structure libre : un tableau JSON de `{ source, cible, type }` (P46, 5.7-C). */
   reglesDAlias: 'regles-d-alias',
+  /** Les choix du designer sur les paires de groupes d'une collection (« Comparer », « Indépendants ») et les écarts qu'il garde : un tableau JSON de `{ collection, a, b, choix, exceptions }` (P46, 5.7-D). */
+  pairesDeGroupes: 'paires-de-groupes',
   niveauDeContraste: 'niveau-de-contraste',
   cleDuFichierDesTokens: 'cle-du-fichier-des-tokens',
   preparations: 'preparations',

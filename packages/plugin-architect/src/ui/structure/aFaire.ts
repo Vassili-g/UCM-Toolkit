@@ -44,6 +44,8 @@ export interface GestesDIgnorer {
   readonly repondreAuLien?: (constat: string, choix: string) => void;
   /** Fusionne les variables d'un rôle en double dans celle que le designer garde ; absent, la question reste sans bouton Choisir. */
   readonly fusionner?: (constat: string, garder: string) => void;
+  /** Garde l'écart de deux groupes à comparer que le constat signale (5.7-D) ; absent, la carte reste sans bouton Garder qui écrive. */
+  readonly garderUnEcart?: (constat: string) => void;
 }
 
 export interface AFaire {
@@ -98,6 +100,7 @@ export function monterAFaire(
       },
       action(id) {
         if (id === ACTIONS_DE_STRUCTURE.ouvrirLaFiche && constat.variable) ouvrirLaFiche(constat.variable);
+        else if (id === ACTIONS_DE_STRUCTURE.garderUnEcart) gestes.garderUnEcart?.(constat.id);
         else if (id === ACTIONS_DE_STRUCTURE.choisir) {
           const choix = choixDeLaReponse(constat, choisies.get(constat.id));
           if (choix?.lien) gestes.repondreAuLien?.(choix.lien.constat, choix.lien.choix);

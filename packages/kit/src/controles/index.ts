@@ -46,6 +46,7 @@ export { clesDesCandidatsDeRepliDeLAncienneLibrary } from './ancienneLibrary.js'
 export { candidatsDeModele, constatsDeModele, proposerLaPropagation, type CandidatDeModele, type SorteDeModele } from './propagation.js';
 export { controlerLeTheme, controlerLeThemeParEtapes, controlerLesModes } from './theme.js';
 export { controlerLesAliasAttendus, lireLesReglesDAlias, reglesDAliasProposees, texteDesReglesDAlias, type RegleDAlias, type RegleProposee } from './aliasEntreCollections.js';
+export { GRAPPE_MAXIMALE, RECOUVREMENT_MINIMUM, VARIABLES_MINIMUM_PAR_GROUPE, ajouterUneException, choisirPourUnePaire, controlerLesPairesDeGroupes, lireLesChoixDePaires, pairesDeGroupesAProposer, texteDesChoixDePaires, type ChoixDeLaPaire, type ChoixDePaire, type PaireProposee } from './pairesDeGroupes.js';
 export { controlerLaStructure, controlerLaStructureParEtapes, controlerLeCatalogue, controlerLesAliasesManquants, controlerLesGenresPhysiques } from './structure.js';
 export { corrigerLaQuestionDeNom, sansLesNomsDejaJuges } from './vocabulaireDuCatalogue.js';
 export { TEXTES_DU_VOCABULAIRE } from './textesDesConstats.js';

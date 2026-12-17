@@ -42,7 +42,7 @@ export function creerIntertitre(texte: string): HTMLElement {
 
 /** Les identifiants des actions d'une carte de structure, que `GestesDeCarte.action` reçoit. */
 export const ACTIONS_DE_STRUCTURE = {
-  ouvrirLaFiche: 'ouvrir-la-fiche', choisir: 'choisir', ignorerPourLaPalette: 'ignorer-pour-la-palette', ignorerDansLeFichier: 'ignorer-dans-le-fichier', nePlusIgnorer: 'ne-plus-ignorer',
+  ouvrirLaFiche: 'ouvrir-la-fiche', choisir: 'choisir', ignorerPourLaPalette: 'ignorer-pour-la-palette', ignorerDansLeFichier: 'ignorer-dans-le-fichier', nePlusIgnorer: 'ne-plus-ignorer', garderUnEcart: 'garder-un-ecart',
 } as const;
 
 /**
@@ -198,6 +198,14 @@ export function carteDeConstatDeStructure(constat: ConstatAFaire, options: Optio
     actions.push({
       id: ACTIONS_DE_STRUCTURE.ouvrirLaFiche, libelle: TEXTES.ouvrirLaFiche, ...(actions.length === 0 ? { principale: true } : {}),
       nomAccessible: TEXTES.ouvrirLaFicheDe(constat.variable.nom),
+    });
+  }
+  if (constat.ecart !== undefined) {
+    const T = TEXTES.paireDeGroupes;
+    const nom = constat.variable?.nom ?? '';
+    actions.push({
+      id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: constat.ecart === 'lien' ? T.garderCeLien : T.garderCetteDifference, inactive: options.inactif,
+      nomAccessible: constat.ecart === 'lien' ? T.garderCeLienPour(nom) : T.garderCetteDifferencePour(nom),
     });
   }
   if (constat.role !== null) {

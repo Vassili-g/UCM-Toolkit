@@ -99,6 +99,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     nePlusIgnorerLeConstat: (constat) => demanderAvec((numero) => ({ type: 'retablir-constat-de-structure', demande: numero, constat })),
     nePlusIgnorerLeRole: (role) => demanderAvec((numero) => ({ type: 'retablir-role', demande: numero, role })),
     repondreAuLien: (constat, choix) => demanderAvec((numero) => ({ type: 'repondre-au-lien', demande: numero, constat, choix })),
+    garderUnEcart: (constat) => demanderAvec((numero) => ({ type: 'garder-un-ecart-de-paire', demande: numero, constat })),
     fusionner(constat, garder) {
       envoyees = [constat];
       demandeDApplication = nouvelleDemande();

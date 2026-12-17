@@ -92,8 +92,8 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
       noms: ["controlerCouches", "controlerLeNommageDesCalques", "controlerLesStyles", "controlerCouchesParEtapes", "controlerLesAliasDesComposants", "controlerLAccessibilite", "controlerLAccessibiliteParEtapes", "controlerLeContrasteDeLaPiece", "controlerLeContrasteDeLaPieceParEtapes", "controlerLIntegriteUcm", "corrigerLaQuestionDeLien", "controlerLaStructure", "controlerLaStructureParEtapes", "controlerLaTypographie", "controlerLaTypographieParEtapes", "controlerLeCatalogue", "controlerLeTheme", "controlerLeThemeParEtapes", "controlerLesAliasesManquants", "controlerLesGenresPhysiques", "controlerLesModes", "controlerMapping", "controlerMappingParEtapes", "controlerNommage", "controlerNommageParEtapes", "controlerOublis", "controlerOublisParEtapes", "validerUnNomDeCalque", "adapterLesExpositionsIcones", "corrigerLaQuestionDeNom", "sansLesNomsDejaJuges"],
     },
     {
-      motif: "Règles d'alias de la Configuration d'Architect ; la page montre leur constat par le code C63.",
-      noms: ["controlerLesAliasAttendus", "lireLesReglesDAlias", "reglesDAliasProposees", "texteDesReglesDAlias"],
+      motif: "Règles d'alias et paires de groupes de la Configuration d'Architect ; la page montre leur constat par le code C63.",
+      noms: ["controlerLesAliasAttendus", "lireLesReglesDAlias", "reglesDAliasProposees", "texteDesReglesDAlias", "controlerLesPairesDeGroupes", "pairesDeGroupesAProposer", "lireLesChoixDePaires", "texteDesChoixDePaires", "choisirPourUnePaire", "ajouterUneException", "RECOUVREMENT_MINIMUM", "VARIABLES_MINIMUM_PAR_GROUPE", "GRAPPE_MAXIMALE"],
     },
     {
       motif: "Aide de lecture du modèle de composant, des variables ou de la complétude du relevé, appelée par les contrôles.",

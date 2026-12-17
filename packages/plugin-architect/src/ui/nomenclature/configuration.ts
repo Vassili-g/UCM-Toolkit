@@ -8,7 +8,7 @@ import { createOnglets } from 'ucm-plugin-socle/src/ui/Onglets';
 import { createInterrupteur } from 'ucm-plugin-socle/src/ui/Interrupteur';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import type { Bilan, CollectionVue, ProtectionVue } from '../../messages/nomenclature';
-import type { RegleDAlias, RegleProposee } from '@ucm-kit/core/controles';
+import type { ChoixDeLaPaire, ChoixDePaire, PaireProposee, RegleDAlias, RegleProposee } from '@ucm-kit/core/controles';
 import type { CollectionConfiguree, MessageDeConfiguration } from '../../messages/configuration';
 import type { Coquille } from './coquille';
 import type { MessageAAfficher } from './frontiere';
@@ -475,12 +475,57 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   listeDesReglesDAlias.className = 'config-liste';
   const panneauDeLaLibrary = document.createElement('div');
   panneauDeLaLibrary.className = 'page-stack';
-  panneauDeLaLibrary.append(section(creerIntertitre(TEXTES.aliasEntreCollections), aideDesAlias, sansRegleDAlias, listeDesReglesDAlias));
+  const aideDesPaires = document.createElement('p');
+  aideDesPaires.className = 'field-help';
+  aideDesPaires.textContent = TEXTES.comparerDeuxGroupesAide;
+  const sansPaire = document.createElement('p');
+  sansPaire.className = 'subtitle';
+  sansPaire.textContent = TEXTES.aucunePaireDeGroupes;
+  const listeDesPaires = document.createElement('div');
+  listeDesPaires.className = 'config-liste';
+  panneauDeLaLibrary.append(
+    section(creerIntertitre(TEXTES.aliasEntreCollections), aideDesAlias, sansRegleDAlias, listeDesReglesDAlias),
+    section(creerIntertitre(TEXTES.comparerDeuxGroupes), aideDesPaires, sansPaire, listeDesPaires),
+  );
   let reglesProposees: readonly RegleProposee[] = [];
   let reglesCochees: readonly RegleDAlias[] = [];
   const memeRegle = (a: RegleDAlias, b: RegleDAlias): boolean => a.source === b.source && a.cible === b.cible && a.type === b.type;
+  let pairesProposees: readonly PaireProposee[] = [];
+  let choixDePaires: readonly ChoixDePaire[] = [];
+
+  /** Les paires proposées avec le choix rangé de chacune ; un choix sans réponse n'appuie aucun bouton. */
+  function poserLesPaires(): void {
+    sansPaire.hidden = pairesProposees.length > 0;
+    listeDesPaires.hidden = pairesProposees.length === 0;
+    listeDesPaires.replaceChildren(...pairesProposees.map((paire) => {
+      const rangee = choixDePaires.find(({ collection, a, b }) => collection === paire.collection && a === paire.a && b === paire.b);
+      const ligne = document.createElement('div');
+      ligne.className = 'config-ligne config-paire';
+      const phrase = document.createElement('span');
+      phrase.className = 'config-phrase';
+      const groupe = (chemin: string): HTMLElement => { const code = document.createElement('code'); code.className = 'config-nom'; code.textContent = `${paire.collection}/${chemin}`; return code; };
+      phrase.append(groupe(paire.a), ' et ', groupe(paire.b));
+      const detail = document.createElement('span');
+      detail.className = 'config-detail';
+      const gardees = rangee?.exceptions.length ?? 0;
+      detail.textContent = TEXTES.detailDeLaPaire(paire.communs, paire.union, gardees);
+      const texte = document.createElement('span');
+      texte.append(phrase, detail);
+      const choix = creerBascule<ChoixDeLaPaire>({
+        etiquette: TEXTES.etiquetteDeLaPaire,
+        choix: [{ valeur: 'comparer', libelle: TEXTES.comparerLesGroupes }, { valeur: 'independants', libelle: TEXTES.groupesIndependants }],
+        ...(rangee === undefined ? {} : { actif: rangee.choix }),
+        auClic: (valeur) => versSandbox({ type: 'ranger-choix-de-paire', collection: paire.collection, a: paire.a, b: paire.b, choix: valeur }),
+      });
+      ligne.append(texte, choix.element);
+      return ligne;
+    }));
+  }
 
   function poserLesReglesDAlias(message: Extract<MessageDeConfiguration, { type: 'regles-d-alias' }>): void {
+    if (message.paires) pairesProposees = message.paires;
+    if (message.choixDePaires) choixDePaires = message.choixDePaires;
+    if (message.paires || message.choixDePaires) poserLesPaires();
     if (message.proposees) reglesProposees = message.proposees;
     reglesCochees = message.rangees;
     sansRegleDAlias.hidden = reglesProposees.length > 0;

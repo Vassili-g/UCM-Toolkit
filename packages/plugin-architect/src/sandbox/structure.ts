@@ -43,13 +43,13 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { controlerLesGenresPhysiques, controlerLesStyles, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, sansLaProposition, styleADesChampsEnDur, styleADesLiaisonsAJuger } from '@ucm-kit/core/controles';
-import type { CatalogueDeReference, Constat, Correction, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
+import { ajouterUneException, controlerLesGenresPhysiques, controlerLesPairesDeGroupes, controlerLesStyles, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, sansLaProposition, styleADesChampsEnDur, styleADesLiaisonsAJuger } from '@ucm-kit/core/controles';
+import type { CatalogueDeReference, ChoixDePaire, Constat, Correction, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 
 import { catalogueDuFichier, fondDeLaPageDuThemeClair } from '../catalogue';
-import { lireLesReglesRangees } from '../ecriture/configuration';
+import { lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLesChoixDePaires } from '../ecriture/configuration';
 import { cleDUnRoleIgnore, ignorerUnConstat, ignorerUnRole, nePlusIgnorer, retablirUnRole, rolesIgnoresDe, separerLesIgnores, type ResultatDIgnorer } from '../ecriture/ignores';
 import { lireLesIgnores, lireLesJustificationsDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { ecrireLaStructure, estUneLiaisonDeStyle, fusionnerLesVariables, type DemandeDeFusion, type ResultatDEcritureDeStructure, type ResultatDeFusion } from '../ecriture/structure';
@@ -66,7 +66,7 @@ import { portDeLecture } from './lectureDeFigma';
 import { portDuCalculDistant } from './nomenclature';
 
 export const TYPES: readonly DemandeDeStructure['type'][] = [
-  'lire-structure', 'repondre-au-lien', 'appliquer-structure', 'fusionner-variables', 'ignorer-constat-de-structure', 'retablir-constat-de-structure', 'ignorer-role', 'retablir-role',
+  'lire-structure', 'repondre-au-lien', 'appliquer-structure', 'fusionner-variables', 'ignorer-constat-de-structure', 'retablir-constat-de-structure', 'ignorer-role', 'retablir-role', 'garder-un-ecart-de-paire',
 ];
 
 /** Les clés d'Ignorer du document : le sandbox donne celles de Figma, les tests des doubles. */
@@ -108,6 +108,10 @@ export interface Acces {
   styles?(contexte: Contexte): Promise<readonly StyleLocalLu[]>;
   /** Les règles d'alias entre collections que le designer a cochées ; vide hors structure libre. Absent, aucune règle ne s'applique. */
   reglesDAlias?(contexte: Contexte): readonly RegleDAlias[];
+  /** Les choix du designer sur les paires de groupes (5.7-D) ; vide hors structure libre. Absent, aucune paire ne se juge. */
+  choixDePaires?(contexte: Contexte): readonly ChoixDePaire[];
+  /** Range l'exception d'une paire à « Comparer » (5.7-D) ; rend `false` quand la paire n'est plus rangée ou que l'écriture lève. Absent, la demande ne range rien. */
+  garderUnEcart?(contexte: Contexte, ecart: { readonly collection: string; readonly a: string; readonly b: string; readonly exception: string }): boolean;
   /** Le catalogue d'un fichier hors UCM, que lisent les genres physiques de C63 et C95 (variables de même valeur) ; `null` quand la lecture n'aboutit pas. Absent, aucun genre de C63 ne se juge et les champs en dur n'ont aucun candidat. */
   catalogueLibre?(contexte: Contexte, appels?: AppelsDePhase): Promise<CatalogueDeReference | null>;
 }
@@ -157,6 +161,12 @@ export const ACCES_DE_FIGMA: Acces = {
   styles: ({ figma }) => lireLesStylesLocaux(figma as unknown as PortDesStyles),
   catalogueLibre: ({ figma }, appels = {}) => catalogueParLesLectures(figma, appels, 'libre'),
   reglesDAlias: ({ figma }) => lireLesReglesRangees(figma),
+  choixDePaires: ({ figma }) => lireLesChoixDePairesRanges(figma),
+  garderUnEcart: ({ figma }, { collection, a, b, exception }) => {
+    const rangees = lireLesChoixDePairesRanges(figma);
+    const apres = ajouterUneException(rangees, collection, a, b, exception);
+    return JSON.stringify(apres) !== JSON.stringify(rangees) && rangerLesChoixDePaires(figma, apres);
+  },
 };
 
 /** Les corrections du dernier `structure` envoyé, par identifiant. */
@@ -241,7 +251,13 @@ async function constatsHorsUcm(acces: Acces, contexte: Contexte): Promise<Consta
   try { catalogue = (await acces.catalogueLibre?.(contexte)) ?? null; } catch { catalogue = null; }
   let regles: readonly RegleDAlias[] = [];
   try { regles = acces.reglesDAlias?.(contexte) ?? []; } catch { /* des règles illisibles ne jugent rien */ }
-  return [...(catalogue ? controlerLesGenresPhysiques(catalogue, regles) : []), ...(await constatsDesStyles(acces, contexte, catalogue, 'libre'))];
+  let paires: readonly ChoixDePaire[] = [];
+  try { paires = acces.choixDePaires?.(contexte) ?? []; } catch { /* des choix illisibles ne jugent rien */ }
+  return [
+    ...(catalogue ? controlerLesGenresPhysiques(catalogue, regles) : []),
+    ...(catalogue ? controlerLesPairesDeGroupes(catalogue, paires) : []),
+    ...(await constatsDesStyles(acces, contexte, catalogue, 'libre')),
+  ];
 }
 
 /** Vrai quand la page du fichier et le fond de la recette de Palettes diffèrent ; faux sans recette lue ou sans fond Light lu dans le thème. */
@@ -332,7 +348,7 @@ async function refiltrerLaLectureGardee(numero: number, acces: Acces, contexte: 
   return !sansEnvoi;
 }
 
-type DemandeDIgnorerDeStructure = Exclude<DemandeDeStructure, { type: 'lire-structure' | 'appliquer-structure' | 'fusionner-variables' }>;
+type DemandeDIgnorerDeStructure = Exclude<DemandeDeStructure, { type: 'lire-structure' | 'appliquer-structure' | 'fusionner-variables' | 'garder-un-ecart-de-paire' }>;
 
 /** Range ou retire la clé que la demande désigne, puis refiltre la lecture gardée ou relit la structure. */
 async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contexte: Contexte): Promise<void> {
@@ -356,6 +372,29 @@ async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contex
   if (!(await refiltrerLaLectureGardee(demande.demande, acces, contexte))) await lire(demande.demande, acces, contexte);
 }
 
+/**
+ * Garde l'écart d'un constat de paire du dernier `structure` envoyé (5.7-D) : l'exception se range dans la paire, l'analyse du composant
+ * se périme comme après une règle d'alias, puis la structure se relit en entier (les constats gardés viennent du catalogue). Un constat
+ * inconnu ou qui n'est pas un écart de paire n'écrit rien et relit quand même.
+ */
+async function garderUnEcart(demande: Extract<DemandeDeStructure, { type: 'garder-un-ecart-de-paire' }>, acces: Acces, contexte: Contexte): Promise<void> {
+  fermerLaReprise();
+  const place = await prendreLaPlaceDUneEcriture({ sujet: 'structure', generation: 0 });
+  if (!('occupe' in place)) {
+    try {
+      const { faits } = envoyes.get(demande.constat) ?? { faits: {} as Constat['faits'] };
+      const genre = faits.genre;
+      if ((genre === 'alias-entre-groupes' || genre === 'nom-d-un-seul-cote') && typeof faits.collection === 'string' && typeof faits.groupeA === 'string' && typeof faits.groupeB === 'string' && typeof faits.exception === 'string'
+        && acces.garderUnEcart?.(contexte, { collection: faits.collection, a: faits.groupeA, b: faits.groupeB, exception: faits.exception })) perimerApresUneEcriture(contexte, 'configuration');
+    } catch {
+      /* le rangement a levé : la relecture dit ce qui est resté */
+    } finally {
+      place.liberer();
+    }
+  }
+  await lire(demande.demande, acces, contexte);
+}
+
 /** Le traitement du domaine sur des accès donnés. */
 export function traiterAvec(acces: Acces): Traiter<DemandeDeStructure> {
   return async (demande, contexte) => {
@@ -363,6 +402,7 @@ export function traiterAvec(acces: Acces): Traiter<DemandeDeStructure> {
     else if (demande.type === 'repondre-au-lien') await repondreAuLien(demande, acces, contexte);
     else if (demande.type === 'appliquer-structure') await appliquer(demande, acces, contexte);
     else if (demande.type === 'fusionner-variables') await fusionner(demande, acces, contexte);
+    else if (demande.type === 'garder-un-ecart-de-paire') await garderUnEcart(demande, acces, contexte);
     else await ignorer(demande, acces, contexte);
   };
 }

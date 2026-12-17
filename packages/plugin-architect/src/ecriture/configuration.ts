@@ -3,7 +3,7 @@
  * document pour toute l'équipe du fichier : données partagées du nœud racine, sous `ESPACE_ARCHITECT`. Ce sont les seules écritures de
  * la configuration dans le document ; le niveau d'accessibilité, lui, est une préférence personnelle et reste dans `clientStorage`.
  */
-import { lireLesReglesDAlias, texteDesReglesDAlias, type RegleDAlias } from '@ucm-kit/core/controles';
+import { lireLesChoixDePaires, lireLesReglesDAlias, texteDesChoixDePaires, texteDesReglesDAlias, type ChoixDePaire, type RegleDAlias } from '@ucm-kit/core/controles';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import type { ChoixDeComposant } from '../messages/configuration';
 
@@ -87,6 +87,29 @@ export function rangerLesRegles(api: PortDeLibraryChoisie, regles: readonly Regl
     const texte = texteDesReglesDAlias(regles);
     if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.reglesDAlias) !== texte) {
       api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.reglesDAlias, texte);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Les choix du designer sur les paires de groupes (5.7-D) ; vide quand aucun n'est rangé, que la valeur est illisible ou que la lecture lève. */
+export function lireLesChoixDePairesRanges(api: PortDeLibraryChoisie): ChoixDePaire[] {
+  try {
+    const texte = api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.pairesDeGroupes);
+    return texte === '' ? [] : lireLesChoixDePaires(JSON.parse(texte));
+  } catch {
+    return [];
+  }
+}
+
+/** Range les choix de paires et rend `true` ; rend `false` quand l'écriture lève. Une liste vide efface le choix, une liste déjà rangée n'est pas réécrite. */
+export function rangerLesChoixDePaires(api: PortDeLibraryChoisie, choix: readonly ChoixDePaire[]): boolean {
+  try {
+    const texte = texteDesChoixDePaires(choix);
+    if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.pairesDeGroupes) !== texte) {
+      api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.pairesDeGroupes, texte);
     }
     return true;
   } catch {

@@ -107,6 +107,20 @@ const ETATS = [
     existe: true, atteinte: ouvrirLaLibrary({ type: 'regles-d-alias', rangees: [{ source: 'Mode', cible: 'Couleurs', type: 'COLOR' }], proposees: reglesProposees }),
   },
   {
+    id: 'configuration-library-paires', titre: 'Configuration, paires de groupes à comparer', quand: 'Mode/clair et Mode/sombre sont comparés avec une différence gardée ; Layout/desktop et Layout/mobile n’ont pas de choix.',
+    regarder: 'Sous Alias entre collections, Comparer deux groupes liste deux paires, les chemins en code. La première dit « 118 noms en commun sur 121 · 1 différence gardée » et Comparer est pressé. La seconde dit « 40 noms en commun sur 44 » et ni Comparer ni Indépendants n’est pressé.',
+    existe: true, atteinte: ouvrirLaLibrary({
+      type: 'regles-d-alias', rangees: [], proposees: reglesProposees,
+      paires: [{ collection: 'Mode', a: 'clair', b: 'sombre', communs: 118, union: 121 }, { collection: 'Layout', a: 'desktop', b: 'mobile', communs: 40, union: 44 }],
+      choixDePaires: [{ collection: 'Mode', a: 'clair', b: 'sombre', choix: 'comparer', exceptions: ['nom:sombre/puce/inactive'] }],
+    }),
+  },
+  {
+    id: 'configuration-library-sans-paire', titre: 'Configuration, aucune paire de groupes', quand: 'Aucun groupe du fichier n’a presque les mêmes noms qu’un groupe voisin.',
+    regarder: 'Comparer deux groupes dit « Aucun groupe de ce fichier n’a presque les mêmes noms de variables qu’un groupe voisin. » sans liste.',
+    existe: true, atteinte: ouvrirLaLibrary({ type: 'regles-d-alias', rangees: [], proposees: reglesProposees, paires: [], choixDePaires: [] }),
+  },
+  {
     id: 'configuration-library-sans-regle', titre: 'Configuration, aucune règle d’alias', quand: 'Aucune variable du fichier ni de sa library n’est un alias d’une autre collection.',
     regarder: 'Alias entre collections dit « Aucune collection de ce fichier ni de sa library n’a d’alias vers une autre collection. » sans liste.',
     existe: true, atteinte: ouvrirLaLibrary({ type: 'regles-d-alias', rangees: [], proposees: [] }),
