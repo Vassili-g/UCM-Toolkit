@@ -1,4 +1,5 @@
 /** Reconnaissance des tokens du composant et comparaison de leurs noms avec ses axes, en structures UCM et libre. */
+import { normalizeName } from '../format/names.js';
 import { estUneDependance, sorteDeLImbrique } from '../referentiel/composition.js';
 import { reconnaitreLeChemin, type SegmentReconnu } from '../referentiel/grammaire.js';
 import { estLAxeDEtats, formeReconnue, termeLu, termeReconnu } from '../referentiel/reconnaissance.js';
@@ -673,23 +674,33 @@ export function estLaProprieteArrondi(segment: string): boolean {
   return termeReconnu(REGISTRE_GROUPES, segment)?.id === 'radius';
 }
 
-/** Un token appartient au jeu quand son premier segment a la forme du nom du jeu. */
+/**
+ * Un segment de chemin porte le nom d'un composant (ou d'un dossier) : c'est la seule comparaison de ce genre. Le segment s'écrit comme
+ * le nom de la variable (`StressTest`, forme reconnue : le camelCase se coupe) ou comme le chemin publié (`stresstest`, forme de
+ * `normalizeName` : le camelCase reste soudé). Le nom du composant passe par les deux formes, sans copie de la règle de publication.
+ */
+function estLeNomDuComposant(segment: string, nom: string): boolean {
+  return formeReconnue(segment) === formeReconnue(nom) || normalizeName(segment) === normalizeName(nom);
+}
+
+/** Un token appartient au jeu quand son premier segment porte le nom du jeu (`estLeNomDuComposant`), écrit en nom de variable ou en chemin publié. */
 export function estDuComposant(nom: string, jeu: string): boolean {
   const fin = nom.indexOf('/');
-  return formeReconnue(fin < 0 ? nom : nom.slice(0, fin)) === formeReconnue(jeu);
+  return estLeNomDuComposant(fin < 0 ? nom : nom.slice(0, fin), jeu);
 }
 
 /**
  * Un token est « du composant hôte » quand son chemin, relatif au dossier des composants, commence par le nom de l'hôte (F13) : c'est
- * la seule définition, que l'Exporter et Architect appellent. `chemin` s'écrit avec `.` (token publié) ou `/` (nom de variable), dossier
- * compris ; `dossier` est le chemin du dossier des composants, `components` dans un fichier UCM, la collection et le dossier que le
+ * la seule définition, que l'Exporter et Architect appellent. `chemin` s'écrit avec `.` (token publié, `components.stresstest.…`) ou `/`
+ * (nom de variable, `components/StressTest/…`), dossier compris. L'hôte et le dossier se comparent par `estLeNomDuComposant`, sous leurs
+ * deux écritures. `dossier` est le chemin du dossier des composants, `components` dans un fichier UCM, la collection et le dossier que le
  * designer désigne dans un fichier libre. Sans dossier désigné, aucun token n'est du composant (F17).
  */
 export function estUnTokenDuComposantHote(chemin: string, hote: string, dossier: string | undefined): boolean {
   if (dossier === undefined || hote === '') return false;
   const segments = chemin.split(/[./]/);
   const dossiers = dossier.split(/[./]/);
-  if (segments.length <= dossiers.length || dossiers.some((segment, rang) => formeReconnue(segment) !== formeReconnue(segments[rang]))) return false;
+  if (segments.length <= dossiers.length || dossiers.some((segment, rang) => !estLeNomDuComposant(segments[rang], segment))) return false;
   return estDuComposant(segments.slice(dossiers.length).join('/'), hote);
 }
 
