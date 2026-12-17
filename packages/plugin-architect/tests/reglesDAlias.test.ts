@@ -9,7 +9,6 @@ import test, { beforeEach } from 'node:test';
 import type { CatalogueDeReference, Constat, RegleDAlias, VariableDuCatalogue } from '@ucm-kit/core/controles';
 import { CLE_ARCHITECTURE_DU_FICHIER, CLES_D_ARCHITECT, ESPACE_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
-import { poserLeDom, comme, ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 import { lireLeJournalDeStructure } from '../src/ecriture/journal';
 import { lireLesReglesRangees } from '../src/ecriture/configuration';
 import { ecrireLaStructure, annulerLeDernierLotDeStructure, type ApiDeStructure } from '../src/ecriture/structure';
@@ -23,12 +22,7 @@ import { carteDeModes } from '../src/ui/structure/carte';
 import { lireLesCategories } from '../src/ui/tokens/categories';
 import { atelierDEcriture, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
 import { accesDeStructure } from './outils/accesDeStructure';
-
-poserLeDom();
-const envoyes: unknown[] = [];
-Object.defineProperty(globalThis, 'parent', { configurable: true, value: { postMessage: (m: { pluginMessage: unknown }) => envoyes.push(m.pluginMessage) } });
-(ElementDeTest.prototype as unknown as { scrollIntoView(): void }).scrollIntoView = () => {};
-const modules = Promise.all([import('../src/ui/nomenclature/configuration'), import('../src/ui/nomenclature/frontiere')]);
+import { bancDeLaConfiguration, envoyes, figmaLibre } from './outils/configurationDeTest';
 
 const BLEU = { r: 0.2, g: 0.4, b: 0.8, a: 1 };
 const GRIS = { r: 0.9, g: 0.9, b: 0.9, a: 1 };
@@ -51,12 +45,7 @@ function fichierLibre(donnees = new Map<string, string>()) {
       variableFigma('fond', 'm1', 'fond', 'COLOR', { 'm1:clair': alias('gris'), 'm1:sombre': alias('gris') }),
     ],
   );
-  const messages: PluginMessage[] = [];
-  const figma = {
-    root: { name: 'Fichier', documentColorProfile: 'SRGB', getSharedPluginData: (espace: string, cle: string) => donnees.get(`${espace}/${cle}`) ?? '', setSharedPluginData: (espace: string, cle: string, valeur: string) => { donnees.set(`${espace}/${cle}`, valeur); }, getSharedPluginDataKeys: () => [] },
-    variables: port,
-  } as unknown as PluginAPI;
-  const contexte: Contexte = { figma, envoyer: (message) => messages.push(message), surveillerLeDocument: () => {} };
+  const { contexte, messages, figma } = figmaLibre(port, donnees);
   const derniere = () => messages.filter((message) => message.type === 'regles-d-alias').at(-1) as Extract<PluginMessage, { type: 'regles-d-alias' }>;
   return { contexte, donnees, messages, derniere, figma };
 }
@@ -221,31 +210,19 @@ const propositions = [
   { source: 'Btn', cible: 'Mode', type: null, alias: 36, sur: 40 },
 ];
 
-async function banc() {
-  const [{ monterConfiguration }, { creerFrontiere }] = await modules;
-  envoyes.length = 0;
-  const configuration = comme(document.createElement('div'));
-  const montee = monterConfiguration({ frontiere: creerFrontiere({ envoyer() {}, afficher() {} }), configuration, abonner: () => () => {}, etat: () => ({ bilan: null, ecran: 'configuration' }) } as never);
-  const configurer = (donnees: object = { collections: [] }) => montee.recevoirConfiguration({ type: 'configuration', library: null, candidates: [], niveau: 'AA', ...donnees } as MessageDeConfiguration);
-  const onglet = (nom: string) => configuration.querySelectorAll('[role="tab"]').find((e) => e.textContent === nom)!;
-  const panneau = () => configuration.querySelector('[aria-labelledby="onglet-library"]')!;
-  const regles = (donnees: object) => montee.recevoirConfiguration({ type: 'regles-d-alias', rangees: [], ...donnees } as MessageDeConfiguration);
-  return { configuration, configurer, onglet, panneau, regles };
-}
-
 test('5.7-C : la Configuration a Réglages, Composants, Library et Historique hors UCM, et ni Composants ni Library en UCM', async () => {
-  const b = await banc(); b.configurer();
+  const b = await bancDeLaConfiguration(); b.configurer();
   assert.deepEqual(b.configuration.querySelectorAll('[role="tab"]').filter((e) => !e.hidden).map((e) => e.textContent), ['Réglages', 'Composants', 'Library', 'Historique']);
   b.configurer({});
   assert.deepEqual(b.configuration.querySelectorAll('[role="tab"]').filter((e) => !e.hidden).map((e) => e.textContent), ['Réglages', 'Historique']);
 });
 
 test('5.7-C : l’onglet Library demande les règles, nomme sa phrase et liste les règles toutes décochées avec leur détail', async () => {
-  const b = await banc(); b.configurer();
+  const b = await bancDeLaConfiguration(); b.configurer();
   b.onglet('Library').clic();
   assert.deepEqual(envoyes.at(-1), { type: 'lire-regles-d-alias' });
   assert.equal(b.configuration.querySelector('.subtitle')!.textContent, 'Les règles que suivent les variables de la library.');
-  b.regles({ proposees: propositions });
+  b.recevoir({ proposees: propositions });
   const lignes = b.panneau().querySelectorAll('.config-ligne');
   assert.deepEqual(lignes.map((ligne) => ligne.querySelector('.config-phrase')!.textContent), ['Chaque couleur de Mode est un alias d’une variable de Couleurs', 'Chaque variable de Btn est un alias d’une variable de Mode']);
   assert.deepEqual(lignes.map((ligne) => ligne.querySelector('.config-detail')!.textContent), ['412 alias sur 499', '36 alias sur 40']);
@@ -254,8 +231,8 @@ test('5.7-C : l’onglet Library demande les règles, nomme sa phrase et liste l
 });
 
 test('5.7-C : cocher une règle envoie la liste des règles cochées ; une règle rangée arrive cochée', async () => {
-  const b = await banc(); b.configurer(); b.onglet('Library').clic();
-  b.regles({ proposees: propositions, rangees: [{ source: 'Btn', cible: 'Mode', type: null }] });
+  const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
+  b.recevoir({ proposees: propositions, rangees: [{ source: 'Btn', cible: 'Mode', type: null }] });
   const cases = b.panneau().querySelectorAll('.config-ligne input');
   assert.deepEqual(cases.map((c) => c.checked), [false, true]);
   cases[0].clic();
@@ -265,8 +242,8 @@ test('5.7-C : cocher une règle envoie la liste des règles cochées ; une règl
 });
 
 test('5.7-C : sans règle proposée, la section le dit', async () => {
-  const b = await banc(); b.configurer(); b.onglet('Library').clic();
-  b.regles({ proposees: [] });
+  const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
+  b.recevoir({ proposees: [] });
   assert.ok(b.panneau().textContent.includes('Aucune collection de ce fichier ni de sa library n’a d’alias vers une autre collection.'));
   assert.equal(b.panneau().querySelector('.config-liste')!.hidden, true);
 });

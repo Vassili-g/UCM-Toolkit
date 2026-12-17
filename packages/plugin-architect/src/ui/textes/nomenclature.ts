@@ -113,6 +113,15 @@ export const TEXTES = {
   regleDAlias: (couleurs: boolean): { debut: string; milieu: string } => ({ debut: couleurs ? 'Chaque couleur de ' : 'Chaque variable de ', milieu: ' est un alias d’une variable de ' }),
   detailDeLaRegleDAlias: (alias: number, sur: number): string => `${alias} alias sur ${sur}`,
 
+  // Comparer deux groupes (P46, 5.7-D)
+  comparerDeuxGroupes: 'Comparer deux groupes',
+  comparerDeuxGroupesAide: 'Des groupes comme Mode/clair et Mode/sombre peuvent contenir deux versions d’un thème sans utiliser les modes Figma. Architect propose les paires qui ont presque les mêmes noms de variables. Choisissez « Comparer » pour deux versions d’un thème ou « Indépendants » pour des groupes sans rapport. Le mode Tokens signalera les alias entre ces groupes et les noms présents d’un seul côté. Sans choix, Architect ne compare pas ces groupes. Les modes Figma d’une même collection se comparent sans réglage.',
+  aucunePaireDeGroupes: 'Aucun groupe de ce fichier n’a presque les mêmes noms de variables qu’un groupe voisin.',
+  etiquetteDeLaPaire: 'Comparer les deux groupes',
+  comparerLesGroupes: 'Comparer',
+  groupesIndependants: 'Indépendants',
+  detailDeLaPaire: (communs: number, union: number, gardees: number): string => (gardees === 0 ? `${communs} noms en commun sur ${union}` : `${communs} noms en commun sur ${union} · ${gardees === 1 ? '1 différence gardée' : `${gardees} différences gardées`}`),
+
   libraryDeTokens: 'Library de tokens',
   tokensDuComposant: (nom: string): string => `Tokens ${de(nom)}`,
   tokensDuComposantAide: (nom: string): string => `Architect cherche les tokens ${de(nom)} dans les collections et les groupes cochés. Sans case cochée, il cherche « ${nom} » dans le nom des variables.`,

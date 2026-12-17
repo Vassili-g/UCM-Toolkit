@@ -16,10 +16,10 @@
  * (origine `configuration`) ; un refus d'écriture ou une valeur identique ne change rien.
  */
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
-import { choixDeCollectionsApplicable, reglesDAliasProposees, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
+import { choisirPourUnePaire, choixDeCollectionsApplicable, pairesDeGroupesAProposer, reglesDAliasProposees, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
 import { choisirLaLibrary, lireLesLibraries, type CollectionDeLibrary, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 
-import { lireLaLibraryRangee, lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants, lireLesReglesRangees, rangerLeChoixDuComposant, rangerLaLibrary, rangerLesCollections, rangerLesRegles } from '../ecriture/configuration';
+import { lireLaLibraryRangee, lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDuComposant, rangerLaLibrary, rangerLesChoixDePaires, rangerLesCollections, rangerLesRegles } from '../ecriture/configuration';
 import { creerPortDeRegles } from '../ecriture/noms';
 import { segmentsDeGroupe } from '../groupes';
 import { annulerLeDernierLotDeStructure, type ApiDeStructure } from '../ecriture/structure';
@@ -30,7 +30,7 @@ import { catalogueParLesLectures } from './structure';
 import type { CollectionConfiguree, DemandeDeConfiguration, LibraryConfiguree, NiveauDAccessibilite } from '../messages/configuration';
 import type { Contexte, Traiter } from './contexte';
 
-export const TYPES: readonly DemandeDeConfiguration['type'][] = ['lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'retirer-choix-composant', 'ranger-niveau', 'lire-regles-d-alias', 'ranger-regles-d-alias', 'annuler-structure'];
+export const TYPES: readonly DemandeDeConfiguration['type'][] = ['lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'retirer-choix-composant', 'ranger-niveau', 'lire-regles-d-alias', 'ranger-regles-d-alias', 'ranger-choix-de-paire', 'annuler-structure'];
 
 export const CLE_DU_NIVEAU = `${ESPACE_ARCHITECT}.${CLES_D_ARCHITECT.niveauDeContraste}`;
 
@@ -155,14 +155,18 @@ async function nomsDesCollectionsLues(figma: PluginAPI): Promise<ReadonlySet<str
 async function lireLesReglesDAlias(contexte: Contexte): Promise<void> {
   const { figma } = contexte;
   const rangees = lireLesReglesRangees(figma);
+  const choixDePaires = lireLesChoixDePairesRanges(figma);
   if (!fichierEnStructureLibre(figma)) {
-    contexte.envoyer({ type: 'regles-d-alias', rangees: [], proposees: [] });
+    contexte.envoyer({ type: 'regles-d-alias', rangees: [], proposees: [], paires: [], choixDePaires: [] });
     return;
   }
   let catalogue: CatalogueDeReference | null = null;
   try { catalogue = await catalogueParLesLectures(figma, {}, 'libre'); } catch { catalogue = null; }
   const noms = catalogue ? await nomsDesCollectionsLues(figma) : new Set<string>();
-  contexte.envoyer({ type: 'regles-d-alias', rangees, proposees: catalogue ? reglesDAliasProposees(catalogue, noms) : [] });
+  contexte.envoyer({
+    type: 'regles-d-alias', rangees, proposees: catalogue ? reglesDAliasProposees(catalogue, noms) : [],
+    paires: catalogue ? pairesDeGroupesAProposer(catalogue, noms, choixDePaires) : [], choixDePaires,
+  });
 }
 
 async function annulerLaStructure(demande: number, contexte: Contexte): Promise<void> {
@@ -247,6 +251,13 @@ export const traiter: Traiter<DemandeDeConfiguration> = async (demande, contexte
       const avant = JSON.stringify(lireLesReglesRangees(contexte.figma));
       if (rangerLesRegles(contexte.figma, demande.regles) && avant !== JSON.stringify(lireLesReglesRangees(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
       contexte.envoyer({ type: 'regles-d-alias', rangees: lireLesReglesRangees(contexte.figma) });
+      return;
+    }
+    case 'ranger-choix-de-paire': {
+      // Le choix remplace celui de la paire et garde ses écarts ; seul un changement effectif périme l'analyse, comme une règle d'alias.
+      const avant = lireLesChoixDePairesRanges(contexte.figma);
+      if (fichierEnStructureLibre(contexte.figma) && rangerLesChoixDePaires(contexte.figma, choisirPourUnePaire(avant, demande.collection, demande.a, demande.b, demande.choix)) && JSON.stringify(avant) !== JSON.stringify(lireLesChoixDePairesRanges(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
+      contexte.envoyer({ type: 'regles-d-alias', rangees: lireLesReglesRangees(contexte.figma), choixDePaires: lireLesChoixDePairesRanges(contexte.figma) });
       return;
     }
     case 'ranger-niveau': {

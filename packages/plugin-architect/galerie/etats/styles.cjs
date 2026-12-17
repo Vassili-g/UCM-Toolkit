@@ -4,6 +4,7 @@ const { compiler, constructeur, alias, nombre, couleur, preferences, releve } = 
 const { messages, bilans } = require('../nomenclature/donnees.cjs');
 const { controlerLesStyles } = compiler(path.resolve(__dirname, '../../../kit/src/controles/styles.ts'), 'galerie-styles');
 const { controlerLesGenresPhysiques } = compiler(path.resolve(__dirname, '../../../kit/src/controles/structure.ts'), 'galerie-genres-physiques');
+const { controlerLesPairesDeGroupes } = compiler(path.resolve(__dirname, '../../../kit/src/controles/pairesDeGroupes.ts'), 'galerie-paires-de-groupes');
 
 const catalogue = {
   version: 1, library: null, architecture: 'libre',
@@ -108,6 +109,31 @@ function ouvrirUneRegle(lu) {
   ];
 }
 
+/**
+ * Les paires de groupes de la Configuration (P46, 5.7-D) : Mode/clair et Mode/sombre sont comparés. `sombre/degrade/debut` est un alias de
+ * `clair/primaire` ; `sombre/puce/inactive` n'a pas d'homologue dans clair, dont `puce/non-choisie` est le nom le plus proche.
+ */
+const unMode = [{ id: 'valeur', nom: 'Valeur' }];
+const dansMode = (cle, nom, valeurs = { valeur: { valeur: BLEU } }) => ({ cle, nom, collection: 'mode-paire', type: 'COLOR', etat: 'presente', valeurs });
+const cataloguePaire = {
+  version: 1, library: null, architecture: 'libre', collections: [{ cle: 'mode-paire', nom: 'Mode', role: null, modes: unMode, etat: 'lue' }],
+  variables: [
+    dansMode('c-primaire', 'clair/primaire'), dansMode('s-primaire', 'sombre/primaire'), dansMode('c-debut', 'clair/degrade/debut'),
+    dansMode('s-debut', 'sombre/degrade/debut', { valeur: { alias: 'c-primaire' } }), dansMode('c-puce', 'clair/puce/non-choisie'), dansMode('s-puce', 'sombre/puce/inactive'),
+  ],
+};
+const COMPARER = { collection: 'Mode', a: 'clair', b: 'sombre', choix: 'comparer', exceptions: [] };
+
+function ouvrirDesPaires(choix) {
+  const constats = controlerLesPairesDeGroupes(cataloguePaire, choix);
+  return [
+    preferences(), releve(donneesDuReleve(enHexa(cataloguePaire))),
+    { message: { type: 'declaration', architecture: 'absente' } },
+    { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
+    { message: { type: 'structure', demande: 1, constats, corrections: [], ignores: { constats: [], roles: [] } }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
+  ];
+}
+
 function ouvrir(styles, architecture, declaration = architecture, physiques = false) {
   const lu = physiques ? catalogueDefaillant : catalogue;
   const constats = [...(physiques ? constatsPhysiques() : []), ...controlerLesStyles({ styles, catalogue: lu, architecture })];
@@ -159,6 +185,11 @@ const ETATS = [
     id: 't-regle-d-alias-hors-ucm', titre: 'Règle d’alias cochée, valeur saisie dans deux modes', quand: 'La règle « Chaque couleur de Mode est un alias d’une variable de Couleurs » est cochée ; lien/visite garde la valeur de bleu/500 dans clair et sombre.',
     regarder: 'Alias compte une carte à corriger sur Mode/lien/visite : « Cette couleur a une valeur saisie directement dans les modes clair et sombre. Vous avez choisi que chaque couleur de Mode soit un alias d’une variable de Couleurs. » et le geste « Remplacez la valeur par un alias de Couleurs dans chacun de ces deux modes ». Deux lignes décochées, une par mode, montrent #3366CC puis Couleurs/bleu/500. Aucune pastille de collection ni de rôle, aucun bouton Ignorer.',
     existe: true, atteinte: ouvrirUneRegle(catalogueDeRegle),
+  },
+  {
+    id: 't-paires-de-groupes-hors-ucm', titre: 'Paire de groupes comparée, alias et noms d’un seul côté', quand: 'Mode/clair et Mode/sombre sont à Comparer ; sombre/degrade/debut est un alias de clair/primaire, puce/inactive et puce/non-choisie n’ont pas d’homologue.',
+    regarder: 'Alias compte une carte à vérifier sur Mode/sombre/degrade/debut : « Cette variable du groupe sombre est un alias de Mode/clair/primaire. Vous avez choisi de comparer les groupes clair et sombre. », le geste avec « Garder ce lien » et deux boutons, Ouvrir la fiche puis Garder ce lien. Modes compte deux cartes à vérifier, une par nom, par exemple « Le groupe clair ne contient pas de variable nommée puce/inactive. Le nom le plus proche est Mode/clair/puce/non-choisie. » avec les boutons Ouvrir la fiche et Garder cette différence. Aucune pastille de collection ni de rôle, aucun bouton Ignorer, aucune case.',
+    existe: true, atteinte: ouvrirDesPaires([COMPARER]),
   },
   {
     id: 't-regle-d-alias-sans-correction', titre: 'Règle d’alias cochée, valeur sans variable de même valeur', quand: 'lien/visite garde une couleur qu’aucune variable de Couleurs n’a.',

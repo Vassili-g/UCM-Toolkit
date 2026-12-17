@@ -63,6 +63,8 @@ export interface ConstatAFaire {
   readonly faits: readonly FaitDeConstat[];
   /** La variable que « Ouvrir la fiche » désigne ; `null` quand le constat n'en désigne pas une seule. */
   readonly variable: { readonly nom: string; readonly cle: string | null } | null;
+  /** Un écart de deux groupes à comparer (5.7-D) que le designer peut garder : « Garder ce lien » pour un alias, « Garder cette différence » pour un nom. Absent pour tout autre constat. */
+  readonly ecart?: 'lien' | 'difference';
   /** Le rôle du thème qu'une palette n'a pas (`surface/subtle`), pour Ignorer « Dans tout le fichier » ; `null` pour tout autre constat. */
   readonly role: string | null;
   /** Les réponses d'une question, sans aucune cochée ; vide pour un constat sans choix. */
@@ -83,14 +85,14 @@ export interface ConstatAFaire {
 }
 
 type GenreDeConstat =
-  | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias' | 'alias-attendu'
+  | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias' | 'alias-attendu' | 'alias-entre-groupes' | 'nom-d-un-seul-cote'
   | 'variable-absente' | 'cran-absent' | 'cran' | 'couche' | 'valeur-directe' | 'mode-du-theme' | 'type' | 'mal-rangee'
   | 'variable-inconnue' | 'rampe-autre-palette' | 'branche-de-mode' | 'sens-partage' | 'theme-en-double' | 'role-en-double' | 'cible-inaccessible'
   | 'theme-non-reconnu' | 'scopes' | 'lien-manquant' | 'lien-a-corriger' | 'palette-a-choisir' | 'charte-a-choisir' | 'rampe-a-completer' | 'alias-de-composant' | 'vocabulaire-du-nom';
 
 const GENRES_DECLARES: readonly GenreDeConstat[] = [
   'vocabulaire-du-nom',
-  'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias', 'alias-attendu',
+  'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias', 'alias-attendu', 'alias-entre-groupes', 'nom-d-un-seul-cote',
   'variable-absente', 'cran-absent', 'cran', 'couche', 'valeur-directe', 'mode-du-theme', 'type', 'mal-rangee',
   'variable-inconnue', 'rampe-autre-palette', 'branche-de-mode', 'sens-partage', 'theme-en-double', 'role-en-double', 'cible-inaccessible',
   'theme-non-reconnu', 'scopes', 'lien-manquant', 'lien-a-corriger', 'palette-a-choisir', 'charte-a-choisir', 'rampe-a-completer', 'alias-de-composant',
@@ -124,6 +126,8 @@ const GROUPE_DU_GENRE: Readonly<Record<GenreDeConstat, GroupeDeConstat>> = {
   'lien-manquant': 'manquantes', 'lien-a-corriger': 'crans', 'palette-a-choisir': 'manquantes', 'charte-a-choisir': 'manquantes', 'rampe-a-completer': 'manquantes',
   'alias-de-composant': 'modes',
   'alias-attendu': 'alias',
+  'alias-entre-groupes': 'alias',
+  'nom-d-un-seul-cote': 'modes',
 };
 
 /** Ce que l'écran sait du relevé : le nom entier d'une variable par sa clé, et sa clé par son nom entier. */
@@ -355,6 +359,15 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
       return [TEXTES.couleurSansAlias];
     case 'alias-attendu':
       return phraseDUnAliasAttendu(constat);
+    case 'alias-entre-groupes': {
+      const T = TEXTES.paireDeGroupes;
+      return [T.aliasDebut(fait(constat, 'groupe')), { chemin: fait(constat, 'cible') }, T.aliasFin(fait(constat, 'autreGroupe'), fait(constat, 'groupe'))];
+    }
+    case 'nom-d-un-seul-cote': {
+      const T = TEXTES.paireDeGroupes;
+      const proche = fait(constat, 'proche');
+      return [T.nomAbsent(fait(constat, 'autreGroupe'), fait(constat, 'nom')), ...(proche === '' ? [] : [` ${T.nomProche}`, { chemin: proche }, '.'] as const)];
+    }
     case 'variable-absente': {
       const raison = fait(constat, 'raison');
       const suite = raison === 'sans-jumelle' ? TEXTES.sansJumelle : raison === 'prefixes-multiples' ? TEXTES.prefixesMultiples : '';
@@ -448,6 +461,10 @@ function statutDe(genre: GenreDeConstat, lecture: Lecture): string | null {
       return TEXTES.lierALaCouleur;
     case 'alias-attendu':
       return gesteDUnAliasAttendu(constat);
+    case 'alias-entre-groupes':
+      return TEXTES.paireDeGroupes.gesteDuLien(fait(constat, 'groupe'));
+    case 'nom-d-un-seul-cote':
+      return TEXTES.paireDeGroupes.gesteDeLaDifference;
     case 'doublons':
       return null;
     case 'variable-absente':
@@ -642,6 +659,7 @@ export function lireLesConstats(constats: readonly Constat[], noms: Noms): reado
       ...(ciblage === undefined ? {} : { ciblage }),
       faits: faitsDe(genre, lecture),
       variable: SANS_VARIABLE.includes(genre) || variable === null ? null : { nom: variable.nom, cle: variable.cle },
+      ...(genre === 'alias-entre-groupes' ? { ecart: 'lien' as const } : genre === 'nom-d-un-seul-cote' ? { ecart: 'difference' as const } : {}),
       role: genre === 'variable-absente' ? (variableDuThemeReconnue(fait(constat, 'variable')) ?? null) : null,
       choix: choixDe(genre, lecture),
       variables: [],

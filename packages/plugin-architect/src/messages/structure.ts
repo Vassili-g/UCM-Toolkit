@@ -15,7 +15,9 @@ export type DemandeDeStructure =
   | { type: 'ignorer-constat-de-structure'; demande: number; constat: string; justification?: string }
   | { type: 'retablir-constat-de-structure'; demande: number; constat: string }
   | { type: 'ignorer-role'; demande: number; role: string; justification?: string }
-  | { type: 'retablir-role'; demande: number; role: string };
+  | { type: 'retablir-role'; demande: number; role: string }
+  /** Garde l'écart que le constat `alias-entre-groupes` ou `nom-d-un-seul-cote` du dernier `structure` envoyé signale (5.7-D) : le sandbox le range dans la paire de groupes, sans texte, puis relit la structure. */
+  | { type: 'garder-un-ecart-de-paire'; demande: number; constat: string };
 
 /** Ce que le fichier écarte : les constats ignorés pour leur palette, sans correction ni question, et les rôles ignorés dans tout le fichier. */
 export interface IgnoresDeStructure {

@@ -1,0 +1,279 @@
+/**
+ * Les paires de groupes d'une même collection en structure libre (P46, 5.7-D) : `Mode/clair` et `Mode/sombre` portent deux versions d'un
+ * thème sans utiliser les modes Figma. Le designer choisit « Comparer » ou « Indépendants » pour chaque paire que le kit propose ; sans
+ * choix, rien ne se juge.
+ *
+ * `pairesDeGroupesAProposer` applique la règle de proposition (trois seuils nommés ci-dessous). `controlerLesPairesDeGroupes` juge les
+ * paires à « Comparer » : un C63 `alias-entre-groupes` par variable qui est un alias d'une variable de l'autre groupe, un C63
+ * `nom-d-un-seul-cote` par variable dont le nom manque à l'autre groupe, avec le nom le plus proche (même dossier, plus petite distance
+ * d'édition sur le dernier segment, puis ordre alphabétique). Une exception rangée retire la carte ; aucun constat ne porte de correction.
+ */
+import { cheminDansLaCollection, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
+import type { Constat } from './constat.js';
+
+/** Deux groupes se proposent quand leurs noms communs font au moins cette part de l'union de leurs noms. */
+export const RECOUVREMENT_MINIMUM = 0.8;
+/** Chaque groupe d'une paire proposée compte au moins ce nombre de noms de variables. */
+export const VARIABLES_MINIMUM_PAR_GROUPE = 20;
+/** La grappe d'un groupe, lui compris, compte au plus ce nombre de groupes frères qui atteignent le recouvrement minimum entre eux : au-delà, ce sont des composants qui partagent `background`, `border`, `foreground`, non les branches d'un thème. */
+export const GRAPPE_MAXIMALE = 4;
+
+export type ChoixDeLaPaire = 'comparer' | 'independants';
+
+/** Le choix rangé à la racine du document pour une paire ; `a` et `b` sont les chemins des deux groupes dans la collection, triés. */
+export interface ChoixDePaire {
+  readonly collection: string;
+  readonly a: string;
+  readonly b: string;
+  readonly choix: ChoixDeLaPaire;
+  /** `alias:<chemin dans la collection>` ou `nom:<chemin dans la collection>` : l'écart que le designer garde. */
+  readonly exceptions: readonly string[];
+}
+
+/** Une paire que l'écran montre : ses noms en commun sur l'union des noms des deux groupes. */
+export interface PaireProposee {
+  readonly collection: string;
+  readonly a: string;
+  readonly b: string;
+  readonly communs: number;
+  readonly union: number;
+}
+
+/** Les noms d'un groupe, relatifs au groupe, avec la variable qui porte chacun. */
+type NomsDuGroupe = Map<string, VariableDuCatalogue>;
+
+const segmentsDuChemin = (chemin: string): string[] => (chemin === '' ? [] : chemin.split('/'));
+
+/** Les collections lues d'un nom : le catalogue peut porter une collection locale et une collection de library de même nom. */
+const collectionsLues = (catalogue: CatalogueDeReference, nom: string): CollectionDuCatalogue[] =>
+  catalogue.collections.filter((collection) => collection.nom === nom && collection.etat === 'lue');
+
+const presentes = (catalogue: CatalogueDeReference, cles: ReadonlySet<string>): VariableDuCatalogue[] =>
+  catalogue.variables.filter((variable) => variable.etat === 'presente' && cles.has(variable.collection));
+
+/** Le chemin d'une variable dans sa collection, segment par segment. */
+const segmentsDe = (catalogue: CatalogueDeReference, variable: VariableDuCatalogue): string[] => cheminDansLaCollection(variable, catalogue);
+
+/** Les noms du groupe `chemin` : ce que ses variables portent sous lui. Un groupe sans variable est vide. */
+function nomsDuGroupe(catalogue: CatalogueDeReference, variables: readonly VariableDuCatalogue[], chemin: string): NomsDuGroupe {
+  const tete = segmentsDuChemin(chemin);
+  const noms: NomsDuGroupe = new Map();
+  for (const variable of variables) {
+    const segments = segmentsDe(catalogue, variable);
+    if (segments.length > tete.length && tete.every((segment, rang) => segments[rang] === segment)) {
+      const nom = segments.slice(tete.length).join('/');
+      if (!noms.has(nom)) noms.set(nom, variable);
+    }
+  }
+  return noms;
+}
+
+function recouvrement(a: NomsDuGroupe, b: NomsDuGroupe): { communs: number; union: number } {
+  let communs = 0;
+  for (const nom of a.keys()) if (b.has(nom)) communs += 1;
+  return { communs, union: a.size + b.size - communs };
+}
+
+/** Les groupes d'une collection à toute profondeur, rangés par parent : `parent` donne `groupe` donne ses noms. */
+function groupesParParent(catalogue: CatalogueDeReference, variables: readonly VariableDuCatalogue[]): Map<string, Map<string, Set<string>>> {
+  const parents = new Map<string, Map<string, Set<string>>>();
+  for (const variable of variables) {
+    const segments = segmentsDe(catalogue, variable);
+    for (let profondeur = 1; profondeur < segments.length; profondeur += 1) {
+      const parent = segments.slice(0, profondeur - 1).join('/');
+      const groupe = segments.slice(0, profondeur).join('/');
+      const freres = parents.get(parent) ?? new Map<string, Set<string>>();
+      parents.set(parent, freres);
+      const noms = freres.get(groupe) ?? new Set<string>();
+      freres.set(groupe, noms);
+      noms.add(segments.slice(profondeur).join('/'));
+    }
+  }
+  return parents;
+}
+
+/**
+ * Les paires à proposer, de la plus proche à la moins proche. `noms` limite les collections lues (le fichier et la library retenue) ;
+ * absent, toutes celles du catalogue. Un choix déjà rangé dont les deux groupes existent reste dans la liste, même quand la règle ne
+ * le propose plus : le designer le voit et le change.
+ */
+export function pairesDeGroupesAProposer(catalogue: CatalogueDeReference, noms?: ReadonlySet<string>, rangees: readonly ChoixDePaire[] = []): PaireProposee[] {
+  if (catalogue.architecture !== 'libre') return [];
+  const nomsLus = [...new Set(catalogue.collections.filter((c) => c.etat === 'lue' && (noms === undefined || noms.has(c.nom))).map(({ nom }) => nom))];
+  const trouvees = new Map<string, PaireProposee>();
+  // Un groupe plus petit que ce plancher ne peut atteindre le recouvrement minimum avec un groupe de la taille minimale : il ne change aucune grappe.
+  const plancher = Math.ceil(RECOUVREMENT_MINIMUM * VARIABLES_MINIMUM_PAR_GROUPE);
+  for (const nom of nomsLus) {
+    const variables = presentes(catalogue, new Set(collectionsLues(catalogue, nom).map(({ cle }) => cle)));
+    for (const freres of groupesParParent(catalogue, variables).values()) {
+      const groupes = [...freres].filter(([, ensemble]) => ensemble.size >= plancher).sort(([a], [b]) => a.localeCompare(b));
+      const voisins = new Map<string, number>();
+      const atteintes: { a: string; b: string; communs: number; union: number }[] = [];
+      for (let i = 0; i < groupes.length; i += 1) {
+        for (let j = i + 1; j < groupes.length; j += 1) {
+          const [a, ensembleA] = groupes[i];
+          const [b, ensembleB] = groupes[j];
+          if (Math.min(ensembleA.size, ensembleB.size) / Math.max(ensembleA.size, ensembleB.size) < RECOUVREMENT_MINIMUM) continue;
+          let communs = 0;
+          for (const element of ensembleA) if (ensembleB.has(element)) communs += 1;
+          const union = ensembleA.size + ensembleB.size - communs;
+          if (communs / union < RECOUVREMENT_MINIMUM) continue;
+          voisins.set(a, (voisins.get(a) ?? 0) + 1);
+          voisins.set(b, (voisins.get(b) ?? 0) + 1);
+          atteintes.push({ a, b, communs, union });
+        }
+      }
+      for (const { a, b, communs, union } of atteintes) {
+        const grappe = 1 + Math.max(voisins.get(a) ?? 0, voisins.get(b) ?? 0);
+        const taille = Math.min(freres.get(a)!.size, freres.get(b)!.size);
+        if (grappe <= GRAPPE_MAXIMALE && taille >= VARIABLES_MINIMUM_PAR_GROUPE) trouvees.set(JSON.stringify([nom, a, b]), { collection: nom, a, b, communs, union });
+      }
+    }
+    for (const choix of rangees) {
+      const cle = JSON.stringify([choix.collection, choix.a, choix.b]);
+      if (choix.collection !== nom || trouvees.has(cle)) continue;
+      const a = nomsDuGroupe(catalogue, variables, choix.a);
+      const b = nomsDuGroupe(catalogue, variables, choix.b);
+      if (a.size === 0 || b.size === 0) continue;
+      trouvees.set(cle, { collection: nom, a: choix.a, b: choix.b, ...recouvrement(a, b) });
+    }
+  }
+  return [...trouvees.values()].sort((x, y) => y.communs / y.union - x.communs / x.union || x.collection.localeCompare(y.collection) || x.a.localeCompare(y.a) || x.b.localeCompare(y.b));
+}
+
+/** Lit des choix rangés en JSON : une forme invalide est écartée, une paire est triée (`a` avant `b`), le premier choix d'une paire reste, les exceptions sont uniques et triées. */
+export function lireLesChoixDePaires(brut: unknown): ChoixDePaire[] {
+  if (!Array.isArray(brut)) return [];
+  const vues = new Set<string>();
+  return brut.flatMap((entree: unknown) => {
+    if (!entree || typeof entree !== 'object') return [];
+    const { collection, a, b, choix, exceptions } = entree as Record<string, unknown>;
+    if (typeof collection !== 'string' || collection === '' || typeof a !== 'string' || a === '' || typeof b !== 'string' || b === '' || a === b) return [];
+    if (choix !== 'comparer' && choix !== 'independants') return [];
+    const [premier, second] = a < b ? [a, b] : [b, a];
+    const cle = JSON.stringify([collection, premier, second]);
+    if (vues.has(cle)) return [];
+    vues.add(cle);
+    const gardees = Array.isArray(exceptions) ? [...new Set(exceptions.filter((exception): exception is string => typeof exception === 'string' && exception !== ''))].sort() : [];
+    return [{ collection, a: premier, b: second, choix: choix as ChoixDeLaPaire, exceptions: gardees }];
+  }).sort((x, y) => x.collection.localeCompare(y.collection) || x.a.localeCompare(y.a) || x.b.localeCompare(y.b));
+}
+
+/** La forme que la Configuration range à la racine du document : un tableau JSON trié, vide quand aucun choix n'est rangé. */
+export const texteDesChoixDePaires = (choix: readonly ChoixDePaire[]): string => {
+  const lus = lireLesChoixDePaires(choix);
+  return lus.length === 0 ? '' : JSON.stringify(lus);
+};
+
+/** Le choix rangé pour une paire, avec une paire triée : `a` et `b` se donnent dans n'importe quel ordre. */
+export function choisirPourUnePaire(rangees: readonly ChoixDePaire[], collection: string, a: string, b: string, choix: ChoixDeLaPaire): ChoixDePaire[] {
+  const [premier, second] = a < b ? [a, b] : [b, a];
+  const existant = rangees.find((rangee) => rangee.collection === collection && rangee.a === premier && rangee.b === second);
+  const autres = rangees.filter((rangee) => rangee !== existant);
+  return lireLesChoixDePaires([...autres, { collection, a: premier, b: second, choix, exceptions: existant?.exceptions ?? [] }]);
+}
+
+/** Range une exception dans la paire ; une paire absente ou non comparée ne change pas. */
+export function ajouterUneException(rangees: readonly ChoixDePaire[], collection: string, a: string, b: string, exception: string): ChoixDePaire[] {
+  const [premier, second] = a < b ? [a, b] : [b, a];
+  return lireLesChoixDePaires(rangees.map((rangee) => (
+    rangee.collection === collection && rangee.a === premier && rangee.b === second && rangee.choix === 'comparer'
+      ? { ...rangee, exceptions: [...rangee.exceptions, exception] } : rangee
+  )));
+}
+
+/** La distance d'édition de Levenshtein entre deux textes. */
+function distance(a: string, b: string): number {
+  let precedente = Array.from({ length: b.length + 1 }, (_, rang) => rang);
+  for (let i = 1; i <= a.length; i += 1) {
+    const courante = [i];
+    for (let j = 1; j <= b.length; j += 1) courante[j] = Math.min(precedente[j] + 1, courante[j - 1] + 1, precedente[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    precedente = courante;
+  }
+  return precedente[b.length];
+}
+
+/**
+ * Le nom de l'autre groupe le plus proche d'un nom qu'il n'a pas : parmi les noms que seul l'autre groupe porte et qui sont dans le même
+ * dossier (tous les segments sauf le dernier), celui dont le dernier segment a la plus petite distance d'édition, puis l'ordre alphabétique.
+ */
+function nomLePlusProche(nom: string, seulsDeLAutre: readonly string[]): string | null {
+  const segments = nom.split('/');
+  const dossier = segments.slice(0, -1).join('/');
+  const dernier = segments[segments.length - 1];
+  const candidats = seulsDeLAutre.filter((candidat) => candidat.split('/').slice(0, -1).join('/') === dossier);
+  const classes = candidats.map((candidat) => ({ candidat, ecart: distance(dernier, candidat.split('/').at(-1)!) })).sort((x, y) => x.ecart - y.ecart || x.candidat.localeCompare(y.candidat));
+  return classes[0]?.candidat ?? null;
+}
+
+/** Le chemin que le plugin montre pour une variable hors UCM : sa collection, puis son chemin dans la collection. */
+const cheminDe = (catalogue: CatalogueDeReference, variable: VariableDuCatalogue): string =>
+  [collectionParCle(catalogue, variable.collection)?.nom ?? '', ...segmentsDe(catalogue, variable)].join('/');
+
+const dernierSegment = (chemin: string): string => chemin.split('/').at(-1)!;
+
+interface CoteDeLaPaire {
+  readonly groupe: string;
+  readonly noms: NomsDuGroupe;
+}
+
+function constatsDuCote(catalogue: CatalogueDeReference, choix: ChoixDePaire, ici: CoteDeLaPaire, la: CoteDeLaPaire, clesDeLaCollection: ReadonlySet<string>): Constat[] {
+  const constats: Constat[] = [];
+  const identite = JSON.stringify([choix.collection, choix.a, choix.b]);
+  const enTete = { collection: choix.collection, groupeA: choix.a, groupeB: choix.b, groupe: dernierSegment(ici.groupe), autreGroupe: dernierSegment(la.groupe) };
+  const tete = segmentsDuChemin(la.groupe);
+  const seulsDeLAutre = [...la.noms.keys()].filter((nom) => !ici.noms.has(nom));
+  for (const [nom, variable] of ici.noms) {
+    const chemin = segmentsDe(catalogue, variable).join('/');
+    const collection = collectionParCle(catalogue, variable.collection);
+    for (const { id: mode } of collection?.modes ?? []) {
+      const valeur = variable.valeurs?.[mode];
+      if (!valeur || !('alias' in valeur)) continue;
+      const cible = variableParCle(catalogue, valeur.alias);
+      if (!cible || !clesDeLaCollection.has(cible.collection)) continue;
+      const segments = segmentsDe(catalogue, cible);
+      if (segments.length <= tete.length || !tete.every((segment, rang) => segments[rang] === segment)) continue;
+      const exception = `alias:${chemin}`;
+      if (!choix.exceptions.includes(exception)) {
+        constats.push({
+          id: `C63:${variable.cle}:alias-entre-groupes:${identite}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
+          faits: { genre: 'alias-entre-groupes', variable: cheminDe(catalogue, variable), cle: variable.cle, cible: cheminDe(catalogue, cible), exception, ...enTete },
+        });
+      }
+      break;
+    }
+    if (la.noms.has(nom)) continue;
+    const exception = `nom:${chemin}`;
+    if (choix.exceptions.includes(exception)) continue;
+    const proche = nomLePlusProche(nom, seulsDeLAutre);
+    constats.push({
+      id: `C63:${variable.cle}:nom-d-un-seul-cote:${identite}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
+      faits: {
+        genre: 'nom-d-un-seul-cote', variable: cheminDe(catalogue, variable), cle: variable.cle, nom, exception, ...enTete,
+        ...(proche === null ? {} : { proche: cheminDe(catalogue, la.noms.get(proche)!) }),
+      },
+    });
+  }
+  return constats;
+}
+
+/**
+ * Les constats des paires à « Comparer », dans l'ordre des choix rangés puis du catalogue : d'abord ceux du groupe `a`, puis ceux du groupe
+ * `b`. Hors structure libre, aucun choix ne s'applique ; une paire dont un groupe n'a plus de variable ne juge rien.
+ */
+export function controlerLesPairesDeGroupes(catalogue: CatalogueDeReference, choix: readonly ChoixDePaire[]): Constat[] {
+  if (catalogue.architecture !== 'libre') return [];
+  const constats: Constat[] = [];
+  for (const paire of choix) {
+    if (paire.choix !== 'comparer') continue;
+    const collections = collectionsLues(catalogue, paire.collection);
+    if (collections.length === 0) continue;
+    const cles = new Set(collections.map(({ cle }) => cle));
+    const variables = presentes(catalogue, cles);
+    const a: CoteDeLaPaire = { groupe: paire.a, noms: nomsDuGroupe(catalogue, variables, paire.a) };
+    const b: CoteDeLaPaire = { groupe: paire.b, noms: nomsDuGroupe(catalogue, variables, paire.b) };
+    if (a.noms.size === 0 || b.noms.size === 0) continue;
+    constats.push(...constatsDuCote(catalogue, paire, a, b, cles), ...constatsDuCote(catalogue, paire, b, a, cles));
+  }
+  return constats;
+}

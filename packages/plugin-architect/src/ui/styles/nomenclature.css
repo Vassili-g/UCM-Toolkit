@@ -286,6 +286,25 @@
   padding: 0 2px;
 }
 
+.config-paire {
+  grid-template-columns: 1fr auto;
+  cursor: default;
+}
+
+.config-paire .bascule {
+  gap: 0;
+  padding: 0;
+}
+
+.config-paire .bascule-choix {
+  height: 20px;
+  padding: 0 8px;
+}
+
+.config-paire .config-detail {
+  display: block;
+}
+
 .config-detail,
 .config-renommage {
   color: var(--texte-second);
