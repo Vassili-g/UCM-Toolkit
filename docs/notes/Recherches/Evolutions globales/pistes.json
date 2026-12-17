@@ -2501,6 +2501,7 @@
       "sujet": "Plugin Exporter",
       "recherche": "docs/notes/Recherches/Sorties de l'Exporter/RECHERCHE-SORTIES-DE-L'EXPORTER.md",
       "plan": "docs/notes/Recherches/Sorties de l'Exporter/PLAN-SORTIES-DE-L'EXPORTER.md",
+      "archive": "a1b552ee",
       "resume": "Ce qu’il fait : une fonction du kit tire de tokens.json des fichiers selon trois choix (résolution des alias ou valeurs finales, découpage par type ou par collection, format TypeScript, CSS ou JSON), que le mode Tokens de l’Exporter dépose dans la demande de fusion et que la CLI produit aussi. Où : packages/kit/src/, packages/cli/src/, packages/plugin-exporter/src/. Pourquoi : le développeur d’un consommateur veut employer les valeurs directement, sans alias et sans script de conversion.",
       "importance": "haute",
       "raisonImportance": "Le consommateur qui remplace Supernova garde aujourd’hui un script de conversion que ces sorties retireraient.",

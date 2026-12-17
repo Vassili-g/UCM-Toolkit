@@ -31,7 +31,6 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Synchronisation des icones][synchronisation-des-icones] | Tenir à jour dans Figma les icônes FontAwesome que le code emploie. | Recherche en cours. |
 | [Corpus de composants][corpus-de-composants] | Kits Figma publics capturés et rejoués comme banc de test du moteur. | Recherche en cours. |
 | [Architect en structure libre][architect-en-structure-libre] | Ouvrir l'analyse des composants d'UCM Architect aux fichiers en structure libre, avec les constats qui valent hors UCM | Recherche en cours. |
-| [Sorties de l'Exporter][sorties-de-l'exporter] | Fichiers prêts à l'emploi tirés de tokens.json : valeurs finales, un fichier par type, format TypeScript, CSS ou Style Dictionary (P52). | Recherche en cours. |
 | [Sorties à deux axes][sorties-a-deux-axes] | Choisir la forme des fichiers pour le code quand un token dépend de deux axes de modes | Recherche en cours. |
 
 La [spécification de Palettes][spec-palettes] demeure la référence de son
@@ -77,6 +76,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 
 | Sujet | Utilité | Statut |
 |---|---|---|
+| [Sorties de l'Exporter][sorties-de-l'exporter] | Fichiers pour le code tirés de tokens.json : valeurs finales par mode, un fichier par type ou un seul, en TypeScript ou en JSON (P52). | Implémenté et archivé ; la recherche et ses maquettes restent, la forme vit dans `packages/kit/src/lecteurs/fichiers-de-sortie.mjs` et la page `FORMAT-TOKENS-UCM.html`, et le plan se lit au commit a1b552ee. |
 | [Refonte de l'Exporter][refonte-de-l'exporter] | Pistes de refonte de l'interface d'UCM Exporter, justifiées, faites des seuls éléments du kit (P49). | Implémenté et archivé ; la recherche et ses maquettes restent, et le plan et les relevés se lisent au commit 84881df9. |
 | [Constats plus précis][constats-plus-precis] | Les constats d'Architect et de Palettes nomment les modes, la variable visée, la palette source et la collection ; la carte du socle expose son état (P45). | Implémenté et archivé ; la recherche et ses maquettes restent, et le plan se lit au commit cf52516f. |
 | [Styles liés à des variables périmées][styles-lies-a-des-variables-perimees] | Architect relie les styles locaux aux variables du fichier quand ils citent une variable renommée ou d'une ancienne library (P53). | Implémenté et archivé ; la recherche reste, et le plan se lit au commit fde24a8b. |
