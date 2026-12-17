@@ -241,7 +241,7 @@ publique du propriétaire ciblé) et la surface exposée suivent la section
 
 `figmaVariantLabels` publie les étiquettes Figma des axes (`axes`) et de leurs valeurs (`values`) ; il est absent quand chaque variant porte son nom.
 
-**Slots, valeurs préférées et liaisons natives.** Une prop `slot` ou `instance-swap` publie `preferredValues` quand Figma en déclare : les composants recommandés, chacun avec son `type` (`COMPONENT` ou `COMPONENT_SET`) et sa clé de publication `key`. Une clé résolue ajoute `name`, le nom du composant ou de son jeu de variantes, selon la même règle que le `default` d'un `instance-swap`. Une clé se résout quand son composant est sur la page du composant exporté, ou quand une instance de ses variants l'utilise. Une autre clé garde `type` et `key` seuls. Une prop `slot` publie aussi `settings` quand le composant en déclare : `minChildren` et `maxChildren` (un nombre, ou `null` pour une borne absente), `allowPreferredValuesOnly`, `stretchChildOnInsert` et `displayEmptyByDefault` (des booléens). Un champ absent n'est pas déclaré dans Figma. Les `settings` d'un slot et les `preferredValues` d'un `slot` ou d'un `instance-swap` rapportent les réglages de la maquette. Ils ne lient pas le code : aucune borne ni liste ne s'impose à l'exécution. Les `preferredValues` n'entrent pas dans le graphe de composition (`composes`) : un cycle de valeurs préférées n'est pas un cycle de composition, et rien ne le refuse.
+**Slots, valeurs préférées et liaisons natives.** Une prop `slot` ou `instance-swap` publie `preferredValues` quand Figma en déclare dont le contrat nomme au moins une : les composants recommandés, chacun avec son `type` (`COMPONENT` ou `COMPONENT_SET`), sa clé de publication `key` et son `name`, le nom du composant ou de son jeu de variantes, selon la même règle que le `default` d'un `instance-swap`. Une clé se résout quand son composant est sur la page du composant exporté, ou quand une instance de ses variants l'utilise. Une clé qui ne se résout pas n'est pas publiée : `preferredValuesOmitted`, un entier strictement positif, dit combien de valeurs préférées Figma déclare et le contrat ne nomme pas. Il est absent quand le contrat les nomme toutes, et `preferredValues` est absent quand il n'en nomme aucune. Une prop exposée d'une pièce ou d'une dépendance (`source`) porte le même tri et le même compte que sa cible. Un contrat 15.0 ou antérieur publie aussi les clés sans nom, jusqu'au réexport. Le tri n'a lieu qu'à la publication : la perte d'un échange dont une valeur préférée est une pièce se juge sur la liste entière que Figma déclare. Une prop `slot` publie aussi `settings` quand le composant en déclare : `minChildren` et `maxChildren` (un nombre, ou `null` pour une borne absente), `allowPreferredValuesOnly`, `stretchChildOnInsert` et `displayEmptyByDefault` (des booléens). Un champ absent n'est pas déclaré dans Figma. Les `settings` d'un slot et les `preferredValues` d'un `slot` ou d'un `instance-swap` rapportent les réglages de la maquette. Ils ne lient pas le code : aucune borne ni liste ne s'impose à l'exécution. Les `preferredValues` n'entrent pas dans le graphe de composition (`composes`) : un cycle de valeurs préférées n'est pas un cycle de composition, et rien ne le refuse.
 
 Chaque définition de `propertyBindingDefinitions` porte `figmaPropName`, le nom technique complet de la prop dans Figma (`iconLeft#12:3`), et `target`, la cible native : `visible`, `characters` ou `mainComponent`. Chaque entrée de `variants[].bindings` désigne sa définition par `definition`, la clé de ce catalogue. Une définition publie aussi `nodeSuffix`, la fin d'identifiant commune à toutes ses occurrences, point-virgule compris (`;3:429`). Les `nodeId` de `variants[].bindings` l'omettent, et la concaténation des deux champs redonne l'identifiant exact. `nodeSuffix` est absent quand la définition ne vise pas un calque d'instance, ou quand ses occurrences ne partagent pas la même fin.
 
@@ -1454,7 +1454,7 @@ struct, appartient au repository ; le contrat ne nomme aucune stack. Le contrat
 décrit une **API unifiée** : les props d'un composant interne exposé
 appartiennent au composant et nomment leur `source`.
 
-Exemple Button, sortie du moteur 15.0 sur une capture de Button, réduite à deux
+Exemple Button, sortie du moteur 15.1 sur une capture de Button, réduite à deux
 variants sur 90 (deux états d'une couleur), à l'icône de gauche, à une des trois
 pertes de `.Ring` et à trois rôles de `rendering`. `.sizeWrapperButton` porte
 les tailles, les icônes et le libellé ; `.Ring` dessine l'anneau de focus.
@@ -1462,7 +1462,7 @@ les tailles, les icônes et le libellé ; `.Ring` dessine l'anneau de focus.
 ```json
 {
   "name": "Button",
-  "meta": { "contractVersion": "15.0", "exportedAt": "…",
+  "meta": { "contractVersion": "15.1", "exportedAt": "…",
             "figma": { "fileName": "…", "nodeId": "3:122", "componentKey": "…" },
             "coverage": { "portable": "partial" },
             "diagnostics": [{ "code": "UCM_PORTABLE_PROJECTION_WARNING", "severity": "warning",

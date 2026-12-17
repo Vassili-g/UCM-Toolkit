@@ -5,6 +5,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.21.31
+
+### ajout
+
+- `Contract` décrit le contrat 15.1. Une prop `instance-swap` ou `slot` reçoit le champ facultatif `preferredValuesOmitted`, le nombre de valeurs préférées que Figma déclare et que le contrat ne nomme pas. Un contrat 15.1 ne publie dans `preferredValues` que les entrées qui portent `name`. Geste dans un module : aucun, un module qui ne lit pas `preferredValuesOmitted` reste inchangé.
+
+Décidé par le mainteneur (P22, lot 12.3).
+
 ## 0.21.24
 
 ### ajout

@@ -1,16 +1,16 @@
 /**
- * Fabriques de contrats 15.0 du banc des pièces internes.
+ * Fabriques de contrats 15.x du banc des pièces internes.
  *
  * Elles écrivent un contrat valide en quelques lignes, avant que le moteur ne
- * publie la 15.0. `meta.contractVersion` vaut « 15.0 » en dur : le kit reste en
- * 14.0 jusqu'au lot 5.9, donc ces contrats n'emploient pas `CONTRACT_VERSION`.
+ * publie la 15.0. `meta.contractVersion` vaut « 15.1 » en dur, la version que le
+ * schéma sert : ces contrats n'emploient pas `CONTRACT_VERSION`, que le banc ne doit pas suivre en silence.
  * Aucun contrat n'a de `structure.sizes` (FORME-CONTRAT-15, §2.6).
  *
  * Chaque appel rend un objet neuf : un test peut le modifier sans effet sur le
  * suivant. Les noms (`Hublot`, `.Volet`, `Groupe`, `.Segment`) sont inventés.
  */
 
-export const VERSION_15 = "15.0";
+export const VERSION_15 = "15.1";
 
 const CODE_PERTE = "UCM_PORTABLE_PROJECTION_WARNING";
 

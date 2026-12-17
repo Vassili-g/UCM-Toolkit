@@ -161,6 +161,34 @@ export function definePropOn(
 }
 
 /**
+ * Ce que le contrat publie des valeurs préférées d'un `instance-swap` ou d'un `slot` (forme 15.1) : les entrées que `name` résout,
+ * dans l'ordre de Figma, et `preferredValuesOmitted`, le nombre de celles qu'il ne nomme pas. Une clé sans nom ne lie aucun code
+ * et pèse des centaines de Ko dans un échange d'icône ; sans entrée nommée, `preferredValues` est absent, et sans entrée omise,
+ * le compte l'est aussi.
+ *
+ * Le tri n'a lieu qu'à la publication, après les pertes : A04b juge la liste entière que Figma déclare. Les props rendues sont
+ * neuves, l'analyse garde sa liste, et une prop exposée, copie de sa cible, reçoit le même tri et le même compte.
+ */
+export function publierLesValeursPreferees(props: Readonly<Record<string, ContractProp>>): Record<string, ContractProp> {
+  const publiees: Record<string, ContractProp> = {};
+  for (const [cle, prop] of Object.entries(props)) {
+    const liste = prop.type === 'instance-swap' || prop.type === 'slot' ? prop.preferredValues : undefined;
+    if (liste === undefined) {
+      definePropOn(publiees, cle, prop);
+      continue;
+    }
+    const nommees = liste.filter((valeur) => valeur.name !== undefined);
+    const omises = liste.length - nommees.length;
+    const reste = Object.entries(prop).flatMap(([champ, valeur]): [string, unknown][] => champ === 'preferredValues'
+      ? (nommees.length > 0 ? [[champ, nommees]] : [])
+      : [[champ, valeur]]);
+    if (omises > 0) reste.push(['preferredValuesOmitted', omises]);
+    definePropOn(publiees, cle, Object.fromEntries(reste) as ContractProp);
+  }
+  return publiees;
+}
+
+/**
  * Un axe « état » (hover, focus, disabled…) est design-only : il décrit des
  * états d'interaction, pas des choix d'API. Il est exclu des props : seule
  * sa valeur Disable devient une prop booléenne `disabled`. Détecté par le

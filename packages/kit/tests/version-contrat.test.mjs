@@ -22,18 +22,20 @@ test("la version du repository est compatible avec elle-même", () => {
   assert.equal(verdictDeVersion(VERSION_CONTRAT_MAXIMALE), "ok");
 });
 
-test("la fenêtre porte la version courante et la précédente", () => {
+test("la fenêtre porte la majeure courante et la version qui la précède", () => {
   // Avec une seule version, il n'existe aucun recouvrement, et le dépôt d'un
   // consommateur passe au rouge à l'instant où le kit monte. La fenêtre est le
   // temps du réexport.
   //
-  // Elle reste un choix explicite : la borne basse décrit la version
-  // précédente réelle, et se referme d'un cran à chaque montée. La laisser
-  // vieillir ferait rentrer en silence un schéma que plus personne n'adapte.
+  // Elle reste un choix explicite : la borne basse décrit la dernière version
+  // de la majeure précédente, et se referme d'un cran à chaque nouvelle majeure,
+  // jamais à une mineure. La laisser vieillir ferait rentrer en silence un schéma
+  // que plus personne n'adapte.
   assert.equal(VERSION_CONTRAT_MINIMALE, "14.0");
   assert.equal(VERSION_CONTRAT_MAXIMALE, CONTRACT_VERSION);
   assert.equal(verdictDeVersion(CONTRACT_VERSION), "ok");
   assert.equal(verdictDeVersion("14.0"), "ok");
+  assert.equal(verdictDeVersion("15.0"), "ok");
   // Un cran plus bas que la fenêtre reste un réexport à demander.
   assert.equal(verdictDeVersion("13.0"), "ancien");
 });

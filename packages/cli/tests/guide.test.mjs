@@ -135,12 +135,12 @@ test("12.1 : l'hôte puis les pièces, sans doublon, dans l'ordre du contrat", (
   assert.deepEqual(noms, ["Autre", "Badge"]);
 });
 
-test("12.2 : la dépendance est recopiée sans preferredValues, le reste à l'identique", () => {
+test("12.2 : la dépendance est recopiée sans preferredValues ni compte omis, le reste à l'identique", () => {
   const badge = contrat("Badge");
-  badge.props.icon = { type: "instance-swap", default: "1:2", preferredValues: [{ type: "COMPONENT", key: "cle-de-composant" }] };
+  badge.props.icon = { type: "instance-swap", default: "1:2", preferredValues: [{ type: "COMPONENT", key: "cle-de-composant", name: "Signe" }], preferredValuesOmitted: 3143 };
   const { sortie } = lancer({ [CARTE]: contrat("Carte", { dependances: ["Badge"] }), [BADGE]: badge });
   const section = sectionDAide(sortie, "Dépendance Badge");
-  assert.doesNotMatch(section, /preferredValues|cle-de-composant/);
+  assert.doesNotMatch(section, /preferredValues|cle-de-composant|3143/);
   assert.ok(section.includes('"icon":{"type":"instance-swap","default":"1:2"}'), "le reste de la prop est recopié à l'identique");
 });
 

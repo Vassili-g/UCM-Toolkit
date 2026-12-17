@@ -899,6 +899,11 @@ function valeursPrefereesValides(valeurs) {
   ));
 }
 
+/** Le compte des valeurs préférées que le contrat 15.1 omet : un entier strictement positif, absent quand il vaudrait 0. */
+function compteOmisValide(compte) {
+  return Number.isInteger(compte) && compte > 0;
+}
+
 /** La v8 porte enfin les deux types de component properties jusque-là perdus. */
 function validerPropsV8(props, invalides) {
   for (const [nom, prop] of Object.entries(estObjet(props) ? props : {})) {
@@ -914,6 +919,9 @@ function validerPropsV8(props, invalides) {
       if (prop.preferredValues !== undefined && !valeursPrefereesValides(prop.preferredValues)) {
         invalides.push(`${prefixe}.preferredValues`);
       }
+      if (prop.preferredValuesOmitted !== undefined && !compteOmisValide(prop.preferredValuesOmitted)) {
+        invalides.push(`${prefixe}.preferredValuesOmitted`);
+      }
     }
     if (prop.type === "slot") {
       if (prop.default !== undefined && !["string", "boolean"].includes(typeof prop.default)) {
@@ -921,6 +929,9 @@ function validerPropsV8(props, invalides) {
       }
       if (prop.preferredValues !== undefined && !valeursPrefereesValides(prop.preferredValues)) {
         invalides.push(`${prefixe}.preferredValues`);
+      }
+      if (prop.preferredValuesOmitted !== undefined && !compteOmisValide(prop.preferredValuesOmitted)) {
+        invalides.push(`${prefixe}.preferredValuesOmitted`);
       }
       if (prop.settings !== undefined && !estObjet(prop.settings)) {
         invalides.push(`${prefixe}.settings`);

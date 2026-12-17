@@ -74,7 +74,10 @@ export type IconProp = PropMeta & {
   visibilityProp?: string;
 };
 
-/** Valeur recommandée par Figma pour un INSTANCE_SWAP ou un SLOT. */
+/**
+ * Valeur recommandée par Figma pour un INSTANCE_SWAP ou un SLOT. Le contrat 15.1 ne publie que les valeurs dont la clé se résout
+ * (`name` présent) ; un contrat 14.0 ou 15.0 publie aussi des clés sans nom.
+ */
 export type PreferredComponentValue = {
   type: 'COMPONENT' | 'COMPONENT_SET';
   key: string;
@@ -88,6 +91,11 @@ export type InstanceSwapProp = PropMeta & {
   /** Nom du composant choisi par défaut : celui de son component set, ou le sien s'il n'appartient à aucun. */
   default?: string;
   preferredValues?: PreferredComponentValue[];
+  /**
+   * Nombre de valeurs préférées que Figma déclare et que `preferredValues` ne nomme pas (15.1). Absent quand il vaudrait 0 ;
+   * un entier strictement positif sinon.
+   */
+  preferredValuesOmitted?: number;
 };
 
 /** Réglages natifs d'une component property SLOT. */
@@ -95,6 +103,8 @@ export type SlotProp = PropMeta & {
   type: 'slot';
   default?: string | boolean;
   preferredValues?: PreferredComponentValue[];
+  /** Nombre de valeurs préférées déclarées par Figma et non nommées dans `preferredValues` (15.1), absent quand il vaudrait 0. */
+  preferredValuesOmitted?: number;
   description?: string;
   /**
    * Réglages Figma du slot, quand le composant en déclare.

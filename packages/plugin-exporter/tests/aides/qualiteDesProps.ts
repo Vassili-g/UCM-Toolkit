@@ -152,7 +152,11 @@ export function ecartsDesDefinitions(doc: DocumentGenere, contrat: any): Ecart[]
           const name = nomDuComposant(doc, doc.noeuds.find((n) => n.props.key === valeur.key));
           return { ...valeur, ...(name === undefined ? {} : { name }) };
         });
-        ajouter(`${prefixe}props.${cle}.preferredValues`, preferees?.length ? preferees : undefined, prop.preferredValues);
+        // Forme 15.1 : seules les valeurs nommées se publient, et le compte dit combien le contrat en omet.
+        const nommees = preferees?.filter((valeur: any) => valeur.name !== undefined);
+        const omises = (preferees?.length ?? 0) - (nommees?.length ?? 0);
+        ajouter(`${prefixe}props.${cle}.preferredValues`, nommees?.length ? nommees : undefined, prop.preferredValues);
+        ajouter(`${prefixe}props.${cle}.preferredValuesOmitted`, omises > 0 ? omises : undefined, prop.preferredValuesOmitted);
       }
     }
   }

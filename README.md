@@ -74,7 +74,7 @@ donnent leurs prérequis propres.
 Avec Node 22 ou plus, à la racine du dépôt consommateur :
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.138 init
+npx --yes @ucm-kit/cli@0.4.139 init
 ```
 
 `init` crée la configuration et la CI de la forge détectée, sans écraser les
@@ -91,7 +91,7 @@ consommateur peut utiliser une autre technologie que Node.
 Pour choisir d'autres chemins dès l'installation :
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.138 init \
+npx --yes @ucm-kit/cli@0.4.139 init \
   --components src/components \
   --tokens src/tokens \
   --implementation '{dir}/{id}.vue'
@@ -100,7 +100,7 @@ npx --yes @ucm-kit/cli@0.4.138 init \
 Pour contrôler les exports sur le poste :
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.138 check --report ci-report.md
+npx --yes @ucm-kit/cli@0.4.139 check --report ci-report.md
 ```
 
 Gardez une version exacte. Le [README du CLI](./packages/cli/README.md)
@@ -171,7 +171,7 @@ Pour `<plugin>`, utilisez `ucm-exporter-plugin`, `ucm-palettes-plugin` ou
 ## État et documentation
 
 Le projet reste un prototype avancé ; les API des paquets `@ucm-kit/*` sont en
-0.x. L'exporteur écrit le contrat **15.0** et les tokens au format **4**. Le kit
+0.x. L'exporteur écrit le contrat **15.1** et les tokens au format **4**. Le kit
 lit les contrats depuis la 14.0 et les tokens des formats 1 à 4. Les deux
 numérotations sont indépendantes.
 

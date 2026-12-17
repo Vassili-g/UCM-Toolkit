@@ -225,6 +225,7 @@ const CHAMPS_HORS_FAMILLE = [
   { champ: "portable", raison: "La couverture portable décrit la forme du contrat." },
   { champ: "settings.minChildren", raison: "Un nombre d'enfants n'est pas une valeur visuelle." },
   { champ: "settings.maxChildren", raison: "Un nombre d'enfants n'est pas une valeur visuelle." },
+  { champ: "preferredValuesOmitted", raison: "Un nombre de valeurs préférées omises n'est pas une valeur visuelle." },
 ];
 
 // ─── Codes, règles et limites ─────────────────────────────────────────────
