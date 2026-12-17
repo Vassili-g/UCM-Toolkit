@@ -158,6 +158,10 @@ couleur, forme, espacement, taille, texte.
   seule. Le sceau, Ignorer
   et Ne plus proposer sont masqués. Le mode Tokens montre Structure libre avec
   Changer vers la Configuration.
+  Dans Variantes du composant, choisissez le mot des tokens de chaque valeur de
+  propriété. Aucun token déclare une valeur sans token propre.
+  C22 propose le token frère quand une variante lie celui d'une autre valeur.
+  Sa correction arrive décochée et cite le mot choisi.
 - **Sans token.** Le pied compte les valeurs qu'aucune variable ne lie, et les
   liste au clic.
 

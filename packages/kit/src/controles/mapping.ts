@@ -7,6 +7,7 @@ import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type 
 import { porteeAttendue, porteeCompatible } from './portees.js';
 import type { Constat } from './constat.js';
 import { liaisonARetirer } from './liaisonsSansEffet.js';
+import { convientALaVariante, proprietesDeVariantsLibres, segmentDeValeurLibre, varianteSansTokenLibre } from './nommage.js';
 import { axesDuReleveParEtapes, constatDuComposant, estDuComposant, estUnePieceInterne, tenueParLaDependance, memeValeurDAxe, roleDuToken, segmentDAxe, tokensDuComposantParEtapes, valeurDuTokenGroupe, type AxeDuComposant, type ProprieteDAxe, type TokenDuComposant } from './nommage.js';
 import { identiteDuCalque, peintureVisible, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
@@ -277,6 +278,7 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
   if (estUnePieceInterne(releve)) return [];
   const axes = yield* axesDuReleveParEtapes(releve, catalogue);
   const tokens = new Map((yield* tokensDuComposantParEtapes(releve, catalogue)).map((token) => [token.variable.cle, token]));
+  const proprietesLibres = catalogue.architecture === 'libre' ? proprietesDeVariantsLibres(releve) : [];
   const constats: Constat[] = [];
   for (const lue of parcourirLesLiaisons(releve)) {
     yield;
@@ -292,7 +294,26 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
     if (liaisonARetirer(releve, layer, liaison)) {
       // C18 seul se juge encore : il ne corrige rien.
     } else if (token && lisible) {
-      for (const [axe, propriete] of Object.entries(axes) as [AxeDuComposant, NonNullable<typeof axes[AxeDuComposant]>][]) {
+      if (catalogue.architecture === 'libre' && !varianteSansTokenLibre(variant, catalogue.motsDesVariants)) {
+        for (const { rang, proprietes } of token.valeursLibres ?? []) for (const nom of proprietes) {
+          if (convientALaVariante({ ...token, valeursLibres: [{ rang, proprietes }] }, variant)) continue;
+          const valeur = variant.valeurs[nom];
+          if (!valeur || segmentDeValeurLibre(token.segments[rang], nom, valeur, catalogue.motsDesVariants)) continue;
+          const options = proprietesLibres.find((p) => p.nom === nom)?.valeurs ?? [];
+          const autres = options.filter((v) => segmentDeValeurLibre(token.segments[rang], nom, v, catalogue.motsDesVariants));
+          if (autres.length !== 1) continue;
+          const mot = catalogue.motsDesVariants?.[nom]?.[valeur];
+          constats.push(constatDuComposant('C15', 'liaisons', 'corriger', `${lieu}:${nom}`, {
+            axe: nom, valeur, token: variable.nom, segment: autres[0], rangLibre: rang, champ: liaison.champ,
+            ...(typeof mot === 'string' ? { mot } : {}),
+            ...(liaison.surcharge ? { surcharge: liaison.surcharge.id } : {}),
+            ...(liaison.indice === undefined ? {} : { indice: liaison.indice }),
+            ...(liaison.plage ? { plageDebut: liaison.plage.debut, plageFin: liaison.plage.fin } : {}),
+          }, [variant.id], [layer.id]));
+          yield;
+        }
+      }
+      for (const [axe, propriete] of (catalogue.architecture === 'libre' ? [] : Object.entries(axes)) as [AxeDuComposant, NonNullable<typeof axes[AxeDuComposant]>][]) {
         yield;
         const dansLeToken = segmentDAxe(token, axe, axes);
         const dansLeVariant = variant.valeurs[propriete.nom];

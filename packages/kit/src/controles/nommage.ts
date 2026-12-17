@@ -11,25 +11,45 @@ import {
   FAMILLES_PRIMITIVES, FORMES_DES_CHEMINS, INTERRUPTEURS, NOMS_D_AXES, NOMS_D_AXES_FRANCAIS, NOMS_D_AXES_GENERIQUES, REGISTRE_PALETTES_COMPOSANT, REGISTRE_STYLES_COMPOSANT, type RoleDAxe,
 } from '../referentiel/architecture.js';
 import { REGISTRE_ETATS, REGISTRE_GROUPES, REGISTRE_ROLES, REGISTRE_TAILLES } from '../referentiel/vocabulaire.js';
-import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type MotsDesVariants, type VariableDuCatalogue } from './catalogue.js';
 import type { CodeDeConstat } from './codes.js';
 import type { Constat } from './constat.js';
 import type { LayerLu, LiaisonLue, ReleveDeComposant } from './releve.js';
 
 export type AxeDuComposant = RoleDAxe;
 export type ProprieteDAxe = ReleveDeComposant['proprietes'][number];
+
+export function proprietesDeVariantsLibres(releve: ReleveDeComposant) {
+  return releve.proprietes.filter((p) => p.type === 'VARIANT').map((p) => ({ nom: p.nom, valeurs: [...new Set([...(p.valeurs ?? []), ...releve.variants.flatMap((v) => v.valeurs[p.nom] ? [v.valeurs[p.nom]] : [])])] }));
+}
 export interface TokenDuComposant {
   variable: VariableDuCatalogue;
   segments: string[];
   lecture: readonly SegmentReconnu[];
   valeursLibres?: readonly { rang: number; proprietes: readonly string[] }[];
+  motsLibres?: MotsDesVariants;
+}
+
+/** `null` retire les tokens propres de la valeur ; un mot déclaré complète sa forme reconnue. */
+function formesDeValeurLibre(valeur: string, mot: string | null | undefined): string[] {
+  return mot === null ? [] : [...new Set([valeur, ...(mot ? [mot] : [])].map(formeReconnue))];
+}
+
+export function segmentDeValeurLibre(segment: string, propriete: string, valeur: string, mots?: MotsDesVariants): boolean {
+  return formesDeValeurLibre(valeur, mots?.[propriete]?.[valeur]).includes(formeReconnue(segment));
+}
+
+/** Une valeur sans token propre ne reçoit aucune proposition et ne sert pas de modèle. */
+export function varianteSansTokenLibre(variant: { readonly valeurs: Readonly<Record<string, string>> }, mots?: MotsDesVariants): boolean {
+  return Object.entries(variant.valeurs).some(([nom, valeur]) => mots?.[nom]?.[valeur] === null);
 }
 
 /** Chaque segment de valeur libre doit correspondre à au moins une des propriétés qu'il désigne. */
 export function convientALaVariante(token: TokenDuComposant, variant: { readonly valeurs: Readonly<Record<string, string>> }): boolean {
+  if (varianteSansTokenLibre(variant, token.motsLibres)) return false;
   return (token.valeursLibres ?? []).every(({ rang, proprietes }) => proprietes.some((nom) => {
     const valeur = variant.valeurs[nom];
-    return valeur !== undefined && formeReconnue(valeur) === formeReconnue(token.segments[rang]);
+    return valeur !== undefined && segmentDeValeurLibre(token.segments[rang], nom, valeur, token.motsLibres);
   }));
 }
 
@@ -45,13 +65,17 @@ export function* candidatsLibresParEtapes(tokens: readonly TokenDuComposant[], t
 }
 
 /** Remplace les valeurs libres par celles de la variante visée, avec l'écriture d'un token du composant au même rang quand elle existe. */
-export function nomLibrePourLaVariante(token: TokenDuComposant, variant: { readonly valeurs: Readonly<Record<string, string>> }, tokens: readonly TokenDuComposant[]): string {
+export function nomLibrePourLaVariante(token: TokenDuComposant, variant: { readonly valeurs: Readonly<Record<string, string>> }, tokens: readonly TokenDuComposant[], propriete?: string): string {
   const segments = [...token.segments];
   for (const { rang, proprietes } of token.valeursLibres ?? []) {
-    const valeur = proprietes.map((nom) => variant.valeurs[nom]).find((valeur) => valeur !== undefined);
+    const nom = proprietes.find((nom) => (propriete === undefined || nom === propriete) && variant.valeurs[nom] !== undefined);
+    const valeur = nom === undefined ? undefined : variant.valeurs[nom];
     if (valeur === undefined) continue;
-    const ecriture = tokens.find((autre) => autre.valeursLibres && autre.segments[rang] !== undefined && formeReconnue(autre.segments[rang]) === formeReconnue(valeur));
-    segments[rang] = ecriture?.segments[rang] ?? valeur;
+    const mot = token.motsLibres?.[nom!]?.[valeur];
+    const possibles = tokens.filter((autre) => autre.valeursLibres && autre.variable.collection === token.variable.collection && autre.variable.type === token.variable.type && autre.segments[rang] !== undefined);
+    const ecriture = (mot ? possibles.find((autre) => segmentDeValeurLibre(autre.segments[rang], nom!, mot)) : undefined)
+      ?? possibles.find((autre) => segmentDeValeurLibre(autre.segments[rang], nom!, valeur, token.motsLibres));
+    segments[rang] = ecriture?.segments[rang] ?? mot ?? valeur;
   }
   return segments.join('/');
 }
@@ -119,14 +143,13 @@ function* tokensLibresParEtapes(releve: ReleveDeComposant, catalogue: CatalogueD
   const jeu = formeReconnue(nomDuJeu);
   const lectures = lecturesDesCollectionsLibres(catalogue, nomDuJeu);
   const valeurs = new Map<string, Set<string>>();
-  for (const propriete of releve.proprietes) {
-    if (propriete.type !== 'VARIANT') continue;
-    const options = [...(propriete.valeurs ?? []), ...releve.variants.flatMap((variant) => variant.valeurs[propriete.nom] === undefined ? [] : [variant.valeurs[propriete.nom]])];
-    for (const valeur of options) {
-      const forme = formeReconnue(valeur);
-      const proprietes = valeurs.get(forme) ?? new Set<string>();
-      proprietes.add(propriete.nom);
-      valeurs.set(forme, proprietes);
+  for (const propriete of proprietesDeVariantsLibres(releve)) {
+    for (const valeur of propriete.valeurs) {
+      for (const forme of formesDeValeurLibre(valeur, catalogue.motsDesVariants?.[propriete.nom]?.[valeur])) {
+        const proprietes = valeurs.get(forme) ?? new Set<string>();
+        proprietes.add(propriete.nom);
+        valeurs.set(forme, proprietes);
+      }
     }
   }
   const tokens: TokenDuComposant[] = [];
@@ -141,10 +164,34 @@ function* tokensLibresParEtapes(releve: ReleveDeComposant, catalogue: CatalogueD
       const proprietes = forme !== jeu ? valeurs.get(forme) : undefined;
       return proprietes ? [{ rang, proprietes: [...proprietes] }] : [];
     });
-    tokens.push({ variable, segments, lecture: [], valeursLibres });
+    tokens.push({ variable, segments, lecture: [], valeursLibres, ...(catalogue.motsDesVariants ? { motsLibres: catalogue.motsDesVariants } : {}) });
     yield;
   }
   return tokens;
+}
+
+/** Les listes de Configuration reprennent la reconnaissance libre, sans attribuer un mot au designer. */
+export function variantesLibresAConfigurer(releve: ReleveDeComposant, collections: readonly { readonly nom: string; readonly variables: readonly { readonly nom: string }[] }[], choix?: readonly string[], mots?: MotsDesVariants) {
+  const applicable = choixDeCollectionsApplicable(choix, collections.map(({ nom }) => nom));
+  const tokens = collections.flatMap((c) => variablesDuComposantLibre(c.nom, c.variables, releve.jeu.nom, applicable)).map(({ nom }) => nom.split('/'));
+  const proprietes = proprietesDeVariantsLibres(releve);
+  const reconnu = (segment: string) => proprietes.some((p) => p.valeurs.some((v) => segmentDeValeurLibre(segment, p.nom, v, mots)));
+  return proprietes.map((p) => {
+    const rangs = new Set<number>();
+    for (const segments of tokens) segments.forEach((s, rang) => { if (p.valeurs.some((v) => segmentDeValeurLibre(s, p.nom, v))) rangs.add(rang); });
+    if (rangs.size === 0) {
+      // Deux frères ne diffèrent que par ce segment : un préfixe partagé ou une feuille constante ne devient pas un choix.
+      for (const segments of tokens) segments.forEach((s, rang) => {
+        if (!reconnu(s) && tokens.some((autre) => autre.length === segments.length && autre[rang] !== s && autre.every((a, i) => i === rang || a === segments[i]))) rangs.add(rang);
+      });
+    }
+    return { nom: p.nom, valeurs: p.valeurs.map((valeur) => {
+      const memeNom = tokens.some((segments) => segments.some((s) => segmentDeValeurLibre(s, p.nom, valeur)));
+      const pris = new Set(proprietes.flatMap((autre) => autre.valeurs.flatMap((v) => autre.nom === p.nom && v === valeur ? [] : formesDeValeurLibre(v, mots?.[autre.nom]?.[v]))));
+      const candidats = memeNom ? [] : [...new Set(tokens.flatMap((segments) => segments.filter((s, rang) => rangs.has(rang) && !pris.has(formeReconnue(s)) && !proprietes.some((autre) => autre.valeurs.some((v) => segmentDeValeurLibre(s, autre.nom, v))))))];
+      return { nom: valeur, memeNom, mots: candidats };
+    }) };
+  });
 }
 
 const ROLE_PAR_NOM = new Map((Object.entries(NOMS_D_AXES) as [Exclude<AxeDuComposant, 'etat'>, readonly string[]][])
@@ -469,7 +516,7 @@ export function tokensDuComposant(releve: ReleveDeComposant, catalogue: Catalogu
  */
 export function* tokensDuComposantParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, TokenDuComposant[]> {
   const nomDuJeu = releve.jeu.nom;
-  const cle = catalogue.architecture === 'libre' ? JSON.stringify([nomDuJeu, releve.variants.map(({ valeurs }) => valeurs), catalogue.collectionsDuComposant ?? null]) : nomDuJeu;
+  const cle = catalogue.architecture === 'libre' ? JSON.stringify([nomDuJeu, releve.variants.map(({ valeurs }) => valeurs), catalogue.collectionsDuComposant ?? null, catalogue.motsDesVariants ?? null]) : nomDuJeu;
   const connus = resultatsMemorises(releve, catalogue).get(cle);
   if (connus) return connus;
   const tokens = figer(yield* calculerLesTokensParEtapes(releve, catalogue, nomDuJeu));

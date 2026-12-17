@@ -17,7 +17,25 @@ const ouvrirLesTokens = (message) => [preferences(), etroite, choisir(alertEnJeu
   { clic: '.barre .icon-button[aria-label="Configuration"]', attendre: '.config-liste' },
   { message }, { clic: '#onglet-composants' }];
 
+const { variantesLibresAConfigurer } = require('@ucm-kit/core/controles');
+const mots = { Severity: { success: 'positive', warning: 'caution' } };
+const valeursDeSeverity = ['info', 'success', 'warning', 'error'];
+const variantes = (declares) => variantesLibresAConfigurer({ jeu: { nom: 'Alert' }, proprietes: [{ nom: 'Severity', type: 'VARIANT', valeurs: valeursDeSeverity }], variants: [] }, [{ nom: 'Tokens', variables: ['info', 'positive', 'caution', 'danger'].map((mot) => ({ nom: `feedback/${mot}/background` })) }], ['Tokens/feedback'], declares);
+const configurationDesMots = (declares) => ({ ...configurationDesTokens,
+  composant: { ...configurationDesTokens.composant, mots: declares }, variantes: variantes(declares),
+  composants: [configurationDesTokens.composants[0], { ...configurationDesTokens.composants[1], mots }],
+});
+const { constatsAlert } = require('./corrections.cjs');
+const fond = constatsAlert.find((constat) => constat.id === 'C16:9');
+const c22Libre = { ...fond, id: 'C22:mot', code: 'C22', faits: { champ: 'fills', axe: 'Severity', valeur: 'success', segment: 'error', token: 'feedback/danger/background', mot: 'positive' },
+  correction: { ...fond.correction, id: 'C22:mot', avant: 'feedback/danger/background', apres: { cle: 'positive', nom: 'feedback/positive/background' }, aRelire: { ...fond.correction.aRelire, avant: 'feedback/danger/background' } },
+};
+
 const ETATS = [
+  { id: 'configuration-mots-a-choisir', titre: 'Configuration, mots des variantes', quand: 'Seule info porte le même nom dans les tokens.', regarder: 'Variantes d’Alert suit Tokens d’Alert. info dit Même nom. Les trois autres listes arrivent sur À choisir.', existe: true, atteinte: ouvrirLesTokens(configurationDesMots({})) },
+  { id: 'configuration-mots-choisis', titre: 'Configuration, mots choisis', quand: 'success prend positive et warning prend caution.', regarder: 'error propose danger et Aucun token. Le résumé de Button compte deux mots choisis.', existe: true, atteinte: ouvrirLesTokens(configurationDesMots(mots)) },
+  { id: 'configuration-variante-sans-token', titre: 'Configuration, valeur sans token', quand: 'error ne porte aucun token propre.', regarder: 'La liste error montre Aucun token.', existe: true, atteinte: ouvrirLesTokens(configurationDesMots({ Severity: { ...mots.Severity, error: null } })) },
+  { id: 'c22-mot-declare', titre: 'C22, mot choisi pour success', quand: 'Le fond de success lie le token danger de error.', regarder: 'La carte cite positive dans la Configuration. Le token frère est proposé et la case arrive décochée.', existe: true, atteinte: [...ouvrir(alertEnJeu), { message: { type: 'declaration', architecture: 'libre' } }, { message: { ...analyseAlert, architecture: 'libre', constats: [c22Libre] } }, { clic: '.bouton-panneau' }] },
   { id: 'composant-vide', titre: 'Aucun composant sélectionné', quand: 'Le fichier n’a aucune variable locale et rien n’est sélectionné.', regarder: 'La barre compacte et sa bascule sur « Composant », Analyser grisé, puis le pictogramme et « Sélectionnez un composant » ; ni arbre, ni onglets.', existe: true, atteinte: [preferences(), etroite, sansSelection] },
   { id: 'composant-lecture', titre: 'Lecture d’un composant', quand: 'Un composant vient d’être sélectionné.', regarder: 'La lecture s’annonce à la place de la liste.', existe: true, atteinte: [preferences(), etroite, choisir(alert)] },
   { id: 'composant-simple', titre: 'Composant simple', quand: 'Alert est sélectionné : 10 lignes.', regarder: 'Nom, variant, aperçu, composant imbriqué, puis une ligne par token, sections ouvertes.', existe: true, atteinte: ouvrir(alert) },

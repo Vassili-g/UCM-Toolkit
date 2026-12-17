@@ -374,7 +374,20 @@ function contraste(constat: Constat, contexte: Contexte): Contenu {
   const autres = nombre(faits.autresModes);
   if (mesure !== null && lignes.length > 0) details.push({ sorte: 'autres-modes', lignes, mesures: mesuresDesModes(rapports, seuil) });
   else if (mesure !== null && autres !== null && autres > 0) details.push({ sorte: 'autres-modes-sous-le-seuil', texte: T.sousLeSeuil(autres) });
-  return { phrase, lieu: duConstat(), geste: T.manqueDeContrasteStatut, details };
+  return { phrase, lieu: duConstat(), geste: gesteDuContraste(faits, contexte), details };
+}
+
+/**
+ * Le geste d'un texte ou d'une icône sous le seuil sur le fond d'un layer. Seule une paire que la palette garantit se règle dans UCM
+ * Palettes. Une paire hors garantie se corrige dans le dessin : lier à la variable que le thème garantit sur ce fond quand il en nomme
+ * une, sinon choisir une couleur qui atteint le seuil. Sans le fait `paireGarantie` (constat plus ancien), le geste reste celui de la palette.
+ */
+function gesteDuContraste(faits: Constat['faits'], contexte: Contexte): string {
+  if (faits.paireGarantie !== 'non') return T.manqueDeContrasteStatut;
+  const variable = texte(faits.variableProposee);
+  if (variable === null) return T.manqueDeContrasteAutreCouleurStatut;
+  const token = texte(faits.tokenDuLayer);
+  return token === null ? T.manqueDeContrasteReliezLeLayerStatut(variable) : T.manqueDeContrasteReliezLeTokenStatut(sansPrefixe(token, contexte.composant), variable);
 }
 
 /** Ce que l'accessibilité dit d'autre qu'un rapport : le texte sous 12 px (C49), l'anneau (C51) et la cible (C52). */
@@ -757,7 +770,7 @@ function liaisonOuNom(constat: Constat, contexte: Contexte): Contenu | null {
     case 'C22': {
       const axe = texte(faits.axe) ?? '';
       return {
-        phrase: T.autreValeur(champPeint(faits), token(faits.token), varianteCitee(contexte, `${axe}=${texte(faits.segment) ?? ''}`)),
+        phrase: [T.autreValeur(champPeint(faits), token(faits.token), varianteCitee(contexte, `${axe}=${texte(faits.segment) ?? ''}`)), ...(texte(faits.mot) ? [T.motDeLaVariante(texte(faits.valeur) ?? '', texte(faits.mot)!)] : [])].join(' '),
         lieu: surLeLayer, geste: T.autreValeurStatut,
       };
     }

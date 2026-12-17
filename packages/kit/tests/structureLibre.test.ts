@@ -5,7 +5,102 @@ import { clesDesTokensDeCouleurAttendus, clesDesTokensDeTailleAttendus, proposer
 import { candidatsDeModele, proposerLaPropagation } from '../src/controles/propagation.js';
 import { convientALaVariante, nomLibrePourLaVariante, tokensDuComposant, tokensDuComposantParEtapes, variablesDuComposantLibre, choixDeCollectionsApplicable } from '../src/controles/nommage.js';
 import { couleurLibre, FORMES_LIBRES, structureLibre } from './aides/structuresLibres.js';
-import { estUnTokenDuComposantLibre } from '../src/controles/index.js';
+import { CONSTATS_DE_LA_STRUCTURE_LIBRE, estUnTokenDuComposantLibre, variantesLibresAConfigurer } from '../src/controles/index.js';
+import { controlerMapping } from '../src/controles/mapping.js';
+
+function alertAvecMots(mots = { Severity: { success: 'positive', warning: 'caution', error: 'danger' } } as Record<string, Record<string, string | null>>) {
+  const jeu = structureLibre('C');
+  jeu.releve.jeu.nom = 'Alert';
+  jeu.releve.proprietes = [{ nom: 'Severity', type: 'VARIANT', valeurs: ['info', 'success', 'warning', 'error'], defaut: 'info' }];
+  const modele = jeu.releve.variants[0];
+  jeu.releve.variants = ['info', 'success', 'warning', 'error'].map((valeur) => ({
+    ...modele, id: valeur, nom: `Severity=${valeur}`, valeurs: { Severity: valeur },
+    layers: modele.layers.map((layer, rang) => ({ ...layer, id: `${valeur}-${rang}`, parent: rang === 0 ? null : `${valeur}-0`, liaisons: [] })),
+  }));
+  jeu.catalogue.collections[0].nom = 'Tokens';
+  Object.assign(jeu.catalogue, { collectionsDuComposant: ['Tokens/feedback'], motsDesVariants: mots });
+  for (const mot of ['info', 'positive', 'caution', 'danger']) {
+    const token = jeu.couleur(mot); token.nom = `feedback/${mot}/background`;
+  }
+  const lier = (valeur: string, mot: string) => {
+    const variable = jeu.catalogue.variables.find((v) => v.cle === mot)!;
+    const layer = jeu.releve.variants.find((v) => v.id === valeur)!.layers[1];
+    layer.liaisons.push({ champ: 'fills', indice: 0, porteur: layer.id, variable: { id: mot, cle: mot, nom: variable.nom, collection: 'Tokens', distante: false } });
+  };
+  const analyser = () => proposerLesCorrections(jeu.releve, jeu.catalogue, controlerMapping(jeu.releve, jeu.catalogue));
+  return { ...jeu, lier, analyser };
+}
+
+test('5.7-B : les mots reconnaissent chaque valeur au même rang', () => {
+  assert.ok(CONSTATS_DE_LA_STRUCTURE_LIBRE.includes('C22'));
+  for (const avec of [false, true]) {
+    const jeu = alertAvecMots(avec ? undefined : {});
+    const tokens = tokensDuComposant(jeu.releve, jeu.catalogue);
+    assert.deepEqual(tokens.filter((t) => t.valeursLibres?.length).map((t) => t.variable.cle), avec ? ['info', 'positive', 'caution', 'danger'] : ['info']);
+    if (avec) for (const variant of jeu.releve.variants) assert.equal(tokens.filter((t) => convientALaVariante(t, variant)).length, 1);
+  }
+});
+
+for (const cas of ['exact', 'sans-mot', 'double', 'absent', 'autre-type', 'autre-collection'] as const) test(`5.7-B : C22 libre ${cas}`, () => {
+  const jeu = alertAvecMots(cas === 'sans-mot' ? { Severity: { error: 'danger' } } : undefined);
+  jeu.lier('success', 'danger');
+  const cible = jeu.catalogue.variables.find((v) => v.cle === 'positive')!;
+  if (cas === 'double') jeu.catalogue.variables.push({ ...cible, cle: 'positive-2' });
+  if (cas === 'absent') cible.etat = 'inaccessible';
+  if (cas === 'autre-type') cible.type = 'FLOAT';
+  if (cas === 'autre-collection') cible.collection = 'Btn';
+  const constat = jeu.analyser().find((c) => c.code === 'C22' && c.variants.includes('success'));
+  assert.ok(constat);
+  assert.equal(constat.correction?.apres.cle, cas === 'exact' ? 'positive' : undefined);
+  assert.equal(!!constat.question, cas !== 'exact');
+  if (cas === 'exact') assert.equal(constat.faits.mot, 'positive');
+});
+
+test('5.7-B : Aucun token retire les demandes et les modèles de cette valeur', () => {
+  const jeu = alertAvecMots({ Severity: { success: 'positive', warning: 'caution', error: null } });
+  jeu.lier('error', 'positive');
+  assert.equal(jeu.analyser().some((c) => c.variants.includes('error') && (c.correction || c.question)), false);
+  assert.deepEqual(proposerLaPropagation(jeu.releve, jeu.catalogue, 'error'), []);
+  assert.deepEqual(candidatsDeModele(jeu.releve, jeu.catalogue), []);
+  jeu.lier('success', 'positive');
+  assert.equal(proposerLaPropagation(jeu.releve, jeu.catalogue, 'success').some((c) => c.variants.includes('error')), false);
+});
+
+test('5.7-B : C24 et C81 reprennent les mots de la reconnaissance libre', () => {
+  const jeu = alertAvecMots(); jeu.lier('info', 'info');
+  assert.deepEqual(proposerLaPropagation(jeu.releve, jeu.catalogue, 'info').map((c) => c.correction?.apres.cle), ['positive', 'caution', 'danger']);
+  assert.equal(candidatsDeModele(jeu.releve, jeu.catalogue)[0]?.liaisons, 3);
+});
+
+test('5.7-B : sans valeur reconnue, seuls les segments variables de frères sont proposés', () => {
+  const jeu = alertAvecMots({});
+  jeu.releve.proprietes[0].valeurs = ['success', 'warning', 'error'];
+  jeu.releve.variants = jeu.releve.variants.filter((v) => v.id !== 'info');
+  const collections = [{ nom: 'Tokens', variables: jeu.catalogue.variables.filter((v) => v.cle !== 'info') }];
+  const choix = variantesLibresAConfigurer(jeu.releve, collections, ['Tokens/feedback']);
+  assert.deepEqual(choix[0].valeurs[0], { nom: 'success', memeNom: false, mots: ['positive', 'caution', 'danger'] });
+  assert.deepEqual(variantesLibresAConfigurer(jeu.releve, collections, [])[0].valeurs[0].mots, []);
+});
+
+test('5.7-B : les listes gardent le mot choisi et retirent les mots pris par les autres valeurs', () => {
+  const jeu = alertAvecMots();
+  const listes = variantesLibresAConfigurer(jeu.releve, [{ nom: 'Tokens', variables: jeu.catalogue.variables }], ['Tokens/feedback'], { Severity: { success: 'positive' } });
+  assert.deepEqual(listes[0].valeurs.map((v) => v.mots), [[], ['positive', 'caution', 'danger'], ['caution', 'danger'], ['caution', 'danger']]);
+});
+
+test('5.7-B : C22 garde la casse du token frère pour le mot déclaré', () => {
+  const jeu = alertAvecMots(); jeu.lier('success', 'danger');
+  jeu.catalogue.variables.find((v) => v.cle === 'positive')!.nom = 'feedback/Positive/background';
+  assert.equal(jeu.analyser().find((c) => c.code === 'C22')?.correction?.apres.nom, 'feedback/Positive/background');
+});
+
+test('5.7-B : un segment partagé qui convient à une propriété ne reçoit pas C22', () => {
+  const jeu = alertAvecMots(); jeu.lier('success', 'danger');
+  jeu.releve.proprietes.push({ nom: 'Aspect', type: 'VARIANT', valeurs: ['error'], defaut: 'error' });
+  jeu.releve.variants.forEach((v) => { v.valeurs.Aspect = 'error'; });
+  Object.assign(jeu.catalogue, { motsDesVariants: { Severity: { success: 'positive', error: 'danger' }, Aspect: { error: 'danger' } } });
+  assert.equal(jeu.analyser().some((c) => c.code === 'C22'), false);
+});
 
 test('la reconnaissance libre lit chaque segment ou la collection avec la forme du jeu', () => {
   for (const [nom, collection] of [

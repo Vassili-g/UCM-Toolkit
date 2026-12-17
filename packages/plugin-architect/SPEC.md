@@ -82,7 +82,7 @@ hors UCM.
 
 Dans un fichier dont `documentEnUcmComplet` est faux, l'analyse du mode Composant
 s'exécute et ne garde que les constats de `CONSTATS_DE_LA_STRUCTURE_LIBRE` du kit
-(C18, C21, C24, C25, C29, C30, C31, C35, C41, C49, C81, C83, C86, C89, C90, C91, C93, C96), à l'écran et dans les corrections retenues pour Appliquer ;
+(C18, C21, C22, C24, C25, C29, C30, C31, C35, C41, C49, C81, C83, C86, C89, C90, C91, C93, C96), à l'écran et dans les corrections retenues pour Appliquer ;
 une correction ou une question suit son constat. Le message `analyse` porte
 `architecture: 'libre'`. Aucune clé d'Ignorer rangée ne s'applique, et aucun sceau
 ni aucune marque ne se pose. Le catalogue de la library garde toutes ses
@@ -161,15 +161,50 @@ aussi tous ses groupes. Un choix partiel donne une case indéterminée.
 
 Une unité cochée s'écrit « Collection » ou « Collection/groupe ». Le choix propre
 se range à la racine du document sous `CLES_D_ARCHITECT.collectionsParComposant`,
-dans une liste JSON de `{ cle, nom, unites }`. `cle` reprend `jeu.cle`, la clé Figma
+dans une liste JSON de `{ cle, nom, unites, mots? }`. `cle` reprend `jeu.cle`, la clé Figma
 du jeu de variants ou du composant autonome. Le choix du fichier déjà rangé sous
 `CLES_D_ARCHITECT.collectionsDuComposant` s'applique aux composants sans choix
 propre. Décocher toutes les cases garde un choix propre vide et rétablit la
 recherche par nom. « Retirer ce choix » efface le choix propre et rend le choix du
 fichier applicable. L'interface écrit seulement les choix propres.
 
+La section « Variantes de {nom} » suit les tokens du composant, avec la même
+élision. Elle paraît seulement après l'analyse d'un composant qui porte une
+propriété de variant. Chaque propriété nomme ses valeurs. « Même nom » indique
+qu'un token du composant porte déjà la valeur par la reconnaissance libre.
+Les autres valeurs ont une liste « Mot des tokens pour {valeur} ».
+« À choisir » est le défaut et ne range aucun mot.
+
+La liste propose les segments au même rang que les valeurs reconnues de la
+propriété. Sans rang reconnu, elle propose les segments non reconnus qui
+diffèrent entre tokens frères, dont les autres segments sont identiques.
+Les mots déjà pris par les autres valeurs quittent la liste.
+« Aucun token » déclare une valeur sans token propre.
+
+`mots` associe chaque propriété à ses valeurs et chaque valeur à son mot, ou à
+`null` pour « Aucun token ». Un choix de mots sans unité garde la recherche par
+nom. Un changement de mot périme l'analyse. Le retrait du choix efface les
+unités et les mots. Le résumé des autres composants ajoute le nombre de mots
+choisis, valeurs sans token comprises.
+
+Le catalogue porte seulement les mots du composant analysé dans
+`motsDesVariants`. `nommage.ts` reconnaît le mot déclaré en plus de la valeur.
+C22, C24, C81, C25 et C29 partagent cette reconnaissance.
+Une valeur sans token propre ne reçoit ni correction ni question de choix de
+token. Ses variantes ne servent pas de modèle.
+
+C22 signale un calque lié au token d'une autre valeur de la même propriété.
+Il propose le token frère unique, de même chemin, collection et type, dont le
+segment reprend le mot choisi ou la forme reconnue de la valeur visée.
+La correction arrive décochée, car elle change une couleur visible.
+Sans frère unique ou sans mot reconnu pour la valeur visée, C22 garde une
+question sans correction. Sa carte cite le mot déclaré dans la Configuration.
+La déclaration ne porte aucun rôle. Les scopes Figma départagent les champs,
+et C18 signale un scope incompatible.
+
 Le message `configuration` porte `collections` (absent en structure UCM), leurs
-`groupes`, le `composant` analysé, les `composants` réglés et le `choixDuFichier`.
+`groupes`, le `composant` analysé, les `composants` réglés, le `choixDuFichier`
+et les `variantes` avec leurs listes de mots. `ranger-mot` range un choix.
 La section Autres composants liste les autres choix propres, repliés avec leur
 résumé. Chaque détail montre les unités en lecture seule et « Retirer ce choix ».
 Une aide finale nomme le choix du fichier quand il existe. La section disparaît

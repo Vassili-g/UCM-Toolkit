@@ -1,5 +1,6 @@
 /** Les messages de la configuration : la Library choisie, les collections de tokens de composant en structure libre, le niveau d'accessibilité et l'annulation de la structure. L'Historique de Nomenclature garde ses messages dans `nomenclature.ts`. */
 import type { LigneDAnnulationSautee } from '../ecriture/structure';
+import type { MotsDesVariants, variantesLibresAConfigurer } from '@ucm-kit/core/controles';
 
 export type NiveauDAccessibilite = 'AA' | 'AAA';
 
@@ -21,6 +22,7 @@ export interface ChoixDeComposant {
   readonly cle: string;
   readonly nom: string;
   readonly unites: readonly string[];
+  readonly mots?: MotsDesVariants;
 }
 
 export type DemandeDeConfiguration =
@@ -29,13 +31,14 @@ export type DemandeDeConfiguration =
   /** Sans composant, l'ancien protocole range le choix du fichier. L'interface donne toujours la clé du composant. */
   | { type: 'ranger-collections'; noms: readonly string[]; composant?: string; nom?: string }
   | { type: 'retirer-choix-composant'; composant: string }
+  | { type: 'ranger-mot'; composant: string; nom: string; propriete: string; valeur: string; mot: string | null }
   | { type: 'ranger-niveau'; niveau: NiveauDAccessibilite }
   /** Défait le dernier lot du journal de structure : scopes, alias de mode et variables créées. */
   | { type: 'annuler-structure'; demande: number };
 
 export type MessageDeConfiguration =
   /** `collections` : seulement en structure libre, celles du fichier et de la library retenue. */
-  | { type: 'configuration'; library: LibraryConfiguree | null; candidates: readonly LibraryConfiguree[]; niveau: NiveauDAccessibilite; collections?: readonly CollectionConfiguree[]; composant?: ChoixDeComposant | null; composants?: readonly ChoixDeComposant[]; choixDuFichier?: readonly string[] }
+  | { type: 'configuration'; library: LibraryConfiguree | null; candidates: readonly LibraryConfiguree[]; niveau: NiveauDAccessibilite; collections?: readonly CollectionConfiguree[]; composant?: ChoixDeComposant | null; composants?: readonly ChoixDeComposant[]; choixDuFichier?: readonly string[]; variantes?: ReturnType<typeof variantesLibresAConfigurer> }
   /**
    * Ce que l'annulation a fait. `refus` : une autre opération court (`occupe`) ou le fichier ne déclare plus UCM (`hors-ucm`), rien n'est
    * touché. `journal` : `absent` sans journal, `illisible` quand il existe sans se lire (laissé tel quel). `sautees` reste au journal ;

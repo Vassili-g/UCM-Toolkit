@@ -232,6 +232,15 @@
   border-top: 0;
 }
 
+.config-valeur {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 150px);
+  cursor: default;
+}
+
+.config-valeur .config-detail {
+  justify-self: end;
+}
+
 .config-ligne input {
   margin: 0;
   accent-color: var(--fond-marque);
