@@ -37,14 +37,19 @@ export type MemoireDeChamps = LecteurDeChamp;
 
 export function creerMemoireDeChamps(): MemoireDeChamps {
   const noeuds = new Map<string, Map<string, unknown>>();
+  // Le même objet de nœud retrouve ses champs sans relire `id` : la mémoire lisait `id` à chaque lecture (environ 190 000 fois
+  // pour un bouton de 170 variantes, P46 5.13). Deux objets du même nœud partagent toujours la mémoire de l'identifiant.
+  const parObjet = new WeakMap<object, Map<string, unknown>>();
   return <T = unknown>(noeud: object, champ: string): T => {
-    const id = (noeud as { readonly id?: unknown }).id;
-    if (typeof id !== 'string') return lectureNative<T>(noeud, champ);
-    let champs = noeuds.get(id);
+    let champs = parObjet.get(noeud);
     if (!champs) {
-      champs = new Map();
+      const id = (noeud as { readonly id?: unknown }).id;
+      if (typeof id !== 'string') return lectureNative<T>(noeud, champ);
+      champs = noeuds.get(id) ?? new Map<string, unknown>();
       noeuds.set(id, champs);
-    } else if (champs.has(champ)) {
+      parObjet.set(noeud, champs);
+    }
+    if (champs.has(champ)) {
       return champs.get(champ) as T;
     }
     const valeur = lectureNative<T>(noeud, champ);
