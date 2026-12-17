@@ -1,5 +1,5 @@
 // Fige l'écran de la structure libre de la galerie sombre d'Architect, et les cartes réelles des constats de la vague V1 que rend
-// CONSTATS-UCM.html. La maquette 4.5 modifie cet écran au lieu de le redessiner.
+// CONSTATS-UCM.html, et la Configuration en structure libre. Les maquettes 4.5 et 5.7 modifient ces écrans au lieu de les redessiner.
 // Préalable : `npm run galerie:plugin -- architect` et `npm run vues`.
 // Lancer depuis la racine du dépôt : `node "docs/notes/Recherches/Architect en structure libre/Maquettes/extraire-galerie.mjs"`.
 import { chromium } from 'playwright';
@@ -10,9 +10,9 @@ import path from 'node:path';
 const ici = path.dirname(fileURLToPath(import.meta.url));
 const racine = path.resolve(ici, '../../../../..');
 const etroite = path.join(racine, 'packages/plugin-architect/dist/galerie-etroite/sombre');
-const ETATS = ['t-libre', 't-libre-sans-token'];
+const ETATS = ['t-libre', 't-libre-sans-token', 'configuration-collections-des-tokens'];
 /** Les cartes à reprendre, par leur légende dans CONSTATS-UCM.html. */
-const CARTES = ['C86 · ', 'C93 · ', 'C89 · ', 'C21 · ', 'C18 · '];
+const CARTES = ['C86 · ', 'C93 · ', 'C89 · ', 'C21 · ', 'C18 · ', 'C22 · ', 'C19 · ', 'C80 · '];
 
 const navigateur = await chromium.launch();
 const page = await navigateur.newPage({ viewport: { width: 500, height: 760 } });
