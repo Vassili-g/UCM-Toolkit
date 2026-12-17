@@ -63,7 +63,7 @@ implémentés des pistes ouvertes. Aucun contrôle de contrat ne compare le rend
 | Le jeu de règles d'intencial-library n'exige pas le check `contrats` | L'offre Team de l'organisation porte déjà un jeu de règles actif sur trois branches, sans contrôle obligatoire. La CI détecte l'écart sans empêcher la fusion, donc une pull request rouge reste fusionnable. Seul un administrateur de l'organisation peut ajouter la règle (P17) |
 | Le manifeste du plugin ne déclare que `api.github.com` et `gitlab.com` | Une équipe sur une instance GitLab auto-hébergée ne publie pas depuis Figma. Sa CI, elle, fonctionne |
 | Les exports réels de tokens sont tous en sRGB | Le Display P3 n'a pas d'export réel : un écran qui ne le rend pas prive Figma du réglage de profil. Les tests couvrent ce profil jusqu'au CSS `color(display-p3 …)` |
-| Les fichiers pour le code n'ont pas été publiés depuis Figma vers le dépôt d'un consommateur | Leur forme est validée par son développeur sur une sortie produite hors de Figma. La [recette de P52](./docs/notes/Recherches/Sorties%20de%20l'Exporter/PLAN-SORTIES-DE-L'EXPORTER.md) les publie et les compare à ses thèmes |
+| Les fichiers pour le code n'ont été publiés depuis Figma que vers UCM-Playground, sur GitHub | Leur forme est validée par le développeur d'un consommateur sur une sortie produite hors de Figma. La publication vers son dépôt GitLab n'a pas été jouée. Un token dont la valeur dépend de deux axes de modes ne s'écrit pas dans ces fichiers : P54 traite cette forme |
 | Aucun cas mesuré de mode fixé dans un composant ne change une valeur publiée | Le contrat ne décrit pas encore un mode fixé sur un calque. Un cas réel doit montrer une perte avant l'ajout d'un champ |
 
 ## Fragilités connues

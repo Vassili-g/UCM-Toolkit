@@ -98,7 +98,9 @@ Au plus deux agents travaillent en même temps, plus la conversation principale.
 
 ## Étape 7. Recette
 
-- [ ] 7.1 (mainteneur) Recette sur UCM-Playground. Publier depuis Figma `tokens.json` et les fichiers pour le code, puis relire la demande de fusion et les fichiers produits. La publication vers le repository GitLab du consommateur est reportée. Chaque écart devient une case de ce plan ou une question.
+- [x] 7.1 (mainteneur, demande de fusion 193 d'UCM-Playground) Recette sur UCM-Playground. Publier depuis Figma `tokens.json` et les fichiers pour le code, puis relire la demande de fusion et les fichiers produits. La publication vers le repository GitLab du consommateur est reportée. Chaque écart devient une case de ce plan ou une question.
   - Dépend de : 6.3, 7.2. Agent : le mainteneur.
-- [x] 7.2 (9f951e72) Écart de la première recette sur UCM-Playground. Un token que le kit refuse d'écrire dans les fichiers pour le code devient un constat à vérifier, rangé par collection. Il ne bloque plus la publication : `tokens.json` se publie seul et les fichiers du dépôt restent tels quels. L'action distingue une référence à corriger dans Figma d'une limite des fichiers. La forme des tokens à deux axes passe à P54.
+- [x] 7.2 (9f951e72, e2db3499) Écart de la première recette sur UCM-Playground. Un token que le kit refuse d'écrire dans les fichiers pour le code devient un constat à vérifier, rangé par collection. Il ne bloque plus la publication : `tokens.json` se publie seul et les fichiers du dépôt restent tels quels. L'action distingue une référence à corriger dans Figma d'une limite des fichiers. La forme des tokens à deux axes passe à P54.
   - Dépend de : 6.3. Agent : implémenteur exigeant.
+- [x] 7.3 (beb488a9) Écart du second passage sur UCM-Playground. Publier échouait dans Figma dès qu'un fichier pour le code était produit : la copie des valeurs appelait `structuredClone`, absent du sandbox. La copie passe par JSON, et un test du kit calcule la sortie sans `structuredClone`.
+  - Dépend de : 7.2. Agent : Claude.
