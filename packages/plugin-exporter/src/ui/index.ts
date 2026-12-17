@@ -147,7 +147,6 @@ let operationEnCours: 'analyse' | 'creation' | 'publication' | null = null;
 
 /** Les dépôts enregistrés et le tiroir qui les montre : le pied ouvre et referme le tiroir, la liste dit quelle vue y mettre. */
 const depots = createListeDesDepots({
-  auChoisir: () => pied.fermerLeTiroir(),
   auDemanderLaVue: (vue) => pied.montrerLaVue(vue),
   auFermerLAjout: (id) => {
     if (id !== null) {
@@ -478,7 +477,15 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   recevoirMessage(message);
 };
 
+/** Un message réécrit les vues sans déplacer l'écran : le défilement d'avant revient, borné par la nouvelle hauteur. */
 function recevoirMessage(message: PluginMessage): void {
+  const defilement = document.scrollingElement;
+  const avant = defilement?.scrollTop ?? 0;
+  traiterLeMessage(message);
+  if (defilement && defilement.scrollTop !== avant) defilement.scrollTop = avant;
+}
+
+function traiterLeMessage(message: PluginMessage): void {
   if (message.type === 'lecture-tokens') {
     if (lectureEnEchec) effacerLEchecDeLecture();
     circuitDesTokensActif = true;

@@ -1039,7 +1039,8 @@ Chaque ouverture crée un formulaire neuf, sans reprendre le jeton saisi.
 Une liste de dépôts illisible ouvre la gestion avec le constat et la
 réinitialisation de la liste.
 
-Le tiroir ne déplace pas le corps et n'est pas modal. Échap ou un clic dehors
+Le tiroir ne déplace pas le corps et n'est pas modal. Choisir une destination le garde
+ouvert sur la liste, qui marque la nouvelle destination, et l'écran ne défile pas. Échap ou un clic dehors
 le referment. Échap et le bouton de fermeture rendent le focus à la destination. Le pied ferme le
 tiroir et désactive la destination pendant un envoi ou l'ouverture des Réglages.
 
