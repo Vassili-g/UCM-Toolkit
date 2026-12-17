@@ -25,10 +25,10 @@ Une piste de refonte change l'interface. Elle garde les comportements que le pro
 
 La phase avance en quatre relevés, confiés à Codex, puis une synthèse :
 
-1. L'état des lieux des écrans et des parcours : [RELEVE-ECRANS.md](./RELEVE-ECRANS.md), résumé en section 4.
-2. La couverture par le kit : [RELEVE-KIT.md](./RELEVE-KIT.md), résumé en section 5.
-3. Les frictions déjà relevées : [RELEVE-FRICTIONS.md](./RELEVE-FRICTIONS.md), résumé en section 6.
-4. Les pratiques du marché : [RELEVE-MARCHE.md](./RELEVE-MARCHE.md), résumé en section 7.
+1. L'état des lieux des écrans et des parcours : [RELEVE-ECRANS.md](https://github.com/Vassili-g/UCM-Toolkit/blob/84881df9/docs/notes/Recherches/Refonte%20de%20l'Exporter/RELEVE-ECRANS.md), résumé en section 4.
+2. La couverture par le kit : [RELEVE-KIT.md](https://github.com/Vassili-g/UCM-Toolkit/blob/84881df9/docs/notes/Recherches/Refonte%20de%20l'Exporter/RELEVE-KIT.md), résumé en section 5.
+3. Les frictions déjà relevées : [RELEVE-FRICTIONS.md](https://github.com/Vassili-g/UCM-Toolkit/blob/84881df9/docs/notes/Recherches/Refonte%20de%20l'Exporter/RELEVE-FRICTIONS.md), résumé en section 6.
+4. Les pratiques du marché : [RELEVE-MARCHE.md](https://github.com/Vassili-g/UCM-Toolkit/blob/84881df9/docs/notes/Recherches/Refonte%20de%20l'Exporter/RELEVE-MARCHE.md), résumé en section 7.
 5. Les pistes, notées sur les critères de la section 8 : section 9.
 6. La relecture contradictoire des pistes par Codex : section 10.
 
@@ -260,7 +260,7 @@ La piste C est l'option sobre. Elle corrige G3 à G6 sans toucher au parcours, m
 
 ## 10. Relecture contradictoire
 
-Codex a relu les sections 4 à 9 contre les relevés, le code et les captures : [RELECTURE-DES-PISTES.md](./RELECTURE-DES-PISTES.md). Ses 26 constats (4 faux, 10 fragiles, 12 manques) sont intégrés ci-dessus.
+Codex a relu les sections 4 à 9 contre les relevés, le code et les captures : [RELECTURE-DES-PISTES.md](https://github.com/Vassili-g/UCM-Toolkit/blob/84881df9/docs/notes/Recherches/Refonte%20de%20l'Exporter/RELECTURE-DES-PISTES.md). Ses 26 constats (4 faux, 10 fragiles, 12 manques) sont intégrés ci-dessus.
 
 - Les quatre faits faux sont corrigés : l'état de F16 et F50, le signe + de Visual Studio Code, le geste d'envoi de Specify et de Supernova, la revue de Locofy avant le push.
 - Les gênes G3 à G6 sont rattachées à une correction possible sans refonte, qui est devenue la piste C.
@@ -281,7 +281,7 @@ Le mainteneur a relu les maquettes des trois pistes ([MAQUETTE-PISTES.html](./Ma
 - Le pied renforcé porte la destination, l'état et l'action. L'état prend la forme de la ligne fixe de Palettes, rouge quand un point bloque, vert après publication, sans bouton grisé. La destination ouvre un tiroir qui recouvre le corps sans le déplacer : dépôts et « Télécharger sur ce poste » en options à contour, ajout et gestion des dépôts. Sans dépôt, il s'ouvre sur le formulaire.
 - Les Réglages n'ont plus d'onglets ni d'export local.
 
-La table de la maquette donne les 27 décisions et leur raison. Elle répond aux questions Q1 à Q6 ci-dessous. Le plan des lots est l'étape 4 du [plan](./PLAN-REFONTE-DE-L'EXPORTER.md).
+La table de la maquette donne les 27 décisions et leur raison. Elle répond aux questions Q1 à Q6 ci-dessous. Le plan des lots est l'étape 4 du [plan](https://github.com/Vassili-g/UCM-Toolkit/blob/84881df9/docs/notes/Recherches/Refonte%20de%20l'Exporter/PLAN-REFONTE-DE-L'EXPORTER.md).
 
 ## Questions au mainteneur
 

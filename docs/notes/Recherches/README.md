@@ -30,9 +30,7 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Construction des composants][construction-des-composants] | Faire construire par UCM Architect les variants, la collection et les liaisons d'un composant | Recherche en cours. |
 | [Synchronisation des icones][synchronisation-des-icones] | Tenir à jour dans Figma les icônes FontAwesome que le code emploie. | Recherche en cours. |
 | [Corpus de composants][corpus-de-composants] | Kits Figma publics capturés et rejoués comme banc de test du moteur. | Recherche en cours. |
-| [Constats plus précis][constats-plus-precis] | Les constats d'Architect et de Palettes nomment les modes, la variable visée, la palette source et la collection ; la carte du socle expose son état. | Recherche en cours. |
 | [Architect en structure libre][architect-en-structure-libre] | Ouvrir l'analyse des composants d'UCM Architect aux fichiers en structure libre, avec les constats qui valent hors UCM | Recherche en cours. |
-| [Refonte de l'Exporter][refonte-de-l'exporter] | Pistes de refonte de l'interface d'UCM Exporter, justifiées, faites des seuls éléments du kit. | Implémenté ; reste la recette dans Figma (case 4.16). |
 | [Sorties de l'Exporter][sorties-de-l'exporter] | Fichiers prêts à l'emploi tirés de tokens.json : valeurs finales, un fichier par type, format TypeScript, CSS ou Style Dictionary (P52). | Recherche en cours. |
 | [Styles liés à des variables périmées][styles-lies-a-des-variables-perimees] | Relier les styles locaux aux variables du fichier quand ils citent une variable renommée ou d'une ancienne library. | Recherche en cours. |
 
@@ -79,6 +77,8 @@ Leurs recettes Figma reportées restent dans leurs plans.
 
 | Sujet | Utilité | Statut |
 |---|---|---|
+| [Refonte de l'Exporter][refonte-de-l'exporter] | Pistes de refonte de l'interface d'UCM Exporter, justifiées, faites des seuls éléments du kit (P49). | Implémenté et archivé ; la recherche et ses maquettes restent, et le plan et les relevés se lisent au commit 84881df9. |
+| [Constats plus précis][constats-plus-precis] | Les constats d'Architect et de Palettes nomment les modes, la variable visée, la palette source et la collection ; la carte du socle expose son état (P45). | Implémenté et archivé ; la recherche et ses maquettes restent, et le plan se lit au commit cf52516f. |
 | [Remplacer Supernova][exporter-selection] | Modes Tokens et Composant de l'Exporter, choix des collections exportées et résolution des alias écartés (P23). | Implémenté et archivé ; la recherche reste, citée par le code, la forme vit dans `docs/format/FORMAT.md` et la lecture dans `packages/plugin-exporter/SPEC.md`, et le plan se lit au commit 389b2592. |
 | [Styles en tokens][styles-en-tokens] | Publier les styles de texte, d’ombre et de dégradé en tokens composés (P47). | Implémenté et archivé ; la recherche et ses maquettes restent, la forme vit dans `docs/format/FORMAT.md`, et le plan se lit au commit 389b2592. |
 | [Debug & Handoff Exporter][debug-&-handoff-exporter] | Fiabiliser l'Exporter et le format avant la séance client, et remettre au développeur l'export et une documentation du format (P50). | Implémenté et archivé ; la page vit dans `FORMAT-TOKENS-UCM.html`, générée par `docs/inventaire/tokens/`, et la recherche et le plan se lisent au commit 389b2592. |
