@@ -308,7 +308,9 @@ let actifAnnonce: string | null = null;
 
 /**
  * Envoie les réglages publics et leur destination. Une destination qui change
- * sous une analyse en cours l'annule : son verdict décrirait l'ancienne.
+ * sous une analyse en cours l'annule : son verdict décrirait l'ancienne. En mode
+ * Tokens, elle relit les tokens : l'écran vide sa carte à ce `settings`, et le
+ * choix rangé comme la base comparée dépendent de la destination.
  */
 function annoncerReglages(instantane: Instantane): void {
   if (
@@ -318,6 +320,7 @@ function annoncerReglages(instantane: Instantane): void {
   ) {
     annulation ??= 'reglages';
   }
+  const destinationChangee = destinationAnnoncee !== null && instantane.destination !== destinationAnnoncee;
   destinationAnnoncee = instantane.destination;
   actifAnnonce = instantane.actif;
   versUi({
@@ -331,6 +334,7 @@ function annoncerReglages(instantane: Instantane): void {
     },
   });
   void annoncerLesSorties(instantane);
+  if (destinationChangee && instantane.tokens && mode === 'tokens') void lireLeModeTokens().catch(signalerEchec);
 }
 
 /**
