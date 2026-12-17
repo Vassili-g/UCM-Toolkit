@@ -227,3 +227,27 @@ test('E5.3 : background, foreground, text et border ne regardent pas le nom ; in
   assert.deepEqual(roleConstats('Label', 'TEXT', 'fills', token('inv', 'button/color/sm/inverse')).c17, []);
   assert.deepEqual(roleConstats('Divider', 'TEXT', 'fills', TEXTE).c17, [], 'un texte ne désigne aucun rôle par son nom');
 });
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// P22 12.16 : la plage qui couvre tout le texte, liée comme le calque entier, ne reçoit pas un second C17
+
+test('P22 12.16 : un texte dont la plage liée couvre tout le texte avec la variable du calque reçoit un seul C17, une plage partielle ou une autre variable garde le sien', () => {
+  const plageDe = (debut: number, fin: number) => ({ debut, fin, fontSize: 14, fontWeight: 500, peintures: [SOLIDE()], liaisons: [] });
+  const texte = (plages: ReturnType<typeof plageDe>[], liaisons: LayerLu['liaisons']) =>
+    releve([racine(), layer('t', 'Label', 'TEXT', 'root', { peintures: [SOLIDE()], texte: { style: null, plages }, liaisons })]);
+  const entier = { ...liaison('t', 'fills', BORDURE) };
+  const surPlage = (debut: number, fin: number, variable = BORDURE) => ({ ...liaison('t', 'fills', variable), plage: { debut, fin } });
+  const c17 = (r: ReleveDeComposant) => controlerMapping(r, TOUS).filter(({ code }) => code === 'C17');
+
+  assert.equal(c17(texte([plageDe(0, 5)], [entier, surPlage(0, 5)])).length, 1);
+  assert.equal(c17(texte([plageDe(0, 5)], [entier, surPlage(0, 5)]))[0].faits.plageDebut, undefined);
+  assert.equal(c17(texte([plageDe(0, 3), plageDe(3, 5)], [entier, surPlage(0, 3)])).length, 2);
+  assert.equal(c17(texte([plageDe(0, 5)], [entier, surPlage(0, 5, ICONE)])).length, 2);
+  assert.equal(c17(texte([plageDe(0, 5)], [surPlage(0, 5)])).length, 1);
+
+  // Une surcharge d'instance ne porte pas la longueur de son texte : la liaison du calque entier, posée avec la même variable, dit qu'il est uniforme.
+  const surcharge = { id: 'i;s', nom: 'sous-titre', type: 'TEXT' };
+  const pose = (...liaisons: LayerLu['liaisons']) => releve([racine(), layer('i', 'Pastille', 'INSTANCE', 'root', { liaisons: liaisons.map((l) => ({ ...l, porteur: 'i', surcharge })) })]);
+  assert.equal(c17(pose(entier, surPlage(0, 5))).length, 1);
+  assert.equal(c17(pose(surPlage(0, 5))).length, 1);
+});
