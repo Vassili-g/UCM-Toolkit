@@ -25,6 +25,13 @@ export function composedSlotDependencies(
   return etape.value;
 }
 
+/**
+ * Les dépendances déjà calculées, par relevé puis par slot. Un relevé est en lecture seule, et chaque forme dérivée
+ * (`avecArretAuxPieces`, `avecLeContenuCoupe`) est un objet neuf : la mémoire ne survit pas au relevé. Sans elle, une analyse
+ * relançait un `findAll` pour le même slot à chaque lecteur (2 367 fois pour un bouton de 170 variantes, P46 5.13).
+ */
+const DEPENDANCES_CALCULEES = new WeakMap<ComposedInstances, Map<string, readonly ComposedDependency[]>>();
+
 /** Mêmes dépendances directes, interruptibles dans les ancêtres. */
 export function* composedSlotDependenciesParEtapes(child: SceneNode, composed: ComposedInstances): Generator<void, ComposedDependency[]> {
   // Le contenu d'un `SLOT` rempli sort de la vue : ses dépendances ne sont pas celles du slot.
@@ -33,6 +40,11 @@ export function* composedSlotDependenciesParEtapes(child: SceneNode, composed: C
   // Une pièce, ou un `SLOT` rempli, arrête le parcours sans être une dépendance : il ne se compte pas ici.
   if (direct && !estUnArret(composed, child.id)) return [direct];
   if (composed.size === 0 || !('findAll' in child)) return [];
+  const memoire = DEPENDANCES_CALCULEES.get(composed) ?? new Map<string, readonly ComposedDependency[]>();
+  DEPENDANCES_CALCULEES.set(composed, memoire);
+  const connues = memoire.get(child.id);
+  // Une copie : l'appelant reçoit un tableau neuf, comme avant la mémoire.
+  if (connues) return [...connues];
   const resultat: ComposedDependency[] = [];
   for (const node of child.findAll((node) => composed.has(node.id))) {
     yield;
@@ -40,6 +52,7 @@ export function* composedSlotDependenciesParEtapes(child: SceneNode, composed: C
     const dependency = composed.get(node.id);
     if (dependency) resultat.push(dependency);
   }
+  memoire.set(child.id, [...resultat]);
   return resultat;
 }
 
