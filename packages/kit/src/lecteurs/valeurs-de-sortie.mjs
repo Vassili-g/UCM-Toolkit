@@ -16,7 +16,8 @@ import { hexaDeFigma } from "@ucm-kit/core/emplois";
  */
 
 const estObjet = (valeur) => typeof valeur === "object" && valeur !== null && !Array.isArray(valeur);
-const copie = (valeur) => structuredClone(valeur);
+// Une valeur de token est du JSON. Le sandbox de Figma, où la publication calcule les sorties, n'a pas `structuredClone`.
+const copie = (valeur) => JSON.parse(JSON.stringify(valeur));
 
 /** @returns {{ valeur: string } | { detail: string }} `detail` : la phrase entière du refus, qui nomme le token. */
 function hexaDeCouleur(couleur, chemin) {
