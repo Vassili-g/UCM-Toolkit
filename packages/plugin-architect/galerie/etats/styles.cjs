@@ -1,8 +1,9 @@
-/** Les écrans C95 et C96 sur des valeurs inventées, calculés par le contrôle du kit et rendus par les cartes du plugin. */
+/** Les écrans C95, C96 et les genres physiques de C63 sur des valeurs inventées, calculés par les contrôles du kit et rendus par les cartes du plugin. */
 const path = require('path');
-const { compiler, constructeur, nombre, couleur, preferences, releve } = require('./aide.cjs');
+const { compiler, constructeur, alias, nombre, couleur, preferences, releve } = require('./aide.cjs');
 const { messages, bilans } = require('../nomenclature/donnees.cjs');
 const { controlerLesStyles } = compiler(path.resolve(__dirname, '../../../kit/src/controles/styles.ts'), 'galerie-styles');
+const { controlerLesGenresPhysiques } = compiler(path.resolve(__dirname, '../../../kit/src/controles/structure.ts'), 'galerie-genres-physiques');
 
 const catalogue = {
   version: 1, library: null, architecture: 'libre',
@@ -41,21 +42,42 @@ const titreLie = {
   liaisons: [liee('fontSize', 'Texte/Titre-Taille'), liee('lineHeight', 'Texte/Titre-Interligne'), liee('letterSpacing', 'Texte/Titre-Espacement')],
 };
 
-function donneesDuReleve() {
+function donneesDuReleve(lu = catalogue) {
   const fichier = constructeur('Atelier des styles');
-  for (const collection of catalogue.collections) fichier.collection(collection.cle, collection.nom, collection.modes.map(({ nom }) => nom));
-  for (const variable of catalogue.variables) {
-    const collection = catalogue.collections.find(({ cle }) => cle === variable.collection);
-    const valeurs = Object.fromEntries(collection.modes.map(({ id, nom }) => [nom, variable.type === 'COLOR' ? couleur(variable.valeurs[id].valeur) : nombre(variable.valeurs[id].valeur)]));
+  for (const collection of lu.collections.filter(({ etat }) => etat === 'lue')) fichier.collection(collection.cle, collection.nom, collection.modes.map(({ nom }) => nom));
+  for (const variable of lu.variables.filter(({ etat }) => etat === 'presente')) {
+    const collection = lu.collections.find(({ cle }) => cle === variable.collection);
+    const valeurs = Object.fromEntries(collection.modes.flatMap(({ id, nom }) => {
+      const valeur = variable.valeurs[id];
+      if (!valeur) return [];
+      if ('alias' in valeur) return [[nom, alias(valeur.alias)]];
+      return [[nom, variable.type === 'COLOR' ? couleur(valeur.valeur) : nombre(valeur.valeur)]];
+    }));
     fichier.variable(variable.cle, variable.collection, variable.nom, variable.type, valeurs);
   }
   return fichier.releve();
 }
 
-function ouvrir(styles, architecture, declaration = architecture) {
-  const constats = controlerLesStyles({ styles, catalogue, architecture });
+/**
+ * Un fichier hors UCM dont deux variables portent un genre de C63 que la lecture du fichier produit : un alias vers une variable
+ * absente et une variable sans valeur pour le mode Tablette. Une cible non lue n'a pas de collection au catalogue : ni `library-inactive`
+ * ni `cible-inaccessible` ne sortent d'une lecture, ils n'ont donc pas d'état ici.
+ */
+const catalogueDefaillant = {
+  ...catalogue,
+  variables: [
+    ...catalogue.variables,
+    { cle: 'couleurs:fonds/accent', nom: 'fonds/accent', collection: 'couleurs', type: 'COLOR', etat: 'presente', valeurs: { clair: { alias: 'couleurs:disparue' } } },
+    { cle: 'mesures:espaces/moyen', nom: 'espaces/moyen', collection: 'mesures', type: 'FLOAT', etat: 'presente', valeurs: { bureau: { valeur: 24 } } },
+  ],
+};
+const constatsPhysiques = () => controlerLesGenresPhysiques(catalogueDefaillant);
+
+function ouvrir(styles, architecture, declaration = architecture, physiques = false) {
+  const lu = physiques ? catalogueDefaillant : catalogue;
+  const constats = [...(physiques ? constatsPhysiques() : []), ...controlerLesStyles({ styles, catalogue: lu, architecture })];
   return [
-    preferences(), releve(donneesDuReleve()),
+    preferences(), releve(donneesDuReleve(lu)),
     { message: { type: 'declaration', architecture: declaration } },
     { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
     { message: { type: 'structure', demande: 1, constats, corrections: constats.flatMap((constat) => (constat.correction ? [constat.correction] : [])), ignores: { constats: [], roles: [] } }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
@@ -87,6 +109,11 @@ const ETATS = [
     id: 't-styles-hors-ucm', titre: 'Styles, fichier sans déclaration', quand: 'Le fichier sans déclaration UCM contient le titre et l’ombre.',
     regarder: 'Sous l’alerte hors UCM, les onglets restent accessibles. Constats montre les cartes de Textes et Ombres, sans autre catégorie.',
     existe: true, atteinte: ouvrir([titre, ombre], 'libre', 'absente'),
+  },
+  {
+    id: 't-genres-physiques-hors-ucm', titre: 'Fichier sans déclaration, défauts physiques des variables', quand: 'Le fichier sans déclaration UCM contient deux variables en défaut et le titre aux champs en dur.',
+    regarder: 'Sous l’alerte hors UCM, Constats montre Alias avec une carte et Modes avec une carte, avant Textes. La carte d’alias dit que le token est lié à une variable introuvable. La carte de Modes dit que le token n’a pas de valeur en Tablette. Aucune carte n’a de case, de bouton Ignorer ni de correction.',
+    existe: true, atteinte: ouvrir([titre], 'libre', 'absente', true),
   },
   {
     id: 't-style-sans-candidat', titre: 'Styles, champ sans variable de même valeur', quand: 'Seul l’espacement des lettres du titre reste en dur.',

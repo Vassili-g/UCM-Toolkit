@@ -8,8 +8,9 @@
  * dans le même ordre. L'envoi part dès que les réglages sont lus et le sandbox reste libre pendant l'attente : une lecture plus
  * récente qui commence entre-temps répond seule, la plus ancienne ne touche ni aux corrections retenues ni à la lecture gardée. C82 ne propose une création que si le fichier a choisi son
  * écriture dans Nomenclature, et n'omet que les rôles que le fichier n'ignore pas. Un constat ignoré par son identifiant n'est pas
- * rendu, ni sa correction ; une proposition retirée garde le constat sans correction. Hors UCM, ou quand la lecture échoue, les
- * listes sont vides. Le sandbox retient ces corrections, par identifiant : `appliquer-structure` n'écrit que celles-là
+ * rendu, ni sa correction ; une proposition retirée garde le constat sans correction. Hors UCM, la lecture ne rend que les constats des
+ * styles (C95, C96) et les genres de C63 qui jugent un fait physique du fichier (`controlerLesGenresPhysiques`), sans correction ;
+ * quand la lecture échoue, les listes sont vides. Le sandbox retient ces corrections, par identifiant : `appliquer-structure` n'écrit que celles-là
  * (`ecriture/structure.ts`), une opération à la fois, analyse comprise (une demande reçue pendant ce temps saute tout en
  * `occupe`). Le lot écrit, `structure-appliquee` part (avec les noms des variables créées que l'Historique ne pourra pas annuler), les corrections retenues sont oubliées et l'analyse d'un composant
  * éventuelle est périmée.
@@ -41,7 +42,7 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { controlerLesStyles, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, sansLaProposition, styleADesChampsEnDur, styleADesLiaisonsAJuger } from '@ucm-kit/core/controles';
+import { controlerLesGenresPhysiques, controlerLesStyles, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, sansLaProposition, styleADesChampsEnDur, styleADesLiaisonsAJuger } from '@ucm-kit/core/controles';
 import type { CatalogueDeReference, Constat, Correction, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
@@ -103,7 +104,7 @@ export interface Acces {
   fondDeLaRecette?(contexte: Contexte): string | null;
   /** Les styles locaux de texte et d'effet, lus en une passe pour C95 et C96. Absent, aucun style n'est jugé. */
   styles?(contexte: Contexte): Promise<readonly StyleLocalLu[]>;
-  /** Le catalogue d'un fichier hors UCM, que C95 cherche pour proposer les variables de même valeur ; `null` quand la lecture n'aboutit pas. Absent, les champs en dur n'ont aucun candidat. */
+  /** Le catalogue d'un fichier hors UCM, que lisent les genres physiques de C63 et C95 (variables de même valeur) ; `null` quand la lecture n'aboutit pas. Absent, aucun genre de C63 ne se juge et les champs en dur n'ont aucun candidat. */
   catalogueLibre?(contexte: Contexte, appels?: AppelsDePhase): Promise<CatalogueDeReference | null>;
 }
 
@@ -215,19 +216,25 @@ async function controler(numero: number, acces: Acces, contexte: Contexte, catal
 }
 
 /**
- * Les constats C95 et C96 des styles locaux. Hors UCM, un champ en dur ou une liaison à juger déclenche la lecture du catalogue.
- * Une lecture des styles qui lève ne rend aucun constat.
+ * Les constats C95 et C96 des styles locaux. Hors UCM, `catalogue` est celui du fichier, que la lecture des styles et celle des
+ * genres physiques de C63 partagent. Une lecture des styles qui lève ne rend aucun constat.
  */
 async function constatsDesStyles(acces: Acces, contexte: Contexte, catalogue: CatalogueDeReference | null, architecture: 'ucm' | 'libre'): Promise<Constat[]> {
   if (!acces.styles) return [];
   let styles: readonly StyleLocalLu[];
   try { styles = await acces.styles(contexte); } catch { return []; }
   if (!styles.some(style => styleADesChampsEnDur(style) || styleADesLiaisonsAJuger(style, catalogue))) return [];
-  let lu = catalogue;
-  if (lu === null && architecture === 'libre') {
-    try { lu = (await acces.catalogueLibre?.(contexte)) ?? null; } catch { lu = null; }
-  }
-  return controlerLesStyles({ styles, catalogue: lu, architecture });
+  return controlerLesStyles({ styles, catalogue, architecture });
+}
+
+/**
+ * Les constats d'un fichier hors UCM : les genres physiques de C63 sur le catalogue du fichier, puis C95 et C96. Un catalogue illisible
+ * ou refusé ne rend aucun genre de C63 et laisse les styles se juger sans catalogue.
+ */
+async function constatsHorsUcm(acces: Acces, contexte: Contexte): Promise<Constat[]> {
+  let catalogue: CatalogueDeReference | null = null;
+  try { catalogue = (await acces.catalogueLibre?.(contexte)) ?? null; } catch { catalogue = null; }
+  return [...(catalogue ? controlerLesGenresPhysiques(catalogue) : []), ...(await constatsDesStyles(acces, contexte, catalogue, 'libre'))];
 }
 
 /** Vrai quand la page du fichier et le fond de la recette de Palettes diffèrent ; faux sans recette lue ou sans fond Light lu dans le thème. */
@@ -272,8 +279,8 @@ async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte,
   if (!catalogue) {
     let horsUcm = false;
     try { horsUcm = acces.horsUcm?.(contexte) ?? false; } catch { /* une déclaration illisible ne rend pas le fichier hors UCM */ }
-    // Hors UCM, les styles se jugent quand même : leurs variables de même valeur se cherchent dans les variables du fichier.
-    const stylesLibres = horsUcm && echec === undefined ? await constatsDesStyles(acces, contexte, null, 'libre') : [];
+    // Hors UCM, le fichier se juge quand même : les styles cherchent leurs variables de même valeur dans les variables du fichier.
+    const stylesLibres = horsUcm && echec === undefined ? await constatsHorsUcm(acces, contexte) : [];
     if (lecture !== numeroDeLecture) return;
     rendre(numero, contexte, stylesLibres, [], [], echec ?? (horsUcm ? undefined : 'catalogue-absent'));
     return;

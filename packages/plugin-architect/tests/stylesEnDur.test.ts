@@ -222,7 +222,7 @@ test('hors UCM, une liaison distante sans champ en dur fait lire le catalogue et
   assert.equal(message.constats[0].correction?.apres.cle, 'a');
 });
 
-test('hors UCM, des styles entièrement liés ne font lire aucun catalogue et ne rendent aucun constat', async () => {
+test('hors UCM, des styles entièrement liés ne rendent aucun constat et le catalogue ne se lit qu’une fois', async () => {
   let cataloguesLus = 0;
   const message = await lire(acces({
     horsUcm: () => true,
@@ -230,7 +230,7 @@ test('hors UCM, des styles entièrement liés ne font lire aucun catalogue et ne
     catalogueLibre: async () => { cataloguesLus += 1; return null; },
   }));
   assert.deepEqual(message.constats, []);
-  assert.equal(cataloguesLus, 0);
+  assert.equal(cataloguesLus, 1);
 });
 
 test('une lecture des styles qui lève ne change pas les constats de la structure', async () => {
