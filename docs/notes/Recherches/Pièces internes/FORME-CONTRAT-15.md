@@ -80,7 +80,7 @@ La table suivante dit qui porte un champ de la boîte à une occurrence (F9). La
 
 | Famille | Racine de la pièce | Slot de l'hôte | À l'occurrence |
 |---|---|---|---|
-| largeur et hauteur | `sizing`, toujours publié | `size`, `flexGrow`, `alignSelf`, `structuralSize` ; une absence vaut `Hug` | le slot |
+| largeur et hauteur | `sizing`, toujours publié | `size`, `flexGrow`, `alignSelf`, `structuralSize` ; une absence vaut `Hug` ; un axe de `size` égal à `sizing` de la variante citée suit la variante résolue (A22d, §7) | le slot |
 | bornes | `bounds` | `bounds` | le slot |
 | rotation, opacité | `rotation`, `opacity` | `rotation`, `opacity` | le slot |
 | place hors du flux, place en grille | sans objet | `position`, `constraints`, `inset`, `columnStart`… | le slot |
@@ -981,4 +981,4 @@ Le mainteneur retient les trois réponses recommandées. `structure.sizes` sort 
 
 Les réponses 1 à 3 du stress test sont intégrées au §2.5 et au §2.12. La règle des états est la convention d’UCM, que le mainteneur a retenue après l’étude de la règle des états. Une valeur imposée à une occurrence vaut dans tous ses états, le contrat n’écrit aucune perte quand Figma abandonnerait une valeur, et aucun plugin ne contrôle l’écart, que le designer voit dans Figma. La forme ne promet aucune reproduction des transitions de Figma.
 
-La forme est arrêtée, sauf un point. Une valeur que l'hôte impose, égale à celle de la variante citée, est invisible dans un renvoi complet (A22d de la confrontation). La construction 13 de `StressTest` dira si Figma la liste dans `overrides`. Dans ce cas, l'Exporter lit ce champ. Les autres réponses de la convention sont dans la confrontation, « Réponses du mainteneur ».
+La forme est arrêtée. Une valeur que l'hôte pose sur une occurrence, égale à celle de la variante citée, ne survit pas à un changement de variante (A22d de la confrontation). Le mainteneur l'a tranchée le 17 décembre sur Button, par la case 12.5 : une instance en `Size=Large` mesure 56 px, alors que Figma liste `height` dans les surcharges de l'instance, liée à la variable de la variante Medium. Le contrat ne change pas : l'Exporter publie la taille du slot telle quelle et ne lit aucun champ de surcharge, et l'absence d'un axe garde son sens (`Hug`). Le lecteur applique la règle : un axe de `size` du slot, égal à l'axe `sizing` de la racine de la variante citée, prend l'axe de la racine de la variante que les props résolvent ; un axe différent reste imposé. Les autres réponses de la convention sont dans la confrontation, « Réponses du mainteneur ».
