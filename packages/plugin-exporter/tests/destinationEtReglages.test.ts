@@ -551,3 +551,35 @@ test('changer de destination referme le tiroir et ne fait pas remonter l’écra
     Reflect.deleteProperty(document, 'scrollingElement');
   }
 });
+
+test('en mode Composant, changer de destination garde l’analyse affichée, la relance et fait tourner le pied jusqu’au nouveau verdict', () => {
+  const t = ouvrirLeComposant([GITHUB], GITHUB.id, true);
+  const vue = () => comme(t.vue('composant'));
+  assert.ok(vue().textContent.includes(TEXTES.composant.publicationPossible));
+  assert.equal(etat(t).querySelector('.chargeur'), null);
+
+  t.recevoir(reglages([GITHUB], GITHUB.id));
+  const relance = t.envois.at(-1) as { type: string; operation: number; composantId: string };
+  assert.equal(relance.type, 'analyser-composant');
+  assert.equal(relance.composantId, '2:2');
+  const enVerification = (etape: string) => {
+    assert.ok(vue().textContent.includes(TEXTES.composant.publicationPossible), `${etape} : l’analyse précédente reste affichée`);
+    assert.ok(vue().textContent.includes('Button / Primary'), `${etape} : le sujet reste`);
+    assert.equal(pied(t).hidden, false, etape);
+    assert.equal(etat(t).textContent, TEXTES.publication.verificationEnCours, etape);
+    assert.ok(etat(t).querySelector('.chargeur'), `${etape} : le pied tourne`);
+    assert.ok(actions(t).every((bouton) => bouton.disabled), `${etape} : Publier est grisé`);
+  };
+  enVerification('réglages reçus');
+  const operation = relance.operation;
+  t.recevoir({ type: 'status', state: 'loading', text: 'Analyse…', composantId: '2:2', operation });
+  enVerification('analyse commencée');
+  t.recevoir({ type: 'avancement', fraction: 0.5, operation });
+  t.recevoir(sujet);
+  t.recevoir({ type: 'resume-composant', filename: 'Button.contract.json', chemin: 'Button.contract.json', variants: 24, tokens: 12, pieces: 1, controles: [], depot: 'systeme-de-test', operation });
+  enVerification('résumé reçu');
+  t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt.', action: 'Publier le composant', operation });
+  assert.equal(etat(t).querySelector('.chargeur'), null);
+  assert.ok(vue().textContent.includes(TEXTES.composant.destinationDepot('systeme-de-test')));
+  assert.equal(actions(t)[0].disabled, false);
+});

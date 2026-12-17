@@ -195,7 +195,9 @@ changement. Celle des tokens refuse de même le contenu affiché, et le choix du
 nouveau dépôt se charge. Quand la clé change, l'interface écarte les résultats d'une autre
 destination. En mode Tokens, elle garde la vue affichée, cases et Publier grisés, et le pied
 porte « Lecture en cours » avec l'anneau de chargement jusqu'au contenu construit de la
-nouvelle destination. La carte du composant se vide.
+nouvelle destination. En mode Composant, le composant analysé reste affiché, figé, et son analyse
+se relance : le pied porte « Vérification en cours » avec l'anneau jusqu'au nouveau verdict. La
+carte du composant se vide seulement quand le mode Tokens est affiché.
 
 ## Hypothèses sur le design system
 

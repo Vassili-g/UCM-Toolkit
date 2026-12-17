@@ -321,7 +321,8 @@ Quatre bornes, sans quoi la table ne tient pas :
   ce qu'elle montre jusqu'à l'arrivée de la nouvelle lecture. Publier et les
   contrôles qui changeraient le résultat se grisent, et l'état du pied porte
   l'anneau de chargement du socle (`chargement`, `.chargeur`). Le mode
-  Composant vide encore sa vue quand la clé de destination change ;
+  Composant vide sa vue sur un changement de clé seulement quand il n'est
+  pas affiché ;
 - **un chevron pointe à droite quand l’élément est replié, vers le bas quand il
   est ouvert**, dans tous les plugins. Le socle porte la règle
   (`socle.css`, `creerChevron`) ; un plugin ne la redéfinit pas. Une liste

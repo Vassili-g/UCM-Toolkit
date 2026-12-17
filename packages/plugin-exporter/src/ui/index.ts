@@ -132,6 +132,8 @@ let lecturePendantPublication = false;
 let verificationDesTokens = false;
 /** Une autre destination se lit : la vue des tokens reste affichée, grisée, et le pied tourne jusqu'au contenu construit. */
 let relectureDesTokens = false;
+/** Une autre destination relance l'analyse du composant affiché : sa vue reste, figée, et le pied tourne jusqu'au verdict. */
+let reanalyseDuComposant = false;
 let circuitDesTokensActif = false;
 const circuitDesTokens = creerCircuitDesTokens({ rendre: recevoirMessage, versSandbox, attendre(enCours) {
   verificationDesTokens = enCours;
@@ -219,6 +221,7 @@ function etatDuPied(): EtatDuPied | null {
     return { sorte: 'resultat', texte: resultat.texte, ...(resultat.url ? { ouvrir: { url: resultat.url } } : {}) };
   }
   if (mode === 'tokens') return etatDuPiedDesTokens(ici);
+  if (reanalyseDuComposant) return { sorte: 'desactive', ...ici, quoi: TEXTES.publication.verificationEnCours, raison: null, chargement: true };
   // Le refus reste celui du sandbox au départ de Publier : ici, le pied dit d'avance pourquoi il ne partira pas.
   const { sceau } = suivi[mode];
   if (sceau && sceau !== 'valide') return { sorte: 'desactive', ...ici, raison: sceau };
@@ -330,6 +333,10 @@ function finDeLOperation({ operation }: Partial<Provenance>): boolean {
 function occuper(valeur: boolean) {
   occupee = valeur;
   if (!valeur) operationEnCours = null;
+  if (!valeur && reanalyseDuComposant) {
+    reanalyseDuComposant = false;
+    composant.figer(false);
+  }
   active.marquerOccupee(valeur);
   for (const carte of [composant, tokens]) carte.element.inert = valeur && carte !== active;
   app.setAttribute('aria-busy', String(valeur));
@@ -539,6 +546,7 @@ function traiterLeMessage(message: PluginMessage): void {
   }
 
   if (message.type === 'settings') {
+    let relancerLAnalyse = false;
     configurationPage.acceptRemoteSettings(message.settings);
     depots.accepterReglages(message.settings);
     reglagesRecus = message.settings;
@@ -547,7 +555,12 @@ function traiterLeMessage(message: PluginMessage): void {
     // Un résultat décrit sa destination : il ne survit qu'à des réglages qui la gardent.
     if (destinationCourante !== null && destination !== destinationCourante) {
       quitterLesTokens();
-      composant.changerDeSujet();
+      // Le verdict dépend de la destination : le composant affiché s'analyse de nouveau, sans que sa vue disparaisse.
+      relancerLAnalyse = modeAffiche() === 'composant' && composant.estAnalysee() && composantId !== undefined && !occupee;
+      if (relancerLAnalyse) {
+        reanalyseDuComposant = true;
+        composant.figer(true);
+      } else composant.changerDeSujet();
       // Rien ne disparaît : la vue des tokens affichée attend la lecture de la nouvelle destination, cases et Publier grisés.
       if (modeAffiche() === 'tokens' && message.settings.tokens && tokens.resumeDuChoix() !== null) {
         relectureDesTokens = true;
@@ -561,6 +574,7 @@ function traiterLeMessage(message: PluginMessage): void {
       oublier('composant');
     }
     destinationCourante = destination;
+    if (relancerLAnalyse) demanderAnalyse(composant);
     // Réactivée, la carte revient vide : le sandbox relit les collections. Au
     // premier `settings`, le résumé a pu arriver avant lui et reste.
     if (message.settings.tokens && gestionDesTokens === false) {
