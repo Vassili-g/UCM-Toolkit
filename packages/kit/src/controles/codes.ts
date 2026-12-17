@@ -39,7 +39,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C19', familles: ['liaisons'], types: ['corriger'], sens: 'Un layer est lié à un token d’un autre composant.' },
   { code: 'C20', familles: ['liaisons'], types: ['corriger'], sens: 'Un token du composant vise, dans les couches de référence, une couche ou une cible que son rôle n’admet pas.' },
   { code: 'C21', familles: ['liaisons'], types: ['verifier'], sens: 'Un layer est lié à un token que les autres variants ne lient pas.', structureLibre: true },
-  { code: 'C22', familles: ['liaisons'], types: ['corriger'], sens: 'Le nom du token lié porte une autre valeur d’axe que celle du variant.' },
+  { code: 'C22', familles: ['liaisons'], types: ['corriger'], sens: 'Le nom du token lié porte une autre valeur d’axe que celle du variant.', structureLibre: true },
   { code: 'C24', familles: ['liaisons'], types: ['corriger'], sens: 'Un layer lie un token d’un autre rôle que celui qu’il attend, ou ne reprend pas la liaison du variant modèle.', structureLibre: true },
   { code: 'C25', familles: ['liaisons'], types: ['corriger'], sens: 'Une peinture unie visible n’est liée à aucun token.', structureLibre: true },
   { code: 'C29', familles: ['tailles'], types: ['corriger'], sens: 'Une longueur écrite en dur n’est liée à aucune variable.', structureLibre: true },

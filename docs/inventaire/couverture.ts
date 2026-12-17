@@ -80,6 +80,10 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
   ],
   "export ./controles": [
     {
+      motif: "Les listes de mots des variantes servent à la Configuration d'Architect.",
+      noms: ["variantesLibresAConfigurer"],
+    },
+    {
       motif: "Liste tirée de CODES_DES_CONSTATS, dont la page montre déjà chaque code.",
       noms: ["CONSTATS_DE_LA_STRUCTURE_LIBRE"],
     },

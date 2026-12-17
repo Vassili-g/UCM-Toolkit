@@ -77,9 +77,10 @@ export function lireLesChoixDesComposants(api: PortDeLibraryChoisie): ChoixDeCom
     if (!Array.isArray(brut)) return [];
     return brut.flatMap((choix: unknown) => {
       if (!choix || typeof choix !== 'object') return [];
-      const { cle, nom, unites } = choix as Record<string, unknown>;
+      const { cle, nom, unites, mots } = choix as Record<string, unknown>;
+      const motsLus = lireLesMots(mots);
       return typeof cle === 'string' && cle !== '' && typeof nom === 'string' && Array.isArray(unites) && unites.every((unite) => typeof unite === 'string')
-        ? [{ cle, nom, unites: normaliserLesCollections(unites) }] : [];
+        ? [{ cle, nom, unites: normaliserLesCollections(unites), ...(motsLus ? { mots: motsLus } : {}) }] : [];
     });
   } catch { return []; }
 }
@@ -90,13 +91,25 @@ export function lireLeChoixDuComposant(api: PortDeLibraryChoisie, cle: string): 
 }
 
 /** `null` retire le choix propre et rétablit le choix du fichier. */
-export function rangerLeChoixDuComposant(api: PortDeLibraryChoisie, cle: string, choix: { readonly nom: string; readonly unites: readonly string[] } | null): boolean {
+export function rangerLeChoixDuComposant(api: PortDeLibraryChoisie, cle: string, choix: Omit<ChoixDeComposant, 'cle'> | null): boolean {
   try {
     const choixRange = lireLesChoixDesComposants(api).filter((autre) => autre.cle !== cle);
-    if (choix !== null) choixRange.push({ cle, nom: choix.nom, unites: normaliserLesCollections(choix.unites) });
+    const mots = choix && lireLesMots(choix.mots);
+    if (choix !== null) choixRange.push({ cle, nom: choix.nom, unites: normaliserLesCollections(choix.unites), ...(mots ? { mots } : {}) });
     choixRange.sort((a, b) => a.cle.localeCompare(b.cle));
     const texte = choixRange.length === 0 ? '' : JSON.stringify(choixRange);
     if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsParComposant) !== texte) api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsParComposant, texte);
     return true;
   } catch { return false; }
+}
+
+/** Une entrée illisible ne retire pas les choix valides des autres propriétés. */
+function lireLesMots(brut: unknown): ChoixDeComposant['mots'] {
+  if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return undefined;
+  const proprietes = Object.entries(brut).sort(([a], [b]) => a.localeCompare(b)).flatMap(([nom, valeurs]) => {
+    if (!valeurs || typeof valeurs !== 'object' || Array.isArray(valeurs)) return [];
+    const valides = Object.entries(valeurs).filter(([, mot]) => mot === null || (typeof mot === 'string' && mot !== '')).sort(([a], [b]) => a.localeCompare(b));
+    return valides.length ? [[nom, Object.fromEntries(valides)]] : [];
+  });
+  return proprietes.length ? Object.fromEntries(proprietes) : undefined;
 }

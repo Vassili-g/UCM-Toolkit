@@ -101,6 +101,8 @@ export interface ExclusionsDeLExport {
   modes: Record<string, string[]>;
 }
 
+export type MotsDesVariants = Readonly<Record<string, Readonly<Record<string, string | null>>>>;
+
 export interface CatalogueDeReference {
   version: 1;
   /** Présente pour un catalogue de tokens marqués ; absente pour les valeurs Figma en pourcentage. */
@@ -116,6 +118,8 @@ export interface CatalogueDeReference {
    * seulement quand un choix est rangé ; absent, vide ou sans nom qui désigne une collection du catalogue (`choixDeCollectionsApplicable`), la détection par le nom du jeu reste seule. `variablesDuComposantLibre` lit la règle.
    */
   collectionsDuComposant?: readonly string[];
+  /** En structure libre, mots choisis par propriété et valeur du composant analysé ; `null` déclare une valeur sans token propre. */
+  motsDesVariants?: MotsDesVariants;
   collections: CollectionDuCatalogue[];
   variables: VariableDuCatalogue[];
   /** Absent : l'inventaire des libraries n'a pas été lu (permission, refus), et aucun contrôle ne conclut qu'une library n'est plus activée. */

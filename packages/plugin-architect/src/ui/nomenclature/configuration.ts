@@ -279,12 +279,72 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   const aideDuFichier = document.createElement('p');
   aideDuFichier.className = 'field-help';
   const sectionDesAutres = section(creerIntertitre(TEXTES.autresComposants), aideDesAutres, listeDesAutres, aideDuFichier);
-  panneauDesComposants.append(sansComposant, sectionDesCollectionsDeTokens, sectionDesAutres);
+  const titreDesVariantes = creerIntertitre('');
+  const aideDesVariantes = document.createElement('p');
+  aideDesVariantes.className = 'field-help';
+  aideDesVariantes.textContent = TEXTES.variantesDuComposantAide;
+  const listeDesVariantes = document.createElement('div');
+  listeDesVariantes.className = 'config-liste';
+  const sectionDesVariantes = section(titreDesVariantes, aideDesVariantes, listeDesVariantes);
+  sectionDesVariantes.hidden = true;
+  panneauDesComposants.append(sansComposant, sectionDesCollectionsDeTokens, sectionDesVariantes, sectionDesAutres);
   let configurationDesTokens: Extract<MessageDeConfiguration, { type: 'configuration' }> | null = null;
   let choixDesTokens = new Set<string>();
   let identiteDeLArbre = '';
   let lignesDeTokens: { collection: CollectionConfiguree; ligne: LigneDeCollection; groupes: { nom: string; ligne: LigneDeCollection }[]; bloc: HTMLElement }[] = [];
   let collectionsAMontrer = false;
+  let motsChoisis: Record<string, Record<string, string | null>> = {};
+  let listesDeMots: { propriete: string; valeur: string; mots: readonly string[]; liste: HTMLSelectElement }[] = [];
+
+  function poserLesOptionsDeMots(): void {
+    for (const { propriete, valeur, mots, liste } of listesDeMots) {
+      const mot = motsChoisis[propriete]?.[valeur];
+      const pris = new Set(Object.entries(motsChoisis).flatMap(([p, valeurs]) => Object.entries(valeurs).flatMap(([v, m]) => p === propriete && v === valeur ? [] : m === null ? [] : [m])));
+      liste.replaceChildren(...['', ...mots.filter((m) => !pris.has(m)), '/'].map((m) => {
+        const option = document.createElement('option');
+        option.value = m;
+        option.textContent = m === '' ? TEXTES.motAChoisir : m === '/' ? TEXTES.aucunTokenDeVariant : m;
+        return option;
+      }));
+      liste.value = mot === null ? '/' : mot ?? '';
+    }
+  }
+
+  function poserLesVariantes(message: Extract<MessageDeConfiguration, { type: 'configuration' }>): void {
+    const { composant, variantes } = message;
+    sectionDesVariantes.hidden = !composant || !variantes?.length || message.collections === undefined;
+    titreDesVariantes.textContent = composant ? TEXTES.variantesDuComposant(composant.nom) : '';
+    motsChoisis = Object.fromEntries(Object.entries(composant?.mots ?? {}).map(([nom, valeurs]) => [nom, { ...valeurs }]));
+    listesDeMots = [];
+    listeDesVariantes.replaceChildren();
+    if (!composant) return;
+    for (const propriete of variantes ?? []) {
+      const label = document.createElement('p'); label.className = 'field-label'; label.textContent = propriete.nom;
+      listeDesVariantes.append(label);
+      for (const valeur of propriete.valeurs) {
+        const ligne = document.createElement('div'); ligne.className = 'config-ligne config-valeur';
+        const nom = document.createElement('code'); nom.className = 'config-nom'; nom.textContent = valeur.nom;
+        ligne.append(nom);
+        if (valeur.memeNom) {
+          const detail = document.createElement('span'); detail.className = 'config-detail'; detail.textContent = TEXTES.memeNomDeVariant;
+          ligne.append(detail);
+        } else {
+          const liste = document.createElement('select'); liste.className = 'input'; liste.setAttribute('aria-label', TEXTES.motDesTokens(valeur.nom));
+          listesDeMots.push({ propriete: propriete.nom, valeur: valeur.nom, mots: valeur.mots, liste });
+          liste.addEventListener('change', () => {
+            const mot = liste.value === '/' ? null : liste.value;
+            const valeurs = motsChoisis[propriete.nom] ??= {};
+            if (mot === '') delete valeurs[valeur.nom]; else valeurs[valeur.nom] = mot;
+            poserLesOptionsDeMots();
+            versSandbox({ type: 'ranger-mot', composant: composant.cle, nom: composant.nom, propriete: propriete.nom, valeur: valeur.nom, mot });
+          });
+          ligne.append(liste);
+        }
+        listeDesVariantes.append(ligne);
+      }
+    }
+    poserLesOptionsDeMots();
+  }
 
   function rangerLesCollectionsCochees(collection: CollectionConfiguree, groupe: string | null, cochee: boolean): void {
     const composant = configurationDesTokens?.composant;
@@ -343,6 +403,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
       identiteDeLArbre = '';
     }
     poserLesAutresComposants(message);
+    poserLesVariantes(message);
     if (collections === undefined || !composant) return;
     choixDesTokens = new Set(composant.unites);
     sansCollectionDeVariables.hidden = collections.length > 0;
@@ -392,7 +453,8 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
       const ligne = document.createElement('div');
       ligne.className = 'config-ligne';
       const nom = document.createElement('code'); nom.className = 'config-nom'; nom.textContent = composant.nom;
-      const detail = document.createElement('span'); detail.className = 'config-detail'; detail.textContent = composant.unites.join(', ');
+      const nombreDeMots = Object.values(composant.mots ?? {}).reduce((somme, valeurs) => somme + Object.keys(valeurs).length, 0);
+      const detail = document.createElement('span'); detail.className = 'config-detail'; detail.textContent = [composant.unites.join(', '), ...(nombreDeMots ? [TEXTES.motsChoisis(nombreDeMots)] : [])].filter(Boolean).join(' · ');
       ligne.append(creerDepliage(composant.nom, false, contenu), nom, detail);
       const bloc = document.createElement('div'); bloc.append(ligne, contenu); return bloc;
     }));

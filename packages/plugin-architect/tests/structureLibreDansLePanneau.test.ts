@@ -49,6 +49,16 @@ function monterLePanneauLibre(surcharge: Partial<AnalyseRecue> = {}, architectur
 
 const actions = (racine: ElementDeTest): string[] => racine.querySelectorAll('.carte-constat-actions button').map((bouton) => bouton.textContent);
 
+test('5.7-B : la carte C22 libre cite positive et arrive décochée', () => {
+  const source = parId('C16:8');
+  const constat: Constat = { ...source, id: 'C22:libre', code: 'C22', faits: { champ: 'fills', axe: 'Severity', valeur: 'success', segment: 'error', token: 'feedback/danger/background', mot: 'positive' }, correction: { ...source.correction!, id: 'C22:libre', avant: 'feedback/danger/background', apres: { cle: 'positive', nom: 'feedback/positive/background' } } };
+  const { racine } = monterLePanneauLibre({ constats: [constat], tous: [constat] });
+  assert.ok(racine.textContent.includes('Dans la Configuration, success prend le mot positive.'), racine.textContent);
+  const cases = racine.querySelectorAll('input').filter((e) => e.type === 'checkbox');
+  assert.ok(cases.length > 0);
+  assert.ok(cases.every((e) => !e.checked));
+});
+
 test('hors UCM sans constat, Constats reste ouvert et Règles quitte la navigation', () => {
   const hote = document.createElement('div');
   const coquille = creerCoquille(hote, () => {}, { poignee: false });

@@ -11,6 +11,7 @@ import type { CatalogueDeReference, VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
 import { axesDuReleve, constatDuComposant, estUnePieceInterne, nomLibrePourLaVariante, segmentEcritPourLaValeur, tokensDuComposant, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { champSansEffet, lecturesDesPeintures, liaisonARetirer } from './liaisonsSansEffet.js';
+import { varianteSansTokenLibre } from './nommage.js';
 import { identiteDuCalque, lectureManquee, liaisonsPropres, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 const cleDuChemin = (layer: LayerLu, variant: VariantLu): string => JSON.stringify(identiteDuCalque(variant, layer).chemin);
@@ -50,6 +51,7 @@ interface Proposition { layer: LayerLu; liaison: LiaisonLue; constat: Constat }
 
 function propositions(releve: ReleveDeComposant, catalogue: CatalogueDeReference, modele: VariantLu): Proposition[] {
   const libre = catalogue.architecture === 'libre';
+  if (libre && varianteSansTokenLibre(modele, catalogue.motsDesVariants)) return [];
   const axes = libre ? {} : axesDuReleve(releve, catalogue);
   const tokens = tokensDuComposant(releve, catalogue);
   const trouvees: Proposition[] = [];
@@ -61,7 +63,7 @@ function propositions(releve: ReleveDeComposant, catalogue: CatalogueDeReference
       const token = tokens.find((entree) => entree.variable.cle === source.cle);
       if (!token || (libre ? !token.valeursLibres?.length : token.lecture.length === 0)) continue;
       for (const vise of releve.variants) {
-        if (vise.id === modele.id) continue;
+        if (vise.id === modele.id || (libre && varianteSansTokenLibre(vise, catalogue.motsDesVariants))) continue;
         const constat = constatDeLaPropagation(releve, catalogue, modele, layer, liaison, source, token, axes, vise);
         if (constat) trouvees.push({ layer, liaison, constat });
       }
@@ -110,6 +112,7 @@ export function candidatsDeModele(releve: ReleveDeComposant, catalogue: Catalogu
     let modele: VariantLu | undefined;
     let max = 0;
     for (const variant of releve.variants) {
+      if (catalogue.architecture === 'libre' && varianteSansTokenLibre(variant, catalogue.motsDesVariants)) continue;
       const nombre = variant.layers.reduce((somme, layer) => somme + liaisonsPropres(layer).filter((liaison) => sorteDe(liaison) === sorte).length, 0);
       if (nombre > max) { max = nombre; modele = variant; }
     }

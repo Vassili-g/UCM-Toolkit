@@ -78,7 +78,7 @@ import { constatsDuMoteur, sansLesDoublonsDuMoteur, sansLesPointsDUnProprietaire
 import { avecLesMentionsDeLayers } from '../mentionsDesConstats';
 import { enregistrerLesImports, idsDesLocales, lireLesVariables } from '../lecture';
 import { sujetDe, type PortDuComposant } from '../lectureDuComposant';
-import { lireLaLibraryRangee, lireLeChoixDuComposant } from '../ecriture/configuration';
+import { lireLaLibraryRangee, lireLeChoixDuComposant, lireLesChoixDesComposants } from '../ecriture/configuration';
 import { variablesDuComposantLibre } from '@ucm-kit/core/controles';
 import { propositionsRetirees, separerLesIgnores } from '../ecriture/ignores';
 import { lireLesIgnores, lireLesJustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
@@ -1270,7 +1270,8 @@ export async function catalogueDeFigma(releve: ReleveDeComposant, jeton: JetonDA
   const retenues: { actives?: LibrariesActives } = {};
   const choix = collectionsChoisies(contexte.figma, releve.jeu?.cle ?? '');
   const lu = avecLesFondsDElevation(await catalogueSansFonds(releve, jeton, contexte, cooperation, libraries, inventaires, options, retenues));
-  const catalogue = choix === undefined ? lu : { ...lu, collectionsDuComposant: choix };
+  const mots = fichierEnStructureLibre(contexte.figma) ? lireLesChoixDesComposants(contexte.figma).find((c) => c.cle === releve.jeu?.cle)?.mots : undefined;
+  const catalogue = { ...lu, ...(choix === undefined ? {} : { collectionsDuComposant: choix }), ...(mots ? { motsDesVariants: mots } : {}) };
   const page = fondDeLaPageFigma(contexte.figma.currentPage);
   const avecLesLibraries = retenues.actives ? { ...catalogue, librariesActives: retenues.actives } : catalogue;
   return page ? { ...avecLesLibraries, fondDeLaPageFigma: page } : avecLesLibraries;

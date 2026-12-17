@@ -284,6 +284,10 @@ export const TEXTES_DES_CONSTATS = {
     aucuneGarantiePageFigma: 'Aucune garantie d’UCM Palettes ne s’applique au fond de la page Figma.',
     aucuneGarantieStatut: (composant: string): string => `Vérifiez le fond sur lequel ${composant} se pose`,
     manqueDeContrasteStatut: 'Réglez la palette dans UCM Palettes',
+    // La paire qu'UCM Palettes ne garantit pas : régler la palette ne la corrige pas, il faut une autre couleur.
+    manqueDeContrasteReliezLeLayerStatut: (variable: string): string => `Liez le layer à \`${variable}\``,
+    manqueDeContrasteReliezLeTokenStatut: (token: string, variable: string): string => `Liez le token \`${token}\` à \`${variable}\``,
+    manqueDeContrasteAutreCouleurStatut: 'Choisissez une couleur qui atteint le seuil sur ce fond',
     // Structure libre : le seuil du WCAG sans garantie de palette. Provisoire : à relire par le mainteneur.
     manqueDeContrasteLibre: (rapport: string, seuil: string, modes: string | null): string =>
       `Le texte a un contraste de ${rapport}${modes !== null ? ` en ${modes}` : ''} sur son fond, sous le seuil de ${seuil}. Une variante inactive n’est pas tenue à ce seuil.`,
@@ -320,6 +324,7 @@ export const TEXTES_DES_CONSTATS = {
     autreValeur: (champ: string, token: string, paireDuToken: string): string =>
       `Le ${champ} est lié à \`${token}\`. Ce token correspond à une autre variante, ${paireDuToken}.`,
     autreValeurStatut: 'Créez le token de cette variante, puis liez-le',
+    motDeLaVariante: (valeur: string, mot: string): string => `Dans la Configuration, ${valeur} prend le mot ${mot}.`,
     // C17, C24 : un rôle qui ne convient pas au layer.
     autreRole: (champ: string, token: string, role: string, attendu: string): string =>
       `Le ${champ} est lié à \`${token}\`, de rôle ${role}. Il faut un token ${attendu} pour ce layer.`,

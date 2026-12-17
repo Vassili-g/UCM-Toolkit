@@ -21,6 +21,33 @@ const collections = [
 ];
 const choix = { cle: 'cle-alert', nom: 'Alert', unites: ['Tokens/feedback'] };
 
+test('5.7-B : Variantes montre Même nom et les mots libres sans choix implicite', async () => {
+  const b = await banc();
+  const variantes = [{ nom: 'Severity', valeurs: [
+    { nom: 'info', memeNom: true, mots: [] },
+    ...['success', 'warning', 'error'].map((nom) => ({ nom, memeNom: false, mots: ['positive', 'caution', 'danger'] })),
+  ] }];
+  b.envoyer({ collections, composant: choix, composants: [], variantes });
+  assert.ok(b.panneau('composants').textContent.includes('Variantes d’Alert'));
+  assert.equal(b.ligne('info').querySelector('.config-detail')?.textContent, 'Même nom');
+  const liste = b.ligne('success').querySelector('select')!;
+  assert.ok(liste);
+  assert.equal(liste.getAttribute('aria-label'), 'Mot des tokens pour success');
+  assert.deepEqual(liste.children.map((e) => e.textContent), ['À choisir', 'positive', 'caution', 'danger', 'Aucun token']);
+  assert.equal(liste.value, '');
+  liste.value = 'positive'; liste.dispatchEvent(new Event('change'));
+  assert.deepEqual(envoyes.at(-1), { type: 'ranger-mot', composant: choix.cle, nom: choix.nom, propriete: 'Severity', valeur: 'success', mot: 'positive' });
+  assert.equal(b.ligne('warning').querySelector('select')!.children.some((e) => e.value === 'positive'), false);
+  b.envoyer({ collections, composant: choix, composants: [], variantes: [] });
+  assert.equal(b.panneau('composants').children.find((e) => e.textContent.includes('Variantes d’Alert'))?.hidden, true);
+});
+
+test('5.7-B : Autres composants compte les mots dont Aucun token', async () => {
+  const b = await banc();
+  b.envoyer({ collections, composant: choix, composants: [{ cle: 'button', nom: 'Button', unites: ['Tokens/button'], mots: { Severity: { success: 'positive', error: null } } }] });
+  assert.equal(b.ligne('Button').querySelector('.config-detail')!.textContent, 'Tokens/button · 2 mots choisis');
+});
+
 async function banc() {
   const [{ monterConfiguration }, { creerFrontiere }] = await modules;
   envoyes.length = 0; defilements.length = 0;

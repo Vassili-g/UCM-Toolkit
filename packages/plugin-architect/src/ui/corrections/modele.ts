@@ -277,7 +277,9 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
         const mention = axe === null ? null : mentionDUneVariante(contexte.composant, contexte.variants, `${axe}=${valeur}`);
         return mention === null ? valeur : citer(mention);
       };
-      phrase = morceauxAvecMentions(T.utiliseLesTokensDe(cite(unique[2]), cite(unique[1]), constats.every(({ code }) => code === 'C16')), mentions);
+      const mot = texte(faitsPremiers.mot);
+      phrase = morceauxAvecMentions(T.utiliseLesTokensDe(cite(mot ? String(faitsPremiers.valeur) : unique[2]), cite(mot ? String(faitsPremiers.segment) : unique[1]), constats.every(({ code }) => code === 'C16')), mentions);
+      if (mot) phrase = [...phrase, '. ', TEXTES_DES_CONSTATS.aFaireDuComposant.motDeLaVariante(String(faitsPremiers.valeur), mot)];
     } else jetons = unique ? [unique[1], unique[2]] : null;
   } else if (genre === 'texte') {
     phrase = [T.lierLeTexte];

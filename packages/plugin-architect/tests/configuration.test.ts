@@ -220,6 +220,48 @@ test('un autre niveau périme l’analyse ; le même niveau ou un stockage qui l
 
 const CLE_COLLECTIONS = `${ESPACE_ARCHITECT}/${CLES_D_ARCHITECT.collectionsDuComposant}`;
 
+test('5.7-B : les mots se rangent avec les unités, périment et se retirent', async () => {
+  const b = banc([], { donnees: new Map([[CLE_COLLECTIONS, '["Btn"]']]) });
+  const demande = { type: 'ranger-mot' as const, composant: 'cle-alert', nom: 'Alert', propriete: 'Severity', valeur: 'success', mot: 'positive' };
+  await traiter({ ...demande, mot: '' }, b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma), []);
+  assert.deepEqual(await changements(b, demande), { perimes: 1, entrees: ['configuration'] });
+  assert.deepEqual(await changements(b, demande), { perimes: 0, entrees: [] });
+  assert.deepEqual(lireLesChoixDesComposants(b.figma), [{ cle: 'cle-alert', nom: 'Alert', unites: [], mots: { Severity: { success: 'positive' } } }]);
+  assert.deepEqual(lireLeChoixDuComposant(b.figma, 'cle-alert'), []);
+  await traiter({ type: 'ranger-collections', composant: 'cle-alert', nom: 'Alert', noms: ['Tokens/feedback'] }, b.contexte);
+  assert.equal(lireLesChoixDesComposants(b.figma)[0].mots?.Severity.success, 'positive');
+  await traiter({ ...demande, valeur: 'error', mot: null }, b.contexte);
+  await traiter({ ...demande, mot: '' }, b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma)[0].mots, { Severity: { error: null } });
+  await traiter({ type: 'retirer-choix-composant', composant: 'cle-alert' }, b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma), []);
+  reinitialiserLAnalyse();
+});
+
+test('5.7-B : le catalogue et les listes ne portent que les mots du composant analysé', async () => {
+  reinitialiserLAnalyse();
+  const b = banc([]);
+  Object.assign(b.figma, { currentPage: {}, variables: {
+    getLocalVariableCollectionsAsync: async () => [{ id: 'tokens', key: 'tokens', name: 'Tokens', modes: [], remote: false }],
+    getLocalVariablesAsync: async () => ['info', 'positive', 'caution', 'danger'].map((mot) => ({ id: mot, key: mot, name: `feedback/${mot}/background`, variableCollectionId: 'tokens', resolvedType: 'COLOR', valuesByMode: {} })),
+  } });
+  await traiter({ type: 'ranger-collections', composant: 'cle-alert', nom: 'Alert', noms: ['Tokens/feedback'] }, b.contexte);
+  await traiter({ type: 'ranger-mot', composant: 'cle-alert', nom: 'Alert', propriete: 'Severity', valeur: 'success', mot: 'positive' }, b.contexte);
+  const alert = { jeu: { cle: 'cle-alert', nom: 'Alert' }, variants: [], proprietes: [{ nom: 'Severity', type: 'VARIANT', valeurs: ['info', 'success', 'warning', 'error'] }] } as unknown as ReleveDeComposant;
+  assert.deepEqual((await catalogueDeFigma(alert, { leve: false }, b.contexte)).motsDesVariants, { Severity: { success: 'positive' } });
+  assert.equal((await catalogueDeFigma({ ...alert, jeu: { ...alert.jeu, cle: 'cle-carte' } }, { leve: false }, b.contexte)).motsDesVariants, undefined);
+  const identite = commencerUneAnalyse('cle-alert', [], b.contexte); retenirLesCorrections(identite, [], alert);
+  await traiter({ type: 'lire-configuration' }, b.contexte);
+  assert.deepEqual(b.derniere().variantes?.[0], { nom: 'Severity', valeurs: [
+    { nom: 'info', memeNom: true, mots: [] },
+    { nom: 'success', memeNom: false, mots: ['positive', 'caution', 'danger'] },
+    { nom: 'warning', memeNom: false, mots: ['caution', 'danger'] },
+    { nom: 'error', memeNom: false, mots: ['caution', 'danger'] },
+  ] });
+  reinitialiserLAnalyse();
+});
+
 test('5.7-A : un choix propre vaut pour Alert seul, son retrait rend le choix du fichier', async () => {
   const b = banc([], { donnees: new Map([[CLE_COLLECTIONS, '["Btn"]']]) });
   await traiter({ type: 'ranger-collections', composant: 'cle-alert', nom: 'Alert', noms: ['Tokens/feedback'] }, b.contexte);

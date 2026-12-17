@@ -16,7 +16,7 @@
  * (origine `configuration`) ; un refus d'écriture ou une valeur identique ne change rien.
  */
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
-import { choixDeCollectionsApplicable, variablesDuComposantLibre } from '@ucm-kit/core/controles';
+import { choixDeCollectionsApplicable, variablesDuComposantLibre, variantesLibresAConfigurer } from '@ucm-kit/core/controles';
 import { choisirLaLibrary, lireLesLibraries, type CollectionDeLibrary, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 
 import { lireLaLibraryRangee, lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants, rangerLeChoixDuComposant, rangerLaLibrary, rangerLesCollections } from '../ecriture/configuration';
@@ -29,7 +29,7 @@ import { liaisonsRetenues } from './bibliotheque';
 import type { CollectionConfiguree, DemandeDeConfiguration, LibraryConfiguree, NiveauDAccessibilite } from '../messages/configuration';
 import type { Contexte, Traiter } from './contexte';
 
-export const TYPES: readonly DemandeDeConfiguration['type'][] = ['lire-configuration', 'ranger-library', 'ranger-collections', 'retirer-choix-composant', 'ranger-niveau', 'annuler-structure'];
+export const TYPES: readonly DemandeDeConfiguration['type'][] = ['lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'retirer-choix-composant', 'ranger-niveau', 'annuler-structure'];
 
 export const CLE_DU_NIVEAU = `${ESPACE_ARCHITECT}.${CLES_D_ARCHITECT.niveauDeContraste}`;
 
@@ -71,33 +71,45 @@ function groupesDesVariables(variables: readonly { readonly nom: string }[]): No
 }
 
 /** Une lecture locale refusée garde les collections déjà lues, avec les groupes acquis. */
-async function collectionsDuFichier(figma: PluginAPI): Promise<readonly CollectionConfiguree[]> {
+async function collectionsDuFichier(figma: PluginAPI, noms: { nom: string; variables: readonly { readonly nom: string }[] }[]): Promise<readonly CollectionConfiguree[]> {
   const collections: CollectionConfiguree[] = [];
   try {
     const locales = (await figma.variables.getLocalVariableCollectionsAsync()).filter((collection) => !collection.remote);
     let variables: readonly Variable[] = [];
     try { variables = await figma.variables.getLocalVariablesAsync(); } catch { /* Les collections restent disponibles sans leurs variables. */ }
-    for (const collection of locales) collections.push({ nom: collection.name, library: null, cochee: false, groupes: groupesDesVariables(variables.filter((variable) => variable.variableCollectionId === collection.id).map((variable) => ({ nom: variable.name }))) });
+    for (const collection of locales) {
+      const membres = variables.filter((variable) => variable.variableCollectionId === collection.id).map((variable) => ({ nom: variable.name }));
+      noms.push({ nom: collection.name, variables: membres });
+      collections.push({ nom: collection.name, library: null, cochee: false, groupes: groupesDesVariables(membres) });
+    }
   } catch { /* Une lecture refusée ne fournit aucune collection locale. */ }
   return collections;
 }
 
 /** Les collections locales et de la library retenue ; `undefined` en structure UCM. */
-async function collectionsAChoisir(figma: PluginAPI, library: string | null, lues: readonly CollectionDeLibrary[]): Promise<readonly CollectionConfiguree[] | undefined> {
-  if (!fichierEnStructureLibre(figma)) return undefined;
+async function collectionsAChoisir(figma: PluginAPI, library: string | null, lues: readonly CollectionDeLibrary[]) {
+  if (!fichierEnStructureLibre(figma)) return {};
   const courante = analyseCourante();
   const rangees = new Set(courante ? lireLeChoixDuComposant(figma, courante.sujet) : lireLesCollectionsRangees(figma));
-  const locales = await collectionsDuFichier(figma);
+  const noms: { nom: string; variables: readonly { readonly nom: string }[] }[] = [];
+  const locales = await collectionsDuFichier(figma, noms);
+  noms.push(...lues.filter((collection) => collection.library === library));
   const distantes = lues.filter((collection) => collection.library === library).map(({ nom, library: origine, variables }) => ({ nom, library: origine, cochee: false, groupes: groupesDesVariables(variables) }));
-  return [...locales, ...distantes].map((collection) => ({ ...collection, cochee: rangees.has(collection.nom) }));
+  const releve = courante ? releveDeLAnalyse(courante) : null;
+  const mots = lireLesChoixDesComposants(figma).find((c) => c.cle === releve?.jeu.cle)?.mots;
+  return {
+    collections: [...locales, ...distantes].map((collection) => ({ ...collection, cochee: rangees.has(collection.nom) })),
+    ...(releve?.proprietes.some((p) => p.type === 'VARIANT') ? { variantes: variantesLibresAConfigurer(releve, noms, [...rangees], mots) } : {}),
+  };
 }
 
 function choixDeLaConfiguration(figma: PluginAPI) {
   if (!fichierEnStructureLibre(figma)) return {};
   const courante = analyseCourante();
   const releve = courante ? releveDeLAnalyse(courante) : null;
+  const mots = lireLesChoixDesComposants(figma).find((c) => c.cle === releve?.jeu.cle)?.mots;
   return {
-    composant: releve ? { cle: releve.jeu.cle, nom: releve.jeu.nom, unites: lireLeChoixDuComposant(figma, releve.jeu.cle) } : null,
+    composant: releve ? { cle: releve.jeu.cle, nom: releve.jeu.nom, unites: lireLeChoixDuComposant(figma, releve.jeu.cle), ...(mots ? { mots } : {}) } : null,
     composants: lireLesChoixDesComposants(figma),
     choixDuFichier: lireLesCollectionsRangees(figma),
   };
@@ -114,7 +126,7 @@ async function lireLaConfiguration(contexte: Contexte): Promise<void> {
   }
   if (lecture === null || lecture.etat === 'illisible') {
     const collections = await collectionsAChoisir(figma, null, []);
-    contexte.envoyer({ type: 'configuration', library: null, candidates: [], niveau, ...(collections ? { collections } : {}), ...choixDeLaConfiguration(figma) });
+    contexte.envoyer({ type: 'configuration', library: null, candidates: [], niveau, ...collections, ...choixDeLaConfiguration(figma) });
     return;
   }
   const comptes = new Map(choisirLaLibrary(lecture.collections, liaisonsRetenues()).candidates.map(({ library, liaisons }) => [library, liaisons]));
@@ -124,7 +136,7 @@ async function lireLaConfiguration(contexte: Contexte): Promise<void> {
   const composant = choixDeLaConfiguration(figma).composant;
   const choisie = libraryDeReference(lecture.collections, liaisonsRetenues(), lireLaLibraryRangee(figma), composant?.nom, composant?.unites);
   const collections = await collectionsAChoisir(figma, choisie, lecture.collections);
-  contexte.envoyer({ type: 'configuration', library: candidates.find((candidate) => candidate.cle === choisie) ?? null, candidates, niveau, ...(collections ? { collections } : {}), ...choixDeLaConfiguration(figma) });
+  contexte.envoyer({ type: 'configuration', library: candidates.find((candidate) => candidate.cle === choisie) ?? null, candidates, niveau, ...collections, ...choixDeLaConfiguration(figma) });
 }
 
 async function annulerLaStructure(demande: number, contexte: Contexte): Promise<void> {
@@ -169,13 +181,29 @@ export const traiter: Traiter<DemandeDeConfiguration> = async (demande, contexte
     case 'ranger-collections': {
       if (demande.composant !== undefined) {
         const avant = JSON.stringify(lireLesChoixDesComposants(contexte.figma));
-        if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom ?? demande.composant, unites: demande.noms }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
+        const mots = lireLesChoixDesComposants(contexte.figma).find((c) => c.cle === demande.composant)?.mots;
+        if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom ?? demande.composant, unites: demande.noms, ...(mots ? { mots } : {}) }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
         await lireLaConfiguration(contexte);
         return;
       }
       // Seule une liste rangée et différente de l'ancienne change la configuration ; un refus d'écriture ou la même liste n'invalide rien.
       const avant = lireLesCollectionsRangees(contexte.figma);
       if (rangerLesCollections(contexte.figma, demande.noms) && JSON.stringify(avant) !== JSON.stringify(lireLesCollectionsRangees(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
+      await lireLaConfiguration(contexte);
+      return;
+    }
+    case 'ranger-mot': {
+      const choix = lireLesChoixDesComposants(contexte.figma);
+      const avant = JSON.stringify(choix);
+      const courant = choix.find((c) => c.cle === demande.composant);
+      if (demande.mot === '' && courant?.mots?.[demande.propriete]?.[demande.valeur] === undefined) {
+        await lireLaConfiguration(contexte);
+        return;
+      }
+      const valeurs = { ...courant?.mots?.[demande.propriete], [demande.valeur]: demande.mot };
+      if (demande.mot === '') delete valeurs[demande.valeur];
+      const mots = { ...courant?.mots, [demande.propriete]: valeurs };
+      if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom, unites: courant?.unites ?? [], mots }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
       await lireLaConfiguration(contexte);
       return;
     }

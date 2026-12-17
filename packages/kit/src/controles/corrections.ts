@@ -9,6 +9,7 @@ import { liaisonsDePeintureDUneLibraryAbsente, longueurDuLayer, verdictDeLaValeu
 import type { Constat, Correction } from './constat.js';
 import { axesDuReleve, axesDuReleveParEtapes, candidatsLibresParEtapes, estLaFamilleCouleur, estUnePieceInterne, etatReconnu, memeValeurDAxe, rangDuSegmentDAxe, roleDuToken, segmentDAxe, segmentEcritPourLaValeur, tokenVautPourLeLayer, tokensDuComposant, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { scopeAdmetLeChamp } from './portees.js';
+import { nomLibrePourLaVariante, varianteSansTokenLibre } from './nommage.js';
 import { rolesAdmisDuLayer } from './mapping.js';
 import { combinaisonDesModesParDefaut, combinaisonDuLayer, couleurDeLiaison, type NiveauWcag } from './accessibilite.js';
 import { gardeLeDessin, memeCouleur } from './gardeDuDessin.js';
@@ -587,7 +588,15 @@ function* corrigerAxe(constat: Constat, releve: ReleveDeComposant, catalogue: Ca
   const axe = Object.entries(index.axes()).find(([, propriete]) => formeReconnue(propriete.nom) === formeReconnue(nomAxe ?? '')) as [AxeDuComposant, NonNullable<ReturnType<typeof axesDuReleve>[AxeDuComposant]>] | undefined;
   const tokens = yield* index.tokens();
   const token = tokens.find((entree) => entree.variable.nom === nomToken);
-  if (!nomToken || !variant || !layer || !liaison || !axe || !token) return undefined;
+  if (!nomToken || !variant || !layer || !liaison || !token) return undefined;
+  if (index.libre) {
+    if (varianteSansTokenLibre(variant, catalogue.motsDesVariants)) return undefined;
+    const nom = nomLibrePourLaVariante(token, variant, tokens, nomAxe);
+    const candidats = presentesDeLaCollection(index, nom, liaison).filter((v) => v.type === token.variable.type && v.cle !== token.variable.cle);
+    if (candidats.length !== 1) return question(constat, candidats);
+    return { correction: correctionDeLiaison(constat, layer, liaison, candidats[0], `Le token reprend la valeur ${nomAxe} du variant.`, variant.valeurs) };
+  }
+  if (!axe) return undefined;
   const valeur = variant.valeurs[axe[1].nom];
   const segmentActuel = segmentDAxe(token, axe[0], index.axes());
   if (!valeur || !segmentActuel) return undefined;
