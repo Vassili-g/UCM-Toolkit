@@ -1334,8 +1334,10 @@ l'état de chaque fichier et les dépose.
 - **Publier** écrit dans une seule demande `tokens.json`, les fichiers nouveaux ou modifiés et les retraits.
   Rien n'est à publier quand `tokens.json` est identique et que chaque fichier est inchangé. Quand seuls des
   fichiers de sortie changent, `tokens.json` n'est écrit que si la base en diffère. Sans sortie réglée, la publication
-  garde son comportement. Le corps de la demande liste les fichiers touchés et d'où vient le réglage. Le plugin
-  range `sortis` avec le dernier envoi ; sans sortie réglée, il garde celui de la publication précédente.
+  garde son comportement. Le corps de la demande liste les fichiers touchés et d'où vient le réglage.
+  Avec un réglage du plugin, le corps demande au développeur d'écrire la clé `sorties` dans `ucm.config.json`
+  pour reproduire les fichiers avec `ucm tokens sorties`. Avec un réglage du dépôt, il indique que cette commande produit les mêmes fichiers.
+  Le plugin range `sortis` avec le dernier envoi ; sans sortie réglée, il garde celui de la publication précédente.
 
 - **GitHub** lit la ref de base. Pour un fichier, il crée la branche, écrit par
   l'API Contents, puis ouvre la pull request. Pour plusieurs fichiers, il lit le

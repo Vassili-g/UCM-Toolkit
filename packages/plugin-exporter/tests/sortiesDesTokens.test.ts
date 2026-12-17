@@ -356,10 +356,20 @@ test('le corps de la demande dit que la CLI ne connaît pas un réglage fait dan
   const corps = corpsDeLaDemande('tokens.json', { kind: 'tokens', filename: 'tokens.json', content: '{}', warnings: [] }, forgeEnMemoire({}), false,
     { provenance: 'plugin', fichiers: [{ chemin: 'src/tokens/color.ts', etat: 'nouveau' }, { chemin: 'src/tokens/number.ts', etat: 'inchange' }] });
   assert.ok(corps.includes('réglage du plugin'));
+  assert.ok(corps.includes('La CLI ne lit pas le réglage du plugin.'));
+  assert.ok(corps.includes('Pour produire les mêmes fichiers avec `ucm tokens sorties`, écrivez la clé `sorties` dans `ucm.config.json`.'));
   assert.ok(corps.includes('- `src/tokens/color.ts` : ajouté'));
   assert.equal(corps.includes('number.ts'), false, 'un fichier inchangé n’est pas listé');
   const sans = corpsDeLaDemande('tokens.json', { kind: 'tokens', filename: 'tokens.json', content: '{}', warnings: [] }, forgeEnMemoire({}));
   assert.equal(sans.includes('Fichiers pour le code'), false);
+});
+
+test('le corps de la demande permet de reproduire les fichiers réglés dans ucm.config.json avec la CLI', () => {
+  const corps = corpsDeLaDemande('tokens.json', { kind: 'tokens', filename: 'tokens.json', content: '{}', warnings: [] }, forgeEnMemoire({}), false,
+    { provenance: 'depot', fichiers: [{ chemin: 'src/tokens/color.ts', etat: 'nouveau' }] });
+  assert.ok(corps.includes('réglage de `ucm.config.json`'));
+  assert.ok(corps.includes('La commande `ucm tokens sorties` produit les mêmes fichiers.'));
+  assert.equal(corps.includes('écrivez la clé `sorties`'), false);
 });
 
 test('sans sortie réglée, la publication garde son comportement : un seul fichier, aucune suppression', async () => {

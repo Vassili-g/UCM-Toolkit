@@ -122,8 +122,8 @@ export const TEXTES = {
     reglageRefuseAction: 'Choisissez un autre dossier dans les réglages du plugin, puis actualisez.',
     /** Le corps de la demande de fusion : d'où vient le réglage, puis un fichier par ligne. */
     corpsEntete: (provenance: 'depot' | 'plugin') => (provenance === 'depot'
-      ? 'Fichiers pour le code, réglage de `ucm.config.json` :'
-      : 'Fichiers pour le code, réglage du plugin (la CLI ne le connaît pas) :'),
+      ? 'Fichiers pour le code, réglage de `ucm.config.json`. La commande `ucm tokens sorties` produit les mêmes fichiers.\n\nFichiers modifiés :'
+      : 'Fichiers pour le code, réglage du plugin. La CLI ne lit pas le réglage du plugin. Pour produire les mêmes fichiers avec `ucm tokens sorties`, écrivez la clé `sorties` dans `ucm.config.json`.\n\nFichiers modifiés :'),
     corpsEtat: { nouveau: 'ajouté', modifie: 'modifié', retrait: 'supprimé', inchange: 'inchangé' },
     /** Les deux formats que le plugin propose, dans les mots du réglage et de la carte des fichiers. */
     formats: FORMATS_DE_SORTIE,
