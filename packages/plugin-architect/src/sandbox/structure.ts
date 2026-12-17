@@ -49,7 +49,7 @@ import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentie
 import { catalogueDuFichier, fondDeLaPageDuThemeClair } from '../catalogue';
 import { cleDUnRoleIgnore, ignorerUnConstat, ignorerUnRole, nePlusIgnorer, retablirUnRole, rolesIgnoresDe, separerLesIgnores, type ResultatDIgnorer } from '../ecriture/ignores';
 import { lireLesIgnores, lireLesJustificationsDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
-import { ecrireLaStructure, fusionnerLesVariables, type DemandeDeFusion, type ResultatDEcritureDeStructure, type ResultatDeFusion } from '../ecriture/structure';
+import { ecrireLaStructure, estUneLiaisonDeStyle, fusionnerLesVariables, type DemandeDeFusion, type ResultatDEcritureDeStructure, type ResultatDeFusion } from '../ecriture/structure';
 import { compterLesAppelsDuPort, idsDesLocales, lireLesVariables, mesurerUnePhaseDeTokens, type AppelsDePhase } from '../lecture';
 import { lireLesStylesLocaux, type PortDesStyles } from '../lectureDesStyles';
 import type { DemandeDeStructure, EchecDeLecture, IgnoresDeStructure } from '../messages/structure';
@@ -158,8 +158,8 @@ let retenues: ReadonlyMap<string, Correction> = new Map();
 /** Les constats du dernier `structure` envoyé, visibles ou ignorés pour leur palette, par identifiant. */
 let envoyes: ReadonlyMap<string, Constat> = new Map();
 
-/** Les sortes que ce domaine écrit ; une autre sorte retenue ne s'y écrit pas. */
-export const estDeStructure = (correction: Correction): boolean => correction.sorte === 'scope' || correction.sorte === 'alias-de-mode' || correction.sorte === 'variable';
+/** Les sortes que ce domaine écrit : scopes, alias, variables et la liaison d'un style (C96) ; une autre sorte retenue ne s'y écrit pas. */
+export const estDeStructure = (correction: Correction): boolean => correction.sorte === 'scope' || correction.sorte === 'alias-de-mode' || correction.sorte === 'variable' || estUneLiaisonDeStyle(correction);
 
 /** Les constats des deux contrôles, le premier de chaque identifiant. */
 function sansDoublon(constats: readonly Constat[]): Constat[] {

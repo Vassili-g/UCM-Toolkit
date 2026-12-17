@@ -1,4 +1,4 @@
-/** Les écrans C95 sur les valeurs inventées de la maquette, calculés par le contrôle du kit et rendus par les cartes du plugin. */
+/** Les écrans C95 et C96 sur des valeurs inventées, calculés par le contrôle du kit et rendus par les cartes du plugin. */
 const path = require('path');
 const { compiler, constructeur, nombre, couleur, preferences, releve } = require('./aide.cjs');
 const { messages, bilans } = require('../nomenclature/donnees.cjs');
@@ -33,6 +33,14 @@ const dossiers = [
   ombre,
 ];
 
+const liee = (champ, nom) => ({ champ, variable: { id: `V:ancienne-${champ}`, cle: `cle-ancienne-${champ}`, nom, collection: 'Mise en page', type: 'FLOAT', distante: true } });
+/** Un titre dont trois champs lient des variables d'une library que le fichier n'a plus : la taille vaut la variable locale de même nom, l'interligne non, l'espacement n'en a pas. */
+const titreLie = {
+  ...titre, id: 'style:titre-lie', nom: 'Bureau/Titre/Grand', interligne: { unite: 'PIXELS', valeur: 42 },
+  liees: ['fontFamily', 'fontStyle', 'fontSize', 'lineHeight', 'letterSpacing'],
+  liaisons: [liee('fontSize', 'Texte/Titre-Taille'), liee('lineHeight', 'Texte/Titre-Interligne'), liee('letterSpacing', 'Texte/Titre-Espacement')],
+};
+
 function donneesDuReleve() {
   const fichier = constructeur('Atelier des styles');
   for (const collection of catalogue.collections) fichier.collection(collection.cle, collection.nom, collection.modes.map(({ nom }) => nom));
@@ -50,7 +58,7 @@ function ouvrir(styles, architecture, declaration = architecture) {
     preferences(), releve(donneesDuReleve()),
     { message: { type: 'declaration', architecture: declaration } },
     { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
-    { message: { type: 'structure', demande: 1, constats, corrections: [], ignores: { constats: [], roles: [] } }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
+    { message: { type: 'structure', demande: 1, constats, corrections: constats.flatMap((constat) => (constat.correction ? [constat.correction] : [])), ignores: { constats: [], roles: [] } }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
   ];
 }
 
@@ -84,6 +92,11 @@ const ETATS = [
     id: 't-style-sans-candidat', titre: 'Styles, champ sans variable de même valeur', quand: 'Seul l’espacement des lettres du titre reste en dur.',
     regarder: 'L’encart Espacement des lettres, 0,7 px en dur dit Aucune variable de même valeur. Aucune case ni action de liaison ne paraît.',
     existe: true, atteinte: ouvrir([{ ...titre, liees: [...titre.liees, 'fontSize', 'lineHeight'] }], 'libre'),
+  },
+  {
+    id: 't-style-lie-perime', titre: 'Styles, champs liés à des variables absentes du fichier', quand: 'Trois champs de Bureau/Titre/Grand lient des variables de l’ancienne library ; le fichier porte deux variables de même nom lu, en minuscules.',
+    regarder: 'Textes montre une carte pour le style, avec trois lignes. La taille arrive cochée et dit Même valeur. ; l’interligne arrive décoché et montre 42 px puis 39 px ; l’espacement n’a pas de case et dit Aucune variable locale de même nom. Le geste dans Figma clôt la carte, et le pied compte deux corrections dont une cochée.',
+    existe: true, atteinte: ouvrir([titreLie], 'ucm'),
   },
 ];
 

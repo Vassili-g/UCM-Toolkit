@@ -1,8 +1,9 @@
 /**
  * Les corrections de structure : une carte commune du socle (`creerCarteDeConstat`) par rôle de variable manquante, par rôle et par mode
- * de cran, par correction de mode et par dossier de scopes, rangées dans le conteneur de leur catégorie (Variables manquantes, Crans,
- * Modes, Scopes). `./carte.ts` donne les données de chaque carte ; chaque correction est une ligne de son encart, avec sa case. Seul un
- * remplacement unique d'alias de composant arrive coché. Le module garde les cases cochées et redessine les cartes à chaque case. Le
+ * de cran, par correction de mode, par dossier de scopes et par style lié à une variable absente (C96), rangées dans le conteneur de leur
+ * catégorie (Variables manquantes, Crans, Modes, Scopes, Textes, Ombres). `./carte.ts` donne les données de chaque carte ; chaque
+ * correction est une ligne de son encart, avec sa case. Seuls un remplacement unique d'alias de composant et une liaison de style aux
+ * valeurs égales (`cocheeParDefaut`) arrivent cochés. Le module garde les cases cochées et redessine les cartes à chaque case. Le
  * pied commun (`tokens/cochage.ts`) compte les lignes cochées et envoie leurs identifiants, que le sandbox relit avant d'écrire.
  * « Tout cocher » et « Tout décocher » de chaque catégorie sont rendus ici, et le panneau les pose sous la bande de la section.
  *
@@ -20,11 +21,15 @@ import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
 import { TEXTES } from '../textes';
 import { creerLesGestesDeSection } from '../tokens/cochage';
 import { creerHoteDeCartes, type CarteDeSection, type HoteDeCartes } from '../virtualisation';
-import { carteDeCrans, carteDeModes, carteDeScopes, carteDeVariablesManquantes, type OptionsDeCorrection } from './carte';
+import { carteDeCrans, carteDeModes, carteDeScopes, carteDeStyleLie, carteDeVariablesManquantes, type OptionsDeCorrection } from './carte';
+import type { CategorieDeStyle } from './stylesEnDur';
 import type { CorrectionsLues } from './lecture';
 
 /** Les catégories dont les corrections se rangent dans un conteneur à elles. */
 export type CategorieDeCorrection = 'manquantes' | 'crans' | 'modes' | 'scopes' | 'rangement';
+
+/** Les catégories dont les lignes portent une case : les corrections de structure, et les liaisons de styles (C96) de Textes et Ombres. */
+export type CategorieAvecCases = CategorieDeCorrection | CategorieDeStyle;
 
 export interface CorrectionsDeStructure {
   /** Montre les corrections reçues ; `null` tant que le sandbox n'a pas répondu. Une ligne nouvelle arrive décochée. */
@@ -34,16 +39,16 @@ export interface CorrectionsDeStructure {
   /** Les identifiants des lignes cochées, dans l'ordre de la lecture. */
   idsCoches(): readonly string[];
   /** Coche toutes les lignes, ou celles d'une catégorie. */
-  toutCocher(categorie?: CategorieDeCorrection): void;
+  toutCocher(categorie?: CategorieAvecCases): void;
   /** Décoche toutes les lignes, ou celles d'une catégorie. */
-  toutDecocher(categorie?: CategorieDeCorrection): void;
+  toutDecocher(categorie?: CategorieAvecCases): void;
   /**
    * Grise les cases et les gestes de section tant que les lignes affichées sont celles de la révision précédente. Les lignes cochées
    * restent cochées ; une ligne créée plus tard, par la liste virtuelle, naît grisée.
    */
   figer(figees: boolean): void;
   /** « Tout cocher » et « Tout décocher » de chaque catégorie ; l'élément est masqué quand la catégorie n'a aucune ligne. */
-  readonly gestes: Readonly<Record<CategorieDeCorrection, HTMLElement>>;
+  readonly gestes: Readonly<Record<CategorieAvecCases, HTMLElement>>;
   /**
    * L'application est revenue pour ces lignes envoyées : la ligne verte dit ce qui s'est écrit. Elle demande de publier la library
    * quand une des lignes envoyées créait une variable que le sandbox n'a pas sautée, et nomme les créations sautées parce que la
@@ -57,14 +62,14 @@ export interface OptionsDeCorrections {
   /** Là où la ligne verte du résultat se pose ; masqué tant qu'il n'y a rien à dire. */
   readonly element: HTMLElement;
   /** Le conteneur des cartes de chaque catégorie. */
-  readonly hotes: Readonly<Record<Exclude<CategorieDeCorrection, 'rangement'>, HTMLElement> & { rangement?: HTMLElement }>;
+  readonly hotes: Readonly<Record<Exclude<CategorieDeCorrection, 'rangement'>, HTMLElement> & { rangement?: HTMLElement; textes?: HTMLElement; ombres?: HTMLElement }>;
   /** Appelée quand les lignes ou les cases changent : le pied commun se recompte. */
   readonly auChangement: () => void;
   /** Vrai quand la puce Questions du sommaire isole les cartes qui posent une question : aucune correction n'en est une. */
   readonly questionsSeules?: () => boolean;
 }
 
-const CATEGORIES: readonly CategorieDeCorrection[] = ['manquantes', 'crans', 'modes', 'scopes', 'rangement'];
+const CATEGORIES: readonly CategorieAvecCases[] = ['manquantes', 'crans', 'modes', 'scopes', 'rangement', 'textes', 'ombres'];
 
 interface CartePosee {
   element: HTMLElement;
@@ -79,7 +84,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
 
   let ids: string[] = [];
   /** Les identifiants de chaque catégorie, pour les gestes d'une section. */
-  let idsParCategorie: Readonly<Record<CategorieDeCorrection, readonly string[]>> = { manquantes: [], crans: [], modes: [], scopes: [], rangement: [] };
+  let idsParCategorie: Readonly<Record<CategorieAvecCases, readonly string[]>> = { manquantes: [], crans: [], modes: [], scopes: [], rangement: [], textes: [], ombres: [] };
   /** Le nom créé par chaque ligne de variable manquante, pour distinguer les créations des autres lignes. */
   let creations = new Map<string, string>();
   /** La variable que chaque ligne de correction vise, pour nommer celles que l'application saute. */
@@ -88,12 +93,12 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
   const cochees = new Set<string>();
   let figees = false;
   let posees: CartePosee[] = [];
-  const listes = Object.fromEntries(CATEGORIES.map((categorie) => [categorie, creerHoteDeCartes(hotes[categorie] ?? element, questionsSeules)])) as Record<CategorieDeCorrection, HoteDeCartes>;
+  const listes = Object.fromEntries(CATEGORIES.map((categorie) => [categorie, creerHoteDeCartes(hotes[categorie] ?? element, questionsSeules)])) as Record<CategorieAvecCases, HoteDeCartes>;
   const gestes = Object.fromEntries(CATEGORIES.map((categorie) => {
     const deLaCategorie = creerLesGestesDeSection(() => cocherLes(idsParCategorie[categorie], true), () => cocherLes(idsParCategorie[categorie], false));
     deLaCategorie.hidden = true;
     return [categorie, deLaCategorie];
-  })) as Record<CategorieDeCorrection, HTMLElement>;
+  })) as Record<CategorieAvecCases, HTMLElement>;
 
   const options = (): OptionsDeCorrection => ({ cochees, inactif: figees });
 
@@ -145,11 +150,16 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       const crans = lecture?.crans ?? [];
       const modes = lecture?.modes ?? [];
       const scopes = lecture?.scopes ?? [];
+      const styles = lecture?.styles ?? [];
+      const stylesDe = (categorie: CategorieDeStyle) => styles.filter((carte) => carte.categorie === categorie);
       const idsDe = (cartes: readonly { readonly lignes: readonly { readonly id: string }[] }[]): string[] => cartes.flatMap((carte) => carte.lignes.map(({ id }) => id));
-      idsParCategorie = { manquantes: [...idsDe(variables), ...idsDe(modes.filter(({ groupe }) => groupe === 'manquantes'))], crans: [...idsDe(crans), ...idsDe(modes.filter(({ groupe }) => groupe === 'crans'))], modes: idsDe(modes.filter(({ groupe }) => !groupe)), scopes: idsDe(scopes), rangement: idsDe(modes.filter(({ groupe }) => groupe === 'rangement')) };
+      idsParCategorie = { manquantes: [...idsDe(variables), ...idsDe(modes.filter(({ groupe }) => groupe === 'manquantes'))], crans: [...idsDe(crans), ...idsDe(modes.filter(({ groupe }) => groupe === 'crans'))], modes: idsDe(modes.filter(({ groupe }) => !groupe)), scopes: idsDe(scopes), rangement: idsDe(modes.filter(({ groupe }) => groupe === 'rangement')), textes: idsDe(stylesDe('textes')), ombres: idsDe(stylesDe('ombres')) };
       ids = CATEGORIES.flatMap((categorie) => idsParCategorie[categorie]);
       for (const carte of modes) {
         if (carte.cocheeParDefaut) for (const ligne of carte.lignes) if (!precedents.has(ligne.id)) cochees.add(ligne.id);
+      }
+      for (const carte of styles) {
+        for (const ligne of carte.lignes) if (ligne.cocheeParDefaut && !precedents.has(ligne.id)) cochees.add(ligne.id);
       }
       creations = new Map(variables.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.nom] as const)));
       designations = new Map([
@@ -157,6 +167,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
         ...crans.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.variable] as const)),
         ...modes.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, carte.variable] as const)),
         ...scopes.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.avant] as const)),
+        ...styles.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, carte.style] as const)),
       ]);
       posees = [];
       for (const id of [...cochees]) if (!ids.includes(id)) cochees.delete(id);
@@ -167,6 +178,8 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       listes.modes.poser(cartes(modes.filter(({ groupe }) => !groupe), carteDeModes), true);
       listes.rangement.poser(cartes(modes.filter(({ groupe }) => groupe === 'rangement'), carteDeModes), true);
       listes.scopes.poser(cartes(scopes, carteDeScopes), true);
+      listes.textes.poser(cartes(stylesDe('textes'), carteDeStyleLie), true);
+      listes.ombres.poser(cartes(stylesDe('ombres'), carteDeStyleLie), true);
       for (const categorie of CATEGORIES) gestes[categorie].hidden = idsParCategorie[categorie].length === 0;
       element.hidden = ids.length === 0 && resultat.hidden;
       redessiner();

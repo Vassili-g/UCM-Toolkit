@@ -184,7 +184,7 @@ export const TEXTES_STRUCTURE = {
     'non-pris-en-charge': 'Le plugin ne sait pas écrire cette correction. Faites-la dans la fenêtre Variables.',
     erreur: 'Figma a refusé l’écriture. Recommencez, ou faites-la dans la fenêtre Variables.',
     'deja-la': 'Cette variable existe déjà avec les mêmes liaisons.',
-    'objet-change': 'Cette variable a changé depuis l’analyse. Actualisez, puis recommencez.',
+    'objet-change': 'Cette variable ou ce style a changé depuis l’analyse. Actualisez, puis recommencez.',
     'fait-faux': 'Les scopes ou la liaison de cette variable ont changé depuis l’analyse. Actualisez, puis recommencez.',
     'cible-introuvable': 'Sa cible n’existe plus. Actualisez, puis choisissez une autre cible.',
     'non-ucm': 'Cette correction suppose la structure UCM. Faites-la dans la fenêtre Variables.',

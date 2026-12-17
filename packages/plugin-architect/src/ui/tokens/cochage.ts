@@ -2,7 +2,8 @@
  * Le cochage commun de l'onglet Constats du mode Tokens : un seul pied compte les cases cochées des deux domaines, les renommages de
  * Nomenclature et les corrections de structure, et « Tout cocher » et « Tout décocher » se posent sous la bande d'une section.
  *
- * Toutes les cases arrivent décochées. Appliquer écrit d'abord les renommages, puis les corrections de structure par leur identifiant :
+ * Les cases arrivent décochées, sauf celles du renommage de vocabulaire, du remplacement unique d'alias C20 et d'une liaison de style
+ * aux valeurs égales (C96). Appliquer écrit d'abord les renommages, puis les corrections de structure par leur identifiant :
  * le sandbox relit chaque variable avant d'écrire, donc il voit les noms que les renommages ont changés. Les corrections de structure
  * ne partent qu'une fois les renommages écrits et le fichier relu. Un refus, une erreur ou une confirmation refusée des renommages
  * arrête l'application : les corrections de structure restent cochées et rien n'est envoyé pour elles. Des renommages écrits sans
