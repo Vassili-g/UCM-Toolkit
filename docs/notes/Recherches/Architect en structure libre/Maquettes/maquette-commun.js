@@ -24,6 +24,28 @@ function panneauSeul(doc) {
 }
 
 /**
+ * Les onglets de la Configuration retenus en 5.7 : Réglages, Composants (déclarations A et B), Library (C et D), Historique.
+ * `choisi` est l'onglet ouvert ; son panneau reçoit `sections` à la place de celles de Réglages.
+ */
+function ongletsDeConfiguration(doc, choisi, sousTitre, sections) {
+  const onglets = doc.querySelector('.onglets[aria-label="Configuration"]');
+  const [reglages, historique] = onglets.querySelectorAll('.onglet');
+  for (const [id, libelle] of [['composants', 'Composants'], ['library', 'Library']]) {
+    const onglet = reglages.cloneNode(true);
+    onglet.id = `onglet-${id}`;
+    onglet.textContent = libelle;
+    onglet.setAttribute('aria-selected', String(libelle === choisi));
+    onglets.insertBefore(onglet, historique);
+  }
+  reglages.setAttribute('aria-selected', 'false');
+  doc.querySelector('.onglets[aria-label="Configuration"] + .subtitle').textContent = sousTitre;
+  const panneau = doc.getElementById('panneau-reglages');
+  panneau.id = `panneau-${choisi.toLowerCase()}`;
+  panneau.replaceChildren(...sections);
+  return onglets;
+}
+
+/**
  * `script` s'exécute dans l'iframe : il pose ce que le HTML ne garde pas, comme une case cochée ou à moitié cochée.
  * `feuille` ajoute les règles des éléments que la maquette propose et que le plugin n'a pas encore.
  */

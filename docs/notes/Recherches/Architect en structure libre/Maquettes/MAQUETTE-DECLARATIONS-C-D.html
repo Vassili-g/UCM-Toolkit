@@ -21,6 +21,7 @@
         <figcaption>Configuration, après</figcaption>
         <iframe id="apres" title="Configuration, après"></iframe>
         <ol class="legende">
+          <li>C et D ont leur onglet, Library, comme A et B ont l’onglet Composants (Q7).</li>
           <li>C. Une règle par collection qui cite une autre collection, avec le nombre de variables qui la suivent déjà. Aucune règle n’arrive cochée : une majorité ne prouve pas l’intention. Ici, le designer a coché la règle de Mode.</li>
           <li>D. Une ligne par paire de groupes frères dont les noms se recouvrent presque, avec le nombre de noms communs. La bascule réelle du niveau de contraste porte la réponse. Une différence gardée depuis une carte se compte sur sa ligne.</li>
           <li>Sans réponse, Architect ne compare pas ces deux groupes.</li>
@@ -29,8 +30,8 @@
       <figure>
         <figcaption>Mode Tokens, Constats, après les choix</figcaption>
         <iframe id="panneau" class="large" title="Mode Tokens, constats des déclarations"></iframe>
-        <ol class="legende" start="4">
-          <li>L’alerte dit que les constats montrés ne demandent pas l’architecture UCM. Aujourd’hui, elle dit que les onglets s’ouvrent après la déclaration, alors qu’ils sont déjà ouverts (Q6).</li>
+        <ol class="legende" start="5">
+          <li>L’alerte « Ce fichier n’est pas déclaré UCM » laisse place à une mention discrète de la structure, avec « Changer », qui ouvre la Configuration. Un fichier UCM lit « Structure UCM ». Règles, propre à la structure UCM, sort des onglets hors UCM (décision du mainteneur, Q6).</li>
           <li>C. Une couleur tapée dans deux modes, contre la règle cochée. La carte cite la règle de la Configuration. La mention perd la pastille « theme », un rôle UCM qu’un fichier libre n’a pas (Q5).</li>
           <li>D. Une variable de la branche sombre cite la branche claire. « Garder ce lien » range une exception dans la déclaration D, car Ignorer n’existe pas hors UCM.</li>
           <li>D. Un nom présent d’un seul côté, avec le nom le plus proche de l’autre côté. « Garder cette différence » range aussi une exception.</li>
@@ -47,43 +48,43 @@
           <td>Q1. D’où viennent les règles de C ?</td>
           <td>A. Architect propose une règle par collection qui en cite une autre, décochée. B. Le designer compose chaque règle lui-même.</td>
           <td>A. Le designer coche sans rien écrire, et aucune règle ne s’applique sans sa case.</td>
-          <td class="etat">Ouvert</td>
+          <td class="etat">Décidé : A</td>
         </tr>
         <tr>
           <td>Q2. Une couleur tapée contre une règle cochée reçoit-elle une correction ?</td>
           <td>A. Oui, décochée, quand une seule variable de la collection citée a la même valeur dans ce mode. Sinon une question. B. Jamais.</td>
           <td>A. La règle est déclarée, la valeur est lue et le candidat est unique : la correction est exacte (D7).</td>
-          <td class="etat">Ouvert</td>
+          <td class="etat">Décidé : A</td>
         </tr>
         <tr>
           <td>Q3. À partir de quel recouvrement Architect propose-t-il deux groupes comme parallèles ?</td>
           <td>A. 80 % des noms en commun, à mesurer sur plusieurs libraries avant le lot. B. Tout couple de groupes frères.</td>
           <td>A. B noie la section sous les paires. Le seuil sert seulement à proposer : la réponse reste au designer.</td>
-          <td class="etat">Ouvert, à mesurer</td>
+          <td class="etat">Décidé : A, seuil à mesurer</td>
         </tr>
         <tr>
           <td>Q4. Comment garder une différence voulue entre deux branches ?</td>
           <td>A. Un bouton de la carte range l’exception dans la déclaration D, et la ligne de la paire la compte. B. Aucune exception : le constat reste.</td>
           <td>A. Ignorer n’existe pas hors UCM, et un constat permanent ferait taire la section.</td>
-          <td class="etat">Ouvert</td>
+          <td class="etat">Décidé : A</td>
         </tr>
         <tr>
           <td>Q5. Les cartes hors UCM du mode Tokens montrent la pastille « theme ». Faut-il la retirer ?</td>
           <td>A. Retirer la pastille de rôle hors UCM. B. La garder.</td>
           <td>A. Une collection libre n’a pas de rôle. La pastille paraît déjà sur les cartes de C63 livrées par 5.4.</td>
-          <td class="etat">Ouvert</td>
+          <td class="etat">Décidé : A</td>
         </tr>
         <tr>
           <td>Q6. Que dit l’alerte hors UCM quand les onglets sont ouverts ?</td>
           <td>A. « Les constats ci-dessous ne demandent pas l’architecture UCM. Les règles UCM s’ouvrent après la déclaration. » B. Le texte d’aujourd’hui.</td>
-          <td>A. Le texte d’aujourd’hui dit que les onglets s’ouvrent après la déclaration, sous des onglets déjà ouverts.</td>
-          <td class="etat">Ouvert</td>
+          <td>A. Le texte d’aujourd’hui dit que les onglets s’ouvrent après la déclaration, sous des onglets déjà ouverts. Le mainteneur va plus loin : une mention discrète « Structure libre » ou « Structure UCM » et un bouton vers la Configuration remplacent l’alerte.</td>
+          <td class="etat">Décidé : A</td>
         </tr>
         <tr>
           <td>Q7. C et D quittent-elles Réglages pour un onglet à elles, comme A et B vont dans l’onglet Composants ?</td>
           <td>A. Un onglet « Library », entre Composants et Historique. B. Les deux sections restent dans Réglages.</td>
           <td>A. C et D décrivent la library entière, comme A et B décrivent chaque composant. Réglages garde l’architecture, la library lue, l’accessibilité et les règles du fichier.</td>
-          <td class="etat">Ouvert</td>
+          <td class="etat">Décidé : A</td>
         </tr>
       </tbody>
     </table>
