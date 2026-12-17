@@ -17,6 +17,14 @@ const ouvrirLesTokens = (message) => [preferences(), etroite, choisir(alertEnJeu
   { clic: '.barre .icon-button[aria-label="Configuration"]', attendre: '.config-liste' },
   { message }, { clic: '#onglet-composants' }];
 
+const reglesProposees = [
+  { source: 'Mode', cible: 'Couleurs', type: 'COLOR', alias: 412, sur: 499 },
+  { source: 'Btn', cible: 'Mode', type: null, alias: 36, sur: 40 },
+];
+const ouvrirLaLibrary = (regles) => [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu),
+  { clic: '.barre .icon-button[aria-label="Configuration"]', attendre: '.config-liste' },
+  { message: configurationDesTokens }, { clic: '#onglet-library' }, { message: regles }];
+
 const { variantesLibresAConfigurer } = require('@ucm-kit/core/controles');
 const mots = { Severity: { success: 'positive', warning: 'caution' } };
 const valeursDeSeverity = ['info', 'success', 'warning', 'error'];
@@ -92,6 +100,16 @@ const ETATS = [
     id: 'configuration-collections-des-tokens', titre: 'Configuration, tokens par composant', quand: 'Alert utilise le groupe feedback de Tokens dans la library Atelier.',
     regarder: 'Composants se place entre Réglages et Historique. Tokens d’Alert montre Tokens dépliée, sa case partielle et feedback coché. Autres composants montre Button replié et le choix du fichier Btn.',
     existe: true, atteinte: ouvrirLesTokens(configurationDesTokens),
+  },
+  {
+    id: 'configuration-library', titre: 'Configuration, règles d’alias', quand: 'Mode et Btn ont des alias vers d’autres collections ; la règle de Mode est cochée.',
+    regarder: 'Library se place entre Composants et Historique, sous la phrase « Les règles que suivent les variables de la library. ». Alias entre collections liste deux règles, avec « 412 alias sur 499 » et « 36 alias sur 40 ». Les noms de collection sont en code, la règle de Mode est cochée et celle de Btn décochée.',
+    existe: true, atteinte: ouvrirLaLibrary({ type: 'regles-d-alias', rangees: [{ source: 'Mode', cible: 'Couleurs', type: 'COLOR' }], proposees: reglesProposees }),
+  },
+  {
+    id: 'configuration-library-sans-regle', titre: 'Configuration, aucune règle d’alias', quand: 'Aucune variable du fichier ni de sa library n’est un alias d’une autre collection.',
+    regarder: 'Alias entre collections dit « Aucune collection de ce fichier ni de sa library n’a d’alias vers une autre collection. » sans liste.',
+    existe: true, atteinte: ouvrirLaLibrary({ type: 'regles-d-alias', rangees: [], proposees: [] }),
   },
   {
     id: 'configuration-collections-sans-collection', titre: 'Configuration, aucune collection de variables', quand: 'Le fichier est en structure libre ; ni lui ni sa library n’ont de collection de variables.',

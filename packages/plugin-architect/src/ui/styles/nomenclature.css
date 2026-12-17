@@ -282,6 +282,10 @@
   overflow-wrap: anywhere;
 }
 
+.config-phrase .config-nom {
+  padding: 0 2px;
+}
+
 .config-detail,
 .config-renommage {
   color: var(--texte-second);

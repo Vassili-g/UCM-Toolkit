@@ -1,8 +1,9 @@
 /**
- * La library et les unités de tokens choisies par composant, rangées dans le
+ * La library, les unités de tokens choisies par composant et les règles d'alias entre collections, rangées dans le
  * document pour toute l'équipe du fichier : données partagées du nœud racine, sous `ESPACE_ARCHITECT`. Ce sont les seules écritures de
  * la configuration dans le document ; le niveau d'accessibilité, lui, est une préférence personnelle et reste dans `clientStorage`.
  */
+import { lireLesReglesDAlias, texteDesReglesDAlias, type RegleDAlias } from '@ucm-kit/core/controles';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import type { ChoixDeComposant } from '../messages/configuration';
 
@@ -63,6 +64,29 @@ export function rangerLesCollections(api: PortDeLibraryChoisie, noms: readonly s
     const texte = liste.length === 0 ? '' : JSON.stringify(liste);
     if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsDuComposant) !== texte) {
       api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsDuComposant, texte);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Les règles d'alias cochées ; vide quand aucune n'est rangée, que la valeur est illisible ou que la lecture lève. */
+export function lireLesReglesRangees(api: PortDeLibraryChoisie): RegleDAlias[] {
+  try {
+    const texte = api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.reglesDAlias);
+    return texte === '' ? [] : lireLesReglesDAlias(JSON.parse(texte));
+  } catch {
+    return [];
+  }
+}
+
+/** Range les règles cochées et rend `true` ; rend `false` quand l'écriture lève. Une liste vide efface le choix, une liste déjà rangée n'est pas réécrite. */
+export function rangerLesRegles(api: PortDeLibraryChoisie, regles: readonly RegleDAlias[]): boolean {
+  try {
+    const texte = texteDesReglesDAlias(regles);
+    if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.reglesDAlias) !== texte) {
+      api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.reglesDAlias, texte);
     }
     return true;
   } catch {

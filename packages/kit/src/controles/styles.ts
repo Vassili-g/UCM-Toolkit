@@ -255,7 +255,7 @@ const indexParCatalogue = new WeakMap<CatalogueDeReference, { variables: readonl
  * (`modeDeLaCible`), sinon la cible doit avoir la même valeur dans tous ses modes. Une valeur qui n'est pas du type attendu est
  * `undefined`. La résolution des longueurs, elle, est celle de `candidatDeLongueur`.
  */
-function valeursParMode<T>(
+export function valeursParMode<T>(
   catalogue: CatalogueDeReference, variable: VariableDuCatalogue, lire: (valeur: unknown, opacite: number) => T | undefined, egal: (a: T, b: T) => boolean,
   profondeur = 0, vus: ReadonlySet<string> = new Set(),
 ): Record<string, T | undefined> {
@@ -279,7 +279,7 @@ function valeursParMode<T>(
   return resultat;
 }
 
-const lireUneCouleur = (valeur: unknown, opacite: number): CouleurDeStyle | undefined => {
+export const lireUneCouleur = (valeur: unknown, opacite: number): CouleurDeStyle | undefined => {
   const c = valeur as Partial<CouleurDeStyle> | null;
   if (!c || typeof c !== 'object' || !estNombre(c.r) || !estNombre(c.g) || !estNombre(c.b)) return undefined;
   return { r: c.r, g: c.g, b: c.b, a: (estNombre(c.a) ? c.a : 1) * opacite };

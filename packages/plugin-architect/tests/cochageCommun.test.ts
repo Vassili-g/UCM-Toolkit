@@ -17,7 +17,7 @@ import { creerLaSuiteDuPied } from '../src/ui/nomenclature/suiteDuPied';
 import { resumeDuPied, monterLePied, type CompteDesRenommages, type IssueDesRenommages, type PontDesRenommages, type SourceDeStructure } from '../src/ui/tokens/cochage';
 import { monterLePanneauDesTokens } from '../src/ui/tokens/panneau';
 import { monterLesCorrections, type CategorieDeCorrection as CategorieDeCorrectionComplete } from '../src/ui/structure/corrections';
-type CategorieDeCorrection = Exclude<CategorieDeCorrectionComplete, 'rangement'>;
+type CategorieDeCorrection = Exclude<CategorieDeCorrectionComplete, 'rangement' | 'alias'>;
 import { monterStructure } from '../src/ui/structure';
 import type { Coquille } from '../src/ui/nomenclature/coquille';
 import type { DemandeDeStructure } from '../src/messages/structure';

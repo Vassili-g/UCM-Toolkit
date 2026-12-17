@@ -6,6 +6,14 @@ const variables = (nombre: number): string => (nombre === 1 ? '1 variable' : `${
 const corrections = (nombre: number): string => (nombre === 1 ? '1 correction' : `${nombre} corrections`);
 const listeOu = (mots: readonly string[]): string => (mots.length < 2 ? mots.join('') : `${mots.slice(0, -1).join(', ')} ou ${mots[mots.length - 1]}`);
 
+/** « dans le mode clair », « dans les modes clair et sombre ». */
+const dansLesModes = (modes: readonly string[]): string => (modes.length === 1 ? `dans le mode ${modes[0]}` : `dans les modes ${modes.length < 2 ? modes.join('') : `${modes.slice(0, -1).join(', ')} et ${modes[modes.length - 1]}`}`);
+
+const NOMBRES_EN_LETTRES = ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix'];
+
+/** « dans ce mode », « dans chacun de ces deux modes ». */
+const dansChacunDe = (nombre: number): string => (nombre === 1 ? 'dans ce mode' : `dans chacun de ces ${NOMBRES_EN_LETTRES[nombre] || nombre} modes`);
+
 export const TEXTES_STRUCTURE = {
   // Onglet : une lecture qui n'a pas abouti ne dit jamais que rien n'est à régler (E4.2)
   lectureDeStructureEchouee: {
@@ -48,6 +56,17 @@ export const TEXTES_STRUCTURE = {
   valeurVide: 'Cette variable n’a pas de valeur. Les autres variables de ce groupe en ont une.',
   crans: (nombre: number, valeur: string): string => `${nombre === 2 ? 'Deux' : nombre} variables de cette échelle valent ${valeur} px. Vérifiez si ces variables doivent avoir la même valeur. Sinon, donnez-leur des valeurs différentes dans la fenêtre Variables.`,
   couleurSansAlias: 'Cette couleur du thème n’est liée à aucune variable.',
+  // Les règles d'alias entre collections de la Configuration (P46, 5.7-C) : une phrase pour la valeur saisie, une pour l'alias d'une autre collection, une pour la règle choisie.
+  aliasAttendu: {
+    saisie: (couleur: boolean, modes: readonly string[]): string => `${couleur ? 'Cette couleur' : 'Cette variable'} a une valeur saisie directement ${dansLesModes(modes)}.`,
+    ailleurs: (couleur: boolean, modes: readonly string[]): string => `${couleur ? 'Cette couleur' : 'Cette variable'} est un alias d’une variable d’une autre collection ${dansLesModes(modes)}.`,
+    regle: (couleur: boolean): { readonly debut: string; readonly milieu: string; readonly fin: string } => ({
+      debut: `Vous avez choisi que ${couleur ? 'chaque couleur' : 'chaque variable'} de `, milieu: ' soit un alias d’une variable de ', fin: '.',
+    }),
+    gesteSaisie: (collection: string, nombre: number): string => `Remplacez la valeur par un alias de ${collection} ${dansChacunDe(nombre)}`,
+    gesteAilleurs: (collection: string, nombre: number): string => `Remplacez l’alias par un alias de ${collection} ${dansChacunDe(nombre)}`,
+    colonneMode: 'Mode',
+  },
   paletteSansLeRole: { debut: 'Cette palette n’a pas ', fin: '.' },
   sansJumelle: ' Aucune variable de cette palette n’est liée à une variable de brands ou utility.',
   prefixesMultiples: ' Les variables de cette palette sont liées à plusieurs groupes de nuances.',

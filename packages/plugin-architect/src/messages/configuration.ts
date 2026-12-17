@@ -1,6 +1,6 @@
 /** Les messages de la configuration : la Library choisie, les collections de tokens de composant en structure libre, le niveau d'accessibilité et l'annulation de la structure. L'Historique de Nomenclature garde ses messages dans `nomenclature.ts`. */
 import type { LigneDAnnulationSautee } from '../ecriture/structure';
-import type { MotsDesVariants, variantesLibresAConfigurer } from '@ucm-kit/core/controles';
+import type { MotsDesVariants, RegleDAlias, RegleProposee, variantesLibresAConfigurer } from '@ucm-kit/core/controles';
 
 export type NiveauDAccessibilite = 'AA' | 'AAA';
 
@@ -33,12 +33,18 @@ export type DemandeDeConfiguration =
   | { type: 'retirer-choix-composant'; composant: string }
   | { type: 'ranger-mot'; composant: string; nom: string; propriete: string; valeur: string; mot: string | null }
   | { type: 'ranger-niveau'; niveau: NiveauDAccessibilite }
+  /** Les règles d'alias que les collections du fichier proposent, avec celles qui sont cochées. */
+  | { type: 'lire-regles-d-alias' }
+  /** Remplace les règles d'alias cochées : la liste vide les efface. */
+  | { type: 'ranger-regles-d-alias'; regles: readonly RegleDAlias[] }
   /** Défait le dernier lot du journal de structure : scopes, alias de mode et variables créées. */
   | { type: 'annuler-structure'; demande: number };
 
 export type MessageDeConfiguration =
   /** `collections` : seulement en structure libre, celles du fichier et de la library retenue. */
   | { type: 'configuration'; library: LibraryConfiguree | null; candidates: readonly LibraryConfiguree[]; niveau: NiveauDAccessibilite; collections?: readonly CollectionConfiguree[]; composant?: ChoixDeComposant | null; composants?: readonly ChoixDeComposant[]; choixDuFichier?: readonly string[]; variantes?: ReturnType<typeof variantesLibresAConfigurer> }
+  /** `proposees` : absent quand la réponse suit un rangement, l'écran garde alors la liste qu'il a reçue. Hors structure libre, les deux listes sont vides. */
+  | { type: 'regles-d-alias'; rangees: readonly RegleDAlias[]; proposees?: readonly RegleProposee[] }
   /**
    * Ce que l'annulation a fait. `refus` : une autre opération court (`occupe`) ou le fichier ne déclare plus UCM (`hors-ucm`), rien n'est
    * touché. `journal` : `absent` sans journal, `illisible` quand il existe sans se lire (laissé tel quel). `sautees` reste au journal ;

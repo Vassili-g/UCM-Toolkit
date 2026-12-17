@@ -151,8 +151,8 @@ Le kit reconnaît ces tokens par un segment de leur nom ou par leur collection,
 choix rangé ni liaison ouvrent « library à choisir ». Sans candidate, l'analyse
 lit le catalogue du fichier. Le choix reprend les noms déjà lus par la demande.
 
-En structure libre, la Configuration porte l'onglet Composants entre Réglages et
-Historique. La section « Tokens de {nom} » nomme le composant analysé, avec élision
+En structure libre, la Configuration porte les onglets Composants et Library entre
+Réglages et Historique. La section « Tokens de {nom} » nomme le composant analysé, avec élision
 devant une voyelle. Sans analyse, elle demande d'analyser un composant. L'arbre
 liste les collections du fichier et de la library retenue, avec leur provenance.
 Chaque collection se déplie sur ses groupes de premier niveau et leur nombre de
@@ -315,6 +315,12 @@ Toutes les cases de l'onglet arrivent décochées, sauf le remplacement unique d
 Hors UCM, `lire-structure` rend avec C95 et C96 les genres de C63 qui jugent un fait du fichier, sans règle de couche : `alias-supprime` (la cible d'un alias n'est plus dans les variables locales, preuve de `estSupprimee`), `sans-valeur-en-mode` (une variable lue en entier n'a pas de valeur pour un mode de sa collection). Aucun ne porte de correction ni de question cochée ; une voisine de même dernier segment n'est jamais citée. Une cible dont la lecture est refusée ou introuvable n'est jamais un alias supprimé. Les autres genres de C63 (couleur sans alias, scopes, valeur vide, doublons d'échelle, thème, taille selon le mode, axes de style) restent propres à la structure UCM. Un catalogue illisible ou refusé ne rend aucun de ces constats et laisse ceux des styles.
 
 Hors UCM, les cartes citent le chemin de la variable sans pastille de collection ni de rôle. Les cartes UCM gardent leurs pastilles. Le mode Tokens range ces cartes dans Alias et Modes, qui ne paraissent hors UCM qu'avec une carte, avant Textes et Ombres. Elles n'offrent ni case, ni Ignorer, ni sceau. Une cible non lue entre au catalogue du fichier sans collection : `library-inactive` et `cible-inaccessible`, que les producteurs du kit rendent seulement avec la collection de la cible, ne sortent donc d'aucune lecture, en UCM comme hors UCM.
+
+### Règles d'alias entre collections (C63, genre `alias-attendu`)
+
+L'onglet Library de la Configuration, absent en structure UCM, propose une règle par couple de collections lues (celles du fichier et de la library retenue) où au moins une variable de la source est un alias d'une variable de la cible. La règle porte « {n} alias sur {m} » et se restreint aux couleurs quand toutes les variables qui citent la cible en sont. Aucune règle n'est cochée au départ. Les règles cochées se rangent à la racine du document sous `CLES_D_ARCHITECT.reglesDAlias`, en liste JSON de `{ source, cible, type }` (`type` vaut `COLOR` ou `null`). Une règle dont une collection n'est plus lue reste rangée et ne s'applique pas. Changer une règle périme l'analyse du mode Tokens.
+
+Le mode Tokens rend, hors UCM, un C63 `alias-attendu` par variable de la source qui garde une valeur saisie dans un mode, sans pastille ni Ignorer. La carte porte une correction par mode saisi quand une seule variable de la cible, du même type, a exactement la valeur saisie (couleur à l'octet près, alpha compris ; nombre exact ; mode par défaut de la cible). Plusieurs candidates, une cible lue en partie, un mode déjà alias vers une autre collection ou une couleur à opacité de remplissage ne donnent aucune correction. `ecrireLaStructure` écrit ces corrections hors UCM (ligne `valeur-saisie` du journal, qui garde la valeur saisie) ; l'annulation du dernier lot de l'Historique reste refusée hors UCM, comme celle de C96.
 
 ### Styles locaux (C95)
 
@@ -521,6 +527,8 @@ Une carte de question porte trois gestes. Ignorer écarte son constat pour le fi
 Ignorer un constat exige une justification écrite, quel que soit son code, dans le mode Composant comme dans le mode Tokens (Ignorer, Ignorer pour cette palette, Ignorer dans tout le fichier). Le champ Justification accompagne la carte : le premier clic sur Ignorer l'ouvre, le second ignore. Ignorer reste inactif quand le champ est vide ou ne contient que des espaces. L'écriture refuse aussi ces saisies. Ne plus proposer et Ne plus ignorer ne demandent rien. Un constat ignoré avant cette exigence reste ignoré, sans justification.
 
 La clé partagée `ignorer` conserve sa liste JSON de clés. La clé `justifications-des-ignores` de `CLES_D_ARCHITECT` porte un objet `{ [cle]: { texte, date } }`. La date suit ISO 8601. Un rôle ignoré dans tout le fichier range sa justification sous sa clé `role-ucm:<rôle>`. La carte ignorée affiche le texte sous son titre. Le rapport du composant porte les justifications dans `analyse.justifications`. Le rapport du mode Tokens les joint aux mesures dans `mesures.justifications`. Ne plus ignorer retire la clé et sa justification.
+
+Garder remplace Ignorer pour un constat qui devine une intention : l'état relevé peut être un oubli ou un choix voulu. C87, C88 et C92 le portent (`gardable`) quand la couleur est liée à un token, que le contrat publie comme une couleur réelle ; une couleur en dur (C88 et C92 sans token, C87 `en-dur`) et une peinture de style (C87) ne l'ont pas, car le contrat les perdrait. Le geste ne demande aucune justification. Il range l'identifiant dans la même liste `ignorer`, et sa note dans `justifications-des-ignores` devient `{ garde: true, date }` au lieu de `{ texte, date }`. Le sceau et l'Exporter lisent la liste seule : un constat gardé compte comme ignoré. Un document écrit avant le geste n'a pas de note `garde` et se relit tel quel. Le message `ignores` porte la liste `gardes`. Sur une carte À faire, « Garder la couleur d'Icon » (« Garder la couleur de {composant} » pour un autre composant, « Garder cette couleur » pour C88, « Garder la couleur du composant interne » pour C87) est le bouton principal, à côté de Sélectionner, et Ignorer passe sous « ⋯ ». Une carte de correction ou de question du même constat porte Garder à côté de Sélectionner, sans second bouton principal. La section des ignorés montre les gardés sous « Gardés tels quels », avec « Ne plus garder » (même message que Ne plus ignorer). La structure libre n'écrit aucune clé d'Ignorer : elle n'a pas le geste.
 
 Analyser lit le relevé du jeu de variants et le catalogue de référence : la
 library choisie dans la Configuration, sinon les variables du fichier. Le

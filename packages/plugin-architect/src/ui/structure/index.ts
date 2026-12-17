@@ -85,7 +85,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     tokens.hote(categorie).append(sous);
     return sous;
   };
-  const hotesDeCorrections = { manquantes: sousHote('manquantes'), crans: sousHote('crans'), modes: sousHote('modes'), scopes: sousHote('scopes'), rangement: sousHote('rangement'), textes: sousHote('textes'), ombres: sousHote('ombres') };
+  const hotesDeCorrections = { manquantes: sousHote('manquantes'), crans: sousHote('crans'), modes: sousHote('modes'), scopes: sousHote('scopes'), rangement: sousHote('rangement'), alias: sousHote('alias'), textes: sousHote('textes'), ombres: sousHote('ombres') };
   const hotesDAFaire = Object.fromEntries(GROUPES.map((groupe) => [groupe, sousHote(groupe)])) as Record<GroupeDeConstat, HTMLElement>;
   /** Les listes longues ne gardent que les cartes à question sous la puce Questions du sommaire. */
   const questionsSeules = (): boolean => tokens.choix() === QUESTIONS;

@@ -338,6 +338,7 @@ export function carteDeCrans(carte: CarteDeCrans, options: OptionsDeCorrection):
 
 /** Une correction de mode : une variable dont l'alias d'un mode change, ou prend une valeur en dur. La valeur en pixels suit chaque chemin. */
 export function carteDeModes(carte: CarteDeModes, options: OptionsDeCorrection): CarteDeConstat {
+  if (carte.aliasAttendu) return carteDUnAliasAttendu(carte, options);
   const [ligne] = carte.lignes;
   const pixels = (valeur: number | undefined): MorceauDeCarte[] => (valeur === undefined ? [] : [morceauTexte(` ${TEXTES.enPixels(valeur)}`)]);
   const rangs = rangsQuiChangent(ligne.avant, ligne.apres);
@@ -353,6 +354,30 @@ export function carteDeModes(carte: CarteDeModes, options: OptionsDeCorrection):
       apres: carte.enDur === undefined ? [morceauMention(cibleMarquee(ligne.apres, rangs, 'retenu')), ...pixels(ligne.valeurApres)] : [morceauMention(mentionDeValeurEnDur(TEXTES.enPixels(carte.enDur)))],
       ...coche(ligne.id, options),
     }], undefined, options),
+  });
+}
+
+/**
+ * Une règle d'alias de la Configuration (P46, 5.7-C) : la phrase du constat sur la variable, puis une ligne par mode à valeur saisie, la valeur
+ * d'aujourd'hui et l'alias de la collection cible. Hors UCM, aucun nom n'a de pastille de collection ni de rôle.
+ */
+function carteDUnAliasAttendu(carte: CarteDeModes, options: OptionsDeCorrection): CarteDeConstat {
+  const T = TEXTES.aliasAttendu;
+  const { constat, collection, cible, couleur } = carte.aliasAttendu!;
+  const regle = T.regle(couleur);
+  const saisis = carte.lignes.map(({ mode }) => mode ?? '');
+  const lignes = carte.lignes.map((ligne): LigneDeValeurs => ({
+    id: ligne.id,
+    qui: [morceauTexte(ligne.mode ?? '')],
+    avant: [morceauMention(mentionDeValeurEnDur(ligne.avant))],
+    apres: [morceauMention(variableDuNom(ligne.apres, { horsUcm: true }))],
+    ...coche(ligne.id, options),
+  }));
+  return sansRepetition({
+    id: carte.cle, tete: { gabarit: 'correction' }, ou: [variableDuNom(carte.variable, { horsUcm: true })],
+    quoi: [morceauTexte(T.saisie(couleur, saisis)), morceauTexte(` ${regle.debut}`), citerLeChemin(collection, true), morceauTexte(regle.milieu), citerLeChemin(cible, true), morceauTexte(regle.fin)],
+    consequence: [morceauTexte(T.gesteSaisie(cible, saisis.length))],
+    encart: encartDeValeurs(lignes, T.colonneMode, options),
   });
 }
 

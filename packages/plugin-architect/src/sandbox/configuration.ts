@@ -16,20 +16,21 @@
  * (origine `configuration`) ; un refus d'écriture ou une valeur identique ne change rien.
  */
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
-import { choixDeCollectionsApplicable, variablesDuComposantLibre, variantesLibresAConfigurer } from '@ucm-kit/core/controles';
+import { choixDeCollectionsApplicable, reglesDAliasProposees, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
 import { choisirLaLibrary, lireLesLibraries, type CollectionDeLibrary, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 
-import { lireLaLibraryRangee, lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants, rangerLeChoixDuComposant, rangerLaLibrary, rangerLesCollections } from '../ecriture/configuration';
+import { lireLaLibraryRangee, lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants, lireLesReglesRangees, rangerLeChoixDuComposant, rangerLaLibrary, rangerLesCollections, rangerLesRegles } from '../ecriture/configuration';
 import { creerPortDeRegles } from '../ecriture/noms';
 import { segmentsDeGroupe } from '../groupes';
 import { annulerLeDernierLotDeStructure, type ApiDeStructure } from '../ecriture/structure';
 import { analyseCourante, releveDeLAnalyse, fichierEnStructureLibre, perimerApresUneEcriture, prendreLaPlaceDUneEcriture } from './analyse';
 import { liaisonsRetenues } from './bibliotheque';
+import { catalogueParLesLectures } from './structure';
 
 import type { CollectionConfiguree, DemandeDeConfiguration, LibraryConfiguree, NiveauDAccessibilite } from '../messages/configuration';
 import type { Contexte, Traiter } from './contexte';
 
-export const TYPES: readonly DemandeDeConfiguration['type'][] = ['lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'retirer-choix-composant', 'ranger-niveau', 'annuler-structure'];
+export const TYPES: readonly DemandeDeConfiguration['type'][] = ['lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'retirer-choix-composant', 'ranger-niveau', 'lire-regles-d-alias', 'ranger-regles-d-alias', 'annuler-structure'];
 
 export const CLE_DU_NIVEAU = `${ESPACE_ARCHITECT}.${CLES_D_ARCHITECT.niveauDeContraste}`;
 
@@ -139,6 +140,31 @@ async function lireLaConfiguration(contexte: Contexte): Promise<void> {
   contexte.envoyer({ type: 'configuration', library: candidates.find((candidate) => candidate.cle === choisie) ?? null, candidates, niveau, ...collections, ...choixDeLaConfiguration(figma) });
 }
 
+/** Les noms des collections que l'onglet Composants montre : celles du fichier et de la library retenue. */
+async function nomsDesCollectionsLues(figma: PluginAPI): Promise<ReadonlySet<string>> {
+  let lecture;
+  try { lecture = await lireLesLibraries(figma as unknown as PortDeBibliotheque); } catch { lecture = null; }
+  const lues = lecture === null || lecture.etat === 'illisible' ? [] : lecture.collections;
+  const composant = choixDeLaConfiguration(figma).composant;
+  const choisie = lues.length === 0 ? null : libraryDeReference(lues, liaisonsRetenues(), lireLaLibraryRangee(figma), composant?.nom, composant?.unites);
+  const choix: { collections?: readonly CollectionConfiguree[] } = await collectionsAChoisir(figma, choisie, lues);
+  return new Set((choix.collections ?? []).map(({ nom }) => nom));
+}
+
+/** Les règles que les alias du fichier proposent, lues sur son catalogue ; hors structure libre, ou quand Figma refuse la lecture, aucune. */
+async function lireLesReglesDAlias(contexte: Contexte): Promise<void> {
+  const { figma } = contexte;
+  const rangees = lireLesReglesRangees(figma);
+  if (!fichierEnStructureLibre(figma)) {
+    contexte.envoyer({ type: 'regles-d-alias', rangees: [], proposees: [] });
+    return;
+  }
+  let catalogue: CatalogueDeReference | null = null;
+  try { catalogue = await catalogueParLesLectures(figma, {}, 'libre'); } catch { catalogue = null; }
+  const noms = catalogue ? await nomsDesCollectionsLues(figma) : new Set<string>();
+  contexte.envoyer({ type: 'regles-d-alias', rangees, proposees: catalogue ? reglesDAliasProposees(catalogue, noms) : [] });
+}
+
 async function annulerLaStructure(demande: number, contexte: Contexte): Promise<void> {
   const { figma } = contexte;
   const sans = { journal: 'absent' as const, defaites: 0, sautees: [], restantes: 0, limiteDesUsages: false };
@@ -211,6 +237,16 @@ export const traiter: Traiter<DemandeDeConfiguration> = async (demande, contexte
       const avant = JSON.stringify(lireLesChoixDesComposants(contexte.figma));
       if (rangerLeChoixDuComposant(contexte.figma, demande.composant, null) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
       await lireLaConfiguration(contexte);
+      return;
+    }
+    case 'lire-regles-d-alias':
+      await lireLesReglesDAlias(contexte);
+      return;
+    case 'ranger-regles-d-alias': {
+      // Seule une liste rangée et différente de l'ancienne change la configuration, et périme l'analyse du composant comme le mode Tokens.
+      const avant = JSON.stringify(lireLesReglesRangees(contexte.figma));
+      if (rangerLesRegles(contexte.figma, demande.regles) && avant !== JSON.stringify(lireLesReglesRangees(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
+      contexte.envoyer({ type: 'regles-d-alias', rangees: lireLesReglesRangees(contexte.figma) });
       return;
     }
     case 'ranger-niveau': {

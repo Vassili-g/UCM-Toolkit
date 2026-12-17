@@ -7,6 +7,7 @@
  * ignore : il garde les scopes écrits, les cibles d'alias changées par mode et les variables créées, sous la même règle d'un
  * seul lot, remplacé à chaque écriture qui change le document.
  */
+import type { ValeurSaisie } from '@ucm-kit/core/controles';
 import { VERSION_DES_REGLES } from '@ucm-kit/core/protocoles';
 import {
   CLE_JOURNAL, budgetDUneEntree, effacerLeJournal, octetsUtf8, preparerJournal,
@@ -91,6 +92,8 @@ export type LigneDeStructure =
   | { readonly sorte: 'alias-de-mode'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: string | null; readonly apres: string; readonly opacite?: OpaciteDeJournal }
   // Une valeur écrite en dur à la place d'un alias (un width hors de l'échelle de sizing) : `avant` est l'identifiant de la variable visée avant, `apres` la valeur posée.
   | { readonly sorte: 'valeur-de-mode'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: string; readonly apres: number; readonly opacite?: OpaciteDeJournal }
+  // Une valeur saisie remplacée par un alias (5.7-C) : `avant` est la valeur que le mode portait (couleur de 0 à 1, nombre, texte ou booléen), `apres` l'identifiant de la variable visée.
+  | { readonly sorte: 'valeur-saisie'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: ValeurSaisie; readonly apres: string }
   // L'opacité aliasée d'une couleur composée, retargetée par une fusion : `avant` et `apres` sont les variables FLOAT visées ; la couleur reste celle que le mode porte.
   | { readonly sorte: 'opacite-de-mode'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: string; readonly apres: string }
   | { readonly sorte: 'creation'; readonly variable: string; readonly nom: string; readonly collection: string }
@@ -110,6 +113,10 @@ export interface JournalDeStructure { readonly heure: string; readonly lignes: r
 const estTexte = (valeur: unknown): valeur is string => typeof valeur === 'string' && valeur !== '';
 const estListe = (valeur: unknown): valeur is string[] => Array.isArray(valeur) && valeur.every((item) => typeof item === 'string' && item !== '');
 const estObjet = (valeur: unknown): valeur is Record<string, unknown> => typeof valeur === 'object' && valeur !== null && !Array.isArray(valeur);
+
+const estUneValeurSaisie = (valeur: unknown): valeur is ValeurSaisie =>
+  typeof valeur === 'string' || typeof valeur === 'boolean' || (typeof valeur === 'number' && Number.isFinite(valeur))
+  || (estObjet(valeur) && ['r', 'g', 'b'].every((canal) => typeof valeur[canal] === 'number') && (valeur.a === undefined || typeof valeur.a === 'number'));
 
 /** `undefined` : l'opacité est absente ; `null` : elle est présente mais invalide. */
 function lireLOpacite(brut: unknown): OpaciteDeJournal | undefined | null {
@@ -134,6 +141,8 @@ function lireUneLigne(brut: unknown): LigneDeStructure | undefined {
       return opacite !== null && estTexte(brut.mode) && estTexte(brut.avant) && typeof brut.apres === 'number' && Number.isFinite(brut.apres)
         ? { sorte: 'valeur-de-mode', variable, nom, mode: brut.mode, avant: brut.avant, apres: brut.apres, ...(opacite === undefined ? {} : { opacite }) } : undefined;
     }
+    case 'valeur-saisie':
+      return estTexte(brut.mode) && estTexte(brut.apres) && estUneValeurSaisie(brut.avant) ? { sorte: 'valeur-saisie', variable, nom, mode: brut.mode, avant: brut.avant, apres: brut.apres } : undefined;
     case 'opacite-de-mode':
       return estTexte(brut.mode) && estTexte(brut.avant) && estTexte(brut.apres) ? { sorte: 'opacite-de-mode', variable, nom, mode: brut.mode, avant: brut.avant, apres: brut.apres } : undefined;
     case 'creation': return estTexte(brut.collection) ? { sorte: 'creation', variable, nom, collection: brut.collection } : undefined;

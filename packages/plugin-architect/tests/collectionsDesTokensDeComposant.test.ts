@@ -61,9 +61,9 @@ async function banc() {
   return { configuration, montee, envoyer, onglet, panneau, ligne, cocher };
 }
 
-test('5.7-A : Composants paraît entre Réglages et Historique seulement hors UCM', async () => {
+test('5.7-A : Composants paraît entre Réglages et Library seulement hors UCM', async () => {
   const b = await banc(); b.envoyer();
-  assert.deepEqual(b.configuration.querySelectorAll('[role="tab"]').filter((e) => !e.hidden).map((e) => e.textContent), ['Réglages', 'Composants', 'Historique']);
+  assert.deepEqual(b.configuration.querySelectorAll('[role="tab"]').filter((e) => !e.hidden).map((e) => e.textContent), ['Réglages', 'Composants', 'Library', 'Historique']);
   assert.ok(!b.panneau('reglages').textContent.includes('Collections des tokens de composant'));
   b.envoyer({});
   assert.equal(b.onglet('Composants').hidden, true);
