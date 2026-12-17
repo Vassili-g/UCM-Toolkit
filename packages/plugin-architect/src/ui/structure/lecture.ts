@@ -16,6 +16,7 @@ import type { Index } from '../../indexation';
 import type { Constat, Correction } from '../../messages/commun';
 import { hexaDeCouleur } from '../../modele';
 import { TEXTES } from '../textes';
+import { lireLesStylesLies, type CarteDeStyleLie } from './stylesLies';
 
 /** Un morceau de phrase : du texte, ou un chemin que l'écran met en forme. */
 export type Morceau = string | { readonly chemin: string };
@@ -715,6 +716,8 @@ export interface CorrectionsLues {
   readonly crans: readonly CarteDeCrans[];
   readonly modes: readonly CarteDeModes[];
   readonly scopes: readonly CarteDeScopes[];
+  /** Les champs de styles liés à une variable absente du fichier (C96), une carte par style. */
+  readonly styles: readonly CarteDeStyleLie[];
 }
 
 const segments = (nom: string): string[] => nom.split('/');
@@ -844,5 +847,6 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
     crans: [...crans.values()].map((carte) => ({ sorte: 'crans' as const, ...carte })),
     modes,
     scopes: [...scopes].map(([regroupe, carte]) => ({ sorte: 'scopes' as const, cle: regroupe, ...carte })),
+    styles: lireLesStylesLies(constats),
   };
 }

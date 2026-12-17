@@ -2,7 +2,8 @@
  * Le domaine `structure` de l'interface : il demande au sandbox les constats et les corrections de structure, ignore une réponse dont la
  * demande est remplacée, puis range leurs cartes dans les sections de l'onglet Constats (`tokens/panneau.ts`) : les constats à régler
  * dans Figma et les corrections de variables manquantes, de crans, de modes et de scopes, chacun dans le conteneur de sa catégorie.
- * Toutes les cases arrivent décochées. Le pied commun de l'onglet (`tokens/cochage.ts`) compte les cases cochées des renommages et des
+ * Les cases arrivent décochées, sauf celles du renommage de vocabulaire, du remplacement unique d'alias C20 et d'une liaison de style aux
+ * valeurs égales (C96). Le pied commun de l'onglet (`tokens/cochage.ts`) compte les cases cochées des renommages et des
  * corrections de structure ; Appliquer envoie d'abord les renommages, puis les corrections de structure ce module envoie ici.
  * Le panneau tire le compte de l'onglet des cartes que ce module lui livre. Pendant une analyse, les cartes de la révision précédente
  * restent affichées : leurs cases, leurs gestes de section et leurs boutons d'Ignorer sont désactivés tant que la structure manque, et
@@ -84,7 +85,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     tokens.hote(categorie).append(sous);
     return sous;
   };
-  const hotesDeCorrections = { manquantes: sousHote('manquantes'), crans: sousHote('crans'), modes: sousHote('modes'), scopes: sousHote('scopes'), rangement: sousHote('rangement') };
+  const hotesDeCorrections = { manquantes: sousHote('manquantes'), crans: sousHote('crans'), modes: sousHote('modes'), scopes: sousHote('scopes'), rangement: sousHote('rangement'), textes: sousHote('textes'), ombres: sousHote('ombres') };
   const hotesDAFaire = Object.fromEntries(GROUPES.map((groupe) => [groupe, sousHote(groupe)])) as Record<GroupeDeConstat, HTMLElement>;
   /** Les listes longues ne gardent que les cartes à question sous la puce Questions du sommaire. */
   const questionsSeules = (): boolean => tokens.choix() === QUESTIONS;

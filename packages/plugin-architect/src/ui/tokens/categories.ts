@@ -10,9 +10,10 @@ import { TEXTES } from '../textes';
 import { TEXTES_TOKENS } from '../textes/tokens';
 import { TEXTES_STYLES } from '../textes/stylesEnDur';
 import { categorieDuStyle, estUnConstatDeStyle, type CategorieDeStyle } from '../structure/stylesEnDur';
+import type { CarteDeStyleLie } from '../structure/stylesLies';
 
 export type IdDeCategorie = 'noms' | GroupeDeConstat | CategorieDeStyle;
-type CorrectionDeStructure = CarteDeVariables | CarteDeCrans | CarteDeModes | CarteDeScopes;
+type CorrectionDeStructure = CarteDeVariables | CarteDeCrans | CarteDeModes | CarteDeScopes | CarteDeStyleLie;
 
 export type CarteDeCategorie =
   | { readonly sorte: 'renommage'; readonly groupe: GroupeVue; readonly estUneQuestion: false }
@@ -48,7 +49,7 @@ const STRUCTURE: Readonly<Record<GroupeDeConstat, { readonly libelle: string; re
   scopes: { libelle: TEXTES.groupeScopes, signe: 'scope' },
 };
 
-/** Les deux catégories des styles locaux (C95), communes aux structures UCM et libre. */
+/** Les deux catégories des styles locaux (C95 et C96), communes aux structures UCM et libre. */
 export const CATEGORIES_DE_STYLES: readonly (DefinitionDeCategorie & { readonly id: CategorieDeStyle })[] = [
   { id: 'textes', libelle: TEXTES_STYLES.categorieTextes, signe: 'text-style', famille: 'rubrique-tokens' },
   { id: 'ombres', libelle: TEXTES_STYLES.categorieOmbres, signe: 'usage-effet', famille: 'rubrique-tokens' },
@@ -90,6 +91,7 @@ export function lireLesCategories({ nomenclature, constats, corrections, noms, p
   for (const correction of lues.crans) ajouter('crans', { sorte: 'correction', correction, estUneQuestion: false });
   for (const correction of lues.modes) ajouter(correction.groupe ?? 'modes', { sorte: 'correction', correction, estUneQuestion: false });
   for (const correction of lues.scopes) ajouter('scopes', { sorte: 'correction', correction, estUneQuestion: false });
+  for (const correction of lues.styles) ajouter(correction.categorie, { sorte: 'correction', correction, estUneQuestion: false });
 
   return (stylesSeuls ? CATEGORIES_DE_STYLES : CATEGORIES).map((definition) => {
     const cartes = parCategorie.get(definition.id)!;

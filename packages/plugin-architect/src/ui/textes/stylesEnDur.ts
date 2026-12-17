@@ -24,11 +24,15 @@ const NOMS_DES_CHAMPS: Readonly<Record<CleDeChampDeStyle, string>> = {
 /** Un nombre à la française, sans zéro inutile : 27, 0,7. */
 const nombre = (valeur: number): string => String(Math.round(valeur * 100) / 100).replace('.', ',');
 
+const avecLOmbre = (nom: string, effet?: number): string => (effet === undefined ? nom : `${nom} de l’ombre ${effet}`);
+
 export const TEXTES_STYLES = {
   categorieTextes: 'Textes',
   categorieOmbres: 'Ombres',
   /** « Taille », ou « Couleur de l'ombre 2 » quand le style porte plusieurs ombres. */
-  nomDuChamp: (cle: CleDeChampDeStyle, effet?: number): string => (effet === undefined ? NOMS_DES_CHAMPS[cle] : `${NOMS_DES_CHAMPS[cle]} de l’ombre ${effet}`),
+  nomDuChamp: (cle: CleDeChampDeStyle, effet?: number): string => avecLOmbre(NOMS_DES_CHAMPS[cle], effet),
+  /** « Flou », ou « Flou de l'ombre 2 » : le style porte plusieurs ombres, et le champ dit laquelle. Partagé avec C96. */
+  avecLOmbre,
   /** Une mesure en pixels, ou un pourcentage avec sa mesure en pixels quand elle sert à chercher les variables. */
   pixels: (valeur: number): string => `${nombre(valeur)} px`,
   pourcentage: (valeur: number, mesure?: number): string => (mesure === undefined ? `${nombre(valeur)} %` : `${nombre(valeur)} % (${nombre(mesure)} px)`),

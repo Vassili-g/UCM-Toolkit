@@ -1,0 +1,25 @@
+/**
+ * Les textes du constat C96 : un champ de style local de texte ou d'ombre lié à une variable que les collections du fichier ne portent
+ * pas (P53, 2.1). Les catégories Textes et Ombres, le nom d'un champ à l'ombre et les valeurs en pixels sont ceux de C95
+ * (`stylesEnDur.ts`) ; ce fichier ne dit que ce que C96 ajoute. Chaque phrase est à valider par le mainteneur.
+ */
+import { TEXTES_STYLES } from './stylesEnDur';
+
+/** Le libellé d'un champ du kit (« taille ») en tête de ligne, avec l'ombre quand le style en lie plusieurs. */
+const nomDuChamp = (libelle: string, effet?: number): string => TEXTES_STYLES.avecLOmbre(`${libelle.charAt(0).toLocaleUpperCase('fr')}${libelle.slice(1)}`, effet);
+
+export const TEXTES_STYLES_LIES = {
+  nomDuChamp,
+  quoi: (champs: number): string => (champs === 1
+    ? 'Un champ de ce style est lié à une variable qui n’est pas dans les collections du fichier.'
+    : `${champs} champs de ce style sont liés à des variables qui ne sont pas dans les collections du fichier.`),
+  consequence: 'UCM Exporter refusera de publier ce style tant qu’il vise ces variables.',
+  titreDuChamp: 'Champ',
+  variableIllisible: 'Variable illisible.',
+  aucuneProposition: 'Aucune proposition.',
+  aucuneVariable: 'Aucune variable locale de même nom.',
+  plusieursVariables: (candidats: number): string => `${candidats} variables locales de même nom.`,
+  memeValeur: 'Même valeur.',
+  /** Pour les champs sans proposition : le geste se fait dans le panneau du style de Figma. */
+  geste: (champs: number): string => `Reliez ${champs === 1 ? 'le champ' : 'chaque champ'} sans proposition à une variable locale, dans le panneau du style de Figma.`,
+};

@@ -26,11 +26,13 @@ export const categorieDuStyle = (constat: Constat): CategorieDeStyle => (constat
 /** Vrai quand la publication des valeurs en dur est refusée : le fichier suit l'architecture UCM. */
 const refuse = (constat: Constat): boolean => constat.faits.architecture !== 'libre';
 
-/** Le style est le sujet de sa carte : un nom de dossiers (`Bureau / Titre / Grand`), avec le signe de sa sorte. */
-function mentionDuStyle(constat: Constat): Mention {
-  const nom = String(constat.faits.style ?? '').split('/').map((partie) => partie.trim()).join(' / ');
-  return { sorte: 'composant', role: 'sujet', segments: [{ genre: 'nom', texte: nom, role: 'sujet', signe: constat.faits.sorte === 'ombre' ? 'usage-effet' : 'text-style' }] };
+/** Le style est le sujet de sa carte : un nom de dossiers (`Bureau / Titre / Grand`), avec le signe de sa sorte. Partagé avec la carte de C96. */
+export function mentionDeStyle(nomDuStyle: string, sorte: 'texte' | 'ombre'): Mention {
+  const nom = nomDuStyle.split('/').map((partie) => partie.trim()).join(' / ');
+  return { sorte: 'composant', role: 'sujet', segments: [{ genre: 'nom', texte: nom, role: 'sujet', signe: sorte === 'ombre' ? 'usage-effet' : 'text-style' }] };
 }
+
+const mentionDuStyle = (constat: Constat): Mention => mentionDeStyle(String(constat.faits.style ?? ''), constat.faits.sorte === 'ombre' ? 'ombre' : 'texte');
 
 /** Une valeur en pixels, en pourcentage (avec sa mesure en pixels), une couleur ou un texte. */
 export function texteDeLaValeur(valeur: ValeurDeStyle, mesure?: number): string {

@@ -21,10 +21,13 @@ import {
 import { cheminMarque } from '../corrections/carte';
 import { sansRepetition } from '../ignores/carte';
 import { TEXTES } from '../textes';
+import { TEXTES_STYLES_LIES as TEXTES_LIES } from '../textes/stylesLies';
 import {
   morceauxCites, segmentsQuiChangent,
   type CarteDeCrans, type CarteDeModes, type CarteDeScopes, type CarteDeVariables, type ChoixDeCarte, type ConstatAFaire, type MorceauDeLieu,
 } from './lecture';
+import { mentionDeStyle } from './stylesEnDur';
+import type { CarteDeStyleLie, ChampDeStyleLie } from './stylesLies';
 
 const COLLECTION_DU_THEME = 'theme';
 
@@ -370,5 +373,40 @@ export function carteDeScopes(carte: CarteDeScopes, options: OptionsDeCorrection
     ou: [mentionDeCollection(collection)],
     quoi, consequence: [morceauTexte(consequence)],
     encart: encartDeValeurs(lignes, TEXTES.colonneVariable, options),
+  });
+}
+
+/**
+ * Les champs d'un style lié à une variable absente du fichier (C96) : une ligne par champ, la variable liée aujourd'hui puis la variable
+ * locale proposée, avec leurs valeurs quand elles diffèrent. Un champ sans correction garde sa ligne, sans case, et dit pourquoi ; le geste
+ * se fait alors dans Figma.
+ */
+export function carteDeStyleLie(carte: CarteDeStyleLie, options: OptionsDeCorrection): CarteDeConstat {
+  const T = TEXTES_LIES;
+  const variable = ({ nom, collection }: { nom: string; collection: string }): MorceauDeCarte => morceauMention(mentionDeVariable(collection, nom));
+  const dit = (valeur: string | undefined): MorceauDeCarte[] => (valeur === undefined ? [] : [morceauDiscret(` ${valeur}`)]);
+  const ligne = (champ: ChampDeStyleLie): LigneDeValeurs => {
+    const avant = champ.liee === null ? [morceauDiscret(T.variableIllisible)] : [variable(champ.liee), ...dit(champ.valeur)];
+    if (champ.proposee === undefined) {
+      const raison = champ.liee === null ? T.aucuneProposition : champ.candidats > 1 ? T.plusieursVariables(champ.candidats) : T.aucuneVariable;
+      return { id: champ.id, sansCase: true, qui: [morceauTexte(champ.nom)], avant, apres: [morceauDiscret(raison)] };
+    }
+    const { proposee } = champ;
+    return {
+      id: champ.id, qui: [morceauTexte(champ.nom)], avant,
+      apres: [variable(proposee), ...(proposee.egale ? [morceauDiscret(` ${T.memeValeur}`)] : dit(proposee.valeur))],
+      ...coche(champ.id, options),
+    };
+  };
+  const sansCorrection = carte.champs.filter(({ proposee }) => proposee === undefined).length;
+  return sansRepetition({
+    id: carte.cle, tete: carte.lignes.length > 0 ? { gabarit: 'correction' } : { gravite: carte.type },
+    ou: [mentionDeStyle(carte.style, carte.estUneOmbre ? 'ombre' : 'texte')],
+    quoi: [morceauTexte(T.quoi(carte.champs.length))], consequence: [morceauTexte(T.consequence)],
+    encart: {
+      forme: 'valeurs', titreAvant: TEXTES.legendeAujourdhui, titreApres: TEXTES.legendeApres, titreQui: T.titreDuChamp,
+      cases: carte.lignes.length > 0, ...(options.inactif ? { casesInactives: true } : {}), lignes: carte.champs.map(ligne),
+    },
+    ...(sansCorrection > 0 ? { geste: [morceauTexte(T.geste(sansCorrection))] } : {}),
   });
 }

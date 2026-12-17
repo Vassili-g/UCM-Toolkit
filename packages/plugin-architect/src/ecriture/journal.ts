@@ -97,7 +97,10 @@ export type LigneDeStructure =
   // Une fusion (E4.4) : `variable` est la variable retirée, que `marque` signale à retirer ; `lien-de-layer` relie un emplacement du layer
   // `variable` à la variable gardée (`apres`) au lieu de la retirée (`avant`) ; les alias des tokens et de la variable retirée sont des lignes `alias-de-mode`.
   | { readonly sorte: 'marque'; readonly variable: string; readonly nom: string }
-  | { readonly sorte: 'lien-de-layer'; readonly variable: string; readonly nom: string; readonly emplacement: string; readonly avant: string; readonly apres: string };
+  | { readonly sorte: 'lien-de-layer'; readonly variable: string; readonly nom: string; readonly emplacement: string; readonly avant: string; readonly apres: string }
+  // Un champ de style relié à une variable locale (C96) : `variable` est l'identifiant du style, `nom` son nom, `champ` le champ de Figma (`indice` : le rang de
+  // l'effet à partir de 1 pour une ombre) ; `avant` et `apres` sont les identifiants des variables liées avant et après.
+  | { readonly sorte: 'liaison-de-style'; readonly variable: string; readonly nom: string; readonly champ: string; readonly indice?: number; readonly avant: string; readonly apres: string };
 
 /** L'opacité d'une couleur composée : le nombre de 0 à 100 tel que Figma le range, ou l'identifiant de la variable FLOAT qu'elle vise. */
 export type OpaciteDeJournal = number | { readonly alias: string };
@@ -137,6 +140,9 @@ function lireUneLigne(brut: unknown): LigneDeStructure | undefined {
     case 'marque': return { sorte: 'marque', variable, nom };
     case 'lien-de-layer':
       return estTexte(brut.emplacement) && estTexte(brut.avant) && estTexte(brut.apres) ? { sorte: 'lien-de-layer', variable, nom, emplacement: brut.emplacement, avant: brut.avant, apres: brut.apres } : undefined;
+    case 'liaison-de-style':
+      return estTexte(brut.champ) && (brut.indice === undefined || (Number.isInteger(brut.indice) && (brut.indice as number) >= 1)) && estTexte(brut.avant) && estTexte(brut.apres)
+        ? { sorte: 'liaison-de-style', variable, nom, champ: brut.champ, ...(brut.indice === undefined ? {} : { indice: brut.indice as number }), avant: brut.avant, apres: brut.apres } : undefined;
     default: return undefined;
   }
 }

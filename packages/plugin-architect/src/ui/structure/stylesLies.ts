@@ -1,0 +1,98 @@
+/**
+ * La lecture de C96 pour le mode Tokens : un champ de style local de texte ou d'ombre lié à une variable que les collections du fichier
+ * ne portent pas (P53, 2.1). Le kit rend un constat par champ (`controlerLesStyles`), avec une correction quand une seule variable locale
+ * porte le même nom lu ; ce fichier regroupe les constats d'un même style en une carte (`CarteDeStyleLie`), sans DOM. La carte se
+ * dessine dans `carte.ts` (`carteDeStyleLie`), ses cases vivent dans `corrections.ts`.
+ *
+ * Une correction dont les valeurs sont égales arrive cochée (`cocheeParDefaut`), seconde exception à la règle des cases décochées après
+ * le remplacement unique d'alias C20. Un champ sans correction (zéro ou plusieurs candidats, liaison illisible) reste dans la carte sans case.
+ */
+import { CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
+
+import type { Constat } from '../../messages/commun';
+import { TEXTES_STYLES_LIES as T } from '../textes/stylesLies';
+import { categorieDuStyle, texteDeLaValeur, type CategorieDeStyle } from './stylesEnDur';
+
+export const GENRE_DE_C96 = 'style-lie-a-une-variable-perimee';
+
+/** Vrai pour un constat C96. */
+export const estUnConstatDeLiaison = (constat: Constat): boolean => constat.code === 'C96' && constat.faits.genre === GENRE_DE_C96;
+
+/** Un champ du style : ce que le style lie aujourd'hui, et ce que la correction propose quand elle existe. */
+export interface ChampDeStyleLie {
+  /** Celui du constat, donc de la correction quand elle existe. */
+  readonly id: string;
+  readonly nom: string;
+  /** La variable liée aujourd'hui ; `null` quand Figma ne la rend pas. */
+  readonly liee: { readonly nom: string; readonly collection: string } | null;
+  /** La valeur du champ dans le style, pour la comparer à celle de la variable proposée. */
+  readonly valeur?: string;
+  readonly candidats: number;
+  /** La variable locale proposée ; absente sans correction. */
+  readonly proposee?: { readonly nom: string; readonly collection: string; readonly valeur?: string; readonly egale: boolean };
+}
+
+export interface CarteDeStyleLie {
+  readonly sorte: 'styles';
+  /** `C96:<identifiant du style>` : une carte par style. */
+  readonly cle: string;
+  readonly categorie: CategorieDeStyle;
+  readonly style: string;
+  readonly estUneOmbre: boolean;
+  readonly type: Constat['type'];
+  readonly champs: readonly ChampDeStyleLie[];
+  /** Les champs qui portent une correction, donc une case : le pied commun compte ceux-là. */
+  readonly lignes: readonly { readonly id: string; readonly cocheeParDefaut: boolean }[];
+}
+
+/** L'identifiant du style dans `C96:<style>:<champ>[:<effet>]` : l'identifiant d'un style de Figma contient lui-même des deux-points. */
+function identifiantDuStyle(constat: Constat): string {
+  const effet = constat.faits.effet;
+  const suffixe = `:${String(constat.faits.champ)}${effet === undefined ? '' : `:${effet}`}`;
+  return constat.id.slice('C96:'.length, constat.id.length - suffixe.length);
+}
+
+/** Une valeur du kit (`24px`, `150%`, `#24364A`, `Bold`) dite comme celle de C95 (`24 px`, `150 %`). */
+function valeurDite(valeur: unknown): string | undefined {
+  if (typeof valeur !== 'string') return undefined;
+  const mesure = /^(-?\d+(?:\.\d+)?)(px|%)$/u.exec(valeur);
+  return mesure ? texteDeLaValeur({ nombre: Number(mesure[1]), unite: mesure[2] as 'px' | '%' }) : valeur;
+}
+
+function libelleDuChamp(sorte: 'texte' | 'ombre', champ: string): string {
+  const definitions: readonly { readonly libelle: string; readonly liaisons: readonly string[] }[] = CHAMPS_DES_STYLES[sorte];
+  return definitions.find(({ liaisons }) => liaisons.includes(champ))?.libelle ?? champ;
+}
+
+/** Les cartes de C96, une par style, dans l'ordre des constats. */
+export function lireLesStylesLies(constats: readonly Constat[]): CarteDeStyleLie[] {
+  const parStyle = new Map<string, Constat[]>();
+  for (const constat of constats.filter(estUnConstatDeLiaison)) {
+    const cle = `C96:${identifiantDuStyle(constat)}`;
+    parStyle.set(cle, [...(parStyle.get(cle) ?? []), constat]);
+  }
+  return [...parStyle].map(([cle, deLaCarte]): CarteDeStyleLie => {
+    const [premier] = deLaCarte;
+    const estUneOmbre = premier.faits.sorte === 'ombre';
+    // Le rang de l'ombre se dit dès que le style en lie une autre que la première : « Flou » seul suffit pour une ombre unique.
+    const surLaPremiereOmbre = deLaCarte.every(({ faits }) => faits.effet === undefined || faits.effet === 1);
+    const champs = deLaCarte.map((constat): ChampDeStyleLie => {
+      const { faits, correction } = constat;
+      const effet = typeof faits.effet === 'number' && !surLaPremiereOmbre ? faits.effet : undefined;
+      return {
+        id: constat.id,
+        nom: T.nomDuChamp(libelleDuChamp(estUneOmbre ? 'ombre' : 'texte', String(faits.champ)), effet),
+        liee: typeof faits.variable === 'string' ? { nom: faits.variable, collection: String(faits.collection ?? '') } : null,
+        ...(valeurDite(faits.avant) === undefined ? {} : { valeur: valeurDite(faits.avant) }),
+        candidats: Number(faits.candidats ?? 0),
+        ...(correction === undefined ? {} : {
+          proposee: { nom: correction.apres.nom, collection: correction.apres.collection ?? '', egale: faits.valeurs === 'egales', ...(valeurDite(faits.apres) === undefined ? {} : { valeur: valeurDite(faits.apres) }) },
+        }),
+      };
+    });
+    return {
+      sorte: 'styles', cle, categorie: categorieDuStyle(premier), style: String(premier.faits.style ?? ''), estUneOmbre, type: premier.type, champs,
+      lignes: deLaCarte.flatMap((constat) => (constat.correction ? [{ id: constat.id, cocheeParDefaut: constat.faits.valeurs === 'egales' }] : [])),
+    };
+  });
+}
