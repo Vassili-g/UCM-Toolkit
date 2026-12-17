@@ -365,6 +365,7 @@ export const EXCLUSIONS_DE_PISTES: Readonly<Record<string, string>> = {
   P52: 'à montrer : les fichiers prêts à l\'emploi tirés de tokens.json étendent la pièce « Export des tokens » de la carte UCM Exporter.',
   P53: 'Ajoute à UCM Architect un constat sur les styles locaux liés à une variable périmée, sans brique nouvelle : la carte UCM Architect reste la même.',
   P54: 'Étend les fichiers pour le code de P52 aux tokens à deux axes, sans brique nouvelle : la pièce « Export des tokens » de la carte UCM Exporter reste la même.',
+  P55: 'Élargit la lecture des noms de tokens par les contrôles d\'UCM Architect, sans brique nouvelle : la carte UCM Architect reste la même.',
 };
 
 export const JAUGES: readonly Jauge[] = [
