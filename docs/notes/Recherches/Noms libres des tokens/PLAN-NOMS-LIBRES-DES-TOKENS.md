@@ -11,7 +11,7 @@ Chaque case cochée porte le hash de son commit. La lecture d'un nom hors gramma
 Les lots 3.2 et 4.1 s'écrivent en parallèle sur cette interface.
 
 - Constat : C32, type `verifier`, famille de constats `tokens`, `faits.motif` vaut `mot-inconnu`, `faits.mot` porte le mot tel qu'écrit, `faits.token` le premier token qui le porte, `faits.tokens` leur nombre. Identifiant `C32:mot-inconnu:<forme reconnue du mot>`.
-- Question : `constat.question.id` égale l'identifiant du constat. Un candidat par valeur proposée, `{ nom: '<Propriété> = <valeur>', cle: '<propriété>\u0000<valeur>' }`, où `<propriété>` vaut `<nom du jeu de la pièce>/<propriété>` pour une pièce (`.Cellule/Selected`). Le dernier candidat est `{ nom: 'Aucune valeur', cle: '' }`.
+- Question : `constat.question.id` égale l'identifiant du constat. Un candidat par valeur proposée, `{ nom: '<Propriété> = <valeur>', cle: '<propriété>\u0000<valeur>' }`, où `<propriété>` vaut `<nom du jeu de la pièce>/<propriété>` pour une pièce (`.Cellule/Selected`). Le dernier candidat est `{ nom: 'Aucune valeur', cle: '' }`. Pour un mot égal au nom d'une propriété, le candidat de sa valeur `true` porte `recommande: true` et la carte le coche d'avance (Q3). L'ordre des candidats suit Q2 : la pièce que le nom désigne, puis l'hôte.
 - Correction de la réponse : `sorte: 'mot-de-variante'`, `cible: { layer: <id du jeu>, champ: 'mots' }`, `avant: <mot>`, `apres: { nom: <nom du candidat>, cle: <clé du candidat> }`.
 - Mémoire : le choix du composant d'Architect garde `mots[<propriété>][<valeur>] = <mot>` pour une valeur, et ajoute le mot à `decoratifs` pour « Aucune valeur ». Le catalogue du kit reçoit `motsDesVariants` et `motsDecoratifs?: readonly string[]` dans les deux structures.
 
@@ -24,7 +24,7 @@ Les lots 3.2 et 4.1 s'écrivent en parallèle sur cette interface.
 
 - [x] 2.1 (6d37f595) Maquette de la question d'un mot inconnu, faite sur la carte de question de la galerie sombre d'Architect, avec ses textes et un tableau de questions.
   - Fichiers : `Maquettes/` de ce dossier. Dépend de : 1.1. Agent : la conversation principale.
-- [x] 2.2 (en attente de hash) Validation de la maquette par le mainteneur : Q1 à Q5 retenues en A.
+- [x] 2.2 (726eed8c) Validation de la maquette par le mainteneur : Q1 à Q5 retenues en A.
   - Dépend de : 2.1. Agent : le mainteneur.
 
 ## Étape 3. Le kit
@@ -36,7 +36,7 @@ Les lots 3.2 et 4.1 s'écrivent en parallèle sur cette interface.
 
 ## Étape 4. Architect
 
-- [ ] 4.1 Réponse et mémoire. `sandbox/questions.ts` fait de la réponse la correction `mot-de-variante` ; Appliquer l'écrit dans le choix du composant (`mots`, `decoratifs`) et périme l'analyse. `catalogueDeFigma` passe les mots et les mots décoratifs dans les deux structures. La carte de correction montre le mot et sa valeur. Les hunks de `ecriture/configuration.ts` se commitent seuls : P46 5.7-D écrit dans le même fichier.
+- [ ] 4.1 (en cours : implementeur-exigeant) Réponse et mémoire. `sandbox/questions.ts` fait de la réponse la correction `mot-de-variante` ; Appliquer l'écrit dans le choix du composant (`mots`, `decoratifs`) et périme l'analyse. `catalogueDeFigma` passe les mots et les mots décoratifs dans les deux structures. La carte de correction montre le mot et sa valeur. Les hunks de `ecriture/configuration.ts` se commitent seuls : P46 5.7-D écrit dans le même fichier.
   - Fichiers : `packages/plugin-architect/src/sandbox/questions.ts`, `sandbox/analyse.ts`, `sandbox/corrections.ts`, `ecriture/configuration.ts` (`lireLesChoixDesComposants`, `rangerLeChoixDuComposant` et leur type), `messages/corrections.ts`, `ui/questions/`, `ui/corrections/carte.ts`, tests d'Architect. Dépend de : 2.2 ; s'écrit en parallèle de 3.2 sur l'interface. Agent : `implementeur-exigeant`.
 
 - [ ] 4.2 Changer un mot retenu. L'onglet Composants de la Configuration montre aussi en structure UCM la section « Variantes de {nom} » (P46, 5.7-B), avec les mots décoratifs et un geste pour les retirer (maquette, Q5).
