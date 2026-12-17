@@ -1324,9 +1324,8 @@ l'état de chaque fichier et les dépose.
   plus long du chemin), dont le titre nomme la collection comme les autres points de la carte des collections.
   `construireLeContenu` le montre, `verifierLExport` le refuse à Publier.
 - **L'écran (4.3).** Sous les cartes des collections, la section « Fichiers envoyés » montre une carte repliée :
-  `tokens.json`, puis un fichier par rangée, avec son nombre de tokens (`sortiesAffichees` : les feuilles de
-  `tokens.json` comptées par `$type` à l'index du kit ; un fichier par type porte le nombre de son type, un fichier
-  unique tous les tokens) et son nombre de changements. Un fichier nouveau le dit, un retrait dit « à retirer du
+  `tokens.json`, puis un fichier par rangée, avec son nombre de tokens (`sortiesAffichees` lit le `nombre` et le `type` que `fichiersDeSortie` rend pour chaque fichier : un fichier par
+  type porte le nombre de son type, un fichier unique tous les tokens ; `tokens.json` compte ses feuilles à l'index du kit) et son nombre de changements. Un fichier nouveau le dit, un retrait dit « à retirer du
   dépôt ». Sans sortie réglée, ou quand un refus du kit empêche tout fichier, la section n'existe pas. Le pied
   compte `tokens.json` et les fichiers écrits. Le réglage des Réglages n'existe qu'avec un dépôt actif : il
   montre, grisé, le premier réglage de `ucm.config.json` quand le dépôt règle ses fichiers, sinon celui du plugin,

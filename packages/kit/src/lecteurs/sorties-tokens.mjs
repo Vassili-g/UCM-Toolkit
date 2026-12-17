@@ -12,7 +12,7 @@
  * @typedef {object} RefusDeSortie
  * @property {string} chemin Le chemin pointé du token refusé.
  * @property {RaisonDeRefus} raison
- * @property {string} detail Une phrase qui nomme le token et la cause.
+ * @property {string} detail Une phrase de designer qui nomme le token et ce qui l'empêche ; la conséquence et le geste sont ceux de l'écran.
  *
  * @typedef {object} TokenFinal Un token et sa valeur DTCG finale, sans référence.
  * @property {readonly string[]} chemin Les segments du chemin du token.
@@ -71,20 +71,20 @@ function valeurFinale(document, index, chemin, axe, mode) {
       refus.push({
         raison: "reference-nulle",
         detail: index.has(cible)
-          ? `${lieu(chemin, mode)} cite « ${cible} », qui n'a pas de valeur dans ce mode.`
-          : `${lieu(chemin, mode)} cite « ${cible} », absente du fichier de tokens.`,
+          ? `${lieu(chemin, mode)} utilise « ${cible} », qui n'a pas de valeur${mode === null ? "" : " dans ce mode"}.`
+          : `${lieu(chemin, mode)} utilise « ${cible} », qui est absente du fichier de tokens.`,
       });
     }
     if (resolution.cycles.length > 0) {
       refus.push({
         raison: "cycle",
-        detail: `${lieu(chemin, mode)} suit un cycle d'alias : ${depuis(chemin, resolution.cycles[0]).join(" → ")}.`,
+        detail: `${lieu(chemin, mode)} mène à une boucle de liens : ${depuis(chemin, resolution.cycles[0]).join(" → ")}.`,
       });
     }
     return { refus };
   }
   if (contientNull(resolution.valeur)) {
-    return { refus: [{ raison: "reference-nulle", detail: `${lieu(chemin, mode)} aboutit à une valeur nulle.` }] };
+    return { refus: [{ raison: "reference-nulle", detail: `${lieu(chemin, mode)} aboutit à une valeur manquante.` }] };
   }
   return { valeur: resolution.valeur };
 }
@@ -129,12 +129,12 @@ export function tokensFinaux(document) {
     if (etendus.length > 0) {
       const surcharges = feuille.$extensions?.[EXTENSION_SURCHARGES_TOKENS];
       refuser("collection-etendue", estObjet(surcharges) && Object.keys(surcharges).length > 0
-        ? `« ${chemin} » est surchargée par les extensions ${noms(Object.keys(surcharges))} : sa valeur change selon l'extension.`
-        : `« ${chemin} » cite une feuille surchargée par une extension de l'axe « ${extensions.get(etendus[0])} » : sa valeur change selon l'extension.`);
+        ? `La valeur de « ${chemin} » change selon ${Object.keys(surcharges).length > 1 ? "les extensions" : "l'extension"} ${noms(Object.keys(surcharges))}.`
+        : `« ${chemin} » utilise une variable dont la valeur change selon une extension de l'axe « ${extensions.get(etendus[0])} ».`);
       continue;
     }
     if (atteints.length > 1) {
-      refuser("deux-axes", `« ${chemin} » atteint les axes ${noms(atteints)} : sa valeur dépend de leurs deux modes.`);
+      refuser("deux-axes", `La valeur de « ${chemin} » dépend des modes de ${atteints.length === 2 ? "deux" : atteints.length} axes : ${noms(atteints)}.`);
       continue;
     }
 

@@ -257,3 +257,38 @@ test("json : les refus sont les mêmes que ceux du TypeScript", () => {
     assert.deepEqual(refusDe(fichiersDeSortie(document, reglageDe(format, decoupage))).map((r) => r.raison), ["type-absent"]);
   }
 });
+
+const DOCUMENT_COMPTE = documentAvec(undefined, {
+  rose: { $type: "color", $value: couleur([1, 0, 0.5]) },
+  bleu: { $type: "color", $value: couleur([0, 0, 1]) },
+  vert: { groupe: { $type: "color", $value: couleur([0, 1, 0]) } },
+  petit: { $type: "dimension", $value: px(2) },
+  grand: { $type: "dimension", $value: px(40) },
+});
+
+test("découpage par type : chaque fichier porte son type et son nombre de tokens", () => {
+  const fichiers = fichiersDe(fichiersDeSortie(DOCUMENT_COMPTE, REGLAGE));
+  assert.deepEqual(fichiers.map(({ chemin, type, nombre }) => [chemin, type, nombre]), [
+    ["src/tokens/color.ts", "color", 3],
+    ["src/tokens/dimension.ts", "dimension", 2],
+  ]);
+});
+
+test("fichier unique : un fichier, tous les tokens, sans type", () => {
+  const fichiers = fichiersDe(fichiersDeSortie(DOCUMENT_COMPTE, reglageDe("json", "fichier-unique")));
+  assert.equal(fichiers.length, 1);
+  assert.equal(fichiers[0].nombre, 5);
+  assert.equal("type" in fichiers[0], false);
+});
+
+test("nombre et type ne changent ni le contenu ni l'ordre des fichiers", () => {
+  const [couleurs] = fichiersDe(fichiersDeSortie(DOCUMENT_COMPTE, REGLAGE));
+  assert.equal(couleurs.contenu, `${ENTETE}export const color = {
+  rose: "#ff0080",
+  bleu: "#0000ff",
+  vert: {
+    groupe: "#00ff00",
+  },
+} as const;
+`);
+});

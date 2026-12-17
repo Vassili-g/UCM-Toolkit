@@ -103,3 +103,12 @@ test("la sortie ne partage aucun objet avec l'entrée, qui reste intacte", () =>
   assert.deepEqual(ombre, copieOmbre);
   assert.deepEqual(dim, { value: 8, unit: "px" });
 });
+
+test("chaque refus de couleur est une phrase entière qui nomme le token (lot 4.7)", () => {
+  const phrase = (valeur) => valeurDeSortie("color", valeur, chemin).refus.detail;
+  assert.equal(phrase("rouge"), `La couleur de « ${chemin} » est illisible.`);
+  assert.equal(phrase({ colorSpace: "display-p3", components: [1, 0, 0], alpha: 1 }), `La couleur de « ${chemin} » utilise l'espace « display-p3 » au lieu de sRGB.`);
+  assert.equal(phrase(srgb([0, 0])), `La couleur de « ${chemin} » est incomplète.`);
+  assert.equal(phrase(srgb([0, 0, 1.2])), `La couleur de « ${chemin} » a une composante hors de 0 à 1.`);
+  assert.equal(phrase(srgb([0, 0, 0], 2)), `L'opacité de la couleur de « ${chemin} » est hors de 0 à 100 %.`);
+});

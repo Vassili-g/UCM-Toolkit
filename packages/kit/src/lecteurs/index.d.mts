@@ -532,10 +532,13 @@ declare module "@ucm-kit/core/lecteurs" {
     readonly dossier: string;
   }
 
-  /** Un fichier de sortie : son chemin dans le repository et son contenu, en LF. */
+  /** Un fichier de sortie : son chemin dans le repository, son contenu en LF, le nombre de tokens qu'il écrit et, en découpage `type`, son `$type`. */
   export interface FichierDeSortie {
     readonly chemin: string;
     readonly contenu: string;
+    readonly nombre: number;
+    /** Absent en `fichier-unique`, où le fichier porte tous les types. */
+    readonly type?: string;
   }
 
   /**

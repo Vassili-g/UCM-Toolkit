@@ -4277,7 +4277,7 @@ test('P52 4.2 un refus du kit bloque Publier comme un point bloquant et rien ne 
   const construit = sortiesAffichees(h);
   assert.equal(construit.bloquants.length, 1);
   assert.ok(construit.bloquants[0].titre.includes('collection « Semantic »'));
-  assert.ok(construit.bloquants[0].elements?.every((phrase) => phrase.includes('cycle d\'alias')));
+  assert.ok(construit.bloquants[0].elements?.every((phrase) => phrase.includes('boucle de liens')));
   assert.deepEqual(construit.sorties?.fichiers, []);
   await publierLesTokens(h, 3);
   assert.deepEqual(publications, []);
