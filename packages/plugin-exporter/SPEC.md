@@ -167,8 +167,18 @@ option `avecTokens`), avec les fonctions de lecture de la CI. Quand une
 référence manque sur la base mais se trouve dans une demande ouverte, ou quand
 le dépôt n'a aucun `tokens.json`, le verdict garde l'action de publier et
 demande de faire fusionner les tokens d'abord. Une référence absente de la base
-et de toutes les demandes ouvertes devient un refus, qui nomme dix variables au
-plus et retire le bouton Publier. Quand une collection que `com.ucm.selection` exclut porte la variable absente, le refus la nomme (« collection non exportée ») et donne le geste du mode Tokens, comme `ucm check` ; la lecture de la sélection est celle du kit (`catalogueDepuisTokens`), et un dossier exclu ne donne pas cette cause. Un fichier illisible ne se compare pas et ne
+et de toutes les demandes ouvertes devient un refus et retire le bouton Publier.
+Le refus regroupe les variables absentes des styles de texte et d'effet du contrat
+sous leur nom Figma. Il donne le nombre de styles et nomme les trois premiers
+puis « et N autres ».
+Il demande d'ouvrir UCM Architect sur le fichier du composant en mode Tokens,
+catégorie Textes ou Ombres. Architect propose de relier les styles aux variables
+actuelles. Le designer relance ensuite l'analyse.
+Une variable citée par un style et un calque compte avec le style.
+Une variable d'une collection exclue garde la cause et le geste de sa collection, même citée par un style.
+Les variables hors style gardent leur consigne de publication ou de remplacement
+dans Figma. Le refus les nomme après les styles, avec dix chemins au plus.
+Quand une collection que `com.ucm.selection` exclut porte la variable absente, le refus la nomme (« collection non exportée ») et donne le geste du mode Tokens, comme `ucm check` ; la lecture de la sélection est celle du kit (`catalogueDepuisTokens`), et un dossier exclu ne donne pas cette cause. Un fichier illisible ne se compare pas et ne
 donne aucun refus. La publication ne refait pas cette lecture.
 
 Gestion des tokens désactivée, le plugin ne lit ni les collections du fichier

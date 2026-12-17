@@ -597,14 +597,54 @@ function collectionsExclues(contenus: string[]): string[] {
   return [...exclues];
 }
 
-function refusDeReferences(absentes: string[], exclues: string[] = []): string {
-  const chemins = absentes.map((reference) => cheminDeReference(reference) ?? reference);
-  const collections = referencesNonExportees([{ manquants: chemins }], exclues);
-  const notees = chemins.map((chemin) => `\`${chemin}\`${collections.has(chemin) ? ` (${causeDeLaCollection(collections.get(chemin)!)})` : ''}`);
+function refusDeReferences(absentes: string[], exclues: string[], contrat: string): string {
+  const tousLesChemins = absentes.map((reference) => cheminDeReference(reference) ?? reference);
+  const collections = referencesNonExportees([{ manquants: tousLesChemins }], exclues);
+  const noterChemin = (chemin: string) => `\`${chemin}\`${collections.has(chemin) ? ` (${causeDeLaCollection(collections.get(chemin)!)})` : ''}`;
+  const manquantes = new Set(tousLesChemins);
+  const dansUnStyle = new Set<string>();
+  const styles: Array<{ genre: string; nom: string; chemins: string[] }> = [];
+  const categories = new Set<string>();
+  const contenu = jsonSansBom(contrat) as Pick<import('@ucm-kit/core/format').Contract, 'textStyles' | 'effectStyles'>;
+  for (const [catalogue, champ, genre, categorie] of [
+    [contenu.textStyles, 'tokens', 'style de texte', 'Textes'],
+    [contenu.effectStyles, 'effects', "style d'effet", 'Ombres'],
+  ] as const) {
+    for (const style of Object.values(catalogue ?? {}) as Array<{ figmaName: string; tokens?: unknown; effects?: unknown }>) {
+      const cheminsDuStyle = [...collecterReferences(style[champ])]
+        .map((reference) => cheminDeReference(reference) ?? reference)
+        // Une variable d'une collection exclue a sa cause et son geste : elle ne passe pas par Architect.
+        .filter((chemin) => manquantes.has(chemin) && !collections.has(chemin));
+      if (cheminsDuStyle.length === 0) continue;
+      for (const chemin of cheminsDuStyle) dansUnStyle.add(chemin);
+      categories.add(categorie);
+      styles.push({ genre, nom: style.figmaName, chemins: cheminsDuStyle });
+    }
+  }
+  const messagesDesStyles: string[] = [];
+  if (styles.length > 0) {
+    const autres = styles.length - 3;
+    const liste = styles.slice(0, 3).map((style) => `${style.genre} « ${style.nom} » (${style.chemins.map(noterChemin).join(', ')})`).join(', ')
+      + (autres > 0 ? `, et ${autres} autre${autres > 1 ? 's' : ''}` : '');
+    const cible = styles.length === 1 ? 'le style' : 'les styles';
+    const categorie = categories.size === 1 ? `catégorie ${[...categories][0]}` : 'catégories Textes et Ombres';
+    const premier = styles[0];
+    messagesDesStyles.push(
+      styles.length === 1
+        ? `Le ${premier.genre} « ${premier.nom} » utilise ${premier.chemins.length === 1 ? 'une variable absente' : 'des variables absentes'} du dépôt : ${premier.chemins.map(noterChemin).join(', ')}.`
+        : `${styles.length} styles utilisent des variables absentes du dépôt : ${liste}.`,
+      `Ouvrez UCM Architect sur le fichier du composant, en mode Tokens, ${categorie}.`,
+      `Architect propose de relier ${cible} aux variables actuelles.`,
+      "Relancez ensuite l'analyse.",
+    );
+  }
+  const chemins = tousLesChemins.filter((chemin) => !dansUnStyle.has(chemin));
+  const gestes = gestesDesCollections(collections);
+  if (chemins.length === 0) return [...messagesDesStyles, gestes].filter(Boolean).join(' ');
+  const notees = chemins.map(noterChemin);
   const listees = notees.slice(0, MAX_REFERENCES_LISTEES).join(', ');
   const reste = chemins.length - MAX_REFERENCES_LISTEES;
   const liste = reste > 0 ? `${listees}, et ${reste} autres` : listees;
-  const gestes = gestesDesCollections(collections);
   const autreAbsence = chemins.some((chemin) => !collections.has(chemin));
   const pluriel = chemins.length > 1;
   const debut = pluriel
@@ -613,7 +653,7 @@ function refusDeReferences(absentes: string[], exclues: string[] = []): string {
   const ancien = pluriel
     ? "Si elles sont nouvelles, publiez d'abord les tokens. Sinon, remplacez-les par les variables actuelles dans Figma, puis relancez l'analyse."
     : "Si elle est nouvelle, publiez d'abord les tokens. Sinon, remplacez-la par une variable actuelle dans Figma, puis relancez l'analyse.";
-  return [debut, gestes, autreAbsence || !gestes ? ancien : ''].filter(Boolean).join(' ');
+  return [...messagesDesStyles, debut, gestes, autreAbsence || !gestes ? ancien : ''].filter(Boolean).join(' ');
 }
 
 /**
@@ -635,7 +675,7 @@ async function etatDesTokens(
   const enVol = await exportsEnVol(forge, 'tokens', layout.tokens);
   if (enVol.length === 0) {
     if (!base) return { tokens: 'absents', refus: null };
-    return { tokens: 'fusionnes', refus: refusDeReferences(manquantesDeLaBase ?? [], collectionsExclues(base ? [base.contenu] : [])), variablesAbsentes: manquantesDeLaBase ?? [] };
+    return { tokens: 'fusionnes', refus: refusDeReferences(manquantesDeLaBase ?? [], collectionsExclues(base ? [base.contenu] : []), contrat), variablesAbsentes: manquantesDeLaBase ?? [] };
   }
 
   // Sans base, tout ce que le contrat cite doit se trouver dans une demande.
@@ -647,7 +687,7 @@ async function etatDesTokens(
     restantes = (restantes ?? []).filter((reference) => absentes.includes(reference));
   }
   if (!restantes || restantes.length === 0) return { tokens: 'en-attente', refus: null };
-  return { tokens: base ? 'fusionnes' : 'en-attente', refus: refusDeReferences(restantes, exclues), variablesAbsentes: restantes };
+  return { tokens: base ? 'fusionnes' : 'en-attente', refus: refusDeReferences(restantes, exclues, contrat), variablesAbsentes: restantes };
 }
 
 /**
