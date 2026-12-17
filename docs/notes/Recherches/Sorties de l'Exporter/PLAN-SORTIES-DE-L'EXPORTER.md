@@ -90,9 +90,10 @@ Au plus deux agents travaillent en même temps, plus la conversation principale.
 - [x] 6.1 (8cd27b37, 87123679) Documentation. `packages/plugin-exporter/SPEC.md` (dépôt de plusieurs fichiers, sorties), la clé `sorties` à son domicile, une section « Sorties » de la page `FORMAT-TOKENS-UCM.html` par son générateur (`docs/inventaire/tokens/`), `CHANGELOG.md` du kit et de la CLI, `VALIDATIONS-MVP.md`.
   - Fait : la section 8 de `FORMAT-TOKENS-UCM.html`, `VALIDATIONS-MVP.md`, la clé `sorties` dans la section `ucm.config.json` du README de la CLI ; `SPEC.md` a suivi chaque lot de 4.2 à 4.7. Aucune entrée de `CHANGELOG.md` : la porte `@ucm-kit/core/modules` ne change pas, et la CLI n'a pas de journal.
   - Dépend de : 4.4 à 4.7, 5.1. Agent : la conversation principale.
-- [ ] 6.2 Vérification complète : `npm test`, `npm run typecheck`, `npm run build`, `npm run build:plugin -- exporter`, `npm run vues`, `npm run agents:diff`.
+- [x] 6.2 (local, `_local/p52/verif-4.6/` et `_local/p52/verif-6.2/`) Vérification complète : `npm test`, `npm run typecheck`, `npm run build`, `npm run build:plugin -- exporter`, `npm run vues`, `npm run agents:diff`.
+  - Résultat : kit, CLI, adaptateur, Exporter, Architect et Palettes passent, sans aucun échec de P52. Les rouges du 17 décembre viennent du travail non commité d'une autre piste dans `plugin-socle` (3 tests, une erreur de typecheck qui arrête `build`) et d'un dépassement du budget de 180 s dans `packages/couleur/tests/reconstruction.test.ts`, paquet inchangé, sous la charge de la machine.
   - Dépend de : 6.1. Agent : `verificateur`.
-- [ ] 6.3 Versions et publication de `@ucm-kit/core`, `@ucm-kit/cli` et `@ucm-kit/adapter-typescript` par la skill `publier-paquets`, puis reconstruction du plugin.
+- [ ] 6.3 (en cours : P53) Versions et publication de `@ucm-kit/core`, `@ucm-kit/cli` et `@ucm-kit/adapter-typescript` par la skill `publier-paquets`, puis reconstruction du plugin.
   - Dépend de : 6.2. Agent : la conversation principale.
 
 ## Étape 7. Recette
