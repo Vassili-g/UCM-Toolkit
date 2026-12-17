@@ -9,7 +9,8 @@
  * récente qui commence entre-temps répond seule, la plus ancienne ne touche ni aux corrections retenues ni à la lecture gardée. C82 ne propose une création que si le fichier a choisi son
  * écriture dans Nomenclature, et n'omet que les rôles que le fichier n'ignore pas. Un constat ignoré par son identifiant n'est pas
  * rendu, ni sa correction ; une proposition retirée garde le constat sans correction. Hors UCM, la lecture ne rend que les constats des
- * styles (C95, C96) et les genres de C63 qui jugent un fait physique du fichier (`controlerLesGenresPhysiques`), sans correction ;
+ * styles (C95, C96) et les genres de C63 qui jugent un fait physique du fichier (`controlerLesGenresPhysiques`), sans correction, et les alias que les règles de la Configuration
+ * attendent (`alias-attendu`, une correction par mode à valeur saisie) ;
  * quand la lecture échoue, les listes sont vides. Le sandbox retient ces corrections, par identifiant : `appliquer-structure` n'écrit que celles-là
  * (`ecriture/structure.ts`), une opération à la fois, analyse comprise (une demande reçue pendant ce temps saute tout en
  * `occupe`). Le lot écrit, `structure-appliquee` part (avec les noms des variables créées que l'Historique ne pourra pas annuler), les corrections retenues sont oubliées et l'analyse d'un composant
@@ -43,11 +44,12 @@
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
 import { controlerLesGenresPhysiques, controlerLesStyles, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, sansLaProposition, styleADesChampsEnDur, styleADesLiaisonsAJuger } from '@ucm-kit/core/controles';
-import type { CatalogueDeReference, Constat, Correction, StyleLocalLu } from '@ucm-kit/core/controles';
+import type { CatalogueDeReference, Constat, Correction, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 
 import { catalogueDuFichier, fondDeLaPageDuThemeClair } from '../catalogue';
+import { lireLesReglesRangees } from '../ecriture/configuration';
 import { cleDUnRoleIgnore, ignorerUnConstat, ignorerUnRole, nePlusIgnorer, retablirUnRole, rolesIgnoresDe, separerLesIgnores, type ResultatDIgnorer } from '../ecriture/ignores';
 import { lireLesIgnores, lireLesJustificationsDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { ecrireLaStructure, estUneLiaisonDeStyle, fusionnerLesVariables, type DemandeDeFusion, type ResultatDEcritureDeStructure, type ResultatDeFusion } from '../ecriture/structure';
@@ -104,6 +106,8 @@ export interface Acces {
   fondDeLaRecette?(contexte: Contexte): string | null;
   /** Les styles locaux de texte et d'effet, lus en une passe pour C95 et C96. Absent, aucun style n'est jugé. */
   styles?(contexte: Contexte): Promise<readonly StyleLocalLu[]>;
+  /** Les règles d'alias entre collections que le designer a cochées ; vide hors structure libre. Absent, aucune règle ne s'applique. */
+  reglesDAlias?(contexte: Contexte): readonly RegleDAlias[];
   /** Le catalogue d'un fichier hors UCM, que lisent les genres physiques de C63 et C95 (variables de même valeur) ; `null` quand la lecture n'aboutit pas. Absent, aucun genre de C63 ne se juge et les champs en dur n'ont aucun candidat. */
   catalogueLibre?(contexte: Contexte, appels?: AppelsDePhase): Promise<CatalogueDeReference | null>;
 }
@@ -152,6 +156,7 @@ export const ACCES_DE_FIGMA: Acces = {
   fondDeLaRecette: ({ figma }) => fondClairDeLaRecetteDeFigma(figma),
   styles: ({ figma }) => lireLesStylesLocaux(figma as unknown as PortDesStyles),
   catalogueLibre: ({ figma }, appels = {}) => catalogueParLesLectures(figma, appels, 'libre'),
+  reglesDAlias: ({ figma }) => lireLesReglesRangees(figma),
 };
 
 /** Les corrections du dernier `structure` envoyé, par identifiant. */
@@ -234,7 +239,9 @@ async function constatsDesStyles(acces: Acces, contexte: Contexte, catalogue: Ca
 async function constatsHorsUcm(acces: Acces, contexte: Contexte): Promise<Constat[]> {
   let catalogue: CatalogueDeReference | null = null;
   try { catalogue = (await acces.catalogueLibre?.(contexte)) ?? null; } catch { catalogue = null; }
-  return [...(catalogue ? controlerLesGenresPhysiques(catalogue) : []), ...(await constatsDesStyles(acces, contexte, catalogue, 'libre'))];
+  let regles: readonly RegleDAlias[] = [];
+  try { regles = acces.reglesDAlias?.(contexte) ?? []; } catch { /* des règles illisibles ne jugent rien */ }
+  return [...(catalogue ? controlerLesGenresPhysiques(catalogue, regles) : []), ...(await constatsDesStyles(acces, contexte, catalogue, 'libre'))];
 }
 
 /** Vrai quand la page du fichier et le fond de la recette de Palettes diffèrent ; faux sans recette lue ou sans fond Light lu dans le thème. */
@@ -260,9 +267,9 @@ function rendre(numero: number, contexte: Contexte, tous: readonly Constat[], cl
     ...(Object.keys(justifications).length ? { justifications } : {}),
     ...(Object.keys(justificationsDesRoles).length ? { justificationsDesRoles } : {}),
   };
-  const corrections = constats.flatMap((constat) => (constat.correction ? [constat.correction] : []));
+  const corrections = constats.flatMap((constat) => (constat.correction ? [constat.correction] : constat.corrections ?? []));
   retenues = new Map(corrections.map((correction) => [correction.id, correction] as const));
-  envoyes = new Map([...constats, ...ignores.constats].map((constat) => [constat.id, constat] as const));
+  envoyes = new Map([...constats, ...ignores.constats].flatMap((constat) => [[constat.id, constat] as const, ...(constat.corrections ?? []).map((correction) => [correction.id, constat] as const)]));
   contexte.envoyer({ type: 'structure', demande: numero, constats, corrections, ignores, ...(echec ? { echec } : {}), ...(pageDifferente ? { pageDifferente: true as const } : {}) });
 }
 

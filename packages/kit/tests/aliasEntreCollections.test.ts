@@ -1,0 +1,131 @@
+/**
+ * P46, lot 5.7-C : les règles d'alias entre collections d'un fichier en structure libre. Les règles se proposent d'après les alias du
+ * fichier ; sans règle cochée rien ne se juge ; une règle cochée donne un constat C63 `alias-attendu` par variable visée, avec la correction
+ * exacte quand une seule variable de la collection cible a la même valeur. Noms et valeurs inventés.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  controlerLesGenresPhysiques, lireLesReglesDAlias, reglesDAliasProposees, texteDesReglesDAlias,
+  type CatalogueDeReference, type RegleDAlias, type VariableDuCatalogue,
+} from '../src/controles/index.js';
+
+const BLEU = { r: 0.2, g: 0.4, b: 0.8, a: 1 };
+const GRIS = { r: 0.9, g: 0.9, b: 0.9, a: 1 };
+const clair = { id: 'clair', nom: 'clair' };
+const sombre = { id: 'sombre', nom: 'sombre' };
+const unMode = [{ id: 'm', nom: 'Valeur' }];
+const collection = (cle: string, modes = unMode, plus: object = {}) => ({ cle, nom: cle, role: null, modes, etat: 'lue' as const, ...plus });
+const variable = (cle: string, nom: string, collectionCle: string, valeurs: VariableDuCatalogue['valeurs'], type: VariableDuCatalogue['type'] = 'COLOR'): VariableDuCatalogue =>
+  ({ cle, nom, collection: collectionCle, type, etat: 'presente', valeurs });
+const libre = (collections: CatalogueDeReference['collections'], variables: VariableDuCatalogue[]): CatalogueDeReference =>
+  ({ version: 1, library: null, architecture: 'libre', collections, variables });
+const regle: RegleDAlias = { source: 'Mode', cible: 'Couleurs', type: 'COLOR' };
+
+const couleurs = () => [
+  variable('b500', 'bleu/500', 'Couleurs', { m: { valeur: BLEU } }),
+  variable('g100', 'gris/100', 'Couleurs', { m: { valeur: GRIS } }),
+];
+const fichier = (...variables: VariableDuCatalogue[]) => libre([collection('Couleurs'), collection('Mode', [clair, sombre])], [...couleurs(), ...variables]);
+const modeDeBase = () => [
+  variable('visite', 'lien/visite', 'Mode', { clair: { valeur: BLEU }, sombre: { valeur: BLEU } }),
+  variable('fond', 'fond', 'Mode', { clair: { alias: 'g100' }, sombre: { alias: 'g100' } }),
+];
+const alias = (c: CatalogueDeReference, regles: readonly RegleDAlias[]) => controlerLesGenresPhysiques(c, regles).filter(({ faits }) => faits.genre === 'alias-attendu');
+
+test('une règle se propose pour un couple de collections où une variable est un alias, avec son détail', () => {
+  const propositions = reglesDAliasProposees(fichier(...modeDeBase()));
+  assert.deepEqual(propositions, [{ ...regle, alias: 1, sur: 2 }]);
+});
+
+test('une règle sur des variables de plusieurs types ne porte pas sur les seules couleurs, et le tri va du mieux suivi au moins suivi', () => {
+  const c = libre([collection('Couleurs'), collection('Mode', [clair, sombre]), collection('Btn')], [
+    ...couleurs(),
+    variable('fond', 'fond', 'Mode', { clair: { alias: 'g100' }, sombre: { alias: 'g100' } }),
+    variable('rayon', 'rayon', 'Mode', { clair: { valeur: 4 }, sombre: { valeur: 4 } }, 'FLOAT'),
+    variable('btn', 'fond', 'Btn', { m: { alias: 'fond' } }),
+    variable('btn2', 'bord', 'Btn', { m: { valeur: GRIS } }),
+    variable('btn3', 'ombre', 'Btn', { m: { alias: 'rayon' } }, 'FLOAT'),
+  ]);
+  const propositions = reglesDAliasProposees(c);
+  assert.deepEqual(propositions.map(({ source, cible, type, alias: n, sur }) => [source, cible, type, n, sur]), [
+    ['Mode', 'Couleurs', 'COLOR', 1, 1],
+    ['Btn', 'Mode', null, 2, 3],
+  ]);
+});
+
+test('une collection hors de la liste donnée ne propose aucune règle', () => {
+  assert.deepEqual(reglesDAliasProposees(fichier(...modeDeBase()), new Set(['Mode'])), []);
+});
+
+test('sans règle cochée, aucun constat ; hors structure libre, aucune règle ne s’applique', () => {
+  const c = fichier(...modeDeBase());
+  assert.deepEqual(alias(c, []), []);
+  const ucm: CatalogueDeReference = { ...c };
+  delete ucm.architecture;
+  assert.deepEqual(alias(ucm, [regle]), []);
+});
+
+test('une règle cochée donne une carte avec les deux modes et une correction vers la seule variable de même valeur dans chaque mode', () => {
+  const constats = alias(fichier(...modeDeBase()), [regle]);
+  assert.equal(constats.length, 1);
+  const [constat] = constats;
+  assert.deepEqual([constat.code, constat.type, constat.faits.variable, constat.faits.modes, constat.faits.nombreDeModes, constat.faits.cible, constat.faits.sorte], ['C63', 'corriger', 'lien/visite', 'clair, sombre', 2, 'Couleurs', 'couleur']);
+  assert.equal(constat.correction, undefined);
+  assert.deepEqual(constat.corrections?.map(({ cible, avant, apres, sorte }) => [sorte, cible.variable, cible.mode, avant, apres.cle, apres.nom]), [
+    ['alias-de-mode', 'visite', 'clair', null, 'b500', 'Couleurs/bleu/500'],
+    ['alias-de-mode', 'visite', 'sombre', null, 'b500', 'Couleurs/bleu/500'],
+  ]);
+});
+
+test('deux candidats de même valeur ne donnent aucune correction, une valeur sans candidat non plus', () => {
+  const deux = alias(fichier(...modeDeBase(), variable('b501', 'bleu/501', 'Couleurs', { m: { valeur: BLEU } })), [regle]);
+  assert.equal(deux.length, 1);
+  assert.equal(deux[0].corrections, undefined);
+  assert.equal(deux[0].faits.candidats, 2);
+  const aucun = alias(fichier(variable('rose', 'lien/rose', 'Mode', { clair: { valeur: { r: 1, g: 0, b: 0.5, a: 1 } }, sombre: { valeur: { r: 1, g: 0, b: 0.5, a: 1 } } })), [regle]);
+  assert.equal(aucun.length, 1);
+  assert.equal(aucun[0].corrections, undefined);
+  assert.equal(aucun[0].faits.candidats, undefined);
+});
+
+test('un alias vers une troisième collection donne la carte, sans correction', () => {
+  const c = libre([collection('Couleurs'), collection('Mode', [clair, sombre]), collection('Autre')], [
+    ...couleurs(),
+    variable('x', 'x', 'Autre', { m: { valeur: BLEU } }),
+    variable('fond', 'fond', 'Mode', { clair: { alias: 'g100' }, sombre: { alias: 'g100' } }),
+    variable('visite', 'lien/visite', 'Mode', { clair: { alias: 'x' }, sombre: { alias: 'b500' } }),
+  ]);
+  const constats = alias(c, [regle]);
+  assert.equal(constats.length, 1);
+  assert.deepEqual([constats[0].faits.modes, constats[0].faits.modesAilleurs, constats[0].faits.nombreAilleurs], ['', 'clair', 1]);
+  assert.equal(constats[0].corrections, undefined);
+});
+
+test('une règle sur les couleurs laisse les autres types, une règle sans type les juge', () => {
+  const c = fichier(...modeDeBase(), variable('rayon', 'rayon', 'Mode', { clair: { valeur: 4 }, sombre: { valeur: 4 } }, 'FLOAT'));
+  assert.deepEqual(alias(c, [regle]).map(({ faits }) => faits.variable), ['lien/visite']);
+  assert.deepEqual(alias(c, [{ ...regle, type: null }]).map(({ faits }) => faits.variable), ['lien/visite', 'rayon']);
+});
+
+test('une règle dont une collection n’est plus lue ne donne rien, ni quand la collection est inaccessible', () => {
+  const c = fichier(...modeDeBase());
+  assert.deepEqual(alias(c, [{ ...regle, cible: 'Disparue' }]), []);
+  assert.deepEqual(alias({ ...c, collections: c.collections.map((collectionDuCatalogue) => collectionDuCatalogue.cle === 'Couleurs' ? { ...collectionDuCatalogue, etat: 'inaccessible' as const } : collectionDuCatalogue) }, [regle]), []);
+});
+
+test('une collection de library lue en partie ne donne pas de correction : une autre variable pourrait avoir la même valeur', () => {
+  const c = libre([collection('Couleurs', unMode, { lectureEnPartie: true }), collection('Mode', [clair, sombre])], [...couleurs(), ...modeDeBase()]);
+  const [constat] = alias(c, [regle]);
+  assert.equal(constat.faits.variable, 'lien/visite');
+  assert.equal(constat.corrections, undefined);
+});
+
+test('les règles rangées se relisent : une forme invalide est écartée, un doublon ne compte qu’une fois, le texte est trié', () => {
+  const brut = [{ source: 'B', cible: 'A', type: null }, { source: 'B', cible: 'A', type: null }, { source: 'A', cible: 'A', type: null }, { source: 'A', cible: 'B', type: 'FLOAT' }, { source: 'A', cible: 'B', type: 'COLOR' }, 4];
+  assert.deepEqual(lireLesReglesDAlias(brut), [{ source: 'A', cible: 'B', type: 'COLOR' }, { source: 'B', cible: 'A', type: null }]);
+  assert.equal(texteDesReglesDAlias([]), '');
+  assert.equal(texteDesReglesDAlias([{ source: 'B', cible: 'A', type: null }, { source: 'A', cible: 'B', type: 'COLOR' }]), JSON.stringify([{ source: 'A', cible: 'B', type: 'COLOR' }, { source: 'B', cible: 'A', type: null }]));
+  assert.deepEqual(lireLesReglesDAlias('pas un tableau'), []);
+});

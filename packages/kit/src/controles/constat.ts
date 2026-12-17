@@ -15,6 +15,9 @@ export interface CreationDeVariable {
   readonly alias: Readonly<Record<string, { readonly cle: string; readonly nom: string }>>;
 }
 
+/** Une valeur écrite directement dans un mode : une couleur (composantes de 0 à 1), un nombre, un texte ou un booléen. */
+export type ValeurSaisie = string | number | boolean | { readonly r: number; readonly g: number; readonly b: number; readonly a?: number };
+
 export interface Correction {
   id: string;
   /** `delier` : retire la liaison d'une épaisseur de contour ou d'un rayon qui ne dessine rien (C93). `cible.variable` est la clé de la variable liée, `avant` son nom, `apres.nom` reste vide et `apres.valeur` la valeur à écrire une fois la liaison retirée (0 pour un rayon, absente pour une épaisseur). */
@@ -33,6 +36,8 @@ export interface Correction {
     /** C67 : chaque instance primaire, son parent, son variant et la clé du composant (ou de son jeu) lus avant l'exposition. */
     expositions?: readonly { layer: string; parent: string | null; variant: string; maitre: string; nom: string }[];
     axes?: Record<string, string>; regle: string; avant: string | null; valeur?: number;
+    /** `alias-de-mode` d'un mode à valeur saisie (5.7-C) : la valeur que l'analyse a lue ; l'écriture saute la correction si le mode en porte une autre. */
+    valeurSaisie?: ValeurSaisie;
     /** `nom-de-calque` : la référence de propriété (`Label#234:0`) qui pilote chaque calque de la cible, quand la proposition en vient ; l'écriture relit chaque calque avant de le renommer. */
     reference?: string;
     /**

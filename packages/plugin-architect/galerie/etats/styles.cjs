@@ -73,6 +73,41 @@ const catalogueDefaillant = {
 };
 const constatsPhysiques = () => controlerLesGenresPhysiques(catalogueDefaillant);
 
+/**
+ * Les règles d'alias de la Configuration (P46, 5.7-C) : Mode doit suivre Couleurs. `lien/visite` garde la valeur de `bleu/500` dans ses deux
+ * modes (une correction par mode) ; `lien/rose` n'a aucune variable de même valeur dans Couleurs.
+ */
+const BLEU = { r: 0.2, g: 0.4, b: 0.8, a: 1 };
+const GRIS = { r: 0.9, g: 0.9, b: 0.9, a: 1 };
+const catalogueDeRegle = {
+  version: 1, library: null, architecture: 'libre',
+  collections: [
+    { cle: 'couleurs-regle', nom: 'Couleurs', role: null, modes: [{ id: 'valeur', nom: 'Valeur' }], etat: 'lue' },
+    { cle: 'mode-regle', nom: 'Mode', role: null, modes: [{ id: 'clair', nom: 'clair' }, { id: 'sombre', nom: 'sombre' }], etat: 'lue' },
+  ],
+  variables: [
+    { cle: 'bleu', nom: 'bleu/500', collection: 'couleurs-regle', type: 'COLOR', etat: 'presente', valeurs: { valeur: { valeur: BLEU } } },
+    { cle: 'gris', nom: 'gris/100', collection: 'couleurs-regle', type: 'COLOR', etat: 'presente', valeurs: { valeur: { valeur: GRIS } } },
+    { cle: 'fond', nom: 'fond', collection: 'mode-regle', type: 'COLOR', etat: 'presente', valeurs: { clair: { alias: 'gris' }, sombre: { alias: 'gris' } } },
+    { cle: 'visite', nom: 'lien/visite', collection: 'mode-regle', type: 'COLOR', etat: 'presente', valeurs: { clair: { valeur: BLEU }, sombre: { valeur: BLEU } } },
+  ],
+};
+const sansBleu = { ...catalogueDeRegle, variables: catalogueDeRegle.variables.map((variable) => (variable.cle === 'visite' ? { ...variable, valeurs: { clair: { valeur: { r: 1, g: 0, b: 0.5, a: 1 } }, sombre: { valeur: { r: 1, g: 0, b: 0.5, a: 1 } } } } : variable)) };
+const hexa = (c) => `#${[c.r, c.g, c.b].map((canal) => Math.round(canal * 255).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+const enHexa = (lu) => ({ ...lu, variables: lu.variables.map((variable) => ({ ...variable, valeurs: Object.fromEntries(Object.entries(variable.valeurs).map(([mode, valeur]) => [mode, 'valeur' in valeur ? { valeur: hexa(valeur.valeur) } : valeur])) })) });
+const REGLE = { source: 'Mode', cible: 'Couleurs', type: 'COLOR' };
+
+function ouvrirUneRegle(lu) {
+  const constats = controlerLesGenresPhysiques(lu, [REGLE]);
+  const corrections = constats.flatMap((constat) => (constat.correction ? [constat.correction] : constat.corrections ?? []));
+  return [
+    preferences(), releve(donneesDuReleve(enHexa(lu))),
+    { message: { type: 'declaration', architecture: 'absente' } },
+    { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
+    { message: { type: 'structure', demande: 1, constats, corrections, ignores: { constats: [], roles: [] } }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
+  ];
+}
+
 function ouvrir(styles, architecture, declaration = architecture, physiques = false) {
   const lu = physiques ? catalogueDefaillant : catalogue;
   const constats = [...(physiques ? constatsPhysiques() : []), ...controlerLesStyles({ styles, catalogue: lu, architecture })];
@@ -119,6 +154,16 @@ const ETATS = [
     id: 't-genres-physiques-hors-ucm', titre: 'Fichier sans déclaration, défauts physiques des variables', quand: 'Le fichier sans déclaration UCM contient deux variables en défaut et le titre aux champs en dur.',
     regarder: 'Sous Structure libre et Changer, Constats montre Alias avec une carte et Modes avec une carte, avant Textes. La carte d’alias dit que le token est lié à une variable introuvable. La carte de Modes dit que le token n’a pas de valeur en Tablette. Les chemins des variables ne portent aucune pastille de collection ni de rôle. Règles ne paraît pas. Aucune carte n’a de case, de bouton Ignorer ni de correction.',
     existe: true, atteinte: ouvrir([titre], 'libre', 'absente', true),
+  },
+  {
+    id: 't-regle-d-alias-hors-ucm', titre: 'Règle d’alias cochée, valeur saisie dans deux modes', quand: 'La règle « Chaque couleur de Mode est un alias d’une variable de Couleurs » est cochée ; lien/visite garde la valeur de bleu/500 dans clair et sombre.',
+    regarder: 'Alias compte une carte à corriger sur Mode/lien/visite : « Cette couleur a une valeur saisie directement dans les modes clair et sombre. Vous avez choisi que chaque couleur de Mode soit un alias d’une variable de Couleurs. » et le geste « Remplacez la valeur par un alias de Couleurs dans chacun de ces deux modes ». Deux lignes décochées, une par mode, montrent #3366CC puis Couleurs/bleu/500. Aucune pastille de collection ni de rôle, aucun bouton Ignorer.',
+    existe: true, atteinte: ouvrirUneRegle(catalogueDeRegle),
+  },
+  {
+    id: 't-regle-d-alias-sans-correction', titre: 'Règle d’alias cochée, valeur sans variable de même valeur', quand: 'lien/visite garde une couleur qu’aucune variable de Couleurs n’a.',
+    regarder: 'La carte d’Alias dit la même phrase et le même geste, sans encart ni case : Figma seul peut donner l’alias.',
+    existe: true, atteinte: ouvrirUneRegle(sansBleu),
   },
   {
     id: 't-style-sans-candidat', titre: 'Styles, champ sans variable de même valeur', quand: 'Seul l’espacement des lettres du titre reste en dur.',

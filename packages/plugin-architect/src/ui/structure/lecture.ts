@@ -83,14 +83,14 @@ export interface ConstatAFaire {
 }
 
 type GenreDeConstat =
-  | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias'
+  | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias' | 'alias-attendu'
   | 'variable-absente' | 'cran-absent' | 'cran' | 'couche' | 'valeur-directe' | 'mode-du-theme' | 'type' | 'mal-rangee'
   | 'variable-inconnue' | 'rampe-autre-palette' | 'branche-de-mode' | 'sens-partage' | 'theme-en-double' | 'role-en-double' | 'cible-inaccessible'
   | 'theme-non-reconnu' | 'scopes' | 'lien-manquant' | 'lien-a-corriger' | 'palette-a-choisir' | 'charte-a-choisir' | 'rampe-a-completer' | 'alias-de-composant' | 'vocabulaire-du-nom';
 
 const GENRES_DECLARES: readonly GenreDeConstat[] = [
   'vocabulaire-du-nom',
-  'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias',
+  'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias', 'alias-attendu',
   'variable-absente', 'cran-absent', 'cran', 'couche', 'valeur-directe', 'mode-du-theme', 'type', 'mal-rangee',
   'variable-inconnue', 'rampe-autre-palette', 'branche-de-mode', 'sens-partage', 'theme-en-double', 'role-en-double', 'cible-inaccessible',
   'theme-non-reconnu', 'scopes', 'lien-manquant', 'lien-a-corriger', 'palette-a-choisir', 'charte-a-choisir', 'rampe-a-completer', 'alias-de-composant',
@@ -123,6 +123,7 @@ const GROUPE_DU_GENRE: Readonly<Record<GenreDeConstat, GroupeDeConstat>> = {
   scopes: 'scopes',
   'lien-manquant': 'manquantes', 'lien-a-corriger': 'crans', 'palette-a-choisir': 'manquantes', 'charte-a-choisir': 'manquantes', 'rampe-a-completer': 'manquantes',
   'alias-de-composant': 'modes',
+  'alias-attendu': 'alias',
 };
 
 /** Ce que l'écran sait du relevé : le nom entier d'une variable par sa clé, et sa clé par son nom entier. */
@@ -295,6 +296,32 @@ function modeDeLaBranche(constat: Constat): string {
   return segment === undefined ? '' : libelleDuMode(segment);
 }
 
+/** Les noms des modes d'un fait `modes` ou `modesAilleurs`, séparés par une virgule. */
+const modesDuFait = (constat: Constat, cle: string): string[] => fait(constat, cle).split(', ').filter((nom) => nom !== '');
+
+/** Ce que la règle cochée reproche à la variable (valeur saisie, alias d'une autre collection), puis la règle que le designer a choisie. */
+function phraseDUnAliasAttendu(constat: Constat): readonly Morceau[] {
+  const T = TEXTES.aliasAttendu;
+  const couleur = fait(constat, 'sorte') === 'couleur';
+  const saisis = modesDuFait(constat, 'modes');
+  const ailleurs = modesDuFait(constat, 'modesAilleurs');
+  const regle = T.regle(couleur);
+  return [
+    ...(saisis.length === 0 ? [] : [T.saisie(couleur, saisis)]),
+    ...(ailleurs.length === 0 ? [] : [`${saisis.length === 0 ? '' : ' '}${T.ailleurs(couleur, ailleurs)}`]),
+    ` ${regle.debut}`, { chemin: fait(constat, 'collection') }, regle.milieu, { chemin: fait(constat, 'cible') }, regle.fin,
+  ];
+}
+
+/** Le geste à faire dans Figma : un alias de la collection cible dans chaque mode, valeur saisie puis alias d'une autre collection. */
+function gesteDUnAliasAttendu(constat: Constat): string {
+  const T = TEXTES.aliasAttendu;
+  const cible = fait(constat, 'cible');
+  const saisis = modesDuFait(constat, 'modes').length;
+  const ailleurs = modesDuFait(constat, 'modesAilleurs').length;
+  return [...(saisis === 0 ? [] : [T.gesteSaisie(cible, saisis)]), ...(ailleurs === 0 ? [] : [T.gesteAilleurs(cible, ailleurs)])].join('. ');
+}
+
 function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
   const { constat } = lecture;
   switch (genre) {
@@ -326,6 +353,8 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
       return [TEXTES.crans(Number(constat.faits.doublons), fait(constat, 'valeur'))];
     case 'couleur-sans-alias':
       return [TEXTES.couleurSansAlias];
+    case 'alias-attendu':
+      return phraseDUnAliasAttendu(constat);
     case 'variable-absente': {
       const raison = fait(constat, 'raison');
       const suite = raison === 'sans-jumelle' ? TEXTES.sansJumelle : raison === 'prefixes-multiples' ? TEXTES.prefixesMultiples : '';
@@ -417,6 +446,8 @@ function statutDe(genre: GenreDeConstat, lecture: Lecture): string | null {
       return TEXTES.donnerUneValeur;
     case 'couleur-sans-alias':
       return TEXTES.lierALaCouleur;
+    case 'alias-attendu':
+      return gesteDUnAliasAttendu(constat);
     case 'doublons':
       return null;
     case 'variable-absente':
@@ -520,6 +551,8 @@ function lieuDe(genre: GenreDeConstat, lecture: Lecture): readonly MorceauDeLieu
       return candidats.flatMap((morceau, rang) => (rang === 0 ? [morceau] : [TEXTES.et, morceau]));
     case 'couleur-sans-alias':
       return variable ? [{ chemin: variable.nom }, ', ', { valeur: fait(constat, 'valeur') }] : [];
+    case 'alias-attendu':
+      return variable ? [{ chemin: nomEntierDe(lecture, fait(constat, 'collection')) }] : [];
     case 'sens-partage':
     case 'alias-de-composant':
       return [leMode(constat)];
@@ -585,7 +618,7 @@ export function lireLesConstats(constats: readonly Constat[], noms: Noms): reado
   const groupesDeCouches = new Map(grouperLesCouches(constats).map((groupe) => [groupe.constats[0], groupe] as const));
   const dansUnGroupe = new Set(grouperLesCouches(constats).flatMap((groupe) => groupe.constats));
   for (const constat of constats) {
-    if (constat.correction) continue;
+    if (constat.correction || constat.corrections?.length) continue;
     const genre = genreDe(constat);
     if (genre === null || genre === 'theme-non-reconnu') continue;
     if (genre === 'couche' && dansUnGroupe.has(constat.id)) {
@@ -632,6 +665,8 @@ export function lireLInformationDuTheme(constats: readonly Constat[]): Informati
 /** Une ligne d'une carte de corrections : le nom entier avant et le nom entier après. */
 export interface LigneDeCorrection {
   readonly id: string;
+  /** Le mode que la ligne change, quand la carte en a plusieurs (règle d'alias). */
+  readonly mode?: string;
   readonly avant: string;
   readonly apres: string;
   /** Les valeurs en pixels que rendent la cible actuelle et la cible proposée, quand le constat les donne (alias C20 du mode Tokens). */
@@ -648,7 +683,9 @@ export interface CarteDeModes {
   readonly cran: string;
   readonly lien?: boolean;
   readonly cocheeParDefaut?: boolean;
-  readonly groupe?: 'manquantes' | 'crans' | 'rangement';
+  readonly groupe?: 'manquantes' | 'crans' | 'rangement' | 'alias';
+  /** Une règle d'alias de la Configuration (5.7-C) : une carte par variable, une ligne par mode à valeur saisie. */
+  readonly aliasAttendu?: { readonly constat: Constat; readonly collection: string; readonly cible: string; readonly couleur: boolean };
   readonly renommage?: true;
   /** La valeur en pixels que la correction écrit en dur à la place de l'alias (un width hors de l'échelle de sizing) ; absente pour un alias. */
   readonly enDur?: number;
@@ -736,6 +773,12 @@ function scopesDe(liste: string | null): string[] {
   return liste.split(',').sort((a, b) => TEXTES.rangDeScope(a) - TEXTES.rangDeScope(b));
 }
 
+/** La valeur saisie telle que la carte la montre : une couleur en hexadécimal, le reste tel quel. */
+function texteDeLaValeurSaisie(valeur: Correction['aRelire']['valeurSaisie']): string {
+  if (valeur === undefined) return '';
+  return typeof valeur === 'object' ? hexaDeCouleur({ ...valeur, a: valeur.a ?? 1 }).hexa : String(valeur);
+}
+
 /** Light avant Dark, quelle que soit l'écriture du mode dans le fichier ; un mode inconnu vient après. */
 const rangDuMode = (nom: string): number => {
   const rang = (MODES as readonly string[]).indexOf(modeDuThemeReconnu(nom) ?? '');
@@ -764,7 +807,8 @@ const estUneCollectionDeLiens = (nom: string): boolean => {
  * correction `variable` sans son constat ne se montre pas ; une correction d'alias de mode sans le sien est une carte de modes.
  */
 export function lireLesCorrections(corrections: readonly Correction[], noms: Noms, constats: readonly Constat[] = []): CorrectionsLues {
-  const parId = new Map(constats.map((constat) => [constat.id, constat] as const));
+  const parId = new Map(constats.flatMap((constat) => [[constat.id, constat] as const, ...(constat.corrections ?? []).map((correction) => [correction.id, constat] as const)]));
+  const cartesDAlias = new Map<string, CarteDeModes & { lignes: LigneDeCorrection[] }>();
   const variables = new Map<string, Omit<CarteDeVariables, 'sorte' | 'lignes'> & CarteEnCours<LigneDeCreation>>();
   const crans = new Map<string, Omit<CarteDeCrans, 'sorte' | 'lignes'> & CarteEnCours<LigneDeCran>>();
   const modes: CarteDeModes[] = [];
@@ -813,6 +857,18 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
         variable: (cle ? noms.nom(cle) : null) ?? `${COLLECTION_DU_THEME}/${nu}`,
       });
       crans.set(regroupe, carte);
+    } else if (correction.sorte === 'alias-de-mode' && constat?.faits.genre === 'alias-attendu') {
+      const collection = String(constat.faits.collection ?? '');
+      const carte = cartesDAlias.get(constat.id) ?? {
+        sorte: 'modes' as const, cle: constat.id, groupe: 'alias' as const, mode: '', cran: '', lignes: [] as LigneDeCorrection[],
+        variable: (typeof constat.faits.cle === 'string' ? noms.nom(constat.faits.cle) : null) ?? `${collection}/${String(constat.faits.variable ?? '')}`,
+        aliasAttendu: { constat, collection, cible: String(constat.faits.cible ?? ''), couleur: constat.faits.sorte === 'couleur' },
+      };
+      carte.lignes.push({
+        id: correction.id, mode: correction.aRelire.axes?.mode ?? correction.cible.mode ?? '',
+        avant: texteDeLaValeurSaisie(correction.aRelire.valeurSaisie), apres: (correction.apres.cle ? noms.nom(correction.apres.cle) : null) ?? correction.apres.nom,
+      });
+      if (!cartesDAlias.has(constat.id)) { cartesDAlias.set(constat.id, carte); modes.push(carte); }
     } else if (correction.sorte === 'alias-de-mode') {
       const avant = (correction.avant ? noms.nom(correction.avant) : null) ?? correction.avant ?? '';
       const apres = (correction.apres.cle ? noms.nom(correction.apres.cle) : null) ?? correction.apres.nom;

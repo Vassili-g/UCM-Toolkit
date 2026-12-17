@@ -460,6 +460,7 @@ function recevoir(message: PluginMessage): void {
       app.rendre(['barre']);
       return;
     case 'structure-annulee':
+    case 'regles-d-alias':
       nomenclature.recevoirConfiguration(message);
       return;
     case 'rapport-pret':

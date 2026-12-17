@@ -15,6 +15,7 @@ import { constatDuComposant, estLaFamilleCouleur, segmentDAxe, tailleReconnue, t
 import type { ReleveDeComposant } from './releve.js';
 import { estDistante, libraryDuToken } from './remplacantDAlias.js';
 import { controlerLeVocabulaireDuCatalogue } from './vocabulaireDuCatalogue.js';
+import { controlerLesAliasAttendus, type RegleDAlias } from './aliasEntreCollections.js';
 
 /** Les règles de structure qui lisent un composant : valeurs vides, contournements du thème et variables d'une library qui n'est plus activée. */
 export function controlerLaStructure(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Constat[] {
@@ -57,13 +58,15 @@ function controlerLesProprietesParDefaut(releve: ReleveDeComposant): Constat[] {
 /**
  * Les genres de C63 qui jugent un fait physique du catalogue, sans règle de couche ni rôle de collection : alias vers une variable
  * absente, library inactive ou cible inaccessible, valeur absente dans un mode. Le mode Tokens d'un fichier en structure libre ne lance
- * que ceux-là ; aucun ne rend de correction.
+ * que ceux-là ; aucun ne rend de correction. Les `regles` d'alias cochées par le designer (`aliasEntreCollections.ts`) s'y ajoutent en queue,
+ * avec la correction de leur valeur saisie.
  */
-export function controlerLesGenresPhysiques(catalogue: CatalogueDeReference): Constat[] {
+export function controlerLesGenresPhysiques(catalogue: CatalogueDeReference, regles: readonly RegleDAlias[] = []): Constat[] {
   return [
     ...controlerLesAliasesManquants(catalogue),
     ...controlerLesLibrariesInactives(catalogue),
     ...controlerLesModesSansValeur(catalogue),
+    ...controlerLesAliasAttendus(catalogue, regles),
   ];
 }
 

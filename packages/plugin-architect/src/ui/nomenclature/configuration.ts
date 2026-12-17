@@ -8,6 +8,7 @@ import { createOnglets } from 'ucm-plugin-socle/src/ui/Onglets';
 import { createInterrupteur } from 'ucm-plugin-socle/src/ui/Interrupteur';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import type { Bilan, CollectionVue, ProtectionVue } from '../../messages/nomenclature';
+import type { RegleDAlias, RegleProposee } from '@ucm-kit/core/controles';
 import type { CollectionConfiguree, MessageDeConfiguration } from '../../messages/configuration';
 import type { Coquille } from './coquille';
 import type { MessageAAfficher } from './frontiere';
@@ -392,6 +393,9 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     configurationDesTokens = message;
     onglets.definirDisponible('composants', collections !== undefined);
     ongletComposants.hidden = collections === undefined;
+    onglets.definirDisponible('library', collections !== undefined);
+    ongletLibrary.hidden = collections === undefined;
+    if (collections !== undefined && onglets.actif() === 'library') versSandbox({ type: 'lire-regles-d-alias' });
     sansComposant.hidden = composant != null;
     titreDesCollectionsDeTokens.textContent = composant ? TEXTES.tokensDuComposant(composant.nom) : '';
     aideDesCollectionsDeTokens.textContent = composant ? TEXTES.tokensDuComposantAide(composant.nom) : '';
@@ -460,6 +464,50 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     }));
   }
 
+  // Library : les règles d'alias entre collections que les variables doivent suivre.
+  const aideDesAlias = document.createElement('p');
+  aideDesAlias.className = 'field-help';
+  aideDesAlias.textContent = TEXTES.aliasEntreCollectionsAide;
+  const sansRegleDAlias = document.createElement('p');
+  sansRegleDAlias.className = 'subtitle';
+  sansRegleDAlias.textContent = TEXTES.aucuneRegleDAlias;
+  const listeDesReglesDAlias = document.createElement('div');
+  listeDesReglesDAlias.className = 'config-liste';
+  const panneauDeLaLibrary = document.createElement('div');
+  panneauDeLaLibrary.className = 'page-stack';
+  panneauDeLaLibrary.append(section(creerIntertitre(TEXTES.aliasEntreCollections), aideDesAlias, sansRegleDAlias, listeDesReglesDAlias));
+  let reglesProposees: readonly RegleProposee[] = [];
+  let reglesCochees: readonly RegleDAlias[] = [];
+  const memeRegle = (a: RegleDAlias, b: RegleDAlias): boolean => a.source === b.source && a.cible === b.cible && a.type === b.type;
+
+  function poserLesReglesDAlias(message: Extract<MessageDeConfiguration, { type: 'regles-d-alias' }>): void {
+    if (message.proposees) reglesProposees = message.proposees;
+    reglesCochees = message.rangees;
+    sansRegleDAlias.hidden = reglesProposees.length > 0;
+    listeDesReglesDAlias.hidden = reglesProposees.length === 0;
+    listeDesReglesDAlias.replaceChildren(...reglesProposees.map((regle) => {
+      const ligne = document.createElement('label');
+      ligne.className = 'config-ligne';
+      const coche = document.createElement('input');
+      coche.type = 'checkbox';
+      coche.checked = reglesCochees.some((cochee) => memeRegle(cochee, regle));
+      coche.addEventListener('change', () => {
+        reglesCochees = coche.checked ? [...reglesCochees, { source: regle.source, cible: regle.cible, type: regle.type }] : reglesCochees.filter((cochee) => !memeRegle(cochee, regle));
+        versSandbox({ type: 'ranger-regles-d-alias', regles: reglesCochees });
+      });
+      const { debut, milieu } = TEXTES.regleDAlias(regle.type === 'COLOR');
+      const phrase = document.createElement('span');
+      phrase.className = 'config-phrase';
+      const nomDeCollection = (nom: string): HTMLElement => { const code = document.createElement('code'); code.className = 'config-nom'; code.textContent = nom; return code; };
+      phrase.append(debut, nomDeCollection(regle.source), milieu, nomDeCollection(regle.cible));
+      const detail = document.createElement('span');
+      detail.className = 'config-detail';
+      detail.textContent = TEXTES.detailDeLaRegleDAlias(regle.alias, regle.sur);
+      ligne.append(coche, phrase, detail);
+      return ligne;
+    }));
+  }
+
   function amenerLesCollectionsDeTokens(): void {
     if (!collectionsAMontrer || sectionDesCollectionsDeTokens.hidden) return;
     onglets.selectionner('composants');
@@ -511,20 +559,25 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   );
   const phraseDeLOnglet = document.createElement('p');
   phraseDeLOnglet.className = 'subtitle';
-  const phrasesDesOnglets = { reglages: TEXTES.phraseReglages, composants: '', historique: TEXTES.phraseHistorique };
+  const phrasesDesOnglets = { reglages: TEXTES.phraseReglages, composants: '', library: TEXTES.phraseLibrary, historique: TEXTES.phraseHistorique };
   // Les deux onglets restent montés : l'onglet choisi se garde tant que le plugin reste ouvert.
   const onglets = createOnglets(TEXTES.etiquetteDesOngletsDeLaConfiguration, [
     { id: 'reglages', libelle: TEXTES.ongletReglages, panneau: panneauDesReglages },
     { id: 'composants', libelle: TEXTES.ongletComposants, panneau: panneauDesComposants },
+    { id: 'library', libelle: TEXTES.ongletLibrary, panneau: panneauDeLaLibrary },
     { id: 'historique', libelle: TEXTES.ongletHistorique, panneau: historique.element },
   ], (id) => {
+    if (id === 'library') versSandbox({ type: 'lire-regles-d-alias' });
     phraseDeLOnglet.textContent = phrasesDesOnglets[id];
     phraseDeLOnglet.hidden = phrasesDesOnglets[id] === '';
   });
   onglets.definirDisponible('composants', false);
+  onglets.definirDisponible('library', false);
   const ongletComposants = onglets.liste.children[1] as HTMLElement;
   ongletComposants.hidden = true;
-  coquille.configuration.replaceChildren(message, onglets.liste, phraseDeLOnglet, panneauDesReglages, panneauDesComposants, historique.element);
+  const ongletLibrary = onglets.liste.children[2] as HTMLElement;
+  ongletLibrary.hidden = true;
+  coquille.configuration.replaceChildren(message, onglets.liste, phraseDeLOnglet, panneauDesReglages, panneauDesComposants, panneauDeLaLibrary, historique.element);
 
   let derniereEcranConfiguration = false;
   coquille.surChangement?.(() => {
@@ -660,6 +713,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
       amenerLesCollectionsDeTokens();
       return;
     }
+    if (message.type === 'regles-d-alias') { poserLesReglesDAlias(message); return; }
     if (message.demande !== demandeStructureEnCours) return;
     demandeStructureEnCours = null; resultatCreation.hidden = false;
     const retiree = message.refus === null && message.journal === 'lu' && message.restantes === 0;

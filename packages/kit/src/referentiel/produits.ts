@@ -18,6 +18,8 @@ export const CLES_D_ARCHITECT = {
   collectionsDuComposant: 'collections-du-composant',
   /** Les choix propres, par clé stable du jeu ou du composant autonome. */
   collectionsParComposant: 'collections-par-composant',
+  /** Les règles d'alias entre collections que le designer coche en structure libre : un tableau JSON de `{ source, cible, type }` (P46, 5.7-C). */
+  reglesDAlias: 'regles-d-alias',
   niveauDeContraste: 'niveau-de-contraste',
   cleDuFichierDesTokens: 'cle-du-fichier-des-tokens',
   preparations: 'preparations',

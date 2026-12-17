@@ -35,7 +35,9 @@
  * essai finit le reste. Un emplacement d'un layer qu'on ne sait pas réécrire refuse la fusion entière (`non-pris-en-charge`).
  *
  * Une liaison de style (C96, sorte `liaison` dont la cible porte `style`) relie un champ d'un style local de texte ou d'ombre à la variable
- * locale que la correction propose. Elle s'écrit aussi hors UCM, où `scope`, `alias-de-mode` et `variable` sautent `non-ucm`. Chaque
+ * locale que la correction propose. Elle s'écrit aussi hors UCM, où `scope`, `alias-de-mode` et `variable` sautent `non-ucm`, sauf l'alias qui remplace la valeur
+ * saisie d'un mode (`aRelire.valeurSaisie`, règles d'alias de la Configuration, P46 5.7-C) : la valeur relue doit être celle de l'analyse (`fait-faux` sinon), la variable visée
+ * locale et de même type (`cible-introuvable` sinon), et la ligne `valeur-saisie` du journal garde la valeur d'avant. Chaque
  * correction relit le style (`getStyleByIdAsync` : absent, `objet-change`), la variable que le champ lie (`aRelire.avant` : autre,
  * `objet-change`) et la variable proposée parmi les variables locales (absente, distante ou d'un autre type que le champ : `objet-change`).
  * Un texte écrit par `setBoundVariable` du style, une ombre par `setBoundVariableForEffect` sur l'effet visé, puis `style.effects` réécrit.
@@ -43,7 +45,7 @@
  *
  * Seul `liaisons.ts` importe une variable : la variable visée d'un alias se cherche ici parmi les variables locales.
  */
-import type { Correction } from '@ucm-kit/core/controles';
+import type { Correction, ValeurSaisie } from '@ucm-kit/core/controles';
 import { CIBLES_DES_COLLECTIONS, COLLECTIONS_SANS_PORTEE, ESPACE_ARCHITECT, collectionUcmReconnue, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 
 import { COUCHE_DES_COULEURS } from '../preparations';
@@ -195,6 +197,17 @@ function contientUnAlias(valeur: unknown, id: string, profondeur = 0): boolean {
   return Object.values(valeur).some((enfant) => contientUnAlias(enfant, id, profondeur + 1));
 }
 
+/** Vrai quand le mode porte encore la valeur que l'analyse y a lue : couleur à l'octet près, nombre, texte ou booléen. */
+function memeValeurSaisie(lue: unknown, saisie: ValeurSaisie): boolean {
+  if (typeof saisie !== 'object') return lue === saisie;
+  if (!estUnObjet(lue) || typeof lue.r !== 'number' || typeof lue.g !== 'number' || typeof lue.b !== 'number') return false;
+  const proche = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
+  return proche(lue.r, saisie.r) && proche(lue.g, saisie.g) && proche(lue.b, saisie.b) && proche(typeof lue.a === 'number' ? lue.a : 1, saisie.a ?? 1);
+}
+
+/** Une correction qui remplace la valeur saisie d'un mode par un alias (5.7-C) : elle s'écrit aussi hors UCM, comme une liaison de style. */
+export const estUnAliasSurUneValeurSaisie = (correction: Correction): boolean => correction.sorte === 'alias-de-mode' && correction.aRelire.valeurSaisie !== undefined;
+
 const memeEnsemble = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && [...a].sort().join(',') === [...b].sort().join(',');
 const listeDeScopes = (texte: string): string[] => (texte === '' ? [] : texte.split(','));
 
@@ -224,7 +237,7 @@ function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[], c
     const relu = plan.style === undefined ? 'objet-change' : relireUneLiaisonDeStyle(plan.style, locales, plan.correction);
     return typeof relu === 'string' ? relu : plan;
   }
-  if (!documentEnUcmComplet(api.root)) return 'non-ucm';
+  if (ligne.sorte !== 'valeur-saisie' && !documentEnUcmComplet(api.root)) return 'non-ucm';
   if (ligne.sorte === 'creation') {
     const relu = planifierUneCreation(api, collections, locales, plan.correction);
     return typeof relu === 'string' ? relu : { ...relu, ids: plan.ids };
@@ -233,6 +246,11 @@ function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[], c
   if (!variable || variable.remote || variable.name !== ligne.nom) return 'objet-change';
   if (ligne.sorte === 'nom') return renommerLaVariableLocale(variable, ligne.apres, locales, collections, api) ? plan : 'objet-change';
   if (ligne.sorte === 'scopes') return memeEnsemble(variable.scopes, ligne.avant) ? plan : 'fait-faux';
+  if (ligne.sorte === 'valeur-saisie') {
+    const cible = trouverLaVariable(locales, ligne.apres);
+    if (!cible || cible.remote) return 'cible-introuvable';
+    return memeValeurSaisie(variable.valuesByMode[ligne.mode], ligne.avant) ? plan : 'fait-faux';
+  }
   if (ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-de-mode') {
     if (ligne.sorte === 'alias-de-mode') {
       const cible = trouverLaVariable(locales, ligne.apres);
@@ -369,6 +387,22 @@ async function planifier(
   }
   const mode = correction.cible.mode;
   if (!mode || (!(mode in variable.valuesByMode) && !collections.find(({ id }) => id === variable.variableCollectionId)?.modes.some(({ modeId }) => modeId === mode))) return 'objet-change';
+  if (correction.aRelire.valeurSaisie !== undefined) {
+    const saisie = correction.aRelire.valeurSaisie;
+    if (!(mode in variable.valuesByMode) || !memeValeurSaisie(variable.valuesByMode[mode], saisie)) return 'fait-faux';
+    const visee = trouverLaVariable(locales, correction.apres.cle);
+    if (!visee || visee.remote || visee.resolvedType !== variable.resolvedType) return 'cible-introuvable';
+    const ligne: LigneDeStructure = { sorte: 'valeur-saisie', variable: variable.id, nom, mode, avant: saisie, apres: visee.id };
+    return {
+      correction,
+      ecrire: (fraiches) => {
+        const alias = api.variables.createVariableAlias(trouverLaVariable(fraiches, ligne.apres)!);
+        trouverLaVariable(fraiches, ligne.variable)!.setValueForMode(mode, alias);
+        return ligne;
+      },
+      ligne,
+    };
+  }
   const absent = !(mode in variable.valuesByMode);
   const composee = lireUneCouleurComposee(variable.valuesByMode[mode]);
   const avant = composee ? composee.cible : aliasExact(variable.valuesByMode[mode]);
@@ -413,10 +447,10 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
   const deStyles = corrections.filter(estUneLiaisonDeStyle);
   const ecrites: string[] = [];
   if (deVariables.length === 0 && deStyles.length === 0) return { ecrites, sautees: [], sansAnnulation: [] };
-  // Hors UCM, seules les liaisons de styles s'écrivent : les corrections de variables sautent.
+  // Hors UCM, seuls les liaisons de styles et les alias posés sur une valeur saisie s'écrivent : les autres corrections de variables sautent.
   const ucm = documentEnUcmComplet(api.root);
-  const nonUcm = ucm ? [] : deVariables.map(({ id }): StructureSautee => ({ id, motif: 'non-ucm' }));
-  const aEcrire = ucm ? deVariables : [];
+  const nonUcm = ucm ? [] : deVariables.filter((correction) => !estUnAliasSurUneValeurSaisie(correction)).map(({ id }): StructureSautee => ({ id, motif: 'non-ucm' }));
+  const aEcrire = ucm ? deVariables : deVariables.filter(estUnAliasSurUneValeurSaisie);
   const sautees: StructureSautee[] = [...nonUcm];
   if (aEcrire.length === 0 && deStyles.length === 0) return { ecrites, sautees, sansAnnulation: [] };
   const stockage = options.stockage ?? creerPortDeRegles(figma);
@@ -473,7 +507,7 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
 
   try {
     if (aEcrire.some(({ sorte }) => sorte === 'variable' || sorte === 'alias-de-mode')) collections = await api.variables.getLocalVariableCollectionsAsync();
-    if (plans.some(({ ligne }) => ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-de-mode' || ligne.sorte === 'creation' || ligne.sorte === 'nom' || ligne.sorte === 'liaison-de-style')) locales = await api.variables.getLocalVariablesAsync();
+    if (plans.some(({ ligne }) => ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-de-mode' || ligne.sorte === 'valeur-saisie' || ligne.sorte === 'creation' || ligne.sorte === 'nom' || ligne.sorte === 'liaison-de-style')) locales = await api.variables.getLocalVariablesAsync();
   } catch {
     return { ecrites, sautees: [...sautees, ...plans.flatMap(({ correction, ids }) => (ids ?? [correction.id]).map((id) => ({ id, motif: 'erreur' as const })))], sansAnnulation: [] };
   }
@@ -816,7 +850,7 @@ async function defaireLaLigne(api: ApiDeStructure, ligne: LigneDeStructure, jour
   const noeud = ligne.sorte === 'lien-de-layer' ? await api.getNodeByIdAsync?.(ligne.variable) : undefined;
   if (!journalCourant()) return 'objet-change';
   const locales = await api.variables.getLocalVariablesAsync();
-  if (!journalCourant() || !documentEnUcmComplet(api.root)) return 'objet-change';
+  if (!journalCourant() || (ligne.sorte !== 'valeur-saisie' && !documentEnUcmComplet(api.root))) return 'objet-change';
   const variable = locales.find((candidate) => candidate.id === ligne.variable);
   if (ligne.sorte === 'lien-de-layer') {
     const avant = locales.find((candidate) => candidate.id === ligne.avant);
@@ -856,6 +890,13 @@ async function defaireLaLigne(api: ApiDeStructure, ligne: LigneDeStructure, jour
     if (memeEnsemble(variable.scopes, ligne.avant)) return 'retablie';
     if (!memeEnsemble(variable.scopes, ligne.apres)) return 'objet-change';
     variable.scopes = [...ligne.avant];
+    return 'defaite';
+  }
+  if (ligne.sorte === 'valeur-saisie') {
+    const lue = variable.valuesByMode[ligne.mode];
+    if (memeValeurSaisie(lue, ligne.avant)) return 'retablie';
+    if (aliasExact(lue) !== ligne.apres) return 'objet-change';
+    variable.setValueForMode(ligne.mode, ligne.avant);
     return 'defaite';
   }
   if (ligne.sorte === 'valeur-de-mode') {
