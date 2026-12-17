@@ -48,24 +48,24 @@ const ETATS = [
   {
     id: 'u1-configuration-vue', titre: 'Configuration, panneau fermé', quand: 'Le designer ouvre la Configuration depuis le mode Composant, panneau des constats fermé.',
     regarder: 'La Configuration prend la place de la vue, à la largeur de la fenêtre ; la bascule reste sur « Composant » ; le bouton Configuration est enfoncé ; les formulaires tiennent sur une colonne.',
-    existe: true, atteinte: [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu), { clic: '.barre .icon-button', attendre: '.config-liste' }],
+    existe: true, atteinte: [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu), { clic: '.barre .icon-button[aria-label="Configuration"]', attendre: '.config-liste' }],
   },
   {
     id: 'u1-configuration-panneau', titre: 'Configuration, panneau ouvert', quand: 'Le designer ouvre la Configuration depuis le mode Composant, panneau des constats ouvert.',
     regarder: 'La vue reste à gauche ; la Configuration prend la place du panneau, à droite de la frontière ; le bouton Configuration est enfoncé.',
-    existe: true, atteinte: [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu), { clic: '.bouton-panneau' }, { clic: '.barre .icon-button', attendre: '.config-liste' }],
+    existe: true, atteinte: [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu), { clic: '.bouton-panneau' }, { clic: '.barre .icon-button[aria-label="Configuration"]', attendre: '.config-liste' }],
   },
   {
     id: 'configuration-collections-des-tokens', titre: 'Configuration, collections des tokens de composant', quand: 'Le fichier est en structure libre ; le designer ouvre la Configuration, qui liste les collections du fichier et celles de la library retenue, une seule cochée.',
     regarder: 'Sous Library de tokens, l’intertitre « Collections des tokens de composant », son aide, puis une rangée par collection : Btn (cochée, « Ce fichier »), Couleurs (« Ce fichier ») et Tokens (« Atelier »).',
-    existe: true, atteinte: [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu), { clic: '.barre .icon-button', attendre: '.config-liste' },
+    existe: true, atteinte: [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu), { clic: '.barre .icon-button[aria-label="Configuration"]', attendre: '.config-liste' },
       { message: { type: 'configuration', library: { cle: 'Atelier', nom: 'Atelier', liaisons: 3 }, candidates: [{ cle: 'Atelier', nom: 'Atelier', liaisons: 3 }], niveau: 'AA',
         collections: [{ nom: 'Btn', library: null, cochee: true }, { nom: 'Couleurs', library: null, cochee: false }, { nom: 'Tokens', library: 'Atelier', cochee: false }] }, attendre: '#collections-des-tokens:not([hidden])' }],
   },
   {
     id: 'configuration-collections-sans-collection', titre: 'Configuration, aucune collection de variables', quand: 'Le fichier est en structure libre ; ni lui ni sa library n’ont de collection de variables.',
     regarder: 'Sous l’aide de l’intertitre « Collections des tokens de composant », la phrase « Ce fichier et sa library n’ont aucune collection de variables. » ; aucune rangée.',
-    existe: true, atteinte: [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu), { clic: '.barre .icon-button', attendre: '.config-liste' },
+    existe: true, atteinte: [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu), { clic: '.barre .icon-button[aria-label="Configuration"]', attendre: '.config-liste' },
       { message: { type: 'configuration', library: null, candidates: [], niveau: 'AA', collections: [] }, attendre: '#collections-des-tokens:not([hidden])' }],
   },
   {
