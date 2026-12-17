@@ -212,12 +212,14 @@ test('changer de destination par le tiroir : chaque destination retrouve son pro
 
   options(t)[1].clic();
   assert.deepEqual(t.envois.at(-1), { type: 'activer-depot', id: GITLAB.id });
-  assert.equal(tiroir(t).hidden, false, 'choisir garde le tiroir ouvert, sur la liste des destinations');
+  assert.equal(tiroir(t).hidden, true, 'choisir referme le tiroir');
+  assert.equal(actif(), selecteur(t));
   choix.set(JSON.stringify(['gitlab', 'atelier/gabarit-de-test', 'recette', true]), choixSansTheme());
   sur(reglages([GITHUB, GITLAB], GITLAB.id), choixSansTheme());
   assert.equal(nom(t), 'gabarit-de-test');
   assert.equal(resume(t), '40 variables · 2 collections');
 
+  selecteur(t).clic();
   assert.deepEqual(options(t).map((option) => option.getAttribute('aria-pressed')), ['false', 'true', 'false']);
   options(t)[2].clic();
   assert.deepEqual(t.envois.at(-1), { type: 'export-local', valeur: true });
@@ -225,6 +227,7 @@ test('changer de destination par le tiroir : chaque destination retrouve son pro
   assert.equal(nom(t), TEXTES.destination.surCePoste);
   assert.equal(selecteur(t).querySelector('.branche-de-destination'), null);
   assert.equal(actions(t)[0].textContent, TEXTES.publication.telecharger);
+  selecteur(t).clic();
   assert.deepEqual(options(t).map((option) => option.getAttribute('aria-pressed')), ['false', 'false', 'true']);
 
   options(t)[0].clic();
@@ -243,7 +246,7 @@ test('choisir la destination déjà active n’envoie rien', () => {
   selecteur(t).clic();
   options(t)[0].clic();
   assert.equal(t.envois.length, avant);
-  assert.equal(tiroir(t).hidden, false);
+  assert.equal(tiroir(t).hidden, true);
 });
 
 test('sans dépôt actif, la destination est le poste et son option est celle qui est choisie', () => {
@@ -523,7 +526,7 @@ test('changer de destination garde la vue des tokens : cases et Publier grisés,
   assert.equal(actions(t)[0].disabled, false);
 });
 
-test('changer de destination garde le tiroir sur la liste et ne fait pas remonter l’écran', () => {
+test('changer de destination referme le tiroir et ne fait pas remonter l’écran', () => {
   const t = monter('tokens');
   t.recevoir(reglages([GITHUB, GITLAB], GITHUB.id));
   lireLeFichier(t);
@@ -542,8 +545,7 @@ test('changer de destination garde le tiroir sur la liste et ne fait pas remonte
     t.recevoir(reglages([GITHUB, GITLAB], GITLAB.id));
     lireLeFichier(t, choixSansTheme());
     assert.equal(page.scrollTop, 300);
-    assert.equal(tiroir(t).hidden, false);
-    assert.deepEqual(options(t).map((option) => option.getAttribute('aria-pressed')), ['false', 'true', 'false']);
+    assert.equal(tiroir(t).hidden, true);
   } finally {
     NoeudDeTest.prototype.replaceChildren = remplacer;
     Reflect.deleteProperty(document, 'scrollingElement');

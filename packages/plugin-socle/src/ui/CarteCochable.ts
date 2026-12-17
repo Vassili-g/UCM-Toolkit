@@ -3,14 +3,15 @@
  * Les classes viennent de `langage.css` : `.carte > .tete > .case + .tete-bouton(.pile, .droite)`, puis `.noms-corps`. La case est
  * sœur de la tête, jamais son enfant : un clic sur la case ne déplie pas la carte. Le chevron du socle ferme la droite de la tête
  * et suit `aria-expanded` (à droite replié, en bas déplié). Une carte qui ne se déplie pas a une tête sans bouton ni chevron.
- * Le signe et la dépendance sont facultatifs ; les comptes se remplacent sans refaire la carte. Un retrait porte le compte rouge. Un constat ouvre le corps.
+ * Le signe et la dépendance sont facultatifs ; les comptes se remplacent sans refaire la carte. Un retrait porte le compte rouge. Un constat ouvre le corps,
+ * sauf quand le designer a replié la carte (`replie`) : la pastille rouge des bloquants et l'orange des constats à vérifier disent alors qu'ils existent.
  *
  * `creerRangee` pose une rangée du corps : une case et son libellé, un nombre en gris, ou une case grisée dont la raison
  * s'affiche au survol. L'espace coche la case qui a le focus par le comportement natif de la case : aucun écouteur ne le retient.
  */
 import { creerChevron } from './Chevron';
 import { creerSigne } from './Signe';
-import { creerPastilleDeCompte } from './Alerte';
+import { creerPastilleDeCompte, poserTon } from './Alerte';
 
 export type EtatDeCase = 'coche' | 'vide' | 'partiel';
 
@@ -92,6 +93,10 @@ export interface ComptesDeCarte {
   readonly compte?: CompteDeCarte;
   readonly bloquants?: number;
   readonly titreDesBloquants?: string;
+  /** Les constats à vérifier : une puce orange de 8 px à côté des bloquants, que la carte repliée garde. */
+  readonly aVerifier?: number;
+  /** Le nom accessible et l'infobulle de la puce, qui ne montre pas le nombre. */
+  readonly titreDesAVerifier?: string;
 }
 
 export interface OptionsDeCarteCochable extends ComptesDeCarte {
@@ -103,6 +108,8 @@ export interface OptionsDeCarteCochable extends ComptesDeCarte {
   readonly depliable: boolean;
   /** Le corps montré à la création, sans appeler `auDepliage`. */
   readonly deplie?: boolean;
+  /** Le designer a replié la carte : un constat ne rouvre plus le corps. */
+  readonly replie?: boolean;
   /** Reçoit le nouvel état à chaque dépliage ou repliage, par le clic sur la tête comme par `deplier`. */
   readonly auDepliage?: (deplie: boolean) => void;
   /** Ce que la pile de la tête montre : le nom, puis les lignes grises. */
@@ -134,7 +141,7 @@ export interface CarteCochableUi {
   poserLesComptes(comptes: ComptesDeCarte): void;
 }
 
-export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, deplie = false, auDepliage, pile: noeudsDeLaPile, droite: noeudsDeLaDroite = [], signe, compte, bloquants, titreDesBloquants, constat, dependance }: OptionsDeCarteCochable): CarteCochableUi {
+export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, deplie = false, replie = false, auDepliage, pile: noeudsDeLaPile, droite: noeudsDeLaDroite = [], signe, compte, bloquants, titreDesBloquants, aVerifier, titreDesAVerifier, constat, dependance }: OptionsDeCarteCochable): CarteCochableUi {
   const element = document.createElement('div');
   element.className = 'carte';
   const tete = document.createElement('div');
@@ -161,8 +168,9 @@ export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, d
 
   let compteDeChangements: HTMLSpanElement | undefined;
   let pastille: HTMLSpanElement | undefined;
-  function poserLesComptes({ compte, bloquants = 0, titreDesBloquants }: ComptesDeCarte): void {
-    const chevron = depliable ? droite.lastChild : null;
+  let pastilleAVerifier: HTMLSpanElement | undefined;
+  function poserLesComptes({ compte, bloquants = 0, titreDesBloquants, aVerifier = 0, titreDesAVerifier }: ComptesDeCarte): void {
+    const chevron = depliable ? droite.lastChild ?? null : null;
     if (compte && compte.nombre !== 0) {
       if (!compteDeChangements) {
         compteDeChangements = creerCompteDeChangements(compte);
@@ -189,8 +197,23 @@ export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, d
       pastille?.remove();
       pastille = undefined;
     }
+    if (aVerifier !== 0) {
+      if (!pastilleAVerifier) {
+        pastilleAVerifier = document.createElement('span');
+        pastilleAVerifier.className = 'puce-constat';
+        poserTon(pastilleAVerifier, 'verifier');
+        pastilleAVerifier.setAttribute('role', 'img');
+        droite.insertBefore(pastilleAVerifier, compteDeChangements ?? chevron);
+      }
+      const titre = titreDesAVerifier ?? String(aVerifier);
+      pastilleAVerifier.title = titre;
+      pastilleAVerifier.setAttribute('aria-label', titre);
+    } else {
+      pastilleAVerifier?.remove();
+      pastilleAVerifier = undefined;
+    }
   }
-  poserLesComptes({ compte, bloquants, titreDesBloquants });
+  poserLesComptes({ compte, bloquants, titreDesBloquants, aVerifier, titreDesAVerifier });
 
   function poserLeDepliage(ouvert: boolean): void {
     corps.hidden = !ouvert;
@@ -201,7 +224,7 @@ export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, d
     auDepliage?.(ouvert);
     poserLeDepliage(ouvert);
   }
-  poserLeDepliage(depliable && (deplie || constat !== undefined));
+  poserLeDepliage(depliable && !replie && (deplie || constat !== undefined));
   if (depliable) bouton.addEventListener('click', () => deplier(corps.hidden));
 
   return {
