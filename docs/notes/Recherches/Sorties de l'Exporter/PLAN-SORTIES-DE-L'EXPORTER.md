@@ -98,5 +98,7 @@ Au plus deux agents travaillent en même temps, plus la conversation principale.
 
 ## Étape 7. Recette
 
-- [ ] 7.1 (mainteneur) Recette avec le consommateur. Publier depuis Figma vers le repository GitLab du consommateur, puis faire relire au développeur les fichiers produits. Le script 0.2 compare la sortie publiée à ses thèmes, et chaque écart restant devient une case de ce plan ou une question.
-  - Dépend de : 6.3. Agent : le mainteneur.
+- [ ] 7.1 (mainteneur) Recette sur UCM-Playground. Publier depuis Figma `tokens.json` et les fichiers pour le code, puis relire la demande de fusion et les fichiers produits. La publication vers le repository GitLab du consommateur est reportée. Chaque écart devient une case de ce plan ou une question.
+  - Dépend de : 6.3, 7.2. Agent : le mainteneur.
+- [x] 7.2 (06c6d30b) Écart de la première recette sur UCM-Playground. Un token que le kit refuse d'écrire dans les fichiers pour le code devient un constat à vérifier, rangé par collection. Il ne bloque plus la publication : `tokens.json` se publie seul et les fichiers du dépôt restent tels quels. L'action distingue une référence à corriger dans Figma d'une limite des fichiers. La forme des tokens à deux axes passe à P54.
+  - Dépend de : 6.3. Agent : implémenteur exigeant.

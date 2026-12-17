@@ -2582,6 +2582,42 @@
       "risques": [
         "Un style venu d’une library ne s’écrit pas depuis le fichier qui l’utilise."
       ]
+    },
+    {
+      "id": "P54",
+      "titre": "Les fichiers pour le code de l’Exporter écrivent une valeur par combinaison de modes quand un token dépend de deux axes, par exemple une marque et un thème",
+      "titreCourt": "Sorties à deux axes",
+      "sujet": "Plugin Exporter",
+      "recherche": "docs/notes/Recherches/Sorties à deux axes/RECHERCHE-SORTIES-A-DEUX-AXES.md",
+      "resume": "Ce qu’il fait : la sortie du kit écrit, pour un token dont la chaîne d’alias traverse deux axes, une valeur par combinaison de leurs modes, sous une forme que le code consommateur lit sans script. Où : packages/kit/src/lecteurs/, packages/adapter-typescript/src/, packages/plugin-exporter/src/. Pourquoi : un fichier multi-marques à thème clair et sombre ne peut aujourd’hui écrire aucun fichier pour le code pour ses tokens de thème et de composants.",
+      "importance": "haute",
+      "raisonImportance": "La recette P52 sur UCM-Playground refuse 88 tokens de « Theme » et « Components » pour deux axes, « brands » et « theme ».",
+      "prio": 2,
+      "dependances": [
+        "P52"
+      ],
+      "complexite": "l",
+      "raisonComplexite": "Une forme publiée nouvelle, décidée sur les pratiques du marché, lue par le kit, l’adaptateur TypeScript, la CLI et l’Exporter, avec la compatibilité des fichiers déjà publiés.",
+      "coutHumain": "Valider avec un développeur la forme des valeurs par combinaison, puis rejouer la recette sur UCM-Playground.",
+      "points": [
+        {
+          "chemin": "packages/kit/src/lecteurs/",
+          "action": "modifier",
+          "quoi": "Résolution d’une chaîne qui traverse deux axes, une valeur par combinaison de modes."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/",
+          "action": "modifier",
+          "quoi": "Constat de refus retiré pour les tokens à deux axes, fichiers écrits."
+        }
+      ],
+      "criteresDeFin": [
+        "Le fichier de UCM-Playground publie les tokens de « Theme » et de « Components » dans les fichiers pour le code, une valeur par couple de modes de « brands » et « theme ».",
+        "Le plugin et la CLI produisent les mêmes fichiers depuis le même tokens.json."
+      ],
+      "risques": [
+        "Le nombre de combinaisons croît comme le produit des modes : trois axes ou plus peuvent rendre un fichier illisible."
+      ]
     }
   ]
 }
