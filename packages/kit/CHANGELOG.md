@@ -5,6 +5,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.21.23
+
+### ajout
+
+- La porte `controles` exporte `LiaisonDeStyle`. `StyleDeTexteLu` et `EffetLu` reçoivent le champ facultatif `liaisons`, qui décrit la variable de chaque champ lié ou son absence de lecture. Geste dans un module : aucun.
+
+Décidé par le mainteneur (P53, lot 1.1).
+
 ## 0.21.3
 
 ### ajout

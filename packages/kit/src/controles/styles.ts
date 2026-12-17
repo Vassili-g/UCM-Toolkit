@@ -25,6 +25,19 @@ import { memeCouleur } from './gardeDuDessin.js';
 /** Une couleur de Figma en composantes de 0 à 1. */
 export interface CouleurDeStyle { readonly r: number; readonly g: number; readonly b: number; readonly a?: number }
 
+/** La variable que lie un champ de style. `null` : Figma n'a pas rendu la variable ou sa collection. */
+export interface LiaisonDeStyle {
+  readonly champ: string;
+  readonly variable: {
+    readonly id: string;
+    readonly cle: string;
+    readonly nom: string;
+    readonly collection: string;
+    readonly type: 'FLOAT' | 'STRING' | 'COLOR' | 'BOOLEAN';
+    readonly distante: boolean;
+  } | null;
+}
+
 /** Un style de texte tel que Figma le range. `liees` nomme les champs liés à une variable, avec les noms de `boundVariables`. */
 export interface StyleDeTexteLu {
   readonly sorte: 'texte';
@@ -39,6 +52,7 @@ export interface StyleDeTexteLu {
   readonly espacementDesParagraphes?: number;
   readonly retraitDesParagraphes?: number;
   readonly liees: readonly string[];
+  readonly liaisons?: readonly LiaisonDeStyle[];
 }
 
 export interface EffetLu {
@@ -50,6 +64,7 @@ export interface EffetLu {
   readonly flou?: number;
   readonly etalement?: number;
   readonly liees: readonly string[];
+  readonly liaisons?: readonly LiaisonDeStyle[];
 }
 
 /** Un style d'effet. */
