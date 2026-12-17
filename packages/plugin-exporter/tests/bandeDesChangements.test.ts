@@ -19,7 +19,7 @@ const releve: ReleveDesCollections = {
     modes: [{ modeId: 'base', name: 'Light' }], modeParDefaut: 'base', extensions: [], dossiers: [],
   })), libraries: [], constats: [],
 };
-const construit = { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [] };
+const construit = { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [], aVerifier: [] };
 function ouvrir() {
   const t = monter();
   t.recevoir(t.reglages(true));
@@ -86,7 +86,7 @@ test('un style de texte nouveau montre ses valeurs dans la colonne après la pub
   const ligne = comme(document.body.querySelector('.ligne-changement[data-nature="nouvelle"]'));
   const apres = ligne.textContent;
   assert.match(apres, /Police inventée/);
-  assert.match(apres, /Police inventée · 400 · 16 px · 1\.5 · 0 px/);
+  assert.match(apres, /Police inventée · 16 px · 400 · 1\.5 · 0 px/);
   assert.match(apres, /400/);
 });
 for (const source of ['demande', 'base', 'historique', 'poste'] as const) {
