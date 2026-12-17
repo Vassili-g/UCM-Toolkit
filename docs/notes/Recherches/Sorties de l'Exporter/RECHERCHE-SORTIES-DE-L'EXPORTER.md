@@ -57,7 +57,7 @@ P52 respecte D7 tant que ses sorties restent génériques. Des valeurs finales, 
 
 La résolution D2 de P23 suit déjà une chaîne d'alias jusqu'à sa valeur finale, mode par mode, pour une collection écartée. Les valeurs finales appliquent cette résolution à toutes les chaînes.
 
-Une chaîne qui traverse deux axes demande une valeur par combinaison de modes, par exemple une marque et un breakpoint (D5 et Q11 de P23). Le fichier mesuré dans P23 n'en a aucune. La sortie doit la détecter et bloquer, sans choisir un mode.
+Une chaîne qui traverse deux axes demande une valeur par combinaison de modes, par exemple une marque et un breakpoint (D5 et Q11 de P23). Le fichier mesuré dans P23 n'en a aucune. La sortie doit la détecter et la refuser, sans choisir un mode. UCM-Playground en a : P54 cherche leur forme.
 
 ### 4.2 Les modes dans une sortie
 
@@ -168,7 +168,7 @@ La sortie entière est refusée, et chaque refus nomme le chemin du token :
 | `modes-illisibles` | `axesDeTokens` classe le fichier `incoherent`, `anterieur` ou `axe-ecarte`, refusés aussi par `ucm tokens css` |
 | `type-absent` | la feuille n'a pas de `$type`, ni le sien ni celui d'un groupe, donc pas de fichier |
 
-Dans le plugin, un refus bloque la publication comme un point bloquant de l'export. Dans la CLI, il fait sortir la commande en 1.
+Dans le plugin, un refus devient un constat à vérifier, rangé par collection : `tokens.json` se publie seul, et les fichiers pour le code du dépôt ne changent pas (case 7.2 du plan, après la recette sur UCM-Playground). Dans la CLI, il fait sortir la commande en 1.
 
 ### 6.5 Les interfaces entre les lots du kit
 
