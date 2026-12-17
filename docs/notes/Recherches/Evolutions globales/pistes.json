@@ -2585,7 +2585,7 @@
     },
     {
       "id": "P54",
-      "titre": "Les fichiers pour le code de l’Exporter écrivent une valeur par combinaison de modes quand un token dépend de deux axes, par exemple une marque et un thème",
+      "titre": "Les fichiers pour le code d’UCM Exporter écrivent une valeur par combinaison de modes quand un token dépend de deux axes, par exemple une marque et un thème",
       "titreCourt": "Sorties à deux axes",
       "sujet": "Plugin Exporter",
       "recherche": "docs/notes/Recherches/Sorties à deux axes/RECHERCHE-SORTIES-A-DEUX-AXES.md",
