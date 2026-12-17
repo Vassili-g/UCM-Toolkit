@@ -19,3 +19,11 @@ body.maquette-c-d { max-width: 1760px; }
 @media (max-width: 1760px) { .maquette-c-d .trio { grid-template-columns: minmax(0, 1fr); } }
 /* La colonne d'état distingue une question décidée d'une question ouverte. */
 td.etat { white-space: nowrap; }
+/* La maquette E encadre la Configuration de deux panneaux du mode Tokens, avant et après. */
+body.maquette-e { max-width: 1880px; }
+/* Les colonnes suivent la largeur de chaque écran. */
+.maquette-e .trio { grid-template-columns: 640px 500px 640px; }
+/* Une colonne évite de comprimer les écrans sur une fenêtre étroite. */
+@media (max-width: 1880px) { .maquette-e .trio { grid-template-columns: minmax(0, 1fr); } }
+/* Le panneau d'avant garde la hauteur de celui d'après. */
+#avant.large { width: 640px; height: 940px; }
