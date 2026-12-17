@@ -50,7 +50,7 @@ function reglages(depots: Depot[], actif: string | null, exportLocal = false, to
 function lireLeFichier(t: InterfaceMontee, etat = choixComplet()) {
   t.recevoir({ type: 'collections', releve });
   t.recevoir({ type: 'choix', etat, source: 'poste', nonLu: false });
-  t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [] });
+  t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [], aVerifier: [] });
 }
 
 const pied = (t: InterfaceMontee) => comme(t.app.querySelector('.pied-de-publication'));
@@ -352,7 +352,7 @@ test('bloqué : « 1 point à corriger » est un bouton en ton danger, Publier e
   t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [{
     severite: 'danger', famille: 'fichier', titre: 'Deux variables partagent un chemin :', elements: ['primitives / color/red', 'primitives / color/red'],
     impact: 'Une valeur est perdue.', action: 'Renommez l’une des deux variables.',
-  }] });
+  }], aVerifier: [] });
   assert.equal(etat(t).dataset.ton, 'danger');
   assert.equal(actions(t)[0].disabled, true);
   const bouton = comme(etat(t).querySelector('button'));
@@ -371,7 +371,7 @@ test('le clic sur le blocage Tokens ouvre, montre et marque la collection bloqua
   t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [{
     severite: 'danger', famille: 'fichier', titre: 'Une valeur manque.', elements: ['primitives / color/red'],
     impact: 'La valeur manque dans le code.', action: 'Donnez une valeur à la variable.',
-  }] });
+  }], aVerifier: [] });
   const collection = comme(t.vue('tokens').querySelectorAll('.carte').find(carte => carte.querySelector('.nom')?.textContent === 'primitives'));
   comme(collection.querySelector('.tete-bouton')).clic();
   assert.equal(comme(collection.querySelector('.noms-corps')).hidden, true);
@@ -519,7 +519,7 @@ test('changer de destination garde la vue des tokens : cases et Publier grisés,
   enLecture('collections reçues');
   t.recevoir({ type: 'choix', etat: choixComplet(), source: 'poste', nonLu: false });
   enLecture('choix reçu');
-  t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [] });
+  t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [], aVerifier: [] });
   assert.equal(etat(t).querySelector('.chargeur'), null);
   assert.equal(etat(t).textContent, '60 variables · 3 collections');
   assert.ok(cases().every((c) => !c.disabled));

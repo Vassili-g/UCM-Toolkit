@@ -16,7 +16,7 @@ import { carteDeConflit, carteDeConstatDeCollection, carteDePoint, collectionsDu
 import { TEXTES } from '../textes';
 import type { ChangementsDuContenu } from '../../tokens/baseDesChangements';
 import { marquerCarteCiblee } from 'ucm-plugin-socle/src/ui/Changement';
-import type { PointBloquant } from '../../tokens/contenuConstruit';
+import type { PointAVerifier, PointBloquant } from '../../tokens/contenuConstruit';
 import { createBandeDesChangements, nombreDeChangements, rangerLesChangements } from './BandeDesChangements';
 import { creerCarteDesFichiers } from './CarteDesFichiers';
 import type { SortiesDuContenu } from '../../tokens/sorties';
@@ -55,6 +55,8 @@ export interface CarteTokensUi extends CarteCommandeUi {
   recevoirAvertissements(avertissements: readonly string[]): void;
   /** Les points bloquants vont dans les collections nommées, sinon dans les alertes du fichier. */
   recevoirBloquants(points: readonly PointBloquant[]): void;
+  /** Les constats à vérifier du contenu construit (un token que le kit refuse d'écrire dans les fichiers pour le code) : même rangement que les bloquants, en orange et sans effet sur le pied. */
+  recevoirAVerifier(points: readonly PointAVerifier[]): void;
   /** Les fichiers pour le code du dernier contenu construit (P52, 4.3) : la section « Fichiers envoyés » ; `undefined` ou sans fichier, elle disparaît. */
   recevoirSorties(sorties: SortiesDuContenu | undefined): void;
   /** Le nombre de points bloquants du dernier contenu construit : le pied se grise s'il n'est pas nul. */
@@ -103,6 +105,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
   let changements: ChangementsDuContenu | null = null;
   let avertissements: readonly string[] = [];
   let bloquants: readonly PointBloquant[] = [];
+  let pointsAVerifier: readonly PointAVerifier[] = [];
   let sorties: SortiesDuContenu | undefined;
   /** Vrai de `attendreLaPremiereLecture()` à `reveler()` : la carte garde son sujet (« Lecture des variables… ») et cache le contenu. */
   let enAttente = false;
@@ -169,6 +172,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     cartesCochables.clear();
     alerte = null;
     bloquants.filter(point => !sortesDuPoint(point).length && collectionsDuPoint(point, releve!).length === 0).forEach((point, rang) => alertes.append(creerCarteDeConstat(carteDePoint(point, `bloquant-export-${rang}`), {}, TEXTES.carteDeConstat)));
+    pointsAVerifier.filter(point => collectionsDuPoint(point, releve!).length === 0).forEach((point, rang) => alertes.append(creerCarteDeConstat(carteDePoint(point, `a-verifier-export-${rang}`), {}, TEXTES.carteDeConstat)));
     (vue?.blocages ?? []).filter(constat => !constat.variables.some(v => releve!.collections.some(c => c.id === v.collectionId))).forEach((constat, rang) => alertes.append(creerCarteDeConstat(carteDeConstatDeCollection(constat, `blocage-${rang}`), {}, TEXTES.carteDeConstat)));
     if (!nonLu && publication) {
       const publie = rapprocherLeChoix(releve, publication);
@@ -197,16 +201,18 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       const constats = (vue ? [...releve.constats.filter(constat => !constat.bloquant), ...vue.blocages] : releve.constats)
         .filter(constat => constat.variables.some(v => v.collectionId === c.id));
       const points = bloquants.filter(point => !sortesDuPoint(point).length && collectionsDuPoint(point, releve!).includes(c.id));
+      const refus = pointsAVerifier.filter(point => collectionsDuPoint(point, releve!).includes(c.id));
       const constat = document.createDocumentFragment();
       points.forEach((point, rang) => constat.append(creerCarteDeConstat(carteDePoint(point, 'point-' + c.id + '-' + rang), {}, TEXTES.carteDeConstat)));
+      refus.forEach((point, rang) => constat.append(creerCarteDeConstat(carteDePoint(point, 'refus-' + c.id + '-' + rang), {}, TEXTES.carteDeConstat)));
       constats.forEach((point, rang) => constat.append(creerCarteDeConstat(carteDeConstatDeCollection(point, 'constat-' + c.id + '-' + rang), {}, TEXTES.carteDeConstat)));
       const aVerifier = parCarte.get(c.id) ?? [];
       for (const phrase of aVerifier) constat.append(creerAlerte('verifier', { texte: phrase }));
       const conflits = conflitsDe('collection', c.id);
       const nombreDeBloquants = points.length + constats.filter(point => point.bloquant).length + conflits.length;
-      const nombreAVerifier = constats.filter(point => !point.bloquant).length + aVerifier.length;
+      const nombreAVerifier = constats.filter(point => !point.bloquant).length + aVerifier.length + refus.length;
       const carteCollection = creerCarteCochable({
-        signe: 'variable', bloquants: nombreDeBloquants, constat: nombreDeBloquants || constats.length || aVerifier.length ? constat : undefined,
+        signe: 'variable', bloquants: nombreDeBloquants, constat: nombreDeBloquants || constats.length || aVerifier.length || refus.length ? constat : undefined,
         libelleDeLaCase: TEXTES.tokens.exporterCollection(c.nom), depliable: true, pile: creerPileDeCarte(c.nom, [meta, ...mentionDApparue(etat.apparues.collections, c.nom)]),
         deplie: depliees.has(c.id), replie: repliees.has(c.id), auDepliage: suivreLeDepliage(c.id),
         aVerifier: nombreAVerifier,
@@ -467,6 +473,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       changements = null;
       avertissements = [];
       bloquants = [];
+      pointsAVerifier = [];
       sorties = undefined;
       bande.reinitialiser();
       alertes.replaceChildren();
@@ -506,6 +513,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       changements = null;
       avertissements = [];
       bloquants = [];
+      pointsAVerifier = [];
       sorties = undefined;
       if (relecture) return;
       rendreLaBande();
@@ -540,6 +548,11 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     recevoirBloquants(valeur) {
       if (JSON.stringify(valeur) === JSON.stringify(bloquants)) return;
       bloquants = valeur;
+      rendre();
+    },
+    recevoirAVerifier(valeur) {
+      if (JSON.stringify(valeur) === JSON.stringify(pointsAVerifier)) return;
+      pointsAVerifier = valeur;
       rendre();
     },
     recevoirBase: (depot, branche) => bande.recevoirBase(depot, branche),

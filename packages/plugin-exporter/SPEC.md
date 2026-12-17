@@ -1334,9 +1334,14 @@ l'état de chaque fichier et les dépose.
   `.ts`, ou, pour un `.json`, son chemin dans `sortis` du dernier envoi rangé (`derniersEnvoisDesTokens`), seule
   mémoire des `.json` sortis. Tout autre fichier reste en place.
 - **Un refus du kit** (`reference-nulle`, `cycle`, `deux-axes`, `collection-etendue`, `espace-de-couleur`,
-  `modes-illisibles`, `type-absent`) devient un point bloquant `danger`, un par collection du token (préfixe le
-  plus long du chemin), dont le titre nomme la collection comme les autres points de la carte des collections.
-  `construireLeContenu` le montre, `verifierLExport` le refuse à Publier.
+  `modes-illisibles`, `type-absent`) devient un constat à vérifier, sans `severite`, un par couple (collection du
+  token, sorte de refus) : la collection est le préfixe le plus long du chemin, et le titre la nomme comme les autres
+  points de la carte des collections. La sorte est « à corriger » pour `reference-nulle` et `cycle` (« Corrigez ce
+  token dans Figma »), « limite des fichiers » pour les autres (« Rien à corriger dans Figma », avec le geste de
+  désactiver les fichiers pour le code). `construireLeContenu` le range dans `aVerifier`, jamais dans `bloquants` ;
+  `verifierLExport` ne le refuse pas. `tokens.json` se publie seul : `sortiesAPublier` rend `null`, la demande
+  n'écrit ni ne retire aucun fichier du dépôt, et `sortis` reste celui de la publication précédente. Seul le
+  réglage du plugin que le kit refuse (`champsInvalides`) bloque Publier.
 - **L'écran (4.3).** Sous les cartes des collections, la section « Fichiers envoyés » montre une carte repliée :
   `tokens.json`, puis un fichier par rangée, avec son nombre de tokens (`sortiesAffichees` lit le `nombre` et le `type` que `fichiersDeSortie` rend pour chaque fichier : un fichier par
   type porte le nombre de son type, un fichier unique tous les tokens ; `tokens.json` compte ses feuilles à l'index du kit) et son nombre de changements. Un fichier nouveau le dit, un retrait dit « à retirer du

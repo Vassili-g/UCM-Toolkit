@@ -958,8 +958,9 @@ export async function publishArtifact(
 }
 
 /**
- * Les fichiers de sortie de la publication d'un `tokens.json`, avec leur état contre la base : `null` sans sortie réglée. Un refus du
- * kit ou un fichier trop gros lève, car la vérification de l'export les a déjà refusés au pied.
+ * Les fichiers de sortie de la publication d'un `tokens.json`, avec leur état contre la base : `null` sans sortie réglée, et quand le kit
+ * refuse un token (la demande écrit `tokens.json` seul, laisse les fichiers du dépôt tels quels et ne renvoie pas `sortis`). Un fichier
+ * trop gros lève : la forge ne l'accepterait pas.
  */
 function sortiesAPublier(
   depot: DepotLu,
@@ -971,7 +972,7 @@ function sortiesAPublier(
   const { sorties } = depot;
   if (artifact.kind !== 'tokens' || !sorties || sorties.reglages.length === 0) return null;
   const calcul = calculerLesSorties(artifact.content, sorties, sortis);
-  if ('refus' in calcul) throw new ErreurDeForge(TEXTES.sorties.refus(calcul.refus.length, null) + ` ${calcul.refus[0].detail}`);
+  if ('refus' in calcul) return null;
   for (const { chemin, contenu } of calcul.fichiers) {
     if (contenu !== null && utf8ByteLength(contenu) > limite) {
       throw new ErreurDeForge(`Le fichier ${chemin} dépasse la limite ${nomDeForge}. Il ne peut pas être publié.`);

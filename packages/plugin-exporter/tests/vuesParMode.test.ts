@@ -23,7 +23,7 @@ const releve: ReleveDesCollections = {
 function ouvrirLesTokens(t: InterfaceMontee, contenu: Record<string, unknown> = {}) {
   t.recevoir({ type: 'collections', releve });
   t.recevoir({ type: 'choix', etat: rapprocherLeChoix(releve, null), source: 'defaut', nonLu: false });
-  t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [], ...contenu });
+  t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [], aVerifier: [], ...contenu });
 }
 
 test('la barre montre le mode reçu et la vue qui lui correspond', () => {
@@ -169,7 +169,7 @@ test('le pied suit le contenu construit et la publication du mode Tokens, avec u
   assert.equal(boutonsDuPied(t).length, 1);
   assert.equal(boutonsDuPied(t)[0].disabled, true, 'avant le contenu construit');
 
-  t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [] });
+  t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [], aVerifier: [] });
   assert.equal(boutonsDuPied(t).length, 1);
   assert.equal(boutonsDuPied(t)[0].textContent, TEXTES.publication.publier);
   assert.equal(boutonsDuPied(t)[0].disabled, false);

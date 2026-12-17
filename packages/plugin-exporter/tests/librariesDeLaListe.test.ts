@@ -159,7 +159,7 @@ function ouvrir(releve: ReleveDesCollections, etat = rapprocherLeChoix(releve, n
   t.recevoir(t.reglages(true));
   t.recevoir({ type: 'collections', releve });
   t.recevoir({ type: 'choix', etat, source: 'poste', nonLu: false });
-  t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [] });
+  t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [], aVerifier: [] });
   return t;
 }
 const vue = (partiel: Partial<VueDuChoix>): { type: string; vue: VueDuChoix } => ({

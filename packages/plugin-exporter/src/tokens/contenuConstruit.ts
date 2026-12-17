@@ -25,17 +25,20 @@ import type { SortiesDuContenu, SortiesDuDepot } from './sorties';
  */
 export type PointBloquant = Pick<PointACorriger, 'famille' | 'titre' | 'impact' | 'action'> & { severite: 'danger'; elements?: string[] };
 
+/** Un constat à vérifier de l'export, tel que la carte commune le rend : la forme d'un `PointBloquant` sans `severite`, donc orange et sans effet sur Publier. */
+export type PointAVerifier = Omit<PointBloquant, 'severite'>;
+
 /**
  * `verdict` est `null` sans dépôt lu (export local, dépôt non lu) : il n'y a rien à juger. `depot` dit lequel des deux, car le pied ne
  * se grise pas pareil. `warnings` : les avertissements non bloquants de l'export, que la carte des tokens montre à vérifier ; les points
  * `danger` en sont absents. `bloquants` : ces points `danger`, que la carte des tokens montre en tête et qui grisent le pied. La garde de
  * l'export filtré ne tourne qu'au clic (`verifierLExport`) : elle construit l'export complet, trop lent pour chaque case cochée.
- * `sorties` : le réglage effectif des fichiers pour le code et l'état de chaque fichier ; absent sans dépôt lu. Un refus du kit y est un
- * point de `bloquants`, rangé par la collection de son token.
+ * `sorties` : le réglage effectif des fichiers pour le code et l'état de chaque fichier ; absent sans dépôt lu. `aVerifier` : les tokens
+ * que le kit refuse d'écrire dans ces fichiers, un point par collection et par sorte de refus ; ils ne bloquent pas Publier.
  */
 export type ContenuConstruit =
-  | { contenu: string; empreinte: string; verdict: { jumeau: LectureDuDepot['jumeau']; refus: string | null } | null; depot: EtatDuDepot['etat']; erreur: null; warnings: string[]; bloquants: PointBloquant[]; sorties?: SortiesDuContenu }
-  | { contenu: null; empreinte: null; verdict: null; depot: EtatDuDepot['etat']; erreur: string; warnings: string[]; bloquants: PointBloquant[]; sorties?: SortiesDuContenu };
+  | { contenu: string; empreinte: string; verdict: { jumeau: LectureDuDepot['jumeau']; refus: string | null } | null; depot: EtatDuDepot['etat']; erreur: null; warnings: string[]; bloquants: PointBloquant[]; aVerifier: PointAVerifier[]; sorties?: SortiesDuContenu }
+  | { contenu: null; empreinte: null; verdict: null; depot: EtatDuDepot['etat']; erreur: string; warnings: string[]; bloquants: PointBloquant[]; aVerifier: PointAVerifier[]; sorties?: SortiesDuContenu };
 
 /**
  * `sortis` : les fichiers que la dernière publication de ce dépôt a sortis (`EnvoiRange.sortis`), qui seuls autorisent le retrait d'un `.json`.
@@ -53,10 +56,11 @@ export function construireLeContenu(lecture: LectureDesVariables, choix: EtatDuC
       erreur: null,
       warnings: warnings.filter((phrase) => parties.get(phrase)?.severite !== 'danger'),
       bloquants: [...pointsDanger(sortie), ...(sorties?.points ?? [])].map(pointBloquant),
+      aVerifier: (sorties?.refus ?? []).map(pointAVerifier),
       ...(sorties && depot.etat === 'lu' && depot.sorties ? { sorties: sortiesAffichees(depot.sorties, sorties.fichiers, content, depot.path) } : {}),
     };
   } catch (erreur) {
-    if (erreur instanceof TokensExportError) return { contenu: null, empreinte: null, verdict: null, depot: depot.etat, erreur: erreur.message, warnings: [], bloquants: [] };
+    if (erreur instanceof TokensExportError) return { contenu: null, empreinte: null, verdict: null, depot: depot.etat, erreur: erreur.message, warnings: [], bloquants: [], aVerifier: [] };
     throw erreur;
   }
 }
@@ -114,6 +118,10 @@ function pointBloquant({ famille, titre, impact, action, elements }: PointACorri
   return { severite: 'danger', famille, titre, impact, action, ...(elements ? { elements: [...elements] } : {}) };
 }
 
+function pointAVerifier({ famille, titre, impact, action, elements }: PointACorriger): PointAVerifier {
+  return { famille, titre, impact, action, ...(elements ? { elements: [...elements] } : {}) };
+}
+
 /** Un seul texte pour tous les points qui refusent : le premier en entier, le nombre des autres. */
 function refusDesPoints(points: readonly PointACorriger[]): string {
   const autres = points.length - 1;
@@ -166,7 +174,7 @@ function calculerLeVerdict(lecture: LectureDesVariables, choix: EtatDuChoix, emp
   }
   const illisibles = vueDuChoix(lecture, choix).blocages;
   if (illisibles.length > 0) return { ok: false, refus: refusDesCibles(illisibles), points: [] };
-  // Les fichiers pour le code se refusent comme les points de l'export : un refus du kit bloque la publication.
+  // Seul le réglage refusé bloque avec les points de l'export : un token que le kit refuse n'empêche que les fichiers pour le code, et `tokens.json` se publie.
   const sorties = sortiesDuContenu(sortie.content, reglees, undefined, () => releverLesCollections(lecture).collections);
   const points = [...bloquantsDeLExport(sortie, complet), ...(sorties?.points ?? [])];
   return points.length > 0 ? { ok: false, refus: refusDesPoints(points), points } : { ok: true, contenu: sortie.content, warnings: sortie.warnings };

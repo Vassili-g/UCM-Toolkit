@@ -28,7 +28,7 @@ const LECTURE: Message[] = [
   { type: 'collections', releve },
   { type: 'choix', etat: rapprocherLeChoix(releve, null), source: 'defaut', nonLu: false },
   { type: 'vue-du-choix', vue: { libraries: [], conflits: [], blocages: [] } },
-  { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [] },
+  { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [], aVerifier: [] },
   { type: 'changements', changements: null },
 ];
 const CONTENU = 'contenu-construit';

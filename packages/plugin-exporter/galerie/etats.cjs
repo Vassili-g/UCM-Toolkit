@@ -141,7 +141,7 @@ const TOKENS_ABSENTS = 'absents';
  * Le contenu que le choix affiché produit (5.7) : le pied s'ouvre dessus et en renvoie l'empreinte à Publier (5.8). Sans dépôt lu,
  * `verdict` est nul ; `depot` dit lequel des deux cas, car le pied ne se grise pas pareil.
  */
-const CONTENU_CONSTRUIT = { message: { type: 'contenu-construit', contenu: '{}', empreinte: '1a2b3c4d', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [] } };
+const CONTENU_CONSTRUIT = { message: { type: 'contenu-construit', contenu: '{}', empreinte: '1a2b3c4d', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [], aVerifier: [] } };
 /**
  * Les changements du contenu construit contre sa base (6.1), que la bande de 6.2 montre. Les feuilles sont celles de `aplatirLesTokens` :
  * un chemin, une empreinte par mode, l'hexadécimal d'une couleur (`h`) et la lecture des autres valeurs (`a`). Les noms sont inventés.
@@ -1853,11 +1853,11 @@ const sortiesDeGalerie = ({ etats = {}, retrait = null, provenance = 'plugin', r
   ],
 });
 const contenuAvecSorties = (sorties, reste = {}) => ({ message: { ...CONTENU_CONSTRUIT.message, sorties, ...reste } });
-/** Le point bloquant que le kit refuse à un token qui dépend de deux collections à modes, rangé par le sandbox dans sa collection. */
+/** Le constat à vérifier que le kit refuse à un token qui sort de l'espace sRGB, rangé par le sandbox dans sa collection : il ne bloque pas Publier. */
 const REFUS_DE_GALERIE = sortiesDuContenu(
   JSON.stringify({ theme: { bouton: { fond: { $type: 'color', $value: { colorSpace: 'display-p3', components: [0.1, 0.2, 0.3], alpha: 1 } } } } }),
   { reglages: [SORTIE_DE_GALERIE], existants: [], champsInvalides: [] }, undefined, () => COLLECTIONS_AVEC_LIBRARY.collections,
-).points.map(({ severite, famille, titre, elements, impact, action }) => ({ severite, famille, titre, elements, impact, action }));
+).refus.map(({ famille, titre, elements, impact, action }) => ({ famille, titre, elements, impact, action }));
 const DEPLIER_LES_FICHIERS = { clic: '.carte-fichiers .tete-bouton' };
 const SORTIES_DU_PLUGIN = (reglage, champsInvalides = []) => ({ message: { type: 'sorties-du-plugin', depot: DEPOTS_PUBLICS.github.id, reglage, champsInvalides } });
 const FICHIERS_MODIFIES = sortiesDeGalerie({ etats: { color: { etat: 'modifie', changements: 6 }, dimension: { etat: 'modifie', changements: 2 } }, retrait: 'gradient' });
@@ -1887,9 +1887,8 @@ const ecransDesCollections = [
     contenuAvecSorties(sortiesDeGalerie()), { message: { type: 'changements', changements: null } }, DEPLIER_LES_FICHIERS]],
   ['tokens-fichiers-modifies', 'Fichiers modifiés depuis la dernière publication', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}),
     contenuAvecSorties(FICHIERS_MODIFIES), changementsDe({ entrees: ENTREES_VARIEES }), DEPLIER_LES_FICHIERS]],
-  ['tokens-fichiers-refus', 'Variable refusée pour les fichiers, dans la carte de sa collection', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}),
-    contenuAvecSorties({ ...sortiesDeGalerie(), fichiers: [] }, { bloquants: REFUS_DE_GALERIE }), { message: { type: 'changements', changements: null } },
-    { clic: '.etat-de-publication .ligne-fixe-texte' }]],
+  ['tokens-fichiers-refus', 'Variable refusée pour les fichiers : constat à vérifier dans sa collection, Publier actif', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}),
+    contenuAvecSorties({ ...sortiesDeGalerie(), fichiers: [] }, { aVerifier: REFUS_DE_GALERIE }), { message: { type: 'changements', changements: null } }]],
   ['reglages-fichiers-code', 'Réglages, fichiers pour le code allumés', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [SORTIES_DU_PLUGIN(REGLAGE_DU_PLUGIN_DE_GALERIE), vueDuChoix({}),
     contenuAvecSorties(sortiesDeGalerie()), { message: { type: 'changements', changements: null } }, { clic: CLIC_REGLAGES }]],
   ['reglages-fichiers-par-depot', 'Réglages, fichiers pour le code imposés par le dépôt', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [SORTIES_DU_PLUGIN({ ...REGLAGE_DU_PLUGIN_DE_GALERIE, actif: false }), vueDuChoix({}),
