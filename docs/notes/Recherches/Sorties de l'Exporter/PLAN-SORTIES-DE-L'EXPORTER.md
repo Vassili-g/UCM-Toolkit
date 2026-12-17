@@ -93,7 +93,7 @@ Au plus deux agents travaillent en même temps, plus la conversation principale.
 - [x] 6.2 (local, `_local/p52/verif-4.6/` et `_local/p52/verif-6.2/`) Vérification complète : `npm test`, `npm run typecheck`, `npm run build`, `npm run build:plugin -- exporter`, `npm run vues`, `npm run agents:diff`.
   - Résultat : kit, CLI, adaptateur, Exporter, Architect et Palettes passent, sans aucun échec de P52. Les rouges du 17 décembre viennent du travail non commité d'une autre piste dans `plugin-socle` (3 tests, une erreur de typecheck qui arrête `build`) et d'un dépassement du budget de 180 s dans `packages/couleur/tests/reconstruction.test.ts`, paquet inchangé, sous la charge de la machine.
   - Dépend de : 6.1. Agent : `verificateur`.
-- [ ] 6.3 (en cours : P53) Versions et publication de `@ucm-kit/core`, `@ucm-kit/cli` et `@ucm-kit/adapter-typescript` par la skill `publier-paquets`, puis reconstruction du plugin.
+- [x] 6.3 (6670ca06, core 0.21.29, CLI 0.4.137, adaptateur 0.3.138, publiés par P53) Versions et publication de `@ucm-kit/core`, `@ucm-kit/cli` et `@ucm-kit/adapter-typescript` par la skill `publier-paquets`, puis reconstruction du plugin.
   - Dépend de : 6.2. Agent : la conversation principale.
 
 ## Étape 7. Recette
