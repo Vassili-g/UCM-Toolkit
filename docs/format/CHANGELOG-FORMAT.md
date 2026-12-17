@@ -393,11 +393,8 @@ juge toujours sur la liste entière que Figma déclare, avant le tri. Un contrat
 La fenêtre de lecture porte la 14.0, la 15.0 et la 15.1 : une mineure s'y ajoute
 sans en refermer la borne basse.
 
-Le lecteur applique aussi A22d, sans changement de forme : un axe de `size`
-du slot d'une pièce, égal à l'axe `sizing` de la racine de la variante citée,
-suit la variante que les props résolvent (FORMAT.md, « Slot de pièce »). Figma
-ne garde pas une telle surcharge quand la variante change. La règle vaut aussi
-pour un contrat 15.0, sans réexport.
+Sans changement de forme, le lecteur applique A22d à la taille d'un slot de
+pièce (FORMAT.md, « Slot de pièce »), aussi sur un contrat 15.0, sans réexport.
 
 **Ce qui ne change pas** : les champs de la 15.0 gardent leur nom et leur forme.
 
