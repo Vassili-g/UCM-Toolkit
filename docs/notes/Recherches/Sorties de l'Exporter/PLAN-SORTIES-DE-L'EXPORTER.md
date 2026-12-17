@@ -87,7 +87,8 @@ Au plus deux agents travaillent en même temps, plus la conversation principale.
 
 ## Étape 6. Documentation, vérification, publication
 
-- [ ] 6.1 Documentation. `packages/plugin-exporter/SPEC.md` (dépôt de plusieurs fichiers, sorties), la clé `sorties` à son domicile, une section « Sorties » de la page `FORMAT-TOKENS-UCM.html` par son générateur (`docs/inventaire/tokens/`), `CHANGELOG.md` du kit et de la CLI, `VALIDATIONS-MVP.md`.
+- [x] 6.1 (533467ac, d3d84f91) Documentation. `packages/plugin-exporter/SPEC.md` (dépôt de plusieurs fichiers, sorties), la clé `sorties` à son domicile, une section « Sorties » de la page `FORMAT-TOKENS-UCM.html` par son générateur (`docs/inventaire/tokens/`), `CHANGELOG.md` du kit et de la CLI, `VALIDATIONS-MVP.md`.
+  - Fait : la section 8 de `FORMAT-TOKENS-UCM.html`, `VALIDATIONS-MVP.md`, la clé `sorties` dans la section `ucm.config.json` du README de la CLI ; `SPEC.md` a suivi chaque lot de 4.2 à 4.7. Aucune entrée de `CHANGELOG.md` : la porte `@ucm-kit/core/modules` ne change pas, et la CLI n'a pas de journal.
   - Dépend de : 4.4 à 4.7, 5.1. Agent : la conversation principale.
 - [ ] 6.2 Vérification complète : `npm test`, `npm run typecheck`, `npm run build`, `npm run build:plugin -- exporter`, `npm run vues`, `npm run agents:diff`.
   - Dépend de : 6.1. Agent : `verificateur`.
