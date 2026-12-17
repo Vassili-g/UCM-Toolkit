@@ -1307,7 +1307,8 @@ l'état de chaque fichier et les dépose.
   refusé ne s'écrit pas, et un réglage devenu invalide face à un dépôt bloque la publication. Interrupteur éteint
   et clé absente : aucune sortie, aucun fichier retiré. La CLI ne lit que `ucm.config.json` : elle ne connaît pas
   un réglage du plugin, et le corps de la demande le dit. `regler-sorties` écrit le réglage du dépôt actif et
-  relit le dépôt ; `sorties-du-plugin` le rend à l'écran. Le réglage effectif et sa provenance arrivent
+  relit le dépôt ; `sorties-du-plugin` le rend à l'écran, à chaque annonce des réglages (après `settings`, dans
+  tous les modes) quand un dépôt valide est actif et que la gestion des tokens est allumée. Le réglage effectif et sa provenance arrivent
   avec `contenu-construit` (`sorties`).
 - **La lecture du dépôt** liste le dossier de chaque sortie sans ses sous-dossiers (`listerLeDossier` : GitHub
   descend l'arbre segment par segment, GitLab lit `repository/tree` page par page), puis lit chaque `.ts` et
