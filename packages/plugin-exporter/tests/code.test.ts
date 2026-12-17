@@ -4316,3 +4316,27 @@ test('P52 4.2 le repli du sandbox calcule les mêmes sorties que le Worker', asy
   assert.deepEqual(reponse.reponse.construit.sorties, duWorker.sorties);
   assert.deepEqual(reponse.reponse.construit.bloquants, duWorker.bloquants);
 });
+
+test('un changement de destination en mode Tokens relit les tokens : l’écran vidé reçoit la lecture de la nouvelle destination', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  const lectures = () => h.messages.filter((m) => m.type === 'lecture-tokens').length;
+  assert.equal(lectures(), 1);
+  await h.envoyer({ type: 'export-local', valeur: true });
+  await tourner();
+  assert.equal(lectures(), 2, 'le passage au téléchargement sur le poste relit les tokens');
+  await h.envoyer({ type: 'export-local', valeur: false });
+  await tourner();
+  assert.equal(lectures(), 3, 'le retour au dépôt relit les tokens');
+  await h.envoyer({ type: 'actualiser' });
+  assert.equal(lectures(), 4, 'une relecture sans changement de destination reste unique');
+});
+
+test('un changement de destination en mode Composant ne lit pas les tokens', async () => {
+  const h = ouvrir();
+  h.connecter();
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'export-local', valeur: true });
+  await tourner();
+  assert.equal(h.messages.some((m) => m.type === 'lecture-tokens'), false);
+});
