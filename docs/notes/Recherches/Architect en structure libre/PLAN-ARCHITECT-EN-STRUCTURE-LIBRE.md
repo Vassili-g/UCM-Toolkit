@@ -110,7 +110,7 @@ La vague V1 ouvre les constats que le fichier prouve seul. Chaque lot pose `stru
   - Fichiers : `packages/plugin-architect/src/releveDuComposant.ts`, `src/catalogue.ts`, `packages/kit/src/controles/`. Dépend de : 5.2. Agent : Codex.
 - [x] 5.3 (127256c5) Structure et clés des calques : C30 (fait de l'Exporter, sans obligation UCM de tout lier), C31, C35, C83, C89 (question), C90 (correction exacte de la clé), C91 (question). L'écriture `nom-de-calque` s'ouvre en structure libre.
   - Fichiers : `packages/plugin-architect/src/constatsDuMoteur.ts`, `packages/kit/src/controles/`, `packages/plugin-architect/src/ecriture/`. Dépend de : 5.2. Agent : Codex.
-- [ ] 5.4 Mode Tokens : les genres physiques de C63 (alias vers une variable absente, library inactive ou cible inaccessible, valeur absente dans un mode) s'ajoutent à C95 dans l'onglet Constats, sans règle de couche UCM.
+- [x] 5.4 (60f755bb) Mode Tokens : les genres physiques de C63 (alias vers une variable absente, library inactive ou cible inaccessible, valeur absente dans un mode) s'ajoutent à C95 dans l'onglet Constats, sans règle de couche UCM.
   - Fichiers : `packages/plugin-architect/src/sandbox/structure.ts`, `packages/kit/src/controles/structure.ts`. Dépend de : 5.3. Agent : Codex.
 - [ ] 5.5 Contraste du texte (C49, partie texte) : un texte dont le type, les peintures et le fond sont prouvés par le fichier se mesure en structure libre. Une icône ou un fond inconnu reste une limite.
   - Fichiers : `packages/kit/src/controles/accessibilite.ts`. Dépend de : 5.4. Agent : Codex.
