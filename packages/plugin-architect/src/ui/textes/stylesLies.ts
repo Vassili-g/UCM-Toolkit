@@ -20,6 +20,9 @@ export const TEXTES_STYLES_LIES = {
   aucuneVariable: 'Aucune variable locale de même nom.',
   plusieursVariables: (candidats: number): string => `${candidats} variables locales de même nom.`,
   memeValeur: 'Même valeur.',
+  /** Un nom identique avant et après : seule la provenance de la variable change. */
+  horsDuFichier: 'hors du fichier',
+  dansLeFichier: 'dans ce fichier',
   /** Pour les champs sans proposition : le geste se fait dans le panneau du style de Figma. */
   geste: (champs: number): string => `Reliez ${champs === 1 ? 'le champ' : 'chaque champ'} sans proposition à une variable locale, dans le panneau du style de Figma.`,
 };

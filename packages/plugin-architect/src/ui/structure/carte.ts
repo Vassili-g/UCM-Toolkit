@@ -377,24 +377,49 @@ export function carteDeScopes(carte: CarteDeScopes, options: OptionsDeCorrection
 }
 
 /**
+ * Les fins de nom qui diffèrent entre la variable liée et la variable proposée, quand elles sont de la même collection : les segments
+ * de tête identiques tombent, le dernier segment reste toujours. `null` d'une collection à l'autre, où le nom entier se lit.
+ */
+export function partiesQuiChangent(liee: { nom: string; collection: string }, proposee: { nom: string; collection: string }): { avant: string; apres: string } | null {
+  if (liee.collection !== proposee.collection) return null;
+  const avant = liee.nom.split('/');
+  const apres = proposee.nom.split('/');
+  let communs = 0;
+  while (communs < avant.length - 1 && communs < apres.length - 1 && avant[communs] === apres[communs]) communs += 1;
+  if (liee.nom === proposee.nom) communs = 0;
+  return { avant: avant.slice(communs).join('/'), apres: apres.slice(communs).join('/') };
+}
+
+/**
  * Les champs d'un style lié à une variable absente du fichier (C96) : une ligne par champ, la variable liée aujourd'hui puis la variable
- * locale proposée, avec leurs valeurs quand elles diffèrent. Un champ sans correction garde sa ligne, sans case, et dit pourquoi ; le geste
- * se fait alors dans Figma.
+ * locale proposée, avec leurs valeurs quand elles diffèrent. Dans une même collection, la ligne ne montre que la fin du nom qui change.
+ * Un champ sans correction garde sa ligne, sans case, et dit pourquoi ; le geste se fait alors dans Figma.
  */
 export function carteDeStyleLie(carte: CarteDeStyleLie, options: OptionsDeCorrection): CarteDeConstat {
   const T = TEXTES_LIES;
   const variable = ({ nom, collection }: { nom: string; collection: string }): MorceauDeCarte => morceauMention(mentionDeVariable(collection, nom));
   const dit = (valeur: string | undefined): MorceauDeCarte[] => (valeur === undefined ? [] : [morceauDiscret(` ${valeur}`)]);
   const ligne = (champ: ChampDeStyleLie): LigneDeValeurs => {
-    const avant = champ.liee === null ? [morceauDiscret(T.variableIllisible)] : [variable(champ.liee), ...dit(champ.valeur)];
     if (champ.proposee === undefined) {
+      const avant = champ.liee === null ? [morceauDiscret(T.variableIllisible)] : [variable(champ.liee), ...dit(champ.valeur)];
       const raison = champ.liee === null ? T.aucuneProposition : champ.candidats > 1 ? T.plusieursVariables(champ.candidats) : T.aucuneVariable;
       return { id: champ.id, sansCase: true, qui: [morceauTexte(champ.nom)], avant, apres: [morceauDiscret(raison)] };
     }
     const { proposee } = champ;
+    const valeurApres = proposee.egale ? [morceauDiscret(` ${T.memeValeur}`)] : dit(proposee.valeur);
+    const ecart = champ.liee === null ? null : partiesQuiChangent(champ.liee, proposee);
+    if (champ.liee === null || ecart === null) {
+      const avant = champ.liee === null ? [morceauDiscret(T.variableIllisible)] : [variable(champ.liee), ...dit(champ.valeur)];
+      return { id: champ.id, qui: [morceauTexte(champ.nom)], avant, apres: [variable(proposee), ...valeurApres], ...coche(champ.id, options) };
+    }
+    // Même collection : la ligne ne garde que la fin du nom qui change, pour que l'avant et l'après tiennent dans leurs colonnes.
+    // Un nom identique ne change que de provenance : la ligne la dit.
+    const court = (chemin: string): MorceauDeCarte => morceauMention(mentionDeVariable(proposee.collection, chemin, { sansCollection: true }));
+    const memeNom = ecart.avant === ecart.apres;
     return {
-      id: champ.id, qui: [morceauTexte(champ.nom)], avant,
-      apres: [variable(proposee), ...(proposee.egale ? [morceauDiscret(` ${T.memeValeur}`)] : dit(proposee.valeur))],
+      id: champ.id, qui: [morceauTexte(champ.nom)],
+      avant: [court(ecart.avant), ...(memeNom ? [morceauDiscret(` ${T.horsDuFichier}`)] : []), ...dit(champ.valeur)],
+      apres: [court(ecart.apres), ...(memeNom ? [morceauDiscret(` ${T.dansLeFichier}`)] : []), ...valeurApres],
       ...coche(champ.id, options),
     };
   };

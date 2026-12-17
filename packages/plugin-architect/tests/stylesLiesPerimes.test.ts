@@ -21,7 +21,7 @@ import type { Contexte } from '../src/sandbox/contexte';
 import { estDeStructure, oublierLaLectureGardee, traiterAvec, type Acces } from '../src/sandbox/structure';
 import { monterLesCorrections } from '../src/ui/structure/corrections';
 import { lireLesCorrections, type Noms } from '../src/ui/structure/lecture';
-import { carteDeStyleLie } from '../src/ui/structure/carte';
+import { carteDeStyleLie, partiesQuiChangent } from '../src/ui/structure/carte';
 import { lireLesCategories } from '../src/ui/tokens/categories';
 import { atelierDEcriture, collectionFigma, variableFigma, type VariableDEcriture } from './figmaDeTest';
 import { casesDeLignes } from './outils/casesDeLignes';
@@ -124,6 +124,28 @@ test('la carte nomme le style, le champ, la variable liée et la variable propos
   assert.match(dit, /28 px/);
   assert.match(dit, /Aucune variable locale de même nom\./);
   assert.equal(aplatirLesMorceaux(carte.geste ?? []), 'Reliez le champ sans proposition à une variable locale, dans le panneau du style de Figma.');
+});
+
+test('dans une même collection, la ligne ne garde que la fin du nom qui change, et dit la provenance d’un nom identique', () => {
+  assert.deepEqual(partiesQuiChangent({ nom: 'Display/Large/FontSize', collection: 'Typography' }, { nom: 'Display/Large/font-size', collection: 'Typography' }), { avant: 'FontSize', apres: 'font-size' });
+  assert.deepEqual(partiesQuiChangent({ nom: 'FontFamily/base', collection: 'Primitives' }, { nom: 'FontFamily/base', collection: 'Primitives' }), { avant: 'FontFamily/base', apres: 'FontFamily/base' });
+  assert.deepEqual(partiesQuiChangent({ nom: 'a/b', collection: 'x' }, { nom: 'a/b/c', collection: 'x' }), { avant: 'b', apres: 'b/c' });
+  assert.equal(partiesQuiChangent({ nom: 'a/b', collection: 'x' }, { nom: 'a/b', collection: 'y' }), null);
+
+  const champ = (id: string, nom: string, liee: string, proposee: string, collection = 'Typography') =>
+    ({ id, nom, liee: { nom: liee, collection }, valeur: '96 px', candidats: 1, proposee: { nom: proposee, collection, egale: true } });
+  const carte = carteDeStyleLie({
+    sorte: 'styles', cle: 'C96:S:1', categorie: 'textes', style: 'Display/Large', estUneOmbre: false, type: 'corriger',
+    champs: [champ('t', 'Taille', 'Display/Large/FontSize', 'Display/Large/font-size'), champ('f', 'Famille de police', 'FontFamily/base', 'FontFamily/base', 'Primitives')],
+    lignes: [{ id: 't', cocheeParDefaut: true }, { id: 'f', cocheeParDefaut: true }],
+  }, { cochees: new Set(), inactif: false });
+  assert.deepEqual(erreursDeCarte(carte), []);
+  if (carte.encart?.forme !== 'valeurs') return assert.fail('encart de valeurs attendu');
+  const [taille, famille] = carte.encart.lignes;
+  assert.equal(aplatirLesMorceaux(taille.avant), 'FontSize 96 px');
+  assert.equal(aplatirLesMorceaux(taille.apres), 'font-size Même valeur.');
+  assert.equal(aplatirLesMorceaux(famille.avant), 'FontFamily/base hors du fichier 96 px');
+  assert.equal(aplatirLesMorceaux(famille.apres), 'FontFamily/base dans ce fichier Même valeur.');
 });
 
 // ---------- L'écriture, sur un faux Figma ----------
