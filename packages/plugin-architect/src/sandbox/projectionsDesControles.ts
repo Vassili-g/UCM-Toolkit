@@ -37,8 +37,11 @@ export interface ParametresDesControles {
 const sous = (racine: string, ...champs: string[]): string[] => champs.map((champ) => `${racine}.${champ}`);
 
 const PROPRIETES = sous('releve.proprietes.*', 'nom', 'type', 'valeurs');
-/** Les collections et la structure du catalogue : `architecture` change la recherche des tokens du composant (kit, `tokensDuComposant`). */
-const COLLECTIONS = [...sous('catalogue.collections.*', 'cle', 'nom', 'role'), 'catalogue.architecture'];
+/**
+ * Les collections et la structure du catalogue : `architecture` change la recherche des tokens du composant (kit, `tokensDuComposant`),
+ * et les mots déclarés valent une valeur de variant dans un nom lu librement, dans les deux structures (P55).
+ */
+const COLLECTIONS = [...sous('catalogue.collections.*', 'cle', 'nom', 'role'), 'catalogue.architecture', 'catalogue.motsDesVariants'];
 const LAYERS = 'releve.variants.*.layers.*';
 /** Les calques que le relevé lit sous les instances (D31) : l'accessibilité en lit les champs, le thème les `id`. */
 const SOUS_LES_INSTANCES = 'releve.variants.*.dansInstances.*';
@@ -144,7 +147,7 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...variantsDeStructure('releve.variants.*'),
     ...variantsDeStructure('releve.wrappers.*.variants.*'), 'releve.wrappers.*.variants.*.nom',
     ...sous('releve.lecture.manquees.*', 'layer', 'champ'),
-    'catalogue.librariesActives', 'catalogue.architecture',
+    'catalogue.librariesActives', 'catalogue.architecture', 'catalogue.motsDesVariants',
     ...sous('catalogue.collections.*', 'cle', 'nom', 'role', 'etat', 'modes'),
     ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'etat', 'distante', 'valeurs'),
   ],
