@@ -791,14 +791,16 @@ test("--sans-agents n'écrit que les cinq fichiers de contrôle", () => {
   }
 });
 
-test("les deux relais sont identiques, épinglent la CLI et renvoient au guide ; les conventions se lisent vides", () => {
+test("les deux relais sont identiques, lancent la CLI installée avant la version épinglée et renvoient au guide ; les conventions se lisent vides", () => {
   const racine = repoVierge();
   try {
     const { version } = init(racine);
     const agents = readFileSync(join(racine, ".agents/skills/ucm-implementer/SKILL.md"), "utf8");
     assert.equal(readFileSync(join(racine, ".claude/skills/ucm-implementer/SKILL.md"), "utf8"), agents);
     assert.match(agents, /^---\nname: ucm-implementer\ndescription: [^\n]+\n---\n/);
-    assert.ok(agents.includes(`npx --yes @ucm-kit/cli@${version} guide <chemin du contrat>`));
+    assert.ok(agents.includes("node node_modules/@ucm-kit/cli/src/ucm.mjs guide <chemin du contrat>"), "renvoie à ucm guide par la CLI installée");
+    assert.match(agents, /CLI installée/, "la CLI installée du repository passe d'abord");
+    assert.ok(agents.includes(`npx --yes @ucm-kit/cli@${version} guide <chemin du contrat>`), "la version épinglée sert quand la CLI manque");
 
     const conventions = lireConventions(readFileSync(join(racine, ".ucm/conventions.md"), "utf8"), catalogueDesAides());
     assert.deepEqual(conventions.anomalies, []);

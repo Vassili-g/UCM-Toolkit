@@ -22,6 +22,7 @@ import {
   axesDuContrat,
   caracteristiquesDuContrat,
   champsInvalidesDuContrat,
+  composesDesPieces,
   conesDesAxes,
   contextesDeVerification,
   contextesDesAxes,
@@ -116,14 +117,31 @@ function entreesCitees(dictionnaire, cles) {
   return choisies.length === 0 ? undefined : Object.fromEntries(choisies);
 }
 
+/** Les `composes` de l'hôte puis ceux de ses pièces (FORMAT.md, union des deux). */
+function composesDuContrat(contrat) {
+  return [...(Array.isArray(contrat?.composes) ? contrat.composes : []), ...composesDesPieces(contrat)];
+}
+
 /** Les noms des dépendances, dans l'ordre du contrat. */
 function dependancesDuContrat(contrat) {
   const noms = [];
-  for (const dependance of Array.isArray(contrat.composes) ? contrat.composes : []) {
+  for (const dependance of composesDuContrat(contrat)) {
     const nom = dependance?.component;
     if (typeof nom === "string" && !noms.includes(nom)) noms.push(nom);
   }
   return noms;
+}
+
+/** Les props sans `preferredValues` : FORMAT.md dit qu'elles ne lient pas le code, et leurs clés pèsent des centaines de Ko. */
+function sansValeursPreferees(props) {
+  if (!estObjet(props)) return props;
+  return Object.fromEntries(
+    Object.entries(props).map(([nom, prop]) => {
+      if (!estObjet(prop)) return [nom, prop];
+      const { preferredValues: _retire, ...reste } = prop;
+      return [nom, reste];
+    }),
+  );
 }
 
 /** Les icônes que les vues des variants placent. */
@@ -164,7 +182,7 @@ function extraction(contrat, contratsParNom) {
       lignes.push("Contrat introuvable ou ambigu dans ce repository.", "");
       continue;
     }
-    lignes.push("```json", ...lignesJson({ props: dependance.props, samples: dependance.samples }), "```", "");
+    lignes.push("```json", ...lignesJson({ props: sansValeursPreferees(dependance.props), samples: dependance.samples }), "```", "");
   }
 
   lignes.push(
@@ -380,7 +398,7 @@ function cheminsDuGraphe(cible, documents) {
   const pile = documents.filter(({ chemin }) => chemin === cible);
   while (pile.length > 0) {
     const { contrat } = pile.pop();
-    for (const dependance of Array.isArray(contrat?.composes) ? contrat.composes : []) {
+    for (const dependance of composesDuContrat(contrat)) {
       for (const document of parNom.get(dependance?.component) ?? []) {
         if (chemins.includes(document.chemin)) continue;
         chemins.push(document.chemin);
