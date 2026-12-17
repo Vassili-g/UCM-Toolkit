@@ -69,5 +69,5 @@ Chaque lot cite les valeurs visuelles de la maquette qu'il reproduit (couleurs, 
   - Dépend de : 4.12, 4.13. Agent : Claude, revue Opus, puis la conversation principale.
 - [x] 4.15 (9c89afeb) Publication du kit et des paquets qui en dépendent, après la vérification complète.
   - Dépend de : 4.14. Agent : la conversation principale.
-- [ ] 4.16 (mainteneur). Recette dans Figma des deux modes, de la destination et des Réglages, plugins reconstruits par la conversation principale.
+- [x] 4.16 (mainteneur, bf4315e8). Recette dans Figma des deux modes, de la destination et des Réglages, plugins reconstruits par la conversation principale.
   - Dépend de : 4.15. Agent : le mainteneur.
