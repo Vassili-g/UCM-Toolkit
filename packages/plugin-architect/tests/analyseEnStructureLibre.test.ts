@@ -109,12 +109,13 @@ for (const lie of [false, true]) {
 
 const DECLARATIONS: ReadonlyArray<[string, string]> = [['sans déclaration', ''], ['déclarée libre', texteDeLArchitectureDuFichier(false)]];
 
-test('C41 reste fermé en structure libre sur une variable introuvable dont la suppression n’est pas prouvée', async () => {
-  for (const ucm of [true, false]) {
+test('C41 reste fermé en structure libre sur une lecture impossible et conserve les C41 UCM', async () => {
+  for (const refusee of [false, true]) for (const ucm of [true, false]) {
     const document = baliseAction();
     const racine = document.noeuds.find((n) => n.id === 'v')!;
     racine.props.paddingLeft = 6;
     racine.props.boundVariables = { paddingLeft: { type: 'VARIABLE_ALIAS', id: 'variable-introuvable' } };
+    if (refusee) document.refus = { variables: ['variable-introuvable'] };
     const resultat = await analyserDocument(document, { declaration: texteDeLArchitectureDuFichier(ucm) });
     assert.ok(resultat.releve.lecture.manquees.some((m: any) => m.layer === racine.id && m.champ === 'paddingLeft'));
     assert.equal(resultat.constats.some((c) => c.code === 'C41'), ucm);

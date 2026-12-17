@@ -8,8 +8,9 @@ import {
 
 const dims = { x: 0, y: 0, largeur: 100, hauteur: 40 };
 const solide = (champ: 'fills' | 'strokes' = 'fills'): PeintureLue => ({ champ, indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL', couleur: { r: 0, g: 0, b: 0, a: 1 } });
+for (const lecture of [undefined, 'supprimee'] as const) {
 const illisible = (champ: string, indice?: number): LiaisonLue => ({
-  champ, ...(indice === undefined ? {} : { indice }), porteur: 'x', illisible: true,
+  champ, ...(indice === undefined ? {} : { indice }), porteur: 'x', illisible: true, ...(lecture ? { lecture } : {}),
   variable: { id: 'VariableID:9:9', cle: '', nom: '', collection: '', distante: false },
 });
 const catalogue: CatalogueDeReference = {
@@ -93,3 +94,5 @@ test('C52 : un variant dont la boîte de la racine ne s’est pas lue n’est pa
   assert.deepEqual(c52(illue), []);
   assert.equal(c52(releve([variant('a', [racine(10, 10)])], [], proprietes)).length, 1);
 });
+
+}

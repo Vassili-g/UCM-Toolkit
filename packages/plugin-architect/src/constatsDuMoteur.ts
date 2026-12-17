@@ -1,5 +1,6 @@
 /**
  * Les points à corriger du moteur de l'exporteur, traduits en `Constat` du kit.
+ * En structure libre, C41 vient des suppressions prouvées dans le relevé, indépendamment des phrases du moteur.
  *
  * Le moteur ne donne aucun code à ses points : il les range par geste
  * (`FamilleDePoint`) et par phrase. La table ci-dessous dit quel code C30, C34,
@@ -19,10 +20,11 @@
  * variants ou des calques : un nœud qui est un variant du relevé va dans
  * `variants`, les autres dans `layers`.
  */
-import type { CodeDeConstat, Constat, TypeDAlerte } from '@ucm-kit/core/controles';
+import type { CodeDeConstat, Constat, ReleveDeComposant, TypeDAlerte } from '@ucm-kit/core/controles';
 import { natureDuChamp } from '@ucm-kit/core/referentiel';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import type { FamilleDePoint } from 'ucm-plugin-socle/src/composant/contract/famillesDePoint';
+import { fieldLabel } from 'ucm-plugin-socle/src/composant/contract/nodeBindings';
 import { sorteDuPointDeRegles } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { cleDeRegle } from 'ucm-plugin-socle/src/composant/contract/rulesModel';
 import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
@@ -107,7 +109,7 @@ function empreinte(texte: string): string {
  * l'impact ou l'action diffèrent) prennent un rang dans l'ordre de leur texte,
  * non de leur arrivée.
  */
-export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'parties' | 'localisations'>, variants: ReadonlySet<string> = new Set()): Constat[] {
+export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'parties' | 'localisations'>, variants: ReadonlySet<string> = new Set(), options?: { readonly releve: ReleveDeComposant; readonly architectureUcm: boolean }): Constat[] {
   const entrees = [...new Set(moteur.warnings)].map((phrase) => {
     const point = moteur.parties.get(phrase);
     const regle = point ? regleDe(point) : null;
@@ -120,7 +122,7 @@ export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'par
   const jumelles = new Map<string, string[]>();
   for (const { base, phrase } of entrees) jumelles.set(base, [...(jumelles.get(base) ?? []), phrase]);
   const rangDe = (base: string, phrase: string): number => [...(jumelles.get(base) ?? [])].sort().indexOf(phrase) + 1;
-  return entrees.map(({ phrase, point, regle, noeuds, code, base }): Constat => {
+  const constats = entrees.map(({ phrase, point, regle, noeuds, code, base }): Constat => {
     const faits: Record<string, string | number> = point
       ? { titre: point.titre, impact: point.impact, action: point.action, geste: point.famille, ...(point.calque ? { calque: point.calque } : {}), ...(point.elements?.length ? { elements: point.elements.join(', ') } : {}), ...(point.destinations?.length ? { destinations: JSON.stringify(point.destinations) } : {}) }
       : { message: phrase };
@@ -135,6 +137,20 @@ export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'par
       faits,
     };
   });
+  if (!options || options.architectureUcm) return constats;
+  const suppressions: Constat[] = options.releve.variants.flatMap((variant) => variant.layers.flatMap((layer) => layer.liaisons.flatMap((liaison): Constat[] => {
+    if (liaison.lecture !== 'supprimee') return [];
+    const cible = liaison.surcharge ?? layer;
+    const champ = fieldLabel(liaison.champ);
+    return [{
+      id: `C41:${JSON.stringify([variant.id, cible.id, liaison.champ, liaison.indice, liaison.plage, liaison.variable.id])}`,
+      code: 'C41', type: 'bloquant', famille: familleDeLaVariable(champ), variants: [variant.id], layers: [cible.id],
+      faits: { variable: liaison.variable.id, champ: liaison.champ, issue: liaison.lecture, calque: cible.nom,
+        titre: `Layer « ${cible.nom} », ${champ} : la variable liée a été supprimée.`,
+        action: 'Remplacez la variable liée dans Figma.' },
+    }];
+  })));
+  return [...constats.filter(({ code }) => code !== 'C41'), ...suppressions];
 }
 
 /** Les champs Figma qu'un point de variable nomme dans son titre, sans les noms entre « ». */

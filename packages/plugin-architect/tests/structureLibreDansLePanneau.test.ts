@@ -6,12 +6,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { Constat } from '@ucm-kit/core/controles';
+import type { Constat, ReleveDeComposant } from '@ucm-kit/core/controles';
 
 import { poserLeDom, comme, type ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 
 poserLeDom();
 
+import { constatsDuMoteur } from '../src/constatsDuMoteur';
 import { indexer } from '../src/indexation';
 import { monterLePanneau } from '../src/ui/analyse';
 import { creerApplication } from '../src/ui/application';
@@ -205,4 +206,16 @@ test('les états de la galerie rendent la ligne des collections, trois correctio
   assert.ok(!natifs.textContent.includes('ignorez ce constat'));
   const sans = message('t-libre-sans-token');
   assert.ok(monterLePanneauLibre({ constats: [], tous: [], sansTokens: sans.sansTokens }).racine.textContent.includes('Aucune variable n’a « Alert » dans son nom'));
+});
+
+test('la carte C41 libre nomme le layer et le champ et demande un remplacement', () => {
+  const releve = { variants: [{ id: 'v', layers: [{ id: 'fond', nom: 'Fond de carte', liaisons: [{ champ: 'fills', porteur: 'fond', illisible: true, lecture: 'supprimee', variable: { id: 'retiree' } }] }] }] } as unknown as ReleveDeComposant;
+  const [constat] = constatsDuMoteur({ warnings: [], parties: new Map(), localisations: new Map() }, new Set(['v']), { releve, architectureUcm: false });
+  const { racine } = monterLePanneauLibre({ constats: [constat], tous: [constat] });
+  const texte = racine.textContent;
+  assert.match(texte, /Fond de carte/);
+  assert.match(texte, /fill/);
+  assert.match(texte, /Remplacez/);
+  assert.ok(!texte.includes('Constat C41.') && !texte.includes('?  ?'));
+  assert.ok(!actions(racine).some((action) => /Appliquer|Lier/.test(action)));
 });

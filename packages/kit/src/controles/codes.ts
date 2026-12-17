@@ -49,7 +49,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C33', familles: ['variants'], types: ['verifier'], sens: 'Un variant n’a aucun token d’une famille que les autres variants ont.' },
   { code: 'C34', familles: ['variants'], types: ['verifier', 'bloquant'], sens: 'Le moteur de l’exporteur relève un variant ou une valeur d’axe que le composant ne définit pas ou n’écrit pas comme UCM.' },
   { code: 'C35', familles: ['visibilite'], types: ['verifier', 'bloquant'], sens: 'Le moteur de l’exporteur relève un layer masqué ou une propriété qui pilote la visibilité d’un layer.' },
-  { code: 'C41', familles: ['liaisons', 'tailles', 'typographie', 'tokens'], types: ['bloquant'], sens: 'Le moteur de l’exporteur ne retrouve pas une variable que le composant lie.' },
+  { code: 'C41', familles: ['liaisons', 'tailles', 'typographie', 'tokens'], types: ['bloquant'], sens: 'Le moteur de l’exporteur ne retrouve pas une variable que le composant lie.', structureLibre: true },
   { code: 'C42', familles: ['export'], types: ['bloquant', 'verifier', 'info'], sens: 'Le moteur de l’exporteur relève un point d’export qu’aucune autre règle ne reconnaît, et l’analyse l’emploie aussi pour une lecture arrêtée.' },
   { code: 'C43', familles: ['regles'], types: ['corriger'], sens: 'Le composant n’a pas d’instance de règles d’usage.' },
   { code: 'C44', familles: ['regles'], types: ['corriger', 'bloquant'], sens: 'Le moteur de l’exporteur relève une règle d’usage invalide.' },
