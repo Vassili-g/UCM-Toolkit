@@ -328,3 +328,48 @@ test("la même entrée donne la même sortie, et le document n'est pas modifié"
   accent.valeurs.get("clair").components[0] = 9;
   assert.deepEqual(document.palette.bleu.$value.components, [0, 0, 1]);
 });
+
+test("les refus disent le fait en une phrase entière, sans conséquence ni geste (lot 4.7)", () => {
+  const phrases = (document) => refusDe(tokensFinaux(document)).map(({ raison, detail }) => [raison, detail]);
+
+  assert.deepEqual(phrases(documentAvec(undefined, { vide: { $type: "number", $value: null } })), [
+    ["reference-nulle", "« vide » aboutit à une valeur manquante."],
+  ]);
+  assert.deepEqual(phrases(documentAvec({ theme: THEME }, { mode: { n: feuilleDAxe("theme", "number", { clair: 1, sombre: null }) } })), [
+    ["reference-nulle", "« mode.n » dans le mode « sombre » aboutit à une valeur manquante."],
+  ]);
+  assert.deepEqual(phrases(documentAvec(undefined, { absente: { $type: "number", $value: "{nulle.part}" } })), [
+    ["reference-nulle", "« absente » utilise « nulle.part », qui est absente du fichier de tokens."],
+  ]);
+  assert.deepEqual(phrases(documentAvec(undefined, { a: { $type: "number", $value: "{b}" }, b: { $type: "number", $value: "{a}" } })), [
+    ["cycle", "« a » mène à une boucle de liens : a → b → a."],
+    ["cycle", "« b » mène à une boucle de liens : b → a → b."],
+  ]);
+  assert.deepEqual(phrases(documentAvec({ theme: THEME, marque: MARQUE }, {
+    theme: { base: feuilleDAxe("theme", "number", { clair: 1, sombre: 2 }) },
+    marque: { base: feuilleDAxe("marque", "number", { m1: 10, m2: 20 }) },
+    direct: feuilleDAxe("theme", "number", { clair: "{marque.base}", sombre: 5 }),
+  })), [
+    ["deux-axes", "La valeur de « direct » dépend des modes de deux axes : « theme », « marque »."],
+  ]);
+  assert.deepEqual(phrases(documentAvec({ theme: { ...THEME, extensions: { "marque-b": { parent: "base" } } } }, {
+    theme: {
+      fond: feuilleDAxe("theme", "color", { clair: couleur([1, 1, 1]), sombre: couleur([0, 0, 0]) }, {
+        "com.ucm.extensions": { "marque-b": { sombre: couleur([0.1, 0.1, 0.1]) } },
+      }),
+    },
+    relais: { $type: "color", $value: "{theme.fond}" },
+  })), [
+    ["collection-etendue", "La valeur de « theme.fond » change selon l'extension « marque-b »."],
+    ["collection-etendue", "« relais » utilise une variable dont la valeur change selon une extension de l'axe « theme »."],
+  ]);
+});
+
+test("une référence sans valeur dans le mode du token nomme ce mode (lot 4.7)", () => {
+  const document = documentAvec({ theme: THEME }, {
+    cible: feuilleDAxe("theme", "number", { clair: 1 }),
+    cite: feuilleDAxe("theme", "number", { clair: 2, sombre: "{cible}" }),
+  });
+  const refus = refusDe(tokensFinaux(document)).find(({ chemin }) => chemin === "cite");
+  assert.equal(refus.detail, "« cite » dans le mode « sombre » utilise « cible », qui n'a pas de valeur dans ce mode.");
+});

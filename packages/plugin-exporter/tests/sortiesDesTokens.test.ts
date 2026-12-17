@@ -67,7 +67,7 @@ test('chaque .ts et .json du dossier est candidat, hors le chemin de tokens.json
 });
 
 test('un fichier sorti d’un $type que le kit ne connaît pas encore est relu sur la base, donc inchangé et non nouveau', () => {
-  const produit = { chemin: 'src/tokens/fontWeight.ts', contenu: 'a\n' };
+  const produit = { chemin: 'src/tokens/fontWeight.ts', contenu: 'a\n', nombre: 1 };
   const [etat] = etatsDesSorties([produit], [{ chemin: produit.chemin, contenu: 'a\n', version: { sha: 's' } as never }], undefined);
   assert.equal(etat.etat, 'inchange');
 });
@@ -97,9 +97,9 @@ const marque = `${ENTETE_ATTENDUE}\nexport const x = {} as const;\n`;
 
 test('un fichier produit est nouveau, modifié ou inchangé, avec son nombre de lignes', () => {
   const produits = [
-    { chemin: 'src/tokens/color.ts', contenu: 'a\nb\nc\n' },
-    { chemin: 'src/tokens/dimension.ts', contenu: 'x\ny\n' },
-    { chemin: 'src/tokens/number.ts', contenu: 'n\n' },
+    { chemin: 'src/tokens/color.ts', contenu: 'a\nb\nc\n', nombre: 1 },
+    { chemin: 'src/tokens/dimension.ts', contenu: 'x\ny\n', nombre: 1 },
+    { chemin: 'src/tokens/number.ts', contenu: 'n\n', nombre: 1 },
   ];
   const etats = etatsDesSorties(produits, [existant('src/tokens/color.ts', 'a\nb\nz\n'), existant('src/tokens/dimension.ts', 'x\ny\n')], undefined);
   assert.deepEqual(etats.map(({ chemin, etat, changements }) => [chemin, etat, changements]), [
@@ -113,7 +113,7 @@ test('un fichier produit est nouveau, modifié ou inchangé, avec son nombre de 
 });
 
 test('deux contenus qui ne diffèrent que par la fin de ligne comptent une ligne', () => {
-  const [etat] = etatsDesSorties([{ chemin: 'src/tokens/color.ts', contenu: 'a\n' }], [existant('src/tokens/color.ts', 'a\r\n')], undefined);
+  const [etat] = etatsDesSorties([{ chemin: 'src/tokens/color.ts', contenu: 'a\n', nombre: 1 }], [existant('src/tokens/color.ts', 'a\r\n')], undefined);
   assert.deepEqual([etat.etat, etat.changements], ['modifie', 1]);
 });
 
@@ -133,7 +133,7 @@ test('un fichier JSON que la sortie ne produit plus se retire seulement s’il a
 });
 
 test('un fichier produit n’est jamais un retrait, même sans marque', () => {
-  const etats = etatsDesSorties([{ chemin: 'src/tokens/color.json', contenu: '{}\n' }], [existant('src/tokens/color.json', '{}\n')], undefined);
+  const etats = etatsDesSorties([{ chemin: 'src/tokens/color.json', contenu: '{}\n', nombre: 1 }], [existant('src/tokens/color.json', '{}\n')], undefined);
   assert.deepEqual(etats.map(({ etat }) => etat), ['inchange']);
 });
 
@@ -220,7 +220,7 @@ test('un refus du kit devient un point bloquant rangé dans la carte de la colle
   for (const point of construit.bloquants) {
     assert.equal(point.severite, 'danger');
     assert.equal(point.famille, 'fichier');
-    assert.ok(point.elements!.length > 0 && point.elements!.every((phrase) => phrase.includes('hexadécimal')));
+    assert.ok(point.elements!.length > 0 && point.elements!.every((phrase) => phrase.includes('au lieu de sRGB')));
   }
   const ids = Object.fromEntries(releve.collections.map(({ nom, id }) => [nom, id]));
   assert.deepEqual(construit.bloquants.map((point) => collectionsDuPoint(point, releve)).sort(), [[ids.Base], [ids.Theme]].sort());

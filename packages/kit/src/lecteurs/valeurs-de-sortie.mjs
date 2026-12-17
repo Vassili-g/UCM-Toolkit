@@ -18,15 +18,15 @@ import { hexaDeFigma } from "@ucm-kit/core/emplois";
 const estObjet = (valeur) => typeof valeur === "object" && valeur !== null && !Array.isArray(valeur);
 const copie = (valeur) => structuredClone(valeur);
 
-/** @returns {{ valeur: string } | { detail: string }} */
-function hexaDeCouleur(couleur) {
-  if (!estObjet(couleur)) return { detail: "la couleur n'est pas un objet colorSpace, components, alpha" };
-  if (couleur.colorSpace !== "srgb") return { detail: `l'espace ${JSON.stringify(couleur.colorSpace)} n'a pas d'écriture hexadécimale sans perte` };
+/** @returns {{ valeur: string } | { detail: string }} `detail` : la phrase entière du refus, qui nomme le token. */
+function hexaDeCouleur(couleur, chemin) {
+  if (!estObjet(couleur)) return { detail: `La couleur de « ${chemin} » est illisible.` };
+  if (couleur.colorSpace !== "srgb") return { detail: `La couleur de « ${chemin} » utilise l'espace « ${String(couleur.colorSpace)} » au lieu de sRGB.` };
   const { components, alpha = 1 } = couleur;
-  if (!Array.isArray(components) || components.length < 3) return { detail: "il manque une composante de la couleur" };
+  if (!Array.isArray(components) || components.length < 3) return { detail: `La couleur de « ${chemin} » est incomplète.` };
   const trois = components.slice(0, 3);
-  if (!trois.every((c) => typeof c === "number" && c >= 0 && c <= 1)) return { detail: "une composante de la couleur sort de 0 à 1" };
-  if (typeof alpha !== "number" || !(alpha >= 0 && alpha <= 1)) return { detail: "l'alpha de la couleur sort de 0 à 1" };
+  if (!trois.every((c) => typeof c === "number" && c >= 0 && c <= 1)) return { detail: `La couleur de « ${chemin} » a une composante hors de 0 à 1.` };
+  if (typeof alpha !== "number" || !(alpha >= 0 && alpha <= 1)) return { detail: `L'opacité de la couleur de « ${chemin} » est hors de 0 à 100 %.` };
   const [r, g, b] = trois;
   return { valeur: hexaDeFigma({ r, g, b, a: alpha }, { alpha: true }).toLowerCase() };
 }
@@ -38,10 +38,10 @@ function hexaDeCouleur(couleur) {
  * @returns {{ readonly valeur: ValeurDeSortie } | { readonly refus: RefusDeSortie }}
  */
 export function valeurDeSortie(type, valeur, chemin) {
-  const refuser = (detail) => ({ refus: { chemin, raison: "espace-de-couleur", detail: `« ${chemin} » ne s'écrit pas en hexadécimal : ${detail}.` } });
+  const refuser = (detail) => ({ refus: { chemin, raison: "espace-de-couleur", detail } });
 
   if (type === "color") {
-    const hexa = hexaDeCouleur(valeur);
+    const hexa = hexaDeCouleur(valeur, chemin);
     return "valeur" in hexa ? { valeur: hexa.valeur } : refuser(hexa.detail);
   }
   if (type === "shadow" || type === "gradient") {
@@ -54,7 +54,7 @@ export function valeurDeSortie(type, valeur, chemin) {
         continue;
       }
       const { color, ...reste } = couche;
-      const hexa = hexaDeCouleur(color);
+      const hexa = hexaDeCouleur(color, chemin);
       if (!("valeur" in hexa)) return refuser(hexa.detail);
       sortie.push({ color: hexa.valeur, ...copie(reste) });
     }

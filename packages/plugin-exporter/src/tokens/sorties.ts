@@ -114,6 +114,10 @@ export type FichierDeSortieEtat = {
   changements: number;
   contenu: string | null;
   version: VersionDeFichier | null;
+  /** Le nombre de tokens que le fichier écrit, rendu par le kit ; 0 pour un retrait. */
+  nombre: number;
+  /** Le `$type` du fichier en découpage `type`, rendu par le kit ; `null` pour un fichier unique et pour un retrait. */
+  type: string | null;
 };
 
 function lignesDe(texte: string): string[] {
@@ -153,16 +157,17 @@ export function etatsDesSorties(
   const parChemin = new Map(existants.map((fichier) => [fichier.chemin, fichier]));
   const fichiers = produits.map((produit): FichierDeSortieEtat => {
     const existant = parChemin.get(produit.chemin);
-    if (!existant) return { chemin: produit.chemin, etat: 'nouveau', changements: ecartDeLignes('', produit.contenu), contenu: produit.contenu, version: null };
-    if (existant.contenu === produit.contenu) return { chemin: produit.chemin, etat: 'inchange', changements: 0, contenu: produit.contenu, version: existant.version };
+    const compte = { nombre: produit.nombre, type: produit.type ?? null };
+    if (!existant) return { chemin: produit.chemin, etat: 'nouveau', changements: ecartDeLignes('', produit.contenu), contenu: produit.contenu, version: null, ...compte };
+    if (existant.contenu === produit.contenu) return { chemin: produit.chemin, etat: 'inchange', changements: 0, contenu: produit.contenu, version: existant.version, ...compte };
     // Deux contenus qui ne diffèrent que par la fin de ligne comptent une ligne : le fichier change.
-    return { chemin: produit.chemin, etat: 'modifie', changements: Math.max(1, ecartDeLignes(existant.contenu, produit.contenu)), contenu: produit.contenu, version: existant.version };
+    return { chemin: produit.chemin, etat: 'modifie', changements: Math.max(1, ecartDeLignes(existant.contenu, produit.contenu)), contenu: produit.contenu, version: existant.version, ...compte };
   });
   const produitsParChemin = new Set(produits.map(({ chemin }) => chemin));
   const retraits = existants
     .filter((existant) => !produitsParChemin.has(existant.chemin) && portelaMarque(existant, sortis))
     .sort((a, b) => (a.chemin < b.chemin ? -1 : 1))
-    .map((existant): FichierDeSortieEtat => ({ chemin: existant.chemin, etat: 'retrait', changements: ecartDeLignes(existant.contenu, ''), contenu: null, version: existant.version }));
+    .map((existant): FichierDeSortieEtat => ({ chemin: existant.chemin, etat: 'retrait', changements: ecartDeLignes(existant.contenu, ''), contenu: null, version: existant.version, nombre: 0, type: null }));
   return [...fichiers, ...retraits];
 }
 
@@ -188,12 +193,7 @@ export function calculerLesSorties(
 }
 
 /** Un fichier de sortie tel que l'écran le montre : son chemin, son état, son compte de lignes et ce qu'il contient, sans le contenu. */
-export type FichierDeSortieAffiche = Pick<FichierDeSortieEtat, 'chemin' | 'etat' | 'changements'> & {
-  /** Le nombre de tokens que le fichier écrit ; 0 pour un retrait. */
-  nombre: number;
-  /** Le `$type` des tokens du fichier, `null` quand il les porte tous (fichier unique) ou n'en porte plus (retrait). */
-  type: string | null;
-};
+export type FichierDeSortieAffiche = Pick<FichierDeSortieEtat, 'chemin' | 'etat' | 'changements' | 'nombre' | 'type'>;
 
 /** Ce que le contenu construit dit des sorties à l'écran : le réglage effectif, celui du plugin, le fichier de tokens et les fichiers avec leur état. */
 export type SortiesDuContenu = {
@@ -276,26 +276,9 @@ export function sortiesDuContenu(
   return { fichiers: calcul.fichiers, points };
 }
 
-/** Les tokens de `tokens.json` : leur total et leur nombre par `$type` (celui du token, sinon celui de son groupe, que l'index du kit résout). */
-function comptesDesTokens(contenu: string): { total: number; parType: Map<string, number> } {
-  const parType = new Map<string, number>();
-  let total = 0;
-  for (const feuille of indexerTokensDtcg(JSON.parse(contenu)).values()) {
-    total += 1;
-    const type = (feuille as { $type?: unknown }).$type;
-    if (typeof type === 'string') parType.set(type, (parType.get(type) ?? 0) + 1);
-  }
-  return { total, parType };
-}
-
-/** Le `$type` que porte un fichier produit : le fichier d'une sortie « un par type » porte le nom de son type ; un fichier unique les porte tous. */
-function typeDuFichier(chemin: string, reglages: readonly ReglageDeSortie[], parType: ReadonlyMap<string, number>): string | null {
-  const reglage = reglages
-    .filter(({ dossier }) => chemin.startsWith(`${dossier.replace(/\/+$/, '')}/`))
-    .sort((a, b) => b.dossier.length - a.dossier.length)[0];
-  if (!reglage || reglage.decoupage === 'fichier-unique') return null;
-  const nom = chemin.slice(chemin.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
-  return parType.has(nom) ? nom : null;
+/** Le nombre de tokens de `tokens.json` : les feuilles que l'index du kit rend. */
+function totalDesTokens(contenu: string): number {
+  return indexerTokensDtcg(JSON.parse(contenu)).size;
 }
 
 /**
@@ -303,15 +286,11 @@ function typeDuFichier(chemin: string, reglages: readonly ReglageDeSortie[], par
  * construit, dont on compte les tokens ; `cheminDesTokens`, son chemin dans le dépôt.
  */
 export function sortiesAffichees(sorties: SortiesDuDepot, fichiers: readonly FichierDeSortieEtat[], contenu: string, cheminDesTokens: string): SortiesDuContenu {
-  const comptes = fichiers.length > 0 ? comptesDesTokens(contenu) : { total: 0, parType: new Map<string, number>() };
   return {
     provenance: sorties.provenance,
     reglagePlugin: sorties.reglagePlugin,
     reglages: sorties.reglages,
-    tokens: { chemin: cheminDesTokens, nombre: comptes.total },
-    fichiers: fichiers.map(({ chemin, etat, changements }) => {
-      const type = etat === 'retrait' ? null : typeDuFichier(chemin, sorties.reglages, comptes.parType);
-      return { chemin, etat, changements, nombre: etat === 'retrait' ? 0 : type === null ? comptes.total : comptes.parType.get(type) ?? 0, type };
-    }),
+    tokens: { chemin: cheminDesTokens, nombre: fichiers.length > 0 ? totalDesTokens(contenu) : 0 },
+    fichiers: fichiers.map(({ chemin, etat, changements, nombre, type }) => ({ chemin, etat, changements, nombre, type })),
   };
 }

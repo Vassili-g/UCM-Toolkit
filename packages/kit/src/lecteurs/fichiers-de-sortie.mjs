@@ -10,7 +10,8 @@
  *
  * @typedef {import("./sorties-tokens.mjs").RefusDeSortie} RefusDeSortie
  * @typedef {{ readonly format: "typescript" | "json", readonly decoupage: "type" | "fichier-unique", readonly resolution: "valeurs", readonly dossier: string }} ReglageDeSortie
- * @typedef {{ readonly chemin: string, readonly contenu: string }} FichierDeSortie
+ * @typedef {{ readonly chemin: string, readonly contenu: string, readonly nombre: number, readonly type?: string }} FichierDeSortie
+ * `nombre` : les tokens que le fichier écrit ; `type` : le `$type` du fichier en découpage `type`, absent en `fichier-unique`.
  */
 import { axesDeTokens } from "./modes-tokens.mjs";
 import { tokensFinaux } from "./sorties-tokens.mjs";
@@ -104,6 +105,7 @@ export function fichiersDeSortie(document, reglage) {
 
   /** Un arbre par type : une Map de noms vers une sous-Map (groupe) ou `{ texte }` (feuille). */
   const arbres = new Map();
+  const nombres = new Map();
   for (const token of finaux.tokens) {
     const pointe = token.chemin.join(".");
     if (token.type === "") {
@@ -132,6 +134,7 @@ export function fichiersDeSortie(document, reglage) {
     }
     const valeur = token.axe === null ? ecrites[0][1] : new Map(ecrites);
     courant.set(token.chemin.at(-1), new Feuille(texte, valeur));
+    nombres.set(token.type, (nombres.get(token.type) ?? 0) + 1);
   }
   if (refus.length > 0) return { refus };
 
@@ -145,11 +148,13 @@ export function fichiersDeSortie(document, reglage) {
       fichiers: [...arbres].map(([type, arbre]) => ({
         chemin: `${dossier}/${type}.${typescript ? "ts" : "json"}`,
         contenu: `${typescript ? `${ENTETE}\n` : ""}${bloc(type, arbre)}\n`,
+        nombre: nombres.get(type),
+        type,
       })),
     };
   }
   const contenu = typescript
     ? `${ENTETE}\n${[...arbres].map(([type, arbre]) => bloc(type, arbre)).join("\n\n")}\n`
     : `${json(arbres, "")}\n`;
-  return { fichiers: [{ chemin: `${dossier}/tokens.${typescript ? "ts" : "json"}`, contenu }] };
+  return { fichiers: [{ chemin: `${dossier}/tokens.${typescript ? "ts" : "json"}`, contenu, nombre: [...nombres.values()].reduce((somme, n) => somme + n, 0) }] };
 }
