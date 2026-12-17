@@ -68,8 +68,11 @@ export type EtatDuPied =
   | { sorte: 'en-cours'; quoi: string }
   /** Un point à corriger : l'état est un bouton quand l'interface sait montrer le constat. */
   | { sorte: 'bloque'; quoi: string; cliquable?: true }
-  /** `telecharger` : le pied garde un téléchargement du contenu affiché, car le choix ou le dépôt n'est pas lu. */
-  | { sorte: 'desactive'; quoi: string; raison: RaisonDuPied | null; alerte?: string; telecharger?: true }
+  /**
+   * `telecharger` : le pied garde un téléchargement du contenu affiché, car le choix ou le dépôt n'est pas lu. `chargement` : une
+   * lecture ou une vérification tourne, l'état porte l'anneau.
+   */
+  | { sorte: 'desactive'; quoi: string; raison: RaisonDuPied | null; alerte?: string; telecharger?: true; chargement?: true }
   | { sorte: 'alerte'; quoi: string; alerte: string; libelle?: string }
   | { sorte: 'resultat'; texte: string; ouvrir?: { url: string } };
 
@@ -193,7 +196,7 @@ export function createPiedDePublication({ onPublier, onTelecharger, onOuvrir, on
     element.hidden = etat === null;
     const nouvellesNotes: Node[] = [];
     const parDefaut = libelleParDefaut();
-    let socle: Partial<OptionsDeLEtatDuPied> = { gele, actionSecondaire: null, infobulleDeLEtat: undefined, auClicSurLeBlocage: undefined, libellePublier: parDefaut };
+    let socle: Partial<OptionsDeLEtatDuPied> = { gele, chargement: false, actionSecondaire: null, infobulleDeLEtat: undefined, auClicSurLeBlocage: undefined, libellePublier: parDefaut };
     if (etat === null) {
       zone.poser({ ...socle, etat: 'attente', texteEtat: '' });
       notes.replaceChildren();
@@ -230,6 +233,7 @@ export function createPiedDePublication({ onPublier, onTelecharger, onOuvrir, on
         etat: 'attente',
         texteEtat: etat.quoi,
         infobulleDeLEtat: etat.quoi,
+        chargement: etat.chargement === true,
         actionSecondaire: etat.telecharger ? { libelle: TEXTES.publication.telecharger, auClic: onTelecharger } : null,
       };
     }

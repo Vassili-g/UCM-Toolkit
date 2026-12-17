@@ -28,20 +28,30 @@ export interface OptionsDeLEtat {
   /** Un état qui a un rappel est un bouton ; sans rappel, un simple texte. */
   readonly auClic?: () => void;
   readonly infobulle?: string;
+  /** Vrai pendant une lecture ou une vérification : l'icône est un anneau qui tourne. */
+  readonly chargement?: boolean;
 }
 
 /** L'état d'une publication : la ligne fixe du socle, 24 px, au ton demandé. */
-export function creerEtatDePublication({ ton, texte, auClic, infobulle }: OptionsDeLEtat): HTMLDivElement {
+export function creerEtatDePublication({ ton, texte, auClic, infobulle, chargement = false }: OptionsDeLEtat): HTMLDivElement {
   const { element, icone, texte: noeudDuTexte } = creerSqueletteDeLigne({ cliquable: auClic !== undefined });
   element.classList.add('etat-de-publication');
   element.setAttribute('role', 'status');
   element.dataset.ton = ton;
-  icone.replaceChildren(...iconeDeLigne(ton));
+  icone.replaceChildren(...(chargement ? [creerChargeur()] : iconeDeLigne(ton)));
   noeudDuTexte.textContent = texte;
   if (infobulle !== undefined) noeudDuTexte.title = infobulle;
   if (auClic) noeudDuTexte.addEventListener('click', () => auClic());
   // Le bouton se montre sans ses gestes : la place des gestes reste vide.
   return element;
+}
+
+/** L'anneau de 12 px d'un chargement, décoratif : le texte de l'état dit ce qui se charge. */
+function creerChargeur(): HTMLSpanElement {
+  const chargeur = document.createElement('span');
+  chargeur.className = 'chargeur';
+  chargeur.setAttribute('aria-hidden', 'true');
+  return chargeur;
 }
 
 export interface OptionsDuSelecteur {
@@ -178,6 +188,8 @@ export interface OptionsDeLEtatDuPied {
   readonly actionSecondaire?: { readonly libelle: string; readonly auClic: () => void } | null;
   /** Vrai quand une page s'ouvre devant le pied : la destination et les actions se grisent, le tiroir se referme. */
   readonly gele?: boolean;
+  /** Vrai pendant une lecture ou une vérification : l'état porte l'anneau de chargement. */
+  readonly chargement?: boolean;
 }
 
 export interface OptionsDuPied extends OptionsDeLEtatDuPied {
@@ -256,13 +268,14 @@ export function creerPiedDePublication(options: OptionsDuPied): PiedDePublicatio
   }
 
   function rendre(): void {
-    const { etat, texteEtat, infobulleDuBlocage, infobulleDeLEtat, auClicSurLeBlocage, libellePublier, actionSecondaire, gele = false } = courant;
+    const { etat, texteEtat, infobulleDuBlocage, infobulleDeLEtat, auClicSurLeBlocage, libellePublier, actionSecondaire, gele = false, chargement = false } = courant;
     const bloque = etat === 'bloque';
     const etatDeLaLigne = creerEtatDePublication({
       ton: TON_DE_L_ETAT[etat] as OptionsDeLEtat['ton'],
       texte: texteEtat,
       auClic: bloque ? auClicSurLeBlocage : undefined,
       infobulle: bloque ? infobulleDuBlocage : infobulleDeLEtat,
+      chargement,
     });
     publier.setLabel(libellePublier);
     publier.disabled = etat !== 'pret' || gele;

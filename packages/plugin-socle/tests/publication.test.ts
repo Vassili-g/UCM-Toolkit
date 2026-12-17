@@ -345,3 +345,14 @@ test('la feuille du langage tient le pied renforcé, le tiroir, l’option et le
   assert.ok(regle(".ligne-fixe[data-ton='tenu']").includes('background: var(--fond-succes)'));
   assert.ok(regle(".ligne-fixe[data-ton='tenu']").includes('color: var(--texte-succes)'));
 });
+
+test('en chargement, l’état porte l’anneau décoratif à la place de son icône, et Publier reste grisé', () => {
+  const { element, zone } = pied('attente', { chargement: true });
+  const chargeur = element.querySelector('.etat-de-publication .chargeur');
+  assert.ok(chargeur);
+  assert.equal(chargeur.getAttribute('aria-hidden'), 'true');
+  assert.equal(element.querySelector('.btn-primary')?.disabled, true);
+  zone.poser({ etat: 'pret', chargement: false });
+  assert.equal(element.querySelector('.etat-de-publication .chargeur'), null);
+  assert.ok(feuilleDuLangage().includes('@keyframes chargeur-tourne'));
+});

@@ -196,6 +196,7 @@ export const TEXTES = {
   publication: {
     composantModifie: 'Le composant a changé depuis l’analyse. L’analyse reprend. Publiez quand elle est finie.',
     verificationEnCours: 'Vérification en cours',
+    lectureEnCours: 'Lecture en cours',
     publie: 'Publié',
     controleBloquant: 'Un contrôle bloque la publication',
     /** Le pied compte les points bloquants de l'export que les alertes du fichier détaillent. */

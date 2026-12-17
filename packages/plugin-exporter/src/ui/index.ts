@@ -130,6 +130,8 @@ let contenuDesTokens: Extract<PluginMessage, { type: 'contenu-construit' }> | nu
 let empreinteDuPied: string | null = null;
 let lecturePendantPublication = false;
 let verificationDesTokens = false;
+/** Une autre destination se lit : la vue des tokens reste affichée, grisée, et le pied tourne jusqu'au contenu construit. */
+let relectureDesTokens = false;
 let circuitDesTokensActif = false;
 const circuitDesTokens = creerCircuitDesTokens({ rendre: recevoirMessage, versSandbox, attendre(enCours) {
   verificationDesTokens = enCours;
@@ -231,7 +233,8 @@ function etatDuPied(): EtatDuPied | null {
  * le choix ou le dépôt n'est pas lu (le téléchargement reste offert), quand le contenu est identique à la dernière publication.
  */
 function etatDuPiedDesTokens(ici: { quoi: string; alerte?: string }): EtatDuPied {
-  if (verificationDesTokens) return { sorte: 'desactive', ...ici, quoi: TEXTES.publication.verificationEnCours, raison: null };
+  if (relectureDesTokens) return { sorte: 'desactive', ...ici, quoi: TEXTES.publication.lectureEnCours, raison: null, chargement: true };
+  if (verificationDesTokens) return { sorte: 'desactive', ...ici, quoi: TEXTES.publication.verificationEnCours, raison: null, chargement: true };
   // Un point bloquant refuse aussi le téléchargement : le pied n'offre pas le bouton secondaire.
   if (!occupee && tokens.pointsBloquants() > 0) return { sorte: 'bloque', quoi: TEXTES.publication.pointsACorriger(tokens.pointsBloquants()), cliquable: true };
   if (choixNonLu) return { sorte: 'desactive', ...ici, raison: 'choix-non-lu', telecharger: true };
@@ -456,6 +459,11 @@ function suivreLeDepotAjoute({ actif, exportLocal }: ReglagesPublics) {
   else if (pied.tiroirOuvert()) pied.montrerLaVue('destination');
 }
 
+function finirLaRelecture(): void {
+  relectureDesTokens = false;
+  tokens.finirLaRelecture();
+}
+
 function quitterLesTokens() {
   empreinteDuPied = null;
   lecturePendantPublication = false;
@@ -500,6 +508,7 @@ function recevoirMessage(message: PluginMessage): void {
     tokens.recevoirAvertissements(message.warnings);
     tokens.recevoirBloquants(message.bloquants);
     premiereLectureFaite = true;
+    finirLaRelecture();
     // Le circuit rend `collections`, `choix` et `vue-du-choix` avant lui : la première lecture est entière avec ce message.
     tokens.reveler();
   }
@@ -531,8 +540,14 @@ function recevoirMessage(message: PluginMessage): void {
     if (destinationCourante !== null && destination !== destinationCourante) {
       quitterLesTokens();
       composant.changerDeSujet();
-      tokens.changerDeSujet();
-      tokens.attendreLaPremiereLecture();
+      // Rien ne disparaît : la vue des tokens affichée attend la lecture de la nouvelle destination, cases et Publier grisés.
+      if (modeAffiche() === 'tokens' && message.settings.tokens && tokens.resumeDuChoix() !== null) {
+        relectureDesTokens = true;
+        tokens.attendreLaRelecture();
+      } else {
+        tokens.changerDeSujet();
+        tokens.attendreLaPremiereLecture();
+      }
       configurationPage.effacerLeFormat();
       oublier('tokens');
       oublier('composant');
@@ -626,6 +641,7 @@ function recevoirMessage(message: PluginMessage): void {
       && operationEnCours === null && modeAffiche() === 'tokens';
     if (echecDeLecture) {
       active = tokens;
+      finirLaRelecture();
       lectureEnEchec = true;
       // Avant toute lecture réussie, « Lecture des variables… » dirait que la lecture continue.
       if (tokens.resumeDuChoix() === null) tokens.sujet.hidden = true;

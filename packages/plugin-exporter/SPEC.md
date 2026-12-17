@@ -192,8 +192,10 @@ Chaque résultat d'analyse ou de publication porte sa clé de destination : le
 dépôt visé, le téléchargement ou l'export local, et le réglage des tokens. La publication
 refuse une analyse dont la clé diffère de celle qu'elle relit, en nommant le
 changement. Celle des tokens refuse de même le contenu affiché, et le choix du
-nouveau dépôt se charge. L'interface vide ses cartes quand la clé change, et écarte les
-résultats d'une autre destination.
+nouveau dépôt se charge. Quand la clé change, l'interface écarte les résultats d'une autre
+destination. En mode Tokens, elle garde la vue affichée, cases et Publier grisés, et le pied
+porte « Lecture en cours » avec l'anneau de chargement jusqu'au contenu construit de la
+nouvelle destination. La carte du composant se vide.
 
 ## Hypothèses sur le design system
 

@@ -495,3 +495,33 @@ test('revue 4.14, S7 : les cartes repliées identifient la branche et la forge e
   assert.deepEqual(details(), [TEXTES.destination.ligneDuDepot('integration', 'GitHub'), TEXTES.destination.ligneDuDepot('recette', 'GitLab')]);
   assert.ok(tiroir(t).querySelectorAll('.carte-depot-corps').every((corps) => comme(corps).hidden));
 });
+
+test('changer de destination garde la vue des tokens : cases et Publier grisés, chargement dans le pied jusqu’au contenu de la nouvelle destination', () => {
+  const t = monter('tokens');
+  t.recevoir(reglages([GITHUB], GITHUB.id));
+  lireLeFichier(t);
+  const cartes = () => t.vue('tokens').querySelectorAll('.tokens-collections .carte');
+  const cases = () => cartes().map((carte) => comme(carte.querySelector('.case')));
+  const nombre = cartes().length;
+  assert.ok(nombre > 0);
+  const enLecture = (etape: string) => {
+    assert.equal(cartes().length, nombre, `${etape} : les cartes restent`);
+    assert.equal(comme(t.vue('tokens').querySelector('.tokens-collections')).hidden, false, `${etape} : la liste reste visible`);
+    assert.ok(cases().every((c) => c.disabled), `${etape} : les cases sont grisées`);
+    assert.equal(pied(t).hidden, false, `${etape} : le pied reste`);
+    assert.equal(etat(t).textContent, TEXTES.publication.lectureEnCours, etape);
+    assert.ok(etat(t).querySelector('.chargeur'), `${etape} : le pied montre le chargement`);
+    assert.ok(actions(t).every((bouton) => bouton.disabled), `${etape} : Publier est grisé`);
+  };
+  t.recevoir(reglages([GITHUB], GITHUB.id, true));
+  enLecture('réglages reçus');
+  t.recevoir({ type: 'collections', releve });
+  enLecture('collections reçues');
+  t.recevoir({ type: 'choix', etat: choixComplet(), source: 'poste', nonLu: false });
+  enLecture('choix reçu');
+  t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [] });
+  assert.equal(etat(t).querySelector('.chargeur'), null);
+  assert.equal(etat(t).textContent, '60 variables · 3 collections');
+  assert.ok(cases().every((c) => !c.disabled));
+  assert.equal(actions(t)[0].disabled, false);
+});

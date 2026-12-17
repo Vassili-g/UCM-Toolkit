@@ -206,7 +206,8 @@ test('hors ouverture : une relecture, un changement de destination et la réacti
   const autreDestination = { ...t.reglages(true), settings: { ...t.reglages(true).settings, destination: 'autre-depot' } };
   t.recevoir(autreDestination);
   verifier('après un changement de destination');
-  assert.equal(comme(t.vue('tokens').querySelector('.tokens-collections')).hidden, true, 'la carte reprend son attente : c’est elle qui porte l’attente hors ouverture');
+  assert.equal(comme(t.vue('tokens').querySelector('.tokens-collections')).hidden, false, 'la liste reste affichée : rien ne disparaît pendant la lecture');
+  assert.ok(t.app.querySelector('.pied-de-publication .etat-de-publication .chargeur'), 'le pied porte l’attente hors ouverture');
   t.recevoir(t.reglages(false));
   t.recevoir(t.reglages(true));
   verifier('après la réactivation de « Gérer les tokens »');
