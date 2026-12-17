@@ -1,0 +1,13 @@
+﻿/* Les cadres des maquettes de déclarations : la page de revue et les iframes viennent de maquette-sans-token.css. */
+/* Trois panneaux de 500 px tiennent sur une ligne. */
+body { max-width: 1640px; }
+/* La Configuration montre toutes ses sections sans défilement. */
+#avant, #apres { height: 1180px; }
+/* Le panneau ne porte qu'une carte. */
+#panneau { height: 560px; }
+/* Trois cadres se lisent côte à côte sur un écran large. */
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; margin-bottom: 16px; }
+/* Une colonne évite de comprimer les écrans sur une fenêtre étroite. */
+@media (max-width: 1640px) { .trio { grid-template-columns: minmax(0, 1fr); } }
+/* La colonne d'état distingue une question décidée d'une question ouverte. */
+td.etat { white-space: nowrap; }

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Structure libre, déclarations A et B</title>
+  <link rel="stylesheet" href="maquette-sans-token.css">
+  <link rel="stylesheet" href="maquette-declarations.css">
+  <script src="galerie/p46-architect.js" defer></script>
+  <script src="maquette-commun.js" defer></script>
+  <script src="maquette-declarations-a-b.js" defer></script>
+</head>
+<body>
+  <h1>Structure libre, déclarations A et B</h1>
+  <p>Aujourd’hui, Architect trouve les tokens d’un composant hors UCM par son nom, ou par les collections cochées pour tout le fichier. Il relie une variante aux tokens qui portent sa valeur dans leur nom. Ici, les tokens d’Alert sont rangés dans le groupe <code>feedback</code>, et les valeurs de Severity y portent d’autres mots : <code>positive</code>, <code>caution</code> et <code>danger</code>. Architect ne trouve donc aucun token d’Alert, et il ne voit pas qu’un fond de la variante success est lié au token de la variante error.</p>
+  <p>Après, la Configuration porte deux déclarations du composant analysé. A dit où sont ses tokens, collection par collection ou groupe par groupe. B dit quel mot des tokens porte chaque valeur de ses propriétés. Les écrans viennent de la galerie sombre d’Architect, à la largeur du panneau étroit. Les noms de la library sont inventés.</p>
+  <main>
+    <div class="trio">
+      <figure><figcaption>Configuration, avant (<code>configuration-collections-des-tokens</code>)</figcaption><iframe id="avant" title="Configuration, avant"></iframe></figure>
+      <figure>
+        <figcaption>Configuration, après</figcaption>
+        <iframe id="apres" title="Configuration, après"></iframe>
+        <ol class="legende">
+          <li>A. La section nomme le composant analysé et remplace « Collections des tokens de composant ». Chaque collection se déplie sur ses groupes de premier niveau, avec leur nombre de variables. Cocher une collection coche tous ses groupes. Le choix se range pour Alert seul.</li>
+          <li>B. Une ligne par valeur de chaque propriété de variant. Une valeur dont un token porte le même mot dit « Même nom » et ne demande rien. Pour les autres, la liste propose les mots que les tokens cochés portent à la même place et qu’aucune autre valeur n’a pris, puis « Aucun token ». Architect ne choisit aucun mot à la place du designer.</li>
+          <li>Tant que error reste « À choisir », les variantes error gardent les questions d’aujourd’hui, sans correction.</li>
+        </ol>
+      </figure>
+      <figure>
+        <figcaption>Panneau des constats, après les deux choix</figcaption>
+        <iframe id="panneau" title="Panneau, correction C22"></iframe>
+        <ol class="legende" start="4">
+          <li>L’alerte des tokens lus nomme la collection et le groupe choisis. Son bouton devient « Choisir les tokens d’Alert » et ouvre la section A (Q4).</li>
+          <li>C22 devient une correction exacte : le token frère qui porte le mot choisi pour success, au même endroit du nom. La carte cite le choix de la Configuration. La case arrive décochée, car le rendu change de couleur.</li>
+        </ol>
+      </figure>
+    </div>
+  </main>
+  <section aria-labelledby="questions">
+    <h2 id="questions">Questions</h2>
+    <table>
+      <thead><tr><th>Question</th><th>Options</th><th>Recommandation</th><th>État</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Q1. Le choix des tokens se range-t-il par composant ou pour tout le fichier ?</td>
+          <td>A. Par composant, sous le nom du composant analysé. B. Pour tout le fichier, comme aujourd’hui.</td>
+          <td>A. Aujourd’hui, une collection cochée qui n’a aucune variable au nom du composant lui donne toutes ses variables. Si le designer coche Btn pour Button, l’analyse d’Alert prend aussi toutes les variables de Btn.</td>
+          <td class="etat">Ouvert</td>
+        </tr>
+        <tr>
+          <td>Q2. Que devient le choix de collections déjà rangé pour tout le fichier ?</td>
+          <td>A. Il reste le choix des composants qui n’ont pas le leur. B. Il est oublié.</td>
+          <td>A. Un fichier déjà réglé garde ses corrections d’aujourd’hui.</td>
+          <td class="etat">Ouvert</td>
+        </tr>
+        <tr>
+          <td>Q3. La déclaration B porte-t-elle aussi un rôle par token (fond, texte, contour) ?</td>
+          <td>A. Non : les scopes Figma départagent les champs, et C18 signale un scope incompatible. B. Oui : une liste de rôles par dernier mot des tokens.</td>
+          <td>A pour la vague V2. Les rôles et les paires de premier plan et de fond attendent la déclaration F (fonction du composant), en vague V4.</td>
+          <td class="etat">Ouvert</td>
+        </tr>
+        <tr>
+          <td>Q4. Sans token trouvé, que propose l’alerte du mode Composant ?</td>
+          <td>A. « Choisir les tokens d’Alert », qui ouvre la section A. B. « Choisir les collections », comme aujourd’hui.</td>
+          <td>A. Le bouton nomme ce que le designer va choisir.</td>
+          <td class="etat">Ouvert</td>
+        </tr>
+        <tr>
+          <td>Q5. Une correction C22 arrive-t-elle cochée ?</td>
+          <td>Décochée.</td>
+          <td>Règle déjà retenue : une correction qui change une couleur visible arrive décochée.</td>
+          <td class="etat">Décidé</td>
+        </tr>
+        <tr>
+          <td>Q6. Les variables partagées et la library de destination de A entrent-elles dans cette maquette ?</td>
+          <td>A. Non : la library retenue sert déjà de destination à C86, et les variables partagées attendent C19 et C80. B. Oui.</td>
+          <td>A. Elles viendront avec C19 et C80, dans un second lot de la vague V2.</td>
+          <td class="etat">Ouvert</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>
