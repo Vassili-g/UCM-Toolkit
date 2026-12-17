@@ -4,14 +4,14 @@
  * sœur de la tête, jamais son enfant : un clic sur la case ne déplie pas la carte. Le chevron du socle ferme la droite de la tête
  * et suit `aria-expanded` (à droite replié, en bas déplié). Une carte qui ne se déplie pas a une tête sans bouton ni chevron.
  * Le signe et la dépendance sont facultatifs ; les comptes se remplacent sans refaire la carte. Un retrait porte le compte rouge. Un constat ouvre le corps,
- * sauf quand le designer a replié la carte (`replie`) : la pastille rouge des bloquants et l'orange des constats à vérifier disent alors qu'ils existent.
+ * sauf quand le designer a replié la carte (`replie`) : une puce rouge pour les bloquants et une orange pour les constats à vérifier disent alors qu'ils existent ; leur nombre est dans le titre de la puce.
  *
  * `creerRangee` pose une rangée du corps : une case et son libellé, un nombre en gris, ou une case grisée dont la raison
  * s'affiche au survol. L'espace coche la case qui a le focus par le comportement natif de la case : aucun écouteur ne le retient.
  */
 import { creerChevron } from './Chevron';
 import { creerSigne } from './Signe';
-import { creerPastilleDeCompte, poserTon } from './Alerte';
+import { poserTon } from './Alerte';
 
 export type EtatDeCase = 'coche' | 'vide' | 'partiel';
 
@@ -167,8 +167,8 @@ export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, d
   element.append(tete, corps);
 
   let compteDeChangements: HTMLSpanElement | undefined;
-  let pastille: HTMLSpanElement | undefined;
-  let pastilleAVerifier: HTMLSpanElement | undefined;
+  let puceBloquante: HTMLSpanElement | undefined;
+  let puceAVerifier: HTMLSpanElement | undefined;
   function poserLesComptes({ compte, bloquants = 0, titreDesBloquants, aVerifier = 0, titreDesAVerifier }: ComptesDeCarte): void {
     const chevron = depliable ? droite.lastChild ?? null : null;
     if (compte && compte.nombre !== 0) {
@@ -185,33 +185,26 @@ export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, d
       compteDeChangements?.remove();
       compteDeChangements = undefined;
     }
-    if (bloquants !== 0) {
-      if (!pastille) {
-        pastille = creerPastilleDeCompte(bloquants, 'bloquant');
-        droite.insertBefore(pastille, compteDeChangements ?? chevron);
-      }
-      pastille.textContent = String(bloquants);
-      if (titreDesBloquants !== undefined) pastille.title = titreDesBloquants;
-      else pastille.removeAttribute('title');
-    } else {
-      pastille?.remove();
-      pastille = undefined;
+    puceBloquante = poserLaPuce(puceBloquante, bloquants, 'bloquant', titreDesBloquants, compteDeChangements ?? chevron);
+    puceAVerifier = poserLaPuce(puceAVerifier, aVerifier, 'verifier', titreDesAVerifier, compteDeChangements ?? chevron);
+  }
+  // Une puce sans nombre : le nombre est dans son titre, pour garder la ligne courte.
+  function poserLaPuce(puce: HTMLSpanElement | undefined, nombre: number, ton: 'bloquant' | 'verifier', titre: string | undefined, avant: Node | null): HTMLSpanElement | undefined {
+    if (nombre === 0) {
+      puce?.remove();
+      return undefined;
     }
-    if (aVerifier !== 0) {
-      if (!pastilleAVerifier) {
-        pastilleAVerifier = document.createElement('span');
-        pastilleAVerifier.className = 'puce-constat';
-        poserTon(pastilleAVerifier, 'verifier');
-        pastilleAVerifier.setAttribute('role', 'img');
-        droite.insertBefore(pastilleAVerifier, compteDeChangements ?? chevron);
-      }
-      const titre = titreDesAVerifier ?? String(aVerifier);
-      pastilleAVerifier.title = titre;
-      pastilleAVerifier.setAttribute('aria-label', titre);
-    } else {
-      pastilleAVerifier?.remove();
-      pastilleAVerifier = undefined;
+    if (!puce) {
+      puce = document.createElement('span');
+      puce.className = 'puce-constat';
+      poserTon(puce, ton);
+      puce.setAttribute('role', 'img');
+      droite.insertBefore(puce, avant);
     }
+    const libelle = titre ?? String(nombre);
+    puce.title = libelle;
+    puce.setAttribute('aria-label', libelle);
+    return puce;
   }
   poserLesComptes({ compte, bloquants, titreDesBloquants, aVerifier, titreDesAVerifier });
 

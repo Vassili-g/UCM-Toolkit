@@ -87,13 +87,13 @@ test('le champ et la carte étendue dans le DOM', async (t) => {
       });
       assert.deepEqual(resultat, { texte: '7 changements', nombre: '7', avant: true, zero: false });
     });
-    await t.test('7. la pastille bloquante précède le compte et porte son title', async () => {
+    await t.test('7. la puce rouge des bloquants, sans nombre, précède le compte et porte son title', async () => {
       const resultat = await page.evaluate(() => {
         const { droite } = carte({ bloquants: 1, titreDesBloquants: '1 point bloquant', compte: { nombre: 7, libelle: 'changements' } });
-        const pastille = droite.querySelector('.pastille-compte');
-        return { texte: pastille?.textContent, ton: pastille?.classList.contains('ton-bloquant'), titre: pastille?.title, avant: pastille?.nextElementSibling?.className, zero: !!carte({ bloquants: 0 }).droite.querySelector('.pastille-compte') };
+        const puce = droite.querySelector('.puce-constat.ton-bloquant');
+        return { texte: puce?.textContent, ton: puce?.classList.contains('ton-bloquant'), titre: puce?.title, avant: puce?.nextElementSibling?.className, zero: !!carte({ bloquants: 0 }).droite.querySelector('.puce-constat') };
       });
-      assert.deepEqual(resultat, { texte: '1', ton: true, titre: '1 point bloquant', avant: 'compte-changements', zero: false });
+      assert.deepEqual(resultat, { texte: '', ton: true, titre: '1 point bloquant', avant: 'compte-changements', zero: false });
     });
     await t.test('8. le constat ouvre le corps et reste son premier enfant', async () => {
       assert.deepEqual(await page.evaluate(() => { const constat = document.createElement('article'); const c = carte({ constat, deplie: false }); return [c.corps.firstChild === constat, c.corps.hidden, c.bouton.getAttribute('aria-expanded')]; }), [true, false, 'true']);
@@ -108,9 +108,9 @@ test('le champ et la carte étendue dans le DOM', async (t) => {
         const compte = c.droite.querySelector('.compte-changements'), chevron = c.droite.lastChild;
         c.poserLesComptes({ compte: { nombre: 1, retraits: true, libelle: 'retirée du dépôt' }, bloquants: 2, titreDesBloquants: '2 points bloquants' });
         const change = compte?.textContent === '1 retirée du dépôt' && c.droite.querySelector('.compte-changements') === compte;
-        const bloque = c.droite.querySelector('.pastille-compte')?.title;
+        const bloque = c.droite.querySelector('.puce-constat')?.title;
         c.poserLesComptes({ compte: { nombre: 0 }, bloquants: 0 });
-        const retire = !c.droite.querySelector('.compte-changements') && !c.droite.querySelector('.pastille-compte');
+        const retire = !c.droite.querySelector('.compte-changements') && !c.droite.querySelector('.puce-constat');
         c.poserLesComptes({ compte: { nombre: 1, libelle: 'changement' }, bloquants: 1, titreDesBloquants: '1 point bloquant' });
         return { change, bloque, retire, ajoute: c.droite.querySelector('.compte-changements')?.textContent, garde: c.droite.firstChild === autre && c.droite.lastChild === chevron };
       });
