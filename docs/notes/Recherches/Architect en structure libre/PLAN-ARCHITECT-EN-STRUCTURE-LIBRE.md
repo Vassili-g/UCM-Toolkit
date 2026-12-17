@@ -131,8 +131,10 @@ Les cases 5.8 à 5.13 corrigent le rapport réel d'un bouton en structure libre 
   - Fichiers : `packages/plugin-architect/src/constatsDuMoteur.ts`. Dépend de : 5.6, puis du commit de P22 sur ce fichier. Agent : Codex.
 - [ ] 5.12 C31 regroupé : une carte par fait (« AI et AI inverse n'ont pas de variante Floating ») au lieu d'une par combinaison absente.
   - Fichiers : `packages/kit/src/controles/oublis.ts`. Dépend de : 5.6, puis du commit de P55 sur `oublis.ts`. Agent : Codex.
-- [ ] 5.13 Durée de l'analyse : rejouer la capture du bouton (44 s pour 170 variantes) étape par étape, hors de Figma, et nommer les étapes coûteuses avant tout lot de vitesse.
-  - Fichiers : `_local/p46/`. Dépend de : 5.6. Agent : la conversation principale.
+- [x] 5.13 (mesure du 17 décembre) Durée de l'analyse : la capture du bouton (44 s dans Figma pour 170 variantes) rejouée hors de Figma. L'analyse y prend 2,9 s et rend les mêmes 249 constats : le temps de Figma vient des lectures. Elle lit 908 775 propriétés, dont 668 973 fois `id`, et appelle 3 480 `findAll`, 1 536 `getVariableByIdAsync` et 1 368 `getMainComponentAsync`. `composedSlotDependenciesParEtapes` (`packages/plugin-socle/src/composant/contract/slotRelations.ts`) lance 2 367 de ces `findAll`, un par appel pour les mêmes slots. La mémoire des champs (`creerMemoireDeChamps` de `analyse/inventaires.ts`) relit `id` à chaque lecture, environ 190 000 fois. Outil : `_local/p46/rapport-button-libre/compter.ts`.
+  - Dépend de : 5.6. Agent : la conversation principale.
+- [ ] 5.13b Vitesse de l'analyse : mémoriser les dépendances d'un slot pour toute l'analyse, et donner à la mémoire des champs une clé qui ne relit pas `id`. Mesurer dans Figma avant et après sur le même bouton. Le socle sert aussi l'Exporter : ses tests et ceux de l'Exporter passent avant le commit.
+  - Fichiers : `packages/plugin-socle/src/composant/contract/slotRelations.ts`, `analyse/inventaires.ts`. Dépend de : 5.13. Agent : implementeur-exigeant.
 
 Les lots des déclarations validées viennent ensuite, dans l'ordre des vagues de l'inventaire.
 
