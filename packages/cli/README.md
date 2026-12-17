@@ -112,7 +112,7 @@ is, and the command names what it left alone.
 | `.vscode/settings.json` | Binds `*.contract.json` to the JSON Schema of the installed package, so the editor validates as you read |
 | `.gitignore` | Keeps `ci-report.md` out of the repository; it is regenerated on every run |
 | `.github/workflows/ucm.yml` | Runs the check on every pull request and posts the report as a comment. On GitLab, `.gitlab/ucm.gitlab-ci.yml` and `.gitlab-ci.yml` replace it |
-| `.agents/skills/ucm-implementer/SKILL.md`, `.claude/skills/ucm-implementer/SKILL.md` | Two identical relays: an agent loads one before writing a component, and runs `ucm guide` at the pinned version |
+| `.agents/skills/ucm-implementer/SKILL.md`, `.claude/skills/ucm-implementer/SKILL.md` | Two identical relays: an agent loads one before writing a component, and runs `ucm guide` with the repository's installed CLI, or at the pinned version when it is missing |
 | `.ucm/conventions.md` | The repository's stack and writings, with its instructions in a comment |
 | `.ucm/gabarits/` | The templates of the installed stack adapter, when it publishes some |
 

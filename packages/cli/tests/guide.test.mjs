@@ -11,6 +11,7 @@ import test from "node:test";
 
 import { codeIdentifier } from "@ucm-kit/core/format";
 
+import { BASES_15 } from "../../kit/tests/banc/contrats-15.mjs";
 import { FICHIERS_EPINGLES } from "../src/fichiers-du-consommateur.mjs";
 import { guide, noyauEnDesaccord } from "../src/guide.mjs";
 import { executer } from "../src/ucm.mjs";
@@ -102,6 +103,45 @@ test("le contrat cible n'est pas recopié, et l'API de sa dépendance s'imprime"
   assert.doesNotMatch(sortie, /"variants"|^"st1": |^"v1": /m);
   assert.match(sortie, /Le contrat cible se lit dans son fichier\. Ce guide ne le recopie pas\./);
   assert.match(sortie, /### Dépendance Badge\n\n```json\n"props": /);
+});
+
+const HUBLOT = "components/Hublot/Hublot.contract.json";
+
+/** Un contrat 15.0 (banc du kit) dont seule la pièce `Volet` compose `Badge` : l'hôte n'a pas de `composes`. */
+function hublotAvecPiece() {
+  const valeur = BASES_15.base();
+  const signe = (figmaLayer) => ({ slot: figmaLayer.toLowerCase(), figmaLayer, composes: "Badge" });
+  valeur.viewStructures.p.children.push(signe("Signe"), signe("Signe2"));
+  valeur.viewComposes = { p: [{ component: "Badge", figmaLayer: "Signe" }, { component: "Badge", figmaLayer: "Signe2" }] };
+  valeur.variantViews.p.composes = "p";
+  valeur.pieces.Volet.composes = valeur.viewComposes.p;
+  return valeur;
+}
+
+test("12.1 : la dépendance d'une pièce s'imprime, une seule fois, et le graphe la suit", () => {
+  const { code, sortie, erreur } = lancer({ [HUBLOT]: hublotAvecPiece(), [BADGE]: contrat("Badge") }, [HUBLOT]);
+  assert.equal(code, 0, erreur);
+  assert.equal(sortie.split("### Dépendance Badge").length - 1, 1);
+});
+
+test("12.1 : l'hôte puis les pièces, sans doublon, dans l'ordre du contrat", () => {
+  const valeur = hublotAvecPiece();
+  valeur.viewStructures.h.children.push({ slot: "autre", figmaLayer: "Autre", composes: "Autre" });
+  valeur.viewComposes.h = [{ component: "Autre", figmaLayer: "Autre" }];
+  valeur.variantViews.h.composes = "h";
+  valeur.composes = valeur.viewComposes.h;
+  const { sortie } = lancer({ [HUBLOT]: valeur, [BADGE]: contrat("Badge"), "components/Autre/Autre.contract.json": contrat("Autre") }, [HUBLOT]);
+  const noms = [...sortie.matchAll(/### Dépendance (\w+)/g)].map(([, nom]) => nom);
+  assert.deepEqual(noms, ["Autre", "Badge"]);
+});
+
+test("12.2 : la dépendance est recopiée sans preferredValues, le reste à l'identique", () => {
+  const badge = contrat("Badge");
+  badge.props.icon = { type: "instance-swap", default: "1:2", preferredValues: [{ type: "COMPONENT", key: "cle-de-composant" }] };
+  const { sortie } = lancer({ [CARTE]: contrat("Carte", { dependances: ["Badge"] }), [BADGE]: badge });
+  const section = sectionDAide(sortie, "Dépendance Badge");
+  assert.doesNotMatch(section, /preferredValues|cle-de-composant/);
+  assert.ok(section.includes('"icon":{"type":"instance-swap","default":"1:2"}'), "le reste de la prop est recopié à l'identique");
 });
 
 test("une aide ne s'imprime que si sa caractéristique est présente", () => {

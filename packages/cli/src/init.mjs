@@ -11,7 +11,7 @@
  *
  * **Elle n'écrit aucune version du format**, nulle part : la configuration
  * n'en porte aucune (voir `configuration.mjs` du kit), et le paquet installé
- * dit ce qu'il lit. Les deux relais d'agent épinglent la CLI ; le workflow
+ * dit ce qu'il lit. Les deux relais d'agent lancent la CLI installée, et la version épinglée à défaut ; le workflow
  * lance celle que le repository installe.
  *
  * **`--components`, `--tokens` et `--implementation` décident une seule fois.** Le
@@ -317,7 +317,7 @@ function fichiers(version, chemins, { agents = true, gabarits = [], forge = "git
 
 /**
  * Le relais qu'un agent découvre dans `.agents/skills` ou `.claude/skills`. Il
- * épingle la CLI et renvoie à `ucm guide`, qui imprime la procédure et les
+ * lance la CLI installée du repository (la version épinglée à défaut) et renvoie à `ucm guide`, qui imprime la procédure et les
  * aides du contrat : le relais ne recopie aucune règle.
  */
 function relais(version) {
@@ -327,7 +327,9 @@ function relais(version) {
     "description: Implémenter ou modifier un composant décrit par un fichier *.contract.json. Charger avant d'écrire le code du composant.",
     "---",
     "",
-    `Lancer \`npx --yes @ucm-kit/cli@${version} guide <chemin du contrat>\`, puis suivre sa sortie.`,
+    "Lancer `node node_modules/@ucm-kit/cli/src/ucm.mjs guide <chemin du contrat>`, la CLI installée du repository, puis suivre sa sortie.",
+    "",
+    `Sans CLI installée, lancer \`npx --yes @ucm-kit/cli@${version} guide <chemin du contrat>\`.`,
     "",
   ].join("\n");
 }
