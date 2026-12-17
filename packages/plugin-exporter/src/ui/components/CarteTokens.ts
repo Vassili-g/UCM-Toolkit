@@ -7,6 +7,7 @@ import { normalizeName, tokenCssVariable, type SelectionDeTokens } from '@ucm-ki
 import type { ReleveDesCollections } from '../../tokens/collections';
 import { cocherUneCollection, cocherUneLibrary, cocherUnDossier, cocherUnMode, cocherUneExtension, cocherUnDossierDeStyles, cocherUneSorteDeStyles, rapprocherLeChoix, rangerLeChoix, type EtatDuChoix, type SorteDeStyles } from '../../tokens/choix';
 import type { VueDuChoix } from '../../tokens/vueDuChoix';
+import type { SourceDuChoix } from '../../tokens/rangement';
 import type { ConflitDePublication } from '../../tokens/exportTokens';
 import { creerCarteCochable, creerIntertitre, creerPileDeCarte, creerRangee, creerTitreDeRangees } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
@@ -88,6 +89,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
   let etat: EtatDuChoix | null = null;
   let publication: SelectionDeTokens | null = null;
   let nonLu = true;
+  let source: SourceDuChoix = 'defaut';
   let occupee = false;
   let alerte: string | null = null;
   let modesDeclares: Record<string, string> = {};
@@ -105,6 +107,9 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
 
   /** Les deux lignes grises d'une carte, séparées par le point médian de la maquette. */
   const ligneGrise = (gauche: string, droite: string) => `${gauche} · ${droite}`;
+  /** La ligne qui signale sur sa carte une collection ou une library absente du choix d'où viennent les cases. */
+  const mentionDApparue = (apparues: readonly string[], nom: string) =>
+    apparues.includes(nom) ? [source === 'publication' ? TEXTES.tokens.apparueDepuisLaPublication : TEXTES.tokens.apparueDepuisLeChoix] : [];
   const nombre = TEXTES.tokens.nombre;
   const restreinte = (c: EtatDuChoix['collections'][number]) => !c.exportee || Boolean(c.dossiers.length || c.modes.length || c.extensions.length);
   function compte(c: EtatDuChoix['collections'][number]): number {
@@ -150,8 +155,6 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     cartesCochables.clear();
     alerte = null;
     bloquants.filter(point => !sortesDuPoint(point).length && collectionsDuPoint(point, releve!).length === 0).forEach((point, rang) => alertes.append(creerCarteDeConstat(carteDePoint(point, `bloquant-export-${rang}`), {}, TEXTES.carteDeConstat)));
-    for (const nom of etat.apparues.collections) alertes.append(creerAlerte('info', { titre: TEXTES.tokens.collectionApparue(nom) }));
-    for (const nom of etat.apparues.libraries) alertes.append(creerAlerte('info', { titre: TEXTES.tokens.libraryApparue(nom) }));
     (vue?.blocages ?? []).filter(constat => !constat.variables.some(v => releve!.collections.some(c => c.id === v.collectionId))).forEach((constat, rang) => alertes.append(creerCarteDeConstat(carteDeConstatDeCollection(constat, `blocage-${rang}`), {}, TEXTES.carteDeConstat)));
     if (!nonLu && publication) {
       const publie = rapprocherLeChoix(releve, publication);
@@ -189,7 +192,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       const nombreDeBloquants = points.length + constats.filter(point => point.bloquant).length + conflits.length;
       const carteCollection = creerCarteCochable({
         signe: 'variable', bloquants: nombreDeBloquants, constat: nombreDeBloquants || constats.length || aVerifier.length ? constat : undefined,
-        libelleDeLaCase: TEXTES.tokens.exporterCollection(c.nom), depliable: true, pile: creerPileDeCarte(c.nom, [meta]),
+        libelleDeLaCase: TEXTES.tokens.exporterCollection(c.nom), depliable: true, pile: creerPileDeCarte(c.nom, [meta, ...mentionDApparue(etat.apparues.collections, c.nom)]),
         deplie: depliees.has(c.id),
         auDepliage(ouverte) { if (ouverte) depliees.add(c.id); else depliees.delete(c.id); },
         auChangement(coche) {
@@ -265,7 +268,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       const nombreDeVariables = vue?.libraries.find(({ key }) => key === l.key)?.nombreDeVariables ?? info.nombreDeVariables;
       const modes = info.modes.length === 1 ? TEXTES.tokens.unMode : info.modes.map(m => m.name).join(', ');
       const conflits = conflitsDe('library', l.key);
-      const pile = creerPileDeCarte(nom, [ligneGrise(TEXTES.tokens.variablesCitees(nombreDeVariables), l.exportee ? modes : TEXTES.tokens.nonPubliee)]);
+      const pile = creerPileDeCarte(nom, [ligneGrise(TEXTES.tokens.variablesCitees(nombreDeVariables), l.exportee ? modes : TEXTES.tokens.nonPubliee), ...mentionDApparue(etat.apparues.libraries, l.nom)]);
       const nature = document.createElement('span');
       nature.className = 'nature';
       nature.textContent = TEXTES.tokens.nature;
@@ -527,6 +530,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     pointsBloquants: () => bloquants.length,
     recevoirChoix(message) {
       etat = message.etat;
+      source = message.source;
       nonLu = message.nonLu;
       publication = message.publication ?? null;
       rendre();

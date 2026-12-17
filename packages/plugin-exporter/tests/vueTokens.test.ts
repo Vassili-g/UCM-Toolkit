@@ -54,14 +54,19 @@ test('5.5 les constats sont comptés sur la collection concernée', () => {
     variables: [{ id: 'v', nom: 'text', collectionId: 'theme', collectionNom: 'theme' }] }] });
   assert.deepEqual(cartes(t).map(c => c.querySelector('.pastille-compte')?.textContent ?? ''), ['', '', '1']);
 });
-test('5.5 les collections et libraries apparues sont nommées en tête', () => {
-  const etat = initial();
+test('une collection ou une library apparue porte sa mention sur sa carte, pas en tête', () => {
+  const lecture: ReleveDesCollections = { ...releve, libraries: [{ key: 'L1', nom: 'Socle partagé', modes: [], nombreDeVariables: 1 }] };
+  const etat = rapprocherLeChoix(lecture, null);
   etat.apparues = { collections: ['theme'], libraries: ['Socle partagé'] };
-  const t = ouvrir(etat);
-  const alertes = comme(t.vue('tokens').querySelector('.tokens-alertes'));
-  assert.ok(alertes.textContent.includes('theme'));
-  assert.ok(alertes.textContent.includes('Socle partagé'));
-  assert.equal(comme(t.vue('tokens').querySelector('.vue-tokens')).firstChild, alertes);
+  const lignes = (t: ReturnType<typeof ouvrir>, nom: string) =>
+    [...comme([...cartes(t)].find(c => c.querySelector('.nom')?.textContent.startsWith(nom))).querySelectorAll('.meta')].map(m => m.textContent);
+  for (const [source, mention] of [['publication', TEXTES.tokens.apparueDepuisLaPublication], ['poste', TEXTES.tokens.apparueDepuisLeChoix]] as const) {
+    const t = ouvrir(etat, { source }, lecture);
+    assert.ok(!comme(t.vue('tokens').querySelector('.tokens-alertes')).textContent.includes('theme'));
+    assert.ok(lignes(t, 'theme').includes(mention));
+    assert.ok(lignes(t, 'Socle partagé').includes(mention));
+    assert.ok(!lignes(t, 'primitives').includes(mention));
+  }
 });
 test('5.5 le choix différent de la publication est signalé sans changer les cases', () => {
   const etat = cocherUneCollection(initial(), 'theme', false);

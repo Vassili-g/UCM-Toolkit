@@ -373,3 +373,14 @@ test('les états de la durée et du format ouvrent la configuration après avoir
     }
   }
 });
+
+test('la galerie rend la mention « Nouvelle » sur la carte de la collection et de la library apparues, pas en tête', () => {
+  const etat = ETATS.find(e => e.id === 'tokens-collections-apparues');
+  assert.ok(etat?.existe);
+  const ui = monter();
+  for (const etape of etat.atteinte ?? []) if (etape.message) ui.recevoir(etape.message);
+  const marquees = ui.vue('tokens').querySelectorAll('.carte')
+    .filter(c => c.querySelectorAll('.meta').some(m => m.textContent === 'Nouvelle depuis la dernière publication'));
+  assert.equal(marquees.length, 2);
+  assert.ok(!comme(ui.vue('tokens').querySelector('.tokens-alertes')).textContent.includes('Nouvelle'));
+});

@@ -1715,7 +1715,6 @@ const choixInitialDesCollections = rapprocherLeChoix(COLLECTIONS_PRESENTES, null
 const collectionEcartee = cocherUneCollection(choixInitialDesCollections, 'c1', false);
 const dossierEcarte = cocherUnDossier(choixInitialDesCollections, 'c2', 'espacement', false);
 const aucuneCollection = choixInitialDesCollections.collections.reduce((etat, c) => cocherUneCollection(etat, c.id, false), choixInitialDesCollections);
-const nouvelleCollection = { ...choixInitialDesCollections, apparues: { collections: ['theme'], libraries: ['Socle partagé'] } };
 const collectionsAvecConstat = { ...COLLECTIONS_PRESENTES, constats: [{
   genre: 'alias-sans-cible', cibleId: 'absent', bloquant: true,
   variables: [{ id: 'v2', nom: 'espacement/cran-2', collectionId: 'c2', collectionNom: 'theme' }],
@@ -1731,6 +1730,7 @@ const COLLECTIONS_EN_CONFLIT = {
 };
 const choixAvecLibrary = rapprocherLeChoix(COLLECTIONS_AVEC_LIBRARY, null);
 const libraryCochee = cocherUneLibrary(choixAvecLibrary, 'socle-key', true);
+const nouvelleCollection = { ...choixAvecLibrary, apparues: { collections: [choixAvecLibrary.collections.at(-1).nom], libraries: ['Socle'] } };
 const choixEnConflit = cocherUneLibrary(rapprocherLeChoix(COLLECTIONS_EN_CONFLIT, null), 'socle-key', true);
 const vueDuChoix = (partiel) => ({ message: { type: 'vue-du-choix', vue: { libraries: [{ key: 'socle-key', nombreDeVariables: 62 }], conflits: [], blocages: [], ...partiel } } });
 const VUE_EN_CONFLIT = vueDuChoix({ conflits: [{ genre: 'prefixe-partage', cibleId: 'brands', porteurs: [
@@ -1871,7 +1871,7 @@ const ecransDesCollections = [
   ['tokens-collection-ecartee', 'Collection non publiée', collectionEcartee],
   ['tokens-dossier-ecarte', 'Compte réduit par un dossier écarté', dossierEcarte],
   ['tokens-constat-collection', 'Constat compté sur sa collection', choixInitialDesCollections, {}, collectionsAvecConstat],
-  ['tokens-collections-apparues', 'Collection et library nouvelles', nouvelleCollection],
+  ['tokens-collections-apparues', 'Collection et library nouvelles', nouvelleCollection, { source: 'publication' }, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({})]],
   ['tokens-library-decochee', 'Library décochée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({})]],
   ['tokens-library-cochee', 'Library cochée', libraryCochee, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({})]],
   ['tokens-library-conflit-prefixe', 'Library et collection au même préfixe', choixEnConflit, {}, COLLECTIONS_EN_CONFLIT, [VUE_EN_CONFLIT]],

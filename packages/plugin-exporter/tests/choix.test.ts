@@ -93,6 +93,24 @@ test('un renommage suivi de la création sous l\'ancien préfixe : la nouvelle a
   assert.equal(etat.collections.find((c) => c.prefixe === 'theme')?.origine, 'apparue');
 });
 
+test('un choix venu d’un autre fichier, sans aucune paire, ne nomme aucune apparue et garde l’état par défaut', () => {
+  const choix: SelectionDeTokens = {
+    collections: [{ prefixe: 'couleurs', ids: ['x1'], exportee: false }],
+    libraries: [{ prefixe: 'autre-socle', key: 'X', exportee: true }],
+  };
+  const lecture = releve([{ id: 'a', key: 'ka', nom: 'primitives' }], [{ key: 'L1', nom: 'Socle partagé' }]);
+  const etat = rapprocherLeChoix(lecture, choix);
+  assert.deepEqual(etat.apparues, { collections: [], libraries: [] });
+  assert.deepEqual(exportees(etat), exportees(rapprocherLeChoix(lecture, null)));
+  assert.equal(etat.libraries[0].exportee, false);
+});
+
+test('une seule paire suffit pour nommer les autres apparues', () => {
+  const choix: SelectionDeTokens = { collections: [{ prefixe: 'primitives', ids: ['ka'], exportee: true }], libraries: [] };
+  const etat = rapprocherLeChoix(releve([{ id: 'a', key: 'ka', nom: 'primitives' }, { id: 'b', key: 'kb', nom: 'theme' }], [{ key: 'L1', nom: 'Socle partagé' }]), choix);
+  assert.deepEqual(etat.apparues, { collections: ['theme'], libraries: ['Socle partagé'] });
+});
+
 test('deux collections qui échangent leurs préfixes gardent chacune leurs exclusions', () => {
   const choix: SelectionDeTokens = {
     collections: [
