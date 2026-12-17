@@ -206,6 +206,9 @@ export function calqueDe(constat: Constat, contexte: Pick<ContexteDePhrase, 'lay
 /** Le fait où le sandbox range la mention du layer d'un constat, calculée là où le relevé existe. */
 export const FAIT_DE_LA_MENTION_DU_LAYER = 'mentionDuLayer';
 
+/** Le fait que C31 pose en structure libre : Ignorer n'y existe pas, sa carte ne le propose plus. Il ne compte pas parmi les coordonnées de la variante absente. */
+export const FAIT_DE_LA_STRUCTURE_LIBRE = 'structureLibre';
+
 /** La mention que le sandbox a rangée dans les faits d'un constat, ou `null` quand le constat n'en porte pas ou qu'elle est illisible. */
 export function lireLaMentionDuLayer(faits: Constat['faits']): Mention | null {
   const brut = texte(faits[FAIT_DE_LA_MENTION_DU_LAYER]);
@@ -441,7 +444,7 @@ function precise(constat: Constat, contexte: Contexte, groupe: readonly Constat[
         : { phrase: T.mauvaiseCouche(token, couche), lieu, geste: T.mauvaiseCoucheStatut(admises) };
     }
     case 'C31':
-      return { phrase: T.variantAbsent(varianteCitee(contexte, Object.entries(faits).filter(([propriete]) => propriete !== FAIT_DE_LA_MENTION_DU_LAYER).map(([propriete, valeur]) => `${propriete}=${valeur}`).join(', '))), lieu: fixe(T.sectionVariants), geste: T.variantAbsentStatut };
+      return { phrase: T.variantAbsent(varianteCitee(contexte, Object.entries(faits).filter(([propriete]) => propriete !== FAIT_DE_LA_MENTION_DU_LAYER && propriete !== FAIT_DE_LA_STRUCTURE_LIBRE).map(([propriete, valeur]) => `${propriete}=${valeur}`).join(', '))), lieu: fixe(T.sectionVariants), geste: faits[FAIT_DE_LA_STRUCTURE_LIBRE] === undefined ? T.variantAbsentStatut : T.variantAbsentLibreStatut };
     case 'C32': {
       const token = sansPrefixe(texte(faits.token) ?? '', contexte.composant);
       if (faits.motif === 'forme-a-remplacer') return {

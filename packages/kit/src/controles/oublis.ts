@@ -5,6 +5,7 @@ import type { CatalogueDeReference } from './catalogue.js';
 import type { Constat } from './constat.js';
 import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estLaFamilleTaille, estUnePieceInterne, formesARemplacerDuToken, memeValeurDAxe, roleDesTokensPourLesValeurs, valeurDuTokenGroupe, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { lectureComplete, type LiaisonLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from './releve.js';
+import { FAIT_DE_LA_STRUCTURE_LIBRE } from './phrasesDesConstats.js';
 import { estDistante, libraryDuToken } from './remplacantDAlias.js';
 
 function* tokenDuVariant(
@@ -50,16 +51,25 @@ function* axesDesWrappers(releve: ReleveDeComposant, axes: ReturnType<typeof axe
 /**
  * C83 : un wrapper porte un axe que l'hôte n'a pas et aucun variant de l'hôte n'en expose l'instance, donc l'axe ne se choisit pas depuis
  * l'hôte. Seul `expose === false` accuse : `'inconnu'` et l'absence de lecture ne disent rien. Les layers visés sont les instances du
- * wrapper (`instanceDe.cle` vaut la clé du jeu), une par variant de l'hôte qui la pose.
+ * wrapper (`instanceDe.cle` vaut la clé du jeu), une par variant de l'hôte qui la pose. En structure libre (`libre`), aucun rôle ne se lit : un axe est une
+ * propriété de variant du wrapper, et l'hôte l'a quand il porte une propriété de variant de même nom (`formeReconnue`).
  */
-function* constatsDesAxesNonExposes(releve: ReleveDeComposant, axes: ReturnType<typeof axesDuReleve>, constats: Constat[]): Generator<void, void> {
+function* constatsDesAxesNonExposes(releve: ReleveDeComposant, axes: ReturnType<typeof axesDuReleve>, constats: Constat[], libre: boolean): Generator<void, void> {
+  const nomsDeLHote = new Set(releve.proprietes.filter((propriete) => propriete.type === 'VARIANT').map((propriete) => formeReconnue(propriete.nom)));
   for (const wrapper of releve.wrappers ?? []) {
     yield;
     if (wrapper.expose !== false) continue;
     const absents: string[] = [];
-    for (const [role, propriete] of Object.entries(axesDesProprietes(wrapper.proprietes)) as [AxeDuComposant, NonNullable<typeof axes[AxeDuComposant]>][]) {
-      yield;
-      if (!axes[role]) absents.push(propriete.nom);
+    if (libre) {
+      for (const propriete of wrapper.proprietes) {
+        yield;
+        if (propriete.type === 'VARIANT' && !nomsDeLHote.has(formeReconnue(propriete.nom))) absents.push(propriete.nom);
+      }
+    } else {
+      for (const [role, propriete] of Object.entries(axesDesProprietes(wrapper.proprietes)) as [AxeDuComposant, NonNullable<typeof axes[AxeDuComposant]>][]) {
+        yield;
+        if (!axes[role]) absents.push(propriete.nom);
+      }
     }
     if (!absents.length) continue;
     const variants: string[] = [];
@@ -392,14 +402,14 @@ export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: 
         yield;
         coordonnees.push(`${nom}=${combinaison[nom]}`);
       }
-      constats.push(constatDuComposant('C31', 'variants', 'verifier', coordonnees.join(','), combinaison));
+      constats.push(constatDuComposant('C31', 'variants', 'verifier', coordonnees.join(','), catalogue.architecture === 'libre' ? { ...combinaison, [FAIT_DE_LA_STRUCTURE_LIBRE]: 1 } : combinaison));
     }
     if (absentes > PLAFOND_DE_CONSTATS_DE_LA_MATRICE) {
       constats.push(constatDuComposant('C31', 'variants', 'info', 'et-autres', { genre: 'et-autres', autres: absentes - PLAFOND_DE_CONSTATS_DE_LA_MATRICE }));
     }
   }
 
-  yield* constatsDesAxesNonExposes(releve, axes, constats);
+  yield* constatsDesAxesNonExposes(releve, axes, constats, catalogue.architecture === 'libre');
 
   if (collection?.etat !== 'lue') return constats;
   const liees = new Set<string>();

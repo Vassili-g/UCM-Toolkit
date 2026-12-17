@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CODES_DES_CONSTATS, CONSTATS_DE_LA_STRUCTURE_LIBRE } from '../src/controles/index.js';
 
-test('la structure libre garde les liaisons natives prouvées, dans l’ordre du catalogue', () => {
-  assert.deepEqual(CONSTATS_DE_LA_STRUCTURE_LIBRE, ['C18', 'C21', 'C24', 'C25', 'C29', 'C41', 'C81', 'C86', 'C93', 'C96']);
+test('la structure libre garde les constats que le fichier prouve seul, dans l’ordre du catalogue', () => {
+  assert.deepEqual(CONSTATS_DE_LA_STRUCTURE_LIBRE, ['C18', 'C21', 'C24', 'C25', 'C29', 'C30', 'C31', 'C35', 'C41', 'C81', 'C83', 'C86', 'C89', 'C90', 'C91', 'C93', 'C96']);
 });
 
 test('chaque code de la liste est au catalogue et y porte la marque structureLibre', () => {

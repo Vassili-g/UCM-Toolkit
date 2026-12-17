@@ -253,6 +253,24 @@ test('hors UCM, un renommage coché est écrit et compté, et un rayon sans liai
   assert.deepEqual(await ecrireLesNomsDeCalques([renommage('c', ['v1-frame'])], direct.noms), { ecrites: ['c'], sautees: [], calques: 1 });
 });
 
+test('hors UCM, la correction de C90 désactive autoRename et pose le nom de la propriété ; regles, nom-de-valeur et exposition-instance restent refusées non-ucm (P46, 5.3)', async () => {
+  const refusees: Correction[] = [
+    { id: 'r1', sorte: 'regles', cible: { layer: 'jeu' }, avant: null, apres: { nom: 'x-badge' }, aRelire: { regle: 'r', avant: null } },
+    { id: 'n1', sorte: 'nom-de-valeur', cible: { layer: 'jeu', champ: 'Size' }, avant: 'sm', apres: { nom: 'small' }, aRelire: { regle: 'v', avant: 'sm' } },
+    { id: 'e1', sorte: 'exposition-instance', cible: { layer: 'v1-icone', layers: ['v1-icone'] }, avant: 'icon', apres: { nom: 'icon' }, aRelire: { regle: 'e', avant: 'icon' } },
+  ] as unknown as Correction[];
+  const libre = composant({ declaration: texteDeLArchitectureDuFichier(false) });
+  const rendu = await ecrireLeLot([renommageDuTexte('c-texte'), ...refusees], {}, libre.api);
+  assert.deepEqual(rendu.ecrites, ['c-texte']);
+  assert.deepEqual(rendu.sautees, refusees.map(({ id }) => ({ id, motif: 'non-ucm' })));
+  assert.equal(libre.layers.texte1.name, 'Label');
+  assert.deepEqual(libre.journal, ['nom:v1-texte:Label', 'autoRename:v1-texte:false', 'commitUndo']);
+  const ucm = composant({ declaration: texteDeLArchitectureDuFichier(true) });
+  const enUcm = await ecrireLeLot([renommageDuTexte('c-texte')], {}, ucm.api);
+  assert.deepEqual(enUcm.ecrites, ['c-texte']);
+  assert.deepEqual(ucm.journal, libre.journal);
+});
+
 test('le résumé compte les layers renommés au singulier et au pluriel', () => {
   assert.equal(resumeDuLot(0, 0, [], 0, 0, 0, 1), '1 layer renommé');
   assert.equal(resumeDuLot(0, 0, [], 0, 0, 0, 3), '3 layers renommés');

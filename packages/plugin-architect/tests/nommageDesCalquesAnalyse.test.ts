@@ -4,6 +4,7 @@ import test, { beforeEach } from 'node:test';
 
 import type { CatalogueDeReference, Constat, LayerLu, ReleveDeComposant } from '@ucm-kit/core/controles';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
+import { phraseDe, type PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 
 import type { PluginMessage } from '../src/messages';
 import { cleDeCible } from '../src/messages/questions';
@@ -39,7 +40,7 @@ function composantInvente(): ReleveDeComposant {
 
 const moteurVide = { warnings: [], parties: new Map(), localisations: new Map(), couverture: { etat: 'complete' } } as unknown as ResultatInterne;
 
-function lecteurs(releve: ReleveDeComposant, reglesLues?: Partial<ReleveDesRegles>): Lecteurs {
+function lecteurs(releve: ReleveDeComposant, reglesLues?: Partial<ReleveDesRegles>, moteur: ResultatInterne = moteurVide, libre = false): Lecteurs {
   return {
     async sujet() {
       return { cle: 'x-badge', noeud: { id: 'jeu' } as never, noeuds: ['jeu', 'v1', 'v2'] } satisfies SujetAAnalyser;
@@ -48,18 +49,18 @@ function lecteurs(releve: ReleveDeComposant, reglesLues?: Partial<ReleveDesRegle
       return { statut: 'lu', releve };
     },
     async catalogue() {
-      return catalogueVide;
+      return libre ? { ...catalogueVide, architecture: 'libre' } : catalogueVide;
     },
-    moteur: async () => ({ etat: 'calculee', interne: moteurVide }),
+    moteur: async () => ({ etat: 'calculee', interne: moteur }),
     ...(reglesLues === undefined ? {} : { regles: async () => ({ composant: { id: 'jeu', nom: 'x-badge' }, instancePresente: true, modele: { nom: 'x-badge', sections: [] }, manquantes: { nom: 'x-badge', sections: [] }, proprietes: [], documentees: [], presentes: [], ...reglesLues }) as unknown as ReleveDesRegles }),
   };
 }
 
-async function analyser(options: { architecture?: 'ucm' | 'absente'; releve?: ReleveDeComposant; regles?: Partial<ReleveDesRegles> } = {}) {
+async function analyser(options: { architecture?: 'ucm' | 'absente'; releve?: ReleveDeComposant; regles?: Partial<ReleveDesRegles>; moteur?: ResultatInterne } = {}) {
   const envoyes: PluginMessage[] = [];
   const declaration = options.architecture === 'absente' ? '' : JSON.stringify({ version: 1, ucm: true });
   const contexte: Contexte = { figma: { root: { getSharedPluginData: () => declaration } } as unknown as PluginAPI, envoyer: (message) => envoyes.push(message), surveillerLeDocument() {} };
-  await traiterAvec(lecteurs(options.releve ?? composantInvente(), options.regles))({ type: 'analyser', demande: 1 }, contexte);
+  await traiterAvec(lecteurs(options.releve ?? composantInvente(), options.regles, options.moteur, options.architecture === 'absente'))({ type: 'analyser', demande: 1 }, contexte);
   const final = envoyes.find((message): message is Extract<PluginMessage, { type: 'analyse' }> => message.type === 'analyse');
   assert.ok(final, 'l’analyse se termine');
   const constat = (code: string): Constat => {
@@ -87,9 +88,14 @@ test('une analyse d’un composant aux noms par défaut rend C89 avec ses lignes
   assert.equal(constat('C91').faits.reference1, 'Show icon#9:0');
 });
 
-test('hors structure UCM, l’analyse ne montre aucun constat de nom de layer : seuls ceux de la structure libre partent (P46)', async () => {
-  const { constats } = await analyser({ architecture: 'absente' });
-  assert.deepEqual(constats.filter(({ code }) => code === 'C89' || code === 'C90' || code === 'C91'), []);
+test('hors structure UCM, les constats de nom de layer partent : C89 sans candidat, C90 en correction exacte, C91 en question (P46, 5.3)', async () => {
+  const { constats, constat } = await analyser({ architecture: 'absente' });
+  assert.deepEqual(constats.filter(({ code }) => code === 'C89' || code === 'C90' || code === 'C91').map(({ code }) => code).sort(), ['C89', 'C90', 'C91']);
+  assert.equal(constat('C89').corrections, undefined);
+  assert.deepEqual(constat('C89').question?.candidats, []);
+  assert.deepEqual(constat('C90').corrections?.map(({ apres }) => apres), [{ nom: 'Label' }]);
+  assert.deepEqual(constat('C91').question?.candidats, []);
+  assert.equal(constat('C91').corrections, undefined);
 });
 
 test('sans catalogue, C89 garde une question sans candidat d’élément : une cible par frame, rien de proposé d’avance', async () => {
@@ -199,4 +205,74 @@ test('Annuler la réponse retire la correction saisie', async () => {
   await traiterLesQuestions({ type: 'annuler-reponse', analyse: banc.analyse, question: cle }, banc.contexte);
   assert.equal(correctionsDeLAnalyse(banc.analyse)?.has(cle), false);
   assert.equal((banc.envoyes.at(-1) as Extract<PluginMessage, { type: 'question-repondue' }>).correction, null);
+});
+
+// P46, 5.3 : C30, C31, C35 et C83 partent aussi en structure libre.
+
+function moteurAvec(points: readonly PointACorriger[], noeuds: Record<number, string[]> = {}): ResultatInterne {
+  const phrases = points.map(phraseDe);
+  return {
+    ...moteurVide, warnings: phrases, parties: new Map(points.map((point, rang) => [phrases[rang], point])),
+    localisations: new Map(Object.entries(noeuds).map(([rang, ids]) => [phrases[Number(rang)], ids])),
+  } as unknown as ResultatInterne;
+}
+const point = (famille: PointACorriger['famille'], titre: string): PointACorriger => ({ famille, titre, impact: 'Impact.', action: 'Action.' });
+const codesDe = (constats: readonly Constat[]): string[] => constats.map(({ code }) => code);
+const axe = (nom: string, valeurs: string[]): ReleveDeComposant['proprietes'][number] => ({ nom, type: 'VARIANT', valeurs, defaut: valeurs[0] });
+
+test('C30 : en structure libre, un fait de l’Exporter sur un champ que C25 ne juge pas donne C30, sans correction ni blocage', async () => {
+  const moteur = moteurAvec([point('variables', 'Layer « Bordure » : son stroke n’est relié à aucune variable.')], { 0: ['v1-frame'] });
+  const { constats } = await analyser({ architecture: 'absente', moteur });
+  const c30 = constats.filter(({ code }) => code === 'C30');
+  assert.equal(c30.length, 1);
+  assert.notEqual(c30[0].type, 'bloquant');
+  assert.equal(c30[0].correction, undefined);
+  assert.equal(c30[0].corrections, undefined);
+  assert.equal(c30[0].question, undefined);
+});
+
+test('C30 : le champ que C25 juge déjà ne donne pas de second constat, en structure libre', async () => {
+  const releve = composantInvente() as unknown as { variants: { layers: LayerLu[] }[] };
+  const fond = releve.variants[0].layers.find(({ id }) => id === 'v1-frame')!;
+  fond.peintures = [{ champ: 'fills', indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL', couleur: { r: 0.1, g: 0.2, b: 0.3, a: 1 } }];
+  const moteur = moteurAvec([point('variables', 'Layer « Frame 12 » : son fill n’est relié à aucune variable.')], { 0: ['v1-frame'] });
+  const { constats } = await analyser({ architecture: 'absente', releve: releve as unknown as ReleveDeComposant, moteur });
+  assert.ok(constats.some(({ code, layers }) => code === 'C25' && layers.includes('v1-frame')), 'témoin : C25 juge ce fill');
+  assert.deepEqual(constats.filter(({ code }) => code === 'C30'), []);
+});
+
+test('C35 : en structure libre, le point du moteur sur un calque masqué donne C35 ; un calque masqué sans point n’en donne pas', async () => {
+  const moteur = moteurAvec([point('disposition', 'Layer « Icône » : il est masqué, et aucune propriété ne pilote sa visibilité.')], { 0: ['v1-icone'] });
+  assert.deepEqual(codesDe((await analyser({ architecture: 'absente', moteur })).constats.filter(({ code }) => code === 'C35')), ['C35']);
+  const releve = composantInvente() as unknown as { variants: { layers: LayerLu[] }[] };
+  releve.variants[0].layers.find(({ id }) => id === 'v1-frame')!.visible = false;
+  assert.deepEqual((await analyser({ architecture: 'absente', releve: releve as unknown as ReleveDeComposant })).constats.filter(({ code }) => code === 'C35'), []);
+});
+
+test('C31 : en structure libre, une matrice à deux propriétés de deux options et trois variants donne C31 sur la combinaison absente', async () => {
+  const releve = composantInvente() as unknown as ReleveDeComposant & { variants: { id: string; nom: string; valeurs: Record<string, string>; layers: LayerLu[] }[] };
+  releve.proprietes = [axe('Ton', ['Clair', 'Sombre']), axe('Taille', ['Petite', 'Grande'])];
+  const [v1, v2] = releve.variants;
+  const v3 = { ...v1, id: 'v3', nom: 'Ton=Sombre, Taille=Petite', valeurs: { Ton: 'Sombre', Taille: 'Petite' } };
+  Object.assign(v1, { valeurs: { Ton: 'Clair', Taille: 'Petite' } }); Object.assign(v2, { valeurs: { Ton: 'Clair', Taille: 'Grande' } });
+  releve.variants.push(v3);
+  const { constats } = await analyser({ architecture: 'absente', releve });
+  const c31 = constats.filter(({ code }) => code === 'C31');
+  assert.deepEqual(c31.map(({ id }) => id), ['C31:Ton=Sombre,Taille=Grande']);
+  assert.equal(c31[0].correction, undefined);
+});
+
+test('C83 : en structure libre, un axe de la pièce que l’hôte n’expose pas donne C83, une question sans réponse cochée', async () => {
+  const releve = composantInvente() as unknown as ReleveDeComposant & { variants: { layers: LayerLu[] }[] };
+  releve.proprietes = [axe('Taille', ['sm', 'lg'])];
+  (releve as { wrappers?: unknown }).wrappers = [{
+    id: 'jeu-piece', cle: 'cle-piece', nom: '.anneau', expose: false, variants: [{ id: 'w1', nom: 'w1', valeurs: {}, liaisons: [] }],
+    proprietes: [axe('Teinte', ['A', 'B'])],
+  }];
+  releve.variants[0].layers.push(layer('v1-anneau', 'v1-racine', 'anneau', 'INSTANCE', { instanceDe: { cle: 'cle-piece', nom: '.anneau', distante: false, pilotee: null } }));
+  const { constat } = await analyser({ architecture: 'absente', releve });
+  const c83 = constat('C83');
+  assert.equal(c83.faits.proprietes, 'Teinte');
+  assert.equal(c83.correction, undefined);
+  assert.equal(c83.corrections, undefined);
 });
