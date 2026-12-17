@@ -42,6 +42,11 @@ export interface VueComposantUi extends VueDeCommande {
   afficher(message: MessageCible): boolean;
   /** La page que le parcours des règles charge, sur le nombre à charger. */
   suivreLaRecherche(rang: number, total: number): void;
+  /**
+   * Une autre destination relance l'analyse : la vue garde ce qu'elle montre, le geste grisé, jusqu'à `figer(false)`, qui rend
+   * d'un coup l'état reçu entre-temps.
+   */
+  figer(figee: boolean): void;
 }
 
 /** La vue du composant porte un geste, la création des règles. */
@@ -165,6 +170,7 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
 
   let analysee = false;
   let occupee = false;
+  let figee = false;
   /** Ce que le document laisse créer, `null` quand rien n'est à proposer. */
   let offre: Offre | 'creer-internes' | null = null;
   let progression: Progression | null = null;
@@ -251,6 +257,10 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
   }
 
   function rafraichir() {
+    if (figee) {
+      creer.disabled = true;
+      return;
+    }
     creer.setLabel(offre === 'creer-internes' ? 'Créer les règles des composants internes' : 'Créer les règles d’usage');
     creer.hidden = offre === null;
     // Un document sans source ne porte rien à copier, et un parcours inachevé ne
@@ -303,6 +313,11 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
     echouerPublication(message) { publication = false; progression = null; echec = message; rafraichir(); },
     garderTelechargement(filename, content) { telechargement = { filename, content }; rafraichir(); },
     afficherIdentique(texte) { publication = false; progression = null; identique = texte; rafraichir(); },
+
+    figer(valeur: boolean) {
+      figee = valeur;
+      rafraichir();
+    },
 
     marquerOccupee(valeur: boolean) {
       occupee = valeur;
