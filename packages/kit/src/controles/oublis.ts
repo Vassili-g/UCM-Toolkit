@@ -3,7 +3,7 @@ import { natureDuChamp } from '../referentiel/architecture.js';
 import { formeReconnue } from '../referentiel/reconnaissance.js';
 import type { CatalogueDeReference } from './catalogue.js';
 import type { Constat } from './constat.js';
-import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estLaFamilleTaille, estUnePieceInterne, formesARemplacerDuToken, memeValeurDAxe, roleDesTokensPourLesValeurs, valeurDuTokenGroupe, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
+import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estLaFamilleTaille, estUnePieceInterne, formesARemplacerDuToken, memeValeurDAxe, roleDesTokensPourLesValeurs, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { lectureComplete, type LiaisonLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from './releve.js';
 import { FAIT_DE_LA_STRUCTURE_LIBRE } from './phrasesDesConstats.js';
 import { estDistante, libraryDuToken } from './remplacantDAlias.js';
@@ -441,13 +441,10 @@ export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: 
   for (const token of tokens) {
     yield;
     let lecture = lectures.get(token);
-    if (!lecture) {
-      const valeur = valeurDuTokenGroupe(token);
-      if (valeur !== undefined) {
-        valeursDeVariant ??= yield* valeursDeVariantParNom(releve);
-        const portee = valeursDeVariant.get(valeur);
-        if (typeof portee === 'boolean') lecture = { sansVariant: !portee };
-      }
+    if (!lecture && token.valeursLibres !== undefined) {
+      // Un token lu librement (D1) n'est illisible que par son dernier segment : il est sans variant quand une valeur qu'il écrit n'est portée par aucun variant.
+      valeursDeVariant ??= yield* valeursDeVariantParNom(releve);
+      lecture = { sansVariant: token.valeursLibres.some(({ rang }) => valeursDeVariant!.get(formeReconnue(token.segments[rang])) === false) };
     }
     if (!lecture) {
       constats.push(constatDuComposant('C32', 'tokens', 'verifier', token.variable.cle, { token: token.variable.nom, motif: 'nom-illisible', ...sorteDuToken(token) }));

@@ -14,7 +14,7 @@ import type { CatalogueDeReference } from './catalogue.js';
 import { collectionDuCatalogue, variableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
 import { couleursDeLaPieceSansHote, proprietaireDesTokens, type ContexteDHote } from './contexteDHote.js';
-import { axesDuReleveParEtapes, estLaFamilleCouleur, roleDuToken, tokensDuComposantParEtapes, tokenVautPourLeLayer, valeurDuTokenGroupe, type TokenDuComposant } from './nommage.js';
+import { axesDuReleveParEtapes, estLaFamilleCouleur, roleDuToken, tokensDuComposantParEtapes, tokenVautPourLeLayer, type TokenDuComposant } from './nommage.js';
 import type { LayerLu, LiaisonLue, ReleveDeComposant, VariantLu } from './releve.js';
 import { identiteDuCalque, layersVisiblesDuVariant, lectureManquee, peintureVisible } from './releve.js';
 
@@ -361,10 +361,10 @@ function* lecteurDeLaCouleurDesIcones(
   };
 }
 
-/** Un token groupé par variant (`Hôte/Info/Puce/Color/icon`), que la grammaire ne lit pas, se juge par sa forme à cinq segments. */
+/** Un token que la grammaire ne lit pas (`Hôte/Info/Puce/Color/icon`) se juge par la famille `Color` qu'un de ses segments d'intérieur écrit et par son dernier segment. */
 function estUnTokenDePremierPlan(token: TokenDuComposant): boolean {
   const { variable } = token;
-  const enCouleur = token.lecture.length > 0 ? estLaFamilleCouleur(token.segments[1] ?? '') : valeurDuTokenGroupe(token) !== undefined;
+  const enCouleur = token.lecture.length > 0 ? estLaFamilleCouleur(token.segments[1] ?? '') : token.valeursLibres !== undefined && token.segments.slice(1, -1).some(estLaFamilleCouleur);
   return variable.type === 'COLOR' && variable.etat === 'presente' && enCouleur && ROLES_DE_PREMIER_PLAN.includes(roleDuToken(token) ?? '');
 }
 

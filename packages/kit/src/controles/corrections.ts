@@ -9,7 +9,7 @@ import { liaisonsDePeintureDUneLibraryAbsente, longueurDuLayer, verdictDeLaValeu
 import type { Constat, Correction } from './constat.js';
 import { axesDuReleve, axesDuReleveParEtapes, candidatsLibresParEtapes, estLaFamilleCouleur, estUnePieceInterne, etatReconnu, memeValeurDAxe, rangDuSegmentDAxe, roleDuToken, segmentDAxe, segmentEcritPourLaValeur, tokenVautPourLeLayer, tokensDuComposant, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { scopeAdmetLeChamp } from './portees.js';
-import { nomLibrePourLaVariante, varianteSansTokenLibre } from './nommage.js';
+import { convientALaVariante, nomLibrePourLaVariante, proprieteDuTokenLibre, varianteSansTokenLibre } from './nommage.js';
 import { rolesAdmisDuLayer } from './mapping.js';
 import { combinaisonDesModesParDefaut, combinaisonDuLayer, couleurDeLiaison, type NiveauWcag } from './accessibilite.js';
 import { gardeLeDessin, memeCouleur } from './gardeDuDessin.js';
@@ -168,7 +168,9 @@ function* corrigerEnsemble(constat: Constat, autres: readonly Constat[], releve:
     const segmentActuel = axe && segmentDAxe(token, axe[0], axes);
     const rang = axe ? rangDuSegmentDAxe(token, axe[0], axes) : -1;
     if (!axe || !valeur || !segmentActuel || rang < 0 || rang >= segments.length) return undefined;
-    segments[rang] = segmentEcritPourLaValeur(tokens, rang, axe[0], valeur);
+    // Un token lu librement prend l'écriture qu'un token frère donne à la valeur (`nomLibrePourLaVariante`), comme sa carte seule.
+    if (token.valeursLibres !== undefined && varianteSansTokenLibre(variant, token.motsLibres)) return undefined;
+    segments[rang] = token.valeursLibres !== undefined ? nomLibrePourLaVariante(token, variant, tokens, axe[1].nom).split('/')[rang] : segmentEcritPourLaValeur(tokens, rang, axe[0], valeur);
     noms.push(`${axe[1].nom}=${valeur}`);
     if (axe[0] === 'etat' && etatReconnu(valeur) === 'hover' && etatReconnu(segmentActuel) === 'default') versHover = true;
   }
@@ -540,6 +542,12 @@ function* tokensDeTailleDuLayer(index: IndexDeCorrection, layer: LayerLu, varian
   for (const token of tokens) {
     yield;
     if (token.variable.type !== 'FLOAT') continue;
+    if (token.lecture.length === 0) {
+      // Un token lu librement qui porte une valeur de variant : sa propriété est son dernier segment, ses valeurs sont celles du variant.
+      const libre = proprieteDuTokenLibre(token);
+      if (libre && proprietes.includes(libre) && token.valeursLibres?.length && variant && convientALaVariante(token, variant)) retenus.push(token);
+      continue;
+    }
     const propriete = token.lecture.find((segment) => segment.role === 'propriete');
     if (!propriete?.terme || !proprietes.includes(propriete.terme)) continue;
     let compatible = true;
@@ -575,7 +583,7 @@ export function clesDesTokensDeTailleAttendus(releve: ReleveDeComposant, catalog
   const proprietes = new Set([...champs].flatMap((champ) => proprietesDeComposantDuChamp(champ)));
   if (proprietes.size === 0) return [];
   return tokensDuComposant(releve, catalogue, { types: ['FLOAT'] })
-    .filter((token) => proprietes.has(token.lecture.find((segment) => segment.role === 'propriete')?.terme ?? ''))
+    .filter((token) => proprietes.has(token.lecture.find((segment) => segment.role === 'propriete')?.terme ?? (token.valeursLibres?.length ? proprieteDuTokenLibre(token) : undefined) ?? ''))
     .map((token) => token.variable.cle);
 }
 
@@ -589,8 +597,8 @@ function* corrigerAxe(constat: Constat, releve: ReleveDeComposant, catalogue: Ca
   const tokens = yield* index.tokens();
   const token = tokens.find((entree) => entree.variable.nom === nomToken);
   if (!nomToken || !variant || !layer || !liaison || !token) return undefined;
-  if (index.libre) {
-    if (varianteSansTokenLibre(variant, catalogue.motsDesVariants)) return undefined;
+  if (token.valeursLibres !== undefined) {
+    if (varianteSansTokenLibre(variant, token.motsLibres)) return undefined;
     const nom = nomLibrePourLaVariante(token, variant, tokens, nomAxe);
     const candidats = presentesDeLaCollection(index, nom, liaison).filter((v) => v.type === token.variable.type && v.cle !== token.variable.cle);
     if (candidats.length !== 1) return question(constat, candidats);
@@ -642,7 +650,13 @@ export function* candidatsDeCouleur(
     parcourus += 1;
     if (parcourus % 256 === 0) yield;
     const { variable } = token;
-    if (variable.type !== 'COLOR' || token.lecture.length === 0) continue;
+    if (variable.type !== 'COLOR') continue;
+    if (token.lecture.length === 0) {
+      // Un token lu librement qui porte une valeur de variant vaut pour les variants que ses valeurs désignent ; son rôle se juge comme celui des autres.
+      const role = token.valeursLibres?.length ? roleDuToken(token) : undefined;
+      if (role && roles.includes(role) && convientALaVariante(token, variant)) candidats.push(variable);
+      continue;
+    }
     if (!estLaFamilleCouleur(variable.nom.split('/')[1] ?? '')) continue;
     const role = roleDuToken(token);
     if (!role || !roles.includes(role)) continue;
