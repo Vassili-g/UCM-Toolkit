@@ -25,8 +25,6 @@ type DepotsIllisibles = Extract<PluginMessage, { type: 'depots-illisibles' }>;
 export type VueDuTiroir = 'destination' | 'ajout' | 'gestion';
 
 export interface OptionsListeDesDepots {
-  /** Le designer a choisi une destination : le tiroir se referme. */
-  auChoisir: () => void;
   /** Les boutons « Ajouter un dépôt » et « Gérer les dépôts » de la liste. */
   auDemanderLaVue: (vue: Extract<VueDuTiroir, 'ajout' | 'gestion'>) => void;
   /** Le formulaire d'ajout a enregistré un dépôt, ou a été annulé (`id` nul). */
@@ -52,7 +50,7 @@ export interface ListeDesDepotsUi {
   liberer(): void;
 }
 
-export function createListeDesDepots({ auChoisir, auDemanderLaVue, auFermerLAjout }: OptionsListeDesDepots): ListeDesDepotsUi {
+export function createListeDesDepots({ auDemanderLaVue, auFermerLAjout }: OptionsListeDesDepots): ListeDesDepotsUi {
   const destination = document.createElement('div');
   destination.className = 'destinations-du-tiroir';
 
@@ -149,7 +147,7 @@ export function createListeDesDepots({ auChoisir, auDemanderLaVue, auFermerLAjou
     return bouton;
   }
 
-  /** La liste des destinations : un dépôt par option, le poste, puis les deux actions. */
+  /** La liste des destinations : un dépôt par option, le poste, puis les deux actions. Choisir garde le tiroir ouvert : le `settings` qui suit y marque la nouvelle destination. */
   function rendreLaDestination(reglages: ReglagesPublics) {
     // Sans dépôt actif, ou en export local, l'export est téléchargé : l'option du poste est celle qui est choisie.
     const surLePoste = reglages.exportLocal || reglages.actif === null;
@@ -160,7 +158,6 @@ export function createListeDesDepots({ auChoisir, auDemanderLaVue, auFermerLAjou
       active: !surLePoste && depot.id === reglages.actif,
       auClic: () => {
         if (surLePoste || depot.id !== reglages.actif) versSandbox({ type: 'activer-depot', id: depot.id });
-        auChoisir();
       },
     }));
     const optionDuPoste = creerOptionDeDestination({
@@ -170,7 +167,6 @@ export function createListeDesDepots({ auChoisir, auDemanderLaVue, auFermerLAjou
       active: surLePoste,
       auClic: () => {
         if (!surLePoste) versSandbox({ type: 'export-local', valeur: true });
-        auChoisir();
       },
     });
     const actions = document.createElement('div');

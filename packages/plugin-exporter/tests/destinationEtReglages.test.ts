@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { comme, ElementDeTest, textes } from '../../plugin-socle/tests/aides/domDeTest';
+import { comme, ElementDeTest, NoeudDeTest, textes } from '../../plugin-socle/tests/aides/domDeTest';
 import { cocherUneCollection, rapprocherLeChoix } from '../src/tokens/choix';
 import type { ReleveDesCollections } from '../src/tokens/collections';
 import { TEXTES } from '../src/ui/textes';
@@ -212,14 +212,12 @@ test('changer de destination par le tiroir : chaque destination retrouve son pro
 
   options(t)[1].clic();
   assert.deepEqual(t.envois.at(-1), { type: 'activer-depot', id: GITLAB.id });
-  assert.equal(tiroir(t).hidden, true, 'choisir referme le tiroir');
-  assert.equal(actif(), selecteur(t));
+  assert.equal(tiroir(t).hidden, false, 'choisir garde le tiroir ouvert, sur la liste des destinations');
   choix.set(JSON.stringify(['gitlab', 'atelier/gabarit-de-test', 'recette', true]), choixSansTheme());
   sur(reglages([GITHUB, GITLAB], GITLAB.id), choixSansTheme());
   assert.equal(nom(t), 'gabarit-de-test');
   assert.equal(resume(t), '40 variables · 2 collections');
 
-  selecteur(t).clic();
   assert.deepEqual(options(t).map((option) => option.getAttribute('aria-pressed')), ['false', 'true', 'false']);
   options(t)[2].clic();
   assert.deepEqual(t.envois.at(-1), { type: 'export-local', valeur: true });
@@ -227,7 +225,6 @@ test('changer de destination par le tiroir : chaque destination retrouve son pro
   assert.equal(nom(t), TEXTES.destination.surCePoste);
   assert.equal(selecteur(t).querySelector('.branche-de-destination'), null);
   assert.equal(actions(t)[0].textContent, TEXTES.publication.telecharger);
-  selecteur(t).clic();
   assert.deepEqual(options(t).map((option) => option.getAttribute('aria-pressed')), ['false', 'false', 'true']);
 
   options(t)[0].clic();
@@ -246,7 +243,7 @@ test('choisir la destination déjà active n’envoie rien', () => {
   selecteur(t).clic();
   options(t)[0].clic();
   assert.equal(t.envois.length, avant);
-  assert.equal(tiroir(t).hidden, true);
+  assert.equal(tiroir(t).hidden, false);
 });
 
 test('sans dépôt actif, la destination est le poste et son option est celle qui est choisie', () => {
@@ -524,4 +521,31 @@ test('changer de destination garde la vue des tokens : cases et Publier grisés,
   assert.equal(etat(t).textContent, '60 variables · 3 collections');
   assert.ok(cases().every((c) => !c.disabled));
   assert.equal(actions(t)[0].disabled, false);
+});
+
+test('changer de destination garde le tiroir sur la liste et ne fait pas remonter l’écran', () => {
+  const t = monter('tokens');
+  t.recevoir(reglages([GITHUB, GITLAB], GITHUB.id));
+  lireLeFichier(t);
+  const page = { scrollTop: 300 };
+  Object.defineProperty(document, 'scrollingElement', { value: page, configurable: true });
+  // Le navigateur borne le défilement quand une liste se vide un instant : le double du DOM le simule à chaque remplacement.
+  const remplacer = NoeudDeTest.prototype.replaceChildren;
+  NoeudDeTest.prototype.replaceChildren = function (this: NoeudDeTest, ...enfants: Parameters<typeof remplacer>) {
+    page.scrollTop = 0;
+    return remplacer.apply(this, enfants);
+  };
+  try {
+    selecteur(t).clic();
+    options(t)[1].clic();
+    page.scrollTop = 300;
+    t.recevoir(reglages([GITHUB, GITLAB], GITLAB.id));
+    lireLeFichier(t, choixSansTheme());
+    assert.equal(page.scrollTop, 300);
+    assert.equal(tiroir(t).hidden, false);
+    assert.deepEqual(options(t).map((option) => option.getAttribute('aria-pressed')), ['false', 'true', 'false']);
+  } finally {
+    NoeudDeTest.prototype.replaceChildren = remplacer;
+    Reflect.deleteProperty(document, 'scrollingElement');
+  }
 });
