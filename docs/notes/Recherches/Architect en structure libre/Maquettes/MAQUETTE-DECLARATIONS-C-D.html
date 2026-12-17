@@ -12,8 +12,8 @@
 </head>
 <body class="maquette-c-d">
   <h1>Structure libre, déclarations C et D</h1>
-  <p>Hors UCM, Architect ne sait pas quelle collection doit en citer une autre, ni quels groupes sont deux versions d’un même thème. Il tait donc les défauts qui en dépendent. Exemples : une couleur tapée au lieu d’un alias dans deux marques, une variable de la branche sombre qui cite la branche claire, un nom présent d’un seul côté.</p>
-  <p>Après, la Configuration porte deux déclarations de la library. C propose une règle par collection, d’après ce qu’elle cite aujourd’hui, et le designer coche celles qu’il veut tenir. D propose les groupes frères aux noms presque égaux, et le designer dit s’ils sont parallèles. Le mode Tokens montre ensuite les constats qui en découlent. Les écrans viennent de la galerie sombre d’Architect. Les noms de la library sont inventés.</p>
+  <p>Architect a besoin de vos choix pour vérifier les alias entre collections et comparer deux groupes comme Mode/clair et Mode/sombre. Sans ces choix, il ne signale ni les valeurs saisies à la place des alias attendus ni les différences entre ces groupes.</p>
+  <p>Dans l’onglet Library de la Configuration, cochez les règles d’alias à suivre. Choisissez les groupes à comparer. Le mode Tokens signalera ensuite les variables qui ne suivent pas vos choix. Les écrans viennent de la galerie sombre d’Architect. Les noms de la library sont inventés.</p>
   <main>
     <div class="trio">
       <figure><figcaption>Configuration, avant (<code>configuration-collections-des-tokens</code>)</figcaption><iframe id="avant" title="Configuration, avant"></iframe></figure>
@@ -22,9 +22,9 @@
         <iframe id="apres" title="Configuration, après"></iframe>
         <ol class="legende">
           <li>C et D ont leur onglet, Library, comme A et B ont l’onglet Composants (Q7).</li>
-          <li>C. Une règle par collection qui cite une autre collection, avec le nombre de variables qui la suivent déjà. Aucune règle n’arrive cochée : une majorité ne prouve pas l’intention. Ici, le designer a coché la règle de Mode.</li>
-          <li>D. Une ligne par paire de groupes frères dont les noms se recouvrent presque, avec le nombre de noms communs. La bascule réelle du niveau de contraste porte la réponse. Une différence gardée depuis une carte se compte sur sa ligne.</li>
-          <li>Sans réponse, Architect ne compare pas ces deux groupes.</li>
+          <li>Cochez les règles d’alias que vos collections doivent suivre. Le nombre indique combien de variables suivent déjà chaque règle. Aucune règle n’est cochée au départ. Ici, le designer a coché la règle de Mode.</li>
+          <li>Choisissez « Comparer » si les deux groupes contiennent deux versions d’un thème. Choisissez « Indépendants » sinon. Le nombre indique combien de noms de variables sont présents des deux côtés. Chaque différence gardée depuis une carte se compte sur cette ligne.</li>
+          <li>Choisissez une réponse pour Layout/desktop et Layout/mobile. Sans réponse, Architect ne compare pas ces groupes.</li>
         </ol>
       </figure>
       <figure>
@@ -32,9 +32,9 @@
         <iframe id="panneau" class="large" title="Mode Tokens, constats des déclarations"></iframe>
         <ol class="legende" start="5">
           <li>L’alerte « Ce fichier n’est pas déclaré UCM » laisse place à une mention discrète de la structure, avec « Changer », qui ouvre la Configuration. Un fichier UCM lit « Structure UCM ». Règles, propre à la structure UCM, sort des onglets hors UCM (décision du mainteneur, Q6).</li>
-          <li>C. Une couleur tapée dans deux modes, contre la règle cochée. La carte cite la règle de la Configuration. La mention perd la pastille « theme », un rôle UCM qu’un fichier libre n’a pas (Q5).</li>
-          <li>D. Une variable de la branche sombre cite la branche claire. « Garder ce lien » range une exception dans la déclaration D, car Ignorer n’existe pas hors UCM.</li>
-          <li>D. Un nom présent d’un seul côté, avec le nom le plus proche de l’autre côté. « Garder cette différence » range aussi une exception.</li>
+          <li>Remplacez les valeurs saisies dans marque-c et marque-d par des alias de Couleurs. La règle cochée pour Mode demande ces alias. La carte n’affiche plus la pastille « theme » propre à UCM (Q5).</li>
+          <li>Choisissez un alias vers le groupe sombre pour remplacer celui vers le groupe clair. Si ce lien est voulu, cliquez sur « Garder ce lien ». Architect ne signalera plus ce lien.</li>
+          <li>Donnez le même nom aux deux variables si elles ont le même rôle. Si les noms différents sont voulus, cliquez sur « Garder cette différence ». Architect ne signalera plus cette différence.</li>
         </ol>
       </figure>
     </div>

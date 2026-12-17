@@ -31,9 +31,9 @@ function paire(doc, morceaux, communs, choix, modele) {
   const texte = element(doc, 'span', 'maquette-phrase');
   texte.append(phrase(doc, morceaux), element(doc, 'span', 'config-detail maquette-sous', communs));
   const bascule = modele.cloneNode(true);
-  bascule.setAttribute('aria-label', 'Lien entre les deux groupes');
+  bascule.setAttribute('aria-label', 'Comparer les deux groupes');
   const [oui, non] = bascule.querySelectorAll('.bascule-choix');
-  oui.textContent = 'Parallèles';
+  oui.textContent = 'Comparer';
   non.textContent = 'Indépendants';
   oui.setAttribute('aria-pressed', String(choix === 'oui'));
   non.setAttribute('aria-pressed', String(choix === 'non'));
@@ -53,19 +53,19 @@ function configurationApres() {
 
   const regles = element(doc, 'div', 'config-liste');
   regles.append(
-    regle(doc, ['Chaque couleur de ', 'Mode', ' cite une variable de ', 'Couleurs'], '412 sur 499', true),
-    regle(doc, ['Chaque variable de ', 'Btn', ' cite une variable de ', 'Mode'], '36 sur 40'),
+    regle(doc, ['Chaque couleur de ', 'Mode', ' est un alias d’une variable de ', 'Couleurs'], '412 alias sur 499', true),
+    regle(doc, ['Chaque variable de ', 'Btn', ' est un alias d’une variable de ', 'Mode'], '36 alias sur 40'),
   );
-  const liens = section(doc, 'Liens entre collections',
-    'Architect propose une règle par collection, d’après les variables qu’elle cite aujourd’hui. Cochez celles que vos tokens doivent suivre. Architect signale alors chaque variable qui ne suit pas une règle cochée.',
+  const liens = section(doc, 'Alias entre collections',
+    'Un alias utilise la valeur d’une autre variable. Architect propose ces règles à partir des alias de vos collections. Cochez les règles que vos variables doivent suivre. Aucune règle n’est cochée au départ. Le mode Tokens signalera chaque variable qui ne suit pas une règle cochée.',
     regles);
   repere(regles, 2);
 
   const paires = element(doc, 'div', 'config-liste');
   const enAttente = paire(doc, ['', 'Layout/desktop', ' et ', 'Layout/mobile'], '40 noms en commun sur 44', null, modele);
   paires.append(paire(doc, ['', 'Mode/clair', ' et ', 'Mode/sombre'], '118 noms en commun sur 121 · 1 différence gardée', 'oui', modele), enAttente);
-  const branches = section(doc, 'Branches parallèles',
-    'Architect propose les groupes frères qui portent presque les mêmes noms. Dites s’ils sont deux versions d’un même thème : Architect compare alors leurs noms et leurs alias. Les modes d’une collection se comparent sans réglage.',
+  const branches = section(doc, 'Comparer deux groupes',
+    'Des groupes comme Mode/clair et Mode/sombre peuvent contenir deux versions d’un thème sans utiliser les modes Figma. Architect propose les paires qui ont presque les mêmes noms de variables. Choisissez « Comparer » pour deux versions d’un thème ou « Indépendants » pour des groupes sans rapport. Le mode Tokens signalera les alias entre ces groupes et les noms présents d’un seul côté. Sans choix, Architect ne compare pas ces groupes. Les modes Figma d’une même collection se comparent sans réglage.',
     paires);
   repere(paires, 3);
   repere(enAttente, 4);
@@ -127,18 +127,18 @@ function panneauApres() {
   const modele = alias.querySelector('.carte-constat');
   const regle = carteTokens(modele, {
     ton: 'corriger', mot: 'À corriger', chemin: 'Mode/lien/visite',
-    texte: 'Cette couleur est tapée dans les modes marque-c et marque-d. La Configuration demande que chaque couleur de Mode cite une variable de Couleurs.',
-    geste: 'Liez-la à une variable de Couleurs dans ces deux modes', boutons: ['Ouvrir la fiche'],
+    texte: 'Cette couleur a une valeur saisie directement dans les modes marque-c et marque-d. Vous avez choisi que chaque couleur de Mode soit un alias d’une variable de Couleurs.',
+    geste: 'Remplacez la valeur par un alias de Couleurs dans chacun de ces deux modes', boutons: ['Ouvrir la fiche'],
   });
   const soeur = carteTokens(modele, {
     ton: 'verifier', mot: 'À vérifier', chemin: 'Mode/sombre/degrade/debut',
-    texte: 'Cette variable cite Mode/clair/primaire, une variable de la branche clair.',
-    geste: 'Citez la variable de la branche sombre, ou gardez ce lien s’il est voulu', boutons: ['Ouvrir la fiche', 'Garder ce lien'],
+    texte: 'Cette variable du groupe sombre est un alias de Mode/clair/primaire. Vous avez choisi de comparer les groupes clair et sombre.',
+    geste: 'Choisissez une variable du groupe sombre pour cet alias ou cliquez sur « Garder ce lien » si ce lien est voulu', boutons: ['Ouvrir la fiche', 'Garder ce lien'],
   });
   const manquante = carteTokens(modele, {
     ton: 'verifier', mot: 'À vérifier', chemin: 'Mode/sombre/puce/inactive',
-    texte: 'Cette variable n’a pas d’équivalent dans la branche clair. Le nom le plus proche est Mode/clair/puce/non-choisie.',
-    geste: 'Renommez l’une des deux, ou gardez cette différence', boutons: ['Ouvrir la fiche', 'Garder cette différence'],
+    texte: 'Le groupe clair ne contient pas de variable nommée puce/inactive. Le nom le plus proche est Mode/clair/puce/non-choisie.',
+    geste: 'Donnez le même nom aux deux variables si elles ont le même rôle ou cliquez sur « Garder cette différence »', boutons: ['Ouvrir la fiche', 'Garder cette différence'],
   });
   // Chaque carte vit dans le groupe de sa section : les nouvelles prennent la place des cartes d'origine.
   modele.parentElement.replaceChildren(regle, soeur);
