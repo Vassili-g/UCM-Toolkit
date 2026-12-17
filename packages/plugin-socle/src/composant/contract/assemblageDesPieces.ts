@@ -133,23 +133,39 @@ type Proprietaire = {
   conflitsDeRole: string[];
 };
 
-/** Les icônes du propriétaire, des dépendances et des règles prêtées par l'exposant. */
-function iconesDe(analyse: Analyse): { definitions: Record<string, IconDefinition>; calques: Record<string, string> } {
-  const { icons, iconesEn15 } = analyse.pourLaPublication;
-  return { definitions: { ...icons, ...iconesEn15.icons }, calques: iconesEn15.calques };
+/**
+ * Les icônes du propriétaire, des dépendances et des règles prêtées par l'exposant, avec le calque que chacune désigne (`figmaName`
+ * nomme le glyphe affiché, F21) et, pour une définition par glyphe, les variantes où ce glyphe s'affiche.
+ */
+function iconesDe(analyse: Analyse): {
+  definitions: Record<string, IconDefinition>;
+  calques: ReadonlyMap<string, string>;
+  scindees: ReadonlyMap<string, ReadonlySet<string>>;
+} {
+  const { icons, suiviDesIcones, iconesEn15 } = analyse.pourLaPublication;
+  return {
+    definitions: { ...icons, ...iconesEn15.icons },
+    calques: new Map([...suiviDesIcones.calques, ...Object.entries(iconesEn15.calques)]),
+    scindees: new Map([...suiviDesIcones.scindees, ...iconesEn15.scindees]),
+  };
 }
 
-/** Les emplacements d'icône d'une vue : une définition se place quand un seul calque publié porte son nom. */
+/**
+ * Les emplacements d'icône d'une vue : une définition se place quand un seul calque publié porte son nom. Une définition par glyphe
+ * se place seulement dans les vues de la variante `nodeId` où ce glyphe s'affiche : le calque porte le même nom dans toutes.
+ */
 async function placerLesIcones(
   analyse: Analyse,
   structure: ExtractedContractVariant['structure'],
   placees: Set<string>,
+  nodeId: string,
 ): Promise<Record<string, VariantIconPlacement>> {
-  const { definitions, calques } = iconesDe(analyse);
+  const { definitions, calques, scindees } = iconesDe(analyse);
   const icones: Record<string, VariantIconPlacement> = {};
   for (const [cle, definition] of Object.entries(definitions)) {
-    // Une dépendance se retrouve par le nom de son calque : `figmaName` nomme le glyphe qu'elle affiche (§2.8).
-    const chemins = await iconPaths(structure.children ?? [], calques[cle] ?? definition.figmaName);
+    if (scindees.get(cle)?.has(nodeId) === false) continue;
+    // Une icône se retrouve par le nom de son calque : `figmaName` nomme le glyphe qu'elle affiche (§2.8).
+    const chemins = await iconPaths(structure.children ?? [], calques.get(cle) ?? definition.figmaName);
     if (chemins.length !== 1) continue;
     Object.defineProperty(icones, cle, { value: { figmaName: definition.figmaName, slotPath: chemins[0] }, enumerable: true, writable: true, configurable: true });
     placees.add(cle);
@@ -175,7 +191,7 @@ async function publierUnRenvoi(renvoi: RenvoiDePiece, contexte: Contexte): Promi
   const feuille = renvoi.feuille;
   const tokens = paintLeaf(feuille.paints, cible.cles);
   const strokes = strokeLeaf(feuille.strokes, cible.cles);
-  const icones = await placerLesIcones(cible.analyse, renvoi.structure, cible.iconesPlacees);
+  const icones = await placerLesIcones(cible.analyse, renvoi.structure, cible.iconesPlacees, renvoi.variant);
   const textes = reunir(contexte.textes, renvoi.stylesDeTexte);
   const effets = reunir(contexte.effets, renvoi.stylesDEffet);
   const view = await calculerParTranches(rangerUneVue(contexte.tables, {
@@ -250,7 +266,7 @@ async function variantsEn15(proprietaire: Proprietaire, contexte: Contexte): Pro
       strokes: strokeLeaf(feuille.strokes, cles),
       typography: remplacerLesStyles(vue.typographie, textes, contexte.textes),
       composes: placedDependenciesFromTree(structure.children ?? [], vue.placed),
-      icons: await placerLesIcones(analyse, structure, proprietaire.iconesPlacees),
+      icons: await placerLesIcones(analyse, structure, proprietaire.iconesPlacees, variant.nodeId),
       paintPlacements: paintPlacementsFromPaths(
         placementNodeIds(feuille, cles),
         extracted.cheminsParVariant.get(component) as PublishedNodePaths,

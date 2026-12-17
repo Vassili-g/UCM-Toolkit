@@ -211,7 +211,8 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
       cellule: celluleDe(n, estRacine),
       texte: porteDuTexte ? String(n.props.characters ?? '') : undefined,
       compose: estCompose(n) ? projection.nomDuJeuPourUneVariante(doc, n.main!) : undefined,
-      icone: estIcone(n) ? n.name : undefined,
+      // `figmaName` d'une icône nomme le glyphe qu'une INSTANCE_SWAP lui fait afficher, et le calque sinon (F21, étendue au calque ordinaire).
+      icone: estIcone(n) ? (n.props.componentPropertyReferences?.mainComponent ? projection.nomDuJeuPourUneVariante(doc, n.main!) : n.name) : undefined,
       boite: boiteDe(estRacine && options.boiteDuSlot ? options.boiteDuSlot : n),
       flux: feuille ? undefined : fluxDe(n, enfants.length, estRacine),
       typographie: porteDuTexte ? typographieDe(n) : undefined,

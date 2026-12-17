@@ -4,6 +4,7 @@ import { extractIconLayers } from 'ucm-plugin-socle/src/composant/contract/extra
 import { findLayoutNode } from 'ucm-plugin-socle/src/composant/contract/layoutNodes';
 import { collecterReferences } from '@ucm-kit/core/lecteurs';
 import { mergeIconRules } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+import { nouveauSuivi } from 'ucm-plugin-socle/src/composant/contract/mergeIconRules';
 import type { ContractProp } from '@ucm-kit/core/format';
 
 const layer = (
@@ -512,4 +513,35 @@ test('une icône homonyme d’Object.prototype n’est pas prise pour un doublon
   // au nom d'une « autre règle » que le composant ne portait pas.
   assert.deepEqual(Object.keys(icons), ['constructor']);
   assert.deepEqual(warnings, []);
+});
+
+test('mergeIconRules publie le glyphe affiché quand il est le même dans tous les variants', () => {
+  const icons = mergeIconRules({}, [{ ...layer('Icon', [null], 1, [{ type: 'info' }, { type: 'success' }], 2, ['icon'], [null], [null], ['a', 'b']), glyphes: ['circle-info', 'circle-info'] }], [{ iconName: 'Icon', policy: 'strict' }], []);
+  assert.deepEqual(icons, { icon: { policy: 'strict', figmaName: 'circle-info', slot: 'icon' } });
+});
+
+test('mergeIconRules publie une définition par glyphe quand le glyphe change, et en suit les variantes', () => {
+  const variantes = [{ type: 'info' }, { type: 'success' }, { type: 'danger' }];
+  const warnings: string[] = [];
+  const suivi = nouveauSuivi();
+  const props: Record<string, ContractProp> = { glyph: { type: 'instance-swap', default: '1:1', preferredValues: [] } };
+  const icons = mergeIconRules(props, [{ ...layer('Icon', ['icon'], 1, variantes, 3, ['icon'], [null], ['glyph'], ['a', 'b', 'c']), glyphes: ['circle-info', 'circle-check', 'circle-info'] }], [{ iconName: 'Icon', policy: 'modifiable' }], warnings, suivi);
+  assert.deepEqual(icons, {
+    circleInfo: { policy: 'modifiable', figmaName: 'circle-info', slot: 'icon', visibilityProp: 'icon', variants: [{ type: 'info' }, { type: 'danger' }], runtimeProp: 'glyph' },
+    circleCheck: { policy: 'modifiable', figmaName: 'circle-check', slot: 'icon', visibilityProp: 'icon', variants: [{ type: 'success' }], runtimeProp: 'glyph' },
+  });
+  assert.deepEqual([...suivi.calques], [['circleInfo', 'Icon'], ['circleCheck', 'Icon']], 'chaque définition garde le nom du calque de sa règle');
+  assert.deepEqual([...suivi.scindees.get('circleInfo') ?? []], ['a', 'c']);
+  assert.deepEqual(Object.keys(props), ['glyph'], 'aucune prop de plus');
+  assert.deepEqual(warnings, []);
+});
+
+test('mergeIconRules suffixe la clé d’un glyphe que deux calques affichent', () => {
+  const variantes = [{ type: 'info' }, { type: 'success' }];
+  const regles = [{ iconName: 'Left', policy: 'strict' as const }, { iconName: 'Right', policy: 'strict' as const }];
+  const icons = mergeIconRules({}, [
+    { ...layer('Left', [null], 1, variantes, 2, ['left'], [null], [null], ['a', 'b']), glyphes: ['star', 'moon'] },
+    { ...layer('Right', [null], 1, variantes, 2, ['right'], [null], [null], ['a', 'b']), glyphes: ['star', 'moon'] },
+  ], regles, []);
+  assert.deepEqual(Object.keys(icons).sort(), ['moon', 'moon2', 'star', 'star2']);
 });

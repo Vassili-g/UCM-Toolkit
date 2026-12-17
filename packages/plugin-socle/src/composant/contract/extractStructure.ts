@@ -260,6 +260,7 @@ export async function extractStructure(
     resolver,
     warnings,
     composed,
+    maitres,
   );
   const targetedLayers = new Set(iconLayers.map((layer) => layer.figmaLayer));
 

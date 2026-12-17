@@ -21,7 +21,7 @@
  * ne se joignent plus sont, dans l'immense majorité des cas, deux exports pris à
  * des dates différentes.
  */
-import { compositionsExactesDuVariant, contratDeLaPiece, vueExacteDuVariant } from "./variant-views.mjs";
+import { compositionsExactesDuVariant, contratDeLaPiece, slotDuProprietaire, vueExacteDuVariant } from "./variant-views.mjs";
 import { versionAuMoins } from "./validation-contrat.mjs";
 
 /** Vrai pour un objet JSON, mais pas pour un tableau ni `null`. */
@@ -156,14 +156,27 @@ function validerArgs(instance, dependance, ajouter) {
 }
 
 /**
+ * Le nom du calque que `icons.<clé>.slot` désigne dans la vue de la dépendance. Une icône sans slot, ou dont le slot n'est dans aucune
+ * vue, ne se situe pas : le lecteur retombe sur `figmaName`, qui nommait le calque avant que F21 ne lui fasse nommer le glyphe affiché.
+ */
+function calqueDeLIcone(dependance, icone) {
+  const slot = estTexte(icone?.slot) ? slotDuProprietaire(dependance, [icone.slot]) : undefined;
+  if (!slot) return undefined;
+  return estTexte(slot.figmaLayer) ? slot.figmaLayer : slot.slot;
+}
+
+/**
  * Chaque `masterPath` joint-il exactement une icône de sa dépendance ?
  *
  * C'est le contrôle que seul un lecteur du graphe peut faire, et celui dont
  * l'absence a coûté le plus cher : `swaps` publie un chemin de calques du maître
- * de la dépendance, et le consommateur doit en joindre le dernier segment à
- * `icons.<clé>.figmaName` du contrat de cette dépendance pour trouver la prop à
- * renseigner. Zéro ou plusieurs réponses rendent cette prop indécidable sans
- * casser la compilation.
+ * de la dépendance, et le consommateur doit en joindre le dernier segment au
+ * calque d'une icône du contrat de cette dépendance pour trouver la prop à
+ * renseigner. Ce calque est celui du slot que `icons.<clé>.slot` désigne, non
+ * `figmaName` : celui-ci nomme le glyphe que l'icône affiche (F21). Les
+ * définitions par glyphe d'un même calque partagent leur slot et comptent pour
+ * une seule icône. Zéro ou plusieurs réponses rendent cette prop indécidable
+ * sans casser la compilation.
  *
  * Ce que ce contrôle ne dit pas : quelle icône est la bonne.
  */
@@ -173,11 +186,12 @@ function validerRemplacements(instance, dependance, ajouter) {
     const calque = swap.masterPath[swap.masterPath.length - 1];
     if (typeof calque !== "string") continue;
     const icones = estObjet(dependance.icons) ? Object.values(dependance.icons) : [];
-    const correspondances = icones.filter((icone) => icone?.figmaName === calque);
-    if (correspondances.length === 1) continue;
-    const constat = correspondances.length === 0
+    const correspondances = icones.filter((icone) => (calqueDeLIcone(dependance, icone) ?? icone?.figmaName) === calque);
+    const calquesDistincts = new Set(correspondances.map((icone, rang) => (estTexte(icone?.slot) && calqueDeLIcone(dependance, icone) !== undefined ? `slot:${icone.slot}` : `icone:${rang}`)));
+    if (calquesDistincts.size === 1) continue;
+    const constat = calquesDistincts.size === 0
       ? "ne joint aucune icône de son contrat"
-      : `joint ${correspondances.length} icônes de son contrat`;
+      : `joint ${calquesDistincts.size} icônes de son contrat`;
     ajouter(
       `Le remplacement « ${calque} » de la dépendance « ${instance.component} » `
         + `${constat}. Le designer doit faire correspondre ce nom de layer à une seule `

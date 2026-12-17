@@ -143,7 +143,7 @@ Le moteur assemble ensuite le contrat 15.0 de l'hôte, qu'il publie : l'hôte à
 
 Le moteur range ensuite les pertes du contrat assemblé dans `meta.diagnostics`, voir « Métadonnées ».
 
-Les icônes suivent leur propriétaire. Une règle `@icons` de l'hôte qui nomme l'icône d'une pièce exposée décrit cette icône dans l'entrée de la pièce, avec la prop d'icône et la clé de visibilité de la pièce, et donne à l'hôte la même prop avec `source` et sa propre clé de visibilité. Une pièce non exposée lit seulement la règle de son bloc. Une règle `@icons` peut nommer le calque d'une instance de dépendance : la définition garde `runtimeProp`, `visibilityProp`, `slot` et `variants`, sans `size` ; `figmaName` y nomme le glyphe que la dépendance affiche, lu sur son instance intérieure (celle qu'une INSTANCE_SWAP pilote, sinon la première), et le nom du calque reste celui qui situe l'icône dans chaque vue. La vue d'une occurrence se lit avec les noms d'icône du propriétaire de la pièce : ses règles, et celles de l'hôte quand l'instance est exposée.
+Les icônes suivent leur propriétaire. Une règle `@icons` de l'hôte qui nomme l'icône d'une pièce exposée décrit cette icône dans l'entrée de la pièce, avec la prop d'icône et la clé de visibilité de la pièce, et donne à l'hôte la même prop avec `source` et sa propre clé de visibilité. Une pièce non exposée lit seulement la règle de son bloc. Une règle `@icons` peut nommer le calque d'une instance de dépendance : la définition garde `runtimeProp`, `visibilityProp`, `slot` et `variants`, sans `size` ; `figmaName` y nomme le glyphe que la dépendance affiche, lu sur son instance intérieure (celle qu'une INSTANCE_SWAP pilote, sinon la première), et le nom du calque reste celui qui situe l'icône dans chaque vue. Un calque ordinaire qui est une instance reliée à une INSTANCE_SWAP par `mainComponent` suit la même règle : `figmaName` est le glyphe qu'il affiche. Quand ce glyphe change selon le variant, la règle donne une définition par glyphe (clé du glyphe, `variants` des variantes où il s'affiche, même `slot`, même `policy`, même `visibilityProp`, même `runtimeProp`), et chaque vue ne place que la définition de son glyphe. La vue d'une occurrence se lit avec les noms d'icône du propriétaire de la pièce : ses règles, et celles de l'hôte quand l'instance est exposée.
 
 Le composant qui pose une dépendance publie la couleur qu'il donne à son dessin. Chaque calque de l'instance se compare au calque de même position dans le maître du composant placé, après échange, sur la liaison effective et jamais sur `overrides`, qui exclut ce que l'instance hérite du maître de son propriétaire. Une liaison qui diffère entre dans la feuille de la variante de la pièce ou du renvoi, et `paintPlacements` la place au slot qui porte `composes`. Son rôle vaut `foreground` pour un texte de la dépendance, `icon` pour un tracé, `background` ailleurs, sauf quand le dernier segment du token nomme un rôle. Une peinture non reliée ou un contour qui diffère reste hors du contrat.
 
@@ -1082,7 +1082,13 @@ Chaque tag remplit un champ :
     visibilité contradictoires produisent un warning ;
   - **Variants**, si le calque n'existe que dans une partie de la matrice,
     `icons.<clé>.variants` liste les combinaisons exactes d'axes où il est
-    présent. Le champ est absent lorsqu'il existe dans tous les variants ;
+    présent. Le champ est absent lorsqu'il existe dans tous les variants.
+    Il dit aussi où un glyphe s'affiche : quand une instance reliée à une
+    INSTANCE_SWAP affiche un glyphe différent selon le variant, la règle publie
+    une définition par glyphe, à la clé normalisée du glyphe (`circleInfo`),
+    et `variants` liste les combinaisons où ce glyphe s'affiche. Ces
+    définitions partagent le slot, la politique, la visibilité et la prop
+    runtime de l'instance, et chaque vue ne place que celle de son glyphe ;
   - **Emplacement**, `icons.<clé>.slot` nomme le slot de `structure.children`
     que l'icône remplit, et `icons.<clé>.size` son token de taille. Ces deux
     champs rendent une icône **auto-suffisante** : celle qui n'existe pas dans
@@ -1122,7 +1128,8 @@ Chaque tag remplit un champ :
   `visible` dans Figma |
   | `INSTANCE_SWAP` ou prop runtime `<nom>Name` | **quelle** icône afficher |
   liaison native `mainComponent`, sinon ajoutée par l'exporteur |
-  | `figmaName` | l'icône de **repli** | nom du calque Figma, utilisé quand la
+  | `figmaName` | l'icône de **repli** | glyphe que l'instance affiche quand
+  une INSTANCE_SWAP la pilote, sinon nom du calque Figma ; utilisé quand la
   prop runtime est vide |
 Convention uniforme (aucune logique par composant). **Lire les règles n'écrit
 rien dans Figma.** Un seul geste du plugin y écrit, « Créer les règles
@@ -1141,7 +1148,9 @@ nulle part ailleurs, et un repo qui la découvre à l'exécution la découvre tr
 tard.
 
 **Ce que le contrat garantit.** `icons.<clé>.figmaName` est le nom du calque
-graphique dans Figma, tel quel. Autour de lui, le contrat dit **quand** rendre
+graphique dans Figma, tel quel, sauf pour une instance qu'une INSTANCE_SWAP
+pilote (dépendance, ou calque relié par `mainComponent`) : il est alors le
+nom du glyphe qu'elle affiche, que le jeu d'icônes sait dessiner. Autour de lui, le contrat dit **quand** rendre
 l'icône (`variants`), **où** (`slot`, et `slotPath` par vue exacte), **si** le
 consommateur a le droit de la remplacer (`policy`), par quoi il la remplace
 (`runtimeProp`), et **quel carré elle occupe** (`size`, un renvoi de token comme
@@ -1352,9 +1361,11 @@ Cinq bornes le tiennent :
 `masterPath` nomme les calques du maître, pas ceux de l'instance : Figma renomme
 le calque qu'on remplace d'après son nouveau composant, si bien que le chemin lu
 dans l'instance répéterait `component` et ne joindrait plus rien, alors que le
-nom du maître est celui que le contrat de la dépendance publie dans
-`icons.*.figmaName`. Ce nom distinct, et non `figmaPath`, empêche le doute qui a
-coûté `figmaLayer`.
+nom du maître est celui du calque que le contrat de la dépendance place au
+`slot` de `icons.*` (son `figmaLayer`), et non `icons.*.figmaName`, qui nomme le
+glyphe affiché quand une INSTANCE_SWAP pilote l'icône. Les définitions par glyphe
+d'un même calque partagent leur slot et comptent pour une seule icône. Ce nom
+distinct, et non `figmaPath`, empêche le doute qui a coûté `figmaLayer`.
 
 **Quand la dépendance expose son remplacement.** Tout ce qui précède décrit le
 cas où Figma n'offre aucun porteur. Lorsque la dépendance déclare une
