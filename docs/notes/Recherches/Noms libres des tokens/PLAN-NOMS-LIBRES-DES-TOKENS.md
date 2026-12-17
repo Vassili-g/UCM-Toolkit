@@ -24,7 +24,7 @@ Les lots 3.2 et 4.1 s'écrivent en parallèle sur cette interface.
 
 - [x] 2.1 (6c1f78e7) Maquette de la question d'un mot inconnu, faite sur la carte de question de la galerie sombre d'Architect, avec ses textes et un tableau de questions.
   - Fichiers : `Maquettes/` de ce dossier. Dépend de : 1.1. Agent : la conversation principale.
-- [ ] 2.2 Validation de la maquette par le mainteneur.
+- [x] 2.2 (en attente de hash) Validation de la maquette par le mainteneur : Q1 à Q5 retenues en A.
   - Dépend de : 2.1. Agent : le mainteneur.
 
 ## Étape 3. Le kit
@@ -38,6 +38,9 @@ Les lots 3.2 et 4.1 s'écrivent en parallèle sur cette interface.
 
 - [ ] 4.1 Réponse et mémoire. `sandbox/questions.ts` fait de la réponse la correction `mot-de-variante` ; Appliquer l'écrit dans le choix du composant (`mots`, `decoratifs`) et périme l'analyse. `catalogueDeFigma` passe les mots et les mots décoratifs dans les deux structures. La carte de correction montre le mot et sa valeur. Les hunks de `ecriture/configuration.ts` se commitent seuls : P46 5.7-D écrit dans le même fichier.
   - Fichiers : `packages/plugin-architect/src/sandbox/questions.ts`, `sandbox/analyse.ts`, `sandbox/corrections.ts`, `ecriture/configuration.ts` (`lireLesChoixDesComposants`, `rangerLeChoixDuComposant` et leur type), `messages/corrections.ts`, `ui/questions/`, `ui/corrections/carte.ts`, tests d'Architect. Dépend de : 2.2 ; s'écrit en parallèle de 3.2 sur l'interface. Agent : `implementeur-exigeant`.
+
+- [ ] 4.2 Changer un mot retenu. L'onglet Composants de la Configuration montre aussi en structure UCM la section « Variantes de {nom} » (P46, 5.7-B), avec les mots décoratifs et un geste pour les retirer (maquette, Q5).
+  - Fichiers : `packages/plugin-architect/src/sandbox/configuration.ts`, `messages/configuration.ts`, `ui/nomenclature/configuration.ts`. Dépend de : 4.1 et du commit de P46 5.7-D, qui écrit dans ces fichiers. Agent : `implementeur`.
 
 ## Étape 5. Vérification et recette
 
