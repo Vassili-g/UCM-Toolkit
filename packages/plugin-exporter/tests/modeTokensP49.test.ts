@@ -20,6 +20,9 @@ import { cocherUneCollection, cocherUnDossierDeStyles } from '../src/tokens/choi
 import { vueDuChoix } from '../src/tokens/vueDuChoix';
 import { collection, variable, alias } from './fichierDeVariables';
 
+/** La puce rouge des bloquants d'une carte : sans nombre, qu'elle porte dans son titre. */
+const pucesRouges = (racine: ElementDeTest, selecteur = '.puce-constat') => [...racine.querySelectorAll(selecteur)].filter((puce) => puce.classList.contains('ton-bloquant'));
+
 function fichierAvecStyles() {
   const c = collection('mesures', 'Mesures', ['Base']);
   const l = lectureDuFichier({ collections: [c], variables: [variable(c, 'taille', 'taille', 'FLOAT', [16])], textStyles: [] });
@@ -115,7 +118,7 @@ test('P47 3.7 un style bloquant ouvre sa carte et le rappel du pied la cible', (
   ui.recevoirBloquants([{ severite: 'danger', famille: 'fichier', titre: 'Style « Écrans/Corps », interligne Auto.',
     impact: 'La publication de ce style est refusée.', action: 'Choisissez un interligne en pixels.' }]);
   const texte = comme(ui.element.querySelector('.tokens-collections')).querySelectorAll('.carte')[1];
-  assert.equal(comme(texte.querySelector('.pastille-compte')).textContent, '1');
+  assert.equal(pucesRouges(texte)[0]?.title, TEXTES.publication.pointsACorriger(1));
   assert.equal(comme(texte.querySelector('.noms-corps')).hidden, false);
   assert.equal(ui.element.querySelectorAll('.tokens-alertes .carte-constat').length, 0);
   comme(texte.querySelector('.tete-bouton')).clic();
@@ -135,7 +138,7 @@ test('P47 3.7 un point de style homonyme reste visible dans chaque sorte concern
   ui.recevoirChoix({ type: 'choix', etat: rapprocherLeChoix(r, null), nonLu: false, source: 'poste' });
   ui.recevoirBloquants([{ severite: 'danger', famille: 'fichier', titre: 'Style « Écrans/Corps », champ illisible.',
     impact: 'Le style manque.', action: 'Vérifiez le style dans Figma.' }]);
-  assert.equal(ui.element.querySelectorAll('.tokens-collections .pastille-compte').length, 2);
+  assert.equal(pucesRouges(comme(ui.element), '.tokens-collections .puce-constat').length, 2);
   assert.equal(ui.element.querySelectorAll('.tokens-alertes .carte-constat').length, 0);
 });
 
@@ -238,7 +241,7 @@ test('J3 un bloquant nommé vit dans la collection, un point global reste en tê
   ui.recevoirBloquants([{ severite: 'danger', famille: 'fichier', titre: 'Une valeur manque.', elements: ['Nuancier / rouge'], impact: 'La valeur manque dans le code.', action: 'Donnez une valeur à la variable.' },
     { severite: 'danger', famille: 'fichier', titre: 'Le fichier est illisible.', impact: 'Les tokens ne partent pas.', action: 'Actualisez.' }]);
   const collection = comme(ui.element.querySelector('.carte'));
-  assert.equal(comme(collection.querySelector('.pastille-compte')).textContent, '1');
+  assert.equal(pucesRouges(collection)[0]?.title, TEXTES.publication.pointsACorriger(1));
   assert.match(comme(collection.querySelector('.noms-corps')).textContent, /Une valeur manque/);
   assert.equal(comme(collection.querySelector('.noms-corps')).hidden, false);
   const alertes = comme(ui.element.querySelector('.tokens-alertes'));
@@ -281,7 +284,7 @@ test('J3 les cibles illisibles se lisent dans la collection, sans alerte en têt
     variables: [{ id: 'v1', nom: 'surface', collectionId: 'c1', collectionNom: 'Nuancier' }] }] });
   assert.ok(ui.libraryIllisible());
   assert.equal(ui.element.querySelectorAll('.tokens-alertes .carte-constat').length, 0);
-  assert.equal(comme(ui.element.querySelector('.carte .pastille-compte')).textContent, '1');
+  assert.equal(pucesRouges(comme(ui.element.querySelector('.carte')))[0]?.title, TEXTES.publication.pointsACorriger(1));
   assert.match(comme(ui.element.querySelector('.carte .noms-corps')).textContent, /surface/);
 });
 test('les avertissements d’un style ou d’une collection se lisent dans sa carte, sous la bande, et les champs en dur tiennent en une mention', () => {
