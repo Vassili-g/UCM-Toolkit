@@ -4,7 +4,7 @@ Piste P54, ouverte après la recette de P52 sur UCM-Playground.
 
 ## Constat
 
-La sortie du kit (`fichiersDeSortie`, `packages/kit/src/lecteurs/sorties-tokens.mjs`) écrit une clé par mode de la collection du token (P52, Q2). Une chaîne d'alias qui atteint deux axes reçoit le refus `deux-axes` : P52 a décidé de « détecter et bloquer, sans choisir un mode ».
+La sortie du kit (`fichiersDeSortie`, `packages/kit/src/lecteurs/sorties-tokens.mjs`) écrit une clé par mode de la collection du token (P52, Q2). Une chaîne d'alias qui atteint deux axes reçoit le refus `deux-axes` : P52 a décidé que la sortie doit « la détecter et la refuser, sans choisir un mode ».
 
 UCM-Playground a deux axes, `brands` (Intencial, Marque 2) et `theme` (Light, Dark). Les tokens de « Theme » citent des tokens qui changent avec la marque, et ceux de « Components » citent « Theme ». La recette refuse 50 tokens de « Theme » et 38 de « Components ».
 
