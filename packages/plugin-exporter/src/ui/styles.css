@@ -761,3 +761,92 @@
 }
 
 .resultat-composant { display: contents; }
+
+/* ---------- Les fichiers pour le code (P52) ---------- */
+
+/* Une rangée de fichier reprend la tête d'une carte : signe, nom et contenu à gauche, compte à droite. */
+.rang-fichier {
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  align-items: center;
+  gap: var(--espace-controle);
+  padding: var(--espace-serre) 0;
+}
+
+.rang-fichier .pile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rang-fichier .meta {
+  color: var(--texte-second);
+}
+
+.rang-fichier .signe,
+.carte-fichiers .tete-bouton .signe {
+  color: var(--texte-second);
+}
+
+/* Le dossier précède le nom du fichier, en second plan, pour que le nom reste lisible. */
+.dossier-fichier {
+  color: var(--texte-second);
+  font-weight: 400;
+}
+
+.nom-fichier {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* La carte des fichiers n'a pas de case : sa tête commence au signe. */
+.carte-fichiers .tete {
+  grid-template-columns: 1fr;
+}
+
+/* Les réglages des fichiers suivent l'interrupteur, un libellé au-dessus de chaque choix. */
+.reglage-sous {
+  display: grid;
+  gap: var(--espace-bloc);
+  margin-top: var(--espace-bloc);
+  padding-left: var(--espace-bloc);
+  border-left: 1px solid var(--bordure);
+}
+
+.reglage-choix {
+  display: grid;
+  gap: var(--espace-serre);
+  justify-items: start;
+}
+
+.reglage-sous .field {
+  margin: 0;
+}
+
+/* Un réglage imposé par ucm.config.json du dépôt reste lisible, en retrait, et ne se change pas. */
+.reglage-impose .bascule,
+.reglage-impose .input {
+  opacity: 0.55;
+}
+
+.reglage-impose .bascule-choix {
+  cursor: default;
+}
+
+/* Le point du sélecteur de destination dit l'état de la connexion, aux couleurs du statut d'une carte de dépôt. */
+.point-de-connexion {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--texte-succes);
+}
+
+.point-de-connexion[data-state='checking'] {
+  background: var(--texte-second);
+}
+
+.point-de-connexion[data-state='disconnected'] {
+  background: var(--texte-danger);
+}

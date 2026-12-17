@@ -40,6 +40,7 @@ const { lectureDuFichier } = chargerSandbox('../tests/aides/lectureDuFichier');
 const { vueDuChoix: calculerVueDuChoix } = chargerSandbox('tokens/vueDuChoix');
 const { construireLeContenu } = chargerSandbox('tokens/contenuConstruit');
 const { aplatirLesTokens, comparerLesTokens } = chargerSandbox('tokens/changements');
+const { sortiesDuContenu } = chargerSandbox('tokens/sorties');
 
 /** Le verdict du pré-vol ; un verdict `a-publier` nomme le repository GitHub, sauf mention contraire. */
 const verdict = (entree) => ({ message: { type: 'verdict', ...verdictDePrevol({ nom: 'design-system-v3', ...entree }) } });
@@ -1831,6 +1832,36 @@ const ECRANS_DES_STYLES = [
     { clic: CLIC_BANDE_DES_CHANGEMENTS },
   ], 'La feuille nomme la taille de Corps, 18 px puis 20 px, et le dégradé Aurore nouveau.'],
 ];
+/**
+ * Les fichiers pour le code (P52, 4.3) : le réglage du plugin, puis les fichiers que le contenu construit en tire. Les noms, les comptes
+ * et le dossier sont inventés ; la galerie ne lit aucun fichier d'un client. Un fichier modifié porte son compte de lignes, un fichier
+ * retiré n'a plus de variable.
+ */
+const REGLAGE_DU_PLUGIN_DE_GALERIE = { actif: true, format: 'typescript', decoupage: 'type', dossier: 'src/tokens' };
+const SORTIE_DE_GALERIE = { format: 'typescript', decoupage: 'type', resolution: 'valeurs', dossier: 'src/tokens' };
+const FICHIERS_DE_GALERIE = [['color', 86], ['dimension', 31], ['number', 6], ['typography', 5]];
+const sortiesDeGalerie = ({ etats = {}, retrait = null, provenance = 'plugin', reglage = REGLAGE_DU_PLUGIN_DE_GALERIE, eteint = false } = {}) => ({
+  provenance,
+  reglagePlugin: reglage,
+  reglages: eteint ? [] : [SORTIE_DE_GALERIE],
+  tokens: { chemin: '.ucm/tokens.json', nombre: eteint ? 0 : 128 },
+  fichiers: eteint ? [] : [
+    ...FICHIERS_DE_GALERIE.map(([type, nombre]) => ({
+      chemin: `src/tokens/${type}.ts`, etat: etats[type]?.etat ?? 'inchange', changements: etats[type]?.changements ?? 0, nombre, type,
+    })),
+    ...(retrait ? [{ chemin: `src/tokens/${retrait}.ts`, etat: 'retrait', changements: 4, nombre: 0, type: null }] : []),
+  ],
+});
+const contenuAvecSorties = (sorties, reste = {}) => ({ message: { ...CONTENU_CONSTRUIT.message, sorties, ...reste } });
+/** Le point bloquant que le kit refuse à un token qui dépend de deux collections à modes, rangé par le sandbox dans sa collection. */
+const REFUS_DE_GALERIE = sortiesDuContenu(
+  JSON.stringify({ theme: { bouton: { fond: { $type: 'color', $value: { colorSpace: 'display-p3', components: [0.1, 0.2, 0.3], alpha: 1 } } } } }),
+  { reglages: [SORTIE_DE_GALERIE], existants: [], champsInvalides: [] }, undefined, () => COLLECTIONS_AVEC_LIBRARY.collections,
+).points.map(({ severite, famille, titre, elements, impact, action }) => ({ severite, famille, titre, elements, impact, action }));
+const DEPLIER_LES_FICHIERS = { clic: '.carte-fichiers .tete-bouton' };
+const SORTIES_DU_PLUGIN = (reglage, champsInvalides = []) => ({ message: { type: 'sorties-du-plugin', depot: DEPOTS_PUBLICS.github.id, reglage, champsInvalides } });
+const FICHIERS_MODIFIES = sortiesDeGalerie({ etats: { color: { etat: 'modifie', changements: 6 }, dimension: { etat: 'modifie', changements: 2 } }, retrait: 'gradient' });
+const CONNEXION_EN_VERIFICATION = { message: { type: 'connection', ...etatDeConnexion('verification', { termes: TERMES_GITHUB, nom: DEPOTS_PUBLICS.github.nom }) } };
 const ecransDesCollections = [
   ...ECRANS_DES_STYLES.map(([id, titre, choix, lecture, vues]) => [id, titre, choix, {}, releverLesCollections(lecture), vues]),
   ['tokens-collection-depliee', 'Collection dépliée', choixDeplie, {}, collectionsDepliees],
@@ -1850,9 +1881,29 @@ const ecransDesCollections = [
       choix: null, source: 'defaut', nonLu: false, publication: null } },
     { message: { type: 'reponse-tokens-repli', reponse: { type: 'lue', demande: 1, generation: 1, releve: COLLECTIONS_PRESENTES, etat: choixInitialDesCollections } } },
     { message: { type: 'contrats-tokens', generation: 1, contrats: { etat: 'lu', parToken: {} } } },
-    { message: { type: 'sorties-du-plugin', depot: 'github:mon-org/design-system-v3', reglage: { actif: false, format: 'typescript', decoupage: 'type', dossier: 'src/tokens' }, champsInvalides: [] } },
     { message: { type: 'verification-tokens', generation: 1, operation: 1, empreinte: null, choix: null } },
   ]],
+  ['tokens-fichiers-envoyes', 'Fichiers envoyés, carte dépliée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}),
+    contenuAvecSorties(sortiesDeGalerie()), { message: { type: 'changements', changements: null } }, DEPLIER_LES_FICHIERS]],
+  ['tokens-fichiers-modifies', 'Fichiers modifiés depuis la dernière publication', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}),
+    contenuAvecSorties(FICHIERS_MODIFIES), changementsDe({ entrees: ENTREES_VARIEES }), DEPLIER_LES_FICHIERS]],
+  ['tokens-fichiers-refus', 'Variable refusée pour les fichiers, dans la carte de sa collection', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}),
+    contenuAvecSorties({ ...sortiesDeGalerie(), fichiers: [] }, { bloquants: REFUS_DE_GALERIE }), { message: { type: 'changements', changements: null } },
+    { clic: '.etat-de-publication .ligne-fixe-texte' }]],
+  ['reglages-fichiers-code', 'Réglages, fichiers pour le code allumés', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [SORTIES_DU_PLUGIN(REGLAGE_DU_PLUGIN_DE_GALERIE), vueDuChoix({}),
+    contenuAvecSorties(sortiesDeGalerie()), { message: { type: 'changements', changements: null } }, { clic: CLIC_REGLAGES }]],
+  ['reglages-fichiers-par-depot', 'Réglages, fichiers pour le code imposés par le dépôt', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [SORTIES_DU_PLUGIN({ ...REGLAGE_DU_PLUGIN_DE_GALERIE, actif: false }), vueDuChoix({}),
+    contenuAvecSorties(sortiesDeGalerie({ provenance: 'depot', reglage: { ...REGLAGE_DU_PLUGIN_DE_GALERIE, actif: false } })), { message: { type: 'changements', changements: null } },
+    { clic: CLIC_REGLAGES }]],
+  ['reglages-fichiers-eteints', 'Réglages, fichiers pour le code éteints', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [SORTIES_DU_PLUGIN({ ...REGLAGE_DU_PLUGIN_DE_GALERIE, actif: false }), vueDuChoix({}),
+    contenuAvecSorties(sortiesDeGalerie({ eteint: true, reglage: { ...REGLAGE_DU_PLUGIN_DE_GALERIE, actif: false } })), { message: { type: 'changements', changements: null } },
+    { clic: CLIC_REGLAGES }]],
+  ['reglages-fichiers-dossier-refuse', 'Réglages, dossier refusé par le kit', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [SORTIES_DU_PLUGIN({ ...REGLAGE_DU_PLUGIN_DE_GALERIE, dossier: 'src/tokens/' }, ['dossier']), vueDuChoix({}),
+    contenuAvecSorties(sortiesDeGalerie()), { message: { type: 'changements', changements: null } }, { clic: CLIC_REGLAGES }]],
+  ['pied-connexion-reussie', 'Pied d’un dépôt connecté, avec le point de connexion', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}),
+    contenuAvecSorties(sortiesDeGalerie()), { message: { type: 'changements', changements: null } }]],
+  ['pied-connexion-verification', 'Pied pendant la vérification de la connexion', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}),
+    contenuAvecSorties(sortiesDeGalerie()), { message: { type: 'changements', changements: null } }, CONNEXION_EN_VERIFICATION]],
   ['tokens-changements-demande', 'Bande des changements, repliée, contre la demande ouverte', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES })]],
   ['tokens-changements-contrats-cites', 'Tokens retiré et renommé cités par un contrat, survolez les icônes À vérifier', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: [retireeDeGalerie('theme.espace.ancien', '12'), renommeeDeGalerie('theme.bordure.defaut', 'theme.bordure.base')], contrats: { etat: 'lu', parToken: { 'theme.espace.ancien': ['composants/Cadran.contract.json'], 'theme.bordure.defaut': ['composants/Cadran.contract.json'] } } }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
   ['tokens-changements-contrats-plafond', 'Recherche arrêtée au-delà de 200 contrats', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES, contrats: { etat: 'arretee', cause: 'plafond' } }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
@@ -1909,6 +1960,15 @@ const ecransDesCollections = [
 ];
 /** Ce que le mainteneur vérifie sur les écrans de la maquette validée ; les autres écrans gardent la phrase commune. */
 const REGARDER_LES_TOKENS = {
+  'tokens-fichiers-envoyes': 'P52, écran 1. La section Fichiers envoyés sous les collections : la carte, sans case, au signe des fichiers produits, déplie une rangée par fichier avec son nombre de variables. Le pied compte les variables et les fichiers.',
+  'tokens-fichiers-modifies': 'P52, écran 2. Chaque fichier modifié porte son nombre de changements, le fichier retiré dit « à retirer du dépôt », et la tête de la carte compte les fichiers modifiés.',
+  'tokens-fichiers-refus': 'P52, écran 3. La variable refusée se lit dans la carte de sa collection, que le clic sur l’étiquette du pied vient d’ouvrir ; le pied compte le point et grise Publier ; la section des fichiers disparaît.',
+  'reglages-fichiers-code': 'P52, écran 4. Sous « Gérer les tokens », l’interrupteur Fichiers pour le code allumé, ses deux choix segmentés, le dossier et la note du dépôt.',
+  'reglages-fichiers-par-depot': 'P52, écran 5. Le dépôt impose ses fichiers : l’interrupteur, les choix et le dossier sont grisés, et la note dit à qui s’adresser.',
+  'reglages-fichiers-eteints': 'P52, écran 6. L’interrupteur éteint : seule l’aide change, les choix disparaissent.',
+  'reglages-fichiers-dossier-refuse': 'P52. Le kit refuse le dossier : le message se lit sous le champ.',
+  'pied-connexion-reussie': 'P52, écran 10. Un point vert juste après le nom du dépôt, avec l’infobulle « Connecté ».',
+  'pied-connexion-verification': 'P52, écran 11. Un point gris pendant la vérification, avec l’infobulle « Connexion… ».',
   'tokens-collections': 'Premier usage sans dépôt (S5) : le pied dit « Sur ce poste » avec le motif en ambre, et le bouton est « Télécharger ».',
   'tokens-changements-demande': 'La bande des changements est repliée sous le titre, puis le groupe Variables (S1), dans un fichier sans styles.',
   'tokens-changements-depliee': 'La feuille des changements ouverte sur le filtre Tout (S1b) : toutes les natures, par collection, avec le pied de comparaison.',
@@ -1923,7 +1983,7 @@ const REGARDER_LES_TOKENS = {
 };
 for (const [id, titre, etat, options = {}, releve = COLLECTIONS_PRESENTES, vues = []] of ecransDesCollections) {
   const avecContrats = id.startsWith('tokens-changements-contrats-');
-  const surDepot = avecContrats || ['tokens-ouverture-depot', 'tokens-publication-faite', 'tokens-bloquant-dans-sa-collection', 'tokens-tiroir-destinations', 'tokens-tiroir-gestion', 'tokens-reglages'].includes(id);
+  const surDepot = avecContrats || id.startsWith('tokens-fichiers-') || id.startsWith('reglages-fichiers-') || id.startsWith('pied-connexion-') || ['tokens-ouverture-depot', 'tokens-publication-faite', 'tokens-bloquant-dans-sa-collection', 'tokens-tiroir-destinations', 'tokens-tiroir-gestion', 'tokens-reglages'].includes(id);
   const enLocal = id === 'tokens-telechargement-fait';
   const ecran = {
     id, titre, forge: surDepot ? 'github' : (enLocal ? 'mixte' : 'aucune'), ...(enLocal ? { forgeActive: 'github' } : {}), quand: titre, regarder: ECRANS_DES_STYLES.find(e => e[0] === id)?.[5] ?? REGARDER_LES_TOKENS[id] ?? 'Les cartes, leurs lignes grises, les alertes et le compte du pied.', existe: true,

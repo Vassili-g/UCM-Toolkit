@@ -153,11 +153,32 @@ test('le contenu construit donne le réglage effectif et l’état de chaque fic
   const construit = construireLeContenu(lecture, choix, depotAvecSorties());
   assert.deepEqual(construit.bloquants, []);
   assert.deepEqual(construit.sorties, {
-    provenance: 'plugin', reglagePlugin: PLUGIN, reglages: [REGLAGE],
-    fichiers: [{ chemin: 'src/tokens/color.ts', etat: 'nouveau', changements: construit.sorties!.fichiers[0].changements }, { chemin: 'src/tokens/dimension.ts', etat: 'nouveau', changements: construit.sorties!.fichiers[1].changements }],
+    provenance: 'plugin', reglagePlugin: PLUGIN, reglages: [REGLAGE], tokens: { chemin: 'tokens.json', nombre: 3 },
+    fichiers: [
+      { chemin: 'src/tokens/color.ts', etat: 'nouveau', changements: construit.sorties!.fichiers[0].changements, nombre: 2, type: 'color' },
+      { chemin: 'src/tokens/dimension.ts', etat: 'nouveau', changements: construit.sorties!.fichiers[1].changements, nombre: 1, type: 'dimension' },
+    ],
   });
   assert.ok(construit.sorties!.fichiers.every(({ changements }) => changements > 3));
   assert.equal(JSON.stringify(construit.sorties).includes('export const'), false);
+});
+
+test('le nombre de tokens de chaque fichier se compte par $type dans tokens.json, un fichier unique les porte tous', () => {
+  const lecture = lecturePropre();
+  const choix = rapprocherLeChoix(releverLesCollections(lecture), null);
+  const unique = construireLeContenu(lecture, choix, depotAvecSorties({ reglages: [{ ...REGLAGE, decoupage: 'fichier-unique' }] }, '.ucm/tokens.json'));
+  assert.deepEqual(unique.sorties!.tokens, { chemin: '.ucm/tokens.json', nombre: 3 });
+  assert.deepEqual(unique.sorties!.fichiers.map(({ chemin, nombre, type }) => [chemin, nombre, type]), [['src/tokens/tokens.ts', 3, null]]);
+  const parType = construireLeContenu(lecture, choix, depotAvecSorties());
+  const total = parType.sorties!.fichiers.reduce((somme, { nombre }) => somme + nombre, 0);
+  assert.equal(total, parType.sorties!.tokens.nombre, 'les fichiers par type se partagent tous les tokens');
+  // Un fichier que la sortie ne produit plus se retire : il ne compte aucun token.
+  const retrait = construireLeContenu(lecture, choix, depotAvecSorties({ existants: [{
+    chemin: 'src/tokens/gradient.ts', contenu: `${enteteDesFichiersTs()}\nexport const gradient = {} as const;\n`, version: { sha: 's' },
+  }] }));
+  assert.deepEqual(retrait.sorties!.fichiers.filter(({ etat }) => etat === 'retrait').map(({ chemin, nombre, type }) => [chemin, nombre, type]), [['src/tokens/gradient.ts', 0, null]]);
+  const eteint = construireLeContenu(lecture, choix, depotAvecSorties({ reglages: [] }));
+  assert.deepEqual(eteint.sorties!.tokens, { chemin: 'tokens.json', nombre: 0 });
 });
 
 test('le calcul tient compte des fichiers de la base et du dernier envoi', async () => {

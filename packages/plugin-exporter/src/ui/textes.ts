@@ -2,6 +2,22 @@ import { TEXTES_DE_CARTE_FR } from 'ucm-plugin-socle/src/ui/textesDeCarte';
 
 const OUVRIR_CONFIGURATION = 'Ouvrir la configuration';
 const OUVRIR_DEMANDE = 'Ouvrir la demande de fusion';
+const A_RETIRER = 'à retirer du dépôt';
+const FORMATS_DE_SORTIE = { typescript: 'TypeScript', json: 'JSON' } as const;
+/** Le mot de chaque `$type` que les fichiers pour le code regroupent, au singulier puis au pluriel ; un autre type se dit « variable ». */
+const TYPES_DE_TOKENS: Readonly<Record<string, readonly [string, string]>> = {
+  color: ['couleur', 'couleurs'],
+  dimension: ['mesure', 'mesures'],
+  number: ['nombre', 'nombres'],
+  typography: ['style de texte', 'styles de texte'],
+  shadow: ['ombre', 'ombres'],
+  gradient: ['dégradé', 'dégradés'],
+  fontFamily: ['police', 'polices'],
+  fontWeight: ['graisse', 'graisses'],
+  duration: ['durée', 'durées'],
+  cubicBezier: ['courbe', 'courbes'],
+  string: ['texte', 'textes'],
+};
 
 /** Textes de la barre, du composant, de la publication, de la configuration et de la revue Tokens. */
 export const TEXTES = {
@@ -109,6 +125,40 @@ export const TEXTES = {
       ? 'Fichiers pour le code, réglage de `ucm.config.json` :'
       : 'Fichiers pour le code, réglage du plugin (la CLI ne le connaît pas) :'),
     corpsEtat: { nouveau: 'ajouté', modifie: 'modifié', retrait: 'supprimé', inchange: 'inchangé' },
+    /** Les deux formats que le plugin propose, dans les mots du réglage et de la carte des fichiers. */
+    formats: FORMATS_DE_SORTIE,
+    /** La section « Fichiers envoyés » du mode Tokens : une carte, une rangée par fichier. Phrases de la maquette P52, relues au lot 4.4. */
+    fichiers: {
+      titre: 'Fichiers envoyés',
+      nombre: (nombre: number) => `${nombre} ${nombre === 1 ? 'fichier' : 'fichiers'}`,
+      /** La ligne grise de la tête : le fichier de tokens, puis les fichiers pour le code et leur format quand tous le partagent. */
+      contenu: (tokens: string, nombre: number, format: keyof typeof FORMATS_DE_SORTIE | null) =>
+        `${tokens} et ${nombre} ${nombre === 1 ? 'fichier' : 'fichiers'}${format === null ? '' : ` ${FORMATS_DE_SORTIE[format]}`}`,
+      modifies: (nombre: number) => (nombre === 1 ? 'fichier modifié' : 'fichiers modifiés'),
+      nouveau: 'nouveau',
+      aRetirer: A_RETIRER,
+      retrait: 'plus aucune variable de ce type',
+      variables: (nombre: number) => `${nombre} ${nombre === 1 ? 'variable' : 'variables'}`,
+      /** Le contenu d'un fichier qui porte un seul `$type`. */
+      contenuDuType: (type: string, nombre: number) => {
+        const mot = TYPES_DE_TOKENS[type];
+        return mot === undefined ? `${nombre} ${nombre === 1 ? 'variable' : 'variables'}` : `${nombre} ${mot[nombre === 1 ? 0 : 1]}`;
+      },
+    },
+    /** Le réglage des fichiers pour le code, sous « Gérer les tokens » des Réglages. */
+    reglage: {
+      libelle: 'Fichiers pour le code',
+      aideAllume: (depot: string) => `En plus de tokens.json, la publication dépose dans ${depot} des fichiers que le code emploie tels quels.`,
+      aideEteint: (depot: string) => `La publication dépose seulement tokens.json dans ${depot}.`,
+      format: 'Format',
+      decoupage: 'Fichiers',
+      decoupages: { type: 'Un par type', 'fichier-unique': 'Un seul' },
+      dossier: 'Dossier',
+      /** Sous le champ du dossier quand la validation du kit le refuse. */
+      dossierRefuse: 'Ce dossier n’est pas accepté. Écrivez son chemin dans le dépôt, sans barre oblique au début ni à la fin, par exemple src/tokens.',
+      noteDuPlugin: (depot: string) => `Ce choix vaut pour le dépôt ${depot}, sauf si le dépôt impose ses propres réglages.`,
+      noteDuDepot: (depot: string) => `Le dépôt ${depot} impose ces réglages. Pour les changer, demandez à un développeur de modifier ucm.config.json.`,
+    },
   },
   /** Les changements depuis la publication retenue pour la comparaison. */
   changements: {
@@ -207,6 +257,8 @@ export const TEXTES = {
     nomAccessible: (nom: string, branche?: string) => (branche === undefined ? `Choisir la destination, ${nom}` : `Choisir la destination, ${nom}, branche ${branche}`),
     infobulle: (nom: string, branche?: string) => (branche === undefined ? nom : `${nom}, branche ${branche}`),
     voirLePoint: 'Montrer le point à corriger',
+    /** Le point de connexion du sélecteur : son infobulle, et la fin de celle du sélecteur. */
+    connexion: { connected: 'Connecté', checking: 'Connexion…', disconnected: 'Connexion refusée' },
   },
   depots: {
     ajouterTitre: 'Ajouter un dépôt',
@@ -305,7 +357,7 @@ export const TEXTES = {
     variables: 'Variables',
     styles: 'Styles',
     retrait: (nombre: number) => nombre === 1 ? '1 variable à retirer du dépôt' : nombre + ' variables à retirer du dépôt',
-    compte: (nombre: number, retraits: boolean) => retraits ? 'à retirer du dépôt' : (nombre === 1 ? 'changement' : 'changements'),
+    compte: (nombre: number, retraits: boolean) => retraits ? A_RETIRER : (nombre === 1 ? 'changement' : 'changements'),
     base: (depot: string, branche: string) => 'Comparé à la dernière publication dans ' + depot + ', branche ' + branche + '.',
   },
 };

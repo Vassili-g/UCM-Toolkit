@@ -5,7 +5,7 @@
  * de l'appelant (`depot.ts`, `config.ts`), et le Worker comme le sandbox exécutent ce code tel quel.
  */
 import { champsInvalidesDeLaConfiguration } from '@ucm-kit/core/format';
-import { fichiersDeSortie } from '@ucm-kit/core/lecteurs/navigateur';
+import { fichiersDeSortie, indexerTokensDtcg } from '@ucm-kit/core/lecteurs/navigateur';
 import type { FichierDeSortie, RefusDeSortie, ReglageDeSortie } from '@ucm-kit/core/lecteurs/navigateur';
 import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { VersionDeFichier } from '../forges/forge';
@@ -187,14 +187,21 @@ export function calculerLesSorties(
   return refus.size > 0 ? { refus: [...refus.values()] } : { fichiers: etatsDesSorties(produits, sorties.existants, sortis) };
 }
 
-/** Un fichier de sortie tel que l'écran le montre : son chemin, son état et son compte, sans le contenu. */
-export type FichierDeSortieAffiche = Pick<FichierDeSortieEtat, 'chemin' | 'etat' | 'changements'>;
+/** Un fichier de sortie tel que l'écran le montre : son chemin, son état, son compte de lignes et ce qu'il contient, sans le contenu. */
+export type FichierDeSortieAffiche = Pick<FichierDeSortieEtat, 'chemin' | 'etat' | 'changements'> & {
+  /** Le nombre de tokens que le fichier écrit ; 0 pour un retrait. */
+  nombre: number;
+  /** Le `$type` des tokens du fichier, `null` quand il les porte tous (fichier unique) ou n'en porte plus (retrait). */
+  type: string | null;
+};
 
-/** Ce que le contenu construit dit des sorties à l'écran : le réglage effectif, celui du plugin, et les fichiers avec leur état. */
+/** Ce que le contenu construit dit des sorties à l'écran : le réglage effectif, celui du plugin, le fichier de tokens et les fichiers avec leur état. */
 export type SortiesDuContenu = {
   provenance: ProvenanceDesSorties;
   reglagePlugin: ReglageDuPlugin;
   reglages: ReglageDeSortie[];
+  /** Le fichier de tokens du dépôt et son nombre de tokens ; 0 sans fichier de sortie, où l'écran ne le montre pas. */
+  tokens: { chemin: string; nombre: number };
   /** Les fichiers qu'une publication écrirait ou retirerait, plus les inchangés ; vide quand un refus bloque. */
   fichiers: FichierDeSortieAffiche[];
 };
@@ -269,12 +276,42 @@ export function sortiesDuContenu(
   return { fichiers: calcul.fichiers, points };
 }
 
-/** Le résumé que l'écran reçoit : le réglage effectif et ses fichiers sans leur contenu. */
-export function sortiesAffichees(sorties: SortiesDuDepot, fichiers: readonly FichierDeSortieEtat[]): SortiesDuContenu {
+/** Les tokens de `tokens.json` : leur total et leur nombre par `$type` (celui du token, sinon celui de son groupe, que l'index du kit résout). */
+function comptesDesTokens(contenu: string): { total: number; parType: Map<string, number> } {
+  const parType = new Map<string, number>();
+  let total = 0;
+  for (const feuille of indexerTokensDtcg(JSON.parse(contenu)).values()) {
+    total += 1;
+    const type = (feuille as { $type?: unknown }).$type;
+    if (typeof type === 'string') parType.set(type, (parType.get(type) ?? 0) + 1);
+  }
+  return { total, parType };
+}
+
+/** Le `$type` que porte un fichier produit : le fichier d'une sortie « un par type » porte le nom de son type ; un fichier unique les porte tous. */
+function typeDuFichier(chemin: string, reglages: readonly ReglageDeSortie[], parType: ReadonlyMap<string, number>): string | null {
+  const reglage = reglages
+    .filter(({ dossier }) => chemin.startsWith(`${dossier.replace(/\/+$/, '')}/`))
+    .sort((a, b) => b.dossier.length - a.dossier.length)[0];
+  if (!reglage || reglage.decoupage === 'fichier-unique') return null;
+  const nom = chemin.slice(chemin.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
+  return parType.has(nom) ? nom : null;
+}
+
+/**
+ * Le résumé que l'écran reçoit : le réglage effectif, le fichier de tokens et ses fichiers sans leur contenu. `contenu` est le `tokens.json`
+ * construit, dont on compte les tokens ; `cheminDesTokens`, son chemin dans le dépôt.
+ */
+export function sortiesAffichees(sorties: SortiesDuDepot, fichiers: readonly FichierDeSortieEtat[], contenu: string, cheminDesTokens: string): SortiesDuContenu {
+  const comptes = fichiers.length > 0 ? comptesDesTokens(contenu) : { total: 0, parType: new Map<string, number>() };
   return {
     provenance: sorties.provenance,
     reglagePlugin: sorties.reglagePlugin,
     reglages: sorties.reglages,
-    fichiers: fichiers.map(({ chemin, etat, changements }) => ({ chemin, etat, changements })),
+    tokens: { chemin: cheminDesTokens, nombre: comptes.total },
+    fichiers: fichiers.map(({ chemin, etat, changements }) => {
+      const type = etat === 'retrait' ? null : typeDuFichier(chemin, sorties.reglages, comptes.parType);
+      return { chemin, etat, changements, nombre: etat === 'retrait' ? 0 : type === null ? comptes.total : comptes.parType.get(type) ?? 0, type };
+    }),
   };
 }

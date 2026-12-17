@@ -411,8 +411,9 @@ test('Réglages : une page sans onglets ni export local, ouverte par l’engrena
   assert.equal(page.hidden, false);
   assert.equal(comme(t.app.querySelector('.travail')).hidden, true);
   assert.equal(page.querySelectorAll('[role="tab"]').length, 0);
-  assert.deepEqual(page.querySelectorAll('.reglage button').map((bouton) => bouton.id), ['gerer-tokens']);
-  assert.equal(page.querySelectorAll('.reglage').length, 1);
+  assert.deepEqual(page.querySelectorAll('.reglage button').map((bouton) => bouton.id), ['gerer-tokens', 'fichiers-code']);
+  assert.equal(page.querySelectorAll('.reglage').length, 2);
+  assert.equal(page.querySelectorAll('.reglage')[1].hidden, true, 'les fichiers pour le code attendent le réglage du dépôt');
   assert.equal(actif(), comme(page.querySelector('.header-topline .icon-button')), 'le focus va au bouton fermer');
   comme(page.querySelector('.header-topline .icon-button')).clic();
   assert.equal(page.hidden, true);
