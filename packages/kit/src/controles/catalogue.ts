@@ -120,6 +120,8 @@ export interface CatalogueDeReference {
   collectionsDuComposant?: readonly string[];
   /** En structure libre, mots choisis par propriété et valeur du composant analysé ; `null` déclare une valeur sans token propre. */
   motsDesVariants?: MotsDesVariants;
+  /** Mots du nom d'un token que le designer a déclarés sans valeur de variante : ni demandés ni contrôlés (P55). */
+  motsDecoratifs?: readonly string[];
   collections: CollectionDuCatalogue[];
   variables: VariableDuCatalogue[];
   /** Absent : l'inventaire des libraries n'a pas été lu (permission, refus), et aucun contrôle ne conclut qu'une library n'est plus activée. */

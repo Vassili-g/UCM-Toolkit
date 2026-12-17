@@ -9,7 +9,7 @@ import { liaisonsDePeintureDUneLibraryAbsente, longueurDuLayer, verdictDeLaValeu
 import type { Constat, Correction } from './constat.js';
 import { axesDuReleve, axesDuReleveParEtapes, candidatsLibresParEtapes, estLaFamilleCouleur, estUnePieceInterne, etatReconnu, memeValeurDAxe, rangDuSegmentDAxe, roleDuToken, segmentDAxe, segmentEcritPourLaValeur, tokenVautPourLeLayer, tokensDuComposant, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { scopeAdmetLeChamp } from './portees.js';
-import { convientALaVariante, nomLibrePourLaVariante, proprieteDuTokenLibre, varianteSansTokenLibre } from './nommage.js';
+import { convientALaVariante, estUneProprieteDePiece, nomLibrePourLaVariante, proprieteDuTokenLibre, varianteSansTokenLibre, variantDuCalque } from './nommage.js';
 import { rolesAdmisDuLayer } from './mapping.js';
 import { combinaisonDesModesParDefaut, combinaisonDuLayer, couleurDeLiaison, type NiveauWcag } from './accessibilite.js';
 import { gardeLeDessin, memeCouleur } from './gardeDuDessin.js';
@@ -199,6 +199,8 @@ interface IndexDeCorrection {
   readonly variablesParNom: ReadonlyMap<string, readonly VariableDuCatalogue[]>;
   /** La clé de la collection que le catalogue donne à la variable de la liaison : `liaison.variable.collection` porte un nom, jamais une clé (D24). */
   cleDeCollection(liaison: LiaisonLue): string | undefined;
+  /** Les valeurs que le layer donne aux propriétés qu'un nom de token lit : celles du variant, et celles de l'instance de la pièce qu'il pose (`variantDuCalque`). */
+  vue(variant: VariantLu, layer: LayerLu): { readonly valeurs: Readonly<Record<string, string>> };
   axes(): ReturnType<typeof axesDuReleve>;
   axesParEtapes(): Generator<void, ReturnType<typeof axesDuReleve>>;
   tokens(): Generator<void, ReturnType<typeof tokensDuComposant>>;
@@ -237,6 +239,7 @@ function* indexerLeReleve(releve: ReleveDeComposant, catalogue: CatalogueDeRefer
       const variable = variableDuCatalogue(catalogue, liaison.variable.cle);
       return variable === 'absente' ? undefined : variable.collection;
     },
+    vue: (variant, layer) => variantDuCalque(releve, variant, layer),
     axes: () => (axes ??= axesDuReleve(releve, catalogue)),
     axesParEtapes: () => axesDuReleveParEtapes(releve, catalogue),
     tokens: function* () {
@@ -545,7 +548,7 @@ function* tokensDeTailleDuLayer(index: IndexDeCorrection, layer: LayerLu, varian
     if (token.lecture.length === 0) {
       // Un token lu librement qui porte une valeur de variant : sa propriété est son dernier segment, ses valeurs sont celles du variant.
       const libre = proprieteDuTokenLibre(token);
-      if (libre && proprietes.includes(libre) && token.valeursLibres?.length && variant && convientALaVariante(token, variant)) retenus.push(token);
+      if (libre && proprietes.includes(libre) && token.valeursLibres?.length && variant && convientALaVariante(token, index.vue(variant, layer))) retenus.push(token);
       continue;
     }
     const propriete = token.lecture.find((segment) => segment.role === 'propriete');
@@ -598,9 +601,12 @@ function* corrigerAxe(constat: Constat, releve: ReleveDeComposant, catalogue: Ca
   const token = tokens.find((entree) => entree.variable.nom === nomToken);
   if (!nomToken || !variant || !layer || !liaison || !token) return undefined;
   if (token.valeursLibres !== undefined) {
-    if (varianteSansTokenLibre(variant, token.motsLibres)) return undefined;
-    const nom = nomLibrePourLaVariante(token, variant, tokens, nomAxe);
+    // Une valeur de pièce se lit sur l'instance que porte le layer (D2) ; sans token frère pour elle, la carte n'a rien à proposer.
+    const vue = index.vue(variant, layer);
+    if (varianteSansTokenLibre(vue, token.motsLibres)) return undefined;
+    const nom = nomLibrePourLaVariante(token, vue, tokens, nomAxe);
     const candidats = presentesDeLaCollection(index, nom, liaison).filter((v) => v.type === token.variable.type && v.cle !== token.variable.cle);
+    if (candidats.length === 0 && nomAxe !== undefined && estUneProprieteDePiece(releve, nomAxe)) return undefined;
     if (candidats.length !== 1) return question(constat, candidats);
     return { correction: correctionDeLiaison(constat, layer, liaison, candidats[0], `Le token reprend la valeur ${nomAxe} du variant.`, variant.valeurs) };
   }
@@ -713,11 +719,11 @@ function* clesDesTokensDeCouleurParEtapes(releve: ReleveDeComposant, catalogue: 
     if (champ !== 'fills' && champ !== 'strokes') continue;
     const roles = rolesAdmisDuLayer(layer, champ, plage);
     if (!roles) continue;
-    const cleDeCache = JSON.stringify([variant.id, roles, formeReconnue(layer.nom)]);
+    const cleDeCache = JSON.stringify([variant.id, roles, formeReconnue(layer.nom), layer.instanceDe?.valeurs ?? null]);
     if (vus.has(cleDeCache)) continue;
     vus.add(cleDeCache);
     // Pas de `yield*` dans l'itérable d'un `for…of` : QuickJS, qui exécute le sandbox, le refuse.
-    const candidats = yield* candidatsDeCouleur(axes, tokens, variant, layer, roles);
+    const candidats = yield* candidatsDeCouleur(axes, tokens, variantDuCalque(releve, variant, layer), layer, roles);
     for (const candidat of candidats) cles.add(candidat.cle);
   }
   return [...cles];
@@ -725,12 +731,12 @@ function* clesDesTokensDeCouleurParEtapes(releve: ReleveDeComposant, catalogue: 
 
 /** Les tokens de couleur présents du composant qui conviennent aux rôles du layer, retenus par variant, rôles et forme du nom du layer. */
 function* candidatsDeCouleurDuLayer(index: IndexDeCorrection, variant: VariantLu, layer: LayerLu, roles: readonly string[]): Generator<void, VariableDuCatalogue[]> {
-  const cleDeCache = JSON.stringify([variant.id, roles, formeReconnue(layer.nom)]);
+  const cleDeCache = JSON.stringify([variant.id, roles, formeReconnue(layer.nom), layer.instanceDe?.valeurs ?? null]);
   let candidats = index.candidatsDeCouleur.get(cleDeCache);
   if (!candidats) {
     const axes = yield* index.axesParEtapes();
     const tokens = yield* index.tokens();
-    candidats = (yield* candidatsDeCouleur(axes, tokens, variant, layer, roles)).filter((variable) => variable.etat === 'presente');
+    candidats = (yield* candidatsDeCouleur(axes, tokens, index.vue(variant, layer), layer, roles)).filter((variable) => variable.etat === 'presente');
     index.candidatsDeCouleur.set(cleDeCache, candidats);
   }
   return candidats;

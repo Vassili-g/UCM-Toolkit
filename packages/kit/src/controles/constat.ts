@@ -20,8 +20,9 @@ export type ValeurSaisie = string | number | boolean | { readonly r: number; rea
 
 export interface Correction {
   id: string;
+  /** `mot-de-variante` (C32, mot inconnu) : `cible.layer` est le jeu de variantes, `cible.champ` vaut `mots`, `avant` le mot écrit, `apres.cle` la propriété et la valeur choisies (`<propriété>\u0000<valeur>`) ou vide pour « Aucune valeur ». */
   /** `delier` : retire la liaison d'une épaisseur de contour ou d'un rayon qui ne dessine rien (C93). `cible.variable` est la clé de la variable liée, `avant` son nom, `apres.nom` reste vide et `apres.valeur` la valeur à écrire une fois la liaison retirée (0 pour un rayon, absente pour une épaisseur). */
-  sorte: 'liaison' | 'nom-de-valeur' | 'regles' | 'scope' | 'alias-de-mode' | 'variable' | 'nom-de-calque' | 'delier' | 'exposition-instance';
+  sorte: 'liaison' | 'nom-de-valeur' | 'regles' | 'scope' | 'alias-de-mode' | 'variable' | 'nom-de-calque' | 'delier' | 'exposition-instance' | 'mot-de-variante';
   /** `layers` : pour `nom-de-calque`, les identifiants de tous les calques que la correction renomme (un calque d'un composant existe dans plusieurs variants) ; `layer` vaut le premier. */
   cible: {
     /** C96 : identifiant du style local ; `champ` nomme son champ Figma, `indice` le rang de l'effet à partir de 1. */
@@ -77,9 +78,10 @@ export interface Question {
   id: string;
   /**
    * `valeur` : la valeur en pixels d'un candidat dont la valeur n'est pas celle lue (C29 proche). `collection` : le nom de la collection d'un
-   * candidat que plusieurs variables de même chemin partagent (P31, 3.32) ; avec `cle`, il le distingue des autres.
+   * candidat que plusieurs variables de même chemin partagent (P31, 3.32) ; avec `cle`, il le distingue des autres. `recommande` : le kit
+   * recommande ce candidat (C32 : la valeur `true` d'une propriété que le mot nomme) ; la carte le coche d'avance.
    */
-  candidats: { cle?: string; collection?: string; nom: string; valeur?: number }[];
+  candidats: { cle?: string; collection?: string; nom: string; recommande?: true; valeur?: number }[];
   indice?: string;
   /**
    * Une question à champ libre : le designer écrit un nom pour chaque cible, que `validerUnNomDeCalque` contrôle ; `candidats` reste vide.

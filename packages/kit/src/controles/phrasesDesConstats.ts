@@ -472,6 +472,17 @@ function precise(constat: Constat, contexte: Contexte, groupe: readonly Constat[
         lieu: fixe(T.sectionTokens),
         geste: groupe.map(({ faits: forme }) => T.tokenFormeARemplacerStatut(texte(forme.token) ?? '', texte(forme.nomPropose) ?? '', forme.distant === undefined ? undefined : texte(forme.library))).join('. '),
       };
+      if (faits.motif === 'mot-inconnu') {
+        const mot = texte(faits.mot) ?? '';
+        // Le mot qui écrit le nom d'une propriété : la valeur recommandée dit quel composant la porte (`<jeu de la pièce>/<propriété>`, sinon l'hôte).
+        const propriete = constat.question?.candidats.find((candidat) => candidat.recommande === true)?.cle?.split('\u0000')[0];
+        const coupe = propriete?.lastIndexOf('/') ?? -1;
+        return {
+          phrase: propriete === undefined ? T.motInconnu(mot) : T.motNomDePropriete(mot, coupe > 0 ? propriete.slice(0, coupe) : contexte.composant),
+          lieu: fixe(T.sectionTokens),
+          consequence: T.motInconnuConsequence(nombre(faits.tokens) ?? 1),
+        };
+      }
       const tokens = [...new Set(groupe.map((membre) => sansPrefixe(texte(membre.faits.token) ?? '', contexte.composant)))];
       const statutIllisible = T.tokenIllisibleStatut(contexte.composant, sorteDuToken(faits), tokens.length > 1);
       if (tokens.length > 1) {

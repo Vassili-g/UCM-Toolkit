@@ -42,6 +42,11 @@ const PROPRIETES = sous('releve.proprietes.*', 'nom', 'type', 'valeurs');
  * et les mots déclarés valent une valeur de variant dans un nom lu librement, dans les deux structures (P55).
  */
 const COLLECTIONS = [...sous('catalogue.collections.*', 'cle', 'nom', 'role'), 'catalogue.architecture', 'catalogue.motsDesVariants'];
+/**
+ * Les pièces que `tokensDuComposant` lit en structure UCM (P55, 3.2) : un segment du nom qui nomme une pièce de l'hôte ouvre les valeurs de ses propriétés de
+ * variante, soit le nom du jeu, le nom, le type et les valeurs déclarées de chaque propriété, puis les valeurs que les variants de la pièce portent.
+ */
+const PIECES_LUES = [...sous('releve.wrappers.*', 'nom'), ...sous('releve.wrappers.*.proprietes.*', 'nom', 'type', 'valeurs'), 'releve.wrappers.*.variants.*.valeurs'];
 const LAYERS = 'releve.variants.*.layers.*';
 /** Les calques que le relevé lit sous les instances (D31) : l'accessibilité en lit les champs, le thème les `id`. */
 const SOUS_LES_INSTANCES = 'releve.variants.*.dansInstances.*';
@@ -76,21 +81,25 @@ function variantsDeStructure(variant: string): string[] {
 
 export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
   'controle-nommage': [
-    'releve.jeu.nom', 'releve.jeu.cle', ...PROPRIETES,
+    'releve.jeu.nom', 'releve.jeu.cle', ...PROPRIETES, ...PIECES_LUES,
     ...sous('releve.variants.*', 'id', 'valeurs'),
     // C63 compare le dossier du thème que l'alias vise au style du token.
     ...COLLECTIONS, ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', ALIAS),
   ],
   // `liaisonARetirer` (C93) lit les peintures, l'effet, la découpe, les lectures manquées et l'état illisible de chaque liaison.
   'controle-mapping': [
-    'releve.jeu.nom', ...sous('releve.lecture.manquees.*', 'layer', 'champ'), ...PROPRIETES,
+    'releve.jeu.nom', ...sous('releve.lecture.manquees.*', 'layer', 'champ'), ...PROPRIETES, ...PIECES_LUES,
+    // C15 et C21 jugent la valeur d'une pièce sur l'instance qui la pose : la clé du wrapper retrouve son jeu, `instanceDe.valeurs` donne ses valeurs (`variantDuCalque`).
+    'releve.wrappers.*.cle', ...sous(LAYERS, 'instanceDe.cle', 'instanceDe.valeurs'),
     ...sous('releve.variants.*', 'id', 'valeurs'),
     ...sous(LAYERS, 'id', 'nom', 'type', 'parent', 'sorte', 'instanceDe.nom', 'instanceDe.pilotee', 'instanceDe.dessin', 'instanceDe.visibilitePar', 'peintures.*.champ', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'effetVisible', 'decoupe'),
     ...sous(LIAISONS_DU_LAYER, 'champ', 'indice', 'plage', 'provenance', 'surcharge', 'illisible', 'variable.cle', 'variable.nom'),
     ...COLLECTIONS, 'catalogue.collections.*.etat', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat', 'scopes', ALIAS, OPACITE),
   ],
   'controle-couches': [
-    'releve.jeu.nom', ...sous('releve.lecture.manquees.*', 'layer', 'champ'), ...PROPRIETES,
+    'releve.jeu.nom', ...sous('releve.lecture.manquees.*', 'layer', 'champ'), ...PROPRIETES, ...PIECES_LUES,
+    // Les corrections de C15 et de C25 jugent la valeur d'une pièce sur l'instance qui la pose (`variantDuCalque`).
+    'releve.wrappers.*.cle', ...sous(LAYERS, 'instanceDe.cle', 'instanceDe.valeurs'),
     ...sous('releve.variants.*', 'id', 'nom', 'valeurs'),
     // C93 et le tri de C80 : ce que `liaisonSansEffet` lit du dessin du layer (contour, remplissage, effet, découpe) et des peintures non lues.
     ...sous(LAYERS, 'id', 'nom', 'parent', 'sorte', 'instanceDe.nom', 'peintures.*.champ', 'peintures.*.indice', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'effetVisible', 'decoupe'),
@@ -106,8 +115,8 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...sous('releve.wrappers.*', 'id', 'cle', 'nom', 'expose'),
     ...sous('releve.wrappers.*.proprietes.*', 'nom', 'type', 'valeurs'),
     'releve.wrappers.*.variants.*.valeurs', ...sous('releve.wrappers.*.variants.*.liaisons.*', 'variable.cle', 'champ', 'illisible'),
-    // C32 : un token inutilisé d'une library nomme cette library, lue dans les libraries activées.
-    ...COLLECTIONS, 'catalogue.collections.*.etat', 'catalogue.librariesActives', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'distante'),
+    // C32 : un token inutilisé d'une library nomme cette library, lue dans les libraries activées ; un mot déclaré décoratif n'est pas demandé (P55).
+    ...COLLECTIONS, 'catalogue.motsDecoratifs', 'catalogue.collections.*.etat', 'catalogue.librariesActives', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'distante'),
   ],
   'controle-accessibilite': [
     // `releve.jeu.nom` : une pièce interne sans hôte établi n'a aucune cible de contraste (P41, lot 2.2).
@@ -126,7 +135,7 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
   ],
   'controle-typographie': [
     // Le contexte d'hôte : statut, hôte et dossier décident de C66 de couleur d'une pièce.
-    'releve.jeu.nom', 'hote.statut', 'hote.hote', 'hote.dossier', ...sous('releve.lecture.manquees.*', 'layer', 'champ'), ...PROPRIETES, ...sous('releve.variants.*', 'id', 'nom', 'valeurs'),
+    'releve.jeu.nom', 'hote.statut', 'hote.hote', 'hote.dossier', ...sous('releve.lecture.manquees.*', 'layer', 'champ'), ...PROPRIETES, ...PIECES_LUES, ...sous('releve.variants.*', 'id', 'nom', 'valeurs'),
     ...sous(LAYERS, 'id', 'nom', 'type', 'parent', 'visible', 'peintures.*.champ', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'instanceDe.nom', 'instanceDe.distante', 'instanceDe.pilotee', 'instanceDe.valeurs', 'instanceDe.dessin', 'instanceDe.visibilitePar', 'instanceDe.exposee', 'instanceDe.declareUnEchange', 'texte.style', 'texte.stylesMixtes'),
     ...liaisons(['champ', 'illisible', 'provenance', 'variable.cle', 'variable.nom', 'variable.collection'], ['champ', 'illisible', 'provenance', 'variable.cle', 'variable.nom', 'variable.collection']),
     ...COLLECTIONS, ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat'),
@@ -143,13 +152,14 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
   ],
   'controle-structure': [
     'releve.jeu.nom', 'releve.jeu.cle', ...PROPRIETES,
+    ...sous('releve.wrappers.*', 'nom'), ...sous('releve.wrappers.*.proprietes.*', 'nom', 'type', 'valeurs'),
     // C86 : les liaisons que chaque layer pose, dans les variants de l'hôte et dans ceux de ses pièces internes (`variantsDuReleve`), et les libraries activées.
     ...variantsDeStructure('releve.variants.*'),
     ...variantsDeStructure('releve.wrappers.*.variants.*'), 'releve.wrappers.*.variants.*.nom',
     ...sous('releve.lecture.manquees.*', 'layer', 'champ'),
     'catalogue.librariesActives', 'catalogue.architecture', 'catalogue.motsDesVariants',
     ...sous('catalogue.collections.*', 'cle', 'nom', 'role', 'etat', 'modes'),
-    ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'etat', 'distante', 'valeurs'),
+    ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat', 'distante', 'valeurs'),
   ],
 };
 

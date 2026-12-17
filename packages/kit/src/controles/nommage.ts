@@ -1,6 +1,6 @@
 /** Reconnaissance des tokens du composant et comparaison de leurs noms avec ses axes, en structures UCM et libre. */
 import { normalizeName } from '../format/names.js';
-import { estUneDependance, sorteDeLImbrique } from '../referentiel/composition.js';
+import { estUneDependance, PREFIXES_DE_PIECE_INTERNE, sorteDeLImbrique } from '../referentiel/composition.js';
 import { reconnaitreLeChemin, type SegmentReconnu } from '../referentiel/grammaire.js';
 import { estLAxeDEtats, formeReconnue, termeLu, termeReconnu } from '../referentiel/reconnaissance.js';
 import type { NomANormaliser } from '../referentiel/conventions.js';
@@ -19,8 +19,74 @@ import type { LayerLu, LiaisonLue, ReleveDeComposant } from './releve.js';
 export type AxeDuComposant = RoleDAxe;
 export type ProprieteDAxe = ReleveDeComposant['proprietes'][number];
 
-export function proprietesDeVariantsLibres(releve: ReleveDeComposant) {
-  return releve.proprietes.filter((p) => p.type === 'VARIANT').map((p) => ({ nom: p.nom, valeurs: [...new Set([...(p.valeurs ?? []), ...releve.variants.flatMap((v) => v.valeurs[p.nom] ? [v.valeurs[p.nom]] : [])])] }));
+/** Les propriétés de variante d'un hôte ou d'un wrapper, avec les valeurs déclarées puis celles que ses variants portent. */
+export function proprietesDeVariantsLibres(releve: Pick<ReleveDeComposant, 'proprietes'> & { readonly variants: readonly { readonly valeurs: Readonly<Record<string, string>> }[] }) {
+  // Un relevé fabriqué (pièce interne, fixture) peut omettre ses propriétés ou ses variants : sans eux, aucune valeur ne se lit.
+  const variants = releve.variants ?? [];
+  return (releve.proprietes ?? []).filter((p) => p.type === 'VARIANT').map((p) => ({ nom: p.nom, valeurs: [...new Set([...(p.valeurs ?? []), ...variants.flatMap((v) => v.valeurs[p.nom] ? [v.valeurs[p.nom]] : [])])] }));
+}
+
+/** Une pièce que l'hôte pose : le nom de son jeu, sa forme sans préfixe de pièce (`.Cellule` donne `cellule`) et ses propriétés de variante, nommées `<jeu>/<propriété>`. */
+export interface PieceDeLHote {
+  readonly nom: string;
+  readonly forme: string;
+  readonly proprietes: readonly { readonly nom: string; readonly valeurs: readonly string[] }[];
+}
+
+/** Le nom de la pièce sans préfixe de pièce (`.`, `_`), à la forme reconnue : le segment qui la nomme dans un token. */
+export const formeDeLaPiece = (nom: string): string => formeReconnue(PREFIXES_DE_PIECE_INTERNE.some((prefixe) => nom.startsWith(prefixe)) ? nom.slice(1) : nom);
+
+const piecesMemorisees = new WeakMap<object, readonly PieceDeLHote[]>();
+
+/** Les pièces que le relevé lit (ses wrappers), une fois par jeu de pièce ; leurs propriétés se lisent comme celles de l'hôte (`proprietesDeVariantsLibres`). */
+export function piecesDeLHote(releve: Pick<ReleveDeComposant, 'wrappers'>): readonly PieceDeLHote[] {
+  const connues = piecesMemorisees.get(releve);
+  if (connues) return connues;
+  const pieces = new Map<string, PieceDeLHote>();
+  for (const wrapper of releve.wrappers ?? []) {
+    if (pieces.has(wrapper.nom)) continue;
+    pieces.set(wrapper.nom, {
+      nom: wrapper.nom, forme: formeDeLaPiece(wrapper.nom),
+      proprietes: proprietesDeVariantsLibres(wrapper).map((propriete) => ({ nom: `${wrapper.nom}/${propriete.nom}`, valeurs: propriete.valeurs })),
+    });
+  }
+  const lues = [...pieces.values()];
+  piecesMemorisees.set(releve, lues);
+  return lues;
+}
+
+/** Vrai quand la propriété qualifiée (`.Cellule/Selected`) est celle d'une pièce de l'hôte. */
+export const estUneProprieteDePiece = (releve: Pick<ReleveDeComposant, 'wrappers'>, nom: string): boolean => piecesDeLHote(releve).some((piece) => nom.startsWith(`${piece.nom}/`));
+
+/** Les propriétés dont un segment de nom peut écrire une valeur : celles de l'hôte, puis celles de ses pièces sous leur nom qualifié. */
+export function proprietesDesValeursLibres(releve: ReleveDeComposant) {
+  return [...proprietesDeVariantsLibres(releve), ...piecesDeLHote(releve).flatMap((piece) => piece.proprietes)];
+}
+
+const vuesMemorisees = new WeakMap<object, { readonly valeurs: Readonly<Record<string, string>> }>();
+
+/**
+ * Les valeurs qu'un calque donne aux propriétés qu'un nom de token peut lire (D2) : celles du variant de l'hôte, et, quand le calque est l'instance
+ * d'une pièce de l'hôte, celles que cette instance donne à la pièce (`instanceDe.valeurs`), sous `<jeu de la pièce>/<propriété>`. Une valeur de
+ * pièce se juge sur l'instance, jamais sur le variant de l'hôte ; une instance sans `instanceDe.valeurs` n'en donne aucune, donc ne se juge pas.
+ */
+export function variantDuCalque<V extends { readonly valeurs: Readonly<Record<string, string>> }>(
+  releve: Pick<ReleveDeComposant, 'wrappers'>, variant: V, layer: Pick<LayerLu, 'instanceDe'> | undefined,
+): V | { readonly valeurs: Readonly<Record<string, string>> } {
+  const instance = layer?.instanceDe;
+  if (!layer || !instance?.valeurs) return variant;
+  const piece = (releve.wrappers ?? []).find((wrapper) => wrapper.cle === instance.cle);
+  if (!piece) return variant;
+  const connue = vuesMemorisees.get(layer);
+  if (connue) return connue;
+  const vue = { valeurs: { ...variant.valeurs, ...Object.fromEntries(Object.entries(instance.valeurs).map(([nom, valeur]) => [`${piece.nom}/${nom}`, valeur])) } };
+  vuesMemorisees.set(layer, vue);
+  return vue;
+}
+
+/** Vrai quand le token lit une valeur dans une pièce que le calque ne donne pas : sans elle, le calque ne se juge pas sur ce token. */
+export function laPieceNEstPasLue(releve: Pick<ReleveDeComposant, 'wrappers'>, token: Pick<TokenDuComposant, 'valeursLibres'>, vue: { readonly valeurs: Readonly<Record<string, string>> }): boolean {
+  return (token.valeursLibres ?? []).some(({ proprietes }) => proprietes.every((nom) => vue.valeurs[nom] === undefined) && proprietes.some((nom) => estUneProprieteDePiece(releve, nom)));
 }
 export interface TokenDuComposant {
   variable: VariableDuCatalogue;
@@ -143,34 +209,55 @@ function lecturesDesCollectionsLibres(catalogue: CatalogueDeReference, nomDuJeu:
  * La lecture libre d'un nom (P46, P55), seule définition : chaque segment qui vaut une valeur de variant du relevé, mots déclarés compris, à
  * n'importe quel rang, sauf le segment du nom du jeu. La structure libre l'applique à tous ses tokens ; la structure UCM, aux tokens que la
  * grammaire ne lit pas (`sansLeDernier` : leur dernier segment est le rôle, jamais une valeur). La table des valeurs se construit au premier nom.
+ * Deux lectures ne valent qu'en structure UCM (P55) : un segment qui nomme une pièce de l'hôte ouvre la lecture des valeurs de cette pièce dans les
+ * segments qui le suivent (D2, propriété qualifiée `<jeu de la pièce>/<propriété>`), et dans un nom qui porte deux valeurs d'une même propriété,
+ * seule la première se lit (D4) : la seconde est un mot inconnu.
  */
 function lecteurDeValeursLibres(releve: ReleveDeComposant, catalogue: CatalogueDeReference, nomDuJeu: string): (segments: readonly string[], sansLeDernier?: boolean) => Pick<TokenDuComposant, 'valeursLibres' | 'motsLibres'> {
   const jeu = formeReconnue(nomDuJeu);
   const mots = catalogue.motsDesVariants;
-  let valeurs: Map<string, Set<string>> | undefined;
-  const tableDesValeurs = (): Map<string, Set<string>> => {
-    if (valeurs) return valeurs;
-    valeurs = new Map();
-    for (const propriete of proprietesDeVariantsLibres(releve)) {
+  const ucm = catalogue.architecture !== 'libre';
+  const tableDe = (proprietes: readonly { readonly nom: string; readonly valeurs: readonly string[] }[]): Map<string, Set<string>> => {
+    const valeurs = new Map<string, Set<string>>();
+    for (const propriete of proprietes) {
       for (const valeur of propriete.valeurs) {
         for (const forme of formesDeValeurLibre(valeur, mots?.[propriete.nom]?.[valeur])) {
-          const proprietes = valeurs.get(forme) ?? new Set<string>();
-          proprietes.add(propriete.nom);
-          valeurs.set(forme, proprietes);
+          const noms = valeurs.get(forme) ?? new Set<string>();
+          noms.add(propriete.nom);
+          valeurs.set(forme, noms);
         }
       }
     }
     return valeurs;
   };
-  return (segments, sansLeDernier = false) => ({
-    valeursLibres: segments.flatMap((segment, rang) => {
-      if (sansLeDernier && rang === segments.length - 1) return [];
+  let valeurs: Map<string, Set<string>> | undefined;
+  const tableDesValeurs = (): Map<string, Set<string>> => (valeurs ??= tableDe(proprietesDeVariantsLibres(releve)));
+  const tablesDesPieces = new Map<PieceDeLHote, Map<string, Set<string>>>();
+  const tableDeLaPiece = (piece: PieceDeLHote): Map<string, Set<string>> => {
+    let table = tablesDesPieces.get(piece);
+    if (!table) tablesDesPieces.set(piece, table = tableDe(piece.proprietes));
+    return table;
+  };
+  const pieces = ucm ? piecesDeLHote(releve) : [];
+  return (segments, sansLeDernier = false) => {
+    const prises = new Set<string>();
+    const ouvertes: PieceDeLHote[] = [];
+    const valeursLibres: { rang: number; proprietes: readonly string[] }[] = [];
+    segments.forEach((segment, rang) => {
       const forme = formeReconnue(segment);
-      const proprietes = forme !== jeu ? tableDesValeurs().get(forme) : undefined;
-      return proprietes ? [{ rang, proprietes: [...proprietes] }] : [];
-    }),
-    ...(mots ? { motsLibres: mots } : {}),
-  });
+      if (!(sansLeDernier && rang === segments.length - 1) && forme !== jeu) {
+        const lues = [...(tableDesValeurs().get(forme) ?? []), ...ouvertes.flatMap((piece) => [...(tableDeLaPiece(piece).get(forme) ?? [])])];
+        const proprietes = ucm ? lues.filter((nom) => !prises.has(nom)) : lues;
+        if (proprietes.length > 0) {
+          valeursLibres.push({ rang, proprietes });
+          for (const nom of proprietes) prises.add(nom);
+        }
+      }
+      const piece = pieces.find((autre) => autre.forme === forme);
+      if (piece && !ouvertes.includes(piece)) ouvertes.push(piece);
+    });
+    return { valeursLibres, ...(mots ? { motsLibres: mots } : {}) };
+  };
 }
 
 function* tokensLibresParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference, nomDuJeu: string, types?: readonly VariableDuCatalogue['type'][]): Generator<void, TokenDuComposant[]> {
@@ -187,6 +274,32 @@ function* tokensLibresParEtapes(releve: ReleveDeComposant, catalogue: CatalogueD
     yield;
   }
   return tokens;
+}
+
+/**
+ * Les segments d'un token lu librement en structure UCM qui ne désignent aucune valeur de variante (P55, D3 à D5) : ni le premier ni le dernier, ni
+ * le nom du jeu, ni un segment de famille de tokens, ni le nom d'une pièce de l'hôte, ni une valeur lue (`valeursLibres` : hôte ou pièce, mots
+ * déclarés compris), ni un mot que le designer a déclaré décoratif. Le nom d'une propriété n'est pas une valeur, et la seconde valeur d'une
+ * même propriété dans le nom n'est pas lue (`lecteurDeValeursLibres`) : l'une et l'autre restent des mots inconnus. Un token que la grammaire lit,
+ * et tout token de la structure libre, n'en ont aucun.
+ */
+export function motsInconnusDuToken(releve: ReleveDeComposant, catalogue: CatalogueDeReference, token: TokenDuComposant): { rang: number; mot: string }[] {
+  if (catalogue.architecture === 'libre' || token.valeursLibres === undefined) return [];
+  const jeu = formeReconnue(releve.jeu.nom);
+  const lus = new Set(token.valeursLibres.map(({ rang }) => rang));
+  const decoratifs = new Set((catalogue.motsDecoratifs ?? []).map(formeReconnue));
+  const pieces = piecesDeLHote(releve);
+  // Le mot placé juste avant le segment `Color` ou `Size` nomme un élément du composant (`Info/Divider/Size/height`), comme la position `element`
+  // de la grammaire. Il n'est pas un mot inconnu.
+  const famille = token.segments.findIndex((mot, rang) => rang > 0 && (estLaFamilleCouleur(mot) || estLaFamilleTaille(mot)));
+  const inconnus: { rang: number; mot: string }[] = [];
+  token.segments.forEach((mot, rang) => {
+    if (rang === 0 || rang === token.segments.length - 1 || rang === famille - 1 || lus.has(rang)) return;
+    const forme = formeReconnue(mot);
+    if (forme === jeu || decoratifs.has(forme) || estLaFamilleCouleur(mot) || estLaFamilleTaille(mot) || pieces.some((piece) => piece.forme === forme)) return;
+    inconnus.push({ rang, mot });
+  });
+  return inconnus;
 }
 
 /** Les listes de Configuration reprennent la reconnaissance libre, sans attribuer un mot au designer. */

@@ -56,7 +56,7 @@ function releve(hote: string, valeurs: readonly string[], lien: Lien): ReleveDeC
   };
 }
 
-const motifs = (constats: readonly Constat[]): string[] => constats.filter(({ code }) => code === 'C32').map(({ faits }) => `${String(faits.token)}:${String(faits.motif)}`).sort();
+const motifs = (constats: readonly Constat[]): string[] => constats.filter(({ code, faits }) => code === 'C32' && faits.motif !== 'mot-inconnu').map(({ faits }) => `${String(faits.token)}:${String(faits.motif)}`).sort();
 
 const SELECTED = 'StressTest/Info/Cellule/Color/Selected/background';
 const UNSELECTED = 'StressTest/Info/Cellule/Color/Unselected/background';
