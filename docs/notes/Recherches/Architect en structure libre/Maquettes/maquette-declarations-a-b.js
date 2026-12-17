@@ -121,19 +121,8 @@ function configurationApres() {
   const suite = section(doc, 'Autres composants', 'Les composants déjà réglés dans ce fichier.', autres);
   repere(autres, 5);
 
-  // Un onglet de plus dans la Configuration, entre Réglages et Historique : les déclarations A et B quittent Réglages.
-  const onglets = doc.querySelector('.onglets[aria-label="Configuration"]');
-  const [reglages, historique] = onglets.querySelectorAll('.onglet');
-  const composants = reglages.cloneNode(true);
-  composants.id = 'onglet-composants';
-  composants.textContent = 'Composants';
-  reglages.setAttribute('aria-selected', 'false');
-  onglets.insertBefore(composants, historique);
-  repere(onglets, 1);
-  doc.querySelector('.onglets[aria-label="Configuration"] + .subtitle').textContent = 'Les tokens de chaque composant et le mot de ses variantes.';
-  const panneau = doc.getElementById('panneau-reglages');
-  panneau.id = 'panneau-composants';
-  panneau.replaceChildren(tokens, variantes, suite);
+  // Les déclarations A et B quittent Réglages pour l'onglet Composants.
+  repere(ongletsDeConfiguration(doc, 'Composants', 'Les tokens de chaque composant et le mot de ses variantes.', [tokens, variantes, suite]), 1);
   repere(arbre, 2);
   ancienne.remove();
   return doc;

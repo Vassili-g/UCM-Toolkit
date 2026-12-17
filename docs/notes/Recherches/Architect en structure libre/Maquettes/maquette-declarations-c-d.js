@@ -59,7 +59,7 @@ function configurationApres() {
   const liens = section(doc, 'Liens entre collections',
     'Architect propose une règle par collection, d’après les variables qu’elle cite aujourd’hui. Cochez celles que vos tokens doivent suivre. Architect signale alors chaque variable qui ne suit pas une règle cochée.',
     regles);
-  repere(regles, 1);
+  repere(regles, 2);
 
   const paires = element(doc, 'div', 'config-liste');
   const enAttente = paire(doc, ['', 'Layout/desktop', ' et ', 'Layout/mobile'], '40 noms en commun sur 44', null, modele);
@@ -67,10 +67,11 @@ function configurationApres() {
   const branches = section(doc, 'Branches parallèles',
     'Architect propose les groupes frères qui portent presque les mêmes noms. Dites s’ils sont deux versions d’un même thème : Architect compare alors leurs noms et leurs alias. Les modes d’une collection se comparent sans réglage.',
     paires);
-  repere(paires, 2);
-  repere(enAttente, 3);
+  repere(paires, 3);
+  repere(enAttente, 4);
 
-  doc.getElementById('collections-des-tokens').after(liens, branches);
+  // C et D ont leur onglet, Library, comme A et B ont l'onglet Composants (décision du mainteneur).
+  repere(ongletsDeConfiguration(doc, 'Library', 'Les règles que suivent les variables de la library.', [liens, branches]), 1);
   return doc;
 }
 
@@ -107,8 +108,19 @@ function panneauApres() {
   const doc = lire('t-genres-physiques-hors-ucm');
   const panneau = doc.querySelector('aside.panneau-lateral');
   doc.body.replaceChildren(panneau);
-  panneau.querySelector('.alerte-corps p:not(.alerte-titre)').textContent = 'Les constats ci-dessous ne demandent pas l’architecture UCM. Les règles UCM s’ouvrent après la déclaration.';
-  repere(panneau.querySelector('.alerte'), 4);
+  // L'alerte hors UCM laisse place à une mention discrète de la structure, avec un bouton vers la Configuration (décision du
+  // mainteneur). Règles, propre à la structure UCM, sort des onglets.
+  const mention = doc.createElement('p');
+  mention.className = 'subtitle maquette-structure';
+  mention.append('Structure libre ');
+  const changer = doc.createElement('button');
+  changer.type = 'button';
+  changer.className = 'btn-texte';
+  changer.textContent = 'Changer';
+  mention.append(changer);
+  panneau.querySelector('.alerte').closest('.container').replaceWith(mention);
+  panneau.querySelector('#onglet-regles').remove();
+  repere(mention, 5);
 
   const alias = panneau.querySelector('.section-element[data-element="alias"]');
   const modes = panneau.querySelector('.section-element[data-element="modes"]');
@@ -137,9 +149,9 @@ function panneauApres() {
   sommaire.querySelector('[data-element="textes"]')?.remove();
   sommaire.querySelector('[data-element="alias"] .nombre').textContent = '2';
   sommaire.querySelector('[data-element="tout"] .nombre').textContent = '3';
-  repere(regle, 5);
-  repere(soeur, 6);
-  repere(manquante, 7);
+  repere(regle, 6);
+  repere(soeur, 7);
+  repere(manquante, 8);
   return doc;
 }
 
@@ -153,4 +165,4 @@ const FEUILLE = `
 const CASES = "document.querySelectorAll('[checked]').forEach((c) => { c.checked = true; });";
 monter('avant', lire('configuration-collections-des-tokens'), { script: "document.querySelector('#collections-des-tokens input').checked = true;" });
 monter('apres', configurationApres(), { script: CASES, feuille: FEUILLE });
-monter('panneau', panneauApres(), { feuille: 'body { margin: 0; } .panneau-lateral { height: 100vh; border-left: 0; }' });
+monter('panneau', panneauApres(), { feuille: 'body { margin: 0; } .panneau-lateral { height: 100vh; border-left: 0; } .maquette-structure { margin: 12px 16px 0; }' });
