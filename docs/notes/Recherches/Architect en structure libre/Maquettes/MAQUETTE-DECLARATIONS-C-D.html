@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Structure libre, déclarations C et D</title>
+  <link rel="stylesheet" href="maquette-sans-token.css">
+  <link rel="stylesheet" href="maquette-declarations.css">
+  <script src="galerie/p46-architect.js" defer></script>
+  <script src="maquette-commun.js" defer></script>
+  <script src="maquette-declarations-c-d.js" defer></script>
+</head>
+<body class="maquette-c-d">
+  <h1>Structure libre, déclarations C et D</h1>
+  <p>Hors UCM, Architect ne sait pas quelle collection doit en citer une autre, ni quels groupes sont deux versions d’un même thème. Il tait donc les défauts qui en dépendent. Exemples : une couleur tapée au lieu d’un alias dans deux marques, une variable de la branche sombre qui cite la branche claire, un nom présent d’un seul côté.</p>
+  <p>Après, la Configuration porte deux déclarations de la library. C propose une règle par collection, d’après ce qu’elle cite aujourd’hui, et le designer coche celles qu’il veut tenir. D propose les groupes frères aux noms presque égaux, et le designer dit s’ils sont parallèles. Le mode Tokens montre ensuite les constats qui en découlent. Les écrans viennent de la galerie sombre d’Architect. Les noms de la library sont inventés.</p>
+  <main>
+    <div class="trio">
+      <figure><figcaption>Configuration, avant (<code>configuration-collections-des-tokens</code>)</figcaption><iframe id="avant" title="Configuration, avant"></iframe></figure>
+      <figure>
+        <figcaption>Configuration, après</figcaption>
+        <iframe id="apres" title="Configuration, après"></iframe>
+        <ol class="legende">
+          <li>C. Une règle par collection qui cite une autre collection, avec le nombre de variables qui la suivent déjà. Aucune règle n’arrive cochée : une majorité ne prouve pas l’intention. Ici, le designer a coché la règle de Mode.</li>
+          <li>D. Une ligne par paire de groupes frères dont les noms se recouvrent presque, avec le nombre de noms communs. La bascule réelle du niveau de contraste porte la réponse. Une différence gardée depuis une carte se compte sur sa ligne.</li>
+          <li>Sans réponse, Architect ne compare pas ces deux groupes.</li>
+        </ol>
+      </figure>
+      <figure>
+        <figcaption>Mode Tokens, Constats, après les choix</figcaption>
+        <iframe id="panneau" class="large" title="Mode Tokens, constats des déclarations"></iframe>
+        <ol class="legende" start="4">
+          <li>L’alerte dit que les constats montrés ne demandent pas l’architecture UCM. Aujourd’hui, elle dit que les onglets s’ouvrent après la déclaration, alors qu’ils sont déjà ouverts (Q6).</li>
+          <li>C. Une couleur tapée dans deux modes, contre la règle cochée. La carte cite la règle de la Configuration. La mention perd la pastille « theme », un rôle UCM qu’un fichier libre n’a pas (Q5).</li>
+          <li>D. Une variable de la branche sombre cite la branche claire. « Garder ce lien » range une exception dans la déclaration D, car Ignorer n’existe pas hors UCM.</li>
+          <li>D. Un nom présent d’un seul côté, avec le nom le plus proche de l’autre côté. « Garder cette différence » range aussi une exception.</li>
+        </ol>
+      </figure>
+    </div>
+  </main>
+  <section aria-labelledby="questions">
+    <h2 id="questions">Questions</h2>
+    <table>
+      <thead><tr><th>Question</th><th>Options</th><th>Recommandation</th><th>État</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Q1. D’où viennent les règles de C ?</td>
+          <td>A. Architect propose une règle par collection qui en cite une autre, décochée. B. Le designer compose chaque règle lui-même.</td>
+          <td>A. Le designer coche sans rien écrire, et aucune règle ne s’applique sans sa case.</td>
+          <td class="etat">Ouvert</td>
+        </tr>
+        <tr>
+          <td>Q2. Une couleur tapée contre une règle cochée reçoit-elle une correction ?</td>
+          <td>A. Oui, décochée, quand une seule variable de la collection citée a la même valeur dans ce mode. Sinon une question. B. Jamais.</td>
+          <td>A. La règle est déclarée, la valeur est lue et le candidat est unique : la correction est exacte (D7).</td>
+          <td class="etat">Ouvert</td>
+        </tr>
+        <tr>
+          <td>Q3. À partir de quel recouvrement Architect propose-t-il deux groupes comme parallèles ?</td>
+          <td>A. 80 % des noms en commun, à mesurer sur plusieurs libraries avant le lot. B. Tout couple de groupes frères.</td>
+          <td>A. B noie la section sous les paires. Le seuil sert seulement à proposer : la réponse reste au designer.</td>
+          <td class="etat">Ouvert, à mesurer</td>
+        </tr>
+        <tr>
+          <td>Q4. Comment garder une différence voulue entre deux branches ?</td>
+          <td>A. Un bouton de la carte range l’exception dans la déclaration D, et la ligne de la paire la compte. B. Aucune exception : le constat reste.</td>
+          <td>A. Ignorer n’existe pas hors UCM, et un constat permanent ferait taire la section.</td>
+          <td class="etat">Ouvert</td>
+        </tr>
+        <tr>
+          <td>Q5. Les cartes hors UCM du mode Tokens montrent la pastille « theme ». Faut-il la retirer ?</td>
+          <td>A. Retirer la pastille de rôle hors UCM. B. La garder.</td>
+          <td>A. Une collection libre n’a pas de rôle. La pastille paraît déjà sur les cartes de C63 livrées par 5.4.</td>
+          <td class="etat">Ouvert</td>
+        </tr>
+        <tr>
+          <td>Q6. Que dit l’alerte hors UCM quand les onglets sont ouverts ?</td>
+          <td>A. « Les constats ci-dessous ne demandent pas l’architecture UCM. Les règles UCM s’ouvrent après la déclaration. » B. Le texte d’aujourd’hui.</td>
+          <td>A. Le texte d’aujourd’hui dit que les onglets s’ouvrent après la déclaration, sous des onglets déjà ouverts.</td>
+          <td class="etat">Ouvert</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>

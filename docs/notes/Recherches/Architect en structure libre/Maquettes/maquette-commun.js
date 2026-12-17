@@ -31,7 +31,7 @@ function monter(id, doc, { script: code = '', feuille = '' } = {}) {
   const cadre = document.getElementById(id);
   const style = `<style>${G.feuille}</style><style>
     img[src^="blob:"] { visibility: hidden; }
-    .repere-maquette { outline: 1px dashed #ff6fb5; outline-offset: 2px; position: relative; }
+    .repere-maquette { outline: 1px dashed #ff6fb5; outline-offset: 2px; position: relative; overflow: visible !important; }
     .repere-maquette::after { content: attr(data-repere); position: absolute; top: -9px; right: -9px; min-width: 16px; height: 16px; border-radius: 8px; background: #ff6fb5; color: #101113; font: 600 11px/16px system-ui, sans-serif; text-align: center; }
     ${feuille}
   </style>`;

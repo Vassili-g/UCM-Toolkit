@@ -9,5 +9,13 @@ body { max-width: 1640px; }
 .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; margin-bottom: 16px; }
 /* Une colonne évite de comprimer les écrans sur une fenêtre étroite. */
 @media (max-width: 1640px) { .trio { grid-template-columns: minmax(0, 1fr); } }
+/* Le panneau du mode Tokens garde sa largeur réelle de 640 px, à côté des deux Configurations. */
+body.maquette-c-d { max-width: 1760px; }
+/* Les colonnes suivent la largeur de chaque écran. */
+.maquette-c-d .trio { grid-template-columns: 500px 500px 640px; }
+/* Le panneau du mode Tokens montre ses trois cartes sans défilement. */
+#panneau.large { width: 640px; height: 940px; }
+/* Une colonne évite de comprimer les écrans sur une fenêtre étroite. */
+@media (max-width: 1760px) { .maquette-c-d .trio { grid-template-columns: minmax(0, 1fr); } }
 /* La colonne d'état distingue une question décidée d'une question ouverte. */
 td.etat { white-space: nowrap; }
