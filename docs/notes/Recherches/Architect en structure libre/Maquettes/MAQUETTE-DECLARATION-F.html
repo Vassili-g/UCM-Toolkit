@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Structure libre, déclaration F</title>
+  <link rel="stylesheet" href="maquette-sans-token.css">
+  <link rel="stylesheet" href="maquette-declarations.css">
+  <script src="galerie/p46-architect.js" defer></script>
+  <script src="maquette-commun.js" defer></script>
+  <script src="maquette-declaration-f.js" defer></script>
+</head>
+<body class="maquette-f">
+  <h1>Structure libre, déclaration F</h1>
+  <p>Architect a besoin de vos choix pour mesurer le focus, la taille de clic et les couleurs des icônes d’un composant. Sans ces choix, il ne sait pas quelle variante porte le focus, quel calque dessine l’anneau ni si une icône doit prendre la couleur du composant.</p>
+  <p>Dans l’onglet Composants de la Configuration, choisissez la fonction des propriétés et des calques du composant. Le mode Composant signalera ensuite les variantes qui ne suivent pas vos choix. Les écrans viennent de la galerie sombre d’Architect. Les noms de la library sont inventés.</p>
+  <main>
+    <div class="trio">
+      <figure>
+        <figcaption>Configuration, après</figcaption>
+        <iframe id="apres" title="Configuration, après"></iframe>
+        <ol class="legende">
+          <li>F entre dans l’onglet Composants, sous les tokens et les variantes du composant (Q1).</li>
+          <li>Répondez « Oui » si le designer clique sur ce composant. Sans réponse, Architect ne mesure pas sa taille de clic (Q2).</li>
+          <li>Choisissez la propriété qui porte les états, puis la valeur du focus, la valeur désactivée et le calque de l’anneau. Les listes partent de « À choisir » (Q3, Q4).</li>
+          <li>Choisissez « Couleur de Button » si l’icône doit prendre la couleur du texte du composant (Q5).</li>
+          <li>Choisissez la couleur d’une pièce interne. Sans réponse, Architect ne juge pas les couleurs de Spinner dans Button (Q6).</li>
+        </ol>
+      </figure>
+      <figure>
+        <figcaption>Mode Composant, après les choix</figcaption>
+        <iframe id="panneau" title="Mode Composant, constats de la déclaration F"></iframe>
+        <ol class="legende" start="6">
+          <li>Ajoutez l’anneau à cette variante dans Figma. La carte cite le calque choisi dans la Configuration.</li>
+          <li>Cochez la correction pour relier l’icône au token du texte de Button. La correction arrive décochée, car la couleur visible change.</li>
+        </ol>
+      </figure>
+    </div>
+  </main>
+  <section aria-labelledby="questions">
+    <h2 id="questions">Questions</h2>
+    <table>
+      <thead><tr><th>Question</th><th>Options</th><th>Recommandation</th><th>État</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Q1. Où le designer déclare-t-il la fonction d’un composant ?</td>
+          <td>A. Une section « Fonction de {composant} » dans l’onglet Composants. B. Des règles communes à toute la library dans Réglages.</td>
+          <td>A. Le focus, l’anneau et les icônes changent d’un composant à l’autre. Les seuils communs restent dans Réglages, section Accessibilité.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q2. Que fait Architect d’un composant sans réponse à « Le designer clique sur ce composant » ?</td>
+          <td>A. Il ne mesure pas la taille de clic. B. Il la mesure comme pour un composant interactif.</td>
+          <td>A. Un badge ou une alerte n’a pas de taille de clic. Mesurer sans réponse produit des constats faux.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q3. Architect préremplit-il la valeur du focus quand une valeur s’appelle focus ?</td>
+          <td>A. Non, chaque liste part de « À choisir ». B. Oui, avec une marque « proposé » à confirmer.</td>
+          <td>A. Hors UCM, un mot anglais ne donne pas le sens d’une valeur. Le designer choisit en un clic dans une liste courte.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q4. Comment le designer désigne-t-il l’anneau du focus ?</td>
+          <td>A. Il choisit un calque parmi ceux des variantes du focus. B. Architect prend le calque présent seulement dans le focus.</td>
+          <td>A. Un calque propre au focus peut être une ombre ou un fond. La liste propose d’abord ces calques.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q5. Quand Architect corrige-t-il la couleur d’une icône ?</td>
+          <td>A. Quand le designer a choisi « Couleur de Button » et qu’un seul token de Button a la couleur du texte de la variante : correction décochée. Sinon une question. B. Jamais, la carte reste à vérifier.</td>
+          <td>A. La règle est déclarée et la cible est unique : la correction est exacte. Elle arrive décochée, car la couleur visible change.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q6. Comment le designer déclare-t-il une pièce interne comme Spinner ?</td>
+          <td>A. Une ligne par composant placé dans le composant, avec « Couleur de Button » ou « Sa couleur ». B. Une liste des pièces à part, dans Library.</td>
+          <td>A. La réponse dépend de l’hôte : Spinner peut suivre Button et garder sa couleur dans Card.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q7. Où le designer demande-t-il les règles d’usage d’UCM ?</td>
+          <td>A. Une case dans Réglages, pour tout le fichier, décochée au départ. B. Une case par composant.</td>
+          <td>A. Les règles d’usage sont une convention de la library. Sans case cochée, Architect ne les demande pas hors UCM.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>

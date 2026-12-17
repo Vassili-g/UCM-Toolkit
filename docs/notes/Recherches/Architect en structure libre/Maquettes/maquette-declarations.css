@@ -27,3 +27,7 @@ body.maquette-e { max-width: 1880px; }
 @media (max-width: 1880px) { .maquette-e .trio { grid-template-columns: minmax(0, 1fr); } }
 /* Le panneau d'avant garde la hauteur de celui d'après. */
 #avant.large { width: 640px; height: 940px; }
+/* La maquette F montre deux écrans de 500 px. */
+.maquette-f .trio { grid-template-columns: 500px 500px; }
+/* Le panneau de F montre ses deux cartes et le bouton Appliquer sans défilement. */
+.maquette-f #panneau { height: 980px; }
