@@ -72,7 +72,7 @@ a une forme réduite hors UCM (« Structure libre » ci-dessous). La
 déclaration se règle dans la Configuration (« Ce fichier suit l’architecture
 UCM »). Un fichier dont la déclaration est absente ou libre montre une alerte.
 Ses noms restent ceux d'aujourd'hui. Les onglets de la barre latérale du mode
-Tokens restent masqués tant qu'aucun constat de style n'existe.
+Tokens restent masqués tant qu'aucun constat de style ni aucun défaut physique de C63 n'existe.
 
 ### Structure libre
 
@@ -273,7 +273,7 @@ Les [champs des styles du kit](../kit/invariants/referentiel.md#champs-des-style
 
 Chaque champ montre toutes les variables de même valeur : une longueur à 1e-6 px près, une couleur à 8 bits par canal, une chaîne identique, une graisse par son nom ou son poids. Un interligne ou un espacement des lettres en pourcentage garde son pourcentage et se cherche sur sa mesure en pixels (taille × pourcentage). La carte donne la collection de la variable, et les modes où sa valeur égale celle du champ ; le mode ne se déduit jamais du dossier du style. La carte montre trois variables, puis un repli pour les suivantes, ou « Aucune variable de même valeur. ».
 
-Le constat C95 ne porte ni correction ni question : une valeur identique ne prouve pas que la variable convient (décision 1.4 de P47). La carte n'a aucune action. En structure UCM elle dit que la publication sera refusée ; en structure libre, que l'Exporter peut publier les valeurs en dur. Dans un fichier hors UCM avec au moins un constat de style, les onglets restent accessibles sous l'alerte. Constats montre seulement Textes et Ombres. Les autres onglets gardent leur contenu existant.
+Le constat C95 ne porte ni correction ni question : une valeur identique ne prouve pas que la variable convient (décision 1.4 de P47). La carte n'a aucune action. En structure UCM elle dit que la publication sera refusée ; en structure libre, que l'Exporter peut publier les valeurs en dur. Dans un fichier hors UCM avec au moins un constat de style ou de C63, les onglets restent accessibles sous l'alerte. Constats montre Textes et Ombres, et Alias et Modes quand ils ont une carte. Les autres onglets gardent leur contenu existant.
 
 ## Lecture
 
