@@ -122,7 +122,7 @@ La vague V1 ouvre les constats que le fichier prouve seul. Chaque lot pose `stru
 ## Étape 6. Recette de la phase 2
 
 - [ ] 6.1 Le relevé de référence rejoué par le kit : chaque défaut retenu a son constat.
-  - Dépend de : 5.1. Agent : la conversation principale.
+  - Dépend de : 5.7, car 12 des 13 défauts du relevé appartiennent aux vagues V2 à V4. Agent : la conversation principale.
 - [ ] 6.2 (mainteneur) Recette dans Figma sur une library en structure libre.
   - Dépend de : 6.1. Agent : le mainteneur.
 
