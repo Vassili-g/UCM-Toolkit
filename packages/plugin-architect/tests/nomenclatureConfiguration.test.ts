@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Bilan, MessageDeNomenclature } from '../src/messages/nomenclature';
+import { TEXTES } from '../src/ui/textes/nomenclature';
 
 /** Ce que la page et les composants du socle emploient du DOM, sans rendu. */
 class Element {
@@ -56,7 +57,8 @@ async function banc() {
     dernierRenommage: null, dernierImport: null,
   }) as unknown as Bilan;
   frontiere.recevoir({ type: 'bilan', demande: frontiere.analyser(), bilan: bilanDe(1, []) });
-  const cases = configuration.children[3]!.children[5]!.children[2]!.children.map((ligne) => ligne.children[0]!);
+  const sectionDesCollections = configuration.children[3]!.children.find((section) => section.children[0]?.textContent === TEXTES.collectionsAnalysees)!;
+  const cases = sectionDesCollections.children[2]!.children.map((ligne) => ligne.children[0]!);
   const decocher = (rang: number) => { cases[rang]!.checked = false; cases[rang]!.events.get('change')!(); };
   const repondues = new Set<number>();
   /** Le sandbox répond à la plus ancienne demande envoyée sans réponse. */
@@ -67,7 +69,7 @@ async function banc() {
   };
   const sectionArchitecture = configuration.children[3]!.children[0]!;
   const interrupteur = sectionArchitecture.children[1]!.children[0]!.children[1]!;
-  return { envoyees, reglesEnvoyees, cases, decocher, repondre, frontiere, configuration, bilanDe, interrupteur, sectionArchitecture };
+  return { envoyees, reglesEnvoyees, cases, decocher, repondre, frontiere, configuration, bilanDe, interrupteur, sectionArchitecture, sectionDesCollections };
 }
 
 test('l’interrupteur d’architecture envoie une règle et suit le bilan reçu', async () => {
@@ -130,7 +132,6 @@ for (const [id, active, ligne] of [
     assert.equal(b.interrupteur.disabled, false);
     assert.equal(b.sectionArchitecture.children[2]!.textContent, ligne);
     assert.equal(b.sectionArchitecture.children[2]!.hidden, ligne === '');
-    assert.equal(b.configuration.children[3]!.children[5]!.children[0]!.textContent, 'Collections analysées');
   });
 }
 
@@ -168,7 +169,7 @@ test('la ligne d’une collection dit combien de variables gardent leur nom, et 
   ];
   const protections = [{ cause: 'marque-absente', nombre: 3 }, { cause: 'lecture-refusee', nombre: 40 }];
   b.frontiere.recevoir({ type: 'bilan', demande: b.frontiere.analyser(), bilan: { generation: 2, collections, protections, dernierRenommage: null, dernierImport: null } as unknown as Bilan });
-  const section = b.configuration.children[3]!.children[5]!;
+  const section = b.sectionDesCollections;
   const detail = (rang: number) => section.children[2]!.children[rang]!.children[2]!.textContent;
   assert.deepEqual([detail(0), detail(1), detail(2)], ['420 variables', '346 variables, dont 120 gardent leur nom', '12 variables, qui gardent leur nom']);
   const causes = section.children[3]!;

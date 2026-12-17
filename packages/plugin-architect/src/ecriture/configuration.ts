@@ -1,9 +1,10 @@
 /**
- * La library choisie par le designer et, en structure libre, les collections de tokens de composant qu'il coche, rangées dans le
+ * La library et les unités de tokens choisies par composant, rangées dans le
  * document pour toute l'équipe du fichier : données partagées du nœud racine, sous `ESPACE_ARCHITECT`. Ce sont les seules écritures de
  * la configuration dans le document ; le niveau d'accessibilité, lui, est une préférence personnelle et reste dans `clientStorage`.
  */
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
+import type { ChoixDeComposant } from '../messages/configuration';
 
 /** Ce que le rangement demande au document. */
 export interface PortDeLibraryChoisie {
@@ -67,4 +68,35 @@ export function rangerLesCollections(api: PortDeLibraryChoisie, noms: readonly s
   } catch {
     return false;
   }
+}
+
+/** Les choix propres du document ; un contenu illisible laisse le choix de fichier applicable. */
+export function lireLesChoixDesComposants(api: PortDeLibraryChoisie): ChoixDeComposant[] {
+  try {
+    const brut: unknown = JSON.parse(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsParComposant));
+    if (!Array.isArray(brut)) return [];
+    return brut.flatMap((choix: unknown) => {
+      if (!choix || typeof choix !== 'object') return [];
+      const { cle, nom, unites } = choix as Record<string, unknown>;
+      return typeof cle === 'string' && cle !== '' && typeof nom === 'string' && Array.isArray(unites) && unites.every((unite) => typeof unite === 'string')
+        ? [{ cle, nom, unites: normaliserLesCollections(unites) }] : [];
+    });
+  } catch { return []; }
+}
+
+/** La clé est celle de `ReleveDeComposant.jeu.cle`, commune aux variants du jeu. */
+export function lireLeChoixDuComposant(api: PortDeLibraryChoisie, cle: string): readonly string[] {
+  return lireLesChoixDesComposants(api).find((choix) => choix.cle === cle)?.unites ?? lireLesCollectionsRangees(api);
+}
+
+/** `null` retire le choix propre et rétablit le choix du fichier. */
+export function rangerLeChoixDuComposant(api: PortDeLibraryChoisie, cle: string, choix: { readonly nom: string; readonly unites: readonly string[] } | null): boolean {
+  try {
+    const choixRange = lireLesChoixDesComposants(api).filter((autre) => autre.cle !== cle);
+    if (choix !== null) choixRange.push({ cle, nom: choix.nom, unites: normaliserLesCollections(choix.unites) });
+    choixRange.sort((a, b) => a.cle.localeCompare(b.cle));
+    const texte = choixRange.length === 0 ? '' : JSON.stringify(choixRange);
+    if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsParComposant) !== texte) api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsParComposant, texte);
+    return true;
+  } catch { return false; }
 }

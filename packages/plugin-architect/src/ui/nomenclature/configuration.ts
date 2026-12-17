@@ -1,12 +1,12 @@
 /**
- * La page Configuration, en deux onglets : Réglages (l'architecture du fichier, la library, en structure libre les collections des tokens
- * de composant, les collections analysées, l'export et l'import des règles du fichier) et Historique (le dernier renommage et le dernier import avec leur annulation, dans
- * `historique.ts`). Elle se met à jour à chaque bilan, qu'elle soit ouverte ou non.
+ * La Configuration porte les réglages du fichier, les choix de tokens par composant hors UCM et l'Historique.
+ * Elle se met à jour à chaque bilan, qu'elle soit ouverte ou non.
  */
 import { creerBascule } from 'ucm-plugin-socle/src/ui/Bascule';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { createOnglets } from 'ucm-plugin-socle/src/ui/Onglets';
 import { createInterrupteur } from 'ucm-plugin-socle/src/ui/Interrupteur';
+import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import type { Bilan, CollectionVue, ProtectionVue } from '../../messages/nomenclature';
 import type { CollectionConfiguree, MessageDeConfiguration } from '../../messages/configuration';
 import type { Coquille } from './coquille';
@@ -23,7 +23,7 @@ export interface ConfigurationMontee {
   recevoirConfiguration(message: MessageDeConfiguration): void;
   noterLaCreation(nombre: number, composant: string, journal: boolean): void;
   noterLeLotDeVariables(nombre: number): void;
-  /** Passe à l'onglet Réglages et amène la section des collections des tokens de composant dans la vue ; elle se montre dès que le sandbox l'a annoncée. */
+  /** Passe à l'onglet Composants et amène la section des tokens dans la vue dès sa réception. */
   montrerLesCollectionsDesTokens(): void;
 }
 
@@ -255,12 +255,10 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   const librarySection = section(creerIntertitre(TEXTES.libraryDeTokens), libraryReglage);
   libraryAide.hidden = true;
 
-  // Collections des tokens de composant : seulement en structure libre, là où le sandbox envoie la liste.
-  const titreDesCollectionsDeTokens = creerIntertitre(TEXTES.collectionsDesTokensDeComposant);
+  const titreDesCollectionsDeTokens = creerIntertitre('');
   titreDesCollectionsDeTokens.tabIndex = -1;
   const aideDesCollectionsDeTokens = document.createElement('p');
   aideDesCollectionsDeTokens.className = 'field-help';
-  aideDesCollectionsDeTokens.textContent = TEXTES.collectionsDesTokensDeComposantAide;
   const sansCollectionDeVariables = document.createElement('p');
   sansCollectionDeVariables.className = 'subtitle';
   sansCollectionDeVariables.textContent = TEXTES.sansCollectionDeVariables;
@@ -269,42 +267,147 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   const sectionDesCollectionsDeTokens = section(titreDesCollectionsDeTokens, aideDesCollectionsDeTokens, sansCollectionDeVariables, listeDesCollectionsDeTokens);
   sectionDesCollectionsDeTokens.id = 'collections-des-tokens';
   sectionDesCollectionsDeTokens.hidden = true;
-  let lignesDeTokens: LigneDeCollection[] = [];
+  const panneauDesComposants = document.createElement('div');
+  panneauDesComposants.className = 'page-stack';
+  const sansComposant = document.createElement('p');
+  sansComposant.textContent = TEXTES.analyserPourChoisirLesTokens;
+  const listeDesAutres = document.createElement('div');
+  listeDesAutres.className = 'config-liste';
+  const aideDesAutres = document.createElement('p');
+  aideDesAutres.className = 'field-help';
+  aideDesAutres.textContent = TEXTES.autresComposantsAide;
+  const aideDuFichier = document.createElement('p');
+  aideDuFichier.className = 'field-help';
+  const sectionDesAutres = section(creerIntertitre(TEXTES.autresComposants), aideDesAutres, listeDesAutres, aideDuFichier);
+  panneauDesComposants.append(sansComposant, sectionDesCollectionsDeTokens, sectionDesAutres);
+  let configurationDesTokens: Extract<MessageDeConfiguration, { type: 'configuration' }> | null = null;
+  let choixDesTokens = new Set<string>();
+  let identiteDeLArbre = '';
+  let lignesDeTokens: { collection: CollectionConfiguree; ligne: LigneDeCollection; groupes: { nom: string; ligne: LigneDeCollection }[]; bloc: HTMLElement }[] = [];
   let collectionsAMontrer = false;
 
-  /** Une collection de même nom dans le fichier et dans la library compte pour une seule : le choix rangé porte des noms. */
-  function rangerLesCollectionsCochees(nom: string, cochee: boolean): void {
-    for (const ligne of lignesDeTokens) if (ligne.nom.textContent === nom) ligne.case.checked = cochee;
-    const noms = new Set(lignesDeTokens.filter((ligne) => ligne.case.checked).map((ligne) => ligne.nom.textContent));
-    versSandbox({ type: 'ranger-collections', noms: [...noms] });
+  function rangerLesCollectionsCochees(collection: CollectionConfiguree, groupe: string | null, cochee: boolean): void {
+    const composant = configurationDesTokens?.composant;
+    if (!composant) return;
+    if (groupe === null) {
+      for (const unite of choixDesTokens) if (unite === collection.nom || unite.startsWith(`${collection.nom}/`)) choixDesTokens.delete(unite);
+      if (cochee) choixDesTokens.add(collection.nom);
+    } else {
+      if (choixDesTokens.delete(collection.nom)) {
+        for (const autre of collection.groupes ?? []) choixDesTokens.add(`${collection.nom}/${autre.nom}`);
+      }
+      const unite = `${collection.nom}/${groupe}`;
+      if (cochee) choixDesTokens.add(unite); else choixDesTokens.delete(unite);
+    }
+    poserLesCasesDeTokens();
+    versSandbox({ type: 'ranger-collections', composant: composant.cle, nom: composant.nom, noms: [...choixDesTokens].sort() });
   }
 
-  function poserLesCollectionsDeTokens(collections: readonly CollectionConfiguree[] | undefined): void {
+  function poserLesCasesDeTokens(): void {
+    for (const { collection, ligne, groupes } of lignesDeTokens) {
+      const entiere = choixDesTokens.has(collection.nom);
+      ligne.case.checked = entiere;
+      ligne.case.indeterminate = !entiere && [...choixDesTokens].some((unite) => unite.startsWith(`${collection.nom}/`));
+      for (const groupe of groupes) groupe.ligne.case.checked = entiere || choixDesTokens.has(`${collection.nom}/${groupe.nom}`);
+    }
+  }
+
+  function creerDepliage(nom: string, ouvert: boolean, contenu: HTMLElement): HTMLButtonElement {
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.className = 'config-depliage';
+    bouton.setAttribute('aria-label', nom);
+    bouton.setAttribute('aria-expanded', String(ouvert));
+    bouton.append(creerChevron());
+    contenu.hidden = !ouvert;
+    bouton.addEventListener('click', () => {
+      contenu.hidden = !contenu.hidden;
+      bouton.setAttribute('aria-expanded', String(!contenu.hidden));
+    });
+    return bouton;
+  }
+
+  function poserLesCollectionsDeTokens(message: Extract<MessageDeConfiguration, { type: 'configuration' }>): void {
+    const { collections, composant } = message;
+    configurationDesTokens = message;
+    onglets.definirDisponible('composants', collections !== undefined);
+    ongletComposants.hidden = collections === undefined;
+    sansComposant.hidden = composant != null;
+    titreDesCollectionsDeTokens.textContent = composant ? TEXTES.tokensDuComposant(composant.nom) : '';
+    aideDesCollectionsDeTokens.textContent = composant ? TEXTES.tokensDuComposantAide(composant.nom) : '';
     sectionDesCollectionsDeTokens.hidden = collections === undefined;
-    if (collections === undefined) return;
+    if (collections === undefined || !composant) {
+      sectionDesCollectionsDeTokens.hidden = true;
+      listeDesCollectionsDeTokens.replaceChildren();
+      lignesDeTokens = [];
+      identiteDeLArbre = '';
+    }
+    poserLesAutresComposants(message);
+    if (collections === undefined || !composant) return;
+    choixDesTokens = new Set(composant.unites);
     sansCollectionDeVariables.hidden = collections.length > 0;
     listeDesCollectionsDeTokens.hidden = collections.length === 0;
-    const id = (collection: CollectionConfiguree): string => `${collection.library ?? ''}|${collection.nom}`;
-    const memes = collections.length === lignesDeTokens.length && collections.every((collection, rang) => id(collection) === lignesDeTokens[rang].id);
-    if (!memes) {
+    const identite = JSON.stringify([composant.cle, collections.map(({ nom, library, groupes }) => ({ nom, library, groupes }))]);
+    if (identite !== identiteDeLArbre) {
+      identiteDeLArbre = identite;
       lignesDeTokens = collections.map((collection) => {
-        const ligne = creerLigneDeCollection({ id: id(collection) }, () => rangerLesCollectionsCochees(collection.nom, ligne.case.checked));
-        return ligne;
+        const ligne = creerLigneDeCollection({ id: collection.nom }, () => rangerLesCollectionsCochees(collection, null, ligne.case.checked));
+        ligne.ligne.classList.add('config-collection');
+        const contenu = document.createElement('div');
+        const ouverte = [...choixDesTokens].some((unite) => unite === collection.nom || unite.startsWith(`${collection.nom}/`));
+        const depliage = creerDepliage(collection.nom, ouverte, contenu);
+        ligne.ligne.insertBefore(depliage, ligne.case);
+        poserLaCollection(ligne, collection, false, collection.library ?? TEXTES.collectionDeCeFichier);
+        const groupes = (collection.groupes ?? []).map((groupe) => {
+          const enfant = creerLigneDeCollection({ id: `${collection.nom}/${groupe.nom}` }, () => rangerLesCollectionsCochees(collection, groupe.nom, enfant.case.checked));
+          enfant.ligne.classList.add('config-groupe');
+          poserLaCollection(enfant, groupe, false, TEXTES.variablesEtProtegees(groupe.nombre, 0));
+          return { nom: groupe.nom, ligne: enfant };
+        });
+        contenu.append(...groupes.map(({ ligne: enfant }) => enfant.ligne));
+        const bloc = document.createElement('div');
+        bloc.append(ligne.ligne, contenu);
+        return { collection, ligne, groupes, bloc };
       });
-      listeDesCollectionsDeTokens.replaceChildren(...lignesDeTokens.map((ligne) => ligne.ligne));
+      listeDesCollectionsDeTokens.replaceChildren(...lignesDeTokens.map((ligne) => ligne.bloc));
     }
-    collections.forEach((collection, rang) => poserLaCollection(lignesDeTokens[rang], collection, collection.cochee, collection.library ?? TEXTES.collectionDeCeFichier));
+    poserLesCasesDeTokens();
+  }
+
+  function poserLesAutresComposants(message: Extract<MessageDeConfiguration, { type: 'configuration' }>): void {
+    const autres = (message.composants ?? []).filter(({ cle }) => cle !== message.composant?.cle);
+    const fichier = message.choixDuFichier ?? [];
+    sectionDesAutres.hidden = autres.length === 0 && fichier.length === 0;
+    listeDesAutres.hidden = autres.length === 0;
+    aideDuFichier.hidden = fichier.length === 0;
+    aideDuFichier.textContent = fichier.length > 0 ? TEXTES.choixDuFichier(fichier) : '';
+    listeDesAutres.replaceChildren(...autres.map((composant) => {
+      const contenu = document.createElement('div');
+      contenu.className = 'config-choix';
+      const unites = composant.unites.map((unite) => {
+        const nom = document.createElement('code'); nom.textContent = unite; return nom;
+      });
+      const retirer = createButton({ label: TEXTES.retirerCeChoix, variant: 'texte', compact: true, onClick: () => versSandbox({ type: 'retirer-choix-composant', composant: composant.cle }) });
+      contenu.append(...unites, retirer);
+      const ligne = document.createElement('div');
+      ligne.className = 'config-ligne';
+      const nom = document.createElement('code'); nom.className = 'config-nom'; nom.textContent = composant.nom;
+      const detail = document.createElement('span'); detail.className = 'config-detail'; detail.textContent = composant.unites.join(', ');
+      ligne.append(creerDepliage(composant.nom, false, contenu), nom, detail);
+      const bloc = document.createElement('div'); bloc.append(ligne, contenu); return bloc;
+    }));
   }
 
   function amenerLesCollectionsDeTokens(): void {
     if (!collectionsAMontrer || sectionDesCollectionsDeTokens.hidden) return;
+    onglets.selectionner('composants');
     collectionsAMontrer = false;
     titreDesCollectionsDeTokens.focus({ preventScroll: true });
     titreDesCollectionsDeTokens.scrollIntoView({ block: 'start' });
   }
 
   function montrerLesCollectionsDesTokens(): void {
-    onglets.selectionner('reglages');
+    onglets.selectionner('composants');
     collectionsAMontrer = true;
     amenerLesCollectionsDeTokens();
   }
@@ -339,7 +442,6 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   panneauDesReglages.append(
     section(creerIntertitre(TEXTES.architectureDuFichier), architecture.element, etatArchitecture),
     librarySection,
-    sectionDesCollectionsDeTokens,
     niveauSection,
     preparationSection,
     section(creerIntertitre(TEXTES.collectionsAnalysees), sansCollection, liste, causes),
@@ -347,15 +449,20 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   );
   const phraseDeLOnglet = document.createElement('p');
   phraseDeLOnglet.className = 'subtitle';
-  const phrasesDesOnglets = { reglages: TEXTES.phraseReglages, historique: TEXTES.phraseHistorique };
+  const phrasesDesOnglets = { reglages: TEXTES.phraseReglages, composants: '', historique: TEXTES.phraseHistorique };
   // Les deux onglets restent montés : l'onglet choisi se garde tant que le plugin reste ouvert.
   const onglets = createOnglets(TEXTES.etiquetteDesOngletsDeLaConfiguration, [
     { id: 'reglages', libelle: TEXTES.ongletReglages, panneau: panneauDesReglages },
+    { id: 'composants', libelle: TEXTES.ongletComposants, panneau: panneauDesComposants },
     { id: 'historique', libelle: TEXTES.ongletHistorique, panneau: historique.element },
   ], (id) => {
     phraseDeLOnglet.textContent = phrasesDesOnglets[id];
+    phraseDeLOnglet.hidden = phrasesDesOnglets[id] === '';
   });
-  coquille.configuration.replaceChildren(message, onglets.liste, phraseDeLOnglet, panneauDesReglages, historique.element);
+  onglets.definirDisponible('composants', false);
+  const ongletComposants = onglets.liste.children[1] as HTMLElement;
+  ongletComposants.hidden = true;
+  coquille.configuration.replaceChildren(message, onglets.liste, phraseDeLOnglet, panneauDesReglages, panneauDesComposants, historique.element);
 
   let derniereEcranConfiguration = false;
   coquille.surChangement?.(() => {
@@ -486,7 +593,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
       librarySelect.value = message.library?.cle ?? '';
       libraryAide.textContent = message.library ? TEXTES.libraryChoisieParceQue(message.library.liaisons) : '';
       libraryAide.hidden = !message.library;
-      poserLesCollectionsDeTokens(message.collections);
+      poserLesCollectionsDeTokens(message);
       basculeNiveau.poser(message.niveau);
       amenerLesCollectionsDeTokens();
       return;

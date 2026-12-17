@@ -235,6 +235,26 @@ test('Le choix de collections fait trouver un token que la détection manquait, 
   assert.deepEqual(tokensDuComposant(jeu.releve, choisi, { types: ['FLOAT'] }), []);
 });
 
+test('5.7-A : une unité de groupe limite la reconnaissance à ses variables', () => {
+  const variables = ['feedback/Alert/base', 'feedback/base', 'button/Alert/base', 'base'].map((nom) => ({ nom }));
+  assert.deepEqual(variablesDuComposantLibre('Tokens', variables, 'Alert', ['Tokens/feedback']), [variables[0]]);
+  assert.deepEqual(variablesDuComposantLibre('Tokens', variables, 'Alert', ['Tokens']), [variables[0], variables[2]]);
+});
+
+test('5.7-A : chaque groupe sans nom du composant donne toutes ses variables', () => {
+  const variables = ['feedback/base', 'feedback/button', 'button/Alert/base', 'base'].map((nom) => ({ nom }));
+  assert.deepEqual(variablesDuComposantLibre('Tokens', variables, 'Alert', ['Tokens/feedback', 'Tokens/button']), variables.slice(0, 3));
+  assert.deepEqual(choixDeCollectionsApplicable(['Tokens/feedback'], ['Tokens']), ['Tokens/feedback']);
+});
+
+test('5.7-A : tokensDuComposant applique le choix des groupes du catalogue', () => {
+  const jeu = structureLibre('A');
+  jeu.catalogue.collections.push({ cle: 'Tokens', nom: 'Tokens', role: null, etat: 'lue', modes: [] });
+  jeu.catalogue.variables.push(...['feedback/base', 'button/Carte/base', 'base'].map((nom) => ({ cle: nom, nom, collection: 'Tokens', type: 'COLOR' as const, etat: 'presente' as const, valeurs: {} })));
+  const catalogue = { ...jeu.catalogue, collectionsDuComposant: ['Tokens/feedback'] };
+  assert.deepEqual(tokensDuComposant(jeu.releve, catalogue).map(({ variable }) => variable.cle), ['feedback/base']);
+});
+
 test('variablesDuComposantLibre applique la même règle à une collection de library', () => {
   const noms = [{ nom: 'accent/fond' }, { nom: 'carte/bord' }];
   assert.deepEqual(variablesDuComposantLibre('Tokens', noms, 'Carte'), [{ nom: 'carte/bord' }]);

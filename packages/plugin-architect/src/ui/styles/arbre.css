@@ -585,11 +585,8 @@
   background: var(--fond);
 }
 
-/*
- * L'alerte hors UCM précède les onglets dans le même panneau : sa colonne ne prend que sa hauteur. Sans cette règle, le
- * `min-height: 100vh` de `.container` (socle) pousse Constats et Règles sous le bas du panneau.
- */
-.panneau-lateral > .container.alerte-hors-ucm { min-height: 0; padding-bottom: 0; }
+/* La ligne Structure libre ou Structure UCM, au-dessus des onglets Constats et Règles. */
+.structure-du-fichier { margin: 12px 16px 0; }
 
 /* La Configuration prend toute la fenêtre du mode Tokens : ni arbre, ni tableau, ni pied, et une colonne de 720 px au centre. */
 .corps-configuration { grid-template-columns: minmax(0, 1fr); }

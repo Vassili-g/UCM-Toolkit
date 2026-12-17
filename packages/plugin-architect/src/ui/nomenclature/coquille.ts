@@ -23,6 +23,7 @@ import { creerBandeau, creerPanneau, creerVueDAnalyse, type Panneau } from './pa
 import { TEXTES } from '../textes/nomenclature';
 import { TEXTES_BIBLIOTHEQUE } from '../textes/bibliotheque';
 import { TEXTES_TOKENS } from '../textes/tokens';
+import { ongletsTokensAccessibles } from '../tokens/stylesLibres';
 import { SANS_RENOMMAGES, type PontDesRenommages } from '../tokens/cochage';
 import { monterLePanneauDesTokens, type PanneauDesTokens } from '../tokens/panneau';
 
@@ -77,6 +78,8 @@ export interface Coquille {
   poserLeCompteDesReglesRecues(nombre: number): void;
   /** Grise Constats, montre l'alerte de la library et ouvre Règles ; `null` rend les onglets. */
   poserLaLibrary(library: LibraryAffichee | null): void;
+  /** Masque Règles hors UCM et revient à Constats si nécessaire. */
+  poserArchitecture(architecture: string | null): void;
   /** Appelle le rappel à chaque changement de filtre ou d'état local (onglet, carte demandée) ; rend la fonction qui le retire. */
   surChangement(rappel: () => void): () => void;
   /** Rend la fonction qui retire l'écouteur. */
@@ -320,6 +323,12 @@ export function creerCoquille(app: HTMLElement, envoyer: (message: UiMessage) =>
       if (nombre === reglesRecues) return;
       reglesRecues = nombre;
       rendre();
+    },
+    poserArchitecture(architecture) {
+      const disponibles = ongletsTokensAccessibles(architecture);
+      const regles = disponibles.includes('regles');
+      onglets.liste.querySelector<HTMLElement>('[id="onglet-regles"]')!.hidden = !regles;
+      onglets.definirDisponible('regles', regles);
     },
     poserLaLibrary(suivante) {
       libraryAffichee = suivante !== null;

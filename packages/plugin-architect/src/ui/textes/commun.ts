@@ -24,10 +24,11 @@ export const TEXTES_COMMUN = {
   constatsOuvrir: 'Ouvrir le panneau des constats',
   constatsFermer: 'Fermer le panneau des constats',
   frontiereDuPanneau: 'Tirer pour changer la largeur',
-  horsUcm: {
-    titre: 'Ce fichier n’est pas déclaré UCM.',
-    texte: 'Les onglets « Constats » et « Règles » s’ouvrent après la déclaration.',
-    declarer: 'Déclarer dans la Configuration',
+  structureDuFichier: {
+    libre: 'Structure libre',
+    ucm: 'Structure UCM',
+    changer: 'Changer',
+    changerAide: 'Changer la structure dans la Configuration',
   },
   rechercher: 'Rechercher',
   rechercheEtiquette: 'Recherche dans toutes les collections',

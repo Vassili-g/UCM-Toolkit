@@ -22,8 +22,8 @@ import { TEXTES as TEXTES_NOMENCLATURE } from './nomenclature';
 export const TEXTES_ANALYSE = {
   panneauDesConstats: {
     aucunComposant: 'Sélectionnez un composant dans Figma.',
-    collectionsDesTokens: (composant: string, collections: readonly string[]): string => `Tokens de ${composant} lus dans ${collections.join(', ')}.`,
-    changerLesCollections: 'Choisir les collections',
+    collectionsDesTokens: (composant: string, collections: readonly string[]): string => `Tokens ${de(composant)} lus dans ${collections.join(', ')}.`,
+    changerLesCollections: (composant: string): string => `Choisir les tokens ${de(composant)}`,
     sansTokenLibreTitre: (composant: string): string => `Aucune variable n’a « ${composant} » dans son nom`,
     sansTokenLibreTexte: (composant: string): string => `Architect ne propose donc aucun token pour les couleurs et les tailles de ${composant}. Si ses tokens portent un autre nom, choisissez leurs collections.`,
     libraryTitre: 'Choisissez la library de tokens.',

@@ -56,21 +56,21 @@ interface Banc {
 
 test('en structure libre avec un style en dur les onglets restent accessibles et Constats ne montre que les styles', () => {
   const { panneau, racine, donnees } = monter('t-style-texte-libre');
-  assert.equal(ongletsTokensAccessibles('libre', donnees.structure.constats), true);
-  assert.equal(ongletsTokensAccessibles('absente', donnees.structure.constats), true);
+  assert.deepEqual(ongletsTokensAccessibles('libre'), ['a-appliquer']);
+  assert.deepEqual(ongletsTokensAccessibles('absente'), ['a-appliquer']);
   panneau.poserLaStructure({ ...donnees.structure, horsUcm: true });
   assert.deepEqual(racine.querySelectorAll('.section-element').map((section) => section.dataset.element), ['textes', 'ombres']);
   assert.equal(panneau.total(), 1);
 });
 
-test('en structure libre sans style en dur les onglets restent masqués', () => {
-  assert.equal(ongletsTokensAccessibles('libre', []), false);
-  assert.equal(ongletsTokensAccessibles('absente', []), false);
+test('en structure libre sans constat Constats reste accessible et Règles disparaît', () => {
+  assert.deepEqual(ongletsTokensAccessibles('libre'), ['a-appliquer']);
+  assert.deepEqual(ongletsTokensAccessibles('absente'), ['a-appliquer']);
 });
 
 test('en structure UCM les onglets et les douze catégories restent accessibles', () => {
   const { racine } = monter('t-style-texte-ucm');
-  assert.equal(ongletsTokensAccessibles('ucm', []), true);
+  assert.deepEqual(ongletsTokensAccessibles('ucm'), ['a-appliquer', 'regles']);
   assert.equal(racine.querySelectorAll('.section-element').length, 12);
 });
 

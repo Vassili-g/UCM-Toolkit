@@ -2,6 +2,21 @@
 const { composantSansVariant, alertEnJeu, alertEnErreur, analyseAlert, analyseSansVariants, enButton, analyseButton } = require('../composant/donnees.cjs');
 const { preferences, etroite, choisir, sansSelection, composant, apercu, ouvrir, ligne, calqueNomme, alert, stressTest, bouton, tag, avatar, alertAvecEcart } = require('./aide.cjs');
 
+const configurationDesTokens = {
+  type: 'configuration', library: { cle: 'Atelier', nom: 'Atelier', liaisons: 3 }, candidates: [{ cle: 'Atelier', nom: 'Atelier', liaisons: 3 }], niveau: 'AA',
+  collections: [
+    { nom: 'Btn', library: null, cochee: false, groupes: [] },
+    { nom: 'Couleurs', library: null, cochee: false, groupes: [] },
+    { nom: 'Tokens', library: 'Atelier', cochee: false, groupes: [{ nom: 'base', nombre: 42 }, { nom: 'feedback', nombre: 24 }, { nom: 'button', nombre: 36 }] },
+  ],
+  composant: { cle: 'cle-alert', nom: 'Alert', unites: ['Tokens/feedback'] },
+  composants: [{ cle: 'cle-alert', nom: 'Alert', unites: ['Tokens/feedback'] }, { cle: 'cle-button', nom: 'Button', unites: ['Tokens/button'] }],
+  choixDuFichier: ['Btn'],
+};
+const ouvrirLesTokens = (message) => [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu),
+  { clic: '.barre .icon-button[aria-label="Configuration"]', attendre: '.config-liste' },
+  { message }, { clic: '#onglet-composants' }];
+
 const ETATS = [
   { id: 'composant-vide', titre: 'Aucun composant sélectionné', quand: 'Le fichier n’a aucune variable locale et rien n’est sélectionné.', regarder: 'La barre compacte et sa bascule sur « Composant », Analyser grisé, puis le pictogramme et « Sélectionnez un composant » ; ni arbre, ni onglets.', existe: true, atteinte: [preferences(), etroite, sansSelection] },
   { id: 'composant-lecture', titre: 'Lecture d’un composant', quand: 'Un composant vient d’être sélectionné.', regarder: 'La lecture s’annonce à la place de la liste.', existe: true, atteinte: [preferences(), etroite, choisir(alert)] },
@@ -56,17 +71,24 @@ const ETATS = [
     existe: true, atteinte: [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu), { clic: '.bouton-panneau' }, { clic: '.barre .icon-button[aria-label="Configuration"]', attendre: '.config-liste' }],
   },
   {
-    id: 'configuration-collections-des-tokens', titre: 'Configuration, collections des tokens de composant', quand: 'Le fichier est en structure libre ; le designer ouvre la Configuration, qui liste les collections du fichier et celles de la library retenue, une seule cochée.',
-    regarder: 'Sous Library de tokens, l’intertitre « Collections des tokens de composant », son aide, puis une rangée par collection : Btn (cochée, « Ce fichier »), Couleurs (« Ce fichier ») et Tokens (« Atelier »).',
-    existe: true, atteinte: [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu), { clic: '.barre .icon-button[aria-label="Configuration"]', attendre: '.config-liste' },
-      { message: { type: 'configuration', library: { cle: 'Atelier', nom: 'Atelier', liaisons: 3 }, candidates: [{ cle: 'Atelier', nom: 'Atelier', liaisons: 3 }], niveau: 'AA',
-        collections: [{ nom: 'Btn', library: null, cochee: true }, { nom: 'Couleurs', library: null, cochee: false }, { nom: 'Tokens', library: 'Atelier', cochee: false }] }, attendre: '#collections-des-tokens:not([hidden])' }],
+    id: 'configuration-collections-des-tokens', titre: 'Configuration, tokens par composant', quand: 'Alert utilise le groupe feedback de Tokens dans la library Atelier.',
+    regarder: 'Composants se place entre Réglages et Historique. Tokens d’Alert montre Tokens dépliée, sa case partielle et feedback coché. Autres composants montre Button replié et le choix du fichier Btn.',
+    existe: true, atteinte: ouvrirLesTokens(configurationDesTokens),
   },
   {
     id: 'configuration-collections-sans-collection', titre: 'Configuration, aucune collection de variables', quand: 'Le fichier est en structure libre ; ni lui ni sa library n’ont de collection de variables.',
-    regarder: 'Sous l’aide de l’intertitre « Collections des tokens de composant », la phrase « Ce fichier et sa library n’ont aucune collection de variables. » ; aucune rangée.',
-    existe: true, atteinte: [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu), { clic: '.barre .icon-button[aria-label="Configuration"]', attendre: '.config-liste' },
-      { message: { type: 'configuration', library: null, candidates: [], niveau: 'AA', collections: [] }, attendre: '#collections-des-tokens:not([hidden])' }],
+    regarder: 'Tokens d’Alert montre « Ce fichier et sa library n’ont aucune collection de variables. ».',
+    existe: true, atteinte: ouvrirLesTokens({ ...configurationDesTokens, library: null, candidates: [], collections: [], composants: [], choixDuFichier: [] }),
+  },
+  {
+    id: 'configuration-composants-sans-analyse', titre: 'Configuration, composant à analyser', quand: 'Aucun composant n’a été analysé dans ce fichier libre.',
+    regarder: 'Composants montre seulement « Analysez un composant pour choisir ses tokens. ».',
+    existe: true, atteinte: ouvrirLesTokens({ ...configurationDesTokens, composant: null, composants: [], choixDuFichier: [] }),
+  },
+  {
+    id: 'configuration-autre-composant', titre: 'Configuration, choix d’un autre composant', quand: 'Le designer déplie Button sous Autres composants.',
+    regarder: 'Tokens/button se lit sous Button. Le bouton texte Retirer ce choix précède la ligne du choix de fichier Btn.',
+    existe: true, atteinte: [...ouvrirLesTokens(configurationDesTokens), { clic: '.config-liste .config-depliage[aria-label="Button"]' }],
   },
   {
     id: 'u2-variant-en-lecture', titre: 'Autre variant, pendant la lecture', quand: 'Alert est analysé et le designer choisit Severity « error » dans la section Variants ; la lecture n’a pas encore répondu.',

@@ -475,7 +475,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
 
   /** En structure libre, la ligne qui dit dans quelles collections Architect a lu les tokens du composant, et ouvre leur choix dans la Configuration. */
   const ligneDesCollections = (analyse: AnalyseRecue, lecture: LectureDeComposant): HTMLElement[] => (enStructureLibre(analyse) && analyse.collectionsDesTokens !== undefined && analyse.collectionsDesTokens.length > 0
-    ? [creerAlerte('info', { texte: T.collectionsDesTokens(lecture.sujet.nom, analyse.collectionsDesTokens), actions: [bouton(T.changerLesCollections, changerLesCollections, 'changer-les-collections')] })] : []);
+    ? [creerAlerte('info', { texte: T.collectionsDesTokens(lecture.sujet.nom, analyse.collectionsDesTokens), actions: [bouton(T.changerLesCollections(lecture.sujet.nom), changerLesCollections, 'changer-les-collections')] })] : []);
 
   function enfants(): HTMLElement[] {
     const { lecture } = etat.composant;
@@ -520,7 +520,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     }
 
     const sansTokenLibre = enStructureLibre(analyse) && analyse.sansTokens;
-    const alerteSansToken = sansTokenLibre ? [creerAlerte('info', { titre: T.sansTokenLibreTitre(lecture.sujet.nom), texte: T.sansTokenLibreTexte(lecture.sujet.nom), actions: [bouton(T.changerLesCollections, changerLesCollections, 'changer-les-collections')] })] : [];
+    const alerteSansToken = sansTokenLibre ? [creerAlerte('info', { titre: T.sansTokenLibreTitre(lecture.sujet.nom), texte: T.sansTokenLibreTexte(lecture.sujet.nom), actions: [bouton(T.changerLesCollections(lecture.sujet.nom), changerLesCollections, 'changer-les-collections')] })] : [];
 
     const alertes: HTMLElement[] = [];
     // La déclaration annoncée est illisible ou plus récente que le plugin : si l'analyse ne l'a pas dit, l'écran le dit.

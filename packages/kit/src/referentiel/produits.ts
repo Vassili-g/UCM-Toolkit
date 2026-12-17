@@ -16,6 +16,8 @@ export const CLES_D_ARCHITECT = {
   libraryChoisie: 'library-choisie',
   /** Les noms des collections de tokens de composant que le designer coche en structure libre : un tableau JSON de textes (P46, 3.3). */
   collectionsDuComposant: 'collections-du-composant',
+  /** Les choix propres, par clé stable du jeu ou du composant autonome. */
+  collectionsParComposant: 'collections-par-composant',
   niveauDeContraste: 'niveau-de-contraste',
   cleDuFichierDesTokens: 'cle-du-fichier-des-tokens',
   preparations: 'preparations',

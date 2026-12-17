@@ -5,13 +5,14 @@ import test from 'node:test';
 import { CLE_ARCHITECTURE_DU_FICHIER, CLES_D_ARCHITECT, ESPACE_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
 import { journaliserLesCreations } from '../src/ecriture/journal';
-import { lireLesCollectionsRangees } from '../src/ecriture/configuration';
+import { lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants } from '../src/ecriture/configuration';
 import { creerPortDeRegles } from '../src/ecriture/noms';
 import type { PluginMessage } from '../src/messages';
 import { retenirLesLiaisons } from '../src/sandbox/bibliotheque';
 import { CLE_DU_NIVEAU, librariesDuComposant, libraryDeReference, lireLeNiveau, traiter } from '../src/sandbox/configuration';
 import type { Contexte } from '../src/sandbox/contexte';
-import { commencerUneAnalyse, correctionsDeLAnalyse, curseurDeLAnalyse, journalDesChangements, prendreLaPlaceDUneEcriture, reinitialiserLAnalyse } from '../src/sandbox/analyse';
+import { catalogueDeFigma, commencerUneAnalyse, correctionsDeLAnalyse, curseurDeLAnalyse, journalDesChangements, prendreLaPlaceDUneEcriture, reinitialiserLAnalyse, retenirLesCorrections } from '../src/sandbox/analyse';
+import type { ReleveDeComposant } from '@ucm-kit/core/controles';
 import { atelierDEcriture, type VariableDEcriture } from './figmaDeTest';
 
 interface Collection { key: string; name: string; libraryName: string; variables: { key: string; name: string; resolvedType: string }[] }
@@ -218,6 +219,67 @@ test('un autre niveau périme l’analyse ; le même niveau ou un stockage qui l
 // P46 3.3 : les collections de tokens de composant que le designer coche en structure libre.
 
 const CLE_COLLECTIONS = `${ESPACE_ARCHITECT}/${CLES_D_ARCHITECT.collectionsDuComposant}`;
+
+test('5.7-A : un choix propre vaut pour Alert seul, son retrait rend le choix du fichier', async () => {
+  const b = banc([], { donnees: new Map([[CLE_COLLECTIONS, '["Btn"]']]) });
+  await traiter({ type: 'ranger-collections', composant: 'cle-alert', nom: 'Alert', noms: ['Tokens/feedback'] }, b.contexte);
+  assert.deepEqual(lireLeChoixDuComposant(b.figma, 'cle-alert'), ['Tokens/feedback']);
+  assert.deepEqual(lireLeChoixDuComposant(b.figma, 'cle-carte'), ['Btn']);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma), [{ cle: 'cle-alert', nom: 'Alert', unites: ['Tokens/feedback'] }]);
+  await traiter({ type: 'retirer-choix-composant', composant: 'cle-alert' }, b.contexte);
+  assert.deepEqual(lireLeChoixDuComposant(b.figma, 'cle-alert'), ['Btn']);
+});
+
+test('5.7-A : changer le choix propre périme l’analyse, répéter le choix ne la périme pas', async () => {
+  const b = banc([]);
+  const demande = { type: 'ranger-collections' as const, composant: 'cle-alert', nom: 'Alert', noms: ['Tokens/feedback'] };
+  assert.deepEqual(await changements(b, demande), { perimes: 1, entrees: ['configuration'] });
+  assert.deepEqual(await changements(b, demande), { perimes: 0, entrees: [] });
+  reinitialiserLAnalyse();
+});
+
+test('5.7-A R1 : un choix propre vide garde la recherche par nom jusqu’au retrait', async () => {
+  const b = banc([], { donnees: new Map([[CLE_COLLECTIONS, '["Btn"]']]) });
+  await traiter({ type: 'ranger-collections', composant: 'cle-alert', nom: 'Alert', noms: [] }, b.contexte);
+  assert.deepEqual(lireLeChoixDuComposant(b.figma, 'cle-alert'), []);
+  assert.deepEqual(lireLeChoixDuComposant(b.figma, 'cle-carte'), ['Btn']);
+  await traiter({ type: 'retirer-choix-composant', composant: 'cle-alert' }, b.contexte);
+  assert.deepEqual(lireLeChoixDuComposant(b.figma, 'cle-alert'), ['Btn']);
+});
+
+test('5.7-A : le catalogue lit le choix du jeu analysé et la Configuration rend ce jeu', async () => {
+  reinitialiserLAnalyse();
+  const b = banc([], { donnees: new Map([[CLE_COLLECTIONS, '["Btn"]']]) });
+  Object.assign(b.figma, { currentPage: {}, variables: { getLocalVariableCollectionsAsync: async () => [], getLocalVariablesAsync: async () => [] } });
+  const releve = (cle: string, nom: string) => ({ jeu: { cle, nom }, variants: [], proprietes: [] }) as unknown as ReleveDeComposant;
+  await traiter({ type: 'ranger-collections', composant: 'cle-alert', nom: 'Alert', noms: ['Tokens/feedback'] }, b.contexte);
+  const alert = releve('cle-alert', 'Alert');
+  const carte = releve('cle-carte', 'Carte');
+  assert.deepEqual((await catalogueDeFigma(alert, { leve: false }, b.contexte)).collectionsDuComposant, ['Tokens/feedback']);
+  assert.deepEqual((await catalogueDeFigma(carte, { leve: false }, b.contexte)).collectionsDuComposant, ['Btn']);
+  const identite = commencerUneAnalyse('cle-alert', [], b.contexte);
+  retenirLesCorrections(identite, [], alert);
+  await traiter({ type: 'lire-configuration' }, b.contexte);
+  assert.deepEqual(b.derniere().composant, { cle: 'cle-alert', nom: 'Alert', unites: ['Tokens/feedback'] });
+  await traiter({ type: 'retirer-choix-composant', composant: 'cle-alert' }, b.contexte);
+  assert.deepEqual((await catalogueDeFigma(alert, { leve: false }, b.contexte)).collectionsDuComposant, ['Btn']);
+  reinitialiserLAnalyse();
+});
+
+test('5.7-A : une library candidate doit porter le groupe coché qui donne un token', () => {
+  const collection = (library: string, nom: string) => ({ cle: library, library, nom: 'Tokens', variables: [{ cle: nom, nom, type: 'COLOR' as const }] });
+  assert.deepEqual(librariesDuComposant([collection('Atelier', 'feedback/base'), collection('Btn', 'button/Alert')], 'Alert', ['Tokens/feedback']), ['Atelier']);
+});
+
+test('5.7-A : les groupes locaux comptent les descendants et écartent les variables sans groupe', async () => {
+  const b = banc([], { locales: [] });
+  Object.assign(b.figma.variables, {
+    getLocalVariableCollectionsAsync: async () => [{ id: 't', name: 'Tokens', remote: false }],
+    getLocalVariablesAsync: async () => ['feedback/base', 'feedback/button/base', 'button/base', 'base'].map((name) => ({ name, variableCollectionId: 't' })),
+  });
+  await traiter({ type: 'lire-configuration' }, b.contexte);
+  assert.deepEqual(b.derniere().collections?.[0].groupes, [{ nom: 'feedback', nombre: 2 }, { nom: 'button', nombre: 1 }]);
+});
 const EN_UCM = new Map([[`${ESPACE_ARCHITECT}/${CLE_ARCHITECTURE_DU_FICHIER}`, texteDeLArchitectureDuFichier(true)]]);
 const avecLibrary: Collection[] = [
   { key: 'a1', name: 'Tokens', libraryName: 'Alpha', variables: [{ key: 'va', name: 'accent/fond', resolvedType: 'COLOR' }] },
@@ -225,11 +287,15 @@ const avecLibrary: Collection[] = [
 ];
 const locales = [{ name: 'Btn' }, { name: 'Couleurs' }, { name: 'Distante', remote: true }];
 
-test('en structure libre, lire-configuration liste les collections que l’analyse lit : celles de la library retenue, pas celles du fichier', async () => {
+test('en structure libre, lire-configuration liste les collections du fichier et de la library retenue', async () => {
   retenirLesLiaisons(new Map([['va', 3]]));
   const b = banc(avecLibrary, { locales, donnees: new Map([[CLE_COLLECTIONS, JSON.stringify(['Btn', 'Tokens'])]]) });
   await traiter({ type: 'lire-configuration' }, b.contexte);
-  assert.deepEqual(b.derniere().collections, [{ nom: 'Tokens', library: 'Alpha', cochee: true }]);
+  assert.deepEqual(b.derniere().collections, [
+    { nom: 'Btn', library: null, cochee: true, groupes: [] },
+    { nom: 'Couleurs', library: null, cochee: false, groupes: [] },
+    { nom: 'Tokens', library: 'Alpha', cochee: true, groupes: [{ nom: 'accent', nombre: 1 }] },
+  ]);
   retenirLesLiaisons(new Map());
 });
 
@@ -239,8 +305,8 @@ test('en structure libre sans library retenue, lire-configuration liste les coll
   await traiter({ type: 'lire-configuration' }, b.contexte);
   assert.equal(b.derniere().library, null);
   assert.deepEqual(b.derniere().collections, [
-    { nom: 'Btn', library: null, cochee: true },
-    { nom: 'Couleurs', library: null, cochee: false },
+    { nom: 'Btn', library: null, cochee: true, groupes: [] },
+    { nom: 'Couleurs', library: null, cochee: false, groupes: [] },
   ]);
 });
 

@@ -222,10 +222,10 @@ test('le mode Tokens range ces constats dans Alias et Modes, avec C95 dans Texte
   }
 });
 
-test('les onglets du mode Tokens restent accessibles hors UCM dès qu’un de ces constats existe', async () => {
+test('les onglets du mode Tokens restent accessibles hors UCM avec ou sans constat', async () => {
   const message = await lire(acces({ catalogueLibre: async () => catalogue(variablesDuFichier) }));
-  assert.equal(ongletsTokensAccessibles('absente', message.constats), true);
-  assert.equal(ongletsTokensAccessibles('libre', []), false);
+  assert.deepEqual(ongletsTokensAccessibles('absente'), ['a-appliquer']);
+  assert.deepEqual(ongletsTokensAccessibles('libre'), ['a-appliquer']);
 });
 
 test('l’état de galerie hors UCM porte les genres que la lecture produit et un C95, rangés dans Alias, Modes et Textes', () => {
@@ -239,4 +239,22 @@ test('l’état de galerie hors UCM porte les genres que la lecture produit et u
   assert.deepEqual(message.corrections, []);
   const categories = lireLesCategories({ nomenclature: null, constats: message.constats, corrections: message.corrections, noms: { nom: () => null, cle: () => null }, partielle: false, horsUcm: true });
   assert.deepEqual(categories.map(({ id, nombre }) => [id, nombre]), [['alias', 1], ['modes', 1], ['textes', 1], ['ombres', 0]]);
+});
+
+
+test('une carte C63 libre cite son chemin sans pastille UCM et une carte UCM garde theme', async () => {
+  const { carteDeConstatDeStructure } = await import('../src/ui/structure/carte');
+  const { lireLesConstats } = await import('../src/ui/structure/lecture');
+  const message = await lire(acces({ catalogueLibre: async () => catalogue(variablesDuFichier) }));
+  const alias = lesC63(message).find((constat) => genreDe(constat) === 'alias-supprime')!;
+  for (const horsUcm of [true, false]) {
+    const nom = horsUcm ? 'Couleurs/fonds/accent' : 'theme/fonds/accent';
+    const [constat] = lireLesConstats([alias], { nom: () => nom, cle: () => null });
+    const carte = carteDeConstatDeStructure(constat, { inactif: false, question: false, horsUcm });
+    const mentions = JSON.stringify(carte);
+    if (horsUcm) {
+      assert.ok(mentions.includes('Couleurs/fonds/accent'), mentions);
+      assert.ok(!mentions.includes('"collection"') && !mentions.includes('couche-theme'), mentions);
+    } else assert.ok(mentions.includes('theme') && mentions.includes('couche-theme') && mentions.includes('"collection"'), mentions);
+  }
 });

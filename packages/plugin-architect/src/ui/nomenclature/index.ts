@@ -20,7 +20,7 @@ export interface NomenclatureMontee {
   /** Range dans l'Historique de la Configuration la création de `nombre` variables de `composant`, que « Annuler la création » défait. */
   noterLaCreation(nombre: number, composant: string, journal: boolean): void;
   noterLeLotDeVariables(nombre: number): void;
-  /** Ouvre l'onglet Réglages de la Configuration sur la section des collections des tokens de composant ; sans effet sur l'écran affiché. */
+  /** Ouvre l'onglet Composants de la Configuration sur la section des tokens ; sans effet sur l'écran affiché. */
   montrerLesCollectionsDesTokens(): void;
   /** Pose les règles que le mode Composant a préparées, en tête de Questions. */
   poserLesReglesRecues(regles: readonly RegleRecue[]): void;

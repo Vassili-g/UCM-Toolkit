@@ -13,7 +13,6 @@ import { createResizeGrip } from 'ucm-plugin-socle/src/ui/ResizeGrip';
 
 import type { Disposition } from '../fenetre';
 import type { PluginMessage } from '../messages';
-import type { Constat } from '../messages/commun';
 import type { MessageDePreparation } from '../messages/preparation';
 import { estMessageDeNomenclature } from '../messages/nomenclature';
 import { creerApplication, type Branchements, type Zone } from './application';
@@ -37,8 +36,7 @@ import { installerSurvol } from './survol';
 import { creerTable } from './table';
 import { TEXTES } from './textes';
 import { creerVueComposant } from './vues/composant';
-import { creerAlerteHorsUcm, estHorsUcm } from './vues/horsUcm';
-import { ongletsTokensAccessibles } from './tokens/stylesLibres';
+import { creerMentionDeStructure, estHorsUcm } from './vues/horsUcm';
 import { estUneCapture, recevoirLaCapture } from './capture';
 
 const etat = etatInitial();
@@ -90,9 +88,8 @@ annonce.append(annonceTexte, secours);
 const lateral = document.createElement('aside');
 lateral.className = 'panneau-lateral';
 const hoteDeNomenclature = document.createElement('div');
-const alerteHorsUcm = creerAlerteHorsUcm(app);
-let constatsDesStyles: readonly Constat[] = [];
-lateral.append(alerteHorsUcm, hoteDeNomenclature);
+const mentionDeStructure = creerMentionDeStructure(app);
+lateral.append(mentionDeStructure.element, hoteDeNomenclature);
 const nomenclature = monterNomenclature(hoteDeNomenclature, versSandbox, {
   appartient: (identifiant, collection) => identifiant === collection || etat.index?.variables.get(identifiant)?.collection === collection,
   enleverLeFiltre: () => app.enleverLeFiltre(),
@@ -121,14 +118,13 @@ nomenclature.coquille.surChangement(() => {
   app.rendre(['table']);
 });
 
-/** Hors UCM l'alerte précède les onglets accessibles quand un constat de style existe. La Configuration porte la déclaration. */
-function poserLAlerteHorsUcm(): void {
-  const hors = estHorsUcm(etat.architecture);
+/** La mention disparaît dans la Configuration, qui porte la déclaration. */
+function poserLaStructureDuFichier(): void {
   const enConfiguration = nomenclature.coquille.etat().ecran === 'configuration';
-  alerteHorsUcm.hidden = !hors || enConfiguration;
-  hoteDeNomenclature.hidden = !enConfiguration && !ongletsTokensAccessibles(etat.architecture, constatsDesStyles);
+  mentionDeStructure.poser(etat.architecture, enConfiguration);
+  nomenclature.coquille.poserArchitecture(etat.architecture);
 }
-nomenclature.coquille.surChangement(poserLAlerteHorsUcm);
+nomenclature.coquille.surChangement(poserLaStructureDuFichier);
 app.renommages = {
   // Un fichier hors UCM n'a aucun renommage : la table garde les noms d'aujourd'hui.
   de: (variable) => (estHorsUcm(etat.architecture) ? undefined : nomenclature.renommages.de(variable)),
@@ -180,7 +176,6 @@ const structure = monterStructure(nomenclature.coquille, {
   surLotDeVariables: nomenclature.noterLeLotDeVariables,
   envoyer: versSandbox, noms, ouvrirLaFiche: (cle) => app.suivre(cle), preparerLeRapport: (auRetour) => app.preparerLeRapportDeTokens((mesures) => auRetour(mesures === null ? null : joindreLesReperes(mesures, actualisation.reperes()))),
   horsUcm: () => estHorsUcm(etat.architecture),
-  surLesStyles: (constats) => { constatsDesStyles = constats; poserLAlerteHorsUcm(); },
   apresLaStructure: () => { actualisation.noter('structure-rendue'); actualisation.recevoir('structure'); },
 });
 
@@ -431,7 +426,7 @@ function recevoir(message: PluginMessage): void {
       return;
     case 'declaration':
       etat.architecture = message.architecture;
-      poserLAlerteHorsUcm();
+      poserLaStructureDuFichier();
       app.rendre(['table', 'barre']);
       return;
     case 'analyse-commencee':

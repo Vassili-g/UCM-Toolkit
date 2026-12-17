@@ -265,24 +265,24 @@ const ETATS = [
   },
   {
     id: 't-libre', titre: 'Analyse en structure libre', quand: 'Un fichier sans déclaration UCM ; Carte lit ses tokens dans Couleurs et Mesures.',
-    regarder: 'La ligne « Tokens de Carte lus dans Couleurs, Mesures. » sous le résumé, suivie du bouton « Choisir les collections » dans la même alerte ; trois corrections et une question à deux candidats ; ni ligne de sceau, ni Ignorer, ni Ne plus proposer sous « ⋯ ».',
+    regarder: 'La ligne « Tokens de Carte lus dans Couleurs, Mesures. » sous le résumé porte « Choisir les tokens de Carte ». Trois corrections et une question suivent.',
     existe: true, atteinte: analyseLibre(constatsEnStructureLibre, { sansTokens: false, collectionsDesTokens: ['Couleurs', 'Mesures'] }),
   },
   {
-    id: 't-libre-changer', titre: 'Structure libre, Choisir les collections', quand: 'Le designer clique « Choisir les collections » sur la ligne des collections de Carte.',
-    regarder: 'La Configuration s’ouvre sur l’onglet Réglages ; l’intertitre « Collections des tokens de composant » est en haut de la vue, avec ses trois collections et Btn cochée.',
+    id: 't-libre-changer', titre: 'Structure libre, Choisir les tokens de Carte', quand: 'Le designer clique « Choisir les tokens de Carte » sur la ligne des tokens de Carte.',
+    regarder: 'La Configuration ouvre Composants sur Tokens de Carte. Les collections Couleurs et Mesures sont cochées.',
     existe: true, atteinte: [...analyseLibre(constatsEnStructureLibre, { sansTokens: false, collectionsDesTokens: ['Couleurs', 'Mesures'] }),
       { clic: '[data-action="changer-les-collections"]', attendre: '#collections-des-tokens' },
-      { message: { type: 'configuration', library: null, candidates: [], niveau: 'AA', collections: [{ nom: 'Couleurs', library: null, cochee: true }, { nom: 'Mesures', library: null, cochee: true }, { nom: 'Tokens', library: 'Atelier', cochee: false }] } }],
+      { message: { type: 'configuration', library: null, candidates: [], niveau: 'AA', composant: { cle: 'cle-carte', nom: 'Carte', unites: ['Couleurs', 'Mesures'] }, composants: [], choixDuFichier: [], collections: [{ nom: 'Couleurs', library: null, cochee: true }, { nom: 'Mesures', library: null, cochee: true }, { nom: 'Tokens', library: 'Atelier', cochee: false }] } }],
   },
   {
     id: 't-libre-sans-token', titre: 'Structure libre, aucun token', quand: 'Un fichier sans déclaration UCM ; Architect ne trouve aucun token de Carte.',
-    regarder: 'L’alerte « Aucune variable n’a « Carte » dans son nom » explique l’absence de tokens proposés pour les couleurs et les tailles ; le bouton « Choisir les collections » ouvre leur choix ; aucun sommaire, élément tenu ou bouton de Préparation.',
+    regarder: 'L’alerte « Aucune variable n’a « Carte » dans son nom » porte « Choisir les tokens de Carte ».',
     existe: true, atteinte: analyseLibre([], { sansTokens: true }),
   },
   {
     id: 't-libre-sans-token-constats', titre: 'Structure libre, aucun token avec constats', quand: 'Architect ne trouve aucun token de Carte et rend des constats.',
-    regarder: 'L’alerte sans token et « Choisir les collections » précèdent douze cartes. Couleurs montre C21 et « Vérifiez la liaison ». Tailles et forme montre C93 avec le retrait du rayon lié et C18 avec le scope à activer. Variables d’une ancienne library montre C86 sans remplaçant. Variantes montre C31 (« Ton=Sombre, Taille=Grande n’existe pas ») avec « Créez la variante si le produit la prévoit », C35 et C83. Tokens montre C89 et C91 avec leur saisie sans nom proposé, et C90 avec sa correction exacte. Couleurs montre aussi C30. Contraste montre C49 : « Le texte a un contraste de 2,84:1 sur son fond, sous le seuil de 4,5:1 », avec la phrase sur les variantes inactives et « Vérifiez les couleurs du texte et de son fond ». Chaque carte donne une phrase entière. Ni élément tenu, ni Préparation, ni Ignorer.',
+    regarder: 'L’alerte sans token et « Choisir les tokens de Carte » précèdent douze cartes. Couleurs montre C21 et « Vérifiez la liaison ». Tailles et forme montre C93 avec le retrait du rayon lié et C18 avec le scope à activer. Variables d’une ancienne library montre C86 sans remplaçant. Variantes montre C31 (« Ton=Sombre, Taille=Grande n’existe pas ») avec « Créez la variante si le produit la prévoit », C35 et C83. Tokens montre C89 et C91 avec leur saisie sans nom proposé, et C90 avec sa correction exacte. Couleurs montre aussi C30. Contraste montre C49 : « Le texte a un contraste de 2,84:1 sur son fond, sous le seuil de 4,5:1 », avec la phrase sur les variantes inactives et « Vérifiez les couleurs du texte et de son fond ». Chaque carte donne une phrase entière. Ni élément tenu, ni Préparation, ni Ignorer.',
     existe: true, atteinte: analyseLibre([...liaisonsNativesLibres, ...constatsDeStructureEtDeClesLibres, constatDeContrasteLibre], { sansTokens: true }),
   },
 ].map((etat) => ({ ...etat, disposition: 'etroite' }));
