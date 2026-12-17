@@ -49,7 +49,7 @@ pre code { padding: 0; background: none; font: inherit; }
 <header>
   <h1>Format des tokens UCM</h1>
   <p><code>tokens.json</code> contient les variables et les styles locaux d’un fichier Figma, exportés par l’Exporter UCM. Cette page décrit les champs publiés pour chaque propriété Figma lue, leur type DTCG, leur unité, le sens de leur absence et les blocages de publication.</p>
-  <nav><ol><li><a href="#fichier">Le fichier</a></li><li><a href="#variables">Les variables</a></li><li><a href="#alias">Les alias et les couleurs composées</a></li><li><a href="#modes">Les modes et les axes</a></li><li><a href="#styles">Les styles</a></li><li><a href="#extensions">Les extensions com.ucm.*</a></li><li><a href="#absences">Ce que le fichier ne contient pas</a></li></ol></nav>
+  <nav><ol><li><a href="#fichier">Le fichier</a></li><li><a href="#variables">Les variables</a></li><li><a href="#alias">Les alias et les couleurs composées</a></li><li><a href="#modes">Les modes et les axes</a></li><li><a href="#styles">Les styles</a></li><li><a href="#extensions">Les extensions com.ucm.*</a></li><li><a href="#absences">Ce que le fichier ne contient pas</a></li><li><a href="#sorties">Les fichiers pour le code</a></li></ol></nav>
 </header>
 
 <section id="fichier">
@@ -276,6 +276,48 @@ pre code { padding: 0; background: none; font: inherit; }
 <li>les effets et les peintures masqués dans Figma ;</li>
 <li>les variables <code>EASING</code> sans courbe cubique (ressort, <code>HOLD</code>).</li>
 </ul>
+</section>
+<section id="sorties">
+<h2>8. Les fichiers pour le code</h2>
+<p>Le dépôt peut recevoir, à côté de <code>tokens.json</code>, des fichiers tirés de lui que le code emploie tels quels. La clé <code>sorties</code> de <code>ucm.config.json</code> les décrit quand le dépôt la déclare. Chaque valeur est finale : une référence est suivie jusqu’à sa valeur, mode par mode, et une couleur composée sort en sa couleur finale.</p>
+<p>Avec <code>"decoupage": "type"</code>, chaque <code>$type</code> présent a son fichier, nommé d’après lui (<code>color.ts</code>, <code>dimension.ts</code>…). Avec <code>"decoupage": "fichier-unique"</code>, un seul fichier, <code>tokens.ts</code> ou <code>tokens.json</code>, porte tous les types. En TypeScript, chaque type est un export nommé <code>as const</code>. En JSON (<code>"format": "json"</code>), le fichier porte le même arbre, sans en-tête.</p>
+<pre><code>// Fichier généré par UCM depuis tokens.json. Ne pas le modifier à la main.
+export const color = {
+  brand: {
+    color: {
+      "blue-600": "#1a66cc",
+      "gray-900": "#1a1a1f",
+      white: "#ffffff",
+    },
+  },
+  theme: {
+    surface: {
+      background: { light: "#ffffff", dark: "#1a1a1f" },
+    },
+    action: {
+      primary: { light: "#1a66cc", dark: "#73a6ff" },
+    },
+    overlay: {
+      scrim: { light: "#1a1a1f99", dark: "#1a1a1f99" },
+    },
+  },
+} as const;</code></pre>
+<p>L’arbre suit les chemins de <code>tokens.json</code>, groupes compris. Une clé qui n’est pas un identifiant TypeScript s’écrit entre guillemets. Un token dont la collection a des modes porte un objet avec une clé par mode, dans l’ordre de <code>com.ucm.axes</code>. Un token sans mode porte sa valeur seule. <code>$description</code> et <code>$extensions</code> ne sortent pas.</p>
+<table>
+<tr><th><code>$type</code></th><th>Valeur écrite</th><th>Exemple</th></tr>
+<tr id="sortie-color"><td><code>color</code></td><td>chaîne hexadécimale en minuscules, <code>#rrggbb</code> opaque, <code>#rrggbbaa</code> translucide</td><td><span class="exemple"><code>"#1a1a1f99"</code><span class="chemin">theme.overlay.scrim.light</span></span></td></tr>
+<tr id="sortie-dimension"><td><code>dimension</code></td><td>l’objet de <code>tokens.json</code></td><td><span class="exemple"><code>{ "value": 16, "unit": "px" }</code><span class="chemin">spacing.space.4</span></span></td></tr>
+<tr id="sortie-number"><td><code>number</code></td><td>le nombre de <code>tokens.json</code></td><td><span class="exemple"><code>100</code><span class="chemin">misc.z-index.modal</span></span></td></tr>
+<tr id="sortie-fontFamily"><td><code>fontFamily</code></td><td>la chaîne de <code>tokens.json</code></td><td><span class="exemple"><code>"Inter"</code><span class="chemin">typography.font.family.body</span></span></td></tr>
+<tr id="sortie-string"><td><code>string</code></td><td>la chaîne de <code>tokens.json</code></td><td><span class="exemple"><code>"Condensed"</code><span class="chemin">typography.font.label.variant</span></span></td></tr>
+<tr id="sortie-boolean"><td><code>boolean</code></td><td>le booléen de <code>tokens.json</code></td><td><span class="exemple"><code>true</code><span class="chemin">misc.feature.animations</span></span></td></tr>
+<tr id="sortie-duration"><td><code>duration</code></td><td>l’objet de <code>tokens.json</code></td><td><span class="exemple"><code>{ "value": 0.2, "unit": "s" }</code><span class="chemin">motion.duration.fast</span></span></td></tr>
+<tr id="sortie-cubicBezier"><td><code>cubicBezier</code></td><td>le tableau de <code>tokens.json</code></td><td><span class="exemple"><code>[0.4, 0, 0.2, 1]</code><span class="chemin">motion.easing.standard</span></span></td></tr>
+<tr id="sortie-typography"><td><code>typography</code></td><td>l’objet de <code>tokens.json</code>, chaque champ en valeur finale</td><td><span class="exemple"><code>{ "fontFamily": "Inter", "fontSize": { "value": 16, "unit": "px" }, "fontWeight": 400, "lineHeight": 1.5, "letterSpacing": { "value": 0.32, "unit": "px" } }</code><span class="chemin">styles.typography.corps.texte</span></span></td></tr>
+<tr id="sortie-shadow"><td><code>shadow</code></td><td>le tableau de <code>tokens.json</code>, couleurs en chaîne hexadécimale</td><td><span class="exemple"><code>[{ "color": "#1a1a1f", "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 4, "unit": "px" }, "blur": { "value": 16, "unit": "px" }, "spread": { "value": 0, "unit": "px" }, "inset": false }, { "color": "#ffffff80", "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 1, "unit": "px" }, "blur": { "value": 2, "unit": "px" }, "spread": { "value": 1, "unit": "px" }, "inset": true }]</code><span class="chemin">styles.shadow.elevation.carte</span></span></td></tr>
+<tr id="sortie-gradient"><td><code>gradient</code></td><td>le tableau des arrêts, couleurs en chaîne hexadécimale</td><td><span class="exemple"><code>[{ "color": "#1a66cc", "position": 0 }, { "color": "#ffffff", "position": 1 }]</code><span class="chemin">styles.gradient.fond.degrade</span></span></td></tr>
+</table>
+<p>L’en-tête ne porte ni date ni version, et deux productions sur le même <code>tokens.json</code> rendent les mêmes octets : un diff ne montre que les valeurs changées. Un token refusé (référence <code>null</code>, boucle d’alias, chaîne qui dépend des modes de deux collections, couleur <code>display-p3</code>) empêche tous les fichiers, et le refus nomme son chemin.</p>
 </section>
 </main>
 </body>

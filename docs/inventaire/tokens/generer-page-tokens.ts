@@ -1,7 +1,8 @@
 /**
  * Génère `FORMAT-TOKENS-UCM.html`, la page qui dit au développeur d'un client comment lire `tokens.json` : pour chaque propriété de Figma que
  * l'Exporter lit, le champ publié, son type DTCG, son unité, un exemple et le sens de son absence. Son lecteur est le développeur d'un client, qui
- * reçoit seulement l'export : la page ne parle ni des outils UCM ni de ce que voit le designer.
+ * reçoit seulement l'export : la page ne parle ni des outils UCM ni de ce que voit le designer. Sa section 8 décrit les fichiers pour le code
+ * que le dépôt reçoit à côté de `tokens.json`, écrits par `fichiersDeSortie` du kit sur le même fichier de démonstration.
  *
  * Les clés et les versions viennent du kit. Chaque exemple est une valeur que le moteur de l'Exporter écrit sur le fichier de démonstration
  * (`demonstration.ts`), lue par son chemin JSON : un chemin absent du document fait échouer la génération. La prose suit
@@ -18,6 +19,7 @@ import {
   EXTENSION_ALIAS_OPACITE_TOKENS, EXTENSION_AXE_TOKENS, EXTENSION_AXES_TOKENS, EXTENSION_ID_TOKENS, EXTENSION_MODES_TOKENS, EXTENSION_SELECTION_TOKENS,
   EXTENSION_STYLE_FIGMA, EXTENSION_SURCHARGES_TOKENS, EXTENSION_VERSION_TOKENS, GROUPE_STYLES_TOKENS, TOKENS_FORMAT_VERSION,
 } from '@ucm-kit/core/format';
+import { fichiersDeSortie } from '@ucm-kit/core/lecteurs';
 import { CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
 
 import { tokensDeDemonstration } from './demonstration';
@@ -322,14 +324,52 @@ ${table(['Clé', 'Emplacement', 'Contenu', 'Sens de l’absence', 'Exemple'], ex
 </ul>
 </section>`;
 
+  // ---- 8. Les fichiers pour le code : ce que `fichiersDeSortie` écrit sur le même fichier de démonstration.
+  const parType = fichiersDeSortie(document, { format: 'typescript', decoupage: 'type', resolution: 'valeurs', dossier: 'src/tokens' });
+  const unique = fichiersDeSortie(document, { format: 'json', decoupage: 'fichier-unique', resolution: 'valeurs', dossier: 'src/tokens' });
+  if ('refus' in parType || 'refus' in unique) {
+    throw new Error('Le fichier de démonstration est refusé par fichiersDeSortie (docs/inventaire/tokens/generer-page-tokens.ts)');
+  }
+  const fichierDeCouleur = parType.fichiers.find(({ chemin }) => chemin === 'src/tokens/color.ts');
+  if (!fichierDeCouleur) throw new Error('fichiersDeSortie n’écrit plus src/tokens/color.ts sur le fichier de démonstration');
+  const sortie = JSON.parse(unique.fichiers[0].contenu) as Document;
+  /** Une valeur du fichier JSON unique, avec le chemin de son token dans `tokens.json`. */
+  const exempleDeSortie = (type: string, ...chemin: Cle[]): string => {
+    const texte = lue(sortie, 'sortie', [type, ...chemin]);
+    return `<span class="exemple"><code>${echapper(texte)}</code><span class="chemin">${echapper(chemin.join('.'))}</span></span>`;
+  };
+  const valeursDeSortie = [
+    { type: 'color', sortie: 'chaîne hexadécimale en minuscules, `#rrggbb` opaque, `#rrggbbaa` translucide', ex: exempleDeSortie('color', 'theme', 'overlay', 'scrim', 'light') },
+    { type: 'dimension', sortie: 'l’objet de `tokens.json`', ex: exempleDeSortie('dimension', 'spacing', 'space', '4') },
+    { type: 'number', sortie: 'le nombre de `tokens.json`', ex: exempleDeSortie('number', 'misc', 'z-index', 'modal') },
+    { type: 'fontFamily', sortie: 'la chaîne de `tokens.json`', ex: exempleDeSortie('fontFamily', 'typography', 'font', 'family', 'body') },
+    { type: 'string', sortie: 'la chaîne de `tokens.json`', ex: exempleDeSortie('string', 'typography', 'font', 'label', 'variant') },
+    { type: 'boolean', sortie: 'le booléen de `tokens.json`', ex: exempleDeSortie('boolean', 'misc', 'feature', 'animations') },
+    { type: 'duration', sortie: 'l’objet de `tokens.json`', ex: exempleDeSortie('duration', 'motion', 'duration', 'fast') },
+    { type: 'cubicBezier', sortie: 'le tableau de `tokens.json`', ex: exempleDeSortie('cubicBezier', 'motion', 'easing', 'standard') },
+    { type: 'typography', sortie: 'l’objet de `tokens.json`, chaque champ en valeur finale', ex: exempleDeSortie('typography', ...corps) },
+    { type: 'shadow', sortie: 'le tableau de `tokens.json`, couleurs en chaîne hexadécimale', ex: exempleDeSortie('shadow', ...carte) },
+    { type: 'gradient', sortie: 'le tableau des arrêts, couleurs en chaîne hexadécimale', ex: exempleDeSortie('gradient', ...degrade) },
+  ];
+  const section8 = `<section id="sorties">
+<h2>8. Les fichiers pour le code</h2>
+<p>${avecCode('Le dépôt peut recevoir, à côté de `tokens.json`, des fichiers tirés de lui que le code emploie tels quels. La clé `sorties` de `ucm.config.json` les décrit quand le dépôt la déclare. Chaque valeur est finale : une référence est suivie jusqu’à sa valeur, mode par mode, et une couleur composée sort en sa couleur finale.')}</p>
+<p>${avecCode('Avec `"decoupage": "type"`, chaque `$type` présent a son fichier, nommé d’après lui (`color.ts`, `dimension.ts`…). Avec `"decoupage": "fichier-unique"`, un seul fichier, `tokens.ts` ou `tokens.json`, porte tous les types. En TypeScript, chaque type est un export nommé `as const`. En JSON (`"format": "json"`), le fichier porte le même arbre, sans en-tête.')}</p>
+<pre><code>${echapper(fichierDeCouleur.contenu.trimEnd())}</code></pre>
+<p>${avecCode('L’arbre suit les chemins de `tokens.json`, groupes compris. Une clé qui n’est pas un identifiant TypeScript s’écrit entre guillemets. Un token dont la collection a des modes porte un objet avec une clé par mode, dans l’ordre de `com.ucm.axes`. Un token sans mode porte sa valeur seule. `$description` et `$extensions` ne sortent pas.')}</p>
+${table(['<code>$type</code>', 'Valeur écrite', 'Exemple'], valeursDeSortie.map((entree) => ligne([`<code>${entree.type}</code>`, avecCode(entree.sortie), entree.ex], `sortie-${entree.type}`)))}
+<p>${avecCode('L’en-tête ne porte ni date ni version, et deux productions sur le même `tokens.json` rendent les mêmes octets : un diff ne montre que les valeurs changées. Un token refusé (référence `null`, boucle d’alias, chaîne qui dépend des modes de deux collections, couleur `display-p3`) empêche tous les fichiers, et le refus nomme son chemin.')}</p>
+</section>`;
+
   const sections: [string, string][] = [
     ['fichier', '1. Le fichier'], ['variables', '2. Les variables'], ['alias', '3. Les alias et les couleurs composées'], ['modes', '4. Les modes et les axes'],
     ['styles', '5. Les styles'], ['extensions', '6. Les extensions com.ucm.*'], ['absences', '7. Ce que le fichier ne contient pas'],
+    ['sorties', '8. Les fichiers pour le code'],
   ];
   const page = remplir(lire(dossier, 'gabarit.html'), {
     css: lire(dossier, 'page.css'),
     sommaire: sections.map(([id, titreDeSection]) => `<li><a href="#${id}">${echapper(titreDeSection.replace(/^\d+\. /, ''))}</a></li>`).join(''),
-    sections: [section1, section2, section3, section4, section5, section6, section7].join('\n'),
+    sections: [section1, section2, section3, section4, section5, section6, section7, section8].join('\n'),
   });
   return { page, exemples };
 }

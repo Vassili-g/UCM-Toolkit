@@ -11,6 +11,7 @@ import {
   EXTENSION_ALIAS_OPACITE_TOKENS, EXTENSION_AXE_TOKENS, EXTENSION_AXES_TOKENS, EXTENSION_ID_TOKENS, EXTENSION_MODES_TOKENS, EXTENSION_SELECTION_TOKENS,
   EXTENSION_STYLE_FIGMA, EXTENSION_SURCHARGES_TOKENS, EXTENSION_VERSION_TOKENS,
 } from '@ucm-kit/core/format';
+import { fichiersDeSortie } from '@ucm-kit/core/lecteurs';
 import { CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
 
 import { tokensDeDemonstration } from '../docs/inventaire/tokens/demonstration';
@@ -73,6 +74,23 @@ test('chaque exemple de la page est la valeur que le moteur écrit au chemin de 
   // Deux lignes tenues à la main : l'interligne converti d'un style et la valeur du mode par défaut d'une feuille.
   assert.equal(valeurDuChemin(document, ['styles', 'typography', 'corps', 'texte', '$value', 'lineHeight']), 1.5);
   assert.deepEqual(valeurDuChemin(document, ['theme', 'surface', 'background', '$value']), valeurDuChemin(document, ['theme', 'surface', 'background', '$extensions', EXTENSION_MODES_TOKENS, 'light']));
+});
+
+test('la section des fichiers pour le code montre ce que fichiersDeSortie écrit sur le fichier de démonstration', () => {
+  const document = tokensDeDemonstration().document;
+  const parType = fichiersDeSortie(document, { format: 'typescript', decoupage: 'type', resolution: 'valeurs', dossier: 'src/tokens' });
+  const unique = fichiersDeSortie(document, { format: 'json', decoupage: 'fichier-unique', resolution: 'valeurs', dossier: 'src/tokens' });
+  assert.ok(!('refus' in parType) && !('refus' in unique), 'le fichier de démonstration est refusé');
+  const couleur = parType.fichiers.find(({ chemin }) => chemin === 'src/tokens/color.ts');
+  assert.ok(couleur, 'src/tokens/color.ts manque');
+  assert.ok(section('sorties').includes(echapper(couleur.contenu.trimEnd())), 'la section ne montre plus color.ts tel que le kit l’écrit');
+  const sortie = JSON.parse(unique.fichiers[0].contenu);
+  const deLaSortie = exemplesDeLaPageTokens().filter(({ source }) => source === 'sortie');
+  assert.equal(deLaSortie.length, 11, 'un $type de la section a perdu son exemple');
+  for (const { chemin, valeur } of deLaSortie) {
+    assert.deepEqual(valeurDuChemin(sortie, chemin), valeur, `la sortie n'écrit plus la valeur de ${JSON.stringify(chemin)}`);
+    assert.ok(section('sorties').includes(echapper(enUneLigne(valeur))), `la section ne montre plus la valeur de ${JSON.stringify(chemin)}`);
+  }
 });
 
 test('un chemin que le moteur n’écrit pas fait échouer la ligne', () => {
