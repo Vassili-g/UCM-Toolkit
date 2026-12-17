@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Question d’un mot inconnu</title>
+  <link rel="stylesheet" href="../../Architect%20en%20structure%20libre/Maquettes/maquette-sans-token.css">
+  <style>#questions, #apres { height: 1260px; }</style>
+  <script src="galerie/p55-architect.js" defer></script>
+  <script src="maquette-mot-inconnu.js" defer></script>
+</head>
+<body>
+  <h1>Question d’un mot inconnu (P55, case 2.1)</h1>
+  <p>Un token de StressTest s’appelle <code>StressTest/Info/Cellule/Color/Unselected/background</code>. Architect reconnaît <code>Info</code> (une valeur de Variant), <code>Cellule</code> (la pièce <code>.Cellule</code>), <code>Color</code> et <code>background</code>. Il ne connaît pas <code>Unselected</code>. Il pose donc une question, une seule fois pour ce mot. La carte reprend la carte de question de liaison de la galerie sombre d’Architect, dans la section Tokens du composant. Les valeurs de <code>Variant</code> ne sont pas proposées, car le nom porte déjà <code>Info</code>.</p>
+  <main>
+    <div class="paire">
+      <figure>
+        <figcaption>Deux questions ouvertes</figcaption>
+        <iframe id="questions" title="Questions des mots inconnus"></iframe>
+        <ol class="legende">
+          <li>La phrase nomme le mot et dit ce qui manque. La conséquence dit ce qu’Architect fera une fois la valeur choisie.</li>
+          <li>« Aucune valeur » rend le mot décoratif. Architect ne le demande plus et ne le vérifie pas.</li>
+          <li>Pour le nom d’une propriété (<code>Selected</code>), la valeur <code>true</code> est cochée d’avance. Le designer doit quand même cliquer sur Retenir : rien ne s’écrit sans son geste.</li>
+          <li>Retenir est grisé tant qu’aucune valeur n’est cochée. Plus tard et le menu ⋯ (Ignorer) restent ceux de toute question.</li>
+        </ol>
+      </figure>
+      <figure>
+        <figcaption>Après Retenir sur « Unselected »</figcaption>
+        <iframe id="apres" title="Réponse retenue"></iframe>
+        <ol class="legende" start="5">
+          <li>La question devient une correction cochée, comme une réponse de liaison. Elle montre le token et la valeur choisie.</li>
+          <li>Appliquer range le mot dans la Configuration de StressTest. L’analyse suivante juge le token avec cette valeur.</li>
+        </ol>
+      </figure>
+    </div>
+  </main>
+  <section aria-labelledby="titre-questions">
+    <h2 id="titre-questions">Questions</h2>
+    <table>
+      <thead><tr><th>Question</th><th>Options</th><th>Recommandation</th><th>État</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Q1. Où se pose la question ?</td>
+          <td>A. Une carte dans la section Tokens du composant de l’analyse. B. Une ligne dans l’onglet Composants de la Configuration.</td>
+          <td>A. Le designer voit la question là où il corrige ses tokens. L’onglet Composants est en travaux (P46, 5.7-D).</td>
+          <td>Ouvert</td>
+        </tr>
+        <tr>
+          <td>Q2. Dans quel ordre viennent les valeurs ?</td>
+          <td>A. D’abord la pièce que le nom désigne, puis l’hôte, puis « Aucune valeur ». B. L’hôte d’abord.</td>
+          <td>A. Le mot suit le nom de la pièce dans le token : la pièce est le cas le plus probable.</td>
+          <td>Ouvert</td>
+        </tr>
+        <tr>
+          <td>Q3. Le nom d’une propriété coche-t-il sa valeur <code>true</code> d’avance ?</td>
+          <td>A. Oui, coché d’avance, et il faut cliquer sur Retenir. B. Rien n’est coché.</td>
+          <td>A. Le choix probable est proposé, mais rien ne s’écrit sans le geste du designer.</td>
+          <td>Ouvert</td>
+        </tr>
+        <tr>
+          <td>Q4. Quel libellé pour le bouton ?</td>
+          <td>A. Retenir. B. Choisir. C. Lier.</td>
+          <td>A. Le geste mémorise un mot. « Lier » laisserait croire qu’une variable change.</td>
+          <td>Ouvert</td>
+        </tr>
+        <tr>
+          <td>Q5. Comment changer plus tard un mot retenu ?</td>
+          <td>A. Plus tard, dans l’onglet Composants (section « Variantes de StressTest »), après P46 5.7-D. B. Dans ce plan.</td>
+          <td>A. Avant Appliquer, « Annuler la réponse » suffit. Après, l’onglet Composants liste déjà les mots en structure libre. L’ouvrir en structure UCM touche les fichiers de 5.7-D : c’est une case de suite.</td>
+          <td>Ouvert</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>
