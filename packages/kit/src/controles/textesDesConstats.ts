@@ -248,6 +248,13 @@ export const TEXTES_DES_CONSTATS = {
     tokenInutilise: (token: string): string => `Le token \`${token}\` n’est lié à aucun layer.`,
     tokenInutiliseStatut: 'Liez-le, ou supprimez-le',
     tokenInutiliseDistantStatut: (library: string | null): string => `Liez-le, ou supprimez-le dans le fichier de ${library === null ? 'sa library' : `la library ${library}`}`,
+    // C32 `mot-inconnu` (P55) : un mot du nom d'un token ne désigne aucune valeur de variante. Textes de la maquette validée (Maquettes/MAQUETTE-MOT-INCONNU.html).
+    motInconnu: (mot: string): string => `Le mot \`${mot}\` ne désigne aucune valeur de variante.`,
+    motNomDePropriete: (mot: string, composant: string): string => `Le mot \`${mot}\` est le nom d’une propriété de ${composant}, pas une de ses valeurs.`,
+    motInconnuConsequence: (tokens: number): string => (tokens > 1
+      ? `Il figure dans le nom de ${tokens} tokens. Une fois sa valeur choisie, Architect vérifie que ces tokens sont reliés dans les bonnes variantes.`
+      : 'Il figure dans le nom de 1 token. Une fois sa valeur choisie, Architect vérifie que ce token est relié dans les bonnes variantes.'),
+    // Les textes de la réponse (« Aucune valeur, un mot de description… », « Le mot … désignera … de … ») appartiennent à Architect (`ui/textes/questions.ts`, `ui/textes/corrections.ts`) : un texte n'a qu'un paquet.
     variantSansToken: (variant: string, famille: string): string => `${variant} n’a aucun token de ${famille}.`,
     variantSansTokenStatut: 'Créez le token, ou ignorez ce constat',
     // C83 : un composant imbriqué porte un axe que l'hôte n'a pas, et son instance n'est exposée dans aucun variant.

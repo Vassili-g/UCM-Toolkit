@@ -2,8 +2,8 @@
 import { natureDuChamp } from '../referentiel/architecture.js';
 import { formeReconnue } from '../referentiel/reconnaissance.js';
 import type { CatalogueDeReference } from './catalogue.js';
-import type { Constat } from './constat.js';
-import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estLaFamilleTaille, estUnePieceInterne, formesARemplacerDuToken, memeValeurDAxe, roleDesTokensPourLesValeurs, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
+import type { Constat, Question } from './constat.js';
+import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estLaFamilleTaille, estUnePieceInterne, estUneProprieteDePiece, formesARemplacerDuToken, memeValeurDAxe, motsInconnusDuToken, piecesDeLHote, proprietesDeVariantsLibres, roleDesTokensPourLesValeurs, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { lectureComplete, type LiaisonLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from './releve.js';
 import { FAIT_DE_LA_STRUCTURE_LIBRE } from './phrasesDesConstats.js';
 import { estDistante, libraryDuToken } from './remplacantDAlias.js';
@@ -346,6 +346,57 @@ const sorteDuToken = (token: TokenDuComposant): { couleur?: 1; taille?: 1 } => {
   return token.variable.type === 'FLOAT' && estLaFamilleTaille(token.variable.nom.split('/')[1] ?? '') ? { taille: 1 } : {};
 };
 
+/**
+ * Les valeurs que le mot peut désigner (P55, D5), une par candidat `Propriété = valeur` : celles des pièces que le nom d'un token cite d'abord (Q2),
+ * puis celles de l'hôte, sans les propriétés dont le nom porte déjà une valeur (D4). Un mot qui écrit le nom d'une propriété recommande la valeur
+ * `true` de cette propriété, que la carte coche d'avance (Q3). `cle` vaut `<propriété>\u0000<valeur>`, la propriété d'une pièce s'écrit `<jeu>/<propriété>`.
+ */
+function candidatsDuMot(releve: ReleveDeComposant, forme: string, porteurs: readonly TokenDuComposant[]): Question['candidats'] {
+  const prises = new Set(porteurs.flatMap((token) => (token.valeursLibres ?? []).flatMap(({ proprietes }) => proprietes)));
+  const nommees = piecesDeLHote(releve).filter((piece) => porteurs.some((token) => token.segments.some((segment) => formeReconnue(segment) === piece.forme)));
+  const groupes = [
+    ...nommees.map((piece) => ({ prefixe: `${piece.nom}/`, proprietes: piece.proprietes })),
+    { prefixe: '', proprietes: proprietesDeVariantsLibres(releve) },
+  ];
+  const candidats: NonNullable<Question['candidats']> = [];
+  for (const { prefixe, proprietes } of groupes) {
+    for (const propriete of proprietes) {
+      if (prises.has(propriete.nom)) continue;
+      const libelle = propriete.nom.slice(prefixe.length);
+      for (const valeur of propriete.valeurs) {
+        const recommande = formeReconnue(libelle) === forme && formeReconnue(valeur) === 'true';
+        const candidat = { nom: `${libelle} = ${valeur}`, cle: `${propriete.nom}\u0000${valeur}`, ...(recommande ? { recommande: true as const } : {}) };
+        if (recommande) candidats.unshift(candidat); else candidats.push(candidat);
+      }
+    }
+  }
+  return [...candidats, { nom: 'Aucune valeur', cle: '' }];
+}
+
+/**
+ * C32 `mot-inconnu` (P55, D5) : un constat par mot et par composant, avec la question de ce qu'il désigne. `faits.token` nomme le premier token qui
+ * porte le mot, `faits.tokens` leur nombre. Un mot déclaré décoratif (`motsDecoratifs`) ou valeur d'une propriété (`motsDesVariants`) n'en reçoit pas.
+ */
+function* constatsDesMotsInconnus(releve: ReleveDeComposant, catalogue: CatalogueDeReference, tokens: readonly TokenDuComposant[]): Generator<void, Constat[]> {
+  const mots = new Map<string, { mot: string; porteurs: TokenDuComposant[] }>();
+  for (const token of tokens) {
+    yield;
+    for (const { mot } of motsInconnusDuToken(releve, catalogue, token)) {
+      const forme = formeReconnue(mot);
+      const groupe = mots.get(forme) ?? { mot, porteurs: [] };
+      if (!groupe.porteurs.includes(token)) groupe.porteurs.push(token);
+      mots.set(forme, groupe);
+    }
+  }
+  const constats: Constat[] = [];
+  for (const [forme, { mot, porteurs }] of mots) {
+    yield;
+    const constat = constatDuComposant('C32', 'tokens', 'verifier', `mot-inconnu:${forme}`, { motif: 'mot-inconnu', mot, token: porteurs[0].variable.nom, tokens: porteurs.length });
+    constats.push({ ...constat, question: { id: constat.id, candidats: candidatsDuMot(releve, forme, porteurs) } });
+  }
+  return constats;
+}
+
 export function controlerOublis(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Constat[] {
   const calcul = controlerOublisParEtapes(releve, catalogue);
   let etape = calcul.next();
@@ -444,7 +495,8 @@ export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: 
     if (!lecture && token.valeursLibres !== undefined) {
       // Un token lu librement (D1) n'est illisible que par son dernier segment : il est sans variant quand une valeur qu'il écrit n'est portée par aucun variant.
       valeursDeVariant ??= yield* valeursDeVariantParNom(releve);
-      lecture = { sansVariant: token.valeursLibres.some(({ rang }) => valeursDeVariant!.get(formeReconnue(token.segments[rang])) === false) };
+      // Une valeur que le nom lit dans une pièce (`.Cellule/Selected`) ne se compare pas aux variants de l'hôte.
+      lecture = { sansVariant: token.valeursLibres.some(({ rang, proprietes }) => !proprietes.every((nom) => estUneProprieteDePiece(releve, nom)) && valeursDeVariant!.get(formeReconnue(token.segments[rang])) === false) };
     }
     if (!lecture) {
       constats.push(constatDuComposant('C32', 'tokens', 'verifier', token.variable.cle, { token: token.variable.nom, motif: 'nom-illisible', ...sorteDuToken(token) }));
@@ -469,6 +521,8 @@ export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: 
       ...(!sansVariant ? origine : {}),
     }));
   }
+
+  constats.push(...(yield* constatsDesMotsInconnus(releve, catalogue, tokens)));
 
   const familles = new Map<string, TokenDuComposant[]>();
   for (const token of tokens) {

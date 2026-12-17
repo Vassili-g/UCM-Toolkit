@@ -252,9 +252,11 @@ test('C32 lit un nom libre qui finit par un rôle ou suit le segment de famille,
   const inconnu = 'Button/Inconnu/Support/Size/height';
   const r = releve([['Variant', ['Calme', 'Vif']]], [{ Variant: 'Calme' }, { Variant: 'Vif' }], (rang) =>
     rang === 0 ? [layer('support', 'Support', [liaison(hauteur, 'height'), liaison(couleur)])] : []);
-  // Un mot que le relevé ne déclare pas (`Inconnu`) n'est plus illisible : le dernier segment suffit (D6), le mot inconnu relève du lot 3.2.
-  assert.deepEqual(deC32(controlerOublis(r, catalogue([
+  // Un mot que le relevé ne déclare pas (`Inconnu`) n'est plus illisible : le dernier segment suffit (D6). Il reçoit une question de mot inconnu (3.2) ; `Support`, juste avant `Size` ou `Color`, nomme un élément et n'en reçoit pas.
+  const constats = controlerOublis(r, catalogue([
     jeton(hauteur, 'FLOAT'), jeton(couleur), jeton(inutilise, 'FLOAT'), jeton(inconnu, 'FLOAT'),
-  ]))), [[inutilise, 'inutilise'], [inconnu, 'inutilise']]);
+  ]));
+  assert.deepEqual(deC32(constats).filter(([, motif]) => motif !== 'mot-inconnu'), [[inutilise, 'inutilise'], [inconnu, 'inutilise']]);
+  assert.deepEqual(constats.filter(({ faits }) => faits.motif === 'mot-inconnu').map(({ faits }) => [faits.mot, faits.tokens]), [['Inconnu', 1]]);
 });
 

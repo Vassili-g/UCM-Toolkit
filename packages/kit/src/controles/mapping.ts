@@ -7,7 +7,7 @@ import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type 
 import { porteeAttendue, porteeCompatible } from './portees.js';
 import type { Constat } from './constat.js';
 import { liaisonARetirer } from './liaisonsSansEffet.js';
-import { convientALaVariante, proprietesDeVariantsLibres, segmentDeValeurLibre, varianteSansTokenLibre } from './nommage.js';
+import { convientALaVariante, estUneProprieteDePiece, laPieceNEstPasLue, proprietesDesValeursLibres, segmentDeValeurLibre, varianteSansTokenLibre, variantDuCalque } from './nommage.js';
 import { axesDuReleveParEtapes, constatDuComposant, estDuComposant, estUnePieceInterne, tenueParLaDependance, memeValeurDAxe, roleDuToken, segmentDAxe, tokensDuComposantParEtapes, type AxeDuComposant, type ProprieteDAxe, type TokenDuComposant } from './nommage.js';
 import { identiteDuCalque, peintureVisible, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
@@ -151,13 +151,18 @@ function* signature(variable: VariableDuCatalogue, catalogue: CatalogueDeReferen
  * et dans le compte de la majorité, mais C21 ne la vise pas. Un token sans segment d'axe n'est jamais juste.
  */
 function* porteLesValeursDeSonVariant(
-  variant: VariantLu, variable: VariableDuCatalogue,
+  releve: ReleveDeComposant, variant: VariantLu, layer: LayerLu, variable: VariableDuCatalogue,
   axes: Partial<Record<AxeDuComposant, ProprieteDAxe>>, tokens: Map<string, TokenDuComposant>,
 ): Generator<void, boolean> {
   const token = tokens.get(variable.cle);
   if (!token) return false;
-  // Un token lu librement porte les valeurs de son variant quand chacune de ses valeurs est celle du variant.
-  if (token.valeursLibres !== undefined) return token.valeursLibres.length > 0 && convientALaVariante(token, variant);
+  // Un token lu librement porte les valeurs de son variant quand chacune de ses valeurs est celle du variant, ou de l'instance de la pièce qu'il nomme (D2).
+  if (token.valeursLibres !== undefined) {
+    const vue = variantDuCalque(releve, variant, layer);
+    // Une instance qui ne donne pas la valeur de sa pièce ne se juge pas : la liaison reste juste.
+    if (laPieceNEstPasLue(releve, token, vue)) return true;
+    return token.valeursLibres.length > 0 && convientALaVariante(token, vue);
+  }
   let lus = 0;
   for (const [axe, propriete] of Object.entries(axes) as [AxeDuComposant, NonNullable<typeof axes[AxeDuComposant]>][]) {
     yield;
@@ -245,7 +250,7 @@ function* ecartsDeFratrie(releve: ReleveDeComposant, catalogue: CatalogueDeRefer
       yield;
       if (entree.signe === majoritaires[0][0]) continue;
       const variable = variableDuCatalogue(catalogue, entree.liaison.variable.cle);
-      if (variable !== 'absente' && (yield* porteLesValeursDeSonVariant(entree.variant, variable, axes, tokens))) continue;
+      if (variable !== 'absente' && (yield* porteLesValeursDeSonVariant(releve, entree.variant, entree.layer, variable, axes, tokens))) continue;
       constats.push(constatDuComposant('C21', 'liaisons', 'verifier', `${entree.variant.id}:${entree.layer.id}:${entree.liaison.surcharge?.id ?? ''}:${entree.liaison.champ}:${entree.liaison.indice ?? ''}:${entree.liaison.plage?.debut ?? ''}`, {
         nom: entree.liaison.variable.nom, majorite: majoritaires[0][0], autres: majoritaires[0][1], exemple, champ: entree.liaison.champ,
         ...(libre ? { structure: 'libre' } : {}),
@@ -282,7 +287,7 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
   if (estUnePieceInterne(releve)) return [];
   const axes = yield* axesDuReleveParEtapes(releve, catalogue);
   const tokens = new Map((yield* tokensDuComposantParEtapes(releve, catalogue)).map((token) => [token.variable.cle, token]));
-  let proprietesLibres: ReturnType<typeof proprietesDeVariantsLibres> | undefined;
+  let proprietesLibres: ReturnType<typeof proprietesDesValeursLibres> | undefined;
   const constats: Constat[] = [];
   for (const lue of parcourirLesLiaisons(releve)) {
     yield;
@@ -300,17 +305,20 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
     } else if (token && lisible) {
       // Un token lu librement (structure libre, ou nom que la grammaire ne lit pas) se juge par ses valeurs ; un token lu par la grammaire, par ses axes.
       if (token.valeursLibres !== undefined) {
-        if (!varianteSansTokenLibre(variant, token.motsLibres)) {
+        // Une valeur de pièce se lit sur l'instance de la pièce que porte le layer (D2), jamais sur le variant de l'hôte ; sans `instanceDe.valeurs`, elle ne se juge pas.
+        const vue = variantDuCalque(releve, variant, layer);
+        if (!varianteSansTokenLibre(vue, token.motsLibres)) {
           for (const { rang, proprietes } of token.valeursLibres) for (const nom of proprietes) {
-            if (convientALaVariante({ ...token, valeursLibres: [{ rang, proprietes }] }, variant)) continue;
-            const valeur = variant.valeurs[nom];
+            if (convientALaVariante({ ...token, valeursLibres: [{ rang, proprietes }] }, vue)) continue;
+            const valeur = vue.valeurs[nom];
             if (!valeur || segmentDeValeurLibre(token.segments[rang], nom, valeur, token.motsLibres)) continue;
-            proprietesLibres ??= proprietesDeVariantsLibres(releve);
+            proprietesLibres ??= proprietesDesValeursLibres(releve);
             const options = proprietesLibres.find((p) => p.nom === nom)?.valeurs ?? [];
             const autres = options.filter((v) => segmentDeValeurLibre(token.segments[rang], nom, v, token.motsLibres));
             if (autres.length !== 1) continue;
-            // Les variants d'un composant UCM partagent le token d'une autre valeur quand celle-ci n'a pas de token frère.
-            if (catalogue.architecture !== 'libre' && !aLeTokenFrereDeLaValeur(token, nom, valeur, tokens)) continue;
+            // Les variants d'un composant UCM partagent le token d'une autre valeur quand celle-ci n'a pas de token frère. Une valeur de pièce ne s'y réduit pas :
+            // le token que le nom écrit pour une valeur de la pièce vaut pour elle seule, et l'instance qui en porte une autre est fausse (P55, 3.2).
+            if (catalogue.architecture !== 'libre' && !estUneProprieteDePiece(releve, nom) && !aLeTokenFrereDeLaValeur(token, nom, valeur, tokens)) continue;
             const mot = token.motsLibres?.[nom]?.[valeur];
             constats.push(constatDuComposant('C15', 'liaisons', 'corriger', `${lieu}:${nom}`, {
               axe: nom, valeur, token: variable.nom, segment: autres[0], rangLibre: rang, champ: liaison.champ,
