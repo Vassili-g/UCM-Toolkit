@@ -47,5 +47,5 @@ Ce plan suit la piste P45 de `docs/notes/Recherches/Evolutions globales/pistes.j
 ## Étape 4. Clôture
 
 - [x] 4.1 (6e18e469) Vérification complète. Agent : `verificateur`. `npm test`, `npm run typecheck`, `npm run build`, `npm run galerie:plugin -- architect` et `-- palettes`. Dépend de : 1.1, 1.2, 2.1, 3.1, 3.2.
-- [ ] 4.2 (mainteneur) Recette dans Figma d'Architect et de Palettes. Dépend de : 4.1.
+- [x] 4.2 (mainteneur, 90793c2f) Recette dans Figma d'Architect et de Palettes. Dépend de : 4.1.
 - [ ] 4.3 Archivage du sujet avec la skill `archiver-un-sujet`. Dépend de : 4.2.
