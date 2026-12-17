@@ -1,4 +1,5 @@
 /** La bande ouvre la feuille haute du socle. Les filtres et la tête du tableau restent fixes pendant le défilement des collections. */
+import { CHAMPS_DE_TYPOGRAPHIE } from '@ucm-kit/core/referentiel';
 import { creerAlerte, creerIcone, libelleDuType } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerBande, creerBandeTenue, creerGroupeDePuces, creerPuce } from 'ucm-plugin-socle/src/ui/Bande';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
@@ -80,8 +81,8 @@ function modeDeLaLigne(entree: ChangementDeToken): string {
   return modes.find(mode => avant && apres && avant.v[mode] !== apres.v[mode]) ?? modes[0] ?? '';
 }
 
-/** L'ordre de lecture d'un style de texte ; les champs d'une autre valeur composée gardent l'ordre de l'aplati. */
-const ORDRE_DES_CHAMPS = ['fontFamily', 'fontWeight', 'fontSize', 'lineHeight', 'letterSpacing'];
+/** L'ordre de lecture d'un style de texte, celui du référentiel ; les champs d'une autre valeur composée gardent l'ordre de l'aplati. */
+const ORDRE_DES_CHAMPS = CHAMPS_DE_TYPOGRAPHIE;
 
 /** Une valeur composée entière, quand la ligne ne nomme aucun champ (style nouveau ou retiré) : ses champs lisibles, séparés par « · ». `v` est une empreinte, jamais montrée. */
 function resumeDesChamps(champs: NonNullable<FeuilleAplatie['c']>[string]): string {
