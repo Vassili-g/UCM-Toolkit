@@ -2619,6 +2619,42 @@
       "risques": [
         "Le nombre de combinaisons croît comme le produit des modes : trois axes ou plus peuvent rendre un fichier illisible."
       ]
+    },
+    {
+      "id": "P55",
+      "titre": "Le designer nomme ses tokens de composant librement, et les contrôles d’UCM Architect lisent quand même chaque valeur de variante du nom",
+      "titreCourt": "Noms libres des tokens",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Noms libres des tokens/RECHERCHE-NOMS-LIBRES-DES-TOKENS.md",
+      "resume": "Ce qu’il fait : en structure UCM, un nom de token est valide dès que son dernier segment est un rôle ; chaque segment égal à une valeur de variante est reconnu à n’importe quelle place, et un mot inconnu fait l’objet d’une question unique dans Architect, dont la réponse est mémorisée. Où : packages/kit/src/controles/nommage.ts, packages/kit/src/referentiel/, packages/plugin-architect/src/. Pourquoi : rien n’explique au designer une structure de nom imposée, et la grammaire actuelle (cinq segments pour un token groupé par variante) refuse des noms valides comme `StressTest/Info/Cellule/Color/Selected/background`.",
+      "importance": "haute",
+      "raisonImportance": "La correction de StressTest (P22) bloque sur C32 « nom illisible » pour `…/Color/Selected/background` et `…/Color/Unselected/background`, que le mainteneur juge valides.",
+      "prio": 2,
+      "dependances": [
+        "P46"
+      ],
+      "complexite": "l",
+      "raisonComplexite": "La nomenclature UCM change : référentiel du kit, lecture des segments par C15, C21, C22, C24 et C32, question et mémorisation dans Architect, à partir du mécanisme de la structure libre de P46.",
+      "coutHumain": "Valider la maquette de la question posée pour un mot inconnu, puis rejouer StressTest dans Figma.",
+      "points": [
+        {
+          "chemin": "packages/kit/src/controles/nommage.ts",
+          "action": "modifier",
+          "quoi": "Nom valide dès que le dernier segment est un rôle ; valeurs de variante reconnues à toute place ; mots déclarés lus en structure UCM."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/",
+          "action": "modifier",
+          "quoi": "Question unique pour un mot inconnu, réponse mémorisée avec les mots déclarés."
+        }
+      ],
+      "criteresDeFin": [
+        "`StressTest/Info/Cellule/Color/Selected/background` et `StressTest/Info/Cellule/Color/Selected/nominatif/warning/background` ne reçoivent plus C32 ; C15 signale un tel token relié dans une variante qui ne porte pas ses valeurs.",
+        "Un mot inconnu donne une seule question ; la réponse « à aucune valeur » le rend décoratif et non contrôlé."
+      ],
+      "risques": [
+        "Un mot de variante identique à un mot du rôle ou du groupe rendrait la lecture ambiguë."
+      ]
     }
   ]
 }
