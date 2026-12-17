@@ -244,6 +244,18 @@ test('R-3 : le C49 d’une icône dont chaque layer porte un C92 corrigeable se 
   assert.deepEqual(sans([c49Icone(['a']), texte]), ['C49:Vector:icone', 'C49:Label:texte'], 'sans C92, rien ne change');
 });
 
+const c66 = (layers: string[], motif = 'couleur-sans-variable'): Constat => ({ id: `C66:${layers.join('+')}`, code: 'C66', type: 'verifier', famille: 'typographie', variants: ['v0'], layers, faits: { motif } });
+
+test('12.17 un tracé jugé par C92, avec ou sans correction, ne reçoit pas aussi C66 ; le C66 d\'un autre calque reste', () => {
+  const sans = (constats: Constat[]) => sansLesConstatsDesIconesCorrigees(constats).map((constat) => constat.id);
+  assert.deepEqual(sans([c92('a', false), c66(['icone'])]), ['C92:a'], 'C92 sans correction : une seule carte');
+  assert.deepEqual(sans([c92('a', true), c66(['icone'])]), ['C92:a'], 'C92 avec correction : une seule carte');
+  assert.deepEqual(sans([c92('a', false), c66(['icone'], 'couleur-hors-premier-plan')]), ['C92:a', 'C66:icone'], 'F4 : hors-premier-plan ne se retire qu\'avec une correction');
+  assert.deepEqual(sans([c92('a', true), c66(['icone'], 'couleur-hors-premier-plan')]), ['C92:a']);
+  assert.deepEqual(sans([c92('a', false), c66(['autre'])]), ['C92:a', 'C66:autre'], 'un autre calque garde son C66');
+  assert.deepEqual(sans([c92('a', false), c66(['icone', 'autre'])]), ['C92:a', 'C66:icone+autre'], 'un layer non jugé garde le C66 entier');
+});
+
 test('12.15 un champ dont chaque peinture liée porte la variable que la dépendance pose à cet emplacement se compare à celle-ci', () => {
   const posee = { peinture: gris, liaison: duMaitre };
   const duGlyphe = { peinture: gris, liaison: null };

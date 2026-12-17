@@ -9,7 +9,7 @@
  * layer est alors l'instance de la pièce, non l'icône, et le tracé reçoit C92 comme une icône posée dans le variant. Le glyphe
  * échangé se compare à un maître peint en noir libre : le tracé qui garde le token du composant de l'icône (`instanceDe.nom` de l'icône posée
  * dans le variant, `icone` de l'emplacement sous une pièce ; le nom du jeu) est changé pour le relevé, mais reçoit C92 comme avec le glyphe par défaut, à
- * l'une et l'autre profondeur. Le token d'un autre composant reste un C88.
+ * l'une et l'autre profondeur. Le token d'un autre composant reste un C88. Un C92, avec ou sans correction, retire le C66 `couleur-sans-variable` du même tracé (12.17, `sansLesConstatsDesIconesCorrigees`).
  *
  * Une couleur liée que C80, C19 ou C20 jugent déjà sur la surcharge de l'instance ne reçoit pas de second constat. Sans dossier désigné
  * (F17), aucun constat : le fichier libre vient avec P31.
@@ -173,8 +173,11 @@ export function constatsDesCouleursDInstance(
 }
 
 /**
- * Retire le C66 `couleur-hors-premier-plan` et `couleur-sans-variable` dont chaque layer porte un C92 avec correction : la liaison de
- * C92 remplace la couleur que C66 signale, par le token que C66 attendrait. Un C66 dont un layer n'a pas de C92 corrigeable reste entier.
+ * Retire le C66 `couleur-hors-premier-plan` dont chaque layer porte un C92 avec correction : la liaison de C92 remplace la couleur que
+ * C66 signale. Un C66 `couleur-hors-premier-plan` dont un layer n'a pas de C92 corrigeable reste entier (F4 : la question de C92 ne le retire pas).
+ *
+ * Retire le C66 `couleur-sans-variable` dont chaque layer porte un C92, avec ou sans correction (12.17) : C92 juge la peinture de l'icône
+ * posée, et le tracé n'a qu'une carte. Un C66 dont un layer n'a pas de C92 reste entier.
  *
  * Retire le C49 d'une icône dont chaque layer porte un C92 avec correction (R-3). La couleur que le C49 mesure est celle de l'aperçu de
  * l'icône, que la liaison de C92 remplace par le premier plan de l'hôte : après Appliquer, la relecture mesure ce premier plan et rend un
@@ -183,11 +186,13 @@ export function constatsDesCouleursDInstance(
 export function sansLesConstatsDesIconesCorrigees(constats: readonly Constat[]): Constat[] {
   const corriges = new Set(constats.flatMap((constat) => (constat.code === 'C92' && constat.correction && typeof constat.faits.surcharge === 'string' ? [constat.faits.surcharge] : [])));
   const layersCorriges = new Set(constats.flatMap((constat) => (constat.code === 'C92' && constat.correction ? constat.layers : [])));
-  if (corriges.size === 0 && layersCorriges.size === 0) return [...constats];
+  const layersJuges = new Set(constats.flatMap((constat) => (constat.code === 'C92' ? constat.layers : [])));
+  if (corriges.size === 0 && layersJuges.size === 0) return [...constats];
   const couvert = (constat: Constat, ensemble: ReadonlySet<string>): boolean => constat.layers.length > 0 && constat.layers.every((layer) => ensemble.has(layer));
   return constats.filter((constat) => !(
     (constat.code === 'C49' && constat.faits.usage === 'icone' && couvert(constat, corriges))
-    || (constat.code === 'C66' && (constat.faits.motif === 'couleur-hors-premier-plan' || constat.faits.motif === 'couleur-sans-variable') && couvert(constat, layersCorriges))));
+    || (constat.code === 'C66' && constat.faits.motif === 'couleur-sans-variable' && couvert(constat, layersJuges))
+    || (constat.code === 'C66' && constat.faits.motif === 'couleur-hors-premier-plan' && couvert(constat, layersCorriges))));
 }
 
 /** Un variant de l'hôte ou d'une de ses pièces : ce que le jugement et la recherche du token lisent. */

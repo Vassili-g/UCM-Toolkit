@@ -1,4 +1,4 @@
-/** Écarts entre les liaisons lues et les axes, rôles et portées du composant. */
+/** Écarts entre les liaisons lues et les axes, rôles et portées du composant. La plage d'un texte uniforme liée comme le calque entier n'a pas de second C17 (`plageDuCalqueEntier`). */
 import { estUneIcone, estUneIconeCertaineParSurcharge, roleQueLeLayerDesigne } from '../referentiel/layers.js';
 import { formeDuChemin, formeReconnue } from '../referentiel/reconnaissance.js';
 import { variableDuThemeReconnue } from '../referentiel/theme.js';
@@ -26,6 +26,21 @@ function* parcourirLesLiaisons(releve: ReleveDeComposant): Generator<LiaisonDuCo
       for (const liaison of layer.liaisons) yield { variant, layer, liaison };
     }
   }
+}
+
+/**
+ * Vrai quand la liaison d'une plage couvre tout le texte et lie la variable que le calque entier lie déjà (même surcharge, champ et indice) :
+ * le texte est uniforme, la plage est le calque, et le constat du calque la juge. Un texte du layer lu dont la plage ne va pas de 0 à la fin
+ * de ses plages, une plage d'une autre variable ou un texte sans liaison du calque entier gardent le leur. Une surcharge ne porte pas
+ * la longueur de son texte : la liaison du calque entier dit alors qu'il est uniforme.
+ */
+function plageDuCalqueEntier(layer: LayerLu, liaison: LiaisonLue): boolean {
+  const { plage } = liaison;
+  if (!plage) return false;
+  const plages = liaison.surcharge ? undefined : layer.texte?.plages;
+  if (plages?.length && (plage.debut !== 0 || plage.fin !== Math.max(...plages.map(({ fin }) => fin)))) return false;
+  return layer.liaisons.some((autre) => !autre.plage && autre.champ === liaison.champ && autre.indice === liaison.indice
+    && autre.surcharge?.id === liaison.surcharge?.id && autre.variable.cle === liaison.variable.cle);
 }
 
 /** Le layer que la liaison peint : celui de l'instance qu'une surcharge lie, sinon le layer lu. */
@@ -303,7 +318,7 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
       // `inverse` qualifie un fond inversé, il ne dit rien du layer qu'il colore (Q-F3-3).
       // Un layer que son nom désigne accepte le token qui vise la variable du thème de ce rôle.
       const tenuParLeTheme = admis?.length === 1 && (admis[0] === 'divider' || admis[0] === 'ring') && viseLeRoleDuTheme(catalogue, variable, admis[0]);
-      if (role && role !== 'inverse' && admis && !admis.includes(role) && !tenuParLeTheme) {
+      if (role && role !== 'inverse' && admis && !admis.includes(role) && !tenuParLeTheme && !plageDuCalqueEntier(layer, liaison)) {
         constats.push(constatDuComposant('C17', 'liaisons', 'corriger', lieu, {
           token: variable.nom, role, attendu: admis[0], champ: liaison.champ, chemin: cheminDuCalque(variant, layer, liaison.surcharge),
           ...(liaison.surcharge ? { surcharge: liaison.surcharge.id, calque: liaison.surcharge.nom } : {}),
