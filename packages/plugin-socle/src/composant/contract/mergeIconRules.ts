@@ -73,6 +73,72 @@ function iconSize(layer: IconLayerSummary, warnings: string[]): string | undefin
 }
 
 /**
+ * Ce que `mergeIconRules` apprend sur chaque définition qu'il publie, et que sa valeur de retour ne dit pas :
+ * - `calques` : le nom du calque que la définition désigne dans les vues. `figmaName` nomme le glyphe affiché (F21), il ne retrouve plus
+ *   le calque ;
+ * - `scindees` : pour une définition par glyphe (un glyphe qui change selon le variant), les variantes où ce glyphe s'affiche, par
+ *   identifiant de node. Une définition entière n'y figure pas : sa présence est celle de son calque.
+ */
+export type SuiviDesIcones = {
+  calques: Map<string, string>;
+  scindees: Map<string, ReadonlySet<string>>;
+};
+
+export const nouveauSuivi = (): SuiviDesIcones => ({ calques: new Map(), scindees: new Map() });
+
+/** L'ordre des champs est celui que le contrat publie : politique, nom, slot, taille, visibilité, variantes. */
+function definitionDe(
+  { policy, slot, size, visibilityProp }: Pick<IconDefinition, 'policy' | 'slot' | 'size' | 'visibilityProp'>,
+  figmaName: string,
+  variants: IconDefinition['variants'],
+): IconDefinition {
+  return {
+    policy,
+    figmaName,
+    ...(slot ? { slot } : {}),
+    ...(size ? { size } : {}),
+    ...(visibilityProp ? { visibilityProp } : {}),
+    ...(variants ? { variants } : {}),
+  };
+}
+
+/**
+ * Les définitions qu'une règle publie. Un glyphe qui ne change pas d'un variant à l'autre donne une définition à la clé de la règle.
+ * Un glyphe qui change en donne une par glyphe, à la clé du glyphe, et chacune dit par `variants` les variantes où ce glyphe s'affiche :
+ * ce sont les icônes qui s'excluent entre variants, au même slot.
+ */
+function definitionsDeLaRegle(
+  layer: IconLayerSummary,
+  cleDeLaRegle: string,
+  base: Pick<IconDefinition, 'policy' | 'slot' | 'size' | 'visibilityProp'>,
+  prises: Set<string>,
+): Array<{ cle: string; icon: IconDefinition; nodeIds?: ReadonlySet<string> }> {
+  const glyphes = layer.glyphes;
+  const distincts = glyphes ? [...new Set(glyphes)] : [];
+  const presenceComplete = layer.variants.length >= layer.totalVariants;
+  if (distincts.length <= 1) {
+    return [{
+      cle: cleDeLaRegle,
+      icon: definitionDe(base, distincts[0] ?? layer.figmaLayer, presenceComplete ? undefined : layer.variants),
+    }];
+  }
+  return distincts.map((glyphe) => {
+    const rangs = (glyphes as string[]).flatMap((candidat, rang) => (candidat === glyphe ? [rang] : []));
+    // Deux calques qui affichent le même glyphe (une icône à gauche, une autre à droite) partagent la clé du glyphe : le second prend le
+    // plus petit suffixe entier libre à partir de 2, comme les clés de props exposées.
+    const racine = normalizePropKey(glyphe);
+    let cle = racine;
+    for (let suffixe = 2; prises.has(cle); suffixe++) cle = `${racine}${suffixe}`;
+    prises.add(cle);
+    return {
+      cle,
+      icon: definitionDe(base, glyphe, rangs.map((rang) => layer.variants[rang])),
+      nodeIds: new Set(rangs.map((rang) => layer.variantNodeIds[rang])),
+    };
+  });
+}
+
+/**
  * Ajoute les métadonnées d'icônes et les props runtime des règles modifiables,
  * tout en conservant les booléens Figma comme contrôles de visibilité.
  *
@@ -85,12 +151,17 @@ export function mergeIconRules(
   layers: IconLayerSummary[],
   rules: IconRule[],
   warnings: string[],
+  suivi: SuiviDesIcones = nouveauSuivi(),
 ): Record<string, IconDefinition> {
   // Les clés viennent du nom Figma du calque d'icône. Une `Map` n'a aucune clé
   // héritée, là où un objet littéral rendrait `Object` pour une icône nommée
   // « constructor » : la règle serait écartée sous un avertissement de doublon
   // qui désigne une autre règle inexistante.
   const icons = new Map<string, IconDefinition>();
+  // Les clés que les définitions par glyphe ne prennent pas : celles des règles, et celles déjà publiées.
+  const prises = new Set(rules.map(({ iconName }) => normalizePropKey(iconName)));
+  // Les règles déjà décrites : une règle à glyphes multiples n'a aucune définition à sa propre clé.
+  const reglesDecrites = new Set<string>();
 
   for (const rule of rules) {
     const key = normalizePropKey(rule.iconName);
@@ -114,7 +185,7 @@ export function mergeIconRules(
       });
       continue;
     }
-    if (icons.has(key)) {
+    if (reglesDecrites.has(key)) {
       pousserSansNode(warnings, `Règle @icons « ${rule.iconName} »`, {
         famille: 'regles',
         manque: `une autre règle vise déjà un layer au nom équivalent (majuscules et tirets `
@@ -139,15 +210,22 @@ export function mergeIconRules(
     }
     const slot = iconSlot(layer, warnings);
     const size = iconSize(layer, warnings);
-    const icon: IconDefinition = {
+    const definitions = definitionsDeLaRegle(layer, key, {
       policy: rule.policy,
-      figmaName: layer.glyphe ?? layer.figmaLayer,
       ...(slot ? { slot } : {}),
       ...(size ? { size } : {}),
       ...(visibilityProp ? { visibilityProp } : {}),
-      ...(layer.variants.length < layer.totalVariants ? { variants: layer.variants } : {}),
+    }, prises);
+    reglesDecrites.add(key);
+    for (const { cle, icon, nodeIds } of definitions) {
+      icons.set(cle, icon);
+      suivi.calques.set(cle, rule.iconName);
+      if (nodeIds) suivi.scindees.set(cle, nodeIds);
+    }
+    // Toutes les définitions d'une règle partagent la même prop runtime : le glyphe qui s'affiche ne change pas ce que le code remplace.
+    const poserLaPropRuntime = (runtimeProp: string): void => {
+      for (const { icon } of definitions) icon.runtimeProp = runtimeProp;
     };
-    icons.set(key, icon);
     if (rule.policy === 'strict') continue;
 
     const swapProp = layer.swapProps.length === 1
@@ -179,7 +257,7 @@ export function mergeIconRules(
       // Figma expose déjà exactement la liberté demandée par `@icons`. Publier
       // une seconde prop synthétique obligerait le consommateur à choisir entre
       // deux sources de vérité pour le même remplacement.
-      icon.runtimeProp = swapProp;
+      poserLaPropRuntime(swapProp);
       continue;
     }
 
@@ -216,7 +294,7 @@ export function mergeIconRules(
       ...(visibilityProp ? { visibilityProp } : {}),
     };
     definePropOn(props, runtimeProp, iconProp);
-    icon.runtimeProp = runtimeProp;
+    poserLaPropRuntime(runtimeProp);
   }
 
   return Object.fromEntries(icons);

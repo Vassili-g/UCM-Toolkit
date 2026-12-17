@@ -52,7 +52,8 @@ import { mergeBooleanDescriptions } from '../contract/mergeBooleanDescriptions';
 import { mergeEnumDefaults } from '../contract/mergeEnumDefaults';
 import { extractPropertyBindingsParEtapes } from '../contract/propertyBindings';
 import type { AppliedPropertyValues, PropertyBindingScan } from '../contract/propertyBindings';
-import { mergeIconRules } from '../contract/mergeIconRules';
+import { mergeIconRules, nouveauSuivi } from '../contract/mergeIconRules';
+import type { SuiviDesIcones } from '../contract/mergeIconRules';
 import { nomsDesDependancesLues, releverLesIconesEn15, sansIcones } from '../contract/iconesDesDependances';
 import type { IconesEn15 } from '../contract/iconesDesDependances';
 import type { IconRule } from '../contract/rulesModel';
@@ -135,6 +136,8 @@ export type PourLaPublication = {
   swapDefaults: ComposedMatrixScan['swapDefaults'];
   propertySurfaces: ComposedMatrixScan['propertySurfaces'];
   icons: ReturnType<typeof mergeIconRules>;
+  /** Le calque que chaque définition de `icons` désigne, et les variantes d'une définition par glyphe. */
+  suiviDesIcones: SuiviDesIcones;
   composesPlacees: ComposedDependency[];
   intent: ExtractedRules['intent'];
   /**
@@ -476,11 +479,14 @@ type OffreDIcone = { regle: string; cle: string; policy: IconProp['policy']; vis
 function offresDeLaPiece(piece: ResultatInterne): OffreDIcone[] {
   const { iconesEn15: recues } = piece.pourLaPublication;
   const offres: OffreDIcone[] = [];
-  for (const regle of recues.empruntees) {
-    const definition = recues.icons[regle];
+  for (const cleDeLaDefinition of recues.empruntees) {
+    const definition = recues.icons[cleDeLaDefinition];
     const cle = definition?.runtimeProp;
     const prop = cle ? recues.props[cle] ?? piece.props[cle] : undefined;
     if (!definition || !cle || prop?.type !== 'icon') continue;
+    // La règle que l'exposant prête se nomme par son calque : les définitions par glyphe d'une même règle partagent une seule prop.
+    const regle = normalizePropKey(recues.calques[cleDeLaDefinition] ?? cleDeLaDefinition);
+    if (offres.some((offre) => offre.cle === cle)) continue;
     offres.push({ regle, cle, policy: prop.policy, ...(definition.visibilityProp ? { visibilityProp: definition.visibilityProp } : {}) });
   }
   return offres;
@@ -912,6 +918,7 @@ async function calculerUnProprietaire(
       swapDefaults,
       propertySurfaces,
       icons: {},
+      suiviDesIcones: nouveauSuivi(),
       iconesEn15: sansIcones(),
       composesPlacees,
       intent,
@@ -961,8 +968,9 @@ async function calculerUnProprietaire(
       const calquesLus = new Set(extracted.iconLayers.map(({ figmaLayer }) => figmaLayer));
       // Une règle qui nomme une dépendance relevée en seconde passe n'y manque pas non plus.
       const dependancesLues = nomsDesDependancesLues(matrix, new Set(rules.iconRules.map(({ iconName }) => iconName)), avecArretAuxPieces(composed));
+      const suiviDesIcones = nouveauSuivi();
       const icons = mergeIconRules(props, extracted.iconLayers,
-        rules.iconRules.filter(({ iconName }) => calquesLus.has(iconName) || !(sousLesPieces.has(iconName) || dependancesLues.has(iconName))), warnings);
+        rules.iconRules.filter(({ iconName }) => calquesLus.has(iconName) || !(sousLesPieces.has(iconName) || dependancesLues.has(iconName))), warnings, suiviDesIcones);
       // Les règles qui nomment une dépendance et celles que l'exposant prête à la pièce se relèvent séparément.
       const iconesEn15 = await releverLesIconesEn15({
         matrix,
@@ -981,22 +989,26 @@ async function calculerUnProprietaire(
         await respirerSiBesoin();
         for (const [key, definition] of Object.entries(icons)) {
           await respirerSiBesoin();
+          // `figmaName` nomme le glyphe affiché ; le calque que la règle désigne se lit dans le suivi.
+          const nomDuCalque = suiviDesIcones.calques.get(key) ?? definition.figmaName;
           const exactLayer = extracted.iconLayers.find(
-            (layer) => layer.figmaLayer === definition.figmaName,
+            (layer) => layer.figmaLayer === nomDuCalque,
           );
           // Les coordonnées d'axes ne suffisent pas quand deux variants se
           // normalisent pareil. L'inventaire garde donc l'id du node exact : une
           // icône présente dans le second ne doit pas être inventée dans le premier.
-          const active = exactLayer?.variantNodeIds.includes(variant.nodeId) ?? false;
+          const active = suiviDesIcones.scindees.get(key)?.has(variant.nodeId)
+            ?? exactLayer?.variantNodeIds.includes(variant.nodeId)
+            ?? false;
           if (!active) continue;
           const entreeDuVariant = matrix.variants.find(({ component }) => component.id === variant.nodeId);
-          const paths = await iconPathsAvecLesPieces(variant.structure.children ?? [], renvoisDesPieces.get(entreeDuVariant?.component as ComponentNode) ?? [], definition.figmaName);
+          const paths = await iconPathsAvecLesPieces(variant.structure.children ?? [], renvoisDesPieces.get(entreeDuVariant?.component as ComponentNode) ?? [], nomDuCalque);
           if (paths.length === 1) {
             variant.icons[key] = { figmaName: definition.figmaName, slotPath: paths[0] };
             continue;
           }
           const sujetDeLIcone =
-            `Icône « ${definition.figmaName} » du variant « ${variant.figmaName} »`;
+            `Icône « ${nomDuCalque} » du variant « ${variant.figmaName} »`;
           const message = pousserSansNode(warnings, sujetDeLIcone, paths.length === 0
             ? {
               famille: 'imbriques',
@@ -1017,7 +1029,7 @@ async function calculerUnProprietaire(
       warningCursor = warnings.length;
 
       Object.assign(resultat.pourLaPublication, { propertyBindings, appliedByVariant, liaisonsExposees,
-        proprietesExposees: exposees.posees, liaisonsDesPieces: { restantes: propertyBindings, passees: [] }, icons, iconesEn15 });
+        proprietesExposees: exposees.posees, liaisonsDesPieces: { restantes: propertyBindings, passees: [] }, icons, suiviDesIcones, iconesEn15 });
       resultat.taillesDIconesExposees = [...exposees.taillesDIcones];
       Object.assign(resultat, joindreLesCanaux({ composant: componentSet, imbriques, warnings,
         avertissementsDeStructure: extracted.warnings, projectionWarnings, valeursConfondues }));

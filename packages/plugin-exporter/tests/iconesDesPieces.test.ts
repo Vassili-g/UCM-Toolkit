@@ -15,7 +15,7 @@ import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm
 import type { Contract, IconDefinition, PieceEntry, PieceReference } from '@ucm-kit/core/format';
 import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { ajouterUneRegleIcone, dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
-import { calqueDe, instancier } from '../../plugin-socle/tests/generateur/capacites';
+import { calqueDe, echanger, idDeCopie, instancier } from '../../plugin-socle/tests/generateur/capacites';
 import { ref } from '../../plugin-socle/tests/generateur/modele';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import { assemblerLeDocument as assemblerLeDocumentBrut } from './aides/documentDuBanc';
@@ -323,4 +323,86 @@ test('le slot d’une icône que la pièce déclare porte le même nom dans l’
   const propre = vue(contrat15, variante.view);
   assert.deepEqual(occurrence.icones?.cadre?.slotPath, propre.icones?.cadre?.slotPath, 'la même adresse dans les deux vues');
   assert.deepEqual(occurrence.structure.children?.map(({ slot }) => slot), propre.structure.children?.map(({ slot }) => slot), 'les mêmes noms de slots');
+});
+
+// ---- Le glyphe qu'une icône affiche, et le glyphe qui change selon le variant (F21, étendue le 17 décembre) ------------------------
+
+const ECHANGE = 'Glyphe#2:2';
+
+/** Pose, dans chaque variant de l'hôte, un calque ordinaire `nom` : une instance d'un glyphe, que `pilote` relie à une INSTANCE_SWAP. */
+function poserUnGlypheOrdinaire(doc: DocumentGenere, nom: string, pilote: boolean): void {
+  if (pilote) calqueDe(doc, 'jeu').props.componentPropertyDefinitions[ECHANGE] = { type: 'INSTANCE_SWAP', defaultValue: 'etoile-maitre', preferredValues: [] };
+  for (const variant of ['v', 'v-bis']) {
+    instancier(doc, { id: `${nom}-${variant}`, parent: variant, maitre: 'etoile-maitre', name: nom, props: pilote ? { componentPropertyReferences: { mainComponent: ECHANGE } } : {} });
+  }
+  ajouterUneRegleIcone(doc, 'Lanternon', nom);
+}
+
+/** Les vues de l'hôte qui placent des icônes, par variante : les clés des icônes que chacune place. */
+const iconesPlaceesParVariante = (contrat: Contract): string[][] => contrat.variants.map(({ view }) => Object.keys(vue(contrat, view).icones ?? {}).sort());
+
+test('un glyphe qui change selon le variant donne une définition par glyphe, placée dans les seules vues où il s’affiche', async () => {
+  const doc = dessinerLaboratoire('icone-hote');
+  echanger(doc, idDeCopie('icone-v-bis', 'glyphe-0'), 'lune-maitre');
+  const { contrat15 } = await assemblerLeDocument(doc);
+  estValide(contrat15, 'icone-hote, glyphe changé');
+  assert.deepEqual(Object.keys(contrat15.icons ?? {}).sort(), ['etoile', 'lune'], 'une définition par glyphe, à la clé du glyphe, et aucune au nom du calque');
+  const [etoile, lune] = [contrat15.icons?.etoile, contrat15.icons?.lune];
+  assert.ok(etoile && lune);
+  for (const [definition, glyphe] of [[etoile, 'Etoile'], [lune, 'Lune']] as const) {
+    assert.equal(definition.figmaName, glyphe);
+    assert.equal(definition.slot, 'icone-gauche', 'le slot est celui de l’instance, partagé par les glyphes qui s’excluent');
+    assert.equal(definition.policy, 'modifiable');
+    assert.equal(definition.visibilityProp, 'iconLeft');
+    assert.equal(definition.runtimeProp, 'iconLeftName', 'une seule prop runtime pour tous les glyphes de la règle');
+  }
+  const variantes = contrat15.variants.map(({ values }) => values);
+  assert.equal(variantes.length, 2);
+  assert.deepEqual(etoile.variants, [variantes[0]], 'Etoile s’affiche dans la première variante seulement');
+  assert.deepEqual(lune.variants, [variantes[1]], 'Lune s’affiche dans la seconde seulement');
+  assert.deepEqual(iconesPlaceesParVariante(contrat15), [['etoile'], ['lune']], 'chaque vue ne place que son glyphe');
+  assert.deepEqual(Object.keys(contrat15.props ?? {}).filter((cle) => contrat15.props?.[cle].type === 'icon'), ['iconLeftName'], 'aucune prop de plus');
+});
+
+test('un glyphe qui ne change pas garde une seule définition, à la clé de la règle', async () => {
+  const { contrat15 } = await assemblerLeDocument(dessinerLaboratoire('icone-hote'));
+  assert.deepEqual(Object.keys(contrat15.icons ?? {}), ['iconeGauche']);
+  assert.equal(contrat15.icons?.iconeGauche.variants, undefined);
+  assert.deepEqual(iconesPlaceesParVariante(contrat15), [['iconeGauche'], ['iconeGauche']]);
+});
+
+test('un calque ordinaire que pilote une INSTANCE_SWAP publie le glyphe qu’il affiche, pas le nom du calque', async () => {
+  const doc = dessinerLaboratoire('icone-hote');
+  poserUnGlypheOrdinaire(doc, 'glyph', true);
+  const { contrat15 } = await assemblerLeDocument(doc);
+  estValide(contrat15, 'calque ordinaire piloté');
+  const definition = contrat15.icons?.glyph;
+  assert.ok(definition, 'la clé reste celle de la règle quand le glyphe est le même partout');
+  assert.equal(definition.figmaName, 'Etoile', 'le glyphe affiché, pas « glyph »');
+  assert.equal(definition.slot, 'icon', 'le slot d’une icône ordinaire porte le rôle du calque');
+  assert.equal(definition.runtimeProp, 'glyphe', 'la prop runtime est l’INSTANCE_SWAP du composant, sans seconde prop');
+  assert.deepEqual(iconesPlaceesParVariante(contrat15).map((cles) => cles.filter((cle) => cle === 'glyph')), [['glyph'], ['glyph']]);
+  const placements = Object.values(contrat15.viewIcons ?? {}).flatMap((icones) => Object.entries(icones)).filter(([cle]) => cle === 'glyph');
+  assert.ok(placements.length > 0 && placements.every(([, { figmaName, slotPath }]) => figmaName === 'Etoile' && slotPath.join('/') === 'icon'), 'la vue place le calque par son nom, avec le glyphe pour figmaName');
+});
+
+test('un calque ordinaire qu’aucune INSTANCE_SWAP ne pilote garde son nom', async () => {
+  const doc = dessinerLaboratoire('icone-hote');
+  poserUnGlypheOrdinaire(doc, 'logo', false);
+  const { contrat15 } = await assemblerLeDocument(doc);
+  estValide(contrat15, 'calque ordinaire fixe');
+  assert.equal(contrat15.icons?.logo.figmaName, 'logo');
+});
+
+test('un calque ordinaire piloté dont le glyphe change selon le variant donne une définition par glyphe', async () => {
+  const doc = dessinerLaboratoire('icone-hote');
+  poserUnGlypheOrdinaire(doc, 'glyph', true);
+  echanger(doc, 'glyph-v-bis', 'lune-maitre');
+  const { contrat15 } = await assemblerLeDocument(doc);
+  estValide(contrat15, 'calque ordinaire, glyphe changé');
+  const glyphes = Object.entries(contrat15.icons ?? {}).filter(([, definition]) => definition.slot === 'icon');
+  assert.deepEqual(glyphes.map(([cle, definition]) => [cle, definition.figmaName]).sort(), [['etoile', 'Etoile'], ['lune', 'Lune']].sort());
+  assert.ok(glyphes.every(([, definition]) => definition.runtimeProp === 'glyphe' && definition.variants?.length === 1));
+  const placees = iconesPlaceesParVariante(contrat15).map((cles) => cles.filter((cle) => cle === 'etoile' || cle === 'lune'));
+  assert.deepEqual(placees, [['etoile'], ['lune']]);
 });

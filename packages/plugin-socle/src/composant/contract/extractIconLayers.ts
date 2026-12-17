@@ -15,11 +15,12 @@ import type { TokenResolver } from '../variables';
 import type { VariantMatrix } from './componentTree';
 import { getAllNodes } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
+import { ownerComponentName } from './composedComponents';
 import { fixedDimensions } from './flexLayout';
 import type { VariantLayoutNodes } from './layoutNodes';
 import { BINDING_PATTERNS, resolveField } from './nodeBindings';
 import { normalizePropKey, normalizePropValue } from './parsers';
-import { champDuNoeud } from './porteeDAnalyse';
+import { champDuNoeud, maitreDansLIndex } from './porteeDAnalyse';
 import { assignSlots, iconSlotsByLayer, isIconLayer } from './slotNames';
 
 /** Ce que la matrice complète apprend sur un nom de calque graphique. */
@@ -47,11 +48,26 @@ export type IconLayerSummary = {
   /** Nombre total de variants inspectés, pour reconnaître une présence globale. */
   totalVariants: number;
   /**
-   * Le glyphe que l'instance d'une dépendance affiche, quand il se lit sur son instance intérieure : c'est lui que `figmaName` publie
-   * (`iconesDesDependances.ts`, F21). Absent pour un calque ordinaire.
+   * Le glyphe que le calque affiche dans chaque variant où il existe, dans l'ordre de `variants` et de `variantNodeIds` : c'est lui que
+   * `figmaName` publie (F21, étendue au calque ordinaire que pilote une INSTANCE_SWAP). Pour une dépendance, il se lit sur son instance
+   * intérieure (`iconesDesDependances.ts`) ; pour un calque ordinaire, sur l'instance même, quand `mainComponent` y est relié à une
+   * INSTANCE_SWAP. Absent quand un seul variant n'en donne aucun : le calque garde alors son nom.
    */
-  glyphe?: string;
+  glyphes?: string[];
 };
+
+/**
+ * Le glyphe qu'une instance affiche : le nom du composant propriétaire de son maître effectif, échange compris. Vide quand le maître
+ * n'est lisible nulle part ou n'a pas de nom.
+ */
+export async function glypheDeLInstance(
+  instance: SceneNode,
+  maitres: ReadonlyMap<string, ComponentNode>,
+): Promise<string | undefined> {
+  const maitre = await maitreDansLIndex(instance, maitres);
+  const nom = maitre ? ownerComponentName(maitre) : '';
+  return nom === '' ? undefined : nom;
+}
 
 /** Ce qu'on accumule pour un nom de calque avant de le résumer. */
 type IconLayerAccumulator = {
@@ -62,6 +78,8 @@ type IconLayerAccumulator = {
   sizes: Set<string | null>;
   variants: Array<Record<string, string>>;
   variantNodeIds: string[];
+  /** Le glyphe de chaque présence, dans l'ordre de `variants` ; `null` quand le calque n'est pas une instance reliée à une INSTANCE_SWAP. */
+  glyphes: Array<string | null>;
 };
 
 function newAccumulator(): IconLayerAccumulator {
@@ -73,6 +91,7 @@ function newAccumulator(): IconLayerAccumulator {
     sizes: new Set(),
     variants: [],
     variantNodeIds: [],
+    glyphes: [],
   };
 }
 
@@ -95,6 +114,8 @@ export async function extractIconLayers(
   resolver: TokenResolver,
   warnings: string[],
   composed: ComposedInstances = new Map(),
+  // Le maître effectif de chaque instance lue : un calque ordinaire que pilote une INSTANCE_SWAP publie le glyphe qu'il affiche.
+  maitres: ReadonlyMap<string, ComponentNode> = new Map(),
 ): Promise<IconLayerSummary[]> {
   const uniqueNames = Array.from(new Set(iconNames));
   if (uniqueNames.length === 0) return [];
@@ -114,6 +135,7 @@ export async function extractIconLayers(
     );
 
     const occurrences = new Map<string, number>();
+    const glyphesDeLEntree = new Map<string, string | null>();
     for (const node of layers) {
       const nom = champDuNoeud<string>(node, 'name');
       occurrences.set(nom, (occurrences.get(nom) ?? 0) + 1);
@@ -125,6 +147,7 @@ export async function extractIconLayers(
       summary.visibilityProps.add(reference ? normalizePropKey(reference) : null);
       const swapReference = references?.mainComponent;
       summary.swapProps.add(swapReference ? normalizePropKey(swapReference) : null);
+      glyphesDeLEntree.set(nom, node.type === 'INSTANCE' && swapReference ? await glypheDeLInstance(node, maitres) ?? null : null);
       summary.slots.add(slotByLayer.get(node) ?? null);
       // La taille se relève ici parce qu'une icône absente du variant de
       // référence n'a aucun slot où la lire. Le résolveur met ses résolutions
@@ -154,6 +177,7 @@ export async function extractIconLayers(
         : { variant: normalizePropValue(entry.component.name) };
       summary.variants.push({ ...values });
       summary.variantNodeIds.push(entry.component.id);
+      summary.glyphes.push(glyphesDeLEntree.get(name) ?? null);
     }
   }
 
@@ -170,6 +194,8 @@ export async function extractIconLayers(
         variants: summary.variants,
         variantNodeIds: summary.variantNodeIds,
         totalVariants: matrix.variants.length,
+        // Un seul variant sans glyphe lisible retire l'information : le calque garde son nom plutôt qu'un glyphe partiel.
+        ...(summary.glyphes.length > 0 && summary.glyphes.every((glyphe) => glyphe !== null) ? { glyphes: summary.glyphes as string[] } : {}),
       }]
       : [];
   });

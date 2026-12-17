@@ -97,6 +97,47 @@ for (const [nom, muter] of mutationsDuGraphe) {
   });
 }
 
+// Le dernier segment d'un `masterPath` est le nom d'un calque du maître de la dépendance. `figmaName` nomme le glyphe que l'icône affiche
+// (F21) : la jointure passe par le calque du slot que `icons.<clé>.slot` désigne dans la vue de la dépendance.
+function grapheAvecUnCalqueDeGlyphe() {
+  const b = graphe();
+  b.dependance.structure = boite([{ slot: 'icon', figmaLayer: 'glyph' }, { slot: 'label', figmaLayer: 'label' }]);
+  b.dependance.icons = { glyph: { policy: 'modifiable', figmaName: 'Lune', slot: 'icon' } };
+  b.instance.swaps = [{ masterPath: ['glyph'], component: 'Lune' }];
+  return b;
+}
+
+test('un remplacement se joint au calque du slot de l’icône, non à son glyphe', () => {
+  const b = grapheAvecUnCalqueDeGlyphe();
+  assert.deepEqual(messages(b), []);
+});
+
+test('un remplacement qui cite le glyphe au lieu du calque ne joint aucune icône', () => {
+  const b = grapheAvecUnCalqueDeGlyphe();
+  b.instance.swaps = [{ masterPath: ['Lune'], component: 'Lune' }];
+  assert.equal(messages(b).length, 1);
+  assert.match(messages(b)[0], /ne joint aucune icône/);
+});
+
+test('les définitions par glyphe d’un même calque comptent pour une seule icône', () => {
+  const b = grapheAvecUnCalqueDeGlyphe();
+  b.dependance.icons = {
+    lune: { policy: 'modifiable', figmaName: 'Lune', slot: 'icon', variants: [{ forme: 'a' }] },
+    etoile: { policy: 'modifiable', figmaName: 'Etoile', slot: 'icon', variants: [{ forme: 'b' }] },
+  };
+  assert.deepEqual(messages(b), []);
+});
+
+test('deux calques distincts qui portent le même nom de glyphe restent deux icônes pour un même remplacement', () => {
+  const b = grapheAvecUnCalqueDeGlyphe();
+  b.dependance.structure = boite([{ slot: 'gauche', figmaLayer: 'glyph' }, { slot: 'droite', figmaLayer: 'glyph' }]);
+  b.dependance.icons = {
+    gauche: { policy: 'modifiable', figmaName: 'Lune', slot: 'gauche' },
+    droite: { policy: 'modifiable', figmaName: 'Lune', slot: 'droite' },
+  };
+  assert.match(messages(b)[0] ?? '', /joint 2 icônes/);
+});
+
 test('le texte d’une variante de pièce se juge dans la vue de cette pièce', () => {
   const b = graphe();
   b.contrat.pieces.Volet.variants[0].sample = 'piece';

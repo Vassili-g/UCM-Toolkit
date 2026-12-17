@@ -32,7 +32,7 @@ test('un maître de glyphe absent garde le calque sans inventer de glyphe', asyn
     const maitres = new Map<string, ComponentNode>();
     const resumes = await extractDependencyIconLayers(p.matrix, new Set(['icone-gauche']), p.composed, p.extracted.cheminsParVariant, maitres);
     assert.equal(resumes.length, 1);
-    assert.equal(resumes[0].glyphe, undefined);
+    assert.equal(resumes[0].glyphes, undefined);
   });
 });
 

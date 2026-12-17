@@ -12,14 +12,15 @@
  */
 import type { ContractProp, IconDefinition } from '@ucm-kit/core/format';
 import type { VariantMatrix } from './componentTree';
-import { ownerComponentName } from './composedComponents';
 import { estUnArret, getAllNodes } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import type { PublishedNodePaths } from './extractLayout';
+import { glypheDeLInstance } from './extractIconLayers';
 import type { IconLayerSummary } from './extractIconLayers';
-import { mergeIconRules } from './mergeIconRules';
+import { mergeIconRules, nouveauSuivi } from './mergeIconRules';
+import type { SuiviDesIcones } from './mergeIconRules';
 import { normalizePropKey, normalizePropValue } from './parsers';
-import { enfantsDe, maitreDansLIndex, champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
+import { enfantsDe, champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
 import type { IconRule } from './rulesModel';
 
 /** Les icônes dépendances et les props des règles prêtées par l'exposant. */
@@ -32,9 +33,11 @@ export type IconesEn15 = {
   props: Record<string, ContractProp>;
   /** Les clés de `icons` qui viennent d'une règle de l'exposant, et non du bloc du propriétaire. */
   empruntees: string[];
+  /** Pour une définition par glyphe (un glyphe qui change selon le variant), les variantes où ce glyphe s'affiche, par identifiant de node. */
+  scindees: Map<string, ReadonlySet<string>>;
 };
 
-export const sansIcones = (): IconesEn15 => ({ icons: {}, calques: {}, props: {}, empruntees: [] });
+export const sansIcones = (): IconesEn15 => ({ icons: {}, calques: {}, props: {}, empruntees: [], scindees: new Map() });
 
 /** Le glyphe d'une dépendance : le composant de l'instance intérieure qu'une INSTANCE_SWAP pilote, sinon de la première instance. */
 async function glypheDe(dependance: SceneNode, composed: ComposedInstances, maitres: ReadonlyMap<string, ComponentNode>): Promise<string | undefined> {
@@ -49,9 +52,7 @@ async function glypheDe(dependance: SceneNode, composed: ComposedInstances, mait
   }
   const pilotee = instances.find((instance) => Boolean(champDuNoeud<SceneNode['componentPropertyReferences']>(instance, 'componentPropertyReferences')?.mainComponent));
   const choisie = pilotee ?? instances[0];
-  const maitre = choisie ? await maitreDansLIndex(choisie, maitres) : null;
-  const nom = maitre ? ownerComponentName(maitre) : '';
-  return nom === '' ? undefined : nom;
+  return choisie ? glypheDeLInstance(choisie, maitres) : undefined;
 }
 
 /** L'instance de dépendance qu'une règle `@icons` désigne par son nom : le seul prédicat de ce que `extractDependencyIconLayers` relève. */
@@ -81,15 +82,16 @@ export async function extractDependencyIconLayers(
   chemins: ReadonlyMap<ComponentNode, PublishedNodePaths>,
   maitres: ReadonlyMap<string, ComponentNode>,
 ): Promise<IconLayerSummary[]> {
-  const resumes = new Map<string, IconLayerSummary & { glyphes: Set<string | null> }>();
+  const resumes = new Map<string, IconLayerSummary & { glyphesLus: Array<string | null> }>();
   for (const entree of matrix.variants) {
     const occurrences = new Map<string, number>();
+    const glyphesDeLEntree = new Map<string, string | null>();
     const noeuds = getAllNodes(entree.component, [], composed).filter((noeud) => estUneDependanceNommee(noeud, composed, noms));
     for (const noeud of noeuds) {
       await respirerSiBesoin();
       const nom = champDuNoeud<string>(noeud, 'name');
       occurrences.set(nom, (occurrences.get(nom) ?? 0) + 1);
-      const resume = resumes.get(nom) ?? { figmaLayer: nom, visibilityProps: [], swapProps: [], maximumOccurrences: 0, slots: [], sizes: [null], variants: [], variantNodeIds: [], totalVariants: matrix.variants.length, glyphes: new Set<string | null>() };
+      const resume = resumes.get(nom) ?? { figmaLayer: nom, visibilityProps: [], swapProps: [], maximumOccurrences: 0, slots: [], sizes: [null], variants: [], variantNodeIds: [], totalVariants: matrix.variants.length, glyphesLus: [] };
       resumes.set(nom, resume);
       const references = champDuNoeud<SceneNode['componentPropertyReferences']>(noeud, 'componentPropertyReferences');
       const visible = references?.visible ? normalizePropKey(references.visible) : null;
@@ -99,19 +101,20 @@ export async function extractDependencyIconLayers(
       if (!resume.visibilityProps.includes(visible)) resume.visibilityProps.push(visible);
       if (!resume.swapProps.includes(echange)) resume.swapProps.push(echange);
       if (!resume.slots.includes(slot)) resume.slots.push(slot);
-      resume.glyphes.add(await glypheDe(noeud, composed, maitres) ?? null);
+      glyphesDeLEntree.set(nom, await glypheDe(noeud, composed, maitres) ?? null);
     }
     for (const [nom, compte] of occurrences) {
-      const resume = resumes.get(nom) as IconLayerSummary;
+      const resume = resumes.get(nom) as IconLayerSummary & { glyphesLus: Array<string | null> };
       resume.maximumOccurrences = Math.max(resume.maximumOccurrences, compte);
       resume.variants.push(matrix.axes.length > 0 ? { ...entree.values } : { variant: normalizePropValue(entree.component.name) });
       resume.variantNodeIds.push(entree.component.id);
+      resume.glyphesLus.push(glyphesDeLEntree.get(nom) ?? null);
     }
   }
-  return [...resumes.values()].map(({ glyphes, ...resume }) => {
-    const [seul] = glyphes;
-    return glyphes.size === 1 && seul ? { ...resume, glyphe: seul } : resume;
-  });
+  // Un seul variant sans glyphe lisible retire l'information : la dépendance garde alors le nom de son calque, comme avant F21.
+  return [...resumes.values()].map(({ glyphesLus, ...resume }) => (
+    glyphesLus.length > 0 && glyphesLus.every((glyphe) => glyphe !== null) ? { ...resume, glyphes: glyphesLus as string[] } : resume
+  ));
 }
 
 /**
@@ -145,15 +148,19 @@ export async function releverLesIconesEn15(entrees: {
   const regles = retenues.filter(({ regle }) => nomsOrdinaires.has(regle.iconName) || nomsDependance.has(regle.iconName));
   // Les messages de ces règles appartiennent au relevé des icônes ou à un autre propriétaire. Cette lecture n'en émet aucun.
   const props = { ...entrees.props };
-  const icons = mergeIconRules(props, calques, regles.map(({ regle }) => regle), []);
+  const suivi: SuiviDesIcones = nouveauSuivi();
+  const icons = mergeIconRules(props, calques, regles.map(({ regle }) => regle), [], suivi);
   const sortie = sansIcones();
-  for (const { regle, emprunt } of regles) {
-    const cle = normalizePropKey(regle.iconName);
-    const definition = icons[cle];
-    if (!definition) continue;
+  // Une règle donne une définition, ou une par glyphe quand le glyphe change selon le variant : chacune garde le nom du calque de sa règle.
+  for (const [cle, definition] of Object.entries(icons)) {
+    const nomDuCalque = suivi.calques.get(cle);
+    const regle = regles.find((candidate) => candidate.regle.iconName === nomDuCalque);
+    if (nomDuCalque === undefined || !regle) continue;
     sortie.icons[cle] = definition;
-    sortie.calques[cle] = regle.iconName;
-    if (emprunt) sortie.empruntees.push(cle);
+    sortie.calques[cle] = nomDuCalque;
+    const actives = suivi.scindees.get(cle);
+    if (actives) sortie.scindees.set(cle, actives);
+    if (regle.emprunt) sortie.empruntees.push(cle);
   }
   for (const [cle, prop] of Object.entries(props)) {
     if (entrees.props[cle] === undefined) Object.defineProperty(sortie.props, cle, { value: prop, enumerable: true, writable: true, configurable: true });
