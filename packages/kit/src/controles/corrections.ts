@@ -10,7 +10,7 @@ import type { Constat, Correction } from './constat.js';
 import { axesDuReleve, axesDuReleveParEtapes, candidatsLibresParEtapes, estLaFamilleCouleur, estUnePieceInterne, etatReconnu, memeValeurDAxe, rangDuSegmentDAxe, roleDuToken, segmentDAxe, segmentEcritPourLaValeur, tokenVautPourLeLayer, tokensDuComposant, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { scopeAdmetLeChamp } from './portees.js';
 import { rolesAdmisDuLayer } from './mapping.js';
-import { combinaisonDuLayer, couleurDeLiaison, type NiveauWcag } from './accessibilite.js';
+import { combinaisonDesModesParDefaut, combinaisonDuLayer, couleurDeLiaison, type NiveauWcag } from './accessibilite.js';
 import { gardeLeDessin, memeCouleur } from './gardeDuDessin.js';
 import { contexteEtabli, type ContexteDHote } from './contexteDHote.js';
 import type { CouleurDePieceJugee } from './couleursDesPieces.js';
@@ -778,12 +778,7 @@ function* candidatsDeCouleurLibre(
 
 /** La règle 3 lit le mode forcé du calque ou de son ancêtre, puis le défaut de la collection. */
 function vueDuLayerLibre(catalogue: CatalogueDeReference, variant: VariantLu, layer: LayerLu) {
-  const modes = new Map<string, string>();
-  for (const collection of catalogue.collections) {
-    const mode = collection.modeParDefaut ?? collection.modes[0]?.id;
-    if (mode !== undefined) modes.set(collection.cle, mode);
-  }
-  return combinaisonDuLayer(variant, layer, { modes, etiquette: '' }, catalogue);
+  return combinaisonDuLayer(variant, layer, combinaisonDesModesParDefaut(catalogue), catalogue);
 }
 
 /** Les candidats du composant précèdent les autres ; un FLOAT non lu empêche de prouver l'unicité. */
