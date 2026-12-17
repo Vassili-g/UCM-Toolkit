@@ -1312,6 +1312,15 @@ l'état de chaque fichier et les dépose.
   `modes-illisibles`, `type-absent`) devient un point bloquant `danger`, un par collection du token (préfixe le
   plus long du chemin), dont le titre nomme la collection comme les autres points de la carte des collections.
   `construireLeContenu` le montre, `verifierLExport` le refuse à Publier.
+- **L'écran (4.3).** Sous les cartes des collections, la section « Fichiers envoyés » montre une carte repliée :
+  `tokens.json`, puis un fichier par rangée, avec son nombre de tokens (`sortiesAffichees` : les feuilles de
+  `tokens.json` comptées par `$type` à l'index du kit ; un fichier par type porte le nombre de son type, un fichier
+  unique tous les tokens) et son nombre de changements. Un fichier nouveau le dit, un retrait dit « à retirer du
+  dépôt ». Sans sortie réglée, ou quand un refus du kit empêche tout fichier, la section n'existe pas. Le pied
+  compte `tokens.json` et les fichiers écrits. Le réglage des Réglages n'existe qu'avec un dépôt actif : il
+  montre, grisé, le premier réglage de `ucm.config.json` quand le dépôt règle ses fichiers, sinon celui du plugin,
+  et chaque geste envoie `regler-sorties` (le dossier à la fin de la saisie). Le sélecteur de destination du pied
+  porte un point dont la couleur suit le dernier `connection` du dépôt actif.
 - **Publier** écrit dans une seule demande `tokens.json`, les fichiers nouveaux ou modifiés et les retraits.
   Rien n'est à publier quand `tokens.json` est identique et que chaque fichier est inchangé. Quand seuls des
   fichiers de sortie changent, `tokens.json` n'est écrit que si la base en diffère. Sans sortie réglée, la publication

@@ -83,9 +83,10 @@ test('les Réglages n’ont ni onglets, ni export local, ni gestion des dépôts
   const { racine } = await creer();
   assert.equal(racine.querySelectorAll('[role="tab"]').length, 0);
   assert.equal(racine.querySelector('.onglets'), null);
-  assert.deepEqual(racine.querySelectorAll('.reglage button').map((bouton) => bouton.id), ['gerer-tokens']);
+  assert.deepEqual(racine.querySelectorAll('.reglage button').map((bouton) => bouton.id), ['gerer-tokens', 'fichiers-code']);
   assert.equal(racine.querySelector('.carte-depot'), null);
-  assert.equal(racine.querySelectorAll('.reglage').length, 1, 'seul « Gérer les tokens » reste');
+  assert.equal(racine.querySelectorAll('.reglage').length, 2, '« Gérer les tokens » et les fichiers pour le code, masqués sans dépôt');
+  assert.equal(racine.querySelectorAll('.reglage')[1].hidden, true);
 });
 
 test('les Réglages se ferment par un bouton à icône de leur tête', async () => {

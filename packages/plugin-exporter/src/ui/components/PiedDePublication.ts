@@ -55,6 +55,8 @@ export interface DestinationDuPied {
   repli: string | null;
   /** Le texte de la connexion refusée du dépôt actif, `null` quand elle va bien ou n'est pas lue. */
   connexion: string | null;
+  /** L'état de la connexion du dépôt actif, que le point du sélecteur dit ; absent sur le poste. */
+  point?: 'connected' | 'checking' | 'disconnected' | null;
 }
 
 /** Le poste, tant que le sandbox n'a pas dit autre chose. */
@@ -142,6 +144,20 @@ export function createPiedDePublication({ onPublier, onTelecharger, onOuvrir, on
       nomAccessible: TEXTES.destination.nomAccessible(nom, branche),
       infobulle: TEXTES.destination.infobulle(nom, branche),
     };
+  }
+
+  /** Le sélecteur du socle, puis le point de connexion juste après le nom : sa couleur dit l'état, son infobulle le libellé de l'état. */
+  function poserLeSelecteur(nouvelle: DestinationDuPied): void {
+    poserLaDestination(selecteur, options(nouvelle));
+    const etat = nouvelle.point;
+    if (!etat) return;
+    const libelle = TEXTES.destination.connexion[etat];
+    const point = document.createElement('span');
+    point.className = 'point-de-connexion';
+    point.setAttribute('data-state', etat);
+    point.title = libelle;
+    selecteur.querySelector('.nom-de-destination')!.after(point);
+    selecteur.title += `, ${libelle.toLowerCase()}`;
   }
 
   function contenuDeLaVue(vue: VueDuTiroir): HTMLElement {
@@ -249,7 +265,7 @@ export function createPiedDePublication({ onPublier, onTelecharger, onOuvrir, on
     poserLaDestination(nouvelle) {
       if (JSON.stringify(nouvelle) === JSON.stringify(destination)) return;
       destination = nouvelle;
-      poserLaDestination(selecteur, options(nouvelle));
+      poserLeSelecteur(nouvelle);
       afficher();
     },
     geler(valeur) {

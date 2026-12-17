@@ -35,6 +35,32 @@ export function creerPileDeCarte(nom: string, lignes: readonly string[]): HTMLSp
   })];
 }
 
+/** La pile de la tête d'une carte, ou d'une rangée de la même forme : le nom et les lignes grises que `creerPileDeCarte` fabrique. */
+export function creerPile(noeuds: readonly Node[]): HTMLDivElement {
+  const pile = document.createElement('div');
+  pile.className = 'pile';
+  pile.append(...noeuds);
+  return pile;
+}
+
+/**
+ * Le compte d'une carte ou d'une rangée : le nombre en gras puis son libellé, ou le libellé seul sans nombre. Un retrait le colore
+ * en rouge. `poserLesComptes` le pose à droite de la tête d'une carte.
+ */
+export function creerCompteDeChangements({ nombre, libelle, retraits }: { readonly nombre?: number; readonly libelle?: string; readonly retraits?: boolean }): HTMLSpanElement {
+  const element = document.createElement('span');
+  element.className = 'compte-changements';
+  if (nombre !== undefined) {
+    const chiffre = document.createElement('span');
+    chiffre.className = 'nombre';
+    chiffre.textContent = String(nombre);
+    element.append(chiffre);
+  }
+  if (libelle) element.append(nombre === undefined ? libelle : ` ${libelle}`);
+  element.classList.toggle('compte-retraits', retraits === true);
+  return element;
+}
+
 /** L'intertitre d'une liste de cartes : un `h2` dans la classe `intertitre` du langage visuel. */
 export function creerIntertitre(texte: string): HTMLDivElement {
   const intertitre = document.createElement('div');
@@ -118,9 +144,7 @@ export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, d
   const bouton = document.createElement(depliable ? 'button' : 'div');
   bouton.className = 'tete-bouton';
   if (bouton instanceof HTMLButtonElement) bouton.type = 'button';
-  const pile = document.createElement('div');
-  pile.className = 'pile';
-  pile.append(...noeudsDeLaPile);
+  const pile = creerPile(noeudsDeLaPile);
   if (dependance) pile.append(...creerPileDeCarte('', [dependance]).slice(1));
   const droite = document.createElement('span');
   droite.className = 'droite';
@@ -141,16 +165,14 @@ export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, d
     const chevron = depliable ? droite.lastChild : null;
     if (compte && compte.nombre !== 0) {
       if (!compteDeChangements) {
-        compteDeChangements = document.createElement('span');
-        compteDeChangements.className = 'compte-changements';
-        const nombre = document.createElement('span');
-        nombre.className = 'nombre';
-        compteDeChangements.append(nombre);
+        compteDeChangements = creerCompteDeChangements(compte);
         droite.insertBefore(compteDeChangements, chevron);
+      } else {
+        // Le compte de la carte garde son nœud : l'appelant peut le tenir.
+        compteDeChangements.firstChild!.textContent = String(compte.nombre);
+        compteDeChangements.replaceChildren(compteDeChangements.firstChild!, compte.libelle ? ` ${compte.libelle}` : '');
+        compteDeChangements.classList.toggle('compte-retraits', compte.retraits === true);
       }
-      compteDeChangements.firstChild!.textContent = String(compte.nombre);
-      compteDeChangements.replaceChildren(compteDeChangements.firstChild!, compte.libelle ? ` ${compte.libelle}` : '');
-      compteDeChangements.classList.toggle('compte-retraits', compte.retraits === true);
     } else {
       compteDeChangements?.remove();
       compteDeChangements = undefined;

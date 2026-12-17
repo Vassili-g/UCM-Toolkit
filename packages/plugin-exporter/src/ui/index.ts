@@ -197,7 +197,9 @@ function destinationDuPied(): DestinationDuPied {
     return { ...DESTINATION_PAR_DEFAUT, repli: exportLocal ? null : faute };
   }
   const refusee = connexion.dernier?.state === 'disconnected' ? connexion.dernier.pastille : null;
-  return { signe: 'depot', nom: depot.nom, branche: depot.baseBranch, repli: null, connexion: refusee };
+  const etat = connexion.dernier?.state;
+  const point = etat === 'connected' || etat === 'checking' || etat === 'disconnected' ? etat : null;
+  return { signe: 'depot', nom: depot.nom, branche: depot.baseBranch, repli: null, connexion: refusee, point };
 }
 
 /** Ce que le pied montre : `null` sans sujet. */
@@ -493,6 +495,8 @@ function recevoirMessage(message: PluginMessage): void {
     verificationDesTokens = false;
     contenuDesTokens = message;
     if (!lecturePendantPublication) empreinteDuPied = message.empreinte;
+    tokens.recevoirSorties(message.sorties);
+    configurationPage.recevoirLesFichiers(message.sorties);
     tokens.recevoirAvertissements(message.warnings);
     tokens.recevoirBloquants(message.bloquants);
     premiereLectureFaite = true;
@@ -500,6 +504,7 @@ function recevoirMessage(message: PluginMessage): void {
     tokens.reveler();
   }
   if (message.type === 'changements') tokens.recevoirChangements(message.changements);
+  if (message.type === 'sorties-du-plugin') configurationPage.recevoirLeReglageDesFichiers(message);
 
   if (message.type === 'settings') {
     const depot = message.settings.depots.find(depot => depot.id === message.settings.destination);

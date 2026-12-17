@@ -53,7 +53,7 @@ export function construireLeContenu(lecture: LectureDesVariables, choix: EtatDuC
       erreur: null,
       warnings: warnings.filter((phrase) => parties.get(phrase)?.severite !== 'danger'),
       bloquants: [...pointsDanger(sortie), ...(sorties?.points ?? [])].map(pointBloquant),
-      ...(sorties && depot.etat === 'lu' && depot.sorties ? { sorties: sortiesAffichees(depot.sorties, sorties.fichiers) } : {}),
+      ...(sorties && depot.etat === 'lu' && depot.sorties ? { sorties: sortiesAffichees(depot.sorties, sorties.fichiers, content, depot.path) } : {}),
     };
   } catch (erreur) {
     if (erreur instanceof TokensExportError) return { contenu: null, empreinte: null, verdict: null, depot: depot.etat, erreur: erreur.message, warnings: [], bloquants: [] };

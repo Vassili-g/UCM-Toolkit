@@ -1,7 +1,7 @@
 /**
  * Les Réglages de l'UI UCM Exporter : une page sans onglets, ouverte par l'engrenage de la barre et fermée par le
  * bouton à icône de sa tête. Le titre et sa rangée reprennent les styles d'en-tête du socle.
- * Elle porte « Gérer les tokens » et ce que le plugin sait de lui-même. Le tiroir de la destination
+ * Elle porte « Gérer les tokens », les fichiers pour le code du dépôt actif et ce que le plugin sait de lui-même. Le tiroir de la destination
  * choisit l'export local et gère les dépôts.
  */
 import type { ReglagesPublics } from '../../messages';
@@ -11,6 +11,7 @@ import { createInterrupteur } from 'ucm-plugin-socle/src/ui/Interrupteur';
 import { copierTexte } from 'ucm-plugin-socle/src/ui/PressePapiers';
 import { TEXTES } from '../textes';
 import { versSandbox } from '../pont';
+import { creerReglageDesFichiers, type ReglageDesFichiersUi } from './ReglageDesFichiers';
 
 /** Ce que le routeur UI pilote sur la page des Réglages. */
 export interface PageConfigurationUi {
@@ -26,6 +27,10 @@ export interface PageConfigurationUi {
   annoncerFormat(texte: string): void;
   /** Le format appartient au fichier qu'une analyse a produit : il disparaît quand la suivante commence. */
   effacerLeFormat(): void;
+  /** Le réglage des fichiers pour le code que le sandbox a rangé (`sorties-du-plugin`). */
+  recevoirLeReglageDesFichiers: ReglageDesFichiersUi['recevoirLeReglage'];
+  /** Le réglage effectif des fichiers pour le code, tel que le dernier contenu construit le donne. */
+  recevoirLesFichiers: ReglageDesFichiersUi['recevoirLesSorties'];
 }
 
 /** « 850 ms » sous la seconde, « 4,2 s » au-delà. */
@@ -120,15 +125,20 @@ export function createConfigurationPage({ onFermer }: { onFermer: () => void }):
       + 'sont fusionnés dans le dépôt.',
     (valeur) => versSandbox({ type: 'gerer-tokens', valeur }),
   );
+  const fichiers = creerReglageDesFichiers({ auRegler: (reglage) => versSandbox({ type: 'regler-sorties', reglage }) });
   const informations = creerInformations();
-  element.append(tete, gestionDesTokens.element, informations.element);
+  element.append(tete, gestionDesTokens.element, fichiers.element, informations.element);
 
   return {
     element,
     fermer,
     acceptRemoteSettings(settings: ReglagesPublics) {
       gestionDesTokens.poser(settings.tokens);
+      const actif = settings.exportLocal || !settings.tokens ? undefined : settings.depots.find(({ id }) => id === settings.actif);
+      fichiers.poserLeDepot(actif ? { id: actif.id, nom: actif.nom } : null);
     },
+    recevoirLeReglageDesFichiers: fichiers.recevoirLeReglage,
+    recevoirLesFichiers: fichiers.recevoirLesSorties,
     afficherVersion: informations.afficherVersion,
     afficherMesure: informations.afficherMesure,
     annoncerFormat: informations.annoncerFormat,

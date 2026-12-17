@@ -17,6 +17,8 @@ import type { ChangementsDuContenu } from '../../tokens/baseDesChangements';
 import { marquerCarteCiblee } from 'ucm-plugin-socle/src/ui/Changement';
 import type { PointBloquant } from '../../tokens/contenuConstruit';
 import { createBandeDesChangements, nombreDeChangements, rangerLesChangements } from './BandeDesChangements';
+import { creerCarteDesFichiers } from './CarteDesFichiers';
+import type { SortiesDuContenu } from '../../tokens/sorties';
 import { MANQUE_EN_DUR_A_VERIFIER } from '../../tokens/stylesComposes';
 
 /** Ce que le routeur UI pilote sur la carte des tokens. */
@@ -46,6 +48,8 @@ export interface CarteTokensUi extends CarteCommandeUi {
   recevoirAvertissements(avertissements: readonly string[]): void;
   /** Les points bloquants vont dans les collections nommées, sinon dans les alertes du fichier. */
   recevoirBloquants(points: readonly PointBloquant[]): void;
+  /** Les fichiers pour le code du dernier contenu construit (P52, 4.3) : la section « Fichiers envoyés » ; `undefined` ou sans fichier, elle disparaît. */
+  recevoirSorties(sorties: SortiesDuContenu | undefined): void;
   /** Le nombre de points bloquants du dernier contenu construit : le pied se grise s'il n'est pas nul. */
   pointsBloquants(): number;
   /** Vrai quand une valeur exportée atteint une cible de library illisible : la publication est refusée. */
@@ -76,7 +80,10 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
   const liste = document.createElement('div');
   liste.className = 'tokens-collections';
   const element = document.createElement('div');
-  element.append(alertes, bande.element, liste, carte.element);
+  /** La section « Fichiers envoyés » : sous les cartes des collections, avec l'intertitre des autres groupes. */
+  const fichiers = document.createElement('div');
+  fichiers.className = 'tokens-collections';
+  element.append(alertes, bande.element, liste, fichiers, carte.element);
   let releve: ReleveDesCollections | null = null;
   let etat: EtatDuChoix | null = null;
   let publication: SelectionDeTokens | null = null;
@@ -88,6 +95,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
   let changements: ChangementsDuContenu | null = null;
   let avertissements: readonly string[] = [];
   let bloquants: readonly PointBloquant[] = [];
+  let sorties: SortiesDuContenu | undefined;
   /** Vrai de `attendreLaPremiereLecture()` à `reveler()` : la carte garde son sujet (« Lecture des variables… ») et cache le contenu. */
   let enAttente = false;
   const depliees = new Set<string>();
@@ -117,6 +125,21 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     alertes.hidden = masque;
     bande.element.hidden = masque;
     liste.hidden = masque;
+    fichiers.hidden = masque;
+  }
+  const ID_DES_FICHIERS = 'fichiers-envoyes';
+  /** Les fichiers que la publication écrirait : le fichier de tokens et ceux de la sortie, sans les retraits. */
+  function nombreDeFichiers(): number {
+    return sorties && sorties.fichiers.length > 0 ? 1 + sorties.fichiers.filter(({ etat }) => etat !== 'retrait').length : 0;
+  }
+  /** Sans sortie réglée, ou quand un refus du kit empêche tout fichier, la section n'existe pas. */
+  function rendreLesFichiers(): void {
+    fichiers.replaceChildren();
+    if (!sorties || sorties.fichiers.length === 0) return;
+    fichiers.append(creerIntertitre(TEXTES.sorties.fichiers.titre), creerCarteDesFichiers({
+      sorties, changementsDesTokens: nombreDeChangements(changements?.entrees ?? []), deplie: depliees.has(ID_DES_FICHIERS),
+      auDepliage(ouverte) { if (ouverte) depliees.add(ID_DES_FICHIERS); else depliees.delete(ID_DES_FICHIERS); },
+    }));
   }
   function rendre(): void {
     if (!releve || !etat) return;
@@ -427,9 +450,11 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       changements = null;
       avertissements = [];
       bloquants = [];
+      sorties = undefined;
       bande.reinitialiser();
       alertes.replaceChildren();
       liste.replaceChildren();
+      fichiers.replaceChildren();
     },
 
     attendreLaLecture() {
@@ -464,13 +489,20 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       changements = null;
       avertissements = [];
       bloquants = [];
+      sorties = undefined;
       rendreLaBande();
       liste.replaceChildren();
       alertes.replaceChildren();
+      fichiers.replaceChildren();
     },
     recevoirChangements(valeur) {
       changements = valeur;
       rendreLaBande();
+      rendreLesFichiers();
+    },
+    recevoirSorties(valeur) {
+      sorties = valeur;
+      rendreLesFichiers();
     },
     recevoirAvertissements(valeur) {
       if (valeur.length === avertissements.length && valeur.every((phrase, rang) => phrase === avertissements[rang])) return;
@@ -512,8 +544,13 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       if (!releve || !etat) return null;
       const cochees = etat.collections.filter(c => c.exportee);
       const styles = (releve.styles ?? []).reduce((n, s) => n + nombreDeStyles(s.sorte, true), 0);
-      if (releve.styles?.length) return TEXTES.tokens.resumeAvecStyles(nombre(cochees.reduce((somme, c) => somme + compte(c), 0), 'variable'), nombre(styles, 'style'));
-      return TEXTES.tokens.resumeDuChoix(nombre(cochees.reduce((somme, c) => somme + compte(c), 0), 'variable'), nombre(cochees.length, 'collection'));
+      const variables = nombre(cochees.reduce((somme, c) => somme + compte(c), 0), 'variable');
+      const fichiersEnvoyes = nombreDeFichiers() > 0 ? nombre(nombreDeFichiers(), 'fichier') : null;
+      if (releve.styles?.length) {
+        const avecStyles = TEXTES.tokens.resumeAvecStyles(variables, nombre(styles, 'style'));
+        return fichiersEnvoyes === null ? avecStyles : TEXTES.tokens.resumeDuChoix(avecStyles, fichiersEnvoyes);
+      }
+      return TEXTES.tokens.resumeDuChoix(variables, fichiersEnvoyes ?? nombre(cochees.length, 'collection'));
     },
     aucuneCollection: () => etat !== null && !etat.collections.some(c => c.exportee)
       && !(releve?.styles ?? []).some(s => nombreDeStyles(s.sorte, true) > 0),
