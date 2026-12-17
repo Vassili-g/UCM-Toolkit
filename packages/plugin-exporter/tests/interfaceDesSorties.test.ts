@@ -126,7 +126,9 @@ test('un refus du kit se lit dans la carte de sa collection, le pied compte le p
   const cartes = ui.vue('tokens').querySelectorAll('.tokens-collections .carte');
   const theme = comme(cartes.find((carte) => texte(carte.querySelector('.nom')) === 'theme'));
   assert.ok(theme.querySelector('.carte-constat'));
-  assert.equal(texte(theme.querySelector('.pastille-compte')), '1');
+  const puce = comme(theme.querySelectorAll('.puce-constat').find((element) => element.classList.contains('ton-bloquant')));
+  assert.equal(texte(puce), '');
+  assert.equal(puce.title, TEXTES.publication.pointsACorriger(1));
   assert.match(theme.textContent, /Un token de la collection « theme » ne peut pas s’écrire dans les fichiers pour le code/);
   assert.equal(ui.vue('tokens').querySelectorAll('.tokens-alertes .carte-constat').length, 0);
   assert.equal(ui.vue('tokens').querySelector('.carte-fichiers'), null);

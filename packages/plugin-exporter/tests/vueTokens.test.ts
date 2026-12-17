@@ -49,10 +49,12 @@ test('5.5 un dossier exclu réduit le compte et pose une case partielle', () => 
   assert.equal(comme(carte.querySelector('.case')).indeterminate, true);
   assert.equal(comme(pied(t).querySelector('.etat-de-publication')).textContent, '56 variables · 3 collections');
 });
-test('5.5 les constats sont comptés sur la collection concernée', () => {
+const puceRouge = (carte: { querySelectorAll(selecteur: string): Iterable<unknown> }) => ([...carte.querySelectorAll('.puce-constat')] as { title: string; classList: { contains(nom: string): boolean } }[]).find((puce) => puce.classList.contains('ton-bloquant'));
+test('5.5 les constats sont comptés sur la collection concernée, par une puce rouge sans nombre', () => {
   const t = ouvrir(initial(), {}, { ...releve, constats: [{ genre: 'alias-sans-cible', cibleId: 'absent', bloquant: true,
     variables: [{ id: 'v', nom: 'text', collectionId: 'theme', collectionNom: 'theme' }] }] });
-  assert.deepEqual(cartes(t).map(c => c.querySelector('.pastille-compte')?.textContent ?? ''), ['', '', '1']);
+  assert.deepEqual(cartes(t).map(c => puceRouge(c)?.title ?? ''), ['', '', '1 point à corriger']);
+  assert.equal(cartes(t).some((c) => c.querySelector('.pastille-compte')), false);
 });
 test('une collection ou une library apparue porte sa mention sur sa carte, pas en tête', () => {
   const lecture: ReleveDesCollections = { ...releve, libraries: [{ key: 'L1', nom: 'Socle partagé', modes: [], nombreDeVariables: 1 }] };

@@ -210,17 +210,18 @@ test('5.9 le nombre de variables citées suit la vue du choix', () => {
   assert.ok(comme(carteLibrary(t).querySelector('.meta')).textContent.startsWith('0 variable citée ·'));
 });
 
+const puceRouge = (carte: { querySelectorAll(selecteur: string): Iterable<unknown> }) => ([...carte.querySelectorAll('.puce-constat')] as { title: string; classList: { contains(nom: string): boolean } }[]).find((puce) => puce.classList.contains('ton-bloquant'));
 test('5.9 un conflit de préfixe est dit sur la carte de chaque porteur', () => {
   const t = ouvrir(releveAvecLibrary());
   t.recevoir(vue({ conflits: [{ genre: 'prefixe-partage', cibleId: 'socle', porteurs: [
     { sorte: 'collection', id: 'marques', nom: 'Socle' }, { sorte: 'library', id: SOCLE, nom: 'Socle' },
   ] }] }));
   for (const carte of [cartes(t).find((c) => c.textContent.includes('Marques'))!, carteLibrary(t)]) {
-    assert.equal(comme(carte.querySelector('.pastille-compte')).textContent, '1');
+    assert.equal(puceRouge(carte)?.title, TEXTES.publication.pointsACorriger(1));
     assert.ok(carte.textContent.includes(TEXTES.constats.conflit['prefixe-partage'].quoi));
   }
   const theme = cartes(t).find((c) => c.textContent.includes('Theme'))!;
-  assert.equal(theme.querySelector('.pastille-compte'), null);
+  assert.equal(puceRouge(theme), undefined);
   assert.equal(theme.textContent.includes(TEXTES.constats.conflit['prefixe-partage'].quoi), false);
 });
 
@@ -228,7 +229,7 @@ test('5.9 un conflit de versions est dit sur la carte de la library', () => {
   const t = ouvrir(releveAvecLibrary());
   t.recevoir(vue({ conflits: [{ genre: 'versions-de-library', cibleId: SOCLE, porteurs: [{ sorte: 'library', id: SOCLE, nom: 'Socle' }] }] }));
   assert.ok(carteLibrary(t).textContent.includes(TEXTES.constats.conflit['versions-de-library'].quoi));
-  assert.equal(cartes(t).filter((c) => c.querySelector('.pastille-compte')).length, 1);
+  assert.equal(cartes(t).filter((c) => puceRouge(c)).length, 1);
 });
 
 test('5.9 une cible illisible est un constat bloquant de sa collection et la raison du pied', () => {
