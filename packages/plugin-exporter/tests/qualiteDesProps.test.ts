@@ -46,3 +46,19 @@ test('le juge voit un défaut, un type, une option et une valeur préférée alt
     assert.ok(ecartsDesDefinitions(doc, mute).some(e => e.variant.includes(`props.${cle}.${champ}`)), `${cle}.${champ}`);
   }
 });
+
+test('12.3. le juge attend les valeurs préférées nommées et le compte de celles que le contrat omet', async () => {
+  const doc = construireStressTest(18).document;
+  const definition = doc.noeuds.find(n => n.id === 'cellule')!.props.componentPropertyDefinitions['Choix#4:0'];
+  definition.preferredValues.push({ type: 'COMPONENT', key: 'cle-inconnue-a' }, { type: 'COMPONENT_SET', key: 'cle-inconnue-b' });
+  const { contrat } = await exporterLeDocument(doc);
+  const prop = contrat.pieces.Cellule.props.choix;
+  assert.deepEqual(prop.preferredValues, [{ type: 'COMPONENT_SET', key: 'cle-puce', name: '.Puce' }]);
+  assert.equal(prop.preferredValuesOmitted, 2);
+  assert.deepEqual(ecartsDesDefinitions(doc, contrat), []);
+  for (const [champ, valeur] of [['preferredValuesOmitted', 1], ['preferredValuesOmitted', undefined], ['preferredValues', undefined]] as const) {
+    const mute = structuredClone(contrat);
+    if (valeur === undefined) delete mute.pieces.Cellule.props.choix[champ]; else mute.pieces.Cellule.props.choix[champ] = valeur;
+    assert.ok(ecartsDesDefinitions(doc, mute).some(e => e.variant.includes(`props.choix.${champ}`)), `${champ} ${valeur}`);
+  }
+});

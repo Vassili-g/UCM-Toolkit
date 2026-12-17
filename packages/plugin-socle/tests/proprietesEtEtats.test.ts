@@ -16,6 +16,7 @@ import {
   lireLeModeleDEtats,
   lireLeModeleDeProprietes,
   pousserLesPoints,
+  publierLesValeursPreferees,
   remplacerLesRequetesPourLeBanc,
   type DefinitionsDeProprietes,
 } from '../src/composant/analyse/proprietesEtEtats';
@@ -328,4 +329,58 @@ test('E3. un identifiant qui ne se résout pas ne publie aucun défaut', async (
   const { modele } = lireLeModeleDeProprietes(definitions(SWAP('9:9')), noms);
   assert.ok(!('default' in Object.values(modele.props)[0]));
   assert.ok(!('default' in Object.values(lireLeModeleDeProprietes(definitions(SWAP('9:9'))).modele.props)[0]));
+});
+
+const NOMMEE = { type: 'COMPONENT', key: 'cle-nommee', name: 'Signe' } as const;
+const SANS_NOM = { type: 'COMPONENT', key: 'cle-sans-nom' } as const;
+const AUTRE_SANS_NOM = { type: 'COMPONENT_SET', key: 'cle-autre-sans-nom' } as const;
+
+for (const type of ['instance-swap', 'slot'] as const) {
+  test(`12.3. une prop ${type} ne publie que ses valeurs préférées nommées, et dit combien le contrat en omet`, () => {
+    const props = { choix: { type, preferredValues: [SANS_NOM, NOMMEE, AUTRE_SANS_NOM] } } as never;
+    const publiees = publierLesValeursPreferees(geler(props)) as Record<string, Record<string, unknown>>;
+    assert.deepEqual(publiees.choix.preferredValues, [NOMMEE]);
+    assert.equal(publiees.choix.preferredValuesOmitted, 2);
+  });
+
+  test(`12.3. une prop ${type} dont aucune valeur préférée n'est nommée n'a plus de liste, seulement le compte`, () => {
+    const props = { choix: { type, preferredValues: [SANS_NOM, AUTRE_SANS_NOM] } } as never;
+    const prop = (publierLesValeursPreferees(geler(props)) as Record<string, Record<string, unknown>>).choix;
+    assert.deepEqual(prop, { type, preferredValuesOmitted: 2 });
+    assert.equal('preferredValues' in prop, false);
+  });
+
+  test(`12.3. une prop ${type} dont toutes les valeurs préférées sont nommées n'a aucun compte`, () => {
+    const props = { choix: { type, preferredValues: [NOMMEE] } } as never;
+    const prop = (publierLesValeursPreferees(geler(props)) as Record<string, Record<string, unknown>>).choix;
+    assert.deepEqual(prop, { type, preferredValues: [NOMMEE] });
+    assert.equal('preferredValuesOmitted' in prop, false);
+  });
+
+  test(`12.3. une liste vide de ${type} n'est pas publiée et ne compte rien`, () => {
+    const props = { choix: { type, preferredValues: [] } } as never;
+    const prop = (publierLesValeursPreferees(geler(props)) as Record<string, Record<string, unknown>>).choix;
+    assert.deepEqual(prop, { type });
+  });
+}
+
+test('12.3. le tri laisse l\'ordre des champs, les autres props et l\'entrée intacts', () => {
+  const props = geler({
+    avant: { type: 'string', default: 'x' },
+    choix: { type: 'slot', default: true, preferredValues: [SANS_NOM, NOMMEE], description: 'zone', settings: { minChildren: 1 } },
+    apres: { type: 'instance-swap', default: 'Signe' },
+  }) as never;
+  const publiees = publierLesValeursPreferees(props) as Record<string, Record<string, unknown>>;
+  assert.deepEqual(Object.keys(publiees), ['avant', 'choix', 'apres']);
+  assert.deepEqual(Object.keys(publiees.choix), ['type', 'default', 'preferredValues', 'description', 'settings', 'preferredValuesOmitted']);
+  assert.equal(publiees.avant, (props as Record<string, unknown>).avant);
+  assert.deepEqual((props as Record<string, Record<string, unknown>>).choix.preferredValues, [SANS_NOM, NOMMEE]);
+});
+
+test('12.3. une clé « __proto__ » reste une prop après le tri', () => {
+  const props: Record<string, never> = {};
+  Object.defineProperty(props, '__proto__', { value: { type: 'instance-swap', preferredValues: [SANS_NOM] }, enumerable: true, configurable: true, writable: true });
+  const publiees = publierLesValeursPreferees(props);
+  assert.deepEqual(Object.keys(publiees), ['__proto__']);
+  assert.deepEqual(Object.getOwnPropertyDescriptor(publiees, '__proto__')?.value, { type: 'instance-swap', preferredValuesOmitted: 1 });
 });

@@ -45,6 +45,7 @@ import type { ResultatInterne } from '../analyse/resultat';
 import type { Annonce } from '../annonce';
 import { avancer, etape } from './mesure';
 import { iconPaths, mergeVariantDependencies } from '../analyse/resultat';
+import { publierLesValeursPreferees } from '../analyse/proprietesEtEtats';
 import { buildFigmaVariantLabels } from './componentTree';
 import {
   cataloguesDe,
@@ -448,5 +449,10 @@ export async function assemblerEn15(
   const { diagnostics, partiel } = pertesDuContrat({ contrat, proprietaires: sources, tokensDApercu, apercusEnDur });
   if (diagnostics.length > 0) contrat.meta.diagnostics = diagnostics;
   contrat.meta.coverage = { portable: partiel ? 'partial' : 'complete' };
+  // Le tri des valeurs préférées vient après les pertes : A04b juge la liste entière que Figma déclare (12.3).
+  if (contrat.props) contrat.props = publierLesValeursPreferees(contrat.props);
+  for (const entree of Object.values(contrat.pieces ?? {})) {
+    if (entree.props) entree.props = publierLesValeursPreferees(entree.props);
+  }
   return contrat;
 }

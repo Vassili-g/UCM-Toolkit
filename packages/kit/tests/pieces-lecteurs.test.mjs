@@ -178,10 +178,10 @@ test("chaque champ du schéma 15.0 relève d'une aide ou porte sa raison", () =>
   assert.deepEqual(couples.filter((c) => !(c in CHAMPS) && !(c in SANS_AIDE)), []);
 });
 
-test("le lecteur de schéma sert la 15.0 par défaut et nomme sa version, et refuse une version inconnue", () => {
-  assert.equal(versionDuSchema(), "15.0");
-  assert.equal(versionDuSchema("15.0"), "15.0");
-  assert.deepEqual(lireLeSchema("15.0"), schema15);
+test("le lecteur de schéma sert la 15.1 par défaut et nomme sa version, et refuse une version inconnue", () => {
+  assert.equal(versionDuSchema(), "15.1");
+  assert.equal(versionDuSchema("15.1"), "15.1");
+  assert.deepEqual(lireLeSchema("15.1"), schema15);
   assert.deepEqual(lireLeSchema(), schema15);
   const valider = valideurDeSchema();
   assert.equal(valider(contratRiche15()), true, JSON.stringify(valider.errors));
@@ -189,7 +189,7 @@ test("le lecteur de schéma sert la 15.0 par défaut et nomme sa version, et ref
 });
 
 test("une version de schéma absente rend une erreur sans chemin du disque", () => {
-  for (const version of ["14.0", "99.0"]) {
+  for (const version of ["14.0", "15.0", "99.0"]) {
     for (const lire of [lireLeSchema, versionDuSchema, valideurDeSchema]) {
       assert.throws(() => lire(version), {
         name: "Error",

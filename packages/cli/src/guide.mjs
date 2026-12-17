@@ -132,13 +132,13 @@ function dependancesDuContrat(contrat) {
   return noms;
 }
 
-/** Les props sans `preferredValues` : FORMAT.md dit qu'elles ne lient pas le code, et leurs clés pèsent des centaines de Ko. */
+/** Les props sans `preferredValues` ni `preferredValuesOmitted` : FORMAT.md dit qu'elles ne lient pas le code, et les clés d'un contrat 15.0 pèsent des centaines de Ko. */
 function sansValeursPreferees(props) {
   if (!estObjet(props)) return props;
   return Object.fromEntries(
     Object.entries(props).map(([nom, prop]) => {
       if (!estObjet(prop)) return [nom, prop];
-      const { preferredValues: _retire, ...reste } = prop;
+      const { preferredValues: _retire, preferredValuesOmitted: _compte, ...reste } = prop;
       return [nom, reste];
     }),
   );

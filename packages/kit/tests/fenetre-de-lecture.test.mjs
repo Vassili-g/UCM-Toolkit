@@ -59,9 +59,12 @@ test("les diagnostics, états et échantillons 15.0 refusent les types étranger
   }
 });
 
-test("la fenêtre lit 14.0 et 15.0 entre les refus ancien et recent", () => {
-  assert.deepEqual(["13.0", "14.0", "15.0", "16.0"].map((version) => verdictDeVersion(version)),
-    ["ancien", "ok", "ok", "recent"]);
+test("la fenêtre lit de 14.0 à 15.1 entre les refus ancien et recent", () => {
+  assert.deepEqual(["13.0", "14.0", "15.0", "15.1", "15.2", "16.0"].map((version) => verdictDeVersion(version)),
+    ["ancien", "ok", "ok", "ok", "recent", "recent"]);
+  assert.equal(VERSION_CONTRAT_MINIMALE, "14.0");
+  assert.equal(VERSION_CONTRAT_MAXIMALE, "15.1");
+  assert.equal(CONTRACT_VERSION, "15.1");
 });
 
 test("la traçabilité Figma obligatoire manque au schéma et au lecteur 15.0", () => {
@@ -192,13 +195,16 @@ test("aucun lecteur ne refuse ce que la fenêtre annonce accepter", () => {
   );
 });
 
-test("la borne basse de la fenêtre est la version qui précède CONTRACT_VERSION dans CHANGELOG-FORMAT.md", () => {
+test("la borne basse de la fenêtre est la dernière version de la majeure précédente dans CHANGELOG-FORMAT.md", () => {
   const ici = dirname(fileURLToPath(import.meta.url));
   const journal = readFileSync(join(ici, "..", "..", "..", "docs", "format", "CHANGELOG-FORMAT.md"), "utf8");
   const versions = [...journal.matchAll(/^## (\d+\.\d+)\s*$/gm)].map((m) => m[1]);
-  const rang = versions.indexOf(CONTRACT_VERSION);
-  assert.ok(rang > 0, `CHANGELOG-FORMAT.md n'a pas de section « ## ${CONTRACT_VERSION} » précédée d'une autre.`);
+  assert.ok(versions.includes(CONTRACT_VERSION), `CHANGELOG-FORMAT.md n'a pas de section « ## ${CONTRACT_VERSION} ».`);
+  // Une mineure s'ajoute à la fenêtre sans la refermer : la borne basse monte à la majeure suivante (COMPATIBILITE.md).
+  const majeure = (version) => Number(version.split(".")[0]);
+  const precedentes = versions.filter((version) => majeure(version) < majeure(CONTRACT_VERSION));
+  assert.ok(precedentes.length > 0, `CHANGELOG-FORMAT.md n'a pas de section d'une majeure antérieure à la ${CONTRACT_VERSION}.`);
   assert.equal(VERSION_CONTRAT_MAXIMALE, CONTRACT_VERSION);
-  assert.equal(VERSION_CONTRAT_MINIMALE, versions[rang - 1],
-    `VERSION_CONTRAT_MINIMALE doit valoir ${versions[rang - 1]}, la version qui précède ${CONTRACT_VERSION} dans CHANGELOG-FORMAT.md.`);
+  assert.equal(VERSION_CONTRAT_MINIMALE, precedentes.at(-1),
+    `VERSION_CONTRAT_MINIMALE doit valoir ${precedentes.at(-1)}, la dernière version de la majeure qui précède ${CONTRACT_VERSION} dans CHANGELOG-FORMAT.md.`);
 });

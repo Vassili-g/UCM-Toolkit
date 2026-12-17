@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { valideurDeSchema } from "../src/lecteurs/schema-contrat.mjs";
 import * as validation from "../src/lecteurs/validation-contrat.mjs";
 import * as graphe from "../src/lecteurs/validation-graphe-contrats.mjs";
 import { CAS_CONFORMES } from "./banc/cas-conformes.mjs";
@@ -540,5 +541,30 @@ test("les autres refus ne fabriquent aucune perte d’état et le contrat reste 
   assert.deepEqual(contrat, avant);
   for (const invalide of [undefined, null, {}, { pieces: null, variants: [null] }]) {
     assert.deepEqual(validation.pertesDEtatAttendues(invalide), []);
+  }
+});
+
+test("15.1 : le compte des valeurs préférées omises est un entier strictement positif", () => {
+  for (const type of ["instance-swap", "slot"]) {
+    const contrat = BASES_15.base();
+    contrat.props.contenu = { type, preferredValuesOmitted: 3144 };
+    assert.deepEqual(champsInvalidesDuContrat(contrat), [], type);
+    contrat.props.contenu = { type, preferredValues: [{ type: "COMPONENT", key: "cle-signe", name: "Signe" }], preferredValuesOmitted: 1 };
+    assert.deepEqual(champsInvalidesDuContrat(contrat), [], type);
+    for (const compte of [0, -1, 1.5, "2", null, false, [], Number.NaN]) {
+      contrat.props.contenu = { type, preferredValuesOmitted: compte };
+      assert.deepEqual(champsInvalidesDuContrat(contrat), ["props.contenu.preferredValuesOmitted"], `${type} ${JSON.stringify(compte)}`);
+    }
+  }
+});
+
+test("15.1 : le schéma accepte le compte omis et refuse un compte qui n'est pas un entier positif", () => {
+  const valider = valideurDeSchema();
+  for (const type of ["instance-swap", "slot"]) {
+    const contrat = BASES_15.base();
+    contrat.props.contenu = { type, preferredValuesOmitted: 5 };
+    assert.equal(valider(contrat), true, JSON.stringify(valider.errors));
+    contrat.props.contenu = { type, preferredValuesOmitted: "5" };
+    assert.equal(valider(contrat), false, type);
   }
 });

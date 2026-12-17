@@ -16,7 +16,7 @@ plage. Tout écart hors plage est refusé dans les deux sens, parce que le geste
 correctif n'appartient pas à la même personne : un contrat plus ancien se répare
 par un réexport, un contrat plus récent par une adaptation des lecteurs.
 
-**La version courante est la 15.0**, et `CONTRACT_VERSION`
+**La version courante est la 15.1**, et `CONTRACT_VERSION`
 (`packages/kit/src/format/version.ts`) en est le seul endroit où elle s'écrit.
 Une plage ouverte chez un consommateur reste un choix explicite et
 **temporaire** : la laisser survivre à sa migration ferait rentrer en silence un
@@ -368,6 +368,32 @@ repeint la porte.
 La fenêtre de lecture porte la 14.0 et la 15.0.
 
 **Ce qui ne change pas** : les champs de la 14.0 gardent leur nom et leur forme.
+
+## 15.1
+
+Une valeur préférée que le contrat ne nomme pas n'est plus publiée, et la prop
+dit combien le contrat en omet. Chaque échange d'icône d'un export réel publiait
+3 144 entrées `{type, key}` sans `name`, que le code ne peut pas lier : elles
+pesaient 880 Ko des 943 Ko d'un contrat de Button.
+
+1. **`preferredValues` ne garde que les entrées nommées, et `preferredValuesOmitted`
+   compte les autres.** Classe 1, ajout d'un champ optionnel sur une prop
+   `instance-swap` ou `slot`. `preferredValuesOmitted` est un entier strictement
+   positif : le nombre de valeurs préférées que Figma déclare et que le contrat
+   ne nomme pas. Il est absent quand le contrat les nomme toutes. Sans entrée
+   nommée, `preferredValues` est absent. Un lecteur 15.0 qui ignore le champ lit
+   une liste plus courte ; les entrées retirées ne liaient aucun code (FORMAT.md),
+   donc son rendu ne change pas. Une prop exposée d'une pièce ou d'une dépendance
+   (`source`) porte le même tri et le même compte que sa cible.
+
+La perte d'un échange dont une valeur préférée est une pièce se
+juge toujours sur la liste entière que Figma déclare, avant le tri. Un contrat
+15.0 garde ses clés sans nom jusqu'au réexport.
+
+La fenêtre de lecture porte la 14.0, la 15.0 et la 15.1 : une mineure s'y ajoute
+sans en refermer la borne basse.
+
+**Ce qui ne change pas** : les champs de la 15.0 gardent leur nom et leur forme.
 
 ---
 

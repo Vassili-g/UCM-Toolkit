@@ -588,6 +588,8 @@ les pertes que décrit [FORMAT.md, 1. Props](../../docs/format/FORMAT.md#1-props
 Une pièce exposée apporte aussi les props de ses propres instances exposées, sur autant de niveaux que Figma en montre.
 Le contrat 15.0 publie la `source` de chaque prop exposée, relative à son propriétaire, comme le décrit
 [FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150).
+Le moteur lit toute la liste des valeurs préférées d'un échange ou d'un slot, et ne publie, à la fin de l'assemblage, que celles dont il
+résout le nom. `preferredValuesOmitted` compte les autres, chez le propriétaire et chez la prop exposée qui copie la sienne.
 
 Les dimensions géométriques ne figurent que dans la vue exacte de chaque variant :
 le contrat n'a pas de `structure.sizes`, et le moteur ne relève aucune
@@ -1183,6 +1185,10 @@ Le sandbox lit le dépôt et les variables à l'ouverture du mode Tokens et à c
 Actualiser. Il copie les variables et transmet un instantané sérialisé par génération
 à l'interface (`lecture-tokens`). Le Worker relève les collections, rapproche le choix
 résolu du poste et du dépôt, puis calcule la vue et le contenu du choix affiché.
+Une collection ou une library absente de ce choix porte sur sa carte la ligne
+« Nouvelle depuis la dernière publication » ou « Nouvelle depuis votre dernier choix ».
+Un choix dont aucune entrée ne se rapproche décrit un autre fichier, et aucune carte
+ne porte alors cette ligne.
 En export local, la lecture du dépôt ne fait aucun appel réseau.
 Chaque case changée met l'écran à jour sans attendre. Le sandbox range seulement
 le choix. Le Worker calcule la vue puis le contenu (`construireLeContenu`), sur sa lecture

@@ -56,10 +56,10 @@ The direction names who fixes the gap:
 - **too new.** The contract comes from a plugin ahead of this repository. A
   developer upgrades this package; no re-export helps.
 
-**This release reads two contract versions, `14.0` and `15.0`**, the previous
-one and the current one, so a consumer stays green until its contracts are
-re-exported. The lower bound moves up by one version with each contract
-version. `VERSION_CONTRAT_MINIMALE` and `VERSION_CONTRAT_MAXIMALE` expose the
+**This release reads three contract versions, `14.0`, `15.0` and `15.1`**: every
+version of the current major and the last one before it, so a consumer stays
+green until its contracts are re-exported. The lower bound moves up only with a
+new major contract version, never with a minor one. `VERSION_CONTRAT_MINIMALE` and `VERSION_CONTRAT_MAXIMALE` expose the
 range in code.
 
 ## Gaps and exceptions
