@@ -31,3 +31,9 @@ body.maquette-e { max-width: 1880px; }
 .maquette-f .trio { grid-template-columns: 500px 500px; }
 /* Le panneau de F montre ses deux cartes et le bouton Appliquer sans défilement. */
 .maquette-f #panneau { height: 980px; }
+/* La maquette G montre deux panneaux du mode Tokens de 640 px. */
+body.maquette-g { max-width: 1340px; }
+/* Les colonnes suivent la largeur de chaque panneau. */
+.maquette-g .trio { grid-template-columns: 640px 640px; }
+/* Les deux panneaux montrent leurs sections sans défilement. */
+.maquette-g iframe.large { width: 640px; height: 1100px; }
