@@ -37,7 +37,7 @@ export interface OptionsDeStructure {
   readonly maintenant?: () => Date;
   /** Reçoit les constats des styles (C95) pour ouvrir les onglets en structure libre. */
   readonly surLesStyles?: (constats: readonly Constat[]) => void;
-  readonly stylesSeuls?: () => boolean;
+  readonly horsUcm?: () => boolean;
   /** Appelée après le rendu de chaque réponse `structure` retenue, que ce soit la lecture d'un Actualiser ou celle d'un Ignorer. */
   readonly apresLaStructure?: () => void;
   /** Rend le dernier lot écrit accessible dans l'Historique. */
@@ -54,7 +54,7 @@ export interface Structure {
   recevoir(message: MessageDeStructure): void;
 }
 
-export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFiche, preparerLeRapport, telecharger, maintenant, apresLaStructure, surLesStyles, stylesSeuls, surLotDeVariables, horloge = () => globalThis.performance?.now() ?? Date.now() }: OptionsDeStructure): Structure {
+export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFiche, preparerLeRapport, telecharger, maintenant, apresLaStructure, surLesStyles, horsUcm, surLotDeVariables, horloge = () => globalThis.performance?.now() ?? Date.now() }: OptionsDeStructure): Structure {
   const mesures = creerLesMesuresDuPanneau();
   const rapport = preparerLeRapport
     ? monterLeRapportDeTokens({ preparer: preparerLeRapport, mesures, ...(telecharger ? { telecharger } : {}), ...(maintenant ? { maintenant } : {}) })
@@ -173,7 +173,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     hoteDeLEchec.hidden = echec === undefined;
     if (echec === undefined) hoteDeLEchec.replaceChildren();
     else hoteDeLEchec.replaceChildren(creerAlerte('verifier', { texte: TEXTES.lectureDeStructureEchouee[echec] }));
-    tokens.poserLaStructure(recu ? { constats: recu.constats, corrections: recu.corrections, noms, partielle: echec !== undefined, stylesSeuls: stylesSeuls?.() } : null);
+    tokens.poserLaStructure(recu ? { constats: recu.constats, corrections: recu.corrections, noms, partielle: echec !== undefined, horsUcm: horsUcm?.() } : null);
   }
 
   function demander(): void {

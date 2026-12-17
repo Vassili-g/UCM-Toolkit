@@ -131,7 +131,7 @@ Ce qui juge un contrat écrit ; `ajv` et `node:fs`.
 - index.ts : ce que le sous-chemin publie
 - catalogue.ts : `variableRetireeDeLibrary` prouve le retrait par la liste complète de la collection activée ; les variables de référence et leur état de lecture, indépendamment de Figma (`CatalogueDeReference` et ses `librariesActives`, `cheminComplet`, `variableDuCatalogue` (un nom que plusieurs clés portent ne désigne rien), `variablesParCheminComplet` (toutes les variables d'un chemin complet, sans égard à la casse, une clé chacune), `variablesQuiVisent` : qui vise une variable par un alias ; `fractionDeLOpacite`, seule lecture de l'opacité d'une couleur composée, que chaque résolution de couleur appelle)
 - constat.ts : forme des résultats que les contrôles rendent à Architect (`Constat`, `Correction`, `Question`, `CibleDeSaisie`, `CreationDeVariable`) ; `constatPorteUneProposition` et `sansLaProposition` disent et retirent la proposition d'un constat (`correction`, `corrections`, `question`), que les trois lecteurs de « Ne plus proposer » d'Architect appellent
-- structure.ts : contrôles des scopes et des structures UCM du catalogue
+- structure.ts : contrôles des scopes et des structures UCM du catalogue ; `controlerLesGenresPhysiques` isole les trois genres de C63 sans règle de couche (`alias-supprime`, `library-inactive` ou `cible-inaccessible`, `sans-valeur-en-mode`), que le mode Tokens lance seuls en structure libre (une cible non lue entre au catalogue du fichier sans collection : les deux derniers genres n'y sortent d'aucune lecture)
 - vocabulaireDuCatalogue.ts : C94 compare les segments aux registres de leur position ; `corrigerLaQuestionDeNom` prépare le renommage choisi
 
 ## src/referentiel/

@@ -54,12 +54,23 @@ function controlerLesProprietesParDefaut(releve: ReleveDeComposant): Constat[] {
   return constats;
 }
 
-/** Les contrôles qui ne lisent que le catalogue : scopes, échelles et alias de mode. Le mode Tokens les lance sans composant. */
-export function controlerLeCatalogue(catalogue: CatalogueDeReference): Constat[] {
+/**
+ * Les genres de C63 qui jugent un fait physique du catalogue, sans règle de couche ni rôle de collection : alias vers une variable
+ * absente, library inactive ou cible inaccessible, valeur absente dans un mode. Le mode Tokens d'un fichier en structure libre ne lance
+ * que ceux-là ; aucun ne rend de correction.
+ */
+export function controlerLesGenresPhysiques(catalogue: CatalogueDeReference): Constat[] {
   return [
     ...controlerLesAliasesManquants(catalogue),
     ...controlerLesLibrariesInactives(catalogue),
     ...controlerLesModesSansValeur(catalogue),
+  ];
+}
+
+/** Les contrôles qui ne lisent que le catalogue : scopes, échelles et alias de mode. Le mode Tokens les lance sans composant. */
+export function controlerLeCatalogue(catalogue: CatalogueDeReference): Constat[] {
+  return [
+    ...controlerLesGenresPhysiques(catalogue),
     ...controlerLesCouleursSansAlias(catalogue),
     ...controlerLesScopes(catalogue),
     ...controlerLesEchelles(catalogue),
@@ -99,7 +110,8 @@ export function controlerLesAliasesManquants(catalogue: CatalogueDeReference): C
       const valeur = variable.valeurs?.[mode.id];
       if (!valeur || !('alias' in valeur)) continue;
       if (variableParCle(catalogue, valeur.alias)) continue;
-      const voisine = (voisines().get(`${variable.collection}\u0000${dernierSegment(variable.nom)}`) ?? []).find((entree) => entree.cle !== variable.cle
+      // Une voisine de même dernier segment ne prouve pas la cible : en structure libre, aucune n'est citée.
+      const voisine = catalogue.architecture === 'libre' ? undefined : (voisines().get(`${variable.collection}\u0000${dernierSegment(variable.nom)}`) ?? []).find((entree) => entree.cle !== variable.cle
         && memeRoleAilleurs(catalogue, variable, entree)
         && entree.valeurs?.[mode.id] && 'alias' in entree.valeurs[mode.id]
         && variableParCle(catalogue, (entree.valeurs![mode.id] as { alias: string }).alias));

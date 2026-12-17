@@ -58,7 +58,7 @@ test('en structure libre avec un style en dur les onglets restent accessibles et
   const { panneau, racine, donnees } = monter('t-style-texte-libre');
   assert.equal(ongletsTokensAccessibles('libre', donnees.structure.constats), true);
   assert.equal(ongletsTokensAccessibles('absente', donnees.structure.constats), true);
-  panneau.poserLaStructure({ ...donnees.structure, stylesSeuls: true });
+  panneau.poserLaStructure({ ...donnees.structure, horsUcm: true });
   assert.deepEqual(racine.querySelectorAll('.section-element').map((section) => section.dataset.element), ['textes', 'ombres']);
   assert.equal(panneau.total(), 1);
 });
