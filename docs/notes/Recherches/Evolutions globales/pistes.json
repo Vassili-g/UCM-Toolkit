@@ -2204,7 +2204,7 @@
       "sujet": "Plugin Architect",
       "recherche": "docs/notes/Recherches/Architect en structure libre/RECHERCHE-ARCHITECT-EN-STRUCTURE-LIBRE.md",
       "plan": "docs/notes/Recherches/Architect en structure libre/PLAN-ARCHITECT-EN-STRUCTURE-LIBRE.md",
-      "resume": "Ce qu’il fait : dans un fichier sans déclaration ou déclaré en structure libre, Analyser propose de relier chaque couleur et chaque taille en dur de toutes les variantes d’un composant aux tokens qui existent déjà, et Appliquer les écrit. Les tokens du composant se trouvent par son nom, les valeurs de variant par les segments du nom, et le token par l’égalité de valeur ; aucun mot du nom n’est interprété, pour que la règle vaille sur tout design system. Le moteur reste celui de la structure UCM (C25, C29, C24) ; seule la recherche du token change. La phase 2 ouvre les autres constats valables hors UCM : ceux du composant un par un, et dans le mode Tokens des contrôles nouveaux de la library (branches parallèles nommées autrement, fautes de frappe, alias vers la branche sœur, modes aux couleurs en dur, styles incohérents avec leurs homologues, valeurs de chaîne mal formées, noms hors identifiant CSS), car Architect n’y remonte aujourd’hui que les styles en dur (C95). Où : la recherche du token dans `packages/kit/src/controles/`, le catalogue, l’analyse et l’écriture dans `packages/plugin-architect/src/`, la section « Structure libre » de `packages/plugin-architect/SPEC.md`. Pourquoi : relier à la main les variantes d’un composant hors UCM prend des heures, et Architect leur est aujourd’hui fermé.",
+      "resume": "Ce qu’il fait : dans un fichier sans déclaration ou déclaré en structure libre, Analyser propose de relier chaque couleur et chaque taille en dur de toutes les variantes d’un composant aux tokens qui existent déjà, et Appliquer les écrit. Les tokens du composant se trouvent par son nom, les valeurs de variant par les segments du nom, et le token par l’égalité de valeur ; aucun mot du nom n’est interprété, pour que la règle vaille sur tout design system. Le moteur reste celui de la structure UCM (C25, C29, C24) ; seule la recherche du token change. La phase 2 ouvre les autres constats valables hors UCM : ceux du composant un par un, et dans le mode Tokens des contrôles nouveaux de la library (branches parallèles nommées autrement, fautes de frappe, alias vers la branche sœur, modes aux couleurs en dur, styles incohérents avec leurs homologues, noms hors identifiant CSS), car Architect n’y remonte aujourd’hui que les styles en dur (C95). Où : la recherche du token dans `packages/kit/src/controles/`, le catalogue, l’analyse et l’écriture dans `packages/plugin-architect/src/`, la section « Structure libre » de `packages/plugin-architect/SPEC.md`. Pourquoi : relier à la main les variantes d’un composant hors UCM prend des heures, et Architect leur est aujourd’hui fermé.",
       "importance": "haute",
       "raisonImportance": "Les fichiers clients qui ne suivent pas UCM sont le cas courant à l’adoption ; relier leurs composants à la main prend des heures, et le mode Composant leur est fermé.",
       "prio": 2,
@@ -2253,7 +2253,7 @@
       "criteresDeFin": [
         "Sur trois formes de noms inventées, les tests rendent une correction pour un seul token de même valeur, une question pour deux, et rien pour une valeur différente.",
         "Dans un fichier en structure libre relié à une library, Analyser puis Appliquer relient les couleurs et les tailles en dur de toutes les variantes d’un composant, sans constat propre à UCM.",
-        "Phase 2 : chacun des 13 défauts du relevé de référence a un constat, ou une décision écrite qui l’écarte, et une library inventée sans défaut ne reçoit aucun constat."
+        "Phase 2 : chacun des 13 défauts du relevé de référence a un constat, ou une décision écrite qui l’écarte, et une library inventée sans défaut ne reçoit aucun constat. L11 et L13 sont reportés à P56."
       ],
       "risques": [
         "Une couleur posée à la main qui diffère du token d’un chiffre n’a pas de candidat.",
@@ -2656,6 +2656,44 @@
       ],
       "risques": [
         "Un mot de variante identique à un mot du rôle ou du groupe rendrait la lecture ambiguë."
+      ]
+    },
+    {
+      "id": "P56",
+      "titre": "UCM Architect signale dans une library en structure libre un style lié à la variable d’un style homologue, et une variable de chaîne liée à un variant dont la valeur n’est aucune option de ce variant",
+      "titreCourt": "Styles homologues et variants liés",
+      "sujet": "Plugin Architect",
+      "resume": "Ce qu’il fait : le mode Tokens reçoit deux contrôles de la vague V4 de l’inventaire de P46. L11 : un champ de style (par exemple l’étalement de l’ombre 4dp) lié à la variable du groupe d’un autre style (1dp), après une déclaration du groupe propre de chaque style. L13 : une variable de chaîne liée à une propriété de variant qui vaut une chaîne hors des options de ce variant (« 3 »), corrigée seulement quand tous ses usages sont lus et n’admettent qu’une option. Où : packages/kit/src/controles/styles.ts, packages/kit/src/controles/, packages/plugin-architect/src/sandbox/. Pourquoi : le rejeu 6.1 de P46 rend 0 constat pour ces deux défauts du relevé de référence.",
+      "importance": "moyenne",
+      "raisonImportance": "Deux des 13 défauts du relevé de référence de P46 restent sans constat : 1 ombre et 2 variables de chaîne.",
+      "prio": 3,
+      "dependances": [
+        "P46"
+      ],
+      "complexite": "m",
+      "raisonComplexite": "L11 demande une déclaration de plus dans l’onglet Library. L13 demande de lire depuis le mode Tokens les usages d’une variable dans les composants, à un coût à mesurer avant de choisir un budget (inventaire de P46, Q4).",
+      "coutHumain": "Valider la maquette de la déclaration du groupe propre d’un style, puis rejouer la library cliente dans Figma.",
+      "porteur": "mainteneur",
+      "promesse": "R",
+      "points": [
+        {
+          "chemin": "packages/kit/src/controles/styles.ts",
+          "action": "modifier",
+          "quoi": "L11 : champ d’un style lié à une variable hors du groupe propre déclaré du style."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/sandbox/",
+          "action": "modifier",
+          "quoi": "L13 : lecture des usages d’une variable de chaîne liée à une propriété de variant, avec une limite quand un usage n’est pas lu."
+        }
+      ],
+      "criteresDeFin": [
+        "Sur la library cliente, l’ombre 4dp dont l’étalement cite la variable 1dp reçoit un constat, et une library inventée sans défaut n’en reçoit aucun.",
+        "Une variable de chaîne liée à une propriété de variant, dont la valeur n’est aucune option de ce variant, reçoit un constat ; une correction sort seulement quand tous les usages sont lus et n’admettent qu’une option."
+      ],
+      "risques": [
+        "Un style peut réutiliser exprès le champ d’un autre style.",
+        "Une chaîne numérique n’est pas une preuve, et un usage distant non lu interdit de corriger la variable partagée."
       ]
     },
     {

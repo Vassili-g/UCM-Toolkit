@@ -47,16 +47,17 @@ function ongletsDeConfiguration(doc, choisi, sousTitre, sections) {
 
 /**
  * `script` s'exécute dans l'iframe : il pose ce que le HTML ne garde pas, comme une case cochée ou à moitié cochée.
- * `feuille` ajoute les règles des éléments que la maquette propose et que le plugin n'a pas encore.
+ * `feuille` ajoute les règles des éléments que la maquette propose et que le plugin n'a pas encore. `galerie` et `classe` montent
+ * l'écran d'une autre extraction que `galerie/p46-architect.js`.
  */
-function monter(id, doc, { script: code = '', feuille = '' } = {}) {
+function monter(id, doc, { script: code = '', feuille = '', galerie = G, classe = G?.etats['t-libre'].classe } = {}) {
   const cadre = document.getElementById(id);
-  const style = `<style>${G.feuille}</style><style>
+  const style = `<style>${galerie.feuille}</style><style>
     img[src^="blob:"] { visibility: hidden; }
     .repere-maquette { outline: 1px dashed #ff6fb5; outline-offset: 2px; position: relative; overflow: visible !important; }
     .repere-maquette::after { content: attr(data-repere); position: absolute; top: -9px; right: -9px; min-width: 16px; height: 16px; border-radius: 8px; background: #ff6fb5; color: #101113; font: 600 11px/16px system-ui, sans-serif; text-align: center; }
     ${feuille}
   </style>`;
   const script = code ? `<script>${code}<\/script>` : '';
-  cadre.srcdoc = `<!doctype html><html class="${G.etats['t-libre'].classe}"><head><meta charset="utf-8">${style}</head><body>${doc.body.innerHTML}${script}</body></html>`;
+  cadre.srcdoc = `<!doctype html><html class="${classe}"><head><meta charset="utf-8">${style}</head><body>${doc.body.innerHTML}${script}</body></html>`;
 }

@@ -366,6 +366,7 @@ export const EXCLUSIONS_DE_PISTES: Readonly<Record<string, string>> = {
   P53: 'Ajoute à UCM Architect un constat sur les styles locaux liés à une variable périmée, sans brique nouvelle : la carte UCM Architect reste la même.',
   P54: 'Étend les fichiers pour le code de P52 aux tokens à deux axes, sans brique nouvelle : la pièce « Export des tokens » de la carte UCM Exporter reste la même.',
   P55: 'Élargit la lecture des noms de tokens par les contrôles d\'UCM Architect, sans brique nouvelle : la carte UCM Architect reste la même.',
+  P56: 'Ajoute à UCM Architect deux contrôles de library en structure libre, sans brique nouvelle : la carte UCM Architect reste la même.',
   P58: 'Fiabilise les constats du mode Tokens d\'UCM Architect en structure libre, sans brique nouvelle : la carte UCM Architect reste la même.',
 };
 
