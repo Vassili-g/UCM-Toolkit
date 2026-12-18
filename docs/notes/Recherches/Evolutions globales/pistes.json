@@ -2745,6 +2745,7 @@
       "titreCourt": "Constats fiables en structure libre",
       "sujet": "Plugin Architect",
       "recherche": "docs/notes/Recherches/Fiabilisation des constats en mode libre/RECHERCHE-FIABILISATION-DES-CONSTATS-EN-MODE-LIBRE.md",
+      "plan": "docs/notes/Recherches/Fiabilisation des constats en mode libre/PLAN-FIABILISATION-DES-CONSTATS-EN-MODE-LIBRE.md",
       "resume": "Ce qu’il fait : le mode Tokens en structure libre classe les candidats d’un style en dur par une règle écrite, propose une correction exacte quand une règle désigne un seul candidat (cochée si rien ne change à l’écran, décochée sinon), regroupe en une carte ou une question les constats d’une même cause, et cesse de rendre des cartes fausses ou sans geste. Le rapport téléchargé du mode Tokens porte ses constats. Où : packages/kit/src/controles/ (styles.ts, jeuxDeStyles.ts, pairesDeGroupes.ts), packages/kit/src/referentiel/questions.ts, packages/plugin-architect/src/ui/telechargement.ts. Pourquoi : sur la library du relevé de référence, le mode Tokens rend 245 constats et aucune correction, et la bonne variable n’est en tête des candidats que pour 24 champs de style sur 216.",
       "importance": "haute",
       "raisonImportance": "Le designer doit traiter 245 cartes à la main, et le premier candidat proposé pour un style en dur est faux 9 fois sur 10.",
