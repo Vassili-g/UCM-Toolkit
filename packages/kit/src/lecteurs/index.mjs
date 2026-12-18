@@ -101,6 +101,9 @@ export { tokensFinaux } from "./sorties-tokens.mjs";
 export { valeurDeSortie } from "./valeurs-de-sortie.mjs";
 export { fichiersDeSortie } from "./fichiers-de-sortie.mjs";
 
+/** Copie et lecture de données JSON sans `structuredClone` ni `Object.hasOwn`, absents du sandbox de Figma. */
+export { copieDeDonnees, possede } from "./donnees-du-sandbox.mjs";
+
 /** Les caractéristiques d'un contrat, qui décident des aides à imprimer. */
 export {
   CARACTERISTIQUES,

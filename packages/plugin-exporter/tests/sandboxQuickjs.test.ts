@@ -8,6 +8,9 @@ import test from 'node:test';
 import { buildSync } from 'esbuild';
 import { getQuickJS } from 'quickjs-emscripten';
 import { serializeJson } from 'ucm-plugin-socle/src/composant/contract/serializeJson';
+import { pertesDEtatAttendues } from '@ucm-kit/core/lecteurs/navigateur';
+// @ts-expect-error Les cas du banc sont un module JavaScript sans déclaration.
+import { CAS_CONFORMES } from '../../kit/tests/banc/cas-conformes.mjs';
 
 function compiler(entree: string, options: { iife?: string } = {}): string {
   return buildSync({
@@ -55,6 +58,19 @@ test('le sandbox de l’exporteur démarre dans QuickJS', async () => {
     `);
     run(bundle);
     assert.equal(run('ouvertures'), 1);
+  });
+});
+
+// P22 n° 25 : `structuredClone`, absent de QuickJS, levait dans la résolution des occurrences ; l'exception avalée retirait
+// UCM_PIECE_APPARIEMENT_AMBIGU du contrat écrit dans Figma, que `ucm check` refusait (point 14).
+test('QuickJS rend les pertes d’état que le kit exige, appariement ambigu compris', async () => {
+  const bundle = compiler('../../kit/src/lecteurs/navigateur.mjs', { iife: 'lecteurs' });
+  const contrat = CAS_CONFORMES.find((cas: { id: string }) => cas.id === 'A13c-appariement-ambigu').contrat();
+  const attendues = pertesDEtatAttendues(contrat);
+  assert.ok(attendues.some(({ code }) => code === 'UCM_PIECE_APPARIEMENT_AMBIGU'));
+  await executer((run) => {
+    assert.equal(run('typeof structuredClone'), 'undefined');
+    assert.deepEqual(run(`${bundle}\nlecteurs.pertesDEtatAttendues(${JSON.stringify(contrat)})`), attendues);
   });
 });
 

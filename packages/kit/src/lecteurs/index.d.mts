@@ -524,6 +524,12 @@ declare module "@ucm-kit/core/lecteurs" {
     chemin: string,
   ): { readonly valeur: ValeurDeSortie } | { readonly refus: RefusDeSortie };
 
+  /** Copie profonde d'une donnée JSON, sans `structuredClone` que le sandbox de Figma n'a pas. `undefined` reste `undefined`. */
+  export function copieDeDonnees<T>(valeur: T): T;
+
+  /** `Object.hasOwn`, que le sandbox de Figma n'a pas. */
+  export function possede(objet: object, cle: PropertyKey): boolean;
+
   /** Le réglage d'une sortie, tel que `ucm.config.json` le déclare. */
   export interface ReglageDeSortie {
     readonly format: "typescript" | "json";
