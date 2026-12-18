@@ -19,6 +19,7 @@
 import { creerCarteDeConstat, figerLesReponses, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import { creerCarteAvecJustification, afficherLaJustification } from '../ignores';
 import type { JustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import { creerSectionGardes } from '../panneau/rendu';
 import { TEXTES } from '../textes';
 import { creerHoteDeCartes, type CarteDeSection } from '../virtualisation';
 import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure, carteDuConstatGarde, carteDuConstatIgnore, carteDuRoleIgnore, choixDeLaReponse, creerIntertitre, sEcrit } from './carte';
@@ -86,7 +87,10 @@ export function monterAFaire(
   /** Les réponses choisies par le designer : un nouveau message ne les efface pas. */
   const choisies = new Map<string, string>();
   const lignes = Object.fromEntries(GROUPES_DES_CARTES.flatMap((groupe) => (hotes[groupe] === undefined ? [] : [[groupe, creerHoteDeCartes(hotes[groupe], questionsSeules)]]))) as Partial<Record<GroupeDeCarte, ReturnType<typeof creerHoteDeCartes>>>;
+  const hoteDesCartesIgnorees = document.createElement('div');
   const ligneDesIgnores = creerHoteDeCartes(hoteDesIgnores);
+  const ligneAvecGardes = creerHoteDeCartes(hoteDesCartesIgnorees);
+  let gardesOuverts = false;
   let figees = false;
   let posees: CartePosee[] = [];
 
@@ -177,12 +181,26 @@ export function monterAFaire(
       const ignoresPosees = ignores !== undefined && (ignores.roles.length > 0 || ignores.constats.length > 0);
       const ecartes = ignoresPosees || gardes.length > 0;
       hoteDesIgnores.hidden = !ecartes;
-      ligneDesIgnores.poser(ignores && ecartes
+      const dessinerLesGardes = () => {
+        const section = gardes.length === 0 ? [] : [creerSectionGardes({
+          ouverte: gardesOuverts,
+          nombre: gardes.length,
+          basculer: (ouverte) => {
+            gardesOuverts = ouverte;
+            dessinerLesGardes();
+            hoteDesIgnores.querySelector<HTMLElement>('.bande-element')?.focus();
+          },
+          lignes: () => {
+            const hote = document.createElement('div');
+            creerHoteDeCartes(hote).poser(gardes.map((constat): CarteDeSection => ({ cle: `garde:${constat.id}`, creer: () => suivre(() => dessinerLaCarteGardee(constat)) })), true);
+            return [hote];
+          },
+        })];
+        hoteDesIgnores.replaceChildren(...section, hoteDesCartesIgnorees);
+      };
+      if (gardes.length > 0) dessinerLesGardes();
+      (gardes.length > 0 ? ligneAvecGardes : ligneDesIgnores).poser(ignores && ignoresPosees
         ? [
-            ...(gardes.length === 0 ? [] : [
-              { cle: 'intertitre-gardes', intertitre: true, creer: () => creerIntertitre(TEXTES.aFaireDuComposant.gardes) } satisfies CarteDeSection,
-              ...gardes.map((constat): CarteDeSection => ({ cle: `garde:${constat.id}`, creer: () => suivre(() => dessinerLaCarteGardee(constat)) })),
-            ]),
             ...(ignoresPosees ? [{ cle: 'intertitre', intertitre: true, creer: () => creerIntertitre(TEXTES.aFaireDuComposant.ignores) } satisfies CarteDeSection] : []),
             ...ignores.roles.map((role): CarteDeSection => ({ cle: `role:${role}`, creer: () => suivre(() => dessinerLaCarteDuRole(role)) })),
             ...ignores.constats.map((constat): CarteDeSection => ({ cle: `constat:${constat.id}`, creer: () => suivre(() => dessinerLaCarteIgnoree(constat)) })),

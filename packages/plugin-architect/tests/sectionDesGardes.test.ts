@@ -45,8 +45,8 @@ test('la section Gardés montre chaque écart gardé avec la tête « Gardé tel
   aFaire.poser([], { constats: [], roles: [], gardes });
   assert.equal(panneau.ignores.hidden, false);
   const section = comme(panneau.ignores);
-  assert.ok(section.children[0].classes.has('intertitre-structure'));
-  assert.equal(section.children[0].textContent, 'Gardés tels quels');
+  assert.equal(section.querySelectorAll('.carte-constat').length, 0);
+  comme(section.querySelector('.bande-element')).clic();
   const cartes = section.querySelectorAll('.carte-constat');
   assert.equal(cartes.length, 4);
   for (const carte of cartes) {
@@ -67,7 +67,8 @@ test('les Gardés viennent sous les constats à faire et avant les Ignorés, dan
   const liste = comme(comme(racine).querySelector('.liste-des-constats'));
   assert.equal(liste.children[liste.children.length - 1], comme(panneau.ignores), 'la section est le dernier enfant de la liste, sous les constats à faire');
   const intertitres = comme(panneau.ignores).querySelectorAll('.intertitre-structure').map((intertitre) => intertitre.textContent);
-  assert.deepEqual(intertitres, ['Gardés tels quels', 'Ignorés']);
+  assert.deepEqual(intertitres, ['Ignorés']);
+  assert.ok(comme(panneau.ignores).querySelector('.bande-element'));
 });
 
 test('sans écart gardé ni ignoré, la section reste cachée', () => {

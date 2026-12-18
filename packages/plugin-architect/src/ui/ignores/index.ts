@@ -3,7 +3,7 @@
  * carte est la carte commune du socle (`creerCarteDeConstat`) ; `./carte.ts` en donne les données. Rien ne s'écrit d'ici : le geste se
  * fait dans Figma. Sélectionner, dans la rangée d'actions d'une carte qui vise des layers, change la sélection de Figma. Ignorer écarte
  * le constat de la liste après une justification écrite, Ne plus ignorer le rend ; Garder (C87, C88, C92 à couleur liée) le range sans justification, sous
- * l'intertitre « Gardés tels quels », où Ne plus garder le rend ; une limite de lecture n'a pas de bouton Ignorer. La carte d'un modèle (C81) passe
+ * la section repliable « Gardés tels quels », où Ne plus garder le rend ; une limite de lecture n'a pas de bouton Ignorer. La carte d'un modèle (C81) passe
  * aussi par ce module : « Proposer les liaisons » prend la place d'Ignorer et l'encart liste les layers du modèle avec leur token. Le
  * panneau choisit les cartes à montrer ; ce module les dessine. La structure libre retire Ignorer des cartes à faire.
  */
@@ -124,7 +124,7 @@ export interface AFaire {
   /** La carte du composant sans token. */
   carteSansTokens(): HTMLElement;
   /** Les constats ignorés puis les constats gardés tels quels, chacun sous son intertitre ; rien quand il n'y en a pas. */
-  ignores(constats: readonly Constat[]): HTMLElement[];
+  ignores(constats: readonly Constat[], sectionDesGardes?: (cartes: () => HTMLElement[], nombre: number) => HTMLElement): HTMLElement[];
 }
 
 export function monterAFaire(options: OptionsDeAFaire): AFaire {
@@ -178,14 +178,17 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
       const carte = carteSansTokens(contexte.composant, variantes, analyse.variants.length, analyse.lecture?.layersLus ?? contexte.layers.size);
       return creerCarteDeConstat(carte, {}, TEXTES.carteDeConstat);
     },
-    ignores(constats) {
+    ignores(constats, sectionDesGardes) {
       if (!entree || constats.length === 0) return [];
       const { analyse, contexte } = entree;
       const reglages = { selectionnes: [], inactif: !analyseApplicable(analyse) };
       const gardes = new Set(analyse.gardes ?? []);
       const ignores = constats.filter((constat) => !gardes.has(constat.id));
       const gardesTelsQuels = constats.filter((constat) => gardes.has(constat.id));
+      const cartesGardees = () => cartesDAFaire(gardesTelsQuels, contexte).map((carte) => creerCarteDeConstat(carteGardee(carte, contexte, reglages), gestesDe(carte), TEXTES.carteDeConstat));
+      const gardesRendus = gardesTelsQuels.length === 0 ? [] : sectionDesGardes ? [sectionDesGardes(cartesGardees, gardesTelsQuels.length)] : [creerIntertitre(T.gardes), ...cartesGardees()];
       return [
+        ...(sectionDesGardes ? gardesRendus : []),
         ...(ignores.length === 0 ? [] : [creerIntertitre(T.ignores), ...cartesDAFaire(ignores, contexte).map((carte) => {
           const element = creerCarteDeConstat(carteIgnoree(carte, contexte, reglages), gestesDe(carte), TEXTES.carteDeConstat);
           for (const membre of carte.groupe) {
@@ -193,7 +196,7 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
           }
           return element;
         })]),
-        ...(gardesTelsQuels.length === 0 ? [] : [creerIntertitre(T.gardes), ...cartesDAFaire(gardesTelsQuels, contexte).map((carte) => creerCarteDeConstat(carteGardee(carte, contexte, reglages), gestesDe(carte), TEXTES.carteDeConstat))]),
+        ...(!sectionDesGardes ? gardesRendus : []),
       ];
     },
   };
