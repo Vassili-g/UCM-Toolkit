@@ -1597,17 +1597,18 @@ function* mesurerLeVariant(
       } else {
         limites.set(cle, {
           id: cle, code: cible.code, type: 'info', famille: 'contraste', variants: [variant.nom], layers: [cible.layer.id],
-          faits: { cause, champ: cible.champ, usage: cible.usage, calque: cible.layer.nom, ...detail }, limite: true,
+          faits: { cause, champ: cible.champ, usage: cible.usage, calque: cible.layer.nom, ...detail, ...(estEnStructureLibre(catalogue) ? { [FAIT_DE_LA_STRUCTURE_LIBRE]: 1 } : {}) }, limite: true,
         });
       }
     }
     for (const [nom, { pire, echecs, rapports }] of mesures) {
       if (!pire) continue;
-      const cle = `${base}${nom ? `:${nom}` : ''}`;
+      const libre = estEnStructureLibre(catalogue);
+      const paire = libre ? `:${pire.premierPlan.slice(1).toLowerCase()}:${pire.fond.slice(1).toLowerCase()}` : '';
+      const cle = `${base}${nom ? `:${nom}` : ''}${paire}`;
       const existant = groupes.get(cle);
       const sur = nom ? surUnFondNomme(cible, nom, niveau, catalogue, variant, pire.combinaison) : null;
       // Aucune garantie du thème en structure libre : l'échec se vérifie, et la phrase du constat le dit par ce fait.
-      const libre = estEnStructureLibre(catalogue);
       const faitsDeBase = sur?.faits ?? pire.paire ?? undefined;
       const faitsSur = occurrence || libre ? { ...(faitsDeBase ?? {}), ...(occurrence ? { occurrence } : {}), ...(libre ? { [FAIT_DE_LA_STRUCTURE_LIBRE]: 1 } : {}) } : faitsDeBase;
       const typeDeLEchec = sur?.type ?? (libre ? 'verifier' : 'corriger');

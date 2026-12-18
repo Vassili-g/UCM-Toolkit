@@ -781,9 +781,14 @@ function liaisonOuNom(constat: Constat, contexte: Contexte): Contenu | null {
     case 'C16':
     case 'C22': {
       const axe = texte(faits.axe) ?? '';
+      if (constat.code === 'C22' && faits.motif === 'mot-de-variante') return {
+        phrase: T.repriseDeTokens(constat.variants.length, axe, texte(faits.valeur) ?? '', texte(faits.mot) ?? ''),
+        lieu: sectionTokens, geste: T.repriseDeTokensStatut(axe, texte(faits.valeur) ?? '', texte(faits.mot) ?? ''),
+      };
+      const attendu = constat.code === 'C22' ? texte(faits.attendu) : null;
       return {
-        phrase: [T.autreValeur(champPeint(faits), token(faits.token), varianteCitee(contexte, `${axe}=${texte(faits.segment) ?? ''}`)), ...(texte(faits.mot) ? [T.motDeLaVariante(texte(faits.valeur) ?? '', texte(faits.mot)!)] : [])].join(' '),
-        lieu: surLeLayer, geste: T.autreValeurStatut,
+        phrase: [T.autreValeur(champPeint(faits), token(faits.token), varianteCitee(contexte, `${axe}=${texte(faits.segment) ?? ''}`)), ...(texte(faits.mot) ? [T.motDeLaVariante(texte(faits.valeur) ?? '', texte(faits.mot)!)] : []), ...(attendu === null ? [] : [T.tokenAttenduAbsent(attendu)])].join(' '),
+        lieu: surLeLayer, geste: attendu === null ? T.autreValeurStatut : T.tokenAttenduAbsentStatut,
       };
     }
     case 'C17':
@@ -1066,7 +1071,7 @@ function contenuDInformation(constat: Constat, contexte: Contexte): { readonly p
       if (variableLiee !== null) return sansLayer(TI.contrasteBloqueParAlias(variableLiee));
     }
     if (cause === 'fond-indetermine') {
-      const phrase = TI.contrasteBloqueParFond(champ, calque, raison, texte(faits.calqueDeFond) === null ? null : layer(texte(faits.calqueDeFond)!));
+      const phrase = TI.contrasteBloqueParFond(champ, calque, raison, texte(faits.calqueDeFond) === null ? null : layer(texte(faits.calqueDeFond)!), faits[FAIT_DE_LA_STRUCTURE_LIBRE] !== undefined);
       if (phrase !== null) return sansLayer(phrase);
     }
     if (cause !== null) return sansLayer(TI.contrasteNonMesure(champ, calque, cause));

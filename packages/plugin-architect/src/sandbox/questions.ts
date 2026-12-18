@@ -49,14 +49,16 @@ function correctionDeLaReponse(constat: Constat, reponse: string, releve: Releve
     };
   }
   // C32 mot inconnu (P55) : la réponse range le mot dans le choix du composant, sans toucher au nom d'aucun token. Le jeu est celui du relevé courant ; un constat qui nomme un autre jeu ne tire rien.
-  if (constat.code === 'C32' && constat.faits.motif === 'mot-inconnu') {
+  const motDeVariante = constat.code === 'C22' && constat.faits.motif === 'mot-de-variante';
+  if ((constat.code === 'C32' && constat.faits.motif === 'mot-inconnu') || motDeVariante) {
     const mot = chaine(constat.faits.mot);
     const jeu = constat.faits.jeu;
     if (!mot || candidat.cle === undefined || !releve.jeu.id || (jeu !== undefined && jeu !== releve.jeu.nom)) return null;
+    if (motDeVariante && candidat.cle === '') return null;
     return {
       id: constat.question?.id ?? constat.id, sorte: 'mot-de-variante',
       cible: { layer: releve.jeu.id, champ: 'mots' }, avant: mot,
-      apres: { nom: candidat.nom, cle: candidat.cle },
+      apres: { nom: motDeVariante ? `${constat.faits.axe} = ${constat.faits.valeur}` : candidat.nom, cle: candidat.cle },
       aRelire: { regle: 'Le designer a dit ce que ce mot du nom désigne.', avant: mot },
     };
   }

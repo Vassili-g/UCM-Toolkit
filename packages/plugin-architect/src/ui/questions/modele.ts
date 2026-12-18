@@ -121,8 +121,8 @@ function sansPrefixe(nom: string, composant: string): string {
 
 const reponseDe = (candidat: { readonly cle?: string; readonly nom: string }): string => candidat.cle ?? candidat.nom;
 
-/** C32 : le constat qui demande à quelle valeur de variante un mot du nom d'un token se rapporte. */
-export const estUnMotInconnu = (constat: Constat): boolean => constat.code === 'C32' && constat.faits.motif === 'mot-inconnu';
+/** C32 et C22 regroupé demandent de ranger un mot pour une valeur de variante. */
+export const estUneQuestionDeMot = (constat: Constat): boolean => (constat.code === 'C32' && constat.faits.motif === 'mot-inconnu') || (constat.code === 'C22' && constat.faits.motif === 'mot-de-variante');
 
 /**
  * Le composant qui porte la valeur d'un candidat de C32 : la clé `<jeu de la pièce>/<propriété>\u0000<valeur>` nomme la pièce (`.Cellule/Selected`),
@@ -306,7 +306,7 @@ export function cartesDeQuestion(constat: Constat, contexte: ContexteDeQuestions
 export function carteDeQuestion(constat: Constat, contexte: ContexteDeQuestions): CarteDeQuestion | null {
   const { question } = constat;
   if (!question) return null;
-  if (estUnMotInconnu(constat)) return finirLaCarte(questionDeMot(constat, question.id, question.candidats, contexte), contexte);
+  if (estUneQuestionDeMot(constat)) return finirLaCarte(questionDeMot(constat, question.id, question.candidats, contexte), contexte);
   if (constat.code === 'C12' || constat.code === 'C13') return finirLaCarte(questionDeNom(constat, question.id, question.candidats, contexte), contexte);
   if (constat.code === 'C16' && question.indice !== undefined) {
     const etat = questionDEtat(constat, question.id, question.candidats, question.indice, contexte);
