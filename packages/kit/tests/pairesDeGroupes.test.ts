@@ -107,28 +107,31 @@ test('un nom présent d’un seul côté donne une carte avec le nom le plus pro
   assert.equal(clairSeul.faits.proche, 'Mode/sombre/puce/inactive');
 });
 
-test('sans homologue dans le même dossier ni dossier renommé, la carte du nom ne dit aucun nom proche', () => {
+test('deux dossiers sans feuille commune rendent une carte avec candidat', () => {
   const c = libre([collection('Mode')], [variable('c-a', 'clair/a/un', 'Mode'), variable('s-b', 'sombre/b/deux', 'Mode')]);
-  const noms = jugees(c, [comparer]).filter(({ faits }) => faits.genre === 'nom-d-un-seul-cote');
-  assert.equal(noms.length, 2);
-  assert.ok(noms.every(({ faits }) => faits.proche === undefined));
+  const cartes = jugees(c, [comparer]);
+  assert.equal(cartes.length, 1);
+  assert.equal(cartes[0].faits.dossier, 'Mode/clair/a');
+  assert.equal(cartes[0].faits.candidats, 'Mode/sombre/b');
 });
 
-test('un dossier renommé donne le nom proche quand un seul nom de l’autre groupe a le même dernier segment et un seul segment différent', () => {
+test('un dossier renommé absorbe les cartes de ses feuilles', () => {
   const c = libre([collection('Mode')], [
     variable('s-1', 'sombre/puce/primaire/survol-action/fond', 'Mode'), variable('c-1', 'clair/puce/primaire/survol-fermable/fond', 'Mode'),
     variable('c-2', 'clair/puce/secondaire/survol-fermable/fond', 'Mode'),
   ]);
-  const carte = jugees(c, [comparer]).find(({ faits }) => faits.cle === 's-1')!;
-  assert.equal(carte.faits.proche, 'Mode/clair/puce/primaire/survol-fermable/fond');
+  const cartes = jugees(c, [comparer]);
+  assert.equal(cartes.length, 2);
+  assert.ok(cartes.every(({ faits }) => faits.genre === 'dossier-d-un-seul-cote'));
 });
 
-test('deux dossiers renommés possibles ne donnent aucun nom proche', () => {
+test('deux dossiers candidats restent sans choix de correspondance', () => {
   const c = libre([collection('Mode')], [
     variable('s-1', 'sombre/puce/non-choisie/fond', 'Mode'), variable('c-1', 'clair/puce/choisie-non/fond', 'Mode'), variable('c-2', 'clair/puce/choisie-oui/fond', 'Mode'),
   ]);
-  const carte = jugees(c, [comparer]).find(({ faits }) => faits.cle === 's-1')!;
-  assert.equal(carte.faits.proche, undefined);
+  const cartes = jugees(c, [comparer]);
+  assert.equal(cartes.length, 2);
+  assert.ok(cartes.every(({ faits }) => faits.candidats === 'Mode/sombre/puce/non-choisie' && faits.proche === undefined));
 });
 
 test('le nom le plus proche est celui dont le dernier segment a la plus petite distance d’édition, puis l’ordre alphabétique', () => {

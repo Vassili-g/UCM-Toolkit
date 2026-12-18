@@ -94,14 +94,14 @@ export interface ConstatAFaire {
 }
 
 type GenreDeConstat =
-  | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias' | 'alias-attendu' | 'alias-entre-groupes' | 'nom-d-un-seul-cote' | 'style-hors-du-jeu' | 'texte-avec-espace'
+  | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias' | 'alias-attendu' | 'alias-entre-groupes' | 'nom-d-un-seul-cote' | 'dossier-d-un-seul-cote' | 'style-hors-du-jeu' | 'texte-avec-espace'
   | 'variable-absente' | 'cran-absent' | 'cran' | 'couche' | 'valeur-directe' | 'mode-du-theme' | 'type' | 'mal-rangee'
   | 'variable-inconnue' | 'rampe-autre-palette' | 'branche-de-mode' | 'sens-partage' | 'theme-en-double' | 'role-en-double' | 'cible-inaccessible'
   | 'theme-non-reconnu' | 'scopes' | 'lien-manquant' | 'lien-a-corriger' | 'palette-a-choisir' | 'charte-a-choisir' | 'rampe-a-completer' | 'alias-de-composant' | 'vocabulaire-du-nom';
 
 const GENRES_DECLARES: readonly GenreDeConstat[] = [
   'vocabulaire-du-nom',
-  'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias', 'alias-attendu', 'alias-entre-groupes', 'nom-d-un-seul-cote', 'style-hors-du-jeu', 'texte-avec-espace',
+  'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias', 'alias-attendu', 'alias-entre-groupes', 'nom-d-un-seul-cote', 'dossier-d-un-seul-cote', 'style-hors-du-jeu', 'texte-avec-espace',
   'variable-absente', 'cran-absent', 'cran', 'couche', 'valeur-directe', 'mode-du-theme', 'type', 'mal-rangee',
   'variable-inconnue', 'rampe-autre-palette', 'branche-de-mode', 'sens-partage', 'theme-en-double', 'role-en-double', 'cible-inaccessible',
   'theme-non-reconnu', 'scopes', 'lien-manquant', 'lien-a-corriger', 'palette-a-choisir', 'charte-a-choisir', 'rampe-a-completer', 'alias-de-composant',
@@ -137,6 +137,7 @@ const GROUPE_DU_GENRE: Readonly<Record<GenreDeConstat, GroupeDeCarte>> = {
   'alias-attendu': 'alias',
   'alias-entre-groupes': 'alias',
   'nom-d-un-seul-cote': 'modes',
+  'dossier-d-un-seul-cote': 'modes',
   'style-hors-du-jeu': 'textes',
   'texte-avec-espace': 'textes',
 };
@@ -408,6 +409,12 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
       const proche = fait(constat, 'proche');
       return [T.nomAbsent(fait(constat, 'autreGroupe'), fait(constat, 'nom')), ...(proche === '' ? [] : [` ${T.nomProche}`, { chemin: proche }, '.'] as const)];
     }
+    case 'dossier-d-un-seul-cote': {
+      const T = TEXTES.paireDeGroupes;
+      const candidats = fait(constat, 'candidats').split('\n').filter(Boolean);
+      return [T.dossierDebut, { chemin: fait(constat, 'dossier') }, T.dossierFin(fait(constat, 'groupe'), fait(constat, 'autreGroupe'), fait(constat, 'nombre')),
+        ...(candidats.length === 0 ? [] : [T.dossiersCandidats(fait(constat, 'autreGroupe')), ...candidats.flatMap((chemin, i) => [i === 0 ? '' : ', ', { chemin }]), '.'])];
+    }
     case 'style-hors-du-jeu':
       return phraseDUnStyleDuJeu(constat);
     case 'texte-avec-espace': {
@@ -511,6 +518,8 @@ function statutDe(genre: GenreDeConstat, lecture: Lecture): string | null {
       return TEXTES.paireDeGroupes.gesteDuLien(fait(constat, 'groupe'));
     case 'nom-d-un-seul-cote':
       return TEXTES.paireDeGroupes.gesteDeLaDifference;
+    case 'dossier-d-un-seul-cote':
+      return TEXTES.paireDeGroupes.gesteDuDossier;
     case 'style-hors-du-jeu': {
       const champ = TEXTES.jeuDeStyles.champs[fait(constat, 'champ')];
       return champ === undefined ? null : TEXTES.jeuDeStyles.geste(champ.complement, champ.voulue);
@@ -713,7 +722,7 @@ export function lireLesConstats(constats: readonly Constat[], noms: Noms): reado
       ...(ciblage === undefined ? {} : { ciblage }),
       faits: faitsDe(genre, lecture),
       variable: SANS_VARIABLE.includes(genre) || variable === null ? null : { nom: variable.nom, cle: variable.cle },
-      ...(genre === 'alias-entre-groupes' ? { ecart: 'lien' as const } : genre === 'nom-d-un-seul-cote' ? { ecart: 'difference' as const } : genre === 'style-hors-du-jeu' ? { ecart: 'jeu' as const } : genre === 'texte-avec-espace' ? { ecart: 'espace' as const } : {}),
+      ...(genre === 'alias-entre-groupes' ? { ecart: 'lien' as const } : (genre === 'nom-d-un-seul-cote' || genre === 'dossier-d-un-seul-cote') ? { ecart: 'difference' as const } : genre === 'style-hors-du-jeu' ? { ecart: 'jeu' as const } : genre === 'texte-avec-espace' ? { ecart: 'espace' as const } : {}),
       role: genre === 'variable-absente' ? (variableDuThemeReconnue(fait(constat, 'variable')) ?? null) : null,
       choix: choixDe(genre, lecture),
       variables: [],

@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { traiterAvec, oublierLaLectureGardee } from '../src/sandbox/structure';
+import { accesDeStructure } from './outils/accesDeStructure';
+import type { CatalogueDeReference, ChoixDePaire } from '@ucm-kit/core/controles';
+import type { PluginMessage } from '../src/messages';
+import { lireLesConstats } from '../src/ui/structure/lecture';
+test('le dossier rend sa phrase, ses chemins et le geste de différence', () => {
+ const carte = lireLesConstats([{ id: 'd', code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [], faits: { genre: 'dossier-d-un-seul-cote', dossier: 'Thème/clair/neuf', nombre: 2, groupe: 'clair', autreGroupe: 'sombre', candidats: 'Thème/sombre/autre' } }], { nom: () => null, cle: () => null })[0];
+ assert.ok(carte);
+ assert.equal(carte.ecart, 'difference');
+ assert.match(JSON.stringify(carte), /ses 2 variables/);
+ assert.match(JSON.stringify(carte), /Renommez le dossier/);
+ assert.match(JSON.stringify(carte), /"chemin":"Thème\/sombre\/autre"/);
+});
+test('Garder range le dossier et conserve ses variables absorbées', async () => {
+ oublierLaLectureGardee();
+ const catalogue: CatalogueDeReference = { version: 1, library: null, architecture: 'libre', collections: [{ cle: 'theme', nom: 'Thème', role: null, modes: [], etat: 'lue' }], variables: ['clair/neuf/fond', 'clair/base/fond', 'sombre/base/fond'].map(nom => ({ cle: nom, nom, collection: 'theme', type: 'COLOR', etat: 'presente' })) };
+ let choix: ChoixDePaire = { collection: 'Thème', a: 'clair', b: 'sombre', choix: 'comparer', exceptions: [] };
+ const demandes: unknown[] = [];
+ const messages: PluginMessage[] = [];
+ const acces = accesDeStructure({ horsUcm: () => true, catalogueLibre: async () => catalogue, choixDePaires: () => [choix], garderUnEcart: (_c, ecart) => { demandes.push(ecart); choix = { ...choix, exceptions: [ecart.exception] }; return true; } });
+ const traiter = traiterAvec(acces);
+ const contexte = { figma: {} as PluginAPI, envoyer: (message: PluginMessage) => { messages.push(message); }, surveillerLeDocument: () => {} };
+ await traiter({ type: 'lire-structure', demande: 1 }, contexte);
+ const avant = messages.find(m => m.type === 'structure');
+ assert.ok(avant && avant.type === 'structure');
+ const carte = avant.constats.find(c => c.faits.genre === 'dossier-d-un-seul-cote');
+ assert.ok(carte);
+ messages.length = 0;
+ await traiter({ type: 'garder-un-ecart-de-paire', demande: 2, constat: carte.id }, contexte);
+ assert.deepEqual(demandes, [{ collection: 'Thème', a: 'clair', b: 'sombre', exception: 'dossier:clair/neuf' }]);
+ const apres = messages.find(m => m.type === 'structure');
+ assert.ok(apres && apres.type === 'structure');
+ assert.equal(apres.constats.some(c => c.faits.genre === 'nom-d-un-seul-cote' || c.id === carte.id), false);
+});

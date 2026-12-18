@@ -5,7 +5,7 @@
  *
  * `pairesDeGroupesAProposer` applique la règle de proposition (trois seuils nommés ci-dessous). `controlerLesPairesDeGroupes` juge les
  * paires à « Comparer » : un C63 `alias-entre-groupes` par variable qui est un alias d'une variable de l'autre groupe, un C63
- * `nom-d-un-seul-cote` par variable dont le nom manque à l'autre groupe, avec le nom le plus proche (même dossier, plus petite distance
+ * `dossier-d-un-seul-cote` par dossier absent de l'autre groupe, puis `nom-d-un-seul-cote` par variable restante dont le nom manque à l'autre groupe, avec le nom le plus proche (même dossier, plus petite distance
  * d'édition sur le dernier segment, puis ordre alphabétique). Une exception rangée retire la carte ; aucun constat ne porte de correction.
  */
 import { cheminDansLaCollection, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
@@ -239,14 +239,53 @@ export const FAIT_GARDE = { garde: 'oui' } as const;
 /** Vrai quand le constat rend un écart dont l'exception est rangée (paires de groupes, jeux de styles, espaces). */
 export const estUnEcartGarde = (constat: Pick<Constat, 'faits'>): boolean => constat.faits.garde === FAIT_GARDE.garde;
 
+/** Les dossiers les plus hauts absents de l'autre groupe, dans l'ordre du catalogue. */
+function dossiersSeuls(ici: NomsDuGroupe, la: NomsDuGroupe): string[] {
+  const dossiers = (noms: NomsDuGroupe): Set<string> => {
+    const resultat = new Set<string>();
+    for (const nom of noms.keys()) {
+      const segments = segmentsDuChemin(nom);
+      for (let n = 1; n < segments.length; n += 1) resultat.add(segments.slice(0, n).join('/'));
+    }
+    return resultat;
+  };
+  const locaux = dossiers(ici);
+  const autres = dossiers(la);
+  return [...locaux].filter(dossier => {
+    const parent = segmentsDuChemin(dossier).slice(0, -1).join('/');
+    return !autres.has(dossier) && (parent === '' || autres.has(parent));
+  });
+}
+
 function constatsDuCote(
-  catalogue: CatalogueDeReference, choix: ChoixDePaire, ici: CoteDeLaPaire, la: CoteDeLaPaire, clesDeLaCollection: ReadonlySet<string>, avecLesGardes: boolean,
+  catalogue: CatalogueDeReference, choix: ChoixDePaire, ici: CoteDeLaPaire, la: CoteDeLaPaire, clesDeLaCollection: ReadonlySet<string>, avecLesGardes: boolean, dossiers: readonly string[], autresDossiers: readonly string[], dejaCandidats: Set<string>, second: boolean,
 ): Constat[] {
   const constats: Constat[] = [];
   const identite = JSON.stringify([choix.collection, choix.a, choix.b]);
   const enTete = { collection: choix.collection, groupeA: choix.a, groupeB: choix.b, groupe: dernierSegment(ici.groupe), autreGroupe: dernierSegment(la.groupe) };
   const tete = segmentsDuChemin(la.groupe);
   const seulsDeLAutre = [...la.noms.keys()].filter((nom) => !ici.noms.has(nom));
+  for (const dossier of dossiers) {
+    const parent = segmentsDuChemin(dossier).slice(0, -1).join('/');
+    const candidats = autresDossiers.filter(autre => segmentsDuChemin(autre).slice(0, -1).join('/') === parent).sort((a, b) => a.localeCompare(b));
+    if (!second) for (const candidat of candidats) dejaCandidats.add(candidat);
+    if (second && dejaCandidats.has(dossier)) continue;
+    const variables = [...ici.noms].filter(([nom]) => nom.startsWith(`${dossier}/`));
+    const variable = variables[0][1];
+    const chemin = [...segmentsDuChemin(ici.groupe), ...segmentsDuChemin(dossier)].join('/');
+    const exception = `dossier:${chemin}`;
+    const gardee = choix.exceptions.includes(exception);
+    if (gardee && !avecLesGardes) continue;
+    const montre = (cote: CoteDeLaPaire, relatif: string): string => {
+      const [nom, feuille] = [...cote.noms].find(([nom]) => nom.startsWith(`${relatif}/`))!;
+      return cheminDe(catalogue, feuille).slice(0, -(nom.length - relatif.length));
+    };
+    constats.push({
+      id: `C63:${variable.collection}|${chemin}:dossier-d-un-seul-cote:${identite}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
+      faits: { genre: 'dossier-d-un-seul-cote', dossier: montre(ici, dossier), nombre: variables.filter(([nom]) => !la.noms.has(nom)).length,
+        candidats: candidats.map(candidat => montre(la, candidat)).join('\n'), exception, ...enTete, ...(gardee ? FAIT_GARDE : {}) },
+    });
+  }
   for (const [nom, variable] of ici.noms) {
     const chemin = segmentsDe(catalogue, variable).join('/');
     const collection = collectionParCle(catalogue, variable.collection);
@@ -267,7 +306,7 @@ function constatsDuCote(
       }
       break;
     }
-    if (la.noms.has(nom)) continue;
+    if (la.noms.has(nom) || dossiers.some(dossier => nom.startsWith(`${dossier}/`))) continue;
     const exception = `nom:${chemin}`;
     const gardee = choix.exceptions.includes(exception);
     if (gardee && !avecLesGardes) continue;
@@ -300,7 +339,10 @@ export function controlerLesPairesDeGroupes(catalogue: CatalogueDeReference, cho
     const a: CoteDeLaPaire = { groupe: paire.a, noms: nomsDuGroupe(catalogue, variables, paire.a) };
     const b: CoteDeLaPaire = { groupe: paire.b, noms: nomsDuGroupe(catalogue, variables, paire.b) };
     if (a.noms.size === 0 || b.noms.size === 0) continue;
-    constats.push(...constatsDuCote(catalogue, paire, a, b, cles, options.gardes === true), ...constatsDuCote(catalogue, paire, b, a, cles, options.gardes === true));
+    const dossiersA = dossiersSeuls(a.noms, b.noms);
+    const dossiersB = dossiersSeuls(b.noms, a.noms);
+    const candidats = new Set<string>();
+    constats.push(...constatsDuCote(catalogue, paire, a, b, cles, options.gardes === true, dossiersA, dossiersB, candidats, false), ...constatsDuCote(catalogue, paire, b, a, cles, options.gardes === true, dossiersB, dossiersA, candidats, true));
   }
   return constats;
 }
