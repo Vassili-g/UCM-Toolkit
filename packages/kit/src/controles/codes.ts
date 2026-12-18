@@ -43,7 +43,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C24', familles: ['liaisons'], types: ['corriger'], sens: 'Un layer lie un token d’un autre rôle que celui qu’il attend, ou ne reprend pas la liaison du variant modèle.', structureLibre: true },
   { code: 'C25', familles: ['liaisons'], types: ['corriger'], sens: 'Une peinture unie visible n’est liée à aucun token.', structureLibre: true },
   { code: 'C29', familles: ['tailles'], types: ['corriger'], sens: 'Une longueur écrite en dur n’est liée à aucune variable.', structureLibre: true },
-  { code: 'C30', familles: ['liaisons', 'tailles', 'typographie', 'tokens'], types: ['corriger', 'bloquant'], sens: 'Le moteur de l’exporteur relève une valeur ou une liaison de variable à corriger dans Figma.', structureLibre: true },
+  { code: 'C30', familles: ['liaisons', 'tailles', 'typographie', 'tokens'], types: ['corriger', 'verifier', 'bloquant'], sens: 'Le moteur de l’exporteur relève une valeur ou une liaison de variable à corriger dans Figma.', structureLibre: true },
   { code: 'C31', familles: ['variants'], types: ['verifier', 'info'], sens: 'Une combinaison de valeurs d’axes n’existe dans aucun variant.', structureLibre: true },
   { code: 'C32', familles: ['tokens'], types: ['verifier'], sens: 'Un token du composant est inutilisé, sans variant, illisible ou écrit avec une forme tolérée à remplacer.' },
   { code: 'C33', familles: ['variants'], types: ['verifier'], sens: 'Un variant n’a aucun token d’une famille que les autres variants ont.' },

@@ -123,8 +123,9 @@ C93 garde la règle de dessin décrite dans « Liaisons sans effet » et son éc
 
 La structure et les clés des calques gardent leur règle, sans lire la grammaire UCM.
 C30 et C35 viennent du moteur de l'Exporter, par `constatsDuMoteur` : C30 garde le fait
-physique sans correction ni blocage, et un champ que C25 ou C29 jugent déjà ne donne
-pas de second constat ; C35 garde le périmètre d'aujourd'hui, un calque masqué que le
+physique, à vérifier, sans correction ni blocage, avec un geste qui ne fait pas obligation
+de lier la valeur (`ACTION_DU_C30_LIBRE`). Un champ que C25 ou C29 jugent déjà ne donne
+pas de second constat, et le champ d'un style d'effets reste à C95 ; C35 garde le périmètre d'aujourd'hui, un calque masqué que le
 moteur signale ou une propriété qui pilote une visibilité. C31 regroupe les combinaisons
 absentes par fait en structure libre, sans correction. Le plafond compte les faits.
 C83 compare les propriétés de variant de la pièce non exposée à celles de l'hôte par

@@ -69,6 +69,9 @@ const titreSansLesNoms = (titre: string): string => titre.replace(/«[^»]*»/g,
 
 const CODE_DU_POINT_INCONNU: CodeDuMoteur = 'C42';
 
+/** Le geste d'un C30 en structure libre, à la place de « Reliez-la à une variable, puis réexportez » du moteur. */
+export const ACTION_DU_C30_LIBRE = 'Une valeur écrite en dur peut rester ainsi. Liez-la à une variable si elle doit suivre vos tokens.';
+
 function regleDe(point: PointACorriger): Regle | null {
   const titre = titreSansLesNoms(point.titre);
   const elements = (point.elements ?? []).join(' ');
@@ -144,6 +147,13 @@ export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'par
     };
   });
   if (!options || options.architectureUcm) return constats;
+  // Hors UCM, une valeur en dur peut se publier telle quelle : C30 garde le fait, à vérifier, sans l'obligation UCM de tout lier. Le champ
+  // d'un style d'effets se juge au mode Tokens (C95) : le mode Composant ne le redit pas.
+  const libres = constats.flatMap((constat): Constat[] => {
+    if (constat.code !== 'C30') return [constat];
+    if (/^Style d’effets «/.test(String(constat.faits.titre ?? ''))) return [];
+    return [constat.type === 'bloquant' ? constat : { ...constat, type: 'verifier', faits: { ...constat.faits, action: ACTION_DU_C30_LIBRE } }];
+  });
   const suppressions: Constat[] = options.releve.variants.flatMap((variant) => variant.layers.flatMap((layer) => layer.liaisons.flatMap((liaison): Constat[] => {
     if (liaison.lecture !== 'supprimee') return [];
     const cible = liaison.surcharge ?? layer;
@@ -156,7 +166,7 @@ export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'par
         action: 'Remplacez la variable liée dans Figma.' },
     }];
   })));
-  return [...constats.filter(({ code }) => code !== 'C41'), ...suppressions];
+  return [...libres.filter(({ code }) => code !== 'C41'), ...suppressions];
 }
 
 /** Les champs Figma qu'un point de variable nomme dans son titre, sans les noms entre « ». */

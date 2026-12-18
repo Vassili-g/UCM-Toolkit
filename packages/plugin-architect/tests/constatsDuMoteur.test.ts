@@ -5,11 +5,11 @@ import test from 'node:test';
 import { analyserLeDessin } from '../../plugin-socle/tests/generateur/analyse';
 import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 
-import { CODES_DES_CONSTATS, type Constat } from '@ucm-kit/core/controles';
+import { CODES_DES_CONSTATS, type Constat, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 
 import { chaineAvecLePointDuMoteur, trouverUneCollisionDEmpreinte } from '../scripts/stress/f8-analyse/operateursMoteur';
-import { TABLE_DU_MOTEUR, constatsDuMoteur, sansLesDoublonsDuMoteur, sansLesPointsDUnProprietaire } from '../src/constatsDuMoteur';
+import { ACTION_DU_C30_LIBRE, TABLE_DU_MOTEUR, constatsDuMoteur, sansLesDoublonsDuMoteur, sansLesPointsDUnProprietaire } from '../src/constatsDuMoteur';
 import { ELEMENT_DE_LA_FAMILLE, elementDuConstat } from '../src/ui/panneau/elements';
 import { moteurAvec, point } from './outils/moteurDeTest';
 
@@ -252,4 +252,33 @@ test('le C42 d’une interaction porte la destination et ce que Figma en rend da
   assert.deepEqual(JSON.parse(String(constat.faits.destinations)), destinations);
   const [sans] = constatsDuMoteur(moteurAvec([point('non-exportes', 'Layer « Hover » : autre réglage.')]));
   assert.equal('destinations' in sans.faits, false);
+});
+
+const releveSansVariant = { variants: [] } as unknown as ReleveDeComposant;
+
+test('hors UCM, C30 est à vérifier et son geste ne fait pas obligation de tout lier (P46 5.11)', () => {
+  const points = [point('variables', 'Layer « Bordure », strokeWeight : aucune variable Figma n’est reliée.', { action: 'Reliez-la à une variable, puis réexportez.' })];
+  const [libre] = constatsDuMoteur(moteurAvec(points, { 0: ['l1'] }), new Set(), { releve: releveSansVariant, architectureUcm: false });
+  assert.equal(libre.code, 'C30');
+  assert.equal(libre.type, 'verifier');
+  assert.equal(libre.faits.action, ACTION_DU_C30_LIBRE);
+  assert.doesNotMatch(String(libre.faits.action), /réexportez/);
+  const [ucm] = constatsDuMoteur(moteurAvec(points, { 0: ['l1'] }), new Set(), { releve: releveSansVariant, architectureUcm: true });
+  assert.equal(ucm.type, 'corriger');
+  assert.equal(ucm.faits.action, 'Reliez-la à une variable, puis réexportez.');
+});
+
+test('hors UCM, un champ de style d’effets reste à C95 : le mode Composant ne le redit pas (P46 5.11)', () => {
+  const points = [
+    point('variables', 'Style d’effets « Ombre douce », color : aucune variable associée.'),
+    point('non-exportes', 'Style d’effets « Ombre douce » : l’effet texture n’est pas pris en charge.'),
+    point('variables', 'Layer « Fond », opacity : aucune variable Figma n’est reliée.'),
+  ];
+  const libres = constatsDuMoteur(moteurAvec(points), new Set(), { releve: releveSansVariant, architectureUcm: false });
+  assert.deepEqual(libres.map(({ code, faits }) => [code, faits.titre]), [
+    ['C42', 'Style d’effets « Ombre douce » : l’effet texture n’est pas pris en charge.'],
+    ['C30', 'Layer « Fond », opacity : aucune variable Figma n’est reliée.'],
+  ]);
+  const ucm = constatsDuMoteur(moteurAvec(points), new Set(), { releve: releveSansVariant, architectureUcm: true });
+  assert.equal(ucm.filter(({ code }) => code === 'C30').length, 2, 'la structure UCM garde son comportement');
 });

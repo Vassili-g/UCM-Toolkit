@@ -112,7 +112,7 @@ export interface Constat {
    * Le constat devine une intention : l'état relevé peut être un oubli ou un choix voulu, et le designer peut dire qu'il le garde (« Garder »,
    * sans justification). Posé seulement quand la couleur gardée est liée à un token, que le contrat publie comme une couleur réelle : une
    * peinture libre n'entre jamais dans le contrat (FORMAT.md, « Couleurs d'une pièce »). C87, C88 et C92. Architect le pose aussi sur le
-   * C42 du moteur « L'instance est absente des variants suivants » : le contrat décrit chaque variant exactement, l'absence peut être voulue.
+   * C42 du moteur « « X » n'est que dans N variants sur M » : le contrat décrit chaque variant exactement, l'absence peut être voulue.
    */
   gardable?: true;
 }
