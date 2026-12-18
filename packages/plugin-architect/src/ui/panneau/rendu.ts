@@ -5,7 +5,7 @@
  *
  * Le chevron d'une bande suit la règle du socle : à droite replié, vers le bas ouvert, sous `aria-expanded`.
  */
-import { creerIcone, libelleDuType } from 'ucm-plugin-socle/src/ui/Alerte';
+import { creerIcone, libelleDuType, poserTon } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerBande, creerBandeTenue, creerGroupeDePuces, creerPuce } from 'ucm-plugin-socle/src/ui/Bande';
 import { creerSigne, type TailleDeSigne } from 'ucm-plugin-socle/src/ui/Signe';
 
@@ -108,6 +108,18 @@ export function creerSectionInformations({ ouverte, basculer, lignes, nombre }: 
   section.dataset.element = 'informations';
   const bande = creerBande({ signe: creerSigne('information', { taille: 24 }), libelle: TEXTES.informationsDuPanneau.titre, nombre, ouverte }, basculer);
   section.append(bande);
+  if (ouverte) section.append(...lignes());
+  return section;
+}
+
+/** Les constats gardés, repliables comme les informations, avec le signe de leur carte. */
+export function creerSectionGardes({ ouverte, basculer, lignes, nombre }: OptionsDeLaSectionInformations): HTMLElement {
+  const section = document.createElement('div');
+  section.className = 'section-element';
+  section.dataset.element = 'gardes';
+  const signe = creerSigne('applique', { taille: 24 });
+  poserTon(signe, 'tenu');
+  section.append(creerBande({ signe, libelle: TEXTES.aFaireDuComposant.gardes, nombre, ouverte }, basculer));
   if (ouverte) section.append(...lignes());
   return section;
 }

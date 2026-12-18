@@ -30,7 +30,7 @@ import { correctionsDuConstat } from '../ignores/modele';
 import { elementDuConstat, estUneInformation, nombreDePoints, sansLesBloquants, type ElementDuPanneau, type IdDElement, type PanneauParElements } from '../panneau/elements';
 import { ligneDInformation } from '../panneau/informations';
 import { constatAvecSesReponses, panneauDeLAnalyse, pointsDeLAnalyse } from '../panneau/points';
-import { creerEnTeteDesBloquants, creerSection, creerSectionInformations, creerSectionTenue, creerSommaire } from '../panneau/rendu';
+import { creerEnTeteDesBloquants, creerSection, creerSectionInformations, creerSectionGardes, creerSectionTenue, creerSommaire } from '../panneau/rendu';
 import { monterLesQuestions } from '../questions';
 import { TEXTES } from '../textes';
 import { telecharger } from '../telechargement';
@@ -144,6 +144,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
   const choixDeSections = new Map<IdDElement, boolean>();
   /** La section Informations arrive repliée ; le designer l'ouvre pour le sujet `sujetDesChoix`. */
   let informationsOuvertes = false;
+  let gardesOuverts = false;
   let sujetDesChoix = '';
   /** Le rapport : au repos, en préparation chez le sandbox, ou échoué. */
   let etatDuRapport: 'repos' | 'prepare' | 'echoue' = 'repos';
@@ -260,6 +261,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
       sujetDesChoix = sujet;
       choixDeSections.clear();
       informationsOuvertes = false;
+      gardesOuverts = false;
       etatDuRapport = 'repos';
     }
     const { contexte, panneau } = panneauDeLAnalyse(etat, lecture, analyse);
@@ -395,7 +397,14 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     const ignoresMontres = tout ? ignores : ignores.filter((constat) => elementDuConstat(constat) === choisi);
     const visible = tout ? null : { cartes: montres.flatMap(correctionsDe), element: TEXTES.elementsDuPanneau.libelles[choisi] };
     sommaireHote.replaceChildren(...(panneau.elements.length > 0 ? [creerSommaire(panneau.elements, choisi, choisir)] : []));
-    listeHote.replaceChildren(...(analyse.perimee ? [resultatDuLotEcrit(analyse)].filter((ligne): ligne is HTMLElement => ligne !== null) : []), ...corrections.cartes(appliquees), ...aucunVisible, ...enTete, ...sections, ...tenus, ...informations, ...aFaire.ignores(ignoresMontres), ...(cartes.length > 0 && !provisoire ? [corrections.pied(visible)] : []), ...(!provisoire && !analyse.perimee && analyse.constats.length > 0 ? [pied(analyse)] : []));
+    listeHote.replaceChildren(...(analyse.perimee ? [resultatDuLotEcrit(analyse)].filter((ligne): ligne is HTMLElement => ligne !== null) : []), ...corrections.cartes(appliquees), ...aucunVisible, ...enTete, ...sections, ...tenus, ...informations, ...aFaire.ignores(ignoresMontres, (lignes, nombre) => creerSectionGardes({
+      ouverte: gardesOuverts, lignes, nombre,
+      basculer: (suite) => {
+        gardesOuverts = suite;
+        dessiner();
+        for (const section of Array.from(listeHote.querySelectorAll<HTMLElement>('.section-element'))) if (section.dataset.element === 'gardes') section.querySelector<HTMLElement>('.bande-element')?.focus();
+      },
+    })), ...(cartes.length > 0 && !provisoire ? [corrections.pied(visible)] : []), ...(!provisoire && !analyse.perimee && analyse.constats.length > 0 ? [pied(analyse)] : []));
   }
 
   /** « Aucun constat visible, N ignorés. », au-dessus des ignorés qui restent atteignables. */
