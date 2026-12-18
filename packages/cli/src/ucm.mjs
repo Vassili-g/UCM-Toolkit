@@ -97,10 +97,10 @@ export const COMMANDES = [
   {
     nom: "tokens references",
     usage: "ucm tokens references [--verifier] <fichiers…>",
-    role: "remplace \"{chemin}\" par \"var(--nom)\" dans le code",
+    role: "remplace les références de tokens dans le code et les feuilles .css, .scss et .less",
     options: [
       { nom: "--verifier", role: "n'écrit rien, sort en 1 s'il reste une référence à\nremplacer ou un cas laissé" },
-      { nom: "<fichiers>", role: "les fichiers de code à réécrire" },
+      { nom: "<fichiers>", role: "les fichiers de code ou les feuilles à réécrire" },
     ],
   },
   {

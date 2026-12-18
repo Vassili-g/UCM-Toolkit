@@ -1,8 +1,10 @@
 /**
- * `ucm tokens references` : remplace dans le code chaque chaîne `"{chemin}"` par
- * `"var(--nom)"`, avec le nom que `nomsCssDesTokens` donne à ce chemin.
+ * `ucm tokens references` remplace les références par les noms de `nomsCssDesTokens`.
+ * Dans le code, chaque chaîne entière `"{chemin}"` devient `"var(--nom)"`.
+ * Dans les valeurs des feuilles `.css`, `.scss` et `.less`, `{chemin}` devient `var(--nom)`.
+ * Une référence entière entre guillemets y perd ses guillemets.
  *
- * Seule une chaîne dont tout le contenu est une référence se remplace. Une
+ * Dans le code, seule une chaîne dont tout le contenu est une référence se remplace. Une
  * référence absente de `tokens.json`, prise dans une chaîne plus longue ou un
  * gabarit, ou passée en argument d'un appel reste en place et se nomme : le
  * code que la commande ne sait pas réécrire sans deviner revient au développeur.
@@ -10,7 +12,7 @@
  * référence restante, 2 invocation ou configuration fautive.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { relative, resolve } from "node:path";
+import { extname, relative, resolve } from "node:path";
 
 import { isTokenReference, referencesDansUnTexte } from "@ucm-kit/core/format";
 import { cheminDeReference, indexerTokensDtcg, libelleNombre, lireConfiguration, lireJsonDuDepot, nomsCssDesTokens } from "@ucm-kit/core/lecteurs";
@@ -83,6 +85,58 @@ function litteraux(texte) {
 
 const ligneDe = (texte, position) => texte.slice(0, position).split("\n").length;
 
+/** Les références des valeurs de déclaration, hors commentaires et sélecteurs. */
+function referencesDeFeuille(texte, commentairesDeLigne) {
+  const references = new Map([...texte.matchAll(referencesDansUnTexte())].map((match) => [match.index, match[0]]));
+  const trouvees = [];
+  let profondeur = 0;
+  let parentheses = 0;
+  let valeur = false;
+  let i = 0;
+  while (i < texte.length) {
+    const c = texte[i];
+    if (c === "/" && texte[i + 1] === "*") {
+      const fin = texte.indexOf("*/", i + 2);
+      i = fin === -1 ? texte.length : fin + 2;
+      continue;
+    }
+    if (commentairesDeLigne && c === "/" && texte[i + 1] === "/") {
+      const fin = texte.indexOf("\n", i);
+      i = fin === -1 ? texte.length : fin;
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      const debut = i;
+      i += 1;
+      while (i < texte.length && texte[i] !== c) i += texte[i] === "\\" ? 2 : 1;
+      if (valeur && texte[i] === c) trouvees.push({ debut, fin: i, guillemet: c });
+    } else if (valeur && references.has(i)) {
+      const reference = references.get(i);
+      trouvees.push({ debut: i, fin: i + reference.length - 1, guillemet: "" });
+      i += reference.length;
+      continue;
+    } else if (c === "(") {
+      parentheses += 1;
+    } else if (c === ")") {
+      parentheses = Math.max(0, parentheses - 1);
+    } else if (parentheses === 0) {
+      if (c === "{") {
+        profondeur += 1;
+        valeur = false;
+      } else if (c === "}") {
+        profondeur = Math.max(0, profondeur - 1);
+        valeur = false;
+      } else if (c === ";") {
+        valeur = false;
+      } else if (c === ":" && profondeur > 0) {
+        valeur = true;
+      }
+    }
+    i += 1;
+  }
+  return trouvees;
+}
+
 /** Le nom CSS de chaque chemin, lu dans la table que le kit donne. */
 function nomsParChemin(parNom) {
   const parChemin = new Map();
@@ -91,13 +145,15 @@ function nomsParChemin(parNom) {
 }
 
 /** Le texte réécrit d'un fichier, ses références remplacées et ses cas laissés, chacun avec sa ligne. */
-function traiter(texte, index, noms) {
+function traiter(texte, index, noms, extension) {
   let sortie = "";
   let curseur = 0;
   const remplacees = [];
   const laissees = [];
-  for (const { debut, fin, guillemet } of litteraux(texte)) {
-    const contenu = texte.slice(debut + 1, fin);
+  const feuille = [".css", ".scss", ".less"].includes(extension);
+  const candidats = feuille ? referencesDeFeuille(texte, extension !== ".css") : litteraux(texte);
+  for (const { debut, fin, guillemet } of candidats) {
+    const contenu = texte.slice(debut + guillemet.length, fin + 1 - guillemet.length);
     const ligne = ligneDe(texte, debut);
     if (guillemet === "`") {
       for (const [reference] of contenu.matchAll(referencesDansUnTexte())) {
@@ -105,12 +161,13 @@ function traiter(texte, index, noms) {
       }
     } else if (isTokenReference(contenu)) {
       const chemin = cheminDeReference(contenu);
-      if (texte.slice(0, debut).trimEnd().endsWith("(")) {
+      if (!feuille && texte.slice(0, debut).trimEnd().endsWith("(")) {
         laissees.push({ ligne, reference: contenu, raison: "passée en argument d'un appel" });
       } else if (!index.has(chemin)) {
         laissees.push({ ligne, reference: contenu, raison: "absente de tokens.json" });
       } else {
-        sortie += `${texte.slice(curseur, debut)}${guillemet}var(${noms.get(chemin)})${guillemet}`;
+        const delimiteur = feuille ? "" : guillemet;
+        sortie += `${texte.slice(curseur, debut)}${delimiteur}var(${noms.get(chemin)})${delimiteur}`;
         curseur = fin + 1;
         remplacees.push({ ligne, reference: contenu });
       }
@@ -198,7 +255,7 @@ export function tokensReferences(arguments_, {
   for (const [rang, fichier] of fichiers.entries()) {
     const nom = options.fichiers[rang];
     const original = readFileSync(fichier, "utf8");
-    const resultat = traiter(original, index, noms);
+    const resultat = traiter(original, index, noms, extname(fichier));
     for (const { ligne, reference, raison } of resultat.laissees) alerter(`${nom}:${ligne} : ${reference} reste en place, ${raison}.`);
     aSignaler += resultat.laissees.length;
     if (options.verifier) {
