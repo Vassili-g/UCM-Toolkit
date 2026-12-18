@@ -111,7 +111,7 @@ test('deux dossiers sans feuille commune rendent une carte avec candidat', () =>
   const c = libre([collection('Mode')], [variable('c-a', 'clair/a/un', 'Mode'), variable('s-b', 'sombre/b/deux', 'Mode')]);
   const cartes = jugees(c, [comparer]);
   assert.equal(cartes.length, 1);
-  assert.equal(cartes[0].faits.dossier, 'Mode/clair/a');
+  assert.equal(cartes[0].faits.dossiers, 'Mode/clair/a');
   assert.equal(cartes[0].faits.candidats, 'Mode/sombre/b');
 });
 
@@ -130,7 +130,7 @@ test('deux dossiers candidats restent sans choix de correspondance', () => {
     variable('s-1', 'sombre/puce/non-choisie/fond', 'Mode'), variable('c-1', 'clair/puce/choisie-non/fond', 'Mode'), variable('c-2', 'clair/puce/choisie-oui/fond', 'Mode'),
   ]);
   const cartes = jugees(c, [comparer]);
-  assert.equal(cartes.length, 2);
+  assert.equal(cartes.length, 1);
   assert.ok(cartes.every(({ faits }) => faits.candidats === 'Mode/sombre/puce/non-choisie' && faits.proche === undefined));
 });
 
@@ -214,4 +214,13 @@ test('retirer une exception la retire de sa paire seulement, et la carte revient
   assert.equal(controlerLesPairesDeGroupes(mode(), apres).some(({ faits }) => faits.cle === 's-puce'), true);
   assert.deepEqual(retirerUneException(rangees, 'Mode', 'clair', 'sombre', 'nom:inconnue'), lireLesChoixDePaires(rangees));
   assert.deepEqual(retirerUneException(rangees, 'Autre', 'clair', 'sombre', 'nom:sombre/puce/inactive'), lireLesChoixDePaires(rangees));
+});
+
+test('une paire supérieure écarte les sœurs sauf choix rangé', () => {
+ const variables = ['clair', 'sombre'].flatMap(cote => ['principal', 'secondaire'].flatMap(dossier => groupe('Thème', cote + '/onglet/' + dossier, 20)));
+ const c = libre([collection('Thème')], variables);
+ assert.deepEqual(pairesDeGroupesAProposer(c).map(({a,b}) => [a,b]), [['clair','sombre']]);
+ const rangee: ChoixDePaire = { collection: 'Thème', a: 'clair/onglet/principal', b: 'clair/onglet/secondaire', choix: 'comparer', exceptions: [] };
+ assert.equal(pairesDeGroupesAProposer(c, undefined, [rangee]).length, 2);
+ assert.equal(pairesDeGroupesAProposer(libre(c.collections, variables.filter(v => v.nom.startsWith('clair/')))).length, 1);
 });

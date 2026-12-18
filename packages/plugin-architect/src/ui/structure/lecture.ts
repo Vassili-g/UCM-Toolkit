@@ -412,7 +412,8 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
     case 'dossier-d-un-seul-cote': {
       const T = TEXTES.paireDeGroupes;
       const candidats = fait(constat, 'candidats').split('\n').filter(Boolean);
-      return [T.dossierDebut, { chemin: fait(constat, 'dossier') }, T.dossierFin(fait(constat, 'groupe'), fait(constat, 'autreGroupe'), fait(constat, 'nombre')),
+      const dossiers = fait(constat, 'dossiers').split('\n').filter(Boolean);
+      return [dossiers.length > 1 ? T.dossiersDebut : T.dossierDebut, ...dossiers.flatMap((chemin, i) => [i === 0 ? '' : ', ', { chemin }]), (dossiers.length > 1 ? T.dossiersFin : T.dossierFin)(fait(constat, 'groupe'), fait(constat, 'autreGroupe'), fait(constat, 'nombre')),
         ...(candidats.length === 0 ? [] : [T.dossiersCandidats(fait(constat, 'autreGroupe')), ...candidats.flatMap((chemin, i) => [i === 0 ? '' : ', ', { chemin }]), '.'])];
     }
     case 'style-hors-du-jeu':
