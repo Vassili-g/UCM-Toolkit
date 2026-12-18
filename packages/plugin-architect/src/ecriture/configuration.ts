@@ -3,7 +3,7 @@
  * document pour toute l'équipe du fichier : données partagées du nœud racine, sous `ESPACE_ARCHITECT`. Ce sont les seules écritures de
  * la configuration dans le document ; le niveau d'accessibilité, lui, est une préférence personnelle et reste dans `clientStorage`.
  */
-import { lireLeChoixDesJeux, lireLesChoixDePaires, lireLesReglesDAlias, texteDesChoixDePaires, texteDesReglesDAlias, texteDuChoixDesJeux, type ChoixDePaire, type ChoixDesJeux, type RegleDAlias } from '@ucm-kit/core/controles';
+import { lireLaFonction, lireLeChoixDesJeux, lireLesChoixDePaires, lireLesReglesDAlias, texteDesChoixDePaires, texteDesReglesDAlias, texteDuChoixDesJeux, type ChoixDePaire, type ChoixDesJeux, type RegleDAlias } from '@ucm-kit/core/controles';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import type { ChoixDeComposant } from '../messages/configuration';
 export type { ChoixDeComposant } from '../messages/configuration';
@@ -148,11 +148,12 @@ export function lireLesChoixDesComposants(api: PortDeLibraryChoisie): ChoixDeCom
     if (!Array.isArray(brut)) return [];
     return brut.flatMap((choix: unknown) => {
       if (!choix || typeof choix !== 'object') return [];
-      const { cle, nom, unites, mots, decoratifs } = choix as Record<string, unknown>;
+      const { cle, nom, unites, mots, decoratifs, fonction } = choix as Record<string, unknown>;
       const motsLus = lireLesMots(mots);
       const decoratifsLus = lireLesDecoratifs(decoratifs);
+      const fonctionLue = lireLaFonction(fonction);
       return typeof cle === 'string' && cle !== '' && typeof nom === 'string' && Array.isArray(unites) && unites.every((unite) => typeof unite === 'string')
-        ? [{ cle, nom, unites: normaliserLesCollections(unites), ...(motsLus ? { mots: motsLus } : {}), ...(decoratifsLus ? { decoratifs: decoratifsLus } : {}) }] : [];
+        ? [{ cle, nom, unites: normaliserLesCollections(unites), ...(motsLus ? { mots: motsLus } : {}), ...(decoratifsLus ? { decoratifs: decoratifsLus } : {}), ...(fonctionLue ? { fonction: fonctionLue } : {}) }] : [];
     });
   } catch { return []; }
 }
@@ -169,7 +170,9 @@ export function rangerLeChoixDuComposant(api: PortDeLibraryChoisie, cle: string,
     const mots = choix && lireLesMots(choix.mots);
     // Un choix sans `decoratifs` garde ceux déjà rangés (ranger-collections et ranger-mot ne les connaissent pas) ; une liste vide les efface.
     const decoratifs = choix && lireLesDecoratifs(choix.decoratifs === undefined ? lireLesChoixDesComposants(api).find((autre) => autre.cle === cle)?.decoratifs : choix.decoratifs);
-    if (choix !== null) choixRange.push({ cle, nom: choix.nom, unites: normaliserLesCollections(choix.unites), ...(mots ? { mots } : {}), ...(decoratifs ? { decoratifs } : {}) });
+    // La fonction suit la règle des décoratifs : un choix sans `fonction` garde celle déjà rangée, un champ vide l'efface.
+    const fonction = choix && lireLaFonction(choix.fonction === undefined ? lireLesChoixDesComposants(api).find((autre) => autre.cle === cle)?.fonction : choix.fonction);
+    if (choix !== null) choixRange.push({ cle, nom: choix.nom, unites: normaliserLesCollections(choix.unites), ...(mots ? { mots } : {}), ...(decoratifs ? { decoratifs } : {}), ...(fonction ? { fonction } : {}) });
     choixRange.sort((a, b) => a.cle.localeCompare(b.cle));
     const texte = choixRange.length === 0 ? '' : JSON.stringify(choixRange);
     if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsParComposant) !== texte) api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsParComposant, texte);

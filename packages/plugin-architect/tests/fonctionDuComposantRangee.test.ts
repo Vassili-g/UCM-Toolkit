@@ -1,0 +1,154 @@
+/**
+ * P46, lot 5.15-F1 : la fonction du composant (clic, propriété des états, valeur du focus, valeur désactivée, anneau) se range dans le choix
+ * du composant, se relit, périme l'analyse quand elle change, et la configuration propose les listes qu'elle remplit. Composant Bouton inventé.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
+import type { ReleveDeComposant } from '@ucm-kit/core/controles';
+
+import { lireLesChoixDesComposants } from '../src/ecriture/configuration';
+import type { PluginMessage } from '../src/messages';
+import { catalogueDeFigma, commencerUneAnalyse, curseurDeLAnalyse, journalDesChangements, reinitialiserLAnalyse, retenirLesCorrections } from '../src/sandbox/analyse';
+import { traiter } from '../src/sandbox/configuration';
+import type { Contexte } from '../src/sandbox/contexte';
+
+const CLE_COLLECTIONS = `${ESPACE_ARCHITECT}/${CLES_D_ARCHITECT.collectionsParComposant}`;
+
+function banc(donnees = new Map<string, string>()) {
+  const envoyes: PluginMessage[] = [];
+  const figma = {
+    clientStorage: { async getAsync() { return undefined; }, async setAsync() {} },
+    root: {
+      getSharedPluginData(espace: string, cle: string) { return donnees.get(`${espace}/${cle}`) ?? ''; },
+      setSharedPluginData(espace: string, cle: string, valeur: string) { donnees.set(`${espace}/${cle}`, valeur); },
+    },
+    currentPage: {},
+    variables: { getLocalVariableCollectionsAsync: async () => [], getLocalVariablesAsync: async () => [] },
+  };
+  const contexte: Contexte = { figma: figma as unknown as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} };
+  const derniere = () => envoyes.filter((m) => m.type === 'configuration').at(-1) as Extract<PluginMessage, { type: 'configuration' }>;
+  return { contexte, donnees, derniere, figma: figma as unknown as PluginAPI, envoyes };
+}
+
+const layer = (id: string, nom: string, parent: string | null) => ({ id, nom, type: 'FRAME', parent, liaisons: [], peintures: [] });
+const bouton = {
+  version: 1, jeu: { cle: 'bouton', id: 'jeu', nom: 'Bouton' },
+  proprietes: [
+    { nom: 'Etat', type: 'VARIANT', valeurs: ['repos', 'clavier', 'inactif'], defaut: 'repos' },
+    { nom: 'Taille', type: 'VARIANT', valeurs: ['petit', 'grand'], defaut: 'petit' },
+  ],
+  variants: [
+    { id: 'a', nom: 'Etat=repos, Taille=petit', valeurs: { Etat: 'repos', Taille: 'petit' }, layers: [layer('a1', 'Bouton', null), layer('a2', 'contour', 'a1')], modesEffectifs: {} },
+    { id: 'b', nom: 'Etat=clavier, Taille=petit', valeurs: { Etat: 'clavier', Taille: 'petit' }, layers: [layer('b1', 'Bouton', null), layer('b2', 'contour', 'b1'), layer('b3', 'halo', 'b1')], modesEffectifs: {} },
+  ],
+} as unknown as ReleveDeComposant;
+
+const fonction = (b: ReturnType<typeof banc>) => lireLesChoixDesComposants(b.figma).find((c) => c.cle === 'bouton')?.fonction;
+const demande = (champ: 'interactif' | 'proprieteDesEtats' | 'valeurDuFocus' | 'valeurDesactivee' | 'anneauDuFocus', reponse?: boolean | string | null) =>
+  ({ type: 'ranger-fonction' as const, composant: 'bouton', nom: 'Bouton', champ, ...(reponse === undefined ? {} : { reponse }) });
+
+async function changements(b: ReturnType<typeof banc>, message: Parameters<typeof traiter>[0]) {
+  reinitialiserLAnalyse();
+  const envoyes: PluginMessage[] = [];
+  const contexte: Contexte = { ...b.contexte, envoyer: (m) => { envoyes.push(m); b.envoyes.push(m); } };
+  const identite = commencerUneAnalyse('jeu', ['n'], contexte);
+  await traiter(message, contexte);
+  const entrees = journalDesChangements()!.depuis(curseurDeLAnalyse(identite) as number).filter((entree) => entree.nature === 'ecriture');
+  return { perimes: envoyes.filter((m) => m.type === 'perime').length, entrees: entrees.map((entree) => entree.origine) };
+}
+
+test('5.15-F1 : la fonction se range dans le choix du composant, se relit et se complète champ par champ', async () => {
+  const b = banc();
+  await traiter(demande('interactif', true), b.contexte);
+  await traiter(demande('proprieteDesEtats', 'Etat'), b.contexte);
+  await traiter(demande('valeurDuFocus', 'clavier'), b.contexte);
+  await traiter(demande('valeurDesactivee', 'inactif'), b.contexte);
+  await traiter(demande('anneauDuFocus', 'halo'), b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma), [{
+    cle: 'bouton', nom: 'Bouton', unites: [],
+    fonction: { interactif: true, proprieteDesEtats: 'Etat', valeurDuFocus: 'clavier', valeurDesactivee: 'inactif', anneauDuFocus: 'halo' },
+  }]);
+  await traiter(demande('anneauDuFocus', null), b.contexte);
+  await traiter(demande('interactif', false), b.contexte);
+  assert.deepEqual(fonction(b), { interactif: false, proprieteDesEtats: 'Etat', valeurDuFocus: 'clavier', valeurDesactivee: 'inactif', anneauDuFocus: null });
+  reinitialiserLAnalyse();
+});
+
+test('5.15-F1 : « À choisir » ne se range pas, et retire une réponse déjà rangée', async () => {
+  const b = banc();
+  await traiter(demande('proprieteDesEtats'), b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma), []);
+  assert.equal(b.donnees.has(CLE_COLLECTIONS), false);
+  await traiter(demande('proprieteDesEtats', 'Etat'), b.contexte);
+  await traiter(demande('valeurDesactivee', 'inactif'), b.contexte);
+  await traiter(demande('valeurDesactivee'), b.contexte);
+  assert.deepEqual(fonction(b), { proprieteDesEtats: 'Etat' });
+  reinitialiserLAnalyse();
+});
+
+test('5.15-F1 : changer la propriété des états efface ses valeurs et l’anneau, changer le focus efface l’anneau', async () => {
+  const b = banc();
+  for (const [champ, reponse] of [['proprieteDesEtats', 'Etat'], ['valeurDuFocus', 'clavier'], ['valeurDesactivee', 'inactif'], ['anneauDuFocus', 'halo']] as const) await traiter(demande(champ, reponse), b.contexte);
+  await traiter(demande('valeurDuFocus', 'repos'), b.contexte);
+  assert.deepEqual(fonction(b), { proprieteDesEtats: 'Etat', valeurDuFocus: 'repos', valeurDesactivee: 'inactif' });
+  await traiter(demande('proprieteDesEtats', 'Taille'), b.contexte);
+  assert.deepEqual(fonction(b), { proprieteDesEtats: 'Taille' });
+  await traiter(demande('proprieteDesEtats', null), b.contexte);
+  assert.deepEqual(fonction(b), { proprieteDesEtats: null });
+  reinitialiserLAnalyse();
+});
+
+test('5.15-F1 : les autres champs du choix (unités, mots, décoratifs) restent intacts, et la fonction survit à leurs rangements', async () => {
+  const brut = JSON.stringify([{ cle: 'bouton', nom: 'Bouton', unites: ['Tokens/button'], mots: { Etat: { clavier: 'focus' } }, decoratifs: ['fond'] }]);
+  const b = banc(new Map([[CLE_COLLECTIONS, brut]]));
+  await traiter(demande('interactif', true), b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma), [{ cle: 'bouton', nom: 'Bouton', unites: ['Tokens/button'], mots: { Etat: { clavier: 'focus' } }, decoratifs: ['fond'], fonction: { interactif: true } }]);
+  await traiter({ type: 'ranger-collections', composant: 'bouton', nom: 'Bouton', noms: ['Tokens/bouton'] }, b.contexte);
+  await traiter({ type: 'ranger-mot', composant: 'bouton', nom: 'Bouton', propriete: 'Etat', valeur: 'inactif', mot: 'disabled' }, b.contexte);
+  await traiter({ type: 'retirer-mot-decoratif', composant: 'bouton', nom: 'Bouton', mot: 'fond' }, b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma), [{
+    cle: 'bouton', nom: 'Bouton', unites: ['Tokens/bouton'], mots: { Etat: { clavier: 'focus', inactif: 'disabled' } }, fonction: { interactif: true },
+  }]);
+  reinitialiserLAnalyse();
+});
+
+test('5.15-F1 : un contenu rangé illisible ou orphelin est ignoré champ par champ', async () => {
+  const brut = JSON.stringify([{ cle: 'bouton', nom: 'Bouton', unites: [], fonction: { interactif: 'oui', valeurDuFocus: 'clavier', anneauDuFocus: 'halo', proprieteDesEtats: '' } }]);
+  const b = banc(new Map([[CLE_COLLECTIONS, brut]]));
+  assert.deepEqual(lireLesChoixDesComposants(b.figma), [{ cle: 'bouton', nom: 'Bouton', unites: [] }]);
+});
+
+test('5.15-F1 : un changement effectif périme l’analyse, la même réponse ou « À choisir » sans choix ne la périme pas', async () => {
+  assert.deepEqual(await changements(banc(), demande('interactif', true)), { perimes: 1, entrees: ['configuration'] });
+  const deja = banc(new Map([[CLE_COLLECTIONS, JSON.stringify([{ cle: 'bouton', nom: 'Bouton', unites: [], fonction: { interactif: true } }])]]));
+  assert.deepEqual(await changements(deja, demande('interactif', true)), { perimes: 0, entrees: [] });
+  assert.deepEqual(await changements(deja, demande('interactif', false)), { perimes: 1, entrees: ['configuration'] });
+  assert.deepEqual(await changements(banc(), demande('valeurDuFocus')), { perimes: 0, entrees: [] });
+  reinitialiserLAnalyse();
+});
+
+test('5.15-F1 : la configuration porte la fonction rangée et propose les propriétés, puis les calques du focus choisi', async () => {
+  reinitialiserLAnalyse();
+  const b = banc();
+  const identite = commencerUneAnalyse('bouton', [], b.contexte); retenirLesCorrections(identite, [], bouton);
+  await traiter({ type: 'lire-configuration' }, b.contexte);
+  assert.deepEqual(b.derniere().fonction, { proprietes: [{ nom: 'Etat', valeurs: ['repos', 'clavier', 'inactif'] }, { nom: 'Taille', valeurs: ['petit', 'grand'] }], calques: [] });
+  assert.equal(b.derniere().composant?.fonction, undefined);
+  await traiter(demande('proprieteDesEtats', 'Etat'), b.contexte);
+  await traiter(demande('valeurDuFocus', 'clavier'), b.contexte);
+  assert.deepEqual(b.derniere().composant?.fonction, { proprieteDesEtats: 'Etat', valeurDuFocus: 'clavier' });
+  assert.deepEqual(b.derniere().fonction?.calques, ['halo', 'Bouton', 'contour']);
+  reinitialiserLAnalyse();
+});
+
+test('5.15-F1 : le catalogue de l’analyse porte la fonction du composant analysé seulement', async () => {
+  reinitialiserLAnalyse();
+  const b = banc();
+  await traiter(demande('interactif', true), b.contexte);
+  assert.deepEqual((await catalogueDeFigma(bouton, { leve: false }, b.contexte)).fonctionDuComposant, { interactif: true });
+  const autre = { ...bouton, jeu: { ...bouton.jeu, cle: 'carte' } } as ReleveDeComposant;
+  assert.equal((await catalogueDeFigma(autre, { leve: false }, b.contexte)).fonctionDuComposant, undefined);
+  reinitialiserLAnalyse();
+});

@@ -1274,7 +1274,9 @@ export async function catalogueDeFigma(releve: ReleveDeComposant, jeton: JetonDA
   const retenu = lireLesChoixDesComposants(contexte.figma).find((c) => c.cle === releve.jeu?.cle);
   const mots = retenu?.mots;
   const decoratifs = retenu?.decoratifs;
-  const catalogue = { ...lu, ...(choix === undefined ? {} : { collectionsDuComposant: choix }), ...(mots ? { motsDesVariants: mots } : {}), ...(decoratifs ? { motsDecoratifs: decoratifs } : {}) };
+  // La fonction du composant (5.15) ne sert qu'en structure libre : le kit ne la lit pas en structure UCM.
+  const fonction = retenu?.fonction;
+  const catalogue = { ...lu, ...(choix === undefined ? {} : { collectionsDuComposant: choix }), ...(mots ? { motsDesVariants: mots } : {}), ...(decoratifs ? { motsDecoratifs: decoratifs } : {}), ...(fonction ? { fonctionDuComposant: fonction } : {}) };
   const page = fondDeLaPageFigma(contexte.figma.currentPage);
   const avecLesLibraries = retenues.actives ? { ...catalogue, librariesActives: retenues.actives } : catalogue;
   return page ? { ...avecLesLibraries, fondDeLaPageFigma: page } : avecLesLibraries;

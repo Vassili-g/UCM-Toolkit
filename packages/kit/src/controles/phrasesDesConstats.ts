@@ -342,6 +342,11 @@ function contraste(constat: Constat, contexte: Contexte): Contenu {
   const noms = nomsDesVariants(constat, contexte);
   const { faits } = constat;
   if (faits.anneauVisible === 0) {
+    const anneau = texte(faits.anneauDuFocus);
+    if (faits[FAIT_DE_LA_STRUCTURE_LIBRE] !== undefined && anneau !== null) {
+      const pluriel = noms.length > 1;
+      return { phrase: T.sansAnneauChoisi(anneau, contexte.citer(mentionDuLayerNomme(anneau)), contexte.composant, pluriel), lieu: duConstat({ sansLayer: true }), geste: T.sansAnneauChoisiStatut(pluriel) };
+    }
     return { phrase: T.sansAnneau(noms.length > 1), lieu: duConstat(), geste: T.sansAnneauStatut };
   }
   const usage = texte(faits.usage) ?? 'texte';

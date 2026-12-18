@@ -82,7 +82,7 @@ hors UCM.
 
 Dans un fichier dont `documentEnUcmComplet` est faux, l'analyse du mode Composant
 s'exécute et ne garde que les constats de `CONSTATS_DE_LA_STRUCTURE_LIBRE` du kit
-(C18, C21, C22, C24, C25, C29, C30, C31, C35, C41, C49, C81, C83, C86, C89, C90, C91, C93, C96), à l'écran et dans les corrections retenues pour Appliquer ;
+(C18, C21, C22, C24, C25, C29, C30, C31, C35, C41, C49, C50, C52, C53, C81, C83, C86, C89, C90, C91, C93, C96), à l'écran et dans les corrections retenues pour Appliquer ;
 une correction ou une question suit son constat. Le message `analyse` porte
 `architecture: 'libre'`. Aucune clé d'Ignorer rangée ne s'applique, et aucun sceau
 ni aucune marque ne se pose. Le catalogue de la library garde toutes ses
@@ -236,9 +236,29 @@ la correction `mot-de-variante`, comme la réponse à un mot inconnu (C32).
 La déclaration ne porte aucun rôle. Les scopes Figma départagent les champs,
 et C18 signale un scope incompatible.
 
+La section « Fonction de {nom} » suit « Variantes de {nom} », en structure libre
+seulement. Une bascule « Le designer clique sur ce composant » (Oui, Non) et
+quatre listes (« Propriété des états », « Valeur du focus », « Valeur désactivée »,
+« Anneau du focus ») partent sans réponse, « À choisir ». Aucune réponse ne se
+déduit d'un nom. Les valeurs suivent la propriété choisie, l'anneau suit la valeur
+du focus : une liste dépendante reste inactive sans réponse de son parent, et
+changer le parent efface ses dépendantes. L'anneau propose les calques des
+variantes du focus, ceux que les autres variantes n'ont pas d'abord, puis « Aucun
+anneau ». Le choix du composant porte `fonction`
+(`interactif`, `proprieteDesEtats`, `valeurDuFocus`, `valeurDesactivee`,
+`anneauDuFocus`) ; `null` répond « Aucune », une réponse absente reste « À choisir ».
+`ranger-fonction` range une réponse, garde les unités, les mots et les mots de
+description, et périme l'analyse après un changement effectif. Le catalogue pose la
+fonction du composant analysé dans `fonctionDuComposant`, que le kit lit seulement hors UCM :
+C52 ne mesure que le composant déclaré cliquable ; C50 juge sans anneau
+(« Le layer {anneau} manque dans cette variante ») les variantes de la valeur du focus
+sans le calque choisi, jamais avec « Aucun anneau » ou sans valeur du focus. Le contraste
+de l'anneau choisi se mesure comme en UCM, et aucun autre contour ne se mesure hors UCM. Les variantes
+de la valeur désactivée sortent des mesures de contraste et C53 les compte.
+
 Le message `configuration` porte `collections` (absent en structure UCM), leurs
-`groupes`, le `composant` analysé, les `composants` réglés, le `choixDuFichier`
-et les `variantes` avec leurs listes de mots en structure libre. En structure UCM,
+`groupes`, le `composant` analysé, les `composants` réglés, le `choixDuFichier`,
+les `variantes` avec leurs listes de mots et la `fonction` à configurer (propriétés avec leurs valeurs, calques du focus) en structure libre. En structure UCM,
 seul `composant` accompagne les réglages communs quand une analyse existe.
 `ranger-mot` range un choix.
 La section Autres composants liste les autres choix propres, repliés avec leur

@@ -9,6 +9,7 @@ import { createInterrupteur } from 'ucm-plugin-socle/src/ui/Interrupteur';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import type { Bilan, CollectionVue, ProtectionVue } from '../../messages/nomenclature';
 import type { ChampDeJeu, ChoixDeLaPaire, ChoixDePaire, ChoixDesJeux, CompteDeChamp, JeuPropose, PaireProposee, RegleDAlias, RegleProposee } from '@ucm-kit/core/controles';
+import type { ChampDeFonction } from '@ucm-kit/core/controles';
 import type { CollectionConfiguree, MessageDeConfiguration } from '../../messages/configuration';
 import type { Coquille } from './coquille';
 import type { MessageAAfficher } from './frontiere';
@@ -288,7 +289,43 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   listeDesVariantes.className = 'config-liste';
   const sectionDesVariantes = section(titreDesVariantes, aideDesVariantes, listeDesVariantes);
   sectionDesVariantes.hidden = true;
-  panneauDesComposants.append(sansComposant, sectionDesCollectionsDeTokens, sectionDesVariantes, sectionDesAutres);
+  // Fonction du composant (5.15) : une bascule et quatre listes, chacune partie de « À choisir ».
+  const titreDeLaFonction = creerIntertitre('');
+  const aideDeLaFonction = document.createElement('p');
+  aideDeLaFonction.className = 'field-help';
+  let composantDeLaFonction: { readonly cle: string; readonly nom: string } | null = null;
+  const demanderLaFonction = (champ: ChampDeFonction, reponse?: boolean | string | null): void => {
+    if (composantDeLaFonction) versSandbox({ type: 'ranger-fonction', composant: composantDeLaFonction.cle, nom: composantDeLaFonction.nom, champ, ...(reponse === undefined ? {} : { reponse }) });
+  };
+  const basculeDuClic = creerBascule<'oui' | 'non' | 'aucune'>({
+    etiquette: TEXTES.fonctionClic,
+    choix: [{ valeur: 'oui', libelle: TEXTES.fonctionOui }, { valeur: 'non', libelle: TEXTES.fonctionNon }],
+    auClic: (reponse) => { basculeDuClic.poser(reponse); demanderLaFonction('interactif', reponse === 'oui'); },
+  });
+  const ligneDuClic = document.createElement('div'); ligneDuClic.className = 'config-ligne config-bascule';
+  const libelleDuClic = document.createElement('span'); libelleDuClic.textContent = TEXTES.fonctionClic;
+  ligneDuClic.append(libelleDuClic, basculeDuClic.element);
+  const AUCUNE = '\u0000';
+  const listeDeFonction = (champ: ChampDeFonction, libelle: string) => {
+    const liste = document.createElement('select'); liste.className = 'input'; liste.setAttribute('aria-label', libelle);
+    liste.addEventListener('change', () => demanderLaFonction(champ, liste.value === '' ? undefined : liste.value === AUCUNE ? null : liste.value));
+    const ligne = document.createElement('div'); ligne.className = 'config-ligne config-valeur';
+    const texte = document.createElement('span'); texte.textContent = libelle;
+    ligne.append(texte, liste);
+    return { liste, ligne };
+  };
+  const listesDeFonction = {
+    proprieteDesEtats: listeDeFonction('proprieteDesEtats', TEXTES.fonctionProprieteDesEtats),
+    valeurDuFocus: listeDeFonction('valeurDuFocus', TEXTES.fonctionValeurDuFocus),
+    valeurDesactivee: listeDeFonction('valeurDesactivee', TEXTES.fonctionValeurDesactivee),
+    anneauDuFocus: listeDeFonction('anneauDuFocus', TEXTES.fonctionAnneauDuFocus),
+  };
+  const listeDesChoixDeFonction = document.createElement('div');
+  listeDesChoixDeFonction.className = 'config-liste';
+  listeDesChoixDeFonction.append(ligneDuClic, ...Object.values(listesDeFonction).map(({ ligne }) => ligne));
+  const sectionDeLaFonction = section(titreDeLaFonction, aideDeLaFonction, listeDesChoixDeFonction);
+  sectionDeLaFonction.hidden = true;
+  panneauDesComposants.append(sansComposant, sectionDesCollectionsDeTokens, sectionDesVariantes, sectionDeLaFonction, sectionDesAutres);
   let configurationDesTokens: Extract<MessageDeConfiguration, { type: 'configuration' }> | null = null;
   let choixDesTokens = new Set<string>();
   let identiteDeLArbre = '';
@@ -364,6 +401,34 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     poserLesOptionsDeMots();
   }
 
+  /** « À choisir », les noms proposés, puis « Aucune » ; la liste reste inactive tant que son parent n'a pas de réponse. */
+  function poserUneListeDeFonction({ liste }: { liste: HTMLSelectElement }, noms: readonly string[], reponse: string | null | undefined, aucune: string, active: boolean): void {
+    liste.replaceChildren(...[['', TEXTES.motAChoisir], ...noms.map((nom) => [nom, nom]), [AUCUNE, aucune]].map(([valeur, texte]) => {
+      const option = document.createElement('option'); option.value = valeur; option.textContent = texte;
+      return option;
+    }));
+    liste.value = reponse === null ? AUCUNE : reponse !== undefined && noms.includes(reponse) ? reponse : '';
+    liste.disabled = !active;
+  }
+
+  function poserLaFonction(message: Extract<MessageDeConfiguration, { type: 'configuration' }>): void {
+    const { composant, fonction: proposee } = message;
+    const visible = message.collections !== undefined && !!composant && !!proposee;
+    sectionDeLaFonction.hidden = !visible;
+    composantDeLaFonction = visible ? composant! : null;
+    if (!visible) return;
+    const reponses = composant!.fonction ?? {};
+    titreDeLaFonction.textContent = TEXTES.fonctionDuComposant(composant!.nom);
+    aideDeLaFonction.textContent = TEXTES.fonctionDuComposantAide(composant!.nom);
+    basculeDuClic.poser(reponses.interactif === undefined ? 'aucune' : reponses.interactif ? 'oui' : 'non');
+    const propriete = typeof reponses.proprieteDesEtats === 'string' ? reponses.proprieteDesEtats : null;
+    const valeurs = proposee!.proprietes.find(({ nom }) => nom === propriete)?.valeurs ?? [];
+    poserUneListeDeFonction(listesDeFonction.proprieteDesEtats, proposee!.proprietes.map(({ nom }) => nom), reponses.proprieteDesEtats, TEXTES.fonctionAucune, true);
+    poserUneListeDeFonction(listesDeFonction.valeurDuFocus, valeurs, reponses.valeurDuFocus, TEXTES.fonctionAucune, propriete !== null);
+    poserUneListeDeFonction(listesDeFonction.valeurDesactivee, valeurs, reponses.valeurDesactivee, TEXTES.fonctionAucune, propriete !== null);
+    poserUneListeDeFonction(listesDeFonction.anneauDuFocus, proposee!.calques, reponses.anneauDuFocus, TEXTES.fonctionAucunAnneau, typeof reponses.valeurDuFocus === 'string');
+  }
+
   function ajouterUnMotRetenu(mot: string, retirer: () => void, detail?: HTMLElement): void {
     const ligne = document.createElement('div'); ligne.className = 'config-ligne';
     const nom = document.createElement('code'); nom.className = 'config-nom'; nom.textContent = mot;
@@ -437,6 +502,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     }
     poserLesAutresComposants(message);
     poserLesVariantes(message);
+    poserLaFonction(message);
     if (collections === undefined || !composant) return;
     choixDesTokens = new Set(composant.unites);
     sansCollectionDeVariables.hidden = collections.length > 0;

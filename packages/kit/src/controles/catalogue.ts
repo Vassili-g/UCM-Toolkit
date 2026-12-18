@@ -103,6 +103,20 @@ export interface ExclusionsDeLExport {
 
 export type MotsDesVariants = Readonly<Record<string, Readonly<Record<string, string | null>>>>;
 
+/**
+ * Ce que le designer déclare de la fonction du composant en structure libre (P46, 5.15). Un champ absent est « À choisir » et ne juge
+ * rien ; `null` est « Aucune » (ou « Aucun anneau »). `valeurDuFocus` et `valeurDesactivee` sont des valeurs de `proprieteDesEtats`,
+ * `anneauDuFocus` est le nom d'un calque des variantes du focus. `lireLaFonction` garde seulement les champs dont le parent a une réponse.
+ */
+export interface FonctionDuComposant {
+  /** Le designer clique sur le composant : `true` pour « Oui », `false` pour « Non ». */
+  interactif?: boolean;
+  proprieteDesEtats?: string | null;
+  valeurDuFocus?: string | null;
+  valeurDesactivee?: string | null;
+  anneauDuFocus?: string | null;
+}
+
 export interface CatalogueDeReference {
   version: 1;
   /** Présente pour un catalogue de tokens marqués ; absente pour les valeurs Figma en pourcentage. */
@@ -122,6 +136,8 @@ export interface CatalogueDeReference {
   motsDesVariants?: MotsDesVariants;
   /** Mots du nom d'un token que le designer a déclarés sans valeur de variante : ni demandés ni contrôlés (P55). */
   motsDecoratifs?: readonly string[];
+  /** En structure libre, la fonction que le designer a déclarée pour le composant analysé (clic, focus, désactivé) ; la structure UCM ne la lit pas. */
+  fonctionDuComposant?: FonctionDuComposant;
   collections: CollectionDuCatalogue[];
   variables: VariableDuCatalogue[];
   /** Absent : l'inventaire des libraries n'a pas été lu (permission, refus), et aucun contrôle ne conclut qu'une library n'est plus activée. */
