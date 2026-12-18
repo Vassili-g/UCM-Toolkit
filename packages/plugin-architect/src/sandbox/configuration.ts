@@ -174,7 +174,8 @@ async function lireLesReglesDAlias(contexte: Contexte): Promise<void> {
 async function annulerLaStructure(demande: number, contexte: Contexte): Promise<void> {
   const { figma } = contexte;
   const sans = { journal: 'absent' as const, defaites: 0, sautees: [], restantes: 0, limiteDesUsages: false };
-  if (!documentEnUcmComplet(figma.root)) {
+  // Un lot écrit en structure libre (alias de mode, P46 5.7-C) se défait comme un lot UCM ; seule une déclaration illisible refuse (P46 5.17).
+  if (!documentEnUcmComplet(figma.root) && !fichierEnStructureLibre(figma)) {
     contexte.envoyer({ type: 'structure-annulee', demande, refus: 'hors-ucm', ...sans });
     return;
   }

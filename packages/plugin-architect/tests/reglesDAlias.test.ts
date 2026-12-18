@@ -10,6 +10,7 @@ import type { CatalogueDeReference, Constat, RegleDAlias, VariableDuCatalogue } 
 import { CLE_ARCHITECTURE_DU_FICHIER, CLES_D_ARCHITECT, ESPACE_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
 import { lireLeJournalDeStructure } from '../src/ecriture/journal';
+import { creerPortDeRegles } from '../src/ecriture/noms';
 import { lireLesReglesRangees } from '../src/ecriture/configuration';
 import { ecrireLaStructure, annulerLeDernierLotDeStructure, type ApiDeStructure } from '../src/ecriture/structure';
 import type { MessageDeConfiguration } from '../src/messages/configuration';
@@ -188,6 +189,25 @@ test('l’écriture remplace la valeur saisie de chaque mode par l’alias, hors
   assert.equal(defait.defaites, 2);
   assert.deepEqual(lue.valuesByMode.clair, BLEU);
   assert.deepEqual(lue.valuesByMode.sombre, BLEU);
+});
+
+test('l’Historique annule le dernier lot d’alias d’un fichier en structure libre (P46 5.17)', async () => {
+  reinitialiserLAnalyse();
+  const cible = { id: 'b', key: 'cle-bleu', name: 'bleu/500', collection: 'c1', valuesByMode: { v: BLEU } };
+  const source = { id: 's', key: 'cle-visite', name: 'lien/visite', collection: 'm1', valuesByMode: { clair: BLEU, sombre: BLEU } };
+  const atelier = atelierDEcriture({ locales: [cible, source], declaration: texteDeLArchitectureDuFichier(false) });
+  const figma = atelier.api as unknown as PluginAPI;
+  const constat = (await lire({ reglesDAlias: () => [regle] })).message.constats.find(({ faits }) => faits.genre === 'alias-attendu')!;
+  const corrections = (constat.corrections ?? []).map((correction) => ({ ...correction, cible: { ...correction.cible, variable: source.key }, apres: { ...correction.apres, cle: cible.key } }));
+  await ecrireLaStructure(corrections, { api: atelier.api as unknown as ApiDeStructure, stockage: creerPortDeRegles(figma), nomsLus: new Map(corrections.map(({ id }) => [id, source.name])), heure: () => 'h', lot: () => 'lot' });
+  assert.deepEqual(atelier.variable('s')!.valuesByMode.clair, alias('b'));
+  const messages: PluginMessage[] = [];
+  const contexte: Contexte = { figma, envoyer: (m) => messages.push(m), surveillerLeDocument() {} };
+  await traiter({ type: 'annuler-structure', demande: 7 }, contexte);
+  const annulee = messages.find((m) => m.type === 'structure-annulee') as Extract<PluginMessage, { type: 'structure-annulee' }>;
+  assert.deepEqual([annulee.refus, annulee.defaites], [null, 2]);
+  assert.deepEqual(atelier.variable('s')!.valuesByMode.clair, BLEU);
+  reinitialiserLAnalyse();
 });
 
 test('l’écriture saute le mode dont la valeur a changé depuis la lecture, et celui dont la cible n’est plus locale', async () => {

@@ -169,7 +169,7 @@ test('annuler-structure : un fichier qu’on ne peut pas parcourir saute usage-i
   assert.equal(b.a.locales().length, 1);
 });
 
-test('annuler-structure : une autre opération en cours rend occupe, un fichier hors UCM rend hors-ucm, rien n’est touché', async () => {
+test('annuler-structure : une autre opération en cours rend occupe, une déclaration illisible rend hors-ucm, rien n’est touché', async () => {
   const occupe = banqueDeStructure();
   const place = await prendreLaPlaceDUneEcriture({ sujet: 'autre', generation: 0 });
   await traiter({ type: 'annuler-structure', demande: 1 }, occupe.contexte);
@@ -177,10 +177,10 @@ test('annuler-structure : une autre opération en cours rend occupe, un fichier 
   if ('liberer' in place) place.liberer();
   assert.equal(occupe.a.locales().length, 1);
 
-  const hors = banqueDeStructure({ declaration: texteDeLArchitectureDuFichier(false) });
-  await traiter({ type: 'annuler-structure', demande: 2 }, hors.contexte);
-  assert.equal(hors.annulee().refus, 'hors-ucm');
-  assert.equal(hors.a.locales().length, 1);
+  const illisible = banqueDeStructure({ declaration: 'pas une déclaration' });
+  await traiter({ type: 'annuler-structure', demande: 2 }, illisible.contexte);
+  assert.equal(illisible.annulee().refus, 'hors-ucm');
+  assert.equal(illisible.a.locales().length, 1);
 
   // La place est rendue : une annulation suivante passe.
   await traiter({ type: 'annuler-structure', demande: 3 }, occupe.contexte);

@@ -221,7 +221,7 @@ export const TEXTES = {
   creationPublieeAide: 'Si la library est publiée, les layers liés à ces variables perdront leur liaison.',
   annulationStructureFaite: (nombre: number): string => `${nombre} variables supprimées.`,
   annulationStructureOccupee: 'Une opération est en cours. Réessayez après sa fin.',
-  annulationStructureHorsUcm: 'Ce fichier ne déclare plus l’architecture UCM. Rien n’a été annulé.',
+  annulationStructureHorsUcm: 'Architect ne lit pas la déclaration de structure de ce fichier. Rien n’a été annulé.',
   annulationStructureJournalAbsent: 'Aucune structure ne peut être annulée : le journal est absent de ce fichier.',
   annulationStructureJournalIllisible: 'Aucune structure ne peut être annulée : le journal ne peut pas être lu.',
   annulationStructureSautee: {
