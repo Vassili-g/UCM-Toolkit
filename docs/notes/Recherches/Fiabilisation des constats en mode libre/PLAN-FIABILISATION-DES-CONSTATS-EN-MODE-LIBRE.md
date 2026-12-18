@@ -10,7 +10,7 @@ Agents : Codex `gpt-6.1-sol` effort `medium` pour un lot isolé aux tests clairs
 
 ## Étape 1. Cartes regroupées et cartes fausses
 
-- [ ] 1.1 R8a. Un C63 `dossier-d-un-seul-cote` par dossier présent d'un seul côté d'une paire, qui absorbe les `nom-d-un-seul-cote` de ses variables, avec ses dossiers candidats et Garder. Rejeu attendu : `nom-d-un-seul-cote` de 80 à 8 au plus.
+- [x] 1.1 (618a5a81) R8a. Un C63 `dossier-d-un-seul-cote` par dossier présent d'un seul côté d'une paire, qui absorbe les `nom-d-un-seul-cote` de ses variables, avec ses dossiers candidats et Garder. Rejeu attendu : `nom-d-un-seul-cote` de 80 à 8 au plus.
   - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`, `packages/kit/tests/dossiersDUnSeulCote.test.ts`, `packages/plugin-architect/src/ui/structure/lecture.ts`, `packages/plugin-architect/src/ui/textes/structure.ts`, `packages/plugin-architect/src/sandbox/structure.ts`. Dépend de : `35e3b7a2` (L1 de P46). Agent : Codex, effort `medium`.
 - [ ] 1.2 R8b. Le geste de la carte de dossier. Avec un seul candidat, une correction décochée « Renommer le dossier F en G » renomme les variables du dossier par l'écriture des noms de Nomenclature (`packages/plugin-architect/src/ecriture/noms.ts`, `planifier`). Avec plusieurs candidats, une question à choix dont la réponse fait le même renommage. Historique annule le renommage. Un test rejoue Appliquer sur un double de Figma.
   - Dépend de : 1.1. Agent : Codex, effort `high`.
