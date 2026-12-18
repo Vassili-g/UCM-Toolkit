@@ -153,6 +153,8 @@ Les lots des déclarations validées viennent ensuite, dans l'ordre des vagues d
 
 - [ ] 6.1 Le relevé de référence rejoué par le kit : chaque défaut retenu a son constat.
   - Dépend de : 5.7, car 12 des 13 défauts du relevé appartiennent aux vagues V2 à V4. Agent : la conversation principale.
+  - Rejeu du 18 décembre (`_local/p46/recette-6.1/RAPPORT.md`) : 8 défauts couverts (L1, L2, L3, L4, L5, L8, L10, L12), 2 en partie (L6, L7), 3 absents (L9, L11, L13). L6 corrigé : 73043b9b, kit 0.21.54, 18 cartes ramenées à 6.
+  - Décisions du mainteneur du 18 décembre : L9 reçoit une carte « À vérifier » du mode Tokens, sans correction (maquette puis lot). L11 et L13 sortent de P46 vers une piste de la vague V4. L7 et L8 : maquette puis lot, la règle d'alias de la déclaration C admet plusieurs collections cibles et la section des alias attendus se regroupe par mode. L1 : le nom proche se cherche aussi quand le dossier a été renommé. L12 : la liste « Noms publiés » sépare les 7 noms hors du sous-ensemble CSS des changements de casse ou de « _ ».
 - [ ] 6.2 (mainteneur) Recette dans Figma sur une library en structure libre.
   - Dépend de : 6.1. Agent : le mainteneur.
 
