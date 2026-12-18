@@ -1,0 +1,150 @@
+# Fiabilisation des constats en mode libre
+
+Piste P58. Ce document liste les constats du mode Tokens d'Architect à corriger, à améliorer ou à créer pour une library en structure libre. Ils sont triés par criticité. Chaque entrée donne le constat, ce que le rejeu rend, la cause dans le code, la correction attendue et son test.
+
+## Source des mesures
+
+Le rapport que le mode Tokens télécharge ne contient aucun constat. `contenuDuRapportDeTokens` (`packages/plugin-architect/src/ui/telechargement.ts`) n'y écrit que les mesures de temps. Les chiffres viennent donc du rejeu de la case 6.1 de P46 (`_local/p46/recette-6.1/rejeu.ts`), relancé sur le code de `main` à `09ec05f5`. Le rejeu porte sur deux exports de la library du relevé de référence. L'export final compte 1908 variables et 112 styles. L'export complet compte 2917 variables, sans style, et il est le seul à publier la collection des palettes. Les repères L1 à L13 sont ceux de l'inventaire de P46 ([INVENTAIRE-DES-CONSTATS.md](../Architect%20en%20structure%20libre/INVENTAIRE-DES-CONSTATS.md)). La correspondance avec les noms du fichier client est dans `_local/p58/CORRESPONDANCE-CLIENT.md`, hors du dépôt.
+
+Sur l'export final, avec les déclarations D, E et G posées, le mode Tokens rend 245 constats : C95 `style-en-dur` 112, C63 `nom-d-un-seul-cote` 80, C63 `alias-entre-groupes` 42, C63 `style-hors-du-jeu` 7, C63 `texte-avec-espace` 4. Aucun ne porte de correction.
+
+Les corrections proposées ici suivent la règle D7 de P46 : une correction n'est automatique que si une règle écrite désigne un seul candidat. Une correction qui change un rendu visible arrive décochée.
+
+## Échelle de criticité
+
+| Niveau | Sens |
+|---|---|
+| Critique | La carte pousse vers une écriture fausse, ou empêche de vérifier le mode Tokens. |
+| Haute | La carte est fausse, ou elle cache un vrai défaut. |
+| Moyenne | La carte est juste, mais elle demande au designer un geste par variable là où une règle exacte en ferait un seul. |
+| Basse | Gain de confort, ou cas rare. |
+
+## Critique
+
+### R1. Le rapport du mode Tokens ne contient aucun constat
+
+- Constat : bouton « Télécharger le rapport » du mode Tokens.
+- Observé : le rapport téléchargé contient `version`, `mode`, `date` et `mesures`. Il ne contient ni constat, ni déclaration, ni gardé.
+- Cause : `contenuDuRapportDeTokens` reçoit seulement les mesures. Le rapport du mode Composant (`packages/plugin-architect/src/ui/analyse/rapport.ts`) écrit au contraire ses constats, ses ignorés et sa capture.
+- Correction : écrire dans le rapport les constats affichés, les déclarations C, D, E et G, les exceptions gardées et l'architecture du fichier, sur le modèle de `contenuDuRapport`.
+- Test : le rapport d'un mode Tokens fabriqué contient chaque constat rendu par `structure`, avec son `id`.
+
+### R2. Les candidats d'un style en dur sont classés sur une seule valeur
+
+- Constat : C95 `style-en-dur`, champs taille et interligne des styles de texte (L3).
+- Observé : 216 champs sur 108 styles. Chaque champ reçoit 12 candidats en moyenne, et 36 au plus. La bonne variable de typographie est en tête pour 24 champs. Elle est plus bas pour 156 champs, et absente pour 36. Exemple de même forme : le style `petit/titre/titre-normal` (taille 32 px) a pour premiers candidats `espacement/lg-2` et `bouton/hauteur-petite`, avant `typo/titre/taille`.
+- Cause : `candidatsDuChamp` (`packages/kit/src/controles/styles.ts`) retient toute variable de même valeur dans au moins un mode, dans l'ordre du catalogue. Le nom du champ et le mode ne comptent pas.
+- Correction : classer d'abord les variables dont le dernier mot commence par le mot du champ (`size`, `lineheight`, `taille`, `interligne`), puis celles dont le chemin partage un mot avec le nom du style. Ne retirer aucun candidat. R6 donne la correction exacte.
+- Test : un style de taille 32 et deux variables de 32 px (`espacement/32` et `typo/titre/taille`) rendent `typo/titre/taille` en tête.
+
+## Haute
+
+### R3. Deux dossiers sœurs sont proposés comme une paire à comparer
+
+- Constat : proposition de paire de la déclaration D, avant tout C63.
+- Observé : sur l'export final, `pairesDeGroupesAProposer` rend 2 paires. La première compare deux variantes sœurs d'un même composant (`onglet/principal` et `onglet/secondaire`, 30 noms communs sur 30). La seconde est la vraie paire clair et sombre. L'export complet rend 4 paires, dont 3 de dossiers sœurs.
+- Cause : le seuil de 5.7-S (union d'au moins 80 %, au moins 20 variables par groupe, au plus 4 frères) ne distingue pas deux variantes d'un composant de deux thèmes.
+- Effet : un designer qui accepte la paire reçoit des C63 `alias-entre-groupes` et `nom-d-un-seul-cote` entre deux variantes que le design veut différentes.
+- Correction : ne pas proposer une paire dont les deux groupes sont des sœurs profondes (même parent sous le premier niveau de la collection) quand une paire de premier niveau couvre déjà leurs noms. La paire reste déclarable à la main.
+- Test : une collection `clair/onglet/{principal,secondaire}` et `sombre/onglet/{principal,secondaire}` rend la seule paire `clair` et `sombre`.
+
+### R4. Les questions « mots collés » contredisent la convention du fichier et cachent des fautes
+
+- Constat : question Nomenclature `ecriture-du-terme`, indice `mots-colles`.
+- Observé : 7 questions sur le plafond de 10 (`hauteurgrande`, `largeurpetite`, `cercleactif`…). La library colle ses mots dans des centaines de noms. Les 3 autres questions sont des fautes réelles : une lettre triplée (4 noms), une lettre manquante (2 noms) et une inversion de lettres (1 nom). Une library qui aurait plus de fautes les verrait passer après les mots collés.
+- Cause : `packages/kit/src/referentiel/questions.ts` (l. 601) propose de séparer tout mot reconnu comme la concaténation de deux mots, sans regarder si le fichier sépare ses mots ailleurs.
+- Correction : ne poser une question « mots collés » que si le fichier sépare les mêmes mots ailleurs (par `-`, `_`, une capitale ou `/`). Ranger les fautes avant les mots collés sous le plafond.
+- Test : un fichier où tous les noms collent leurs mots ne rend aucune question « mots collés ». Un fichier qui contient `hauteur-grande` et `hauteurgrande` rend la question.
+
+### R5. Des C95 sont « à corriger » sans candidat ni geste
+
+- Constat : C95 `style-en-dur`.
+- Observé : 16 cartes. 4 couleurs d'ombre (noir à 12, 16 ou 25 % d'opacité) n'ont aucune variable de même valeur. 12 espacements des lettres à -2 % n'ont aucune variable d'espacement dans le fichier.
+- Cause : `controlerLesStyles` (`packages/kit/src/controles/styles.ts`) donne le type `corriger` à tout C95, avec ou sans candidat.
+- Correction : en structure libre, un C95 sans candidat devient « à vérifier » avec « Garder tel quel », comme le C30 hors UCM (5.11 de P46). Le texte de 5.11 sert de modèle : « Une valeur écrite en dur peut rester ainsi. Liez-la à une variable si elle doit suivre vos tokens. »
+- Test : un style d'ombre à couleur sans variable égale rend un C95 de type `verifier`. Avec une variable égale, il reste `corriger`.
+
+## Moyenne
+
+### R6. Les styles en dur d'un jeu par mode ont une correction exacte
+
+- Constat : C95 `style-en-dur`, styles de texte (L3).
+- Observé : 108 styles forment 36 jeux de 3. Les trois préfixes de jeu portent exactement les noms de trois modes de la collection des tailles. La règle ci-dessous désigne une seule variable pour 68 champs sur 72. Les 4 restants ont deux candidats, parce que « medium » et « large » y désignent une taille. Script : `_local/p46/recette-6.1/regle-jeux-et-modes.py`.
+- Règle : pour chaque champ, retenir la variable qui vaut, dans chaque mode, la valeur du style du jeu de même nom ; dont le dernier mot commence par le mot du champ ; et qui partage un mot avec le nom du style.
+- Condition : la règle compare des valeurs. Elle n'est exacte qu'après la déclaration du designer « les jeux suivent les modes de {collection} », dans la déclaration E. Sans déclaration, R2 s'applique seul.
+- Correction : lier le champ des trois styles du jeu à la variable. La correction est cochée, car la valeur rendue ne change dans aucun mode. Deux candidats rendent une question.
+- Test : trois jeux `petit`, `moyen`, `grand` et une collection aux mêmes modes rendent une correction par champ, et une question quand deux variables ont les mêmes valeurs.
+
+### R7. Le sombre qui cite le clair peut être repointé d'un geste
+
+- Constat : C63 `alias-entre-groupes` (L10).
+- Observé : 42 variables du groupe sombre citent le groupe clair. Pour les 42, le même chemin existe sous le groupe sombre.
+- Cause : `pairesDeGroupes.ts` (l. 264) rend un constat de type `verifier` sans correction.
+- Correction : proposer « Citer `sombre/…` » quand le même chemin existe dans l'autre groupe de la paire. La correction arrive décochée, car une couleur peut rester claire exprès, et le rendu change.
+- Test : une variable `sombre/a` qui cite `clair/b` reçoit la correction vers `sombre/b`. Sans `sombre/b`, aucune correction.
+
+### R8. Les noms d'un seul côté sont regroupés par dossier renommé
+
+- Constat : C63 `nom-d-un-seul-cote` (L1).
+- Observé : 80 cartes. 72 viennent de trois dossiers renommés d'un seul côté : `actif-faux` et `actif-vrai` contre `inactif` et `actif` (60 cartes), et `survol-fermable` contre `survol-action` (12 cartes). Les 8 autres forment 4 couples. Deux couples sont des renommages d'une lettre ou d'un mot. Les deux autres mettent face à face deux rôles différents (`fond` contre `texte`), par élimination.
+- Cause : un constat par variable. Le lot L1 de P46 (en cours) trouve le nom proche des 12 cartes du dossier `survol-…`. D'après son propre commentaire, il n'en trouve aucun pour les 60 autres, car deux dossiers candidats ont les mêmes feuilles.
+- Correction : regrouper les constats dont les feuilles ne diffèrent que par un segment de dossier, en une question par couple de dossiers. Exemple de question : « Le dossier `actif-faux` du clair correspond à quel dossier du sombre ? » La réponse renomme toutes les variables du dossier. Un couple de deux rôles différents reste sans nom proche.
+- Test : deux groupes dont un dossier de 15 feuilles est renommé d'un seul côté rendent une question, pas 30 cartes.
+
+### R9. Une valeur à espace finale est une carte par variable, avec sa correction
+
+- Constat : C63 `texte-avec-espace` (L5).
+- Observé : 4 cartes pour une seule variable de graisse qui vaut `"Bold "` dans 4 modes.
+- Cause : `controlerLesEspaces` (`packages/kit/src/controles/jeuxDeStyles.ts`, l. 238) rend un constat par mode.
+- Correction : un constat par variable, avec la liste des modes. Correction exacte « Retirer l'espace », cochée : le texte sans espace est le seul candidat.
+- Test : une variable à espace finale dans 4 modes rend 1 constat, et Appliquer écrit la valeur sans espace dans les 4 modes.
+
+### R10. Un style hors de son jeu reçoit la valeur des autres jeux
+
+- Constat : C63 `style-hors-du-jeu` (L4, L6).
+- Observé : 7 cartes. 1 graisse (un style « bold » lié à la graisse moyenne dans un jeu, à la graisse forte dans les deux autres). 6 espacements (0 dans le jeu `petit`, -2 % dans les deux autres).
+- Cause : `controlerLesJeuxDeStyles` rend un constat de type `verifier` sans correction, même quand `autresDAccord` vaut `oui`.
+- Correction : quand les autres jeux sont d'accord, proposer leur valeur ou leur variable. La correction arrive décochée, car le rendu change.
+- Test : trois jeux dont un seul diffère rendent une correction vers la valeur des deux autres. Trois jeux tous différents ne rendent aucune correction.
+
+## Basse
+
+### R11. Le dossier de la cible porte le nom du mode
+
+- Constat : C63 `alias-attendu` (L8), export complet.
+- Observé : 100 cartes à valeur tapée. 18 ont une correction. 8 posent une question, dont 5 n'ont qu'un candidat dans le dossier de palette qui porte le nom du mode. 74 n'ont aucun candidat.
+- Correction : quand la collection cible range ses palettes par dossier nommé comme les modes de la source, retenir le candidat du dossier du mode. La correction arrive décochée.
+- Test : une valeur du mode `marque-b` égale à `palettes/marque-a/500` et `palettes/marque-b/500` rend la correction vers `marque-b`.
+- Dépend de : lots L7 et L8 de P46 (règle à plusieurs cibles, regroupement par mode).
+
+### R12. Un nom hors du sous-ensemble CSS reçoit un nom proposé
+
+- Constat : liste « Noms publiés » de Nomenclature (L12).
+- Observé : 7 noms contiennent `(`, `)` ou `+`.
+- Correction : proposer le nom qui remplace chaque caractère hors de `[a-z0-9_-]` par `-` et fusionne les tirets (`actions-(bouton---puce)` devient `actions-bouton-puce`). La correction arrive décochée, car un renommage casse le code qui lit l'ancien nom.
+- Dépend de : lot L12 de P46 (liste séparée).
+
+### R13. Les jeux devenus identiques sont signalés
+
+- Constat : nouveau, après R6.
+- Observé : une fois liés aux variables, les 3 jeux de 36 styles portent les mêmes liaisons. Un seul jeu suffit, et le mode du cadre choisit la valeur, y compris pour un quatrième mode qui n'a pas de jeu.
+- Correction : un constat « à vérifier » qui nomme le jeu à garder. Aucune suppression automatique, car les textes des fichiers consommateurs citent les styles supprimés.
+- Test : trois jeux aux mêmes liaisons rendent un constat, et deux jeux dont une liaison diffère n'en rendent aucun.
+
+## Hors de P58
+
+| Défaut | Porteur |
+|---|---|
+| L7 regroupement par mode, L8 règle à plusieurs cibles, L9 couleur transparente | P46, lots décidés |
+| L1 nom proche entre dossiers renommés, L12 liste séparée | P46, lots en cours |
+| L11 champ d'ombre lié au style homologue, L13 variable de variant hors des options | P56 |
+| 74 couleurs tapées sans équivalent dans les palettes | Palettes : ajouter la couleur à la palette, puis Architect la relie par R11 |
+
+## Questions au mainteneur
+
+| # | Question | Recommandation |
+|---|---|---|
+| Q1 | R6 : la règle des jeux et des modes demande-t-elle une case dans la déclaration E, ou se propose-t-elle seule quand les préfixes des jeux sont exactement les noms des modes d'une collection ? | A. Le plugin propose la case pré-cochée quand les noms sont égaux, et le designer la confirme (D8). |
+| Q2 | R5 : un C95 sans candidat devient « à vérifier » avec « Garder tel quel », ou se tait en structure libre ? | A. « À vérifier » avec « Garder tel quel », comme le C30 hors UCM. |
+| Q3 | R9 : « Retirer l'espace » arrive cochée ? | A. Cochée, car le seul candidat est le texte sans espace. |
+| Q4 | Ordre : P58 commence après la publication de P46, ou R1 à R5 passent avant ? | A. R1 tout de suite, car il conditionne la vérification ; R2 à R13 après la publication de P46. |

@@ -2657,6 +2657,61 @@
       "risques": [
         "Un mot de variante identique à un mot du rôle ou du groupe rendrait la lecture ambiguë."
       ]
+    },
+    {
+      "id": "P58",
+      "titre": "UCM Architect rend en structure libre des constats exacts, regroupés et corrigeables d’un geste, au lieu de cartes à vérifier une à une",
+      "titreCourt": "Constats fiables en structure libre",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Fiabilisation des constats en mode libre/RECHERCHE-FIABILISATION-DES-CONSTATS-EN-MODE-LIBRE.md",
+      "resume": "Ce qu’il fait : le mode Tokens en structure libre classe les candidats d’un style en dur par une règle écrite, propose une correction exacte quand une règle désigne un seul candidat (cochée si rien ne change à l’écran, décochée sinon), regroupe en une carte ou une question les constats d’une même cause, et cesse de rendre des cartes fausses ou sans geste. Le rapport téléchargé du mode Tokens porte ses constats. Où : packages/kit/src/controles/ (styles.ts, jeuxDeStyles.ts, pairesDeGroupes.ts), packages/kit/src/referentiel/questions.ts, packages/plugin-architect/src/ui/telechargement.ts. Pourquoi : sur la library du relevé de référence, le mode Tokens rend 245 constats et aucune correction, et la bonne variable n’est en tête des candidats que pour 24 champs de style sur 216.",
+      "importance": "haute",
+      "raisonImportance": "Le designer doit traiter 245 cartes à la main, et le premier candidat proposé pour un style en dur est faux 9 fois sur 10.",
+      "prio": 3,
+      "dependances": [
+        "P46"
+      ],
+      "complexite": "l",
+      "raisonComplexite": "Une quinzaine de constats changent, dans le kit et dans Architect. Chaque correction exacte demande une règle écrite, un test qui rejoue l’écriture et souvent une déclaration du designer.",
+      "coutHumain": "Valider les règles exactes et le cochage de chaque correction sur maquette, puis rejouer la library cliente dans Figma.",
+      "porteur": "mainteneur",
+      "promesse": "R",
+      "points": [
+        {
+          "chemin": "packages/plugin-architect/src/ui/telechargement.ts",
+          "action": "modifier",
+          "quoi": "Le rapport du mode Tokens écrit ses constats, ses déclarations et ses gardés."
+        },
+        {
+          "chemin": "packages/kit/src/controles/styles.ts",
+          "action": "modifier",
+          "quoi": "Candidats d’un C95 classés par la règle des jeux et des modes ; C95 sans candidat rendu « à vérifier »."
+        },
+        {
+          "chemin": "packages/kit/src/controles/jeuxDeStyles.ts",
+          "action": "modifier",
+          "quoi": "Une carte par variable pour les espaces ; corrections d’un style hors du jeu."
+        },
+        {
+          "chemin": "packages/kit/src/controles/pairesDeGroupes.ts",
+          "action": "modifier",
+          "quoi": "Paires de dossiers sœurs écartées ; alias entre groupes repointés ; noms d’un seul côté regroupés par dossier renommé."
+        },
+        {
+          "chemin": "packages/kit/src/referentiel/questions.ts",
+          "action": "modifier",
+          "quoi": "Pas de question « mots collés » quand le fichier colle ses mots partout ; fautes avant mots collés sous le plafond."
+        }
+      ],
+      "criteresDeFin": [
+        "Le rapport téléchargé du mode Tokens contient chaque constat de l’écran.",
+        "Sur la library du relevé de référence, aucune carte n’est « à corriger » sans geste, et chaque correction exacte du document de recherche sort avec un test qui rejoue Appliquer.",
+        "Une library inventée sans défaut ne reçoit aucun constat, et une library inventée à valeurs égales par coïncidence ne reçoit aucune correction."
+      ],
+      "risques": [
+        "Une règle qui compare des valeurs n’est exacte qu’après une déclaration du designer ; sans elle, elle reste une question.",
+        "Un renommage proposé casse le code qui lit l’ancien nom."
+      ]
     }
   ]
 }
