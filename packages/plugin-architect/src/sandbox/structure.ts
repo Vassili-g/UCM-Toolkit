@@ -422,7 +422,7 @@ async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contex
 /** L'écart d'une paire que les faits d'un constat de paire désignent ; `null` pour tout autre constat. */
 function ecartDePaireDe(faits: Constat['faits']): { collection: string; a: string; b: string; exception: string } | null {
   const genre = faits.genre;
-  return (genre === 'alias-entre-groupes' || genre === 'nom-d-un-seul-cote') && typeof faits.collection === 'string' && typeof faits.groupeA === 'string' && typeof faits.groupeB === 'string' && typeof faits.exception === 'string'
+  return (genre === 'alias-entre-groupes' || genre === 'nom-d-un-seul-cote' || genre === 'dossier-d-un-seul-cote') && typeof faits.collection === 'string' && typeof faits.groupeA === 'string' && typeof faits.groupeB === 'string' && typeof faits.exception === 'string'
     ? { collection: faits.collection, a: faits.groupeA, b: faits.groupeB, exception: faits.exception } : null;
 }
 

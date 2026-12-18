@@ -22,7 +22,7 @@ Agents : Codex `gpt-6.1-sol` effort `medium` pour un lot isolé aux tests clairs
   - Fichiers : `packages/kit/src/referentiel/questions.ts`, lu par Nomenclature et par Harmonisation. Dépend de : rien. Agent : Codex, effort `high`.
 - [ ] 1.6 R1. Le rapport téléchargé du mode Tokens écrit ses constats, ses déclarations, ses gardés et l'architecture du fichier.
   - Fichiers : `packages/plugin-architect/src/ui/telechargement.ts`, `packages/plugin-architect/src/ui/structure/rapport.ts`. Dépend de : rien. Agent : Codex, effort `medium`.
-- [ ] 1.7 R2. Les candidats d'un C95 se classent par le mot du champ, puis par les mots communs avec le nom du style, sans en retirer aucun.
+- [ ] 1.7 R2. Les candidats d'un C95 se classent par le scope Figma qui admet le champ, sans lire aucun nom et sans en retirer aucun.
   - Fichiers : `packages/kit/src/controles/styles.ts` (`candidatsDuChamp`). Dépend de : rien. Agent : Codex, effort `medium`.
 
 ## Étape 2. Corrections exactes sans maquette
@@ -32,17 +32,17 @@ Agents : Codex `gpt-6.1-sol` effort `medium` pour un lot isolé aux tests clairs
 - [ ] 2.2 R10. Correction décochée vers la valeur ou la variable des autres jeux quand `autresDAccord` vaut `oui`.
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts`, l'écriture des liaisons de style de `ecriture/structure.ts`. Dépend de : rien. Agent : Codex, effort `high`.
 - [ ] 2.3 R9. Une carte par variable pour une valeur à espace, et la correction « Retirer l'espace ».
-  - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts` (`controlerLesEspaces`). Dépend de : Q3 de la recherche, et 2.2 (même fichier). Agent : Codex, effort `medium`.
+  - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts` (`controlerLesEspaces`). Dépend de : 2.2 (même fichier). Agent : Codex, effort `medium`.
 - [ ] 2.4 R12. Nom compatible CSS proposé pour un nom publié hors de `[a-z0-9_-]`, correction décochée.
   - Fichiers : `packages/kit/src/nommage/calcul.ts`, Nomenclature d'Architect. Dépend de : `35e3b7a2` (L12 de P46). Agent : Codex, effort `medium`.
 - [ ] 2.5 R5. Un C95 sans candidat devient « à vérifier » avec « Garder tel quel », sur le modèle du C30 hors UCM.
-  - Fichiers : `packages/kit/src/controles/styles.ts`, textes du C95. Dépend de : Q2 de la recherche, et 1.7 (même fichier). Agent : Codex, effort `medium`.
+  - Fichiers : `packages/kit/src/controles/styles.ts`, textes du C95. Dépend de : 1.7 (même fichier). Agent : Codex, effort `medium`.
 
 ## Étape 3. Jeux de styles par mode
 
-- [ ] 3.1 Maquette de la case « Les jeux suivent les modes de {collection} » de la déclaration E, et de la carte de correction d'un jeu (Q1 de la recherche).
-  - Dépend de : Q1. Agent : la conversation principale.
-- [ ] 3.2 R6. Correction cochée qui lie la taille et l'interligne des styles d'un jeu à la variable désignée par la règle des jeux et des modes ; une question pour deux candidats.
+- [ ] 3.1 Maquette de la déclaration E : case « Les jeux suivent les modes de {collection} » pré-cochée quand les noms sont égaux, association d'un jeu à un mode à la main sinon, et carte de correction d'un jeu (Q1 de la recherche).
+  - Dépend de : rien. Agent : la conversation principale.
+- [ ] 3.2 R6. Correction cochée qui lie les champs des styles d'un jeu à la variable désignée par la règle des jeux et des modes et par le scope ; une question pour deux candidats. Aucun mot du nom n'est lu.
   - Fichiers : `packages/kit/src/controles/styles.ts`, `packages/kit/src/controles/jeuxDeStyles.ts`, la Configuration de l'onglet Library. Dépend de : 3.1, 1.7. Agent : `implementeur-exigeant`.
 - [ ] 3.3 R13. Constat « à vérifier » quand des jeux de styles portent les mêmes liaisons.
   - Dépend de : 3.2. Agent : Codex, effort `medium`.

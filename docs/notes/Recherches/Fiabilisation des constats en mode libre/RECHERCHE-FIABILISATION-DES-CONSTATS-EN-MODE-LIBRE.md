@@ -33,9 +33,9 @@ Les corrections proposées ici suivent la règle D7 de P46 : une correction n'es
 
 - Constat : C95 `style-en-dur`, champs taille et interligne des styles de texte (L3).
 - Observé : 216 champs sur 108 styles. Chaque champ reçoit 12 candidats en moyenne, et 36 au plus. La bonne variable de typographie est en tête pour 24 champs. Elle est plus bas pour 156 champs, et absente pour 36. Exemple de même forme : le style `petit/titre/titre-normal` (taille 32 px) a pour premiers candidats `espacement/lg-2` et `bouton/hauteur-petite`, avant `typo/titre/taille`.
-- Cause : `candidatsDuChamp` (`packages/kit/src/controles/styles.ts`) retient toute variable de même valeur dans au moins un mode, dans l'ordre du catalogue. Le nom du champ et le mode ne comptent pas.
-- Correction : classer d'abord les variables dont le dernier mot commence par le mot du champ (`size`, `lineheight`, `taille`, `interligne`), puis celles dont le chemin partage un mot avec le nom du style. Ne retirer aucun candidat. R6 donne la correction exacte.
-- Test : un style de taille 32 et deux variables de 32 px (`espacement/32` et `typo/titre/taille`) rendent `typo/titre/taille` en tête.
+- Cause : `candidatsDuChamp` (`packages/kit/src/controles/styles.ts`) retient toute variable de même valeur dans au moins un mode, dans l'ordre du catalogue. Le scope de la variable et le mode ne comptent pas.
+- Correction : classer d'abord les variables dont le scope Figma admet le champ (`FONT_SIZE` pour la taille, `LINE_HEIGHT` pour l'interligne, `LETTER_SPACING`, `FONT_WEIGHT`, `FONT_FAMILY`), puis celles à tous les scopes, puis les autres. Aucun mot du nom n'est lu : la règle vaut pour toute convention de nommage. Ne retirer aucun candidat. R6 donne la correction exacte.
+- Test : un style de taille 32 et deux variables de 32 px, l'une au scope `GAP`, l'autre au scope `FONT_SIZE`, rendent la seconde en tête, quels que soient leurs noms.
 
 ## Haute
 
@@ -69,11 +69,11 @@ Les corrections proposées ici suivent la règle D7 de P46 : une correction n'es
 ### R6. Les styles en dur d'un jeu par mode ont une correction exacte
 
 - Constat : C95 `style-en-dur`, styles de texte (L3).
-- Observé : 108 styles forment 36 jeux de 3. Les trois préfixes de jeu portent exactement les noms de trois modes de la collection des tailles. La règle ci-dessous désigne une seule variable pour 68 champs sur 72. Les 4 restants ont deux candidats, parce que « medium » et « large » y désignent une taille. Script : `_local/p46/recette-6.1/regle-jeux-et-modes.py`.
-- Règle : pour chaque champ, retenir la variable qui vaut, dans chaque mode, la valeur du style du jeu de même nom ; dont le dernier mot commence par le mot du champ ; et qui partage un mot avec le nom du style.
-- Condition : la règle compare des valeurs. Elle n'est exacte qu'après la déclaration du designer « les jeux suivent les modes de {collection} », dans la déclaration E. Sans déclaration, R2 s'applique seul.
-- Correction : lier le champ des trois styles du jeu à la variable. La correction est cochée, car la valeur rendue ne change dans aucun mode. Deux candidats rendent une question.
-- Test : trois jeux `petit`, `moyen`, `grand` et une collection aux mêmes modes rendent une correction par champ, et une question quand deux variables ont les mêmes valeurs.
+- Observé : 108 styles forment 36 jeux de 3. Les trois préfixes de jeu portent exactement les noms de trois modes de la collection des tailles. Sans lire aucun nom, la règle ci-dessous désigne une seule variable pour 50 champs sur 72. Les 22 autres ont deux candidats aux mêmes valeurs dans tous les modes, par exemple la taille d'un titre et l'interligne d'un autre. L'export ne porte pas les scopes : dans Figma, un scope `FONT_SIZE` ou `LINE_HEIGHT` les sépare quand la library en pose. Script : `_local/p46/recette-6.1/regle-jeux-et-modes.py`.
+- Règle : pour chaque champ, retenir les variables qui valent, dans chaque mode associé à un jeu, la valeur du style de ce jeu, puis garder celles dont le scope admet le champ (R2). Aucun mot du nom n'est lu.
+- Déclaration : le designer associe chaque jeu à un mode d'une collection, dans la déclaration E. Quand les préfixes des jeux sont exactement les noms des modes d'une collection, la case « Les jeux suivent les modes de {collection} » arrive pré-cochée et le designer la confirme. Sinon, il associe chaque jeu à un mode à la main : la règle vaut pour toute convention de nommage. Sans déclaration, R2 s'applique seul.
+- Correction : lier le champ des styles du jeu à la variable. La correction est cochée, car la valeur rendue ne change dans aucun mode. Deux candidats rendent une question qui les liste.
+- Test : trois jeux nommés autrement que les modes (`A`, `B`, `C`), associés à la main aux modes `petit`, `moyen`, `grand`, rendent une correction par champ, et une question quand deux variables de même scope ont les mêmes valeurs.
 
 ### R7. Le sombre qui cite le clair peut être repointé d'un geste
 
@@ -140,11 +140,16 @@ Les corrections proposées ici suivent la règle D7 de P46 : une correction n'es
 | L11 champ d'ombre lié au style homologue, L13 variable de variant hors des options | P56 |
 | 74 couleurs tapées sans équivalent dans les palettes | Palettes : ajouter la couleur à la palette, puis Architect la relie par R11 |
 
+## Décisions du mainteneur
+
+| # | Question | Décision |
+|---|---|---|
+| Q1 | R6 : comment le designer affirme-t-il qu'un jeu de styles correspond à un mode ? | A. Case pré-cochée dans la déclaration E quand les noms des jeux sont ceux des modes, confirmée par le designer. La règle doit valoir pour tout design system, quelle que soit sa convention de nommage : aucun mot du nom n'est lu (R2 et R6 passent par les scopes), et l'association se fait à la main quand les noms diffèrent. |
+| Q2 | R5 : un C95 sans candidat devient « à vérifier » avec « Garder tel quel », ou se tait en structure libre ? | A. « À vérifier » avec « Garder tel quel », comme le C30 hors UCM. |
+| Q3 | R9 : « Retirer l'espace » arrive cochée ? | A. Cochée. |
+
 ## Questions au mainteneur
 
 | # | Question | Recommandation |
 |---|---|---|
-| Q1 | R6 : la règle des jeux et des modes demande-t-elle une case dans la déclaration E, ou se propose-t-elle seule quand les préfixes des jeux sont exactement les noms des modes d'une collection ? | A. Le plugin propose la case pré-cochée quand les noms sont égaux, et le designer la confirme (D8). |
-| Q2 | R5 : un C95 sans candidat devient « à vérifier » avec « Garder tel quel », ou se tait en structure libre ? | A. « À vérifier » avec « Garder tel quel », comme le C30 hors UCM. |
-| Q3 | R9 : « Retirer l'espace » arrive cochée ? | A. Cochée, car le seul candidat est le texte sans espace. |
-| Q4 | Ordre : P58 commence après la publication de P46, ou R1 à R5 passent avant ? | A. R1 tout de suite, car il conditionne la vérification ; R2 à R13 après la publication de P46. |
+| Q4 | Ordre : la suite de P58 attend-elle la publication de P46 ? | A. Non : R8 est lancé, R1 suit, les autres lots passent après les lots L7, L8 et L9 de P46 quand ils touchent les mêmes fichiers. |
