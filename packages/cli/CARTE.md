@@ -19,7 +19,7 @@ Ligne de commande : @ucm-kit/cli, publiée.
 - rapport-gitlab.mjs : note du rapport sur une merge request GitLab
 - arguments-rapport.mjs : lecture commune des options des rapports GitHub et GitLab
 - tokens-css.mjs : feuille CSS des tokens et de leurs modes, champs des typographies, ombres et dégradés (linéaires, radiaux, angulaires), note sans propriété pour les losanges ; refus du graphe partagé avec check.mjs
-- tokens-references.mjs : `ucm tokens references`, remplace chaque `"{chemin}"` par `"var(--nom)"` ; `--verifier` sert de preuve
+- tokens-references.mjs : `ucm tokens references`, remplace `"{chemin}"` par `"var(--nom)"` dans le code et `{chemin}` par `var(--nom)` sans guillemets dans les valeurs des feuilles `.css`, `.scss` et `.less` ; `--verifier` sert de preuve
 - deroger.mjs : `ucm deroger`, écrit une dérogation du code dans `.ucm/derogations.json`, avec l'export du contrat et l'auteur
 - aides.mjs : `ucm aides` : catalogue, une aide, copie dans les conventions
 - guide.mjs : `ucm guide` : procédure, diagnostics, API des dépendances, aides et modes

@@ -20,9 +20,14 @@ ASCII vise `--caf-fond`, une variable absente, sans erreur.
 
 ## Écriture par défaut
 
-Écrire chaque référence comme le contrat, `"{chemin}"`, puis lancer
-`ucm tokens references <fichiers>`, qui la remplace par `"var(--nom)"`. Le
-code ne contient aucune fonction qui traduit un chemin en nom.
+Dans le code, écrire chaque référence comme le contrat, `"{chemin}"`.
+Dans une feuille `.css`, `.scss` ou `.less`, écrire `{chemin}` dans la valeur
+de la déclaration, par exemple `color: {chemin};`.
+Lancer `ucm tokens references <fichiers>`.
+La commande écrit `"var(--nom)"` dans le code.
+Elle écrit `var(--nom)` sans guillemets dans une feuille.
+Une référence entière entre guillemets dans une feuille perd ses guillemets.
+Le code ne contient aucune fonction qui traduit un chemin en nom.
 
 ## Preuve
 

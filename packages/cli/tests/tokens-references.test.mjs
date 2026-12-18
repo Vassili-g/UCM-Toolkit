@@ -23,7 +23,7 @@ test("P47 : une référence imbriquée dans un composé devient var(--nom)", () 
 const TOKENS = {
   $extensions: { "com.ucm.formatVersion": 2 },
   café: { fond: { $type: "color", $value: "#ffffff" } },
-  a: { b: { $type: "number", $value: 1 } },
+  a: { b: { $type: "number", $value: 1 }, c: { $type: "number", $value: 2 } },
 };
 
 /** Monte un repository, lance `ucm tokens references` et rend sa sortie et les fichiers relus. */
@@ -148,6 +148,72 @@ test("G12 : ucm --help liste la commande, et ucm tokens sans sous-commande nomme
   const alertes = [];
   assert.equal(executer(["tokens"], { racine: tmpdir(), ecrire: () => {}, alerter: (t) => alertes.push(t) }), 2);
   assert.match(alertes.join("\n"), /css ou references/);
+});
+
+for (const extension of ["css", "scss", "less"]) {
+  test(`P22 CSS : les valeurs simples et composées d'une feuille ${extension} deviennent var(--nom)`, () => {
+    const fichier = `a.${extension}`;
+    const source = ".x { color: {a.b}; border: 1px solid {a.c}; box-shadow: 0 0 0 2px {a.b}, inset 0 0 0 1px {a.c}; width: calc({a.b} * 2); }\n";
+    const { code, erreur, relus } = lancer({ [fichier]: source }, [fichier]);
+    assert.equal(code, 0, erreur);
+    assert.equal(relus[fichier], ".x { color: var(--a-b); border: 1px solid var(--a-c); box-shadow: 0 0 0 2px var(--a-b), inset 0 0 0 1px var(--a-c); width: calc(var(--a-b) * 2); }\n");
+  });
+
+  test(`P22 CSS : une référence entière perd ses guillemets dans une feuille ${extension}`, () => {
+    const fichier = `a.${extension}`;
+    const { code, erreur, relus } = lancer({ [fichier]: `.x { background: "{a.b}"; color: '{a.c}'; }` }, [fichier]);
+    assert.equal(code, 0, erreur);
+    assert.equal(relus[fichier], ".x { background: var(--a-b); color: var(--a-c); }");
+  });
+
+  test(`P22 CSS : les blocs et commentaires d'une feuille ${extension} restent en place`, () => {
+    const fichier = `a.${extension}`;
+    const source = '.x { color: red; } /* {a.b} "{a.c}" */\n';
+    const { code, relus } = lancer({ [fichier]: source }, ["--verifier", fichier]);
+    assert.equal(code, 0);
+    assert.equal(relus[fichier], source);
+  });
+}
+
+for (const extension of ["scss", "less"]) {
+  test(`P22 CSS : un commentaire de ligne ${extension} masque ses références dans calc`, () => {
+    const fichier = `a.${extension}`;
+    const source = '.x { width: calc( // {a.b}\n {a.c} * 2); }';
+    const { code, erreur, relus } = lancer({ [fichier]: source }, [fichier]);
+    assert.equal(code, 0, erreur);
+    assert.equal(relus[fichier], '.x { width: calc( // {a.b}\n var(--a-c) * 2); }');
+  });
+
+  test(`P22 CSS : un commentaire de ligne ${extension} masque ses références`, () => {
+    const fichier = `a.${extension}`;
+    const source = '.x { // {a.b} "{a.c}"\n color: {a.b}; }';
+    const { code, erreur, relus } = lancer({ [fichier]: source }, [fichier]);
+    assert.equal(code, 0, erreur);
+    assert.equal(relus[fichier], '.x { // {a.b} "{a.c}"\n color: var(--a-b); }');
+  });
+}
+
+test("P22 CSS : une référence absente reste nommée avec sa ligne", () => {
+  const source = ".x {\n color: {absent.token};\n}";
+  const { code, erreur, relus } = lancer({ "a.css": source }, ["a.css"]);
+  assert.equal(code, 1);
+  assert.equal(relus["a.css"], source);
+  assert.match(erreur, /a\.css:2 : \{absent\.token\} reste en place, absente de tokens\.json/);
+});
+
+test("P22 CSS : --verifier nomme chaque référence restante sans écrire", () => {
+  const source = '.x {\n color: {a.b};\n background: "{a.c}";\n}';
+  const { code, erreur, relus } = lancer({ "a.css": source }, ["--verifier", "a.css"]);
+  assert.equal(code, 1);
+  assert.equal(relus["a.css"], source);
+  assert.match(erreur, /a\.css:2 : \{a\.b\} reste à remplacer/);
+  assert.match(erreur, /a\.css:3 : \{a\.c\} reste à remplacer/);
+});
+
+test("P22 CSS : un fichier TSX garde les guillemets de sa référence", () => {
+  const { code, relus } = lancer({ "a.tsx": 'const x = "{a.b}";' }, ["a.tsx"]);
+  assert.equal(code, 0);
+  assert.equal(relus["a.tsx"], 'const x = "var(--a-b)";');
 });
 
 test("sans fichier, ou avec un fichier introuvable, la commande sort en 2", () => {

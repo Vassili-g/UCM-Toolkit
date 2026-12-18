@@ -16,7 +16,7 @@ matches them.
 Requires Node 22 or later. At the root of the repository:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.160 init
+npx --yes @ucm-kit/cli@0.4.161 init
 ```
 
 1. Commit and push the files `init` wrote.
@@ -27,7 +27,7 @@ npx --yes @ucm-kit/cli@0.4.160 init
 To run the check locally:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.160 check --report ci-report.md
+npx --yes @ucm-kit/cli@0.4.161 check --report ci-report.md
 ```
 
 `--yes` skips the npx confirmation prompt. Pin an exact version, without `^`:
@@ -50,7 +50,7 @@ Without a Node manifest, the portable check uses the CLI served by npm.
 | [`ucm deroger <component> <kind> <coordinates…> --motif "…"`](#waiving-a-code-finding) | Writes the motivated waiver of a code finding |
 | `ucm icons` | Lists the icons the contracts ask this repository to draw |
 | [`ucm tokens css --out <file>`](#the-token-stylesheet) | Writes the CSS stylesheet of the tokens and their modes |
-| [`ucm tokens references [--verifier] <files>`](#token-references-in-code) | Replaces `"{path}"` with `"var(--name)"` in code files |
+| [`ucm tokens references [--verifier] <files>`](#token-references-in-code) | Replaces token references in code files and stylesheets |
 | [`ucm tokens sorties`](#the-token-output-files) | Writes the TypeScript or JSON files of the tokens, as `sorties` in `ucm.config.json` asks |
 | [`ucm aides [<aide>]`](#implementation-guides) | Lists the implementation guides, or prints one |
 | [`ucm guide <contract>`](#the-guide-of-a-contract) | Prints what an agent reads before implementing that contract |
@@ -88,7 +88,7 @@ contract would resolve to the same file. A repository that does not write React
 states its own extension:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.160 init --components Sources/DesignSystem --implementation '{dir}/{id}.swift'
+npx --yes @ucm-kit/cli@0.4.161 init --components Sources/DesignSystem --implementation '{dir}/{id}.swift'
 ```
 
 The three path options act only on a first install. `ucm init` never overwrites
@@ -166,7 +166,7 @@ job runs no code from the repository: it receives the report as an artifact
 and posts it with `ucm rapport-github`, replacing its previous comment:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.160 rapport-github --depot "$GITHUB_REPOSITORY" --demande "$NUMERO" --fichier ci-report.md
+npx --yes @ucm-kit/cli@0.4.161 rapport-github --depot "$GITHUB_REPOSITORY" --demande "$NUMERO" --fichier ci-report.md
 ```
 
 | Option | Effect |
@@ -229,7 +229,7 @@ directory. It writes a minimal report when the check stopped before writing
 one, then posts the report:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.160 rapport-gitlab --projet "$CI_PROJECT_ID" --merge-request "$CI_MERGE_REQUEST_IID" --fichier "$CI_PROJECT_DIR/ci-report.md" --api "$CI_API_V4_URL"
+npx --yes @ucm-kit/cli@0.4.161 rapport-gitlab --projet "$CI_PROJECT_ID" --merge-request "$CI_MERGE_REQUEST_IID" --fichier "$CI_PROJECT_DIR/ci-report.md" --api "$CI_API_V4_URL"
 ```
 
 | Option | Effect |
@@ -351,20 +351,29 @@ report says the implementation was not read, and never that it is conformant.
 
 ## Token references in code
 
-`ucm tokens references <files>` rewrites every string literal whose whole
+In code files, `ucm tokens references <files>` rewrites every string literal whose whole
 content is a contract reference, `"{path}"`, into `"var(--name)"`. The name
 comes from the token file, the same rule as the stylesheet, and the quotes, line
 endings and byte order mark of the file stay as they are. A second run changes
 nothing.
+
+In `.css`, `.scss` and `.less` files, write references in declaration values,
+for example `color: {theme.text};` or `border: 1px solid {theme.border};`.
+The command replaces each reference with `var(--name)` without quotes.
+An entire quoted reference such as `"{theme.text}"` also loses its quotes.
+Block comments stay unchanged.
+Line comments also stay unchanged in `.scss` and `.less` files.
 
 ```sh
 npx --no-install ucm tokens references src/components/Button/Button.tsx
 npx --no-install ucm tokens references --verifier src/components/Button/Button.tsx
 ```
 
-The command leaves a reference in place, names it with its file and line, and
+In code files, the command leaves a reference in place, names it with its file and line, and
 exits with 1 when the reference is absent from the token file, sits in a longer
-string or a template, or is the argument of a call. Two paths that give the same
+string or a template, or is the argument of a call.
+An absent reference also stays in place in a stylesheet and exits with 1.
+Two paths that give the same
 CSS name stop the command before any write, with exit 2. A repository whose
 `.ucm/conventions.md` has a `## resolution-token` section keeps its own writing:
 the command refuses to write there, and `--verifier` exits 0.
