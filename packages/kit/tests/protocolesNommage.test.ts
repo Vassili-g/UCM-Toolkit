@@ -13,6 +13,7 @@ const V1 = JSON.stringify({ version: 1, termesUcm: true, conventions: { groupes:
 
 test('les cinq sortes de règles passent de leur entrée écrite à la même règle lue', () => {
   const regles: readonly RegleDeNommage[] = [
+    { type: 'ecriture', ecriture: { groupes: { casse: 'inchangee', separateur: 'inchange' }, variables: { casse: 'minuscules', separateur: 'tiret' }, collections: { casse: 'minuscules', separateur: 'tiret' }, signalerNomsPublies: true } },
     { type: 'ecriture', ecriture: { groupes: { casse: 'PascalCase', separateur: 'camelCase' }, variables: { casse: 'minuscules', separateur: 'tiret' } } },
     { type: 'terme', terme: { terme: ['font', 'size'], remplace: [['taille'], ['police']], definition: 'Taille du texte.' } },
     { type: 'ecart', id: 'ucm-etat-hover' },

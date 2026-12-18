@@ -1,7 +1,7 @@
 /**
  * La carte de l'écriture des noms : les groupes et les noms ont chacun un
  * compte, un chemin exemple et une liste de conventions ; les collections
- * suivent UCM et n'ont pas de choix. L'écran du premier lancement la monte, et
+ * suivent UCM ou l’écriture choisie en structure libre. L'écran du premier lancement la monte, et
  * la feuille de l'écriture (onglet Règles) la réutilise.
  */
 import { CONVENTIONS, type Convention } from '@ucm-kit/core/referentiel';
@@ -102,12 +102,14 @@ export function creerCarteDEcriture({ auChangement }: OptionsDeCarteDEcriture = 
       if (!convention) throw new Error('Aucune convention choisie pour l’écriture');
       return convention;
     };
-    return { groupes: lue(groupes.liste, reprise?.groupes), variables: lue(noms.liste, reprise?.variables) };
+    return { ...reprise, groupes: lue(groupes.liste, reprise?.groupes), variables: lue(noms.liste, reprise?.variables), ...(collectionsLibres ? { collections: lue(collectionsChoix.liste, reprise?.collections) } : {}) };
   };
   const changement = (): void => auChangement?.(choix());
 
   const { rangee: rangeeDesGroupes, choisie: groupes } = creerRangee(TEXTES.ecritureDesGroupes, TEXTES.choisirLEcritureDesGroupes, changement);
   const { rangee: rangeeDesNoms, choisie: noms } = creerRangee(TEXTES.ecritureDesNoms, TEXTES.choisirLEcritureDesNoms, changement);
+  let collectionsLibres = false;
+  const { rangee: rangeeLibre, choisie: collectionsChoix } = creerRangee(TEXTES.ecritureDesCollections, TEXTES.ecritureDesCollections, changement);
 
   const collectionsCompte = document.createElement('span');
   collectionsCompte.className = 'ecriture-meta';
@@ -124,7 +126,8 @@ export function creerCarteDEcriture({ auChangement }: OptionsDeCarteDEcriture = 
   rangeeDesCollections.className = 'ecriture-rangee';
   rangeeDesCollections.append(collectionsPile, fixe);
 
-  element.append(rangeeDesGroupes, rangeeDesNoms, rangeeDesCollections);
+  element.append(rangeeDesGroupes, rangeeDesNoms, rangeeDesCollections, rangeeLibre);
+  rangeeLibre.hidden = true;
 
   function poserLaRangee(rangee: RangeeChoisie, ligne: LigneDEcriture): void {
     rangee.compte.textContent = TEXTES.suiventSurTotal(ligne.suivent, ligne.total);
@@ -134,7 +137,11 @@ export function creerCarteDEcriture({ auChangement }: OptionsDeCarteDEcriture = 
   return {
     element,
     poser(ecriture) {
-      reprise = { groupes: ecriture.groupes.convention, variables: ecriture.variables.convention };
+      collectionsLibres = ecriture.collections.convention !== undefined;
+      rangeeDesCollections.hidden = collectionsLibres;
+      rangeeLibre.hidden = !collectionsLibres;
+      reprise = { groupes: ecriture.groupes.convention, variables: ecriture.variables.convention, ...(ecriture.collections.convention ? { collections: ecriture.collections.convention } : {}), ...(ecriture.signalerNomsPublies !== undefined ? { signalerNomsPublies: ecriture.signalerNomsPublies } : {}) };
+      if (ecriture.collections.convention) collectionsChoix.liste.value = identifiantDe(ecriture.collections.convention) ?? '';
       for (const [rangee, ligne] of [[groupes, ecriture.groupes], [noms, ecriture.variables]] as const) {
         poserLaRangee(rangee, ligne);
         const id = identifiantDe(ligne.convention);

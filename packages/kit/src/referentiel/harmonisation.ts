@@ -44,6 +44,7 @@ export interface PreparationDuLexique { ajouter(noms: readonly NomLu[]): void; t
 
 export interface TermePersonnalise { readonly terme: Mots; readonly remplace: readonly Mots[]; readonly definition?: string }
 export interface VocabulaireDuFichier {
+  readonly sansUcm?: boolean;
   readonly personnalises: readonly TermePersonnalise[];
   /** Termes UCM, par leur identifiant, que le fichier n'applique pas. */
   readonly ecartsUcm: readonly string[];
@@ -51,6 +52,7 @@ export interface VocabulaireDuFichier {
 export type OrigineDuTerme = 'ucm' | 'personnalise';
 export interface Remplacement { readonly debut: number; readonly fin: number; readonly par: Mots; readonly origine: OrigineDuTerme; readonly cle: string }
 export interface IndexDuVocabulaire {
+  readonly sansUcm?: boolean;
   /**
    * Les remplacements d'une suite de mots, le plus long terme d'abord, sans chevauchement.
    * Avec `frontieres` (indices de mot où un terme commence, plus le nombre de mots), un remplacement

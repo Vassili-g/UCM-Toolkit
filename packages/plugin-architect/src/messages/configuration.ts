@@ -40,6 +40,7 @@ export type DemandeDeConfiguration =
   /** Range la réponse d'une ligne « Icônes et composants placés » (5.15-F2) : `piece` est la clé de la ligne ; `reponse` absent la remet à « À choisir ». */
   | { type: 'ranger-couleur-de-piece'; composant: string; nom: string; piece: string; reponse?: CouleurDeLaPiece }
   | { type: 'retirer-mot-decoratif'; composant: string; nom: string; mot: string }
+  | { type: 'ranger-regles-d-usage'; coche: boolean }
   | { type: 'ranger-niveau'; niveau: NiveauDAccessibilite }
   /** Les règles d'alias que les collections du fichier proposent, avec celles qui sont cochées. */
   | { type: 'lire-regles-d-alias' }
@@ -56,7 +57,7 @@ export type DemandeDeConfiguration =
 
 export type MessageDeConfiguration =
   /** `collections` : seulement en structure libre, celles du fichier et de la library retenue. */
-  | { type: 'configuration'; library: LibraryConfiguree | null; candidates: readonly LibraryConfiguree[]; niveau: NiveauDAccessibilite; collections?: readonly CollectionConfiguree[]; composant?: ChoixDeComposant | null; composants?: readonly ChoixDeComposant[]; choixDuFichier?: readonly string[]; variantes?: ReturnType<typeof variantesLibresAConfigurer>; fonction?: ReturnType<typeof fonctionAConfigurer> }
+  | { type: 'configuration'; library: LibraryConfiguree | null; candidates: readonly LibraryConfiguree[]; niveau: NiveauDAccessibilite; reglesDUsage?: boolean; collections?: readonly CollectionConfiguree[]; composant?: ChoixDeComposant | null; composants?: readonly ChoixDeComposant[]; choixDuFichier?: readonly string[]; variantes?: ReturnType<typeof variantesLibresAConfigurer>; fonction?: ReturnType<typeof fonctionAConfigurer> }
   /** `proposees` : absent quand la réponse suit un rangement, l'écran garde alors la liste qu'il a reçue. Hors structure libre, les deux listes sont vides. */
   | { type: 'regles-d-alias'; rangees: readonly RegleDAlias[]; proposees?: readonly RegleProposee[];
     /** Les paires de groupes à comparer (5.7-D), avec les choix rangés ; absents quand la réponse suit le rangement d'une règle d'alias. */

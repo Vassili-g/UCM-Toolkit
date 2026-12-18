@@ -1,5 +1,4 @@
-/** Constats reste accessible dans tout fichier ; Règles demande une structure UCM. */
+/** Constats et Règles restent accessibles dans tout fichier. */
 import type { Onglet } from '../nomenclature/etat';
-import { estHorsUcm } from '../vues/horsUcm';
 
-export const ongletsTokensAccessibles = (architecture: string | null): readonly Onglet[] => estHorsUcm(architecture) ? ['a-appliquer'] : ['a-appliquer', 'regles'];
+export const ongletsTokensAccessibles = (_architecture: string | null): readonly Onglet[] => ['a-appliquer', 'regles'];

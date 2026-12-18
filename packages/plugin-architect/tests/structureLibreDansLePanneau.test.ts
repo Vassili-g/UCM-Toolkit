@@ -59,7 +59,7 @@ test('5.7-B : la carte C22 libre cite positive et arrive décochée', () => {
   assert.ok(cases.every((e) => !e.checked));
 });
 
-test('hors UCM sans constat, Constats reste ouvert et Règles quitte la navigation', () => {
+test('hors UCM sans constat, Constats et Règles restent accessibles', () => {
   const hote = document.createElement('div');
   const coquille = creerCoquille(hote, () => {}, { poignee: false });
   const { bilans } = require('../galerie/nomenclature/donnees.cjs');
@@ -69,12 +69,12 @@ test('hors UCM sans constat, Constats reste ouvert et Règles quitte la navigati
   coquille.choisirOnglet('regles');
   for (const architecture of ['absente', 'libre']) {
     coquille.poserArchitecture(architecture);
-    assert.equal(comme(hote).querySelector('[id="onglet-regles"]')?.hidden, true);
-    assert.equal(comme(hote).querySelector('[id="onglet-regles"]')?.getAttribute('aria-disabled'), 'true');
-    assert.equal(comme(hote).querySelector('[id="onglet-a-appliquer"]')?.getAttribute('aria-selected'), 'true');
-    assert.equal(comme(coquille.panneaux.constats.element).hidden, false);
-    assert.equal(coquille.etat().onglet, 'a-appliquer');
-    assert.deepEqual(comme(coquille.panneaux.constats.element).querySelectorAll('.section-element').map((section) => section.dataset.element), ['textes', 'ombres']);
+    assert.equal(comme(hote).querySelector('[id="onglet-regles"]')?.hidden, false);
+    assert.equal(comme(hote).querySelector('[id="onglet-regles"]')?.getAttribute('aria-disabled'), 'false');
+    assert.equal(comme(hote).querySelector('[id="onglet-a-appliquer"]')?.getAttribute('aria-selected'), 'false');
+    assert.equal(comme(coquille.panneaux.constats.element).hidden, true);
+    assert.equal(coquille.etat().onglet, 'regles');
+    assert.deepEqual(comme(coquille.panneaux.constats.element).querySelectorAll('.section-element').map((section) => section.dataset.element), ['noms', 'textes', 'ombres']);
     assert.equal(coquille.tokens.total(), 0);
   }
   coquille.poserArchitecture('ucm');

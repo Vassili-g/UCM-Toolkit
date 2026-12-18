@@ -345,4 +345,28 @@ const ETATS = [
     [...ouvert(bilans.travail), msg(messages.erreur(9, 'fichier-modifie'))]),
 ];
 
+const pathLibre = require('path');
+const { compiler: compilerLibre } = require('./aide.cjs');
+const { calculerTout: toutLibre, construireEtat: etatLibre, moteurDuKit: moteurLibre } = compilerLibre(pathLibre.resolve(__dirname, '../../src/nomenclature/calcul.ts'), 'galerie-noms-libres-calcul');
+const { lireLesRegles: lireReglesLibres } = compilerLibre(pathLibre.resolve(__dirname, '../../src/nomenclature/regles.ts'), 'galerie-noms-libres-regles');
+const conventionLibre = { casse: 'minuscules', separateur: 'tiret' };
+const inventaireLibre = { entrees: [
+  ...[['couleurs', 'Couleurs'], ['mesures', 'Mise En Page']].map(([id, nom]) => ({ nom: { id: `collection:${id}`, nom, categorie: 'collections', portee: 'document' }, cible: { type: 'collection', collectionId: id }, renommable: true, protegee: false })),
+  ...['Fond/bg-primaire', 'Fond/BgSecondaire', 'Texte/primiare', 'Texte/primaire', 'Espace/petit', 'Espace/1.5x'].map((nom, rang) => ({ nom: { id: `variable:v${rang}`, nom, categorie: 'variables', portee: 'collection:couleurs', categoriesDesSegments: ['groupes', 'variables'] }, cible: { type: 'variable', variableId: `v${rang}`, collectionId: 'couleurs' }, renommable: true, protegee: false })),
+] };
+const reglesLibres = lireReglesLibres([
+  ['architecture', JSON.stringify({ version: 1, ucm: false })],
+  ['ecriture', JSON.stringify({ version: 1, groupes: { casse: 'inchangee', separateur: 'inchange' }, variables: conventionLibre, collections: conventionLibre, signalerNomsPublies: true })],
+  ['terme:background', JSON.stringify({ version: 1, terme: ['background'], remplace: [['bg']] })],
+]);
+const calculLibre = toutLibre(moteurLibre, inventaireLibre, reglesLibres);
+let pasLibre = calculLibre.next();
+while (!pasLibre.done) pasLibre = calculLibre.next();
+const projectionLibre = etatLibre(1, inventaireLibre, reglesLibres, pasLibre.value).projection;
+const bilanLibre = projectionLibre.bilan();
+const pageLibre = projectionLibre.termes({ section: null, place: null, debut: 0, recherche: '', types: [], origines: [], places: [], tri: 'nombre' });
+ETATS.push(
+  etat('regles-noms-libres', 'Règles, structure libre', 'Le designer choisit la convention des noms.', 'Les trois écritures et les noms publiés.', [...ouvert({ ...bilanLibre, ecriture: { ...bilanLibre.ecriture, signalerNomsPublies: false } }), clic('#onglet-regles'), msg({ type: 'termes', demande: 3, generation: 1, ...pageLibre })]),
+  etat('t-renommages-libres', 'Noms, structure libre', 'Le designer applique ses conventions.', 'La faute de frappe, les renommages cochés et le nom CSS publié.', ouvert(bilanLibre)),
+);
 module.exports = { ETATS, releveIntencial };

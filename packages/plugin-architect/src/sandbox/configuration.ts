@@ -19,7 +19,7 @@ import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-k
 import { choisirPourUnePaire, choixDeCollectionsApplicable, cocherLesEspaces, cocherUnChamp, compterLesChamps, compterLesEspaces, fonctionAConfigurer, fonctionAvecLaCouleur, fonctionAvecLaReponse, jeuxDeStyles, jeuxProposes, pairesDeGroupesAProposer, reglesDAliasProposees, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
 import { choisirLaLibrary, lireLesLibraries, type CollectionDeLibrary, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 
-import { lireLaLibraryRangee, lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants, lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDuComposant, rangerLaLibrary, rangerLeChoixDesJeux, rangerLesChoixDePaires, rangerLesCollections, rangerLesRegles } from '../ecriture/configuration';
+import { lireLesReglesDUsage, rangerLesReglesDUsage, lireLaLibraryRangee, lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants, lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDuComposant, rangerLaLibrary, rangerLeChoixDesJeux, rangerLesChoixDePaires, rangerLesCollections, rangerLesRegles } from '../ecriture/configuration';
 import { lireLesStylesLocaux, type PortDesStyles } from '../lectureDesStyles';
 import { creerPortDeRegles } from '../ecriture/noms';
 import { segmentsDeGroupe } from '../groupes';
@@ -31,7 +31,7 @@ import { catalogueParLesLectures } from './structure';
 import type { CollectionConfiguree, DemandeDeConfiguration, LibraryConfiguree, NiveauDAccessibilite } from '../messages/configuration';
 import type { Contexte, Traiter } from './contexte';
 
-export const TYPES: readonly DemandeDeConfiguration['type'][] = ['lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'ranger-fonction', 'ranger-couleur-de-piece', 'retirer-mot-decoratif', 'retirer-choix-composant', 'ranger-niveau', 'lire-regles-d-alias', 'ranger-regles-d-alias', 'ranger-choix-de-paire', 'ranger-champ-de-jeu', 'ranger-regle-des-espaces', 'annuler-structure'];
+export const TYPES: readonly DemandeDeConfiguration['type'][] = ['ranger-regles-d-usage', 'lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'ranger-fonction', 'ranger-couleur-de-piece', 'retirer-mot-decoratif', 'retirer-choix-composant', 'ranger-niveau', 'lire-regles-d-alias', 'ranger-regles-d-alias', 'ranger-choix-de-paire', 'ranger-champ-de-jeu', 'ranger-regle-des-espaces', 'annuler-structure'];
 
 export const CLE_DU_NIVEAU = `${ESPACE_ARCHITECT}.${CLES_D_ARCHITECT.niveauDeContraste}`;
 
@@ -116,6 +116,7 @@ function choixDeLaConfiguration(figma: PluginAPI) {
   if (!fichierEnStructureLibre(figma)) return composant ? { composant } : {};
   return {
     composant,
+    reglesDUsage: lireLesReglesDUsage(figma),
     composants: lireLesChoixDesComposants(figma),
     choixDuFichier: lireLesCollectionsRangees(figma),
   };
@@ -312,6 +313,12 @@ export const traiter: Traiter<DemandeDeConfiguration> = async (demande, contexte
       const apres = demande.type === 'ranger-champ-de-jeu' ? cocherUnChamp(avant, demande.champ, demande.coche) : cocherLesEspaces(avant, demande.coche);
       if (fichierEnStructureLibre(contexte.figma) && rangerLeChoixDesJeux(contexte.figma, apres) && JSON.stringify(avant) !== JSON.stringify(lireLeChoixDesJeuxRange(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
       contexte.envoyer({ type: 'regles-d-alias', rangees: lireLesReglesRangees(contexte.figma), choixDesJeux: lireLeChoixDesJeuxRange(contexte.figma) });
+      return;
+    }
+    case 'ranger-regles-d-usage': {
+      const avant = lireLesReglesDUsage(contexte.figma);
+      if (fichierEnStructureLibre(contexte.figma) && rangerLesReglesDUsage(contexte.figma, demande.coche) && avant !== lireLesReglesDUsage(contexte.figma)) perimerApresUneEcriture(contexte, 'configuration');
+      await lireLaConfiguration(contexte);
       return;
     }
     case 'ranger-niveau': {

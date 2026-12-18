@@ -1,3 +1,4 @@
+import { estHorsUcm } from '@ucm-kit/core/nommage';
 /**
  * La projection du calcul vers l'écran : le résultat du lexique, les questions, les règles du fichier et l'inventaire
  * deviennent les types de vue de `messages.ts`. Le module est pur : ni Figma, ni DOM, aucun texte pour le designer.
@@ -12,7 +13,7 @@ import {
   type OccurrenceDeTerme, type OrigineDuTerme, type Question, type Renommage, type ResultatDesQuestions, type ResultatDuLexique, type TermeEnQuestion,
 } from '@ucm-kit/core/referentiel';
 import { CLE_ECRITURE, PREFIXES_DE_NOMMAGE, apres as apresLePrefixe, lireEcriture, lireEntree, lireTerme, motsDe } from '@ucm-kit/core/protocoles';
-import { CAUSES_DE_PROTECTION, causeDeProtection, estCollisionDeChemin, type CauseDeProtection, type Inventaire } from '@ucm-kit/core/nommage';
+import { CAUSES_DE_PROTECTION, causeDeProtection, estCollisionDeChemin, nomsChangesALaPublication, type CauseDeProtection, type Inventaire } from '@ucm-kit/core/nommage';
 import { classerLeRenommage, type LecteursDuJournal } from '../ecriture/noms';
 import {
   PLACES_DE_TERMES, TYPES_DE_TERMES,
@@ -369,7 +370,7 @@ function construireLaTable(regles: ReglesDuFichier): Table {
   const ucm = new Map<string, TermeUcm>();
   const ecartes = new Map<string, TermeUcm>();
   const remplaceesParUcm = new Map<string, string>();
-  for (const registre of [...REGISTRES, ...REGISTRES_ARCHITECTURE]) {
+  for (const registre of estHorsUcm(regles.architecture) ? [] : [...REGISTRES, ...REGISTRES_ARCHITECTURE]) {
     const reel = REGISTRES.includes(registre);
     for (const terme of registre.termes) {
       const cle = terme.id.toLowerCase();
@@ -524,8 +525,10 @@ export function projeter(entree: EntreeDeProjection): Projection {
   /** La question qui porte le terme ; un nom (composant, palette) n'en a jamais. */
   const questionDuTerme = (cle: string) => (presence(cle).nature === null ? termesEnQuestion().get(cle) : undefined);
 
-  const conventionDe = (categorie: CategorieDeNom): Convention =>
-    categorie === 'groupes' ? entree.ecriture.groupes : categorie === 'variables' ? entree.ecriture.variables : DEFAUT;
+  const conventionDe = (categorie: CategorieDeNom): Convention => {
+    if (!regles.ecriture && (estHorsUcm(regles.architecture))) return lexique.detection[categorie].dominante ?? DEFAUT;
+    return categorie === 'groupes' ? entree.ecriture.groupes : categorie === 'variables' ? entree.ecriture.variables : entree.ecriture.collections ?? DEFAUT;
+  };
 
   /** Les segments que la règle `cle` change dans le nom : le terme, l'écriture de la catégorie, ou le rang 0 d'une collection. */
   function marquesDeLaRegle(renommage: Renommage, cle: string): number[] {
@@ -783,8 +786,10 @@ export function projeter(entree: EntreeDeProjection): Projection {
         ecriture: {
           groupes: ligneDEcriture('groupes'),
           variables: ligneDEcriture('variables'),
-          collections: { reconnues: noms.filter((nom) => collectionUcmReconnue(nom.nom) !== undefined).length, total: noms.length },
+          collections: { reconnues: noms.filter((nom) => collectionUcmReconnue(nom.nom) !== undefined).length, total: noms.length, ...(estHorsUcm(regles.architecture) ? { convention: entree.ecriture.collections ?? lexique.detection.collections.dominante ?? DEFAUT } : {}) },
+          ...(entree.ecriture.signalerNomsPublies !== undefined ? { signalerNomsPublies: entree.ecriture.signalerNomsPublies } : {}),
         },
+        ...(estHorsUcm(regles.architecture) ? { nomsPublies: nomsChangesALaPublication(entree.inventaire) } : {}),
         groupes: analyse().ordre.map(groupeVue),
         bloques: bloques(),
         proteges: protections.reduce((total, { nombre }) => total + nombre, 0),
@@ -972,6 +977,7 @@ export function projeter(entree: EntreeDeProjection): Projection {
     }
     // Un terme remplacé n'a pas de ligne : sa référence le porte dans `remplace`.
     return [...cles].flatMap((cle): EntreeDeListe[] => {
+      if ((estHorsUcm(regles.architecture)) && !personnalises.has(cle)) return [];
       const { variantes, ...reste } = entreeDuTerme(cle);
       if (reste.statut === 'regle' && reste.avec !== null) return [];
       const { nature } = presence(cle);
@@ -1031,6 +1037,7 @@ export function projeter(entree: EntreeDeProjection): Projection {
     }
     const tri = TRIS[requete.tri];
     const sections = (requete.section === null ? TYPES_DE_TERMES : [requete.section]).flatMap((type): SectionDeTermes[] => {
+      if ((estHorsUcm(regles.architecture)) && type === 'sans-regle') return [];
       const { groupes, variables } = retenues.get(type)!;
       const totaux = { groupes: groupes.length, variables: variables.length };
       const total = totaux.groupes + totaux.variables;

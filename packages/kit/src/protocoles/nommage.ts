@@ -16,6 +16,7 @@ import {
 } from '../referentiel/conventions.js';
 import type { Mots, TermePersonnalise, VocabulaireDuFichier } from '../referentiel/harmonisation.js';
 import { classerLaDonnee, type FenetreDeVersions } from './donnee.js';
+import { CLE_ARCHITECTURE_DU_FICHIER, lireLArchitectureDuFichier } from '../referentiel/produits.js';
 
 export const VERSION_DES_REGLES = 1;
 export const CLE_ECRITURE = 'ecriture';
@@ -42,7 +43,7 @@ export const cleEcart = (id: string): string => `${PREFIXES_DE_NOMMAGE.ecart}${i
 /** La clé rangée d'un terme ordinaire, désigné par ses mots en minuscules joints par `-`. */
 export const cleOrdinaire = (cle: string): string => `${PREFIXES_DE_NOMMAGE.ordinaire}${cle}`;
 
-export interface EcritureChoisie { readonly groupes: Convention; readonly variables: Convention }
+export interface EcritureChoisie { readonly groupes: Convention; readonly variables: Convention; readonly collections?: Convention; readonly signalerNomsPublies?: boolean }
 
 /** Les cinq règles de nommage rangées par Architect et lues par les deux plugins. */
 export type RegleDeNommage =
@@ -58,7 +59,7 @@ export interface EcritureDeRegle { readonly cle: string; readonly texte: string 
 export function entreeDeNommage(regle: RegleDeNommage): { cle: string; texte: string } {
   const version = VERSION_DES_REGLES;
   switch (regle.type) {
-    case 'ecriture': return { cle: CLE_ECRITURE, texte: JSON.stringify({ version, groupes: regle.ecriture.groupes, variables: regle.ecriture.variables }) };
+    case 'ecriture': return { cle: CLE_ECRITURE, texte: JSON.stringify({ version, ...regle.ecriture }) };
     case 'terme': return { cle: cleTerme(regle.terme.terme), texte: JSON.stringify({ version, terme: regle.terme.terme, remplace: regle.terme.remplace,
       ...(regle.terme.definition ? { definition: regle.terme.definition } : {}) }) };
     case 'ecart': return { cle: cleEcart(regle.id), texte: JSON.stringify({ version }) };
@@ -148,7 +149,8 @@ export function lireEntree(texte: string): Record<string, unknown> | undefined {
 
 export function lireEcriture(brut: Record<string, unknown>): EcritureChoisie | undefined {
   const { groupes, variables } = brut;
-  return estConventions({ groupes }) && estConventions({ variables }) ? { groupes, variables } as EcritureChoisie : undefined;
+  if (!estConventions({ groupes }) || !estConventions({ variables }) || (brut.collections !== undefined && !estConventions({ collections: brut.collections })) || (brut.signalerNomsPublies !== undefined && typeof brut.signalerNomsPublies !== 'boolean')) return undefined;
+  return { groupes, variables, ...(brut.collections ? { collections: brut.collections } : {}), ...(brut.signalerNomsPublies !== undefined ? { signalerNomsPublies: brut.signalerNomsPublies } : {}) } as EcritureChoisie;
 }
 
 export function lireTerme(mots: Mots, brut: Record<string, unknown>): TermePersonnalise | undefined {
@@ -230,6 +232,7 @@ export function vocabulaireDeNommage(regles: Pick<EntreesDeNommage, 'termes' | '
 
 /** Ce que le calcul de renommage lit des règles du fichier. `ecriture` manque tant qu'aucune écriture n'est rangée. */
 export interface ReglesPourLeCalcul {
+  readonly architecture?: string;
   readonly ecriture?: EcritureChoisie;
   readonly vocabulaire: VocabulaireDuFichier;
   readonly ordinaires: readonly string[];
@@ -249,8 +252,9 @@ export interface ReglesDeNommage extends ReglesPourLeCalcul { readonly ecriture:
  * `terme:`, `ecart:` ou `ordinaire:` future ne change rien pour ce lecteur.
  */
 export function lireReglesDeNommage(couples: Iterable<readonly [string, string]>): ReglesDeNommage | null {
-  const lues = lireLesEntreesDeNommage(new Map(couples));
+  const entrees = new Map(couples);
+  const lues = lireLesEntreesDeNommage(entrees);
   if (!lues.ecriture || lues.ecritureDeLaV1) return null;
   if (lues.futures.includes(CLE_ECRITURE) || lues.futures.includes(CLE_EXCLUES)) return null;
-  return { ecriture: lues.ecriture, vocabulaire: vocabulaireDeNommage(lues), ordinaires: lues.ordinaires, collectionsExclues: lues.collectionsExclues };
+  return { ...(entrees.has(CLE_ARCHITECTURE_DU_FICHIER) ? { architecture: lireLArchitectureDuFichier(entrees.get(CLE_ARCHITECTURE_DU_FICHIER)!) } : {}), ecriture: lues.ecriture, vocabulaire: vocabulaireDeNommage(lues), ordinaires: lues.ordinaires, collectionsExclues: lues.collectionsExclues };
 }

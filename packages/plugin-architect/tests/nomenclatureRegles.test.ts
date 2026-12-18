@@ -88,7 +88,7 @@ test('relire les entrées rend les règles, le vocabulaire et le déjà jugé du
   const lues = lireLesRegles(dans(ecrituresDesRegles(completes)));
   assert.deepEqual(lues.ecriture, ecriture);
   assert.equal(lues.ecritureDeLaV1, false);
-  assert.deepEqual(vocabulaireDuFichier(lues), { personnalises: completes.termes, ecartsUcm: ['ucm-etat-hover'] });
+  assert.deepEqual(vocabulaireDuFichier(lues), { personnalises: completes.termes, ecartsUcm: ['ucm-etat-hover'], sansUcm: true });
   assert.deepEqual(dejaJugeDuFichier(lues), { distincts: [['large', 'larger']], plusTard: ['paire:a|b'], voulus: ['extra small'], collectionsGardees: ['VariableCollectionId:1:2'] });
   assert.deepEqual(lues.collectionsExclues, ['VariableCollectionId:3:4']);
   assert.deepEqual(lues.ordinaires, ['stress-test']);
@@ -307,7 +307,7 @@ test('l’import refuse un conflit factice et n’écrit rien', () => {
   const recus: unknown[] = [];
   const resultat = importerLesRegles(exporterLesRegles(completes), reglesVides, (vocabulaire) => { recus.push(vocabulaire); return [conflit]; });
   assert.deepEqual(resultat, { statut: 'conflits', conflits: [conflit] });
-  assert.deepEqual(recus, [{ personnalises: completes.termes, ecartsUcm: ['ucm-etat-hover'] }]);
+  assert.deepEqual(recus, [{ personnalises: completes.termes, ecartsUcm: ['ucm-etat-hover'], sansUcm: true }]);
 });
 
 test('l’import contrôle le vocabulaire fusionné avec celui du fichier', () => {
@@ -315,7 +315,7 @@ test('l’import contrôle le vocabulaire fusionné avec celui du fichier', () =
   let vu: unknown;
   const resultat = importerLesRegles(exporterLesRegles({ ...reglesVides, termes: [{ terme: ['gap'], remplace: [['nouveau']] }] }), dejaLa, (v) => { vu = v; return []; });
   assert.equal(resultat.statut, 'valide');
-  assert.deepEqual(vu, { personnalises: [{ terme: ['gap'], remplace: [['nouveau']] }, { terme: ['zone'], remplace: [] }], ecartsUcm: [] });
+  assert.deepEqual(vu, { personnalises: [{ terme: ['gap'], remplace: [['nouveau']] }, { terme: ['zone'], remplace: [] }], ecartsUcm: [], sansUcm: true });
 });
 
 test('l’import valide tout avant de rendre une écriture', () => {

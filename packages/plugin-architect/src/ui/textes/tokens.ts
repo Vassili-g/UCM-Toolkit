@@ -2,6 +2,10 @@
 const pluriel = (nombre: number): string => (nombre > 1 ? 's' : '');
 
 export const TEXTES_TOKENS = {
+  nomsPublies: 'Noms publiés',
+  aideNomsPublies: 'UCM Exporter publie chaque variable sous un nom CSS. Il change les caractères que CSS refuse.',
+  signalerNomsPublies: 'Signaler les noms que l’Exporter change à la publication',
+  nombreDeNoms: (nombre: number): string => `${nombre} nom${pluriel(nombre)}`,
   categorieNoms: 'Noms',
   ongletConstats: 'Constats',
   /** Le nom de l'onglet pour la technologie d'assistance, avec son compte. */

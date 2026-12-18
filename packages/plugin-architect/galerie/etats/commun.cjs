@@ -2,7 +2,9 @@
 const { preferences, libre, etroite, bascule, choisir, composant, apercu, alert, releve, groupe, chevron } = require('./aide.cjs');
 const { releveHorsUcm } = require('../composant/donnees.cjs');
 
+const configurationLibre = require('./nomenclature.cjs').ETATS.find(e => e.id === 'configuration-architecture-libre');
 const ETATS = [
+  { id: 'configuration-regles-d-usage', titre: 'Configuration, règles d’usage demandées', quand: 'Le designer demande les règles d’usage pour ce fichier libre.', regarder: 'La case cochée dans Réglages et son aide.', existe: true, atteinte: [...configurationLibre.atteinte, { message: { type: 'configuration', library: null, candidates: [], niveau: 'AA', collections: [], reglesDUsage: true }, attendre: 'input[aria-label="Demander les règles d’usage d’UCM"]' }] },
   { id: 'preferences-rangees', titre: 'Préférence rangée', quand: 'Le sandbox confirme un rangement.', regarder: 'Rien ne bouge à l’écran.', existe: true, atteinte: [preferences(), libre, { message: { type: 'preferences-rangees', reussie: true } }] },
   { id: 'declaration', titre: 'Déclaration UCM du fichier', quand: 'Le sandbox annonce que le fichier se déclare UCM.', regarder: 'Rien ne bouge à l’écran : la déclaration règle les contrôles des lots suivants.', existe: true, atteinte: [preferences(), libre, { message: { type: 'declaration', architecture: 'ucm' } }] },
   { id: 'non-construit', titre: 'Domaine pas encore construit', quand: 'Le sandbox répond à une demande d’un domaine qu’aucun lot n’a encore construit.', regarder: 'Rien ne bouge à l’écran : la réponse ne lit ni n’écrit rien.', existe: true, atteinte: [preferences(), libre, { message: { type: 'non-construit', domaine: 'structure' } }] },

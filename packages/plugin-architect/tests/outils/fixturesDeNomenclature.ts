@@ -59,7 +59,7 @@ export const FIXTURES: readonly FixtureDeNomenclature[] = [
 ];
 
 export function stockageDeRegles(fixture: FixtureDeNomenclature): Map<string, string> {
-  const stock = new Map<string, string>();
+  const stock = new Map<string, string>([['architecture', JSON.stringify({ version: 1, ucm: true })]]);
   for (const regle of fixture.regles) {
     const { cle, texte } = serialiserRegle(regle);
     if (texte !== null) stock.set(cle, texte);

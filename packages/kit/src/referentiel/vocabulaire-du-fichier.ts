@@ -62,7 +62,7 @@ function cyclesDesRemplacements(entrees: ReadonlyMap<string, Entree>): ConflitDe
 export function indexerVocabulaire(vocabulaire: VocabulaireDuFichier): { readonly index: IndexDuVocabulaire; readonly conflits: readonly ConflitDeVocabulaire[] } {
   const parCategorie = new Map(CATEGORIES_DE_NOM.map((categorie) => [categorie, indexerPourCategorie(vocabulaire, categorie)]));
   return {
-    index: { remplacements: (mots, categorie, frontieres) => parCategorie.get(categorie)!.index.remplacements(mots, categorie, frontieres) },
+    index: { ...(vocabulaire.sansUcm ? { sansUcm: true } : {}), remplacements: (mots, categorie, frontieres) => parCategorie.get(categorie)!.index.remplacements(mots, categorie, frontieres) },
     conflits: [...new Map([...parCategorie.values()].flatMap(({ conflits }) => conflits).map((conflit) => [JSON.stringify(conflit), conflit])).values()],
   };
 }
@@ -73,7 +73,7 @@ function indexerPourCategorie(vocabulaire: VocabulaireDuFichier, categorie: Cate
   const entrees = new Map<string, Entree>();
   const conflits: ConflitDeVocabulaire[] = [];
 
-  for (const registre of [...REGISTRES, ...REGISTRES_ARCHITECTURE]) {
+  for (const registre of vocabulaire.sansUcm ? [] : [...REGISTRES, ...REGISTRES_ARCHITECTURE]) {
     for (const original of registre.termes) {
       if (ecarts.has(original.id.toLowerCase())) continue;
       const terme = termePourCategorie(original, categorie);

@@ -41,7 +41,8 @@
  * `utilisable` pour le sujet. Un clic Analyser la prend au premier plan (`EtatDeLaPrelecture.adopter`) ; une écriture du plugin ou un
  * événement du document la lève.
  */
-import { adapterLesExpositionsIcones, CONSTATS_DE_LA_STRUCTURE_LIBRE } from '@ucm-kit/core/controles';
+import { lireLesReglesDUsage } from '../ecriture/configuration';
+import { adapterLesExpositionsIcones, CONSTATS_DES_REGLES_D_USAGE, CONSTATS_DE_LA_STRUCTURE_LIBRE } from '@ucm-kit/core/controles';
 import { documentEnUcmComplet, jugeeCommeUcm, type ArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import {
   calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLeContrasteDeLaPieceParEtapes, controlerLeNommageDesCalques, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, sansLesConstatsDesIconesCorrigees, clesDesCandidatsDeRepliDeLAncienneLibrary, clesDesTokensDeCouleurAttendus, clesDesVariablesDeLayoutDesAliasDeComposant, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
@@ -2077,9 +2078,13 @@ function declarationDuFichier(figma: PluginAPI): ArchitectureDuFichier {
 
 /**
  * Hors structure UCM, l'écran ne reçoit que les constats de la structure libre : une correction ou une question suit son constat, et
- * les autres familles (thème, structure, règles, accessibilité) restent calculées mais jamais montrées (P46, règle du plan).
+ * la case du fichier ouvre aussi les règles d’usage. Les autres familles restent calculées sans être montrées.
  */
-const constatsDeLaStructureLibre = (constats: readonly Constat[]): readonly Constat[] => constats.filter(({ code }) => CONSTATS_DE_LA_STRUCTURE_LIBRE.includes(code));
+export const constatsDeLaStructureLibre = (constats: readonly Constat[], api: Parameters<typeof lireLesReglesDUsage>[0]): readonly Constat[] => constats.filter(({ code }) => CONSTATS_DE_LA_STRUCTURE_LIBRE.includes(code) || (lireLesReglesDUsage(api) && CONSTATS_DES_REGLES_D_USAGE.includes(code))).map((constat) => {
+  if (constat.correction?.sorte !== 'exposition-instance') return constat;
+  const { correction: _correction, ...sansCorrection } = constat;
+  return sansCorrection;
+});
 
 /** L'unique constat d'une analyse arrêtée : le code C42 sert de réserve à la famille `export`. */
 function bloquant(message: string): Constat {
@@ -2574,7 +2579,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     const provisoires = hotes?.hote ? sansLesCouleursDeLaPieceAJuger(controles) : controles;
     emettre({
       type: 'analyse-provisoire', analyse: identite, ...(demande.demande !== undefined ? { demande: demande.demande } : {}),
-      constats: horsUcm() ? constatsDeLaStructureLibre(provisoires) : provisoires, ignores: separerLesIgnores(provisoires, rangees).ignores, lecture: releve.lecture, variants: releve.variants.map(({ id, nom }) => ({ id, nom })),
+      constats: horsUcm() ? constatsDeLaStructureLibre(provisoires, contexte.figma) : provisoires, ignores: separerLesIgnores(provisoires, rangees).ignores, lecture: releve.lecture, variants: releve.variants.map(({ id, nom }) => ({ id, nom })),
       ...(hotes ? { hotes: hotes.resume } : {}),
     });
     await cooperation.cederSiBesoin();
@@ -2680,7 +2685,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     }
     if (!discrete) poserLesRetenues();
     // Le seul filtre de la structure libre : ce qui part à l'écran, et ce que `retenirLesCorrections` garde pour Appliquer.
-    rendre(statutFinal, horsUcm() ? constatsDeLaStructureLibre(visibles) : visibles, releve, ignores, horsUcm() ? constatsDeLaStructureLibre(tous) : tous, propositionsRetirees(rangees), causes);
+    rendre(statutFinal, horsUcm() ? constatsDeLaStructureLibre(visibles, contexte.figma) : visibles, releve, ignores, horsUcm() ? constatsDeLaStructureLibre(tous, contexte.figma) : tous, propositionsRetirees(rangees), causes);
     // La capture suit l'envoi de la trace et garde la place d'opération : une écriture demandée pendant ce temps rend `occupe`.
     await capturerSiDemande(demande, contexte, { noeud: sujet.noeud, page: pageDuNoeud(sujet.noeud, contexte.figma.currentPage), imports: importsEnregistres });
   } catch (erreur) {

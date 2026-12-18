@@ -1,3 +1,4 @@
+import { estHorsUcm } from '@ucm-kit/core/nommage';
 /**
  * Les règles du fichier : une entrée de données partagées par règle, sans dépendance à Figma.
  *
@@ -268,8 +269,8 @@ export function lireLesRegles(couples: Iterable<readonly [string, string]>): Reg
 export const reglesVides: ReglesDuFichier = lireLesRegles([]);
 
 /** Le vocabulaire que `indexerVocabulaire` du kit reçoit. */
-export function vocabulaireDuFichier(regles: Pick<ReglesDuFichier, 'termes' | 'ecartsUcm'>): VocabulaireDuFichier {
-  return vocabulaireDeNommage(regles);
+export function vocabulaireDuFichier(regles: Pick<ReglesDuFichier, 'termes' | 'ecartsUcm'> & Partial<Pick<ReglesDuFichier, 'architecture'>>): VocabulaireDuFichier {
+  return { ...vocabulaireDeNommage(regles), ...(estHorsUcm(regles.architecture) ? { sansUcm: true } : {}) };
 }
 
 /** Ce que les détecteurs de questions de `detecterParEtapes` ne reposent pas. */

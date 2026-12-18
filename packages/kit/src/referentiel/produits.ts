@@ -24,6 +24,7 @@ export const CLES_D_ARCHITECT = {
   pairesDeGroupes: 'paires-de-groupes',
   /** Les choix du designer sur les jeux de styles et les textes des variables : un objet JSON `{ champs, espaces, exceptions }` (P46, 5.14). */
   jeuxDeStyles: 'jeux-de-styles',
+  reglesDUsage: 'regles-d-usage',
   niveauDeContraste: 'niveau-de-contraste',
   cleDuFichierDesTokens: 'cle-du-fichier-des-tokens',
   preparations: 'preparations',

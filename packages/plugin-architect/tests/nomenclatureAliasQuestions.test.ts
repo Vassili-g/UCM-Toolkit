@@ -19,7 +19,7 @@ test('N08 : deux alias locaux entre les branches ledger et registre posent la qu
     root: { getSharedPluginData: () => '' },
   } as unknown as PluginAPI;
   const messages: MessageDeNomenclature[] = [];
-  const stock = new Map<string, string>();
+  const stock = new Map<string, string>([['architecture', JSON.stringify({ version: 1, ucm: true })]]);
   const session = creerSession({
     port: {
       lecture: creerPortDeLecture(api),

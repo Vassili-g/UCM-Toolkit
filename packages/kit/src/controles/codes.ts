@@ -88,4 +88,6 @@ export const CODES_DES_CONSTATS = [
 export type CodeDeConstat = (typeof CODES_DES_CONSTATS)[number]['code'];
 
 /** Les codes qu'une analyse garde dans un fichier en structure libre, dans l'ordre du catalogue. */
+export const CONSTATS_DES_REGLES_D_USAGE: readonly CodeDeConstat[] = ['C43', 'C44', 'C45', 'C67'];
+
 export const CONSTATS_DE_LA_STRUCTURE_LIBRE: readonly CodeDeConstat[] = CODES_DES_CONSTATS.filter((entree) => 'structureLibre' in entree).map((entree) => entree.code);

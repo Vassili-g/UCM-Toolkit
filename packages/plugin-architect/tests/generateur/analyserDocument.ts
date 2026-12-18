@@ -21,7 +21,7 @@ import { lecteurDHotesDuDocument } from '../outils/hotesDuDocument';
 export interface OptionsDAnalyse { readonly garderLaSession?: boolean; readonly hotes?: boolean; readonly lecteurDHotes?: Lecteurs['hotes']; readonly hote?: string; readonly messages?: any[];
   /** L'identifiant d'un nœud dont la lecture du relevé lève : le relevé de l'hôte d'une pièce, que l'analyse lit pour le fond de ses occurrences. */
   readonly refuserLeReleveDe?: string;
-  readonly declaration?: string;
+  readonly declaration?: string; readonly reglesDUsage?: boolean;
   /** Les clés d'Ignorer que la racine du fichier range. */
   readonly ignores?: readonly string[];
   /** Les noms des collections de tokens de composant que la racine du fichier range (P46, 3.3). */
@@ -39,7 +39,8 @@ export async function analyserDocument(doc: DocumentGenere, options: OptionsDAna
   const sansIgnores = options.declaration === undefined ? monde : avecLaDeclaration(monde, options.declaration);
   const avecIgnores = options.ignores === undefined ? sansIgnores : avecLaDonneeDeLaRacine(sansIgnores, CLES_D_ARCHITECT.ignorer, JSON.stringify(options.ignores));
   const avecLesCollections = options.collectionsDuComposant === undefined ? avecIgnores : avecLaDonneeDeLaRacine(avecIgnores, CLES_D_ARCHITECT.collectionsDuComposant, JSON.stringify(options.collectionsDuComposant));
-  const figma = options.choixDesComposants === undefined ? avecLesCollections : avecLaDonneeDeLaRacine(avecLesCollections, CLES_D_ARCHITECT.collectionsParComposant, JSON.stringify(options.choixDesComposants));
+  const avecLesRegles = options.reglesDUsage === undefined ? avecLesCollections : avecLaDonneeDeLaRacine(avecLesCollections, CLES_D_ARCHITECT.reglesDUsage, options.reglesDUsage ? 'true' : '');
+  const figma = options.choixDesComposants === undefined ? avecLesRegles : avecLaDonneeDeLaRacine(avecLesRegles, CLES_D_ARCHITECT.collectionsParComposant, JSON.stringify(options.choixDesComposants));
   const globale = globalThis as { figma?: unknown };
   const precedent = globale.figma;
   globale.figma = figma;

@@ -7,6 +7,7 @@ import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { createOnglets } from 'ucm-plugin-socle/src/ui/Onglets';
 import { createInterrupteur } from 'ucm-plugin-socle/src/ui/Interrupteur';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
+import { creerRangee } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import type { Bilan, CollectionVue, ProtectionVue } from '../../messages/nomenclature';
 import type { ChampDeJeu, ChoixDeLaPaire, ChoixDePaire, ChoixDesJeux, CompteDeChamp, JeuPropose, PaireProposee, RegleDAlias, RegleProposee } from '@ucm-kit/core/controles';
 import type { ChampDeFonction, CouleurDeLaPiece, PiecePlacee } from '@ucm-kit/core/controles';
@@ -787,6 +788,14 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     amenerLesCollectionsDeTokens();
   }
 
+  // La case du fichier libre (5.15-F3) : la rangée cochable du socle, comme la case « Noms publiés » de Règles.
+  const reglesDUsage = creerRangee({ libelle: TEXTES.demanderLesReglesDUsage, coche: false, auChangement: (coche) => versSandbox({ type: 'ranger-regles-d-usage', coche }) });
+  const reglesDUsageAide = document.createElement('p');
+  reglesDUsageAide.className = 'field-help';
+  reglesDUsageAide.textContent = TEXTES.aideDesReglesDUsage;
+  const reglesDUsageSection = section(reglesDUsage.element, reglesDUsageAide);
+  reglesDUsageSection.hidden = true;
+
   const basculeNiveau = creerBascule<'AA' | 'AAA'>({
     etiquette: TEXTES.niveauDeContraste,
     choix: [{ valeur: 'AA', libelle: TEXTES.niveauAa }, { valeur: 'AAA', libelle: TEXTES.niveauAaa }],
@@ -818,6 +827,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     section(creerIntertitre(TEXTES.architectureDuFichier), architecture.element, etatArchitecture),
     librarySection,
     niveauSection,
+    reglesDUsageSection,
     preparationSection,
     section(creerIntertitre(TEXTES.collectionsAnalysees), sansCollection, liste, causes),
     section(creerIntertitre(TEXTES.reglesDeCeFichier), reglesBoutons),
@@ -974,6 +984,8 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
       libraryAide.textContent = message.library ? TEXTES.libraryChoisieParceQue(message.library.liaisons) : '';
       libraryAide.hidden = !message.library;
       poserLesCollectionsDeTokens(message);
+      reglesDUsageSection.hidden = message.collections === undefined;
+      reglesDUsage.poser(message.reglesDUsage === true);
       basculeNiveau.poser(message.niveau);
       amenerLesCollectionsDeTokens();
       return;

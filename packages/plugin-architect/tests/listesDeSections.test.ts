@@ -359,7 +359,7 @@ function monterLesRenommages(groupes: Bilan['groupes'], filtre: { id: string; no
     lierLesRenommages: (lie: PontDesRenommages) => { pont = lie; },
   };
   monterAAppliquer(coquille as unknown as Coquille, { appartient: () => true });
-  ecouteur({ type: 'bilan', demande: 1, bilan: { ...bilans.travail, groupes, bloques: [], protections: [], proteges: 0 } });
+  ecouteur({ type: 'bilan', demande: 1, bilan: { ...bilans.travail, architecture: 'ucm', groupes, bloques: [], protections: [], proteges: 0 } });
   return { liste: comme(contenu.querySelector('.liste')), pont: () => pont, demandes, recevoir: ecouteur };
 }
 

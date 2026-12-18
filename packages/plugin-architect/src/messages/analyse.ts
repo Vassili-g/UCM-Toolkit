@@ -96,7 +96,7 @@ export type MessageDAnalyse =
       hotes?: HotesDeLAnalyse }
   | { type: 'analyse'; analyse: IdentiteDAnalyse; statut: StatutDAnalyse; constats: readonly Constat[]; lecture: ReleveDeComposant['lecture'] | null; variants: readonly { id: string; nom: string }[];
       /**
-       * `libre` : le fichier ne déclare pas la structure UCM, et `constats` se réduit à ceux de `CONSTATS_DE_LA_STRUCTURE_LIBRE`, sans sceau ni Ignorer.
+       * `libre` : le fichier ne déclare pas la structure UCM, et `constats` se réduit à ceux de `CONSTATS_DE_LA_STRUCTURE_LIBRE` et aux règles d’usage demandées dans Configuration, sans sceau ni Ignorer.
        * Le sandbox l'envoie toujours ; absent, l'écran lit `ucm`.
        */
       architecture?: 'ucm' | 'libre';

@@ -74,11 +74,12 @@ UCM »). Le panneau latéral du mode Tokens montre « Structure libre » pour un
 déclaration absente ou libre, et « Structure UCM » pour un fichier déclaré UCM.
 Le bouton texte « Changer » ouvre la Configuration. La mention disparaît dans
 la Configuration. Les valeurs `null`, `illisible` et `future` ne montrent aucune
-mention et gardent leurs onglets. Hors UCM, les noms restent ceux d'aujourd'hui.
-Constats reste accessible sans constat et montre son état vide. Règles disparaît
-hors UCM.
+mention et gardent leurs onglets. Constats et Règles restent accessibles hors UCM.
+Constats montre son état vide sans constat.
 
 ### Structure libre
+
+Dans Réglages, la case « Demander les règles d’usage d’UCM » est décochée au départ. Le choix vaut pour tout le fichier et se range dans les données partagées du document. Un changement rangé périme l’analyse. Case cochée, le filtre admet C43, C44, C45 et C67. Les corrections de règles réutilisent la création et l’ajout du socle. Les corrections d’exposition d’icône restent absentes hors UCM. La structure UCM conserve ses contrôles.
 
 Dans un fichier dont `documentEnUcmComplet` est faux, l'analyse du mode Composant
 s'exécute et ne garde que les constats de `CONSTATS_DE_LA_STRUCTURE_LIBRE` du kit
@@ -387,6 +388,39 @@ Les genres de structure que le kit rend sans correction ont leur carte : `variab
 
 Toutes les cases de l'onglet arrivent décochées, sauf le remplacement unique d'un alias C20 et une liaison de style aux valeurs égales (C96) : un seul pied compte les noms cochés de Noms et les corrections de structure cochées. Appliquer écrit d'abord les renommages, puis les corrections de structure par identifiant de variable, que le sandbox relit avant d'écrire. Un échec des renommages arrête les corrections. Quand des renommages sont écrits et qu'aucune correction n'est cochée, Appliquer relit la structure après le `bilan` des renommages ; un refus, une erreur ou un abandon ne relit rien. Avant d'écrire une correction de scope ou d'alias de mode, le sandbox vérifie que la variable porte encore le nom lu avec le constat ; sinon il saute la correction en `objet-change`, et la relecture la propose de nouveau si elle tient. Chaque section qui a des cases porte « Tout cocher » et « Tout décocher » ; le pied porte « Tout cocher » global.
 
+### Convention des noms en structure libre
+
+Sous « Structure libre » et « Changer », Règles propose l’écriture des groupes,
+des variables et des collections. Le premier passage ouvre « Écriture des groupes
+et des variables », avec les écritures dominantes du fichier. Avant le choix,
+aucune écriture ne renomme le fichier. Le choix des collections et le signalement
+des noms publiés complètent la même entrée `ecriture` que celle d’UCM. Le lecteur
+partagé du kit relit ces champs facultatifs.
+
+Le vocabulaire montre seulement les règles du designer, d’origine « Personnalisé ».
+Il ne propose aucun terme UCM ni section « Sans règle » de termes UCM. Noms garde
+les questions de faute de frappe et de mots collés aux seuils du kit. Les questions
+d’abréviation et de collection UCM restent absentes. Une faute de frappe ne porte
+aucune pastille d’origine.
+
+Hors UCM, une faute doit inverser deux lettres voisines ou changer une lettre
+répétée entre deux mots observés. Un pluriel et une substitution seule ne donnent
+aucune question de faute. Les questions de mots collés gardent leur calcul.
+
+Les renommages suivent les écritures choisies et les remplacements du designer.
+Un nouveau groupe arrive coché. Une case déjà décochée garde le choix du designer.
+Les collisions et Appliquer suivent le chemin d’écriture existant des noms.
+L’architecture UCM garde son vocabulaire et son comportement.
+
+La section « Noms publiés » termine Règles. Elle explique « UCM Exporter publie
+chaque variable sous un nom CSS. Il change les caractères que CSS refuse. ».
+La case « Signaler les noms que l’Exporter change à la publication » arrive
+décochée et porte le nombre de noms concernés. Cochée, elle ajoute une carte
+À vérifier par nom transformé. La carte montre le nom CSS complet et ne porte
+aucune correction. `joinTokenPath` et `tokenCssVariable` du kit calculent ce nom.
+Les séparateurs de dossiers et la conversion en minuscules ne déclenchent pas
+ce signalement.
+
 ### Défauts physiques des variables hors UCM (C63)
 
 Hors UCM, `lire-structure` rend avec C95 et C96 les genres de C63 qui jugent un fait du fichier, sans règle de couche : `alias-supprime` (la cible d'un alias n'est plus dans les variables locales, preuve de `estSupprimee`), `sans-valeur-en-mode` (une variable lue en entier n'a pas de valeur pour un mode de sa collection). Aucun ne porte de correction ni de question cochée ; une voisine de même dernier segment n'est jamais citée. Une cible dont la lecture est refusée ou introuvable n'est jamais un alias supprimé. Les autres genres de C63 (couleur sans alias, scopes, valeur vide, doublons d'échelle, thème, taille selon le mode, axes de style) restent propres à la structure UCM. Un catalogue illisible ou refusé ne rend aucun de ces constats et laisse ceux des styles.
@@ -443,7 +477,7 @@ Les [champs des styles du kit](../kit/invariants/referentiel.md#champs-des-style
 
 Chaque champ montre toutes les variables de même valeur : une longueur à 1e-6 px près, une couleur à 8 bits par canal, une chaîne identique, une graisse par son nom ou son poids. Un interligne ou un espacement des lettres en pourcentage garde son pourcentage et se cherche sur sa mesure en pixels (taille × pourcentage). La carte donne la collection de la variable, et les modes où sa valeur égale celle du champ ; le mode ne se déduit jamais du dossier du style. La carte montre trois variables, puis un repli pour les suivantes, ou « Aucune variable de même valeur. ».
 
-Le constat C95 ne porte ni correction ni question : une valeur identique ne prouve pas que la variable convient (décision 1.4 de P47). La carte n'a aucune action. En structure UCM elle dit que la publication sera refusée ; en structure libre, que l'Exporter peut publier les valeurs en dur. Dans un fichier hors UCM, Constats reste accessible sous la mention « Structure libre », même sans constat. Il montre Textes et Ombres, et Alias et Modes quand ils ont une carte. Règles ne paraît pas hors UCM.
+Le constat C95 ne porte ni correction ni question : une valeur identique ne prouve pas que la variable convient (décision 1.4 de P47). La carte n'a aucune action. En structure UCM elle dit que la publication sera refusée ; en structure libre, que l'Exporter peut publier les valeurs en dur. Dans un fichier hors UCM, Constats reste accessible sous la mention « Structure libre », même sans constat. Il montre Noms, Textes et Ombres, et Alias et Modes quand ils ont une carte. Règles reste accessible hors UCM.
 
 ## Lecture
 

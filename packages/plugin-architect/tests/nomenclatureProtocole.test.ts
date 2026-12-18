@@ -31,7 +31,7 @@ function banc(options: OptionsDuBanc = {}) {
   const compteurs = { commencerLexique: 0, normaliser: 0, detecter: 0 };
   const portees: (readonly string[] | undefined)[] = [];
   const maximums: (number | undefined)[] = [];
-  const stock = new Map<string, string>();
+  const stock = new Map<string, string>([['architecture', JSON.stringify({ version: 1, ucm: true })]]);
   const messages: MessageDeNomenclature[] = [];
   const collections = new Map<string, ObjetModifiable>();
   const variables = new Map<string, VariableModifiable>();
@@ -130,6 +130,7 @@ const FICHIER: OptionsDuBanc = {
 
 test('l’architecture est rangée et relue au bilan sans ajouter d’historique', async () => {
   const b = banc(FICHIER);
+  b.stock.delete('architecture');
   await b.envoyer({ type: 'noms-analyser' });
   assert.equal(b.dernierBilan().architecture, 'absente');
   for (const ucm of [true, false]) {
@@ -973,4 +974,14 @@ test('L12 : le texte du refus est celui de la conception', async () => {
   const { TEXTES } = await import('../src/ui/textes/nomenclature');
   assert.equal(TEXTES.reglesFutures, TEXTE_DES_REGLES_FUTURES);
   assert.equal(TEXTES.erreur['regles-futures'], TEXTE_DES_REGLES_FUTURES);
+});
+
+test('G8 : Appliquer renomme la variable libre dans Figma', async () => {
+  const b = banc({ collections: [['c1', 'Couleurs']], variables: [['v1', 'Fond/BgSecondaire', 'c1']] });
+  b.stock.set('architecture', JSON.stringify({ version: 1, ucm: false }));
+  await b.envoyer({ type: 'noms-analyser' });
+  await b.envoyer({ type: 'regle', geste: { type: 'ecriture', ecriture: { groupes: { casse: 'inchangee', separateur: 'inchange' }, variables: minusculesTirets } } });
+  const travail = b.dernierBilan();
+  await b.envoyer({ type: 'appliquer', generation: travail.generation, selection: { groupes: travail.groupes.map(g => g.cle), exclus: [], inclus: [] } });
+  assert.equal(b.noms.get('v1'), 'Fond/bg-secondaire');
 });

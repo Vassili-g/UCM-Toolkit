@@ -12,7 +12,7 @@ const collection = (id: string, nom: string): EntreeInventaire => ({
   cible: { type: 'collection', collectionId: id }, renommable: true, protegee: false,
 });
 const variable = (id: string, nom: string, protegee = false): EntreeInventaire => ({
-  nom: { id: `variable:${id}`, categorie: 'variables', portee: 'collection:c1', nom },
+  nom: { id: `variable:${id}`, categorie: 'variables', portee: 'collection:c1', nom, categoriesDesSegments: nom.split('/').map((_, rang, segments) => rang < segments.length - 1 ? 'groupes' as const : 'variables' as const) },
   contexte: { collection: 'primitives' },
   cible: { type: 'variable', variableId: id, collectionId: 'c1' }, renommable: true, protegee,
 });
@@ -74,4 +74,36 @@ test('les collections s’écrivent en PascalCase : Primitives et Theme restent,
     .map(({ ancienNom, nouveauNom }) => [ancienNom, nouveauNom]);
   assert.deepEqual(propose(['Primitives', 'Theme']), []);
   assert.deepEqual(propose(['color-brands']), [['color-brands', 'Brands']]);
+});
+
+test('G1 : libre, aucune écriture ne renomme le fichier', () => {
+  const resultat = nomsSelonLesReglesSync(inventaire(['Fond/BgSecondaire']), { architecture: 'libre', vocabulaire: { personnalises: [], ecartsUcm: [] }, ordinaires: [], collectionsExclues: [] }, []);
+  assert.deepEqual(resultat.resultat.renommages, []);
+});
+test('G2 : libre, variables et collections suivent leur écriture', () => {
+  const courant = { entrees: [collection('c1', 'Mise En Page'), variable('v0', 'Fond/BgSecondaire')] };
+  const resultat = nomsSelonLesReglesSync(courant, { ...REGLES, architecture: 'libre', ecriture: { ...REGLES.ecriture, groupes: { casse: 'inchangee', separateur: 'inchange' }, collections: REGLES.ecriture.variables } }, []);
+  assert.equal(resultat.resultat.renommages.find(r => r.id === 'variable:v0')?.nouveauNom, 'Fond/bg-secondaire');
+  assert.equal(resultat.resultat.renommages.find(r => r.id === 'collection:c1')?.nouveauNom, 'mise-en-page');
+});
+test('G3 : libre, seul le vocabulaire du designer remplace bg', () => {
+  const regles = { ...REGLES, architecture: 'libre' as const, ecriture: { ...REGLES.ecriture, groupes: { casse: 'inchangee', separateur: 'inchange' } as const }, vocabulaire: { personnalises: [{ terme: ['background'], remplace: [['bg']] }], ecartsUcm: [] } };
+  const resultat = nomsSelonLesReglesSync(inventaire(['Fond/bg-primaire', 'Espace/petit']), regles, []);
+  const renomme = resultat.resultat.renommages.find(r => r.id === 'variable:v0');
+  assert.equal(renomme?.nouveauNom, 'Fond/background-primaire');
+  assert.equal(renomme?.termes.some(c => c.origine === 'personnalise'), true);
+  assert.equal(resultat.resultat.renommages.some(r => r.id === 'variable:v1'), false);
+});
+test('G4 : libre, les noms publiés se signalent seulement sur demande', () => {
+  const regles = { ...REGLES, architecture: 'libre' as const };
+  const courant: Inventaire = { entrees: [collection('c1', 'Couleurs'), variable('v0', 'Espace/1.5x')] };
+  assert.deepEqual(nomsSelonLesReglesSync(courant, regles, []).nomsPublies, []);
+  const signales = nomsSelonLesReglesSync(courant, { ...regles, ecriture: { ...regles.ecriture, signalerNomsPublies: true } }, []).nomsPublies;
+  assert.equal(signales.length, 1);
+  assert.equal(signales[0].publie, '--couleurs-espace-1-5x');
+  assert.equal('correction' in signales[0], false);
+});
+test('G5 : UCM conserve son calcul sans déclaration libre', () => {
+  const courant = inventaire(['Fond/BgSecondaire', 'Fond/bg-primaire', 'Texte/primiare', 'Texte/primaire', 'Espace/petit', 'Espace/1.5x']);
+  assert.deepEqual(nomsSelonLesReglesSync(courant, REGLES, []).resultat, nomsSelonLesReglesSync(courant, { ...REGLES, architecture: 'ucm' }, []).resultat);
 });

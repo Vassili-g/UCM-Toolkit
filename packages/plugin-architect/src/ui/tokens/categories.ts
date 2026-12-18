@@ -16,6 +16,7 @@ export type IdDeCategorie = 'noms' | GroupeDeCarte | CategorieDeStyle;
 type CorrectionDeStructure = CarteDeVariables | CarteDeCrans | CarteDeModes | CarteDeScopes | CarteDeStyleLie;
 
 export type CarteDeCategorie =
+  | { readonly sorte: 'nom-publie'; readonly nom: string; readonly publie: string; readonly estUneQuestion: false }
   | { readonly sorte: 'renommage'; readonly groupe: GroupeVue; readonly estUneQuestion: false }
   | { readonly sorte: 'question-de-nom'; readonly question: QuestionVue; readonly estUneQuestion: true }
   | { readonly sorte: 'constat'; readonly constat: ConstatAFaire; readonly estUneQuestion: boolean }
@@ -66,12 +67,13 @@ const CATEGORIES: readonly DefinitionDeCategorie[] = [
 
 /** Les catégories d'un fichier hors UCM : celles des genres physiques de C63 (Alias, Modes), puis les styles. Alias et Modes ne paraissent qu'avec une carte. */
 const CATEGORIES_HORS_UCM: readonly DefinitionDeCategorie[] = [
+  ...CATEGORIES.filter(({ id }) => id === 'noms'),
   ...GROUPES_HORS_UCM.map((id) => ({ id, ...STRUCTURE[id], famille: 'rubrique-tokens' as const })),
   ...CATEGORIES_DE_STYLES,
 ];
 
 export interface DonneesDesCategories {
-  readonly nomenclature: Pick<Bilan, 'groupes' | 'questions'> | null;
+  readonly nomenclature: (Pick<Bilan, 'groupes' | 'questions'> & Partial<Pick<Bilan, 'nomsPublies' | 'ecriture'>>) | null;
   /** Les constats visibles, après retrait des ignorés par le sandbox. */
   readonly constats: readonly Constat[];
   readonly corrections: readonly Correction[];
@@ -90,6 +92,7 @@ export function lireLesCategories({ nomenclature, constats, corrections, noms, p
   const ajouter = (id: IdDeCategorie, carte: CarteDeCategorie): void => { parCategorie.get(id)!.push(carte); };
   for (const question of nomenclature?.questions ?? []) ajouter('noms', { sorte: 'question-de-nom', question, estUneQuestion: true });
   for (const groupe of nomenclature?.groupes ?? []) ajouter('noms', { sorte: 'renommage', groupe, estUneQuestion: false });
+  if (nomenclature?.ecriture?.signalerNomsPublies) for (const nom of nomenclature.nomsPublies ?? []) ajouter('noms', { sorte: 'nom-publie', ...nom, estUneQuestion: false });
 
   const questions = new Set(constats.filter((constat) => constat.question).map(({ id }) => id));
   for (const constat of constats.filter(estUnConstatDeStyle)) ajouter(categorieDuStyle(constat), { sorte: 'style', constat, estUneQuestion: false });

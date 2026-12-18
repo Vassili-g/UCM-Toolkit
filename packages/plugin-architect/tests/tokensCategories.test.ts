@@ -111,3 +111,7 @@ test('une question de structure reste dans sa catégorie et passe avant les autr
   const crans = lireLesCategories(donneesDe('t-integrite-a-faire')).find(({ id }) => id === 'crans')!;
   assert.deepEqual(crans.cartes.map(({ estUneQuestion }) => estUneQuestion), [true]);
 });
+
+test('G7 : la catégorie Noms reste accessible en structure libre', () => {
+  assert.ok(lireLesCategories({ nomenclature: null, constats: [], corrections: [], noms: { nom: () => null, cle: () => null }, partielle: false, horsUcm: true }).some(c => c.id === 'noms'));
+});

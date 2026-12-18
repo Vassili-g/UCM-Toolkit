@@ -98,6 +98,8 @@ export const TEXTES = {
   nomDuFichierDeRegles: 'regles-ucm-nomenclature.json',
   choisirLeFichierDeRegles: 'Fichier de règles à importer',
   etiquetteDesOngletsDeLaConfiguration: 'Configuration',
+  demanderLesReglesDUsage: 'Demander les règles d’usage d’UCM',
+  aideDesReglesDUsage: 'Architect vérifie les règles d’usage de chaque composant de ce fichier. Il propose de créer le bloc qui les décrit quand il manque.',
   ongletReglages: 'Réglages',
   ongletComposants: 'Composants',
   ongletLibrary: 'Library',

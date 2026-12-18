@@ -67,7 +67,7 @@ function calculer(fichier: Fichier, options: Options = {}): EntreeDeProjection {
   return {
     generation: 3, lexique, resultat, ecriture, inventaire,
     questions: options.questions ?? { questions: [], autres: [] },
-    regles: { ...reglesVides, ecriture, ecritureDeLaV1: false, termes: options.termes ?? [], ecartsUcm: options.ecarts ?? [], ...options.regles },
+    regles: { ...reglesVides, architecture: 'ucm', ecriture, ecritureDeLaV1: false, termes: options.termes ?? [], ecartsUcm: options.ecarts ?? [], ...options.regles },
   };
 }
 

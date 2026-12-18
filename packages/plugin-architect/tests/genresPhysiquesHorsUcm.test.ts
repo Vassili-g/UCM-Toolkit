@@ -206,7 +206,7 @@ test('le mode Tokens range ces constats dans Alias et Modes, avec C95 dans Texte
     noms: { nom: () => null, cle: () => null }, partielle: false, horsUcm: true,
   });
   const nombre = (id: string) => categories.find((categorie) => categorie.id === id)?.nombre;
-  assert.deepEqual(categories.map(({ id }) => id), ['alias', 'modes', 'textes', 'ombres']);
+  assert.deepEqual(categories.map(({ id }) => id), ['noms', 'alias', 'modes', 'textes', 'ombres']);
   assert.equal(nombre('alias'), 1);
   assert.equal(nombre('modes'), 1);
   assert.equal(nombre('textes'), 1);
@@ -224,8 +224,8 @@ test('le mode Tokens range ces constats dans Alias et Modes, avec C95 dans Texte
 
 test('les onglets du mode Tokens restent accessibles hors UCM avec ou sans constat', async () => {
   const message = await lire(acces({ catalogueLibre: async () => catalogue(variablesDuFichier) }));
-  assert.deepEqual(ongletsTokensAccessibles('absente'), ['a-appliquer']);
-  assert.deepEqual(ongletsTokensAccessibles('libre'), ['a-appliquer']);
+  assert.deepEqual(ongletsTokensAccessibles('absente'), ['a-appliquer', 'regles']);
+  assert.deepEqual(ongletsTokensAccessibles('libre'), ['a-appliquer', 'regles']);
 });
 
 test('l’état de galerie hors UCM porte les genres que la lecture produit et un C95, rangés dans Alias, Modes et Textes', () => {
@@ -238,7 +238,7 @@ test('l’état de galerie hors UCM porte les genres que la lecture produit et u
   assert.equal(message.constats.filter((constat) => constat.code === 'C95').length, 1);
   assert.deepEqual(message.corrections, []);
   const categories = lireLesCategories({ nomenclature: null, constats: message.constats, corrections: message.corrections, noms: { nom: () => null, cle: () => null }, partielle: false, horsUcm: true });
-  assert.deepEqual(categories.map(({ id, nombre }) => [id, nombre]), [['alias', 1], ['modes', 1], ['textes', 1], ['ombres', 0]]);
+  assert.deepEqual(categories.map(({ id, nombre }) => [id, nombre]), [['noms', 0], ['alias', 1], ['modes', 1], ['textes', 1], ['ombres', 0]]);
 });
 
 

@@ -267,3 +267,10 @@ test('oublier les inclus ramène un groupe décoché à vide', () => {
   assert.deepEqual(versSelection(apres).inclus, []);
   assert.equal(oublierLesInclus(apres), apres);
 });
+
+test('G9 : les nouveaux groupes libres arrivent cochés, puis gardent le choix du designer', () => {
+  const groupes = [groupe('ecriture:variables', 1)];
+  const premier = reconcilier(creerSelection([]), groupes, true);
+  assert.equal(compterLesNomsCoches(premier), 1);
+  assert.equal(compterLesNomsCoches(reconcilier(cocherGroupe(premier, groupes[0].cle, false), groupes, true)), 0);
+});

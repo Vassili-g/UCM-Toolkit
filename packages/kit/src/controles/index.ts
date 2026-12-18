@@ -12,7 +12,7 @@ export type { CandidatDeStyle, ChampDeStyleEnDur, CleDeChampDeStyle, CouleurDeSt
 export { controlerLesStyles, styleADesChampsEnDur, styleADesLiaisonsAJuger } from './styles.js';
 export type { TypeDAlerte } from '../referentiel/signaux.js';
 export type { CodeDeConstat } from './codes.js';
-export { CODES_DES_CONSTATS, CONSTATS_DE_LA_STRUCTURE_LIBRE } from './codes.js';
+export { CODES_DES_CONSTATS, CONSTATS_DES_REGLES_D_USAGE, CONSTATS_DE_LA_STRUCTURE_LIBRE } from './codes.js';
 export type { ContexteDePhrase, DetailDePhrase, InformationDePhrase, LiaisonDuVariantAffiche, LieuDePhrase, LigneDeModele, ModeleDePhrase, PhraseDeConstat } from './phrasesDesConstats.js';
 export {
   calqueDe, champPeint, constatDuGroupe, familleDuChamp, FAIT_DE_LA_MENTION_DU_LAYER, lireLaMentionDuLayer, morceauxDePhrase, nomsDesVariants, phraseDeConstat,

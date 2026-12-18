@@ -1,3 +1,4 @@
+import { estHorsUcm } from '@ucm-kit/core/nommage';
 /** La mention de structure du mode Tokens ouvre la Configuration sans écrire dans Figma. */
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import type { Application } from '../application';
@@ -23,4 +24,4 @@ export function creerMentionDeStructure(app: Application): { element: HTMLElemen
 }
 
 /** Vrai quand le sandbox a annoncé un fichier sans déclaration UCM ; tant qu'il n'a rien annoncé, le fichier compte comme UCM. */
-export const estHorsUcm = (architecture: string | null): boolean => architecture === 'absente' || architecture === 'libre';
+export { estHorsUcm } from '@ucm-kit/core/nommage';

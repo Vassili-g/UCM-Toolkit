@@ -98,6 +98,7 @@ function normaliserSegment(segment: string, categorie: CategorieDeNom, conventio
   // Un remplacement ne coupe pas un terme : `wrap` ne touche pas `ScaleWrap` (un nom propre), `radius` remplace `Border-radius` en entier.
   const frontieres = new Set([...plages.map(([debut]) => debut), decoupe.length]);
   const remplacements = index.remplacements(decoupe, categorie, frontieres);
+  if (index.sansUcm && remplacements.length === 0 && choix.casse === 'inchangee' && choix.separateur === 'inchange') return { nouveau: segment, regles: [], termes: [] };
   const termes: ChangementDeTerme[] = [];
   const regles: { cle: CleDeRegle; priorite: number }[] = [];
   const remplaces: string[] = [];
@@ -140,10 +141,11 @@ function cheminDeGroupe(portee: string, segments: readonly string[], rang: numbe
 function proposer(nom: NomLu, lexique: Lexique, conventions: ConventionsParCategorie,
   index: IndexDuVocabulaire, cache: Map<string, SegmentNormalise>, groupesFiges: ReadonlySet<string>): Renommage | undefined {
   if (nom.categorie === 'collections') {
-    const canonique = collectionUcmReconnue(nom.nom);
+    const canonique = index.sansUcm ? nom.nom : collectionUcmReconnue(nom.nom);
     if (!canonique) return undefined;
     // Sans convention `collections`, l'identifiant reconnu reste tel quel.
     const choix = conventions.collections;
+    if (index.sansUcm && (!choix || (choix.casse === 'inchangee' && choix.separateur === 'inchange'))) return undefined;
     const ecrit = choix ? assembler(nom.nom, motsAvecCasse(decouperSegment(canonique), choix.casse), choix.separateur) : canonique;
     if (ecrit === nom.nom) return undefined;
     return { id: nom.id, categorie: nom.categorie, portee: nom.portee, ancienNom: nom.nom,

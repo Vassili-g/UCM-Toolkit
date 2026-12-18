@@ -250,7 +250,7 @@ test('N02 : inventairePublie reporte les modes, l’extension et la racine, sous
 
 type Collections = readonly (readonly [id: string, nom: string])[];
 function session(collections: Collections, variables: readonly Spec[]) {
-  const stock = new Map<string, string>();
+  const stock = new Map<string, string>([['architecture', JSON.stringify({ version: 1, ucm: true })]]);
   const messages: MessageDeNomenclature[] = [];
   const lecture: PortDeLecture = {
     collections: async () => collections.map(([id, name]) => ({ id, name, remote: false })),

@@ -204,7 +204,7 @@ function* trierQuestions(questions: Question[]): Generator<void, Question[]> {
 
 /** Détecte les questions avec des cessions pendant les parcours et les comparaisons internes. */
 export function* detecterParEtapes(lexique: Lexique, index: IndexDuVocabulaire, dejaJuge: DejaJuge,
-  options: { readonly seuil?: number; readonly maximum?: number } = {}): Generator<void, ResultatDesQuestions> {
+  options: { readonly seuil?: number; readonly maximum?: number; readonly sansUcm?: boolean } = {}): Generator<void, ResultatDesQuestions> {
   const observes = new Map<string, MotObserve>();
   /** Les morceaux de casse mixte d'au moins 3 lettres, lus pour la faute seulement, jamais pour les paires ni les mots collés. */
   const morceauxObserves = new Map<string, MotObserve>();
@@ -555,7 +555,7 @@ export function* detecterParEtapes(lexique: Lexique, index: IndexDuVocabulaire, 
     const longueur = [...mot].length;
     if (longueur < LONGUEUR_MINIMALE_D_UNE_FAUTE_D_UN_MOT_COURT || voulus.has(mot) || termesUcm.has(mot) || !uniquementDesLettres.test(mot)
       || termeOuFormeConnu(mot) || termeDeComposant(mot) || termeSoude(mot) || pluralDeComposant(mot) || !motsApplicables.has(mot)) continue;
-    const aUneLettre = termesAUneLettre(mot);
+    const aUneLettre = options.sansUcm ? [...observes.keys()].filter(autre => autre !== mot && distanceUnOuEchange(mot, autre)) : termesAUneLettre(mot);
     // E16.2 : trois lettres exigent qu'un seul terme du kit soit à une lettre du mot. Une abréviation du kit (`btn`) est déjà écartée par `termeOuFormeConnu`.
     if (longueur === LONGUEUR_MINIMALE_D_UNE_FAUTE_D_UN_MOT_COURT && aUneLettre.length !== 1) continue;
     // E17.1 : un mot de 3 lettres est aussi proche d'un terme de 2 lettres (`bgg` près de `bg`), que l'index des termes de 3 lettres au moins ne voit pas.
@@ -563,9 +563,16 @@ export function* detecterParEtapes(lexique: Lexique, index: IndexDuVocabulaire, 
       : longueur >= LONGUEUR_MINIMALE_D_UNE_FAUTE_A_DEUX_LETTRES ? termesADeuxLettres(mot) : [];
     const candidats = new Set<string>();
     for (const proche of proches) {
+      if (options.sansUcm) {
+        if (!observes.has(proche)) continue;
+        const differences = [...mot].map((lettre, rang) => lettre === proche[rang] ? -1 : rang).filter(rang => rang >= 0);
+        const inversion = mot.length === proche.length && differences.length === 2 && differences[1] === differences[0] + 1 && mot[differences[0]] === proche[differences[1]] && mot[differences[1]] === proche[differences[0]];
+        const repetition = mot !== proche && mot.replace(/(.)\1+/gu, '$1') === proche.replace(/(.)\1+/gu, '$1');
+        if (!inversion && !repetition) continue;
+      }
       // N-02 : un terme proche qui est une forme tolérée (`attention`) vaut son terme UCM (`warning`), que le renommage lui substitue.
       // Un terme de plusieurs mots écrit soudé (`fontstyle`) vaut le terme à tirets (`font-style`) : `fontsttyle` en est la faute (S9).
-      const candidat = termeUcmDeLaForme(proche) ?? termeAvecSesTirets(proche);
+      const candidat = options.sansUcm ? proche : termeUcmDeLaForme(proche) ?? termeAvecSesTirets(proche);
       // Une négation (`inactive` pour `active`) nomme l'état opposé : jamais une faute.
       if (opposes(mot, proche) || distincts.has(clePaire(mot, proche)) || distincts.has(clePaire(mot, candidat)) || voulus.has(proche) || voulus.has(candidat)) continue;
       candidats.add(candidat);
@@ -620,6 +627,7 @@ export function* detecterParEtapes(lexique: Lexique, index: IndexDuVocabulaire, 
   const triees = yield* trierQuestions(questions);
   const retenues: Question[] = [], autres: Question[] = [];
   for (const question of triees) {
+    if (options.sansUcm && question.type !== 'ecriture-du-terme') continue;
     // Une faute ou un mot collé d'un seul nom reste dans les questions (Q-F3) : le seuil de score ne range que les paires et les collections.
     const sansSeuil = question.type === 'ecriture-du-terme';
     if ((sansSeuil || question.score >= seuil) && retenues.length < maximum) retenues.push(question);

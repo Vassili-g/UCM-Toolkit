@@ -35,6 +35,7 @@
  */
 import { ecrireLesExpositions } from './expositions';
 import { champSansEffetDuLayerVivant, type Correction, type DessinVivant } from '@ucm-kit/core/controles';
+import { lireLesReglesDUsage } from './configuration';
 import { documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
@@ -389,12 +390,13 @@ export interface OptionsDuLot {
  */
 export async function ecrireLeLot(corrections: readonly Correction[], options: OptionsDuLot = {}, api: ApiDeLiaisons = apiDeFigma()): Promise<ResultatDUnLot> {
   // Hors UCM, Architect écrit les liaisons et leur retrait sans effet (P46), et le nom d'un calque, qui ne touche aucun token (recherche P37, section 6) : `ecrireLesNomsDeCalques`
-  // ne lit pas la déclaration du fichier. Les instances de règles, les noms de valeur et les expositions restent refusés `non-ucm`.
+  // ne lit pas la déclaration du fichier. La case du fichier autorise les règles ; les noms de valeur et les expositions restent refusés `non-ucm`.
   const horsUcm = !documentEnUcmComplet(api.root);
-  const visees = horsUcm ? corrections.filter((correction) => correction.sorte === 'regles' || correction.sorte === 'nom-de-valeur' || correction.sorte === 'exposition-instance') : [];
+  const reglesPermises = !horsUcm || lireLesReglesDUsage(api);
+  const visees = horsUcm ? corrections.filter((correction) => (!reglesPermises && correction.sorte === 'regles') || correction.sorte === 'nom-de-valeur' || correction.sorte === 'exposition-instance') : [];
   const liaisons = await ecrireLesLiaisons(corrections, api);
   const deliees = await ecrireLesLiaisonsSansEffet(corrections, api);
-  const regles = horsUcm ? { ecrites: [] as string[], sautees: [] as ReglesSautees[], peutAvoirEcrit: undefined } : await ecrireLesRegles(corrections, options.annoncer, options.modeles, options.portDeRegles);
+  const regles = !reglesPermises ? { ecrites: [] as string[], sautees: [] as ReglesSautees[], peutAvoirEcrit: undefined } : await ecrireLesRegles(corrections, options.annoncer, options.modeles, options.portDeRegles);
   const noms = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesNomsDeValeurs(corrections, api as unknown as ApiDeNomsDeValeurs);
   // Un mot de variante (C32, P55) range un choix du composant sans toucher à un token : il vaut dans les deux structures.
   const mots = await ecrireLesMotsDeVariantes(corrections, api as unknown as ApiDeMotsDeVariantes);
