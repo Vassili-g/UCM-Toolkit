@@ -13,6 +13,7 @@ poserLeDom();
 
 import type { PluginMessage } from '../src/messages';
 import type { MessageDeRapport } from '../src/messages/rapport';
+import { NOM_DU_PRODUIT } from '../src/ui/textes';
 import { mesuresDuModeTokens, type CaptureArchitect } from '../src/sandbox/capture';
 import { mesurerUnePhaseDeTokens, oublierLesPassagesDuModeTokens } from '../src/lecture';
 import { contenuDuRapportDeTokens, nomDuRapportDeTokens } from '../src/ui/telechargement';
@@ -31,6 +32,27 @@ import { fabriquerLeMonde } from './outils/mondeFabrique';
 const { constatsAlert, alertCorrections } = require('../galerie/etats/corrections.cjs') as { constatsAlert: Constat[]; alertCorrections: { sujet: { nom: string; variants: Array<{ id: string; nom: string }> } } };
 
 const ECRITURE = /^(set|create|remove|delete|insert|append|import|clone|resize|move|load|save|flatten|group|ungroup)/;
+
+test('le rapport Tokens conserve le message reçu et les constats gardés', () => {
+  const structure = { type: 'structure' as const, demande: 7, constats: [{ ...constatsAlert[0], id: 'constat-lune' }, { ...constatsAlert[0], id: 'constat-astre', garde: 'oui' as const }], corrections: [], ignores: { constats: [], roles: [] } };
+  let contenu = '';
+  const rapport = monterLeRapportDeTokens({
+    preparer: (retour) => retour('{}'), mesures: creerLesMesuresDuPanneau(), structure: () => structure,
+    telecharger: (_nom, texte) => { contenu = texte; },
+  });
+  comme(comme(rapport.element).querySelector('.lien-rapport')).clic();
+  const lu = JSON.parse(contenu);
+  assert.equal(lu.version, 2);
+  assert.equal(lu.plugin, NOM_DU_PRODUIT);
+  assert.deepEqual(lu.structure, structure);
+});
+
+test('le rapport Tokens avant lecture porte null et conserve les mesures', () => {
+  const mesures = { passages: [] };
+  const lu = JSON.parse(contenuDuRapportDeTokens(mesures, new Date(0), null));
+  assert.equal(lu.structure, null);
+  assert.deepEqual(lu.mesures, mesures);
+});
 
 /** Un double qui note toute affectation et tout appel d'une méthode d'écriture : la liste doit rester vide. */
 function noterLesEcritures<T extends object>(objet: T, ecritures: string[]): T {
