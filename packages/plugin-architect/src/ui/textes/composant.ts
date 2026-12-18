@@ -71,7 +71,9 @@ export const TEXTES_COMPOSANT = {
     pasAnalyse: 'pas encore analysé',
     enCours: 'analyse en cours',
     analyseA: (heure: string, dureeMs?: number) => `analysé à ${heure}${dureeMs === undefined ? '' : ` en ${dureeLisible(dureeMs)}`}`,
-    avantAnalyse: (variants: number, nom: string) => `Analyser lit les ${variants} variantes d’${nom}, leurs liaisons et leurs règles.`,
+    avantAnalyse: (variants: number, nom: string) => variants === 1
+      ? `Analyser lit la variante de « ${nom} », ses liaisons et ses règles.`
+      : `Analyser lit les ${variants} variantes de « ${nom} », leurs liaisons et leurs règles.`,
     duree: 'L’analyse dure quelques secondes.',
   },
 };
