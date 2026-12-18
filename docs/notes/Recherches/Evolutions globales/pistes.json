@@ -2627,6 +2627,7 @@
       "sujet": "Plugin Architect",
       "recherche": "docs/notes/Recherches/Noms libres des tokens/RECHERCHE-NOMS-LIBRES-DES-TOKENS.md",
       "plan": "docs/notes/Recherches/Noms libres des tokens/PLAN-NOMS-LIBRES-DES-TOKENS.md",
+      "archive": "3943087b",
       "resume": "Ce qu’il fait : en structure UCM, un nom de token est valide dès que son dernier segment est un rôle ; chaque segment égal à une valeur de variante est reconnu à n’importe quelle place, et un mot inconnu fait l’objet d’une question unique dans Architect, dont la réponse est mémorisée. Où : packages/kit/src/controles/nommage.ts, packages/kit/src/referentiel/, packages/plugin-architect/src/. Pourquoi : rien n’explique au designer une structure de nom imposée, et la grammaire actuelle (cinq segments pour un token groupé par variante) refuse des noms valides comme `StressTest/Info/Cellule/Color/Selected/background`.",
       "importance": "haute",
       "raisonImportance": "La correction de StressTest (P22) bloque sur C32 « nom illisible » pour `…/Color/Selected/background` et `…/Color/Unselected/background`, que le mainteneur juge valides.",
