@@ -56,8 +56,9 @@ export interface Structure {
 
 export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFiche, preparerLeRapport, telecharger, maintenant, apresLaStructure, surLesStyles, horsUcm, surLotDeVariables, horloge = () => globalThis.performance?.now() ?? Date.now() }: OptionsDeStructure): Structure {
   const mesures = creerLesMesuresDuPanneau();
+  let derniereStructure: Extract<MessageDeStructure, { type: 'structure' }> | null = null;
   const rapport = preparerLeRapport
-    ? monterLeRapportDeTokens({ preparer: preparerLeRapport, mesures, ...(telecharger ? { telecharger } : {}), ...(maintenant ? { maintenant } : {}) })
+    ? monterLeRapportDeTokens({ preparer: preparerLeRapport, mesures, structure: () => derniereStructure, ...(telecharger ? { telecharger } : {}), ...(maintenant ? { maintenant } : {}) })
     : null;
   if (rapport) coquille.pied.append(rapport.element);
   /** Les demandes de ce domaine se numérotent à part : prendre un numéro du compteur de l'application décalerait celui de la vue composant. */
@@ -190,6 +191,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     recevoir(message) {
       if (message.type === 'structure') {
         if (message.demande !== demande) return;
+        derniereStructure = message;
         mesures.noterLaTaille('structure', JSON.stringify(message).length);
         const debut = horloge();
         recu = { constats: message.constats, corrections: message.corrections, ignores: message.ignores, ...(message.echec ? { echec: message.echec } : {}), ...(message.pageDifferente ? { pageDifferente: true as const } : {}) };

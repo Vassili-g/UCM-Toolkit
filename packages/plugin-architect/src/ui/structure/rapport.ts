@@ -1,9 +1,10 @@
 /**
  * Le rapport d'analyse du mode Tokens. Le panneau mesure ce que le sandbox ne voit pas : la durée du rendu de `structure` et la taille
  * des messages `releve` et `structure`. Le lien demande au sandbox son journal des phases, y joint ces mesures et télécharge le fichier.
- * Des durées et des octets, jamais un nom de variable.
+ * Le fichier est un JSON local, sans envoi nulle part ; il contient des noms et des valeurs du document.
  */
 import { TEXTES } from '../textes';
+import type { MessageDeStructure } from '../../messages/structure';
 import { contenuDuRapportDeTokens, nomDuRapportDeTokens, telecharger } from '../telechargement';
 
 const T = TEXTES.panneauDesConstats;
@@ -42,6 +43,7 @@ export interface OptionsDuRapportDeTokens {
   /** Demande les mesures du sandbox ; `auRetour` les reçoit en JSON, ou `null` en cas d'échec. */
   readonly preparer: (auRetour: (mesures: string | null) => void) => void;
   readonly mesures: MesuresDuPanneau;
+  readonly structure?: () => Extract<MessageDeStructure, { type: 'structure' }> | null;
   readonly telecharger?: (nom: string, contenu: string, type: string) => void;
   readonly maintenant?: () => Date;
 }
@@ -53,7 +55,7 @@ export interface RapportDeTokens {
 }
 
 /** Le lien discret du rapport, au pied des onglets : même classes, même libellé que sous la liste du mode Composant. */
-export function monterLeRapportDeTokens({ preparer, mesures, telecharger: telechargerLeFichier = telecharger, maintenant = () => new Date() }: OptionsDuRapportDeTokens): RapportDeTokens {
+export function monterLeRapportDeTokens({ preparer, mesures, structure = () => null, telecharger: telechargerLeFichier = telecharger, maintenant = () => new Date() }: OptionsDuRapportDeTokens): RapportDeTokens {
   const element = document.createElement('div');
   element.className = 'pied-rapport';
   element.hidden = true;
@@ -83,7 +85,7 @@ export function monterLeRapportDeTokens({ preparer, mesures, telecharger: telech
       try {
         if (brut === null) throw new Error('rapport illisible');
         const date = maintenant();
-        telechargerLeFichier(nomDuRapportDeTokens(date), contenuDuRapportDeTokens(mesures.joindre(JSON.parse(brut)), date), 'application/json');
+        telechargerLeFichier(nomDuRapportDeTokens(date), contenuDuRapportDeTokens(mesures.joindre(JSON.parse(brut)), date, structure()), 'application/json');
         etat = 'repos';
       } catch {
         etat = 'echoue';

@@ -1,3 +1,6 @@
+import type { MessageDeStructure } from '../messages/structure';
+import { NOM_DU_PRODUIT } from './textes';
+
 /** Le fichier proposé au designer, par un lien vers un blob ; rien ne quitte le poste. */
 export function telecharger(nom: string, contenu: string, type: string): void {
   const url = URL.createObjectURL(new Blob([contenu], { type }));
@@ -14,6 +17,6 @@ export function telecharger(nom: string, contenu: string, type: string): void {
 export const nomDuRapportDeTokens = (date: Date): string =>
   `ucm-architect-rapport-tokens-${date.toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
 
-/** Le contenu du rapport du mode Tokens : les mesures du sandbox (`mesuresDuModeTokens`), sans nom de variable. */
-export const contenuDuRapportDeTokens = (mesures: unknown, date: Date): string =>
-  JSON.stringify({ version: 1, mode: 'tokens', date: date.toISOString(), mesures });
+/** Le JSON local contient les mesures et le dernier message de structure, avec les noms et valeurs du document. */
+export const contenuDuRapportDeTokens = (mesures: unknown, date: Date, structure: Extract<MessageDeStructure, { type: 'structure' }> | null = null): string =>
+  JSON.stringify({ version: 2, plugin: NOM_DU_PRODUIT, mode: 'tokens', date: date.toISOString(), mesures, structure });
