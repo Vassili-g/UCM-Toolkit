@@ -1,6 +1,6 @@
 /**
  * Le catalogue des codes de constat (`CODES_DES_CONSTATS`) et le code qui rend les constats disent la même chose : tout code écrit dans
- * `packages/kit/src/` ou `packages/plugin-architect/src/` figure au catalogue, et chaque entrée du catalogue est rendue quelque part.
+ * `packages/kit/src/`, `packages/plugin-architect/src/` ou `packages/plugin-socle/src/` figure au catalogue, et chaque entrée du catalogue est rendue quelque part.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { CODES_DES_CONSTATS } from '../src/controles/index.js';
 
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const DOSSIERS = ['kit/src', 'plugin-architect/src'];
+// Le socle porte la table des points du moteur (`cleDUnConstatDuMoteur.ts`), qui rend C30, C34, C35, C41, C42 et C44.
+const DOSSIERS = ['kit/src', 'plugin-architect/src', 'plugin-socle/src'];
 const EXTENSIONS = new Set(['.ts', '.mts', '.mjs']);
 /** Le catalogue cite chaque code : il ne prouve pas qu'un contrôle le rende. */
 const CATALOGUE = path.join(racine, 'kit/src/controles/codes.ts');
@@ -57,7 +58,7 @@ test('le catalogue donne chaque code une seule fois, avec sa famille, ses types 
   }
 });
 
-test('tout code écrit dans les contrôles du kit et dans UCM Architect figure au catalogue', () => {
+test('tout code écrit dans les contrôles du kit, dans UCM Architect et dans le socle figure au catalogue', () => {
   const connus = new Set<string>(CODES_DES_CONSTATS.map(({ code }) => code));
   const absents = [...codesCites().tous].filter(([code]) => !connus.has(code)).map(([code, fichiers]) => `${code} (${[...new Set(fichiers)].join(', ')})`);
   assert.deepEqual(absents, [], 'Ajouter ces codes à CODES_DES_CONSTATS (packages/kit/src/controles/codes.ts)');
