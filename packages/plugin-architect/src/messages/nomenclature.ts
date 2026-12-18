@@ -142,7 +142,7 @@ export interface Bilan {
   /** Vrai quand une règle de nommage vient d'une version plus récente du plugin : rien ne s'applique tant que le plugin n'est pas à jour. */
   readonly reglesFutures: boolean;
   readonly ecriture: { readonly groupes: LigneDEcriture; readonly variables: LigneDEcriture; readonly collections: { readonly reconnues: number; readonly total: number; readonly convention?: Convention }; readonly signalerNomsPublies?: boolean };
-  readonly nomsPublies?: readonly { readonly id: string; readonly nom: string; readonly publie: string }[];
+  readonly nomsPublies?: readonly { readonly id: string; readonly nom: string; readonly publie: string; readonly sorte: 'caracteres' | 'forme' }[];
   readonly groupes: readonly GroupeVue[];
   readonly bloques: readonly BloqueVue[];
   /** Le total des variables des collections analysées que `causeDeProtection` empêche de renommer, toutes causes, même celles dont le nom suit déjà les règles. */

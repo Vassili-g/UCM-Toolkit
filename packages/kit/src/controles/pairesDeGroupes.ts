@@ -203,8 +203,10 @@ function distance(a: string, b: string): number {
 }
 
 /**
- * Le nom de l'autre groupe le plus proche d'un nom qu'il n'a pas : parmi les noms que seul l'autre groupe porte et qui sont dans le même
- * dossier (tous les segments sauf le dernier), celui dont le dernier segment a la plus petite distance d'édition, puis l'ordre alphabétique.
+ * Le nom de l'autre groupe le plus proche d'un nom qu'il n'a pas, parmi les noms que seul l'autre groupe porte. D'abord dans le même dossier
+ * (tous les segments sauf le dernier) : celui dont le dernier segment a la plus petite distance d'édition, puis l'ordre alphabétique. Sinon,
+ * pour un dossier renommé : le seul nom de même dernier segment qui ne diffère que d'un segment du dossier. Deux tels noms n'en donnent
+ * aucun, car la distance d'édition ne départage pas deux renommages (`unselected` est plus près de `selected-true` que de `selected-false`).
  */
 function nomLePlusProche(nom: string, seulsDeLAutre: readonly string[]): string | null {
   const segments = nom.split('/');
@@ -212,7 +214,12 @@ function nomLePlusProche(nom: string, seulsDeLAutre: readonly string[]): string 
   const dernier = segments[segments.length - 1];
   const candidats = seulsDeLAutre.filter((candidat) => candidat.split('/').slice(0, -1).join('/') === dossier);
   const classes = candidats.map((candidat) => ({ candidat, ecart: distance(dernier, candidat.split('/').at(-1)!) })).sort((x, y) => x.ecart - y.ecart || x.candidat.localeCompare(y.candidat));
-  return classes[0]?.candidat ?? null;
+  if (classes.length > 0) return classes[0].candidat;
+  const renommes = seulsDeLAutre.filter((candidat) => {
+    const autres = candidat.split('/');
+    return autres.length === segments.length && autres.at(-1) === dernier && autres.filter((segment, rang) => segment !== segments[rang]).length === 1;
+  });
+  return renommes.length === 1 ? renommes[0] : null;
 }
 
 /** Le chemin que le plugin montre pour une variable hors UCM : sa collection, puis son chemin dans la collection. */

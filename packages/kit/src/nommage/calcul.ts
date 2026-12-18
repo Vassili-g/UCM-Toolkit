@@ -88,7 +88,7 @@ export interface OptionsDeNommage {
 }
 
 export interface NomsSelonLesRegles {
-  readonly nomsPublies: readonly { readonly id: string; readonly nom: string; readonly publie: string }[];
+  readonly nomsPublies: readonly { readonly id: string; readonly nom: string; readonly publie: string; readonly sorte: 'caracteres' | 'forme' }[];
   readonly lexique: Lexique;
   readonly indexation: { readonly index: IndexDuVocabulaire; readonly conflits: readonly ConflitDeVocabulaire[] };
   readonly ecriture: EcritureChoisie;
@@ -124,14 +124,15 @@ export function* nomsSelonLesRegles(
 }
 
 /** Le nom CSS vient du même calcul que la feuille publiée. */
-export function nomsChangesALaPublication(inventaire: Inventaire): { id: string; nom: string; publie: string }[] {
+export function nomsChangesALaPublication(inventaire: Inventaire): { id: string; nom: string; publie: string; sorte: 'caracteres' | 'forme' }[] {
   const collections = new Map(inventaire.entrees.filter(entree => entree.cible.type === 'collection').map(entree => [entree.cible.collectionId, entree.nom.nom]));
-  return inventaire.entrees.flatMap(({ nom, cible }) => {
+  const changements = inventaire.entrees.flatMap(({ nom, cible }) => {
     if (cible.type !== 'variable') return [];
     const chemin = nom.nom.replace(/\//g, '-');
     const publie = tokenCssVariable(joinTokenPath(collections.get(cible.collectionId) ?? '', nom.nom));
-    return tokenCssVariable(chemin) === `--${chemin.toLowerCase()}` ? [] : [{ id: nom.id, nom: nom.nom, publie }];
+    return tokenCssVariable(chemin) === `--${chemin.toLowerCase()}` ? [] : [{ id: nom.id, nom: nom.nom, publie, sorte: nom.nom.split('/').some(segment => /[^A-Za-z0-9_-]/.test(segment)) ? 'caracteres' as const : 'forme' as const }];
   });
+  return [...changements.filter(nom => nom.sorte === 'caracteres'), ...changements.filter(nom => nom.sorte === 'forme')];
 }
 
 /** Le même calcul, mené d'une traite : UCM Palettes l'appelle au moment d'écrire, où aucune tranche n'est à céder. */

@@ -279,7 +279,7 @@ export function monterLePanneauDesTokens({ racine, nomenclature, auChangement }:
     if (!seulementLesQuestions && bilan?.ecriture.signalerNomsPublies) for (const nom of bilan.nomsPublies ?? []) {
       const carte = creerCarteDeConstat({
         id: `nom-publie:${nom.id}`, tete: { gravite: 'verifier' }, ou: [],
-        quoi: [morceauTexte(TEXTES_TOKENS.nomsPublies)],
+        quoi: [morceauTexte(TEXTES_TOKENS.intitulesNomsPublies[nom.sorte])],
         encart: { forme: 'valeurs', titreAvant: TEXTES.legendeAujourdhui, titreApres: TEXTES.legendeApres,
           lignes: [{ id: nom.id, avant: [morceauTexte(nom.nom)], apres: [morceauTexte(nom.publie)] }] },
       }, {}, TEXTES_DE_CARTE_FR);
