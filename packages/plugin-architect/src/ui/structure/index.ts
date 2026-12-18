@@ -101,6 +101,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     repondreAuLien: (constat, choix) => demanderAvec((numero) => ({ type: 'repondre-au-lien', demande: numero, constat, choix })),
     garderUnEcart: (constat) => demanderAvec((numero) => ({ type: 'garder-un-ecart-de-paire', demande: numero, constat })),
     garderUnEcartDeJeu: (constat) => demanderAvec((numero) => ({ type: 'garder-un-ecart-de-jeu', demande: numero, constat })),
+    nePlusGarderUnEcart: (constat) => demanderAvec((numero) => ({ type: 'ne-plus-garder-un-ecart', demande: numero, constat })),
     fusionner(constat, garder) {
       envoyees = [constat];
       demandeDApplication = nouvelleDemande();
@@ -155,7 +156,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
   function rendre(): void {
     const constats = recu ? lireLesConstats(recu.constats, noms) : null;
     const questions = new Set(recu?.constats.filter((constat) => constat.question).map(({ id }) => id));
-    aFaire.poser(constats, recu ? { constats: lireLesConstats(recu.ignores.constats, noms), roles: recu.ignores.roles } : undefined, questions);
+    aFaire.poser(constats, recu ? { constats: lireLesConstats(recu.ignores.constats, noms), roles: recu.ignores.roles, gardes: lireLesConstats(recu.ignores.gardes ?? [], noms) } : undefined, questions);
     stylesEnDur.poser(recu?.constats ?? []);
     surLesStyles?.(recu?.constats ?? []);
     corrections.poser(recu ? lireLesCorrections(recu.corrections, noms, recu.constats) : null);

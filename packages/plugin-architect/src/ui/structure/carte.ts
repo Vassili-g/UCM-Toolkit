@@ -19,7 +19,7 @@ import {
   type ActionDeCarte, type CarteDeConstat, type EncartDeCarte, type LigneDeValeurs, type Mention, type Morceau as MorceauDeCarte, type ReponseDeChoix,
 } from '@ucm-kit/core/referentiel';
 import { cheminMarque } from '../corrections/carte';
-import { sansRepetition } from '../ignores/carte';
+import { ACTIONS_DE_CARTE, carteDeGarde, sansRepetition } from '../ignores/carte';
 import { TEXTES } from '../textes';
 import { TEXTES_STYLES_LIES as TEXTES_LIES } from '../textes/stylesLies';
 import {
@@ -42,7 +42,7 @@ export function creerIntertitre(texte: string): HTMLElement {
 
 /** Les identifiants des actions d'une carte de structure, que `GestesDeCarte.action` reçoit. */
 export const ACTIONS_DE_STRUCTURE = {
-  ouvrirLaFiche: 'ouvrir-la-fiche', choisir: 'choisir', ignorerPourLaPalette: 'ignorer-pour-la-palette', ignorerDansLeFichier: 'ignorer-dans-le-fichier', nePlusIgnorer: 'ne-plus-ignorer', garderUnEcart: 'garder-un-ecart',
+  ouvrirLaFiche: 'ouvrir-la-fiche', choisir: 'choisir', ignorerPourLaPalette: 'ignorer-pour-la-palette', ignorerDansLeFichier: 'ignorer-dans-le-fichier', nePlusIgnorer: 'ne-plus-ignorer', garderUnEcart: 'garder-un-ecart', nePlusGarder: ACTIONS_DE_CARTE.nePlusGarder,
 } as const;
 
 /**
@@ -197,7 +197,7 @@ export function carteDeConstatDeStructure(constat: ConstatAFaire, options: Optio
   if (sEcrit(constat)) actions.push({ id: ACTIONS_DE_STRUCTURE.choisir, libelle: TEXTES.choisir, principale: true, inactive: options.inactif || options.choisie === undefined });
   if (constat.variable) {
     actions.push({
-      id: ACTIONS_DE_STRUCTURE.ouvrirLaFiche, libelle: TEXTES.ouvrirLaFiche, ...(actions.length === 0 ? { principale: true } : {}),
+      id: ACTIONS_DE_STRUCTURE.ouvrirLaFiche, libelle: TEXTES.ouvrirLaFiche, ...(actions.length === 0 && constat.ecart === undefined ? { principale: true } : {}),
       nomAccessible: TEXTES.ouvrirLaFicheDe(constat.variable.nom),
     });
   }
@@ -208,7 +208,8 @@ export function carteDeConstatDeStructure(constat: ConstatAFaire, options: Optio
     const nom = constat.variable?.nom ?? style?.style ?? '';
     const [libelle, nomAccessible] = constat.ecart === 'lien' ? [T.garderCeLien, T.garderCeLienPour(nom)]
       : constat.ecart === 'espace' ? [E.garderCetteEspace, E.garderCetteEspacePour(nom)] : [T.garderCetteDifference, T.garderCetteDifferencePour(nom)];
-    actions.push({ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle, inactive: options.inactif, nomAccessible });
+    // Garder est l'action principale d'une carte sans Choisir, comme celui de P22 ; Ouvrir la fiche reste à côté.
+    actions.push({ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle, ...(sEcrit(constat) ? {} : { principale: true }), inactive: options.inactif, nomAccessible });
   }
   if (constat.role !== null) {
     actions.push(
@@ -239,6 +240,13 @@ export function carteDuConstatIgnore(constat: ConstatAFaire, options: Pick<Optio
     quoi: enMorceaux(constat.phrase),
     actions: [{ id: ACTIONS_DE_STRUCTURE.nePlusIgnorer, libelle: TEXTES.aFaireDuComposant.nePlusIgnorer, inactive: options.inactif, nomAccessible: TEXTES.aFaireDuComposant.nePlusIgnorerCeConstat(dite) }],
   });
+}
+
+/** La carte d'un écart gardé (5.17) : la carte gardée du mode Composant, avec la phrase du constat. */
+export function carteDuConstatGarde(constat: ConstatAFaire, options: Pick<OptionsDeConstat, 'inactif' | 'horsUcm'>): CarteDeConstat {
+  const { ou } = lieuEnOuEtLignes(constat.lieu, options.horsUcm);
+  const dite = constat.phrase.map((morceau) => (typeof morceau === 'string' ? morceau : morceau.chemin)).join('');
+  return carteDeGarde({ id: constat.id, gravite: constat.type, ou, quoi: enMorceaux(constat.phrase, options.horsUcm), phrase: dite, inactif: options.inactif });
 }
 
 /** La carte d'un rôle ignoré dans tout le fichier. Aucun constat ne le porte : un rôle absent est toujours à corriger. */

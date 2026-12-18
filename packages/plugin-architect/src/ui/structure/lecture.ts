@@ -290,6 +290,7 @@ function choixDe(genre: GenreDeConstat, lecture: Lecture): readonly ChoixDeCarte
   if (genre === 'palette-a-choisir' || genre === 'charte-a-choisir') {
     return candidats.map(({ chemin, cle }) => ({ libelle: genre === 'palette-a-choisir' ? TEXTES.utiliserLaPalette(chemin) : TEXTES.viser(chemin), dessin: null, chemin, ...(genre === 'palette-a-choisir' ? { palette: true as const } : {}), lien: { constat: constat.id, choix: cle ?? chemin } }));
   }
+  if (genre === 'alias-attendu') return candidats.map(({ chemin, cle }) => ({ libelle: TEXTES.viser(chemin), dessin: null, chemin, lien: { constat: constat.id, choix: cle ?? chemin } }));
   if (genre === 'sens-partage') return couleursProposees(candidats).map((texte): ChoixDeCarte => ({ libelle: TEXTES.passerAuTexte(motDuTexte(texte)), dessin: texte }));
   if (genre === 'cran' && estLeTexteDesBoutons(lecture)) {
     const couleurs = couleursProposees(candidats);
@@ -325,6 +326,7 @@ function phraseDUnAliasAttendu(constat: Constat): readonly Morceau[] {
     ...(saisis.length === 0 ? [] : [T.saisie(couleur, saisis)]),
     ...(ailleurs.length === 0 ? [] : [`${saisis.length === 0 ? '' : ' '}${T.ailleurs(couleur, ailleurs)}`]),
     ` ${regle.debut}`, { chemin: fait(constat, 'collection') }, regle.milieu, { chemin: fait(constat, 'cible') }, regle.fin,
+    ...(constat.question === undefined ? [] : [` ${T.plusieurs.debut}`, { chemin: fait(constat, 'cible') }, T.plusieurs.fin]),
   ];
 }
 
@@ -332,6 +334,7 @@ function phraseDUnAliasAttendu(constat: Constat): readonly Morceau[] {
 function gesteDUnAliasAttendu(constat: Constat): string {
   const T = TEXTES.aliasAttendu;
   const cible = fait(constat, 'cible');
+  if (constat.question !== undefined) return T.gesteQuestion(cible, fait(constat, 'sorte') === 'couleur');
   const saisis = modesDuFait(constat, 'modes').length;
   const ailleurs = modesDuFait(constat, 'modesAilleurs').length;
   return [...(saisis === 0 ? [] : [T.gesteSaisie(cible, saisis)]), ...(ailleurs === 0 ? [] : [T.gesteAilleurs(cible, ailleurs)])].join('. ');

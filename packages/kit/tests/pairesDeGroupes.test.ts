@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  controlerLesPairesDeGroupes, lireLesChoixDePaires, pairesDeGroupesAProposer, texteDesChoixDePaires,
+  controlerLesPairesDeGroupes, estUnEcartGarde, lireLesChoixDePaires, retirerUneException, pairesDeGroupesAProposer, texteDesChoixDePaires,
   type CatalogueDeReference, type ChoixDePaire, type VariableDuCatalogue,
 } from '../src/controles/index.js';
 
@@ -165,4 +165,33 @@ test('les choix rangés se relisent : forme invalide écartée, paire triée, do
   assert.deepEqual(lireLesChoixDePaires('pas un tableau'), []);
   assert.equal(texteDesChoixDePaires([]), '');
   assert.equal(texteDesChoixDePaires([comparer]), JSON.stringify([comparer]));
+});
+
+// ---------- Les écarts gardés (5.17) ----------
+
+test('avec « gardes », une exception rangée rend le constat qu’elle retire, marqué gardé ; sans elle, rien ne change', () => {
+  const rangees = [{ ...comparer, exceptions: ['alias:sombre/degrade/debut', 'nom:sombre/puce/inactive'] }];
+  const sans = controlerLesPairesDeGroupes(mode(), rangees);
+  const avec = controlerLesPairesDeGroupes(mode(), rangees, { gardes: true });
+  assert.deepEqual(avec.filter((constat) => !estUnEcartGarde(constat)), sans);
+  assert.deepEqual(avec.filter(estUnEcartGarde).map(({ faits }) => [faits.genre, faits.cle, faits.garde]), [
+    ['alias-entre-groupes', 's-debut', 'oui'], ['nom-d-un-seul-cote', 's-puce', 'oui'],
+  ]);
+  const aFaire = controlerLesPairesDeGroupes(mode(), [comparer], { gardes: true });
+  assert.equal(aFaire.some(estUnEcartGarde), false);
+  assert.deepEqual(aFaire, controlerLesPairesDeGroupes(mode(), [comparer]));
+});
+
+test('une exception dont l’écart a disparu ne rend rien, même avec « gardes »', () => {
+  const rangees = [{ ...comparer, exceptions: ['alias:sombre/ancien/chemin', 'nom:sombre/disparu'] }];
+  assert.deepEqual(controlerLesPairesDeGroupes(mode(), rangees, { gardes: true }), controlerLesPairesDeGroupes(mode(), [comparer]));
+});
+
+test('retirer une exception la retire de sa paire seulement, et la carte revient', () => {
+  const rangees = [{ ...comparer, exceptions: ['alias:sombre/degrade/debut', 'nom:sombre/puce/inactive'] }];
+  const apres = retirerUneException(rangees, 'Mode', 'sombre', 'clair', 'nom:sombre/puce/inactive');
+  assert.deepEqual(apres[0].exceptions, ['alias:sombre/degrade/debut']);
+  assert.equal(controlerLesPairesDeGroupes(mode(), apres).some(({ faits }) => faits.cle === 's-puce'), true);
+  assert.deepEqual(retirerUneException(rangees, 'Mode', 'clair', 'sombre', 'nom:inconnue'), lireLesChoixDePaires(rangees));
+  assert.deepEqual(retirerUneException(rangees, 'Autre', 'clair', 'sombre', 'nom:sombre/puce/inactive'), lireLesChoixDePaires(rangees));
 });

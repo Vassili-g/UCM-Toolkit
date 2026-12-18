@@ -19,6 +19,7 @@ import { lireLesConstats } from '../src/ui/structure/lecture';
 import { collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
 import { accesDeStructure } from './outils/accesDeStructure';
 import { bancDeLaConfiguration, envoyes, figmaLibre } from './outils/configurationDeTest';
+import { lireLaStructureDeBoutEnBout } from './outils/structureDeBoutEnBout';
 
 const BLEU = { r: 0.2, g: 0.4, b: 0.8, a: 1 };
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
@@ -217,4 +218,60 @@ test('sans paire proposée, la section le dit ; la réponse d’une règle d’a
   b.recevoir({ paires: [{ ...paire, communs: 24, union: 26 }], choixDePaires: [] });
   b.recevoir({ rangees: [] });
   assert.equal(lignesDePaires(b.panneau()).length, 1);
+});
+
+// ---------- 5.17 : « Ne plus garder » ----------
+
+const gardees = [{ ...comparer, exceptions: ['alias:sombre/degrade/debut', 'nom:sombre/puce/inactive'] }];
+const gardesDe = (message: Structure): Constat[] => [...(message.ignores.gardes ?? [])];
+
+test('5.17 : les écarts gardés ne sont plus dans les constats à faire, ils sont dans les gardés du message', async () => {
+  const { message } = await lire({ choixDePaires: () => gardees });
+  assert.deepEqual(ecarts(message).map(({ faits }) => faits.cle), ['c-puce']);
+  assert.deepEqual(gardesDe(message).map(({ faits }) => [faits.genre, faits.cle, faits.garde]), [['alias-entre-groupes', 's-debut', 'oui'], ['nom-d-un-seul-cote', 's-puce', 'oui']]);
+  assert.equal(message.constats.some(({ faits }) => faits.garde === 'oui'), false);
+});
+
+test('5.17 : Ne plus garder retire l’exception par l’accès, relit la structure, et la carte revient dans les constats à faire', async () => {
+  let rangees: readonly ChoixDePaire[] = gardees;
+  const demandes: unknown[] = [];
+  const { message, traiter: relancer } = await lire({
+    choixDePaires: () => rangees,
+    nePlusGarderUnEcart: (_contexte, ecart) => { demandes.push(ecart); rangees = [{ ...comparer, exceptions: rangees[0].exceptions.filter((autre) => autre !== ecart.exception) }]; return true; },
+  });
+  const garde = gardesDe(message).find(({ faits }) => faits.genre === 'alias-entre-groupes')!;
+  const rendus = await relancer({ type: 'ne-plus-garder-un-ecart', demande: 2, constat: garde.id });
+  assert.deepEqual(demandes, [{ ...paire, exception: 'alias:sombre/degrade/debut' }]);
+  const apres = rendus.find((m): m is Structure => m.type === 'structure')!;
+  assert.equal(apres.demande, 2);
+  assert.equal(ecarts(apres).some(({ faits }) => faits.genre === 'alias-entre-groupes'), true);
+  assert.deepEqual(gardesDe(apres).map(({ faits }) => faits.cle), ['s-puce']);
+});
+
+test('5.17 : Ne plus garder sur un constat inconnu ou encore à faire ne retire rien', async () => {
+  const demandes: unknown[] = [];
+  const { message, traiter: relancer } = await lire({ choixDePaires: () => gardees, nePlusGarderUnEcart: (_c, ecart) => { demandes.push(ecart); return true; } });
+  await relancer({ type: 'ne-plus-garder-un-ecart', demande: 2, constat: 'inconnu' });
+  await relancer({ type: 'ne-plus-garder-un-ecart', demande: 3, constat: ecarts(message)[0].id });
+  assert.deepEqual(demandes, []);
+});
+
+test('5.17 : de bout en bout, Ne plus garder retire l’exception de la paire du document, qui compte une différence gardée de moins', async () => {
+  const b = fichierLibre(new Map([[CLE_DES_PAIRES, JSON.stringify([{ ...comparer, exceptions: ['nom:sombre/extra'] }])]]));
+  const identite = commencerUneAnalyse('jeu', ['n'], b.contexte);
+  const { messages, contexte, traiterLaStructure, premiere } = await lireLaStructureDeBoutEnBout(b.contexte);
+  const garde = gardesDe(premiere).find(({ faits }) => faits.cle === 'cle-v:sombre/extra');
+  assert.ok(garde, 'le nom gardé est rendu dans les gardés');
+  assert.equal(ecarts(premiere).some(({ faits }) => faits.cle === 'cle-v:sombre/extra'), false);
+  const curseur = curseurDeLAnalyse(identite) as number;
+  await traiterLaStructure({ type: 'ne-plus-garder-un-ecart', demande: 2, constat: garde.id }, contexte);
+  assert.deepEqual(lireLesChoixDePairesRanges(b.figma), [comparer]);
+  const apres = messages.filter((m): m is Structure => m.type === 'structure').at(-1)!;
+  assert.equal(apres.demande, 2);
+  assert.equal(ecarts(apres).some(({ faits }) => faits.cle === 'cle-v:sombre/extra'), true, 'la carte revient à faire');
+  assert.deepEqual(gardesDe(apres), []);
+  assert.deepEqual(journalDesChangements()!.depuis(curseur).filter((entree) => entree.nature === 'ecriture').map((entree) => entree.origine), ['configuration']);
+  await traiter({ type: 'lire-regles-d-alias' }, contexte);
+  const lue = messages.filter((m) => m.type === 'regles-d-alias').at(-1) as Extract<PluginMessage, { type: 'regles-d-alias' }>;
+  assert.deepEqual(lue.choixDePaires, [comparer]);
 });

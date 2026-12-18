@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  controlerLesGenresPhysiques, lireLesReglesDAlias, reglesDAliasProposees, texteDesReglesDAlias,
+  controlerLesGenresPhysiques, corrigerLaQuestionDAlias, lireLesReglesDAlias, reglesDAliasProposees, texteDesReglesDAlias,
   type CatalogueDeReference, type RegleDAlias, type VariableDuCatalogue,
 } from '../src/controles/index.js';
 
@@ -79,15 +79,17 @@ test('une règle cochée donne une carte avec les deux modes et une correction v
   ]);
 });
 
-test('deux candidats de même valeur ne donnent aucune correction, une valeur sans candidat non plus', () => {
+test('deux candidats de même valeur ne donnent aucune correction mais une question, une valeur sans candidat ni l\'une ni l\'autre', () => {
   const deux = alias(fichier(...modeDeBase(), variable('b501', 'bleu/501', 'Couleurs', { m: { valeur: BLEU } })), [regle]);
   assert.equal(deux.length, 1);
   assert.equal(deux[0].corrections, undefined);
   assert.equal(deux[0].faits.candidats, 2);
+  assert.ok(deux[0].question);
   const aucun = alias(fichier(variable('rose', 'lien/rose', 'Mode', { clair: { valeur: { r: 1, g: 0, b: 0.5, a: 1 } }, sombre: { valeur: { r: 1, g: 0, b: 0.5, a: 1 } } })), [regle]);
   assert.equal(aucun.length, 1);
   assert.equal(aucun[0].corrections, undefined);
   assert.equal(aucun[0].faits.candidats, undefined);
+  assert.equal(aucun[0].question, undefined);
 });
 
 test('un alias vers une troisième collection donne la carte, sans correction', () => {
@@ -128,4 +130,74 @@ test('les règles rangées se relisent : une forme invalide est écartée, un do
   assert.equal(texteDesReglesDAlias([]), '');
   assert.equal(texteDesReglesDAlias([{ source: 'B', cible: 'A', type: null }, { source: 'A', cible: 'B', type: 'COLOR' }]), JSON.stringify([{ source: 'A', cible: 'B', type: 'COLOR' }, { source: 'B', cible: 'A', type: null }]));
   assert.deepEqual(lireLesReglesDAlias('pas un tableau'), []);
+});
+
+// ---------- La question à plusieurs candidates (P46, 5.17) ----------
+
+const teintes = () => [
+  variable('azur', 'azur/500', 'Teintes', { m: { valeur: BLEU } }),
+  variable('bleu', 'bleu/500', 'Teintes', { m: { valeur: BLEU } }),
+  variable('gris', 'gris/100', 'Teintes', { m: { valeur: GRIS } }),
+];
+const interface_ = (...variables: VariableDuCatalogue[]) => libre([collection('Teintes'), collection('Interface', [clair, sombre])], [...teintes(), ...variables]);
+const accent = (valeurs: VariableDuCatalogue['valeurs'] = { clair: { valeur: BLEU }, sombre: { valeur: BLEU } }) => variable('accent', 'fond/accent', 'Interface', valeurs);
+const reglePourInterface: RegleDAlias = { source: 'Interface', cible: 'Teintes', type: 'COLOR' };
+
+test('deux candidates de même valeur dans les deux modes saisis donnent une question à deux candidates, au chemin complet', () => {
+  const [constat] = alias(interface_(accent()), [reglePourInterface]);
+  assert.equal(constat.faits.genre, 'alias-attendu');
+  assert.equal(constat.type, 'corriger');
+  assert.equal(constat.corrections, undefined);
+  assert.deepEqual(constat.question, { id: constat.id, candidats: [{ cle: 'azur', nom: 'Teintes/azur/500' }, { cle: 'bleu', nom: 'Teintes/bleu/500' }] });
+});
+
+test('une candidate commune à un seul mode ne donne pas de question', () => {
+  // Les cibles se lisent dans leur mode par défaut : en clair la valeur saisie est le bleu (azur, bleu), en sombre le gris (gris).
+  const [constat] = alias(interface_(accent({ clair: { valeur: BLEU }, sombre: { valeur: GRIS } })), [reglePourInterface]);
+  assert.equal(constat.question, undefined);
+  assert.equal(constat.corrections, undefined);
+  assert.equal(constat.faits.candidats, 2);
+});
+
+test('une seule candidate garde la correction exacte, sans question', () => {
+  const [constat] = alias(interface_(accent({ clair: { valeur: GRIS }, sombre: { valeur: GRIS } })), [reglePourInterface]);
+  assert.equal(constat.question, undefined);
+  assert.deepEqual(constat.corrections?.map(({ sorte, cible, apres }) => [sorte, cible.mode, apres?.cle]), [['alias-de-mode', 'clair', 'gris'], ['alias-de-mode', 'sombre', 'gris']]);
+});
+
+test('une cible lue en partie ne donne pas de question', () => {
+  const c = libre([collection('Teintes', unMode, { lectureEnPartie: true }), collection('Interface', [clair, sombre])], [...teintes(), accent()]);
+  const [constat] = alias(c, [reglePourInterface]);
+  assert.equal(constat.question, undefined);
+  assert.equal(constat.corrections, undefined);
+});
+
+test('un mode qui cite un alias ailleurs ne donne pas de question', () => {
+  const c = libre([collection('Teintes'), collection('Interface', [clair, sombre]), collection('Autre')], [
+    ...teintes(), variable('x', 'x', 'Autre', { m: { valeur: GRIS } }), accent({ clair: { valeur: BLEU }, sombre: { alias: 'x' } }),
+  ]);
+  const [constat] = alias(c, [reglePourInterface]);
+  assert.equal(constat.question, undefined);
+});
+
+test('répondre à la question rend une correction par mode saisi, de la forme de la correction à une candidate', () => {
+  const c = interface_(accent());
+  const [constat] = alias(c, [reglePourInterface]);
+  const reponse = corrigerLaQuestionDAlias(c, constat, 'azur');
+  assert.deepEqual(reponse.map(({ id, sorte, cible, apres }) => [id, sorte, cible.variable, cible.mode, apres?.cle, apres?.nom, apres?.collection]), [
+    [`${constat.id}:clair`, 'alias-de-mode', 'accent', 'clair', 'azur', 'Teintes/azur/500', 'Teintes'],
+    [`${constat.id}:sombre`, 'alias-de-mode', 'accent', 'sombre', 'azur', 'Teintes/azur/500', 'Teintes'],
+  ]);
+  const [exacte] = alias(interface_(accent({ clair: { valeur: GRIS }, sombre: { valeur: GRIS } })), [reglePourInterface]);
+  assert.deepEqual(Object.keys(reponse[0]).sort(), Object.keys(exacte.corrections![0]).sort());
+  assert.deepEqual(Object.keys(reponse[0].aRelire!).sort(), Object.keys(exacte.corrections![0].aRelire!).sort());
+});
+
+test('un choix hors de la question, ou un autre constat, ne rend aucune correction', () => {
+  const c = interface_(accent());
+  const [constat] = alias(c, [reglePourInterface]);
+  assert.deepEqual(corrigerLaQuestionDAlias(c, constat, 'gris'), []);
+  assert.deepEqual(corrigerLaQuestionDAlias(c, constat, 'inconnue'), []);
+  assert.deepEqual(corrigerLaQuestionDAlias(c, { ...constat, faits: { ...constat.faits, genre: 'autre' } }, 'azur'), []);
+  assert.deepEqual(corrigerLaQuestionDAlias(c, { ...constat, question: undefined }, 'azur'), []);
 });

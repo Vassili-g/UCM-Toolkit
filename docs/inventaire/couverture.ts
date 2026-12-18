@@ -93,7 +93,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Règles d'alias, paires de groupes, jeux de styles et textes des variables de la Configuration d'Architect ; la page montre leur constat par le code C63.",
-      noms: ["controlerLesAliasAttendus", "lireLesReglesDAlias", "reglesDAliasProposees", "texteDesReglesDAlias", "controlerLesPairesDeGroupes", "pairesDeGroupesAProposer", "lireLesChoixDePaires", "texteDesChoixDePaires", "choisirPourUnePaire", "ajouterUneException", "RECOUVREMENT_MINIMUM", "VARIABLES_MINIMUM_PAR_GROUPE", "GRAPPE_MAXIMALE", "CHAMPS_DE_JEU", "SANS_CHOIX_DE_JEUX", "ajouterUneExceptionDeJeu", "cocherLesEspaces", "cocherUnChamp", "compterLesChamps", "compterLesEspaces", "controlerLesEspaces", "controlerLesJeuxDeStyles", "jeuxDeStyles", "jeuxProposes", "lireLeChoixDesJeux", "texteDuChoixDesJeux"],
+      noms: ["controlerLesAliasAttendus", "corrigerLaQuestionDAlias", "estUnEcartGarde", "retirerUneException", "retirerUneExceptionDeJeu", "lireLesReglesDAlias", "reglesDAliasProposees", "texteDesReglesDAlias", "controlerLesPairesDeGroupes", "pairesDeGroupesAProposer", "lireLesChoixDePaires", "texteDesChoixDePaires", "choisirPourUnePaire", "ajouterUneException", "RECOUVREMENT_MINIMUM", "VARIABLES_MINIMUM_PAR_GROUPE", "GRAPPE_MAXIMALE", "CHAMPS_DE_JEU", "SANS_CHOIX_DE_JEUX", "ajouterUneExceptionDeJeu", "cocherLesEspaces", "cocherUnChamp", "compterLesChamps", "compterLesEspaces", "controlerLesEspaces", "controlerLesJeuxDeStyles", "jeuxDeStyles", "jeuxProposes", "lireLeChoixDesJeux", "texteDuChoixDesJeux"],
     },
     {
       motif: "Aide de lecture du modèle de composant, des variables ou de la complétude du relevé, appelée par les contrôles.",

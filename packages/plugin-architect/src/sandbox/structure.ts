@@ -43,7 +43,7 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { ajouterUneException, ajouterUneExceptionDeJeu, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, controlerLesStyles, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, sansLaProposition, styleADesChampsEnDur, styleADesLiaisonsAJuger } from '@ucm-kit/core/controles';
+import { ajouterUneException, ajouterUneExceptionDeJeu, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, controlerLesStyles, corrigerLaQuestionDAlias, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, estUnEcartGarde, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition, styleADesChampsEnDur, styleADesLiaisonsAJuger } from '@ucm-kit/core/controles';
 import type { CatalogueDeReference, ChoixDePaire, ChoixDesJeux, Constat, Correction, ExceptionDeJeu, ExceptionDeStyle, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
@@ -66,7 +66,7 @@ import { portDeLecture } from './lectureDeFigma';
 import { portDuCalculDistant } from './nomenclature';
 
 export const TYPES: readonly DemandeDeStructure['type'][] = [
-  'lire-structure', 'repondre-au-lien', 'appliquer-structure', 'fusionner-variables', 'ignorer-constat-de-structure', 'retablir-constat-de-structure', 'ignorer-role', 'retablir-role', 'garder-un-ecart-de-paire', 'garder-un-ecart-de-jeu',
+  'lire-structure', 'repondre-au-lien', 'appliquer-structure', 'fusionner-variables', 'ignorer-constat-de-structure', 'retablir-constat-de-structure', 'ignorer-role', 'retablir-role', 'garder-un-ecart-de-paire', 'garder-un-ecart-de-jeu', 'ne-plus-garder-un-ecart',
 ];
 
 /** Les clés d'Ignorer du document : le sandbox donne celles de Figma, les tests des doubles. */
@@ -116,6 +116,10 @@ export interface Acces {
   choixDesJeux?(contexte: Contexte): ChoixDesJeux;
   /** Range l'exception d'un style ou d'un texte (5.14) ; rend `false` quand sa règle n'est plus cochée, que l'exception est déjà rangée ou que l'écriture lève. Absent, la demande ne range rien. */
   garderUnEcartDeJeu?(contexte: Contexte, exception: ExceptionDeJeu): boolean;
+  /** Retire l'exception rangée d'une paire (5.17) ; rend `false` quand elle n'est plus rangée ou que l'écriture lève. Absent, la demande ne retire rien. */
+  nePlusGarderUnEcart?(contexte: Contexte, ecart: { readonly collection: string; readonly a: string; readonly b: string; readonly exception: string }): boolean;
+  /** Retire l'exception rangée d'un style ou d'un texte (5.17) ; rend `false` quand elle n'est plus rangée ou que l'écriture lève. Absent, la demande ne retire rien. */
+  nePlusGarderUnEcartDeJeu?(contexte: Contexte, exception: ExceptionDeJeu): boolean;
   /** Le catalogue d'un fichier hors UCM, que lisent les genres physiques de C63 et C95 (variables de même valeur) ; `null` quand la lecture n'aboutit pas. Absent, aucun genre de C63 ne se juge et les champs en dur n'ont aucun candidat. */
   catalogueLibre?(contexte: Contexte, appels?: AppelsDePhase): Promise<CatalogueDeReference | null>;
 }
@@ -177,6 +181,16 @@ export const ACCES_DE_FIGMA: Acces = {
     const apres = ajouterUneExceptionDeJeu(rangee, exception);
     return JSON.stringify(apres) !== JSON.stringify(rangee) && rangerLeChoixDesJeux(figma, apres);
   },
+  nePlusGarderUnEcart: ({ figma }, { collection, a, b, exception }) => {
+    const rangees = lireLesChoixDePairesRanges(figma);
+    const apres = retirerUneException(rangees, collection, a, b, exception);
+    return JSON.stringify(apres) !== JSON.stringify(rangees) && rangerLesChoixDePaires(figma, apres);
+  },
+  nePlusGarderUnEcartDeJeu: ({ figma }, exception) => {
+    const rangee = lireLeChoixDesJeuxRange(figma);
+    const apres = retirerUneExceptionDeJeu(rangee, exception);
+    return JSON.stringify(apres) !== JSON.stringify(rangee) && rangerLeChoixDesJeux(figma, apres);
+  },
 };
 
 /** Les corrections du dernier `structure` envoyé, par identifiant. */
@@ -219,9 +233,17 @@ interface LectureGardee {
  */
 let gardee: LectureGardee | null = null;
 
+/**
+ * La dernière lecture d'un fichier hors UCM, gardée pour répondre à la question d'un `alias-attendu` (5.17) sans relire Figma : son catalogue
+ * et ses constats. Elle suit les mêmes règles que `gardee` (une lecture, une écriture ou un Actualiser l'efface, et un autre repère la périme),
+ * mais ne sert ni à Ignorer ni aux autres questions, que le catalogue d'un fichier UCM porte.
+ */
+let lectureLibre: { readonly catalogue: CatalogueDeReference; readonly tous: readonly Constat[]; readonly reper: string } | null = null;
+
 /** Oublie la lecture gardée ; les tests l'appellent entre deux cas. */
 export function oublierLaLectureGardee(): void {
   gardee = null;
+  lectureLibre = null;
 }
 
 /**
@@ -260,7 +282,7 @@ async function constatsDesStyles(acces: Acces, contexte: Contexte, catalogue: Ca
  * Les constats d'un fichier hors UCM : les genres physiques de C63 sur le catalogue du fichier, puis C95 et C96. Un catalogue illisible
  * ou refusé ne rend aucun genre de C63 et laisse les styles se juger sans catalogue.
  */
-async function constatsHorsUcm(acces: Acces, contexte: Contexte): Promise<Constat[]> {
+async function constatsHorsUcm(acces: Acces, contexte: Contexte): Promise<{ readonly constats: Constat[]; readonly catalogue: CatalogueDeReference | null }> {
   let catalogue: CatalogueDeReference | null = null;
   try { catalogue = (await acces.catalogueLibre?.(contexte)) ?? null; } catch { catalogue = null; }
   let regles: readonly RegleDAlias[] = [];
@@ -270,13 +292,14 @@ async function constatsHorsUcm(acces: Acces, contexte: Contexte): Promise<Consta
   let jeux: ChoixDesJeux | null = null;
   try { jeux = acces.choixDesJeux?.(contexte) ?? null; } catch { /* un choix illisible ne juge rien */ }
   const styles = await lireLesStyles(acces, contexte);
-  return [
+  const constats = [
     ...(catalogue ? controlerLesGenresPhysiques(catalogue, regles) : []),
-    ...(catalogue ? controlerLesPairesDeGroupes(catalogue, paires) : []),
+    ...(catalogue ? controlerLesPairesDeGroupes(catalogue, paires, { gardes: true }) : []),
     ...(await constatsDesStyles(acces, contexte, catalogue, 'libre', styles)),
-    ...(jeux === null ? [] : controlerLesJeuxDeStyles(styles, jeux)),
-    ...(jeux === null || catalogue === null ? [] : controlerLesEspaces(catalogue, jeux)),
+    ...(jeux === null ? [] : controlerLesJeuxDeStyles(styles, jeux, 'libre', { gardes: true })),
+    ...(jeux === null || catalogue === null ? [] : controlerLesEspaces(catalogue, jeux, { gardes: true })),
   ];
+  return { constats, catalogue };
 }
 
 /** Vrai quand la page du fichier et le fond de la recette de Palettes diffèrent ; faux sans recette lue ou sans fond Light lu dans le thème. */
@@ -289,7 +312,9 @@ function laPageDiffere(acces: Acces, contexte: Contexte, catalogue: CatalogueDeR
 
 /** Sépare les ignorés, retient les corrections et envoie `structure` : la fin commune de la lecture complète et du refiltrage. */
 function rendre(numero: number, contexte: Contexte, tous: readonly Constat[], cles: readonly string[], roles: readonly VariableDuTheme[], echec?: EchecDeLecture, pageDifferente = false): void {
-  const separes = separerLesIgnores(tous, cles);
+  // Les écarts gardés (5.17) ne sont ni à faire ni ignorés : ils se rangent à part, sous les constats à faire.
+  const gardes = tous.filter(estUnEcartGarde);
+  const separes = separerLesIgnores(tous.filter((constat) => !estUnEcartGarde(constat)), cles);
   const constats = separes.visibles;
   const justifications = lireLesJustificationsDesIgnores(contexte.figma);
   const justificationsDesRoles = Object.fromEntries(roles.flatMap((role) => {
@@ -299,17 +324,19 @@ function rendre(numero: number, contexte: Contexte, tous: readonly Constat[], cl
   const ignores: IgnoresDeStructure = {
     constats: tous.filter(({ id }) => separes.ignores.includes(id)).map(sansLaProposition),
     roles: [...roles],
+    ...(gardes.length === 0 ? {} : { gardes }),
     ...(Object.keys(justifications).length ? { justifications } : {}),
     ...(Object.keys(justificationsDesRoles).length ? { justificationsDesRoles } : {}),
   };
   const corrections = constats.flatMap((constat) => (constat.correction ? [constat.correction] : constat.corrections ?? []));
   retenues = new Map(corrections.map((correction) => [correction.id, correction] as const));
-  envoyes = new Map([...constats, ...ignores.constats].flatMap((constat) => [[constat.id, constat] as const, ...(constat.corrections ?? []).map((correction) => [correction.id, constat] as const)]));
+  envoyes = new Map([...constats, ...ignores.constats, ...gardes].flatMap((constat) => [[constat.id, constat] as const, ...(constat.corrections ?? []).map((correction) => [correction.id, constat] as const)]));
   contexte.envoyer({ type: 'structure', demande: numero, constats, corrections, ignores, ...(echec ? { echec } : {}), ...(pageDifferente ? { pageDifferente: true as const } : {}) });
 }
 
 async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte, appels: AppelsDePhase, depuisLeReleve: boolean): Promise<void> {
   gardee = null;
+  lectureLibre = null;
   const lecture = ++numeroDeLecture;
   const reper = reperDesLectures();
   let catalogue: CatalogueDeReference | null = null;
@@ -322,9 +349,10 @@ async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte,
     let horsUcm = false;
     try { horsUcm = acces.horsUcm?.(contexte) ?? false; } catch { /* une déclaration illisible ne rend pas le fichier hors UCM */ }
     // Hors UCM, le fichier se juge quand même : les styles cherchent leurs variables de même valeur dans les variables du fichier.
-    const stylesLibres = horsUcm && echec === undefined ? await constatsHorsUcm(acces, contexte) : [];
+    const libre = horsUcm && echec === undefined ? await constatsHorsUcm(acces, contexte) : { constats: [] as Constat[], catalogue: null };
     if (lecture !== numeroDeLecture) return;
-    rendre(numero, contexte, stylesLibres, [], [], echec ?? (horsUcm ? undefined : 'catalogue-absent'));
+    if (libre.catalogue && reper === reperDesLectures()) lectureLibre = { catalogue: libre.catalogue, tous: libre.constats, reper };
+    rendre(numero, contexte, libre.constats, [], [], echec ?? (horsUcm ? undefined : 'catalogue-absent'));
     return;
   }
   if (cataloguesAvecUnRefus.has(catalogue)) echec = 'refus-de-figma';
@@ -367,7 +395,7 @@ async function refiltrerLaLectureGardee(numero: number, acces: Acces, contexte: 
   return !sansEnvoi;
 }
 
-type DemandeDIgnorerDeStructure = Exclude<DemandeDeStructure, { type: 'lire-structure' | 'appliquer-structure' | 'fusionner-variables' | 'garder-un-ecart-de-paire' | 'garder-un-ecart-de-jeu' }>;
+type DemandeDIgnorerDeStructure = Exclude<DemandeDeStructure, { type: 'lire-structure' | 'appliquer-structure' | 'fusionner-variables' | 'garder-un-ecart-de-paire' | 'garder-un-ecart-de-jeu' | 'ne-plus-garder-un-ecart' }>;
 
 /** Range ou retire la clé que la demande désigne, puis refiltre la lecture gardée ou relit la structure. */
 async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contexte: Contexte): Promise<void> {
@@ -391,6 +419,19 @@ async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contex
   if (!(await refiltrerLaLectureGardee(demande.demande, acces, contexte))) await lire(demande.demande, acces, contexte);
 }
 
+/** L'écart d'une paire que les faits d'un constat de paire désignent ; `null` pour tout autre constat. */
+function ecartDePaireDe(faits: Constat['faits']): { collection: string; a: string; b: string; exception: string } | null {
+  const genre = faits.genre;
+  return (genre === 'alias-entre-groupes' || genre === 'nom-d-un-seul-cote') && typeof faits.collection === 'string' && typeof faits.groupeA === 'string' && typeof faits.groupeB === 'string' && typeof faits.exception === 'string'
+    ? { collection: faits.collection, a: faits.groupeA, b: faits.groupeB, exception: faits.exception } : null;
+}
+
+/** L'exception de jeu que les faits d'un constat de style ou de texte désignent ; `null` pour tout autre constat. */
+function exceptionDeJeuDe(faits: Constat['faits']): ExceptionDeJeu | null {
+  return faits.genre === 'style-hors-du-jeu' && typeof faits.style === 'string' && typeof faits.champ === 'string' ? { style: faits.style, champ: faits.champ as ExceptionDeStyle['champ'] }
+    : faits.genre === 'texte-avec-espace' && typeof faits.variable === 'string' && typeof faits.mode === 'string' ? { variable: faits.variable, mode: faits.mode } : null;
+}
+
 /**
  * Garde l'écart d'un constat de paire du dernier `structure` envoyé (5.7-D) : l'exception se range dans la paire, l'analyse du composant
  * se périme comme après une règle d'alias, puis la structure se relit en entier (les constats gardés viennent du catalogue). Un constat
@@ -402,9 +443,8 @@ async function garderUnEcart(demande: Extract<DemandeDeStructure, { type: 'garde
   if (!('occupe' in place)) {
     try {
       const { faits } = envoyes.get(demande.constat) ?? { faits: {} as Constat['faits'] };
-      const genre = faits.genre;
-      if ((genre === 'alias-entre-groupes' || genre === 'nom-d-un-seul-cote') && typeof faits.collection === 'string' && typeof faits.groupeA === 'string' && typeof faits.groupeB === 'string' && typeof faits.exception === 'string'
-        && acces.garderUnEcart?.(contexte, { collection: faits.collection, a: faits.groupeA, b: faits.groupeB, exception: faits.exception })) perimerApresUneEcriture(contexte, 'configuration');
+      const ecart = ecartDePaireDe(faits);
+      if (ecart !== null && acces.garderUnEcart?.(contexte, ecart)) perimerApresUneEcriture(contexte, 'configuration');
     } catch {
       /* le rangement a levé : la relecture dit ce qui est resté */
     } finally {
@@ -425,9 +465,33 @@ async function garderUnEcartDeJeu(demande: Extract<DemandeDeStructure, { type: '
   if (!('occupe' in place)) {
     try {
       const { faits } = envoyes.get(demande.constat) ?? { faits: {} as Constat['faits'] };
-      const exception: ExceptionDeJeu | null = faits.genre === 'style-hors-du-jeu' && typeof faits.style === 'string' && typeof faits.champ === 'string' ? { style: faits.style, champ: faits.champ as ExceptionDeStyle['champ'] }
-        : faits.genre === 'texte-avec-espace' && typeof faits.variable === 'string' && typeof faits.mode === 'string' ? { variable: faits.variable, mode: faits.mode } : null;
+      const exception = exceptionDeJeuDe(faits);
       if (exception !== null && acces.garderUnEcartDeJeu?.(contexte, exception)) perimerApresUneEcriture(contexte, 'configuration');
+    } catch {
+      /* le rangement a levé : la relecture dit ce qui est resté */
+    } finally {
+      place.liberer();
+    }
+  }
+  await lire(demande.demande, acces, contexte);
+}
+
+/**
+ * Retire l'exception d'un écart gardé du dernier `structure` envoyé (5.17), pour une paire ou pour un jeu : l'exception sort du choix rangé
+ * sans justification, l'analyse du composant se périme comme après Garder, puis la structure se relit en entier et la carte revient à faire.
+ * Un constat inconnu ou qui n'est pas un écart gardé n'écrit rien et relit quand même.
+ */
+async function nePlusGarderUnEcart(demande: Extract<DemandeDeStructure, { type: 'ne-plus-garder-un-ecart' }>, acces: Acces, contexte: Contexte): Promise<void> {
+  fermerLaReprise();
+  const place = await prendreLaPlaceDUneEcriture({ sujet: 'structure', generation: 0 });
+  if (!('occupe' in place)) {
+    try {
+      const constat = envoyes.get(demande.constat);
+      if (constat && estUnEcartGarde(constat)) {
+        const paire = ecartDePaireDe(constat.faits);
+        const jeu = exceptionDeJeuDe(constat.faits);
+        if (paire !== null ? acces.nePlusGarderUnEcart?.(contexte, paire) : jeu !== null && acces.nePlusGarderUnEcartDeJeu?.(contexte, jeu)) perimerApresUneEcriture(contexte, 'configuration');
+      }
     } catch {
       /* le rangement a levé : la relecture dit ce qui est resté */
     } finally {
@@ -446,12 +510,29 @@ export function traiterAvec(acces: Acces): Traiter<DemandeDeStructure> {
     else if (demande.type === 'fusionner-variables') await fusionner(demande, acces, contexte);
     else if (demande.type === 'garder-un-ecart-de-paire') await garderUnEcart(demande, acces, contexte);
     else if (demande.type === 'garder-un-ecart-de-jeu') await garderUnEcartDeJeu(demande, acces, contexte);
+    else if (demande.type === 'ne-plus-garder-un-ecart') await nePlusGarderUnEcart(demande, acces, contexte);
     else await ignorer(demande, acces, contexte);
   };
 }
 
+/**
+ * La réponse à la question d'un `alias-attendu` (5.17) : la carte reste la même, sans question, avec une correction par mode saisi vers la
+ * variable choisie. Une réponse hors des candidates laisse la question. Sans lecture libre fraîche, la structure se relit.
+ */
+async function repondreALAlias(demande: Extract<DemandeDeStructure, { type: 'repondre-au-lien' }>, acces: Acces, contexte: Contexte): Promise<void> {
+  const constat = envoyes.get(demande.constat);
+  const libre = lectureLibre;
+  if (!constat || !libre || libre.reper !== reperDesLectures()) { await lire(demande.demande, acces, contexte); return; }
+  const corrections = corrigerLaQuestionDAlias(libre.catalogue, constat, demande.choix);
+  const reponse: Constat = corrections.length === 0 ? constat : { ...constat, question: undefined, corrections };
+  const tous = libre.tous.map((autre) => (autre.id === constat.id ? reponse : autre));
+  lectureLibre = { ...libre, tous };
+  rendre(demande.demande, contexte, tous, [], [], undefined, false);
+}
+
 /** Prépare les corrections de la réponse, sans écrire de variable. */
 async function repondreAuLien(demande: Extract<DemandeDeStructure, { type: 'repondre-au-lien' }>, acces: Acces, contexte: Contexte): Promise<void> {
+  if (envoyes.get(demande.constat)?.faits.genre === 'alias-attendu') { await repondreALAlias(demande, acces, contexte); return; }
   if (!gardee || gardee.reper !== reperDesLectures()) await lire(demande.demande, acces, contexte);
   let reglages: Awaited<ReturnType<Acces['reglages']>>;
   try { reglages = await acces.reglages(contexte); } catch { await lire(demande.demande, acces, contexte); return; }
@@ -508,6 +589,7 @@ async function appliquer(demande: Extract<DemandeDeStructure, { type: 'appliquer
     if (aEcrire.length > 0) {
       // Une écriture, même refusée ou levée, a pu changer des variables : la lecture gardée ne sert plus, quelle que soit l'écriture.
       gardee = null;
+      lectureLibre = null;
       try {
         const lot = await acces.ecrire(aEcrire, nomsLues(aEcrire));
         ecrites = lot.ecrites.length;
@@ -556,6 +638,7 @@ async function fusionner(demande: Extract<DemandeDeStructure, { type: 'fusionner
     }
     // Une écriture, même refusée ou levée, a pu changer des variables : la lecture gardée ne sert plus.
     gardee = null;
+    lectureLibre = null;
     let resultat: ResultatDeFusion;
     try {
       resultat = await acces.fusionner({ garde: { cle: garde.cle, nom: garde.nom }, autres: autres.map(({ cle, nom }) => ({ cle: cle as string, nom })) });

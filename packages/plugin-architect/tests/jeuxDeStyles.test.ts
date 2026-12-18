@@ -21,6 +21,7 @@ import { lireLesCategories } from '../src/ui/tokens/categories';
 import { collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
 import { accesDeStructure } from './outils/accesDeStructure';
 import { bancDeLaConfiguration, envoyes, figmaLibre } from './outils/configurationDeTest';
+import { lireLaStructureDeBoutEnBout } from './outils/structureDeBoutEnBout';
 
 const CLE_DES_JEUX = `${ESPACE_ARCHITECT}/${CLES_D_ARCHITECT.jeuxDeStyles}`;
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
@@ -341,4 +342,52 @@ test('sans jeu, la section le dit et ne montre aucun champ ; la réponse d’une
   b.recevoir({ jeux, champsDesJeux, choixDesJeux: SANS_CHOIX_DE_JEUX, espaces: 4 });
   b.recevoir({ rangees: [] });
   assert.equal(b.panneau().querySelectorAll('.config-jeu').length, 3);
+});
+
+// ---------- 5.17 : « Ne plus garder » ----------
+
+const gardesDeJeu = (message: Structure): Constat[] => [...(message.ignores.gardes ?? [])];
+const exceptionsRangees: ChoixDesJeux = { ...choisi, exceptions: [{ style: 'Tablette/Titre/Grand', champ: 'graisse' }, { variable: 'Textes/Contenu/bouton/envoyer', mode: 'Clair' }] };
+
+test('5.17 : le style et le texte gardés sont dans les gardés du message, plus dans les constats à faire', async () => {
+  const { message } = await lire({ choixDesJeux: () => exceptionsRangees });
+  assert.deepEqual(ecarts(message), []);
+  assert.deepEqual(gardesDeJeu(message).map(({ faits }) => [faits.genre, faits.style ?? faits.variable, faits.garde]), [
+    ['style-hors-du-jeu', 'Tablette/Titre/Grand', 'oui'], ['texte-avec-espace', 'Textes/Contenu/bouton/envoyer', 'oui'],
+  ]);
+});
+
+test('5.17 : Ne plus garder retire l’exception du style ou du texte par l’accès, et la carte revient à faire', async () => {
+  let rangees: ChoixDesJeux = exceptionsRangees;
+  const demandes: unknown[] = [];
+  const { message, traiter: relancer } = await lire({
+    choixDesJeux: () => rangees,
+    nePlusGarderUnEcartDeJeu: (_contexte, exception) => { demandes.push(exception); rangees = { ...rangees, exceptions: rangees.exceptions.filter((autre) => JSON.stringify(autre) !== JSON.stringify(exception)) }; return true; },
+  });
+  const [style_, texte] = gardesDeJeu(message);
+  const rendus = await relancer({ type: 'ne-plus-garder-un-ecart', demande: 2, constat: style_.id });
+  assert.deepEqual(demandes, [{ style: 'Tablette/Titre/Grand', champ: 'graisse' }]);
+  const apres = rendus.find((m): m is Structure => m.type === 'structure')!;
+  assert.deepEqual(ecarts(apres).map(({ id }) => id), [style_.id]);
+  assert.deepEqual(gardesDeJeu(apres).map(({ id }) => id), [texte.id]);
+  await relancer({ type: 'ne-plus-garder-un-ecart', demande: 3, constat: texte.id });
+  assert.deepEqual(demandes[1], { variable: 'Textes/Contenu/bouton/envoyer', mode: 'Clair' });
+});
+
+test('5.17 : de bout en bout, Ne plus garder retire l’exception du choix du document, qui compte une différence gardée de moins', async () => {
+  const b = fichierLibre(new Map([[CLE_DES_JEUX, JSON.stringify(exceptionsRangees)]]));
+  const identite = commencerUneAnalyse('jeu', ['n'], b.contexte);
+  const { messages, contexte, traiterLaStructure, premiere } = await lireLaStructureDeBoutEnBout(b.contexte);
+  const carte = gardesDeJeu(premiere).find(({ faits }) => faits.genre === 'style-hors-du-jeu');
+  assert.ok(carte, 'le style gardé est rendu dans les gardés');
+  const curseur = curseurDeLAnalyse(identite) as number;
+  await traiterLaStructure({ type: 'ne-plus-garder-un-ecart', demande: 2, constat: carte.id }, contexte);
+  assert.deepEqual(lireLeChoixDesJeuxRange(b.figma).exceptions, [{ variable: 'Textes/Contenu/bouton/envoyer', mode: 'Clair' }]);
+  const apres = messages.filter((m): m is Structure => m.type === 'structure').at(-1)!;
+  assert.deepEqual(ecarts(apres).map(({ faits }) => faits.genre), ['style-hors-du-jeu']);
+  assert.deepEqual(gardesDeJeu(apres).map(({ faits }) => faits.genre), ['texte-avec-espace']);
+  assert.deepEqual(journalDesChangements()!.depuis(curseur).filter((entree) => entree.nature === 'ecriture').map((entree) => entree.origine), ['configuration']);
+  await traiter({ type: 'lire-regles-d-alias' }, contexte);
+  const lue = messages.filter((m) => m.type === 'regles-d-alias').at(-1) as Extract<PluginMessage, { type: 'regles-d-alias' }>;
+  assert.deepEqual(lue.jeux!.map(({ nom, gardees }) => [nom, gardees]), [['Titre/Grand', 0], ['Titre/Moyen', 0], ['Corps/Normal', 0]]);
 });

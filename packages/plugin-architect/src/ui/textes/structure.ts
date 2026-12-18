@@ -65,6 +65,9 @@ export const TEXTES_STRUCTURE = {
     }),
     gesteSaisie: (collection: string, nombre: number): string => `Remplacez la valeur par un alias de ${collection} ${dansChacunDe(nombre)}`,
     gesteAilleurs: (collection: string, nombre: number): string => `Remplacez l’alias par un alias de ${collection} ${dansChacunDe(nombre)}`,
+    // La question (5.17) : plusieurs variables de la collection visée ont la valeur saisie. Textes proposés, à valider.
+    plusieurs: { debut: 'Plusieurs variables de ', fin: ' ont cette valeur.' },
+    gesteQuestion: (collection: string, couleur: boolean): string => `Choisissez la variable de ${collection} que ${couleur ? 'cette couleur' : 'cette variable'} doit viser`,
     colonneMode: 'Mode',
   },
   // Les paires de groupes à comparer de la Configuration (P46, 5.7-D) : l'alias qui passe d'un groupe à l'autre, le nom présent d'un seul côté.

@@ -19,12 +19,16 @@ export type DemandeDeStructure =
   /** Garde l'écart que le constat `alias-entre-groupes` ou `nom-d-un-seul-cote` du dernier `structure` envoyé signale (5.7-D) : le sandbox le range dans la paire de groupes, sans texte, puis relit la structure. */
   | { type: 'garder-un-ecart-de-paire'; demande: number; constat: string }
   /** Garde l'écart que le constat `style-hors-du-jeu` ou `texte-avec-espace` du dernier `structure` envoyé signale (5.14) : le sandbox range l'exception dans le choix des jeux, sans texte, puis relit la structure. */
-  | { type: 'garder-un-ecart-de-jeu'; demande: number; constat: string };
+  | { type: 'garder-un-ecart-de-jeu'; demande: number; constat: string }
+  /** Retire l'exception de l'écart gardé que `constat` désigne parmi les `ignores.gardes` du dernier `structure` envoyé (5.17), paire ou jeu : le sandbox la retire du choix rangé, sans texte, puis relit la structure. */
+  | { type: 'ne-plus-garder-un-ecart'; demande: number; constat: string };
 
-/** Ce que le fichier écarte : les constats ignorés pour leur palette, sans correction ni question, et les rôles ignorés dans tout le fichier. */
+/** Ce que le fichier écarte : les constats ignorés pour leur palette, sans correction ni question, les rôles ignorés dans tout le fichier et les écarts gardés. */
 export interface IgnoresDeStructure {
   readonly constats: readonly Constat[];
   readonly roles: readonly string[];
+  /** Les écarts de paire et de jeu que le designer a gardés (5.17) : le constat qu'ils auraient rendu, marqué `garde: 'oui'`. Absent quand aucun écart n'est gardé. */
+  readonly gardes?: readonly Constat[];
   readonly justifications?: JustificationsDesIgnores;
   /** La justification de chaque rôle ignoré dans tout le fichier, par rôle ; un rôle ignoré avant l'exigence n'en a pas. */
   readonly justificationsDesRoles?: Readonly<Record<string, string>>;
