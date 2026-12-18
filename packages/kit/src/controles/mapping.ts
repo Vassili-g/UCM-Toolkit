@@ -6,7 +6,7 @@ import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import { porteeAttendue, porteeCompatible } from './portees.js';
 import type { Constat } from './constat.js';
-import { liaisonARetirer } from './liaisonsSansEffet.js';
+import { familleDeChampSansEffet, liaisonARetirer } from './liaisonsSansEffet.js';
 import { convientALaVariante, estUneProprieteDePiece, laPieceNEstPasLue, proprietesDesValeursLibres, segmentDeValeurLibre, varianteSansTokenLibre, variantDuCalque } from './nommage.js';
 import { axesDuReleveParEtapes, constatDuComposant, estDuComposant, estUnePieceInterne, tenueParLaDependance, memeValeurDAxe, roleDuToken, segmentDAxe, tokensDuComposantParEtapes, type AxeDuComposant, type ProprieteDAxe, type TokenDuComposant } from './nommage.js';
 import { identiteDuCalque, peintureVisible, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
@@ -246,19 +246,43 @@ function* ecartsDeFratrie(releve: ReleveDeComposant, catalogue: CatalogueDeRefer
       exemple = entree.liaison.variable.nom;
       break;
     }
+    // Structure libre : une signature qui couvre exactement une ou plusieurs valeurs d'une propriété du groupe est le dessin voulu (P46 5.8).
+    const dessinVoulu = new Map<string, boolean>();
+    const suitUnePropriete = (signe: string, variantsDuToken: ReadonlySet<string>): boolean => {
+      const connu = dessinVoulu.get(signe);
+      if (connu !== undefined) return connu;
+      const suit = releve.proprietes.some(({ nom }) => {
+        const valeurs = new Set(groupe.filter(({ variant }) => variantsDuToken.has(variant.id)).map(({ variant }) => variant.valeurs[nom]));
+        return groupe.every(({ variant }) => variant.valeurs[nom] !== undefined && variantsDuToken.has(variant.id) === valeurs.has(variant.valeurs[nom]));
+      });
+      dessinVoulu.set(signe, suit);
+      return suit;
+    };
     for (const entree of groupe) {
       yield;
       if (entree.signe === majoritaires[0][0]) continue;
+      const variantsDuToken = variantsParSigne.get(entree.signe)!;
+      if (libre && suitUnePropriete(entree.signe, variantsDuToken)) continue;
       const variable = variableDuCatalogue(catalogue, entree.liaison.variable.cle);
       if (variable !== 'absente' && (yield* porteLesValeursDeSonVariant(releve, entree.variant, entree.layer, variable, axes, tokens))) continue;
       constats.push(constatDuComposant('C21', 'liaisons', 'verifier', `${entree.variant.id}:${entree.layer.id}:${entree.liaison.surcharge?.id ?? ''}:${entree.liaison.champ}:${entree.liaison.indice ?? ''}:${entree.liaison.plage?.debut ?? ''}`, {
         nom: entree.liaison.variable.nom, majorite: majoritaires[0][0], autres: majoritaires[0][1], exemple, champ: entree.liaison.champ,
-        ...(libre ? { structure: 'libre' } : {}),
+        ...(libre ? { structure: 'libre', variantsDuToken: variantsDuToken.size } : {}),
         ...(entree.liaison.surcharge ? { surcharge: entree.liaison.surcharge.id } : {}),
       }, [entree.variant.id], [entree.layer.id]));
     }
   }
-  return constats;
+  const regroupes = new Map<string, Constat>();
+  for (const constat of constats) {
+    const famille = familleDeChampSansEffet(String(constat.faits.champ));
+    const cle = famille === null ? constat.id : JSON.stringify([constat.variants, constat.layers, constat.faits.surcharge, famille, constat.faits.nom, constat.faits.majorite, constat.faits.autres, constat.faits.variantsDuToken]);
+    const premier = regroupes.get(cle);
+    if (!premier) regroupes.set(cle, constat);
+    else {
+      premier.faits = { ...premier.faits, familleDuGroupe: famille!, champsDuGroupe: `${premier.faits.champsDuGroupe ?? premier.faits.champ},${constat.faits.champ}` };
+    }
+  }
+  return [...regroupes.values()];
 }
 
 /**

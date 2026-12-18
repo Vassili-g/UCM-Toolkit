@@ -219,6 +219,8 @@ export const TEXTES_DES_CONSTATS = {
       `Ouvrez le fichier de ${library === null ? 'sa library' : `la library ${library}`}. Lancez UCM Architect en mode Tokens pour remplacer ce lien.`,
     // C31, C32, C33 : un variant ou un token manque.
     variantAbsent: (paires: string): string => `${paires} n’existe pas.`,
+    variantsAbsentsGroupes: (proprietes: readonly string[], nombre: number): string => `Aucune variante ne combine ${enListe(proprietes) || 'les valeurs déclarées'} (${nombre} combinaisons).`,
+    faitsDeVariantsAbsentsRestants: (nombre: number): string => `Et ${nombre} autre${nombre === 1 ? '' : 's'} fait${nombre === 1 ? '' : 's'} de variantes absentes`,
     variantAbsentStatut: 'Créez la variante, ou ignorez ce constat',
     // Structure libre : aucun Ignorer, et le produit peut interdire la combinaison. Provisoire : à relire par le mainteneur.
     variantAbsentLibreStatut: 'Créez la variante si le produit la prévoit',
@@ -352,6 +354,8 @@ export const TEXTES_DES_CONSTATS = {
     horsDeLaMajorite: (token: string, autres: number, exemple: string): string =>
       `Ce layer est lié à \`${token}\`. La liaison diffère de celle de ${autres} autres variantes, par exemple \`${exemple}\`.`,
     horsDeLaMajoriteStatut: 'Vérifiez la liaison, ou ignorez ce constat',
+    horsDeLaMajoriteLibre: (token: string, variants: number, exemple: string, autres: number): string =>
+      `Ce layer est lié à \`${token}\` dans ${variants} variante${variants === 1 ? '' : 's'}, et à \`${exemple}\` dans ${autres} autre${autres === 1 ? '' : 's'} variante${autres === 1 ? '' : 's'}.`,
     horsDeLaMajoriteLibreStatut: 'Vérifiez la liaison',
     // C25, C29 : une valeur sans variable, sans candidat unique.
     peintureSansToken: (champ: string, layer: string): string => `Le ${champ} du layer ${layer} n’est lié à aucun token.`,
