@@ -94,6 +94,12 @@ tailles comprises. Il demande au designer de vérifier le scope sans le modifier
 Le contrôle UCM reste limité aux remplissages et aux contours.
 C21 compare les clés des variables liées aux calques homologues et compte les
 variants distincts. Il ne déduit aucune exception d'un rôle ou d'un axe UCM.
+Une signature qui couvre exactement une ou plusieurs valeurs d'une propriété
+du groupe ne reçoit aucun constat en structure libre.
+La phrase compte les variantes de chaque côté sans désigner une liaison juste.
+Les coins d'un rayon ou les côtés d'une épaisseur liés au même token partagent
+un constat par variant, layer et surcharge, dans les deux structures.
+Ce constat conserve l'identifiant du premier champ rencontré.
 Sa carte demande « Vérifiez la liaison » et ne propose aucune correction.
 C41 demande un remplacement seulement si la variable liée est supprimée.
 La suppression suit `estSupprimee`, déjà utilisée par `lireLesVariables`.
@@ -119,8 +125,8 @@ La structure et les clés des calques gardent leur règle, sans lire la grammair
 C30 et C35 viennent du moteur de l'Exporter, par `constatsDuMoteur` : C30 garde le fait
 physique sans correction ni blocage, et un champ que C25 ou C29 jugent déjà ne donne
 pas de second constat ; C35 garde le périmètre d'aujourd'hui, un calque masqué que le
-moteur signale ou une propriété qui pilote une visibilité. C31 signale la combinaison
-absente de la matrice des propriétés, sans correction, avec les bornes d'aujourd'hui.
+moteur signale ou une propriété qui pilote une visibilité. C31 regroupe les combinaisons
+absentes par fait en structure libre, sans correction. Le plafond compte les faits.
 C83 compare les propriétés de variant de la pièce non exposée à celles de l'hôte par
 nom (`formeReconnue`), sans rôle : la carte fait choisir entre exposer l'axe et fixer
 la valeur interne. C89 ne lit aucun token : la saisie reste sans nom proposé. C90 rend

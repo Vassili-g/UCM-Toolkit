@@ -464,7 +464,8 @@ function precise(constat: Constat, contexte: Contexte, groupe: readonly Constat[
         : { phrase: T.mauvaiseCouche(token, couche), lieu, geste: T.mauvaiseCoucheStatut(admises) };
     }
     case 'C31':
-      return { phrase: T.variantAbsent(varianteCitee(contexte, Object.entries(faits).filter(([propriete]) => propriete !== FAIT_DE_LA_MENTION_DU_LAYER && propriete !== FAIT_DE_LA_STRUCTURE_LIBRE).map(([propriete, valeur]) => `${propriete}=${valeur}`).join(', '))), lieu: fixe(T.sectionVariants), geste: faits[FAIT_DE_LA_STRUCTURE_LIBRE] === undefined ? T.variantAbsentStatut : T.variantAbsentLibreStatut };
+      if (faits[FAIT_DE_LA_STRUCTURE_LIBRE] !== undefined && (nombre(faits.combinaisonsAbsentes) ?? 0) > 1) return { phrase: T.variantsAbsentsGroupes(Object.entries(faits).filter(([nom]) => nom.startsWith('fixe:')).map(([nom, valeurs]) => `${nom.slice(5)} = ${valeurs}`), Number(faits.combinaisonsAbsentes)), lieu: fixe(T.sectionVariants), geste: T.variantAbsentLibreStatut };
+      return { phrase: T.variantAbsent(varianteCitee(contexte, Object.entries(faits).filter(([propriete]) => propriete !== FAIT_DE_LA_MENTION_DU_LAYER && propriete !== FAIT_DE_LA_STRUCTURE_LIBRE && !(faits[FAIT_DE_LA_STRUCTURE_LIBRE] !== undefined && propriete === 'combinaisonsAbsentes')).map(([propriete, valeur]) => `${propriete}=${valeur}`).join(', '))), lieu: fixe(T.sectionVariants), geste: faits[FAIT_DE_LA_STRUCTURE_LIBRE] === undefined ? T.variantAbsentStatut : T.variantAbsentLibreStatut };
     case 'C32': {
       const token = sansPrefixe(texte(faits.token) ?? '', contexte.composant);
       if (faits.motif === 'forme-a-remplacer') return {
@@ -812,7 +813,9 @@ function liaisonOuNom(constat: Constat, contexte: Contexte): Contenu | null {
     case 'C19':
       return { phrase: T.autreComposant(texte(faits.token) ?? ''), lieu: surLeLayer, geste: T.autreComposantStatut(texte(faits.composant) ?? contexte.composant) };
     case 'C21':
-      return { phrase: T.horsDeLaMajorite(token(faits.nom), nombre(faits.autres) ?? 0, token(faits.exemple)), lieu: surLeLayer, geste: faits.structure === 'libre' ? T.horsDeLaMajoriteLibreStatut : T.horsDeLaMajoriteStatut };
+      return { phrase: faits.structure === 'libre'
+        ? T.horsDeLaMajoriteLibre(token(faits.nom), nombre(faits.variantsDuToken) ?? 0, token(faits.exemple), nombre(faits.autres) ?? 0)
+        : T.horsDeLaMajorite(token(faits.nom), nombre(faits.autres) ?? 0, token(faits.exemple)), lieu: surLeLayer, geste: faits.structure === 'libre' ? T.horsDeLaMajoriteLibreStatut : T.horsDeLaMajoriteStatut };
     case 'C25':
       return { phrase: T.peintureSansToken(champPeint(faits), layerCite(constat, contexte)), lieu: sansLayer, geste: T.peintureSansTokenStatut };
     case 'C29': {
@@ -1033,7 +1036,7 @@ function contenuDInformation(constat: Constat, contexte: Contexte): { readonly p
   }
   // Les deux informations de C31 portent `faits.genre` : un variant absent (type `verifier`) y porte ses paires, dont un axe pourrait s'appeler `genre`.
   if (constat.code === 'C31' && faits.genre === 'au-dela-de-la-borne') return sansLayer(T.variantsAuDelaDeLaBorne(Number(faits.variants), Number(faits.combinaisons)));
-  if (constat.code === 'C31' && faits.genre === 'et-autres') return sansLayer(T.variantsAbsentsRestants(Number(faits.autres)));
+  if (constat.code === 'C31' && faits.genre === 'et-autres') return sansLayer(faits[FAIT_DE_LA_STRUCTURE_LIBRE] === undefined ? T.variantsAbsentsRestants(Number(faits.autres)) : T.faitsDeVariantsAbsentsRestants(Number(faits.autres)));
   if (constat.code === 'C85') return sansLayer(TI.pieceInterne);
   if (constat.code === 'C42' && faits.genre === 'premier-variant-hors-budget') return sansLayer(TI.premierVariantHorsBudget(Number(faits.layers), Number(faits.budget)));
   if (constat.code === 'C63' && faits.genre === 'cible-inaccessible') return sansLayer(TI.cibleInaccessible(texte(faits.collection) ?? '', Number(faits.cibles), Number(faits.alias)));

@@ -5,6 +5,7 @@ import type { CatalogueDeReference } from './catalogue.js';
 import type { Constat, Question } from './constat.js';
 import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estLaFamilleTaille, estUnePieceInterne, estUneProprieteDePiece, formesARemplacerDuToken, memeValeurDAxe, motsInconnusDuToken, piecesDeLHote, proprietesDeVariantsLibres, roleDesTokensPourLesValeurs, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { lectureComplete, type LiaisonLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from './releve.js';
+import { enListe } from './textesDesConstats.js';
 import { FAIT_DE_LA_STRUCTURE_LIBRE } from './phrasesDesConstats.js';
 import { estDistante, libraryDuToken } from './remplacantDAlias.js';
 
@@ -413,6 +414,68 @@ export function constatDePieceInterne(releve: Pick<ReleveDeComposant, 'jeu'>): C
   return constatDuComposant('C85', 'tokens', 'info', releve.jeu.cle, { composant: releve.jeu.nom });
 }
 
+interface FaitAbsent { valeurs: (string[] | null)[]; membres: number[] }
+
+/** Une projection complète prouve un cube absent. Les axes à une valeur ne multiplient pas les projections. */
+function* regrouperAbsences(matrice: MatriceDesVariants, absentes: Record<string, string>[]): Generator<void, FaitAbsent[]> {
+  let niveau: FaitAbsent[] = absentes.map((valeurs, rang) => ({ valeurs: matrice.noms.map(nom => [valeurs[nom]]), membres: [rang] }));
+  const candidats = [...niveau];
+  while (niveau.length) {
+    const suivants = new Map<string, FaitAbsent>();
+    for (let axe = 0; axe < matrice.noms.length; axe++) {
+      const groupes = new Map<string, FaitAbsent[]>();
+      for (const fait of niveau) {
+        yield;
+        if (fait.valeurs[axe] === null) continue;
+        const valeurs = fait.valeurs.map((valeur, rang) => rang === axe ? null : valeur);
+        const cle = JSON.stringify(valeurs);
+        const groupe = groupes.get(cle) ?? [];
+        groupe.push(fait);
+        groupes.set(cle, groupe);
+      }
+      for (const [cle, groupe] of groupes) {
+        yield;
+        if (groupe.length !== matrice.valeurs[axe].length) continue;
+        suivants.set(cle, { valeurs: groupe[0].valeurs.map((valeur, rang) => rang === axe ? null : valeur), membres: groupe.flatMap(fait => fait.membres) });
+      }
+    }
+    niveau = [...suivants.values()];
+    candidats.push(...niveau);
+  }
+  candidats.sort((a, b) => a.valeurs.filter(Boolean).length - b.valeurs.filter(Boolean).length || b.membres.length - a.membres.length);
+  const libres = new Set(absentes.map((_, rang) => rang));
+  let faits: FaitAbsent[] = [];
+  for (const candidat of candidats) {
+    yield;
+    let disponible = true;
+    for (const membre of candidat.membres) { yield; if (!libres.has(membre)) { disponible = false; break; } }
+    if (!disponible) continue;
+    faits.push(candidat);
+    for (const membre of candidat.membres) { yield; libres.delete(membre); }
+  }
+  let fusion = true;
+  while (fusion) {
+    fusion = false;
+    for (let axe = 0; axe < matrice.noms.length; axe++) {
+      const groupes = new Map<string, FaitAbsent>();
+      const suivants: FaitAbsent[] = [];
+      for (const fait of faits) {
+        yield;
+        if (fait.valeurs[axe] === null) { suivants.push(fait); continue; }
+        const cle = JSON.stringify(fait.valeurs.map((valeurs, rang) => rang === axe ? null : valeurs));
+        const precedent = groupes.get(cle);
+        if (!precedent) { groupes.set(cle, fait); suivants.push(fait); continue; }
+        const valeurs = new Set([...precedent.valeurs[axe]!, ...fait.valeurs[axe]!]);
+        precedent.valeurs[axe] = matrice.valeurs[axe].filter(valeur => valeurs.has(valeur));
+        precedent.membres.push(...fait.membres);
+        fusion = true;
+      }
+      faits = suivants;
+    }
+  }
+  return faits;
+}
+
 /** Cède pendant la construction de la matrice et entre les vérifications de couverture. */
 export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, Constat[]> {
   if (estUnePieceInterne(releve)) return [constatDePieceInterne(releve)];
@@ -442,8 +505,27 @@ export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: 
       if (cle !== undefined) presentes.add(cle);
     }
     const matrice = yield* combinaisons(declaree);
+    const manquantes: Record<string, string>[] = [];
+    for (const combinaison of catalogue.architecture === 'libre' ? matrice : []) {
+      yield;
+      if (!presentes.has(cleDeValeurs(declaree.noms, combinaison)!)) manquantes.push(combinaison);
+    }
+    const faitsLibres = catalogue.architecture === 'libre' ? yield* regrouperAbsences(declaree, manquantes) : null;
+    if (faitsLibres) {
+      for (const fait of faitsLibres.slice(0, PLAFOND_DE_CONSTATS_DE_LA_MATRICE)) {
+        yield;
+        const combinaison = manquantes[fait.membres[0]];
+        const coordonnees = declaree.noms.map(nom => `${nom}=${combinaison[nom]}`).join(',');
+        const fixes = Object.fromEntries(declaree.noms.flatMap((nom, rang) => fait.valeurs[rang] === null ? [] : [[`fixe:${nom}`, fait.valeurs[rang]!.join(' ou ')]]));
+        const proprietesFixees = enListe(Object.entries(fixes).map(([nom, valeurs]) => `${nom.slice(5)} = ${valeurs}`));
+        const groupe = fait.membres.length > 1;
+        constats.push(constatDuComposant('C31', 'variants', 'verifier', groupe ? `groupe:${JSON.stringify(fait.valeurs)}` : coordonnees,
+          { ...(groupe ? { proprietesFixees, ...fixes } : combinaison), combinaisonsAbsentes: fait.membres.length, [FAIT_DE_LA_STRUCTURE_LIBRE]: 1 }));
+      }
+      if (faitsLibres.length > PLAFOND_DE_CONSTATS_DE_LA_MATRICE) constats.push(constatDuComposant('C31', 'variants', 'info', 'et-autres', { genre: 'et-autres', autres: faitsLibres.length - PLAFOND_DE_CONSTATS_DE_LA_MATRICE, [FAIT_DE_LA_STRUCTURE_LIBRE]: 1 }));
+    }
     let absentes = 0;
-    for (const combinaison of matrice) {
+    for (const combinaison of faitsLibres ? [] : matrice) {
       yield;
       if (presentes.has(cleDeValeurs(declaree.noms, combinaison)!)) continue;
       absentes += 1;
