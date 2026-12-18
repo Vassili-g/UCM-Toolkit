@@ -58,7 +58,7 @@ export const TABLE_DU_MOTEUR: readonly Regle[] = [
   // « Aucun variant » est un contrat déjà vide : bloquant. « Aucune propriété » et les collisions de noms, sans règle ici, tombent en C42 à vérifier.
   { code: 'C42', famille: 'export', type: 'bloquant', depuis: 'proprietes', titre: /aucun variant/ },
   // Une instance absente de certains variants n'y fait rien agir : le contrat les décrit exactement, l'absence peut être voulue (Garder).
-  { code: 'C42', famille: 'export', type: 'verifier', depuis: 'proprietes', titre: /est absente des variants/, gardable: true },
+  { code: 'C42', famille: 'export', type: 'verifier', depuis: 'proprietes', titre: /n’est que dans \d+ variants? sur \d+/, gardable: true },
   { code: 'C34', famille: 'variants', type: 'verifier', depuis: 'proprietes', titre: /n['’](?:a|ont) pas de variant|n['’]est pas reconnu|s['’]écrit/ },
   { code: 'C42', famille: 'export', type: 'verifier', depuis: 'non-exportes' },
   { code: 'C44', famille: 'regles', type: 'corriger', depuis: 'regles' },

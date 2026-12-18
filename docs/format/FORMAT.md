@@ -214,8 +214,11 @@ suffixe entier libre à partir de 2. Un hôte qui a son propre axe `size` garde
 `size`, et l'axe exposé de `.sizeWrapperButton` devient `sizewrapperbuttonSize`.
 Deux occurrences du même set comptent comme deux instances, et une même
 instance garde sa clé dans tous les variants. Une instance exposée dans une
-partie des variants publie ses props ; une perte (`UCM_PORTABLE_PROJECTION_WARNING`,
-`contractPath` `props.<clé>`) nomme les variants sans exposition. Quand deux
+partie des variants publie ses props. Une instance absente de certains variants
+reçoit une seule perte (`UCM_PORTABLE_PROJECTION_WARNING`, `contractPath` de sa
+première prop publiée) qui nomme ces variants et toutes ses props. Une instance
+présente mais non exposée dans un variant reçoit une perte par prop
+(`props.<clé>`). Quand deux
 poses du même composant changent de nom ou de place entre variants sans que rien
 ne dise laquelle est laquelle, la source du premier variant reste et une perte
 nomme les variants ambigus : aucun appariement par ordre, par rang ou par

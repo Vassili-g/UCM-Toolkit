@@ -16,7 +16,7 @@ import {
   normalizePropKey,
 } from './parsers';
 import type { ContractPropertyModel } from './parsers';
-import { noterLesParties, noterSansNode, phraseDe } from './localisation';
+import { noter, noterLesParties, noterSansNode, phraseDe } from './localisation';
 import type { PointACorriger } from './localisation';
 import { champDuNoeud } from './porteeDAnalyse';
 import type { ContractProp } from '@ucm-kit/core/format';
@@ -342,11 +342,11 @@ export function cleDeLOccurrence(
 
 const copie = <T>(valeur: T): T => JSON.parse(JSON.stringify(valeur));
 
-function pousserUnePerte(canal: string[], point: PointACorriger): string {
+function pousserUnePerte(canal: string[], point: PointACorriger, instance?: InstanceNode, variant?: ComponentNode): string {
   const message = phraseDe(point);
   canal.push(message);
   noterLesParties(canal, point);
-  return noterSansNode(canal, message, 'agrege-sur-la-matrice');
+  return instance ? noter(canal, message, { texte: point.titre, nodeId: instance.id, nodeIdDOrigine: variant?.id, calque: instance.name }) : noterSansNode(canal, message, 'agrege-sur-la-matrice');
 }
 
 /**
@@ -463,17 +463,22 @@ export function poserLesProprietesExposees(
       const chemin = cheminDe(occurrence, variant);
       if (chemin && JSON.stringify(chemin) !== JSON.stringify(slotPath)) deplaces.push(variant.name);
     }
+    if (absentes.length > 0 && publiees.length > 0) {
+      const cible = absentes.length === 1 ? 'ce variant' : 'ces variants';
+      const noms = entre([...origines.values()].filter(({ cle }) => occurrence.modele.props[cle]).map(({ figmaName }) => figmaName.replace(/#.*$/, '')));
+      const liste = noms.length === 1 ? noms[0] : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`;
+      const presentes = expositions.variants.filter((variant) => occurrence.presentes.has(variant.id));
+      const manquantes = entre(absentes);
+      const dans = manquantes.length === 1 ? manquantes[0] : `${manquantes.slice(0, -1).join(', ')} et ${manquantes[manquantes.length - 1]}`;
+      pertes.push(pousserUnePerte(warnings, {
+        titre: `« ${occurrence.calque} » n’est que dans ${presentes.length} ${presentes.length === 1 ? 'variant' : 'variants'} sur ${expositions.variants.length} : ${entre(presentes.map((variant) => variant.name)).join(', ')}.`,
+        impact: `Dans ${dans}, ${noms.length === 1 ? 'la propriété exposée' : 'les propriétés exposées'} de « ${occurrence.calque} » (${liste}) ${noms.length === 1 ? 'n’a' : 'n’ont'} donc aucun effet.`,
+        action: `Si c’est un oubli, ajoutez « ${occurrence.calque} » dans ${cible}, puis réexportez.`,
+        famille: 'proprietes',
+        contractPath: `props.${publiees[0]}`,
+      }, instanceDeReference, reference));
+    }
     for (const cle of publiees) {
-      if (absentes.length > 0) {
-        pertes.push(pousserUnePerte(warnings, {
-          titre: `L’instance « ${occurrence.calque} » est absente des variants suivants :`,
-          elements: entre(absentes),
-          impact: `La propriété « ${cle} » n’agit pas dans ces variants.`,
-          action: 'Si la propriété doit y agir, ajoutez cette instance à ces variants et exposez-la, puis réexportez.',
-          famille: 'proprietes',
-          contractPath: `props.${cle}`,
-        }));
-      }
       if (sansExposition.length > 0) {
         pertes.push(pousserUnePerte(warnings, {
           titre: `L’instance « ${occurrence.calque} » n’est pas exposée dans les variants suivants :`,

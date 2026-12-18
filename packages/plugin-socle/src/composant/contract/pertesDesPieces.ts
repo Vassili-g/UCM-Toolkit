@@ -203,7 +203,8 @@ function releverLesConstats(
       code: perte ? PERTE : NOTE,
       ...(point?.propriete ? { propriete: point.propriete } : {}),
       ...(point && 'lectureRefusee' in point && point.lectureRefusee === true ? { lectureRefusee: true } : {}),
-      cellules: perte ? cellulesDe(propres) : [],
+      // Une perte de propriété garde son adresse publique même quand sa carte sélectionne une instance.
+      cellules: perte && !point?.contractPath?.startsWith('props.') ? cellulesDe(propres) : [],
       ...(point?.contractPath ? { contractPath: point.contractPath } : {}),
     });
   }

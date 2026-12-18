@@ -1,5 +1,5 @@
 /**
- * « Garder » sur C42 « L’instance « X » est absente des variants suivants » : l'absence peut être voulue, et le contrat décrit chaque variant
+ * « C’est voulu » sur C42 « X n’est que dans N variants sur M » : l'absence peut être voulue, et le contrat décrit chaque variant
  * exactement. Le constat vient du moteur de l'exporteur (clé `moteur:C42:…`) : il est `gardable`, sa clé survit à une nouvelle analyse, la
  * liste d'Ignorer la reçoit avec la marque « gardé », le sceau le compte comme ignoré, et « Gardés tels quels » l'affiche.
  */
@@ -23,22 +23,23 @@ import { moteurAvec, point } from './outils/moteurDeTest';
 
 const T = TEXTES.aFaireDuComposant;
 
-const ABSENTE = point('proprietes', 'L’instance « .Cellule » est absente des variants suivants :', {
-  impact: 'La propriété « format » n’agit pas dans ces variants.',
-  action: 'Si la propriété doit y agir, ajoutez cette instance à ces variants et exposez-la, puis réexportez.',
+const ABSENTE = point('proprietes', '« .Cellule » n’est que dans 1 variant sur 2 : « Size=Large ».', {
+  impact: 'Dans « Size=Small », la propriété exposée de « .Cellule » (« Format ») n’a donc aucun effet.',
+  action: 'Si c’est un oubli, ajoutez « .Cellule » dans ce variant, puis réexportez.',
   elements: ['« Size=Small »'],
 });
 const NON_EXPOSEE = point('proprietes', 'L’instance « .Cellule » n’est pas exposée dans les variants suivants :', { elements: ['« Size=Small »'] });
+const DEPLACEE = point('proprietes', 'L’instance « .Cellule » n’a pas la même place dans les variants suivants :');
 const LIMITE_D_EXPORT = point('non-exportes', 'Layer « Border » : l’alignement du stroke est illisible.');
 
 const absente = (): Constat => constatsDuMoteur(moteurAvec([ABSENTE], { 0: ['v1'] }), new Set(['v1']))[0];
 
-test('un C42 « absente des variants » est gardable ; les autres C42 du moteur ne le sont pas', () => {
+test('un C42 « n’est que dans N variants sur M » est gardable ; les autres C42 du moteur ne le sont pas', () => {
   const [constat] = constatsDuMoteur(moteurAvec([ABSENTE], { 0: ['v1'] }), new Set(['v1']));
   assert.equal(constat.code, 'C42');
   assert.equal(constat.gardable, true);
   assert.equal(constat.type, 'verifier');
-  for (const autre of [NON_EXPOSEE, LIMITE_D_EXPORT]) {
+  for (const autre of [NON_EXPOSEE, DEPLACEE, LIMITE_D_EXPORT]) {
     const [constatAutre] = constatsDuMoteur(moteurAvec([autre], { 0: ['v1'] }), new Set(['v1']));
     assert.equal(constatAutre.code, 'C42');
     assert.equal(constatAutre.gardable, undefined, autre.titre);
@@ -78,12 +79,12 @@ const contexte = { composant: 'Table', variants: [{ id: 'v1', nom: 'Size=Small' 
 
 test('la carte du C42 porte Garder en bouton principal avec son libellé, et Ignorer sous « ⋯ »', () => {
   const constat = absente();
-  assert.equal(libelleDeGarde(constat), T.garderCesVariantsSansLInstance);
-  assert.equal(T.garderCesVariantsSansLInstance, 'Garder ces variants sans l’instance');
+  assert.equal(libelleDeGarde(constat), "C’est voulu");
+  assert.equal(T.cEstVoulu, "C’est voulu");
   const [carte] = cartesDAFaire([constat], contexte);
   const { actions } = carteDeConstat(carte, contexte, { selectionnes: [], inactif: false });
   assert.deepEqual((actions ?? []).map(({ id, principale, rare }) => [id, principale === true, rare === true]), [['garder', true, false], ['selectionner', false, false], ['ignorer', false, true]]);
-  assert.equal(actions?.[0].libelle, T.garderCesVariantsSansLInstance);
+  assert.equal(actions?.[0].libelle, "C’est voulu");
   const [autre] = cartesDAFaire(constatsDuMoteur(moteurAvec([NON_EXPOSEE], { 0: ['v1'] }), new Set(['v1'])), contexte);
   assert.equal((carteDeConstat(autre, contexte, { selectionnes: [], inactif: false }).actions ?? []).some(({ id }) => id === 'garder'), false);
 });
@@ -102,4 +103,14 @@ test('le C42 gardé quitte les ouverts et se range sous « Gardés tels quels »
   assert.equal(gardee.querySelector('.carte-constat-tete')?.textContent, 'Gardé tel quel');
   gardee.querySelectorAll('button').find((bouton) => bouton.textContent === T.nePlusGarder)!.clic();
   assert.deepEqual(demandes, [constat.id]);
+});
+
+test('C’est voulu garde le même libellé pour un ou plusieurs variants', () => {
+  assert.equal(libelleDeGarde(absente()), "C’est voulu");
+  assert.equal(libelleDeGarde({ code: 'C42', faits: { elements: '« Size=Small », « Size=Large »' } }), T.cEstVoulu);
+});
+test('deux instances de même nom ont des identifiants distincts par leurs nœuds', () => {
+  const un = constatsDuMoteur(moteurAvec([ABSENTE], { 0: ['instance-1'] }))[0];
+  const deux = constatsDuMoteur(moteurAvec([ABSENTE], { 0: ['instance-2'] }))[0];
+  assert.notEqual(un.id, deux.id);
 });
