@@ -7,10 +7,12 @@
 import { normalizePropKey, normalizePropValue } from './parsers';
 import { nomFigmaReconstruit } from '@ucm-kit/core/format';
 import type { FigmaVariantLabels } from '@ucm-kit/core/format';
+import { VARIANTES_MONTREES_AVANT_LE_RESTE } from '@ucm-kit/core/referentiel';
 import type { FaitsDImbrique } from '@ucm-kit/core/referentiel';
 import { getAllNodes } from './exportableNodes';
 import { maitreDe } from './porteeDAnalyse';
 import { pousserSansNode } from './localisation';
+import type { Constat } from './localisation';
 import type { ComposedInstances } from './exportableNodes';
 
 function epuiser<T>(calcul: Generator<void, T>): T {
@@ -44,6 +46,32 @@ export type MissingVariantSummary = {
   /** Cinq exemples au plus, écrits avec les noms et valeurs visibles dans Figma. */
   examples: string[];
 };
+
+/**
+ * Le constat d'un Component Set dont des combinaisons n'ont pas de variant. Il nomme les combinaisons comme Figma les affiche
+ * (`Size=Large, Selected=true`), entre « » : le nom d'une propriété écrite par le designer ne doit pas se lire comme un mot du
+ * constat. Il en cite trois au plus, puis le nombre des autres.
+ */
+export function constatDesCombinaisonsManquantes(manquantes: MissingVariantSummary): Constat {
+  const plusieurs = manquantes.missing > 1;
+  const citees = manquantes.examples.slice(0, VARIANTES_MONTREES_AVANT_LE_RESTE).map((combinaison) => `« ${combinaison} »`);
+  const restantes = manquantes.missing - citees.length;
+  const liste = restantes > 0
+    ? `, dont ${citees.join(', ')} et ${restantes} ${restantes > 1 ? 'autres' : 'autre'}.`
+    : ` : ${citees.length > 1 ? `${citees.slice(0, -1).join(', ')} et ${citees[citees.length - 1]}` : citees[0]}.`;
+  return {
+    famille: 'proprietes',
+    // « n'a pas de variant » et « n'ont pas de variant » : UCM Architect reconnaît C34 à ces mots (`constatsDuMoteur.ts`).
+    manque: plusieurs
+      ? `${manquantes.missing} combinaisons de valeurs de ses propriétés de variante n'ont pas de variant${liste}`
+      : `une combinaison de valeurs de ses propriétés de variante n'a pas de variant${liste}`,
+    impact: plusieurs
+      ? 'Le développeur ne pourra pas afficher ces combinaisons.'
+      : 'Le développeur ne pourra pas afficher cette combinaison.',
+    action: `${plusieurs ? 'Si ces combinaisons doivent exister, ajoutez-les'
+      : 'Si cette combinaison doit exister, ajoutez-la'} dans Figma, puis réexportez.`,
+  };
+}
 
 /** Le wrapper de dimensions trouvé dans un variant : l'instance + son set maître. */
 export type WrapperReference = {

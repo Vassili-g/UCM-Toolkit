@@ -51,8 +51,9 @@ export interface TextesDeCarte {
   readonly exempleDeBouton: string;
 }
 
-const SIGNE_DE_LETAT: Readonly<Record<'appliquee' | 'annulee' | 'plus-tard', string>> = {
+const SIGNE_DE_LETAT: Readonly<Record<'appliquee' | 'annulee' | 'plus-tard' | 'gardee', string>> = {
   appliquee: 'applique',
+  gardee: 'applique',
   annulee: 'defait',
   'plus-tard': 'plus-tard',
 };
@@ -93,9 +94,9 @@ function creerTete(carte: CarteDeConstat, textes: TextesDeCarte): HTMLElement {
   const tete = document.createElement('div');
   tete.className = 'carte-constat-tete';
   const etat = carte.etat;
-  if (etat === 'appliquee' || etat === 'annulee' || etat === 'plus-tard') {
+  if (etat === 'appliquee' || etat === 'gardee' || etat === 'annulee' || etat === 'plus-tard') {
     const mot = creerMotNeutre(SIGNE_DE_LETAT[etat], textes.etats[etat]);
-    if (etat === 'appliquee') poserTon(mot, 'tenu');
+    if (etat === 'appliquee' || etat === 'gardee') poserTon(mot, 'tenu');
     tete.append(mot);
   } else {
     const gravite = graviteDe(carte);
@@ -106,10 +107,10 @@ function creerTete(carte: CarteDeConstat, textes: TextesDeCarte): HTMLElement {
   return tete;
 }
 
-/** Le liseré de la carte : celui de sa gravité, `tenu` pour une carte appliquée, gris pour un gabarit ou un état neutre. */
+/** Le liseré de la carte : celui de sa gravité, `tenu` pour une carte appliquée ou gardée, gris pour un gabarit ou un état neutre. */
 function poserLeLisere(racine: HTMLElement, carte: CarteDeConstat): void {
   const etat = carte.etat;
-  if (etat === 'appliquee') marquerDuTon(racine, 'tenu');
+  if (etat === 'appliquee' || etat === 'gardee') marquerDuTon(racine, 'tenu');
   else if (etat === 'annulee' || etat === 'plus-tard') racine.classList.add('a-ton', 'ton-neutre');
   else if (carte.tete.gravite !== undefined) marquerDuTon(racine, carte.tete.gravite);
   else racine.classList.add('a-ton', 'ton-neutre');

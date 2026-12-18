@@ -9,7 +9,7 @@
  * la variable attend sa publication a sa ligne sans case. Un objet paraît une fois par carte : une mention de la ligne Où que l'encart
  * cite aussi quitte la ligne Où.
  *
- * Appliquer ouvre la rangée d'actions et dit le nombre de liaisons qu'il écrit ; Ignorer et Ne plus proposer sont sous « ⋯ ». Une carte
+ * Appliquer ouvre la rangée d'actions et dit le nombre de liaisons qu'il écrit ; Garder (constat `gardable`) suit Sélectionner ; Ignorer et Ne plus proposer sont sous « ⋯ ». Une carte
  * appliquée n'a plus de case ni d'Appliquer ; une carte annulée propose Appliquer de nouveau. La structure libre masque Ignorer et Ne plus proposer.
  */
 import {
@@ -19,7 +19,7 @@ import {
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
 
 import { paireDeFigma } from '../composant/variants';
-import { boutonSelectionner, sansRepetition } from '../ignores/carte';
+import { actionGarder, boutonSelectionner, sansRepetition } from '../ignores/carte';
 import { versLesMorceaux } from '../ignores/modele';
 import { mentionDUneVariante, mentionDuLayerNomme, texteDeLaMention } from '../mentions';
 import { TEXTES } from '../textes';
@@ -39,6 +39,8 @@ export interface OptionsDeCorrection {
   readonly selectionnes: readonly string[];
   /** L'analyse est périmée ou provisoire : les cases et les boutons qui agissent sont grisés. */
   readonly inactif: boolean;
+  /** Sélectionner reste actif malgré `inactif` : l'analyse est finale, seulement périmée. */
+  readonly selectionPermise?: boolean;
   /** Structure libre : la carte n'a ni Ignorer ni Ne plus proposer. */
   readonly sansIgnorer?: boolean;
   /** `appliquee` : le lot est écrit ; `annulee` : le designer l'a défait dans Figma. Absent : la carte propose. */
@@ -235,8 +237,9 @@ function actionsDeLaCarte(carte: CarteDeCorrections, options: OptionsDeCorrectio
       inactive: options.inactif || !carte.lignes.some((ligne) => options.cochees.has(ligne.id)), nomAccessible: T.appliquerLaCarte(carte.lignes[0].apres),
     });
   }
-  actions.push(...boutonSelectionner(carte.layers, phrase, { selectionnes: options.selectionnes, inactif: options.inactif }, !proposable));
+  actions.push(...boutonSelectionner(carte.layers, phrase, options, !proposable));
   if (options.etat === 'appliquee') return actions;
+  actions.push(...actionGarder(carte.constats, phrase, options, false));
   const regles = carte.constats.length > 0 && carte.constats.every((constat) => constat.limite !== true
     && (constat.code === 'C43' || (constat.code === 'C45' && (constat.faits.ecart === 'sans-regle' || constat.faits.ecart === 'sans-valeur'))));
   if (options.sansIgnorer === true) return actions;

@@ -17,20 +17,19 @@ import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { creerCarteDeConstat } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import { creerJauge } from 'ucm-plugin-socle/src/ui/Jauge';
 
-import { champDe, natureDe, type LectureDeComposant } from '../../composant';
+import type { LectureDeComposant } from '../../composant';
 import type { Constat } from '../../messages/commun';
-import { cleDeCible } from '../../messages/questions';
 import type { Application } from '../application';
-import { analyseApplicable, calculEnCours, demandeDAnalyseEnCours, analyseDuComposant, aDesLiaisonsPreparees, aPreparer, enStructureLibre, libraryAChoisir, type AnalyseRecue } from '../composant/analyse';
+import { analyseApplicable, selectionPermise, calculEnCours, demandeDAnalyseEnCours, analyseDuComposant, aDesLiaisonsPreparees, aPreparer, enStructureLibre, libraryAChoisir, type AnalyseRecue } from '../composant/analyse';
 import { monterLesCorrections, noteDeLEcriture, resultatDuLotEcrit } from '../corrections';
-import { carteDesLiaisonsPreparees } from '../corrections/liaisons';
 import { cartesDeCorrections, type CarteDeCorrections, type ContexteDeCartes } from '../corrections/modele';
 import type { ElementChoisi } from '../etat';
 import { monterAFaire } from '../ignores';
 import { carteDInformation } from '../ignores/carte';
-import { correctionsDuConstat, type LiaisonDuVariantAffiche } from '../ignores/modele';
-import { elementDuConstat, elementsDuPanneau, estUneInformation, sansLesBloquants, type ElementDuPanneau, type IdDElement, type PanneauParElements } from '../panneau/elements';
+import { correctionsDuConstat } from '../ignores/modele';
+import { elementDuConstat, estUneInformation, nombreDePoints, sansLesBloquants, type ElementDuPanneau, type IdDElement, type PanneauParElements } from '../panneau/elements';
 import { ligneDInformation } from '../panneau/informations';
+import { constatAvecSesReponses, panneauDeLAnalyse, pointsDeLAnalyse } from '../panneau/points';
 import { creerEnTeteDesBloquants, creerSection, creerSectionInformations, creerSectionTenue, creerSommaire } from '../panneau/rendu';
 import { monterLesQuestions } from '../questions';
 import { TEXTES } from '../textes';
@@ -166,6 +165,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     selectionnes,
     ignorer: (constats) => app.ignorerLaProposition(constats),
     ignorerLesConstats: (constats, justification) => { for (const constat of constats) app.ignorer(constat, justification); },
+    garder: (constats) => { for (const constat of constats) app.garder(constat); },
     auChangement: () => poserLesLiaisonsDansLaVue(),
   });
   const questions = monterLesQuestions({
@@ -173,6 +173,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     annuler: (question) => app.annulerLaReponse(question),
     ignorer: (constats, justification) => { for (const constat of constats) app.ignorer(constat, justification); },
     nePlusProposer: (constats) => app.ignorerLaProposition(constats),
+    garder: (constats) => { for (const constat of constats) app.garder(constat); },
     selectionner,
     selectionnes,
     redessiner: () => dessiner(),
@@ -186,6 +187,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
       app.servirDeModele(variant);
     },
     ignorer: (constat, justification) => app.ignorer(constat, justification),
+    garder: (constat) => app.garder(constat),
     nePlusIgnorer: (constat) => app.nePlusIgnorer(constat),
     redessiner: () => dessiner(),
   });
@@ -238,43 +240,6 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     app.ouvrirLesCollectionsDesTokens();
   }
 
-  /** Les couleurs et les tailles que le variant lu lie à un token : de quoi lister, sur la carte d'un modèle, ce que le modèle lie. */
-  function liaisonsDuVariantLu(lecture: LectureDeComposant): LiaisonDuVariantAffiche[] {
-    return lecture.liaisons.flatMap((liaison) => {
-      const { nature } = natureDe(liaison.propriete, '');
-      const sorte = nature === 'couleur' ? 'couleurs' : nature === 'forme' || nature === 'espacement' || nature === 'taille' ? 'tailles' : null;
-      if (sorte === null) return [];
-      return [{ layer: liaison.calque, champ: champDe(liaison.propriete).champ, sorte, token: etat.composant.index?.variables.get(liaison.variable)?.nom ?? liaison.variable }];
-    });
-  }
-
-  function contexteDe(lecture: LectureDeComposant, analyse: AnalyseRecue): ContexteDeCartes {
-    return {
-      composant: lecture.sujet.nom,
-      variants: [...analyse.variants, ...lecture.sujet.variants.filter((variant) => !analyse.variants.some((lu) => lu.id === variant.id))],
-      layers: new Map(lecture.calques.map((calque) => [calque.id, calque.nom])),
-      library: etat.reference?.nom ?? null,
-      constats: analyse.constats,
-      liaisons: liaisonsDuVariantLu(lecture),
-    };
-  }
-
-  /**
-   * Les constats que le panneau range : une question répondue porte déjà sa correction, et une correction écrite n'est plus un point.
-   * La ligne de réponse de la question reste (`reponses`) pour que le designer puisse l'annuler. Une correction écrite quitte le constat,
-   * qu'elle soit seule (`correction`) ou l'une de `corrections` : le constat part avec sa dernière correction, sauf s'il garde une cible
-   * à saisie sans réponse.
-   */
-  function constatAvecSesReponses(constat: Constat, analyse: AnalyseRecue): Constat {
-    const { question } = constat;
-    if (question === undefined) return constat;
-    // Une question à champ libre garde une réponse par cible : chacune est une correction de plus du constat.
-    const saisies = (question.saisie?.cibles ?? []).flatMap((_, rang) => analyse.repondues[cleDeCible(question.id, rang)] ?? []);
-    const reponse = analyse.repondues[question.id];
-    if (saisies.length > 0) return { ...constat, corrections: [...(constat.corrections ?? []), ...saisies] };
-    return reponse !== undefined ? { ...constat, correction: reponse } : constat;
-  }
-
   /**
  * Les constats écrits, réduits à leurs corrections écrites : de quoi dessiner les cartes appliquées. Elles restent tant que la ligne de réussite
  * du lot reste (jusqu'à la prochaine analyse) ; un changement du document la fait tomber, et Architect ne sait plus si le lot tient encore.
@@ -288,20 +253,6 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     });
   }
 
-  function constatsAMontrer(analyse: AnalyseRecue): Constat[] {
-    const ecrites = new Set(analyse.appliquees);
-    return analyse.constats.flatMap((constat) => {
-      const { question } = constat;
-      const vu = constatAvecSesReponses(constat, analyse);
-      const propositions = correctionsDuConstat(vu);
-      const restantes = propositions.filter(({ id }) => !ecrites.has(id));
-      if (restantes.length === propositions.length) return [vu];
-      const sansReponse = (question?.saisie?.cibles ?? []).some((_, rang) => analyse.repondues[cleDeCible(question!.id, rang)] === undefined);
-      if (restantes.length === 0 && !sansReponse) return [];
-      return [{ ...vu, correction: undefined, corrections: restantes }];
-    });
-  }
-
   /** Range l'analyse par élément, remet les modules à jour, puis dessine. Rend le nombre de points. */
   function preparer(lecture: LectureDeComposant, analyse: AnalyseRecue): number {
     const sujet = analyse.identite.sujet;
@@ -311,9 +262,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
       informationsOuvertes = false;
       etatDuRapport = 'repos';
     }
-    const contexte = contexteDe(lecture, analyse);
-    const preparee = analyse.liaisons === null ? null : carteDesLiaisonsPreparees(analyse.liaisons, analyse.appliquees, contexte);
-    const panneau = elementsDuPanneau(constatsAMontrer(analyse), contexte, { reponses: analyse.repondues, preparee, sansTokens: aPreparer(analyse) });
+    const { contexte, panneau } = panneauDeLAnalyse(etat, lecture, analyse);
     const cartes = panneau.elements.flatMap(correctionsDe);
     const appliquees = analyse.lot === null || analyse.appliquees.length === 0 ? [] : cartesDeCorrections(constatsEcrits(analyse), { ...contexte, constats: analyse.constats }).map((carte) => ({ ...carte, cle: `${carte.cle}|appliquee`, appliquee: true as const }));
     rendu = { analyse, panneau, cartes, appliquees, contexte, ignores: ignoresDe(analyse) };
@@ -321,7 +270,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     questions.poser(analyse);
     aFaire.poser({ analyse, contexte });
     dessiner();
-    return panneau.elements.reduce((somme, element) => somme + element.points, 0);
+    return nombreDePoints(panneau);
   }
 
   /** L'élément que le sommaire montre seul ; « Tout » quand le choix n'a plus de point. */
@@ -400,7 +349,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
         for (const section of Array.from(listeHote.querySelectorAll<HTMLElement>('.section-element'))) if (section.dataset.element === 'informations') section.querySelector<HTMLElement>('.bande-element')?.focus();
       },
       lignes: () => panneau.informations.map((constat) => creerCarteDeConstat(
-        carteDInformation(ligneDInformation(constat, contexte), contexte, { selectionnes: selectionnes(), inactif: !analyseApplicable(analyse) }),
+        carteDInformation(ligneDInformation(constat, contexte), contexte, { selectionnes: selectionnes(), inactif: !analyseApplicable(analyse), selectionPermise: selectionPermise(analyse) }),
         { action: () => selectionner(constat.layers) },
         TEXTES.carteDeConstat,
       )),
@@ -469,7 +418,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
   /** La ligne du sceau, sous le résumé ; une analyse périmée ne la montre plus. */
   const alerteDuSceau = (analyse: AnalyseRecue): HTMLElement[] => {
     if (!analyse.sceau || analyse.perimee || enStructureLibre(analyse)) return [];
-    const { type, texte } = ligneDuSceau(analyse.sceau);
+    const { type, texte } = ligneDuSceau(analyse.sceau, pointsDeLAnalyse(etat, etat.composant.lecture, analyse));
     return [creerAlerte(type, { texte })];
   };
 

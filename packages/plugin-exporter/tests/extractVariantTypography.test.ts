@@ -105,7 +105,6 @@ test('extractVariantTypography lie les styles à leurs tokens sur chaque variant
     warnings,
     new Map(),
     new Set(),
-    undefined,
     async (id) => {
       loads.push(id);
       return styles[id] ?? null;
@@ -139,7 +138,6 @@ test('un texte sans style et une liaison incomplète avertissent sans valeur bru
     warnings,
     new Map(),
     new Set(),
-    undefined,
     async () => ({
       type: 'TEXT',
       name: 'Body/Small',
@@ -191,7 +189,6 @@ test('deux variantes aux mêmes coordonnées gardent leurs usages typographiques
     warnings,
     new Map(),
     new Set(),
-    undefined,
     async (id) => styles[id] ?? null,
   );
 
@@ -220,7 +217,6 @@ async function extraireSansVariable(component: ComponentNode, styleFigma: object
     warnings,
     new Map(),
     new Set(),
-    undefined,
     async () => styleFigma as unknown as BaseStyle,
   );
   return { result, warnings };
@@ -277,7 +273,6 @@ test('un calque dont textCase diffère de son style de texte avertit, même quan
     warnings,
     new Map(),
     new Set(),
-    undefined,
     async (id) => {
       loads.push(id);
       return {
@@ -308,7 +303,6 @@ test('paragraphSpacing et paragraphIndent ne réclament une variable que si leur
     warnings,
     new Map(),
     new Set(),
-    undefined,
     async () => ({
       type: 'TEXT',
       name: 'Body',
@@ -379,7 +373,6 @@ test('fontStyle italic est publié, sauf si tokens.fontWeight cite la variable r
     [],
     new Map(),
     new Set(),
-    undefined,
     async (id) => styles[id] ?? null,
   );
 
@@ -399,6 +392,19 @@ const styleOverline = async () => ({
   type: 'TEXT', name: 'Overline', boundVariables: { fontSize: alias('size') },
 } as unknown as BaseStyle);
 
+/** Extrait la typographie d'un variant `default` seul, relié au style `styleOverline`. */
+function extraireAvecOverline(component: ComponentNode, warnings: string[]) {
+  return extractVariantTypography(
+    { axes: ['state'], variants: [{ values: { state: 'default' }, component }] },
+    nodesDeLayout(component),
+    resolverFor({ size: 'typography.overline.fontsize' }),
+    warnings,
+    new Map(),
+    new Set(),
+    styleOverline,
+  );
+}
+
 test('du gras ou de l’italique ajouté par-dessus le style de texte avertit, une fois par type', async () => {
   // Figma garde alors le `textStyleId` : sans ce relevé, le calque serait publié
   // dans le style de police du text style, sans un mot.
@@ -411,16 +417,7 @@ test('du gras ou de l’italique ajouté par-dessus le style de texte avertit, u
   });
   const warnings: string[] = [];
 
-  await extractVariantTypography(
-    { axes: ['state'], variants: [{ values: { state: 'default' }, component }] },
-    nodesDeLayout(component),
-    resolverFor({ size: 'typography.overline.fontsize' }),
-    warnings,
-    new Map(),
-    new Set(),
-    undefined,
-    styleOverline,
-  );
+  await extraireAvecOverline(component, warnings);
 
   const ajouts = warnings.filter((warning) => warning.includes('ajoute'));
   assert.equal(ajouts.length, 2);
@@ -436,16 +433,7 @@ test('une troncature sans maxLines dans une boîte fixe avertit, et l’usage ne
   });
   const warnings: string[] = [];
 
-  const result = await extractVariantTypography(
-    { axes: ['state'], variants: [{ values: { state: 'default' }, component }] },
-    nodesDeLayout(component),
-    resolverFor({ size: 'typography.overline.fontsize' }),
-    warnings,
-    new Map(),
-    new Set(),
-    undefined,
-    styleOverline,
-  );
+  const result = await extraireAvecOverline(component, warnings);
 
   assert.deepEqual(result.typographyByComponent.get(component), [
     { slotPath: ['label'], style: 'overline' },
@@ -615,3 +603,4 @@ test('hors portée, textSlots ne reprend rien d’un appel précédent', () => {
     assert.equal(fermerLaMesure('')!.compteurs.cheminsDeTexteReutilises, undefined);
   } finally { abandonnerLaMesure(); }
 });
+

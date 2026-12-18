@@ -46,7 +46,8 @@ import type { OperationDeRegles } from '../regles';
 
 export type MotifDeReglesSaute = 'objet-change' | 'instance-remplie' | 'erreur' | 'conteneur-reste' | 'non-ucm';
 
-export interface ReglesSautees { readonly id: string; readonly motif: MotifDeReglesSaute; readonly instancesRestantes?: number }
+/** `cause` : le message de l'écriture qui a levé, quand ce n'est ni un objet changé ni un refus de relecture ; le résumé du lot le cite. */
+export interface ReglesSautees { readonly id: string; readonly motif: MotifDeReglesSaute; readonly instancesRestantes?: number; readonly cause?: string }
 
 export interface ResultatDEcritureDesRegles {
   /** Les identifiants des corrections écrites. */
@@ -313,7 +314,9 @@ async function ajouterAuComposant(
     return false;
   } catch (erreur) {
     if (erreur instanceof ObjetChange) refusFinal = 'objet-change';
-    sauteTout(refusFinal ?? 'erreur');
+    const cause = !refusFinal && erreur instanceof Error && erreur.message !== '' ? erreur.message : undefined;
+    if (cause === undefined) sauteTout(refusFinal ?? 'erreur');
+    else for (const { id } of groupe) sautees.push({ id, motif: 'erreur', cause });
     return ecritureLancee && !refusFinal;
   }
 }

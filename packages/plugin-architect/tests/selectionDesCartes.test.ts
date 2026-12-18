@@ -13,11 +13,11 @@ import { poserLeDom, comme, type ElementDeTest } from '../../plugin-socle/tests/
 poserLeDom();
 
 // Les modules de l'interface lisent `document` à l'appel, pas à l'import : ils se chargent après `poserLeDom`.
-import { monterLePanneau, type PanneauDesConstats } from '../src/ui/analyse';
+import type { PanneauDesConstats } from '../src/ui/analyse';
 import type { AnalyseRecue } from '../src/ui/composant/analyse';
+import { monterLePanneauDAlert } from './outils/panneauDeTest';
 
 const { constatsDeQuestions } = require('../galerie/etats/questions.cjs') as { constatsDeQuestions: Constat[] };
-const { alertCorrections } = require('../galerie/etats/corrections.cjs') as { alertCorrections: { sujet: { nom: string; variants: Array<{ id: string; nom: string }> } } };
 
 const BORDURE = 'C41:bordure';
 const CONTAINER = 'alert:l:container';
@@ -30,19 +30,7 @@ interface Banc {
 }
 
 function monter(constats: readonly Constat[] = constatsDeQuestions.map((constat) => (constat.id === BORDURE ? { ...constat, layers: [CONTAINER] } : constat)), surcharge: Partial<AnalyseRecue> = {}): Banc {
-  const selections: Banc['selections'] = [];
-  const analyse = {
-    identite: { sujet: 'Alert', generation: 1 }, statut: 'complete', constats, tous: constats, ignores: [], repondues: {}, variants: alertCorrections.sujet.variants, lecture: null, sansTokens: false,
-    progression: null, perimee: false, cause: null, ecriture: null, lot: null, appliquees: [], liaisons: null, liaisonsDemandees: false, recueA: 0, ...surcharge,
-  } as unknown as AnalyseRecue;
-  const etat = { composant: { lecture: alertCorrections }, analyse, architecture: null, reference: null, panneau: { ouvert: true, largeurDeLaVue: 400, element: 'tout' } };
-  const app = {
-    etat, selectionner: (layers: readonly string[]) => selections.push(layers),
-    appliquer() {}, ignorerLaProposition() {}, repondre() {}, ignorer() {}, nePlusIgnorer() {}, ouvrirLaConfiguration() {}, rendre() {}, annulerLaReponse() {},
-  };
-  const panneau = monterLePanneau(app as never, { poserLaSelectionDuPlugin() {}, poserLesCorrections() {} } as never);
-  panneau.mettreAJour();
-  return { panneau, racine: comme(panneau.element), selections };
+  return monterLePanneauDAlert(constats, surcharge) as Banc;
 }
 
 const choisir = (banc: Banc, id: string): void => {

@@ -12,7 +12,7 @@
  * interne, qui n'a pas de sceau, et hors d'un fichier déclaré `ucm`, où le sceau n'existe pas. Un nouveau constat ouvert ne retire pas
  * un sceau posé : son empreinte ne vaut plus, et l'Exporter le refuse.
  */
-import type { Constat } from '@ucm-kit/core/controles';
+import type { Constat, ReleveDeComposant } from '@ucm-kit/core/controles';
 
 import { separerLesIgnores } from '../ecriture/ignores';
 import { lireLesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
@@ -23,8 +23,9 @@ import { poserLeSceau, type DecisionDeLaPose, type PortDuSceau, type ResultatDuS
 import type { DemandeDAnalyse } from '../messages/analyse';
 import type { IdentiteDAnalyse } from '../messages/commun';
 import type { MessageDuSceau } from '../messages/sceau';
-import { BUDGET_DE_CALCUL_DE_L_ANALYSE_MS, analyseCourante, analyseFinaliseeNonPerimee, constatsDeLAnalyse, ecarterDuSujet, prendreLaPlaceDUneEcriture, sujetDuSceau, traiter as traiterLAnalyseSansSceau } from './analyse';
+import { BUDGET_DE_CALCUL_DE_L_ANALYSE_MS, analyseCourante, analyseFinaliseeNonPerimee, constatsDeLAnalyse, ecarterDuSujet, releveDeLAnalyse, prendreLaPlaceDUneEcriture, sujetDuSceau, traiter as traiterLAnalyseSansSceau } from './analyse';
 import type { Contexte, Traiter } from './contexte';
+import { elementsDuPanneau, nombreDePoints } from '../ui/panneau/elements';
 import { TEXTES_ANALYSE } from '../ui/textes/analyse';
 
 /** Les types de constat qui retiennent le sceau : un écart établi, un fait à vérifier ou un blocage. */
@@ -62,7 +63,7 @@ export function marqueDuMessage(message: MessageDuSceau): { readonly titre: stri
   const { titres, details, relance } = TEXTES_ANALYSE.panneauDesConstats.sceau.marque;
   if (message.etat !== 'non-pose') return { titre: titres.valide, detail: details.valide(message.date), relance: relance.valide(message.date), ton: 'tenu' };
   if (message.raison === 'constats-ouverts') {
-    return { titre: titres.constatsOuverts, detail: details.constatsOuverts(message.ouverts), relance: relance.constatsOuverts(message.ouverts), ton: 'verifier' };
+    return { titre: titres.pointsOuverts, detail: details.pointsOuverts(message.ouverts), relance: relance.pointsOuverts(message.ouverts), ton: 'verifier' };
   }
   return { titre: titres.nonValide, detail: details.nonValide, relance: relance.nonValide, ton: 'verifier' };
 }
@@ -70,6 +71,16 @@ export function marqueDuMessage(message: MessageDuSceau): { readonly titre: stri
 /** Les constats qui restent ouverts une fois les clés d'Ignorer appliquées, et qui retiennent le sceau. */
 export const constatsQuiRetiennentLeSceau = (constats: readonly Constat[], cles: readonly string[]): Constat[] =>
   separerLesIgnores(constats, cles).visibles.filter(({ type }) => TYPES_QUI_RETIENNENT_LE_SCEAU.has(type));
+
+/**
+ * Le nombre de points que ces constats ouverts laissent au designer : les cartes que le panneau en tire (`elementsDuPanneau`), pas leurs constats. Les noms
+ * des layers viennent du relevé de l'analyse ; sans relevé, les cartes se regroupent par les faits des constats.
+ */
+export function pointsDuSceau(constats: readonly Constat[], releve: ReleveDeComposant | null): number {
+  const layers = new Map([...(releve?.variants ?? []), ...(releve?.wrappers ?? []).flatMap(({ variants }) => variants)].flatMap(({ layers: lus }) => (lus ?? []).map((layer) => [layer.id, layer.nom] as const)));
+  const variants = (releve?.variants ?? []).map(({ id, nom }) => ({ id, nom }));
+  return nombreDePoints(elementsDuPanneau(constats, { composant: releve?.jeu.nom ?? '', variants, layers, constats }));
+}
 
 /** `null` : rien à dire, une pièce interne ou une analyse qui n'est plus la courante. */
 function decider(identite: IdentiteDAnalyse, cles: readonly string[] | null): DecisionDeLaPose | null {
@@ -93,7 +104,7 @@ export async function poserLeSceauDeLAnalyse(identite: IdentiteDAnalyse, context
   if (resultat.etat === 'aucun') return;
   if (resultat.etat === 'non-pose') {
     const message: MessageDuSceau = resultat.raison === 'constats-ouverts'
-      ? { type: 'sceau', analyse: identite, etat: 'non-pose', raison: 'constats-ouverts', ouverts: constatsQuiRetiennentLeSceau(constatsDeLAnalyse(identite), clesRangees ?? []).length }
+      ? { type: 'sceau', analyse: identite, etat: 'non-pose', raison: 'constats-ouverts', ouverts: pointsDuSceau(constatsQuiRetiennentLeSceau(constatsDeLAnalyse(identite), clesRangees ?? []), releveDeLAnalyse(identite)) }
       : { type: 'sceau', analyse: identite, etat: 'non-pose', raison: resultat.raison };
     contexte.envoyer(message);
     await marquerLeComposant(identite, message, rangement);

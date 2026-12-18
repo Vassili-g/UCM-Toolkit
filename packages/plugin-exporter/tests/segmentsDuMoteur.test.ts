@@ -89,7 +89,6 @@ async function leMoteur(c: Cas, dansUnePortee: boolean) {
       avertissements,
       new Map(),
       new Set(),
-      undefined,
       styleDeTexte,
     );
     return { nonPortees, surcharges: avertissements.filter((phrase) => phrase.includes('ajoute')).map((phrase) => phrase.slice(0, 60)) };

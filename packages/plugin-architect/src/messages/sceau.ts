@@ -13,6 +13,6 @@ export type RaisonDeNonPose = 'analyse-partielle' | 'constats-ouverts' | 'lectur
 export type MessageDuSceau =
   /** `pose` : le sceau vient d'être écrit ; `deja-valide` : celui du composant reste valable, sa `date` aussi. */
   | { type: 'sceau'; analyse: IdentiteDAnalyse; etat: 'pose' | 'deja-valide'; date: string }
-  /** `ouverts` : le nombre de constats qui retiennent le sceau, calculé par le sandbox (`constatsQuiRetiennentLeSceau`). */
+  /** `ouverts` : le nombre de points (cartes du panneau) que les constats qui retiennent le sceau laissent, calculé par le sandbox (`pointsDuSceau`). La marque dans Figma le dit ; la ligne du panneau lit le panneau. */
   | { type: 'sceau'; analyse: IdentiteDAnalyse; etat: 'non-pose'; raison: 'constats-ouverts'; ouverts: number }
   | { type: 'sceau'; analyse: IdentiteDAnalyse; etat: 'non-pose'; raison: Exclude<RaisonDeNonPose, 'constats-ouverts'> };

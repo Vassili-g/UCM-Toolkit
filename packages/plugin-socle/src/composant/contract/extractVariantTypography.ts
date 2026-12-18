@@ -311,9 +311,7 @@ export async function extractVariantTypography(
   warnings: string[],
   composed: ComposedInstances = new Map(),
   iconNames: ReadonlySet<string> = new Set(),
-  allowedSlotPaths?: ReadonlySet<string>,
   loadStyle: TextStyleLoader = styleDeLaPortee,
-  pathNotices: string[] = warnings,
 ): Promise<{
   textStyles: Record<string, TextStyleDefinition>;
   usagesNonPortes: Map<string, string[]>;
@@ -336,17 +334,6 @@ export async function extractVariantTypography(
     const layoutNode = layoutNodes.get(entry.component) ?? entry.component;
     const uses: TextStyleUse[] = [];
     for (const { slotPath, textNode } of textSlots(layoutNode, iconNames, composed)) {
-      if (allowedSlotPaths && !allowedSlotPaths.has(JSON.stringify(slotPath))) {
-        pousserLocalise(pathNotices, 'Variant', entry.component, {
-          famille: 'disposition',
-          champ: `layer « ${textNode.name} »`,
-          manque: `il n'occupe pas la même place que dans le variant par défaut.`,
-          impact: `Le développeur ne saura pas quel style de texte lui appliquer dans ce variant.`,
-          action: `Rangez ce layer dans les mêmes cadres que dans le variant par défaut, puis `
-            + `réexportez.`,
-        });
-        continue;
-      }
       const styleIdLu = champDuNoeud(textNode, 'textStyleId');
       const styleId = typeof styleIdLu === 'string' ? styleIdLu : '';
       let pending = styleCache.get(styleId);

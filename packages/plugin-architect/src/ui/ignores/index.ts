@@ -2,7 +2,8 @@
  * Les constats à faire dans Figma du panneau des constats : un constat par carte, puis les constats ignorés sous leur intertitre. Chaque
  * carte est la carte commune du socle (`creerCarteDeConstat`) ; `./carte.ts` en donne les données. Rien ne s'écrit d'ici : le geste se
  * fait dans Figma. Sélectionner, dans la rangée d'actions d'une carte qui vise des layers, change la sélection de Figma. Ignorer écarte
- * le constat de la liste après une justification écrite, Ne plus ignorer le rend ; une limite de lecture n'a pas de bouton Ignorer. La carte d'un modèle (C81) passe
+ * le constat de la liste après une justification écrite, Ne plus ignorer le rend ; Garder (C87, C88, C92 à couleur liée) le range sans justification, sous
+ * l'intertitre « Gardés tels quels », où Ne plus garder le rend ; une limite de lecture n'a pas de bouton Ignorer. La carte d'un modèle (C81) passe
  * aussi par ce module : « Proposer les liaisons » prend la place d'Ignorer et l'encart liste les layers du modèle avec leur token. Le
  * panneau choisit les cartes à montrer ; ce module les dessine. La structure libre retire Ignorer des cartes à faire.
  */
@@ -10,11 +11,11 @@ import { creerCarteDeConstat, poserAvantLesActions, type GestesDeCarte } from 'u
 import type { CarteDeConstat } from '@ucm-kit/core/referentiel';
 
 import type { Constat } from '../../messages/commun';
-import { analyseApplicable, enStructureLibre, type AnalyseRecue } from '../composant/analyse';
+import { analyseApplicable, selectionPermise, enStructureLibre, type AnalyseRecue } from '../composant/analyse';
 import { creerIntertitre } from '../structure/carte';
 import { TEXTES } from '../textes';
 import { mentionDesVariants } from '../mentions';
-import { ACTIONS_DE_CARTE, carteDeConstat, carteIgnoree, carteSansTokens } from './carte';
+import { ACTIONS_DE_CARTE, carteDeConstat, carteGardee, carteIgnoree, carteSansTokens } from './carte';
 import { cartesDAFaire, type CarteDAFaire, type ContexteDAFaire } from './modele';
 
 const T = TEXTES.aFaireDuComposant;
@@ -103,6 +104,8 @@ export interface OptionsDeAFaire {
   /** Demande les liaisons du variant modèle d'un constat C81 : le sandbox les calcule sans rien écrire. */
   readonly proposer: (constat: Constat, variant: string) => void;
   readonly ignorer: (constat: Constat, justification: string) => void;
+  /** Garde le constat tel quel : aucune justification. */
+  readonly garder?: (constat: Constat) => void;
   readonly nePlusIgnorer: (constat: Constat) => void;
   /** Appelée quand « Proposer les liaisons » est pressé : le panneau se redessine avec le bouton grisé. */
   readonly redessiner: () => void;
@@ -120,7 +123,7 @@ export interface AFaire {
   cartes(cartes: readonly CarteDAFaire[]): HTMLElement[];
   /** La carte du composant sans token. */
   carteSansTokens(): HTMLElement;
-  /** Les constats ignorés, sous leur intertitre ; rien quand il n'y en a pas. */
+  /** Les constats ignorés puis les constats gardés tels quels, chacun sous son intertitre ; rien quand il n'y en a pas. */
   ignores(constats: readonly Constat[]): HTMLElement[];
 }
 
@@ -139,7 +142,8 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
         options.proposer(carte.constat, carte.modele.variant);
         options.redessiner();
       }
-      else if (id === ACTIONS_DE_CARTE.nePlusIgnorer) for (const membre of carte.groupe) options.nePlusIgnorer(membre);
+      else if (id === ACTIONS_DE_CARTE.garder) for (const membre of carte.groupe) options.garder?.(membre);
+      else if (id === ACTIONS_DE_CARTE.nePlusIgnorer || id === ACTIONS_DE_CARTE.nePlusGarder) for (const membre of carte.groupe) options.nePlusIgnorer(membre);
     },
   });
 
@@ -155,7 +159,7 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
     cartes(cartes) {
       if (!entree) return [];
       const { analyse, contexte } = entree;
-      const reglages = { selectionnes: options.selectionnes?.() ?? [], inactif: !analyseApplicable(analyse), ...(enStructureLibre(analyse) ? { sansIgnorer: true } : {}) };
+      const reglages = { selectionnes: options.selectionnes?.() ?? [], inactif: !analyseApplicable(analyse), selectionPermise: selectionPermise(analyse), ...(enStructureLibre(analyse) ? { sansIgnorer: true } : {}) };
       const sortie = cartes.map((carte) => creerCarteAvecJustification(carteDeConstat(carte, contexte, reglages, proposees.has(carte.constat.id)), gestesDe(carte), (texte) => {
         for (const membre of carte.groupe) options.ignorer(membre, texte);
       }));
@@ -178,13 +182,19 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
       if (!entree || constats.length === 0) return [];
       const { analyse, contexte } = entree;
       const reglages = { selectionnes: [], inactif: !analyseApplicable(analyse) };
-      return [creerIntertitre(T.ignores), ...cartesDAFaire(constats, contexte).map((carte) => {
-        const element = creerCarteDeConstat(carteIgnoree(carte, contexte, reglages), gestesDe(carte), TEXTES.carteDeConstat);
-        for (const membre of carte.groupe) {
-          afficherLaJustification(element, analyse.justifications?.[membre.id]?.texte);
-        }
-        return element;
-      })];
+      const gardes = new Set(analyse.gardes ?? []);
+      const ignores = constats.filter((constat) => !gardes.has(constat.id));
+      const gardesTelsQuels = constats.filter((constat) => gardes.has(constat.id));
+      return [
+        ...(ignores.length === 0 ? [] : [creerIntertitre(T.ignores), ...cartesDAFaire(ignores, contexte).map((carte) => {
+          const element = creerCarteDeConstat(carteIgnoree(carte, contexte, reglages), gestesDe(carte), TEXTES.carteDeConstat);
+          for (const membre of carte.groupe) {
+            afficherLaJustification(element, analyse.justifications?.[membre.id]?.texte);
+          }
+          return element;
+        })]),
+        ...(gardesTelsQuels.length === 0 ? [] : [creerIntertitre(T.gardes), ...cartesDAFaire(gardesTelsQuels, contexte).map((carte) => creerCarteDeConstat(carteGardee(carte, contexte, reglages), gestesDe(carte), TEXTES.carteDeConstat))]),
+      ];
     },
   };
 }

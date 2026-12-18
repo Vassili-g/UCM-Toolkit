@@ -81,7 +81,7 @@ import { sujetDe, type PortDuComposant } from '../lectureDuComposant';
 import { lireLaLibraryRangee, lireLeChoixDuComposant, lireLesChoixDesComposants } from '../ecriture/configuration';
 import { variablesDuComposantLibre } from '@ucm-kit/core/controles';
 import { propositionsRetirees, separerLesIgnores } from '../ecriture/ignores';
-import { lireLesIgnores, lireLesJustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import { lireLesGardes, lireLesIgnores, lireLesJustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import type { PluginMessage } from '../messages';
 import type { NiveauDAccessibilite } from '../messages/configuration';
 import type { CauseDePartielle, CauseDePeremption, DemandeDAnalyse, DetailDePeremption, HotesDeLAnalyse, IntentionDAnalyse, StatutDAnalyse, PhaseDAnalyse, ProgressionDAnalyse } from '../messages/analyse';
@@ -2302,7 +2302,8 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     // Les propositions retirées partent avec les ignorés : sans elles, une nouvelle analyse rendrait la correction ou la question.
     if (releve !== null) {
       const justifications = lireLesJustificationsDesIgnores(contexte.figma);
-      emettre({ type: 'ignores', analyse: identite as IdentiteDAnalyse, constats: ecartes, ...(retirees.length > 0 ? { propositions: retirees } : {}), ...(Object.keys(justifications).length ? { justifications } : {}) });
+      const gardes = lireLesGardes(contexte.figma);
+      emettre({ type: 'ignores', analyse: identite as IdentiteDAnalyse, constats: ecartes, ...(retirees.length > 0 ? { propositions: retirees } : {}), ...(Object.keys(justifications).length ? { justifications } : {}), ...(gardes.length > 0 ? { gardes } : {}) });
     }
   };
   if (enPrelecture) {

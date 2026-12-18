@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
-import { lireLesIgnores, lireLesJustificationsDesIgnores } from '../src/sceau/ignores';
+import { lireLesGardes, lireLesIgnores, lireLesJustificationsDesIgnores, lireLesNotesDesIgnores } from '../src/sceau/ignores';
 
 const racine = (lire: (espace: string, cle: string) => string) => ({ root: { getSharedPluginData: lire } });
 
@@ -43,4 +43,21 @@ test('une donnée illisible ou une lecture qui lève ne donne aucune clé, et l�
 
 test('la lecture n’exige pas le droit d’écrire', () => {
   assert.deepEqual(lireLesIgnores({ root: { getSharedPluginData: () => '["C30:fond"]' } }), ['C30:fond']);
+});
+
+test('une marque « gardé » se lit à part des justifications, et seulement pour une clé rangée', () => {
+  const date = '2026-01-01T00:00:00.000Z';
+  const notes = { 'C92:a': { garde: true, date }, 'C88:b': { garde: true, date }, 'C32:nom': { texte: 'Terme métier.', date }, mal: { garde: 'oui', date }, sansDate: { garde: true } };
+  const api = racine((_espace, cle) => cle === CLES_D_ARCHITECT.ignorer ? '["C92:a","C32:nom"]' : JSON.stringify(notes));
+  assert.deepEqual(lireLesGardes(api), ['C92:a']);
+  assert.deepEqual(lireLesJustificationsDesIgnores(api), { 'C32:nom': { texte: 'Terme métier.', date } });
+  assert.deepEqual(Object.keys(lireLesNotesDesIgnores(api)), ['C92:a', 'C88:b', 'C32:nom']);
+  assert.deepEqual(lireLesIgnores(api), ['C92:a', 'C32:nom'], 'la liste que le sceau fige ne change pas');
+});
+
+test('un document sans marque ne garde rien, et une lecture qui lève non plus', () => {
+  const api = racine((_espace, cle) => cle === CLES_D_ARCHITECT.ignorer ? '["C32:nom"]' : '{}');
+  assert.deepEqual(lireLesGardes(api), []);
+  assert.deepEqual(lireLesGardes(racine(() => { throw new Error('Lecture refusée'); })), []);
+  assert.deepEqual(lireLesNotesDesIgnores(racine(() => '{illisible')), {});
 });

@@ -16,6 +16,7 @@ import type { Constat } from '../messages/commun';
 import type { Application, Composant } from './application';
 import { aDesLiaisonsPreparees, calculEnCours, aPreparer, libraryAChoisir, selectionSurLAnalyse, tonLePlusGrave } from './composant/analyse';
 import { estUneInformation } from './panneau/elements';
+import { pointsDeLAnalyse } from './panneau/points';
 import { TEXTES } from './textes';
 
 export function creerBarre(app: Application): Composant {
@@ -118,9 +119,9 @@ export function creerBarre(app: Application): Composant {
       constatsTexte.hidden = composant;
       constats.setAttribute('aria-pressed', String(etat.panneau.ouvert));
       constats.title = etat.panneau.ouvert ? TEXTES.constatsFermer : TEXTES.constatsOuvrir;
-      // La carte « sans tokens » compte comme un constat à corriger, la carte des liaisons préparées comme une information. Les lignes de la section Informations ne comptent pas.
+      // Le nombre est celui des points du panneau. Le ton vient du constat le plus grave : la carte « sans tokens » compte comme un constat à corriger, la carte des liaisons préparées comme une information, et les lignes de la section Informations ne comptent pas.
       const constatsDuPanneau: Array<Pick<Constat, 'type'>> = analyse === null ? [] : [...analyse.constats.filter((constat) => !estUneInformation(constat)), ...(aPreparer(analyse) ? [{ type: 'corriger' as const }] : []), ...(aDesLiaisonsPreparees(analyse) ? [{ type: 'info' as const }] : [])];
-      const nombre = analyse && !analyseEnCours ? constatsDuPanneau.length : 0;
+      const nombre = analyse && !analyseEnCours ? pointsDeLAnalyse(etat, etat.composant.lecture, analyse) : 0;
       const ton = analyse ? tonLePlusGrave(constatsDuPanneau) : null;
       pastille?.remove();
       pastille = nombre > 0 && ton ? creerPastilleDeCompte(nombre, ton) : null;

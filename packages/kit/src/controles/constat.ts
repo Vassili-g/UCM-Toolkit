@@ -108,6 +108,13 @@ export interface Constat {
   /** C95 : les champs en dur d'un style local, chacun avec les variables de même valeur. Aucune correction ni question : la liaison se fait dans Figma. */
   champsDeStyle?: readonly ChampDeStyleEnDur[];
   limite?: true;
+  /**
+   * Le constat devine une intention : l'état relevé peut être un oubli ou un choix voulu, et le designer peut dire qu'il le garde (« Garder »,
+   * sans justification). Posé seulement quand la couleur gardée est liée à un token, que le contrat publie comme une couleur réelle : une
+   * peinture libre n'entre jamais dans le contrat (FORMAT.md, « Couleurs d'une pièce »). C87, C88 et C92. Architect le pose aussi sur le
+   * C42 du moteur « L'instance est absente des variants suivants » : le contrat décrit chaque variant exactement, l'absence peut être voulue.
+   */
+  gardable?: true;
 }
 
 /** Vrai quand le constat porte une proposition : une correction, des corrections de renommage ou une question. « Ne plus proposer » n'a d'objet que pour lui. */

@@ -34,7 +34,9 @@ function monter(constats: readonly Constat[]) {
   /** Les enfants du panneau, dans l'ordre : le résumé d'abord. */
   const enfants = (): ElementDeTest[] => comme(comme(panneau.element).children[0]).children;
   const lignes = (): ElementDeTest[] => enfants().filter((enfant) => enfant.classes.has('alerte') && /pour l’export/.test(enfant.textContent));
-  return { recevoir, enfants, lignes };
+  /** Le nombre de la puce « Tout » : les points du panneau, 0 sans puce. */
+  const points = (): number => Number(comme(panneau.element).querySelectorAll('.puce-element').find((puce) => puce.dataset.element === 'tout')?.querySelector('.nombre')?.textContent ?? 0);
+  return { recevoir, enfants, lignes, points };
 }
 
 const sceau = (reste: object): object => ({ type: 'sceau', analyse: IDENTITE, ...reste });
@@ -45,11 +47,12 @@ const verifier = (ligne: ElementDeTest): boolean => ligne.classes.has('ton-verif
 type SansEnTete<M> = M extends unknown ? Omit<M, 'type' | 'analyse'> : never;
 type EtatDuSceau = SansEnTete<MessageDuSceau>;
 
-const CAS: ReadonlyArray<readonly [string, EtatDuSceau, 'tenu' | 'verifier', string]> = [
+/** Le texte d'une ligne : fixe, ou fonction du nombre de points du panneau pour `constats-ouverts` (le nombre du message ne s'affiche qu'à défaut de point). */
+const CAS: ReadonlyArray<readonly [string, EtatDuSceau, 'tenu' | 'verifier', string | ((points: number) => string)]> = [
   ['pose', { etat: 'pose', date: '2026-12-08T09:00:00.000Z' }, 'tenu', 'Validé pour l’export.'],
   ['deja-valide', { etat: 'deja-valide', date: '2026-12-08T09:00:00.000Z' }, 'tenu', 'Validé pour l’export.'],
-  ['un constat', { etat: 'non-pose', raison: 'constats-ouverts', ouverts: 1 }, 'verifier', 'Pas encore validé pour l’export. 1 constat reste ouvert. Corrigez-le ou ignorez-le.'],
-  ['trois constats', { etat: 'non-pose', raison: 'constats-ouverts', ouverts: 3 }, 'verifier', 'Pas encore validé pour l’export. 3 constats restent ouverts. Corrigez-les ou ignorez-les.'],
+  ['un point', { etat: 'non-pose', raison: 'constats-ouverts', ouverts: 1 }, 'verifier', (points: number) => `Pas encore validé pour l’export. ${points === 1 ? '1 point reste ouvert. Corrigez-le ou ignorez-le.' : `${points} points restent ouverts. Corrigez-les ou ignorez-les.`}`],
+  ['trois points', { etat: 'non-pose', raison: 'constats-ouverts', ouverts: 3 }, 'verifier', (points: number) => `Pas encore validé pour l’export. ${points === 1 ? '1 point reste ouvert. Corrigez-le ou ignorez-le.' : `${points} points restent ouverts. Corrigez-les ou ignorez-les.`}`],
   ['analyse partielle', { etat: 'non-pose', raison: 'analyse-partielle' }, 'verifier', 'Pas validé pour l’export. L’analyse n’a pas tout lu. Relancez l’analyse.'],
   ['lecture échouée', { etat: 'non-pose', raison: 'lecture-echouee' }, 'verifier', 'Pas validé pour l’export. Architect n’a pas pu décrire ce composant. Relancez l’analyse. S’il reste, signalez-le par Rapport.'],
   ['écriture refusée', { etat: 'non-pose', raison: 'ecriture-refusee' }, 'verifier', 'Pas validé pour l’export. Figma n’a pas laissé enregistrer la validation. Vérifiez que vous pouvez modifier ce fichier, puis relancez l’analyse.'],
@@ -63,7 +66,8 @@ for (const [nom, constats] of [['avec des constats', constatsAlert], ['sans cons
       banc.recevoir(sceau(message));
       const lignes = banc.lignes();
       assert.equal(lignes.length, 1, cas);
-      assert.equal(lignes[0].textContent, texte, cas);
+      const attendu = typeof texte === 'function' ? texte(banc.points() > 0 ? banc.points() : (message as { ouverts: number }).ouverts) : texte;
+      assert.equal(lignes[0].textContent, attendu, cas);
       assert.equal(ton === 'tenu' ? tenu(lignes[0]) : verifier(lignes[0]), true, `${cas} : ton ${ton}`);
       assert.equal(banc.enfants()[0].classes.has('arch-resume'), true);
       assert.equal(banc.enfants()[1], lignes[0], `${cas} : la ligne suit le résumé`);

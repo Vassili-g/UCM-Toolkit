@@ -33,7 +33,7 @@ poserLeDom();
 
 const TEXTES: TextesDeCarte = {
   gabarits: { correction: 'Correction', modele: 'Correction par modèle', question: 'Question' },
-  etats: { appliquee: 'Appliquée', annulee: 'Annulée dans Figma', 'plus-tard': 'Plus tard', perimee: 'à relire', ignoree: 'Ignoré dans ce fichier' },
+  etats: { appliquee: 'Appliquée', annulee: 'Annulée dans Figma', 'plus-tard': 'Plus tard', perimee: 'à relire', ignoree: 'Ignoré dans ce fichier', gardee: 'Gardé tel quel' },
   plusDActions: 'Plus d’actions',
   toutCocher: 'Tout cocher',
   seuilTenu: 'seuil tenu',
@@ -228,6 +228,10 @@ test('un état remplace le mot de la tête ou s’écrit à sa droite, et change
   const appliquee = creer({ ...base, etat: 'appliquee' });
   assert.ok(appliquee.classes.has('ton-tenu'));
   assert.equal(appliquee.querySelector('.carte-constat-tete')!.textContent, 'Appliquée');
+  // Un constat gardé tel quel est tranché : sa tête et son liseré sont ceux d'une carte appliquée, sans sa gravité.
+  const gardee = creer({ id: 'k', tete: { gravite: 'corriger' }, ou: [UNE], etat: 'gardee' });
+  assert.ok(gardee.classes.has('ton-tenu') && !gardee.classes.has('ton-corriger'));
+  assert.equal(gardee.querySelector('.carte-constat-tete')!.textContent, 'Gardé tel quel');
   const annulee = creer({ ...base, etat: 'annulee' });
   assert.ok(annulee.classes.has('ton-neutre'));
   assert.equal(annulee.querySelector('.carte-constat-tete')!.textContent, 'Annulée dans Figma');

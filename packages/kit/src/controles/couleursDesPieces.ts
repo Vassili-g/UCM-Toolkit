@@ -95,6 +95,9 @@ function origineDe(liaison: LiaisonLue, token: string, dossier: string): 'style'
  * à condition que le relevé n'y lise aucune liaison au même champ et au même indice (le relevé et le jugement divergeraient). Une liaison
  * jugée à son indice (`indice`) ne vise que la liaison de ce rang : deux peintures du même token, dont une seule est un aperçu, ne se confondent pas.
  *
+ * Un C87 lié à une variable est `gardable`, sauf quand la peinture vient d'un style : l'anomalie se publie comme une couleur réelle (FORMAT.md,
+ * « Couleurs d'une pièce »), donc le designer peut dire qu'il la garde. Une peinture libre n'entre jamais dans le contrat : pas de geste.
+ *
  * Une pièce interne analysée seule (D22) n'a pas de propriétaire de tokens : ses sous-pièces se jugeraient sur le nom de la pièce, qui
  * n'est pas celui du composant dont elles prennent les tokens. Sans contexte d'hôte établi (`contexteEtabli`), aucun constat ; avec lui,
  * `faits.hote` nomme l'hôte du contexte (P41, lot 2.2). La pièce analysée seule porte ses propres variantes dans `releve.variants`, pas dans
@@ -134,12 +137,15 @@ export function constatsDesCouleursDesPieces(releve: ReleveDeComposant, couleurs
         if (joinTokenPath(liaison.variable.collection, liaison.variable.nom) !== couleur.token) continue;
         const identifiant = `C87:${variante.id}:${layer.id}:${couleur.champ}:${liaison.indice}`;
         if (constats.has(identifiant)) continue;
+        const origine = origineDe(liaison, couleur.token, dossier);
         constats.set(identifiant, {
           id: identifiant, code: 'C87', type: 'corriger', famille: 'liaisons', variants: [], layers: [layer.id],
           faits: {
             piece: piece.nom, hote: proprietaire, variante: variante.nom, calque: layer.nom, champ: couleur.champ, indice: liaison.indice,
-            token: couleur.token, origine: origineDe(liaison, couleur.token, dossier),
+            token: couleur.token, origine,
           },
+          // Une anomalie liée à une variable se publie comme une couleur réelle : le designer peut la garder. Une peinture de style n'est pas prouvée.
+          ...(origine === 'style' ? {} : { gardable: true as const }),
         });
       }
     }

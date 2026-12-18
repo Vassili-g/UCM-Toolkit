@@ -21,7 +21,7 @@ import { extractVariantTokens } from './extractVariantTokens';
 import { couleursDesDependances, joindreLesCouleursDesDependances } from './extractSlotTokens';
 import type { PerteDePeinture } from './extractSlotTokens';
 import type { VariantPaintNodeIds, VariantTokenLeaves } from './extractVariantTokens';
-import { extractVariantTypography, textSlots } from './extractVariantTypography';
+import { extractVariantTypography } from './extractVariantTypography';
 import { extractEffectStyles } from './effectStyles';
 import type { EffectCarrier } from './effectStyles';
 import { electVariantLayoutNodes } from './layoutNodes';
@@ -360,23 +360,6 @@ export async function extractStructure(
 
   await annoncer('Lecture de la typographie…');
   etape('structure.typographie');
-  const referenceTextSlotPaths = new Set(
-    referenceLayout
-      ? textSlots(referenceLayout.layoutNode, targetedLayers, composed)
-        .map(({ slotPath }) => JSON.stringify(slotPath))
-      : [],
-  );
-  const typography = await extractVariantTypography(
-    matrix,
-    layoutNodes,
-    resolver,
-    warnings,
-    composed,
-    targetedLayers,
-    referenceTextSlotPaths,
-    undefined,
-    notices,
-  );
   etape('structure.typographie-exacte');
   const exactTypography = await extractVariantTypography(
     matrix,
@@ -434,7 +417,7 @@ export async function extractStructure(
 
   return {
     structure,
-    textStyles: { ...typography.textStyles, ...exactTypography.textStyles },
+    textStyles: exactTypography.textStyles,
     effectStyles: effects.effectStyles,
     iconLayers,
     discoveredRoles,

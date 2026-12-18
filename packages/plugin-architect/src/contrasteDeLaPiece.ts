@@ -59,16 +59,32 @@ export async function occurrencesDeContraste(
   // contient partagent un chemin, mais jamais une adresse. Aucune peinture ne se distribue à un calque voisin.
   const calquesDe = (variante: string, chemin: readonly string[], suffixe: string): string[] => jugement.calquesParAdresse.get(variante)?.get(cleDuCalque(chemin, suffixe)) ?? [];
 
-  return concernees.map(({ instance, atteintes, repeints, incertains }): OccurrenceDeContraste => {
+  // Le chemin publié suit l'ordre des calques visibles : une variante qui ajoute ou retire un calque décale ceux qui suivent. Le repeint d'une
+  // occurrence ne passe à une autre variante que pour le calque de même type et de même nom que celui qu'elle a repeint dans la variante citée ;
+  // un calque dont l'identité ne se lit pas reste incertain.
+  const memeCalque = (citee: string, variante: string, chemin: readonly string[], suffixe: string, calque: string): boolean | undefined => {
+    if (variante === citee) return true;
+    const attendues = calquesDe(citee, chemin, suffixe).map((id) => jugement.identitesDesCalques.get(id));
+    const lue = jugement.identitesDesCalques.get(calque);
+    return lue === undefined || attendues.length === 0 || attendues.includes(undefined) ? undefined : attendues.includes(lue);
+  };
+
+  return concernees.map(({ instance, variant, atteintes, repeints, incertains }): OccurrenceDeContraste => {
     const gardees = atteintes.filter((id) => variantes.has(id));
     const poses: RepeintDeLOccurrence[] = [];
     const inconnus: EmplacementIncertain[] = [];
     for (const variante of gardees) {
       for (const { chemin, suffixe, champ, indice, signature } of repeints) {
-        for (const calque of calquesDe(variante, chemin, suffixe)) poses.push({ variante, calque, champ, indice, pose: poseDe(signature, cles) });
+        for (const calque of calquesDe(variante, chemin, suffixe)) {
+          const meme = memeCalque(variant, variante, chemin, suffixe, calque);
+          if (meme === true) poses.push({ variante, calque, champ, indice, pose: poseDe(signature, cles) });
+          else if (meme === undefined) inconnus.push({ variante, calque, champ, indice });
+        }
       }
       for (const { chemin, suffixe, champ, indice } of incertains) {
-        for (const calque of calquesDe(variante, chemin, suffixe)) inconnus.push({ variante, calque, champ, indice });
+        for (const calque of calquesDe(variante, chemin, suffixe)) {
+          if (memeCalque(variant, variante, chemin, suffixe, calque) !== false) inconnus.push({ variante, calque, champ, indice });
+        }
       }
     }
     return { instance, atteintes: gardees, repeints: poses, incertains: inconnus };

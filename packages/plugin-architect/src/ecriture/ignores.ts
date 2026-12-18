@@ -9,11 +9,14 @@
  * fichier » : C82 n'en cite plus aucune palette). Un fichier qui ne déclare pas UCM ne reçoit rien. Un
  * constat `limite` ne s'ignore pas : une limite de lecture ne se range pas. Ignorer un constat ou un rôle exige une justification
  * non vide, rangée sous une clé distincte ; seul « Ne plus proposer » s'en passe.
+ *
+ * « Garder » (portée `garde`) range l'identifiant d'un constat `gardable` dans la même liste, sans texte : sa note porte la marque « gardé ».
+ * Le sceau et l'Exporter le comptent comme ignoré. « Ne plus ignorer » le retire, comme un ignoré.
  */
 import { constatPorteUneProposition, sansLaProposition, type Constat } from '@ucm-kit/core/controles';
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
-import { lireLesIgnores, lireLesJustificationsDesIgnores, type JustificationsDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import { lireLesIgnores, lireLesNotesDesIgnores, type NotesDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 
 /** Les tests et les scripts d'Architect importent encore ces deux noms d'ici ; leur propriétaire est le socle. */
 export { lireLesIgnores, type PortDIgnores };
@@ -56,31 +59,36 @@ export function separerLesIgnores(constats: readonly Constat[], cles: readonly s
 
 export type ResultatDIgnorer =
   | { readonly ecrit: true; readonly cles: string[] }
-  | { readonly ecrit: false; readonly cles: string[]; readonly motif: 'non-ucm' | 'limite' | 'sans-proposition' | 'justification-vide' | 'erreur' };
+  | { readonly ecrit: false; readonly cles: string[]; readonly motif: 'non-ucm' | 'limite' | 'sans-proposition' | 'justification-vide' | 'non-gardable' | 'erreur' };
 
 /**
- * Range `constat` (portée `constat`) ou sa proposition (portée `proposition`).
- * Rien n'est écrit pour un constat `limite`, pour une proposition qui n'existe
- * pas, ni hors UCM.
+ * Range `constat` (portée `constat`), sa proposition (portée `proposition`) ou
+ * le constat gardé tel quel (portée `garde`, sans justification). Rien n'est
+ * écrit pour un constat `limite`, pour une proposition qui n'existe pas, pour
+ * un constat qui n'est pas `gardable`, ni hors UCM.
  */
-export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'constat' | 'proposition', justification?: string): ResultatDIgnorer {
+export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'constat' | 'proposition' | 'garde', justification?: string): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
-  const refus = (motif: 'non-ucm' | 'limite' | 'sans-proposition' | 'justification-vide'): ResultatDIgnorer => ({ ecrit: false, cles: rangees, motif });
+  const refus = (motif: 'non-ucm' | 'limite' | 'sans-proposition' | 'justification-vide' | 'non-gardable'): ResultatDIgnorer => ({ ecrit: false, cles: rangees, motif });
   if (!documentEnUcmComplet(api.root)) return refus('non-ucm');
   if (constat.limite) return refus('limite');
   if (portee === 'proposition' && !constatPorteUneProposition(constat)) return refus('sans-proposition');
+  if (portee === 'garde') {
+    if (constat.gardable !== true) return refus('non-gardable');
+    return ranger(api, rangees.includes(constat.id) ? rangees : [...rangees, constat.id], { ...lireLesNotesDesIgnores(api), [constat.id]: { garde: true, date: new Date().toISOString() } });
+  }
   const texte = typeof justification === 'string' ? justification.trim() : '';
   if (portee === 'constat' && !texte) return refus('justification-vide');
   const cle = portee === 'constat' ? constat.id : cleDeLaProposition(constat.id);
-  const justifications = portee === 'constat' && texte ? { ...lireLesJustificationsDesIgnores(api), [cle]: { texte, date: new Date().toISOString() } } : undefined;
+  const justifications = portee === 'constat' && texte ? { ...lireLesNotesDesIgnores(api), [cle]: { texte, date: new Date().toISOString() } } : undefined;
   return ranger(api, rangees.includes(cle) ? rangees : [...rangees, cle], justifications);
 }
 
-/** Retire l'identifiant du constat et sa proposition des clés rangées : le constat revient à la prochaine analyse. */
+/** Retire l'identifiant du constat et sa proposition des clés rangées, avec sa note (justification ou marque « gardé ») : le constat revient à la prochaine analyse. */
 export function nePlusIgnorer(api: PortDIgnores, idDuConstat: string): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
   if (!documentEnUcmComplet(api.root)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
-  const justifications = { ...lireLesJustificationsDesIgnores(api) };
+  const justifications = { ...lireLesNotesDesIgnores(api) };
   const avaitUneJustification = Object.prototype.hasOwnProperty.call(justifications, idDuConstat);
   delete justifications[idDuConstat];
   return ranger(api, rangees.filter((cle) => cle !== idDuConstat && cle !== cleDeLaProposition(idDuConstat)), avaitUneJustification ? justifications : undefined);
@@ -93,7 +101,7 @@ export function ignorerUnRole(api: PortDIgnores, role: VariableDuTheme, justific
   const texte = typeof justification === 'string' ? justification.trim() : '';
   if (!texte) return { ecrit: false, cles: rangees, motif: 'justification-vide' };
   const cle = cleDUnRoleIgnore(role);
-  return ranger(api, rangees.includes(cle) ? rangees : [...rangees, cle], { ...lireLesJustificationsDesIgnores(api), [cle]: { texte, date: new Date().toISOString() } });
+  return ranger(api, rangees.includes(cle) ? rangees : [...rangees, cle], { ...lireLesNotesDesIgnores(api), [cle]: { texte, date: new Date().toISOString() } });
 }
 
 /** Retire le rôle des clés rangées, avec sa justification : C82 le cite de nouveau à la prochaine lecture. */
@@ -101,13 +109,13 @@ export function retablirUnRole(api: PortDIgnores, role: VariableDuTheme): Result
   const rangees = lireLesIgnores(api);
   if (!documentEnUcmComplet(api.root)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
   const cle = cleDUnRoleIgnore(role);
-  const justifications = { ...lireLesJustificationsDesIgnores(api) };
+  const justifications = { ...lireLesNotesDesIgnores(api) };
   const avaitUneJustification = Object.prototype.hasOwnProperty.call(justifications, cle);
   delete justifications[cle];
   return ranger(api, rangees.filter((rangee) => rangee !== cle), avaitUneJustification ? justifications : undefined);
 }
 
-function ranger(api: PortDIgnores, cles: string[], justifications?: JustificationsDesIgnores): ResultatDIgnorer {
+function ranger(api: PortDIgnores, cles: string[], justifications?: NotesDesIgnores): ResultatDIgnorer {
   let justificationAvant: string | undefined;
   try {
     if (justifications !== undefined) {

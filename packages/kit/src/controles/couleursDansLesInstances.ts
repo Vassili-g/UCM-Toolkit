@@ -11,6 +11,9 @@
  * dans le variant, `icone` de l'emplacement sous une pièce ; le nom du jeu) est changé pour le relevé, mais reçoit C92 comme avec le glyphe par défaut, à
  * l'une et l'autre profondeur. Le token d'un autre composant reste un C88. Un C92, avec ou sans correction, retire le C66 `couleur-sans-variable` du même tracé (12.17, `sansLesConstatsDesIconesCorrigees`).
  *
+ * Un C88 ou un C92 dont la peinture est liée à un token est `gardable` : le contrat publie ce token comme une couleur réelle (la feuille de
+ * l'occurrence, `renvoisDesPieces.ts`), donc le designer peut dire qu'il le garde. Une peinture en dur n'entre jamais dans le contrat : pas de geste.
+ *
  * Une couleur liée que C80, C19 ou C20 jugent déjà sur la surcharge de l'instance ne reçoit pas de second constat. Sans dossier désigné
  * (F17), aucun constat : le fichier libre vient avec P31.
  *
@@ -158,10 +161,11 @@ export function constatsDesCouleursDInstance(
           code, type: 'corriger', famille: 'liaisons', variants: piece === null ? [variant.id] : [], layers: [layer.id],
           faits: {
             ...(piece === null ? {} : { piece }), hote: proprietaire, variante: variant.nom, instance: layer.nom,
-            ...(layer.instanceDe ? { composant: layer.instanceDe.nom } : {}), ...(traceSousUnePiece ? { sousInstance: 1 } : {}),
+            ...(layer.instanceDe ? { composant: layer.instanceDe.nom } : {}), ...(traceSousUnePiece ? { sousInstance: 1, ...(composantDeLIcone === undefined ? {} : { icone: composantDeLIcone }) } : {}),
             calque: emplacement.calque.nom, champ: emplacement.champ, indice: emplacement.indice, origine, ...(token === null ? {} : { token }),
             ...(code === 'C92' ? { surcharge: emplacement.calque.id } : {}),
           },
+          ...(token === null ? {} : { gardable: true as const }),
           ...(code === 'C92' && proposeur ? proposeur(id, variant, layer, emplacement, piece) : {}),
         });
       }

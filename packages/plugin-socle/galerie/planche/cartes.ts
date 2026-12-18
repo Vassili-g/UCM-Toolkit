@@ -8,7 +8,7 @@ import { ARCHETYPES, EPREUVES, ETATS, TETES, type CarteDeGalerie } from './arche
 
 export const TEXTES_DE_LA_GALERIE: TextesDeCarte = {
   gabarits: { correction: 'Correction', modele: 'Correction par modèle', question: 'Question' },
-  etats: { appliquee: 'Appliquée', annulee: 'Annulée dans Figma', 'plus-tard': 'Plus tard', perimee: 'à relire', ignoree: 'Ignoré dans ce fichier' },
+  etats: { appliquee: 'Appliquée', annulee: 'Annulée dans Figma', 'plus-tard': 'Plus tard', perimee: 'à relire', ignoree: 'Ignoré dans ce fichier', gardee: 'Gardé tel quel' },
   plusDActions: 'Plus d’actions',
   toutCocher: 'Tout cocher',
   seuilTenu: 'seuil tenu',

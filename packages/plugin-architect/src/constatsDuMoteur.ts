@@ -43,6 +43,8 @@ interface Regle {
   readonly titre?: RegExp;
   /** Restreint la règle aux éléments du point. Un des deux motifs suffit. */
   readonly elements?: RegExp;
+  /** Le constat peut se garder tel quel : l'état relevé peut être voulu, et le contrat décrit chaque variant exactement. */
+  readonly gardable?: true;
 }
 
 const VARIABLE_INTROUVABLE = /[Vv]ariable introuvable/;
@@ -55,6 +57,8 @@ export const TABLE_DU_MOTEUR: readonly Regle[] = [
   { code: 'C35', famille: 'visibilite', type: 'verifier', depuis: 'proprietes', titre: /pilote/ },
   // « Aucun variant » est un contrat déjà vide : bloquant. « Aucune propriété » et les collisions de noms, sans règle ici, tombent en C42 à vérifier.
   { code: 'C42', famille: 'export', type: 'bloquant', depuis: 'proprietes', titre: /aucun variant/ },
+  // Une instance absente de certains variants n'y fait rien agir : le contrat les décrit exactement, l'absence peut être voulue (Garder).
+  { code: 'C42', famille: 'export', type: 'verifier', depuis: 'proprietes', titre: /est absente des variants/, gardable: true },
   { code: 'C34', famille: 'variants', type: 'verifier', depuis: 'proprietes', titre: /n['’](?:a|ont) pas de variant|n['’]est pas reconnu|s['’]écrit/ },
   { code: 'C42', famille: 'export', type: 'verifier', depuis: 'non-exportes' },
   { code: 'C44', famille: 'regles', type: 'corriger', depuis: 'regles' },
@@ -136,6 +140,7 @@ export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'par
       variants: noeuds.filter((id) => variants.has(id)),
       layers: noeuds.filter((id) => !variants.has(id)),
       faits,
+      ...(regle?.gardable ? { gardable: true as const } : {}),
     };
   });
   if (!options || options.architectureUcm) return constats;

@@ -234,13 +234,13 @@ const ETATS = [
     existe: true, atteinte: analyseDuSceau([], sceau('pose', { date: '2026-12-08T09:00:00.000Z' })),
   },
   {
-    id: 'sceau-un-constat', titre: 'Un constat retient le sceau', quand: 'Un constat reste ouvert ; le sandbox n’a pas posé le sceau.',
-    regarder: 'Une alerte « À vérifier » sous le résumé dit « Pas encore validé pour l’export. 1 constat reste ouvert. Corrigez-le ou ignorez-le. » ; les constats s’affichent dessous.',
-    existe: true, atteinte: analyseDuSceau(constatsPartiels, sceau('non-pose', { raison: 'constats-ouverts', ouverts: 1 })),
+    id: 'sceau-un-constat', titre: 'Un point retient le sceau', quand: 'Un point reste ouvert ; le sandbox n’a pas posé le sceau.',
+    regarder: 'Une alerte « À vérifier » sous le résumé dit « Pas encore validé pour l’export. 1 point reste ouvert. Corrigez-le ou ignorez-le. » ; la carte s’affiche dessous.',
+    existe: true, atteinte: analyseDuSceau(constatsPartiels.slice(0, 1), sceau('non-pose', { raison: 'constats-ouverts', ouverts: 1 })),
   },
   {
-    id: 'sceau-plusieurs-constats', titre: 'Plusieurs constats retiennent le sceau', quand: 'Dix-neuf constats restent ouverts ; le sandbox n’a pas posé le sceau.',
-    regarder: 'Une alerte « À vérifier » sous le résumé dit « Pas encore validé pour l’export. 19 constats restent ouverts. Corrigez-les ou ignorez-les. » ; les constats s’affichent dessous.',
+    id: 'sceau-plusieurs-constats', titre: 'Plusieurs points retiennent le sceau', quand: 'Dix-neuf points restent ouverts ; le sandbox n’a pas posé le sceau.',
+    regarder: 'Une alerte « À vérifier » sous le résumé dit « Pas encore validé pour l’export. 19 points restent ouverts. Corrigez-les ou ignorez-les. » ; les cartes s’affichent dessous, et « Tout » dit 19 comme la pastille.',
     existe: true, atteinte: analyseDuSceau(constatsPartiels, sceau('non-pose', { raison: 'constats-ouverts', ouverts: 19 })),
   },
   {

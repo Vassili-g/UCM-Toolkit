@@ -10,6 +10,7 @@
  */
 import {
   buildVariantMatrixParEtapes,
+  constatDesCombinaisonsManquantes,
   findMissingVariantCombinationsParEtapes,
 } from '../contract/componentTree';
 import type { VariantMatrix } from '../contract/componentTree';
@@ -652,19 +653,7 @@ async function calculerUnProprietaire(
     // peut pas trancher, mais le designer si. Le constat reste donc un
     // avertissement, et nomme le geste, sans quoi il ne serait qu'une ligne de
     // plus à survoler dans la pull request.
-    const plusieurs = missingVariants.missing > 1;
-    pousserLocalise(warnings, 'Component Set', componentSet, {
-      famille: 'proprietes',
-      manque: plusieurs
-        ? `${missingVariants.missing} combinaisons de valeurs de ses propriétés de variante `
-          + `n'ont pas de variant.`
-        : `une combinaison de valeurs de ses propriétés de variante n'a pas de variant.`,
-      impact: plusieurs
-        ? 'Le développeur ne pourra pas afficher ces combinaisons.'
-        : 'Le développeur ne pourra pas afficher cette combinaison.',
-      action: `${plusieurs ? 'Si ces combinaisons doivent exister, ajoutez-les'
-        : 'Si cette combinaison doit exister, ajoutez-la'} dans Figma, puis réexportez.`,
-    });
+    pousserLocalise(warnings, 'Component Set', componentSet, constatDesCombinaisonsManquantes(missingVariants));
   }
   // La liste exacte porte cet écart : il ne manque rien à la projection v8.
   warningCursor = warnings.length;
