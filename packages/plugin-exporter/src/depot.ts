@@ -3,6 +3,7 @@
  * changé, s'il entre en collision, et le corps de la demande qui le porte. Le
  * transport appartient à l'adaptateur de la forge (`forges/`).
  */
+import type { PointGardeDansLaDemande } from './pointsGardes';
 import {
   CONFIGURATION_PAR_DEFAUT,
   EXTENSION_ID_TOKENS,
@@ -52,6 +53,7 @@ export type RepositoryArtifact = {
   content: string;
   /** Ce que l'export n'a pas pu décrire, rédigé pour le designer. */
   warnings: string[];
+  pointsGardes?: readonly PointGardeDansLaDemande[];
 };
 
 /**
@@ -313,7 +315,9 @@ export function corpsDeLaDemande(
   ajouteLesIdentifiants = false,
   sorties: SortiesDeLaDemande | null = null,
 ): string {
-  const warnings = artifact.warnings;
+  const gardes = artifact.pointsGardes ?? [];
+  const phrasesGardees = new Set(gardes.map(({ phrase }) => phrase));
+  const warnings = artifact.warnings.filter((phrase) => !phrasesGardees.has(phrase));
   const header = [
     'Export automatique depuis Figma.',
     '',
@@ -321,12 +325,12 @@ export function corpsDeLaDemande(
     ...lignesDIdentite(artifact, forge),
     ...(artifact.kind === 'tokens' ? lignesDesTokens(artifact, forge, ajouteLesIdentifiants, sorties) : []),
   ].join('\n');
-  if (warnings.length === 0) {
+  if (warnings.length === 0 && gardes.length === 0) {
     return [header, '', `Aucun avertissement d'export.`].join('\n');
   }
 
   const points = `${warnings.length} point${warnings.length === 1 ? '' : 's'}`;
-  const debut = [
+  const debut = warnings.length === 0 ? [header] : [
     header,
     '',
     `## ${texteDuType('verifier', 'forge')} Points à vérifier avant d’utiliser cet export (${points})`,
@@ -334,7 +338,7 @@ export function corpsDeLaDemande(
     'Chaque point précise ce qui manque ou demande une correction :',
     '',
   ];
-  const fin = [
+  const fin = warnings.length === 0 ? [] : [
     '',
     '### Action',
     '',
@@ -342,8 +346,15 @@ export function corpsDeLaDemande(
     '',
     'Ces avertissements ne bloquent pas automatiquement la fusion. Corrigez-les avant d’utiliser le contrat pour développer le composant.',
   ];
-  // La marge garde la place de la ligne qui compte les points omis.
-  let reste = forge.termes.limiteDeCorps - 200 - utf8ByteLength([...debut, ...fin].join('\n'));
+  const sectionDesGardes = gardes.length === 0 ? [] : [
+    '',
+    '## Validé par le designer',
+    '',
+    'Le designer a choisi de garder ces points tels quels dans Architect.',
+    '',
+  ];
+  // Chaque section réserve la place de sa ligne qui compte les points omis.
+  let reste = forge.termes.limiteDeCorps - (gardes.length ? 400 : 200) - utf8ByteLength([...debut, ...fin, ...sectionDesGardes].join('\n'));
   const lignes: string[] = [];
   for (const warning of warnings) {
     const ligne = `- ${forge.sansLienAutomatique(warning)}`;
@@ -359,7 +370,18 @@ export function corpsDeLaDemande(
         + 'le compte rendu du plugin les liste tous après l’export.',
     );
   }
-  return [...debut, ...lignes, ...fin].join('\n');
+  let gardesAffiches = 0;
+  for (const point of gardes) {
+    const ligne = `- ${forge.sansLienAutomatique(`${point.titre} ${point.impact}`)}`;
+    if (utf8ByteLength(ligne) + 1 > reste) break;
+    sectionDesGardes.push(ligne);
+    reste -= utf8ByteLength(ligne) + 1;
+    gardesAffiches += 1;
+  }
+  const gardesOmis = gardes.length - gardesAffiches;
+  if (gardesOmis > 0) sectionDesGardes.push('', `${gardesOmis} point${gardesOmis === 1 ? ' gardé ne tient' : 's gardés ne tiennent'} pas dans cette page.`);
+  // « Action » suit les points qu'elle demande de corriger : les points validés viennent après elle.
+  return [...debut, ...lignes, ...fin, ...sectionDesGardes].join('\n');
 }
 
 /** Ce qu'un test de connexion apprend : une cause, et ce que le dépôt dit de lui-même. */

@@ -119,6 +119,7 @@ Les tests du monorepo lui-même.
 - bancPieces.test.ts : le script du banc des pièces écrit son rapport sur un petit tirage
 - copiesDeCode.test.ts : aucun bloc de 6 lignes significatives recopié d'un fichier à l'autre ; la liste `copiesDeCode.reference.json` ne fait que rétrécir
 - pluginsSombres.test.mjs : les trois plugins sont sombres
+- cleDuConstatCommuneALExporter.test.ts : Architect et l'Exporter donnent la même clé à un point du moteur, pour que l'Exporter reconnaisse un point gardé
 - cartes.test.ts : chaque chemin des cartes existe, la section `tests/` liste exactement les tests de `tests/`, et chaque fichier de `scripts/`, skill et définition d'agent y figure
 - agentsDefinis.test.ts : modèles et corps communs des définitions d'agents
 - hooksDesAgents.test.mjs : les trois hooks de droits lancés en processus (registre, commandes réservées, état des documents)

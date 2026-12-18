@@ -1,7 +1,7 @@
 /**
  * La lecture des clés d'Ignorer, rangées à la racine du document sous `CLES_D_ARCHITECT.ignorer` de `ESPACE_ARCHITECT`. Un constat que le
- * designer garde tel quel (« Garder ») est rangé dans la même liste ; sa note porte la marque « gardé » au lieu d'un texte, donc le sceau et
- * l'Exporter le comptent comme ignoré sans rien lire de plus.
+ * designer garde tel quel (« Garder ») est rangé dans la même liste ; sa note porte la marque « gardé » au lieu d'un texte.
+ * L'Exporter relit cette marque pour séparer les points validés des points à vérifier dans la demande de fusion.
  * Architect les range et les applique ; l'Exporter les relit pour juger le sceau de validation (P34), car le sceau fige ces clés.
  * Les deux lisent donc la même liste, par cette seule fonction.
  */
