@@ -303,7 +303,7 @@ export const TEXTES_DES_CONSTATS = {
     manqueDeContrasteLibre: (rapport: string, seuil: string, modes: string | null): string =>
       `Le texte a un contraste de ${rapport}${modes !== null ? ` en ${modes}` : ''} sur son fond, sous le seuil de ${seuil}. Une variante inactive n’est pas tenue à ce seuil.`,
     manqueDeContrasteLibreStatut: 'Vérifiez les couleurs du texte et de son fond',
-    manqueDeContrasteDuStrokeStatut: 'Réglez le token de border dans le fichier des tokens',
+    manqueDeContrasteDuStrokeStatut: (token: string): string => `Réglez le token \`${token}\` dans le fichier des tokens`,
     manqueDeContrasteDeLAnneauStatut: (layer: string): string => `Réglez le token ${layer} dans UCM Palettes`,
     sousLeSeuil: (n: number): string => `${n} sous le seuil`,
     modeEtRapport: (mode: string, rapport: string): string => `${mode} : ${rapport}`,

@@ -1613,7 +1613,8 @@ function* mesurerLeVariant(
       const existant = groupes.get(cle);
       const sur = nom ? surUnFondNomme(cible, nom, niveau, catalogue, variant, pire.combinaison) : null;
       // Aucune garantie du thème en structure libre : l'échec se vérifie, et la phrase du constat le dit par ce fait.
-      const faitsDeBase = sur?.faits ?? pire.paire ?? undefined;
+      const contour = faitsDuContour(cible, catalogue);
+      const faitsDeBase = contour ? { ...(sur?.faits ?? pire.paire ?? {}), ...contour } : sur?.faits ?? pire.paire ?? undefined;
       const faitsSur = occurrence || libre ? { ...(faitsDeBase ?? {}), ...(occurrence ? { occurrence } : {}), ...(libre ? { [FAIT_DE_LA_STRUCTURE_LIBRE]: 1 } : {}) } : faitsDeBase;
       const typeDeLEchec = sur?.type ?? (libre ? 'verifier' : 'corriger');
       if (existant) {
@@ -1709,6 +1710,19 @@ function faitsDeLaPaire(
     if (collection === 'absente' || collection.role !== 'theme') faits.tokenDuLayer = lie === 'absente' ? liaison.variable.nom : lie.nom;
   }
   return faits;
+}
+
+/**
+ * Le token lié au contour mesuré (`tokenDuContour`), comme Figma l'écrit : l'action de C50 dit de régler celui-là, et non un token
+ * `border` que le contour n'a peut-être pas. Absent quand le contour n'a pas une seule liaison : aucun token à nommer.
+ */
+function faitsDuContour(cible: Cible, catalogue: CatalogueDeReference): Record<string, string> | null {
+  if (cible.usage !== 'stroke') return null;
+  const liaison = liaisonUnique(cible);
+  if (!liaison) return null;
+  const lie = variableDuCatalogue(catalogue, liaison.variable.cle);
+  const nom = lie === 'absente' ? liaison.variable.nom : lie.nom;
+  return nom ? { tokenDuContour: nom } : null;
 }
 
 function faitsDeContraste(

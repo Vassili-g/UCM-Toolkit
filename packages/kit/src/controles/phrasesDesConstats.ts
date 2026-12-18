@@ -371,7 +371,7 @@ function contraste(constat: Constat, contexte: Contexte): Contenu {
       phrase,
       lieu: duConstat({ sansLayer: mesure !== null }),
       details: mesure === null ? [] : [detailDeMesure(faits, mode, mesure)],
-      geste: usage === 'anneau' ? T.manqueDeContrasteDeLAnneauStatut(calque) : T.manqueDeContrasteDuStrokeStatut,
+      geste: usage === 'anneau' ? T.manqueDeContrasteDeLAnneauStatut(calque) : gesteDuContour(faits, contexte),
     };
   }
   const details: DetailDePhrase[] = mesure === null ? [] : [detailDeMesure(faits, mode, mesure)];
@@ -380,6 +380,15 @@ function contraste(constat: Constat, contexte: Contexte): Contenu {
   if (mesure !== null && lignes.length > 0) details.push({ sorte: 'autres-modes', lignes, mesures: mesuresDesModes(rapports, seuil) });
   else if (mesure !== null && autres !== null && autres > 0) details.push({ sorte: 'autres-modes-sous-le-seuil', texte: T.sousLeSeuil(autres) });
   return { phrase, lieu: duConstat(), geste: gesteDuContraste(faits, contexte), details };
+}
+
+/**
+ * Le geste d'un contour sous le seuil : régler le token lié au contour (`tokenDuContour`), sans le préfixe du composant. Sans ce fait,
+ * contour sans liaison ou constat plus ancien, aucun token n'est connu : le geste demande une autre couleur.
+ */
+function gesteDuContour(faits: Constat['faits'], contexte: Contexte): string {
+  const token = texte(faits.tokenDuContour);
+  return token === null ? T.manqueDeContrasteAutreCouleurStatut : T.manqueDeContrasteDuStrokeStatut(sansPrefixe(token, contexte.composant));
 }
 
 /**
