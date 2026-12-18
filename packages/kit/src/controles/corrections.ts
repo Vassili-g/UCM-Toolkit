@@ -9,8 +9,8 @@ import { liaisonsDePeintureDUneLibraryAbsente, longueurDuLayer, verdictDeLaValeu
 import type { Constat, Correction } from './constat.js';
 import { axesDuReleve, axesDuReleveParEtapes, candidatsLibresParEtapes, estLaFamilleCouleur, estUnePieceInterne, etatReconnu, memeValeurDAxe, rangDuSegmentDAxe, roleDuToken, segmentDAxe, segmentEcritPourLaValeur, tokenVautPourLeLayer, tokensDuComposant, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { scopeAdmetLeChamp } from './portees.js';
-import { convientALaVariante, estUneProprieteDePiece, nomLibrePourLaVariante, proprieteDuTokenLibre, varianteSansTokenLibre, variantDuCalque } from './nommage.js';
-import { rolesAdmisDuLayer } from './mapping.js';
+import { convientALaVariante, estUneProprieteDePiece, nomLibrePourLaVariante, proprieteDuTokenLibre, proprietesDesValeursLibres, segmentDeValeurLibre, varianteSansTokenLibre, variantDuCalque } from './nommage.js';
+import { liaisonsDuReleve, rolesAdmisDuLayer } from './mapping.js';
 import { combinaisonDesModesParDefaut, combinaisonDuLayer, couleurDeLiaison, type NiveauWcag } from './accessibilite.js';
 import { gardeLeDessin, memeCouleur } from './gardeDuDessin.js';
 import { contexteEtabli, type ContexteDHote } from './contexteDHote.js';
@@ -89,7 +89,64 @@ export function* proposerLesCorrectionsParEtapes(releve: ReleveDeComposant, cata
   }
   const tailles = yield* constatsDeTailleSelonLeMode(index, catalogue);
   const corriges = new Set(enrichis.filter((constat) => constat.correction && LIAISON_A_SEGMENTS.includes(constat.code)).map(cleSansIndice));
-  return [...gardes.filter((constat) => constat.code !== 'C16' && !horsDuComposant.includes(constat) && !(CONSTATS_QUI_CEDENT.includes(constat.code) && corriges.has(cleSansIndice(constat)))), ...enrichis, ...tailles];
+  const regroupes = index.libre ? yield* regrouperLesMotsDeVariantes(releve, enrichis, index) : enrichis;
+  return [...gardes.filter((constat) => constat.code !== 'C16' && !horsDuComposant.includes(constat) && !(CONSTATS_QUI_CEDENT.includes(constat.code) && corriges.has(cleSansIndice(constat)))), ...regroupes, ...tailles];
+}
+
+/** Une valeur sans token propre peut reprendre un seul mot, seulement si toutes ses liaisons le confirment. */
+function* regrouperLesMotsDeVariantes(releve: ReleveDeComposant, constats: readonly Constat[], index: IndexDeCorrection): Generator<void, Constat[]> {
+  const tokens = yield* index.tokens();
+  const parCle = new Map(tokens.map((token) => [token.variable.cle, token]));
+  const proprietes = proprietesDesValeursLibres(releve);
+  const groupes = new Map<string, Constat[]>();
+  for (const constat of constats) {
+    yield;
+    if (constat.code !== 'C22' || constat.correction || typeof constat.faits.rangLibre !== 'number') continue;
+    const cle = JSON.stringify([constat.faits.axe, constat.faits.valeur]);
+    const groupe = groupes.get(cle) ?? [];
+    groupe.push(constat); groupes.set(cle, groupe);
+  }
+  const remplacements = new Map<Constat, Constat>();
+  const absorbes = new Set<Constat>();
+  const liaisons = liaisonsDuReleve(releve);
+  for (const groupe of groupes.values()) {
+    const premier = groupe[0];
+    const propriete = String(premier.faits.axe);
+    const valeur = String(premier.faits.valeur);
+    const rang = Number(premier.faits.rangLibre);
+    const modele = tokens.find((token) => token.variable.nom === premier.faits.token);
+    const mot = modele?.segments[rang];
+    if (!modele || !mot || !proprietes.find((p) => p.nom === propriete)?.valeurs.some((v) => v !== valeur && segmentDeValeurLibre(mot, propriete, v, modele.motsLibres))) continue;
+    let compatible = true;
+    for (const constat of groupe) {
+      yield;
+      const token = tokens.find((t) => t.variable.nom === constat.faits.token);
+      if (constat.faits.rangLibre !== rang || token?.segments[rang] !== mot) compatible = false;
+    }
+    for (const token of tokens) {
+      yield;
+      if (token.segments[rang] !== undefined && segmentDeValeurLibre(token.segments[rang], propriete, valeur, modele.motsLibres)) compatible = false;
+    }
+    for (const { variant, layer, liaison } of liaisons) {
+      yield;
+      const token = parCle.get(liaison.variable.cle);
+      if (index.vue(variant, layer).valeurs[propriete] !== valeur || token?.segments[rang] === undefined) continue;
+      if (token.segments[rang] !== mot) compatible = false;
+    }
+    if (!compatible) continue;
+    const id = `C22:mot:${propriete}:${valeur}`;
+    remplacements.set(premier, {
+      id, code: 'C22', type: 'corriger', famille: premier.famille,
+      variants: [...new Set(groupe.flatMap((c) => c.variants))], layers: [...new Set(groupe.flatMap((c) => c.layers))],
+      faits: { motif: 'mot-de-variante', axe: propriete, valeur, mot },
+      question: { id, candidats: [
+        { cle: `${propriete}\u0000${valeur}`, nom: `${propriete} = ${valeur} prend le mot ${mot}`, recommande: true },
+        { cle: '', nom: 'Aucun' },
+      ] },
+    });
+    for (const constat of groupe.slice(1)) absorbes.add(constat);
+  }
+  return constats.filter((constat) => !absorbes.has(constat)).map((constat) => remplacements.get(constat) ?? constat);
 }
 
 /** Les constats d'une liaison qui cèdent à la carte d'un segment faux : l'écart à la majorité (C21) et le texte de surface sans fond (C59). */
@@ -175,7 +232,7 @@ function* corrigerEnsemble(constat: Constat, autres: readonly Constat[], releve:
     if (axe[0] === 'etat' && etatReconnu(valeur) === 'hover' && etatReconnu(segmentActuel) === 'default') versHover = true;
   }
   const candidats = presentesDeLaCollection(index, segments.join('/'), liaison);
-  const faits = { ...constat.faits, autresEcarts: noms.slice(1).join(', ') };
+  const faits = { ...constat.faits, autresEcarts: noms.slice(1).join(', '), ...(index.libre && constat.code === 'C22' && candidats.length === 0 ? { attendu: segments.join('/') } : {}) };
   if (versHover) return { faits, question: { id: constat.id, candidats: candidats.map(({ cle, nom }) => ({ cle, nom })), indice: indiceHover(releve, index, layer, variant.id) } };
   if (candidats.length !== 1) return { faits, ...question(constat, candidats) };
   return { faits, correction: correctionDeLiaison(constat, layer, liaison, candidats[0], `Le token reprend ${noms.join(' et ')} du variant.`, variant.valeurs) };
@@ -590,7 +647,7 @@ export function clesDesTokensDeTailleAttendus(releve: ReleveDeComposant, catalog
     .map((token) => token.variable.cle);
 }
 
-function* corrigerAxe(constat: Constat, releve: ReleveDeComposant, catalogue: CatalogueDeReference, index: IndexDeCorrection): Generator<void, Pick<Constat, 'correction' | 'question'> | undefined> {
+function* corrigerAxe(constat: Constat, releve: ReleveDeComposant, catalogue: CatalogueDeReference, index: IndexDeCorrection): Generator<void, (Pick<Constat, 'correction' | 'question'> & Partial<Pick<Constat, 'faits'>>) | undefined> {
   const nomToken = chaine(constat.faits.token);
   const nomAxe = chaine(constat.faits.axe);
   const variant = variantDuConstat(constat, index);
@@ -607,7 +664,7 @@ function* corrigerAxe(constat: Constat, releve: ReleveDeComposant, catalogue: Ca
     const nom = nomLibrePourLaVariante(token, vue, tokens, nomAxe);
     const candidats = presentesDeLaCollection(index, nom, liaison).filter((v) => v.type === token.variable.type && v.cle !== token.variable.cle);
     if (candidats.length === 0 && nomAxe !== undefined && estUneProprieteDePiece(releve, nomAxe)) return undefined;
-    if (candidats.length !== 1) return question(constat, candidats);
+    if (candidats.length !== 1) return { ...question(constat, candidats), ...(index.libre && candidats.length === 0 ? { faits: { ...constat.faits, attendu: nom } } : {}) };
     return { correction: correctionDeLiaison(constat, layer, liaison, candidats[0], `Le token reprend la valeur ${nomAxe} du variant.`, variant.valeurs) };
   }
   if (!axe) return undefined;

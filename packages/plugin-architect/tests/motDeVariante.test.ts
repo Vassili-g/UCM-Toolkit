@@ -69,6 +69,39 @@ test('une réponse « Selected = false » donne la correction mot-de-variante du
   });
 });
 
+const ronde = (): Constat => ({
+  id: 'C22:mot:Forme:Ronde', code: 'C22', type: 'corriger', famille: 'liaisons',
+  variants: ['bleu', 'vert'], layers: ['fond-bleu', 'fond-vert'],
+  faits: { motif: 'mot-de-variante', axe: 'Forme', valeur: 'Ronde', mot: 'bombee' },
+  question: { id: 'C22:mot:Forme:Ronde', candidats: [
+    { cle: 'Forme\u0000Ronde', nom: 'Forme = Ronde prend le mot bombee', recommande: true }, { cle: '', nom: 'Aucun' },
+  ] },
+});
+
+test('C22 regroupé : Retenir donne une correction qui range le mot de Ronde', async () => {
+  const { correction } = await repondre('Forme\u0000Ronde', { constat: ronde(), releve: releve('jeu') });
+  assert.equal(correction?.sorte, 'mot-de-variante');
+  assert.equal(correction?.avant, 'bombee');
+  const a = atelier();
+  assert.ok(correction);
+  assert.deepEqual((await ecrireLesMotsDeVariantes([correction], a.mots)).ecrites, [ronde().id]);
+  assert.deepEqual(a.choix()[0].mots, { Forme: { Ronde: 'bombee' } });
+});
+
+test('C22 regroupé : Aucun ne transforme pas le mot en mot décoratif', async () => {
+  assert.equal((await repondre('', { constat: ronde() })).correction, null);
+});
+
+test('C22 regroupé : la carte montre deux choix et coche le mot recommandé', () => {
+  const carte = carteQ(ronde());
+  assert.deepEqual(erreursDeCarte(carte), []);
+  assert.equal(carte.actions?.[0].libelle, 'Retenir');
+  assert.equal(carte.encart?.forme, 'choix');
+  if (carte.encart?.forme !== 'choix') return;
+  assert.equal(carte.encart.propose, 'Forme\u0000Ronde');
+  assert.deepEqual(carte.encart.reponses.map((r) => textes(r.texte)), ['Forme = Ronde prend le mot bombee', 'Aucun']);
+});
+
 test('« Aucune valeur » (clé vide) donne la même sorte, avec une clé vide', async () => {
   const { correction } = await repondre('');
   assert.equal(correction?.sorte, 'mot-de-variante');

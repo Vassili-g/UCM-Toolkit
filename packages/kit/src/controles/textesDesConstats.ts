@@ -176,10 +176,12 @@ export const TEXTES_DES_CONSTATS = {
     },
     contrasteBloqueParAlias: (variable: string): string =>
       `Contraste non mesuré. \`${variable}\` est liée à une variable que le plugin ne peut pas lire. Vérifiez ce lien dans la fenêtre Variables.`,
-    contrasteBloqueParFond: (champ: string, layer: string | null, raison: string, fond: string | null): string | null => {
+    contrasteBloqueParFond: (champ: string, layer: string | null, raison: string, fond: string | null, structureLibre = false): string | null => {
       const cible = layer === null ? '' : ` de ${layer}`;
       const debut = `Le contraste du ${CHAMPS_DE_CONTRASTE[champ] ?? 'fill'}${cible} reste inconnu.`;
-      if (raison === 'fond-sans-opacite') return `${debut} Le plugin n’a pas trouvé de fond opaque. Vérifiez le contraste dans Figma sur le fond de destination.`;
+      if (raison === 'fond-sans-opacite') return structureLibre
+        ? 'Le fond de cette variante est transparent : le texte prend le fond de l’endroit où le composant est posé. Vérifiez le contraste dans Figma sur ce fond.'
+        : `${debut} Le plugin n’a pas trouvé de fond opaque. Vérifiez le contraste dans Figma sur le fond de destination.`;
       const obstacle = RAISONS_DE_FOND[raison];
       return fond !== null && obstacle ? `${debut} Le layer de fond ${fond} ${obstacle}. Vérifiez le contraste dans Figma.` : null;
     },
@@ -333,6 +335,12 @@ export const TEXTES_DES_CONSTATS = {
     autreValeur: (champ: string, token: string, paireDuToken: string): string =>
       `Le ${champ} est lié à \`${token}\`. Ce token correspond à une autre variante, ${paireDuToken}.`,
     autreValeurStatut: 'Créez le token de cette variante, puis liez-le',
+    tokenAttenduAbsent: (attendu: string): string => `Le token \`${attendu}\` n’existe pas dans la library.`,
+    tokenAttenduAbsentStatut: 'Créez ce token dans la library, puis liez-le',
+    repriseDeTokens: (nombre: number, propriete: string, valeur: string, mot: string): string =>
+      `${nombre === 1 ? `La variante ${propriete} = ${valeur} lie` : `Les ${nombre} variantes ${propriete} = ${valeur} lient`} les tokens de ${mot}. La library n’a aucun token pour ${valeur}.`,
+    repriseDeTokensStatut: (propriete: string, valeur: string, mot: string): string =>
+      `Si ${valeur} reprend les couleurs de ${mot}, choisissez « ${propriete} = ${valeur} prend le mot ${mot} »`,
     motDeLaVariante: (valeur: string, mot: string): string => `Dans la Configuration, ${valeur} prend le mot ${mot}.`,
     // C17, C24 : un rôle qui ne convient pas au layer.
     autreRole: (champ: string, token: string, role: string, attendu: string): string =>

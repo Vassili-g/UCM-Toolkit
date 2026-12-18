@@ -148,7 +148,11 @@ s'appliquent pas. Le constat est `verifier`, car aucun mot ne désigne une
 variante inactive : toutes se mesurent, et la carte dit « Une variante inactive
 n’est pas tenue à ce seuil ». Une icône, un anneau et un tracé ne donnent aucun
 constat. Le texte sous 12 px ne lit que la taille et reste `verifier`. C49
-n'écrit rien. En structure UCM, rien ne change.
+n'écrit rien. Une carte réunit seulement les variantes dont le pire rapport porte
+sur la même paire de couleurs. Son identifiant porte cette paire en hexadécimal
+minuscule. Sans fond opaque jusqu'à la racine du composant, la carte de limite
+dit que le fond transparent prend celui de l'endroit où le composant est posé.
+En structure UCM, rien ne change.
 
 L'analyse retient la library rangée dans la Configuration, puis celle que les
 liaisons désignent, puis la seule library qui porte des tokens du composant.
@@ -222,6 +226,12 @@ segment reprend le mot choisi ou la forme reconnue de la valeur visée.
 La correction arrive décochée, car elle change une couleur visible.
 Sans frère unique ou sans mot reconnu pour la valeur visée, C22 garde une
 question sans correction. Sa carte cite le mot déclaré dans la Configuration.
+Cette question nomme le token attendu (`faits.attendu`) quand la library ne
+l'a pas. Quand toutes les liaisons d'une valeur sans token propre reprennent
+le même mot d'une autre valeur, un seul C22 (`C22:mot:<propriété>:<valeur>`)
+les réunit. Son premier candidat, recommandé, range ce mot pour la valeur par
+la correction `mot-de-variante`, comme la réponse à un mot inconnu (C32).
+« Aucun » ne range rien.
 La déclaration ne porte aucun rôle. Les scopes Figma départagent les champs,
 et C18 signale un scope incompatible.
 
