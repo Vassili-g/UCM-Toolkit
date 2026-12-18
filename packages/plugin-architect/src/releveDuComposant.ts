@@ -29,7 +29,7 @@
  * `fills.gradientStops[1].color` et l'indice 0. Une liaison de texte garde sa
  * plage et figure à la fois dans `layer.liaisons` et dans `texte.plages`.
  */
-import { cheminDuCalquePeint, epaisseurSeVoit, instanceAComparerAuMaitre, layersVisiblesDuVariant, peintureVisible, type EmplacementInventorie, type LayerLu, type LiaisonLue, type NonLuSousInstance, type PeintureLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from '@ucm-kit/core/controles';
+import { cheminDuCalquePeint, cleDeLaPiecePlacee, epaisseurSeVoit, instanceAComparerAuMaitre, layersVisiblesDuVariant, peintureVisible, type EmplacementInventorie, type LayerLu, type LiaisonLue, type NonLuSousInstance, type PeintureLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from '@ucm-kit/core/controles';
 import { estUneDependance, estUneIconeCertaine, estUneIconeJugee, estUnTraceDeLIcone } from '@ucm-kit/core/referentiel';
 import { copierLaMiseEnPage, copierLesPeinturesParEtapes, distribueSesEnfants, lectureNative, lireLesPeinturesParEtapes, lireLesSegmentsCooperatif, lireLesSegmentsParEtapes, type ChampDeMiseEnPage, type ChampsDeMiseEnPage, type EtatDesSegments, type LecteurDeChamp, type PlageLue } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { champDe, type ChampDeSegment, type EtatEcrit, type MaitreLu, type ModeDeCollectionLu, type PeintureLue as PeintureCopiee, type TableDesChamps } from 'ucm-plugin-socle/src/composant/analyse/faits';
@@ -66,6 +66,11 @@ export interface OptionsDuReleve {
   readonly reglesTrouvees?: (maitre: NoeudLu) => boolean;
   /** Charge la page du maître avant ses enfants et le classement de son composant. Une fois par maître. */
   readonly preparerLeMaitre?: (maitre: NoeudLu) => Promise<void>;
+  /**
+   * Les lignes (`cleDeLaPiecePlacee`) que le designer a répondues « Couleur de {composant} », en structure libre seulement (P46, 5.15-F2b) :
+   * une instance dont la ligne y figure, même simple détail, se compare à son maître comme une dépendance. Sans lui, rien de plus ne se lit.
+   */
+  readonly piecesADeclarer?: ReadonlySet<string>;
 }
 
 export type IssueDuReleve =
@@ -255,6 +260,8 @@ class Lecteur implements LecteurDePeintures {
     readonly lire: LecteurDeChamp = lectureNative,
     reglesTrouvees: (maitre: NoeudLu) => boolean = () => false,
     private readonly preparerLeMaitre?: OptionsDuReleve['preparerLeMaitre'],
+    /** Les lignes répondues « Couleur de {composant} » : une instance de ces lignes se compare à son maître (5.15-F2b). */
+    readonly piecesADeclarer: ReadonlySet<string> = new Set(),
   ) {
     const jugees = new Map<string, boolean>();
     this.reglesTrouvees = (maitre) => {
@@ -1022,9 +1029,11 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
       if (instance) {
         layer.instanceDe = instance.instanceDe;
         await marquerLImbrique(layer, instance.instanceDe.nom, instance.natif, lecteur, manquees);
-        if (instanceAComparerAuMaitre(layer.sorte)) {
+        // Une ligne répondue « Couleur de {composant} » se lit comme une dépendance, même posée comme simple instance (5.15-F2b).
+        const declaree = !instanceAComparerAuMaitre(layer.sorte) && lecteur.piecesADeclarer.has(cleDeLaPiecePlacee(layer) ?? '');
+        if (instanceAComparerAuMaitre(layer.sorte) || declaree) {
           // Les instances comparées sont des dépendances ou des pièces. Sous une pièce posée, les tracés des icônes gardent aussi leur peinture inchangée : C92 les juge (P41, décision 8).
-          const imbriques = !estUneDependance(layer.sorte) ? (interieure: NoeudLu) => classerUnImbrique(interieure, lecteur) : undefined;
+          const imbriques = !estUneDependance(layer.sorte) && !declaree ? (interieure: NoeudLu) => classerUnImbrique(interieure, lecteur) : undefined;
           // L'inventaire de Préparation couvre les pièces posées et les icônes certaines : une dépendance qui n'est pas une icône possède ses couleurs.
           // Ce que la comparaison n'a pas lu sous elle se consigne avec sa cause (P31, 3.24) : l'index ne dit jamais complet ce qu'il n'a pas lu.
           const inventaire: EmplacementInventorie[] = [];
@@ -1397,7 +1406,7 @@ async function lireLeReleveInterruptible(port: PortDuComposant, depart: NoeudLu,
   if (annule()) return { statut: 'annule' };
 
   const manquees: Manquee[] = [];
-  const lecteur = new Lecteur(port, manquees, cooperation, options.ressources, lire, options.reglesTrouvees, options.preparerLeMaitre);
+  const lecteur = new Lecteur(port, manquees, cooperation, options.ressources, lire, options.reglesTrouvees, options.preparerLeMaitre, options.piecesADeclarer);
   const variantsNonLus: string[] = [];
   const curseur = creerBudgetDeLayers(budget);
   const variants = await lireLesVariants(port, composants, lecteur, curseur, variantsNonLus, manquees, true, options.progresser);

@@ -271,7 +271,9 @@ l'onglet Composants lui donne) est signalée. Quand un seul token de {nom} que l
 admet a la couleur d'un texte visible de la variante, la carte porte une correction exacte,
 décochée, « Relier 1 icône au token du texte de {nom} » ; plusieurs tokens donnent, pour
 C92, une question qui les liste ; aucun, le constat seul. Une ligne à « Sa couleur » ou sans
-réponse ne juge rien, et ces constats ne portent pas Garder : la réponse « Sa couleur » le
+réponse ne juge rien et ne fait lire aucune peinture de plus ; une ligne à « Couleur de {nom} »
+fait lire la peinture de ses instances même posées comme simples instances, sans règles ni
+préfixe, et ces constats ne portent pas Garder : la réponse « Sa couleur » le
 remplace. C87 reste fermé hors UCM : le verdict de la couleur d'un maître de pièce vient du
 dossier des composants UCM.
 
