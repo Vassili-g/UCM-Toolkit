@@ -3,6 +3,7 @@ import test from 'node:test';
 import { nomFigmaDuVariant } from '@ucm-kit/core/lecteurs';
 import {
   buildFigmaVariantLabels,
+  constatDesCombinaisonsManquantes,
   findMissingVariantCombinations,
   releverLesFaitsDUnImbrique,
   getVariantValues,
@@ -266,4 +267,46 @@ test('N2. une étiquette vide laisse chaque variant à son nom entier, côté so
   const etiquettes = { axes: { size: 'Size', iconLeft: 'Icon Left' }, values: { size: { '': '', md: 'MD' }, iconLeft: { true: 'True', false: 'False' } } };
   const contrat = { figmaVariantLabels: etiquettes, structure: { variantAxes: matrix.axes } };
   assert.equal(nomFigmaDuVariant(contrat, { values: matrix.variants[0].values }), undefined);
+});
+
+function jeuAvecDesCombinaisonsAbsentes(absentes: readonly string[][]): ComponentSetNode {
+  const tailles = ['Small', 'Large', 'XLarge'];
+  const etats = ['false', 'true'];
+  const enfants = tailles.flatMap((taille) => etats.map((etat) => `Size=${taille}, Selected=${etat}`))
+    .filter((nom) => !absentes.some(([taille, etat]) => nom === `Size=${taille}, Selected=${etat}`))
+    .map((nom) => ({ type: 'COMPONENT', name: nom }));
+  return {
+    name: '.Cellule',
+    componentPropertyDefinitions: {
+      Size: { type: 'VARIANT', defaultValue: 'Small', variantOptions: tailles },
+      Selected: { type: 'VARIANT', defaultValue: 'false', variantOptions: etats },
+    },
+    children: enfants,
+  } as unknown as ComponentSetNode;
+}
+
+test('le constat d’une combinaison sans variant la nomme comme Figma l’affiche', () => {
+  const resume = findMissingVariantCombinations(jeuAvecDesCombinaisonsAbsentes([['Large', 'true']]))!;
+  const constat = constatDesCombinaisonsManquantes(resume);
+
+  assert.equal(constat.manque, 'une combinaison de valeurs de ses propriétés de variante n\'a pas de variant : « Size=Large, Selected=true ».');
+  assert.equal(constat.action, 'Si cette combinaison doit exister, ajoutez-la dans Figma, puis réexportez.');
+});
+
+test('le constat de plusieurs combinaisons sans variant en nomme trois au plus, puis donne le reste', () => {
+  const deux = constatDesCombinaisonsManquantes(findMissingVariantCombinations(
+    jeuAvecDesCombinaisonsAbsentes([['Large', 'true'], ['XLarge', 'true']]),
+  )!);
+  assert.equal(deux.manque, '2 combinaisons de valeurs de ses propriétés de variante n\'ont pas de variant : « Size=Large, Selected=true » et « Size=XLarge, Selected=true ».');
+
+  const quatre = constatDesCombinaisonsManquantes(findMissingVariantCombinations(
+    jeuAvecDesCombinaisonsAbsentes([['Small', 'true'], ['Large', 'false'], ['Large', 'true'], ['XLarge', 'true']]),
+  )!);
+  assert.equal(quatre.manque, '4 combinaisons de valeurs de ses propriétés de variante n\'ont pas de variant, dont « Size=Small, Selected=true », « Size=Large, Selected=false », « Size=Large, Selected=true » et 1 autre.');
+  assert.equal(quatre.action, 'Si ces combinaisons doivent exister, ajoutez-les dans Figma, puis réexportez.');
+
+  const cinq = constatDesCombinaisonsManquantes(findMissingVariantCombinations(
+    jeuAvecDesCombinaisonsAbsentes([['Small', 'true'], ['Large', 'false'], ['Large', 'true'], ['XLarge', 'false'], ['XLarge', 'true']]),
+  )!);
+  assert.match(cinq.manque, /^5 combinaisons .* et 2 autres\.$/);
 });

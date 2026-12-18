@@ -16,11 +16,8 @@ poserLeDom();
 
 // Les modules de l'interface lisent `document` à l'appel, pas à l'import : ils se chargent après `poserLeDom`.
 import { constatsDuMoteur } from '../src/constatsDuMoteur';
-import { monterLePanneau } from '../src/ui/analyse';
-import type { AnalyseRecue } from '../src/ui/composant/analyse';
 import { carteDAFaire, layersASelectionner } from '../src/ui/ignores/modele';
-
-const { alertCorrections } = require('../galerie/etats/corrections.cjs') as { alertCorrections: { sujet: { nom: string; variants: Array<{ id: string; nom: string }> } } };
+import { monterLePanneauDAlert } from './outils/panneauDeTest';
 
 const RACINES = [{ id: '1:10', name: 'Size=Large, AvecPuce=false' }, { id: '1:11', name: 'Size=Small, AvecPuce=false' }];
 
@@ -61,19 +58,7 @@ test('un constat du kit garde ses layers : ses variants ne sont pas des cibles',
 
 test('le clic sur Sélectionner envoie les racines de variant au sandbox', () => {
   const constat = constatDeRacines();
-  const selections: Array<readonly string[]> = [];
-  const analyse = {
-    identite: { sujet: 'Alert', generation: 1 }, statut: 'complete', constats: [constat], tous: [constat], ignores: [], repondues: {}, variants: alertCorrections.sujet.variants, lecture: null, sansTokens: false,
-    progression: null, perimee: false, cause: null, ecriture: null, lot: null, appliquees: [], liaisons: null, liaisonsDemandees: false, recueA: 0,
-  } as unknown as AnalyseRecue;
-  const etat = { composant: { lecture: alertCorrections }, analyse, architecture: null, reference: null, panneau: { ouvert: true, largeurDeLaVue: 400, element: 'tout' } };
-  const app = {
-    etat, selectionner: (layers: readonly string[]) => selections.push(layers),
-    appliquer() {}, ignorerLaProposition() {}, repondre() {}, ignorer() {}, nePlusIgnorer() {}, ouvrirLaConfiguration() {}, rendre() {}, annulerLaReponse() {},
-  };
-  const panneau = monterLePanneau(app as never, { poserLaSelectionDuPlugin() {}, poserLesCorrections() {} } as never);
-  panneau.mettreAJour();
-  const racine = comme(panneau.element);
+  const { racine, selections } = monterLePanneauDAlert([constat]);
   const carte: ElementDeTest = comme(racine.querySelector('.carte-constat'));
   const bouton = comme(carte.querySelector('.bouton-selectionner') ?? carte.querySelector('.carte-constat-actions button'));
   assert.equal(bouton.textContent, 'Sélectionner');

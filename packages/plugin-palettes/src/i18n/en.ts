@@ -1202,7 +1202,7 @@ export const TEXTES_DE_LA_CARTE = {
   sousLeSeuil: 'below the threshold',
   toutCocher: 'Check all',
   plusDActions: 'More actions',
-  etats: { appliquee: 'Applied', annulee: 'Undone in Figma', 'plus-tard': 'Later', perimee: 'to review', ignoree: 'Ignored in this file' },
+  etats: { appliquee: 'Applied', annulee: 'Undone in Figma', 'plus-tard': 'Later', perimee: 'to review', gardee: 'Kept as is', ignoree: 'Ignored in this file' },
   gabarits: { correction: 'Correction', modele: 'Correction by pattern', question: 'Question' },
 } as const;
 

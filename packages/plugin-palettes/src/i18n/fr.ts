@@ -1220,7 +1220,7 @@ export const TEXTES_DE_LA_CARTE = {
   sousLeSeuil: 'sous le seuil',
   toutCocher: 'Tout cocher',
   plusDActions: 'Plus d’actions',
-  etats: { appliquee: 'Appliquée', annulee: 'Annulée dans Figma', 'plus-tard': 'Plus tard', perimee: 'à relire', ignoree: 'Ignoré dans ce fichier' },
+  etats: { appliquee: 'Appliquée', annulee: 'Annulée dans Figma', 'plus-tard': 'Plus tard', perimee: 'à relire', gardee: 'Gardé tel quel', ignoree: 'Ignoré dans ce fichier' },
   gabarits: { correction: 'Correction', modele: 'Correction par modèle', question: 'Question' },
 } as const;
 

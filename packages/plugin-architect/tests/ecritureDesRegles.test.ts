@@ -173,7 +173,7 @@ test('l’écriture de l’ajout lève : erreur pour tout le groupe', async () =
   const b = banc({ leveAjout: true });
   const deux = new Map([['a', modeleDe('prop', 'size.sm')], ['b', modeleDe('boolean', 'disabled')]]);
   const rendu = await ecrireLesRegles([correction('ajouter', 'a'), correction('ajouter', 'b')], () => {}, deux, b.port);
-  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'a', motif: 'erreur' }, { id: 'b', motif: 'erreur' }], peutAvoirEcrit: true });
+  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'a', motif: 'erreur', cause: 'Figma refuse' }, { id: 'b', motif: 'erreur', cause: 'Figma refuse' }], peutAvoirEcrit: true });
 });
 
 test('les corrections d’une autre sorte sont ignorées', async () => {

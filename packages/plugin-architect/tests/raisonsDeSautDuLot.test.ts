@@ -13,3 +13,8 @@ for (const motif of ['journal-impossible', 'deja-la', 'existe-divergente']) {
     assert.ok(!resume.includes(motif), resume);
   });
 }
+
+test('le résumé d’un lot écrit les icônes exposées avec leurs accents', () => {
+  assert.equal(resumeDuLot(0, 0, [], 0, 0, 0, 0, 1), '1 icône exposée');
+  assert.equal(resumeDuLot(0, 0, [], 0, 0, 0, 0, 3), '3 icônes exposées');
+});

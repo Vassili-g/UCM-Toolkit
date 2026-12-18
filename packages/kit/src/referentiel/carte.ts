@@ -37,8 +37,11 @@ export type TeteDeCarte =
   | { gravite: TypeDAlerte; gabarit?: never }
   | { gabarit: GabaritDeCarte; gravite?: never };
 
-/** L'état d'une carte après un geste du designer ; il change la tête et les actions, pas le squelette. */
-export type EtatDeCarte = 'appliquee' | 'annulee' | 'plus-tard' | 'perimee' | 'ignoree';
+/**
+ * L'état d'une carte après un geste du designer ; il change la tête et les actions, pas le squelette. `gardee` : le designer a gardé le
+ * constat tel quel, la tête et le liseré sont ceux d'une carte appliquée. `ignoree` garde sa gravité : le problème demeure.
+ */
+export type EtatDeCarte = 'appliquee' | 'annulee' | 'plus-tard' | 'perimee' | 'ignoree' | 'gardee';
 
 /** `cochee` absente : la ligne est cochée. Sans `cases`, la case n'existe pas et `cochee` ne dit rien. `sansCase` : la ligne n'a pas de case dans un encart à cases (une liaison qui attend la publication de sa variable). */
 export interface LigneDeValeurs {

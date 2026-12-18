@@ -19,6 +19,9 @@
  * `constats` sont les constats visibles : ni ignorés, ni appliqués, et une question répondue y porte déjà sa correction. Une question
  * répondue garde sa ligne de réponse dans `questions`, rangée avec les questions de son élément : `reponses` dit lesquelles.
  *
+ * Le nombre de points du panneau (`nombreDePoints`) est le seul nombre que le designer lit : la pastille de la barre, la ligne du sceau, la
+ * puce « Tout », les sections et la marque du sceau dans Figma le reprennent, jamais le nombre de constats.
+ *
  * Un constat `info` n'est pas un point : il ne devient ni carte, ni nombre, ni puce, et n'entre pas dans « Tout ». Il se lit dans
  * `informations`, pour la dernière section du panneau, qui réunit ce que l'analyse n'a pas mesuré.
  *
@@ -146,6 +149,9 @@ export function elementsDuPanneau(tous: readonly Constat[], contexte: ContexteDe
     informations: tous.filter((constat) => estUneInformation(constat) && !estUneInformationMasquee(constat)),
   };
 }
+
+/** Le nombre de points d'un panneau : la somme des points de ses éléments, donc des cartes ouvertes. */
+export const nombreDePoints = (panneau: Pick<PanneauParElements, 'elements'>): number => panneau.elements.reduce((somme, element) => somme + element.points, 0);
 
 /** L'élément sans les cartes dont tous les constats sont Bloquant : « Tout » les montre en tête, hors des sections. Le nombre de points ne change pas. */
 export function sansLesBloquants(element: ElementDuPanneau): ElementDuPanneau {

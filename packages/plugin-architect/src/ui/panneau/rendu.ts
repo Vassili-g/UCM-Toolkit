@@ -11,7 +11,7 @@ import { creerSigne, type TailleDeSigne } from 'ucm-plugin-socle/src/ui/Signe';
 
 import type { ElementChoisi } from '../etat';
 import { TEXTES } from '../textes';
-import { SIGNE_DE_L_ELEMENT, type ElementDuPanneau, type IdDElement } from './elements';
+import { SIGNE_DE_L_ELEMENT, nombreDePoints, type ElementDuPanneau, type IdDElement } from './elements';
 
 const T = TEXTES.elementsDuPanneau;
 
@@ -35,7 +35,7 @@ function puce(id: ElementChoisi, libelle: string, points: number, bloquant: bool
 
 /** « Tout », puis une puce par élément qui a des points ; les éléments tenus n'ont pas de puce. */
 export function creerSommaire(elements: readonly ElementDuPanneau[], choisi: ElementChoisi, choisir: (id: ElementChoisi) => void): HTMLElement {
-  const total = elements.reduce((somme, element) => somme + element.points, 0);
+  const total = nombreDePoints({ elements });
   return creerGroupeDePuces(T.etiquetteDuSommaire, [
     puce('tout', T.tout, total, false, choisi === 'tout', choisir),
     ...elements.map((element) => puce(element.id, T.libelles[element.id], element.points, element.bloquant, choisi === element.id, choisir)),

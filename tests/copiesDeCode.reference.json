@@ -1548,33 +1548,6 @@
     "raison": "Les mesures nulles dÃ©crivent deux fixtures distinctes, panneau avec fill surface et Divider dans un cas et racine de messages avec champs extra dans lâ€™autre."
   },
   {
-    "empreinte": "215f27e7db5a",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractVariantTypography.test.ts",
-      "packages/plugin-exporter/tests/extractVariantTypography.test.ts"
-    ],
-    "lignes": 6,
-    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
-  },
-  {
-    "empreinte": "546c57511abb",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractVariantTypography.test.ts",
-      "packages/plugin-exporter/tests/extractVariantTypography.test.ts"
-    ],
-    "lignes": 6,
-    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
-  },
-  {
-    "empreinte": "f9bf5505af75",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractVariantTypography.test.ts",
-      "packages/plugin-exporter/tests/extractVariantTypography.test.ts"
-    ],
-    "lignes": 8,
-    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
-  },
-  {
     "empreinte": "18c1ef9c915f",
     "fichiers": [
       "packages/plugin-exporter/tests/github.test.ts",

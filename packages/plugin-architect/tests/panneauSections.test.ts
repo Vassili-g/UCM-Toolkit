@@ -414,20 +414,60 @@ test('une analyse périmée garde sommaire, sections et cartes sous la note, et 
   assert.ok(sections(banc).length > 0);
   assert.ok(banc.racine.querySelectorAll('.carte-constat').length > 0);
   assert.match(banc.racine.textContent, /Les constats datent d’avant le changement\. Cliquez Actualiser pour relire\./);
-  banc.actualiser({ lot: { resume: '8 layers liés', ecrites: 8, appliquees: [] } });
+  banc.actualiser({ lot: { resume: '8 layers liés', ecrites: 8, sautees: 0, appliquees: [] } });
   assert.ok(sections(banc).length > 0);
   assert.match(comme(banc.panneau.liste).textContent, /8 layers liés/);
   assert.match(comme(banc.panneau.liste).textContent, /Ctrl\+Z/);
 });
 
+/** La ligne du lot écrit, telle que le panneau périmé la montre : une réussite verte, ou une alerte du ton que le lot mérite. */
+function ligneDuLot(lot: AnalyseRecue['lot']): ElementDeTest {
+  const banc = monter(constatsAlert, { perimee: true, cause: 'ecriture', lot });
+  return comme(comme(banc.panneau.liste).children[0]);
+}
+
+test('un lot entièrement écrit reste la ligne verte de réussite, avec son Ctrl+Z', () => {
+  const ligne = ligneDuLot({ resume: '8 layers liés', ecrites: 8, sautees: 0, appliquees: [] });
+  assert.ok(ligne.classes.has('resultat'));
+  assert.match(ligne.textContent, /Ctrl\+Z/);
+});
+
+test('un lot écrit en partie est une alerte « à vérifier », pas une ligne verte', () => {
+  const ligne = ligneDuLot({ resume: '2 layers liés. 1 correction sautée : 1 car le composant a changé depuis l’analyse.', ecrites: 2, sautees: 1, appliquees: [] });
+  assert.equal(ligne.classes.has('resultat'), false);
+  assert.ok(ligne.classes.has('alerte'));
+  assert.ok(ligne.classes.has('ton-verifier'));
+  assert.match(ligne.textContent, /1 correction sautée/);
+  assert.match(ligne.textContent, /Ctrl\+Z/);
+});
+
+test('un lot où rien n’est écrit et des corrections sont sautées est une alerte bloquante, sans Ctrl+Z', () => {
+  const ligne = ligneDuLot({ resume: 'Aucune correction écrite. 9 corrections sautées : 9 car Figma a refusé l’écriture.', ecrites: 0, sautees: 9, appliquees: [] });
+  assert.equal(ligne.classes.has('resultat'), false);
+  assert.ok(ligne.classes.has('alerte'));
+  assert.ok(ligne.classes.has('ton-bloquant'));
+  assert.match(ligne.textContent, /Aucune correction écrite/);
+  assert.doesNotMatch(ligne.textContent, /Ctrl\+Z/);
+});
+
+test('un lot sans écriture ni saut est une information, pas une réussite', () => {
+  const ligne = ligneDuLot({ resume: 'Aucune correction écrite', ecrites: 0, sautees: 0, appliquees: [] });
+  assert.equal(ligne.classes.has('resultat'), false);
+  assert.ok(ligne.classes.has('ton-info'));
+});
+
 test('sur une analyse périmée, aucun geste d’écriture ni d’Ignorer n’est actif ni envoyé ; Actualiser les rend', () => {
   const banc = monter(constatsAlert, { perimee: true, cause: 'document' });
-  const gestes = (): ElementDeTest[] => [
+  // Sélectionner ne change pas le document : il reste actif sur une analyse périmée (demande du mainteneur).
+  const estSelectionner = (bouton: ElementDeTest): boolean => /^Sélectionn/.test(bouton.textContent ?? '');
+  const tous = (): ElementDeTest[] => [
     ...banc.racine.querySelectorAll('.btn-texte').filter((bouton) => !bouton.classes.has('carte-constat-plus')), ...banc.racine.querySelectorAll('.btn-primary'),
     ...banc.racine.querySelectorAll('input'),
   ];
+  const gestes = (): ElementDeTest[] => tous().filter((geste) => !estSelectionner(geste));
   assert.ok(gestes().length > 0);
-  assert.equal(gestes().every((geste) => geste.disabled), true, 'tous les gestes sont inactifs');
+  assert.equal(gestes().every((geste) => geste.disabled), true, 'tous les gestes d’écriture sont inactifs');
+  assert.ok(tous().some((geste) => estSelectionner(geste) && !geste.disabled), 'Sélectionner reste actif');
   for (const geste of gestes()) geste.clic();
   assert.deepEqual(banc.envois.appliquer, []);
   banc.actualiser({ perimee: false, cause: null });

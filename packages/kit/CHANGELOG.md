@@ -5,6 +5,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.21.44
+
+### ajout
+
+- Le `Constat` de la porte `controles` porte `gardable?: true` : un C88 ou un C92 dont la peinture est liée à un token peut être gardé tel quel, et le contrat publie ce token comme une couleur réelle. `EtatDeCarte` de la porte `referentiel` gagne l'état `gardee`, rendu comme une carte appliquée. Geste dans un module : aucun.
+
+Décidé par le mainteneur (P22, geste « Garder tel quel »).
+
 ## 0.21.33
 
 ### ajout

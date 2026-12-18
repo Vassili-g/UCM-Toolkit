@@ -10,7 +10,7 @@ import { contexteDeColonne, type Resultat } from '../resolution';
 import type { IntentionDAnalyse } from '../messages/analyse';
 import type { Constat } from '../messages/commun';
 import type { MessageDeRapport } from '../messages/rapport';
-import { analyseApplicable, calculEnCours, noterLEnvoi, noterLaDemandeDAnalyse, demandeDAnalyseEnCours, selectionSurLAnalyse } from './composant/analyse';
+import { analyseApplicable, selectionPermise, calculEnCours, noterLEnvoi, noterLaDemandeDAnalyse, demandeDAnalyseEnCours, selectionSurLAnalyse } from './composant/analyse';
 import type { Etat, Filtres } from './etat';
 import { PREFIXE_TERME, retenirLesFormes } from './recherche/requete';
 import { versSandbox } from './pont';
@@ -99,7 +99,9 @@ export interface Application {
   servirDeModele(variant: string): void;
   /** Écarte ce constat de À faire dans Figma. Sans effet sur une analyse périmée ou sur une limite de lecture. */
   ignorer(constat: Constat, justification: string): void;
-  /** Rend ce constat à À faire dans Figma. */
+  /** Garde le constat tel quel : le sandbox le range dans la liste d'Ignorer, sans justification. Sans effet sur une analyse périmée ou un constat qui n'est pas `gardable`. */
+  garder(constat: Constat): void;
+  /** Rend ce constat à À faire dans Figma, qu'il soit ignoré ou gardé. */
   nePlusIgnorer(constat: Constat): void;
   /** Demande la description du composant analysé ; `auRetour` reçoit sa capture en JSON, ou `null` quand le sandbox n'a pu la lire. Une demande plus récente remplace celle-ci, dont la réponse est ignorée. Sans réponse au bout de `DELAI_DU_RAPPORT_DU_COMPOSANT_MS`, `auRetour` reçoit `null`. */
   preparerLeRapport(sujet: string, auRetour: (capture: string | null) => void): void;
@@ -287,7 +289,7 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
     },
     selectionner(layers) {
       const { analyse } = etat;
-      if (analyse && !analyse.perimee && layers.length > 0) versSandbox({ type: 'selectionner', analyse: analyse.identite, layers });
+      if (selectionPermise(analyse) && layers.length > 0) versSandbox({ type: 'selectionner', analyse: analyse!.identite, layers });
     },
     ignorerLaProposition(constats) {
       const { analyse } = etat;
@@ -310,6 +312,10 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       const { analyse } = etat;
       if (!justification.trim()) return;
       if (analyse && analyseApplicable(analyse) && constat.limite !== true) versSandbox({ type: 'ignorer', analyse: analyse.identite, constat: constat.id, portee: 'constat', justification: justification.trim() });
+    },
+    garder(constat) {
+      const { analyse } = etat;
+      if (analyse && analyseApplicable(analyse) && constat.limite !== true && constat.gardable === true) versSandbox({ type: 'ignorer', analyse: analyse.identite, constat: constat.id, portee: 'garde' });
     },
     nePlusIgnorer(constat) {
       const { analyse } = etat;

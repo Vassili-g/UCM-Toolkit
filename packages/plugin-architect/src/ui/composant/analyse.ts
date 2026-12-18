@@ -26,6 +26,8 @@ export type MessageRecuDeLAnalyse = Extract<PluginMessage, { type: 'analyse-comm
 export interface LotEcrit {
   readonly resume: string;
   readonly ecrites: number;
+  /** Le nombre de corrections que le sandbox a sautées : le ton de la ligne en dépend. */
+  readonly sautees: number;
   /** Les identifiants des corrections envoyées que le sandbox n'a pas sautées. */
   readonly appliquees: readonly string[];
 }
@@ -47,6 +49,8 @@ export interface AnalyseRecue {
   readonly tous: readonly Constat[];
   readonly ignores: readonly string[];
   readonly justifications?: JustificationsDesIgnores;
+  /** Les identifiants de `ignores` que le designer garde tels quels (Garder) : sans justification, sous leur propre intertitre. */
+  readonly gardes?: readonly string[];
   /** Les propositions écartées dans le fichier, quand le sandbox en a transmis la liste. */
   readonly propositions?: readonly string[];
   /** Les corrections que les réponses du designer ont tirées, par identifiant de question. */
@@ -208,7 +212,7 @@ export function recevoirUneAnalyse(etat: Etat, message: MessageRecuDeLAnalyse): 
     case 'ignores': {
       const propositions = message.propositions ?? [];
       const constats = visibles(courante.tous, message.constats, propositions);
-      etat.analyse = { ...courante, ignores: message.constats, propositions, constats, justifications: message.justifications ?? {} };
+      etat.analyse = { ...courante, ignores: message.constats, propositions, constats, justifications: message.justifications ?? {}, gardes: message.gardes ?? [] };
       return;
     }
     case 'question-repondue': {
@@ -254,7 +258,7 @@ export function recevoirUneAnalyse(etat: Etat, message: MessageRecuDeLAnalyse): 
       {
         const sautees = new Set(message.sautees.map(({ id }) => id));
         const ecrites = (courante.ecriture?.ids ?? []).filter((id) => !sautees.has(id));
-        etat.analyse = { ...courante, ecriture: null, refusPendantEcriture: false, lot: { resume: message.resume, ecrites: message.ecrites, appliquees: ecrites }, appliquees: [...courante.appliquees, ...ecrites] };
+        etat.analyse = { ...courante, ecriture: null, refusPendantEcriture: false, lot: { resume: message.resume, ecrites: message.ecrites, sautees: message.sautees.length, appliquees: ecrites }, appliquees: [...courante.appliquees, ...ecrites] };
       }
       return;
   }
@@ -309,6 +313,9 @@ export const aPreparer = (analyse: AnalyseRecue | null): boolean => analyseAppli
 
 /** Seul un résultat final non périmé autorise une action d'écriture : réponse, Ignorer, correction, modèle, préparation. */
 export const analyseApplicable = (analyse: AnalyseRecue | null): boolean => analyse !== null && (analyse.statut === 'complete' || analyse.statut === 'partielle') && !analyse.perimee;
+
+/** Sélectionner ne change pas le document : un résultat final le permet même périmé, pour retrouver un calque avant d'actualiser. */
+export const selectionPermise = (analyse: AnalyseRecue | null): boolean => analyse !== null && (analyse.statut === 'complete' || analyse.statut === 'partielle');
 
 /** Vrai quand plusieurs libraries portent des variables et qu'aucune n'est liée au composant : l'analyse attend le choix de la Configuration. */
 export const libraryAChoisir = (etat: Etat): boolean => etat.reference !== null && etat.reference.library === null && etat.reference.candidates > 1;

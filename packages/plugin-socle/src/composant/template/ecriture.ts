@@ -577,7 +577,7 @@ async function placeDeLaSection(
   let avant = -1;
   for (let index = 0; index < enfants.length; index += 1) {
     const enfant = enfants[index];
-    if (enfant.type !== 'INSTANCE') continue;
+    if (enfant.removed || enfant.type !== 'INSTANCE') continue;
     const maitre = await enfant.getMainComponentAsync().catch(() => null);
     if (!maitre) continue;
     for (const [autre, source] of sources.sections) {
@@ -645,13 +645,25 @@ function tagDeLaRegle(regle: InstanceNode, parDefaut: RuleTag): RuleTag {
 /** Une section prête, hors de l'arbre : elle remplace l'ancienne section du tag, ou s'ajoute. */
 type SectionPrete = { tag: RuleTag; instance: InstanceNode; remplace: boolean };
 
-/** Identités, ordre et textes relus sans attente avant chaque remplacement. */
+/**
+ * Identités, ordre et textes relus sans attente avant chaque remplacement. Une coquille (`removed`) est sautée sans être parcourue :
+ * ranger une section laisse une coquille dans le conteneur, et le nom de ses calques lève « The node … does not exist ».
+ */
 function signatureDuConteneur(conteneur: InstanceNode): string {
   const lire = (node: SceneNode): unknown => [node.id, node.type, node.name,
     node.type === 'TEXT' ? node.characters : null,
     node.type === 'INSTANCE' ? node.variantProperties : null,
-    'children' in node ? node.children.map(lire) : null];
+    'children' in node ? node.children.filter((enfant) => !enfant.removed).map(lire) : null];
   return JSON.stringify(lire(conteneur));
+}
+
+/** La section rangée, retrouvée dans le slot relu : son id devient un chemin qui finit par l'id qu'elle avait hors de l'arbre. */
+function sectionRangee(enfants: readonly SceneNode[], idHorsDeLArbre: string, place: number): number {
+  const rang = enfants.findIndex((enfant) => !enfant.removed && (enfant.id === idHorsDeLArbre || enfant.id.endsWith(`;${idHorsDeLArbre}`)));
+  if (rang >= 0) return rang;
+  const suivante = enfants.findIndex((enfant, index) => index >= place && !enfant.removed);
+  if (suivante < 0) throw new ObjetChange();
+  return suivante;
 }
 
 /**
@@ -677,28 +689,34 @@ async function rangerLaSection(
   if (vivant.removed || signatureDuConteneur(vivant) !== signature.valeur) throw new ObjetChange();
   const remplace = prete.remplace && existante >= 0;
   const place = remplace ? existante : index;
+  const idHorsDeLArbre = prete.instance.id;
   slot.insertChild(place, prete.instance);
   signature.ecrit = true;
   enAttente.delete(prete.instance);
 
-  const enfants = slotDe(vivant, SLOT_DES_SECTIONS)!.children;
-  rangees.push(enfants[place].id);
+  // Après l'insertion, la section change d'id et laisse une coquille : tout ce qui suit relit le conteneur et saute les coquilles.
+  const enfants = (await slotFrais(conteneur, SLOT_DES_SECTIONS)).children;
+  const rang = sectionRangee(enfants, idHorsDeLArbre, place);
+  rangees.push(enfants[rang].id);
   if (remplace) {
-    const ancienne = enfants[place + 1];
-    const apresInsertion = signatureDuConteneur(vivant);
+    const ancienne = enfants.slice(rang + 1).find((enfant) => !enfant.removed);
+    const apresInsertion = signatureDuConteneur(await frais(conteneur));
     const maitre = ancienne?.type === 'INSTANCE' ? await ancienne.getMainComponentAsync().catch(() => null) : null;
     const relu = await frais(conteneur);
     valider?.();
-    if (!maitre || maitre.id !== sources.sections.get(prete.tag)?.id) {
+    if (!ancienne || !maitre || maitre.id !== sources.sections.get(prete.tag)?.id) {
       throw new Error(`La section « @${prete.tag} » n’a pas pu être remplacée par sa version complétée.`);
     }
     if (relu.removed || signatureDuConteneur(relu) !== apresInsertion) throw new ObjetChange();
-    slotDe(relu, SLOT_DES_SECTIONS)!.children[place + 1].remove();
+    const aRetirer = slotDe(relu, SLOT_DES_SECTIONS)!.children.find((enfant) => enfant.id === ancienne.id && !enfant.removed);
+    if (!aRetirer) throw new ObjetChange();
+    aRetirer.remove();
     rangees.pop();
   }
-  const rangee = slotDe(vivant, SLOT_DES_SECTIONS)!.children[place];
+  const relus = (await slotFrais(conteneur, SLOT_DES_SECTIONS)).children;
+  const rangee = relus[sectionRangee(relus, idHorsDeLArbre, place)];
   if ('layoutSizingHorizontal' in rangee) rangee.layoutSizingHorizontal = 'FILL';
-  signature.valeur = signatureDuConteneur(vivant);
+  signature.valeur = signatureDuConteneur(await frais(conteneur));
 }
 
 /**
@@ -761,7 +779,8 @@ export async function ajouterLesRegles(
       await rangerLaSection(prete, conteneur, sources, enAttente, rangees, signature, valider);
     }
     valider?.();
-    if (vivant.removed || signatureDuConteneur(vivant) !== signature.valeur) throw new ObjetChange();
+    const relu = await frais(conteneur);
+    if (relu.removed || signatureDuConteneur(relu) !== signature.valeur) throw new ObjetChange();
     return { conteneur, regles: posees };
   } catch (erreur) {
     retirerLesEnAttente(enAttente);

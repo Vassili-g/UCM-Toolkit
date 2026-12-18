@@ -1,6 +1,6 @@
 /**
- * Le domaine `ignores` : écarter un constat (Ignorer) ou sa proposition (Ne plus
- * proposer), et le rendre (Ne plus ignorer).
+ * Le domaine `ignores` : écarter un constat (Ignorer), le garder tel quel (Garder, sans justification) ou sa proposition (Ne plus
+ * proposer), et le rendre (Ne plus ignorer, Ne plus garder).
  *
  * Une identité qui n'est pas celle de l'analyse courante est ignorée. Le
  * rangement passe par `ecriture/ignores.ts`, une opération à la fois. Une
@@ -14,7 +14,7 @@
 import type { Constat } from '@ucm-kit/core/controles';
 
 import { constatsIgnores, ignorerUnConstat, nePlusIgnorer, propositionsRetirees, type ResultatDIgnorer } from '../ecriture/ignores';
-import { lireLesJustificationsDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import { lireLesGardes, lireLesJustificationsDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import type { PortDuSceau } from '../ecriture/sceau';
 import type { DemandeDIgnores } from '../messages/ignores';
 import { analyseFinaliseeNonPerimee, analyseCourante, constatDeLAnalyse, fixerUneCorrection, prendreLaPlaceDUneEcriture } from './analyse';
@@ -25,7 +25,7 @@ export const TYPES: readonly DemandeDIgnores['type'][] = ['ignorer', 'ne-plus-ig
 
 /** Le rangement du domaine : le sandbox donne celui de Figma, les tests des doubles. */
 export interface Rangement {
-  ignorer(constat: Constat, portee: 'constat' | 'proposition', justification?: string): ResultatDIgnorer;
+  ignorer(constat: Constat, portee: 'constat' | 'proposition' | 'garde', justification?: string): ResultatDIgnorer;
   nePlusIgnorer(id: string): ResultatDIgnorer;
 }
 
@@ -56,7 +56,8 @@ export function traiterAvec(rangement: (contexte: Contexte) => Rangement, sceau:
       }
       const propositions = propositionsRetirees(resultat.cles);
       const justifications = lireLesJustificationsDesIgnores(contexte.figma);
-      contexte.envoyer({ type: 'ignores', analyse: demande.analyse, constats: constatsIgnores(resultat.cles), ...(propositions.length > 0 ? { propositions } : {}), ...(Object.keys(justifications).length ? { justifications } : {}), ...(!resultat.ecrit && resultat.motif === 'justification-vide' ? { refus: resultat.motif } : {}) });
+      const gardes = lireLesGardes(contexte.figma);
+      contexte.envoyer({ type: 'ignores', analyse: demande.analyse, constats: constatsIgnores(resultat.cles), ...(propositions.length > 0 ? { propositions } : {}), ...(Object.keys(justifications).length ? { justifications } : {}), ...(gardes.length > 0 ? { gardes } : {}), ...(!resultat.ecrit && resultat.motif === 'justification-vide' ? { refus: resultat.motif } : {}) });
       if (resultat.ecrit) await poserLeSceauDeLAnalyse(demande.analyse, contexte, sceau(contexte), resultat.cles);
     } finally {
       place.liberer();

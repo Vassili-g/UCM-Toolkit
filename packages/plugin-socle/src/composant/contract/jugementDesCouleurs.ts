@@ -39,7 +39,7 @@ import { axesAtteignables } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ResultatInterne } from '../analyse/resultat';
 import type { PublishedNodePaths } from './extractLayout';
 import { releveDesPeintures, type PeintureReleveeDUnCalque, type ReleveDesPeintures, type VariantColor, type VariantTokenLeaves } from './extractSlotTokens';
-import type { RenvoiDePiece } from './renvoisDesPieces';
+import { idDansLeMaitreDe, type RenvoiDePiece } from './renvoisDesPieces';
 
 type Analyse = ResultatInterne;
 type Champ = 'fills' | 'strokes';
@@ -96,6 +96,12 @@ export type JugementDesCouleurs = {
    * l'occurrence se relie au calque du maître sans passer par un chemin que plusieurs calques partagent.
    */
   calquesParAdresse: Map<string, Map<string, string[]>>;
+  /**
+   * Ce qui identifie un calque d'une variante à l'autre, par identifiant : son type et son nom, `racine` pour la racine. Deux
+   * calques qui partagent un chemin publié sans partager cette identité ne sont pas le même calque : le chemin suit l'ordre des calques
+   * visibles, et une variante qui ajoute ou retire un calque décale ceux qui suivent.
+   */
+  identitesDesCalques: Map<string, string>;
 };
 
 /** Le calque d'une peinture, son champ et son rang dans la pile du champ. `suffixe` sépare les calques qui partagent un chemin publié (voir `suffixesDe`). */
@@ -166,6 +172,9 @@ export function suffixesDe(chemins: PublishedNodePaths): Map<string, string> {
 /** La peinture qu'une adresse porte dans une feuille : sa signature (`RETIREE` si masquée) et ce que le jugement compare. */
 type PeintureDeLAdresse = { signature: string; jeton?: string };
 
+/** L'identité de la racine d'une variante : son nom change d'une variante à l'autre, et la racine est la même d'une variante à l'autre. */
+const IDENTITE_DE_LA_RACINE = 'racine';
+
 /** La peinture que l'occurrence a retirée ou masquée : distincte d'un champ qu'elle n'a pas lu. */
 const RETIREE = 'retiree';
 
@@ -194,6 +203,20 @@ function pilesDe(releve: ReleveDesPeintures, chemins: PublishedNodePaths, suffix
     piles.set(cleDeLAdresse(calque.chemin, calque.suffixe, champ, indice), visible ? { signature, ...(jeton === undefined ? {} : { jeton }) } : { signature: RETIREE });
   }
   return { piles, lus };
+}
+
+/**
+ * Le relevé d'une occurrence réécrit aux identifiants du maître qu'elle cite : la racine de l'instance devient celle du maître, chaque copie
+ * `I<instance>;<calque>` devient le calque du maître. Un calque sans correspondant dans le maître (contenu d'un slot) garde son identifiant,
+ * que les chemins du maître ne connaissent pas : il ne se range à aucune adresse.
+ */
+function releveDansLeMaitre(releve: ReleveDesPeintures, instance: string, racineDuMaitre: string): ReleveDesPeintures {
+  const versLeMaitre = (id: string): string => (id === instance ? racineDuMaitre : idDansLeMaitreDe(instance, id) ?? id);
+  return {
+    lus: new Set([...releve.lus].map((cle) => { const separateur = cle.lastIndexOf('|'); return `${versLeMaitre(cle.slice(0, separateur))}${cle.slice(separateur)}`; })),
+    peintures: releve.peintures.map((peinture) => ({ ...peinture, nodeId: versLeMaitre(peinture.nodeId) })),
+    dependances: new Map([...releve.dependances].map(([id, { instance: porteuse, suffixe }]) => [versLeMaitre(id), { instance: versLeMaitre(porteuse), suffixe }])),
+  };
 }
 
 /** Les occurrences de pièce de toutes les analyses, avec leur propriétaire : l'analyse du variant qui pose le slot, ou celle de la pièce qui contient le renvoi. */
@@ -261,7 +284,11 @@ function jugerUneOccurrence(occurrence: Occurrence): Jugee {
   if (feuilleDuMaitre) {
     const cheminsDuMaitre = extracted.cheminsParVariant.get(citee as ComponentNode) ?? new Map();
     const duMaitre = pilesDe(releveDesPeintures(feuilleDuMaitre), cheminsDuMaitre, suffixesDe(cheminsDuMaitre));
-    const dePose = pilesDe(releveDesPeintures(renvoi.feuille), renvoi.chemins, suffixesDe(renvoi.chemins));
+    // L'occurrence se lit aux chemins du maître : le chemin publié d'un calque suit l'ordre des calques visibles de son arbre, donc un calque
+    // masqué par l'occurrence décale les chemins de ses frères, et le même chemin désigne alors deux calques.
+    const dePose = pilesDe(
+      releveDansLeMaitre(releveDesPeintures(renvoi.feuille), renvoi.nodeId, (citee as ComponentNode).id), cheminsDuMaitre, suffixesDe(cheminsDuMaitre),
+    );
     for (const cle of new Set([...duMaitre.piles.keys(), ...dePose.piles.keys()])) {
       const champ = champDeLAdresse(cle);
       if (!dePose.lus.has(champ) || !duMaitre.lus.has(champ)) { incertains.add(cle); continue; }
@@ -301,6 +328,7 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
   const feuilles = new Map<ComponentNode, VariantTokenLeaves>();
   const peintures = new Map<string, { libres: number; apercus: number }>();
   const calquesParAdresse = new Map<string, Map<string, string[]>>();
+  const identitesDesCalques = new Map<string, string>();
   for (const [piece, jugees] of parCible) {
     const { matrix, extracted } = piece.pourLaPublication;
     const cle = cles.get(piece) as string;
@@ -321,6 +349,9 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
       for (const id of chemins.keys()) ranger(id);
       for (const id of releve.dependances.keys()) ranger(id);
       calquesParAdresse.set(component.id, calques);
+      const rangees = new Set([...calques.values()].flat());
+      identitesDesCalques.set(component.id, IDENTITE_DE_LA_RACINE);
+      for (const noeud of component.findAll((candidat) => rangees.has(candidat.id))) identitesDesCalques.set(noeud.id, `${noeud.type}|${noeud.name}`);
       const montrent = jugees.filter(({ atteintes }) => atteintes.has(component.id));
       // Les verdicts de chaque couleur de la feuille, par calque que la feuille désigne, champ et token : un calque garde la couleur
       // tant qu'une de ses peintures la laisse réelle ou en anomalie.
@@ -381,5 +412,5 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
     repeints: [...poses].map(([cle, signature]) => ({ ...adresseDeLaCle(cle), signature })),
     incertains: [...incertains].map(adresseDeLaCle),
   }));
-  return { couleurs, couleursParAdresse, tenues, feuilles, apercusEnDur, occurrences: occurrencesJugees, calquesParAdresse };
+  return { couleurs, couleursParAdresse, tenues, feuilles, apercusEnDur, occurrences: occurrencesJugees, calquesParAdresse, identitesDesCalques };
 }

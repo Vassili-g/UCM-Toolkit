@@ -5,7 +5,7 @@
  * dessin ne prouve pas la cible réelle. Un fond ou une couleur que le relevé
  * ne permet pas de calculer rend une limite, jamais un verdict.
  */
-import { seuilDeLaGarantie, seuilDuTexteGaranti, type MembreDeLaPaire } from '../emplois/garanties.js';
+import { GARANTIES, seuilDeLaGarantie, seuilDuTexteGaranti, type MembreDeLaPaire } from '../emplois/garanties.js';
 import { atteintLeSeuil, contraste, contrasteTronque } from '../emplois/contraste.js';
 import { composer, couleurDansLeGamut, composanteDansLeGamut, hexaDeFigma, OPAQUE, PROFONDEUR_D_ALIAS, versRgb8, type Rgba } from '../emplois/couleur.js';
 import { SEUILS_PAR_ROLE, SEUILS_PAR_USAGE, SEUIL_GRAND_TEXTE_AA, SEUIL_TEXTE_AAA } from '../referentiel/contraste.js';
@@ -1268,13 +1268,24 @@ function fondsDeMesure(
 export function variableDuThemeAtteinte(
   catalogue: CatalogueDeReference, variant: VariantLu, combinaison: Combinaison, cle: string,
 ): MembreDeLaPaire | null {
+  return lireLaVariableDuTheme(catalogue, variant, combinaison, cle)?.membre ?? null;
+}
+
+/** Une variable du thème atteinte : son membre de paire, son nom tel que Figma l'écrit (`Info/Vivid/Solid/default`) et la clé de sa collection. */
+type VariableDuThemeLue = { membre: MembreDeLaPaire; nom: string; collection: string };
+
+function lireLaVariableDuTheme(
+  catalogue: CatalogueDeReference, variant: VariantLu, combinaison: Combinaison, cle: string,
+): VariableDuThemeLue | null {
   for (let profondeur = 0; profondeur <= PROFONDEUR_D_ALIAS; profondeur++) {
     const variable = variableDuCatalogue(catalogue, cle);
     if (variable === 'absente') return null;
     const collection = collectionDuCatalogue(catalogue, variable.collection);
     if (collection !== 'absente' && collection.role === 'theme') {
       const reconnue = variableDuThemeReconnue(variable.nom);
-      return reconnue ? { variable: reconnue, palette: paletteDuTheme(variable.nom) ?? '', mode: modeDeLaCollection(variant, combinaison, collection) ?? '' } : null;
+      return reconnue
+        ? { membre: { variable: reconnue, palette: paletteDuTheme(variable.nom) ?? '', mode: modeDeLaCollection(variant, combinaison, collection) ?? '' }, nom: variable.nom, collection: variable.collection }
+        : null;
     }
     if (collection === 'absente') return null;
     const mode = modeDeLaCollection(variant, combinaison, collection);
@@ -1301,6 +1312,10 @@ function estGaranti(variableDuTheme: MembreDeLaPaire | null, fond: NomDeFond, us
 
 /** La variable du thème que peint le fond d'un layer : seulement quand un seul calque, opaque et lié par un seul remplissage, fait le fond. */
 export function variableDuThemeDuFond(variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison): MembreDeLaPaire | null {
+  return lireLaVariableDuThemeDuFond(variant, layer, catalogue, combinaison)?.membre ?? null;
+}
+
+function lireLaVariableDuThemeDuFond(variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison): VariableDuThemeLue | null {
   for (const etape of etapesDuFond(variant, layer)) {
     // Un ancêtre couvre le layer par construction ; un frère dit ce que sa forme couvre. Aucune sonde `in` sur un LayerLu : la projection des contrôles la compterait comme une lecture.
     const entrees: readonly { readonly layer: LayerLu; readonly couvre: FondPeint['couvre'] }[] = 'ancetre' in etape
@@ -1315,7 +1330,7 @@ export function variableDuThemeDuFond(variant: VariantLu, layer: LayerLu, catalo
       if (pile.couches.length === 0) continue;
       const liaisons = liaisonsPropres(calque).filter((l) => l.champ === 'fills');
       if (pile.couches.length !== 1 || pile.couches[0].a < OPAQUE || fills.length !== 1 || liaisons.length !== 1) return null;
-      return variableDuThemeAtteinte(catalogue, variant, vue, liaisons[0].variable.cle);
+      return lireLaVariableDuTheme(catalogue, variant, vue, liaisons[0].variable.cle);
     }
   }
   return null;
@@ -1486,7 +1501,7 @@ function* mesurerLeVariant(
     yield;
     // Les modes du thème n'entrent dans la mesure d'une cible que si le repli la mesure ; sinon ils ne changent rien à ce qu'elle lit.
     const combinaisons = !toutes[0]?.sansTheme || leRepliSertA(variant, cible, catalogue, sansRepli, fondsInconnus) ? toutes : sansLeTheme(toutes);
-    type Mesure = { pire: { rapport: number; seuil: number; etiquette: string; premierPlan: string; fond: string; combinaison: Combinaison } | null; echecs: number; rapports: [string, number][] };
+    type Mesure = { pire: { rapport: number; seuil: number; etiquette: string; premierPlan: string; fond: string; combinaison: Combinaison; paire: Record<string, string> | null } | null; echecs: number; rapports: [string, number][] };
     const mesures = new Map<NomDeFond | '', Mesure>();
     const causes = new Map<string, LimiteDetaillee>();
     const retenirLaLimite = (obstacle: LimiteDetaillee): void => {
@@ -1520,7 +1535,8 @@ function* mesurerLeVariant(
         if (atteintLeSeuil(rapport, seuil)) continue;
         mesure.echecs++;
         if (!mesure.pire || rapport < mesure.pire.rapport) {
-          mesure.pire = { rapport, seuil, etiquette: combinaison.etiquette, premierPlan: hexaDeFigma(premier), fond: hexaDeFigma(fond.couleur), combinaison };
+          const paire = fond.nom === undefined ? faitsDeLaPaire(cible, niveau, catalogue, variant, choix, combinaison, pile) : null;
+          mesure.pire = { rapport, seuil, etiquette: combinaison.etiquette, premierPlan: hexaDeFigma(premier), fond: hexaDeFigma(fond.couleur), combinaison, paire };
         }
       }
     }
@@ -1592,7 +1608,8 @@ function* mesurerLeVariant(
       const sur = nom ? surUnFondNomme(cible, nom, niveau, catalogue, variant, pire.combinaison) : null;
       // Aucune garantie du thème en structure libre : l'échec se vérifie, et la phrase du constat le dit par ce fait.
       const libre = estEnStructureLibre(catalogue);
-      const faitsSur = occurrence || libre ? { ...(sur?.faits ?? {}), ...(occurrence ? { occurrence } : {}), ...(libre ? { [FAIT_DE_LA_STRUCTURE_LIBRE]: 1 } : {}) } : sur?.faits;
+      const faitsDeBase = sur?.faits ?? pire.paire ?? undefined;
+      const faitsSur = occurrence || libre ? { ...(faitsDeBase ?? {}), ...(occurrence ? { occurrence } : {}), ...(libre ? { [FAIT_DE_LA_STRUCTURE_LIBRE]: 1 } : {}) } : faitsDeBase;
       const typeDeLEchec = sur?.type ?? (libre ? 'verifier' : 'corriger');
       if (existant) {
         if (!existant.constat.variants.includes(variant.nom)) existant.constat.variants.push(variant.nom);
@@ -1643,6 +1660,50 @@ function surUnFondNomme(
     type: garanti ? 'corriger' : 'verifier',
     faits: { fondNomme: fond, variableDuTheme: variableDuTheme?.variable ?? '', garanti: garanti ? 'oui' : 'non' },
   };
+}
+
+/** Une variable de dossier écrite comme son homologue du fichier : un segment prend la majuscule quand celui de `modele` à la même place l'a. */
+function ecrireCommeLe(modele: string[], dossier: string): string[] {
+  return dossier.split('/').map((segment, rang) => {
+    const ecrit = modele[Math.min(rang, modele.length - 1)] ?? '';
+    return ecrit !== '' && ecrit.charAt(0) === ecrit.charAt(0).toUpperCase() && ecrit.charAt(0) !== ecrit.charAt(0).toLowerCase()
+      ? segment.charAt(0).toUpperCase() + segment.slice(1) : segment;
+  });
+}
+
+/**
+ * Ce que le thème garantit pour un texte ou une icône posé sur le fond d'un layer (ni la page ni la carte), pour dire au designer où agir.
+ * `paireGarantie` vaut `oui` quand une garantie de la palette contient la paire : c'est la palette qui la manque. Sinon la palette n'y
+ * peut rien. `variableProposee` nomme alors, comme Figma l'écrit, la variable de la même palette et du même mode que la garantie fait
+ * tenir sur ce fond au seuil du texte (la première de `GARANTIES` ; au niveau AA seul, les garanties se jugent à ce niveau) ; `tokenDuLayer`
+ * nomme le token du composant qui peint le layer, absent quand le layer est lié au thème lui-même. Rien en structure libre, ni pour un contour.
+ */
+function faitsDeLaPaire(
+  cible: Cible, niveau: NiveauWcag, catalogue: CatalogueDeReference, variant: VariantLu, produit: Combinaison, vue: Combinaison,
+  pile: { couches: Rgba[] },
+): Record<string, string> | null {
+  if (estEnStructureLibre(catalogue) || (cible.usage !== 'texte' && cible.usage !== 'grand-texte' && cible.usage !== 'icone')) return null;
+  const liaison = liaisonUnique(cible);
+  const opaque = pile.couches.length === 1 && pile.couches[0].a >= OPAQUE;
+  const premier = liaison && opaque ? lireLaVariableDuTheme(catalogue, variant, vue, liaison.variable.cle) : null;
+  const fond = lireLaVariableDuThemeDuFond(variant, cible.layer, catalogue, produit);
+  if (premier && fond && seuilDuTexteGaranti(premier.membre, fond.membre) !== null) return { paireGarantie: 'oui' };
+  const faits: Record<string, string> = { paireGarantie: 'non' };
+  if (niveau === 'AA' && fond) {
+    const garantie = GARANTIES.find((g) => g.seuil === 'texte' && g.fonds.some((membre) => 'variable' in membre && membre.variable === fond.membre.variable));
+    if (garantie) {
+      const segments = fond.nom.split('/');
+      const taille = fond.membre.variable.split('/').length;
+      const proposee = [...segments.slice(0, -taille), ...ecrireCommeLe(segments.slice(-taille), garantie.premier.variable)].join('/');
+      if (proposee !== premier?.nom) faits.variableProposee = proposee;
+    }
+  }
+  if (faits.variableProposee && liaison) {
+    const lie = variableDuCatalogue(catalogue, liaison.variable.cle);
+    const collection = lie === 'absente' ? 'absente' : collectionDuCatalogue(catalogue, lie.collection);
+    if (collection === 'absente' || collection.role !== 'theme') faits.tokenDuLayer = lie === 'absente' ? liaison.variable.nom : lie.nom;
+  }
+  return faits;
 }
 
 function faitsDeContraste(

@@ -57,9 +57,10 @@ export const TEXTES_ANALYSE = {
     /** L'état du sceau de validation (P34), sous le résumé du panneau. */
     sceau: {
       valide: 'Validé pour l’export.',
-      constatsOuverts: (ouverts: number): string => (ouverts > 1
-        ? `Pas encore validé pour l’export. ${ouverts} constats restent ouverts. Corrigez-les ou ignorez-les.`
-        : 'Pas encore validé pour l’export. 1 constat reste ouvert. Corrigez-le ou ignorez-le.'),
+      /** `points` : les cartes ouvertes du panneau, le nombre que « Tout » et la pastille de la barre disent aussi. */
+      pointsOuverts: (points: number): string => (points > 1
+        ? `Pas encore validé pour l’export. ${points} points restent ouverts. Corrigez-les ou ignorez-les.`
+        : 'Pas encore validé pour l’export. 1 point reste ouvert. Corrigez-le ou ignorez-le.'),
       analysePartielle: 'Pas validé pour l’export. L’analyse n’a pas tout lu. Relancez l’analyse.',
       lectureEchouee: 'Pas validé pour l’export. Architect n’a pas pu décrire ce composant. Relancez l’analyse. S’il reste, signalez-le par Rapport.',
       ecritureRefusee: 'Pas validé pour l’export. Figma n’a pas laissé enregistrer la validation. Vérifiez que vous pouvez modifier ce fichier, puis relancez l’analyse.',
@@ -70,10 +71,10 @@ export const TEXTES_ANALYSE = {
        */
       marque: {
         nomDuCalque: 'Validation UCM',
-        titres: { valide: 'Validé pour l’export', constatsOuverts: 'Pas encore validé pour l’export', nonValide: 'Pas validé pour l’export' },
+        titres: { valide: 'Validé pour l’export', pointsOuverts: 'Pas encore validé pour l’export', nonValide: 'Pas validé pour l’export' },
         details: {
           valide: dateNumerique,
-          constatsOuverts: (ouverts: number): string => `${ouverts} ${ouverts > 1 ? 'constats ouverts' : 'constat ouvert'}`,
+          pointsOuverts: (points: number): string => `${points} ${points > 1 ? 'points ouverts' : 'point ouvert'}`,
           nonValide: 'Relancez l’analyse',
         },
         /** Le texte de la relaunch data : une phrase par état, qui reprend le titre et le détail du témoin. */
@@ -82,7 +83,7 @@ export const TEXTES_ANALYSE = {
             const date = dateNumerique(iso);
             return date === null ? 'Validé pour l’export.' : `Validé pour l’export le ${date}.`;
           },
-          constatsOuverts: (ouverts: number): string => `Pas encore validé pour l’export. ${ouverts} ${ouverts > 1 ? 'constats ouverts' : 'constat ouvert'}.`,
+          pointsOuverts: (points: number): string => `Pas encore validé pour l’export. ${points} ${points > 1 ? 'points ouverts' : 'point ouvert'}.`,
           nonValide: 'Pas validé pour l’export. Relancez l’analyse.',
         },
         boutonDeRelance: 'Ouvrir dans UCM Architect',

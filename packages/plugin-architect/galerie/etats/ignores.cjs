@@ -76,6 +76,13 @@ const constatsDIcones = [
   constatDIcone('arrow-right-long', 'info', 'standard'),
 ];
 
+/** Une icône qui garde la couleur de son composant, liée à un token : le kit marque le constat `gardable`, et Garder devient le bouton principal. */
+const constatDIconeAGarder = constatDuComposant('C92:icone-gardee', 'C92', 'corriger', 'liaisons', {
+  hote: 'Alert', variante: nomDeVariant('info', 'standard'), instance: 'icon', composant: 'Icon', calque: 'Vector', surcharge: 'I1;3:429;1829:9613',
+  champ: 'fills', indice: 0, origine: 'autre-composant', token: 'components.icon.color.icon',
+}, { variants: [variantAlert(nomDeVariant('info', 'standard'))], layers: [CONTAINER], question: { id: 'C92:icone-gardee', candidats: [] }, gardable: true });
+const gardeeTelleQuelle = { message: { type: 'ignores', analyse: IDENTITE, constats: [constatDIconeAGarder.id], gardes: [constatDIconeAGarder.id] } };
+
 /** Le cas du Button (C83) : `.sizeWrapperButton` porte `Size` et son instance n'est exposée dans aucun variant ; les faits suivent `controles/oublis.ts`. */
 const constatDAxeNonExpose = constatDuComposant('C83:wrapper-size', 'C83', 'verifier', 'variants', { wrapper: '.sizeWrapperButton', proprietes: 'Size', composant: 'Button' }, {
   variants: [variantAlert(nomDeVariant('info', 'standard'))], layers: [CONTAINER],
@@ -180,6 +187,16 @@ const ETATS = [
     id: 'i-tous-ignores', titre: 'Tous les constats ignorés', quand: `Le designer a ignoré les ${AIGNORER} points de la liste ; le sandbox rend la liste des ignorés avec le dernier.`,
     regarder: `La ligne « Aucun constat visible, ${AIGNORER} ignorés. » ; ni sommaire, ni section tenue, ni pied de corrections, ni « Aucun constat » en vert ; la section Ignorés garde ses ${AIGNORER} cartes muettes, chacune avec « Ne plus ignorer ».`,
     existe: true, atteinte: [...ouvrirLePanneau, tout, ignores(constatsDeQuestions.map((constat) => constat.id))],
+  },
+  {
+    id: 'i-garder', titre: 'Une icône qui garde la couleur de son composant', quand: 'Alert est analysé ; l’icône garde sa couleur d’Icon, liée à un token. Le panneau montre Tout.',
+    regarder: 'La carte porte « Garder la couleur d’Icon » en bouton principal, puis Sélectionner ; Ignorer est sous « ⋯ ».',
+    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: { ...analyseDeQuestions, constats: [constatDIconeAGarder] } }, ignores([]), { clic: '.bouton-panneau' }, tout],
+  },
+  {
+    id: 'i-gardee', titre: 'Une couleur gardée telle quelle', quand: 'Le designer a gardé la couleur d’Icon ; le sandbox rend la liste avec ce constat dans les gardés.',
+    regarder: 'Sous « Gardés tels quels », une carte muette « Gardé tel quel » avec « Ne plus garder » ; aucune section Ignorés, aucune justification.',
+    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: { ...analyseDeQuestions, constats: [constatDIconeAGarder] } }, gardeeTelleQuelle, { clic: '.bouton-panneau' }, tout],
   },
   {
     id: 'i-perimee', titre: 'À faire d’une analyse périmée', quand: 'Le designer change la sélection dans Figma : l’analyse est périmée.',

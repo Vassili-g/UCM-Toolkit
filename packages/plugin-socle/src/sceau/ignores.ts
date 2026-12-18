@@ -1,5 +1,7 @@
 /**
- * La lecture des clés d'Ignorer, rangées à la racine du document sous `CLES_D_ARCHITECT.ignorer` de `ESPACE_ARCHITECT`.
+ * La lecture des clés d'Ignorer, rangées à la racine du document sous `CLES_D_ARCHITECT.ignorer` de `ESPACE_ARCHITECT`. Un constat que le
+ * designer garde tel quel (« Garder ») est rangé dans la même liste ; sa note porte la marque « gardé » au lieu d'un texte, donc le sceau et
+ * l'Exporter le comptent comme ignoré sans rien lire de plus.
  * Architect les range et les applique ; l'Exporter les relit pour juger le sceau de validation (P34), car le sceau fige ces clés.
  * Les deux lisent donc la même liste, par cette seule fonction.
  */
@@ -19,19 +21,39 @@ export interface PortDeLectureDesIgnores {
 
 export type JustificationsDesIgnores = Readonly<Record<string, { readonly texte: string; readonly date: string }>>;
 
-/** Les justifications restent distinctes des clés que le sceau et l'Exporter comparent. */
-export function lireLesJustificationsDesIgnores(api: PortDeLectureDesIgnores): JustificationsDesIgnores {
+/**
+ * Ce que la clé des justifications range sous un identifiant : le texte d'un constat ignoré, ou la marque « gardé » d'un constat que le
+ * designer garde tel quel (aucun texte à écrire). Un document écrit avant la marque ne porte que des justifications.
+ */
+export type NoteDUnIgnore = { readonly texte: string; readonly date: string } | { readonly garde: true; readonly date: string };
+export type NotesDesIgnores = Readonly<Record<string, NoteDUnIgnore>>;
+
+const dateLisible = (valeur: unknown): valeur is string => typeof valeur === 'string' && Number.isFinite(Date.parse(valeur));
+
+/** Les notes rangées, justifications et marques « gardé » ; une entrée mal formée est écartée, une lecture qui lève n'en donne aucune. */
+export function lireLesNotesDesIgnores(api: PortDeLectureDesIgnores): NotesDesIgnores {
   try {
     const brut: unknown = JSON.parse(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.justificationsDesIgnores) || '{}');
     if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return {};
-    return Object.fromEntries(Object.entries(brut).filter((entree): entree is [string, { texte: string; date: string }] => {
-      const valeur: unknown = entree[1];
-      return valeur !== null && typeof valeur === 'object' && 'texte' in valeur && typeof valeur.texte === 'string'
-        && valeur.texte.trim() !== '' && 'date' in valeur && typeof valeur.date === 'string' && Number.isFinite(Date.parse(valeur.date));
+    return Object.fromEntries(Object.entries(brut).flatMap(([cle, valeur]): [string, NoteDUnIgnore][] => {
+      if (valeur === null || typeof valeur !== 'object' || !('date' in valeur) || !dateLisible(valeur.date)) return [];
+      if ('texte' in valeur && typeof valeur.texte === 'string' && valeur.texte.trim() !== '') return [[cle, { texte: valeur.texte, date: valeur.date }]];
+      return 'garde' in valeur && valeur.garde === true ? [[cle, { garde: true, date: valeur.date }]] : [];
     }));
   } catch {
     return {};
   }
+}
+
+/** Les justifications restent distinctes des clés que le sceau et l'Exporter comparent. */
+export function lireLesJustificationsDesIgnores(api: PortDeLectureDesIgnores): JustificationsDesIgnores {
+  return Object.fromEntries(Object.entries(lireLesNotesDesIgnores(api)).filter((entree): entree is [string, { texte: string; date: string }] => 'texte' in entree[1]));
+}
+
+/** Les identifiants que le designer garde tels quels : une clé d'Ignorer dont la note porte la marque « gardé ». */
+export function lireLesGardes(api: PortDeLectureDesIgnores): string[] {
+  const cles = new Set(lireLesIgnores(api));
+  return Object.entries(lireLesNotesDesIgnores(api)).filter(([cle, note]) => 'garde' in note && cles.has(cle)).map(([cle]) => cle);
 }
 
 /**

@@ -13,11 +13,13 @@
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import { creerCarteAvecJustification } from '../ignores';
+import { ACTIONS_DE_CARTE } from '../ignores/carte';
+import { creerAlerte, type TypeDAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
 
 import type { Constat } from '../../messages/commun';
 import { estEcrite } from '../../messages/corrections';
-import { analyseApplicable, enStructureLibre, type AnalyseRecue } from '../composant/analyse';
+import { analyseApplicable, selectionPermise, enStructureLibre, type AnalyseRecue } from '../composant/analyse';
 import { TEXTES } from '../textes';
 import { ACTIONS_DE_CORRECTION, carteDeCorrection } from './carte';
 import type { CarteDeCorrections, ContexteDeCartes, LigneDeCarte } from './modele';
@@ -35,6 +37,8 @@ export interface OptionsDesCorrections {
   readonly ignorer: (constats: readonly Constat[]) => void;
   /** Écarte les constats d'une carte de règles. */
   readonly ignorerLesConstats: (constats: readonly Constat[], justification: string) => void;
+  /** Garde ces constats tels quels (C87, C88, C92 à couleur liée) : ni Appliquer ni justification. */
+  readonly garder?: (constats: readonly Constat[]) => void;
   /** Appelée quand ce qui est coché change, pour que la vue Composant montre les liaisons à venir. */
   readonly auChangement: () => void;
 }
@@ -76,9 +80,22 @@ export interface Corrections {
   ouvrirPourLesCalques(calques: readonly string[]): CarteDeCorrections | null;
 }
 
-/** La ligne de réussite du lot écrit, que l'analyse périmée garde en tête de sa liste ; `null` quand aucun lot n'a été écrit. */
+/**
+ * Le ton du lot écrit : tout écrit est une réussite (`tenu`, la ligne verte), écrit en partie est à vérifier (ce qui reste sauté attend le
+ * designer), rien écrit avec des corrections sautées est bloquant (l'opération n'a pas abouti), rien écrit ni sauté est une information.
+ */
+export function tonDuLot(lot: { readonly ecrites: number; readonly sautees: number }): TypeDAlerte {
+  if (lot.sautees === 0) return lot.ecrites > 0 ? 'tenu' : 'info';
+  return lot.ecrites > 0 ? 'verifier' : 'bloquant';
+}
+
+/** La ligne du lot écrit, que l'analyse périmée garde en tête de sa liste ; `null` quand aucun lot n'a été écrit. Verte seulement quand tout est écrit. */
 export function resultatDuLotEcrit(analyse: AnalyseRecue): HTMLElement | null {
-  return analyse.lot ? creerResultat(analyse.lot.resume, analyse.lot.ecrites > 0 ? T.ctrlZ : undefined) : null;
+  const { lot } = analyse;
+  if (!lot) return null;
+  const ton = tonDuLot(lot);
+  const annulation = lot.ecrites > 0 ? T.ctrlZ : undefined;
+  return ton === 'tenu' ? creerResultat(lot.resume, annulation) : creerAlerte(ton, { texte: lot.resume, ...(annulation === undefined ? {} : { meta: annulation }) });
 }
 
 /** Le message de l'écriture en cours. */
@@ -190,6 +207,7 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
         if (id === ACTIONS_DE_CORRECTION.appliquer) ecrire(lignesCochees([carte]));
         else if (id === ACTIONS_DE_CORRECTION.selectionner) options.selectionner(carte.layers);
         else if (id === ACTIONS_DE_CORRECTION.nePlusProposer) options.ignorer(carte.constats);
+        else if (id === ACTIONS_DE_CARTE.garder) options.garder?.(carte.constats);
       },
     };
   }
@@ -200,6 +218,7 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
       cochees,
       selectionnes: options.selectionnes?.() ?? [],
       inactif: !applicable(),
+      selectionPermise: selectionPermise(entree?.analyse ?? null),
       ...(enStructureLibre(entree!.analyse) ? { sansIgnorer: true } : {}),
       ...(carte.appliquee === true ? { etat: 'appliquee' as const } : {}),
     });

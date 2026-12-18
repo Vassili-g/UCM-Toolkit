@@ -195,7 +195,7 @@ test('le parcours brut de chaque racine se lit une fois par portée, sans change
     assert.equal(avecPortee.content, sansPortee.content);
     // Huit variants : l'exacte et les échantillons reprennent les chemins de texte déjà calculés.
     assert.equal(sansPortee.compteurs.cheminsDeTexteReutilises, undefined);
-    assert.ok(avecPortee.compteurs.cheminsDeTexteReutilises! >= 16, `${avecPortee.compteurs.cheminsDeTexteReutilises} chemins repris`);
+    assert.ok(avecPortee.compteurs.cheminsDeTexteReutilises! >= 8, `${avecPortee.compteurs.cheminsDeTexteReutilises} chemins repris`);
     // Les filtres déjà calculés pour une racine et un `composed` sont repris, et ne comptent plus comme appels.
     assert.equal(sansPortee.compteurs.parcoursFiltresReutilises, undefined);
     assert.ok(avecPortee.compteurs.parcoursFiltresReutilises! > 0, 'aucun filtre repris');

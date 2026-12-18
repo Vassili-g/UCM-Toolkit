@@ -92,9 +92,9 @@ const pluriel = (nombre: number): string => (nombre > 1 ? 's' : '');
  * La ligne de réussite : ce qui est écrit, puis les corrections sautées et
  * pourquoi. `8 layers liés, 1 instance de règles créée` quand rien n'est sauté.
  */
-export function resumeDuLot(liaisons: number, regles: number, sautees: readonly { motif: string; instancesRestantes?: number }[], noms = 0, alias = 0, deliees = 0, calques = 0, expositions = 0): string {
+export function resumeDuLot(liaisons: number, regles: number, sautees: readonly { motif: string; instancesRestantes?: number; cause?: string }[], noms = 0, alias = 0, deliees = 0, calques = 0, expositions = 0): string {
   const ecrit = [
-    expositions > 0 ? `${expositions} ic?ne${pluriel(expositions)} expos?e${pluriel(expositions)}` : '',
+    expositions > 0 ? `${expositions} icône${pluriel(expositions)} exposée${pluriel(expositions)}` : '',
     liaisons > 0 ? `${liaisons} layer${pluriel(liaisons)} lié${pluriel(liaisons)}` : '',
     regles > 0 ? `${regles} instance${pluriel(regles)} de règles créée${pluriel(regles)}` : '',
     noms > 0 ? `${noms} valeur${pluriel(noms)} de variante renommée${pluriel(noms)}` : '',
@@ -111,7 +111,9 @@ export function resumeDuLot(liaisons: number, regles: number, sautees: readonly 
   const interruption = nombre === 0 ? '' : nombre === 1
     ? ' La création s’est interrompue. Une instance de règles créée pendant la tentative est restée : supprimez-la, puis recommencez.'
     : ` La création s’est interrompue. ${nombre} instances de règles créées pendant la tentative sont restées : supprimez-les, puis recommencez.`;
-  return `${ecrit === '' ? 'Aucune correction écrite' : ecrit}. ${sautees.length} correction${pluriel(sautees.length)} sautée${pluriel(sautees.length)}${raisons ? ` : ${raisons}` : ''}.${interruption}`;
+  // Le message d'une écriture qui a levé suit la raison : sans lui, « Figma a refusé l'écriture » ne dit pas quoi faire.
+  const causes = [...new Set(sautees.flatMap(({ cause }) => (cause === undefined ? [] : [cause])))].map((cause) => ` ${cause}`).join('');
+  return `${ecrit === '' ? 'Aucune correction écrite' : ecrit}. ${sautees.length} correction${pluriel(sautees.length)} sautée${pluriel(sautees.length)}${raisons ? ` : ${raisons}` : ''}.${causes}${interruption}`;
 }
 
 /** Le traitement du domaine sur des écritures données. */

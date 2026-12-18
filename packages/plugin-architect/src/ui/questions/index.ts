@@ -5,8 +5,8 @@
 import { creerCarteAvecJustification } from '../ignores';
 import { mentionDeToken, morceauMention, morceauTexte, type CarteDeConstat } from '@ucm-kit/core/referentiel';
 import type { Constat } from '../../messages/commun';
-import { analyseApplicable, enStructureLibre, type AnalyseRecue } from '../composant/analyse';
-import { sansRepetition } from '../ignores/carte';
+import { analyseApplicable, selectionPermise, enStructureLibre, type AnalyseRecue } from '../composant/analyse';
+import { ACTIONS_DE_CARTE, sansRepetition } from '../ignores/carte';
 import { morceauxAvecMentions, versLesMorceaux } from '../ignores/modele';
 import { TEXTES } from '../textes';
 import { reponsesDuGroupe, type GroupeDeQuestions } from './modele';
@@ -22,6 +22,7 @@ export interface OptionsDesQuestions {
   readonly selectionnes?: () => readonly string[];
   readonly ignorer: (constats: readonly Constat[], justification: string) => void;
   readonly nePlusProposer: (constats: readonly Constat[]) => void;
+  readonly garder?: (constats: readonly Constat[]) => void;
   readonly redessiner: () => void;
 }
 
@@ -42,7 +43,7 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
     const contexte = carte.contexte ?? { composant: carte.composant ?? '', variants: analyse?.variants ?? [], layers: new Map<string, string>() };
     const refus = analyse?.refus?.[carte.id];
     let donnees = carteDeQuestionCommune(groupe, contexte, {
-      selectionnes: options.selectionnes?.() ?? [], inactif, ...(analyse !== null && enStructureLibre(analyse) ? { sansIgnorer: true } : {}), plusTard: plusTard.has(carte.id), saisie: saisies.get(carte.id),
+      selectionnes: options.selectionnes?.() ?? [], inactif, selectionPermise: selectionPermise(analyse), ...(analyse !== null && enStructureLibre(analyse) ? { sansIgnorer: true } : {}), plusTard: plusTard.has(carte.id), saisie: saisies.get(carte.id),
       ...(refus === undefined ? {} : { refus: T.refusDeNom[refus] }),
     });
     const reponse = analyse?.repondues[carte.id];
@@ -60,6 +61,7 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
       saisieChangee(valeur) { if (!inactif) saisies.set(carte.id, valeur); },
       reponseChoisie(id) { if (!inactif) choix.set(carte.id, id); },
       action(id) {
+        if (id === 'selectionner' && selectionPermise(analyse)) { options.selectionner(layersDuGroupe(groupe)); return; }
         if (inactif) return;
         if (id === 'lier') {
           if (carte.saisie !== undefined) {
@@ -68,6 +70,7 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
           } else for (const demande of reponsesDuGroupe(groupe, choix.get(carte.id) ?? carte.principal.reponse)) options.repondre(demande.question, demande.reponse);
         } else if (id === 'annuler') for (const membre of groupe.cartes) options.annuler(membre.id);
         else if (id === 'selectionner') options.selectionner(layersDuGroupe(groupe));
+        else if (id === ACTIONS_DE_CARTE.garder) options.garder?.(groupe.cartes.map((membre) => membre.constat));
         else if (id === 'ne-plus-proposer') options.nePlusProposer(groupe.cartes.map((membre) => membre.constat));
         else if (id === 'plus-tard' || id === 'repondre-maintenant') {
           for (const membre of groupe.cartes) {

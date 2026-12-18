@@ -36,12 +36,12 @@ const racine = path.resolve(__dirname, '..');
 const { optionsDuCode } = require('../scripts/build-code.cjs') as { optionsDuCode(): Record<string, unknown> };
 
 const VALIDE = 'Validé pour l’export le 08/12/2026.';
-const OUVERTS = (n: number) => `Pas encore validé pour l’export. ${n} ${n > 1 ? 'constats ouverts' : 'constat ouvert'}.`;
+const OUVERTS = (n: number) => `Pas encore validé pour l’export. ${n} ${n > 1 ? 'points ouverts' : 'point ouvert'}.`;
 const NON_VALIDE = 'Pas validé pour l’export. Relancez l’analyse.';
 /** Les textes du témoin (titre, puis détail) de chaque état. */
 const TEMOIN = {
   valide: ['Validé pour l’export', '08/12/2026'],
-  ouverts: (n: number) => ['Pas encore validé pour l’export', `${n} ${n > 1 ? 'constats ouverts' : 'constat ouvert'}`],
+  ouverts: (n: number) => ['Pas encore validé pour l’export', `${n} ${n > 1 ? 'points ouverts' : 'point ouvert'}`],
   nonValide: ['Pas validé pour l’export', 'Relancez l’analyse'],
 };
 

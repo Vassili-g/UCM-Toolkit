@@ -3,7 +3,7 @@ import type { TextesDeCarte } from './CarteDeConstat';
 
 export const TEXTES_DE_CARTE_FR: TextesDeCarte = {
   gabarits: { correction: 'Correction', modele: 'Correction par modèle', question: 'Question' },
-  etats: { appliquee: 'Appliquée', annulee: 'Annulée dans Figma', 'plus-tard': 'Plus tard', perimee: 'À relire', ignoree: 'Ignoré dans ce fichier' },
+  etats: { appliquee: 'Appliquée', annulee: 'Annulée dans Figma', 'plus-tard': 'Plus tard', perimee: 'À relire', ignoree: 'Ignoré dans ce fichier', gardee: 'Gardé tel quel' },
   plusDActions: 'Plus d’actions',
   toutCocher: 'Tout cocher',
   seuilTenu: 'seuil tenu',

@@ -252,8 +252,13 @@ export const aplatir = (renvois: readonly RenvoiDePiece[]): RenvoiDePiece[] => r
  * d'une instance imbriquée est lui-même une copie dans le maître : `I3:1;4:2;5:3` y vaut `I4:2;5:3`, et `I3:1;4:2` y vaut `4:2`.
  */
 function idDansLeMaitre(instance: SceneNode, noeud: SceneNode): string | undefined {
-  const prefixe = `${sansI(instance.id)};`;
-  const reste = sansI(noeud.id);
+  return idDansLeMaitreDe(instance.id, noeud.id);
+}
+
+/** `idDansLeMaitre` sur les identifiants : celui de l'instance, celui du calque qu'elle copie. */
+export function idDansLeMaitreDe(instance: string, noeud: string): string | undefined {
+  const prefixe = `${sansI(instance)};`;
+  const reste = sansI(noeud);
   if (!reste.startsWith(prefixe)) return undefined;
   const id = reste.slice(prefixe.length);
   return id.includes(';') ? `I${id}` : id;

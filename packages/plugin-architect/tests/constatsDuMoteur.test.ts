@@ -6,23 +6,12 @@ import { analyserLeDessin } from '../../plugin-socle/tests/generateur/analyse';
 import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 
 import { CODES_DES_CONSTATS, type Constat } from '@ucm-kit/core/controles';
-import type { FamilleDePoint } from 'ucm-plugin-socle/src/composant/contract/famillesDePoint';
-import { phraseDe, type PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
+import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 
 import { chaineAvecLePointDuMoteur, trouverUneCollisionDEmpreinte } from '../scripts/stress/f8-analyse/operateursMoteur';
 import { TABLE_DU_MOTEUR, constatsDuMoteur, sansLesDoublonsDuMoteur, sansLesPointsDUnProprietaire } from '../src/constatsDuMoteur';
 import { ELEMENT_DE_LA_FAMILLE, elementDuConstat } from '../src/ui/panneau/elements';
-
-function moteurAvec(points: readonly PointACorriger[], noeuds: Record<number, string[]> = {}) {
-  const phrases = points.map(phraseDe);
-  return {
-    warnings: phrases,
-    parties: new Map(points.map((point, rang) => [phrases[rang], point])),
-    localisations: new Map(Object.entries(noeuds).map(([rang, ids]) => [phrases[Number(rang)], ids])),
-  };
-}
-
-const point = (famille: FamilleDePoint, titre: string, plus: Partial<PointACorriger> = {}): PointACorriger => ({ famille, titre, impact: 'Impact.', action: 'Action.', ...plus });
+import { moteurAvec, point } from './outils/moteurDeTest';
 
 test('Architect garde une seule carte pour le défaut de règles d’une pièce', async () => {
   const doc = dessinerLaboratoire('contours');
@@ -93,6 +82,9 @@ test('le code d’un point suit son sens, jamais un nom écrit par le designer (
   assert.equal(codeDe(point('disposition', 'Layer « Card » : il range 3 calques mais n’utilise pas d’auto layout, dont :', { elements: ['Badge masqué'] })), 'C42');
   assert.equal(codeDe(point('proprietes', 'Component Set « masqué » : une combinaison de valeurs de ses propriétés de variante n’a pas de variant.')), 'C34');
   assert.equal(codeDe(point('proprietes', 'Component Set « Button » : une combinaison de valeurs de ses propriétés de variante n’a pas de variant :', { elements: ['pilote=on'] })), 'C34');
+  assert.equal(codeDe(point('disposition', 'Variant « .Pastille Hover », layer « ajout » : ce layer n\'existe pas dans le variant par défaut.')), 'C42');
+  assert.equal(codeDe(point('disposition', 'Variant « Hover », layer « masqué » : dans le variant par défaut, il est posé dans « Frame 1 » ; ici, il est posé directement dans le variant.')), 'C42');
+  assert.equal(codeDe(point('proprietes', 'Component Set « Button » : 2 combinaisons de valeurs de ses propriétés de variante n\'ont pas de variant : « Pilote=on, Size=Large » et « Pilote=off, Size=Large ».')), 'C34');
   assert.equal(codeDe(point('variables', 'Layer « Variable introuvable », padding : aucune variable Figma n’est reliée.')), 'C30');
   assert.equal(codeDe(point('variables', 'Layer « Valeur introuvable », gap : aucune variable associée.')), 'C30');
   assert.equal(codeDe(point('variables', 'Layer « Card », padding : certains côtés n’ont pas de variable exploitable :', { elements: ['variable introuvable : padding-left'] })), 'C41');

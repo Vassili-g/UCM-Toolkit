@@ -16,6 +16,7 @@
 import { mentionDeCollection, mentionDesModes, mentionDeToken, morceauEmphase, morceauMention, morceauTexte, objetsRepetes, type ActionDeCarte, type CarteDeConstat, type EncartDeCarte, type LigneDeMesure, type Mention, type Morceau } from '@ucm-kit/core/referentiel';
 import { morceauxDePhrase, type DetailDePhrase } from '@ucm-kit/core/controles';
 
+import type { Constat } from '../../messages/commun';
 import type { MorceauDeLieu, VariantDuJeu } from '../composant/variants';
 import { mentionDesVariants, mentionDUneVariante, mentionDuLayerNomme } from '../mentions';
 import { TEXTES } from '../textes';
@@ -27,13 +28,15 @@ const T = TEXTES.aFaireDuComposant;
 const TE = TEXTES.elementsDuPanneau;
 
 /** Les identifiants des actions d'une carte à faire, que `GestesDeCarte.action` reçoit. */
-export const ACTIONS_DE_CARTE = { selectionner: 'selectionner', ignorer: 'ignorer', nePlusIgnorer: 'ne-plus-ignorer', proposer: 'proposer' } as const;
+export const ACTIONS_DE_CARTE = { selectionner: 'selectionner', ignorer: 'ignorer', nePlusIgnorer: 'ne-plus-ignorer', proposer: 'proposer', garder: 'garder', nePlusGarder: 'ne-plus-garder' } as const;
 
 export interface OptionsDeCarte {
   /** Les layers que le plugin a sélectionnés depuis le dernier changement de sélection de Figma. */
   readonly selectionnes: readonly string[];
-  /** L'analyse est périmée : les boutons qui agissent sont grisés. */
+  /** L'analyse est périmée ou provisoire : les boutons qui agissent sont grisés. */
   readonly inactif: boolean;
+  /** Sélectionner reste actif malgré `inactif` : l'analyse est finale, seulement périmée (`selectionPermise`). */
+  readonly selectionPermise?: boolean;
   /** Structure libre : aucune clé d'Ignorer ne s'écrit, la carte n'a ni Ignorer ni Ne plus proposer. */
   readonly sansIgnorer?: boolean;
 }
@@ -133,12 +136,32 @@ export function sansRepetition(carte: CarteDeConstat): CarteDeConstat {
   return gardees.length === carte.ou.length ? carte : { ...carte, ou: gardees };
 }
 
-export function boutonSelectionner(layers: readonly string[], phrase: string, { selectionnes, inactif }: OptionsDeCarte, principale: boolean): ActionDeCarte[] {
+const nom = (valeur: string | number | undefined): string | null => (typeof valeur === 'string' && valeur !== '' ? valeur : null);
+
+/** Le mot du geste « Garder » d'un constat : la couleur d'Icon (ou du composant posé) pour C92, le composant interne pour C87, les variants sans l'instance pour C42, la couleur sinon (C88). */
+export function libelleDeGarde(constat: Pick<Constat, 'code' | 'faits'>): string {
+  if (constat.code === 'C42') return T.garderCesVariantsSansLInstance;
+  if (constat.code === 'C92') return T.garderLaCouleurDe(nom(constat.faits.icone) ?? nom(constat.faits.composant) ?? 'Icon');
+  return constat.code === 'C87' ? T.garderLaCouleurDuComposantInterne : T.garderCetteCouleur;
+}
+
+/**
+ * Le geste « Garder » d'une carte : seulement quand chaque constat qu'elle réunit est `gardable` (couleur liée à un token). Il est le bouton
+ * principal quand la carte n'en a pas d'autre (À faire), un bouton ordinaire à côté de Lier ou d'Appliquer sinon. La structure libre n'écrit
+ * aucune clé d'Ignorer : rien à garder.
+ */
+export function actionGarder(constats: readonly Constat[], phrase: string, { inactif, sansIgnorer }: Pick<OptionsDeCarte, 'inactif' | 'sansIgnorer'>, principale: boolean): ActionDeCarte[] {
+  if (sansIgnorer === true || constats.length === 0 || !constats.every((constat) => constat.gardable === true && constat.limite !== true)) return [];
+  const libelle = libelleDeGarde(constats[0]);
+  return [{ id: ACTIONS_DE_CARTE.garder, libelle, ...(principale ? { principale: true } : {}), inactive: inactif, nomAccessible: T.garderCeConstat(libelle, phrase) }];
+}
+
+export function boutonSelectionner(layers: readonly string[], phrase: string, { selectionnes, inactif, selectionPermise }: Pick<OptionsDeCarte, 'selectionnes' | 'inactif' | 'selectionPermise'>, principale: boolean): ActionDeCarte[] {
   if (layers.length === 0) return [];
   const fait = layers.every((layer) => selectionnes.includes(layer));
   return [{
     id: ACTIONS_DE_CARTE.selectionner, libelle: fait ? TE.selectionnes : TE.selectionner, ...(principale ? { principale: true } : {}),
-    inactive: inactif || fait, nomAccessible: fait ? TE.layersSelectionnes(phrase) : TE.selectionnerLesLayers(phrase),
+    inactive: (inactif && selectionPermise !== true) || fait, nomAccessible: fait ? TE.layersSelectionnes(phrase) : TE.selectionnerLesLayers(phrase),
   }];
 }
 
@@ -174,7 +197,8 @@ function carteDuModele(carte: CarteDAFaire, modele: ModeleDeCarte, options: Opti
 }
 
 /**
- * La carte d'un constat à faire dans Figma : Sélectionner puis Ignorer. Une limite de lecture n'a pas d'Ignorer. Une carte de modèle (C81)
+ * La carte d'un constat à faire dans Figma : Sélectionner puis Ignorer. Une limite de lecture n'a pas d'Ignorer. Un constat `gardable` (C87, C88, C92
+ * avec une couleur liée) a Garder pour bouton principal, à côté de Sélectionner, et Ignorer sous « ⋯ ». Une carte de modèle (C81)
  * a « Proposer les liaisons » à la place d'Ignorer ; `proposee` dit que la demande est partie.
  */
 export function carteDeConstat(carte: CarteDAFaire, contexte: ContexteDAFaire, options: OptionsDeCarte, proposee = false): CarteDeConstat {
@@ -184,10 +208,11 @@ export function carteDeConstat(carte: CarteDAFaire, contexte: ContexteDAFaire, o
   const { ou, complements } = ouEtComplements(carte.lieu, contexte);
   const { encart, reste } = encartEtReste(complements, carte.details);
   const consequence = consequenceAvecLeReste(carte.consequence, reste);
-  const actions: ActionDeCarte[] = boutonSelectionner(carte.aSelectionner, sansPhrase, options, true);
+  const garder = actionGarder(carte.groupe, sansPhrase, options, true);
+  const actions: ActionDeCarte[] = [...garder, ...boutonSelectionner(carte.aSelectionner, sansPhrase, options, garder.length === 0)];
   if (constat.limite !== true && options.sansIgnorer !== true) {
     const seul = carte.groupe.length === 1 && constat.layers.length === 1;
-    actions.push({ id: ACTIONS_DE_CARTE.ignorer, libelle: seul ? T.ignorerCeLayer : T.ignorer, inactive: options.inactif, nomAccessible: T.ignorerCeConstat(sansPhrase) });
+    actions.push({ id: ACTIONS_DE_CARTE.ignorer, libelle: seul ? T.ignorerCeLayer : T.ignorer, ...(garder.length > 0 ? { rare: true } : {}), inactive: options.inactif, nomAccessible: T.ignorerCeConstat(sansPhrase) });
   }
   return sansRepetition({
     id: constat.id,
@@ -211,6 +236,19 @@ export function carteIgnoree(carte: CarteDAFaire, contexte: ContexteDAFaire, opt
     ou,
     quoi: carte.quoi,
     actions: [{ id: ACTIONS_DE_CARTE.nePlusIgnorer, libelle: T.nePlusIgnorer, inactive: options.inactif, nomAccessible: T.nePlusIgnorerCeConstat(carte.phrase.replace(/`/g, '')) }],
+  });
+}
+
+/** La carte d'un constat gardé tel quel : la tête verte d'une carte appliquée dit « Gardé tel quel », Ne plus garder est la seule action. */
+export function carteGardee(carte: CarteDAFaire, contexte: ContexteDAFaire, options: OptionsDeCarte): CarteDeConstat {
+  const { ou } = ouEtComplements(carte.lieu, contexte);
+  return sansRepetition({
+    id: carte.constat.id,
+    tete: { gravite: carte.constat.type },
+    etat: 'gardee',
+    ou,
+    quoi: carte.quoi,
+    actions: [{ id: ACTIONS_DE_CARTE.nePlusGarder, libelle: T.nePlusGarder, inactive: options.inactif, nomAccessible: T.nePlusGarderCeConstat(carte.phrase.replace(/`/g, '')) }],
   });
 }
 

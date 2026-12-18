@@ -9,6 +9,7 @@ import { collectionDuCatalogue, variableDuCatalogue } from '../src/controles/cat
 import { layersVisiblesDuVariant, liaisonsPropres } from '../src/controles/releve';
 import { couleurDeLiaison, fondEffectif, fondsPeintsSous, pileDePeintures, type Combinaison } from '../src/controles/accessibilite';
 import { composer } from '../src/emplois/couleur';
+import { enTeteDuCatalogueDeTest } from './aides/catalogueDeTest';
 
 const gris = (v: number) => ({ r: v, g: v, b: v, a: 1 });
 const solide = (champ: 'fills' | 'strokes', couleur: { r: number; g: number; b: number; a: number }, opacite = 1): PeintureLue =>
@@ -163,7 +164,7 @@ test('le produit des modes conserve l’ordre effectif et les faits de contraste
     id: 'C49:Label:texte', code: 'C49', type: 'corriger', famille: 'contraste', variants: ['a'], layers: ['t'],
     faits: {
       usage: 'texte', champ: 'fills', calque: 'Label', rapport: 1, seuil: 4.5, niveau: 'AA',
-      mode: 'c1 en M1, c2 en M1', autresModes: 1, premierPlan: '#FFFFFF', fond: '#FFFFFF',
+      mode: 'c1 en M1, c2 en M1', autresModes: 1, premierPlan: '#FFFFFF', fond: '#FFFFFF', paireGarantie: 'non',
       rapports: JSON.stringify([
         ['c1 en M1, c2 en M1', 1], ['c1 en M1, c2 en M0', 1],
         ['c1 en M0, c2 en M1', 21], ['c1 en M0, c2 en M0', 21],
@@ -882,11 +883,7 @@ function grisAuRapport(fond: number, cible: number): number {
 
 function themeAvecFonds(variableDuTheme: string, trait: number, fonds: Partial<CatalogueDeReference> = {}): CatalogueDeReference {
   return {
-    version: 1, library: null,
-    collections: [
-      { cle: 'ck', nom: 'theme', role: 'theme', etat: 'lue', modes: [{ id: 'l', nom: 'Light' }, { id: 'd', nom: 'Dark' }] },
-      { cle: 'cc', nom: 'components', role: 'components', etat: 'lue', modes: [{ id: 'm', nom: 'Mode 1' }] },
-    ],
+    ...enTeteDuCatalogueDeTest(),
     variables: [
       { cle: 'tv', nom: variableDuTheme, collection: 'ck', type: 'COLOR', etat: 'presente', valeurs: { l: { valeur: gris(0) }, d: { valeur: gris(trait) } } },
       { cle: 'jeton', nom: 'button/border', collection: 'cc', type: 'COLOR', etat: 'presente', valeurs: { m: { alias: 'tv' } } },
