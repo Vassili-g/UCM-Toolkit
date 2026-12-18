@@ -305,6 +305,25 @@
   display: block;
 }
 
+.config-jeu {
+  grid-template-columns: 1fr;
+  cursor: default;
+}
+
+.config-jeu .config-detail {
+  display: block;
+}
+
+.config-sous-titre {
+  margin-top: 12px;
+}
+
+/* La phrase d'une case de jeu ou d'espace passe à la ligne ; son détail reste sur une ligne. */
+.config-champ .config-detail,
+.config-espaces .config-detail {
+  white-space: nowrap;
+}
+
 .config-detail,
 .config-renommage {
   color: var(--texte-second);

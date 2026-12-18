@@ -80,6 +80,32 @@ export const TEXTES_STRUCTURE = {
     garderCeLienPour: (nom: string): string => `Garder ce lien : ${nom}`,
     garderCetteDifferencePour: (nom: string): string => `Garder cette différence : ${nom}`,
   },
+  // Les jeux de styles et les textes des variables de la Configuration (P46, 5.14) : le style dont un champ coché diffère, le texte avec une espace au bord.
+  jeuDeStyles: {
+    /** Pour chaque champ : sujet de la phrase, complément, « le même », « identique », participe de « lié à » et fin du geste (« elle est voulue »). */
+    champs: {
+      famille: { sujet: 'La police', complement: 'la police', meme: 'la même police', identique: 'une police identique', lie: 'liée à ', voulue: 'si elle est voulue' },
+      graisse: { sujet: 'La graisse', complement: 'la graisse', meme: 'la même graisse', identique: 'une graisse identique', lie: 'liée à ', voulue: 'si elle est voulue' },
+      taille: { sujet: 'La taille', complement: 'la taille', meme: 'la même taille', identique: 'une taille identique', lie: 'liée à ', voulue: 'si elle est voulue' },
+      interligne: { sujet: 'L’interligne', complement: 'l’interligne', meme: 'le même interligne', identique: 'un interligne identique', lie: 'lié à ', voulue: 's’il est voulu' },
+      espacement: { sujet: 'L’espacement des lettres', complement: 'l’espacement des lettres', meme: 'le même espacement des lettres', identique: 'un espacement des lettres identique', lie: 'lié à ', voulue: 's’il est voulu' },
+      'espacement-des-paragraphes': { sujet: 'L’espacement des paragraphes', complement: 'l’espacement des paragraphes', meme: 'le même espacement des paragraphes', identique: 'un espacement des paragraphes identique', lie: 'lié à ', voulue: 's’il est voulu' },
+      'retrait-des-paragraphes': { sujet: 'Le retrait des paragraphes', complement: 'le retrait des paragraphes', meme: 'le même retrait des paragraphes', identique: 'un retrait des paragraphes identique', lie: 'lié à ', voulue: 's’il est voulu' },
+    } as Readonly<Record<string, { readonly sujet: string; readonly complement: string; readonly meme: string; readonly identique: string; readonly lie: string; readonly voulue: string }>>,
+    automatique: 'automatique',
+    debut: (sujet: string): string => `${sujet} de ce style est `,
+    autresDAccord: (jeu: string, complement: string): string => `. Les autres styles du jeu ${jeu} ont ${complement} `,
+    autresEnDesaccord: (jeu: string, meme: string): string => `. Les styles du jeu ${jeu} n’ont pas ${meme}.`,
+    choix: (identique: string): string => ` Vous avez choisi ${identique} dans chaque jeu.`,
+    geste: (complement: string, voulue: string): string => `Changez ${complement} du style dans Figma ou cliquez sur « Garder cette différence » ${voulue}`,
+    espace: {
+      quand: (debut: boolean, fin: boolean): string => (debut && fin ? 'commence et finit' : debut ? 'commence' : 'finit'),
+      phrase: (quand: string, mode: string): string => `Le texte de cette variable ${quand} par une espace dans le mode ${mode}. Vous avez choisi des textes sans espace au début ni à la fin.`,
+      geste: 'Retirez l’espace dans la fenêtre Variables ou cliquez sur « Garder cette espace » si elle est voulue',
+      garderCetteEspace: 'Garder cette espace',
+      garderCetteEspacePour: (nom: string): string => `Garder cette espace : ${nom}`,
+    },
+  },
   paletteSansLeRole: { debut: 'Cette palette n’a pas ', fin: '.' },
   sansJumelle: ' Aucune variable de cette palette n’est liée à une variable de brands ou utility.',
   prefixesMultiples: ' Les variables de cette palette sont liées à plusieurs groupes de nuances.',

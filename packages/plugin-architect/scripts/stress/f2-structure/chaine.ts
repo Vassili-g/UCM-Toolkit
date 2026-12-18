@@ -24,7 +24,7 @@ import type { DemandeDeStructure, MessageDeStructure } from '../../../src/messag
 import { reinitialiserLAnalyse } from '../../../src/sandbox/analyse';
 import type { Contexte } from '../../../src/sandbox/contexte';
 import { traiterAvec, type Acces } from '../../../src/sandbox/structure';
-import { GROUPES, lireLesConstats, lireLesCorrections, lireLInformationDuTheme, type Noms } from '../../../src/ui/structure/lecture';
+import { GROUPES_DES_CARTES, lireLesConstats, lireLesCorrections, lireLInformationDuTheme, type Noms } from '../../../src/ui/structure/lecture';
 import { TEXTES } from '../../../src/ui/textes';
 import { comme, ElementDeTest, poserLeDom } from '../../../../plugin-socle/tests/aides/domDeTest';
 import { casesDeLignes } from '../../../tests/outils/casesDeLignes';
@@ -357,7 +357,7 @@ export function controlerLesGenres(constats: readonly Constat[], noms: Noms): Ve
     vus.add(genre);
     const lus = lireLesConstats([sansCorrection(constat)], noms);
     const informationDuTheme = constat.faits.genre === 'theme-non-reconnu' && lireLInformationDuTheme([constat]) !== null;
-    verifier(v, informationDuTheme || (lus.length === 1 && GROUPES.includes(lus[0].groupe)), {
+    verifier(v, informationDuTheme || (lus.length === 1 && GROUPES_DES_CARTES.includes(lus[0].groupe)), {
       propriete: 'P10', sorte: 'genre-non-declare',
       detail: `${genre} (${constat.id}) n'a ni genre déclaré ni groupe : sans correction, l'écran ne l'affiche pas`,
     });

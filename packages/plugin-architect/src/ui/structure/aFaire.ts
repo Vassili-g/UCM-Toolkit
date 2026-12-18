@@ -21,7 +21,7 @@ import type { JustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignore
 import { TEXTES } from '../textes';
 import { creerHoteDeCartes, type CarteDeSection } from '../virtualisation';
 import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure, carteDuConstatIgnore, carteDuRoleIgnore, choixDeLaReponse, creerIntertitre, sEcrit } from './carte';
-import { GROUPES, type ConstatAFaire, type GroupeDeConstat } from './lecture';
+import { GROUPES_DES_CARTES, type ConstatAFaire, type GroupeDeCarte, type GroupeDeConstat } from './lecture';
 
 /** Les actions d'une carte à faire qui ignorent : le champ Justification les précède toutes. */
 const ACTIONS_QUI_IGNORENT: readonly string[] = ['ignorer', ACTIONS_DE_STRUCTURE.ignorerPourLaPalette, ACTIONS_DE_STRUCTURE.ignorerDansLeFichier];
@@ -46,6 +46,8 @@ export interface GestesDIgnorer {
   readonly fusionner?: (constat: string, garder: string) => void;
   /** Garde l'écart de deux groupes à comparer que le constat signale (5.7-D) ; absent, la carte reste sans bouton Garder qui écrive. */
   readonly garderUnEcart?: (constat: string) => void;
+  /** Garde le style qui diffère de son jeu ou le texte qui a une espace au bord (5.14) ; absent, la carte reste sans bouton Garder qui écrive. */
+  readonly garderUnEcartDeJeu?: (constat: string) => void;
 }
 
 export interface AFaire {
@@ -64,7 +66,7 @@ interface CartePosee {
 }
 
 export function monterAFaire(
-  hotes: Readonly<Record<GroupeDeConstat, HTMLElement>>,
+  hotes: Readonly<Record<GroupeDeConstat, HTMLElement>> & { readonly textes?: HTMLElement },
   hoteDesIgnores: HTMLElement,
   ouvrirLaFiche: (variable: { nom: string; cle: string | null }) => void,
   gestes: GestesDIgnorer,
@@ -78,7 +80,7 @@ export function monterAFaire(
   let justificationsDesRoles: Readonly<Record<string, string>> = {};
   /** Les réponses choisies par le designer : un nouveau message ne les efface pas. */
   const choisies = new Map<string, string>();
-  const lignes = Object.fromEntries(GROUPES.map((groupe) => [groupe, creerHoteDeCartes(hotes[groupe], questionsSeules)])) as Record<GroupeDeConstat, ReturnType<typeof creerHoteDeCartes>>;
+  const lignes = Object.fromEntries(GROUPES_DES_CARTES.flatMap((groupe) => (hotes[groupe] === undefined ? [] : [[groupe, creerHoteDeCartes(hotes[groupe], questionsSeules)]]))) as Partial<Record<GroupeDeCarte, ReturnType<typeof creerHoteDeCartes>>>;
   const ligneDesIgnores = creerHoteDeCartes(hoteDesIgnores);
   let figees = false;
   let posees: CartePosee[] = [];
@@ -100,7 +102,7 @@ export function monterAFaire(
       },
       action(id) {
         if (id === ACTIONS_DE_STRUCTURE.ouvrirLaFiche && constat.variable) ouvrirLaFiche(constat.variable);
-        else if (id === ACTIONS_DE_STRUCTURE.garderUnEcart) gestes.garderUnEcart?.(constat.id);
+        else if (id === ACTIONS_DE_STRUCTURE.garderUnEcart) (constat.ecart === 'jeu' || constat.ecart === 'espace' ? gestes.garderUnEcartDeJeu : gestes.garderUnEcart)?.(constat.id);
         else if (id === ACTIONS_DE_STRUCTURE.choisir) {
           const choix = choixDeLaReponse(constat, choisies.get(constat.id));
           if (choix?.lien) gestes.repondreAuLien?.(choix.lien.constat, choix.lien.choix);
@@ -150,9 +152,9 @@ export function monterAFaire(
       justifications = ignores?.justifications ?? {};
       justificationsDesRoles = ignores?.justificationsDesRoles ?? {};
       posees = [];
-      for (const groupe of GROUPES) {
+      for (const groupe of GROUPES_DES_CARTES) {
         const duGroupe = (constats ?? []).filter((constat) => constat.groupe === groupe);
-        lignes[groupe].poser(duGroupe.map((constat): CarteDeSection => ({
+        lignes[groupe]?.poser(duGroupe.map((constat): CarteDeSection => ({
           cle: constat.id,
           question: questions.has(constat.id),
           creer: () => suivre(() => dessinerLaCarte(constat, questions.has(constat.id))),

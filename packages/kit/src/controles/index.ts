@@ -47,6 +47,7 @@ export { candidatsDeModele, constatsDeModele, proposerLaPropagation, type Candid
 export { controlerLeTheme, controlerLeThemeParEtapes, controlerLesModes } from './theme.js';
 export { controlerLesAliasAttendus, lireLesReglesDAlias, reglesDAliasProposees, texteDesReglesDAlias, type RegleDAlias, type RegleProposee } from './aliasEntreCollections.js';
 export { GRAPPE_MAXIMALE, RECOUVREMENT_MINIMUM, VARIABLES_MINIMUM_PAR_GROUPE, ajouterUneException, choisirPourUnePaire, controlerLesPairesDeGroupes, lireLesChoixDePaires, pairesDeGroupesAProposer, texteDesChoixDePaires, type ChoixDeLaPaire, type ChoixDePaire, type PaireProposee } from './pairesDeGroupes.js';
+export { CHAMPS_DE_JEU, SANS_CHOIX_DE_JEUX, ajouterUneExceptionDeJeu, cocherLesEspaces, cocherUnChamp, compterLesChamps, compterLesEspaces, controlerLesEspaces, controlerLesJeuxDeStyles, jeuxDeStyles, jeuxProposes, lireLeChoixDesJeux, texteDuChoixDesJeux, type ChampDeJeu, type ChoixDesJeux, type CompteDeChamp, type ExceptionDeJeu, type ExceptionDeStyle, type ExceptionDEspace, type JeuDeStyles, type JeuPropose } from './jeuxDeStyles.js';
 export { controlerLaStructure, controlerLaStructureParEtapes, controlerLeCatalogue, controlerLesAliasesManquants, controlerLesGenresPhysiques } from './structure.js';
 export { corrigerLaQuestionDeNom, sansLesNomsDejaJuges } from './vocabulaireDuCatalogue.js';
 export { TEXTES_DU_VOCABULAIRE } from './textesDesConstats.js';

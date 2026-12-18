@@ -16,18 +16,24 @@ import type { Index } from '../../indexation';
 import type { Constat, Correction } from '../../messages/commun';
 import { hexaDeCouleur } from '../../modele';
 import { TEXTES } from '../textes';
+import { TEXTES_STYLES } from '../textes/stylesEnDur';
 import { lireLesStylesLies, type CarteDeStyleLie } from './stylesLies';
 
 /** Un morceau de phrase : du texte, ou un chemin que l'écran met en forme. */
 export type Morceau = string | { readonly chemin: string };
 
 /** Un morceau de lieu : un morceau de phrase, un mode (de `collection`, `theme` par défaut), ou une valeur lue. */
-export type MorceauDeLieu = Morceau | { readonly mode: string; readonly collection?: string } | { readonly valeur: string };
+export type MorceauDeLieu = Morceau | { readonly mode: string; readonly collection?: string } | { readonly valeur: string } | { readonly style: string };
 
 /** L'ordre des intertitres de « À faire dans Figma ». */
 export const GROUPES = ['manquantes', 'crans', 'alias', 'modes', 'valeurs', 'couches', 'types', 'rangement', 'scopes'] as const;
 
 export type GroupeDeConstat = (typeof GROUPES)[number];
+
+/** Les groupes qui reçoivent des cartes : ceux des intertitres, puis `textes`, la catégorie des styles de texte (C95, C96), où se rangent aussi les jeux de styles et les textes des variables (5.14). */
+export const GROUPES_DES_CARTES = [...GROUPES, 'textes'] as const;
+
+export type GroupeDeCarte = (typeof GROUPES_DES_CARTES)[number];
 
 /** La collection des variables de palette dans les phrases de C82, que le fait `groupe` ne nomme pas. */
 const COLLECTION_DU_THEME = 'theme';
@@ -55,7 +61,7 @@ export interface ConstatAFaire {
   readonly id: string;
   readonly constat?: Constat;
   readonly type: TypeDAlerte;
-  readonly groupe: GroupeDeConstat;
+  readonly groupe: GroupeDeCarte;
   readonly phrase: readonly Morceau[];
   readonly lieu: readonly MorceauDeLieu[];
   /** Où le régler dans Figma ; `null` quand le constat n'a pas de geste à dire. */
@@ -63,8 +69,11 @@ export interface ConstatAFaire {
   readonly faits: readonly FaitDeConstat[];
   /** La variable que « Ouvrir la fiche » désigne ; `null` quand le constat n'en désigne pas une seule. */
   readonly variable: { readonly nom: string; readonly cle: string | null } | null;
-  /** Un écart de deux groupes à comparer (5.7-D) que le designer peut garder : « Garder ce lien » pour un alias, « Garder cette différence » pour un nom. Absent pour tout autre constat. */
-  readonly ecart?: 'lien' | 'difference';
+  /**
+   * Un écart que le designer peut garder : « Garder ce lien » pour un alias entre deux groupes comparés, « Garder cette différence » pour un nom d'un seul
+   * côté (5.7-D) ou pour un style qui diffère de son jeu (`jeu`, 5.14), « Garder cette espace » pour un texte (`espace`, 5.14). Absent pour tout autre constat.
+   */
+  readonly ecart?: 'lien' | 'difference' | 'jeu' | 'espace';
   /** Le rôle du thème qu'une palette n'a pas (`surface/subtle`), pour Ignorer « Dans tout le fichier » ; `null` pour tout autre constat. */
   readonly role: string | null;
   /** Les réponses d'une question, sans aucune cochée ; vide pour un constat sans choix. */
@@ -85,20 +94,20 @@ export interface ConstatAFaire {
 }
 
 type GenreDeConstat =
-  | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias' | 'alias-attendu' | 'alias-entre-groupes' | 'nom-d-un-seul-cote'
+  | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias' | 'alias-attendu' | 'alias-entre-groupes' | 'nom-d-un-seul-cote' | 'style-hors-du-jeu' | 'texte-avec-espace'
   | 'variable-absente' | 'cran-absent' | 'cran' | 'couche' | 'valeur-directe' | 'mode-du-theme' | 'type' | 'mal-rangee'
   | 'variable-inconnue' | 'rampe-autre-palette' | 'branche-de-mode' | 'sens-partage' | 'theme-en-double' | 'role-en-double' | 'cible-inaccessible'
   | 'theme-non-reconnu' | 'scopes' | 'lien-manquant' | 'lien-a-corriger' | 'palette-a-choisir' | 'charte-a-choisir' | 'rampe-a-completer' | 'alias-de-composant' | 'vocabulaire-du-nom';
 
 const GENRES_DECLARES: readonly GenreDeConstat[] = [
   'vocabulaire-du-nom',
-  'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias', 'alias-attendu', 'alias-entre-groupes', 'nom-d-un-seul-cote',
+  'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias', 'alias-attendu', 'alias-entre-groupes', 'nom-d-un-seul-cote', 'style-hors-du-jeu', 'texte-avec-espace',
   'variable-absente', 'cran-absent', 'cran', 'couche', 'valeur-directe', 'mode-du-theme', 'type', 'mal-rangee',
   'variable-inconnue', 'rampe-autre-palette', 'branche-de-mode', 'sens-partage', 'theme-en-double', 'role-en-double', 'cible-inaccessible',
   'theme-non-reconnu', 'scopes', 'lien-manquant', 'lien-a-corriger', 'palette-a-choisir', 'charte-a-choisir', 'rampe-a-completer', 'alias-de-composant',
 ];
 
-const GROUPE_DU_GENRE: Readonly<Record<GenreDeConstat, GroupeDeConstat>> = {
+const GROUPE_DU_GENRE: Readonly<Record<GenreDeConstat, GroupeDeCarte>> = {
   'vocabulaire-du-nom': 'rangement',
   'alias-supprime': 'alias',
   'library-inactive': 'alias',
@@ -128,6 +137,8 @@ const GROUPE_DU_GENRE: Readonly<Record<GenreDeConstat, GroupeDeConstat>> = {
   'alias-attendu': 'alias',
   'alias-entre-groupes': 'alias',
   'nom-d-un-seul-cote': 'modes',
+  'style-hors-du-jeu': 'textes',
+  'texte-avec-espace': 'textes',
 };
 
 /** Ce que l'écran sait du relevé : le nom entier d'une variable par sa clé, et sa clé par son nom entier. */
@@ -226,7 +237,7 @@ interface Lecture {
 
 /** Les genres dont le fait `variable` n'est pas une variable à ouvrir : un rôle, une liste ou rien. */
 const SANS_VARIABLE: readonly GenreDeConstat[] = [
-  'doublons', 'variable-absente', 'cran-absent', 'mode-du-theme', 'branche-de-mode', 'sens-partage', 'theme-en-double', 'role-en-double', 'cible-inaccessible', 'theme-non-reconnu',
+  'doublons', 'style-hors-du-jeu', 'variable-absente', 'cran-absent', 'mode-du-theme', 'branche-de-mode', 'sens-partage', 'theme-en-double', 'role-en-double', 'cible-inaccessible', 'theme-non-reconnu',
 ];
 
 const libelleDuMode = (nom: string): string => TEXTES.libelleDuMode(modeDuThemeReconnu(nom) ?? nom);
@@ -326,6 +337,32 @@ function gesteDUnAliasAttendu(constat: Constat): string {
   return [...(saisis === 0 ? [] : [T.gesteSaisie(cible, saisis)]), ...(ailleurs === 0 ? [] : [T.gesteAilleurs(cible, ailleurs)])].join('. ');
 }
 
+/** La valeur d'un champ de style telle que le kit la donne (`nature`, `valeur`) : le texte, une longueur, « automatique » ou la variable qui le lie. */
+function valeurDUnChamp(champ: { readonly lie: string }, nature: string, valeur: string): readonly Morceau[] {
+  if (nature === 'lie') return [champ.lie, { chemin: valeur }];
+  if (nature === 'px') return [TEXTES_STYLES.pixels(Number(valeur))];
+  if (nature === '%') return [TEXTES_STYLES.pourcentage(Number(valeur))];
+  return [nature === 'auto' ? TEXTES.jeuDeStyles.automatique : valeur];
+}
+
+/** La phrase d'un style dont un champ coché diffère de son jeu : sa valeur, celle des autres styles quand ils s'accordent, puis le choix du designer. */
+function phraseDUnStyleDuJeu(constat: Constat): readonly Morceau[] {
+  const T = TEXTES.jeuDeStyles;
+  const champ = T.champs[fait(constat, 'champ')];
+  if (champ === undefined) return [];
+  const jeu = fait(constat, 'jeu');
+  const ici = valeurDUnChamp(champ, fait(constat, 'nature'), fait(constat, 'valeur'));
+  const autres = fait(constat, 'autresDAccord') === 'oui'
+    ? [T.autresDAccord(jeu, champ.complement), ...valeurDUnChamp(champ, fait(constat, 'natureDesAutres'), fait(constat, 'valeurDesAutres')), '.']
+    : [T.autresEnDesaccord(jeu, champ.meme)];
+  return [T.debut(champ.sujet), ...ici, ...autres, T.choix(champ.identique)].reduce<Morceau[]>((fusionnes, morceau) => {
+    const dernier = fusionnes[fusionnes.length - 1];
+    if (typeof morceau === 'string' && typeof dernier === 'string') fusionnes[fusionnes.length - 1] = dernier + morceau;
+    else fusionnes.push(morceau);
+    return fusionnes;
+  }, []);
+}
+
 function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
   const { constat } = lecture;
   switch (genre) {
@@ -367,6 +404,12 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
       const T = TEXTES.paireDeGroupes;
       const proche = fait(constat, 'proche');
       return [T.nomAbsent(fait(constat, 'autreGroupe'), fait(constat, 'nom')), ...(proche === '' ? [] : [` ${T.nomProche}`, { chemin: proche }, '.'] as const)];
+    }
+    case 'style-hors-du-jeu':
+      return phraseDUnStyleDuJeu(constat);
+    case 'texte-avec-espace': {
+      const T = TEXTES.jeuDeStyles.espace;
+      return [T.phrase(T.quand(fait(constat, 'debut') === 'oui', fait(constat, 'fin') === 'oui'), fait(constat, 'mode'))];
     }
     case 'variable-absente': {
       const raison = fait(constat, 'raison');
@@ -465,6 +508,12 @@ function statutDe(genre: GenreDeConstat, lecture: Lecture): string | null {
       return TEXTES.paireDeGroupes.gesteDuLien(fait(constat, 'groupe'));
     case 'nom-d-un-seul-cote':
       return TEXTES.paireDeGroupes.gesteDeLaDifference;
+    case 'style-hors-du-jeu': {
+      const champ = TEXTES.jeuDeStyles.champs[fait(constat, 'champ')];
+      return champ === undefined ? null : TEXTES.jeuDeStyles.geste(champ.complement, champ.voulue);
+    }
+    case 'texte-avec-espace':
+      return TEXTES.jeuDeStyles.espace.geste;
     case 'doublons':
       return null;
     case 'variable-absente':
@@ -573,6 +622,8 @@ function lieuDe(genre: GenreDeConstat, lecture: Lecture): readonly MorceauDeLieu
     case 'sens-partage':
     case 'alias-de-composant':
       return [leMode(constat)];
+    case 'style-hors-du-jeu':
+      return [{ style: fait(constat, 'style') }];
     case 'cran':
       return variable ? [{ chemin: variable.nom }, ...(estLeTexteDesBoutons(lecture) ? [', ', leMode(constat)] : [])] : [];
     case 'role-en-double':
@@ -659,13 +710,13 @@ export function lireLesConstats(constats: readonly Constat[], noms: Noms): reado
       ...(ciblage === undefined ? {} : { ciblage }),
       faits: faitsDe(genre, lecture),
       variable: SANS_VARIABLE.includes(genre) || variable === null ? null : { nom: variable.nom, cle: variable.cle },
-      ...(genre === 'alias-entre-groupes' ? { ecart: 'lien' as const } : genre === 'nom-d-un-seul-cote' ? { ecart: 'difference' as const } : {}),
+      ...(genre === 'alias-entre-groupes' ? { ecart: 'lien' as const } : genre === 'nom-d-un-seul-cote' ? { ecart: 'difference' as const } : genre === 'style-hors-du-jeu' ? { ecart: 'jeu' as const } : genre === 'texte-avec-espace' ? { ecart: 'espace' as const } : {}),
       role: genre === 'variable-absente' ? (variableDuThemeReconnue(fait(constat, 'variable')) ?? null) : null,
       choix: choixDe(genre, lecture),
       variables: [],
     });
   }
-  return GROUPES.flatMap((groupe) => lus.filter((lu) => lu.groupe === groupe));
+  return GROUPES_DES_CARTES.flatMap((groupe) => lus.filter((lu) => lu.groupe === groupe));
 }
 
 /** L'information de QV-4 : aucune collection n'est reconnue comme `theme`. Elle se montre en tête du mode Tokens, hors des cartes ; `null` sans ce constat. */

@@ -1,0 +1,219 @@
+/**
+ * P46, lot 5.14 : les jeux de styles de la déclaration E. Des styles de texte dont le nom ne diffère que par un dossier (`Bureau/Titre/Grand`,
+ * `Tablette/Titre/Grand`) forment un jeu ; le designer coche les champs qui restent identiques dans chaque jeu, et la règle des espaces juge
+ * les textes des variables. Dossiers, styles et variables inventés.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { CHAMPS_DES_STYLES } from '../src/referentiel/architecture.js';
+import {
+  ajouterUneExceptionDeJeu, CHAMPS_DE_JEU, compterLesChamps, compterLesEspaces, controlerLesEspaces, controlerLesJeuxDeStyles, jeuxDeStyles, jeuxProposes,
+  lireLeChoixDesJeux, texteDuChoixDesJeux, type CatalogueDeReference, type ChoixDesJeux, type LiaisonDeStyle, type StyleDeTexteLu, type StyleLocalLu,
+} from '../src/controles/index.js';
+
+const style = (nom: string, plus: Partial<StyleDeTexteLu> = {}): StyleDeTexteLu => ({
+  sorte: 'texte', id: `S:${nom}`, nom, famille: 'Inter', graisse: 'Bold', taille: 16, interligne: { unite: 'PIXELS', valeur: 24 }, espacement: { unite: 'PIXELS', valeur: 0 }, liees: [], ...plus,
+});
+const liaison = (champ: string, cle: string, nom: string): LiaisonDeStyle => ({ champ, variable: { id: `VariableID:${cle}`, cle, nom, collection: 'Texte', type: 'STRING', distante: false } });
+const graisseLiee = (cle: string, nom: string): Partial<StyleDeTexteLu> => ({ liees: ['fontStyle'], liaisons: [liaison('fontStyle', cle, nom)] });
+const ombre = (nom: string): StyleLocalLu => ({ sorte: 'ombre', id: `O:${nom}`, nom, effets: [] });
+
+const DOSSIERS = ['Bureau', 'Tablette', 'Mobile'];
+const dansChaqueDossier = (nom: string, plus: (dossier: string) => Partial<StyleDeTexteLu> = () => ({})): StyleDeTexteLu[] => DOSSIERS.map((dossier) => style(`${dossier}/${nom}`, plus(dossier)));
+const choix = (plus: Partial<ChoixDesJeux> = {}): ChoixDesJeux => ({ champs: [], espaces: false, exceptions: [], ...plus });
+
+// ---------- La formation ----------
+
+test('trois dossiers de trois styles forment trois jeux de trois styles', () => {
+  const jeux = jeuxDeStyles([...dansChaqueDossier('Titre/Grand'), ...dansChaqueDossier('Titre/Moyen'), ...dansChaqueDossier('Corps/Normal')]);
+  assert.deepEqual(jeux.map(({ nom, dossiers, styles }) => [nom, dossiers, styles.length]), [
+    ['Titre/Grand', DOSSIERS, 3], ['Titre/Moyen', DOSSIERS, 3], ['Corps/Normal', DOSSIERS, 3],
+  ]);
+});
+
+test('un style présent dans deux dossiers seulement forme un jeu de deux, et un style seul ne forme aucun jeu', () => {
+  const jeux = jeuxDeStyles([...dansChaqueDossier('Titre/Grand'), style('Bureau/Corps/Normal'), style('Tablette/Corps/Normal'), style('Legende')]);
+  assert.deepEqual(jeux.map(({ nom, dossiers, styles }) => [nom, dossiers, styles.length]), [['Titre/Grand', DOSSIERS, 3], ['Corps/Normal', ['Bureau', 'Tablette'], 2]]);
+  assert.deepEqual(jeuxDeStyles([style('Legende'), style('Bureau/Legende')]), []);
+  assert.deepEqual(jeuxDeStyles([style('Legende')]), []);
+});
+
+test('deux rangs de dossier qui forment des jeux : celui qui couvre le plus de styles l’emporte, et un style n’entre que dans un jeu', () => {
+  const jeux = jeuxDeStyles([...dansChaqueDossier('Titre/Grand'), style('Bureau/Corps/Grand')]);
+  assert.deepEqual(jeux.map(({ nom, dossiers }) => [nom, dossiers]), [['Titre/Grand', DOSSIERS]]);
+  const parRang = jeuxDeStyles([style('Titre/Bureau/Grand'), style('Titre/Mobile/Grand'), style('Titre/Tablette/Grand'), style('Corps/Bureau/Grand')]);
+  assert.deepEqual(parRang.map(({ nom, dossiers }) => [nom, dossiers]), [['Titre/Grand', ['Bureau', 'Mobile', 'Tablette']]]);
+});
+
+test('un segment commun à tous les styles ne forme aucun jeu', () => {
+  assert.deepEqual(jeuxDeStyles([style('Texte/Titre'), style('Texte/Corps'), style('Texte/Legende')]), []);
+});
+
+test('un style d’ombre n’entre dans aucun jeu', () => {
+  const jeux = jeuxDeStyles([...dansChaqueDossier('Titre/Grand'), ombre('Bureau/Carte/Haute'), ombre('Tablette/Carte/Haute')]);
+  assert.deepEqual(jeux.map(({ nom }) => nom), ['Titre/Grand']);
+  assert.deepEqual(jeuxDeStyles([ombre('Bureau/Carte/Haute'), ombre('Tablette/Carte/Haute')]), []);
+});
+
+test('les champs de jeu sont ceux du référentiel pour un style de texte', () => {
+  const du = (champ: string) => CHAMPS_DES_STYLES.texte.some((definition) => definition.champ === champ);
+  assert.equal(CHAMPS_DE_JEU.length, CHAMPS_DES_STYLES.texte.length);
+  assert.deepEqual(CHAMPS_DE_JEU.map(({ champ }) => du(champ)), CHAMPS_DE_JEU.map(() => true));
+  assert.deepEqual(CHAMPS_DE_JEU.map(({ cle }) => cle), ['famille', 'graisse', 'taille', 'interligne', 'espacement', 'espacement-des-paragraphes', 'retrait-des-paragraphes']);
+});
+
+// ---------- Le compte ----------
+
+/** Trois jeux : la graisse de Titre/Grand est liée à Texte/graisse/medium à Tablette, et à Texte/graisse/bold ailleurs ; la taille de Corps/Normal change à Mobile. */
+const troisJeux = (): StyleDeTexteLu[] => [
+  ...dansChaqueDossier('Titre/Grand', (dossier) => graisseLiee(dossier === 'Tablette' ? 'k-medium' : 'k-bold', dossier === 'Tablette' ? 'graisse/medium' : 'graisse/bold')),
+  ...dansChaqueDossier('Titre/Moyen', () => graisseLiee('k-bold', 'graisse/bold')),
+  ...dansChaqueDossier('Corps/Normal', (dossier) => ({ ...graisseLiee('k-bold', 'graisse/bold'), taille: dossier === 'Mobile' ? 14 : 16 })),
+];
+
+test('chaque champ compte les jeux où il est identique, un champ lié se comparant par sa variable', () => {
+  const compte = (champ: string) => compterLesChamps(jeuxDeStyles(troisJeux())).find((entree) => entree.cle === champ);
+  assert.deepEqual(compte('graisse'), { cle: 'graisse', identiques: 2, sur: 3 });
+  assert.deepEqual(compte('famille'), { cle: 'famille', identiques: 3, sur: 3 });
+  assert.deepEqual(compte('taille'), { cle: 'taille', identiques: 2, sur: 3 });
+  assert.deepEqual(compterLesChamps(jeuxDeStyles(troisJeux())).map(({ cle }) => cle), CHAMPS_DE_JEU.map(({ cle }) => cle));
+  assert.deepEqual(compterLesChamps([]).map(({ identiques, sur }) => [identiques, sur]), CHAMPS_DE_JEU.map(() => [0, 0]));
+});
+
+test('un champ lié dans un style et en dur dans un autre est différent ; deux styles liés à la même variable sont identiques', () => {
+  const jeux = jeuxDeStyles([style('Bureau/Titre/Grand', graisseLiee('k-bold', 'graisse/bold')), style('Mobile/Titre/Grand')]);
+  assert.equal(compterLesChamps(jeux).find(({ cle }) => cle === 'graisse')!.identiques, 0);
+  const liees = jeuxDeStyles([style('Bureau/Titre/Grand', graisseLiee('k-bold', 'graisse/bold')), style('Mobile/Titre/Grand', graisseLiee('k-bold', 'graisse/bold'))]);
+  assert.equal(compterLesChamps(liees).find(({ cle }) => cle === 'graisse')!.identiques, 1);
+});
+
+test('les longueurs et les pourcentages se comparent comme C95 : par leur mesure en pixels', () => {
+  const pixels = style('Bureau/Titre/Grand', { interligne: { unite: 'PIXELS', valeur: 24 } });
+  const pourcent = style('Mobile/Titre/Grand', { interligne: { unite: 'PERCENT', valeur: 150 } });
+  assert.equal(compterLesChamps(jeuxDeStyles([pixels, pourcent])).find(({ cle }) => cle === 'interligne')!.identiques, 1);
+  const autre = style('Mobile/Titre/Grand', { interligne: { unite: 'PERCENT', valeur: 140 } });
+  assert.equal(compterLesChamps(jeuxDeStyles([pixels, autre])).find(({ cle }) => cle === 'interligne')!.identiques, 0);
+  const zero = style('Mobile/Titre/Grand', { espacement: { unite: 'PIXELS', valeur: -0.5 } });
+  assert.equal(compterLesChamps(jeuxDeStyles([pixels, zero])).find(({ cle }) => cle === 'espacement')!.identiques, 0);
+});
+
+test('un jeu propose son nom, ses dossiers, ses styles et ses différences gardées', () => {
+  const exceptions = [{ style: 'Tablette/Titre/Grand', champ: 'graisse' as const }, { style: 'Bureau/Titre/Moyen', champ: 'taille' as const }, { variable: 'Textes/Contenu/bouton/envoyer', mode: 'Clair' }];
+  assert.deepEqual(jeuxProposes(jeuxDeStyles(troisJeux()), choix({ exceptions })).map(({ nom, dossiers, nombre, gardees }) => [nom, dossiers.length, nombre, gardees]), [
+    ['Titre/Grand', 3, 3, 1], ['Titre/Moyen', 3, 3, 1], ['Corps/Normal', 3, 3, 0],
+  ]);
+});
+
+// ---------- Les constats d'un jeu ----------
+
+const constatsDe = (styles: readonly StyleLocalLu[], plus: Partial<ChoixDesJeux>) => controlerLesJeuxDeStyles(styles, choix(plus));
+
+test('Graisse cochée : le style Medium reçoit la carte, les deux autres rien', () => {
+  const [carte, ...autres] = constatsDe(troisJeux(), { champs: ['graisse'] });
+  assert.equal(autres.length, 0);
+  assert.deepEqual([carte.code, carte.type, carte.famille, carte.faits.genre, carte.faits.style, carte.faits.jeu, carte.faits.champ], ['C63', 'verifier', 'liaisons', 'style-hors-du-jeu', 'Tablette/Titre/Grand', 'Titre/Grand', 'graisse']);
+  assert.deepEqual([carte.faits.nature, carte.faits.valeur, carte.faits.autresDAccord, carte.faits.natureDesAutres, carte.faits.valeurDesAutres], ['lie', 'Texte/graisse/medium', 'oui', 'lie', 'Texte/graisse/bold']);
+  assert.equal(carte.correction, undefined);
+  assert.equal(carte.question, undefined);
+});
+
+test('une valeur en dur dit sa valeur, son unité, et celle des autres styles', () => {
+  const styles = dansChaqueDossier('Titre/Grand', (dossier) => ({ graisse: dossier === 'Tablette' ? 'Regular' : 'Bold' }));
+  const [carte, ...autres] = constatsDe(styles, { champs: ['graisse'] });
+  assert.equal(autres.length, 0);
+  assert.deepEqual([carte.faits.nature, carte.faits.valeur, carte.faits.autresDAccord, carte.faits.natureDesAutres, carte.faits.valeurDesAutres], ['texte', 'Regular', 'oui', 'texte', 'Bold']);
+  const tailles = constatsDe(dansChaqueDossier('Titre/Grand', (dossier) => ({ taille: dossier === 'Mobile' ? 14 : 16 })), { champs: ['taille'] });
+  assert.deepEqual(tailles.map(({ faits }) => [faits.style, faits.nature, faits.valeur, faits.valeurDesAutres]), [['Mobile/Titre/Grand', 'px', 14, 16]]);
+});
+
+test('trois valeurs différentes dans un jeu donnent trois cartes, sans côté juste', () => {
+  const graisses = ['Bold', 'Medium', 'Regular'];
+  const styles = DOSSIERS.map((dossier, rang) => style(`${dossier}/Titre/Grand`, { graisse: graisses[rang] }));
+  const constats = constatsDe(styles, { champs: ['graisse'] });
+  assert.deepEqual(constats.map(({ faits }) => [faits.style, faits.valeur, faits.autresDAccord]), [['Bureau/Titre/Grand', 'Bold', 'non'], ['Tablette/Titre/Grand', 'Medium', 'non'], ['Mobile/Titre/Grand', 'Regular', 'non']]);
+  assert.equal(constats.every(({ faits }) => faits.valeurDesAutres === undefined), true);
+});
+
+test('deux styles qui diffèrent reçoivent chacun leur carte', () => {
+  const constats = constatsDe([style('Bureau/Titre/Grand'), style('Mobile/Titre/Grand', { graisse: 'Regular' })], { champs: ['graisse'] });
+  assert.deepEqual(constats.map(({ faits }) => [faits.style, faits.valeur, faits.valeurDesAutres]), [['Bureau/Titre/Grand', 'Bold', 'Regular'], ['Mobile/Titre/Grand', 'Regular', 'Bold']]);
+});
+
+test('une exception rangée retire la carte, et sans case cochée aucun constat ne sort', () => {
+  assert.deepEqual(constatsDe(troisJeux(), { champs: ['graisse'], exceptions: [{ style: 'Tablette/Titre/Grand', champ: 'graisse' }] }), []);
+  assert.deepEqual(constatsDe(troisJeux(), { champs: [] }), []);
+  assert.equal(constatsDe(troisJeux(), { champs: ['taille'] }).length, 1);
+  assert.equal(constatsDe(troisJeux(), { champs: ['taille'], exceptions: [{ style: 'Tablette/Titre/Grand', champ: 'graisse' }] }).length, 1);
+});
+
+test('un champ dont la variable ne se lit pas ne se juge pas', () => {
+  const illisible = style('Tablette/Titre/Grand', { liees: ['fontStyle'], liaisons: [{ champ: 'fontStyle', variable: null }] });
+  assert.deepEqual(constatsDe([style('Bureau/Titre/Grand'), illisible, style('Mobile/Titre/Grand')], { champs: ['graisse'] }), []);
+});
+
+test('un style d’ombre ne donne aucune carte de jeu', () => {
+  assert.deepEqual(constatsDe([ombre('Bureau/Carte/Haute'), ombre('Mobile/Carte/Haute')], { champs: CHAMPS_DE_JEU.map(({ cle }) => cle) }), []);
+});
+
+// ---------- La règle des espaces ----------
+
+const catalogue = (variables: CatalogueDeReference['variables']): CatalogueDeReference => ({
+  version: 1, library: null, architecture: 'libre', collections: [{ cle: 'Textes', nom: 'Textes', role: null, modes: [{ id: 'm1', nom: 'Clair' }, { id: 'm2', nom: 'Sombre' }], etat: 'lue' }], variables,
+});
+const texte = (cle: string, nom: string, clair: string, sombre = clair, plus: object = {}) => ({ cle, nom, collection: 'Textes', type: 'STRING' as const, etat: 'presente' as const, valeurs: { m1: { valeur: clair }, m2: { valeur: sombre } }, ...plus });
+const textes = [
+  texte('t-envoyer', 'Contenu/bouton/envoyer', 'Envoyer  ', 'Envoyer'), texte('t-annuler', 'Contenu/bouton/annuler', 'Annuler'),
+  texte('t-debut', 'Contenu/bouton/fermer', ' Fermer', ' Fermer'),
+  { cle: 'c-bleu', nom: 'Couleur/bleu', collection: 'Textes', type: 'COLOR' as const, etat: 'presente' as const, valeurs: { m1: { valeur: { r: 0, g: 0, b: 1, a: 1 } } } },
+  { cle: 't-alias', nom: 'Contenu/bouton/autre', collection: 'Textes', type: 'STRING' as const, etat: 'presente' as const, valeurs: { m1: { alias: 't-envoyer' } } },
+];
+
+test('une valeur de texte avec une espace donne une carte par mode, et le compte compte les valeurs', () => {
+  assert.equal(compterLesEspaces(catalogue(textes)), 3);
+  const constats = controlerLesEspaces(catalogue(textes), choix({ espaces: true }));
+  assert.deepEqual(constats.map(({ code, type, famille, faits }) => [code, type, famille, faits.genre, faits.variable, faits.mode, faits.debut, faits.fin]), [
+    ['C63', 'verifier', 'liaisons', 'texte-avec-espace', 'Textes/Contenu/bouton/envoyer', 'Clair', 'non', 'oui'],
+    ['C63', 'verifier', 'liaisons', 'texte-avec-espace', 'Textes/Contenu/bouton/fermer', 'Clair', 'oui', 'non'],
+    ['C63', 'verifier', 'liaisons', 'texte-avec-espace', 'Textes/Contenu/bouton/fermer', 'Sombre', 'oui', 'non'],
+  ]);
+  assert.equal(constats[0].faits.cle, 't-envoyer');
+  assert.equal(constats[0].correction, undefined);
+});
+
+test('une exception retire la carte de sa variable et de son mode seulement, et la règle décochée ne juge rien', () => {
+  const exceptions = [{ variable: 'Textes/Contenu/bouton/fermer', mode: 'Clair' }];
+  assert.deepEqual(controlerLesEspaces(catalogue(textes), choix({ espaces: true, exceptions })).map(({ faits }) => [faits.variable, faits.mode]), [
+    ['Textes/Contenu/bouton/envoyer', 'Clair'], ['Textes/Contenu/bouton/fermer', 'Sombre'],
+  ]);
+  assert.deepEqual(controlerLesEspaces(catalogue(textes), choix({ espaces: false })), []);
+});
+
+test('les variables d’une library ne se jugent pas, et en structure UCM rien ne se juge', () => {
+  const distante = [texte('t-lib', 'Contenu/lib', 'Texte ', 'Texte ', { distante: true })];
+  assert.equal(compterLesEspaces(catalogue(distante)), 0);
+  assert.deepEqual(controlerLesEspaces(catalogue(distante), choix({ espaces: true })), []);
+  assert.deepEqual(controlerLesEspaces({ ...catalogue(textes), architecture: undefined }, choix({ espaces: true })), []);
+  assert.deepEqual(controlerLesJeuxDeStyles(troisJeux(), choix({ champs: ['graisse'] }), 'ucm'), []);
+});
+
+// ---------- Le rangement ----------
+
+test('le choix se lit, se trie et se range en JSON ; une forme invalide est écartée', () => {
+  const brut = { champs: ['taille', 'graisse', 'graisse', 'inconnu', 3], espaces: true, exceptions: [{ style: 'B/T', champ: 'taille' }, { style: 'B/T', champ: 'taille' }, { style: 'B/T', champ: 'inconnu' }, { variable: 'C/v', mode: 'Clair' }, { variable: 'C/v' }, 'x'] };
+  assert.deepEqual(lireLeChoixDesJeux(brut), { champs: ['graisse', 'taille'], espaces: true, exceptions: [{ style: 'B/T', champ: 'taille' }, { variable: 'C/v', mode: 'Clair' }] });
+  assert.deepEqual(lireLeChoixDesJeux(null), choix());
+  assert.deepEqual(lireLeChoixDesJeux('texte'), choix());
+  assert.equal(texteDuChoixDesJeux(choix()), '');
+  assert.deepEqual(JSON.parse(texteDuChoixDesJeux(lireLeChoixDesJeux(brut))), lireLeChoixDesJeux(brut));
+});
+
+test('une exception se range une fois, et seulement quand un choix existe', () => {
+  const courant = choix({ champs: ['graisse'] });
+  const une = ajouterUneExceptionDeJeu(courant, { style: 'Tablette/Titre/Grand', champ: 'graisse' });
+  assert.deepEqual(une.exceptions, [{ style: 'Tablette/Titre/Grand', champ: 'graisse' }]);
+  assert.deepEqual(ajouterUneExceptionDeJeu(une, { style: 'Tablette/Titre/Grand', champ: 'graisse' }), une);
+  assert.deepEqual(ajouterUneExceptionDeJeu(choix(), { style: 'Tablette/Titre/Grand', champ: 'graisse' }), choix());
+  const espaces = ajouterUneExceptionDeJeu(choix({ espaces: true }), { variable: 'Textes/a', mode: 'Clair' });
+  assert.equal(espaces.exceptions.length, 1);
+});

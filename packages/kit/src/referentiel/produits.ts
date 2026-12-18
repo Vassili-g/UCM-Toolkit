@@ -22,6 +22,8 @@ export const CLES_D_ARCHITECT = {
   reglesDAlias: 'regles-d-alias',
   /** Les choix du designer sur les paires de groupes d'une collection (« Comparer », « Indépendants ») et les écarts qu'il garde : un tableau JSON de `{ collection, a, b, choix, exceptions }` (P46, 5.7-D). */
   pairesDeGroupes: 'paires-de-groupes',
+  /** Les choix du designer sur les jeux de styles et les textes des variables : un objet JSON `{ champs, espaces, exceptions }` (P46, 5.14). */
+  jeuxDeStyles: 'jeux-de-styles',
   niveauDeContraste: 'niveau-de-contraste',
   cleDuFichierDesTokens: 'cle-du-fichier-des-tokens',
   preparations: 'preparations',

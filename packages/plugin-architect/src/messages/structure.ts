@@ -17,7 +17,9 @@ export type DemandeDeStructure =
   | { type: 'ignorer-role'; demande: number; role: string; justification?: string }
   | { type: 'retablir-role'; demande: number; role: string }
   /** Garde l'écart que le constat `alias-entre-groupes` ou `nom-d-un-seul-cote` du dernier `structure` envoyé signale (5.7-D) : le sandbox le range dans la paire de groupes, sans texte, puis relit la structure. */
-  | { type: 'garder-un-ecart-de-paire'; demande: number; constat: string };
+  | { type: 'garder-un-ecart-de-paire'; demande: number; constat: string }
+  /** Garde l'écart que le constat `style-hors-du-jeu` ou `texte-avec-espace` du dernier `structure` envoyé signale (5.14) : le sandbox range l'exception dans le choix des jeux, sans texte, puis relit la structure. */
+  | { type: 'garder-un-ecart-de-jeu'; demande: number; constat: string };
 
 /** Ce que le fichier écarte : les constats ignorés pour leur palette, sans correction ni question, et les rôles ignorés dans tout le fichier. */
 export interface IgnoresDeStructure {

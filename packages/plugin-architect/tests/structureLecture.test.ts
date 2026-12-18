@@ -29,7 +29,7 @@ const noms: Noms = {
 };
 
 const c82 = (id: string, faits: Constat['faits'], plus: Partial<Constat> = {}): Constat => ({ id, code: 'C82', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits, ...plus });
-const texte = (morceaux: readonly MorceauDeLieu[]): string => morceaux.map((morceau) => (typeof morceau === 'string' ? morceau : 'chemin' in morceau ? `\`${morceau.chemin}\`` : 'mode' in morceau ? morceau.mode : morceau.valeur)).join('');
+const texte = (morceaux: readonly MorceauDeLieu[]): string => morceaux.map((morceau) => (typeof morceau === 'string' ? morceau : 'chemin' in morceau ? `\`${morceau.chemin}\`` : 'mode' in morceau ? morceau.mode : 'style' in morceau ? morceau.style : morceau.valeur)).join('');
 
 test('la question de vocabulaire paraît dans Rangement sans réponse cochée', () => {
   const constat: Constat = { id: 'C94:v:2', code: 'C94', type: 'verifier', famille: 'tokens', variants: [], layers: [],

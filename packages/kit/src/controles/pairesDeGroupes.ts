@@ -207,7 +207,7 @@ function nomLePlusProche(nom: string, seulsDeLAutre: readonly string[]): string 
 }
 
 /** Le chemin que le plugin montre pour une variable hors UCM : sa collection, puis son chemin dans la collection. */
-const cheminDe = (catalogue: CatalogueDeReference, variable: VariableDuCatalogue): string =>
+export const cheminDe = (catalogue: CatalogueDeReference, variable: VariableDuCatalogue): string =>
   [collectionParCle(catalogue, variable.collection)?.nom ?? '', ...segmentsDe(catalogue, variable)].join('/');
 
 const dernierSegment = (chemin: string): string => chemin.split('/').at(-1)!;

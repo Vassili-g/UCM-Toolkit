@@ -122,6 +122,31 @@ const ETATS = [
     existe: true, atteinte: ouvrirLaLibrary({ type: 'regles-d-alias', rangees: [], proposees: reglesProposees, paires: [], choixDePaires: [] }),
   },
   {
+    id: 'configuration-library-jeux', titre: 'Configuration, jeux de styles et textes des variables', quand: 'Trois jeux de styles sont proposés (Bureau, Tablette, Mobile), Police et Graisse sont cochés avec une différence gardée sur Titre/Grand ; la règle des espaces est décochée.',
+    regarder: 'Sous Comparer deux groupes, Jeux de styles liste Titre/Grand, Titre/Moyen et Corps/Normal en code avec leurs dossiers, puis « 3 styles · 1 différence gardée », « 3 styles » et « 2 styles ». Sous « Champs identiques dans chaque jeu », sept cases : Police et Graisse cochées, « identique dans 2 jeux sur 3 » pour Graisse, « identique dans 0 jeu sur 3 » pour Taille, « identique dans 1 jeu sur 3 » pour Interligne. Textes des variables a une case décochée, « 4 valeurs en ont une ».',
+    existe: true, atteinte: ouvrirLaLibrary({
+      type: 'regles-d-alias', rangees: [], proposees: reglesProposees, paires: [], choixDePaires: [], espaces: 4,
+      jeux: [
+        { nom: 'Titre/Grand', dossiers: ['Bureau', 'Tablette', 'Mobile'], nombre: 3, gardees: 1 },
+        { nom: 'Titre/Moyen', dossiers: ['Bureau', 'Tablette', 'Mobile'], nombre: 3, gardees: 0 },
+        { nom: 'Corps/Normal', dossiers: ['Bureau', 'Tablette'], nombre: 2, gardees: 0 },
+      ],
+      champsDesJeux: [
+        { cle: 'famille', identiques: 3, sur: 3 }, { cle: 'graisse', identiques: 2, sur: 3 }, { cle: 'taille', identiques: 0, sur: 3 }, { cle: 'interligne', identiques: 1, sur: 3 },
+        { cle: 'espacement', identiques: 3, sur: 3 }, { cle: 'espacement-des-paragraphes', identiques: 3, sur: 3 }, { cle: 'retrait-des-paragraphes', identiques: 3, sur: 3 },
+      ],
+      choixDesJeux: { champs: ['famille', 'graisse'], espaces: false, exceptions: [{ style: 'Tablette/Titre/Grand', champ: 'graisse' }] },
+    }),
+  },
+  {
+    id: 'configuration-library-sans-jeu', titre: 'Configuration, aucun jeu de styles', quand: 'Aucun style de texte du fichier n’a le même nom dans des dossiers différents.',
+    regarder: 'Jeux de styles dit « Aucun style de texte de ce fichier n’a le même nom dans des dossiers différents. » sans liste ni case ; Textes des variables garde sa case décochée avec « 0 valeur en a une ».',
+    existe: true, atteinte: ouvrirLaLibrary({
+      type: 'regles-d-alias', rangees: [], proposees: reglesProposees, paires: [], choixDePaires: [], espaces: 0, jeux: [], champsDesJeux: [],
+      choixDesJeux: { champs: [], espaces: false, exceptions: [] },
+    }),
+  },
+  {
     id: 'configuration-library-sans-regle', titre: 'Configuration, aucune règle d’alias', quand: 'Aucune variable du fichier ni de sa library n’est un alias d’une autre collection.',
     regarder: 'Alias entre collections dit « Aucune collection de ce fichier ni de sa library n’a d’alias vers une autre collection. » sans liste.',
     existe: true, atteinte: ouvrirLaLibrary({ type: 'regles-d-alias', rangees: [], proposees: [] }),
