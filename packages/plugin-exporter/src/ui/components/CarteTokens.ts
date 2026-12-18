@@ -142,6 +142,15 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     const surtitre = carte.element.querySelector('.carte-surtitre');
     if (surtitre) (surtitre as HTMLElement).hidden = true;
   }
+  /** Oublie ce que l'Exporter a calculé sur l'ancien relevé : vue du choix, changements, constats et fichiers. */
+  function oublierLeContenu(): void {
+    vue = null;
+    changements = null;
+    avertissements = [];
+    bloquants = [];
+    pointsAVerifier = [];
+    sorties = undefined;
+  }
   /** En attente, la coquille garde la place seule : les alertes, la bande et les cartes se construisent sans paraître. */
   function masquerLeContenu(masque: boolean): void {
     alertes.hidden = masque;
@@ -469,12 +478,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       cartesCochables.clear();
       cartesDeStyles = [];
       modesDeclares = {};
-      vue = null;
-      changements = null;
-      avertissements = [];
-      bloquants = [];
-      pointsAVerifier = [];
-      sorties = undefined;
+      oublierLeContenu();
       bande.reinitialiser();
       alertes.replaceChildren();
       liste.replaceChildren();
@@ -509,12 +513,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       nonLu = true;
       alerte = null;
       publication = null;
-      vue = null;
-      changements = null;
-      avertissements = [];
-      bloquants = [];
-      pointsAVerifier = [];
-      sorties = undefined;
+      oublierLeContenu();
       if (relecture) return;
       rendreLaBande();
       liste.replaceChildren();
