@@ -9,36 +9,15 @@ import test from 'node:test';
 
 import { texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
-import { calqueDe, poserUnCalque } from '../../plugin-socle/tests/generateur/capacites';
-import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
-import { ecrireLesLiaisons, type ApiDeLiaisons } from '../src/ecriture/liaisons';
 import { carteDeCorrection } from '../src/ui/corrections/carte';
 import { cartesDeCorrections } from '../src/ui/corrections/modele';
-import { atelierDEcriture } from './figmaDeTest';
 import { analyserDocument } from './generateur/analyserDocument';
+import { appliquerLaCorrectionDIcone, composantAvecUneIcone, reponsesDeCouleur } from './outils/composantAvecUneIconeADeclarer';
 
-const TEXTES = { v: { r: 0.1, g: 0.3, b: 0.6 }, 'v-bis': { r: 0.3, g: 0.3, b: 0.6 } } as const;
-
-/** Le composant Lanternon, hôte d'une icône icone-gauche, avec un texte par variante et un token de texte par valeur de Configuration. */
-function composant() {
-  const doc = dessinerLaboratoire('icone-hote');
-  calqueDe(doc, 'jeu').name = 'Lanternon';
-  const modele = doc.noeuds.find((n) => n.type === 'TEXT')!.props;
-  for (const id of ['v', 'v-bis'] as const) {
-    poserUnCalque(doc, id, {
-      id: `texte-${id}`, type: 'TEXT', name: 'Libellé',
-      props: { ...JSON.parse(JSON.stringify(modele)), characters: 'Ok', fills: [{ type: 'SOLID', visible: true, opacity: 1, blendMode: 'NORMAL', color: TEXTES[id] }] },
-    });
-  }
-  const ref = doc.variables.find((v) => v.id === 'labo-depart')!;
-  for (const [valeur, couleur] of [['A', TEXTES.v], ['B', TEXTES['v-bis']]] as const) {
-    doc.variables.push({ ...ref, id: `texte-${valeur}`, key: `cle-texte-${valeur}`, name: `Lanternon/texte/${valeur}`, valuesByMode: { 'c:Valeur': { ...couleur, a: 1 } } });
-    doc.collections.find((c) => c.id === ref.variableCollectionId)!.variableIds.push(`texte-${valeur}`);
-  }
-  return doc;
-}
+/** Le composant Lanternon, hôte d'une icône icone-gauche (une dépendance à règles), avec un texte par variante et un token de texte par valeur de Configuration. */
+const composant = () => composantAvecUneIcone('Lanternon');
 const declaration = texteDeLArchitectureDuFichier(false);
-const reponses = (cle: string, couleursDesPieces: Record<string, string>) => [{ cle, nom: 'Lanternon', unites: [], fonction: { couleursDesPieces } }];
+const reponses = (cle: string, couleursDesPieces: Record<string, string>) => reponsesDeCouleur(cle, 'Lanternon', couleursDesPieces);
 const c92 = (constats: readonly any[]) => constats.filter((c) => c.code === 'C92');
 
 test('5.15-F2 : hors UCM, sans réponse ou à « Sa couleur », C92 ne sort pas', async () => {
@@ -59,12 +38,7 @@ test('5.15-F2 : hors UCM, « Couleur de Lanternon » fait sortir C92 avec une co
   const correction = constats.find((c: any) => c.variants.includes('v'))?.correction;
   assert.ok(correction, 'une correction exacte vers le token du texte');
   assert.equal(correction.apres.cle, 'cle-texte-A');
-  const apres = atelierDEcriture({ importables: [{ id: 'texte-A', key: 'cle-texte-A', name: 'Lanternon/texte/A' }], lisibles: [{ id: 'labo-depart', key: 'cle-labo-depart', name: 'Laboratoire/depart' }] });
-  const jeu = apres.layer('jeu', 'COMPONENT_SET');
-  const variant = apres.layer('v', 'COMPONENT', { name: calqueDe(doc, 'v').name, variantProperties: resultat.releve.variants[0].valeurs }, jeu);
-  const instance = apres.layer('icone-v', 'INSTANCE', {}, variant);
-  const trace = apres.layer(correction.cible.layer, 'VECTOR', { fills: [{ type: 'SOLID', color: { r: 0, g: 0.3, b: 0.6 }, boundVariables: { color: { type: 'VARIABLE_ALIAS', id: 'labo-depart' } } }] }, instance);
-  const bilan = await ecrireLesLiaisons([correction], apres.api as unknown as ApiDeLiaisons);
+  const { bilan, trace } = await appliquerLaCorrectionDIcone(doc, resultat, correction, 'Lanternon');
   assert.deepEqual(bilan.ecrites, [correction.id]);
   assert.deepEqual((trace.fills as any[])[0].boundVariables.color, { type: 'VARIABLE_ALIAS', id: 'texte-A' });
 });

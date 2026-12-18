@@ -1220,6 +1220,16 @@ function nomDuJeuLibre(figma: PluginAPI, nom: string): string | undefined {
   return fichierEnStructureLibre(figma) ? nom : undefined;
 }
 
+/**
+ * Les lignes d'icônes et de composants placés que le designer a répondues « Couleur de {composant} » (P46, 5.15-F2b) : le relevé lit la
+ * peinture de ces instances seules. Vide en structure UCM et sans réponse, donc sans lecture de plus.
+ */
+function piecesRepondueesComposant(figma: PluginAPI, cle: string): ReadonlySet<string> {
+  if (!fichierEnStructureLibre(figma)) return new Set();
+  const reponses = lireLesChoixDesComposants(figma).find((choix) => choix.cle === cle)?.fonction?.couleursDesPieces ?? {};
+  return new Set(Object.entries(reponses).filter(([, reponse]) => reponse === 'composant').map(([ligne]) => ligne));
+}
+
 /** Les collections cochées, seulement en structure libre : en structure UCM un choix rangé ne change rien. */
 function collectionsChoisies(figma: PluginAPI, cle: string): readonly string[] | undefined {
   if (!fichierEnStructureLibre(figma)) return undefined;
@@ -1805,6 +1815,7 @@ export const LECTEURS_DE_FIGMA: Lecteurs = {
       champs: inventaires?.champs,
       preparerLeMaitre: preparerLesPagesDuReleve(jeton, inventaires, cooperation),
       reglesTrouvees: (maitre) => composantAvecRegles(maitre as unknown as NoeudDeDependance, inventaires),
+      piecesADeclarer: piecesRepondueesComposant(contexte.figma, sujet.cle),
     progresser,
     espaceDeCouleur: contexte.figma.root.documentColorProfile === 'DISPLAY_P3' ? 'display-p3' : 'srgb',
   }),
