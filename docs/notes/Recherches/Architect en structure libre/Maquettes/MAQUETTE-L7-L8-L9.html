@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Structure libre, alias par mode et couleur transparente</title>
+  <link rel="stylesheet" href="maquette-sans-token.css">
+  <link rel="stylesheet" href="maquette-declarations.css">
+  <script src="galerie/p46-architect-l.js" defer></script>
+  <script src="maquette-commun.js" defer></script>
+  <script src="maquette-l7-l8-l9.js" defer></script>
+</head>
+<body class="maquette-c-d maquette-l">
+  <h1>Structure libre, alias par mode et couleur transparente</h1>
+  <p>Le rejeu de la library de référence (case 6.1) laisse trois défauts mal signalés. Une règle d’alias ne vise qu’une collection, alors que les couleurs d’une collection citent souvent deux collections : la règle rend 1 164 cartes inutiles (L8). Un mode qui concentre 80 couleurs saisies se lit seulement en parcourant 81 cartes (L7). Une couleur transparente dans tous les modes ne reçoit aucune carte (L9).</p>
+  <p>Dans l’onglet Library de la Configuration, cochez les collections qu’un alias peut viser. Le mode Tokens regroupe ensuite les valeurs saisies par modes, et signale une couleur transparente partout. Les écrans viennent de la galerie sombre d’Architect. Les noms de la library sont inventés.</p>
+  <main>
+    <div class="trio">
+      <figure><figcaption>Configuration, onglet Library, aujourd’hui (<code>configuration-library</code>)</figcaption><iframe id="avant" title="Configuration, aujourd’hui"></iframe></figure>
+      <figure>
+        <figcaption>Configuration, onglet Library, après</figcaption>
+        <iframe id="apres" title="Configuration, après"></iframe>
+        <ol class="legende">
+          <li>Cochez les collections qu’un alias peut viser. Une variable suit la règle quand chacun de ses modes est un alias d’une collection cochée (Q1).</li>
+          <li>La collection elle-même est proposée quand ses variables se citent entre elles (Q2).</li>
+          <li>Le nombre compte les variables qui suivent la règle avec les collections cochées.</li>
+        </ol>
+      </figure>
+      <figure>
+        <figcaption>Mode Tokens, Constats, après</figcaption>
+        <iframe id="panneau" class="large" title="Mode Tokens, constats"></iframe>
+        <ol class="legende" start="4">
+          <li>Les cartes d’Alias se regroupent par modes saisis, du groupe le plus fourni au moins fourni. Le mode qui concentre les valeurs saisies vient en tête (Q3, Q4).</li>
+          <li>La phrase nomme toutes les collections cochées de la règle.</li>
+          <li>Une couleur transparente dans tous les modes reçoit une carte « À vérifier » dans Valeurs, sans correction. Si elle est voulue, cliquez sur « Garder cette couleur » (Q5 à Q8).</li>
+        </ol>
+      </figure>
+    </div>
+  </main>
+  <section aria-labelledby="questions">
+    <h2 id="questions">Questions</h2>
+    <table>
+      <thead><tr><th>Question</th><th>Options</th><th>Recommandation</th><th>État</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Q1. Comment une règle accepte-t-elle plusieurs collections ?</td>
+          <td>A. Une ligne par collection source, avec une case par collection que l’alias peut viser. B. Une ligne par couple de collections, comme aujourd’hui : deux lignes cochées de même source valent l’une ou l’autre.</td>
+          <td>A. Le « ou » se lit à l’écran. Avec B, deux lignes cochées laissent croire que la variable doit suivre les deux.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q2. Architect propose-t-il la collection elle-même comme cible ?</td>
+          <td>A. Oui, avec la mention « (la même collection) », quand ses variables se citent entre elles. B. Non.</td>
+          <td>A. Dans la library de référence, 1 164 variables citent leur propre collection ou une troisième. Sans cette cible, la règle rend 1 164 cartes face à 100 cartes utiles.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q3. Comment se regroupent les cartes d’alias attendus ?</td>
+          <td>A. Un intertitre par ensemble de modes saisis, du plus fourni au moins fourni ; une carte par variable. B. Un intertitre par mode ; une variable saisie dans deux modes paraît sous les deux. C. Une carte de synthèse par mode au-dessus des cartes de variables.</td>
+          <td>A. Aucune carte en double, et le mode qui concentre les valeurs saisies vient en tête (80 variables sur la library de référence). C ajoute une carte sans geste.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q4. Que dit l’intertitre ?</td>
+          <td>A. « Saisies dans marque-d · 2 variables ». B. Le nom du mode seul.</td>
+          <td>A. Le nombre dit où porter l’effort sans compter les cartes.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q5. Quelle couleur reçoit la carte de L9 ?</td>
+          <td>A. Une couleur transparente dans tous ses modes : opacité de 0 % dans la valeur saisie ou dans l’alias. B. Aussi une couleur transparente dans un seul mode.</td>
+          <td>A. Un mode transparent peut servir, par exemple au survol. Une couleur transparente partout ne se voit nulle part.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q6. Comment garder une couleur transparente voulue ?</td>
+          <td>A. Le bouton « Garder cette couleur » la range dans le fichier, et la carte passe dans « Gardés tels quels ». B. Aucun bouton : la carte reste tant que la couleur est transparente.</td>
+          <td>A. Une library a souvent une couleur transparente voulue, par exemple le fond d’un bouton sans fond. Architect ne lit aucun mot du nom, donc seul le designer peut la garder.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q7. La carte de L9 vaut-elle aussi en structure UCM ?</td>
+          <td>A. Seulement hors UCM, dans P46. B. Dans les deux structures.</td>
+          <td>A. P46 ouvre la structure libre. La structure UCM a son geste Ignorer et sa propre recette, à reprendre dans une piste à part.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q8. Dans quelle catégorie va la carte de L9 ?</td>
+          <td>A. Valeurs, catégorie de la structure UCM ouverte hors UCM. B. Modes.</td>
+          <td>A. Valeurs réunit déjà les valeurs vides et les doublons. Modes signale une valeur absente d’un mode.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>

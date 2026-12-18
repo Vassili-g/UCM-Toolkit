@@ -37,3 +37,5 @@ body.maquette-g { max-width: 1340px; }
 .maquette-g .trio { grid-template-columns: 640px 640px; }
 /* Les deux panneaux montrent leurs sections sans défilement. */
 .maquette-g iframe.large { width: 640px; height: 1100px; }
+/* La maquette L7, L8, L9 montre quatre cartes dans le panneau du mode Tokens sans défilement. */
+.maquette-l #panneau.large { height: 1340px; }
