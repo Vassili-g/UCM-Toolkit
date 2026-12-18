@@ -2697,6 +2697,49 @@
       ]
     },
     {
+      "id": "P57",
+      "titre": "Chaque défaut relevé par une reconstruction à froid d’un composant depuis son contrat est rangé à sa cause (fichier Figma et constats d’Architect, forme du contrat, guide de la CLI, skills de développement, conventions du repository) et corrigé là",
+      "titreCourt": "Défauts des reconstructions à froid",
+      "sujet": "Format du contrat",
+      "recherche": "docs/notes/Recherches/Défauts des reconstructions à froid/RECHERCHE-DEFAUTS-DES-RECONSTRUCTIONS-A-FROID.md",
+      "resume": "Ce qu’il fait : les reconstructions à froid de P22 (12.11 : Icon, Button, Alert, TileLink, puis StressTest) rendent un composant presque identique à la maquette au pixel près, mais leurs comptes rendus relèvent des choix devinés, des jointures ambiguës et des données absentes. La piste les liste tous, range chacun à sa cause et le corrige chez son propriétaire. Elle traite aussi la taille d’icône que la galerie laisse choisir alors que le designer l’a voulue fixe. Où : `packages/kit/src/controles/` et `packages/plugin-architect/` pour un constat manquant, `packages/plugin-socle/src/composant/contract/` et `docs/format/FORMAT.md` pour la forme du contrat, `packages/cli/src/guide.mjs` pour le guide, `.agents/skills/consommer-contrat/` et la skill `ucm-implementer` pour la consigne du développeur. Pourquoi : un développeur qui devine produit un code qui s’écarte du design sans que `ucm check` le voie.",
+      "importance": "haute",
+      "raisonImportance": "La reconstruction à froid est la preuve que le contrat suffit au développeur ; 4 composants sur 4 ont des choix devinés, dont la couleur des icônes sur 3 composants sur 3.",
+      "prio": 1,
+      "dependances": [
+        "P22"
+      ],
+      "complexite": "l",
+      "raisonComplexite": "Une vingtaine de défauts répartis entre cinq propriétaires, dont certains demandent une décision du mainteneur ou une recherche sur Figma.",
+      "coutHumain": "Trancher les questions du document de recherche, puis corriger les composants dans Figma quand la cause y est.",
+      "porteur": "les deux",
+      "points": [
+        {
+          "chemin": "packages/cli/src/guide.mjs",
+          "action": "modifier",
+          "quoi": "Ce que le guide dit au développeur : vue résolue de chaque taille, couleur qu’un hôte donne à une dépendance, axe sans défaut."
+        },
+        {
+          "chemin": ".agents/skills/consommer-contrat/SKILL.md",
+          "action": "modifier",
+          "quoi": "Ce que la reconstruction à froid fait d’un choix que le contrat ne tranche pas."
+        },
+        {
+          "chemin": "packages/kit/src/controles/",
+          "action": "modifier",
+          "quoi": "Constats d’Architect qui manquent pour un défaut dont la cause est dans Figma."
+        }
+      ],
+      "criteresDeFin": [
+        "Chaque défaut des comptes rendus de 12.11 a une cause écrite et une correction poussée, ou une décision écrite qui l’écarte.",
+        "Une nouvelle reconstruction à froid des cinq composants ne rend aucun choix deviné que le contrat aurait dû trancher."
+      ],
+      "risques": [
+        "Une même reconstruction peut deviner autrement d’une fois sur l’autre : un défaut vu une fois n’est pas forcément reproductible.",
+        "Corriger un défaut dans la skill du Playground masquerait un manque du contrat que tout autre repository rencontrerait."
+      ]
+    },
+    {
       "id": "P58",
       "titre": "UCM Architect rend en structure libre des constats exacts, regroupés et corrigeables d’un geste, au lieu de cartes à vérifier une à une",
       "titreCourt": "Constats fiables en structure libre",
