@@ -1,0 +1,278 @@
+/**
+ * Les jeux de styles et les textes des variables en structure libre (P46, 5.14, déclaration E). Une library hors UCM range souvent les
+ * mêmes styles de texte dans plusieurs dossiers, un par écran (`Bureau/Titre/Grand`, `Mobile/Titre/Grand`) : `jeuxDeStyles` les réunit
+ * en jeux, le designer coche les champs qui restent identiques dans chaque jeu (`ChoixDesJeux.champs`), et `controlerLesJeuxDeStyles`
+ * rend un C63 `style-hors-du-jeu` par style dont un champ coché diffère. Sans case cochée, rien ne se juge.
+ *
+ * Formation (mesurée le 18 décembre sur une library de 108 styles de texte) : pour chaque rang de dossier (ni le dernier segment du nom,
+ * ni un segment que tous les styles partagent), la clé d'un style est son nom sans ce segment ; deux styles de même clé forment un jeu.
+ * Le rang qui couvre le plus de styles l'emporte (à égalité, le plus proche de la racine) et un style n'entre que dans un jeu. Un style
+ * sans dossier, un style seul et un style d'ombre n'entrent dans aucun jeu.
+ *
+ * Un champ se compare par sa variable quand il est lié (la clé de la variable), sinon par sa valeur, avec l'égalité de C95
+ * (`memeLongueur`, `pixelsDeLaLongueur`). Un champ lié dans un style et en dur dans un autre diffère ; un champ dont la variable ne se
+ * lit pas ne juge pas son jeu. Quand plus de la moitié des styles d'un jeu ont la même valeur, seuls les autres styles reçoivent une
+ * carte ; sinon aucun côté n'est juste et chaque style reçoit la sienne.
+ *
+ * La règle des espaces (`ChoixDesJeux.espaces`) rend un C63 `texte-avec-espace` par valeur de texte, par mode, qui commence ou finit par
+ * une espace, sur les variables STRING du fichier (une variable de library ne se juge pas ici). Les exceptions se rangent dans le choix :
+ * un style et un champ, ou une variable et un mode. Aucun constat ne porte de correction.
+ */
+import type { StyleDeTexteLu, StyleLocalLu } from './styles.js';
+import { memeLongueur, pixelsDeLaLongueur } from './styles.js';
+import { CHAMPS_DES_STYLES } from '../referentiel/architecture.js';
+import { collectionParCle, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import type { Constat } from './constat.js';
+import { cheminDe } from './pairesDeGroupes.js';
+
+type ChampDuReferentiel = (typeof CHAMPS_DES_STYLES.texte)[number]['champ'];
+
+/** Les champs qu'une case de jeu peut cocher, dans l'ordre de l'écran. */
+const ORDRE_DES_CHAMPS = ['famille', 'graisse', 'taille', 'interligne', 'espacement', 'espacement-des-paragraphes', 'retrait-des-paragraphes'] as const;
+
+export type ChampDeJeu = (typeof ORDRE_DES_CHAMPS)[number];
+
+/** La clé de jeu de chaque champ de texte du référentiel : ajouter un champ à `CHAMPS_DES_STYLES` ne compile qu'une fois sa clé donnée ici. */
+const CLE_DU_CHAMP = {
+  fontFamily: 'famille', fontStyle: 'graisse', fontSize: 'taille', lineHeight: 'interligne', letterSpacing: 'espacement',
+  paragraphSpacing: 'espacement-des-paragraphes', paragraphIndent: 'retrait-des-paragraphes',
+} as const satisfies Readonly<Record<ChampDuReferentiel, ChampDeJeu>>;
+
+/** Une case par champ de style de texte que `CHAMPS_DES_STYLES` connaît, avec le champ qu'elle lit. */
+export const CHAMPS_DE_JEU: readonly { readonly cle: ChampDeJeu; readonly champ: ChampDuReferentiel }[] = ORDRE_DES_CHAMPS.map((cle) => ({
+  cle, champ: (Object.keys(CLE_DU_CHAMP) as ChampDuReferentiel[]).find((champ) => CLE_DU_CHAMP[champ] === cle)!,
+}));
+
+const CLES_DES_CHAMPS: readonly string[] = CHAMPS_DE_JEU.map(({ cle }) => cle);
+
+/** Un écart que le designer garde sur un style : le champ coché de ce style diffère des autres styles de son jeu. */
+export interface ExceptionDeStyle { readonly style: string; readonly champ: ChampDeJeu }
+/** Un écart que le designer garde sur un texte : `variable` est le nom entier (collection comprise), `mode` le nom du mode. */
+export interface ExceptionDEspace { readonly variable: string; readonly mode: string }
+export type ExceptionDeJeu = ExceptionDeStyle | ExceptionDEspace;
+
+/** Le choix rangé à la racine du document : une seule liste de champs pour toute la library. */
+export interface ChoixDesJeux {
+  readonly champs: readonly ChampDeJeu[];
+  readonly espaces: boolean;
+  readonly exceptions: readonly ExceptionDeJeu[];
+}
+
+export const SANS_CHOIX_DE_JEUX: ChoixDesJeux = { champs: [], espaces: false, exceptions: [] };
+
+/** Un jeu : le nom commun, les dossiers qui le portent (dans l'ordre des styles) et ses styles. */
+export interface JeuDeStyles {
+  readonly nom: string;
+  readonly rang: number;
+  readonly dossiers: readonly string[];
+  readonly styles: readonly StyleDeTexteLu[];
+}
+
+/** Un jeu que l'écran montre. */
+export interface JeuPropose {
+  readonly nom: string;
+  readonly dossiers: readonly string[];
+  readonly nombre: number;
+  /** Les exceptions rangées pour les styles du jeu. */
+  readonly gardees: number;
+}
+
+/** Le nombre de jeux où un champ est identique. */
+export interface CompteDeChamp { readonly cle: ChampDeJeu; readonly identiques: number; readonly sur: number }
+
+const estUneException = (exception: ExceptionDeJeu): exception is ExceptionDeStyle => 'style' in exception;
+
+// ---------- La formation ----------
+
+export function jeuxDeStyles(styles: readonly StyleLocalLu[]): JeuDeStyles[] {
+  const textes = styles.filter((style): style is StyleDeTexteLu => style.sorte === 'texte').map((style) => ({ style, segments: style.nom.split('/') }));
+  const profondeur = Math.max(0, ...textes.map(({ segments }) => segments.length));
+  let retenus: JeuDeStyles[] = [];
+  let couverture = 0;
+  for (let rang = 0; rang < profondeur - 1; rang += 1) {
+    if (textes.every(({ segments }) => segments[rang] !== undefined && segments[rang] === textes[0].segments[rang])) continue;
+    const parCle = new Map<string, { dossiers: string[]; styles: StyleDeTexteLu[] }>();
+    for (const { style, segments } of textes) {
+      if (segments.length - 1 <= rang) continue;
+      const cle = segments.filter((_, place) => place !== rang).join('/');
+      const jeu = parCle.get(cle) ?? { dossiers: [], styles: [] };
+      parCle.set(cle, jeu);
+      jeu.dossiers.push(segments[rang]);
+      jeu.styles.push(style);
+    }
+    const jeux = [...parCle].filter(([, jeu]) => jeu.styles.length >= 2).map(([nom, jeu]): JeuDeStyles => ({ nom, rang, dossiers: jeu.dossiers, styles: jeu.styles }));
+    const couvre = jeux.reduce((somme, jeu) => somme + jeu.styles.length, 0);
+    if (couvre > couverture) { retenus = jeux; couverture = couvre; }
+  }
+  return retenus;
+}
+
+// ---------- La comparaison d'un champ ----------
+
+type ValeurDeChamp =
+  | { readonly nature: 'lie'; readonly cle: string; readonly valeur: string }
+  | { readonly nature: 'texte'; readonly valeur: string }
+  | { readonly nature: 'px' | '%'; readonly valeur: number }
+  | { readonly nature: 'auto'; readonly valeur: '' };
+
+const definitionDuChamp = (cle: ChampDeJeu) => {
+  const { champ } = CHAMPS_DE_JEU.find((entree) => entree.cle === cle)!;
+  return CHAMPS_DES_STYLES.texte.find((definition) => definition.champ === champ)!;
+};
+
+function longueur(unite: 'PIXELS' | 'PERCENT', valeur: number, taille: number | undefined): ValeurDeChamp {
+  const pixels = pixelsDeLaLongueur(unite, valeur, taille);
+  return Number.isNaN(pixels) ? { nature: '%', valeur } : { nature: 'px', valeur: pixels };
+}
+
+/** La valeur d'un champ d'un style, `null` quand elle ne se lit pas (variable illisible, taille absente). */
+function valeurDuChamp(style: StyleDeTexteLu, cle: ChampDeJeu): ValeurDeChamp | null {
+  const { liaisons } = definitionDuChamp(cle);
+  const liaison = style.liaisons?.find(({ champ }) => (liaisons as readonly string[]).includes(champ));
+  if (liaison !== undefined || liaisons.some((champ) => style.liees.includes(champ))) {
+    const variable = liaison?.variable;
+    return variable === undefined || variable === null ? null : { nature: 'lie', cle: variable.cle, valeur: `${variable.collection}/${variable.nom}` };
+  }
+  switch (cle) {
+    case 'famille': return { nature: 'texte', valeur: style.famille ?? '' };
+    case 'graisse': return { nature: 'texte', valeur: style.graisse ?? '' };
+    case 'taille': return style.taille === undefined ? null : { nature: 'px', valeur: style.taille };
+    case 'interligne': return style.interligne === undefined || style.interligne.unite === 'AUTO' ? { nature: 'auto', valeur: '' } : longueur(style.interligne.unite, style.interligne.valeur ?? 0, style.taille);
+    case 'espacement': return style.espacement === undefined ? { nature: 'px', valeur: 0 } : longueur(style.espacement.unite, style.espacement.valeur, style.taille);
+    case 'espacement-des-paragraphes': return { nature: 'px', valeur: style.espacementDesParagraphes ?? 0 };
+    case 'retrait-des-paragraphes': return { nature: 'px', valeur: style.retraitDesParagraphes ?? 0 };
+  }
+}
+
+function memeValeur(a: ValeurDeChamp, b: ValeurDeChamp): boolean {
+  if (a.nature !== b.nature) return false;
+  if (a.nature === 'lie') return a.cle === (b as typeof a).cle;
+  if (a.nature === 'texte' || a.nature === 'auto') return a.valeur === b.valeur;
+  return memeLongueur(a.valeur, b.valeur as number);
+}
+
+/** Les valeurs d'un champ pour les styles d'un jeu, ou `null` quand l'une ne se lit pas. */
+function valeursDuJeu(jeu: JeuDeStyles, cle: ChampDeJeu): ValeurDeChamp[] | null {
+  const valeurs = jeu.styles.map((style) => valeurDuChamp(style, cle));
+  return valeurs.every((valeur): valeur is ValeurDeChamp => valeur !== null) ? valeurs : null;
+}
+
+export function compterLesChamps(jeux: readonly JeuDeStyles[]): CompteDeChamp[] {
+  return CHAMPS_DE_JEU.map(({ cle }) => ({
+    cle,
+    identiques: jeux.filter((jeu) => { const valeurs = valeursDuJeu(jeu, cle); return valeurs !== null && valeurs.every((valeur) => memeValeur(valeur, valeurs[0])); }).length,
+    sur: jeux.length,
+  }));
+}
+
+export function jeuxProposes(jeux: readonly JeuDeStyles[], choix: ChoixDesJeux): JeuPropose[] {
+  return jeux.map((jeu) => ({
+    nom: jeu.nom, dossiers: jeu.dossiers, nombre: jeu.styles.length,
+    gardees: choix.exceptions.filter((exception) => estUneException(exception) && jeu.styles.some(({ nom }) => nom === exception.style)).length,
+  }));
+}
+
+// ---------- Les constats ----------
+
+const estGardee = (choix: ChoixDesJeux, style: string, champ: ChampDeJeu): boolean => choix.exceptions.some((exception) => estUneException(exception) && exception.style === style && exception.champ === champ);
+
+/** Les C63 `style-hors-du-jeu` : un par style dont un champ coché diffère, dans l'ordre des jeux, des champs puis des styles. */
+export function controlerLesJeuxDeStyles(styles: readonly StyleLocalLu[], choix: ChoixDesJeux, architecture: 'ucm' | 'libre' = 'libre'): Constat[] {
+  if (architecture !== 'libre' || choix.champs.length === 0) return [];
+  const constats: Constat[] = [];
+  for (const jeu of jeuxDeStyles(styles)) {
+    for (const { cle } of CHAMPS_DE_JEU.filter((champ) => choix.champs.includes(champ.cle))) {
+      const valeurs = valeursDuJeu(jeu, cle);
+      if (valeurs === null || valeurs.every((valeur) => memeValeur(valeur, valeurs[0]))) continue;
+      const majorite = valeurs.find((valeur) => valeurs.filter((autre) => memeValeur(autre, valeur)).length * 2 > valeurs.length);
+      jeu.styles.forEach((style, rang) => {
+        if (majorite !== undefined && memeValeur(valeurs[rang], majorite)) return;
+        if (estGardee(choix, style.nom, cle)) return;
+        const autres = valeurs.filter((_, place) => place !== rang);
+        const dAccord = autres.every((valeur) => memeValeur(valeur, autres[0]));
+        constats.push({
+          id: `C63:${style.id}:style-hors-du-jeu:${cle}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
+          faits: {
+            genre: 'style-hors-du-jeu', style: style.nom, jeu: jeu.nom, champ: cle, nature: valeurs[rang].nature, valeur: valeurs[rang].valeur, autresDAccord: dAccord ? 'oui' : 'non',
+            ...(dAccord ? { natureDesAutres: autres[0].nature, valeurDesAutres: autres[0].valeur } : {}),
+          },
+        });
+      });
+    }
+  }
+  return constats;
+}
+
+// ---------- Les textes des variables ----------
+
+const ESPACE_AU_BORD = /^\p{Zs}|\p{Zs}$/u;
+
+/** Les valeurs de texte à juger : une par variable STRING du fichier et par mode, avec le nom entier de la variable et le nom du mode. */
+function textesDuFichier(catalogue: CatalogueDeReference): { variable: VariableDuCatalogue; mode: string; texte: string }[] {
+  return catalogue.variables.flatMap((variable) => {
+    if (variable.type !== 'STRING' || variable.etat !== 'presente' || variable.distante === true) return [];
+    const modes = collectionParCle(catalogue, variable.collection)?.modes ?? [];
+    return modes.flatMap(({ id, nom }) => {
+      const valeur = variable.valeurs?.[id];
+      return valeur !== undefined && 'valeur' in valeur && typeof valeur.valeur === 'string' ? [{ variable, mode: nom, texte: valeur.valeur }] : [];
+    });
+  });
+}
+
+/** Le nombre de valeurs de texte qui commencent ou finissent par une espace, exceptions comprises. */
+export const compterLesEspaces = (catalogue: CatalogueDeReference): number => textesDuFichier(catalogue).filter(({ texte }) => ESPACE_AU_BORD.test(texte)).length;
+
+/** Les C63 `texte-avec-espace` : un par valeur, dans l'ordre du catalogue puis des modes. */
+export function controlerLesEspaces(catalogue: CatalogueDeReference, choix: ChoixDesJeux): Constat[] {
+  if (catalogue.architecture !== 'libre' || !choix.espaces) return [];
+  return textesDuFichier(catalogue).filter(({ texte }) => ESPACE_AU_BORD.test(texte)).flatMap(({ variable, mode, texte }) => {
+    const nom = cheminDe(catalogue, variable);
+    if (choix.exceptions.some((exception) => !estUneException(exception) && exception.variable === nom && exception.mode === mode)) return [];
+    return [{
+      id: `C63:${variable.cle}:texte-avec-espace:${mode}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
+      faits: { genre: 'texte-avec-espace', variable: nom, cle: variable.cle, mode, debut: /^\p{Zs}/u.test(texte) ? 'oui' : 'non', fin: /\p{Zs}$/u.test(texte) ? 'oui' : 'non' },
+    } satisfies Constat];
+  });
+}
+
+// ---------- Le rangement ----------
+
+const cleDeLException = (exception: ExceptionDeJeu): string => (estUneException(exception) ? `style:${exception.style}:${exception.champ}` : `variable:${exception.variable}:${exception.mode}`);
+
+/** Lit un choix rangé en JSON : une forme invalide est écartée, les champs gardent l'ordre de l'écran, les exceptions sont uniques et triées. */
+export function lireLeChoixDesJeux(brut: unknown): ChoixDesJeux {
+  if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return SANS_CHOIX_DE_JEUX;
+  const { champs, espaces, exceptions } = brut as Record<string, unknown>;
+  const coches = Array.isArray(champs) ? champs.filter((champ): champ is ChampDeJeu => typeof champ === 'string' && CLES_DES_CHAMPS.includes(champ)) : [];
+  const vues = new Map<string, ExceptionDeJeu>();
+  for (const entree of Array.isArray(exceptions) ? exceptions : []) {
+    if (!entree || typeof entree !== 'object') continue;
+    const { style, champ, variable, mode } = entree as Record<string, unknown>;
+    const exception: ExceptionDeJeu | null = typeof style === 'string' && style !== '' && typeof champ === 'string' && CLES_DES_CHAMPS.includes(champ) ? { style, champ: champ as ChampDeJeu }
+      : typeof variable === 'string' && variable !== '' && typeof mode === 'string' && mode !== '' ? { variable, mode } : null;
+    if (exception !== null) vues.set(cleDeLException(exception), exception);
+  }
+  return {
+    champs: CHAMPS_DE_JEU.map(({ cle }) => cle).filter((cle) => coches.includes(cle)), espaces: espaces === true,
+    exceptions: [...vues.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, exception]) => exception),
+  };
+}
+
+/** La forme que la Configuration range à la racine du document : un objet JSON, vide quand rien n'est choisi. */
+export function texteDuChoixDesJeux(choix: ChoixDesJeux): string {
+  const lu = lireLeChoixDesJeux(choix);
+  return lu.champs.length === 0 && !lu.espaces && lu.exceptions.length === 0 ? '' : JSON.stringify(lu);
+}
+
+/** Coche ou décoche un champ ; ses exceptions restent rangées. */
+export const cocherUnChamp = (choix: ChoixDesJeux, champ: ChampDeJeu, coche: boolean): ChoixDesJeux =>
+  lireLeChoixDesJeux({ ...choix, champs: coche ? [...choix.champs, champ] : choix.champs.filter((autre) => autre !== champ) });
+
+/** Coche ou décoche la règle des espaces ; ses exceptions restent rangées. */
+export const cocherLesEspaces = (choix: ChoixDesJeux, coche: boolean): ChoixDesJeux => lireLeChoixDesJeux({ ...choix, espaces: coche });
+
+/** Range une exception quand sa règle est cochée (le champ, ou les espaces) ; sinon le choix ne change pas. */
+export function ajouterUneExceptionDeJeu(choix: ChoixDesJeux, exception: ExceptionDeJeu): ChoixDesJeux {
+  const active = estUneException(exception) ? choix.champs.includes(exception.champ) : choix.espaces;
+  return active ? lireLeChoixDesJeux({ ...choix, exceptions: [...choix.exceptions, exception] }) : choix;
+}

@@ -3,7 +3,7 @@
  * document pour toute l'équipe du fichier : données partagées du nœud racine, sous `ESPACE_ARCHITECT`. Ce sont les seules écritures de
  * la configuration dans le document ; le niveau d'accessibilité, lui, est une préférence personnelle et reste dans `clientStorage`.
  */
-import { lireLesChoixDePaires, lireLesReglesDAlias, texteDesChoixDePaires, texteDesReglesDAlias, type ChoixDePaire, type RegleDAlias } from '@ucm-kit/core/controles';
+import { lireLeChoixDesJeux, lireLesChoixDePaires, lireLesReglesDAlias, texteDesChoixDePaires, texteDesReglesDAlias, texteDuChoixDesJeux, type ChoixDePaire, type ChoixDesJeux, type RegleDAlias } from '@ucm-kit/core/controles';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import type { ChoixDeComposant } from '../messages/configuration';
 export type { ChoixDeComposant } from '../messages/configuration';
@@ -111,6 +111,29 @@ export function rangerLesChoixDePaires(api: PortDeLibraryChoisie, choix: readonl
     const texte = texteDesChoixDePaires(choix);
     if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.pairesDeGroupes) !== texte) {
       api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.pairesDeGroupes, texte);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Le choix du designer sur les jeux de styles et les textes des variables (5.14) ; vide quand rien n'est rangé, que la valeur est illisible ou que la lecture lève. */
+export function lireLeChoixDesJeuxRange(api: PortDeLibraryChoisie): ChoixDesJeux {
+  try {
+    const texte = api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.jeuxDeStyles);
+    return texte === '' ? lireLeChoixDesJeux(null) : lireLeChoixDesJeux(JSON.parse(texte));
+  } catch {
+    return lireLeChoixDesJeux(null);
+  }
+}
+
+/** Range le choix des jeux et rend `true` ; rend `false` quand l'écriture lève. Un choix vide efface la clé, un choix déjà rangé n'est pas réécrit. */
+export function rangerLeChoixDesJeux(api: PortDeLibraryChoisie, choix: ChoixDesJeux): boolean {
+  try {
+    const texte = texteDuChoixDesJeux(choix);
+    if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.jeuxDeStyles) !== texte) {
+      api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.jeuxDeStyles, texte);
     }
     return true;
   } catch {

@@ -126,14 +126,16 @@ type Recherche =
 
 const px = (nombre: number): ValeurDeStyle => ({ nombre, unite: 'px' });
 const estNombre = (valeur: unknown): valeur is number => typeof valeur === 'number' && Number.isFinite(valeur);
-const memeLongueur = (a: number, b: number): boolean => Math.abs(a - b) <= EGALITE_EN_PIXELS + 1e-9;
+export const memeLongueur = (a: number, b: number): boolean => Math.abs(a - b) <= EGALITE_EN_PIXELS + 1e-9;
+
+/** La mesure en pixels d'une longueur de style : un pourcentage se mesure sur la taille du style, `NaN` quand elle manque. */
+export const pixelsDeLaLongueur = (unite: 'PIXELS' | 'PERCENT', valeur: number, taille: number | undefined): number =>
+  (unite === 'PIXELS' ? valeur : estNombre(taille) ? (taille * valeur) / 100 : Number.NaN);
 
 /** Une valeur en pixels ou en pourcentage : le pourcentage garde sa valeur et cherche sur sa mesure en pixels. */
 function champDeLongueur(cle: CleDeChampDeStyle, unite: 'PIXELS' | 'PERCENT', valeur: number, taille: number | undefined, effet?: number): ChampACherche | null {
   const rang = effet === undefined ? {} : { effet };
-  if (unite === 'PIXELS') return { cle, ...rang, valeur: px(valeur), recherche: { sorte: 'longueur', pixels: valeur } };
-  if (!estNombre(taille)) return { cle, ...rang, valeur: { nombre: valeur, unite: '%' }, recherche: { sorte: 'longueur', pixels: Number.NaN } };
-  return { cle, ...rang, valeur: { nombre: valeur, unite: '%' }, recherche: { sorte: 'longueur', pixels: (taille * valeur) / 100 } };
+  return { cle, ...rang, valeur: unite === 'PIXELS' ? px(valeur) : { nombre: valeur, unite: '%' }, recherche: { sorte: 'longueur', pixels: pixelsDeLaLongueur(unite, valeur, taille) } };
 }
 
 function champsEnDurDuTexte(style: StyleDeTexteLu, champLie?: string): ChampACherche[] {

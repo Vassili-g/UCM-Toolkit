@@ -21,7 +21,7 @@ import { monterAFaire } from './aFaire';
 import { rendreLesMorceaux } from 'ucm-plugin-socle/src/ui/Morceaux';
 import { enMorceaux } from './carte';
 import { monterLesCorrections } from './corrections';
-import { GROUPES, lireLInformationDuTheme, lireLesConstats, lireLesCorrections, type GroupeDeConstat, type Noms } from './lecture';
+import { GROUPES_DES_CARTES, lireLInformationDuTheme, lireLesConstats, lireLesCorrections, type GroupeDeConstat, type Noms } from './lecture';
 import { creerLesMesuresDuPanneau, monterLeRapportDeTokens } from './rapport';
 import { monterLesStylesEnDur } from './stylesEnDur';
 
@@ -86,7 +86,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     return sous;
   };
   const hotesDeCorrections = { manquantes: sousHote('manquantes'), crans: sousHote('crans'), modes: sousHote('modes'), scopes: sousHote('scopes'), rangement: sousHote('rangement'), alias: sousHote('alias'), textes: sousHote('textes'), ombres: sousHote('ombres') };
-  const hotesDAFaire = Object.fromEntries(GROUPES.map((groupe) => [groupe, sousHote(groupe)])) as Record<GroupeDeConstat, HTMLElement>;
+  const hotesDAFaire = Object.fromEntries(GROUPES_DES_CARTES.map((groupe) => [groupe, sousHote(groupe)])) as Record<GroupeDeConstat, HTMLElement> & { textes: HTMLElement };
   /** Les listes longues ne gardent que les cartes à question sous la puce Questions du sommaire. */
   const questionsSeules = (): boolean => tokens.choix() === QUESTIONS;
   const stylesEnDur = monterLesStylesEnDur({ textes: sousHote('textes'), ombres: sousHote('ombres') }, questionsSeules);
@@ -100,6 +100,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     nePlusIgnorerLeRole: (role) => demanderAvec((numero) => ({ type: 'retablir-role', demande: numero, role })),
     repondreAuLien: (constat, choix) => demanderAvec((numero) => ({ type: 'repondre-au-lien', demande: numero, constat, choix })),
     garderUnEcart: (constat) => demanderAvec((numero) => ({ type: 'garder-un-ecart-de-paire', demande: numero, constat })),
+    garderUnEcartDeJeu: (constat) => demanderAvec((numero) => ({ type: 'garder-un-ecart-de-jeu', demande: numero, constat })),
     fusionner(constat, garder) {
       envoyees = [constat];
       demandeDApplication = nouvelleDemande();

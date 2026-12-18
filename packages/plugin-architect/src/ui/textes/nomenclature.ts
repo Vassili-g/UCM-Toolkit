@@ -122,6 +122,25 @@ export const TEXTES = {
   groupesIndependants: 'Indépendants',
   detailDeLaPaire: (communs: number, union: number, gardees: number): string => (gardees === 0 ? `${communs} noms en commun sur ${union}` : `${communs} noms en commun sur ${union} · ${gardees === 1 ? '1 différence gardée' : `${gardees} différences gardées`}`),
 
+  // Jeux de styles et textes des variables (P46, 5.14) : textes de la maquette E, hors « Aucun style de texte… » (à valider)
+  jeuxDeStyles: 'Jeux de styles',
+  jeuxDeStylesAide: 'Des styles comme Bureau/Titre/Grand et Mobile/Titre/Grand sont des versions d’un même style pour plusieurs écrans. Architect réunit en jeu les styles de texte qui portent le même nom dans des dossiers différents. Cochez les champs qui doivent rester identiques dans chaque jeu. Aucun champ n’est coché au départ. Le mode Tokens signalera chaque style dont un champ coché diffère des autres styles de son jeu.',
+  aucunJeuDeStyles: 'Aucun style de texte de ce fichier n’a le même nom dans des dossiers différents.',
+  champsIdentiques: 'Champs identiques dans chaque jeu',
+  dans: ' dans ',
+  dossiersEt: ' et ',
+  dossiersVirgule: ', ',
+  detailDuJeu: (nombre: number, gardees: number): string => (gardees === 0 ? `${nombre} styles` : `${nombre} styles · ${gardees === 1 ? '1 différence gardée' : `${gardees} différences gardées`}`),
+  nomDuChamp: {
+    famille: 'Police', graisse: 'Graisse', taille: 'Taille', interligne: 'Interligne', espacement: 'Espacement des lettres',
+    'espacement-des-paragraphes': 'Espacement des paragraphes', 'retrait-des-paragraphes': 'Retrait des paragraphes',
+  } as Readonly<Record<string, string>>,
+  detailDuChamp: (identiques: number, sur: number): string => `identique dans ${identiques} jeu${identiques > 1 ? 'x' : ''} sur ${sur}`,
+  textesDesVariables: 'Textes des variables',
+  textesDesVariablesAide: 'Une espace au début ou à la fin d’un texte peut être voulue. Cochez cette règle si vos textes n’en ont jamais. Le mode Tokens signalera alors chaque texte qui en a une.',
+  sansEspaceAuBord: 'Les textes des variables ne commencent ni ne finissent par une espace',
+  detailDesEspaces: (valeurs: number): string => (valeurs > 1 ? `${valeurs} valeurs en ont une` : `${valeurs} valeur en a une`),
+
   libraryDeTokens: 'Library de tokens',
   tokensDuComposant: (nom: string): string => `Tokens ${de(nom)}`,
   tokensDuComposantAide: (nom: string): string => `Architect cherche les tokens ${de(nom)} dans les collections et les groupes cochés. Sans case cochée, il cherche « ${nom} » dans le nom des variables.`,

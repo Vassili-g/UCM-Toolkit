@@ -1,6 +1,6 @@
 /** Les messages de la configuration : la Library choisie, les collections de tokens de composant en structure libre, le niveau d'accessibilité et l'annulation de la structure. L'Historique de Nomenclature garde ses messages dans `nomenclature.ts`. */
 import type { LigneDAnnulationSautee } from '../ecriture/structure';
-import type { ChoixDeLaPaire, ChoixDePaire, MotsDesVariants, PaireProposee, RegleDAlias, RegleProposee, variantesLibresAConfigurer } from '@ucm-kit/core/controles';
+import type { ChampDeJeu, ChoixDeLaPaire, ChoixDePaire, ChoixDesJeux, CompteDeChamp, JeuPropose, MotsDesVariants, PaireProposee, RegleDAlias, RegleProposee, variantesLibresAConfigurer } from '@ucm-kit/core/controles';
 
 export type NiveauDAccessibilite = 'AA' | 'AAA';
 
@@ -41,6 +41,10 @@ export type DemandeDeConfiguration =
   | { type: 'ranger-regles-d-alias'; regles: readonly RegleDAlias[] }
   /** Range le choix du designer pour une paire de groupes (5.7-D) ; les écarts déjà gardés de la paire restent. */
   | { type: 'ranger-choix-de-paire'; collection: string; a: string; b: string; choix: ChoixDeLaPaire }
+  /** Coche ou décoche un champ identique dans chaque jeu de styles (5.14) ; les exceptions déjà gardées restent. */
+  | { type: 'ranger-champ-de-jeu'; champ: ChampDeJeu; coche: boolean }
+  /** Coche ou décoche la règle des espaces au début et à la fin des textes des variables (5.14). */
+  | { type: 'ranger-regle-des-espaces'; coche: boolean }
   /** Défait le dernier lot du journal de structure : scopes, alias de mode et variables créées. */
   | { type: 'annuler-structure'; demande: number };
 
@@ -50,7 +54,11 @@ export type MessageDeConfiguration =
   /** `proposees` : absent quand la réponse suit un rangement, l'écran garde alors la liste qu'il a reçue. Hors structure libre, les deux listes sont vides. */
   | { type: 'regles-d-alias'; rangees: readonly RegleDAlias[]; proposees?: readonly RegleProposee[];
     /** Les paires de groupes à comparer (5.7-D), avec les choix rangés ; absents quand la réponse suit le rangement d'une règle d'alias. */
-    paires?: readonly PaireProposee[]; choixDePaires?: readonly ChoixDePaire[] }
+    paires?: readonly PaireProposee[]; choixDePaires?: readonly ChoixDePaire[];
+    /** Les jeux de styles et le compte de chaque champ (5.14), absents quand la réponse suit un rangement ; `espaces` : les valeurs de texte qui commencent ou finissent par une espace. */
+    jeux?: readonly JeuPropose[]; champsDesJeux?: readonly CompteDeChamp[]; espaces?: number;
+    /** Les choix rangés sur les jeux et les textes (5.14) ; présents après chaque lecture et chaque rangement. */
+    choixDesJeux?: ChoixDesJeux }
   /**
    * Ce que l'annulation a fait. `refus` : une autre opération court (`occupe`) ou le fichier ne déclare plus UCM (`hors-ucm`), rien n'est
    * touché. `journal` : `absent` sans journal, `illisible` quand il existe sans se lire (laissé tel quel). `sautees` reste au journal ;

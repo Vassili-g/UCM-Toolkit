@@ -8,7 +8,7 @@ import { createOnglets } from 'ucm-plugin-socle/src/ui/Onglets';
 import { createInterrupteur } from 'ucm-plugin-socle/src/ui/Interrupteur';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import type { Bilan, CollectionVue, ProtectionVue } from '../../messages/nomenclature';
-import type { ChoixDeLaPaire, ChoixDePaire, PaireProposee, RegleDAlias, RegleProposee } from '@ucm-kit/core/controles';
+import type { ChampDeJeu, ChoixDeLaPaire, ChoixDePaire, ChoixDesJeux, CompteDeChamp, JeuPropose, PaireProposee, RegleDAlias, RegleProposee } from '@ucm-kit/core/controles';
 import type { CollectionConfiguree, MessageDeConfiguration } from '../../messages/configuration';
 import type { Coquille } from './coquille';
 import type { MessageAAfficher } from './frontiere';
@@ -512,9 +512,34 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   sansPaire.textContent = TEXTES.aucunePaireDeGroupes;
   const listeDesPaires = document.createElement('div');
   listeDesPaires.className = 'config-liste';
+  const aideDesJeux = document.createElement('p');
+  aideDesJeux.className = 'field-help';
+  aideDesJeux.textContent = TEXTES.jeuxDeStylesAide;
+  const sansJeu = document.createElement('p');
+  sansJeu.className = 'subtitle';
+  sansJeu.hidden = true;
+  sansJeu.textContent = TEXTES.aucunJeuDeStyles;
+  const listeDesJeux = document.createElement('div');
+  listeDesJeux.className = 'config-liste';
+  listeDesJeux.hidden = true;
+  const intertitreDesChamps = document.createElement('p');
+  intertitreDesChamps.className = 'field-help config-sous-titre';
+  intertitreDesChamps.textContent = TEXTES.champsIdentiques;
+  intertitreDesChamps.hidden = true;
+  const listeDesChamps = document.createElement('div');
+  listeDesChamps.className = 'config-liste';
+  listeDesChamps.hidden = true;
+  const aideDesEspaces = document.createElement('p');
+  aideDesEspaces.className = 'field-help';
+  aideDesEspaces.textContent = TEXTES.textesDesVariablesAide;
+  const listeDesEspaces = document.createElement('div');
+  listeDesEspaces.className = 'config-liste';
+  listeDesEspaces.hidden = true;
   panneauDeLaLibrary.append(
     section(creerIntertitre(TEXTES.aliasEntreCollections), aideDesAlias, sansRegleDAlias, listeDesReglesDAlias),
     section(creerIntertitre(TEXTES.comparerDeuxGroupes), aideDesPaires, sansPaire, listeDesPaires),
+    section(creerIntertitre(TEXTES.jeuxDeStyles), aideDesJeux, sansJeu, listeDesJeux, intertitreDesChamps, listeDesChamps),
+    section(creerIntertitre(TEXTES.textesDesVariables), aideDesEspaces, listeDesEspaces),
   );
   let reglesProposees: readonly RegleProposee[] = [];
   let reglesCochees: readonly RegleDAlias[] = [];
@@ -551,7 +576,78 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     }));
   }
 
+  let jeuxProposes: readonly JeuPropose[] | null = null;
+  let champsDesJeux: readonly CompteDeChamp[] = [];
+  let espacesDuFichier: number | null = null;
+  let choixDesJeux: ChoixDesJeux = { champs: [], espaces: false, exceptions: [] };
+
+  const phraseDuJeu = (jeu: JeuPropose): HTMLElement => {
+    const phrase = document.createElement('span');
+    phrase.className = 'config-phrase';
+    const nom = (texte: string): HTMLElement => { const code = document.createElement('code'); code.className = 'config-nom'; code.textContent = texte; return code; };
+    phrase.append(nom(jeu.nom), TEXTES.dans);
+    jeu.dossiers.forEach((dossier, rang) => phrase.append(...(rang === 0 ? [] : [rang === jeu.dossiers.length - 1 ? TEXTES.dossiersEt : TEXTES.dossiersVirgule]), nom(dossier)));
+    return phrase;
+  };
+
+  /** Les jeux proposés, les champs à cocher avec leur compte et la règle des espaces ; un choix sans réponse laisse les cases décochées. */
+  function poserLesJeux(): void {
+    const aucun = jeuxProposes !== null && jeuxProposes.length === 0;
+    sansJeu.hidden = !aucun;
+    listeDesJeux.hidden = jeuxProposes === null || aucun;
+    intertitreDesChamps.hidden = listeDesChamps.hidden = jeuxProposes === null || aucun;
+    listeDesJeux.replaceChildren(...(jeuxProposes ?? []).map((jeu) => {
+      const ligne = document.createElement('div');
+      ligne.className = 'config-ligne config-jeu';
+      const detail = document.createElement('span');
+      detail.className = 'config-detail';
+      detail.textContent = TEXTES.detailDuJeu(jeu.nombre, jeu.gardees);
+      const texte = document.createElement('span');
+      texte.append(phraseDuJeu(jeu), detail);
+      ligne.append(texte);
+      return ligne;
+    }));
+    listeDesChamps.replaceChildren(...(jeuxProposes === null || aucun ? [] : champsDesJeux).map(({ cle, identiques, sur }) => {
+      const ligne = document.createElement('label');
+      ligne.className = 'config-ligne config-champ';
+      const coche = document.createElement('input');
+      coche.type = 'checkbox';
+      coche.checked = choixDesJeux.champs.includes(cle);
+      coche.addEventListener('change', () => versSandbox({ type: 'ranger-champ-de-jeu', champ: cle as ChampDeJeu, coche: coche.checked }));
+      const phrase = document.createElement('span');
+      phrase.className = 'config-phrase';
+      phrase.textContent = TEXTES.nomDuChamp[cle] ?? cle;
+      const detail = document.createElement('span');
+      detail.className = 'config-detail';
+      detail.textContent = TEXTES.detailDuChamp(identiques, sur);
+      ligne.append(coche, phrase, detail);
+      return ligne;
+    }));
+    listeDesEspaces.hidden = espacesDuFichier === null;
+    listeDesEspaces.replaceChildren(...(espacesDuFichier === null ? [] : [espacesDuFichier]).map((valeurs) => {
+      const ligne = document.createElement('label');
+      ligne.className = 'config-ligne config-espaces';
+      const coche = document.createElement('input');
+      coche.type = 'checkbox';
+      coche.checked = choixDesJeux.espaces;
+      coche.addEventListener('change', () => versSandbox({ type: 'ranger-regle-des-espaces', coche: coche.checked }));
+      const phrase = document.createElement('span');
+      phrase.className = 'config-phrase';
+      phrase.textContent = TEXTES.sansEspaceAuBord;
+      const detail = document.createElement('span');
+      detail.className = 'config-detail';
+      detail.textContent = TEXTES.detailDesEspaces(valeurs);
+      ligne.append(coche, phrase, detail);
+      return ligne;
+    }));
+  }
+
   function poserLesReglesDAlias(message: Extract<MessageDeConfiguration, { type: 'regles-d-alias' }>): void {
+    if (message.jeux) jeuxProposes = message.jeux;
+    if (message.champsDesJeux) champsDesJeux = message.champsDesJeux;
+    if (message.espaces !== undefined) espacesDuFichier = message.espaces;
+    if (message.choixDesJeux) choixDesJeux = message.choixDesJeux;
+    if (message.jeux || message.choixDesJeux) poserLesJeux();
     if (message.paires) pairesProposees = message.paires;
     if (message.choixDePaires) choixDePaires = message.choixDePaires;
     if (message.paires || message.choixDePaires) poserLesPaires();

@@ -116,6 +116,7 @@ function lieuEnOuEtLignes(lieu: readonly MorceauDeLieu[], horsUcm = false): { ou
       if (plusieurs) lignes.push([morceauMention(dite)]);
       else ou.push(dite);
     } else if ('mode' in morceau) modes.push({ mode: morceau.mode, collection: morceau.collection ?? COLLECTION_DU_THEME });
+    else if ('style' in morceau) ou.push(mentionDeStyle(morceau.style, 'texte'));
     else ou.push(mentionDeValeurEnDur(morceau.valeur));
   }
   const nommees = collectionsNommees(ou);
@@ -202,11 +203,12 @@ export function carteDeConstatDeStructure(constat: ConstatAFaire, options: Optio
   }
   if (constat.ecart !== undefined) {
     const T = TEXTES.paireDeGroupes;
-    const nom = constat.variable?.nom ?? '';
-    actions.push({
-      id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: constat.ecart === 'lien' ? T.garderCeLien : T.garderCetteDifference, inactive: options.inactif,
-      nomAccessible: constat.ecart === 'lien' ? T.garderCeLienPour(nom) : T.garderCetteDifferencePour(nom),
-    });
+    const E = TEXTES.jeuDeStyles.espace;
+    const style = constat.lieu.find((morceau): morceau is { readonly style: string } => typeof morceau === 'object' && 'style' in morceau);
+    const nom = constat.variable?.nom ?? style?.style ?? '';
+    const [libelle, nomAccessible] = constat.ecart === 'lien' ? [T.garderCeLien, T.garderCeLienPour(nom)]
+      : constat.ecart === 'espace' ? [E.garderCetteEspace, E.garderCetteEspacePour(nom)] : [T.garderCetteDifference, T.garderCetteDifferencePour(nom)];
+    actions.push({ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle, inactive: options.inactif, nomAccessible });
   }
   if (constat.role !== null) {
     actions.push(

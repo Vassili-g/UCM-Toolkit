@@ -43,13 +43,13 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { ajouterUneException, controlerLesGenresPhysiques, controlerLesPairesDeGroupes, controlerLesStyles, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, sansLaProposition, styleADesChampsEnDur, styleADesLiaisonsAJuger } from '@ucm-kit/core/controles';
-import type { CatalogueDeReference, ChoixDePaire, Constat, Correction, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
+import { ajouterUneException, ajouterUneExceptionDeJeu, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, controlerLesStyles, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, sansLaProposition, styleADesChampsEnDur, styleADesLiaisonsAJuger } from '@ucm-kit/core/controles';
+import type { CatalogueDeReference, ChoixDePaire, ChoixDesJeux, Constat, Correction, ExceptionDeJeu, ExceptionDeStyle, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 
 import { catalogueDuFichier, fondDeLaPageDuThemeClair } from '../catalogue';
-import { lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLesChoixDePaires } from '../ecriture/configuration';
+import { lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDesJeux, rangerLesChoixDePaires } from '../ecriture/configuration';
 import { cleDUnRoleIgnore, ignorerUnConstat, ignorerUnRole, nePlusIgnorer, retablirUnRole, rolesIgnoresDe, separerLesIgnores, type ResultatDIgnorer } from '../ecriture/ignores';
 import { lireLesIgnores, lireLesJustificationsDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { ecrireLaStructure, estUneLiaisonDeStyle, fusionnerLesVariables, type DemandeDeFusion, type ResultatDEcritureDeStructure, type ResultatDeFusion } from '../ecriture/structure';
@@ -66,7 +66,7 @@ import { portDeLecture } from './lectureDeFigma';
 import { portDuCalculDistant } from './nomenclature';
 
 export const TYPES: readonly DemandeDeStructure['type'][] = [
-  'lire-structure', 'repondre-au-lien', 'appliquer-structure', 'fusionner-variables', 'ignorer-constat-de-structure', 'retablir-constat-de-structure', 'ignorer-role', 'retablir-role', 'garder-un-ecart-de-paire',
+  'lire-structure', 'repondre-au-lien', 'appliquer-structure', 'fusionner-variables', 'ignorer-constat-de-structure', 'retablir-constat-de-structure', 'ignorer-role', 'retablir-role', 'garder-un-ecart-de-paire', 'garder-un-ecart-de-jeu',
 ];
 
 /** Les clés d'Ignorer du document : le sandbox donne celles de Figma, les tests des doubles. */
@@ -112,6 +112,10 @@ export interface Acces {
   choixDePaires?(contexte: Contexte): readonly ChoixDePaire[];
   /** Range l'exception d'une paire à « Comparer » (5.7-D) ; rend `false` quand la paire n'est plus rangée ou que l'écriture lève. Absent, la demande ne range rien. */
   garderUnEcart?(contexte: Contexte, ecart: { readonly collection: string; readonly a: string; readonly b: string; readonly exception: string }): boolean;
+  /** Les choix du designer sur les jeux de styles et les textes des variables (5.14) ; vides hors structure libre. Absent, ni jeu ni texte ne se juge. */
+  choixDesJeux?(contexte: Contexte): ChoixDesJeux;
+  /** Range l'exception d'un style ou d'un texte (5.14) ; rend `false` quand sa règle n'est plus cochée, que l'exception est déjà rangée ou que l'écriture lève. Absent, la demande ne range rien. */
+  garderUnEcartDeJeu?(contexte: Contexte, exception: ExceptionDeJeu): boolean;
   /** Le catalogue d'un fichier hors UCM, que lisent les genres physiques de C63 et C95 (variables de même valeur) ; `null` quand la lecture n'aboutit pas. Absent, aucun genre de C63 ne se juge et les champs en dur n'ont aucun candidat. */
   catalogueLibre?(contexte: Contexte, appels?: AppelsDePhase): Promise<CatalogueDeReference | null>;
 }
@@ -166,6 +170,12 @@ export const ACCES_DE_FIGMA: Acces = {
     const rangees = lireLesChoixDePairesRanges(figma);
     const apres = ajouterUneException(rangees, collection, a, b, exception);
     return JSON.stringify(apres) !== JSON.stringify(rangees) && rangerLesChoixDePaires(figma, apres);
+  },
+  choixDesJeux: ({ figma }) => lireLeChoixDesJeuxRange(figma),
+  garderUnEcartDeJeu: ({ figma }, exception) => {
+    const rangee = lireLeChoixDesJeuxRange(figma);
+    const apres = ajouterUneExceptionDeJeu(rangee, exception);
+    return JSON.stringify(apres) !== JSON.stringify(rangee) && rangerLeChoixDesJeux(figma, apres);
   },
 };
 
@@ -234,10 +244,14 @@ async function controler(numero: number, acces: Acces, contexte: Contexte, catal
  * Les constats C95 et C96 des styles locaux. Hors UCM, `catalogue` est celui du fichier, que la lecture des styles et celle des
  * genres physiques de C63 partagent. Une lecture des styles qui lève ne rend aucun constat.
  */
-async function constatsDesStyles(acces: Acces, contexte: Contexte, catalogue: CatalogueDeReference | null, architecture: 'ucm' | 'libre'): Promise<Constat[]> {
+async function lireLesStyles(acces: Acces, contexte: Contexte): Promise<readonly StyleLocalLu[]> {
   if (!acces.styles) return [];
-  let styles: readonly StyleLocalLu[];
-  try { styles = await acces.styles(contexte); } catch { return []; }
+  try { return await acces.styles(contexte); } catch { return []; }
+}
+
+/** C95 et C96 des styles ; hors UCM, `lus` donne les styles déjà lus, pour que les jeux et ces contrôles partagent une seule lecture. */
+async function constatsDesStyles(acces: Acces, contexte: Contexte, catalogue: CatalogueDeReference | null, architecture: 'ucm' | 'libre', lus?: readonly StyleLocalLu[]): Promise<Constat[]> {
+  const styles = lus ?? await lireLesStyles(acces, contexte);
   if (!styles.some(style => styleADesChampsEnDur(style) || styleADesLiaisonsAJuger(style, catalogue))) return [];
   return controlerLesStyles({ styles, catalogue, architecture });
 }
@@ -253,10 +267,15 @@ async function constatsHorsUcm(acces: Acces, contexte: Contexte): Promise<Consta
   try { regles = acces.reglesDAlias?.(contexte) ?? []; } catch { /* des règles illisibles ne jugent rien */ }
   let paires: readonly ChoixDePaire[] = [];
   try { paires = acces.choixDePaires?.(contexte) ?? []; } catch { /* des choix illisibles ne jugent rien */ }
+  let jeux: ChoixDesJeux | null = null;
+  try { jeux = acces.choixDesJeux?.(contexte) ?? null; } catch { /* un choix illisible ne juge rien */ }
+  const styles = await lireLesStyles(acces, contexte);
   return [
     ...(catalogue ? controlerLesGenresPhysiques(catalogue, regles) : []),
     ...(catalogue ? controlerLesPairesDeGroupes(catalogue, paires) : []),
-    ...(await constatsDesStyles(acces, contexte, catalogue, 'libre')),
+    ...(await constatsDesStyles(acces, contexte, catalogue, 'libre', styles)),
+    ...(jeux === null ? [] : controlerLesJeuxDeStyles(styles, jeux)),
+    ...(jeux === null || catalogue === null ? [] : controlerLesEspaces(catalogue, jeux)),
   ];
 }
 
@@ -348,7 +367,7 @@ async function refiltrerLaLectureGardee(numero: number, acces: Acces, contexte: 
   return !sansEnvoi;
 }
 
-type DemandeDIgnorerDeStructure = Exclude<DemandeDeStructure, { type: 'lire-structure' | 'appliquer-structure' | 'fusionner-variables' | 'garder-un-ecart-de-paire' }>;
+type DemandeDIgnorerDeStructure = Exclude<DemandeDeStructure, { type: 'lire-structure' | 'appliquer-structure' | 'fusionner-variables' | 'garder-un-ecart-de-paire' | 'garder-un-ecart-de-jeu' }>;
 
 /** Range ou retire la clé que la demande désigne, puis refiltre la lecture gardée ou relit la structure. */
 async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contexte: Contexte): Promise<void> {
@@ -395,6 +414,29 @@ async function garderUnEcart(demande: Extract<DemandeDeStructure, { type: 'garde
   await lire(demande.demande, acces, contexte);
 }
 
+/**
+ * Garde l'écart d'un constat de jeu du dernier `structure` envoyé (5.14) : l'exception du style ou du texte se range dans le choix des jeux,
+ * l'analyse du composant se périme comme après une règle d'alias, puis la structure se relit en entier. Un constat inconnu ou qui n'est pas
+ * un écart de jeu n'écrit rien et relit quand même.
+ */
+async function garderUnEcartDeJeu(demande: Extract<DemandeDeStructure, { type: 'garder-un-ecart-de-jeu' }>, acces: Acces, contexte: Contexte): Promise<void> {
+  fermerLaReprise();
+  const place = await prendreLaPlaceDUneEcriture({ sujet: 'structure', generation: 0 });
+  if (!('occupe' in place)) {
+    try {
+      const { faits } = envoyes.get(demande.constat) ?? { faits: {} as Constat['faits'] };
+      const exception: ExceptionDeJeu | null = faits.genre === 'style-hors-du-jeu' && typeof faits.style === 'string' && typeof faits.champ === 'string' ? { style: faits.style, champ: faits.champ as ExceptionDeStyle['champ'] }
+        : faits.genre === 'texte-avec-espace' && typeof faits.variable === 'string' && typeof faits.mode === 'string' ? { variable: faits.variable, mode: faits.mode } : null;
+      if (exception !== null && acces.garderUnEcartDeJeu?.(contexte, exception)) perimerApresUneEcriture(contexte, 'configuration');
+    } catch {
+      /* le rangement a levé : la relecture dit ce qui est resté */
+    } finally {
+      place.liberer();
+    }
+  }
+  await lire(demande.demande, acces, contexte);
+}
+
 /** Le traitement du domaine sur des accès donnés. */
 export function traiterAvec(acces: Acces): Traiter<DemandeDeStructure> {
   return async (demande, contexte) => {
@@ -403,6 +445,7 @@ export function traiterAvec(acces: Acces): Traiter<DemandeDeStructure> {
     else if (demande.type === 'appliquer-structure') await appliquer(demande, acces, contexte);
     else if (demande.type === 'fusionner-variables') await fusionner(demande, acces, contexte);
     else if (demande.type === 'garder-un-ecart-de-paire') await garderUnEcart(demande, acces, contexte);
+    else if (demande.type === 'garder-un-ecart-de-jeu') await garderUnEcartDeJeu(demande, acces, contexte);
     else await ignorer(demande, acces, contexte);
   };
 }

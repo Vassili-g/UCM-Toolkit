@@ -68,6 +68,8 @@ const EXCEPTIONS: readonly Exception[] = [
   { fichier: 'nomenclature.ts', entree: "detailAvecIndice", mot: GLYPHE },
   // « · {n} différence gardée » de la ligne d'une paire de groupes (5.7-D), texte validé par la maquette.
   { fichier: 'nomenclature.ts', entree: "detailDeLaPaire", mot: GLYPHE },
+  // « · {n} différence gardée » de la ligne d'un jeu de styles (5.14), texte validé par la maquette.
+  { fichier: 'nomenclature.ts', entree: "detailDuJeu", mot: GLYPHE },
   { fichier: 'nomenclature.ts', entree: "sectionPlusTard", mot: GLYPHE },
   { fichier: 'nomenclature.ts', entree: "autresPistes", mot: GLYPHE },
   { fichier: 'nomenclature.ts', entree: "pastilleUcmDeCategorie", mot: GLYPHE },

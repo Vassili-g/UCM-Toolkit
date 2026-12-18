@@ -4,7 +4,7 @@ import type { Constat, Correction } from '../../messages/commun';
 import {
   GROUPES, lireLesConstats, lireLesCorrections,
   type CarteDeCrans, type CarteDeModes, type CarteDeScopes, type CarteDeVariables,
-  type ConstatAFaire, type GroupeDeConstat, type Noms,
+  type ConstatAFaire, type GroupeDeCarte, type GroupeDeConstat, type Noms,
 } from '../structure/lecture';
 import { TEXTES } from '../textes';
 import { TEXTES_TOKENS } from '../textes/tokens';
@@ -12,7 +12,7 @@ import { TEXTES_STYLES } from '../textes/stylesEnDur';
 import { categorieDuStyle, estUnConstatDeStyle, type CategorieDeStyle } from '../structure/stylesEnDur';
 import type { CarteDeStyleLie } from '../structure/stylesLies';
 
-export type IdDeCategorie = 'noms' | GroupeDeConstat | CategorieDeStyle;
+export type IdDeCategorie = 'noms' | GroupeDeCarte | CategorieDeStyle;
 type CorrectionDeStructure = CarteDeVariables | CarteDeCrans | CarteDeModes | CarteDeScopes | CarteDeStyleLie;
 
 export type CarteDeCategorie =

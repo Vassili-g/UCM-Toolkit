@@ -5,6 +5,7 @@ const { messages, bilans } = require('../nomenclature/donnees.cjs');
 const { controlerLesStyles } = compiler(path.resolve(__dirname, '../../../kit/src/controles/styles.ts'), 'galerie-styles');
 const { controlerLesGenresPhysiques } = compiler(path.resolve(__dirname, '../../../kit/src/controles/structure.ts'), 'galerie-genres-physiques');
 const { controlerLesPairesDeGroupes } = compiler(path.resolve(__dirname, '../../../kit/src/controles/pairesDeGroupes.ts'), 'galerie-paires-de-groupes');
+const { controlerLesEspaces, controlerLesJeuxDeStyles } = compiler(path.resolve(__dirname, '../../../kit/src/controles/jeuxDeStyles.ts'), 'galerie-jeux-de-styles');
 
 const catalogue = {
   version: 1, library: null, architecture: 'libre',
@@ -52,7 +53,7 @@ function donneesDuReleve(lu = catalogue) {
       const valeur = variable.valeurs[id];
       if (!valeur) return [];
       if ('alias' in valeur) return [[nom, alias(valeur.alias)]];
-      return [[nom, variable.type === 'COLOR' ? couleur(valeur.valeur) : nombre(valeur.valeur)]];
+      return [[nom, variable.type === 'COLOR' ? couleur(valeur.valeur) : variable.type === 'STRING' ? { nature: 'texte', texte: valeur.valeur } : nombre(valeur.valeur)]];
     }));
     fichier.variable(variable.cle, variable.collection, variable.nom, variable.type, valeurs);
   }
@@ -134,6 +135,28 @@ function ouvrirDesPaires(choix) {
   ];
 }
 
+/**
+ * Les jeux de styles et les textes des variables de la Configuration (P46, 5.14) : la graisse de Tablette/Titre/Grand est Regular, celle de
+ * Bureau et de Mobile est Bold ; le texte de Contenu/bouton/envoyer finit par une espace en mode Clair.
+ */
+const catalogueDeJeux = {
+  version: 1, library: null, architecture: 'libre', collections: [{ cle: 'textes', nom: 'Textes', role: null, modes: [{ id: 'clair', nom: 'Clair' }, { id: 'sombre', nom: 'Sombre' }], etat: 'lue' }],
+  variables: [{ cle: 'textes:envoyer', nom: 'Contenu/bouton/envoyer', collection: 'textes', type: 'STRING', etat: 'presente', valeurs: { clair: { valeur: 'Envoyer ' }, sombre: { valeur: 'Envoyer' } } }],
+};
+const unStyleDuJeu = (dossier, graisse) => ({ sorte: 'texte', id: `jeu:${dossier}`, nom: `${dossier}/Titre/Grand`, famille: 'Famille X', graisse, taille: 27, interligne: { unite: 'PIXELS', valeur: 39 }, espacement: { unite: 'PIXELS', valeur: 0 }, liees: [] });
+const stylesDuJeu = [unStyleDuJeu('Bureau', 'Bold'), unStyleDuJeu('Tablette', 'Regular'), unStyleDuJeu('Mobile', 'Bold')];
+const CHOIX_DES_JEUX = { champs: ['graisse'], espaces: true, exceptions: [] };
+
+function ouvrirDesJeux() {
+  const constats = [...controlerLesJeuxDeStyles(stylesDuJeu, CHOIX_DES_JEUX), ...controlerLesEspaces(catalogueDeJeux, CHOIX_DES_JEUX)];
+  return [
+    preferences(), releve(donneesDuReleve(catalogueDeJeux)),
+    { message: { type: 'declaration', architecture: 'absente' } },
+    { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
+    { message: { type: 'structure', demande: 1, constats, corrections: [], ignores: { constats: [], roles: [] } }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
+  ];
+}
+
 function ouvrir(styles, architecture, declaration = architecture, physiques = false) {
   const lu = physiques ? catalogueDefaillant : catalogue;
   const constats = [...(physiques ? constatsPhysiques() : []), ...controlerLesStyles({ styles, catalogue: lu, architecture })];
@@ -190,6 +213,11 @@ const ETATS = [
     id: 't-paires-de-groupes-hors-ucm', titre: 'Paire de groupes comparée, alias et noms d’un seul côté', quand: 'Mode/clair et Mode/sombre sont à Comparer ; sombre/degrade/debut est un alias de clair/primaire, puce/inactive et puce/non-choisie n’ont pas d’homologue.',
     regarder: 'Alias compte une carte à vérifier sur Mode/sombre/degrade/debut : « Cette variable du groupe sombre est un alias de Mode/clair/primaire. Vous avez choisi de comparer les groupes clair et sombre. », le geste avec « Garder ce lien » et deux boutons, Ouvrir la fiche puis Garder ce lien. Modes compte deux cartes à vérifier, une par nom, par exemple « Le groupe clair ne contient pas de variable nommée puce/inactive. Le nom le plus proche est Mode/clair/puce/non-choisie. » avec les boutons Ouvrir la fiche et Garder cette différence. Aucune pastille de collection ni de rôle, aucun bouton Ignorer, aucune case.',
     existe: true, atteinte: ouvrirDesPaires([COMPARER]),
+  },
+  {
+    id: 't-jeux-de-styles-hors-ucm', titre: 'Jeu de styles et texte avec une espace, à vérifier', quand: 'Graisse est cochée pour les jeux de styles, la règle des espaces est cochée ; Tablette/Titre/Grand est en Regular, Bureau et Mobile en Bold ; Contenu/bouton/envoyer finit par une espace en mode Clair.',
+    regarder: 'Textes compte deux cartes à vérifier. La première nomme Tablette / Titre / Grand : « La graisse de ce style est Regular. Les autres styles du jeu Titre/Grand ont la graisse Bold. Vous avez choisi une graisse identique dans chaque jeu. », le geste « Changez la graisse du style dans Figma ou cliquez sur « Garder cette différence » si elle est voulue » et le seul bouton Garder cette différence. La seconde nomme la variable Contenu / bouton / envoyer : « Le texte de cette variable finit par une espace dans le mode Clair. Vous avez choisi des textes sans espace au début ni à la fin. », le geste « Retirez l’espace dans la fenêtre Variables ou cliquez sur « Garder cette espace » si elle est voulue » et les boutons Ouvrir la fiche et Garder cette espace. Aucune pastille de collection ni de rôle, aucun bouton Ignorer, aucune case.',
+    existe: true, atteinte: ouvrirDesJeux(),
   },
   {
     id: 't-regle-d-alias-sans-correction', titre: 'Règle d’alias cochée, valeur sans variable de même valeur', quand: 'lien/visite garde une couleur qu’aucune variable de Couleurs n’a.',
