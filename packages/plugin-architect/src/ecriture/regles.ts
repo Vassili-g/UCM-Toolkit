@@ -25,9 +25,10 @@
  * Une instance collée touchée périme aussi l'analyse.
  *
  * Aucun `commitUndo` ici : le lot appelant pose le point d'annulation.
- * Le socle rappelle la garde synchrone après sa préparation. La déclaration
- * retirée saute `non-ucm`, une cible modifiée saute `objet-change`.
+ * Le socle rappelle la garde synchrone après sa préparation. Sans déclaration UCM ni case des règles cochée, la correction
+ * saute `non-ucm`, une cible modifiée saute `objet-change`.
  */
+import { lireLesReglesDUsage } from './configuration';
 import type { Correction } from '@ucm-kit/core/controles';
 import { CALQUES_DU_KIT_DE_REGLES, nomCompacte, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import { extractRules, orphelinsDeLaPage, porteLeNom, rulesContainerOwner } from 'ucm-plugin-socle/src/composant/contract/extractRules';
@@ -135,7 +136,7 @@ const PORT_DE_FIGMA: PortDEcritureDesRegles = {
 };
 
 function architectureUcmDeFigma(): boolean {
-  return documentEnUcmComplet(figma.root);
+  return documentEnUcmComplet(figma.root) || lireLesReglesDUsage(figma);
 }
 
 /** Même propriétaire que la lecture des règles, sans lecture asynchrone avant la pose. */

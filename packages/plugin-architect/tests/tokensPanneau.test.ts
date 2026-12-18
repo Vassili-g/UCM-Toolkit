@@ -12,6 +12,8 @@ import type { Releve } from '../src/modele';
 import { poserLeDom, comme, type ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 
 poserLeDom();
+Object.defineProperty(globalThis, 'MutationObserver', { configurable: true, value: class { observe(): void {} } });
+Object.defineProperty(globalThis, 'HTMLElement', { configurable: true, value: comme(document.createElement('div')).constructor });
 
 import { lireLesCategories } from '../src/ui/tokens/categories';
 import { monterLePanneauDesTokens, SEUIL_DE_REPLI, type PanneauDesTokens, type StructureLue } from '../src/ui/tokens/panneau';
@@ -54,18 +56,18 @@ interface Banc {
   changements: number;
 }
 
-test('en structure libre avec un style en dur les onglets restent accessibles et Constats ne montre que les styles', () => {
+test('en structure libre avec un style en dur les onglets restent accessibles et Constats montre Noms et les styles', () => {
   const { panneau, racine, donnees } = monter('t-style-texte-libre');
-  assert.deepEqual(ongletsTokensAccessibles('libre'), ['a-appliquer']);
-  assert.deepEqual(ongletsTokensAccessibles('absente'), ['a-appliquer']);
+  assert.deepEqual(ongletsTokensAccessibles('libre'), ['a-appliquer', 'regles']);
+  assert.deepEqual(ongletsTokensAccessibles('absente'), ['a-appliquer', 'regles']);
   panneau.poserLaStructure({ ...donnees.structure, horsUcm: true });
-  assert.deepEqual(racine.querySelectorAll('.section-element').map((section) => section.dataset.element), ['textes', 'ombres']);
+  assert.deepEqual(racine.querySelectorAll('.section-element').map((section) => section.dataset.element), ['textes', 'noms', 'ombres']);
   assert.equal(panneau.total(), 1);
 });
 
-test('en structure libre sans constat Constats reste accessible et Règles disparaît', () => {
-  assert.deepEqual(ongletsTokensAccessibles('libre'), ['a-appliquer']);
-  assert.deepEqual(ongletsTokensAccessibles('absente'), ['a-appliquer']);
+test('en structure libre sans constat Constats et Règles restent accessibles', () => {
+  assert.deepEqual(ongletsTokensAccessibles('libre'), ['a-appliquer', 'regles']);
+  assert.deepEqual(ongletsTokensAccessibles('absente'), ['a-appliquer', 'regles']);
 });
 
 test('en structure UCM les onglets et les douze catégories restent accessibles', () => {
@@ -302,4 +304,31 @@ test('les états de galerie montrent les questions en tête de Noms, et Noms lon
   assert.deepEqual(corpsDe(sectionDeNoms(longue)), []);
   const autres = sections(longue).filter((section) => section.dataset.element !== 'noms');
   assert.ok(autres.some((section) => comme(section.querySelector('.bande-element')).getAttribute('aria-expanded') === 'true'), 'les sections courtes restent ouvertes');
+});
+
+
+import { creerCoquille } from '../src/ui/nomenclature/coquille';
+import { monterRegles } from '../src/ui/nomenclature/regles';
+
+test('G10 : Règles libre montre les noms publiés et les collections choisies', () => {
+  const hote = document.createElement('div');
+  const coquille = creerCoquille(hote, () => {}, { poignee: false });
+  monterRegles(coquille);
+  const { ETATS: noms } = require('../galerie/etats/nomenclature.cjs') as { ETATS: readonly EtatDeGalerie[] };
+  const bilan = noms.find(e => e.id === 'regles-noms-libres')?.atteinte.map(e => e.message).find(m => m?.type === 'bilan');
+  assert.ok(bilan?.type === 'bilan');
+  const demande = coquille.frontiere.analyser();
+  coquille.frontiere.recevoir({ ...bilan, demande });
+  coquille.poserArchitecture('libre');
+  assert.equal(comme(hote).querySelector('[id="onglet-regles"]')?.hidden, false);
+  const contenu = comme(coquille.panneaux.regles.contenu);
+  assert.ok(contenu.textContent.includes(TEXTES_TOKENS.nomsPublies));
+  assert.ok(contenu.textContent.includes(TEXTES_TOKENS.signalerNomsPublies));
+  assert.ok(bilan.bilan.ecriture.collections.convention);
+  assert.equal(bilan.bilan.ecriture.signalerNomsPublies, false);
+  const page = noms.find(e => e.id === 'regles-noms-libres')?.atteinte.map(e => e.message).find(m => m?.type === 'termes');
+  assert.ok(page?.type === 'termes');
+  const termes = page.sections.flatMap(section => section.termes);
+  assert.ok(termes.length > 0);
+  assert.ok(termes.every(terme => terme.origine === 'personnalise'));
 });

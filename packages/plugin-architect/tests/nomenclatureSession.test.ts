@@ -62,7 +62,7 @@ test('mener n\'abandonne pas un calcul qui tient dans une tranche, mais abandonn
 
 function banc(variables: readonly (readonly [string, string])[], regles: Record<string, string> = {}, collection = 'Components') {
   const noms = new Map(variables);
-  const stock = new Map(Object.entries(regles));
+  const stock = new Map(Object.entries({ architecture: JSON.stringify({ version: 1, ucm: true }), ...regles }));
   const messages: MessageDeNomenclature[] = [];
   const lecture: PortDeLecture = {
     collections: async () => [{ id: 'c', name: collection, remote: false }],
@@ -243,7 +243,7 @@ test('une réponse qui ne convient pas à la question, ou à une question dispar
   assert.deepEqual(b.messages.map((m) => m.type === 'erreur' ? m.code : m.type), ['echec']);
   await b.repondre('paire:absente', { type: 'plus-tard' });
   assert.deepEqual(b.messages.map((m) => m.type === 'erreur' ? m.code : m.type), ['echec']);
-  assert.deepEqual([...b.stock.keys()], ['ecriture'], 'rien n\'a été écrit');
+  assert.deepEqual([...b.stock.keys()], ['architecture', 'ecriture'], 'rien n\'a été écrit');
 });
 
 test('une collection de deux variables ou plus pose la question ; garder le nom la classe', async () => {
@@ -266,7 +266,7 @@ test('renommer vers un nom qui n’est pas une collection UCM répond echec et n
   assert.ok(question);
   await b.repondre(question.cle, { type: 'collection', cible: 'pas-une-collection' });
   assert.deepEqual(b.messages.map((m) => m.type === 'erreur' ? m.code : m.type), ['echec']);
-  assert.deepEqual([...b.stock.keys()], ['ecriture']);
+  assert.deepEqual([...b.stock.keys()], ['architecture', 'ecriture']);
 });
 
 test('fichierDejaAnalyse vaut vrai quand l\'écriture est rangée, faux sinon ou pour la reprise de la v1', () => {
@@ -293,7 +293,7 @@ test('un terme avec / | . { } $ ou vide est refusé au geste, sans rien écrire'
     await b.regle(geste);
     assert.deepEqual(codes(b), ['mot-refuse'], JSON.stringify(geste));
   }
-  assert.deepEqual([...b.stock.keys()], ['ecriture']);
+  assert.deepEqual([...b.stock.keys()], ['architecture', 'ecriture']);
 });
 
 test('une réponse à un terme refusé, ou à une paire avec « | », n’écrit rien', async () => {
@@ -304,7 +304,7 @@ test('une réponse à un terme refusé, ou à une paire avec « | », n’écrit
   assert.deepEqual(codes(b), ['mot-refuse']);
   await b.repondre(cle, { type: 'autre', terme: ' ' });
   assert.deepEqual(codes(b), ['mot-refuse']);
-  assert.deepEqual([...b.stock.keys()], ['ecriture']);
+  assert.deepEqual([...b.stock.keys()], ['architecture', 'ecriture']);
 });
 
 test('une paire dont un terme contient « | » ne peut pas être jugée distincte', async () => {
@@ -314,7 +314,7 @@ test('une paire dont un terme contient « | » ne peut pas être jugée distinct
   assert.ok(paire, 'la paire de mots proches est posée');
   await b.repondre(paire.cle, { type: 'distincts' });
   assert.deepEqual(codes(b), ['mot-refuse']);
-  assert.deepEqual([...b.stock.keys()], ['ecriture']);
+  assert.deepEqual([...b.stock.keys()], ['architecture', 'ecriture']);
 });
 
 test('un import refuse un terme avec « / » sans rien écrire', async () => {
@@ -322,7 +322,7 @@ test('un import refuse un terme avec « / » sans rien écrire', async () => {
   await b.envoyer({ type: 'noms-analyser' });
   await b.envoyer({ type: 'importer', texte: JSON.stringify({ version: 1, termes: [{ terme: ['text/quux'], remplace: [['a/b']] }] }) });
   assert.deepEqual(codes(b), ['import-illisible']);
-  assert.deepEqual([...b.stock.keys()], ['ecriture']);
+  assert.deepEqual([...b.stock.keys()], ['architecture', 'ecriture']);
 });
 
 test('un stockage qui échoue à la deuxième clé d’un import rétablit toutes les clés et répond import-partiel', async () => {

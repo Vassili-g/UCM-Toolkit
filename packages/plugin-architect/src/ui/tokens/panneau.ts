@@ -1,3 +1,6 @@
+import { creerCarteDeConstat } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { TEXTES_DE_CARTE_FR } from 'ucm-plugin-socle/src/ui/textesDeCarte';
+import { morceauTexte } from '@ucm-kit/core/referentiel';
 /**
  * Le panneau de l'onglet Constats du mode Tokens, bâti comme celui du mode Composant : un sommaire (Tout, une puce par catégorie qui a des
  * cartes, puis Questions), une section repliable par catégorie (bande, signe en teinte `tokens`, nombre de cartes) et, en fin de liste,
@@ -273,6 +276,15 @@ export function monterLePanneauDesTokens({ racine, nomenclature, auChangement }:
     nomenclature.remises.hidden = !bilan || bilan.plusTard.length + bilan.autresPistes === 0;
     nomenclature.renommages.hidden = !bilan || (bilan.groupes.length === 0 && !aUnResultat(nomenclature.renommages));
     const corps = seulementLesQuestions ? [nomenclature.questions, nomenclature.remises] : [nomenclature.questions, nomenclature.renommages, nomenclature.remises];
+    if (!seulementLesQuestions && bilan?.ecriture.signalerNomsPublies) for (const nom of bilan.nomsPublies ?? []) {
+      const carte = creerCarteDeConstat({
+        id: `nom-publie:${nom.id}`, tete: { gravite: 'verifier' }, ou: [],
+        quoi: [morceauTexte(TEXTES_TOKENS.nomsPublies)],
+        encart: { forme: 'valeurs', titreAvant: TEXTES.legendeAujourdhui, titreApres: TEXTES.legendeApres,
+          lignes: [{ id: nom.id, avant: [morceauTexte(nom.nom)], apres: [morceauTexte(nom.publie)] }] },
+      }, {}, TEXTES_DE_CARTE_FR);
+      corps.push(carte);
+    }
     return corps.filter((element) => !element.hidden);
   }
 

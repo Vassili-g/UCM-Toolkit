@@ -731,3 +731,16 @@ test('un mot collé de termes exacts dont un terme de composant donne la questio
   assert.deepEqual(questions([nom('a', 'button/paddingwidth')], { ...vide, voulus: ['padding'] }).filter((q) => q.type === 'ecriture-du-terme'), []);
   assert.deepEqual(questions([nom('a', 'button/paddingwidth')], { ...vide, plusTard: [question.cle] }).filter((q) => q.type === 'ecriture-du-terme'), []);
 });
+
+test('G6 : libre, la faute primiare reste une question sans abréviation UCM', () => {
+  const resultat = detecterLesQuestions(lexique([nom('a', 'Texte/primiare'), nom('b', 'Texte/primaire'), nom('c', 'Fond/bg-primaire')]), indexerVocabulaire({ personnalises: [], ecartsUcm: [], sansUcm: true }).index, vide, { sansUcm: true });
+  assert.ok(resultat.questions.some(q => q.type === 'ecriture-du-terme' && q.terme.mot === 'primiare' && q.proposition.includes('primaire')));
+  assert.ok(resultat.questions.every(q => q.type === 'ecriture-du-terme'));
+});
+
+test('G11 : les voisins voulus et les pluriels libres ne sont pas des fautes', () => {
+  for (const [a,b] of [['pictogramme','pictogrammes'],['vertical','hertical'],['hauteurmoyenne','largeurmoyenne']]) {
+    const r=detecterLesQuestions(lexique([nom('a',a),nom('b',b),nom('c',b)]),index,vide,{sansUcm:true,maximum:100});
+    assert.equal(r.questions.some(q=>q.type==='ecriture-du-terme' && q.indice==='faute'),false);
+  }
+});

@@ -18,6 +18,8 @@ import type { ConflitDeVocabulaire, IndexDuVocabulaire, Lexique, ResultatDuLexiq
 import { commencerLexique, normaliserParEtapes } from '../referentiel/lexique.js';
 import { indexerVocabulaire } from '../referentiel/vocabulaire-du-fichier.js';
 import type { EcritureChoisie, ReglesPourLeCalcul } from '../protocoles/nommage.js';
+import { tokenCssVariable } from '../format/names.js';
+import { joinTokenPath } from '../format/chemins-de-tokens.js';
 import { cheminsEnConflit, inventairePublie, type CollisionDeChemin } from './chemins-publies.js';
 import { estProtegee, type Inventaire, type OptionsDeProtection } from './inventaire.js';
 
@@ -30,19 +32,21 @@ export const moteurDeNommageDuKit: MoteurDeNommage = { commencerLexique, indexer
 
 const CONVENTION_NEUTRE: Convention = { casse: 'inchangee', separateur: 'inchange' };
 
+export const estHorsUcm = (architecture: string | null | undefined): boolean => architecture === 'libre' || architecture === 'absente';
+
 /** L'écriture du fichier ; à défaut, celle que les noms du lexique emploient le plus, ou la neutre. */
-export const ecritureEffective = (regles: Pick<ReglesPourLeCalcul, 'ecriture'>, lexique: Lexique): EcritureChoisie =>
+export const ecritureEffective = (regles: Pick<ReglesPourLeCalcul, 'ecriture' | 'architecture'>, lexique: Lexique): EcritureChoisie =>
   regles.ecriture ?? {
-    groupes: lexique.detection.groupes.dominante ?? CONVENTION_NEUTRE,
-    variables: lexique.detection.variables.dominante ?? CONVENTION_NEUTRE,
+    groupes: estHorsUcm(regles.architecture) ? CONVENTION_NEUTRE : lexique.detection.groupes.dominante ?? CONVENTION_NEUTRE,
+    variables: estHorsUcm(regles.architecture) ? CONVENTION_NEUTRE : lexique.detection.variables.dominante ?? CONVENTION_NEUTRE,
   };
 /** Décision UCM : les collections s'écrivent en PascalCase. */
 export const CONVENTION_DES_COLLECTIONS: Convention = { casse: 'PascalCase', separateur: 'camelCase' };
 
-export const conventionsDe = (ecriture: EcritureChoisie): ConventionsParCategorie => ({
+export const conventionsDe = (ecriture: EcritureChoisie, libre = false): ConventionsParCategorie => ({
   groupes: ecriture.groupes,
   variables: ecriture.variables,
-  collections: CONVENTION_DES_COLLECTIONS,
+  collections: libre ? ecriture.collections ?? CONVENTION_NEUTRE : CONVENTION_DES_COLLECTIONS,
 });
 
 /** Les entrées que le calcul lit : celles des collections non exclues. */
@@ -84,6 +88,7 @@ export interface OptionsDeNommage {
 }
 
 export interface NomsSelonLesRegles {
+  readonly nomsPublies: readonly { readonly id: string; readonly nom: string; readonly publie: string }[];
   readonly lexique: Lexique;
   readonly indexation: { readonly index: IndexDuVocabulaire; readonly conflits: readonly ConflitDeVocabulaire[] };
   readonly ecriture: EcritureChoisie;
@@ -109,11 +114,24 @@ export function* nomsSelonLesRegles(
   const preparation = moteur.commencerLexique({ ordinaires: new Set(regles.ordinaires) });
   preparation.ajouter(entreesRetenues(inventaire, regles.collectionsExclues).map((entree) => entree.nom));
   const lexique = yield* preparation.terminer();
-  const indexation = moteur.indexerVocabulaire(regles.vocabulaire);
+  const libre = estHorsUcm(regles.architecture);
+  const indexation = moteur.indexerVocabulaire({ ...regles.vocabulaire, ...(libre ? { sansUcm: true } : {}) });
   const ecriture = ecritureEffective(regles, lexique);
-  const brut = yield* moteur.normaliserParEtapes(lexique, conventionsDe(ecriture), indexation.index, { nonRenommables });
+  const brut = yield* moteur.normaliserParEtapes(lexique, conventionsDe(ecriture, libre), indexation.index, { nonRenommables });
   const resultat = avecLesCheminsPublies(inventaire, options.ajuster ? options.ajuster(lexique, brut) : brut);
-  return { lexique, indexation, ecriture, brut, resultat };
+  const nomsPublies = libre && ecriture.signalerNomsPublies ? nomsChangesALaPublication(inventaire) : [];
+  return { lexique, indexation, ecriture, brut, resultat, nomsPublies };
+}
+
+/** Le nom CSS vient du même calcul que la feuille publiée. */
+export function nomsChangesALaPublication(inventaire: Inventaire): { id: string; nom: string; publie: string }[] {
+  const collections = new Map(inventaire.entrees.filter(entree => entree.cible.type === 'collection').map(entree => [entree.cible.collectionId, entree.nom.nom]));
+  return inventaire.entrees.flatMap(({ nom, cible }) => {
+    if (cible.type !== 'variable') return [];
+    const chemin = nom.nom.replace(/\//g, '-');
+    const publie = tokenCssVariable(joinTokenPath(collections.get(cible.collectionId) ?? '', nom.nom));
+    return tokenCssVariable(chemin) === `--${chemin.toLowerCase()}` ? [] : [{ id: nom.id, nom: nom.nom, publie }];
+  });
 }
 
 /** Le même calcul, mené d'une traite : UCM Palettes l'appelle au moment d'écrire, où aucune tranche n'est à céder. */

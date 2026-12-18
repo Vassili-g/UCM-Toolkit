@@ -8,6 +8,7 @@ import type { DemandeDeTaille } from 'ucm-plugin-socle/src/ui/ResizeGrip';
 import type { EcritureChoisie } from '@ucm-kit/core/protocoles';
 import type { CauseDeProtection, MotifDeChemin } from '@ucm-kit/core/nommage';
 import { estConventions } from '../nomenclature/conventions';
+import { lireEcriture } from '@ucm-kit/core/protocoles';
 import { estReponseDuCalculDesNoms, type CauseDeRepli, type MesureDuCalculDistant, type MessageDeCalculDesNoms, type ResultatDuTravail } from './calculDesNoms';
 
 export type { CauseDeProtection, EcritureChoisie, MotifDeChemin };
@@ -140,7 +141,8 @@ export interface Bilan {
   readonly sansVariableLocale: boolean;
   /** Vrai quand une règle de nommage vient d'une version plus récente du plugin : rien ne s'applique tant que le plugin n'est pas à jour. */
   readonly reglesFutures: boolean;
-  readonly ecriture: { readonly groupes: LigneDEcriture; readonly variables: LigneDEcriture; readonly collections: { readonly reconnues: number; readonly total: number } };
+  readonly ecriture: { readonly groupes: LigneDEcriture; readonly variables: LigneDEcriture; readonly collections: { readonly reconnues: number; readonly total: number; readonly convention?: Convention }; readonly signalerNomsPublies?: boolean };
+  readonly nomsPublies?: readonly { readonly id: string; readonly nom: string; readonly publie: string }[];
   readonly groupes: readonly GroupeVue[];
   readonly bloques: readonly BloqueVue[];
   /** Le total des variables des collections analysées que `causeDeProtection` empêche de renommer, toutes causes, même celles dont le nom suit déjà les règles. */
@@ -298,7 +300,7 @@ const LIMITE_D_IMPORT = 1_000_000;
 const membres = (valeur: unknown, permis: readonly string[]): boolean => Array.isArray(valeur) && valeur.every((element) => permis.includes(element as string));
 
 function estEcriture(brut: unknown): boolean {
-  return objet(brut) && Object.keys(brut).length === 2 && 'groupes' in brut && 'variables' in brut && estConventions(brut);
+  return objet(brut) && Object.keys(brut).every(cle => ['groupes', 'variables', 'collections', 'signalerNomsPublies'].includes(cle)) && lireEcriture(brut) !== undefined;
 }
 
 function estReponse(brut: unknown): boolean {

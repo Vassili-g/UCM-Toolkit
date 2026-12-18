@@ -1,3 +1,4 @@
+import { creerRangee } from 'ucm-plugin-socle/src/ui/CarteCochable';
 /**
  * Le contenu de l'onglet Règles : la section des conventions d'écriture avec
  * son bouton Modifier, puis la section du vocabulaire : une section par type de
@@ -45,6 +46,7 @@ import {
 } from './listeDesTermes';
 import { telecharger } from './telechargement';
 import { TEXTES } from '../textes/nomenclature';
+import { TEXTES_TOKENS as T } from '../textes/tokens';
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
 
 /** Le délai après lequel une saisie calme déclenche la recherche. */
@@ -369,8 +371,23 @@ export function monterRegles(coquille: Coquille): ReglesMontees {
     demandeDuDetail = frontiere.diagnostic();
   });
   coquille.panneaux.regles.contenu.append(sectionDesConventions, sectionDuVocabulaire, exporterLeDetail);
+  const publication = creerSection(T.nomsPublies, T.aideNomsPublies);
+  const rangeePublication = creerRangee({ libelle: T.signalerNomsPublies, coche: false, auChangement: (coche) => {
+    const bilan = coquille.etat().bilan;
+    if (!bilan) return;
+    frontiere.regle({ type: 'ecriture', ecriture: { groupes: bilan.ecriture.groupes.convention, variables: bilan.ecriture.variables.convention, collections: bilan.ecriture.collections.convention, signalerNomsPublies: coche } });
+  } });
+  const comptePublication = document.createElement('span');
+  comptePublication.className = 'compte';
+  rangeePublication.element.append(comptePublication);
+  publication.append(rangeePublication.element);
+  coquille.panneaux.regles.contenu.append(publication);
 
   function rendreLEcriture(bilan: Bilan | null): void {
+    publication.hidden = !bilan?.nomsPublies;
+    rangeePublication.poser(bilan?.ecriture.signalerNomsPublies ?? false);
+    comptePublication.textContent = T.nombreDeNoms(bilan?.nomsPublies?.length ?? 0);
+    if (bilan?.ecriture.collections.convention) poserLeSpecimen(collections, textesDeConvention(bilan.ecriture.collections.convention));
     poserLeSpecimen(groupes, bilan ? textesDeConvention(bilan.ecriture.groupes.convention) : null);
     poserLeSpecimen(noms, bilan ? textesDeConvention(bilan.ecriture.variables.convention) : null);
     poserLExemple(groupes, bilan?.ecriture.groupes.exemple ?? null);

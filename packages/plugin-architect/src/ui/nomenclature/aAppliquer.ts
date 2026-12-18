@@ -1,3 +1,4 @@
+import { estHorsUcm } from '@ucm-kit/core/nommage';
 /**
  * Les renommages de la section Noms : une carte par groupe de renommages sous
  * trois intertitres, la carte repliée des noms non renommés, la confirmation et
@@ -858,7 +859,7 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
   function traiterLeBilan(nouveau: Bilan, demande: number | null): void {
     confirmation?.fermer();
     bilan = nouveau;
-    modele = reconcilier(modele, nouveau.groupes);
+    modele = reconcilier(modele, nouveau.groupes, estHorsUcm(nouveau.architecture));
     attente = null;
     lectureDeLaSelection = null;
     oublierLesCartes();

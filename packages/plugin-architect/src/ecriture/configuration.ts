@@ -1,5 +1,5 @@
 /**
- * La library, les unités de tokens choisies par composant et les règles d'alias entre collections, rangées dans le
+ * Le choix des règles d’usage, la library, les unités de tokens choisies par composant et les règles d'alias entre collections, rangées dans le
  * document pour toute l'équipe du fichier : données partagées du nœud racine, sous `ESPACE_ARCHITECT`. Ce sont les seules écritures de
  * la configuration dans le document ; le niveau d'accessibilité, lui, est une préférence personnelle et reste dans `clientStorage`.
  */
@@ -196,4 +196,18 @@ function lireLesMots(brut: unknown): ChoixDeComposant['mots'] {
     return valides.length ? [[nom, Object.fromEntries(valides)]] : [];
   });
   return proprietes.length ? Object.fromEntries(proprietes) : undefined;
+}
+
+/** Le choix du fichier reste décoché sans valeur lisible. */
+export function lireLesReglesDUsage(api: { readonly root: Pick<PortDeLibraryChoisie['root'], 'getSharedPluginData'> }): boolean {
+  try { return api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.reglesDUsage) === 'true'; }
+  catch { return false; }
+}
+
+/** Une valeur identique ne réécrit pas le document. */
+export function rangerLesReglesDUsage(api: PortDeLibraryChoisie, coche: boolean): boolean {
+  try {
+    if (lireLesReglesDUsage(api) !== coche) api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.reglesDUsage, coche ? 'true' : '');
+    return true;
+  } catch { return false; }
 }

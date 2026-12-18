@@ -1,3 +1,4 @@
+import { estHorsUcm } from '@ucm-kit/core/nommage';
 /**
  * Le calcul des noms, sans le sandbox : de l'inventaire et des règles du fichier au `Bilan`. Le module est pur et n'importe ni
  * `figma`, ni le journal du mode Tokens, ni le socle d'interface ; il peut donc tourner dans le sandbox, dans un Worker de
@@ -119,7 +120,7 @@ export interface Etat extends Calcul {
  * Le plafond de dix s'agrandit du nombre de questions mises de côté, qui ne prennent donc aucune place.
  */
 function* detecter(moteur: Moteur, lexique: Lexique, indexation: Indexation, regles: ReglesDuFichier): Generator<void, ResultatDesQuestions> {
-  return yield* moteur.detecterParEtapes(lexique, indexation.index, { ...dejaJugeDuFichier(regles), plusTard: [] }, { maximum: 10 + regles.plusTard.length });
+  return yield* moteur.detecterParEtapes(lexique, indexation.index, { ...dejaJugeDuFichier(regles), plusTard: [] }, { maximum: 10 + regles.plusTard.length, sansUcm: estHorsUcm(regles.architecture) });
 }
 
 /** Le nom d'une collection UCM écrit dans la convention des collections, comme le kit l'écrit pour un renommage proposé. */
@@ -176,7 +177,7 @@ export function* calculerTout(moteur: Moteur, inventaire: Inventaire, regles: Re
   const nonRenommables = idsNonRenommables(inventaire, regles.collectionsExclues, { palettesLibres: palettesLibresSelon(inventaire, regles) });
   const { lexique, indexation, ecriture, brut, resultat } = yield* nomsSelonLesRegles(
     inventaire,
-    { ecriture: regles.ecriture, vocabulaire: vocabulaireDuFichier(regles), ordinaires: regles.ordinaires, collectionsExclues: regles.collectionsExclues },
+    { architecture: regles.architecture, ecriture: regles.ecriture, vocabulaire: vocabulaireDuFichier(regles), ordinaires: regles.ordinaires, collectionsExclues: regles.collectionsExclues },
     nonRenommables,
     { moteur, ajuster: (lexiqueCalcule, resultatDuKit) => avecLesCollectionsRenommees(lexiqueCalcule, resultatDuKit, regles) },
   );
@@ -205,6 +206,7 @@ export function* recalculer(moteur: Moteur, base: Etat, regles: ReglesDuFichier,
   // Une collection exclue, ou un terme ordinaire, en plus ou en moins change les noms ou leur nature : tout le lexique se refait.
   // Le premier choix d'écriture libère les variables de Palettes : les noms non renommables changent, le calcul repart de zéro.
   if (!memes(base.regles.collectionsExclues, regles.collectionsExclues) || !memes(base.regles.ordinaires, regles.ordinaires)
+    || base.regles.architecture !== regles.architecture
     || palettesLibresSelon(base.inventaire, base.regles) !== palettesLibresSelon(base.inventaire, regles)) return yield* calculerTout(moteur, base.inventaire, regles);
   const termes = termesChanges(base.regles, regles);
   const indexation = termes.length > 0 ? moteur.indexerVocabulaire(vocabulaireDuFichier(regles)) : base.indexation;
@@ -212,11 +214,11 @@ export function* recalculer(moteur: Moteur, base: Etat, regles: ReglesDuFichier,
   const options = { nonRenommables: base.nonRenommables };
   let brut = base.brut;
   if (!memes(ecriture, base.ecriture)) {
-    brut = yield* moteur.normaliserParEtapes(base.lexique, conventionsDe(ecriture), indexation.index, options);
+    brut = yield* moteur.normaliserParEtapes(base.lexique, conventionsDe(ecriture, indexation.index.sansUcm), indexation.index, options);
   } else if (termes.length > 0) {
     const portees = moteur.porteesTouchees(base.lexique, termes);
     if (portees.length > 0) {
-      const partiel = yield* moteur.normaliserParEtapes(base.lexique, conventionsDe(ecriture), indexation.index, { ...options, portees });
+      const partiel = yield* moteur.normaliserParEtapes(base.lexique, conventionsDe(ecriture, indexation.index.sansUcm), indexation.index, { ...options, portees });
       brut = fusionner(base.lexique, base.brut, partiel, portees);
     }
   }

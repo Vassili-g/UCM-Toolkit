@@ -92,6 +92,10 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
       noms: ["CONSTATS_DE_LA_STRUCTURE_LIBRE"],
     },
     {
+      motif: "Sous-ensemble des codes que la page montre déjà, ouvert par le choix des règles d’usage du fichier libre.",
+      noms: ["CONSTATS_DES_REGLES_D_USAGE"],
+    },
+    {
       motif: "Fonction d'un contrôle d'Architect ; la page montre ses constats par leurs codes de constat.",
       noms: ["controlerCouches", "controlerLeNommageDesCalques", "controlerLesStyles", "controlerCouchesParEtapes", "controlerLesAliasDesComposants", "controlerLAccessibilite", "controlerLAccessibiliteParEtapes", "controlerLeContrasteDeLaPiece", "controlerLeContrasteDeLaPieceParEtapes", "controlerLIntegriteUcm", "corrigerLaQuestionDeLien", "controlerLaStructure", "controlerLaStructureParEtapes", "controlerLaTypographie", "controlerLaTypographieParEtapes", "controlerLeCatalogue", "controlerLeTheme", "controlerLeThemeParEtapes", "controlerLesAliasesManquants", "controlerLesGenresPhysiques", "controlerLesModes", "controlerMapping", "controlerMappingParEtapes", "controlerNommage", "controlerNommageParEtapes", "controlerOublis", "controlerOublisParEtapes", "validerUnNomDeCalque", "adapterLesExpositionsIcones", "corrigerLaQuestionDeNom", "sansLesNomsDejaJuges"],
     },
