@@ -92,7 +92,7 @@ const pluriel = (nombre: number): string => (nombre > 1 ? 's' : '');
  * La ligne de réussite : ce qui est écrit, puis les corrections sautées et
  * pourquoi. `8 layers liés, 1 instance de règles créée` quand rien n'est sauté.
  */
-export function resumeDuLot(liaisons: number, regles: number, sautees: readonly { motif: string; instancesRestantes?: number; cause?: string }[], noms = 0, alias = 0, deliees = 0, calques = 0, expositions = 0): string {
+export function resumeDuLot(liaisons: number, regles: number, sautees: readonly { motif: string; instancesRestantes?: number; cause?: string }[], noms = 0, alias = 0, deliees = 0, calques = 0, expositions = 0, mots = 0): string {
   const ecrit = [
     expositions > 0 ? `${expositions} icône${pluriel(expositions)} exposée${pluriel(expositions)}` : '',
     liaisons > 0 ? `${liaisons} layer${pluriel(liaisons)} lié${pluriel(liaisons)}` : '',
@@ -101,6 +101,7 @@ export function resumeDuLot(liaisons: number, regles: number, sautees: readonly 
     alias > 0 ? `${alias} correction${pluriel(alias)} de structure` : '',
     deliees > 0 ? `${deliees} liaison${pluriel(deliees)} sans effet retirée${pluriel(deliees)}` : '',
     calques > 0 ? `${calques} layer${pluriel(calques)} renommé${pluriel(calques)}` : '',
+    mots > 0 ? `${mots} mot${pluriel(mots)} de nom retenu${pluriel(mots)}` : '',
   ].filter((morceau) => morceau !== '').join(', ');
   if (sautees.length === 0) return ecrit === '' ? 'Aucune correction écrite' : ecrit;
   const parMotif = new Map<string, number>();
@@ -232,9 +233,9 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
     contexte.envoyer({
       type: 'corrections-appliquees',
       analyse: demande.analyse,
-      ecrites: compte.liaison + compte.delier + compte.regles + compte['nom-de-valeur'] + compte['nom-de-calque'] + compte['alias-de-mode'] + compte['exposition-instance'],
+      ecrites: compte.liaison + compte.delier + compte.regles + compte['nom-de-valeur'] + compte['nom-de-calque'] + compte['alias-de-mode'] + compte['exposition-instance'] + compte['mot-de-variante'],
       sautees,
-      resume: resumeDuLot(compte.liaison, compte.regles, sautees, compte['nom-de-valeur'], compte['alias-de-mode'], compte.delier, calquesRenommes, compte['exposition-instance']),
+      resume: resumeDuLot(compte.liaison, compte.regles, sautees, compte['nom-de-valeur'], compte['alias-de-mode'], compte.delier, calquesRenommes, compte['exposition-instance'], compte['mot-de-variante']),
     });
     if (ecrit) perimerApresUneEcriture(contexte);
   } finally {

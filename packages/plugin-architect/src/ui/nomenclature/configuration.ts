@@ -311,15 +311,22 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     }
   }
 
+  function motsRetenusDe(composant: Extract<MessageDeConfiguration, { type: 'configuration' }>['composant']) {
+    return Object.entries(composant?.mots ?? {}).flatMap(([propriete, valeurs]) => Object.entries(valeurs).flatMap(([valeur, mot]) => mot === null ? [] : [{ propriete, valeur, mot }]));
+  }
+
   function poserLesVariantes(message: Extract<MessageDeConfiguration, { type: 'configuration' }>): void {
     const { composant, variantes } = message;
-    sectionDesVariantes.hidden = !composant || !variantes?.length || message.collections === undefined;
+    const libre = message.collections !== undefined;
+    const mots = motsRetenusDe(composant);
+    sectionDesVariantes.hidden = !composant || !(libre ? variantes?.length || composant.decoratifs?.length : mots.length || composant.decoratifs?.length);
+    aideDesVariantes.textContent = libre ? TEXTES.variantesDuComposantAide : TEXTES.variantesDuComposantAideUcm;
     titreDesVariantes.textContent = composant ? TEXTES.variantesDuComposant(composant.nom) : '';
     motsChoisis = Object.fromEntries(Object.entries(composant?.mots ?? {}).map(([nom, valeurs]) => [nom, { ...valeurs }]));
     listesDeMots = [];
     listeDesVariantes.replaceChildren();
     if (!composant) return;
-    for (const propriete of variantes ?? []) {
+    for (const propriete of libre ? variantes ?? [] : []) {
       const label = document.createElement('p'); label.className = 'field-label'; label.textContent = propriete.nom;
       listeDesVariantes.append(label);
       for (const valeur of propriete.valeurs) {
@@ -344,7 +351,28 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
         listeDesVariantes.append(ligne);
       }
     }
+    if (!libre) for (const { propriete, valeur, mot } of mots) {
+      const detail = document.createElement('span'); detail.className = 'config-detail'; detail.textContent = TEXTES.motEtSaValeur(propriete, valeur);
+      ajouterUnMotRetenu(mot, () => versSandbox({ type: 'ranger-mot', composant: composant.cle, nom: composant.nom, propriete, valeur, mot: '' }), detail);
+    }
+    if (composant.decoratifs?.length) {
+      const titre = document.createElement('p'); titre.className = 'field-label'; titre.textContent = TEXTES.motsDeDescription;
+      const aide = document.createElement('p'); aide.className = 'field-help'; aide.textContent = TEXTES.motsDeDescriptionAide;
+      listeDesVariantes.append(titre, aide);
+      for (const mot of composant.decoratifs) ajouterUnMotRetenu(mot, () => versSandbox({ type: 'retirer-mot-decoratif', composant: composant.cle, nom: composant.nom, mot }));
+    }
     poserLesOptionsDeMots();
+  }
+
+  function ajouterUnMotRetenu(mot: string, retirer: () => void, detail?: HTMLElement): void {
+    const ligne = document.createElement('div'); ligne.className = 'config-ligne';
+    const nom = document.createElement('code'); nom.className = 'config-nom'; nom.textContent = mot;
+    const bouton = createButton({ label: TEXTES.retirerCeChoix, variant: 'texte', compact: true, onClick: retirer });
+    bouton.setAttribute('aria-label', TEXTES.retirerLeMot(mot));
+    ligne.append(nom);
+    if (detail) ligne.append(detail);
+    ligne.append(bouton);
+    listeDesVariantes.append(ligne);
   }
 
   function rangerLesCollectionsCochees(collection: CollectionConfiguree, groupe: string | null, cochee: boolean): void {
@@ -391,12 +419,13 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   function poserLesCollectionsDeTokens(message: Extract<MessageDeConfiguration, { type: 'configuration' }>): void {
     const { collections, composant } = message;
     configurationDesTokens = message;
-    onglets.definirDisponible('composants', collections !== undefined);
-    ongletComposants.hidden = collections === undefined;
+    const motsRetenus = !!composant && (!!composant.decoratifs?.length || motsRetenusDe(composant).length > 0);
+    onglets.definirDisponible('composants', collections !== undefined || motsRetenus);
+    ongletComposants.hidden = collections === undefined && !motsRetenus;
     onglets.definirDisponible('library', collections !== undefined);
     ongletLibrary.hidden = collections === undefined;
     if (collections !== undefined && onglets.actif() === 'library') versSandbox({ type: 'lire-regles-d-alias' });
-    sansComposant.hidden = composant != null;
+    sansComposant.hidden = collections === undefined || composant != null;
     titreDesCollectionsDeTokens.textContent = composant ? TEXTES.tokensDuComposant(composant.nom) : '';
     aideDesCollectionsDeTokens.textContent = composant ? TEXTES.tokensDuComposantAide(composant.nom) : '';
     sectionDesCollectionsDeTokens.hidden = collections === undefined;
@@ -442,7 +471,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   function poserLesAutresComposants(message: Extract<MessageDeConfiguration, { type: 'configuration' }>): void {
     const autres = (message.composants ?? []).filter(({ cle }) => cle !== message.composant?.cle);
     const fichier = message.choixDuFichier ?? [];
-    sectionDesAutres.hidden = autres.length === 0 && fichier.length === 0;
+    sectionDesAutres.hidden = message.collections === undefined || (autres.length === 0 && fichier.length === 0);
     listeDesAutres.hidden = autres.length === 0;
     aideDuFichier.hidden = fichier.length === 0;
     aideDuFichier.textContent = fichier.length > 0 ? TEXTES.choixDuFichier(fichier) : '';

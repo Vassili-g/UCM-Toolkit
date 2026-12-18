@@ -41,6 +41,7 @@ import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/mod
 
 import { trouverUnePreparation, type PortDeStockage, type PreparationRangee } from '../preparations';
 import { ecrireLesNomsDeCalques, type ApiDeNomsDeCalques } from './noms-de-calques';
+import { ecrireLesMotsDeVariantes, type ApiDeMotsDeVariantes } from './mots-de-variantes';
 import { ecrireLesNomsDeValeurs, type ApiDeNomsDeValeurs } from './noms-de-valeurs';
 import { ecrireLesRegles } from './regles';
 import type { PortDEcritureDesRegles, ReglesSautees } from './regles';
@@ -381,7 +382,7 @@ export interface OptionsDuLot {
 }
 
 /**
- * Écrit les corrections de sorte `liaison`, `delier`, `regles`, `nom-de-valeur` puis `nom-de-calque`, et
+ * Écrit les corrections de sorte `liaison`, `delier`, `regles`, `nom-de-valeur`, `mot-de-variante` puis `nom-de-calque`, et
  * pose un seul point d'annulation après toutes les écritures. Sans écriture,
  * aucun point. Les noms passent en dernier : une liaison relit les
  * valeurs du variant, que le renommage change.
@@ -395,9 +396,11 @@ export async function ecrireLeLot(corrections: readonly Correction[], options: O
   const deliees = await ecrireLesLiaisonsSansEffet(corrections, api);
   const regles = horsUcm ? { ecrites: [] as string[], sautees: [] as ReglesSautees[], peutAvoirEcrit: undefined } : await ecrireLesRegles(corrections, options.annoncer, options.modeles, options.portDeRegles);
   const noms = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesNomsDeValeurs(corrections, api as unknown as ApiDeNomsDeValeurs);
+  // Un mot de variante (C32, P55) range un choix du composant sans toucher à un token : il vaut dans les deux structures.
+  const mots = await ecrireLesMotsDeVariantes(corrections, api as unknown as ApiDeMotsDeVariantes);
   const calques = await ecrireLesNomsDeCalques(corrections, api as unknown as ApiDeNomsDeCalques);
   const expositions = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[], peutAvoirEcrit: undefined } : await ecrireLesExpositions(corrections, api);
-  const ecrites = [...expositions.ecrites, ...liaisons.ecrites, ...deliees.ecrites, ...regles.ecrites, ...noms.ecrites, ...calques.ecrites];
+  const ecrites = [...expositions.ecrites, ...liaisons.ecrites, ...deliees.ecrites, ...regles.ecrites, ...noms.ecrites, ...mots.ecrites, ...calques.ecrites];
   // Une création de règles interrompue qui a pu laisser un bloc, ou un renommage interrompu, ferme aussi son lot : sans point, le reste partagerait la frontière de l'écriture suivante.
   if (ecrites.length > 0 || expositions.peutAvoirEcrit || calques.peutAvoirEcrit || regles.peutAvoirEcrit) {
     try {
@@ -407,7 +410,7 @@ export async function ecrireLeLot(corrections: readonly Correction[], options: O
     }
   }
   return {
-    ecrites, sautees: [...visees.map(({ id }) => ({ id, motif: 'non-ucm' as const })), ...liaisons.sautees, ...deliees.sautees, ...regles.sautees, ...noms.sautees, ...calques.sautees, ...expositions.sautees],
+    ecrites, sautees: [...visees.map(({ id }) => ({ id, motif: 'non-ucm' as const })), ...liaisons.sautees, ...deliees.sautees, ...regles.sautees, ...noms.sautees, ...mots.sautees, ...calques.sautees, ...expositions.sautees],
     ...(regles.peutAvoirEcrit || calques.peutAvoirEcrit || expositions.peutAvoirEcrit ? { peutAvoirEcrit: true as const } : {}), ...(calques.calques > 0 ? { calques: calques.calques } : {}),
   };
 }

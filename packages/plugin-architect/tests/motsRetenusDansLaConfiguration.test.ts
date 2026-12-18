@@ -1,0 +1,101 @@
+/** Les mots retenus dans la Configuration des deux structures. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
+import { rangerLeChoixDuComposant, lireLesChoixDesComposants } from '../src/ecriture/configuration';
+import { traiter } from '../src/sandbox/configuration';
+import { commencerUneAnalyse, retenirLesCorrections, reinitialiserLAnalyse } from '../src/sandbox/analyse';
+import type { Contexte } from '../src/sandbox/contexte';
+import type { ReleveDeComposant } from '@ucm-kit/core/controles';
+import type { MessageDeConfiguration } from '../src/messages/configuration';
+import { atelierDEcriture } from './figmaDeTest';
+
+const choix = { cle: 'cle-stress', nom: 'StressTest', unites: [], mots: { '.Cellule/Selected': { true: 'Selected' } }, decoratifs: ['nominatif'] };
+function banc(analyse = true) {
+  reinitialiserLAnalyse();
+  const a = atelierDEcriture();
+  const envoyes: { type: string }[] = [];
+  const contexte = { figma: a.api, envoyer: (m: { type: string }) => envoyes.push(m), surveillerLeDocument() {} } as unknown as Contexte;
+  rangerLeChoixDuComposant(contexte.figma, choix.cle, choix);
+  const analyser = () => retenirLesCorrections(commencerUneAnalyse(choix.cle, [], contexte), [], { jeu: { cle: choix.cle, nom: choix.nom }, variants: [], proprietes: [] } as unknown as ReleveDeComposant);
+  if (analyse) analyser();
+  const configuration = () => envoyes.filter(m => m.type === 'configuration').at(-1) as Extract<MessageDeConfiguration, { type: 'configuration' }>;
+  return { contexte, envoyes, configuration, analyser };
+}
+test('UCM transmet les mots du composant sans collections ni variantes', async () => {
+  const b = banc(); await traiter({ type: 'lire-configuration' }, b.contexte);
+  assert.deepEqual(b.configuration().composant, choix);
+  for (const champ of ['collections', 'variantes', 'composants', 'choixDuFichier']) assert.equal(champ in b.configuration(), false);
+});
+test('UCM garde la même library avec ou sans choix propre du composant', async () => {
+  const b = banc();
+  Object.assign(b.contexte.figma, { teamLibrary: {
+    async getAvailableLibraryVariableCollectionsAsync() { return [{ key: 'a', name: 'Tokens', libraryName: 'Atelier' }, { key: 'b', name: 'Autres', libraryName: 'Studio' }]; },
+    async getVariablesInLibraryCollectionAsync(cle: string) { return [{ key: cle, name: 'StressTest/Selected/background', resolvedType: 'COLOR' }]; },
+  } });
+  rangerLeChoixDuComposant(b.contexte.figma, choix.cle, null);
+  await traiter({ type: 'lire-configuration' }, b.contexte);
+  const avant = b.configuration().library;
+  rangerLeChoixDuComposant(b.contexte.figma, choix.cle, { ...choix, unites: ['Tokens'] });
+  await traiter({ type: 'lire-configuration' }, b.contexte);
+  assert.deepEqual(b.configuration().library, avant);
+});
+test('sans analyse UCM ne transmet aucun composant', async () => {
+  const b = banc(false); await traiter({ type: 'lire-configuration' }, b.contexte);
+  assert.ok(b.configuration().composant == null);
+});
+test('retirer un mot de description garde les mots et périme seulement un changement', async () => {
+  const b = banc();
+  const demande = { type: 'retirer-mot-decoratif', composant: choix.cle, nom: choix.nom, mot: 'nominatif' } as const;
+  await traiter(demande, b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.contexte.figma), [{ cle: choix.cle, nom: choix.nom, unites: [], mots: choix.mots }]);
+  assert.equal(b.envoyes.filter(m => m.type === 'perime').length, 1);
+  b.analyser(); b.envoyes.length = 0;
+  await traiter(demande, b.contexte);
+  assert.equal(b.envoyes.filter(m => m.type === 'perime').length, 0);
+});
+test('retirer le mot de variante UCM garde les mots de description', async () => {
+  const b = banc();
+  await traiter({ type: 'ranger-mot', composant: choix.cle, nom: choix.nom, propriete: '.Cellule/Selected', valeur: 'true', mot: '' }, b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.contexte.figma)[0], { cle: choix.cle, nom: choix.nom, unites: [], decoratifs: choix.decoratifs });
+});
+poserLeDom();
+const envoyes: unknown[] = [];
+Object.defineProperty(globalThis, 'parent', { configurable: true, value: { postMessage: (m: { pluginMessage: unknown }) => envoyes.push(m.pluginMessage) } });
+async function ecran() {
+  const { monterConfiguration } = await import('../src/ui/nomenclature/configuration');
+  const { creerFrontiere } = await import('../src/ui/nomenclature/frontiere');
+  const configuration = comme(document.createElement('div'));
+  const montee = monterConfiguration({ frontiere: creerFrontiere({ envoyer() {}, afficher() {} }), configuration, abonner: () => () => {}, etat: () => ({ bilan: null, ecran: 'configuration' }) } as never);
+  const envoyer = (donnees: object) => montee.recevoirConfiguration({ type: 'configuration', library: null, candidates: [], niveau: 'AA', ...donnees } as MessageDeConfiguration);
+  const onglet = () => configuration.querySelectorAll('[role="tab"]').find(e => e.textContent === 'Composants')!;
+  return { configuration, envoyer, onglet };
+}
+test('UCM montre les mots et leurs boutons sans les collections', async () => {
+  const b = await ecran(); b.envoyer({ composant: choix });
+  assert.equal(b.onglet().hidden, false);
+  assert.ok(b.configuration.textContent.includes('.Cellule/Selected = true'));
+  assert.ok(b.configuration.textContent.includes('Mots de description'));
+  assert.equal(b.configuration.querySelector('#collections-des-tokens')!.hidden, true);
+  const panneau = b.configuration.querySelector('[aria-labelledby="onglet-composants"]')!;
+  assert.equal(panneau.children.filter(e => !e.hidden).length, 1);
+  const retirerSelected = b.configuration.querySelectorAll('button').find(e => e.getAttribute('aria-label') === 'Retirer le mot Selected')!;
+  retirerSelected.clic();
+  assert.deepEqual(envoyes.at(-1), { type: 'ranger-mot', composant: choix.cle, nom: choix.nom, propriete: '.Cellule/Selected', valeur: 'true', mot: '' });
+  const bouton = b.configuration.querySelectorAll('button').find(e => e.getAttribute('aria-label') === 'Retirer le mot nominatif')!;
+  bouton.clic();
+  assert.deepEqual(envoyes.at(-1), { type: 'retirer-mot-decoratif', composant: choix.cle, nom: choix.nom, mot: 'nominatif' });
+  b.envoyer({}); assert.equal(b.onglet().hidden, true);
+  b.envoyer({ composant: { ...choix, mots: { Etat: { absent: null } }, decoratifs: [] } }); assert.equal(b.onglet().hidden, true);
+});
+test('libre conserve les listes et montre la description même sans variantes', async () => {
+  const b = await ecran();
+  b.envoyer({ collections: [], composant: choix, variantes: [{ nom: 'Etat', valeurs: [{ nom: 'actif', memeNom: false, mots: ['selected'] }] }] });
+  assert.ok(b.configuration.querySelector('select[aria-label="Mot des tokens pour actif"]'));
+  assert.ok(b.configuration.textContent.includes('Mots de description'));
+  b.envoyer({ collections: [], composant: choix, variantes: [] });
+  const panneau = b.configuration.querySelector('[aria-labelledby="onglet-composants"]')!;
+  assert.equal(panneau.children.find(e => e.textContent.includes('Variantes de StressTest'))!.hidden, false);
+  b.envoyer({ collections: [], composant: { ...choix, decoratifs: [] }, variantes: [] });
+  assert.equal(b.configuration.textContent.includes('Mots de description'), false);
+});

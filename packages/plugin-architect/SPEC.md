@@ -161,7 +161,7 @@ aussi tous ses groupes. Un choix partiel donne une case indéterminée.
 
 Une unité cochée s'écrit « Collection » ou « Collection/groupe ». Le choix propre
 se range à la racine du document sous `CLES_D_ARCHITECT.collectionsParComposant`,
-dans une liste JSON de `{ cle, nom, unites, mots? }`. `cle` reprend `jeu.cle`, la clé Figma
+dans une liste JSON de `{ cle, nom, unites, mots?, decoratifs? }`. `cle` reprend `jeu.cle`, la clé Figma
 du jeu de variants ou du composant autonome. Le choix du fichier déjà rangé sous
 `CLES_D_ARCHITECT.collectionsDuComposant` s'applique aux composants sans choix
 propre. Décocher toutes les cases garde un choix propre vide et rétablit la
@@ -169,8 +169,8 @@ recherche par nom. « Retirer ce choix » efface le choix propre et rend le choi
 fichier applicable. L'interface écrit seulement les choix propres.
 
 La section « Variantes de {nom} » suit les tokens du composant, avec la même
-élision. Elle paraît seulement après l'analyse d'un composant qui porte une
-propriété de variant. Chaque propriété nomme ses valeurs. « Même nom » indique
+élision. En structure libre, elle paraît après l'analyse d'un composant qui porte
+une propriété de variant ou des mots de description. Chaque propriété nomme ses valeurs. « Même nom » indique
 qu'un token du composant porte déjà la valeur par la reconnaissance libre.
 Les autres valeurs ont une liste « Mot des tokens pour {valeur} ».
 « À choisir » est le défaut et ne range aucun mot.
@@ -187,8 +187,25 @@ nom. Un changement de mot périme l'analyse. Le retrait du choix efface les
 unités et les mots. Le résumé des autres composants ajoute le nombre de mots
 choisis, valeurs sans token comprises.
 
+En structure UCM, l’onglet Composants paraît après une analyse si le composant
+porte un mot retenu ou un mot de description. Seule la section « Variantes de
+{nom} » paraît. Elle montre chaque mot retenu avec sa propriété et sa valeur.
+Les entrées « Aucun token » restent cachées. Retirer un mot envoie `ranger-mot`
+avec un mot vide.
+
+Dans les deux structures, « Mots de description » liste les `decoratifs` non
+vides avec un bouton de retrait. `retirer-mot-decoratif` conserve les unités et
+les autres mots. Seul un changement rangé périme l’analyse. L’analyse suivante
+repose la question C32 pour le mot retiré. En structure UCM, seule la question
+permet d’ajouter un mot.
+
 Le catalogue porte seulement les mots du composant analysé dans
-`motsDesVariants`. `nommage.ts` reconnaît le mot déclaré en plus de la valeur.
+`motsDesVariants`, et ses mots décoratifs dans `motsDecoratifs`, dans les deux
+structures. Le choix du composant garde les mots décoratifs dans `decoratifs`.
+La réponse à la question d'un mot inconnu (C32, `mot-inconnu`) devient la
+correction `mot-de-variante` : Appliquer range `mots[propriété][valeur]`, ou
+ajoute le mot à `decoratifs` pour « Aucune valeur », puis périme l'analyse
+(`ecriture/mots-de-variantes.ts`). `nommage.ts` reconnaît le mot déclaré en plus de la valeur.
 C22, C24, C81, C25 et C29 partagent cette reconnaissance.
 Une valeur sans token propre ne reçoit ni correction ni question de choix de
 token. Ses variantes ne servent pas de modèle.
@@ -204,7 +221,9 @@ et C18 signale un scope incompatible.
 
 Le message `configuration` porte `collections` (absent en structure UCM), leurs
 `groupes`, le `composant` analysé, les `composants` réglés, le `choixDuFichier`
-et les `variantes` avec leurs listes de mots. `ranger-mot` range un choix.
+et les `variantes` avec leurs listes de mots en structure libre. En structure UCM,
+seul `composant` accompagne les réglages communs quand une analyse existe.
+`ranger-mot` range un choix.
 La section Autres composants liste les autres choix propres, repliés avec leur
 résumé. Chaque détail montre les unités en lecture seule et « Retirer ce choix ».
 Une aide finale nomme le choix du fichier quand il existe. La section disparaît

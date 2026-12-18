@@ -70,6 +70,8 @@ export interface CarteDeQuestion {
   readonly saisie?: { readonly type: string };
   /** Les layers que Sélectionner vise, quand ce ne sont pas ceux du constat : ceux de la cible. */
   readonly layers?: readonly string[];
+  /** Aucune réponse n'est cochée d'avance (C32 sans candidat recommandé) : `principal.reponse` ne vaut rien et Retenir attend un choix. */
+  readonly aChoisir?: true;
 }
 
 export interface ContexteDeQuestions {
@@ -119,6 +121,19 @@ function sansPrefixe(nom: string, composant: string): string {
 
 const reponseDe = (candidat: { readonly cle?: string; readonly nom: string }): string => candidat.cle ?? candidat.nom;
 
+/** C32 : le constat qui demande à quelle valeur de variante un mot du nom d'un token se rapporte. */
+export const estUnMotInconnu = (constat: Constat): boolean => constat.code === 'C32' && constat.faits.motif === 'mot-inconnu';
+
+/**
+ * Le composant qui porte la valeur d'un candidat de C32 : la clé `<jeu de la pièce>/<propriété>\u0000<valeur>` nomme la pièce (`.Cellule/Selected`),
+ * une clé sans « / » dit une propriété de l'hôte. Le dernier « / » coupe : un nom de propriété qui en porte un se lirait comme une pièce.
+ */
+export function composantDeLaReponse(cle: string | undefined, hote: string): string {
+  const propriete = (cle ?? '').split('\u0000')[0];
+  const coupe = propriete.lastIndexOf('/');
+  return coupe > 0 ? propriete.slice(0, coupe) : hote;
+}
+
 function questionDEtat(constat: Constat, id: string, candidats: readonly { readonly cle?: string; readonly nom: string }[], indice: string, contexte: ContexteDeQuestions): CarteDeQuestion | null {
   const mentions: Mention[] = [];
   const citer = (mention: Mention): string => { mentions.push(mention); return citationDeMention(mentions.length - 1); };
@@ -142,6 +157,21 @@ function questionDEtat(constat: Constat, id: string, candidats: readonly { reado
     principal: { libelle: T.lierAuTokenDEtat(etat), reponse: reponseDe(premier) },
     autres: candidats.slice(1).map((candidat) => ({ libelle: T.lierA(sansPrefixe(candidat.nom, contexte.composant).split('/').slice(-1)[0]), reponse: reponseDe(candidat) })),
     reponseEnTexte: (correction) => T.seraLie(citer(layerDe(constat, layer)), correction.apres.nom),
+    proche: false, groupe: null,
+  };
+}
+
+/** La question d'un mot inconnu : une valeur par candidat, puis « Aucune valeur ». Le candidat que le kit recommande est coché d'avance ; sans lui, rien ne l'est. */
+function questionDeMot(constat: Constat, id: string, candidats: readonly { readonly cle?: string; readonly nom: string; readonly recommande?: true }[], contexte: ContexteDeQuestions): CarteDeQuestion | null {
+  const mot = texte(constat.faits.mot);
+  if (mot === null || candidats.length === 0) return null;
+  const recommande = candidats.find((candidat) => candidat.recommande === true);
+  const titre = T.retenirLeMot(mot);
+  return {
+    id, constat, origine: null, lieu: [], indice: null, titre: [titre], titreEnTexte: titre, meta: '',
+    principal: { libelle: T.boutonRetenir, reponse: recommande === undefined ? '' : reponseDe(recommande) }, autres: [],
+    ...(recommande === undefined ? { aChoisir: true as const } : {}),
+    reponseEnTexte: (correction) => correction.apres.cle === '' ? T.motDecoratif(mot) : T.motDesigne(mot, correction.apres.nom, composantDeLaReponse(correction.apres.cle, contexte.composant)),
     proche: false, groupe: null,
   };
 }
@@ -276,6 +306,7 @@ export function cartesDeQuestion(constat: Constat, contexte: ContexteDeQuestions
 export function carteDeQuestion(constat: Constat, contexte: ContexteDeQuestions): CarteDeQuestion | null {
   const { question } = constat;
   if (!question) return null;
+  if (estUnMotInconnu(constat)) return finirLaCarte(questionDeMot(constat, question.id, question.candidats, contexte), contexte);
   if (constat.code === 'C12' || constat.code === 'C13') return finirLaCarte(questionDeNom(constat, question.id, question.candidats, contexte), contexte);
   if (constat.code === 'C16' && question.indice !== undefined) {
     const etat = questionDEtat(constat, question.id, question.candidats, question.indice, contexte);

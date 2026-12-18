@@ -20,6 +20,7 @@ import { mentionDesVariants, mentionDesModes, mentionDUneVariante, mentionDuLaye
 import { citationDeMention } from '../textes/commun';
 import { TEXTES } from '../textes';
 import { pairesDuNom, type MorceauDeLieu, type PaireDeVariant } from '../composant/variants';
+import { composantDeLaReponse } from '../questions/modele';
 
 const T = TEXTES.correctionsDuComposant;
 
@@ -122,7 +123,7 @@ export interface ContexteDeCartes {
   readonly liaisons?: ContexteDAFaire['liaisons'];
 }
 
-type Genre = 'modele' | 'regles' | 'nom' | 'calque' | 'tailles' | 'texte' | 'jetons' | 'lier' | 'alias' | 'library' | 'delier' | 'exposition';
+type Genre = 'modele' | 'mot' | 'regles' | 'nom' | 'calque' | 'tailles' | 'texte' | 'jetons' | 'lier' | 'alias' | 'library' | 'delier' | 'exposition';
 
 const segments = (nom: string): string[] => nom.split('/');
 
@@ -163,6 +164,8 @@ function genreDe(constat: Constat, correction: Correction, contexte: ContexteDeC
   if (correction.sorte === 'regles') return { cle: `regles:${correction.id}`, genre: 'regles', section: 'regles' };
   // Un layer à renommer : une carte par correction, car chacune a son nom et ses variants.
   if (correction.sorte === 'nom-de-calque') return { cle: `calque:${correction.id}`, genre: 'calque', section: 'noms' };
+  // Un mot que le designer rattache à une valeur de variante (C32, P55) : une carte par mot.
+  if (correction.sorte === 'mot-de-variante') return { cle: `mot:${correction.avant ?? ''}`, genre: 'mot', section: 'noms' };
   if (correction.sorte === 'nom-de-valeur') return { cle: `nom:${correction.cible.champ ?? ''}:${correction.avant ?? ''}:${correction.apres.nom}`, genre: 'nom', section: 'noms' };
   // Un alias de mode change la cible d'un token du composant (C63) : il n'a pas de layer, sa carte nomme le token.
   if (correction.sorte === 'alias-de-mode') return { cle: `alias:${correction.apres.nom}`, genre: 'alias', section: 'liaisons' };
@@ -188,6 +191,15 @@ function ligneDe(constat: Constat, correction: Correction, contexte: ContexteDeC
     // Le nom d'un layer ne porte pas de barre oblique : il ne se coupe pas en segments.
     const avant = correction.avant === null || correction.avant === '' ? T.sansNom : correction.avant;
     return { id: correction.id, constat, correction, avant, variant: [], apres: correction.apres.nom, marquesAvant: [0], marquesApres: [0] };
+  }
+  if (correction.sorte === 'mot-de-variante') {
+    // La colonne d'avant est le token qui porte le mot, avec le mot en surbrillance ; sans token lu, le mot seul.
+    const token = texte(constat?.faits.token);
+    const mot = correction.avant ?? '';
+    return {
+      id: correction.id, constat, correction, avant: token ?? mot, ...(token === null ? { absence: true as const } : {}), variant: [], apres: correction.apres.nom,
+      marquesAvant: token === null ? [] : segments(token).flatMap((segment, rang) => (segment === mot ? [rang] : [])), marquesApres: [],
+    };
   }
   const apres = sansPrefixe(correction.apres.nom, contexte.composant);
   const apresSegments = segments(apres);
@@ -306,6 +318,12 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     const mention = mentionDUneVariante(contexte.composant, contexte.variants, nomDuModele);
     phrase = [T.copier, ...(mention === null ? [] : [{ mention }])];
     meta = [...variantsDeLaMeta, T.liaisonsEtQuestions(lignes.length, questions)];
+  } else if (genre === 'mot') {
+    const mot = premiere.correction.avant ?? '';
+    const { cle: reponse, nom: valeur } = premiere.correction.apres;
+    const composant = mentionDesVariants(contexte.composant, [], [contexte.composant]);
+    phrase = reponse === '' ? [T.motDecoratif.debut, { code: mot }, T.motDecoratif.fin] : [T.motDesigne.debut, { code: mot }, T.motDesigne.milieu, valeur, T.motDesigne.fin, composantDeLaReponse(reponse, contexte.composant)];
+    meta = [...(composant === null ? [] : [{ mention: composant }, ', ']), T.motRetenu(contexte.composant)];
   } else if (genre === 'exposition') {
     phrase = [TEXTES_DES_CONSTATS.informationsDuPanneau.exposerIcone(String(faitsPremiers.calque))];
   } else if (genre === 'calque') {
@@ -348,14 +366,14 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     const layer = ligne.correction.cible.layer;
     const nom = layer === undefined ? null : nomDuLayer(ligne.constat, layer, contexte);
     const champ = T.champDeFigma(ligne.correction.cible.champ ?? '');
-    return ligne.correction.cible.champ === undefined ? [] : [nom === null ? champ : T.duLayer(champ, citer(ligne.constat === null ? mentionDuLayerNomme(nom) : lireLaMentionDuLayer(ligne.constat.faits) ?? mentionDuLayerNomme(nom)))];
+    return ligne.correction.cible.champ === undefined || genre === 'mot' ? [] : [nom === null ? champ : T.duLayer(champ, citer(ligne.constat === null ? mentionDuLayerNomme(nom) : lireLaMentionDuLayer(ligne.constat.faits) ?? mentionDuLayerNomme(nom)))];
   }));
-  const regles = uniques(lignes.map((ligne) => ligne.correction.aRelire.regle).filter((regle) => regle !== ''));
+  const regles = genre === 'mot' ? [] : uniques(lignes.map((ligne) => ligne.correction.aRelire.regle).filter((regle) => regle !== ''));
   const faits = [
     ...(proprietes.length > 0 ? [{ etiquette: T.propriete, valeur: phraseAplatie(proprietes.join(', '), mentions), morceaux: morceauxAvecMentions(proprietes.join(', '), mentions) }] : []),
     ...(regles.length > 0 ? [{ etiquette: T.regle, valeur: regles.join(' ') }] : []),
   ];
-  return { cle, section, jetons, phrase, meta, lignes, layers: genre === 'regles' ? [] : genre === 'calque' ? uniques(lignes.flatMap((ligne) => ligne.correction.cible.layers ?? [])) : uniques(constats.flatMap(layersASelectionner)), constats, faits, origine: genre === 'modele' ? 'modele' : 'constats', attente: [], ...(groupes ? { groupes } : {}), ...(genre === 'library' || genre === 'delier' ? { uneLigne: true as const } : {}) };
+  return { cle, section, jetons, phrase, meta, lignes, layers: genre === 'regles' || genre === 'mot' ? [] : genre === 'calque' ? uniques(lignes.flatMap((ligne) => ligne.correction.cible.layers ?? [])) : uniques(constats.flatMap(layersASelectionner)), constats, faits, origine: genre === 'modele' ? 'modele' : 'constats', attente: [], ...(groupes ? { groupes } : {}), ...(genre === 'library' || genre === 'delier' ? { uneLigne: true as const } : {}) };
 }
 
 /** Les cartes des corrections des constats, par intertitre puis dans l'ordre des constats. */

@@ -1270,8 +1270,11 @@ export async function catalogueDeFigma(releve: ReleveDeComposant, jeton: JetonDA
   const retenues: { actives?: LibrariesActives } = {};
   const choix = collectionsChoisies(contexte.figma, releve.jeu?.cle ?? '');
   const lu = avecLesFondsDElevation(await catalogueSansFonds(releve, jeton, contexte, cooperation, libraries, inventaires, options, retenues));
-  const mots = fichierEnStructureLibre(contexte.figma) ? lireLesChoixDesComposants(contexte.figma).find((c) => c.cle === releve.jeu?.cle)?.mots : undefined;
-  const catalogue = { ...lu, ...(choix === undefined ? {} : { collectionsDuComposant: choix }), ...(mots ? { motsDesVariants: mots } : {}) };
+  // Les mots du composant valent dans les deux structures (P55) ; seul le choix des collections reste propre à la structure libre.
+  const retenu = lireLesChoixDesComposants(contexte.figma).find((c) => c.cle === releve.jeu?.cle);
+  const mots = retenu?.mots;
+  const decoratifs = retenu?.decoratifs;
+  const catalogue = { ...lu, ...(choix === undefined ? {} : { collectionsDuComposant: choix }), ...(mots ? { motsDesVariants: mots } : {}), ...(decoratifs ? { motsDecoratifs: decoratifs } : {}) };
   const page = fondDeLaPageFigma(contexte.figma.currentPage);
   const avecLesLibraries = retenues.actives ? { ...catalogue, librariesActives: retenues.actives } : catalogue;
   return page ? { ...avecLesLibraries, fondDeLaPageFigma: page } : avecLesLibraries;

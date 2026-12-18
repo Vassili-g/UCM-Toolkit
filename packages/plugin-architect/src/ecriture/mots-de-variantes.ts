@@ -1,0 +1,66 @@
+/**
+ * Écrit les corrections de sorte `mot-de-variante` (C32, mot inconnu du nom d'un token) : ce que le designer dit d'un mot se range dans
+ * le choix du composant, jamais dans un nom (P55).
+ *
+ * La correction vise le jeu de variants (`cible.layer`), le mot écrit (`avant`) et la réponse (`apres.cle`). Une clé
+ * `<propriété>\u0000<valeur>` range `mots[<propriété>][<valeur>] = <mot>` : le mot vaut cette valeur de variante. Une clé vide ajoute le mot
+ * à `decoratifs`, une seule fois : le kit ne le demande plus ni ne le contrôle. Un mot rangé pour une valeur sort des mots décoratifs, et le
+ * choix garde ses `unites`, ses autres mots et ses autres mots décoratifs. Le choix s'écrit par `rangerLeChoixDuComposant`, sous la clé et
+ * le nom que le jeu porte encore : un jeu retiré ou qui n'est plus un jeu de variants saute la correction (`objet-change`).
+ */
+import type { Correction } from '@ucm-kit/core/controles';
+
+import { lireLesChoixDesComposants, rangerLeChoixDuComposant, type PortDeLibraryChoisie } from './configuration';
+import type { LiaisonSautee } from './liaisons';
+
+export interface JeuDeMots {
+  readonly type: string;
+  readonly removed?: boolean;
+  readonly key?: string;
+  readonly name: string;
+}
+
+export interface ApiDeMotsDeVariantes extends PortDeLibraryChoisie {
+  getNodeByIdAsync(id: string): Promise<JeuDeMots | null>;
+}
+
+export interface ResultatDesMotsDeVariantes {
+  readonly ecrites: string[];
+  readonly sautees: LiaisonSautee[];
+}
+
+const apiDeFigma = (): ApiDeMotsDeVariantes => figma as unknown as ApiDeMotsDeVariantes;
+
+/** La propriété et la valeur d'une clé de candidat ; `null` pour « Aucune valeur » (clé vide) ou une clé que la forme ne lit pas. */
+function lireLaCle(cle: string): { propriete: string; valeur: string } | null | 'illisible' {
+  if (cle === '') return null;
+  const coupe = cle.indexOf('\u0000');
+  if (coupe <= 0 || coupe === cle.length - 1) return 'illisible';
+  return { propriete: cle.slice(0, coupe), valeur: cle.slice(coupe + 1) };
+}
+
+/** Applique les corrections de sorte `mot-de-variante`, une à la fois, sans point d'annulation. Les autres sortes sont ignorées. */
+export async function ecrireLesMotsDeVariantes(corrections: readonly Correction[], api: ApiDeMotsDeVariantes = apiDeFigma()): Promise<ResultatDesMotsDeVariantes> {
+  const ecrites: string[] = [];
+  const sautees: LiaisonSautee[] = [];
+  for (const correction of corrections.filter(({ sorte }) => sorte === 'mot-de-variante')) {
+    try {
+      const identifiant = correction.cible.layer;
+      const jeu = identifiant ? await api.getNodeByIdAsync(identifiant).catch(() => null) : null;
+      const mot = correction.avant;
+      const reponse = correction.apres.cle === undefined ? 'illisible' : lireLaCle(correction.apres.cle);
+      if (!jeu || jeu.removed || jeu.type !== 'COMPONENT_SET' || !jeu.key || !mot || reponse === 'illisible') { sautees.push({ id: correction.id, motif: 'objet-change' }); continue; }
+      const courant = lireLesChoixDesComposants(api).find(({ cle }) => cle === jeu.key);
+      const decoratifs = (courant?.decoratifs ?? []).filter((autre) => autre !== mot);
+      const mots = { ...courant?.mots };
+      if (reponse === null) decoratifs.push(mot);
+      else mots[reponse.propriete] = { ...mots[reponse.propriete], [reponse.valeur]: mot };
+      const choix = { nom: jeu.name, unites: courant?.unites ?? [], ...(Object.keys(mots).length ? { mots } : {}), decoratifs };
+      if (!rangerLeChoixDuComposant(api, jeu.key, choix)) { sautees.push({ id: correction.id, motif: 'erreur' }); continue; }
+      ecrites.push(correction.id);
+    } catch {
+      sautees.push({ id: correction.id, motif: 'erreur' });
+    }
+  }
+  return { ecrites, sautees };
+}

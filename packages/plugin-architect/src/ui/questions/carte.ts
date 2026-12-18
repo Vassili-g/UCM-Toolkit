@@ -7,7 +7,7 @@ import { lireLaMentionDuLayer } from '../../mentionsDesConstats';
 import { mentionDesVariants, mentionDuLayerNomme, texteDeLaMention } from '../mentions';
 import { citationDeMention } from '../textes/commun';
 import { TEXTES } from '../textes';
-import { faitsAjoutes, type ContexteDeQuestions, type GroupeDeQuestions } from './modele';
+import { composantDeLaReponse, estUnMotInconnu, faitsAjoutes, type ContexteDeQuestions, type GroupeDeQuestions } from './modele';
 
 const T = TEXTES.questionsDuComposant;
 
@@ -15,6 +15,8 @@ export interface OptionsDeQuestion extends OptionsDeCarte {
   readonly plusTard: boolean;
   readonly saisie?: string;
   readonly refus?: string;
+  /** La réponse que le designer a cochée dans la carte ; absente tant qu'il n'a rien coché. */
+  readonly choisie?: string;
 }
 
 export function layersDuGroupe(groupe: GroupeDeQuestions): readonly string[] {
@@ -29,8 +31,13 @@ export function carteDeQuestionCommune(groupe: GroupeDeQuestions, contexte: Cont
   const variantes = mentionDesVariants(contexte.composant, contexte.variants, noms);
   const nom = contexte.layers.get(constat.layers[0]) ?? String(constat.faits.calque ?? 'layer');
   const layer = lireLaMentionDuLayer(constat.faits) ?? carte.titre.flatMap((morceau) => typeof morceau !== 'string' && 'mention' in morceau && morceau.mention.sorte === 'layer' ? [morceau.mention] : [])[0] ?? mentionDuLayerNomme(nom);
-  const ou = [...(variantes === null ? [] : [variantes]), ...(constat.layers.length === 0 ? [] : [layer])];
-  const principale = carte.principal.libelle === T.boutonRenommer ? T.boutonRenommer : T.boutonLier;
+  // C32 (P55) : la question porte sur le composant entier, citée seule dans la ligne Où.
+  const motInconnu = estUnMotInconnu(constat);
+  const composantSeul = mentionDesVariants(contexte.composant, [], [contexte.composant]);
+  const ou = motInconnu && composantSeul !== null ? [composantSeul]
+    : [...(variantes === null ? [] : [variantes]), ...(constat.layers.length === 0 ? [] : [layer])];
+  const principale = motInconnu ? T.boutonRetenir : carte.principal.libelle === T.boutonRenommer ? T.boutonRenommer : T.boutonLier;
+  const sansChoix = carte.aChoisir === true && options.choisie === undefined;
   const contexteDePhrase = { ...contexte, layers: new Map([...contexte.layers, [constat.layers[0], texteDeLaMention(layer)]]) };
   const phrase = phraseDeConstat(constat, contexteDePhrase, groupe.cartes.map((membre) => membre.constat));
   const nomDeValeur = constat.code === 'C12' || constat.code === 'C13';
@@ -56,7 +63,7 @@ export function carteDeQuestionCommune(groupe: GroupeDeQuestions, contexte: Cont
   const tokenActuel = constat.faits.token ?? (constat.code === 'C59' ? constat.faits.variable : constat.code === 'C86' ? constat.faits.ancienne : undefined);
   const valeur = constat.faits.valeur;
   const actuel: Morceau[] = nomDeValeur ? [morceauEmphase(String(constat.faits.avant ?? ''))]
-    : tokenActuel !== undefined ? [morceauMention(mentionDeToken(String(tokenActuel)))]
+    : tokenActuel !== undefined ? [morceauMention(mentionDeToken(String(tokenActuel), motInconnu ? { retenu: String(constat.faits.mot ?? '') } : {}))]
       : [morceauMention(mentionDeValeurEnDur(typeof valeur === 'number' ? `${valeur} px` : String(valeur ?? TEXTES.correctionsDuComposant.enDur(String(constat.faits.champ ?? 'fills')))))];
   // Le constat peut déjà citer la variable actuelle dans sa phrase. L'encart ne la répète pas.
   const actuelDejaCite = objetsRepetes({ ...base, encart: { forme: 'choix', titre: '', actuel: { titre: '', valeur: actuel }, reponses: [] } }).length > 0;
@@ -67,20 +74,21 @@ export function carteDeQuestionCommune(groupe: GroupeDeQuestions, contexte: Cont
       valeur: options.saisie ?? '', action: 'lier', inactive: options.inactif,
       ...(options.refus === undefined ? {} : { refus: options.refus }),
     } : {
-      forme: 'choix', titre: nomDeValeur ? carte.origine ?? T.boutonRenommer : T.choixLierA,
-      ...(actuelDejaCite ? {} : { actuel: { titre: TEXTES.legendeAujourdhui, valeur: actuel } }),
-      propose: carte.principal.reponse,
+      forme: 'choix', titre: motInconnu ? T.choixDesigne : nomDeValeur ? carte.origine ?? T.boutonRenommer : T.choixLierA,
+      ...(actuelDejaCite ? {} : { actuel: { titre: motInconnu ? T.colonneToken : TEXTES.legendeAujourdhui, valeur: actuel } }),
+      ...(motInconnu ? (options.choisie === undefined ? (carte.aChoisir === true ? {} : { propose: carte.principal.reponse }) : { propose: options.choisie }) : { propose: carte.principal.reponse }),
       reponses: candidats.map((candidat) => ({
         id: candidat.cle ?? candidat.nom,
-        texte: nomDeValeur ? [morceauEmphase(candidat.nom)] : [morceauMention(mentionDeToken(candidat.nom, constat.code === 'C16' ? { retenu: String(constat.faits.valeur ?? '') } : {}))],
+        texte: motInconnu ? (candidat.cle === '' ? [morceauTexte(T.aucuneValeur)] : [morceauMention(mentionDesVariants(composantDeLaReponse(candidat.cle, contexte.composant), [], [composantDeLaReponse(candidat.cle, contexte.composant)])!), morceauTexte(` ${candidat.nom}`)])
+          : nomDeValeur ? [morceauEmphase(candidat.nom)] : [morceauMention(mentionDeToken(candidat.nom, constat.code === 'C16' ? { retenu: String(constat.faits.valeur ?? '') } : {}))],
         ...(carte.proche && candidat.valeur !== undefined && typeof valeur === 'number'
           ? { meta: T.ecartDuToken(candidat.valeur, Number((candidat.valeur - valeur).toFixed(2))) }
           : constat.code === 'C29' ? { meta: T.memeValeur } : {}),
       })),
     },
     actions: [
-      { id: 'lier', libelle: principale, principale: true, inactive: options.inactif, nomAccessible: T.repondre(principale, carte.titreEnTexte) },
-      ...boutonSelectionner(layersDuGroupe(groupe), carte.titreEnTexte, options, false),
+      { id: 'lier', libelle: principale, principale: true, inactive: options.inactif || sansChoix, nomAccessible: motInconnu ? T.retenirLaValeur(String(constat.faits.mot ?? '')) : T.repondre(principale, carte.titreEnTexte) },
+      ...(motInconnu ? [] : boutonSelectionner(layersDuGroupe(groupe), carte.titreEnTexte, options, false)),
       ...actionGarder(groupe.cartes.map((membre) => membre.constat), carte.titreEnTexte, options, false),
       { id: 'plus-tard', libelle: T.plusTard, inactive: options.inactif, nomAccessible: T.plusTardPour(carte.titreEnTexte) },
       ...(options.sansIgnorer === true ? [] : [

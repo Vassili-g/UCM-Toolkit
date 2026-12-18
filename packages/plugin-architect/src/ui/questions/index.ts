@@ -43,7 +43,7 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
     const contexte = carte.contexte ?? { composant: carte.composant ?? '', variants: analyse?.variants ?? [], layers: new Map<string, string>() };
     const refus = analyse?.refus?.[carte.id];
     let donnees = carteDeQuestionCommune(groupe, contexte, {
-      selectionnes: options.selectionnes?.() ?? [], inactif, selectionPermise: selectionPermise(analyse), ...(analyse !== null && enStructureLibre(analyse) ? { sansIgnorer: true } : {}), plusTard: plusTard.has(carte.id), saisie: saisies.get(carte.id),
+      selectionnes: options.selectionnes?.() ?? [], inactif, selectionPermise: selectionPermise(analyse), ...(choix.has(carte.id) ? { choisie: choix.get(carte.id) } : {}), ...(analyse !== null && enStructureLibre(analyse) ? { sansIgnorer: true } : {}), plusTard: plusTard.has(carte.id), saisie: saisies.get(carte.id),
       ...(refus === undefined ? {} : { refus: T.refusDeNom[refus] }),
     });
     const reponse = analyse?.repondues[carte.id];
@@ -59,7 +59,8 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
     } else if (donnees.encart?.forme === 'choix' && choix.has(carte.id)) donnees.encart.propose = choix.get(carte.id);
     const element = creerCarteAvecJustification(donnees, {
       saisieChangee(valeur) { if (!inactif) saisies.set(carte.id, valeur); },
-      reponseChoisie(id) { if (!inactif) choix.set(carte.id, id); },
+      // Une carte sans réponse cochée d'avance garde Retenir grisé : le premier choix la redessine pour le dégriser.
+      reponseChoisie(id) { if (!inactif) { const premier = carte.aChoisir === true && !choix.has(carte.id); choix.set(carte.id, id); if (premier) options.redessiner(); } },
       action(id) {
         if (id === 'selectionner' && selectionPermise(analyse)) { options.selectionner(layersDuGroupe(groupe)); return; }
         if (inactif) return;
@@ -67,7 +68,7 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
           if (carte.saisie !== undefined) {
             const valeur = saisies.get(carte.id) ?? '';
             if (valeur.trim() !== '') options.repondre(carte.id, valeur);
-          } else for (const demande of reponsesDuGroupe(groupe, choix.get(carte.id) ?? carte.principal.reponse)) options.repondre(demande.question, demande.reponse);
+          } else if (carte.aChoisir !== true || choix.has(carte.id)) for (const demande of reponsesDuGroupe(groupe, choix.get(carte.id) ?? carte.principal.reponse)) options.repondre(demande.question, demande.reponse);
         } else if (id === 'annuler') for (const membre of groupe.cartes) options.annuler(membre.id);
         else if (id === 'selectionner') options.selectionner(layersDuGroupe(groupe));
         else if (id === ACTIONS_DE_CARTE.garder) options.garder?.(groupe.cartes.map((membre) => membre.constat));
