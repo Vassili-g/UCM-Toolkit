@@ -14,9 +14,9 @@ Agents : Codex `gpt-6.1-sol` effort `medium` pour un lot isolé aux tests clairs
   - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`, `packages/kit/tests/dossiersDUnSeulCote.test.ts`, `packages/plugin-architect/src/ui/structure/lecture.ts`, `packages/plugin-architect/src/ui/textes/structure.ts`, `packages/plugin-architect/src/sandbox/structure.ts`. Dépend de : `35e3b7a2` (L1 de P46). Agent : Codex, effort `medium`.
 - [ ] 1.2 R8b. Le geste de la carte de dossier. Avec un seul candidat, une correction décochée « Renommer le dossier F en G » renomme les variables du dossier par l'écriture des noms de Nomenclature (`packages/plugin-architect/src/ecriture/noms.ts`, `planifier`). Avec plusieurs candidats, une question à choix dont la réponse fait le même renommage. Historique annule le renommage. Un test rejoue Appliquer sur un double de Figma.
   - Dépend de : 1.1. Agent : Codex, effort `high`.
-- [ ] 1.3 R8c. Un même dossier répété sous plusieurs parents, avec les mêmes candidats, donne une seule carte qui liste ses parents.
+- [x] 1.3 (07c35901) R8c. Un même dossier répété sous plusieurs parents, avec les mêmes candidats, donne une seule carte qui liste ses parents.
   - Dépend de : 1.1. Agent : Codex, effort `medium`.
-- [ ] 1.4 R3. `pairesDeGroupesAProposer` écarte deux dossiers sœurs quand une paire de premier niveau couvre déjà leurs noms.
+- [x] 1.4 (07c35901) R3. `pairesDeGroupesAProposer` écarte deux dossiers sœurs quand une paire de premier niveau couvre déjà leurs noms.
   - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`. Dépend de : 1.1, même fichier. Agent : Codex, effort `medium`.
 - [ ] 1.5 R4. Une question « mots collés » seulement si le fichier sépare ailleurs les mêmes mots ; les fautes passent avant les mots collés sous le plafond de 10.
   - Fichiers : `packages/kit/src/referentiel/questions.ts`, lu par Nomenclature et par Harmonisation. Dépend de : rien. Agent : Codex, effort `high`.
