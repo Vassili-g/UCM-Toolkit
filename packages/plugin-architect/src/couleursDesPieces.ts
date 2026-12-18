@@ -70,7 +70,8 @@ export function constatsDesPieces(releve: ReleveDeComposant, anomalies: readonly
 
 /**
  * Les constats C88 et C92 d'une analyse (8.3) : les couleurs que l'hôte change dans une instance de pièce ou de dépendance, et les icônes qui
- * gardent celle de leur composant, aucun hors d'un fichier UCM. Avec le catalogue, chaque C92 reçoit le token de l'hôte du variant. Les `verdicts` sont ceux de l'hôte sur les
+ * gardent celle de leur composant, aucun hors d'un fichier UCM, sauf en structure libre pour une icône ou une pièce que le designer a répondue « Couleur de
+ * {composant} » (P46, 5.15-F2) : le kit lit la réponse dans le catalogue. Avec le catalogue, chaque C92 reçoit le token de l'hôte du variant. Les `verdicts` sont ceux de l'hôte sur les
  * variantes de pièce : une couleur d'icône repeinte par chaque occurrence (verdict `apercu`) n'a pas de C92.
  */
 export function constatsDesInstances(releve: ReleveDeComposant, architectureUcm: boolean, hote?: ContexteDHote, catalogue?: CatalogueDeReference, verdicts?: readonly CouleurDePieceJugee[]): Constat[] {

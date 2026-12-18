@@ -16,7 +16,7 @@
  * (origine `configuration`) ; un refus d'écriture ou une valeur identique ne change rien.
  */
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
-import { choisirPourUnePaire, choixDeCollectionsApplicable, cocherLesEspaces, cocherUnChamp, compterLesChamps, compterLesEspaces, fonctionAConfigurer, fonctionAvecLaReponse, jeuxDeStyles, jeuxProposes, pairesDeGroupesAProposer, reglesDAliasProposees, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
+import { choisirPourUnePaire, choixDeCollectionsApplicable, cocherLesEspaces, cocherUnChamp, compterLesChamps, compterLesEspaces, fonctionAConfigurer, fonctionAvecLaCouleur, fonctionAvecLaReponse, jeuxDeStyles, jeuxProposes, pairesDeGroupesAProposer, reglesDAliasProposees, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
 import { choisirLaLibrary, lireLesLibraries, type CollectionDeLibrary, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 
 import { lireLaLibraryRangee, lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants, lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDuComposant, rangerLaLibrary, rangerLeChoixDesJeux, rangerLesChoixDePaires, rangerLesCollections, rangerLesRegles } from '../ecriture/configuration';
@@ -31,7 +31,7 @@ import { catalogueParLesLectures } from './structure';
 import type { CollectionConfiguree, DemandeDeConfiguration, LibraryConfiguree, NiveauDAccessibilite } from '../messages/configuration';
 import type { Contexte, Traiter } from './contexte';
 
-export const TYPES: readonly DemandeDeConfiguration['type'][] = ['lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'ranger-fonction', 'retirer-mot-decoratif', 'retirer-choix-composant', 'ranger-niveau', 'lire-regles-d-alias', 'ranger-regles-d-alias', 'ranger-choix-de-paire', 'ranger-champ-de-jeu', 'ranger-regle-des-espaces', 'annuler-structure'];
+export const TYPES: readonly DemandeDeConfiguration['type'][] = ['lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'ranger-fonction', 'ranger-couleur-de-piece', 'retirer-mot-decoratif', 'retirer-choix-composant', 'ranger-niveau', 'lire-regles-d-alias', 'ranger-regles-d-alias', 'ranger-choix-de-paire', 'ranger-champ-de-jeu', 'ranger-regle-des-espaces', 'annuler-structure'];
 
 export const CLE_DU_NIVEAU = `${ESPACE_ARCHITECT}.${CLES_D_ARCHITECT.niveauDeContraste}`;
 
@@ -254,6 +254,18 @@ export const traiter: Traiter<DemandeDeConfiguration> = async (demande, contexte
       const avant = JSON.stringify(choix);
       const courant = choix.find((c) => c.cle === demande.composant);
       const fonction = fonctionAvecLaReponse(courant?.fonction, demande.champ, demande.reponse) ?? {};
+      if (courant !== undefined || Object.keys(fonction).length > 0) {
+        if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom, unites: courant?.unites ?? [], ...(courant?.mots ? { mots: courant.mots } : {}), fonction }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
+      }
+      await lireLaConfiguration(contexte);
+      return;
+    }
+    case 'ranger-couleur-de-piece': {
+      // Même règle que ranger-fonction : une ligne sans réponse sur un composant sans choix ne range rien, seul un changement effectif périme l'analyse.
+      const choix = lireLesChoixDesComposants(contexte.figma);
+      const avant = JSON.stringify(choix);
+      const courant = choix.find((c) => c.cle === demande.composant);
+      const fonction = fonctionAvecLaCouleur(courant?.fonction, demande.piece, demande.reponse) ?? {};
       if (courant !== undefined || Object.keys(fonction).length > 0) {
         if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom, unites: courant?.unites ?? [], ...(courant?.mots ? { mots: courant.mots } : {}), fonction }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
       }

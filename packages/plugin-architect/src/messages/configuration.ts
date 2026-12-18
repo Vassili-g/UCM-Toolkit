@@ -1,6 +1,6 @@
 /** Les messages de la configuration : la Library choisie, les collections de tokens de composant en structure libre, le niveau d'accessibilité et l'annulation de la structure. L'Historique de Nomenclature garde ses messages dans `nomenclature.ts`. */
 import type { LigneDAnnulationSautee } from '../ecriture/structure';
-import type { ChampDeFonction, ChampDeJeu, ChoixDeLaPaire, ChoixDePaire, ChoixDesJeux, CompteDeChamp, FonctionDuComposant, JeuPropose, MotsDesVariants, PaireProposee, RegleDAlias, RegleProposee, fonctionAConfigurer, variantesLibresAConfigurer } from '@ucm-kit/core/controles';
+import type { ChampDeFonction, ChampDeJeu, CouleurDeLaPiece, ChoixDeLaPaire, ChoixDePaire, ChoixDesJeux, CompteDeChamp, FonctionDuComposant, JeuPropose, MotsDesVariants, PaireProposee, RegleDAlias, RegleProposee, fonctionAConfigurer, variantesLibresAConfigurer } from '@ucm-kit/core/controles';
 
 export type NiveauDAccessibilite = 'AA' | 'AAA';
 
@@ -37,6 +37,8 @@ export type DemandeDeConfiguration =
   | { type: 'ranger-mot'; composant: string; nom: string; propriete: string; valeur: string; mot: string | null }
   /** Range une réponse de la fonction du composant (5.15) ; `reponse` absent remet le champ à « À choisir », `null` répond « Aucune ». */
   | { type: 'ranger-fonction'; composant: string; nom: string; champ: ChampDeFonction; reponse?: boolean | string | null }
+  /** Range la réponse d'une ligne « Icônes et composants placés » (5.15-F2) : `piece` est la clé de la ligne ; `reponse` absent la remet à « À choisir ». */
+  | { type: 'ranger-couleur-de-piece'; composant: string; nom: string; piece: string; reponse?: CouleurDeLaPiece }
   | { type: 'retirer-mot-decoratif'; composant: string; nom: string; mot: string }
   | { type: 'ranger-niveau'; niveau: NiveauDAccessibilite }
   /** Les règles d'alias que les collections du fichier proposent, avec celles qui sont cochées. */

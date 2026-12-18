@@ -134,7 +134,7 @@ test('5.15-F1 : la configuration porte la fonction rangée et propose les propri
   const b = banc();
   const identite = commencerUneAnalyse('bouton', [], b.contexte); retenirLesCorrections(identite, [], bouton);
   await traiter({ type: 'lire-configuration' }, b.contexte);
-  assert.deepEqual(b.derniere().fonction, { proprietes: [{ nom: 'Etat', valeurs: ['repos', 'clavier', 'inactif'] }, { nom: 'Taille', valeurs: ['petit', 'grand'] }], calques: [] });
+  assert.deepEqual(b.derniere().fonction, { proprietes: [{ nom: 'Etat', valeurs: ['repos', 'clavier', 'inactif'] }, { nom: 'Taille', valeurs: ['petit', 'grand'] }], calques: [], placees: [] });
   assert.equal(b.derniere().composant?.fonction, undefined);
   await traiter(demande('proprieteDesEtats', 'Etat'), b.contexte);
   await traiter(demande('valeurDuFocus', 'clavier'), b.contexte);
@@ -149,6 +149,92 @@ test('5.15-F1 : le catalogue de l’analyse porte la fonction du composant analy
   await traiter(demande('interactif', true), b.contexte);
   assert.deepEqual((await catalogueDeFigma(bouton, { leve: false }, b.contexte)).fonctionDuComposant, { interactif: true });
   const autre = { ...bouton, jeu: { ...bouton.jeu, cle: 'carte' } } as ReleveDeComposant;
+  assert.equal((await catalogueDeFigma(autre, { leve: false }, b.contexte)).fonctionDuComposant, undefined);
+  reinitialiserLAnalyse();
+});
+
+// ---- 5.15-F2 : la couleur des icônes et composants placés ----
+const layerDeBouton = layer;
+const instance = (id: string, nom: string, composant: string, parent: string) =>
+  ({ id, nom, type: 'INSTANCE', parent, liaisons: [], peintures: [], instanceDe: { cle: composant, nom: composant, distante: false, pilotee: null } });
+const boutonAvecDesPieces = {
+  version: 1, jeu: { cle: 'bouton', id: 'jeu', nom: 'Bouton' },
+  proprietes: [{ nom: 'Etat', type: 'VARIANT', valeurs: ['repos', 'survol'], defaut: 'repos' }],
+  variants: ['repos', 'survol'].map((etat) => ({
+    id: etat, nom: `Etat=${etat}`, valeurs: { Etat: etat }, modesEffectifs: {},
+    layers: [layerDeBouton(`${etat}:r`, 'Bouton', null), instance(`${etat}:i`, 'icone-gauche', 'Icone/fleche', `${etat}:r`), instance(`${etat}:w`, 'roue-avant', 'Roue', `${etat}:r`)],
+  })),
+} as unknown as ReleveDeComposant;
+
+const demandeDeCouleur = (piece: string, reponse?: 'composant' | 'sienne') => ({ type: 'ranger-couleur-de-piece' as const, composant: 'bouton', nom: 'Bouton', piece, ...(reponse === undefined ? {} : { reponse }) });
+
+test('5.15-F2 : les réponses se rangent dans la fonction du choix, se relisent et se changent une ligne à la fois', async () => {
+  const b = banc();
+  await traiter(demandeDeCouleur('icone-gauche', 'composant'), b.contexte);
+  await traiter(demandeDeCouleur('Roue', 'sienne'), b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma), [{ cle: 'bouton', nom: 'Bouton', unites: [], fonction: { couleursDesPieces: { 'icone-gauche': 'composant', Roue: 'sienne' } } }]);
+  await traiter(demandeDeCouleur('Roue', 'composant'), b.contexte);
+  await traiter(demandeDeCouleur('icone-gauche'), b.contexte);
+  assert.deepEqual(fonction(b), { couleursDesPieces: { Roue: 'composant' } });
+  await traiter(demandeDeCouleur('Roue'), b.contexte);
+  assert.equal(fonction(b), undefined);
+  reinitialiserLAnalyse();
+});
+
+test('5.15-F2 : les champs de F1, les unités, les mots et les décoratifs restent intacts', async () => {
+  const brut = JSON.stringify([{ cle: 'bouton', nom: 'Bouton', unites: ['Tokens/button'], mots: { Etat: { survol: 'hover' } }, decoratifs: ['fond'], fonction: { interactif: true, proprieteDesEtats: 'Etat', valeurDuFocus: 'survol' } }]);
+  const b = banc(new Map([[CLE_COLLECTIONS, brut]]));
+  await traiter(demandeDeCouleur('icone-gauche', 'composant'), b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma), [{
+    cle: 'bouton', nom: 'Bouton', unites: ['Tokens/button'], mots: { Etat: { survol: 'hover' } }, decoratifs: ['fond'],
+    fonction: { interactif: true, proprieteDesEtats: 'Etat', valeurDuFocus: 'survol', couleursDesPieces: { 'icone-gauche': 'composant' } },
+  }]);
+  await traiter({ type: 'ranger-fonction', composant: 'bouton', nom: 'Bouton', champ: 'proprieteDesEtats', reponse: 'Etat' }, b.contexte);
+  await traiter({ type: 'ranger-fonction', composant: 'bouton', nom: 'Bouton', champ: 'proprieteDesEtats', reponse: 'Taille' }, b.contexte);
+  await traiter({ type: 'ranger-collections', composant: 'bouton', nom: 'Bouton', noms: ['Tokens/bouton'] }, b.contexte);
+  assert.deepEqual(fonction(b), { proprieteDesEtats: 'Taille', interactif: true, couleursDesPieces: { 'icone-gauche': 'composant' } }, 'changer la propriété des états efface le focus, jamais les couleurs');
+  reinitialiserLAnalyse();
+});
+
+test('5.15-F2 : une réponse absente, vide ou illisible n’est pas rangée', async () => {
+  const b = banc();
+  await traiter(demandeDeCouleur('icone-gauche'), b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma), []);
+  assert.equal(b.donnees.has(CLE_COLLECTIONS), false);
+  const brut = JSON.stringify([{ cle: 'bouton', nom: 'Bouton', unites: [], fonction: { couleursDesPieces: { a: 'composant', b: 'inconnue', '': 'sienne' } } }]);
+  assert.deepEqual(fonction(banc(new Map([[CLE_COLLECTIONS, brut]]))), { couleursDesPieces: { a: 'composant' } });
+  reinitialiserLAnalyse();
+});
+
+test('5.15-F2 : un changement effectif périme l’analyse, la même réponse ou « sans réponse » sans choix ne la périme pas', async () => {
+  assert.deepEqual(await changements(banc(), demandeDeCouleur('icone-gauche', 'composant')), { perimes: 1, entrees: ['configuration'] });
+  const deja = banc(new Map([[CLE_COLLECTIONS, JSON.stringify([{ cle: 'bouton', nom: 'Bouton', unites: [], fonction: { couleursDesPieces: { 'icone-gauche': 'composant' } } }])]]));
+  assert.deepEqual(await changements(deja, demandeDeCouleur('icone-gauche', 'composant')), { perimes: 0, entrees: [] });
+  assert.deepEqual(await changements(deja, demandeDeCouleur('icone-gauche', 'sienne')), { perimes: 1, entrees: ['configuration'] });
+  assert.deepEqual(await changements(banc(), demandeDeCouleur('icone-gauche')), { perimes: 0, entrees: [] });
+  reinitialiserLAnalyse();
+});
+
+test('5.15-F2 : la configuration porte les réponses rangées et liste les icônes et pièces placées', async () => {
+  reinitialiserLAnalyse();
+  const b = banc();
+  const identite = commencerUneAnalyse('bouton', [], b.contexte); retenirLesCorrections(identite, [], boutonAvecDesPieces);
+  await traiter({ type: 'lire-configuration' }, b.contexte);
+  assert.deepEqual(b.derniere().fonction?.placees, [
+    { cle: 'icone-gauche', sorte: 'icone', composants: ['Icone/fleche'], variantes: 2, distante: false },
+    { cle: 'Roue', sorte: 'piece', composants: ['Roue'], variantes: 2, distante: false },
+  ]);
+  await traiter(demandeDeCouleur('icone-gauche', 'composant'), b.contexte);
+  assert.deepEqual(b.derniere().composant?.fonction, { couleursDesPieces: { 'icone-gauche': 'composant' } });
+  reinitialiserLAnalyse();
+});
+
+test('5.15-F2 : le catalogue de l’analyse porte les réponses du composant analysé seulement', async () => {
+  reinitialiserLAnalyse();
+  const b = banc();
+  await traiter(demandeDeCouleur('Roue', 'composant'), b.contexte);
+  assert.deepEqual((await catalogueDeFigma(boutonAvecDesPieces, { leve: false }, b.contexte)).fonctionDuComposant, { couleursDesPieces: { Roue: 'composant' } });
+  const autre = { ...boutonAvecDesPieces, jeu: { ...boutonAvecDesPieces.jeu, cle: 'carte' } } as ReleveDeComposant;
   assert.equal((await catalogueDeFigma(autre, { leve: false }, b.contexte)).fonctionDuComposant, undefined);
   reinitialiserLAnalyse();
 });

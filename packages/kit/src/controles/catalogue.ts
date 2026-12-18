@@ -101,6 +101,8 @@ export interface ExclusionsDeLExport {
   modes: Record<string, string[]>;
 }
 
+export type CouleurDeLaPiece = 'composant' | 'sienne';
+
 export type MotsDesVariants = Readonly<Record<string, Readonly<Record<string, string | null>>>>;
 
 /**
@@ -111,6 +113,11 @@ export type MotsDesVariants = Readonly<Record<string, Readonly<Record<string, st
 export interface FonctionDuComposant {
   /** Le designer clique sur le composant : `true` pour « Oui », `false` pour « Non ». */
   interactif?: boolean;
+  /**
+   * La couleur des icônes et pièces placées dans le composant (5.15-F2), par ligne : le nom du layer d'une icône, le nom du composant d'une pièce.
+   * `composant` : elle prend un token du composant analysé ; `sienne` : elle garde la sienne. Une ligne absente est « À choisir » et ne juge rien.
+   */
+  couleursDesPieces?: Readonly<Record<string, CouleurDeLaPiece>>;
   proprieteDesEtats?: string | null;
   valeurDuFocus?: string | null;
   valeurDesactivee?: string | null;

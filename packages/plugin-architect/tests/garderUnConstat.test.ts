@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 
-import type { Constat } from '@ucm-kit/core/controles';
+import { constatsDesCouleursDInstance, type CatalogueDeReference, type Constat, type PeintureLue, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import { lireLesGardes, lireLesJustificationsDesIgnores, lireLesNotesDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { lireLeSceau } from '@ucm-kit/core/protocoles';
@@ -19,7 +19,7 @@ import type { Contexte } from '../src/sandbox/contexte';
 import { rangementDeFigma, traiterAvec } from '../src/sandbox/ignores';
 import { recevoirUneAnalyse } from '../src/ui/composant/analyse';
 import { etatInitial } from '../src/ui/etat';
-import { carteDeConstat, carteGardee, libelleDeGarde } from '../src/ui/ignores/carte';
+import { actionGarder, carteDeConstat, carteGardee, libelleDeGarde } from '../src/ui/ignores/carte';
 import { cartesDAFaire } from '../src/ui/ignores/modele';
 import { monterAFaire } from '../src/ui/ignores';
 import { monterLesQuestions, carteDeQuestionCommune } from '../src/ui/questions';
@@ -257,4 +257,44 @@ test('une question ou une correction C92 porte aussi Garder, à côté de Sélec
   const carteCorrection = carteDeCorrection(cartesDeCorrections([correction], contexteCorrections)[0], contexteCorrections, { cochees: new Set(), selectionnes: [], inactif: false }).carte;
   assert.deepEqual((carteCorrection.actions ?? []).filter(({ rare }) => rare !== true).map(({ id, principale }) => [id, principale === true]), [['appliquer', true], ['selectionner', false], ['garder', false]]);
   assert.equal(carteCorrection.actions?.find(({ id }) => id === 'garder')?.libelle, "Garder la couleur d'Icon");
+});
+
+/** 5.15-F2 : hors UCM, la réponse « Sa couleur » remplace Garder ; un C92 jugé sur « Couleur de … » n'offre pas le geste, carte ou correction. */
+function constatDIconeSurLaReponse(libre: boolean): Constat {
+  const gris: PeintureLue = { champ: 'fills', indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL', couleur: { r: 0.5, g: 0.5, b: 0.5, a: 1 } };
+  const lien = { champ: 'fills' as const, indice: 0, porteur: 'i', variable: { id: 'icone/neutre', cle: 'icone/neutre', nom: 'icone/neutre', collection: 'tokens', distante: false } };
+  const base = { visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 20, hauteur: 20 }, liaisons: [], valeursEnDur: [], peintures: [] };
+  const releve = {
+    version: 1, jeu: { cle: 'bouton', id: 'j', nom: 'Bouton' }, espaceDeCouleur: 'srgb', proprietes: [],
+    lecture: { layersLus: 0, layersNonLus: 0, variantsNonLus: [], manquees: [] },
+    variants: [{
+      id: 'v0', nom: 'Default', valeurs: {}, modesEffectifs: {},
+      layers: [{
+        ...base, id: 'icone', nom: 'icone-gauche', type: 'INSTANCE', parent: null, sorte: 'dependance', instanceDe: { cle: 'f', nom: 'Icone/fleche', distante: false, pilotee: null },
+        peinturesDInstance: [{ calque: { id: 'trace', nom: 'Trace', type: 'VECTOR' }, champ: 'fills', indice: 0, posee: { peinture: gris, liaison: lien }, attendue: { peinture: gris, liaison: lien }, inchangee: true }],
+      }],
+    }],
+  } as unknown as ReleveDeComposant;
+  const catalogue: CatalogueDeReference = {
+    version: 1, library: null, ...(libre ? { architecture: 'libre' as const, fonctionDuComposant: { couleursDesPieces: { 'icone-gauche': 'composant' as const } } } : {}),
+    collections: [{ cle: 'tokens', nom: 'tokens', role: 'components', modes: [{ id: 'm', nom: 'Valeur' }], etat: 'lue' }],
+    variables: [{ cle: 'icone/neutre', nom: 'icone/neutre', collection: 'tokens', type: 'COLOR', etat: 'presente' }, { cle: 'bouton/texte', nom: 'bouton/texte', collection: 'tokens', type: 'COLOR', etat: 'presente', valeurs: { m: { valeur: { r: 0.5, g: 0.5, b: 0.5, a: 1 } } } }],
+  };
+  const [constat] = constatsDesCouleursDInstance(releve, libre ? undefined : 'tokens', undefined, catalogue);
+  return constat;
+}
+
+test('5.15-F2 : un C92 hors UCM n’offre pas Garder, ni sur sa carte ni sur sa correction, quand en structure UCM il le garde', () => {
+  const libre = constatDIconeSurLaReponse(true);
+  const ucm = constatDIconeSurLaReponse(false);
+  assert.equal(libre.code, 'C92');
+  assert.equal(libre.gardable, undefined);
+  assert.equal(ucm.gardable, true);
+  assert.deepEqual(actionGarder([libre], 'phrase', { inactif: false }, false), []);
+  assert.equal(actionGarder([ucm], 'phrase', { inactif: false }, false).length, 1);
+  const contexte = { composant: 'Bouton', variants: [{ id: 'v0', nom: 'Default' }], layers: new Map([['icone', 'icone-gauche']]) };
+  const avecCorrection: Constat = { ...libre, correction: libre.correction ?? { id: libre.id, sorte: 'liaison', cible: { layer: 'trace', champ: 'fills', indice: 0 }, avant: 'icone/neutre', apres: { cle: 'bouton/texte', nom: 'bouton/texte' }, aRelire: { regle: '', avant: 'icone/neutre' } } };
+  const contexteCorrections = { ...contexte, library: null, constats: [avecCorrection] };
+  const carte = carteDeCorrection(cartesDeCorrections([avecCorrection], contexteCorrections)[0], contexteCorrections, { cochees: new Set(), selectionnes: [], inactif: false }).carte;
+  assert.equal(carte.actions?.some(({ id }) => id === 'garder'), false);
 });

@@ -9,7 +9,7 @@ import { createInterrupteur } from 'ucm-plugin-socle/src/ui/Interrupteur';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import type { Bilan, CollectionVue, ProtectionVue } from '../../messages/nomenclature';
 import type { ChampDeJeu, ChoixDeLaPaire, ChoixDePaire, ChoixDesJeux, CompteDeChamp, JeuPropose, PaireProposee, RegleDAlias, RegleProposee } from '@ucm-kit/core/controles';
-import type { ChampDeFonction } from '@ucm-kit/core/controles';
+import type { ChampDeFonction, CouleurDeLaPiece, PiecePlacee } from '@ucm-kit/core/controles';
 import type { CollectionConfiguree, MessageDeConfiguration } from '../../messages/configuration';
 import type { Coquille } from './coquille';
 import type { MessageAAfficher } from './frontiere';
@@ -323,7 +323,12 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   const listeDesChoixDeFonction = document.createElement('div');
   listeDesChoixDeFonction.className = 'config-liste';
   listeDesChoixDeFonction.append(ligneDuClic, ...Object.values(listesDeFonction).map(({ ligne }) => ligne));
-  const sectionDeLaFonction = section(titreDeLaFonction, aideDeLaFonction, listeDesChoixDeFonction);
+  // Les icônes et composants placés (5.15-F2) : une ligne par icône ou pièce, sans réponse au départ.
+  const intertitreDesPlacees = document.createElement('p');
+  intertitreDesPlacees.className = 'field-help';
+  const listeDesPlacees = document.createElement('div');
+  listeDesPlacees.className = 'config-liste';
+  const sectionDeLaFonction = section(titreDeLaFonction, aideDeLaFonction, listeDesChoixDeFonction, intertitreDesPlacees, listeDesPlacees);
   sectionDeLaFonction.hidden = true;
   panneauDesComposants.append(sansComposant, sectionDesCollectionsDeTokens, sectionDesVariantes, sectionDeLaFonction, sectionDesAutres);
   let configurationDesTokens: Extract<MessageDeConfiguration, { type: 'configuration' }> | null = null;
@@ -411,12 +416,35 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     liste.disabled = !active;
   }
 
+  /** Une ligne par icône (nom du layer) et par pièce (composant placé) : son nom, son détail et la bascule « Couleur de {composant} » ou « Sa couleur ». */
+  function poserLesPlacees(composant: { readonly cle: string; readonly nom: string }, placees: readonly PiecePlacee[], reponses: Readonly<Record<string, CouleurDeLaPiece>>): void {
+    intertitreDesPlacees.textContent = placees.length === 0 ? '' : TEXTES.fonctionPlacees(composant.nom);
+    intertitreDesPlacees.hidden = listeDesPlacees.hidden = placees.length === 0;
+    listeDesPlacees.replaceChildren(...placees.map((placee) => {
+      const ligne = document.createElement('div'); ligne.className = 'config-ligne config-paire';
+      const nom = document.createElement('code'); nom.className = 'config-nom'; nom.textContent = placee.cle;
+      const detail = document.createElement('span'); detail.className = 'config-detail';
+      detail.textContent = placee.sorte === 'icone' ? TEXTES.placeeInstanceDe(placee.composants)
+        : (placee.distante ? TEXTES.placeeComposantDeLibrary : TEXTES.placeeComposantDuFichier)(placee.variantes, composant.nom);
+      const phrase = document.createElement('span'); phrase.className = 'config-phrase';
+      phrase.append(nom, detail);
+      const bascule = creerBascule<CouleurDeLaPiece | 'aucune'>({
+        etiquette: placee.cle,
+        choix: [{ valeur: 'composant', libelle: TEXTES.placeeCouleurDuComposant(composant.nom) }, { valeur: 'sienne', libelle: TEXTES.placeeSaCouleur }],
+        actif: reponses[placee.cle] ?? 'aucune',
+        auClic: (reponse) => { bascule.poser(reponse); if (reponse !== 'aucune') versSandbox({ type: 'ranger-couleur-de-piece', composant: composant.cle, nom: composant.nom, piece: placee.cle, reponse }); },
+      });
+      ligne.append(phrase, bascule.element);
+      return ligne;
+    }));
+  }
+
   function poserLaFonction(message: Extract<MessageDeConfiguration, { type: 'configuration' }>): void {
     const { composant, fonction: proposee } = message;
     const visible = message.collections !== undefined && !!composant && !!proposee;
     sectionDeLaFonction.hidden = !visible;
     composantDeLaFonction = visible ? composant! : null;
-    if (!visible) return;
+    if (!visible) { intertitreDesPlacees.textContent = ''; listeDesPlacees.replaceChildren(); return; }
     const reponses = composant!.fonction ?? {};
     titreDeLaFonction.textContent = TEXTES.fonctionDuComposant(composant!.nom);
     aideDeLaFonction.textContent = TEXTES.fonctionDuComposantAide(composant!.nom);
@@ -427,6 +455,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     poserUneListeDeFonction(listesDeFonction.valeurDuFocus, valeurs, reponses.valeurDuFocus, TEXTES.fonctionAucune, propriete !== null);
     poserUneListeDeFonction(listesDeFonction.valeurDesactivee, valeurs, reponses.valeurDesactivee, TEXTES.fonctionAucune, propriete !== null);
     poserUneListeDeFonction(listesDeFonction.anneauDuFocus, proposee!.calques, reponses.anneauDuFocus, TEXTES.fonctionAucunAnneau, typeof reponses.valeurDuFocus === 'string');
+    poserLesPlacees(composant!, proposee!.placees ?? [], reponses.couleursDesPieces ?? {});
   }
 
   function ajouterUnMotRetenu(mot: string, retirer: () => void, detail?: HTMLElement): void {

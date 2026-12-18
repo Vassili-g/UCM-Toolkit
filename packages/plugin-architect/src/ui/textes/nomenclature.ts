@@ -167,6 +167,13 @@ export const TEXTES = {
   fonctionValeurDuFocus: 'Valeur du focus',
   fonctionValeurDesactivee: 'Valeur désactivée',
   fonctionAnneauDuFocus: 'Anneau du focus',
+  // Les icônes et composants placés dans le composant : « Couleur de {composant} » ou « Sa couleur » (P46, 5.15-F2).
+  fonctionPlacees: (nom: string): string => `Icônes et composants placés dans ${nom}`,
+  placeeCouleurDuComposant: (nom: string): string => `Couleur ${de(nom)}`,
+  placeeSaCouleur: 'Sa couleur',
+  placeeInstanceDe: (composants: readonly string[]): string => `Instance de ${composants.join(', ')}`,
+  placeeComposantDuFichier: (variantes: number, nom: string): string => `Composant de ce fichier, ${variantes === 1 ? `1 variante de ${nom} le contient` : `${variantes} variantes de ${nom} le contiennent`}`,
+  placeeComposantDeLibrary: (variantes: number, nom: string): string => `Composant d’une library, ${variantes === 1 ? `1 variante de ${nom} le contient` : `${variantes} variantes de ${nom} le contiennent`}`,
   fonctionAucune: 'Aucune',
   fonctionAucunAnneau: 'Aucun anneau',
   motsChoisis: (nombre: number): string => nombre === 1 ? '1 mot choisi' : `${nombre} mots choisis`,

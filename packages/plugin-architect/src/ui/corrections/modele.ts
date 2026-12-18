@@ -123,7 +123,7 @@ export interface ContexteDeCartes {
   readonly liaisons?: ContexteDAFaire['liaisons'];
 }
 
-type Genre = 'modele' | 'mot' | 'regles' | 'nom' | 'calque' | 'tailles' | 'texte' | 'jetons' | 'lier' | 'alias' | 'library' | 'delier' | 'exposition';
+type Genre = 'modele' | 'mot' | 'regles' | 'nom' | 'calque' | 'tailles' | 'texte' | 'jetons' | 'lier' | 'alias' | 'library' | 'delier' | 'exposition' | 'declaree';
 
 const segments = (nom: string): string[] => nom.split('/');
 
@@ -158,6 +158,8 @@ function genreDe(constat: Constat, correction: Correction, contexte: ContexteDeC
   // Les liaisons sans effet (C93) d'un composant font une seule carte, à une ligne, que le panneau coche d'avance.
   if (correction.sorte === 'exposition-instance') return { cle: `exposition:${correction.id}`, genre: 'exposition', section: 'regles' };
   if (correction.sorte === 'delier') return { cle: 'delier', genre: 'delier', section: 'liaisons' };
+  // Une icône ou une pièce que le designer a répondue « Couleur de {composant} » (C92, C88 hors UCM, 5.15-F2) : une carte par token visé.
+  if (constat.faits.declaree === 1 && correction.sorte === 'liaison') return { cle: `declaree:${constat.code}:${correction.apres.cle ?? correction.apres.nom}`, genre: 'declaree', section: 'liaisons' };
   if (constat.code === 'C86') return { cle: `library:${correction.avant ?? ''}>${correction.apres.cle ?? correction.apres.nom}`, genre: 'library', section: 'liaisons' };
   if (texte(constat.faits.modele) !== null) return { cle: `modele:${constat.faits.modele}:${sorteDuModele(constat) ?? ''}`, genre: 'modele', section: 'liaisons' };
   if (correction.sorte === 'regles' && correction.apres.nom === 'ajouter') return { cle: `regles:ajouter:${correction.cible.layer ?? ''}`, genre: 'regles', section: 'regles' };
@@ -336,6 +338,16 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     meta = [premiere.correction.cible.champ ?? ''];
   } else if (genre === 'delier') {
     phrase = [T.retirerLesLiaisonsSansEffet(lignes.length)];
+  } else if (genre === 'declaree') {
+    const sorte = constats.every((constat) => constat.code === 'C88') ? 'piece' : 'icone';
+    const hote = texte(faitsPremiers.hote) ?? contexte.composant;
+    const instances = uniques(constats.map((constat) => texte(constat.faits.instance) ?? ''));
+    const place = texte(faitsPremiers.composant) ?? '';
+    const forme = sorte === 'icone' ? T.iconeDeclaree : T.pieceDeclaree;
+    phrase = [T.relierAuTexte(lignes.length, sorte, hote)];
+    meta = instances.length === 1 && instances[0] !== ''
+      ? [forme.debut, { mention: mentionDuLayerNomme(instances[0]) }, forme.milieu(place === '' ? 'son composant' : place), forme.fin(hote)]
+      : [T.piecesDeclarees(sorte, hote)];
   } else if (genre === 'library') {
     phrase = [TEXTES.ancienneLibrary.relier(identifiantsDeLayers.length, texte(faitsPremiers.library) ?? '')];
     const mesures = constats.reduce((total, constat) => total + Number(constat.faits.mesuresDeContraste ?? 0), 0);
@@ -373,7 +385,7 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     ...(proprietes.length > 0 ? [{ etiquette: T.propriete, valeur: phraseAplatie(proprietes.join(', '), mentions), morceaux: morceauxAvecMentions(proprietes.join(', '), mentions) }] : []),
     ...(regles.length > 0 ? [{ etiquette: T.regle, valeur: regles.join(' ') }] : []),
   ];
-  return { cle, section, jetons, phrase, meta, lignes, layers: genre === 'regles' || genre === 'mot' ? [] : genre === 'calque' ? uniques(lignes.flatMap((ligne) => ligne.correction.cible.layers ?? [])) : uniques(constats.flatMap(layersASelectionner)), constats, faits, origine: genre === 'modele' ? 'modele' : 'constats', attente: [], ...(groupes ? { groupes } : {}), ...(genre === 'library' || genre === 'delier' ? { uneLigne: true as const } : {}) };
+  return { cle, section, jetons, phrase, meta, lignes, layers: genre === 'regles' || genre === 'mot' ? [] : genre === 'calque' ? uniques(lignes.flatMap((ligne) => ligne.correction.cible.layers ?? [])) : uniques(constats.flatMap(layersASelectionner)), constats, faits: genre === 'declaree' ? [] : faits, origine: genre === 'modele' ? 'modele' : 'constats', attente: [], ...(groupes ? { groupes } : {}), ...(genre === 'library' || genre === 'delier' ? { uneLigne: true as const } : {}) };
 }
 
 /** Les cartes des corrections des constats, par intertitre puis dans l'ordre des constats. */
