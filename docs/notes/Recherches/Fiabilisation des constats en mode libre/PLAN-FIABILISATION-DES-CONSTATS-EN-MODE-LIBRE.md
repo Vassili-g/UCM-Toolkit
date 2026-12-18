@@ -20,8 +20,10 @@ Agents : Codex `gpt-6.1-sol` effort `medium` pour un lot isolé aux tests clairs
   - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`. Dépend de : 1.1, même fichier. Agent : Codex, effort `medium`.
 - [ ] 1.5 R4. Une question « mots collés » seulement si le fichier sépare ailleurs les mêmes mots ; les fautes passent avant les mots collés sous le plafond de 10.
   - Fichiers : `packages/kit/src/referentiel/questions.ts`, lu par Nomenclature et par Harmonisation. Dépend de : rien. Agent : Codex, effort `high`.
-- [ ] 1.6 R1. Le rapport téléchargé du mode Tokens écrit ses constats, ses déclarations, ses gardés et l'architecture du fichier.
+- [x] 1.6 R1. Le rapport téléchargé du mode Tokens écrit ses constats et ses gardés, par le dernier message de structure (68edaecb).
   - Fichiers : `packages/plugin-architect/src/ui/telechargement.ts`, `packages/plugin-architect/src/ui/structure/rapport.ts`. Dépend de : rien. Agent : Codex, effort `medium`.
+- [ ] 1.8 R1, suite. Le rapport écrit aussi les déclarations et l'architecture du fichier ; le message de structure les porte d'abord.
+  - Fichiers : `packages/plugin-architect/src/messages/structure.ts`, `packages/plugin-architect/src/sandbox/structure.ts`, `packages/plugin-architect/src/ui/structure/rapport.ts`. Dépend de : 1.6. Agent : Codex, effort `medium`.
 - [ ] 1.7 R2. Les candidats d'un C95 se classent par le scope Figma qui admet le champ, sans lire aucun nom et sans en retirer aucun.
   - Fichiers : `packages/kit/src/controles/styles.ts` (`candidatsDuChamp`). Dépend de : rien. Agent : Codex, effort `medium`.
 
