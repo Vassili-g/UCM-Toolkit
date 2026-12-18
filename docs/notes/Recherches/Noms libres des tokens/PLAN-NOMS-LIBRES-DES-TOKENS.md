@@ -44,7 +44,7 @@ Les lots 3.2 et 4.1 s'écrivent en parallèle sur cette interface.
 
 ## Étape 5. Vérification et recette
 
-- [ ] 5.1 Relecture des diffs, rejeu de la capture StressTest renommée, `npm test`, `npm run typecheck`, `npm run build`, `npm run vues`, `npm run build:plugin -- architect`.
+- [ ] 5.1 (fait le 18 décembre, sauf la fraîcheur des trois vues, que régénère le prochain commit du kit de P46 : 3682 tests d’Architect, typecheck et build verts ; rejeu de la capture du 17 décembre à 17 h 12 : 2 C32 avant les réponses, aucun après, les 30 autres constats inchangés) Relecture des diffs, rejeu de la capture StressTest renommée, `npm test`, `npm run typecheck`, `npm run build`, `npm run vues`, `npm run build:plugin -- architect`.
   - Dépend de : 3.2, 4.1. Agent : la conversation principale, `verificateur`.
 - [ ] 5.2 Recette : StressTest corrigé dans Figma, nouveau rapport d'Architect sans C32 sur les deux tokens `Selected` et `Unselected`.
   - Dépend de : 5.1. Agent : le mainteneur.
