@@ -132,6 +132,8 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     // En structure libre (`catalogue.architecture`), le contraste d'un texte lit le mode par défaut de chaque collection et ne remplace aucun fond (P46, 5.5).
     ...sous('catalogue.collections.*', 'cle', 'nom', 'role', 'etat', 'modes', 'modeParDefaut'), ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat', 'valeurs'),
     'catalogue.architecture', 'catalogue.fondsDElevation', 'catalogue.fondDeLaPageFigma',
+    // La fonction du composant déclarée en structure libre : clic de C52, focus et anneau de C50, valeur désactivée de C53 (P46, 5.15).
+    'catalogue.fonctionDuComposant',
   ],
   'controle-typographie': [
     // Le contexte d'hôte : statut, hôte et dossier décident de C66 de couleur d'une pièce.

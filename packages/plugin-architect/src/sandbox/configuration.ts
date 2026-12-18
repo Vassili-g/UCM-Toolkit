@@ -7,7 +7,7 @@
  * que Figma ne lit plus n'est pas retenue : l'analyse retombe sur le catalogue du fichier.
  *
  * En structure libre, `lire-configuration` ajoute les collections du fichier et de la library retenue, leurs groupes, le composant
- * analysé et les choix propres. `ranger-collections` range ses unités par clé de composant. Le choix du fichier reste le repli.
+ * analysé, les choix propres et, pour le composant analysé, les propriétés et les calques que la section « Fonction » propose (`fonctionAConfigurer`). `ranger-collections` range ses unités par clé de composant. Le choix du fichier reste le repli.
  * La reconnaissance des tokens et le choix périmé appartiennent au kit (`variablesDuComposantLibre`, `choixDeCollectionsApplicable`).
  *
  * `annuler-structure` défait le dernier lot du journal de structure (`ecriture/structure.ts`) : une autre opération en cours rend
@@ -16,7 +16,7 @@
  * (origine `configuration`) ; un refus d'écriture ou une valeur identique ne change rien.
  */
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
-import { choisirPourUnePaire, choixDeCollectionsApplicable, cocherLesEspaces, cocherUnChamp, compterLesChamps, compterLesEspaces, jeuxDeStyles, jeuxProposes, pairesDeGroupesAProposer, reglesDAliasProposees, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
+import { choisirPourUnePaire, choixDeCollectionsApplicable, cocherLesEspaces, cocherUnChamp, compterLesChamps, compterLesEspaces, fonctionAConfigurer, fonctionAvecLaReponse, jeuxDeStyles, jeuxProposes, pairesDeGroupesAProposer, reglesDAliasProposees, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
 import { choisirLaLibrary, lireLesLibraries, type CollectionDeLibrary, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 
 import { lireLaLibraryRangee, lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants, lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDuComposant, rangerLaLibrary, rangerLeChoixDesJeux, rangerLesChoixDePaires, rangerLesCollections, rangerLesRegles } from '../ecriture/configuration';
@@ -31,7 +31,7 @@ import { catalogueParLesLectures } from './structure';
 import type { CollectionConfiguree, DemandeDeConfiguration, LibraryConfiguree, NiveauDAccessibilite } from '../messages/configuration';
 import type { Contexte, Traiter } from './contexte';
 
-export const TYPES: readonly DemandeDeConfiguration['type'][] = ['lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'retirer-mot-decoratif', 'retirer-choix-composant', 'ranger-niveau', 'lire-regles-d-alias', 'ranger-regles-d-alias', 'ranger-choix-de-paire', 'ranger-champ-de-jeu', 'ranger-regle-des-espaces', 'annuler-structure'];
+export const TYPES: readonly DemandeDeConfiguration['type'][] = ['lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'ranger-fonction', 'retirer-mot-decoratif', 'retirer-choix-composant', 'ranger-niveau', 'lire-regles-d-alias', 'ranger-regles-d-alias', 'ranger-choix-de-paire', 'ranger-champ-de-jeu', 'ranger-regle-des-espaces', 'annuler-structure'];
 
 export const CLE_DU_NIVEAU = `${ESPACE_ARCHITECT}.${CLES_D_ARCHITECT.niveauDeContraste}`;
 
@@ -98,10 +98,12 @@ async function collectionsAChoisir(figma: PluginAPI, library: string | null, lue
   noms.push(...lues.filter((collection) => collection.library === library));
   const distantes = lues.filter((collection) => collection.library === library).map(({ nom, library: origine, variables }) => ({ nom, library: origine, cochee: false, groupes: groupesDesVariables(variables) }));
   const releve = courante ? releveDeLAnalyse(courante) : null;
-  const mots = lireLesChoixDesComposants(figma).find((c) => c.cle === releve?.jeu.cle)?.mots;
+  const choix = lireLesChoixDesComposants(figma).find((c) => c.cle === releve?.jeu.cle);
+  const mots = choix?.mots;
   return {
     collections: [...locales, ...distantes].map((collection) => ({ ...collection, cochee: rangees.has(collection.nom) })),
     ...(releve?.proprietes.some((p) => p.type === 'VARIANT') ? { variantes: variantesLibresAConfigurer(releve, noms, [...rangees], mots) } : {}),
+    ...(releve?.proprietes.some((p) => p.type === 'VARIANT') ? { fonction: fonctionAConfigurer(releve, choix?.fonction) } : {}),
   };
 }
 
@@ -109,8 +111,8 @@ function choixDeLaConfiguration(figma: PluginAPI) {
   const courante = analyseCourante();
   const releve = courante ? releveDeLAnalyse(courante) : null;
   const choix = lireLesChoixDesComposants(figma).find((c) => c.cle === releve?.jeu.cle);
-  const { mots, decoratifs } = choix ?? {};
-  const composant = releve ? { cle: releve.jeu.cle, nom: releve.jeu.nom, unites: lireLeChoixDuComposant(figma, releve.jeu.cle), ...(mots ? { mots } : {}), ...(decoratifs ? { decoratifs } : {}) } : null;
+  const { mots, decoratifs, fonction } = choix ?? {};
+  const composant = releve ? { cle: releve.jeu.cle, nom: releve.jeu.nom, unites: lireLeChoixDuComposant(figma, releve.jeu.cle), ...(mots ? { mots } : {}), ...(decoratifs ? { decoratifs } : {}), ...(fonction ? { fonction } : {}) } : null;
   if (!fichierEnStructureLibre(figma)) return composant ? { composant } : {};
   return {
     composant,
@@ -243,6 +245,18 @@ export const traiter: Traiter<DemandeDeConfiguration> = async (demande, contexte
       if (demande.mot === '') delete valeurs[demande.valeur];
       const mots = { ...courant?.mots, [demande.propriete]: valeurs };
       if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom, unites: courant?.unites ?? [], mots }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
+      await lireLaConfiguration(contexte);
+      return;
+    }
+    case 'ranger-fonction': {
+      // Une réponse « À choisir » sur un composant sans choix ne range rien ; seul un changement effectif périme l'analyse, comme ranger-mot.
+      const choix = lireLesChoixDesComposants(contexte.figma);
+      const avant = JSON.stringify(choix);
+      const courant = choix.find((c) => c.cle === demande.composant);
+      const fonction = fonctionAvecLaReponse(courant?.fonction, demande.champ, demande.reponse) ?? {};
+      if (courant !== undefined || Object.keys(fonction).length > 0) {
+        if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom, unites: courant?.unites ?? [], ...(courant?.mots ? { mots: courant.mots } : {}), fonction }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
+      }
       await lireLaConfiguration(contexte);
       return;
     }

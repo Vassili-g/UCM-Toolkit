@@ -11,7 +11,7 @@ import { composer, couleurDansLeGamut, composanteDansLeGamut, hexaDeFigma, OPAQU
 import { SEUILS_PAR_ROLE, SEUILS_PAR_USAGE, SEUIL_GRAND_TEXTE_AA, SEUIL_TEXTE_AAA } from '../referentiel/contraste.js';
 import { estUnAnneau, estUneIconeMesuree, estUnTraceDeLIcone } from '../referentiel/layers.js';
 import { RECOMMANDATIONS } from '../referentiel/recommandations.js';
-import type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, VariableDuCatalogue } from './catalogue.js';
+import type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, FonctionDuComposant, VariableDuCatalogue } from './catalogue.js';
 import { collectionDuCatalogue, fractionDeLOpacite, variableDuCatalogue } from './catalogue.js';
 import { estLAxeDEtats, termeReconnu } from '../referentiel/reconnaissance.js';
 import { paletteDuTheme, variableDuThemeReconnue } from '../referentiel/theme.js';
@@ -21,6 +21,7 @@ import { contexteEtabli, couleursDeLaPieceSansHote, type ContexteDHote } from '.
 import { vuesDeLaPiece, type CouleursDeLaPiece } from './contrasteDesPieces.js';
 import { FAIT_DE_LA_STRUCTURE_LIBRE } from './phrasesDesConstats.js';
 import { ecritureDeLaDesactivation } from '../format/names.js';
+import { ecritureDeLaDesactivationDeclaree, estUnVariantDuFocusDeclare } from './fonctionDuComposant.js';
 import type { Constat } from './constat.js';
 import { layersVisiblesDuVariant, lectureManquee, liaisonsPropres, peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
@@ -179,7 +180,7 @@ export function* controlerLAccessibiliteParEtapes(
   options: { niveau: NiveauWcag; hote?: ContexteDHote },
 ): Generator<void, Constat[]> {
   const constats: Constat[] = [];
-  const { desactives, mesures, ecriture } = variantsDuContraste(releve, estEnStructureLibre(catalogue));
+  const { desactives, mesures, ecriture } = variantsDuContraste(releve, estEnStructureLibre(catalogue) ? catalogue.fonctionDuComposant ?? {} : undefined);
 
   // C53 exclut le contraste, les cibles et l'anneau ; le texte sous 12 px se juge encore (Q-F7-10).
   if (desactives.length > 0) {
@@ -193,7 +194,7 @@ export function* controlerLAccessibiliteParEtapes(
   // En structure libre, aucune page de thème ni page Figma ne remplace un fond : le fichier prouve le fond ou la mesure s'arrête.
   const sansRepli = estEnStructureLibre(catalogue);
   constats.push(...yield* contrasteDesVues(mesures.map((variant) => ({ variant, sansRepli })), releve, catalogue, options.niveau, options.hote));
-  constats.push(...yield* controlerLesCibles(mesures, estInteractif(releve), releve));
+  constats.push(...yield* controlerLesCibles(mesures, estEnStructureLibre(catalogue) ? catalogue.fonctionDuComposant?.interactif === true : estInteractif(releve), releve));
   constats.push(...yield* controlerLeTexteMinimal(releve.variants.filter((v) => !nonLus.has(v.nom)), releve));
   constats.push(...yield* controlerLAnneau(mesures, catalogue, releve));
   return constats;
@@ -201,16 +202,17 @@ export function* controlerLAccessibiliteParEtapes(
 
 /**
  * Les variants que le contraste mesure, ceux qu'il exclut parce qu'ils sont désactivés, et l'écriture la plus répandue de la désactivation.
- * En structure libre (`libre`), aucun mot ne désigne une variante désactivée : toutes se mesurent.
+ * En structure libre (`declaration` donnée), aucun mot ne désigne une variante désactivée : seule la valeur que le designer a déclarée
+ * désactivée l'exclut, et sans déclaration toutes se mesurent.
  */
-function variantsDuContraste(releve: ReleveDeComposant, libre = false): { desactives: VariantLu[]; mesures: VariantLu[]; ecriture: string } {
+function variantsDuContraste(releve: ReleveDeComposant, declaration?: FonctionDuComposant): { desactives: VariantLu[]; mesures: VariantLu[]; ecriture: string } {
   const desactives: VariantLu[] = [];
   const mesures: VariantLu[] = [];
   const ecritures = new Map<string, number>();
   const nonLus = new Set(releve.lecture.variantsNonLus);
   for (const v of releve.variants) {
     if (nonLus.has(v.nom)) continue;
-    const ecrit = libre ? null : ecritureDeLaDesactivation(v.valeurs);
+    const ecrit = declaration ? ecritureDeLaDesactivationDeclaree(v, declaration) : ecritureDeLaDesactivation(v.valeurs);
     if (ecrit === null) { mesures.push(v); continue; }
     desactives.push(v);
     ecritures.set(ecrit, (ecritures.get(ecrit) ?? 0) + 1);
@@ -1425,10 +1427,12 @@ function* ciblesDeContraste(
       }
       continue;
     }
-    // En structure libre, C49 ne mesure que le texte : une icône ou un anneau se reconnaît à son nom ou à son rôle, deux conventions UCM.
-    if (estEnStructureLibre(catalogue)) continue;
-    const anneau = estUnAnneau(layer, rolesLiesDuLayer(layer, catalogue));
-    if ((enInstance ? estUneIconeEnInstance(variant, layer) : estUneIconeMesuree(layer)) && !anneau && aUnePeintureVisible(layer, 'fills') && !lectureManquee(releve, layer.id, 'fills')) {
+    // En structure libre, une icône se reconnaît à son nom ou à son rôle, deux conventions UCM : C49 n'y mesure que le texte. L'anneau est
+    // celui que le designer a déclaré (`estLAnneau`), et C50 ne mesure que lui.
+    const libre = estEnStructureLibre(catalogue);
+    const anneau = estLAnneau(layer, catalogue);
+    if (libre && !anneau) continue;
+    if (!libre && (enInstance ? estUneIconeEnInstance(variant, layer) : estUneIconeMesuree(layer)) && !anneau && aUnePeintureVisible(layer, 'fills') && !lectureManquee(releve, layer.id, 'fills')) {
       poser({
         layer, code: 'C49', usage: 'icone', champ: 'fills', peintures: layer.peintures.filter((p) => p.champ === 'fills'),
         liaisons: liaisonsPropres(layer), seuil: SEUILS_PAR_ROLE.icon ?? SEUILS_D_ACCESSIBILITE.texte.AA,
@@ -1725,11 +1729,17 @@ function estEnFocus(variant: VariantLu): boolean {
   return etatDuVariant(variant)?.startsWith('focus') ?? false;
 }
 
+/** En structure libre, l'anneau est le calque que le designer a choisi, par son nom ; en structure UCM, celui que le nom ou le rôle désigne. */
+function estLAnneau(layer: LayerLu, catalogue: CatalogueDeReference): boolean {
+  if (estEnStructureLibre(catalogue)) return typeof catalogue.fonctionDuComposant?.anneauDuFocus === 'string' && layer.nom === catalogue.fonctionDuComposant.anneauDuFocus;
+  return estUnAnneau(layer, rolesLiesDuLayer(layer, catalogue));
+}
+
 function* anneauxDuVariant(variant: VariantLu, catalogue: CatalogueDeReference, releve: Pick<ReleveDeComposant, 'lecture'>): Generator<void, LayerLu[]> {
   const anneaux: LayerLu[] = [];
   for (const layer of layersVisibles(variant)) {
     yield;
-    if (!estUnAnneau(layer, rolesLiesDuLayer(layer, catalogue)) || layer.type === 'TEXT' || opaciteEffective(variant, layer) === 0) continue;
+    if (!estLAnneau(layer, catalogue) || layer.type === 'TEXT' || opaciteEffective(variant, layer) === 0) continue;
     // Un anneau dont les peintures n'ont pas été lues existe : le dire absent serait un faux constat (N-54).
     if (aUnePeintureQuiSeVoit(layer) || peintureDeSurchargeNonLue(layer) || lectureManquee(releve, layer.id, 'fills') || lectureManquee(releve, layer.id, 'strokes') || (yield* unDescendantSePeint(variant, layer))) anneaux.push(layer);
   }
@@ -1782,10 +1792,14 @@ function* controlerLAnneau(variants: VariantLu[], catalogue: CatalogueDeReferenc
   const recommandation = RECOMMANDATIONS.find((r) => r.id === 'anneau-de-focus');
   const epaisseur = Number(recommandation?.parametres.epaisseur ?? 2);
   const espace = Number(recommandation?.parametres.espace ?? 2);
+  const libre = estEnStructureLibre(catalogue);
+  const fonction = catalogue.fonctionDuComposant;
+  // Hors UCM, aucun nom ne désigne le focus : sans valeur du focus ni anneau choisis, rien n'est jugé.
+  const jugeLeFocus = (variant: VariantLu): boolean => (libre ? typeof fonction?.anneauDuFocus === 'string' && estUnVariantDuFocusDeclare(variant, fonction) : estEnFocus(variant));
   const sansAnneau: VariantLu[] = [];
   for (const variant of variants) {
     yield;
-    if (estEnFocus(variant) && (yield* anneauxDuVariant(variant, catalogue, releve)).length === 0) sansAnneau.push(variant);
+    if (jugeLeFocus(variant) && (yield* anneauxDuVariant(variant, catalogue, releve)).length === 0) sansAnneau.push(variant);
   }
   if (sansAnneau.length > 0) {
     const racines: LayerLu[] = [];
@@ -1804,11 +1818,14 @@ function* controlerLAnneau(variants: VariantLu[], catalogue: CatalogueDeReferenc
     constats.push({
       id: 'C50:sans-anneau', code: 'C50', type: 'corriger', famille: 'contraste',
       variants: noms, layers: identifiants,
-      faits: { anneauVisible: 0, variantsEnFocus: sansAnneau.length, ...(racines[0] ? { calque: racines[0].nom } : {}) },
+      faits: libre
+        ? { anneauVisible: 0, variantsEnFocus: sansAnneau.length, anneauDuFocus: fonction!.anneauDuFocus!, [FAIT_DE_LA_STRUCTURE_LIBRE]: 1 }
+        : { anneauVisible: 0, variantsEnFocus: sansAnneau.length, ...(racines[0] ? { calque: racines[0].nom } : {}) },
     });
   }
   const fins = new Map<string, Constat>();
-  for (const variant of variants) {
+  // C51 n'est pas ouvert hors UCM : l'épaisseur de l'anneau n'y est pas jugée.
+  for (const variant of libre ? [] : variants) {
     yield;
     const anneaux = yield* anneauxDuVariant(variant, catalogue, releve);
     for (const anneau of anneaux) {

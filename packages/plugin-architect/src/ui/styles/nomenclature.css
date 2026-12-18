@@ -237,6 +237,22 @@
   cursor: default;
 }
 
+/* La ligne à deux réponses de la fonction du composant : son libellé, puis la bascule du niveau de contraste. */
+.config-bascule {
+  grid-template-columns: minmax(0, 1fr) auto;
+  cursor: default;
+}
+
+.config-bascule .bascule {
+  gap: 0;
+  padding: 0;
+}
+
+.config-bascule .bascule-choix {
+  height: 20px;
+  padding: 0 8px;
+}
+
 .config-valeur .config-detail {
   justify-self: end;
 }

@@ -33,6 +33,12 @@ const configurationDesMots = (declares) => ({ ...configurationDesTokens,
   composant: { ...configurationDesTokens.composant, mots: declares }, variantes: variantes(declares),
   composants: [configurationDesTokens.composants[0], { ...configurationDesTokens.composants[1], mots }],
 });
+// La fonction de Button (5.15) : propriétés State et Size, calques focus-ring et border dans les variantes du focus.
+const fonctionProposee = { proprietes: [{ nom: 'State', valeurs: ['default', 'hover', 'pressed', 'focus', 'disabled'] }, { nom: 'Size', valeurs: ['small', 'large'] }], calques: [] };
+const configurationDeLaFonction = (reponses, calques = []) => ({ ...configurationDesTokens,
+  composant: { cle: 'cle-button', nom: 'Button', unites: ['Tokens/button'], ...(reponses ? { fonction: reponses } : {}) },
+  composants: [{ cle: 'cle-button', nom: 'Button', unites: ['Tokens/button'] }], fonction: { ...fonctionProposee, calques },
+});
 const { constatsAlert } = require('./corrections.cjs');
 const fond = constatsAlert.find((constat) => constat.id === 'C16:9');
 const c22Libre = { ...fond, id: 'C22:mot', code: 'C22', faits: { champ: 'fills', axe: 'Severity', valeur: 'success', segment: 'error', token: 'feedback/danger/background', mot: 'positive' },
@@ -45,6 +51,8 @@ const ETATS = [
   { id: 'configuration-mots-choisis', titre: 'Configuration, mots choisis', quand: 'success prend positive et warning prend caution.', regarder: 'error propose danger et Aucun token. Le résumé de Button compte deux mots choisis.', existe: true, atteinte: ouvrirLesTokens(configurationDesMots(mots)) },
   { id: 'configuration-variante-sans-token', titre: 'Configuration, valeur sans token', quand: 'error ne porte aucun token propre.', regarder: 'La liste error montre Aucun token.', existe: true, atteinte: ouvrirLesTokens(configurationDesMots({ Severity: { ...mots.Severity, error: null } })) },
   { id: 'c22-mot-declare', titre: 'C22, mot choisi pour success', quand: 'Le fond de success lie le token danger de error.', regarder: 'La carte cite positive dans la Configuration. Le token frère est proposé et la case arrive décochée.', existe: true, atteinte: [...ouvrir(alertEnJeu), { message: { type: 'declaration', architecture: 'libre' } }, { message: { ...analyseAlert, architecture: 'libre', constats: [c22Libre] } }, { clic: '.bouton-panneau' }] },
+  { id: 'configuration-fonction-a-choisir', titre: 'Configuration, fonction du composant à choisir', quand: 'Button est analysé et le designer n’a encore rien déclaré.', regarder: 'Fonction de Button suit Tokens de Button. La bascule Oui / Non n’a aucune réponse. Propriété des états arrive sur À choisir ; Valeur du focus, Valeur désactivée et Anneau du focus sont grisées.', existe: true, atteinte: ouvrirLesTokens(configurationDeLaFonction(null)) },
+  { id: 'configuration-fonction-declaree', titre: 'Configuration, fonction du composant déclarée', quand: 'Le designer répond Oui, State, focus, disabled et focus-ring.', regarder: 'La bascule montre Oui. Les valeurs de State sont proposées dans les deux listes. Anneau du focus propose focus-ring, calque propre aux variantes du focus, avant border, puis Aucun anneau.', existe: true, atteinte: ouvrirLesTokens(configurationDeLaFonction({ interactif: true, proprieteDesEtats: 'State', valeurDuFocus: 'focus', valeurDesactivee: 'disabled', anneauDuFocus: 'focus-ring' }, ['focus-ring', 'border'])) },
   { id: 'composant-vide', titre: 'Aucun composant sélectionné', quand: 'Le fichier n’a aucune variable locale et rien n’est sélectionné.', regarder: 'La barre compacte et sa bascule sur « Composant », Analyser grisé, puis le pictogramme et « Sélectionnez un composant » ; ni arbre, ni onglets.', existe: true, atteinte: [preferences(), etroite, sansSelection] },
   { id: 'composant-lecture', titre: 'Lecture d’un composant', quand: 'Un composant vient d’être sélectionné.', regarder: 'La lecture s’annonce à la place de la liste.', existe: true, atteinte: [preferences(), etroite, choisir(alert)] },
   { id: 'composant-simple', titre: 'Composant simple', quand: 'Alert est sélectionné : 10 lignes.', regarder: 'Nom, variant, aperçu, composant imbriqué, puis une ligne par token, sections ouvertes.', existe: true, atteinte: ouvrir(alert) },

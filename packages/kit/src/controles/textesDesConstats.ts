@@ -309,6 +309,10 @@ export const TEXTES_DES_CONSTATS = {
     modeEtRapport: (mode: string, rapport: string): string => `${mode} : ${rapport}`,
     sansAnneau: (pluriel: boolean): string => (pluriel ? 'Les variantes n’ont pas d’anneau visible.' : 'La variante n’a pas d’anneau visible.'),
     sansAnneauStatut: 'Ajoutez l’anneau dans Figma',
+    // Structure libre : l'anneau est le calque que le designer a choisi dans la Configuration.
+    sansAnneauChoisi: (anneau: string, anneauCite: string, composant: string, pluriel: boolean): string =>
+      `Le layer ${anneauCite} manque dans ${pluriel ? 'ces variantes' : 'cette variante'}. Vous avez choisi ${anneau} comme anneau du focus de ${composant}.`,
+    sansAnneauChoisiStatut: (pluriel: boolean): string => `Ajoutez l’anneau ${pluriel ? 'à ces variantes' : 'à cette variante'} dans Figma`,
     // C49, C51, C52 : l'accessibilité, hors rapport.
     recommandation: 'Recommandation',
     texteTropPetit: (layer: string, taille: number, seuil: number): string => `Le layer ${layer} a un font size de ${taille} px. UCM recommande au moins ${seuil} px.`,
