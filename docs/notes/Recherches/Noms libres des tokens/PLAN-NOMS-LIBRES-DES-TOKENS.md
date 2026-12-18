@@ -44,9 +44,9 @@ Les lots 3.2 et 4.1 s'écrivent en parallèle sur cette interface.
 
 ## Étape 5. Vérification et recette
 
-- [ ] 5.1 (fait le 18 décembre, sauf la fraîcheur des trois vues, que régénère le prochain commit du kit de P46 : 3682 tests d’Architect, typecheck et build verts ; rejeu de la capture du 17 décembre à 17 h 12 : 2 C32 avant les réponses, aucun après, les 30 autres constats inchangés) Relecture des diffs, rejeu de la capture StressTest renommée, `npm test`, `npm run typecheck`, `npm run build`, `npm run vues`, `npm run build:plugin -- architect`.
+- [x] 5.1 (18 décembre ; vues régénérées par 012a4c42 de P46 : 3682 tests d’Architect, typecheck et build verts ; rejeu de la capture du 17 décembre à 17 h 12 : 2 C32 avant les réponses, aucun après, les 30 autres constats inchangés) Relecture des diffs, rejeu de la capture StressTest renommée, `npm test`, `npm run typecheck`, `npm run build`, `npm run vues`, `npm run build:plugin -- architect`.
   - Dépend de : 3.2, 4.1. Agent : la conversation principale, `verificateur`.
-- [ ] 5.2 Recette : StressTest corrigé dans Figma, nouveau rapport d'Architect sans C32 sur les deux tokens `Selected` et `Unselected`.
+- [x] 5.2 (rapport du 18 décembre à 10 h 42 : aucun C32, 7 constats ; la configuration garde `.Cellule/Selected` : `false` → `Unselected`, `true` → `Selected`) Recette : StressTest corrigé dans Figma, nouveau rapport d'Architect sans C32 sur les deux tokens `Selected` et `Unselected`.
   - Dépend de : 5.1. Agent : le mainteneur.
 - [ ] 5.3 Archivage du sujet (skill `archiver-un-sujet`).
   - Dépend de : 5.2. Agent : la conversation principale.
