@@ -76,6 +76,8 @@ export const TEXTES_STRUCTURE = {
     dossierFin: (groupe: string, autre: string, n: string): string => ` du groupe ${groupe} n’existe pas dans le groupe ${autre} : ses ${n} variables n’y ont pas de nom identique.`,
     dossiersCandidats: (autre: string): string => ` Dossiers du groupe ${autre} placés au même endroit : `,
     gesteDuDossier: 'Renommez le dossier d’un côté pour que les deux groupes portent le même nom, ou cliquez sur « Garder cette différence »',
+    dossiersDebut: 'Les dossiers ',
+    dossiersFin: (groupe: string, autre: string, n: string): string => ` du groupe ${groupe} n’existent pas dans le groupe ${autre} : leurs ${n} variables n’y ont pas de nom identique.`,
     aliasDebut: (groupe: string): string => `Cette variable du groupe ${groupe} est un alias de `,
     aliasFin: (autre: string, groupe: string): string => `. Vous avez choisi de comparer les groupes ${autre} et ${groupe}.`,
     gesteDuLien: (groupe: string): string => `Choisissez une variable du groupe ${groupe} pour cet alias ou cliquez sur « Garder ce lien » si ce lien est voulu`,

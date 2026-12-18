@@ -6,10 +6,12 @@ import type { CatalogueDeReference, ChoixDePaire } from '@ucm-kit/core/controles
 import type { PluginMessage } from '../src/messages';
 import { lireLesConstats } from '../src/ui/structure/lecture';
 test('le dossier rend sa phrase, ses chemins et le geste de différence', () => {
- const carte = lireLesConstats([{ id: 'd', code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [], faits: { genre: 'dossier-d-un-seul-cote', dossier: 'Thème/clair/neuf', nombre: 2, groupe: 'clair', autreGroupe: 'sombre', candidats: 'Thème/sombre/autre' } }], { nom: () => null, cle: () => null })[0];
+ const carte = lireLesConstats([{ id: 'd', code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [], faits: { genre: 'dossier-d-un-seul-cote', dossiers: 'Thème/clair/neuf\nThème/clair/second', nombre: 2, groupe: 'clair', autreGroupe: 'sombre', candidats: 'Thème/sombre/autre' } }], { nom: () => null, cle: () => null })[0];
  assert.ok(carte);
+ assert.match(JSON.stringify(carte), /Les dossiers/);
+ assert.match(JSON.stringify(carte), /"chemin":"Thème\/clair\/second"/);
  assert.equal(carte.ecart, 'difference');
- assert.match(JSON.stringify(carte), /ses 2 variables/);
+ assert.match(JSON.stringify(carte), /leurs 2 variables/);
  assert.match(JSON.stringify(carte), /Renommez le dossier/);
  assert.match(JSON.stringify(carte), /"chemin":"Thème\/sombre\/autre"/);
 });
@@ -29,7 +31,7 @@ test('Garder range le dossier et conserve ses variables absorbées', async () =>
  assert.ok(carte);
  messages.length = 0;
  await traiter({ type: 'garder-un-ecart-de-paire', demande: 2, constat: carte.id }, contexte);
- assert.deepEqual(demandes, [{ collection: 'Thème', a: 'clair', b: 'sombre', exception: 'dossier:clair/neuf' }]);
+ assert.deepEqual(demandes, [{ collection: 'Thème', a: 'clair', b: 'sombre', exception: 'dossiers:clair/neuf' }]);
  const apres = messages.find(m => m.type === 'structure');
  assert.ok(apres && apres.type === 'structure');
  assert.equal(apres.constats.some(c => c.faits.genre === 'nom-d-un-seul-cote' || c.id === carte.id), false);

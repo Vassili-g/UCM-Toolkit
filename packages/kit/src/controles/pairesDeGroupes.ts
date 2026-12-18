@@ -5,7 +5,7 @@
  *
  * `pairesDeGroupesAProposer` applique la règle de proposition (trois seuils nommés ci-dessous). `controlerLesPairesDeGroupes` juge les
  * paires à « Comparer » : un C63 `alias-entre-groupes` par variable qui est un alias d'une variable de l'autre groupe, un C63
- * `dossier-d-un-seul-cote` par dossier absent de l'autre groupe, puis `nom-d-un-seul-cote` par variable restante dont le nom manque à l'autre groupe, avec le nom le plus proche (même dossier, plus petite distance
+ * `dossier-d-un-seul-cote` par ensemble de dossiers absents de l'autre groupe, puis `nom-d-un-seul-cote` par variable restante dont le nom manque à l'autre groupe, avec le nom le plus proche (même dossier, plus petite distance
  * d'édition sur le dernier segment, puis ordre alphabétique). Une exception rangée retire la carte ; aucun constat ne porte de correction.
  */
 import { cheminDansLaCollection, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
@@ -127,6 +127,12 @@ export function pairesDeGroupesAProposer(catalogue: CatalogueDeReference, noms?:
         const grappe = 1 + Math.max(voisins.get(a) ?? 0, voisins.get(b) ?? 0);
         const taille = Math.min(freres.get(a)!.size, freres.get(b)!.size);
         if (grappe <= GRAPPE_MAXIMALE && taille >= VARIABLES_MINIMUM_PAR_GROUPE) trouvees.set(JSON.stringify([nom, a, b]), { collection: nom, a, b, communs, union });
+      }
+    }
+    const proposees = [...trouvees.values()].filter(paire => paire.collection === nom);
+    for (const paire of proposees) {
+      if (proposees.some(autre => autre !== paire && [autre.a, autre.b].some(groupe => paire.a.startsWith(`${groupe}/`) && paire.b.startsWith(`${groupe}/`)))) {
+        trouvees.delete(JSON.stringify([nom, paire.a, paire.b]));
       }
     }
     for (const choix of rangees) {
@@ -265,15 +271,32 @@ function constatsDuCote(
   const enTete = { collection: choix.collection, groupeA: choix.a, groupeB: choix.b, groupe: dernierSegment(ici.groupe), autreGroupe: dernierSegment(la.groupe) };
   const tete = segmentsDuChemin(la.groupe);
   const seulsDeLAutre = [...la.noms.keys()].filter((nom) => !ici.noms.has(nom));
+  const cartesParParent = new Map<string, { dossiers: string[]; candidats: string[] }>();
   for (const dossier of dossiers) {
     const parent = segmentsDuChemin(dossier).slice(0, -1).join('/');
     const candidats = autresDossiers.filter(autre => segmentsDuChemin(autre).slice(0, -1).join('/') === parent).sort((a, b) => a.localeCompare(b));
     if (!second) for (const candidat of candidats) dejaCandidats.add(candidat);
     if (second && dejaCandidats.has(dossier)) continue;
-    const variables = [...ici.noms].filter(([nom]) => nom.startsWith(`${dossier}/`));
+    const carte = cartesParParent.get(parent) ?? { dossiers: [], candidats };
+    carte.dossiers.push(dossier);
+    cartesParParent.set(parent, carte);
+  }
+  const cartes = new Map<string, { dossiers: string[]; candidats: string[] }>();
+  for (const carte of cartesParParent.values()) {
+    const signature = JSON.stringify([carte.dossiers.map(dernierSegment).sort(), carte.candidats.map(dernierSegment).sort()]);
+    const existante = cartes.get(signature);
+    if (existante) {
+      existante.dossiers.push(...carte.dossiers);
+      existante.candidats.push(...carte.candidats);
+    } else cartes.set(signature, carte);
+  }
+  for (const carte of cartes.values()) {
+    carte.dossiers.sort((a, b) => dossiers.indexOf(a) - dossiers.indexOf(b));
+    const dossier = carte.dossiers[0];
+    const variables = [...ici.noms].filter(([nom]) => carte.dossiers.some(dossier => nom.startsWith(`${dossier}/`)));
     const variable = variables[0][1];
     const chemin = [...segmentsDuChemin(ici.groupe), ...segmentsDuChemin(dossier)].join('/');
-    const exception = `dossier:${chemin}`;
+    const exception = `dossiers:${carte.dossiers.map(dossier => `${ici.groupe}/${dossier}`).sort().join('|')}`;
     const gardee = choix.exceptions.includes(exception);
     if (gardee && !avecLesGardes) continue;
     const montre = (cote: CoteDeLaPaire, relatif: string): string => {
@@ -282,8 +305,8 @@ function constatsDuCote(
     };
     constats.push({
       id: `C63:${variable.collection}|${chemin}:dossier-d-un-seul-cote:${identite}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
-      faits: { genre: 'dossier-d-un-seul-cote', dossier: montre(ici, dossier), nombre: variables.filter(([nom]) => !la.noms.has(nom)).length,
-        candidats: candidats.map(candidat => montre(la, candidat)).join('\n'), exception, ...enTete, ...(gardee ? FAIT_GARDE : {}) },
+      faits: { genre: 'dossier-d-un-seul-cote', dossiers: carte.dossiers.map(dossier => montre(ici, dossier)).join('\n'), nombre: variables.filter(([nom]) => !la.noms.has(nom)).length,
+        candidats: [...new Set(carte.candidats)].map(candidat => montre(la, candidat)).join('\n'), exception, ...enTete, ...(gardee ? FAIT_GARDE : {}) },
     });
   }
   for (const [nom, variable] of ici.noms) {
