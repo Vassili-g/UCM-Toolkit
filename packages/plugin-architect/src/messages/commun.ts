@@ -34,7 +34,7 @@ export interface IdentiteDAnalyse {
 export type { Constat, Correction };
 
 /** L'identifiant d'un constat du moteur de l'exporteur commence par ce préfixe : l'interface en tire que ses `variants` (racines de variant) sont aussi des calques à sélectionner. */
-export const PREFIXE_DES_CONSTATS_DU_MOTEUR = 'moteur:';
+export { PREFIXE_DES_CONSTATS_DU_MOTEUR } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
 
 /** Une préparation de tokens. Même réserve que `Constat`. */
 export interface Preparation {

@@ -69,6 +69,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - faits.ts : faits ordinaires d'une analyse, sans type Figma : topologie, champs acquis, mixtes, refusés ou non demandés, segments, maîtres, ressources, provenance et couverture
 
 ## src/composant/contract/
+- cleDUnConstatDuMoteur.ts : table de classement et clés persistées des points du moteur, préfixe, empreinte du contenu et rang des jumelles, communs à Architect et à l'Exporter ; tests/cleDUnConstatDuMoteur.test.ts
 - exportComponent.ts : orchestration : `calculerLAnalyse`, puis `publierLeContrat` sauf avec l'option `publier: false` ; une analyse partielle ne se publie pas (`PublicationPartielleRefusee`)
 - refusDePublication.ts : textes des refus de l'export (pièce sélectionnée seule, deux composants au même identifiant de code) ; `exporterLeContratSelectionne` de exportComponent.ts est la porte de l'Exporter, qui applique le premier
 - publication.ts : `publierLeContrat`, qui écrit le contrat 15.0 d'`assemblerEn15` depuis le résultat interne, le sérialise et rend le `ComponentExport`
@@ -115,6 +116,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - ecriture.ts : le seul fichier qui écrive dans le document ; `creerLesReglesEnUnGeste` pose plusieurs blocs d'un coup, avec ou sans celui de l'hôte, `creerLesRegles` en est le cas d'une cible ; un geste interrompu lève `CreationInterrompue`, qui compte les instances créées restées et les instances collées touchées et garde la cause ; `ObjetChange` signale une signature modifiée pendant la préparation
 
 ## src/sceau/
+- ignores.ts : lecture des clés d'Ignorer, des justifications et des marques « gardé » à la racine du fichier, commune à Architect et à l'Exporter
 - projectionDuComposant.ts : `projeterLeComposant`, le parcours de Figma qui construit la projection du component set ou du composant autonome (variantes, calques masqués, instances par clé et overrides directs, pièces internes), dont le kit calcule l'empreinte ; chemin de calque, jamais `node.id` ; `skipInvisibleInstanceChildren` à `false` pendant le calcul ; `creerCessionDeLaProjection`, la cession coopérative commune aux deux plugins
 
 ## src/ui/

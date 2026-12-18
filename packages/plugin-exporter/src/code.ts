@@ -4,6 +4,8 @@
  * Rôle : afficher l'UI, écouter ses demandes d'export, lancer le bon
  * handler et lui renvoyer le fichier produit ou l'erreur.
  */
+import { pointsGardesDuMoteur } from './pointsGardes';
+import type { PointsDuMoteur } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
 import { componentOwner, IndexModifie, oublierLaPage } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { MARQUEUR_A_COMPLETER } from '@ucm-kit/core/referentiel';
 import { extractRules, hasUsableRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
@@ -744,6 +746,7 @@ type AnalyseGardee = {
   filename: string;
   content: string;
   warnings: string[];
+  moteur?: PointsDuMoteur;
   succes: string;
   avertissements: number;
   /** La clé lue au pré-vol : une publication vers une autre destination est refusée. */
@@ -1140,6 +1143,7 @@ function artefactDe(analyse: AnalyseGardee) {
     filename: analyse.filename,
     content: analyse.content,
     warnings: analyse.warnings,
+    ...(analyse.moteur ? { pointsGardes: pointsGardesDuMoteur(analyse.moteur, figma.root) } : {}),
   };
 }
 
@@ -1219,7 +1223,7 @@ async function analyserComposant(
     if (analyse.etat === 'annulee') throw new ExportAnnule();
     analyseDuSujet = analyse.interne;
     await afficherLeSujet(sujet.composant, inventaires);
-    return analyse.export;
+    return { ...analyse.export, moteur: analyse.interne };
   }, sujet.composant, () => lue);
   if (sujetAffiche !== sujet) return;
   identifiantsDuSujet = releverLesIdentifiantsDuSujet(sujet.composant);
@@ -1240,6 +1244,7 @@ async function analyser(
     content: string;
     warningCount: number;
     warnings?: string[];
+    moteur?: PointsDuMoteur;
   }>,
   composant?: ComponentNode | ComponentSetNode,
   dessin?: () => DessinLu | undefined,
@@ -1280,6 +1285,7 @@ async function analyser(
       filename: result.filename,
       content: result.content,
       warnings: result.warnings ?? [],
+      ...(result.moteur ? { moteur: result.moteur } : {}),
       succes,
       avertissements: 0,
       destination: provenance.destination,

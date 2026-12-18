@@ -1412,7 +1412,15 @@ branche appartient à un autre projet.
 **Le corps de la demande a deux zones, et la frontière compte.** L'en-tête dit
 l'identité de ce qui est déposé : le chemin du fichier, puis le numéro de forme
 qu'il porte, le schéma pour un contrat et la version du format de tokens pour
-`tokens.json`. La liste qui suit ne porte que des gestes à faire dans Figma.
+`tokens.json`. La section « Points à vérifier » liste les gestes restants dans Figma.
+
+À la publication, l'Exporter relit les marques « gardé » d'Architect à la racine du fichier.
+La clé du point vient du socle, comme celle qu'Architect range.
+Un point gardé passe dans « Validé par le designer », avec son titre et son impact, sans son action.
+Le nombre de points et la section « Action » portent seulement sur les points restants.
+Sans point restant, ces deux sections disparaissent.
+Un point ignoré sans marque « gardé » conserve son traitement.
+Le contrat conserve ses diagnostics dans `meta.diagnostics`.
 
 C'est la page que le plugin ouvre juste après l'export : le designer y lit ce
 qui n'a pas pu être décrit sans ouvrir le JSON ni le journal du plugin. Les deux
@@ -1423,8 +1431,7 @@ Un avertissement ne bloque jamais : seules les préconditions arrêtent un expor
 
 **Le corps s'arrête avant la limite de la forge.** Au-delà, la forge refuse la
 demande et l'export entier échouait. La liste garde les premiers avertissements
-qui tiennent, et une dernière ligne compte ceux qu'elle omet ; le compte rendu du
-plugin les liste tous.
+qui tiennent dans les deux sections, et chaque section compte les points qu'elle omet.
 
 **Le schéma annoncé est lu dans le fichier déposé, jamais dans la constante du
 plugin.** `Schéma de contrat : <version>` est le seul champ qui décide si le fichier

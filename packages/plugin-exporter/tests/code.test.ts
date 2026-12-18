@@ -14,6 +14,9 @@ import * as cible from '../src/cible';
 import * as fenetre from '../src/fenetre';
 import * as prevol from '../src/prevol';
 import * as sceau from '../src/sceau';
+import * as pointsGardes from '../src/pointsGardes';
+import type { PointsDuMoteur } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
+import { constatsIdentifiesDuMoteur } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
 import * as inventaires from 'ucm-plugin-socle/src/composant/analyse/inventaires';
 import { extractRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { TEXTES } from '../src/ui/textes';
@@ -146,8 +149,8 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
     return alteration.complet && etat !== undefined && etat.collections.every(({ exportee }) => exportee) ? { ...sortie, content: alteration.complet(sortie.content) } : sortie;
   };
   /** Le résultat interne de l'analyse : les composants internes que la création doit poser. */
-  const interne: { actuel: { props: Record<string, unknown>; pourLaPublication: { pieces: Map<string, unknown> } } } = {
-    actuel: { props: {}, pourLaPublication: { pieces: new Map() } },
+  const interne: { actuel: PointsDuMoteur & { props: Record<string, unknown>; pourLaPublication: { pieces: Map<string, unknown> } } } = {
+    actuel: { props: {}, pourLaPublication: { pieces: new Map() }, warnings: [], parties: new Map(), localisations: new Map() },
   };
   const exporte = {
     traiter: async (_annoncer?: unknown, _options?: { respirer?: () => Promise<void>; composant?: ReturnType<typeof selectionDe>; page?: unknown }) =>
@@ -212,6 +215,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
     return exporte.traiter(annoncer, options);
   };
   const modules: Record<string, unknown> = {
+    './pointsGardes': pointsGardes,
     './cession': { ceder: tourner },
     './ui/calculDesTokensAtelier': atelierDeTokens,
     './ui/textes': { TEXTES },
@@ -2537,6 +2541,26 @@ const sansSceauNiTelechargement = (b: ReturnType<typeof ouvrirUnJeu>, texte: str
   assert.deepEqual(b.publications, []);
   assert.deepEqual(b.telechargements(), []);
 };
+
+test('P22 n° 24 relit la marque gardé après l’analyse avant la publication', async () => {
+  const b = ouvrirUnJeu({ declaration: null });
+  const point = { famille: 'proprietes' as const, titre: '« .Pastille » n’est que dans 1 variant sur 2.', impact: 'La propriété reste sans effet dans l’autre variant.', action: 'Si c’est un oubli, ajoutez l’instance.' };
+  const phrase = `${point.titre} ${point.impact} ${point.action}`;
+  const moteur = { warnings: [phrase], parties: new Map([[phrase, point]]), localisations: new Map([[phrase, ['jeu']]]) };
+  const [constat] = constatsIdentifiesDuMoteur(moteur);
+  b.h.interne.actuel = { ...b.h.interne.actuel, ...moteur };
+  b.ignores([constat.id]);
+  const contenu = contratSerialise();
+  b.h.exporte.traiter = async () => ({ ...resultat('BaliseAction.contract.json'), content: contenu, warnings: moteur.warnings });
+  await b.h.envoyer({ type: 'analyser-composant', operation: 1 });
+  b.h.racine.set(cleDeLaRacine(referentiel.CLES_D_ARCHITECT.justificationsDesIgnores), JSON.stringify({ [constat.id]: { garde: true, date: '2026-12-18' } }));
+  let corps = '';
+  b.h.forge.publier = async (ecriture) => { corps = ecriture.corps; return { url: 'https://github.com/o/r/pull/1', creeeLe: null }; };
+  await b.publier();
+  assert.match(corps, /Validé par le designer/);
+  assert.ok(corps.includes(`${point.titre} ${point.impact}`));
+  assert.doesNotMatch(corps, /Si c’est un oubli|Points à vérifier|### Action/);
+});
 
 test('P48 3.2 une analyse partage une seule recherche des textes de règles', async () => {
   const h = ouvrir();
