@@ -31,10 +31,11 @@ if (files.length === 0) {
   process.exit(1);
 }
 
-const result = spawnSync('npx', ['tsx', '--test', ...files], {
-  cwd: rootDir,
-  stdio: 'inherit',
-  shell: process.platform === 'win32',
-});
+// Node lance le binaire de tsx sans shell : sous Windows, `cmd.exe` coupe une ligne au-delà de 8 191 caractères, que les
+// 237 fichiers du kit atteignent ; sans shell, la limite passe à 32 767.
+const manifeste = require.resolve('tsx/package.json', { paths: [rootDir] });
+const { bin } = require(manifeste);
+const cli = path.resolve(path.dirname(manifeste), typeof bin === 'string' ? bin : bin.tsx);
+const result = spawnSync(process.execPath, [cli, '--test', ...files], { cwd: rootDir, stdio: 'inherit' });
 
 process.exit(result.status ?? 1);

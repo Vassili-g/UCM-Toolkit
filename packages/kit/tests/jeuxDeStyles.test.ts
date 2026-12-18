@@ -98,6 +98,15 @@ test('les longueurs et les pourcentages se comparent comme C95 : par leur mesure
   assert.equal(compterLesChamps(jeuxDeStyles([pixels, zero])).find(({ cle }) => cle === 'espacement')!.identiques, 0);
 });
 
+test('deux pourcentages se comparent en pourcentage, quelle que soit la taille de chaque style (P46 6.1, L6)', () => {
+  const a2 = (nom: string, taille: number, valeur = -2): StyleDeTexteLu => style(nom, { taille, espacement: { unite: 'PERCENT', valeur } });
+  const jeux = jeuxDeStyles([a2('Bureau/Titre/Grand', 40), a2('Tablette/Titre/Grand', 36), a2('Mobile/Titre/Grand', 32)]);
+  assert.equal(compterLesChamps(jeux).find(({ cle }) => cle === 'espacement')!.identiques, 1);
+  assert.equal(controlerLesJeuxDeStyles([a2('Bureau/Titre/Grand', 40), a2('Tablette/Titre/Grand', 36), a2('Mobile/Titre/Grand', 32)], choix({ champs: ['espacement'] })).length, 0);
+  const ecart = controlerLesJeuxDeStyles([a2('Bureau/Titre/Grand', 40), a2('Tablette/Titre/Grand', 36), a2('Mobile/Titre/Grand', 32, 0)], choix({ champs: ['espacement'] }));
+  assert.deepEqual(ecart.map(({ faits }) => [faits?.style, faits?.nature, faits?.valeur, faits?.natureDesAutres, faits?.valeurDesAutres]), [['Mobile/Titre/Grand', '%', 0, '%', -2]]);
+});
+
 test('un jeu propose son nom, ses dossiers, ses styles et ses différences gardées', () => {
   const exceptions = [{ style: 'Tablette/Titre/Grand', champ: 'graisse' as const }, { style: 'Bureau/Titre/Moyen', champ: 'taille' as const }, { variable: 'Textes/Contenu/bouton/envoyer', mode: 'Clair' }];
   assert.deepEqual(jeuxProposes(jeuxDeStyles(troisJeux()), choix({ exceptions })).map(({ nom, dossiers, nombre, gardees }) => [nom, dossiers.length, nombre, gardees]), [
