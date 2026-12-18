@@ -54,6 +54,31 @@ export function restreindreAuParent(
 }
 
 /**
+ * Les clés du contrat que les règles du parent peuvent viser : ce que le composant
+ * sélectionné déclare, et ce que sa propre architecture lui prête (`auParent` du
+ * relevé des imbriqués). Une prop qu'une instance exposée apporte, composant publié
+ * ou pièce interne, n'y entre pas : elle reçoit sa règle chez le composant qui la
+ * déclare, et le contrat la publie quand même.
+ *
+ * La taille d'une icône exposée (`taillesDIconesExposees`, marquée par le moteur)
+ * est écartée même prêtée au parent : elle suit celle du composant, aucune règle
+ * ne la réclame.
+ *
+ * Source des deux lecteurs : la création de l'Exporter (`creerRegles`) et la lecture
+ * d'Architect (`lireLesRegles`) l'appellent. `null` quand les déclarations du
+ * composant ne se lisent pas : l'appelant choisit son repli.
+ */
+export function surfaceDesReglesDuParent(
+  declarees: ReadonlySet<string> | null,
+  auParent: readonly string[],
+  taillesDIconesExposees: readonly string[] = [],
+): ReadonlySet<string> | null {
+  if (!declarees) return null;
+  const ecartees = new Set(taillesDIconesExposees);
+  return new Set([...declarees, ...auParent].filter((cle) => !ecartees.has(cle)));
+}
+
+/**
  * Une règle à poser, ou un séparateur. `cible` est le texte du calque `prop` ;
  * son absence dit que la règle n'en écrit aucun, et que le calque garde le
  * texte d'aide du maître. `description` est le texte du calque `content` d'une

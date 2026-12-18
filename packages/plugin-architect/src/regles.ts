@@ -23,7 +23,7 @@ import { cleDeRegle } from 'ucm-plugin-socle/src/composant/contract/rulesModel';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import { elideContract } from 'ucm-plugin-socle/src/composant/contract/elideNeutrals';
 import { extractContractPropertyModel } from 'ucm-plugin-socle/src/composant/contract/parsers';
-import { cibleCompacte, modeleDeRegles, nombreDeRegles, piecesAPoser, reglesManquantes, restreindreAuParent } from 'ucm-plugin-socle/src/composant/template/modele';
+import { cibleCompacte, modeleDeRegles, nombreDeRegles, piecesAPoser, reglesManquantes, restreindreAuParent, surfaceDesReglesDuParent } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ContratLu, ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
 
 /** Ce qu'une correction de sorte `regles` demande (`apres.nom`). */
@@ -375,26 +375,6 @@ export function contratDesReglesDe(surface: Pick<SurfaceDuMoteur, 'props' | 'sta
   return elideContract({ props: surface.props, stateModel: surface.stateModel }, []) as ContratLu;
 }
 
-/**
- * Les clés que les règles du composant peuvent viser : ce que le jeu déclare,
- * ce que les imbriqués rattachés au parent lui prêtent, et les props que le
- * moteur a fusionnées depuis le wrapper de dimensions. `props` du résultat
- * interne est déjà cette surface fusionnée, et le contrat publie ces props :
- * les en retirer ferait signaler (C45) des règles qui visent des propriétés
- * réelles. `null` quand les déclarations du jeu ne se lisent pas.
- *
- * La taille d'une icône exposée (`taillesDIconesExposees`, marquée par le moteur) n'entre pas dans cette surface : le modèle n'en écrit
- * aucune règle. Elle reste dans `publiees` de `lireLesRegles`, donc une règle écrite pour elle vise une propriété réelle.
- */
-export function surfaceDesRegles(
-  declarees: ReadonlySet<string> | null,
-  surfaceDuMoteur: Pick<SurfaceDuMoteur, 'props' | 'imbriques' | 'taillesDIconesExposees'>,
-): ReadonlySet<string> | null {
-  if (!declarees) return null;
-  const ecartees = new Set(surfaceDuMoteur.taillesDIconesExposees ?? []);
-  return new Set([...declarees, ...surfaceDuMoteur.imbriques.auParent, ...Object.keys(surfaceDuMoteur.props)].filter((cle) => !ecartees.has(cle)));
-}
-
 /** Les cibles des règles que l'instance porte, rédigées ou non, compactées par `cibleCompacte`. */
 export function ciblesPresentes(
   lues: Pick<Awaited<ReturnType<typeof extractRules>>, 'propDescriptions' | 'booleanDescriptions' | 'ciblesNonRedigees'>,
@@ -408,10 +388,10 @@ export function ciblesPresentes(
 
 /**
  * Lit les règles du composant sur la page qui le porte, avec la surface que
- * l'analyse du moteur vient de produire. Les `props` sont restreintes à ce que le
- * composant déclare, comme à la création : un composant imbriqué n'ajoute pas
- * ses propriétés à celles de son parent. Avec `inventaires`, le scan de la page est celui que le moteur de la même
- * demande a déjà lu.
+ * l'analyse du moteur vient de produire. Les `props` sont restreintes à la surface
+ * que la création rend au parent (`surfaceDesReglesDuParent`) : une prop exposée par
+ * une instance, ou un composant imbriqué, n'ajoute pas de règle au bloc de l'hôte. Avec `inventaires`,
+ * le scan de la page est celui que le moteur de la même demande a déjà lu.
  */
 export async function lireLesRegles(
   composant: ComponentNode | ComponentSetNode,
@@ -423,7 +403,7 @@ export async function lireLesRegles(
   const lues = await (inventaires ? inventaires.reglesDeLaPage(page, composant, scanDesRegles) : scanDesRegles());
   const contrat = contratDesReglesDe(surfaceDuMoteur);
   const declarees = clesDeclarees(composant);
-  const surface = surfaceDesRegles(declarees, surfaceDuMoteur);
+  const surface = surfaceDesReglesDuParent(declarees, surfaceDuMoteur.imbriques.auParent, surfaceDuMoteur.taillesDIconesExposees);
   const ecartees = new Set(surfaceDuMoteur.taillesDIconesExposees ?? []);
   const modele = modeleDeRegles(composant.name, surface || ecartees.size > 0
     ? restreindreAuParent(contrat, surface ?? new Set(Object.keys(surfaceDuMoteur.props).filter((cle) => !ecartees.has(cle))))

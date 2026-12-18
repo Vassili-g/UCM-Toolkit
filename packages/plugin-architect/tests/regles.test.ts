@@ -5,8 +5,8 @@ import test from 'node:test';
 import { cibleCompacte, modeleDeRegles, reglesManquantes } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ContratLu, ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
 
-import { constatsDeRegles, modelesDeLAnalyse, proprietesDuModele, retenirLesModeles, surfaceDesRegles } from '../src/regles';
-import { restreindreAuParent } from 'ucm-plugin-socle/src/composant/template/modele';
+import { constatsDeRegles, modelesDeLAnalyse, proprietesDuModele, retenirLesModeles } from '../src/regles';
+import { restreindreAuParent, surfaceDesReglesDuParent } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ReleveDesRegles } from '../src/regles';
 
 const contrat: ContratLu = {
@@ -78,7 +78,7 @@ test('les modèles retenus suivent la dernière analyse', () => {
   assert.equal(modelesDeLAnalyse().size, 0);
 });
 
-test('C45 : les props fusionnées du wrapper de dimensions ne sont pas retirées avant la comparaison', () => {
+test('C45 : une règle écrite pour une prop publiée hors de la surface du parent n’est pas signalée', () => {
   const enumDe = (...values: string[]) => ({ type: 'enum', values, default: values[0] });
   const contratButton = {
     props: {
@@ -88,7 +88,7 @@ test('C45 : les props fusionnées du wrapper de dimensions ne sont pas retirées
     },
   } as unknown as ContratLu;
   const declarees = new Set(['color', 'variant', 'state']);
-  const surface = surfaceDesRegles(declarees, { props: contratButton.props as never, imbriques: { auParent: [], sansRegles: [], sansPorteur: [] } });
+  const surface = surfaceDesReglesDuParent(declarees, []);
   const modele = modeleDeRegles('Button', restreindreAuParent(contratButton, surface!));
   const presentes = [...cibles(modele, 'prop'), ...cibles(modele, 'boolean')];
   const constats = constatsDeRegles({
@@ -190,8 +190,11 @@ const contratBalise = {
   },
 } as unknown as ContratLu;
 
+/** Ce que les pièces internes de la balise prêtent à son parent : les glyphes, les tailles d'icônes et l'axe Size de la pastille. */
+const clesPretees = ['iconLeftGlyph', 'iconLeftSize', 'iconRightGlyph', 'iconRightSize', 'sizewrapperbaliseSize'];
+
 function releveDeBalise(taillesDIconesExposees: string[], presentes: string[] = []): ReleveDesRegles {
-  const surface = surfaceDesRegles(new Set(['label']), { props: contratBalise.props as never, imbriques: { auParent: [], sansRegles: [], sansPorteur: [] }, taillesDIconesExposees });
+  const surface = surfaceDesReglesDuParent(new Set(['label']), clesPretees, taillesDIconesExposees);
   const modele = modeleDeRegles('Balise', restreindreAuParent(contratBalise, surface!));
   return {
     composant: { id: '1:2', nom: 'Balise' }, instancePresente: true, modele, proprietes: proprietesDuModele(modele), publiees: Object.keys(contratBalise.props!),
@@ -221,7 +224,7 @@ test('C45 : l’échange de glyphe d’une icône exposée reste réclamé sans 
   assert.ok(constats.find((c) => c.faits.propriete === 'iconLeftGlyph')?.correction, 'la correction « ajouter » reste proposée');
 });
 
-test('C45 : l’axe Size d’une pièce exposée reste réclamé', () => {
+test('C45 : l’axe Size d’une pièce interne prêtée au parent reste réclamé', () => {
   assert.ok(reclamees(constatsDeRegles(releveDeBalise(['iconLeftSize', 'iconRightSize']))).includes('sizewrapperbaliseSize'));
 });
 

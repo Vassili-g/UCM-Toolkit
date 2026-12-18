@@ -77,7 +77,7 @@ import {
   sourcesDeLaPiece,
 } from 'ucm-plugin-socle/src/composant/template/sources';
 import type { Offre } from 'ucm-plugin-socle/src/composant/template/sources';
-import { modeleDeRegles, piecesAPoser, restreindreAuParent } from 'ucm-plugin-socle/src/composant/template/modele';
+import { modeleDeRegles, piecesAPoser, restreindreAuParent, surfaceDesReglesDuParent } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ContratLu } from 'ucm-plugin-socle/src/composant/template/modele';
 import { extractContractPropertyModel } from 'ucm-plugin-socle/src/composant/contract/parsers';
 import { creerLesReglesEnUnGeste } from 'ucm-plugin-socle/src/composant/template/ecriture';
@@ -1821,7 +1821,7 @@ async function creerRegles(operation: number): Promise<void> {
     // sa propre architecture lui prête ses propriétés pour de bon, un composant
     // publié reprendra les siennes dès qu'il aura ses règles.
     const { imbriques } = analyse.export;
-    const surface = clesDuParent ? new Set([...clesDuParent, ...imbriques.auParent]) : null;
+    const surface = surfaceDesReglesDuParent(clesDuParent, imbriques.auParent, analyse.interne.taillesDIconesExposees);
     const propre = surface ? restreindreAuParent(contrat, surface) : contrat;
     const seulementInternes = releve.conteneurDuComposant;
     const cibles: CibleDeCreation[] = seulementInternes ? [] : [{ composant, modele: modeleDeRegles(composant.name, propre), sources }];

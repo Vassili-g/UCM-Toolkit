@@ -110,7 +110,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - propertySurface.ts : surface publique : props propres, props des instances exposées (`estUneInstanceExposee`, seule lecture du drapeau `isExposedInstance` ; un Component n'a pas `exposedInstances`), sur plusieurs niveaux (`finirLesSurfaces` finit chaque surface après celles de ses pièces exposées et refuse un cycle), clés (`cleDUneProprieteExposee` pour toute prop exposée), marque de la taille d'une icône exposée (`taillesDIcones`, que `estUneIconeCertaine` décide, un axe se reconnaissant à son nom d'axe de taille puis à ses valeurs ; lue par les règles d'usage d'Architect) et pertes
 
 ## src/composant/template/
-- modele.ts : du contrat au modèle des règles à poser, sans Figma ; `piecesAPoser` désigne les composants internes à choix sans bloc, avec le modèle de chacun et le texte repris de l'hôte
+- modele.ts : du contrat au modèle des règles à poser, sans Figma ; `surfaceDesReglesDuParent` donne les clés que le bloc de l'hôte documente, pour l'Exporter et Architect ; `piecesAPoser` désigne les composants internes à choix sans bloc, avec le modèle de chacun et le texte repris de l'hôte
 - sources.ts : ce que le document offre, et les maîtres à copier ; `sourcesDeLaPiece` donne ceux d'une pièce et son conteneur vierge
 - ecriture.ts : le seul fichier qui écrive dans le document ; `creerLesReglesEnUnGeste` pose plusieurs blocs d'un coup, avec ou sans celui de l'hôte, `creerLesRegles` en est le cas d'une cible ; un geste interrompu lève `CreationInterrompue`, qui compte les instances créées restées et les instances collées touchées et garde la cause ; `ObjetChange` signale une signature modifiée pendant la préparation
 
