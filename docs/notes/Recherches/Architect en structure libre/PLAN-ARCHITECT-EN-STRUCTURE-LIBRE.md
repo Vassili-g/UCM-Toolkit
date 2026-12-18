@@ -123,9 +123,9 @@ Les cases 5.8 à 5.13 corrigent le rapport réel d'un bouton en structure libre 
 
 - [x] 5.8 (2eaa7869, kit 0.21.45 ; rejeu du rapport réel : C21 149 → 9, les 9 restants sont le ripple de 5.15) C21 sans faux écart. Un écart dont les variantes forment exactement une ou plusieurs valeurs d'une propriété est le dessin voulu, comme un radius propre à Variant=Floating (140 constats faux). La phrase hors UCM compte les deux côtés sans dire lequel est juste. Un seul constat réunit les quatre coins d'un radius.
   - Fichiers : `packages/kit/src/controles/mapping.ts` (`ecartsDeFratrie`), `phrasesDesConstats.ts`. Dépend de : 5.6, puis du commit de P55 sur `mapping.ts`. Agent : implementeur-exigeant ou Codex.
-- [ ] 5.9 C22 regroupé. Une valeur de propriété qui reprend partout les tokens d'une autre valeur reçoit une seule question, avec le mot de cette valeur comme candidat (déclaration B, 77 questions aujourd'hui). Un token attendu absent de la library est dit tel quel, avec son nom.
+- [x] 5.9 (5f750a4f, kit 0.21.46 ; rejeu : C22 80 → 4, une question regroupée, un token absent nommé, deux corrections ; textes validés) C22 regroupé. Une valeur de propriété qui reprend partout les tokens d'une autre valeur reçoit une seule question, avec le mot de cette valeur comme candidat (déclaration B, 77 questions aujourd'hui). Un token attendu absent de la library est dit tel quel, avec son nom.
   - Fichiers : `packages/kit/src/controles/mapping.ts`, `oublis.ts`, `phrasesDesConstats.ts`, `packages/plugin-architect/src/ui/questions/`. Dépend de : 5.8. Agent : implementeur-exigeant.
-- [ ] 5.10 C49 juste par variante. Une carte ne donne pas un seul rapport à des variantes mesurées différemment. Les variantes se rangent par valeur d'état, et la déclaration F retirera les désactivées (5.15). La carte de limite dit qu'un fond transparent vient du parent.
+- [x] 5.10 (5f750a4f ; rejeu : C49 2 → 7 cartes, une par paire de couleurs mesurée ; texte du fond transparent validé) C49 juste par variante. Une carte ne donne pas un seul rapport à des variantes mesurées différemment. Les variantes se rangent par valeur d'état, et la déclaration F retirera les désactivées (5.15). La carte de limite dit qu'un fond transparent vient du parent.
   - Fichiers : `packages/kit/src/controles/accessibilite.ts`, `textesDesConstats.ts`. Dépend de : 5.6, puis du commit de P22 sur `accessibilite.ts`. Agent : Codex.
 - [ ] 5.11 C30 hors UCM. Le constat de l'Exporter devient « À vérifier », sans l'obligation UCM de tout lier. Le champ d'un style d'effets reste à C95, sans second constat dans le mode Composant.
   - Fichiers : `packages/plugin-architect/src/constatsDuMoteur.ts`. Dépend de : 5.6, puis du commit de P22 sur ce fichier. Agent : Codex.
@@ -146,7 +146,7 @@ Les lots des déclarations validées viennent ensuite, dans l'ordre des vagues d
   - Dépend de : 5.14. Agent : implementeur-exigeant.
 - [ ] 5.16 Lot G, convention des noms : l'onglet Règles revient hors UCM sans le vocabulaire UCM, et la catégorie Noms garde les fautes de frappe et les règles du designer ([maquette](./Maquettes/MAQUETTE-DECLARATION-G.html), Q1 à Q8 en A).
   - Dépend de : 5.15. Agent : implementeur-exigeant.
-- [ ] 5.17 Restes de C et D : la question qui liste plusieurs variables candidates, l'annulation hors UCM depuis l'Historique, le bouton Garder de D aligné sur le geste « Garder » de P22, et les textes à valider de `QUESTIONS-5.7-C.txt` et `QUESTIONS-5.7-D.txt`.
+- [ ] 5.17 Restes de C et D : la question qui liste plusieurs variables candidates, l'annulation hors UCM depuis l'Historique (faite, cce8cdf9), le bouton Garder de D aligné sur le geste « Garder » de P22, et les textes à valider de `QUESTIONS-5.7-C.txt` et `QUESTIONS-5.7-D.txt`.
   - Dépend de : 5.6, puis du commit du geste « Garder » de P22. Agent : implementeur-exigeant.
 
 ## Étape 6. Recette de la phase 2
