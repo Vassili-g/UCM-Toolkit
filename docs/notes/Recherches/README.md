@@ -32,7 +32,6 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Corpus de composants][corpus-de-composants] | Kits Figma publics capturés et rejoués comme banc de test du moteur. | Recherche en cours. |
 | [Architect en structure libre][architect-en-structure-libre] | Ouvrir l'analyse des composants d'UCM Architect aux fichiers en structure libre, avec les constats qui valent hors UCM | Recherche en cours. |
 | [Sorties à deux axes][sorties-a-deux-axes] | Choisir la forme des fichiers pour le code quand un token dépend de deux axes de modes | Recherche en cours. |
-| [Noms libres des tokens][noms-libres-des-tokens] | Laisser le designer nommer ses tokens librement en gardant les contrôles | Recherche en cours. |
 
 La [spécification de Palettes][spec-palettes] demeure la référence de son
 comportement, même si elle est encore rangée dans le dossier de recherche.
@@ -77,6 +76,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 
 | Sujet | Utilité | Statut |
 |---|---|---|
+| [Noms libres des tokens][noms-libres-des-tokens] | Un nom de token de composant est lu dès que son dernier segment est un rôle ; Architect demande le sens d'un mot inconnu et retient la réponse (P55). | Implémenté et archivé ; la recherche et sa maquette restent, et le plan se lit au commit 4e04d1d9. |
 | [Sorties de l'Exporter][sorties-de-l'exporter] | Fichiers pour le code tirés de tokens.json : valeurs finales par mode, un fichier par type ou un seul, en TypeScript ou en JSON (P52). | Implémenté et archivé ; la recherche et ses maquettes restent, la forme vit dans `packages/kit/src/lecteurs/fichiers-de-sortie.mjs` et la page `FORMAT-TOKENS-UCM.html`, et le plan se lit au commit 14bc4384. |
 | [Refonte de l'Exporter][refonte-de-l'exporter] | Pistes de refonte de l'interface d'UCM Exporter, justifiées, faites des seuls éléments du kit (P49). | Implémenté et archivé ; la recherche et ses maquettes restent, et le plan et les relevés se lisent au commit 33909cc2. |
 | [Constats plus précis][constats-plus-precis] | Les constats d'Architect et de Palettes nomment les modes, la variable visée, la palette source et la collection ; la carte du socle expose son état (P45). | Implémenté et archivé ; la recherche et ses maquettes restent, et le plan se lit au commit 99470517. |
