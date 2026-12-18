@@ -9,8 +9,9 @@
  * Le rang qui couvre le plus de styles l'emporte (à égalité, le plus proche de la racine) et un style n'entre que dans un jeu. Un style
  * sans dossier, un style seul et un style d'ombre n'entrent dans aucun jeu.
  *
- * Un champ se compare par sa variable quand il est lié (la clé de la variable), sinon par sa valeur, avec l'égalité de C95
- * (`memeLongueur`, `pixelsDeLaLongueur`). Un champ lié dans un style et en dur dans un autre diffère ; un champ dont la variable ne se
+ * Un champ se compare par sa variable quand il est lié (la clé de la variable), sinon par sa valeur. Deux pourcentages se comparent
+ * entre eux, car les styles d'un jeu changent de taille ; un pourcentage face à des pixels suit l'égalité de C95 (`memeLongueur`,
+ * `pixelsDeLaLongueur`). Un champ lié dans un style et en dur dans un autre diffère ; un champ dont la variable ne se
  * lit pas ne juge pas son jeu. Quand plus de la moitié des styles d'un jeu ont la même valeur, seuls les autres styles reçoivent une
  * carte ; sinon aucun côté n'est juste et chaque style reçoit la sienne.
  *
@@ -112,7 +113,8 @@ export function jeuxDeStyles(styles: readonly StyleLocalLu[]): JeuDeStyles[] {
 type ValeurDeChamp =
   | { readonly nature: 'lie'; readonly cle: string; readonly valeur: string }
   | { readonly nature: 'texte'; readonly valeur: string }
-  | { readonly nature: 'px' | '%'; readonly valeur: number }
+  | { readonly nature: 'px'; readonly valeur: number }
+  | { readonly nature: '%'; readonly valeur: number; readonly pixels: number }
   | { readonly nature: 'auto'; readonly valeur: '' };
 
 const definitionDuChamp = (cle: ChampDeJeu) => {
@@ -121,8 +123,14 @@ const definitionDuChamp = (cle: ChampDeJeu) => {
 };
 
 function longueur(unite: 'PIXELS' | 'PERCENT', valeur: number, taille: number | undefined): ValeurDeChamp {
-  const pixels = pixelsDeLaLongueur(unite, valeur, taille);
-  return Number.isNaN(pixels) ? { nature: '%', valeur } : { nature: 'px', valeur: pixels };
+  return unite === 'PIXELS' ? { nature: 'px', valeur } : { nature: '%', valeur, pixels: pixelsDeLaLongueur(unite, valeur, taille) };
+}
+
+/** Deux pourcentages se comparent entre eux : -2 % reste -2 % sur des tailles différentes. Un pourcentage face à des pixels se mesure sur la taille du style. */
+function memesLongueurs(a: ValeurDeChamp & { nature: 'px' | '%' }, b: ValeurDeChamp & { nature: 'px' | '%' }): boolean {
+  if (a.nature === '%' && b.nature === '%') return Math.abs(a.valeur - b.valeur) < 1e-6;
+  const pixels = (valeur: typeof a) => (valeur.nature === '%' ? valeur.pixels : valeur.valeur);
+  return memeLongueur(pixels(a), pixels(b));
 }
 
 /** La valeur d'un champ d'un style, `null` quand elle ne se lit pas (variable illisible, taille absente). */
@@ -145,10 +153,10 @@ function valeurDuChamp(style: StyleDeTexteLu, cle: ChampDeJeu): ValeurDeChamp | 
 }
 
 function memeValeur(a: ValeurDeChamp, b: ValeurDeChamp): boolean {
+  if ((a.nature === 'px' || a.nature === '%') && (b.nature === 'px' || b.nature === '%')) return memesLongueurs(a, b);
   if (a.nature !== b.nature) return false;
   if (a.nature === 'lie') return a.cle === (b as typeof a).cle;
-  if (a.nature === 'texte' || a.nature === 'auto') return a.valeur === b.valeur;
-  return memeLongueur(a.valeur, b.valeur as number);
+  return a.valeur === b.valeur;
 }
 
 /** Les valeurs d'un champ pour les styles d'un jeu, ou `null` quand l'une ne se lit pas. */

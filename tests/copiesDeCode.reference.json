@@ -72,15 +72,6 @@
     "raison": "Les lanceurs gardent les extensions, le nom et le refus propres Ã  chaque paquet sans dÃ©pendre du socle privÃ© des plugins."
   },
   {
-    "empreinte": "dcba8d43d224",
-    "fichiers": [
-      "packages/cli/scripts/run-tests.cjs",
-      "packages/kit/scripts/run-tests.cjs"
-    ],
-    "lignes": 6,
-    "raison": "Les lanceurs gardent les extensions, le nom et le refus propres Ã  chaque paquet sans dÃ©pendre du socle privÃ© des plugins."
-  },
-  {
     "empreinte": "7821cb359f16",
     "fichiers": [
       "packages/cli/scripts/run-tests.cjs",
@@ -198,15 +189,6 @@
     "raison": "Les lanceurs gardent les extensions, le nom et le refus propres Ã  chaque paquet sans dÃ©pendre du socle privÃ© des plugins."
   },
   {
-    "empreinte": "dcba8d43d224",
-    "fichiers": [
-      "packages/couleur/scripts/run-tests.cjs",
-      "packages/kit/scripts/run-tests.cjs"
-    ],
-    "lignes": 6,
-    "raison": "Les lanceurs gardent les extensions, le nom et le refus propres Ã  chaque paquet sans dÃ©pendre du socle privÃ© des plugins."
-  },
-  {
     "empreinte": "7821cb359f16",
     "fichiers": [
       "packages/couleur/scripts/run-tests.cjs",
@@ -262,15 +244,6 @@
   },
   {
     "empreinte": "7821cb359f16",
-    "fichiers": [
-      "packages/kit/scripts/run-tests.cjs",
-      "scripts/run-tests.cjs"
-    ],
-    "lignes": 6,
-    "raison": "Les lanceurs gardent les extensions, le nom et le refus propres Ã  chaque paquet sans dÃ©pendre du socle privÃ© des plugins."
-  },
-  {
-    "empreinte": "dcba8d43d224",
     "fichiers": [
       "packages/kit/scripts/run-tests.cjs",
       "scripts/run-tests.cjs"
