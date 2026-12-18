@@ -29,7 +29,8 @@ export const TEXTES_IGNORES = {
     // Garder : le constat devine une intention (oubli ou choix voulu) ; le designer dit qu'il garde la couleur, sans rien écrire.
     gardes: 'Gardés tels quels',
     garderCetteCouleur: 'Garder cette couleur',
-    garderCesVariantsSansLInstance: 'Garder ces variants sans l’instance',
+    cEstVoulu: 'C’est voulu',
+    siCEstVoulu: 'Si c’est voulu, cliquez sur « C’est voulu ».',
     garderLaCouleurDuComposantInterne: 'Garder la couleur du composant interne',
     garderLaCouleurDe: (composant: string): string => (composant === 'Icon' ? "Garder la couleur d'Icon" : `Garder la couleur de ${composant}`),
     garderCeConstat: (libelle: string, phrase: string): string => `${libelle} : ${phrase}`,

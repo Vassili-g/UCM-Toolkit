@@ -6,7 +6,7 @@
  * du moteur de l'exporteur et dans le titre d'une question. La phrase ne cite les variantes que par leur mention, dans la phrase ou la ligne
  * de lieu.
  *
- * Un constat du moteur de l'exporteur dit lui-même ce qu'il y a à faire (`titre`, `action`, `calque`, `elements`) ; un autre garde une
+ * Un constat du moteur de l'exporteur dit lui-même ce qu'il y a à faire (`titre`, `impact`, `action`, `calque`, `elements`) ; un autre garde une
  * phrase générique. Ce que le plugin n'a pas pu mesurer (limite de lecture, borne des combinaisons, variants désactivés) est une
  * information, pas une carte : `../panneau/informations.ts` l'écrit.
  */
@@ -209,15 +209,19 @@ export function carteDAFaire(constat: Constat, contexte: ContexteDAFaire, groupe
   const question = carteDeQuestion(vu, contexte);
   const phrase = texte(faits.titre) ?? texte(faits.message) ?? carteDeQuestion(vu, contexte)?.titreEnTexte ?? T.sansPhrase(vu.code);
   const elements = texte(faits.elements);
+  const listeApresTitre = constat.id.startsWith('moteur:') && /:\s*$/.test(phrase) && elements !== null;
   const noms = nomsDesVariants(vu, contexte);
   const nomme = noms.length > 0 && noms.every((nom) => phrase.includes(nom));
   const duTitre = texte(faits.titre) === null && texte(faits.message) === null && question;
   const action = texte(faits.action);
+  const impact = texte(faits.impact);
+  const lireTexte = (contenu: string | readonly MorceauDeTexte[]): Morceau[] => constat.code === 'C42' && constat.gardable === true && typeof contenu === 'string' ? [morceauTexte(contenu)] : versLesMorceaux(contenu, contexte);
   return {
     constat, groupe, aSelectionner, section, phrase, details: [],
-    quoi: versLesMorceaux(duTitre ? question.titre.map((m) => typeof m === 'string' || 'mention' in m ? m : 'chemin' in m ? { chemin: m.chemin } : { code: 'retire' in m ? m.retire : m.retenu }) : phrase, contexte),
-    ...(action === null ? {} : { geste: versLesMorceaux(action, contexte) }),
-    lieu: lieuDe(vu, contexte, { variantsDansLaPhrase: nomme, apres: elements === null ? [] : [elements] }),
+    quoi: lireTexte(duTitre ? question.titre.map((m) => typeof m === 'string' || 'mention' in m ? m : 'chemin' in m ? { chemin: m.chemin } : { code: 'retire' in m ? m.retire : m.retenu }) : listeApresTitre ? `${phrase} ${elements}.` : phrase),
+    ...(impact === null ? {} : { consequence: lireTexte(impact) }),
+    ...(action === null ? {} : { geste: lireTexte(action) }),
+    lieu: lieuDe(vu, contexte, { variantsDansLaPhrase: nomme, apres: elements === null || listeApresTitre ? [] : [elements] }),
   };
 }
 

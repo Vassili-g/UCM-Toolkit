@@ -220,13 +220,32 @@ test('un variant sans exposedInstances publie les props de ses instances qui por
   assert.ok(Object.values(contrat.props).some((prop: any) => prop.source));
 });
 
-test('une instance absente reçoit sa perte L6 sans demande d’exposition seule', async () => {
-  const doc = dessinerLaboratoire('exposition-partielle');
-  calqueDe(doc, 'v-bis').children = calqueDe(doc, 'v-bis').children.filter((id) => id !== 'pose-bis');
-  const { contrat } = await analyser(doc);
-  const perte = diagnostics(contrat).find((d) => d.contractPath === 'props.format')!;
-  assert.equal(perte.message, `L’instance « .Cellule » est absente des variants suivants : « ${calqueDe(doc, 'v-bis').name} ». La propriété « format » n’agit pas dans ces variants. Si la propriété doit y agir, ajoutez cette instance à ces variants et exposez-la, puis réexportez.`);
-});
+for (const nombre of [1, 2]) {
+  test(`une instance absente de ${nombre} variant reçoit le texte complet accordé`, async () => {
+    const doc = dessinerLaboratoire('exposition-partielle');
+    const modele = calqueDe(doc, 'v-bis');
+    modele.children = modele.children.filter((id) => id !== 'pose-bis');
+    const noms = [modele.name];
+    if (nombre === 2) {
+      const axe = Object.keys(modele.props.variantProperties)[0];
+      calqueDe(doc, 'jeu').props.componentPropertyDefinitions[axe].variantOptions.push('Troisieme');
+      const nom = `${axe}=Troisieme`;
+      poserUnCalque(doc, 'jeu', { id: 'v-absent', type: 'COMPONENT', name: nom, props: { ...structuredClone(modele.props), variantProperties: { ...modele.props.variantProperties, [axe]: 'Troisieme' } } });
+      noms.push(nom);
+    }
+    const { interne, contrat } = await analyser(doc);
+    const cible = nombre === 1 ? 'ce variant' : 'ces variants';
+    const titre = `« .Cellule » n’est que dans 1 variant sur ${nombre + 1} : « ${calqueDe(doc, 'v').name} ».`;
+    const elements = undefined;
+    const absents = noms.map((nom) => `« ${nom} »`).join(' et ');
+    const impact = `Dans ${absents}, la propriété exposée de « .Cellule » (« Format ») n’a donc aucun effet.`;
+    const action = `Si c’est un oubli, ajoutez « .Cellule » dans ${cible}, puis réexportez.`;
+    const point = [...interne.parties.values()].find((p) => p.titre === titre)!;
+    assert.ok(point, 'le titre nomme les variants où l’instance manque');
+    assert.deepEqual({ titre: point.titre, elements: point.elements, impact: point.impact, action: point.action }, { titre, elements, impact, action });
+    assert.equal(diagnostics(contrat).find((d) => d.contractPath === 'props.format')!.message, `${titre} ${impact} ${action}`);
+  });
+}
 
 test('une instance absente et une instance sans exposition produisent deux pertes distinctes', async () => {
   const doc = dessinerLaboratoire('exposition-partielle');
@@ -238,5 +257,22 @@ test('une instance absente et une instance sans exposition produisent deux perte
   const pertes = diagnostics(contrat).filter((d) => d.contractPath === 'props.format');
   assert.equal(pertes.length, 2);
   assert.equal(pertes.filter((d) => d.message.includes('n’est pas exposée')).length, 1);
-  assert.equal(pertes.filter((d) => d.message.includes('est absente')).length, 1);
+  assert.equal(pertes.filter((d) => d.message.includes('n’est que dans')).length, 1);
+});
+
+for (const manquants of [1, 2]) for (const nombre of [1, 2, 3]) test(`une instance absente de ${manquants} variants regroupe ses ${nombre} propriétés`, async () => {
+  const { poserLesProprietesExposees } = await import('ucm-plugin-socle/src/composant/contract/propertySurface');
+  const { partiesDe, localisationsDe } = await import('ucm-plugin-socle/src/composant/contract/localisation');
+  const v = { id: 'v', name: 'Size=Small' } as ComponentNode;
+  const autre = { id: 'w', name: 'Size=Large' } as ComponentNode;
+  const cles = ['a', 'b', 'c'].slice(0, nombre);
+  const instance = { id: 'i', name: '.Cellule' } as InstanceNode;
+  const occurrence = { id: 'o', calque: '.Cellule', composant: 'Cellule', modele: { props: Object.fromEntries(cles.map((c) => [c, { type: 'boolean' }])), origines: cles.map((cle) => ({ cle, figmaName: `${cle.toUpperCase()}#1:0` })), taillesDIcones: new Set() }, parVariant: new Map([['v', instance]]), presentes: new Set(['v']), ambigus: new Set(), identites: new Set() };
+  const warnings: string[] = [];
+  poserLesProprietesExposees({}, { variants: manquants === 1 ? [v, autre] : [v, autre, { id: 'z', name: 'Size=Medium' }], occurrences: [occurrence], parInstance: new Map() } as never, new Map([[v, new Map([['i', ['cellule']]])]]) as never, warnings);
+  assert.equal(warnings.length, 1);
+  assert.deepEqual(localisationsDe(warnings).get(warnings[0]), ['i']);
+  const cites = cles.map((c) => `« ${c.toUpperCase()} »`);
+  const liste = cites.length === 1 ? cites[0] : `${cites.slice(0, -1).join(', ')} et ${cites.at(-1)}`;
+  assert.equal([...partiesDe(warnings).values()][0].impact, `Dans ${manquants === 1 ? '« Size=Large »' : '« Size=Large » et « Size=Medium »'}, ${nombre === 1 ? 'la propriété exposée' : 'les propriétés exposées'} de « .Cellule » (${liste}) ${nombre === 1 ? 'n’a' : 'n’ont'} donc aucun effet.`);
 });

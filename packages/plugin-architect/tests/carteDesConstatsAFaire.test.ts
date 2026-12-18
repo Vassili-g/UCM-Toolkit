@@ -266,3 +266,35 @@ test('B4 : une variante que le contexte ne connaît pas garde son identifiant, j
   assert.ok(!aplatirLesMorceaux(carte.quoi ?? []).includes('creer'));
   verifier(carte);
 });
+
+test('la carte du C42 affiche l’effet de la propriété dans les variants sans instance', () => {
+  const impact = 'La propriété « color » n’agit pas dans ces variants.';
+  const carte = carteDe(constat('moteur:C42:absence', 'C42', 'verifier', 'export', {
+    titre: 'L’instance « Button-a-exposer » manque dans les variants suivants :', impact,
+    action: 'Si cette absence est voulue, gardez ces variants sans l’instance.',
+    elements: '« Size=Petit »',
+  }, ['info-standard'], []));
+  assert.equal(aplatirLesMorceaux(carte.consequence ?? []), impact);
+  const rendue = comme(creerCarteDeConstat(carte, {}, TEXTES.carteDeConstat));
+  assert.ok(rendue.textContent.includes('n’agit pas dans ces variants.'));
+  const contenu = rendue.textContent;
+  const positions = ['manque dans', 'Petit', 'n’agit pas', 'Si cette absence'].map((t) => contenu.indexOf(t));
+  assert.ok(positions.every((p, i) => p >= 0 && (i === 0 || p > positions[i - 1])), JSON.stringify(positions));
+});
+
+test('le C42 validé propose C’est voulu seulement quand le geste est offert', () => {
+  const c = constat('moteur:C42:valide', 'C42', 'verifier', 'export', {
+    titre: '« .Pastille » n’est que dans 1 variant sur 2 : « Size=Small ».',
+    impact: 'Dans « Size=Large », la propriété exposée de « .Pastille » (« Size ») n’a donc aucun effet.',
+    action: 'Si c’est un oubli, ajoutez « .Pastille » dans ce variant, puis réexportez.',
+  }, [], ['picto'], { gardable: true });
+  for (const sansIgnorer of [false, true]) {
+    const carte = carteDeConstat(carteDAFaire(c, CONTEXTE), CONTEXTE, { ...OPTIONS, sansIgnorer });
+    const dom = comme(creerCarteDeConstat(carte, {}, TEXTES.carteDeConstat));
+    assert.equal(dom.textContent.includes('Si c’est voulu, cliquez sur'), !sansIgnorer);
+    assert.equal(carte.actions?.some((a) => a.libelle === 'C’est voulu'), !sansIgnorer);
+    assert.equal(carte.encart, undefined);
+    assert.equal(aplatirLesMorceaux(carte.quoi ?? []), c.faits.titre);
+    assert.equal(aplatirLesMorceaux(carte.consequence ?? []), c.faits.impact);
+  }
+});

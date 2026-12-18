@@ -140,7 +140,7 @@ const nom = (valeur: string | number | undefined): string | null => (typeof vale
 
 /** Le mot du geste « Garder » d'un constat : la couleur d'Icon (ou du composant posé) pour C92, le composant interne pour C87, les variants sans l'instance pour C42, la couleur sinon (C88). */
 export function libelleDeGarde(constat: Pick<Constat, 'code' | 'faits'>): string {
-  if (constat.code === 'C42') return T.garderCesVariantsSansLInstance;
+  if (constat.code === 'C42') return T.cEstVoulu;
   if (constat.code === 'C92') return T.garderLaCouleurDe(nom(constat.faits.icone) ?? nom(constat.faits.composant) ?? 'Icon');
   return constat.code === 'C87' ? T.garderLaCouleurDuComposantInterne : T.garderCetteCouleur;
 }
@@ -221,7 +221,7 @@ export function carteDeConstat(carte: CarteDAFaire, contexte: ContexteDAFaire, o
     quoi: carte.quoi,
     ...(consequence === undefined ? {} : { consequence }),
     ...(encart === undefined ? {} : { encart }),
-    ...(carte.geste === undefined ? {} : { geste: carte.geste }),
+    ...(carte.geste === undefined ? {} : { geste: constat.code === 'C42' && garder.length > 0 ? [...carte.geste, ...texteSimple(` ${T.siCEstVoulu}`)] : carte.geste }),
     ...(actions.length === 0 ? {} : { actions }),
   });
 }
