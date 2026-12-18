@@ -14,6 +14,7 @@ const choix = { cle: 'bouton', nom: 'Bouton', unites: ['Tokens'] };
 const proposees = {
   proprietes: [{ nom: 'Etat', valeurs: ['repos', 'clavier', 'inactif'] }, { nom: 'Taille', valeurs: ['petit', 'grand'] }],
   calques: ['halo', 'Bouton', 'contour'],
+  placees: [],
 };
 const sansFocus = { ...proposees, calques: [] };
 
@@ -97,4 +98,52 @@ test('5.15-F1 : la bascule montre la réponse rangée, et la section se tait hor
   assert.equal(cachee(), false);
   b.envoyer({ composant: null, fonction: undefined });
   assert.equal(cachee(), true);
+});
+
+// ---- 5.15-F2 : les icônes et composants placés ----
+const lignesPlacees = (b: Awaited<ReturnType<typeof banc>>) => b.configuration.querySelectorAll('.config-ligne').filter((e) => e.querySelector('.bascule') && e.querySelector('code'));
+const basculePlacee = (b: Awaited<ReturnType<typeof banc>>, cle: string) => lignesPlacees(b).find((e) => e.querySelector('code')!.textContent === cle)!.querySelector('.bascule')!;
+const placees = [
+  { cle: 'icone-gauche', sorte: 'icone' as const, composants: ['Icone/fleche'], variantes: 2, distante: false },
+  { cle: 'Roue', sorte: 'piece' as const, composants: ['Roue'], variantes: 12, distante: false },
+];
+const proposeesAvecPlacees = { proprietes: [{ nom: 'Etat', valeurs: ['repos', 'survol'] }], calques: [], placees };
+
+test('5.15-F2 : l’intertitre et une ligne par composant placé, avec son détail et sa bascule sans réponse', async () => {
+  const b = await banc(); b.envoyer({ fonction: proposeesAvecPlacees });
+  assert.ok(b.configuration.textContent.includes('Icônes et composants placés dans Bouton'));
+  assert.deepEqual(lignesPlacees(b).map((e) => e.querySelector('code')!.textContent), ['icone-gauche', 'Roue']);
+  assert.ok(lignesPlacees(b)[0].textContent.includes('Instance de Icone/fleche'));
+  assert.ok(lignesPlacees(b)[1].textContent.includes('Composant de ce fichier, 12 variantes de Bouton le contiennent'));
+  for (const cle of ['icone-gauche', 'Roue']) {
+    assert.deepEqual(basculePlacee(b, cle).querySelectorAll('button').map((e) => [e.textContent, e.getAttribute('aria-pressed')]), [['Couleur de Bouton', 'false'], ['Sa couleur', 'false']], cle);
+  }
+});
+
+test('5.15-F2 : la bascule montre la réponse rangée, et chaque clic part au sandbox', async () => {
+  const b = await banc();
+  b.envoyer({ composant: { ...choix, fonction: { couleursDesPieces: { 'icone-gauche': 'composant', Roue: 'sienne' } } }, fonction: proposeesAvecPlacees });
+  assert.deepEqual(basculePlacee(b, 'icone-gauche').querySelectorAll('button').map((e) => e.getAttribute('aria-pressed')), ['true', 'false']);
+  assert.deepEqual(basculePlacee(b, 'Roue').querySelectorAll('button').map((e) => e.getAttribute('aria-pressed')), ['false', 'true']);
+  const base = { type: 'ranger-couleur-de-piece', composant: 'bouton', nom: 'Bouton' };
+  basculePlacee(b, 'icone-gauche').querySelectorAll('button')[1].clic();
+  assert.deepEqual(envoyes.at(-1), { ...base, piece: 'icone-gauche', reponse: 'sienne' });
+  basculePlacee(b, 'Roue').querySelectorAll('button')[0].clic();
+  assert.deepEqual(envoyes.at(-1), { ...base, piece: 'Roue', reponse: 'composant' });
+});
+
+test('5.15-F2 : sans composant placé, ni intertitre ni ligne ; hors structure libre, la section se tait', async () => {
+  const b = await banc();
+  b.envoyer({ fonction: { ...proposeesAvecPlacees, placees: [] } });
+  assert.equal(lignesPlacees(b).length, 0);
+  assert.ok(!b.configuration.textContent.includes('Icônes et composants placés dans'));
+  b.envoyer({ collections: undefined, fonction: undefined });
+  assert.ok(!b.configuration.textContent.includes('Icônes et composants placés dans') || lignesPlacees(b).length === 0);
+});
+
+test('5.15-F2 : une icône échangée garde une seule ligne et la dit dans son détail', async () => {
+  const b = await banc();
+  b.envoyer({ fonction: { ...proposeesAvecPlacees, placees: [{ ...placees[0], composants: ['Icone/fleche', 'Icone/croix'] }] } });
+  assert.equal(lignesPlacees(b).length, 1);
+  assert.ok(lignesPlacees(b)[0].textContent.includes('Instance de Icone/fleche, Icone/croix'));
 });

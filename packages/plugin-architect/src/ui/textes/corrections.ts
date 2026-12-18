@@ -62,6 +62,14 @@ export const TEXTES_CORRECTIONS = {
     lierLeLayerCite: { debut: 'Lier ', fin: ' à ' },
     // C93 : un radius ou un stroke weight lié sur un layer qui ne les dessine pas. Appliquer retire la liaison, et un radius revient à 0.
     retirerLesLiaisonsSansEffet: (nombre: number): string => (nombre === 1 ? 'Retirer 1 liaison qui ne dessine rien' : `Retirer ${nombre} liaisons qui ne dessinent rien`),
+    // C92 et C88 hors UCM, sur la réponse « Couleur de {composant} » (5.15-F2) : la phrase dit le geste, la conséquence le fait et le choix du designer.
+    relierAuTexte: (nombre: number, sorte: 'icone' | 'piece', composant: string): string =>
+      `Relier ${nombre} ${sorte === 'icone' ? (nombre === 1 ? 'icône' : 'icônes') : (nombre === 1 ? 'composant placé' : 'composants placés')} au token du texte ${de(composant)}`,
+    iconeDeclaree: { debut: 'L’icône ', milieu: (place: string): string => ` garde la couleur de ${place}. `, fin: (composant: string): string => `Vous avez choisi que cette icône prenne la couleur ${de(composant)}.` },
+    pieceDeclaree: { debut: 'Le composant placé ', milieu: (place: string): string => ` garde des couleurs que ${place} ne tient pas des tokens de son hôte. `, fin: (composant: string): string => `Vous avez choisi que ce composant prenne la couleur ${de(composant)}.` },
+    piecesDeclarees: (sorte: 'icone' | 'piece', composant: string): string => (sorte === 'icone'
+      ? `Ces icônes gardent la couleur de leur composant. Vous avez choisi qu’elles prennent la couleur ${de(composant)}.`
+      : `Ces composants placés gardent des couleurs que leur composant ne tient pas des tokens de son hôte. Vous avez choisi qu’ils prennent la couleur ${de(composant)}.`),
     creerLesRegles: (composant: string): string => `Créer l’instance de règles ${de(composant)}`,
     renommer: 'Renommer la valeur ',
     // C32, le mot d'un nom de token que le designer rattache à une valeur de variante (P55) : Appliquer le range dans le choix du composant.

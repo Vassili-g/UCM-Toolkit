@@ -15,7 +15,10 @@
  * l'occurrence, `renvoisDesPieces.ts`), donc le designer peut dire qu'il le garde. Une peinture en dur n'entre jamais dans le contrat : pas de geste.
  *
  * Une couleur liée que C80, C19 ou C20 jugent déjà sur la surcharge de l'instance ne reçoit pas de second constat. Sans dossier désigné
- * (F17), aucun constat : le fichier libre vient avec P31.
+ * (F17), aucun constat, sauf en structure libre (P46, 5.15-F2) : une ligne que le designer a répondue « Couleur de {composant} » (icône : nom du
+ * layer ; pièce : nom du composant placé, `cleDeLaPiecePlacee`) se juge alors, avec les tokens du composant analysé (`tokensDuComposant`) pour
+ * seuls tokens attendus. Une ligne à « Sa couleur » ou sans réponse ne donne rien. Le token proposé est celui du composant qui porte la
+ * couleur du texte du variant (`proposeurLibreDuTokenDeLHote`) ; ces constats ne sont jamais `gardable`, la réponse « Sa couleur » remplace Garder.
  *
  * Avec un catalogue, chaque C92 reçoit le token de l'hôte du variant (P41, décision 9) : une correction de liaison quand un seul token
  * convient, sinon une question. Les candidats sont ceux de `candidatsDeCouleur` (rôle, valeurs d'axe, élément). Le rôle `icon` passe
@@ -33,10 +36,13 @@ import type { SorteDImbrique } from '../referentiel/composition.js';
 import type { CatalogueDeReference, VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction, Question } from './constat.js';
 import { estUneIconeCertaine, estUnTraceDeLIcone } from '../referentiel/layers.js';
+import { combinaisonDesModesParDefaut, combinaisonDuLayer, couleurDeLiaison } from './accessibilite.js';
 import { couleursDeLaPieceSansHote, proprietaireDesTokens, type ContexteDHote } from './contexteDHote.js';
 import { candidatsDeCouleur } from './corrections.js';
 import { estDansLeDossier, type CouleurDePieceJugee } from './couleursDesPieces.js';
-import { axesDuReleve, estUnTokenDuComposantHote, tenueParLaDependance, tokensDuComposant } from './nommage.js';
+import { cleDeLaPiecePlacee } from './fonctionDuComposant.js';
+import { memeCouleur as memeCouleurResolue } from './gardeDuDessin.js';
+import { axesDuReleve, candidatsLibresParEtapes, estDuComposant, estUnTokenDuComposantHote, tenueParLaDependance, tokensDuComposant } from './nommage.js';
 import {
   layersVisiblesDuVariant, peintureVisible, type LayerLu, type LiaisonLue, type PeintureDInstance, type PeintureEtLiaison, type PeintureLue, type ReleveDeComposant, type VariantLu,
 } from './releve.js';
@@ -135,9 +141,13 @@ function dejaJugee(layer: LayerLu, { calque, champ, indice }: PeintureDInstance)
 export function constatsDesCouleursDInstance(
   releve: ReleveDeComposant, dossier: string | undefined, hote?: ContexteDHote, catalogue?: CatalogueDeReference, verdicts: readonly CouleurDePieceJugee[] = [],
 ): Constat[] {
-  if (dossier === undefined || couleursDeLaPieceSansHote(releve, hote)) return [];
+  const reponses = dossier === undefined && catalogue?.architecture === 'libre' ? catalogue.fonctionDuComposant?.couleursDesPieces : undefined;
+  const libre = reponses !== undefined && Object.values(reponses).includes('composant');
+  if ((dossier === undefined && !libre) || couleursDeLaPieceSansHote(releve, hote)) return [];
   const proprietaire = proprietaireDesTokens(releve, hote);
-  const proposeur = catalogue ? proposeurDuTokenDeLHote(releve, proprietaire, catalogue) : undefined;
+  // En structure libre, les tokens du composant sont ceux que la Configuration lui donne ; un token de l'icône est du composant qu'elle place.
+  const clesDeLHote = libre ? new Set(tokensDuComposant(releve.jeu.nom === proprietaire ? releve : { ...releve, jeu: { ...releve.jeu, nom: proprietaire } }, catalogue!, { types: ['COLOR'] }).map(({ variable }) => variable.cle)) : undefined;
+  const proposeur = catalogue ? (libre ? proposeurLibreDuTokenDeLHote(releve, proprietaire, catalogue) : proposeurDuTokenDeLHote(releve, proprietaire, catalogue)) : undefined;
   // Un aperçu se désigne par le calque peint, le champ et l'indice : un autre tracé de la même icône, ou une autre peinture du même calque, garde son C92.
   const apercus = new Set(verdicts.flatMap(({ verdict, variant, noeuds, champ, indice }) => (verdict === 'apercu' && indice !== undefined ? noeuds.map((noeud) => JSON.stringify([variant, noeud, champ, indice])) : [])));
   const constats: Constat[] = [];
@@ -149,12 +159,15 @@ export function constatsDesCouleursDInstance(
         const traceSousUnePiece = estUnTraceSousUnePiece(layer, emplacement);
         const composantDeLIcone = icone ? layer.instanceDe?.nom : traceSousUnePiece ? emplacement.icone : undefined;
         if (!changee && !(emplacement.inchangee && (icone || traceSousUnePiece))) continue;
+        // Une pièce posée dans le maître d'une pièce (`piece`) répond par le nom de la pièce, une icône ou une pièce de l'hôte par sa ligne.
+        if (libre && reponses![piece ?? cleDeLaPiecePlacee(layer) ?? ''] !== 'composant') continue;
         const { liaison } = emplacement.posee;
         const token = liaison ? joinTokenPath(liaison.variable.collection, liaison.variable.nom) : null;
-        if (token !== null && (estUnTokenDuComposantHote(token, proprietaire, dossier) || dejaJugee(layer, emplacement))) continue;
-        const code = changee && !(token !== null && composantDeLIcone !== undefined && estUnTokenDuComposantHote(token, composantDeLIcone, dossier)) ? 'C88' : 'C92';
+        const duComposant = (nom: string): boolean => (libre ? estDuComposant(liaison!.variable.nom, nom) || estDuComposant(liaison!.variable.nom, nom.split('/')[0]) : estUnTokenDuComposantHote(token!, nom, dossier));
+        if (token !== null && ((libre ? clesDeLHote!.has(liaison!.variable.cle) : estUnTokenDuComposantHote(token, proprietaire, dossier)) || dejaJugee(layer, emplacement))) continue;
+        const code = changee && !(token !== null && composantDeLIcone !== undefined && duComposant(composantDeLIcone)) ? 'C88' : 'C92';
         if (code === 'C92' && apercus.has(JSON.stringify([variant.id, emplacement.calque.id, emplacement.champ, emplacement.indice]))) continue;
-        const origine = token === null ? 'en-dur' : estDansLeDossier(token, dossier) ? 'autre-composant' : 'hors-composant';
+        const origine = token === null ? 'en-dur' : dossier !== undefined && estDansLeDossier(token, dossier) ? 'autre-composant' : 'hors-composant';
         const id = identifiantDeLEmplacement(code, variant, layer, emplacement);
         constats.push({
           id,
@@ -164,9 +177,10 @@ export function constatsDesCouleursDInstance(
             ...(layer.instanceDe ? { composant: layer.instanceDe.nom } : {}), ...(traceSousUnePiece ? { sousInstance: 1, ...(composantDeLIcone === undefined ? {} : { icone: composantDeLIcone }) } : {}),
             calque: emplacement.calque.nom, champ: emplacement.champ, indice: emplacement.indice, origine, ...(token === null ? {} : { token }),
             ...(code === 'C92' ? { surcharge: emplacement.calque.id } : {}),
+            ...(libre ? { declaree: 1 } : {}),
           },
-          ...(token === null ? {} : { gardable: true as const }),
-          ...(code === 'C92' && proposeur ? proposeur(id, variant, layer, emplacement, piece) : {}),
+          ...(token === null || libre ? {} : { gardable: true as const }),
+          ...(proposeur && (code === 'C92' || libre) ? uniquementLaCorrection(proposeur(id, variant, layer, emplacement, piece), code === 'C92') : {}),
         });
       }
     }
@@ -198,6 +212,10 @@ export function sansLesConstatsDesIconesCorrigees(constats: readonly Constat[]):
     || (constat.code === 'C66' && constat.faits.motif === 'couleur-sans-variable' && couvert(constat, layersJuges))
     || (constat.code === 'C66' && constat.faits.motif === 'couleur-hors-premier-plan' && couvert(constat, layersCorriges))));
 }
+
+/** C88 n'a pas de réponse à une question de token : seule sa correction exacte reste. C92 garde l'une ou l'autre. */
+const uniquementLaCorrection = (proposition: { correction: Correction } | { question: Question } | Record<string, never>, avecQuestion: boolean): { correction: Correction } | { question: Question } | Record<string, never> =>
+  'question' in proposition && !avecQuestion ? {} : proposition;
 
 /** Un variant de l'hôte ou d'une de ses pièces : ce que le jugement et la recherche du token lisent. */
 type VariantDeLHote = VariantLu | NonNullable<ReleveDeComposant['wrappers']>[number]['variants'][number];
@@ -281,30 +299,12 @@ function textesSousLInstance(calques: readonly LayerLu[], instance: string): Lay
 }
 
 /**
- * Le token de l'hôte que C92 propose pour une icône posée. Les candidats se cherchent dans l'hôte (le propriétaire des tokens), avec les
- * valeurs d'axe du variant jugé et le nom du layer qui porte l'instance. La correction vise le calque exact de C92 par son identifiant
- * Figma, qui garde la chaîne des instances (`I<instance>;<instance imbriquée>;<calque>`), avec la liaison lue pour `avant`.
+ * Les textes visibles de l'occurrence d'une icône, mémorisés. `sousInstance` : l'identifiant du layer de la pièce posée qui porte le tracé,
+ * dont les textes sont les calques lus sous elle ; `null` pour une icône posée dans le variant, dont les textes sont ceux des layers du variant.
  */
-function proposeurDuTokenDeLHote(releve: ReleveDeComposant, proprietaire: string, catalogue: CatalogueDeReference) {
-  const deLHote: ReleveDeComposant = proprietaire === releve.jeu.nom ? releve : { ...releve, jeu: { ...releve.jeu, nom: proprietaire } };
-  const axes = axesDuReleve(deLHote, catalogue);
-  const tokens = tokensDuComposant(deLHote, catalogue);
-  const candidatsParVariant = new Map<string, readonly (readonly VariableDuCatalogue[])[]>();
+function lecteurDesTextes() {
   const textesParOccurrence = new Map<string, LayerLu[]>();
-  const candidatsDe = (variant: VariantDeLHote, layer: LayerLu, piece: string | null): readonly (readonly VariableDuCatalogue[])[] => {
-    const cle = `${piece ?? ''}\u0000${variant.id}\u0000${layer.nom}`;
-    let connus = candidatsParVariant.get(cle);
-    if (!connus) {
-      connus = ROLES_PROPOSES.map((role) => epuiser(candidatsDeCouleur(axes, tokens, variant, layer, [role])).filter(proposable));
-      candidatsParVariant.set(cle, connus);
-    }
-    return connus;
-  };
-  /**
-   * Les textes visibles de l'occurrence de l'icône. `sousInstance` : l'identifiant du layer de la pièce posée qui porte le tracé, dont les
-   * textes sont les calques lus sous elle ; `null` pour une icône posée dans le variant, dont les textes sont ceux des layers du variant.
-   */
-  const textesDe = (variant: VariantDeLHote, piece: string | null, sousInstance: string | null): LayerLu[] => {
+  return (variant: VariantDeLHote, piece: string | null, sousInstance: string | null): LayerLu[] => {
     const cle = `${piece ?? ''}\u0000${variant.id}\u0000${sousInstance ?? ''}`;
     let textes = textesParOccurrence.get(cle);
     if (!textes) {
@@ -315,6 +315,61 @@ function proposeurDuTokenDeLHote(releve: ReleveDeComposant, proprietaire: string
     }
     return textes;
   };
+}
+
+/** Les peintures unies visibles d'un texte, sur le calque ou sur ses plages. */
+function peinturesDuTexte(texte: LayerLu): PeintureLue[] {
+  const pleines = (peintures: readonly PeintureLue[]): PeintureLue[] => peintures.filter((peinture) => peinture.champ === 'fills' && peinture.type === 'SOLID' && peintureVisible(peinture) && peinture.couleur !== undefined);
+  return [...pleines(texte.peintures), ...(texte.texte?.plages ?? []).flatMap((plage) => pleines(plage.peintures))];
+}
+
+/**
+ * En structure libre, le token que C92 ou C88 propose pour une icône ou une pièce répondue « Couleur de {composant} » (P46, 5.15-F2) : un token
+ * de couleur du composant que le variant admet (`candidatsLibresParEtapes`) et dont la couleur, lue dans les modes du texte, est celle d'un texte
+ * visible de l'occurrence. Un seul candidat donne la correction ; plusieurs, une question ; aucun, ni l'une ni l'autre. Sans texte visible, aucun
+ * candidat : la couleur du texte est le seul repère que le designer a donné.
+ */
+function proposeurLibreDuTokenDeLHote(releve: ReleveDeComposant, proprietaire: string, catalogue: CatalogueDeReference) {
+  const deLHote: ReleveDeComposant = proprietaire === releve.jeu.nom ? releve : { ...releve, jeu: { ...releve.jeu, nom: proprietaire } };
+  const tokens = tokensDuComposant(deLHote, catalogue, { types: ['COLOR'] });
+  const textesDe = lecteurDesTextes();
+  return (id: string, variant: VariantDeLHote, layer: LayerLu, emplacement: PeintureDInstance, piece: string | null): { correction: Correction } | { question: Question } | Record<string, never> => {
+    const lu: VariantLu = { ...variant, layers: variant.layers ?? [], modesEffectifs: variant.modesEffectifs ?? {} } as VariantLu;
+    // Le texte qui sert de repère est celui du variant ; seul le tracé d'une icône sous une pièce posée prend celui de cette pièce, comme C92 en structure UCM.
+    const textes = textesDe(variant, piece, estUnTraceSousUnePiece(layer, emplacement) ? layer.id : null);
+    const candidats = epuiser(candidatsLibresParEtapes(tokens, 'COLOR', variant)).map(({ variable }) => variable).filter((variable) => {
+      if (variable.etat !== 'presente') return false;
+      return textes.some((texte) => {
+        const couleur = couleurDeLiaison(catalogue, lu, combinaisonDuLayer(lu, texte, combinaisonDesModesParDefaut(catalogue), catalogue), variable.cle);
+        return couleur !== 'mode-illisible' && peinturesDuTexte(texte).some((peinture) => memeCouleurResolue(couleur, peinture.couleur!, peinture.opacite));
+      });
+    });
+    if (candidats.length === 0) return {};
+    if (candidats.length > 1) return { question: { id, candidats: candidats.map(({ cle, nom }) => ({ cle, nom })) } };
+    return { correction: correctionDeCouleurDIcone({ variant, layer, emplacement }, id, candidats[0], `Vous avez choisi que ${estUneIconeCertaine(layer) ? 'cette icône' : 'ce composant placé'} prenne la couleur de ${proprietaire}. Le token garde la couleur du texte du variant.`) };
+  };
+}
+
+/**
+ * Le token de l'hôte que C92 propose pour une icône posée. Les candidats se cherchent dans l'hôte (le propriétaire des tokens), avec les
+ * valeurs d'axe du variant jugé et le nom du layer qui porte l'instance. La correction vise le calque exact de C92 par son identifiant
+ * Figma, qui garde la chaîne des instances (`I<instance>;<instance imbriquée>;<calque>`), avec la liaison lue pour `avant`.
+ */
+function proposeurDuTokenDeLHote(releve: ReleveDeComposant, proprietaire: string, catalogue: CatalogueDeReference) {
+  const deLHote: ReleveDeComposant = proprietaire === releve.jeu.nom ? releve : { ...releve, jeu: { ...releve.jeu, nom: proprietaire } };
+  const axes = axesDuReleve(deLHote, catalogue);
+  const tokens = tokensDuComposant(deLHote, catalogue);
+  const candidatsParVariant = new Map<string, readonly (readonly VariableDuCatalogue[])[]>();
+  const candidatsDe = (variant: VariantDeLHote, layer: LayerLu, piece: string | null): readonly (readonly VariableDuCatalogue[])[] => {
+    const cle = `${piece ?? ''}\u0000${variant.id}\u0000${layer.nom}`;
+    let connus = candidatsParVariant.get(cle);
+    if (!connus) {
+      connus = ROLES_PROPOSES.map((role) => epuiser(candidatsDeCouleur(axes, tokens, variant, layer, [role])).filter(proposable));
+      candidatsParVariant.set(cle, connus);
+    }
+    return connus;
+  };
+  const textesDe = lecteurDesTextes();
   return (id: string, variant: VariantDeLHote, layer: LayerLu, emplacement: PeintureDInstance, piece: string | null): { correction: Correction } | { question: Question } => {
     const [icones, premiersPlans] = candidatsDe(variant, layer, piece);
     const role = icones.length > 0 ? 'icon' : 'foreground';

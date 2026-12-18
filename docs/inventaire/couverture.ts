@@ -80,8 +80,8 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
   ],
   "export ./controles": [
     {
-      motif: "La fonction du composant que le designer déclare sert à la Configuration d'Architect.",
-      noms: ["CHAMPS_DE_LA_FONCTION", "fonctionAConfigurer", "fonctionAvecLaReponse", "lireLaFonction"],
+      motif: "La fonction du composant que le designer déclare, avec la couleur de ses icônes et composants placés, sert à la Configuration d'Architect.",
+      noms: ["CHAMPS_DE_LA_FONCTION", "cleDeLaPiecePlacee", "fonctionAConfigurer", "fonctionAvecLaCouleur", "fonctionAvecLaReponse", "lireLaFonction", "piecesPlacees"],
     },
     {
       motif: "Les listes de mots des variantes servent à la Configuration d'Architect.",

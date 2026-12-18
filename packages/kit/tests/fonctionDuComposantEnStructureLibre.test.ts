@@ -144,7 +144,7 @@ test('C53 : sans valeur désactivée, ou avec « Aucune », toutes les variantes
 test('fonctionAConfigurer : les propriétés de variante avec leurs valeurs, puis les calques du focus, propres au focus en premier', () => {
   const releve = bouton({ texte: true });
   assert.deepEqual(fonctionAConfigurer(releve, undefined), {
-    proprietes: [{ nom: 'Etat', valeurs: ETATS }, { nom: 'Taille', valeurs: TAILLES }], calques: [],
+    proprietes: [{ nom: 'Etat', valeurs: ETATS }, { nom: 'Taille', valeurs: TAILLES }], calques: [], placees: [],
   });
   assert.deepEqual(fonctionAConfigurer(releve, { proprieteDesEtats: 'Etat' }).calques, []);
   assert.deepEqual(fonctionAConfigurer(releve, { proprieteDesEtats: 'Etat', valeurDuFocus: 'clavier' }).calques, ['halo', 'Bouton', 'contour']);

@@ -256,9 +256,28 @@ sans le calque choisi, jamais avec « Aucun anneau » ou sans valeur du focus. L
 de l'anneau choisi se mesure comme en UCM, et aucun autre contour ne se mesure hors UCM. Les variantes
 de la valeur désactivée sortent des mesures de contraste et C53 les compte.
 
+Sous les quatre listes, l'intertitre « Icônes et composants placés dans {nom} » ouvre une
+ligne par icône ou composant que les variantes de l'hôte posent. Une icône (nom d'icône
+certain, `estUneIconeCertaine`) a pour ligne le nom de son layer : une icône échangée par
+une propriété d'instance garde une seule ligne, dont le détail liste les composants
+placés (« Instance de {composant} »). Un autre composant placé a pour ligne son nom, avec
+« Composant de ce fichier, {n} variantes de {nom} le contiennent » (« d'une library »
+pour un composant distant). Chaque ligne a deux réponses, « Couleur de {nom} » et
+« Sa couleur », sans réponse au départ. Elles se rangent dans `fonction.couleursDesPieces`
+(clé de la ligne, `composant` ou `sienne`) par `ranger-couleur-de-piece`, avec les mêmes
+règles que `ranger-fonction`. Hors UCM, une ligne à « Couleur de {nom} » ouvre C92 (icône)
+et C88 (composant) : la couleur peinte qui n'est liée à aucun token de {nom} (les tokens que
+l'onglet Composants lui donne) est signalée. Quand un seul token de {nom} que la variante
+admet a la couleur d'un texte visible de la variante, la carte porte une correction exacte,
+décochée, « Relier 1 icône au token du texte de {nom} » ; plusieurs tokens donnent, pour
+C92, une question qui les liste ; aucun, le constat seul. Une ligne à « Sa couleur » ou sans
+réponse ne juge rien, et ces constats ne portent pas Garder : la réponse « Sa couleur » le
+remplace. C87 reste fermé hors UCM : le verdict de la couleur d'un maître de pièce vient du
+dossier des composants UCM.
+
 Le message `configuration` porte `collections` (absent en structure UCM), leurs
 `groupes`, le `composant` analysé, les `composants` réglés, le `choixDuFichier`,
-les `variantes` avec leurs listes de mots et la `fonction` à configurer (propriétés avec leurs valeurs, calques du focus) en structure libre. En structure UCM,
+les `variantes` avec leurs listes de mots et la `fonction` à configurer (propriétés avec leurs valeurs, calques du focus, icônes et composants placés) en structure libre. En structure UCM,
 seul `composant` accompagne les réglages communs quand une analyse existe.
 `ranger-mot` range un choix.
 La section Autres composants liste les autres choix propres, repliés avec leur
