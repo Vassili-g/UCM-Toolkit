@@ -157,6 +157,25 @@ function ouvrirDesJeux() {
   ];
 }
 
+/** Les écarts gardés (5.17) : le constat rendu avec `garde: 'oui'` quitte les cartes à faire pour la section Gardés. */
+const estGarde = (constat) => constat.faits.garde === 'oui';
+function ouvrirDesEcartsGardes(lu, tous) {
+  const constats = tous.filter((constat) => !estGarde(constat));
+  const gardes = tous.filter(estGarde);
+  return [
+    preferences(), releve(donneesDuReleve(lu)),
+    { message: { type: 'declaration', architecture: 'absente' } },
+    { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
+    { message: { type: 'structure', demande: 1, constats, corrections: [], ignores: { constats: [], roles: [], gardes } }, attendre: '#panneau-a-appliquer .intertitre-structure' },
+  ];
+}
+
+/** Une règle d'alias dont deux variables de Couleurs ont la valeur saisie de lien/visite dans les deux modes : la carte pose la question. */
+const avecDeuxBleus = {
+  ...catalogueDeRegle,
+  variables: [...catalogueDeRegle.variables, { cle: 'azur', nom: 'azur/500', collection: 'couleurs-regle', type: 'COLOR', etat: 'presente', valeurs: { valeur: { valeur: BLEU } } }],
+};
+
 function ouvrir(styles, architecture, declaration = architecture, physiques = false) {
   const lu = physiques ? catalogueDefaillant : catalogue;
   const constats = [...(physiques ? constatsPhysiques() : []), ...controlerLesStyles({ styles, catalogue: lu, architecture })];
@@ -218,6 +237,24 @@ const ETATS = [
     id: 't-jeux-de-styles-hors-ucm', titre: 'Jeu de styles et texte avec une espace, à vérifier', quand: 'Graisse est cochée pour les jeux de styles, la règle des espaces est cochée ; Tablette/Titre/Grand est en Regular, Bureau et Mobile en Bold ; Contenu/bouton/envoyer finit par une espace en mode Clair.',
     regarder: 'Textes compte deux cartes à vérifier. La première nomme Tablette / Titre / Grand : « La graisse de ce style est Regular. Les autres styles du jeu Titre/Grand ont la graisse Bold. Vous avez choisi une graisse identique dans chaque jeu. », le geste « Changez la graisse du style dans Figma ou cliquez sur « Garder cette différence » si elle est voulue » et le seul bouton Garder cette différence. La seconde nomme la variable Contenu / bouton / envoyer : « Le texte de cette variable finit par une espace dans le mode Clair. Vous avez choisi des textes sans espace au début ni à la fin. », le geste « Retirez l’espace dans la fenêtre Variables ou cliquez sur « Garder cette espace » si elle est voulue » et les boutons Ouvrir la fiche et Garder cette espace. Aucune pastille de collection ni de rôle, aucun bouton Ignorer, aucune case.',
     existe: true, atteinte: ouvrirDesJeux(),
+  },
+  {
+    id: 't-regle-d-alias-plusieurs-candidates', titre: 'Règle d’alias cochée, deux variables de même valeur', quand: 'lien/visite garde la valeur de bleu/500 dans clair et sombre, et azur/500 a la même valeur dans Couleurs.',
+    regarder: 'Alias compte une carte question sur Mode/lien/visite, à tête de question : « Cette couleur a une valeur saisie directement dans les modes clair et sombre. Vous avez choisi que chaque couleur de Mode soit un alias d’une variable de Couleurs. Plusieurs variables de Couleurs ont cette valeur. », le geste « Choisissez la variable de Couleurs que cette couleur doit viser » et deux réponses, Viser Couleurs/azur/500 et Viser Couleurs/bleu/500, sans aucune cochée. Choisir est grisé tant qu’aucune réponse n’est choisie. Aucun bouton Ignorer, aucune case.',
+    existe: true, atteinte: ouvrirUneRegle(avecDeuxBleus),
+  },
+  {
+    id: 't-paire-gardee-hors-ucm', titre: 'Paire de groupes comparée, un lien gardé', quand: 'Mode/clair et Mode/sombre sont à Comparer ; le lien de sombre/degrade/debut est gardé, les deux noms d’un seul côté restent à vérifier.',
+    regarder: 'Modes compte deux cartes à vérifier, avec Garder cette différence en bouton principal. Sous les constats, l’intertitre Gardés tels quels ouvre une carte à tête verte « Gardé tel quel » sur Mode/sombre/degrade/debut, dont le seul bouton est Ne plus garder. Alias ne compte plus de carte à faire.',
+    existe: true, atteinte: ouvrirDesEcartsGardes(enHexa(cataloguePaire), controlerLesPairesDeGroupes(cataloguePaire, [{ ...COMPARER, exceptions: ['alias:sombre/degrade/debut'] }], { gardes: true })),
+  },
+  {
+    id: 't-jeux-gardes-hors-ucm', titre: 'Jeu de styles gardé, texte avec une espace à vérifier', quand: 'La graisse de Tablette/Titre/Grand est gardée ; Contenu/bouton/envoyer finit par une espace en mode Clair et reste à vérifier.',
+    regarder: 'Textes compte une carte à vérifier, sur Contenu / bouton / envoyer, avec Garder cette espace en bouton principal à côté d’Ouvrir la fiche. Sous les constats, l’intertitre Gardés tels quels ouvre une carte à tête verte « Gardé tel quel » sur Tablette / Titre / Grand, dont le seul bouton est Ne plus garder.',
+    existe: true, atteinte: ouvrirDesEcartsGardes(catalogueDeJeux, [
+      ...controlerLesJeuxDeStyles(stylesDuJeu, { ...CHOIX_DES_JEUX, exceptions: [{ style: 'Tablette/Titre/Grand', champ: 'graisse' }] }, 'libre', { gardes: true }),
+      ...controlerLesEspaces(catalogueDeJeux, CHOIX_DES_JEUX),
+    ]),
   },
   {
     id: 't-regle-d-alias-sans-correction', titre: 'Règle d’alias cochée, valeur sans variable de même valeur', quand: 'lien/visite garde une couleur qu’aucune variable de Couleurs n’a.',

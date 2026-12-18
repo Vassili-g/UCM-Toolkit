@@ -5,7 +5,9 @@
  * `reglesDAliasProposees` lit un couple de collections là où une variable de la première est un alias d'une variable de la seconde.
  * `controlerLesAliasAttendus` juge les règles cochées : chaque variable visée qui, dans un mode, porte une valeur saisie ou un alias
  * hors de Y reçoit un constat C63 de genre `alias-attendu`, avec une correction par mode à valeur saisie quand une seule variable de Y,
- * de même type, a exactement la même valeur dans son mode par défaut. Une règle dont une collection n'est plus lue ne juge rien.
+ * de même type, a exactement la même valeur dans son mode par défaut. Quand au moins deux variables de Y ont la valeur saisie dans chaque
+ * mode saisi, le constat pose la question « laquelle viser » ; `corrigerLaQuestionDAlias` en tire les corrections. Une règle dont une
+ * collection n'est plus lue ne juge rien.
  */
 import { memeCouleur } from './gardeDuDessin.js';
 import { candidatDeLongueur } from './candidatsDeLongueur.js';
@@ -132,6 +134,32 @@ function candidatsDeLaValeur(
   });
 }
 
+/** Les variables que toutes les listes ont en commun, dans l'ordre de la première. */
+function candidatesCommunes(listes: readonly (readonly VariableDuCatalogue[])[]): VariableDuCatalogue[] {
+  const [premiere = [], ...suite] = listes;
+  return premiere.filter((cible) => suite.every((liste) => liste.some(({ cle }) => cle === cible.cle)));
+}
+
+/**
+ * Une correction `alias-de-mode` par mode à valeur saisie, vers la variable que `cibles` donne pour ce mode. Un mode sans cible, ou dont la
+ * valeur n'est plus saisie, ne reçoit rien. C'est la seule forme de la correction : la carte à une candidate et la réponse du designer s'en servent.
+ */
+function correctionsVers(
+  catalogue: CatalogueDeReference, constat: Constat, variable: VariableDuCatalogue, saisis: readonly { id: string; nom: string }[], cibles: ReadonlyMap<string, VariableDuCatalogue>,
+): Correction[] {
+  return saisis.flatMap(({ id: mode, nom: nomDuMode }): Correction[] => {
+    const cible = cibles.get(mode);
+    const entree = variable.valeurs?.[mode];
+    if (!cible || !entree || !('valeur' in entree)) return [];
+    const collectionDeLaCible = collectionParCle(catalogue, cible.collection)!;
+    return [{
+      id: `${constat.id}:${mode}`, sorte: 'alias-de-mode', cible: { variable: variable.cle, mode }, avant: null,
+      apres: { cle: cible.cle, nom: cheminComplet(cible.nom, collectionDeLaCible), collection: collectionDeLaCible.nom },
+      aRelire: { axes: { mode: nomDuMode }, regle: `La valeur saisie de ${variable.nom} dans ce mode est celle de ${cible.nom}.`, avant: null, valeurSaisie: entree.valeur as ValeurSaisie },
+    }];
+  });
+}
+
 /** Le détail du constat : ce qui reste à faire dans chaque mode, du premier au dernier mode de la collection. */
 function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleDAlias, variable: VariableDuCatalogue, cibles: ReadonlySet<string>, variablesDeLaCible: readonly VariableDuCatalogue[]): Constat | null {
   const collection = collectionParCle(catalogue, variable.collection);
@@ -155,24 +183,19 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleDAlias, v
       ...(ailleurs.length === 0 ? {} : { modesAilleurs: ailleurs.join(', '), nombreAilleurs: ailleurs.length }),
     },
   };
-  const corrections: Correction[] = [];
-  for (const { id: mode, nom: nomDuMode } of saisis) {
-    const trouves = candidatsDeLaValeur(catalogue, variable, mode, variablesDeLaCible);
-    // Une collection lue en partie (une library dont seules les cibles d'alias sont lues) ne prouve pas qu'une autre variable n'a pas la même valeur.
-    const partielle = variablesDeLaCible.some((cible) => collectionParCle(catalogue, cible.collection)?.lectureEnPartie === true);
-    if (trouves === null) continue;
-    if (trouves.length > 1) { constat.faits.candidats = trouves.length; continue; }
-    if (trouves.length === 0 || partielle) continue;
-    const [cible] = trouves;
-    const collectionDeLaCible = collectionParCle(catalogue, cible.collection)!;
-    corrections.push({
-      id: `${id}:${mode}`, sorte: 'alias-de-mode', cible: { variable: variable.cle, mode }, avant: null,
-      apres: { cle: cible.cle, nom: cheminComplet(cible.nom, collectionDeLaCible), collection: collectionDeLaCible.nom },
-      aRelire: { axes: { mode: nomDuMode }, regle: `La valeur saisie de ${variable.nom} dans ce mode est celle de ${cible.nom}.`, avant: null, valeurSaisie: (variable.valeurs![mode] as { valeur: ValeurSaisie }).valeur },
-    });
-  }
+  // Une collection lue en partie (une library dont seules les cibles d'alias sont lues) ne prouve pas qu'une autre variable n'a pas la même valeur.
+  const partielle = variablesDeLaCible.some((cible) => collectionParCle(catalogue, cible.collection)?.lectureEnPartie === true);
+  const trouvees = saisis.map(({ id: mode }) => candidatsDeLaValeur(catalogue, variable, mode, variablesDeLaCible));
+  const listes = trouvees.filter((trouves): trouves is VariableDuCatalogue[] => trouves !== null);
+  if (listes.some((trouves) => trouves.length > 1)) constat.faits.candidats = Math.max(...listes.map((trouves) => trouves.length));
+  if (partielle || ailleurs.length > 0 || listes.length !== saisis.length) return constat;
   // Une correction ne se propose que pour tous les modes à valeur saisie : un seul mode corrigé laisserait la carte à moitié faite.
-  if (corrections.length > 0 && corrections.length === saisis.length && ailleurs.length === 0) constat.corrections = corrections;
+  if (listes.every((trouves) => trouves.length === 1)) {
+    constat.corrections = correctionsVers(catalogue, constat, variable, saisis, new Map(saisis.map(({ id: mode }, rang) => [mode, listes[rang][0]])));
+    return constat;
+  }
+  const communes = candidatesCommunes(listes);
+  if (communes.length > 1) constat.question = { id, candidats: communes.map((cible) => ({ cle: cible.cle, nom: cheminComplet(cible.nom, collectionParCle(catalogue, cible.collection)!) })) };
   return constat;
 }
 
@@ -196,4 +219,26 @@ export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regle
     }
   }
   return constats;
+}
+
+/**
+ * Les corrections que la réponse du designer rend exactes pour une carte `alias-attendu` qui pose la question : `choix` est la clé d'une
+ * variable que la question propose. Chaque mode à valeur saisie prend un alias vers elle, avec la forme de la correction à une candidate.
+ * Un autre constat, un choix hors de la question ou une règle qui ne juge plus rien ne rend rien.
+ */
+export function corrigerLaQuestionDAlias(catalogue: CatalogueDeReference, constat: Constat, choix: string): Correction[] {
+  if (constat.faits.genre !== 'alias-attendu' || !constat.question?.candidats.some(({ cle }) => cle === choix)) return [];
+  const source = typeof constat.faits.collection === 'string' ? constat.faits.collection : '';
+  const cible = typeof constat.faits.cible === 'string' ? constat.faits.cible : '';
+  const regle: RegleDAlias = { source, cible, type: constat.faits.sorte === 'couleur' ? 'COLOR' : null };
+  const variable = variableParCle(catalogue, String(constat.faits.cle));
+  const visee = variableParCle(catalogue, choix);
+  if (!variable || !visee || variable.etat !== 'presente' || visee.etat !== 'presente') return [];
+  const refait = controlerLesAliasAttendus(catalogue, [regle]).find(({ id }) => id === constat.id);
+  if (!refait?.question?.candidats.some(({ cle }) => cle === choix)) return [];
+  const saisis = (collectionParCle(catalogue, variable.collection)?.modes ?? []).filter(({ id }) => {
+    const entree = variable.valeurs?.[id];
+    return entree !== undefined && 'valeur' in entree && entree.valeur !== null;
+  });
+  return correctionsVers(catalogue, constat, variable, saisis, new Map(saisis.map(({ id }) => [id, visee])));
 }

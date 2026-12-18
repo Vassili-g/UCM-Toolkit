@@ -23,7 +23,7 @@ import { memeLongueur, pixelsDeLaLongueur } from './styles.js';
 import { CHAMPS_DES_STYLES } from '../referentiel/architecture.js';
 import { collectionParCle, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
-import { cheminDe } from './pairesDeGroupes.js';
+import { cheminDe, FAIT_GARDE } from './pairesDeGroupes.js';
 
 type ChampDuReferentiel = (typeof CHAMPS_DES_STYLES.texte)[number]['champ'];
 
@@ -176,8 +176,11 @@ export function jeuxProposes(jeux: readonly JeuDeStyles[], choix: ChoixDesJeux):
 
 const estGardee = (choix: ChoixDesJeux, style: string, champ: ChampDeJeu): boolean => choix.exceptions.some((exception) => estUneException(exception) && exception.style === style && exception.champ === champ);
 
-/** Les C63 `style-hors-du-jeu` : un par style dont un champ coché diffère, dans l'ordre des jeux, des champs puis des styles. */
-export function controlerLesJeuxDeStyles(styles: readonly StyleLocalLu[], choix: ChoixDesJeux, architecture: 'ucm' | 'libre' = 'libre'): Constat[] {
+/**
+ * Les C63 `style-hors-du-jeu` : un par style dont un champ coché diffère, dans l'ordre des jeux, des champs puis des styles. Avec `gardes`,
+ * un écart dont l'exception est rangée est rendu aussi, marqué `garde: 'oui'` ; sans lui, une exception retire la carte.
+ */
+export function controlerLesJeuxDeStyles(styles: readonly StyleLocalLu[], choix: ChoixDesJeux, architecture: 'ucm' | 'libre' = 'libre', options: { readonly gardes?: boolean } = {}): Constat[] {
   if (architecture !== 'libre' || choix.champs.length === 0) return [];
   const constats: Constat[] = [];
   for (const jeu of jeuxDeStyles(styles)) {
@@ -187,14 +190,15 @@ export function controlerLesJeuxDeStyles(styles: readonly StyleLocalLu[], choix:
       const majorite = valeurs.find((valeur) => valeurs.filter((autre) => memeValeur(autre, valeur)).length * 2 > valeurs.length);
       jeu.styles.forEach((style, rang) => {
         if (majorite !== undefined && memeValeur(valeurs[rang], majorite)) return;
-        if (estGardee(choix, style.nom, cle)) return;
+        const gardee = estGardee(choix, style.nom, cle);
+        if (gardee && options.gardes !== true) return;
         const autres = valeurs.filter((_, place) => place !== rang);
         const dAccord = autres.every((valeur) => memeValeur(valeur, autres[0]));
         constats.push({
           id: `C63:${style.id}:style-hors-du-jeu:${cle}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
           faits: {
             genre: 'style-hors-du-jeu', style: style.nom, jeu: jeu.nom, champ: cle, nature: valeurs[rang].nature, valeur: valeurs[rang].valeur, autresDAccord: dAccord ? 'oui' : 'non',
-            ...(dAccord ? { natureDesAutres: autres[0].nature, valeurDesAutres: autres[0].valeur } : {}),
+            ...(dAccord ? { natureDesAutres: autres[0].nature, valeurDesAutres: autres[0].valeur } : {}), ...(gardee ? FAIT_GARDE : {}),
           },
         });
       });
@@ -222,15 +226,16 @@ function textesDuFichier(catalogue: CatalogueDeReference): { variable: VariableD
 /** Le nombre de valeurs de texte qui commencent ou finissent par une espace, exceptions comprises. */
 export const compterLesEspaces = (catalogue: CatalogueDeReference): number => textesDuFichier(catalogue).filter(({ texte }) => ESPACE_AU_BORD.test(texte)).length;
 
-/** Les C63 `texte-avec-espace` : un par valeur, dans l'ordre du catalogue puis des modes. */
-export function controlerLesEspaces(catalogue: CatalogueDeReference, choix: ChoixDesJeux): Constat[] {
+/** Les C63 `texte-avec-espace` : un par valeur, dans l'ordre du catalogue puis des modes. `gardes` : comme pour les jeux de styles. */
+export function controlerLesEspaces(catalogue: CatalogueDeReference, choix: ChoixDesJeux, options: { readonly gardes?: boolean } = {}): Constat[] {
   if (catalogue.architecture !== 'libre' || !choix.espaces) return [];
   return textesDuFichier(catalogue).filter(({ texte }) => ESPACE_AU_BORD.test(texte)).flatMap(({ variable, mode, texte }) => {
     const nom = cheminDe(catalogue, variable);
-    if (choix.exceptions.some((exception) => !estUneException(exception) && exception.variable === nom && exception.mode === mode)) return [];
+    const gardee = choix.exceptions.some((exception) => !estUneException(exception) && exception.variable === nom && exception.mode === mode);
+    if (gardee && options.gardes !== true) return [];
     return [{
       id: `C63:${variable.cle}:texte-avec-espace:${mode}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
-      faits: { genre: 'texte-avec-espace', variable: nom, cle: variable.cle, mode, debut: /^\p{Zs}/u.test(texte) ? 'oui' : 'non', fin: /\p{Zs}$/u.test(texte) ? 'oui' : 'non' },
+      faits: { genre: 'texte-avec-espace', variable: nom, cle: variable.cle, mode, debut: /^\p{Zs}/u.test(texte) ? 'oui' : 'non', fin: /\p{Zs}$/u.test(texte) ? 'oui' : 'non', ...(gardee ? FAIT_GARDE : {}) },
     } satisfies Constat];
   });
 }
@@ -275,4 +280,10 @@ export const cocherLesEspaces = (choix: ChoixDesJeux, coche: boolean): ChoixDesJ
 export function ajouterUneExceptionDeJeu(choix: ChoixDesJeux, exception: ExceptionDeJeu): ChoixDesJeux {
   const active = estUneException(exception) ? choix.champs.includes(exception.champ) : choix.espaces;
   return active ? lireLeChoixDesJeux({ ...choix, exceptions: [...choix.exceptions, exception] }) : choix;
+}
+
+/** Retire une exception du choix : la carte de l'écart revient. Une exception inconnue ne change rien. */
+export function retirerUneExceptionDeJeu(choix: ChoixDesJeux, exception: ExceptionDeJeu): ChoixDesJeux {
+  const cle = cleDeLException(exception);
+  return lireLeChoixDesJeux({ ...choix, exceptions: choix.exceptions.filter((autre) => cleDeLException(autre) !== cle) });
 }

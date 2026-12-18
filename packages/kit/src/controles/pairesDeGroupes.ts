@@ -182,6 +182,15 @@ export function ajouterUneException(rangees: readonly ChoixDePaire[], collection
   )));
 }
 
+/** Retire une exception de la paire : la carte de l'écart revient. Une paire absente ou une exception inconnue ne change rien. */
+export function retirerUneException(rangees: readonly ChoixDePaire[], collection: string, a: string, b: string, exception: string): ChoixDePaire[] {
+  const [premier, second] = a < b ? [a, b] : [b, a];
+  return lireLesChoixDePaires(rangees.map((rangee) => (
+    rangee.collection === collection && rangee.a === premier && rangee.b === second
+      ? { ...rangee, exceptions: rangee.exceptions.filter((autre) => autre !== exception) } : rangee
+  )));
+}
+
 /** La distance d'édition de Levenshtein entre deux textes. */
 function distance(a: string, b: string): number {
   let precedente = Array.from({ length: b.length + 1 }, (_, rang) => rang);
@@ -217,7 +226,15 @@ interface CoteDeLaPaire {
   readonly noms: NomsDuGroupe;
 }
 
-function constatsDuCote(catalogue: CatalogueDeReference, choix: ChoixDePaire, ici: CoteDeLaPaire, la: CoteDeLaPaire, clesDeLaCollection: ReadonlySet<string>): Constat[] {
+/** Le fait que porte un constat dont l'exception est rangée, quand le contrôle rend aussi les écarts gardés. */
+export const FAIT_GARDE = { garde: 'oui' } as const;
+
+/** Vrai quand le constat rend un écart dont l'exception est rangée (paires de groupes, jeux de styles, espaces). */
+export const estUnEcartGarde = (constat: Pick<Constat, 'faits'>): boolean => constat.faits.garde === FAIT_GARDE.garde;
+
+function constatsDuCote(
+  catalogue: CatalogueDeReference, choix: ChoixDePaire, ici: CoteDeLaPaire, la: CoteDeLaPaire, clesDeLaCollection: ReadonlySet<string>, avecLesGardes: boolean,
+): Constat[] {
   const constats: Constat[] = [];
   const identite = JSON.stringify([choix.collection, choix.a, choix.b]);
   const enTete = { collection: choix.collection, groupeA: choix.a, groupeB: choix.b, groupe: dernierSegment(ici.groupe), autreGroupe: dernierSegment(la.groupe) };
@@ -234,23 +251,25 @@ function constatsDuCote(catalogue: CatalogueDeReference, choix: ChoixDePaire, ic
       const segments = segmentsDe(catalogue, cible);
       if (segments.length <= tete.length || !tete.every((segment, rang) => segments[rang] === segment)) continue;
       const exception = `alias:${chemin}`;
-      if (!choix.exceptions.includes(exception)) {
+      const gardee = choix.exceptions.includes(exception);
+      if (!gardee || avecLesGardes) {
         constats.push({
           id: `C63:${variable.cle}:alias-entre-groupes:${identite}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
-          faits: { genre: 'alias-entre-groupes', variable: cheminDe(catalogue, variable), cle: variable.cle, cible: cheminDe(catalogue, cible), exception, ...enTete },
+          faits: { genre: 'alias-entre-groupes', variable: cheminDe(catalogue, variable), cle: variable.cle, cible: cheminDe(catalogue, cible), exception, ...enTete, ...(gardee ? FAIT_GARDE : {}) },
         });
       }
       break;
     }
     if (la.noms.has(nom)) continue;
     const exception = `nom:${chemin}`;
-    if (choix.exceptions.includes(exception)) continue;
+    const gardee = choix.exceptions.includes(exception);
+    if (gardee && !avecLesGardes) continue;
     const proche = nomLePlusProche(nom, seulsDeLAutre);
     constats.push({
       id: `C63:${variable.cle}:nom-d-un-seul-cote:${identite}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
       faits: {
         genre: 'nom-d-un-seul-cote', variable: cheminDe(catalogue, variable), cle: variable.cle, nom, exception, ...enTete,
-        ...(proche === null ? {} : { proche: cheminDe(catalogue, la.noms.get(proche)!) }),
+        ...(proche === null ? {} : { proche: cheminDe(catalogue, la.noms.get(proche)!) }), ...(gardee ? FAIT_GARDE : {}),
       },
     });
   }
@@ -259,9 +278,10 @@ function constatsDuCote(catalogue: CatalogueDeReference, choix: ChoixDePaire, ic
 
 /**
  * Les constats des paires à « Comparer », dans l'ordre des choix rangés puis du catalogue : d'abord ceux du groupe `a`, puis ceux du groupe
- * `b`. Hors structure libre, aucun choix ne s'applique ; une paire dont un groupe n'a plus de variable ne juge rien.
+ * `b`. Hors structure libre, aucun choix ne s'applique ; une paire dont un groupe n'a plus de variable ne juge rien. Avec `gardes`, un écart
+ * dont l'exception est rangée est rendu aussi, marqué `garde: 'oui'` ; sans lui, une exception retire la carte.
  */
-export function controlerLesPairesDeGroupes(catalogue: CatalogueDeReference, choix: readonly ChoixDePaire[]): Constat[] {
+export function controlerLesPairesDeGroupes(catalogue: CatalogueDeReference, choix: readonly ChoixDePaire[], options: { readonly gardes?: boolean } = {}): Constat[] {
   if (catalogue.architecture !== 'libre') return [];
   const constats: Constat[] = [];
   for (const paire of choix) {
@@ -273,7 +293,7 @@ export function controlerLesPairesDeGroupes(catalogue: CatalogueDeReference, cho
     const a: CoteDeLaPaire = { groupe: paire.a, noms: nomsDuGroupe(catalogue, variables, paire.a) };
     const b: CoteDeLaPaire = { groupe: paire.b, noms: nomsDuGroupe(catalogue, variables, paire.b) };
     if (a.noms.size === 0 || b.noms.size === 0) continue;
-    constats.push(...constatsDuCote(catalogue, paire, a, b, cles), ...constatsDuCote(catalogue, paire, b, a, cles));
+    constats.push(...constatsDuCote(catalogue, paire, a, b, cles, options.gardes === true), ...constatsDuCote(catalogue, paire, b, a, cles, options.gardes === true));
   }
   return constats;
 }

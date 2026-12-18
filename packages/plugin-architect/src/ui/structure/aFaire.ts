@@ -7,7 +7,8 @@
  * Ignorer (Q6) : la carte d'un rôle absent d'une palette offre sous « ⋯ » Ignorer pour cette palette et Ignorer dans tout le fichier ;
  * l'un et l'autre ouvrent le champ Justification d'abord, et le second clic, avec un texte, ignore.
  * Les constats ignorés pour leur palette et les rôles ignorés partout se rangent sous l'intertitre Ignorés, en cartes muettes, chacune
- * avec « Ne plus ignorer ».
+ * avec « Ne plus ignorer ». Les écarts de paire et de jeu que le designer a gardés (5.17) ont leur section Gardés avant les Ignorés : la carte
+ * gardée du mode Composant, tête « Gardé tel quel », avec « Ne plus garder » pour seule action.
  *
  * Tant que les constats affichés sont ceux de la révision précédente (`figer`), les actions qui envoient un geste au sandbox sont
  * grisées : un geste sur un constat périmé écrirait ou relirait pour rien. La carte est dessinée de nouveau, elle ne porte aucun état.
@@ -20,7 +21,7 @@ import { creerCarteAvecJustification, afficherLaJustification } from '../ignores
 import type { JustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { TEXTES } from '../textes';
 import { creerHoteDeCartes, type CarteDeSection } from '../virtualisation';
-import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure, carteDuConstatIgnore, carteDuRoleIgnore, choixDeLaReponse, creerIntertitre, sEcrit } from './carte';
+import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure, carteDuConstatGarde, carteDuConstatIgnore, carteDuRoleIgnore, choixDeLaReponse, creerIntertitre, sEcrit } from './carte';
 import { GROUPES_DES_CARTES, type ConstatAFaire, type GroupeDeCarte, type GroupeDeConstat } from './lecture';
 
 /** Les actions d'une carte à faire qui ignorent : le champ Justification les précède toutes. */
@@ -30,6 +31,8 @@ const ACTIONS_QUI_IGNORENT: readonly string[] = ['ignorer', ACTIONS_DE_STRUCTURE
 export interface IgnoresLus {
   readonly constats: readonly ConstatAFaire[];
   readonly roles: readonly string[];
+  /** Les écarts de paire et de jeu gardés (5.17) : leur section précède les Ignorés. Absents, aucune section. */
+  readonly gardes?: readonly ConstatAFaire[];
   readonly justifications?: JustificationsDesIgnores;
   readonly justificationsDesRoles?: Readonly<Record<string, string>>;
 }
@@ -48,6 +51,8 @@ export interface GestesDIgnorer {
   readonly garderUnEcart?: (constat: string) => void;
   /** Garde le style qui diffère de son jeu ou le texte qui a une espace au bord (5.14) ; absent, la carte reste sans bouton Garder qui écrive. */
   readonly garderUnEcartDeJeu?: (constat: string) => void;
+  /** Retire l'exception d'un écart gardé, paire ou jeu (5.17) ; absent, la carte gardée reste sans « Ne plus garder » qui écrive. */
+  readonly nePlusGarderUnEcart?: (constat: string) => void;
 }
 
 export interface AFaire {
@@ -130,6 +135,14 @@ export function monterAFaire(
     return element;
   }
 
+  function dessinerLaCarteGardee(constat: ConstatAFaire): HTMLElement {
+    const element = creerCarteDeConstat(carteDuConstatGarde(constat, { inactif: figees, horsUcm: horsUcm() }), {
+      action: (id) => { if (id === ACTIONS_DE_STRUCTURE.nePlusGarder) gestes.nePlusGarderUnEcart?.(constat.id); },
+    }, TEXTES.carteDeConstat);
+    element.dataset.constat = constat.id;
+    return element;
+  }
+
   function dessinerLaCarteDuRole(role: string): HTMLElement {
     const element = creerCarteDeConstat(carteDuRoleIgnore(role, { inactif: figees }), {
       action: (id) => { if (id === ACTIONS_DE_STRUCTURE.nePlusIgnorer) gestes.nePlusIgnorerLeRole(role); },
@@ -160,11 +173,17 @@ export function monterAFaire(
           creer: () => suivre(() => dessinerLaCarte(constat, questions.has(constat.id))),
         })), true);
       }
-      const ecartes = ignores !== undefined && (ignores.roles.length > 0 || ignores.constats.length > 0);
+      const gardes = ignores?.gardes ?? [];
+      const ignoresPosees = ignores !== undefined && (ignores.roles.length > 0 || ignores.constats.length > 0);
+      const ecartes = ignoresPosees || gardes.length > 0;
       hoteDesIgnores.hidden = !ecartes;
       ligneDesIgnores.poser(ignores && ecartes
         ? [
-            { cle: 'intertitre', intertitre: true, creer: () => creerIntertitre(TEXTES.aFaireDuComposant.ignores) },
+            ...(gardes.length === 0 ? [] : [
+              { cle: 'intertitre-gardes', intertitre: true, creer: () => creerIntertitre(TEXTES.aFaireDuComposant.gardes) } satisfies CarteDeSection,
+              ...gardes.map((constat): CarteDeSection => ({ cle: `garde:${constat.id}`, creer: () => suivre(() => dessinerLaCarteGardee(constat)) })),
+            ]),
+            ...(ignoresPosees ? [{ cle: 'intertitre', intertitre: true, creer: () => creerIntertitre(TEXTES.aFaireDuComposant.ignores) } satisfies CarteDeSection] : []),
             ...ignores.roles.map((role): CarteDeSection => ({ cle: `role:${role}`, creer: () => suivre(() => dessinerLaCarteDuRole(role)) })),
             ...ignores.constats.map((constat): CarteDeSection => ({ cle: `constat:${constat.id}`, creer: () => suivre(() => dessinerLaCarteIgnoree(constat)) })),
           ]

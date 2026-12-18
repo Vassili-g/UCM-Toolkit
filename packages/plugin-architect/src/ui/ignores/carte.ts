@@ -239,17 +239,25 @@ export function carteIgnoree(carte: CarteDAFaire, contexte: ContexteDAFaire, opt
   });
 }
 
-/** La carte d'un constat gardé tel quel : la tête verte d'une carte appliquée dit « Gardé tel quel », Ne plus garder est la seule action. */
-export function carteGardee(carte: CarteDAFaire, contexte: ContexteDAFaire, options: OptionsDeCarte): CarteDeConstat {
-  const { ou } = ouEtComplements(carte.lieu, contexte);
+/**
+ * La carte d'un écart gardé tel quel : la tête verte d'une carte appliquée dit « Gardé tel quel », Ne plus garder est la seule action. Le mode
+ * Composant (`carteGardee`) et le mode Tokens (`structure/carte.ts`) la bâtissent ici : `phrase` est la phrase sans mise en forme, pour le nom accessible.
+ */
+export function carteDeGarde({ id, gravite, ou, quoi, phrase, inactif }: { id: string; gravite: Constat['type']; ou: CarteDeConstat['ou']; quoi: CarteDeConstat['quoi']; phrase: string; inactif: boolean }): CarteDeConstat {
   return sansRepetition({
-    id: carte.constat.id,
-    tete: { gravite: carte.constat.type },
+    id,
+    tete: { gravite },
     etat: 'gardee',
     ou,
-    quoi: carte.quoi,
-    actions: [{ id: ACTIONS_DE_CARTE.nePlusGarder, libelle: T.nePlusGarder, inactive: options.inactif, nomAccessible: T.nePlusGarderCeConstat(carte.phrase.replace(/`/g, '')) }],
+    quoi,
+    actions: [{ id: ACTIONS_DE_CARTE.nePlusGarder, libelle: T.nePlusGarder, inactive: inactif, nomAccessible: T.nePlusGarderCeConstat(phrase) }],
   });
+}
+
+/** La carte d'un constat gardé tel quel du mode Composant. */
+export function carteGardee(carte: CarteDAFaire, contexte: ContexteDAFaire, options: OptionsDeCarte): CarteDeConstat {
+  const { ou } = ouEtComplements(carte.lieu, contexte);
+  return carteDeGarde({ id: carte.constat.id, gravite: carte.constat.type, ou, quoi: carte.quoi, phrase: carte.phrase.replace(/`/g, ''), inactif: options.inactif });
 }
 
 /** La carte d'une information : sa phrase et son lieu, Sélectionner quand elle vise des layers. Ni Ignorer, ni geste. */

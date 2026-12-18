@@ -8,7 +8,7 @@ import test from 'node:test';
 
 import { CHAMPS_DES_STYLES } from '../src/referentiel/architecture.js';
 import {
-  ajouterUneExceptionDeJeu, CHAMPS_DE_JEU, compterLesChamps, compterLesEspaces, controlerLesEspaces, controlerLesJeuxDeStyles, jeuxDeStyles, jeuxProposes,
+  ajouterUneExceptionDeJeu, CHAMPS_DE_JEU, estUnEcartGarde, retirerUneExceptionDeJeu, compterLesChamps, compterLesEspaces, controlerLesEspaces, controlerLesJeuxDeStyles, jeuxDeStyles, jeuxProposes,
   lireLeChoixDesJeux, texteDuChoixDesJeux, type CatalogueDeReference, type ChoixDesJeux, type LiaisonDeStyle, type StyleDeTexteLu, type StyleLocalLu,
 } from '../src/controles/index.js';
 
@@ -216,4 +216,39 @@ test('une exception se range une fois, et seulement quand un choix existe', () =
   assert.deepEqual(ajouterUneExceptionDeJeu(choix(), { style: 'Tablette/Titre/Grand', champ: 'graisse' }), choix());
   const espaces = ajouterUneExceptionDeJeu(choix({ espaces: true }), { variable: 'Textes/a', mode: 'Clair' });
   assert.equal(espaces.exceptions.length, 1);
+});
+
+// ---------- Les écarts gardés (5.17) ----------
+
+test('avec « gardes », une exception de style et une exception d’espace rendent leur constat, marqué gardé', () => {
+  const exceptions = [{ style: 'Tablette/Titre/Grand', champ: 'graisse' as const }];
+  const sans = constatsDe(troisJeux(), { champs: ['graisse'], exceptions });
+  assert.deepEqual(sans, []);
+  const avec = controlerLesJeuxDeStyles(troisJeux(), choix({ champs: ['graisse'], exceptions }), 'libre', { gardes: true });
+  assert.deepEqual(avec.map(({ faits }) => [faits.genre, faits.style, faits.champ, faits.garde]), [['style-hors-du-jeu', 'Tablette/Titre/Grand', 'graisse', 'oui']]);
+  assert.equal(avec.every(estUnEcartGarde), true);
+  const aFaire = controlerLesJeuxDeStyles(troisJeux(), choix({ champs: ['taille'] }), 'libre', { gardes: true });
+  assert.equal(aFaire.some(estUnEcartGarde), false);
+
+  const gardeeDEspace = [{ variable: 'Textes/Contenu/bouton/fermer', mode: 'Clair' }];
+  const espaces = controlerLesEspaces(catalogue(textes), choix({ espaces: true, exceptions: gardeeDEspace }), { gardes: true });
+  assert.deepEqual(espaces.map(({ faits }) => [faits.variable, faits.mode, faits.garde]), [
+    ['Textes/Contenu/bouton/envoyer', 'Clair', undefined], ['Textes/Contenu/bouton/fermer', 'Clair', 'oui'], ['Textes/Contenu/bouton/fermer', 'Sombre', undefined],
+  ]);
+});
+
+test('une exception dont l’écart a disparu ne rend rien, même avec « gardes »', () => {
+  const exceptions = [{ style: 'Tablette/Titre/Grand', champ: 'taille' as const }, { variable: 'Textes/Contenu/bouton/disparu', mode: 'Clair' }];
+  assert.deepEqual(controlerLesJeuxDeStyles(troisJeux(), choix({ champs: ['taille'], exceptions }), 'libre', { gardes: true }).map(({ faits }) => faits.style), ['Mobile/Corps/Normal']);
+  assert.deepEqual(controlerLesEspaces(catalogue(textes), choix({ espaces: true, exceptions }), { gardes: true }).filter(estUnEcartGarde), []);
+});
+
+test('retirer une exception la retire du choix, et la carte revient', () => {
+  const exceptions = [{ style: 'Tablette/Titre/Grand', champ: 'graisse' as const }, { variable: 'Textes/a', mode: 'Clair' }];
+  const base = choix({ champs: ['graisse'], espaces: true, exceptions });
+  const apres = retirerUneExceptionDeJeu(base, { style: 'Tablette/Titre/Grand', champ: 'graisse' });
+  assert.deepEqual(apres.exceptions, [{ variable: 'Textes/a', mode: 'Clair' }]);
+  assert.equal(controlerLesJeuxDeStyles(troisJeux(), apres).length, 1);
+  assert.deepEqual(retirerUneExceptionDeJeu(apres, { variable: 'Textes/a', mode: 'Clair' }).exceptions, []);
+  assert.deepEqual(retirerUneExceptionDeJeu(base, { style: 'Inconnu/Style', champ: 'graisse' }), lireLeChoixDesJeux(base));
 });

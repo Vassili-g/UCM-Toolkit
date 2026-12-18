@@ -267,3 +267,69 @@ test('5.7-C : sans règle proposée, la section le dit', async () => {
   assert.ok(b.panneau().textContent.includes('Aucune collection de ce fichier ni de sa library n’a d’alias vers une autre collection.'));
   assert.equal(b.panneau().querySelector('.config-liste')!.hidden, true);
 });
+
+// ---------- La question à plusieurs candidates (5.17) ----------
+
+const reglePourInterface: RegleDAlias = { source: 'Interface', cible: 'Teintes', type: 'COLOR' };
+const catalogueAvecDeuxCandidates = (): CatalogueDeReference => ({
+  version: 1, library: null, architecture: 'libre', collections: [collection('Teintes'), collection('Interface', modes)],
+  variables: [
+    variable('cle-azur', 'azur/500', 'Teintes', { m: { valeur: BLEU } }), variable('cle-bleu', 'bleu/500', 'Teintes', { m: { valeur: BLEU } }),
+    variable('cle-accent', 'fond/accent', 'Interface', { clair: { valeur: BLEU }, sombre: { valeur: BLEU } }),
+  ],
+});
+
+test('5.17 : deux variables de même valeur donnent une carte alias-attendu qui pose la question, sans correction', async () => {
+  const { message } = await lire({ reglesDAlias: () => [reglePourInterface], catalogueLibre: async () => catalogueAvecDeuxCandidates() });
+  const [constat] = attendus(message);
+  assert.equal(constat.faits.genre, 'alias-attendu');
+  assert.deepEqual(constat.question?.candidats, [{ cle: 'cle-azur', nom: 'Teintes/azur/500' }, { cle: 'cle-bleu', nom: 'Teintes/bleu/500' }]);
+  assert.deepEqual(message.corrections, []);
+});
+
+test('5.17 : répondre rend une seule carte alias-attendu à corriger, avec une correction par mode saisi vers la variable choisie', async () => {
+  const { message, traiter: relancer } = await lire({ reglesDAlias: () => [reglePourInterface], catalogueLibre: async () => catalogueAvecDeuxCandidates() });
+  const [constat] = attendus(message);
+  const rendus = await relancer({ type: 'repondre-au-lien', demande: 2, constat: constat.id, choix: 'cle-bleu' });
+  const apres = rendus.find((m): m is Structure => m.type === 'structure')!;
+  const cartes = attendus(apres);
+  assert.equal(cartes.length, 1, 'une seule carte alias-attendu, pas de carte en plus');
+  assert.equal(cartes[0].id, constat.id);
+  assert.equal(cartes[0].faits.genre, 'alias-attendu');
+  assert.equal(cartes[0].question, undefined);
+  assert.deepEqual(cartes[0].corrections?.map(({ sorte, cible, apres: vers }) => [sorte, cible.variable, cible.mode, vers?.cle, vers?.nom]), [
+    ['alias-de-mode', 'cle-accent', 'clair', 'cle-bleu', 'Teintes/bleu/500'], ['alias-de-mode', 'cle-accent', 'sombre', 'cle-bleu', 'Teintes/bleu/500'],
+  ]);
+  assert.deepEqual(apres.corrections.map(({ id }) => id), cartes[0].corrections!.map(({ id }) => id));
+});
+
+test('5.17 : une réponse hors des candidates laisse la question', async () => {
+  const { message, traiter: relancer } = await lire({ reglesDAlias: () => [reglePourInterface], catalogueLibre: async () => catalogueAvecDeuxCandidates() });
+  const [constat] = attendus(message);
+  const rendus = await relancer({ type: 'repondre-au-lien', demande: 2, constat: constat.id, choix: 'cle-inconnue' });
+  const apres = rendus.find((m): m is Structure => m.type === 'structure')!;
+  assert.deepEqual(attendus(apres).map(({ question }) => question?.candidats.length), [2]);
+  assert.deepEqual(apres.corrections, []);
+});
+
+test('5.17 : Appliquer écrit l’alias choisi dans chaque mode du double de Figma', async () => {
+  const azur = { id: 'a', key: 'cle-azur', name: 'azur/500', collection: 'c1', valuesByMode: { v: BLEU } };
+  const bleu = { id: 'b', key: 'cle-bleu', name: 'bleu/500', collection: 'c1', valuesByMode: { v: BLEU } };
+  const accent = { id: 's', key: 'cle-accent', name: 'fond/accent', collection: 'm1', valuesByMode: { clair: BLEU, sombre: BLEU } };
+  const atelier = atelierDEcriture({ locales: [azur, bleu, accent], declaration: '' });
+  const donnees = new Map<string, string>();
+  const stockage = { cles: () => [...donnees.keys()], lire: (cle: string) => donnees.get(cle) ?? '', ecrire: (cle: string, valeur: string) => { donnees.set(cle, valeur); }, effacer: (cle: string) => { donnees.delete(cle); } };
+  const { message, traiter: relancer } = await lire({
+    reglesDAlias: () => [reglePourInterface], catalogueLibre: async () => catalogueAvecDeuxCandidates(),
+    ecrire: (corrections, nomsLus) => ecrireLaStructure(corrections, { api: atelier.api as unknown as ApiDeStructure, stockage, nomsLus, heure: () => 'h', lot: () => 'lot' }),
+  });
+  const [constat] = attendus(message);
+  const reponse = (await relancer({ type: 'repondre-au-lien', demande: 2, constat: constat.id, choix: 'cle-azur' })).find((m): m is Structure => m.type === 'structure')!;
+  const ids = reponse.corrections.map(({ id }) => id);
+  const rendus = await relancer({ type: 'appliquer-structure', demande: 3, ids });
+  const appliquee = rendus.find((m) => m.type === 'structure-appliquee') as Extract<PluginMessage, { type: 'structure-appliquee' }>;
+  assert.deepEqual([appliquee.ecrites, appliquee.sautees], [2, []]);
+  const lue = atelier.variable('s')!;
+  assert.deepEqual(lue.valuesByMode.clair, alias('a'));
+  assert.deepEqual(lue.valuesByMode.sombre, alias('a'));
+});
