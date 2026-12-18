@@ -146,7 +146,7 @@ Les lots des déclarations validées viennent ensuite, dans l'ordre des vagues d
   - Dépend de : 5.14. Agent : implementeur-exigeant.
 - [ ] 5.16 Lot G, convention des noms : l'onglet Règles revient hors UCM sans le vocabulaire UCM, et la catégorie Noms garde les fautes de frappe et les règles du designer ([maquette](./Maquettes/MAQUETTE-DECLARATION-G.html), Q1 à Q8 en A).
   - Dépend de : 5.15. Agent : implementeur-exigeant.
-- [ ] 5.17 Restes de C et D : la question qui liste plusieurs variables candidates, l'annulation hors UCM depuis l'Historique (faite, cce8cdf9), le bouton Garder de D aligné sur le geste « Garder » de P22, et les textes à valider de `QUESTIONS-5.7-C.txt` et `QUESTIONS-5.7-D.txt`.
+- [x] 5.17 (241ad19d, kit 0.21.49 ; question à plusieurs candidates, section « Gardés tels quels » et « Ne plus garder » en mode Tokens, Garder principal ; textes à valider dans `_local/p46/codex/QUESTIONS-5.7-C.txt`, `QUESTIONS-5.7-D.txt` et `RAPPORT-5.17.txt`) Restes de C et D : la question qui liste plusieurs variables candidates, l'annulation hors UCM depuis l'Historique (faite, cce8cdf9), le bouton Garder de D aligné sur le geste « Garder » de P22, et les textes à valider de `QUESTIONS-5.7-C.txt` et `QUESTIONS-5.7-D.txt`.
   - Dépend de : 5.6, puis du commit du geste « Garder » de P22. Agent : implementeur-exigeant.
 
 ## Étape 6. Recette de la phase 2
