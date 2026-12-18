@@ -318,12 +318,16 @@ test('G10 : Règles libre montre les noms publiés et les collections choisies',
   const bilan = noms.find(e => e.id === 'regles-noms-libres')?.atteinte.map(e => e.message).find(m => m?.type === 'bilan');
   assert.ok(bilan?.type === 'bilan');
   const demande = coquille.frontiere.analyser();
-  coquille.frontiere.recevoir({ ...bilan, demande });
+  coquille.frontiere.recevoir({ ...bilan, demande, bilan: { ...bilan.bilan, nomsPublies: [
+    { id: 'a', nom: 'icone+texte/ecart', publie: '--icone-texte-ecart', sorte: 'caracteres' },
+    { id: 'b', nom: 'marge_haute/petite', publie: '--marge-haute-petite', sorte: 'forme' },
+  ] } });
   coquille.poserArchitecture('libre');
   assert.equal(comme(hote).querySelector('[id="onglet-regles"]')?.hidden, false);
   const contenu = comme(coquille.panneaux.regles.contenu);
   assert.ok(contenu.textContent.includes(TEXTES_TOKENS.nomsPublies));
   assert.ok(contenu.textContent.includes(TEXTES_TOKENS.signalerNomsPublies));
+  assert.ok(contenu.textContent.includes('1 nom avec un caractère remplacé, 1 nom avec des tirets modifiés'));
   assert.ok(bilan.bilan.ecriture.collections.convention);
   assert.equal(bilan.bilan.ecriture.signalerNomsPublies, false);
   const page = noms.find(e => e.id === 'regles-noms-libres')?.atteinte.map(e => e.message).find(m => m?.type === 'termes');
@@ -331,4 +335,19 @@ test('G10 : Règles libre montre les noms publiés et les collections choisies',
   const termes = page.sections.flatMap(section => section.termes);
   assert.ok(termes.length > 0);
   assert.ok(termes.every(terme => terme.origine === 'personnalise'));
+});
+
+test('L12 : les cartes de noms publiés montrent les deux sortes dans leur ordre', () => {
+  const bilan = bilanDeRenommages(0);
+  const nomsPublies = [
+    { id: 'a', nom: 'icone+texte/ecart', publie: '--icone-texte-ecart', sorte: 'caracteres' as const },
+    { id: 'b', nom: 'marge_haute/petite', publie: '--marge-haute-petite', sorte: 'forme' as const },
+  ];
+  const banc = monterAvec({ ...bilan, ecriture: { ...bilan.ecriture, signalerNomsPublies: true }, nomsPublies });
+  const texte = banc.racine.textContent;
+  const premier = texte.indexOf('Caractère remplacé à la publication');
+  const second = texte.indexOf('Tirets modifiés à la publication');
+  assert.ok(premier >= 0 && second > premier);
+  const cartes = lireLesCategories({ nomenclature: { ...bilan, nomsPublies, ecriture: { ...bilan.ecriture, signalerNomsPublies: true } }, constats: [], corrections: [], noms: { nom: () => null, cle: () => null }, partielle: false })[0].cartes;
+  assert.deepEqual(cartes.filter(c => c.sorte === 'nom-publie').map(c => c.sorte === 'nom-publie' && c.sorteDeNom), ['caracteres', 'forme']);
 });

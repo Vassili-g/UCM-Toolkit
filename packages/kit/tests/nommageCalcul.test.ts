@@ -107,3 +107,14 @@ test('G5 : UCM conserve son calcul sans déclaration libre', () => {
   const courant = inventaire(['Fond/BgSecondaire', 'Fond/bg-primaire', 'Texte/primiare', 'Texte/primaire', 'Espace/petit', 'Espace/1.5x']);
   assert.deepEqual(nomsSelonLesReglesSync(courant, REGLES, []).resultat, nomsSelonLesReglesSync(courant, { ...REGLES, architecture: 'ucm' }, []).resultat);
 });
+
+for (const [indice, noms] of [
+  ['inventaire', ['Actions (bouton - Puce)/fond', 'icone+texte/ecart', 'marge_haute/petite', 'fond/principal']],
+  ['ordre', ['marge_haute/petite', 'Actions (bouton - Puce)/fond', 'fond/principal', 'icone+texte/ecart']],
+] as const) test(`L12 : classement ${indice}`, () => {
+  const regles = { ...REGLES, architecture: 'libre' as const, ecriture: { ...REGLES.ecriture!, signalerNomsPublies: true } };
+  const resultat = nomsSelonLesReglesSync(inventaire(noms), regles, []).nomsPublies;
+  assert.deepEqual(resultat.map(n => [n.nom, n.sorte]), [
+    ['Actions (bouton - Puce)/fond', 'caracteres'], ['icone+texte/ecart', 'caracteres'], ['marge_haute/petite', 'forme'],
+  ]);
+});

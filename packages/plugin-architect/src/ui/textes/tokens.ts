@@ -3,7 +3,12 @@ const pluriel = (nombre: number): string => (nombre > 1 ? 's' : '');
 
 export const TEXTES_TOKENS = {
   nomsPublies: 'Noms publiés',
-  aideNomsPublies: 'UCM Exporter publie chaque variable sous un nom CSS. Il change les caractères que CSS refuse.',
+  aideNomsPublies: 'UCM Exporter remplace certains caractères et modifie les tirets dans les noms publiés.',
+  intitulesNomsPublies: {
+    caracteres: 'Caractère remplacé à la publication',
+    forme: 'Tirets modifiés à la publication',
+  },
+  compteNomsPublies: (caracteres: number, forme: number): string => `${caracteres} nom${pluriel(caracteres)} avec un caractère remplacé, ${forme} nom${pluriel(forme)} avec des tirets modifiés`,
   signalerNomsPublies: 'Signaler les noms que l’Exporter change à la publication',
   nombreDeNoms: (nombre: number): string => `${nombre} nom${pluriel(nombre)}`,
   categorieNoms: 'Noms',

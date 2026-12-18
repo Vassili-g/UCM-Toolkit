@@ -16,7 +16,7 @@ export type IdDeCategorie = 'noms' | GroupeDeCarte | CategorieDeStyle;
 type CorrectionDeStructure = CarteDeVariables | CarteDeCrans | CarteDeModes | CarteDeScopes | CarteDeStyleLie;
 
 export type CarteDeCategorie =
-  | { readonly sorte: 'nom-publie'; readonly nom: string; readonly publie: string; readonly estUneQuestion: false }
+  | { readonly sorte: 'nom-publie'; readonly sorteDeNom: 'caracteres' | 'forme'; readonly nom: string; readonly publie: string; readonly estUneQuestion: false }
   | { readonly sorte: 'renommage'; readonly groupe: GroupeVue; readonly estUneQuestion: false }
   | { readonly sorte: 'question-de-nom'; readonly question: QuestionVue; readonly estUneQuestion: true }
   | { readonly sorte: 'constat'; readonly constat: ConstatAFaire; readonly estUneQuestion: boolean }
@@ -92,7 +92,7 @@ export function lireLesCategories({ nomenclature, constats, corrections, noms, p
   const ajouter = (id: IdDeCategorie, carte: CarteDeCategorie): void => { parCategorie.get(id)!.push(carte); };
   for (const question of nomenclature?.questions ?? []) ajouter('noms', { sorte: 'question-de-nom', question, estUneQuestion: true });
   for (const groupe of nomenclature?.groupes ?? []) ajouter('noms', { sorte: 'renommage', groupe, estUneQuestion: false });
-  if (nomenclature?.ecriture?.signalerNomsPublies) for (const nom of nomenclature.nomsPublies ?? []) ajouter('noms', { sorte: 'nom-publie', ...nom, estUneQuestion: false });
+  if (nomenclature?.ecriture?.signalerNomsPublies) for (const nom of nomenclature.nomsPublies ?? []) ajouter('noms', { ...nom, sorte: 'nom-publie', sorteDeNom: nom.sorte, estUneQuestion: false });
 
   const questions = new Set(constats.filter((constat) => constat.question).map(({ id }) => id));
   for (const constat of constats.filter(estUnConstatDeStyle)) ajouter(categorieDuStyle(constat), { sorte: 'style', constat, estUneQuestion: false });

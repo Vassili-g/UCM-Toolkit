@@ -412,14 +412,21 @@ Un nouveau groupe arrive coché. Une case déjà décochée garde le choix du de
 Les collisions et Appliquer suivent le chemin d’écriture existant des noms.
 L’architecture UCM garde son vocabulaire et son comportement.
 
-La section « Noms publiés » termine Règles. Elle explique « UCM Exporter publie
-chaque variable sous un nom CSS. Il change les caractères que CSS refuse. ».
+La section « Noms publiés » termine Règles. Elle explique « UCM Exporter remplace
+certains caractères et modifie les tirets dans les noms publiés. ».
 La case « Signaler les noms que l’Exporter change à la publication » arrive
-décochée et porte le nombre de noms concernés. Cochée, elle ajoute une carte
+décochée et porte les nombres de noms des deux sortes, les caractères d’abord. Cochée, elle ajoute une carte
 À vérifier par nom transformé. La carte montre le nom CSS complet et ne porte
 aucune correction. `joinTokenPath` et `tokenCssVariable` du kit calculent ce nom.
 Les séparateurs de dossiers et la conversion en minuscules ne déclenchent pas
 ce signalement.
+
+`nomsChangesALaPublication` classe chaque nom dans le kit. La sorte `caracteres`
+signale un segment contenant un caractère hors de `[A-Za-z0-9_-]`. La sorte
+`forme` couvre les autres changements. Le kit place `caracteres` avant `forme`
+et conserve l’ordre dans chaque sorte. Les lecteurs utilisent cette sorte.
+Les cartes portent « Caractère remplacé à la publication » ou « Tirets modifiés
+à la publication » dans cet ordre.
 
 ### Défauts physiques des variables hors UCM (C63)
 
@@ -442,7 +449,7 @@ La ligne d'une paire donne les deux chemins, « {communs} noms en commun sur {un
 Le mode Tokens rend, hors UCM et pour chaque paire à « Comparer », des cartes À vérifier sans pastille, sans Ignorer et sans correction :
 
 - `alias-entre-groupes` (section Alias) : une variable d'un groupe qui est, dans un mode, un alias d'une variable de l'autre groupe de la paire. Geste : choisir une variable du groupe de la carte, ou « Garder ce lien ».
-- `nom-d-un-seul-cote` (section Modes) : une variable dont le nom relatif au groupe manque à l'autre groupe. Le nom le plus proche est, parmi les noms que seul l'autre groupe porte et qui sont dans le même dossier (tous les segments sauf le dernier), celui dont le dernier segment a la plus petite distance de Levenshtein, puis l'ordre alphabétique ; sans nom dans le même dossier, la carte n'en cite pas. Geste : donner le même nom aux deux variables, ou « Garder cette différence ».
+- `nom-d-un-seul-cote` (section Modes) : une variable dont le nom relatif au groupe manque à l'autre groupe. Le nom le plus proche est, parmi les noms que seul l'autre groupe porte et qui sont dans le même dossier (tous les segments sauf le dernier), celui dont le dernier segment a la plus petite distance de Levenshtein, puis l'ordre alphabétique. Sans nom dans le même dossier, le nom proche est le seul nom de même dernier segment qui ne diffère que d'un segment du dossier, cas d'un dossier renommé (`hovered-action` devenu `hovered-closable`) ; deux tels noms n'en donnent aucun, car la distance d'édition ne départage pas deux renommages. Geste : donner le même nom aux deux variables, ou « Garder cette différence ».
 
 Garder range l'exception dans l'entrée de la paire, sans justification : `alias:{chemin dans la collection}` ou `nom:{chemin dans la collection}`. La structure est relue, la carte ne revient pas, et la ligne de la paire compte la différence. La carte gardée reste visible : le mode Tokens la range dans la section repliable « Gardés tels quels », fermée par défaut, sous les constats à faire et avant les Ignorés, avec la tête « Gardé tel quel » et pour seule action « Ne plus garder ». Cette action retire l'exception de la paire sans justification, périme l'analyse du composant et relit la structure ; la carte revient dans les constats à faire et la ligne de la paire compte une différence gardée de moins. Les cartes gardées ne comptent ni dans les puces ni dans le total des constats, comme les constats gardés du mode Composant. Sur une carte à faire, Garder est le bouton principal. « Indépendants » et l'absence de choix ne donnent aucun constat. Les modes Figma d'une même collection se comparent sans réglage et ne passent pas par cette section.
 
