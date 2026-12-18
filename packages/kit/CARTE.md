@@ -65,6 +65,7 @@ Ce qui juge un contrat écrit ; `ajv` et `node:fs`.
 - validation-graphe-contrats.mjs : composition, doublons et collisions d'identifiant ; pour une 15.0, l'union des `composes` de l'hôte et des pièces, et `refusDuGrapheDesContrats` (point 7 d'une source vers une dépendance, jugé contre le contrat de celle-ci)
 - validation-echantillons.mjs : adresses que les échantillons visent ; `cheminsRefusesDesEchantillonsDePieces` juge `samples[].pieces` d'une 15.0 pour `validation-contrat.mjs`
 - variant-views.mjs : vue exacte d'un variant, façade des pièces et résolution unique des occurrences (sources, écarts, boîte, fond, pile et profondeur)
+- donnees-du-sandbox.mjs : `copieDeDonnees` et `possede`, à la place de `structuredClone` et `Object.hasOwn` qui manquent dans le sandbox de Figma
 - version-contrat.mjs : plage lue, et sens d'un écart de version
 - references-token.mjs : forme d'une référence, et son relevé
 - tokens-dtcg.mjs : ce que le fichier de tokens contient, donc ce qui existe ; `nomsCssDesTokens`, noms CSS et collisions ; `refusDesNomsCss`, les trois refus de la feuille CSS

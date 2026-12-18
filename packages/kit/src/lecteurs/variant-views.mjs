@@ -13,6 +13,7 @@
  */
 
 import { nomFigmaReconstruit } from "@ucm-kit/core/format";
+import { copieDeDonnees, possede } from "./donnees-du-sandbox.mjs";
 
 /** Majeure du schéma déclaré, ou 0 si elle est illisible. */
 function majeure(contrat) {
@@ -229,12 +230,12 @@ function appliquerLaBoite(racine, slot, racineCitee) {
   const resultat = { ...racine };
   for (const champ of CHAMPS_DE_BOITE) {
     delete resultat[champ];
-    if (slot[champ] !== undefined) resultat[champ] = structuredClone(slot[champ]);
+    if (slot[champ] !== undefined) resultat[champ] = copieDeDonnees(slot[champ]);
   }
   if (racineCitee && slot.size !== undefined) {
     const taille = tailleQuiSuitLaVariante(slot.size, racineCitee, racine);
     if (taille === undefined) delete resultat.size;
-    else resultat.size = structuredClone(taille);
+    else resultat.size = copieDeDonnees(taille);
   }
   return resultat;
 }
@@ -312,7 +313,7 @@ function indexerLaVue(contrat, donnee, vue) {
     const peintures = (cote, feuille) => Object.entries(vue.paintPlacements?.[cote] ?? {})
       .filter(([, chemins]) => chemins.some((p) => meme(p, chemin)))
       .filter(([cle]) => donnee[feuille]?.[cle] !== undefined)
-      .map(([cle]) => ({ role: contrat.rendering?.keyRoles?.[cote]?.[cle] ?? cle, valeur: structuredClone(donnee[feuille][cle]) }))
+      .map(([cle]) => ({ role: contrat.rendering?.keyRoles?.[cote]?.[cle] ?? cle, valeur: copieDeDonnees(donnee[feuille][cle]) }))
       .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
     const champs = Object.fromEntries(Object.entries(slot).filter(([cle]) => !["slot", "figmaLayer", "children", "piece"].includes(cle)));
     const donnees = {
@@ -361,12 +362,12 @@ function ecartsParChamp(avant, apres, chemin = []) {
 function poserUnChamp(objet, chemin, valeur) {
   let parent = objet;
   for (const cle of chemin.slice(0, -1)) parent = parent[cle] ??= {};
-  if (valeur === undefined) delete parent[chemin.at(-1)];
-  else parent[chemin.at(-1)] = structuredClone(valeur);
+  if (valeur === undefined) delete parent[chemin[chemin.length - 1]];
+  else parent[chemin[chemin.length - 1]] = copieDeDonnees(valeur);
 }
 
 function champsComparables(calque) {
-  const donnees = structuredClone(calque.donnees);
+  const donnees = copieDeDonnees(calque.donnees);
   delete donnees.renvoi;
   // Les tailles calculées ne témoignent pas d'un réglage de l'hôte.
   delete donnees.champs.sizing;
@@ -391,8 +392,8 @@ function contenuDuRenvoi(racine, cle, reference, pile = []) {
 }
 
 function reecrireLaVue(contrat, donnee, vue, index) {
-  const nouveau = structuredClone(donnee);
-  const resultat = structuredClone(vue);
+  const nouveau = copieDeDonnees(donnee);
+  const resultat = copieDeDonnees(vue);
   const cheminsGardes = new Set([...index.values()].map((x) => cleDuChemin(x.chemin)));
   const filtrer = (slot, chemin) => {
     if (slot.children) slot.children = slot.children.filter((enfant) => cheminsGardes.has(cleDuChemin([...chemin, enfant.slot])));
@@ -405,7 +406,7 @@ function reecrireLaVue(contrat, donnee, vue, index) {
   resultat.icons = {};
   delete nouveau.tokens;
   delete nouveau.strokes;
-  const roles = structuredClone(contrat.rendering?.keyRoles ?? {});
+  const roles = copieDeDonnees(contrat.rendering?.keyRoles ?? {});
   for (const calque of index.values()) {
     const { chemin, donnees } = calque;
     const slot = slotAuChemin(resultat.structure, chemin);
@@ -417,8 +418,8 @@ function reecrireLaVue(contrat, donnee, vue, index) {
         nouveau[feuille] ??= {};
         let cle = role;
         let rang = 2;
-        while (Object.hasOwn(nouveau[feuille], cle) && !meme(nouveau[feuille][cle], valeur)) cle = `${role}-${rang++}`;
-        nouveau[feuille][cle] = structuredClone(valeur);
+        while (possede(nouveau[feuille], cle) && !meme(nouveau[feuille][cle], valeur)) cle = `${role}-${rang++}`;
+        nouveau[feuille][cle] = copieDeDonnees(valeur);
         ((resultat.paintPlacements[cote] ??= {})[cle] ??= []).push(chemin);
         (roles[cote] ??= {})[cle] = role;
       }
@@ -471,18 +472,18 @@ function transfererLesEcarts(contrat, citee, source, cible, vueSource, vueCible)
 
 function valeursPourLeSlot(contrat, valeurs, chemin, sources) {
   return Object.fromEntries(Object.entries(contrat.props ?? {}).flatMap(([cle, prop]) =>
-    prop.source && !sources[cle]?.nonResolu && meme(prop.source.slotPath, chemin) && Object.hasOwn(valeurs, cle) ? [[prop.source.prop, valeurs[cle]]] : []));
+    prop.source && !sources[cle]?.nonResolu && meme(prop.source.slotPath, chemin) && possede(valeurs, cle) ? [[prop.source.prop, valeurs[cle]]] : []));
 }
 
 function appliquerLesValeursLiees(resolution, liaisonsHeritees = []) {
   const { contrat, variante, values } = resolution;
-  resolution.vue = structuredClone(resolution.vue);
+  resolution.vue = copieDeDonnees(resolution.vue);
   const index = indexerLaVue(contrat, resolution.donnee, resolution.vue);
   resolution.visibilites = [];
   resolution.liaisonsInterieures = [];
   const propres = (variante?.bindings ?? []).flatMap((liaison) => {
     const definition = contrat.propertyBindingDefinitions?.[liaison.definition];
-    return definition && Object.hasOwn(values, definition.prop) ? [{ ...definition, valeur: values[definition.prop] }] : [];
+    return definition && possede(values, definition.prop) ? [{ ...definition, valeur: values[definition.prop] }] : [];
   });
   for (const reglage of [...propres, ...liaisonsHeritees]) {
     const cible = [...index.values()].filter((x) => meme(x.noms.map((n) => n.nom), reglage.figmaPath));
@@ -504,7 +505,7 @@ function appliquerLesValeursLiees(resolution, liaisonsHeritees = []) {
 function coordonneesDe(contrat, citee, options) {
   const axes = contrat.structure?.variantAxes ?? [];
   const valeurs = { ...citee.values };
-  for (const axe of axes) if (Object.hasOwn(options.valeurs ?? {}, axe)) valeurs[axe] = options.valeurs[axe];
+  for (const axe of axes) if (possede(options.valeurs ?? {}, axe)) valeurs[axe] = options.valeurs[axe];
   Object.assign(valeurs, options.coordonnees);
   if (options.etat !== undefined) {
     const axe = contrat.stateModel?.axis;
