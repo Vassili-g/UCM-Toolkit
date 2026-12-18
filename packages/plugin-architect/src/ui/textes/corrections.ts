@@ -64,6 +64,11 @@ export const TEXTES_CORRECTIONS = {
     retirerLesLiaisonsSansEffet: (nombre: number): string => (nombre === 1 ? 'Retirer 1 liaison qui ne dessine rien' : `Retirer ${nombre} liaisons qui ne dessinent rien`),
     creerLesRegles: (composant: string): string => `Créer l’instance de règles ${de(composant)}`,
     renommer: 'Renommer la valeur ',
+    // C32, le mot d'un nom de token que le designer rattache à une valeur de variante (P55) : Appliquer le range dans le choix du composant.
+    motDesigne: { debut: 'Le mot ', milieu: ' désignera ', fin: ' de ' },
+    motDecoratif: { debut: 'Le mot ', fin: ' restera un mot de description qu’Architect ne vérifie pas' },
+    motRetenu: (composant: string): string => `Architect retient ce choix pour ${composant} et ne pose plus la question.`,
+    aucuneValeur: 'Aucune valeur',
     // L'encart porte l'ancien et le nouveau nom.
     renommerLeLayerSeul: 'Le layer sera renommé',
     lierLaTailleSeule: (famille: string): string => `Le ${famille} du layer sera lié à un token`,

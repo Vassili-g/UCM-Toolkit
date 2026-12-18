@@ -87,6 +87,27 @@ const nommageC91 = constat('C91:Alert', 'C91', 'verifier', 'export', {
 });
 const analyseDeNommage = { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats: [nommageC89, nommageC90, nommageC91], lecture: null, variants: require('../composant/donnees.cjs').analyseAlert.variants };
 const puceTokens = { clic: '.puce-element[data-element="tokens"]' };
+
+/**
+ * Deux mots que le kit ne reconnaît pas dans le nom d'un token (P55, C32) : « Unselected » n'a aucun candidat recommandé, « Selected » est le nom d'une propriété
+ * de la pièce, dont la valeur true est recommandée. Les phrases de la carte viennent du kit ; les candidats suivent l'interface du plan.
+ */
+const motInconnu = (mot, token, recommande) => constat(`C32:mot-inconnu:${mot.toLowerCase()}`, 'C32', 'verifier', 'tokens', { motif: 'mot-inconnu', mot, token, tokens: 1 }, [], [], {
+  question: {
+    id: `C32:mot-inconnu:${mot.toLowerCase()}`,
+    candidats: [
+      { nom: 'Selected = false', cle: '.Cellule/Selected\u0000false' }, { nom: 'Selected = true', cle: '.Cellule/Selected\u0000true', ...(recommande ? { recommande: true } : {}) },
+      { nom: 'Size = Small', cle: '.Cellule/Size\u0000Small' }, { nom: 'Size = M', cle: 'Size\u0000M' }, { nom: 'Aucune valeur', cle: '' },
+    ],
+  },
+});
+const motUnselected = motInconnu('Unselected', 'Alert/Info/Cellule/Color/Unselected/background', false);
+const motSelected = motInconnu('Selected', 'Alert/Info/Cellule/Color/Selected/background', true);
+const analyseDeMots = { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats: [motUnselected, motSelected], lecture: null, variants: require('../composant/donnees.cjs').analyseAlert.variants };
+const motRetenu = { message: { type: 'question-repondue', analyse: IDENTITE, question: motUnselected.question.id, correction: {
+  id: motUnselected.question.id, sorte: 'mot-de-variante', cible: { layer: 'alert-set', champ: 'mots' }, avant: 'Unselected',
+  apres: { nom: 'Selected = false', cle: '.Cellule/Selected\u0000false' }, aRelire: { regle: 'Le designer a dit ce que ce mot du nom désigne.', avant: 'Unselected' },
+} } };
 const cibleRepondue = { message: { type: 'question-repondue', analyse: IDENTITE, question: 'C89:Alert:cible:0', correction: nomDeCalque('C89:Alert:cible:0', 'Frame 12', 'badge', ['alert:l:gauche']) } };
 
 const ouvrirLePanneau = [preferences(), etroite, choisir(alertCorrections), composant(alertCorrections), apercu(alertCorrections), { message: analyseDeQuestions }, { message: ignoresDeQuestions }, { clic: '.bouton-panneau' }];
@@ -148,6 +169,16 @@ const ETATS = [
     id: 'c-nommage-repondu', titre: 'Nom de layer saisi', quand: 'Le designer écrit « badge » pour la première frame ; le sandbox rend la correction exacte.',
     regarder: 'La carte commune dit que la frame sera renommée et garde Annuler la réponse. Corrections gagne la carte « Renommer « Frame 12 » en « badge » », décochée. La seconde frame garde son champ.',
     existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: analyseDeNommage }, { clic: '.bouton-panneau' }, puceTokens, cibleRepondue],
+  },
+  {
+    id: 'q-mot-inconnu', titre: 'Mot inconnu du nom d’un token', quand: 'Deux tokens portent un mot que le kit ne reconnaît pas (Unselected, Selected) ; le designer choisit la puce Tokens.',
+    regarder: 'Une carte par mot. Le token cité met le mot en surbrillance ; la liste « Désigne » donne une valeur par ligne, avec le composant qui la porte, puis « Aucune valeur ». Retenir est grisé tant que rien n’est coché (Unselected) ; la valeur true du mot Selected est cochée d’avance. Plus tard et le menu ⋯ restent, Sélectionner est absent.',
+    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: analyseDeMots }, { clic: '.bouton-panneau' }, puceTokens],
+  },
+  {
+    id: 'c-mot-retenu', titre: 'Mot retenu', quand: 'Le designer retient « Selected = false » pour le mot Unselected ; le sandbox rend la correction exacte.',
+    regarder: 'La question devient une carte de correction cochée : le token avec le mot en surbrillance, puis la valeur désignée avec son composant. Appliquer range le mot dans la Configuration du composant. La question du mot Selected reste à trancher.',
+    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: analyseDeMots }, { clic: '.bouton-panneau' }, puceTokens, motRetenu],
   },
   {
     id: 'q-perimee', titre: 'Questions d’une analyse périmée', quand: 'Le designer change la sélection dans Figma : l’analyse est périmée.',

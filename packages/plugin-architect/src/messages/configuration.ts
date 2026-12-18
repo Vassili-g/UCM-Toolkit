@@ -23,6 +23,7 @@ export interface ChoixDeComposant {
   readonly nom: string;
   readonly unites: readonly string[];
   readonly mots?: MotsDesVariants;
+  readonly decoratifs?: readonly string[];
 }
 
 export type DemandeDeConfiguration =
@@ -32,6 +33,7 @@ export type DemandeDeConfiguration =
   | { type: 'ranger-collections'; noms: readonly string[]; composant?: string; nom?: string }
   | { type: 'retirer-choix-composant'; composant: string }
   | { type: 'ranger-mot'; composant: string; nom: string; propriete: string; valeur: string; mot: string | null }
+  | { type: 'retirer-mot-decoratif'; composant: string; nom: string; mot: string }
   | { type: 'ranger-niveau'; niveau: NiveauDAccessibilite }
   /** Les règles d'alias que les collections du fichier proposent, avec celles qui sont cochées. */
   | { type: 'lire-regles-d-alias' }

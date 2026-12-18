@@ -6,6 +6,7 @@
 import { lireLesChoixDePaires, lireLesReglesDAlias, texteDesChoixDePaires, texteDesReglesDAlias, type ChoixDePaire, type RegleDAlias } from '@ucm-kit/core/controles';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import type { ChoixDeComposant } from '../messages/configuration';
+export type { ChoixDeComposant } from '../messages/configuration';
 
 /** Ce que le rangement demande au document. */
 export interface PortDeLibraryChoisie {
@@ -124,10 +125,11 @@ export function lireLesChoixDesComposants(api: PortDeLibraryChoisie): ChoixDeCom
     if (!Array.isArray(brut)) return [];
     return brut.flatMap((choix: unknown) => {
       if (!choix || typeof choix !== 'object') return [];
-      const { cle, nom, unites, mots } = choix as Record<string, unknown>;
+      const { cle, nom, unites, mots, decoratifs } = choix as Record<string, unknown>;
       const motsLus = lireLesMots(mots);
+      const decoratifsLus = lireLesDecoratifs(decoratifs);
       return typeof cle === 'string' && cle !== '' && typeof nom === 'string' && Array.isArray(unites) && unites.every((unite) => typeof unite === 'string')
-        ? [{ cle, nom, unites: normaliserLesCollections(unites), ...(motsLus ? { mots: motsLus } : {}) }] : [];
+        ? [{ cle, nom, unites: normaliserLesCollections(unites), ...(motsLus ? { mots: motsLus } : {}), ...(decoratifsLus ? { decoratifs: decoratifsLus } : {}) }] : [];
     });
   } catch { return []; }
 }
@@ -142,12 +144,21 @@ export function rangerLeChoixDuComposant(api: PortDeLibraryChoisie, cle: string,
   try {
     const choixRange = lireLesChoixDesComposants(api).filter((autre) => autre.cle !== cle);
     const mots = choix && lireLesMots(choix.mots);
-    if (choix !== null) choixRange.push({ cle, nom: choix.nom, unites: normaliserLesCollections(choix.unites), ...(mots ? { mots } : {}) });
+    // Un choix sans `decoratifs` garde ceux déjà rangés (ranger-collections et ranger-mot ne les connaissent pas) ; une liste vide les efface.
+    const decoratifs = choix && lireLesDecoratifs(choix.decoratifs === undefined ? lireLesChoixDesComposants(api).find((autre) => autre.cle === cle)?.decoratifs : choix.decoratifs);
+    if (choix !== null) choixRange.push({ cle, nom: choix.nom, unites: normaliserLesCollections(choix.unites), ...(mots ? { mots } : {}), ...(decoratifs ? { decoratifs } : {}) });
     choixRange.sort((a, b) => a.cle.localeCompare(b.cle));
     const texte = choixRange.length === 0 ? '' : JSON.stringify(choixRange);
     if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsParComposant) !== texte) api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsParComposant, texte);
     return true;
   } catch { return false; }
+}
+
+/** Les mots décoratifs d'un choix : textes non vides, sans doublon, triés ; une liste vide ou illisible n'en laisse aucun. */
+function lireLesDecoratifs(brut: unknown): readonly string[] | undefined {
+  if (!Array.isArray(brut)) return undefined;
+  const mots = [...new Set(brut.filter((mot): mot is string => typeof mot === 'string' && mot !== ''))].sort((a, b) => a.localeCompare(b));
+  return mots.length ? mots : undefined;
 }
 
 /** Une entrée illisible ne retire pas les choix valides des autres propriétés. */

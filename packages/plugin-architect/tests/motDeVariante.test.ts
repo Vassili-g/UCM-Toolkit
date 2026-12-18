@@ -1,0 +1,276 @@
+/**
+ * P55, lot 4.1 : la réponse à la question d'un mot inconnu (C32) devient la correction `mot-de-variante`, Appliquer range le mot dans le
+ * choix du composant (`mots`, `decoratifs`) sans toucher à ses unités ni à ses autres mots, et le catalogue suivant porte ce choix dans les
+ * deux structures. Le kit pose le constat ; ces tests le fabriquent à la forme de l'interface du plan.
+ */
+import assert from 'node:assert/strict';
+import test, { beforeEach } from 'node:test';
+
+import type { CatalogueDeReference, Constat, Correction, ReleveDeComposant } from '@ucm-kit/core/controles';
+import { CLES_D_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT, erreursDeCarte, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+
+import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
+
+poserLeDom();
+
+import { ecrireLeLot, type ApiDeLiaisons } from '../src/ecriture/liaisons';
+import { lireLesChoixDesComposants, rangerLeChoixDuComposant } from '../src/ecriture/configuration';
+import { ecrireLesMotsDeVariantes, type ApiDeMotsDeVariantes } from '../src/ecriture/mots-de-variantes';
+import { SORTES_ECRITES } from '../src/messages/corrections';
+import type { PluginMessage } from '../src/messages';
+import { catalogueDeFigma, commencerUneAnalyse, correctionsDeLAnalyse, reinitialiserLAnalyse, retenirLesCorrections } from '../src/sandbox/analyse';
+import type { Contexte } from '../src/sandbox/contexte';
+import { resumeDuLot } from '../src/sandbox/corrections';
+import { traiter } from '../src/sandbox/questions';
+import { carteDeCorrection } from '../src/ui/corrections/carte';
+import { cartesDeCorrections, type ContexteDeCartes } from '../src/ui/corrections/modele';
+import * as questions from '../src/ui/questions';
+import { carteDeQuestion, regrouperLesCartes, type ContexteDeQuestions } from '../src/ui/questions/modele';
+import { atelierDEcriture, portDeTest } from './figmaDeTest';
+
+const TOKEN = 'StressTest/Info/Cellule/Color/Unselected/background';
+const FAUX = '.Cellule/Selected\u0000false';
+const VRAI = '.Cellule/Selected\u0000true';
+const TAILLE = 'Size\u0000M';
+
+const constat = (mot = 'Unselected', candidats: Constat['question'] = undefined): Constat => ({
+  id: `C32:mot-inconnu:${mot.toLowerCase()}`, code: 'C32', type: 'verifier', famille: 'tokens', variants: [], layers: [],
+  faits: { motif: 'mot-inconnu', mot, token: TOKEN, tokens: 1 },
+  question: candidats ?? {
+    id: `C32:mot-inconnu:${mot.toLowerCase()}`,
+    candidats: [{ nom: 'Selected = false', cle: FAUX }, { nom: 'Selected = true', cle: VRAI }, { nom: 'Size = M', cle: TAILLE }, { nom: 'Aucune valeur', cle: '' }],
+  },
+});
+
+const releve = (id = 'stress-set'): ReleveDeComposant => ({
+  version: 1, jeu: { cle: 'stress-cle', id, nom: 'StressTest' }, proprietes: [], variants: [],
+  lecture: { layersLus: 0, layersNonLus: 0, variantsNonLus: [], manquees: [] }, espaceDeCouleur: 'srgb',
+});
+
+beforeEach(() => reinitialiserLAnalyse());
+
+async function repondre(reponse: string, options: { constat?: Constat; releve?: ReleveDeComposant; perimee?: boolean } = {}) {
+  const lu = options.releve ?? releve();
+  const c = options.constat ?? constat();
+  const envoyes: PluginMessage[] = [];
+  const contexte: Contexte = { figma: {} as PluginAPI, envoyer: (message) => envoyes.push(message), surveillerLeDocument() {} };
+  const analyse = commencerUneAnalyse('StressTest', ['stress-set'], contexte);
+  retenirLesCorrections(analyse, [c], lu);
+  const demande = options.perimee === true ? { ...analyse, generation: analyse.generation + 1 } : analyse;
+  await traiter({ type: 'repondre', analyse: demande, question: c.id, reponse }, contexte);
+  return { correction: correctionsDeLAnalyse(analyse)?.get(c.id) ?? null, envoyes };
+}
+
+test('une réponse « Selected = false » donne la correction mot-de-variante du jeu', async () => {
+  const { correction } = await repondre(FAUX);
+  assert.deepEqual(correction, {
+    id: 'C32:mot-inconnu:unselected', sorte: 'mot-de-variante', cible: { layer: 'stress-set', champ: 'mots' }, avant: 'Unselected',
+    apres: { nom: 'Selected = false', cle: FAUX }, aRelire: { regle: 'Le designer a dit ce que ce mot du nom désigne.', avant: 'Unselected' },
+  });
+});
+
+test('« Aucune valeur » (clé vide) donne la même sorte, avec une clé vide', async () => {
+  const { correction } = await repondre('');
+  assert.equal(correction?.sorte, 'mot-de-variante');
+  assert.deepEqual(correction?.apres, { nom: 'Aucune valeur', cle: '' });
+});
+
+test('un candidat hors liste, un jeu inconnu du relevé ou une analyse périmée ne tirent aucune correction', async () => {
+  assert.equal((await repondre('.Cellule/Selected\u0000maybe')).correction, null);
+  assert.equal((await repondre(FAUX, { releve: releve('') })).correction, null);
+  const jeuDifferent = constat('Unselected');
+  jeuDifferent.faits.jeu = 'Autre';
+  assert.equal((await repondre(FAUX, { constat: jeuDifferent })).correction, null);
+  const perimee = await repondre(FAUX, { perimee: true });
+  assert.equal(perimee.correction, null);
+  assert.deepEqual(perimee.envoyes, []);
+});
+
+// ---------- Appliquer : le choix du composant ----------
+
+const correctionDe = (id: string, cle: string, mot = 'Unselected', nom = 'Selected = false'): Correction => ({
+  id, sorte: 'mot-de-variante', cible: { layer: 'jeu', champ: 'mots' }, avant: mot, apres: { nom, cle }, aRelire: { regle: 'r', avant: mot },
+});
+
+function atelier(declaration?: string) {
+  const a = atelierDEcriture(declaration === undefined ? {} : { declaration });
+  const jeu = a.jeuDeVariants('jeu', ['Size=M']);
+  jeu.key = 'stress-cle';
+  jeu.name = 'StressTest';
+  return { ...a, mots: a.api as unknown as ApiDeMotsDeVariantes, lot: a.api as unknown as ApiDeLiaisons, choix: () => lireLesChoixDesComposants(a.api as never) };
+}
+
+test('Appliquer range le mot pour la valeur, et garde les unités et les autres mots', async () => {
+  const a = atelier();
+  rangerLeChoixDuComposant(a.api as never, 'stress-cle', { nom: 'StressTest', unites: ['components'], mots: { Size: { M: 'Medium' } }, decoratifs: ['Info'] });
+  const rendu = await ecrireLesMotsDeVariantes([correctionDe('m1', FAUX)], a.mots);
+  assert.deepEqual(rendu, { ecrites: ['m1'], sautees: [] });
+  assert.deepEqual(a.choix(), [{
+    cle: 'stress-cle', nom: 'StressTest', unites: ['components'], mots: { '.Cellule/Selected': { false: 'Unselected' }, Size: { M: 'Medium' } }, decoratifs: ['Info'],
+  }]);
+});
+
+test('une propriété de l’hôte (clé sans pièce) se range sous son nom', async () => {
+  const a = atelier();
+  await ecrireLesMotsDeVariantes([correctionDe('m1', TAILLE, 'Medium', 'Size = M')], a.mots);
+  assert.deepEqual(a.choix()[0].mots, { Size: { M: 'Medium' } });
+});
+
+test('« Aucune valeur » ajoute le mot aux mots décoratifs, une seule fois', async () => {
+  const a = atelier();
+  await ecrireLesMotsDeVariantes([correctionDe('m1', '', 'Info', 'Aucune valeur')], a.mots);
+  await ecrireLesMotsDeVariantes([correctionDe('m2', '', 'Info', 'Aucune valeur'), correctionDe('m3', '', 'Base', 'Aucune valeur')], a.mots);
+  assert.deepEqual(a.choix()[0].decoratifs, ['Base', 'Info']);
+  assert.equal(a.choix()[0].mots, undefined);
+});
+
+test('un mot rangé pour une valeur sort des mots décoratifs', async () => {
+  const a = atelier();
+  rangerLeChoixDuComposant(a.api as never, 'stress-cle', { nom: 'StressTest', unites: [], decoratifs: ['Unselected', 'Info'] });
+  await ecrireLesMotsDeVariantes([correctionDe('m1', FAUX)], a.mots);
+  assert.deepEqual(a.choix()[0].decoratifs, ['Info']);
+});
+
+test('un rangement sans mots décoratifs (ranger-collections, ranger-mot) les garde ; une liste vide les efface', () => {
+  const a = atelier();
+  const base = { nom: 'StressTest', unites: ['components'], decoratifs: ['Info'] };
+  rangerLeChoixDuComposant(a.api as never, 'stress-cle', base);
+  rangerLeChoixDuComposant(a.api as never, 'stress-cle', { nom: 'StressTest', unites: ['layout'], mots: { Size: { M: 'Medium' } } });
+  assert.deepEqual(a.choix()[0].decoratifs, ['Info']);
+  rangerLeChoixDuComposant(a.api as never, 'stress-cle', { ...base, decoratifs: [] });
+  assert.equal(a.choix()[0].decoratifs, undefined);
+});
+
+test('un jeu retiré, absent de la clé ou une clé illisible sautent la correction : objet-change', async () => {
+  const a = atelier();
+  const rendu = await ecrireLesMotsDeVariantes([
+    { ...correctionDe('m1', FAUX), cible: { layer: 'absent', champ: 'mots' } }, correctionDe('m2', 'Selected'), correctionDe('m3', '\u0000false'),
+  ], a.mots);
+  assert.deepEqual(rendu, { ecrites: [], sautees: ['m1', 'm2', 'm3'].map((id) => ({ id, motif: 'objet-change' })) });
+  assert.deepEqual(a.choix(), []);
+});
+
+test('le lot écrit le mot avec un seul point d’annulation, et la sorte est écrite', async () => {
+  const a = atelier();
+  const rendu = await ecrireLeLot([correctionDe('m1', FAUX)], {}, a.lot);
+  assert.deepEqual(rendu.ecrites, ['m1']);
+  assert.equal(a.journal.filter((ligne) => ligne === 'commitUndo').length, 1);
+  assert.ok(SORTES_ECRITES.includes('mot-de-variante'));
+});
+
+// ---------- Le catalogue suivant ----------
+
+function contexteDuFichier(declaration: string, choix: unknown): Contexte {
+  const { port } = portDeTest([], []);
+  const root = {
+    getSharedPluginData: (espace: string, cle: string) => espace !== ESPACE_ARCHITECT ? ''
+      : cle === CLE_ARCHITECTURE_DU_FICHIER ? declaration : cle === CLES_D_ARCHITECT.collectionsParComposant ? JSON.stringify(choix) : '',
+  };
+  return { figma: { root, variables: port } as never } as unknown as Contexte;
+}
+
+for (const [structure, declaration] of [['UCM', texteDeLArchitectureDuFichier(true)], ['libre', texteDeLArchitectureDuFichier(false)]] as const) {
+  test(`le catalogue porte motsDesVariants et motsDecoratifs du choix du composant en structure ${structure}`, async () => {
+    const choix = [{ cle: 'stress-cle', nom: 'StressTest', unites: [], mots: { '.Cellule/Selected': { false: 'Unselected' } }, decoratifs: ['Info'] }];
+    const catalogue: CatalogueDeReference = await catalogueDeFigma(releve(), { leve: false }, contexteDuFichier(declaration, choix));
+    assert.deepEqual(catalogue.motsDesVariants, { '.Cellule/Selected': { false: 'Unselected' } });
+    assert.deepEqual(catalogue.motsDecoratifs, ['Info']);
+  });
+}
+
+test('sans choix rangé, le catalogue ne porte ni mots ni mots décoratifs', async () => {
+  const catalogue = await catalogueDeFigma(releve(), { leve: false }, contexteDuFichier(texteDeLArchitectureDuFichier(true), []));
+  assert.equal('motsDesVariants' in catalogue, false);
+  assert.equal('motsDecoratifs' in catalogue, false);
+});
+
+// ---------- La carte de question et la carte de correction ----------
+
+const CONTEXTE_Q: ContexteDeQuestions = { composant: 'StressTest', variants: [{ id: 'v1', nom: 'Size=M' }], layers: new Map() };
+const carteQ = (c: Constat, options: { choisie?: string } = {}) => {
+  const groupe = regrouperLesCartes([carteDeQuestion(c, CONTEXTE_Q)!], {})[0];
+  return questions.carteDeQuestionCommune(groupe, CONTEXTE_Q, { selectionnes: [], inactif: false, plusTard: false, ...options });
+};
+const textes = (morceaux: readonly unknown[]): string => (morceaux as { texte?: string; emphase?: string; mention?: { segments: { texte: string }[] } }[])
+  .map((m) => m.texte ?? m.emphase ?? m.mention?.segments.map((s) => s.texte).join(' ') ?? '').join('');
+
+test('la carte d’un mot inconnu : Retenir grisé, aucune réponse cochée, valeurs avec leur composant, puis « Aucune valeur »', () => {
+  const carte = carteQ(constat());
+  assert.deepEqual(erreursDeCarte(carte), []);
+  assert.deepEqual((carte.actions ?? []).map(({ id, libelle }) => [id, libelle]), [['lier', 'Retenir'], ['plus-tard', 'Plus tard'], ['ne-plus-proposer', 'Ne plus proposer'], ['ignorer', 'Ignorer']]);
+  assert.equal(carte.actions?.[0].inactive, true);
+  // Le composant que la dernière valeur cite déjà quitte la ligne Où : un objet paraît une fois par carte.
+  assert.deepEqual(carte.ou, []);
+  const sansHote = constat('Unselected', { id: 'C32:mot-inconnu:unselected', candidats: [{ nom: 'Selected = false', cle: FAUX }, { nom: 'Aucune valeur', cle: '' }] });
+  assert.deepEqual(carteQ(sansHote).ou.map(({ sorte }) => sorte), ['composant']);
+  const encart = carte.encart;
+  assert.equal(encart?.forme, 'choix');
+  if (encart?.forme !== 'choix') return;
+  assert.equal(encart.propose, undefined);
+  assert.equal(encart.titre, 'Désigne');
+  assert.equal(encart.actuel?.titre, 'Token');
+  assert.deepEqual(encart.reponses.map((r) => textes(r.texte)), ['.Cellule Selected = false', '.Cellule Selected = true', 'StressTest Size = M', 'Aucune valeur, un mot de description qu’Architect ne vérifie pas']);
+  const mention = (encart.actuel?.valeur[0] as unknown as { mention: { segments: { parties?: { texte: string; marque?: string }[] }[] } }).mention;
+  assert.deepEqual(mention.segments[0].parties?.filter((p) => p.marque !== undefined), [{ texte: 'Unselected', marque: 'retenu' }]);
+});
+
+test('une réponse cochée choisit Retenir ; le candidat recommandé est coché d’avance et Retenir reste actif', () => {
+  assert.equal(carteQ(constat(), { choisie: VRAI }).actions?.[0].inactive, false);
+  const recommande = constat('Selected');
+  recommande.question!.candidats[1] = { ...recommande.question!.candidats[1], recommande: true };
+  const carte = carteQ(recommande);
+  assert.equal(carte.encart?.forme === 'choix' ? carte.encart.propose : null, VRAI);
+  assert.equal(carte.actions?.[0].inactive, false);
+});
+
+test('la question répondue se lit « Le mot … désignera … de … » et la carte de correction montre le token puis la valeur', () => {
+  const correction = correctionDe('C32:mot-inconnu:unselected', FAUX);
+  const carte = carteDeQuestion(constat(), CONTEXTE_Q)!;
+  assert.equal(carte.reponseEnTexte(correction), 'Le mot `Unselected` désignera Selected = false de .Cellule.');
+  const hote = carte.reponseEnTexte(correctionDe('x', TAILLE, 'Unselected', 'Size = M'));
+  assert.match(hote, /désignera Size = M de StressTest\.$/);
+
+  const contexte: ContexteDeCartes = { composant: 'StressTest', variants: CONTEXTE_Q.variants, layers: new Map(), library: null, constats: [] };
+  const [cartes] = [cartesDeCorrections([{ ...constat(), question: undefined, correction }], contexte)];
+  assert.equal(cartes.length, 1);
+  const prete = carteDeCorrection(cartes[0], contexte, { cochees: new Set([correction.id]), selectionnes: [], inactif: false });
+  assert.deepEqual(erreursDeCarte(prete.carte), []);
+  assert.equal(textes(prete.carte.quoi ?? []), 'Le mot Unselected désignera Selected = false de .Cellule');
+  const ligne = prete.carte.encart?.forme === 'valeurs' ? prete.carte.encart.lignes[0] : null;
+  assert.equal(textes(ligne?.apres ?? []), '.Cellule Selected = false');
+  const avant = (ligne?.avant[0] as unknown as { mention: { segments: { parties?: { texte: string; marque?: string }[] }[] } }).mention;
+  assert.deepEqual(avant.segments[0].parties?.filter((p) => p.marque !== undefined), [{ texte: 'Unselected', marque: 'retenu' }]);
+  assert.deepEqual((prete.carte.actions ?? []).map(({ id }) => id), ['appliquer', 'ne-plus-proposer']);
+  assert.equal(textes(prete.carte.consequence ?? []), 'Architect retient ce choix pour StressTest et ne pose plus la question.');
+});
+
+test('le geste Retenir envoie la réponse cochée, et la première coche redessine la carte', () => {
+  const envoyes: string[][] = [];
+  let redessins = 0;
+  const vue = questions.monterLesQuestions({ repondre: (q, r) => envoyes.push([q, r]), annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, redessiner: () => { redessins += 1; } });
+  vue.poser({ identite: { sujet: 'StressTest', generation: 1 }, statut: 'complete', perimee: false, variants: CONTEXTE_Q.variants, repondues: {} } as never);
+  const groupe = regrouperLesCartes([carteDeQuestion(constat(), CONTEXTE_Q)!], {});
+  const premiere = comme(vue.cartes(groupe)[0]);
+  const retenir = () => premiere.querySelectorAll('button').find((b) => b.textContent === 'Retenir')!;
+  retenir().clic();
+  assert.deepEqual(envoyes, [], 'sans réponse cochée, Retenir ne répond pas');
+  const radios = premiere.querySelectorAll('input');
+  radios[1].checked = true;
+  radios[1].dispatchEvent(new Event('change'));
+  assert.equal(redessins, 1);
+  const redessinee = comme(vue.cartes(groupe)[0]);
+  assert.equal(redessinee.querySelectorAll('button').find((b) => b.textContent === 'Retenir')!.disabled, false);
+  redessinee.querySelectorAll('button').find((b) => b.textContent === 'Retenir')!.clic();
+  assert.deepEqual(envoyes, [['C32:mot-inconnu:unselected', VRAI]]);
+});
+
+test('« Aucune valeur » se lit « Le mot … restera un mot de description », et Appliquer compte le mot retenu', () => {
+  const correction = correctionDe('C32:mot-inconnu:unselected', '', 'Unselected', 'Aucune valeur');
+  const carte = carteDeQuestion(constat(), CONTEXTE_Q)!;
+  assert.equal(carte.reponseEnTexte(correction), 'Le mot `Unselected` restera un mot de description qu’Architect ne vérifie pas.');
+  const contexte: ContexteDeCartes = { composant: 'StressTest', variants: CONTEXTE_Q.variants, layers: new Map(), library: null, constats: [] };
+  const [cartes] = [cartesDeCorrections([{ ...constat(), question: undefined, correction }], contexte)];
+  const prete = carteDeCorrection(cartes[0], contexte, { cochees: new Set([correction.id]), selectionnes: [], inactif: false });
+  assert.equal(textes(prete.carte.quoi ?? []), 'Le mot Unselected restera un mot de description qu’Architect ne vérifie pas');
+  assert.equal(resumeDuLot(0, 0, [], 0, 0, 0, 0, 0, 2), '2 mots de nom retenus');
+});

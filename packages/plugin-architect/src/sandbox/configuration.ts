@@ -30,7 +30,7 @@ import { catalogueParLesLectures } from './structure';
 import type { CollectionConfiguree, DemandeDeConfiguration, LibraryConfiguree, NiveauDAccessibilite } from '../messages/configuration';
 import type { Contexte, Traiter } from './contexte';
 
-export const TYPES: readonly DemandeDeConfiguration['type'][] = ['lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'retirer-choix-composant', 'ranger-niveau', 'lire-regles-d-alias', 'ranger-regles-d-alias', 'ranger-choix-de-paire', 'annuler-structure'];
+export const TYPES: readonly DemandeDeConfiguration['type'][] = ['lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'retirer-mot-decoratif', 'retirer-choix-composant', 'ranger-niveau', 'lire-regles-d-alias', 'ranger-regles-d-alias', 'ranger-choix-de-paire', 'annuler-structure'];
 
 export const CLE_DU_NIVEAU = `${ESPACE_ARCHITECT}.${CLES_D_ARCHITECT.niveauDeContraste}`;
 
@@ -105,12 +105,14 @@ async function collectionsAChoisir(figma: PluginAPI, library: string | null, lue
 }
 
 function choixDeLaConfiguration(figma: PluginAPI) {
-  if (!fichierEnStructureLibre(figma)) return {};
   const courante = analyseCourante();
   const releve = courante ? releveDeLAnalyse(courante) : null;
-  const mots = lireLesChoixDesComposants(figma).find((c) => c.cle === releve?.jeu.cle)?.mots;
+  const choix = lireLesChoixDesComposants(figma).find((c) => c.cle === releve?.jeu.cle);
+  const { mots, decoratifs } = choix ?? {};
+  const composant = releve ? { cle: releve.jeu.cle, nom: releve.jeu.nom, unites: lireLeChoixDuComposant(figma, releve.jeu.cle), ...(mots ? { mots } : {}), ...(decoratifs ? { decoratifs } : {}) } : null;
+  if (!fichierEnStructureLibre(figma)) return composant ? { composant } : {};
   return {
-    composant: releve ? { cle: releve.jeu.cle, nom: releve.jeu.nom, unites: lireLeChoixDuComposant(figma, releve.jeu.cle), ...(mots ? { mots } : {}) } : null,
+    composant,
     composants: lireLesChoixDesComposants(figma),
     choixDuFichier: lireLesCollectionsRangees(figma),
   };
@@ -135,7 +137,7 @@ async function lireLaConfiguration(contexte: Contexte): Promise<void> {
     .map((nom) => ({ cle: nom, nom, liaisons: comptes.get(nom) ?? 0 }))
     .sort((a, b) => b.liaisons - a.liaisons || a.nom.localeCompare(b.nom));
   const composant = choixDeLaConfiguration(figma).composant;
-  const choisie = libraryDeReference(lecture.collections, liaisonsRetenues(), lireLaLibraryRangee(figma), composant?.nom, composant?.unites);
+  const choisie = libraryDeReference(lecture.collections, liaisonsRetenues(), lireLaLibraryRangee(figma), fichierEnStructureLibre(figma) ? composant?.nom : undefined, fichierEnStructureLibre(figma) ? composant?.unites : undefined);
   const collections = await collectionsAChoisir(figma, choisie, lecture.collections);
   contexte.envoyer({ type: 'configuration', library: candidates.find((candidate) => candidate.cle === choisie) ?? null, candidates, niveau, ...collections, ...choixDeLaConfiguration(figma) });
 }
@@ -146,7 +148,7 @@ async function nomsDesCollectionsLues(figma: PluginAPI): Promise<ReadonlySet<str
   try { lecture = await lireLesLibraries(figma as unknown as PortDeBibliotheque); } catch { lecture = null; }
   const lues = lecture === null || lecture.etat === 'illisible' ? [] : lecture.collections;
   const composant = choixDeLaConfiguration(figma).composant;
-  const choisie = lues.length === 0 ? null : libraryDeReference(lues, liaisonsRetenues(), lireLaLibraryRangee(figma), composant?.nom, composant?.unites);
+  const choisie = lues.length === 0 ? null : libraryDeReference(lues, liaisonsRetenues(), lireLaLibraryRangee(figma), fichierEnStructureLibre(figma) ? composant?.nom : undefined, fichierEnStructureLibre(figma) ? composant?.unites : undefined);
   const choix: { collections?: readonly CollectionConfiguree[] } = await collectionsAChoisir(figma, choisie, lues);
   return new Set((choix.collections ?? []).map(({ nom }) => nom));
 }
@@ -234,6 +236,16 @@ export const traiter: Traiter<DemandeDeConfiguration> = async (demande, contexte
       if (demande.mot === '') delete valeurs[demande.valeur];
       const mots = { ...courant?.mots, [demande.propriete]: valeurs };
       if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom, unites: courant?.unites ?? [], mots }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
+      await lireLaConfiguration(contexte);
+      return;
+    }
+    case 'retirer-mot-decoratif': {
+      const choix = lireLesChoixDesComposants(contexte.figma);
+      const courant = choix.find((c) => c.cle === demande.composant);
+      if (courant?.decoratifs?.includes(demande.mot)) {
+        const decoratifs = courant.decoratifs.filter((mot) => mot !== demande.mot);
+        if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { ...courant, decoratifs }) && JSON.stringify(choix) !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
+      }
       await lireLaConfiguration(contexte);
       return;
     }

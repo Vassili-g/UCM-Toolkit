@@ -21,7 +21,8 @@ import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
 import { paireDeFigma } from '../composant/variants';
 import { actionGarder, boutonSelectionner, sansRepetition } from '../ignores/carte';
 import { versLesMorceaux } from '../ignores/modele';
-import { mentionDUneVariante, mentionDuLayerNomme, texteDeLaMention } from '../mentions';
+import { mentionDesVariants, mentionDUneVariante, mentionDuLayerNomme, texteDeLaMention } from '../mentions';
+import { composantDeLaReponse } from '../questions/modele';
 import { TEXTES } from '../textes';
 import { TEXTES_PREPARATION } from '../textes/preparation';
 import { variablesNonPublieesDeLaListe } from './liaisons';
@@ -123,13 +124,19 @@ function avantDeLaLigne(ligne: LigneDeCarte): MorceauDeCarte[] {
   if (sorte === 'exposition-instance') return [morceauMention(mentionDuLayerNomme(ligne.avant))];
   if (sorte === 'nom-de-calque') return [morceauMention(mentionDuLayerNomme(ligne.avant))];
   if (sorte === 'nom-de-valeur') return [morceauEmphase(ligne.avant)];
+  if (sorte === 'mot-de-variante') return [morceauMention(cheminMarque(ligne.avant, ligne.marquesAvant, 'retenu', null))];
   if (ligne.enDur === true) return [morceauMention(mentionDeValeurEnDur(ligne.avant))];
   return [morceauMention(cheminMarque(ligne.avant, ligne.marquesAvant, 'retire', null))];
 }
 
 /** Les morceaux de la colonne d'après : le layer renommé, la valeur renommée ou la règle, ou le token vers lequel la ligne lie. */
-function apresDeLaLigne(ligne: LigneDeCarte): MorceauDeCarte[] {
+function apresDeLaLigne(ligne: LigneDeCarte, composant: string): MorceauDeCarte[] {
   const { sorte, apres } = ligne.correction;
+  // Une valeur de variante se lit avec le composant qui la porte ; « Aucune valeur » (clé vide) se lit seule.
+  if (sorte === 'mot-de-variante') {
+    const porteur = apres.cle === '' ? null : mentionDesVariants(composantDeLaReponse(apres.cle, composant), [], [composantDeLaReponse(apres.cle, composant)]);
+    return porteur === null ? [morceauTexte(ligne.apres)] : [morceauMention(porteur), morceauTexte(` ${ligne.apres}`)];
+  }
   if (sorte === 'exposition-instance') return [morceauMention(mentionDuLayerNomme(ligne.apres))];
   if (sorte === 'nom-de-calque') return [morceauMention(mentionDuLayerNomme(ligne.apres))];
   if (sorte === 'nom-de-valeur' || sorte === 'regles') return [morceauEmphase(ligne.apres)];
@@ -178,7 +185,7 @@ function encartDeLaCarte(carte: CarteDeCorrections, contexte: ContexteDeCartes, 
       idsDeLigne.set(ligne.id, ids);
       const variante = ligne.variant.length === 0 ? null : mentionDeVariante(ligne.variant.map(([propriete, valeur]) => paireDeFigma(propriete, valeur)).join(', '), contexte);
       if (variante !== null) titreQui = T.colonneVariante;
-      lignes.push({ id: ligne.id, ...(variante === null ? {} : { qui: [morceauMention(variante)] }), avant: avantDeLaLigne(ligne), apres: apresDeLaLigne(ligne), ...coche(ids) });
+      lignes.push({ id: ligne.id, ...(variante === null ? {} : { qui: [morceauMention(variante)] }), avant: avantDeLaLigne(ligne), apres: apresDeLaLigne(ligne, contexte.composant), ...coche(ids) });
     }
   }
   const avecCases = lignes.length > 0 && options.etat !== 'appliquee';
