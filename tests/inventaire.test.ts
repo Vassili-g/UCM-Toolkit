@@ -308,7 +308,7 @@ test("les questions d'une piste qui a une recherche viennent de sa section « Qu
   const { pistes: aSuivre } = roadmap(transversesDuDepot());
   const questions = (id: string): string[] => aSuivre.find((piste) => piste.id === id)!.questions;
   assert.equal(questions('P20').length, 14);
-  assert.equal(questions('P22').length, 4);
+  assert.equal(questions('P57').length, 6);
   assert.deepEqual(questions('P18'), [], "P18 n'a pas de section de questions");
   // Une piste sans recherche garde les questions de pistes.json.
   assert.deepEqual(questions('P17'), pistes().find((piste) => piste.id === 'P17')!.questions);
