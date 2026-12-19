@@ -31,7 +31,7 @@ Trois mesures ont été réalisées. Le rejeu de sept captures rend huit questio
 
 ## 2. Méthode et sources
 
-Chaque code a été rapproché de son producteur, de ses faits et de son écriture. Les propositions de ce document restent à décider en 4.4 du [plan P46](./PLAN-ARCHITECT-EN-STRUCTURE-LIBRE.md). Les décisions D3, D4, D7, D8 et D9 de la [recherche P46](./RECHERCHE-ARCHITECT-EN-STRUCTURE-LIBRE.md) bornent l'étude.
+Chaque code a été rapproché de son producteur, de ses faits et de son écriture. Les propositions de ce document restent à décider en 4.4 du [plan P46](https://github.com/Vassili-g/UCM-Toolkit/blob/004fb25a/docs/notes/Recherches/Architect%20en%20structure%20libre/PLAN-ARCHITECT-EN-STRUCTURE-LIBRE.md). Les décisions D3, D4, D7, D8 et D9 de la [recherche P46](./RECHERCHE-ARCHITECT-EN-STRUCTURE-LIBRE.md) bornent l'étude.
 
 | Sujet | Sources du dépôt réutilisées |
 |---|---|

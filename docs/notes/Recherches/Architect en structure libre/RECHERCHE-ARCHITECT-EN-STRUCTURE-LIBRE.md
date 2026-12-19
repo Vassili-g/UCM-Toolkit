@@ -75,7 +75,7 @@ Chaque règle compare la library à elle-même. Aucune ne lit le sens d'un mot, 
 12. Noms hors identifiant CSS. Un segment publié avec un caractère hors `[a-z0-9_-]` reçoit « À corriger », avec le nom que l'Exporter publiera.
 13. Variables de variant. Une variable de chaîne liée à une propriété de variant, dont une valeur n'est pas une option de cette propriété, reçoit « À corriger ». La règle demande de lire les composants qui lient la variable.
 
-Plan : [PLAN-ARCHITECT-EN-STRUCTURE-LIBRE.md](./PLAN-ARCHITECT-EN-STRUCTURE-LIBRE.md).
+Plan : [PLAN-ARCHITECT-EN-STRUCTURE-LIBRE.md](https://github.com/Vassili-g/UCM-Toolkit/blob/004fb25a/docs/notes/Recherches/Architect%20en%20structure%20libre/PLAN-ARCHITECT-EN-STRUCTURE-LIBRE.md).
 
 ## Questions au mainteneur
 

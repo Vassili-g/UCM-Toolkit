@@ -30,7 +30,6 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Construction des composants][construction-des-composants] | Faire construire par UCM Architect les variants, la collection et les liaisons d'un composant | Recherche en cours. |
 | [Synchronisation des icones][synchronisation-des-icones] | Tenir à jour dans Figma les icônes FontAwesome que le code emploie. | Recherche en cours. |
 | [Corpus de composants][corpus-de-composants] | Kits Figma publics capturés et rejoués comme banc de test du moteur. | Recherche en cours. |
-| [Architect en structure libre][architect-en-structure-libre] | Ouvrir l'analyse des composants d'UCM Architect aux fichiers en structure libre, avec les constats qui valent hors UCM | Recherche en cours. |
 | [Sorties à deux axes][sorties-a-deux-axes] | Choisir la forme des fichiers pour le code quand un token dépend de deux axes de modes | Recherche en cours. |
 | [Défauts des reconstructions à froid][defauts-des-reconstructions-a-froid] | Ranger à sa cause chaque défaut relevé par une reconstruction à froid, et le corriger chez son propriétaire. | Recherche en cours. |
 | [Fiabilisation des constats en mode libre][fiabilisation-des-constats-en-mode-libre] | Constats du mode Tokens en structure libre à corriger, améliorer ou créer, triés par criticité, pour que chacun soit exact et corrigeable d’un geste. | Recherche en cours. |
@@ -78,6 +77,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 
 | Sujet | Utilité | Statut |
 |---|---|---|
+| [Architect en structure libre][architect-en-structure-libre] | UCM Architect analyse un fichier en structure libre : il relie les variables des variantes d'un composant aux tokens de sa library, et ouvre les constats qui valent hors UCM, réglés par les déclarations de la Configuration (P46). | Implémenté et archivé ; la recherche, l'inventaire des constats et les maquettes restent, et le plan se lit au commit 004fb25a. Les recettes Figma sont dans la case 5.3 de P58. |
 | [Noms libres des tokens][noms-libres-des-tokens] | Un nom de token de composant est lu dès que son dernier segment est un rôle ; Architect demande le sens d'un mot inconnu et retient la réponse (P55). | Implémenté et archivé ; la recherche et sa maquette restent, et le plan se lit au commit 3943087b. |
 | [Sorties de l'Exporter][sorties-de-l'exporter] | Fichiers pour le code tirés de tokens.json : valeurs finales par mode, un fichier par type ou un seul, en TypeScript ou en JSON (P52). | Implémenté et archivé ; la recherche et ses maquettes restent, la forme vit dans `packages/kit/src/lecteurs/fichiers-de-sortie.mjs` et la page `FORMAT-TOKENS-UCM.html`, et le plan se lit au commit a1b552ee. |
 | [Refonte de l'Exporter][refonte-de-l'exporter] | Pistes de refonte de l'interface d'UCM Exporter, justifiées, faites des seuls éléments du kit (P49). | Implémenté et archivé ; la recherche et ses maquettes restent, et le plan et les relevés se lisent au commit 84881df9. |
