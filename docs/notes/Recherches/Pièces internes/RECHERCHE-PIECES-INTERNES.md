@@ -41,7 +41,7 @@ et `porteurDuMaitre` remontent déjà d'une instance à son component set.
 | R1 | Que lit l'API Plugin de Figma d'une pièce interne, locale ou venue d'une bibliothèque ? | rendue |
 | R2 | Comment les formats et les design systems décrivent-ils les sous-parties d'un composant ? | rendue |
 | R3 | Comment le code React et TypeScript type-t-il un sous-composant privé, et que peut comparer la parité ? | rendue |
-| R6 | Comment chaque champ du contrat de l'hôte reçoit-il son équivalent pour une pièce, avec les catalogues partagés du format et sans perte ? | rendue, dans [ETUDE-FORMAT-DES-PIECES.md](./ETUDE-FORMAT-DES-PIECES.md) |
+| R6 | Comment chaque champ du contrat de l'hôte reçoit-il son équivalent pour une pièce, avec les catalogues partagés du format et sans perte ? | rendue, dans [ETUDE-FORMAT-DES-PIECES.md](https://github.com/Vassili-g/UCM-Toolkit/blob/17fd4ac7/docs/notes/Recherches/Pi%C3%A8ces%20internes/ETUDE-FORMAT-DES-PIECES.md) |
 
 ## 4. Résultats
 
@@ -270,7 +270,7 @@ comparée » sinon. Exiger un export contredirait la pratique de Primer.
 ## 6. Ce qui reste à faire avant le plan
 
 - Le mainteneur répond aux questions Q1 à Q6 du §9 de
-  [ETUDE-FORMAT-DES-PIECES.md](./ETUDE-FORMAT-DES-PIECES.md). L'étude confirme
+  [ETUDE-FORMAT-DES-PIECES.md](https://github.com/Vassili-g/UCM-Toolkit/blob/17fd4ac7/docs/notes/Recherches/Pi%C3%A8ces%20internes/ETUDE-FORMAT-DES-PIECES.md). L'étude confirme
   les recommandations des choix 1, 3 et 4.
 - Le mainteneur tranche les choix 1, 3, 4, 5 et 6 et la parité. La séparation du
   contrat et des règles, et l'application de l'obligation de règles, sont
@@ -303,7 +303,7 @@ P22 ne se limite pas aux pièces préfixées. Il règle ce qu'un hôte publie de
 
 Un second composant de test, `Groupe`, prend le principe opposé au Button. Il n'a qu'un axe `Theme`, un booléen et une propriété `SLOT`, et pose 15 instances de la pièce `.Segment`, qui montrent 10 de ses 90 variantes (axes `Selected`, `Theme`, `State`, `Position`). La pièce porte tous les axes qui comptent, et aucune instance ne surcharge son fond : ses couleurs sont réelles, pas des couleurs d'aperçu. Les icônes de la pièce sont des instances d'`Icon` dont la couleur vient d'un axe `Color`, et non d'une surcharge. La règle du choix 6 doit donc décider, valeur par valeur, si la couleur du maître est réelle ou d'aperçu ; elle ne peut pas les déclarer toutes d'aperçu. Les captures des deux composants restent hors de Git, dans `_local/p22/`.
 
-Le prompt [PROMPT-AUDIT-ET-PLAN.md](./PROMPT-AUDIT-ET-PLAN.md) confie à un agent la recherche des failles de cette conception et l'écriture du plan.
+Le prompt [PROMPT-AUDIT-ET-PLAN.md](https://github.com/Vassili-g/UCM-Toolkit/blob/17fd4ac7/docs/notes/Recherches/Pi%C3%A8ces%20internes/PROMPT-AUDIT-ET-PLAN.md) confie à un agent la recherche des failles de cette conception et l'écriture du plan.
 
 ## Questions au mainteneur
 

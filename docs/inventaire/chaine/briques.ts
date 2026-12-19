@@ -337,7 +337,6 @@ export const NOMBRES_ECRITS: readonly NombreEcrit[] = [
 export const EXCLUSIONS_DE_PISTES: Readonly<Record<string, string>> = {
   P1: 'Branche des contrats réels dans le repository de l\'application, un geste d\'intégration, pas une brique de la chaîne.',
   P18: 'Prépare le socle React et TypeScript du repository de l\'application, hors des briques de la chaîne.',
-  P22: 'Livrée : la carte Contrats dit que le contrat de l\'hôte décrit chacune de ses pièces internes.',
   P16: 'Index des décisions citées dans le code, un outil de documentation du dépôt qui n\'est pas une brique de la chaîne.',
   P28: 'Fiabilise les palettes d\'un design system existant, une recette sur un client, sans brique propre dans la chaîne.',
   P29: 'Construit la chaîne elle-même dans l\'inventaire, donc ne figure pas parmi ses briques.',

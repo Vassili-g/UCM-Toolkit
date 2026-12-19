@@ -364,7 +364,7 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 7. Passage en masse
 
-- [ ] 7.1 (attend P22). Relever, cahier, reconcevoir, exporter et contrôler chaque composant retenu, dans l'ordre du graphe de composition : les pièces et les dépendances avant les composés qui les posent (D8). Les variables se créent et se publient par lots de 3 à 5 composants, et chaque lot finit par l'export des tokens (D14, R3).
+- [ ] 7.1 Relever, cahier, reconcevoir, exporter et contrôler chaque composant retenu, dans l'ordre du graphe de composition : les pièces et les dépendances avant les composés qui les posent (D8). Les variables se créent et se publient par lots de 3 à 5 composants, et chaque lot finit par l'export des tokens (D14, R3).
 
 ## Étape 8. Code et migration
 
