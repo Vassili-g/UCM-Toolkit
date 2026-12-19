@@ -620,6 +620,7 @@ export function mesurerLePortDeLecture(variables: PortDeLecture): PortDeLecture 
  * leurs durées compterait deux fois le même travail. `controler-le-catalogue` et `controler-l-integrite` sont les contrôles de structure.
  */
 export type PhaseDeTokens =
+  | 'structure-catalogue' | 'structure-styles' | 'structure-jeux' | 'structure-paires' | 'structure-alias' | 'structure-genres'
   | 'lire-releve' | 'lire-structure' | 'lire-le-catalogue' | 'controler-le-catalogue' | 'controler-l-integrite' | 'rafraichir'
   | 'appels-locaux' | 'cibles-et-imports' | 'inventaire' | 'calcul-des-noms' | 'lexique' | 'renommages' | 'questions' | 'bilan'
   | 'worker-transfert' | 'worker-demarrage' | 'worker-calcul' | 'worker-retour';

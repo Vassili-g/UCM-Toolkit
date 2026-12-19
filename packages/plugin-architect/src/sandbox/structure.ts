@@ -43,7 +43,7 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { ajouterUneException, ajouterUneExceptionDeJeu, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, controlerLesStyles, corrigerLaQuestionDAlias, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, estUnEcartGarde, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition, styleADesChampsEnDur, styleADesLiaisonsAJuger } from '@ucm-kit/core/controles';
+import { ajouterUneException, ajouterUneExceptionDeJeu, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesAliasAttendus, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, controlerLesStyles, corrigerLaQuestionDAlias, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, estUnEcartGarde, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition, styleADesChampsEnDur, styleADesLiaisonsAJuger } from '@ucm-kit/core/controles';
 import type { CatalogueDeReference, ChoixDePaire, ChoixDesJeux, Constat, Correction, ExceptionDeJeu, ExceptionDeStyle, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
@@ -289,21 +289,22 @@ async function constatsDesStyles(acces: Acces, contexte: Contexte, catalogue: Ca
  */
 async function constatsHorsUcm(acces: Acces, contexte: Contexte): Promise<{ readonly constats: Constat[]; readonly catalogue: CatalogueDeReference | null }> {
   let catalogue: CatalogueDeReference | null = null;
-  try { catalogue = (await acces.catalogueLibre?.(contexte)) ?? null; } catch { catalogue = null; }
+  try { catalogue = (await mesurerUnePhaseDeTokens('structure-catalogue', () => acces.catalogueLibre?.(contexte))) ?? null; } catch { catalogue = null; }
   let regles: readonly RegleDAlias[] = [];
   try { regles = acces.reglesDAlias?.(contexte) ?? []; } catch { /* des règles illisibles ne jugent rien */ }
   let paires: readonly ChoixDePaire[] = [];
   try { paires = acces.choixDePaires?.(contexte) ?? []; } catch { /* des choix illisibles ne jugent rien */ }
   let jeux: ChoixDesJeux | null = null;
   try { jeux = acces.choixDesJeux?.(contexte) ?? null; } catch { /* un choix illisible ne juge rien */ }
-  const styles = await lireLesStyles(acces, contexte);
+  const styles = await mesurerUnePhaseDeTokens('structure-styles', () => lireLesStyles(acces, contexte));
   const constats = [
-    ...(catalogue ? controlerLesGenresPhysiques(catalogue, regles) : []),
-    ...(catalogue ? controlerLesCouleursTransparentes(catalogue, jeux ?? undefined, { gardes: true }) : []),
-    ...(catalogue ? controlerLesPairesDeGroupes(catalogue, paires, { gardes: true }) : []),
-    ...(await constatsDesStyles(acces, contexte, catalogue, 'libre', styles)),
-    ...(jeux === null ? [] : controlerLesJeuxDeStyles(styles, jeux, 'libre', { gardes: true })),
-    ...(jeux === null || catalogue === null ? [] : controlerLesEspaces(catalogue, jeux, { gardes: true })),
+    ...(catalogue ? mesurerUnePhaseDeTokens('structure-genres', () => controlerLesGenresPhysiques(catalogue)) : []),
+    ...(catalogue ? mesurerUnePhaseDeTokens('structure-alias', () => controlerLesAliasAttendus(catalogue, regles)) : []),
+    ...(catalogue ? mesurerUnePhaseDeTokens('structure-jeux', () => controlerLesCouleursTransparentes(catalogue, jeux ?? undefined, { gardes: true })) : []),
+    ...(catalogue ? mesurerUnePhaseDeTokens('structure-paires', () => controlerLesPairesDeGroupes(catalogue, paires, { gardes: true })) : []),
+    ...(await mesurerUnePhaseDeTokens('structure-styles', () => constatsDesStyles(acces, contexte, catalogue, 'libre', styles))),
+    ...(jeux === null ? [] : mesurerUnePhaseDeTokens('structure-jeux', () => controlerLesJeuxDeStyles(styles, jeux, 'libre', { gardes: true }))),
+    ...(jeux === null || catalogue === null ? [] : mesurerUnePhaseDeTokens('structure-jeux', () => controlerLesEspaces(catalogue, jeux, { gardes: true }))),
   ];
   return { constats, catalogue };
 }

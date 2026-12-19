@@ -11,6 +11,7 @@
  * collection n'est plus lue ne juge rien.
  */
 import { memeCouleur } from './gardeDuDessin.js';
+import { versRgb8, versOctet } from '../emplois/couleur.js';
 import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { candidatDeLongueur } from './candidatsDeLongueur.js';
 import { cheminComplet, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
@@ -110,43 +111,52 @@ export const texteDesReglesDAlias = (regles: readonly RegleDAlias[]): string => 
 
 const memeNombre = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9;
 
-/** Les cibles de même type et valeur, dans le mode courant en interne, sinon leur mode par défaut ; `null` quand la valeur ne se compare pas. */
-function candidatsDeLaValeur(
-  catalogue: CatalogueDeReference, variable: VariableDuCatalogue, mode: string, cibles: readonly VariableDuCatalogue[],
-): VariableDuCatalogue[] | null {
-  const entree = variable.valeurs?.[mode];
-  if (!entree || !('valeur' in entree)) return null;
-  const memeType = cibles.filter((cible) => cible.type === variable.type);
-  const dansSonMode = <T>(cible: VariableDuCatalogue, parMode: Readonly<Record<string, T | undefined>>): T | undefined => {
-    const collection = collectionParCle(catalogue, cible.collection);
-    const defaut = collection?.modeParDefaut ?? collection?.modes[0]?.id;
-    return cible.collection === variable.collection ? parMode[mode] : defaut === undefined ? undefined : parMode[defaut];
+type ValeurComparee = NonNullable<ReturnType<typeof lireUneCouleur>> | number | string | boolean;
+type ChercherLesCandidats = (variable: VariableDuCatalogue, mode: string) => VariableDuCatalogue[] | null;
+
+/** Chaque cible est résolue une fois. Les tables gardent l'ordre des cibles de la règle. */
+function indexerLesCandidats(catalogue: CatalogueDeReference, cibles: readonly VariableDuCatalogue[]): ChercherLesCandidats {
+  const cleDeValeur = (valeur: ValeurComparee): string => typeof valeur === 'object'
+    ? JSON.stringify([...versRgb8(valeur), versOctet(valeur.a ?? 1)])
+    : typeof valeur === 'number' ? String(Math.floor(valeur / 1e-9)) : JSON.stringify(valeur);
+  const resolues = cibles.map(cible => ({ cible, valeurs: cible.type === 'COLOR'
+    ? valeursParMode(catalogue, cible, lireUneCouleur, memeCouleur)
+    : cible.type === 'FLOAT' ? candidatDeLongueur(catalogue, cible).parMode
+    : valeursParMode<string | boolean>(catalogue, cible, valeur => typeof valeur === 'string' || typeof valeur === 'boolean' ? valeur : undefined, (a, b) => a === b) }));
+  const tables = new Map<string, Map<string, { cible: VariableDuCatalogue; valeur: ValeurComparee; rang: number }[]>>();
+  return (variable, mode) => {
+    const entree = variable.valeurs?.[mode];
+    if (!entree || !('valeur' in entree)) return null;
+    const valeur = variable.type === 'COLOR' ? entree.opacite === undefined ? lireUneCouleur(entree.valeur, 1) : undefined
+      : variable.type === 'FLOAT' ? typeof entree.valeur === 'number' ? entree.valeur : undefined
+      : typeof entree.valeur === 'string' || typeof entree.valeur === 'boolean' ? entree.valeur : undefined;
+    if (valeur === undefined) return null;
+    const contexte = JSON.stringify([variable.collection, mode, variable.type]);
+    let table = tables.get(contexte);
+    if (!table) {
+      table = new Map();
+      resolues.forEach(({ cible, valeurs }, rang) => {
+        if (cible.type !== variable.type) return;
+        const collection = collectionParCle(catalogue, cible.collection);
+        const choisi = cible.collection === variable.collection ? mode : collection?.modeParDefaut ?? collection?.modes[0]?.id;
+        const lue = choisi === undefined ? undefined : valeurs[choisi];
+        if (lue === undefined) return;
+        const cle = cleDeValeur(lue);
+        const liste = table!.get(cle) ?? [];
+        liste.push({ cible, valeur: lue, rang });
+        table!.set(cle, liste);
+      });
+      tables.set(contexte, table);
+    }
+    const cle = cleDeValeur(valeur);
+    const cles = typeof valeur === 'number' ? [...new Set([String(Number(cle) - 1), cle, String(Number(cle) + 1)])] : [cle];
+    return cles.flatMap(cle => table!.get(cle) ?? []).filter(entree => entree.cible.cle !== variable.cle &&
+      (typeof valeur === 'number' ? memeNombre(entree.valeur as number, valeur) : typeof valeur === 'object' ? memeCouleur(entree.valeur as typeof valeur, valeur) : entree.valeur === valeur))
+      .sort((a, b) => a.rang - b.rang).map(({ cible }) => cible);
   };
-  if (variable.type === 'COLOR') {
-    // Une couleur à opacité propre est une valeur composée : la corriger demanderait de poser aussi l'opacité.
-    const couleur = entree.opacite === undefined ? lireUneCouleur(entree.valeur, 1) : undefined;
-    if (couleur === undefined) return null;
-    return memeType.filter((cible) => {
-      const lue = dansSonMode(cible, valeursParMode(catalogue, cible, lireUneCouleur, memeCouleur));
-      return lue !== undefined && memeCouleur(lue, couleur);
-    });
-  }
-  if (variable.type === 'FLOAT') {
-    if (typeof entree.valeur !== 'number') return null;
-    const nombre = entree.valeur;
-    return memeType.filter((cible) => {
-      const lue = dansSonMode(cible, candidatDeLongueur(catalogue, cible).parMode);
-      return lue !== undefined && memeNombre(lue, nombre);
-    });
-  }
-  if (typeof entree.valeur !== 'string' && typeof entree.valeur !== 'boolean') return null;
-  const brute = entree.valeur;
-  return memeType.filter((cible) => {
-    const lue = dansSonMode(cible, valeursParMode<string | boolean>(catalogue, cible, (valeur) => (typeof valeur === 'string' || typeof valeur === 'boolean' ? valeur : undefined), (a, b) => a === b));
-    return lue === brute;
-  });
 }
 
+/** Les variables que toutes les listes ont en commun, dans l'ordre de la première. */
 /** Les variables que toutes les listes ont en commun, dans l'ordre de la première. */
 function candidatesCommunes(listes: readonly (readonly VariableDuCatalogue[])[]): VariableDuCatalogue[] {
   const [premiere = [], ...suite] = listes;
@@ -174,7 +184,7 @@ function correctionsVers(
 }
 
 /** Le détail du constat : ce qui reste à faire dans chaque mode, du premier au dernier mode de la collection. */
-function constatDeLaRegle(catalogue: CatalogueDeReference, regle: { source: string; cibles: string[]; type: RegleDAlias['type'] }, variable: VariableDuCatalogue, cibles: ReadonlySet<string>, variablesDeLaCible: readonly VariableDuCatalogue[]): Constat | null {
+function constatDeLaRegle(catalogue: CatalogueDeReference, regle: { source: string; cibles: string[]; type: RegleDAlias['type'] }, variable: VariableDuCatalogue, cibles: ReadonlySet<string>, variablesDeLaCible: readonly VariableDuCatalogue[], chercher: ChercherLesCandidats): Constat | null {
   const collection = collectionParCle(catalogue, variable.collection);
   if (!collection) return null;
   const saisis: { id: string; nom: string }[] = [];
@@ -198,7 +208,7 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: { source: stri
   };
   // Une collection lue en partie (une library dont seules les cibles d'alias sont lues) ne prouve pas qu'une autre variable n'a pas la même valeur.
   const partielle = variablesDeLaCible.some((cible) => collectionParCle(catalogue, cible.collection)?.lectureEnPartie === true);
-  const trouvees = saisis.map(({ id: mode }) => candidatsDeLaValeur(catalogue, variable, mode, variablesDeLaCible.filter(({ cle }) => cle !== variable.cle)));
+  const trouvees = saisis.map(({ id: mode }) => chercher(variable, mode));
   const listes = trouvees.filter((trouves): trouves is VariableDuCatalogue[] => trouves !== null);
   if (listes.some((trouves) => trouves.length > 1)) constat.faits.candidats = Math.max(...listes.map((trouves) => trouves.length));
   if (partielle || ailleurs.length > 0 || listes.length !== saisis.length) return constat;
@@ -225,10 +235,11 @@ export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regle
     if (sources.length === 0 || cibles.length === 0) continue;
     const clesDesCibles = new Set(cibles.map(({ cle }) => cle));
     const variablesDeLaCible = presentes(catalogue, clesDesCibles);
+    const chercher = indexerLesCandidats(catalogue, variablesDeLaCible);
     for (const variable of presentes(catalogue, new Set(sources.map(({ cle }) => cle)))) {
       if (regle.type === 'COLOR' && variable.type !== 'COLOR') continue;
       if (!variablesDeLaCible.some((cible) => cible.type === variable.type)) continue;
-      const constat = constatDeLaRegle(catalogue, regle, variable, clesDesCibles, variablesDeLaCible);
+      const constat = constatDeLaRegle(catalogue, regle, variable, clesDesCibles, variablesDeLaCible, chercher);
       if (constat) constats.push(constat);
     }
   }
@@ -254,18 +265,39 @@ function retirerLesBoucles(catalogue: CatalogueDeReference, constats: Constat[])
     for (const correction of constat.corrections ?? []) ajouter(source, String(correction.apres.cle));
     for (const candidat of constat.question?.candidats ?? []) if (candidat.cle !== undefined) ajouter(source, candidat.cle);
   }
-  const atteint = (depart: string, cible: string): boolean => {
-    const pile = [depart];
-    const vus = new Set<string>();
-    while (pile.length > 0) {
-      const cle = pile.pop()!;
-      if (cle === cible) return true;
+  const inverse = new Map<string, string[]>();
+  const vus = new Set<string>();
+  const ordre: string[] = [];
+  for (const [source, suivants] of graphe) for (const cible of suivants) {
+    const precedents = inverse.get(cible) ?? [];
+    precedents.push(source);
+    inverse.set(cible, precedents);
+  }
+  for (const depart of graphe.keys()) {
+    if (vus.has(depart)) continue;
+    const pile: [string, boolean][] = [[depart, false]];
+    while (pile.length) {
+      const [cle, sortie] = pile.pop()!;
+      if (sortie) { ordre.push(cle); continue; }
       if (vus.has(cle)) continue;
       vus.add(cle);
-      pile.push(...graphe.get(cle) ?? []);
+      pile.push([cle, true]);
+      for (const suivant of graphe.get(cle) ?? []) if (!vus.has(suivant)) pile.push([suivant, false]);
     }
-    return false;
-  };
+  }
+  const composantes = new Map<string, number>();
+  for (const depart of ordre.reverse()) {
+    if (composantes.has(depart)) continue;
+    const numero = composantes.size;
+    const pile = [depart];
+    while (pile.length) {
+      const cle = pile.pop()!;
+      if (composantes.has(cle)) continue;
+      composantes.set(cle, numero);
+      pile.push(...inverse.get(cle) ?? []);
+    }
+  }
+    const atteint = (depart: string, cible: string): boolean => composantes.get(depart) === composantes.get(cible);
   for (const constat of constats) {
     const source = String(constat.faits.cle);
     if (constat.corrections?.some((correction) => atteint(String(correction.apres.cle), source))) delete constat.corrections;
