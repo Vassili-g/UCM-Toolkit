@@ -141,7 +141,7 @@ export interface Branchements {
  * plus ancien que ui.html) l'ignore sans répondre, et le lien resterait sur « Préparation du rapport… » sans fin. Le journal du mode
  * Tokens se rend en moins d'une milliseconde ; la capture d'un composant lit son arbre et peut durer plus longtemps.
  */
-export const DELAI_DU_RAPPORT_DE_TOKENS_MS = 20_000;
+export const DELAI_DU_RAPPORT_DE_TOKENS_MS = 120_000;
 export const DELAI_DU_RAPPORT_DU_COMPOSANT_MS = 120_000;
 
 export function creerApplication(etat: Etat, branchements: () => Branchements): Application {

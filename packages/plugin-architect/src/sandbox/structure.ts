@@ -240,6 +240,11 @@ let gardee: LectureGardee | null = null;
  */
 let lectureLibre: { readonly catalogue: CatalogueDeReference; readonly tous: readonly Constat[]; readonly reper: string } | null = null;
 
+/** Le catalogue de la dernière lecture hors UCM, celui qui a produit les constats affichés ; `null` s'il est absent ou périmé (autre repère). Le rapport s'en sert pour ne pas relire Figma. */
+export function catalogueDeLaDerniereLectureLibre(): CatalogueDeReference | null {
+  return lectureLibre && lectureLibre.reper === reperDesLectures() ? lectureLibre.catalogue : null;
+}
+
 /** Oublie la lecture gardée ; les tests l'appellent entre deux cas. */
 export function oublierLaLectureGardee(): void {
   gardee = null;
