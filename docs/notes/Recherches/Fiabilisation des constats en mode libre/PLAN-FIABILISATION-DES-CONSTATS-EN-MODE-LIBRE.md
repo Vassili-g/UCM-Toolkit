@@ -56,10 +56,23 @@ Agents : Codex `gpt-6.1-sol` effort `medium` pour un lot isolé aux tests clairs
 
 ## Étape 5. Vérification et publication
 
-- [ ] 5.1 Rejeu des deux exports de la library de référence : comptes par genre avant et après, aucune correction fausse, une library inventée sans défaut sans constat.
-  - Dépend de : étapes 1 à 4. Agent : `verificateur` pour les commandes, la conversation principale pour le jugement.
+- [ ] 5.1 Rejeu des deux exports de la library de référence : comptes par genre avant et après, nombre de gestes du designer avant et après (case 6.1), aucune correction fausse, une library inventée sans défaut sans constat.
+  - Dépend de : étapes 1 à 4 et 6. Agent : `verificateur` pour les commandes, la conversation principale pour le jugement.
 - [ ] 5.2 Publication du kit, de la CLI et de l'adaptateur (skill `publier-paquets`), puis `npm run build:plugin -- architect`.
   - Dépend de : 5.1. Agent : la conversation principale.
 - [ ] 5.3 (mainteneur) Recette dans Figma sur la library de référence.
   - Dépend de : 5.2. Agent : le mainteneur.
   - Reprend les recettes 3.5 et 6.2 de P46, archivée le 19 décembre : sur un fichier déclaré en structure libre et relié à la library du client, analyser Button, appliquer, puis vérifier quelques variantes ; relire le mode Tokens d'une library en structure libre (règle d'alias à plusieurs cibles, cartes alias-attendu groupées par modes, couleur transparente dans Valeurs).
+
+## Étape 6. Analyse du rapport téléchargé dans Figma
+
+Le rapport du mode Tokens téléchargé le 19 décembre sur la library de référence rend 404 constats et 67 corrections : 249 `alias-attendu`, 112 C95, 41 `alias-entre-groupes`. Le rejeu du 18 décembre en comptait 245. L'étape juge chaque forme de constat sur quatre questions : constat légitime ou défaut du moteur, regroupement possible, phrase compréhensible par le designer, correction automatique possible. Le rapport, les motifs et l'analyse restent dans `_local/p58/analyse/`, car ils citent des noms du client. Une règle tirée de l'analyse ne lit aucun mot d'un nom (Q1 de la recherche).
+
+- [ ] 6.1 Motifs du rapport. Un script range les constats par code, genre, collection et cibles, nombre de cibles, forme des modes et nombre de candidats. Pour chaque motif, il donne l'effectif, 3 à 5 exemples et la phrase que voit le designer. Il compte, par le catalogue du relevé, les candidats de même type et de même valeur dans les collections cibles : un seul candidat donne une correction exacte, plusieurs un classement par scope, aucun une question. Il compte les gestes du designer, un Appliquer par lot de corrections et une réponse par question.
+  - Dépend de : rien. Agent : agent Sonnet, dans le même appel que 6.2.
+- [ ] 6.2 Analyse de chaque motif. Pour chaque motif : constat légitime ou défaut du moteur, avec la ligne de code en cause ; regroupement avec d'autres motifs ; phrase claire ou phrase à réécrire ; correction automatique, avec sa règle, son nombre de candidats et le nombre de constats qu'elle ferme. Chaque motif est rattaché à son entrée R1 à R13, ou marqué nouveau. Les décisions qui ferment le plus de constats passent en tête. Sortie : `motifs.json` et `ANALYSE-MOTIFS.md`.
+  - Dépend de : 6.1. Agent : agent Sonnet.
+- [ ] 6.3 Lots tirés de l'analyse. La conversation principale vérifie chaque défaut annoncé dans le code, puis range les propositions en cases : une proposition qui complète une case existante l'enrichit, une autre devient une case de l'étape 7, avec ses fichiers, sa dépendance et son agent.
+  - Dépend de : 6.2. Agent : la conversation principale.
+- [ ] 6.4 Rejeu sur deux ou trois design systems publics dont les tokens sont publiés (par exemple Material 3, Carbon, Primer), montés en fixtures avec leur licence. Un constat sur une library sans défaut est un faux positif ; le rejeu prouve aussi qu'aucune règle ne lit un nom.
+  - Dépend de : rien. Agent : Codex, effort `medium`.
