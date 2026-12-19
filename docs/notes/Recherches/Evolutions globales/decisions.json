@@ -92,6 +92,16 @@
       "pistes": []
     },
     {
+      "id": "pieces-internes-dans-l-hote",
+      "genre": "carte",
+      "texte": "Une pièce interne n'a pas de contrat : le contrat de son hôte la décrit en entier, avec toutes ses variantes et ses propriétés, et chaque occurrence renvoie à la variante qu'elle montre.",
+      "domicileCible": "docs/format/FORMAT.md#Pièces internes (15.0)",
+      "ecrite": "oui",
+      "pistes": [
+        "P22"
+      ]
+    },
+    {
       "id": "T1",
       "genre": "transverse",
       "pour": "developpeur",
