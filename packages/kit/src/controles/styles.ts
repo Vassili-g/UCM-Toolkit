@@ -11,6 +11,9 @@
  * Un interligne ou un espacement des lettres en pourcentage garde son pourcentage ; `mesure` donne sa mesure en pixels
  * (taille × pourcentage), sur laquelle les variables se cherchent.
  *
+ * Les candidats d'un champ se classent par scope : d'abord les variables dont le scope admet le champ, puis celles à tous les scopes
+ * ou sans scope lu, puis les autres. Aucun nom n'est lu.
+ *
  * Le mode d'une valeur vient de la variable, jamais du dossier du style : une variable est candidate pour chaque mode dont la valeur
  * égale celle du champ, et ses `modes` les nomment.
  */
@@ -18,7 +21,8 @@ import { poidsDeGraisse } from '../format/typography.js';
 import { hexaDeFigma, PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { CHAMPS_DES_STYLES, champsEnDurDuStyle } from '../referentiel/architecture.js';
 import { nomSansCasseNiFamille } from './ancienneLibrary.js';
-import { cheminDeLaVariable, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { cheminDeLaVariable, collectionParCle, variableDuCatalogue, variableParCle, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { rangDeLaPorteeDeStyle } from './portees.js';
 import { candidatDeLongueur, EGALITE_EN_PIXELS, modeDeLaCible } from './candidatsDeLongueur.js';
 import type { Constat } from './constat.js';
 import { memeCouleur } from './gardeDuDessin.js';
@@ -106,7 +110,7 @@ export interface ChampDeStyleEnDur {
   readonly valeur: ValeurDeStyle;
   /** La mesure en pixels d'un champ en pourcentage, quand elle sert à chercher des variables. */
   readonly mesure?: number;
-  /** Les variables de même valeur, dans l'ordre du catalogue ; vide quand aucune n'a la même valeur. */
+  /** Les variables de même valeur, classées par scope puis dans l'ordre du catalogue ; vide quand aucune n'a la même valeur. */
   readonly candidats: readonly CandidatDeStyle[];
 }
 
@@ -333,7 +337,10 @@ function candidatsDuChamp(catalogue: CatalogueDeReference, champ: ChampACherche)
       for (const { variable, parMode } of index.longueurs) trouves.push(candidat(catalogue, variable, parMode, (lue) => lue === poids, { texte: String(poids) }));
     }
   }
-  return trouves.filter((trouve): trouve is CandidatDeStyle => trouve !== null);
+  // Le tri est stable : dans un rang, l'ordre du catalogue reste. Aucun candidat n'est retiré.
+  return trouves.filter((trouve): trouve is CandidatDeStyle => trouve !== null)
+    .map((trouve, ordre) => ({ trouve, ordre, rang: rangDeLaPorteeDeStyle(variableParCle(catalogue, trouve.cle)?.scopes, champ.cle) }))
+    .sort((a, b) => a.rang - b.rang || a.ordre - b.ordre).map(({ trouve }) => trouve);
 }
 
 function valeurLisible(valeur: ValeurDeStyle): string {

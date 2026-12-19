@@ -6,7 +6,10 @@
  * `controlerLesAliasAttendus` juge les règles cochées : chaque variable visée qui, dans un mode, porte une valeur saisie ou un alias
  * hors des cibles cochées reçoit un constat C63 de genre `alias-attendu`, avec une correction par mode à valeur saisie quand une seule variable des cibles cochées,
  * de même type, a exactement la même valeur dans le même mode pour une cible interne, sinon dans son mode par défaut. Les types absents des cibles ne sont pas jugés.
- * Les alias transitifs sont admis et les propositions qui formeraient une boucle sont retirées. Quand au moins deux variables des cibles cochées ont la valeur saisie dans chaque
+ * Dans chaque mode, les candidats qui ne citent aucune collection cible sont retenus dès qu'il en existe un.
+ * Sans candidat de cet étage, la liste reste entière. Un alias hors des collections cibles reste à cet étage. Une candidate de la
+ * collection qui cite, saisie dans ce mode, enfreint la même règle : elle passe après celles qui la respectent.
+ * Les alias transitifs sont admis et les propositions qui formeraient une boucle sont retirées. Quand au moins deux candidats retenus ont la valeur saisie dans chaque
  * mode saisi, le constat pose la question « laquelle viser » ; `corrigerLaQuestionDAlias` en tire les corrections. Une règle dont une
  * collection n'est plus lue ne juge rien.
  */
@@ -114,6 +117,24 @@ const memeNombre = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9;
 type ValeurComparee = NonNullable<ReturnType<typeof lireUneCouleur>> | number | string | boolean;
 type ChercherLesCandidats = (variable: VariableDuCatalogue, mode: string) => VariableDuCatalogue[] | null;
 
+function modeDeComparaison(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, cible: VariableDuCatalogue, mode: string): string | undefined {
+  if (cible.collection === variable.collection) return mode;
+  const collection = collectionParCle(catalogue, cible.collection);
+  return collection?.modeParDefaut ?? collection?.modes[0]?.id;
+}
+
+function candidatsDuBas(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, mode: string, cibles: ReadonlySet<string>, candidats: VariableDuCatalogue[] | null): VariableDuCatalogue[] | null {
+  if (candidats === null) return null;
+  const duBas = candidats.filter(candidat => {
+    const choisi = modeDeComparaison(catalogue, variable, candidat, mode);
+    return choisi !== undefined && !visee(catalogue, candidat, choisi, cibles);
+  });
+  const retenus = duBas.length > 0 ? duBas : candidats;
+  // Une variable de la collection qui cite, saisie dans ce mode, enfreint la même règle et reçoit son propre constat : elle passe après une candidate qui la respecte.
+  const enRegle = retenus.filter(candidat => candidat.collection !== variable.collection || !('valeur' in (candidat.valeurs?.[mode] ?? {})));
+  return enRegle.length > 0 ? enRegle : retenus;
+}
+
 /** Chaque cible est résolue une fois. Les tables gardent l'ordre des cibles de la règle. */
 function indexerLesCandidats(catalogue: CatalogueDeReference, cibles: readonly VariableDuCatalogue[]): ChercherLesCandidats {
   const cleDeValeur = (valeur: ValeurComparee): string => typeof valeur === 'object'
@@ -137,8 +158,7 @@ function indexerLesCandidats(catalogue: CatalogueDeReference, cibles: readonly V
       table = new Map();
       resolues.forEach(({ cible, valeurs }, rang) => {
         if (cible.type !== variable.type) return;
-        const collection = collectionParCle(catalogue, cible.collection);
-        const choisi = cible.collection === variable.collection ? mode : collection?.modeParDefaut ?? collection?.modes[0]?.id;
+        const choisi = modeDeComparaison(catalogue, variable, cible, mode);
         const lue = choisi === undefined ? undefined : valeurs[choisi];
         if (lue === undefined) return;
         const cle = cleDeValeur(lue);
@@ -208,7 +228,7 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: { source: stri
   };
   // Une collection lue en partie (une library dont seules les cibles d'alias sont lues) ne prouve pas qu'une autre variable n'a pas la même valeur.
   const partielle = variablesDeLaCible.some((cible) => collectionParCle(catalogue, cible.collection)?.lectureEnPartie === true);
-  const trouvees = saisis.map(({ id: mode }) => chercher(variable, mode));
+  const trouvees = saisis.map(({ id: mode }) => candidatsDuBas(catalogue, variable, mode, cibles, chercher(variable, mode)));
   const listes = trouvees.filter((trouves): trouves is VariableDuCatalogue[] => trouves !== null);
   if (listes.some((trouves) => trouves.length > 1)) constat.faits.candidats = Math.max(...listes.map((trouves) => trouves.length));
   if (partielle || ailleurs.length > 0 || listes.length !== saisis.length) return constat;
