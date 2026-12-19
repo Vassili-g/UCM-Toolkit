@@ -415,7 +415,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Tests : une perte publiée par variante au lieu d'une classe et un bloc de couleurs recopié sont signalés. Une variante ajoutée et une pièce ajoutée ne le sont pas.
   - Rapport : `npm run redondance` rend chaque candidat avec son empreinte, ses chemins, ses occurrences et le gain d'une table. `npm run agents:diff` désigne cette commande quand un fichier du moteur d'export ou de `packages/kit/src/format/` change. Aucun test n'échoue sur un candidat.
   - Agent : `implementeur-exigeant`, ou Codex.
-- [ ] 10.7 (mainteneur). Rendre le détecteur bloquant, après une épreuve sur des contrats que la liste n'a pas servi à régler. Dépend de : 10.6.
+- [ ] 10.7 (mainteneur). Rendre le détecteur bloquant, après une épreuve sur des contrats que la liste n'a pas servi à régler. Dépend de : 10.6. Épreuve du 19 décembre sur les cinq contrats 15.1 du Playground, exportés les 17 et 18 décembre, après la liste du 9 décembre : 55 candidats, 52 dans `StressTest`, 2 dans Alert, 1 dans Button. Un seul est une redondance de la forme : les 90 renvois de Button à SizeWrapperButton répètent les mêmes `values` (8 968 octets). Les autres répètent des faits distincts : deux vues qui partagent un sous-arbre, deux pièces qui ont la même forme de prop, deux diagnostics qui visent deux occurrences. Bloquant, le détecteur refuserait donc les contrats réels. Le mainteneur demande de factoriser la redondance de Button plutôt que de l'admettre (étape 14). Dépend aussi de : 14.4.
 
 ## Étape 11. Sortie
 
@@ -449,6 +449,15 @@ La vérification du 17 décembre lit les contrats réexportés, `ucm check`, `uc
 - [x] 12.19 (d9fc4e71) Reconstruire l'Exporter par `npm run build:plugin -- exporter`, sur le kit de 12.18. Dépend de : 12.18. Conversation principale. Fait le 18 décembre à 17 h 32 : le bundle `dist/code.js` n'appelle plus ni `structuredClone` ni `Object.hasOwn`.
 - [x] 12.20 (UCM-Playground@10167d2) Reconstruire `StressTest` à froid, comme en 12.11 (`_local/p22/froid/12.11/lancer.sh StressTest`), dans la copie `UCM-Playground-froid`. Ses défauts passent à P57. Dépend de : 12.7. Conversation principale. Fait le 19 décembre, sur le contrat de la demande de fusion #197 : le build passe, et `ucm check` juge le code conforme, sauf les pièces `Puce` et `Pastille`, non comparées. Le journal ne montre aucune lecture interdite. Les treize défauts nouveaux sont D18 à D30 de P57, et quatre lignes existantes gagnent `StressTest`.
 - [ ] 12.21 Publier le kit, la CLI et l'adaptateur avec la skill `publier-paquets`, puis monter les pins du Playground, comme en 12.9. La CLI publiée porte la réécriture des feuilles `.css` par `ucm tokens references` (29cdfc93), dont le Playground a besoin. Dépend de : 12.12. Conversation principale.
+
+## Étape 14. Factoriser les valeurs posées des renvois
+
+Le mainteneur demande, le 19 décembre, de factoriser la redondance que l'épreuve de 10.7 a trouvée dans Button, plutôt que de l'admettre. Une factorisation touche plusieurs lecteurs de la même donnée : elle passe par des analyses et des contre-analyses d'agents de haut niveau avant tout code. Dossier : [ETUDE-FACTORISATION-DES-VALEURS.md](./ETUDE-FACTORISATION-DES-VALEURS.md).
+
+- [ ] 14.1 Étude critique par Codex, effort `high` : chaque solution du dossier jugée contre la cible, chaque risque confirmé ou écarté avec sa preuve, les angles morts trouvés, une recommandation classée. Rapport : `CRITIQUE-FACTORISATION-CODEX.md`, dans ce dossier. Conversation principale (prompt `_local/p22/codex/PROMPT-14.1.md`).
+- [ ] 14.2 Contre-analyse par un agent Opus qui n'a écrit ni le dossier ni la critique : il cherche ce que 14.1 a manqué ou mal prouvé, et rejoue ses mesures. Dépend de : 14.1. Conversation principale.
+- [ ] 14.3 Confrontation des deux analyses, puis décision du mainteneur sur la solution et ses questions. Dépend de : 14.2. Conversation principale, puis mainteneur.
+- [ ] 14.4 Plan d'implémentation en lots, tests d'abord, avec l'ordre de déploiement (kit, CLI et adaptateur publiés, pins du consommateur, Exporter reconstruit). Dépend de : 14.3. Conversation principale.
 
 ## Étape 13. Sortie
 
