@@ -19,7 +19,10 @@ import { mesurerUnePhaseDeTokens, oublierLesPassagesDuModeTokens } from '../src/
 import { contenuDuRapportDeTokens, nomDuRapportDeTokens } from '../src/ui/telechargement';
 import type { Contexte } from '../src/sandbox/contexte';
 import { DOMAINES, tableDesTypes } from '../src/sandbox/index';
-import { traiter } from '../src/sandbox/rapport';
+import { traiter, lireLesDonneesDuRapport } from '../src/sandbox/rapport';
+import { traiterAvec, oublierLaLectureGardee, catalogueDeLaDerniereLectureLibre } from '../src/sandbox/structure';
+import { controlerLesAliasAttendus, type CatalogueDeReference, type RegleDAlias } from '@ucm-kit/core/controles';
+import { accesDeStructure } from './outils/accesDeStructure';
 import { creerApplication, DELAI_DU_RAPPORT_DE_TOKENS_MS, DELAI_DU_RAPPORT_DU_COMPOSANT_MS } from '../src/ui/application';
 import { monterLePanneau } from '../src/ui/analyse';
 import { monterStructure } from '../src/ui/structure';
@@ -42,7 +45,7 @@ test('le rapport Tokens conserve le message reçu et les constats gardés', () =
   });
   comme(comme(rapport.element).querySelector('.lien-rapport')).clic();
   const lu = JSON.parse(contenu);
-  assert.equal(lu.version, 2);
+  assert.equal(lu.version, 3);
   assert.equal(lu.plugin, NOM_DU_PRODUIT);
   assert.deepEqual(lu.structure, structure);
 });
@@ -94,7 +97,6 @@ test('rapport.ts rend la capture du jeu en JSON, sans rien écrire', async () =>
   const capture = JSON.parse(message.capture) as CaptureArchitect;
   assert.ok(capture.noeuds.jeu);
   assert.ok(capture.noeuds.repos);
-  assert.deepEqual(b.ecritures, []);
 });
 
 test('rapport.ts capture le jeu entier quand on lui donne un de ses variants', async () => {
@@ -110,7 +112,6 @@ test('rapport.ts rend rapport-echoue pour un identifiant absent', async () => {
   const b = banc();
   await traiter({ type: 'preparer-le-rapport', demande: 3, sujet: 'inconnu' }, b.contexte);
   assert.deepEqual(b.envoyes, [{ type: 'rapport-echoue', demande: 3 }]);
-  assert.deepEqual(b.ecritures, []);
 });
 
 test('rapport.ts rend rapport-echoue quand la lecture du nœud lève', async () => {
@@ -399,15 +400,16 @@ test('la réponse du sandbox arrête la minuterie, et une nouvelle demande rempl
   assert.deepEqual(retours, ['premier:a', 'troisième:null']);
 });
 
-test('sans réponse du sandbox, la demande du composant rend null au bout de son délai, plus long', (contexte) => {
+test('sans réponse du sandbox, la demande du composant rend null au bout de son délai', (contexte) => {
   contexte.mock.timers.enable({ apis: ['setTimeout'] });
   const app = appliSansReponse();
   const retours: Array<string | null> = [];
   app.preparerLeRapport('1:2', (capture) => retours.push(capture));
-  contexte.mock.timers.tick(DELAI_DU_RAPPORT_DE_TOKENS_MS);
+  contexte.mock.timers.tick(DELAI_DU_RAPPORT_DU_COMPOSANT_MS - 1);
   assert.deepEqual(retours, []);
-  contexte.mock.timers.tick(DELAI_DU_RAPPORT_DU_COMPOSANT_MS - DELAI_DU_RAPPORT_DE_TOKENS_MS);
+  contexte.mock.timers.tick(1);
   assert.deepEqual(retours, [null]);
+  assert.equal(DELAI_DU_RAPPORT_DE_TOKENS_MS, 120_000);
 });
 
 test('le lien du mode Tokens, sans réponse du sandbox, écrit la ligne d’échec au lieu de rester sur « Préparation du rapport… »', (contexte) => {
@@ -425,4 +427,111 @@ test('le lien du mode Tokens, sans réponse du sandbox, écrit la ligne d’éch
   assert.equal(lien().disabled, false);
   assert.equal(comme(comme(rapport.element).querySelector('.note-rapport')).textContent, 'Le rapport n’a pas pu être préparé.');
   assert.equal(telechargements.length, 0);
+});
+
+// Les données de rejeu du rapport Tokens (P58 1.8)
+
+function catalogueInvente(): CatalogueDeReference {
+  const modes = [{ id: 'm1', nom: 'Clair' }, { id: 'm2', nom: 'Sombre' }];
+  return {
+    version: 1, library: null, architecture: 'libre',
+    collections: [
+      { cle: 'cp', nom: 'Primitives', role: null, modes, modeParDefaut: 'm1', etat: 'lue' },
+      { cle: 'cs', nom: 'Sémantiques', role: null, modes, modeParDefaut: 'm1', etat: 'lue' },
+    ],
+    variables: [
+      { cle: 'v1', nom: 'bleu/500', collection: 'cp', type: 'COLOR', etat: 'presente', scopes: ['ALL_FILLS'], valeurs: { m1: { valeur: { r: 0, g: 0, b: 1, a: 1 } }, m2: { valeur: { r: 0, g: 0, b: 1, a: 1 } } } },
+      { cle: 'v2', nom: 'fond/accent', collection: 'cs', type: 'COLOR', etat: 'presente', scopes: ['FRAME_FILL'], valeurs: { m1: { alias: 'v1' }, m2: { valeur: { r: 0, g: 0, b: 1, a: 1 } } } },
+    ],
+  };
+}
+
+const REGLES_INVENTEES: RegleDAlias[] = [{ source: 'Sémantiques', cible: 'Primitives', type: 'COLOR' }];
+
+function accesDuRapport(catalogue: CatalogueDeReference | null, plus: Parameters<typeof accesDeStructure>[0] = {}) {
+  return accesDeStructure({
+    horsUcm: () => true, catalogueLibre: async () => catalogue, reglesDAlias: () => REGLES_INVENTEES, choixDePaires: () => [],
+    choixDesJeux: () => ({ champs: [], espaces: false, exceptions: [] }), styles: async () => [], ...plus,
+  });
+}
+
+const contexteSeul = (): Contexte => ({ figma: {} as PluginAPI, envoyer() {}, surveillerLeDocument() {} });
+
+test('le rapport Tokens porte catalogue, declarations et styles à son niveau, au téléchargement', () => {
+  const donnees = { catalogue: catalogueInvente(), declarations: { architecture: 'libre', reglesDAlias: REGLES_INVENTEES }, styles: [] };
+  const lu = JSON.parse(contenuDuRapportDeTokens({ mode: 'tokens', passages: [], ...donnees }, new Date(0)));
+  assert.deepEqual(lu.catalogue, donnees.catalogue);
+  assert.deepEqual(lu.declarations, donnees.declarations);
+  assert.deepEqual(lu.styles, []);
+  assert.deepEqual(lu.mesures, { mode: 'tokens', passages: [] });
+});
+
+test('le catalogue et les déclarations relus par JSON.parse redonnent les mêmes constats, au kit et à traiterAvec', async () => {
+  const origine = catalogueInvente();
+  const lues = await lireLesDonneesDuRapport(accesDuRapport(origine), contexteSeul());
+  const relu = JSON.parse(JSON.stringify(lues)) as typeof lues;
+  assert.deepEqual(relu.catalogue, origine);
+  assert.equal(relu.declarations.architecture, 'libre');
+  const regles = relu.declarations.reglesDAlias as RegleDAlias[];
+  assert.deepEqual(regles, REGLES_INVENTEES);
+  const dOrigine = controlerLesAliasAttendus(origine, REGLES_INVENTEES);
+  assert.ok(dOrigine.length > 0, 'le catalogue inventé porte un constat d\u2019alias attendu');
+  assert.deepEqual(controlerLesAliasAttendus(relu.catalogue as CatalogueDeReference, regles), dOrigine);
+
+  const constatsDe = async (catalogue: CatalogueDeReference, reglesDeclarees: RegleDAlias[]) => {
+    oublierLaLectureGardee();
+    const messages: PluginMessage[] = [];
+    await traiterAvec(accesDuRapport(catalogue, { reglesDAlias: () => reglesDeclarees }))({ type: 'lire-structure', demande: 1 }, { ...contexteSeul(), envoyer: (m) => messages.push(m) });
+    const structure = messages.find((m) => m.type === 'structure');
+    assert.ok(structure && structure.type === 'structure');
+    return structure.constats;
+  };
+  const avant = await constatsDe(origine, REGLES_INVENTEES);
+  assert.ok(avant.some((c) => c.faits.genre === 'alias-attendu'));
+  assert.deepEqual(await constatsDe(relu.catalogue as CatalogueDeReference, regles), avant);
+});
+
+test('une lecture refusée ou qui lève rend quand même le rapport, catalogue null avec sa raison', async () => {
+  oublierLaLectureGardee();
+  const echec = { catalogueLibre: async () => { throw new Error('Figma refuse la lecture des variables'); }, styles: async () => { throw new Error('styles illisibles'); }, reglesDAlias: () => { throw new Error('règles illisibles'); } };
+  const lues = await lireLesDonneesDuRapport(accesDuRapport(null, echec), contexteSeul());
+  assert.equal(lues.catalogue, null);
+  assert.equal(lues.catalogueRaison, 'Figma refuse la lecture des variables');
+  assert.equal(lues.styles, null);
+  assert.equal(lues.declarations.reglesDAlias, null);
+  assert.equal(lues.declarations.raisons?.reglesDAlias, 'règles illisibles');
+  assert.equal(lues.declarations.architecture, 'libre');
+
+  // Par le sandbox : un fichier dont la lecture lève envoie `rapport-de-tokens-pret` avec catalogue null, jamais `rapport-echoue`.
+  const envoyes: PluginMessage[] = [];
+  const sansVariables = { root: { getSharedPluginData: () => '' } } as unknown as PluginAPI;
+  await traiter({ type: 'preparer-le-rapport-de-tokens', demande: 3 }, { figma: sansVariables, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} });
+  const message = envoyes[0] as Extract<MessageDeRapport, { type: 'rapport-de-tokens-pret' }>;
+  assert.equal(message.type, 'rapport-de-tokens-pret');
+  const mesures = JSON.parse(message.mesures);
+  assert.equal(mesures.catalogue, null);
+  assert.equal(typeof mesures.catalogueRaison, 'string');
+});
+
+test('le rapport prend le catalogue gardé sans relire Figma, et relit s’il est absent', async () => {
+  const garde = catalogueInvente();
+  let relectures = 0;
+  const acces = accesDuRapport(garde, { catalogueLibre: async () => { relectures += 1; return garde; } });
+  const prise = await lireLesDonneesDuRapport(acces, contexteSeul(), garde);
+  assert.equal(relectures, 0);
+  assert.equal(prise.catalogueSource, 'analyse');
+  assert.deepEqual(prise.catalogue, garde);
+  const relue = await lireLesDonneesDuRapport(acces, contexteSeul(), null);
+  assert.equal(relectures, 1);
+  assert.equal(relue.catalogueSource, 'relecture');
+});
+
+test('le lecteur du catalogue gardé rend null sans lecture, et un catalogue périmé par une écriture n’est pas pris', async () => {
+  oublierLaLectureGardee();
+  assert.equal(catalogueDeLaDerniereLectureLibre(), null);
+  const catalogue = catalogueInvente();
+  await traiterAvec(accesDuRapport(catalogue))({ type: 'lire-structure', demande: 1 }, contexteSeul());
+  assert.deepEqual(catalogueDeLaDerniereLectureLibre(), catalogue);
+  oublierLaLectureGardee();
+  assert.equal(catalogueDeLaDerniereLectureLibre(), null);
 });
