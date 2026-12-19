@@ -30,3 +30,4 @@ export { constatsDesContrastes, sectionContrastes, resumeTerminalContrastes } fr
 export { pariteEnEcart, ecartsIdentifiesDeParite, aUnEcartDeParite, dependancesAttendues, sectionEcartsDeParite, resumeTerminalEcartsDeParite } from "./diagnostic-parite.mjs";
 export { CHEMIN_DES_DEROGATIONS, lireDerogations, appliquerDerogations, coordonneesDuGenre, commandeDeDerogation, ajouterDerogation } from "./derogations.mjs";
 export { repartirEchecs, diagnosticEchecsDeTests, resumeTerminalEchecsDeTests } from "./diagnostic-tests.mjs";
+export { copieDeDonnees, possede } from "./donnees-du-sandbox.mjs";
