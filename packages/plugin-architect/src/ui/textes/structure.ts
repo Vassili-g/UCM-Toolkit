@@ -62,7 +62,7 @@ export const TEXTES_STRUCTURE = {
       return `${[...(saisis.length ? [`Saisies dans ${liste(saisis)}`] : []), ...(ailleurs.length ? [`Alias ailleurs dans ${liste(ailleurs)}`] : [])].join(', ')} (${nombre} variable${nombre > 1 ? 's' : ''})`;
     },
     saisie: (couleur: boolean, modes: readonly string[]): string => `${couleur ? 'Cette couleur' : 'Cette variable'} a une valeur saisie directement ${dansLesModes(modes)}.`,
-    ailleurs: (couleur: boolean, modes: readonly string[]): string => `${couleur ? 'Cette couleur' : 'Cette variable'} est un alias d’une variable d’une autre collection ${dansLesModes(modes)}.`,
+    ailleurs: (couleur: boolean, modes: readonly string[], cibles: readonly string[]): string => `${couleur ? 'Cette couleur' : 'Cette variable'} est un alias d’une variable hors de ${liste(cibles.map((cible) => `\`${cible}\``))} ${dansLesModes(modes)}.`,
     regle: (couleur: boolean): { readonly debut: string; readonly milieu: string; readonly fin: string } => ({
       debut: `Vous avez choisi que ${couleur ? 'chaque couleur' : 'chaque variable'} de `, milieu: ' soit un alias d’une variable de ', fin: '.',
     }),
