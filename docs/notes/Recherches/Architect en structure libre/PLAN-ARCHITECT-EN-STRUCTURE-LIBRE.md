@@ -74,7 +74,7 @@ Chaque forme vérifie une correction exacte, une question à deux candidats de m
   - Dépend de : 2.4. Agent : `implementeur`.
 - [x] 3.4 (20ab739f) Vérification complète (`npm test`, `npm run typecheck`, `npm run build`, `npm run build:plugin -- architect`), `npm run agents:diff`, section « Structure libre » de `packages/plugin-architect/SPEC.md`, version du kit et publication.
   - Dépend de : 3.3, 3.8, 3.9, 3.10. Agent : la conversation principale, `verificateur` pour les commandes.
-- [ ] 3.5 (mainteneur). Recette dans Figma : sur un fichier déclaré en structure libre et relié à la library du client, analyser Button, appliquer, puis vérifier quelques variantes.
+- [x] 3.5 (reportée à la case 5.3 de P58, décision du mainteneur du 19 décembre) (mainteneur). Recette dans Figma : sur un fichier déclaré en structure libre et relié à la library du client, analyser Button, appliquer, puis vérifier quelques variantes.
   - Dépend de : 3.4. Agent : le mainteneur.
 
 Le MVP est prêt pour un premier essai dans Figma après 1.4, 2.4 et un build du plugin, avant 1.5, 3.2 et 3.3.
@@ -156,7 +156,7 @@ Les lots des déclarations validées viennent ensuite, dans l'ordre des vagues d
   - Rejeu du 18 décembre (`_local/p46/recette-6.1/RAPPORT.md`) : 8 défauts couverts (L1, L2, L3, L4, L5, L8, L10, L12), 2 en partie (L6, L7), 3 absents (L9, L11, L13). L6 corrigé : d1bd26e9, kit 0.21.54, 18 cartes ramenées à 6.
   - Décisions du mainteneur du 18 décembre : L9 reçoit une carte « À vérifier » du mode Tokens, sans correction (maquette puis lot). L11 et L13 sortent de P46 vers une piste de la vague V4. L7 et L8 : maquette puis lot, la règle d'alias de la déclaration C admet plusieurs collections cibles et la section des alias attendus se regroupe par mode. L1 : le nom proche se cherche aussi quand le dossier a été renommé. L12 : la liste « Noms publiés » sépare les 7 noms hors du sous-ensemble CSS des changements de casse ou de « _ ».
   - L11 et L13 reportés à la piste P56 (`pistes.json`). Maquette de L7, L8 et L9 : [MAQUETTE-L7-L8-L9.html](./Maquettes/MAQUETTE-L7-L8-L9.html), 8 questions, toutes décidées en A par le mainteneur le 18 décembre, avec les 4 textes de L12. L1 et L12 livrés (35e3b7a2). L7 et L8 livrés par Codex dans 93a74c02 : règle à plusieurs cibles, cartes regroupées par modes, 1 264 cartes alias-attendu du relevé ramenées à 105. L9 livré dans le même commit : couleur transparente dans la catégorie Valeurs.
-- [ ] 6.2 (mainteneur) Recette dans Figma sur une library en structure libre.
+- [x] 6.2 (reportée à la case 5.3 de P58, décision du mainteneur du 19 décembre) (mainteneur) Recette dans Figma sur une library en structure libre.
   - Dépend de : 6.1. Agent : le mainteneur.
 
 ## Risques

@@ -62,3 +62,4 @@ Agents : Codex `gpt-6.1-sol` effort `medium` pour un lot isolé aux tests clairs
   - Dépend de : 5.1. Agent : la conversation principale.
 - [ ] 5.3 (mainteneur) Recette dans Figma sur la library de référence.
   - Dépend de : 5.2. Agent : le mainteneur.
+  - Reprend les recettes 3.5 et 6.2 de P46, archivée le 19 décembre : sur un fichier déclaré en structure libre et relié à la library du client, analyser Button, appliquer, puis vérifier quelques variantes ; relire le mode Tokens d'une library en structure libre (règle d'alias à plusieurs cibles, cartes alias-attendu groupées par modes, couleur transparente dans Valeurs).
