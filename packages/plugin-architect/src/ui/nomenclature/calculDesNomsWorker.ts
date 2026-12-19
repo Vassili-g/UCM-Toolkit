@@ -44,7 +44,7 @@ export interface OptionsDuServiceDesCalculs {
 }
 
 /**
- * Le Worker sert un travail à la fois. Les contrôles de structure passent avant les autres travaux en attente, car la structure s'affiche
+ * Le Worker sert un travail à la fois. Les contrôles de structure (d'un fichier UCM ou hors UCM) passent avant les autres travaux en attente, car la structure s'affiche
  * la première : un calcul de noms arrivé avant eux ne les retarde que de ce qu'il a déjà commencé. Les autres travaux gardent leur ordre
  * d'arrivée, celui qui lie une génération de noms à ses lectures et ses simulations.
  */
@@ -52,7 +52,7 @@ export function servirLesCalculs(portee: Portee, options: OptionsDuServiceDesCal
   const atelier = creerAtelier();
   ouvrirLaFileDuTravailleur<RequeteDuTravailleur>(portee, {
     accepte: (message) => message?.type === 'travailler',
-    choisir: (file) => Math.max(0, file.findIndex((requete) => requete.travail.sorte === 'controler')),
+    choisir: (file) => Math.max(0, file.findIndex((requete) => requete.travail.sorte === 'controler' || requete.travail.sorte === 'controler-hors-ucm')),
     differer: options.differer,
     servir({ demande, generation, revision, travail }, recuA) {
       try {

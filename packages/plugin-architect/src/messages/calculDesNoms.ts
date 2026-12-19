@@ -13,6 +13,7 @@ import type { Bilan, CodeDErreur, ConflitVue, DemandeDeNomenclature, GesteSurLes
 import type { Constat } from '@ucm-kit/core/controles';
 import type { EntreeDuCalcul } from '../nomenclature/calcul';
 import type { EntreeDesControles, HeuresDesControles } from '../nomenclature/controlesDeStructure';
+import type { ConstatsHorsUcm, EntreeHorsUcm } from '../nomenclature/controlesHorsUcm';
 import type { Ecriture, ReglesDuFichier } from '../nomenclature/regles';
 
 /** Les lectures paginées que le Worker rend de son état : tout ce qui se lit sans calcul. */
@@ -32,7 +33,8 @@ export type StockageEnvoye = readonly (readonly [string, string])[];
  * Ce que le sandbox confie au Worker. `calculer` et `recalculer` créent la génération de la requête ; les autres travaux portent sur la génération
  * de la requête, que le Worker doit encore garder. `adopter` refait la projection de cette génération avec d'autres règles, sans recalculer.
  * `controler` exécute les contrôles de structure du kit sur un catalogue : il ne touche à aucune génération de noms, et sa `generation` est le
- * numéro de la demande de structure qui l'envoie.
+ * numéro de la demande de structure qui l'envoie. `controler-hors-ucm` fait de même pour les contrôles d'un fichier hors UCM (genres, alias,
+ * couleurs transparentes, paires, styles, jeux, espaces) sur le catalogue, les styles et les choix que le sandbox a lus.
  */
 export type TravailDesNoms =
   | { readonly sorte: 'calculer'; readonly entree: EntreeDuCalcul }
@@ -42,9 +44,10 @@ export type TravailDesNoms =
   | { readonly sorte: 'simuler'; readonly demande: number; readonly geste: GesteSurLesRegles; readonly courant: StockageEnvoye }
   | { readonly sorte: 'preparer'; readonly preparation: TravailDePreparation; readonly courant: StockageEnvoye }
   | { readonly sorte: 'renommages'; readonly selection: Selection }
-  | { readonly sorte: 'controler'; readonly entree: EntreeDesControles };
+  | { readonly sorte: 'controler'; readonly entree: EntreeDesControles }
+  | { readonly sorte: 'controler-hors-ucm'; readonly entree: EntreeHorsUcm };
 
-export const SORTES_DE_TRAVAIL: readonly TravailDesNoms['sorte'][] = ['calculer', 'recalculer', 'adopter', 'lire', 'simuler', 'preparer', 'renommages', 'controler'];
+export const SORTES_DE_TRAVAIL: readonly TravailDesNoms['sorte'][] = ['calculer', 'recalculer', 'adopter', 'lire', 'simuler', 'preparer', 'renommages', 'controler', 'controler-hors-ucm'];
 
 /** Un renommage à écrire : le Worker rend l'identifiant et les deux noms, le sandbox le rapproche de ce qu'il a lu dans Figma. */
 export interface RenommageAEcrire { readonly id: string; readonly ancienNom: string; readonly nouveauNom: string }
@@ -58,6 +61,7 @@ export type ResultatDuTravail =
   | { readonly sorte: 'erreur'; readonly code: CodeDErreur }
   | { readonly sorte: 'renommages'; readonly renommages: readonly RenommageAEcrire[] }
   | { readonly sorte: 'constats'; readonly catalogue: readonly Constat[]; readonly integrite: readonly Constat[]; readonly heures: HeuresDesControles }
+  | ({ readonly sorte: 'constats-hors-ucm' } & ConstatsHorsUcm)
   | { readonly sorte: 'perimee' };
 
 /** Sandbox vers interface : le travail, que l'interface passe au Worker. */
@@ -108,6 +112,8 @@ function estResultatDuTravail(resultat: unknown, generation: number): resultat i
     case 'erreur': return typeof resultat.code === 'string';
     case 'renommages': return Array.isArray(resultat.renommages);
     case 'constats': return Array.isArray(resultat.catalogue) && Array.isArray(resultat.integrite) && objet(resultat.heures) && objet(resultat.heures.catalogue) && objet(resultat.heures.integrite);
+    case 'constats-hors-ucm': return Array.isArray(resultat.constats) && Array.isArray(resultat.heures)
+      && resultat.heures.every((etape) => objet(etape) && typeof etape.phase === 'string' && heure(etape.debut) && heure(etape.fin));
     case 'perimee': return true;
     default: return false;
   }

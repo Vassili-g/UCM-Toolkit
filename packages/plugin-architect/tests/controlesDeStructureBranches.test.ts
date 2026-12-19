@@ -153,6 +153,7 @@ test('une lecture plus récente répond seule et garde ses corrections retenues'
       await new Promise<void>((fin) => { liberations.push(fin); });
       return { constats: controlerLeCatalogueEtLIntegrite(entree), voie: 'worker' };
     },
+    async controlerHorsUcm() { return { constats: [], voie: 'worker' }; },
   });
   const { contexte, envoyes, structures } = contexteDeTest();
   const traiter = traiterAvec(accesSurLeCatalogue(() => (++cataloguesLus === 1 ? catalogueAvecUnScopeFaux() : catalogueSansEcart()), controles));
