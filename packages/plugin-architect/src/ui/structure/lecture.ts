@@ -9,7 +9,7 @@
  * retrouve la variable par son nom entier. Un constat C82 n'a pas `cle` : son identifiant la porte (`C82:<genre>:<clé>[:<mode>]`), et
  * le fait `variable` est le nom sans la collection.
  */
-import { grouperLesCouches, TEXTES_DU_VOCABULAIRE } from '@ucm-kit/core/controles';
+import { grouperLesCouches, lireLesCiblesDAlias, TEXTES_DU_VOCABULAIRE } from '@ucm-kit/core/controles';
 import { DESTINATION_DES_PALETTES, MODES, ciblesAdmises, collectionUcmReconnue, modeDuThemeReconnu, variableDuThemeReconnue } from '@ucm-kit/core/referentiel';
 import type { TypeDAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import type { Index } from '../../indexation';
@@ -73,7 +73,7 @@ export interface ConstatAFaire {
    * Un écart que le designer peut garder : « Garder ce lien » pour un alias entre deux groupes comparés, « Garder cette différence » pour un nom d'un seul
    * côté (5.7-D) ou pour un style qui diffère de son jeu (`jeu`, 5.14), « Garder cette espace » pour un texte (`espace`, 5.14). Absent pour tout autre constat.
    */
-  readonly ecart?: 'lien' | 'difference' | 'jeu' | 'espace';
+  readonly ecart?: 'lien' | 'difference' | 'jeu' | 'espace' | 'transparente';
   /** Le rôle du thème qu'une palette n'a pas (`surface/subtle`), pour Ignorer « Dans tout le fichier » ; `null` pour tout autre constat. */
   readonly role: string | null;
   /** Les réponses d'une question, sans aucune cochée ; vide pour un constat sans choix. */
@@ -94,14 +94,14 @@ export interface ConstatAFaire {
 }
 
 type GenreDeConstat =
-  | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias' | 'alias-attendu' | 'alias-entre-groupes' | 'nom-d-un-seul-cote' | 'dossier-d-un-seul-cote' | 'style-hors-du-jeu' | 'texte-avec-espace'
+  | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias' | 'alias-attendu' | 'alias-entre-groupes' | 'nom-d-un-seul-cote' | 'dossier-d-un-seul-cote' | 'style-hors-du-jeu' | 'texte-avec-espace' | 'couleur-transparente'
   | 'variable-absente' | 'cran-absent' | 'cran' | 'couche' | 'valeur-directe' | 'mode-du-theme' | 'type' | 'mal-rangee'
   | 'variable-inconnue' | 'rampe-autre-palette' | 'branche-de-mode' | 'sens-partage' | 'theme-en-double' | 'role-en-double' | 'cible-inaccessible'
   | 'theme-non-reconnu' | 'scopes' | 'lien-manquant' | 'lien-a-corriger' | 'palette-a-choisir' | 'charte-a-choisir' | 'rampe-a-completer' | 'alias-de-composant' | 'vocabulaire-du-nom';
 
 const GENRES_DECLARES: readonly GenreDeConstat[] = [
   'vocabulaire-du-nom',
-  'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias', 'alias-attendu', 'alias-entre-groupes', 'nom-d-un-seul-cote', 'dossier-d-un-seul-cote', 'style-hors-du-jeu', 'texte-avec-espace',
+  'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias', 'alias-attendu', 'alias-entre-groupes', 'nom-d-un-seul-cote', 'dossier-d-un-seul-cote', 'style-hors-du-jeu', 'texte-avec-espace', 'couleur-transparente',
   'variable-absente', 'cran-absent', 'cran', 'couche', 'valeur-directe', 'mode-du-theme', 'type', 'mal-rangee',
   'variable-inconnue', 'rampe-autre-palette', 'branche-de-mode', 'sens-partage', 'theme-en-double', 'role-en-double', 'cible-inaccessible',
   'theme-non-reconnu', 'scopes', 'lien-manquant', 'lien-a-corriger', 'palette-a-choisir', 'charte-a-choisir', 'rampe-a-completer', 'alias-de-composant',
@@ -140,6 +140,7 @@ const GROUPE_DU_GENRE: Readonly<Record<GenreDeConstat, GroupeDeCarte>> = {
   'dossier-d-un-seul-cote': 'modes',
   'style-hors-du-jeu': 'textes',
   'texte-avec-espace': 'textes',
+  'couleur-transparente': 'valeurs',
 };
 
 /** Ce que l'écran sait du relevé : le nom entier d'une variable par sa clé, et sa clé par son nom entier. */
@@ -316,6 +317,10 @@ function modeDeLaBranche(constat: Constat): string {
 /** Les noms des modes d'un fait `modes` ou `modesAilleurs`, séparés par une virgule. */
 const modesDuFait = (constat: Constat, cle: string): string[] => fait(constat, cle).split(', ').filter((nom) => nom !== '');
 
+/** Les collections admises, avec une citation par collection dans les phrases. */
+export const phraseDesCibles = (cibles: readonly string[]): Morceau[] => cibles.flatMap((chemin, rang): Morceau[] => [...(rang ? [rang === cibles.length - 1 ? ' ou de ' : ', de '] : []), { chemin }]);
+export const nomDesCibles = (cibles: readonly string[]): string => phraseDesCibles(cibles).map((morceau) => (typeof morceau === 'string' ? morceau : morceau.chemin)).join('');
+
 /** Ce que la règle cochée reproche à la variable (valeur saisie, alias d'une autre collection), puis la règle que le designer a choisie. */
 function phraseDUnAliasAttendu(constat: Constat): readonly Morceau[] {
   const T = TEXTES.aliasAttendu;
@@ -326,15 +331,15 @@ function phraseDUnAliasAttendu(constat: Constat): readonly Morceau[] {
   return [
     ...(saisis.length === 0 ? [] : [T.saisie(couleur, saisis)]),
     ...(ailleurs.length === 0 ? [] : [`${saisis.length === 0 ? '' : ' '}${T.ailleurs(couleur, ailleurs)}`]),
-    ` ${regle.debut}`, { chemin: fait(constat, 'collection') }, regle.milieu, { chemin: fait(constat, 'cible') }, regle.fin,
-    ...(constat.question === undefined ? [] : [` ${T.plusieurs.debut}`, { chemin: fait(constat, 'cible') }, T.plusieurs.fin]),
+    ` ${regle.debut}`, { chemin: fait(constat, 'collection') }, regle.milieu, ...phraseDesCibles(lireLesCiblesDAlias(constat)), regle.fin,
+    ...(constat.question === undefined ? [] : [` ${T.plusieurs.debut}`, ...phraseDesCibles(lireLesCiblesDAlias(constat)), T.plusieurs.fin]),
   ];
 }
 
 /** Le geste à faire dans Figma : un alias de la collection cible dans chaque mode, valeur saisie puis alias d'une autre collection. */
 function gesteDUnAliasAttendu(constat: Constat): string {
   const T = TEXTES.aliasAttendu;
-  const cible = fait(constat, 'cible');
+  const cible = nomDesCibles(lireLesCiblesDAlias(constat));
   if (constat.question !== undefined) return T.gesteQuestion(cible, fait(constat, 'sorte') === 'couleur');
   const saisis = modesDuFait(constat, 'modes').length;
   const ailleurs = modesDuFait(constat, 'modesAilleurs').length;
@@ -418,6 +423,8 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
     }
     case 'style-hors-du-jeu':
       return phraseDUnStyleDuJeu(constat);
+    case 'couleur-transparente':
+      return [TEXTES.couleurTransparente.phrase(Number(constat.faits.modes))];
     case 'texte-avec-espace': {
       const T = TEXTES.jeuDeStyles.espace;
       return [T.phrase(T.quand(fait(constat, 'debut') === 'oui', fait(constat, 'fin') === 'oui'), fait(constat, 'mode'))];
@@ -525,6 +532,8 @@ function statutDe(genre: GenreDeConstat, lecture: Lecture): string | null {
       const champ = TEXTES.jeuDeStyles.champs[fait(constat, 'champ')];
       return champ === undefined ? null : TEXTES.jeuDeStyles.geste(champ.complement, champ.voulue);
     }
+    case 'couleur-transparente':
+      return TEXTES.couleurTransparente.geste;
     case 'texte-avec-espace':
       return TEXTES.jeuDeStyles.espace.geste;
     case 'doublons':
@@ -723,7 +732,7 @@ export function lireLesConstats(constats: readonly Constat[], noms: Noms): reado
       ...(ciblage === undefined ? {} : { ciblage }),
       faits: faitsDe(genre, lecture),
       variable: SANS_VARIABLE.includes(genre) || variable === null ? null : { nom: variable.nom, cle: variable.cle },
-      ...(genre === 'alias-entre-groupes' ? { ecart: 'lien' as const } : (genre === 'nom-d-un-seul-cote' || genre === 'dossier-d-un-seul-cote') ? { ecart: 'difference' as const } : genre === 'style-hors-du-jeu' ? { ecart: 'jeu' as const } : genre === 'texte-avec-espace' ? { ecart: 'espace' as const } : {}),
+      ...(genre === 'alias-entre-groupes' ? { ecart: 'lien' as const } : (genre === 'nom-d-un-seul-cote' || genre === 'dossier-d-un-seul-cote') ? { ecart: 'difference' as const } : genre === 'style-hors-du-jeu' ? { ecart: 'jeu' as const } : genre === 'couleur-transparente' ? { ecart: 'transparente' as const } : genre === 'texte-avec-espace' ? { ecart: 'espace' as const } : {}),
       role: genre === 'variable-absente' ? (variableDuThemeReconnue(fait(constat, 'variable')) ?? null) : null,
       choix: choixDe(genre, lecture),
       variables: [],
@@ -767,7 +776,7 @@ export interface CarteDeModes {
   readonly cocheeParDefaut?: boolean;
   readonly groupe?: 'manquantes' | 'crans' | 'rangement' | 'alias';
   /** Une règle d'alias de la Configuration (5.7-C) : une carte par variable, une ligne par mode à valeur saisie. */
-  readonly aliasAttendu?: { readonly constat: Constat; readonly collection: string; readonly cible: string; readonly couleur: boolean };
+  readonly aliasAttendu?: { readonly constat: Constat; readonly collection: string; readonly cibles: readonly string[]; readonly couleur: boolean };
   readonly renommage?: true;
   /** La valeur en pixels que la correction écrit en dur à la place de l'alias (un width hors de l'échelle de sizing) ; absente pour un alias. */
   readonly enDur?: number;
@@ -944,7 +953,7 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
       const carte = cartesDAlias.get(constat.id) ?? {
         sorte: 'modes' as const, cle: constat.id, groupe: 'alias' as const, mode: '', cran: '', lignes: [] as LigneDeCorrection[],
         variable: (typeof constat.faits.cle === 'string' ? noms.nom(constat.faits.cle) : null) ?? `${collection}/${String(constat.faits.variable ?? '')}`,
-        aliasAttendu: { constat, collection, cible: String(constat.faits.cible ?? ''), couleur: constat.faits.sorte === 'couleur' },
+        aliasAttendu: { constat, collection, cibles: lireLesCiblesDAlias(constat), couleur: constat.faits.sorte === 'couleur' },
       };
       carte.lignes.push({
         id: correction.id, mode: correction.aRelire.axes?.mode ?? correction.cible.mode ?? '',

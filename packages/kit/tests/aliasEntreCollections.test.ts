@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  controlerLesGenresPhysiques, corrigerLaQuestionDAlias, lireLesReglesDAlias, reglesDAliasProposees, texteDesReglesDAlias,
+  lireLesCiblesDAlias, controlerLesGenresPhysiques, corrigerLaQuestionDAlias, lireLesReglesDAlias, reglesDAliasProposees, texteDesReglesDAlias,
   type CatalogueDeReference, type RegleDAlias, type VariableDuCatalogue,
 } from '../src/controles/index.js';
 
@@ -33,6 +33,52 @@ const modeDeBase = () => [
   variable('fond', 'fond', 'Mode', { clair: { alias: 'g100' }, sombre: { alias: 'g100' } }),
 ];
 const alias = (c: CatalogueDeReference, regles: readonly RegleDAlias[]) => controlerLesGenresPhysiques(c, regles).filter(({ faits }) => faits.genre === 'alias-attendu');
+
+const marques = ['marque-a', 'marque-b', 'marque-c', 'marque-d'].map((nom) => ({ id: nom, nom }));
+const deuxCibles = [regle, { ...regle, cible: 'Mode' }];
+const mixte = () => libre([collection('Couleurs'), collection('Mode', marques)], [
+  ...couleurs(),
+  variable('base', 'base', 'Mode', Object.fromEntries(marques.map(({ id }) => [id, { alias: 'g100' }]))),
+  variable('mixte', 'mixte', 'Mode', Object.fromEntries(marques.map(({ id }, rang) => [id, { alias: rang < 2 ? 'b500' : 'base' }]))),
+]);
+
+test('L8 les cibles cochées forment une règle, y compris la même collection', () => {
+  assert.deepEqual(alias(mixte(), deuxCibles), []);
+  const c = mixte();
+  c.variables[3].valeurs = { ...c.variables[3].valeurs, 'marque-d': { valeur: BLEU } };
+  const constats = alias(c, deuxCibles);
+  assert.equal(constats.length, 1);
+  assert.equal(constats[0].faits.cibles, 'Couleurs, Mode');
+  assert.equal(constats[0].faits.nombreDeCibles, 2);
+  assert.deepEqual(lireLesCiblesDAlias(constats[0]), ['Couleurs', 'Mode']);
+});
+
+test('L8 une cible non cochée reste un écart', () => {
+  assert.equal(alias(mixte(), [regle]).find(({ faits }) => faits.variable === 'mixte')?.faits.modesAilleurs, 'marque-c, marque-d');
+});
+
+test('L8 la même collection se range et se propose', () => {
+  assert.deepEqual(lireLesReglesDAlias([deuxCibles[1]]), [deuxCibles[1]]);
+  assert.ok(reglesDAliasProposees(mixte()).some(({ source, cible }) => source === 'Mode' && cible === 'Mode'));
+});
+
+test('L8 les candidates viennent de toutes les cibles sans proposer la variable elle-même', () => {
+  const c = mixte();
+  c.variables = c.variables.filter(({ cle }) => cle !== 'mixte');
+  c.variables.push(variable('saisie', 'saisie', 'Mode', Object.fromEntries(marques.map(({ id }) => [id, { valeur: BLEU }]))));
+  c.variables.push(variable('autre', 'autre', 'Mode', Object.fromEntries(marques.map(({ id }) => [id, { alias: 'b500' }]))));
+  const constat = alias(c, deuxCibles).find(({ faits }) => faits.variable === 'saisie')!;
+  assert.deepEqual(constat.question?.candidats.map(({ cle }) => cle), ['b500', 'autre']);
+  assert.equal(corrigerLaQuestionDAlias(c, constat, 'autre').length, 4);
+  c.variables.pop();
+  assert.equal(alias(c, deuxCibles).find(({ faits }) => faits.variable === 'saisie')?.corrections?.length, 4);
+});
+
+test('L8 ajouter une cible garde l’identifiant du constat', () => {
+  const c = mixte();
+  c.variables[3].valeurs = { 'marque-d': { valeur: BLEU } };
+  assert.equal(alias(c, [regle])[0].id, alias(c, deuxCibles)[0].id);
+});
 
 test('une règle se propose pour un couple de collections où une variable est un alias, avec son détail', () => {
   const propositions = reglesDAliasProposees(fichier(...modeDeBase()));
@@ -71,7 +117,7 @@ test('une règle cochée donne une carte avec les deux modes et une correction v
   const constats = alias(fichier(...modeDeBase()), [regle]);
   assert.equal(constats.length, 1);
   const [constat] = constats;
-  assert.deepEqual([constat.code, constat.type, constat.faits.variable, constat.faits.modes, constat.faits.nombreDeModes, constat.faits.cible, constat.faits.sorte], ['C63', 'corriger', 'lien/visite', 'clair, sombre', 2, 'Couleurs', 'couleur']);
+  assert.deepEqual([constat.code, constat.type, constat.faits.variable, constat.faits.modes, constat.faits.nombreDeModes, constat.faits.cibles, constat.faits.sorte], ['C63', 'corriger', 'lien/visite', 'clair, sombre', 2, 'Couleurs', 'couleur']);
   assert.equal(constat.correction, undefined);
   assert.deepEqual(constat.corrections?.map(({ cible, avant, apres, sorte }) => [sorte, cible.variable, cible.mode, avant, apres.cle, apres.nom]), [
     ['alias-de-mode', 'visite', 'clair', null, 'b500', 'Couleurs/bleu/500'],
@@ -126,7 +172,7 @@ test('une collection de library lue en partie ne donne pas de correction : une a
 
 test('les règles rangées se relisent : une forme invalide est écartée, un doublon ne compte qu’une fois, le texte est trié', () => {
   const brut = [{ source: 'B', cible: 'A', type: null }, { source: 'B', cible: 'A', type: null }, { source: 'A', cible: 'A', type: null }, { source: 'A', cible: 'B', type: 'FLOAT' }, { source: 'A', cible: 'B', type: 'COLOR' }, 4];
-  assert.deepEqual(lireLesReglesDAlias(brut), [{ source: 'A', cible: 'B', type: 'COLOR' }, { source: 'B', cible: 'A', type: null }]);
+  assert.deepEqual(lireLesReglesDAlias(brut), [{ source: 'A', cible: 'A', type: null }, { source: 'A', cible: 'B', type: 'COLOR' }, { source: 'B', cible: 'A', type: null }]);
   assert.equal(texteDesReglesDAlias([]), '');
   assert.equal(texteDesReglesDAlias([{ source: 'B', cible: 'A', type: null }, { source: 'A', cible: 'B', type: 'COLOR' }]), JSON.stringify([{ source: 'A', cible: 'B', type: 'COLOR' }, { source: 'B', cible: 'A', type: null }]));
   assert.deepEqual(lireLesReglesDAlias('pas un tableau'), []);
@@ -200,4 +246,10 @@ test('un choix hors de la question, ou un autre constat, ne rend aucune correcti
   assert.deepEqual(corrigerLaQuestionDAlias(c, constat, 'inconnue'), []);
   assert.deepEqual(corrigerLaQuestionDAlias(c, { ...constat, faits: { ...constat.faits, genre: 'autre' } }, 'azur'), []);
   assert.deepEqual(corrigerLaQuestionDAlias(c, { ...constat, question: undefined }, 'azur'), []);
+});
+
+
+test('L8 le compte regroupé suit les alias de deux cibles selon le mode', async () => {
+  const controles = await import('../src/controles/aliasEntreCollections.js');
+  assert.deepEqual(controles.compterLaRegleDAlias(mixte(), deuxCibles), { alias: 2, sur: 2 });
 });

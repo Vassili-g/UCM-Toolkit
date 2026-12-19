@@ -19,7 +19,8 @@ import { TEXTES } from '../textes';
 import { monterLePied } from '../tokens/cochage';
 import { monterAFaire } from './aFaire';
 import { rendreLesMorceaux } from 'ucm-plugin-socle/src/ui/Morceaux';
-import { enMorceaux } from './carte';
+import { enMorceaux, grouperLesAliasAttendus } from './carte';
+import { creerHoteDeCartes } from '../virtualisation';
 import { monterLesCorrections } from './corrections';
 import { GROUPES_DES_CARTES, lireLInformationDuTheme, lireLesConstats, lireLesCorrections, type GroupeDeConstat, type Noms } from './lecture';
 import { creerLesMesuresDuPanneau, monterLeRapportDeTokens } from './rapport';
@@ -108,11 +109,12 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
       demandeDApplication = nouvelleDemande();
       envoyer({ type: 'fusionner-variables', demande: demandeDApplication, constat, garder });
     },
-  }, questionsSeules, noms.rampe, horsUcm);
+  }, questionsSeules, noms.rampe, horsUcm, true);
+  const aliasGroupes = creerHoteDeCartes(sousHote('alias'), questionsSeules);
   const hoteDuResultat = document.createElement('div');
   hoteDuResultat.className = 'page-stack';
   let recompter = (): void => {};
-  const corrections = monterLesCorrections({ element: hoteDuResultat, hotes: hotesDeCorrections, auChangement: () => recompter(), questionsSeules,
+  const corrections = monterLesCorrections({ aliasARegrouper: true, element: hoteDuResultat, hotes: hotesDeCorrections, auChangement: () => recompter(), questionsSeules,
     ignorer(constats, justification) {
       for (const constat of constats) demanderAvec((numero) => ({ type: 'ignorer-constat-de-structure', demande: numero, constat: constat.id, justification }));
     },
@@ -161,6 +163,11 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     stylesEnDur.poser(recu?.constats ?? []);
     surLesStyles?.(recu?.constats ?? []);
     corrections.poser(recu ? lireLesCorrections(recu.corrections, noms, recu.constats) : null);
+    const cartesDAlias = new Map([...aFaire.cartesDAlias(), ...corrections.cartesDAlias()].map((carte) => [carte.cle, carte]));
+    aliasGroupes.poser(grouperLesAliasAttendus((recu?.constats ?? []).flatMap((constat) => {
+      const carte = cartesDAlias.get(constat.id);
+      return carte ? [{ constat, carte }] : [];
+    })), true);
     const information = recu ? lireLInformationDuTheme(recu.constats) : null;
     hoteDeLInformation.hidden = information === null;
     if (information === null) hoteDeLInformation.replaceChildren();

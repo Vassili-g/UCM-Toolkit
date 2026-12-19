@@ -32,6 +32,7 @@ export type CategorieDeCorrection = 'manquantes' | 'crans' | 'modes' | 'scopes' 
 export type CategorieAvecCases = CategorieDeCorrection | CategorieDeStyle;
 
 export interface CorrectionsDeStructure {
+  cartesDAlias(): readonly CarteDeSection[];
   /** Montre les corrections reçues ; `null` tant que le sandbox n'a pas répondu. Une ligne nouvelle arrive décochée. */
   poser(lecture: CorrectionsLues | null): void;
   /** Le nombre de lignes de correction que la lecture propose, cochées ou non. */
@@ -58,6 +59,7 @@ export interface CorrectionsDeStructure {
 }
 
 export interface OptionsDeCorrections {
+  readonly aliasARegrouper?: boolean;
   readonly ignorer?: (constats: readonly Constat[], justification: string) => void;
   /** Là où la ligne verte du résultat se pose ; masqué tant qu'il n'y a rien à dire. */
   readonly element: HTMLElement;
@@ -76,7 +78,7 @@ interface CartePosee {
   readonly dessiner: () => HTMLElement;
 }
 
-export function monterLesCorrections({ element, hotes, auChangement, questionsSeules, ignorer }: OptionsDeCorrections): CorrectionsDeStructure {
+export function monterLesCorrections({ element, hotes, auChangement, questionsSeules, ignorer, aliasARegrouper = false }: OptionsDeCorrections): CorrectionsDeStructure {
   element.hidden = true;
   const resultat = document.createElement('div');
   resultat.hidden = true;
@@ -93,6 +95,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
   const cochees = new Set<string>();
   let figees = false;
   let posees: CartePosee[] = [];
+  let alias: CarteDeSection[] = [];
   const listes = Object.fromEntries(CATEGORIES.map((categorie) => [categorie, creerHoteDeCartes(hotes[categorie] ?? element, questionsSeules)])) as Record<CategorieAvecCases, HoteDeCartes>;
   const gestes = Object.fromEntries(CATEGORIES.map((categorie) => {
     const deLaCategorie = creerLesGestesDeSection(() => cocherLes(idsParCategorie[categorie], true), () => cocherLes(idsParCategorie[categorie], false));
@@ -144,6 +147,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
   }
 
   return {
+    cartesDAlias: () => alias,
     poser(lecture) {
       const precedents = new Set(ids);
       const variables = lecture?.variables ?? [];
@@ -177,7 +181,8 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       listes.crans.poser([...cartes(crans, carteDeCrans), ...cartes(modes.filter(({ groupe }) => groupe === 'crans'), carteDeModes)], true);
       listes.modes.poser(cartes(modes.filter(({ groupe }) => !groupe), carteDeModes), true);
       listes.rangement.poser(cartes(modes.filter(({ groupe }) => groupe === 'rangement'), carteDeModes), true);
-      listes.alias.poser(cartes(modes.filter(({ groupe }) => groupe === 'alias'), carteDeModes), true);
+      alias = cartes(modes.filter((carte) => carte.aliasAttendu), carteDeModes);
+      listes.alias.poser(cartes(modes.filter((carte) => carte.groupe === 'alias' && (!aliasARegrouper || !carte.aliasAttendu)), carteDeModes), true);
       listes.scopes.poser(cartes(scopes, carteDeScopes), true);
       listes.textes.poser(cartes(stylesDe('textes'), carteDeStyleLie), true);
       listes.ombres.poser(cartes(stylesDe('ombres'), carteDeStyleLie), true);

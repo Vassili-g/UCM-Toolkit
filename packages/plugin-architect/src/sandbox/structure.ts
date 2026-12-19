@@ -43,7 +43,7 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { ajouterUneException, ajouterUneExceptionDeJeu, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, controlerLesStyles, corrigerLaQuestionDAlias, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, estUnEcartGarde, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition, styleADesChampsEnDur, styleADesLiaisonsAJuger } from '@ucm-kit/core/controles';
+import { ajouterUneException, ajouterUneExceptionDeJeu, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, controlerLesStyles, corrigerLaQuestionDAlias, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, estUnEcartGarde, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition, styleADesChampsEnDur, styleADesLiaisonsAJuger } from '@ucm-kit/core/controles';
 import type { CatalogueDeReference, ChoixDePaire, ChoixDesJeux, Constat, Correction, ExceptionDeJeu, ExceptionDeStyle, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
@@ -294,6 +294,7 @@ async function constatsHorsUcm(acces: Acces, contexte: Contexte): Promise<{ read
   const styles = await lireLesStyles(acces, contexte);
   const constats = [
     ...(catalogue ? controlerLesGenresPhysiques(catalogue, regles) : []),
+    ...(catalogue ? controlerLesCouleursTransparentes(catalogue, jeux ?? undefined, { gardes: true }) : []),
     ...(catalogue ? controlerLesPairesDeGroupes(catalogue, paires, { gardes: true }) : []),
     ...(await constatsDesStyles(acces, contexte, catalogue, 'libre', styles)),
     ...(jeux === null ? [] : controlerLesJeuxDeStyles(styles, jeux, 'libre', { gardes: true })),
@@ -429,7 +430,7 @@ function ecartDePaireDe(faits: Constat['faits']): { collection: string; a: strin
 /** L'exception de jeu que les faits d'un constat de style ou de texte désignent ; `null` pour tout autre constat. */
 function exceptionDeJeuDe(faits: Constat['faits']): ExceptionDeJeu | null {
   return faits.genre === 'style-hors-du-jeu' && typeof faits.style === 'string' && typeof faits.champ === 'string' ? { style: faits.style, champ: faits.champ as ExceptionDeStyle['champ'] }
-    : faits.genre === 'texte-avec-espace' && typeof faits.variable === 'string' && typeof faits.mode === 'string' ? { variable: faits.variable, mode: faits.mode } : null;
+    : faits.genre === 'texte-avec-espace' && typeof faits.variable === 'string' && typeof faits.mode === 'string' ? { variable: faits.variable, mode: faits.mode } : faits.genre === 'couleur-transparente' && typeof faits.variable === 'string' ? { transparente: faits.variable } : null;
 }
 
 /**

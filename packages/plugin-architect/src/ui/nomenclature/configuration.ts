@@ -751,26 +751,51 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     reglesCochees = message.rangees;
     sansRegleDAlias.hidden = reglesProposees.length > 0;
     listeDesReglesDAlias.hidden = reglesProposees.length === 0;
-    listeDesReglesDAlias.replaceChildren(...reglesProposees.map((regle) => {
+    const groupes = new Map<string, RegleProposee[]>();
+    for (const regle of reglesProposees) {
+      const cle = JSON.stringify([regle.source, regle.type]);
+      groupes.set(cle, [...(groupes.get(cle) ?? []), regle]);
+    }
+    const nomDeCollection = (nom: string): HTMLElement => { const code = document.createElement('code'); code.className = 'config-nom'; code.textContent = nom; return code; };
+    const envoyer = (): void => versSandbox({ type: 'ranger-regles-d-alias', regles: reglesCochees });
+    listeDesReglesDAlias.replaceChildren(...[...groupes.values()].flatMap((regles) => {
+      const regle = regles[0];
       const ligne = document.createElement('label');
       ligne.className = 'config-ligne';
-      const coche = document.createElement('input');
-      coche.type = 'checkbox';
-      coche.checked = reglesCochees.some((cochee) => memeRegle(cochee, regle));
+      const coche = document.createElement('input'); coche.type = 'checkbox';
+      const deLaSource = (r: RegleDAlias): boolean => r.source === regle.source && r.type === regle.type;
+      coche.checked = reglesCochees.some(deLaSource);
       coche.addEventListener('change', () => {
-        reglesCochees = coche.checked ? [...reglesCochees, { source: regle.source, cible: regle.cible, type: regle.type }] : reglesCochees.filter((cochee) => !memeRegle(cochee, regle));
-        versSandbox({ type: 'ranger-regles-d-alias', regles: reglesCochees });
+        const meilleures = regles.filter(({ alias }) => alias === Math.max(...regles.map(({ alias }) => alias)));
+        reglesCochees = [...reglesCochees.filter((r) => !deLaSource(r)), ...(coche.checked ? meilleures.map(({ source, cible, type }) => ({ source, cible, type })) : [])];
+        envoyer();
       });
       const { debut, milieu } = TEXTES.regleDAlias(regle.type === 'COLOR');
-      const phrase = document.createElement('span');
-      phrase.className = 'config-phrase';
-      const nomDeCollection = (nom: string): HTMLElement => { const code = document.createElement('code'); code.className = 'config-nom'; code.textContent = nom; return code; };
-      phrase.append(debut, nomDeCollection(regle.source), milieu, nomDeCollection(regle.cible));
-      const detail = document.createElement('span');
-      detail.className = 'config-detail';
-      detail.textContent = TEXTES.detailDeLaRegleDAlias(regle.alias, regle.sur);
+      const phrase = document.createElement('span'); phrase.className = 'config-phrase';
+      phrase.append(debut, nomDeCollection(regle.source), regles.length === 1 ? milieu : TEXTES.collectionsCochees);
+      if (regles.length === 1) phrase.append(nomDeCollection(regle.cible));
+      const detail = document.createElement('span'); detail.className = 'config-detail';
+      const compte = message.comptes?.find((c) => c.source === regle.source && c.type === regle.type);
+      detail.textContent = TEXTES.detailDeLaRegleDAlias(regles.length === 1 ? regle.alias : compte?.alias ?? 0, regle.sur);
       ligne.append(coche, phrase, detail);
-      return ligne;
+      if (regles.length === 1) return [ligne];
+      const cibles = document.createElement('div'); cibles.className = 'config-liste';
+      cibles.append(...regles.map((cible) => {
+        const ligne = document.createElement('label'); ligne.className = 'config-ligne config-groupe';
+        const caseCible = document.createElement('input'); caseCible.type = 'checkbox';
+        caseCible.checked = reglesCochees.some((r) => memeRegle(r, cible));
+        caseCible.addEventListener('change', () => {
+          reglesCochees = [...reglesCochees.filter((r) => !memeRegle(r, cible)), ...(caseCible.checked ? [{ source: cible.source, cible: cible.cible, type: cible.type }] : [])];
+          coche.checked = reglesCochees.some(deLaSource);
+          envoyer();
+        });
+        const nom = document.createElement('span'); nom.className = 'config-phrase';
+        nom.append(nomDeCollection(cible.cible));
+        if (cible.cible === cible.source) nom.append(TEXTES.memeCollection);
+        const compte = document.createElement('span'); compte.className = 'config-detail'; compte.textContent = TEXTES.compteDeLaCible(cible.alias);
+        ligne.append(caseCible, nom, compte); return ligne;
+      }));
+      return [ligne, cibles];
     }));
   }
 

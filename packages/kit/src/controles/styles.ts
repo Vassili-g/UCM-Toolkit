@@ -259,7 +259,7 @@ const indexParCatalogue = new WeakMap<CatalogueDeReference, { variables: readonl
  */
 export function valeursParMode<T>(
   catalogue: CatalogueDeReference, variable: VariableDuCatalogue, lire: (valeur: unknown, opacite: number) => T | undefined, egal: (a: T, b: T) => boolean,
-  profondeur = 0, vus: ReadonlySet<string> = new Set(),
+  profondeur = 0, vus: ReadonlySet<string> = new Set(), appliquerOpacite: (valeur: T, opacite: number) => T = (valeur) => valeur,
 ): Record<string, T | undefined> {
   const resultat: Record<string, T | undefined> = {};
   if (profondeur > PROFONDEUR_D_ALIAS || vus.has(variable.cle)) return resultat;
@@ -270,11 +270,11 @@ export function valeursParMode<T>(
     if ('valeur' in entree) { resultat[mode] = lire(entree.valeur, opacite); continue; }
     const cible = variableDuCatalogue(catalogue, entree.alias);
     if (cible === undefined || cible === 'absente') { resultat[mode] = undefined; continue; }
-    const valeursCibles = valeursParMode(catalogue, cible, lire, egal, profondeur + 1, suivis);
+    const valeursCibles = valeursParMode(catalogue, cible, lire, egal, profondeur + 1, suivis, appliquerOpacite);
     const nomDuMode = collectionParCle(catalogue, variable.collection)?.modes.find((candidat) => candidat.id === mode)?.nom ?? mode;
     const modeCible = modeDeLaCible(catalogue, cible, mode, nomDuMode);
-    if (modeCible && modeCible.id in valeursCibles) { resultat[mode] = valeursCibles[modeCible.id]; continue; }
-    const valeurs = Object.values(valeursCibles);
+    if (modeCible && modeCible.id in valeursCibles) { resultat[mode] = valeursCibles[modeCible.id] === undefined ? undefined : appliquerOpacite(valeursCibles[modeCible.id]!, opacite); continue; }
+    const valeurs = Object.values(valeursCibles).map((valeur) => valeur === undefined ? undefined : appliquerOpacite(valeur, opacite));
     const premiere = valeurs[0];
     resultat[mode] = premiere !== undefined && valeurs.every((valeur) => valeur !== undefined && egal(valeur, premiere)) ? premiere : undefined;
   }
