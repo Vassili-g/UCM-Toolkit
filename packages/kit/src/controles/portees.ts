@@ -1,6 +1,7 @@
 /** Les champs de calque et les scopes que Figma admet dans leur sélecteur de variables. */
 import type { VariableDuCatalogue } from './catalogue.js';
 import type { LayerLu, LiaisonLue } from './releve.js';
+import type { CleDeChampDeStyle } from './styles.js';
 
 const TYPES_DE_FORME: ReadonlySet<string> = new Set(['RECTANGLE', 'ELLIPSE', 'POLYGON', 'STAR', 'VECTOR', 'LINE', 'BOOLEAN_OPERATION']);
 const PORTEES_DE_TAILLE: Readonly<Record<string, string>> = {
@@ -30,4 +31,17 @@ export function porteeCompatible(scopes: readonly string[], attendue: string): b
 export function scopeAdmetLeChamp(variable: VariableDuCatalogue, layer: LayerLu, liaison: ChampLu): boolean {
   const attendue = porteeAttendue(layer, liaison);
   return attendue === undefined || variable.scopes === undefined || porteeCompatible(variable.scopes, attendue);
+}
+
+const PORTEES_DE_STYLE: Readonly<Record<CleDeChampDeStyle, readonly string[]>> = {
+  famille: ['FONT_FAMILY'], graisse: ['FONT_WEIGHT', 'FONT_STYLE'], taille: ['FONT_SIZE'], interligne: ['LINE_HEIGHT'], espacement: ['LETTER_SPACING'],
+  'espacement-des-paragraphes': ['PARAGRAPH_SPACING'], 'retrait-des-paragraphes': ['PARAGRAPH_INDENT'],
+  couleur: ['EFFECT_COLOR'], 'decalage-x': ['EFFECT_FLOAT'], 'decalage-y': ['EFFECT_FLOAT'], flou: ['EFFECT_FLOAT'], etalement: ['EFFECT_FLOAT'],
+};
+
+/** Le rang d'une variable pour un champ de style : 0 si son scope admet le champ, 1 pour tous les scopes ou aucun scope lu, 2 sinon. */
+export function rangDeLaPorteeDeStyle(scopes: readonly string[] | undefined, cleDuChamp: CleDeChampDeStyle): 0 | 1 | 2 {
+  if (scopes === undefined) return 1;
+  if (PORTEES_DE_STYLE[cleDuChamp].some(attendue => scopes.includes(attendue))) return 0;
+  return scopes.includes('ALL_SCOPES') ? 1 : 2;
 }

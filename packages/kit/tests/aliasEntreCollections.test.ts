@@ -63,6 +63,9 @@ test('T2 les alias transitifs atteignent la cible dans la limite commune', () =>
 test('T3 une cible interne se compare dans le même mode', () => {
   const c = fichier(variable('x', 'x', 'Mode', { clair: { alias: 'b500' }, sombre: { valeur: GRIS } }), variable('y', 'y', 'Mode', { clair: { valeur: BLEU }, sombre: { valeur: GRIS } }));
   c.variables = c.variables.filter(({ cle }) => cle !== 'g100');
+  c.collections.push(collection('Autre'));
+  c.variables[2].valeurs = { clair: { alias: 'hors-cible' }, sombre: { valeur: GRIS } };
+  c.variables.push(variable('hors-cible', 'hors-cible', 'Autre', { m: { valeur: BLEU } }));
   const r = [regle, { ...regle, cible: 'Mode' }];
   assert.equal(alias(c, r).find(({ faits }) => faits.cle === 'x')?.corrections?.[0].apres.cle, 'y');
   c.variables[2].valeurs = { clair: { valeur: GRIS }, sombre: { valeur: BLEU } };
@@ -87,6 +90,95 @@ test('T5 un candidat dans un seul mode saisi ne donne aucune correction', () => 
   const [constat] = alias(fichier(variable('p', 'p', 'Mode', { clair: { valeur: BLEU }, sombre: { valeur: { r: 1, g: 0, b: 0, a: 1 } } })), [regle]);
   assert.equal(constat.corrections, undefined);
   assert.equal(constat.question, undefined);
+});
+
+const reglesDesEtages: RegleDAlias[] = ['Socle', 'Usage'].map(cible => ({ source: 'Usage', cible, type: 'COLOR' }));
+const ENCRE = { r: 17 / 255, g: 34 / 255, b: 51 / 255, a: 1 };
+const etages = (deux = false) => libre([collection('Socle'), collection('Usage')], [
+  variable('fond', 'fond', 'Usage', { m: { valeur: ENCRE } }),
+  variable('surface', 'surface', 'Usage', { m: { alias: 'a' } }),
+  variable('a', 'a', 'Socle', { m: { valeur: ENCRE } }),
+  ...(deux ? [variable('b', 'b', 'Socle', { m: { valeur: ENCRE } })] : []),
+]);
+
+test('T6 le seul candidat du bas devient la correction', () => {
+  const constat = alias(etages(), reglesDesEtages).find(({ faits }) => faits.cle === 'fond')!;
+  assert.deepEqual(constat.corrections?.map(({ apres }) => apres.cle), ['a']);
+  assert.equal(constat.question, undefined);
+  assert.equal(constat.faits.candidats, undefined);
+});
+
+test('T11 une candidate de la collection qui cite, saisie dans le mode, passe après celle qui respecte la règle', () => {
+  const c = libre([collection('Socle'), collection('Usage'), collection('Reserve')], [
+    variable('fond', 'fond', 'Usage', { m: { valeur: ENCRE } }),
+    variable('brut', 'brut', 'Usage', { m: { valeur: ENCRE } }),
+    variable('a', 'a', 'Socle', { m: { alias: 't' } }),
+    variable('t', 't', 'Reserve', { m: { valeur: ENCRE } }),
+  ]);
+  const constats = alias(c, reglesDesEtages);
+  for (const cle of ['fond', 'brut']) {
+    const constat = constats.find(({ faits }) => faits.cle === cle)!;
+    assert.deepEqual(constat.corrections?.map(({ apres }) => apres.cle), ['a'], cle);
+    assert.equal(constat.question, undefined, cle);
+  }
+});
+
+test('T7 la question ne garde que les deux candidats du bas', () => {
+  const constat = alias(etages(true), reglesDesEtages).find(({ faits }) => faits.cle === 'fond')!;
+  assert.deepEqual(constat.question?.candidats.map(({ cle }) => cle), ['a', 'b']);
+  assert.equal(constat.faits.candidats, 2);
+  assert.equal(constat.corrections, undefined);
+});
+
+const reglesExternes: RegleDAlias[] = ['Etage', 'Reserve'].map(cible => ({ source: 'Entree', cible, type: 'COLOR' }));
+const sansCandidatDuBas = () => libre([
+  collection('Entree'), collection('Etage', [clair, sombre], { modeParDefaut: 'clair' }),
+  collection('Reserve', [clair, sombre], { modeParDefaut: 'sombre' }),
+], [
+  variable('x', 'x', 'Entree', { m: { valeur: BLEU } }),
+  variable('a', 'a', 'Etage', { clair: { alias: 't' }, sombre: { valeur: GRIS } }),
+  variable('b', 'b', 'Etage', { clair: { alias: 't' }, sombre: { valeur: GRIS } }),
+  variable('t', 't', 'Reserve', { clair: { valeur: BLEU }, sombre: { valeur: GRIS } }),
+]);
+
+test('T8 sans candidat du bas la question conserve les alias du mode comparé', () => {
+  const [constat] = alias(sansCandidatDuBas(), reglesExternes);
+  assert.deepEqual(constat.question?.candidats.map(({ cle }) => cle), ['a', 'b']);
+  assert.equal(constat.faits.candidats, 2);
+  assert.equal(corrigerLaQuestionDAlias(sansCandidatDuBas(), constat, 'a').length, 1);
+});
+
+test('T9 chaque mode filtre ses candidats et conserve les alias sans candidat du bas', () => {
+  const c = sansCandidatDuBas();
+  c.collections[0] = collection('Entree', [clair, sombre]);
+  c.variables[0].valeurs = { clair: { valeur: GRIS }, sombre: { valeur: BLEU } };
+  c.variables[2].valeurs = { clair: { alias: 'p' }, sombre: { valeur: BLEU } };
+  c.variables.push(variable('p', 'p', 'Reserve', { clair: { valeur: GRIS }, sombre: { valeur: GRIS } }));
+  const [constat] = alias(c, reglesExternes);
+  assert.equal(constat.faits.candidats, 2);
+  assert.equal(constat.corrections, undefined);
+  assert.equal(constat.question, undefined);
+  c.variables.pop();
+  c.variables[2].valeurs = { clair: { alias: 't' }, sombre: { valeur: GRIS } };
+  c.variables[0].valeurs = { clair: { valeur: BLEU }, sombre: { valeur: BLEU } };
+  assert.deepEqual(alias(c, reglesExternes)[0].question?.candidats.map(({ cle }) => cle), ['a', 'b']);
+});
+
+test('T10 le choix filtré corrige et un ancien choix retiré ne corrige rien', () => {
+  const c = etages(true);
+  const constat = alias(c, reglesDesEtages).find(({ faits }) => faits.cle === 'fond')!;
+  assert.deepEqual(corrigerLaQuestionDAlias(c, constat, 'b').map(({ apres }) => apres.cle), ['b']);
+  assert.deepEqual(corrigerLaQuestionDAlias(c, constat, 'surface'), []);
+  const ancienne = { ...constat, question: { ...constat.question!, candidats: [...constat.question!.candidats, { cle: 'surface', nom: 'Usage/surface' }] } };
+  assert.deepEqual(corrigerLaQuestionDAlias(c, ancienne, 'surface'), []);
+});
+
+test('un alias hors des collections cibles reste un candidat du bas', () => {
+  const c = etages();
+  c.collections.push(collection('Autre'));
+  c.variables[2].valeurs = { m: { alias: 'externe' } };
+  c.variables.push(variable('externe', 'externe', 'Autre', { m: { valeur: ENCRE } }));
+  assert.deepEqual(alias(c, reglesDesEtages).find(({ faits }) => faits.cle === 'fond')?.corrections?.map(({ apres }) => apres.cle), ['a']);
 });
 
 const marques = ['marque-a', 'marque-b', 'marque-c', 'marque-d'].map((nom) => ({ id: nom, nom }));
@@ -125,8 +217,9 @@ test('L8 les candidates viennent de toutes les cibles sans proposer la variable 
   c.variables.push(variable('saisie', 'saisie', 'Mode', Object.fromEntries(marques.map(({ id }) => [id, { valeur: BLEU }]))));
   c.variables.push(variable('autre', 'autre', 'Mode', Object.fromEntries(marques.map(({ id }) => [id, { alias: 'b500' }]))));
   const constat = alias(c, deuxCibles).find(({ faits }) => faits.variable === 'saisie')!;
-  assert.deepEqual(constat.question?.candidats.map(({ cle }) => cle), ['b500', 'autre']);
-  assert.equal(corrigerLaQuestionDAlias(c, constat, 'autre').length, 4);
+  assert.equal(constat.question, undefined);
+  assert.deepEqual(constat.corrections?.map(({ apres }) => apres.cle), ['b500', 'b500', 'b500', 'b500']);
+  assert.deepEqual(corrigerLaQuestionDAlias(c, constat, 'autre'), []);
   c.variables.pop();
   assert.equal(alias(c, deuxCibles).find(({ faits }) => faits.variable === 'saisie')?.corrections?.length, 4);
 });

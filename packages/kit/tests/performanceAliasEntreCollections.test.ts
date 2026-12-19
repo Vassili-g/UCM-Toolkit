@@ -41,10 +41,11 @@ test('le calcul simple retrouve les candidats et retire les cycles internes', ()
       const variable = catalogue.variables.find(v => v.cle === cle)!;
       return Object.values(variable.valeurs ?? {}).some(e => 'alias' in e && atteint(e.alias, vus));
     };
-    return candidats.filter(c => !atteint(c.cle)).map(c => c.cle);
+    const duBas = candidats.filter(c => Object.values(c.valeurs ?? {}).every(e => 'valeur' in e));
+    return (duBas.length ? duBas : candidats).filter(c => !atteint(c.cle)).map(c => c.cle);
   });
   for (const [i, constat] of constats.entries()) {
-    assert.deepEqual(constat.question?.candidats.map(c => c.cle), reference[i]);
-    assert.equal(constat.corrections, undefined);
+    assert.equal(constat.question, undefined);
+    assert.deepEqual(constat.corrections?.map(c => c.apres.cle), modes.map(() => reference[i][0]));
   }
 });

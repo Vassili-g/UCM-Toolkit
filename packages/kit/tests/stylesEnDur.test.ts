@@ -118,3 +118,45 @@ test('champsEnDurDuStyle : la valeur zéro ou l’interligne Auto d’un champ d
   }
   assert.deepEqual(champsEnDurDuStyle('texte', { lineHeight: { unit: 'AUTO' } }, []), []);
 });
+
+const cles = (constat: { champsDeStyle?: readonly { candidats: readonly { cle: string }[] }[] } | undefined, rang = 0): string[] | undefined =>
+  constat?.champsDeStyle?.[rang].candidats.map(({ cle }) => cle);
+
+test('les candidats se classent par scope : le scope du champ, puis tous les scopes, puis les autres, sans en retirer', () => {
+  const valeurs = { bu: { valeur: 32 }, mo: { valeur: 32 } };
+  const cat = catalogue([
+    variable('ecart', 'rouge/un', valeurs, { scopes: ['GAP'] }),
+    variable('sans', 'rouge/deux', valeurs, { scopes: [] }),
+    variable('tout', 'rouge/trois', valeurs, { scopes: ['ALL_SCOPES'] }),
+    variable('inconnu', 'rouge/quatre', valeurs),
+    variable('taille', 'rouge/cinq', valeurs, { scopes: ['FONT_SIZE', 'GAP'] }),
+  ]);
+  const [constat] = controlerLesStyles({ styles: [titre({ taille: 32 })], catalogue: cat, architecture: 'libre' });
+  assert.deepEqual(cles(constat), ['taille', 'tout', 'inconnu', 'ecart', 'sans']);
+});
+
+test('un interligne en pixels place d\'abord la variable au scope LINE_HEIGHT', () => {
+  const valeurs = { bu: { valeur: 39 }, mo: { valeur: 39 } };
+  const cat = catalogue([
+    variable('a', 'bleu/a', valeurs, { scopes: ['FONT_SIZE'] }),
+    variable('b', 'bleu/b', valeurs, { scopes: ['LINE_HEIGHT'] }),
+  ]);
+  const [constat] = controlerLesStyles({ styles: [titre({ taille: 27, liees: ['fontFamily', 'fontStyle', 'fontSize', 'letterSpacing'] })], catalogue: cat, architecture: 'libre' });
+  const rang = constat.champsDeStyle!.findIndex(({ cle }) => cle === 'interligne');
+  assert.deepEqual(cles(constat, rang), ['b', 'a']);
+});
+
+test('un champ d\'effet se classe par EFFECT_FLOAT, la couleur d\'une ombre par EFFECT_COLOR', () => {
+  const flou = { bu: { valeur: 8 }, mo: { valeur: 8 } };
+  const encre = { cl: { valeur: { r: 0.14, g: 0.21, b: 0.29, a: 1 } } };
+  const cat = catalogue([
+    variable('f1', 'gris/f1', flou, { scopes: ['GAP'] }),
+    variable('f2', 'gris/f2', flou, { scopes: ['EFFECT_FLOAT'] }),
+    { cle: 'c1', nom: 'gris/c1', collection: 'teintes', type: 'COLOR', etat: 'presente', valeurs: encre, scopes: ['TEXT_FILL'] },
+    { cle: 'c2', nom: 'gris/c2', collection: 'teintes', type: 'COLOR', etat: 'presente', valeurs: encre, scopes: ['EFFECT_COLOR'] },
+  ]);
+  const [constat] = controlerLesStyles({ styles: [ombre({ liees: [] })], catalogue: cat, architecture: 'libre' });
+  const par = Object.fromEntries(constat.champsDeStyle!.map(({ cle, candidats }) => [cle, candidats.map(({ cle: id }) => id)]));
+  assert.deepEqual(par.flou, ['f2', 'f1']);
+  assert.deepEqual(par.couleur, ['c2', 'c1']);
+});
