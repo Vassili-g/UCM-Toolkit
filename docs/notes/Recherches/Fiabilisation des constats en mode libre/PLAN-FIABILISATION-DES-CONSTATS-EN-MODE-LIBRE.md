@@ -56,6 +56,8 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
   - Fichiers : `packages/plugin-architect/src/ui/textes/structure.ts`, `packages/kit/src/controles/catalogue.ts` (`cheminComplet`). Dépend de : 3.1. Agent : Codex, effort `medium`, avec la skill `rediger-diagnostics-ucm`.
 - [ ] 3.5 Écriture d'un alias vers une library distante et sur un alias existant hors UCM (Q9). Historique annule l'écriture. Un test rejoue Appliquer sur un double de Figma.
   - Fichiers : `packages/plugin-architect/src/ecriture/structure.ts`. Dépend de : Q9, 3.3. Agent : Codex, effort `high`.
+- [ ] 3.6 Durée du mode Tokens en structure libre. Sur la library de référence, la phase `lire-structure` dure 172 s, d'après les mesures du rapport du 19 décembre, et le journal des phases ne la découpe pas. Le lot mesure ses étapes (catalogue, styles, jeux, paires, règles d'alias, genres physiques), puis réduit la plus longue sans changer aucun constat.
+  - Fichiers : `packages/plugin-architect/src/sandbox/structure.ts`, `packages/plugin-architect/src/sandbox/capture.ts` (`mesuresDuModeTokens`). Dépend de : 1.8, pour mesurer sur un rapport téléchargé. Agent : `implementeur-exigeant`.
 
 ## Étape 4. Corrections exactes sans maquette
 
