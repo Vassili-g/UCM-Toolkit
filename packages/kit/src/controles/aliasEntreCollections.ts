@@ -5,11 +5,13 @@
  * `reglesDAliasProposees` lit un couple de collections là où une variable de la première est un alias d'une variable de la seconde.
  * `controlerLesAliasAttendus` juge les règles cochées : chaque variable visée qui, dans un mode, porte une valeur saisie ou un alias
  * hors des cibles cochées reçoit un constat C63 de genre `alias-attendu`, avec une correction par mode à valeur saisie quand une seule variable des cibles cochées,
- * de même type, a exactement la même valeur dans son mode par défaut. Quand au moins deux variables des cibles cochées ont la valeur saisie dans chaque
+ * de même type, a exactement la même valeur dans le même mode pour une cible interne, sinon dans son mode par défaut. Les types absents des cibles ne sont pas jugés.
+ * Les alias transitifs sont admis et les propositions qui formeraient une boucle sont retirées. Quand au moins deux variables des cibles cochées ont la valeur saisie dans chaque
  * mode saisi, le constat pose la question « laquelle viser » ; `corrigerLaQuestionDAlias` en tire les corrections. Une règle dont une
  * collection n'est plus lue ne juge rien.
  */
 import { memeCouleur } from './gardeDuDessin.js';
+import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { candidatDeLongueur } from './candidatsDeLongueur.js';
 import { cheminComplet, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction, ValeurSaisie } from './constat.js';
@@ -36,11 +38,23 @@ const presentes = (catalogue: CatalogueDeReference, cles: ReadonlySet<string>): 
   catalogue.variables.filter((variable) => variable.etat === 'presente' && cles.has(variable.collection));
 
 /** Vrai quand la valeur du mode est un alias d'une variable que `cibles` contient. */
-function visee(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, mode: string, cibles: ReadonlySet<string>): boolean {
-  const valeur = variable.valeurs?.[mode];
-  if (!valeur || !('alias' in valeur)) return false;
-  const cible = variableParCle(catalogue, valeur.alias);
-  return cible !== undefined && cibles.has(cible.collection);
+function visee(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, mode: string, cibles: ReadonlySet<string>, suivre = false): boolean {
+  const vus = new Set<string>([variable.cle]);
+  for (let profondeur = 0; profondeur < PROFONDEUR_D_ALIAS; profondeur++) {
+    const valeur = variable.valeurs?.[mode];
+    if (!valeur || !('alias' in valeur)) return false;
+    const cible = variableParCle(catalogue, valeur.alias);
+    if (!cible || vus.has(cible.cle)) return false;
+    if (cibles.has(cible.collection)) return true;
+    if (!suivre) return false;
+    vus.add(cible.cle);
+    if (cible.collection !== variable.collection) {
+      const collection = collectionParCle(catalogue, cible.collection);
+      mode = collection?.modeParDefaut ?? collection?.modes[0]?.id ?? '';
+    }
+    variable = cible;
+  }
+  return false;
 }
 
 /**
@@ -96,7 +110,7 @@ export const texteDesReglesDAlias = (regles: readonly RegleDAlias[]): string => 
 
 const memeNombre = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9;
 
-/** Les variables des cibles cochées de même type qui ont exactement la valeur saisie dans leur mode par défaut ; `null` quand la valeur ne se compare pas. */
+/** Les cibles de même type et valeur, dans le mode courant en interne, sinon leur mode par défaut ; `null` quand la valeur ne se compare pas. */
 function candidatsDeLaValeur(
   catalogue: CatalogueDeReference, variable: VariableDuCatalogue, mode: string, cibles: readonly VariableDuCatalogue[],
 ): VariableDuCatalogue[] | null {
@@ -106,7 +120,7 @@ function candidatsDeLaValeur(
   const dansSonMode = <T>(cible: VariableDuCatalogue, parMode: Readonly<Record<string, T | undefined>>): T | undefined => {
     const collection = collectionParCle(catalogue, cible.collection);
     const defaut = collection?.modeParDefaut ?? collection?.modes[0]?.id;
-    return defaut === undefined ? undefined : parMode[defaut];
+    return cible.collection === variable.collection ? parMode[mode] : defaut === undefined ? undefined : parMode[defaut];
   };
   if (variable.type === 'COLOR') {
     // Une couleur à opacité propre est une valeur composée : la corriger demanderait de poser aussi l'opacité.
@@ -170,7 +184,7 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: { source: stri
     if (!entree) continue;
     if ('valeur' in entree) {
       if (entree.valeur !== null) saisis.push({ id: mode.id, nom: mode.nom });
-    } else if (!visee(catalogue, variable, mode.id, cibles) && variableParCle(catalogue, entree.alias) !== undefined) ailleurs.push(mode.nom);
+    } else if (!visee(catalogue, variable, mode.id, cibles, true) && variableParCle(catalogue, entree.alias) !== undefined) ailleurs.push(mode.nom);
   }
   if (saisis.length === 0 && ailleurs.length === 0) return null;
   const id = `C63:${variable.cle}:alias-attendu:${JSON.stringify([regle.source, regle.type])}`;
@@ -213,11 +227,53 @@ export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regle
     const variablesDeLaCible = presentes(catalogue, clesDesCibles);
     for (const variable of presentes(catalogue, new Set(sources.map(({ cle }) => cle)))) {
       if (regle.type === 'COLOR' && variable.type !== 'COLOR') continue;
+      if (!variablesDeLaCible.some((cible) => cible.type === variable.type)) continue;
       const constat = constatDeLaRegle(catalogue, regle, variable, clesDesCibles, variablesDeLaCible);
       if (constat) constats.push(constat);
     }
   }
+  retirerLesBoucles(catalogue, constats);
   return constats;
+}
+
+/** Le graphe réunit les alias existants et tous les choix proposés, pour refuser aussi leurs cycles combinés. */
+function retirerLesBoucles(catalogue: CatalogueDeReference, constats: Constat[]): void {
+  const graphe = new Map<string, Set<string>>();
+  const ajouter = (source: string, cible: string): void => {
+    const suivants = graphe.get(source) ?? new Set<string>();
+    suivants.add(cible);
+    graphe.set(source, suivants);
+  };
+  for (const variable of catalogue.variables) {
+    for (const entree of Object.values(variable.valeurs ?? {})) {
+      if ('alias' in entree) ajouter(variable.cle, entree.alias);
+    }
+  }
+  for (const constat of constats) {
+    const source = String(constat.faits.cle);
+    for (const correction of constat.corrections ?? []) ajouter(source, String(correction.apres.cle));
+    for (const candidat of constat.question?.candidats ?? []) if (candidat.cle !== undefined) ajouter(source, candidat.cle);
+  }
+  const atteint = (depart: string, cible: string): boolean => {
+    const pile = [depart];
+    const vus = new Set<string>();
+    while (pile.length > 0) {
+      const cle = pile.pop()!;
+      if (cle === cible) return true;
+      if (vus.has(cle)) continue;
+      vus.add(cle);
+      pile.push(...graphe.get(cle) ?? []);
+    }
+    return false;
+  };
+  for (const constat of constats) {
+    const source = String(constat.faits.cle);
+    if (constat.corrections?.some((correction) => atteint(String(correction.apres.cle), source))) delete constat.corrections;
+    if (constat.question) {
+      constat.question.candidats = constat.question.candidats.filter((candidat) => candidat.cle !== undefined && !atteint(candidat.cle, source));
+      if (constat.question.candidats.length === 0) delete constat.question;
+    }
+  }
 }
 
 /**

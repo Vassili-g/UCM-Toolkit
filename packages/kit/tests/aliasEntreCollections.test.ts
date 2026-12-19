@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  lireLesCiblesDAlias, controlerLesGenresPhysiques, corrigerLaQuestionDAlias, lireLesReglesDAlias, reglesDAliasProposees, texteDesReglesDAlias,
+  PROFONDEUR_D_ALIAS, lireLesCiblesDAlias, controlerLesGenresPhysiques, corrigerLaQuestionDAlias, lireLesReglesDAlias, reglesDAliasProposees, texteDesReglesDAlias,
   type CatalogueDeReference, type RegleDAlias, type VariableDuCatalogue,
 } from '../src/controles/index.js';
 
@@ -34,6 +34,61 @@ const modeDeBase = () => [
 ];
 const alias = (c: CatalogueDeReference, regles: readonly RegleDAlias[]) => controlerLesGenresPhysiques(c, regles).filter(({ faits }) => faits.genre === 'alias-attendu');
 
+test('T1 seuls les types portés par une cible sont jugés', () => {
+  const c = libre([collection('Source'), collection('Cible')], [
+    variable('n', 'n', 'Cible', { m: { valeur: 12 } }, 'FLOAT'),
+    variable('x', 'x', 'Source', { m: { valeur: 'abc' } }, 'STRING'),
+    variable('y', 'y', 'Source', { m: { valeur: true } }, 'BOOLEAN'),
+    variable('z', 'z', 'Source', { m: { valeur: 13 } }, 'FLOAT'),
+  ]);
+  const r: RegleDAlias[] = [{ source: 'Source', cible: 'Cible', type: null }];
+  assert.deepEqual(alias(c, r).map(({ faits }) => faits.cle), ['z']);
+  c.variables.push(variable('t', 't', 'Cible', { m: { valeur: 'def' } }, 'STRING'));
+  assert.deepEqual(alias(c, r).map(({ faits }) => faits.cle), ['x', 'z']);
+});
+
+test('T2 les alias transitifs atteignent la cible dans la limite commune', () => {
+  const c = fichier(variable('a', 'a', 'Mode', { clair: { alias: 'b' } }), variable('b', 'b', 'Mode', { clair: { alias: 'b500' } }));
+  assert.deepEqual(alias(c, [regle]), []);
+  c.variables[3].valeurs = { clair: { valeur: BLEU } };
+  assert.equal(alias(c, [regle]).find(({ faits }) => faits.cle === 'a')?.faits.modesAilleurs, 'clair');
+  c.variables[3].valeurs = { clair: { alias: 'a' } };
+  assert.equal(alias(c, [regle]).length, 2);
+  for (const longueur of [PROFONDEUR_D_ALIAS, PROFONDEUR_D_ALIAS + 1]) {
+    const chaine = Array.from({ length: longueur }, (_, i) => variable(`v${i}`, `v${i}`, 'Mode', { clair: { alias: i === longueur - 1 ? 'b500' : `v${i + 1}` } }));
+    assert.equal(alias(fichier(...chaine), [regle]).some(({ faits }) => faits.cle === 'v0'), longueur > PROFONDEUR_D_ALIAS);
+  }
+});
+
+test('T3 une cible interne se compare dans le même mode', () => {
+  const c = fichier(variable('x', 'x', 'Mode', { clair: { alias: 'b500' }, sombre: { valeur: GRIS } }), variable('y', 'y', 'Mode', { clair: { valeur: BLEU }, sombre: { valeur: GRIS } }));
+  c.variables = c.variables.filter(({ cle }) => cle !== 'g100');
+  const r = [regle, { ...regle, cible: 'Mode' }];
+  assert.equal(alias(c, r).find(({ faits }) => faits.cle === 'x')?.corrections?.[0].apres.cle, 'y');
+  c.variables[2].valeurs = { clair: { valeur: GRIS }, sombre: { valeur: BLEU } };
+  assert.equal(alias(c, r).find(({ faits }) => faits.cle === 'x')?.corrections, undefined);
+});
+
+test('T4 les propositions et les alias existants ne ferment aucune boucle', () => {
+  const r: RegleDAlias[] = [{ source: 'Mode', cible: 'Mode', type: 'COLOR' }];
+  const c = fichier(variable('p', 'p', 'Mode', { clair: { valeur: BLEU }, sombre: { valeur: BLEU } }), variable('q', 'q', 'Mode', { clair: { valeur: BLEU }, sombre: { valeur: BLEU } }));
+  for (const constat of alias(c, r)) {
+    assert.equal(constat.corrections, undefined);
+    assert.equal(constat.question, undefined);
+  }
+  c.variables[3].valeurs = { clair: { alias: 'p' }, sombre: { alias: 'p' } };
+  assert.equal(alias(c, r)[0].corrections, undefined);
+  c.variables.push(variable('relais', 'relais', 'Mode', { clair: { alias: 'p' }, sombre: { alias: 'p' } }));
+  c.variables[3].valeurs = { clair: { alias: 'relais' }, sombre: { alias: 'relais' } };
+  assert.equal(alias(c, r)[0].question, undefined);
+});
+
+test('T5 un candidat dans un seul mode saisi ne donne aucune correction', () => {
+  const [constat] = alias(fichier(variable('p', 'p', 'Mode', { clair: { valeur: BLEU }, sombre: { valeur: { r: 1, g: 0, b: 0, a: 1 } } })), [regle]);
+  assert.equal(constat.corrections, undefined);
+  assert.equal(constat.question, undefined);
+});
+
 const marques = ['marque-a', 'marque-b', 'marque-c', 'marque-d'].map((nom) => ({ id: nom, nom }));
 const deuxCibles = [regle, { ...regle, cible: 'Mode' }];
 const mixte = () => libre([collection('Couleurs'), collection('Mode', marques)], [
@@ -54,7 +109,9 @@ test('L8 les cibles cochées forment une règle, y compris la même collection',
 });
 
 test('L8 une cible non cochée reste un écart', () => {
-  assert.equal(alias(mixte(), [regle]).find(({ faits }) => faits.variable === 'mixte')?.faits.modesAilleurs, 'marque-c, marque-d');
+  const c = mixte();
+  c.variables[2].valeurs = Object.fromEntries(marques.map(({ id }) => [id, { valeur: GRIS }]));
+  assert.equal(alias(c, [regle]).find(({ faits }) => faits.variable === 'mixte')?.faits.modesAilleurs, 'marque-c, marque-d');
 });
 
 test('L8 la même collection se range et se propose', () => {
@@ -152,7 +209,7 @@ test('un alias vers une troisième collection donne la carte, sans correction', 
 });
 
 test('une règle sur les couleurs laisse les autres types, une règle sans type les juge', () => {
-  const c = fichier(...modeDeBase(), variable('rayon', 'rayon', 'Mode', { clair: { valeur: 4 }, sombre: { valeur: 4 } }, 'FLOAT'));
+  const c = fichier(variable('mesure', 'mesure', 'Couleurs', { m: { valeur: 9 } }, 'FLOAT'), ...modeDeBase(), variable('rayon', 'rayon', 'Mode', { clair: { valeur: 4 }, sombre: { valeur: 4 } }, 'FLOAT'));
   assert.deepEqual(alias(c, [regle]).map(({ faits }) => faits.variable), ['lien/visite']);
   assert.deepEqual(alias(c, [{ ...regle, type: null }]).map(({ faits }) => faits.variable), ['lien/visite', 'rayon']);
 });
