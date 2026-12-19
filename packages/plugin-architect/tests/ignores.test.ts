@@ -352,3 +352,16 @@ test('hors UCM, ignorer ou rétablir un rôle refuse en non-ucm sans rien écrir
   assert.deepEqual(retablirUnRole(a.api as never, 'surface/subtle'), { ecrit: false, cles: [], motif: 'non-ucm' });
   assert.deepEqual(a.journal, []);
 });
+
+test('hors UCM, seul le Garder d’un alias-attendu écrit ; Ne plus ignorer ne retire qu’un gardé (P58 3.3)', () => {
+  const a = atelierDEcriture({ declaration: texteDeLArchitectureDuFichier(false) });
+  const alias: Constat = { id: 'C63:v:alias-attendu:x', code: 'C63', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits: { genre: 'alias-attendu' }, gardable: true };
+  const autre: Constat = { ...alias, id: 'C42:x', code: 'C42', faits: {} };
+  assert.equal(ignorerUnConstat(a.api as never, autre, 'garde').ecrit, false);
+  assert.equal(ignorerUnConstat(a.api as never, alias, 'constat', 'voulu').ecrit, false);
+  assert.equal(ignorerUnConstat(a.api as never, alias, 'garde').ecrit, true);
+  assert.deepEqual(lireLesIgnores(a.api as never), [alias.id]);
+  assert.equal(nePlusIgnorer(a.api as never, 'C32:inconnu').ecrit, false);
+  assert.equal(nePlusIgnorer(a.api as never, alias.id).ecrit, true);
+  assert.deepEqual(lireLesIgnores(a.api as never), []);
+});

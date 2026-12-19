@@ -208,7 +208,8 @@ export function carteDeConstatDeStructure(constat: ConstatAFaire, options: Optio
     const E = TEXTES.jeuDeStyles.espace;
     const style = constat.lieu.find((morceau): morceau is { readonly style: string } => typeof morceau === 'object' && 'style' in morceau);
     const nom = constat.variable?.nom ?? style?.style ?? '';
-    const [libelle, nomAccessible] = constat.ecart === 'lien' ? [T.garderCeLien, T.garderCeLienPour(nom)]
+    const A = TEXTES.aliasAttendu;
+    const [libelle, nomAccessible] = constat.ecart === 'alias' ? [A.garderTelQuel, A.garderTelQuelPour(nom)] : constat.ecart === 'lien' ? [T.garderCeLien, T.garderCeLienPour(nom)]
       : constat.ecart === 'transparente' ? [TEXTES.couleurTransparente.garder, TEXTES.couleurTransparente.garderPour(nom)] : constat.ecart === 'espace' ? [E.garderCetteEspace, E.garderCetteEspacePour(nom)] : [T.garderCetteDifference, T.garderCetteDifferencePour(nom)];
     // Garder est l'action principale d'une carte sans Choisir, comme celui de P22 ; Ouvrir la fiche reste à côté.
     const ajouter = constat.ecart === 'transparente' ? actions.unshift.bind(actions) : actions.push.bind(actions);

@@ -16,11 +16,11 @@ export type DemandeDeStructure =
   | { type: 'retablir-constat-de-structure'; demande: number; constat: string }
   | { type: 'ignorer-role'; demande: number; role: string; justification?: string }
   | { type: 'retablir-role'; demande: number; role: string }
-  /** Garde l'écart que le constat `alias-entre-groupes` ou `nom-d-un-seul-cote` du dernier `structure` envoyé signale (5.7-D) : le sandbox le range dans la paire de groupes, sans texte, puis relit la structure. */
+  /** Garde l'écart que le constat `alias-entre-groupes` ou `nom-d-un-seul-cote` du dernier `structure` envoyé signale (5.7-D) : le sandbox le range dans la paire de groupes, sans texte, puis relit la structure. Pour un `alias-attendu` sans correction ni question (P58, 3.3), le sandbox range le constat dans la liste d'Ignorer avec la marque « gardé » et le rend dans `ignores.gardes`. */
   | { type: 'garder-un-ecart-de-paire'; demande: number; constat: string }
   /** Garde l'écart que le constat `style-hors-du-jeu` ou `texte-avec-espace` du dernier `structure` envoyé signale (5.14) : le sandbox range l'exception dans le choix des jeux, sans texte, puis relit la structure. */
   | { type: 'garder-un-ecart-de-jeu'; demande: number; constat: string }
-  /** Retire l'exception de l'écart gardé que `constat` désigne parmi les `ignores.gardes` du dernier `structure` envoyé (5.17), paire ou jeu : le sandbox la retire du choix rangé, sans texte, puis relit la structure. */
+  /** Retire l'exception de l'écart gardé que `constat` désigne parmi les `ignores.gardes` du dernier `structure` envoyé (5.17), paire ou jeu : le sandbox la retire du choix rangé, sans texte, puis relit la structure. Un `alias-attendu` gardé sort de la liste d'Ignorer. */
   | { type: 'ne-plus-garder-un-ecart'; demande: number; constat: string };
 
 /** Ce que le fichier écarte : les constats ignorés pour leur palette, sans correction ni question, les rôles ignorés dans tout le fichier et les écarts gardés. */

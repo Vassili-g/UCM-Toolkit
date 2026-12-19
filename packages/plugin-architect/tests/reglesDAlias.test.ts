@@ -136,7 +136,7 @@ test('Appliquer écrit les deux alias hors UCM par le sandbox, et saute une corr
   assert.deepEqual(lus, [ids.map((id) => `${id}|lien/visite`)]);
 });
 
-test('la carte du mode Tokens a la phrase, le geste et la correction décochée, sans pastille', async () => {
+test('la carte du mode Tokens a la phrase, le geste et les lignes de la correction, sans pastille', async () => {
   const { message } = await lire({ reglesDAlias: () => [regle] });
   const categories = lireLesCategories({ nomenclature: null, constats: message.constats, corrections: message.corrections, noms: { nom: () => null, cle: () => null }, partielle: false, horsUcm: true });
   const alias_ = categories.find(({ id }) => id === 'alias')!;
@@ -148,7 +148,7 @@ test('la carte du mode Tokens a la phrase, le geste et la correction décochée,
   for (const phrase of ['Cette couleur a une valeur saisie directement dans les modes clair et sombre.', 'Vous avez choisi que chaque couleur de ', ' soit un alias d’une variable de ', 'Remplacez la valeur par un alias de Couleurs dans chacun de ces deux modes']) assert.ok(texte.includes(phrase), phrase);
   assert.equal(carte.correction.lignes.length, 2);
   assert.deepEqual(carte.correction.lignes.map(({ mode, avant, apres }) => [mode, avant, apres]), [['clair', '#3366CC', 'Couleurs/bleu/500'], ['sombre', '#3366CC', 'Couleurs/bleu/500']]);
-  assert.equal(texte.includes('"cochee":false'), true, 'chaque ligne arrive décochée');
+  assert.equal(texte.includes('"cochee":false'), true, 'la carte rendue sans case cochée porte chaque ligne décochée ; l’arrivée cochée se prouve dans sortiesDesAliasAttendus.test.ts');
   assert.equal(/"signe":"(theme|primitives|brands|utility|components|layout)"/u.test(texte), false);
 });
 
@@ -166,7 +166,7 @@ test('sans correction, la carte à faire garde la phrase et le geste ; un alias 
   assert.ok(texte.includes('dans le mode clair.'));
   assert.ok(texte.includes('Vous avez choisi que chaque couleur de '));
   assert.ok(texte.includes('"chemin":"Couleurs"'));
-  assert.equal(constat.statut, 'Remplacez l’alias par un alias de Couleurs dans ce mode');
+  assert.equal(constat.statut, 'Remplacez l’alias par un alias de Couleurs dans ce mode ou cliquez sur « Garder tel quel » si cette valeur est voulue');
 });
 
 test('un alias interne hors des collections choisies nomme toutes les cibles sans valeur saisie', async () => {

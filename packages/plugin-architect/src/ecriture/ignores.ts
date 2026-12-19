@@ -65,12 +65,13 @@ export type ResultatDIgnorer =
  * Range `constat` (portée `constat`), sa proposition (portée `proposition`) ou
  * le constat gardé tel quel (portée `garde`, sans justification). Rien n'est
  * écrit pour un constat `limite`, pour une proposition qui n'existe pas, pour
- * un constat qui n'est pas `gardable`, ni hors UCM.
+ * un constat qui n'est pas `gardable`, ni hors UCM. Seule exception hors UCM : Garder un `alias-attendu` de
+ * structure libre (P58 3.3), dont la règle n'existe que hors UCM.
  */
 export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'constat' | 'proposition' | 'garde', justification?: string): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
   const refus = (motif: 'non-ucm' | 'limite' | 'sans-proposition' | 'justification-vide' | 'non-gardable'): ResultatDIgnorer => ({ ecrit: false, cles: rangees, motif });
-  if (!documentEnUcmComplet(api.root)) return refus('non-ucm');
+  if (!documentEnUcmComplet(api.root) && !(portee === 'garde' && constat.faits.genre === 'alias-attendu')) return refus('non-ucm');
   if (constat.limite) return refus('limite');
   if (portee === 'proposition' && !constatPorteUneProposition(constat)) return refus('sans-proposition');
   if (portee === 'garde') {
@@ -87,8 +88,10 @@ export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'c
 /** Retire l'identifiant du constat et sa proposition des clés rangées, avec sa note (justification ou marque « gardé ») : le constat revient à la prochaine analyse. */
 export function nePlusIgnorer(api: PortDIgnores, idDuConstat: string): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
-  if (!documentEnUcmComplet(api.root)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
   const justifications = { ...lireLesNotesDesIgnores(api) };
+  // Hors UCM, seul un gardé se retire : il ne peut venir que du Garder d'un `alias-attendu`.
+  const note = justifications[idDuConstat];
+  if (!documentEnUcmComplet(api.root) && !(note !== undefined && 'garde' in note)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
   const avaitUneJustification = Object.prototype.hasOwnProperty.call(justifications, idDuConstat);
   delete justifications[idDuConstat];
   return ranger(api, rangees.filter((cle) => cle !== idDuConstat && cle !== cleDeLaProposition(idDuConstat)), avaitUneJustification ? justifications : undefined);
