@@ -241,7 +241,7 @@ export const BRIQUES: readonly Brique[] = [
     donnee: 'tokens-dtcg',
     recoit: [{ de: 'cli', rang: 6, donnee: 'tokens-dtcg' }, { de: 'exporter', donnee: 'tokens-dtcg', requis: true, sansTrait: true }] },
   { id: 'contrat', genre: 'fichier', zone: 'repository', x: 920, y: 130, nom: 'Contrats', type: 'Un par composant',
-    texte: 'Un fichier par composant, rangé à côté de son code. Il décrit la partie visuelle du composant, exportée de Figma.',
+    texte: 'Un fichier par composant, rangé à côté de son code. Il décrit la partie visuelle du composant, exportée de Figma, et chacune de ses pièces internes en entier.',
     donnee: 'contrats',
     recoit: [{ de: 'cli', rang: 7, donnee: 'contrats' }, { de: 'exporter', donnee: 'contrats', requis: true, sansTrait: true }] },
   { id: 'code', genre: 'fichier', zone: 'repository', x: 920, y: 200, nom: 'Code des composants', type: 'À côté de son contrat',
@@ -337,7 +337,7 @@ export const NOMBRES_ECRITS: readonly NombreEcrit[] = [
 export const EXCLUSIONS_DE_PISTES: Readonly<Record<string, string>> = {
   P1: 'Branche des contrats réels dans le repository de l\'application, un geste d\'intégration, pas une brique de la chaîne.',
   P18: 'Prépare le socle React et TypeScript du repository de l\'application, hors des briques de la chaîne.',
-  P22: 'à montrer : les pièces internes d\'un composant, décrites dans le contrat de l\'hôte, étendent la carte Contrats.',
+  P22: 'Livrée : la carte Contrats dit que le contrat de l\'hôte décrit chacune de ses pièces internes.',
   P16: 'Index des décisions citées dans le code, un outil de documentation du dépôt qui n\'est pas une brique de la chaîne.',
   P28: 'Fiabilise les palettes d\'un design system existant, une recette sur un client, sans brique propre dans la chaîne.',
   P29: 'Construit la chaîne elle-même dans l\'inventaire, donc ne figure pas parmi ses briques.',
