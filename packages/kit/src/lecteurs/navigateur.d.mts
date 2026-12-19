@@ -113,5 +113,7 @@ declare module "@ucm-kit/core/lecteurs/navigateur" {
     repartirEchecs,
     diagnosticEchecsDeTests,
     resumeTerminalEchecsDeTests,
+    copieDeDonnees,
+    possede,
   } from "@ucm-kit/core/lecteurs";
 }
