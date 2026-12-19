@@ -45,7 +45,7 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { ajouterUneException, ajouterUneExceptionDeJeu, corrigerLaQuestionDAlias, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, estUnEcartGarde, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition } from '@ucm-kit/core/controles';
+import { ajouterUneException, ajouterUneExceptionDeJeu, constatPorteUneProposition, corrigerLaQuestionDAlias, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, estUnEcartGarde, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition } from '@ucm-kit/core/controles';
 import type { CatalogueDeReference, ChoixDePaire, ChoixDesJeux, Constat, Correction, ExceptionDeJeu, ExceptionDeStyle, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
@@ -53,7 +53,7 @@ import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentie
 import { catalogueDuFichier, fondDeLaPageDuThemeClair } from '../catalogue';
 import { lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDesJeux, rangerLesChoixDePaires } from '../ecriture/configuration';
 import { cleDUnRoleIgnore, ignorerUnConstat, ignorerUnRole, nePlusIgnorer, retablirUnRole, rolesIgnoresDe, separerLesIgnores, type ResultatDIgnorer } from '../ecriture/ignores';
-import { lireLesIgnores, lireLesJustificationsDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import { lireLesGardes, lireLesIgnores, lireLesNotesDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { ecrireLaStructure, estUneLiaisonDeStyle, fusionnerLesVariables, type DemandeDeFusion, type ResultatDEcritureDeStructure, type ResultatDeFusion } from '../ecriture/structure';
 import { compterLesAppelsDuPort, idsDesLocales, lireLesVariables, mesurerUnePhaseDeTokens, type AppelsDePhase } from '../lecture';
 import { lireLesStylesLocaux, type PortDesStyles } from '../lectureDesStyles';
@@ -75,6 +75,8 @@ export const TYPES: readonly DemandeDeStructure['type'][] = [
 /** Les clés d'Ignorer du document : le sandbox donne celles de Figma, les tests des doubles. */
 export interface RangementDeStructure {
   ignorerUnConstat(constat: Constat, justification?: string): ResultatDIgnorer;
+  /** Range le constat dans la liste d'Ignorer avec la marque « gardé », sans justification. Absent d'un double qui ne garde rien : la demande n'écrit alors rien. */
+  garderUnConstat?(constat: Constat): ResultatDIgnorer;
   nePlusIgnorer(idDuConstat: string): ResultatDIgnorer;
   ignorerUnRole(role: VariableDuTheme, justification?: string): ResultatDIgnorer;
   retablirUnRole(role: VariableDuTheme): ResultatDIgnorer;
@@ -82,6 +84,8 @@ export interface RangementDeStructure {
 
 export const rangementDeFigma = (api: PortDIgnores): RangementDeStructure => ({
   ignorerUnConstat: (constat, justification) => ignorerUnConstat(api, constat, 'constat', justification),
+  // Le kit ne pose pas `gardable` sur C63 : l'écriture du socle l'exige, et `estUnAliasAGarder` a déjà jugé le constat.
+  garderUnConstat: (constat) => ignorerUnConstat(api, { ...constat, gardable: true }, 'garde'),
   nePlusIgnorer: (id) => nePlusIgnorer(api, id),
   ignorerUnRole: (role, justification) => ignorerUnRole(api, role, justification),
   retablirUnRole: (role) => retablirUnRole(api, role),
@@ -315,17 +319,22 @@ function laPageDiffere(acces: Acces, contexte: Contexte, catalogue: CatalogueDeR
 
 /** Sépare les ignorés, retient les corrections et envoie `structure` : la fin commune de la lecture complète et du refiltrage. */
 function rendre(numero: number, contexte: Contexte, tous: readonly Constat[], cles: readonly string[], roles: readonly VariableDuTheme[], echec?: EchecDeLecture, pageDifferente = false): void {
-  // Les écarts gardés (5.17) ne sont ni à faire ni ignorés : ils se rangent à part, sous les constats à faire.
-  const gardes = tous.filter(estUnEcartGarde);
+  // Les écarts gardés (5.17) ne sont ni à faire ni ignorés : ils se rangent à part, sous les constats à faire. Un constat que la liste d'Ignorer
+  // porte avec la marque « gardé » (alias attendu sans correction ni question) les rejoint.
   const separes = separerLesIgnores(tous.filter((constat) => !estUnEcartGarde(constat)), cles);
+  // Les notes se lisent une fois : les justifications des ignorés et les marques « gardé » en viennent.
+  const notes = lireLesNotesDesIgnores(contexte.figma);
+  const marques = new Set(Object.entries(notes).filter(([cle, note]) => 'garde' in note && cles.includes(cle)).map(([cle]) => cle));
+  const rangesDeLaListe = tous.filter(({ id }) => separes.ignores.includes(id));
+  const gardes = [...tous.filter(estUnEcartGarde), ...rangesDeLaListe.filter(({ id }) => marques.has(id)).map(sansLaProposition)];
   const constats = separes.visibles;
-  const justifications = lireLesJustificationsDesIgnores(contexte.figma);
+  const justifications = Object.fromEntries(Object.entries(notes).filter((entree): entree is [string, { texte: string; date: string }] => 'texte' in entree[1]));
   const justificationsDesRoles = Object.fromEntries(roles.flatMap((role) => {
     const texte = justifications[cleDUnRoleIgnore(role)]?.texte;
     return texte === undefined ? [] : [[role, texte] as const];
   }));
   const ignores: IgnoresDeStructure = {
-    constats: tous.filter(({ id }) => separes.ignores.includes(id)).map(sansLaProposition),
+    constats: rangesDeLaListe.filter(({ id }) => !marques.has(id)).map(sansLaProposition),
     roles: [...roles],
     ...(gardes.length === 0 ? {} : { gardes }),
     ...(Object.keys(justifications).length ? { justifications } : {}),
@@ -355,7 +364,11 @@ async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte,
     const libre = horsUcm && echec === undefined ? await constatsHorsUcm(numero, acces, contexte) : { constats: [] as readonly Constat[], catalogue: null };
     if (lecture !== numeroDeLecture) return;
     if (libre.catalogue && reper === reperDesLectures()) lectureLibre = { catalogue: libre.catalogue, tous: libre.constats, reper };
-    rendre(numero, contexte, libre.constats, [], [], echec ?? (horsUcm ? undefined : 'catalogue-absent'));
+    // Hors UCM, seules les clés d'Ignorer se lisent : Garder tel quel y range un alias attendu ; aucun rôle ne s'ignore.
+    let cles: readonly string[] = [];
+    if (horsUcm && echec === undefined) { try { cles = (await acces.reglages(contexte)).cles; } catch { /* des clés illisibles n'écartent rien */ } }
+    if (lecture !== numeroDeLecture) return;
+    rendre(numero, contexte, libre.constats, cles, [], echec ?? (horsUcm ? undefined : 'catalogue-absent'));
     return;
   }
   if (cataloguesAvecUnRefus.has(catalogue)) echec = 'refus-de-figma';
@@ -398,7 +411,10 @@ async function refiltrerLaLectureGardee(numero: number, acces: Acces, contexte: 
   return !sansEnvoi;
 }
 
-type DemandeDIgnorerDeStructure = Exclude<DemandeDeStructure, { type: 'lire-structure' | 'appliquer-structure' | 'fusionner-variables' | 'garder-un-ecart-de-paire' | 'garder-un-ecart-de-jeu' | 'ne-plus-garder-un-ecart' }>;
+type DemandeDIgnorerDeStructure = Exclude<DemandeDeStructure, { type: 'lire-structure' | 'appliquer-structure' | 'fusionner-variables' | 'garder-un-ecart-de-jeu' | 'ne-plus-garder-un-ecart' }>;
+
+/** Vrai quand le constat est une carte d'alias attendu sans correction ni question : Garder tel quel la range dans la liste d'Ignorer. */
+const estUnAliasAGarder = (constat: Constat | undefined): constat is Constat => constat?.faits.genre === 'alias-attendu' && !constatPorteUneProposition(constat);
 
 /** Range ou retire la clé que la demande désigne, puis refiltre la lecture gardée ou relit la structure. */
 async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contexte: Contexte): Promise<void> {
@@ -413,6 +429,7 @@ async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contex
       else if (demande.type === 'retablir-role' && role) rangement.retablirUnRole(role);
       else if (demande.type === 'ignorer-constat-de-structure' && constat) rangement.ignorerUnConstat(constat, demande.justification);
       else if (demande.type === 'retablir-constat-de-structure' && constat) rangement.nePlusIgnorer(constat.id);
+      else if (demande.type === 'garder-un-ecart-de-paire' && estUnAliasAGarder(constat)) rangement.garderUnConstat?.(constat);
     } catch {
       /* le rangement a levé : la relecture dit ce qui est resté */
     } finally {
@@ -485,6 +502,13 @@ async function garderUnEcartDeJeu(demande: Extract<DemandeDeStructure, { type: '
  * Un constat inconnu ou qui n'est pas un écart gardé n'écrit rien et relit quand même.
  */
 async function nePlusGarderUnEcart(demande: Extract<DemandeDeStructure, { type: 'ne-plus-garder-un-ecart' }>, acces: Acces, contexte: Contexte): Promise<void> {
+  // Un alias attendu gardé tel quel sort de la liste d'Ignorer comme un ignoré, sans relire Figma ; un ignoré avec justification reste rangé.
+  const alias = envoyes.get(demande.constat);
+  if (alias?.faits.genre === 'alias-attendu') {
+    if (lireLesGardes(contexte.figma).includes(alias.id)) await ignorer({ type: 'retablir-constat-de-structure', demande: demande.demande, constat: alias.id }, acces, contexte);
+    else await lire(demande.demande, acces, contexte);
+    return;
+  }
   fermerLaReprise();
   const place = await prendreLaPlaceDUneEcriture({ sujet: 'structure', generation: 0 });
   if (!('occupe' in place)) {
@@ -511,6 +535,7 @@ export function traiterAvec(acces: Acces): Traiter<DemandeDeStructure> {
     else if (demande.type === 'repondre-au-lien') await repondreAuLien(demande, acces, contexte);
     else if (demande.type === 'appliquer-structure') await appliquer(demande, acces, contexte);
     else if (demande.type === 'fusionner-variables') await fusionner(demande, acces, contexte);
+    else if (demande.type === 'garder-un-ecart-de-paire' && estUnAliasAGarder(envoyes.get(demande.constat))) await ignorer(demande, acces, contexte);
     else if (demande.type === 'garder-un-ecart-de-paire') await garderUnEcart(demande, acces, contexte);
     else if (demande.type === 'garder-un-ecart-de-jeu') await garderUnEcartDeJeu(demande, acces, contexte);
     else if (demande.type === 'ne-plus-garder-un-ecart') await nePlusGarderUnEcart(demande, acces, contexte);

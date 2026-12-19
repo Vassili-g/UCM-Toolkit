@@ -68,6 +68,11 @@ export const TEXTES_STRUCTURE = {
     }),
     gesteSaisie: (collection: string, nombre: number): string => `Remplacez la valeur par un alias de ${collection} ${dansChacunDe(nombre)}`,
     gesteAilleurs: (collection: string, nombre: number): string => `Remplacez l’alias par un alias de ${collection} ${dansChacunDe(nombre)}`,
+    // Garder tel quel (P58, 3.3) : la carte sans correction ni question. Textes proposés, à valider.
+    garderTelQuel: 'Garder tel quel',
+    garderTelQuelPour: (nom: string): string => `Garder tel quel : ${nom}`,
+    ouGarder: ' ou cliquez sur « Garder tel quel » si cette valeur est voulue',
+    garder: 'Cliquez sur « Garder tel quel » si cette valeur est voulue',
     // La question (5.17) : plusieurs variables de la collection visée ont la valeur saisie. Textes proposés, à valider.
     plusieurs: { debut: 'Plusieurs variables de ', fin: ' ont cette valeur.' },
     gesteQuestion: (collection: string, couleur: boolean): string => `Choisissez la variable de ${collection} que ${couleur ? 'cette couleur' : 'cette variable'} doit viser`,

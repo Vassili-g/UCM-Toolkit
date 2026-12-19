@@ -73,7 +73,7 @@ export interface ConstatAFaire {
    * Un écart que le designer peut garder : « Garder ce lien » pour un alias entre deux groupes comparés, « Garder cette différence » pour un nom d'un seul
    * côté (5.7-D) ou pour un style qui diffère de son jeu (`jeu`, 5.14), « Garder cette espace » pour un texte (`espace`, 5.14). Absent pour tout autre constat.
    */
-  readonly ecart?: 'lien' | 'difference' | 'jeu' | 'espace' | 'transparente';
+  readonly ecart?: 'lien' | 'difference' | 'jeu' | 'espace' | 'transparente' | 'alias';
   /** Le rôle du thème qu'une palette n'a pas (`surface/subtle`), pour Ignorer « Dans tout le fichier » ; `null` pour tout autre constat. */
   readonly role: string | null;
   /** Les réponses d'une question, sans aucune cochée ; vide pour un constat sans choix. */
@@ -343,7 +343,9 @@ function gesteDUnAliasAttendu(constat: Constat): string {
   if (constat.question !== undefined) return T.gesteQuestion(cible, fait(constat, 'sorte') === 'couleur');
   const saisis = modesDuFait(constat, 'modes').length;
   const ailleurs = modesDuFait(constat, 'modesAilleurs').length;
-  return [...(saisis === 0 ? [] : [T.gesteSaisie(cible, saisis)]), ...(ailleurs === 0 ? [] : [T.gesteAilleurs(cible, ailleurs)])].join('. ');
+  const gestes = [...(saisis === 0 ? [] : [T.gesteSaisie(cible, saisis)]), ...(ailleurs === 0 ? [] : [T.gesteAilleurs(cible, ailleurs)])];
+  // Sans correction ni question, la carte offre Garder tel quel : une seule phrase l'ajoute par « ou », deux phrases la font suivre.
+  return gestes.length === 1 ? `${gestes[0]}${T.ouGarder}` : [...gestes, T.garder].join('. ');
 }
 
 /** La valeur d'un champ de style telle que le kit la donne (`nature`, `valeur`) : le texte, une longueur, « automatique » ou la variable qui le lie. */
@@ -732,7 +734,7 @@ export function lireLesConstats(constats: readonly Constat[], noms: Noms): reado
       ...(ciblage === undefined ? {} : { ciblage }),
       faits: faitsDe(genre, lecture),
       variable: SANS_VARIABLE.includes(genre) || variable === null ? null : { nom: variable.nom, cle: variable.cle },
-      ...(genre === 'alias-entre-groupes' ? { ecart: 'lien' as const } : (genre === 'nom-d-un-seul-cote' || genre === 'dossier-d-un-seul-cote') ? { ecart: 'difference' as const } : genre === 'style-hors-du-jeu' ? { ecart: 'jeu' as const } : genre === 'couleur-transparente' ? { ecart: 'transparente' as const } : genre === 'texte-avec-espace' ? { ecart: 'espace' as const } : {}),
+      ...(genre === 'alias-attendu' && constat.question === undefined ? { ecart: 'alias' as const } : genre === 'alias-entre-groupes' ? { ecart: 'lien' as const } : (genre === 'nom-d-un-seul-cote' || genre === 'dossier-d-un-seul-cote') ? { ecart: 'difference' as const } : genre === 'style-hors-du-jeu' ? { ecart: 'jeu' as const } : genre === 'couleur-transparente' ? { ecart: 'transparente' as const } : genre === 'texte-avec-espace' ? { ecart: 'espace' as const } : {}),
       role: genre === 'variable-absente' ? (variableDuThemeReconnue(fait(constat, 'variable')) ?? null) : null,
       choix: choixDe(genre, lecture),
       variables: [],
@@ -950,8 +952,9 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
       crans.set(regroupe, carte);
     } else if (correction.sorte === 'alias-de-mode' && constat?.faits.genre === 'alias-attendu') {
       const collection = String(constat.faits.collection ?? '');
+      // Chaque correction vise une variable de même valeur : le rendu ne change pas, elle arrive cochée.
       const carte = cartesDAlias.get(constat.id) ?? {
-        sorte: 'modes' as const, cle: constat.id, groupe: 'alias' as const, mode: '', cran: '', lignes: [] as LigneDeCorrection[],
+        sorte: 'modes' as const, cle: constat.id, groupe: 'alias' as const, mode: '', cran: '', cocheeParDefaut: true, lignes: [] as LigneDeCorrection[],
         variable: (typeof constat.faits.cle === 'string' ? noms.nom(constat.faits.cle) : null) ?? `${collection}/${String(constat.faits.variable ?? '')}`,
         aliasAttendu: { constat, collection, cibles: lireLesCiblesDAlias(constat), couleur: constat.faits.sorte === 'couleur' },
       };
