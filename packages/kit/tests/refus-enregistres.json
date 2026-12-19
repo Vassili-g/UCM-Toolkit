@@ -1,8 +1,8 @@
 {
   "11.0/Alert.contract.json": {
     "mutations": 1562,
-    "refusees": 909,
-    "muettes": 653,
+    "refusees": 911,
+    "muettes": 651,
     "controlesDeclenches": [
       "composes",
       "figmaVariantLabels",
@@ -33,10 +33,12 @@
       "props",
       "props.action.type",
       "props.icon.type",
+      "props.severity",
       "props.severity.default",
       "props.severity.type",
       "props.severity.values",
       "props.title.type",
+      "props.variant",
       "props.variant.default",
       "props.variant.type",
       "props.variant.values",
@@ -286,12 +288,12 @@
       "viewStructures.st3",
       "viewTypographies.ty1"
     ],
-    "empreinte": "4c8b49a34aad76ceec001449c05204ee250ddb0562e79d98f8c776ff30af1356"
+    "empreinte": "dfaabf23a4d0eb09cf8e6fa62758dcb9b6c31d64e9a50550d79fcfd75ca2d973"
   },
   "11.0/Button.contract.json": {
     "mutations": 5344,
-    "refusees": 4660,
-    "muettes": 684,
+    "refusees": 4665,
+    "muettes": 679,
     "controlesDeclenches": [
       "composes",
       "figmaVariantLabels",
@@ -317,6 +319,7 @@
       "propertyBindingDefinitions.b3",
       "propertyBindingDefinitions.b3.nodeSuffix",
       "props",
+      "props.color",
       "props.color.default",
       "props.color.type",
       "props.color.values",
@@ -329,6 +332,8 @@
       "props.size.default",
       "props.size.type",
       "props.size.values",
+      "props.state",
+      "props.variant",
       "props.variant.default",
       "props.variant.type",
       "props.variant.values",
@@ -589,12 +594,12 @@
       "viewStructures.st3",
       "viewTypographies.ty1"
     ],
-    "empreinte": "30f2b5c1a1fa4b952d0f2f60956483ebb3347e5a844e94d23276d9028b7a63ab"
+    "empreinte": "ba24c4b4cf6ae2fa2150f68f9a1a103c4bac594638f5309013948b547e9c6ffa"
   },
   "11.0/StressTest.contract.json": {
     "mutations": 3880,
-    "refusees": 1892,
-    "muettes": 1988,
+    "refusees": 1894,
+    "muettes": 1986,
     "controlesDeclenches": [
       "composes",
       "figmaVariantLabels",
@@ -608,6 +613,7 @@
       "meta.warnings",
       "name",
       "props",
+      "props.variant",
       "props.variant.default",
       "props.variant.type",
       "props.variant.values",
@@ -830,12 +836,12 @@
       "viewTypographies.ty1",
       "viewTypographies.ty2"
     ],
-    "empreinte": "0d7bdc4f1bbf852e179ce0fc894d95ac592d9264e54e5b2c9ae9e74b15bcde2c"
+    "empreinte": "0df111f760e6439ac1096317c8d018c61af53d7ac43589e7abeb80ce2b311a78"
   },
   "11.0/TileLink.contract.json": {
     "mutations": 312,
-    "refusees": 207,
-    "muettes": 105,
+    "refusees": 211,
+    "muettes": 101,
     "controlesDeclenches": [
       "composes",
       "figmaVariantLabels",
@@ -852,6 +858,8 @@
       "name",
       "props",
       "props.chessName.type",
+      "props.state",
+      "props.variant",
       "props.variant.default",
       "props.variant.type",
       "props.variant.values",
@@ -900,12 +908,12 @@
       "viewPaintPlacements.pp1",
       "viewStructures"
     ],
-    "empreinte": "585b1995c4c5be762ddc0e7cfa126f6ea02822212910d6b06e41645fdf9e7057"
+    "empreinte": "ab290f76af97517c7903edefdbf62c4ccacbf7716a258f51fdd20f93f7c45fe5"
   },
   "12.0/Alert.contract.json": {
     "mutations": 1546,
-    "refusees": 900,
-    "muettes": 646,
+    "refusees": 902,
+    "muettes": 644,
     "controlesDeclenches": [
       "composes",
       "figmaVariantLabels",
@@ -935,9 +943,11 @@
       "props",
       "props.action.type",
       "props.icon.type",
+      "props.severity",
       "props.severity.type",
       "props.severity.values",
       "props.title.type",
+      "props.variant",
       "props.variant.type",
       "props.variant.values",
       "rendering.roles",
@@ -1185,12 +1195,12 @@
       "viewStructures.st3",
       "viewTypographies.ty1"
     ],
-    "empreinte": "a46ae4890ef25a1ed306fb22456452558e785acea5433e53ad2a549a45754f6f"
+    "empreinte": "5d37e2dc59b0eb8cfd3a96a982df75e04050f35ef71ccaf2c71330383ed62d60"
   },
   "12.0/Button.contract.json": {
     "mutations": 5336,
-    "refusees": 4655,
-    "muettes": 681,
+    "refusees": 4660,
+    "muettes": 676,
     "controlesDeclenches": [
       "composes",
       "figmaVariantLabels",
@@ -1216,6 +1226,7 @@
       "propertyBindingDefinitions.b3",
       "propertyBindingDefinitions.b3.nodeSuffix",
       "props",
+      "props.color",
       "props.color.type",
       "props.color.values",
       "props.disabled.type",
@@ -1226,6 +1237,8 @@
       "props.label.type",
       "props.size.type",
       "props.size.values",
+      "props.state",
+      "props.variant",
       "props.variant.type",
       "props.variant.values",
       "rendering.roles",
@@ -1484,12 +1497,12 @@
       "viewStructures.st3",
       "viewTypographies.ty1"
     ],
-    "empreinte": "df53a771d858ddfee3c1a03f9e1aab510bb05a77930f5c7ffc7e00c80a137888"
+    "empreinte": "e697e0fcea36659a9fe647ac35dea4320e53d1e13ce31f69c55d0473ec389a12"
   },
   "12.0/StressTest.contract.json": {
     "mutations": 4864,
-    "refusees": 2391,
-    "muettes": 2473,
+    "refusees": 2393,
+    "muettes": 2471,
     "controlesDeclenches": [
       "composes",
       "figmaVariantLabels",
@@ -1505,6 +1518,7 @@
       "meta.warnings",
       "name",
       "props",
+      "props.variant",
       "props.variant.type",
       "props.variant.values",
       "rendering.keyRoles",
@@ -1810,12 +1824,12 @@
       "viewTypographies.ty2",
       "viewTypographies.ty3"
     ],
-    "empreinte": "c4ee9775ae89140a16ab9faee49d7719eed4608eac6babc2396e45f3a2371d86"
+    "empreinte": "c9ed98046e5dbb5f3075149fb41993769d615569bb2fecc34d974b35bf8b77cb"
   },
   "12.0/TileLink.contract.json": {
     "mutations": 308,
-    "refusees": 206,
-    "muettes": 102,
+    "refusees": 210,
+    "muettes": 98,
     "controlesDeclenches": [
       "composes",
       "figmaVariantLabels",
@@ -1832,6 +1846,8 @@
       "name",
       "props",
       "props.chessName.type",
+      "props.state",
+      "props.variant",
       "props.variant.type",
       "props.variant.values",
       "rendering.roles",
@@ -1878,12 +1894,12 @@
       "viewPaintPlacements.pp1",
       "viewStructures"
     ],
-    "empreinte": "ef3a2ece1123f16cf56311bb1fb6edab7bb818e1fb20bb11dd4bbc4692ff260b"
+    "empreinte": "acd5ba18cd61e0ab609141aaf4567259b59132f75aad94830dd0a4f6f347352d"
   },
   "14.0/Alert.contract.json": {
     "mutations": 1532,
-    "refusees": 891,
-    "muettes": 641,
+    "refusees": 893,
+    "muettes": 639,
     "controlesDeclenches": [
       "composes",
       "figmaVariantLabels",
@@ -1915,8 +1931,10 @@
       "props.action.type",
       "props.icon.type",
       "props.title.type",
+      "props.type",
       "props.type.type",
       "props.type.values",
+      "props.variant",
       "props.variant.type",
       "props.variant.values",
       "rendering.keyRoles",
@@ -2160,12 +2178,12 @@
       "viewStructures.st3",
       "viewTypographies.ty1"
     ],
-    "empreinte": "153e430f55ab32fac5e7742b8603553abf5172dfaa6729e96f468cdba4dae39f"
+    "empreinte": "beba4f20ca27c87091d8f25d5f7e00704c9d267346c54726eda877ba209f0046"
   },
   "14.0/Button.contract.json": {
     "mutations": 5154,
-    "refusees": 4481,
-    "muettes": 673,
+    "refusees": 4486,
+    "muettes": 668,
     "controlesDeclenches": [
       "composes",
       "figmaVariantLabels",
@@ -2191,6 +2209,7 @@
       "propertyBindingDefinitions.b3",
       "propertyBindingDefinitions.b3.nodeSuffix",
       "props",
+      "props.color",
       "props.color.type",
       "props.color.values",
       "props.disabled.type",
@@ -2201,6 +2220,8 @@
       "props.label.type",
       "props.size.type",
       "props.size.values",
+      "props.state",
+      "props.variant",
       "props.variant.type",
       "props.variant.values",
       "rendering.roles",
@@ -2523,7 +2544,7 @@
       "viewTypographies.ty1",
       "viewTypographies.ty1[].alignContent"
     ],
-    "empreinte": "d6b00f72640c71a2bf3d9e9812c1f059a90f77e45933fbe0c7c4ca52bc61c10d"
+    "empreinte": "96786776ab1f6ad9bcc6aa738650a329004c3cfc4cc3a422615d7cf7309cc9b3"
   },
   "fabrique/courant": {
     "mutations": 58,
