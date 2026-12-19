@@ -5,7 +5,7 @@ const { messages, bilans } = require('../nomenclature/donnees.cjs');
 const { controlerLesStyles } = compiler(path.resolve(__dirname, '../../../kit/src/controles/styles.ts'), 'galerie-styles');
 const { controlerLesGenresPhysiques } = compiler(path.resolve(__dirname, '../../../kit/src/controles/structure.ts'), 'galerie-genres-physiques');
 const { controlerLesPairesDeGroupes } = compiler(path.resolve(__dirname, '../../../kit/src/controles/pairesDeGroupes.ts'), 'galerie-paires-de-groupes');
-const { controlerLesEspaces, controlerLesJeuxDeStyles } = compiler(path.resolve(__dirname, '../../../kit/src/controles/jeuxDeStyles.ts'), 'galerie-jeux-de-styles');
+const { controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesJeuxDeStyles } = compiler(path.resolve(__dirname, '../../../kit/src/controles/jeuxDeStyles.ts'), 'galerie-jeux-de-styles');
 
 const catalogue = {
   version: 1, library: null, architecture: 'libre',
@@ -97,10 +97,22 @@ const catalogueDeRegle = {
 const sansBleu = { ...catalogueDeRegle, variables: catalogueDeRegle.variables.map((variable) => (variable.cle === 'visite' ? { ...variable, valeurs: { clair: { valeur: { r: 1, g: 0, b: 0.5, a: 1 } }, sombre: { valeur: { r: 1, g: 0, b: 0.5, a: 1 } } } } : variable)) };
 const hexa = (c) => `#${[c.r, c.g, c.b].map((canal) => Math.round(canal * 255).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
 const enHexa = (lu) => ({ ...lu, variables: lu.variables.map((variable) => ({ ...variable, valeurs: Object.fromEntries(Object.entries(variable.valeurs).map(([mode, valeur]) => [mode, 'valeur' in valeur ? { valeur: hexa(valeur.valeur) } : valeur])) })) });
+const modesDeMarque = ['marque-a', 'marque-b', 'marque-c', 'marque-d'].map((nom) => ({ id: nom, nom }));
+const catalogueDeuxCibles = {
+  ...catalogueDeRegle,
+  collections: catalogueDeRegle.collections.map((c) => c.nom === 'Mode' ? { ...c, modes: modesDeMarque } : c),
+  variables: [
+    ...catalogueDeRegle.variables.filter((v) => v.collection !== 'mode-regle'),
+    ...['lien/visite', 'fond/accent', 'bordure/forte'].map((nom, rang) => ({
+      cle: `deux-cibles-${rang}`, nom, collection: 'mode-regle', type: 'COLOR', etat: 'presente',
+      valeurs: Object.fromEntries(modesDeMarque.map(({ id }, index) => [id, (rang < 2 ? index === 3 : index === 1 || index === 2) ? { valeur: rang === 0 ? BLEU : { r: 1, g: 0, b: 0.5, a: 1 } } : { alias: 'gris' }])),
+    })),
+  ],
+};
 const REGLE = { source: 'Mode', cible: 'Couleurs', type: 'COLOR' };
 
-function ouvrirUneRegle(lu) {
-  const constats = controlerLesGenresPhysiques(lu, [REGLE]);
+function ouvrirUneRegle(lu, regles = [REGLE]) {
+  const constats = controlerLesGenresPhysiques(lu, regles);
   const corrections = constats.flatMap((constat) => (constat.correction ? [constat.correction] : constat.corrections ?? []));
   return [
     preferences(), releve(donneesDuReleve(enHexa(lu))),
@@ -166,7 +178,7 @@ function ouvrirDesEcartsGardes(lu, tous) {
     preferences(), releve(donneesDuReleve(lu)),
     { message: { type: 'declaration', architecture: 'absente' } },
     { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
-    { message: { type: 'structure', demande: 1, constats, corrections: [], ignores: { constats: [], roles: [], gardes } }, attendre: '#panneau-a-appliquer .intertitre-structure' },
+    { message: { type: 'structure', demande: 1, constats, corrections: [], ignores: { constats: [], roles: [], gardes } }, attendre: '#panneau-a-appliquer [data-element="gardes"]' },
   ];
 }
 
@@ -187,6 +199,11 @@ function ouvrir(styles, architecture, declaration = architecture, physiques = fa
   ];
 }
 
+const modesTransparents = ['marque-a', 'marque-b', 'marque-c', 'marque-d'];
+const catalogueTransparent = { version: 1, library: null, architecture: 'libre',
+  collections: [{ cle: 'mode-transparent', nom: 'Mode', role: null, etat: 'lue', modes: modesTransparents.map(id => ({ id, nom: id })) }],
+  variables: [{ cle: 'bordure-assistant', nom: 'bordure/assistant', collection: 'mode-transparent', type: 'COLOR', etat: 'presente', valeurs: Object.fromEntries(modesTransparents.map(id => [id, { valeur: { r: 0, g: 0, b: 1, a: 0 } }])) }],
+};
 const ETATS = [
   {
     id: 't-hors-ucm-sans-constat', titre: 'Structure libre, aucun constat', quand: 'Le fichier sans déclaration UCM ne porte aucun style en dur ni défaut physique.',
@@ -224,8 +241,13 @@ const ETATS = [
     existe: true, atteinte: ouvrir([titre], 'libre', 'absente', true),
   },
   {
+    id: 't-regle-d-alias-deux-cibles', titre: 'Règle d’alias, deux cibles et deux groupes de modes', quand: 'Mode admet Couleurs et Mode. Trois variables gardent des valeurs saisies.',
+    regarder: 'Alias montre Saisies dans marque-d (2 variables) puis Saisies dans marque-b et marque-c (1 variable). Le premier groupe contient une correction décochée et une carte sans correction. Les phrases et les gestes citent Couleurs ou Mode.',
+    existe: true, atteinte: ouvrirUneRegle(catalogueDeuxCibles, [REGLE, { ...REGLE, cible: 'Mode' }]),
+  },
+  {
     id: 't-regle-d-alias-hors-ucm', titre: 'Règle d’alias cochée, valeur saisie dans deux modes', quand: 'La règle « Chaque couleur de Mode est un alias d’une variable de Couleurs » est cochée ; lien/visite garde la valeur de bleu/500 dans clair et sombre.',
-    regarder: 'Alias compte une carte à corriger sur Mode/lien/visite : « Cette couleur a une valeur saisie directement dans les modes clair et sombre. Vous avez choisi que chaque couleur de Mode soit un alias d’une variable de Couleurs. » et le geste « Remplacez la valeur par un alias de Couleurs dans chacun de ces deux modes ». Deux lignes décochées, une par mode, montrent #3366CC puis Couleurs/bleu/500. Aucune pastille de collection ni de rôle, aucun bouton Ignorer.',
+    regarder: 'Sous « Saisies dans clair et sombre (1 variable) », Alias compte une carte à corriger sur Mode/lien/visite : « Cette couleur a une valeur saisie directement dans les modes clair et sombre. Vous avez choisi que chaque couleur de Mode soit un alias d’une variable de Couleurs. » et le geste « Remplacez la valeur par un alias de Couleurs dans chacun de ces deux modes ». Deux lignes décochées, une par mode, montrent #3366CC puis Couleurs/bleu/500. Aucune pastille de collection ni de rôle, aucun bouton Ignorer.',
     existe: true, atteinte: ouvrirUneRegle(catalogueDeRegle),
   },
   {
@@ -273,4 +295,11 @@ const ETATS = [
   },
 ];
 
+for (const gardee of [false, true]) {
+  const choix = { champs: [], espaces: false, exceptions: gardee ? [{ transparente: 'Mode/bordure/assistant' }] : [] };
+  const constats = controlerLesCouleursTransparentes(catalogueTransparent, choix, { gardes: true });
+  const atteinte = ouvrirDesEcartsGardes(enHexa(catalogueTransparent), constats);
+  atteinte[atteinte.length - 1].attendre = gardee ? '#panneau-a-appliquer [data-element="gardes"]' : '#panneau-a-appliquer [data-element="valeurs"] .carte-constat';
+  ETATS.push({ id: gardee ? 't-couleur-transparente-gardee' : 't-couleur-transparente', titre: gardee ? 'Couleur transparente gardée' : 'Couleur transparente dans tous les modes', quand: 'Mode/bordure/assistant est transparente dans quatre modes.', regarder: gardee ? 'Gardés tels quels contient la couleur avec Ne plus garder.' : 'Valeurs contient une carte À vérifier avec Garder cette couleur puis Ouvrir la fiche.', existe: true, atteinte });
+}
 module.exports = { ETATS };

@@ -57,6 +57,7 @@ export interface GestesDIgnorer {
 }
 
 export interface AFaire {
+  cartesDAlias(): readonly CarteDeSection[];
   /**
    * Range les constats reçus dans le conteneur de leur groupe, et ceux qui sont ignorés dans le conteneur des Ignorés ; `null` tant
    * que le sandbox n'a pas répondu. `questions` nomme les constats qui posent une question : leur carte porte `constat-question`.
@@ -81,6 +82,7 @@ export function monterAFaire(
   /** Les couleurs d'une palette de `primitives`, pour l'aperçu de ses réponses. */
   rampe?: (palette: string) => readonly string[] | null,
   horsUcm: () => boolean = () => false,
+  aliasARegrouper = false,
 ): AFaire {
   let justifications: JustificationsDesIgnores = {};
   let justificationsDesRoles: Readonly<Record<string, string>> = {};
@@ -93,6 +95,7 @@ export function monterAFaire(
   let gardesOuverts = false;
   let figees = false;
   let posees: CartePosee[] = [];
+  let alias: CarteDeSection[] = [];
 
   /** Une carte dessinée d'après l'état d'aujourd'hui, suivie pour être redessinée quand `figer` change. */
   function suivre(dessiner: () => HTMLElement): HTMLElement {
@@ -111,7 +114,7 @@ export function monterAFaire(
       },
       action(id) {
         if (id === ACTIONS_DE_STRUCTURE.ouvrirLaFiche && constat.variable) ouvrirLaFiche(constat.variable);
-        else if (id === ACTIONS_DE_STRUCTURE.garderUnEcart) (constat.ecart === 'jeu' || constat.ecart === 'espace' ? gestes.garderUnEcartDeJeu : gestes.garderUnEcart)?.(constat.id);
+        else if (id === ACTIONS_DE_STRUCTURE.garderUnEcart) (constat.ecart === 'jeu' || constat.ecart === 'espace' || constat.ecart === 'transparente' ? gestes.garderUnEcartDeJeu : gestes.garderUnEcart)?.(constat.id);
         else if (id === ACTIONS_DE_STRUCTURE.choisir) {
           const choix = choixDeLaReponse(constat, choisies.get(constat.id));
           if (choix?.lien) gestes.repondreAuLien?.(choix.lien.constat, choix.lien.choix);
@@ -156,6 +159,7 @@ export function monterAFaire(
   }
 
   return {
+    cartesDAlias: () => alias,
     figer(suivantes) {
       if (suivantes === figees) return;
       figees = suivantes;
@@ -169,8 +173,9 @@ export function monterAFaire(
       justifications = ignores?.justifications ?? {};
       justificationsDesRoles = ignores?.justificationsDesRoles ?? {};
       posees = [];
+      alias = (constats ?? []).filter((c) => c.constat?.faits.genre === 'alias-attendu').map((constat) => ({ cle: constat.id, question: questions.has(constat.id), creer: () => suivre(() => dessinerLaCarte(constat, questions.has(constat.id))) }));
       for (const groupe of GROUPES_DES_CARTES) {
-        const duGroupe = (constats ?? []).filter((constat) => constat.groupe === groupe);
+        const duGroupe = (constats ?? []).filter((constat) => constat.groupe === groupe && (!aliasARegrouper || constat.constat?.faits.genre !== 'alias-attendu'));
         lignes[groupe]?.poser(duGroupe.map((constat): CarteDeSection => ({
           cle: constat.id,
           question: questions.has(constat.id),

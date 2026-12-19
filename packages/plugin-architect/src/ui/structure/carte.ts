@@ -14,6 +14,8 @@
  * ligne Où que le reste de la carte cite quitte la ligne Où (`sansRepetition`).
  */
 import { TEXTES_DU_VOCABULAIRE } from '@ucm-kit/core/controles';
+import type { Constat } from '../../messages/commun';
+import type { CarteDeSection } from '../virtualisation';
 import {
   collectionUcmReconnue, mentionDeCollection, mentionDeMode, mentionDePalette, mentionDeScope, mentionDeValeurEnDur, mentionDeVariable, morceauDiscret, morceauEmphase, morceauMention, morceauTexte,
   type ActionDeCarte, type CarteDeConstat, type EncartDeCarte, type LigneDeValeurs, type Mention, type Morceau as MorceauDeCarte, type ReponseDeChoix,
@@ -23,7 +25,7 @@ import { ACTIONS_DE_CARTE, carteDeGarde, sansRepetition } from '../ignores/carte
 import { TEXTES } from '../textes';
 import { TEXTES_STYLES_LIES as TEXTES_LIES } from '../textes/stylesLies';
 import {
-  morceauxCites, segmentsQuiChangent,
+  morceauxCites, nomDesCibles, phraseDesCibles, segmentsQuiChangent,
   type CarteDeCrans, type CarteDeModes, type CarteDeScopes, type CarteDeVariables, type ChoixDeCarte, type ConstatAFaire, type MorceauDeLieu,
 } from './lecture';
 import { mentionDeStyle } from './stylesEnDur';
@@ -207,9 +209,10 @@ export function carteDeConstatDeStructure(constat: ConstatAFaire, options: Optio
     const style = constat.lieu.find((morceau): morceau is { readonly style: string } => typeof morceau === 'object' && 'style' in morceau);
     const nom = constat.variable?.nom ?? style?.style ?? '';
     const [libelle, nomAccessible] = constat.ecart === 'lien' ? [T.garderCeLien, T.garderCeLienPour(nom)]
-      : constat.ecart === 'espace' ? [E.garderCetteEspace, E.garderCetteEspacePour(nom)] : [T.garderCetteDifference, T.garderCetteDifferencePour(nom)];
+      : constat.ecart === 'transparente' ? [TEXTES.couleurTransparente.garder, TEXTES.couleurTransparente.garderPour(nom)] : constat.ecart === 'espace' ? [E.garderCetteEspace, E.garderCetteEspacePour(nom)] : [T.garderCetteDifference, T.garderCetteDifferencePour(nom)];
     // Garder est l'action principale d'une carte sans Choisir, comme celui de P22 ; Ouvrir la fiche reste à côté.
-    actions.push({ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle, ...(sEcrit(constat) ? {} : { principale: true }), inactive: options.inactif, nomAccessible });
+    const ajouter = constat.ecart === 'transparente' ? actions.unshift.bind(actions) : actions.push.bind(actions);
+    ajouter({ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle, ...(sEcrit(constat) ? {} : { principale: true }), inactive: options.inactif, nomAccessible });
   }
   if (constat.role !== null) {
     actions.push(
@@ -381,7 +384,7 @@ export function carteDeModes(carte: CarteDeModes, options: OptionsDeCorrection):
  */
 function carteDUnAliasAttendu(carte: CarteDeModes, options: OptionsDeCorrection): CarteDeConstat {
   const T = TEXTES.aliasAttendu;
-  const { constat, collection, cible, couleur } = carte.aliasAttendu!;
+  const { constat, collection, cibles, couleur } = carte.aliasAttendu!;
   const regle = T.regle(couleur);
   const saisis = carte.lignes.map(({ mode }) => mode ?? '');
   const lignes = carte.lignes.map((ligne): LigneDeValeurs => ({
@@ -393,8 +396,8 @@ function carteDUnAliasAttendu(carte: CarteDeModes, options: OptionsDeCorrection)
   }));
   return sansRepetition({
     id: carte.cle, tete: { gabarit: 'correction' }, ou: [variableDuNom(carte.variable, { horsUcm: true })],
-    quoi: [morceauTexte(T.saisie(couleur, saisis)), morceauTexte(` ${regle.debut}`), citerLeChemin(collection, true), morceauTexte(regle.milieu), citerLeChemin(cible, true), morceauTexte(regle.fin)],
-    consequence: [morceauTexte(T.gesteSaisie(cible, saisis.length))],
+    quoi: [morceauTexte(T.saisie(couleur, saisis)), morceauTexte(` ${regle.debut}`), citerLeChemin(collection, true), morceauTexte(regle.milieu), ...phraseDesCibles(cibles).map((morceau) => typeof morceau === 'string' ? morceauTexte(morceau) : citerLeChemin('chemin' in morceau ? morceau.chemin : '', true)), morceauTexte(regle.fin)],
+    consequence: [morceauTexte(T.gesteSaisie(nomDesCibles(cibles), saisis.length))],
     encart: encartDeValeurs(lignes, T.colonneMode, options),
   });
 }
@@ -483,4 +486,30 @@ export function carteDeStyleLie(carte: CarteDeStyleLie, options: OptionsDeCorrec
     },
     ...(sansCorrection > 0 ? { geste: [morceauTexte(T.geste(sansCorrection))] } : {}),
   });
+}
+
+
+/** Les cartes d'alias attendus partagent leurs intertitres, avec ou sans correction. */
+export function grouperLesAliasAttendus(entrees: readonly { constat: Constat; carte: CarteDeSection }[]): CarteDeSection[] {
+  const groupes = new Map<string, typeof entrees[number][]>();
+  for (const entree of entrees) {
+    const { collection, modes, modesAilleurs } = entree.constat.faits;
+    const cle = JSON.stringify([collection, modes, modesAilleurs]);
+    groupes.set(cle, [...(groupes.get(cle) ?? []), entree]);
+  }
+  const rangs = (groupe: typeof entrees): number[] => {
+    const faits = groupe[0].constat.faits;
+    const ordre = String(faits.ordreDesModes ?? '').split(', ');
+    const modes = `${faits.modes ?? ''}, ${faits.modesAilleurs ?? ''}`.split(', ');
+    return ordre.flatMap((nom, rang) => modes.includes(nom) ? [rang] : []);
+  };
+  const comparer = (a: typeof entrees, b: typeof entrees): number => {
+    const aa = rangs(a), bb = rangs(b);
+    for (let i = 0; i < Math.min(aa.length, bb.length); i++) if (aa[i] !== bb[i]) return aa[i] - bb[i];
+    return aa.length - bb.length;
+  };
+  return [...groupes.entries()].sort(([, a], [, b]) => b.length - a.length || comparer(a, b)).flatMap(([cle, groupe]) => [
+    { cle: `alias-modes:${cle}`, intertitre: true, creer: () => creerIntertitre(TEXTES.aliasAttendu.intertitre(String(groupe[0].constat.faits.modes ?? '').split(', ').filter(Boolean), String(groupe[0].constat.faits.modesAilleurs ?? '').split(', ').filter(Boolean), groupe.length)) },
+    ...groupe.map(({ carte }) => carte),
+  ]);
 }

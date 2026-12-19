@@ -19,6 +19,8 @@ const ouvrirLesTokens = (message) => [preferences(), etroite, choisir(alertEnJeu
 
 const reglesProposees = [
   { source: 'Mode', cible: 'Couleurs', type: 'COLOR', alias: 412, sur: 499 },
+  { source: 'Mode', cible: 'Mode', type: 'COLOR', alias: 64, sur: 499 },
+  { source: 'Mode', cible: 'Marques', type: 'COLOR', alias: 3, sur: 499 },
   { source: 'Btn', cible: 'Mode', type: null, alias: 36, sur: 40 },
 ];
 const ouvrirLaLibrary = (regles) => [preferences(), etroite, choisir(alertEnJeu), composant(alertEnJeu), apercu(alertEnJeu),
@@ -113,8 +115,8 @@ const ETATS = [
   },
   {
     id: 'configuration-library', titre: 'Configuration, règles d’alias', quand: 'Mode et Btn ont des alias vers d’autres collections ; la règle de Mode est cochée.',
-    regarder: 'Library se place entre Composants et Historique, sous la phrase « Les règles que suivent les variables de la library. ». Alias entre collections liste deux règles, avec « 412 alias sur 499 » et « 36 alias sur 40 ». Les noms de collection sont en code, la règle de Mode est cochée et celle de Btn décochée.',
-    existe: true, atteinte: ouvrirLaLibrary({ type: 'regles-d-alias', rangees: [{ source: 'Mode', cible: 'Couleurs', type: 'COLOR' }], proposees: reglesProposees }),
+    regarder: 'Library se place entre Composants et Historique, sous la phrase « Les règles que suivent les variables de la library. ». Alias entre collections liste deux règles, avec « 476 alias sur 499 » et « 36 alias sur 40 ». La règle de Mode montre Couleurs, Mode (la même collection) et Marques, avec leurs cases et leurs comptes. Les noms de collection sont en code, la règle de Mode est cochée et celle de Btn décochée.',
+    existe: true, atteinte: ouvrirLaLibrary({ type: 'regles-d-alias', rangees: [{ source: 'Mode', cible: 'Couleurs', type: 'COLOR' }, { source: 'Mode', cible: 'Mode', type: 'COLOR' }], proposees: reglesProposees, comptes: [{ source: 'Mode', type: 'COLOR', alias: 476, sur: 499 }] }),
   },
   {
     id: 'configuration-library-paires', titre: 'Configuration, paires de groupes à comparer', quand: 'Mode/clair et Mode/sombre sont comparés avec une différence gardée ; Layout/desktop et Layout/mobile n’ont pas de choix.',

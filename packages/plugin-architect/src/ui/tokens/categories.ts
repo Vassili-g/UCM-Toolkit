@@ -56,8 +56,8 @@ export const CATEGORIES_DE_STYLES: readonly (DefinitionDeCategorie & { readonly 
   { id: 'ombres', libelle: TEXTES_STYLES.categorieOmbres, signe: 'usage-effet', famille: 'rubrique-tokens' },
 ];
 
-/** Les groupes que remplissent les genres de C63 qu'un fichier hors UCM produit : alias vers une variable absente (Alias), valeur absente dans un mode (Modes). */
-const GROUPES_HORS_UCM: readonly GroupeDeConstat[] = ['alias', 'modes'];
+/** Les groupes que remplissent les genres de C63 qu'un fichier hors UCM produit : alias vers une variable absente (Alias), valeur absente dans un mode (Modes), couleur transparente (Valeurs). */
+const GROUPES_HORS_UCM: readonly GroupeDeConstat[] = ['alias', 'modes', 'valeurs'];
 
 const CATEGORIES: readonly DefinitionDeCategorie[] = [
   { id: 'noms', libelle: TEXTES_TOKENS.categorieNoms, signe: 'nom', famille: 'rubrique-tokens' },
@@ -65,7 +65,7 @@ const CATEGORIES: readonly DefinitionDeCategorie[] = [
   ...CATEGORIES_DE_STYLES,
 ];
 
-/** Les catégories d'un fichier hors UCM : celles des genres physiques de C63 (Alias, Modes), puis les styles. Alias et Modes ne paraissent qu'avec une carte. */
+/** Les catégories d'un fichier hors UCM : celles des genres physiques de C63 (Alias, Modes, Valeurs), puis les styles. Ces catégories ne paraissent qu'avec une carte. */
 const CATEGORIES_HORS_UCM: readonly DefinitionDeCategorie[] = [
   ...CATEGORIES.filter(({ id }) => id === 'noms'),
   ...GROUPES_HORS_UCM.map((id) => ({ id, ...STRUCTURE[id], famille: 'rubrique-tokens' as const })),

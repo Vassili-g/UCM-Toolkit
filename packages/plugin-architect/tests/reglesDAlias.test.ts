@@ -65,7 +65,7 @@ test('ranger-regles-d-alias range les règles à la racine, les relit, et seul u
   assert.equal(b.donnees.get(CLE_DES_REGLES), JSON.stringify([regle]));
   assert.deepEqual(lireLesReglesRangees(b.figma), [regle]);
   assert.deepEqual(b.derniere().rangees, [regle]);
-  assert.equal(b.derniere().proposees, undefined);
+  assert.deepEqual(b.derniere().comptes, [{ source: 'Mode', type: 'COLOR', alias: 1, sur: 2 }]);
   const ecritures = () => journalDesChangements()!.depuis(curseurDeLAnalyse(identite) as number).filter((entree) => entree.nature === 'ecriture').map((entree) => entree.origine);
   assert.deepEqual(ecritures(), ['configuration']);
   assert.equal(b.messages.filter((message) => message.type === 'perime').length, 1);
@@ -332,4 +332,49 @@ test('5.17 : Appliquer écrit l’alias choisi dans chaque mode du double de Fig
   const lue = atelier.variable('s')!;
   assert.deepEqual(lue.valuesByMode.clair, alias('a'));
   assert.deepEqual(lue.valuesByMode.sombre, alias('a'));
+});
+
+
+test('L8 la Configuration groupe trois cibles et garde la source à cible unique', async () => {
+  const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
+  b.recevoir({ proposees: [propositions[0], { ...propositions[0], cible: 'Mode', alias: 64 }, { ...propositions[0], cible: 'Marques', alias: 3 }, propositions[1]], comptes: [{ source: 'Mode', type: 'COLOR', alias: 476, sur: 499 }] });
+  const lignes = b.panneau().querySelectorAll('.config-ligne');
+  assert.equal(lignes.length, 5);
+  assert.equal(lignes[0].querySelector('.config-phrase')!.textContent, 'Chaque couleur de Mode est un alias d’une variable des collections cochées');
+  assert.ok(lignes[2].textContent.includes('Mode (la même collection)'));
+  assert.ok(lignes[4].textContent.includes('Chaque variable de Btn est un alias d’une variable de Mode'));
+});
+
+test('L7 les cartes avec et sans correction partagent les groupes de modes', async () => {
+  const { grouperLesAliasAttendus } = await import('../src/ui/structure/carte');
+  const modes = ['marque-a', 'marque-b', 'marque-c', 'marque-d'];
+  const cartes = ['marque-b, marque-c', 'marque-d', 'marque-d'].map((modesSaisis, i) => ({
+    constat: { id: String(i), faits: { genre: 'alias-attendu', collection: 'Mode', modes: modesSaisis, ordreDesModes: modes.join(', ') } } as unknown as Constat,
+    carte: { cle: String(i), creer: () => document.createElement('div') },
+  }));
+  const groupes = grouperLesAliasAttendus(cartes);
+  assert.deepEqual(groupes.filter((carte) => carte.intertitre).map((carte) => carte.creer().textContent), ['Saisies dans marque-d (2 variables)', 'Saisies dans marque-b et marque-c (1 variable)']);
+});
+
+
+test('L8 cocher la source retient les cibles les plus suivies, retirer la dernière décoche la source', async () => {
+  const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
+  const cibles = [propositions[0], { ...propositions[0], cible: 'Mode', alias: 64 }, { ...propositions[0], cible: 'Marques', alias: 3 }];
+  b.recevoir({ proposees: cibles });
+  b.panneau().querySelectorAll('.config-ligne input')[0].clic();
+  assert.deepEqual(envoyes.at(-1), { type: 'ranger-regles-d-alias', regles: [regle] });
+  b.recevoir({ proposees: cibles, rangees: [regle] });
+  const cases = b.panneau().querySelectorAll('.config-ligne input');
+  cases[1].clic();
+  assert.equal(cases[0].checked, false);
+  assert.deepEqual(envoyes.at(-1), { type: 'ranger-regles-d-alias', regles: [] });
+});
+
+test('L7 les groupes de même effectif suivent l’ordre des modes de la collection', async () => {
+  const { grouperLesAliasAttendus } = await import('../src/ui/structure/carte');
+  const cartes = ['marque-d', 'marque-b, marque-c'].map((modes, i) => ({
+    constat: { id: String(i), faits: { genre: 'alias-attendu', collection: 'Mode', modes, ordreDesModes: 'marque-a, marque-b, marque-c, marque-d' } } as unknown as Constat,
+    carte: { cle: String(i), creer: () => document.createElement('div') },
+  }));
+  assert.deepEqual(grouperLesAliasAttendus(cartes).filter((carte) => carte.intertitre).map((carte) => carte.creer().textContent), ['Saisies dans marque-b et marque-c (1 variable)', 'Saisies dans marque-d (1 variable)']);
 });

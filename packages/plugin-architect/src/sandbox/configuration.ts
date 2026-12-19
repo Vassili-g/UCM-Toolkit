@@ -16,7 +16,7 @@
  * (origine `configuration`) ; un refus d'écriture ou une valeur identique ne change rien.
  */
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
-import { choisirPourUnePaire, choixDeCollectionsApplicable, cocherLesEspaces, cocherUnChamp, compterLesChamps, compterLesEspaces, fonctionAConfigurer, fonctionAvecLaCouleur, fonctionAvecLaReponse, jeuxDeStyles, jeuxProposes, pairesDeGroupesAProposer, reglesDAliasProposees, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
+import { compterLaRegleDAlias, regrouperLesReglesDAlias, choisirPourUnePaire, choixDeCollectionsApplicable, cocherLesEspaces, cocherUnChamp, compterLesChamps, compterLesEspaces, fonctionAConfigurer, fonctionAvecLaCouleur, fonctionAvecLaReponse, jeuxDeStyles, jeuxProposes, pairesDeGroupesAProposer, reglesDAliasProposees, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
 import { choisirLaLibrary, lireLesLibraries, type CollectionDeLibrary, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 
 import { lireLesReglesDUsage, rangerLesReglesDUsage, lireLaLibraryRangee, lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants, lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDuComposant, rangerLaLibrary, rangerLeChoixDesJeux, rangerLesChoixDePaires, rangerLesCollections, rangerLesRegles } from '../ecriture/configuration';
@@ -173,8 +173,10 @@ async function lireLesReglesDAlias(contexte: Contexte): Promise<void> {
   let styles: Awaited<ReturnType<typeof lireLesStylesLocaux>> = [];
   try { styles = await lireLesStylesLocaux(figma as unknown as PortDesStyles); } catch { styles = []; }
   const jeux = jeuxDeStyles(styles);
+  const proposees = catalogue ? reglesDAliasProposees(catalogue, noms) : [];
   contexte.envoyer({
-    type: 'regles-d-alias', rangees, proposees: catalogue ? reglesDAliasProposees(catalogue, noms) : [],
+    type: 'regles-d-alias', rangees, proposees,
+    comptes: catalogue ? regrouperLesReglesDAlias(proposees).map(({ source, type }) => ({ source, type, ...compterLaRegleDAlias(catalogue, rangees.filter((regle) => regle.source === source && regle.type === type)) })) : [],
     paires: catalogue ? pairesDeGroupesAProposer(catalogue, noms, choixDePaires) : [], choixDePaires,
     jeux: jeuxProposes(jeux, choixDesJeux), champsDesJeux: compterLesChamps(jeux), espaces: catalogue ? compterLesEspaces(catalogue) : 0, choixDesJeux,
   });
@@ -296,7 +298,7 @@ export const traiter: Traiter<DemandeDeConfiguration> = async (demande, contexte
       // Seule une liste rangée et différente de l'ancienne change la configuration, et périme l'analyse du composant comme le mode Tokens.
       const avant = JSON.stringify(lireLesReglesRangees(contexte.figma));
       if (rangerLesRegles(contexte.figma, demande.regles) && avant !== JSON.stringify(lireLesReglesRangees(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
-      contexte.envoyer({ type: 'regles-d-alias', rangees: lireLesReglesRangees(contexte.figma) });
+      await lireLesReglesDAlias(contexte);
       return;
     }
     case 'ranger-choix-de-paire': {

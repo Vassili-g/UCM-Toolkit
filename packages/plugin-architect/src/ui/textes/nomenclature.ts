@@ -109,10 +109,13 @@ export const TEXTES = {
   phraseHistorique: 'Annulez la dernière écriture de chaque sorte sur les variables.',
 
   aliasEntreCollections: 'Alias entre collections',
-  aliasEntreCollectionsAide: 'Un alias utilise la valeur d’une autre variable. Architect propose ces règles à partir des alias de vos collections. Cochez les règles que vos variables doivent suivre. Aucune règle n’est cochée au départ. Le mode Tokens signalera chaque variable qui ne suit pas une règle cochée.',
+  aliasEntreCollectionsAide: 'Un alias utilise la valeur d’une autre variable. Architect propose ces règles à partir des alias de vos collections. Cochez les règles que vos variables doivent suivre, puis les collections qu’un alias peut viser. Aucune règle n’est cochée au départ. Le mode Tokens signalera chaque variable qui ne suit pas une règle cochée.',
   aucuneRegleDAlias: 'Aucune collection de ce fichier ni de sa library n’a d’alias vers une autre collection.',
   /** Les quatre morceaux d'une règle : les noms de collection sont à poser entre le début et le milieu, et après le milieu. */
   regleDAlias: (couleurs: boolean): { debut: string; milieu: string } => ({ debut: couleurs ? 'Chaque couleur de ' : 'Chaque variable de ', milieu: ' est un alias d’une variable de ' }),
+  collectionsCochees: ' est un alias d’une variable des collections cochées',
+  memeCollection: ' (la même collection)',
+  compteDeLaCible: (alias: number): string => `${alias} alias`,
   detailDeLaRegleDAlias: (alias: number, sur: number): string => `${alias} alias sur ${sur}`,
 
   // Comparer deux groupes (P46, 5.7-D)

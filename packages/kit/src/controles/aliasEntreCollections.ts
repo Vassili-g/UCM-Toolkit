@@ -4,8 +4,8 @@
  *
  * `reglesDAliasProposees` lit un couple de collections là où une variable de la première est un alias d'une variable de la seconde.
  * `controlerLesAliasAttendus` juge les règles cochées : chaque variable visée qui, dans un mode, porte une valeur saisie ou un alias
- * hors de Y reçoit un constat C63 de genre `alias-attendu`, avec une correction par mode à valeur saisie quand une seule variable de Y,
- * de même type, a exactement la même valeur dans son mode par défaut. Quand au moins deux variables de Y ont la valeur saisie dans chaque
+ * hors des cibles cochées reçoit un constat C63 de genre `alias-attendu`, avec une correction par mode à valeur saisie quand une seule variable des cibles cochées,
+ * de même type, a exactement la même valeur dans son mode par défaut. Quand au moins deux variables des cibles cochées ont la valeur saisie dans chaque
  * mode saisi, le constat pose la question « laquelle viser » ; `corrigerLaQuestionDAlias` en tire les corrections. Une règle dont une
  * collection n'est plus lue ne juge rien.
  */
@@ -55,7 +55,6 @@ export function reglesDAliasProposees(catalogue: CatalogueDeReference, noms?: Re
     const clesDeLaSource = new Set(collectionsLues(catalogue, source).map(({ cle }) => cle));
     const variables = presentes(catalogue, clesDeLaSource);
     for (const cible of nomsLus) {
-      if (cible === source) continue;
       const clesDeLaCible = new Set(collectionsLues(catalogue, cible).map(({ cle }) => cle));
       const citent = variables.filter((variable) => {
         const modes = collectionParCle(catalogue, variable.collection)?.modes ?? [];
@@ -81,7 +80,7 @@ export function lireLesReglesDAlias(brut: unknown): RegleDAlias[] {
   return brut.flatMap((entree: unknown) => {
     if (!entree || typeof entree !== 'object') return [];
     const { source, cible, type } = entree as Record<string, unknown>;
-    if (typeof source !== 'string' || source === '' || typeof cible !== 'string' || cible === '' || source === cible || (type !== 'COLOR' && type !== null)) return [];
+    if (typeof source !== 'string' || source === '' || typeof cible !== 'string' || cible === '' || (type !== 'COLOR' && type !== null)) return [];
     const cle = JSON.stringify([source, cible, type]);
     if (vues.has(cle)) return [];
     vues.add(cle);
@@ -97,7 +96,7 @@ export const texteDesReglesDAlias = (regles: readonly RegleDAlias[]): string => 
 
 const memeNombre = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9;
 
-/** Les variables de Y de même type qui ont exactement la valeur saisie dans leur mode par défaut ; `null` quand la valeur ne se compare pas. */
+/** Les variables des cibles cochées de même type qui ont exactement la valeur saisie dans leur mode par défaut ; `null` quand la valeur ne se compare pas. */
 function candidatsDeLaValeur(
   catalogue: CatalogueDeReference, variable: VariableDuCatalogue, mode: string, cibles: readonly VariableDuCatalogue[],
 ): VariableDuCatalogue[] | null {
@@ -161,7 +160,7 @@ function correctionsVers(
 }
 
 /** Le détail du constat : ce qui reste à faire dans chaque mode, du premier au dernier mode de la collection. */
-function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleDAlias, variable: VariableDuCatalogue, cibles: ReadonlySet<string>, variablesDeLaCible: readonly VariableDuCatalogue[]): Constat | null {
+function constatDeLaRegle(catalogue: CatalogueDeReference, regle: { source: string; cibles: string[]; type: RegleDAlias['type'] }, variable: VariableDuCatalogue, cibles: ReadonlySet<string>, variablesDeLaCible: readonly VariableDuCatalogue[]): Constat | null {
   const collection = collectionParCle(catalogue, variable.collection);
   if (!collection) return null;
   const saisis: { id: string; nom: string }[] = [];
@@ -174,18 +173,18 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleDAlias, v
     } else if (!visee(catalogue, variable, mode.id, cibles) && variableParCle(catalogue, entree.alias) !== undefined) ailleurs.push(mode.nom);
   }
   if (saisis.length === 0 && ailleurs.length === 0) return null;
-  const id = `C63:${variable.cle}:alias-attendu:${JSON.stringify([regle.source, regle.cible, regle.type])}`;
+  const id = `C63:${variable.cle}:alias-attendu:${JSON.stringify([regle.source, regle.type])}`;
   const constat: Constat = {
     id, code: 'C63', type: 'corriger', famille: 'liaisons', variants: [], layers: [],
     faits: {
-      genre: 'alias-attendu', variable: variable.nom, cle: variable.cle, collection: regle.source, cible: regle.cible, sorte: regle.type === 'COLOR' ? 'couleur' : 'variable',
+      genre: 'alias-attendu', variable: variable.nom, cle: variable.cle, collection: regle.source, cibles: regle.cibles.join(', '), nombreDeCibles: regle.cibles.length, ordreDesModes: collection.modes.map(({ nom }) => nom).join(', '), sorte: regle.type === 'COLOR' ? 'couleur' : 'variable',
       modes: saisis.map(({ nom }) => nom).join(', '), nombreDeModes: saisis.length,
       ...(ailleurs.length === 0 ? {} : { modesAilleurs: ailleurs.join(', '), nombreAilleurs: ailleurs.length }),
     },
   };
   // Une collection lue en partie (une library dont seules les cibles d'alias sont lues) ne prouve pas qu'une autre variable n'a pas la même valeur.
   const partielle = variablesDeLaCible.some((cible) => collectionParCle(catalogue, cible.collection)?.lectureEnPartie === true);
-  const trouvees = saisis.map(({ id: mode }) => candidatsDeLaValeur(catalogue, variable, mode, variablesDeLaCible));
+  const trouvees = saisis.map(({ id: mode }) => candidatsDeLaValeur(catalogue, variable, mode, variablesDeLaCible.filter(({ cle }) => cle !== variable.cle)));
   const listes = trouvees.filter((trouves): trouves is VariableDuCatalogue[] => trouves !== null);
   if (listes.some((trouves) => trouves.length > 1)) constat.faits.candidats = Math.max(...listes.map((trouves) => trouves.length));
   if (partielle || ailleurs.length > 0 || listes.length !== saisis.length) return constat;
@@ -206,10 +205,10 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleDAlias, v
 export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regles: readonly RegleDAlias[]): Constat[] {
   if (catalogue.architecture !== 'libre') return [];
   const constats: Constat[] = [];
-  for (const regle of regles) {
+  for (const regle of regrouperLesReglesDAlias(regles)) {
     const sources = collectionsLues(catalogue, regle.source);
-    const cibles = collectionsLues(catalogue, regle.cible);
-    if (sources.length === 0 || cibles.length === 0 || regle.source === regle.cible) continue;
+    const cibles = regle.cibles.flatMap((nom) => collectionsLues(catalogue, nom));
+    if (sources.length === 0 || cibles.length === 0) continue;
     const clesDesCibles = new Set(cibles.map(({ cle }) => cle));
     const variablesDeLaCible = presentes(catalogue, clesDesCibles);
     for (const variable of presentes(catalogue, new Set(sources.map(({ cle }) => cle)))) {
@@ -229,12 +228,11 @@ export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regle
 export function corrigerLaQuestionDAlias(catalogue: CatalogueDeReference, constat: Constat, choix: string): Correction[] {
   if (constat.faits.genre !== 'alias-attendu' || !constat.question?.candidats.some(({ cle }) => cle === choix)) return [];
   const source = typeof constat.faits.collection === 'string' ? constat.faits.collection : '';
-  const cible = typeof constat.faits.cible === 'string' ? constat.faits.cible : '';
-  const regle: RegleDAlias = { source, cible, type: constat.faits.sorte === 'couleur' ? 'COLOR' : null };
+  const regles: RegleDAlias[] = lireLesCiblesDAlias(constat).map((cible) => ({ source, cible, type: constat.faits.sorte === 'couleur' ? 'COLOR' : null }));
   const variable = variableParCle(catalogue, String(constat.faits.cle));
   const visee = variableParCle(catalogue, choix);
   if (!variable || !visee || variable.etat !== 'presente' || visee.etat !== 'presente') return [];
-  const refait = controlerLesAliasAttendus(catalogue, [regle]).find(({ id }) => id === constat.id);
+  const refait = controlerLesAliasAttendus(catalogue, regles).find(({ id }) => id === constat.id);
   if (!refait?.question?.candidats.some(({ cle }) => cle === choix)) return [];
   const saisis = (collectionParCle(catalogue, variable.collection)?.modes ?? []).filter(({ id }) => {
     const entree = variable.valeurs?.[id];
@@ -242,3 +240,32 @@ export function corrigerLaQuestionDAlias(catalogue: CatalogueDeReference, consta
   });
   return correctionsVers(catalogue, constat, variable, saisis, new Map(saisis.map(({ id }) => [id, visee])));
 }
+
+
+/** Les cibles d'une source et d'un type, dans l'ordre des noms rangés. */
+export function regrouperLesReglesDAlias(regles: readonly RegleDAlias[]): { source: string; type: RegleDAlias['type']; cibles: string[] }[] {
+  const groupes = new Map<string, { source: string; type: RegleDAlias['type']; cibles: string[] }>();
+  for (const { source, cible, type } of lireLesReglesDAlias(regles)) {
+    const cle = JSON.stringify([source, type]);
+    const groupe = groupes.get(cle) ?? { source, type, cibles: [] };
+    groupe.cibles.push(cible);
+    groupes.set(cle, groupe);
+  }
+  return [...groupes.values()];
+}
+
+/** Le compte d'une règle cochée, avec l'union des cibles admises dans chaque mode. */
+export function compterLaRegleDAlias(catalogue: CatalogueDeReference, regles: readonly RegleDAlias[]): { alias: number; sur: number } {
+  const [regle] = regrouperLesReglesDAlias(regles);
+  if (!regle) return { alias: 0, sur: 0 };
+  const cibles = new Set(regle.cibles.flatMap((nom) => collectionsLues(catalogue, nom).map(({ cle }) => cle)));
+  const variables = presentes(catalogue, new Set(collectionsLues(catalogue, regle.source).map(({ cle }) => cle))).filter((variable) => regle.type === null || variable.type === regle.type);
+  return { alias: variables.filter((variable) => {
+    const modes = collectionParCle(catalogue, variable.collection)?.modes ?? [];
+    return modes.length > 0 && modes.every(({ id }) => visee(catalogue, variable, id, cibles));
+  }).length, sur: variables.length };
+}
+
+
+/** Les collections admises par le constat, dans l'ordre que la règle regroupée a rangé. */
+export const lireLesCiblesDAlias = (constat: Constat): readonly string[] => typeof constat.faits.cibles === 'string' ? constat.faits.cibles.split(', ').filter(Boolean) : [];

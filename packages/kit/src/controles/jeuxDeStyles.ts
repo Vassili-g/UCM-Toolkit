@@ -20,7 +20,7 @@
  * un style et un champ, ou une variable et un mode. Aucun constat ne porte de correction.
  */
 import type { StyleDeTexteLu, StyleLocalLu } from './styles.js';
-import { memeLongueur, pixelsDeLaLongueur } from './styles.js';
+import { memeLongueur, pixelsDeLaLongueur, lireUneCouleur, valeursParMode } from './styles.js';
 import { CHAMPS_DES_STYLES } from '../referentiel/architecture.js';
 import { collectionParCle, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
@@ -50,7 +50,7 @@ const CLES_DES_CHAMPS: readonly string[] = CHAMPS_DE_JEU.map(({ cle }) => cle);
 export interface ExceptionDeStyle { readonly style: string; readonly champ: ChampDeJeu }
 /** Un écart que le designer garde sur un texte : `variable` est le nom entier (collection comprise), `mode` le nom du mode. */
 export interface ExceptionDEspace { readonly variable: string; readonly mode: string }
-export type ExceptionDeJeu = ExceptionDeStyle | ExceptionDEspace;
+export type ExceptionDeJeu = ExceptionDeStyle | ExceptionDEspace | { readonly transparente: string };
 
 /** Le choix rangé à la racine du document : une seule liste de champs pour toute la library. */
 export interface ChoixDesJeux {
@@ -239,7 +239,7 @@ export function controlerLesEspaces(catalogue: CatalogueDeReference, choix: Choi
   if (catalogue.architecture !== 'libre' || !choix.espaces) return [];
   return textesDuFichier(catalogue).filter(({ texte }) => ESPACE_AU_BORD.test(texte)).flatMap(({ variable, mode, texte }) => {
     const nom = cheminDe(catalogue, variable);
-    const gardee = choix.exceptions.some((exception) => !estUneException(exception) && exception.variable === nom && exception.mode === mode);
+    const gardee = choix.exceptions.some((exception) => !estUneException(exception) && 'variable' in exception && exception.variable === nom && exception.mode === mode);
     if (gardee && options.gardes !== true) return [];
     return [{
       id: `C63:${variable.cle}:texte-avec-espace:${mode}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
@@ -250,7 +250,7 @@ export function controlerLesEspaces(catalogue: CatalogueDeReference, choix: Choi
 
 // ---------- Le rangement ----------
 
-const cleDeLException = (exception: ExceptionDeJeu): string => (estUneException(exception) ? `style:${exception.style}:${exception.champ}` : `variable:${exception.variable}:${exception.mode}`);
+const cleDeLException = (exception: ExceptionDeJeu): string => ('transparente' in exception ? `transparente:${exception.transparente}` : estUneException(exception) ? `style:${exception.style}:${exception.champ}` : `variable:${exception.variable}:${exception.mode}`);
 
 /** Lit un choix rangé en JSON : une forme invalide est écartée, les champs gardent l'ordre de l'écran, les exceptions sont uniques et triées. */
 export function lireLeChoixDesJeux(brut: unknown): ChoixDesJeux {
@@ -260,8 +260,8 @@ export function lireLeChoixDesJeux(brut: unknown): ChoixDesJeux {
   const vues = new Map<string, ExceptionDeJeu>();
   for (const entree of Array.isArray(exceptions) ? exceptions : []) {
     if (!entree || typeof entree !== 'object') continue;
-    const { style, champ, variable, mode } = entree as Record<string, unknown>;
-    const exception: ExceptionDeJeu | null = typeof style === 'string' && style !== '' && typeof champ === 'string' && CLES_DES_CHAMPS.includes(champ) ? { style, champ: champ as ChampDeJeu }
+    const { style, champ, variable, mode, transparente } = entree as Record<string, unknown>;
+    const exception: ExceptionDeJeu | null = typeof transparente === 'string' && transparente !== '' ? { transparente } : typeof style === 'string' && style !== '' && typeof champ === 'string' && CLES_DES_CHAMPS.includes(champ) ? { style, champ: champ as ChampDeJeu }
       : typeof variable === 'string' && variable !== '' && typeof mode === 'string' && mode !== '' ? { variable, mode } : null;
     if (exception !== null) vues.set(cleDeLException(exception), exception);
   }
@@ -286,7 +286,7 @@ export const cocherLesEspaces = (choix: ChoixDesJeux, coche: boolean): ChoixDesJ
 
 /** Range une exception quand sa règle est cochée (le champ, ou les espaces) ; sinon le choix ne change pas. */
 export function ajouterUneExceptionDeJeu(choix: ChoixDesJeux, exception: ExceptionDeJeu): ChoixDesJeux {
-  const active = estUneException(exception) ? choix.champs.includes(exception.champ) : choix.espaces;
+  const active = 'transparente' in exception ? true : estUneException(exception) ? choix.champs.includes(exception.champ) : choix.espaces;
   return active ? lireLeChoixDesJeux({ ...choix, exceptions: [...choix.exceptions, exception] }) : choix;
 }
 
@@ -294,4 +294,22 @@ export function ajouterUneExceptionDeJeu(choix: ChoixDesJeux, exception: Excepti
 export function retirerUneExceptionDeJeu(choix: ChoixDesJeux, exception: ExceptionDeJeu): ChoixDesJeux {
   const cle = cleDeLException(exception);
   return lireLeChoixDesJeux({ ...choix, exceptions: choix.exceptions.filter((autre) => cleDeLException(autre) !== cle) });
+}
+
+/** Les couleurs invisibles dans chaque mode, sans déclaration en structure libre. */
+export function controlerLesCouleursTransparentes(catalogue: CatalogueDeReference, choix: ChoixDesJeux = SANS_CHOIX_DE_JEUX, options: { readonly gardes?: boolean } = {}): Constat[] {
+  if (catalogue.architecture !== 'libre') return [];
+  return catalogue.variables.flatMap((variable): Constat[] => {
+    if (variable.etat !== 'presente' || variable.type !== 'COLOR') return [];
+    const collection = collectionParCle(catalogue, variable.collection);
+    if (!collection || collection.etat !== 'lue' || collection.modes.length === 0) return [];
+    const valeurs = valeursParMode(catalogue, variable, lireUneCouleur, (a, b) => a.a === b.a, 0, new Set(), (couleur, opacite) => ({ ...couleur, a: (couleur.a ?? 1) * opacite }));
+    if (!collection.modes.every(({ id }) => valeurs[id]?.a === 0)) return [];
+    const nom = cheminDe(catalogue, variable);
+    const gardee = choix.exceptions.some(exception => 'transparente' in exception && exception.transparente === nom);
+    if (gardee && !options.gardes) return [];
+    return [{ id: `C63:${variable.cle}:couleur-transparente`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [], faits: {
+      genre: 'couleur-transparente', variable: nom, cle: variable.cle, modes: collection.modes.length, ...(gardee ? FAIT_GARDE : {}),
+    } }];
+  });
 }

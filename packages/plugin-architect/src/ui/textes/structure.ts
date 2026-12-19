@@ -58,6 +58,9 @@ export const TEXTES_STRUCTURE = {
   couleurSansAlias: 'Cette couleur du thème n’est liée à aucune variable.',
   // Les règles d'alias entre collections de la Configuration (P46, 5.7-C) : une phrase pour la valeur saisie, une pour l'alias d'une autre collection, une pour la règle choisie.
   aliasAttendu: {
+    intertitre: (saisis: readonly string[], ailleurs: readonly string[], nombre: number): string => {
+      return `${[...(saisis.length ? [`Saisies dans ${liste(saisis)}`] : []), ...(ailleurs.length ? [`Alias ailleurs dans ${liste(ailleurs)}`] : [])].join(', ')} (${nombre} variable${nombre > 1 ? 's' : ''})`;
+    },
     saisie: (couleur: boolean, modes: readonly string[]): string => `${couleur ? 'Cette couleur' : 'Cette variable'} a une valeur saisie directement ${dansLesModes(modes)}.`,
     ailleurs: (couleur: boolean, modes: readonly string[]): string => `${couleur ? 'Cette couleur' : 'Cette variable'} est un alias d’une variable d’une autre collection ${dansLesModes(modes)}.`,
     regle: (couleur: boolean): { readonly debut: string; readonly milieu: string; readonly fin: string } => ({
@@ -90,6 +93,12 @@ export const TEXTES_STRUCTURE = {
     garderCetteDifferencePour: (nom: string): string => `Garder cette différence : ${nom}`,
   },
   // Les jeux de styles et les textes des variables de la Configuration (P46, 5.14) : le style dont un champ coché diffère, le texte avec une espace au bord.
+  couleurTransparente: {
+    phrase: (nombre: number): string => `Cette couleur est transparente ${nombre === 1 ? 'dans son mode' : `dans les ${NOMBRES_EN_LETTRES[nombre] || nombre} modes`}. Un fill ou un stroke lié à cette variable ne se voit pas.`,
+    geste: 'Donnez-lui une opacité dans la fenêtre Variables ou cliquez sur « Garder cette couleur » si elle est voulue',
+    garder: 'Garder cette couleur',
+    garderPour: (nom: string): string => `Garder cette couleur : ${nom}`,
+  },
   jeuDeStyles: {
     /** Pour chaque champ : sujet de la phrase, complément, « le même », « identique », participe de « lié à » et fin du geste (« elle est voulue »). */
     champs: {
