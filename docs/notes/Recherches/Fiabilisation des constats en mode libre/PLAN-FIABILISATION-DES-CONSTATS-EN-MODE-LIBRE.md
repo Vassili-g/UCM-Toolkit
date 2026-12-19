@@ -27,69 +27,69 @@ Agents : Codex `gpt-6.1-sol` effort `medium` pour un lot isolé aux tests clairs
 - [ ] 1.7 R2. Les candidats d'un C95 se classent par le scope Figma qui admet le champ, sans lire aucun nom et sans en retirer aucun.
   - Fichiers : `packages/kit/src/controles/styles.ts` (`candidatsDuChamp`). Dépend de : rien. Agent : Codex, effort `medium`.
 
-## Étape 2. Corrections exactes sans maquette
-
-- [ ] 2.1 R7. Correction décochée « Citer `sombre/…` » d'un `alias-entre-groupes` quand le même chemin existe dans l'autre groupe, par l'écriture `alias-de-mode` existante. Les cartes se regroupent par variable citée (41 constats, 21 cartes sur le rapport du 19 décembre ; le même chemin existe pour les 41).
-  - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`, `packages/plugin-architect/src/ecriture/structure.ts`. Dépend de : 1.4, même fichier. Agent : Codex, effort `high`.
-- [ ] 2.2 R10. Correction décochée vers la valeur ou la variable des autres jeux quand `autresDAccord` vaut `oui`.
-  - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts`, l'écriture des liaisons de style de `ecriture/structure.ts`. Dépend de : rien. Agent : Codex, effort `high`.
-- [ ] 2.3 R9. Une carte par variable pour une valeur à espace, et la correction « Retirer l'espace ».
-  - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts` (`controlerLesEspaces`). Dépend de : 2.2 (même fichier). Agent : Codex, effort `medium`.
-- [ ] 2.4 R12. Nom compatible CSS proposé pour un nom publié hors de `[a-z0-9_-]`, correction décochée.
-  - Fichiers : `packages/kit/src/nommage/calcul.ts`, Nomenclature d'Architect. Dépend de : `35e3b7a2` (L12 de P46). Agent : Codex, effort `medium`.
-- [ ] 2.5 R5. Un C95 sans candidat devient « à vérifier » avec « Garder tel quel », sur le modèle du C30 hors UCM. Le geste vaut aussi pour un champ d'espacement ou d'ombre sans candidat (16 champs sur le rapport du 19 décembre).
-  - Fichiers : `packages/kit/src/controles/styles.ts`, textes du C95. Dépend de : 1.7 (même fichier). Agent : Codex, effort `medium`.
-
-## Étape 3. Jeux de styles par mode
-
-- [ ] 3.1 Maquette de la déclaration E : case « Les jeux suivent les modes de {collection} » pré-cochée quand les noms sont égaux, association d'un jeu à un mode à la main sinon, et carte de correction d'un jeu (Q1 de la recherche).
-  - Dépend de : rien. Agent : la conversation principale.
-- [ ] 3.2 R6. Correction cochée qui lie les champs des styles d'un jeu à la variable désignée par la règle des jeux et des modes et par le scope ; une question pour deux candidats. Aucun mot du nom n'est lu. Sur le rapport du 19 décembre, la règle ferme 42 des 108 cartes C95 de texte ; le dossier commun au style et à la variable ne sert qu'à pré-remplir l'association (Q6).
-  - Fichiers : `packages/kit/src/controles/styles.ts`, `packages/kit/src/controles/jeuxDeStyles.ts`, la Configuration de l'onglet Library. Dépend de : 3.1, 1.7, Q6. Agent : `implementeur-exigeant`.
-- [ ] 3.3 R13. Constat « à vérifier » quand des jeux de styles portent les mêmes liaisons.
-  - Dépend de : 3.2. Agent : Codex, effort `medium`.
-
-## Étape 4. Après les lots L7 et L8 de P46
-
-- [ ] 4.1 R11. Le candidat du dossier de palette qui porte le nom du mode devient une correction décochée.
-  - Fichiers : `packages/kit/src/controles/aliasEntreCollections.ts`. Dépend de : lots L7 et L8 de P46. Agent : Codex, effort `medium`.
-
-## Étape 5. Vérification et publication
-
-- [ ] 5.1 Rejeu des deux exports de la library de référence : comptes par genre avant et après, nombre de gestes du designer avant et après (case 6.1), aucune correction fausse, une library inventée sans défaut sans constat.
-  - Dépend de : étapes 1 à 4, 6 et 7. Agent : `verificateur` pour les commandes, la conversation principale pour le jugement.
-- [ ] 5.2 Publication du kit, de la CLI et de l'adaptateur (skill `publier-paquets`), puis `npm run build:plugin -- architect`.
-  - Dépend de : 5.1. Agent : la conversation principale.
-- [ ] 5.3 (mainteneur) Recette dans Figma sur la library de référence.
-  - Dépend de : 5.2. Agent : le mainteneur.
-  - Reprend les recettes 3.5 et 6.2 de P46, archivée le 19 décembre : sur un fichier déclaré en structure libre et relié à la library du client, analyser Button, appliquer, puis vérifier quelques variantes ; relire le mode Tokens d'une library en structure libre (règle d'alias à plusieurs cibles, cartes alias-attendu groupées par modes, couleur transparente dans Valeurs).
-
-## Étape 6. Analyse du rapport téléchargé dans Figma
+## Étape 2. Analyse du rapport téléchargé dans Figma
 
 Le rapport du mode Tokens téléchargé le 19 décembre sur la library de référence rend 404 constats et 67 corrections : 249 `alias-attendu`, 112 C95, 41 `alias-entre-groupes`. Le rejeu du 18 décembre en comptait 245. L'étape juge chaque forme de constat sur quatre questions : constat légitime ou défaut du moteur, regroupement possible, phrase compréhensible par le designer, correction automatique possible. Le rapport, les motifs et l'analyse restent dans `_local/p58/analyse/`, car ils citent des noms du client. Une règle tirée de l'analyse ne lit aucun mot d'un nom (Q1 de la recherche).
 
-- [x] 6.1 (analyse locale, `_local/p58/analyse/`) Motifs du rapport. Un script range les constats par code, genre, collection et cibles, nombre de cibles, forme des modes et nombre de candidats. Pour chaque motif, il donne l'effectif, 3 à 5 exemples et la phrase que voit le designer. Il compte, par le catalogue du relevé, les candidats de même type et de même valeur dans les collections cibles : un seul candidat donne une correction exacte, plusieurs un classement par scope, aucun une question. Il compte les gestes du designer, un Appliquer par lot de corrections et une réponse par question.
-  - Dépend de : rien. Agent : agent Sonnet, dans le même appel que 6.2.
-- [x] 6.2 (analyse locale, `_local/p58/analyse/`) Analyse de chaque motif. Pour chaque motif : constat légitime ou défaut du moteur, avec la ligne de code en cause ; regroupement avec d'autres motifs ; phrase claire ou phrase à réécrire ; correction automatique, avec sa règle, son nombre de candidats et le nombre de constats qu'elle ferme. Chaque motif est rattaché à son entrée R1 à R13, ou marqué nouveau. Les décisions qui ferment le plus de constats passent en tête. Sortie : `motifs.json` et `ANALYSE-MOTIFS.md`.
-  - Dépend de : 6.1. Agent : agent Sonnet.
-- [x] 6.3 (11310208) Lots tirés de l'analyse. La conversation principale vérifie chaque défaut annoncé dans le code, puis range les propositions en cases : une proposition qui complète une case existante l'enrichit, une autre devient une case de l'étape 7, avec ses fichiers, sa dépendance et son agent.
-  - Dépend de : 6.2. Agent : la conversation principale.
-- [ ] 6.4 Rejeu sur deux ou trois design systems publics dont les tokens sont publiés (par exemple Material 3, Carbon, Primer), montés en fixtures avec leur licence. Un constat sur une library sans défaut est un faux positif ; le rejeu prouve aussi qu'aucune règle ne lit un nom.
+- [x] 2.1 (analyse locale, `_local/p58/analyse/`) Motifs du rapport. Un script range les constats par code, genre, collection et cibles, nombre de cibles, forme des modes et nombre de candidats. Pour chaque motif, il donne l'effectif, 3 à 5 exemples et la phrase que voit le designer. Il compte, par le catalogue du relevé, les candidats de même type et de même valeur dans les collections cibles : un seul candidat donne une correction exacte, plusieurs un classement par scope, aucun une question. Il compte les gestes du designer, un Appliquer par lot de corrections et une réponse par question.
+  - Dépend de : rien. Agent : agent Sonnet, dans le même appel que 2.2.
+- [x] 2.2 (analyse locale, `_local/p58/analyse/`) Analyse de chaque motif. Pour chaque motif : constat légitime ou défaut du moteur, avec la ligne de code en cause ; regroupement avec d'autres motifs ; phrase claire ou phrase à réécrire ; correction automatique, avec sa règle, son nombre de candidats et le nombre de constats qu'elle ferme. Chaque motif est rattaché à son entrée R1 à R13, ou marqué nouveau. Les décisions qui ferment le plus de constats passent en tête. Sortie : `motifs.json` et `ANALYSE-MOTIFS.md`.
+  - Dépend de : 2.1. Agent : agent Sonnet.
+- [x] 2.3 (11310208) Lots tirés de l'analyse. La conversation principale vérifie chaque défaut annoncé dans le code, puis range les propositions en cases : une proposition qui complète une case existante l'enrichit, une autre devient une case de l'étape 7, avec ses fichiers, sa dépendance et son agent.
+  - Dépend de : 2.2. Agent : la conversation principale.
+- [ ] 2.4 Rejeu sur deux ou trois design systems publics dont les tokens sont publiés (par exemple Material 3, Carbon, Primer), montés en fixtures avec leur licence. Un constat sur une library sans défaut est un faux positif ; le rejeu prouve aussi qu'aucune règle ne lit un nom.
   - Dépend de : rien. Agent : Codex, effort `medium`.
 
-## Étape 7. Lots tirés de l'analyse du 19 décembre
+## Étape 3. Lots tirés de l'analyse du 19 décembre
 
-L'analyse range les 404 constats en 16 motifs et y trouve 11 défauts du moteur. Le designer fait aujourd'hui 475 gestes pour vider le rapport ; les cases 2.1, 2.5, 3.2 et 7.1 à 7.5 en laissent 91. Chaque défaut a été relu dans le code. Les tests reproduisent chaque cas avec des noms inventés.
+L'analyse range les 404 constats en 16 motifs et y trouve 11 défauts du moteur. Le designer fait aujourd'hui 475 gestes pour vider le rapport ; les cases 4.1, 4.5, 5.2 et 3.1 à 3.5 en laissent 91. Chaque défaut a été relu dans le code. Les tests reproduisent chaque cas avec des noms inventés.
 
-Ordre de passage : 7.1 d'abord, car il retire 61 faux constats et fixe les candidats que lisent 7.2, 7.3, 7.5 et 2.1 ; puis 1.8, qui donne le rejeu fidèle ; puis 7.2, 7.3, 2.1, 7.4 et 7.5.
+Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candidats que lisent 3.2, 3.3, 3.5 et 4.1 ; puis 1.8, qui donne le rejeu fidèle ; puis 3.2, 3.3, 4.1, 3.4 et 3.5.
 
-- [ ] 7.1 (en cours : Codex) Moteur des candidats d'alias, corrections exactes. Une variable dont aucune collection cible ne porte le type n'est pas jugée : une règle sans type ne visait jusqu'ici que les nombres de la cible et jugeait aussi les textes et les booléens (43 faux constats). Un alias qui aboutit dans une collection cible en passant par une variable de la collection qui cite est admis (18 faux constats). Une cible de la même collection se compare dans le même mode, non dans le mode par défaut de sa collection. Deux variables de même valeur ne se proposent plus l'une l'autre en alias, ce qui formerait une boucle.
+- [ ] 3.1 (en cours : Codex) Moteur des candidats d'alias, corrections exactes. Une variable dont aucune collection cible ne porte le type n'est pas jugée : une règle sans type ne visait jusqu'ici que les nombres de la cible et jugeait aussi les textes et les booléens (43 faux constats). Un alias qui aboutit dans une collection cible en passant par une variable de la collection qui cite est admis (18 faux constats). Une cible de la même collection se compare dans le même mode, non dans le mode par défaut de sa collection. Deux variables de même valeur ne se proposent plus l'une l'autre en alias, ce qui formerait une boucle.
   - Fichiers : `packages/kit/src/controles/aliasEntreCollections.ts` (`controlerLesAliasAttendus`, `constatDeLaRegle`, `candidatsDeLaValeur`, `visee`). Dépend de : rien. Agent : Codex, effort `medium` (quota de la semaine à 6 %).
-- [ ] 7.2 Étage du bas d'une règle à plusieurs cibles. Quand les candidats d'un mode se répartissent sur deux étages d'alias, la variable qui ne cite aucune autre cible devient la correction, cochée (Q5). Une question restante ne liste que les candidats d'un même étage, au lieu des 270 d'aujourd'hui.
-  - Fichiers : `packages/kit/src/controles/aliasEntreCollections.ts`. Dépend de : 7.1 (même fichier), Q5. Agent : Codex, effort `high`.
-- [ ] 7.3 Sorties des cartes `alias-attendu`. Une correction exacte vers une variable de même valeur arrive cochée, car le rendu ne change pas (23 corrections). Une carte sans candidat offre « Garder tel quel » (71 constats). Les cartes d'une même règle et d'un même état de modes se regroupent.
-  - Fichiers : `packages/plugin-architect/src/ui/structure/lecture.ts`, `packages/plugin-architect/src/ui/structure/carte.ts`, la liste des gestes Garder. Dépend de : 7.1. Agent : Codex, effort `high`.
-- [ ] 7.4 Textes des cartes d'alias et de couleur transparente. La carte nomme la collection visée et ne dit plus « une autre collection » quand l'alias reste dans la même collection. Le chemin d'une variable de structure libre garde le nom de sa collection, sans le rôle UCM que `cheminComplet` déduit du nom. La couleur transparente dit « remplissage ou contour ».
-  - Fichiers : `packages/plugin-architect/src/ui/textes/structure.ts`, `packages/kit/src/controles/catalogue.ts` (`cheminComplet`). Dépend de : 7.1. Agent : Codex, effort `medium`, avec la skill `rediger-diagnostics-ucm`.
-- [ ] 7.5 Écriture d'un alias vers une library distante et sur un alias existant hors UCM (Q9). Historique annule l'écriture. Un test rejoue Appliquer sur un double de Figma.
-  - Fichiers : `packages/plugin-architect/src/ecriture/structure.ts`. Dépend de : Q9, 7.3. Agent : Codex, effort `high`.
+- [ ] 3.2 Étage du bas d'une règle à plusieurs cibles. Quand les candidats d'un mode se répartissent sur deux étages d'alias, la variable qui ne cite aucune autre cible devient la correction, cochée (Q5). Une question restante ne liste que les candidats d'un même étage, au lieu des 270 d'aujourd'hui.
+  - Fichiers : `packages/kit/src/controles/aliasEntreCollections.ts`. Dépend de : 3.1 (même fichier), Q5. Agent : Codex, effort `high`.
+- [ ] 3.3 Sorties des cartes `alias-attendu`. Une correction exacte vers une variable de même valeur arrive cochée, car le rendu ne change pas (23 corrections). Une carte sans candidat offre « Garder tel quel » (71 constats). Les cartes d'une même règle et d'un même état de modes se regroupent.
+  - Fichiers : `packages/plugin-architect/src/ui/structure/lecture.ts`, `packages/plugin-architect/src/ui/structure/carte.ts`, la liste des gestes Garder. Dépend de : 3.1. Agent : Codex, effort `high`.
+- [ ] 3.4 Textes des cartes d'alias et de couleur transparente. La carte nomme la collection visée et ne dit plus « une autre collection » quand l'alias reste dans la même collection. Le chemin d'une variable de structure libre garde le nom de sa collection, sans le rôle UCM que `cheminComplet` déduit du nom. La couleur transparente dit « remplissage ou contour ».
+  - Fichiers : `packages/plugin-architect/src/ui/textes/structure.ts`, `packages/kit/src/controles/catalogue.ts` (`cheminComplet`). Dépend de : 3.1. Agent : Codex, effort `medium`, avec la skill `rediger-diagnostics-ucm`.
+- [ ] 3.5 Écriture d'un alias vers une library distante et sur un alias existant hors UCM (Q9). Historique annule l'écriture. Un test rejoue Appliquer sur un double de Figma.
+  - Fichiers : `packages/plugin-architect/src/ecriture/structure.ts`. Dépend de : Q9, 3.3. Agent : Codex, effort `high`.
+
+## Étape 4. Corrections exactes sans maquette
+
+- [ ] 4.1 R7. Correction décochée « Citer `sombre/…` » d'un `alias-entre-groupes` quand le même chemin existe dans l'autre groupe, par l'écriture `alias-de-mode` existante. Les cartes se regroupent par variable citée (41 constats, 21 cartes sur le rapport du 19 décembre ; le même chemin existe pour les 41).
+  - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`, `packages/plugin-architect/src/ecriture/structure.ts`. Dépend de : 1.4, même fichier. Agent : Codex, effort `high`.
+- [ ] 4.2 R10. Correction décochée vers la valeur ou la variable des autres jeux quand `autresDAccord` vaut `oui`.
+  - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts`, l'écriture des liaisons de style de `ecriture/structure.ts`. Dépend de : rien. Agent : Codex, effort `high`.
+- [ ] 4.3 R9. Une carte par variable pour une valeur à espace, et la correction « Retirer l'espace ».
+  - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts` (`controlerLesEspaces`). Dépend de : 4.2 (même fichier). Agent : Codex, effort `medium`.
+- [ ] 4.4 R12. Nom compatible CSS proposé pour un nom publié hors de `[a-z0-9_-]`, correction décochée.
+  - Fichiers : `packages/kit/src/nommage/calcul.ts`, Nomenclature d'Architect. Dépend de : `35e3b7a2` (L12 de P46). Agent : Codex, effort `medium`.
+- [ ] 4.5 R5. Un C95 sans candidat devient « à vérifier » avec « Garder tel quel », sur le modèle du C30 hors UCM. Le geste vaut aussi pour un champ d'espacement ou d'ombre sans candidat (16 champs sur le rapport du 19 décembre).
+  - Fichiers : `packages/kit/src/controles/styles.ts`, textes du C95. Dépend de : 1.7 (même fichier). Agent : Codex, effort `medium`.
+
+## Étape 5. Jeux de styles par mode
+
+- [ ] 5.1 Maquette de la déclaration E : case « Les jeux suivent les modes de {collection} » pré-cochée quand les noms sont égaux, association d'un jeu à un mode à la main sinon, et carte de correction d'un jeu (Q1 de la recherche).
+  - Dépend de : rien. Agent : la conversation principale.
+- [ ] 5.2 R6. Correction cochée qui lie les champs des styles d'un jeu à la variable désignée par la règle des jeux et des modes et par le scope ; une question pour deux candidats. Aucun mot du nom n'est lu. Sur le rapport du 19 décembre, la règle ferme 42 des 108 cartes C95 de texte ; le dossier commun au style et à la variable ne sert qu'à pré-remplir l'association (Q6).
+  - Fichiers : `packages/kit/src/controles/styles.ts`, `packages/kit/src/controles/jeuxDeStyles.ts`, la Configuration de l'onglet Library. Dépend de : 5.1, 1.7, Q6. Agent : `implementeur-exigeant`.
+- [ ] 5.3 R13. Constat « à vérifier » quand des jeux de styles portent les mêmes liaisons.
+  - Dépend de : 5.2. Agent : Codex, effort `medium`.
+
+## Étape 6. Candidat du dossier de palette
+
+- [ ] 6.1 R11. Le candidat du dossier de palette qui porte le nom du mode devient une correction décochée.
+  - Fichiers : `packages/kit/src/controles/aliasEntreCollections.ts`. Dépend de : lots L7 et L8 de P46. Agent : Codex, effort `medium`.
+
+## Étape 7. Vérification et publication
+
+- [ ] 7.1 Rejeu des deux exports de la library de référence : comptes par genre avant et après, nombre de gestes du designer avant et après (case 2.1), aucune correction fausse, une library inventée sans défaut sans constat.
+  - Dépend de : étapes 1 à 6. Agent : `verificateur` pour les commandes, la conversation principale pour le jugement.
+- [ ] 7.2 Publication du kit, de la CLI et de l'adaptateur (skill `publier-paquets`), puis `npm run build:plugin -- architect`.
+  - Dépend de : 7.1. Agent : la conversation principale.
+- [ ] 7.3 (mainteneur) Recette dans Figma sur la library de référence.
+  - Dépend de : 7.2. Agent : le mainteneur.
+  - Reprend les recettes 3.5 et 6.2 de P46, archivée le 19 décembre : sur un fichier déclaré en structure libre et relié à la library du client, analyser Button, appliquer, puis vérifier quelques variantes ; relire le mode Tokens d'une library en structure libre (règle d'alias à plusieurs cibles, cartes alias-attendu groupées par modes, couleur transparente dans Valeurs).
