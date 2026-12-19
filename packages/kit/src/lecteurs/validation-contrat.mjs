@@ -1146,6 +1146,13 @@ function validerVersion8(contrat, invalides, capacites, formeDuSizing) {
   const axes = Array.isArray(contrat?.structure?.variantAxes)
     ? contrat.structure.variantAxes
     : [];
+  // FORMAT.md : `props.<axe>` et `variantAxes` ne divergent pas. Sans sa prop, un axe
+  // laisse le code sans rien à comparer, et le contrat cassé passerait pour conforme.
+  const axeDEtats = contrat?.stateModel?.axis;
+  for (const axe of axes) {
+    if (!estTexte(axe) || axe === axeDEtats) continue;
+    if (contrat?.props?.[axe]?.type !== "enum") invalides.push(`props.${axe}`);
+  }
   const variants = Array.isArray(contrat?.variants) ? contrat.variants : [];
   if (variants.length === 0) invalides.push("variants");
   const signatures = new Set();

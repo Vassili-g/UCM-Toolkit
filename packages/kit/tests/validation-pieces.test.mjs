@@ -568,3 +568,23 @@ test("15.1 : le schéma accepte le compte omis et refuse un compte qui n'est pas
     assert.equal(valider(contrat), false, type);
   }
 });
+
+test("chaque axe de variante hors états a sa prop enum, chez l'hôte et dans une pièce (P22 13.1, critère 7)", () => {
+  assert.deepEqual(champsInvalidesDuContrat(BASES_15.axes()), []);
+
+  const sansProps = BASES_15.axes();
+  delete sansProps.props;
+  assert.ok(champsInvalidesDuContrat(sansProps).includes("props.size"));
+
+  const autreType = BASES_15.axes();
+  autreType.props.size = { type: "boolean" };
+  assert.ok(champsInvalidesDuContrat(autreType).includes("props.size"));
+
+  const pieceSansProp = BASES_15.axes();
+  const [nom, piece] = Object.entries(pieceSansProp.pieces).find(([, p]) => p.structure?.variantAxes?.includes("position"));
+  delete piece.props.position;
+  assert.ok(
+    champsInvalidesDuContrat(pieceSansProp).some((champ) => champ.includes(nom) && champ.endsWith("props.position")),
+    JSON.stringify(champsInvalidesDuContrat(pieceSansProp)),
+  );
+});
