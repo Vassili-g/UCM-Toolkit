@@ -151,11 +151,11 @@ Les lots des déclarations validées viennent ensuite, dans l'ordre des vagues d
 
 ## Étape 6. Recette de la phase 2
 
-- [ ] 6.1 Le relevé de référence rejoué par le kit : chaque défaut retenu a son constat.
+- [x] 6.1 (aa863a35 : L1 et L12 ; 7a1280fe, kit 0.21.56 : L7, L8 et L9) Le relevé de référence rejoué par le kit : chaque défaut retenu a son constat.
   - Dépend de : 5.7, car 12 des 13 défauts du relevé appartiennent aux vagues V2 à V4. Agent : la conversation principale.
   - Rejeu du 18 décembre (`_local/p46/recette-6.1/RAPPORT.md`) : 8 défauts couverts (L1, L2, L3, L4, L5, L8, L10, L12), 2 en partie (L6, L7), 3 absents (L9, L11, L13). L6 corrigé : 73043b9b, kit 0.21.54, 18 cartes ramenées à 6.
   - Décisions du mainteneur du 18 décembre : L9 reçoit une carte « À vérifier » du mode Tokens, sans correction (maquette puis lot). L11 et L13 sortent de P46 vers une piste de la vague V4. L7 et L8 : maquette puis lot, la règle d'alias de la déclaration C admet plusieurs collections cibles et la section des alias attendus se regroupe par mode. L1 : le nom proche se cherche aussi quand le dossier a été renommé. L12 : la liste « Noms publiés » sépare les 7 noms hors du sous-ensemble CSS des changements de casse ou de « _ ».
-  - L11 et L13 reportés à la piste P56 (`pistes.json`). Maquette de L7, L8 et L9 : [MAQUETTE-L7-L8-L9.html](./Maquettes/MAQUETTE-L7-L8-L9.html), 8 questions, toutes décidées en A par le mainteneur le 18 décembre, avec les 4 textes de L12. L1 et L12 livrés (aa863a35). Lots en cours sur Codex : 6.1-L8-L7 (règle à plusieurs cibles, cartes regroupées par modes) et 6.1-L9 (couleur transparente, catégorie Valeurs).
+  - L11 et L13 reportés à la piste P56 (`pistes.json`). Maquette de L7, L8 et L9 : [MAQUETTE-L7-L8-L9.html](./Maquettes/MAQUETTE-L7-L8-L9.html), 8 questions, toutes décidées en A par le mainteneur le 18 décembre, avec les 4 textes de L12. L1 et L12 livrés (aa863a35). L7 et L8 livrés par Codex dans 7a1280fe : règle à plusieurs cibles, cartes regroupées par modes, 1 264 cartes alias-attendu du relevé ramenées à 105. L9 livré dans le même commit : couleur transparente dans la catégorie Valeurs.
 - [ ] 6.2 (mainteneur) Recette dans Figma sur une library en structure libre.
   - Dépend de : 6.1. Agent : le mainteneur.
 
