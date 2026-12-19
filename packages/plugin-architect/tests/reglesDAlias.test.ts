@@ -20,6 +20,7 @@ import { traiter } from '../src/sandbox/configuration';
 import type { Contexte } from '../src/sandbox/contexte';
 import { oublierLaLectureGardee, traiterAvec, type Acces } from '../src/sandbox/structure';
 import { carteDeModes } from '../src/ui/structure/carte';
+import { lireLesConstats } from '../src/ui/structure/lecture';
 import { lireLesCategories } from '../src/ui/tokens/categories';
 import { atelierDEcriture, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
 import { accesDeStructure } from './outils/accesDeStructure';
@@ -161,9 +162,27 @@ test('sans correction, la carte à faire garde la phrase et le geste ; un alias 
   const categories = lireLesCategories({ nomenclature: null, constats: message.constats, corrections: message.corrections, noms: { nom: () => null, cle: () => null }, partielle: false, horsUcm: true });
   const [{ constat }] = categories.find(({ id }) => id === 'alias')!.cartes as unknown as [{ constat: { phrase: unknown[]; statut: string } }];
   const texte = JSON.stringify(constat.phrase);
-  assert.ok(texte.includes('est un alias d’une variable d’une autre collection dans le mode clair.'));
+  assert.ok(texte.includes('est un alias d’une variable hors de '));
+  assert.ok(texte.includes('dans le mode clair.'));
+  assert.ok(texte.includes('Vous avez choisi que chaque couleur de '));
+  assert.ok(texte.includes('"chemin":"Couleurs"'));
   assert.equal(constat.statut, 'Remplacez l’alias par un alias de Couleurs dans ce mode');
 });
+
+test('un alias interne hors des collections choisies nomme toutes les cibles sans valeur saisie', async () => {
+  const c = catalogue();
+  c.variables.find(({ cle }) => cle === 'fond')!.valeurs = { clair: { valeur: BLEU }, sombre: { valeur: BLEU } };
+  c.variables.find(({ cle }) => cle === 'visite')!.valeurs = { clair: { alias: 'fond' }, sombre: { alias: 'b500' } };
+  const { message } = await lire({ reglesDAlias: () => [regle], catalogueLibre: async () => c });
+  const [constat] = attendus(message);
+  assert.ok(constat);
+  const [carte] = lireLesConstats([{ ...constat, faits: { ...constat.faits, cibles: 'Azur, Ocre', nombreDeCibles: 2 } }], { nom: () => null, cle: () => null });
+  const texte = carte.phrase.map((morceau) => typeof morceau === 'string' ? morceau : morceau.chemin).join('');
+  assert.ok(texte.includes('Cette couleur est un alias d’une variable hors de Azur et Ocre dans le mode clair.'), texte);
+  assert.ok(texte.includes('Vous avez choisi que chaque couleur de Mode soit un alias d’une variable de Azur ou de Ocre.'), texte);
+  assert.equal(texte.includes('valeur saisie'), false);
+});
+
 
 // ---------- L'écriture : l'alias dans le bon mode, au journal ----------
 

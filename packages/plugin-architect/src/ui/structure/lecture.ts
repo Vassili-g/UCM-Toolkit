@@ -330,7 +330,7 @@ function phraseDUnAliasAttendu(constat: Constat): readonly Morceau[] {
   const regle = T.regle(couleur);
   return [
     ...(saisis.length === 0 ? [] : [T.saisie(couleur, saisis)]),
-    ...(ailleurs.length === 0 ? [] : [`${saisis.length === 0 ? '' : ' '}${T.ailleurs(couleur, ailleurs)}`]),
+    ...(ailleurs.length === 0 ? [] : morceauxCites(`${saisis.length === 0 ? '' : ' '}${T.ailleurs(couleur, ailleurs, lireLesCiblesDAlias(constat))}`)),
     ` ${regle.debut}`, { chemin: fait(constat, 'collection') }, regle.milieu, ...phraseDesCibles(lireLesCiblesDAlias(constat)), regle.fin,
     ...(constat.question === undefined ? [] : [` ${T.plusieurs.debut}`, ...phraseDesCibles(lireLesCiblesDAlias(constat)), T.plusieurs.fin]),
   ];
