@@ -130,3 +130,15 @@ L'étude cherche au moins ces questions, et toute autre qu'elle trouve :
 - Les angles morts trouvés, avec leur cas concret.
 - Une recommandation classée, et la forme exacte de la solution recommandée : champs, règle d'écriture, règle de lecture, point de restitution, version du contrat, lecteurs à changer, tests à écrire d'abord.
 - Les questions que seul le mainteneur peut trancher, chacune avec une recommandation.
+
+## 9. Décision du 19/12/2026
+
+Le mainteneur juge la factorisation sur la précision du contrat, sa facilité de lecture et une optimisation intelligente, pas sur la compression, et délègue la décision. Après la critique de Codex ([CRITIQUE-FACTORISATION-CODEX.md](./CRITIQUE-FACTORISATION-CODEX.md)), la décision est S0 : aucune factorisation.
+
+- La meilleure solution, S7, garde tous les faits sans en ajouter : elle ne gagne aucune précision.
+- Elle ajoute un saut par renvoi, de `valuesRef` vers la table `pieceValues`, quand la forme 15.0 a choisi le renvoi complet pour qu'un lecteur ne recompose rien (D4).
+- Le gain brut vaut 9 324 octets sur Button, 66 sur StressTest et 0 sur Icon, Alert et TileLink. Le gain gzip vaut 30 octets sur Button, et le banc grossit de 928 octets gzip.
+- Elle coûterait un contrat 16.0, la migration des consommateurs avant l'Exporter, un déplieur public du kit et l'épreuve de 13 lecteurs.
+- Les cinq reconstructions à froid de P22 (12.11, 12.20) n'ont montré aucune gêne due à cette répétition.
+
+La question se rouvre quand un contrat réel porte des `values` répétées qui dépassent 20 % de sa taille brute et 20 000 octets, ou quand un agent consommateur montre une gêne due à elles. S7 est alors la forme de départ, avec ses tests (critique, section 7). D4 et D23 restent à P57, comme défauts de l'aide au développeur.
