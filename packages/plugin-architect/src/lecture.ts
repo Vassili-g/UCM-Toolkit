@@ -617,7 +617,9 @@ export function mesurerLePortDeLecture(variables: PortDeLecture): PortDeLecture 
 
 /**
  * Les phases que le mode Tokens mesure. Une phase englobante (`PHASES_ENGLOBANTES`) contient d'autres phases du journal : additionner
- * leurs durées compterait deux fois le même travail. `controler-le-catalogue` et `controler-l-integrite` sont les contrôles de structure.
+ * leurs durées compterait deux fois le même travail. `controler-le-catalogue` et `controler-l-integrite` sont les contrôles de structure d'un
+ * fichier UCM ; hors UCM, `structure-genres`, `structure-alias`, `structure-jeux`, `structure-paires` et `structure-styles` notent les étapes des contrôles
+ * (menées par le Worker ou le sandbox, avec `voie`), `structure-catalogue` et la lecture des styles sont des lectures de Figma.
  */
 export type PhaseDeTokens =
   | 'structure-catalogue' | 'structure-styles' | 'structure-jeux' | 'structure-paires' | 'structure-alias' | 'structure-genres'

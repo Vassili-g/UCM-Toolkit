@@ -10,7 +10,9 @@
  * écriture dans Nomenclature, et n'omet que les rôles que le fichier n'ignore pas. Un constat ignoré par son identifiant n'est pas
  * rendu, ni sa correction ; une proposition retirée garde le constat sans correction. Hors UCM, la lecture ne rend que les constats des
  * styles (C95, C96) et les genres de C63 qui jugent un fait physique du fichier (`controlerLesGenresPhysiques`), sans correction, et les alias que les règles de la Configuration
- * attendent (`alias-attendu`, une correction par mode à valeur saisie) ;
+ * attendent (`alias-attendu`, une correction par mode à valeur saisie) ; le sandbox lit le catalogue, les styles et les choix rangés, et le Worker
+ * de l'interface juge le tout (`nomenclature/controlesHorsUcm.ts`), le sandbox le faisant lui-même quand le Worker manque, avec les mêmes constats dans le même ordre ;
+ * la réponse à la question d'un alias reste dans le sandbox ;
  * quand la lecture échoue, les listes sont vides. Le sandbox retient ces corrections, par identifiant : `appliquer-structure` n'écrit que celles-là
  * (`ecriture/structure.ts`), une opération à la fois, analyse comprise (une demande reçue pendant ce temps saute tout en
  * `occupe`). Le lot écrit, `structure-appliquee` part (avec les noms des variables créées que l'Historique ne pourra pas annuler), les corrections retenues sont oubliées et l'analyse d'un composant
@@ -43,7 +45,7 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { ajouterUneException, ajouterUneExceptionDeJeu, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesAliasAttendus, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, controlerLesStyles, corrigerLaQuestionDAlias, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, estUnEcartGarde, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition, styleADesChampsEnDur, styleADesLiaisonsAJuger } from '@ucm-kit/core/controles';
+import { ajouterUneException, ajouterUneExceptionDeJeu, corrigerLaQuestionDAlias, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, estUnEcartGarde, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition } from '@ucm-kit/core/controles';
 import type { CatalogueDeReference, ChoixDePaire, ChoixDesJeux, Constat, Correction, ExceptionDeJeu, ExceptionDeStyle, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
@@ -57,6 +59,7 @@ import { compterLesAppelsDuPort, idsDesLocales, lireLesVariables, mesurerUnePhas
 import { lireLesStylesLocaux, type PortDesStyles } from '../lectureDesStyles';
 import type { DemandeDeStructure, EchecDeLecture, IgnoresDeStructure } from '../messages/structure';
 import { creerControlesDistants, type ControlesDistants } from '../nomenclature/controlesDistants';
+import { constatsDesStylesLus } from '../nomenclature/controlesHorsUcm';
 import { fondClairDeLaRecetteDeFigma } from '../nomenclature/lectureFigma';
 import { fermerLaReprise, prendreLAcquisitionPourLaStructure, reperDesLectures, variablesDuCatalogue } from './acquisition';
 import { perimerApresUneEcriture, prendreLaPlaceDUneEcriture } from './analyse';
@@ -276,18 +279,18 @@ async function lireLesStyles(acces: Acces, contexte: Contexte): Promise<readonly
   try { return await acces.styles(contexte); } catch { return []; }
 }
 
-/** C95 et C96 des styles ; hors UCM, `lus` donne les styles déjà lus, pour que les jeux et ces contrôles partagent une seule lecture. */
-async function constatsDesStyles(acces: Acces, contexte: Contexte, catalogue: CatalogueDeReference | null, architecture: 'ucm' | 'libre', lus?: readonly StyleLocalLu[]): Promise<Constat[]> {
-  const styles = lus ?? await lireLesStyles(acces, contexte);
-  if (!styles.some(style => styleADesChampsEnDur(style) || styleADesLiaisonsAJuger(style, catalogue))) return [];
-  return controlerLesStyles({ styles, catalogue, architecture });
+/** C95 et C96 des styles d'un fichier UCM : le sandbox lit les styles, `constatsDesStylesLus` les juge. */
+async function constatsDesStyles(acces: Acces, contexte: Contexte, catalogue: CatalogueDeReference | null): Promise<Constat[]> {
+  return constatsDesStylesLus(await lireLesStyles(acces, contexte), catalogue, 'ucm');
 }
 
 /**
- * Les constats d'un fichier hors UCM : les genres physiques de C63 sur le catalogue du fichier, puis C95 et C96. Un catalogue illisible
- * ou refusé ne rend aucun genre de C63 et laisse les styles se juger sans catalogue.
+ * Les constats d'un fichier hors UCM : le sandbox lit le catalogue, les styles, les règles d'alias et les choix rangés dans le fichier, puis le Worker de
+ * l'interface les juge (`controlesDistants.ts`, `controlesHorsUcm.ts` : les genres physiques de C63, les alias attendus, les couleurs transparentes,
+ * les paires, C95 et C96, les jeux et les espaces). Sans Worker, ou quand il se replie, le sandbox mène les mêmes contrôles lui-même. Un catalogue
+ * illisible ou refusé ne rend aucun genre de C63 et laisse les styles se juger sans catalogue.
  */
-async function constatsHorsUcm(acces: Acces, contexte: Contexte): Promise<{ readonly constats: Constat[]; readonly catalogue: CatalogueDeReference | null }> {
+async function constatsHorsUcm(numero: number, acces: Acces, contexte: Contexte): Promise<{ readonly constats: readonly Constat[]; readonly catalogue: CatalogueDeReference | null }> {
   let catalogue: CatalogueDeReference | null = null;
   try { catalogue = (await mesurerUnePhaseDeTokens('structure-catalogue', () => acces.catalogueLibre?.(contexte))) ?? null; } catch { catalogue = null; }
   let regles: readonly RegleDAlias[] = [];
@@ -297,15 +300,8 @@ async function constatsHorsUcm(acces: Acces, contexte: Contexte): Promise<{ read
   let jeux: ChoixDesJeux | null = null;
   try { jeux = acces.choixDesJeux?.(contexte) ?? null; } catch { /* un choix illisible ne juge rien */ }
   const styles = await mesurerUnePhaseDeTokens('structure-styles', () => lireLesStyles(acces, contexte));
-  const constats = [
-    ...(catalogue ? mesurerUnePhaseDeTokens('structure-genres', () => controlerLesGenresPhysiques(catalogue)) : []),
-    ...(catalogue ? mesurerUnePhaseDeTokens('structure-alias', () => controlerLesAliasAttendus(catalogue, regles)) : []),
-    ...(catalogue ? mesurerUnePhaseDeTokens('structure-jeux', () => controlerLesCouleursTransparentes(catalogue, jeux ?? undefined, { gardes: true })) : []),
-    ...(catalogue ? mesurerUnePhaseDeTokens('structure-paires', () => controlerLesPairesDeGroupes(catalogue, paires, { gardes: true })) : []),
-    ...(await mesurerUnePhaseDeTokens('structure-styles', () => constatsDesStyles(acces, contexte, catalogue, 'libre', styles))),
-    ...(jeux === null ? [] : mesurerUnePhaseDeTokens('structure-jeux', () => controlerLesJeuxDeStyles(styles, jeux, 'libre', { gardes: true }))),
-    ...(jeux === null || catalogue === null ? [] : mesurerUnePhaseDeTokens('structure-jeux', () => controlerLesEspaces(catalogue, jeux, { gardes: true }))),
-  ];
+  const controles = acces.controles?.(contexte) ?? creerControlesDistants({ port: null });
+  const { constats } = await controles.controlerHorsUcm(numero, { catalogue, regles, paires, jeux, styles });
   return { constats, catalogue };
 }
 
@@ -356,7 +352,7 @@ async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte,
     let horsUcm = false;
     try { horsUcm = acces.horsUcm?.(contexte) ?? false; } catch { /* une déclaration illisible ne rend pas le fichier hors UCM */ }
     // Hors UCM, le fichier se juge quand même : les styles cherchent leurs variables de même valeur dans les variables du fichier.
-    const libre = horsUcm && echec === undefined ? await constatsHorsUcm(acces, contexte) : { constats: [] as Constat[], catalogue: null };
+    const libre = horsUcm && echec === undefined ? await constatsHorsUcm(numero, acces, contexte) : { constats: [] as readonly Constat[], catalogue: null };
     if (lecture !== numeroDeLecture) return;
     if (libre.catalogue && reper === reperDesLectures()) lectureLibre = { catalogue: libre.catalogue, tous: libre.constats, reper };
     rendre(numero, contexte, libre.constats, [], [], echec ?? (horsUcm ? undefined : 'catalogue-absent'));
@@ -369,7 +365,7 @@ async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte,
   const roles = rolesIgnoresDe(reglages.cles);
   const pageDifferente = laPageDiffere(acces, contexte, catalogue);
   const controles = await controler(numero, acces, contexte, catalogue, reglages.ecriture, roles);
-  const styles = await constatsDesStyles(acces, contexte, catalogue, 'ucm');
+  const styles = await constatsDesStyles(acces, contexte, catalogue);
   const tous = [...controles, ...styles];
   // Une lecture plus récente a commencé pendant les contrôles : elle répond, celle-ci ne touche ni aux corrections retenues ni à la lecture gardée.
   if (lecture !== numeroDeLecture) return;
