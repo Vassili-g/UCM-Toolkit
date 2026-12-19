@@ -72,7 +72,7 @@ Le rapport du mode Tokens téléchargé le 19 décembre sur la library de réfé
   - Dépend de : rien. Agent : agent Sonnet, dans le même appel que 6.2.
 - [x] 6.2 (analyse locale, `_local/p58/analyse/`) Analyse de chaque motif. Pour chaque motif : constat légitime ou défaut du moteur, avec la ligne de code en cause ; regroupement avec d'autres motifs ; phrase claire ou phrase à réécrire ; correction automatique, avec sa règle, son nombre de candidats et le nombre de constats qu'elle ferme. Chaque motif est rattaché à son entrée R1 à R13, ou marqué nouveau. Les décisions qui ferment le plus de constats passent en tête. Sortie : `motifs.json` et `ANALYSE-MOTIFS.md`.
   - Dépend de : 6.1. Agent : agent Sonnet.
-- [ ] 6.3 Lots tirés de l'analyse. La conversation principale vérifie chaque défaut annoncé dans le code, puis range les propositions en cases : une proposition qui complète une case existante l'enrichit, une autre devient une case de l'étape 7, avec ses fichiers, sa dépendance et son agent.
+- [x] 6.3 (11310208) Lots tirés de l'analyse. La conversation principale vérifie chaque défaut annoncé dans le code, puis range les propositions en cases : une proposition qui complète une case existante l'enrichit, une autre devient une case de l'étape 7, avec ses fichiers, sa dépendance et son agent.
   - Dépend de : 6.2. Agent : la conversation principale.
 - [ ] 6.4 Rejeu sur deux ou trois design systems publics dont les tokens sont publiés (par exemple Material 3, Carbon, Primer), montés en fixtures avec leur licence. Un constat sur une library sans défaut est un faux positif ; le rejeu prouve aussi qu'aucune règle ne lit un nom.
   - Dépend de : rien. Agent : Codex, effort `medium`.
