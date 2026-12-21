@@ -56,6 +56,9 @@ développeur avec le chemin de la perte.
 ## Ce qui ne se fait pas
 
 - Ouvrir un composant voisin pris comme modèle hors du gabarit que les conventions désignent.
+- Lire le code d'une dépendance au-delà de son API. L'écriture d'un token vient
+  de l'aide `resolution-token` et des conventions, jamais du code d'un autre
+  composant.
 - Fusionner deux vues, déduire une propriété d'un nom, produire un produit
   cartésien, combler une clé absente.
 - Modifier le contrat, les tokens, un fichier généré ou un contrôle.
