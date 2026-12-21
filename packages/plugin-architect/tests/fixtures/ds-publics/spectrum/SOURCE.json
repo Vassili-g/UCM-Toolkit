@@ -1,0 +1,30 @@
+{
+  "paquet": "@adobe/spectrum-tokens",
+  "version": "15.9.1",
+  "publieLe": "2026-11-22",
+  "licence": "Apache-2.0",
+  "depot": "https://github.com/adobe/spectrum-design-data",
+  "recuperePar": "npm pack @adobe/spectrum-tokens@15.9.1",
+  "convertiPar": "packages/plugin-architect/scripts/ds-publics/convertir.mjs",
+  "fichiersLus": [
+    "src/color-palette.json",
+    "src/semantic-color-palette.json",
+    "src/color-aliases.json",
+    "src/layout.json",
+    "src/layout-component.json"
+  ],
+  "jetonsSautesParSchema": {
+    "drop-shadow.json": 4,
+    "dimension.json": 1,
+    "multiplier.json": 10,
+    "alias.json": 1,
+    "gradient-stop.json": 6,
+    "angle.json": 1,
+    "alignment.json": 1
+  },
+  "fichiersNonLus": [
+    "src/typography.json",
+    "src/icons.json",
+    "src/color-*.json de composants"
+  ]
+}

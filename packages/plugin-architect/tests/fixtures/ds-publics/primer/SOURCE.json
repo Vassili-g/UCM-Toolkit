@@ -1,0 +1,25 @@
+{
+  "paquet": "@primer/primitives",
+  "version": "11.10.1",
+  "publieLe": "2026-12-07",
+  "licence": "MIT",
+  "depot": "https://github.com/primer/primitives",
+  "recuperePar": "npm pack @primer/primitives@11.10.1",
+  "convertiPar": "packages/plugin-architect/scripts/ds-publics/convertir.mjs",
+  "fichiersLus": [
+    "dist/figma/scales/light.json",
+    "dist/figma/scales/dark.json",
+    "dist/figma/themes/light.json",
+    "dist/figma/themes/dark.json",
+    "dist/figma/dimension/dimension.json"
+  ],
+  "aliasAvecOpacite": 97,
+  "collections": [
+    "base/color/light",
+    "base/color/dark",
+    "mode",
+    "base/size",
+    "functional/size",
+    "pattern/size"
+  ]
+}
