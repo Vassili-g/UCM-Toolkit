@@ -721,6 +721,9 @@ const DIMENSIONS = { width: 'la largeur', height: 'la hauteur' } as const;
  * contraintes et ne lui donnent aucune taille : `stretch` hors d'un parent
  * dimensionné rendrait une boîte vide.
  */
+/** Le titre du point « taille sans variable » d'une racine de variant sans auto layout ; `pertesDesPieces.ts` le reconnaît. */
+export const titreDeTailleSansAutoLayout = (axe: 'width' | 'height'): string => `${axe} : aucune variable associée sur des variants sans auto layout.`;
+
 function warnUntokenizedFreeSize(component: SceneNode, warnings: string[]): void {
   if (!placeSesEnfantsParContraintes(component)) return;
   const fixed = fixedDimensions(component);
@@ -729,7 +732,7 @@ function warnUntokenizedFreeSize(component: SceneNode, warnings: string[]): void
     if (estUneRacineDeVariant(warnings, component)) {
       pousserPourLesVariants(warnings, component, {
         famille: 'variables',
-        titre: `${axe} : aucune variable associée sur des variants sans auto layout.`,
+        titre: titreDeTailleSansAutoLayout(axe),
         impact: `Le contrat ne transmettra pas ${DIMENSIONS[axe]} des variants concernés.`,
         action: `Reliez ${axe} à une variable dans chaque variant concerné, ou configurez leur `
           + `taille avec un auto layout, puis réexportez.`,

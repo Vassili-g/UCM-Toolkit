@@ -18,13 +18,18 @@
  * (`variantesDeLaPerteRegroupee`, la règle de la validation), se publie une fois, à `variants` ou `pieces.<P>.variants`. Sinon
  * chaque variante porte la sienne, à son chemin.
  *
+ * Une pièce que chaque emploi étire dans les deux axes en position absolue (un anneau de focus) tire sa taille de l'hôte : ses deux
+ * avertissements de racine sans auto layout (taille sans variable, gap et padding) ne se publient pas (`pieceEtireeParSonHote`).
+ *
  * Ce que le moteur ne publie pas : un constat de l'hôte qui ne vise que des calques d'une pièce (la pièce a le sien), le rôle
  * contradictoire d'une couleur d'aperçu (D2), et le constat « un même token peint deux rôles » du relevé de l'hôte, que ce module refait sur
  * les seules couleurs publiées de chaque propriétaire.
  */
 import { aplatir, sansI } from './renvoisDesPieces';
+import { titreDeTailleSansAutoLayout } from './extractLayout';
+import { TITRE_DE_GAP_SANS_AUTO_LAYOUT } from './nodeBindings';
 import { CODE_APPARIEMENT_AMBIGU, CODE_SELECTION_NON_UNIQUE } from '@ucm-kit/core/format';
-import type { Contract, ContractDiagnostic, ContractProp, ContractVariant, PieceReference } from '@ucm-kit/core/format';
+import type { ChildStructure, Contract, ContractDiagnostic, ContractProp, ContractVariant, PieceReference } from '@ucm-kit/core/format';
 import { pertesDEtatAttendues, variantesDeLaPerteRegroupee } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ResultatInterne } from '../analyse/resultat';
 import { champDuNoeud } from './porteeDAnalyse';
@@ -151,9 +156,42 @@ function dansUnePieceDe(piecesPosees: readonly string[]): (id: string) => boolea
   };
 }
 
+/** Les enfants de structure de tout le catalogue, de l'hôte comme des pièces, descendants compris. */
+function enfantsDuCatalogue(contrat: Contract): ChildStructure[] {
+  const enfants: ChildStructure[] = [];
+  const parcourir = (liste: readonly ChildStructure[] | undefined) => {
+    for (const enfant of liste ?? []) {
+      enfants.push(enfant);
+      parcourir(enfant.children);
+    }
+  };
+  for (const structure of Object.values(contrat.viewStructures ?? {})) parcourir(structure.children);
+  return enfants;
+}
+
+/** Vrai si la pièce est posée au moins une fois, et chaque fois en position absolue étirée dans les deux axes : sa taille se déduit de l'hôte. */
+function pieceEtireeParSonHote(contrat: Contract, piece: string): boolean {
+  const emplois = enfantsDuCatalogue(contrat).filter((enfant) => enfant.piece === piece);
+  return emplois.length > 0 && emplois.every((enfant) => enfant.position === 'absolute'
+    && enfant.constraints?.horizontal === 'stretch' && enfant.constraints?.vertical === 'stretch');
+}
+
+/**
+ * Les deux avertissements d'une racine de variante sans auto layout, reconnus par le titre de leur point, que `analyse.parties` garde.
+ * Les titres viennent de leurs émetteurs, `extractLayout.ts` et `nodeBindings.ts`.
+ */
+const TITRES_DE_RACINE_SANS_AUTO_LAYOUT = new Set([
+  titreDeTailleSansAutoLayout('width'), titreDeTailleSansAutoLayout('height'), TITRE_DE_GAP_SANS_AUTO_LAYOUT,
+]);
+
+function estUnAvertissementDeRacineSansAutoLayout(point: { titre?: string } | undefined): boolean {
+  return point?.titre !== undefined && TITRES_DE_RACINE_SANS_AUTO_LAYOUT.has(point.titre);
+}
+
 /** Les constats d'un propriétaire, dans l'ordre de ses messages. */
 function releverLesConstats(
   proprietaire: ProprietaireDePertes,
+  contrat: Contract,
   tokensDApercu: ReadonlySet<string>,
   apercusEnDur: ReadonlySet<string>,
 ): Constat15[] {
@@ -177,6 +215,7 @@ function releverLesConstats(
     // Une pièce n'a que ses pertes à publier : ses notes d'export sont celles de son propre export.
     if (cle !== undefined && !perte) continue;
     const point = analyse.parties.get(message);
+    if (cle !== undefined && estUnAvertissementDeRacineSansAutoLayout(point) && pieceEtireeParSonHote(contrat, cle)) continue;
     // Une couleur d'ombre sans variable se publie au chemin de sa couleur dans `effectStyles`, une fois par style (`pertesDesCouleursDOmbre`).
     if (point?.styleDEffetsSansCouleur !== undefined) continue;
     const ids = calquesDePublication(analyse.localisations.get(message) ?? []);
@@ -263,7 +302,7 @@ function diagnosticsDuProprietaire(
   const base = cle === undefined ? '' : `pieces.${cle}.`;
   const variants: ContractVariant[] = cle === undefined ? contrat.variants : contrat.pieces?.[cle]?.variants ?? [];
   const diagnostics: ContractDiagnostic[] = [];
-  for (const entree of rangerLesConstats(releverLesConstats(proprietaire, tokensDApercu, apercusEnDur))) {
+  for (const entree of rangerLesConstats(releverLesConstats(proprietaire, contrat, tokensDApercu, apercusEnDur))) {
     if (!estUneClasse(entree)) {
       const propre = entree.contractPath ? `${base}${entree.contractPath}` : cle === undefined ? undefined : `pieces.${cle}`;
       diagnostics.push(entree.code === NOTE
