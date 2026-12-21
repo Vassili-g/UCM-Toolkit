@@ -17,13 +17,14 @@
  *
  * La règle des espaces (`ChoixDesJeux.espaces`) rend un C63 `texte-avec-espace` par valeur de texte, par mode, qui commence ou finit par
  * une espace, sur les variables STRING du fichier (une variable de library ne se juge pas ici). Les exceptions se rangent dans le choix :
- * un style et un champ, ou une variable et un mode. Aucun constat ne porte de correction.
+ * un style et un champ, ou une variable et un mode. Les espaces ne portent pas de correction. Un écart de jeu reçoit la valeur ou
+ * la variable des autres styles quand ils sont tous d'accord. La correction change le rendu et arrive décochée.
  */
 import type { StyleDeTexteLu, StyleLocalLu } from './styles.js';
 import { memeLongueur, pixelsDeLaLongueur, lireUneCouleur, valeursParMode } from './styles.js';
 import { CHAMPS_DES_STYLES } from '../referentiel/architecture.js';
 import { collectionParCle, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
-import type { Constat } from './constat.js';
+import type { Constat, Correction } from './constat.js';
 import { cheminDe, FAIT_GARDE } from './pairesDeGroupes.js';
 
 type ChampDuReferentiel = (typeof CHAMPS_DES_STYLES.texte)[number]['champ'];
@@ -159,6 +160,26 @@ function memeValeur(a: ValeurDeChamp, b: ValeurDeChamp): boolean {
   return a.valeur === b.valeur;
 }
 
+function valeurAEcrire(valeur: ValeurDeChamp): Correction['apres']['valeurDeStyle'] {
+  if (valeur.nature === 'lie') return undefined;
+  if (valeur.nature === 'auto') return { unit: 'AUTO' };
+  if (valeur.nature === 'texte') return valeur.valeur;
+  return { unit: valeur.nature === '%' ? 'PERCENT' : 'PIXELS', value: valeur.valeur };
+}
+
+function correctionDuJeu(id: string, style: StyleDeTexteLu, modele: StyleDeTexteLu, cle: ChampDeJeu, avant: ValeurDeChamp, apres: ValeurDeChamp): Correction {
+  const definition = definitionDuChamp(cle);
+  const liaison = style.liaisons?.find(({ champ }) => (definition.liaisons as readonly string[]).includes(champ));
+  const cible = modele.liaisons?.find(({ champ }) => (definition.liaisons as readonly string[]).includes(champ));
+  const champ = liaison?.champ ?? cible?.champ ?? definition.champ;
+  const valeur = (v: ValeurDeChamp) => (cle === 'taille' || cle === 'espacement-des-paragraphes' || cle === 'retrait-des-paragraphes') && v.nature === 'px' ? v.valeur : valeurAEcrire(v);
+  return {
+    id, sorte: 'liaison', cible: { style: style.id, champ }, avant: String(avant.valeur),
+    apres: { nom: String(apres.valeur), ...(apres.nature === 'lie' ? { cle: apres.cle } : { valeurDeStyle: valeur(apres) }) },
+    aRelire: { regle: 'C63', avant: liaison?.variable?.id ?? null, ...(avant.nature === 'lie' ? {} : { valeurDeStyle: valeur(avant) }) },
+  };
+}
+
 /** Les valeurs d'un champ pour les styles d'un jeu, ou `null` quand l'une ne se lit pas. */
 function valeursDuJeu(jeu: JeuDeStyles, cle: ChampDeJeu): ValeurDeChamp[] | null {
   const valeurs = jeu.styles.map((style) => valeurDuChamp(style, cle));
@@ -208,6 +229,7 @@ export function controlerLesJeuxDeStyles(styles: readonly StyleLocalLu[], choix:
             genre: 'style-hors-du-jeu', style: style.nom, jeu: jeu.nom, champ: cle, nature: valeurs[rang].nature, valeur: valeurs[rang].valeur, autresDAccord: dAccord ? 'oui' : 'non',
             ...(dAccord ? { natureDesAutres: autres[0].nature, valeurDesAutres: autres[0].valeur } : {}), ...(gardee ? FAIT_GARDE : {}),
           },
+          ...(dAccord ? { correction: correctionDuJeu(`C63:${style.id}:style-hors-du-jeu:${cle}`, style, jeu.styles.find((_, place) => place !== rang)!, cle, valeurs[rang], autres[0]) } : {}),
         });
       });
     }

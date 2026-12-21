@@ -487,12 +487,20 @@ La ligne d'un jeu donne le nom commun, « dans » et les dossiers, puis « {n} s
 
 La section « Textes des variables » porte une case « Les textes des variables ne commencent ni ne finissent par une espace », décochée au départ, avec « {n} valeurs en ont une » : seules les valeurs de texte des variables STRING du fichier comptent, une par mode, alias et variables de library exclus. Les choix se rangent à la racine du document sous `CLES_D_ARCHITECT.jeuxDeStyles`, en objet JSON `{ champs, espaces, exceptions }`. Une exception de jeu nomme le style et le champ (`{ style, champ }`), une exception d'espace nomme le nom entier de la variable et le mode (`{ variable, mode }`). Cocher ou décocher une case garde les exceptions ; un changement effectif périme l'analyse, comme une règle d'alias.
 
-Le mode Tokens rend, hors UCM, deux cartes À vérifier dans la section Textes, sans pastille, sans Ignorer et sans correction :
+Le mode Tokens rend, hors UCM, deux genres de constats À vérifier dans la section Textes, sans pastille et sans Ignorer :
 
 - `style-hors-du-jeu` : un style dont un champ coché diffère des autres styles de son jeu. Quand plus de la moitié des styles du jeu ont la même valeur, seuls les autres styles reçoivent une carte et la phrase cite la valeur des autres ; sinon chaque style du jeu reçoit la sienne et la phrase dit seulement que les styles du jeu n'ont pas la même valeur, sans désigner de côté juste. Geste : changer le champ dans Figma, ou « Garder cette différence ».
 - `texte-avec-espace` : une valeur de texte, dans un mode, qui commence ou finit par une espace (séparateur Unicode `Zs`, espace insécable comprise) quand la règle est cochée. Geste : retirer l'espace dans la fenêtre Variables, ou « Garder cette espace ». Architect ne retire jamais l'espace lui-même.
 
 Garder range l'exception dans le choix, sans justification, relit la structure et ne ramène pas la carte ; la ligne du jeu compte la différence gardée. Sans case cochée et en structure UCM, aucun constat. C63 sert les deux genres, en famille `liaisons` et au type `verifier`, comme les paires de groupes.
+
+Quand tous les autres styles du jeu sont d'accord (`autresDAccord: 'oui'`), le constat `style-hors-du-jeu` porte une correction de sorte `liaison`, ciblée sur le style et son champ. La carte montre une case décochée avec la valeur ou la variable actuelle puis celle des autres styles. Le bouton « Garder cette différence » conserve l'exception. Les valeurs gardent leur unité, notamment les pourcentages. Le constat conserve le type `verifier`. Quand les autres styles diffèrent, aucune correction n'est proposée.
+
+Appliquer réutilise l'écriture C96 pour relier le champ à leur variable, depuis une autre liaison ou une valeur saisie. Pour une valeur commune saisie, Appliquer retire la liaison éventuelle et écrit cette valeur. La relecture exige la liaison ou la valeur de l'analyse, unité comprise, sinon la correction saute `fait-faux`. Le journal de structure garde la liaison d'avant ou la valeur saisie d'avant (`liaison-de-style`, avec `valeurAvant` sans liaison, ou `valeur-de-style`). L'Historique remet cet état ligne par ligne et conserve une ligne dont le champ a changé depuis. Ces écritures valent aussi hors UCM.
+
+Le bouton « Garder cette différence » des corrections de jeu envoie `garder-un-ecart-de-jeu`. Le sandbox range l'exception de style et de champ, puis la relecture retire la carte. Le rappel des paires reste distinct.
+
+Avant toute écriture d'un style de texte, la planification charge sa police par `loadFontAsync`. Une valeur saisie de famille ou de style de police charge aussi la police proposée. Les chargements précèdent la dernière relecture sans attente. Une police changée pendant la planification saute `fait-faux`, un chargement refusé saute `erreur`. L'Historique recharge les polices avant de vérifier l'état courant et de rétablir la valeur ou la liaison ; un refus conserve la ligne avec le motif `erreur`.
 
 ### Couleurs transparentes (C63, genre `couleur-transparente`)
 

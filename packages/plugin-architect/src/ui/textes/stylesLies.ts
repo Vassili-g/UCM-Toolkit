@@ -9,6 +9,8 @@ import { TEXTES_STYLES } from './stylesEnDur';
 const nomDuChamp = (libelle: string, effet?: number): string => TEXTES_STYLES.avecLOmbre(`${libelle.charAt(0).toLocaleUpperCase('fr')}${libelle.slice(1)}`, effet);
 
 export const TEXTES_STYLES_LIES = {
+  jeu: 'Ce champ diffère des autres styles du jeu. Appliquez leur valeur ou leur variable.',
+  automatique: 'Automatique',
   nomDuChamp,
   quoi: (champs: number): string => (champs === 1
     ? 'Un champ de ce style est lié à une variable qui n’est pas dans les collections du fichier.'

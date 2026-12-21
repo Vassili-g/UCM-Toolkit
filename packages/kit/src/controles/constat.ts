@@ -31,9 +31,10 @@ export interface Correction {
   };
   avant: string | null;
   /** `collection` et `valeur` : le nom de la collection du token et sa valeur en pixels, posés par C29 pour que la carte les montre. */
-  apres: { cle?: string; nom: string; collection?: string; valeur?: number };
+  apres: { cle?: string; nom: string; collection?: string; valeur?: number; valeurDeStyle?: string | number | { unit: 'PIXELS' | 'PERCENT'; value: number } | { unit: 'AUTO' } };
   /** `valeur` : la valeur numérique que l'analyse a lue sur le champ ; l'écriture saute la liaison si le champ en porte une autre. */
   aRelire: {
+    valeurDeStyle?: Correction['apres']['valeurDeStyle'];
     /** C67 : chaque instance primaire, son parent, son variant et la clé du composant (ou de son jeu) lus avant l'exposition. */
     expositions?: readonly { layer: string; parent: string | null; variant: string; maitre: string; nom: string }[];
     axes?: Record<string, string>; regle: string; avant: string | null; valeur?: number;

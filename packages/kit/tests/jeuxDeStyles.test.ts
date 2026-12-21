@@ -118,12 +118,46 @@ test('un jeu propose son nom, ses dossiers, ses styles et ses différences gard�
 
 const constatsDe = (styles: readonly StyleLocalLu[], plus: Partial<ChoixDesJeux>) => controlerLesJeuxDeStyles(styles, choix(plus));
 
+const dossiersDuLot = ['Petit', 'Moyen', 'Grand'];
+const jeuDuLot = (plus: (rang: number) => Partial<StyleDeTexteLu>) => dossiersDuLot.map((dossier, rang) => style(`${dossier}/Titre/Fort`, plus(rang)));
+
+test('R10 propose la variable commune des deux autres styles sans changer le type verifier', () => {
+  const [constat] = constatsDe(jeuDuLot(rang => graisseLiee(rang === 0 ? 'moyenne' : 'forte', `Graisses/${rang === 0 ? 'moyenne' : 'forte'}`)), { champs: ['graisse'] });
+  assert.equal(constat.type, 'verifier');
+  assert.equal(constat.correction?.sorte, 'liaison');
+  assert.equal(constat.correction?.apres.cle, 'forte');
+  assert.deepEqual(constat.correction?.cible, { style: 'S:Petit/Titre/Fort', champ: 'fontStyle' });
+  assert.equal(constat.correction?.aRelire.avant, 'VariableID:moyenne');
+  assert.notEqual(constat.faits.valeurs, 'egales');
+});
+
+test('R10 propose moins deux pour cent avec son unité', () => {
+  const [constat] = constatsDe(jeuDuLot(rang => ({ espacement: { unite: rang === 0 ? 'PIXELS' : 'PERCENT', valeur: rang === 0 ? 0 : -2 } })), { champs: ['espacement'] });
+  assert.deepEqual(constat.correction?.apres.valeurDeStyle, { unit: 'PERCENT', value: -2 });
+  assert.deepEqual(constat.correction?.aRelire.valeurDeStyle, { unit: 'PIXELS', value: 0 });
+  assert.equal(constat.correction?.aRelire.avant, null);
+  assert.notEqual(constat.faits.valeurs, 'egales');
+});
+
+test('R10 propose une liaison quand le style divergent porte une valeur saisie', () => {
+  const [constat] = constatsDe(jeuDuLot(rang => rang === 0 ? {} : { liees: ['letterSpacing'], liaisons: [{ champ: 'letterSpacing', variable: { id: 'V:serre', cle: 'serre', nom: 'Espacements/serré', collection: 'Texte', type: 'FLOAT', distante: false } }] }), { champs: ['espacement'] });
+  assert.equal(constat.correction?.apres.cle, 'serre');
+  assert.equal(constat.correction?.aRelire.avant, null);
+  assert.deepEqual(constat.correction?.aRelire.valeurDeStyle, { unit: 'PIXELS', value: 0 });
+});
+
+test('R10 ne propose aucune correction quand les trois styles diffèrent', () => {
+  const constats = constatsDe(jeuDuLot(rang => ({ taille: 12 + rang })), { champs: ['taille'] });
+  assert.equal(constats.length, 3);
+  assert.ok(constats.every(constat => constat.correction === undefined));
+});
+
 test('Graisse cochée : le style Medium reçoit la carte, les deux autres rien', () => {
   const [carte, ...autres] = constatsDe(troisJeux(), { champs: ['graisse'] });
   assert.equal(autres.length, 0);
   assert.deepEqual([carte.code, carte.type, carte.famille, carte.faits.genre, carte.faits.style, carte.faits.jeu, carte.faits.champ], ['C63', 'verifier', 'liaisons', 'style-hors-du-jeu', 'Tablette/Titre/Grand', 'Titre/Grand', 'graisse']);
   assert.deepEqual([carte.faits.nature, carte.faits.valeur, carte.faits.autresDAccord, carte.faits.natureDesAutres, carte.faits.valeurDesAutres], ['lie', 'Texte/graisse/medium', 'oui', 'lie', 'Texte/graisse/bold']);
-  assert.equal(carte.correction, undefined);
+  assert.equal(carte.correction?.apres.cle, 'k-bold');
   assert.equal(carte.question, undefined);
 });
 

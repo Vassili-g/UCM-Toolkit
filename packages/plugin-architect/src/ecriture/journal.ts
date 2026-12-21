@@ -7,7 +7,9 @@
  * ignore : il garde les scopes écrits, les cibles d'alias changées par mode et les variables créées, sous la même règle d'un
  * seul lot, remplacé à chaque écriture qui change le document.
  */
-import type { ValeurSaisie } from '@ucm-kit/core/controles';
+import type { Correction, ValeurSaisie } from '@ucm-kit/core/controles';
+
+type ValeurDeStyleEcrite = NonNullable<Correction['apres']['valeurDeStyle']>;
 import { VERSION_DES_REGLES } from '@ucm-kit/core/protocoles';
 import {
   CLE_JOURNAL, budgetDUneEntree, effacerLeJournal, octetsUtf8, preparerJournal,
@@ -103,7 +105,8 @@ export type LigneDeStructure =
   | { readonly sorte: 'lien-de-layer'; readonly variable: string; readonly nom: string; readonly emplacement: string; readonly avant: string; readonly apres: string }
   // Un champ de style relié à une variable locale (C96) : `variable` est l'identifiant du style, `nom` son nom, `champ` le champ de Figma (`indice` : le rang de
   // l'effet à partir de 1 pour une ombre) ; `avant` et `apres` sont les identifiants des variables liées avant et après.
-  | { readonly sorte: 'liaison-de-style'; readonly variable: string; readonly nom: string; readonly champ: string; readonly indice?: number; readonly avant: string; readonly apres: string };
+  | { readonly sorte: 'liaison-de-style'; readonly variable: string; readonly nom: string; readonly champ: string; readonly indice?: number; readonly avant: string | null; readonly valeurAvant?: ValeurDeStyleEcrite; readonly apres: string }
+  | { readonly sorte: 'valeur-de-style'; readonly variable: string; readonly nom: string; readonly champ: string; readonly avant: string | null; readonly valeurAvant?: ValeurDeStyleEcrite; readonly apres: ValeurDeStyleEcrite };
 
 /** L'opacité d'une couleur composée : le nombre de 0 à 100 tel que Figma le range, ou l'identifiant de la variable FLOAT qu'elle vise. */
 export type OpaciteDeJournal = number | { readonly alias: string };
@@ -113,6 +116,9 @@ export interface JournalDeStructure { readonly heure: string; readonly lignes: r
 const estTexte = (valeur: unknown): valeur is string => typeof valeur === 'string' && valeur !== '';
 const estListe = (valeur: unknown): valeur is string[] => Array.isArray(valeur) && valeur.every((item) => typeof item === 'string' && item !== '');
 const estObjet = (valeur: unknown): valeur is Record<string, unknown> => typeof valeur === 'object' && valeur !== null && !Array.isArray(valeur);
+
+const estValeurDeStyle = (v: unknown): v is ValeurDeStyleEcrite => typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v))
+  || (estObjet(v) && (v.unit === 'AUTO' || ((v.unit === 'PIXELS' || v.unit === 'PERCENT') && typeof v.value === 'number' && Number.isFinite(v.value))));
 
 const estUneValeurSaisie = (valeur: unknown): valeur is ValeurSaisie =>
   typeof valeur === 'string' || typeof valeur === 'boolean' || (typeof valeur === 'number' && Number.isFinite(valeur))
@@ -149,9 +155,14 @@ function lireUneLigne(brut: unknown): LigneDeStructure | undefined {
     case 'marque': return { sorte: 'marque', variable, nom };
     case 'lien-de-layer':
       return estTexte(brut.emplacement) && estTexte(brut.avant) && estTexte(brut.apres) ? { sorte: 'lien-de-layer', variable, nom, emplacement: brut.emplacement, avant: brut.avant, apres: brut.apres } : undefined;
-    case 'liaison-de-style':
-      return estTexte(brut.champ) && (brut.indice === undefined || (Number.isInteger(brut.indice) && (brut.indice as number) >= 1)) && estTexte(brut.avant) && estTexte(brut.apres)
-        ? { sorte: 'liaison-de-style', variable, nom, champ: brut.champ, ...(brut.indice === undefined ? {} : { indice: brut.indice as number }), avant: brut.avant, apres: brut.apres } : undefined;
+    case 'valeur-de-style':
+    case 'liaison-de-style': {
+      if (!estTexte(brut.champ) || !(estTexte(brut.avant) || (brut.avant === null && estValeurDeStyle(brut.valeurAvant)))) return undefined;
+      const base = { variable, nom, champ: brut.champ, avant: brut.avant as string | null, ...(estValeurDeStyle(brut.valeurAvant) ? { valeurAvant: brut.valeurAvant } : {}) };
+      if (brut.sorte === 'valeur-de-style') return estValeurDeStyle(brut.apres) ? { ...base, sorte: 'valeur-de-style', apres: brut.apres } : undefined;
+      return (brut.indice === undefined || (Number.isInteger(brut.indice) && (brut.indice as number) >= 1)) && estTexte(brut.apres)
+        ? { ...base, sorte: 'liaison-de-style', ...(brut.indice === undefined ? {} : { indice: brut.indice as number }), apres: brut.apres } : undefined;
+    }
     default: return undefined;
   }
 }

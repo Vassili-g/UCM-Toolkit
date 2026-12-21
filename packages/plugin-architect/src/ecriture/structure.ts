@@ -44,6 +44,10 @@
  * `objet-change`) et la variable proposée parmi les variables locales (absente, distante ou d'un autre type que le champ : `objet-change`).
  * Un texte écrit par `setBoundVariable` du style, une ombre par `setBoundVariableForEffect` sur l'effet visé, puis `style.effects` réécrit.
  * La ligne `liaison-de-style` du journal garde les variables d'avant et d'après, dans le même lot et le même point d'annulation.
+ * Les styles de texte chargent leur police avant la dernière relecture. Une famille ou un style de police saisis chargent aussi la
+ * police proposée. L'Historique suit la même règle ; un refus de chargement saute `erreur` sans écrire.
+ * C63 réutilise cette liaison pour les jeux de styles. Une valeur saisie est relue avec son unité (`fait-faux` si elle change).
+ * La ligne `valeur-de-style` écrit la valeur des autres jeux et garde l'état précédent, valeur ou liaison, pour l'Historique.
  *
  * Une cible d'alias absente des variables locales s'importe par `importVariableByKeyAsync` avant la dernière relecture de l'état d'avant.
  */
@@ -104,6 +108,12 @@ export interface NoeudDUsage {
 
 /** Un style local de texte ou d'effet tel que l'écriture de C96 le lit et l'écrit. */
 export interface StyleEcrivable {
+  fontName?: { family: string; style: string };
+  fontSize?: number;
+  lineHeight?: { unit: 'PIXELS' | 'PERCENT'; value: number } | { unit: 'AUTO' };
+  letterSpacing?: { unit: 'PIXELS' | 'PERCENT'; value: number };
+  paragraphSpacing?: number;
+  paragraphIndent?: number;
   readonly id: string;
   readonly name: string;
   readonly removed?: boolean;
@@ -116,6 +126,7 @@ export interface StyleEcrivable {
 
 /** Ce que l'écriture demande à Figma : les doubles des tests le remplacent. */
 export interface ApiDeStructure {
+  loadFontAsync(police: { family: string; style: string }): Promise<void>;
   readonly root: {
     getSharedPluginData(espace: string, cle: string): string;
     findAll(filtre: (noeud: NoeudDUsage) => boolean): readonly NoeudDUsage[];
@@ -131,7 +142,7 @@ export interface ApiDeStructure {
     createVariable(nom: string, collection: CollectionEcrivable, type: string): VariableEcrivable;
     createVariableAlias(variable: VariableEcrivable): unknown;
     setBoundVariableForPaint?(peinture: unknown, champ: 'color', variable: object): unknown;
-    setBoundVariableForEffect?(effet: unknown, champ: string, variable: object): unknown;
+    setBoundVariableForEffect?(effet: unknown, champ: string, variable: object | null): unknown;
   };
   commitUndo(): void;
 }
@@ -236,6 +247,7 @@ async function trouverOuImporterLaCible(api: ApiDeStructure, locales: readonly V
 const ID_A_CREER = 'VariableID:0000:00000';
 
 interface Plan {
+  readonly police?: { family: string; style: string };
   readonly correction: Correction;
   readonly cibleImportee?: VariableEcrivable;
   /** Le style que planifie une liaison de style (C96) : la relecture et l'écriture le lisent à nouveau. */
@@ -250,7 +262,8 @@ interface Plan {
 /** La dernière relecture suit les attentes de Figma ; la validation et l'écriture du plan ne se séparent par aucune attente. */
 function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[], collections: readonly CollectionEcrivable[], api: ApiDeStructure): Plan | MotifDeStructureSaute {
   const { ligne } = plan;
-  if (ligne.sorte === 'liaison-de-style') {
+  if (ligne.sorte === 'liaison-de-style' || ligne.sorte === 'valeur-de-style') {
+    if (plan.police && !memePolice(plan.style?.fontName, plan.police)) return 'fait-faux';
     const relu = plan.style === undefined ? 'objet-change' : relireUneLiaisonDeStyle(plan.style, locales, plan.correction);
     return typeof relu === 'string' ? relu : plan;
   }
@@ -324,6 +337,45 @@ const estUnObjetLie = (valeur: unknown): valeur is Record<string, unknown> => ty
 /** Le type que la variable liée à ce champ de style doit avoir : une couleur, une chaîne pour la police et son style, un nombre pour le reste. */
 const typeDuChampDeStyle = (champ: string): string => (champ === 'color' ? 'COLOR' : champ === 'fontFamily' || champ === 'fontStyle' ? 'STRING' : 'FLOAT');
 
+type ValeurDeStyleEcrite = NonNullable<Correction['apres']['valeurDeStyle']>;
+
+const memePolice = (a: StyleEcrivable['fontName'], b: StyleEcrivable['fontName']): boolean => a?.family === b?.family && a?.style === b?.style;
+
+/** Les chargements précèdent la dernière relecture ; le nom de police est gardé pour refuser un changement pendant cette attente. */
+async function chargerLaPoliceDuStyle(api: ApiDeStructure, style: StyleEcrivable, champ: string, valeur?: ValeurDeStyleEcrite): Promise<StyleEcrivable['fontName']> {
+  if (!style.fontName) return undefined;
+  const police = { ...style.fontName };
+  await api.loadFontAsync(police);
+  if (typeof valeur === 'string' && (champ === 'fontFamily' || champ === 'fontStyle' || champ === 'fontWeight')) {
+    await api.loadFontAsync({ ...police, [champ === 'fontFamily' ? 'family' : 'style']: valeur });
+  }
+  return police;
+}
+
+function valeurDuStyle(style: StyleEcrivable, champ: string): ValeurDeStyleEcrite | undefined {
+  if (champ === 'fontFamily') return style.fontName?.family;
+  if (champ === 'fontStyle' || champ === 'fontWeight') return style.fontName?.style;
+  if (champ === 'fontSize' || champ === 'lineHeight' || champ === 'letterSpacing' || champ === 'paragraphSpacing' || champ === 'paragraphIndent') return style[champ];
+  return undefined;
+}
+
+function memeValeurDeStyle(a: unknown, b: unknown): boolean {
+  if (estUnObjetLie(a) && estUnObjetLie(b)) return a.unit === b.unit && a.value === b.value;
+  return a === b;
+}
+
+function ecrireLaValeurDuStyle(style: StyleEcrivable, champ: string, valeur: ValeurDeStyleEcrite): void {
+  if (champ === 'fontFamily' || champ === 'fontStyle' || champ === 'fontWeight') {
+    if (!style.fontName || typeof valeur !== 'string') throw new Error('Style illisible');
+    style.fontName = { ...style.fontName, [champ === 'fontFamily' ? 'family' : 'style']: valeur };
+  } else if (champ === 'fontSize' || champ === 'paragraphSpacing' || champ === 'paragraphIndent') {
+    if (typeof valeur !== 'number') throw new Error('Style illisible');
+    style[champ] = valeur;
+  } else if (champ === 'lineHeight' && typeof valeur === 'object') style.lineHeight = { ...valeur };
+  else if (champ === 'letterSpacing' && typeof valeur === 'object' && valeur.unit !== 'AUTO') style.letterSpacing = { ...valeur };
+  else throw new Error('Style illisible');
+}
+
 /** L'identifiant de la variable que le champ du style lie, sur le style de texte ou sur l'effet de rang `indice` (à partir de 1) ; `null` sans liaison, `undefined` sans effet de ce rang. */
 function liaisonDuChampDeStyle(style: StyleEcrivable, champ: string, indice: number | undefined): string | null | undefined {
   let liaisons: unknown = style.boundVariables;
@@ -332,21 +384,23 @@ function liaisonDuChampDeStyle(style: StyleEcrivable, champ: string, indice: num
     if (!estUnObjetLie(effet)) return undefined;
     liaisons = effet.boundVariables;
   }
-  const lie = estUnObjetLie(liaisons) ? liaisons[champ] : undefined;
+  const lie = estUnObjetLie(liaisons) ? liaisons[champ] ?? (champ === 'fontStyle' ? liaisons.fontWeight : champ === 'fontWeight' ? liaisons.fontStyle : undefined) : undefined;
   return estUnObjetLie(lie) && typeof lie.id === 'string' ? lie.id : null;
 }
 
 /** La relecture d'une liaison de style juste avant l'écriture : la variable proposée si tout tient, `objet-change` sinon. */
-function relireUneLiaisonDeStyle(style: StyleEcrivable, locales: readonly VariableEcrivable[], correction: Correction): VariableEcrivable | MotifDeStructureSaute {
+function relireUneLiaisonDeStyle(style: StyleEcrivable, locales: readonly VariableEcrivable[], correction: Correction): VariableEcrivable | undefined | MotifDeStructureSaute {
   const { champ, indice } = correction.cible;
   const avant = correction.aRelire.avant;
-  if (style.removed === true || !champ || typeof avant !== 'string' || liaisonDuChampDeStyle(style, champ, indice) !== avant) return 'objet-change';
+  if (style.removed === true || !champ) return 'objet-change';
+  if (liaisonDuChampDeStyle(style, champ, indice) !== avant || (avant === null && (correction.aRelire.valeurDeStyle === undefined || !memeValeurDeStyle(valeurDuStyle(style, champ), correction.aRelire.valeurDeStyle)))) return correction.aRelire.regle === 'C63' ? 'fait-faux' : 'objet-change';
+  if (correction.apres.valeurDeStyle !== undefined) return undefined;
   const variable = trouverLaVariable(locales, correction.apres.cle);
   return !variable || variable.remote || variable.resolvedType !== typeDuChampDeStyle(champ) ? 'objet-change' : variable;
 }
 
 /** Lie le champ du style à `variable` : `setBoundVariable` pour un texte, l'effet visé réécrit dans une copie des effets pour une ombre. */
-function lierLeChampDeStyle(api: ApiDeStructure, style: StyleEcrivable, champ: string, indice: number | undefined, variable: object): void {
+function lierLeChampDeStyle(api: ApiDeStructure, style: StyleEcrivable, champ: string, indice: number | undefined, variable: object | null): void {
   if (indice === undefined) {
     if (typeof style.setBoundVariable !== 'function') throw new Error('Style illisible');
     style.setBoundVariable(champ, variable);
@@ -365,11 +419,20 @@ async function planifierUneLiaisonDeStyle(api: ApiDeStructure, locales: readonly
   if (!style) return 'objet-change';
   const variable = relireUneLiaisonDeStyle(style, locales, correction);
   if (typeof variable === 'string') return variable;
-  const ligne: LigneDeStructure = { sorte: 'liaison-de-style', variable: style.id, nom: style.name, champ, ...(indice === undefined ? {} : { indice }), avant: correction.aRelire.avant!, apres: variable.id };
+  const base = { variable: style.id, nom: style.name, champ, avant: correction.aRelire.avant, ...(correction.aRelire.valeurDeStyle === undefined ? {} : { valeurAvant: correction.aRelire.valeurDeStyle }) };
+  const valeur = correction.apres.valeurDeStyle;
+  const police = await chargerLaPoliceDuStyle(api, style, champ, valeur);
+  const ligne: LigneDeStructure = valeur === undefined
+    ? { ...base, sorte: 'liaison-de-style', ...(indice === undefined ? {} : { indice }), apres: variable!.id }
+    : { ...base, sorte: 'valeur-de-style', apres: valeur };
   return {
-    correction, style, ligne,
+    correction, style, ligne, police,
     ecrire: (fraiches) => {
-      lierLeChampDeStyle(api, style, champ, indice, trouverLaVariable(fraiches, correction.apres.cle) ?? variable);
+      if (valeur === undefined) lierLeChampDeStyle(api, style, champ, indice, trouverLaVariable(fraiches, correction.apres.cle) ?? variable!);
+      else {
+        if (correction.aRelire.avant !== null) lierLeChampDeStyle(api, style, champ, indice, null);
+        ecrireLaValeurDuStyle(style, champ, valeur);
+      }
       return ligne;
     },
   };
@@ -526,7 +589,7 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
 
   try {
     if (aEcrire.some(({ sorte }) => sorte === 'variable' || sorte === 'alias-de-mode')) collections = await api.variables.getLocalVariableCollectionsAsync();
-    if (plans.some(({ ligne }) => ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-de-mode' || ligne.sorte === 'valeur-saisie' || ligne.sorte === 'creation' || ligne.sorte === 'nom' || ligne.sorte === 'liaison-de-style')) locales = await api.variables.getLocalVariablesAsync();
+    if (plans.some(({ ligne }) => ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-de-mode' || ligne.sorte === 'valeur-saisie' || ligne.sorte === 'creation' || ligne.sorte === 'nom' || ligne.sorte === 'liaison-de-style' || ligne.sorte === 'valeur-de-style')) locales = await api.variables.getLocalVariablesAsync();
   } catch {
     return { ecrites, sautees: [...sautees, ...plans.flatMap(({ correction, ids }) => (ids ?? [correction.id]).map((id) => ({ id, motif: 'erreur' as const })))], sansAnnulation: [] };
   }
@@ -851,16 +914,32 @@ function unLayerLieA(api: ApiDeStructure, id: string): boolean {
 /** Remet dans le champ du style la variable liée avant ; une autre variable, un style ou une variable disparus laissent la ligne au journal. */
 async function defaireUneLiaisonDeStyle(api: ApiDeStructure, ligne: Extract<LigneDeStructure, { sorte: 'liaison-de-style' }>, journalCourant: () => boolean): Promise<SortDeLaLigne> {
   const style = api.getStyleByIdAsync ? await api.getStyleByIdAsync(ligne.variable) : null;
-  const avant = await api.variables.getVariableByIdAsync(ligne.avant).catch(() => null);
-  if (!journalCourant() || !style || style.removed === true || !avant) return 'objet-change';
+  const avant = ligne.avant === null ? null : await api.variables.getVariableByIdAsync(ligne.avant).catch(() => null);
+  if (!journalCourant() || !style || style.removed === true || (ligne.avant !== null && !avant)) return 'objet-change';
+  const police = await chargerLaPoliceDuStyle(api, style, ligne.champ, ligne.valeurAvant);
+  if (!journalCourant() || Boolean(style.removed) || !memePolice(style.fontName, police)) return 'objet-change';
   const lue = liaisonDuChampDeStyle(style, ligne.champ, ligne.indice);
-  if (lue === ligne.avant) return 'retablie';
+  if (lue === ligne.avant && (ligne.avant !== null || memeValeurDeStyle(valeurDuStyle(style, ligne.champ), ligne.valeurAvant))) return 'retablie';
   if (lue !== ligne.apres) return 'objet-change';
   lierLeChampDeStyle(api, style, ligne.champ, ligne.indice, avant);
+  if (ligne.avant === null && ligne.valeurAvant !== undefined) ecrireLaValeurDuStyle(style, ligne.champ, ligne.valeurAvant);
   return 'defaite';
 }
 
 async function defaireLaLigne(api: ApiDeStructure, ligne: LigneDeStructure, journalCourant: () => boolean): Promise<SortDeLaLigne> {
+  if (ligne.sorte === 'valeur-de-style') {
+    const style = await api.getStyleByIdAsync?.(ligne.variable);
+    const avant = ligne.avant === null ? null : await api.variables.getVariableByIdAsync(ligne.avant).catch(() => null);
+    if (!journalCourant() || !style || style.removed || (ligne.avant !== null && !avant)) return 'objet-change';
+    const police = await chargerLaPoliceDuStyle(api, style, ligne.champ, ligne.valeurAvant);
+    if (!journalCourant() || Boolean(style.removed) || !memePolice(style.fontName, police)) return 'objet-change';
+    const liee = liaisonDuChampDeStyle(style, ligne.champ, undefined);
+    if (liee === ligne.avant && (liee !== null || memeValeurDeStyle(valeurDuStyle(style, ligne.champ), ligne.valeurAvant))) return 'retablie';
+    if (liee !== null || !memeValeurDeStyle(valeurDuStyle(style, ligne.champ), ligne.apres)) return 'objet-change';
+    if (avant) lierLeChampDeStyle(api, style, ligne.champ, undefined, avant);
+    else if (ligne.valeurAvant !== undefined) ecrireLaValeurDuStyle(style, ligne.champ, ligne.valeurAvant);
+    return 'defaite';
+  }
   if (ligne.sorte === 'liaison-de-style') return defaireUneLiaisonDeStyle(api, ligne, journalCourant);
   if (ligne.sorte === 'creation') {
     try { await api.loadAllPagesAsync(); } catch { return 'usage-illisible'; }

@@ -137,12 +137,42 @@ async function lire(plus: Partial<Acces>, figma: PluginAPI = {} as PluginAPI) {
 
 const ecarts = (message: Structure): Constat[] => message.constats.filter(({ faits }) => faits.genre === 'style-hors-du-jeu' || faits.genre === 'texte-avec-espace');
 
-test('sans case cochée, le mode Tokens ne dit rien ; cochées, il rend la carte du style et celle du texte, sans correction', async () => {
+test('D1 cliquer Garder sur la correction range le jeu dans Figma et retire sa carte', async () => {
+  const { comme } = await import('../../plugin-socle/tests/aides/domDeTest');
+  const { monterStructure } = await import('../src/ui/structure');
+  const { monterLePanneauDesTokens } = await import('../src/ui/tokens/panneau');
+  const { SANS_RENOMMAGES } = await import('../src/ui/tokens/cochage');
+  const b = fichierLibre(new Map([[CLE_DES_JEUX, JSON.stringify({ champs: ['graisse'], espaces: false, exceptions: [] })]]));
+  const lecture = await lireLaStructureDeBoutEnBout(b.contexte);
+  const element = () => document.createElement('div');
+  const racine = element();
+  const tokens = monterLePanneauDesTokens({ racine, nomenclature: { questions: element(), renommages: element(), remises: element() }, auChangement() {} });
+  const demandes: Promise<void>[] = [];
+  const ecran = monterStructure({ pied: element(), tokens, renommages: () => SANS_RENOMMAGES } as unknown as import('../src/ui/nomenclature/coquille').Coquille, {
+    noms: { nom: () => null, cle: () => null }, ouvrirLaFiche() {}, horsUcm: () => true,
+    envoyer: demande => { demandes.push(lecture.traiterLaStructure(demande, lecture.contexte)); },
+  });
+  ecran.demander();
+  await Promise.all(demandes);
+  ecran.recevoir(lecture.derniere());
+  const bouton = comme(tokens.hote('textes')).querySelectorAll('button').find(b => b.textContent === 'Garder cette différence');
+  assert.ok(bouton);
+  bouton.clic();
+  await Promise.all(demandes);
+  assert.deepEqual(lireLeChoixDesJeuxRange(b.figma).exceptions, [{ style: 'Tablette/Titre/Grand', champ: 'graisse' }]);
+  assert.equal(ecarts(lecture.derniere()).length, 0);
+  ecran.recevoir(lecture.derniere());
+  assert.equal(comme(tokens.hote('textes')).querySelectorAll('button').some(b => b.textContent === 'Garder cette différence'), false);
+});
+
+test('sans case cochée, le mode Tokens ne dit rien ; cochées, seul le style reçoit une correction', async () => {
   assert.deepEqual(ecarts((await lire({ choixDesJeux: () => SANS_CHOIX_DE_JEUX })).message), []);
   const { message } = await lire({ choixDesJeux: () => choisi });
   assert.deepEqual(ecarts(message).map(({ faits }) => [faits.genre, faits.style ?? faits.variable]), [['style-hors-du-jeu', 'Tablette/Titre/Grand'], ['texte-avec-espace', 'Textes/Contenu/bouton/envoyer']]);
-  assert.equal(message.corrections.length, 0);
-  assert.equal(ecarts(message).every((constat) => constat.correction === undefined && constat.question === undefined), true);
+  assert.equal(message.corrections.length, 1);
+  assert.equal(ecarts(message)[0].correction?.id, message.corrections[0].id);
+  assert.equal(ecarts(message)[1].correction, undefined);
+  assert.equal(ecarts(message).every((constat) => constat.question === undefined), true);
 });
 
 test('en structure UCM, aucune carte de jeu ni de texte', async () => {
@@ -222,10 +252,10 @@ const carteDe = async (constat: Constat, tous: readonly Constat[]) => {
   return { lue, carte, texte: JSON.stringify(carte) };
 };
 
-test('la carte du style a sa phrase, son geste et son seul bouton Garder, rangée dans Textes, sans pastille', async () => {
+test('sans proposition retenue, la carte du style garde sa phrase et son bouton Garder dans Textes', async () => {
   const { message } = await lire({ choixDesJeux: () => ({ ...choisi, espaces: false }) });
-  const constat = ecarts(message)[0];
-  const { lue, carte, texte } = await carteDe(constat, message.constats);
+  const constat = { ...ecarts(message)[0], correction: undefined };
+  const { lue, carte, texte } = await carteDe(constat, [constat]);
   assert.equal(lue.groupe, 'textes');
   for (const phrase of ['La graisse de ce style est ', 'Regular', '. Les autres styles du jeu Titre/Grand ont la graisse ', 'Bold', '. Vous avez choisi une graisse identique dans chaque jeu.', 'Changez la graisse du style dans Figma ou cliquez sur « Garder cette différence » si elle est voulue']) {
     assert.ok(texte.includes(phrase), phrase);
@@ -265,7 +295,8 @@ test('les deux cartes comptent dans la catégorie Textes du mode Tokens', async 
   const textes = lireLesCategories({ nomenclature: null, constats: message.constats, corrections: message.corrections, noms, partielle: false, horsUcm: true }).filter(({ id }) => id === 'textes');
   assert.equal(textes.length, 1);
   // Les trois styles du fichier de test gardent des champs en dur : leurs C95 sont dans la même catégorie.
-  assert.deepEqual(textes[0].cartes.filter((carte) => carte.sorte === 'constat').map((carte) => carte.sorte), ['constat', 'constat']);
+  assert.deepEqual(textes[0].cartes.filter((carte) => carte.sorte === 'constat').map((carte) => carte.sorte), ['constat']);
+  assert.equal(textes[0].cartes.filter((carte) => carte.sorte === 'correction').length, 1);
   assert.equal(textes[0].nombre, 5);
 });
 

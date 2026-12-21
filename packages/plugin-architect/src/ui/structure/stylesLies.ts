@@ -20,6 +20,8 @@ export const estUnConstatDeLiaison = (constat: Constat): boolean => constat.code
 
 /** Un champ du style : ce que le style lie aujourd'hui, et ce que la correction propose quand elle existe. */
 export interface ChampDeStyleLie {
+  readonly saisieAvant?: string;
+  readonly saisieApres?: string;
   /** Celui du constat, donc de la correction quand elle existe. */
   readonly id: string;
   readonly nom: string;
@@ -33,6 +35,7 @@ export interface ChampDeStyleLie {
 }
 
 export interface CarteDeStyleLie {
+  readonly jeu?: true;
   readonly sorte: 'styles';
   /** `C96:<identifiant du style>` : une carte par style. */
   readonly cle: string;
@@ -71,7 +74,7 @@ export function lireLesStylesLies(constats: readonly Constat[]): CarteDeStyleLie
     const cle = `C96:${identifiantDuStyle(constat)}`;
     parStyle.set(cle, [...(parStyle.get(cle) ?? []), constat]);
   }
-  return [...parStyle].map(([cle, deLaCarte]): CarteDeStyleLie => {
+  const cartes = [...parStyle].map(([cle, deLaCarte]): CarteDeStyleLie => {
     const [premier] = deLaCarte;
     const estUneOmbre = premier.faits.sorte === 'ombre';
     // Le rang de l'ombre se dit dès que le style en lie une autre que la première : « Flou » seul suffit pour une ombre unique.
@@ -95,4 +98,19 @@ export function lireLesStylesLies(constats: readonly Constat[]): CarteDeStyleLie
       lignes: deLaCarte.flatMap((constat) => (constat.correction ? [{ id: constat.id, cocheeParDefaut: constat.faits.valeurs === 'egales' }] : [])),
     };
   });
+  for (const constat of constats.filter(c => c.faits.genre === 'style-hors-du-jeu' && c.correction)) {
+    const correction = constat.correction!;
+    const { faits } = constat;
+    const dit = (nature: unknown, valeur: unknown): string => nature === 'auto' ? T.automatique : `${String(valeur)}${nature === '%' ? ' %' : nature === 'px' ? ' px' : ''}`;
+    cartes.push({
+      sorte: 'styles', cle: constat.id, categorie: 'textes', style: String(faits.style), estUneOmbre: false, type: constat.type, jeu: true,
+      champs: [{ id: constat.id, nom: T.nomDuChamp(libelleDuChamp('texte', correction.cible.champ ?? '')), candidats: 1,
+        liee: faits.nature === 'lie' ? { nom: String(faits.valeur), collection: '' } : null,
+        ...(faits.nature === 'lie' ? {} : { saisieAvant: dit(faits.nature, faits.valeur) }),
+        ...(faits.natureDesAutres === 'lie' ? {} : { saisieApres: dit(faits.natureDesAutres, faits.valeurDesAutres) }),
+        proposee: { nom: correction.apres.nom, collection: '', egale: false },
+      }], lignes: [{ id: correction.id, cocheeParDefaut: false }],
+    });
+  }
+  return cartes;
 }

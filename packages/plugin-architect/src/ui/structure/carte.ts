@@ -454,6 +454,12 @@ export function carteDeStyleLie(carte: CarteDeStyleLie, options: OptionsDeCorrec
   const variable = ({ nom, collection }: { nom: string; collection: string }): MorceauDeCarte => morceauMention(mentionDeVariable(collection, nom));
   const dit = (valeur: string | undefined): MorceauDeCarte[] => (valeur === undefined ? [] : [morceauDiscret(` ${valeur}`)]);
   const ligne = (champ: ChampDeStyleLie): LigneDeValeurs => {
+    if (carte.jeu && champ.proposee) return {
+      id: champ.id, qui: [morceauTexte(champ.nom)],
+      avant: champ.saisieAvant === undefined && champ.liee ? [variable(champ.liee)] : [morceauTexte(champ.saisieAvant ?? '')],
+      apres: champ.saisieApres === undefined ? [variable(champ.proposee)] : [morceauTexte(champ.saisieApres)],
+      ...coche(champ.id, options),
+    };
     if (champ.proposee === undefined) {
       const avant = champ.liee === null ? [morceauDiscret(T.variableIllisible)] : [variable(champ.liee), ...dit(champ.valeur)];
       const raison = champ.liee === null ? T.aucuneProposition : champ.candidats > 1 ? T.plusieursVariables(champ.candidats) : T.aucuneVariable;
@@ -481,7 +487,8 @@ export function carteDeStyleLie(carte: CarteDeStyleLie, options: OptionsDeCorrec
   return sansRepetition({
     id: carte.cle, tete: carte.lignes.length > 0 ? { gabarit: 'correction' } : { gravite: carte.type },
     ou: [mentionDeStyle(carte.style, carte.estUneOmbre ? 'ombre' : 'texte')],
-    quoi: [morceauTexte(T.quoi(carte.champs.length))], consequence: [morceauTexte(T.consequence)],
+    quoi: [morceauTexte(carte.jeu ? T.jeu : T.quoi(carte.champs.length))], ...(carte.jeu ? {} : { consequence: [morceauTexte(T.consequence)] }),
+    ...(carte.jeu ? { actions: [{ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: TEXTES.paireDeGroupes.garderCetteDifference, inactive: options.inactif }] } : {}),
     encart: {
       forme: 'valeurs', titreAvant: TEXTES.legendeAujourdhui, titreApres: TEXTES.legendeApres, titreQui: T.titreDuChamp,
       cases: carte.lignes.length > 0, ...(options.inactif ? { casesInactives: true } : {}), lignes: carte.champs.map(ligne),

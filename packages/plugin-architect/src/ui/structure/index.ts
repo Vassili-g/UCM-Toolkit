@@ -92,6 +92,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
   /** Les listes longues ne gardent que les cartes à question sous la puce Questions du sommaire. */
   const questionsSeules = (): boolean => tokens.choix() === QUESTIONS;
   const garderUnEcart = (constat: string): void => demanderAvec(numero => ({ type: 'garder-un-ecart-de-paire', demande: numero, constat }));
+  const garderUnEcartDeJeu = (constat: string): void => demanderAvec(numero => ({ type: 'garder-un-ecart-de-jeu', demande: numero, constat }));
   const stylesEnDur = monterLesStylesEnDur({ textes: sousHote('textes'), ombres: sousHote('ombres') }, questionsSeules);
   const aFaire = monterAFaire(hotesDAFaire, tokens.ignores, ({ nom, cle }) => {
     const cible = cle ?? noms.cle(nom);
@@ -103,7 +104,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     nePlusIgnorerLeRole: (role) => demanderAvec((numero) => ({ type: 'retablir-role', demande: numero, role })),
     repondreAuLien: (constat, choix) => demanderAvec((numero) => ({ type: 'repondre-au-lien', demande: numero, constat, choix })),
     garderUnEcart,
-    garderUnEcartDeJeu: (constat) => demanderAvec((numero) => ({ type: 'garder-un-ecart-de-jeu', demande: numero, constat })),
+    garderUnEcartDeJeu,
     nePlusGarderUnEcart: (constat) => demanderAvec((numero) => ({ type: 'ne-plus-garder-un-ecart', demande: numero, constat })),
     fusionner(constat, garder) {
       envoyees = [constat];
@@ -117,6 +118,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
   let recompter = (): void => {};
   const corrections = monterLesCorrections({ aliasARegrouper: true, element: hoteDuResultat, hotes: hotesDeCorrections, auChangement: () => recompter(), questionsSeules,
     garderUnEcart,
+    garderUnEcartDeJeu,
     ignorer(constats, justification) {
       for (const constat of constats) demanderAvec((numero) => ({ type: 'ignorer-constat-de-structure', demande: numero, constat: constat.id, justification }));
     },

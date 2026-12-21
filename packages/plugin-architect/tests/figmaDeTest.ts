@@ -132,6 +132,7 @@ export function atelierDEcriture(options: OptionsDeLEcriture = {}) {
       },
     },
     async loadAllPagesAsync() {},
+    async loadFontAsync(_police: { family: string; style: string }) {},
     async getNodeByIdAsync(id: string) {
       return layers.get(id) ?? null;
     },
