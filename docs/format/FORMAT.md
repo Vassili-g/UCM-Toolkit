@@ -212,6 +212,8 @@ une instance suivante dont la clé est déjà prise reçoit le préfixe de son s
 (`segment-2` et `selected` donnent `segment2Selected`), puis le plus petit
 suffixe entier libre à partir de 2. Un hôte qui a son propre axe `size` garde
 `size`, et l'axe exposé de `.sizeWrapperButton` devient `sizewrapperbuttonSize`.
+Une règle `@fixed` (section 7) retire une de ces props de l'hôte, quand le
+designer dit qu'elle est fixe.
 Deux occurrences du même set comptent comme deux instances, et une même
 instance garde sa clé dans tous les variants. Une instance exposée dans une
 partie des variants publie ses props. Une instance absente de certains variants
@@ -1024,8 +1026,8 @@ règles](https://www.figma.com/community/file/1684536749543631522), pour une
 équipe qui ne les a pas ([KIT-DE-REGLES.md](../guides/KIT-DE-REGLES.md)).
 
 Chaque règle est une instance de `.ruleItem` dont un calque nommé `@usage`,
-`@prop`, `@boolean`, `@do`, `@dont`, `@pairs`, `@icons` ou `@default` porte le
-tag, et dont le calque `content` porte le texte. Le tag se lit sur ce calque
+`@prop`, `@boolean`, `@do`, `@dont`, `@pairs`, `@icons`, `@default` ou `@fixed`
+porte le tag, et dont le calque `content` porte le texte. Le tag se lit sur ce calque
 parce qu'il est le seul des deux témoins à s'afficher : Figma auto-nomme un
 variant ajouté `TypeN` sans toucher à ce que la règle montre. La valeur de
 variante reste lue quand aucun calque ne nomme de tag, et deux témoins qui
@@ -1047,7 +1049,7 @@ reconnaît sans tenir compte de la casse, après normalisation Unicode.
 |---|---|
 | `@usage`, `@do`, `@dont`, `@pairs` | `content` |
 | `@prop`, `@boolean` | `content`, `prop` |
-| `@default` | `prop` ; son `content` n'est pas lu |
+| `@default`, `@fixed` | `prop` ; leur `content` n'est pas lu |
 | `@icons` | `icon` |
 
 Un conteneur dont le calque `component-name` contient le marqueur est vierge :
@@ -1073,6 +1075,20 @@ Chaque tag remplit un champ :
   tout son contenu. Un axe sans `@default` ne publie aucun défaut. Deux
   `@default` sur le même axe, un axe introuvable ou une valeur absente des
   `values` produisent chacun un warning ; rien n'est publié.
+- `@fixed` + calque `prop` (ex. `icon-left-size`) retire la prop de l'hôte qu'une
+  instance exposée remonte : elle n'est pas publiée. Le designer expose une instance
+  pour en changer le glyphe, et Figma remonte toutes ses props, taille comprise ;
+  la règle dit que l'une d'elles est fixe. Le nom se normalise comme les props
+  exportées (`icon-left-size` → `iconLeftSize`). La cible est une prop de l'hôte
+  qui a une `source`, axe de variantes ou échange d'instance : le `glyph` d'une
+  icône exposée que `@icons` déclare `strict` s'écrit donc `glyph`. La valeur de
+  chaque variante reste dans le renvoi de l'instance (taille de la pièce citée,
+  `values` d'une pièce). Rien ne se déduit : une taille égale dans tous les
+  variants, ou une icône `strict`, ne retire aucune prop sans la règle. Une
+  cible introuvable, une prop propre à l'hôte (sans `source`), une prop qui n'est
+  ni un axe de variantes ni un échange d'instance, une cible répétée et une prop
+  d'échange que la règle `@icons` d'une icône modifiable désigne comme
+  `runtimeProp` produisent chacune un warning, et la prop reste publiée.
 - `@icons` → politique d'icône dans `icons` :
   - **Déclaration**, la variante de règle contient un calque texte `icon`
     (nom exact du calque graphique du composant), plus les calques

@@ -367,6 +367,32 @@ test('deux témoins qui nomment chacun un tag se contredisent, et le layer l’e
   ]);
 });
 
+test('un @fixed est lu par sa cible, sans content', async (t) => {
+  monterPage(t, [conteneur('Button', [
+    regle('@fixed', [noeud('TEXT', 'prop', [], { characters: 'icon-left-size' })]),
+  ])]);
+
+  const rules = await extractRules({ name: 'Button' } as ComponentSetNode);
+
+  assert.deepEqual(rules.fixedProps, ['iconLeftSize']);
+  assert.equal(hasUsableRules(rules), true);
+  assert.deepEqual(rules.warnings, []);
+});
+
+test('une instance d’un variant @default dont le calque est renommé @fixed se lit @fixed, avec le warning de contradiction', async (t) => {
+  // `.ruleItem` n'a pas de variant `@fixed` tant que le kit ne l'ajoute pas : une règle posée depuis un autre variant et dont on change
+  // le calque de tag est lue, mais le variant qui reste la contredit.
+  monterPage(t, [conteneur('Button', [
+    regle('@fixed', [noeud('TEXT', 'prop', [], { characters: 'size' })], '@default'),
+  ])]);
+
+  const rules = await extractRules({ name: 'Button' } as ComponentSetNode);
+
+  assert.deepEqual(rules.fixedProps, ['size']);
+  assert.equal(rules.warnings.length, 1);
+  assert.match(rules.warnings[0], /il affiche le tag « @fixed », mais son variant est « @default »/);
+});
+
 test('une règle qui n’écrit rien est un séparateur, et rien ne se dit', async (t) => {
   // Le catalogue de règles porte des variants de mise en page, `divider` par
   // exemple, sans texte ni cible. Les signaler réclamerait au designer un geste
@@ -409,7 +435,7 @@ test('le layer « prop » n’est pas lu comme le tag @prop', async (t) => {
   assert.deepEqual(rules.propDescriptions, {});
   assert.deepEqual(rules.warnings, [
     'Une règle de « .componentRules » : aucun de ses layers ne porte de tag (@usage, @prop, '
-    + '@boolean, @do, @dont, @pairs, @icons, @default). Sa documentation manquera au '
+    + '@boolean, @do, @dont, @pairs, @icons, @default, @fixed). Sa documentation manquera au '
     + 'développeur. Choisissez son variant dans Figma, puis réexportez.',
     // La seule règle du conteneur ayant été écartée, il n'en reste aucune :
     // le second constat porte sur le conteneur, et non sur cette règle.
@@ -502,6 +528,7 @@ test('une règle marquée dans un layer que son tag lit n’entre pas dans le co
     ['@boolean', [texte('prop', 'mark'), texte('content', `${MARQUEUR} Ce que mark affiche.`)]],
     ['@boolean', [texte('prop', `${MARQUEUR} nom`), texte('content', 'Rédigé.')]],
     ['@default', [texte('prop', `${MARQUEUR} propriété.valeur`)]],
+    ['@fixed', [texte('prop', `${MARQUEUR} nom`)]],
     ['@icons', [texte('icon', `${MARQUEUR} Nom du calque`), ...politiqueModifiable()]],
   ];
 

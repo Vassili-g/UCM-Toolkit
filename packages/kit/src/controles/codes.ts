@@ -1,5 +1,5 @@
 /**
- * Le catalogue des codes de constat : la seule liste des `C7` à `C96` que les contrôles du kit et ceux d'UCM Architect rendent.
+ * Le catalogue des codes de constat : la seule liste des `C7` à `C103` que les contrôles du kit et ceux d'UCM Architect rendent.
  *
  * Chaque code y figure une fois. `Constat.code` ne prend que ces valeurs : un code absent d'ici ne compile pas, et
  * `tests/codesDesConstats.test.ts` relève les codes écrits dans `packages/kit/src/` et `packages/plugin-architect/src/` pour exiger
@@ -83,6 +83,13 @@ export const CODES_DES_CONSTATS = [
   { code: 'C94', familles: ['tokens'], types: ['corriger', 'verifier'], sens: 'Un segment de nom de variable n’emploie pas le terme validé du registre de sa position.' },
   { code: 'C95', familles: ['tokens'], types: ['corriger', 'verifier'], sens: 'Un style local de texte ou d’ombre porte un champ écrit en dur, que des variables de même valeur pourraient remplacer. Rien ne se corrige d’ici : la liaison se fait dans Figma.' },
   { code: 'C96', familles: ['tokens'], types: ['corriger'], sens: 'Un champ de style local lie une variable périmée et peut être relié à l’unique variable locale de même collection, de même nom lu et de même type.', structureLibre: true },
+  { code: 'C97', familles: ['export'], types: ['verifier'], sens: 'Une sélection de propriétés de pièce ne désigne pas une seule variante.', structureLibre: true },
+  { code: 'C98', familles: ['export'], types: ['verifier'], sens: 'Une instance remplit une zone de pièce dont le contenu ne sera pas reproduit.', structureLibre: true },
+  { code: 'C99', familles: ['export'], types: ['verifier'], sens: 'Un calque force un mode de variables que le composant publié ne conserve pas.', structureLibre: true },
+  { code: 'C100', familles: ['export'], types: ['verifier'], sens: 'Une valeur préférée d’échange désigne une pièce interne sans rendu autonome.', structureLibre: true },
+  { code: 'C101', familles: ['export'], types: ['verifier'], sens: 'Une surcharge de pièce traverse des calques frères homonymes.', structureLibre: true },
+  { code: 'C102', familles: ['export'], types: ['verifier'], sens: 'Un échange propre à une pièce ne désigne aucun composant nommé.', structureLibre: true },
+  { code: 'C103', familles: ['export'], types: ['verifier'], sens: 'Une perte de réglage ou de peinture assemblée sur une pièce ne possède aucun autre constat dédié.', structureLibre: true },
 ] as const satisfies readonly EntreeDuCatalogue[];
 
 export type CodeDeConstat = (typeof CODES_DES_CONSTATS)[number]['code'];

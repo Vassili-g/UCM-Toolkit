@@ -28,6 +28,7 @@ import type { Constat } from './constat.js';
 import { proprietesDeComposantDuChamp } from './corrections.js';
 import { familleDeChampSansEffet } from './liaisonsSansEffet.js';
 import { citationDeMention, GESTES_DE_STRUCTURE, MOTIF_DE_CITATION, scopeDeFigma, TEXTES_DES_CONSTATS, TEXTES_DU_VOCABULAIRE } from './textesDesConstats.js';
+import { TEXTES_DES_PERTES_DES_PIECES } from './textesDesConstats.js';
 
 const T = TEXTES_DES_CONSTATS.aFaireDuComposant;
 const TC = TEXTES_DES_CONSTATS.carteDuComposant;
@@ -441,6 +442,10 @@ function accessibilite(constat: Constat, contexte: Contexte): Contenu | null {
 const aucunGeste = null;
 
 function precise(constat: Constat, contexte: Contexte, groupe: readonly Constat[]): Contenu | null {
+  if (Object.prototype.hasOwnProperty.call(TEXTES_DES_PERTES_DES_PIECES, constat.code)) {
+    const contenu = TEXTES_DES_PERTES_DES_PIECES[constat.code as keyof typeof TEXTES_DES_PERTES_DES_PIECES];
+    return { ...contenu, lieu: duConstat() };
+  }
   const { faits } = constat;
   const noms = nomsDesVariants(constat, contexte);
   switch (constat.code) {

@@ -14,9 +14,10 @@ import {
   definePropOn,
   extractContractPropertyModel,
   normalizePropKey,
+  propByName,
 } from './parsers';
 import type { ContractPropertyModel } from './parsers';
-import { noter, noterLesParties, noterSansNode, phraseDe } from './localisation';
+import { noter, noterLesParties, noterSansNode, phraseDe, pousserSansNode } from './localisation';
 import type { PointACorriger } from './localisation';
 import { champDuNoeud } from './porteeDAnalyse';
 import type { ContractProp } from '@ucm-kit/core/format';
@@ -410,6 +411,8 @@ export function poserLesProprietesExposees(
   warnings: string[],
   // Les dépendances du relevé 14.0 : la source d'une instance exposée qui en est une nomme son contrat (`source.component`, §2.5).
   dependances: ReadonlyMap<string, { component: string }> = new Map(),
+  // Les clés qu'une règle `@fixed` va retirer (`ciblesFixees`) : une prop qui n'existera plus ne reçoit aucune perte d'exposition.
+  fixees: ReadonlySet<string> = new Set(),
 ): { cles: Map<string, string>; pertes: string[]; posees: PropExposee[]; taillesDIcones: Set<string> } {
   const cles = new Map<string, string>();
   const taillesDIcones = new Set<string>();
@@ -426,6 +429,7 @@ export function poserLesProprietesExposees(
     const slotPath = reference ? cheminDe(occurrence, reference) : undefined;
     if (!slotPath) continue;
     const publiees: string[] = [];
+    const nomsPublies: string[] = [];
     const instanceDeReference = reference ? occurrence.parVariant.get(reference.id) : undefined;
     const component = instanceDeReference ? dependances.get(instanceDeReference.id)?.component : undefined;
     const origines = new Map(occurrence.modele.origines.map((origine) => [origine.cle, origine]));
@@ -448,7 +452,9 @@ export function poserLesProprietesExposees(
           });
         }
       }
+      if (fixees.has(finale) && (prop.type === 'enum' || prop.type === 'instance-swap')) continue;
       publiees.push(finale);
+      nomsPublies.push(figmaName.replace(/#.*$/, ''));
     }
 
     const sansExposition: string[] = [];
@@ -465,7 +471,7 @@ export function poserLesProprietesExposees(
     }
     if (absentes.length > 0 && publiees.length > 0) {
       const cible = absentes.length === 1 ? 'ce variant' : 'ces variants';
-      const noms = entre([...origines.values()].filter(({ cle }) => occurrence.modele.props[cle]).map(({ figmaName }) => figmaName.replace(/#.*$/, '')));
+      const noms = entre(nomsPublies);
       const liste = noms.length === 1 ? noms[0] : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`;
       const presentes = expositions.variants.filter((variant) => occurrence.presentes.has(variant.id));
       const manquantes = entre(absentes);
@@ -502,6 +508,61 @@ export function poserLesProprietesExposees(
     }
   }
   return { cles, pertes, posees, taillesDIcones };
+}
+
+/** Les cibles `@fixed` qu'aucune autre règle ne répète : une cible répétée ne retire rien (`retirerLesPropsFixes`). */
+export function ciblesFixees(cibles: readonly string[]): Set<string> {
+  return new Set(cibles.filter((cible) => cibles.indexOf(cible) === cibles.lastIndexOf(cible)));
+}
+
+/**
+ * Retire de `props` celles qu'une règle `@fixed` déclare fixes, et rend leurs clés.
+ *
+ * Le designer expose une instance pour changer son glyphe, et Figma remonte toutes ses props sur l'hôte, taille comprise. La règle
+ * dit que l'une d'elles n'appartient pas à l'API de l'hôte : sa valeur reste celle que chaque variante pose, lue au renvoi de
+ * l'instance. Seule une prop qu'une instance exposée apporte (`source`), axe de variante ou échange d'instance, peut être fixée.
+ *
+ * Une cible qui ne remplit pas cette condition, une cible absente, une cible répétée et une cible que la règle `@icons` d'une icône
+ * modifiable désigne comme prop d'échange (`runtimeProps`) reçoivent un warning, et la prop reste publiée : retirer sur une règle
+ * contestable ferait disparaître une API sans que le designer l'ait voulu. Aucune déduction : une taille égale dans tous les variants
+ * ne se retire pas sans règle.
+ */
+export function retirerLesPropsFixes(
+  props: Record<string, ContractProp>,
+  cibles: readonly string[],
+  runtimeProps: ReadonlySet<string>,
+  warnings: string[],
+): string[] {
+  const retirees: string[] = [];
+  for (const cible of new Set(cibles)) {
+    const refus = (manque: string, action: string) => {
+      pousserSansNode(warnings, `Règle @fixed « ${cible} »`, {
+        famille: 'regles',
+        manque,
+        impact: 'La règle n’est pas appliquée : la propriété reste publiée.',
+        action,
+      });
+    };
+    const prop = propByName(props, cible);
+    if (cibles.filter((autre) => autre === cible).length > 1) {
+      refus('elle apparaît deux fois.', 'Ne gardez qu’une règle pour cette propriété, puis réexportez.');
+    } else if (!prop) {
+      refus('le composant n’a aucune propriété de ce nom.', 'Vérifiez l’orthographe dans le layer « prop » de la règle, puis réexportez.');
+    } else if (!prop.source) {
+      refus('cette propriété est celle du composant, et non celle d’une instance exposée.',
+        'Supprimez la règle, ou visez une propriété que l’instance exposée remonte, puis réexportez.');
+    } else if (prop.type !== 'enum' && prop.type !== 'instance-swap') {
+      refus('elle ne vise ni un axe de variantes ni un échange d’instance.',
+        'Supprimez la règle, ou visez l’axe ou l’échange de l’instance exposée, puis réexportez.');
+    } else if (runtimeProps.has(cible)) {
+      refus('une règle @icons la désigne comme le remplacement d’une icône modifiable.',
+        'Passez cette icône en « strict », ou supprimez la règle @fixed, puis réexportez.');
+    } else {
+      delete props[cible];
+      retirees.push(cible);
+    }
+  }
+  return retirees;
 }
 
 /** Remplace les clés provisoires des liaisons et des valeurs appliquées ; une clé sans prop publiée disparaît. */

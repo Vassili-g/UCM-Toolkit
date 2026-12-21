@@ -77,13 +77,14 @@ test('nomCompacte retire espaces, tirets, soulignés, casse et suffixe d’ident
 
 test('le calque d’un tag s’écrit avec son arobase', () => {
   assert.deepEqual(TAGS_DES_REGLES.map(calqueDuTag), [
-    '@usage', '@prop', '@boolean', '@do', '@dont', '@pairs', '@icons', '@default',
+    '@usage', '@prop', '@boolean', '@do', '@dont', '@pairs', '@icons', '@default', '@fixed',
   ]);
 });
 
-test('chaque tag lit au moins un calque, et `default` ne lit pas son content', () => {
+test('chaque tag lit au moins un calque, et `default` et `fixed` ne lisent pas leur content', () => {
   for (const tag of TAGS_DES_REGLES) assert.ok(CALQUES_LUS_PAR_TAG[tag].length > 0, tag);
   assert.deepEqual(CALQUES_LUS_PAR_TAG.default, ['prop']);
+  assert.deepEqual(CALQUES_LUS_PAR_TAG.fixed, ['prop']);
   assert.deepEqual(CALQUES_LUS_PAR_TAG.icons, ['icon']);
   assert.deepEqual(CALQUES_DE_CONTENU, ['content', 'prop', 'icon']);
 });

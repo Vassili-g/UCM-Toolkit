@@ -37,6 +37,8 @@ import { REGISTRE_DES_PERTES } from './unsupportedProperties';
 import { fieldLabel } from './nodeBindings';
 import { componentOwner } from './composedComponents';
 import { estUnePieceInterne } from './imbriques';
+import { constatsIdentifiesDuMoteur } from './cleDUnConstatDuMoteur';
+import type { PointACorriger } from './localisation';
 import { calquesDePublication, phraseDe, pointDe, sujetSansNode } from './localisation';
 import type { RenvoiDePiece } from './renvoisDesPieces';
 
@@ -44,6 +46,42 @@ type Analyse = ResultatInterne;
 
 const PERTE = 'UCM_PORTABLE_PROJECTION_WARNING';
 const NOTE = 'UCM_EXPORT_NOTICE';
+
+const CODE_CONTENU_DE_PIECE = 'contenu-de-piece';
+const CODE_MODE_FORCE = 'mode-force';
+const CODE_VALEUR_PREFEREE_INTERNE = 'valeur-preferee-interne';
+const CODE_ECHANGE_NON_NOMME = 'echange-non-nomme';
+
+/** Les pertes assemblées que les lecteurs des plugins doivent signaler avant la publication. */
+export const CODES_DES_PERTES_DES_PIECES = [
+  CODE_SELECTION_NON_UNIQUE, CODE_APPARIEMENT_AMBIGU,
+  CODE_CONTENU_DE_PIECE, CODE_MODE_FORCE, CODE_VALEUR_PREFEREE_INTERNE, CODE_ECHANGE_NON_NOMME, PERTE,
+] as const;
+export type CodeDePerteDePiece = typeof CODES_DES_PERTES_DES_PIECES[number];
+
+const PERTES_DES_PROPRIETES: Readonly<Record<string, CodeDePerteDePiece>> = {
+  explicitVariableModes: CODE_MODE_FORCE,
+};
+
+export type PointDePerteDePiece = {
+  perte: CodeDePerteDePiece;
+  phrase: string;
+  point: PointACorriger;
+  variants: string[];
+  layers: string[];
+};
+
+// Ces étiquettes restent internes. Le diagnostic publié garde sa forme.
+const origineDesPertes = new WeakMap<ContractDiagnostic, { perte: CodeDePerteDePiece; nodes?: string[] }>();
+const adressesDesPertes = new WeakMap<ContractDiagnostic, readonly string[]>();
+function avecAdresse(diagnostic: ContractDiagnostic, adresse: readonly string[]): ContractDiagnostic {
+  adressesDesPertes.set(diagnostic, adresse);
+  return diagnostic;
+}
+function etiqueter(diagnostic: ContractDiagnostic, perte: CodeDePerteDePiece, nodes?: string[]): ContractDiagnostic {
+  origineDesPertes.set(diagnostic, { perte, nodes });
+  return diagnostic;
+}
 
 /** Un propriétaire à relever : l'hôte (`cle` absente) ou une pièce citée. */
 export type ProprietaireDePertes = {
@@ -320,11 +358,11 @@ function diagnosticsDuProprietaire(
     }
     const phrase = entree.propriete ? phraseDeLaPropriete(entree.propriete, entree.slotPath, false, entree.effet, entree.lectureRefusee) : entree.message;
     if (regroupee) {
-      diagnostics.push(perteDe(`${phrase} ${dansN(identifiants.size)}`, contractPath, { slotPath: [...entree.slotPath], ...propriete }));
+      diagnostics.push(avecAdresse(perteDe(`${phrase} ${dansN(identifiants.size)}`, contractPath, { slotPath: [...entree.slotPath], ...propriete }), entree.slotPath));
       continue;
     }
     for (const rang of [...entree.rangs].sort((gauche, droite) => gauche - droite)) {
-      diagnostics.push(perteDe(phrase, `${base}variants[${rang}]`, propriete));
+      diagnostics.push(avecAdresse(perteDe(phrase, `${base}variants[${rang}]`, propriete), entree.slotPath));
     }
   }
   return diagnostics;
@@ -338,10 +376,10 @@ function pertesDuRenvoi(
   citee: Analyse | undefined,
 ): ContractDiagnostic[] {
   const diagnostics: ContractDiagnostic[] = [];
-  for (const perte of renvoi.pertes) diagnostics.push(perteDe(perte.message, chemin));
+  for (const perte of renvoi.pertes) diagnostics.push(etiqueter(perteDe(perte.message, chemin), CODE_CONTENU_DE_PIECE, [perte.nodeId]));
   for (const perte of renvoi.pertesDeValeur) {
     const phrase = perte.message ?? phraseDeLaPropriete(perte.propriete, perte.slotPath ?? [], true, perte.effet, perte.lectureRefusee);
-    diagnostics.push(perteDe(phrase, chemin, { figma: { property: perte.propriete } }));
+    diagnostics.push(etiqueter(perteDe(phrase, chemin, { figma: { property: perte.propriete } }), PERTES_DES_PROPRIETES[perte.propriete] ?? PERTE, [perte.nodeId]));
   }
   // Une couleur que la variante citée pose déjà de la même façon n'est pas une valeur de l'occurrence.
   const heritees = new Set((citee?.pourLaPublication.matrix.variants ?? [])
@@ -359,7 +397,7 @@ function pertesDuRenvoi(
       impact: 'Le contrat ne dit pas quel composant elle montre.',
       action: 'Rétablissez le composant principal de l’instance, puis réexportez.',
     });
-    diagnostics.push(perteDe(phraseDe(point), chemin, { figma: { property: 'mainComponent' } }));
+    diagnostics.push(etiqueter(perteDe(phraseDe(point), chemin, { figma: { property: 'mainComponent' } }), CODE_ECHANGE_NON_NOMME, [renvoi.nodeId]));
   }
   return diagnostics;
 }
@@ -436,7 +474,7 @@ function pertesDesValeursPreferees(contrat: Contract, proprietaires: readonly Pr
           impact: 'Le contrat ne dit pas ce que ce composant interne rend quand le code la choisit.',
           action: 'Retirez cette valeur préférée si le code ne doit pas la choisir, puis réexportez.',
         });
-        diagnostics.push(perteDe(phraseDe(point), `${cle === undefined ? '' : `pieces.${cle}.`}props.${nom}`));
+        diagnostics.push(etiqueter(perteDe(phraseDe(point), `${cle === undefined ? '' : `pieces.${cle}.`}props.${nom}`), CODE_VALEUR_PREFEREE_INTERNE));
       }
     }
   }
@@ -529,7 +567,7 @@ function pertesDesCouleursDOmbre(contrat: Contract, proprietaires: readonly Prop
  * Tous les diagnostics du contrat 15.0 : ceux de l'hôte, puis ceux de chaque pièce, des occurrences, des échanges exposés et de l'état
  * des sélections. `partiel` dit que `meta.coverage.portable` vaut `partial` : une perte au moins, une note d'export ne compte pas.
  */
-export function pertesDuContrat(entrees: EntreesDesPertes): { diagnostics: ContractDiagnostic[]; partiel: boolean } {
+export function pertesDuContrat(entrees: EntreesDesPertes): { diagnostics: ContractDiagnostic[]; partiel: boolean; points: PointDePerteDePiece[] } {
   const { contrat, proprietaires, tokensDApercu, apercusEnDur } = entrees;
   const diagnostics: ContractDiagnostic[] = [];
   for (const proprietaire of proprietaires) {
@@ -539,5 +577,51 @@ export function pertesDuContrat(entrees: EntreesDesPertes): { diagnostics: Contr
   diagnostics.push(...pertesDesRenvois(contrat, proprietaires));
   diagnostics.push(...pertesDesValeursPreferees(contrat, proprietaires));
   diagnostics.push(...pertesDEtat(contrat, renvoisParChemin(contrat, proprietaires)));
-  return { diagnostics, partiel: diagnostics.some(({ code }) => code !== NOTE) };
+  return { diagnostics, partiel: diagnostics.some(({ code }) => code !== NOTE), points: pointsDesPertes(diagnostics, entrees) };
+}
+
+/** Localise les pertes déjà calculées. Les contrôles dédiés du moteur gardent leur constat. */
+function pointsDesPertes(diagnostics: readonly ContractDiagnostic[], entrees: EntreesDesPertes): PointDePerteDePiece[] {
+  const { contrat, proprietaires } = entrees;
+  const renvois = renvoisParChemin(contrat, proprietaires);
+  const existants = new Map(proprietaires.map(({ analyse }) => [analyse, new Map(constatsIdentifiesDuMoteur(analyse).map((entree) => [entree.phrase, entree]))]));
+  const points: PointDePerteDePiece[] = [];
+  for (const diagnostic of diagnostics) {
+    if (diagnostic.code === NOTE) continue;
+    const chemin = diagnostic.contractPath ?? '';
+    const proprietaire = proprietaires.find(({ cle }) => cle ? chemin.startsWith(`pieces.${cle}.`) : !chemin.startsWith('pieces.'));
+    if (!proprietaire) continue;
+    const { analyse } = proprietaire;
+    const origine = origineDesPertes.get(diagnostic);
+    const perte: CodeDePerteDePiece = diagnostic.code === CODE_SELECTION_NON_UNIQUE || diagnostic.code === CODE_APPARIEMENT_AMBIGU
+      ? diagnostic.code : origine?.perte ?? PERTES_DES_PROPRIETES[diagnostic.figma?.property ?? ''] ?? PERTE;
+    const existant = existants.get(analyse)?.get(diagnostic.message);
+    if (existant && existant.code !== 'C42' && perte !== CODE_MODE_FORCE) continue;
+    const renvoi = renvois.get(chemin);
+    // Les pertes propres à l’hôte gardent leurs points. Ce raccord couvre les pièces, leurs occurrences et leurs choix d’échange.
+    if (proprietaire.cle === undefined && !renvoi && !origine && perte === PERTE) continue;
+    const nodes = origine?.nodes ?? (renvoi ? [renvoi.nodeId] : [...(analyse.localisations.get(diagnostic.message) ?? [])]);
+    const variants: string[] = [];
+    const adresseDeLaPerte = diagnostic.slotPath ?? adressesDesPertes.get(diagnostic);
+    const base = proprietaire.cle ? `pieces.${proprietaire.cle}.` : '';
+    const rang = /^variants\[(\d+)\]/.exec(chemin.slice(base.length));
+    for (const [index, { component }] of analyse.pourLaPublication.matrix.variants.entries()) {
+      const table = analyse.pourLaPublication.extracted.cheminsParVariant.get(component);
+      if (rang ? index !== Number(rang[1]) : !adresseDeLaPerte && !nodes.some((id) => id === component.id || table?.has(id))) continue;
+      variants.push(component.id);
+      if (adresseDeLaPerte) {
+        for (const [id, adresse] of table ?? []) if (JSON.stringify(adresse) === JSON.stringify(adresseDeLaPerte)) nodes.push(id);
+      }
+    }
+    if (perte === CODE_VALEUR_PREFEREE_INTERNE) {
+      nodes.push(analyse.pourLaPublication.componentSet.id);
+      variants.push(...analyse.pourLaPublication.matrix.variants.map(({ component }) => component.id));
+    }
+    const point = existant?.point ?? {
+      titre: diagnostic.message, impact: '', action: '', famille: 'non-exportes' as const,
+      ...(diagnostic.figma?.property ? { propriete: diagnostic.figma.property } : {}),
+    };
+    points.push({ perte, phrase: diagnostic.message, point, variants: [...new Set(variants)], layers: [...new Set(nodes.filter((id) => !variants.includes(id)))] });
+  }
+  return points;
 }

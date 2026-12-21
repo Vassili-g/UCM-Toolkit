@@ -42,7 +42,7 @@ export const CALQUES_DE_CONTENU: readonly CalqueDuKitDeRegles[] = [
 ];
 
 /**
- * Les calques où chaque tag cherche le marqueur : ceux que l'export lit. `@default` ne lit pas son `content`, qui explique quoi écrire dans `prop` et garde son texte d'aide.
+ * Les calques où chaque tag cherche le marqueur : ceux que l'export lit. `@default` et `@fixed` ne lisent pas leur `content`, qui explique quoi écrire dans `prop` et garde son texte d'aide.
  */
 export const CALQUES_LUS_PAR_TAG: Readonly<Record<RuleTag, readonly CalqueDuKitDeRegles[]>> = {
   usage: [CALQUES_DU_KIT_DE_REGLES.contenu],
@@ -52,6 +52,7 @@ export const CALQUES_LUS_PAR_TAG: Readonly<Record<RuleTag, readonly CalqueDuKitD
   prop: [CALQUES_DU_KIT_DE_REGLES.contenu, CALQUES_DU_KIT_DE_REGLES.cible],
   boolean: [CALQUES_DU_KIT_DE_REGLES.contenu, CALQUES_DU_KIT_DE_REGLES.cible],
   default: [CALQUES_DU_KIT_DE_REGLES.cible],
+  fixed: [CALQUES_DU_KIT_DE_REGLES.cible],
   icons: [CALQUES_DU_KIT_DE_REGLES.icone],
 };
 

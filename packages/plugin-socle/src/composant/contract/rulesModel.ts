@@ -65,6 +65,11 @@ export type RulesResult = {
    * component set est un choix de mise en page, jamais une décision.
    */
   enumDefaults: Record<string, string>;
+  /**
+   * Les clés (forme des props exportées) que les règles `@fixed` désignent, dans l'ordre des règles et avec leurs répétitions : le
+   * moteur seul sait quelle prop l'hôte publie, et c'est lui qui juge chaque cible.
+   */
+  fixedProps: string[];
   iconRules: IconRule[];
   warnings: string[];
 };
@@ -84,13 +89,15 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
   const propDescriptions = new Map<string, Map<string, string>>();
   const booleanDescriptions = new Map<string, string>();
   const enumDefaults = new Map<string, string>();
+  const fixedProps: string[] = [];
   const iconRules: IconRule[] = [];
 
   for (const entry of entries) {
     const content = entry.content.trim();
-    // `@icons` porte sa cible ailleurs, `@default` n'a rien à décrire : sa
-    // cible est son contenu utile, et exiger un texte le rendrait bavard.
-    if (!content && entry.tag !== 'icons' && entry.tag !== 'default') {
+    // `@icons` porte sa cible ailleurs, `@default` et `@fixed` n'ont rien à
+    // décrire : leur cible est leur contenu utile, et exiger un texte les
+    // rendrait bavards.
+    if (!content && entry.tag !== 'icons' && entry.tag !== 'default' && entry.tag !== 'fixed') {
       pousserSansNode(warnings, `Règle @${entry.tag}`, {
         famille: 'regles',
         manque: 'le layer « content » est vide.',
@@ -166,6 +173,18 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
         continue;
       }
       enumDefaults.set(propName, value);
+    } else if (entry.tag === 'fixed') {
+      const propName = cleDeRegle(entry.prop ?? '');
+      if (!propName) {
+        pousserSansNode(warnings, 'Règle @fixed', {
+          famille: 'regles',
+          manque: 'le layer « prop » est vide.',
+          impact: 'La règle n’est pas exportée.',
+          action: 'Écrivez-y le nom de la propriété de l’hôte, par exemple « icon-left-size », puis réexportez.',
+        });
+        continue;
+      }
+      fixedProps.push(propName);
     } else if (entry.tag === 'icons') {
       const iconName = entry.iconName?.trim() ?? '';
       if (!iconName) {
@@ -248,6 +267,7 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
     ),
     booleanDescriptions: Object.fromEntries(booleanDescriptions),
     enumDefaults: Object.fromEntries(enumDefaults),
+    fixedProps,
     iconRules,
     warnings,
   };
@@ -259,6 +279,7 @@ export function hasUsableRules(result: RulesResult): boolean {
     || Object.keys(result.propDescriptions).length > 0
     || Object.keys(result.booleanDescriptions).length > 0
     || Object.keys(result.enumDefaults).length > 0
+    || result.fixedProps.length > 0
     || result.iconRules.length > 0;
 }
 

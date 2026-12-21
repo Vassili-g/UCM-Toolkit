@@ -8,9 +8,10 @@
  *
  * Le conteneur range des instances de `.ruleItem`, une par règle, dont le
  * calque nommé `@usage`, `@prop`, `@boolean`, `@do`, `@dont`, `@pairs`,
- * `@icons` ou `@default` porte le tag, et dont le calque « content » porte le
- * texte (plus un calque « prop » pour `@prop`, `@boolean` et `@default`, ex.
- * « variant.contained » ou « icon-left », un calque « icon » pour `@icons`).
+ * `@icons`, `@default` ou `@fixed` porte le tag, et dont le calque « content »
+ * porte le texte (plus un calque « prop » pour `@prop`, `@boolean`, `@default`
+ * et `@fixed`, ex. « variant.contained » ou « icon-left », un calque « icon »
+ * pour `@icons`).
  *
  * Aucune logique spécifique à un composant : le conteneur, le composant de
  * règle et les tags sont des conventions uniformes, valables pour n'importe
@@ -587,6 +588,7 @@ export async function extractRules(
       propDescriptions: {},
       booleanDescriptions: {},
       enumDefaults: {},
+      fixedProps: [],
       iconRules: [],
       warnings: absent,
       sectionFound: false,
@@ -663,7 +665,7 @@ export async function extractRules(
         : {
             tag,
             content: textOfLayer(instance, CALQUES_DU_KIT_DE_REGLES.contenu),
-            prop: tag === 'prop' || tag === 'boolean' || tag === 'default'
+            prop: tag === 'prop' || tag === 'boolean' || tag === 'default' || tag === 'fixed'
               ? textOfLayer(instance, CALQUES_DU_KIT_DE_REGLES.cible)
               : undefined,
           },
@@ -697,6 +699,7 @@ export async function extractRules(
     propDescriptions: built.propDescriptions,
     booleanDescriptions: built.booleanDescriptions,
     enumDefaults: built.enumDefaults,
+    fixedProps: built.fixedProps,
     iconRules: built.iconRules,
     warnings: tous,
     sectionFound: true,

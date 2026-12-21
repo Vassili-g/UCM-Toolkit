@@ -76,8 +76,8 @@ test('les recommandations visent des caractéristiques relevées par les lecteur
   assert.deepEqual(RECOMMANDATIONS.find(({ id }) => id === 'bouton-basculable')?.parametres, { repos: 'surface', active: 'solid' });
 });
 
-test('les huit tags distinguent les quatre entrées de l’intention', () => {
-  assert.deepEqual(TAGS_DES_REGLES, ['usage', 'prop', 'boolean', 'do', 'dont', 'pairs', 'icons', 'default']);
+test('les neuf tags distinguent les quatre entrées de l’intention', () => {
+  assert.deepEqual(TAGS_DES_REGLES, ['usage', 'prop', 'boolean', 'do', 'dont', 'pairs', 'icons', 'default', 'fixed']);
   assert.deepEqual(TAGS_D_INTENTION, ['usage', 'do', 'dont', 'pairs']);
 });
 

@@ -90,6 +90,7 @@ lecture. Le plugin lit le tag, jamais la section.
 | `@prop` | `variant.contained` dans `prop`, le texte dans `content` | quand choisir cette valeur de variante |
 | `@boolean` | `icon-left` dans `prop`, le texte dans `content` | à quoi sert cette boolean property |
 | `@default` | `color.secondary` dans `prop` | la valeur par défaut de cette variant property |
+| `@fixed` | `icon-left-size` dans `prop` | la propriété qu'une instance exposée remonte et que le design fixe : elle n'entre pas dans le contrat |
 | `@icons` | le nom du calque d'icône dans `icon` | la politique de cette icône |
 
 Une règle `@icons` demande un geste de plus : rendez visible exactement un des
@@ -100,6 +101,8 @@ remplacer l'icône, le second impose celle de la maquette. Le nom écrit dans
 Un `@default` n'a pas de texte à rédiger : le plugin ne lit que sa cible, dans
 `prop`. Sans lui, aucune valeur par défaut n'entre dans le contrat pour cette
 variant property. La position d'un variant dans un set ne décide de rien.
+
+Un `@fixed` n'a pas non plus de texte à rédiger : le plugin lit sa cible dans `prop`. Sans lui, une propriété que l'instance exposée remonte reste dans le contrat, même quand sa valeur est la même dans tous les variants. La valeur de chaque variant reste lue dans l'instance.
 
 Les variants de `.ruleItem` qui n'écrivent ni texte ni cible, `divider` par
 exemple, mettent en page. Le plugin les ignore.

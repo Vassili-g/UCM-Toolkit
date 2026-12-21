@@ -1,5 +1,5 @@
 /**
- * Les phrases des constats de composant, en français : ce que le panneau d'un plugin dit d'un constat de `C7` à `C94`, sa conséquence et
+ * Les phrases des constats de composant, en français : ce que le panneau d'un plugin dit d'un constat de `C7` à `C103`, sa conséquence et
  * son geste. Ce fichier est l'unique propriétaire de ces mots ; `phrasesDesConstats.ts` choisit la phrase d'un constat, et UCM Architect
  * ne garde que les textes de ses boutons et de ses titres.
  *
@@ -15,6 +15,17 @@
 
 const DEBUT_DE_CITATION = '\u0001';
 const FIN_DE_CITATION = '\u0002';
+
+/** Les conséquences des pertes de pièces calculées par le socle, avant l’export. */
+export const TEXTES_DES_PERTES_DES_PIECES = {
+  C97: { phrase: 'Une combinaison de propriétés de ce composant interne ne désigne pas une seule variante.', consequence: 'Son apparence ne peut pas être choisie pour cette combinaison.', geste: 'Donnez une seule variante à chaque combinaison, ou gardez cette limite telle quelle.' },
+  C98: { phrase: 'Cette zone reçoit du contenu ajouté dans une instance du composant interne.', consequence: 'Ce contenu ajouté ne sera pas affiché.', geste: 'Ajoutez ce contenu au composant interne s’il doit toujours être affiché, ou gardez cette limite telle quelle.' },
+  C99: { phrase: 'Ce layer force un mode de variables.', consequence: 'Dans Figma, ce layer ne suivra pas le thème de l’écran. Le composant exporté suivra ce thème.', geste: 'Retirez le mode forcé dans Figma, ou gardez-le tel quel.' },
+  C100: { phrase: 'Une valeur préférée d’échange désigne un composant interne.', consequence: 'Ce composant interne ne sera pas proposé comme choix d’échange.', geste: 'Retirez cette valeur préférée, ou gardez cette limite telle quelle.' },
+  C101: { phrase: 'Cette instance change un layer qui a le même nom qu’un layer voisin.', consequence: 'Ce changement ne peut pas être reporté dans les autres variantes.', geste: 'Donnez un nom distinct à chaque layer frère, ou gardez cette limite telle quelle.' },
+  C102: { phrase: 'Un échange de ce composant interne ne désigne aucun composant nommé.', consequence: 'Le composant à afficher ne peut pas être choisi.', geste: 'Rétablissez le composant principal de l’instance dans Figma, ou gardez cette limite telle quelle.' },
+  C103: { phrase: 'Un réglage de ce composant ne sera pas reproduit.', consequence: 'L’apparence exportée peut différer de celle du layer dans Figma.', geste: 'Vérifiez le réglage du layer dans Figma, ou gardez cette limite telle quelle.' },
+} as const;
 
 /** La place d'une mention dans une phrase : le texte écrit `citationDeMention(0)` là où la carte pose la mention de rang 0. */
 export const citationDeMention = (rang: number): string => `${DEBUT_DE_CITATION}${rang}${FIN_DE_CITATION}`;

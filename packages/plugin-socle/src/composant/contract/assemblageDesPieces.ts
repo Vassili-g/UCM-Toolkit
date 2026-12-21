@@ -446,7 +446,8 @@ export async function assemblerEn15(
   // Les pertes se décident sur le contrat assemblé : le regroupement lit ses vues, et les pertes d'état attendent le verdict du kit.
   etape('compaction.pertes');
   const sources: ProprietaireDePertes[] = proprietaires.map(({ cle, analyse, conflitsDeRole }) => ({ ...(cle === undefined ? {} : { cle }), analyse, conflitsDeRole }));
-  const { diagnostics, partiel } = pertesDuContrat({ contrat, proprietaires: sources, tokensDApercu, apercusEnDur });
+  const { diagnostics, partiel, points } = pertesDuContrat({ contrat, proprietaires: sources, tokensDApercu, apercusEnDur });
+  if (hote.pourLaPublication.pieces.size > 0) hote.pertesDesPieces = points;
   if (diagnostics.length > 0) contrat.meta.diagnostics = diagnostics;
   contrat.meta.coverage = { portable: partiel ? 'partial' : 'complete' };
   // Le tri des valeurs préférées vient après les pertes : A04b juge la liste entière que Figma déclare (12.3).

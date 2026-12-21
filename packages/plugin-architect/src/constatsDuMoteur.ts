@@ -27,10 +27,22 @@ import { fieldLabel } from 'ucm-plugin-socle/src/composant/contract/nodeBindings
 import { sorteDuPointDeRegles } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { cleDeRegle } from 'ucm-plugin-socle/src/composant/contract/rulesModel';
 import { constatsIdentifiesDuMoteur, titreSansLesNoms } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
+import type { CodeDePerteDePiece } from 'ucm-plugin-socle/src/composant/contract/pertesDesPieces';
 export { TABLE_DU_MOTEUR } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
 
 /** Le geste d'un C30 en structure libre, à la place de « Reliez-la à une variable, puis réexportez » du moteur. */
 export const ACTION_DU_C30_LIBRE = 'Une valeur écrite en dur peut rester ainsi. Liez-la à une variable si elle doit suivre vos tokens.';
+
+/** Les codes de perte viennent des émetteurs du socle, sans reconnaissance du texte du designer. */
+export const CODES_ARCHITECT_DES_PERTES = {
+  UCM_PIECE_SELECTION_NON_UNIQUE: 'C97',
+  'contenu-de-piece': 'C98',
+  'mode-force': 'C99',
+  'valeur-preferee-interne': 'C100',
+  UCM_PIECE_APPARIEMENT_AMBIGU: 'C101',
+  'echange-non-nomme': 'C102',
+  UCM_PORTABLE_PROJECTION_WARNING: 'C103',
+} as const satisfies Record<CodeDePerteDePiece, Constat['code']>;
 
 /** Le champ de texte qu'un titre du moteur nomme avec ses mots, ou null ; `natureDuChamp` décide ensuite de sa nature. */
 function champDeTexteDuTitre(nu: string): string | null {
@@ -60,8 +72,15 @@ function familleDeLaVariable(titre: string): Constat['famille'] {
  * l'impact ou l'action diffèrent) prennent un rang dans l'ordre de leur texte,
  * non de leur arrivée.
  */
-export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'parties' | 'localisations'>, variants: ReadonlySet<string> = new Set(), options?: { readonly releve: ReleveDeComposant; readonly architectureUcm: boolean }): Constat[] {
-  const constats = constatsIdentifiesDuMoteur(moteur).map(({ phrase, point, regle, noeuds, code, id }): Constat => {
+export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'parties' | 'localisations' | 'pertesDesPieces'>, variants: ReadonlySet<string> = new Set(), options?: { readonly releve: ReleveDeComposant; readonly architectureUcm: boolean }): Constat[] {
+  const pertes = moteur.pertesDesPieces ?? [];
+  const phrasesDesPertes = new Set(pertes.map(({ phrase }) => phrase));
+  const constats = constatsIdentifiesDuMoteur(moteur).filter(({ phrase }) => !phrasesDesPertes.has(phrase)).map(({ phrase, point, regle, noeuds, code, id }): Constat => {
+    if (point?.propriete === 'explicitVariableModes') {
+      return { id: id.replace(`moteur:${code}:`, 'moteur:C99:'), code: 'C99', type: 'verifier', famille: 'export',
+        variants: noeuds.filter((id) => variants.has(id)), layers: noeuds.filter((id) => !variants.has(id)),
+        gardable: true, faits: { titre: point.titre, perteDePiece: 1 } };
+    }
     const faits: Record<string, string | number> = point
       ? { titre: point.titre, impact: point.impact, action: point.action, geste: point.famille, ...(point.calque ? { calque: point.calque } : {}), ...(point.elements?.length ? { elements: point.elements.join(', ') } : {}), ...(point.destinations?.length ? { destinations: JSON.stringify(point.destinations) } : {}) }
       : { message: phrase };
@@ -76,6 +95,13 @@ export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'par
       ...(regle?.gardable ? { gardable: true as const } : {}),
     };
   });
+  for (const { perte, phrase, point, variants: variantesDeLaPerte, layers } of pertes) {
+    const code = CODES_ARCHITECT_DES_PERTES[perte];
+    const identite = constatsIdentifiesDuMoteur({ warnings: [phrase], parties: new Map([[phrase, point]]), localisations: new Map([[phrase, [...variantesDeLaPerte, ...layers]]]) })[0];
+    constats.push({ id: identite.id.replace(`moteur:${identite.code}:`, `moteur:${code}:`), code,
+      type: 'verifier', famille: 'export', variants: variantesDeLaPerte, layers, gardable: true,
+      faits: { titre: point.titre, propriete: point.propriete ?? '', perteDePiece: 1 } });
+  }
   if (!options || options.architectureUcm) return constats;
   // Hors UCM, une valeur en dur peut se publier telle quelle : C30 garde le fait, à vérifier, sans l'obligation UCM de tout lier. Le champ
   // d'un style d'effets se juge au mode Tokens (C95) : le mode Composant ne le redit pas.

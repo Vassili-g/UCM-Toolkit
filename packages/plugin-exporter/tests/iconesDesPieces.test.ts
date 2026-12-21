@@ -14,7 +14,7 @@ import test from 'node:test';
 import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm-kit/core/lecteurs';
 import type { Contract, IconDefinition, PieceEntry, PieceReference } from '@ucm-kit/core/format';
 import { CONTRACT_VERSION } from '@ucm-kit/core/format';
-import { ajouterUneRegleIcone, dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
+import { ajouterUneRegleIcone, dessinerLaboratoire, exposerLeSigne, GLYPHE_DE_SIGNE, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe, echanger, idDeCopie, instancier } from '../../plugin-socle/tests/generateur/capacites';
 import { ref } from '../../plugin-socle/tests/generateur/modele';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
@@ -409,17 +409,6 @@ test('un calque ordinaire piloté dont le glyphe change selon le variant donne u
 
 // ---- Une icône exposée garde la prop d'échange que son propriétaire publie déjà (P57 1.2, D4 et D9) ---------------------------------
 
-const GLYPHE_DE_SIGNE = 'Glyphe#7:0';
-
-/** Donne à `Signe` une INSTANCE_SWAP qui pilote son glyphe, et expose chacune des instances `ids` (posées dans `variants`). */
-function exposerLeSigne(doc: DocumentGenere, instances: Array<[id: string, variant: string]>): void {
-  calqueDe(doc, 'signe').props.componentPropertyDefinitions[GLYPHE_DE_SIGNE] = { type: 'INSTANCE_SWAP', defaultValue: 'etoile-maitre', preferredValues: [] };
-  for (const rang of [0, 1]) calqueDe(doc, `glyphe-${rang}`).props.componentPropertyReferences = { mainComponent: GLYPHE_DE_SIGNE };
-  for (const [id, variant] of instances) {
-    calqueDe(doc, id).props.isExposedInstance = true;
-    calqueDe(doc, variant).props.exposedInstances = [ref(id)];
-  }
-}
 
 /** Les props d'un porteur dont la `source` vise le slot `slot`, par clé. */
 const propsDuSlot = (porteur: Porteur, slot: string) => Object.entries(porteur.props ?? {}).filter(([, prop]) => prop.source?.slotPath.join('/') === slot);

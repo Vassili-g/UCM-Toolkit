@@ -5,6 +5,7 @@
  */
 import { TEXTES_DES_CONSTATS } from '@ucm-kit/core/controles';
 import { TEXTES_DE_CARTE_FR } from 'ucm-plugin-socle/src/ui/textesDeCarte';
+import { TEXTES_STRUCTURE } from './structure';
 
 export const TEXTES_IGNORES = {
   // Les mots que la carte commune du socle ne porte pas (`TextesDeCarte`, `ui/CarteDeConstat.ts`) : la tête d'un gabarit, un état, « ⋯ ».
@@ -29,6 +30,7 @@ export const TEXTES_IGNORES = {
     // Garder : le constat devine une intention (oubli ou choix voulu) ; le designer dit qu'il garde la couleur, sans rien écrire.
     gardes: 'Gardés tels quels',
     garderCetteCouleur: 'Garder cette couleur',
+    garderTelQuel: TEXTES_STRUCTURE.aliasAttendu.garderTelQuel,
     cEstVoulu: 'C’est voulu',
     siCEstVoulu: 'Si c’est voulu, cliquez sur « C’est voulu ».',
     garderLaCouleurDuComposantInterne: 'Garder la couleur du composant interne',

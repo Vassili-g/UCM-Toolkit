@@ -396,6 +396,14 @@ sans en refermer la borne basse.
 Sans changement de forme, le lecteur applique A22d à la taille d'un slot de
 pièce (FORMAT.md, « Slot de pièce »), aussi sur un contrat 15.0, sans réexport.
 
+Sans changement de forme non plus, une règle `@fixed` de `.componentRules` retire
+de l'hôte la prop qu'une instance exposée remonte (FORMAT.md, section 7). Aucun
+champ n'est ajouté : la prop disparaît de `props`, et la valeur de chaque variante
+reste dans le renvoi de l'instance. Un contrat déjà exporté garde sa prop jusqu'au
+réexport. Aucun lecteur de la fenêtre ne suppose qu'une prop d'une instance
+exposée existe sur l'hôte : `axesAtteignables` et `axesExposes` ne lisent que les
+props qui portent une `source`.
+
 **Ce qui ne change pas** : les champs de la 15.0 gardent leur nom et leur forme.
 
 ---

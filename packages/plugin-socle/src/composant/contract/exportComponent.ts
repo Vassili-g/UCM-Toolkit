@@ -11,7 +11,8 @@ export { ComponentExportError } from '../analyse/resultat';
 import type { EtapePrevue } from './mesure';
 import { AnalyseAnnulee, dansUnePorteeDAnalyse, verifierLAnnulation } from './porteeDAnalyse';
 import type { ContexteCooperatif, JetonDAnnulation, OptionsDeCooperation } from './porteeDAnalyse';
-import { publierLeContrat } from './publication';
+import { buildMeta, publierLeContrat } from './publication';
+import { assemblerEn15 } from './assemblageDesPieces';
 export { mergeIconRules } from './mergeIconRules';
 export { mergePropDescriptions } from './mergePropDescriptions';
 import type { Annonce } from '../annonce';
@@ -256,6 +257,9 @@ async function exporterLeComposant(
   const verifier = () => verifierLAnnulation(jeton);
   const interne = await calculerLAnalyse(annoncer, componentSet, page, budgetDeLayers, jeton, inventaires);
   if (!publier) {
+    // Architect lit les pertes des pièces avant l'export (P57 2.4) : elles se décident sur le contrat assemblé, que la publication
+    // assemble sinon elle-même. Une lecture partielle n'assemble rien, comme elle ne publie rien.
+    if (interne.couverture.etat !== 'partielle' && interne.pourLaPublication.pieces.size > 0) await assemblerEn15(interne, buildMeta(componentSet), { verifier });
     verifier();
     return { etat: 'calculee', interne };
   }

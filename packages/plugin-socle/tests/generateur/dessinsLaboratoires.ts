@@ -11,11 +11,38 @@ const CHOIX = 'Motif#1:1';
 export const jetonLaboratoire = (nom: string) => `{components.laboratoire.${nom}}`;
 export const peintureLaboratoire = (nom: string) => ({ type: 'SOLID', visible: true, opacity: 1, blendMode: 'NORMAL', boundVariables: { color: alias(`labo-${nom}`) } });
 
-/** Ajoute une règle `@icons` au bloc de règles de ce composant : le bloc existe déjà, la règle prend la forme de celles que le banc écrit. */
-export function ajouterUneRegleIcone(doc: DocumentGenere, bloc: string, icone: string, strict = false): void {
+export const GLYPHE_DE_SIGNE = 'Glyphe#7:0';
+
+/** Donne à `Signe` (dessin `icone-hote`) une INSTANCE_SWAP qui pilote son glyphe, et expose chacune des instances `instances` (posées dans leur variant). */
+export function exposerLeSigne(doc: DocumentGenere, instances: Array<[id: string, variant: string]>): void {
+  calqueDe(doc, 'signe').props.componentPropertyDefinitions[GLYPHE_DE_SIGNE] = { type: 'INSTANCE_SWAP', defaultValue: 'etoile-maitre', preferredValues: [] };
+  for (const rang of [0, 1]) calqueDe(doc, `glyphe-${rang}`).props.componentPropertyReferences = { mainComponent: GLYPHE_DE_SIGNE };
+  for (const [id, variant] of instances) {
+    calqueDe(doc, id).props.isExposedInstance = true;
+    calqueDe(doc, variant).props.exposedInstances = [ref(id)];
+  }
+}
+
+/** Le conteneur de règles qui nomme ce composant, et le maître `.ruleItem` dont chaque règle est une instance. */
+function blocDeRegles(doc: DocumentGenere, bloc: string) {
   const conteneur = doc.noeuds.find((x) => x.name === '.componentRules' && x.type === 'INSTANCE' && x.children.some((id) => calqueDe(doc, id).props.characters === bloc));
   const modele = doc.noeuds.find((x) => x.name === '.ruleItem' && x.type === 'COMPONENT');
   if (!conteneur || !modele) throw new Error(`bloc de règles absent ${bloc}`);
+  return { conteneur, modele };
+}
+
+/** Ajoute une règle `@fixed` au bloc de règles de ce composant, sur la prop `cible` (le texte de son calque `prop`). `rang` distingue deux règles de même cible. */
+export function ajouterUneRegleFixe(doc: DocumentGenere, bloc: string, cible: string, rang = 0): void {
+  const { conteneur, modele } = blocDeRegles(doc, bloc);
+  const id = `regle-fixe-${bloc}-${cible}-${rang}`;
+  const regle = poserUnCalque(doc, conteneur.id, { id, type: 'INSTANCE', name: '.ruleItem', props: { componentPropertyReferences: {}, componentProperties: {}, overrides: [] }, main: modele.id });
+  poserUnCalque(doc, regle.id, { id: `${id}-tag`, type: 'TEXT', name: '@fixed', props: { characters: '@fixed', visible: true } });
+  poserUnCalque(doc, regle.id, { id: `${id}-prop`, type: 'TEXT', name: 'prop', props: { characters: cible, visible: true } });
+}
+
+/** Ajoute une règle `@icons` au bloc de règles de ce composant : le bloc existe déjà, la règle prend la forme de celles que le banc écrit. */
+export function ajouterUneRegleIcone(doc: DocumentGenere, bloc: string, icone: string, strict = false): void {
+  const { conteneur, modele } = blocDeRegles(doc, bloc);
   const id = `regle-icone-${bloc}-${icone}`;
   const regle = poserUnCalque(doc, conteneur.id, { id, type: 'INSTANCE', name: '.ruleItem', props: { componentPropertyReferences: {}, componentProperties: {}, overrides: [] }, main: modele.id });
   const texte = (suffixe: string, nom: string, caracteres: string, visible = true) => poserUnCalque(doc, regle.id, { id: `${id}-${suffixe}`, type: 'TEXT', name: nom, props: { characters: caracteres, visible } });

@@ -126,6 +126,7 @@ export function generer(graine:number,spec:Spec):DocumentGenere{
    // Une icône de bibliothèque dont le composant ne s'appelle pas Icon reçoit C66 « autre composant » (question ouverte au mainteneur) : le tirage garde le nom Icon.
    const nomMain=a==='icone'?(reglages.ecartsConnus&&spec.construction.includes('icone-bibliotheque')?'arrow-right-long':'Icon'):a==='piece-interne'?'.Partie':spec.nom+'Action';
    const main=n('maitre-'+compteur++,'COMPONENT',nomMain,'bibliotheque',{key:'cle-'+nomMain,remote:false,componentPropertyDefinitions:{},variantProperties:{}});
+   if(a==='piece-interne')doc.spec.roles[main.id]='piece-interne';
    const idInstance='instance-'+compteur++;
    // Une icône se pose à l'écart des formes de l'anatomie (20, 24), qui peignent dessous et feraient du fond de son tracé un cas de recouvrement.
    const xDeLIcone=a==='icone'?100:20;
@@ -171,6 +172,7 @@ export function generer(graine:number,spec:Spec):DocumentGenere{
   const {nom:axe,valeur}=spec.wrapperTaille;
   const set=n('wrapper-set','COMPONENT_SET','.sizeWrapper'+spec.nom,'bibliotheque',{key:'cle-wrapper-set',remote:false,componentPropertyDefinitions:{[axe]:{type:'VARIANT',defaultValue:valeur,variantOptions:[valeur]}}});
   const main=n('wrapper-main','COMPONENT',axe+'='+valeur,set.id,{key:'cle-wrapper-main',remote:false,variantProperties:{[axe]:valeur},boundVariables:{itemSpacing:alias(longueurs.gap)}});set.props.defaultVariant=main.id;
+  doc.spec.roles[main.id]='piece-interne';
   const w=n('wrapper','INSTANCE','.sizeWrapper'+spec.nom,variantId,{isExposedInstance:spec.construction.includes('wrapper-expose'),variantProperties:{[axe]:valeur},componentProperties:{[axe]:{type:'VARIANT',value:valeur}},componentPropertyReferences:{},boundVariables:{itemSpacing:alias(longueurs.gap)},overrides:[],...ajuste});w.main=main.id;
   doc.spec.origines[w.id]='composant-principal';
  }
@@ -257,14 +259,15 @@ export function attendusDeStructure(doc:DocumentGenere):Attendu[]{
  // Une image dans un fill n'est pas exportée : un seul C42 « ce réglage n'est pas pris en charge », sur chaque calque d'image.
  const images=doc.noeuds.filter(n=>n.props.fills?.some((p:any)=>p.type==='IMAGE'));
  if(images.length)attendus.push({code:'C42',type:'verifier',cibles:images.map(n=>n.id),faits:{geste:'non-exportes',calque:images[0].name}});
- // Un mode forcé que la résolution d'une variable liée sous le calque traverse (directement ou par alias) change le rendu : un seul C30 sur ce calque.
+ // Un mode forcé que la résolution d'une variable liée sous le calque traverse (directement ou par alias) change le rendu : un seul C99 sur ce calque.
  for(const calque of doc.noeuds){
   const forces=Object.keys(calque.props.explicitVariableModes??{});
   if(!forces.length)continue;
   const traversees=collectionsTraverseesSous(doc,calque);
-  if(forces.some(collection=>traversees.has(collection)))attendus.push({code:'C30',type:'corriger',cibles:[calque.id],faits:{geste:'variables'}});
+  if(forces.some(collection=>traversees.has(collection)))attendus.push({code:'C99',type:'verifier',cibles:[calque.id],faits:{perteDePiece:1}});
  }
  const wrapper=doc.spec.wrapperTaille;
+ for(const racine of doc.noeuds.filter(n=>doc.spec.roles[n.id]==='piece-interne'&&!['HORIZONTAL','VERTICAL','GRID'].includes(String(n.props.layoutMode))))attendus.push({code:'C103',type:'verifier',cibles:[racine.id],faits:{perteDePiece:1}});
  if(!wrapper||wrapper.commun)return attendus;
  const instances=doc.noeuds.filter(n=>n.type==='INSTANCE'&&n.name==='.sizeWrapper'+doc.spec.nom&&n.props.isExposedInstance===false);
  if(!instances.length)return attendus;

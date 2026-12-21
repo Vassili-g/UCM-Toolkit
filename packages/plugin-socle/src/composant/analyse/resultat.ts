@@ -31,6 +31,7 @@ import { TAGS_D_INTENTION } from '../contract/rulesModel';
 import { extractStructure } from '../contract/extractStructure';
 import { poserLesEchantillonsDesPieces } from '../contract/echantillonsDesPieces';
 import { poserLesModesForces } from '../contract/modesForces';
+import type { PointDePerteDePiece } from '../contract/pertesDesPieces';
 import { poserLesProprietesDesPieces } from '../contract/proprietesDesPieces';
 import type { LiaisonsDesPieces } from '../contract/proprietesDesPieces';
 import type { RenvoiDePiece } from '../contract/renvoisDesPieces';
@@ -45,8 +46,10 @@ import {
   cleDUneProprieteExposee,
   instancesExposeesDuVariant,
   lireLesExpositions,
+  ciblesFixees,
   poserLesProprietesExposees,
   reecrireLesCles,
+  retirerLesPropsFixes,
 } from '../contract/propertySurface';
 import type { ModeleDeSurface, PropExposee, SurfaceEnAttente } from '../contract/propertySurface';
 import { mergeBooleanDescriptions } from '../contract/mergeBooleanDescriptions';
@@ -150,6 +153,8 @@ export type PourLaPublication = {
 
 /** Ce que les diagnostics, les règles et la couverture lisent d'une analyse. */
 export type ResultatInterne = {
+  /** Les pertes assemblées avant publication, sans nœud Figma, retenues aussi par Architect. */
+  pertesDesPieces?: readonly PointDePerteDePiece[];
   /** Messages dédoublonnés, dans l'ordre : bloquants des imbriqués, canal principal, structure. */
   warnings: string[];
   parties: ReadonlyMap<string, PointACorriger>;
@@ -939,7 +944,8 @@ async function calculerUnProprietaire(
 
       // Les clés des props exposées se décident ici : le préfixe d'une clé est le
       // slot publié de l'instance, que l'extraction vient de rendre.
-      const exposees = poserLesProprietesExposees(props, expositions, extracted.cheminsParVariant, warnings, composed);
+      const aFixer = ciblesFixees(rules.fixedProps);
+      const exposees = poserLesProprietesExposees(props, expositions, extracted.cheminsParVariant, warnings, composed, aFixer);
       propertyBindings = reecrireLesCles(propertyBindings, appliedByVariant, exposees.cles) as typeof propertyBindings;
       markProjectionWarningsSince(warningCursor);
       warningCursor = warnings.length;
@@ -973,6 +979,18 @@ async function calculerUnProprietaire(
         decrites: new Set(Object.keys(icons)),
       });
       markProjectionWarningsSince(warningCursor);
+      warningCursor = warnings.length;
+      // Une règle `@fixed` retire la prop d'une instance exposée après les règles d'icône : celles-ci disent si une prop d'échange pilote
+      // une icône modifiable, et la retirer alors laisserait l'icône sans porteur. Les liaisons, valeurs et props marquées qui la
+      // citent partent avec elle.
+      const prisesParUneIcone = new Set([...Object.values(icons), ...Object.values(iconesEn15.icons)].flatMap(({ runtimeProp }) => runtimeProp ? [runtimeProp] : []));
+      const retirees = retirerLesPropsFixes(props, rules.fixedProps, prisesParUneIcone, warnings);
+      if (retirees.length > 0) {
+        propertyBindings = propertyBindings.filter(({ prop }) => !retirees.includes(prop));
+        for (const valeurs of appliedByVariant.values()) for (const cle of retirees) delete valeurs[cle];
+        for (const cle of retirees) exposees.taillesDIcones.delete(cle);
+        exposees.posees = exposees.posees.filter(({ cle }) => !retirees.includes(cle));
+      }
       warningCursor = warnings.length;
       for (const variant of extracted.variants) {
         await respirerSiBesoin();
