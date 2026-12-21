@@ -8,7 +8,7 @@
  * les valeurs et les alias : les constats ne bougent pas, donc aucune règle ne lit un mot d'un nom.
  *
  * Scopes : Primer publie les siens. Spectrum n'en publie pas ; le convertisseur pose `ALL_FILLS` et `STROKE_COLOR` aux couleurs,
- * `OPACITY` aux opacités et un scope de dimension selon le motif du nom (`SCOPES_SPECTRUM`). Aucun contrôle de ce chemin ne lit un scope.
+ * `OPACITY` aux opacités et un scope de dimension selon le motif du nom (`SCOPES_SPECTRUM`). La proposition des paires lit les scopes.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any -- les messages du sandbox dépassent les types du plugin */
 import assert from 'node:assert/strict';
@@ -164,12 +164,9 @@ for (const { cle, regles } of SYSTEMES) {
   });
 }
 
-test('primer : la paire de groupes proposée relie deux groupes sans lien clair/sombre (faux positif, à corriger)', () => {
-  // `pairesDeGroupesAProposer` juge la ressemblance des chemins (29 noms communs sur 34), pas le sens : le designer n'a aucune raison de la poser.
+test('primer : les scopes différents sur chaque chemin commun écartent la paire', () => {
   const { catalogue } = catalogueDe(lireLaFixture('primer'));
-  assert.deepEqual(pairesDeGroupesAProposer(catalogue).map(({ collection, a, b, communs, union }) => ({ collection, a, b, communs, union })), [
-    { collection: 'mode', a: 'bgColor', b: 'borderColor', communs: 29, union: 34 },
-  ]);
+  assert.deepEqual(pairesDeGroupesAProposer(catalogue), []);
 });
 
 test('spectrum : aucune paire de groupes proposée sur des noms à plat', () => {

@@ -3,7 +3,7 @@
  * thème sans utiliser les modes Figma. Le designer choisit « Comparer » ou « Indépendants » pour chaque paire que le kit propose ; sans
  * choix, rien ne se juge.
  *
- * `pairesDeGroupesAProposer` applique la règle de proposition (trois seuils nommés ci-dessous). `controlerLesPairesDeGroupes` juge les
+ * `pairesDeGroupesAProposer` applique les trois seuils et le filtre des emplois déclarés ci-dessous. `controlerLesPairesDeGroupes` juge les
  * paires à « Comparer » : un C63 `alias-entre-groupes` par variable qui est un alias d'une variable de l'autre groupe, un C63
  * `dossier-d-un-seul-cote` par ensemble de dossiers absents de l'autre groupe, puis `nom-d-un-seul-cote` par variable restante dont le nom manque à l'autre groupe, avec le nom le plus proche (même dossier, plus petite distance
  * d'édition sur le dernier segment, puis ordre alphabétique). Une exception rangée retire la carte. Un alias entre groupes reçoit une
@@ -11,6 +11,8 @@
  */
 import { cheminDansLaCollection, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type ValeurDeMode, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
+import { porteeCompatible } from './portees.js';
+import { SCOPES_DE_FIGMA } from './textesDesConstats.js';
 
 /** Deux groupes se proposent quand leurs noms communs font au moins cette part de l'union de leurs noms. */
 export const RECOUVREMENT_MINIMUM = 0.8;
@@ -18,6 +20,23 @@ export const RECOUVREMENT_MINIMUM = 0.8;
 export const VARIABLES_MINIMUM_PAR_GROUPE = 20;
 /** La grappe d'un groupe, lui compris, compte au plus ce nombre de groupes frères qui atteignent le recouvrement minimum entre eux : au-delà, ce sont des composants qui partagent `background`, `border`, `foreground`, non les branches d'un thème. */
 export const GRAPPE_MAXIMALE = 4;
+
+/**
+ * Filtre des emplois déclarés : deux familles de propriétés déclarent des emplois différents sur chaque chemin commun.
+ * Une liste absente, vide ou universelle ne prouve aucune différence. ALL_FILLS vaut ses trois remplissages.
+ */
+function emploisTousDifferents(a: NomsDuGroupe, b: NomsDuGroupe): boolean {
+  for (const [nom, variable] of a) {
+    const autre = b.get(nom);
+    if (!autre) continue;
+    const x = variable.scopes, y = autre.scopes;
+    if (!x?.length || !y?.length || x.includes('ALL_SCOPES') || y.includes('ALL_SCOPES')) return false;
+    const champs = new Set([...SCOPES_DE_FIGMA.map(([scope]) => scope), ...x, ...y]);
+    champs.delete('ALL_FILLS');
+    if ([...champs].every(champ => porteeCompatible(x, champ) === porteeCompatible(y, champ))) return false;
+  }
+  return true;
+}
 
 export type ChoixDeLaPaire = 'comparer' | 'independants';
 
@@ -127,7 +146,10 @@ export function pairesDeGroupesAProposer(catalogue: CatalogueDeReference, noms?:
       for (const { a, b, communs, union } of atteintes) {
         const grappe = 1 + Math.max(voisins.get(a) ?? 0, voisins.get(b) ?? 0);
         const taille = Math.min(freres.get(a)!.size, freres.get(b)!.size);
-        if (grappe <= GRAPPE_MAXIMALE && taille >= VARIABLES_MINIMUM_PAR_GROUPE) trouvees.set(JSON.stringify([nom, a, b]), { collection: nom, a, b, communs, union });
+        if (grappe <= GRAPPE_MAXIMALE && taille >= VARIABLES_MINIMUM_PAR_GROUPE
+          && !emploisTousDifferents(nomsDuGroupe(catalogue, variables, a), nomsDuGroupe(catalogue, variables, b))) {
+          trouvees.set(JSON.stringify([nom, a, b]), { collection: nom, a, b, communs, union });
+        }
       }
     }
     const proposees = [...trouvees.values()].filter(paire => paire.collection === nom);

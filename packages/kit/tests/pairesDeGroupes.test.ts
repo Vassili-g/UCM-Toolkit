@@ -30,6 +30,49 @@ const comparer: ChoixDePaire = { ...paire, choix: 'comparer', exceptions: [] };
 
 // ---------- La proposition ----------
 
+const profilDeScopes = () => libre([collection('c')], ['g1', 'g2'].flatMap((g, i) =>
+  groupe('c', g, 20).map(v => ({ ...v, scopes: [i === 0 ? 'ALL_FILLS' : 'STROKE_COLOR'] }))));
+
+test('des emplois déclarés différents sur chaque chemin commun écartent la paire', () => {
+  assert.deepEqual(pairesDeGroupesAProposer(profilDeScopes()), []);
+});
+
+test('un seul chemin commun de scopes égaux conserve la paire', () => {
+  const c = profilDeScopes();
+  c.variables[20].scopes = ['ALL_FILLS'];
+  assert.equal(pairesDeGroupesAProposer(c).length, 1);
+});
+
+test('des scopes absents, vides ou universels conservent la paire', () => {
+  for (const scopes of [undefined, [], ['ALL_SCOPES']]) {
+    const c = profilDeScopes();
+    c.variables[20].scopes = scopes;
+    assert.equal(pairesDeGroupesAProposer(c).length, 1);
+  }
+});
+
+test('ALL_FILLS et ses trois remplissages déclarent les mêmes emplois', () => {
+  const c = profilDeScopes();
+  c.variables[20].scopes = ['TEXT_FILL', 'FRAME_FILL', 'SHAPE_FILL'];
+  assert.equal(pairesDeGroupesAProposer(c).length, 1);
+});
+
+test('renommer tous les segments conserve le verdict des scopes', () => {
+  for (const scopesLus of [true, false]) {
+    const c = profilDeScopes();
+    if (!scopesLus) for (const v of c.variables) delete v.scopes;
+    const renomme = { ...c, variables: c.variables.map(v => ({ ...v, nom: v.nom.split('/').map(s => `z${s}`).join('/') })) };
+    assert.equal(pairesDeGroupesAProposer(c).length, scopesLus ? 0 : 1);
+    assert.equal(pairesDeGroupesAProposer(renomme).length, pairesDeGroupesAProposer(c).length);
+  }
+});
+
+test('un choix rangé conserve une paire aux emplois déclarés différents', () => {
+  assert.equal(pairesDeGroupesAProposer(profilDeScopes(), undefined, [
+    { collection: 'c', a: 'g1', b: 'g2', choix: 'comparer', exceptions: [] },
+  ]).length, 1);
+});
+
 test('deux groupes frères aux noms presque identiques se proposent, avec leurs noms en commun sur l’union', () => {
   const c = libre([collection('Mode', [clair, sombre])], [...groupe('Mode', 'clair', 25), ...groupe('Mode', 'sombre', 24, 'extra')]);
   assert.deepEqual(pairesDeGroupesAProposer(c), [{ ...paire, communs: 24, union: 26 }]);
