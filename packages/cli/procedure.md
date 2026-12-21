@@ -37,7 +37,8 @@ Sans réglage du code, un BOOLEAN ou un INSTANCE_SWAP exposé prend
 `renvoi.values`, jamais son `default`. Un axe non réglé garde la coordonnée
 de `renvoi.variant`. Le contenu TEXT reste indicatif dans l'échantillon.
 Un axe exposé réglé par le code ou l'état applicatif choisit une
-variante unique de la pièce. Une valeur imposée par l'hôte reste appliquée
+variante unique de la pièce, dont la section « Vues résolues des pièces » de ce
+guide imprime la vue pour chaque taille ou état que l'hôte atteint. Une valeur imposée par l'hôte reste appliquée
 dans chaque état et chaque variante atteignable, sur le même calque quand il
 existe. Pour un autre résultat, dessiner une variante de la pièce que l'hôte
 pose. Une sélection non unique ou un appariement ambigu se rapporte au

@@ -545,12 +545,15 @@ writes to `<file>`:
 4. the target contract's version, portable coverage and export diagnostics,
    then the props and samples of each dependency; the target contract stays in
    its own file and is not copied into the guide;
-5. each guide the contract's characteristics use, with the repository's section
+5. for each piece the host places, the view `resoudreOccurrence` resolves for
+   each combination of exposed piece axes (a size, for instance): boxes,
+   typography, icons and paints, with the host variants that share it;
+6. each guide the contract's characteristics use, with the repository's section
    or the default writing, and the proof;
-6. the anchors the conventions leave open, as questions for a developer;
-7. the mode axes that reach the contract, their attributes, and the contexts to
+7. the anchors the conventions leave open, as questions for a developer;
+8. the mode axes that reach the contract, their attributes, and the contexts to
    check;
-8. the icons the contract asks for, then the size of each part.
+9. the icons the contract asks for, then the size of each part.
 
 The command exits with `1` when the composition graph or the token file is
 inconsistent, and with `2` for an invocation, a configuration or a contract it

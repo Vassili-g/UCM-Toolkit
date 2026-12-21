@@ -4,9 +4,10 @@
  *
  * La sortie est un Markdown, dans cet ordre : ce qui est à relire avant de
  * commencer, la procédure, le texte de tête des conventions, les limites de
- * l'export et l'API des dépendances, les aides que ses caractéristiques
- * emploient, les ancrages que les conventions ne tranchent pas, les modes, les
- * icônes, puis la taille de chaque partie.
+ * l'export et l'API des dépendances, la vue résolue de chaque pièce que l'hôte
+ * pose (`vues-resolues.mjs`), les aides que ses caractéristiques emploient, les
+ * ancrages que les conventions ne tranchent pas, les modes, les icônes, puis la
+ * taille de chaque partie.
  *
  * Codes : 0 guide rendu, 1 graphe de composition ou fichier de tokens
  * incohérent, 2 invocation, configuration ou contrat illisible.
@@ -42,6 +43,7 @@ import { contratsDuDossier } from "./contrats.mjs";
 import { conventionsLesPlusProches, lireConventions } from "./conventions.mjs";
 import { FICHIERS_EPINGLES } from "./fichiers-du-consommateur.mjs";
 import { attributsDesAxes, memeFichier, refusDuGrapheDesTokens } from "./tokens-css.mjs";
+import { vuesResoluesDesPieces } from "./vues-resolues.mjs";
 import { TYPES_D_ALERTE } from "@ucm-kit/core/referentiel";
 
 const GLYPHES = Object.fromEntries(TYPES_D_ALERTE.map(({ id, texte }) => [id, texte]));
@@ -519,6 +521,7 @@ export function guide(arguments_, {
       ? `## Conventions du repository\n\n${conventions.tete}\n`
       : `## Conventions du repository\n\nAucun texte de tête dans ${cheminConventions === null ? ".ucm/conventions.md, absent" : enSlash(relative(racine, cheminConventions))}.\n`],
     ["contrat", extraction(contrat, contratsParNom)],
+    ["vues des pièces", vuesResoluesDesPieces(contrat)],
     ["aides", aides],
     ["non tranché", nonTranches],
     ["modes", modes.texte],

@@ -14,6 +14,7 @@ import { codeIdentifier } from "@ucm-kit/core/format";
 import { BASES_15 } from "../../kit/tests/banc/contrats-15.mjs";
 import { FICHIERS_EPINGLES } from "../src/fichiers-du-consommateur.mjs";
 import { guide, noyauEnDesaccord } from "../src/guide.mjs";
+import { vuesResoluesDesPieces } from "../src/vues-resolues.mjs";
 import { executer } from "../src/ucm.mjs";
 
 /** Un contrat 14.0 dont les deux variants partagent une vue, et qui compose `dependances`. */
@@ -578,4 +579,90 @@ test("une perte regroupée cite son adresse et les variantes de la pièce dans l
     const noms = [...ligne.matchAll(/variant « ([^»]+) »/g)].map((m) => m[1]);
     assert.deepEqual(noms, slotPath.length ? ["Aspect=Premier", "Aspect=Troisieme"] : ["Aspect=Premier", "Aspect=Deuxieme", "Aspect=Troisieme"]);
   }
+});
+
+const BOUTON = "components/Bouton/Bouton.contract.json";
+
+/**
+ * Un hôte `Bouton` dont la pièce `Gabarit` a un axe `size`, que la prop `size` de l'hôte expose.
+ * Chaque renvoi cite `medium` ; `large` pose son espace et sa peinture d'ailleurs que `medium`.
+ */
+function boutonAvecTailles() {
+  const piece = (slotTexte, espace) => ({
+    layout: "flex-row",
+    gap: `{taille.${espace}.gap}`,
+    sizing: { width: "fit-content", height: "fit-content" },
+    children: [{ slot: slotTexte }],
+  });
+  const nodeIds = { medium: "2:1", large: "2:2", small: "2:3" };
+  const placements = (slot) => ({ fills: { foreground: [[slot]] } });
+  return {
+    name: "Bouton",
+    meta: { contractVersion: "15.1", exportedAt: "2026-11-27T00:00:00.000Z", coverage: { portable: "complete" }, figma: { fileName: "f", nodeId: "1:0" } },
+    props: {
+      size: { type: "enum", values: ["medium", "large", "small"], source: { slotPath: ["gabarit"], prop: "size" } },
+    },
+    viewStructures: {
+      h: { layout: "flex-row", sizing: { width: "fit-content", height: "fit-content" }, children: [{ slot: "gabarit", piece: "Gabarit" }] },
+      pm: piece("texte", "medium"),
+      pl: piece("libelle", "large"),
+      ps: piece("texte", "small"),
+    },
+    viewPaintPlacements: { ppm: placements("texte"), ppl: placements("libelle"), pps: placements("texte") },
+    variantViews: {
+      h: { structure: "h" },
+      pm: { structure: "pm", paintPlacements: "ppm" },
+      pl: { structure: "pl", paintPlacements: "ppl" },
+      ps: { structure: "ps", paintPlacements: "pps" },
+    },
+    variants: [{
+      nodeId: "1:1",
+      figmaName: "Bouton",
+      view: "h",
+      pieces: [{ slotPath: ["gabarit"], nodeId: "1:2", variant: nodeIds.medium, view: "pm", tokens: { foreground: "{couleur.texte}" } }],
+    }],
+    structure: { view: "h" },
+    rendering: { roles: {} },
+    pieces: {
+      Gabarit: {
+        name: ".Gabarit",
+        nodeId: "2:0",
+        props: { size: { type: "enum", values: ["medium", "large", "small"] } },
+        variants: Object.entries(nodeIds).map(([size, nodeId]) => ({ nodeId, figmaName: `Size=${size}`, values: { size }, view: `p${size[0]}`, tokens: { foreground: `{couleur.${size}}` } })),
+        structure: { view: "pm", variantAxes: ["size"] },
+      },
+    },
+  };
+}
+
+test("D3 : le guide imprime la vue résolue de chaque taille que l'hôte atteint, pas celle de la variante que le renvoi cite", () => {
+  const { code, sortie, erreur } = lancer({ [BOUTON]: boutonAvecTailles() }, [BOUTON]);
+  assert.equal(code, 0, erreur);
+  const section = sortie.slice(sortie.indexOf("## Vues résolues des pièces"), sortie.indexOf("## Aides"));
+  const bloc = (taille) => {
+    const debut = section.indexOf(`**size=${taille}**`);
+    assert.notEqual(debut, -1, `la combinaison size=${taille} manque`);
+    const fin = section.indexOf("\n**", debut + 1);
+    return fin === -1 ? section.slice(debut) : section.slice(debut, fin);
+  };
+  assert.match(bloc("medium"), /\{taille\.medium\.gap\}/);
+  assert.match(bloc("medium"), /`fills\.foreground`.*sur texte/);
+  assert.match(bloc("large"), /\{taille\.large\.gap\}/);
+  assert.match(bloc("large"), /`fills\.foreground`.*sur libelle/);
+  assert.doesNotMatch(bloc("large"), /taille\.medium|sur texte/);
+  assert.match(bloc("small"), /\{taille\.small\.gap\}/);
+});
+
+test("D3 : une taille que la pièce n'a pas s'imprime avec la cause du kit, sans vue inventée", () => {
+  // Le guide refuse un tel contrat avant d'arriver là : la section se lit ici sur le contrat, sans le validateur.
+  const valeur = boutonAvecTailles();
+  valeur.props.size.values.push("geant");
+  const section = vuesResoluesDesPieces(valeur);
+  assert.match(section, /\*\*size=geant\*\*\n\n- non résolue : selection-non-unique\n?$/);
+  assert.doesNotMatch(section.slice(section.indexOf("**size=geant**")), /taille\.geant|taille\.small\.gap/);
+});
+
+test("D3 : un hôte sans pièce n'imprime aucune section de vues résolues", () => {
+  const { sortie } = lancer(DEUX_CONTRATS);
+  assert.doesNotMatch(sortie, /^## Vues résolues des pièces/m);
 });
