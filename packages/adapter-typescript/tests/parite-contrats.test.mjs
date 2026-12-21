@@ -178,3 +178,14 @@ test("une fonction introuvable produit un seul écart structurel", () => {
   assert.deepEqual(ecarts.booleensNonUtilises, []);
   assert.deepEqual(ecarts.compositionsIncorrectes, []);
 });
+
+test("le relevé de parité publie la forme que le comptage de composition compte", () => {
+  const ecarts = ecartsDeParite(
+    { ...contrat, composes: [{ component: "Icon" }] },
+    { ...releveConforme, composants: new Map() },
+    "AlertProps",
+  );
+
+  assert.match(ecarts.formeDuComptage, /balise JSX du composant importé/);
+  assert.match(ecarts.formeDuComptage, /fonction locale du même fichier/);
+});

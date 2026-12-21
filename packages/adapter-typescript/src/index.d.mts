@@ -93,6 +93,8 @@ export function ecartsDeParite(
   enumsSansEffet: Array<{ prop: string; valeurs: string[] }>;
   facultativesSansDefaut: string[];
   compositionsIncorrectes: Array<{ component: string; attendu: number; rendu: number }>;
+  /** La forme qu'une occurrence prend pour être comptée ; le message de cardinalité la cite. Absente quand rien n'a été comparé. */
+  formeDuComptage?: string;
 };
 export function typesDuContrat(contrat: unknown): null | {
   composant: string;

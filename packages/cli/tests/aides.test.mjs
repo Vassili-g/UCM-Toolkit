@@ -16,7 +16,6 @@ const DOSSIER = new URL("../aides/", import.meta.url);
 const ANCRAGES = [
   "attributs-natifs",
   "chargement-feuilles",
-  "comptage-dependances",
   "controles",
   "focus-clavier",
   "icone-composant",
@@ -283,4 +282,12 @@ test("grille.md cite alignSelf et rowGap : une grille seule ne reçoit pas l'aid
   const corps = AIDES.find((aide) => aide.nom === "grille").corps;
   assert.ok(corps.includes("`alignSelf`"), "alignSelf absent de grille.md");
   assert.ok(corps.includes("`rowGap`"), "rowGap absent de grille.md");
+});
+
+test("l'aide comptage-dependances donne la forme comptée et dit qu'une liste parcourue compte une occurrence", () => {
+  const aide = AIDES.find(({ nom }) => nom === "comptage-dependances");
+  assert.deepEqual(aide.sections, ["Sens", "Écriture par défaut", "Preuve"]);
+  assert.match(aide.corps, /balise JSX/);
+  assert.match(aide.corps, /fonction locale du même fichier/);
+  assert.match(aide.corps, /\.map/);
 });

@@ -1714,7 +1714,7 @@ test("une source indisponible hors du périmètre reste absente des informations
 test("une pièce non comparée se dit dans les limites de lecture d'un code conforme, sans écart", () => {
   const ligne = ligneDeWidget({ piecesNonComparees: ["Puce"] });
 
-  assert.match(ligne, /code conforme, sauf la pièce `Puce` : non comparée, le code ne déclare pas d'interface `PuceProps` \(la déclarer permet la comparaison\) \(/);
+  assert.match(ligne, /code conforme, sauf la pièce `Puce` : non comparée, l'adaptateur ne retrouve pas sa déclaration dans le programme TypeScript \(ses dépendances ne sont pas comparées\) \(/);
   assert.doesNotMatch(ligne, /code en écart/);
 });
 
@@ -1735,7 +1735,7 @@ test("une pièce non comparée et un écart ailleurs : la pièce se dit une fois
     const tout = `${terminal.map(({ texte }) => texte).join("\n")}\n${rapport ?? ""}`;
 
     assert.match(tout, /code en écart, sauf `tone` : type non résolu par l'adaptateur, la pièce `Puce` : non comparée/);
-    assert.equal(tout.split("PuceProps").length - 1, 1);
+    assert.equal(tout.split("la pièce `Puce`").length - 1, 1);
   } finally {
     rmSync(racine, { recursive: true, force: true });
   }
@@ -1743,4 +1743,33 @@ test("une pièce non comparée et un écart ailleurs : la pièce se dit une fois
 
 test("un relevé sans pièce non comparée laisse la ligne inchangée", () => {
   assert.doesNotMatch(ligneDeWidget({ piecesNonComparees: [] }), /sauf|pièce/);
+});
+
+test("V-30b : les valeurs non jugées se disent par genre, avec un exemple et l'écriture qui les rend jugeables", () => {
+  const source = `${TSX}export const style = { color: choix ? a : b, ...reste };\nexport const nom = \`var(--\${x})\`;\n`;
+  const debutExpression = source.indexOf("color: choix");
+  const debutDecomposition = source.indexOf("...reste");
+  const debutGabarit = source.indexOf("var(--");
+  const releve = {
+    ...RELEVE_VIDE,
+    chaines: [{ texte: "var(--", debut: debutGabarit, fin: debutGabarit + 6, attribut: null }],
+    declarations: [
+      { propriete: "color", valeur: null, debut: debutExpression, fin: debutExpression + 20, contexte: "style" },
+      { propriete: null, valeur: null, debut: debutDecomposition, fin: debutDecomposition + 8, contexte: "style" },
+    ],
+  };
+  const { bilans, rapport, terminal } = verdict({
+    adaptateur: adaptateurAvecCode(lecteurFactice({ "Widget.tsx": releve })),
+    adaptateurAttendu: "present",
+    casser: ecrireLeCode(source),
+    ...DEMANDE_DE_CODE,
+  });
+
+  assert.equal(bilans[0].code.nonAnalyses, 3);
+  const sortie = `${rapport}\n${terminal.map(({ texte }) => texte).join("\n")}`;
+  assert.match(sortie, /Widget : 3 valeurs calculées par le code, non jugées\./);
+  assert.match(sortie, /1 valeur de style calculée\. Exemple : `color: choix \? a : b` dans `src\/components\/Widget\/Widget\.tsx` ligne 3\. Écrivez la valeur en littéral/);
+  assert.match(sortie, /1 décomposition `\.\.\.` dans un objet de style\. Exemple : `\.\.\.reste` dans `src\/components\/Widget\/Widget\.tsx` ligne 3\. Écrivez chaque propriété dans l'objet/);
+  assert.match(sortie, /1 nom de variable CSS construit par le code\. Exemple : `var\(--` dans `src\/components\/Widget\/Widget\.tsx` ligne 4\. Écrivez le nom en entier/);
+  assert.match(sortie, /ucm aides resolution-token/);
 });

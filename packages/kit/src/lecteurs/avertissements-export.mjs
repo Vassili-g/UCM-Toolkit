@@ -81,13 +81,18 @@ export function sectionAvertissementsExport(bilans, { bloquant = false } = {}) {
   ];
 }
 
-/** Résumé d'une ligne pour le terminal, vide s'il n'y a rien à signaler. */
+/** Résumé pour le terminal : le total, puis chaque contrat avec son nombre de points. Vide s'il n'y a rien à signaler. */
 export function resumeTerminalAvertissements(bilans) {
-  const total = bilans.reduce((somme, bilan) => somme + bilan.avertissements.length, 0);
-  return total === 0
-    ? null
-    : `${GLYPHES.corriger.brut} ${libelleNombre(total, "point")} signalé${total === 1 ? "" : "s"} par l'export. ` +
-      "Consultez le rapport publié.";
+  const concernes = bilans.filter((bilan) => bilan.avertissements.length > 0);
+  if (concernes.length === 0) return null;
+  const total = concernes.reduce((somme, bilan) => somme + bilan.avertissements.length, 0);
+  const parContrat = concernes.map((bilan) =>
+    `  ${bilan.fichier.replace(/\.contract\.json$/, "")} (\`${bilan.relatif ?? bilan.fichier}\`) : ${libelleNombre(bilan.avertissements.length, "point")}`);
+  return [
+    `${GLYPHES.corriger.brut} ${libelleNombre(total, "point")} signalé${total === 1 ? "" : "s"} par l'export, dans ${libelleNombre(concernes.length, "contrat")}.`,
+    ...parContrat,
+    "  Consultez le rapport publié.",
+  ].join("\n");
 }
 import { libelleNombre, rendreDiagnostic } from "./diagnostic-markdown.mjs";
 import { TYPES_D_ALERTE } from "@ucm-kit/core/referentiel";

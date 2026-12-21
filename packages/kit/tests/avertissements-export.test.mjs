@@ -99,3 +99,16 @@ for (const code of ["UCM_PIECE_SELECTION_NON_UNIQUE", "UCM_PIECE_APPARIEMENT_AMB
     ])), ["Perte ciblée."]);
   });
 }
+
+test("le résumé du terminal nomme chaque contrat et son nombre de points", () => {
+  const resume = resumeTerminalAvertissements([
+    { fichier: "Alert.contract.json", relatif: "./contracts/Alert.contract.json", avertissements: [GAP_NON_LIE] },
+    { fichier: "Button.contract.json", relatif: "./contracts/Button.contract.json", avertissements: [GAP_NON_LIE, "Autre point"] },
+    { fichier: "Icon.contract.json", relatif: "./contracts/Icon.contract.json", avertissements: [] },
+  ]);
+
+  assert.match(resume, /3 points signalés par l'export/);
+  assert.match(resume, /Alert \(`\.\/contracts\/Alert\.contract\.json`\) : 1 point/);
+  assert.match(resume, /Button \(`\.\/contracts\/Button\.contract\.json`\) : 2 points/);
+  assert.doesNotMatch(resume, /Icon/);
+});

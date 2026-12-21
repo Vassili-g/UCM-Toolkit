@@ -342,6 +342,39 @@ const libelleDesValeursNonJugees = (nombre) => (nombre === 1
   ? "1 valeur calculée par le code, non jugée."
   : `${nombre} valeurs calculées par le code, non jugées.`);
 
+/**
+ * Chaque genre de valeur non jugée, avec la phrase qui la compte et l'écriture
+ * que le contrôle juge. L'aide `resolution-token` décrit cette écriture.
+ */
+const GENRES_NON_JUGES = [
+  {
+    forme: "expression",
+    phrase: (n) => `${n} valeur${n > 1 ? "s" : ""} de style calculée${n > 1 ? "s" : ""}`,
+    ecriture: "Écrivez la valeur en littéral, par exemple `\"{chemin.du.token}\"`.",
+  },
+  {
+    forme: "decomposition",
+    phrase: (n) => `${n} décomposition${n > 1 ? "s" : ""} \`...\` dans un objet de style`,
+    ecriture: "Écrivez chaque propriété dans l'objet.",
+  },
+  {
+    forme: "gabarit",
+    phrase: (n) => `${n} nom${n > 1 ? "s" : ""} de variable CSS construit${n > 1 ? "s" : ""} par le code`,
+    ecriture: "Écrivez le nom en entier, par exemple `var(--nom)`.",
+  },
+];
+
+/** Par genre : le compte, un exemple (extrait, fichier, ligne) et l'écriture que le contrôle juge ; puis l'aide qui la décrit. */
+function phrasesDesValeursNonJugees(nonJugees) {
+  const phrases = GENRES_NON_JUGES.flatMap(({ forme, phrase, ecriture }) => {
+    const concernees = nonJugees.filter((valeur) => valeur.forme === forme);
+    if (concernees.length === 0) return [];
+    const [exemple] = concernees;
+    return [`${phrase(concernees.length)}. Exemple : \`${exemple.extrait}\` dans \`${exemple.fichier}\` ligne ${exemple.ligne}. ${ecriture}`];
+  });
+  return phrases.length === 0 ? [] : [...phrases, "Lancez `ucm aides resolution-token` pour cette écriture."];
+}
+
 /** Ce que le rapport écrit d'une dérogation : son composant, l'écart, le motif et l'auteur. */
 const ligneDeDerogation = (id, designation, { motif, par }) => `${id} : ${designation} Motif : ${motif} (${par})`;
 
@@ -586,7 +619,7 @@ function sectionsDuCode(entrees, { verdict, bilansDuRapport, maintenant }) {
       title: "Des valeurs calculées par le code ne sont pas jugées",
       count: nonJugees.length,
       itemSingular: "composant",
-      items: nonJugees.map(({ id, jugement }) => `\`${id}\` : ${libelleDesValeursNonJugees(jugement.nonAnalyses)}`),
+      items: nonJugees.map(({ id, jugement }) => [`\`${id}\` : ${libelleDesValeursNonJugees(jugement.nonAnalyses)}`, ...phrasesDesValeursNonJugees(jugement.nonJugees)].join(" ")),
       status: "Ce point ne bloque pas la fusion.",
     }));
   }
@@ -1020,7 +1053,8 @@ ${GLYPHES.info.brut} Le code de ${nombre(sansAdaptateur)} n'est pas vérifié : 
   }
   for (const entree of entrees) {
     if (entree.jugement.nonAnalyses > 0 && dansLePerimetre(entree)) {
-      fil.push({ flux: "log", texte: `${GLYPHES.info.brut} ${entree.id} : ${libelleDesValeursNonJugees(entree.jugement.nonAnalyses)}` });
+      const detail = phrasesDesValeursNonJugees(entree.jugement.nonJugees).map((phrase) => `\n  ${phrase}`).join("");
+      fil.push({ flux: "log", texte: `${GLYPHES.info.brut} ${entree.id} : ${libelleDesValeursNonJugees(entree.jugement.nonAnalyses)}${detail}` });
     }
   }
   return fil;
@@ -1186,7 +1220,25 @@ function fichiersModifies(cheminsModifies) {
 const enSlash = (chemin) => chemin.split(sep).join("/");
 
 /** Le code d'un composant dont rien n'a été lu ; `lecture` dit pourquoi, `null` si rien ne manque. */
-const codeVide = (lecture = null) => ({ fichiers: [], ecarts: [], nonAnalyses: 0, limites: [], lecture });
+const codeVide = (lecture = null) => ({ fichiers: [], ecarts: [], nonAnalyses: 0, nonJugees: [], limites: [], lecture });
+
+/** Le texte d'un fichier, lu une fois ; vide s'il ne se lit pas, et le décalage retombe alors sur la ligne 1. */
+function texteDuFichier(fichier, textes) {
+  if (!textes.has(fichier)) {
+    let texte = "";
+    try { texte = sansBom(readFileSync(fichier, "utf8")); } catch { /* le décalage retombe sur la ligne 1 */ }
+    textes.set(fichier, texte);
+  }
+  return textes.get(fichier);
+}
+
+const LONGUEUR_MAX_D_EXTRAIT = 60;
+
+/** Le source entre deux décalages, sur une ligne, coupé à 60 caractères. */
+function extraitDuSource(texte, debut, fin) {
+  const extrait = texte.slice(debut, fin).replace(/\s+/g, " ").trim();
+  return extrait.length > LONGUEUR_MAX_D_EXTRAIT ? `${extrait.slice(0, LONGUEUR_MAX_D_EXTRAIT - 1)}…` : extrait;
+}
 
 /** La ligne (à partir de 1) du caractère `decalage` dans `texte`. */
 function ligneDuDecalage(texte, decalage) {
@@ -1204,7 +1256,8 @@ function ligneDuDecalage(texte, decalage) {
  * sous la forme de `ecartsIdentifiesDeParite` (`genre`, `coordonnees`,
  * `derogeable`, `niveau`, `texte`) avec `regle`, `fichier` et `ligne` ; ceux
  * qu'une dérogation couvre y restent, le verdict les répartit. `nonAnalyses`
- * compte les usages que le juge ne suit pas. `limites` garde les limites du
+ * compte les usages que le juge ne suit pas, et `nonJugees` les nomme : genre
+ * (`forme`), propriété, fichier, ligne et extrait du source. `limites` garde les limites du
  * juge, et les constats `nom-css-ambigu`. `lecture` vaut `lecture-incomplete`
  * quand un fichier a une erreur de syntaxe, sinon `null`.
  */
@@ -1236,14 +1289,18 @@ function relireLeCodeDuComposant(id, implementation, { racine, configuration, do
       if (constat.composant !== id) continue;
       if (constat.niveau === "non-analyse") {
         code.nonAnalyses += 1;
+        const texte = texteDuFichier(fichier, textes);
+        code.nonJugees.push({
+          forme: constat.faits?.forme ?? "expression",
+          propriete: constat.faits?.propriete ?? null,
+          fichier: rendu.fichier,
+          ligne: ligneDuDecalage(texte, constat.debut),
+          extrait: extraitDuSource(texte, constat.debut, constat.fin),
+        });
       } else if (constat.niveau === "limite") {
         code.limites.push({ code: constat.code, composant: id, message: constat.message, faits: constat.faits, fichier: rendu.fichier });
       } else if (constat.niveau === "ecart") {
-        if (!textes.has(fichier)) {
-          let texte = "";
-          try { texte = sansBom(readFileSync(fichier, "utf8")); } catch { /* le décalage retombe sur la ligne 1 */ }
-          textes.set(fichier, texte);
-        }
+        texteDuFichier(fichier, textes);
         code.ecarts.push({
           genre: constat.code,
           coordonnees: constat.coordonnees ?? {},

@@ -891,6 +891,8 @@ declare module "@ucm-kit/core/lecteurs" {
     enumsSansEffet: Array<{ prop: string; valeurs: string[] }>;
     facultativesSansDefaut?: string[];
     compositionsIncorrectes: Array<{ component: string; attendu: number; rendu: number }>;
+    /** La forme qu'une occurrence prend pour être comptée, publiée par l'adaptateur ; le message de cardinalité la cite. */
+    formeDuComptage?: string;
     /** Pièces dont la déclaration reste introuvable dans le programme TypeScript. Présent seulement quand le contrat porte des pièces. */
     piecesNonComparees?: string[];
   }
@@ -1017,6 +1019,20 @@ declare module "@ucm-kit/core/lecteurs" {
     ligne: number;
   }
 
+  /** Un usage que le code calcule et que le juge ne suit pas. */
+  export interface ValeurNonJugee {
+    /** `expression` : valeur d'une propriété de style calculée ; `decomposition` : `...` dans un objet de style ; `gabarit` : nom de variable CSS construit. */
+    forme: "expression" | "decomposition" | "gabarit";
+    /** La propriété de style, `null` hors d'une expression. */
+    propriete: string | null;
+    /** Relatif à la racine, avec `/`. */
+    fichier: string;
+    /** À partir de 1. */
+    ligne: number;
+    /** Le source, sur une ligne, coupé à 60 caractères. */
+    extrait: string;
+  }
+
   /** Ce que le contrôle a lu du code d'un composant ; `bilan.code`. */
   export interface CodeDuComposant {
     /** Les fichiers du composant, relatifs à la racine, avec `/`. */
@@ -1025,6 +1041,8 @@ declare module "@ucm-kit/core/lecteurs" {
     ecarts: EcartIdentifieDuCode[];
     /** Le nombre d'usages que le code calcule et que le juge ne suit pas. */
     nonAnalyses: number;
+    /** Ces usages, un par constat ; `nonAnalyses` en est le nombre. */
+    nonJugees: ValeurNonJugee[];
     /** Les limites du juge pour ce composant, et ses constats `nom-css-ambigu`. */
     limites: Array<{ code: string; composant: string | null; message: string; faits: Record<string, unknown>; fichier?: string | null }>;
     /** `adaptateur-ancien` : l'adaptateur n'a pas de `lecteurDuCode`. `lecture-incomplete` : un fichier a une erreur de syntaxe. */
@@ -1060,6 +1078,8 @@ declare module "@ucm-kit/core/lecteurs" {
     ecartsEnRetardSurLesTokens: EcartIdentifieDuCode[];
     /** Le nombre d'usages que le code calcule et que le juge ne suit pas. */
     nonAnalyses: number;
+    /** Ces usages, un par constat ; `nonAnalyses` en est le nombre. */
+    nonJugees: ValeurNonJugee[];
     avertissements: EcartIdentifieDeParite[];
     derogations: {
       couvertes: { ecart: EcartIdentifieDeParite | EcartIdentifieDuCode; derogation: Derogation }[];

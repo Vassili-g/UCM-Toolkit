@@ -28,6 +28,16 @@ La commande écrit `"var(--nom)"` dans le code.
 Elle écrit `var(--nom)` sans guillemets dans une feuille.
 Une référence entière entre guillemets dans une feuille perd ses guillemets.
 Le code ne contient aucune fonction qui traduit un chemin en nom.
+`ucm check` juge ce que le code écrit en littéral. Il ne juge pas une valeur que le
+code calcule, et il le dit en « valeurs calculées par le code, non jugées » :
+
+- Une propriété de style dont la valeur est une expression : écrire un littéral,
+  `color: "{chemin}"`. Pour un choix par condition, écrire chaque branche en
+  littéral.
+- Une décomposition `...` dans un objet de style : écrire chaque propriété dans
+  l'objet.
+- Un nom de variable CSS construit par le code, `var(--${nom})` : écrire le nom
+  en entier, `var(--nom)`.
 
 ## Preuve
 

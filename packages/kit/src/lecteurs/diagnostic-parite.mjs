@@ -188,6 +188,7 @@ export function ecartsIdentifiesDeParite(parite) {
     // même évite qu'un écart attendu se lise comme une faute.
     ...parite.compositionsIncorrectes.map(({ component, attendu, rendu }) => {
       const texte = `Le contrat déclare ${libelleNombre(attendu, "occurrence")} de \`${component}\`, mais le composant en rend ${rendu}. `
+        + (parite.formeDuComptage ? `Le contrôle compte ${parite.formeDuComptage}. ` : "")
         + `Le comptage est statique ; si les occurrences viennent d'une boucle, cet écart est attendu.`;
       return rendu === 0
         ? ecart("composition-non-rendue", { composant: component }, texte)

@@ -208,6 +208,13 @@ function fonctionLocale(symbole) {
 }
 
 /**
+ * La forme qu'une occurrence prend pour être comptée, dite au développeur par
+ * le message de cardinalité. Elle décrit `composantsRendus` : le kit
+ * l'affiche, il ne la recopie pas.
+ */
+export const FORME_DU_COMPTAGE = "une occurrence par balise JSX du composant importé, écrite dans le composant ou dans une fonction locale du même fichier";
+
+/**
  * Relève les composants rendus par une fonction et ses vues locales.
  *
  * Les frères s'additionnent. Les branches alternatives gardent leur maximum,
@@ -591,6 +598,8 @@ export function ecartsDeParite(contrat, releve, nomInterface, options = {}) {
     ...vide,
     ...comparaison,
     compositionsIncorrectes,
+    // Seulement avec un écart de cardinalité : un relevé conforme garde sa forme.
+    ...(compositionsIncorrectes.length > 0 ? { formeDuComptage: FORME_DU_COMPTAGE } : {}),
     // Présent seulement avec des pièces : un contrat 14.0 garde sa forme.
     ...(pieces.length > 0 ? { piecesNonComparees } : {}),
   };

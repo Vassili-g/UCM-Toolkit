@@ -7,7 +7,7 @@ contracts. It lives outside
 depends on the TypeScript compiler, a 23 MB dependency.
 
 ```sh
-npm install --save-dev --save-exact @ucm-kit/adapter-typescript@0.3.178 @ucm-kit/cli@0.4.178
+npm install --save-dev --save-exact @ucm-kit/adapter-typescript@0.3.179 @ucm-kit/cli@0.4.179
 npx ucm-typescript          # generates the types from the contracts
 npx --no-install ucm check  # checks the contracts, parity included
 ```
@@ -45,6 +45,11 @@ An internal piece with no `<Piece>Props` interface is checked through the props
 exposed on its host. An unresolved piece declaration remains a reading limit.
 
 ## The convention composition counting assumes
+
+The count is one occurrence per JSX tag of the imported component, written
+directly in the component or in a local function of the same file. The
+cardinality message states this form (`FORME_DU_COMPTAGE`, published as
+`formeDuComptage` on the parity result).
 
 **Counting is static: a dependency rendered by a loop is not counted.** Keep
 every occurrence explicit in the source, and neutralise in place the one a given

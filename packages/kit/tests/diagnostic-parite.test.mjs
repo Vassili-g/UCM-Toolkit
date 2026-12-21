@@ -294,3 +294,13 @@ test("une pièce non comparée n'est pas un écart et la section des écarts ne 
   assert.deepEqual(sectionEcartsDeParite([limite]), []);
   assert.doesNotMatch(sectionEcartsDeParite([bilan({ manquantes: ["label"], piecesNonComparees: ["Puce"] })]).join("\n"), /Puce/);
 });
+
+test("la cardinalité dit la forme que l'adaptateur compte, sans la recopier", () => {
+  const forme = "une occurrence par balise JSX du composant importé, écrite dans le composant ou dans une fonction locale du même fichier";
+  const section = sectionEcartsDeParite([
+    bilan({ formeDuComptage: forme, compositionsIncorrectes: [{ component: "Alert", attendu: 3, rendu: 4 }] }),
+  ]).join("\n");
+
+  assert.match(section, new RegExp(`Le contrôle compte ${forme}\\.`));
+  assert.doesNotMatch(sectionEcartsDeParite([enSurplus]).join("\n"), /Le contrôle compte/);
+});

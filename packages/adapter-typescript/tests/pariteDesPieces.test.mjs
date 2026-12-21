@@ -193,7 +193,7 @@ test("un contrat 14.0 sans `pieces` rend la même parité qu'avant le lot", () =
   assert.equal("piecesNonComparees" in ecarts, false);
   assert.deepEqual(ecarts.compositionsIncorrectes, [{ component: "Alert", attendu: 2, rendu: 1 }]);
   for (const [genre, valeur] of Object.entries(ecarts)) {
-    if (genre === "compositionsIncorrectes") continue;
+    if (genre === "compositionsIncorrectes" || genre === "formeDuComptage") continue;
     assert.ok(valeur === false || valeur === null || (Array.isArray(valeur) && valeur.length === 0), genre);
   }
 });

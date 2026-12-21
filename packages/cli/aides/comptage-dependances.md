@@ -15,10 +15,18 @@ dépendance qu'elles posent. Deux occurrences d'une même pièce comptent deux
 fois leurs dépendances. Garder le maximum entre les variantes, sans additionner
 des variantes qui s'excluent.
 
-## Question
+## Écriture par défaut
 
-Sous quelle forme une occurrence de dépendance s'écrit-elle pour que le contrôle de parité la compte ?
+Avec l'adaptateur TypeScript, écrire chaque occurrence en balise JSX directe du
+composant importé, dans le composant ou dans une
+fonction locale du même fichier. Le contrôle déplie la fonction locale.
+`cond ? <A /> : <B />` garde le maximum des deux branches.
+Une liste parcourue par `.map(() => <A />)` compte une seule occurrence : écrire
+chaque occurrence attendue en balise.
+Une variable qui contient le composant n'est pas reconnue : écrire la balise du
+composant importé.
 
 ## Preuve
 
-`ucm check`, parité de composition.
+`ucm check`, parité de composition : le message de cardinalité cite la forme
+comptée.
