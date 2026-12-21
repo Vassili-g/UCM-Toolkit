@@ -145,7 +145,7 @@ Le moteur assemble ensuite le contrat 15.0 de l'hôte, qu'il publie : l'hôte à
 
 Le moteur range ensuite les pertes du contrat assemblé dans `meta.diagnostics`, voir « Métadonnées ».
 
-Les icônes suivent leur propriétaire. Une règle `@icons` de l'hôte qui nomme l'icône d'une pièce exposée décrit cette icône dans l'entrée de la pièce, avec la prop d'icône et la clé de visibilité de la pièce, et donne à l'hôte la même prop avec `source` et sa propre clé de visibilité. Une pièce non exposée lit seulement la règle de son bloc. Une règle `@icons` peut nommer le calque d'une instance de dépendance : la définition garde `runtimeProp`, `visibilityProp`, `slot` et `variants`, sans `size` ; `figmaName` y nomme le glyphe que la dépendance affiche, lu sur son instance intérieure (celle qu'une INSTANCE_SWAP pilote, sinon la première), et le nom du calque reste celui qui situe l'icône dans chaque vue. Un calque ordinaire qui est une instance reliée à une INSTANCE_SWAP par `mainComponent` suit la même règle : `figmaName` est le glyphe qu'il affiche. Quand ce glyphe change selon le variant, la règle donne une définition par glyphe (clé du glyphe, `variants` des variantes où il s'affiche, même `slot`, même `policy`, même `visibilityProp`, même `runtimeProp`), et chaque vue ne place que la définition de son glyphe. La vue d'une occurrence se lit avec les noms d'icône du propriétaire de la pièce : ses règles, et celles de l'hôte quand l'instance est exposée.
+Les icônes suivent leur propriétaire. Une règle `@icons` de l'hôte qui nomme l'icône d'une pièce exposée décrit cette icône dans l'entrée de la pièce, avec la prop d'icône et la clé de visibilité de la pièce, et donne à l'hôte la même prop avec `source` et sa propre clé de visibilité. Une pièce non exposée lit seulement la règle de son bloc. Une règle `@icons` peut nommer le calque d'une instance de dépendance : la définition garde `runtimeProp`, `visibilityProp`, `slot` et `variants`, sans `size` ; `figmaName` y nomme le glyphe que la dépendance affiche, lu sur son instance intérieure (celle qu'une INSTANCE_SWAP pilote, sinon la première), et le nom du calque reste celui qui situe l'icône dans chaque vue. Un calque ordinaire qui est une instance reliée à une INSTANCE_SWAP par `mainComponent` suit la même règle : `figmaName` est le glyphe qu'il affiche. Quand ce glyphe change selon le variant, la règle donne une définition par glyphe (clé du glyphe, `variants` des variantes où il s'affiche, même `slot`, même `policy`, même `visibilityProp`, même `runtimeProp`), et chaque vue ne place que la définition de son glyphe. La vue d'une occurrence se lit avec les noms d'icône du propriétaire de la pièce : ses règles, et celles de l'hôte quand l'instance est exposée. Une règle `@icons` modifiable ne fabrique pas de prop d'icône quand son propriétaire publie déjà l'échange du glyphe : `runtimeProp` désigne alors cette prop `instance-swap`, qu'elle soit native (le calque est relié par `mainComponent`) ou exposée (une prop `instance-swap` dont la `source` vise le slot du calque, par exemple le `glyph` d'une instance d'`Icon` exposée). Un composant publie ainsi une seule prop par icône, sur l'hôte comme dans la pièce. Deux props d'échange exposées au même slot ne disent pas laquelle pilote le glyphe : la règle garde alors sa prop de type `icon`. Une règle `strict` ne désigne aucune prop.
 
 Le composant qui pose une dépendance publie la couleur qu'il donne à son dessin. Chaque calque de l'instance se compare au calque de même position dans le maître du composant placé, après échange, sur la liaison effective et jamais sur `overrides`, qui exclut ce que l'instance hérite du maître de son propriétaire. Une liaison qui diffère entre dans la feuille de la variante de la pièce ou du renvoi, et `paintPlacements` la place au slot qui porte `composes`. Son rôle vaut `foreground` pour un texte de la dépendance, `icon` pour un tracé, `background` ailleurs, sauf quand le dernier segment du token nomme un rôle. Une peinture non reliée ou un contour qui diffère reste hors du contrat.
 
@@ -1113,8 +1113,10 @@ Chaque tag remplit un champ :
     global `icons`, qui garde politique, prop runtime et taille ;
   - **Prop runtime**, une icône `modifiable` reçoit toujours une prop runtime
     qui dit quelle icône rendre. Si son instance lie nativement `mainComponent`
-    à une `INSTANCE_SWAP`, cette prop fait autorité et aucune seconde prop n'est
-    inventée. Sinon, le nom synthétique suit le BOOLEAN de visibilité quand le
+    à une `INSTANCE_SWAP`, ou si son instance de dépendance est exposée et que
+    le propriétaire publie la prop `instance-swap` de cette exposition (même
+    slot, `source` renseignée), cette prop fait autorité et aucune seconde prop
+    n'est inventée. Sinon, le nom synthétique suit le BOOLEAN de visibilité quand le
     calque graphique lie `visible` à l'un d'eux (`iconLeft` → `iconLeftName`, qui
     se lisent alors en paire) ; sans cette liaison, il vient du calque lui-même
     (`chess` → `chessName`) et `visibilityProp` est absent. Une icône toujours
@@ -1377,7 +1379,7 @@ cas où Figma n'offre aucun porteur. Lorsque la dépendance déclare une
 INSTANCE_SWAP sur ce calque, elle en a un, et son contrat en tire une prop :
 `mergeIconRules` pose alors `runtimeProp` sur la prop native plutôt que d'en
 fabriquer une seconde, « pour ne pas obliger le consommateur à choisir entre
-deux sources de vérité ». `args` répond donc, et `swaps` se tait, un même fait
+deux sources de vérité ». Une instance de dépendance exposée a le même porteur : la prop `instance-swap` qu'elle remonte avec sa `source` (voir « Les icônes suivent leur propriétaire »). `args` répond donc, et `swaps` se tait, un même fait
 n'a jamais deux propriétaires.
 
 Encore faut-il qu'`args` réponde quelque chose de lisible. Pour une

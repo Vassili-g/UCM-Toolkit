@@ -73,6 +73,23 @@ function iconSize(layer: IconLayerSummary, warnings: string[]): string | undefin
 }
 
 /**
+ * La prop d'échange qu'une instance exposée remonte jusqu'au propriétaire pour piloter le glyphe du calque qui occupe `slot`, ou
+ * undefined quand aucune ou plusieurs props d'échange visent ce slot.
+ *
+ * Le calque d'une instance de dépendance exposée n'a pas de `swapProps` chez son propriétaire : Figma relie son glyphe à la prop de la
+ * dépendance, que `poserLesProprietesExposees` a déjà publiée avec une `source` vers ce slot. Le slot est le chemin publié du calque,
+ * le même que celui de `source.slotPath`. Deux props d'échange au même slot ne disent pas laquelle pilote le glyphe : la règle garde
+ * alors sa prop de synthèse, comme avant.
+ */
+function proprieteExposeeQuiPilote(props: Record<string, ContractProp>, slot: string | undefined): string | undefined {
+  if (!slot) return undefined;
+  const cles = Object.entries(props)
+    .filter(([, prop]) => prop.type === 'instance-swap' && prop.source?.slotPath.length === 1 && prop.source.slotPath[0] === slot)
+    .map(([cle]) => cle);
+  return cles.length === 1 ? cles[0] : undefined;
+}
+
+/**
  * Ce que `mergeIconRules` apprend sur chaque définition qu'il publie, et que sa valeur de retour ne dit pas :
  * - `calques` : le nom du calque que la définition désigne dans les vues. `figmaName` nomme le glyphe affiché (F21), il ne retrouve plus
  *   le calque ;
@@ -258,6 +275,13 @@ export function mergeIconRules(
       // une seconde prop synthétique obligerait le consommateur à choisir entre
       // deux sources de vérité pour le même remplacement.
       poserLaPropRuntime(swapProp);
+      continue;
+    }
+    // Une instance de dépendance exposée publie déjà son échange de glyphe, avec une `source` : une prop `icon` de synthèse en ferait
+    // un doublon pour la même icône.
+    const exposee = proprieteExposeeQuiPilote(props, slot);
+    if (exposee) {
+      poserLaPropRuntime(exposee);
       continue;
     }
 

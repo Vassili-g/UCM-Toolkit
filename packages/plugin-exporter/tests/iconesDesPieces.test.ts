@@ -406,3 +406,66 @@ test('un calque ordinaire piloté dont le glyphe change selon le variant donne u
   const placees = iconesPlaceesParVariante(contrat15).map((cles) => cles.filter((cle) => cle === 'etoile' || cle === 'lune'));
   assert.deepEqual(placees, [['etoile'], ['lune']]);
 });
+
+// ---- Une icône exposée garde la prop d'échange que son propriétaire publie déjà (P57 1.2, D4 et D9) ---------------------------------
+
+const GLYPHE_DE_SIGNE = 'Glyphe#7:0';
+
+/** Donne à `Signe` une INSTANCE_SWAP qui pilote son glyphe, et expose chacune des instances `ids` (posées dans `variants`). */
+function exposerLeSigne(doc: DocumentGenere, instances: Array<[id: string, variant: string]>): void {
+  calqueDe(doc, 'signe').props.componentPropertyDefinitions[GLYPHE_DE_SIGNE] = { type: 'INSTANCE_SWAP', defaultValue: 'etoile-maitre', preferredValues: [] };
+  for (const rang of [0, 1]) calqueDe(doc, `glyphe-${rang}`).props.componentPropertyReferences = { mainComponent: GLYPHE_DE_SIGNE };
+  for (const [id, variant] of instances) {
+    calqueDe(doc, id).props.isExposedInstance = true;
+    calqueDe(doc, variant).props.exposedInstances = [ref(id)];
+  }
+}
+
+/** Les props d'un porteur dont la `source` vise le slot `slot`, par clé. */
+const propsDuSlot = (porteur: Porteur, slot: string) => Object.entries(porteur.props ?? {}).filter(([, prop]) => prop.source?.slotPath.join('/') === slot);
+
+test('une icône de dépendance exposée garde la prop d’échange exposée, sans prop d’icône de synthèse', async () => {
+  const doc = dessinerLaboratoire('icone-hote');
+  exposerLeSigne(doc, [['icone-v', 'v'], ['icone-v-bis', 'v-bis']]);
+  const { contrat15 } = await assemblerLeDocument(doc);
+  estValide(contrat15, 'icône exposée de l’hôte');
+  const echanges = Object.entries(contrat15.props ?? {}).filter(([, prop]) => prop.type === 'instance-swap');
+  assert.equal(echanges.length, 1, 'l’instance exposée publie une prop d’échange');
+  const [cle, prop] = echanges[0];
+  assert.deepEqual(prop.source?.slotPath, ['icone-gauche']);
+  assert.equal(contrat15.icons?.iconeGauche.runtimeProp, cle, 'la règle reprend la prop exposée');
+  assert.equal(contrat15.icons?.iconeGauche.visibilityProp, 'iconLeft');
+  assert.deepEqual(iconesDeLHote(contrat15), [], 'aucune seconde prop pour la même icône');
+  assert.deepEqual(propsDuSlot(contrat15, 'icone-gauche').filter(([, p]) => p.type === 'icon'), []);
+});
+
+test('une icône de pièce exposée garde la prop d’échange de la pièce, et l’hôte ne reçoit aucune prop d’icône', async () => {
+  const doc = dessinerLaboratoire('icones-bouton');
+  // `Signe` vit sous la pièce `.Cellule`, que l'hôte expose : la pièce expose à son tour chacune de ses deux instances.
+  calqueDe(doc, 'signe').props.componentPropertyDefinitions[GLYPHE_DE_SIGNE] = { type: 'INSTANCE_SWAP', defaultValue: 'etoile-maitre', preferredValues: [] };
+  for (const rang of [0, 1]) calqueDe(doc, `glyphe-${rang}`).props.componentPropertyReferences = { mainComponent: GLYPHE_DE_SIGNE };
+  for (const id of ['icone-gauche', 'icone-droite']) calqueDe(doc, id).props.isExposedInstance = true;
+  calqueDe(doc, 'cellule-0').props.exposedInstances = [ref('icone-gauche'), ref('icone-droite')];
+  const { contrat15 } = await assemblerLeDocument(doc);
+  estValide(contrat15, 'icônes exposées d’une pièce');
+  const piece = cellule(contrat15);
+  const echanges = Object.entries(piece.props ?? {}).filter(([, prop]) => prop.type === 'instance-swap');
+  assert.equal(echanges.length, 2, 'une prop d’échange par icône exposée');
+  assert.deepEqual(Object.entries(piece.props ?? {}).filter(([, prop]) => prop.type === 'icon'), [], 'la pièce ne fabrique aucune prop d’icône');
+  for (const [definition, slot] of [[piece.icons?.iconeGauche, 'icone-gauche'], [piece.icons?.iconeDroite, 'icone-droite']] as const) {
+    const [[cle]] = propsDuSlot(piece, slot).filter(([, prop]) => prop.type === 'instance-swap');
+    assert.equal(definition?.runtimeProp, cle, slot);
+  }
+  assert.deepEqual(iconesDeLHote(contrat15), [], 'l’hôte ne fabrique aucune prop d’icône : il source déjà les échanges de la pièce');
+  assert.deepEqual(iconesSansDefinition(contrat15), []);
+});
+
+test('une icône de dépendance modifiable que nulle prop d’échange ne pilote garde sa prop d’icône de synthèse', async () => {
+  const doc = dessinerLaboratoire('icone-hote');
+  // `Signe` a une INSTANCE_SWAP, mais l'instance n'est pas exposée : l'hôte n'en publie aucune.
+  exposerLeSigne(doc, []);
+  const { contrat15 } = await assemblerLeDocument(doc);
+  estValide(contrat15, 'icône non exposée');
+  assert.equal(contrat15.icons?.iconeGauche.runtimeProp, 'iconLeftName');
+  assert.deepEqual(contrat15.props?.iconLeftName, { type: 'icon', policy: 'modifiable', visibilityProp: 'iconLeft' });
+});
