@@ -13,21 +13,19 @@ import { VARIABLES_DU_THEME } from '@ucm-kit/core/emplois';
 import { cleDUnRoleIgnore } from '../src/ecriture/ignores';
 import { oublierLesPassagesDuModeTokens, passagesDuModeTokens } from '../src/lecture';
 import type { PluginMessage } from '../src/messages';
-import type { MessageDeCalculDesNoms, ReponseDuCalculDesNoms } from '../src/messages/calculDesNoms';
 import { controlerLeCatalogueEtLIntegrite } from '../src/nomenclature/controlesDeStructure';
 import { creerControlesDistants } from '../src/nomenclature/controlesDistants';
-import { creerPortDistant, type IssueDuCalculDistant, type PortDeCalculDistant, type RequeteDistante } from '../src/nomenclature/distant';
+import type { IssueDuCalculDistant, PortDeCalculDistant, RequeteDistante } from '../src/nomenclature/distant';
 import { creerSession } from '../src/nomenclature/session';
 import { oublierLAcquisition } from '../src/sandbox/acquisition';
 import type { Contexte } from '../src/sandbox/contexte';
 import { portDuCalculDistant } from '../src/sandbox/nomenclature';
 import { ACCES_AVEC_LE_WORKER, ACCES_DE_FIGMA, oublierLaLectureGardee, traiterAvec, type Acces } from '../src/sandbox/structure';
-import { creerCalculateurDeNoms, type TravailleurDeNoms } from '../src/ui/nomenclature/calculDesNoms';
 import { servirLesCalculs, type ReponseDuTravailleur, type RequeteDuTravailleur } from '../src/ui/nomenclature/calculDesNomsWorker';
 import { fabriquerUnCatalogue } from './aides/cataloguesDeCroissance';
 import { FIXTURES, entreeDeFixture, portDeLecture, portDeRegles, stockageDeRegles } from './outils/fixturesDeNomenclature';
+import { chaineDuWorker, parLePont } from './outils/travailleurRelie';
 
-const parLePont = <T>(valeur: T): T => JSON.parse(JSON.stringify(valeur)) as T;
 
 type Structure = Extract<PluginMessage, { type: 'structure' }>;
 
@@ -64,44 +62,6 @@ function accesSurLeCatalogue(catalogue: () => CatalogueDeReference, controles?: 
   };
 }
 
-/** Un Worker relié à `servirLesCalculs` sans navigateur : chaque message traverse une copie JSON dans les deux sens. */
-function travailleurRelie(): TravailleurDeNoms {
-  const portee = {
-    postMessage: (message: ReponseDuTravailleur) => { travailleur.onmessage?.({ data: parLePont(message) }); },
-    onmessage: null as null | ((evenement: { data: RequeteDuTravailleur }) => void),
-  };
-  let demarre = false;
-  const travailleur: TravailleurDeNoms = {
-    postMessage(message) {
-      if (!demarre) {
-        demarre = true;
-        servirLesCalculs(portee);
-      }
-      portee.onmessage?.({ data: parLePont(message) });
-    },
-    terminate() {},
-    onmessage: null,
-    onerror: null,
-    onmessageerror: null,
-  };
-  return travailleur;
-}
-
-/** Le sandbox, l'écran et le Worker reliés comme dans le plugin ; `envoyes` garde ce que le sandbox envoie à l'écran. */
-function chaine() {
-  const envoyes: MessageDeCalculDesNoms[] = [];
-  const port = creerPortDistant({
-    revision: () => 'r',
-    envoyer: (message) => { envoyes.push(message); calculateur.recevoir(parLePont(message)); },
-    planifier: () => () => {},
-  });
-  const calculateur = creerCalculateurDeNoms({
-    envoyer: (reponse: ReponseDuCalculDesNoms) => { port.recevoir(parLePont(reponse)); },
-    fabriquer: travailleurRelie,
-  });
-  return { port, envoyes };
-}
-
 test('lire-structure confie les contrôles au Worker et rend le message du sandbox seul', async () => {
   for (const catalogue of [catalogueAvecDesEcarts, catalogueSansEcart]) {
     oublierLaLectureGardee();
@@ -113,7 +73,7 @@ test('lire-structure confie les contrôles au Worker et rend le message du sandb
 
     oublierLaLectureGardee();
     oublierLesPassagesDuModeTokens();
-    const { port, envoyes } = chaine();
+    const { port, envoyes } = chaineDuWorker();
     const avecWorker = contexteDeTest();
     await traiterAvec(accesSurLeCatalogue(catalogue, () => creerControlesDistants({ port })))({ type: 'lire-structure', demande: 4 }, avecWorker.contexte);
     assert.deepEqual(envoyes.map(({ travail }) => travail.sorte), ['controler'], 'une demande de contrôle part au Worker, sans calcul de noms');
@@ -131,7 +91,7 @@ test('lire-structure confie les contrôles au Worker et rend le message du sandb
 
 test('Ignorer un rôle refait les contrôles par le Worker, et par lui seul', async () => {
   oublierLaLectureGardee();
-  const { port, envoyes } = chaine();
+  const { port, envoyes } = chaineDuWorker();
   const { contexte, structures } = contexteDeTest();
   let cles: readonly string[] = [];
   const acces = { ...accesSurLeCatalogue(catalogueAvecDesEcarts, () => creerControlesDistants({ port })), reglages: async () => ({ ecriture: null, cles }) };

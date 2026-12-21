@@ -24,6 +24,7 @@ import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import { ACCES_DE_FIGMA } from '../src/sandbox/structure';
 import { atelierDEcriture, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+import { collection, modes, variable } from './outils/cataloguesDAlias';
 import { figmaLibre } from './outils/configurationDeTest';
 import { accesDeStructure } from './outils/accesDeStructure';
 
@@ -34,9 +35,6 @@ const GRIS = { r: 0.9, g: 0.9, b: 0.9, a: 1 };
 const ROSE = { r: 0.9, g: 0.3, b: 0.5, a: 1 };
 const regle: RegleDAlias = { source: 'Mode', cible: 'Couleurs', type: 'COLOR' };
 const NOMS: Noms = { nom: () => null, cle: () => null };
-const modes = [{ id: 'clair', nom: 'clair' }, { id: 'sombre', nom: 'sombre' }];
-const collection = (cle: string, lesModes = [{ id: 'm', nom: 'Valeur' }]) => ({ cle, nom: cle, role: null, modes: lesModes, etat: 'lue' as const });
-const variable = (cle: string, nom: string, collectionCle: string, valeurs: VariableDuCatalogue['valeurs']): VariableDuCatalogue => ({ cle, nom, collection: collectionCle, type: 'COLOR', etat: 'presente', valeurs });
 
 /** `lien/visite` a une seule variable de même valeur dans Couleurs (une correction) ; `fond/libre` n'en a aucune (ni correction ni question). */
 const catalogue = (): CatalogueDeReference => ({

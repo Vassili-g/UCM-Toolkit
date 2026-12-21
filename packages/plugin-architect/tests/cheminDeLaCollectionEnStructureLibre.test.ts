@@ -13,7 +13,7 @@ import { reinitialiserLAnalyse } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { oublierLaLectureGardee, traiterAvec } from '../src/sandbox/structure';
 import { ecrireLaStructure, type ApiDeStructure } from '../src/ecriture/structure';
-import { atelierDEcriture } from './figmaDeTest';
+import { doubleADeuxCandidates } from './outils/doubleADeuxCandidates';
 import { accesDeStructure } from './outils/accesDeStructure';
 
 const BLEU = { r: 0.2, g: 0.4, b: 0.8, a: 1 };
@@ -56,12 +56,7 @@ test('P58 3.8 : la carte cite les candidates et la cible avec le nom de la colle
 });
 
 test('P58 3.8 : Appliquer pose l’alias sur la variable choisie et laisse les noms de Figma tels que le designer les a écrits', async () => {
-  const azur = { id: 'a', key: 'cle-azur', name: 'azur/500', collection: 'c1', valuesByMode: { v: BLEU } };
-  const bleu = { id: 'b', key: 'cle-bleu', name: 'bleu/500', collection: 'c1', valuesByMode: { v: BLEU } };
-  const accent = { id: 's', key: 'cle-accent', name: 'fond/accent', collection: 'm1', valuesByMode: { clair: BLEU, sombre: BLEU } };
-  const atelier = atelierDEcriture({ locales: [azur, bleu, accent], declaration: '' });
-  const donnees = new Map<string, string>();
-  const stockage = { cles: () => [...donnees.keys()], lire: (cle: string) => donnees.get(cle) ?? '', ecrire: (cle: string, valeur: string) => { donnees.set(cle, valeur); }, effacer: (cle: string) => { donnees.delete(cle); } };
+  const { atelier, stockage } = doubleADeuxCandidates(BLEU);
   const { premiere, relancer } = await lire((corrections, nomsLus) => ecrireLaStructure(corrections, { api: atelier.api as unknown as ApiDeStructure, stockage, nomsLus, heure: () => 'h', lot: () => 'lot' }));
   const [constat] = premiere.constats.filter(({ faits }) => faits.genre === 'alias-attendu');
   const reponse = (await relancer({ type: 'repondre-au-lien', demande: 2, constat: constat.id, choix: 'cle-azur' })).find((m): m is Structure => m.type === 'structure')!;

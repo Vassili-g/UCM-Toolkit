@@ -12,37 +12,14 @@ import type { EtapeDesNoms, MessageDeNomenclature } from '../src/messages/nomenc
 import { creerPortDistant } from '../src/nomenclature/distant';
 import { creerSession } from '../src/nomenclature/session';
 import type { Lecture } from '../src/ui/etat';
-import { creerCalculateurDeNoms, type TravailleurDeNoms } from '../src/ui/nomenclature/calculDesNoms';
-import { servirLesCalculs, type ReponseDuTravailleur, type RequeteDuTravailleur } from '../src/ui/nomenclature/calculDesNomsWorker';
+import { creerCalculateurDeNoms } from '../src/ui/nomenclature/calculDesNoms';
 import { TEXTES } from '../src/ui/textes';
 import { creerActualisation } from '../src/ui/tokens/actualisation';
 import type { AttenteDeLAnalyse } from '../src/ui/tokens/panneau';
 import { FIXTURES, portDeLecture, portDeRegles, stockageDeRegles } from './outils/fixturesDeNomenclature';
+import { travailleurRelie } from './outils/travailleurRelie';
 
 const sansEcriture = { ouvrir: async () => { throw new Error('pas d\'écriture'); } };
-
-/** Un Worker relié à `servirLesCalculs` sans navigateur : les messages s'échangent en place, dans l'ordre où le Worker les envoie. */
-function travailleurRelie(): TravailleurDeNoms {
-  const portee = {
-    postMessage: (message: ReponseDuTravailleur) => { travailleur.onmessage?.({ data: message }); },
-    onmessage: null as null | ((evenement: { data: RequeteDuTravailleur }) => void),
-  };
-  let demarre = false;
-  const travailleur: TravailleurDeNoms = {
-    postMessage(message) {
-      if (!demarre) {
-        demarre = true;
-        servirLesCalculs(portee);
-      }
-      portee.onmessage?.({ data: JSON.parse(JSON.stringify(message)) as RequeteDuTravailleur });
-    },
-    terminate() {},
-    onmessage: null,
-    onerror: null,
-    onmessageerror: null,
-  };
-  return travailleur;
-}
 
 type Voie = 'worker' | 'sandbox';
 
@@ -69,7 +46,7 @@ async function jouer(voie: Voie, structureAvantLesNoms: boolean) {
   let calcul;
   if (voie === 'worker') {
     const port = creerPortDistant({ envoyer: (message: MessageDeCalculDesNoms) => { client.recevoir(message); }, revision: () => 'r' });
-    const client = creerCalculateurDeNoms({ envoyer: (reponse: ReponseDuCalculDesNoms) => { port.recevoir(reponse); }, fabriquer: travailleurRelie, surEtape: (_demande, etape) => signaler(etape) });
+    const client = creerCalculateurDeNoms({ envoyer: (reponse: ReponseDuCalculDesNoms) => { port.recevoir(reponse); }, fabriquer: () => travailleurRelie({ copierLesReponses: false }), surEtape: (_demande, etape) => signaler(etape) });
     calcul = port;
   }
   const messages: MessageDeNomenclature[] = [];

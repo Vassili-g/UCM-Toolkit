@@ -909,33 +909,6 @@
     "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
-    "empreinte": "7f15c3d73af1",
-    "fichiers": [
-      "packages/plugin-architect/tests/controlesDeStructureBranches.test.ts",
-      "packages/plugin-architect/tests/controlesDeStructureDistants.test.ts"
-    ],
-    "lignes": 7,
-    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
-  },
-  {
-    "empreinte": "7f15c3d73af1",
-    "fichiers": [
-      "packages/plugin-architect/tests/controlesDeStructureBranches.test.ts",
-      "packages/plugin-architect/tests/messagesDeLAnalyse.test.ts"
-    ],
-    "lignes": 7,
-    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
-  },
-  {
-    "empreinte": "d2b1e9ce384c",
-    "fichiers": [
-      "packages/plugin-architect/tests/controlesDeStructureDistants.test.ts",
-      "packages/plugin-architect/tests/messagesDeLAnalyse.test.ts"
-    ],
-    "lignes": 13,
-    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
-  },
-  {
     "empreinte": "ffa5089b0480",
     "fichiers": [
       "packages/plugin-architect/tests/creationDansLeTheme.test.ts",

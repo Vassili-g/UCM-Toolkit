@@ -7,9 +7,7 @@
  * `structure-*` que le lot 3.6 a ajoutées.
  */
 import assert from 'node:assert/strict';
-import { join, sep } from 'node:path';
 import test from 'node:test';
-import { buildSync } from 'esbuild';
 
 import {
   controlerLesAliasAttendus, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, controlerLesStyles, styleADesChampsEnDur, styleADesLiaisonsAJuger,
@@ -19,7 +17,7 @@ import {
 import { oublierLesPassagesDuModeTokens, passagesDuModeTokens, type PassageANoter } from '../src/lecture';
 import type { PluginMessage } from '../src/messages';
 import {
-  estCalculDesNoms, estReponseDuCalculDesNoms, type MessageDeCalculDesNoms, type ReponseDuCalculDesNoms, type ResultatDuTravail,
+  estCalculDesNoms, estReponseDuCalculDesNoms, type MessageDeCalculDesNoms, type ResultatDuTravail,
 } from '../src/messages/calculDesNoms';
 import { creerAtelier } from '../src/nomenclature/atelier';
 import { controlerHorsUcm, type EntreeHorsUcm } from '../src/nomenclature/controlesHorsUcm';
@@ -27,50 +25,12 @@ import { DELAI_DES_CONTROLES_DISTANTS, DEMANDES_DE_CONTROLE, creerControlesDista
 import { creerPortDistant, type IssueDuCalculDistant, type PortDeCalculDistant } from '../src/nomenclature/distant';
 import type { Contexte } from '../src/sandbox/contexte';
 import { catalogueDeLaDerniereLectureLibre, oublierLaLectureGardee, traiterAvec, type Acces } from '../src/sandbox/structure';
-import { creerCalculateurDeNoms, type TravailleurDeNoms } from '../src/ui/nomenclature/calculDesNoms';
 import { servirLesCalculs, type ReponseDuTravailleur, type RequeteDuTravailleur } from '../src/ui/nomenclature/calculDesNomsWorker';
 import { accesDeStructure } from './outils/accesDeStructure';
+import { verifierLesImportsDuWorker } from './outils/importsDuWorker';
+import { chaineDuWorker, parLePont } from './outils/travailleurRelie';
 
-const parLePont = <T>(valeur: T): T => JSON.parse(JSON.stringify(valeur)) as T;
 const texte = (valeur: unknown): string => JSON.stringify(valeur);
-
-/** Un Worker relié à `servirLesCalculs` sans navigateur : chaque message traverse une copie JSON dans les deux sens. */
-function travailleurRelie(): TravailleurDeNoms {
-  const portee = {
-    postMessage: (message: ReponseDuTravailleur) => { travailleur.onmessage?.({ data: parLePont(message) }); },
-    onmessage: null as null | ((evenement: { data: RequeteDuTravailleur }) => void),
-  };
-  let demarre = false;
-  const travailleur: TravailleurDeNoms = {
-    postMessage(message) {
-      if (!demarre) {
-        demarre = true;
-        servirLesCalculs(portee);
-      }
-      portee.onmessage?.({ data: parLePont(message) });
-    },
-    terminate() {},
-    onmessage: null,
-    onerror: null,
-    onmessageerror: null,
-  };
-  return travailleur;
-}
-
-/** Le sandbox, l'écran et le Worker reliés comme dans le plugin : le port envoie à l'écran, qui répond au port. */
-function chaine() {
-  const envoyes: MessageDeCalculDesNoms[] = [];
-  const port = creerPortDistant({
-    revision: () => 'r',
-    envoyer: (message) => { envoyes.push(message); calculateur.recevoir(parLePont(message)); },
-    planifier: () => () => {},
-  });
-  const calculateur = creerCalculateurDeNoms({
-    envoyer: (reponse: ReponseDuCalculDesNoms) => { port.recevoir(parLePont(reponse)); },
-    fabriquer: travailleurRelie,
-  });
-  return { port, envoyes };
-}
 
 // La library inventée
 
@@ -178,7 +138,7 @@ test('chaque étape menée a ses heures, dans l\'ordre ; une étape sans objet n
 });
 
 async function parLeWorker(entree: EntreeHorsUcm, demande = 1) {
-  const { port, envoyes } = chaine();
+  const { port, envoyes } = chaineDuWorker();
   const passages: PassageANoter[] = [];
   const controles = creerControlesDistants({ port, noter: (passage) => passages.push(passage) });
   return { issue: await controles.controlerHorsUcm(demande, entree), passages, envoyes };
@@ -294,16 +254,7 @@ test('un contrôle hors UCM passe avant un calcul des noms en attente dans la fi
 
 test('le module des contrôles hors UCM et le Worker ne tirent ni figma, ni le socle d\'interface, ni le journal du mode Tokens', () => {
   for (const [entree, attendu] of [['src/nomenclature/controlesHorsUcm.ts', 'src/nomenclature/controlesHorsUcm.ts'], ['src/ui/nomenclature/calculDesNomsWorker.ts', 'src/nomenclature/controlesHorsUcm.ts']]) {
-    const { metafile, outputFiles } = buildSync({
-      entryPoints: [join(__dirname, '..', entree)],
-      bundle: true, write: false, metafile: true, platform: 'browser', target: 'chrome80', logLevel: 'silent',
-    });
-    const sources = Object.keys(metafile.inputs).map((chemin) => chemin.split(sep).join('/'));
-    assert.ok(sources.some((chemin) => chemin.endsWith(attendu)), `${entree} tire ${attendu}`);
-    const interdits = sources.filter((chemin) => /(^|\/)src\/(code\.ts$|lecture\.ts$|sandbox\/(?!acquisition\.ts)|ui\/(?!nomenclature\/calculDesNomsWorker\.ts))|plugin-socle\/src\/ui\//.test(chemin));
-    assert.deepEqual(interdits, [], `${entree} : ni interface, ni journal, ni sandbox`);
-    const code = outputFiles[0].text.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
-    assert.equal(/\bfigma\./.test(code), false, `${entree} : aucun appel à l'objet figma`);
+    verifierLesImportsDuWorker(entree, attendu);
   }
 });
 
@@ -336,7 +287,7 @@ test('lire-structure rend le même message par le Worker et par le sandbox, gard
 
   oublierLaLectureGardee();
   oublierLesPassagesDuModeTokens();
-  const { port, envoyes } = chaine();
+  const { port, envoyes } = chaineDuWorker();
   const avecWorker = contexteDeTest();
   await traiterAvec(accesLibre(() => creerControlesDistants({ port })))({ type: 'lire-structure', demande: 4 }, avecWorker.contexte);
   assert.deepEqual(envoyes.map(({ travail }) => travail.sorte), ['controler-hors-ucm']);
@@ -367,7 +318,7 @@ test('la réponse à une question d\'alias, qui reste dans le sandbox, rend les 
     return structures()[1];
   };
   const seul = await reponseDe();
-  const { port } = chaine();
+  const { port } = chaineDuWorker();
   const avecWorker = await reponseDe(() => creerControlesDistants({ port }));
   assert.ok(seul.corrections.length > 0, 'la réponse écrit des corrections');
   assert.equal(texte(avecWorker), texte(seul));

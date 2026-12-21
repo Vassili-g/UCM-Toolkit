@@ -23,6 +23,8 @@ import { carteDeModes } from '../src/ui/structure/carte';
 import { lireLesConstats } from '../src/ui/structure/lecture';
 import { lireLesCategories } from '../src/ui/tokens/categories';
 import { atelierDEcriture, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+import { collection, modes, variable } from './outils/cataloguesDAlias';
+import { doubleADeuxCandidates } from './outils/doubleADeuxCandidates';
 import { accesDeStructure } from './outils/accesDeStructure';
 import { bancDeLaConfiguration, envoyes, figmaLibre } from './outils/configurationDeTest';
 
@@ -91,9 +93,6 @@ test('en structure UCM, la lecture ne propose aucune règle', async () => {
 
 // ---------- Le mode Tokens : le constat, sa carte, sa correction ----------
 
-const modes = [{ id: 'clair', nom: 'clair' }, { id: 'sombre', nom: 'sombre' }];
-const collection = (cle: string, lesModes = [{ id: 'm', nom: 'Valeur' }]) => ({ cle, nom: cle, role: null, modes: lesModes, etat: 'lue' as const });
-const variable = (cle: string, nom: string, collectionCle: string, valeurs: VariableDuCatalogue['valeurs']): VariableDuCatalogue => ({ cle, nom, collection: collectionCle, type: 'COLOR', etat: 'presente', valeurs });
 const catalogue = (): CatalogueDeReference => ({
   version: 1, library: null, architecture: 'libre', collections: [collection('Couleurs'), collection('Mode', modes)],
   variables: [
@@ -332,12 +331,7 @@ test('5.17 : une réponse hors des candidates laisse la question', async () => {
 });
 
 test('5.17 : Appliquer écrit l’alias choisi dans chaque mode du double de Figma', async () => {
-  const azur = { id: 'a', key: 'cle-azur', name: 'azur/500', collection: 'c1', valuesByMode: { v: BLEU } };
-  const bleu = { id: 'b', key: 'cle-bleu', name: 'bleu/500', collection: 'c1', valuesByMode: { v: BLEU } };
-  const accent = { id: 's', key: 'cle-accent', name: 'fond/accent', collection: 'm1', valuesByMode: { clair: BLEU, sombre: BLEU } };
-  const atelier = atelierDEcriture({ locales: [azur, bleu, accent], declaration: '' });
-  const donnees = new Map<string, string>();
-  const stockage = { cles: () => [...donnees.keys()], lire: (cle: string) => donnees.get(cle) ?? '', ecrire: (cle: string, valeur: string) => { donnees.set(cle, valeur); }, effacer: (cle: string) => { donnees.delete(cle); } };
+  const { atelier, stockage } = doubleADeuxCandidates(BLEU);
   const { message, traiter: relancer } = await lire({
     reglesDAlias: () => [reglePourInterface], catalogueLibre: async () => catalogueAvecDeuxCandidates(),
     ecrire: (corrections, nomsLus) => ecrireLaStructure(corrections, { api: atelier.api as unknown as ApiDeStructure, stockage, nomsLus, heure: () => 'h', lot: () => 'lot' }),

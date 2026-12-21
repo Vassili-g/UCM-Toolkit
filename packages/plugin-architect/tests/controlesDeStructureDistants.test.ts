@@ -8,9 +8,8 @@
  */
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { join } from 'node:path';
 import test from 'node:test';
-import { buildSync } from 'esbuild';
 
 import { controlerLIntegriteUcm, controlerLeCatalogue, controlerLesAliasDesComposants, type CatalogueDeReference, type Constat } from '@ucm-kit/core/controles';
 import { VARIABLES_DE_PALETTE, VARIABLES_DU_THEME } from '@ucm-kit/core/emplois';
@@ -26,36 +25,14 @@ import { controlerEtMesurer, controlerLeCatalogueEtLIntegrite, type EntreeDesCon
 import { DELAI_DES_CONTROLES_DISTANTS, DEMANDES_DE_CONTROLE, creerControlesDistants } from '../src/nomenclature/controlesDistants';
 import { creerPortDistant, type IssueDuCalculDistant, type PortDeCalculDistant } from '../src/nomenclature/distant';
 import { creerCalculateurDeNoms, type TravailleurDeNoms } from '../src/ui/nomenclature/calculDesNoms';
-import { servirLesCalculs, type ReponseDuTravailleur, type RequeteDuTravailleur } from '../src/ui/nomenclature/calculDesNomsWorker';
 import { fabriquerUnCatalogue } from './aides/cataloguesDeCroissance';
 import { FIXTURES, entreeDeFixture } from './outils/fixturesDeNomenclature';
+import { verifierLesImportsDuWorker } from './outils/importsDuWorker';
+import { travailleurRelie } from './outils/travailleurRelie';
 
 const racine = join(__dirname, '..', '..', '..');
 const ECRITURE: EcritureChoisie = { groupes: { casse: 'minuscules', separateur: 'tiret' }, variables: { casse: 'minuscules', separateur: 'tiret' } };
 const texte = (valeur: unknown): string => JSON.stringify(valeur);
-
-/** Un Worker relié à `servirLesCalculs` sans navigateur : chaque message traverse une copie JSON dans les deux sens. */
-function travailleurRelie(): TravailleurDeNoms {
-  const portee = {
-    postMessage: (message: ReponseDuTravailleur) => { travailleur.onmessage?.({ data: JSON.parse(JSON.stringify(message)) as ReponseDuTravailleur }); },
-    onmessage: null as null | ((evenement: { data: RequeteDuTravailleur }) => void),
-  };
-  let demarre = false;
-  const travailleur: TravailleurDeNoms = {
-    postMessage(message) {
-      if (!demarre) {
-        demarre = true;
-        servirLesCalculs(portee);
-      }
-      portee.onmessage?.({ data: JSON.parse(JSON.stringify(message)) as RequeteDuTravailleur });
-    },
-    terminate() {},
-    onmessage: null,
-    onerror: null,
-    onmessageerror: null,
-  };
-  return travailleur;
-}
 
 interface Chaine {
   readonly port: ReturnType<typeof creerPortDistant>;
@@ -339,15 +316,6 @@ test('le journal des contrôles par le Worker note le transfert, le démarrage, 
 
 test('le module des contrôles et le Worker ne tirent ni figma, ni le socle d\'interface, ni le journal du mode Tokens', () => {
   for (const [entree, attendu] of [['src/nomenclature/controlesDeStructure.ts', 'src/nomenclature/controlesDeStructure.ts'], ['src/ui/nomenclature/calculDesNomsWorker.ts', 'src/nomenclature/controlesDeStructure.ts']]) {
-    const { metafile, outputFiles } = buildSync({
-      entryPoints: [join(__dirname, '..', entree)],
-      bundle: true, write: false, metafile: true, platform: 'browser', target: 'chrome80', logLevel: 'silent',
-    });
-    const sources = Object.keys(metafile.inputs).map((chemin) => chemin.split(sep).join('/'));
-    assert.ok(sources.some((chemin) => chemin.endsWith(attendu)), `${entree} tire ${attendu}`);
-    const interdits = sources.filter((chemin) => /(^|\/)src\/(code\.ts$|lecture\.ts$|sandbox\/(?!acquisition\.ts)|ui\/(?!nomenclature\/calculDesNomsWorker\.ts))|plugin-socle\/src\/ui\//.test(chemin));
-    assert.deepEqual(interdits, [], `${entree} : ni interface, ni journal, ni sandbox`);
-    const code = outputFiles[0].text.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
-    assert.equal(/\bfigma\./.test(code), false, `${entree} : aucun appel à l'objet figma`);
+    verifierLesImportsDuWorker(entree, attendu);
   }
 });
