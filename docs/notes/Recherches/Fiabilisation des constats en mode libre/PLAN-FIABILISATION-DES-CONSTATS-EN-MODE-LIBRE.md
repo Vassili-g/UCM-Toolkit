@@ -78,8 +78,8 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts` (`controlerLesEspaces`). Dépend de : 4.2 (même fichier). Agent : Codex, effort `medium`.
 - [x] 4.4 (dd3a1583) R12. Nom compatible CSS proposé pour un nom publié hors de `[a-z0-9_-]`, correction décochée.
   - Fichiers : `packages/kit/src/nommage/calcul.ts`, Nomenclature d'Architect. Dépend de : `35e3b7a2` (L12 de P46). Agent : Codex, effort `medium`.
-- [ ] 4.5 (en cours : Claude) R5. Un C95 sans candidat devient « à vérifier » avec « Garder tel quel », sur le modèle du C30 hors UCM. Le geste vaut aussi pour un champ d'espacement ou d'ombre sans candidat (16 champs sur le rapport du 19 décembre).
-  - Fichiers : `packages/kit/src/controles/styles.ts`, textes du C95. Dépend de : 1.7 (même fichier). Agent : Codex, effort `medium`.
+- [ ] 4.5 (kit fait : 84143ff2 ; écran après 4.2) R5. Un C95 sans candidat devient « à vérifier » avec « Garder tel quel », sur le modèle du C30 hors UCM. Le geste vaut aussi pour un champ d'espacement ou d'ombre sans candidat (16 champs sur le rapport du 19 décembre).
+  - Fichiers : `packages/kit/src/controles/styles.ts`, textes du C95 ; pour l'écran, `ecriture/ignores.ts` (Garder hors UCM), `ui/structure/stylesEnDur.ts`, `index.ts`, `lecture.ts`, `carte.ts` et `estUnAliasAGarder` de `sandbox/structure.ts`. Dépend de : 1.7 (même fichier), 4.2 (écran). Agent : Codex, effort `medium`.
 
 ## Étape 5. Jeux de styles par mode et styles homologues
 
