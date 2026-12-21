@@ -70,7 +70,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
   - Fichiers : `packages/plugin-architect/src/sandbox/structure.ts`, le Worker de l'écran d'Architect et son protocole (sur le modèle de `packages/plugin-architect/src/ui/nomenclature/calculDesNoms.ts`), `packages/plugin-architect/src/lecture.ts` pour la voie du calcul dans le journal des phases. Dépend de : 3.6 (même fichier `structure.ts`). Agent : `implementeur-exigeant`.
 ## Étape 4. Corrections exactes sans maquette
 
-- [ ] 4.1 (en cours : Codex) R7. Correction décochée « Citer `sombre/…` » d'un `alias-entre-groupes` quand le même chemin existe dans l'autre groupe, par l'écriture `alias-de-mode` existante. Les cartes se regroupent par variable citée (41 constats, 21 cartes sur le rapport du 19 décembre ; le même chemin existe pour les 41).
+- [x] 4.1 (62728e9d) R7. Correction décochée « Citer `sombre/…` » d'un `alias-entre-groupes` quand le même chemin existe dans l'autre groupe, par l'écriture `alias-de-mode` existante. Les cartes se regroupent par variable citée (41 constats, 21 cartes sur le rapport du 19 décembre ; le même chemin existe pour les 41).
   - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`, `packages/plugin-architect/src/ecriture/structure.ts`. Dépend de : 1.4, même fichier. Agent : Codex, effort `high`.
 - [ ] 4.2 (en cours : Codex) R10. Correction décochée vers la valeur ou la variable des autres jeux quand `autresDAccord` vaut `oui`.
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts`, l'écriture des liaisons de style de `ecriture/structure.ts`. Dépend de : rien. Agent : Codex, effort `high`.
