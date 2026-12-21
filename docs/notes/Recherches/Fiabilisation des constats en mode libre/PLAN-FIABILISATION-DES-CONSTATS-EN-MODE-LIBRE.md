@@ -41,7 +41,7 @@ Le rapport du mode Tokens téléchargé le 19 décembre sur la library de réfé
   - Dépend de : rien. Agent : `implementeur`. Primer et Spectrum sont montés ; Carbon et Material 3 ne publient pas de tokens lisibles. Renommer chaque segment en gardant la structure ne change aucun constat. Le rejeu donne les cases 2.5 et 2.6.
 - [ ] 2.5 Couleurs transparentes voulues. Primer reçoit 37 cartes `couleur-transparente` et Spectrum 6, pour des transparences voulues. Une variable transparente dans tous les modes qui est un alias d'une variable elle-même transparente n'a plus de carte : seule la variable d'origine de la chaîne en a une, qui compte les variables qui la citent. Le test de `packages/plugin-architect/tests/dsPublicsEnStructureLibre.test.ts` donne les nouveaux comptes.
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts` (`controlerLesCouleursTransparentes`). Dépend de : 4.2 (même fichier). Agent : Codex, effort `medium`.
-- [ ] 2.6 Paire de groupes proposée à tort. Sur Primer, `pairesDeGroupesAProposer` propose `bgColor` contre `borderColor` (29 noms communs sur 34), deux familles de propriétés et non deux variantes d'un même thème. Le lot cherche un critère de structure qui écarte ce cas sans lire de nom, par exemple des alias qui traversent les deux groupes ou des valeurs qui diffèrent dans chaque mode, et le mesure sur Primer, Spectrum et la library de référence.
+- [ ] 2.6 (en cours : Codex) Paire de groupes proposée à tort. Sur Primer, `pairesDeGroupesAProposer` propose `bgColor` contre `borderColor` (29 noms communs sur 34), deux familles de propriétés et non deux variantes d'un même thème. Le lot cherche un critère de structure qui écarte ce cas sans lire de nom, par exemple des alias qui traversent les deux groupes ou des valeurs qui diffèrent dans chaque mode, et le mesure sur Primer, Spectrum et la library de référence.
   - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`. Dépend de : 4.1 (même fichier). Agent : Codex, effort `medium`.
 
 ## Étape 3. Lots tirés de l'analyse du 19 décembre
@@ -60,7 +60,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
   - Fichiers : `packages/plugin-architect/src/ui/structure/lecture.ts`, `packages/plugin-architect/src/ui/structure/carte.ts`. Dépend de : 3.3 (mêmes fichiers). Agent : `implementeur-exigeant`.
 - [x] 3.4 (20a7cd2f) Textes des cartes d'alias. La carte nomme la collection visée et ne dit plus « une autre collection » quand l'alias reste dans la même collection. La couleur transparente garde « fill ou stroke », que la loi du vocabulaire impose (`packages/plugin-architect/tests/loiDuVocabulaire.test.ts`).
   - Fichiers : `packages/plugin-architect/src/ui/textes/structure.ts`, `packages/plugin-architect/src/ui/structure/lecture.ts` pour passer les collections visées à la phrase. Dépend de : 3.1. Agent : Codex, effort `medium`, avec la skill `rediger-diagnostics-ucm`.
-- [ ] 3.8 Chemin d'une variable de structure libre. Le chemin affiché garde le nom de sa collection, sans le rôle UCM que `cheminComplet` déduit du nom de la collection ; la structure UCM garde le chemin actuel.
+- [ ] 3.8 (en cours : Claude) Chemin d'une variable de structure libre. Le chemin affiché garde le nom de sa collection, sans le rôle UCM que `cheminComplet` déduit du nom de la collection ; la structure UCM garde le chemin actuel.
   - Fichiers : `packages/kit/src/controles/catalogue.ts` (`cheminComplet`) et ses lecteurs en structure libre. Dépend de : 3.1. Agent : Codex, effort `medium`.
 - [x] 3.5 (de981e6e) Écriture d'un alias vers une library distante et sur un alias existant hors UCM (Q9). Historique annule l'écriture. Un test rejoue Appliquer sur un double de Figma.
   - Fichiers : `packages/plugin-architect/src/ecriture/structure.ts`. Dépend de : Q9, 3.3. Agent : Codex, effort `high`.
@@ -78,7 +78,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts` (`controlerLesEspaces`). Dépend de : 4.2 (même fichier). Agent : Codex, effort `medium`.
 - [x] 4.4 (dd3a1583) R12. Nom compatible CSS proposé pour un nom publié hors de `[a-z0-9_-]`, correction décochée.
   - Fichiers : `packages/kit/src/nommage/calcul.ts`, Nomenclature d'Architect. Dépend de : `35e3b7a2` (L12 de P46). Agent : Codex, effort `medium`.
-- [ ] 4.5 R5. Un C95 sans candidat devient « à vérifier » avec « Garder tel quel », sur le modèle du C30 hors UCM. Le geste vaut aussi pour un champ d'espacement ou d'ombre sans candidat (16 champs sur le rapport du 19 décembre).
+- [ ] 4.5 (en cours : Claude) R5. Un C95 sans candidat devient « à vérifier » avec « Garder tel quel », sur le modèle du C30 hors UCM. Le geste vaut aussi pour un champ d'espacement ou d'ombre sans candidat (16 champs sur le rapport du 19 décembre).
   - Fichiers : `packages/kit/src/controles/styles.ts`, textes du C95. Dépend de : 1.7 (même fichier). Agent : Codex, effort `medium`.
 
 ## Étape 5. Jeux de styles par mode et styles homologues
