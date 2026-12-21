@@ -29,6 +29,7 @@ export interface ChoixDeComposant {
 }
 
 export type DemandeDeConfiguration =
+  | { type: 'ranger-modes-des-jeux'; modesDesDossiers: NonNullable<ChoixDesJeux['modesDesDossiers']> }
   | { type: 'lire-configuration' }
   | { type: 'ranger-library'; cle: string }
   /** Sans composant, l'ancien protocole range le choix du fichier. L'interface donne toujours la clé du composant. */
@@ -64,6 +65,7 @@ export type MessageDeConfiguration =
     paires?: readonly PaireProposee[]; choixDePaires?: readonly ChoixDePaire[];
     /** Les jeux de styles et le compte de chaque champ (5.14), absents quand la réponse suit un rangement ; `espaces` : les valeurs de texte qui commencent ou finissent par une espace. */
     jeux?: readonly JeuPropose[]; champsDesJeux?: readonly CompteDeChamp[]; espaces?: number;
+    collectionsDesModes?: readonly { cle: string; nom: string; modes: readonly { id: string; nom: string }[] }[];
     /** Les choix rangés sur les jeux et les textes (5.14) ; présents après chaque lecture et chaque rangement. */
     choixDesJeux?: ChoixDesJeux }
   /**

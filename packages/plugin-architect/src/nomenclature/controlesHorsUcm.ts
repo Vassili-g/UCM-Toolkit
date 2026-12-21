@@ -48,9 +48,9 @@ export interface ConstatsHorsUcm {
 }
 
 /** C95 et C96 des styles `styles` ; aucun constat quand aucun style n'a de champ en dur ni de liaison à juger. */
-export function constatsDesStylesLus(styles: readonly StyleLocalLu[], catalogue: CatalogueDeReference | null, architecture: 'ucm' | 'libre'): Constat[] {
+export function constatsDesStylesLus(styles: readonly StyleLocalLu[], catalogue: CatalogueDeReference | null, architecture: 'ucm' | 'libre', choixDesJeux?: ChoixDesJeux): Constat[] {
   if (!styles.some((style) => styleADesChampsEnDur(style) || styleADesLiaisonsAJuger(style, catalogue))) return [];
-  return controlerLesStyles({ styles, catalogue, architecture });
+  return controlerLesStyles({ styles, catalogue, architecture, ...(choixDesJeux ? { choixDesJeux } : {}) });
 }
 
 /** Les constats d'un fichier hors UCM sur `entree`, avec les heures de chaque étape lues sur `horloge`. */
@@ -68,7 +68,7 @@ export function controlerHorsUcm(entree: EntreeHorsUcm, horloge: () => number = 
     ...(catalogue ? mesurer('structure-alias', () => controlerLesAliasAttendus(catalogue, regles)) : []),
     ...(catalogue ? mesurer('structure-jeux', () => controlerLesCouleursTransparentes(catalogue, jeux ?? undefined, { gardes: true })) : []),
     ...(catalogue ? mesurer('structure-paires', () => controlerLesPairesDeGroupes(catalogue, paires, { gardes: true })) : []),
-    ...mesurer('structure-styles', () => constatsDesStylesLus(styles, catalogue, 'libre')),
+    ...mesurer('structure-styles', () => constatsDesStylesLus(styles, catalogue, 'libre', jeux ?? undefined)),
     ...(jeux === null ? [] : mesurer('structure-jeux', () => controlerLesJeuxDeStyles(styles, jeux, 'libre', { gardes: true }))),
     ...(jeux === null || catalogue === null ? [] : mesurer('structure-jeux', () => controlerLesEspaces(catalogue, jeux, { gardes: true }))),
   ];

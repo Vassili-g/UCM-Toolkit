@@ -35,6 +35,7 @@ export interface ChampDeStyleLie {
 }
 
 export interface CarteDeStyleLie {
+  readonly modesDuJeu?: { readonly nom: string; readonly styles: readonly string[]; readonly collection: string };
   readonly jeu?: true;
   readonly sorte: 'styles';
   /** `C96:<identifiant du style>` : une carte par style. */
@@ -45,7 +46,7 @@ export interface CarteDeStyleLie {
   readonly type: Constat['type'];
   readonly champs: readonly ChampDeStyleLie[];
   /** Les champs qui portent une correction, donc une case : le pied commun compte ceux-là. */
-  readonly lignes: readonly { readonly id: string; readonly cocheeParDefaut: boolean }[];
+  readonly lignes: readonly { readonly id: string; readonly cocheeParDefaut: boolean; readonly groupe?: string }[];
 }
 
 /** L'identifiant du style dans `C96:<style>:<champ>[:<effet>]` : l'identifiant d'un style de Figma contient lui-même des deux-points. */
@@ -110,6 +111,29 @@ export function lireLesStylesLies(constats: readonly Constat[]): CarteDeStyleLie
         ...(faits.natureDesAutres === 'lie' ? {} : { saisieApres: dit(faits.natureDesAutres, faits.valeurDesAutres) }),
         proposee: { nom: correction.apres.nom, collection: '', egale: false },
       }], lignes: [{ id: correction.id, cocheeParDefaut: false }],
+    });
+  }
+  const parJeu = new Map<string, Constat[]>();
+  for (const constat of constats.filter(c => c.faits.genre === 'style-du-mode')) {
+    const cle = String(constat.faits.jeu);
+    parJeu.set(cle, [...(parJeu.get(cle) ?? []), constat]);
+  }
+  for (const [nom, duJeu] of parJeu) {
+    const styles = [...new Set(duJeu.map(c => String(c.faits.style)))];
+    const parChamp = new Map<string, Constat[]>();
+    for (const constat of duJeu) {
+      const champ = String(constat.faits.champ);
+      parChamp.set(champ, [...(parChamp.get(champ) ?? []), constat]);
+    }
+    cartes.push({
+      sorte: 'styles', cle: `C63:jeu-mode:${nom}`, categorie: 'textes', style: nom, estUneOmbre: false, type: 'verifier',
+      modesDuJeu: { nom, styles, collection: String(duJeu[0].faits.collection) },
+      champs: [...parChamp].map(([champ, constats]) => { const c = constats[0]; return { id: c.id, nom: libelleDuChamp('texte', champ),
+        liee: null, saisieAvant: constats.map(c => `${valeurDite(c.faits.avant)} (${c.faits.style})`).join(', '), candidats: Number(c.faits.candidats),
+        ...(c.correction ? { proposee: { nom: c.correction.apres.nom, collection: c.correction.apres.collection ?? '', egale: false } }
+          : { saisieApres: c.champsDeStyle?.[0]?.candidats.map(v => `${v.collection}/${v.nom}`).join(', ') || T.sansVariable }),
+      }; }),
+      lignes: [...parChamp.values()].flatMap(constats => constats.flatMap(c => c.correction ? [{ id: c.id, groupe: constats[0].id, cocheeParDefaut: false }] : [])),
     });
   }
   return cartes;

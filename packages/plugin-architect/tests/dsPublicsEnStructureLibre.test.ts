@@ -111,8 +111,8 @@ const ATTENDUS: Record<string, {
 }> = {
   primer: {
     collections: 6, variables: 1711,
-    sans: { 'C63:couleur-transparente': 37 },
-    avec: { 'C63:alias-attendu': 59, 'C63:couleur-transparente': 37 },
+    sans: { 'C63:couleur-transparente': 2 },
+    avec: { 'C63:alias-attendu': 59, 'C63:couleur-transparente': 2 },
     candidatsAvec: 1,
   },
   spectrum: {
@@ -136,7 +136,7 @@ for (const { cle, regles } of SYSTEMES) {
 
     // Sans déclaration du designer : seules les couleurs entièrement transparentes se jugent.
     // C63:couleur-transparente est une question « à vérifier » sur un choix voulu (`transparent`, bordure absente) : faux positif probable
-    // sur une library sans défaut, que le geste « Garder tel quel » ferme. Le moteur ne distingue pas une transparence voulue d'un oubli
+    // sur les origines restantes (2 pour Primer, 6 pour Spectrum), que le geste « Garder tel quel » ferme. Le moteur ne distingue pas une transparence voulue d'un oubli
     // (kit `controles/jeuxDeStyles.ts`, `controlerLesCouleursTransparentes`, test `a === 0` dans chaque mode).
     const sans = await lireLaStructure(catalogue, []);
     assert.deepEqual(sans.parGenre, attendu.sans);

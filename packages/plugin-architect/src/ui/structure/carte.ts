@@ -454,6 +454,11 @@ export function carteDeStyleLie(carte: CarteDeStyleLie, options: OptionsDeCorrec
   const variable = ({ nom, collection }: { nom: string; collection: string }): MorceauDeCarte => morceauMention(mentionDeVariable(collection, nom));
   const dit = (valeur: string | undefined): MorceauDeCarte[] => (valeur === undefined ? [] : [morceauDiscret(` ${valeur}`)]);
   const ligne = (champ: ChampDeStyleLie): LigneDeValeurs => {
+    if (carte.modesDuJeu) return {
+      id: champ.id, qui: [morceauTexte(champ.nom)], avant: [morceauTexte(champ.saisieAvant ?? '')],
+      apres: champ.proposee ? [variable(champ.proposee), morceauDiscret(` ${T.memesValeurs}`)] : [morceauDiscret(champ.saisieApres ?? '')],
+      ...(champ.proposee ? coche(champ.id, options) : { sansCase: true }),
+    };
     if (carte.jeu && champ.proposee) return {
       id: champ.id, qui: [morceauTexte(champ.nom)],
       avant: champ.saisieAvant === undefined && champ.liee ? [variable(champ.liee)] : [morceauTexte(champ.saisieAvant ?? '')],
@@ -485,15 +490,16 @@ export function carteDeStyleLie(carte: CarteDeStyleLie, options: OptionsDeCorrec
   };
   const sansCorrection = carte.champs.filter(({ proposee }) => proposee === undefined).length;
   return sansRepetition({
-    id: carte.cle, tete: carte.lignes.length > 0 ? { gabarit: 'correction' } : { gravite: carte.type },
-    ou: [mentionDeStyle(carte.style, carte.estUneOmbre ? 'ombre' : 'texte')],
-    quoi: [morceauTexte(carte.jeu ? T.jeu : T.quoi(carte.champs.length))], ...(carte.jeu ? {} : { consequence: [morceauTexte(T.consequence)] }),
+    id: carte.cle, tete: carte.modesDuJeu && carte.champs.some(c => c.candidats > 1) ? { gabarit: 'question' } : carte.lignes.length > 0 ? { gabarit: 'correction' } : { gravite: carte.type },
+    ou: carte.modesDuJeu ? carte.modesDuJeu.styles.map(nom => mentionDeStyle(nom, 'texte')) : [mentionDeStyle(carte.style, carte.estUneOmbre ? 'ombre' : 'texte')],
+    quoi: [morceauTexte(carte.modesDuJeu ? T.champsDuJeu(carte.modesDuJeu.styles.length, carte.modesDuJeu.nom, carte.champs.length, carte.modesDuJeu.collection, carte.champs.some(c => c.candidats > 1)) : carte.jeu ? T.jeu : T.quoi(carte.champs.length))],
+    ...(carte.modesDuJeu ? { consequence: [morceauTexte(T.consequenceDuMode)] } : carte.jeu ? {} : { consequence: [morceauTexte(T.consequence)] }),
     ...(carte.jeu ? { actions: [{ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: TEXTES.paireDeGroupes.garderCetteDifference, inactive: options.inactif }] } : {}),
     encart: {
       forme: 'valeurs', titreAvant: TEXTES.legendeAujourdhui, titreApres: TEXTES.legendeApres, titreQui: T.titreDuChamp,
       cases: carte.lignes.length > 0, ...(options.inactif ? { casesInactives: true } : {}), lignes: carte.champs.map(ligne),
     },
-    ...(sansCorrection > 0 ? { geste: [morceauTexte(T.geste(sansCorrection))] } : {}),
+    ...(carte.modesDuJeu ? { geste: [morceauTexte(`${T.appliquerLesChamps}${carte.champs.some(c => c.candidats > 1) ? ` ${T.choisirLaVariable}` : ''}`)] } : sansCorrection > 0 ? { geste: [morceauTexte(T.geste(sansCorrection))] } : {}),
   });
 }
 

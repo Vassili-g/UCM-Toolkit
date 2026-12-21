@@ -55,6 +55,7 @@ export type ExceptionDeJeu = ExceptionDeStyle | ExceptionDEspace | { readonly tr
 
 /** Le choix rangé à la racine du document : une seule liste de champs pour toute la library. */
 export interface ChoixDesJeux {
+  readonly modesDesDossiers?: readonly { readonly dossier: string; readonly collection: string; readonly mode: string }[];
   readonly champs: readonly ChampDeJeu[];
   readonly espaces: boolean;
   readonly exceptions: readonly ExceptionDeJeu[];
@@ -135,7 +136,7 @@ function memesLongueurs(a: ValeurDeChamp & { nature: 'px' | '%' }, b: ValeurDeCh
 }
 
 /** La valeur d'un champ d'un style, `null` quand elle ne se lit pas (variable illisible, taille absente). */
-function valeurDuChamp(style: StyleDeTexteLu, cle: ChampDeJeu): ValeurDeChamp | null {
+export function valeurDuChamp(style: StyleDeTexteLu, cle: ChampDeJeu): ValeurDeChamp | null {
   const { liaisons } = definitionDuChamp(cle);
   const liaison = style.liaisons?.find(({ champ }) => (liaisons as readonly string[]).includes(champ));
   if (liaison !== undefined || liaisons.some((champ) => style.liees.includes(champ))) {
@@ -167,7 +168,8 @@ function valeurAEcrire(valeur: ValeurDeChamp): Correction['apres']['valeurDeStyl
   return { unit: valeur.nature === '%' ? 'PERCENT' : 'PIXELS', value: valeur.valeur };
 }
 
-function correctionDuJeu(id: string, style: StyleDeTexteLu, modele: StyleDeTexteLu, cle: ChampDeJeu, avant: ValeurDeChamp, apres: ValeurDeChamp): Correction {
+/** Prépare la liaison ou la valeur d'un champ, avec la garde de relecture commune aux écarts de jeu et à R6. */
+export function correctionDuJeu(id: string, style: StyleDeTexteLu, modele: StyleDeTexteLu, cle: ChampDeJeu, avant: ValeurDeChamp, apres: ValeurDeChamp): Correction {
   const definition = definitionDuChamp(cle);
   const liaison = style.liaisons?.find(({ champ }) => (definition.liaisons as readonly string[]).includes(champ));
   const cible = modele.liaisons?.find(({ champ }) => (definition.liaisons as readonly string[]).includes(champ));
@@ -277,7 +279,13 @@ const cleDeLException = (exception: ExceptionDeJeu): string => ('transparente' i
 /** Lit un choix rangé en JSON : une forme invalide est écartée, les champs gardent l'ordre de l'écran, les exceptions sont uniques et triées. */
 export function lireLeChoixDesJeux(brut: unknown): ChoixDesJeux {
   if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return SANS_CHOIX_DE_JEUX;
-  const { champs, espaces, exceptions } = brut as Record<string, unknown>;
+  const { champs, espaces, exceptions, modesDesDossiers } = brut as Record<string, unknown>;
+  const associations = new Map<string, { dossier: string; collection: string; mode: string }>();
+  for (const entree of Array.isArray(modesDesDossiers) ? modesDesDossiers : []) {
+    if (!entree || typeof entree !== 'object') continue;
+    const { dossier, collection, mode } = entree as Record<string, unknown>;
+    if (typeof dossier === 'string' && dossier && typeof collection === 'string' && collection && typeof mode === 'string' && mode) associations.set(dossier, { dossier, collection, mode });
+  }
   const coches = Array.isArray(champs) ? champs.filter((champ): champ is ChampDeJeu => typeof champ === 'string' && CLES_DES_CHAMPS.includes(champ)) : [];
   const vues = new Map<string, ExceptionDeJeu>();
   for (const entree of Array.isArray(exceptions) ? exceptions : []) {
@@ -290,13 +298,14 @@ export function lireLeChoixDesJeux(brut: unknown): ChoixDesJeux {
   return {
     champs: CHAMPS_DE_JEU.map(({ cle }) => cle).filter((cle) => coches.includes(cle)), espaces: espaces === true,
     exceptions: [...vues.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, exception]) => exception),
+    ...(Array.isArray(modesDesDossiers) ? { modesDesDossiers: [...associations.values()].sort((a, b) => a.dossier.localeCompare(b.dossier)) } : {}),
   };
 }
 
 /** La forme que la Configuration range à la racine du document : un objet JSON, vide quand rien n'est choisi. */
 export function texteDuChoixDesJeux(choix: ChoixDesJeux): string {
   const lu = lireLeChoixDesJeux(choix);
-  return lu.champs.length === 0 && !lu.espaces && lu.exceptions.length === 0 ? '' : JSON.stringify(lu);
+  return lu.champs.length === 0 && !lu.espaces && lu.exceptions.length === 0 && lu.modesDesDossiers === undefined ? '' : JSON.stringify(lu);
 }
 
 /** Coche ou décoche un champ ; ses exceptions restent rangées. */
@@ -321,17 +330,32 @@ export function retirerUneExceptionDeJeu(choix: ChoixDesJeux, exception: Excepti
 /** Les couleurs invisibles dans chaque mode, sans déclaration en structure libre. */
 export function controlerLesCouleursTransparentes(catalogue: CatalogueDeReference, choix: ChoixDesJeux = SANS_CHOIX_DE_JEUX, options: { readonly gardes?: boolean } = {}): Constat[] {
   if (catalogue.architecture !== 'libre') return [];
-  return catalogue.variables.flatMap((variable): Constat[] => {
-    if (variable.etat !== 'presente' || variable.type !== 'COLOR') return [];
+  const transparentes = catalogue.variables.filter((variable) => {
+    if (variable.etat !== 'presente' || variable.type !== 'COLOR') return false;
     const collection = collectionParCle(catalogue, variable.collection);
-    if (!collection || collection.etat !== 'lue' || collection.modes.length === 0) return [];
+    if (!collection || collection.etat !== 'lue' || collection.modes.length === 0) return false;
     const valeurs = valeursParMode(catalogue, variable, lireUneCouleur, (a, b) => a.a === b.a, 0, new Set(), (couleur, opacite) => ({ ...couleur, a: (couleur.a ?? 1) * opacite }));
-    if (!collection.modes.every(({ id }) => valeurs[id]?.a === 0)) return [];
+    if (!collection.modes.every(({ id }) => valeurs[id]?.a === 0)) return false;
+    return true;
+  });
+  const parCle = new Map(transparentes.map(variable => [variable.cle, variable]));
+  const cibles = new Map(transparentes.map(variable => [variable.cle,
+    [...new Set(Object.values(variable.valeurs ?? {}).flatMap(entree => 'alias' in entree && parCle.has(entree.alias) ? [entree.alias] : []))],
+  ]));
+  const origines = transparentes.filter(variable => !Object.values(variable.valeurs ?? {}).every(entree => 'alias' in entree && parCle.has(entree.alias)));
+  return origines.flatMap((variable): Constat[] => {
+    const cite = (cle: string, vus = new Set<string>()): boolean => {
+      if (vus.has(cle)) return false;
+      vus.add(cle);
+      return (cibles.get(cle) ?? []).some(cible => cible === variable.cle || cite(cible, vus));
+    };
+    const citee = transparentes.filter(autre => autre.cle !== variable.cle && cite(autre.cle)).length;
+    const collection = collectionParCle(catalogue, variable.collection)!;
     const nom = cheminDe(catalogue, variable);
     const gardee = choix.exceptions.some(exception => 'transparente' in exception && exception.transparente === nom);
     if (gardee && !options.gardes) return [];
     return [{ id: `C63:${variable.cle}:couleur-transparente`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [], faits: {
-      genre: 'couleur-transparente', variable: nom, cle: variable.cle, modes: collection.modes.length, ...(gardee ? FAIT_GARDE : {}),
+      genre: 'couleur-transparente', variable: nom, cle: variable.cle, modes: collection.modes.length, citee, ...(gardee ? FAIT_GARDE : {}),
     } }];
   });
 }

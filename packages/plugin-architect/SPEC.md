@@ -506,11 +506,19 @@ Avant toute écriture d'un style de texte, la planification charge sa police par
 
 En structure libre, le mode Tokens signale chaque variable COLOR présente dont la couleur est transparente dans tous les modes de sa collection. Le contrôle suit les alias et multiplie leur opacité propre par l’alpha de la cible. Une valeur absente ou illisible empêche le constat. Le nom de la variable ne change pas le résultat. La structure UCM ne lance pas ce contrôle.
 
+Une variable dont chaque mode cite une variable transparente dans tous ses modes ne reçoit pas de carte. Une valeur saisie transparente ou un alias rendu transparent par son opacité propre conserve sa carte. Le fait `citee` compte les variables transparentes qui citent cette origine, directement ou par une chaîne. La phrase donne ce nombre quand il dépasse zéro. Garder l'origine ne rétablit pas les cartes des alias.
+
 La catégorie Valeurs contient la carte « À vérifier », sans correction. La phrase indique le nombre de modes en lettres jusqu’à dix, ou « dans son mode » pour un seul mode. Le designer donne une opacité dans la fenêtre Variables ou clique sur « Garder cette couleur ». Ce bouton principal précède « Ouvrir la fiche ».
 
 Garder range l’exception de clé `transparente:<chemin>` dans le choix des jeux du document. La carte rejoint « Gardés tels quels ». « Ne plus garder » retire cette exception et ramène la carte dans Valeurs. Cette règle ne demande aucune déclaration préalable.
 
 ### Styles locaux (C95)
+
+En structure libre, la section « Modes des jeux » de la Configuration associe chaque dossier à un mode d'une collection. Les noms égaux pré-remplissent les associations que le designer confirme. Le choix se range dans `modesDesDossiers` avec les champs, les espaces et les exceptions de `CLES_D_ARCHITECT.jeuxDeStyles`. Un ancien choix sans association reste lisible. Un changement effectif périme l'analyse.
+
+La règle R6 retient les variables de cette collection dont chaque mode associé vaut le champ du style correspondant. Le scope doit admettre ce champ. Tous les dossiers du jeu doivent avoir une association dans la même collection. Les noms ne participent pas au calcul. Une seule variable donne une correction `liaison` par style et par champ, décochée. Plusieurs variables donnent une question qui les liste. Sans candidat, C95 reste inchangé.
+
+Le mode Tokens réunit les styles concernés en une carte par jeu. Chaque champ garde sa valeur actuelle et sa proposition, ou sa liste de candidats sans case. Une case de champ retient les corrections de tous les styles du jeu. Les champs sans candidat restent visibles dans cette carte. La carte remplace les C95 du jeu et précise que le mode du cadre choisit la valeur après liaison. Appliquer et Historique réutilisent l'écriture et l'annulation des liaisons de styles. La relecture d'une valeur saisie modifiée refuse la correction en `fait-faux`.
 
 `lire-structure` lit les styles locaux de texte et d'effet une fois (`getLocalTextStylesAsync` et `getLocalEffectStylesAsync`, jamais les styles de peinture) et rend un constat C95 par style dont un champ est écrit en dur. Le constat existe en structure UCM et en structure libre. Hors UCM, `lire-structure` lit le catalogue des variables du fichier une fois, pour les styles et pour les genres physiques de C63.
 

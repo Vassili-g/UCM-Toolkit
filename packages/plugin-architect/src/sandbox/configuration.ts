@@ -31,7 +31,7 @@ import { catalogueParLesLectures } from './structure';
 import type { CollectionConfiguree, DemandeDeConfiguration, LibraryConfiguree, NiveauDAccessibilite } from '../messages/configuration';
 import type { Contexte, Traiter } from './contexte';
 
-export const TYPES: readonly DemandeDeConfiguration['type'][] = ['ranger-regles-d-usage', 'lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'ranger-fonction', 'ranger-couleur-de-piece', 'retirer-mot-decoratif', 'retirer-choix-composant', 'ranger-niveau', 'lire-regles-d-alias', 'ranger-regles-d-alias', 'ranger-choix-de-paire', 'ranger-champ-de-jeu', 'ranger-regle-des-espaces', 'annuler-structure'];
+export const TYPES: readonly DemandeDeConfiguration['type'][] = ['ranger-modes-des-jeux', 'ranger-regles-d-usage', 'lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'ranger-fonction', 'ranger-couleur-de-piece', 'retirer-mot-decoratif', 'retirer-choix-composant', 'ranger-niveau', 'lire-regles-d-alias', 'ranger-regles-d-alias', 'ranger-choix-de-paire', 'ranger-champ-de-jeu', 'ranger-regle-des-espaces', 'annuler-structure'];
 
 export const CLE_DU_NIVEAU = `${ESPACE_ARCHITECT}.${CLES_D_ARCHITECT.niveauDeContraste}`;
 
@@ -176,6 +176,7 @@ async function lireLesReglesDAlias(contexte: Contexte): Promise<void> {
   const proposees = catalogue ? reglesDAliasProposees(catalogue, noms) : [];
   contexte.envoyer({
     type: 'regles-d-alias', rangees, proposees,
+    collectionsDesModes: catalogue?.collections.filter(c => c.etat === 'lue').map(({ cle, nom, modes }) => ({ cle, nom, modes })) ?? [],
     comptes: catalogue ? regrouperLesReglesDAlias(proposees).map(({ source, type }) => ({ source, type, ...compterLaRegleDAlias(catalogue, rangees.filter((regle) => regle.source === source && regle.type === type)) })) : [],
     paires: catalogue ? pairesDeGroupesAProposer(catalogue, noms, choixDePaires) : [], choixDePaires,
     jeux: jeuxProposes(jeux, choixDesJeux), champsDesJeux: compterLesChamps(jeux), espaces: catalogue ? compterLesEspaces(catalogue) : 0, choixDesJeux,
@@ -308,11 +309,12 @@ export const traiter: Traiter<DemandeDeConfiguration> = async (demande, contexte
       contexte.envoyer({ type: 'regles-d-alias', rangees: lireLesReglesRangees(contexte.figma), choixDePaires: lireLesChoixDePairesRanges(contexte.figma) });
       return;
     }
+    case 'ranger-modes-des-jeux':
     case 'ranger-champ-de-jeu':
     case 'ranger-regle-des-espaces': {
       // Le choix se range en structure libre seulement ; seul un changement effectif périme l'analyse, comme une règle d'alias.
       const avant = lireLeChoixDesJeuxRange(contexte.figma);
-      const apres = demande.type === 'ranger-champ-de-jeu' ? cocherUnChamp(avant, demande.champ, demande.coche) : cocherLesEspaces(avant, demande.coche);
+      const apres = demande.type === 'ranger-modes-des-jeux' ? { ...avant, modesDesDossiers: demande.modesDesDossiers } : demande.type === 'ranger-champ-de-jeu' ? cocherUnChamp(avant, demande.champ, demande.coche) : cocherLesEspaces(avant, demande.coche);
       if (fichierEnStructureLibre(contexte.figma) && rangerLeChoixDesJeux(contexte.figma, apres) && JSON.stringify(avant) !== JSON.stringify(lireLeChoixDesJeuxRange(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
       contexte.envoyer({ type: 'regles-d-alias', rangees: lireLesReglesRangees(contexte.figma), choixDesJeux: lireLeChoixDesJeuxRange(contexte.figma) });
       return;

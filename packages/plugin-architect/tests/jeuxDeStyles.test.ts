@@ -24,6 +24,18 @@ import { bancDeLaConfiguration, envoyes, figmaLibre } from './outils/configurati
 import { lireLaStructureDeBoutEnBout } from './outils/structureDeBoutEnBout';
 
 const CLE_DES_JEUX = `${ESPACE_ARCHITECT}/${CLES_D_ARCHITECT.jeuxDeStyles}`;
+
+test('R6 range les modes des dossiers et périme seulement un changement effectif', async () => {
+  const b = fichierLibre();
+  const identite = commencerUneAnalyse('jeu', ['n'], b.contexte);
+  const modesDesDossiers = [{ dossier: 'A', collection: 'c', mode: 'petit' }];
+  await traiter({ type: 'ranger-modes-des-jeux', modesDesDossiers }, b.contexte);
+  assert.deepEqual(lireLeChoixDesJeuxRange(b.figma).modesDesDossiers, modesDesDossiers);
+  const compte = () => journalDesChangements()!.depuis(curseurDeLAnalyse(identite) as number).filter(e => e.nature === 'ecriture').length;
+  assert.equal(compte(), 1);
+  await traiter({ type: 'ranger-modes-des-jeux', modesDesDossiers }, b.contexte);
+  assert.equal(compte(), 1);
+});
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
 const DOSSIERS = ['Bureau', 'Tablette', 'Mobile'];
 

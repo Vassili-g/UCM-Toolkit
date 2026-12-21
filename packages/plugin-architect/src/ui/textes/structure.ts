@@ -101,7 +101,7 @@ export const TEXTES_STRUCTURE = {
   },
   // Les jeux de styles et les textes des variables de la Configuration (P46, 5.14) : le style dont un champ coché diffère, le texte avec une espace au bord.
   couleurTransparente: {
-    phrase: (nombre: number): string => `Cette couleur est transparente ${nombre === 1 ? 'dans son mode' : `dans les ${NOMBRES_EN_LETTRES[nombre] || nombre} modes`}. Un fill ou un stroke lié à cette variable ne se voit pas.`,
+    phrase: (nombre: number, citee = 0): string => `Cette couleur est transparente ${nombre === 1 ? 'dans son mode' : `dans les ${NOMBRES_EN_LETTRES[nombre] || nombre} modes`}. Un fill ou un stroke lié à cette variable ne se voit pas.${citee > 0 ? ` ${citee} ${citee === 1 ? 'variable la cite' : 'variables la citent'}, directement ou par une chaîne de variables.` : ''}`,
     geste: 'Donnez-lui une opacité dans la fenêtre Variables ou cliquez sur « Garder cette couleur » si elle est voulue',
     garder: 'Garder cette couleur',
     garderPour: (nom: string): string => `Garder cette couleur : ${nom}`,

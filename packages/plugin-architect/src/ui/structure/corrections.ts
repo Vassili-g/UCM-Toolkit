@@ -134,10 +134,10 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
   }
 
   /** Une carte dessinée d'après ce qui est coché maintenant ; ses cases cochent les lignes de la carte. */
-  function suivre(lignes: readonly { readonly id: string }[], donnees: () => CarteDeConstat, constats: readonly Constat[] = [], aliasEntreGroupes?: ConstatAFaire, jeu?: true): HTMLElement {
+  function suivre(lignes: readonly { readonly id: string; readonly groupe?: string }[], donnees: () => CarteDeConstat, constats: readonly Constat[] = [], aliasEntreGroupes?: ConstatAFaire, jeu?: true): HTMLElement {
     const deLaCarte = lignes.map(({ id }) => id);
     const gestesDeLaCarte: GestesDeCarte = {
-      ligneCochee: (id, coche) => cocherLes([id], coche),
+      ligneCochee: (id, coche) => cocherLes(lignes.filter(ligne => (ligne.groupe ?? ligne.id) === id).map(ligne => ligne.id), coche),
       toutesCochees: (coche) => cocherLes(deLaCarte, coche),
       action(id) {
         if (id === ACTIONS_DE_STRUCTURE.garderUnEcart && !figees) {
@@ -150,6 +150,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       const carte = donnees();
       const actions = constats.length && ignorer ? [...(carte.actions ?? []), { id: 'ignorer', libelle: TEXTES.aFaireDuComposant.ignorer, inactive: figees }] : carte.actions;
       const element = creerCarteAvecJustification({ ...carte, actions }, gestesDeLaCarte, (texte) => ignorer?.(constats, texte));
+      if (carte.tete.gabarit === 'question') element.classList.add('constat-question');
       if (aliasEntreGroupes) {
         const libelle = TEXTES.paireDeGroupes.citerLeMemeChemin(String(aliasEntreGroupes.constatsDePaire?.[0].faits.groupe ?? ''));
         const ligne = document.createElement('label');

@@ -10,6 +10,7 @@ import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import { creerRangee } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import type { Bilan, CollectionVue, ProtectionVue } from '../../messages/nomenclature';
 import type { ChampDeJeu, ChoixDeLaPaire, ChoixDePaire, ChoixDesJeux, CompteDeChamp, JeuPropose, PaireProposee, RegleDAlias, RegleProposee } from '@ucm-kit/core/controles';
+import { TEXTES_STYLES_LIES } from '../textes/stylesLies';
 import type { ChampDeFonction, CouleurDeLaPiece, PiecePlacee } from '@ucm-kit/core/controles';
 import type { CollectionConfiguree, MessageDeConfiguration } from '../../messages/configuration';
 import type { Coquille } from './coquille';
@@ -21,6 +22,24 @@ import { annonceDUneAnnulation, lignesDUneAnnulationNonVerifiee, texteDUneAnnula
 import { lignesDeProtection } from './protection';
 import { TEXTES } from '../textes/nomenclature';
 import { versSandbox } from '../pont';
+
+/** Une association de dossier à un mode, réutilisable pour les styles et les palettes. */
+export function ligneDAssociationDeMode(dossier: string, modes: readonly { id: string; nom: string }[], mode: string, changer: (mode: string) => void, detail: string): HTMLElement {
+  const ligne = document.createElement('div'); ligne.className = 'config-ligne config-groupe';
+  const retrait = document.createElement('span');
+  const phrase = document.createElement('span'); phrase.className = 'config-phrase';
+  const nom = document.createElement('code'); nom.textContent = dossier;
+  const select = document.createElement('select');
+  select.replaceChildren(...[...modes, { id: '', nom: TEXTES_STYLES_LIES.aucunMode }].map(m => {
+    const option = document.createElement('option'); option.value = m.id; option.textContent = m.nom; return option;
+  }));
+  select.value = mode;
+  select.addEventListener('change', () => changer(select.value));
+  phrase.append(nom, TEXTES_STYLES_LIES.suitLeMode, select);
+  const compte = document.createElement('span'); compte.className = 'config-detail'; compte.textContent = detail;
+  ligne.append(retrait, phrase, compte);
+  return ligne;
+}
 
 export interface ConfigurationMontee {
   recevoirConfiguration(message: MessageDeConfiguration): void;
@@ -618,6 +637,8 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   const listeDesJeux = document.createElement('div');
   listeDesJeux.className = 'config-liste';
   listeDesJeux.hidden = true;
+  const modesDesJeux = document.createElement('div');
+  modesDesJeux.hidden = true;
   const intertitreDesChamps = document.createElement('p');
   intertitreDesChamps.className = 'field-help config-sous-titre';
   intertitreDesChamps.textContent = TEXTES.champsIdentiques;
@@ -634,7 +655,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   panneauDeLaLibrary.append(
     section(creerIntertitre(TEXTES.aliasEntreCollections), aideDesAlias, sansRegleDAlias, listeDesReglesDAlias),
     section(creerIntertitre(TEXTES.comparerDeuxGroupes), aideDesPaires, sansPaire, listeDesPaires),
-    section(creerIntertitre(TEXTES.jeuxDeStyles), aideDesJeux, sansJeu, listeDesJeux, intertitreDesChamps, listeDesChamps),
+    section(creerIntertitre(TEXTES.jeuxDeStyles), aideDesJeux, sansJeu, listeDesJeux, modesDesJeux, intertitreDesChamps, listeDesChamps),
     section(creerIntertitre(TEXTES.textesDesVariables), aideDesEspaces, listeDesEspaces),
   );
   let reglesProposees: readonly RegleProposee[] = [];
@@ -676,6 +697,54 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   let champsDesJeux: readonly CompteDeChamp[] = [];
   let espacesDuFichier: number | null = null;
   let choixDesJeux: ChoixDesJeux = { champs: [], espaces: false, exceptions: [] };
+  let collectionsDesModes: NonNullable<Extract<MessageDeConfiguration, { type: 'regles-d-alias' }>['collectionsDesModes']> = [];
+  let collectionDesModes = '';
+
+  function poserLesModes(): void {
+    const T = TEXTES_STYLES_LIES;
+    const dossiers = [...new Set((jeuxProposes ?? []).flatMap(j => j.dossiers))];
+    modesDesJeux.hidden = dossiers.length === 0 || collectionsDesModes.length === 0;
+    const collection = collectionsDesModes.find(c => c.cle === (choixDesJeux.modesDesDossiers?.[0]?.collection ?? collectionDesModes))
+      ?? [...collectionsDesModes].sort((a, b) => b.modes.filter(m => dossiers.includes(m.nom)).length - a.modes.filter(m => dossiers.includes(m.nom)).length)[0];
+    if (!collection) return;
+    collectionDesModes = collection.cle;
+    const titre = document.createElement('p'); titre.className = 'field-help config-sous-titre'; titre.textContent = T.modesDesJeux;
+    const aide = document.createElement('p'); aide.className = 'field-help'; aide.textContent = T.aideDesModes;
+    const regle = document.createElement('label'); regle.className = 'config-ligne';
+    const coche = document.createElement('input'); coche.type = 'checkbox';
+    const proposes = dossiers.flatMap(dossier => {
+      const mode = collection.modes.find(m => m.nom === dossier);
+      return mode ? [{ dossier, collection: collection.cle, mode: mode.id }] : [];
+    });
+    coche.checked = choixDesJeux.modesDesDossiers === undefined ? proposes.length > 0 : choixDesJeux.modesDesDossiers.length > 0;
+    const envoyer = (modesDesDossiers: NonNullable<ChoixDesJeux['modesDesDossiers']>): void => {
+      choixDesJeux = { ...choixDesJeux, modesDesDossiers };
+      versSandbox({ type: 'ranger-modes-des-jeux', modesDesDossiers });
+    };
+    coche.addEventListener('change', () => envoyer(coche.checked ? proposes : []));
+    const phrase = document.createElement('span'); phrase.className = 'config-phrase';
+    const select = document.createElement('select');
+    select.replaceChildren(...collectionsDesModes.map(c => { const o = document.createElement('option'); o.value = c.cle; o.textContent = c.nom; return o; }));
+    select.value = collection.cle;
+    select.addEventListener('change', () => {
+      collectionDesModes = select.value;
+      const choisie = collectionsDesModes.find(c => c.cle === select.value)!;
+      envoyer(dossiers.flatMap(dossier => {
+        const mode = choisie.modes.find(m => m.nom === dossier);
+        return mode ? [{ dossier, collection: choisie.cle, mode: mode.id }] : [];
+      }));
+      poserLesModes();
+    });
+    phrase.append(T.suiventLesModes, select);
+    const detail = document.createElement('span'); detail.className = 'config-detail'; detail.textContent = T.compteDesModes(proposes.length, dossiers.length);
+    regle.append(coche, phrase, detail);
+    const liste = document.createElement('div'); liste.className = 'config-liste';
+    liste.append(regle, ...dossiers.map(dossier => ligneDAssociationDeMode(dossier, collection.modes,
+      (choixDesJeux.modesDesDossiers ?? proposes).find(a => a.dossier === dossier && a.collection === collection.cle)?.mode ?? '',
+      (mode) => envoyer([...(choixDesJeux.modesDesDossiers ?? []).filter(a => a.dossier !== dossier), ...(mode ? [{ dossier, collection: collection.cle, mode }] : [])]),
+      T.compteDesStyles((jeuxProposes ?? []).filter(j => j.dossiers.includes(dossier)).length, !choixDesJeux.modesDesDossiers?.some(a => a.dossier === dossier)))));
+    modesDesJeux.replaceChildren(titre, aide, liste);
+  }
 
   const phraseDuJeu = (jeu: JeuPropose): HTMLElement => {
     const phrase = document.createElement('span');
@@ -688,6 +757,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
 
   /** Les jeux proposés, les champs à cocher avec leur compte et la règle des espaces ; un choix sans réponse laisse les cases décochées. */
   function poserLesJeux(): void {
+    poserLesModes();
     const aucun = jeuxProposes !== null && jeuxProposes.length === 0;
     sansJeu.hidden = !aucun;
     listeDesJeux.hidden = jeuxProposes === null || aucun;
@@ -739,6 +809,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   }
 
   function poserLesReglesDAlias(message: Extract<MessageDeConfiguration, { type: 'regles-d-alias' }>): void {
+    if (message.collectionsDesModes) collectionsDesModes = message.collectionsDesModes;
     if (message.jeux) jeuxProposes = message.jeux;
     if (message.champsDesJeux) champsDesJeux = message.champsDesJeux;
     if (message.espaces !== undefined) espacesDuFichier = message.espaces;

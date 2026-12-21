@@ -428,7 +428,7 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
     case 'style-hors-du-jeu':
       return phraseDUnStyleDuJeu(constat);
     case 'couleur-transparente':
-      return [TEXTES.couleurTransparente.phrase(Number(constat.faits.modes))];
+      return [TEXTES.couleurTransparente.phrase(Number(constat.faits.modes), Number(constat.faits.citee ?? 0))];
     case 'texte-avec-espace': {
       const T = TEXTES.jeuDeStyles.espace;
       return [T.phrase(T.quand(fait(constat, 'debut') === 'oui', fait(constat, 'fin') === 'oui'), fait(constat, 'mode'))];

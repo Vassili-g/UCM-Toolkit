@@ -1,0 +1,103 @@
+/** R6 sur un double de Figma, de la carte du jeu à l'annulation de sa liaison. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { controlerLesStyles, type CatalogueDeReference, type StyleDeTexteLu } from '@ucm-kit/core/controles';
+import { erreursDeCarte, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { ecrireLaStructure, annulerLeDernierLotDeStructure, type ApiDeStructure } from '../src/ecriture/structure';
+import { creerPortDeRegles } from '../src/ecriture/noms';
+import { lireLesStylesLies } from '../src/ui/structure/stylesLies';
+import { carteDeStyleLie } from '../src/ui/structure/carte';
+import { monterLesCorrections } from '../src/ui/structure/corrections';
+import { lireLesCorrections } from '../src/ui/structure/lecture';
+import { controlerHorsUcm } from '../src/nomenclature/controlesHorsUcm';
+import { atelierDEcriture } from './figmaDeTest';
+import { casesDeLignes } from './outils/casesDeLignes';
+import { bancDeLaConfiguration, envoyes } from './outils/configurationDeTest';
+
+const modes = ['petit', 'moyen', 'grand'];
+const dossiers = ['A', 'B', 'C'];
+const styles: StyleDeTexteLu[] = dossiers.map((dossier, i) => ({ sorte: 'texte', id: dossier, nom: `${dossier}/Titre/Grand`, taille: 14 + i * 2, liees: [] }));
+const catalogue: CatalogueDeReference = { version: 1, architecture: 'libre', library: null,
+  collections: [{ cle: 'c', nom: 'Mise en page', role: null, etat: 'lue', modes: modes.map(id => ({ id, nom: id })) }],
+  variables: [{ cle: 'v', nom: 'mesure', collection: 'c', type: 'FLOAT', etat: 'presente', scopes: ['FONT_SIZE'], valeurs: Object.fromEntries(modes.map((mode, i) => [mode, { valeur: 14 + i * 2 }])) }],
+};
+const choixDesJeux = { champs: [], espaces: false, exceptions: [], modesDesDossiers: dossiers.map((dossier, i) => ({ dossier, collection: 'c', mode: modes[i] })) };
+const constats = () => controlerLesStyles({ styles, catalogue, architecture: 'libre', choixDesJeux });
+
+test('R6 rend une carte par jeu, une case par champ décochée, et coche les trois corrections', () => {
+  const cartes = lireLesStylesLies(constats());
+  assert.equal(cartes.length, 1);
+  assert.equal(cartes[0].champs.length, 1);
+  assert.deepEqual(cartes[0].lignes.map(l => l.cocheeParDefaut), [false, false, false]);
+  const carte = carteDeStyleLie(cartes[0], { cochees: new Set(), inactif: false });
+  assert.deepEqual(erreursDeCarte(carte), []);
+  assert.equal(carte.ou?.length, 3);
+  const element = () => document.createElement('div');
+  const hotes = { manquantes: element(), crans: element(), modes: element(), scopes: element(), textes: element(), ombres: element() };
+  const rendu = monterLesCorrections({ element: element(), hotes, auChangement() {} });
+  rendu.poser(lireLesCorrections(constats().flatMap(c => c.correction ? [c.correction] : []), { nom: () => null, cle: () => null }, constats()));
+  const cases = casesDeLignes(hotes.textes);
+  assert.equal(cases.length, 1);
+  assert.deepEqual(rendu.idsCoches(), []);
+  cases[0].checked = true; cases[0].dispatchEvent(new Event('change'));
+  assert.equal(rendu.idsCoches().length, 3);
+});
+
+test('R6 lie une taille après chargement de police et Historique remet sa valeur en dur', async () => {
+  const a = atelierDEcriture({ declaration: texteDeLArchitectureDuFichier(false),
+    locales: [{ id: 'V', key: 'v', name: 'mesure', type: 'FLOAT', collection: 'c', scopes: ['FONT_SIZE'], valuesByMode: {} }],
+    collections: [{ id: 'c', name: 'Mise en page', modes }],
+  });
+  let police = false;
+  const style = { id: 'A', name: styles[0].nom, fontSize: 14, fontName: { family: 'Inter', style: 'Regular' }, boundVariables: {} as Record<string, { type: string; id: string }>,
+    setBoundVariable(champ: string, variable: { id: string } | null) {
+      assert.equal(police, true);
+      if (variable) this.boundVariables[champ] = { type: 'VARIABLE_ALIAS', id: variable.id };
+      else delete this.boundVariables[champ];
+    },
+  };
+  const api = { ...a.api, getStyleByIdAsync: async () => style, loadFontAsync: async () => { police = true; } } as unknown as ApiDeStructure;
+  const stockage = creerPortDeRegles(a.api as unknown as PluginAPI);
+  const correction = constats()[0].correction!;
+  await ecrireLaStructure([correction], { api, stockage });
+  assert.equal(style.boundVariables.fontSize?.id, 'V');
+  await annulerLeDernierLotDeStructure({ api, stockage });
+  assert.deepEqual(style.boundVariables, {});
+  assert.equal(style.fontSize, 14);
+  style.fontSize = 15;
+  const bilan = await ecrireLaStructure([correction], { api, stockage });
+  assert.ok(JSON.stringify(bilan).includes('fait-faux'));
+});
+
+test('R6 Configuration pré-coche les noms égaux et envoie les associations confirmées', async () => {
+  const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
+  b.recevoir({ jeux: [{ nom: 'Titre', dossiers: ['petit', 'B'], nombre: 2, gardees: 0 }], choixDesJeux: { champs: [], espaces: false, exceptions: [] }, collectionsDesModes: catalogue.collections.map(({ cle, nom, modes }) => ({ cle, nom, modes })) });
+  assert.ok(b.panneau().textContent.includes('Modes des jeux'));
+  const ligne = b.panneau().querySelectorAll('.config-ligne').find(l => l.textContent.includes('Les dossiers de styles suivent'))!;
+  const coche = ligne.querySelector('input')!;
+  assert.equal(coche.checked, true);
+  coche.checked = true; coche.dispatchEvent(new Event('change'));
+  assert.ok(JSON.stringify(envoyes.at(-1)).includes('ranger-modes-des-jeux'));
+  assert.ok(JSON.stringify(envoyes.at(-1)).includes('petit'));
+});
+
+test('R6 passe par le calcul du Worker, sans second calcul des styles dans le sandbox', () => {
+  const { constats: rendus } = controlerHorsUcm({ catalogue, regles: [], paires: [], jeux: choixDesJeux, styles });
+  assert.equal(rendus.filter(c => c.faits.genre === 'style-du-mode' && c.correction).length, 3);
+  assert.equal(rendus.filter(c => c.code === 'C95').length, 0);
+});
+
+test('R6 garde les champs sans candidat et liste les variables ambiguës dans la carte de question', () => {
+  const double = { ...catalogue, variables: [...catalogue.variables, { ...catalogue.variables[0], cle: 'w', nom: 'autre' }] };
+  const constats = controlerLesStyles({ styles: styles.map(s => ({ ...s, interligne: { unite: 'PIXELS', valeur: 23 } })), catalogue: double, architecture: 'libre', choixDesJeux });
+  assert.equal(constats.filter(c => c.question).length, 3);
+  assert.equal(constats.filter(c => c.correction).length, 0);
+  const cartes = lireLesStylesLies(constats);
+  assert.equal(cartes.length, 1);
+  assert.equal(cartes[0].champs.length, 2);
+  assert.ok(cartes[0].champs[0].saisieApres?.includes('autre'));
+  assert.ok(cartes[0].champs[1].saisieApres?.includes('Aucune variable'));
+  const carte = carteDeStyleLie(cartes[0], { cochees: new Set(), inactif: false });
+  assert.equal(carte.tete.gabarit, 'question');
+  assert.deepEqual(erreursDeCarte(carte), []);
+});
