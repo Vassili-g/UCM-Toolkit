@@ -17,7 +17,7 @@
 </head>
 <body>
   <h1>Propriété fixe et texte sans propriété</h1>
-  <p>Dans Alert, l’instance Icon est exposée pour que le développeur change l’icône. Figma remonte alors toutes les propriétés d’Icon, taille comprise, et le contrat publie une taille que le développeur peut choisir. Les textes d’Alert n’ont pas de propriété de texte, et le développeur a inventé ses propres props pour les changer.</p>
+  <p>Dans Alert, l’instance Icon est exposée pour que l’icône soit modifiable. Figma remonte alors toutes les propriétés d’Icon, taille comprise, et le contrat rend la taille modifiable. Les textes d’Alert n’ont pas de propriété de texte, et la reconstruction à froid a inventé ses propres props pour les changer.</p>
   <p>La maquette ajoute deux questions au panneau Composant d’Architect, sur le modèle des questions du mode Tokens. Le panneau est celui de la galerie réelle, Alert analysé.</p>
   <main>
     <div class="cote">
@@ -27,10 +27,10 @@
       </figure>
       <ol class="legende">
         <li>Architect pose cette question pour chaque propriété qu’une instance exposée remonte et qu’aucune règle d’Alert ne décrit. La phrase nomme la propriété comme Figma l’affiche, et la valeur que les variantes posent.</li>
-        <li>« La taille de l’icône est fixe » écrit une ligne dans le bloc de règles d’Alert, posé à côté du composant. L’Exporter lit cette ligne, et le contrat ne propose plus de taille au développeur. « Le développeur peut choisir la taille » range la carte parmi les gardés, comme « Garder » aujourd’hui. Le bloc de règles reste le seul endroit de la décision : effacer la ligne dans Figma fait revenir la question.</li>
+        <li>« La taille de l’icône reste toujours la même » écrit une ligne dans le bloc de règles d’Alert, posé à côté du composant. L’Exporter lit cette ligne, et le contrat ne rend plus la taille modifiable. « La taille de l’icône doit être modifiable » range la carte parmi les gardés, comme « Garder » aujourd’hui. Le bloc de règles reste le seul endroit de la décision : effacer la ligne dans Figma fait revenir la question.</li>
         <li>La même question vaut pour l’icône quand les règles d’Alert lui donnent une icône fixe par type.</li>
         <li>Architect pose cette question pour chaque calque de texte sans propriété de texte. La phrase cite le texte que le calque montre.</li>
-        <li>« Ce texte change d’une alerte à l’autre » prépare la propriété de texte, qu’Architect crée et relie au calque quand le designer clique sur Appliquer. « Ce texte est toujours le même » range la carte parmi les gardés : le développeur écrit le texte tel quel.</li>
+        <li>« Ce texte doit être modifiable » prépare la propriété de texte, qu’Architect crée et relie au calque quand le designer clique sur Appliquer. « Ce texte reste toujours le même » range la carte parmi les gardés : le texte est écrit tel quel dans le code.</li>
       </ol>
     </div>
   </main>
@@ -55,19 +55,19 @@
           <td>Q3. Une carte par propriété, ou une carte par instance exposée ?</td>
           <td>A. Une carte par propriété : Size et Glyph séparées, comme la maquette. B. Une carte par instance, avec une réponse par propriété.</td>
           <td>A : chaque propriété reçoit sa propre réponse, et la carte reste courte.</td>
-          <td class="etat">Ouvert</td>
+          <td class="etat">Décidé le 21 décembre : la recommandation</td>
         </tr>
         <tr>
           <td>Q4. Quel nom prend la propriété de texte créée ?</td>
           <td>A. Le nom du calque (label, label-2). B. Un nom que le designer tape dans la carte.</td>
           <td>A, puis le designer la renomme dans Figma s’il le veut. Une carte avec champ de saisie alourdit le panneau.</td>
-          <td class="etat">Ouvert</td>
+          <td class="etat">Décidé le 21 décembre : la recommandation</td>
         </tr>
         <tr>
           <td>Q5. La propriété de texte se crée-t-elle tout de suite, ou à Appliquer ?</td>
           <td>A. À Appliquer, avec les autres corrections. B. Au clic sur la réponse.</td>
           <td>A : toutes les écritures dans Figma passent par Appliquer et l’Historique.</td>
-          <td class="etat">Ouvert</td>
+          <td class="etat">Décidé le 21 décembre : la recommandation</td>
         </tr>
       </tbody>
     </table>

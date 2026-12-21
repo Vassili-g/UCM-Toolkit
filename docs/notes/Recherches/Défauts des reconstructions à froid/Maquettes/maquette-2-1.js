@@ -88,32 +88,32 @@ function panneau() {
   const doc = lire('i-garder');
 
   const taille = question(doc, {
-    phrase: ['L’instance ', b(doc, 'Icon'), ' d’Alert montre la propriété ', b(doc, 'Size'), ' d’Icon. Le développeur pourra donc choisir la taille de l’icône. Toutes les variantes d’Alert posent ', b(doc, 'Medium'), '.'],
-    reponses: ['La taille de l’icône est fixe', 'Le développeur peut choisir la taille'],
-    geste: 'Dites si le développeur peut changer la taille de l’icône',
+    phrase: ['L’instance ', b(doc, 'Icon'), ' d’Alert montre la propriété ', b(doc, 'Size'), ' d’Icon. La taille de l’icône sera donc modifiable. Toutes les variantes d’Alert posent ', b(doc, 'Medium'), '.'],
+    reponses: ['La taille de l’icône doit être modifiable', 'La taille de l’icône reste toujours la même'],
+    geste: 'Dites si la taille de l’icône peut changer',
   }, 'q-taille');
   repere(taille.querySelector('.carte-constat-phrase'), 1);
   repere(taille.querySelector('[data-forme="choix"]'), 2);
 
   const glyphe = question(doc, {
-    phrase: ['L’instance ', b(doc, 'Icon'), ' d’Alert montre la propriété ', b(doc, 'Glyph'), ' d’Icon. Le développeur pourra donc choisir l’icône. Les règles d’Alert donnent une icône fixe à chaque type.'],
-    reponses: ['L’icône de chaque type est fixe', 'Le développeur peut choisir l’icône'],
-    geste: 'Dites si le développeur peut changer l’icône',
+    phrase: ['L’instance ', b(doc, 'Icon'), ' d’Alert montre la propriété ', b(doc, 'Glyph'), ' d’Icon. L’icône sera donc modifiable. Les règles d’Alert donnent une icône fixe à chaque type.'],
+    reponses: ['L’icône doit être modifiable', 'L’icône de chaque type reste toujours la même'],
+    geste: 'Dites si l’icône peut changer',
   }, 'q-glyphe');
   repere(glyphe.querySelector('.carte-constat-phrase'), 3);
   section(doc, 'variants', [taille, glyphe]);
 
   const titre = question(doc, {
-    phrase: ['Le texte ', b(doc, 'label'), ' (« Titre ») n’a pas de propriété de texte. Le développeur ne pourra pas le changer.'],
-    reponses: ['Ce texte change d’une alerte à l’autre', 'Ce texte est toujours le même'],
-    geste: 'Dites si le développeur doit pouvoir changer ce texte',
+    phrase: ['Le texte ', b(doc, 'label'), ' (« Titre ») n’a pas de propriété de texte. Il ne sera pas modifiable.'],
+    reponses: ['Ce texte doit être modifiable', 'Ce texte reste toujours le même'],
+    geste: 'Dites si ce texte peut changer',
   }, 'q-titre');
   repere(titre.querySelector('.carte-constat-phrase'), 4);
   repere(titre.querySelector('[data-forme="choix"]'), 5);
   const description = question(doc, {
-    phrase: ['Le texte ', b(doc, 'label-2'), ' (« Description ») n’a pas de propriété de texte. Le développeur ne pourra pas le changer.'],
-    reponses: ['Ce texte change d’une alerte à l’autre', 'Ce texte est toujours le même'],
-    geste: 'Dites si le développeur doit pouvoir changer ce texte',
+    phrase: ['Le texte ', b(doc, 'label-2'), ' (« Description ») n’a pas de propriété de texte. Il ne sera pas modifiable.'],
+    reponses: ['Ce texte doit être modifiable', 'Ce texte reste toujours le même'],
+    geste: 'Dites si ce texte peut changer',
   }, 'q-description');
   section(doc, 'texte', [titre, description]);
 
