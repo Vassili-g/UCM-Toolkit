@@ -83,8 +83,8 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
 
 ## Étape 5. Jeux de styles par mode et styles homologues
 
-- [ ] 5.1 Maquette de la déclaration E : case « Les jeux suivent les modes de {collection} » pré-cochée quand les noms sont égaux, association d'un jeu à un mode à la main sinon, et carte de correction d'un jeu (Q1 de la recherche). La même déclaration associe chaque style d'une série homologue à son groupe de variables (R14), avec la carte du champ lié au groupe d'un autre style.
-  - Dépend de : rien. Agent : la conversation principale.
+- [ ] 5.1 (en cours : conversation principale) Maquette de la déclaration E : case « Les jeux suivent les modes de {collection} » pré-cochée quand les noms sont égaux, association d'un jeu à un mode à la main sinon, et carte de correction d'un jeu (Q1 de la recherche). La même déclaration associe chaque style d'une série homologue à son groupe de variables (R14), avec la carte du champ lié au groupe d'un autre style.
+  - Dépend de : rien. Agent : la conversation principale. Maquette : [MAQUETTE-5.1-JEUX-ET-MODES.html](./Maquettes/MAQUETTE-5.1-JEUX-ET-MODES.html), questions Q2 à Q5 au mainteneur.
 - [ ] 5.2 R6. Correction cochée qui lie les champs des styles d'un jeu à la variable désignée par la règle des jeux et des modes et par le scope ; une question pour deux candidats. Aucun mot du nom n'est lu. Sur le rapport du 19 décembre, la règle ferme 42 des 108 cartes C95 de texte ; le dossier commun au style et à la variable ne sert qu'à pré-remplir l'association (Q6).
   - Fichiers : `packages/kit/src/controles/styles.ts`, `packages/kit/src/controles/jeuxDeStyles.ts`, la Configuration de l'onglet Library. Dépend de : 5.1, 1.7, Q6. Agent : `implementeur-exigeant`.
 - [ ] 5.3 R13. Constat « à vérifier » quand des jeux de styles portent les mêmes liaisons.

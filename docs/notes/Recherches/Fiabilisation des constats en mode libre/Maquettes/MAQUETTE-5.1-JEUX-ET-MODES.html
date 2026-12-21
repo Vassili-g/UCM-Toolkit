@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>P58, maquette 5.1 : modes des jeux de styles et champ lié à un autre style</title>
+  <link rel="stylesheet" href="../../Architect%20en%20structure%20libre/Maquettes/maquette-sans-token.css">
+  <link rel="stylesheet" href="../../Architect%20en%20structure%20libre/Maquettes/maquette-declarations.css">
+  <script src="galerie/p58-architect.js" defer></script>
+  <script src="../../Architect%20en%20structure%20libre/Maquettes/maquette-commun.js" defer></script>
+  <script src="maquette-5-1.js" defer></script>
+  <style>
+    .trio iframe { height: 720px; }
+    #correction, #question { width: 600px; }
+  </style>
+</head>
+<body>
+  <h1>Modes des jeux de styles, et champ lié au groupe d’un autre style</h1>
+  <p>Sur la library de référence, 108 styles de texte forment 36 jeux de 3, un jeu par taille d’écran. Leurs tailles et leurs interlignes sont en dur, alors qu’une variable de la collection des mesures vaut ces valeurs dans chaque mode. Aujourd’hui, la carte de chaque style liste plusieurs variables de même valeur et ne propose rien, car Architect ignore quel mode correspond à quel dossier de styles.</p>
+  <p>La maquette ajoute l’association d’un dossier de styles à un mode dans l’onglet Library (case 5.1), la carte de correction d’un jeu que cette association ouvre (case 5.2), et la question d’un champ de style lié au groupe d’un autre style (case 5.4, venue de P56). Les écrans viennent de la galerie sombre d’Architect. Les noms de la library sont inventés.</p>
+  <main>
+    <div class="trio">
+      <figure>
+        <figcaption>Configuration, onglet Library, section Jeux de styles</figcaption>
+        <iframe id="configuration" title="Configuration, modes des jeux"></iframe>
+        <ol class="legende">
+          <li>Le designer dit quelle collection donne les modes des jeux. La case arrive cochée quand des dossiers portent le nom d’un mode (Q1, décidé). Architect ne lit aucun nom pour juger : le nom sert seulement à pré-remplir.</li>
+          <li>Chaque dossier choisit son mode. Un dossier sans mode du même nom reste sur « Aucun mode », et le designer le choisit à la main. Ici, Mobile n’a pas de mode : ses styles gardent leur carte actuelle.</li>
+        </ol>
+      </figure>
+      <figure>
+        <figcaption>Mode Tokens, Textes, après la déclaration</figcaption>
+        <iframe id="correction" title="Mode Tokens, correction d’un jeu"></iframe>
+        <ol class="legende" start="3">
+          <li>Une carte par jeu au lieu d’une carte par style : 36 cartes au lieu de 108 sur la library de référence (Q5).</li>
+          <li>La phrase dit ce qui change à l’écran. Après la liaison, le mode du cadre choisit la valeur, et non plus le dossier du style (Q2).</li>
+          <li>La case arrive décochée, puisque le rendu change dans un cadre d’un autre mode (Q2). La variable proposée est la seule de son scope qui vaut la valeur du style dans chaque mode associé.</li>
+        </ol>
+      </figure>
+      <figure>
+        <figcaption>Mode Tokens, Ombres : champ lié au groupe d’un autre style</figcaption>
+        <iframe id="question" title="Mode Tokens, question du champ lié"></iframe>
+        <ol class="legende" start="6">
+          <li>Architect pose la question quand un champ du style est lié au même chemin dans un groupe voisin de celui des autres champs. Seule la structure des chemins compte (Q3).</li>
+          <li>Deux réponses. La première prépare une liaison, à appliquer ensuite. La seconde range le lien parmi les écarts gardés.</li>
+        </ol>
+      </figure>
+    </div>
+  </main>
+  <section aria-labelledby="questions">
+    <h2 id="questions">Questions</h2>
+    <table>
+      <thead><tr><th>Question</th><th>Options</th><th>Recommandation</th><th>État</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Q1. Comment le designer associe-t-il un jeu de styles à un mode ?</td>
+          <td>A. Une case pré-cochée quand les noms sont égaux, et une association à la main sinon. B. Une déclaration toujours à la main.</td>
+          <td>A, décidé le 18 décembre (Q1 de la recherche).</td>
+          <td class="etat">Décidé : A</td>
+        </tr>
+        <tr>
+          <td>Q2. La correction qui lie un champ de jeu à la variable arrive-t-elle cochée ?</td>
+          <td>A. Cochée, comme le dit aujourd’hui la case 5.2. B. Décochée, avec la phrase sur le mode du cadre.</td>
+          <td>B. Une fois lié, le champ prend la valeur du mode du cadre, et non celle du dossier du style. Un style Tablette posé dans un cadre sans mode prend la valeur du mode par défaut de la collection. Le rendu change donc dès qu’un style est employé hors de son mode. L’aide actuelle de la carte C95 le dit déjà : « Une fois le champ lié, le mode du cadre fixe sa valeur. »</td>
+          <td class="etat">Ouvert</td>
+        </tr>
+        <tr>
+          <td>Q3. Le champ lié au groupe d’un autre style (R14) se déclare-t-il, ou se demande-t-il ?</td>
+          <td>A. Une question dans le mode Tokens, seulement pour le style dont un champ sort du groupe de ses autres champs. B. Une liste dans l’onglet Library, qui associe chaque style d’ombre à un groupe de variables.</td>
+          <td>A. La question ne vient que pour les styles suspects, et sa réponse vaut déclaration. La liste B ferait déclarer chaque style, même ceux sans écart. La maquette E de P46 (Q5) avait écarté de deviner le groupe : la question le demande au designer au lieu de le deviner.</td>
+          <td class="etat">Ouvert</td>
+        </tr>
+        <tr>
+          <td>Q4. Le dossier d’une palette associé à un mode (case 6.1, R11) se déclare-t-il de la même façon ?</td>
+          <td>A. Oui : la règle d’alias reçoit la même ligne « tel dossier suit tel mode », pré-remplie quand les noms sont égaux. B. Non : la question actuelle, qui liste les candidats, suffit.</td>
+          <td>A. Comparer le nom du dossier au nom du mode lirait un nom, ce que Q1 interdit. La même ligne sert aux deux sections, et le designer la remplit une fois.</td>
+          <td class="etat">Ouvert</td>
+        </tr>
+        <tr>
+          <td>Q5. Les styles d’un jeu forment-ils une seule carte ?</td>
+          <td>A. Une carte par jeu, avec ses styles en tête. B. Une carte par style, comme aujourd’hui.</td>
+          <td>A. Les styles d’un jeu reçoivent la même variable, donc un seul geste. 108 cartes deviennent 36.</td>
+          <td class="etat">Ouvert</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>
