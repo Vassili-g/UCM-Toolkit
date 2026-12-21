@@ -18,7 +18,8 @@ jamais en règle déduite.
 
 En 15.0, le catalogue `icons` appartient à l'entrée de pièce. Les icônes
 posées et leurs `slotPath` se lisent dans la vue exacte du renvoi. Leur couleur
-vient de ses `tokens`. Une icône absente de ce renvoi ne se reprend pas dans
+vient de ses `tokens`, que l'hôte pose en `--ucm-icon-color` sur le slot de
+l'icône ; l'icône lit `var(--ucm-icon-color, <son propre token>)`. Une icône absente de ce renvoi ne se reprend pas dans
 la variante citée.
 
 ## Écriture par défaut

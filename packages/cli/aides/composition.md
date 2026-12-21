@@ -27,6 +27,8 @@ visée, dont les calques privés restent dans ce contrat.
 
 Une occurrence écrite par position de la cardinalité maximale, conditionnée par
 la vue courante. Une occurrence absente d'une vue se neutralise sur place.
+La peinture que l'hôte donne à une dépendance se pose sur son slot, comme
+`peinture` le dit.
 
 ## Preuve
 

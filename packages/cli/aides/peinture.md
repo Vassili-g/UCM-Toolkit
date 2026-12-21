@@ -25,6 +25,15 @@ changement d'état, sur les calques qui existent dans la variante atteinte.
 Chaque propriété de `cssProperties` du rôle reçoit la référence :
 `background-color` pour `background`, `color` et `fill` pour `foreground`.
 
+Une peinture sur une dépendance s'écrit en propriété personnalisée CSS posée sur
+le slot de la dépendance : `--ucm-<rôle>` (`--ucm-icon-color` pour une icône),
+valant le token que le renvoi de l'hôte donne. Le code n'ajoute ni prop de
+couleur, ni `!important`, ni `color: inherit` forcé. La dépendance lit cette
+propriété ; voir `icone-composant`.
+
+`rendering.roles` est un catalogue fixe, identique dans tous les contrats. Un
+rôle déclaré là n'implique pas qu'une clé de `variants[].tokens` y mène.
+
 ## Preuve
 
 Relecture de chaque clé contre `paintPlacements` et `rendering.roles`.

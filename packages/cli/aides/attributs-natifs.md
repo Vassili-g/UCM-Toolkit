@@ -7,7 +7,9 @@ quand: toujours
 
 Une prop du contrat garde son nom et son type quand un attribut natif de la
 plateforme porte le même nom. La collision se retire mécaniquement de la surface
-native, jamais par une liste tenue à la main.
+native, jamais par une liste tenue à la main. Une prop du contrat qui porte le nom d'un
+attribut natif (`disabled`, `color`) se déclare dans l'interface du composant,
+et l'attribut natif homonyme sort de la surface native.
 
 ## Question
 

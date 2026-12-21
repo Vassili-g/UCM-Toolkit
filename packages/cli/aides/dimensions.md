@@ -33,7 +33,9 @@ au conteneur : `align-self: stretch` sur l'axe transversal d'un flex,
 `flex-grow: 1` sur son axe principal, `width: 100%` ailleurs. Une référence
 donne `width: var(--…)`. Les bornes donnent `min-width`, `max-width`,
 `min-height` et `max-height` ; le padding `padding-inline` et `padding-block` ;
-le rayon `border-radius`.
+le rayon `border-radius`. Un slot `stretch` borné qui remplit sa ligne et se
+centre donne `width: 100%`, `max-width: <borne>` et `margin-inline: auto` dans
+un parent en colonne.
 
 ## Preuve
 
