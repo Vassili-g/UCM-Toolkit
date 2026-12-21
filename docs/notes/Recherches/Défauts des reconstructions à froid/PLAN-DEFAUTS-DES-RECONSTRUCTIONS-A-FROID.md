@@ -14,7 +14,7 @@ Défauts sans traitement : D15 (Q6), D17 (environnement), D20 et D30 (voulus par
 
 ## Étape 1. Ce que publie le contrat
 
-- [ ] 1.1 D6. `releverLesConstats` écarte les deux avertissements « sans auto layout » (hauteur sans variable, gap et padding) d'une pièce que chaque renvoi pose en `absolute`, contraintes `stretch` dans les deux axes. Un seul renvoi posé autrement garde les deux avertissements. Un test couvre les deux cas.
+- [ ] 1.1 (en cours : implementeur) D6. `releverLesConstats` écarte les deux avertissements « sans auto layout » (hauteur sans variable, gap et padding) d'une pièce que chaque renvoi pose en `absolute`, contraintes `stretch` dans les deux axes. Un seul renvoi posé autrement garde les deux avertissements. Un test couvre les deux cas.
   - Fichiers : `packages/plugin-socle/src/composant/contract/pertesDesPieces.ts`, `extractLayout.ts` (`warnUntokenizedFreeSize`), `nodeBindings.ts` (`resolveGroup`). Dépend de : rien. Agent : Codex, effort `medium`.
 - [ ] 1.2 D4, D9. Une icône de dépendance exposée, ou d'une pièce, garde une seule prop. `mergeIconRules` reprend la prop exposée (`glyph`, `iconRightGlyph`) au lieu de fabriquer `iconName`, `iconLeftName` ou `iconRightName`, comme FORMAT.md le prévoit (« Les icônes suivent leur propriétaire »). Les contrats de TileLink et Button, refaits en fixture, n'ont plus de doublon.
   - Fichiers : `packages/plugin-socle/src/composant/contract/mergeIconRules.ts`, `propertySurface.ts`, `docs/format/FORMAT.md`. Dépend de : rien. Agent : Codex, effort `high` (le guide, `ucm check` et l'adaptateur lisent ces props).
@@ -25,8 +25,8 @@ Défauts sans traitement : D15 (Q6), D17 (environnement), D20 et D30 (voulus par
 
 ## Étape 2. Les constats d'Architect avant l'export
 
-- [ ] 2.1 Maquette des deux nouvelles cartes, sur la galerie réelle d'Architect : la question « La taille de l'icône est fixe » ou « Le code peut la changer » (Q3), et le texte sans propriété avec « Rendre modifiable » ou « Garder tel quel » (Q4). Les cartes reprennent les formes validées et le geste « Garder tel quel » existant. La maquette finit par son tableau de questions, et le mainteneur la valide.
-  - Dépend de : rien. Agent : la conversation principale.
+- [ ] 2.1 (mainteneur) Maquette des deux nouvelles cartes, sur la galerie réelle d'Architect : la question « La taille de l'icône est fixe » ou « Le code peut la changer » (Q3), et le texte sans propriété avec « Rendre modifiable » ou « Garder tel quel » (Q4). Les cartes reprennent les formes validées et le geste « Garder tel quel » existant. La maquette finit par son tableau de questions, et le mainteneur la valide.
+  - Dépend de : rien. Agent : la conversation principale. Maquette écrite le 21/12 : [MAQUETTE-2.1-QUESTIONS-DU-COMPOSANT.html](./Maquettes/MAQUETTE-2.1-QUESTIONS-DU-COMPOSANT.html), à valider.
 - [ ] 2.2 Q3, côté Architect. Pour chaque prop qu'une instance exposée remonte et qu'aucune règle ne couvre, Architect pose la question de 2.1. « La taille de l'icône est fixe » écrit la ligne `@fixed` dans le bloc `.componentRules` par les fonctions du socle (`poserUnElement`, `ajouterLesRegles`). « Le code peut la changer » range le constat par « Garder tel quel ». Architect relit le bloc avant de reposer la question. Un test rejoue Appliquer sur un double de Figma.
   - Fichiers : `packages/kit/src/controles/codes.ts`, `packages/plugin-architect/src/sandbox/`, `packages/plugin-architect/src/ui/textes/`, `packages/plugin-socle/src/composant/template/ecriture.ts`. Dépend de : 1.3, 2.1. Agent : Codex, effort `high`.
 - [ ] 2.3 Q4. Architect signale chaque calque de texte d'un composant sans propriété TEXT. « Rendre modifiable » crée la propriété (`addComponentProperty`) et la relie au calque (`componentPropertyReferences`) ; `loiDEcriture.test.ts` admet cette écriture. « Garder tel quel » laisse le texte fixe. Un test rejoue Appliquer sur un double de Figma, puis l'export du composant publie la prop.
@@ -51,8 +51,8 @@ D25 n'a pas de constat : la règle devrait lire le nom d'une variable. Le design
 
 ## Étape 4. Les skills et les conventions du Playground
 
-- [ ] 4.1 D13. La skill `consommer-contrat` et la skill `ucm-implementer` qu'écrit `ucm init` renvoient à l'aide `resolution-token` pour l'écriture d'un token, et disent qu'un autre composant ne se lit que pour son API.
-  - Fichiers : `.agents/skills/consommer-contrat/SKILL.md`, `packages/cli/src/fichiers-du-consommateur.mjs`. Dépend de : rien. Agent : la conversation principale, avec la skill `rediger-pour-agents`.
+- [ ] 4.1 D13. La procédure qu'imprime `ucm guide` dit que le code d'une dépendance se lit seulement pour son API, et que l'écriture d'un token vient de l'aide `resolution-token` et des conventions. Elle interdisait déjà un composant voisin pris comme modèle. La skill `consommer-contrat` renvoie au guide, et le relais `ucm-implementer` ne recopie aucune règle : ni l'un ni l'autre ne change.
+  - Fichiers : `packages/cli/procedure.md`. Dépend de : rien. Agent : la conversation principale.
 - [ ] 4.2 D11, D14, D27, côté Playground. `.ucm/conventions.md` répond aux questions « Non tranché » du guide et reçoit une section `## attributs-natifs`. La conversation principale propose les réponses, le mainteneur les valide.
   - Fichiers : `UCM-Playground/.ucm/conventions.md`. Dépend de : 3.1, 3.5. Agent : la conversation principale.
 
