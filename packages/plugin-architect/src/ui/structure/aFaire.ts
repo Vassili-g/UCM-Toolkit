@@ -114,7 +114,10 @@ export function monterAFaire(
       },
       action(id) {
         if (id === ACTIONS_DE_STRUCTURE.ouvrirLaFiche && constat.variable) ouvrirLaFiche(constat.variable);
-        else if (id === ACTIONS_DE_STRUCTURE.garderUnEcart) (constat.ecart === 'jeu' || constat.ecart === 'espace' || constat.ecart === 'transparente' ? gestes.garderUnEcartDeJeu : gestes.garderUnEcart)?.(constat.id);
+        else if (id === ACTIONS_DE_STRUCTURE.garderUnEcart && !figees) {
+          const garder = constat.ecart === 'jeu' || constat.ecart === 'espace' || constat.ecart === 'transparente' ? gestes.garderUnEcartDeJeu : gestes.garderUnEcart;
+          for (const membre of constat.constatsDePaire ?? [constat]) garder?.(membre.id);
+        }
         else if (id === ACTIONS_DE_STRUCTURE.choisir) {
           const choix = choixDeLaReponse(constat, choisies.get(constat.id));
           if (choix?.lien) gestes.repondreAuLien?.(choix.lien.constat, choix.lien.choix);

@@ -93,7 +93,7 @@ test('une paire comparée donne la carte de l’alias qui passe d’un groupe à
     ['Mode/sombre/degrade/debut', 's-debut', 'sombre', 'clair', 'Mode/clair/primaire', 'alias:sombre/degrade/debut', 'Mode', 'clair', 'sombre'],
   );
   assert.equal(carte.correction, undefined);
-  assert.equal(carte.corrections, undefined);
+  assert.deepEqual(carte.corrections?.map(({ cible, apres }) => [cible, apres.cle]), [[{ variable: 's-debut', mode: 'm' }, 's-primaire']]);
 });
 
 test('un nom présent d’un seul côté donne une carte avec le nom le plus proche, dans le même dossier de l’autre groupe', () => {

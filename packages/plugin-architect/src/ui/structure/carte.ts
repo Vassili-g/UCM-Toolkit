@@ -360,6 +360,7 @@ export function carteDeCrans(carte: CarteDeCrans, options: OptionsDeCorrection):
 
 /** Une correction de mode : une variable dont l'alias d'un mode change, ou prend une valeur en dur. La valeur en pixels suit chaque chemin. */
 export function carteDeModes(carte: CarteDeModes, options: OptionsDeCorrection): CarteDeConstat {
+  if (carte.aliasEntreGroupes) return carteDeConstatDeStructure(carte.aliasEntreGroupes, { inactif: options.inactif, question: false, horsUcm: true });
   if (carte.aliasAttendu) return carteDUnAliasAttendu(carte, options);
   const [ligne] = carte.lignes;
   const pixels = (valeur: number | undefined): MorceauDeCarte[] => (valeur === undefined ? [] : [morceauTexte(` ${TEXTES.enPixels(valeur)}`)]);

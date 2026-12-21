@@ -6,9 +6,10 @@
  * `pairesDeGroupesAProposer` applique la règle de proposition (trois seuils nommés ci-dessous). `controlerLesPairesDeGroupes` juge les
  * paires à « Comparer » : un C63 `alias-entre-groupes` par variable qui est un alias d'une variable de l'autre groupe, un C63
  * `dossier-d-un-seul-cote` par ensemble de dossiers absents de l'autre groupe, puis `nom-d-un-seul-cote` par variable restante dont le nom manque à l'autre groupe, avec le nom le plus proche (même dossier, plus petite distance
- * d'édition sur le dernier segment, puis ordre alphabétique). Une exception rangée retire la carte ; aucun constat ne porte de correction.
+ * d'édition sur le dernier segment, puis ordre alphabétique). Une exception rangée retire la carte. Un alias entre groupes reçoit une
+ * correction par mode vers le même chemin de son propre groupe, de même type, si sa chaîne d'alias ne revient pas à la variable corrigée.
  */
-import { cheminDansLaCollection, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
+import { cheminDansLaCollection, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type ValeurDeMode, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
 
 /** Deux groupes se proposent quand leurs noms communs font au moins cette part de l'union de leurs noms. */
@@ -239,6 +240,28 @@ interface CoteDeLaPaire {
   readonly noms: NomsDuGroupe;
 }
 
+/** Les noms comparés regroupent les homonymes ; une correction exige une seule variable dans la collection source. */
+function jumeauUnique(catalogue: CatalogueDeReference, source: VariableDuCatalogue, groupe: string, nom: string): VariableDuCatalogue | undefined {
+  const chemin = `${groupe}/${nom}`;
+  const candidats = catalogue.variables.filter(variable => variable.etat === 'presente' && variable.collection === source.collection && segmentsDe(catalogue, variable).join('/') === chemin);
+  return candidats.length === 1 ? candidats[0] : undefined;
+}
+
+/** Une cible en boucle ne reçoit pas de nouvel alias. Hors de la collection source, Figma lit le mode par défaut. */
+function fermeraitUneBoucle(catalogue: CatalogueDeReference, source: VariableDuCatalogue, cible: VariableDuCatalogue, mode: string): boolean {
+  const visites = new Set<string>();
+  let courante: VariableDuCatalogue | undefined = cible;
+  while (courante !== undefined) {
+    if (courante.cle === source.cle || visites.has(courante.cle)) return true;
+    visites.add(courante.cle);
+    const collection = collectionParCle(catalogue, courante.collection);
+    const id: string | undefined = courante.collection === source.collection ? mode : collection?.modeParDefaut ?? collection?.modes[0]?.id;
+    const valeur: ValeurDeMode | undefined = id === undefined ? undefined : courante.valeurs?.[id];
+    courante = valeur && 'alias' in valeur ? variableParCle(catalogue, valeur.alias) : undefined;
+  }
+  return false;
+}
+
 /** Le fait que porte un constat dont l'exception est rangée, quand le contrôle rend aussi les écarts gardés. */
 export const FAIT_GARDE = { garde: 'oui' } as const;
 
@@ -312,7 +335,8 @@ function constatsDuCote(
   for (const [nom, variable] of ici.noms) {
     const chemin = segmentsDe(catalogue, variable).join('/');
     const collection = collectionParCle(catalogue, variable.collection);
-    for (const { id: mode } of collection?.modes ?? []) {
+    let constatDAlias: Constat | undefined;
+    for (const { id: mode, nom: nomDuMode } of collection?.modes ?? []) {
       const valeur = variable.valeurs?.[mode];
       if (!valeur || !('alias' in valeur)) continue;
       const cible = variableParCle(catalogue, valeur.alias);
@@ -322,13 +346,21 @@ function constatsDuCote(
       const exception = `alias:${chemin}`;
       const gardee = choix.exceptions.includes(exception);
       if (!gardee || avecLesGardes) {
-        constats.push({
+        const constat = constatDAlias ??= {
           id: `C63:${variable.cle}:alias-entre-groupes:${identite}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
           faits: { genre: 'alias-entre-groupes', variable: cheminDe(catalogue, variable), cle: variable.cle, cible: cheminDe(catalogue, cible), exception, ...enTete, ...(gardee ? FAIT_GARDE : {}) },
-        });
+        } satisfies Constat;
+        const jumeau = jumeauUnique(catalogue, variable, ici.groupe, segments.slice(tete.length).join('/'));
+        if (!gardee && jumeau?.collection === variable.collection && jumeau.type === variable.type && !fermeraitUneBoucle(catalogue, variable, jumeau, mode)) {
+          (constat.corrections ??= []).push({
+            id: `${constat.id}:${mode}`, sorte: 'alias-de-mode', cible: { variable: variable.cle, mode }, avant: cible.cle,
+            apres: { cle: jumeau.cle, nom: cheminDe(catalogue, jumeau), collection: choix.collection },
+            aRelire: { axes: { mode: nomDuMode }, regle: 'Citer le même chemin dans son groupe.', avant: cible.cle },
+          });
+        }
       }
-      break;
     }
+    if (constatDAlias) constats.push(constatDAlias);
     if (la.noms.has(nom) || dossiers.some(dossier => nom.startsWith(`${dossier}/`))) continue;
     const exception = `nom:${chemin}`;
     const gardee = choix.exceptions.includes(exception);

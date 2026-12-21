@@ -110,14 +110,14 @@ async function lire(plus: Partial<Acces>, figma: PluginAPI = {} as PluginAPI) {
 
 const ecarts = (message: Structure): Constat[] => message.constats.filter(({ faits }) => faits.genre === 'alias-entre-groupes' || faits.genre === 'nom-d-un-seul-cote');
 
-test('sans choix ou à « Indépendants », le mode Tokens ne dit rien ; à « Comparer », il rend les cartes d’écart, sans correction', async () => {
+test('sans choix ou à « Indépendants », le mode Tokens ne dit rien ; à « Comparer », il corrige l’alias vers le chemin jumeau', async () => {
   assert.deepEqual(ecarts((await lire({ choixDePaires: () => [] })).message), []);
   assert.deepEqual(ecarts((await lire({ choixDePaires: () => [{ ...comparer, choix: 'independants' }] })).message), []);
   const { message } = await lire({ choixDePaires: () => [comparer] });
   assert.deepEqual(ecarts(message).map(({ faits }) => [faits.genre, faits.variable]).sort(), [
     ['alias-entre-groupes', 'Mode/sombre/degrade/debut'], ['nom-d-un-seul-cote', 'Mode/clair/puce/non-choisie'], ['nom-d-un-seul-cote', 'Mode/sombre/puce/inactive'],
   ]);
-  assert.deepEqual(message.corrections, []);
+  assert.deepEqual(message.corrections.map(({ cible, apres }) => [cible, apres.cle]), [[{ variable: 's-debut', mode: 'm' }, 's-primaire']]);
 });
 
 test('Garder range l’exception de l’écart par l’accès, relit la structure et la carte disparaît', async () => {
@@ -165,7 +165,7 @@ test('de bout en bout, Garder se range dans la paire du document, qui compte la 
 
 test('les deux cartes du mode Tokens ont leur phrase, leur geste et leur bouton Garder, sans pastille', async () => {
   const { message } = await lire({ choixDePaires: () => [comparer] });
-  const lus = lireLesConstats(message.constats, { nom: () => null, cle: () => null });
+  const lus = lireLesConstats(message.constats.map(c => ({ ...c, correction: undefined, corrections: undefined })), { nom: () => null, cle: () => null });
   const rendue = (genre: string, cle: string) => {
     const constat = message.constats.find(({ faits }) => faits.genre === genre && faits.cle === cle)!;
     const carte = carteDeConstatDeStructure(lus.find(({ id }) => id === constat.id)!, { inactif: false, question: false, horsUcm: true });

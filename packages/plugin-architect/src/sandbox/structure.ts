@@ -530,13 +530,18 @@ async function nePlusGarderUnEcart(demande: Extract<DemandeDeStructure, { type: 
 
 /** Le traitement du domaine sur des accès donnés. */
 export function traiterAvec(acces: Acces): Traiter<DemandeDeStructure> {
+  // Une carte groupée envoie plusieurs gardes : chacune attend la relecture précédente avant de prendre la place d’écriture.
+  let gardesDePaires = Promise.resolve();
   return async (demande, contexte) => {
     if (demande.type === 'lire-structure') await lire(demande.demande, acces, contexte, true);
     else if (demande.type === 'repondre-au-lien') await repondreAuLien(demande, acces, contexte);
     else if (demande.type === 'appliquer-structure') await appliquer(demande, acces, contexte);
     else if (demande.type === 'fusionner-variables') await fusionner(demande, acces, contexte);
-    else if (demande.type === 'garder-un-ecart-de-paire' && estUnAliasAGarder(envoyes.get(demande.constat))) await ignorer(demande, acces, contexte);
-    else if (demande.type === 'garder-un-ecart-de-paire') await garderUnEcart(demande, acces, contexte);
+    else if (demande.type === 'garder-un-ecart-de-paire') {
+      const garder = () => estUnAliasAGarder(envoyes.get(demande.constat)) ? ignorer(demande, acces, contexte) : garderUnEcart(demande, acces, contexte);
+      gardesDePaires = gardesDePaires.then(garder, garder);
+      await gardesDePaires;
+    }
     else if (demande.type === 'garder-un-ecart-de-jeu') await garderUnEcartDeJeu(demande, acces, contexte);
     else if (demande.type === 'ne-plus-garder-un-ecart') await nePlusGarderUnEcart(demande, acces, contexte);
     else await ignorer(demande, acces, contexte);
