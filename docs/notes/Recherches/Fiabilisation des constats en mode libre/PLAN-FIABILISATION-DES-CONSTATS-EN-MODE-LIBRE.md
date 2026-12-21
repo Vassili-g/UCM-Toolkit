@@ -83,18 +83,18 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
 
 ## Étape 5. Jeux de styles par mode et styles homologues
 
-- [ ] 5.1 (en cours : conversation principale) Maquette de la déclaration E : case « Les jeux suivent les modes de {collection} » pré-cochée quand les noms sont égaux, association d'un jeu à un mode à la main sinon, et carte de correction d'un jeu (Q1 de la recherche). La même déclaration associe chaque style d'une série homologue à son groupe de variables (R14), avec la carte du champ lié au groupe d'un autre style.
-  - Dépend de : rien. Agent : la conversation principale. Maquette : [MAQUETTE-5.1-JEUX-ET-MODES.html](./Maquettes/MAQUETTE-5.1-JEUX-ET-MODES.html), questions Q2 à Q5 au mainteneur.
-- [ ] 5.2 R6. Correction cochée qui lie les champs des styles d'un jeu à la variable désignée par la règle des jeux et des modes et par le scope ; une question pour deux candidats. Aucun mot du nom n'est lu. Sur le rapport du 19 décembre, la règle ferme 42 des 108 cartes C95 de texte ; le dossier commun au style et à la variable ne sert qu'à pré-remplir l'association (Q6).
+- [x] 5.1 (86e31535) Maquette de la déclaration E : case « Les jeux suivent les modes de {collection} » pré-cochée quand les noms sont égaux, association d'un jeu à un mode à la main sinon, et carte de correction d'un jeu (Q1 de la recherche). Elle montre aussi la question du champ lié au groupe d'un autre style (R14).
+  - Dépend de : rien. Agent : la conversation principale. Maquette : [MAQUETTE-5.1-JEUX-ET-MODES.html](./Maquettes/MAQUETTE-5.1-JEUX-ET-MODES.html), validée le 21 décembre avec ses recommandations (Q10 à Q13 de la recherche).
+- [ ] 5.2 R6. Correction décochée (Q10) qui lie les champs des styles d'un jeu à la variable désignée par la règle des jeux et des modes et par le scope ; une question pour deux candidats. Aucun mot du nom n'est lu. Sur le rapport du 19 décembre, la règle ferme 42 des 108 cartes C95 de texte ; le dossier commun au style et à la variable ne sert qu'à pré-remplir l'association (Q6). Une carte par jeu, qui nomme ses styles (Q13), et la phrase qui dit que le mode du cadre choisit la valeur une fois le champ lié.
   - Fichiers : `packages/kit/src/controles/styles.ts`, `packages/kit/src/controles/jeuxDeStyles.ts`, la Configuration de l'onglet Library. Dépend de : 5.1, 1.7, Q6. Agent : `implementeur-exigeant`.
 - [ ] 5.3 R13. Constat « à vérifier » quand des jeux de styles portent les mêmes liaisons.
   - Dépend de : 5.2. Agent : Codex, effort `medium`.
-- [ ] 5.4 R14 (L11, venu de P56 le 21 décembre). Constat d'un champ de style lié à une variable hors du groupe déclaré du style, avec la correction vers la variable de même chemin relatif dans ce groupe, ou « Garder tel quel » sans candidat.
-  - Fichiers : `packages/kit/src/controles/styles.ts`, la déclaration E de l'onglet Library. Dépend de : 5.1, 5.2 (mêmes fichiers). Agent : `implementeur-exigeant`.
+- [ ] 5.4 R14 (L11, venu de P56 le 21 décembre). Question dans le mode Tokens (Q11) quand un champ de style est lié au même chemin dans un groupe voisin de celui de ses autres champs : « Lier à {même chemin dans le groupe des autres champs} » prépare la liaison, « Garder » range l'écart parmi les gardés.
+  - Fichiers : `packages/kit/src/controles/styles.ts`, les questions de structure de `packages/plugin-architect/src/ui/structure/`. Dépend de : 5.2 (même fichier). Agent : `implementeur-exigeant`.
 
 ## Étape 6. Candidat du dossier de palette
 
-- [ ] 6.1 R11. Le candidat du dossier de palette associé au mode devient une correction décochée. Comparer le nom du dossier au nom du mode lirait un nom, ce que Q1 interdit : l'association d'un dossier de palette à un mode passe par la déclaration de 5.1, pré-remplie quand les noms sont égaux et confirmée par le designer.
+- [ ] 6.1 R11. Le candidat du dossier de palette associé au mode devient une correction décochée. Comparer le nom du dossier au nom du mode lirait un nom, ce que Q1 interdit : l'association d'un dossier de palette à un mode passe par la même ligne « tel dossier suit tel mode » que 5.1, ajoutée à la règle d'alias, pré-remplie quand les noms sont égaux (Q12).
   - Fichiers : `packages/kit/src/controles/aliasEntreCollections.ts`. Dépend de : 5.1 (forme de l'association), lots L7 et L8 de P46. Agent : Codex, effort `medium`.
 
 ## Étape 7. Vérification et publication

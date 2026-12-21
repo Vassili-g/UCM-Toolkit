@@ -72,7 +72,7 @@ Les corrections proposées ici suivent la règle D7 de P46 : une correction n'es
 - Observé : 108 styles forment 36 jeux de 3. Les trois préfixes de jeu portent exactement les noms de trois modes de la collection des tailles. Sans lire aucun nom, la règle ci-dessous désigne une seule variable pour 50 champs sur 72. Les 22 autres ont deux candidats aux mêmes valeurs dans tous les modes, par exemple la taille d'un titre et l'interligne d'un autre. L'export ne porte pas les scopes : dans Figma, un scope `FONT_SIZE` ou `LINE_HEIGHT` les sépare quand la library en pose. Script : `_local/p46/recette-6.1/regle-jeux-et-modes.py`.
 - Règle : pour chaque champ, retenir les variables qui valent, dans chaque mode associé à un jeu, la valeur du style de ce jeu, puis garder celles dont le scope admet le champ (R2). Aucun mot du nom n'est lu.
 - Déclaration : le designer associe chaque jeu à un mode d'une collection, dans la déclaration E. Quand les préfixes des jeux sont exactement les noms des modes d'une collection, la case « Les jeux suivent les modes de {collection} » arrive pré-cochée et le designer la confirme. Sinon, il associe chaque jeu à un mode à la main : la règle vaut pour toute convention de nommage. Sans déclaration, R2 s'applique seul.
-- Correction : lier le champ des styles du jeu à la variable. La correction est cochée, car la valeur rendue ne change dans aucun mode. Deux candidats rendent une question qui les liste.
+- Correction : lier le champ des styles du jeu à la variable. La correction arrive décochée (Q10), car une fois le champ lié, le mode du cadre choisit la valeur : un style employé dans un cadre d'un autre mode change de rendu. Deux candidats rendent une question qui les liste.
 - Test : trois jeux nommés autrement que les modes (`A`, `B`, `C`), associés à la main aux modes `petit`, `moyen`, `grand`, rendent une correction par champ, et une question quand deux variables de même scope ont les mêmes valeurs.
 
 ### R7. Le sombre qui cite le clair peut être repointé d'un geste
@@ -136,7 +136,7 @@ Les corrections proposées ici suivent la règle D7 de P46 : une correction n'es
 - Constat : nouveau, repère L11 de l'inventaire de P46, venu de P56 le 21 décembre sur décision du mainteneur.
 - Observé : l'ombre de niveau 4 lie son étalement à la variable du groupe du niveau 1, et ses autres champs aux variables du groupe du niveau 4. Le rejeu ne rend aucun constat.
 - Cause : aucun contrôle ne compare le groupe d'une variable liée au groupe attendu du style. Les autres champs du style ne prouvent pas ce groupe, car un style peut réutiliser exprès le champ d'un autre style.
-- Déclaration : le designer associe chaque style d'une série de styles homologues (les quatre niveaux d'ombre) à son groupe de variables, dans la même déclaration E que R6. Le groupe que lient la plupart des champs du style pré-remplit l'association, que le designer confirme.
+- Question (Q11) : quand un champ du style est lié au même chemin relatif dans un groupe voisin de celui des autres champs, le mode Tokens demande au designer quel groupe suit ce champ. La réponse vaut déclaration. Aucun nom n'est lu : seule la structure des chemins compte.
 - Correction : une variable de même chemin relatif dans le groupe déclaré, de même valeur et de même scope, donne une correction ; décochée si la valeur rendue change. Sans candidat, un constat « à vérifier » avec « Garder tel quel ».
 - Test : une série de quatre styles déclarés aux groupes `n1` à `n4`, dont le style `n4` lie un champ à `n1/etalement`, rend un constat et la correction vers `n4/etalement`. Sans déclaration, aucun constat.
 
@@ -161,6 +161,10 @@ Les corrections proposées ici suivent la règle D7 de P46 : une correction n'es
 | Q7 | Case 3.1 : un alias valable dans une partie des modes seulement (38 modes sur 104 pour un motif) se corrige-t-il pour ces modes ? | B. Non : une carte à moitié corrigée reste ouverte, et le code refuse aujourd'hui pour cette raison. La carte nomme les modes sans candidat. |
 | Q8 | Un alias d'une collection vers une collection qu'elle alimente (sens inversé des couches, 3 cas) devient-il un constat ? | B. Pas dans P58 : 3 cas, aucune règle écrite ; à noter dans les pistes. |
 | Q9 | Case 3.5 : l'écriture pose-t-elle un alias vers une variable d'une library distante, et remplace-t-elle un alias existant hors UCM ? | A. Oui pour les deux, avec Historique qui annule. Sans cela, 50 constats ont une correction que Appliquer saute. |
+| Q10 | Maquette 5.1, Q2 : la correction de R6 arrive-t-elle cochée ? | B. Décochée, avec la phrase sur le mode du cadre : une fois lié, le champ prend la valeur du mode du cadre, et non celle du dossier du style. |
+| Q11 | Maquette 5.1, Q3 : R14 se déclare-t-il dans l'onglet Library ou se demande-t-il ? | A. Une question dans le mode Tokens, seulement pour le style dont un champ sort du groupe de ses autres champs. |
+| Q12 | Maquette 5.1, Q4 : le dossier de palette associé à un mode (R11) se déclare-t-il comme les jeux ? | A. Oui, par la même ligne « tel dossier suit tel mode », ajoutée à la règle d'alias et pré-remplie quand les noms sont égaux. |
+| Q13 | Maquette 5.1, Q5 : les styles d'un jeu forment-ils une carte ? | A. Une carte par jeu, qui nomme ses styles. |
 
 ## Questions au mainteneur
 
