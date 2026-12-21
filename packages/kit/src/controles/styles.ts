@@ -6,6 +6,9 @@
  * style dont chaque champ est lié ne rend aucun C95. Une variable de même valeur n'est pas une proposition : C95 ne porte ni
  * correction ni question, et la liaison se fait dans Figma (décision 1.4, une valeur identique ne prouve pas qu'une variable convient).
  *
+ * En structure libre, un style dont un champ n'a aucune variable de même valeur est « à vérifier » pour tout le constat ;
+ * les champs qui ont des candidats gardent leur liste. Un style dont chaque champ a un candidat reste « à corriger ».
+ *
  * Le référentiel (`architecture.ts`) définit les champs en dur, comme pour l'Exporter. Un flou de calque ou d'arrière-plan n'est pas une ombre.
  *
  * Un interligne ou un espacement des lettres en pourcentage garde son pourcentage ; `mesure` donne sa mesure en pixels
@@ -422,21 +425,25 @@ export function controlerLesStyles({ styles, catalogue, architecture }: EntreeDe
   for (const style of styles) {
     const champs = champsEnDur(style);
     if (champs.length === 0) continue;
+    const champsDeStyle = champs.map((champ): ChampDeStyleEnDur => ({
+      cle: champ.cle,
+      ...(champ.effet === undefined ? {} : { effet: champ.effet }),
+      valeur: champ.valeur,
+      ...('nombre' in champ.valeur && champ.valeur.unite === '%' && champ.recherche.sorte === 'longueur' && !Number.isNaN(champ.recherche.pixels) ? { mesure: champ.recherche.pixels } : {}),
+      candidats: catalogue === null ? [] : candidatsDuChamp(catalogue, champ),
+    }));
+    // En structure libre, un champ sans aucune variable de même valeur n'a rien à corriger : le constat est à vérifier. Sans catalogue
+    // lu, l'absence de candidat ne prouve rien et le constat reste à corriger.
+    const sansCandidat = architecture === 'libre' && catalogue !== null && champsDeStyle.some(({ candidats }) => candidats.length === 0);
     constats.push({
       id: `C95:${style.id}`,
       code: 'C95',
-      type: 'corriger',
+      type: sansCandidat ? 'verifier' : 'corriger',
       famille: 'tokens',
       variants: [],
       layers: [],
       faits: { genre: 'style-en-dur', style: style.nom, sorte: style.sorte, architecture, champs: champs.length },
-      champsDeStyle: champs.map((champ): ChampDeStyleEnDur => ({
-        cle: champ.cle,
-        ...(champ.effet === undefined ? {} : { effet: champ.effet }),
-        valeur: champ.valeur,
-        ...('nombre' in champ.valeur && champ.valeur.unite === '%' && champ.recherche.sorte === 'longueur' && !Number.isNaN(champ.recherche.pixels) ? { mesure: champ.recherche.pixels } : {}),
-        candidats: catalogue === null ? [] : candidatsDuChamp(catalogue, champ),
-      })),
+      champsDeStyle,
     });
   }
   return [...constats, ...styles.flatMap(style => constatsDesLiaisons(style, catalogue, architecture))];

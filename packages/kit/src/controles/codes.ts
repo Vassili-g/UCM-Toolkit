@@ -81,7 +81,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C92', familles: ['liaisons'], types: ['corriger'], sens: 'Une icône posée dans un composant garde la couleur de son composant : un token de ce composant, ou la peinture en dur de son maître, au lieu d’un token de l’hôte.', structureLibre: true },
   { code: 'C93', familles: ['liaisons'], types: ['corriger'], sens: 'Une épaisseur de contour ou un rayon lié à une variable ne dessine rien : le layer n’a ni contour, ni remplissage, ni effet visible, ni découpe qui s’en servent.', structureLibre: true },
   { code: 'C94', familles: ['tokens'], types: ['corriger', 'verifier'], sens: 'Un segment de nom de variable n’emploie pas le terme validé du registre de sa position.' },
-  { code: 'C95', familles: ['tokens'], types: ['corriger'], sens: 'Un style local de texte ou d’ombre porte un champ écrit en dur, que des variables de même valeur pourraient remplacer. Rien ne se corrige d’ici : la liaison se fait dans Figma.' },
+  { code: 'C95', familles: ['tokens'], types: ['corriger', 'verifier'], sens: 'Un style local de texte ou d’ombre porte un champ écrit en dur, que des variables de même valeur pourraient remplacer. Rien ne se corrige d’ici : la liaison se fait dans Figma.' },
   { code: 'C96', familles: ['tokens'], types: ['corriger'], sens: 'Un champ de style local lie une variable périmée et peut être relié à l’unique variable locale de même collection, de même nom lu et de même type.', structureLibre: true },
 ] as const satisfies readonly EntreeDuCatalogue[];
 

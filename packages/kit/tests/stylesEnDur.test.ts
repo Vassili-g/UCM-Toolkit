@@ -160,3 +160,32 @@ test('un champ d\'effet se classe par EFFECT_FLOAT, la couleur d\'une ombre par 
   assert.deepEqual(par.flou, ['f2', 'f1']);
   assert.deepEqual(par.couleur, ['c2', 'c1']);
 });
+
+// P58 4.5 : en structure libre, un champ sans aucune variable de même valeur n'est pas une erreur à corriger.
+const encre = { cl: { valeur: { r: 0.14, g: 0.21, b: 0.29, a: 1 } } };
+const couleurDe = (cle: string, valeurs: Valeurs): VariableDuCatalogue => ({ cle, nom: `ombre/${cle}`, collection: 'teintes', type: 'COLOR', etat: 'presente', valeurs });
+const typeDuC95 = (styles: Parameters<typeof controlerLesStyles>[0]['styles'], variables: VariableDuCatalogue[], architecture: 'ucm' | 'libre', cat = catalogue(variables)): string | undefined =>
+  controlerLesStyles({ styles, catalogue: cat, architecture }).find(({ code }) => code === 'C95')?.type;
+const flou8 = variable('f', 'ombre/flou', { bu: { valeur: 8 }, mo: { valeur: 8 } });
+
+test('en structure libre, une couleur d\'ombre sans variable de même valeur rend un C95 à vérifier', () => {
+  assert.equal(typeDuC95([ombre({ liees: ['offsetX', 'offsetY', 'radius', 'spread'] })], [flou8], 'libre'), 'verifier');
+});
+
+test('en structure libre, une ombre dont chaque champ a une variable de même valeur reste à corriger', () => {
+  const liees = ['offsetX', 'offsetY', 'spread'];
+  assert.equal(typeDuC95([ombre({ liees })], [flou8, couleurDe('c', encre)], 'libre'), 'corriger');
+});
+
+test('en structure libre, un espacement des lettres à -2 % sans variable d\'espacement rend un C95 à vérifier', () => {
+  const style = titre({ taille: 20, espacement: { unite: 'PERCENT', valeur: -2 }, liees: ['fontFamily', 'fontStyle', 'lineHeight', 'fontSize'] });
+  assert.equal(typeDuC95([style], [variable('un', 'e/un', { bu: { valeur: 1 }, mo: { valeur: 1 } })], 'libre'), 'verifier');
+});
+
+test('en structure UCM, un champ sans variable de même valeur reste à corriger', () => {
+  assert.equal(typeDuC95([ombre({ liees: ['offsetX', 'offsetY', 'radius', 'spread'] })], [flou8], 'ucm'), 'corriger');
+});
+
+test('en structure libre, une lecture refusée du catalogue ne prouve pas qu\'une variable manque : le C95 reste à corriger', () => {
+  assert.equal(typeDuC95([ombre()], [], 'libre', null as unknown as CatalogueDeReference), 'corriger');
+});
