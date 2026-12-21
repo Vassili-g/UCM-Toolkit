@@ -77,10 +77,12 @@ Procédures qu'un agent charge à la demande.
 - vues.mjs : `npm run vues`, reconstruit le kit si besoin et régénère la planche, les données de la vue illustrée, l'inventaire, la chaîne et la page des constats
 - ouvrir-inventaire.mjs : `npm run inventaire`, génère la page de l'inventaire depuis l'arbre de travail dans le dossier temporaire du système, `CHAINE-UCM.html` et `CONSTATS-UCM.html` à côté, puis l'ouvre ; les pages commitées ne changent pas
 - etat-de-piste.mjs : `npm run piste -- <Pn>`, range les cases ouvertes du plan d'une piste et signale une case parente en désaccord avec ses sous-cases
+- skills-claude.mjs : écrit `.claude/skills/` depuis `.agents/skills/`, que Claude Code ne lit pas ; appelé aussi par `npm run vues`
 - verifier-conservation.mjs : garde de conservation de la réécriture d'`AGENTS.md`
 - audit-continu/ : `npm run audit`, orchestrateur de l'audit continu : carte des unités, choix des tâches, sessions de Claude et Codex, jugement des constats, page `_local/audit-continu/rapport.html`
 
 ## .claude/
+- skills/ : un `SKILL.md` par skill de `.agents/skills/`, écrit par `scripts/skills-claude.mjs` : frontmatter de la source, renvoi vers elle
 - settings.json : hooks `PreToolUse` de `hook-documents.mjs` sur Write et de `hook-commandes.mjs` sur Bash et PowerShell, hook d'écriture sur Write et Edit, hooks de réponse et d'état sur Stop et SubagentStop
 
 ## .claude/agents/
@@ -125,6 +127,7 @@ Les tests du monorepo lui-même.
 - cartes.test.ts : chaque chemin des cartes existe, la section `tests/` liste exactement les tests de `tests/`, et chaque fichier de `scripts/`, skill et définition d'agent y figure
 - agentsDefinis.test.ts : modèles et corps communs des définitions d'agents
 - hooksDesAgents.test.mjs : les trois hooks de droits lancés en processus (registre, commandes réservées, état des documents)
+- skillsClaude.test.mjs : `.claude/skills/` suit `.agents/skills/`, sans fichier périmé ni orphelin
 - auditContinu.test.mjs : lance les tests de `scripts/audit-continu/tests/` avec un dossier d'état et un clone temporaires
 - referencesComposants.test.ts : registre des systèmes, extraction des noms et valeurs, schémas, guide d'essai et données réelles de `docs/references/`
 - styleDocumentaire.test.ts : tics de rédaction refusés sur tout le dépôt, hors `EXCLUS_DU_CONTROLE`

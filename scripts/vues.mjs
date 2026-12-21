@@ -17,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import "tsx";
 
 import { verifierKit } from "./empreinte-du-kit.mjs";
+import { synchroniserLesSkills } from "./skills-claude.mjs";
 
 const racine = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -88,5 +89,6 @@ for (const vue of VUES) {
   writeFileSync(chemin, attendu);
   reecrits.push(relative(racine, chemin).split("\\").join("/"));
 }
+reecrits.push(...synchroniserLesSkills(racine));
 
 console.log(reecrits.length === 0 ? "Aucune vue à mettre à jour" : reecrits.map((f) => `Réécrit : ${f}`).join("\n"));

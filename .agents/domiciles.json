@@ -600,6 +600,7 @@
     "packages/cli/procedure.md",
     "packages/plugin-exporter/scripts/README.md",
     "scripts/audit-continu/prompts/*.md",
+    ".claude/skills/*/SKILL.md",
     "packages/plugin-exporter/tests/dtcg-2025.10/README.md",
     "packages/kit/fixtures/contrats/*/README.md",
     "packages/kit/fixtures/tokens/origine/README.md"

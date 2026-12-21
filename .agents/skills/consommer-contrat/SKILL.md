@@ -1,6 +1,6 @@
 ---
 name: consommer-contrat
-description: Reconstruire à froid un composant jetable depuis son contrat UCM.
+description: "Reconstruire à froid un composant jetable depuis son contrat UCM, geste de recette du repository consommateur. Rangée dans ce dépôt, car le repository de recette ne doit rien apprendre du produit."
 ---
 
 # Reconstruire un composant depuis son contrat

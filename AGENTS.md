@@ -38,19 +38,7 @@ Chaque élément du code, des styles et des textes a un seul propriétaire. Avan
 5. `packages/kit/src/format/types.ts` et les tests voisins : forme concrète.
 6. Un module consommateur du kit (linter, stories, rendu) : [MODULES.md](./docs/guides/MODULES.md), seule porte `@ucm-kit/core/modules`.
 
-Skills, dans `.agents/skills/`, à charger :
-
-| Avant de… | Skill |
-|---|---|
-| relire un document, un plan, une maquette ou un rapport long | [`relire-le-style`](./.agents/skills/relire-le-style/SKILL.md) |
-| écrire dans un fichier d'agent (ce guide, invariants, cartes, `CLAUDE.md`, définitions d'agents, skills) | [`rediger-pour-agents`](./.agents/skills/rediger-pour-agents/SKILL.md) |
-| créer ou modifier un message destiné au designer | [`rediger-diagnostics-ucm`](./.agents/skills/rediger-diagnostics-ucm/SKILL.md) |
-| reconstruire à froid un composant depuis son contrat (geste de recette du repository consommateur) | [`consommer-contrat`](./.agents/skills/consommer-contrat/SKILL.md) ; rangée ici, car le repository de recette ne doit rien apprendre du produit |
-| publier `@ucm-kit/core`, `@ucm-kit/cli` ou `@ucm-kit/adapter-typescript` | [`publier-paquets`](./.agents/skills/publier-paquets/SKILL.md) |
-| écrire un prompt pour Codex | [`rediger-prompt-codex`](./.agents/skills/rediger-prompt-codex/SKILL.md) |
-| écrire le guide d'un composant à créer, d'après les design systems du marché | [`guide-composant`](./.agents/skills/guide-composant/SKILL.md) |
-| ajouter ou retirer une entrée des listes du contrôle du code | [`regler-le-linter`](./.agents/skills/regler-le-linter/SKILL.md) |
-| archiver le sujet d'une piste livrée | [`archiver-un-sujet`](./.agents/skills/archiver-un-sujet/SKILL.md) |
+Skills : `.agents/skills/<nom>/SKILL.md`, à charger avant le geste que nomme leur description. Codex les liste seul ; Claude Code les liste par `.claude/skills/`, qu'écrit `node scripts/skills-claude.mjs`.
 
 Un commentaire se justifie seulement par un fait absent du code : décision, précondition, conséquence, limite. [CONTRIBUTING.md](./CONTRIBUTING.md#rédiger-un-document) énumère les contrôles automatiques du style.
 
