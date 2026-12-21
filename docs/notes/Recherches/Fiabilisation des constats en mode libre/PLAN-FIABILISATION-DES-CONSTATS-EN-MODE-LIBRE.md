@@ -18,7 +18,7 @@ Agents : Codex `gpt-6.1-sol` effort `medium` pour un lot isolé aux tests clairs
   - Dépend de : 1.1. Agent : Codex, effort `medium`.
 - [x] 1.4 (07c35901) R3. `pairesDeGroupesAProposer` écarte deux dossiers sœurs quand une paire de premier niveau couvre déjà leurs noms.
   - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`. Dépend de : 1.1, même fichier. Agent : Codex, effort `medium`.
-- [ ] 1.5 R4. Une question « mots collés » seulement si le fichier sépare ailleurs les mêmes mots ; les fautes passent avant les mots collés sous le plafond de 10.
+- [ ] 1.5 (en cours : implementeur-exigeant) R4. Une question « mots collés » seulement si le fichier sépare ailleurs les mêmes mots ; les fautes passent avant les mots collés sous le plafond de 10.
   - Fichiers : `packages/kit/src/referentiel/questions.ts`, lu par Nomenclature et par Harmonisation. Dépend de : rien. Agent : Codex, effort `high`.
 - [x] 1.6 R1. Le rapport téléchargé du mode Tokens écrit ses constats et ses gardés, par le dernier message de structure (5a54451e).
   - Fichiers : `packages/plugin-architect/src/ui/telechargement.ts`, `packages/plugin-architect/src/ui/structure/rapport.ts`. Dépend de : rien. Agent : Codex, effort `medium`.
@@ -37,7 +37,7 @@ Le rapport du mode Tokens téléchargé le 19 décembre sur la library de réfé
   - Dépend de : 2.1. Agent : agent Sonnet.
 - [x] 2.3 (11310208) Lots tirés de l'analyse. La conversation principale vérifie chaque défaut annoncé dans le code, puis range les propositions en cases : une proposition qui complète une case existante l'enrichit, une autre devient une case de l'étape 7, avec ses fichiers, sa dépendance et son agent.
   - Dépend de : 2.2. Agent : la conversation principale.
-- [ ] 2.4 Rejeu sur deux ou trois design systems publics dont les tokens sont publiés (par exemple Material 3, Carbon, Primer), montés en fixtures avec leur licence. Un constat sur une library sans défaut est un faux positif ; le rejeu prouve aussi qu'aucune règle ne lit un nom.
+- [ ] 2.4 (en cours : implementeur) Rejeu sur deux ou trois design systems publics dont les tokens sont publiés (par exemple Material 3, Carbon, Primer), montés en fixtures avec leur licence. Un constat sur une library sans défaut est un faux positif ; le rejeu prouve aussi qu'aucune règle ne lit un nom.
   - Dépend de : rien. Agent : Codex, effort `medium`.
 
 ## Étape 3. Lots tirés de l'analyse du 19 décembre
@@ -58,7 +58,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
   - Fichiers : `packages/plugin-architect/src/ui/textes/structure.ts`, `packages/plugin-architect/src/ui/structure/lecture.ts` pour passer les collections visées à la phrase. Dépend de : 3.1. Agent : Codex, effort `medium`, avec la skill `rediger-diagnostics-ucm`.
 - [ ] 3.8 Chemin d'une variable de structure libre. Le chemin affiché garde le nom de sa collection, sans le rôle UCM que `cheminComplet` déduit du nom de la collection ; la structure UCM garde le chemin actuel.
   - Fichiers : `packages/kit/src/controles/catalogue.ts` (`cheminComplet`) et ses lecteurs en structure libre. Dépend de : 3.1. Agent : Codex, effort `medium`.
-- [ ] 3.5 Écriture d'un alias vers une library distante et sur un alias existant hors UCM (Q9). Historique annule l'écriture. Un test rejoue Appliquer sur un double de Figma.
+- [ ] 3.5 (en cours : Codex) Écriture d'un alias vers une library distante et sur un alias existant hors UCM (Q9). Historique annule l'écriture. Un test rejoue Appliquer sur un double de Figma.
   - Fichiers : `packages/plugin-architect/src/ecriture/structure.ts`. Dépend de : Q9, 3.3. Agent : Codex, effort `high`.
 - [x] 3.6 (ddeb4a9a) Durée du mode Tokens en structure libre. Sur la library de référence, la phase `lire-structure` dure 172 s dans Figma ; l'objectif est 15 s au plus. Le rejeu hors de Figma donne la cause : `traiterAvec` y prend 6,9 s, dont 6,5 s dans `controlerLesAliasAttendus`. Pour chaque variable de la collection qui cite et chaque mode saisi, `candidatsDeLaValeur` parcourt toutes les variables cibles et recalcule leur chaîne d'alias par `valeursParMode` (5,2 s) ; `retirerLesBoucles` ajoute 1,1 s. Le lot calcule une fois par règle la valeur résolue de chaque cible par mode, range les cibles dans une table par type et par valeur, et cherche les boucles en un seul parcours du graphe. Les constats restent identiques. Un test de durée borne `traiterAvec` sur une library inventée de 2000 variables, et le rejeu de la library de référence passe sous 0,5 s hors de Figma (le sandbox de Figma est environ 25 fois plus lent). Le lot découpe aussi `lire-structure` dans le journal des phases (catalogue, styles, jeux, paires, règles d'alias, genres physiques), pour mesurer le reste dans un rapport téléchargé.
   - Fichiers : `packages/kit/src/controles/aliasEntreCollections.ts`, `packages/plugin-architect/src/sandbox/structure.ts`, `packages/plugin-architect/src/sandbox/capture.ts` (`mesuresDuModeTokens`). Dépend de : 3.1 (même fichier). Agent : Codex, effort `medium`.
@@ -66,7 +66,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
   - Fichiers : `packages/plugin-architect/src/sandbox/structure.ts`, le Worker de l'écran d'Architect et son protocole (sur le modèle de `packages/plugin-architect/src/ui/nomenclature/calculDesNoms.ts`), `packages/plugin-architect/src/lecture.ts` pour la voie du calcul dans le journal des phases. Dépend de : 3.6 (même fichier `structure.ts`). Agent : `implementeur-exigeant`.
 ## Étape 4. Corrections exactes sans maquette
 
-- [ ] 4.1 R7. Correction décochée « Citer `sombre/…` » d'un `alias-entre-groupes` quand le même chemin existe dans l'autre groupe, par l'écriture `alias-de-mode` existante. Les cartes se regroupent par variable citée (41 constats, 21 cartes sur le rapport du 19 décembre ; le même chemin existe pour les 41).
+- [ ] 4.1 (en cours : Codex) R7. Correction décochée « Citer `sombre/…` » d'un `alias-entre-groupes` quand le même chemin existe dans l'autre groupe, par l'écriture `alias-de-mode` existante. Les cartes se regroupent par variable citée (41 constats, 21 cartes sur le rapport du 19 décembre ; le même chemin existe pour les 41).
   - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`, `packages/plugin-architect/src/ecriture/structure.ts`. Dépend de : 1.4, même fichier. Agent : Codex, effort `high`.
 - [ ] 4.2 R10. Correction décochée vers la valeur ou la variable des autres jeux quand `autresDAccord` vaut `oui`.
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts`, l'écriture des liaisons de style de `ecriture/structure.ts`. Dépend de : rien. Agent : Codex, effort `high`.
