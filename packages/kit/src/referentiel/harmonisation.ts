@@ -64,7 +64,8 @@ export type ConflitDeVocabulaire =
   | { readonly type: 'deja-remplace'; readonly remplace: Mots; readonly par: Mots }
   | { readonly type: 'cycle'; readonly termes: readonly Mots[] };
 
-export type CleDeRegle = `ecriture:${CategorieDeNom}` | `terme:${string}` | `collection:${string}`;
+/** `nom-publie` : le renommage d'un nom publié vers un nom compatible, que le calcul d'UCM Architect ajoute hors du lexique. */
+export type CleDeRegle = `ecriture:${CategorieDeNom}` | `terme:${string}` | `collection:${string}` | 'nom-publie';
 
 /**
  * La règle de l'analyse d'un terme : `terme:` puis ses mots en minuscules joints par `-` (`terme:font-size`). Elle ne vit qu'en

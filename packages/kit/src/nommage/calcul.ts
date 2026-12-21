@@ -18,7 +18,7 @@ import type { ConflitDeVocabulaire, IndexDuVocabulaire, Lexique, ResultatDuLexiq
 import { commencerLexique, normaliserParEtapes } from '../referentiel/lexique.js';
 import { indexerVocabulaire } from '../referentiel/vocabulaire-du-fichier.js';
 import type { EcritureChoisie, ReglesPourLeCalcul } from '../protocoles/nommage.js';
-import { tokenCssVariable } from '../format/names.js';
+import { sansAccent, tokenCssVariable } from '../format/names.js';
 import { joinTokenPath } from '../format/chemins-de-tokens.js';
 import { cheminsEnConflit, inventairePublie, type CollisionDeChemin } from './chemins-publies.js';
 import { estProtegee, type Inventaire, type OptionsDeProtection } from './inventaire.js';
@@ -88,7 +88,7 @@ export interface OptionsDeNommage {
 }
 
 export interface NomsSelonLesRegles {
-  readonly nomsPublies: readonly { readonly id: string; readonly nom: string; readonly publie: string; readonly sorte: 'caracteres' | 'forme' }[];
+  readonly nomsPublies: readonly NomPublie[];
   readonly lexique: Lexique;
   readonly indexation: { readonly index: IndexDuVocabulaire; readonly conflits: readonly ConflitDeVocabulaire[] };
   readonly ecriture: EcritureChoisie;
@@ -123,16 +123,41 @@ export function* nomsSelonLesRegles(
   return { lexique, indexation, ecriture, brut, resultat, nomsPublies };
 }
 
+/**
+ * Un nom que la publication change. `propose` est un nom que la publication laisse tel quel et qui garde le même nom CSS :
+ * il n'existe que pour la sorte `caracteres`, et seulement s'il est unique dans la collection.
+ */
+export interface NomPublie { readonly id: string; readonly nom: string; readonly publie: string; readonly sorte: 'caracteres' | 'forme'; readonly propose?: string }
+
+/**
+ * Le nom sans caractère hors de `[a-z0-9_-]`, segment par segment (le `/` reste) : chaque suite de caractères refusés devient un
+ * tiret, les tirets répétés se fusionnent, ceux de bord tombent. Les accents et les majuscules suivent la publication (`sansAccent`,
+ * minuscules). Seule la classe de caractères compte, aucun mot n'est lu. `undefined` si un segment ne garde aucun caractère.
+ */
+export function nomCompatible(nom: string): string | undefined {
+  const segments = nom.split('/').map((segment) => sansAccent(segment).toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, ''));
+  return segments.every((segment) => segment !== '') ? segments.join('/') : undefined;
+}
+
 /** Le nom CSS vient du même calcul que la feuille publiée. */
-export function nomsChangesALaPublication(inventaire: Inventaire): { id: string; nom: string; publie: string; sorte: 'caracteres' | 'forme' }[] {
+export function nomsChangesALaPublication(inventaire: Inventaire): NomPublie[] {
   const collections = new Map(inventaire.entrees.filter(entree => entree.cible.type === 'collection').map(entree => [entree.cible.collectionId, entree.nom.nom]));
+  const occupes = new Set(inventaire.entrees.flatMap(({ nom, cible }) => cible.type === 'variable' ? [JSON.stringify([cible.collectionId, nom.nom])] : []));
   const changements = inventaire.entrees.flatMap(({ nom, cible }) => {
     if (cible.type !== 'variable') return [];
     const chemin = nom.nom.replace(/\//g, '-');
     const publie = tokenCssVariable(joinTokenPath(collections.get(cible.collectionId) ?? '', nom.nom));
-    return tokenCssVariable(chemin) === `--${chemin.toLowerCase()}` ? [] : [{ id: nom.id, nom: nom.nom, publie, sorte: nom.nom.split('/').some(segment => /[^A-Za-z0-9_-]/.test(segment)) ? 'caracteres' as const : 'forme' as const }];
+    return tokenCssVariable(chemin) === `--${chemin.toLowerCase()}` ? [] : [{ id: nom.id, nom: nom.nom, collectionId: cible.collectionId, publie, sorte: nom.nom.split('/').some(segment => /[^A-Za-z0-9_-]/.test(segment)) ? 'caracteres' as const : 'forme' as const }];
   });
-  return [...changements.filter(nom => nom.sorte === 'caracteres'), ...changements.filter(nom => nom.sorte === 'forme')];
+  const propositions = changements.map(({ nom, collectionId, sorte }) => sorte === 'caracteres' ? nomCompatible(nom) : undefined);
+  const comptes = new Map<string, number>();
+  changements.forEach(({ collectionId }, rang) => { const cle = JSON.stringify([collectionId, propositions[rang]]); comptes.set(cle, (comptes.get(cle) ?? 0) + 1); });
+  const publies = changements.map(({ collectionId: _, ...nom }, rang): NomPublie => {
+    const propose = propositions[rang];
+    const cle = JSON.stringify([changements[rang].collectionId, propose]);
+    return propose !== undefined && comptes.get(cle) === 1 && !occupes.has(cle) ? { ...nom, propose } : nom;
+  });
+  return [...publies.filter(nom => nom.sorte === 'caracteres'), ...publies.filter(nom => nom.sorte === 'forme')];
 }
 
 /** Le même calcul, mené d'une traite : UCM Palettes l'appelle au moment d'écrire, où aucune tranche n'est à céder. */

@@ -6,7 +6,7 @@
 import type { ArchitectureDuFichier, Convention, OrigineDuTerme, IndiceDePaire, CategorieDeNom, NatureDeSegment } from '@ucm-kit/core/referentiel';
 import type { DemandeDeTaille } from 'ucm-plugin-socle/src/ui/ResizeGrip';
 import type { EcritureChoisie } from '@ucm-kit/core/protocoles';
-import type { CauseDeProtection, MotifDeChemin } from '@ucm-kit/core/nommage';
+import type { CauseDeProtection, MotifDeChemin, NomPublie } from '@ucm-kit/core/nommage';
 import { estConventions } from '../nomenclature/conventions';
 import { lireEcriture } from '@ucm-kit/core/protocoles';
 import { estReponseDuCalculDesNoms, type CauseDeRepli, type MesureDuCalculDistant, type MessageDeCalculDesNoms, type ResultatDuTravail } from './calculDesNoms';
@@ -105,7 +105,9 @@ export type RegleVue =
   /** `categorie` : la place du terme quand sa forme en dépend (les tailles), sinon `null`. */
   | { readonly sorte: 'terme'; readonly origine: OrigineDuTerme; readonly categorie: 'variables' | 'groupes' | null }
   | { readonly sorte: 'ecriture'; readonly categorie: CategorieDeNom; readonly convention: Convention }
-  | { readonly sorte: 'collection' };
+  | { readonly sorte: 'collection' }
+  /** Un nom publié de sorte « caractères » et son nom compatible : le groupe arrive décoché. */
+  | { readonly sorte: 'nom-publie' };
 export interface GroupeVue {
   readonly cle: string; readonly regle: RegleVue;
   readonly avant: string; readonly apres: string; readonly autres: number;
@@ -142,7 +144,7 @@ export interface Bilan {
   /** Vrai quand une règle de nommage vient d'une version plus récente du plugin : rien ne s'applique tant que le plugin n'est pas à jour. */
   readonly reglesFutures: boolean;
   readonly ecriture: { readonly groupes: LigneDEcriture; readonly variables: LigneDEcriture; readonly collections: { readonly reconnues: number; readonly total: number; readonly convention?: Convention }; readonly signalerNomsPublies?: boolean };
-  readonly nomsPublies?: readonly { readonly id: string; readonly nom: string; readonly publie: string; readonly sorte: 'caracteres' | 'forme' }[];
+  readonly nomsPublies?: readonly NomPublie[];
   readonly groupes: readonly GroupeVue[];
   readonly bloques: readonly BloqueVue[];
   /** Le total des variables des collections analysées que `causeDeProtection` empêche de renommer, toutes causes, même celles dont le nom suit déjà les règles. */

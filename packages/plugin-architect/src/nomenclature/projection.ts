@@ -255,6 +255,7 @@ function reecrireLeSegment(segment: string, mots: Mots, place: readonly [number,
 
 const estTerme = (cle: string): boolean => cle.startsWith('terme:');
 const estCollection = (cle: string): boolean => cle.startsWith('collection:');
+const estNomPublie = (cle: string): boolean => cle === 'nom-publie';
 const categorieDeLEcriture = (cle: string): CategorieDeNom => cle.slice('ecriture:'.length) as CategorieDeNom;
 
 /** Le changement de terme que chaque clé de terme du renommage a produit. */
@@ -289,7 +290,7 @@ interface Analyse {
 
 function classeDeLaCle(cle: string, origines: ReadonlyMap<string, OrigineDuTerme>): number {
   if (estTerme(cle)) return origines.get(cle) === 'personnalise' ? 1 : 0;
-  return estCollection(cle) ? 2 : 3;
+  return estCollection(cle) ? 2 : estNomPublie(cle) ? 4 : 3;
 }
 
 function ajouter<T>(liste: Map<string, T[]>, cle: string, valeur: T): void {
@@ -711,6 +712,8 @@ export function projeter(entree: EntreeDeProjection): Projection {
       regle = { sorte: 'collection' };
       avant = renommages[0]?.ancienNom ?? '';
       apres = renommages[0]?.nouveauNom ?? '';
+    } else if (estNomPublie(cle)) {
+      regle = { sorte: 'nom-publie' };
     } else {
       const categorie = categorieDeLEcriture(cle);
       regle = { sorte: 'ecriture', categorie, convention: conventionDe(categorie) };

@@ -386,7 +386,7 @@ export function monterRegles(coquille: Coquille): ReglesMontees {
   function rendreLEcriture(bilan: Bilan | null): void {
     publication.hidden = !bilan?.nomsPublies;
     rangeePublication.poser(bilan?.ecriture.signalerNomsPublies ?? false);
-    comptePublication.textContent = T.compteNomsPublies(bilan?.nomsPublies?.filter(nom => nom.sorte === 'caracteres').length ?? 0, bilan?.nomsPublies?.filter(nom => nom.sorte === 'forme').length ?? 0);
+    comptePublication.textContent = T.compteNomsPublies(bilan?.nomsPublies?.filter(nom => nom.sorte === 'caracteres').length ?? 0, bilan?.nomsPublies?.filter(nom => nom.sorte === 'forme').length ?? 0, bilan?.nomsPublies?.filter(nom => nom.propose !== undefined).length ?? 0);
     if (bilan?.ecriture.collections.convention) poserLeSpecimen(collections, textesDeConvention(bilan.ecriture.collections.convention));
     poserLeSpecimen(groupes, bilan ? textesDeConvention(bilan.ecriture.groupes.convention) : null);
     poserLeSpecimen(noms, bilan ? textesDeConvention(bilan.ecriture.variables.convention) : null);

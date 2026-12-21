@@ -418,7 +418,7 @@ répétée entre deux mots observés. Un pluriel et une substitution seule ne do
 aucune question de faute. Les questions de mots collés gardent leur calcul.
 
 Les renommages suivent les écritures choisies et les remplacements du designer.
-Un nouveau groupe arrive coché. Une case déjà décochée garde le choix du designer.
+Un nouveau groupe arrive coché, sauf celui des noms à rendre compatibles. Une case déjà décochée garde le choix du designer.
 Les collisions et Appliquer suivent le chemin d’écriture existant des noms.
 L’architecture UCM garde son vocabulaire et son comportement.
 
@@ -437,6 +437,21 @@ signale un segment contenant un caractère hors de `[A-Za-z0-9_-]`. La sorte
 et conserve l’ordre dans chaque sorte. Les lecteurs utilisent cette sorte.
 Les cartes portent « Caractère remplacé à la publication » ou « Tirets modifiés
 à la publication » dans cet ordre.
+
+Un nom de sorte `caracteres` reçoit un nom compatible (`nomCompatible` du kit, champ
+`propose` de `nomsChangesALaPublication`) : chaque suite de caractères hors de
+`[a-z0-9_-]` devient un tiret, segment par segment, les tirets répétés et ceux de
+bord tombent, les accents et les majuscules suivent la publication
+(`actions-(bouton---puce)` donne `actions-bouton-puce`). Le nom publié reste le même.
+Aucun mot du nom n'est lu. Un nom compatible déjà porté dans la collection, ou
+donné à deux noms, ne se propose pas : la ligne reste sans geste. Case Signaler
+cochée hors UCM, `avecLesNomsCompatibles` (`nomenclature/calcul.ts`) ajoute chaque
+proposition aux renommages, sous la règle `nom-publie`, sauf pour une variable que le
+calcul renomme déjà ou ne renomme pas. Le groupe paraît dans Noms sous « Noms à
+rendre compatibles » et arrive décoché, contrairement aux autres groupes hors UCM :
+un renommage casse le code qui lit l'ancien nom. Appliquer et l'Historique suivent
+l'écriture des noms. Règles ne montre que le compte, avec « dont N avec un nom
+proposé dans Noms ».
 
 ### Défauts physiques des variables hors UCM (C63)
 

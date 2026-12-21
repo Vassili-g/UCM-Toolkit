@@ -7,8 +7,8 @@ import type { RegleVue } from '../../messages/nomenclature';
 
 export type SorteDeRegle = RegleVue['sorte'];
 
-/** Conventions d'écriture, puis Vocabulaire, puis Collections. */
-export const ORDRE_DES_SECTIONS: readonly SorteDeRegle[] = ['ecriture', 'terme', 'collection'];
+/** Conventions d'écriture, puis Vocabulaire, puis Collections, puis les noms à rendre compatibles à la publication. */
+export const ORDRE_DES_SECTIONS: readonly SorteDeRegle[] = ['ecriture', 'terme', 'collection', 'nom-publie'];
 
 /** Range les groupes par section dans l'ordre d'affichage, en gardant leur ordre dans chaque section. Une section vide disparaît. */
 export function sectionsDansLOrdre<T extends { readonly regle: { readonly sorte: SorteDeRegle } }>(

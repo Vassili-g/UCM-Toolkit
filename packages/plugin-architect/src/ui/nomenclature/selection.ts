@@ -56,11 +56,11 @@ export function creerSelection(groupes: readonly GroupeVue[]): ModeleDeSelection
 /**
  * Reporte le modèle sur un nouveau bilan. Un groupe disparu sort, avec les
  * identifiants qu'il portait ; un groupe qui n'était pas au bilan précédent
- * arrive décoché ; les autres gardent leur case.
+ * arrive décoché (coché avec `cocherNouveaux`, sauf les noms à rendre compatibles, dont le renommage casse le code qui lit l'ancien nom) ; les autres gardent leur case.
  */
 export function reconcilier(modele: ModeleDeSelection, groupes: readonly GroupeVue[], cocherNouveaux = false): ModeleDeSelection {
   const presents = new Set(groupes.map((groupe) => groupe.cle));
-  const coches = new Set(groupes.filter((groupe) => modele.coches.has(groupe.cle) || (cocherNouveaux && !modele.tailles.has(groupe.cle))).map((groupe) => groupe.cle));
+  const coches = new Set(groupes.filter((groupe) => modele.coches.has(groupe.cle) || (cocherNouveaux && !modele.tailles.has(groupe.cle) && groupe.regle.sorte !== 'nom-publie')).map((groupe) => groupe.cle));
   const garder = (entrees: ReadonlyMap<string, string>): ReadonlyMap<string, string> => new Map([...entrees].filter(([, cle]) => presents.has(cle)));
   return { ordre: groupes.map((groupe) => groupe.cle), tailles: tailleDesGroupes(groupes), coches, exclus: garder(modele.exclus), inclus: garder(modele.inclus) };
 }

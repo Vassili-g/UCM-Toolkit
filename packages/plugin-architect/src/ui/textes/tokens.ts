@@ -8,7 +8,8 @@ export const TEXTES_TOKENS = {
     caracteres: 'Caractère remplacé à la publication',
     forme: 'Tirets modifiés à la publication',
   },
-  compteNomsPublies: (caracteres: number, forme: number): string => `${caracteres} nom${pluriel(caracteres)} avec un caractère remplacé, ${forme} nom${pluriel(forme)} avec des tirets modifiés`,
+  compteNomsPublies: (caracteres: number, forme: number, proposes = 0): string =>
+    `${caracteres} nom${pluriel(caracteres)} avec un caractère remplacé${proposes > 0 ? ` (dont ${proposes} avec un nom proposé dans Noms)` : ''}, ${forme} nom${pluriel(forme)} avec des tirets modifiés`,
   signalerNomsPublies: 'Signaler les noms que l’Exporter change à la publication',
   nombreDeNoms: (nombre: number): string => `${nombre} nom${pluriel(nombre)}`,
   categorieNoms: 'Noms',

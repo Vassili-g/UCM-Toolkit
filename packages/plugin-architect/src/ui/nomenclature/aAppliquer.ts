@@ -88,6 +88,8 @@ function detailDuGroupe(groupe: GroupeVue): string {
       return TEXTES.nombreDeNoms(groupe.variables, groupe.collections);
     case 'collection':
       return groupe.variables > 0 ? `${TEXTES.collectionUcm} · ${TEXTES.nombreDeNoms(groupe.variables, 0)}` : TEXTES.collectionUcm;
+    case 'nom-publie':
+      return TEXTES.detailDeNomsCompatibles(groupe.variables);
   }
 }
 
@@ -172,6 +174,13 @@ function fabriquerLaTete(groupe: GroupeVue): HTMLElement {
     phrase.className = 'phrase-regle';
     phrase.textContent = TEXTES.ecrireEn[regle.categorie];
     tete.append(phrase, fabriquerJeton(specimenDeConvention(regle.convention), 'neutre'));
+    return tete;
+  }
+  if (regle.sorte === 'nom-publie') {
+    const phrase = document.createElement('span');
+    phrase.className = 'phrase-regle';
+    phrase.textContent = TEXTES.remplacerLesSignesParUnTiret;
+    tete.append(phrase);
     return tete;
   }
   const fleche = document.createElement('span');
@@ -724,6 +733,7 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
     ecriture: TEXTES.intertitreConventions,
     terme: TEXTES.intertitreVocabulaire,
     collection: TEXTES.intertitreCollections,
+    'nom-publie': TEXTES.intertitreNomsCompatibles,
   };
 
   /** Oublie les cartes du bilan précédent. La liste se pose au rappel de la réserve, que `reserve.reinitialiser` appelle. */

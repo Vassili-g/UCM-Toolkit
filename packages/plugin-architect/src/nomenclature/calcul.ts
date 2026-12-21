@@ -15,7 +15,7 @@ import {
   type Collision, type Renommage, type ResultatDesQuestions, type ResultatDuLexique,
 } from '@ucm-kit/core/referentiel';
 import {
-  CONVENTION_DES_COLLECTIONS, avecLesCheminsPublies, conventionsDe, ecritureEffective, idsNonRenommables, inventaireSelonLaProtection, nomsSelonLesRegles, palettesLibres,
+  CONVENTION_DES_COLLECTIONS, avecLesCheminsPublies, conventionsDe, ecritureEffective, idsNonRenommables, inventaireSelonLaProtection, nomsChangesALaPublication, nomsSelonLesRegles, palettesLibres,
   type Inventaire,
 } from '@ucm-kit/core/nommage';
 import type { Bilan, EcritureChoisie, EtapeDesNoms } from '../messages/nomenclature';
@@ -156,6 +156,23 @@ function avecLesCollectionsRenommees(lexique: Lexique, brut: ResultatDuLexique, 
   return { renommages: dansLOrdre(lexique, parId), collisions: [...brut.collisions, ...collisions] };
 }
 
+/**
+ * Ajoute un renommage par nom publié de sorte « caractères » qui a un nom compatible (`nomsChangesALaPublication`), quand le fichier est hors UCM
+ * et signale les noms publiés. La règle du groupe est `nom-publie`. Une variable que le calcul renomme déjà ou qu'il ne renomme pas
+ * (`nonRenommables`) n'en reçoit pas. Le groupe arrive décoché comme tout groupe : un renommage casse le code qui lit l'ancien nom.
+ */
+function avecLesNomsCompatibles(inventaire: Inventaire, lexique: Lexique, brut: ResultatDuLexique, regles: ReglesDuFichier, nonRenommables: readonly string[]): ResultatDuLexique {
+  if (!estHorsUcm(regles.architecture) || regles.ecriture?.signalerNomsPublies !== true) return brut;
+  const exclus = new Set([...nonRenommables, ...brut.renommages.map((renommage) => renommage.id)]);
+  const portees = new Map(inventaire.entrees.map((entree) => [entree.nom.id, entree.nom.portee]));
+  const ajoutes: Renommage[] = nomsChangesALaPublication(inventaire).flatMap((nom): Renommage[] =>
+    nom.propose === undefined || exclus.has(nom.id) || lexique.noms.get(nom.id) === undefined
+      ? [] : [{ id: nom.id, categorie: 'variables', portee: portees.get(nom.id)!, ancienNom: nom.nom, nouveauNom: nom.propose, regles: ['nom-publie'], termes: [] }]);
+  if (ajoutes.length === 0) return brut;
+  const parId = new Map([...brut.renommages, ...ajoutes].map((renommage) => [renommage.id, renommage] as const));
+  return { renommages: dansLOrdre(lexique, parId), collisions: brut.collisions };
+}
+
 function dansLOrdre(lexique: Lexique, parId: ReadonlyMap<string, Renommage>): Renommage[] {
   const renommages: Renommage[] = [];
   for (const id of lexique.noms.keys()) {
@@ -179,7 +196,7 @@ export function* calculerTout(moteur: Moteur, inventaire: Inventaire, regles: Re
     inventaire,
     { architecture: regles.architecture, ecriture: regles.ecriture, vocabulaire: vocabulaireDuFichier(regles), ordinaires: regles.ordinaires, collectionsExclues: regles.collectionsExclues },
     nonRenommables,
-    { moteur, ajuster: (lexiqueCalcule, resultatDuKit) => avecLesCollectionsRenommees(lexiqueCalcule, resultatDuKit, regles) },
+    { moteur, ajuster: (lexiqueCalcule, resultatDuKit) => avecLesNomsCompatibles(inventaire, lexiqueCalcule, avecLesCollectionsRenommees(lexiqueCalcule, resultatDuKit, regles), regles, nonRenommables) },
   );
   const questions = yield* detecter(moteur, lexique, indexation, regles);
   return { lexique, nonRenommables, indexation, ecriture, brut, resultat, questions };
@@ -225,7 +242,7 @@ export function* recalculer(moteur: Moteur, base: Etat, regles: ReglesDuFichier,
   const redetecter = avecQuestions && (termes.length > 0 || !memes(jugementsDuFichier(base.regles), jugementsDuFichier(regles)));
   const questions = redetecter ? yield* detecter(moteur, base.lexique, indexation, regles) : base.questions;
   const resultat = brut !== base.brut || !memes(base.regles.collectionsRenommees, regles.collectionsRenommees)
-    ? avecLesCheminsPublies(base.inventaire, avecLesCollectionsRenommees(base.lexique, brut, regles)) : base.resultat;
+    ? avecLesCheminsPublies(base.inventaire, avecLesNomsCompatibles(base.inventaire, base.lexique, avecLesCollectionsRenommees(base.lexique, brut, regles), regles, base.nonRenommables)) : base.resultat;
   return { lexique: base.lexique, nonRenommables: base.nonRenommables, indexation, ecriture, brut, resultat, questions };
 }
 

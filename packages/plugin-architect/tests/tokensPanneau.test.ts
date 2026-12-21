@@ -319,7 +319,7 @@ test('G10 : Règles libre montre les noms publiés et les collections choisies',
   assert.ok(bilan?.type === 'bilan');
   const demande = coquille.frontiere.analyser();
   coquille.frontiere.recevoir({ ...bilan, demande, bilan: { ...bilan.bilan, nomsPublies: [
-    { id: 'a', nom: 'icone+texte/ecart', publie: '--icone-texte-ecart', sorte: 'caracteres' },
+    { id: 'a', nom: 'icone+texte/ecart', publie: '--icone-texte-ecart', sorte: 'caracteres', propose: 'icone-texte/ecart' },
     { id: 'b', nom: 'marge_haute/petite', publie: '--marge-haute-petite', sorte: 'forme' },
   ] } });
   coquille.poserArchitecture('libre');
@@ -327,7 +327,7 @@ test('G10 : Règles libre montre les noms publiés et les collections choisies',
   const contenu = comme(coquille.panneaux.regles.contenu);
   assert.ok(contenu.textContent.includes(TEXTES_TOKENS.nomsPublies));
   assert.ok(contenu.textContent.includes(TEXTES_TOKENS.signalerNomsPublies));
-  assert.ok(contenu.textContent.includes('1 nom avec un caractère remplacé, 1 nom avec des tirets modifiés'));
+  assert.ok(contenu.textContent.includes('1 nom avec un caractère remplacé (dont 1 avec un nom proposé dans Noms), 1 nom avec des tirets modifiés'));
   assert.ok(bilan.bilan.ecriture.collections.convention);
   assert.equal(bilan.bilan.ecriture.signalerNomsPublies, false);
   const page = noms.find(e => e.id === 'regles-noms-libres')?.atteinte.map(e => e.message).find(m => m?.type === 'termes');

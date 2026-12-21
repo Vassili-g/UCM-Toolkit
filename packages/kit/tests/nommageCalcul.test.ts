@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  causeDeProtection, cheminsEnConflit, estProtegee, idsNonRenommables, inventairePublie, inventaireSelonLaProtection, nomsSelonLesReglesSync, palettesLibres,
+  causeDeProtection, cheminsEnConflit, estProtegee, idsNonRenommables, inventairePublie, inventaireSelonLaProtection, nomsChangesALaPublication, nomsSelonLesReglesSync, palettesLibres,
   type EntreeInventaire, type Inventaire,
 } from '../src/nommage/index.js';
 import { lireReglesDeNommage } from '../src/protocoles/nommage.js';
@@ -117,4 +117,30 @@ for (const [indice, noms] of [
   assert.deepEqual(resultat.map(n => [n.nom, n.sorte]), [
     ['Actions (bouton - Puce)/fond', 'caracteres'], ['icone+texte/ecart', 'caracteres'], ['marge_haute/petite', 'forme'],
   ]);
+});
+
+const propositions = (noms: readonly string[]): [string, string | undefined][] => nomsChangesALaPublication(inventaire(noms)).map((nom) => [nom.nom, nom.propose]);
+
+test('P58 4.4 : un nom de sorte caractères reçoit le nom où chaque caractère refusé devient un tiret', () => {
+  assert.deepEqual(propositions(['actions-(bouton---puce)/fond', 'taille+grande', 'Fond (A)/Texte_bas']), [
+    ['actions-(bouton---puce)/fond', 'actions-bouton-puce/fond'], ['taille+grande', 'taille-grande'], ['Fond (A)/Texte_bas', 'fond-a/texte_bas'],
+  ]);
+});
+
+test('P58 4.4 : un nom de sorte forme n’a pas de proposition', () => {
+  assert.deepEqual(propositions(['marge_haute/petite']), [['marge_haute/petite', undefined]]);
+});
+
+test('P58 4.4 : deux noms qui donnent la même proposition n’en ont aucune', () => {
+  assert.deepEqual(propositions(['taille+grande', 'taille (grande)', 'autre+nom']), [
+    ['taille+grande', undefined], ['taille (grande)', undefined], ['autre+nom', 'autre-nom'],
+  ]);
+});
+
+test('P58 4.4 : une proposition qui existe déjà dans la collection n’est pas faite', () => {
+  assert.deepEqual(propositions(['taille+grande', 'taille-grande']), [['taille+grande', undefined]]);
+});
+
+test('P58 4.4 : un segment sans lettre ni chiffre n’a pas de proposition', () => {
+  assert.deepEqual(propositions(['fond/(+)']), [['fond/(+)', undefined]]);
 });

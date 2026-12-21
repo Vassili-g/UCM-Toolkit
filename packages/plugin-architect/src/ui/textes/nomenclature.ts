@@ -306,6 +306,11 @@ export const TEXTES = {
   intertitreConventions: 'Conventions d’écriture',
   intertitreVocabulaire: 'Vocabulaire',
   intertitreCollections: 'Collections',
+  intertitreNomsCompatibles: 'Noms à rendre compatibles',
+  /** La tête de la carte d'un groupe de noms publiés : le nom proposé remplace chaque signe refusé par un tiret. */
+  remplacerLesSignesParUnTiret: 'Remplacer les signes comme ( ) + par un tiret',
+  /** Le détail de cette carte : la publication donne déjà le même nom aux deux. */
+  detailDeNomsCompatibles: (variables: number): string => `${nombreDeNoms(variables, 0)}, le nom publié ne change pas`,
 
   legendeAujourdhui: 'Aujourd’hui',
   legendeApres: 'Après l’application',
