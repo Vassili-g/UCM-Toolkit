@@ -41,7 +41,7 @@ Le rapport du mode Tokens téléchargé le 19 décembre sur la library de réfé
   - Dépend de : rien. Agent : `implementeur`. Primer et Spectrum sont montés ; Carbon et Material 3 ne publient pas de tokens lisibles. Renommer chaque segment en gardant la structure ne change aucun constat. Le rejeu donne les cases 2.5 et 2.6.
 - [ ] 2.5 Couleurs transparentes voulues. Primer reçoit 37 cartes `couleur-transparente` et Spectrum 6, pour des transparences voulues. Une variable transparente dans tous les modes qui est un alias d'une variable elle-même transparente n'a plus de carte : seule la variable d'origine de la chaîne en a une, qui compte les variables qui la citent. Le test de `packages/plugin-architect/tests/dsPublicsEnStructureLibre.test.ts` donne les nouveaux comptes.
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts` (`controlerLesCouleursTransparentes`). Dépend de : 4.2 (même fichier). Agent : Codex, effort `medium`.
-- [ ] 2.6 (en cours : Codex) Paire de groupes proposée à tort. Sur Primer, `pairesDeGroupesAProposer` propose `bgColor` contre `borderColor` (29 noms communs sur 34), deux familles de propriétés et non deux variantes d'un même thème. Le lot cherche un critère de structure qui écarte ce cas sans lire de nom, par exemple des alias qui traversent les deux groupes ou des valeurs qui diffèrent dans chaque mode, et le mesure sur Primer, Spectrum et la library de référence.
+- [x] 2.6 (fa4b6123) Paire de groupes proposée à tort. Sur Primer, `pairesDeGroupesAProposer` propose `bgColor` contre `borderColor` (29 noms communs sur 34), deux familles de propriétés et non deux variantes d'un même thème. Le lot cherche un critère de structure qui écarte ce cas sans lire de nom, par exemple des alias qui traversent les deux groupes ou des valeurs qui diffèrent dans chaque mode, et le mesure sur Primer, Spectrum et la library de référence.
   - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`. Dépend de : 4.1 (même fichier). Agent : Codex, effort `medium`.
 
 ## Étape 3. Lots tirés de l'analyse du 19 décembre
@@ -72,7 +72,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
 
 - [x] 4.1 (62728e9d) R7. Correction décochée « Citer `sombre/…` » d'un `alias-entre-groupes` quand le même chemin existe dans l'autre groupe, par l'écriture `alias-de-mode` existante. Les cartes se regroupent par variable citée (41 constats, 21 cartes sur le rapport du 19 décembre ; le même chemin existe pour les 41).
   - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`, `packages/plugin-architect/src/ecriture/structure.ts`. Dépend de : 1.4, même fichier. Agent : Codex, effort `high`.
-- [ ] 4.2 (en cours : Codex) R10. Correction décochée vers la valeur ou la variable des autres jeux quand `autresDAccord` vaut `oui`.
+- [x] 4.2 (9be79eb5) R10. Correction décochée vers la valeur ou la variable des autres jeux quand `autresDAccord` vaut `oui`.
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts`, l'écriture des liaisons de style de `ecriture/structure.ts`. Dépend de : rien. Agent : Codex, effort `high`.
 - [ ] 4.3 R9. Une carte par variable pour une valeur à espace, et la correction « Retirer l'espace ».
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts` (`controlerLesEspaces`). Dépend de : 4.2 (même fichier). Agent : Codex, effort `medium`.
