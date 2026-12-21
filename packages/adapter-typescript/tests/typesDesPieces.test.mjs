@@ -5,6 +5,22 @@ import test from "node:test";
 import { contratAxesDePieces15, contratRiche15 } from "../../kit/tests/banc/contrats-15.mjs";
 import { typesDuContrat } from "../src/index.mjs";
 
+test("l'interface générée exige le choix d'un axe sans défaut", () => {
+  const contrat = contratAxesDePieces15();
+  const axe = { type: "enum", values: ["small", "medium"] };
+  contrat.props = {
+    size: axe,
+    ton: { ...axe, default: "medium" },
+    visible: { type: "boolean" },
+    unique: { type: "enum", values: ["seule"] },
+  };
+  const { contenu } = typesDuContrat(contrat);
+  assert.match(contenu, /^  size: EtagereSize;$/m);
+  assert.match(contenu, /^  ton\?: EtagereTon;$/m);
+  assert.match(contenu, /^  visible\?: boolean;$/m);
+  assert.match(contenu, /^  unique\?: EtagereUnique;$/m);
+});
+
 test("les unions homonymes et les clés avec espace ou accent gardent des types distincts", () => {
   const contrat = contratAxesDePieces15();
   contrat.props["état visuel"] = { type: "enum", values: ["clair"] };

@@ -20,6 +20,7 @@ const COORDONNEES_PAR_GENRE = {
   "valeur-non-implementee": ["prop", "valeur"],
   "booleen-sans-effet": ["prop"],
   "enum-sans-effet": ["prop"],
+  "facultative-sans-defaut": ["prop"],
   "composition-non-rendue": ["composant"],
   "valeur-en-dur": ["fichier", "valeur"],
   "token-inconnu": ["fichier", "reference"],

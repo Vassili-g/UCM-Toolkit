@@ -61,7 +61,7 @@ export function Volet({visible = false}${cas === "sans-interface" ? "" : ": Vole
       const { code, tout } = lancer(racine, [], adaptateurTypeScript);
       assert.equal(code, 0, tout);
       assert.doesNotMatch(tout, /code en écart|contrat invalide/);
-      if (["sans-interface", "absente"].includes(cas)) assert.match(tout, /Volet.*non comparée/);
+      if (cas === "absente") assert.match(tout, /Volet.*non comparée/);
       else assert.doesNotMatch(tout, /non comparée/);
     } finally { rmSync(racine, { recursive: true, force: true }); }
   });
@@ -587,7 +587,8 @@ test("check dit une pièce non comparée dans les limites de lecture, sans écar
     assert.equal(code, 0, tout);
     assert.match(tout, /Widget\.contract\.json : .*code conforme, sauf la pièce `Puce` : non comparée/);
     assert.doesNotMatch(tout, /code en écart/);
-    assert.equal(tout.split("PuceProps").length - 1, 1);
+    assert.match(tout, /l'adaptateur ne retrouve pas sa déclaration dans le programme TypeScript/);
+    assert.equal(tout.split("la pièce `Puce`").length - 1, 1);
   } finally {
     rmSync(racine, { recursive: true, force: true });
   }

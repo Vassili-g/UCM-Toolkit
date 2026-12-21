@@ -4,10 +4,13 @@
  * Le vérificateur de types résout les membres hérités et les alias d'import.
  * L'adaptateur ne compare que ce que le contrat gouverne : les props qu'il
  * déclare, les BOOLEAN réellement lues et les dépendances composées rendues.
+ * Un axe à plusieurs valeurs sans défaut exige une prop obligatoire.
  *
  * Les pièces internes se lisent dans le même programme : `<Pièce>Props` se
  * compare quand une interface ou un alias de ce nom existe dans les fichiers du
- * programme, exportée ou non ; sinon la pièce n'est pas comparée. Une pièce
+ * programme, exportée ou non. Sans cette interface, la pièce se juge par
+ * l'hôte : ses props exposées se comparent dans `<Hôte>Props`, et ses autres
+ * props sont fixées par les renvois. Une pièce
  * du contrat (`pieces` de `lireApiPublique`) ne compte jamais comme une
  * dépendance : elle se déplie par sa déclaration, que le vérificateur résout à
  * travers les imports et les ré-exports. Une déclaration introuvable ou hors du
@@ -21,6 +24,7 @@ import { composesDesPieces, dependancesAttendues } from "@ucm-kit/core/lecteurs"
 import ts from "typescript";
 
 import { lecteurDuCode } from "./usages.mjs";
+import { axeSansDefaut } from "./types-variants.mjs";
 
 /**
  * Nom de l'interface qui porte l'API publique du composant : `<identifiant>Props`.
@@ -357,6 +361,7 @@ function relevePropsDeLInterface(noeud, fonction, verificateur, usageInconnuSans
       ? significatifs.map((item) => item.value)
       : null;
     return [membre.getName(), {
+      facultative: Boolean(membre.flags & ts.SymbolFlags.Optional),
       type: estBoolean ? "boolean" : "autre",
       typescript: verificateur.typeToString(typeMembre),
       valeurs,
@@ -504,6 +509,10 @@ function comparerLesProps(proprietes, props, prefixe = "") {
   const enums = declarees.filter(([nom, prop]) => (
     nom in props && prop?.type === "enum" && Array.isArray(prop.values)
   ));
+  const facultativesSansDefaut = enums
+    .filter(([nom, prop]) => axeSansDefaut(prop) && props[nom].facultative === true)
+    .map(([nom]) => `${prefixe}${nom}`)
+    .sort();
   // Une union plus large que le contrat ne se rapporte pas : accepter plus ne
   // contredit rien, et le dire ferait du contrat un plafond.
   const valeursNonImplementees = enums
@@ -520,7 +529,7 @@ function comparerLesProps(proprietes, props, prefixe = "") {
     .filter(([nom, prop]) => prop.values.length > 1 && props[nom].utilisee !== true)
     .map(([nom, prop]) => ({ prop: `${prefixe}${nom}`, valeurs: [...prop.values] }))
     .sort(parProp);
-  return { manquantes, typesIncorrects, typesNonAnalyses, valeursNonImplementees, booleensNonUtilises, enumsSansEffet };
+  return { manquantes, typesIncorrects, typesNonAnalyses, valeursNonImplementees, booleensNonUtilises, enumsSansEffet, facultativesSansDefaut };
 }
 
 /** Compare le contrat au relevé TypeScript, sans rendre le diagnostic. */
@@ -536,6 +545,7 @@ export function ecartsDeParite(contrat, releve, nomInterface, options = {}) {
     valeursNonImplementees: [],
     booleensNonUtilises: [],
     enumsSansEffet: [],
+    facultativesSansDefaut: [],
     compositionsIncorrectes: [],
   };
   if (!releve) {
@@ -568,10 +578,11 @@ export function ecartsDeParite(contrat, releve, nomInterface, options = {}) {
   const piecesNonComparees = [];
   for (const [cle, entree] of pieces) {
     const interfacePiece = releve.interfaces?.[`${cle}Props`];
-    if (!interfacePiece || introuvables.has(cle)) {
+    if (introuvables.has(cle)) {
       piecesNonComparees.push(cle);
       continue;
     }
+    if (!interfacePiece) continue;
     const piece = comparerLesProps(entree?.props, interfacePiece.props, `${cle}.`);
     for (const genre of Object.keys(piece)) comparaison[genre].push(...piece[genre]);
   }

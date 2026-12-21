@@ -1,5 +1,10 @@
 import { codeIdentifier } from "@ucm-kit/core/format";
 
+/** Un axe à plusieurs valeurs sans défaut impose un choix à l'écran. */
+export function axeSansDefaut(prop) {
+  return prop?.type === "enum" && Array.isArray(prop.values) && prop.values.length > 1 && prop.default === undefined;
+}
+
 /** Produit le type discriminé des combinaisons d'enums réellement exportées. */
 export function typeVariantesExactes(composant, nomsEnums, variants) {
   const combinaisons = [];
@@ -64,8 +69,7 @@ function typeDeLaProp(composant, nom, prop, nomsTypes) {
 export function typePropsDeLHote(composant, contrat, nomsTypes = new Map()) {
   if (Object.keys(contrat?.pieces ?? {}).length === 0) return null;
   const membres = Object.entries(contrat?.props ?? {})
-    .map(([nom, prop]) => [nom, typeDeLaProp(composant, nom, prop, nomsTypes)])
-    .map(([nom, type]) => `  ${/^[A-Za-z_$][\w$]*$/.test(nom) ? nom : JSON.stringify(nom)}?: ${type};`);
+    .map(([nom, prop]) => `  ${/^[A-Za-z_$][\w$]*$/.test(nom) ? nom : JSON.stringify(nom)}${axeSansDefaut(prop) ? "" : "?"}: ${typeDeLaProp(composant, nom, prop, nomsTypes)};`);
   if (membres.length === 0) return null;
   return `/** Props publiques de l'hôte, dont les props exposées de ses pièces. */\n`
     + `export interface ${composant}Props {\n${membres.join("\n")}\n}`;

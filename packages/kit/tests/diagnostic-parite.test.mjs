@@ -37,6 +37,19 @@ const enSurplus = bilan({
   ],
 });
 
+test("une prop facultative sans défaut demande au développeur de la rendre obligatoire", () => {
+  const mesure = bilan({ facultativesSansDefaut: ["size"] });
+  assert.equal(aUnEcartDeParite(mesure), true);
+  const [diagnostic] = ecartsIdentifiesDeParite(mesure.parite);
+  assert.equal(diagnostic.genre, "facultative-sans-defaut");
+  assert.deepEqual(diagnostic.coordonnees, { prop: "size" });
+  assert.equal(diagnostic.niveau, "ecart");
+  assert.match(diagnostic.texte, /`size` n'a pas de valeur par défaut dans le design/);
+  assert.match(diagnostic.texte, /donc l'écran choisit sa valeur/);
+  assert.match(diagnostic.texte, /Déclarer `size` obligatoire dans l'interface/);
+  assert.match(sectionEcartsDeParite([mesure]).join("\n"), /donc l'écran choisit sa valeur/);
+});
+
 test("un enum à une valeur ne produit ni écart ni diagnostic de rendu", () => {
   const mesure = bilan({ enumsSansEffet: [{ prop: "forme", valeurs: ["unique"] }] });
   assert.equal(aUnEcartDeParite(mesure), false);

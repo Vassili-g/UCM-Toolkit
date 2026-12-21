@@ -91,6 +91,7 @@ export function ecartsDeParite(
   valeursNonImplementees: Array<{ prop: string; valeurs: string[] }>;
   booleensNonUtilises: string[];
   enumsSansEffet: Array<{ prop: string; valeurs: string[] }>;
+  facultativesSansDefaut: string[];
   compositionsIncorrectes: Array<{ component: string; attendu: number; rendu: number }>;
 };
 export function typesDuContrat(contrat: unknown): null | {

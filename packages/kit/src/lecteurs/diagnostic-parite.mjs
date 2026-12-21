@@ -75,6 +75,7 @@ export function pariteEnEcart(ecarts) {
     || ecarts.manquantes.length > 0
     || ecarts.typesIncorrects.length > 0
     || (ecarts.valeursNonImplementees ?? []).length > 0
+    || (ecarts.facultativesSansDefaut ?? []).length > 0
     || ecarts.booleensNonUtilises.length > 0
     || enumsAvecChoix(ecarts).length > 0
     || ecarts.compositionsIncorrectes.length > 0;
@@ -168,6 +169,11 @@ export function ecartsIdentifiesDeParite(parite) {
       { prop, valeur },
       `La variante \`${valeur}\` n'est pas implémentée dans le code.`,
     ))),
+    ...(parite.facultativesSansDefaut ?? []).map((prop) => ecart(
+      "facultative-sans-defaut",
+      { prop },
+      `La propriété \`${prop}\` n'a pas de valeur par défaut dans le design, donc l'écran choisit sa valeur. Déclarer \`${prop}\` obligatoire dans l'interface.`,
+    )),
     ...parite.booleensNonUtilises.map((prop) => ecart(
       "booleen-sans-effet",
       { prop },

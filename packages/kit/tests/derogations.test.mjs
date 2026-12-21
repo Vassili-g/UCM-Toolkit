@@ -33,6 +33,17 @@ test("une entrée valide est lue", () => {
   assert.deepEqual(lire(entree()), { derogations: [entree()], erreurs: [] });
 });
 
+test("une dérogation couvre seulement la prop facultative sans défaut désignée", () => {
+  const demande = entree({ ecart: { genre: "facultative-sans-defaut", prop: "size" } });
+  const lecture = lire(demande);
+  assert.deepEqual(lecture.erreurs, []);
+  const cible = ecart("facultative-sans-defaut", { prop: "size" });
+  const autre = ecart("facultative-sans-defaut", { prop: "ton" });
+  const resultat = appliquerDerogations(lecture.derogations, "Button", EXPORT, [cible, autre]);
+  assert.deepEqual(resultat.couverts, [{ ecart: cible, derogation: demande }]);
+  assert.deepEqual(resultat.restants, [autre]);
+});
+
 test("un JSON illisible est refusé", () => {
   const { derogations, erreurs } = lireDerogations("{ pas du json");
   assert.deepEqual(derogations, []);

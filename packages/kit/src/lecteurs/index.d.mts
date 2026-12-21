@@ -889,12 +889,9 @@ declare module "@ucm-kit/core/lecteurs" {
     booleensNonUtilises: string[];
     /** Props enum déclarées et jamais lues ; `valeurs` sert au message. */
     enumsSansEffet: Array<{ prop: string; valeurs: string[] }>;
+    facultativesSansDefaut?: string[];
     compositionsIncorrectes: Array<{ component: string; attendu: number; rendu: number }>;
-    /**
-     * Pièces dont le code ne déclare aucune interface `<Pièce>Props` : elles ne
-     * sont pas comparées, ce qui n'est pas un écart. Présent seulement quand le
-     * contrat porte des pièces.
-     */
+    /** Pièces dont la déclaration reste introuvable dans le programme TypeScript. Présent seulement quand le contrat porte des pièces. */
     piecesNonComparees?: string[];
   }
 
@@ -1256,6 +1253,7 @@ declare module "@ucm-kit/core/lecteurs" {
     | "valeur-non-implementee"
     | "booleen-sans-effet"
     | "enum-sans-effet"
+    | "facultative-sans-defaut"
     | "composition-non-rendue"
     | "composition-comptage";
 

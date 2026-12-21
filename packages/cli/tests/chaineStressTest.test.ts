@@ -18,6 +18,7 @@ import { jetonDeVariable } from '../../plugin-socle/tests/generateur/rendu';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import { exporterLeDocument } from '../../plugin-exporter/tests/aides/documentDuBanc';
 import { adaptateurTypeScript, typesDuContrat } from '../../adapter-typescript/src/index.mjs';
+import { axeSansDefaut } from '../../adapter-typescript/src/types-variants.mjs';
 import { check } from '../src/check.mjs';
 
 type Contrat = Record<string, any>;
@@ -105,11 +106,11 @@ async function implementer(racine: string, contrat: Contrat, doc: DocumentGenere
 
   const propsDeLHote = sauf(contrat.props, retraits.propDeLHote);
   let enTete = genere?.contenu ?? '';
-  if (retraits.propDeLHote) enTete = lignes.filter((ligne) => !ligne.startsWith(`  ${identifiant(retraits.propDeLHote!)}?:`)).join('\n');
+  if (retraits.propDeLHote) enTete = lignes.filter((ligne) => ![':', '?:'].some((suffixe) => ligne.startsWith(`  ${identifiant(retraits.propDeLHote!)}${suffixe}`))).join('\n');
   const blocs = [enTete];
   // Sans pièce, l'adaptateur n'écrit pas `<Hôte>Props` : l'interface se déclare sur ses unions, comme le ferait le développeur.
   if (!enTete.includes(`export interface ${nom}Props`)) {
-    blocs.push(`export interface ${nom}Props {\n${Object.entries(propsDeLHote).map(([n, d]) => `  ${identifiant(n)}?: ${typeDe(d, () => unionDeLHote(n))};`).join('\n')}\n}`);
+    blocs.push(`export interface ${nom}Props {\n${Object.entries(propsDeLHote).map(([n, d]) => `  ${identifiant(n)}${axeSansDefaut(d) ? '' : '?'}: ${typeDe(d, () => unionDeLHote(n))};`).join('\n')}\n}`);
   }
 
   const dependances = dependancesAttendues(contrat) as Map<string, number>;
@@ -126,7 +127,7 @@ async function implementer(racine: string, contrat: Contrat, doc: DocumentGenere
   for (const [cle, entree] of pieces) {
     const [pieceRetiree, propRetiree] = retraits.propDePiece?.split('.') ?? [];
     const props = sauf(entree.props, pieceRetiree === cle ? propRetiree : undefined);
-    blocs.push(`export interface ${cle}Props {\n${Object.entries(props).map(([n, d]) => `  ${identifiant(n)}?: ${typeDe(d, () => unionDeLaPiece(cle, n))};`).join('\n')}\n}`);
+    blocs.push(`export interface ${cle}Props {\n${Object.entries(props).map(([n, d]) => `  ${identifiant(n)}${axeSansDefaut(d) ? '' : '?'}: ${typeDe(d, () => unionDeLaPiece(cle, n))};`).join('\n')}\n}`);
     blocs.push(fonction(cle, props, `${cle}Props`));
   }
   const enfants = [...pieces.map(([cle]) => `<${cle} />`), ...[...dependances].flatMap(([c, n]) => Array.from({ length: n }, () => `<${c} />`))].join('');
@@ -221,13 +222,13 @@ for (const cas of CAS_STRESS_TEST.filter((c) => c.attente.type !== 'refus')) {
   });
 }
 
-test('une pièce retirée du code se dit non comparée, sans bloquer (décision de 10.4c)', async () => {
+test('une pièce retirée du code sans balise restante ne produit aucune limite de comparaison', async () => {
   const { document, contrat } = await exporterEtValider(1);
   const piece = Object.keys(contrat.pieces)[0];
   const racine = await repository(contrat, document, { piece });
   try {
     const { code, tout } = controler(racine);
     assert.equal(code, 0, tout);
-    assert.match(tout, new RegExp(`pièce \`${piece}\` : non comparée`), tout);
+    assert.doesNotMatch(tout, /non comparée/);
   } finally { rmSync(racine, { recursive: true, force: true }); }
 });

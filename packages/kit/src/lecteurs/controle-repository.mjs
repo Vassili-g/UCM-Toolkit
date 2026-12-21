@@ -777,7 +777,7 @@ function limitesDeLecture(parite) {
   const limites = [
     ...(props.length === 0 ? [] : [`${listeDeProps(props)} : type non résolu par l'adaptateur`]),
     ...(parite.piecesNonComparees ?? []).map((piece) => (
-      `la pièce \`${piece}\` : non comparée, le code ne déclare pas d'interface \`${piece}Props\` (la déclarer permet la comparaison)`
+      `la pièce \`${piece}\` : non comparée, l'adaptateur ne retrouve pas sa déclaration dans le programme TypeScript (ses dépendances ne sont pas comparées)`
     )),
   ];
   return limites.length === 0 ? "" : `, sauf ${limites.join(", ")}`;

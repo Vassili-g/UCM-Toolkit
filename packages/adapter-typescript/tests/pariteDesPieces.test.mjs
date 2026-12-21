@@ -1,6 +1,6 @@
 /**
  * Lot 7.1 : la parité des pièces. `<Pièce>Props` se compare quand elle existe,
- * exportée ou non, sinon la pièce n'est pas comparée ; tout se lit en un seul
+ * exportée ou non, sinon ses props exposées se comparent sur l'hôte ; tout se lit en un seul
  * programme TypeScript. Les contrats sont fabriqués ici, avec des noms inventés.
  */
 import assert from "node:assert/strict";
@@ -93,11 +93,11 @@ function contratDePieces(propsDeSegment, nom = "PiecesFixture") {
 
 const propsDeSegment = { selected: { type: "boolean" }, label: { type: "string" } };
 
-test("une pièce sans interface `<Pièce>Props` rend « pièce non comparée », sans erreur ni écart", () => {
+test("une pièce sans interface `<Pièce>Props` ne donne aucune limite de comparaison", () => {
   const releve = lireApiPublique([fixture], racinePaquet).get(fixture);
   const ecarts = ecartsDeParite(contratDePieces(propsDeSegment), releve, "PiecesFixtureProps");
 
-  assert.deepEqual(ecarts.piecesNonComparees, ["Puce"]);
+  assert.deepEqual(ecarts.piecesNonComparees, []);
   assert.deepEqual(ecarts.manquantes, []);
   assert.equal(ecarts.interfaceAbsente, null);
 });
@@ -113,7 +113,7 @@ test("une interface `SegmentProps` non exportée se compare, et une prop manquan
 
   assert.deepEqual(conforme.manquantes, []);
   assert.deepEqual(enRetard.manquantes, ["Segment.taille"]);
-  assert.deepEqual(enRetard.piecesNonComparees, ["Puce"]);
+  assert.deepEqual(enRetard.piecesNonComparees, []);
 });
 
 test("une dépendance posée dans une pièce se compte par occurrence, dans le code comme dans le contrat", () => {
@@ -139,7 +139,7 @@ test("deux pièces se comparent avec un seul programme TypeScript", () => {
   );
 
   assert.deepEqual(ecarts.manquantes, ["Segment.taille"]);
-  assert.deepEqual(ecarts.piecesNonComparees, ["Puce"]);
+  assert.deepEqual(ecarts.piecesNonComparees, []);
   assert.equal(mesuresDeLecture.programmes - avant, 1);
 });
 
@@ -157,7 +157,7 @@ test("une pièce définie dans son fichier se déplie : deux poses, deux `Icon`,
   assert.equal(releve.composants.get("Icon"), 2);
   assert.equal(releve.composants.has("Segment"), false);
   assert.deepEqual(ecarts.compositionsIncorrectes, []);
-  assert.deepEqual(ecarts.piecesNonComparees, ["Puce"]);
+  assert.deepEqual(ecarts.piecesNonComparees, []);
 });
 
 test("une pièce ré-exportée par un fichier index se déplie de la même façon", () => {
@@ -173,7 +173,7 @@ test("une pièce importée d'un module absent n'est pas comparée, et ses dépen
 
   assert.equal(releve.composants.has("Segment"), false);
   assert.deepEqual(ecarts.compositionsIncorrectes, []);
-  assert.deepEqual([...ecarts.piecesNonComparees].sort(), ["Puce", "Segment"]);
+  assert.deepEqual([...ecarts.piecesNonComparees].sort(), ["Segment"]);
   assert.deepEqual(ecarts.manquantes, []);
 });
 

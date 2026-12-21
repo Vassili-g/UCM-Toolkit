@@ -7,7 +7,7 @@ contracts. It lives outside
 depends on the TypeScript compiler, a 23 MB dependency.
 
 ```sh
-npm install --save-dev --save-exact @ucm-kit/adapter-typescript@0.3.177 @ucm-kit/cli@0.4.177
+npm install --save-dev --save-exact @ucm-kit/adapter-typescript@0.3.178 @ucm-kit/cli@0.4.178
 npx ucm-typescript          # generates the types from the contracts
 npx --no-install ucm check  # checks the contracts, parity included
 ```
@@ -38,6 +38,11 @@ in the signature or from `props` in the body.
 
 An enum with one value may be omitted from the code or left unread. Enums with
 two or more values must be declared and used.
+An enum with two or more values and no contract `default` must be required in
+the interface. The screen using the component chooses its value.
+
+An internal piece with no `<Piece>Props` interface is checked through the props
+exposed on its host. An unresolved piece declaration remains a reading limit.
 
 ## The convention composition counting assumes
 
@@ -79,6 +84,10 @@ props. Each file exports one union per enum prop, such as `ButtonVariant`, and
 a component's props against these unions rather than against a hand-copied
 list, and run the command again after each export. An unreadable contract is
 skipped and named; `ucm check` reports why.
+
+For a contract with internal pieces, the generated `<Component>Props` interface
+makes an enum with two or more values and no `default` required. Other members
+remain optional.
 
 Slot and instance-swap props are typed `unknown`, because the adapter checks
 their presence only (see "What it does not measure"). Extend the generated
