@@ -3,10 +3,11 @@
  * vide), la cible d'alias d'un mode (sorte `alias-de-mode`), la création d'alias dans `theme`, `brands` et `utility` et le renommage C94 (sorte `variable`). Défait
  * aussi, par le journal de structure, ce que ces écritures et les créations de variables ont fait.
  *
- * Le fichier doit toujours déclarer UCM, relu au début du lot et avant chaque écriture, sinon rien n'est écrit (`non-ucm`). Chaque correction relit ensuite ce
+ * Les scopes, créations et renommages exigent une déclaration UCM, relue au début du lot et avant chaque écriture (`non-ucm` sinon). Les alias de mode
+ * s'écrivent aussi en structure libre. Chaque correction relit ensuite ce
  * que l'analyse avait lu : la variable existe (`objet-change`), elle porte encore le nom que l'analyse a lu (`objet-change` ; l'appelant
  * donne ces noms dans `nomsLus`, et sans lui le nom de l'analyse n'est pas vérifié), ses scopes ou l'alias du mode sont ceux de `aRelire.avant`
- * (`fait-faux`), la variable visée se trouve parmi les variables locales (`cible-introuvable`). Un renommage entre la lecture et
+ * (`fait-faux`), la variable visée se trouve parmi les variables locales ou s'importe par clé (`cible-introuvable` sinon). Un renommage entre la lecture et
  * l'écriture saute donc la correction : les scopes et la cible de l'alias viennent du rôle de l'ancien nom, et la relecture qui suit
  * propose la correction de nouveau si elle tient encore. Une écriture de Figma qui lève saute la correction (`erreur`) ; les autres
  * s'écrivent. Un lot avec un alias ou une création relit les collections et les variables locales après les attentes de planification. Chaque plan de scope ou d'alias vérifie sans
@@ -26,6 +27,7 @@
  * L'annulation remet, ligne par ligne et dans l'ordre inverse de l'écriture, l'état que le journal a gardé. Une ligne dont l'objet a
  * changé depuis est sautée et reste au journal. Une variable créée n'est supprimée que si aucune autre variable du fichier ne la vise
  * en alias et qu'aucun layer du fichier ne lui est lié ; les usages des autres fichiers échappent au plugin (`LIMITE_DES_USAGES`).
+ * Une cible importée reste abonnée au fichier après annulation ; le journal garde le remplacement de l'alias, sans ligne de création pour cet import.
  *
  * Une fusion (E4.4, `fusionnerLesVariables`) réunit des variables du même rôle dans une palette : chaque token et chaque layer du fichier
  * qui visaient une variable retirée visent la variable gardée, puis la variable retirée devient un alias de la gardée dans chaque mode
@@ -35,15 +37,15 @@
  * essai finit le reste. Un emplacement d'un layer qu'on ne sait pas réécrire refuse la fusion entière (`non-pris-en-charge`).
  *
  * Une liaison de style (C96, sorte `liaison` dont la cible porte `style`) relie un champ d'un style local de texte ou d'ombre à la variable
- * locale que la correction propose. Elle s'écrit aussi hors UCM, où `scope`, `alias-de-mode` et `variable` sautent `non-ucm`, sauf l'alias qui remplace la valeur
- * saisie d'un mode (`aRelire.valeurSaisie`, règles d'alias de la Configuration, P46 5.7-C) : la valeur relue doit être celle de l'analyse (`fait-faux` sinon), la variable visée
- * locale et de même type (`cible-introuvable` sinon), et la ligne `valeur-saisie` du journal garde la valeur d'avant. Chaque
+ * locale que la correction propose. Elle s'écrit aussi hors UCM, où `scope` et `variable` sautent `non-ucm`. Un alias qui remplace la valeur
+ * saisie d'un mode (`aRelire.valeurSaisie`, règles d'alias de la Configuration, P46 5.7-C) exige la valeur de l'analyse (`fait-faux` sinon) et une cible
+ * de même type (`cible-introuvable` sinon). La ligne `valeur-saisie` du journal garde la valeur d'avant. Chaque
  * correction relit le style (`getStyleByIdAsync` : absent, `objet-change`), la variable que le champ lie (`aRelire.avant` : autre,
  * `objet-change`) et la variable proposée parmi les variables locales (absente, distante ou d'un autre type que le champ : `objet-change`).
  * Un texte écrit par `setBoundVariable` du style, une ombre par `setBoundVariableForEffect` sur l'effet visé, puis `style.effects` réécrit.
  * La ligne `liaison-de-style` du journal garde les variables d'avant et d'après, dans le même lot et le même point d'annulation.
  *
- * Seul `liaisons.ts` importe une variable : la variable visée d'un alias se cherche ici parmi les variables locales.
+ * Une cible d'alias absente des variables locales s'importe par `importVariableByKeyAsync` avant la dernière relecture de l'état d'avant.
  */
 import type { Correction, ValeurSaisie } from '@ucm-kit/core/controles';
 import { CIBLES_DES_COLLECTIONS, COLLECTIONS_SANS_PORTEE, ESPACE_ARCHITECT, collectionUcmReconnue, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
@@ -124,6 +126,7 @@ export interface ApiDeStructure {
   readonly variables: {
     getLocalVariablesAsync(): Promise<readonly VariableEcrivable[]>;
     getVariableByIdAsync(id: string): Promise<{ readonly key: string } | null>;
+    importVariableByKeyAsync(cle: string): Promise<VariableEcrivable>;
     getLocalVariableCollectionsAsync(): Promise<readonly CollectionEcrivable[]>;
     createVariable(nom: string, collection: CollectionEcrivable, type: string): VariableEcrivable;
     createVariableAlias(variable: VariableEcrivable): unknown;
@@ -205,15 +208,28 @@ function memeValeurSaisie(lue: unknown, saisie: ValeurSaisie): boolean {
   return proche(lue.r, saisie.r) && proche(lue.g, saisie.g) && proche(lue.b, saisie.b) && proche(typeof lue.a === 'number' ? lue.a : 1, saisie.a ?? 1);
 }
 
-/** Une correction qui remplace la valeur saisie d'un mode par un alias (5.7-C) : elle s'écrit aussi hors UCM, comme une liaison de style. */
-export const estUnAliasSurUneValeurSaisie = (correction: Correction): boolean => correction.sorte === 'alias-de-mode' && correction.aRelire.valeurSaisie !== undefined;
+/** Les trois formes que journalise une correction `alias-de-mode`, aussi annulables hors UCM. */
+const estUneLigneDAliasDeMode = (ligne: LigneDeStructure): boolean => ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-saisie' || ligne.sorte === 'valeur-de-mode';
 
 const memeEnsemble = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && [...a].sort().join(',') === [...b].sort().join(',');
 const listeDeScopes = (texte: string): string[] => (texte === '' ? [] : texte.split(','));
 
-function trouverLaVariable(locales: readonly VariableEcrivable[], cle: string | undefined): VariableEcrivable | undefined {
+function trouverLaVariable(locales: readonly VariableEcrivable[], cle: string | undefined, importee?: VariableEcrivable): VariableEcrivable | undefined {
   if (!cle) return undefined;
-  return locales.find((variable) => variable.key === cle) ?? locales.find((variable) => variable.id === cle);
+  return locales.find((variable) => variable.key === cle) ?? locales.find((variable) => variable.id === cle)
+    ?? (importee?.key === cle || importee?.id === cle ? importee : undefined);
+}
+
+/** L'import abonne la cible au fichier ; il ne l'ajoute pas à la liste des variables locales. */
+async function trouverOuImporterLaCible(api: ApiDeStructure, locales: readonly VariableEcrivable[], cle: string | undefined): Promise<VariableEcrivable | undefined> {
+  const locale = trouverLaVariable(locales, cle);
+  if (locale || !cle) return locale;
+  try {
+    const importee = await api.variables.importVariableByKeyAsync(cle);
+    return importee.key === cle ? importee : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** L'identifiant que le journal prévu garde pour une variable pas encore créée ; il a la forme d'un identifiant de Figma. */
@@ -221,6 +237,7 @@ const ID_A_CREER = 'VariableID:0000:00000';
 
 interface Plan {
   readonly correction: Correction;
+  readonly cibleImportee?: VariableEcrivable;
   /** Le style que planifie une liaison de style (C96) : la relecture et l'écriture le lisent à nouveau. */
   readonly style?: StyleEcrivable;
   readonly ids?: readonly string[];
@@ -237,7 +254,7 @@ function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[], c
     const relu = plan.style === undefined ? 'objet-change' : relireUneLiaisonDeStyle(plan.style, locales, plan.correction);
     return typeof relu === 'string' ? relu : plan;
   }
-  if (ligne.sorte !== 'valeur-saisie' && !documentEnUcmComplet(api.root)) return 'non-ucm';
+  if (!estUneLigneDAliasDeMode(ligne) && !documentEnUcmComplet(api.root)) return 'non-ucm';
   if (ligne.sorte === 'creation') {
     const relu = planifierUneCreation(api, collections, locales, plan.correction);
     return typeof relu === 'string' ? relu : { ...relu, ids: plan.ids };
@@ -247,14 +264,14 @@ function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[], c
   if (ligne.sorte === 'nom') return renommerLaVariableLocale(variable, ligne.apres, locales, collections, api) ? plan : 'objet-change';
   if (ligne.sorte === 'scopes') return memeEnsemble(variable.scopes, ligne.avant) ? plan : 'fait-faux';
   if (ligne.sorte === 'valeur-saisie') {
-    const cible = trouverLaVariable(locales, ligne.apres);
-    if (!cible || cible.remote) return 'cible-introuvable';
+    const cible = trouverLaVariable(locales, ligne.apres, plan.cibleImportee);
+    if (!cible || cible.resolvedType !== variable.resolvedType) return 'cible-introuvable';
     return memeValeurSaisie(variable.valuesByMode[ligne.mode], ligne.avant) ? plan : 'fait-faux';
   }
   if (ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-de-mode') {
     if (ligne.sorte === 'alias-de-mode') {
-      const cible = trouverLaVariable(locales, ligne.apres);
-      if (!cible || cible.remote) return 'cible-introuvable';
+      const cible = trouverLaVariable(locales, ligne.apres, plan.cibleImportee);
+      if (!cible) return 'cible-introuvable';
     }
     const identique = ligne.avant === null
       ? !(ligne.mode in variable.valuesByMode)
@@ -390,13 +407,14 @@ async function planifier(
   if (correction.aRelire.valeurSaisie !== undefined) {
     const saisie = correction.aRelire.valeurSaisie;
     if (!(mode in variable.valuesByMode) || !memeValeurSaisie(variable.valuesByMode[mode], saisie)) return 'fait-faux';
-    const visee = trouverLaVariable(locales, correction.apres.cle);
-    if (!visee || visee.remote || visee.resolvedType !== variable.resolvedType) return 'cible-introuvable';
+    const visee = await trouverOuImporterLaCible(api, locales, correction.apres.cle);
+    if (!visee || visee.resolvedType !== variable.resolvedType) return 'cible-introuvable';
+    const cibleImportee = locales.includes(visee) ? undefined : visee;
     const ligne: LigneDeStructure = { sorte: 'valeur-saisie', variable: variable.id, nom, mode, avant: saisie, apres: visee.id };
     return {
-      correction,
+      correction, cibleImportee,
       ecrire: (fraiches) => {
-        const alias = api.variables.createVariableAlias(trouverLaVariable(fraiches, ligne.apres)!);
+        const alias = api.variables.createVariableAlias(trouverLaVariable(fraiches, ligne.apres, cibleImportee)!);
         trouverLaVariable(fraiches, ligne.variable)!.setValueForMode(mode, alias);
         return ligne;
       },
@@ -419,13 +437,14 @@ async function planifier(
     const ligne: LigneDeStructure = { sorte: 'valeur-de-mode', variable: variable.id, nom, mode, avant, apres: enDur, ...avecOpacite };
     return { correction, ecrire: (fraiches) => { trouverLaVariable(fraiches, ligne.variable)!.setValueForMode(mode, enDur); return ligne; }, ligne };
   }
-  const cible = trouverLaVariable(locales, correction.apres.cle);
+  const cible = await trouverOuImporterLaCible(api, locales, correction.apres.cle);
   if (!cible) return 'cible-introuvable';
+  const cibleImportee = locales.includes(cible) ? undefined : cible;
   const ligne: LigneDeStructure = { sorte: 'alias-de-mode', variable: variable.id, nom, mode, avant, apres: cible.id, ...avecOpacite };
   return {
-    correction,
+    correction, cibleImportee,
     ecrire: (fraiches) => {
-      const alias = api.variables.createVariableAlias(trouverLaVariable(fraiches, ligne.apres)!);
+      const alias = api.variables.createVariableAlias(trouverLaVariable(fraiches, ligne.apres, cibleImportee)!);
       trouverLaVariable(fraiches, ligne.variable)!.setValueForMode(mode, opacite === undefined ? alias : { color: alias, opacity: opaciteDeFigma(opacite) });
       return ligne;
     },
@@ -447,10 +466,10 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
   const deStyles = corrections.filter(estUneLiaisonDeStyle);
   const ecrites: string[] = [];
   if (deVariables.length === 0 && deStyles.length === 0) return { ecrites, sautees: [], sansAnnulation: [] };
-  // Hors UCM, seuls les liaisons de styles et les alias posés sur une valeur saisie s'écrivent : les autres corrections de variables sautent.
+  // Hors UCM, les scopes, créations et renommages restent réservés à leur déclaration UCM.
   const ucm = documentEnUcmComplet(api.root);
-  const nonUcm = ucm ? [] : deVariables.filter((correction) => !estUnAliasSurUneValeurSaisie(correction)).map(({ id }): StructureSautee => ({ id, motif: 'non-ucm' }));
-  const aEcrire = ucm ? deVariables : deVariables.filter(estUnAliasSurUneValeurSaisie);
+  const nonUcm = ucm ? [] : deVariables.filter(({ sorte }) => sorte !== 'alias-de-mode').map(({ id }): StructureSautee => ({ id, motif: 'non-ucm' }));
+  const aEcrire = ucm ? deVariables : deVariables.filter(({ sorte }) => sorte === 'alias-de-mode');
   const sautees: StructureSautee[] = [...nonUcm];
   if (aEcrire.length === 0 && deStyles.length === 0) return { ecrites, sautees, sansAnnulation: [] };
   const stockage = options.stockage ?? creerPortDeRegles(figma);
@@ -850,7 +869,7 @@ async function defaireLaLigne(api: ApiDeStructure, ligne: LigneDeStructure, jour
   const noeud = ligne.sorte === 'lien-de-layer' ? await api.getNodeByIdAsync?.(ligne.variable) : undefined;
   if (!journalCourant()) return 'objet-change';
   const locales = await api.variables.getLocalVariablesAsync();
-  if (!journalCourant() || (ligne.sorte !== 'valeur-saisie' && !documentEnUcmComplet(api.root))) return 'objet-change';
+  if (!journalCourant() || (!estUneLigneDAliasDeMode(ligne) && !documentEnUcmComplet(api.root))) return 'objet-change';
   const variable = locales.find((candidate) => candidate.id === ligne.variable);
   if (ligne.sorte === 'lien-de-layer') {
     const avant = locales.find((candidate) => candidate.id === ligne.avant);

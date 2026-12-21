@@ -162,7 +162,7 @@ export function atelierDEcriture(options: OptionsDeLEcriture = {}) {
         journal.push(`import:${cle}`);
         const trouvee = options.importables?.find((variable) => variable.key === cle);
         if (!trouvee) throw new Error('Clé absente de la bibliothèque');
-        return trouvee;
+        return variables.get(trouvee.id)!;
       },
       createVariableAlias(variable: VariableDEcriture) {
         return { type: 'VARIABLE_ALIAS', id: variable.id };

@@ -177,12 +177,13 @@ test('alias-de-mode : un mode disparu est sauté en objet-change, une cible abse
 
 // L'écriture : garde-fous
 
-test('hors UCM, rien ne s’écrit : chaque correction saute non-ucm', async () => {
+test('hors UCM, seul l’alias de mode s’écrit : le scope saute non-ucm', async () => {
   const m = monde({ declaration: texteDeLArchitectureDuFichier(false) });
   const rendu = await m.ecrire([scope(), versLeSombre()]);
-  assert.deepEqual(rendu.sautees.map(({ motif }) => motif), ['non-ucm', 'non-ucm']);
-  assert.deepEqual(m.ecritures(), []);
-  assert.deepEqual(m.port.cles(), []);
+  assert.deepEqual(rendu.sautees, [{ id: scope().id, motif: 'non-ucm' }]);
+  assert.deepEqual(rendu.ecrites, [versLeSombre().id]);
+  assert.deepEqual(m.a.variable('V:1')!.valuesByMode[SOMBRE], alias('V:11'));
+  assert.equal(lireLeJournalDeStructure(m.port)?.lignes.length, 1);
 });
 
 test('un fichier qui ne peut pas garder le journal : aucune écriture, journal-impossible', async () => {

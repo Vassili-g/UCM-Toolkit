@@ -87,10 +87,10 @@ test('seule la lecture importe une variable, par sa clé', () => {
   assert.deepEqual(importateurs.map((fichier) => path.relative(SOURCE, fichier).split(path.sep).join('/')).sort(), ['lecture.ts']);
 });
 
-test('dans src/ecriture/, seul liaisons.ts importe une variable et seul selection.ts change la sélection', () => {
+test('dans src/ecriture/, seuls liaisons.ts et structure.ts importent une variable et seul selection.ts change la sélection', () => {
   const lire = (fichier: string): string => fs.readFileSync(path.join(ECRITURE, fichier), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   const fichiersDEcriture = fs.readdirSync(ECRITURE).filter((nom) => nom.endsWith('.ts'));
-  assert.deepEqual(fichiersDEcriture.filter((nom) => /importVariableByKeyAsync/.test(lire(nom))), ['liaisons.ts']);
+  assert.deepEqual(fichiersDEcriture.filter((nom) => /importVariableByKeyAsync/.test(lire(nom))).sort(), ['liaisons.ts', 'structure.ts']);
   assert.deepEqual(fichiersDEcriture.filter((nom) => /\.selection\s*=(?!=)/.test(lire(nom))), ['selection.ts']);
 });
 

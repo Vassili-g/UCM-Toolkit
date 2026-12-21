@@ -16,13 +16,15 @@ La navigation lit seulement. L'arbre, la table, la fiche d'une variable et la
 vue composant ne changent rien au document.
 
 Le plugin écrit les liaisons, leur retrait sans effet et les noms de calques
-du composant analysé dans tout fichier. Les autres écritures exigent une
+du composant analysé dans tout fichier. Il écrit aussi les corrections d'alias
+de mode et les liaisons de styles en structure libre. Les corrections de scopes,
+les créations et les renommages de variables par `ecrireLaStructure` exigent une
 déclaration UCM. Chaque écriture suit un geste
 du designer : Appliquer, Créer, une réponse, Ignorer, un choix de la
 Configuration, une annulation de l'Historique. Chaque écriture relit d'abord
 ce qu'elle va changer et saute ce qui a changé depuis l'analyse. Un fichier
 qui ne déclare plus UCM au moment d'écrire garde l'accès aux liaisons, à leur
-retrait sans effet et aux noms de calques.
+retrait sans effet, aux noms de calques, aux alias de mode et aux liaisons de styles.
 
 | Écriture | Geste | Annulation |
 |---|---|---|
@@ -43,10 +45,18 @@ lot, pour qu'un Ctrl+Z défasse le lot entier. Les données rangées dans le
 document vivent sous `ESPACE_ARCHITECT`, dans les données partagées de la
 racine.
 
-Le plugin importe deux sortes de variables de library : la cible d'un alias
-que Figma ne rend pas par son identifiant, et la cible d'une liaison qu'il
-écrit. L'import abonne le fichier à cette variable, sans créer de variable
+Le plugin importe la cible d'un alias que Figma ne rend pas par son identifiant.
+Il importe aussi la cible d'une liaison ou d'une correction d'alias de mode
+quand elle manque aux variables locales. L'import abonne le fichier à cette variable, sans créer de variable
 locale. Aucun composant ni aucun style n'est importé.
+
+Une correction `alias-de-mode` remplace aussi un alias existant en structure
+libre. L'écriture relit la clé de sa cible précédente dans `aRelire.avant`.
+Un changement depuis l'analyse saute la correction en `fait-faux`.
+Une cible distante s'importe par clé avant la dernière relecture.
+Un import refusé saute la correction en `cible-introuvable`.
+L'Historique remet l'alias précédent et son opacité éventuelle.
+La variable importée reste abonnée au fichier après l'annulation.
 
 Le chargement suit les alias sur `PROFONDEUR_D_ALIAS` (10) renvois, comme les
 juges du kit : une chaîne de 10 renvois se charge en entier, une de 11 reste
