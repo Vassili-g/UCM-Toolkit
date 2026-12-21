@@ -76,7 +76,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts`, l'écriture des liaisons de style de `ecriture/structure.ts`. Dépend de : rien. Agent : Codex, effort `high`.
 - [ ] 4.3 R9. Une carte par variable pour une valeur à espace, et la correction « Retirer l'espace ».
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts` (`controlerLesEspaces`). Dépend de : 4.2 (même fichier). Agent : Codex, effort `medium`.
-- [ ] 4.4 (en cours : implementeur) R12. Nom compatible CSS proposé pour un nom publié hors de `[a-z0-9_-]`, correction décochée.
+- [x] 4.4 (dd3a1583) R12. Nom compatible CSS proposé pour un nom publié hors de `[a-z0-9_-]`, correction décochée.
   - Fichiers : `packages/kit/src/nommage/calcul.ts`, Nomenclature d'Architect. Dépend de : `35e3b7a2` (L12 de P46). Agent : Codex, effort `medium`.
 - [ ] 4.5 R5. Un C95 sans candidat devient « à vérifier » avec « Garder tel quel », sur le modèle du C30 hors UCM. Le geste vaut aussi pour un champ d'espacement ou d'ombre sans candidat (16 champs sur le rapport du 19 décembre).
   - Fichiers : `packages/kit/src/controles/styles.ts`, textes du C95. Dépend de : 1.7 (même fichier). Agent : Codex, effort `medium`.
