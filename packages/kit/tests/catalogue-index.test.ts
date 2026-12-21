@@ -112,7 +112,7 @@ test('cheminDansLaCollection garde sa sortie avec l\'index', () => {
   assert.deepEqual(cheminDansLaCollection(variable('3', 'layout/radius/md', 'autre'), c), ['layout', 'radius', 'md']);
 });
 
-import { cheminComplet, nomDansFigma, variableParCheminComplet, variablesParCheminComplet } from '../src/controles/index.js';
+import { cheminComplet, cheminDeLaVariable, collectionsDeReference, nomDansFigma, variableParCheminComplet, variablesParCheminComplet } from '../src/controles/index.js';
 
 test('le chemin complet met la collection en tête, quelle que soit l\'écriture du nom', () => {
   const theme = collectionDe('t', 'Theme', 'theme');
@@ -146,4 +146,34 @@ test('P31 3.32 : un chemin se retrouve quelle que soit la casse, et deux variabl
   assert.equal(variableParCheminComplet(c, 'theme/Primary/Solid/default')?.cle, '1');
   assert.deepEqual(variablesParCheminComplet(c, 'theme/secondary/solid/default').map((v) => v.cle), ['2', '3'], 'deux clés pour une forme : deux candidates');
   assert.equal(variableParCheminComplet(c, 'theme/secondary/solid/default'), undefined);
+});
+
+// P58, 3.8 : le rôle d'une collection vient de la structure du fichier, jamais du nom de la collection.
+test('P58 3.8 : en structure libre, le chemin complet garde le nom de la collection, même quand le nom ressemble à une collection UCM', () => {
+  for (const nom of ['Theme', 'Primitives', 'Layouts', 'color-brands']) {
+    const [libre] = collectionsDeReference([{ cle: 'c', nom, modes: [], etat: 'lue' }], 'libre');
+    assert.equal(libre.role, null);
+    assert.equal(cheminComplet('bleu/500', libre), `${nom}/bleu/500`, `libre : « ${nom} » reste « ${nom} »`);
+  }
+  const [ucm] = collectionsDeReference([{ cle: 'c', nom: 'Layouts', modes: [], etat: 'lue' }], 'ucm');
+  assert.equal(cheminComplet('radius/md', ucm), 'layout/radius/md', 'UCM : le rôle déduit du nom donne le chemin d\'avant');
+  assert.equal(cheminComplet('radius/md', collectionsDeReference([{ cle: 'c', nom: 'Divers', modes: [], etat: 'lue' }], 'ucm')[0]), 'Divers/radius/md');
+});
+
+test('P58 3.8 : en structure libre, un premier segment qui redit le nom de la collection reste dans le chemin ; en UCM il se retire', () => {
+  const [libre] = collectionsDeReference([{ cle: 'l', nom: 'Layout', modes: [], etat: 'lue' }], 'libre');
+  const [ucm] = collectionsDeReference([{ cle: 'l', nom: 'Layout', modes: [], etat: 'lue' }], 'ucm');
+  assert.deepEqual(cheminDeLaVariable('layout/radius/md', libre), ['layout', 'radius', 'md']);
+  assert.equal(cheminComplet('layout/radius/md', libre), 'Layout/layout/radius/md');
+  assert.deepEqual(cheminDeLaVariable('layout/radius/md', ucm), ['radius', 'md']);
+  assert.equal(cheminComplet('layout/radius/md', ucm), 'layout/radius/md');
+});
+
+test('P58 3.8 : l\'index des chemins range et retrouve une variable libre par son chemin affiché', () => {
+  const collections = collectionsDeReference([{ cle: 'l', nom: 'Layouts', modes: [], etat: 'lue' }, { cle: 'x', nom: 'Theme', modes: [], etat: 'lue' }], 'libre');
+  const c: CatalogueDeReference = { version: 1, library: null, architecture: 'libre', collections, variables: [variable('1', 'radius/md', 'l'), variable('2', 'radius/md', 'x')] };
+  assert.equal(variableParCheminComplet(c, 'Layouts/radius/md')?.cle, '1');
+  assert.equal(variableParCheminComplet(c, 'Theme/radius/md')?.cle, '2');
+  assert.equal(variableParCheminComplet(c, 'layout/radius/md'), undefined, 'le rôle UCM n\'est pas un chemin d\'un fichier libre');
+  assert.equal(variableParCheminComplet(c, 'theme/radius/md')?.cle, '2', 'la casse ne distingue pas deux chemins (formeDuChemin)');
 });

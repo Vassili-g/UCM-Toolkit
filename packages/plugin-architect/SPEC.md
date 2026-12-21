@@ -1237,6 +1237,9 @@ d'une variable avec ou sans sa collection (`cheminDeLaVariable`) ; la création
 écrit le chemin moins son premier segment (`nomDansFigma`) et retrouve une
 cible par le chemin complet de chaque variable locale de sa collection
 (`cheminComplet`). Aucun dossier `components` n'entre donc dans la collection.
+Hors UCM, le chemin affiché commence par le nom de la collection tel que le
+designer l'a écrit : aucun nom ne désigne une collection UCM, donc `Layouts`
+reste `Layouts` et non `layout`.
 
 Le fichier doit avoir une seule collection reconnue comme `theme` et une seule
 comme `layout`. Avec plusieurs, la préparation lit la première de chaque rôle
