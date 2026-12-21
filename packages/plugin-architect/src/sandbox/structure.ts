@@ -84,7 +84,7 @@ export interface RangementDeStructure {
 
 export const rangementDeFigma = (api: PortDIgnores): RangementDeStructure => ({
   ignorerUnConstat: (constat, justification) => ignorerUnConstat(api, constat, 'constat', justification),
-  // Le kit ne pose pas `gardable` sur C63 : l'écriture du socle l'exige, et `estUnAliasAGarder` a déjà jugé le constat.
+  // Le kit ne pose pas `gardable` sur C63 ni sur C95 : l'écriture du socle l'exige, et `estUnConstatAGarderTelQuel` a déjà jugé le constat.
   garderUnConstat: (constat) => ignorerUnConstat(api, { ...constat, gardable: true }, 'garde'),
   nePlusIgnorer: (id) => nePlusIgnorer(api, id),
   ignorerUnRole: (role, justification) => ignorerUnRole(api, role, justification),
@@ -418,8 +418,15 @@ async function refiltrerLaLectureGardee(numero: number, acces: Acces, contexte: 
 
 type DemandeDIgnorerDeStructure = Exclude<DemandeDeStructure, { type: 'lire-structure' | 'appliquer-structure' | 'fusionner-variables' | 'garder-un-ecart-de-jeu' | 'ne-plus-garder-un-ecart' }>;
 
-/** Vrai quand le constat est une carte d'alias attendu sans correction ni question : Garder tel quel la range dans la liste d'Ignorer. */
-const estUnAliasAGarder = (constat: Constat | undefined): constat is Constat => constat?.faits.genre === 'alias-attendu' && !constatPorteUneProposition(constat);
+/** Les genres que Garder tel quel range dans la liste d'Ignorer : l'alias attendu (P58 3.3) et le style en dur à vérifier (P58 4.5). */
+const GENRES_GARDES_TELS_QUELS: readonly unknown[] = ['alias-attendu', 'style-en-dur'];
+
+/**
+ * Vrai quand le constat est une carte sans correction ni question que Garder tel quel range dans la liste d'Ignorer : un alias attendu, ou un
+ * C95 « à vérifier » (structure libre, un champ sans variable de même valeur). Un C95 « à corriger » n'a pas ce geste.
+ */
+const estUnConstatAGarderTelQuel = (constat: Constat | undefined): constat is Constat =>
+  constat !== undefined && !constatPorteUneProposition(constat) && (constat.faits.genre === 'alias-attendu' || (constat.faits.genre === 'style-en-dur' && constat.type === 'verifier'));
 
 /** Range ou retire la clé que la demande désigne, puis refiltre la lecture gardée ou relit la structure. */
 async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contexte: Contexte): Promise<void> {
@@ -434,7 +441,7 @@ async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contex
       else if (demande.type === 'retablir-role' && role) rangement.retablirUnRole(role);
       else if (demande.type === 'ignorer-constat-de-structure' && constat) rangement.ignorerUnConstat(constat, demande.justification);
       else if (demande.type === 'retablir-constat-de-structure' && constat) rangement.nePlusIgnorer(constat.id);
-      else if (demande.type === 'garder-un-ecart-de-paire' && estUnAliasAGarder(constat)) rangement.garderUnConstat?.(constat);
+      else if (demande.type === 'garder-un-ecart-de-paire' && estUnConstatAGarderTelQuel(constat)) rangement.garderUnConstat?.(constat);
     } catch {
       /* le rangement a levé : la relecture dit ce qui est resté */
     } finally {
@@ -517,9 +524,9 @@ async function garderUnEcartDeJeu(demande: Extract<DemandeDeStructure, { type: '
  * Un constat inconnu ou qui n'est pas un écart gardé n'écrit rien et relit quand même.
  */
 async function nePlusGarderUnEcart(demande: Extract<DemandeDeStructure, { type: 'ne-plus-garder-un-ecart' }>, acces: Acces, contexte: Contexte): Promise<void> {
-  // Un alias attendu gardé tel quel sort de la liste d'Ignorer comme un ignoré, sans relire Figma ; un ignoré avec justification reste rangé.
+  // Un alias attendu ou un style en dur gardé tel quel sort de la liste d'Ignorer comme un ignoré, sans relire Figma ; un ignoré avec justification reste rangé.
   const alias = envoyes.get(demande.constat);
-  if (alias?.faits.genre === 'alias-attendu') {
+  if (alias !== undefined && GENRES_GARDES_TELS_QUELS.includes(alias.faits.genre)) {
     if (lireLesGardes(contexte.figma).includes(alias.id)) await ignorer({ type: 'retablir-constat-de-structure', demande: demande.demande, constat: alias.id }, acces, contexte);
     else await lire(demande.demande, acces, contexte);
     return;
@@ -553,7 +560,7 @@ export function traiterAvec(acces: Acces): Traiter<DemandeDeStructure> {
     else if (demande.type === 'appliquer-structure') await appliquer(demande, acces, contexte);
     else if (demande.type === 'fusionner-variables') await fusionner(demande, acces, contexte);
     else if (demande.type === 'garder-un-ecart-de-paire') {
-      const garder = () => estUnAliasAGarder(envoyes.get(demande.constat)) ? ignorer(demande, acces, contexte) : garderUnEcart(demande, acces, contexte);
+      const garder = () => estUnConstatAGarderTelQuel(envoyes.get(demande.constat)) ? ignorer(demande, acces, contexte) : garderUnEcart(demande, acces, contexte);
       gardesDePaires = gardesDePaires.then(garder, garder);
       await gardesDePaires;
     }

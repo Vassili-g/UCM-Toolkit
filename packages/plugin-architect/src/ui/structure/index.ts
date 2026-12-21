@@ -24,7 +24,7 @@ import { creerHoteDeCartes } from '../virtualisation';
 import { monterLesCorrections } from './corrections';
 import { GROUPES_DES_CARTES, lireLInformationDuTheme, lireLesConstats, lireLesCorrections, type GroupeDeConstat, type Noms } from './lecture';
 import { creerLesMesuresDuPanneau, monterLeRapportDeTokens } from './rapport';
-import { monterLesStylesEnDur } from './stylesEnDur';
+import { lireLesStylesGardes, monterLesStylesEnDur } from './stylesEnDur';
 
 export interface OptionsDeStructure {
   readonly envoyer: (message: DemandeDeStructure) => void;
@@ -93,7 +93,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
   const questionsSeules = (): boolean => tokens.choix() === QUESTIONS;
   const garderUnEcart = (constat: string): void => demanderAvec(numero => ({ type: 'garder-un-ecart-de-paire', demande: numero, constat }));
   const garderUnEcartDeJeu = (constat: string): void => demanderAvec(numero => ({ type: 'garder-un-ecart-de-jeu', demande: numero, constat }));
-  const stylesEnDur = monterLesStylesEnDur({ textes: sousHote('textes'), ombres: sousHote('ombres') }, questionsSeules);
+  const stylesEnDur = monterLesStylesEnDur({ textes: sousHote('textes'), ombres: sousHote('ombres') }, questionsSeules, { garder: garderUnEcart });
   const aFaire = monterAFaire(hotesDAFaire, tokens.ignores, ({ nom, cle }) => {
     const cible = cle ?? noms.cle(nom);
     if (cible !== null) ouvrirLaFiche(cible);
@@ -157,13 +157,14 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     const perimee = tokens.attente().structure;
     corrections.figer(perimee);
     aFaire.figer(perimee);
+    stylesEnDur.figer(perimee);
     pied.recompter();
   });
 
   function rendre(): void {
     const constats = recu ? lireLesConstats(recu.constats, noms) : null;
     const questions = new Set(recu?.constats.filter((constat) => constat.question).map(({ id }) => id));
-    aFaire.poser(constats, recu ? { constats: lireLesConstats(recu.ignores.constats, noms), roles: recu.ignores.roles, gardes: lireLesConstats(recu.ignores.gardes ?? [], noms) } : undefined, questions);
+    aFaire.poser(constats, recu ? { constats: lireLesConstats(recu.ignores.constats, noms), roles: recu.ignores.roles, gardes: [...lireLesConstats(recu.ignores.gardes ?? [], noms), ...lireLesStylesGardes(recu.ignores.gardes ?? [])] } : undefined, questions);
     stylesEnDur.poser(recu?.constats ?? []);
     surLesStyles?.(recu?.constats ?? []);
     corrections.poser(recu ? lireLesCorrections(recu.corrections, noms, recu.constats) : null);

@@ -30,8 +30,8 @@ import { constatsIdentifiesDuMoteur, titreSansLesNoms } from 'ucm-plugin-socle/s
 import type { CodeDePerteDePiece } from 'ucm-plugin-socle/src/composant/contract/pertesDesPieces';
 export { TABLE_DU_MOTEUR } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
 
-/** Le geste d'un C30 en structure libre, à la place de « Reliez-la à une variable, puis réexportez » du moteur. */
-export const ACTION_DU_C30_LIBRE = 'Une valeur écrite en dur peut rester ainsi. Liez-la à une variable si elle doit suivre vos tokens.';
+import { ACTION_DU_C30_LIBRE } from './ui/textes/stylesEnDur';
+export { ACTION_DU_C30_LIBRE };
 
 /** Les codes de perte viennent des émetteurs du socle, sans reconnaissance du texte du designer. */
 export const CODES_ARCHITECT_DES_PERTES = {

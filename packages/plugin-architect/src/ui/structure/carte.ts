@@ -118,7 +118,7 @@ function lieuEnOuEtLignes(lieu: readonly MorceauDeLieu[], horsUcm = false): { ou
       if (plusieurs) lignes.push([morceauMention(dite)]);
       else ou.push(dite);
     } else if ('mode' in morceau) modes.push({ mode: morceau.mode, collection: morceau.collection ?? COLLECTION_DU_THEME });
-    else if ('style' in morceau) ou.push(mentionDeStyle(morceau.style, 'texte'));
+    else if ('style' in morceau) ou.push(mentionDeStyle(morceau.style, morceau.sorte === 'ombre' ? 'ombre' : 'texte'));
     else ou.push(mentionDeValeurEnDur(morceau.valeur));
   }
   const nommees = collectionsNommees(ou);

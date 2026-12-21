@@ -4,6 +4,12 @@
  */
 import type { CleDeChampDeStyle } from '@ucm-kit/core/controles';
 
+/**
+ * Le geste d'un C30 en structure libre, à la place de « Reliez-la à une variable, puis réexportez » du moteur, et celui d'un C95 à vérifier
+ * (P58 4.5). Rangé ici pour que l'écran le lise sans importer le moteur du socle.
+ */
+export const ACTION_DU_C30_LIBRE = 'Une valeur écrite en dur peut rester ainsi. Liez-la à une variable si elle doit suivre vos tokens.';
+
 const pluriel = (nombre: number): string => (nombre > 1 ? 's' : '');
 
 const NOMS_DES_CHAMPS: Readonly<Record<CleDeChampDeStyle, string>> = {

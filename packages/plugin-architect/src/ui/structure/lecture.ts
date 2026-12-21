@@ -23,7 +23,7 @@ import { lireLesStylesLies, type CarteDeStyleLie } from './stylesLies';
 export type Morceau = string | { readonly chemin: string };
 
 /** Un morceau de lieu : un morceau de phrase, un mode (de `collection`, `theme` par défaut), ou une valeur lue. */
-export type MorceauDeLieu = Morceau | { readonly mode: string; readonly collection?: string } | { readonly valeur: string } | { readonly style: string };
+export type MorceauDeLieu = Morceau | { readonly mode: string; readonly collection?: string } | { readonly valeur: string } | { readonly style: string; readonly sorte?: 'ombre' };
 
 /** L'ordre des intertitres de « À faire dans Figma ». */
 export const GROUPES = ['manquantes', 'crans', 'alias', 'modes', 'valeurs', 'couches', 'types', 'rangement', 'scopes'] as const;

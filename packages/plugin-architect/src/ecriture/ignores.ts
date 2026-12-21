@@ -65,13 +65,14 @@ export type ResultatDIgnorer =
  * Range `constat` (portée `constat`), sa proposition (portée `proposition`) ou
  * le constat gardé tel quel (portée `garde`, sans justification). Rien n'est
  * écrit pour un constat `limite`, pour une proposition qui n'existe pas, pour
- * un constat qui n'est pas `gardable`, ni hors UCM. Seule exception hors UCM : Garder un `alias-attendu` de
- * structure libre (P58 3.3), dont la règle n'existe que hors UCM.
+ * un constat qui n'est pas `gardable`, ni hors UCM. Seules exceptions hors UCM : Garder un `alias-attendu` ou un
+ * `style-en-dur` de structure libre (P58 3.3, 4.5), dont la règle n'existe que hors UCM, et un texte sans propriété de texte (C104, P57 2.3), dont la
+ * règle vaut dans les deux structures.
  */
 export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'constat' | 'proposition' | 'garde', justification?: string): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
   const refus = (motif: 'non-ucm' | 'limite' | 'sans-proposition' | 'justification-vide' | 'non-gardable'): ResultatDIgnorer => ({ ecrit: false, cles: rangees, motif });
-  if (!documentEnUcmComplet(api.root) && !(portee === 'garde' && constat.faits.genre === 'alias-attendu')) return refus('non-ucm');
+  if (!documentEnUcmComplet(api.root) && !(portee === 'garde' && (constat.faits.genre === 'alias-attendu' || constat.faits.genre === 'style-en-dur' || constat.code === 'C104'))) return refus('non-ucm');
   if (constat.limite) return refus('limite');
   if (portee === 'proposition' && !constatPorteUneProposition(constat)) return refus('sans-proposition');
   if (portee === 'garde') {
@@ -89,7 +90,7 @@ export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'c
 export function nePlusIgnorer(api: PortDIgnores, idDuConstat: string): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
   const justifications = { ...lireLesNotesDesIgnores(api) };
-  // Hors UCM, seul un gardé se retire : il ne peut venir que du Garder d'un `alias-attendu`.
+  // Hors UCM, seul un gardé se retire : il ne peut venir que du Garder d'un `alias-attendu`, d'un `style-en-dur` ou d'un C104.
   const note = justifications[idDuConstat];
   if (!documentEnUcmComplet(api.root) && !(note !== undefined && 'garde' in note)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
   const avaitUneJustification = Object.prototype.hasOwnProperty.call(justifications, idDuConstat);
