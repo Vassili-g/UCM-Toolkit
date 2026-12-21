@@ -252,6 +252,11 @@ export function catalogueDeLaDerniereLectureLibre(): CatalogueDeReference | null
   return lectureLibre && lectureLibre.reper === reperDesLectures() ? lectureLibre.catalogue : null;
 }
 
+/** La dernière lecture hors UCM, catalogue et constats ; `null` si elle est absente ou périmée. La Configuration y prend les questions d'alias sans refaire le contrôle. */
+export function derniereLectureLibre(): { readonly catalogue: CatalogueDeReference; readonly tous: readonly Constat[] } | null {
+  return lectureLibre && lectureLibre.reper === reperDesLectures() ? lectureLibre : null;
+}
+
 /** Oublie la lecture gardée ; les tests l'appellent entre deux cas. */
 export function oublierLaLectureGardee(): void {
   gardee = null;
@@ -446,10 +451,21 @@ function ecartDePaireDe(faits: Constat['faits']): { collection: string; a: strin
     ? { collection: faits.collection, a: faits.groupeA, b: faits.groupeB, exception: faits.exception } : null;
 }
 
-/** L'exception de jeu que les faits d'un constat de style ou de texte désignent ; `null` pour tout autre constat. */
-function exceptionDeJeuDe(faits: Constat['faits']): ExceptionDeJeu | null {
-  return faits.genre === 'style-hors-du-jeu' && typeof faits.style === 'string' && typeof faits.champ === 'string' ? { style: faits.style, champ: faits.champ as ExceptionDeStyle['champ'] }
-    : faits.genre === 'texte-avec-espace' && typeof faits.variable === 'string' && typeof faits.mode === 'string' ? { variable: faits.variable, mode: faits.mode } : faits.genre === 'couleur-transparente' && typeof faits.variable === 'string' ? { transparente: faits.variable } : null;
+/**
+ * Les exceptions de jeu que les faits d'un constat de style ou de texte désignent, vides pour tout autre constat. Un texte à espace en désigne
+ * une par mode que le constat liste, sous le nom entier de la variable (`chemin`) : Garder range chaque mode, et un constat gardé les retire tous.
+ */
+function exceptionsDeJeuDe(faits: Constat['faits']): ExceptionDeJeu[] {
+  if (faits.genre === 'style-hors-du-jeu') return typeof faits.style === 'string' && typeof faits.champ === 'string' ? [{ style: faits.style, champ: faits.champ as ExceptionDeStyle['champ'] }] : [];
+  if (faits.genre === 'texte-avec-espace') return typeof faits.chemin === 'string' && typeof faits.modes === 'string' ? faits.modes.split(', ').filter(Boolean).map((mode) => ({ variable: faits.chemin as string, mode })) : [];
+  return faits.genre === 'couleur-transparente' && typeof faits.variable === 'string' ? [{ transparente: faits.variable }] : [];
+}
+
+/** Applique `geste` à chaque exception ; rend vrai quand l'une d'elles a changé le choix rangé. */
+function rangerLesExceptions(exceptions: readonly ExceptionDeJeu[], geste: ((exception: ExceptionDeJeu) => boolean) | undefined): boolean {
+  let change = false;
+  for (const exception of exceptions) change = geste?.(exception) === true || change;
+  return change;
 }
 
 /**
@@ -485,8 +501,7 @@ async function garderUnEcartDeJeu(demande: Extract<DemandeDeStructure, { type: '
   if (!('occupe' in place)) {
     try {
       const { faits } = envoyes.get(demande.constat) ?? { faits: {} as Constat['faits'] };
-      const exception = exceptionDeJeuDe(faits);
-      if (exception !== null && acces.garderUnEcartDeJeu?.(contexte, exception)) perimerApresUneEcriture(contexte, 'configuration');
+      if (rangerLesExceptions(exceptionsDeJeuDe(faits), (exception) => acces.garderUnEcartDeJeu?.(contexte, exception) === true)) perimerApresUneEcriture(contexte, 'configuration');
     } catch {
       /* le rangement a levé : la relecture dit ce qui est resté */
     } finally {
@@ -516,8 +531,8 @@ async function nePlusGarderUnEcart(demande: Extract<DemandeDeStructure, { type: 
       const constat = envoyes.get(demande.constat);
       if (constat && estUnEcartGarde(constat)) {
         const paire = ecartDePaireDe(constat.faits);
-        const jeu = exceptionDeJeuDe(constat.faits);
-        if (paire !== null ? acces.nePlusGarderUnEcart?.(contexte, paire) : jeu !== null && acces.nePlusGarderUnEcartDeJeu?.(contexte, jeu)) perimerApresUneEcriture(contexte, 'configuration');
+        const retire = paire !== null ? acces.nePlusGarderUnEcart?.(contexte, paire) : rangerLesExceptions(exceptionsDeJeuDe(constat.faits), (exception) => acces.nePlusGarderUnEcartDeJeu?.(contexte, exception) === true);
+        if (retire) perimerApresUneEcriture(contexte, 'configuration');
       }
     } catch {
       /* le rangement a levé : la relecture dit ce qui est resté */

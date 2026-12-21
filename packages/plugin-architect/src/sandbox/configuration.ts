@@ -16,7 +16,7 @@
  * (origine `configuration`) ; un refus d'écriture ou une valeur identique ne change rien.
  */
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
-import { compterLaRegleDAlias, regrouperLesReglesDAlias, choisirPourUnePaire, choixDeCollectionsApplicable, cocherLesEspaces, cocherUnChamp, compterLesChamps, compterLesEspaces, fonctionAConfigurer, fonctionAvecLaCouleur, fonctionAvecLaReponse, jeuxDeStyles, jeuxProposes, pairesDeGroupesAProposer, reglesDAliasProposees, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
+import { dossiersDesQuestionsDAlias, compterLaRegleDAlias, regrouperLesReglesDAlias, choisirPourUnePaire, choixDeCollectionsApplicable, cocherLesEspaces, cocherUnChamp, compterLesChamps, compterLesEspaces, fonctionAConfigurer, fonctionAvecLaCouleur, fonctionAvecLaReponse, jeuxDeStyles, jeuxProposes, pairesDeGroupesAProposer, reglesDAliasProposees, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
 import { choisirLaLibrary, lireLesLibraries, type CollectionDeLibrary, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 
 import { lireLesReglesDUsage, rangerLesReglesDUsage, lireLaLibraryRangee, lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants, lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDuComposant, rangerLaLibrary, rangerLeChoixDesJeux, rangerLesChoixDePaires, rangerLesCollections, rangerLesRegles } from '../ecriture/configuration';
@@ -26,7 +26,7 @@ import { segmentsDeGroupe } from '../groupes';
 import { annulerLeDernierLotDeStructure, type ApiDeStructure } from '../ecriture/structure';
 import { analyseCourante, releveDeLAnalyse, fichierEnStructureLibre, perimerApresUneEcriture, prendreLaPlaceDUneEcriture } from './analyse';
 import { liaisonsRetenues } from './bibliotheque';
-import { catalogueParLesLectures } from './structure';
+import { catalogueParLesLectures, derniereLectureLibre } from './structure';
 
 import type { CollectionConfiguree, DemandeDeConfiguration, LibraryConfiguree, NiveauDAccessibilite } from '../messages/configuration';
 import type { Contexte, Traiter } from './contexte';
@@ -174,8 +174,11 @@ async function lireLesReglesDAlias(contexte: Contexte): Promise<void> {
   try { styles = await lireLesStylesLocaux(figma as unknown as PortDesStyles); } catch { styles = []; }
   const jeux = jeuxDeStyles(styles);
   const proposees = catalogue ? reglesDAliasProposees(catalogue, noms) : [];
+  // Les questions viennent de la dernière analyse : refaire le contrôle des alias ici coûterait une dizaine de secondes dans Figma.
+  const derniere = derniereLectureLibre();
   contexte.envoyer({
     type: 'regles-d-alias', rangees, proposees,
+    dossiersDesAlias: catalogue ? dossiersDesQuestionsDAlias(derniere?.catalogue ?? catalogue, rangees, derniere?.tous ?? []) : [],
     collectionsDesModes: catalogue?.collections.filter(c => c.etat === 'lue').map(({ cle, nom, modes }) => ({ cle, nom, modes })) ?? [],
     comptes: catalogue ? regrouperLesReglesDAlias(proposees).map(({ source, type }) => ({ source, type, ...compterLaRegleDAlias(catalogue, rangees.filter((regle) => regle.source === source && regle.type === type)) })) : [],
     paires: catalogue ? pairesDeGroupesAProposer(catalogue, noms, choixDePaires) : [], choixDePaires,

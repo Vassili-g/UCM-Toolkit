@@ -301,7 +301,7 @@ export function creerCarteDeConstat(carte: CarteDeConstat, gestes: GestesDeCarte
 }
 
 /**
- * Les trois lectures qu'un plugin fait d'une carte dessinée. Une carte circule comme `HTMLElement` d'un module à l'autre (Architect
+ * Les lectures qu'un plugin fait d'une carte dessinée, et la ligne de réponse qu'il y ajoute. Une carte circule comme `HTMLElement` d'un module à l'autre (Architect
  * l'enveloppe, Palettes en range plusieurs dans un conteneur) : ces lectures prennent donc l'élément, et seul ce fichier connaît les
  * classes `carte-constat-reponse` et `carte-constat-actions` (un test du socle refuse leur lecture ailleurs).
  */
@@ -314,6 +314,13 @@ export function figerLesReponses(carte: HTMLElement, figees: boolean): void {
 /** Les boutons visibles des rangées d'actions sous `racine` (une carte, ou un conteneur de cartes), dans l'ordre du document, sans « ⋯ » ni son menu. */
 export function boutonsDAction(racine: ParentNode): HTMLButtonElement[] {
   return Array.from(racine.querySelectorAll<HTMLButtonElement>('.carte-constat-actions > button'));
+}
+
+/** Une ligne de réponse vide, que le plugin remplit puis pose par `poserAvantLesActions` ; `figerLesReponses` grise ses entrées. */
+export function creerLigneDeReponse(): HTMLLabelElement {
+  const ligne = document.createElement('label');
+  ligne.className = 'carte-constat-reponse';
+  return ligne;
 }
 
 /** Pose `noeud` juste avant la rangée d'actions de la carte, ou en dernier quand elle n'en a pas. */

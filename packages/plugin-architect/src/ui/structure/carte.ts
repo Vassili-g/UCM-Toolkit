@@ -25,7 +25,7 @@ import { ACTIONS_DE_CARTE, carteDeGarde, sansRepetition } from '../ignores/carte
 import { TEXTES } from '../textes';
 import { TEXTES_STYLES_LIES as TEXTES_LIES } from '../textes/stylesLies';
 import {
-  morceauxCites, nomDesCibles, phraseDesCibles, segmentsQuiChangent,
+  morceauxCites, nomDesCibles, phraseDesCibles, phraseDuTexteAvecEspace, segmentsQuiChangent,
   type CarteDeCrans, type CarteDeModes, type CarteDeScopes, type CarteDeVariables, type ChoixDeCarte, type ConstatAFaire, type MorceauDeLieu,
 } from './lecture';
 import { mentionDeStyle } from './stylesEnDur';
@@ -362,6 +362,7 @@ export function carteDeCrans(carte: CarteDeCrans, options: OptionsDeCorrection):
 export function carteDeModes(carte: CarteDeModes, options: OptionsDeCorrection): CarteDeConstat {
   if (carte.aliasEntreGroupes) return carteDeConstatDeStructure(carte.aliasEntreGroupes, { inactif: options.inactif, question: false, horsUcm: true });
   if (carte.aliasAttendu) return carteDUnAliasAttendu(carte, options);
+  if (carte.retraitDEspace) return carteDuRetraitDEspace(carte, options);
   const [ligne] = carte.lignes;
   const pixels = (valeur: number | undefined): MorceauDeCarte[] => (valeur === undefined ? [] : [morceauTexte(` ${TEXTES.enPixels(valeur)}`)]);
   const rangs = rangsQuiChangent(ligne.avant, ligne.apres);
@@ -377,6 +378,28 @@ export function carteDeModes(carte: CarteDeModes, options: OptionsDeCorrection):
       apres: carte.enDur === undefined ? [morceauMention(cibleMarquee(ligne.apres, rangs, 'retenu')), ...pixels(ligne.valeurApres)] : [morceauMention(mentionDeValeurEnDur(TEXTES.enPixels(carte.enDur)))],
       ...coche(ligne.id, options),
     }], undefined, options),
+  });
+}
+
+/**
+ * Le retrait de l'espace au bord d'un texte (C63 `texte-avec-espace`, P58 4.3) : la phrase du constat sur la variable, puis une ligne par mode
+ * à corriger, le texte d'aujourd'hui entre guillemets et le texte sans espace. « Garder cette espace » range l'exception de ces modes.
+ */
+function carteDuRetraitDEspace(carte: CarteDeModes, options: OptionsDeCorrection): CarteDeConstat {
+  const T = TEXTES.jeuDeStyles.espace;
+  const lignes = carte.lignes.map((ligne): LigneDeValeurs => ({
+    id: ligne.id,
+    qui: [morceauTexte(ligne.mode ?? '')],
+    avant: [morceauMention(mentionDeValeurEnDur(T.valeur(ligne.avant)))],
+    apres: [morceauMention(mentionDeValeurEnDur(T.valeur(ligne.apres)))],
+    ...coche(ligne.id, options),
+  }));
+  return sansRepetition({
+    id: carte.cle, tete: { gabarit: 'correction' }, ou: [variableDuNom(carte.variable, { horsUcm: true })],
+    quoi: [morceauTexte(phraseDuTexteAvecEspace(carte.retraitDEspace!.constat))],
+    geste: [morceauTexte(T.gesteDuRetrait)],
+    actions: [{ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: T.garderCetteEspace, nomAccessible: T.garderCetteEspacePour(carte.variable), inactive: options.inactif }],
+    encart: encartDeValeurs(lignes, T.colonneMode, options),
   });
 }
 

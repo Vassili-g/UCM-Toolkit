@@ -39,7 +39,9 @@
  * Une liaison de style (C96, sorte `liaison` dont la cible porte `style`) relie un champ d'un style local de texte ou d'ombre à la variable
  * locale que la correction propose. Elle s'écrit aussi hors UCM, où `scope` et `variable` sautent `non-ucm`. Un alias qui remplace la valeur
  * saisie d'un mode (`aRelire.valeurSaisie`, règles d'alias de la Configuration, P46 5.7-C) exige la valeur de l'analyse (`fait-faux` sinon) et une cible
- * de même type (`cible-introuvable` sinon). La ligne `valeur-saisie` du journal garde la valeur d'avant. Chaque
+ * de même type (`cible-introuvable` sinon). La ligne `valeur-saisie` du journal garde la valeur d'avant. Un texte sans espace au bord
+ * (C63, `texte-avec-espace`) est une correction `alias-de-mode` sans cible, dont `apres.valeur` est un texte : la variable doit être de type STRING
+ * et porter encore `aRelire.valeurSaisie` (`fait-faux` sinon), et la ligne `valeur-de-mode` du journal, marquée `texte`, garde le texte d'avant. Chaque
  * correction relit le style (`getStyleByIdAsync` : absent, `objet-change`), la variable que le champ lie (`aRelire.avant` : autre,
  * `objet-change`) et la variable proposée parmi les variables locales (absente, distante ou d'un autre type que le champ : `objet-change`).
  * Un texte écrit par `setBoundVariable` du style, une ombre par `setBoundVariableForEffect` sur l'effet visé, puis `style.effects` réécrit.
@@ -286,9 +288,11 @@ function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[], c
       const cible = trouverLaVariable(locales, ligne.apres, plan.cibleImportee);
       if (!cible) return 'cible-introuvable';
     }
-    const identique = ligne.avant === null
-      ? !(ligne.mode in variable.valuesByMode)
-      : porte(variable.valuesByMode[ligne.mode], ligne.avant, ligne.opacite);
+    const identique = ligne.sorte === 'valeur-de-mode' && ligne.texte === true
+      ? variable.valuesByMode[ligne.mode] === ligne.avant
+      : ligne.avant === null
+        ? !(ligne.mode in variable.valuesByMode)
+        : porte(variable.valuesByMode[ligne.mode], ligne.avant, ligne.opacite);
     return identique ? plan : 'fait-faux';
   }
   return plan;
@@ -467,6 +471,13 @@ async function planifier(
   }
   const mode = correction.cible.mode;
   if (!mode || (!(mode in variable.valuesByMode) && !collections.find(({ id }) => id === variable.variableCollectionId)?.modes.some(({ modeId }) => modeId === mode))) return 'objet-change';
+  const texte = correction.apres.cle === undefined ? correction.apres.valeur : undefined;
+  if (typeof texte === 'string') {
+    const lu = variable.valuesByMode[mode];
+    if (texte === '' || variable.resolvedType !== 'STRING' || typeof lu !== 'string' || lu !== correction.aRelire.valeurSaisie) return 'fait-faux';
+    const ligne: LigneDeStructure = { sorte: 'valeur-de-mode', variable: variable.id, nom, mode, avant: lu, apres: texte, texte: true };
+    return { correction, ecrire: (fraiches) => { trouverLaVariable(fraiches, ligne.variable)!.setValueForMode(mode, texte); return ligne; }, ligne };
+  }
   if (correction.aRelire.valeurSaisie !== undefined) {
     const saisie = correction.aRelire.valeurSaisie;
     if (!(mode in variable.valuesByMode) || !memeValeurSaisie(variable.valuesByMode[mode], saisie)) return 'fait-faux';
@@ -496,7 +507,7 @@ async function planifier(
   if (cleAvant !== correction.aRelire.avant) return 'fait-faux';
   // Sans variable cible, la correction pose la valeur `apres.valeur` en dur à la place de l'alias.
   const enDur = correction.apres.cle === undefined ? correction.apres.valeur : undefined;
-  if (enDur !== undefined && avant !== null && Number.isFinite(enDur)) {
+  if (typeof enDur === 'number' && avant !== null && Number.isFinite(enDur)) {
     const ligne: LigneDeStructure = { sorte: 'valeur-de-mode', variable: variable.id, nom, mode, avant, apres: enDur, ...avecOpacite };
     return { correction, ecrire: (fraiches) => { trouverLaVariable(fraiches, ligne.variable)!.setValueForMode(mode, enDur); return ligne; }, ligne };
   }
@@ -999,6 +1010,12 @@ async function defaireLaLigne(api: ApiDeStructure, ligne: LigneDeStructure, jour
   }
   if (ligne.sorte === 'valeur-de-mode') {
     const lue = variable.valuesByMode[ligne.mode];
+    if (ligne.texte === true) {
+      if (lue === ligne.avant) return 'retablie';
+      if (lue !== ligne.apres) return 'objet-change';
+      variable.setValueForMode(ligne.mode, ligne.avant);
+      return 'defaite';
+    }
     if (porte(lue, ligne.avant, ligne.opacite)) return 'retablie';
     if (lue !== ligne.apres) return 'objet-change';
     variable.setValueForMode(ligne.mode, valeurDAvant(ligne.avant, ligne.opacite));

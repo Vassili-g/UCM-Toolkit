@@ -30,15 +30,15 @@ export interface Correction {
     layer?: string; layers?: readonly string[]; champ?: string; indice?: number; plage?: { debut: number; fin: number }; variable?: string; mode?: string;
   };
   avant: string | null;
-  /** `collection` et `valeur` : le nom de la collection du token et sa valeur en pixels, posés par C29 pour que la carte les montre. */
-  apres: { cle?: string; nom: string; collection?: string; valeur?: number; valeurDeStyle?: string | number | { unit: 'PIXELS' | 'PERCENT'; value: number } | { unit: 'AUTO' } };
+  /** `collection` et `valeur` : le nom de la collection du token et sa valeur en pixels, posés par C29 pour que la carte les montre. Un `alias-de-mode` sans `cle` écrit `valeur` en dur dans le mode : un nombre, ou le texte d'une variable STRING (C63, `texte-avec-espace`). */
+  apres: { cle?: string; nom: string; collection?: string; valeur?: number | string; valeurDeStyle?: string | number | { unit: 'PIXELS' | 'PERCENT'; value: number } | { unit: 'AUTO' } };
   /** `valeur` : la valeur numérique que l'analyse a lue sur le champ ; l'écriture saute la liaison si le champ en porte une autre. */
   aRelire: {
     valeurDeStyle?: Correction['apres']['valeurDeStyle'];
     /** C67 : chaque instance primaire, son parent, son variant et la clé du composant (ou de son jeu) lus avant l'exposition. */
     expositions?: readonly { layer: string; parent: string | null; variant: string; maitre: string; nom: string }[];
     axes?: Record<string, string>; regle: string; avant: string | null; valeur?: number;
-    /** `alias-de-mode` d'un mode à valeur saisie (5.7-C) : la valeur que l'analyse a lue ; l'écriture saute la correction si le mode en porte une autre. */
+    /** `alias-de-mode` d'un mode à valeur saisie (5.7-C, ou le retrait d'une espace de C63 `texte-avec-espace`) : la valeur que l'analyse a lue ; l'écriture saute la correction si le mode en porte une autre. */
     valeurSaisie?: ValeurSaisie;
     /** `nom-de-calque` : la référence de propriété (`Label#234:0`) qui pilote chaque calque de la cible, quand la proposition en vient ; l'écriture relit chaque calque avant de le renommer. */
     reference?: string;

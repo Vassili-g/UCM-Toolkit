@@ -15,7 +15,7 @@
 import type { CarteDeConstat } from '@ucm-kit/core/referentiel';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
-import { type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { creerLigneDeReponse, poserAvantLesActions, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import { creerCaseACocher } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import { creerCarteAvecJustification } from '../ignores';
 import type { Constat } from '../../messages/commun';
@@ -153,14 +153,13 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       if (carte.tete.gabarit === 'question') element.classList.add('constat-question');
       if (aliasEntreGroupes) {
         const libelle = TEXTES.paireDeGroupes.citerLeMemeChemin(String(aliasEntreGroupes.constatsDePaire?.[0].faits.groupe ?? ''));
-        const ligne = document.createElement('label');
-        ligne.className = 'carte-constat-reponse';
+        const ligne = creerLigneDeReponse();
         const caseACocher = creerCaseACocher(libelle, coche => { if (!figees) cocherLes(deLaCarte, coche); });
         caseACocher.checked = deLaCarte.every(id => cochees.has(id));
         caseACocher.indeterminate = !caseACocher.checked && deLaCarte.some(id => cochees.has(id));
         caseACocher.disabled = figees;
         ligne.append(caseACocher, libelle);
-        element.insertBefore(ligne, element.querySelector('.carte-constat-actions'));
+        poserAvantLesActions(element, ligne);
       }
       return element;
     };
@@ -180,7 +179,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       const styles = lecture?.styles ?? [];
       const stylesDe = (categorie: CategorieDeStyle) => styles.filter((carte) => carte.categorie === categorie);
       const idsDe = (cartes: readonly { readonly lignes: readonly { readonly id: string }[] }[]): string[] => cartes.flatMap((carte) => carte.lignes.map(({ id }) => id));
-      idsParCategorie = { manquantes: [...idsDe(variables), ...idsDe(modes.filter(({ groupe }) => groupe === 'manquantes'))], crans: [...idsDe(crans), ...idsDe(modes.filter(({ groupe }) => groupe === 'crans'))], modes: idsDe(modes.filter(({ groupe }) => !groupe)), scopes: idsDe(scopes), rangement: idsDe(modes.filter(({ groupe }) => groupe === 'rangement')), alias: idsDe(modes.filter(({ groupe }) => groupe === 'alias')), textes: idsDe(stylesDe('textes')), ombres: idsDe(stylesDe('ombres')) };
+      idsParCategorie = { manquantes: [...idsDe(variables), ...idsDe(modes.filter(({ groupe }) => groupe === 'manquantes'))], crans: [...idsDe(crans), ...idsDe(modes.filter(({ groupe }) => groupe === 'crans'))], modes: idsDe(modes.filter(({ groupe }) => !groupe)), scopes: idsDe(scopes), rangement: idsDe(modes.filter(({ groupe }) => groupe === 'rangement')), alias: idsDe(modes.filter(({ groupe }) => groupe === 'alias')), textes: [...idsDe(stylesDe('textes')), ...idsDe(modes.filter(({ groupe }) => groupe === 'textes'))], ombres: idsDe(stylesDe('ombres')) };
       ids = CATEGORIES.flatMap((categorie) => idsParCategorie[categorie]);
       for (const carte of modes) {
         if (carte.cocheeParDefaut) for (const ligne of carte.lignes) if (!precedents.has(ligne.id)) cochees.add(ligne.id);
@@ -207,7 +206,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       alias = cartes(modes.filter((carte) => carte.aliasAttendu), carteDeModes);
       listes.alias.poser(cartes(modes.filter((carte) => carte.groupe === 'alias' && (!aliasARegrouper || !carte.aliasAttendu)), carteDeModes), true);
       listes.scopes.poser(cartes(scopes, carteDeScopes), true);
-      listes.textes.poser(cartes(stylesDe('textes'), carteDeStyleLie), true);
+      listes.textes.poser([...cartes(stylesDe('textes'), carteDeStyleLie), ...cartes(modes.filter(({ groupe }) => groupe === 'textes'), carteDeModes)], true);
       listes.ombres.poser(cartes(stylesDe('ombres'), carteDeStyleLie), true);
       for (const categorie of CATEGORIES) gestes[categorie].hidden = idsParCategorie[categorie].length === 0;
       element.hidden = ids.length === 0 && resultat.hidden;

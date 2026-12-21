@@ -429,10 +429,8 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
       return phraseDUnStyleDuJeu(constat);
     case 'couleur-transparente':
       return [TEXTES.couleurTransparente.phrase(Number(constat.faits.modes), Number(constat.faits.citee ?? 0))];
-    case 'texte-avec-espace': {
-      const T = TEXTES.jeuDeStyles.espace;
-      return [T.phrase(T.quand(fait(constat, 'debut') === 'oui', fait(constat, 'fin') === 'oui'), fait(constat, 'mode'))];
-    }
+    case 'texte-avec-espace':
+      return [phraseDuTexteAvecEspace(constat)];
     case 'variable-absente': {
       const raison = fait(constat, 'raison');
       const suite = raison === 'sans-jumelle' ? TEXTES.sansJumelle : raison === 'prefixes-multiples' ? TEXTES.prefixesMultiples : '';
@@ -630,6 +628,12 @@ function faitsDe(genre: GenreDeConstat, lecture: Lecture): readonly FaitDeConsta
   ];
 }
 
+/** La phrase d'un C63 `texte-avec-espace` : la variable, les modes que le constat liste, puis le choix du designer. */
+export function phraseDuTexteAvecEspace(constat: Constat): string {
+  const T = TEXTES.jeuDeStyles.espace;
+  return T.phrase(T.quand(fait(constat, 'debut') === 'oui', fait(constat, 'fin') === 'oui'), fait(constat, 'modes').split(', '));
+}
+
 /** Le mode du constat, pour la ligne Où : la carte le cite par sa mention, avec sa collection quand le constat la dit. */
 function leMode(constat: Constat): MorceauDeLieu {
   const collection = fait(constat, 'collection');
@@ -797,10 +801,14 @@ export interface CarteDeModes {
   readonly cran: string;
   readonly lien?: boolean;
   readonly cocheeParDefaut?: boolean;
-  readonly groupe?: 'manquantes' | 'crans' | 'rangement' | 'alias';
+  readonly groupe?: 'manquantes' | 'crans' | 'rangement' | 'alias' | 'textes';
   /** Une règle d'alias de la Configuration (5.7-C) : une carte par variable, une ligne par mode à valeur saisie. */
   readonly aliasAttendu?: { readonly constat: Constat; readonly collection: string; readonly cibles: readonly string[]; readonly couleur: boolean };
   readonly aliasEntreGroupes?: ConstatAFaire;
+  /** Le retrait de l'espace au bord d'un texte (C63 `texte-avec-espace`) : une carte par variable, une ligne par mode, le texte d'avant et le texte d'après. */
+  readonly retraitDEspace?: { readonly constat: Constat };
+  /** La carte offre « Garder » : le geste range l'exception de chaque mode de ses lignes (comme une carte de jeu de styles). */
+  readonly jeu?: true;
   readonly renommage?: true;
   /** La valeur en pixels que la correction écrit en dur à la place de l'alias (un width hors de l'échelle de sizing) ; absente pour un alias. */
   readonly enDur?: number;
@@ -984,9 +992,9 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
       if (!cartesDAlias.has(cleDuGroupe)) { cartesDAlias.set(cleDuGroupe, carte); modes.push(carte); }
     } else if (correction.sorte === 'alias-de-mode' && constat?.faits.genre === 'alias-attendu') {
       const collection = String(constat.faits.collection ?? '');
-      // Chaque correction vise une variable de même valeur : le rendu ne change pas, elle arrive cochée.
+      // Le choix du dossier exige la confirmation du designer.
       const carte = cartesDAlias.get(constat.id) ?? {
-        sorte: 'modes' as const, cle: constat.id, groupe: 'alias' as const, mode: '', cran: '', cocheeParDefaut: true, lignes: [] as LigneDeCorrection[],
+        sorte: 'modes' as const, cle: constat.id, groupe: 'alias' as const, mode: '', cran: '', cocheeParDefaut: constat.faits.parDossierDeMode !== 'oui', lignes: [] as LigneDeCorrection[],
         variable: (typeof constat.faits.cle === 'string' ? noms.nom(constat.faits.cle) : null) ?? `${collection}/${String(constat.faits.variable ?? '')}`,
         aliasAttendu: { constat, collection, cibles: lireLesCiblesDAlias(constat), couleur: constat.faits.sorte === 'couleur' },
       };
@@ -994,6 +1002,15 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
         id: correction.id, mode: correction.aRelire.axes?.mode ?? correction.cible.mode ?? '',
         avant: texteDeLaValeurSaisie(correction.aRelire.valeurSaisie), apres: (correction.apres.cle ? noms.nom(correction.apres.cle) : null) ?? correction.apres.nom,
       });
+      if (!cartesDAlias.has(constat.id)) { cartesDAlias.set(constat.id, carte); modes.push(carte); }
+    } else if (correction.sorte === 'alias-de-mode' && constat?.faits.genre === 'texte-avec-espace') {
+      // Le rendu ne change que par l'espace retirée, qui est le défaut signalé : la carte arrive cochée.
+      const carte = cartesDAlias.get(constat.id) ?? {
+        sorte: 'modes' as const, cle: constat.id, groupe: 'textes' as const, mode: '', cran: '', cocheeParDefaut: true, jeu: true as const, lignes: [] as LigneDeCorrection[],
+        variable: (typeof constat.faits.cle === 'string' ? noms.nom(constat.faits.cle) : null) ?? String(constat.faits.chemin ?? constat.faits.variable ?? ''),
+        retraitDEspace: { constat },
+      };
+      carte.lignes.push({ id: correction.id, mode: correction.aRelire.axes?.mode ?? correction.cible.mode ?? '', avant: texteDeLaValeurSaisie(correction.aRelire.valeurSaisie), apres: correction.apres.nom });
       if (!cartesDAlias.has(constat.id)) { cartesDAlias.set(constat.id, carte); modes.push(carte); }
     } else if (correction.sorte === 'alias-de-mode') {
       const avant = (correction.avant ? noms.nom(correction.avant) : null) ?? correction.avant ?? '';

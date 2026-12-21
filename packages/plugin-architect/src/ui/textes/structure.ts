@@ -125,8 +125,12 @@ export const TEXTES_STRUCTURE = {
     geste: (complement: string, voulue: string): string => `Changez ${complement} du style dans Figma ou cliquez sur « Garder cette différence » ${voulue}`,
     espace: {
       quand: (debut: boolean, fin: boolean): string => (debut && fin ? 'commence et finit' : debut ? 'commence' : 'finit'),
-      phrase: (quand: string, mode: string): string => `Le texte de cette variable ${quand} par une espace dans le mode ${mode}. Vous avez choisi des textes sans espace au début ni à la fin.`,
+      phrase: (quand: string, modes: readonly string[]): string => `Le texte de cette variable ${quand} par une espace ${dansLesModes(modes)}. Vous avez choisi des textes sans espace au début ni à la fin.`,
       geste: 'Retirez l’espace dans la fenêtre Variables ou cliquez sur « Garder cette espace » si elle est voulue',
+      // Le retrait d’une espace (P58, 4.3) : la carte à corrections arrive cochée. Textes proposés, à valider.
+      gesteDuRetrait: 'Cochez les modes où retirer l’espace, puis cliquez sur Appliquer, ou cliquez sur « Garder cette espace » si elle est voulue',
+      valeur: (texte: string): string => `« ${texte} »`,
+      colonneMode: 'Mode',
       garderCetteEspace: 'Garder cette espace',
       garderCetteEspacePour: (nom: string): string => `Garder cette espace : ${nom}`,
     },

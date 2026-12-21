@@ -23,6 +23,7 @@ import { lireUneCouleur, valeursParMode } from './styles.js';
 
 /** Une règle cochée, avec les noms des deux collections et le type des variables visées (`null` pour toutes). */
 export interface RegleDAlias {
+  readonly modesDesDossiers?: readonly { dossier: string; mode: string }[];
   readonly source: string;
   readonly cible: string;
   readonly type: 'COLOR' | null;
@@ -97,12 +98,13 @@ export function lireLesReglesDAlias(brut: unknown): RegleDAlias[] {
   const vues = new Set<string>();
   return brut.flatMap((entree: unknown) => {
     if (!entree || typeof entree !== 'object') return [];
-    const { source, cible, type } = entree as Record<string, unknown>;
+    const { source, cible, type, modesDesDossiers } = entree as Record<string, unknown>;
     if (typeof source !== 'string' || source === '' || typeof cible !== 'string' || cible === '' || (type !== 'COLOR' && type !== null)) return [];
     const cle = JSON.stringify([source, cible, type]);
     if (vues.has(cle)) return [];
     vues.add(cle);
-    return [{ source, cible, type: type as RegleDAlias['type'] }];
+    const associations = Array.isArray(modesDesDossiers) ? modesDesDossiers.flatMap(a => a && typeof a === 'object' && typeof a.dossier === 'string' && a.dossier !== '' && typeof a.mode === 'string' && a.mode !== '' ? [{ dossier: a.dossier, mode: a.mode }] : []) : [];
+    return [{ source, cible, type: type as RegleDAlias['type'], ...(Array.isArray(modesDesDossiers) ? { modesDesDossiers: associations } : {}) }];
   }).sort((a, b) => a.source.localeCompare(b.source) || a.cible.localeCompare(b.cible) || String(a.type).localeCompare(String(b.type)));
 }
 
@@ -204,7 +206,7 @@ function correctionsVers(
 }
 
 /** Le détail du constat : ce qui reste à faire dans chaque mode, du premier au dernier mode de la collection. */
-function constatDeLaRegle(catalogue: CatalogueDeReference, regle: { source: string; cibles: string[]; type: RegleDAlias['type'] }, variable: VariableDuCatalogue, cibles: ReadonlySet<string>, variablesDeLaCible: readonly VariableDuCatalogue[], chercher: ChercherLesCandidats): Constat | null {
+function constatDeLaRegle(catalogue: CatalogueDeReference, regle: { source: string; cibles: string[]; type: RegleDAlias['type']; associations?: readonly { cible: string; dossier: string; mode: string }[] }, variable: VariableDuCatalogue, cibles: ReadonlySet<string>, variablesDeLaCible: readonly VariableDuCatalogue[], chercher: ChercherLesCandidats): Constat | null {
   const collection = collectionParCle(catalogue, variable.collection);
   if (!collection) return null;
   const saisis: { id: string; nom: string }[] = [];
@@ -232,9 +234,16 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: { source: stri
   const listes = trouvees.filter((trouves): trouves is VariableDuCatalogue[] => trouves !== null);
   if (listes.some((trouves) => trouves.length > 1)) constat.faits.candidats = Math.max(...listes.map((trouves) => trouves.length));
   if (partielle || ailleurs.length > 0 || listes.length !== saisis.length) return constat;
+  // Le dossier que le designer associe au mode départage les candidats de ce mode (R11) : un candidat rangé sous ce dossier, à toute profondeur.
+  // L'association ne sert que si elle laisse un candidat par mode.
+  const parLeDossier = listes.map((trouves, rang) => trouves.length < 2 ? trouves : trouves.filter((candidat) => regle.associations?.some((a) =>
+    a.mode === saisis[rang].id && candidat.nom.startsWith(`${a.dossier}/`) && collectionParCle(catalogue, candidat.collection)?.nom === a.cible)));
+  const departagees = !listes.every((trouves) => trouves.length === 1) && parLeDossier.every((trouves) => trouves.length === 1);
   // Une correction ne se propose que pour tous les modes à valeur saisie : un seul mode corrigé laisserait la carte à moitié faite.
-  if (listes.every((trouves) => trouves.length === 1)) {
-    constat.corrections = correctionsVers(catalogue, constat, variable, saisis, new Map(saisis.map(({ id: mode }, rang) => [mode, listes[rang][0]])));
+  if (listes.every((trouves) => trouves.length === 1) || departagees) {
+    const retenues = departagees ? parLeDossier : listes;
+    if (departagees) constat.faits.parDossierDeMode = 'oui';
+    constat.corrections = correctionsVers(catalogue, constat, variable, saisis, new Map(saisis.map(({ id: mode }, rang) => [mode, retenues[rang][0]])));
     return constat;
   }
   const communes = candidatesCommunes(listes);
@@ -351,12 +360,13 @@ export function corrigerLaQuestionDAlias(catalogue: CatalogueDeReference, consta
 
 
 /** Les cibles d'une source et d'un type, dans l'ordre des noms rangés. */
-export function regrouperLesReglesDAlias(regles: readonly RegleDAlias[]): { source: string; type: RegleDAlias['type']; cibles: string[] }[] {
-  const groupes = new Map<string, { source: string; type: RegleDAlias['type']; cibles: string[] }>();
-  for (const { source, cible, type } of lireLesReglesDAlias(regles)) {
+export function regrouperLesReglesDAlias(regles: readonly RegleDAlias[]): { source: string; type: RegleDAlias['type']; cibles: string[]; associations?: { cible: string; dossier: string; mode: string }[] }[] {
+  const groupes = new Map<string, { source: string; type: RegleDAlias['type']; cibles: string[]; associations?: { cible: string; dossier: string; mode: string }[] }>();
+  for (const { source, cible, type, modesDesDossiers } of lireLesReglesDAlias(regles)) {
     const cle = JSON.stringify([source, type]);
     const groupe = groupes.get(cle) ?? { source, type, cibles: [] };
     groupe.cibles.push(cible);
+    if (modesDesDossiers?.length) { groupe.associations ??= []; groupe.associations.push(...modesDesDossiers.map(a => ({ ...a, cible }))); }
     groupes.set(cle, groupe);
   }
   return [...groupes.values()];
@@ -377,3 +387,36 @@ export function compterLaRegleDAlias(catalogue: CatalogueDeReference, regles: re
 
 /** Les collections admises par le constat, dans l'ordre que la règle regroupée a rangé. */
 export const lireLesCiblesDAlias = (constat: Constat): readonly string[] => typeof constat.faits.cibles === 'string' ? constat.faits.cibles.split(', ').filter(Boolean) : [];
+
+/**
+ * Le dossier qui sépare chaque candidat d'une question des autres : ses segments jusqu'au premier où les chemins diffèrent. Aucun dossier quand
+ * les chemins ne diffèrent que par leur dernier segment, ou quand les candidats sont dans plusieurs collections. Seule la structure des chemins compte.
+ */
+function dossiersDistinctifs(candidats: readonly VariableDuCatalogue[]): string[] {
+  if (candidats.length < 2 || new Set(candidats.map(({ collection }) => collection)).size > 1) return [];
+  const chemins = candidats.map(({ nom }) => nom.split('/'));
+  const rang = chemins[0].findIndex((segment, i) => chemins.some((autre) => autre[i] !== segment));
+  if (rang < 0 || chemins.some((chemin) => rang >= chemin.length - 1)) return [];
+  return chemins.map((chemin) => chemin.slice(0, rang + 1).join('/'));
+}
+
+/**
+ * Par règle rangée, les dossiers à associer à un mode : les dossiers distinctifs des candidats des questions `alias-attendu` de `constats`, puis
+ * ceux que la règle associe déjà. `constats` vient de la dernière analyse : la Configuration l'appelle dans le sandbox, sans refaire le contrôle.
+ */
+export function dossiersDesQuestionsDAlias(catalogue: CatalogueDeReference, regles: readonly RegleDAlias[], constats: readonly Constat[]): { source: string; cible: string; type: RegleDAlias['type']; dossiers: string[] }[] {
+  const parCouple = new Map<string, Set<string>>();
+  for (const constat of constats) {
+    if (constat.faits.genre !== 'alias-attendu') continue;
+    const candidats = (constat.question?.candidats ?? []).flatMap(({ cle }) => { const variable = cle ? variableParCle(catalogue, cle) : undefined; return variable ? [variable] : []; });
+    const collection = candidats[0] && collectionParCle(catalogue, candidats[0].collection);
+    const distinctifs = dossiersDistinctifs(candidats);
+    if (!collection || distinctifs.length === 0) continue;
+    const couple = JSON.stringify([String(constat.faits.collection), collection.nom, constat.faits.sorte === 'couleur' ? 'COLOR' : null]);
+    parCouple.set(couple, new Set([...(parCouple.get(couple) ?? []), ...distinctifs]));
+  }
+  return regles.map(({ source, cible, type, modesDesDossiers }) => ({
+    source, cible, type,
+    dossiers: [...new Set([...(parCouple.get(JSON.stringify([source, cible, type])) ?? []), ...(modesDesDossiers ?? []).map(({ dossier }) => dossier)])].sort(),
+  }));
+}

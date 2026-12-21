@@ -93,7 +93,8 @@ export type LigneDeStructure =
   // `opacite` est l'opacité d'avant d'une couleur composée `{ color, opacity }` : `avant` en est la couleur, et l'annulation remet les deux. Une ligne sans `opacite` vise un alias simple.
   | { readonly sorte: 'alias-de-mode'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: string | null; readonly apres: string; readonly opacite?: OpaciteDeJournal }
   // Une valeur écrite en dur à la place d'un alias (un width hors de l'échelle de sizing) : `avant` est l'identifiant de la variable visée avant, `apres` la valeur posée.
-  | { readonly sorte: 'valeur-de-mode'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: string; readonly apres: number; readonly opacite?: OpaciteDeJournal }
+  // Avec `texte`, le mode portait un texte et reçoit un texte (C63, `texte-avec-espace`) : `avant` et `apres` sont les deux textes, sans alias ni opacité.
+  | { readonly sorte: 'valeur-de-mode'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: string; readonly apres: number | string; readonly texte?: true; readonly opacite?: OpaciteDeJournal }
   // Une valeur saisie remplacée par un alias (5.7-C) : `avant` est la valeur que le mode portait (couleur de 0 à 1, nombre, texte ou booléen), `apres` l'identifiant de la variable visée.
   | { readonly sorte: 'valeur-saisie'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: ValeurSaisie; readonly apres: string }
   // L'opacité aliasée d'une couleur composée, retargetée par une fusion : `avant` et `apres` sont les variables FLOAT visées ; la couleur reste celle que le mode porte.
@@ -144,6 +145,10 @@ function lireUneLigne(brut: unknown): LigneDeStructure | undefined {
     }
     case 'valeur-de-mode': {
       const opacite = lireLOpacite(brut.opacite);
+      if (brut.texte === true) {
+        return opacite === undefined && estTexte(brut.mode) && estTexte(brut.avant) && estTexte(brut.apres)
+          ? { sorte: 'valeur-de-mode', variable, nom, mode: brut.mode, avant: brut.avant, apres: brut.apres, texte: true } : undefined;
+      }
       return opacite !== null && estTexte(brut.mode) && estTexte(brut.avant) && typeof brut.apres === 'number' && Number.isFinite(brut.apres)
         ? { sorte: 'valeur-de-mode', variable, nom, mode: brut.mode, avant: brut.avant, apres: brut.apres, ...(opacite === undefined ? {} : { opacite }) } : undefined;
     }

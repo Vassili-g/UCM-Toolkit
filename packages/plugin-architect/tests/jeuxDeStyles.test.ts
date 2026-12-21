@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 
 import { SANS_CHOIX_DE_JEUX, type CatalogueDeReference, type ChoixDesJeux, type Constat, type StyleDeTexteLu, type StyleLocalLu } from '@ucm-kit/core/controles';
-import { CLE_ARCHITECTURE_DU_FICHIER, CLES_D_ARCHITECT, ESPACE_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { CLE_ARCHITECTURE_DU_FICHIER, CLES_D_ARCHITECT, ESPACE_ARCHITECT, erreursDeCarte, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
 import { lireLeChoixDesJeuxRange } from '../src/ecriture/configuration';
 import type { PluginMessage } from '../src/messages';
@@ -15,8 +15,8 @@ import { commencerUneAnalyse, journalDesChangements, curseurDeLAnalyse, reinitia
 import { traiter } from '../src/sandbox/configuration';
 import type { Contexte } from '../src/sandbox/contexte';
 import { ACCES_DE_FIGMA, oublierLaLectureGardee, traiterAvec, type Acces } from '../src/sandbox/structure';
-import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure } from '../src/ui/structure/carte';
-import { lireLesConstats } from '../src/ui/structure/lecture';
+import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure, carteDeModes } from '../src/ui/structure/carte';
+import { lireLesConstats, lireLesCorrections } from '../src/ui/structure/lecture';
 import { lireLesCategories } from '../src/ui/tokens/categories';
 import { collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
 import { accesDeStructure } from './outils/accesDeStructure';
@@ -180,10 +180,11 @@ test('D1 cliquer Garder sur la correction range le jeu dans Figma et retire sa c
 test('sans case cochée, le mode Tokens ne dit rien ; cochées, seul le style reçoit une correction', async () => {
   assert.deepEqual(ecarts((await lire({ choixDesJeux: () => SANS_CHOIX_DE_JEUX })).message), []);
   const { message } = await lire({ choixDesJeux: () => choisi });
-  assert.deepEqual(ecarts(message).map(({ faits }) => [faits.genre, faits.style ?? faits.variable]), [['style-hors-du-jeu', 'Tablette/Titre/Grand'], ['texte-avec-espace', 'Textes/Contenu/bouton/envoyer']]);
-  assert.equal(message.corrections.length, 1);
+  assert.deepEqual(ecarts(message).map(({ faits }) => [faits.genre, faits.style ?? faits.chemin]), [['style-hors-du-jeu', 'Tablette/Titre/Grand'], ['texte-avec-espace', 'Textes/Contenu/bouton/envoyer']]);
+  assert.equal(message.corrections.length, 2);
   assert.equal(ecarts(message)[0].correction?.id, message.corrections[0].id);
   assert.equal(ecarts(message)[1].correction, undefined);
+  assert.equal(ecarts(message)[1].corrections?.[0].id, message.corrections[1].id);
   assert.equal(ecarts(message).every((constat) => constat.question === undefined), true);
 });
 
@@ -291,15 +292,20 @@ test('une graisse liée se dit par sa variable, trois valeurs différentes ne d�
   assert.equal(premiere.texte.includes('Les autres styles'), false);
 });
 
-test('la carte du texte a sa phrase, son geste et ses deux boutons, rangée dans Textes, sans pastille', async () => {
+test('la carte du texte a sa phrase, son geste, sa ligne cochée et son bouton Garder, rangée dans Textes', async () => {
   const { message } = await lire({ choixDesJeux: () => ({ ...choisi, champs: [] }) });
-  const constat = ecarts(message)[0];
-  const { lue, carte, texte } = await carteDe(constat, message.constats);
+  const lues = lireLesCorrections(message.corrections, noms, message.constats);
+  assert.equal(lues.modes.length, 1);
+  const [lue] = lues.modes;
   assert.equal(lue.groupe, 'textes');
-  for (const phrase of ['Le texte de cette variable finit par une espace dans le mode Clair. Vous avez choisi des textes sans espace au début ni à la fin.', 'Retirez l’espace dans la fenêtre Variables ou cliquez sur « Garder cette espace » si elle est voulue']) assert.ok(texte.includes(phrase), phrase);
-  assert.deepEqual(carte.actions!.map(({ id, libelle }) => [id, libelle]), [[ACTIONS_DE_STRUCTURE.ouvrirLaFiche, 'Ouvrir la fiche'], [ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder cette espace']]);
+  assert.equal(lue.cocheeParDefaut, true);
+  assert.equal(lue.variable, 'Textes/Contenu/bouton/envoyer');
+  const carte = carteDeModes(lue, { inactif: false, cochees: new Set(lue.lignes.map(({ id }) => id)) });
+  const texte = JSON.stringify(carte);
+  for (const phrase of ['Le texte de cette variable finit par une espace dans le mode Clair. Vous avez choisi des textes sans espace au début ni à la fin.', 'Cochez les modes où retirer l’espace, puis cliquez sur Appliquer, ou cliquez sur « Garder cette espace » si elle est voulue', '« Envoyer   »', '« Envoyer »']) assert.ok(texte.includes(phrase), phrase);
+  assert.deepEqual(carte.actions!.map(({ id, libelle }) => [id, libelle]), [[ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder cette espace']]);
   assert.equal(/"signe":"(theme|primitives|brands|utility|components|layout)"/u.test(texte), false);
-  assert.equal(lue.variable?.nom, 'Textes/Contenu/bouton/envoyer');
+  assert.deepEqual(erreursDeCarte(carte), []);
 });
 
 test('les deux cartes comptent dans la catégorie Textes du mode Tokens', async () => {
@@ -307,8 +313,9 @@ test('les deux cartes comptent dans la catégorie Textes du mode Tokens', async 
   const textes = lireLesCategories({ nomenclature: null, constats: message.constats, corrections: message.corrections, noms, partielle: false, horsUcm: true }).filter(({ id }) => id === 'textes');
   assert.equal(textes.length, 1);
   // Les trois styles du fichier de test gardent des champs en dur : leurs C95 sont dans la même catégorie.
-  assert.deepEqual(textes[0].cartes.filter((carte) => carte.sorte === 'constat').map((carte) => carte.sorte), ['constat']);
-  assert.equal(textes[0].cartes.filter((carte) => carte.sorte === 'correction').length, 1);
+  // Le style et le texte à espace ont chacun une correction : plus aucune carte de constat sans proposition.
+  assert.deepEqual(textes[0].cartes.filter((carte) => carte.sorte === 'constat').map((carte) => carte.sorte), []);
+  assert.equal(textes[0].cartes.filter((carte) => carte.sorte === 'correction').length, 2);
   assert.equal(textes[0].nombre, 5);
 });
 
@@ -395,7 +402,7 @@ const exceptionsRangees: ChoixDesJeux = { ...choisi, exceptions: [{ style: 'Tabl
 test('5.17 : le style et le texte gardés sont dans les gardés du message, plus dans les constats à faire', async () => {
   const { message } = await lire({ choixDesJeux: () => exceptionsRangees });
   assert.deepEqual(ecarts(message), []);
-  assert.deepEqual(gardesDeJeu(message).map(({ faits }) => [faits.genre, faits.style ?? faits.variable, faits.garde]), [
+  assert.deepEqual(gardesDeJeu(message).map(({ faits }) => [faits.genre, faits.style ?? faits.chemin, faits.garde]), [
     ['style-hors-du-jeu', 'Tablette/Titre/Grand', 'oui'], ['texte-avec-espace', 'Textes/Contenu/bouton/envoyer', 'oui'],
   ]);
 });

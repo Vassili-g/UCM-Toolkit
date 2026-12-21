@@ -60,7 +60,7 @@ export type MessageDeConfiguration =
   /** `collections` : seulement en structure libre, celles du fichier et de la library retenue. */
   | { type: 'configuration'; library: LibraryConfiguree | null; candidates: readonly LibraryConfiguree[]; niveau: NiveauDAccessibilite; reglesDUsage?: boolean; collections?: readonly CollectionConfiguree[]; composant?: ChoixDeComposant | null; composants?: readonly ChoixDeComposant[]; choixDuFichier?: readonly string[]; variantes?: ReturnType<typeof variantesLibresAConfigurer>; fonction?: ReturnType<typeof fonctionAConfigurer> }
   /** `proposees` : absent quand la réponse suit un rangement, l'écran garde alors la liste qu'il a reçue. Hors structure libre, les deux listes sont vides. */
-  | { type: 'regles-d-alias'; rangees: readonly RegleDAlias[]; proposees?: readonly RegleProposee[]; comptes?: readonly { source: string; type: RegleDAlias['type']; alias: number; sur: number }[];
+  | { type: 'regles-d-alias'; rangees: readonly RegleDAlias[]; dossiersDesAlias?: readonly { source: string; cible: string; type: RegleDAlias['type']; dossiers: readonly string[] }[]; proposees?: readonly RegleProposee[]; comptes?: readonly { source: string; type: RegleDAlias['type']; alias: number; sur: number }[];
     /** Les paires de groupes à comparer (5.7-D), avec les choix rangés ; absents quand la réponse suit le rangement d'une règle d'alias. */
     paires?: readonly PaireProposee[]; choixDePaires?: readonly ChoixDePaire[];
     /** Les jeux de styles et le compte de chaque champ (5.14), absents quand la réponse suit un rangement ; `espaces` : les valeurs de texte qui commencent ou finissent par une espace. */

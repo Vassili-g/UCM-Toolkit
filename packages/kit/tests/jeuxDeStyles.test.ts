@@ -212,23 +212,30 @@ const textes = [
   { cle: 't-alias', nom: 'Contenu/bouton/autre', collection: 'Textes', type: 'STRING' as const, etat: 'presente' as const, valeurs: { m1: { alias: 't-envoyer' } } },
 ];
 
-test('une valeur de texte avec une espace donne une carte par mode, et le compte compte les valeurs', () => {
+test('une variable avec une espace donne une carte et une correction par mode, et le compte compte les valeurs', () => {
   assert.equal(compterLesEspaces(catalogue(textes)), 3);
   const constats = controlerLesEspaces(catalogue(textes), choix({ espaces: true }));
-  assert.deepEqual(constats.map(({ code, type, famille, faits }) => [code, type, famille, faits.genre, faits.variable, faits.mode, faits.debut, faits.fin]), [
-    ['C63', 'verifier', 'liaisons', 'texte-avec-espace', 'Textes/Contenu/bouton/envoyer', 'Clair', 'non', 'oui'],
-    ['C63', 'verifier', 'liaisons', 'texte-avec-espace', 'Textes/Contenu/bouton/fermer', 'Clair', 'oui', 'non'],
-    ['C63', 'verifier', 'liaisons', 'texte-avec-espace', 'Textes/Contenu/bouton/fermer', 'Sombre', 'oui', 'non'],
+  assert.deepEqual(constats.map(({ id, code, type, famille, faits }) => [id, code, type, famille, faits.genre, faits.chemin, faits.modes, faits.nombreDeModes, faits.debut, faits.fin]), [
+    ['C63:t-envoyer:texte-avec-espace', 'C63', 'verifier', 'liaisons', 'texte-avec-espace', 'Textes/Contenu/bouton/envoyer', 'Clair', 1, 'non', 'oui'],
+    ['C63:t-debut:texte-avec-espace', 'C63', 'verifier', 'liaisons', 'texte-avec-espace', 'Textes/Contenu/bouton/fermer', 'Clair, Sombre', 2, 'oui', 'non'],
   ]);
   assert.equal(constats[0].faits.cle, 't-envoyer');
+  assert.equal(constats[0].faits.variable, 'Contenu/bouton/envoyer');
   assert.equal(constats[0].correction, undefined);
+  assert.deepEqual(constats.flatMap(({ corrections }) => (corrections ?? []).map(({ sorte, cible, avant, apres, aRelire }) => [sorte, cible.variable, cible.mode, avant, apres.cle, apres.valeur, aRelire.valeurSaisie])), [
+    ['alias-de-mode', 't-envoyer', 'm1', null, undefined, 'Envoyer', 'Envoyer  '],
+    ['alias-de-mode', 't-debut', 'm1', null, undefined, 'Fermer', ' Fermer'],
+    ['alias-de-mode', 't-debut', 'm2', null, undefined, 'Fermer', ' Fermer'],
+  ]);
 });
 
-test('une exception retire la carte de sa variable et de son mode seulement, et la règle décochée ne juge rien', () => {
+test('une exception retire un mode de sa variable seulement, et la règle décochée ne juge rien', () => {
   const exceptions = [{ variable: 'Textes/Contenu/bouton/fermer', mode: 'Clair' }];
-  assert.deepEqual(controlerLesEspaces(catalogue(textes), choix({ espaces: true, exceptions })).map(({ faits }) => [faits.variable, faits.mode]), [
-    ['Textes/Contenu/bouton/envoyer', 'Clair'], ['Textes/Contenu/bouton/fermer', 'Sombre'],
+  const constats = controlerLesEspaces(catalogue(textes), choix({ espaces: true, exceptions }));
+  assert.deepEqual(constats.map(({ faits }) => [faits.chemin, faits.modes, faits.nombreDeModes]), [
+    ['Textes/Contenu/bouton/envoyer', 'Clair', 1], ['Textes/Contenu/bouton/fermer', 'Sombre', 1],
   ]);
+  assert.deepEqual(constats[1].corrections?.map(({ id, cible }) => [id, cible.mode]), [['C63:t-debut:texte-avec-espace:m2', 'm2']]);
   assert.deepEqual(controlerLesEspaces(catalogue(textes), choix({ espaces: false })), []);
 });
 
@@ -275,9 +282,12 @@ test('avec « gardes », une exception de style et une exception d’espace rend
 
   const gardeeDEspace = [{ variable: 'Textes/Contenu/bouton/fermer', mode: 'Clair' }];
   const espaces = controlerLesEspaces(catalogue(textes), choix({ espaces: true, exceptions: gardeeDEspace }), { gardes: true });
-  assert.deepEqual(espaces.map(({ faits }) => [faits.variable, faits.mode, faits.garde]), [
-    ['Textes/Contenu/bouton/envoyer', 'Clair', undefined], ['Textes/Contenu/bouton/fermer', 'Clair', 'oui'], ['Textes/Contenu/bouton/fermer', 'Sombre', undefined],
+  assert.deepEqual(espaces.map(({ id, faits }) => [id, faits.chemin, faits.modes, faits.garde]), [
+    ['C63:t-envoyer:texte-avec-espace', 'Textes/Contenu/bouton/envoyer', 'Clair', undefined],
+    ['C63:t-debut:texte-avec-espace', 'Textes/Contenu/bouton/fermer', 'Sombre', undefined],
+    ['C63:t-debut:texte-avec-espace:garde', 'Textes/Contenu/bouton/fermer', 'Clair', 'oui'],
   ]);
+  assert.equal(espaces[2].corrections, undefined);
 });
 
 test('une exception dont l’écart a disparu ne rend rien, même avec « gardes »', () => {

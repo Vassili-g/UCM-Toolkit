@@ -721,6 +721,8 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
       choixDesJeux = { ...choixDesJeux, modesDesDossiers };
       versSandbox({ type: 'ranger-modes-des-jeux', modesDesDossiers });
     };
+    // Ce qui s'affiche est ce qui est rangé : la proposition se range dès que la section la montre, et le designer la décoche.
+    if (!modesDesJeux.hidden && choixDesJeux.modesDesDossiers === undefined && proposes.length > 0) envoyer(proposes);
     coche.addEventListener('change', () => envoyer(coche.checked ? proposes : []));
     const phrase = document.createElement('span'); phrase.className = 'config-phrase';
     const select = document.createElement('select');
@@ -829,6 +831,21 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     }
     const nomDeCollection = (nom: string): HTMLElement => { const code = document.createElement('code'); code.className = 'config-nom'; code.textContent = nom; return code; };
     const envoyer = (): void => versSandbox({ type: 'ranger-regles-d-alias', regles: reglesCochees });
+    /** Les associations que la ligne pré-remplit : un dossier dont le dernier segment est le nom d'un mode de la source. */
+    const associationsProposees = (r: RegleDAlias): { dossier: string; mode: string }[] => {
+      const modes = collectionsDesModes.find(c => c.nom === r.source)?.modes ?? [];
+      const dossiers = (message.dossiersDesAlias ?? []).find(d => memeRegle(d, r))?.dossiers ?? [];
+      return dossiers.flatMap(d => { const mode = modes.find(m => m.nom === d.split('/').at(-1))?.id; return mode ? [{ dossier: d, mode }] : []; });
+    };
+    // Ce que la section montre est ce qui est rangé : une proposition se range à son premier affichage, et le designer la change par la liste.
+    let proposeesARanger = false;
+    reglesCochees = reglesCochees.map(c => {
+      const proposees = c.modesDesDossiers === undefined ? associationsProposees(c) : [];
+      if (proposees.length === 0) return c;
+      proposeesARanger = true;
+      return { ...c, modesDesDossiers: proposees };
+    });
+    if (proposeesARanger) envoyer();
     listeDesReglesDAlias.replaceChildren(...[...groupes.values()].flatMap((regles) => {
       const regle = regles[0];
       const ligne = document.createElement('label');
@@ -849,7 +866,20 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
       const compte = message.comptes?.find((c) => c.source === regle.source && c.type === regle.type);
       detail.textContent = TEXTES.detailDeLaRegleDAlias(regles.length === 1 ? regle.alias : compte?.alias ?? 0, regle.sur);
       ligne.append(coche, phrase, detail);
-      if (regles.length === 1) return [ligne];
+      const associations = (message.dossiersDesAlias ?? []).filter(r => deLaSource(r)).flatMap(r => {
+        const modes = collectionsDesModes.find(c => c.nom === r.source)?.modes ?? [];
+        return r.dossiers.map(dossier => {
+          const rangee = reglesCochees.find(c => memeRegle(c, r));
+          const mode = (rangee?.modesDesDossiers ?? []).find(a => a.dossier === dossier)?.mode ?? '';
+          return ligneDAssociationDeMode(dossier, modes, mode, choisi => {
+            reglesCochees = reglesCochees.map(c => memeRegle(c, r) ? { ...c, modesDesDossiers: [
+              ...(c.modesDesDossiers ?? []).filter(a => a.dossier !== dossier), ...(choisi ? [{ dossier, mode: choisi }] : []),
+            ] } : c);
+            envoyer();
+          }, '');
+        });
+      });
+      if (regles.length === 1) return [ligne, ...associations];
       const cibles = document.createElement('div'); cibles.className = 'config-liste';
       cibles.append(...regles.map((cible) => {
         const ligne = document.createElement('label'); ligne.className = 'config-ligne config-groupe';
@@ -866,7 +896,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
         const compte = document.createElement('span'); compte.className = 'config-detail'; compte.textContent = TEXTES.compteDeLaCible(cible.alias);
         ligne.append(caseCible, nom, compte); return ligne;
       }));
-      return [ligne, cibles];
+      return [ligne, cibles, ...associations];
     }));
   }
 

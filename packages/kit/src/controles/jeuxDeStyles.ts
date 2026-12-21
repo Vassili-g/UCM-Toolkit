@@ -15,10 +15,12 @@
  * lit pas ne juge pas son jeu. Quand plus de la moitié des styles d'un jeu ont la même valeur, seuls les autres styles reçoivent une
  * carte ; sinon aucun côté n'est juste et chaque style reçoit la sienne.
  *
- * La règle des espaces (`ChoixDesJeux.espaces`) rend un C63 `texte-avec-espace` par valeur de texte, par mode, qui commence ou finit par
- * une espace, sur les variables STRING du fichier (une variable de library ne se juge pas ici). Les exceptions se rangent dans le choix :
- * un style et un champ, ou une variable et un mode. Les espaces ne portent pas de correction. Un écart de jeu reçoit la valeur ou
- * la variable des autres styles quand ils sont tous d'accord. La correction change le rendu et arrive décochée.
+ * La règle des espaces (`ChoixDesJeux.espaces`) rend un C63 `texte-avec-espace` par variable STRING du fichier dont un mode commence ou
+ * finit par une espace (une variable de library ne se juge pas ici). Le constat liste ses modes et porte une correction par mode : le
+ * texte sans espace au bord, le seul candidat. Un texte fait d'espaces n'a pas de correction, car la retirer le viderait. Les exceptions se
+ * rangent dans le choix : un style et un champ, ou une variable et un mode. Un écart de jeu reçoit la valeur ou la variable des autres
+ * styles quand ils sont tous d'accord, et sa correction change le rendu : elle arrive décochée. Le retrait d'une espace ne change que
+ * l'espace signalée : elle arrive cochée.
  */
 import type { StyleDeTexteLu, StyleLocalLu } from './styles.js';
 import { memeLongueur, pixelsDeLaLongueur, lireUneCouleur, valeursParMode } from './styles.js';
@@ -244,13 +246,13 @@ export function controlerLesJeuxDeStyles(styles: readonly StyleLocalLu[], choix:
 const ESPACE_AU_BORD = /^\p{Zs}|\p{Zs}$/u;
 
 /** Les valeurs de texte à juger : une par variable STRING du fichier et par mode, avec le nom entier de la variable et le nom du mode. */
-function textesDuFichier(catalogue: CatalogueDeReference): { variable: VariableDuCatalogue; mode: string; texte: string }[] {
+function textesDuFichier(catalogue: CatalogueDeReference): { variable: VariableDuCatalogue; modeId: string; mode: string; texte: string }[] {
   return catalogue.variables.flatMap((variable) => {
     if (variable.type !== 'STRING' || variable.etat !== 'presente' || variable.distante === true) return [];
     const modes = collectionParCle(catalogue, variable.collection)?.modes ?? [];
     return modes.flatMap(({ id, nom }) => {
       const valeur = variable.valeurs?.[id];
-      return valeur !== undefined && 'valeur' in valeur && typeof valeur.valeur === 'string' ? [{ variable, mode: nom, texte: valeur.valeur }] : [];
+      return valeur !== undefined && 'valeur' in valeur && typeof valeur.valeur === 'string' ? [{ variable, modeId: id, mode: nom, texte: valeur.valeur }] : [];
     });
   });
 }
@@ -258,17 +260,46 @@ function textesDuFichier(catalogue: CatalogueDeReference): { variable: VariableD
 /** Le nombre de valeurs de texte qui commencent ou finissent par une espace, exceptions comprises. */
 export const compterLesEspaces = (catalogue: CatalogueDeReference): number => textesDuFichier(catalogue).filter(({ texte }) => ESPACE_AU_BORD.test(texte)).length;
 
-/** Les C63 `texte-avec-espace` : un par valeur, dans l'ordre du catalogue puis des modes. `gardes` : comme pour les jeux de styles. */
+/** Le texte sans les séparateurs \p{Zs} du début et de la fin. */
+const sansEspaceAuBord = (texte: string): string => texte.replace(/^\p{Zs}+|\p{Zs}+$/gu, '');
+
+/**
+ * Les C63 `texte-avec-espace` : un par variable, dans l'ordre du catalogue, avec ses modes dans l'ordre de la collection. Une correction par
+ * mode retire l'espace. `variable` est le nom que Figma donne à la variable (l'écriture le relit) et `chemin` son nom entier, que l'exception range. `gardes` : un second constat par variable, marqué gardé, pour les modes dont l'exception est rangée (jamais de correction).
+ */
 export function controlerLesEspaces(catalogue: CatalogueDeReference, choix: ChoixDesJeux, options: { readonly gardes?: boolean } = {}): Constat[] {
   if (catalogue.architecture !== 'libre' || !choix.espaces) return [];
-  return textesDuFichier(catalogue).filter(({ texte }) => ESPACE_AU_BORD.test(texte)).flatMap(({ variable, mode, texte }) => {
+  const parVariable = new Map<string, { variable: VariableDuCatalogue; textes: ReturnType<typeof textesDuFichier> }>();
+  for (const texte of textesDuFichier(catalogue).filter((lu) => ESPACE_AU_BORD.test(lu.texte))) {
+    const deLaVariable = parVariable.get(texte.variable.cle) ?? { variable: texte.variable, textes: [] };
+    deLaVariable.textes.push(texte);
+    parVariable.set(texte.variable.cle, deLaVariable);
+  }
+  return [...parVariable.values()].flatMap(({ variable, textes }) => {
     const nom = cheminDe(catalogue, variable);
-    const gardee = choix.exceptions.some((exception) => !estUneException(exception) && 'variable' in exception && exception.variable === nom && exception.mode === mode);
-    if (gardee && options.gardes !== true) return [];
-    return [{
-      id: `C63:${variable.cle}:texte-avec-espace:${mode}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
-      faits: { genre: 'texte-avec-espace', variable: nom, cle: variable.cle, mode, debut: /^\p{Zs}/u.test(texte) ? 'oui' : 'non', fin: /\p{Zs}$/u.test(texte) ? 'oui' : 'non', ...(gardee ? FAIT_GARDE : {}) },
-    } satisfies Constat];
+    const estGardee = ({ mode }: { mode: string }): boolean => choix.exceptions.some((exception) => !estUneException(exception) && 'variable' in exception && exception.variable === nom && exception.mode === mode);
+    const constat = (lus: typeof textes, gardee: boolean): Constat => {
+      const id = `C63:${variable.cle}:texte-avec-espace${gardee ? ':garde' : ''}`;
+      const corrections: Correction[] = gardee ? [] : lus.flatMap(({ modeId, mode, texte }): Correction[] => {
+        const sans = sansEspaceAuBord(texte);
+        return sans === '' ? [] : [{
+          id: `${id}:${modeId}`, sorte: 'alias-de-mode', cible: { variable: variable.cle, mode: modeId }, avant: null,
+          apres: { nom: sans, valeur: sans },
+          aRelire: { axes: { mode }, regle: 'Le texte de ce mode, sans l’espace du début ni de la fin.', avant: null, valeurSaisie: texte },
+        }];
+      });
+      return {
+        id, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
+        faits: {
+          genre: 'texte-avec-espace', variable: variable.nom, chemin: nom, cle: variable.cle, modes: lus.map(({ mode }) => mode).join(', '), nombreDeModes: lus.length,
+          debut: lus.some(({ texte }) => /^\p{Zs}/u.test(texte)) ? 'oui' : 'non', fin: lus.some(({ texte }) => /\p{Zs}$/u.test(texte)) ? 'oui' : 'non', ...(gardee ? FAIT_GARDE : {}),
+        },
+        ...(corrections.length === 0 ? {} : { corrections }),
+      };
+    };
+    const aFaire = textes.filter((lu) => !estGardee(lu));
+    const gardes = textes.filter(estGardee);
+    return [...(aFaire.length === 0 ? [] : [constat(aFaire, false)]), ...(gardes.length === 0 || options.gardes !== true ? [] : [constat(gardes, true)])];
   });
 }
 

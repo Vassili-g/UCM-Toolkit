@@ -76,6 +76,9 @@ test('R6 Configuration pré-coche les noms égaux et envoie les associations con
   const ligne = b.panneau().querySelectorAll('.config-ligne').find(l => l.textContent.includes('Les dossiers de styles suivent'))!;
   const coche = ligne.querySelector('input')!;
   assert.equal(coche.checked, true);
+  // La proposition affichée est rangée sans attendre un geste.
+  const premier = envoyes.find(e => JSON.stringify(e).includes('ranger-modes-des-jeux'));
+  assert.ok(JSON.stringify(premier).includes('petit'));
   coche.checked = true; coche.dispatchEvent(new Event('change'));
   assert.ok(JSON.stringify(envoyes.at(-1)).includes('ranger-modes-des-jeux'));
   assert.ok(JSON.stringify(envoyes.at(-1)).includes('petit'));
