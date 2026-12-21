@@ -18,7 +18,7 @@ Agents : Codex `gpt-6.1-sol` effort `medium` pour un lot isolé aux tests clairs
   - Dépend de : 1.1. Agent : Codex, effort `medium`.
 - [x] 1.4 (07c35901) R3. `pairesDeGroupesAProposer` écarte deux dossiers sœurs quand une paire de premier niveau couvre déjà leurs noms.
   - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`. Dépend de : 1.1, même fichier. Agent : Codex, effort `medium`.
-- [ ] 1.5 (en cours : implementeur-exigeant) R4. Une question « mots collés » seulement si le fichier sépare ailleurs les mêmes mots ; les fautes passent avant les mots collés sous le plafond de 10.
+- [x] 1.5 (06e72da2) R4. Une question « mots collés » seulement si le fichier sépare ailleurs les mêmes mots ; les fautes passent avant les mots collés sous le plafond de 10.
   - Fichiers : `packages/kit/src/referentiel/questions.ts`, lu par Nomenclature et par Harmonisation. Dépend de : rien. Agent : Codex, effort `high`.
 - [x] 1.6 R1. Le rapport téléchargé du mode Tokens écrit ses constats et ses gardés, par le dernier message de structure (5a54451e).
   - Fichiers : `packages/plugin-architect/src/ui/telechargement.ts`, `packages/plugin-architect/src/ui/structure/rapport.ts`. Dépend de : rien. Agent : Codex, effort `medium`.
