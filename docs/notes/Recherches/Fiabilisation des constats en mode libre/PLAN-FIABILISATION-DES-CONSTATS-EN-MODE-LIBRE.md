@@ -74,7 +74,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
   - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`, `packages/plugin-architect/src/ecriture/structure.ts`. Dépend de : 1.4, même fichier. Agent : Codex, effort `high`.
 - [x] 4.2 (9be79eb5) R10. Correction décochée vers la valeur ou la variable des autres jeux quand `autresDAccord` vaut `oui`.
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts`, l'écriture des liaisons de style de `ecriture/structure.ts`. Dépend de : rien. Agent : Codex, effort `high`.
-- [ ] 4.3 (en cours : Codex) R9. Une carte par variable pour une valeur à espace, et la correction « Retirer l'espace ».
+- [x] 4.3 (3d0964ab) R9. Une carte par variable pour une valeur à espace, et la correction « Retirer l'espace ».
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts` (`controlerLesEspaces`). Dépend de : 4.2 (même fichier). Agent : Codex, effort `medium`.
 - [x] 4.4 (dd3a1583) R12. Nom compatible CSS proposé pour un nom publié hors de `[a-z0-9_-]`, correction décochée.
   - Fichiers : `packages/kit/src/nommage/calcul.ts`, Nomenclature d'Architect. Dépend de : `35e3b7a2` (L12 de P46). Agent : Codex, effort `medium`.
@@ -94,7 +94,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
 
 ## Étape 6. Candidat du dossier de palette
 
-- [ ] 6.1 (en cours : Codex) R11. Le candidat du dossier de palette associé au mode devient une correction décochée. Comparer le nom du dossier au nom du mode lirait un nom, ce que Q1 interdit : l'association d'un dossier de palette à un mode passe par la même ligne « tel dossier suit tel mode » que 5.1, ajoutée à la règle d'alias, pré-remplie quand les noms sont égaux (Q12).
+- [x] 6.1 (3d0964ab) R11. Le candidat du dossier de palette associé au mode devient une correction décochée. Comparer le nom du dossier au nom du mode lirait un nom, ce que Q1 interdit : l'association d'un dossier de palette à un mode passe par la même ligne « tel dossier suit tel mode » que 5.1, ajoutée à la règle d'alias, pré-remplie quand les noms sont égaux (Q12).
   - Fichiers : `packages/kit/src/controles/aliasEntreCollections.ts`. Dépend de : 5.1 (forme de l'association), lots L7 et L8 de P46. Agent : Codex, effort `medium`.
 
 ## Étape 7. Vérification et publication
