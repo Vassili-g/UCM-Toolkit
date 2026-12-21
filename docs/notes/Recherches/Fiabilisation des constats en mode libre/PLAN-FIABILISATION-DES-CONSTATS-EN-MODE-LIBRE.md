@@ -39,7 +39,7 @@ Le rapport du mode Tokens téléchargé le 19 décembre sur la library de réfé
   - Dépend de : 2.2. Agent : la conversation principale.
 - [x] 2.4 (5e7eddb3) Rejeu sur deux ou trois design systems publics dont les tokens sont publiés (par exemple Material 3, Carbon, Primer), montés en fixtures avec leur licence. Un constat sur une library sans défaut est un faux positif ; le rejeu prouve aussi qu'aucune règle ne lit un nom.
   - Dépend de : rien. Agent : `implementeur`. Primer et Spectrum sont montés ; Carbon et Material 3 ne publient pas de tokens lisibles. Renommer chaque segment en gardant la structure ne change aucun constat. Le rejeu donne les cases 2.5 et 2.6.
-- [ ] 2.5 (en cours : Codex) Couleurs transparentes voulues. Primer reçoit 37 cartes `couleur-transparente` et Spectrum 6, pour des transparences voulues. Une variable transparente dans tous les modes qui est un alias d'une variable elle-même transparente n'a plus de carte : seule la variable d'origine de la chaîne en a une, qui compte les variables qui la citent. Le test de `packages/plugin-architect/tests/dsPublicsEnStructureLibre.test.ts` donne les nouveaux comptes.
+- [x] 2.5 (c93fdc0d) Couleurs transparentes voulues. Primer reçoit 37 cartes `couleur-transparente` et Spectrum 6, pour des transparences voulues. Une variable transparente dans tous les modes qui est un alias d'une variable elle-même transparente n'a plus de carte : seule la variable d'origine de la chaîne en a une, qui compte les variables qui la citent. Le test de `packages/plugin-architect/tests/dsPublicsEnStructureLibre.test.ts` donne les nouveaux comptes.
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts` (`controlerLesCouleursTransparentes`). Dépend de : 4.2 (même fichier). Agent : Codex, effort `medium`.
 - [x] 2.6 (fa4b6123) Paire de groupes proposée à tort. Sur Primer, `pairesDeGroupesAProposer` propose `bgColor` contre `borderColor` (29 noms communs sur 34), deux familles de propriétés et non deux variantes d'un même thème. Le lot cherche un critère de structure qui écarte ce cas sans lire de nom, par exemple des alias qui traversent les deux groupes ou des valeurs qui diffèrent dans chaque mode, et le mesure sur Primer, Spectrum et la library de référence.
   - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`. Dépend de : 4.1 (même fichier). Agent : Codex, effort `medium`.
@@ -74,7 +74,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
   - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`, `packages/plugin-architect/src/ecriture/structure.ts`. Dépend de : 1.4, même fichier. Agent : Codex, effort `high`.
 - [x] 4.2 (9be79eb5) R10. Correction décochée vers la valeur ou la variable des autres jeux quand `autresDAccord` vaut `oui`.
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts`, l'écriture des liaisons de style de `ecriture/structure.ts`. Dépend de : rien. Agent : Codex, effort `high`.
-- [ ] 4.3 R9. Une carte par variable pour une valeur à espace, et la correction « Retirer l'espace ».
+- [ ] 4.3 (en cours : Codex) R9. Une carte par variable pour une valeur à espace, et la correction « Retirer l'espace ».
   - Fichiers : `packages/kit/src/controles/jeuxDeStyles.ts` (`controlerLesEspaces`). Dépend de : 4.2 (même fichier). Agent : Codex, effort `medium`.
 - [x] 4.4 (dd3a1583) R12. Nom compatible CSS proposé pour un nom publié hors de `[a-z0-9_-]`, correction décochée.
   - Fichiers : `packages/kit/src/nommage/calcul.ts`, Nomenclature d'Architect. Dépend de : `35e3b7a2` (L12 de P46). Agent : Codex, effort `medium`.
@@ -85,7 +85,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
 
 - [x] 5.1 (86e31535) Maquette de la déclaration E : case « Les jeux suivent les modes de {collection} » pré-cochée quand les noms sont égaux, association d'un jeu à un mode à la main sinon, et carte de correction d'un jeu (Q1 de la recherche). Elle montre aussi la question du champ lié au groupe d'un autre style (R14).
   - Dépend de : rien. Agent : la conversation principale. Maquette : [MAQUETTE-5.1-JEUX-ET-MODES.html](./Maquettes/MAQUETTE-5.1-JEUX-ET-MODES.html), validée le 21 décembre avec ses recommandations (Q10 à Q13 de la recherche).
-- [ ] 5.2 (en cours : Codex) R6. Correction décochée (Q10) qui lie les champs des styles d'un jeu à la variable désignée par la règle des jeux et des modes et par le scope ; une question pour deux candidats. Aucun mot du nom n'est lu. Sur le rapport du 19 décembre, la règle ferme 42 des 108 cartes C95 de texte ; le dossier commun au style et à la variable ne sert qu'à pré-remplir l'association (Q6). Une carte par jeu, qui nomme ses styles (Q13), et la phrase qui dit que le mode du cadre choisit la valeur une fois le champ lié.
+- [x] 5.2 (c93fdc0d) R6. Correction décochée (Q10) qui lie les champs des styles d'un jeu à la variable désignée par la règle des jeux et des modes et par le scope ; une question pour deux candidats. Aucun mot du nom n'est lu. Sur le rapport du 19 décembre, la règle ferme 42 des 108 cartes C95 de texte ; le dossier commun au style et à la variable ne sert qu'à pré-remplir l'association (Q6). Une carte par jeu, qui nomme ses styles (Q13), et la phrase qui dit que le mode du cadre choisit la valeur une fois le champ lié.
   - Fichiers : `packages/kit/src/controles/styles.ts`, `packages/kit/src/controles/jeuxDeStyles.ts`, la Configuration de l'onglet Library. Dépend de : 5.1, 1.7, Q6. Agent : `implementeur-exigeant`.
 - [ ] 5.3 R13. Constat « à vérifier » quand des jeux de styles portent les mêmes liaisons.
   - Dépend de : 5.2. Agent : Codex, effort `medium`.
@@ -94,7 +94,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
 
 ## Étape 6. Candidat du dossier de palette
 
-- [ ] 6.1 R11. Le candidat du dossier de palette associé au mode devient une correction décochée. Comparer le nom du dossier au nom du mode lirait un nom, ce que Q1 interdit : l'association d'un dossier de palette à un mode passe par la même ligne « tel dossier suit tel mode » que 5.1, ajoutée à la règle d'alias, pré-remplie quand les noms sont égaux (Q12).
+- [ ] 6.1 (en cours : Codex) R11. Le candidat du dossier de palette associé au mode devient une correction décochée. Comparer le nom du dossier au nom du mode lirait un nom, ce que Q1 interdit : l'association d'un dossier de palette à un mode passe par la même ligne « tel dossier suit tel mode » que 5.1, ajoutée à la règle d'alias, pré-remplie quand les noms sont égaux (Q12).
   - Fichiers : `packages/kit/src/controles/aliasEntreCollections.ts`. Dépend de : 5.1 (forme de l'association), lots L7 et L8 de P46. Agent : Codex, effort `medium`.
 
 ## Étape 7. Vérification et publication
