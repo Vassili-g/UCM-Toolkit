@@ -46,8 +46,8 @@ D25 n'a pas de constat : la règle devrait lire le nom d'une variable. Le design
   - Fichiers : `packages/kit/src/lecteurs/avertissements-export.mjs`, `diagnostic-parite.mjs`, `packages/cli/src/controle-repository.mjs`, `packages/cli/aides/comptage-dependances.md`. Dépend de : 3.2 (même fichier de diagnostics). Agent : Codex, effort `medium`.
 - [ ] 3.4 D3. `ucm guide` imprime la vue résolue de chaque combinaison que l'hôte atteint, calculée par `resoudreOccurrence` du kit. Le test de Button montre les peintures des tailles `large` et `small`.
   - Fichiers : `packages/cli/src/guide.mjs`. Dépend de : rien. Agent : Codex, effort `high`.
-- [ ] 3.5 D11, côté CLI. `aides.mjs`, `conventions.mjs` et le commentaire écrit par `ucm init` (`fichiers-du-consommateur.mjs`) disent la même place pour la ligne « Contrôle : ».
-  - Fichiers : `packages/cli/src/aides.mjs`, `conventions.mjs`, `fichiers-du-consommateur.mjs`. Dépend de : rien. Agent : Codex, effort `medium`.
+- [x] 3.5 (ef14220f) D11, côté CLI. `aides.mjs`, `conventions.mjs` et le commentaire écrit par `ucm init` (`fichiers-du-consommateur.mjs`) disent la même place pour la ligne « Contrôle : ». Règle tenue par `conventions.mjs` et ses tests : la ligne vaut pour l'aide de sa section ; avant la première section, pour l'aide `composant`, sans répondre à la question `controles`. L'avertissement et le commentaire le disent maintenant ; le Playground se règle en 4.2.
+  - Fichiers : `packages/cli/src/aides.mjs`, `fichiers-du-consommateur.mjs`, `packages/cli/README.md`, `packages/cli/tests/commande-aides.test.mjs`. Dépend de : rien. Agent : `implementeur`.
 
 ## Étape 4. Les skills et les conventions du Playground
 
