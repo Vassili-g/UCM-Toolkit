@@ -2662,27 +2662,22 @@
     },
     {
       "id": "P56",
-      "titre": "UCM Architect signale dans une library en structure libre un style lié à la variable d’un style homologue, et une variable de chaîne liée à un variant dont la valeur n’est aucune option de ce variant",
-      "titreCourt": "Styles homologues et variants liés",
+      "titre": "UCM Architect signale dans une library en structure libre une variable de chaîne liée à un variant dont la valeur n’est aucune option de ce variant",
+      "titreCourt": "Variants liés à une chaîne",
       "sujet": "Plugin Architect",
-      "resume": "Ce qu’il fait : le mode Tokens reçoit deux contrôles de la vague V4 de l’inventaire de P46. L11 : un champ de style (par exemple l’étalement de l’ombre 4dp) lié à la variable du groupe d’un autre style (1dp), après une déclaration du groupe propre de chaque style. L13 : une variable de chaîne liée à une propriété de variant qui vaut une chaîne hors des options de ce variant (« 3 »), corrigée seulement quand tous ses usages sont lus et n’admettent qu’une option. Où : packages/kit/src/controles/styles.ts, packages/kit/src/controles/, packages/plugin-architect/src/sandbox/. Pourquoi : le rejeu 6.1 de P46 rend 0 constat pour ces deux défauts du relevé de référence.",
+      "resume": "Ce qu’il fait : le mode Tokens reçoit le contrôle L13 de la vague V4 de l’inventaire de P46 : une variable de chaîne liée à une propriété de variant qui vaut une chaîne hors des options de ce variant (« 3 »), corrigée seulement quand tous ses usages sont lus et n’admettent qu’une option. L11, le champ de style lié à la variable d’un style homologue, est passé dans P58 le 21 décembre, car il passe par la même déclaration des styles que la case 5.1 de P58. Où : packages/kit/src/controles/, packages/plugin-architect/src/sandbox/. Pourquoi : le rejeu 6.1 de P46 rend 0 constat pour ce défaut du relevé de référence.",
       "importance": "moyenne",
-      "raisonImportance": "Deux des 13 défauts du relevé de référence de P46 restent sans constat : 1 ombre et 2 variables de chaîne.",
+      "raisonImportance": "Un des 13 défauts du relevé de référence de P46 reste sans constat : 2 variables de chaîne.",
       "prio": 3,
       "dependances": [
         "P46"
       ],
       "complexite": "m",
-      "raisonComplexite": "L11 demande une déclaration de plus dans l’onglet Library. L13 demande de lire depuis le mode Tokens les usages d’une variable dans les composants, à un coût à mesurer avant de choisir un budget (inventaire de P46, Q4).",
-      "coutHumain": "Valider la maquette de la déclaration du groupe propre d’un style, puis rejouer la library cliente dans Figma.",
+      "raisonComplexite": "L13 demande de lire depuis le mode Tokens les usages d’une variable dans les composants, à un coût à mesurer avant de choisir un budget (inventaire de P46, Q4).",
+      "coutHumain": "Rejouer la library cliente dans Figma.",
       "porteur": "mainteneur",
       "promesse": "R",
       "points": [
-        {
-          "chemin": "packages/kit/src/controles/styles.ts",
-          "action": "modifier",
-          "quoi": "L11 : champ d’un style lié à une variable hors du groupe propre déclaré du style."
-        },
         {
           "chemin": "packages/plugin-architect/src/sandbox/",
           "action": "modifier",
@@ -2690,11 +2685,9 @@
         }
       ],
       "criteresDeFin": [
-        "Sur la library cliente, l’ombre 4dp dont l’étalement cite la variable 1dp reçoit un constat, et une library inventée sans défaut n’en reçoit aucun.",
         "Une variable de chaîne liée à une propriété de variant, dont la valeur n’est aucune option de ce variant, reçoit un constat ; une correction sort seulement quand tous les usages sont lus et n’admettent qu’une option."
       ],
       "risques": [
-        "Un style peut réutiliser exprès le champ d’un autre style.",
         "Une chaîne numérique n’est pas une preuve, et un usage distant non lu interdit de corriger la variable partagée."
       ]
     },

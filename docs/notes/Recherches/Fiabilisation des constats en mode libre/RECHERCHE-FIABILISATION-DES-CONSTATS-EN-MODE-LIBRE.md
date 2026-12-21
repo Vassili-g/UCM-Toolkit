@@ -131,13 +131,22 @@ Les corrections proposées ici suivent la règle D7 de P46 : une correction n'es
 - Correction : un constat « à vérifier » qui nomme le jeu à garder. Aucune suppression automatique, car les textes des fichiers consommateurs citent les styles supprimés.
 - Test : trois jeux aux mêmes liaisons rendent un constat, et deux jeux dont une liaison diffère n'en rendent aucun.
 
+### R14. Un champ de style lié à la variable d'un style homologue est signalé
+
+- Constat : nouveau, repère L11 de l'inventaire de P46, venu de P56 le 21 décembre sur décision du mainteneur.
+- Observé : l'ombre de niveau 4 lie son étalement à la variable du groupe du niveau 1, et ses autres champs aux variables du groupe du niveau 4. Le rejeu ne rend aucun constat.
+- Cause : aucun contrôle ne compare le groupe d'une variable liée au groupe attendu du style. Les autres champs du style ne prouvent pas ce groupe, car un style peut réutiliser exprès le champ d'un autre style.
+- Déclaration : le designer associe chaque style d'une série de styles homologues (les quatre niveaux d'ombre) à son groupe de variables, dans la même déclaration E que R6. Le groupe que lient la plupart des champs du style pré-remplit l'association, que le designer confirme.
+- Correction : une variable de même chemin relatif dans le groupe déclaré, de même valeur et de même scope, donne une correction ; décochée si la valeur rendue change. Sans candidat, un constat « à vérifier » avec « Garder tel quel ».
+- Test : une série de quatre styles déclarés aux groupes `n1` à `n4`, dont le style `n4` lie un champ à `n1/etalement`, rend un constat et la correction vers `n4/etalement`. Sans déclaration, aucun constat.
+
 ## Hors de P58
 
 | Défaut | Porteur |
 |---|---|
 | L7 regroupement par mode, L8 règle à plusieurs cibles, L9 couleur transparente | P46, lots décidés |
 | L1 nom proche entre dossiers renommés, L12 liste séparée | P46, lots en cours |
-| L11 champ d'ombre lié au style homologue, L13 variable de variant hors des options | P56 |
+| L13 variable de variant hors des options | P56 |
 | 74 couleurs tapées sans équivalent dans les palettes | Palettes : ajouter la couleur à la palette, puis Architect la relie par R11 |
 
 ## Décisions du mainteneur

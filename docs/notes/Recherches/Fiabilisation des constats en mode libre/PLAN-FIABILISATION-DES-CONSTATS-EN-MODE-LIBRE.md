@@ -1,6 +1,6 @@
 # Plan de P58 : fiabiliser les constats du mode Tokens en structure libre
 
-La recherche [RECHERCHE-FIABILISATION-DES-CONSTATS-EN-MODE-LIBRE.md](./RECHERCHE-FIABILISATION-DES-CONSTATS-EN-MODE-LIBRE.md) décrit chaque constat R1 à R13 : ce que le rejeu rend, la cause dans le code, la correction attendue et son test. Chaque case du plan renvoie à son entrée et ajoute les fichiers, la dépendance et l'agent.
+La recherche [RECHERCHE-FIABILISATION-DES-CONSTATS-EN-MODE-LIBRE.md](./RECHERCHE-FIABILISATION-DES-CONSTATS-EN-MODE-LIBRE.md) décrit chaque constat R1 à R14 : ce que le rejeu rend, la cause dans le code, la correction attendue et son test. Chaque case du plan renvoie à son entrée et ajoute les fichiers, la dépendance et l'agent.
 
 ## Règle du plan
 
@@ -58,7 +58,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
   - Fichiers : `packages/plugin-architect/src/ui/textes/structure.ts`, `packages/plugin-architect/src/ui/structure/lecture.ts` pour passer les collections visées à la phrase. Dépend de : 3.1. Agent : Codex, effort `medium`, avec la skill `rediger-diagnostics-ucm`.
 - [ ] 3.8 Chemin d'une variable de structure libre. Le chemin affiché garde le nom de sa collection, sans le rôle UCM que `cheminComplet` déduit du nom de la collection ; la structure UCM garde le chemin actuel.
   - Fichiers : `packages/kit/src/controles/catalogue.ts` (`cheminComplet`) et ses lecteurs en structure libre. Dépend de : 3.1. Agent : Codex, effort `medium`.
-- [ ] 3.5 (en cours : Codex) Écriture d'un alias vers une library distante et sur un alias existant hors UCM (Q9). Historique annule l'écriture. Un test rejoue Appliquer sur un double de Figma.
+- [x] 3.5 (de981e6e) Écriture d'un alias vers une library distante et sur un alias existant hors UCM (Q9). Historique annule l'écriture. Un test rejoue Appliquer sur un double de Figma.
   - Fichiers : `packages/plugin-architect/src/ecriture/structure.ts`. Dépend de : Q9, 3.3. Agent : Codex, effort `high`.
 - [x] 3.6 (ddeb4a9a) Durée du mode Tokens en structure libre. Sur la library de référence, la phase `lire-structure` dure 172 s dans Figma ; l'objectif est 15 s au plus. Le rejeu hors de Figma donne la cause : `traiterAvec` y prend 6,9 s, dont 6,5 s dans `controlerLesAliasAttendus`. Pour chaque variable de la collection qui cite et chaque mode saisi, `candidatsDeLaValeur` parcourt toutes les variables cibles et recalcule leur chaîne d'alias par `valeursParMode` (5,2 s) ; `retirerLesBoucles` ajoute 1,1 s. Le lot calcule une fois par règle la valeur résolue de chaque cible par mode, range les cibles dans une table par type et par valeur, et cherche les boucles en un seul parcours du graphe. Les constats restent identiques. Un test de durée borne `traiterAvec` sur une library inventée de 2000 variables, et le rejeu de la library de référence passe sous 0,5 s hors de Figma (le sandbox de Figma est environ 25 fois plus lent). Le lot découpe aussi `lire-structure` dans le journal des phases (catalogue, styles, jeux, paires, règles d'alias, genres physiques), pour mesurer le reste dans un rapport téléchargé.
   - Fichiers : `packages/kit/src/controles/aliasEntreCollections.ts`, `packages/plugin-architect/src/sandbox/structure.ts`, `packages/plugin-architect/src/sandbox/capture.ts` (`mesuresDuModeTokens`). Dépend de : 3.1 (même fichier). Agent : Codex, effort `medium`.
@@ -77,14 +77,16 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
 - [ ] 4.5 R5. Un C95 sans candidat devient « à vérifier » avec « Garder tel quel », sur le modèle du C30 hors UCM. Le geste vaut aussi pour un champ d'espacement ou d'ombre sans candidat (16 champs sur le rapport du 19 décembre).
   - Fichiers : `packages/kit/src/controles/styles.ts`, textes du C95. Dépend de : 1.7 (même fichier). Agent : Codex, effort `medium`.
 
-## Étape 5. Jeux de styles par mode
+## Étape 5. Jeux de styles par mode et styles homologues
 
-- [ ] 5.1 Maquette de la déclaration E : case « Les jeux suivent les modes de {collection} » pré-cochée quand les noms sont égaux, association d'un jeu à un mode à la main sinon, et carte de correction d'un jeu (Q1 de la recherche).
+- [ ] 5.1 Maquette de la déclaration E : case « Les jeux suivent les modes de {collection} » pré-cochée quand les noms sont égaux, association d'un jeu à un mode à la main sinon, et carte de correction d'un jeu (Q1 de la recherche). La même déclaration associe chaque style d'une série homologue à son groupe de variables (R14), avec la carte du champ lié au groupe d'un autre style.
   - Dépend de : rien. Agent : la conversation principale.
 - [ ] 5.2 R6. Correction cochée qui lie les champs des styles d'un jeu à la variable désignée par la règle des jeux et des modes et par le scope ; une question pour deux candidats. Aucun mot du nom n'est lu. Sur le rapport du 19 décembre, la règle ferme 42 des 108 cartes C95 de texte ; le dossier commun au style et à la variable ne sert qu'à pré-remplir l'association (Q6).
   - Fichiers : `packages/kit/src/controles/styles.ts`, `packages/kit/src/controles/jeuxDeStyles.ts`, la Configuration de l'onglet Library. Dépend de : 5.1, 1.7, Q6. Agent : `implementeur-exigeant`.
 - [ ] 5.3 R13. Constat « à vérifier » quand des jeux de styles portent les mêmes liaisons.
   - Dépend de : 5.2. Agent : Codex, effort `medium`.
+- [ ] 5.4 R14 (L11, venu de P56 le 21 décembre). Constat d'un champ de style lié à une variable hors du groupe déclaré du style, avec la correction vers la variable de même chemin relatif dans ce groupe, ou « Garder tel quel » sans candidat.
+  - Fichiers : `packages/kit/src/controles/styles.ts`, la déclaration E de l'onglet Library. Dépend de : 5.1, 5.2 (mêmes fichiers). Agent : `implementeur-exigeant`.
 
 ## Étape 6. Candidat du dossier de palette
 
