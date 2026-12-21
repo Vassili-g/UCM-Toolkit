@@ -518,7 +518,9 @@ a path applies, searching up to the folder that holds `ucm.config.json`, never
 above the repository.
 
 A `Contrôle :` line adds its commands, between backticks, to the proof of the
-guide. `ecritures-par-defaut: non` on the first line prints meanings only, for a
+guide of the section that holds it. Before the first section, it applies to the
+`composant` guide and does not answer the `controles` question, which expects a
+`## controles` section. `ecritures-par-defaut: non` on the first line prints meanings only, for a
 repository that writes no CSS.
 
 `ucm aides <aide> --personnaliser [<path>]` appends that guide's section, with

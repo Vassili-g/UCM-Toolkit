@@ -86,7 +86,7 @@ export function avertissements(conventions, chemin, racine, catalogue) {
   const anomalies = [...conventions.anomalies];
   if (conventions.controles.length > 0 && !conventions.sections.has("controles")) {
     const commandes = conventions.controles.map((commande) => `\`${commande}\``).join(", ");
-    anomalies.push(`Le texte de tête nomme ${commandes} par « Contrôle : », mais la question \`controles\` attend une section \`## controles\`.`);
+    anomalies.push(`Le texte de tête nomme ${commandes} par « Contrôle : » : la ligne s'applique à l'aide \`composant\` et ne répond pas à la question \`controles\`, qui attend une section \`## controles\`.`);
   }
   return [
     ...anomalies.map((anomalie) => `${GLYPHES.corriger.brut} ${ou} : ${anomalie}`),

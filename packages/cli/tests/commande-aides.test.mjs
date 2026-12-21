@@ -11,6 +11,8 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { aides, catalogueDesAides, lireAide } from "../src/aides.mjs";
+import { lireConventions } from "../src/conventions.mjs";
+import { CONVENTIONS } from "../src/fichiers-du-consommateur.mjs";
 import { executer } from "../src/ucm.mjs";
 
 function lancer(racine, arguments_) {
@@ -172,7 +174,21 @@ test("Q2 : un texte de tête avec « Contrôle : » sans section controles est u
   try {
     const { code, log } = lancer(racine, []);
     assert.equal(code, 0);
-    assert.match(log, /^⚠ \.ucm\/conventions\.md : Le texte de tête nomme `npx tsc --noEmit` par « Contrôle : », mais la question `controles` attend une section `## controles`\.$/m);
+    assert.match(log, /^⚠ \.ucm\/conventions\.md : Le texte de tête nomme `npx tsc --noEmit` par « Contrôle : » : la ligne s'applique à l'aide `composant` et ne répond pas à la question `controles`, qui attend une section `## controles`\.$/m);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
+test("Q2b : le commentaire d'ucm init dit la place de la ligne Contrôle, et sa lecture s'y accorde", () => {
+  assert.match(CONVENTIONS, /Avant la première section, elle s'applique à\nl'aide `composant` et ne répond pas à la question `controles`/);
+  const exemple = CONVENTIONS.replace(/^<!--[\s\S]*?Exemple :\n/, "").replace(/-->\s*$/, "");
+  const racine = repository(exemple);
+  try {
+    assert.doesNotMatch(lancer(racine, []).log, /^⚠/m);
+    const lues = lireConventions(exemple, catalogueDesAides());
+    assert.deepEqual(lues.sections.get("contour-ring").controles, ["npm run lint:css"]);
+    assert.deepEqual(lues.anomalies, []);
   } finally {
     rmSync(racine, { recursive: true, force: true });
   }
