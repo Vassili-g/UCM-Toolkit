@@ -36,7 +36,9 @@
     "agents:domicile": "node scripts/agents-contexte.mjs domicile",
     "agents:diff": "node scripts/agents-contexte.mjs diff",
     "sujet": "node scripts/nouveau-sujet.mjs",
-    "sujet:archiver": "node scripts/archiver-sujet.mjs"
+    "sujet:archiver": "node scripts/archiver-sujet.mjs",
+    "audit": "node scripts/audit-continu/audit.mjs",
+    "audit:carte": "node scripts/audit-continu/carte-definition.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

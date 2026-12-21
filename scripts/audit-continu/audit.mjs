@@ -1,0 +1,62 @@
+// Point d'entrée de l'audit continu, sans modèle : `jour` lance la journée jusqu'à la fin des tâches, l'heure d'arrêt réglée ou Ctrl+C.
+// `etat` affiche la couverture de chaque unité, `carte` vérifie que la carte couvre chaque fichier suivi, `rapport` réécrit la page.
+import { readFile, writeFile, rm } from 'node:fs/promises';
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { ETAT, CLONE } from './lib/chemins.mjs';
+import { inventaire, verifierCouverture } from './lib/carte.mjs';
+import { chargerEtat, calculerEtats, empreintesDeLaCarte, ecrireRapport, creerBoucle } from './lib/boucle.mjs';
+
+const moteurs = () => import('./lib/moteurs.mjs');
+const vit = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+
+async function quotas() {
+  try {
+    const q = await (await moteurs()).lireQuotas();
+    const ligne = (nom, m) => `${nom} : ${m.utilisable ? 'utilisable' : `indisponible (${m.raison ?? '?'})`}${m.remises !== undefined ? `, ${m.remises} remise(s)` : ''}`;
+    return [ligne('Claude', q.claude), ligne('Codex', q.codex)];
+  } catch (e) { return [`Quotas illisibles : ${e.message}`]; }
+}
+
+async function etat() {
+  const { carte, passes, constats } = await chargerEtat(ETAT);
+  const etats = calculerEtats(carte, passes, await empreintesDeLaCarte(CLONE, carte));
+  console.log(`Carte : ${carte.unites.length} unités, ${passes.length} passes (${passes.filter(p => p.statut === 'complet').length} complètes).`);
+  for (const niveau of [1, 2, 3]) {
+    const n = { jamais: 0, perimee: 0, lue: 0 };
+    for (const u of carte.unites.filter(u => u.niveau === niveau)) n[etats[u.id].etat]++;
+    console.log(`Niveau ${niveau} : ${n.jamais} jamais lues, ${n.perimee} périmées, ${n.lue} lues.`);
+  }
+  const parStatut = {};
+  for (const c of constats) parStatut[c.statut] = (parStatut[c.statut] ?? 0) + 1;
+  console.log(`Constats : ${constats.length ? Object.entries(parStatut).map(([s, n]) => `${n} ${s}`).join(', ') : 'aucun'}.`);
+  for (const l of await quotas()) console.log(l);
+}
+
+async function carteCommande() {
+  const carte = JSON.parse(await readFile(join(ETAT, 'carte.json'), 'utf8'));
+  const { orphelins, absents } = verifierCouverture(carte, await inventaire(CLONE));
+  console.log(`${orphelins.length} orphelin(s), ${absents.length} absent(s).`);
+  for (const o of orphelins) console.log(`  orphelin : ${o}`);
+  for (const a of absents) console.log(`  absent : ${a}`);
+  process.exitCode = orphelins.length || absents.length ? 1 : 0;
+}
+
+async function jour() {
+  const pidFichier = join(ETAT, 'orchestrateur.pid');
+  try {
+    const pid = Number((await readFile(pidFichier, 'utf8')).trim());
+    if (pid && pid !== process.pid && vit(pid)) { console.log(`Un orchestrateur tourne déjà (processus ${pid}).`); return; }
+  } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  await writeFile(pidFichier, String(process.pid));
+  const sortir = async () => { await rm(pidFichier, { force: true }); process.exit(0); };
+  const boucle = creerBoucle({ moteurs: await moteurs(), terminer: sortir });
+  for (const signal of ['SIGINT', 'SIGBREAK', 'SIGHUP']) process.on(signal, () => { boucle.interrompre(signal); });
+  process.on('exit', () => { rmSync(pidFichier, { force: true }); });
+  await boucle.demarrer();
+}
+
+const commandes = { jour, etat, carte: carteCommande, rapport: () => ecrireRapport(ETAT, CLONE).then(() => console.log(`Rapport écrit : ${join(ETAT, 'rapport.html')}`)) };
+const commande = commandes[process.argv[2]];
+if (!commande) { console.error(`Commandes : ${Object.keys(commandes).join(' | ')}`); process.exitCode = 2; }
+else await commande();

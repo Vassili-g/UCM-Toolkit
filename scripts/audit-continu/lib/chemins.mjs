@@ -1,0 +1,26 @@
+// Emplacements et réglages de l'audit continu. L'état vit dans `_local/audit-continu/` du dépôt, hors de Git.
+// `reglages.json`, facultatif dans ce dossier, porte le clone et les heures ; AUDIT_ETAT et AUDIT_CLONE les remplacent.
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const DEPOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+export const ETAT = process.env.AUDIT_ETAT || join(DEPOT, '_local', 'audit-continu');
+
+export function lireReglages(dossier = ETAT) {
+  try { return JSON.parse(readFileSync(join(dossier, 'reglages.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { return {}; }
+}
+const reglages = lireReglages();
+const heure = v => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null);
+
+// Le clone voisin du dépôt, sans URL de push : les agents y lisent et y lancent les tests sans toucher au dépôt de travail.
+export const CLONE = process.env.AUDIT_CLONE || reglages.clone || resolve(DEPOT, '..', 'UCM-Audit');
+export const SORTIE = join(CLONE, '_local', 'audit-sortie');
+export const LENTILLES = Object.freeze(['conformite', 'cas-limites', 'ecriture', 'lecteurs-multiples', 'regles-dupliquees', 'controles-silencieux', 'dette', 'performance']);
+// Sans heure réglée, la journée ne s'arrête qu'à la fin des tâches ou par Ctrl+C.
+export const HEURE_DERNIER_LANCEMENT = heure(reglages.heureDernierLancement);
+export const HEURE_ARRET = heure(reglages.heureArret);
+export const DUREE_SESSION_MS = 90 * 60_000;
+export const EXPIRATION_RESERVATION_MS = 2 * 3600_000;
+export const ECHECS_MAX = 2;
+export const CONSTATS_MAX = 5;

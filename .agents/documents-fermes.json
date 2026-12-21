@@ -7,6 +7,7 @@
   ],
   "fichiers": [
     ".agents/skills/archiver-un-sujet/SKILL.md",
+    ".agents/skills/audit-continu/SKILL.md",
     ".agents/skills/consommer-contrat/SKILL.md",
     ".agents/skills/guide-composant/SKILL.md",
     ".agents/skills/publier-paquets/SKILL.md",

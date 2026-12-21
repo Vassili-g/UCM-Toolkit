@@ -818,6 +818,8 @@ const PHRASES_DES_SCRIPTS: Readonly<Record<string, readonly [string, string]>> =
   'agents:diff': ['Rend les domiciles et documents à relire, les vérifications à lancer et les documents qui citent un chemin supprimé ou renommé.', 'AGENTS.md, « Vérification »'],
   sujet: ['Crée le dossier de recherche d’une piste, l’inscrit au registre et au sommaire, et renseigne sa recherche.', 'CONTRIBUTING.md, « Sujets de recherche et plans »'],
   'sujet:archiver': ['Calcule, pour une piste livrée, les documents de son dossier à garder, à relire ou à supprimer.', 'skill archiver-un-sujet'],
+  audit: ['Lance, reprend ou résume l\'audit continu du dépôt par Claude et Codex : `jour`, `etat`, `carte`, `rapport`.', 'skill audit-continu'],
+  'audit:carte': ['Réécrit la carte des unités de l\'audit continu depuis `carte-definition.mjs`.', 'skill audit-continu'],
 };
 
 /** Le déclencheur, les branches et les commandes de chaque job des workflows, lus ligne à ligne. */

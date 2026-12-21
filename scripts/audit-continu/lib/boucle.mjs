@@ -1,0 +1,296 @@
+// Orchestrateur d'une journée : il met le clone à jour, réserve une tâche par moteur, lance une session neuve,
+// intègre sa sortie, puis réécrit le rapport. Tout l'état est dans des fichiers : une journée coupée reprend à la suivante.
+import { readdir, readFile, writeFile, mkdir, rm, copyFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { ETAT, CLONE, HEURE_DERNIER_LANCEMENT, HEURE_ARRET, ECHECS_MAX } from './chemins.mjs';
+import { lireJson, ecrireJsonAtomique, journal, avecVerrou } from './etat.mjs';
+import { lirePasses, empreintes, etatUnite, chaudsParUnite } from './registre.mjs';
+import { choisirTache } from './choix.mjs';
+import { integrerPassage, integrerJugement, integrerSynthese } from './sorties.mjs';
+import { genererRapport } from './rapport.mjs';
+import { construirePrompt, construireSortie, nomDeTache } from './prompts.mjs';
+
+const executer = promisify(execFile);
+const MOTEURS = ['codex', 'claude'];
+const minutes = hhmm => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+const jourLocal = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const lireTexte = async chemin => { try { return (await readFile(chemin, 'utf8')).trim(); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
+const existe = async chemin => { try { await readFile(chemin); return true; } catch (e) { if (e.code === 'ENOENT') return false; throw e; } };
+
+export async function chargerEtat(dossier) {
+  let noms = [];
+  try { noms = (await readdir(join(dossier, 'constats'))).filter(n => n.endsWith('.json')).sort(); }
+  catch (e) { if (e.code !== 'ENOENT') throw e; }
+  return {
+    carte: await lireJson(join(dossier, 'carte.json'), { unites: [] }),
+    passes: await lirePasses({ dossier }),
+    constats: await Promise.all(noms.map(n => lireJson(join(dossier, 'constats', n)))),
+    reservations: await lireJson(join(dossier, 'reservations.json'), {}),
+    echecs: await lireJson(join(dossier, 'echecs.json'), {}),
+    pistes: await lireJson(join(dossier, 'pistes.json'), []),
+  };
+}
+export async function empreintesDeLaCarte(clone, carte) {
+  return empreintes(clone, [...new Set(carte.unites.flatMap(u => u.fichiers))]);
+}
+export function calculerEtats(carte, passes, empreintesActuelles) {
+  return Object.fromEntries(carte.unites.map(u => [u.id, etatUnite(u, passes, empreintesActuelles)]));
+}
+export async function ecrireRapport(dossier, clone, maintenant = () => new Date()) {
+  const etat = await chargerEtat(dossier);
+  const etats = calculerEtats(etat.carte, etat.passes, await empreintesDeLaCarte(clone, etat.carte));
+  await writeFile(join(dossier, 'rapport.html'), genererRapport({ ...etat, etats, genereLe: new Date(maintenant()).toISOString() }));
+}
+
+export function creerBoucle({ moteurs, maintenant = () => new Date(), dossier = ETAT, clone = CLONE, terminer = () => {}, ecrire = console.log, intervalle = 15 * 60_000, heureDernierLancement = HEURE_DERNIER_LANCEMENT, heureArret = HEURE_ARRET }) {
+  const sessions = new Map();
+  let file = Promise.resolve();
+  let termine = false;
+  let minuterie = null;
+  let arret = null;
+  let teamclaude = null;
+
+  const heure = () => { const d = new Date(maintenant()); return d.getHours() * 60 + d.getMinutes(); };
+  const iso = () => new Date(maintenant()).toISOString();
+  const log = async (niveau, message) => {
+    await journal(niveau, message, { dossier });
+    const d = new Date(maintenant());
+    ecrire(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} ${niveau} ${message}`);
+  };
+  // Un seul travail d'état à la fois : un tour, une fin de session, une synthèse.
+  const enfiler = travail => {
+    const suite = file.then(travail).catch(e => log('ERREUR', `Tour interrompu : ${e.stack ?? e}`).catch(() => {}));
+    file = suite;
+    return suite;
+  };
+  const pret = async () => { let courant; do { courant = file; await courant; } while (courant !== file); };
+
+  const modifierReservations = fn => avecVerrou(async () => {
+    const chemin = join(dossier, 'reservations.json');
+    const r = await lireJson(chemin, {});
+    fn(r);
+    await ecrireJsonAtomique(chemin, r);
+  }, { dossier });
+  const compterEchec = id => avecVerrou(async () => {
+    const chemin = join(dossier, 'echecs.json');
+    const e = await lireJson(chemin, {});
+    e[id] = (e[id] ?? 0) + 1;
+    await ecrireJsonAtomique(chemin, e);
+  }, { dossier });
+
+  async function chauds(carte) {
+    const cle = jourLocal(new Date(maintenant()));
+    const cache = await lireJson(join(dossier, 'chauds.json'), null);
+    if (cache?.jour === cle) return cache.valeurs;
+    const valeurs = await chaudsParUnite(clone, carte);
+    await ecrireJsonAtomique(join(dossier, 'chauds.json'), { jour: cle, valeurs });
+    return valeurs;
+  }
+
+  async function quotas() {
+    try {
+      let q = await moteurs.lireQuotas();
+      if (!q.codex?.utilisable && q.codex?.remises > 0 && /semaine|weekly|7 ?d/i.test(q.codex.raison ?? '')) {
+        if (await moteurs.utiliserRemiseCodex()) { await log('INFO', 'Remise gratuite de Codex utilisée.'); q = await moteurs.lireQuotas(); }
+      }
+      return q;
+    } catch (e) {
+      await log('ERREUR', `Quotas illisibles, moteurs supposés utilisables : ${e.message}`);
+      return { claude: { utilisable: true }, codex: { utilisable: true, remises: 0 } };
+    }
+  }
+  async function enPause(moteur) {
+    const date = new Date((await lireTexte(join(dossier, `pause-${moteur}.txt`))) ?? '');
+    return !Number.isNaN(date.getTime()) && date > new Date(maintenant());
+  }
+
+  async function reserver(moteur) {
+    return avecVerrou(async () => {
+      const etat = await chargerEtat(dossier);
+      const tache = choisirTache({ ...etat, empreintesActuelles: await empreintesDeLaCarte(clone, etat.carte), chauds: await chauds(etat.carte), moteur, maintenant: iso() });
+      if (!tache) return null;
+      etat.reservations[tache.id] = { ...tache, debut: iso(), pid: process.pid };
+      await ecrireJsonAtomique(join(dossier, 'reservations.json'), etat.reservations);
+      return tache;
+    }, { dossier });
+  }
+
+  async function lancerSession(tache) {
+    const relatif = construireSortie(tache.id);
+    const sortie = join(clone, relatif);
+    const debut = iso();
+    let lance;
+    try {
+      await rm(sortie, { recursive: true, force: true });
+      await mkdir(sortie, { recursive: true });
+      try { await copyFile(join(dossier, 'progression', `${nomDeTache(tache.id)}.json`), join(sortie, 'progression.json')); }
+      catch (e) { if (e.code !== 'ENOENT') throw e; }
+      const prompt = construirePrompt(tache, { dossier, clone, maintenant });
+      teamclaude ??= await moteurs.resoudreTeamClaude().catch(async e => { await log('ERREUR', `TeamClaude introuvable : ${e.message}`); return null; });
+      lance = await moteurs.lancer(tache, prompt, { clone, dossier, sortie, teamclaude });
+    } catch (e) {
+      await compterEchec(tache.id);
+      await modifierReservations(r => { delete r[tache.id]; });
+      await log('ERREUR', `Lancement de ${tache.id} impossible : ${e.message}`);
+      return;
+    }
+    const session = { tache, processus: lance.processus, debut, sortie, arretee: false };
+    sessions.set(tache.moteur, session);
+    await log('INFO', `Lancé ${tache.id} (${tache.moteur}, ${tache.modele}).`);
+    const apres = r => enfiler(() => finDeSession(session, r));
+    lance.fin.then(apres, e => apres({ code: -1, sortie: String(e), epuisement: null, depassement: false }));
+  }
+
+  async function sauverProgression(session) {
+    try { await copyFile(join(session.sortie, 'progression.json'), join(dossier, 'progression', `${nomDeTache(session.tache.id)}.json`)); }
+    catch (e) {
+      if (e.code !== 'ENOENT') throw e;
+      return;
+    }
+  }
+  async function dossierProgression() { await mkdir(join(dossier, 'progression'), { recursive: true }); }
+
+  async function integrer(session, resultat) {
+    const { tache, sortie } = session;
+    const fichier = { passage: 'passage.json', jugement: 'jugement.json', synthese: 'synthese.json' }[tache.type];
+    let json;
+    try { json = await lireJson(join(sortie, fichier), undefined); }
+    catch (e) { await compterEchec(tache.id); throw new Error(`${fichier} illisible : ${e.message}`); }
+    if (json === undefined) {
+      await compterEchec(tache.id);
+      throw new Error(`${fichier} absent (code ${resultat.code}${resultat.depassement ? ', durée dépassée' : ''})`);
+    }
+    const fin = iso();
+    const contexte = { dossier, moteur: tache.moteur, modele: tache.modele };
+    if (tache.type === 'passage') {
+      const unite = (await lireJson(join(dossier, 'carte.json'), { unites: [] })).unites.find(u => u.id === tache.unite);
+      const { stdout } = await executer('git', ['-C', clone, 'rev-parse', 'HEAD']);
+      await integrerPassage(tache, json, { ...contexte, commit: stdout.trim(), empreintes: await empreintes(clone, unite?.fichiers ?? []), debut: session.debut, fin });
+    } else if (tache.type === 'jugement') {
+      await integrerJugement(tache, json, { ...contexte, dossierSortie: sortie, date: fin });
+    } else {
+      await integrerSynthese(json, { dossier });
+      await writeFile(join(dossier, 'derniere-synthese.txt'), session.debut);
+    }
+  }
+
+  async function finDeSession(session, resultat) {
+    const { tache } = session;
+    if (sessions.get(tache.moteur) === session) sessions.delete(tache.moteur);
+    await dossierProgression();
+    await sauverProgression(session);
+    if (session.arretee) { await log('INFO', `Session ${tache.id} arrêtée, tâche gardée pour la reprise.`); return; }
+    if (resultat.epuisement) {
+      const reprise = new Date(resultat.epuisement).toISOString();
+      await writeFile(join(dossier, `pause-${tache.moteur}.txt`), `${reprise}\n`);
+      await log('INFO', `Quota ${tache.moteur} épuisé : pause jusqu'à ${reprise}, ${tache.id} sera reprise.`);
+    } else {
+      try {
+        await integrer(session, resultat);
+        await modifierReservations(r => { delete r[tache.id]; });
+        await rm(join(dossier, 'progression', `${nomDeTache(tache.id)}.json`), { force: true });
+        await log('INFO', `Terminé ${tache.id}.`);
+      } catch (e) {
+        await modifierReservations(r => { delete r[tache.id]; });
+        await log('ERREUR', `${tache.id} rejetée : ${e.message}`);
+      }
+    }
+    await ecrireRapport(dossier, clone, maintenant).catch(e => log('ERREUR', `Rapport : ${e.message}`));
+    await tourInterne();
+  }
+
+  async function interrompre(raison) {
+    termine = true;
+    clearInterval(minuterie);
+    clearTimeout(arret);
+    await dossierProgression();
+    for (const session of sessions.values()) {
+      session.arretee = true;
+      await moteurs.arreter(session.processus).catch(e => log('ERREUR', `Arrêt de ${session.tache.id} : ${e.message}`));
+      await sauverProgression(session);
+    }
+    await log('INFO', `Arrêt (${raison}) : ${sessions.size} session(s) interrompue(s).`);
+    await ecrireRapport(dossier, clone, maintenant).catch(e => log('ERREUR', `Rapport : ${e.message}`));
+    terminer();
+  }
+
+  async function tourInterne() {
+    if (termine) return;
+    const h = heure();
+    if (heureArret && h >= minutes(heureArret)) { await interrompre(heureArret); return; }
+    if (heureDernierLancement && h >= minutes(heureDernierLancement)) { await log('INFO', `Après ${heureDernierLancement} : aucun lancement.`); return; }
+    const libres = MOTEURS.filter(m => !sessions.has(m));
+    if (!libres.length) return;
+    const q = await quotas();
+    for (const moteur of libres) {
+      if (!q[moteur]?.utilisable) { await log('INFO', `${moteur} inutilisable : ${q[moteur]?.raison ?? 'quota'}.`); continue; }
+      if (await enPause(moteur)) { await log('INFO', `${moteur} en pause jusqu'à ${await lireTexte(join(dossier, `pause-${moteur}.txt`))}.`); continue; }
+      const tache = await reserver(moteur);
+      if (!tache) { await log('INFO', `Aucune tâche pour ${moteur}.`); continue; }
+      await lancerSession(tache);
+    }
+  }
+
+  async function syntheseSiBesoin() {
+    const h = heure();
+    if (termine || (heureDernierLancement && h >= minutes(heureDernierLancement)) || sessions.has('claude')) return;
+    const derniere = await lireTexte(join(dossier, 'derniere-synthese.txt'));
+    const etat = await chargerEtat(dossier);
+    const change = etat.constats.some(c => [c.trouve?.date, ...(c.jugements ?? []).map(j => j.date)].some(d => d && (!derniere || d > derniere)));
+    if (!change) return;
+    const q = await quotas();
+    if (!q.claude?.utilisable || await enPause('claude')) { await log('INFO', 'Synthèse reportée : Claude indisponible.'); return; }
+    const id = `synthese:${jourLocal(new Date(maintenant()))}`;
+    if ((etat.echecs[id] ?? 0) >= ECHECS_MAX) return;
+    const tache = { id, type: 'synthese', moteur: 'claude', modele: 'sonnet' };
+    await modifierReservations(r => { r[id] = { ...tache, debut: iso(), pid: process.pid }; });
+    await lancerSession(tache);
+  }
+
+  async function preparerClone() {
+    try {
+      await executer('git', ['-C', clone, 'fetch', 'origin', 'main']);
+      await executer('git', ['-C', clone, 'merge', '--ff-only', 'origin/main']);
+      await log('INFO', 'Clone remis sur origin/main.');
+    } catch (e) { await log('ERREUR', `Clone non mis à jour : ${e.message.split('\n')[0]}`); }
+  }
+
+  async function bilan() {
+    const etat = await chargerEtat(dossier);
+    const depuis = new Date(new Date(maintenant()).getTime() - 24 * 3600_000).toISOString();
+    const recents = etat.constats.flatMap(c => (c.jugements ?? []).filter(j => j.date > depuis).map(j => ({ c, j })));
+    const lignes = [
+      `Tâches faites depuis 24 h : ${etat.passes.filter(p => p.fin > depuis).length} passage(s), ${recents.length} jugement(s).`,
+      `Constats confirmés : ${recents.filter(({ j }) => ['confirme', 'confirme-sans-test'].includes(j.statut)).length} nouveau(x), ${etat.constats.filter(c => ['confirme', 'confirme-sans-test'].includes(c.statut)).length} au total.`,
+      `Questions : ${recents.filter(({ j }) => j.statut === 'question').length} nouvelle(s), ${etat.constats.filter(c => c.statut === 'question').length} ouverte(s).`,
+    ];
+    try {
+      const q = await moteurs.lireQuotas();
+      lignes.push(`Quotas : Claude ${q.claude.utilisable ? 'utilisable' : `indisponible (${q.claude.raison ?? '?'})`}, Codex ${q.codex.utilisable ? 'utilisable' : `indisponible (${q.codex.raison ?? '?'})`}.`);
+    } catch (e) { lignes.push(`Quotas illisibles : ${e.message}`); }
+    for (const l of lignes) await log('BILAN', l);
+  }
+
+  return {
+    sessions,
+    pret,
+    tour: () => enfiler(tourInterne),
+    interrompre: raison => enfiler(() => interrompre(raison)),
+    async demarrer() {
+      await dossierProgression();
+      await preparerClone();
+      await bilan();
+      await enfiler(syntheseSiBesoin);
+      await enfiler(tourInterne);
+      minuterie = setInterval(() => { enfiler(tourInterne); }, intervalle);
+      // L'arrêt ne dépend pas de la minuterie des tours : un tour une minute avant l'heure donnerait le suivant après elle.
+      if (heureArret) {
+        const d = new Date(maintenant()); const [h, m] = heureArret.split(':').map(Number);
+        const delai = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime() - d.getTime();
+        if (delai > 0) { arret = setTimeout(() => { enfiler(() => interrompre(heureArret)); }, delai); arret.unref?.(); }
+      }
+    },
+  };
+}

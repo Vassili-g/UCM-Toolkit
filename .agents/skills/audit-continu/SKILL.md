@@ -1,0 +1,50 @@
+---
+name: audit-continu
+description: "Lancer, reprendre ou lire l'audit continu du dépôt : Codex et Claude relèvent des constats unité par unité, un autre modèle les juge, une page locale les range par catégorie. Charger avant `npm run audit`, avant de lire `_local/audit-continu/`, ou pour corriger un constat confirmé."
+---
+
+# Audit continu
+
+Orchestrateur sans modèle : `scripts/audit-continu/`. Il ouvre une session neuve par tâche et garde tout l'état dans des fichiers. Une journée coupée reprend à la suivante.
+
+## Commandes
+
+- `npm run audit -- jour` : lance la journée. Consomme le quota de Claude et de Codex : seulement à la demande du mainteneur.
+- `npm run audit -- etat` : couverture de chaque unité (`jamais`, `perimee`, `lue`) et nombre de passes.
+- `npm run audit -- rapport` : réécrit `_local/audit-continu/rapport.html`.
+- `npm run audit -- carte` : fichiers suivis hors de toute unité, et fichiers de la carte disparus.
+- `npm run audit:carte` : réécrit `carte.json` depuis `UNITES` de `carte-definition.mjs`.
+
+## Préparer
+
+- Clone voisin `../UCM-Audit` : `git clone`, `git remote set-url --push origin PUSH-DESACTIVE`, `npm ci`, construction du kit. La journée le met à jour par `fetch` et fusion en avance rapide seulement.
+- TeamClaude dans `%LOCALAPPDATA%/TeamClaude/assistant/` ; `AUDIT_TEAMCLAUDE` en donne un autre.
+- `_local/audit-continu/reglages.json`, facultatif : `clone`, `heureDernierLancement`, `heureArret` (`"HH:MM"`). Sans heure, la journée s'arrête à la fin des tâches ou par Ctrl+C. `AUDIT_ETAT` et `AUDIT_CLONE` remplacent le dossier d'état et le clone.
+
+## Règles de la boucle
+
+- Une session au plus par moteur, 90 min au plus. Réservation expirée après 2 h. Une tâche qui échoue 2 fois est bloquée (`echecs.json`).
+- Tâche suivante d'un moteur : sa réservation expirée, puis un constat trouvé par l'autre moteur, sinon la passe de l'unité au rang le plus bas. Rang = (passes complètes, moins 1 si `perimee`) / poids ; poids 4 en N1, 2 en N2, 1 en N3. 8 lentilles en rotation (`prompts/lentilles.json`).
+- Un moteur juge seulement les constats de l'autre. Claude : Sonnet, Opus pour juger en N1. 2 jugements au plus par constat.
+- Un agent écrit seulement dans `_local/audit-sortie/<tâche>/` du clone. Aucun commit, aucun push, aucune publication : `commande` de `lib/moteurs.mjs` refuse ces outils et vide les jetons.
+- Constat confirmé = test qui échoue, copié dans `preuves/`, et correctif proposé jamais appliqué.
+- Quota épuisé : `pause-claude.txt` ou `pause-codex.txt` reçoit la date ISO de reprise. Supprimer le fichier relance le moteur.
+- Heure de dernier lancement passée : aucune session neuve. Heure d'arrêt : sessions tuées, réservations et `progression.md` gardées pour la reprise.
+
+## État
+
+`_local/audit-continu/`, hors de Git : `carte.json`, `registre.jsonl` (une ligne par passe complète, empreinte des fichiers lus), `constats/<id>.json`, `preuves/`, `reservations.json`, `echecs.json`, `pistes.json` (pistes proposées par la synthèse), `comportements-voulus.json`, `sessions/*.log`, `JOURNAL.txt`, `rapport.html`.
+
+## Lire les constats
+
+`rapport.html` se recharge chaque minute ; l'inventaire y renvoie depuis sa Roadmap. Constats par catégorie (pertes de données, bugs, faux constats, règles dupliquées, performance, dette), filtres par statut, niveau, catégorie, unité et moteur.
+
+- `question` : le mainteneur tranche. Une réponse « voulu » s'écrit dans `comportements-voulus.json` (`description`, `source`, `unite` facultative), que les passes suivantes reçoivent.
+- `confirme` : le corriger suit les règles du dépôt. Partir du test de `preuves/<id>.test.ts`, qui devient le test de régression. Les pistes proposées se décident par le mainteneur, jamais par l'audit.
+- `rejete`, `comportement-voulu` : section « Constats écartés ».
+
+## Modifier l'outil
+
+- Unité ajoutée ou fichier nouveau hors carte : `UNITES` de `carte-definition.mjs`, puis `npm run audit:carte` et `npm run audit -- carte` à 0 orphelin.
+- Gabarits : `prompts/trouveur.md`, `juge.md`, `synthese.md`. JSON écrit en UTF-8 sans BOM ; `lib/sorties.mjs` `normaliser` défait encore les enveloppes de PowerShell.
+- Tests : `scripts/audit-continu/tests/`, lancés par `/tests/auditContinu.test.mjs` avec un état temporaire.

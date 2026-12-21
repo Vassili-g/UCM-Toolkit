@@ -47,6 +47,7 @@ L'inventaire du dépôt, vue générée sans autorité : chaque section nomme le
 Procédures qu'un agent charge à la demande.
 
 - archiver-un-sujet/ : archiver le sujet d'une piste livrée
+- audit-continu/ : lancer, reprendre ou lire l'audit continu du dépôt par Claude et Codex
 - consommer-contrat/ : reconstruire un composant depuis son seul contrat
 - guide-composant/ : écrire le guide d'un composant d'après les design systems du marché
 - publier-paquets/ : publier les paquets du kit après une montée de version
@@ -77,6 +78,7 @@ Procédures qu'un agent charge à la demande.
 - ouvrir-inventaire.mjs : `npm run inventaire`, génère la page de l'inventaire depuis l'arbre de travail dans le dossier temporaire du système, `CHAINE-UCM.html` et `CONSTATS-UCM.html` à côté, puis l'ouvre ; les pages commitées ne changent pas
 - etat-de-piste.mjs : `npm run piste -- <Pn>`, range les cases ouvertes du plan d'une piste et signale une case parente en désaccord avec ses sous-cases
 - verifier-conservation.mjs : garde de conservation de la réécriture d'`AGENTS.md`
+- audit-continu/ : `npm run audit`, orchestrateur de l'audit continu : carte des unités, choix des tâches, sessions de Claude et Codex, jugement des constats, page `_local/audit-continu/rapport.html`
 
 ## .claude/
 - settings.json : hooks `PreToolUse` de `hook-documents.mjs` sur Write et de `hook-commandes.mjs` sur Bash et PowerShell, hook d'écriture sur Write et Edit, hooks de réponse et d'état sur Stop et SubagentStop
@@ -123,6 +125,7 @@ Les tests du monorepo lui-même.
 - cartes.test.ts : chaque chemin des cartes existe, la section `tests/` liste exactement les tests de `tests/`, et chaque fichier de `scripts/`, skill et définition d'agent y figure
 - agentsDefinis.test.ts : modèles et corps communs des définitions d'agents
 - hooksDesAgents.test.mjs : les trois hooks de droits lancés en processus (registre, commandes réservées, état des documents)
+- auditContinu.test.mjs : lance les tests de `scripts/audit-continu/tests/` avec un dossier d'état et un clone temporaires
 - referencesComposants.test.ts : registre des systèmes, extraction des noms et valeurs, schémas, guide d'essai et données réelles de `docs/references/`
 - styleDocumentaire.test.ts : tics de rédaction refusés sur tout le dépôt, hors `EXCLUS_DU_CONTROLE`
 - extraireInventaire.test.ts : `docs/inventaire/extraire.ts` rend une section, un tableau ou des sous-titres d'un Markdown, et lève sur un titre absent
