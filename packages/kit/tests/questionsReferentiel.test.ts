@@ -732,6 +732,38 @@ test('un mot collé de termes exacts dont un terme de composant donne la questio
   assert.deepEqual(questions([nom('a', 'button/paddingwidth')], { ...vide, plusTard: [question.cle] }).filter((q) => q.type === 'ecriture-du-terme'), []);
 });
 
+const motsCollesDe = (noms: readonly NomLu[], juge: DejaJuge = vide) => questions(noms, juge).flatMap((q) => q.type === 'ecriture-du-terme' && q.indice === 'mots-colles' ? [q.terme.mot] : []);
+
+test('un fichier qui colle ses mots par convention ne reçoit pas de question « mots collés » (P58 1.5, R4)', () => {
+  const noms = ['heightlarge', 'heightmedium', 'heightsmall', 'widthlarge', 'widthmedium', 'widthsmall']
+    .map((mot, rang) => nom(`c${rang}`, `layout/button/${mot}`));
+  assert.deepEqual(motsCollesDe(noms), []);
+  // Un seul mot collé du fichier ne fait pas une convention : sa question reste (E16.8).
+  assert.deepEqual(motsCollesDe([nom('seul', 'layout/button/heightlarge'), nom('autre', 'layout/button/padding-small')]), ['heightlarge']);
+});
+
+test('un fichier qui écrit séparés les mêmes termes garde la question « mots collés » du mot collé (P58 1.5, R4)', () => {
+  const noms = ['heightlarge', 'heightmedium', 'widthlarge', 'widthmedium'].map((mot, rang) => nom(`c${rang}`, `layout/button/${mot}`));
+  assert.deepEqual(motsCollesDe(noms), []);
+  assert.deepEqual(motsCollesDe([...noms, nom('separe', 'layout/button/height-large')]), ['heightlarge']);
+  assert.deepEqual(motsCollesDe([...noms, nom('separe', 'layout/button/height/large')]), ['heightlarge'], 'deux segments voisins séparent aussi les termes');
+  assert.deepEqual(motsCollesDe([...noms, nom('separe', 'layout/button/heightLarge')]), ['heightlarge'], 'une capitale sépare aussi');
+});
+
+test('un fichier qui sépare ses mots garde le repli E16.8 pour un mot collé isolé (P58 1.5, R4)', () => {
+  const noms = ['padding-small', 'padding-large', 'gap-small', 'gap-large'].map((mot, rang) => nom(`s${rang}`, `layout/button/${mot}`));
+  assert.deepEqual(motsCollesDe([...noms, nom('colle', 'layout/button/iconheight')]), ['iconheight']);
+  assert.deepEqual(motsCollesDe([...noms, nom('colle', 'layout/button/paddingwidth')]), ['paddingwidth']);
+});
+
+test('sous le plafond, les fautes passent avant les mots collés (P58 1.5, R4)', () => {
+  const colles = ['paddingwidth', 'iconheight'].flatMap((mot) => [1, 2, 3].map((rang) => nom(`${mot}-${rang}`, `layout/button${rang}/${mot}`)));
+  const noms = [...colles, nom('a', 'set/backgrond/x'), nom('b', 'set/foregruond/x'), nom('c', 'set/backgrnd/x')];
+  const resultat = detecterLesQuestions(lexique(noms), index, vide, { seuil: 0, maximum: 3 });
+  assert.deepEqual(resultat.questions.map((q) => q.type === 'ecriture-du-terme' && q.indice), ['faute', 'faute', 'faute']);
+  assert.deepEqual(resultat.autres.map((q) => q.type === 'ecriture-du-terme' && q.indice), ['mots-colles', 'mots-colles']);
+});
+
 test('G6 : libre, la faute primiare reste une question sans abréviation UCM', () => {
   const resultat = detecterLesQuestions(lexique([nom('a', 'Texte/primiare'), nom('b', 'Texte/primaire'), nom('c', 'Fond/bg-primaire')]), indexerVocabulaire({ personnalises: [], ecartsUcm: [], sansUcm: true }).index, vide, { sansUcm: true });
   assert.ok(resultat.questions.some(q => q.type === 'ecriture-du-terme' && q.terme.mot === 'primiare' && q.proposition.includes('primaire')));

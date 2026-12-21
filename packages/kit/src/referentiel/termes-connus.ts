@@ -101,6 +101,12 @@ const termesSimplesPourLeDecoupage = new Set([...termesConnus, ...termesDeCompos
  * Rend le découpage au plus petit nombre de morceaux, ou `undefined` quand le mot ne se coupe pas ainsi.
  */
 export function decouperEnTermesAvecUnTermeDeComposant(mot: string): string[] | undefined {
+  const decoupe = decouperEnTermesExacts(mot);
+  return decoupe?.some(termeDeComposant) ? decoupe : undefined;
+}
+
+/** Le même découpage sans exiger de terme de composant : la mesure de la convention d'un fichier (P58 1.5) compte tout mot collé qui se coupe en termes exacts. */
+export function decouperEnTermesExacts(mot: string): string[] | undefined {
   const minuscule = mot.toLowerCase();
   if (minuscule.length < LONGUEUR_MINIMALE_D_UN_TERME_COLLE * 2 || minuscule.length > LONGUEUR_MAXIMALE_D_UN_BLOC) return undefined;
   const solutions = new Map<number, string[] | null>();
@@ -118,7 +124,7 @@ export function decouperEnTermesAvecUnTermeDeComposant(mot: string): string[] | 
     return meilleur;
   }
   const decoupe = depuis(0);
-  return decoupe && decoupe.length > 1 && decoupe.some(termeDeComposant) ? decoupe : undefined;
+  return decoupe && decoupe.length > 1 ? decoupe : undefined;
 }
 
 /** Le terme à tirets dont `terme` est la forme soudée (`font-style` pour `fontstyle`), ou `terme` quand il n'en est pas une. */

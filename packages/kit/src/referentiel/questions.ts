@@ -5,10 +5,12 @@ import type { DejaJuge, IndexDuVocabulaire, Lexique, Mots, NomLu, Question, Remp
 import { motConnu } from './mots-connus.js';
 import { collectionUcmReconnue } from './normalisation.js';
 import { detecterBranchesParalleles } from './branches-paralleles.js';
-import { decouperEnTermesAvecUnTermeDeComposant, decouperPourQuestions, distanceUnOuEchange, opposes, termeAvecSesTirets, termeConnu, termeDeComposant, termeOuFormeConnu, termeSoude, termesADeuxLettres, termesAUneLettre, termesCompose, termesDeDeuxLettresAUneLettre } from './termes-connus.js';
+import { decouperEnTermesAvecUnTermeDeComposant, decouperEnTermesExacts, decouperPourQuestions, distanceUnOuEchange, opposes, termeAvecSesTirets, termeConnu, termeDeComposant, termeOuFormeConnu, termeSoude, termesADeuxLettres, termesAUneLettre, termesCompose, termesDeDeuxLettresAUneLettre } from './termes-connus.js';
 import { ABREVIATIONS, FORMES_D_UN_MEME_MOT, MOTS_DISTINCTS, REGISTRES, SYNONYMES_COURANTS } from './vocabulaire.js';
 
 const TAILLE_D_UN_LOT = 10;
+/** Un mot collé se coupe en deux mots d'au moins trois lettres chacun. */
+const LONGUEUR_MINIMALE_D_UN_MOT_COLLE = 3;
 const comparer = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
 const lettres = /\p{L}/u;
 const uniquementDesLettres = /^\p{L}+$/u;
@@ -185,7 +187,9 @@ function* trierQuestions(questions: Question[]): Generator<void, Question[]> {
   let source = questions;
   let cible = new Array<Question>(questions.length);
   let operations = 0;
-  const compare = (a: Question, b: Question): number => b.score - a.score || comparer(a.cle, b.cle);
+  // P58 1.5 : sous le plafond, un mot collé passe après les autres questions, fautes comprises.
+  const rang = (question: Question): number => question.type === 'ecriture-du-terme' && question.indice === 'mots-colles' ? 1 : 0;
+  const compare = (a: Question, b: Question): number => rang(a) - rang(b) || b.score - a.score || comparer(a.cle, b.cle);
   for (let largeur = 1; largeur < questions.length; largeur *= 2) {
     for (let debut = 0; debut < questions.length; debut += largeur * 2) {
       const milieu = Math.min(debut + largeur, questions.length);
@@ -214,6 +218,10 @@ export function* detecterParEtapes(lexique: Lexique, index: IndexDuVocabulaire, 
   const aRenommer: { readonly nom: NomLu; readonly avant: string; readonly apres: string; readonly formes: readonly { forme: string; par: string; rang: number }[] }[] = [];
   const nomsParPortee = new Map<string, Map<string, { readonly id: string; readonly avant: string }[]>>();
   const segmentsSoudes = new Set<string>();
+  /** P58 1.5 : les couples de mots que le fichier écrit séparés, l'un après l'autre (`-`, `_`, capitale ou `/`), au format `premier|second`. */
+  const pairesSeparees = new Set<string>();
+  /** P58 1.5 : les segments écrits d'un seul mot de lettres, sans séparateur ni capitale. */
+  const segmentsSansSeparateur = new Set<string>();
   const cacheRemplacements = new Map<string, readonly Remplacement[]>();
   const cacheReels = new Map<string, { readonly sansFrontieres: readonly Remplacement[]; readonly reels: readonly Remplacement[] }>();
   const gardesEntiers = new Map<string, { forme: string; par: string; noms: Set<string> }>();
@@ -231,10 +239,12 @@ export function* detecterParEtapes(lexique: Lexique, index: IndexDuVocabulaire, 
     const natures = lexique.natures.get(nom.id);
     // Le nom tel qu'il est, et tel que les formes tolérées des registres le renommeraient : deux noms qui visent le même nom se bloquent (E-08).
     const avant: string[] = [], apres: string[] = [], formes: { forme: string; par: string; rang: number }[] = [];
+    let motPrecedent: string | undefined;
     for (const [rang, segment] of segments.entries()) {
       // Un nom de composant ou de palette n'est pas un mot du vocabulaire : aucune paire ni mot collé ne le porte. E16.1 : la faute d'un nom de composant
       // que le kit connaît (`btton` près de `button`) est lue, aux seuils des autres fautes ; un nom que le kit ne connaît pas n'a aucun terme proche et reste muet.
       if (natures?.[rang]) {
+        motPrecedent = undefined;
         avant.push(segment.toLowerCase()); apres.push(segment.toLowerCase());
         if (natures[rang] === 'composant') {
           // Les mots du nom, et les morceaux de casse mixte d'un nom comme `BackTop` : la faute d'un morceau (`BackTlp`) se lit comme celle d'un mot.
@@ -315,6 +325,15 @@ export function* detecterParEtapes(lexique: Lexique, index: IndexDuVocabulaire, 
         gardesEntiers.set(`${forme}|${par}`, entree);
       }
       if (mots.length === 1 && segment.toLowerCase() === mots[0] && positionsCouvertes.size === 0) segmentsSoudes.add(mots[0]);
+
+      // Les mots écrits du segment, tels que le fichier les sépare : `decouperPourQuestions` coupe aussi un bloc soudé dont chaque morceau est connu (`textactive`).
+      const motsEcrits = segment.replace(/(\p{Ll}|\p{N})(\p{Lu})/gu, '$1-$2').split(/[-_\s]+/u).filter(Boolean).map((mot) => mot.toLowerCase());
+      if (motsEcrits.length > 0 && motsEcrits.every((mot) => uniquementDesLettres.test(mot))) {
+        if (motPrecedent !== undefined) pairesSeparees.add(`${motPrecedent}|${motsEcrits[0]}`);
+        for (let i = 1; i < motsEcrits.length; i++) pairesSeparees.add(`${motsEcrits[i - 1]}|${motsEcrits[i]}`);
+        if (motsEcrits.length === 1 && [...motsEcrits[0]].length >= 2 * LONGUEUR_MINIMALE_D_UN_MOT_COLLE) segmentsSansSeparateur.add(motsEcrits[0]);
+        motPrecedent = motsEcrits[motsEcrits.length - 1];
+      } else motPrecedent = undefined;
       let places: string[] | undefined;
       function observer(mot: string, dans: Map<string, MotObserve> = observes): void {
         const entree = dans.get(mot) ?? { mot, noms: new Set<string>(), lieux: new Map<string, string | null>(), exemples: [], types: new Set<'variable' | 'groupe'>() };
@@ -589,17 +608,43 @@ export function* detecterParEtapes(lexique: Lexique, index: IndexDuVocabulaire, 
     questions.push({ type: 'ecriture-du-terme', cle, indice: 'faute', terme: terme(observe), proposition: [reference],
       reference: { mot: reference, nombre: employee?.noms.size ?? 0 }, ...(classes.length > 1 ? { autres: classes.slice(1).map((autre) => autre.toLowerCase()) } : {}), score: yield* scoreDesNoms(observe, employee) });
   }
+  // P58 1.5 (R4) : une question de mot collé ne contredit pas la convention du fichier. Un mot que le fichier colle comme d'autres segments (un autre segment
+  // collé partage un de ses termes : `heightsmall` et `heightlarge`) suit une convention. Il ne reçoit la question que si le fichier écrit séparés, ailleurs,
+  // les mêmes termes l'un après l'autre (`hauteur-grande` et `hauteurgrande`). La mesure compte des segments du fichier, jamais un mot particulier.
+  const collesParLeFichier: { readonly mot: string; readonly observe: MotObserve; readonly attestee: Mots | undefined; readonly valable: boolean; readonly repli: Mots | undefined }[] = [];
   for (const mot of segmentsSoudes) {
     if (++operations % TAILLE_D_UN_LOT === 0) yield;
     const observe = observes.get(mot);
-    if (!observe || voulus.has(mot) || termesUcm.has(mot) || !motsApplicables.has(mot)) continue;
+    if (!observe || termesUcm.has(mot)) continue;
     const attestee = yield* decoupageAtteste(mot, observe, observes);
-    const attesteeValable = attestee && !attestee.some((partie) => voulus.has(partie) || [...partie].length < 3) && attestee.some(termeOuFormeConnu);
+    const valable = !!attestee && !attestee.some((partie) => [...partie].length < 3) && attestee.some(termeOuFormeConnu);
+    const repli = attestee ? undefined : decouperEnTermesAvecUnTermeDeComposant(mot);
+    if (valable || repli) collesParLeFichier.push({ mot, observe, attestee, valable, repli });
+  }
+  const segmentsParTermeColle = new Map<string, Set<string>>();
+  for (const mot of segmentsSansSeparateur) {
+    if (++operations % TAILLE_D_UN_LOT === 0) yield;
+    if (termesUcm.has(mot)) continue;
+    const lettresDuMot = [...mot];
+    let parties = decouperPourQuestions(mot).flatMap((partie) => partie.split('-'));
+    if (parties.length < 2) parties = decouperEnTermesExacts(mot) ?? [];
+    for (let i = LONGUEUR_MINIMALE_D_UN_MOT_COLLE; parties.length < 2 && i <= lettresDuMot.length - LONGUEUR_MINIMALE_D_UN_MOT_COLLE; i++) {
+      const debut = lettresDuMot.slice(0, i).join(''), fin = lettresDuMot.slice(i).join('');
+      if (observes.has(debut) && observes.has(fin)) parties = [debut, fin];
+    }
+    if (parties.length < 2) continue;
+    for (const partie of parties) if ([...partie].length >= LONGUEUR_MINIMALE_D_UN_MOT_COLLE) segmentsParTermeColle.set(partie, (segmentsParTermeColle.get(partie) ?? new Set<string>()).add(mot));
+  }
+  const colleParConvention = (mot: string, parties: readonly string[]): boolean =>
+    parties.some((partie) => [...(segmentsParTermeColle.get(partie) ?? [])].some((autre) => autre !== mot));
+  for (const { mot, observe, attestee, valable, repli } of collesParLeFichier) {
+    if (voulus.has(mot) || !motsApplicables.has(mot)) continue;
     // E16.8 (Q-E14-2) : sans découpage attesté au fichier, le mot collé qui se coupe en termes exacts dont un terme de composant (`paddingwidth`) donne la question.
-    const proposition = attesteeValable ? attestee : (attestee ? undefined : decouperEnTermesAvecUnTermeDeComposant(mot));
-    if (proposition?.some((partie) => voulus.has(partie))) continue;
-    const cle = `ecriture-du-terme:mots-colles:${[mot, ...(proposition ?? [])].sort(comparer).join('|')}`;
-    if (proposition && !plusTard.has(cle)) questions.push({ type: 'ecriture-du-terme', cle, indice: 'mots-colles',
+    const proposition = valable ? attestee : (attestee ? undefined : repli);
+    if (!proposition || proposition.some((partie) => voulus.has(partie))) continue;
+    if (colleParConvention(mot, proposition) && !proposition.every((partie, rang) => rang === 0 || pairesSeparees.has(`${proposition[rang - 1]}|${partie}`))) continue;
+    const cle = `ecriture-du-terme:mots-colles:${[mot, ...proposition].sort(comparer).join('|')}`;
+    if (!plusTard.has(cle)) questions.push({ type: 'ecriture-du-terme', cle, indice: 'mots-colles',
       terme: terme(observe), proposition, score: observe.noms.size });
     if (++operations % TAILLE_D_UN_LOT === 0) yield;
   }
