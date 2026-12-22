@@ -226,12 +226,12 @@ export const BRIQUES: readonly Brique[] = [
     fait: ['Chaque option du contrat existe dans le code.', 'Génère aussi les types du composant pour le développeur.'],
     sans: 'La CI ne lit pas le code TypeScript et refuse la demande du développeur.',
     recoit: [{ de: 'developpement', rang: 9, port: 'haut', donnee: 'implementation' }, { de: 'contrat', donnee: 'contrats', requis: true, sansTrait: true }] },
-  { id: 'implementer', genre: 'module', zone: 'developpeur', piste: 'P8', x: 1104, y: 484, picto: 'engrenage', nom: 'UCM Implementer', type: 'Module · compilateur et IA', paquets: ['implementer', 'cli'],
+  { id: 'implementer', genre: 'module', zone: 'developpeur', piste: 'P8', x: 1104, y: 484, picto: 'engrenage', nom: 'UCM Implementer', type: 'Module · agent de code', paquets: ['implementer', 'cli'],
     modes: { initial: { libelle: 'Premier code', vers: 'developpement', phrase: 'Construit la première version, puis pose au développeur les questions que le contrat laisse ouvertes.',
-        fait: ['Compile tout ce que le contrat fixe, styles, variantes, états.', 'Demande au développeur l\'élément racine et l\'accessibilité.', 'Retient ses réponses pour les composants suivants.'] },
-      maj: { libelle: 'Mise à jour', vers: 'adaptateur', phrase: 'À chaque nouveau contrat, régénère le code et ouvre une pull request.',
-        fait: ['Une couleur ou une variante qui change se régénère sans IA.', 'Une prop nouvelle pose une seule question.', 'La pull request montre le code régénéré et son contrôle.'] } },
-    pieces: [{ texte: '<code>ucm guide</code> et skill <code>ucm-implementer</code>', preuve: { commande: 'guide' }, chemin: true }, { texte: 'Compilateur', piste: 'P8' }, { texte: 'Mise à jour automatique', piste: 'P8' }, { texte: 'Serveur MCP', piste: 'P13' }],
+        fait: ['L’agent implémente les styles, les variantes et les états du contrat.', 'Le développeur décide du comportement et de l’accessibilité.'] },
+      maj: { libelle: 'Mise à jour', vers: 'adaptateur', phrase: 'L’agent adapte le composant existant au nouveau contrat.',
+        fait: ['L’agent corrige les écarts de code et de rendu.', 'Il rejoue les tests de comportement.', 'Le développeur relit les changements.'] } },
+    pieces: [{ texte: '<code>ucm guide</code> et skill <code>ucm-implementer</code>', preuve: { commande: 'guide' }, chemin: true }, { texte: 'Contrôle du rendu', piste: 'P20' }, { texte: 'Mise à jour automatique', piste: 'P8' }, { texte: 'Serveur MCP', piste: 'P13' }],
     sans: 'Le développeur ou son agent code depuis <code>ucm guide</code>, et refait chaque mise à jour à la main.',
     lit: ['contrats'], ecrit: ['implementation'],
     recoit: [{ de: 'contrat', rang: 19, port: 'bas', donnee: 'contrats', requis: true }] },
@@ -281,12 +281,12 @@ export const BRIQUES: readonly Brique[] = [
     sans: 'Le designer compare l\'écran à la maquette, à l\'œil.',
     lit: ['composants'], ecrit: ['rapports'],
     recoit: [{ de: 'storybook', rang: 21, port: 'retour', donnee: 'composants', secondaire: true, requis: true }] },
-  { id: 'sante', genre: 'module', zone: 'rendu-et-suivi', piste: 'P24', x: 1152, y: 250, picto: 'coeur', nom: 'Santé des composants', type: 'Page d\'accueil du Storybook',
-    phrase: 'L\'état de chaque composant, d\'après le Contrôle UCM et le vérificateur de rendu.',
+  { id: 'sante', genre: 'module', zone: 'rendu-et-suivi', piste: 'P24', x: 1152, y: 250, picto: 'coeur', nom: 'Santé des composants', type: 'Suivi de la bibliothèque',
+    phrase: 'Le suivi reprend les verdicts du Contrôle UCM. Storybook peut afficher ce relevé et les mesures de rendu disponibles.',
     fait: ['État de chaque composant, conforme, en retard, en écart ou non analysé.', 'Alerte quand le code s\'écarte du contrat.'],
     sans: 'Il faut ouvrir chaque composant pour savoir s\'il suit Figma.',
     lit: ['rapports'],
-    recoit: [{ de: 'storybook', rang: 15, port: 'bas', donnee: 'hebergement', requis: true }, { de: 'rendu', rang: 16, donnee: 'rapports' }, { de: 'cli', rang: 20, port: 'dessus', donnee: 'rapports', secondaire: true, requis: true }] },
+    recoit: [{ de: 'storybook', rang: 15, port: 'bas', donnee: 'hebergement' }, { de: 'rendu', rang: 16, donnee: 'rapports' }, { de: 'cli', rang: 20, port: 'dessus', donnee: 'rapports', secondaire: true, requis: true }] },
 
   { id: 'moteur', genre: 'paquet', zone: 'toolkit', produit: 'couleur', x: 18, y: 692, nom: 'ucm-couleur', marque: 'couleur',
     phrase: 'Calcule les nuances et les contrastes.',
@@ -310,7 +310,7 @@ export const BRIQUES: readonly Brique[] = [
     sans: 'Les contrôles ne lisent pas le code.' },
   { id: 'pimpl', genre: 'paquet', zone: 'toolkit', piste: 'P8', x: 1168, y: 692, nom: '@ucm-kit/<wbr>implementer', type: 'npm · nom à décider', marque: 'implementer', portes: ['format', 'modules'],
     phrase: 'Construit et met à jour le code des composants.',
-    fait: ['Compilateur, et IA pour les seules questions ouvertes.'],
+    fait: ['L’agent applique le contrat et vérifie le résultat.'],
     sans: 'Le code des composants s\'écrit à la main.' },
 ];
 
@@ -368,6 +368,7 @@ export const EXCLUSIONS_DE_PISTES: Readonly<Record<string, string>> = {
   P56: 'Ajoute à UCM Architect deux contrôles de library en structure libre, sans brique nouvelle : la carte UCM Architect reste la même.',
   P57: 'Range à sa cause chaque défaut d\'une reconstruction à froid et le corrige chez son propriétaire, sans brique nouvelle : les cartes restent les mêmes.',
   P58: 'Fiabilise les constats du mode Tokens d\'UCM Architect en structure libre, sans brique nouvelle : la carte UCM Architect reste la même.',
+  P59: 'Corrige des écarts entre Figma, le contrat et le code chez leurs propriétaires, sans brique nouvelle : les cartes restent les mêmes.',
 };
 
 export const JAUGES: readonly Jauge[] = [

@@ -139,29 +139,6 @@
         "P9",
         "P18"
       ]
-    },
-    {
-      "id": "T10",
-      "genre": "transverse",
-      "pour": "developpeur",
-      "titre": "Ordre de P8 et P9",
-      "texte": "Cette page place P8, l'intégration automatique, après le vérificateur de rendu, parce que la boucle d'un agent qui corrige jusqu'à un rapport vide en a besoin. L'ordre décidé des modules met l'intégration avant Storybook.",
-      "options": [
-        {
-          "valeur": "apres",
-          "libelle": "P8 après le vérificateur (ordre de cette page)"
-        },
-        {
-          "valeur": "avant",
-          "libelle": "Intégration avant Storybook (ordre décidé des modules)"
-        }
-      ],
-      "domicileCible": "docs/notes/Recherches/Linter Dev/PLAN-CONFORMITE-RENDU.md",
-      "ecrite": "non",
-      "pistes": [
-        "P8",
-        "P9"
-      ]
     }
   ]
 }

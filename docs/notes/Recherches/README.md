@@ -32,6 +32,7 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Sorties à deux axes][sorties-a-deux-axes] | Choisir la forme des fichiers pour le code quand un token dépend de deux axes de modes | Recherche en cours. |
 | [Défauts des reconstructions à froid][defauts-des-reconstructions-a-froid] | Ranger à sa cause chaque défaut relevé par une reconstruction à froid, et le corriger chez son propriétaire. | Recherche en cours. |
 | [Fiabilisation des constats en mode libre][fiabilisation-des-constats-en-mode-libre] | Constats du mode Tokens en structure libre à corriger, améliorer ou créer, triés par criticité, pour que chacun soit exact et corrigeable d’un geste. | Recherche en cours. |
+| [Fidélité de Figma au code][fidelite-de-figma-au-code] | Corriger les valeurs perdues entre Figma, le contrat et le code, et compléter les méthodes du contrôle de rendu, des corrections et du diff. | Recherche en cours. |
 
 La [spécification de Palettes][spec-palettes] demeure la référence de son
 comportement, même si elle est encore rangée dans le dossier de recherche.
@@ -188,6 +189,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [noms-libres-des-tokens]: ./Noms%20libres%20des%20tokens/RECHERCHE-NOMS-LIBRES-DES-TOKENS.md
 [defauts-des-reconstructions-a-froid]: ./D%C3%A9fauts%20des%20reconstructions%20%C3%A0%20froid/RECHERCHE-DEFAUTS-DES-RECONSTRUCTIONS-A-FROID.md
 [fiabilisation-des-constats-en-mode-libre]: ./Fiabilisation%20des%20constats%20en%20mode%20libre/RECHERCHE-FIABILISATION-DES-CONSTATS-EN-MODE-LIBRE.md
+[fidelite-de-figma-au-code]: ./Fid%C3%A9lit%C3%A9%20de%20Figma%20au%20code/RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md
 [debug-&-handoff-exporter]: https://github.com/Vassili-g/UCM-Toolkit/blob/389b2592/docs/notes/Recherches/Debug%20%26%20Handoff%20Exporter/RECHERCHE-DEBUG-%26-HANDOFF-EXPORTER.md
 [fiabilisation-d'architect]: https://github.com/Vassili-g/UCM-Toolkit/blob/797cfd49/docs/notes/Recherches/Fiabilisation%20d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md
 [recette-qualite-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20CRITIQUE%20de%20qualit%C3%A9/PLAN-IMPLEMENTATION.md

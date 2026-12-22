@@ -11,10 +11,12 @@
       "raisonImportance": "Sans protection de branche, une pull request rouge reste fusionnable : VALIDATIONS-MVP.md et POUR-LES-DESIGNERS.md §6 le disent, et toute règle de blocage reste un conseil.",
       "prio": 0,
       "prioDuMainteneur": {
-        "prio": 4,
-        "raison": "On le fait mais plus tard, ce n'est pas prioritaire pour le moment."
+        "prio": 3,
+        "raison": "Exiger le contrôle après avoir vérifié ses verdicts en conditions réelles."
       },
-      "dependances": [],
+      "dependances": [
+        "P20"
+      ],
       "complexite": "s",
       "raisonComplexite": "La bibliothèque a déjà un jeu de règles actif sur trois branches, sur l'offre Team de l'organisation : il manque la règle de contrôle obligatoire et le fichier `CODEOWNERS`. Seul un administrateur de l'organisation peut les poser ; le mainteneur a le droit `maintain`.",
       "coutHumain": "Demander à un administrateur de l'organisation d'ajouter le check `contrats` obligatoire au jeu de règles, et désigner les propriétaires de code.",
@@ -121,7 +123,7 @@
       ],
       "prioDuMainteneur": {
         "prio": 1,
-        "raison": "Demandé par le mainteneur le 9 décembre : P1 passe en prio 1, après P22, P23 et les pistes qui les complètent."
+        "raison": "Publier les trois contrats dès que le pilote de P30 les fournit, sans attendre la migration complète."
       }
     },
     {
@@ -184,7 +186,11 @@
       "risques": [
         "L'adaptateur cherche une interface nommée d'après le composant (`nomInterfaceAttendue`). Une interface nommée autrement que `ButtonProps` donne le seul écart « interface absente », et aucune prop n'est comparée.",
         "La v2 exporte 38 types et interfaces que le contrat ne décrit pas : l'adaptateur génère seulement les unions de chaînes. Ces interfaces s'écrivent à la main dans la bibliothèque."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 1,
+        "raison": "Vérifier le chargement de l’adaptateur et la compilation TypeScript sur le pilote."
+      }
     },
     {
       "id": "P19",
@@ -540,12 +546,17 @@
         "Le témoin conforme rend 0 écart.",
         "Une mutation de couleur, de padding, de police et d'ordre des slots rend chacune un écart localisé.",
         "Deux tokens de même valeur sont distingués sous la feuille à valeur unique.",
-        "Aucun test ni module du comparateur ne cite un nom de composant."
+        "Aucun test ni module du comparateur ne cite un nom de composant.",
+        "Le rapport sépare les configurations jugées des observations impossibles ou incomplètes."
       ],
       "risques": [
         "La feuille à valeur unique déforme la mise en page et fausse les mesures de géométrie si un seul passage sert aux deux.",
         "Un comparateur plus précis que le contrat impose une écriture du code (règle du bloc B : `background` ou `background-color`)."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 2,
+        "raison": "Mesurer les écarts sur les configurations du pilote avant de rendre le contrôle obligatoire."
+      }
     },
     {
       "id": "P9",
@@ -606,7 +617,8 @@
         "Le Storybook contient une story par entrée de `variants` de chaque contrat, sans produit cartésien.",
         "Ajouter une variante au contrat change seulement la story correspondante.",
         "`lireConfiguration` rend `figmaFileKey` et `configuration.test.mjs` le couvre.",
-        "Le build Storybook passe dans le CI d'intencial-library."
+        "Le build Storybook passe dans le CI d'intencial-library.",
+        "Le relevé distingue les configurations accessibles, exécutées et effectivement jugées, y compris les axes exposés par les pièces internes. Sur le Button de recette en 15.1, les 90 variantes de l’hôte et les trois tailles exposées donnent 270 cas pour ces seuls axes."
       ],
       "questions": [
         "Le générateur vit-il dans le toolkit (définition) ou dans la bibliothèque (intégration) ?",
@@ -618,7 +630,11 @@
       "risques": [
         "Un composant qui exige un contexte applicatif ne se monte pas seul : il doit apparaître compté, jamais omis.",
         "Les stories métier écrites à la main se mélangent aux fichiers régénérés si leur emplacement n'est pas séparé."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 2,
+        "raison": "Distinguer les variantes dessinées des configurations accessibles par les pièces internes."
+      }
     },
     {
       "id": "P6",
@@ -748,7 +764,11 @@
       ],
       "risques": [
         "Une bibliothèque qui écrit ses styles hors des objets `style` laisse le linter presque sans rien à juger."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 2,
+        "raison": "Mesurer les faux positifs et les valeurs non jugées dans le code réel du pilote."
+      }
     },
     {
       "id": "P23",
@@ -954,8 +974,7 @@
       "dependances": [
         "P10",
         "P9",
-        "P19",
-        "P17"
+        "P19"
       ],
       "complexite": "l",
       "raisonComplexite": "Observation Playwright, stockage des captures, parcours des états, section de rapport et attribution du responsable (blocs C et D : 3 à 4 jours estimés, hors captures).",
@@ -1003,21 +1022,24 @@
       "risques": [
         "Les polices de Linux en CI rendent autrement que la machine du designer : captures instables.",
         "Le temps du job croît avec le nombre de combinaisons."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 3,
+        "raison": "Éprouver le vérificateur de rendu en CI avant le verrou de P17."
+      }
     },
     {
       "id": "P24",
-      "titre": "Page santé des composants dans Storybook",
+      "titre": "Suivi de la santé des composants, puis intégration dans Storybook",
       "titreCourt": "Santé des composants",
       "sujet": "Modules consommateurs",
-      "resume": "Une page de Storybook sert de hub. Pour chaque composant, elle affiche l'état que le kit calcule (conforme, en retard, écart, non analysé), les constats par règle et leurs nombres, et elle alerte quand l'implémentation s'écarte du contrat.",
+      "resume": "Le premier relevé affiche les états calculés par le kit pour toute la bibliothèque, les retards et les dérogations à valider. Storybook accueille ensuite ce relevé et les résultats du vérificateur quand ils sont disponibles.",
       "importance": "moyenne",
       "raisonImportance": "Le rapport d'`ucm check` ne parle que de la demande en cours : rien ne montre l'état de toute la bibliothèque, ni les composants en retard sur leur contrat.",
       "prio": 4,
       "dependances": [
-        "P9",
-        "P26",
-        "P20"
+        "P1",
+        "P18"
       ],
       "complexite": "m",
       "raisonComplexite": "Une page Storybook qui lit l'état des composants calculé par le kit ; l'état existe après le lot 3 de P6, et un nom s'ajoute à la prise quand la page l'importe.",
@@ -1026,9 +1048,9 @@
       "promesse": "C",
       "points": [
         {
-          "chemin": "../intencial-library/ (page santé de Storybook)",
+          "chemin": "../intencial-library/ (suivi des composants)",
           "action": "créer",
-          "quoi": "Page hub : état de chaque composant, constats par règle, alertes."
+          "quoi": "Afficher le verdict du kit par composant, puis intégrer le suivi dans Storybook."
         },
         {
           "chemin": "packages/kit/src/modules/index.mjs",
@@ -1037,15 +1059,19 @@
         }
       ],
       "criteresDeFin": [
-        "Un composant dont le code s'écarte de son contrat apparaît en alerte sur la page, sans geste manuel.",
-        "La page et le rapport d'`ucm check` donnent le même état pour chaque composant."
+        "Le relevé initial signale les retards et les dérogations sans installer Storybook, le linter ou le vérificateur de rendu.",
+        "Le relevé et le rapport d’`ucm check` donnent le même état pour chaque composant."
       ],
       "questions": [
         "Quel nom la prise ajoute-t-elle pour lire l'état des composants, quand la page l'importe ?"
       ],
       "risques": [
         "Une page qui recalculerait l'état elle-même divergerait du verdict d'`ucm check`."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 4,
+        "raison": "Afficher les retards dès que le kit les calcule, sans attendre Storybook, le linter ni le vérificateur de rendu."
+      }
     },
     {
       "id": "P8",
@@ -1053,7 +1079,7 @@
       "titreCourt": "Intégration auto",
       "sujet": "Modules consommateurs",
       "recherche": "docs/notes/Recherches/Optimisation Tokens/Formalisation de la solution/PLAN-IMPLEMENTEUR.md",
-      "resume": "Faire écrire un composant par un agent qui corrige jusqu'à un rapport vide du linter et du vérificateur, au lieu du compilateur des lots 0 à 6.",
+      "resume": "Un agent applique un nouveau contrat à un composant déjà utilisé. Il corrige les écarts signalés par le linter et le vérificateur. Le développeur vérifie que le composant conserve son comportement applicatif.",
       "importance": "moyenne",
       "raisonImportance": "La revue du plan d'implémenteur estime le compilateur à 34 à 61 sessions sans volume pour l'amortir ; la boucle agent ne vaut qu'avec le vérificateur.",
       "prio": 4,
@@ -1071,7 +1097,7 @@
         {
           "chemin": "../intencial-library/.agents/skills/ucm-implementer/SKILL.md",
           "action": "modifier",
-          "quoi": "Boucle : écrire, lancer linter et vérificateur, corriger jusqu'au rapport vide."
+          "quoi": "Mettre à jour le composant existant, corriger les écarts de code et de rendu, puis rejouer les tests de comportement."
         },
         {
           "chemin": ".agents/skills/consommer-contrat/SKILL.md",
@@ -1090,12 +1116,16 @@
         }
       ],
       "criteresDeFin": [
-        "Un agent produit un composant d'un contrat 14.0 réel et le CI rend un rapport vide sans retouche humaine.",
+        "Sur un réexport réel, l’agent met à jour le composant. Le linter et le vérificateur ne relèvent plus d’écart. Les tests de comportement existants passent et le développeur relit les changements.",
         "Le temps humain d'un réexport est mesuré avant et après."
       ],
       "risques": [
         "Le comportement ne se déduit pas du contrat (revue §2.2) : l'agent peut rendre un composant conforme au rendu et faux dans son action."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 5,
+        "raison": "Mesurer le coût d’une mise à jour réelle et vérifier que le comportement applicatif est préservé."
+      }
     },
     {
       "id": "P11",
@@ -1144,7 +1174,11 @@
       ],
       "risques": [
         "Un résumé exact mais trop long n'est pas adopté (critère H1)."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 4,
+        "raison": "Expliquer les changements d’un réexport avant d’automatiser la mise à jour du code."
+      }
     },
     {
       "id": "P13",
@@ -1351,7 +1385,7 @@
       ],
       "prioDuMainteneur": {
         "prio": 2,
-        "raison": "Moins important que P22, P30 et P31 pour le moment."
+        "raison": "Reprendre le travail après validation de la preuve de concept avec le lead UX du consommateur."
       }
     },
     {
@@ -1450,7 +1484,11 @@
         "Une variante supprimée dans Figma perd sa clé et détache ses instances : la structure d'un composant se fixe avant ses usages.",
         "Le relevé lit des styles calculés dans un navigateur : sans installation des deux versions sources, le banc ne tourne pas.",
         "Les sources et les applications changent pendant le chantier : chaque fiche porte son commit de référence, et un nouveau relevé se compare au précédent."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 1,
+        "raison": "Éprouver la migration sur Tag, Button et Alert avant de recréer toute la bibliothèque."
+      }
     },
     {
       "id": "P31",
@@ -1493,7 +1531,7 @@
       ],
       "prioDuMainteneur": {
         "prio": 1,
-        "raison": "Demandé par le mainteneur : P31 passe en prio 1, avant P46."
+        "raison": "Fiabiliser les liaisons nécessaires au pilote de P30. Les choix de construction attendent son chronométrage."
       }
     },
     {
@@ -1532,7 +1570,11 @@
       "risques": [
         "La licence Pro doit couvrir des composants d'icônes partagés dans une library d'équipe.",
         "Le réseau d'un plugin se limite aux domaines de son manifeste : la source des tracés fixe le domaine à ouvrir."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 2,
+        "raison": "Prioriser la synchronisation selon les icônes réellement employées par le pilote."
+      }
     },
     {
       "id": "P33",
@@ -1643,7 +1685,7 @@
       "titreCourt": "Corpus de composants",
       "sujet": "Format du contrat",
       "recherche": "docs/notes/Recherches/Corpus de composants/RECHERCHE-CORPUS-DE-COMPOSANTS.md",
-      "resume": "Ce qu'il fait : un script capture tous les composants de trois kits UI publics, gratuits et complets, puis le moteur de l'Exporter et d'Architect les rejoue hors de Figma. Pour chaque composant, le banc garde la capture, le contrat attendu et les constats attendus ; un changement du moteur ou du format se voit comme un écart à relire sur tout le corpus. Où : un plugin ou un mode de capture, un banc de rejeu, et les captures dans le dépôt si la licence des kits le permet, sinon dans `_local/`. Pourquoi : une décision comme D1 de P22 se juge aujourd'hui sur trois composants, alors que chaque design system construit ses composants à sa façon.",
+      "resume": "Avant une diffusion plus large, éprouver le moteur sur quelques composants extérieurs à l’architecture UCM. Le banc complet reste reporté. Ce qu'il fait : un script capture tous les composants de trois kits UI publics, gratuits et complets, puis le moteur de l'Exporter et d'Architect les rejoue hors de Figma. Pour chaque composant, le banc garde la capture, le contrat attendu et les constats attendus ; un changement du moteur ou du format se voit comme un écart à relire sur tout le corpus. Où : un plugin ou un mode de capture, un banc de rejeu, et les captures dans le dépôt si la licence des kits le permet, sinon dans `_local/`. Pourquoi : une décision comme D1 de P22 se juge aujourd'hui sur trois composants, alors que chaque design system construit ses composants à sa façon.",
       "importance": "haute",
       "raisonImportance": "Une règle de lecture juste sur trois composants peut classer faux un composant construit autrement, et rien ne le montre avant un export réel.",
       "prio": 2,
@@ -2620,7 +2662,11 @@
       ],
       "risques": [
         "Le nombre de combinaisons croît comme le produit des modes : trois axes ou plus peuvent rendre un fichier illisible."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 5,
+        "raison": "Remonter cette piste si les fichiers de valeurs finales deviennent la sortie principale d’une bibliothèque multimarque."
+      }
     },
     {
       "id": "P55",
@@ -2689,7 +2735,11 @@
       ],
       "risques": [
         "Une chaîne numérique n’est pas une preuve, et un usage distant non lu interdit de corriger la variable partagée."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 3,
+        "raison": "Vérifier les usages des variables de chaîne sur la bibliothèque du consommateur avant de généraliser la correction."
+      }
     },
     {
       "id": "P57",
@@ -2743,7 +2793,11 @@
       "risques": [
         "Une même reconstruction peut deviner autrement d’une fois sur l’autre : un défaut vu une fois n’est pas forcément reproductible.",
         "Corriger un défaut dans la skill du Playground masquerait un manque du contrat que tout autre repository rencontrerait."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 0,
+        "raison": "Rejouer les cinq reconstructions avant le pilote pour repérer les décisions encore devinées."
+      }
     },
     {
       "id": "P58",
@@ -2799,6 +2853,69 @@
       "risques": [
         "Une règle qui compare des valeurs n’est exacte qu’après une déclaration du designer ; sans elle, elle reste une question.",
         "Un renommage proposé casse le code qui lit l’ancien nom."
+      ],
+      "prioDuMainteneur": {
+        "prio": 0,
+        "raison": "Mesurer les corrections et les gestes restants sur les deux exports de référence avant le pilote."
+      }
+    },
+    {
+      "id": "P59",
+      "titre": "Une valeur garde son sens de Figma au contrat, puis du contrat au code",
+      "titreCourt": "Fidélité de Figma au code",
+      "sujet": "Outils de revue",
+      "recherche": "docs/notes/Recherches/Fidélité de Figma au code/RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md",
+      "plan": "docs/notes/Recherches/Fidélité de Figma au code/PLAN-FIDELITE-DE-FIGMA-AU-CODE.md",
+      "resume": "P59 corrige cinq défauts établis : le spread d’une ombre perdu quand Architect lie une variable, deux erreurs de la parité des props, le gap négatif et l’ombre intérieure sous une bordure. Un relevé dans Figma tranche ensuite quatre lectures de l’Exporter. La piste inscrit enfin six méthodes dans P8, P9, P11 et P20, dont la correction du code prouvée par son rendu.",
+      "importance": "haute",
+      "raisonImportance": "Une correction de couleur acceptée par le designer peut effacer le spread de son ombre. La parité annonce absente une prop que le composant accepte.",
+      "prio": 2,
+      "dependances": [],
+      "complexite": "m",
+      "raisonComplexite": "Chaque défaut établi tient dans un ou deux fichiers. Les lectures de l’Exporter attendent un relevé dans Figma.",
+      "coutHumain": "Le mainteneur lance une fois le relevé dans Figma. Le designer n’a rien à faire.",
+      "porteur": "mainteneur",
+      "promesse": "R",
+      "points": [
+        {
+          "chemin": "packages/plugin-architect/src/ecriture/structure.ts",
+          "action": "modifier",
+          "quoi": "Garder le spread d’une ombre après chaque liaison."
+        },
+        {
+          "chemin": "packages/adapter-typescript/src/parite.mjs",
+          "action": "modifier",
+          "quoi": "Lire les props de toutes les branches d’une union et juger le type d’une prop de texte."
+        },
+        {
+          "chemin": "packages/cli/aides/disposition.md",
+          "action": "modifier",
+          "quoi": "Écrire un gap négatif en marges."
+        },
+        {
+          "chemin": "packages/cli/aides/ombre.md",
+          "action": "modifier",
+          "quoi": "Placer l’ombre intérieure sous une bordure comptée."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/composant/contract/unsupportedProperties.ts",
+          "action": "modifier",
+          "quoi": "Accepter l’opacité qui vient de la variable, si le relevé la confirme."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/composant/contract/flexLayout.ts",
+          "action": "modifier",
+          "quoi": "Lire la taille d’un layer masqué ou tourné, si le relevé confirme l’écart."
+        }
+      ],
+      "criteresDeFin": [
+        "Chaque défaut établi a un test qui échoue sans sa correction.",
+        "Chaque lecture douteuse de Figma a une réponse mesurée, puis une correction ou une fermeture écrite.",
+        "P8, P9, P11 et P20 portent chacune la méthode qui les concerne et son critère de fin."
+      ],
+      "risques": [
+        "Figma peut répondre autrement selon la version de l’application.",
+        "Une aide modifiée change le code que l’agent écrit pour tous les composants."
       ]
     }
   ]

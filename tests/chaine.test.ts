@@ -113,11 +113,17 @@ test('donneesDeLaChaine() ne s\'écarte de la sortie de A3 que par les écarts a
     'NOEUDS pcli deps : absent -> ["kit"]',
     'NOEUDS pimpl deps : absent -> ["kit"]',
     'NOEUDS rendu deps : ["storybook"] -> ["storybook","kit"]',
-    'NOEUDS sante deps : ["cli","storybook"] -> ["storybook","cli"]',
+    'NOEUDS sante deps : ["cli","storybook"] -> ["cli"]',
     'NOEUDS storybook deps : ["contrat"] -> ["contrat","kit"]',
   ];
-  // Textes validés en F1 du plan P29 : chaque ligne est un champ dont le texte a changé depuis A3.
+  // Chaque ligne est un champ dont le texte a changé depuis A3.
   const textes = [
+    'NOEUDS implementer type : "Module · compilateur et IA" -> "Module · agent de code"',
+    `NOEUDS implementer modes : {"initial":{"libelle":"Premier code","vers":"developpement","phrase":"Construit la première version, puis pose au développeur les questions que le contrat laisse ouvertes.","fait":["Compile tout ce que le contrat fixe, styles, variantes, états.","Demande au développeur l'élément racine et l'accessibilité.","Retient ses réponses pour les composants suivants."]},"maj":{"libelle":"Mise à jour","vers":"adaptateur","phrase":"À chaque nouveau contrat, régénère le code et ouvre une pull request.","fait":["Une couleur ou une variante qui change se régénère sans IA.","Une prop nouvelle pose une seule question.","La pull request montre le code régénéré et son contrôle."]}} -> {"initial":{"libelle":"Premier code","vers":"developpement","phrase":"Construit la première version, puis pose au développeur les questions que le contrat laisse ouvertes.","fait":["L’agent implémente les styles, les variantes et les états du contrat.","Le développeur décide du comportement et de l’accessibilité."]},"maj":{"libelle":"Mise à jour","vers":"adaptateur","phrase":"L’agent adapte le composant existant au nouveau contrat.","fait":["L’agent corrige les écarts de code et de rendu.","Il rejoue les tests de comportement.","Le développeur relit les changements."]}}`,
+    'NOEUDS implementer briques : [["<code>ucm guide</code> et skill <code>ucm-implementer</code>","livre"],["Compilateur","venir"],["Mise à jour automatique","venir"],["Serveur MCP","venir"]] -> [["<code>ucm guide</code> et skill <code>ucm-implementer</code>","livre"],["Contrôle du rendu","venir"],["Mise à jour automatique","venir"],["Serveur MCP","venir"]]',
+    'NOEUDS pimpl fait : ["Compilateur, et IA pour les seules questions ouvertes."] -> ["L’agent applique le contrat et vérifie le résultat."]',
+    `NOEUDS sante type : "Page d'accueil du Storybook" -> "Suivi de la bibliothèque"`,
+    `NOEUDS sante phrase : "L'état de chaque composant, d'après le Contrôle UCM et le vérificateur de rendu." -> "Le suivi reprend les verdicts du Contrôle UCM. Storybook peut afficher ce relevé et les mesures de rendu disponibles."`,
     `LEGENDES : [{"x":678,"y":32,"texte":"Rien n'entre dans le repository<br>sans passer ici."},{"x":920,"y":32,"texte":"Les fichiers fusionnés."}] -> [{"x":678,"y":32,"texte":"Chaque pull request passe ici."},{"x":920,"y":32,"texte":"Les fichiers fusionnés."}]`,
     `NOEUDS architecture fait : ["Une valeur vit à un seul endroit, les autres niveaux y renvoient.","Le thème bascule entre Light et Dark sans toucher aux composants.","Chaque composant a ses tokens, on le modifie sans toucher aux autres."] -> ["Une valeur vit à un seul endroit, les autres niveaux y renvoient.","Le thème bascule entre Light et Dark sans toucher aux composants.","Chaque composant a ses tokens, on le modifie sans toucher aux autres.","Le designer pose à la main les tailles et la typographie, aucun outil n'écrit <code>layout</code> ni <code>typography</code>."]`,
     `NOEUDS architect sans : "Tokens nommés au cas par cas. Les défauts du dessin partent tels quels dans le code." -> "Tokens nommés au cas par cas. Les défauts d'un composant partent tels quels dans le code."`,

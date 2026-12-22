@@ -242,13 +242,14 @@ function dateDuDernierHash(plan: string): string {
 
 const transversesDuDepot = (): Regle[] => (JSON.parse(readFileSync(path.join(racine, CHEMIN_DES_DECISIONS), 'utf8')) as { regles: Regle[] }).regles.filter((regle) => regle.genre === 'transverse');
 
-test('une piste de pistes.json sort avec ses champs du contrat, et P17 sort à la prio 4 posée par le mainteneur', () => {
+test('la Roadmap applique la priorité du mainteneur et place le verrou après le vérificateur de rendu', () => {
   const { pistes: aSuivre } = roadmap(transversesDuDepot());
   const p17 = aSuivre.find((piste) => piste.id === 'P17')!;
-  assert.equal(p17.prio, 4);
-  assert.equal(p17.prioDeLAgent, 0);
-  assert.match(p17.prioPosee!.raison, /On le fait mais plus tard/);
   const ecrites = new Map(pistes().map((piste) => [piste.id, piste]));
+  assert.equal(p17.prioDeLAgent, ecrites.get('P17')!.prio);
+  assert.notEqual(p17.prio, p17.prioDeLAgent);
+  assert.ok(p17.dependances.includes('P20'));
+  assert.ok(!aSuivre.find((piste) => piste.id === 'P20')!.dependances.includes('P17'));
   for (const piste of aSuivre) {
     const posee = ecrites.get(piste.id)!.prioDuMainteneur;
     assert.deepEqual(piste.prioPosee, posee === undefined ? null : { raison: posee.raison }, `${piste.id} : la prio posée suit pistes.json`);
@@ -336,7 +337,7 @@ test('decisions.json ne garde ni clé pistes, ni règle écrite de genre liste, 
   assert.deepEqual(Object.keys(decisions), ['version', 'regles']);
   assert.deepEqual(decisions.regles.filter((regle) => regle.genre === 'liste' && regle.ecrite === 'oui').map((regle) => regle.id), []);
   const restantes = decisions.regles.filter((regle) => /^T\d+$/.test(regle.id)).map((regle) => regle.id);
-  for (const tranchee of ['T2', 'T3', 'T4', 'T7', 'T8', 'T9']) assert.ok(!restantes.includes(tranchee), `${tranchee} est tranchée : elle sort de decisions.json`);
+  for (const tranchee of ['T2', 'T3', 'T4', 'T7', 'T8', 'T9', 'T10']) assert.ok(!restantes.includes(tranchee), `${tranchee} est tranchée : elle sort de decisions.json`);
 });
 
 // ---------- Les mêmes lectures sur un dépôt temporaire ----------

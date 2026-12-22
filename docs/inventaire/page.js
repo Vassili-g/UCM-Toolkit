@@ -320,7 +320,7 @@
   var PISTES = {{js:PISTES}};
   var SUJETS = {{js:SUJETS}};
   var TERMINEES = {{js:TERMINEES}};
-  var PRIOS = ['Avant d’ouvrir le projet', 'Socle de la bibliothèque et verdict', 'Premiers modules', 'Vérification du rendu', 'Utile, sans urgence', 'Plus tard'];
+  var PRIOS = ['Corrections avant le pilote', 'Pilote dans intencial-library', 'Contrôles sur le code réel', 'Rendu et verrou de fusion', 'Suivi et comparaison des exports', 'Automatisation et extensions'];
   var ETATS = { idee: ['e-idee', 'Idée'], recherche: ['e-recherche', 'Recherche faite'], 'en-cours': ['e-cours', 'En cours'] };
   var IMPORTANCES = { critique: 0, haute: 1, moyenne: 2, basse: 3 };
   PISTES.forEach(function (x) { x.complexite = String(x.complexite).toUpperCase(); });
@@ -434,7 +434,7 @@
     else if (p.recherche && p.questions.length) droite += '<h4>Questions de la recherche · ' + p.questions.length + '</h4>' + liste(p.questions);
     else droite += '<h4>Finie quand</h4>' + liste(p.criteresDeFin);
     droite += transverses(p) + '<h4>Dépend de</h4><p>' + liensDePistes(p.dependances) + '</p><h4>Débloque</h4><p>' + liensDePistes(p.debloque) + '</p>';
-    var gauche = resumeEnBlocs(p.resume) +
+    var gauche = (p.prioPosee ? '<h4>Pourquoi cette priorité</h4><p>' + txt(p.prioPosee.raison) + '</p>' : '') + resumeEnBlocs(p.resume) +
       '<h4>Si on ne fait pas</h4><p>' + txt(p.raisonImportance) + '</p>' +
       '<h4>Ce que ça demande, hors agents</h4><p>' + txt(p.coutHumain) + '</p>' +
       (p.risques.length ? '<h4>Risques</h4>' + liste(p.risques) : '') + formulaireDePrio(p);
