@@ -19,7 +19,7 @@
     "build": "npm run build --workspace @ucm-kit/core && npm run build --workspace ucm-exporter-plugin && npm run build --workspace ucm-palettes-plugin && npm run build --workspace ucm-architect-plugin",
     "schema": "npm run schema --workspace @ucm-kit/core",
     "pins": "node scripts/pins-servis.mjs",
-    "cascade": "npm run build --workspace @ucm-kit/core && node --test packages/cli/tests/cascade/cascade.test.mjs",
+    "cascade": "npm run build --workspace @ucm-kit/core && node --test packages/cli/tests/cascade/cascade.test.mjs packages/cli/tests/cascade/repartition.test.mjs",
     "start": "npm run build",
     "build:plugin": "node scripts/construire-plugin.mjs build",
     "galerie:plugin": "node scripts/construire-plugin.mjs galerie",

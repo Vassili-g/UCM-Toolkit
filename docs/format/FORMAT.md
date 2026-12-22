@@ -499,7 +499,10 @@ n'est pas reconnu : ce nom désigne souvent un état sélectionné, que `:active
 déclencherait au clic. Un état inconnu reste exporté avec
 un déclencheur `null` et un warning. Les `selector` visent l'implémentation CSS
 de **production** (pseudo-classes) ; l'outil de test froid, en styles inline,
-reproduit les mêmes états via des événements. `stateModel.precedence` liste les états du plus fort au plus faible, et le consommateur y lit quel état l'emporte quand plusieurs s'appliquent.
+reproduit les mêmes états via des événements. `selected` publie
+`[aria-selected="true"]`, et l'élément rendu décide de l'attribut réel : un bouton
+bascule emploie `aria-pressed`, une case à cocher `:checked` (aide `etats` de la CLI).
+`stateModel.precedence` liste les états du plus fort au plus faible, et le consommateur y lit quel état l'emporte quand plusieurs s'appliquent.
 
 ### 5. Typographie
 

@@ -22,9 +22,19 @@ l'état atteint ne reçoit rien. Le contrat ne commande aucun événement.
 ## Écriture par défaut
 
 Le `selector` publié s'emploie tel quel : `:hover`, `:active`,
-`:focus-visible`, `[disabled]`. Les règles s'écrivent du plus faible au plus
+`:focus-visible`, `[disabled]`. L'état `selected` fait exception, comme le dit
+le paragraphe suivant. Les règles s'écrivent du plus faible au plus
 fort, pour que l'ordre du fichier fasse gagner l'état que `precedence` place en
 tête.
+
+L'état `selected` publie `[aria-selected="true"]`, mais l'élément rendu décide
+de l'attribut. Le code pose cet attribut, et la règle le vise :
+
+- onglet, option de liste, ligne ou cellule de grille : `aria-selected="true"` ;
+- bouton bascule : `aria-pressed="true"` ;
+- case à cocher et bouton radio natifs : `:checked` ;
+- élément au rôle `checkbox`, `radio` ou `switch` : `aria-checked="true"` ;
+- lien vers la page affichée : `aria-current="page"`.
 
 ## Preuve
 
