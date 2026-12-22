@@ -80,8 +80,8 @@ La clé d'une carte commence par sa sorte : `constat:<id>`, `correction:<cle>`, 
   - [x] 2.1b Dessiner le bouton sur chaque famille de carte : constat, constat avec Garder ou Choisir, correction à cases, style, renommage, question de nom, carte gardée, carte ignorée. Montrer la carte ouverte et la carte fermée.
   - [x] 2.1c Comparer deux signes et deux teintes (Q3). Vérifier le contraste de chaque teinte sur le fond du tableau.
   - [x] 2.1d Finir par le tableau des questions Q1 à Q5.
-- [ ] 2.2 (mainteneur) Valider la [maquette 2.1](Maquettes/MAQUETTE-2.1-VOIR-LA-VARIABLE.html) et répondre à Q1, Q2, Q3, Q4 et Q5. Dépend de : 2.1.
-- [ ] 2.3 Conversation principale. Écrire dans la recherche la note de conception : textes exacts (boutons, noms accessibles, puce, croix, annonce), signe, teinte, mesures. Skill `rediger-diagnostics-ucm`. Dépend de : 2.2.
+- [x] 2.2 (f65e2957) (mainteneur) Valider la [maquette 2.1](Maquettes/MAQUETTE-2.1-VOIR-LA-VARIABLE.html) et répondre à Q1, Q2, Q3, Q4 et Q5. Dépend de : 2.1.
+- [x] 2.3 (f65e2957) Conversation principale. Écrire dans la recherche la note de conception : textes exacts (boutons, noms accessibles, puce, croix, annonce), signe, teinte, mesures. Skill `rediger-diagnostics-ucm`. Dépend de : 2.2.
 
 ## 3. Dire ce que chaque carte désigne
 
@@ -100,7 +100,7 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
   - [x] 3.2c Réunir plusieurs constats : une entrée par variable, avec l'union de ses modes, dans l'ordre du relevé.
   - [x] 3.2d Écrire la loi `tests/designation.test.ts` : un cas par genre, avec la désignation attendue de la section 4. Un genre sans cas échoue.
   - [x] 3.2e Couvrir les cas limites : variable supprimée depuis l'analyse, mode supprimé, deux variables de même nom dans deux collections, fichier hors UCM, variable d'une library.
-- [ ] 3.3 `implementeur` Désigner les variables d'une correction et d'un style. Dépend de : 3.2.
+- [ ] 3.3 (en cours : implementeur) Désigner les variables d'une correction et d'un style. Dépend de : 3.2.
   - Fichiers : `packages/plugin-architect/src/ui/tokens/designationDesCorrections.ts` (neuf) et son test.
   - [ ] 3.3a Désigner les corrections `alias-de-mode`, `scope` et `variable`. Une création rend une variable absente, avec le nom que la correction écrirait.
   - [ ] 3.3b Désigner les variables proposées de C95, C96 et `style-du-mode`. Sans proposition, rendre `style-sans-variable`.
@@ -112,7 +112,7 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
 
 ## 4. Montrer la vue dans le tableau
 
-- [ ] 4.1 `implementeur` Ouvrir, remplacer et fermer une vue (R2 à R7), sans changer le dessin du tableau. Dépend de : 3.2.
+- [ ] 4.1 (en cours : implementeur) Ouvrir, remplacer et fermer une vue (R2 à R7), sans changer le dessin du tableau. Dépend de : 3.2.
   - Fichiers : `packages/plugin-architect/src/ui/etat.ts`, `packages/plugin-architect/src/ui/application.ts`, `packages/plugin-architect/tests/vueDuConstat.test.ts` (neuf).
   - [ ] 4.1a Écrire `voir` et `fermerLaVue`. Passer d'une carte à une autre garde l'`avant` de la première. La croix rend alors le lieu de départ.
   - [ ] 4.1b Fermer la vue sans rendre l'ancien lieu dans `ouvrirGroupe`, `rechercher`, `rechercherParLien` et `suivre`. `choisirMode`, `filtrer` et `inspecter` la gardent.
@@ -120,7 +120,7 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
   - [ ] 4.1d Garder `filtreDeLaBarre` tel quel à l'ouverture et à la fermeture. Le test compare la liste des renommages avant, pendant et après (R6).
 - [ ] 4.2 `implementeur-exigeant` Dessiner la vue (R3, R9 et la note 2.3). Dépend de : 2.3, 4.1.
   - Fichiers : `packages/plugin-architect/src/ui/lignesDuTableau.ts` (neuf), `packages/plugin-architect/src/ui/table.ts`, `packages/plugin-architect/src/ui/arbre.ts`, `packages/plugin-architect/src/ui/recherche/lignes.ts`, `packages/plugin-architect/src/ui/styles/arbre.css`, `packages/plugin-architect/src/ui/textes/arbre.ts`.
-  - [ ] 4.2a Calculer sans DOM les lignes du tableau : variable, intertitre de dossier, variable absente. Les trois ont la même hauteur, que la liste virtuelle exige.
+  - [ ] 4.2a Calculer sans DOM les lignes du tableau : variable, intertitre de collection ou de dossier, variable absente. `VariableDesignee` reçoit `type?`, que la désignation d'une variable absente remplit quand le constat ou la création le donne. Les trois ont la même hauteur, que la liste virtuelle exige.
   - [ ] 4.2b Mettre en avant les lignes et les cases désignées. Faire défiler jusqu'à la première ligne, puis jusqu'à la première colonne de mode désignée. L'en-tête « Nom » passe au-dessus des autres en-têtes : aujourd'hui, ils se superposent quand le tableau défile vers la droite (`.cellule-entete:first-child`, sans `z-index`).
   - [ ] 4.2c Poser la puce et sa croix au-dessus du tableau. Échap ferme la vue quand le focus est dans le tableau ou sur la puce.
   - [ ] 4.2d Montrer dans l'arbre le dossier ouvert, ou les collections de la vue avec leur nombre, comme pendant une recherche.
