@@ -6,11 +6,8 @@ import { creerBascule } from 'ucm-plugin-socle/src/ui/Bascule';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { createOnglets } from 'ucm-plugin-socle/src/ui/Onglets';
 import { createInterrupteur } from 'ucm-plugin-socle/src/ui/Interrupteur';
-import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import { creerRangee } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import type { Bilan, CollectionVue, ProtectionVue } from '../../messages/nomenclature';
-import type { ChampDeJeu, ChoixDeLaPaire, ChoixDePaire, ChoixDesJeux, CompteDeChamp, JeuPropose, PaireProposee, RegleDAlias, RegleProposee } from '@ucm-kit/core/controles';
-import { TEXTES_STYLES_LIES } from '../textes/stylesLies';
 import type { ChampDeFonction, CouleurDeLaPiece, PiecePlacee } from '@ucm-kit/core/controles';
 import type { CollectionConfiguree, MessageDeConfiguration } from '../../messages/configuration';
 import type { Coquille } from './coquille';
@@ -18,28 +15,11 @@ import type { MessageAAfficher } from './frontiere';
 import { telecharger } from './telechargement';
 import { ouvrirUneFeuilleDeConfirmation } from './aAppliquer';
 import { creerHistorique } from './historique';
+import { creerDepliage, creerIntertitre, creerSection as section, monterLibrary } from './library';
 import { annonceDUneAnnulation, lignesDUneAnnulationNonVerifiee, texteDUneAnnulationRefusee } from './annonce';
 import { lignesDeProtection } from './protection';
 import { TEXTES } from '../textes/nomenclature';
 import { versSandbox } from '../pont';
-
-/** Une association de dossier à un mode, réutilisable pour les styles et les palettes. */
-export function ligneDAssociationDeMode(dossier: string, modes: readonly { id: string; nom: string }[], mode: string, changer: (mode: string) => void, detail: string): HTMLElement {
-  const ligne = document.createElement('div'); ligne.className = 'config-ligne config-groupe';
-  const retrait = document.createElement('span');
-  const phrase = document.createElement('span'); phrase.className = 'config-phrase';
-  const nom = document.createElement('code'); nom.textContent = dossier;
-  const select = document.createElement('select');
-  select.replaceChildren(...[...modes, { id: '', nom: TEXTES_STYLES_LIES.aucunMode }].map(m => {
-    const option = document.createElement('option'); option.value = m.id; option.textContent = m.nom; return option;
-  }));
-  select.value = mode;
-  select.addEventListener('change', () => changer(select.value));
-  phrase.append(nom, TEXTES_STYLES_LIES.suitLeMode, select);
-  const compte = document.createElement('span'); compte.className = 'config-detail'; compte.textContent = detail;
-  ligne.append(retrait, phrase, compte);
-  return ligne;
-}
 
 export interface ConfigurationMontee {
   recevoirConfiguration(message: MessageDeConfiguration): void;
@@ -58,13 +38,6 @@ interface LigneDeCollection {
   readonly case: HTMLInputElement;
   readonly nom: HTMLElement;
   readonly detail: HTMLElement;
-}
-
-function creerIntertitre(texte: string): HTMLElement {
-  const titre = document.createElement('h2');
-  titre.className = 'config-titre';
-  titre.textContent = texte;
-  return titre;
 }
 
 function creerLigneDeCollection(collection: Pick<CollectionVue, 'id'>, aChange: () => void): LigneDeCollection {
@@ -86,12 +59,6 @@ function poserLaCollection(ligne: LigneDeCollection, collection: Pick<Collection
   ligne.nom.textContent = collection.nom;
   ligne.detail.textContent = detail;
 }
-
-/** Le mode qu'un dossier nomme, sans égard à la casse ni aux espaces de bord : `XS-S` suit `xs-s`. Le nom exact passe d'abord. */
-const modeDuDossier = <M extends { readonly nom: string }>(modes: readonly M[], dossier: string): M | undefined => {
-  const nu = (nom: string): string => nom.trim().toLowerCase();
-  return modes.find(m => m.nom === dossier) ?? modes.find(m => nu(m.nom) === nu(dossier));
-};
 
 /** Monte la page Configuration dans le conteneur de la coquille. */
 export function monterConfiguration(coquille: Coquille, collerUnePreparation: () => void = () => {}): ConfigurationMontee {
@@ -258,13 +225,6 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   /** Un bouton d'annulation reste inactif tant que la réponse à sa demande n'est pas arrivée. */
   function synchroniserLesBoutons(): void {
     historique.bloquer({ renommage: demandeDAnnulation !== null, importe: demandeDAnnulationDImport !== null });
-  }
-
-  function section(...enfants: HTMLElement[]): HTMLElement {
-    const bloc = document.createElement('div');
-    bloc.className = 'config-section';
-    bloc.append(...enfants);
-    return bloc;
   }
 
   const librarySelect = document.createElement('select');
@@ -521,21 +481,6 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     }
   }
 
-  function creerDepliage(nom: string, ouvert: boolean, contenu: HTMLElement): HTMLButtonElement {
-    const bouton = document.createElement('button');
-    bouton.type = 'button';
-    bouton.className = 'config-depliage';
-    bouton.setAttribute('aria-label', nom);
-    bouton.setAttribute('aria-expanded', String(ouvert));
-    bouton.append(creerChevron());
-    contenu.hidden = !ouvert;
-    bouton.addEventListener('click', () => {
-      contenu.hidden = !contenu.hidden;
-      bouton.setAttribute('aria-expanded', String(!contenu.hidden));
-    });
-    return bouton;
-  }
-
   function poserLesCollectionsDeTokens(message: Extract<MessageDeConfiguration, { type: 'configuration' }>): void {
     const { collections, composant } = message;
     configurationDesTokens = message;
@@ -614,297 +559,9 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     }));
   }
 
-  // Library : les règles d'alias entre collections que les variables doivent suivre.
-  const aideDesAlias = document.createElement('p');
-  aideDesAlias.className = 'field-help';
-  aideDesAlias.textContent = TEXTES.aliasEntreCollectionsAide;
-  const sansRegleDAlias = document.createElement('p');
-  sansRegleDAlias.className = 'subtitle';
-  sansRegleDAlias.textContent = TEXTES.aucuneRegleDAlias;
-  const listeDesReglesDAlias = document.createElement('div');
-  listeDesReglesDAlias.className = 'config-liste';
-  const panneauDeLaLibrary = document.createElement('div');
-  panneauDeLaLibrary.className = 'page-stack';
-  const aideDesPaires = document.createElement('p');
-  aideDesPaires.className = 'field-help';
-  aideDesPaires.textContent = TEXTES.comparerDeuxGroupesAide;
-  const sansPaire = document.createElement('p');
-  sansPaire.className = 'subtitle';
-  sansPaire.textContent = TEXTES.aucunePaireDeGroupes;
-  const listeDesPaires = document.createElement('div');
-  listeDesPaires.className = 'config-liste';
-  const aideDesJeux = document.createElement('p');
-  aideDesJeux.className = 'field-help';
-  aideDesJeux.textContent = TEXTES.jeuxDeStylesAide;
-  const sansJeu = document.createElement('p');
-  sansJeu.className = 'subtitle';
-  sansJeu.hidden = true;
-  sansJeu.textContent = TEXTES.aucunJeuDeStyles;
-  const listeDesJeux = document.createElement('div');
-  listeDesJeux.className = 'config-liste';
-  listeDesJeux.hidden = true;
-  const modesDesJeux = document.createElement('div');
-  modesDesJeux.hidden = true;
-  const intertitreDesChamps = document.createElement('p');
-  intertitreDesChamps.className = 'field-help config-sous-titre';
-  intertitreDesChamps.textContent = TEXTES.champsIdentiques;
-  intertitreDesChamps.hidden = true;
-  const listeDesChamps = document.createElement('div');
-  listeDesChamps.className = 'config-liste';
-  listeDesChamps.hidden = true;
-  const aideDesEspaces = document.createElement('p');
-  aideDesEspaces.className = 'field-help';
-  aideDesEspaces.textContent = TEXTES.textesDesVariablesAide;
-  const listeDesEspaces = document.createElement('div');
-  listeDesEspaces.className = 'config-liste';
-  listeDesEspaces.hidden = true;
-  panneauDeLaLibrary.append(
-    section(creerIntertitre(TEXTES.aliasEntreCollections), aideDesAlias, sansRegleDAlias, listeDesReglesDAlias),
-    section(creerIntertitre(TEXTES.comparerDeuxGroupes), aideDesPaires, sansPaire, listeDesPaires),
-    section(creerIntertitre(TEXTES.jeuxDeStyles), aideDesJeux, sansJeu, listeDesJeux, modesDesJeux, intertitreDesChamps, listeDesChamps),
-    section(creerIntertitre(TEXTES.textesDesVariables), aideDesEspaces, listeDesEspaces),
-  );
-  let reglesProposees: readonly RegleProposee[] = [];
-  let reglesCochees: readonly RegleDAlias[] = [];
-  const memeRegle = (a: RegleDAlias, b: RegleDAlias): boolean => a.source === b.source && a.cible === b.cible && a.type === b.type;
-  let pairesProposees: readonly PaireProposee[] = [];
-  let choixDePaires: readonly ChoixDePaire[] = [];
-
-  /** Les paires proposées avec le choix rangé de chacune ; un choix sans réponse n'appuie aucun bouton. */
-  function poserLesPaires(): void {
-    sansPaire.hidden = pairesProposees.length > 0;
-    listeDesPaires.hidden = pairesProposees.length === 0;
-    listeDesPaires.replaceChildren(...pairesProposees.map((paire) => {
-      const rangee = choixDePaires.find(({ collection, a, b }) => collection === paire.collection && a === paire.a && b === paire.b);
-      const ligne = document.createElement('div');
-      ligne.className = 'config-ligne config-paire';
-      const phrase = document.createElement('span');
-      phrase.className = 'config-phrase';
-      const groupe = (chemin: string): HTMLElement => { const code = document.createElement('code'); code.className = 'config-nom'; code.textContent = `${paire.collection}/${chemin}`; return code; };
-      phrase.append(groupe(paire.a), ' et ', groupe(paire.b));
-      const detail = document.createElement('span');
-      detail.className = 'config-detail';
-      const gardees = rangee?.exceptions.length ?? 0;
-      detail.textContent = TEXTES.detailDeLaPaire(paire.communs, paire.union, gardees);
-      const texte = document.createElement('span');
-      texte.append(phrase, detail);
-      const choix = creerBascule<ChoixDeLaPaire>({
-        etiquette: TEXTES.etiquetteDeLaPaire,
-        choix: [{ valeur: 'comparer', libelle: TEXTES.comparerLesGroupes }, { valeur: 'independants', libelle: TEXTES.groupesIndependants }],
-        ...(rangee === undefined ? {} : { actif: rangee.choix }),
-        auClic: (valeur) => versSandbox({ type: 'ranger-choix-de-paire', collection: paire.collection, a: paire.a, b: paire.b, choix: valeur }),
-      });
-      ligne.append(texte, choix.element);
-      return ligne;
-    }));
-  }
-
-  let jeuxProposes: readonly JeuPropose[] | null = null;
-  let champsDesJeux: readonly CompteDeChamp[] = [];
-  let espacesDuFichier: number | null = null;
-  let choixDesJeux: ChoixDesJeux = { champs: [], espaces: false, exceptions: [] };
-  let collectionsDesModes: NonNullable<Extract<MessageDeConfiguration, { type: 'regles-d-alias' }>['collectionsDesModes']> = [];
-  let collectionDesModes = '';
-
-  function poserLesModes(): void {
-    const T = TEXTES_STYLES_LIES;
-    const dossiers = [...new Set((jeuxProposes ?? []).flatMap(j => j.dossiers))];
-    modesDesJeux.hidden = dossiers.length === 0 || collectionsDesModes.length === 0;
-    const collection = collectionsDesModes.find(c => c.cle === (choixDesJeux.modesDesDossiers?.[0]?.collection ?? collectionDesModes))
-      ?? [...collectionsDesModes].sort((a, b) => dossiers.filter(d => modeDuDossier(b.modes, d)).length - dossiers.filter(d => modeDuDossier(a.modes, d)).length)[0];
-    if (!collection) return;
-    collectionDesModes = collection.cle;
-    const titre = document.createElement('p'); titre.className = 'field-help config-sous-titre'; titre.textContent = T.modesDesJeux;
-    const aide = document.createElement('p'); aide.className = 'field-help'; aide.textContent = T.aideDesModes;
-    const regle = document.createElement('label'); regle.className = 'config-ligne';
-    const coche = document.createElement('input'); coche.type = 'checkbox';
-    const proposes = dossiers.flatMap(dossier => {
-      const mode = modeDuDossier(collection.modes, dossier);
-      return mode ? [{ dossier, collection: collection.cle, mode: mode.id }] : [];
-    });
-    coche.checked = choixDesJeux.modesDesDossiers === undefined ? proposes.length > 0 : choixDesJeux.modesDesDossiers.length > 0;
-    const envoyer = (modesDesDossiers: NonNullable<ChoixDesJeux['modesDesDossiers']>): void => {
-      choixDesJeux = { ...choixDesJeux, modesDesDossiers };
-      versSandbox({ type: 'ranger-modes-des-jeux', modesDesDossiers });
-    };
-    // Ce qui s'affiche est ce qui est rangé : la proposition se range dès que la section la montre, et le designer la décoche.
-    if (!modesDesJeux.hidden && choixDesJeux.modesDesDossiers === undefined && proposes.length > 0) envoyer(proposes);
-    coche.addEventListener('change', () => envoyer(coche.checked ? proposes : []));
-    const phrase = document.createElement('span'); phrase.className = 'config-phrase';
-    const select = document.createElement('select');
-    select.replaceChildren(...collectionsDesModes.map(c => { const o = document.createElement('option'); o.value = c.cle; o.textContent = c.nom; return o; }));
-    select.value = collection.cle;
-    select.addEventListener('change', () => {
-      collectionDesModes = select.value;
-      const choisie = collectionsDesModes.find(c => c.cle === select.value)!;
-      envoyer(dossiers.flatMap(dossier => {
-        const mode = modeDuDossier(choisie.modes, dossier);
-        return mode ? [{ dossier, collection: choisie.cle, mode: mode.id }] : [];
-      }));
-      poserLesModes();
-    });
-    phrase.append(T.suiventLesModes, select);
-    const detail = document.createElement('span'); detail.className = 'config-detail'; detail.textContent = T.compteDesModes(proposes.length, dossiers.length);
-    regle.append(coche, phrase, detail);
-    const liste = document.createElement('div'); liste.className = 'config-liste';
-    liste.append(regle, ...dossiers.map(dossier => ligneDAssociationDeMode(dossier, collection.modes,
-      (choixDesJeux.modesDesDossiers ?? proposes).find(a => a.dossier === dossier && a.collection === collection.cle)?.mode ?? '',
-      (mode) => envoyer([...(choixDesJeux.modesDesDossiers ?? []).filter(a => a.dossier !== dossier), ...(mode ? [{ dossier, collection: collection.cle, mode }] : [])]),
-      T.compteDesStyles((jeuxProposes ?? []).filter(j => j.dossiers.includes(dossier)).length, !choixDesJeux.modesDesDossiers?.some(a => a.dossier === dossier)))));
-    modesDesJeux.replaceChildren(titre, aide, liste);
-  }
-
-  const phraseDuJeu = (jeu: JeuPropose): HTMLElement => {
-    const phrase = document.createElement('span');
-    phrase.className = 'config-phrase';
-    const nom = (texte: string): HTMLElement => { const code = document.createElement('code'); code.className = 'config-nom'; code.textContent = texte; return code; };
-    phrase.append(nom(jeu.nom), TEXTES.dans);
-    jeu.dossiers.forEach((dossier, rang) => phrase.append(...(rang === 0 ? [] : [rang === jeu.dossiers.length - 1 ? TEXTES.dossiersEt : TEXTES.dossiersVirgule]), nom(dossier)));
-    return phrase;
-  };
-
-  /** Les jeux proposés, les champs à cocher avec leur compte et la règle des espaces ; un choix sans réponse laisse les cases décochées. */
-  function poserLesJeux(): void {
-    poserLesModes();
-    const aucun = jeuxProposes !== null && jeuxProposes.length === 0;
-    sansJeu.hidden = !aucun;
-    listeDesJeux.hidden = jeuxProposes === null || aucun;
-    intertitreDesChamps.hidden = listeDesChamps.hidden = jeuxProposes === null || aucun;
-    listeDesJeux.replaceChildren(...(jeuxProposes ?? []).map((jeu) => {
-      const ligne = document.createElement('div');
-      ligne.className = 'config-ligne config-jeu';
-      const detail = document.createElement('span');
-      detail.className = 'config-detail';
-      detail.textContent = TEXTES.detailDuJeu(jeu.nombre, jeu.gardees);
-      const texte = document.createElement('span');
-      texte.append(phraseDuJeu(jeu), detail);
-      ligne.append(texte);
-      return ligne;
-    }));
-    listeDesChamps.replaceChildren(...(jeuxProposes === null || aucun ? [] : champsDesJeux).map(({ cle, identiques, sur }) => {
-      const ligne = document.createElement('label');
-      ligne.className = 'config-ligne config-champ';
-      const coche = document.createElement('input');
-      coche.type = 'checkbox';
-      coche.checked = choixDesJeux.champs.includes(cle);
-      coche.addEventListener('change', () => versSandbox({ type: 'ranger-champ-de-jeu', champ: cle as ChampDeJeu, coche: coche.checked }));
-      const phrase = document.createElement('span');
-      phrase.className = 'config-phrase';
-      phrase.textContent = TEXTES.nomDuChamp[cle] ?? cle;
-      const detail = document.createElement('span');
-      detail.className = 'config-detail';
-      detail.textContent = TEXTES.detailDuChamp(identiques, sur);
-      ligne.append(coche, phrase, detail);
-      return ligne;
-    }));
-    listeDesEspaces.hidden = espacesDuFichier === null;
-    listeDesEspaces.replaceChildren(...(espacesDuFichier === null ? [] : [espacesDuFichier]).map((valeurs) => {
-      const ligne = document.createElement('label');
-      ligne.className = 'config-ligne config-espaces';
-      const coche = document.createElement('input');
-      coche.type = 'checkbox';
-      coche.checked = choixDesJeux.espaces;
-      coche.addEventListener('change', () => versSandbox({ type: 'ranger-regle-des-espaces', coche: coche.checked }));
-      const phrase = document.createElement('span');
-      phrase.className = 'config-phrase';
-      phrase.textContent = TEXTES.sansEspaceAuBord;
-      const detail = document.createElement('span');
-      detail.className = 'config-detail';
-      detail.textContent = TEXTES.detailDesEspaces(valeurs);
-      ligne.append(coche, phrase, detail);
-      return ligne;
-    }));
-  }
-
-  function poserLesReglesDAlias(message: Extract<MessageDeConfiguration, { type: 'regles-d-alias' }>): void {
-    if (message.collectionsDesModes) collectionsDesModes = message.collectionsDesModes;
-    if (message.jeux) jeuxProposes = message.jeux;
-    if (message.champsDesJeux) champsDesJeux = message.champsDesJeux;
-    if (message.espaces !== undefined) espacesDuFichier = message.espaces;
-    if (message.choixDesJeux) choixDesJeux = message.choixDesJeux;
-    if (message.jeux || message.choixDesJeux) poserLesJeux();
-    if (message.paires) pairesProposees = message.paires;
-    if (message.choixDePaires) choixDePaires = message.choixDePaires;
-    if (message.paires || message.choixDePaires) poserLesPaires();
-    if (message.proposees) reglesProposees = message.proposees;
-    reglesCochees = message.rangees;
-    sansRegleDAlias.hidden = reglesProposees.length > 0;
-    listeDesReglesDAlias.hidden = reglesProposees.length === 0;
-    const groupes = new Map<string, RegleProposee[]>();
-    for (const regle of reglesProposees) {
-      const cle = JSON.stringify([regle.source, regle.type]);
-      groupes.set(cle, [...(groupes.get(cle) ?? []), regle]);
-    }
-    const nomDeCollection = (nom: string): HTMLElement => { const code = document.createElement('code'); code.className = 'config-nom'; code.textContent = nom; return code; };
-    const envoyer = (): void => versSandbox({ type: 'ranger-regles-d-alias', regles: reglesCochees });
-    /** Les associations que la ligne pré-remplit : un dossier dont le dernier segment est le nom d'un mode de la source. */
-    const associationsProposees = (r: RegleDAlias): { dossier: string; mode: string }[] => {
-      const modes = collectionsDesModes.find(c => c.nom === r.source)?.modes ?? [];
-      const dossiers = (message.dossiersDesAlias ?? []).find(d => memeRegle(d, r))?.dossiers ?? [];
-      return dossiers.flatMap(d => { const mode = modeDuDossier(modes, d.split('/').at(-1)!)?.id; return mode ? [{ dossier: d, mode }] : []; });
-    };
-    // Ce que la section montre est ce qui est rangé : une proposition se range à son premier affichage, et le designer la change par la liste.
-    let proposeesARanger = false;
-    reglesCochees = reglesCochees.map(c => {
-      const proposees = c.modesDesDossiers === undefined ? associationsProposees(c) : [];
-      if (proposees.length === 0) return c;
-      proposeesARanger = true;
-      return { ...c, modesDesDossiers: proposees };
-    });
-    if (proposeesARanger) envoyer();
-    listeDesReglesDAlias.replaceChildren(...[...groupes.values()].flatMap((regles) => {
-      const regle = regles[0];
-      const ligne = document.createElement('label');
-      ligne.className = 'config-ligne';
-      const coche = document.createElement('input'); coche.type = 'checkbox';
-      const deLaSource = (r: RegleDAlias): boolean => r.source === regle.source && r.type === regle.type;
-      coche.checked = reglesCochees.some(deLaSource);
-      coche.addEventListener('change', () => {
-        const meilleures = regles.filter(({ alias }) => alias === Math.max(...regles.map(({ alias }) => alias)));
-        reglesCochees = [...reglesCochees.filter((r) => !deLaSource(r)), ...(coche.checked ? meilleures.map(({ source, cible, type }) => ({ source, cible, type })) : [])];
-        envoyer();
-      });
-      const { debut, milieu } = TEXTES.regleDAlias(regle.type === 'COLOR');
-      const phrase = document.createElement('span'); phrase.className = 'config-phrase';
-      phrase.append(debut, nomDeCollection(regle.source), regles.length === 1 ? milieu : TEXTES.collectionsCochees);
-      if (regles.length === 1) phrase.append(nomDeCollection(regle.cible));
-      const detail = document.createElement('span'); detail.className = 'config-detail';
-      const compte = message.comptes?.find((c) => c.source === regle.source && c.type === regle.type);
-      detail.textContent = TEXTES.detailDeLaRegleDAlias(regles.length === 1 ? regle.alias : compte?.alias ?? 0, regle.sur);
-      ligne.append(coche, phrase, detail);
-      const associations = (message.dossiersDesAlias ?? []).filter(r => deLaSource(r)).flatMap(r => {
-        const modes = collectionsDesModes.find(c => c.nom === r.source)?.modes ?? [];
-        return r.dossiers.map(dossier => {
-          const rangee = reglesCochees.find(c => memeRegle(c, r));
-          const mode = (rangee?.modesDesDossiers ?? []).find(a => a.dossier === dossier)?.mode ?? '';
-          return ligneDAssociationDeMode(dossier, modes, mode, choisi => {
-            reglesCochees = reglesCochees.map(c => memeRegle(c, r) ? { ...c, modesDesDossiers: [
-              ...(c.modesDesDossiers ?? []).filter(a => a.dossier !== dossier), ...(choisi ? [{ dossier, mode: choisi }] : []),
-            ] } : c);
-            envoyer();
-          }, '');
-        });
-      });
-      if (regles.length === 1) return [ligne, ...associations];
-      const cibles = document.createElement('div'); cibles.className = 'config-liste';
-      cibles.append(...regles.map((cible) => {
-        const ligne = document.createElement('label'); ligne.className = 'config-ligne config-groupe';
-        const caseCible = document.createElement('input'); caseCible.type = 'checkbox';
-        caseCible.checked = reglesCochees.some((r) => memeRegle(r, cible));
-        caseCible.addEventListener('change', () => {
-          reglesCochees = [...reglesCochees.filter((r) => !memeRegle(r, cible)), ...(caseCible.checked ? [{ source: cible.source, cible: cible.cible, type: cible.type }] : [])];
-          coche.checked = reglesCochees.some(deLaSource);
-          envoyer();
-        });
-        const nom = document.createElement('span'); nom.className = 'config-phrase';
-        nom.append(nomDeCollection(cible.cible));
-        if (cible.cible === cible.source) nom.append(TEXTES.memeCollection);
-        const compte = document.createElement('span'); compte.className = 'config-detail'; compte.textContent = TEXTES.compteDeLaCible(cible.alias);
-        ligne.append(caseCible, nom, compte); return ligne;
-      }));
-      return [ligne, cibles, ...associations];
-    }));
-  }
+  const library = monterLibrary();
+  /** L'onglet affiché : la phrase de la page Library change avec ses données. */
+  let ongletAffiche = '';
 
   function amenerLesCollectionsDeTokens(): void {
     if (!collectionsAMontrer || sectionDesCollectionsDeTokens.hidden) return;
@@ -966,17 +623,22 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   );
   const phraseDeLOnglet = document.createElement('p');
   phraseDeLOnglet.className = 'subtitle';
-  const phrasesDesOnglets = { reglages: TEXTES.phraseReglages, composants: '', library: TEXTES.phraseLibrary, historique: TEXTES.phraseHistorique };
+  const phrasesDesOnglets = { reglages: TEXTES.phraseReglages, composants: '', historique: TEXTES.phraseHistorique };
+  function poserLaPhrase(): void {
+    if (ongletAffiche === '') return;
+    phraseDeLOnglet.textContent = ongletAffiche === 'library' ? library.phrase() : phrasesDesOnglets[ongletAffiche as keyof typeof phrasesDesOnglets];
+    phraseDeLOnglet.hidden = phraseDeLOnglet.textContent === '';
+  }
   // Les deux onglets restent montés : l'onglet choisi se garde tant que le plugin reste ouvert.
   const onglets = createOnglets(TEXTES.etiquetteDesOngletsDeLaConfiguration, [
     { id: 'reglages', libelle: TEXTES.ongletReglages, panneau: panneauDesReglages },
     { id: 'composants', libelle: TEXTES.ongletComposants, panneau: panneauDesComposants },
-    { id: 'library', libelle: TEXTES.ongletLibrary, panneau: panneauDeLaLibrary },
+    { id: 'library', libelle: TEXTES.ongletLibrary, panneau: library.panneau },
     { id: 'historique', libelle: TEXTES.ongletHistorique, panneau: historique.element },
   ], (id) => {
     if (id === 'library') versSandbox({ type: 'lire-regles-d-alias' });
-    phraseDeLOnglet.textContent = phrasesDesOnglets[id];
-    phraseDeLOnglet.hidden = phrasesDesOnglets[id] === '';
+    ongletAffiche = id;
+    poserLaPhrase();
   });
   onglets.definirDisponible('composants', false);
   onglets.definirDisponible('library', false);
@@ -984,7 +646,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   ongletComposants.hidden = true;
   const ongletLibrary = onglets.liste.children[2] as HTMLElement;
   ongletLibrary.hidden = true;
-  coquille.configuration.replaceChildren(message, onglets.liste, phraseDeLOnglet, panneauDesReglages, panneauDesComposants, panneauDeLaLibrary, historique.element);
+  coquille.configuration.replaceChildren(message, onglets.liste, phraseDeLOnglet, panneauDesReglages, panneauDesComposants, library.panneau, historique.element);
 
   let derniereEcranConfiguration = false;
   coquille.surChangement?.(() => {
@@ -1122,7 +784,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
       amenerLesCollectionsDeTokens();
       return;
     }
-    if (message.type === 'regles-d-alias') { poserLesReglesDAlias(message); return; }
+    if (message.type === 'regles-d-alias') { library.recevoir(message); poserLaPhrase(); return; }
     if (message.demande !== demandeStructureEnCours) return;
     demandeStructureEnCours = null; resultatCreation.hidden = false;
     const retiree = message.refus === null && message.journal === 'lu' && message.restantes === 0;

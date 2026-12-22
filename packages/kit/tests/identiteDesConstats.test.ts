@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  controlerLaStructure, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesGenresPhysiques, controlerLeCatalogue,
+  controlerLaStructure, controlerLesAliasAttendus, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesGenresPhysiques, controlerLeCatalogue,
   controlerLIntegriteUcm, type CatalogueDeReference, type CollectionDuCatalogue, type Constat, type ReleveDeComposant,
   type VariableDuCatalogue,
 } from '../src/controles/index.js';
@@ -236,4 +236,13 @@ test('les genres à plusieurs modes publient un identifiant par ligne, dans l’
 test('cible-inaccessible publie les clés des variables dont l’alias ne se lit pas, sans doublon, dans l’ordre du catalogue', () => {
   const informations = casDesGenresPhysiques()[0].constats.filter((constat) => constat.faits.genre === 'cible-inaccessible');
   assert.deepEqual(informations.map(({ faits }) => [faits.cles, faits.cibles, faits.alias]), [['source\nautre', 1, 3]]);
+});
+
+test('un dossier hors règle publie les clés de ses variables, une par ligne, dans l’ordre du catalogue', () => {
+  const texte = ['un', 'deux', 'trois'].map((nom) => variable(`texte-${nom}`, `texte/${nom}`, 'Mode', partout('Mode', { valeur: { r: 0.1, g: 0.2, b: 0.3, a: 1 } })));
+  const reliees = Array.from({ length: 9 }, (_, rang) => variable(`lie-${rang}`, `lien/${rang}`, 'Mode', partout('Mode', { alias: 'bleu' })));
+  const lu = catalogue([collection('Couleurs', null, ['Valeur']), collection('Mode', null)],
+    [variable('bleu', 'bleu/500', 'Couleurs', { 'Couleurs:Valeur': { valeur: { r: 0, g: 0, b: 1, a: 1 } } }), ...texte, ...reliees], { architecture: 'libre' });
+  const [question] = controlerLesAliasAttendus(lu, [{ source: 'Mode', cible: 'Couleurs', type: 'COLOR' }]).filter(({ faits }) => faits.genre === 'dossier-hors-regle');
+  assert.deepEqual([question.faits.cles, question.faits.nombre, question.faits.variable], ['texte-un\ntexte-deux\ntexte-trois', 3, undefined]);
 });

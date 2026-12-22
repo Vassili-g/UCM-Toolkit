@@ -28,6 +28,7 @@ import { CHAMPS_DES_STYLES } from '../referentiel/architecture.js';
 import { collectionParCle, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
 import { cheminDe, FAIT_GARDE } from './pairesDeGroupes.js';
+import { modeDuDossier } from './modeDuDossier.js';
 
 type ChampDuReferentiel = (typeof CHAMPS_DES_STYLES.texte)[number]['champ'];
 
@@ -82,8 +83,8 @@ export interface JeuPropose {
   readonly gardees: number;
 }
 
-/** Le nombre de jeux où un champ est identique. */
-export interface CompteDeChamp { readonly cle: ChampDeJeu; readonly identiques: number; readonly sur: number }
+/** Le nombre de jeux où un champ est identique, et où il diffère ; un champ illisible dans un style ne compte dans aucun des deux. */
+export interface CompteDeChamp { readonly cle: ChampDeJeu; readonly identiques: number; readonly differents: number; readonly sur: number }
 
 const estUneException = (exception: ExceptionDeJeu): exception is ExceptionDeStyle => 'style' in exception;
 
@@ -111,6 +112,34 @@ export function jeuxDeStyles(styles: readonly StyleLocalLu[]): JeuDeStyles[] {
   }
   return retenus;
 }
+
+// ---------- L'association des dossiers aux modes ----------
+
+export type AssociationDeMode = NonNullable<ChoixDesJeux['modesDesDossiers']>[number];
+
+/** Ce que la proposition lit d'un catalogue : la Configuration, qui n'a que les collections et leurs modes, l'appelle aussi. */
+export interface CollectionsAAssocier { readonly collections: readonly Pick<CatalogueDeReference['collections'][number], 'cle' | 'modes' | 'etat'>[] }
+
+/**
+ * L'association que le choix n'a pas rangée : la collection dont les modes portent le nom du plus grand nombre de dossiers (à égalité, la
+ * première du catalogue), et le mode de même nom de chacun de ces dossiers. Vide quand aucun mode ne porte le nom d'un dossier.
+ */
+export function modesDesDossiersProposes(catalogue: CollectionsAAssocier, dossiers: readonly string[]): AssociationDeMode[] {
+  const uniques = [...new Set(dossiers)];
+  let retenues: AssociationDeMode[] = [];
+  for (const collection of catalogue.collections.filter(({ etat }) => etat === 'lue')) {
+    const proposees = uniques.flatMap((dossier) => {
+      const mode = modeDuDossier(collection.modes, dossier);
+      return mode ? [{ dossier, collection: collection.cle, mode: mode.id }] : [];
+    });
+    if (proposees.length > retenues.length) retenues = proposees;
+  }
+  return retenues;
+}
+
+/** L'association en vigueur : celle que le choix range, même vide, sinon la proposition. */
+export const associationsEnVigueur = (catalogue: CatalogueDeReference, jeux: readonly JeuDeStyles[], choix: ChoixDesJeux): readonly AssociationDeMode[] =>
+  choix.modesDesDossiers ?? modesDesDossiersProposes(catalogue, jeux.flatMap((jeu) => jeu.dossiers));
 
 // ---------- La comparaison d'un champ ----------
 
@@ -190,12 +219,14 @@ function valeursDuJeu(jeu: JeuDeStyles, cle: ChampDeJeu): ValeurDeChamp[] | null
   return valeurs.every((valeur): valeur is ValeurDeChamp => valeur !== null) ? valeurs : null;
 }
 
+const tousPareils = (valeurs: readonly ValeurDeChamp[]): boolean => valeurs.every((valeur) => memeValeur(valeur, valeurs[0]));
+
 export function compterLesChamps(jeux: readonly JeuDeStyles[]): CompteDeChamp[] {
-  return CHAMPS_DE_JEU.map(({ cle }) => ({
-    cle,
-    identiques: jeux.filter((jeu) => { const valeurs = valeursDuJeu(jeu, cle); return valeurs !== null && valeurs.every((valeur) => memeValeur(valeur, valeurs[0])); }).length,
-    sur: jeux.length,
-  }));
+  return CHAMPS_DE_JEU.map(({ cle }) => {
+    const lues = jeux.flatMap((jeu) => { const valeurs = valeursDuJeu(jeu, cle); return valeurs === null ? [] : [valeurs]; });
+    const identiques = lues.filter(tousPareils).length;
+    return { cle, identiques, differents: lues.length - identiques, sur: jeux.length };
+  });
 }
 
 export function jeuxProposes(jeux: readonly JeuDeStyles[], choix: ChoixDesJeux): JeuPropose[] {
@@ -236,8 +267,9 @@ function controlerLesJeuxIdentiques(styles: readonly StyleLocalLu[], jeux: reado
     groupe.dossiers.push(dossier);
     parSignature.set(signature, groupe);
   }
+  const associations = catalogue ? associationsEnVigueur(catalogue, jeux, choix) : [];
   return [...parSignature.values()].filter(groupe => groupe.dossiers.length >= 2).map(groupe => {
-    const aGarder = groupe.dossiers.find(dossier => choix.modesDesDossiers?.some(association => {
+    const aGarder = groupe.dossiers.find(dossier => associations.some(association => {
       if (association.dossier !== dossier || !catalogue) return false;
       const collection = collectionParCle(catalogue, association.collection);
       return collection?.etat === 'lue' && association.mode === (collection.modeParDefaut ?? collection.modes[0]?.id);
@@ -260,7 +292,7 @@ export function controlerLesJeuxDeStyles(styles: readonly StyleLocalLu[], choix:
   for (const jeu of jeux) {
     for (const { cle } of CHAMPS_DE_JEU.filter((champ) => choix.champs.includes(champ.cle))) {
       const valeurs = valeursDuJeu(jeu, cle);
-      if (valeurs === null || valeurs.every((valeur) => memeValeur(valeur, valeurs[0]))) continue;
+      if (valeurs === null || tousPareils(valeurs)) continue;
       const majorite = valeurs.find((valeur) => valeurs.filter((autre) => memeValeur(autre, valeur)).length * 2 > valeurs.length);
       jeu.styles.forEach((style, rang) => {
         if (majorite !== undefined && memeValeur(valeurs[rang], majorite)) return;

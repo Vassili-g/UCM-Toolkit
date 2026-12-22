@@ -74,9 +74,9 @@ const troisJeux = (): StyleDeTexteLu[] => [
 
 test('chaque champ compte les jeux où il est identique, un champ lié se comparant par sa variable', () => {
   const compte = (champ: string) => compterLesChamps(jeuxDeStyles(troisJeux())).find((entree) => entree.cle === champ);
-  assert.deepEqual(compte('graisse'), { cle: 'graisse', identiques: 2, sur: 3 });
-  assert.deepEqual(compte('famille'), { cle: 'famille', identiques: 3, sur: 3 });
-  assert.deepEqual(compte('taille'), { cle: 'taille', identiques: 2, sur: 3 });
+  assert.deepEqual(compte('graisse'), { cle: 'graisse', identiques: 2, differents: 1, sur: 3 });
+  assert.deepEqual(compte('famille'), { cle: 'famille', identiques: 3, differents: 0, sur: 3 });
+  assert.deepEqual(compte('taille'), { cle: 'taille', identiques: 2, differents: 1, sur: 3 });
   assert.deepEqual(compterLesChamps(jeuxDeStyles(troisJeux())).map(({ cle }) => cle), CHAMPS_DE_JEU.map(({ cle }) => cle));
   assert.deepEqual(compterLesChamps([]).map(({ identiques, sur }) => [identiques, sur]), CHAMPS_DE_JEU.map(() => [0, 0]));
 });
@@ -86,6 +86,12 @@ test('un champ lié dans un style et en dur dans un autre est différent ; deux 
   assert.equal(compterLesChamps(jeux).find(({ cle }) => cle === 'graisse')!.identiques, 0);
   const liees = jeuxDeStyles([style('Bureau/Titre/Grand', graisseLiee('k-bold', 'graisse/bold')), style('Mobile/Titre/Grand', graisseLiee('k-bold', 'graisse/bold'))]);
   assert.equal(compterLesChamps(liees).find(({ cle }) => cle === 'graisse')!.identiques, 1);
+});
+
+test('une valeur illisible ne compte ni identique ni différente, comme le contrôle qui ne la juge pas', () => {
+  const jeux = jeuxDeStyles([style('Bureau/Titre/Grand'), style('Mobile/Titre/Grand', { taille: undefined })]);
+  const compte = compterLesChamps(jeux).find(({ cle }) => cle === 'taille')!;
+  assert.deepEqual([compte.identiques, compte.differents], [0, 0]);
 });
 
 test('les longueurs et les pourcentages se comparent comme C95 : par leur mesure en pixels', () => {

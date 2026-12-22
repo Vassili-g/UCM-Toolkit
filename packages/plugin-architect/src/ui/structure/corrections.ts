@@ -194,7 +194,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
         ...crans.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.variable] as const)),
         ...modes.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.variable ?? carte.variable] as const)),
         ...scopes.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.avant] as const)),
-        ...styles.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, carte.style] as const)),
+        ...styles.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.style ?? carte.style] as const)),
       ]);
       posees = [];
       for (const id of [...cochees]) if (!ids.includes(id)) cochees.delete(id);

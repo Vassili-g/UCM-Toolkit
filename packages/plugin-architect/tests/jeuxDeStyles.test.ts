@@ -12,7 +12,7 @@ import { CLE_ARCHITECTURE_DU_FICHIER, CLES_D_ARCHITECT, ESPACE_ARCHITECT, erreur
 import { lireLeChoixDesJeuxRange } from '../src/ecriture/configuration';
 import type { PluginMessage } from '../src/messages';
 import { commencerUneAnalyse, journalDesChangements, curseurDeLAnalyse, reinitialiserLAnalyse } from '../src/sandbox/analyse';
-import { traiter } from '../src/sandbox/configuration';
+import { traiter } from './outils/configurationSansWorker';
 import type { Contexte } from '../src/sandbox/contexte';
 import { ACCES_DE_FIGMA, oublierLaLectureGardee, traiterAvec, type Acces } from '../src/sandbox/structure';
 import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure, carteDeModes } from '../src/ui/structure/carte';
@@ -80,8 +80,8 @@ test('lire-regles-d-alias propose les jeux, le compte de chaque champ et les val
   await traiter({ type: 'lire-regles-d-alias' }, b.contexte);
   assert.deepEqual(b.derniere().jeux!.map(({ nom, dossiers, nombre, gardees }) => [nom, dossiers, nombre, gardees]), [['Titre/Grand', DOSSIERS, 3, 0], ['Titre/Moyen', DOSSIERS, 3, 0], ['Corps/Normal', DOSSIERS, 3, 0]]);
   const compte = (cle: string) => b.derniere().champsDesJeux!.find((champ) => champ.cle === cle);
-  assert.deepEqual(compte('graisse'), { cle: 'graisse', identiques: 2, sur: 3 });
-  assert.deepEqual(compte('famille'), { cle: 'famille', identiques: 3, sur: 3 });
+  assert.deepEqual(compte('graisse'), { cle: 'graisse', identiques: 2, differents: 1, sur: 3 });
+  assert.deepEqual(compte('famille'), { cle: 'famille', identiques: 3, differents: 0, sur: 3 });
   assert.equal(b.derniere().espaces, 1);
   assert.deepEqual(b.derniere().choixDesJeux, SANS_CHOIX_DE_JEUX);
 });
@@ -270,7 +270,7 @@ test('sans proposition retenue, la carte du style garde sa phrase et son bouton 
   const constat = { ...ecarts(message)[0], correction: undefined };
   const { lue, carte, texte } = await carteDe(constat, [constat]);
   assert.equal(lue.groupe, 'textes');
-  for (const phrase of ['La graisse de ce style est ', 'Regular', '. Les autres styles du jeu Titre/Grand ont la graisse ', 'Bold', '. Vous avez choisi une graisse identique dans chaque jeu.', 'Changez la graisse du style dans Figma ou cliquez sur « Garder cette différence » si elle est voulue']) {
+  for (const phrase of ['La graisse de ce style est ', 'Regular', '. Les autres styles nommés Titre/Grand ont la graisse ', 'Bold', '. Vous avez choisi de comparer la graisse entre dossiers.', 'Changez la graisse du style dans Figma. Pour conserver cette différence, cliquez sur « Garder cette différence ».']) {
     assert.ok(texte.includes(phrase), phrase);
   }
   assert.ok(texte.includes('Tablette / Titre / Grand'));
@@ -288,7 +288,7 @@ test('une graisse liée se dit par sa variable, trois valeurs différentes ne d�
   const { message } = await lire({ choixDesJeux: () => ({ ...choisi, espaces: false }), styles: async () => styles });
   assert.equal(ecarts(message).length, 3);
   const premiere = await carteDe(ecarts(message)[0], message.constats);
-  for (const phrase of ['La graisse de ce style est ', 'liée à ', 'Texte/graisse/bold', '. Les styles du jeu Titre/Grand n’ont pas la même graisse. Vous avez choisi une graisse identique dans chaque jeu.']) assert.ok(premiere.texte.includes(phrase), phrase);
+  for (const phrase of ['La graisse de ce style est ', 'liée à ', 'Texte/graisse/bold', '. Les styles nommés Titre/Grand n’ont pas la même graisse. Vous avez choisi de comparer la graisse entre dossiers.']) assert.ok(premiere.texte.includes(phrase), phrase);
   assert.equal(premiere.texte.includes('Les autres styles'), false);
 });
 
@@ -319,79 +319,26 @@ test('les deux cartes comptent dans la catégorie Textes du mode Tokens', async 
   assert.equal(textes[0].nombre, 5);
 });
 
-// ---------- La Configuration : les sections « Jeux de styles » et « Textes des variables » ----------
+// ---------- La Configuration : la section « Styles par écran » (le reste de la page est dans `pageLibrary.test.ts`) ----------
 
-const jeux = [
-  { nom: 'Titre/Grand', dossiers: DOSSIERS, nombre: 3, gardees: 1 },
-  { nom: 'Titre/Moyen', dossiers: DOSSIERS, nombre: 3, gardees: 0 },
-  { nom: 'Corps/Normal', dossiers: ['Bureau', 'Tablette'], nombre: 2, gardees: 0 },
-];
+const jeux = [{ nom: 'Titre/Grand', dossiers: DOSSIERS, nombre: 3, gardees: 1 }];
 const champsDesJeux = [
-  { cle: 'famille', identiques: 3, sur: 3 }, { cle: 'graisse', identiques: 2, sur: 3 }, { cle: 'taille', identiques: 0, sur: 3 }, { cle: 'interligne', identiques: 1, sur: 3 },
-  { cle: 'espacement', identiques: 3, sur: 3 }, { cle: 'espacement-des-paragraphes', identiques: 3, sur: 3 }, { cle: 'retrait-des-paragraphes', identiques: 3, sur: 3 },
+  { cle: 'famille', identiques: 3, differents: 0, sur: 3 }, { cle: 'graisse', identiques: 2, differents: 1, sur: 3 },
 ];
-
-test('la section liste les jeux avec leur détail, sous « Comparer deux groupes »', async () => {
-  const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
-  b.recevoir({ jeux, champsDesJeux, choixDesJeux: SANS_CHOIX_DE_JEUX, espaces: 4 });
-  const lignes = b.panneau().querySelectorAll('.config-jeu');
-  assert.deepEqual(lignes.map((ligne) => ligne.querySelector('.config-phrase')!.textContent), ['Titre/Grand dans Bureau, Tablette et Mobile', 'Titre/Moyen dans Bureau, Tablette et Mobile', 'Corps/Normal dans Bureau et Tablette']);
-  assert.deepEqual(lignes.map((ligne) => ligne.querySelector('.config-detail')!.textContent), ['3 styles · 1 différence gardée', '3 styles', '2 styles']);
-  assert.deepEqual(lignes[0].querySelectorAll('code').map((code) => code.textContent), ['Titre/Grand', 'Bureau', 'Tablette', 'Mobile']);
-  const texte = b.panneau().textContent;
-  assert.ok(texte.indexOf('Comparer deux groupes') < texte.indexOf('Jeux de styles'));
-  assert.ok(texte.includes('Des styles comme Bureau/Titre/Grand et Mobile/Titre/Grand sont des versions d’un même style pour plusieurs écrans. Architect réunit en jeu les styles de texte qui portent le même nom dans des dossiers différents. Cochez les champs qui doivent rester identiques dans chaque jeu. Aucun champ n’est coché au départ. Le mode Tokens signalera chaque style dont un champ coché diffère des autres styles de son jeu.'));
-  assert.ok(texte.includes('Champs identiques dans chaque jeu'));
-});
 
 test('les champs arrivent décochés avec leur compte ; cocher envoie la demande, décocher aussi', async () => {
   const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
   b.recevoir({ jeux, champsDesJeux, choixDesJeux: SANS_CHOIX_DE_JEUX, espaces: 4 });
   const champs = b.panneau().querySelectorAll('.config-champ');
-  assert.deepEqual(champs.map((ligne) => ligne.querySelector('.config-phrase')!.textContent), ['Police', 'Graisse', 'Taille', 'Interligne', 'Espacement des lettres', 'Espacement des paragraphes', 'Retrait des paragraphes']);
-  assert.deepEqual(champs.map((ligne) => ligne.querySelector('.config-detail')!.textContent).slice(0, 4), ['identique dans 3 jeux sur 3', 'identique dans 2 jeux sur 3', 'identique dans 0 jeu sur 3', 'identique dans 1 jeu sur 3']);
-  assert.deepEqual(champs.map((ligne) => ligne.querySelector('input')!.checked), champs.map(() => false));
+  assert.deepEqual(champs.map((ligne) => ligne.querySelector('.config-phrase')!.textContent), ['Police', 'Graisse']);
+  assert.deepEqual(champs.map((ligne) => ligne.querySelector('input')!.checked), [false, false]);
   champs[1].querySelector('input')!.clic();
   assert.deepEqual(envoyes.at(-1), { type: 'ranger-champ-de-jeu', champ: 'graisse', coche: true });
   b.recevoir({ choixDesJeux: { champs: ['graisse'], espaces: false, exceptions: [] } });
   const apres = b.panneau().querySelectorAll('.config-champ');
-  assert.deepEqual(apres.map((ligne) => ligne.querySelector('input')!.checked), [false, true, false, false, false, false, false]);
+  assert.deepEqual(apres.map((ligne) => ligne.querySelector('input')!.checked), [false, true]);
   apres[1].querySelector('input')!.clic();
   assert.deepEqual(envoyes.at(-1), { type: 'ranger-champ-de-jeu', champ: 'graisse', coche: false });
-});
-
-test('le détail d’un champ dit « 1 jeu » au singulier', async () => {
-  const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
-  b.recevoir({ jeux, champsDesJeux, choixDesJeux: SANS_CHOIX_DE_JEUX, espaces: 4 });
-  assert.equal(b.panneau().querySelectorAll('.config-champ')[3].querySelector('.config-detail')!.textContent, 'identique dans 1 jeu sur 3');
-});
-
-test('la section « Textes des variables » arrive décochée avec son compte ; cocher envoie la demande', async () => {
-  const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
-  b.recevoir({ jeux, champsDesJeux, choixDesJeux: SANS_CHOIX_DE_JEUX, espaces: 4 });
-  const [ligne] = b.panneau().querySelectorAll('.config-espaces');
-  assert.equal(ligne.querySelector('.config-phrase')!.textContent, 'Les textes des variables ne commencent ni ne finissent par une espace');
-  assert.equal(ligne.querySelector('.config-detail')!.textContent, '4 valeurs en ont une');
-  assert.equal(ligne.querySelector('input')!.checked, false);
-  const texte = b.panneau().textContent;
-  assert.ok(texte.includes('Textes des variables'));
-  assert.ok(texte.includes('Une espace au début ou à la fin d’un texte peut être voulue. Cochez cette règle si vos textes n’en ont jamais. Le mode Tokens signalera alors chaque texte qui en a une.'));
-  ligne.querySelector('input')!.clic();
-  assert.deepEqual(envoyes.at(-1), { type: 'ranger-regle-des-espaces', coche: true });
-  b.recevoir({ choixDesJeux: { champs: [], espaces: true, exceptions: [] } });
-  assert.equal(b.panneau().querySelectorAll('.config-espaces')[0].querySelector('input')!.checked, true);
-  b.recevoir({ jeux, champsDesJeux, choixDesJeux: SANS_CHOIX_DE_JEUX, espaces: 1 });
-  assert.equal(b.panneau().querySelectorAll('.config-espaces')[0].querySelector('.config-detail')!.textContent, '1 valeur en a une');
-});
-
-test('sans jeu, la section le dit et ne montre aucun champ ; la réponse d’une règle d’alias garde les jeux', async () => {
-  const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
-  b.recevoir({ jeux: [], champsDesJeux: champsDesJeux.map((champ) => ({ ...champ, identiques: 0, sur: 0 })), choixDesJeux: SANS_CHOIX_DE_JEUX, espaces: 0 });
-  assert.ok(b.panneau().textContent.includes('Aucun style de texte de ce fichier n’a le même nom dans des dossiers différents.'));
-  assert.equal(b.panneau().querySelectorAll('.config-champ').length, 0);
-  b.recevoir({ jeux, champsDesJeux, choixDesJeux: SANS_CHOIX_DE_JEUX, espaces: 4 });
-  b.recevoir({ rangees: [] });
-  assert.equal(b.panneau().querySelectorAll('.config-jeu').length, 3);
 });
 
 // ---------- 5.17 : « Ne plus garder » ----------

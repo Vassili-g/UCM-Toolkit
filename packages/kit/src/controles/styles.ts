@@ -33,7 +33,7 @@ import { CHAMPS_DES_STYLES, champsEnDurDuStyle } from '../referentiel/architectu
 import { nomSansCasseNiFamille } from './ancienneLibrary.js';
 import { cheminDansLaCollection, cheminDeLaVariable, collectionParCle, variableDuCatalogue, variableParCle, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import { rangDeLaPorteeDeStyle } from './portees.js';
-import { CHAMPS_DE_JEU, correctionDuJeu, jeuxDeStyles, valeurDuChamp, type ChoixDesJeux } from './jeuxDeStyles.js';
+import { associationsEnVigueur, CHAMPS_DE_JEU, correctionDuJeu, jeuxDeStyles, valeurDuChamp, type ChampDeJeu, type ChoixDesJeux } from './jeuxDeStyles.js';
 import { candidatDeLongueur, EGALITE_EN_PIXELS, modeDeLaCible } from './candidatsDeLongueur.js';
 import type { Constat, Correction } from './constat.js';
 import { memeCouleur } from './gardeDuDessin.js';
@@ -570,14 +570,44 @@ export function controlerLesStyles({ styles, catalogue, architecture, choixDesJe
   return [...constats.filter(c => !couverts.has(c.id.slice('C95:'.length))), ...jeux, ...styles.flatMap(style => constatsDesLiaisons(style, catalogue, architecture)), ...groupes];
 }
 
-/** R6 compare les valeurs dans les seuls modes déclarés, puis filtre les scopes sans lire les noms. */
+interface CandidatesDUnChamp { readonly cle: ChampDeJeu; readonly candidats: readonly CandidatDeStyle[] }
+
+/** Le dossier d'une variable dans sa collection, lu dans la structure de son chemin ; vide à la racine, qui n'est pas un dossier. */
+const dossierDe = ({ nom }: CandidatDeStyle): string => nom.split('/').slice(0, -1).join('/');
+
+/** Le seul dossier qui range une candidate, et une seule, de chaque champ ; `null` pour zéro ou plusieurs groupes. */
+function dossierCommun(champs: readonly CandidatesDUnChamp[]): string | null {
+  if (champs.length < 2) return null;
+  const dossiers = new Set(champs.flatMap(({ candidats }) => candidats.map(dossierDe)).filter(Boolean));
+  const groupes = [...dossiers].flatMap(dossier => {
+    const nombre = champs.reduce((produit, { candidats }) => produit * candidats.filter(c => dossierDe(c) === dossier).length, 1);
+    return nombre === 0 ? [] : [{ dossier, nombre }];
+  });
+  return groupes.length === 1 && groupes[0].nombre === 1 ? groupes[0].dossier : null;
+}
+
+/**
+ * Les champs à plusieurs candidates se départagent par leur dossier commun, sans lire un nom (P58 8.8) : d'abord tous les champs qui ont
+ * des candidates, sinon la seule taille et le seul interligne. Sans un seul groupe, la question reste.
+ */
+function departagerParLeDossier(parChamp: readonly CandidatesDUnChamp[]): CandidatesDUnChamp[] {
+  const avec = parChamp.filter(({ candidats }) => candidats.length > 0);
+  const paire = avec.filter(({ cle }) => cle === 'taille' || cle === 'interligne');
+  const deTous = dossierCommun(avec);
+  const [departages, dossier] = deTous !== null ? [avec, deTous] : [paire, dossierCommun(paire)];
+  return parChamp.map(champ => dossier === null || !departages.includes(champ) ? champ : { cle: champ.cle, candidats: champ.candidats.filter(c => dossierDe(c) === dossier) });
+}
+
+/** R6 compare les valeurs dans les seuls modes associés, puis filtre les scopes sans lire les noms. */
 function constatsDesModes(styles: readonly StyleLocalLu[], catalogue: CatalogueDeReference, choix: ChoixDesJeux): Constat[] {
-  return jeuxDeStyles(styles).flatMap(jeu => {
-    const associations = jeu.dossiers.map(dossier => choix.modesDesDossiers?.find(a => a.dossier === dossier));
+  const jeux = jeuxDeStyles(styles);
+  const enVigueur = associationsEnVigueur(catalogue, jeux, choix);
+  return jeux.flatMap(jeu => {
+    const associations = jeu.dossiers.map(dossier => enVigueur.find(a => a.dossier === dossier));
     const collection = associations[0]?.collection;
     if (!collection || associations.some(a => !a || a.collection !== collection || !collectionParCle(catalogue, collection)?.modes.some(m => m.id === a.mode))) return [];
     const champs = jeu.styles.map(style => champsEnDur(style));
-    const parChamp = CHAMPS_DE_JEU.map(({ cle }) => {
+    const parValeur = CHAMPS_DE_JEU.map(({ cle }) => {
       const presents = champs.map(liste => liste.find(c => c.cle === cle));
       if (presents.some(c => !c)) return { cle, candidats: [] as CandidatDeStyle[] };
       const candidats = presents.map((champ, i) => candidatsDuChamp(catalogue, champ!).filter(c =>
@@ -585,7 +615,8 @@ function constatsDesModes(styles: readonly StyleLocalLu[], catalogue: CatalogueD
         && rangDeLaPorteeDeStyle(variableParCle(catalogue, c.cle)?.scopes, cle) < 2));
       return { cle, candidats: candidats[0].filter(c => candidats.every(liste => liste.some(autre => autre.cle === c.cle))) };
     });
-    if (!parChamp.some(c => c.candidats.length)) return [];
+    if (!parValeur.some(c => c.candidats.length)) return [];
+    const parChamp = departagerParLeDossier(parValeur);
     return jeu.styles.flatMap((style, i) => champs[i].map((champ): Constat => {
       const candidats = parChamp.find(c => c.cle === champ.cle)?.candidats ?? [];
       const id = `C63:${style.id}:style-du-mode:${champ.cle}`;
@@ -599,7 +630,7 @@ function constatsDesModes(styles: readonly StyleLocalLu[], catalogue: CatalogueD
         faits: { genre: 'style-du-mode', jeu: jeu.nom, style: style.nom, styleId: style.id, sorte: 'texte', champ: CHAMPS_DE_JEU.find(c => c.cle === cle)!.champ,
           collection: collectionParCle(catalogue, collection)!.nom, mode: collectionParCle(catalogue, collection)!.modes.find(m => m.id === associations[i]!.mode)!.nom, avant: valeurLisible(champ.valeur), candidats: candidats.length,
           variables: candidats.map(c => c.nom).join(', ') },
-        champsDeStyle: [{ cle: champ.cle, valeur: champ.valeur, candidats }],
+        champsDeStyle: [{ cle: champ.cle, valeur: champ.valeur, candidats: [...candidats] }],
         ...(candidats.length > 1 ? { question: { id, candidats: candidats.map(({ cle, nom, collection }) => ({ cle, nom, collection })) } } : {}),
         ...(correction && cible ? { correction: { ...correction, apres: { cle: cible.cle, nom: cible.nom, collection: cible.collection } } } : {}),
       };

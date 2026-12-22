@@ -5,9 +5,11 @@
  * en repli), puis le geste dans Figma. La carte « à corriger » ne porte aucune action : la liaison se fait dans Figma, aucune correction n'est
  * proposée. Un C95 « à vérifier » (structure libre, un champ sans variable de même valeur, P58 4.5) dit que la valeur peut rester en dur et offre
  * « Garder tel quel », qui le range dans la liste d'Ignorer avec la marque « gardé » (le sandbox) ; la carte gardée passe sous « Gardés tels quels ».
+ *
+ * Les styles d'ombre en dur sur les mêmes champs partagent une carte (P58 8.8) : elle les nomme, et son geste vaut pour chacun.
  */
 import { mentionDeVariable, morceauTexte, type CarteDeConstat, type ChampDeCarte, type Morceau, type Mention, type ReponseDeChoix } from '@ucm-kit/core/referentiel';
-import type { CandidatDeStyle, ChampDeStyleEnDur, ValeurDeStyle } from '@ucm-kit/core/controles';
+import { enListe, type CandidatDeStyle, type ChampDeStyleEnDur, type ValeurDeStyle } from '@ucm-kit/core/controles';
 import { creerCarteDeConstat } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 
 import type { Constat } from '../../messages/commun';
@@ -56,13 +58,25 @@ function ligneDeLaCandidate(champ: string, candidat: CandidatDeStyle, rang: numb
   };
 }
 
-function champDeCarte(champ: ChampDeStyleEnDur, rang: number): ChampDeCarte {
-  const id = `${rang}:${champ.cle}${champ.effet === undefined ? '' : `:${champ.effet}`}`;
-  const lignes = champ.candidats.map((candidat, i) => ligneDeLaCandidate(id, candidat, i));
+const cleDuChamp = ({ cle, effet }: ChampDeStyleEnDur): string => (effet === undefined ? cle : `${cle}:${effet}`);
+
+/** La ligne d'un champ pour les styles d'une carte : la valeur seule quand ils l'ont tous, sinon chaque valeur avec ses styles. */
+function champDeCarte(champs: readonly { readonly style: string; readonly champ: ChampDeStyleEnDur }[], rang: number): ChampDeCarte {
+  const [{ champ }] = champs;
+  const id = `${rang}:${cleDuChamp(champ)}`;
+  const stylesParValeur = new Map<string, string[]>();
+  const candidats = new Map<string, CandidatDeStyle>();
+  for (const { style, champ: lu } of champs) {
+    const valeur = texteDeLaValeur(lu.valeur, lu.mesure);
+    stylesParValeur.set(valeur, [...(stylesParValeur.get(valeur) ?? []), style]);
+    for (const candidat of lu.candidats) candidats.set(JSON.stringify([candidat.cle, candidat.valeur]), candidat);
+  }
+  const nom = T.nomDuChamp(champ.cle, champ.effet);
+  const lignes = [...candidats.values()].map((candidat, i) => ligneDeLaCandidate(id, candidat, i));
   const suivantes = lignes.slice(VARIABLES_MONTREES);
   return {
     id,
-    ligne: [morceauTexte(T.champEnDur(T.nomDuChamp(champ.cle, champ.effet), texteDeLaValeur(champ.valeur, champ.mesure)))],
+    ligne: [morceauTexte(stylesParValeur.size === 1 ? T.champEnDur(nom, [...stylesParValeur.keys()][0]) : T.champEnDurDesStyles(nom, [...stylesParValeur]))],
     titre: T.titreDesVariables,
     candidates: lignes.slice(0, VARIABLES_MONTREES),
     ...(suivantes.length > 0 ? { suite: { titre: T.voirLesSuivantes(suivantes.length), candidates: suivantes } } : {}),
@@ -70,23 +84,42 @@ function champDeCarte(champ: ChampDeStyleEnDur, rang: number): ChampDeCarte {
   };
 }
 
-export function carteDeStyle(constat: Constat, options: { readonly inactif?: boolean } = {}): CarteDeConstat {
-  const champs = constat.champsDeStyle ?? [];
-  const garder = estAGarderTelQuel(constat);
+/** Les styles d'ombre en dur sur les mêmes champs, de même gravité, partagent une carte ; un style de texte garde la sienne. */
+export function grouperLesStylesEnDur(constats: readonly Constat[]): Constat[][] {
+  const groupes = new Map<string, Constat[]>();
+  for (const constat of constats.filter(estUnConstatDeStyle)) {
+    const cle = categorieDuStyle(constat) === 'ombres' ? JSON.stringify([constat.type, (constat.champsDeStyle ?? []).map(cleDuChamp).sort()]) : constat.id;
+    groupes.set(cle, [...(groupes.get(cle) ?? []), constat]);
+  }
+  return [...groupes.values()];
+}
+
+export function carteDesStylesEnDur(constats: readonly Constat[], options: { readonly inactif?: boolean } = {}): CarteDeConstat {
+  const [premier] = constats;
+  const champs = premier.champsDeStyle ?? [];
+  const noms = constats.map((constat) => String(constat.faits.style ?? ''));
+  const garder = estAGarderTelQuel(premier);
   // Une valeur en dur sans variable de même valeur peut rester ainsi : le texte est celui du C30 en structure libre.
   const geste: Morceau[] = [morceauTexte(garder ? ACTION_DU_C30_LIBRE : `${T.geste} ${T.aideDuMode}`)];
   const A = TEXTES.aliasAttendu;
   return {
-    id: constat.id,
-    tete: { gravite: constat.type },
-    ou: [mentionDuStyle(constat)],
-    quoi: [morceauTexte(T.quoi(champs.length))],
-    consequence: [morceauTexte(refuse(constat) ? T.publicationRefusee : T.publicationPossible)],
-    encart: { forme: 'champs', champs: champs.map(champDeCarte) },
+    id: premier.id,
+    tete: { gravite: premier.type },
+    ou: constats.map(mentionDuStyle),
+    quoi: [morceauTexte(T.quoi(champs.length, constats.length))],
+    consequence: [morceauTexte(refuse(premier) ? T.publicationRefusee(constats.length) : T.publicationPossible(constats.length))],
+    encart: {
+      forme: 'champs',
+      champs: champs.map((champ, rang) => champDeCarte(constats.map((constat) => ({
+        style: String(constat.faits.style ?? ''), champ: (constat.champsDeStyle ?? []).find((autre) => cleDuChamp(autre) === cleDuChamp(champ))!,
+      })), rang)),
+    },
     geste,
-    ...(garder ? { actions: [{ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: A.garderTelQuel, principale: true, inactive: options.inactif === true, nomAccessible: A.garderTelQuelPour(String(constat.faits.style ?? '')) }] } : {}),
+    ...(garder ? { actions: [{ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: A.garderTelQuel, principale: true, inactive: options.inactif === true, nomAccessible: A.garderTelQuelPour(enListe(noms)) }] } : {}),
   };
 }
+
+export const carteDeStyle = (constat: Constat, options: { readonly inactif?: boolean } = {}): CarteDeConstat => carteDesStylesEnDur([constat], options);
 
 /** La carte gardée d'un C95 : son style en Où, son nombre de champs en dur en Quoi. Le sandbox envoie le constat sans proposition ; `lireLesConstats` ne lit pas C95. */
 export function lireLesStylesGardes(constats: readonly Constat[]): readonly ConstatAFaire[] {
@@ -105,7 +138,7 @@ export function lireLesStylesGardes(constats: readonly Constat[]): readonly Cons
   }));
 }
 
-/** Les gestes d'une carte de style : Garder tel quel envoie l'identifiant du C95 au sandbox. */
+/** Les gestes d'une carte de style : Garder tel quel envoie au sandbox l'identifiant de chaque C95 de la carte. */
 export interface GestesDeStyle {
   readonly garder?: (constat: string) => void;
 }
@@ -117,23 +150,23 @@ export interface GestesDeStyle {
 export function monterLesStylesEnDur(hotes: Readonly<Record<CategorieDeStyle, HTMLElement>>, questionsSeules: () => boolean = () => false, gestes: GestesDeStyle = {}): { poser(constats: readonly Constat[]): void; figer(perimee: boolean): void } {
   const lignes = { textes: creerHoteDeCartes(hotes.textes, questionsSeules), ombres: creerHoteDeCartes(hotes.ombres, questionsSeules) };
   let figees = false;
-  let posees: { element: HTMLElement; constat: Constat }[] = [];
-  function dessiner(constat: Constat): HTMLElement {
-    const element = creerCarteDeConstat(carteDeStyle(constat, { inactif: figees }), {
-      action: (id) => { if (id === ACTIONS_DE_STRUCTURE.garderUnEcart && !figees) gestes.garder?.(constat.id); },
+  let posees: { element: HTMLElement; groupe: readonly Constat[] }[] = [];
+  function dessiner(groupe: readonly Constat[]): HTMLElement {
+    const element = creerCarteDeConstat(carteDesStylesEnDur(groupe, { inactif: figees }), {
+      action: (id) => { if (id === ACTIONS_DE_STRUCTURE.garderUnEcart && !figees) for (const constat of groupe) gestes.garder?.(constat.id); },
     }, TEXTES.carteDeConstat);
-    element.dataset.constat = constat.id;
+    element.dataset.constat = groupe[0].id;
     return element;
   }
   return {
     poser(constats) {
       posees = [];
       for (const categorie of ['textes', 'ombres'] as const) {
-        const duGroupe = constats.filter((constat) => estUnConstatDeStyle(constat) && categorieDuStyle(constat) === categorie);
-        lignes[categorie].poser(duGroupe.map((constat) => ({
-          cle: constat.id,
+        const duGroupe = grouperLesStylesEnDur(constats.filter((constat) => categorieDuStyle(constat) === categorie));
+        lignes[categorie].poser(duGroupe.map((groupe) => ({
+          cle: groupe[0].id,
           creer: () => {
-            const suivie = { element: dessiner(constat), constat };
+            const suivie = { element: dessiner(groupe), groupe };
             posees.push(suivie);
             return suivie.element;
           },
@@ -144,8 +177,8 @@ export function monterLesStylesEnDur(hotes: Readonly<Record<CategorieDeStyle, HT
       if (perimee === figees) return;
       figees = perimee;
       for (const suivie of posees) {
-        if (!estAGarderTelQuel(suivie.constat)) continue;
-        const element = dessiner(suivie.constat);
+        if (!estAGarderTelQuel(suivie.groupe[0])) continue;
+        const element = dessiner(suivie.groupe);
         suivie.element.replaceWith(element);
         suivie.element = element;
       }

@@ -114,6 +114,7 @@ test('une lecture plus récente répond seule et garde ses corrections retenues'
       return { constats: controlerLeCatalogueEtLIntegrite(entree), voie: 'worker' };
     },
     async controlerHorsUcm() { return { constats: [], voie: 'worker' }; },
+    async calculerLaLibrary() { return null; },
   });
   const { contexte, envoyes, structures } = contexteDeTest();
   const traiter = traiterAvec(accesSurLeCatalogue(() => (++cataloguesLus === 1 ? catalogueAvecUnScopeFaux() : catalogueSansEcart()), controles));

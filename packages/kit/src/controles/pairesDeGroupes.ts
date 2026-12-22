@@ -13,6 +13,8 @@ import { cheminDansLaCollection, collectionParCle, variableParCle, type Catalogu
 import type { Constat, Correction } from './constat.js';
 import { porteeCompatible } from './portees.js';
 import { SCOPES_DE_FIGMA } from './textesDesConstats.js';
+import { valeursParMode, lireUneCouleur, type CouleurDeStyle } from './styles.js';
+import { memeCouleur } from './gardeDuDessin.js';
 
 /** Deux groupes se proposent quand leurs noms communs font au moins cette part de l'union de leurs noms. */
 export const RECOUVREMENT_MINIMUM = 0.8;
@@ -336,9 +338,58 @@ interface CoteDeLaPaire {
 
 /** Les noms comparés regroupent les homonymes ; une correction exige une seule variable dans la collection source. */
 function jumeauUnique(catalogue: CatalogueDeReference, source: VariableDuCatalogue, groupe: string, nom: string): VariableDuCatalogue | undefined {
-  const chemin = `${groupe}/${nom}`;
-  const candidats = catalogue.variables.filter(variable => variable.etat === 'presente' && variable.collection === source.collection && segmentsDe(catalogue, variable).join('/') === chemin);
-  return candidats.length === 1 ? candidats[0] : undefined;
+  const candidats = presentesParChemin(catalogue).get(cleDeChemin(source.collection, `${groupe}/${nom}`));
+  return candidats?.length === 1 ? candidats[0] : undefined;
+}
+
+const cleDeChemin = (collection: string, chemin: string): string => JSON.stringify([collection, chemin]);
+const cheminsMemorises = new WeakMap<CatalogueDeReference, { readonly variables: readonly VariableDuCatalogue[]; readonly nombre: number; readonly index: ReadonlyMap<string, VariableDuCatalogue[]> }>();
+
+/** Les variables présentes par collection et par chemin écrit. Un passage par catalogue : chaque alias entre deux groupes y cherche son jumeau. */
+function presentesParChemin(catalogue: CatalogueDeReference): ReadonlyMap<string, VariableDuCatalogue[]> {
+  const { variables } = catalogue;
+  const connu = cheminsMemorises.get(catalogue);
+  if (connu && connu.variables === variables && connu.nombre === variables.length) return connu.index;
+  const index = new Map<string, VariableDuCatalogue[]>();
+  for (const variable of variables) {
+    if (variable.etat !== 'presente') continue;
+    const cle = cleDeChemin(variable.collection, segmentsDe(catalogue, variable).join('/'));
+    const memes = index.get(cle);
+    if (memes) memes.push(variable); else index.set(cle, [variable]);
+  }
+  cheminsMemorises.set(catalogue, { variables, nombre: variables.length, index });
+  return index;
+}
+
+/** Les autres variables de la même collection associent seules les modes aux deux groupes déclarés comparables. */
+export function candidatDeLaPaire(catalogue: CatalogueDeReference, source: VariableDuCatalogue, mode: string, paires: readonly ChoixDePaire[]): VariableDuCatalogue | undefined {
+  const candidats = new Map<string, VariableDuCatalogue>();
+  for (const paire of paires) {
+    if (paire.choix !== 'comparer') continue;
+    const cles = new Set(collectionsLues(catalogue, paire.collection).map(c => c.cle));
+    const groupeDe = (entree: ValeurDeMode | undefined) => {
+      const cible = entree && 'alias' in entree ? variableParCle(catalogue, entree.alias) : undefined;
+      if (!cible || !cles.has(cible.collection)) return undefined;
+      return [paire.a, paire.b].find(groupe => segmentsDe(catalogue, cible).join('/').startsWith(`${groupe}/`));
+    };
+    if (groupeDe(source.valeurs?.[mode])) continue;
+    const groupeDuMode = (mode: string): string | undefined => {
+      const groupes = catalogue.variables.filter(v => v.etat === 'presente' && v.cle !== source.cle && v.collection === source.collection)
+        .flatMap(v => groupeDe(v.valeurs?.[mode]) ?? []);
+      return groupes.length ? [paire.a, paire.b].find(groupe => groupes.filter(g => g === groupe).length / groupes.length >= 0.75) : undefined;
+    };
+    const groupe = groupeDuMode(mode);
+    if (!groupe) continue;
+    for (const [autreMode, entree] of Object.entries(source.valeurs ?? {})) {
+      const autreGroupe = groupeDe(entree);
+      if (autreMode === mode || !autreGroupe || groupe === autreGroupe || groupeDuMode(autreMode) !== autreGroupe || !('alias' in entree)) continue;
+      const cible = variableParCle(catalogue, entree.alias)!;
+      const relatif = segmentsDe(catalogue, cible).join('/').slice(autreGroupe.length + 1);
+      const jumeaux = presentes(catalogue, cles).filter(v => v.type === source.type && segmentsDe(catalogue, v).join('/') === `${groupe}/${relatif}`);
+      for (const jumeau of jumeaux) candidats.set(jumeau.cle, jumeau);
+    }
+  }
+  return candidats.size === 1 ? [...candidats.values()][0] : undefined;
 }
 
 /** Une cible en boucle ne reçoit pas de nouvel alias. Hors de la collection source, Figma lit le mode par défaut. */
@@ -456,7 +507,13 @@ function constatsDuCote(
         }
       }
     }
-    if (constatDAlias) constats.push(constatDAlias);
+    if (constatDAlias) {
+      constatDAlias.faits.renduIdentique = constatDAlias.corrections?.length && constatDAlias.corrections.every(c => {
+        const cible = variableParCle(catalogue, String(c.apres.cle));
+        return cible !== undefined && memeRenduDAlias(catalogue, variable, c.cible.mode!, cible);
+      }) ? 'oui' : 'non';
+      constats.push(constatDAlias);
+    }
     if (la.noms.has(nom) || dossiers.some(dossier => nom.startsWith(`${dossier}/`))) continue;
     const exception = `nom:${chemin}`;
     const gardee = choix.exceptions.includes(exception);
@@ -496,4 +553,30 @@ export function controlerLesPairesDeGroupes(catalogue: CatalogueDeReference, cho
     constats.push(...constatsDuCote(catalogue, paire, a, b, cles, options.gardes === true, dossiersA, dossiersB, candidats, false), ...constatsDuCote(catalogue, paire, b, a, cles, options.gardes === true, dossiersB, dossiersA, candidats, true));
   }
   return constats;
+}
+
+/** L'index des candidates et la preuve de rendu comparent les nombres à la même précision. */
+export const memeNombreDAlias = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9;
+
+/** La recherche et la preuve de rendu gardent la même opacité des alias de couleur. */
+export const appliquerLOpaciteDAlias = (couleur: CouleurDeStyle, opacite: number): CouleurDeStyle => opacite === 1 ? couleur : ({ ...couleur, a: (couleur.a ?? 1) * opacite });
+
+/** A peut limiter la preuve au mode écrit d'une cible interne, car tous les autres modes citent déjà cette même cible. */
+export function memeRenduDAlias(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, mode: string, cible: VariableDuCatalogue, options: { readonly modeSourceSeulement?: boolean } = {}): boolean {
+  const entree = variable.valeurs?.[mode];
+  const collection = collectionParCle(catalogue, cible.collection);
+  if (!entree || !collection?.modes.length || variable.type !== cible.type) return false;
+  const modes = options.modeSourceSeulement && cible.collection === variable.collection ? collection.modes.filter(m => m.id === mode) : collection.modes;
+  if (!modes.length) return false;
+  const comparer = <T>(lire: (valeur: unknown, opacite: number) => T | undefined, egal: (a: T, b: T) => boolean, appliquer?: (valeur: T, opacite: number) => T): boolean => {
+    // Les deux projections lisent le même mode cible, même quand les collections n'ont aucun nom de mode en commun.
+    const projection = (entree: ValeurDeMode) => ({ ...variable, cle: `${variable.cle}:rendu`, collection: cible.collection,
+      valeurs: Object.fromEntries(modes.map(({ id }) => [id, entree])) });
+    const avant = valeursParMode(catalogue, projection(entree), lire, egal, 0, new Set(), appliquer);
+    const apres = valeursParMode(catalogue, projection({ alias: cible.cle, ...('alias' in entree && entree.opacite ? { opacite: entree.opacite } : {}) }), lire, egal, 0, new Set(), appliquer);
+    return modes.every(({ id }) => avant[id] !== undefined && apres[id] !== undefined && egal(avant[id]!, apres[id]!));
+  };
+  if (variable.type === 'COLOR') return comparer(lireUneCouleur, memeCouleur, appliquerLOpaciteDAlias);
+  return comparer((valeur) => typeof valeur === 'number' || typeof valeur === 'string' || typeof valeur === 'boolean' ? valeur : undefined,
+    (a, b) => typeof a === 'number' && typeof b === 'number' ? memeNombreDAlias(a, b) : a === b);
 }

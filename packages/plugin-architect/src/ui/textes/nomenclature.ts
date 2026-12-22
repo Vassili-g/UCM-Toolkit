@@ -37,6 +37,10 @@ function quandLeLot(iso: string, maintenant: Date): string {
 
 const INDICE_DE_FAUTE = 'Une lettre d’écart';
 
+const NOMBRES = ['deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix'];
+/** Un compte de deux à dix en lettres, au-delà en chiffres. */
+const enLettres = (nombre: number): string => NOMBRES[nombre - 2] ?? String(nombre);
+
 export const TEXTES = {
   marque: 'UCM Architect',
   titreConfiguration: 'Configuration',
@@ -105,46 +109,62 @@ export const TEXTES = {
   ongletLibrary: 'Library',
   ongletHistorique: 'Historique',
   phraseReglages: 'Les collections que le plugin lit et les règles de ce fichier.',
-  phraseLibrary: 'Les règles que suivent les variables de la library.',
+  phraseLibrary: 'Cochez ce qu’Architect doit vérifier. Il affiche les problèmes dans le mode Tokens.',
+  rienARegler: 'Architect ne trouve rien à régler dans cette library.',
   phraseHistorique: 'Annulez la dernière écriture de chaque sorte sur les variables.',
 
   aliasEntreCollections: 'Alias entre collections',
-  aliasEntreCollectionsAide: 'Un alias utilise la valeur d’une autre variable. Architect propose ces règles à partir des alias de vos collections. Cochez les règles que vos variables doivent suivre, puis les collections qu’un alias peut viser. Aucune règle n’est cochée au départ. Le mode Tokens signalera chaque variable qui ne suit pas une règle cochée.',
-  aucuneRegleDAlias: 'Aucune collection de ce fichier ni de sa library n’a d’alias vers une autre collection.',
-  /** Les quatre morceaux d'une règle : les noms de collection sont à poser entre le début et le milieu, et après le milieu. */
-  regleDAlias: (couleurs: boolean): { debut: string; milieu: string } => ({ debut: couleurs ? 'Chaque couleur de ' : 'Chaque variable de ', milieu: ' est un alias d’une variable de ' }),
-  collectionsCochees: ' est un alias d’une variable des collections cochées',
+  aliasEntreCollectionsAide: 'Un alias prend la valeur d’une autre variable. Une couleur ou une taille saisie à la main n’a pas d’alias.',
+  /** Les morceaux d'une vérification : « Signaler les couleurs de », la source, « sans alias vers », la cible ou les collections cochées. */
+  signalerSansAlias: (couleurs: boolean): string => (couleurs ? 'Signaler les couleurs de ' : 'Signaler les variables de '),
+  sansAliasVers: ' sans alias vers ',
+  collectionsCochees: 'les collections cochées',
+  variablesSignalees: (nombre: number): string => (nombre === 0 ? 'aucune variable' : nombre === 1 ? '1 variable' : `${nombre} variables`),
   memeCollection: ' (la même collection)',
   compteDeLaCible: (alias: number): string => `${alias} alias`,
-  detailDeLaRegleDAlias: (alias: number, sur: number): string => `${alias} alias sur ${sur}`,
+
+  // Le dossier où aucune variable ne suit une règle cochée, et les nuances selon le mode (P58 8.9).
+  /** Les deux morceaux qui entourent le nom du dossier ; la cible suit le second. */
+  variablesDuDossier: (nombre: number): [string, string] => (nombre === 1 ? ['La variable du dossier ', ' n’a aucun alias vers '] : [`Les ${nombre} variables du dossier `, ' n’ont aucun alias vers ']),
+  fautIlSignaler: (nombre: number): string => (nombre === 1 ? '. Faut-il la signaler\u00a0?' : '. Faut-il les signaler\u00a0?'),
+  dansLesAutresDossiers: (ailleurs: number, sur: number): string => `Dans les autres dossiers, ${ailleurs} ${ailleurs === 1 ? 'variable' : 'variables'} sur ${sur} en ${ailleurs === 1 ? 'a' : 'ont'} un.`,
+  etiquetteDuDossier: (dossier: string): string => `Dossier ${dossier}`,
+  /** Un dossier déjà répondu dont une variable a reçu un alias : « Dossier », son nom, puis son compte. */
+  dossierRepondu: 'Dossier ',
+  compteDuDossier: (nombre: number): string => `, ${nombre === 1 ? '1 variable' : `${nombre} variables`}.`,
+  signaler: 'Signaler',
+  proposerSelonLeMode: (type: 'COLOR' | null): string => (type === 'COLOR' ? 'Proposer les nuances de ' : 'Proposer les variables de '),
+  selonLeMode: ' selon le mode',
+  modesDesDossiers: 'Modes des dossiers',
 
   // Comparer deux groupes (P46, 5.7-D)
   comparerDeuxGroupes: 'Comparer deux groupes',
-  comparerDeuxGroupesAide: 'Des groupes comme Mode/clair et Mode/sombre peuvent contenir deux versions d’un thème sans utiliser les modes Figma. Architect propose les paires qui ont presque les mêmes noms de variables. Choisissez « Comparer » pour deux versions d’un thème ou « Indépendants » pour des groupes sans rapport. Le mode Tokens signalera les alias entre ces groupes et les noms présents d’un seul côté. Sans choix, Architect ne compare pas ces groupes. Les modes Figma d’une même collection se comparent sans réglage.',
-  aucunePaireDeGroupes: 'Aucun groupe de ce fichier n’a presque les mêmes noms de variables qu’un groupe voisin.',
+  comparerDeuxGroupesAide: '« Comparer » signale les noms absents d’un des deux groupes. Architect signale aussi les alias d’un groupe vers l’autre.',
   etiquetteDeLaPaire: 'Comparer les deux groupes',
   comparerLesGroupes: 'Comparer',
   groupesIndependants: 'Indépendants',
-  detailDeLaPaire: (communs: number, union: number, gardees: number): string => (gardees === 0 ? `${communs} noms en commun sur ${union}` : `${communs} noms en commun sur ${union} · ${gardees === 1 ? '1 différence gardée' : `${gardees} différences gardées`}`),
+  /** `differences` compte tout ce que la comparaison signale, les différences gardées comprises. */
+  detailDeLaPaire: (differences: number, gardees: number): string => {
+    const toutes = differences === 0 ? 'aucune différence' : differences === 1 ? '1 différence' : `${differences} différences`;
+    return gardees === 0 ? toutes : `${toutes}, dont ${gardees} ${gardees === 1 ? 'gardée' : 'gardées'}`;
+  },
 
-  // Jeux de styles et textes des variables (P46, 5.14) : textes de la maquette E, hors « Aucun style de texte… » (à valider)
-  jeuxDeStyles: 'Jeux de styles',
-  jeuxDeStylesAide: 'Des styles comme Bureau/Titre/Grand et Mobile/Titre/Grand sont des versions d’un même style pour plusieurs écrans. Architect réunit en jeu les styles de texte qui portent le même nom dans des dossiers différents. Cochez les champs qui doivent rester identiques dans chaque jeu. Aucun champ n’est coché au départ. Le mode Tokens signalera chaque style dont un champ coché diffère des autres styles de son jeu.',
-  aucunJeuDeStyles: 'Aucun style de texte de ce fichier n’a le même nom dans des dossiers différents.',
-  champsIdentiques: 'Champs identiques dans chaque jeu',
-  dans: ' dans ',
-  dossiersEt: ' et ',
-  dossiersVirgule: ', ',
-  detailDuJeu: (nombre: number, gardees: number): string => (gardees === 0 ? `${nombre} styles` : `${nombre} styles · ${gardees === 1 ? '1 différence gardée' : `${gardees} différences gardées`}`),
+  // Styles par écran et textes des variables (P58 8.9).
+  stylesParEcran: 'Styles par écran',
+  /** `cites` styles nommés sur les `versions` que le style a. */
+  versionsDUnStyle: (styles: string, cites: number, versions: number, nom: string): string =>
+    cites === versions
+      ? `${styles} sont ${enLettres(versions)} versions du style ${nom}.`
+      : `Le style ${nom} a ${enLettres(versions)} versions, dont ${styles}.`,
+  champsAComparer: (nom: string, premier: string, dernier: string): string => `Cochez les propriétés à comparer d’un écran à l’autre. Si Police est cochée, Architect signale un ${nom} en Inter dans ${premier} et en Arial dans ${dernier}.`,
   nomDuChamp: {
     famille: 'Police', graisse: 'Graisse', taille: 'Taille', interligne: 'Interligne', espacement: 'Espacement des lettres',
     'espacement-des-paragraphes': 'Espacement des paragraphes', 'retrait-des-paragraphes': 'Retrait des paragraphes',
   } as Readonly<Record<string, string>>,
-  detailDuChamp: (identiques: number, sur: number): string => `identique dans ${identiques} jeu${identiques > 1 ? 'x' : ''} sur ${sur}`,
+  detailDuChamp: (differents: number, sur: number): string => (differents === 0 ? 'aucun style' : `${differents} ${differents === 1 ? 'style' : 'styles'} sur ${sur}`),
   textesDesVariables: 'Textes des variables',
-  textesDesVariablesAide: 'Une espace au début ou à la fin d’un texte peut être voulue. Cochez cette règle si vos textes n’en ont jamais. Le mode Tokens signalera alors chaque texte qui en a une.',
-  sansEspaceAuBord: 'Les textes des variables ne commencent ni ne finissent par une espace',
-  detailDesEspaces: (valeurs: number): string => (valeurs > 1 ? `${valeurs} valeurs en ont une` : `${valeurs} valeur en a une`),
+  signalerLesEspaces: 'Signaler les textes qui commencent ou finissent par une espace',
+  textesAvecEspace: (nombre: number): string => (nombre === 1 ? '1 texte' : `${nombre} textes`),
 
   libraryDeTokens: 'Library de tokens',
   tokensDuComposant: (nom: string): string => `Tokens ${de(nom)}`,

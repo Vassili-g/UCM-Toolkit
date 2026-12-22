@@ -1,5 +1,6 @@
 /** Les textes de « À faire dans Figma » en mode Tokens, des corrections de structure (variables manquantes, crans, modes, scopes), et de leur application. */
 
+import { TEXTES } from './nomenclature';
 import { enListe as liste, GESTES_DE_STRUCTURE, INDICE_CRAN_SANS_SENS, SCOPES_DE_FIGMA, scopeDeFigma } from '@ucm-kit/core/controles';
 
 const variables = (nombre: number): string => (nombre === 1 ? '1 variable' : `${nombre} variables`);
@@ -49,8 +50,18 @@ export const TEXTES_STRUCTURE = {
     geste: (sujet: SujetDeStyle): string => `Choisissez la variable que ${champDuStyle(sujet)} doit suivre`,
   },
   jeuxIdentiques: {
-    phrase: (jeux: readonly string[]): string => `Les jeux ${liste(jeux)} ont les mêmes variables et les mêmes valeurs. Un seul jeu suffit. Le mode du cadre choisit la valeur.`,
-    geste: (aGarder: string): string => `Gardez ${aGarder}, puis remplacez les styles des autres jeux dans vos maquettes avant de les supprimer.`,
+    phrase: (dossiers: readonly string[]): string => `Les dossiers ${liste(dossiers)} contiennent des styles liés aux mêmes variables. Ces styles ont les mêmes valeurs.`,
+    consequence: 'Le mode du cadre détermine la valeur des variables.',
+    geste: (aGarder: string): string => `Gardez les styles du dossier ${aGarder}. Remplacez les styles des autres dossiers dans vos maquettes avant de les supprimer.`,
+  },
+  // La question d'un dossier où aucune variable ne suit une règle d'alias cochée (C63 dossier-hors-regle, P58 8.9).
+  dossierHorsRegle: {
+    variables: TEXTES.variablesDuDossier,
+    collectionsCochees: TEXTES.collectionsCochees,
+    ailleurs: (ailleurs: number, sur: number): string => `. ${TEXTES.dansLesAutresDossiers(ailleurs, sur)}`,
+    voulu: (nombre: number): string => (nombre === 1 ? 'C’est voulu, ne pas la signaler' : 'C’est voulu, ne pas les signaler'),
+    signaler: (nombre: number): string => (nombre === 1 ? 'Signaler la variable' : `Signaler les ${nombre} variables`),
+    geste: 'Choisissez une réponse',
   },
   // Onglet : une lecture qui n'a pas abouti ne dit jamais que rien n'est à régler (E4.2)
   lectureDeStructureEchouee: {
@@ -158,22 +169,22 @@ export const TEXTES_STRUCTURE = {
     garderPour: (nom: string): string => `Garder cette couleur : ${nom}`,
   },
   jeuDeStyles: {
-    /** Pour chaque champ : sujet de la phrase, complément, « le même », « identique », participe de « lié à » et fin du geste (« elle est voulue »). */
+    /** Pour chaque champ : sujet de la phrase, complément, « le même » et participe de « lié à ». */
     champs: {
-      famille: { sujet: 'La police', complement: 'la police', meme: 'la même police', identique: 'une police identique', lie: 'liée à ', voulue: 'si elle est voulue' },
-      graisse: { sujet: 'La graisse', complement: 'la graisse', meme: 'la même graisse', identique: 'une graisse identique', lie: 'liée à ', voulue: 'si elle est voulue' },
-      taille: { sujet: 'La taille', complement: 'la taille', meme: 'la même taille', identique: 'une taille identique', lie: 'liée à ', voulue: 'si elle est voulue' },
-      interligne: { sujet: 'L’interligne', complement: 'l’interligne', meme: 'le même interligne', identique: 'un interligne identique', lie: 'lié à ', voulue: 's’il est voulu' },
-      espacement: { sujet: 'L’espacement des lettres', complement: 'l’espacement des lettres', meme: 'le même espacement des lettres', identique: 'un espacement des lettres identique', lie: 'lié à ', voulue: 's’il est voulu' },
-      'espacement-des-paragraphes': { sujet: 'L’espacement des paragraphes', complement: 'l’espacement des paragraphes', meme: 'le même espacement des paragraphes', identique: 'un espacement des paragraphes identique', lie: 'lié à ', voulue: 's’il est voulu' },
-      'retrait-des-paragraphes': { sujet: 'Le retrait des paragraphes', complement: 'le retrait des paragraphes', meme: 'le même retrait des paragraphes', identique: 'un retrait des paragraphes identique', lie: 'lié à ', voulue: 's’il est voulu' },
-    } as Readonly<Record<string, { readonly sujet: string; readonly complement: string; readonly meme: string; readonly identique: string; readonly lie: string; readonly voulue: string }>>,
+      famille: { sujet: 'La police', complement: 'la police', meme: 'la même police', lie: 'liée à ' },
+      graisse: { sujet: 'La graisse', complement: 'la graisse', meme: 'la même graisse', lie: 'liée à ' },
+      taille: { sujet: 'La taille', complement: 'la taille', meme: 'la même taille', lie: 'liée à ' },
+      interligne: { sujet: 'L’interligne', complement: 'l’interligne', meme: 'le même interligne', lie: 'lié à ' },
+      espacement: { sujet: 'L’espacement des lettres', complement: 'l’espacement des lettres', meme: 'le même espacement des lettres', lie: 'lié à ' },
+      'espacement-des-paragraphes': { sujet: 'L’espacement des paragraphes', complement: 'l’espacement des paragraphes', meme: 'le même espacement des paragraphes', lie: 'lié à ' },
+      'retrait-des-paragraphes': { sujet: 'Le retrait des paragraphes', complement: 'le retrait des paragraphes', meme: 'le même retrait des paragraphes', lie: 'lié à ' },
+    } as Readonly<Record<string, { readonly sujet: string; readonly complement: string; readonly meme: string; readonly lie: string }>>,
     automatique: 'automatique',
     debut: (sujet: string): string => `${sujet} de ce style est `,
-    autresDAccord: (jeu: string, complement: string): string => `. Les autres styles du jeu ${jeu} ont ${complement} `,
-    autresEnDesaccord: (jeu: string, meme: string): string => `. Les styles du jeu ${jeu} n’ont pas ${meme}.`,
-    choix: (identique: string): string => ` Vous avez choisi ${identique} dans chaque jeu.`,
-    geste: (complement: string, voulue: string): string => `Changez ${complement} du style dans Figma ou cliquez sur « Garder cette différence » ${voulue}`,
+    autresDAccord: (nom: string, complement: string): string => `. Les autres styles nommés ${nom} ont ${complement} `,
+    autresEnDesaccord: (nom: string, meme: string): string => `. Les styles nommés ${nom} n’ont pas ${meme}.`,
+    choix: (complement: string): string => ` Vous avez choisi de comparer ${complement} entre dossiers.`,
+    geste: (complement: string): string => `Changez ${complement} du style dans Figma. Pour conserver cette différence, cliquez sur « Garder cette différence ».`,
     espace: {
       quand: (debut: boolean, fin: boolean): string => (debut && fin ? 'commence et finit' : debut ? 'commence' : 'finit'),
       phrase: (quand: string, modes: readonly string[]): string => `Le texte de cette variable ${quand} par une espace ${dansLesModes(modes)}. Vous avez choisi des textes sans espace au début ni à la fin.`,

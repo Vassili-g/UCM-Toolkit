@@ -16,7 +16,7 @@
  * (origine `configuration`) ; un refus d'écriture ou une valeur identique ne change rien.
  */
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
-import { dossiersDesQuestionsDAlias, compterLaRegleDAlias, regrouperLesReglesDAlias, choisirPourUnePaire, choixDeCollectionsApplicable, cocherLesEspaces, cocherUnChamp, compterLesChamps, compterLesEspaces, fonctionAConfigurer, fonctionAvecLaCouleur, fonctionAvecLaReponse, jeuxDeStyles, jeuxProposes, pairesDeGroupesAProposer, reglesDAliasProposees, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
+import { choisirPourUnePaire, choixDeCollectionsApplicable, cocherLesEspaces, cocherUnChamp, compterLesChamps, fonctionAConfigurer, fonctionAvecLaCouleur, fonctionAvecLaReponse, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
 import { choisirLaLibrary, lireLesLibraries, type CollectionDeLibrary, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 
 import { lireLesReglesDUsage, rangerLesReglesDUsage, lireLaLibraryRangee, lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants, lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDuComposant, rangerLaLibrary, rangerLeChoixDesJeux, rangerLesChoixDePaires, rangerLesCollections, rangerLesRegles } from '../ecriture/configuration';
@@ -27,6 +27,8 @@ import { annulerLeDernierLotDeStructure, type ApiDeStructure } from '../ecriture
 import { analyseCourante, releveDeLAnalyse, fichierEnStructureLibre, perimerApresUneEcriture, prendreLaPlaceDUneEcriture } from './analyse';
 import { liaisonsRetenues } from './bibliotheque';
 import { catalogueParLesLectures, derniereLectureLibre } from './structure';
+import { portDuCalculDistant } from './nomenclature';
+import { creerControlesDistants, type ControlesDistants } from '../nomenclature/controlesDistants';
 
 import type { CollectionConfiguree, DemandeDeConfiguration, LibraryConfiguree, NiveauDAccessibilite } from '../messages/configuration';
 import type { Contexte, Traiter } from './contexte';
@@ -157,33 +159,44 @@ async function nomsDesCollectionsLues(figma: PluginAPI): Promise<ReadonlySet<str
   return new Set((choix.collections ?? []).map(({ nom }) => nom));
 }
 
-/** Les règles que les alias du fichier proposent, lues sur son catalogue ; hors structure libre, ou quand Figma refuse la lecture, aucune. */
-async function lireLesReglesDAlias(contexte: Contexte): Promise<void> {
+/** Le Worker de l'écran calcule la page Library. Le journal du mode Tokens ne le note pas. */
+const parLeWorker = (contexte: Contexte): ControlesDistants => creerControlesDistants({ port: portDuCalculDistant(contexte), noter: () => {} });
+
+/** Le numéro de la dernière page Library demandée : une plus récente remplace celles qui se calculent encore. */
+let numeroDeLaPage = 0;
+
+/** Les choix rangés que la page rend, et dont ses comptes dépendent. */
+const choixRanges = (figma: PluginAPI) => ({ rangees: lireLesReglesRangees(figma), choixDePaires: lireLesChoixDePairesRanges(figma), choixDesJeux: lireLeChoixDesJeuxRange(figma) });
+
+/**
+ * La page Library : le sandbox lit le catalogue, les noms, les styles et les choix, puis le Worker calcule (`nomenclature/pageLibrary.ts`).
+ * Hors structure libre, ou quand Figma refuse la lecture, aucune règle n'est proposée.
+ */
+async function lireLesReglesDAlias(contexte: Contexte, controles: (contexte: Contexte) => ControlesDistants): Promise<void> {
   const { figma } = contexte;
-  const rangees = lireLesReglesRangees(figma);
-  const choixDePaires = lireLesChoixDePairesRanges(figma);
-  const choixDesJeux = lireLeChoixDesJeuxRange(figma);
+  const numero = ++numeroDeLaPage;
+  const remplacee = (): boolean => numero !== numeroDeLaPage;
+  const choix = choixRanges(figma);
   if (!fichierEnStructureLibre(figma)) {
-    contexte.envoyer({ type: 'regles-d-alias', rangees: [], proposees: [], paires: [], choixDePaires: [], jeux: [], champsDesJeux: compterLesChamps([]), espaces: 0, choixDesJeux });
+    contexte.envoyer({ type: 'regles-d-alias', rangees: [], proposees: [], paires: [], choixDePaires: [], jeux: [], champsDesJeux: compterLesChamps([]), espaces: 0, choixDesJeux: choix.choixDesJeux });
     return;
   }
   let catalogue: CatalogueDeReference | null = null;
   try { catalogue = await catalogueParLesLectures(figma, {}, 'libre'); } catch { catalogue = null; }
-  const noms = catalogue ? await nomsDesCollectionsLues(figma) : new Set<string>();
+  const noms = catalogue ? [...await nomsDesCollectionsLues(figma)] : [];
   let styles: Awaited<ReturnType<typeof lireLesStylesLocaux>> = [];
-  try { styles = await lireLesStylesLocaux(figma as unknown as PortDesStyles); } catch { styles = []; }
-  const jeux = jeuxDeStyles(styles);
-  const proposees = catalogue ? reglesDAliasProposees(catalogue, noms) : [];
+  let stylesIllisibles = false;
+  try { styles = await lireLesStylesLocaux(figma as unknown as PortDesStyles); } catch { styles = []; stylesIllisibles = true; }
+  if (remplacee()) return;
   // Les questions viennent de la dernière analyse : refaire le contrôle des alias ici coûterait une dizaine de secondes dans Figma.
-  const derniere = derniereLectureLibre();
-  contexte.envoyer({
-    type: 'regles-d-alias', rangees, proposees,
-    dossiersDesAlias: catalogue ? dossiersDesQuestionsDAlias(derniere?.catalogue ?? catalogue, rangees, derniere?.tous ?? []) : [],
-    collectionsDesModes: catalogue?.collections.filter(c => c.etat === 'lue').map(({ cle, nom, modes }) => ({ cle, nom, modes })) ?? [],
-    comptes: catalogue ? regrouperLesReglesDAlias(proposees).map(({ source, type }) => ({ source, type, ...compterLaRegleDAlias(catalogue, rangees.filter((regle) => regle.source === source && regle.type === type)) })) : [],
-    paires: catalogue ? pairesDeGroupesAProposer(catalogue, noms, choixDePaires) : [], choixDePaires,
-    jeux: jeuxProposes(jeux, choixDesJeux), champsDesJeux: compterLesChamps(jeux), espaces: catalogue ? compterLesEspaces(catalogue) : 0, choixDesJeux,
-  });
+  const lecture = derniereLectureLibre();
+  const aliasAttendus = lecture?.tous.filter(({ faits }) => faits.genre === 'alias-attendu') ?? [];
+  const derniere = lecture && aliasAttendus.length > 0 ? { catalogue: lecture.catalogue, aliasAttendus } : null;
+  const issue = await controles(contexte).calculerLaLibrary(numero, { catalogue, noms, styles, stylesIllisibles, ...choix, derniere }, remplacee);
+  if (issue === null || remplacee()) return;
+  // Un choix rangé pendant le calcul a déjà été rendu à l'écran : la page calculée sur l'ancien ne le recouvre pas.
+  if (JSON.stringify(choixRanges(figma)) !== JSON.stringify(choix)) { await lireLesReglesDAlias(contexte, controles); return; }
+  contexte.envoyer(issue.message);
 }
 
 async function annulerLaStructure(demande: number, contexte: Contexte): Promise<void> {
@@ -214,7 +227,8 @@ async function annulerLaStructure(demande: number, contexte: Contexte): Promise<
   }
 }
 
-export const traiter: Traiter<DemandeDeConfiguration> = async (demande, contexte) => {
+/** Le domaine avec les contrôles distants donnés : un test le mène sans Worker. */
+export const traiterAvec = (controles: (contexte: Contexte) => ControlesDistants): Traiter<DemandeDeConfiguration> => async (demande, contexte) => {
   switch (demande.type) {
     case 'lire-configuration':
       await lireLaConfiguration(contexte);
@@ -296,13 +310,13 @@ export const traiter: Traiter<DemandeDeConfiguration> = async (demande, contexte
       return;
     }
     case 'lire-regles-d-alias':
-      await lireLesReglesDAlias(contexte);
+      await lireLesReglesDAlias(contexte, controles);
       return;
     case 'ranger-regles-d-alias': {
       // Seule une liste rangée et différente de l'ancienne change la configuration, et périme l'analyse du composant comme le mode Tokens.
       const avant = JSON.stringify(lireLesReglesRangees(contexte.figma));
       if (rangerLesRegles(contexte.figma, demande.regles) && avant !== JSON.stringify(lireLesReglesRangees(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
-      await lireLesReglesDAlias(contexte);
+      await lireLesReglesDAlias(contexte, controles);
       return;
     }
     case 'ranger-choix-de-paire': {
@@ -345,3 +359,5 @@ export const traiter: Traiter<DemandeDeConfiguration> = async (demande, contexte
       return;
   }
 };
+
+export const traiter = traiterAvec(parLeWorker);

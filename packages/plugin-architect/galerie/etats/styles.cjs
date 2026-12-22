@@ -123,6 +123,35 @@ function ouvrirUneRegle(lu, regles = [REGLE]) {
 }
 
 /**
+ * La question d'un dossier hors règle : la règle Mise en page vers Tailles est cochée, les 24 variables du dossier `texte` n'ont aucun alias
+ * alors que 150 des 162 autres en ont un, comme la library de la maquette 8.9 de P58.
+ */
+const dePage = (cle, nom, valeurs) => ({ cle, nom, collection: 'page-dossier', type: 'FLOAT', etat: 'presente', valeurs: { bureau: valeurs } });
+const catalogueDeDossier = {
+  version: 1, library: null, architecture: 'libre',
+  collections: [
+    { cle: 'tailles-dossier', nom: 'Tailles', role: null, modes: [{ id: 'valeur', nom: 'Valeur' }], etat: 'lue' },
+    { cle: 'page-dossier', nom: 'Mise en page', role: null, modes: [{ id: 'bureau', nom: 'Bureau' }], etat: 'lue' },
+  ],
+  variables: [
+    { cle: 'taille-4', nom: 'taille/4', collection: 'tailles-dossier', type: 'FLOAT', etat: 'presente', valeurs: { valeur: { valeur: 4 } } },
+    ...Array.from({ length: 24 }, (_, rang) => dePage(`texte-${rang}`, `texte/taille-${rang + 1}`, { valeur: 100 + rang })),
+    ...Array.from({ length: 162 }, (_, rang) => dePage(`espaces-${rang}`, `espaces/pas-${rang + 1}`, rang < 150 ? { alias: 'taille-4' } : { valeur: 300 + rang })),
+  ],
+};
+const REGLE_DE_PAGE = { source: 'Mise en page', cible: 'Tailles', type: null };
+
+function ouvrirUnDossierHorsRegle() {
+  const constats = controlerLesGenresPhysiques(catalogueDeDossier, [REGLE_DE_PAGE]);
+  return [
+    preferences(), releve(donneesDuReleve(catalogueDeDossier)),
+    { message: { type: 'declaration', architecture: 'absente' } },
+    { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
+    { message: { type: 'structure', demande: 1, constats, corrections: [], ignores: { constats: [], roles: [] }, reglesDAlias: [REGLE_DE_PAGE] }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
+  ];
+}
+
+/**
  * Les paires de groupes de la Configuration (P46, 5.7-D) : Mode/clair et Mode/sombre sont comparés. `sombre/degrade/debut` est un alias de
  * `clair/primaire` ; `sombre/puce/inactive` n'a pas d'homologue dans clair, dont `puce/non-choisie` est le nom le plus proche.
  */
@@ -257,13 +286,18 @@ const ETATS = [
   },
   {
     id: 't-jeux-de-styles-hors-ucm', titre: 'Jeu de styles et texte avec une espace, à vérifier', quand: 'Graisse est cochée pour les jeux de styles, la règle des espaces est cochée ; Tablette/Titre/Grand est en Regular, Bureau et Mobile en Bold ; Contenu/bouton/envoyer finit par une espace en mode Clair.',
-    regarder: 'Textes compte deux cartes à vérifier. La première nomme Tablette / Titre / Grand : « La graisse de ce style est Regular. Les autres styles du jeu Titre/Grand ont la graisse Bold. Vous avez choisi une graisse identique dans chaque jeu. », le geste « Changez la graisse du style dans Figma ou cliquez sur « Garder cette différence » si elle est voulue » et le seul bouton Garder cette différence. La seconde nomme la variable Contenu / bouton / envoyer : « Le texte de cette variable finit par une espace dans le mode Clair. Vous avez choisi des textes sans espace au début ni à la fin. », le geste « Retirez l’espace dans la fenêtre Variables ou cliquez sur « Garder cette espace » si elle est voulue » et les boutons Ouvrir la fiche et Garder cette espace. Aucune pastille de collection ni de rôle, aucun bouton Ignorer, aucune case.',
+    regarder: 'Textes compte deux cartes à vérifier. La première nomme Tablette / Titre / Grand : « La graisse de ce style est Regular. Les autres styles nommés Titre/Grand ont la graisse Bold. Vous avez choisi de comparer la graisse entre dossiers. », le geste « Changez la graisse du style dans Figma. Pour conserver cette différence, cliquez sur « Garder cette différence ». » et le seul bouton Garder cette différence. La seconde nomme la variable Contenu / bouton / envoyer : « Le texte de cette variable finit par une espace dans le mode Clair. Vous avez choisi des textes sans espace au début ni à la fin. », le geste « Retirez l’espace dans la fenêtre Variables ou cliquez sur « Garder cette espace » si elle est voulue » et les boutons Ouvrir la fiche et Garder cette espace. Aucune pastille de collection ni de rôle, aucun bouton Ignorer, aucune case.',
     existe: true, atteinte: ouvrirDesJeux(),
   },
   {
     id: 't-regle-d-alias-plusieurs-candidates', titre: 'Règle d’alias cochée, deux variables de même valeur', quand: 'lien/visite garde la valeur de bleu/500 dans clair et sombre, et azur/500 a la même valeur dans Couleurs.',
     regarder: 'Alias compte une carte question sur Mode/lien/visite, à tête de question : « Cette couleur a une valeur saisie directement dans les modes clair et sombre. Vous avez choisi que chaque couleur de Mode soit un alias d’une variable de Couleurs. Plusieurs variables de Couleurs ont cette valeur. », le geste « Choisissez la variable de Couleurs que cette couleur doit viser » et deux réponses, Viser Couleurs/azur/500 et Viser Couleurs/bleu/500, sans aucune cochée. Choisir est grisé tant qu’aucune réponse n’est choisie. Aucun bouton Ignorer, aucune case.',
     existe: true, atteinte: ouvrirUneRegle(avecDeuxBleus),
+  },
+  {
+    id: 't-dossier-hors-regle', titre: 'Dossier sans aucun alias, à trancher', quand: 'La règle Mise en page vers Tailles est cochée ; les 24 variables du dossier texte n’ont aucun alias vers Tailles, 150 des 162 autres en ont un.',
+    regarder: 'Alias compte une carte question, à tête de question, sur Mise en page/texte : « Les 24 variables du dossier `texte` n’ont aucun alias vers `Tailles`. Dans les autres dossiers, 150 variables sur 162 en ont un. », deux réponses, C’est voulu, ne pas les signaler et Signaler les 24 variables, sans aucune cochée, puis le geste « Choisissez une réponse » et le seul bouton Choisir. Les douze autres variables sans alias ont leurs cartes à part.',
+    existe: true, atteinte: ouvrirUnDossierHorsRegle(),
   },
   {
     id: 't-paire-gardee-hors-ucm', titre: 'Paire de groupes comparée, un lien gardé', quand: 'Mode/clair et Mode/sombre sont à Comparer ; le lien de sombre/degrade/debut est gardé, les deux noms d’un seul côté restent à vérifier.',

@@ -117,13 +117,13 @@ test('la carte nomme le style, le champ, la variable liée et la variable propos
   assert.deepEqual(erreursDeCarte(carte), []);
   const dit = JSON.stringify(carte);
   assert.match(dit, /Libelle \/ Grand/);
-  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), '3 champs de ce style sont liés à des variables qui ne sont pas dans les collections du fichier.');
+  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), '3 propriétés de ce style sont liées à des variables qui ne sont pas dans les collections du fichier.');
   assert.match(dit, /Taille/);
   assert.match(dit, /Même valeur\./);
   assert.match(dit, /24 px/);
   assert.match(dit, /28 px/);
   assert.match(dit, /Aucune variable locale de même nom\./);
-  assert.equal(aplatirLesMorceaux(carte.geste ?? []), 'Reliez le champ sans proposition à une variable locale, dans le panneau du style de Figma.');
+  assert.equal(aplatirLesMorceaux(carte.geste ?? []), 'Reliez la propriété sans proposition à une variable locale, dans le panneau du style de Figma.');
 });
 
 test('dans une même collection, la ligne ne garde que la fin du nom qui change, et dit la provenance d’un nom identique', () => {

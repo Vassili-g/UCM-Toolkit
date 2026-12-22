@@ -124,7 +124,10 @@ test('T11 une candidate de la collection qui cite, saisie dans le mode, passe ap
 });
 
 test('T7 la question ne garde que les deux candidats du bas', () => {
-  const constat = alias(etages(true), reglesDesEtages).find(({ faits }) => faits.cle === 'fond')!;
+  const c = etages(true);
+  c.variables[1].collection = 'Autre';
+  c.collections.push(collection('Autre'));
+  const constat = alias(c, reglesDesEtages).find(({ faits }) => faits.cle === 'fond')!;
   assert.deepEqual(constat.question?.candidats.map(({ cle }) => cle), ['a', 'b']);
   assert.equal(constat.faits.candidats, 2);
   assert.equal(constat.corrections, undefined);
@@ -166,6 +169,8 @@ test('T9 chaque mode filtre ses candidats et conserve les alias sans candidat du
 
 test('T10 le choix filtré corrige et un ancien choix retiré ne corrige rien', () => {
   const c = etages(true);
+  c.variables[1].collection = 'Autre';
+  c.collections.push(collection('Autre'));
   const constat = alias(c, reglesDesEtages).find(({ faits }) => faits.cle === 'fond')!;
   assert.deepEqual(corrigerLaQuestionDAlias(c, constat, 'b').map(({ apres }) => apres.cle), ['b']);
   assert.deepEqual(corrigerLaQuestionDAlias(c, constat, 'surface'), []);

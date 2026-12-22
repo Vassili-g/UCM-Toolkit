@@ -228,6 +228,7 @@ export function carteDeConstatDeStructure(constat: ConstatAFaire, options: Optio
     ou,
     quoi: enMorceaux(constat.phrase, options.horsUcm),
     ...(encart === undefined ? {} : { encart }),
+    ...(constat.consequence === undefined ? {} : { consequence: enMorceaux(constat.consequence, options.horsUcm) }),
     ...(constat.ciblage !== undefined ? { geste: gesteDeCiblage(constat.ciblage, options.horsUcm) } : constat.statut === null ? {} : { geste: [morceauTexte(constat.statut)] }),
     ...(actions.length === 0 ? {} : { actions }),
   });
@@ -530,7 +531,7 @@ export function carteDeStyleLie(carte: CarteDeStyleLie, options: OptionsDeCorrec
   return sansRepetition({
     id: carte.cle, tete: carte.modesDuJeu && carte.champs.some(c => c.candidats > 1) ? { gabarit: 'question' } : carte.lignes.length > 0 ? { gabarit: 'correction' } : { gravite: carte.type },
     ou: carte.modesDuJeu ? carte.modesDuJeu.styles.map(nom => mentionDeStyle(nom, 'texte')) : [mentionDeStyle(carte.style, carte.estUneOmbre ? 'ombre' : 'texte')],
-    quoi: carte.phrase ? enMorceaux(carte.phrase, true) : [morceauTexte(carte.modesDuJeu ? T.champsDuJeu(carte.modesDuJeu.styles.length, carte.modesDuJeu.nom, carte.champs.length, carte.modesDuJeu.collection, carte.champs.some(c => c.candidats > 1)) : carte.jeu ? T.jeu : T.quoi(carte.champs.length))],
+    quoi: carte.phrase ? enMorceaux(carte.phrase, true) : [morceauTexte(carte.modesDuJeu ? T.champsDuJeu(carte.modesDuJeu.styles.length, carte.modesDuJeu.nom, carte.champs.length, carte.modesDuJeu.collection, carte.champs.some(c => c.candidats > 1)) : T.quoi(carte.champs.length))],
     ...(carte.modesDuJeu ? { consequence: [morceauTexte(T.consequenceDuMode)] } : carte.jeu || carte.phrase ? {} : { consequence: [morceauTexte(T.consequence)] }),
     ...(carte.jeu ? { actions: [{ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: TEXTES.paireDeGroupes.garderCetteDifference, inactive: options.inactif }] } : {}),
     encart: {

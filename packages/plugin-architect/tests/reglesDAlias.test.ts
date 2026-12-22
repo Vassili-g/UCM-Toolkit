@@ -16,7 +16,7 @@ import { ecrireLaStructure, annulerLeDernierLotDeStructure, type ApiDeStructure 
 import type { MessageDeConfiguration } from '../src/messages/configuration';
 import type { PluginMessage } from '../src/messages';
 import { commencerUneAnalyse, journalDesChangements, curseurDeLAnalyse, reinitialiserLAnalyse } from '../src/sandbox/analyse';
-import { traiter } from '../src/sandbox/configuration';
+import { traiter } from './outils/configurationSansWorker';
 import type { Contexte } from '../src/sandbox/contexte';
 import { oublierLaLectureGardee, traiterAvec, type Acces } from '../src/sandbox/structure';
 import { carteDeModes } from '../src/ui/structure/carte';
@@ -68,7 +68,7 @@ test('ranger-regles-d-alias range les règles à la racine, les relit, et seul u
   assert.equal(b.donnees.get(CLE_DES_REGLES), JSON.stringify([regle]));
   assert.deepEqual(lireLesReglesRangees(b.figma), [regle]);
   assert.deepEqual(b.derniere().rangees, [regle]);
-  assert.deepEqual(b.derniere().comptes, [{ source: 'Mode', type: 'COLOR', alias: 1, sur: 2 }]);
+  assert.deepEqual(b.derniere().verifications, [{ source: 'Mode', type: 'COLOR', variables: 1, aCocher: [regle] }]);
   const ecritures = () => journalDesChangements()!.depuis(curseurDeLAnalyse(identite) as number).filter((entree) => entree.nature === 'ecriture').map((entree) => entree.origine);
   assert.deepEqual(ecritures(), ['configuration']);
   assert.equal(b.messages.filter((message) => message.type === 'perime').length, 1);
@@ -255,22 +255,24 @@ test('5.7-C : la Configuration a Réglages, Composants, Library et Historique ho
   assert.deepEqual(b.configuration.querySelectorAll('[role="tab"]').filter((e) => !e.hidden).map((e) => e.textContent), ['Réglages', 'Historique']);
 });
 
+const verification = (source: string, type: 'COLOR' | null, aCocher: readonly RegleDAlias[]) => ({ source, type, variables: 2, aCocher });
+const verifications = [verification('Mode', 'COLOR', [regle]), verification('Btn', null, [{ source: 'Btn', cible: 'Mode', type: null }])];
+
 test('5.7-C : l’onglet Library demande les règles, nomme sa phrase et liste les règles toutes décochées avec leur détail', async () => {
   const b = await bancDeLaConfiguration(); b.configurer();
   b.onglet('Library').clic();
   assert.deepEqual(envoyes.at(-1), { type: 'lire-regles-d-alias' });
-  assert.equal(b.configuration.querySelector('.subtitle')!.textContent, 'Les règles que suivent les variables de la library.');
-  b.recevoir({ proposees: propositions });
+  assert.equal(b.configuration.querySelector('.subtitle')!.textContent, 'Cochez ce qu’Architect doit vérifier. Il affiche les problèmes dans le mode Tokens.');
+  b.recevoir({ proposees: propositions, verifications });
   const lignes = b.panneau().querySelectorAll('.config-ligne');
-  assert.deepEqual(lignes.map((ligne) => ligne.querySelector('.config-phrase')!.textContent), ['Chaque couleur de Mode est un alias d’une variable de Couleurs', 'Chaque variable de Btn est un alias d’une variable de Mode']);
-  assert.deepEqual(lignes.map((ligne) => ligne.querySelector('.config-detail')!.textContent), ['412 alias sur 499', '36 alias sur 40']);
+  assert.deepEqual(lignes.map((ligne) => ligne.querySelector('.config-phrase')!.textContent), ['Signaler les couleurs de Mode sans alias vers Couleurs', 'Signaler les variables de Btn sans alias vers Mode']);
+  assert.deepEqual(lignes.map((ligne) => ligne.querySelector('.config-detail')!.textContent), ['2 variables', '2 variables']);
   assert.deepEqual(lignes.map((ligne) => ligne.querySelector('input')!.checked), [false, false]);
-  assert.ok(b.panneau().textContent.includes('Aucune règle n’est cochée au départ.'));
 });
 
 test('5.7-C : cocher une règle envoie la liste des règles cochées ; une règle rangée arrive cochée', async () => {
   const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
-  b.recevoir({ proposees: propositions, rangees: [{ source: 'Btn', cible: 'Mode', type: null }] });
+  b.recevoir({ proposees: propositions, verifications, rangees: [{ source: 'Btn', cible: 'Mode', type: null }] });
   const cases = b.panneau().querySelectorAll('.config-ligne input');
   assert.deepEqual(cases.map((c) => c.checked), [false, true]);
   cases[0].clic();
@@ -279,11 +281,19 @@ test('5.7-C : cocher une règle envoie la liste des règles cochées ; une règl
   assert.deepEqual(envoyes.at(-1), { type: 'ranger-regles-d-alias', regles: [{ source: 'Mode', cible: 'Couleurs', type: 'COLOR' }] });
 });
 
-test('5.7-C : sans règle proposée, la section le dit', async () => {
-  const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
-  b.recevoir({ proposees: [] });
-  assert.ok(b.panneau().textContent.includes('Aucune collection de ce fichier ni de sa library n’a d’alias vers une autre collection.'));
-  assert.equal(b.panneau().querySelector('.config-liste')!.hidden, true);
+test('une case coche les cibles qui ont le plus d’alias', async () => {
+  const { port } = portDeTest(
+    [collectionFigma('c1', 'Couleurs', ['v'], ['bleu']), collectionFigma('c2', 'Marques', ['v'], ['rouge']), collectionFigma('m1', 'Mode', ['v'], ['a', 'b', 'c'])],
+    [
+      variableFigma('bleu', 'c1', 'bleu/500', 'COLOR', { 'c1:v': BLEU }), variableFigma('rouge', 'c2', 'rouge/500', 'COLOR', { 'c2:v': GRIS }),
+      variableFigma('a', 'm1', 'a', 'COLOR', { 'm1:v': alias('bleu') }), variableFigma('b', 'm1', 'b', 'COLOR', { 'm1:v': alias('bleu') }),
+      variableFigma('c', 'm1', 'c', 'COLOR', { 'm1:v': alias('rouge') }),
+    ],
+  );
+  const { contexte, messages } = figmaLibre(port, new Map<string, string>());
+  await traiter({ type: 'lire-regles-d-alias' }, contexte);
+  const message = messages.filter((m) => m.type === 'regles-d-alias').at(-1) as Extract<PluginMessage, { type: 'regles-d-alias' }>;
+  assert.deepEqual(message.verifications!.find((v) => v.source === 'Mode')!.aCocher, [regle]);
 });
 
 // ---------- La question à plusieurs candidates (5.17) ----------
@@ -350,12 +360,12 @@ test('5.17 : Appliquer écrit l’alias choisi dans chaque mode du double de Fig
 
 test('L8 la Configuration groupe trois cibles et garde la source à cible unique', async () => {
   const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
-  b.recevoir({ proposees: [propositions[0], { ...propositions[0], cible: 'Mode', alias: 64 }, { ...propositions[0], cible: 'Marques', alias: 3 }, propositions[1]], comptes: [{ source: 'Mode', type: 'COLOR', alias: 476, sur: 499 }] });
+  b.recevoir({ proposees: [propositions[0], { ...propositions[0], cible: 'Mode', alias: 64 }, { ...propositions[0], cible: 'Marques', alias: 3 }, propositions[1]], verifications });
   const lignes = b.panneau().querySelectorAll('.config-ligne');
   assert.equal(lignes.length, 5);
-  assert.equal(lignes[0].querySelector('.config-phrase')!.textContent, 'Chaque couleur de Mode est un alias d’une variable des collections cochées');
+  assert.equal(lignes[0].querySelector('.config-phrase')!.textContent, 'Signaler les couleurs de Mode sans alias vers les collections cochées');
   assert.ok(lignes[2].textContent.includes('Mode (la même collection)'));
-  assert.ok(lignes[4].textContent.includes('Chaque variable de Btn est un alias d’une variable de Mode'));
+  assert.ok(lignes[4].textContent.includes('Signaler les variables de Btn sans alias vers Mode'));
 });
 
 test('L7 les cartes avec et sans correction partagent les groupes de modes', async () => {
@@ -373,7 +383,7 @@ test('L7 les cartes avec et sans correction partagent les groupes de modes', asy
 test('L8 cocher la source retient les cibles les plus suivies, retirer la dernière décoche la source', async () => {
   const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
   const cibles = [propositions[0], { ...propositions[0], cible: 'Mode', alias: 64 }, { ...propositions[0], cible: 'Marques', alias: 3 }];
-  b.recevoir({ proposees: cibles });
+  b.recevoir({ proposees: cibles, verifications });
   b.panneau().querySelectorAll('.config-ligne input')[0].clic();
   assert.deepEqual(envoyes.at(-1), { type: 'ranger-regles-d-alias', regles: [regle] });
   b.recevoir({ proposees: cibles, rangees: [regle] });

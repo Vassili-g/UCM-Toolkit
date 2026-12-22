@@ -4,12 +4,11 @@ import type { Constat, Correction } from '../../messages/commun';
 import {
   GROUPES, lireLesConstats, lireLesCorrections,
   type CarteDeCrans, type CarteDeModes, type CarteDeScopes, type CarteDeVariables,
-  type ConstatAFaire, type GroupeDeCarte, type GroupeDeConstat, type Noms,
-} from '../structure/lecture';
+  type ConstatAFaire, type GroupeDeCarte, type GroupeDeConstat, type Noms, estUneQuestionDeStructure } from '../structure/lecture';
 import { TEXTES } from '../textes';
 import { TEXTES_TOKENS } from '../textes/tokens';
 import { TEXTES_STYLES } from '../textes/stylesEnDur';
-import { categorieDuStyle, estUnConstatDeStyle, type CategorieDeStyle } from '../structure/stylesEnDur';
+import { categorieDuStyle, grouperLesStylesEnDur, type CategorieDeStyle } from '../structure/stylesEnDur';
 import type { CarteDeStyleLie } from '../structure/stylesLies';
 
 export type IdDeCategorie = 'noms' | GroupeDeCarte | CategorieDeStyle;
@@ -94,8 +93,8 @@ export function lireLesCategories({ nomenclature, constats, corrections, noms, p
   for (const groupe of nomenclature?.groupes ?? []) ajouter('noms', { sorte: 'renommage', groupe, estUneQuestion: false });
   if (nomenclature?.ecriture?.signalerNomsPublies) for (const nom of nomenclature.nomsPublies ?? []) ajouter('noms', { ...nom, sorte: 'nom-publie', sorteDeNom: nom.sorte, estUneQuestion: false });
 
-  const questions = new Set(constats.filter((constat) => constat.question).map(({ id }) => id));
-  for (const constat of constats.filter(estUnConstatDeStyle)) ajouter(categorieDuStyle(constat), { sorte: 'style', constat, estUneQuestion: false });
+  const questions = new Set(constats.filter(estUneQuestionDeStructure).map(({ id }) => id));
+  for (const [constat] of grouperLesStylesEnDur(constats)) ajouter(categorieDuStyle(constat), { sorte: 'style', constat, estUneQuestion: false });
   for (const constat of lireLesConstats(constats, noms, true)) {
     ajouter(constat.groupe, { sorte: 'constat', constat, estUneQuestion: questions.has(constat.id) });
   }

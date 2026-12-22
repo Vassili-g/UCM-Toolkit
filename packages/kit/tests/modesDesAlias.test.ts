@@ -41,3 +41,38 @@ test('les dossiers proposés viennent des questions', () => {
   // Une règle déjà associée garde ses dossiers, pour que le designer puisse changer son choix.
   assert.deepEqual(alias.dossiersDesQuestionsDAlias(catalogue, [{ ...regle, modesDesDossiers }], alias.controlerLesAliasAttendus(catalogue, [{ ...regle, modesDesDossiers }])).map(r => r.dossiers), [['palettes/x', 'palettes/y']]);
 });
+
+test('les dossiers des candidats associent les modes dès le contrôle et restent configurables', () => {
+  const automatique: CatalogueDeReference = { ...catalogue,
+    collections: catalogue.collections.map(c => c.cle === 'Source' ? { ...c, modes: [{ id: 'a', nom: 'Atelier' }, { id: 'b', nom: 'Boreal' }] } : c),
+    variables: catalogue.variables.map(v => v.collection === 'Cible' ? { ...v, nom: `Couleurs/${v.cle === 'x' ? 'atelier' : 'BOREAL'}/bleu/500` } : v),
+  };
+  const constats = alias.controlerLesAliasAttendus(automatique, [regle]);
+  assert.deepEqual(constats[0].corrections?.map(c => c.apres.cle), ['x', 'y']);
+  assert.equal(constats[0].faits.parDossierDeMode, 'oui');
+  assert.equal(constats[0].question, undefined);
+  assert.deepEqual(alias.dossiersDesQuestionsDAlias(automatique, [regle], constats)[0], {
+    ...regle, dossiers: ['Couleurs/BOREAL', 'Couleurs/atelier'],
+    associations: [{ dossier: 'Couleurs/BOREAL', mode: 'b' }, { dossier: 'Couleurs/atelier', mode: 'a' }],
+  });
+  const refusee = { ...regle, modesDesDossiers: [] };
+  const questions = alias.controlerLesAliasAttendus(automatique, [refusee]);
+  assert.equal(questions[0].question?.candidats.length, 2);
+  assert.equal(questions[0].corrections, undefined);
+  assert.deepEqual(alias.corrigerLaQuestionDAlias(automatique, questions[0], 'x').map(c => c.apres.cle), ['x', 'x']);
+  assert.deepEqual(alias.dossiersDesQuestionsDAlias(automatique, [refusee], questions)[0].associations,
+    [{ dossier: 'Couleurs/BOREAL', mode: null }, { dossier: 'Couleurs/atelier', mode: null }]);
+});
+
+test('les associations découvertes servent aussi aux autres variables de la règle', () => {
+  const partage: CatalogueDeReference = { ...catalogue,
+    collections: catalogue.collections.map(c => c.cle === 'Source' ? { ...c, modes: [{ id: 'a', nom: 'Atelier' }, { id: 'b', nom: 'Boreal' }] } : c),
+    variables: [12, 13, 14].map(valeur => ({ ...catalogue.variables[0], cle: `source${valeur}`, valeurs: { a: { valeur }, b: { valeur } } })),
+  };
+  for (const [valeur, dossiers] of [[12, ['Couleurs/atelier', 'Couleurs/boreal']], [13, ['Autres/atelier', 'Autres/boreal']], [14, ['Couleurs/atelier', 'Autres/boreal']]] as const) {
+    for (const dossier of dossiers) partage.variables.push({ ...catalogue.variables[1], cle: `${valeur}/${dossier}`, nom: `${dossier}/bleu/500`, valeurs: { m: { valeur } } });
+  }
+  const dernier = alias.controlerLesAliasAttendus(partage, [regle]).find(c => c.faits.cle === 'source14')!;
+  assert.deepEqual(dernier.corrections?.map(c => c.apres.cle), ['14/Couleurs/atelier', '14/Autres/boreal']);
+  assert.equal(dernier.faits.parDossierDeMode, 'oui');
+});

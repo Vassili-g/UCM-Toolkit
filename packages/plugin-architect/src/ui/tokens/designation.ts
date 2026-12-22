@@ -395,6 +395,7 @@ const DESIGNATIONS: Readonly<Record<GenreDeConstat, Designateur>> = {
   doublons: lesCandidats,
   'role-en-double': lesCandidats,
   'cible-inaccessible': lesAliasIllisibles,
+  'dossier-hors-regle': (constat, index) => desCles(index, lignesDuFait(constat, 'cles')),
   'dossier-d-un-seul-cote': lesVariablesDesDossiers,
   'variable-absente': leRoleAbsent,
   'cran-absent': laNuanceAbsente,

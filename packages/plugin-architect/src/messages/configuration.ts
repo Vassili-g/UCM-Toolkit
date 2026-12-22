@@ -56,15 +56,44 @@ export type DemandeDeConfiguration =
   /** Défait le dernier lot du journal de structure : scopes, alias de mode et variables créées. */
   | { type: 'annuler-structure'; demande: number };
 
+/** `variables` : ce que la vérification signale, ou ajouterait si elle est décochée ; `aCocher` : les règles que sa case range. */
+export interface VerificationDAlias { readonly source: string; readonly type: RegleDAlias['type']; readonly variables: number; readonly aCocher: readonly RegleDAlias[] }
+
+export interface DossiersDesNuances {
+  readonly source: string; readonly cible: string; readonly type: RegleDAlias['type']; readonly dossiers: readonly string[];
+  /** Le mode en vigueur de chaque dossier, `null` sans mode. */
+  readonly associations: readonly { readonly dossier: string; readonly mode: string | null }[];
+}
+
+export interface DossierAVoir {
+  readonly source: string; readonly type: RegleDAlias['type']; readonly dossier: string;
+  readonly nombre: number; readonly ailleurs: number; readonly ailleursSur: number; readonly choix?: 'voulu' | 'signaler';
+  /** Une variable d'un dossier déjà répondu a reçu un alias. */
+  readonly avecAlias?: true;
+}
+
+/** `differences` : tout ce que la comparaison signalerait, les `gardees` comprises. */
+export type PaireAVoir = PaireProposee & { readonly differences: number; readonly gardees: number };
+
+export interface ExempleDeStyles { readonly nom: string; readonly dossiers: readonly string[]; readonly styles: readonly string[] }
+
 export type MessageDeConfiguration =
   /** `collections` : seulement en structure libre, celles du fichier et de la library retenue. */
   | { type: 'configuration'; library: LibraryConfiguree | null; candidates: readonly LibraryConfiguree[]; niveau: NiveauDAccessibilite; reglesDUsage?: boolean; collections?: readonly CollectionConfiguree[]; composant?: ChoixDeComposant | null; composants?: readonly ChoixDeComposant[]; choixDuFichier?: readonly string[]; variantes?: ReturnType<typeof variantesLibresAConfigurer>; fonction?: ReturnType<typeof fonctionAConfigurer> }
   /** `proposees` : absent quand la réponse suit un rangement, l'écran garde alors la liste qu'il a reçue. Hors structure libre, les deux listes sont vides. */
-  | { type: 'regles-d-alias'; rangees: readonly RegleDAlias[]; dossiersDesAlias?: readonly { source: string; cible: string; type: RegleDAlias['type']; dossiers: readonly string[] }[]; proposees?: readonly RegleProposee[]; comptes?: readonly { source: string; type: RegleDAlias['type']; alias: number; sur: number }[];
-    /** Les paires de groupes à comparer (5.7-D), avec les choix rangés ; absents quand la réponse suit le rangement d'une règle d'alias. */
-    paires?: readonly PaireProposee[]; choixDePaires?: readonly ChoixDePaire[];
+  | { type: 'regles-d-alias'; rangees: readonly RegleDAlias[]; dossiersDesAlias?: readonly DossiersDesNuances[]; proposees?: readonly RegleProposee[];
+    /** Par source et type de `proposees`. */
+    verifications?: readonly VerificationDAlias[];
+    /** Les dossiers hors règle des règles rangées, sans la clé de leurs variables. */
+    dossiersHorsRegle?: readonly DossierAVoir[];
+    /** Les paires de groupes à comparer (5.7-D), avec les choix rangés ; absents quand la réponse suit le rangement d'un choix. */
+    paires?: readonly PaireAVoir[]; choixDePaires?: readonly ChoixDePaire[];
     /** Les jeux de styles et le compte de chaque champ (5.14), absents quand la réponse suit un rangement ; `espaces` : les valeurs de texte qui commencent ou finissent par une espace. */
     jeux?: readonly JeuPropose[]; champsDesJeux?: readonly CompteDeChamp[]; espaces?: number;
+    /** Le nom de style présent dans le plus de dossiers, que les exemples de la page citent ; `null` sans nom commun. */
+    exempleDeStyles?: ExempleDeStyles | null;
+    /** Vrai quand le catalogue ou les styles ne se sont pas lus : des listes vides ne disent alors pas « rien à régler ». */
+    lectureEchouee?: true;
     collectionsDesModes?: readonly { cle: string; nom: string; modes: readonly { id: string; nom: string }[] }[];
     /** Les choix rangés sur les jeux et les textes (5.14) ; présents après chaque lecture et chaque rangement. */
     choixDesJeux?: ChoixDesJeux }

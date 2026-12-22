@@ -219,6 +219,14 @@ const CAS: Readonly<Record<GenreDeConstat, () => Cas>> = {
     const controle = (catalogue: CatalogueDeReference) => controlerLesGenresPhysiques(catalogue, [{ source: 'Mode', cible: 'Couleurs', type: 'COLOR' }]);
     return cas(c, 'alias-attendu', controle, variables(vue('M', 'lien', 'Light', 'Dark')), {}, 'libre');
   },
+  'dossier-hors-regle': () => {
+    const c = libre();
+    poser(c, 'Co', 'bleu', { Valeur: BLEU });
+    for (const rang of [1, 2, 3, 4]) poser(c, 'M', `fond/${rang}`, { Light: alias('Co/bleu'), Dark: alias('Co/bleu') });
+    for (const rang of [1, 2, 3]) poser(c, 'M', `texte/${rang}`, { Light: BLEU, Dark: BLEU });
+    const controle = (catalogue: CatalogueDeReference) => controlerLesGenresPhysiques(catalogue, [{ source: 'Mode', cible: 'Couleurs', type: 'COLOR' }]);
+    return cas(c, 'dossier-hors-regle', controle, variables(vue('M', 'texte/1'), vue('M', 'texte/2'), vue('M', 'texte/3')), {}, 'libre');
+  },
   'alias-entre-groupes': () => {
     const c = libre();
     poser(c, 'M', 'clair/fond', { Light: alias('M/sombre/fond'), Dark: BLEU });

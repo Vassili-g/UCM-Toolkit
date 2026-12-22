@@ -82,6 +82,8 @@ export interface ConstatAFaire {
    */
   readonly ecart?: 'lien' | 'difference' | 'jeu' | 'espace' | 'transparente' | 'alias' | 'jeux-identiques';
   readonly jeuxIdentiques?: readonly string[];
+  /** Ce que le geste de la carte change, dit sous sa phrase ; absent pour la plupart des constats. */
+  readonly consequence?: readonly Morceau[];
   /** Le rôle du thème qu'une palette n'a pas (`surface/subtle`), pour Ignorer « Dans tout le fichier » ; `null` pour tout autre constat. */
   readonly role: string | null;
   /** Les réponses d'une question, sans aucune cochée ; vide pour un constat sans choix. */
@@ -102,14 +104,14 @@ export interface ConstatAFaire {
 }
 
 export type GenreDeConstat =
-  | 'jeux-identiques' | typeof GENRE_HORS_DU_GROUPE
+  | 'jeux-identiques' | 'dossier-hors-regle' | typeof GENRE_HORS_DU_GROUPE
   | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias' | 'alias-attendu' | 'alias-entre-groupes' | 'nom-d-un-seul-cote' | 'dossier-d-un-seul-cote' | 'style-hors-du-jeu' | 'texte-avec-espace' | 'couleur-transparente'
   | 'variable-absente' | 'cran-absent' | 'cran' | 'couche' | 'valeur-directe' | 'mode-du-theme' | 'type' | 'mal-rangee'
   | 'variable-inconnue' | 'rampe-autre-palette' | 'branche-de-mode' | 'sens-partage' | 'theme-en-double' | 'role-en-double' | 'cible-inaccessible'
   | 'theme-non-reconnu' | 'scopes' | 'lien-manquant' | 'lien-a-corriger' | 'palette-a-choisir' | 'charte-a-choisir' | 'rampe-a-completer' | 'alias-de-composant' | 'vocabulaire-du-nom';
 
 export const GENRES_DECLARES: readonly GenreDeConstat[] = [
-  'jeux-identiques', GENRE_HORS_DU_GROUPE,
+  'jeux-identiques', 'dossier-hors-regle', GENRE_HORS_DU_GROUPE,
   'vocabulaire-du-nom',
   'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias', 'alias-attendu', 'alias-entre-groupes', 'nom-d-un-seul-cote', 'dossier-d-un-seul-cote', 'style-hors-du-jeu', 'texte-avec-espace', 'couleur-transparente',
   'variable-absente', 'cran-absent', 'cran', 'couche', 'valeur-directe', 'mode-du-theme', 'type', 'mal-rangee',
@@ -119,6 +121,7 @@ export const GENRES_DECLARES: readonly GenreDeConstat[] = [
 
 const GROUPE_DU_GENRE: Readonly<Record<GenreDeConstat, GroupeDeCarte>> = {
   'jeux-identiques': 'textes',
+  'dossier-hors-regle': 'alias',
   // Une ombre se range dans `ombres` (`lireLesConstats`).
   [GENRE_HORS_DU_GROUPE]: 'textes',
   'vocabulaire-du-nom': 'rangement',
@@ -254,7 +257,7 @@ interface Lecture {
 
 /** Les genres dont le fait `variable` n'est pas une variable à ouvrir : un rôle, une liste ou rien. */
 const SANS_VARIABLE: readonly GenreDeConstat[] = [
-  'jeux-identiques', GENRE_HORS_DU_GROUPE,
+  'jeux-identiques', 'dossier-hors-regle', GENRE_HORS_DU_GROUPE,
   'doublons', 'style-hors-du-jeu', 'variable-absente', 'cran-absent', 'mode-du-theme', 'branche-de-mode', 'sens-partage', 'theme-en-double', 'role-en-double', 'cible-inaccessible', 'theme-non-reconnu',
 ];
 
@@ -315,6 +318,10 @@ function choixDuChampHorsDuGroupe(constat: Constat): readonly ChoixDeCarte[] {
 function choixDe(genre: GenreDeConstat, lecture: Lecture): readonly ChoixDeCarte[] {
   const { constat, candidats } = lecture;
   if (genre === GENRE_HORS_DU_GROUPE) return choixDuChampHorsDuGroupe(constat);
+  if (genre === 'dossier-hors-regle') {
+    const nombre = Number(constat.faits.nombre);
+    return [['voulu', TEXTES.dossierHorsRegle.voulu(nombre)], ['signaler', TEXTES.dossierHorsRegle.signaler(nombre)]].map(([choix, libelle]) => ({ libelle, dessin: null, lien: { constat: constat.id, choix } }));
+  }
   if (genre === 'dossier-d-un-seul-cote') return candidats.map(({ chemin, cle }) => ({ libelle: TEXTES.paireDeGroupes.choixDuDossier(chemin), dessin: null, lien: { constat: constat.id, choix: cle ?? '' } }));
   if (genre === 'vocabulaire-du-nom') return candidats.map(({ chemin }) => ({ libelle: chemin, dessin: null, chemin, lien: { constat: constat.id, choix: chemin } }));
   if (genre === 'palette-a-choisir' || genre === 'charte-a-choisir') {
@@ -396,12 +403,20 @@ function phraseDUnStyleDuJeu(constat: Constat): readonly Morceau[] {
   const autres = fait(constat, 'autresDAccord') === 'oui'
     ? [T.autresDAccord(jeu, champ.complement), ...valeurDUnChamp(champ, fait(constat, 'natureDesAutres'), fait(constat, 'valeurDesAutres')), '.']
     : [T.autresEnDesaccord(jeu, champ.meme)];
-  return [T.debut(champ.sujet), ...ici, ...autres, T.choix(champ.identique)].reduce<Morceau[]>((fusionnes, morceau) => {
+  return [T.debut(champ.sujet), ...ici, ...autres, T.choix(champ.complement)].reduce<Morceau[]>((fusionnes, morceau) => {
     const dernier = fusionnes[fusionnes.length - 1];
     if (typeof morceau === 'string' && typeof dernier === 'string') fusionnes[fusionnes.length - 1] = dernier + morceau;
     else fusionnes.push(morceau);
     return fusionnes;
   }, []);
+}
+
+/** Le dossier où aucune variable n'a d'alias vers la collection d'une règle cochée, et ce que font les autres dossiers. */
+function phraseDUnDossierHorsRegle(constat: Constat): readonly Morceau[] {
+  const T = TEXTES.dossierHorsRegle;
+  const cibles = lireLesCiblesDAlias(constat);
+  const [debut, milieu] = T.variables(Number(constat.faits.nombre));
+  return [debut, { chemin: fait(constat, 'dossier') }, milieu, cibles.length === 1 ? { chemin: cibles[0] } : T.collectionsCochees, T.ailleurs(Number(constat.faits.ailleurs), Number(constat.faits.ailleursSur))];
 }
 
 function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
@@ -457,6 +472,8 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
       return phraseDuChampHorsDuGroupe(constat);
     case 'jeux-identiques':
       return [TEXTES.jeuxIdentiques.phrase(fait(constat, 'jeux').split('\n'))];
+    case 'dossier-hors-regle':
+      return phraseDUnDossierHorsRegle(constat);
     case 'style-hors-du-jeu':
       return phraseDUnStyleDuJeu(constat);
     case 'couleur-transparente':
@@ -535,6 +552,8 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
 function statutDe(genre: GenreDeConstat, lecture: Lecture): string | null {
   const { constat } = lecture;
   switch (genre) {
+    case 'dossier-hors-regle':
+      return TEXTES.dossierHorsRegle.geste;
     case 'vocabulaire-du-nom':
       return constat.question ? TEXTES_DU_VOCABULAIRE.choisir : TEXTES_DU_VOCABULAIRE.admis(fait(constat, 'admis'));
     case 'lien-manquant': return fait(constat, 'mode') ? TEXTES.donnerUneValeurEnMode(fait(constat, 'mode')) : fait(constat, 'raison') === 'sans-ecriture' ? TEXTES.choisirLEcriture : TEXTES.creerLaVariable(fait(constat, 'variable'));
@@ -568,7 +587,7 @@ function statutDe(genre: GenreDeConstat, lecture: Lecture): string | null {
       return TEXTES.jeuxIdentiques.geste(fait(constat, 'aGarder'));
     case 'style-hors-du-jeu': {
       const champ = TEXTES.jeuDeStyles.champs[fait(constat, 'champ')];
-      return champ === undefined ? null : TEXTES.jeuDeStyles.geste(champ.complement, champ.voulue);
+      return champ === undefined ? null : TEXTES.jeuDeStyles.geste(champ.complement);
     }
     case 'couleur-transparente':
       return TEXTES.couleurTransparente.geste;
@@ -685,6 +704,8 @@ function lieuDe(genre: GenreDeConstat, lecture: Lecture): readonly MorceauDeLieu
       return candidats.flatMap((morceau, rang) => (rang === 0 ? [morceau] : [TEXTES.et, morceau]));
     case 'couleur-sans-alias':
       return variable ? [{ chemin: variable.nom }, ', ', { valeur: fait(constat, 'valeur') }] : [];
+    case 'dossier-hors-regle':
+      return [{ chemin: `${fait(constat, 'collection')}/${fait(constat, 'dossier')}` }];
     case 'alias-attendu':
       // Une carte qui réunit des variables les liste dans son encart, la ligne Où n'en cite aucune.
       return variable && (lecture.nombre ?? 1) === 1 ? [{ chemin: nomEntierDe(lecture, fait(constat, 'collection')) }] : [];
@@ -777,7 +798,7 @@ export function regrouperLesAliasAttendus(constats: readonly Constat[]): Readonl
     if (constat.faits.genre !== 'alias-attendu') continue;
     const faits = constat.faits;
     const issue = constat.question !== undefined ? constat.id
-      : constat.correction !== undefined || (constat.corrections?.length ?? 0) > 0 ? (faits.parDossierDeMode === 'oui' ? 'dossier' : 'exactes') : 'sans-correction';
+      : constat.correction !== undefined || (constat.corrections?.length ?? 0) > 0 ? (aliasCocheParDefaut(constat) ? 'exactes' : 'a-confirmer') : 'sans-correction';
     const cle = JSON.stringify([issue, faits.collection, faits.sorte, faits.cibles, faits.modes, faits.modesAilleurs]);
     const groupe = parCle.get(cle) ?? [];
     groupe.push(constat);
@@ -787,10 +808,21 @@ export function regrouperLesAliasAttendus(constats: readonly Constat[]): Readonl
   return parId;
 }
 
+/** Une correction d'alias demande confirmation dès qu'un fait retire la preuve du rendu ou de l'usage attendu. */
+function aliasCocheParDefaut(constat: Constat): boolean {
+  return constat.faits.parDossierDeMode !== 'oui' && constat.faits.sansVoisineEnRegle !== 'oui' &&
+    constat.faits.renduIdentique === 'oui';
+}
+
+const poseUneQuestionDAlias = (constat: Constat | undefined): boolean => constat?.faits.genre === 'alias-attendu' && constat.question !== undefined;
+
 /**
  * Les constats à régler dans Figma, regroupés par cible pour les alias entre groupes, puis rangés par intertitre. `regrouper` réunit en une carte les
  * `alias-attendu` sans correction ni question d'une même règle et des mêmes modes ; sans lui, chaque constat a sa carte.
  */
+/** Un constat qui pose une question : il porte ses candidats, ou demande si un dossier hors règle est voulu. */
+export const estUneQuestionDeStructure = (constat: Constat): boolean => constat.question !== undefined || constat.faits.genre === 'dossier-hors-regle';
+
 export function lireLesConstats(constats: readonly Constat[], noms: Noms, regrouper = false): readonly ConstatAFaire[] {
   const lus: ConstatAFaire[] = [];
   const aliasEntreGroupes = groupesDAliasEntreGroupes(constats);
@@ -798,7 +830,7 @@ export function lireLesConstats(constats: readonly Constat[], noms: Noms, regrou
   const groupesDeCouches = new Map(grouperLesCouches(constats).map((groupe) => [groupe.constats[0], groupe] as const));
   const dansUnGroupe = new Set(grouperLesCouches(constats).flatMap((groupe) => groupe.constats));
   for (const constat of constats) {
-    if (constat.correction || constat.corrections?.length) continue;
+    if ((constat.correction || constat.corrections?.length) && !poseUneQuestionDAlias(constat)) continue;
     const genre = genreDe(constat);
     if (genre === null || genre === 'theme-non-reconnu') continue;
     const paire = genre === 'alias-entre-groupes' ? aliasEntreGroupes.get(cleDuGroupeDAlias(constat)) : undefined;
@@ -824,7 +856,7 @@ export function lireLesConstats(constats: readonly Constat[], noms: Noms, regrou
       phrase: paire && paire.length > 1 ? [TEXTES.paireDeGroupes.aliasPluriel(fait(constat, 'groupe'), paire.length), { chemin: fait(constat, 'cible') }, TEXTES.paireDeGroupes.aliasFin(fait(constat, 'autreGroupe'), fait(constat, 'groupe'))] : phraseDe(genre, lecture),
       lieu: paire && paire.length > 1 ? [] : lieu,
       statut: statutDe(genre, lecture),
-      ...(genre === 'jeux-identiques' ? { ecart: 'jeux-identiques' as const, jeuxIdentiques: fait(constat, 'jeux').split('\n') } : {}),
+      ...(genre === 'jeux-identiques' ? { ecart: 'jeux-identiques' as const, jeuxIdentiques: fait(constat, 'jeux').split('\n'), consequence: [TEXTES.jeuxIdentiques.consequence] } : {}),
       ...(ciblage === undefined ? {} : { ciblage }),
       faits: faitsDe(genre, lecture),
       variable: (paire && paire.length > 1) || reunis !== null || SANS_VARIABLE.includes(genre) || variable === null ? null : { nom: variable.nom, cle: variable.cle },
@@ -1017,6 +1049,8 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
     const cle = correction.cible.variable;
     const nom = (cle ? noms.nom(cle) : null) ?? cle ?? '';
     const constat = parId.get(correction.id);
+    // La question garde sa carte jusqu'à la réponse ; le moteur conserve les corrections déjà trouvées pour les autres modes.
+    if (poseUneQuestionDAlias(constat)) continue;
     if (correction.sorte === 'variable' && correction.creation && (constat || estUneCollectionDeLiens(correction.apres.collection ?? ''))) {
       const estUnLien = estUneCollectionDeLiens(correction.apres.collection ?? '');
       const role = estUnLien ? correction.creation.nom : String(constat?.faits.variable ?? '');
@@ -1068,7 +1102,7 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
       const cleDuGroupe = cleDuGroupeDAlias(constat);
       const groupe = aliasEntreGroupes.get(cleDuGroupe) ?? [constat];
       const carte = cartesDAlias.get(cleDuGroupe) ?? {
-        sorte: 'modes' as const, cle: groupe[0].id, groupe: 'alias' as const, mode: '', cran: '', variable: nom, cocheeParDefaut: false, lignes: [] as LigneDeCorrection[],
+        sorte: 'modes' as const, cle: groupe[0].id, groupe: 'alias' as const, mode: '', cran: '', variable: nom, cocheeParDefaut: groupe.every(aliasCocheParDefaut), lignes: [] as LigneDeCorrection[],
         aliasEntreGroupes: lireLesConstats(groupe.map(c => ({ ...c, correction: undefined, corrections: undefined })), noms)[0],
       };
       carte.lignes.push({ id: correction.id, avant: correction.avant ?? '', apres: correction.apres.nom });
@@ -1079,16 +1113,15 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
       // Les constats d'une même règle, des mêmes modes et de la même issue partagent une carte, ouverte par le premier ; sa case suit son issue.
       const membres = groupesDAlias.get(constat.id);
       const tete = membres?.[0] ?? constat;
-      // Le choix du dossier exige la confirmation du designer.
       const carte = cartesDAlias.get(tete.id) ?? {
-        sorte: 'modes' as const, cle: tete.id, groupe: 'alias' as const, mode: '', cran: '', cocheeParDefaut: tete.faits.parDossierDeMode !== 'oui', lignes: [] as LigneDeCorrection[],
+        sorte: 'modes' as const, cle: tete.id, groupe: 'alias' as const, mode: '', cran: '', cocheeParDefaut: aliasCocheParDefaut(tete), lignes: [] as LigneDeCorrection[],
         variable: nomDeLaVariable(tete),
         aliasAttendu: { constat: tete, collection, cibles: lireLesCiblesDAlias(tete), couleur: tete.faits.sorte === 'couleur' },
       };
       carte.lignes.push({
         id: correction.id, mode: correction.aRelire.axes?.mode ?? correction.cible.mode ?? '',
         ...(membres !== undefined && membres.length > 1 ? { variable: nomDeLaVariable(constat) } : {}),
-        avant: texteDeLaValeurSaisie(correction.aRelire.valeurSaisie), apres: (correction.apres.cle ? noms.nom(correction.apres.cle) : null) ?? correction.apres.nom,
+        avant: correction.avant ? noms.nom(correction.avant) ?? correction.avant : texteDeLaValeurSaisie(correction.aRelire.valeurSaisie), apres: (correction.apres.cle ? noms.nom(correction.apres.cle) : null) ?? correction.apres.nom,
       });
       if (!cartesDAlias.has(tete.id)) { cartesDAlias.set(tete.id, carte); modes.push(carte); }
     } else if (correction.sorte === 'alias-de-mode' && constat?.faits.genre === 'texte-avec-espace') {

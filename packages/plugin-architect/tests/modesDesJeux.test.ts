@@ -69,19 +69,18 @@ test('R6 lie une taille après chargement de police et Historique remet sa valeu
   assert.ok(JSON.stringify(bilan).includes('fait-faux'));
 });
 
-test('R6 Configuration pré-coche les noms égaux et envoie les associations confirmées', async () => {
+/** La ligne des modes de la section « Styles par écran ». */
+const ligneDesTailles = (b: Awaited<ReturnType<typeof bancDeLaConfiguration>>) => b.panneau().querySelectorAll('.config-modes')[0];
+
+test('R6 Configuration pré-coche les noms égaux sans rien ranger, puis range ce que le designer confirme', async () => {
   const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
   b.recevoir({ jeux: [{ nom: 'Titre', dossiers: ['petit', 'B'], nombre: 2, gardees: 0 }], choixDesJeux: { champs: [], espaces: false, exceptions: [] }, collectionsDesModes: catalogue.collections.map(({ cle, nom, modes }) => ({ cle, nom, modes })) });
-  assert.ok(b.panneau().textContent.includes('Modes des jeux'));
-  const ligne = b.panneau().querySelectorAll('.config-ligne').find(l => l.textContent.includes('Les dossiers de styles suivent'))!;
-  const coche = ligne.querySelector('input')!;
-  assert.equal(coche.checked, true);
-  // La proposition affichée est rangée sans attendre un geste.
-  const premier = envoyes.find(e => JSON.stringify(e).includes('ranger-modes-des-jeux'));
-  assert.ok(JSON.stringify(premier).includes('petit'));
-  coche.checked = true; coche.dispatchEvent(new Event('change'));
-  assert.ok(JSON.stringify(envoyes.at(-1)).includes('ranger-modes-des-jeux'));
-  assert.ok(JSON.stringify(envoyes.at(-1)).includes('petit'));
+  assert.equal(ligneDesTailles(b).querySelector('input')!.checked, true);
+  assert.equal(envoyes.some(e => JSON.stringify(e).includes('ranger-modes-des-jeux')), false);
+  ligneDesTailles(b).querySelector('input')!.clic();
+  assert.deepEqual(envoyes.at(-1), { type: 'ranger-modes-des-jeux', modesDesDossiers: [] });
+  ligneDesTailles(b).querySelector('input')!.clic();
+  assert.deepEqual(envoyes.at(-1), { type: 'ranger-modes-des-jeux', modesDesDossiers: [{ dossier: 'petit', collection: 'c', mode: 'petit' }] });
 });
 
 test('R6 passe par le calcul du Worker, sans second calcul des styles dans le sandbox', () => {
@@ -109,6 +108,7 @@ test('R6 Configuration associe un dossier à un mode sans égard à la casse, et
   const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
   b.recevoir({ jeux: [{ nom: 'Titre', dossiers: ['PETIT', 'Moyen'], nombre: 2, gardees: 0 }], choixDesJeux: { champs: [], espaces: false, exceptions: [] },
     collectionsDesModes: [{ cle: 't', nom: 'Teintes', modes: [{ id: 'est', nom: 'est' }, { id: 'ouest', nom: 'ouest' }] }, ...catalogue.collections.map(({ cle, nom, modes }) => ({ cle, nom, modes }))] });
-  const demande = envoyes.filter(e => JSON.stringify(e).includes('ranger-modes-des-jeux')).at(-1) as { demande?: unknown } | undefined;
-  assert.ok(JSON.stringify(demande).includes(JSON.stringify([{ dossier: 'PETIT', collection: 'c', mode: 'petit' }, { dossier: 'Moyen', collection: 'c', mode: 'moyen' }])));
+  ligneDesTailles(b).querySelector('input')!.clic();
+  ligneDesTailles(b).querySelector('input')!.clic();
+  assert.deepEqual(envoyes.at(-1), { type: 'ranger-modes-des-jeux', modesDesDossiers: [{ dossier: 'PETIT', collection: 'c', mode: 'petit' }, { dossier: 'Moyen', collection: 'c', mode: 'moyen' }] });
 });

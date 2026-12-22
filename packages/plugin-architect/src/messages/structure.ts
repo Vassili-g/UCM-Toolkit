@@ -1,6 +1,7 @@
 /** Les messages de la structure et des scopes : les constats sur les variables et leur correction. */
 import type { Constat, Correction } from './commun';
 import type { JustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import type { RegleDAlias } from '@ucm-kit/core/controles';
 
 /**
  * Les demandes d'Ignorer répondent comme `lire-structure`, sous leur propre numéro : le sandbox range la clé, puis relit la
@@ -45,7 +46,9 @@ export type MessageDeStructure =
     /** Absent quand la lecture est complète. Des listes vides avec `echec` ne disent pas « rien à régler » : rien n'a été lu. */
     echec?: EchecDeLecture;
     /** Vrai quand `elevation/page` du mode Light n'a pas la couleur du fond de la recette de Palettes ; absent sans recette lue ou sans écart. */
-    pageDifferente?: true }
+    pageDifferente?: true;
+    /** Les règles d'alias rangées, quand un constat demande sa réponse sur un dossier : la carte range sa réponse parmi elles. */
+    reglesDAlias?: readonly RegleDAlias[] }
   | { type: 'structure-appliquee'; demande: number; ecrites: number; sautees: readonly { id: string; motif: string }[];
     /** Les noms des variables créées que l'Historique ne pourra pas annuler ; vide sinon. */
     sansAnnulation: readonly string[] };

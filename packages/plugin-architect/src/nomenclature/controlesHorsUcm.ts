@@ -65,7 +65,7 @@ export function controlerHorsUcm(entree: EntreeHorsUcm, horloge: () => number = 
   };
   const constats = [
     ...(catalogue ? mesurer('structure-genres', () => controlerLesGenresPhysiques(catalogue)) : []),
-    ...(catalogue ? mesurer('structure-alias', () => controlerLesAliasAttendus(catalogue, regles)) : []),
+    ...(catalogue ? mesurer('structure-alias', () => controlerLesAliasAttendus(catalogue, regles, paires)) : []),
     ...(catalogue ? mesurer('structure-jeux', () => controlerLesCouleursTransparentes(catalogue, jeux ?? undefined, { gardes: true })) : []),
     ...(catalogue ? mesurer('structure-paires', () => controlerLesPairesDeGroupes(catalogue, paires, { gardes: true })) : []),
     ...mesurer('structure-styles', () => constatsDesStylesLus(styles, catalogue, 'libre', jeux ?? undefined)),

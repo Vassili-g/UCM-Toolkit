@@ -11,7 +11,7 @@ import { CLE_ARCHITECTURE_DU_FICHIER, CLES_D_ARCHITECT, ESPACE_ARCHITECT, texteD
 import { lireLesChoixDePairesRanges } from '../src/ecriture/configuration';
 import type { PluginMessage } from '../src/messages';
 import { commencerUneAnalyse, journalDesChangements, curseurDeLAnalyse, reinitialiserLAnalyse } from '../src/sandbox/analyse';
-import { traiter } from '../src/sandbox/configuration';
+import { traiter } from './outils/configurationSansWorker';
 import type { Contexte } from '../src/sandbox/contexte';
 import { ACCES_DE_FIGMA, oublierLaLectureGardee, traiterAvec, type Acces } from '../src/sandbox/structure';
 import { carteDeConstatDeStructure, ACTIONS_DE_STRUCTURE } from '../src/ui/structure/carte';
@@ -48,7 +48,8 @@ function fichierLibre(donnees = new Map<string, string>()) {
 test('lire-regles-d-alias propose la paire de groupes avec ses noms en commun, sans choix au départ', async () => {
   const b = fichierLibre();
   await traiter({ type: 'lire-regles-d-alias' }, b.contexte);
-  assert.deepEqual(b.derniere().paires, [{ ...paire, communs: 24, union: 26 }]);
+  // `clair/n25`, `sombre/extra` et l'alias de `sombre/n02` : trois différences.
+  assert.deepEqual(b.derniere().paires, [{ ...paire, communs: 24, union: 26, differences: 3, gardees: 0 }]);
   assert.deepEqual(b.derniere().choixDePaires, []);
 });
 
@@ -187,35 +188,27 @@ test('les deux cartes du mode Tokens ont leur phrase, leur geste et leur bouton 
 
 const lignesDePaires = (panneau: ReturnType<Awaited<ReturnType<typeof bancDeLaConfiguration>>['panneau']>) => panneau.querySelectorAll('.config-paire');
 
+const vue = (collection: string, a: string, b: string, differences: number, gardees: number) => ({ collection, a, b, communs: 24, union: 26, differences, gardees });
+
 test('la section liste les paires avec leur détail, sans choix au départ', async () => {
   const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
-  b.recevoir({ paires: [{ ...paire, communs: 24, union: 26 }, { collection: 'Layout', a: 'desktop', b: 'mobile', communs: 40, union: 44 }], choixDePaires: [] });
+  b.recevoir({ paires: [vue('Mode', 'clair', 'sombre', 3, 0), vue('Layout', 'desktop', 'mobile', 4, 0)], choixDePaires: [] });
   const lignes = lignesDePaires(b.panneau());
   assert.deepEqual(lignes.map((ligne) => ligne.querySelector('.config-phrase')!.textContent), ['Mode/clair et Mode/sombre', 'Layout/desktop et Layout/mobile']);
-  assert.deepEqual(lignes.map((ligne) => ligne.querySelector('.config-detail')!.textContent), ['24 noms en commun sur 26', '40 noms en commun sur 44']);
+  assert.deepEqual(lignes.map((ligne) => ligne.querySelector('.config-detail')!.textContent), ['3 différences', '4 différences']);
   assert.deepEqual(lignes.map((ligne) => ligne.querySelector('.bascule')!.getAttribute('aria-label')), ['Comparer les deux groupes', 'Comparer les deux groupes']);
   assert.deepEqual(lignes.flatMap((ligne) => ligne.querySelectorAll('.bascule-choix').map((bouton) => [bouton.textContent, bouton.getAttribute('aria-pressed')])), [['Comparer', null], ['Indépendants', null], ['Comparer', null], ['Indépendants', null]]);
-  assert.ok(b.panneau().textContent.includes('Les modes Figma d’une même collection se comparent sans réglage.'));
 });
 
-test('choisir « Comparer » envoie la demande ; un choix rangé arrive pressé, avec ses différences gardées comptées', async () => {
+test('choisir « Comparer » envoie la demande ; un choix rangé arrive pressé, et la réponse d’une règle d’alias garde les paires', async () => {
   const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
-  b.recevoir({ paires: [{ ...paire, communs: 24, union: 26 }], choixDePaires: [] });
+  b.recevoir({ paires: [vue('Mode', 'clair', 'sombre', 3, 1)], choixDePaires: [] });
   lignesDePaires(b.panneau())[0].querySelectorAll('.bascule-choix')[0].clic();
   assert.deepEqual(envoyes.at(-1), { type: 'ranger-choix-de-paire', ...paire, choix: 'comparer' });
   b.recevoir({ choixDePaires: [{ ...comparer, exceptions: ['nom:sombre/extra'] }] });
   const [ligne] = lignesDePaires(b.panneau());
   assert.deepEqual(ligne.querySelectorAll('.bascule-choix').map((bouton) => bouton.getAttribute('aria-pressed')), ['true', 'false']);
-  assert.equal(ligne.querySelector('.config-detail')!.textContent, '24 noms en commun sur 26 · 1 différence gardée');
-  b.recevoir({ choixDePaires: [{ ...comparer, exceptions: ['nom:sombre/extra', 'alias:sombre/a'] }] });
-  assert.equal(lignesDePaires(b.panneau())[0].querySelector('.config-detail')!.textContent, '24 noms en commun sur 26 · 2 différences gardées');
-});
-
-test('sans paire proposée, la section le dit ; la réponse d’une règle d’alias ne vide pas les paires', async () => {
-  const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
-  b.recevoir({ paires: [], choixDePaires: [] });
-  assert.ok(b.panneau().textContent.includes('Aucun groupe de ce fichier n’a presque les mêmes noms de variables qu’un groupe voisin.'));
-  b.recevoir({ paires: [{ ...paire, communs: 24, union: 26 }], choixDePaires: [] });
+  assert.equal(ligne.querySelector('.config-detail')!.textContent, '3 différences, dont 1 gardée');
   b.recevoir({ rangees: [] });
   assert.equal(lignesDePaires(b.panneau()).length, 1);
 });

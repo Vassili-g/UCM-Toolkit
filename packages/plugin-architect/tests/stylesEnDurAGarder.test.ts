@@ -155,7 +155,7 @@ test('la carte d’un C95 à corriger garde son geste et n’a aucune action', a
   const { premiere } = await lire([texte()], avecCandidat);
   const carte = carteDeStyle(stylesDe(premiere.constats)[0]);
   assert.equal(carte.actions, undefined);
-  assert.match(aplatirLesMorceaux(carte.geste ?? []), /^Reliez chaque champ en dur à une variable dans Figma\./);
+  assert.match(aplatirLesMorceaux(carte.geste ?? []), /^Reliez chaque propriété en dur à une variable dans Figma\./);
 });
 
 test('le clic sur « Garder tel quel » envoie la demande du constat, et une lecture périmée grise le bouton', async () => {

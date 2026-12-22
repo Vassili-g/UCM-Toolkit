@@ -67,8 +67,9 @@ test('Tokens rend la carte des jeux identiques dans Textes, puis Garder et Ne pl
   assert.equal(lecture.groupe, 'textes');
   const carte = carteDeConstatDeStructure(lecture, { inactif: false, question: false, horsUcm: true });
   assert.equal(carte.tete?.gravite, 'verifier');
-  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Les jeux petit, moyen et grand ont les mêmes variables et les mêmes valeurs. Un seul jeu suffit. Le mode du cadre choisit la valeur.');
-  assert.equal(aplatirLesMorceaux(carte.geste ?? []), 'Gardez moyen, puis remplacez les styles des autres jeux dans vos maquettes avant de les supprimer.');
+  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Les dossiers petit, moyen et grand contiennent des styles liés aux mêmes variables. Ces styles ont les mêmes valeurs.');
+  assert.equal(aplatirLesMorceaux(carte.consequence ?? []), 'Le mode du cadre détermine la valeur des variables.');
+  assert.equal(aplatirLesMorceaux(carte.geste ?? []), 'Gardez les styles du dossier moyen. Remplacez les styles des autres dossiers dans vos maquettes avant de les supprimer.');
   assert.deepEqual(carte.actions?.map(a => [a.id, a.libelle, a.principale, a.nomAccessible]), [
     [ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder tel quel', true, 'Garder tel quel : petit, moyen et grand'],
   ]);

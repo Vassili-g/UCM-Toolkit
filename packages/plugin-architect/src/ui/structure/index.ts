@@ -10,6 +10,7 @@
  * Appliquer l'est tant que l'analyse n'est pas finie, noms compris.
  * Le lien « Télécharger le rapport d'analyse » est au pied des onglets (`rapport.ts`) ; il joint la durée du rendu mesurée ici.
  */
+import { choisirUnDossier, type RegleDAlias } from '@ucm-kit/core/controles';
 import type { DemandeDeStructure, EchecDeLecture, IgnoresDeStructure, MessageDeStructure } from '../../messages/structure';
 import type { Constat, Correction } from '../../messages/commun';
 import type { Coquille } from '../nomenclature/coquille';
@@ -22,12 +23,14 @@ import { rendreLesMorceaux } from 'ucm-plugin-socle/src/ui/Morceaux';
 import { entreesDAliasAttendus, enMorceaux, grouperLesAliasAttendus } from './carte';
 import { creerHoteDeCartes } from '../virtualisation';
 import { monterLesCorrections } from './corrections';
-import { GROUPES_DES_CARTES, lireLInformationDuTheme, lireLesConstats, lireLesCorrections, type GroupeDeConstat, type Noms } from './lecture';
+import { estUneQuestionDeStructure, GROUPES_DES_CARTES, lireLInformationDuTheme, lireLesConstats, lireLesCorrections, type GroupeDeConstat, type Noms } from './lecture';
 import { creerLesMesuresDuPanneau, monterLeRapportDeTokens } from './rapport';
 import { lireLesStylesGardes, monterLesStylesEnDur } from './stylesEnDur';
 
 export interface OptionsDeStructure {
   readonly envoyer: (message: DemandeDeStructure) => void;
+  /** Range les règles d'alias avec la réponse à la question d'un dossier hors règle, comme la Configuration le fait. */
+  readonly rangerLesRegles?: (regles: readonly RegleDAlias[]) => void;
   /** Le relevé courant, lu au moment du rendu : une variable se retrouve par sa clé ou par son nom entier. */
   readonly noms: Noms;
   /** Montre une variable dans l'explorateur, fiche ouverte. */
@@ -55,7 +58,7 @@ export interface Structure {
   recevoir(message: MessageDeStructure): void;
 }
 
-export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFiche, preparerLeRapport, telecharger, maintenant, apresLaStructure, surLesStyles, horsUcm, surLotDeVariables, horloge = () => globalThis.performance?.now() ?? Date.now() }: OptionsDeStructure): Structure {
+export function monterStructure(coquille: Coquille, { envoyer, rangerLesRegles, noms, ouvrirLaFiche, preparerLeRapport, telecharger, maintenant, apresLaStructure, surLesStyles, horsUcm, surLotDeVariables, horloge = () => globalThis.performance?.now() ?? Date.now() }: OptionsDeStructure): Structure {
   const mesures = creerLesMesuresDuPanneau();
   let derniereStructure: Extract<MessageDeStructure, { type: 'structure' }> | null = null;
   const rapport = preparerLeRapport
@@ -69,7 +72,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
   let demandeDApplication: number | null = null;
   /** Les lignes du dernier lot envoyé : la ligne verte du résultat en tire la demande de publier la library. */
   let envoyees: readonly string[] = [];
-  let recu: { readonly constats: readonly Constat[]; readonly corrections: readonly Correction[]; readonly ignores: IgnoresDeStructure; readonly echec?: EchecDeLecture; readonly pageDifferente?: true } | null = null;
+  let recu: { readonly constats: readonly Constat[]; readonly corrections: readonly Correction[]; readonly ignores: IgnoresDeStructure; readonly echec?: EchecDeLecture; readonly pageDifferente?: true; readonly reglesDAlias?: readonly RegleDAlias[] } | null = null;
 
   /** Un geste d'Ignorer prend un numéro neuf : la réponse est la relecture de la structure, et celle d'une lecture plus ancienne est laissée. */
   const demanderAvec = (message: (numero: number) => DemandeDeStructure): void => {
@@ -92,6 +95,20 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
   /** Les listes longues ne gardent que les cartes à question sous la puce Questions du sommaire. */
   const questionsSeules = (): boolean => tokens.choix() === QUESTIONS;
   const garderUnEcart = (constat: string): void => demanderAvec(numero => ({ type: 'garder-un-ecart-de-paire', demande: numero, constat }));
+  /**
+   * La réponse à une question. Celle d'un dossier hors règle est un réglage : elle se range comme dans la Configuration, puis la structure se
+   * relit. Sans les règles reçues, rien ne part : une liste vide effacerait les règles rangées.
+   */
+  function repondreAuLien(constat: string, choix: string): void {
+    const dossier = recu?.constats.find(({ id, faits }) => id === constat && faits.genre === 'dossier-hors-regle');
+    if (dossier === undefined) return demanderAvec((numero) => ({ type: 'repondre-au-lien', demande: numero, constat, choix }));
+    const regles = recu?.reglesDAlias;
+    if (regles?.length) {
+      const { collection, sorte, dossier: nom } = dossier.faits;
+      rangerLesRegles?.(choisirUnDossier(regles, String(collection), sorte === 'couleur' ? 'COLOR' : null, String(nom), choix === 'voulu' ? 'voulu' : 'signaler'));
+    }
+    demander();
+  }
   const garderUnEcartDeJeu = (constat: string): void => demanderAvec(numero => ({ type: 'garder-un-ecart-de-jeu', demande: numero, constat }));
   const stylesEnDur = monterLesStylesEnDur({ textes: sousHote('textes'), ombres: sousHote('ombres') }, questionsSeules, { garder: garderUnEcart });
   const aFaire = monterAFaire(hotesDAFaire, tokens.ignores, ({ nom, cle }) => {
@@ -102,7 +119,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     ignorerDansLeFichier: (role, justification) => demanderAvec((numero) => ({ type: 'ignorer-role', demande: numero, role, justification })),
     nePlusIgnorerLeConstat: (constat) => demanderAvec((numero) => ({ type: 'retablir-constat-de-structure', demande: numero, constat })),
     nePlusIgnorerLeRole: (role) => demanderAvec((numero) => ({ type: 'retablir-role', demande: numero, role })),
-    repondreAuLien: (constat, choix) => demanderAvec((numero) => ({ type: 'repondre-au-lien', demande: numero, constat, choix })),
+    repondreAuLien,
     garderUnEcart,
     garderUnEcartDeJeu,
     nePlusGarderUnEcart: (constat) => demanderAvec((numero) => ({ type: 'ne-plus-garder-un-ecart', demande: numero, constat })),
@@ -163,7 +180,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
 
   function rendre(): void {
     const constats = recu ? lireLesConstats(recu.constats, noms, true) : null;
-    const questions = new Set(recu?.constats.filter((constat) => constat.question).map(({ id }) => id));
+    const questions = new Set(recu?.constats.filter(estUneQuestionDeStructure).map(({ id }) => id));
     aFaire.poser(constats, recu ? { constats: lireLesConstats(recu.ignores.constats, noms), roles: recu.ignores.roles, gardes: [...lireLesConstats(recu.ignores.gardes ?? [], noms), ...lireLesStylesGardes(recu.ignores.gardes ?? [])] } : undefined, questions);
     stylesEnDur.poser(recu?.constats ?? []);
     surLesStyles?.(recu?.constats ?? []);
@@ -202,7 +219,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
         derniereStructure = message;
         mesures.noterLaTaille('structure', JSON.stringify(message).length);
         const debut = horloge();
-        recu = { constats: message.constats, corrections: message.corrections, ignores: message.ignores, ...(message.echec ? { echec: message.echec } : {}), ...(message.pageDifferente ? { pageDifferente: true as const } : {}) };
+        recu = { constats: message.constats, corrections: message.corrections, ignores: message.ignores, ...(message.echec ? { echec: message.echec } : {}), ...(message.pageDifferente ? { pageDifferente: true as const } : {}), ...(message.reglesDAlias ? { reglesDAlias: message.reglesDAlias } : {}) };
         rendre();
         mesures.noterLeRendu(horloge() - debut);
         rapport?.poser(true);

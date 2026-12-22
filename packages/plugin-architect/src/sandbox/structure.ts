@@ -349,7 +349,8 @@ function rendre(numero: number, contexte: Contexte, tous: readonly Constat[], cl
   const corrections = constats.flatMap((constat) => (constat.correction ? [constat.correction] : constat.corrections ?? []));
   retenues = new Map(corrections.map((correction) => [correction.id, correction] as const));
   envoyes = new Map([...constats, ...ignores.constats, ...gardes].flatMap((constat) => [[constat.id, constat] as const, ...(constat.corrections ?? []).map((correction) => [correction.id, constat] as const)]));
-  contexte.envoyer({ type: 'structure', demande: numero, constats, corrections, ignores, ...(echec ? { echec } : {}), ...(pageDifferente ? { pageDifferente: true as const } : {}) });
+  contexte.envoyer({ type: 'structure', demande: numero, constats, corrections, ignores, ...(echec ? { echec } : {}), ...(pageDifferente ? { pageDifferente: true as const } : {}),
+    ...(constats.some(({ faits }) => faits.genre === 'dossier-hors-regle') ? { reglesDAlias: lireLesReglesRangees(contexte.figma) } : {}) });
 }
 
 async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte, appels: AppelsDePhase, depuisLeReleve: boolean): Promise<void> {
@@ -572,12 +573,12 @@ export function traiterAvec(acces: Acces): Traiter<DemandeDeStructure> {
 }
 
 /** Le constat sans sa question, avec les corrections que la réponse désigne ; tel quel pour une réponse qui n'en désigne aucune. */
-function preparerLaReponse(catalogue: CatalogueDeReference, constat: Constat, choix: string): Constat {
+function preparerLaReponse(catalogue: CatalogueDeReference, constat: Constat, choix: string, paires: readonly ChoixDePaire[]): Constat {
   if (constat.faits.genre === GENRE_HORS_DU_GROUPE) {
     const correction = corrigerLaQuestionDeStyle(constat, choix);
     return correction === null ? constat : { ...constat, question: undefined, correction };
   }
-  const corrections = constat.faits.genre === 'dossier-d-un-seul-cote' ? corrigerLaQuestionDeDossier(catalogue, constat, choix) : corrigerLaQuestionDAlias(catalogue, constat, choix);
+  const corrections = constat.faits.genre === 'dossier-d-un-seul-cote' ? corrigerLaQuestionDeDossier(catalogue, constat, choix) : corrigerLaQuestionDAlias(catalogue, constat, choix, paires);
   return corrections.length === 0 ? constat : { ...constat, question: undefined, corrections };
 }
 
@@ -590,7 +591,9 @@ async function repondreALAlias(demande: Extract<DemandeDeStructure, { type: 'rep
   const constat = envoyes.get(demande.constat);
   const libre = lectureLibre;
   if (!constat || !libre || libre.reper !== reperDesLectures()) { await lire(demande.demande, acces, contexte); return; }
-  const reponse = preparerLaReponse(libre.catalogue, constat, demande.choix);
+  let paires: readonly ChoixDePaire[] = [];
+  try { paires = acces.choixDePaires?.(contexte) ?? []; } catch { /* des choix illisibles ne jugent rien */ }
+  const reponse = preparerLaReponse(libre.catalogue, constat, demande.choix, paires);
   const tous = libre.tous.map((autre) => (autre.id === constat.id ? reponse : autre));
   lectureLibre = { ...libre, tous };
   let cles: readonly string[] = [];

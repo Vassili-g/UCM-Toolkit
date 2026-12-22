@@ -317,24 +317,44 @@
   padding: 0 8px;
 }
 
-.config-paire .config-detail {
+/* La phrase d'une ligne et son détail dessous. */
+.config-texte .config-detail {
   display: block;
 }
 
-.config-jeu {
-  grid-template-columns: 1fr;
+/* La ligne d'un dossier à voir : le retrait, la question et ses deux réponses. */
+.config-dossier {
+  grid-template-columns: 14px minmax(0, 1fr) auto;
   cursor: default;
 }
 
-.config-jeu .config-detail {
-  display: block;
+.config-dossier .bascule {
+  gap: 0;
+  padding: 0;
+}
+
+.config-dossier .bascule-choix {
+  height: 20px;
+  padding: 0 8px;
+}
+
+/* La ligne des modes des styles : son chevron, sa case, puis sa phrase. */
+.config-modes {
+  grid-template-columns: 12px 14px minmax(0, 1fr);
+}
+
+select.config-mode {
+  display: inline-block;
+  width: auto;
+  height: 22px;
+  margin: 0 4px;
 }
 
 .config-sous-titre {
   margin-top: 12px;
 }
 
-/* La phrase d'une case de jeu ou d'espace passe à la ligne ; son détail reste sur une ligne. */
+/* La phrase d'une case de style ou d'espace passe à la ligne ; son détail reste sur une ligne. */
 .config-champ .config-detail,
 .config-espaces .config-detail {
   white-space: nowrap;

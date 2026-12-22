@@ -115,7 +115,7 @@ test('une ombre dont seule la couleur est en dur rend ce seul champ', () => {
   const [constat] = constatsDe([ombre], catalogue([]));
   const carte = carteDeStyle(constat);
   assert.equal(carte.encart?.forme === 'champs' ? carte.encart.champs.length : 0, 1);
-  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Un champ de ce style est en dur.');
+  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Une propriété de ce style est en dur.');
   assert.match(texteDeCarte(constat), /Couleur, #24364A en dur/);
 });
 
@@ -136,7 +136,7 @@ test('en structure UCM la carte dit que la publication sera refusée, en structu
   const libre = constatsDe([style()], catalogue([]), 'libre');
   assert.equal(ucm.length, 1);
   assert.equal(libre.length, 1);
-  assert.equal(aplatirLesMorceaux(carteDeStyle(ucm[0]).consequence ?? []), 'UCM Exporter refusera de publier ce style tant qu’un champ reste en dur.');
+  assert.equal(aplatirLesMorceaux(carteDeStyle(ucm[0]).consequence ?? []), 'UCM Exporter refusera de publier ce style tant qu’une propriété reste en dur.');
   assert.equal(aplatirLesMorceaux(carteDeStyle(libre[0]).consequence ?? []), 'UCM Exporter peut publier ce style avec ses valeurs en dur.');
 });
 

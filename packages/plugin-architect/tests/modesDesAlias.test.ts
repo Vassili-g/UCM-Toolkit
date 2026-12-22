@@ -7,15 +7,13 @@ import { controlerLesAliasAttendus, type CatalogueDeReference } from '@ucm-kit/c
 test('Configuration montre les dossiers et range le mode choisi', async () => {
   const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
   const r = { source: 'S', cible: 'C', type: null };
-  b.recevoir({ rangees: [r], proposees: [{ ...r, alias: 1, sur: 2 }], collectionsDesModes: [{ cle: 's', nom: 'S', modes: ['x', 'y'].map(id => ({ id, nom: id })) }], dossiersDesAlias: [{ ...r, dossiers: ['p/x', 'p/y'] }] });
+  b.recevoir({ rangees: [r], proposees: [{ ...r, alias: 1, sur: 2 }], collectionsDesModes: [{ cle: 's', nom: 'S', modes: ['x', 'y'].map(id => ({ id, nom: id })) }], dossiersDesAlias: [{ ...r, dossiers: ['p/x', 'p/y'], associations: [{ dossier: 'p/x', mode: 'x' }, { dossier: 'p/y', mode: 'y' }] }] });
   const selects = b.panneau().querySelectorAll('select');
   assert.deepEqual(selects.map(s => s.value), ['x', 'y']);
-  // La proposition affichée est rangée sans attendre un geste.
-  const premier = envoyes.find(e => JSON.stringify(e).includes('ranger-regles-d-alias'));
-  assert.deepEqual((premier as { regles: { modesDesDossiers?: unknown }[] }).regles[0].modesDesDossiers, [{ dossier: 'p/x', mode: 'x' }, { dossier: 'p/y', mode: 'y' }]);
+  // Une association absente est automatique : l'affichage n'écrit rien.
+  assert.equal(envoyes.some(e => JSON.stringify(e).includes('ranger-regles-d-alias')), false);
   selects[0].value = 'y'; selects[0].dispatchEvent(new Event('change'));
-  assert.ok(JSON.stringify(envoyes.at(-1)).includes('ranger-regles-d-alias'));
-  assert.ok(JSON.stringify(envoyes.at(-1)).includes('p/x'));
+  assert.deepEqual(envoyes.at(-1), { type: 'ranger-regles-d-alias', regles: [{ ...r, modesDesDossiers: [{ dossier: 'p/x', mode: 'y' }, { dossier: 'p/y', mode: 'y' }] }] });
 });
 test('une correction par dossier arrive décochée, une correction exacte reste cochée', () => {
   const catalogue: CatalogueDeReference = { version: 1, architecture: 'libre', library: null,

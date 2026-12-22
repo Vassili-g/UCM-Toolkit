@@ -27,6 +27,35 @@ const ouvrirLaLibrary = (regles) => [preferences(), etroite, choisir(alertEnJeu)
   { clic: '.barre .icon-button[aria-label="Configuration"]', attendre: '.config-liste' },
   { message: configurationDesTokens }, { clic: '#onglet-library' }, { message: regles }];
 
+/** La library inventée de la maquette 8.9 de P58 : deux palettes suivent les modes de Mode, trois dossiers de styles ceux de Mise en page. */
+const STYLES_DE_LA_LIBRARY = ['Titre/Grand', 'Titre/Moyen', 'Titre/Petit', 'Corps/Grand', 'Corps/Normal', 'Corps/Petit', 'Corps/Fort', 'Libellé/Grand', 'Libellé/Normal', 'Libellé/Petit', 'Lien/Normal', 'Lien/Petit'];
+const ECRANS = ['Mobile', 'Tablette', 'Bureau'];
+const regle = (source, cible, type = 'COLOR') => ({ source, cible, type });
+const library = {
+  type: 'regles-d-alias', espaces: 4,
+  rangees: [regle('Mode', 'Couleurs'), regle('Mode', 'Mode'), regle('Mise en page', 'Tailles', null)],
+  proposees: [...reglesProposees.slice(0, 3), { source: 'Btn', cible: 'Mode', type: 'COLOR', alias: 36, sur: 40 }, { source: 'Mise en page', cible: 'Tailles', type: null, alias: 150, sur: 186 }],
+  verifications: [
+    { source: 'Mode', type: 'COLOR', variables: 23, aCocher: [regle('Mode', 'Couleurs')] },
+    { source: 'Btn', type: 'COLOR', variables: 4, aCocher: [regle('Btn', 'Mode')] },
+    { source: 'Mise en page', type: null, variables: 12, aCocher: [regle('Mise en page', 'Tailles', null)] },
+  ],
+  dossiersDesAlias: [{ ...regle('Mode', 'Couleurs'), dossiers: ['atelier', 'boreal'], associations: [{ dossier: 'atelier', mode: 'm1' }, { dossier: 'boreal', mode: 'm2' }] }],
+  dossiersHorsRegle: [{ source: 'Mise en page', type: null, dossier: 'texte', nombre: 24, ailleurs: 150, ailleursSur: 162 }],
+  collectionsDesModes: [
+    { cle: 'mode', nom: 'Mode', modes: [{ id: 'm1', nom: 'Atelier' }, { id: 'm2', nom: 'Boreal' }] },
+    { cle: 'mise-en-page', nom: 'Mise en page', modes: ECRANS.map((nom, rang) => ({ id: `l${rang + 1}`, nom })) },
+  ],
+  paires: [{ collection: 'Mode', a: 'clair', b: 'sombre', communs: 118, union: 121, differences: 3, gardees: 1 }],
+  choixDePaires: [{ collection: 'Mode', a: 'clair', b: 'sombre', choix: 'comparer', exceptions: ['nom:sombre/puce/inactive'] }],
+  jeux: STYLES_DE_LA_LIBRARY.map((nom) => ({ nom, dossiers: ECRANS, nombre: 3, gardees: 0 })),
+  exempleDeStyles: { nom: 'Titre/Grand', dossiers: ECRANS, styles: ECRANS.map((dossier) => `${dossier}/Titre/Grand`) },
+  champsDesJeux: [['famille', 0], ['graisse', 1], ['taille', 12], ['interligne', 11], ['espacement', 0], ['espacement-des-paragraphes', 0], ['retrait-des-paragraphes', 0]]
+    .map(([cle, differents]) => ({ cle, differents, identiques: 12 - differents, sur: 12 })),
+  choixDesJeux: { champs: ['famille', 'graisse'], espaces: false, exceptions: [] },
+};
+const ouvrirEtDeplier = (regles) => [...ouvrirLaLibrary(regles), { clic: '.config-modes .config-depliage' }];
+
 const { variantesLibresAConfigurer } = require('@ucm-kit/core/controles');
 const mots = { Severity: { success: 'positive', warning: 'caution' } };
 const valeursDeSeverity = ['info', 'success', 'warning', 'error'];
@@ -114,53 +143,44 @@ const ETATS = [
     existe: true, atteinte: ouvrirLesTokens(configurationDesTokens),
   },
   {
-    id: 'configuration-library', titre: 'Configuration, règles d’alias', quand: 'Mode et Btn ont des alias vers d’autres collections ; la règle de Mode est cochée.',
-    regarder: 'Library se place entre Composants et Historique, sous la phrase « Les règles que suivent les variables de la library. ». Alias entre collections liste deux règles, avec « 476 alias sur 499 » et « 36 alias sur 40 ». La règle de Mode montre Couleurs, Mode (la même collection) et Marques, avec leurs cases et leurs comptes. Les noms de collection sont en code, la règle de Mode est cochée et celle de Btn décochée.',
-    existe: true, atteinte: ouvrirLaLibrary({ type: 'regles-d-alias', rangees: [{ source: 'Mode', cible: 'Couleurs', type: 'COLOR' }, { source: 'Mode', cible: 'Mode', type: 'COLOR' }], proposees: reglesProposees, comptes: [{ source: 'Mode', type: 'COLOR', alias: 476, sur: 499 }] }),
+    id: 'configuration-library', titre: 'Configuration, page Library', quand: 'Mode et Mise en page ont des règles cochées, le dossier texte n’a aucun alias vers Tailles, deux groupes sont comparés et trois dossiers de styles suivent les modes de Mise en page.',
+    regarder: 'Sous « Cochez ce qu’Architect doit vérifier. Il affiche les problèmes dans le mode Tokens. », Alias entre collections donne trois vérifications avec « 23 variables », « 4 variables » et « 12 variables », la ligne repliée des nuances et la question du dossier texte, sans bouton pressé. Comparer deux groupes dit « 3 différences, dont 1 gardée ». Styles par écran cite trois styles, puis la ligne repliée des tailles, cochée, et sept propriétés (« aucun style », « 1 style sur 12 »). Textes des variables a une seule case, « 4 textes ».',
+    existe: true, atteinte: ouvrirLaLibrary(library),
+  },
+  {
+    id: 'configuration-library-deplie', titre: 'Configuration, modes des dossiers dépliés', quand: 'Le designer déplie la ligne des tailles.',
+    regarder: 'Le chevron pointe vers le bas. Sous la ligne, « Collection des variables » propose Mise en page, puis Dossier Mobile, Tablette et Bureau ont chacun leur mode.',
+    existe: true, atteinte: ouvrirEtDeplier(library),
+  },
+  {
+    id: 'configuration-library-non-reconnu', titre: 'Configuration, aucun mode reconnu', quand: 'Aucune collection n’a de mode au nom d’un dossier de styles.',
+    regarder: 'La ligne « Proposer des variables pour les tailles » est décochée et ouverte, avec « Choisissez la collection qui a un mode par taille d’écran. » et la liste sur « Choisir », sans dossier.',
+    existe: true, atteinte: ouvrirLaLibrary({ ...library, collectionsDesModes: [{ cle: 'mise-en-page', nom: 'Mise en page', modes: [{ id: 'a', nom: 'compact' }] }, { cle: 'mode', nom: 'Mode', modes: [{ id: 'b', nom: 'Atelier' }] }] }),
   },
   {
     id: 'configuration-library-paires', titre: 'Configuration, paires de groupes à comparer', quand: 'Mode/clair et Mode/sombre sont comparés avec une différence gardée ; Layout/desktop et Layout/mobile n’ont pas de choix.',
-    regarder: 'Sous Alias entre collections, Comparer deux groupes liste deux paires, les chemins en code. La première dit « 118 noms en commun sur 121 · 1 différence gardée » et Comparer est pressé. La seconde dit « 40 noms en commun sur 44 » et ni Comparer ni Indépendants n’est pressé.',
-    existe: true, atteinte: ouvrirLaLibrary({
-      type: 'regles-d-alias', rangees: [], proposees: reglesProposees,
-      paires: [{ collection: 'Mode', a: 'clair', b: 'sombre', communs: 118, union: 121 }, { collection: 'Layout', a: 'desktop', b: 'mobile', communs: 40, union: 44 }],
-      choixDePaires: [{ collection: 'Mode', a: 'clair', b: 'sombre', choix: 'comparer', exceptions: ['nom:sombre/puce/inactive'] }],
-    }),
+    regarder: 'Comparer deux groupes liste deux paires, les chemins en code. La première dit « 3 différences, dont 1 gardée » et Comparer est pressé. La seconde dit « 4 différences » et ni Comparer ni Indépendants n’est pressé.',
+    existe: true, atteinte: ouvrirLaLibrary({ ...library, paires: [...library.paires, { collection: 'Layout', a: 'desktop', b: 'mobile', communs: 40, union: 44, differences: 4, gardees: 0 }] }),
   },
   {
     id: 'configuration-library-sans-paire', titre: 'Configuration, aucune paire de groupes', quand: 'Aucun groupe du fichier n’a presque les mêmes noms qu’un groupe voisin.',
-    regarder: 'Comparer deux groupes dit « Aucun groupe de ce fichier n’a presque les mêmes noms de variables qu’un groupe voisin. » sans liste.',
-    existe: true, atteinte: ouvrirLaLibrary({ type: 'regles-d-alias', rangees: [], proposees: reglesProposees, paires: [], choixDePaires: [] }),
+    regarder: 'Comparer deux groupes disparaît avec son titre ; Styles par écran suit les alias.',
+    existe: true, atteinte: ouvrirLaLibrary({ ...library, paires: [], choixDePaires: [] }),
   },
   {
-    id: 'configuration-library-jeux', titre: 'Configuration, jeux de styles et textes des variables', quand: 'Trois jeux de styles sont proposés (Bureau, Tablette, Mobile), Police et Graisse sont cochés avec une différence gardée sur Titre/Grand ; la règle des espaces est décochée.',
-    regarder: 'Sous Comparer deux groupes, Jeux de styles liste Titre/Grand, Titre/Moyen et Corps/Normal en code avec leurs dossiers, puis « 3 styles · 1 différence gardée », « 3 styles » et « 2 styles ». Sous « Champs identiques dans chaque jeu », sept cases : Police et Graisse cochées, « identique dans 2 jeux sur 3 » pour Graisse, « identique dans 0 jeu sur 3 » pour Taille, « identique dans 1 jeu sur 3 » pour Interligne. Textes des variables a une case décochée, « 4 valeurs en ont une ».',
-    existe: true, atteinte: ouvrirLaLibrary({
-      type: 'regles-d-alias', rangees: [], proposees: reglesProposees, paires: [], choixDePaires: [], espaces: 4,
-      jeux: [
-        { nom: 'Titre/Grand', dossiers: ['Bureau', 'Tablette', 'Mobile'], nombre: 3, gardees: 1 },
-        { nom: 'Titre/Moyen', dossiers: ['Bureau', 'Tablette', 'Mobile'], nombre: 3, gardees: 0 },
-        { nom: 'Corps/Normal', dossiers: ['Bureau', 'Tablette'], nombre: 2, gardees: 0 },
-      ],
-      champsDesJeux: [
-        { cle: 'famille', identiques: 3, sur: 3 }, { cle: 'graisse', identiques: 2, sur: 3 }, { cle: 'taille', identiques: 0, sur: 3 }, { cle: 'interligne', identiques: 1, sur: 3 },
-        { cle: 'espacement', identiques: 3, sur: 3 }, { cle: 'espacement-des-paragraphes', identiques: 3, sur: 3 }, { cle: 'retrait-des-paragraphes', identiques: 3, sur: 3 },
-      ],
-      choixDesJeux: { champs: ['famille', 'graisse'], espaces: false, exceptions: [{ style: 'Tablette/Titre/Grand', champ: 'graisse' }] },
-    }),
-  },
-  {
-    id: 'configuration-library-sans-jeu', titre: 'Configuration, aucun jeu de styles', quand: 'Aucun style de texte du fichier n’a le même nom dans des dossiers différents.',
-    regarder: 'Jeux de styles dit « Aucun style de texte de ce fichier n’a le même nom dans des dossiers différents. » sans liste ni case ; Textes des variables garde sa case décochée avec « 0 valeur en a une ».',
-    existe: true, atteinte: ouvrirLaLibrary({
-      type: 'regles-d-alias', rangees: [], proposees: reglesProposees, paires: [], choixDePaires: [], espaces: 0, jeux: [], champsDesJeux: [],
-      choixDesJeux: { champs: [], espaces: false, exceptions: [] },
-    }),
+    id: 'configuration-library-sans-jeu', titre: 'Configuration, aucun style commun à plusieurs dossiers', quand: 'Aucun style de texte du fichier n’a le même nom dans des dossiers différents et aucun texte n’a d’espace au bord.',
+    regarder: 'Styles par écran et Textes des variables disparaissent avec leur titre.',
+    existe: true, atteinte: ouvrirLaLibrary({ ...library, espaces: 0, jeux: [], champsDesJeux: [], exempleDeStyles: null, choixDesJeux: { champs: [], espaces: false, exceptions: [] } }),
   },
   {
     id: 'configuration-library-sans-regle', titre: 'Configuration, aucune règle d’alias', quand: 'Aucune variable du fichier ni de sa library n’est un alias d’une autre collection.',
-    regarder: 'Alias entre collections dit « Aucune collection de ce fichier ni de sa library n’a d’alias vers une autre collection. » sans liste.',
-    existe: true, atteinte: ouvrirLaLibrary({ type: 'regles-d-alias', rangees: [], proposees: [] }),
+    regarder: 'Alias entre collections disparaît avec son titre.',
+    existe: true, atteinte: ouvrirLaLibrary({ ...library, rangees: [], proposees: [], verifications: [], dossiersDesAlias: [], dossiersHorsRegle: [] }),
+  },
+  {
+    id: 'configuration-library-rien', titre: 'Configuration, rien à régler', quand: 'Le fichier n’a aucune règle proposée, aucune paire, aucun style commun et aucun texte avec une espace.',
+    regarder: 'La page dit seulement « Architect ne trouve rien à régler dans cette library. ».',
+    existe: true, atteinte: ouvrirLaLibrary({ type: 'regles-d-alias', rangees: [], proposees: [], verifications: [], paires: [], choixDePaires: [], jeux: [], champsDesJeux: [], exempleDeStyles: null, espaces: 0, choixDesJeux: { champs: [], espaces: false, exceptions: [] } }),
   },
   {
     id: 'configuration-collections-sans-collection', titre: 'Configuration, aucune collection de variables', quand: 'Le fichier est en structure libre ; ni lui ni sa library n’ont de collection de variables.',
