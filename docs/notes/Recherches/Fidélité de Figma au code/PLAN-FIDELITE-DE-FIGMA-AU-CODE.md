@@ -14,13 +14,13 @@ La [recherche](./RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md) décrit chaque point F1
   - Fichiers : `packages/cli/aides/disposition.md`, `packages/cli/tests/aides.test.mjs`.
 - [ ] 1.5 Placer l'ombre intérieure sous une bordure comptée (F5). L'aide et FORMAT.md disent d'ajouter l'épaisseur de la bordure au spread. Une page de test compare les deux rendus dans les trois moteurs, sur une bordure égale des quatre côtés. Une bordure inégale reçoit une limite écrite.
   - Fichiers : `packages/cli/aides/ombre.md`, `docs/format/FORMAT.md`.
-- [ ] 1.6 (en cours : session P57) Partager la place entre deux Fill comme Figma (F10). Les deux aides font écrire `flex: 1 1 0` avec `min-width: 0` en ligne et `min-height: 0` en colonne. Sous un parent en Hug, elles gardent `flex-grow: 1`. Une page de test mesure les deux cas et le retour à la ligne dans les trois moteurs. Avant la case 5.2 de P57, qui rejoue les reconstructions avec ces aides.
+- [x] 1.6 (dea1fe6d) Partager la place entre deux Fill comme Figma (F10). Les deux aides font écrire `flex: 1 1 0` avec `min-width: 0` en ligne et `min-height: 0` en colonne. Sous un parent en Hug, elles gardent `flex-grow: 1`. Une page de test mesure les deux cas et le retour à la ligne dans les trois moteurs. Avant la case 5.2 de P57, qui rejoue les reconstructions avec ces aides.
   - Fichiers : `packages/cli/aides/disposition.md`, `packages/cli/aides/dimensions.md`, `packages/cli/tests/aides.test.mjs`.
 - [ ] 1.7 Avertir quand un cadre arrondi rogne un enfant aux coins carrés (F11). L'avertissement part si un enfant visible couvre un coin arrondi du cadre et si son propre rayon est plus petit. Un enfant éloigné des coins n'en donne pas. Architect porte le même constat avant l'export.
   - Fichiers : `packages/plugin-socle/src/composant/contract/unsupportedProperties.ts`, et chaque lecteur de ce constat.
 - [ ] 1.8 Accepter les types React corrects (F12). `boolean` avec un mot en plus passe pour un booléen. `1 | 2 | 3` passe pour un enum de mêmes valeurs. Un composant en classe se lit par le type de ses props. Dépend de : 1.2 et 1.3 (même fichier).
   - Fichiers : `packages/adapter-typescript/src/parite.mjs`.
-- [ ] 1.9 (en cours : session P57) Donner le bon attribut à `selected` (F13). L'aide associe l'attribut à l'élément : `aria-selected` pour un onglet ou une option, `aria-pressed` pour un bouton bascule, `aria-checked` ou `:checked` pour une case et un bouton radio. Avant la case 5.2 de P57.
+- [x] 1.9 (dea1fe6d) Donner le bon attribut à `selected` (F13). L'aide associe l'attribut à l'élément : `aria-selected` pour un onglet ou une option, `aria-pressed` pour un bouton bascule, `aria-checked` ou `:checked` pour une case et un bouton radio. Avant la case 5.2 de P57.
   - Fichiers : `packages/cli/aides/etats.md`, `docs/format/FORMAT.md`.
 - [ ] 1.10 Écrire dans `meta` la version du plugin qui a produit le contrat (F15). `ucm check` ne compare pas ce champ. Un contrat sans ce champ reste valide.
   - Fichiers : `packages/kit/src/format/types.ts`, `packages/plugin-socle/src/composant/contract/publication.ts`, `docs/format/FORMAT.md`, `docs/format/CHANGELOG-FORMAT.md`.
