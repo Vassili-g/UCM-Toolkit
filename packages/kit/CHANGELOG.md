@@ -17,7 +17,7 @@ Décidé par le mainteneur (P59, case 1.4).
 
 - `preparerControle` accepte `var(--ucm-icon-color, var(--token))`, et `--ucm-<rôle>` pour un rôle que le contrat déclare. Un composant hôte pose cette variable pour changer la couleur d'une dépendance. Sans token en repli, la variable reste un `token-inconnu`. Geste dans un module : aucun.
 
-Décidé par la conversation principale dans le plan de P57 (case 3.6).
+Décidé par le mainteneur (P57, case 3.6).
 
 ## 0.21.73
 
