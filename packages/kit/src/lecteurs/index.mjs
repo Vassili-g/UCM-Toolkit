@@ -47,6 +47,7 @@ export { cheminsRefusesDesEchantillonsDePieces, validerAdressesDEchantillons } f
 export {
   contratDeLaPiece,
   resoudreSource,
+  presenceDuTexte,
   joindreNodeIds,
   fondDesPeintures,
   resoudreOccurrence,

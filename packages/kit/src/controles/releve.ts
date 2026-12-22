@@ -198,6 +198,11 @@ export interface LayerLu {
     exposee?: boolean;
     /** Vrai quand le composant de l'instance (son jeu s'il en a un, sinon lui seul) déclare au moins une propriété INSTANCE_SWAP, faux quand il n'en déclare aucune. Absent : le lecteur ne l'a pas lu. */
     declareUnEchange?: boolean;
+    /**
+     * Les textes que l'hôte écrit dans cette instance par une propriété de texte du composant posé (`Label#9:0` vaut « Fermer ») : valeur différente du défaut,
+     * montrée par un texte visible (C104). Lus seulement quand `exposee` vaut faux. Absents : aucun, ou le lecteur ne les a pas lus.
+     */
+    textesPoses?: readonly { readonly propriete: string; readonly valeur: string }[];
   };
 }
 

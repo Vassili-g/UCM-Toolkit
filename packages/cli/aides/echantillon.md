@@ -11,7 +11,7 @@ token, une dimension ni un layout ; en cas de conflit, la donnée normative
 l'emporte. `figmaLayer` reste une identité, jamais un contenu.
 
 Un texte est soit final, soit d'illustration. La section « Textes du composant »
-de `ucm guide` les range.
+du guide les range.
 
 - Un texte final n'a pas de prop dans le contrat cible : une entrée de `text`, ou la valeur
   d'une prop `string` d'une dépendance ou d'une pièce que l'hôte n'expose pas.

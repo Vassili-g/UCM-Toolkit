@@ -3,11 +3,12 @@
  * contrat `Badge`. Chaque cas monte ses conventions, ses tokens et ses pins.
  */
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { codeIdentifier } from "@ucm-kit/core/format";
 
@@ -726,7 +727,7 @@ test("P59 1.12 : une prop de texte est une illustration, un texte sans prop est 
   const { code, sortie, erreur } = lancer({ [CARTE]: carte });
   assert.equal(code, 0, erreur);
   assert.deepEqual(textesRanges(sortie), {
-    illustrations: ["- prop `titre` : la maquette montre « Label »", "- prop `note` : la maquette ne montre aucun texte"],
+    illustrations: ["- prop `titre`, facultative : la maquette montre « Label »", "- prop `note`, facultative : la maquette ne montre aucun texte"],
     finaux: ["- `label` : « Mentions légales »"],
   });
 });
@@ -752,7 +753,7 @@ test("P59 1.12 : le texte posé dans une dépendance est final, sauf quand l'hô
   carte.props.libelle = { type: "string", default: "Fermer", source: { slotPath: ["badge"], prop: "libelle", component: "Badge" } };
   const expose = lancer({ [CARTE]: carte, [BADGE]: badge });
   assert.equal(expose.code, 0, expose.erreur);
-  assert.deepEqual(textesRanges(expose.sortie), { illustrations: ["- prop `libelle` : la maquette montre « Fermer »"], finaux: [] });
+  assert.deepEqual(textesRanges(expose.sortie), { illustrations: ["- prop `libelle`, facultative : la maquette montre « Fermer »"], finaux: [] });
 });
 
 test("P59 1.12 : les textes d'une pièce, sans propriété, non exposés ou écrits dans une occurrence, sont finaux", () => {
@@ -770,7 +771,41 @@ test("P59 1.12 : les textes d'une pièce, sans propriété, non exposés ou écr
   });
   hublot.samples.h = {};
   hublot.props.contenu = { type: "string", default: "Contenu", source: { slotPath: renvoi.slotPath, prop: "contenu" } };
-  assert.deepEqual(textesRanges(textesDuComposant(hublot) + "\n## "), { illustrations: ["- prop `contenu` : la maquette montre « Contenu »"], finaux: [] });
+  assert.deepEqual(textesRanges(textesDuComposant(hublot) + "\n## "), { illustrations: ["- prop `contenu`, facultative : la maquette montre « Contenu »"], finaux: [] });
+});
+
+test("P59 1.12 : le guide dit si une prop de texte est obligatoire, d'après ce qui peut masquer son texte", () => {
+  const carte = contrat("Carte", { dependances: ["Badge"] });
+  carte.props.libelle = { type: "string", default: "Label" };
+  carte.props.titre = { type: "string", default: "Titre" };
+  carte.props.avecTitre = { type: "boolean", default: true };
+  carte.props.pastille = { type: "string", source: { slotPath: ["badge"], prop: "texte", component: "Badge" } };
+  carte.propertyBindingDefinitions = {
+    b1: { prop: "libelle", figmaPropName: "Libelle#1:1", target: "characters", figmaPath: ["Libelle"] },
+    b2: { prop: "titre", figmaPropName: "Titre#1:2", target: "characters", figmaPath: ["Titre"] },
+    b3: { prop: "avecTitre", figmaPropName: "AvecTitre#1:3", target: "visible", figmaPath: ["Titre"] },
+  };
+  for (const variant of carte.variants) variant.bindings = [{ definition: "b1", nodeId: "5:1" }, { definition: "b2", nodeId: "5:2" }, { definition: "b3", nodeId: "5:2" }];
+  assert.deepEqual(textesRanges(textesDuComposant(carte) + "\n## ").illustrations, [
+    "- prop `libelle`, obligatoire : la maquette montre « Label »",
+    "- prop `titre`, facultative : la maquette montre « Titre »",
+    "- prop `pastille`, présence non vérifiée, le contrat de sa dépendance manque : la maquette ne montre aucun texte",
+  ]);
+});
+
+test("P59 1.12 : un texte écrit dans une dépendance sans prop se rapporte au développeur, hors des textes finaux", () => {
+  const carte = contrat("Carte", { dependances: ["Badge"] });
+  carte.samples = { s1: { composes: [{ figmaLayer: "Badge", component: "Badge", slotPath: ["badge"], overrides: [{ figmaPath: ["Zone", "Note"], text: "Gratuit" }] }] } };
+  for (const variant of carte.variants) variant.sample = "s1";
+  const section = textesDuComposant(carte, new Map([["Badge", contrat("Badge")]]));
+  assert.doesNotMatch(section, /Textes finaux/);
+  assert.match(section, /^Textes écrits dans une dépendance qui n'a pas de prop pour eux\. Les rapporter au développeur :\n\n- `badge`, layer « Zone \/ Note » de Badge : « Gratuit »$/m);
+});
+
+test("P59 1.12 : aucune aide ne demande de lancer le guide, que l'agent est en train de lire", () => {
+  const dossier = fileURLToPath(new URL("../aides/", import.meta.url));
+  const fautives = readdirSync(dossier).filter((nom) => nom.endsWith(".md") && /ucm guide|\bguide </.test(readFileSync(join(dossier, nom), "utf8")));
+  assert.deepEqual(fautives, []);
 });
 
 test("P59 1.12 : un contrat sans texte n'imprime pas la section", () => {

@@ -692,6 +692,15 @@ function variantesDeLaListe(liste: string, connus: readonly string[]): string[] 
 function texteSansPropriete(constat: Constat, contexte: Contexte): Contenu | null {
   const calque = texte(constat.faits.calque);
   if (calque === null || typeof constat.faits.texte !== 'string') return null;
+  const propriete = texte(constat.faits.proprieteDInstance);
+  if (propriete !== null) {
+    return {
+      phrase: T.texteDInstance(layerCite(constat, contexte, calque, 'INSTANCE'), constat.faits.texte.replace(/`/g, '’'), `\`${propriete}\``),
+      lieu: duConstat({ sansLayer: true }),
+      consequence: T.texteDInstanceConsequence,
+      geste: T.texteDInstanceGeste,
+    };
+  }
   return {
     phrase: T.texteSansPropriete(layerCite(constat, contexte, calque, 'TEXT'), constat.faits.texte.replace(/`/g, '’')),
     lieu: duConstat({ sansLayer: true }),

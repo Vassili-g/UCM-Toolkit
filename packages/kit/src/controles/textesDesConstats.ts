@@ -552,6 +552,10 @@ export const TEXTES_DES_CONSTATS = {
     texteSansProprieteRegle: 'Le designer a dit que ce texte doit être modifiable.',
     /** C104 sans proposition : le texte diffère d'un variant à l'autre, ou le composant n'est pas lu en entier. */
     texteSansProprieteAFaire: 'Créez la propriété de texte dans Figma, puis reliez-y ce layer',
+    /** C104 dans une instance non exposée : le composant posé a la propriété de texte, mais le composant hôte ne la montre pas. */
+    texteDInstance: (instance: string, contenu: string, propriete: string): string => `L’instance ${instance} écrit « ${contenu} » dans la propriété ${propriete}.`,
+    texteDInstanceConsequence: 'L’instance n’est pas exposée, donc ce texte ne sera pas modifiable.',
+    texteDInstanceGeste: 'Exposez l’instance dans Figma si ce texte doit être modifiable',
     proprieteExposeePhrase: (instance: string, hote: string, propriete: string, composant: string): string => `L’instance ${instance} ${de(hote)} montre la propriété ${propriete} ${de(composant)}.`,
     proprieteExposeeValeur: (hote: string, valeur: string): string => `Toutes les variantes ${de(hote)} posent ${valeur}.`,
     proprieteExposeeStrict: (hote: string): string => `Les règles ${de(hote)} fixent cette icône.`,

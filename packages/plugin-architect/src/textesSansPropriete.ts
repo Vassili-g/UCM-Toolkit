@@ -12,6 +12,10 @@
  * La question n'est posée que quand l'écriture serait exacte : relevé lu en entier, un seul calque de ce chemin par variant, même contenu
  * dans chaque variant (relier le texte à une propriété efface le contenu propre à un variant). Sinon le constat reste, sans question, et
  * dit quoi faire dans Figma (`faits.lectureIncomplete`, `faits.homonymes` ou `faits.textesDifferents`).
+ *
+ * Un texte que le composant écrit dans une instance posée, par une propriété de texte de cette instance, suit une autre voie (P59, F14).
+ * L'Exporter en fait une prop de l'hôte seulement si l'instance est exposée ; sinon le contrat ne le donne qu'en exemple. Aucune propriété
+ * de l'hôte ne peut s'y relier, et exposer une instance montre toutes ses propriétés : la carte dit le geste, sans question ni correction.
  */
 import { TEXTES_DES_CONSTATS, calquesDuReleve, calquesPropresDuReleve, estUnePieceInterne, lectureComplete, lectureManquee } from '@ucm-kit/core/controles';
 import type { Constat, Correction, LayerLu, ReleveDeComposant } from '@ucm-kit/core/controles';
@@ -41,6 +45,48 @@ function cheminDuCalque(layer: LayerLu, parId: ReadonlyMap<string, LayerLu>): st
   return noms;
 }
 
+interface TexteDInstance {
+  readonly proprietaire: string;
+  readonly identifiant: string;
+  readonly chemin: string[];
+  readonly propriete: string;
+  readonly entrees: { readonly variant: string; readonly layer: LayerLu; readonly valeur: string }[];
+}
+
+/** Un constat par propriété de texte d'une instance non exposée. Une instance exposée dans un variant au moins ne donne rien : sa propriété est déjà publiée. */
+function textesDesInstances(proprietaires: ReturnType<typeof calquesPropresDuReleve>): Constat[] {
+  const constats: Constat[] = [];
+  for (const { proprietaire, identifiant, variants } of proprietaires) {
+    const groupes = new Map<string, TexteDInstance>();
+    const exposeesOuInconnues = new Set<string>();
+    for (const variant of variants) {
+      const parId = new Map(variant.tous.map((layer) => [layer.id, layer]));
+      for (const layer of variant.layers) {
+        if (layer.type !== 'INSTANCE') continue;
+        const chemin = cheminDuCalque(layer, parId);
+        if (layer.instanceDe?.exposee !== false) exposeesOuInconnues.add(chemin.join('\u0000'));
+        if (!layer.instanceDe?.textesPoses || !seVoit(layer, parId)) continue;
+        for (const { propriete, valeur } of layer.instanceDe.textesPoses) {
+          const cle = [...chemin, propriete].join('\u0000');
+          const groupe = groupes.get(cle) ?? { proprietaire, identifiant, chemin, propriete, entrees: [] };
+          groupe.entrees.push({ variant: variant.id, layer, valeur });
+          groupes.set(cle, groupe);
+        }
+      }
+    }
+    for (const { chemin, propriete, entrees } of groupes.values()) {
+      if (exposeesOuInconnues.has(chemin.join('\u0000'))) continue;
+      constats.push({
+        id: `C104:${identifiant}:${chemin.join('/')}:${propriete}`, code: 'C104', type: 'verifier', famille: 'typographie',
+        variants: [...new Set(entrees.map(({ variant }) => variant))], layers: entrees.map(({ layer }) => layer.id),
+        faits: { proprietaire, calque: chemin[chemin.length - 1], chemin: chemin.join('/'), texte: entrees[0].valeur, proprieteDInstance: propriete.replace(/#[^#]*$/, '') },
+        gardable: true,
+      });
+    }
+  }
+  return constats;
+}
+
 interface Groupe {
   readonly proprietaire: string;
   readonly identifiant: string;
@@ -55,7 +101,8 @@ export function controlerLesTextesSansPropriete(releve: ReleveDeComposant): Cons
   if (estUnePieceInterne(releve)) return [];
   const complete = lectureComplete(releve);
   const constats: Constat[] = [];
-  for (const proprietaire of calquesPropresDuReleve(releve)) {
+  const proprietaires = calquesPropresDuReleve(releve);
+  for (const proprietaire of proprietaires) {
     const groupes = new Map<string, Groupe>();
     for (const variant of proprietaire.variants) {
       const parId = new Map(variant.tous.map((layer) => [layer.id, layer]));
@@ -92,7 +139,7 @@ export function controlerLesTextesSansPropriete(releve: ReleveDeComposant): Cons
       });
     }
   }
-  return constats;
+  return [...constats, ...textesDesInstances(proprietaires)];
 }
 
 /**

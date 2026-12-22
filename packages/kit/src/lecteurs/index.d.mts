@@ -237,6 +237,8 @@ declare module "@ucm-kit/core/lecteurs" {
     fonds: { cle: string; chemins: string[][] }[],
   ): { nature: "page" | "indetermine" } | { nature: "cle"; cle: string };
   export function resoudreSource(contrat: unknown, prop: string, dependances?: Record<string, unknown>): ResolutionDeSource;
+  /** Le texte d'une prop `string` : toujours affiché, masquable par une prop de l'hôte, ou `inconnue` quand sa source ne se résout pas. */
+  export function presenceDuTexte(contrat: unknown, prop: string, dependances?: Record<string, unknown>): "toujours" | "masquable" | "inconnue";
   /** Le slot d'une adresse, cherché dans la structure de référence puis dans la vue de chaque variante. */
   export function slotDuProprietaire(proprietaire: unknown, chemin: string[]): unknown;
   /** Deux props de même type et de mêmes valeurs. */

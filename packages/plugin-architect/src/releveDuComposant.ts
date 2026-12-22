@@ -151,6 +151,9 @@ const CHAMPS_NUMERIQUES = ['paddingLeft', 'paddingRight', 'paddingTop', 'padding
 const RAYONS = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius'] as const;
 
 /** Le rayon commun du layer, ou ses quatre rayons quand il n'a pas de rayon commun ; chacun `undefined` quand il ne se lit pas. */
+/** `echange` : le composant déclare une propriété INSTANCE_SWAP. `textes` : le texte par défaut de chaque propriété TEXT. */
+interface DeclarationsDuMaitre { readonly echange: boolean; readonly textes: ReadonlyMap<string, string> }
+
 interface RayonsLus { readonly commun: number | undefined; readonly coins: readonly (number | undefined)[] }
 
 function lireLesRayons(noeud: NoeudLu, manquees: Manquee[]): RayonsLus {
@@ -238,8 +241,8 @@ class Lecteur implements LecteurDePeintures {
   readonly maitresDeWrappersLus = new Set<string>();
   /** Pour chaque composant principal, s'il n'a que des tracés : une lecture par composant principal pour tout le relevé. */
   private readonly dessins = new Map<string, Promise<boolean>>();
-  /** Pour chaque composant principal, s'il déclare une propriété INSTANCE_SWAP ; `undefined` quand la lecture a levé. Une lecture par composant principal. */
-  private readonly echanges = new Map<string, boolean | undefined>();
+  /** Ce que les définitions de chaque composant principal disent ; `undefined` quand la lecture a levé. Une lecture par composant principal. */
+  private readonly declarations = new Map<string, DeclarationsDuMaitre | undefined>();
   private readonly liaisonsDesStyles = new Map<string, Promise<LiaisonDeStyle[] | null>>();
   /** Pour chaque composant principal de wrapper, ce que disent les `isExposedInstance` de ses instances dans les variants de l'hôte. */
   readonly expositions = new Map<string, boolean | 'inconnu'>();
@@ -429,18 +432,69 @@ class Lecteur implements LecteurDePeintures {
    * manquée est consignée sur le premier layer qui la demande.
    */
   declareUnEchange(maitre: NoeudLu, layer: string, manquees: Manquee[]): boolean | undefined {
-    if (this.echanges.has(maitre.id)) return this.echanges.get(maitre.id);
-    let declare: boolean | undefined;
+    return this.declarationsDe(maitre, layer, manquees)?.echange;
+  }
+
+  private declarationsDe(maitre: NoeudLu, layer: string, manquees: Manquee[]): DeclarationsDuMaitre | undefined {
+    if (this.declarations.has(maitre.id)) return this.declarations.get(maitre.id);
+    let declarees: DeclarationsDuMaitre | undefined;
     try {
       const parent = this.lire<NoeudLu | null | undefined>(maitre, 'parent');
       const definitions = champLu(parent?.type === 'COMPONENT_SET' ? parent : maitre, 'componentPropertyDefinitions', this.lire);
-      if (estUnObjet(definitions)) declare = Object.values(definitions).some((definition) => estUnObjet(definition) && definition.type === 'INSTANCE_SWAP');
+      if (estUnObjet(definitions)) {
+        const lues = Object.entries(definitions).flatMap(([nom, definition]) => (estUnObjet(definition) ? [{ nom, type: definition.type, defaut: definition.defaultValue }] : []));
+        declarees = {
+          echange: lues.some(({ type }) => type === 'INSTANCE_SWAP'),
+          textes: new Map(lues.flatMap(({ nom, type, defaut }) => (type === 'TEXT' && typeof defaut === 'string' ? [[nom, defaut] as const] : []))),
+        };
+      }
     } catch (erreur) {
       if (erreur instanceof AnalyseAnnulee) throw erreur;
       manquees.push({ layer, champ: 'componentPropertyDefinitions', motif: messageDErreur(erreur) });
     }
-    this.echanges.set(maitre.id, declare);
-    return declare;
+    this.declarations.set(maitre.id, declarees);
+    return declarees;
+  }
+
+  /**
+   * Les textes que l'hôte écrit dans une instance par une propriété de texte du composant posé : la valeur diffère du défaut et un texte
+   * visible la montre (C104). `componentProperties` se lit seulement quand le composant déclare une propriété de texte.
+   */
+  async textesPoses(instance: NoeudLu, maitre: NoeudLu, manquees: Manquee[]): Promise<{ propriete: string; valeur: string }[]> {
+    const declares = this.declarationsDe(maitre, instance.id, manquees)?.textes;
+    if (!declares || declares.size === 0) return [];
+    try {
+      const proprietes = champLu(instance, 'componentProperties', this.lire);
+      if (!estUnObjet(proprietes)) return [];
+      const ecrits = [...declares].flatMap(([propriete, defaut]) => {
+        const posee = proprietes[propriete];
+        return estUnObjet(posee) && typeof posee.value === 'string' && posee.value !== defaut ? [{ propriete, valeur: posee.value.slice(0, 200) }] : [];
+      });
+      if (ecrits.length === 0) return [];
+      const montrees = await this.proprietesMontrees(instance);
+      return ecrits.filter(({ propriete }) => montrees.has(propriete));
+    } catch (erreur) {
+      if (erreur instanceof AnalyseAnnulee) throw erreur;
+      manquees.push({ layer: instance.id, champ: 'componentProperties', motif: messageDErreur(erreur) });
+      return [];
+    }
+  }
+
+  /** Les propriétés de texte qu'un texte visible de l'instance montre. Les textes d'une instance posée dedans citent les propriétés de leur propre composant. */
+  private async proprietesMontrees(instance: NoeudLu): Promise<Set<string>> {
+    const montrees = new Set<string>();
+    const aVisiter: NoeudLu[] = [...(this.lire<readonly NoeudLu[] | undefined>(instance, 'children') ?? [])];
+    while (aVisiter.length > 0) {
+      await this.cooperation.cederSiBesoin();
+      const noeud = aVisiter.pop() as NoeudLu;
+      compter('proprietesDuReleve');
+      if (this.lire(noeud, 'visible') === false || noeud.type === 'INSTANCE') continue;
+      if (noeud.type === 'TEXT') {
+        const references = champLu(noeud, 'componentPropertyReferences', this.lire);
+        if (estUnObjet(references) && typeof references.characters === 'string') montrees.add(references.characters);
+      } else aVisiter.push(...(this.lire<readonly NoeudLu[] | undefined>(noeud, 'children') ?? []));
+    }
+    return montrees;
   }
 
   /** Vrai quand chaque descendant visible du composant principal est un tracé, ou un groupe ou un cadre qui n'en contient que, avec un tracé au moins. */
@@ -1031,6 +1085,10 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
       const instance = await instanceDe(noeud, lecteur, manquees);
       if (instance) {
         layer.instanceDe = instance.instanceDe;
+        if (layer.instanceDe.exposee === false && layer.visible) {
+          const textes = await lecteur.textesPoses(noeud, instance.natif, manquees);
+          if (textes.length > 0) layer.instanceDe = { ...layer.instanceDe, textesPoses: textes };
+        }
         await marquerLImbrique(layer, instance.instanceDe.nom, instance.natif, lecteur, manquees);
         // Une ligne répondue « Couleur de {composant} » se lit comme une dépendance, même posée comme simple instance (5.15-F2b).
         const declaree = !instanceAComparerAuMaitre(layer.sorte) && lecteur.piecesADeclarer.has(cleDeLaPiecePlacee(layer) ?? '');

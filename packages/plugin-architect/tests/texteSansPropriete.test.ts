@@ -15,11 +15,12 @@ import { resumeDuLot } from '../src/sandbox/corrections';
 import { carteDeQuestionCommune } from '../src/ui/questions';
 import { carteDeQuestion, regrouperLesCartes } from '../src/ui/questions/modele';
 import { analyserLeDessin } from '../../plugin-socle/tests/generateur/analyse';
-import { poserUnCalque } from '../../plugin-socle/tests/generateur/capacites';
+import { instancier, poserUnCalque, poserUnePropriete } from '../../plugin-socle/tests/generateur/capacites';
 import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { ignorerUnConstat } from '../src/ecriture/ignores';
 import { texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
-import { atelierDEcriture } from './figmaDeTest';
+import { lireLeReleve } from '../src/releveDuComposant';
+import { atelierDeCalques, atelierDEcriture, portDeTest } from './figmaDeTest';
 
 const dims = { x: 0, y: 0, largeur: 100, hauteur: 48 };
 const layer = (id: string, parent: string | null, nom: string, type: string, over: Partial<LayerLu> = {}): LayerLu => ({
@@ -71,6 +72,73 @@ test('un texte qui diffère d’un variant à l’autre, un relevé borné ou de
   const homonymes = controlerLesTextesSansPropriete(releve([variant('a', [racine('ra'), texte('t1', 'ra', 'label', 'Titre'), texte('t2', 'ra', 'label', 'Titre')])]));
   assert.equal(homonymes[0].question, undefined);
   assert.equal(homonymes[0].faits.homonymes, 1);
+});
+
+/** Une instance de Button posée dans chaque variant, avec les textes que l'hôte y écrit. */
+const instance = (id: string, parent: string, exposee: boolean | undefined, valeur: string, over: Partial<LayerLu> = {}) => layer(id, parent, 'close', 'INSTANCE', {
+  instanceDe: { cle: 'k-btn', nom: 'Button', distante: false, pilotee: null, ...(exposee === undefined ? {} : { exposee }), ...(exposee === false ? { textesPoses: [{ propriete: 'Label#9:0', valeur }] } : {}) }, ...over,
+});
+
+test('un texte écrit dans une instance non exposée donne une carte qui dit d’exposer l’instance, sans question ni correction', () => {
+  const lu = releve([variant('a', [racine('ra'), instance('ia', 'ra', false, 'Fermer')]), variant('b', [racine('rb'), instance('ib', 'rb', false, 'Annuler')])]);
+  const constats = controlerLesTextesSansPropriete(lu);
+  assert.equal(constats.length, 1);
+  const [constat] = constats;
+  assert.equal(constat.id, 'C104:Alert:close:Label#9:0');
+  assert.equal(constat.type, 'verifier');
+  assert.equal(constat.gardable, true);
+  assert.equal(constat.question, undefined);
+  assert.deepEqual([constat.variants, constat.layers], [['a', 'b'], ['ia', 'ib']]);
+  assert.equal(correctionDuTexteModifiable(constat, lu), null);
+  const phrase = phraseDeConstat(constat, { composant: 'Alert', variants: [{ id: 'a', nom: 'Type=a' }, { id: 'b', nom: 'Type=b' }], layers: new Map() }, [constat]);
+  assert.equal(aplatirLesMorceaux(phrase!.quoi), 'L’instance close écrit « Fermer » dans la propriété `Label`.');
+  assert.equal(aplatirLesMorceaux(phrase!.consequence!), 'L’instance n’est pas exposée, donc ce texte ne sera pas modifiable.');
+  assert.equal(aplatirLesMorceaux(phrase!.geste!), 'Exposez l’instance dans Figma si ce texte doit être modifiable');
+});
+
+test('le relevé lit les textes que l’hôte écrit dans une instance non exposée, montrés et différents du défaut', async () => {
+  const lire = async (options: { exposee?: boolean; valeur?: string; visible?: boolean; propriete?: boolean } = {}) => {
+    const a = atelierDeCalques();
+    const definitions = options.propriete === false ? {} : { 'Label#9:0': { type: 'TEXT', defaultValue: 'Label' } };
+    const maitre = a.calque('btn', 'COMPONENT', { name: 'Button', key: 'k-btn', remote: false, componentPropertyDefinitions: definitions });
+    let lectures = 0;
+    const posee = a.calque('i', 'INSTANCE', {
+      name: 'close', isExposedInstance: options.exposee ?? false, overrides: [], getMainComponentAsync: async () => maitre,
+      get componentProperties() { lectures += 1; return { 'Label#9:0': { type: 'TEXT', value: options.valeur ?? 'Fermer' } }; },
+    }, [a.calque('i-label', 'TEXT', { name: 'label', visible: options.visible ?? true, characters: options.valeur ?? 'Fermer', componentPropertyReferences: { characters: 'Label#9:0' } })]);
+    const issue = await lireLeReleve(a.port(portDeTest([], []).port), a.calque('variant', 'COMPONENT', { name: 'Alert' }, [posee]));
+    assert.equal(issue.statut, 'lu');
+    if (issue.statut !== 'lu') throw new Error('relevé absent');
+    return { lectures, textes: issue.releve.variants[0].layers.find(({ id }) => id === 'i')?.instanceDe?.textesPoses, constats: controlerLesTextesSansPropriete(issue.releve) };
+  };
+  const ecrit = await lire();
+  assert.deepEqual(ecrit.textes, [{ propriete: 'Label#9:0', valeur: 'Fermer' }]);
+  assert.deepEqual(ecrit.constats.map(({ id, layers }) => [id, layers]), [['C104:Alert:close:Label#9:0', ['i']]]);
+  for (const options of [{ exposee: true }, { valeur: 'Label' }, { visible: false }]) assert.deepEqual((await lire(options)).constats, [], JSON.stringify(options));
+  assert.equal((await lire({ propriete: false })).lectures, 0, 'un composant sans propriété de texte ne coûte aucune lecture');
+});
+
+/** L'hôte publie le texte d'une instance exposée en prop, et celui d'une instance non exposée en simple exemple : c'est ce que la carte dit. */
+test('l’export publie en prop le texte écrit dans une instance exposée, jamais celui d’une instance non exposée', async () => {
+  for (const isExposedInstance of [false, true]) {
+    const doc = dessinerLaboratoire('contours');
+    poserUnCalque(doc, doc.noeuds.find(({ type }) => type === 'PAGE')!.id, { id: 'btn', type: 'COMPONENT', name: '.Button', props: { key: 'k-btn', remote: false, layoutMode: 'HORIZONTAL', componentPropertyDefinitions: { 'Label#9:0': { type: 'TEXT', defaultValue: 'Label' } } } });
+    poserUnCalque(doc, 'btn', { id: 'btn-label', type: 'TEXT', name: 'label', props: { characters: 'Label', componentPropertyReferences: { characters: 'Label#9:0' } } });
+    for (const variantId of ['v', 'v-bis']) {
+      if (!doc.noeuds.some(({ id }) => id === variantId)) continue;
+      instancier(doc, { id: `b-${variantId}`, parent: variantId, maitre: 'btn', props: { isExposedInstance } });
+      poserUnePropriete(doc, `b-${variantId}`, 'Label#9:0', 'Fermer');
+    }
+    const { contrat } = await analyserLeDessin(doc);
+    assert.equal('label' in contrat.props, isExposedInstance);
+    assert.match(JSON.stringify(contrat.samples), /"label":"Fermer"/);
+  }
+});
+
+test('une instance exposée dans un variant, d’exposition non lue ou masquée ne donne aucune carte de texte', () => {
+  assert.deepEqual(controlerLesTextesSansPropriete(releve([variant('a', [racine('ra'), instance('ia', 'ra', false, 'Fermer')]), variant('b', [racine('rb'), instance('ib', 'rb', true, 'Fermer')])])), []);
+  assert.deepEqual(controlerLesTextesSansPropriete(releve([variant('a', [racine('ra'), instance('ia', 'ra', undefined, 'Fermer')])])), []);
+  assert.deepEqual(controlerLesTextesSansPropriete(releve([variant('a', [racine('ra'), layer('c', 'ra', 'Cadre', 'FRAME', { visible: false }), instance('ia', 'c', false, 'Fermer')])])), []);
 });
 
 test('la réponse « modifiable » tire la correction du constat ; un relevé qui a changé n’en tire aucune', () => {

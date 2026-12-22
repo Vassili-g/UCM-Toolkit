@@ -27,6 +27,7 @@ declare module "@ucm-kit/core/lecteurs/navigateur" {
     vueExacteDuVariant,
     contratDeLaPiece,
     resoudreSource,
+    presenceDuTexte,
     joindreNodeIds,
     fondDesPeintures,
     resoudreOccurrence,

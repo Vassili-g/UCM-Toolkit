@@ -307,6 +307,62 @@ export function resoudreSource(contrat, prop, dependances = {}) {
   }
 }
 
+const estPrefixe = (court, long) => court.length <= long.length && court.every((nom, rang) => nom === long[rang]);
+
+/** Un variant montre le texte (`visible`), le montre sous un booléen réglable (`masquable`), ou ne le porte pas (`absent`). */
+function presenceDansLeVariant(proprietaire, variant, prop, reglable) {
+  const liaisons = (Array.isArray(variant?.bindings) ? variant.bindings : []).map((placement) => ({
+    ...proprietaire.propertyBindingDefinitions?.[placement?.definition],
+    nodeId: nodeIdDeLiaison(proprietaire, placement),
+  }));
+  const textes = liaisons.filter((liaison) => liaison.target === "characters" && liaison.prop === prop);
+  if (textes.length === 0) return "absent";
+  const booleens = liaisons.filter((liaison) => liaison.target === "visible" && reglable(liaison.prop));
+  // À longueur égale, deux calques peuvent porter le même nom : l'identifiant les distingue.
+  const masque = (texte) => booleens.some((booleen) => estPrefixe(booleen.figmaPath, texte.figmaPath)
+    && (booleen.figmaPath.length < texte.figmaPath.length || booleen.nodeId === texte.nodeId));
+  return textes.every(masque) ? "masquable" : "visible";
+}
+
+/** La même réponse pour le slot de l'instance qui porte le texte : ses cadres et lui-même. */
+function presenceDuSlot(proprietaire, variant, slotPath, reglable) {
+  const structure = vueExacteDuVariant(proprietaire, variant)?.structure;
+  const slots = slotPath.map((_nom, rang) => slotAuChemin(structure, slotPath.slice(0, rang + 1)));
+  if (slots.includes(undefined)) return "absent";
+  return slots.some(({ visibilityProp }) => visibilityProp && reglable(visibilityProp)) ? "masquable" : "visible";
+}
+
+/**
+ * Le texte d'une prop `string` : `toujours` affiché, `masquable` par une prop de l'hôte (un booléen, ou un axe dont une
+ * valeur n'a pas ce texte), ou `inconnue` quand sa source ne se résout pas.
+ *
+ * La chaîne des sources se lit de l'hôte au propriétaire du texte. Un booléen ou un axe d'une pièce compte seulement si
+ * l'hôte l'expose sur la même pose. L'axe d'état ne compte pas : le texte absent d'un état revient à l'état suivant.
+ */
+export function presenceDuTexte(contrat, prop, dependances = {}) {
+  const { nonResolu, parcours } = resoudreSource(contrat, prop, dependances);
+  if (nonResolu) return "inconnue";
+  let reglable = () => true;
+  for (const { contrat: proprietaire, prop: cle } of parcours) {
+    const source = proprietaire.props[cle].source;
+    const reglableIci = reglable;
+    const groupes = new Map();
+    for (const variant of Array.isArray(proprietaire.variants) ? proprietaire.variants : []) {
+      const axes = Object.entries(variant.values ?? {}).filter(([axe]) => axe !== proprietaire.stateModel?.axis && reglableIci(axe));
+      const groupe = JSON.stringify(axes);
+      const presence = source
+        ? presenceDuSlot(proprietaire, variant, source.slotPath, reglableIci)
+        : presenceDansLeVariant(proprietaire, variant, cle, reglableIci);
+      groupes.set(groupe, (groupes.get(groupe) ?? new Set()).add(presence));
+    }
+    if (groupes.size === 0 || [...groupes.values()].some((presences) => !presences.has("visible"))) return "masquable";
+    reglable = (nom) => Object.entries(proprietaire.props).some(([exposee, definition]) => (
+      definition?.source?.prop === nom && meme(definition.source.slotPath, source?.slotPath) && reglableIci(exposee)
+    ));
+  }
+  return "toujours";
+}
+
 function indexerLaVue(contrat, donnee, vue) {
   const resultat = new Map();
   const visiter = (slot, chemin, noms, ambigu) => {
