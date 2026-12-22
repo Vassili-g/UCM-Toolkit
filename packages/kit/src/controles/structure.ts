@@ -120,7 +120,7 @@ export function controlerLesAliasesManquants(catalogue: CatalogueDeReference): C
         && variableParCle(catalogue, (entree.valeurs![mode.id] as { alias: string }).alias));
       const cibleVoisine = voisine && 'alias' in voisine.valeurs![mode.id] ? variableParCle(catalogue, (voisine.valeurs![mode.id] as { alias: string }).alias) : undefined;
       resultat.push(constatGenre('C63', `${variable.cle}:${mode.id}:alias-supprime`, 'alias-supprime', {
-        variable: variable.nom, cle: variable.cle, mode: mode.nom,
+        variable: variable.nom, cle: variable.cle, mode: mode.nom, idDuMode: mode.id,
         ...(voisine && cibleVoisine ? { voisine: voisine.nom, cibleDeLaVoisine: cibleVoisine.nom } : {}),
       }));
     }
@@ -165,14 +165,14 @@ function controlerLesLibrariesInactives(catalogue: CatalogueDeReference): Consta
       const collectionCible = cible && collectionDuCatalogue(catalogue, cible.collection);
       if (!cible || (cible.etat !== 'inaccessible' && collectionCible?.etat !== 'inaccessible')) return [];
       return [constatGenre('C63', `${variable.cle}:${mode.id}:library-inactive`, 'library-inactive', {
-        variable: variable.nom, cle: variable.cle, mode: mode.nom, library: catalogue.library!.nom,
+        variable: variable.nom, cle: variable.cle, mode: mode.nom, idDuMode: mode.id, library: catalogue.library!.nom,
       })];
     });
   });
 }
 
 function controlerLesCiblesInaccessibles(catalogue: CatalogueDeReference): Constat[] {
-  const parCollection = new Map<string, { nom: string; cibles: Set<string>; alias: number }>();
+  const parCollection = new Map<string, { nom: string; cibles: Set<string>; alias: number; sources: Set<string> }>();
   for (const variable of catalogue.variables) {
     if (variable.etat !== 'presente') continue;
     const collection = collectionDuCatalogue(catalogue, variable.collection);
@@ -183,14 +183,15 @@ function controlerLesCiblesInaccessibles(catalogue: CatalogueDeReference): Const
       const cible = variableParCle(catalogue, valeur.alias);
       const collectionCible = cible && collectionDuCatalogue(catalogue, cible.collection);
       if (!cible || !collectionCible || (cible.etat !== 'inaccessible' && collectionCible.etat !== 'inaccessible')) continue;
-      const entree = parCollection.get(collectionCible.cle) ?? { nom: collectionCible.nom, cibles: new Set<string>(), alias: 0 };
+      const entree = parCollection.get(collectionCible.cle) ?? { nom: collectionCible.nom, cibles: new Set<string>(), alias: 0, sources: new Set<string>() };
       entree.cibles.add(cible.cle);
       entree.alias += 1;
+      entree.sources.add(variable.cle);
       parCollection.set(collectionCible.cle, entree);
     }
   }
-  return [...parCollection].map(([cle, { nom, cibles, alias }]) => ({
-    ...constatGenre('C63', `${cle}:cible-inaccessible`, 'cible-inaccessible', { collection: nom, cibles: cibles.size, alias }), type: 'info' as const,
+  return [...parCollection].map(([cle, { nom, cibles, alias, sources }]) => ({
+    ...constatGenre('C63', `${cle}:cible-inaccessible`, 'cible-inaccessible', { collection: nom, cibles: cibles.size, alias, cles: [...sources].join('\n') }), type: 'info' as const,
   }));
 }
 
@@ -201,7 +202,7 @@ function controlerLesModesSansValeur(catalogue: CatalogueDeReference): Constat[]
     if (!collection) return [];
     return collection.modes.flatMap((mode) => variable.valeurs?.[mode.id] === undefined
       ? [constatGenre('C63', `${variable.cle}:${mode.id}:sans-valeur-en-mode`, 'sans-valeur-en-mode', {
-        variable: variable.nom, cle: variable.cle, mode: mode.nom,
+        variable: variable.nom, cle: variable.cle, mode: mode.nom, idDuMode: mode.id,
       })]
       : []);
   });
@@ -217,7 +218,7 @@ function controlerLesCouleursSansAlias(catalogue: CatalogueDeReference): Constat
       const entree = variable.valeurs?.[mode.id];
       if (!entree || !('valeur' in entree) || entree.valeur === null) return [];
       return [constatGenre('C63', `${variable.cle}:${mode.id}:couleur-sans-alias`, 'couleur-sans-alias', {
-        variable: variable.nom, cle: variable.cle, mode: mode.nom, valeur: String(entree.valeur),
+        variable: variable.nom, cle: variable.cle, mode: mode.nom, idDuMode: mode.id, valeur: String(entree.valeur),
       })];
     });
   });
@@ -238,7 +239,7 @@ function controlerLesScopes(catalogue: CatalogueDeReference): Constat[] {
     const id = `C63:${variable.cle}:scopes`;
     const constat: Constat = {
       id, code: 'C63', type: 'corriger', famille: 'liaisons', variants: [], layers: [],
-      faits: { variable: variable.nom, scopes: variable.scopes.join(',') },
+      faits: { variable: variable.nom, cle: variable.cle, scopes: variable.scopes.join(',') },
     };
     const correction: Correction = {
       id, sorte: 'scope', cible: { variable: variable.cle }, avant: variable.scopes.join(','),
@@ -303,7 +304,7 @@ function* controlerLesValeursVides(releve: ReleveDeComposant, catalogue: Catalog
           }
           resultats.push({
             id, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
-            faits: { variable: entree.variable.nom, mode: mode.nom, soeurs: soeurs.length },
+            faits: { variable: entree.variable.nom, cle: entree.variable.cle, mode: mode.nom, idDuMode: mode.id, soeurs: soeurs.length },
             question: { id, candidats, indice: 'Les autres palettes de ce groupe ont une valeur dans ce mode.' },
           });
         }
@@ -375,7 +376,7 @@ function controlerLesEchelles(catalogue: CatalogueDeReference): Constat[] {
           const id = `C63:${collection.cle}:${nom}:${mode.id}:${valeur}`;
           resultats.push({
             id, code: 'C63', type: 'verifier', famille: 'tailles', variants: [], layers: [],
-            faits: { mode: mode.nom, valeur, doublons: groupe.length, echelle: nom },
+            faits: { mode: mode.nom, idDuMode: mode.id, valeur, doublons: groupe.length, echelle: nom },
             question: { id, candidats: groupe.map(({ variable: { cle, nom: nomDuCran } }) => ({ cle, nom: nomDuCran })), indice: 'Une échelle de dimensions croît d’un cran à l’autre.' },
           });
         };
@@ -449,7 +450,7 @@ function* controlerLesContournements(releve: ReleveDeComposant, catalogue: Catal
   for (const { variable, palette, mode, alias, cible, partieDeMode } of contournements) {
     yield;
     const id = `C63:${variable.cle}:${mode.id}:theme`;
-    const constat: Constat = { id, code: 'C63', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits: { variable: variable.nom, mode: mode.nom, cible: cible.nom } };
+    const constat: Constat = { id, code: 'C63', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits: { variable: variable.nom, cle: variable.cle, mode: mode.nom, idDuMode: mode.id, cible: cible.nom } };
     // Un token distant se corrige dans le fichier de sa library : l'écriture de ce fichier ne modifie que ses variables locales.
     if (estDistante(catalogue, variable)) {
       constat.faits.distant = 1;

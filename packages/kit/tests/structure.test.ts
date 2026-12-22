@@ -33,7 +33,7 @@ test('la structure par étapes conserve les questions de valeurs vides avant les
   const attendu = [
     {
       id: 'C63:p:dark:vide', code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
-      faits: { variable: 'Button/color/primary/contained/default/ring', mode: 'Dark', soeurs: 2 },
+      faits: { variable: 'Button/color/primary/contained/default/ring', cle: 'p', mode: 'Dark', idDuMode: 'dark', soeurs: 2 },
       question: {
         id: 'C63:p:dark:vide', candidats: [
           { cle: 's', nom: 'Button/color/secondary/contained/default/ring' }, { cle: 't', nom: 'Button/color/tertiary/contained/default/ring' },
@@ -42,7 +42,7 @@ test('la structure par étapes conserve les questions de valeurs vides avant les
     },
     {
       id: 'C63:secondary:dark:theme', code: 'C63', type: 'corriger', famille: 'liaisons', variants: [], layers: [],
-      faits: { variable: 'Button/color/secondary/contained/default/background', mode: 'Dark', cible: 'secondary/light/700' },
+      faits: { variable: 'Button/color/secondary/contained/default/background', cle: 'secondary', mode: 'Dark', idDuMode: 'dark', cible: 'secondary/light/700' },
       correction: {
         id: 'C63:secondary:dark:theme', sorte: 'alias-de-mode', cible: { variable: 'secondary', mode: 'dark' }, avant: 'brand-secondary',
         apres: { cle: 'theme-secondary', nom: 'secondary/solid/default' },

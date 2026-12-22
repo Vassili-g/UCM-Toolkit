@@ -60,7 +60,7 @@ function aliasManquantsDeReference(catalogue: CatalogueDeReference): Constat[] {
       resultat.push({
         id: `C63:${variable.cle}:${mode.id}:alias-supprime`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
         faits: {
-          variable: variable.nom, cle: variable.cle, mode: mode.nom,
+          variable: variable.nom, cle: variable.cle, mode: mode.nom, idDuMode: mode.id,
           ...(voisine && cibleVoisine ? { voisine: voisine.nom, cibleDeLaVoisine: cibleVoisine.nom } : {}),
           genre: 'alias-supprime',
         },

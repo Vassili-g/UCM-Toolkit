@@ -82,7 +82,7 @@ test('5. un lien vers le mauvais cran ou le mauvais thème de la bonne palette r
   assert.equal(constat.id, 'C82:lien-a-corriger:utility|success/vivid/light/300:base');
   assert.deepEqual(constat.faits, {
     genre: 'lien-a-corriger', variable: 'success/vivid/light/300', groupe: 'success', collection: 'utility', mode: 'base', avant: 'vivid/light/400', attendu: 'vivid/light/300',
-    palette: 'prairie', cleDeCollection: 'utility', idDuMode: 'base',
+    palette: 'prairie', cleDeCollection: 'utility', idDuMode: 'base', cle: 'utility|success/vivid/light/300',
   });
   assert.equal(constat.correction?.sorte, 'alias-de-mode');
   assert.deepEqual(constat.correction?.cible, { variable: 'utility|success/vivid/light/300', mode: 'base' });

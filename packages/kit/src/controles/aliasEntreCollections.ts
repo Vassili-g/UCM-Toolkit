@@ -210,13 +210,13 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: { source: stri
   const collection = collectionParCle(catalogue, variable.collection);
   if (!collection) return null;
   const saisis: { id: string; nom: string }[] = [];
-  const ailleurs: string[] = [];
+  const ailleurs: { id: string; nom: string }[] = [];
   for (const mode of collection.modes) {
     const entree = variable.valeurs?.[mode.id];
     if (!entree) continue;
     if ('valeur' in entree) {
       if (entree.valeur !== null) saisis.push({ id: mode.id, nom: mode.nom });
-    } else if (!visee(catalogue, variable, mode.id, cibles, true) && variableParCle(catalogue, entree.alias) !== undefined) ailleurs.push(mode.nom);
+    } else if (!visee(catalogue, variable, mode.id, cibles, true) && variableParCle(catalogue, entree.alias) !== undefined) ailleurs.push({ id: mode.id, nom: mode.nom });
   }
   if (saisis.length === 0 && ailleurs.length === 0) return null;
   const id = `C63:${variable.cle}:alias-attendu:${JSON.stringify([regle.source, regle.type])}`;
@@ -225,7 +225,8 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: { source: stri
     faits: {
       genre: 'alias-attendu', variable: variable.nom, cle: variable.cle, collection: regle.source, cibles: regle.cibles.join(', '), nombreDeCibles: regle.cibles.length, ordreDesModes: collection.modes.map(({ nom }) => nom).join(', '), sorte: regle.type === 'COLOR' ? 'couleur' : 'variable',
       modes: saisis.map(({ nom }) => nom).join(', '), nombreDeModes: saisis.length,
-      ...(ailleurs.length === 0 ? {} : { modesAilleurs: ailleurs.join(', '), nombreAilleurs: ailleurs.length }),
+      idsDesModes: [...saisis, ...ailleurs].map(({ id }) => id).join('\n'),
+      ...(ailleurs.length === 0 ? {} : { modesAilleurs: ailleurs.map(({ nom }) => nom).join(', '), nombreAilleurs: ailleurs.length }),
     },
   };
   // Une collection lue en partie (une library dont seules les cibles d'alias sont lues) ne prouve pas qu'une autre variable n'a pas la même valeur.

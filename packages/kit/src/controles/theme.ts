@@ -187,7 +187,7 @@ export function controlerLesModes(catalogue: CatalogueDeReference): Constat[] {
         const modeActuel = modeDuThemeReconnu(segmentsCible[rangMode]);
         if (!modeUcm || !modeActuel || modeActuel === modeUcm || modesUcm.filter((reconnu) => reconnu === modeUcm).length > 1) continue;
         const id = `C60:${variable.cle}:${mode.id}`;
-        const constat: Constat = { id, code: 'C60', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits: { variable: variable.nom, mode: mode.nom, cible: cible.nom } };
+        const constat: Constat = { id, code: 'C60', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits: { variable: variable.nom, cle: variable.cle, mode: mode.nom, idDuMode: mode.id, cible: cible.nom } };
         const cycle = aliasEnBoucle(catalogue, cible.cle, segmentsCible[rangMode]);
         lecture ??= lesPrefixes(catalogue, theme);
         const sens = sensDeLaPalette(catalogue, lecture, variable, cleTheme, { id: mode.id, nom: mode.nom, ucm: modeUcm });

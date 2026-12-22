@@ -174,7 +174,7 @@ function controlerUnTheme(catalogue: CatalogueDeReference, theme: CollectionDuCa
     const id = `C82:variable-inconnue:${variable.cle}`;
     constats.push({
       id, code: 'C82', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
-      faits: { genre: 'variable-inconnue', variable: variable.nom, roles: proches.map(({ role }) => role).join(', ') },
+      faits: { genre: 'variable-inconnue', variable: variable.nom, cle: variable.cle, roles: proches.map(({ role }) => role).join(', ') },
       question: { id, candidats: proches.map(({ nom }) => ({ nom })) },
     });
   }
@@ -363,7 +363,7 @@ function constatDeSensPartage(catalogue: CatalogueDeReference, index: IndexDesCi
   const id = `C82:sens-partage:${theme.cle}:${formeDuChemin(prefixe.segments)}:${mode.id}`;
   return {
     id, code: 'C82', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
-    faits: { genre: 'sens-partage', variable: groupe, groupe, mode: mode.nom },
+    faits: { genre: 'sens-partage', variable: groupe, groupe, mode: mode.nom, idDuMode: mode.id },
     question: { id, candidats: candidatsDuTexteDesBoutons(catalogue, index, mode) },
   };
 }
@@ -380,7 +380,7 @@ function constatDeRampeEtrangere(index: IndexDesCibles, jumelles: Jumelles, vari
   const candidats = [...(propres.length === 1 && !propres[0].distante ? [propres[0]] : []), lue.cible].map(({ cle, nom }) => ({ cle, nom }));
   return {
     id, code: 'C82', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
-    faits: { genre: 'rampe-autre-palette', variable: variable.nom, mode: mode.nom, rampe: lue.rampe.segments.join('/'), rampeDeLaPalette: principale.segments.join('/') },
+    faits: { genre: 'rampe-autre-palette', variable: variable.nom, cle: variable.cle, mode: mode.nom, idDuMode: mode.id, rampe: lue.rampe.segments.join('/'), rampeDeLaPalette: principale.segments.join('/') },
     question: { id, candidats },
   };
 }
@@ -434,7 +434,7 @@ function jugerLeCran(
   if (jumelles?.principale && jumelles.etrangeres.has(variable.cle)) return { constat: constatDeRampeEtrangere(index, jumelles, variable, mode, lue) };
   const sens: SensLu = memeCible(normal, inverse) ? 'normal' : jumelles ? lireLeSens(mode.ucm, jumelles.vise) : 'inconnu';
   const id = `C82:cran:${variable.cle}:${mode.id}`;
-  const faits: Constat['faits'] = { genre: 'cran', variable: variable.nom, mode: mode.nom, avant: valeurVisee(lue.visee) };
+  const faits: Constat['faits'] = { genre: 'cran', variable: variable.nom, cle: variable.cle, mode: mode.nom, idDuMode: mode.id, avant: valeurVisee(lue.visee) };
   const constat: Constat = { id, code: 'C82', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits };
   if (role === 'solid/foreground') {
     if (sens !== 'normal' && sens !== 'inverse') return undefined;
@@ -1011,7 +1011,7 @@ function controlerLesLiensDeCouleur(catalogue: CatalogueDeReference, options: Op
           const manquant = lecture.etat === 'manquant';
           const genre = manquant ? 'lien-manquant' : 'lien-a-corriger';
           const faits: Constat['faits'] = {
-            genre, variable: variable.nom, groupe: branche.id, ...colonne(collection, mode, {}),
+            genre, variable: variable.nom, cle: variable.cle, groupe: branche.id, ...colonne(collection, mode, {}),
             ...(lecture.etat === 'alias' ? { avant: texteDeLaPrimitive(lecture.lu), attendu: texteDeLaPrimitive(cellule.cible) } : {}),
           };
           const constat = constatDeLien(`C82:${genre}:${variable.cle}:${mode.id}`, 'corriger', faits);
@@ -1060,7 +1060,8 @@ function questionsDeCharte(index: IndexDesLiens, collection: CollectionDuCatalog
       const palette = nom === undefined ? undefined : index.palettes.get(nom);
       if (!palette) continue;
       const chemin = ['identity', famille];
-      if (lireLeLien(index, variableDeLaCellule(index, collection, chemin), mode).etat !== 'manquant') continue;
+      const variable = variableDeLaCellule(index, collection, chemin);
+      if (lireLeLien(index, variable, mode).etat !== 'manquant') continue;
       const lights = CRANS.flatMap((cran) => { const lu = palette.cellules.get(cleDeLaCible({ theme: 'light', fin: cran })); return lu && !lu.variable.distante ? [lu] : []; });
       if (lights.length === 0) {
         for (const cran of CRANS) notePourLaRampe(notes, collection, palette, `light/${cran}`, `${collection.cle}/identity/${famille}`);
@@ -1068,7 +1069,7 @@ function questionsDeCharte(index: IndexDesLiens, collection: CollectionDuCatalog
       }
       const id = `C82:charte-a-choisir:${collection.cle}:${mode.id}:${famille}`;
       constats.push({
-        ...constatDeLien(id, 'verifier', { genre: 'charte-a-choisir', ...colonne(collection, mode, { variable: chemin.join('/'), groupe: famille, palette: palette.nom }) }),
+        ...constatDeLien(id, 'verifier', { genre: 'charte-a-choisir', ...colonne(collection, mode, { variable: chemin.join('/'), ...(variable ? { cle: variable.cle } : {}), groupe: famille, palette: palette.nom }) }),
         question: { id, candidats: lights.map(({ variable }) => ({ cle: variable.cle, nom: variable.nom })) },
       });
     }
@@ -1140,10 +1141,10 @@ function controlerLaStructure(catalogue: CatalogueDeReference, themes: readonly 
           const cible = variableParCle(catalogue, valeur.alias);
           const coucheCible = cible && collectionParCle(catalogue, cible.collection)?.role;
           if (cible && coucheCible && !ciblesAdmises(role, 'couleur').includes(coucheCible)) {
-            constats.push(constatDeStructure('couche', `${variable.cle}:${mode}`, { variable: variable.nom, mode: nomDuMode(mode), cible: cible.nom, coucheCible, collection: collection.nom }));
+            constats.push(constatDeStructure('couche', `${variable.cle}:${mode}`, { variable: variable.nom, cle: variable.cle, mode: nomDuMode(mode), idDuMode: mode, cible: cible.nom, coucheCible, collection: collection.nom }));
           }
         } else if (valeur.valeur !== null && role !== 'primitives' && role !== 'components') {
-          constats.push(constatDeStructure('valeur-directe', `${variable.cle}:${mode}`, { variable: variable.nom, mode: nomDuMode(mode) }));
+          constats.push(constatDeStructure('valeur-directe', `${variable.cle}:${mode}`, { variable: variable.nom, cle: variable.cle, mode: nomDuMode(mode), idDuMode: mode }));
         }
       }
     }
@@ -1155,7 +1156,7 @@ function controlerLaStructure(catalogue: CatalogueDeReference, themes: readonly 
       const [premiere] = visantes;
       const collectionDeLaPremiere = premiere && collectionParCle(catalogue, premiere.collection);
       const constat = constatDeStructure('scopes', variable.cle, {
-        variable: variable.nom, scopes,
+        variable: variable.nom, cle: variable.cle, scopes,
         ...(premiere && collectionDeLaPremiere ? { viseePar: cheminComplet(premiere.nom, collectionDeLaPremiere), autresVisees: visantes.length - 1 } : {}),
       });
       if (premiere) {
@@ -1168,12 +1169,12 @@ function controlerLaStructure(catalogue: CatalogueDeReference, themes: readonly 
     }
     if (role === 'theme') {
       if (variable.type !== 'COLOR' && variableDuThemeReconnue(variable.nom)) {
-        constats.push(constatDeStructure('type', variable.cle, { variable: variable.nom, type: variable.type }));
+        constats.push(constatDeStructure('type', variable.cle, { variable: variable.nom, cle: variable.cle, type: variable.type }));
       }
     } else if (role !== 'components' && variable.nom.includes('/')) {
       const reconnue = variableDuThemeReconnue(variable.nom);
       if (reconnue && estUneVariableDePalette(reconnue) && reconnue.includes('/')) {
-        constats.push(constatDeStructure('mal-rangee', variable.cle, { variable: variable.nom, collection: collection.nom }));
+        constats.push(constatDeStructure('mal-rangee', variable.cle, { variable: variable.nom, cle: variable.cle, collection: collection.nom }));
       }
     }
   }
