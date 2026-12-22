@@ -74,13 +74,13 @@ La clé d'une carte commence par sa sorte : `constat:<id>`, `correction:<cle>`, 
 
 ## 2. Arrêter l'écran
 
-- [ ] 2.1 Conversation principale. Rendre la maquette sur les écrans figés de la galerie sombre, avec le script d'extraction de la maquette 5.1 de P58 comme modèle. Dépend de : 1.1.
+- [x] 2.1 (5ec8cf56) Rendre la maquette sur les écrans figés de la galerie sombre, avec le script d'extraction de la maquette 5.1 de P58 comme modèle. Dépend de : 1.1.
   - Fichiers : `docs/notes/Recherches/Constats reliés au tableau/Maquettes/`.
-  - [ ] 2.1a Dessiner les états du tableau : une variable, une variable dans un mode, 6 variables de deux collections, 200 variables, une variable absente, un dossier, une collection.
-  - [ ] 2.1b Dessiner le bouton sur chaque famille de carte : constat, constat avec Garder ou Choisir, correction à cases, style, renommage, question de nom, carte gardée, carte ignorée. Montrer la carte ouverte et la carte fermée.
-  - [ ] 2.1c Comparer deux signes et deux teintes (Q3). Vérifier le contraste de chaque teinte sur le fond du tableau.
-  - [ ] 2.1d Finir par le tableau des questions Q1 à Q3.
-- [ ] 2.2 (mainteneur) Valider la maquette et répondre à Q1, Q2 et Q3. Dépend de : 2.1.
+  - [x] 2.1a Dessiner les états du tableau : une variable, une variable dans un mode, 6 variables de deux collections, 200 variables, une variable absente, un dossier, une collection.
+  - [x] 2.1b Dessiner le bouton sur chaque famille de carte : constat, constat avec Garder ou Choisir, correction à cases, style, renommage, question de nom, carte gardée, carte ignorée. Montrer la carte ouverte et la carte fermée.
+  - [x] 2.1c Comparer deux signes et deux teintes (Q3). Vérifier le contraste de chaque teinte sur le fond du tableau.
+  - [x] 2.1d Finir par le tableau des questions Q1 à Q5.
+- [ ] 2.2 (mainteneur) Valider la [maquette 2.1](Maquettes/MAQUETTE-2.1-VOIR-LA-VARIABLE.html) et répondre à Q1, Q2, Q3, Q4 et Q5. Dépend de : 2.1.
 - [ ] 2.3 Conversation principale. Écrire dans la recherche la note de conception : textes exacts (boutons, noms accessibles, puce, croix, annonce), signe, teinte, mesures. Skill `rediger-diagnostics-ucm`. Dépend de : 2.2.
 
 ## 3. Dire ce que chaque carte désigne
@@ -93,13 +93,13 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
   - [x] 3.1b Ajouter `cles` à `cible-inaccessible` : les variables dont l'alias ne se lit pas, sans doublon.
   - [x] 3.1c Écrire un test qui parcourt la fixture d'intégrité et celle des contrôles de structure. Un constat dont le fait `variable` nomme une variable présente sans porter sa `cle` échoue.
   - [x] 3.1d Vérifier que l'identifiant, le texte et les exceptions gardées de chaque constat ne changent pas.
-- [ ] 3.2 `implementeur-exigeant` Désigner les variables d'un constat (recherche, section 4, 39 genres). Dépend de : 1.1, 3.1.
+- [x] 3.2 (d495b307) Désigner les variables d'un constat (recherche, section 4, 39 genres). Dépend de : 1.1, 3.1.
   - Fichiers : `packages/plugin-architect/src/ui/tokens/designation.ts` (neuf), `packages/plugin-architect/tests/designation.test.ts` (neuf). `packages/plugin-architect/src/ui/structure/lecture.ts` exporte seulement le type et la liste des genres.
-  - [ ] 3.2a Écrire les repères de l'index, calculés une fois par index : identifiant par clé, par collection et nom, mode par nom dans une collection, variables d'un dossier. Un nom présent dans deux collections, sans autre indice, rend `introuvable`.
-  - [ ] 3.2b Écrire la désignation de chaque genre dans un `Record<GenreDeConstat, …>` : un genre ajouté sans désignation arrête `tsc`. `style-hors-du-groupe` ne porte pas `cle` : sa variable liée se lit par `liee`, son identifiant Figma.
-  - [ ] 3.2c Réunir plusieurs constats : une entrée par variable, avec l'union de ses modes, dans l'ordre du relevé.
-  - [ ] 3.2d Écrire la loi `tests/designation.test.ts` : un cas par genre, avec la désignation attendue de la section 4. Un genre sans cas échoue.
-  - [ ] 3.2e Couvrir les cas limites : variable supprimée depuis l'analyse, mode supprimé, deux variables de même nom dans deux collections, fichier hors UCM, variable d'une library.
+  - [x] 3.2a Écrire les repères de l'index, calculés une fois par index : identifiant par clé, par collection et nom, mode par nom dans une collection, variables d'un dossier. Un nom présent dans deux collections, sans autre indice, rend `introuvable`.
+  - [x] 3.2b Écrire la désignation de chaque genre dans un `Record<GenreDeConstat, …>` : un genre ajouté sans désignation arrête `tsc`. `style-hors-du-groupe` ne porte pas `cle` : sa variable liée se lit par `liee`, son identifiant Figma.
+  - [x] 3.2c Réunir plusieurs constats : une entrée par variable, avec l'union de ses modes, dans l'ordre du relevé.
+  - [x] 3.2d Écrire la loi `tests/designation.test.ts` : un cas par genre, avec la désignation attendue de la section 4. Un genre sans cas échoue.
+  - [x] 3.2e Couvrir les cas limites : variable supprimée depuis l'analyse, mode supprimé, deux variables de même nom dans deux collections, fichier hors UCM, variable d'une library.
 - [ ] 3.3 `implementeur` Désigner les variables d'une correction et d'un style. Dépend de : 3.2.
   - Fichiers : `packages/plugin-architect/src/ui/tokens/designationDesCorrections.ts` (neuf) et son test.
   - [ ] 3.3a Désigner les corrections `alias-de-mode`, `scope` et `variable`. Une création rend une variable absente, avec le nom que la correction écrirait.
@@ -121,7 +121,7 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
 - [ ] 4.2 `implementeur-exigeant` Dessiner la vue (R3, R9 et la note 2.3). Dépend de : 2.3, 4.1.
   - Fichiers : `packages/plugin-architect/src/ui/lignesDuTableau.ts` (neuf), `packages/plugin-architect/src/ui/table.ts`, `packages/plugin-architect/src/ui/arbre.ts`, `packages/plugin-architect/src/ui/recherche/lignes.ts`, `packages/plugin-architect/src/ui/styles/arbre.css`, `packages/plugin-architect/src/ui/textes/arbre.ts`.
   - [ ] 4.2a Calculer sans DOM les lignes du tableau : variable, intertitre de dossier, variable absente. Les trois ont la même hauteur, que la liste virtuelle exige.
-  - [ ] 4.2b Mettre en avant les lignes et les cases désignées. Faire défiler jusqu'à la première ligne, puis jusqu'à la première colonne de mode désignée.
+  - [ ] 4.2b Mettre en avant les lignes et les cases désignées. Faire défiler jusqu'à la première ligne, puis jusqu'à la première colonne de mode désignée. L'en-tête « Nom » passe au-dessus des autres en-têtes : aujourd'hui, ils se superposent quand le tableau défile vers la droite (`.cellule-entete:first-child`, sans `z-index`).
   - [ ] 4.2c Poser la puce et sa croix au-dessus du tableau. Échap ferme la vue quand le focus est dans le tableau ou sur la puce.
   - [ ] 4.2d Montrer dans l'arbre le dossier ouvert, ou les collections de la vue avec leur nombre, comme pendant une recherche.
   - [ ] 4.2e Vérifier que le tableau sans vue rend le même DOM qu'avant le lot.
@@ -134,6 +134,8 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
   - [ ] 5.1b Ajouter `signe?: string` et `enfoncee?: boolean` à `ActionDeCarte`. Le socle dessine le signe, pose `aria-pressed` et range cette action à la place validée.
   - [ ] 5.1c Ajouter la classe `carte-constat-montree`, qui trace le contour sans toucher au liseré de gravité.
   - [ ] 5.1d Vérifier que les cartes de l'Exporter et de Palettes rendent le même DOM qu'avant.
+  - [ ] 5.1e Exporter du kit `canoniqueDuSegment` (`packages/kit/src/controles/integrite.ts`) et supprimer sa copie `canonique` de `packages/plugin-architect/src/ui/tokens/designation.ts`.
+  - [ ] 5.1f Publier la collection de la rampe dans `cran-absent` (`packages/kit/src/controles/integrite.ts`) et `idDuMode` dans C20 (`packages/kit/src/controles/couche.ts`), puis les lire dans `designation.ts`. Sans eux, une rampe présente dans `brands` et `utility` reste `introuvable`, et deux modes de même nom laissent la variable sans mode.
 - [ ] 5.2 `implementeur-exigeant` Relier les constats, les cartes gardées et les cartes ignorées. Dépend de : 3.2, 4.2, 5.1.
   - Fichiers : `packages/plugin-architect/src/ui/tokens/lienVersLeTableau.ts` (neuf), `packages/plugin-architect/src/ui/structure/aFaire.ts`, `packages/plugin-architect/src/ui/structure/carte.ts`, `packages/plugin-architect/src/ui/structure/index.ts`, `packages/plugin-architect/src/ui/index.ts`, `packages/plugin-architect/src/ui/textes/structure.ts`.
   - [ ] 5.2a Écrire `LienVersLeTableau` : le libellé et le nom accessible suivent la désignation (R10), l'annonce suit R11.
@@ -154,6 +156,7 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
   - [ ] 5.4d Garder les noms verts des renommages cochés et leur lien vers la carte pendant une vue.
 - [ ] 5.5 `implementeur` Ajouter les états de galerie de la maquette et adapter les tests d'interface qui citent l'ancien bouton. Dépend de : 5.3, 5.4.
   - Fichiers : `packages/plugin-architect/galerie/etats/structure.cjs`, `packages/plugin-architect/galerie/etats/nomenclature.cjs`, `packages/plugin-architect/tests/interface/structure.test.mjs`.
+  - [ ] 5.5a Réparer les états de galerie qui n'arrivent jamais à « prêt » : `t-questions-de-structure`, `t-couches-groupees`, `t-variables-manquantes` et `t-integrite-a-faire` cliquent une croix de filtre absente à l'ouverture.
 
 ## 6. Vérifier et livrer
 
