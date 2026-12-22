@@ -65,12 +65,12 @@ La clé d'une carte commence par sa sorte : `constat:<id>`, `correction:<cle>`, 
 
 ## 1. Réparer le bouton actuel
 
-- [ ] 1.1 `implementeur` Montrer la bonne variable avec « Ouvrir la fiche » (E1, E2, E4). Correction d'un défaut, livrable seule, avant toute maquette.
+- [x] 1.1 (99de7db3) Montrer la bonne variable avec « Ouvrir la fiche » (E1, E2, E4). Correction d'un défaut, livrable seule, avant toute maquette.
   - Fichiers : `packages/plugin-architect/src/indexation.ts`, `packages/plugin-architect/src/ui/application.ts`, `packages/plugin-architect/src/ui/index.ts`, `packages/plugin-architect/galerie/structure/donnees.cjs`.
-  - [ ] 1.1a Écrire `tests/sautVersLaVariable.test.ts`. Un constat de clé `cleB` sur la variable `VariableID:2:2` ouvre la collection `C2`, épingle `VariableID:2:2` et la montre. Le test échoue d'abord.
-  - [ ] 1.1b Ajouter `Index.parCle`. `noms.nom`, `noms.cle` et `suivre` passent par l'index au lieu de parcourir toutes les variables. `suivre` accepte une clé ou un identifiant.
-  - [ ] 1.1c Retirer dans `suivre` les filtres qui masquent la variable demandée, et eux seuls. Le test pose un filtre de type Number et suit une couleur.
-  - [ ] 1.1d Donner aux variables de la galerie de structure une clé différente de leur identifiant.
+  - [x] 1.1a Écrire `tests/sautVersLaVariable.test.ts`. Un constat de clé `cleB` sur la variable `VariableID:2:2` ouvre la collection `C2`, épingle `VariableID:2:2` et la montre. Le test échoue d'abord.
+  - [x] 1.1b Ajouter `Index.parCle`. `noms.nom`, `noms.cle` et `suivre` passent par l'index au lieu de parcourir toutes les variables. `suivre` accepte une clé ou un identifiant.
+  - [x] 1.1c Retirer dans `suivre` les filtres qui masquent la variable demandée, et eux seuls. Le test pose un filtre de type Number et suit une couleur.
+  - [x] 1.1d Citer dans les constats de la galerie de structure la clé des variables, déjà différente de leur identifiant.
 
 ## 2. Arrêter l'écran
 
@@ -87,16 +87,16 @@ La clé d'une carte commence par sa sorte : `constat:<id>`, `correction:<cle>`, 
 
 Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
 
-- [ ] 3.1 `implementeur` Publier dans les faits du kit la clé des variables et l'identifiant des modes (recherche, section 5).
-  - Fichiers : `packages/kit/src/controles/integrite.ts`, `packages/kit/src/controles/structure.ts`, `packages/kit/src/controles/theme.ts`, et leurs tests.
-  - [ ] 3.1a Ajouter `cle` à chaque constat de C60, C63 et C82 qui juge une variable existante, et `idDuMode` à chacun de ceux qui jugent un mode. `alias-attendu` et `texte-avec-espace` publient `idsDesModes`, un par ligne.
-  - [ ] 3.1b Ajouter `cles` à `cible-inaccessible` : les variables dont l'alias ne se lit pas, sans doublon.
-  - [ ] 3.1c Écrire un test qui parcourt la fixture d'intégrité et celle des contrôles de structure. Un constat dont le fait `variable` nomme une variable présente sans porter sa `cle` échoue.
-  - [ ] 3.1d Vérifier que l'identifiant, le texte et les exceptions gardées de chaque constat ne changent pas.
+- [x] 3.1 (7706445c) Publier dans les faits du kit la clé des variables et l'identifiant des modes (recherche, section 5).
+  - Fichiers : `packages/kit/src/controles/integrite.ts`, `packages/kit/src/controles/structure.ts`, `packages/kit/src/controles/theme.ts`, `packages/kit/src/controles/aliasEntreCollections.ts`, `packages/kit/src/controles/jeuxDeStyles.ts`, et leurs tests.
+  - [x] 3.1a Ajouter `cle` à chaque constat de C60, C63 et C82 qui juge une variable existante, et `idDuMode` à chacun de ceux qui jugent un mode. `alias-attendu` et `texte-avec-espace` publient `idsDesModes`, un par ligne.
+  - [x] 3.1b Ajouter `cles` à `cible-inaccessible` : les variables dont l'alias ne se lit pas, sans doublon.
+  - [x] 3.1c Écrire un test qui parcourt la fixture d'intégrité et celle des contrôles de structure. Un constat dont le fait `variable` nomme une variable présente sans porter sa `cle` échoue.
+  - [x] 3.1d Vérifier que l'identifiant, le texte et les exceptions gardées de chaque constat ne changent pas.
 - [ ] 3.2 `implementeur-exigeant` Désigner les variables d'un constat (recherche, section 4, 39 genres). Dépend de : 1.1, 3.1.
   - Fichiers : `packages/plugin-architect/src/ui/tokens/designation.ts` (neuf), `packages/plugin-architect/tests/designation.test.ts` (neuf). `packages/plugin-architect/src/ui/structure/lecture.ts` exporte seulement le type et la liste des genres.
   - [ ] 3.2a Écrire les repères de l'index, calculés une fois par index : identifiant par clé, par collection et nom, mode par nom dans une collection, variables d'un dossier. Un nom présent dans deux collections, sans autre indice, rend `introuvable`.
-  - [ ] 3.2b Écrire la désignation de chaque genre dans un `Record<GenreDeConstat, …>` : un genre ajouté sans désignation arrête `tsc`.
+  - [ ] 3.2b Écrire la désignation de chaque genre dans un `Record<GenreDeConstat, …>` : un genre ajouté sans désignation arrête `tsc`. `style-hors-du-groupe` ne porte pas `cle` : sa variable liée se lit par `liee`, son identifiant Figma.
   - [ ] 3.2c Réunir plusieurs constats : une entrée par variable, avec l'union de ses modes, dans l'ordre du relevé.
   - [ ] 3.2d Écrire la loi `tests/designation.test.ts` : un cas par genre, avec la désignation attendue de la section 4. Un genre sans cas échoue.
   - [ ] 3.2e Couvrir les cas limites : variable supprimée depuis l'analyse, mode supprimé, deux variables de même nom dans deux collections, fichier hors UCM, variable d'une library.
