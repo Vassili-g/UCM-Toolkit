@@ -51,7 +51,7 @@ const apiDeFigma = (): ApiDeNomsDeCalques => figma as unknown as ApiDeNomsDeCalq
 const CHAMPS_DE_REFERENCE = ['characters', 'visible', 'mainComponent'] as const;
 
 /** Où le calque vit, quand ce n'est pas le composant local de l'analyse : son nom ne se change pas d'ici. */
-function lieuInterdit(calque: CalqueRenommable): 'sous-instance' | 'maitre-distant' | null {
+export function lieuInterdit(calque: CalqueRenommable): 'sous-instance' | 'maitre-distant' | null {
   for (let courant: CalqueRenommable | null | undefined = calque; courant; courant = courant.parent) {
     if (courant.remote === true) return 'maitre-distant';
     if (courant !== calque && courant.type === 'INSTANCE') return 'sous-instance';

@@ -404,6 +404,9 @@ function alert(): Monde {
 const ATTENDUS_D_ALERT: readonly Attendu[] = [
   ['C8', 'corriger', 'variants', 'Error'],
   ['C10', 'corriger', 'tailles', 'md'],
+  // Les deux textes d'Alert n'ont pas de propriété de texte (D8) : C104 pose la question pour chacun.
+  ['C104', 'corriger', 'typographie', 'C104:Alert:Text/Description'],
+  ['C104', 'corriger', 'typographie', 'C104:Alert:Text/Titre'],
   ['C45', 'corriger', 'regles', 'renommee:type:severity'],
   ['C66', 'verifier', 'typographie', 'circle-info'],
   ['C66', 'verifier', 'typographie', 'circle-check'],

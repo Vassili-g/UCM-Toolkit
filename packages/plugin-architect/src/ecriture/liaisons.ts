@@ -42,13 +42,14 @@ import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/mod
 
 import { trouverUnePreparation, type PortDeStockage, type PreparationRangee } from '../preparations';
 import { ecrireLesNomsDeCalques, type ApiDeNomsDeCalques } from './noms-de-calques';
+import { ecrireLesTextesModifiables, type ApiDeTextesModifiables } from './textes-modifiables';
 import { ecrireLesMotsDeVariantes, type ApiDeMotsDeVariantes } from './mots-de-variantes';
 import { ecrireLesNomsDeValeurs, type ApiDeNomsDeValeurs } from './noms-de-valeurs';
 import { ecrireLesRegles } from './regles';
 import type { PortDEcritureDesRegles, ReglesSautees } from './regles';
 
 /** `sous-instance` et `maitre-distant` : un nom de calque ne s'écrit ni sous une instance ni dans un maître de library (`noms-de-calques.ts`). */
-export type MotifDeLiaisonSaute = 'objet-change' | 'fait-faux' | 'cible-introuvable' | 'erreur' | 'non-ucm' | 'sous-instance' | 'maitre-distant';
+export type MotifDeLiaisonSaute = 'objet-change' | 'fait-faux' | 'cible-introuvable' | 'erreur' | 'non-ucm' | 'sous-instance' | 'maitre-distant' | 'propriete-existante';
 
 export interface LiaisonSautee { readonly id: string; readonly motif: MotifDeLiaisonSaute }
 
@@ -402,9 +403,11 @@ export async function ecrireLeLot(corrections: readonly Correction[], options: O
   const mots = await ecrireLesMotsDeVariantes(corrections, api as unknown as ApiDeMotsDeVariantes);
   const calques = await ecrireLesNomsDeCalques(corrections, api as unknown as ApiDeNomsDeCalques);
   const expositions = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[], peutAvoirEcrit: undefined } : await ecrireLesExpositions(corrections, api);
-  const ecrites = [...expositions.ecrites, ...liaisons.ecrites, ...deliees.ecrites, ...regles.ecrites, ...noms.ecrites, ...mots.ecrites, ...calques.ecrites];
+  // Une propriété de texte (C104, P57) ne touche aucun token : elle vaut dans les deux structures. Elle passe après les noms, qu'elle relit.
+  const textes = await ecrireLesTextesModifiables(corrections, api as unknown as ApiDeTextesModifiables);
+  const ecrites = [...expositions.ecrites, ...liaisons.ecrites, ...deliees.ecrites, ...regles.ecrites, ...noms.ecrites, ...mots.ecrites, ...calques.ecrites, ...textes.ecrites];
   // Une création de règles interrompue qui a pu laisser un bloc, ou un renommage interrompu, ferme aussi son lot : sans point, le reste partagerait la frontière de l'écriture suivante.
-  if (ecrites.length > 0 || expositions.peutAvoirEcrit || calques.peutAvoirEcrit || regles.peutAvoirEcrit) {
+  if (ecrites.length > 0 || expositions.peutAvoirEcrit || calques.peutAvoirEcrit || regles.peutAvoirEcrit || textes.peutAvoirEcrit) {
     try {
       api.commitUndo();
     } catch {
@@ -412,7 +415,7 @@ export async function ecrireLeLot(corrections: readonly Correction[], options: O
     }
   }
   return {
-    ecrites, sautees: [...visees.map(({ id }) => ({ id, motif: 'non-ucm' as const })), ...liaisons.sautees, ...deliees.sautees, ...regles.sautees, ...noms.sautees, ...mots.sautees, ...calques.sautees, ...expositions.sautees],
-    ...(regles.peutAvoirEcrit || calques.peutAvoirEcrit || expositions.peutAvoirEcrit ? { peutAvoirEcrit: true as const } : {}), ...(calques.calques > 0 ? { calques: calques.calques } : {}),
+    ecrites, sautees: [...visees.map(({ id }) => ({ id, motif: 'non-ucm' as const })), ...liaisons.sautees, ...deliees.sautees, ...regles.sautees, ...noms.sautees, ...mots.sautees, ...calques.sautees, ...expositions.sautees, ...textes.sautees],
+    ...(regles.peutAvoirEcrit || calques.peutAvoirEcrit || expositions.peutAvoirEcrit || textes.peutAvoirEcrit ? { peutAvoirEcrit: true as const } : {}), ...(calques.calques > 0 ? { calques: calques.calques } : {}),
   };
 }

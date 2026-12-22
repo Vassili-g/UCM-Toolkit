@@ -36,7 +36,7 @@ import { poserLesProprietesDesPieces } from '../contract/proprietesDesPieces';
 import type { LiaisonsDesPieces } from '../contract/proprietesDesPieces';
 import type { RenvoiDePiece } from '../contract/renvoisDesPieces';
 import { collidingVariantAxes, extractContractPropertyModel, normalizePropKey } from '../contract/parsers';
-import { lesValeursDeVariantConfondues, pointDesValeursConfondues } from './proprietesEtEtats';
+import { lesValeursDeVariantConfondues, pointDesValeursConfondues, poserLesReglagesDesDefauts } from './proprietesEtEtats';
 import type { ContractPropertyModel, ValeursConfondues } from './proprietesEtEtats';
 import {
   buildContractPropertySurface,
@@ -54,6 +54,7 @@ import {
 import type { ModeleDeSurface, PropExposee, SurfaceEnAttente } from '../contract/propertySurface';
 import { mergeBooleanDescriptions } from '../contract/mergeBooleanDescriptions';
 import { mergeEnumDefaults } from '../contract/mergeEnumDefaults';
+import { reglageDeLInstance } from '../contract/extractSamples';
 import { extractPropertyBindingsParEtapes } from '../contract/propertyBindings';
 import type { AppliedPropertyValues, PropertyBindingScan } from '../contract/propertyBindings';
 import { mergeIconRules, nouveauSuivi } from '../contract/mergeIconRules';
@@ -337,6 +338,36 @@ export async function nomsDesDefautsDInstanceSwap(
     // Un arbre illisible laisse ses valeurs préférées sans nom.
   }
   return noms;
+}
+
+/**
+ * Le réglage de l'instance que chaque prop d'échange pose dans le variant de référence (D24, forme 15.2), par clé de prop. Le calque
+ * se désigne par la liaison `mainComponent` que `extractPropertyBindings` a relevée, et le réglage se lit comme les `args` d'une
+ * dépendance (`reglageDeLInstance`) : ses props sont celles que le contrat de ce composant publie, et une instance sans composant
+ * contracté n'a pas de réglage. Une prop liée à plusieurs calques garde le premier, dans l'ordre du document.
+ */
+async function reglagesDesDefautsDEchange(
+  reference: ComponentNode,
+  liaisons: readonly PropertyBindingScan['bindings'][number][],
+  composed: ComposedMatrixScan['composed'],
+  mainByInstanceId: ComposedMatrixScan['mainByInstanceId'],
+  propertySurfaces: ComposedMatrixScan['propertySurfaces'],
+): Promise<Map<string, { composant: string; args: Record<string, string | boolean> }>> {
+  const reglages = new Map<string, { composant: string; args: Record<string, string | boolean> }>();
+  const visees = liaisons.filter(({ target, variantNodeId }) => target === 'mainComponent' && variantNodeId === reference.id);
+  if (visees.length === 0) return reglages;
+  const instances = new Map<string, InstanceNode>();
+  for (const noeud of getAllNodes(reference, [], avecArretAuxPieces(composed))) {
+    await respirerSiBesoin();
+    if (noeud.type === 'INSTANCE') instances.set(noeud.id, noeud);
+  }
+  for (const { prop, nodeId } of visees) {
+    const instance = instances.get(nodeId);
+    if (!instance || reglages.has(prop)) continue;
+    const reglage = await calculerParTranches(reglageDeLInstance(instance, composed, mainByInstanceId, propertySurfaces));
+    if (reglage) reglages.set(prop, reglage);
+  }
+  return reglages;
 }
 
 /**
@@ -991,6 +1022,7 @@ async function calculerUnProprietaire(
         for (const cle of retirees) exposees.taillesDIcones.delete(cle);
         exposees.posees = exposees.posees.filter(({ cle }) => !retirees.includes(cle));
       }
+      poserLesReglagesDesDefauts(props, await reglagesDesDefautsDEchange(referenceComponent, propertyBindings, composed, mainByInstanceId, propertySurfaces));
       warningCursor = warnings.length;
       for (const variant of extracted.variants) {
         await respirerSiBesoin();

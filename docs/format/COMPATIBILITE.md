@@ -30,7 +30,7 @@ seul paquet. Le seul lien mécanique est la fenêtre de lecture ci-dessous.
 `VERSION_CONTRAT_MINIMALE` et `VERSION_CONTRAT_MAXIMALE`
 (`packages/kit/src/lecteurs/version-contrat.mjs`) portent la plage que les
 lecteurs acceptent : chaque version de la majeure courante et la dernière de la
-majeure précédente (14.0 à 15.1 pour la 15.1). Tout ce qui en sort
+majeure précédente (14.0 à 15.2 pour la 15.2). Tout ce qui en sort
 est refusé **dans les deux sens**, parce que le geste correctif n'appartient pas
 à la même personne.
 
@@ -58,7 +58,7 @@ Une majeure qui change ce que les lecteurs doivent comprendre (la 15.0 en est le
 
 L'ordre tient parce que la fenêtre accueille la majeure précédente. Sans elle, l'étape 2 refuserait le contrat encore en place et bloquerait toute fusion jusqu'à l'étape 4. Publier le plugin avant les paquets ferait refuser le réexport, lu comme une version `recent`. Un contrat de la majeure précédente garde son verdict `ok` jusqu'au réexport, et la borne basse monte d'un cran à la majeure suivante, pas avant.
 
-Une mineure de classe 1 (la 15.1 en est le cas) suit le même ordre sans l'étape 2 : le plugin qui la produit serait refusé comme `recent` tant que le kit ne la lit pas. La borne basse ne bouge pas, et un contrat de la mineure précédente garde son verdict `ok` jusqu'au réexport.
+Une mineure de classe 1 (la 15.1 et la 15.2 en sont le cas) suit le même ordre sans l'étape 2 : le plugin qui la produit serait refusé comme `recent` tant que le kit ne la lit pas. La borne basse ne bouge pas, et un contrat de la mineure précédente garde son verdict `ok` jusqu'au réexport.
 
 ## Les douze classes de changement
 

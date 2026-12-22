@@ -223,6 +223,25 @@ function* argumentsOf(
   }
 }
 
+/**
+ * La surface publique du composant qu'une instance pose.
+ *
+ * `propertySurfaces` est l'unique autorité sur la surface publique d'une
+ * dépendance : elle est construite du même geste que l'export
+ * autonome de cette dépendance. Un owner absent de l'index laisse donc la
+ * dépendance sans `args`, plutôt qu'une surface fabriquée ici.
+ */
+function surfaceDeLInstance(
+  instance: InstanceNode,
+  mainByInstanceId: ReadonlyMap<string, ComponentNode>,
+  propertySurfaces: DependencyPropertySurfaces,
+): DependencyPropertySurface | null {
+  const main = mainByInstanceId.get(instance.id);
+  if (!main) return null;
+  const owner = main.parent?.type === 'COMPONENT_SET' ? main.parent : main;
+  return propertySurfaces.get(owner.id) ?? null;
+}
+
 /** Ce qu'une instance applique, et les calques dont `args` répond déjà. */
 type InstanceArguments = {
   args: Record<string, string | boolean>;
@@ -260,6 +279,24 @@ function* instanceArguments(
   );
 
   return { args, viaProps };
+}
+
+/**
+ * Le réglage d'une instance : le nom de son composant propriétaire et ses valeurs appliquées, aux clés publiques du contrat de ce
+ * composant, avec la lecture exacte d'`args` (`instanceArguments`). Rien sans maître lu ni surface indexée : le réglage ne se
+ * fabrique pas depuis `componentProperties` seul.
+ */
+export function* reglageDeLInstance(
+  instance: InstanceNode,
+  composed: ComposedInstances,
+  mainByInstanceId: ReadonlyMap<string, ComponentNode>,
+  propertySurfaces: DependencyPropertySurfaces,
+): Generator<void, { composant: string; args: Record<string, string | boolean> } | undefined> {
+  const main = mainByInstanceId.get(instance.id);
+  const surface = surfaceDeLInstance(instance, mainByInstanceId, propertySurfaces);
+  if (!main || !surface) return undefined;
+  const { args } = yield* instanceArguments(instance, surface, composed, mainByInstanceId);
+  return { composant: ownerComponentName(main), args };
 }
 
 /**
@@ -495,16 +532,7 @@ function* dependencySamples(
   const index = yield* indexSampleDependencies(source.component, composed);
   if (index.entries.length === 0) return [];
 
-  // `propertySurfaces` est l'unique autorité sur la surface publique d'une
-  // dépendance : elle est construite du même geste que l'export
-  // autonome de cette dépendance. Un owner absent de l'index laisse donc la
-  // dépendance sans `args`, plutôt qu'une surface fabriquée ici.
-  const surfaceOf = (instance: InstanceNode): DependencyPropertySurface | null => {
-    const main = mainByInstanceId.get(instance.id);
-    if (!main) return null;
-    const owner = main.parent?.type === 'COMPONENT_SET' ? main.parent : main;
-    return propertySurfaces.get(owner.id) ?? null;
-  };
+  const surfaceOf = (instance: InstanceNode) => surfaceDeLInstance(instance, mainByInstanceId, propertySurfaces);
 
   const echantillons = new Map<string, SampleInstance>();
   const racines: SampleInstance[] = [];

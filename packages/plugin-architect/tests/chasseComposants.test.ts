@@ -183,7 +183,8 @@ async function analyser(monde: Monde): Promise<Resultat> {
 
 const codes = (r: Resultat): string[] => r.final.constats.map((c: Constat) => c.code);
 const sans = (r: Resultat, ...liste: string[]): Constat[] => r.final.constats.filter((c: Constat) => liste.includes(c.code));
-const ATraiter = (r: Resultat): string[] => r.final.constats.filter((c: Constat) => c.type !== 'info').map((c: Constat) => `${c.code}:${JSON.stringify(c.faits)}`);
+// C104 (un texte sans propriété de texte) juge le contrat de texte, que ces composants de chasse ne décrivent pas : la chasse juge les couleurs, les tailles et les variants.
+const ATraiter = (r: Resultat): string[] => r.final.constats.filter((c: Constat) => c.type !== 'info' && c.code !== 'C104').map((c: Constat) => `${c.code}:${JSON.stringify(c.faits)}`);
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // Les composants justes : aucun constat à traiter

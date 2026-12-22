@@ -15,6 +15,17 @@ et l'attribut natif homonyme sort de la surface native.
 
 Comment le repository retire-t-il de la surface native un attribut qui porte le nom d'une prop du contrat ?
 
+## Écriture par défaut
+
+Avec l'adaptateur TypeScript, déclarer les props du contrat dans un type
+`<identifiant>PropsDuContrat`. L'interface `<identifiant>Props` étend ce type
+et la surface native privée de ses clés :
+
+`interface ButtonProps extends ButtonPropsDuContrat, Omit<ButtonHTMLAttributes<HTMLButtonElement>, keyof ButtonPropsDuContrat> {}`
+
+`Omit` ne reçoit aucun nom écrit à la main : une prop ajoutée au contrat sort
+de la surface native sans autre geste.
+
 ## Preuve
 
 Le contrôle de types du repository.

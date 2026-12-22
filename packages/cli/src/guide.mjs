@@ -157,6 +157,26 @@ function iconesUtilisees(contrat) {
 }
 
 /**
+ * Le réglage par défaut des échanges que le contrat règle (15.2), celui de l'hôte puis de chaque pièce : une ligne par prop
+ * `instance-swap` à `defaultArgs`, le composant du `default` puis ses valeurs, aux clés du contrat de ce composant.
+ */
+function lignesDesReglagesDeDefaut(contrat) {
+  const proprietaires = [
+    ["", contrat],
+    ...Object.keys(estObjet(contrat?.pieces) ? contrat.pieces : {}).map((cle) => [`${cle}.`, contratDeLaPiece(contrat, cle)]),
+  ];
+  const lignes = [];
+  for (const [prefixe, proprietaire] of proprietaires) {
+    for (const [nom, prop] of Object.entries(estObjet(proprietaire?.props) ? proprietaire.props : {})) {
+      if (!estObjet(prop) || prop.type !== "instance-swap" || !estObjet(prop.defaultArgs) || typeof prop.default !== "string") continue;
+      const valeurs = Object.entries(prop.defaultArgs).map(([cle, valeur]) => `${cle} \`${valeur}\``);
+      if (valeurs.length > 0) lignes.push(`- \`${prefixe}${nom}\` : ${[prop.default, ...valeurs].join(", ")}.`);
+    }
+  }
+  return lignes;
+}
+
+/**
  * Le contexte qui complète le contrat cible : limites constatées par l'export,
  * puis API et échantillons des dépendances directes.
  *
@@ -175,6 +195,10 @@ function extraction(contrat, contratsParNom) {
   const diagnostics = lignesDeDiagnostics(contrat);
   if (diagnostics.length > 0) {
     lignes.push("Ce que l'export n'a pas su décrire, à rapporter au développeur :", "", ...diagnostics, "");
+  }
+  const reglages = lignesDesReglagesDeDefaut(contrat);
+  if (reglages.length > 0) {
+    lignes.push("Réglage par défaut des échanges, à appliquer au composant du `default` :", "", ...reglages, "");
   }
 
   for (const nom of dependancesDuContrat(contrat)) {
@@ -218,8 +242,9 @@ function aidesDuContrat(caracteristiques, catalogue, conventions) {
 
   for (const aide of employees) {
     const section = conventions?.sections.get(aide.nom);
-    // Sans CSS, le repository écrit `ecritures-par-defaut: non` : la question lui revient.
-    const sansReponse = aide.ancrage || (aide.nom === "resolution-token" && !ecrituresParDefaut);
+    // Hors de TypeScript et CSS, le repository écrit `ecritures-par-defaut: non` :
+    // la question d'une aide lui revient, et `resolution-token` lui rend son sens.
+    const sansReponse = aide.ancrage || (!ecrituresParDefaut && (aide.question !== "" || aide.nom === "resolution-token"));
     if (sansReponse && !(section && section.texte !== "")) {
       nonTranches.push(`- **${aide.nom}** : ${(aide.question || aide.sens).replace(/\s*\n\s*/g, " ")}`);
       continue;

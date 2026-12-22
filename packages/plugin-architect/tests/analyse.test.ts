@@ -167,7 +167,8 @@ test('le provisoire part après les contrôles du kit, le moteur part avec le ca
   const codes = final.constats.map(({ code }) => code);
   assert.deepEqual(final.constats.slice(0, provisoire.constats.length).map(({ id }) => id), provisoire.constats.map(({ id }) => id));
   // Les deux C25 viennent des corrections (E5.2) : le fond blanc de Root et la plage grise de Label n'ont pas de token ; C25 ne jugeait avant que les layers `title`.
-  assert.deepEqual(codes, ['C64', 'C43', 'C44', 'C25', 'C25'], 'contrôle du kit, règles (C43), moteur, puis les constats que les corrections ajoutent');
+  // C104 suit les contrôles du kit : le texte de la fixture n'a pas de propriété de texte.
+  assert.deepEqual(codes, ['C64', 'C104', 'C43', 'C44', 'C25', 'C25'], 'contrôle du kit, texte sans propriété (C104), règles (C43), moteur, puis les constats que les corrections ajoutent');
   assert.deepEqual(provisoire.ignores, ['C64:Label:sans-style'], 'le provisoire dit déjà quels constats sont ignorés');
   assert.deepEqual(provisoire.constats.map(({ code }) => code), ['C64']);
 
@@ -1500,8 +1501,8 @@ test('chaque contrôle du kit ouvre son étape et porte l’avance de son seul c
       const etapes = avec.mesure!.etapes.filter(({ nom }) => nom.startsWith('controle-'));
       assert.deepEqual(etapes.map(({ nom }) => nom), [...attendu.map(([nom]) => nom), 'controle-fusion']);
       assert.deepEqual(etapes.slice(0, -1).map(({ nom, ms }) => [nom, ms]), attendu.map(([nom, ms]) => [nom, ms]));
-      // C41 libre relit les liaisons pour les suppressions prouvées. La fusion lit `releve.variants` une fois, pour les identifiants de variants du moteur ; C88 (8.3) la lit une seconde fois dans un fichier UCM, le seul où il juge, et C92 y lit le catalogue pour proposer le token de l'hôte (P41, lot 2.4) ; le nommage des calques (C89 à C91) lit le relevé et, en fichier UCM, le catalogue pour les noms d'élément.
-      assert.equal(etapes.at(-1)!.ms, architecture === 'ucm' ? 54 : 21);
+      // C41 libre relit les liaisons pour les suppressions prouvées. La fusion lit `releve.variants` une fois, pour les identifiants de variants du moteur ; C88 (8.3) la lit une seconde fois dans un fichier UCM, le seul où il juge, et C92 y lit le catalogue pour proposer le token de l'hôte (P41, lot 2.4) ; le nommage des calques (C89 à C91) lit le relevé et, en fichier UCM, le catalogue pour les noms d'élément ; C104 lit les variants du relevé.
+      assert.equal(etapes.at(-1)!.ms, architecture === 'ucm' ? 61 : 28);
       assert.ok(new Set(attendu.map(([, ms]) => ms)).size > 1 && attendu.some(([, ms]) => ms > 0), 'la fixture distingue les contrôles');
       // Le moteur court pendant le catalogue et les contrôles (16.9) : sa phase s'ouvre à la première cession, que le budget place.
       const phases = avec.mesure!.phases!.map(({ nom }) => nom);

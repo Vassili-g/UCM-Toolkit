@@ -16,7 +16,7 @@ plage. Tout écart hors plage est refusé dans les deux sens, parce que le geste
 correctif n'appartient pas à la même personne : un contrat plus ancien se répare
 par un réexport, un contrat plus récent par une adaptation des lecteurs.
 
-**La version courante est la 15.1**, et `CONTRACT_VERSION`
+**La version courante est la 15.2**, et `CONTRACT_VERSION`
 (`packages/kit/src/format/version.ts`) en est le seul endroit où elle s'écrit.
 Une plage ouverte chez un consommateur reste un choix explicite et
 **temporaire** : la laisser survivre à sa migration ferait rentrer en silence un
@@ -405,6 +405,31 @@ exposée existe sur l'hôte : `axesAtteignables` et `axesExposes` ne lisent que 
 props qui portent une `source`.
 
 **Ce qui ne change pas** : les champs de la 15.0 gardent leur nom et leur forme.
+
+---
+
+## 15.2
+
+Le défaut d'un échange publie le réglage de son instance. Le `default` d'une prop
+`instance-swap` ne nommait que le composant (`"Icon"`) : le glyphe et la taille de
+l'icône posée par défaut ne se lisaient que dans l'échantillon, et une
+reconstruction à froid les figeait sans prop pour les changer.
+
+1. **`defaultArgs` porte le réglage de l'instance par défaut.** Classe 1, ajout d'un
+   champ optionnel sur une prop `instance-swap`, de l'hôte ou d'une pièce. C'est un
+   objet de textes et de booléens, de la forme d'`args` d'un échantillon : une clé par
+   prop que le contrat du composant `default` publie, sous la clé de ce contrat. Il
+   est absent quand l'instance n'a aucune prop publiée, quand son composant n'est pas
+   celui que `default` nomme, ou quand le contrat de ce composant manque à l'export.
+   Un lecteur 15.1 qui ignore le champ lit le même défaut qu'avant : il rend le
+   composant avec les défauts de la dépendance, comme jusqu'ici. Une prop exposée
+   d'une pièce (`source`) porte le même `defaultArgs` que sa cible.
+
+La fenêtre de lecture porte la 14.0, la 15.0, la 15.1 et la 15.2 : une mineure s'y
+ajoute sans en refermer la borne basse. Le kit en premier, puis le plugin qui produit
+la 15.2 (COMPATIBILITE.md).
+
+**Ce qui ne change pas** : les champs de la 15.1 gardent leur nom et leur forme.
 
 ---
 

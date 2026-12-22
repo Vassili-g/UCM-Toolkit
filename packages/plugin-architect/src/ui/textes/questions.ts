@@ -30,6 +30,9 @@ export const TEXTES_QUESTIONS = {
     plusTard: 'Plus tard',
     // C32, un mot du nom d'un token que le kit ne reconnaît pas (P55) : la valeur de variante qu'il désigne.
     boutonRetenir: 'Retenir',
+    // C104, un texte sans propriété de texte (P57) : le titre de l'encart, et la ligne que la réponse « modifiable » tire.
+    choixDuTexte: 'Ce texte',
+    texteSeraModifiable: (layer: string): string => `Le texte ${layer} sera modifiable.`,
     colonneToken: 'Token',
     choixDesigne: 'Désigne',
     aucuneValeur: 'Aucune valeur, un mot de description qu’Architect ne vérifie pas',

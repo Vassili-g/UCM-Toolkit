@@ -266,6 +266,8 @@ même signification : **aucun défaut publié**, jamais « inconnu ».
 
 Un `default` publié s'applique tel quel ; son absence laisse le choix au développeur. Le `default` d'une prop `instance-swap` nomme un composant, jamais un identifiant Figma.
 
+**Le réglage du défaut d'un échange (`defaultArgs`, 15.2).** Une prop `instance-swap` de l'hôte ou d'une pièce publie aussi `defaultArgs` : les valeurs que l'instance par défaut porte dans le variant de référence, une par prop que le contrat du composant `default` publie, sous la clé de ce contrat. Il a la forme d'`args` d'un échantillon : une valeur d'enum, un booléen, un texte, ou le nom d'un composant échangé à l'intérieur, et il garde les valeurs égales au `default` de la dépendance, comme `args`. Sans `defaultArgs`, le développeur rend le composant avec les défauts de la dépendance. Le champ est absent quand l'instance n'a aucune prop publiée, quand elle ne pose pas le composant que `default` nomme, ou quand le contrat de ce composant manque à l'export. Une prop exposée (`source`) porte le même `defaultArgs` que sa cible. `ucm check` refuse une clé que le contrat de la dépendance ne publie pas, et une valeur qu'il n'admet pas.
+
 Le défaut d'un axe **se déclare** : `@default` avec la cible `color.secondary`
 dans le calque `prop` de la règle. Sans cette règle, l'axe ne publie aucun
 défaut. Ce que Figma appelle le `defaultValue` d'une variant property est le
@@ -1477,7 +1479,7 @@ struct, appartient au repository ; le contrat ne nomme aucune stack. Le contrat
 décrit une **API unifiée** : les props d'un composant interne exposé
 appartiennent au composant et nomment leur `source`.
 
-Exemple Button, sortie du moteur 15.1 sur une capture de Button, réduite à deux
+Exemple Button, sortie du moteur 15.2 sur une capture de Button, réduite à deux
 variants sur 90 (deux états d'une couleur), à l'icône de gauche, à une des trois
 pertes de `.Ring` et à trois rôles de `rendering`. `.sizeWrapperButton` porte
 les tailles, les icônes et le libellé ; `.Ring` dessine l'anneau de focus.
@@ -1485,7 +1487,7 @@ les tailles, les icônes et le libellé ; `.Ring` dessine l'anneau de focus.
 ```json
 {
   "name": "Button",
-  "meta": { "contractVersion": "15.1", "exportedAt": "…",
+  "meta": { "contractVersion": "15.2", "exportedAt": "…",
             "figma": { "fileName": "…", "nodeId": "3:122", "componentKey": "…" },
             "coverage": { "portable": "partial" },
             "diagnostics": [{ "code": "UCM_PORTABLE_PROJECTION_WARNING", "severity": "warning",

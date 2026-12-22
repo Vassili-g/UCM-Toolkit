@@ -84,7 +84,8 @@ export function avertissements(conventions, chemin, racine, catalogue) {
   if (!conventions) return [];
   const ou = relative(racine, chemin).split("\\").join("/");
   const anomalies = [...conventions.anomalies];
-  if (conventions.controles.length > 0 && !conventions.sections.has("controles")) {
+  // L'écriture par défaut de `controles` répond à sa question ; sans elle, la ligne de tête n'y répond pas.
+  if (conventions.controles.length > 0 && !conventions.sections.has("controles") && !conventions.ecrituresParDefaut) {
     const commandes = conventions.controles.map((commande) => `\`${commande}\``).join(", ");
     anomalies.push(`Le texte de tête nomme ${commandes} par « Contrôle : » : la ligne s'applique à l'aide \`composant\` et ne répond pas à la question \`controles\`, qui attend une section \`## controles\`.`);
   }

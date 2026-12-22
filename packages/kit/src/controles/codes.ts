@@ -1,5 +1,5 @@
 /**
- * Le catalogue des codes de constat : la seule liste des `C7` à `C103` que les contrôles du kit et ceux d'UCM Architect rendent.
+ * Le catalogue des codes de constat : la seule liste des `C7` à `C104` que les contrôles du kit et ceux d'UCM Architect rendent.
  *
  * Chaque code y figure une fois. `Constat.code` ne prend que ces valeurs : un code absent d'ici ne compile pas, et
  * `tests/codesDesConstats.test.ts` relève les codes écrits dans `packages/kit/src/` et `packages/plugin-architect/src/` pour exiger
@@ -90,6 +90,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C101', familles: ['export'], types: ['verifier'], sens: 'Une surcharge de pièce traverse des calques frères homonymes.', structureLibre: true },
   { code: 'C102', familles: ['export'], types: ['verifier'], sens: 'Un échange propre à une pièce ne désigne aucun composant nommé.', structureLibre: true },
   { code: 'C103', familles: ['export'], types: ['verifier'], sens: 'Une perte de réglage ou de peinture assemblée sur une pièce ne possède aucun autre constat dédié.', structureLibre: true },
+  { code: 'C104', familles: ['typographie'], types: ['corriger', 'verifier'], sens: 'Un calque de texte du composant n’a pas de propriété de texte : le contrat ne le rend pas modifiable, et le designer dit s’il doit l’être ou rester fixe.', structureLibre: true },
 ] as const satisfies readonly EntreeDuCatalogue[];
 
 export type CodeDeConstat = (typeof CODES_DES_CONSTATS)[number]['code'];

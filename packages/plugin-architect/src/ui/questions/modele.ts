@@ -124,6 +124,9 @@ const reponseDe = (candidat: { readonly cle?: string; readonly nom: string }): s
 /** C32 et C22 regroupé demandent de ranger un mot pour une valeur de variante. */
 export const estUneQuestionDeMot = (constat: Constat): boolean => (constat.code === 'C32' && constat.faits.motif === 'mot-inconnu') || (constat.code === 'C22' && constat.faits.motif === 'mot-de-variante');
 
+/** C104 : le texte sans propriété de texte demande s'il doit être modifiable ou rester fixe. */
+export const estUneQuestionDeTexte = (constat: Constat): boolean => constat.code === 'C104';
+
 /**
  * Le composant qui porte la valeur d'un candidat de C32 : la clé `<jeu de la pièce>/<propriété>\u0000<valeur>` nomme la pièce (`.Cellule/Selected`),
  * une clé sans « / » dit une propriété de l'hôte. Le dernier « / » coupe : un nom de propriété qui en porte un se lirait comme une pièce.
@@ -172,6 +175,24 @@ function questionDeMot(constat: Constat, id: string, candidats: readonly { reado
     principal: { libelle: T.boutonRetenir, reponse: recommande === undefined ? '' : reponseDe(recommande) }, autres: [],
     ...(recommande === undefined ? { aChoisir: true as const } : {}),
     reponseEnTexte: (correction) => correction.apres.cle === '' ? T.motDecoratif(mot) : T.motDesigne(mot, correction.apres.nom, composantDeLaReponse(correction.apres.cle, contexte.composant)),
+    proche: false, groupe: null,
+  };
+}
+
+/**
+ * La question d'un texte sans propriété de texte (C104) : deux réponses, aucune cochée d'avance. « Ce texte doit être modifiable » tire une correction ;
+ * « Ce texte reste toujours le même » range la carte parmi les gardés (`questions/index.ts`), sans correction.
+ */
+function questionDeTexte(constat: Constat, id: string, candidats: readonly { readonly cle?: string; readonly nom: string }[], contexte: ContexteDeQuestions): CarteDeQuestion | null {
+  const calque = texte(constat.faits.calque);
+  if (calque === null || candidats.length === 0) return null;
+  const mentions: Mention[] = [];
+  const citer = (mention: Mention): string => { mentions.push(mention); return citationDeMention(mentions.length - 1); };
+  const noms = constat.variants.map((variant) => contexte.variants.find((candidat) => candidat.id === variant)?.nom ?? variant);
+  return {
+    id, constat, mentions, origine: null, lieu: lieuDeVariantes(contexte, noms), indice: null, titre: [calque], titreEnTexte: calque, meta: '',
+    principal: { libelle: T.boutonRetenir, reponse: '' }, autres: [], aChoisir: true,
+    reponseEnTexte: () => T.texteSeraModifiable(citer(layerDe(constat, calque, 'TEXT'))),
     proche: false, groupe: null,
   };
 }
@@ -307,6 +328,7 @@ export function carteDeQuestion(constat: Constat, contexte: ContexteDeQuestions)
   const { question } = constat;
   if (!question) return null;
   if (estUneQuestionDeMot(constat)) return finirLaCarte(questionDeMot(constat, question.id, question.candidats, contexte), contexte);
+  if (estUneQuestionDeTexte(constat)) return finirLaCarte(questionDeTexte(constat, question.id, question.candidats, contexte), contexte);
   if (constat.code === 'C12' || constat.code === 'C13') return finirLaCarte(questionDeNom(constat, question.id, question.candidats, contexte), contexte);
   if (constat.code === 'C16' && question.indice !== undefined) {
     const etat = questionDEtat(constat, question.id, question.candidats, question.indice, contexte);

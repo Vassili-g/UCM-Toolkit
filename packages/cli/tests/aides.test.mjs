@@ -14,13 +14,8 @@ const DOSSIER = new URL("../aides/", import.meta.url);
 
 /** Les aides qui répondent à un ancrage du repository : elles n'ont pas d'écriture par défaut. */
 const ANCRAGES = [
-  "attributs-natifs",
-  "chargement-feuilles",
-  "controles",
-  "focus-clavier",
   "icone-composant",
   "identifiants",
-  "portee-mode",
 ];
 
 /** Une aide lue : son en-tête à deux clés plates, et les titres de ses sections. */
@@ -68,10 +63,10 @@ test("chaque quand nomme une caractéristique", () => {
   assert.deepEqual(AIDES.filter((aide) => !IDENTIFIANTS.includes(quandDe(aide))).map(({ fichier }) => fichier), []);
 });
 
-test("une aide porte Sens, Écriture par défaut et Preuve dans cet ordre ; un ancrage n'a pas d'écriture", () => {
+test("une aide porte Sens, Question facultative, Écriture par défaut et Preuve dans cet ordre ; un ancrage n'a pas d'écriture", () => {
   assert.deepEqual(ANCRAGES.filter((nom) => !AIDES.some((aide) => aide.nom === nom)), [], "ancrage sans fichier");
   for (const aide of AIDES) {
-    const attendues = ANCRAGES.includes(aide.nom) ? (aide.sections.includes("Question") ? ["Sens", "Question", "Preuve"] : ["Sens", "Preuve"]) : ["Sens", "Écriture par défaut", "Preuve"];
+    const attendues = ANCRAGES.includes(aide.nom) ? (aide.sections.includes("Question") ? ["Sens", "Question", "Preuve"] : ["Sens", "Preuve"]) : (aide.sections.includes("Question") ? ["Sens", "Question", "Écriture par défaut", "Preuve"] : ["Sens", "Écriture par défaut", "Preuve"]);
     assert.deepEqual(aide.sections, attendues, aide.fichier);
   }
 });

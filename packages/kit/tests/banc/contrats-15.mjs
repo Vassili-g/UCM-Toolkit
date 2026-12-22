@@ -2,7 +2,7 @@
  * Fabriques de contrats 15.x du banc des pièces internes.
  *
  * Elles écrivent un contrat valide en quelques lignes, avant que le moteur ne
- * publie la 15.0. `meta.contractVersion` vaut « 15.1 » en dur, la version que le
+ * publie la 15.0. `meta.contractVersion` vaut « 15.2 » en dur, la version que le
  * schéma sert : ces contrats n'emploient pas `CONTRACT_VERSION`, que le banc ne doit pas suivre en silence.
  * Aucun contrat n'a de `structure.sizes` (FORME-CONTRAT-15, §2.6).
  *
@@ -10,7 +10,7 @@
  * suivant. Les noms (`Hublot`, `.Volet`, `Groupe`, `.Segment`) sont inventés.
  */
 
-export const VERSION_15 = "15.1";
+export const VERSION_15 = "15.2";
 
 const CODE_PERTE = "UCM_PORTABLE_PROJECTION_WARNING";
 

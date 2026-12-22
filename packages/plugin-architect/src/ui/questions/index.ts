@@ -11,6 +11,7 @@ import { morceauxAvecMentions, versLesMorceaux } from '../ignores/modele';
 import { TEXTES } from '../textes';
 import { reponsesDuGroupe, type GroupeDeQuestions } from './modele';
 import { carteDeQuestionCommune, layersDuGroupe } from './carte';
+import { REPONSE_FIXE } from '../../textesSansPropriete';
 export { carteDeQuestionCommune } from './carte';
 
 const T = TEXTES.questionsDuComposant;
@@ -68,7 +69,12 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
           if (carte.saisie !== undefined) {
             const valeur = saisies.get(carte.id) ?? '';
             if (valeur.trim() !== '') options.repondre(carte.id, valeur);
-          } else if (carte.aChoisir !== true || choix.has(carte.id)) for (const demande of reponsesDuGroupe(groupe, choix.get(carte.id) ?? carte.principal.reponse)) options.repondre(demande.question, demande.reponse);
+          } else if (carte.aChoisir !== true || choix.has(carte.id)) {
+            const reponse = choix.get(carte.id) ?? carte.principal.reponse;
+            // C104 : « Ce texte reste toujours le même » range la carte parmi les gardés ; aucune réponse ne part au sandbox.
+            if (carte.constat.code === 'C104' && reponse === REPONSE_FIXE) options.garder?.(groupe.cartes.map((membre) => membre.constat));
+            else for (const demande of reponsesDuGroupe(groupe, reponse)) options.repondre(demande.question, demande.reponse);
+          }
         } else if (id === 'annuler') for (const membre of groupe.cartes) options.annuler(membre.id);
         else if (id === 'selectionner') options.selectionner(layersDuGroupe(groupe));
         else if (id === ACTIONS_DE_CARTE.garder) options.garder?.(groupe.cartes.map((membre) => membre.constat));

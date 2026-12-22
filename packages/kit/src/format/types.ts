@@ -90,6 +90,12 @@ export type InstanceSwapProp = PropMeta & {
   type: 'instance-swap';
   /** Nom du composant choisi par défaut : celui de son component set, ou le sien s'il n'appartient à aucun. */
   default?: string;
+  /**
+   * Le réglage de l'instance par défaut (15.2) : les valeurs que ses propriétés de composant portent dans le variant de référence,
+   * aux clés publiques du contrat du composant `default`, avec la forme de `args` d'un échantillon. Chaque clé est une prop que ce
+   * contrat publie. Absent quand l'instance n'a aucune propriété publiée, ou n'est pas celle du composant `default`.
+   */
+  defaultArgs?: Record<string, string | boolean>;
   preferredValues?: PreferredComponentValue[];
   /**
    * Nombre de valeurs préférées que Figma déclare et que `preferredValues` ne nomme pas (15.1). Absent quand il vaudrait 0 ;

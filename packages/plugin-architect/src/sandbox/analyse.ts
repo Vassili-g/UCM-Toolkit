@@ -89,6 +89,7 @@ import type { CauseDePartielle, CauseDePeremption, DemandeDAnalyse, DetailDePere
 import type { IdentiteDAnalyse, OrigineDeSelection } from '../messages/commun';
 import { constatsDeRegles, internesAPoser, lireLesRegles, retenirLesModeles, type ReleveDesRegles } from '../regles';
 import { lireLeReleve, type IssueDuReleve } from '../releveDuComposant';
+import { controlerLesTextesSansPropriete } from '../textesSansPropriete';
 import { lireLesLibrariesAuClic } from './anticipation';
 import { capturerSiDemande, PROPRIETES_DE_STYLE } from './capture';
 import { lireLaDeclaration } from './commun';
@@ -2638,7 +2639,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       const contrasteDeLaPiece = estUnePiece && couleursJugees && occurrencesJugees && contexteDHote
         ? await calculerParEtapes(controlerLeContrasteDeLaPieceParEtapes(releve, catalogue, { niveau, hote: contexteDHote, couleurs: { verdicts: couleursJugees, occurrences: occurrencesJugees } }), cooperation)
         : [];
-      const brut = mesurerLeCalcul(() => [...adapterLesExpositionsIcones(releve, duKit, nomsDesIcones === 'inconnus' ? [] : reglesLues?.politiquesDesIcones ?? []), ...contrasteDeLaPiece, ...constatsDuNommageDesCalques(releve, catalogue, nomsDesIcones, architectureUcm, moteur.iconesDesPieces && new Map([...moteur.iconesDesPieces].map(([id, noms]) => [id, [...noms]] as const))), ...(estUnePiece ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, anomalies, architectureUcm, contexteDHote), ...constatsDesInstances(releve, architectureUcm, contexteDHote, catalogue, estUnePiece ? couleursJugees : moteur.apercusDesPieces), ...(information ? [information] : [])], 'controles', true);
+      const brut = mesurerLeCalcul(() => [...adapterLesExpositionsIcones(releve, duKit, nomsDesIcones === 'inconnus' ? [] : reglesLues?.politiquesDesIcones ?? []), ...contrasteDeLaPiece, ...constatsDuNommageDesCalques(releve, catalogue, nomsDesIcones, architectureUcm, moteur.iconesDesPieces && new Map([...moteur.iconesDesPieces].map(([id, noms]) => [id, [...noms]] as const))), ...controlerLesTextesSansPropriete(releve), ...(estUnePiece ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, anomalies, architectureUcm, contexteDHote), ...constatsDesInstances(releve, architectureUcm, contexteDHote, catalogue, estUnePiece ? couleursJugees : moteur.apercusDesPieces), ...(information ? [information] : [])], 'controles', true);
       phase('corrections');
       await cooperation.cederSiBesoin();
       // C25 et C29 naissent des corrections : le doublon du moteur se retire après elles. Un C49 d'icône sous un C92 corrigeable mesure l'aperçu de l'icône : il se retire aussi.

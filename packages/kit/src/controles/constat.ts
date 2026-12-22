@@ -22,7 +22,8 @@ export interface Correction {
   id: string;
   /** `mot-de-variante` (C32, mot inconnu ; C22 regroupé) : `cible.layer` est le jeu de variantes, `cible.champ` vaut `mots`, `avant` le mot écrit, `apres.cle` la propriété et la valeur choisies (`<propriété>\u0000<valeur>`) ou vide pour « Aucune valeur » de C32. */
   /** `delier` : retire la liaison d'une épaisseur de contour ou d'un rayon qui ne dessine rien (C93). `cible.variable` est la clé de la variable liée, `avant` son nom, `apres.nom` reste vide et `apres.valeur` la valeur à écrire une fois la liaison retirée (0 pour un rayon, absente pour une épaisseur). */
-  sorte: 'liaison' | 'nom-de-valeur' | 'regles' | 'scope' | 'alias-de-mode' | 'variable' | 'nom-de-calque' | 'delier' | 'exposition-instance' | 'mot-de-variante';
+  /** `texte-modifiable` (C104) : `cible.layers` donne les calques de texte homologues, `apres.nom` le nom de la propriété de texte à créer et à leur relier. */
+  sorte: 'liaison' | 'nom-de-valeur' | 'regles' | 'scope' | 'alias-de-mode' | 'variable' | 'nom-de-calque' | 'delier' | 'exposition-instance' | 'mot-de-variante' | 'texte-modifiable';
   /** `layers` : pour `nom-de-calque`, les identifiants de tous les calques que la correction renomme (un calque d'un composant existe dans plusieurs variants) ; `layer` vaut le premier. */
   cible: {
     /** C96 : identifiant du style local ; `champ` nomme son champ Figma, `indice` le rang de l'effet à partir de 1. */

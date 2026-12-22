@@ -899,14 +899,17 @@ async function proprietesDeNommage(noeud: NoeudLu, layer: LayerLu, lecteur: Lect
   else if (mode.etat === 'refuse' && mode.raison === 'leve') manquees.push({ layer: layer.id, champ: 'layoutMode', motif: mode.message ?? 'lecture refusée' });
 }
 
-/** `TextNode.autoRename` : absent quand Figma ne rend pas un booléen, consigné quand la lecture lève. */
+/** `TextNode.autoRename` et le contenu du texte (200 premiers caractères, que C104 cite) : absents quand Figma ne rend pas le type attendu, consignés quand la lecture lève. */
 function autoRenameDuTexte(noeud: NoeudLu, texte: NonNullable<LayerLu['texte']>, lecteur: Lecteur, manquees: Manquee[]): void {
-  try {
-    const lu = champLu(noeud, 'autoRename', lecteur.lire);
-    if (typeof lu === 'boolean') texte.autoRename = lu;
-  } catch (erreur) {
-    if (erreur instanceof AnalyseAnnulee) throw erreur;
-    manquees.push({ layer: noeud.id, champ: 'autoRename', motif: messageDErreur(erreur) });
+  for (const champ of ['autoRename', 'characters'] as const) {
+    try {
+      const lu = champLu(noeud, champ, lecteur.lire);
+      if (champ === 'autoRename' && typeof lu === 'boolean') texte.autoRename = lu;
+      if (champ === 'characters' && typeof lu === 'string') texte.contenu = lu.slice(0, 200);
+    } catch (erreur) {
+      if (erreur instanceof AnalyseAnnulee) throw erreur;
+      manquees.push({ layer: noeud.id, champ, motif: messageDErreur(erreur) });
+    }
   }
 }
 

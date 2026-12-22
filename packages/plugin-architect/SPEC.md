@@ -1191,6 +1191,13 @@ par une règle `@icons` de l'analyse (refus `regle-icone`, ou `regles-inconnues`
 (`occupe` sinon), et périme l'analyse. Un renommage sauté (sous une instance, maître distant) n'empêche pas le rangement : le message
 `preparations` le dit dans `renommages.sautes`. Un rangement que `clientStorage` refuse après les renommages rend `rangement-impossible` avec le même `renommages` : le panneau dit que des layers ont changé de nom et que Ctrl+Z dans Figma les défait.
 
+**Texte sans propriété de texte (C104).** Seule une propriété TEXT de Figma rend un texte modifiable dans le contrat.
+`textesSansPropriete.ts` signale chaque texte visible de l'hôte et de ses pièces locales qui n'en a pas, une carte par chemin de calque.
+« Ce texte doit être modifiable » crée la propriété à Appliquer, au nom du calque, et y relie le calque de chaque variant
+(`ecriture/textes-modifiables.ts`). « Ce texte reste toujours le même » range la carte par « Garder tel quel ». La question n'est pas posée
+quand le texte diffère d'un variant à l'autre, car la liaison remplacerait ces textes par un seul ; ni sur un relevé borné, ni quand deux
+calques d'un variant ont le même chemin. Un nom de propriété déjà pris saute la correction. Ctrl+Z défait l'écriture, que l'Historique ne garde pas.
+
 ### Sceau de validation
 
 Le sceau dit à UCM Exporter qu'Architect a validé le composant qui part. Il existe seulement dans un fichier déclaré `ucm`. Architect

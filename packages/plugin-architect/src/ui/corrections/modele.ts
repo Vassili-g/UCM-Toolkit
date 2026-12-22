@@ -123,7 +123,7 @@ export interface ContexteDeCartes {
   readonly liaisons?: ContexteDAFaire['liaisons'];
 }
 
-type Genre = 'modele' | 'mot' | 'regles' | 'nom' | 'calque' | 'tailles' | 'texte' | 'jetons' | 'lier' | 'alias' | 'library' | 'delier' | 'exposition' | 'declaree';
+type Genre = 'propriete' | 'modele' | 'mot' | 'regles' | 'nom' | 'calque' | 'tailles' | 'texte' | 'jetons' | 'lier' | 'alias' | 'library' | 'delier' | 'exposition' | 'declaree';
 
 const segments = (nom: string): string[] => nom.split('/');
 
@@ -166,6 +166,8 @@ function genreDe(constat: Constat, correction: Correction, contexte: ContexteDeC
   if (correction.sorte === 'regles') return { cle: `regles:${correction.id}`, genre: 'regles', section: 'regles' };
   // Un layer à renommer : une carte par correction, car chacune a son nom et ses variants.
   if (correction.sorte === 'nom-de-calque') return { cle: `calque:${correction.id}`, genre: 'calque', section: 'noms' };
+  // Un texte que le designer rend modifiable (C104, P57) : une carte par texte, car chacun crée sa propriété.
+  if (correction.sorte === 'texte-modifiable') return { cle: `propriete:${correction.id}`, genre: 'propriete', section: 'noms' };
   // Un mot que le designer rattache à une valeur de variante (C32, P55) : une carte par mot.
   if (correction.sorte === 'mot-de-variante') return { cle: `mot:${correction.avant ?? ''}`, genre: 'mot', section: 'noms' };
   if (correction.sorte === 'nom-de-valeur') return { cle: `nom:${correction.cible.champ ?? ''}:${correction.avant ?? ''}:${correction.apres.nom}`, genre: 'nom', section: 'noms' };
@@ -188,6 +190,9 @@ function proprieteDeLaLigne(constat: Constat): string {
 function ligneDe(constat: Constat, correction: Correction, contexte: ContexteDeCartes): LigneDeCarte {
   if (correction.sorte === 'regles' && correction.apres.nom === 'ajouter') {
     return { id: correction.id, constat, correction, avant: T.aucuneRegle, absence: true, variant: [], apres: proprieteDeLaLigne(constat), marquesAvant: [], marquesApres: [] };
+  }
+  if (correction.sorte === 'texte-modifiable') {
+    return { id: correction.id, constat, correction, avant: T.aucunePropriete, absence: true, variant: [], apres: correction.apres.nom, marquesAvant: [], marquesApres: [] };
   }
   if (correction.sorte === 'nom-de-calque') {
     // Le nom d'un layer ne porte pas de barre oblique : il ne se coupe pas en segments.
@@ -328,6 +333,10 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     meta = [...(composant === null ? [] : [{ mention: composant }, ', ']), T.motRetenu(contexte.composant)];
   } else if (genre === 'exposition') {
     phrase = [TEXTES_DES_CONSTATS.informationsDuPanneau.exposerIcone(String(faitsPremiers.calque))];
+  } else if (genre === 'propriete') {
+    // Le nom de la propriété est dans l'encart : la phrase ne le cite pas une seconde fois.
+    phrase = [T.rendreLeTexteModifiable];
+    meta = (premiere.correction.cible.layers?.length ?? 1) > 1 ? variantsDeLaMeta : [];
   } else if (genre === 'calque') {
     // Les deux noms sont dans l'encart : la phrase ne les cite pas une seconde fois.
     phrase = [T.renommerLeLayerSeul];

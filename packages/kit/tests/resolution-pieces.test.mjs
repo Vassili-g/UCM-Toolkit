@@ -12,7 +12,7 @@ test("la façade prête seulement les catalogues, les rôles et la version", () 
   c.stateModel = { axis: "hote" };
   c.pieces.Segment.rendering = { keyRoles: { fills: { accent: "foreground" } } };
   const p = lecteur.contratDeLaPiece(c, "Segment");
-  assert.deepEqual(p.meta, { contractVersion: "15.1" });
+  assert.deepEqual(p.meta, { contractVersion: "15.2" });
   assert.equal(p.rendering.roles, c.rendering.roles);
   assert.equal(p.rendering.keyRoles, c.pieces.Segment.rendering.keyRoles);
   assert.equal(lecteur.contratDeLaPiece(c, "Pastille").stateModel, undefined);

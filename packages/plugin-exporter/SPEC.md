@@ -594,6 +594,7 @@ Le contrat 15.0 publie la `source` de chaque prop exposée, relative à son prop
 [FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150).
 Le moteur lit toute la liste des valeurs préférées d'un échange ou d'un slot, et ne publie, à la fin de l'assemblage, que celles dont il
 résout le nom. `preferredValuesOmitted` compte les autres, chez le propriétaire et chez la prop exposée qui copie la sienne.
+Le `default` d'un échange nomme le composant ; `defaultArgs` (15.2) porte le réglage de l'instance que le variant de référence pose à sa place. Le moteur le lit sur le calque lié par `mainComponent`, avec la lecture d'`args` d'une dépendance, et le publie quand cette instance pose le composant du `default` et que son contrat publie au moins une prop réglée.
 
 Les dimensions géométriques ne figurent que dans la vue exacte de chaque variant :
 le contrat n'a pas de `structure.sizes`, et le moteur ne relève aucune

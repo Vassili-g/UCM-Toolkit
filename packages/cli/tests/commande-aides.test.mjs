@@ -40,7 +40,7 @@ function repository(conventions) {
 }
 
 test("la liste nomme chaque aide, sa caractéristique et l'origine de son écriture", () => {
-  const racine = repository("Stack : CSS.\n\n## contour-ring\nClasse `ring`.\n\n## focus-clavier\n`:focus-visible`.\n");
+  const racine = repository("Stack : CSS.\n\n## contour-ring\nClasse `ring`.\n\n## icone-composant\n`Icone`.\n");
   try {
     const { code, log } = lancer(racine, []);
     assert.equal(code, 0);
@@ -48,7 +48,8 @@ test("la liste nomme chaque aide, sa caractéristique et l'origine de son écrit
     assert.match(log, /^ {2}composant +toujours +conventions, texte de tête$/m);
     assert.match(log, /^ {2}contour-ring +contour-ring +conventions$/m);
     assert.match(log, /^ {2}contour-border +contour-border +UCM$/m);
-    assert.match(log, /^ {2}focus-clavier +focus +ancrage répondu$/m);
+    assert.match(log, /^ {2}icone-composant +icone +ancrage répondu$/m);
+    assert.match(log, /^ {2}focus-clavier +focus +UCM$/m);
     assert.match(log, /^ {2}identifiants +toujours +ancrage sans réponse ; le texte de tête ne répond pas$/m);
   } finally {
     rmSync(racine, { recursive: true, force: true });
@@ -75,7 +76,7 @@ test("une aide s'imprime avec son sens, son écriture par défaut et sa preuve ;
     assert.match(ring.log, /`box-shadow: inset 0 0 0 <width> <color>`/);
     assert.match(ring.log, /## Preuve\n\nRelecture/);
 
-    const ancrage = lancer(racine, ["focus-clavier"]);
+    const ancrage = lancer(racine, ["identifiants"]);
     assert.doesNotMatch(ancrage.log, /Écriture par défaut/);
 
     assert.equal(lancer(racine, ["inconnue"]).code, 2);
@@ -169,14 +170,17 @@ test("Q1 : lireAide rend la section Question, vide si elle manque", () => {
   assert.equal(lireAide("---\naide: a\nquand: toujours\n---\n\n## Sens\n\nS.\n").question, "");
 });
 
-test("Q2 : un texte de tête avec « Contrôle : » sans section controles est une anomalie, sans changer le code", () => {
-  const racine = repository("Stack : TS.\nContrôle : `npx tsc --noEmit`\n");
+test("Q2 : sans écritures par défaut, un texte de tête avec « Contrôle : » sans section controles est une anomalie, sans changer le code", () => {
+  const racine = repository("ecritures-par-defaut: non\nStack : TS.\nContrôle : `npx tsc --noEmit`\n");
+  const parDefaut = repository("Stack : TS.\nContrôle : `npx tsc --noEmit`\n");
   try {
+    assert.doesNotMatch(lancer(parDefaut, []).log, /^⚠/m, "l'écriture par défaut de controles répond à la question");
     const { code, log } = lancer(racine, []);
     assert.equal(code, 0);
     assert.match(log, /^⚠ \.ucm\/conventions\.md : Le texte de tête nomme `npx tsc --noEmit` par « Contrôle : » : la ligne s'applique à l'aide `composant` et ne répond pas à la question `controles`, qui attend une section `## controles`\.$/m);
   } finally {
     rmSync(racine, { recursive: true, force: true });
+    rmSync(parDefaut, { recursive: true, force: true });
   }
 });
 

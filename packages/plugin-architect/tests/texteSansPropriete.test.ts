@@ -1,0 +1,223 @@
+/**
+ * C104 (P57, lot 2.3) : un texte du composant sans propriété de texte reçoit sa question. « Ce texte doit être modifiable » crée la
+ * propriété à Appliquer et la relie à chaque homologue ; « Ce texte reste toujours le même » ne tire aucune écriture. Le moteur du socle
+ * exporte le composant après l'écriture pour prouver que la propriété est publiée.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { phraseDeConstat, type LayerLu, type ReleveDeComposant, type VariantLu } from '@ucm-kit/core/controles';
+import { aplatirLesMorceaux } from '@ucm-kit/core/referentiel';
+
+import { ecrireLeLot, type ApiDeLiaisons } from '../src/ecriture/liaisons';
+import { controlerLesTextesSansPropriete, correctionDuTexteModifiable, REPONSE_FIXE, REPONSE_MODIFIABLE } from '../src/textesSansPropriete';
+import { resumeDuLot } from '../src/sandbox/corrections';
+import { carteDeQuestionCommune } from '../src/ui/questions';
+import { carteDeQuestion, regrouperLesCartes } from '../src/ui/questions/modele';
+import { analyserLeDessin } from '../../plugin-socle/tests/generateur/analyse';
+import { poserUnCalque } from '../../plugin-socle/tests/generateur/capacites';
+import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
+import { ignorerUnConstat } from '../src/ecriture/ignores';
+import { texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { atelierDEcriture } from './figmaDeTest';
+
+const dims = { x: 0, y: 0, largeur: 100, hauteur: 48 };
+const layer = (id: string, parent: string | null, nom: string, type: string, over: Partial<LayerLu> = {}): LayerLu => ({
+  id, nom, type, parent, visible: true, opacite: 1, dimensions: dims, peintures: [], liaisons: [], valeursEnDur: [], ...over,
+});
+const racine = (id: string) => layer(id, null, 'Root', 'FRAME', { autoLayout: true });
+const texte = (id: string, parent: string, nom: string, contenu: string | undefined, over: Partial<LayerLu> = {}): LayerLu =>
+  layer(id, parent, nom, 'TEXT', { texte: { style: null, plages: [], ...(contenu === undefined ? {} : { contenu }) }, ...over });
+const variant = (id: string, layers: LayerLu[]): VariantLu => ({ id, nom: `Type=${id}`, valeurs: { Type: id }, layers, modesEffectifs: {} });
+const releve = (variants: VariantLu[], manquees: ReleveDeComposant['lecture']['manquees'] = [], variantsNonLus: string[] = []): ReleveDeComposant => ({
+  version: 1, jeu: { cle: 'k', id: 'jeu', nom: 'Alert' }, proprietes: [], variants, wrappers: [],
+  lecture: { layersLus: 0, layersNonLus: 0, variantsNonLus, manquees }, espaceDeCouleur: 'srgb',
+});
+const deuxVariants = (over: Partial<LayerLu> = {}, contenuB = 'Titre') => releve([
+  variant('a', [racine('ra'), texte('a-label', 'ra', 'label', 'Titre', over)]),
+  variant('b', [racine('rb'), texte('b-label', 'rb', 'label', contenuB, over)]),
+]);
+
+test('un calque label sans propriété dans deux variants donne un seul constat, dont la phrase cite le calque et son texte', () => {
+  const constats = controlerLesTextesSansPropriete(deuxVariants());
+  assert.equal(constats.length, 1);
+  const [constat] = constats;
+  assert.equal(constat.code, 'C104');
+  assert.deepEqual(constat.variants, ['a', 'b']);
+  assert.deepEqual(constat.layers, ['a-label', 'b-label']);
+  assert.equal(constat.gardable, true);
+  assert.deepEqual(constat.question?.candidats.map(({ cle }) => cle), [REPONSE_MODIFIABLE, REPONSE_FIXE]);
+  const phrase = phraseDeConstat(constat, { composant: 'Alert', variants: [{ id: 'a', nom: 'Type=a' }, { id: 'b', nom: 'Type=b' }], layers: new Map() }, [constat]);
+  assert.equal(aplatirLesMorceaux(phrase!.quoi), 'Le texte label (« Titre ») n’a pas de propriété de texte.');
+  assert.equal(aplatirLesMorceaux(phrase!.consequence!), 'Il ne sera pas modifiable.');
+  assert.equal(aplatirLesMorceaux(phrase!.geste!), 'Dites si ce texte peut changer');
+});
+
+test('un calque relié à une propriété de texte, masqué, sous un calque masqué ou à la lecture refusée ne donne aucun constat', () => {
+  assert.deepEqual(controlerLesTextesSansPropriete(deuxVariants({ references: { characters: 'label#1:0' } })), []);
+  assert.deepEqual(controlerLesTextesSansPropriete(deuxVariants({ visible: false })), []);
+  const sousMasque = releve([variant('a', [racine('ra'), layer('cadre', 'ra', 'Cadre', 'FRAME', { visible: false }), texte('t', 'cadre', 'label', 'Titre')])]);
+  assert.deepEqual(controlerLesTextesSansPropriete(sousMasque), []);
+  assert.deepEqual(controlerLesTextesSansPropriete(releve([variant('a', [racine('ra'), texte('t', 'ra', 'label', 'Titre')])], [{ layer: 't', champ: 'componentPropertyReferences', motif: 'refusée' }])), []);
+  const sousInstance = releve([variant('a', [racine('ra'), layer('i', 'ra', 'Icon', 'INSTANCE'), texte('t', 'i', 'label', 'Titre')])]);
+  assert.deepEqual(controlerLesTextesSansPropriete(sousInstance), []);
+});
+
+test('un texte qui diffère d’un variant à l’autre, un relevé borné ou deux homonymes gardent le constat sans question', () => {
+  const differents = controlerLesTextesSansPropriete(deuxVariants({}, 'Autre'));
+  assert.equal(differents[0].question, undefined);
+  assert.equal(differents[0].faits.textesDifferents, 1);
+  assert.equal(controlerLesTextesSansPropriete(releve([variant('a', [racine('ra'), texte('t', 'ra', 'label', 'Titre')])], [], ['z']))[0].question, undefined);
+  const homonymes = controlerLesTextesSansPropriete(releve([variant('a', [racine('ra'), texte('t1', 'ra', 'label', 'Titre'), texte('t2', 'ra', 'label', 'Titre')])]));
+  assert.equal(homonymes[0].question, undefined);
+  assert.equal(homonymes[0].faits.homonymes, 1);
+});
+
+test('la réponse « modifiable » tire la correction du constat ; un relevé qui a changé n’en tire aucune', () => {
+  const lu = deuxVariants();
+  const [constat] = controlerLesTextesSansPropriete(lu);
+  const correction = correctionDuTexteModifiable(constat, lu);
+  assert.equal(correction?.sorte, 'texte-modifiable');
+  assert.deepEqual(correction?.cible.layers, ['a-label', 'b-label']);
+  assert.equal(correction?.apres.nom, 'label');
+  assert.equal(correctionDuTexteModifiable(constat, deuxVariants({ references: { characters: 'label#1:0' } })), null);
+  assert.equal(correctionDuTexteModifiable(constat, null), null);
+});
+
+test('la carte de la question dit la phrase, offre les deux réponses sans en cocher, porte le geste et grise Retenir jusqu’au choix', () => {
+  const [constat] = controlerLesTextesSansPropriete(deuxVariants());
+  const contexte = { composant: 'Alert', variants: [{ id: 'a', nom: 'Type=a' }, { id: 'b', nom: 'Type=b' }], layers: new Map<string, string>() };
+  const groupe = regrouperLesCartes([carteDeQuestion(constat, contexte)!], {})[0];
+  const sans = carteDeQuestionCommune(groupe, contexte, { selectionnes: [], inactif: false, plusTard: false });
+  assert.equal(aplatirLesMorceaux(sans.quoi!), 'Le texte label (« Titre ») n’a pas de propriété de texte.');
+  assert.equal(aplatirLesMorceaux(sans.consequence!), 'Il ne sera pas modifiable.');
+  assert.equal(aplatirLesMorceaux(sans.geste!), 'Dites si ce texte peut changer');
+  const { encart } = sans;
+  assert.equal(encart?.forme, 'choix');
+  if (encart?.forme !== 'choix') return;
+  assert.deepEqual(encart.reponses.map(({ id, texte }) => [id, aplatirLesMorceaux(texte)]), [[REPONSE_MODIFIABLE, 'Ce texte doit être modifiable'], [REPONSE_FIXE, 'Ce texte reste toujours le même']]);
+  assert.equal(encart.propose, undefined);
+  const lier = (carte: typeof sans) => carte.actions!.find(({ id }) => id === 'lier')!;
+  assert.equal(lier(sans).libelle, 'Retenir');
+  assert.equal(lier(sans).inactive, true);
+  assert.ok(sans.actions!.some(({ id }) => id === 'selectionner'));
+  assert.equal(sans.actions!.some(({ id }) => id === 'garder'), false);
+  const choisie = carteDeQuestionCommune(groupe, contexte, { selectionnes: [], inactif: false, plusTard: false, choisie: REPONSE_FIXE });
+  assert.equal(lier(choisie).inactive, false);
+});
+
+/** Un jeu de variants Alert dont chaque variant porte un texte `label`, sur le double qui écrit : la propriété et les liaisons entrent dans le journal. */
+function jeuDAlert(options: { proprietes?: Record<string, unknown>; refuserLaLiaison?: string; texteDeB?: string } = {}) {
+  const a = atelierDEcriture();
+  const definitions: Record<string, unknown> = { ...options.proprietes };
+  let compte = 0;
+  const jeu = a.layer('jeu', 'COMPONENT_SET', {
+    name: 'Alert', remote: false, componentPropertyDefinitions: definitions,
+    addComponentProperty(nom: string, type: string, defaut: string): string {
+      compte += 1;
+      const cle = `${nom}#9:${compte}`;
+      a.journal.push(`propriete:${cle}:${type}:${defaut}`);
+      definitions[cle] = { type, defaultValue: defaut };
+      return cle;
+    },
+    deleteComponentProperty(cle: string): void {
+      a.journal.push(`retirer:${cle}`);
+      delete definitions[cle];
+    },
+  });
+  const textes = ['v', 'v-bis'].map((variantId) => {
+    const hote = a.layer(variantId, 'COMPONENT', { name: `Type=${variantId}`, remote: false }, jeu);
+    let references: Record<string, string> | null = {};
+    const calque = a.layer(`${variantId}-label`, 'TEXT', { name: 'label', remote: false, characters: variantId === 'v-bis' ? options.texteDeB ?? 'Titre' : 'Titre' }, hote);
+    // L'écriture des références entre dans le journal : le double d'un layer copie ses champs, il faut définir l'accesseur ensuite.
+    Object.defineProperty(calque, 'componentPropertyReferences', {
+      enumerable: true,
+      get: () => references,
+      set: (suivantes: Record<string, string> | null) => {
+        if (options.refuserLaLiaison === variantId) throw new Error('Figma refuse');
+        a.journal.push(`lier:${variantId}-label:${JSON.stringify(suivantes)}`);
+        references = suivantes;
+      },
+    });
+    return calque;
+  });
+  (jeu as { defaultVariant?: unknown }).defaultVariant = textes[0].parent;
+  const correction = { id: 'C104:Alert:label', sorte: 'texte-modifiable', cible: { layer: 'v-label', layers: ['v-label', 'v-bis-label'] }, avant: null, apres: { nom: 'label' }, aRelire: { avant: null, regle: 'r' } } as never;
+  return { a, definitions, textes, correction };
+}
+
+test('Appliquer crée la propriété de texte sur le jeu, avec le texte pour défaut, et la relie à chaque calque label', async () => {
+  const { a, definitions, textes, correction } = jeuDAlert();
+  const resultat = await ecrireLeLot([correction], {}, a.api as unknown as ApiDeLiaisons);
+  assert.deepEqual(resultat.ecrites, ['C104:Alert:label']);
+  assert.deepEqual(a.journal, ['propriete:label#9:1:TEXT:Titre', 'lier:v-label:{"characters":"label#9:1"}', 'lier:v-bis-label:{"characters":"label#9:1"}', 'commitUndo']);
+  assert.deepEqual(definitions['label#9:1'], { type: 'TEXT', defaultValue: 'Titre' });
+  assert.ok(textes.every((calque) => (calque.componentPropertyReferences as { characters: string }).characters === 'label#9:1'));
+  assert.equal(resumeDuLot(0, 0, [], 0, 0, 0, 0, 0, 0, 1), '1 propriété de texte créée');
+});
+
+test('l’export du même composant publie la propriété de texte que l’écriture a créée', async () => {
+  const doc = dessinerLaboratoire('deux-tailles');
+  for (const variantId of ['v', 'v-bis']) poserUnCalque(doc, variantId, { id: `${variantId}-label`, type: 'TEXT', name: 'label', props: { characters: 'Titre', componentPropertyReferences: {} } });
+  const nom = (contrat: { props?: Record<string, unknown> }): string[] => Object.keys(contrat.props ?? {});
+  const { contrat: avant } = await analyserLeDessin(doc);
+  assert.equal(nom(avant).includes('label'), false);
+
+  const { a, definitions, correction } = jeuDAlert();
+  const resultat = await ecrireLeLot([correction], {}, a.api as unknown as ApiDeLiaisons);
+  assert.deepEqual(resultat.ecrites, ['C104:Alert:label']);
+  // Ce que l'écriture a posé dans le double revient dans le dessin que le moteur exporte.
+  const [cle] = Object.keys(definitions);
+  doc.noeuds.find((noeud) => noeud.id === 'jeu')!.props.componentPropertyDefinitions[cle] = definitions[cle];
+  for (const variantId of ['v', 'v-bis']) doc.noeuds.find((noeud) => noeud.id === `${variantId}-label`)!.props.componentPropertyReferences = { characters: cle };
+  const { contrat: apres } = await analyserLeDessin(doc);
+  assert.equal(nom(apres).includes('label'), true, JSON.stringify(Object.keys(apres.props ?? {})));
+  assert.equal(apres.props.label.type, 'string');
+});
+
+test('« Ce texte reste toujours le même » ne tire aucune écriture : la carte se garde sans correction', async () => {
+  const lu = deuxVariants();
+  const [constat] = controlerLesTextesSansPropriete(lu);
+  assert.equal(constat.gardable, true);
+  const { a, definitions, textes } = jeuDAlert();
+  const resultat = await ecrireLeLot([], {}, a.api as unknown as ApiDeLiaisons);
+  assert.deepEqual(resultat.ecrites, []);
+  assert.deepEqual(a.journal, []);
+  assert.deepEqual(definitions, {});
+  assert.ok(textes.every((calque) => Object.keys(calque.componentPropertyReferences as object).length === 0));
+});
+
+test('« Ce texte reste toujours le même » range le constat parmi les gardés, dans un fichier UCM comme dans un fichier libre', () => {
+  const [constat] = controlerLesTextesSansPropriete(deuxVariants());
+  for (const declaration of [texteDeLArchitectureDuFichier(true), texteDeLArchitectureDuFichier(false)]) {
+    const a = atelierDEcriture({ declaration });
+    const resultat = ignorerUnConstat(a.api as never, constat, 'garde');
+    assert.equal(resultat.ecrit, true, declaration);
+    assert.deepEqual(resultat.cles, [constat.id]);
+  }
+});
+
+test('un nom de propriété déjà pris saute la carte sans rien écrire ni suffixer le nom', async () => {
+  const { a, definitions, correction } = jeuDAlert({ proprietes: { 'label#1:0': { type: 'TEXT', defaultValue: 'x' } } });
+  const resultat = await ecrireLeLot([correction], {}, a.api as unknown as ApiDeLiaisons);
+  assert.deepEqual(resultat.ecrites, []);
+  assert.deepEqual(resultat.sautees, [{ id: 'C104:Alert:label', motif: 'propriete-existante' }]);
+  assert.deepEqual(a.journal, []);
+  assert.deepEqual(Object.keys(definitions), ['label#1:0']);
+  assert.equal(resumeDuLot(0, 0, resultat.sautees), 'Aucune correction écrite. 1 correction sautée : 1 car une propriété du composant porte déjà ce nom.');
+});
+
+test('un texte qui diffère d’un variant à l’autre saute la correction : relier le texte à la propriété effacerait l’un des deux', async () => {
+  const { a, correction } = jeuDAlert({ texteDeB: 'Autre' });
+  const resultat = await ecrireLeLot([correction], {}, a.api as unknown as ApiDeLiaisons);
+  assert.deepEqual(resultat.sautees, [{ id: 'C104:Alert:label', motif: 'fait-faux' }]);
+  assert.deepEqual(a.journal, []);
+});
+
+test('une liaison que Figma refuse retire la propriété créée et saute la carte', async () => {
+  const { a, definitions, correction } = jeuDAlert({ refuserLaLiaison: 'v-bis' });
+  const resultat = await ecrireLeLot([correction], {}, a.api as unknown as ApiDeLiaisons);
+  assert.deepEqual(resultat.sautees, [{ id: 'C104:Alert:label', motif: 'erreur' }]);
+  assert.deepEqual(definitions, {});
+  assert.ok(a.journal.includes('retirer:label#9:1'));
+});

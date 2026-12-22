@@ -14,6 +14,10 @@ repository porte sur autre chose que le composant en cours.
 
 Quelle commande de types ou de syntaxe lancer sur le composant, en plus d'`ucm check` ?
 
+## Écriture par défaut
+
+Avec l'adaptateur TypeScript, lancer `ucm check`, puis `npx tsc --noEmit`.
+
 ## Preuve
 
 `ucm check`, et la commande que les conventions du repository nomment.

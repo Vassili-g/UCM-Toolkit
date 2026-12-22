@@ -172,17 +172,29 @@ test("la section des conventions remplace l'écriture par défaut, et son contr�
   assert.doesNotMatch(sortie, /Grille maison/, "la section d'une aide que le contrat n'emploie pas ne s'imprime pas");
 });
 
-test("ecritures-par-defaut: non retire les écritures par défaut sans poser de question", () => {
+test("ecritures-par-defaut: non retire les écritures par défaut ; seule une aide qui a une question la pose", () => {
   const { sortie } = lancer({ ...DEUX_CONTRATS, ".ucm/conventions.md": "ecritures-par-defaut: non\n\nStack : Swift.\n" });
   assert.doesNotMatch(sortie, /Écriture par défaut/);
   assert.match(sectionDAide(sortie, "disposition"), /\*\*Sens\.\*\*[\s\S]*\*\*Preuve\.\*\*/);
-  assert.doesNotMatch(sortie.slice(sortie.indexOf("## Non tranché")), /\*\*disposition\*\*/);
+  const nonTranche = sortie.slice(sortie.indexOf("## Non tranché"));
+  assert.doesNotMatch(nonTranche, /\*\*disposition\*\*/);
+  assert.ok(nonTranche.includes(`- **attributs-natifs** : ${sectionDeFichier("attributs-natifs", "Question")}`));
+  assert.equal(sectionDAide(sortie, "attributs-natifs"), null);
+});
+
+test("P57 4.2 : attributs-natifs et controles s'impriment avec leur écriture par défaut, sans question", () => {
+  const { sortie } = lancer(DEUX_CONTRATS);
+  const nonTranche = sortie.slice(sortie.indexOf("## Non tranché"));
+  assert.doesNotMatch(nonTranche, /\*\*(attributs-natifs|controles)\*\*/);
+  assert.match(sectionDAide(sortie, "attributs-natifs"), /\*\*Écriture par défaut\.\*\*[\s\S]*keyof ButtonPropsDuContrat/);
+  assert.match(sectionDAide(sortie, "controles"), /\*\*Écriture par défaut\.\*\*[\s\S]*npx tsc --noEmit/);
 });
 
 test("un ancrage sans section se liste sous non tranché, un ancrage répondu s'imprime avec sa réponse", () => {
+  const sansReponse = lancer(DEUX_CONTRATS).sortie;
+  assert.match(sansReponse.slice(sansReponse.indexOf("## Non tranché : demander au développeur")), /^- \*\*identifiants\*\* : /m);
   const { sortie } = lancer({ ...DEUX_CONTRATS, ".ucm/conventions.md": "## identifiants\n`data-testid` sur la racine.\n" });
   const nonTranche = sortie.slice(sortie.indexOf("## Non tranché : demander au développeur"));
-  assert.match(nonTranche, /^- \*\*attributs-natifs\*\* : /m);
   assert.doesNotMatch(nonTranche, /\*\*identifiants\*\*/);
   assert.match(sectionDAide(sortie, "identifiants"), /\*\*Réponse du repository\.\*\*\n\n`data-testid` sur la racine\./);
 });
@@ -513,10 +525,10 @@ test("G3 : la procédure dit de modifier un composant à partir de son code", ()
 test("G4 : un ancrage sans section s'imprime sous Non tranché avec sa question, sans son sens", () => {
   const { sortie } = lancer({ ...DEUX_CONTRATS, ".ucm/conventions.md": "Contrôle : `npm run lint`\n" });
   const nonTranche = sortie.slice(sortie.indexOf("## Non tranché : demander au développeur"));
-  const question = sectionDeFichier("controles", "Question");
+  const question = sectionDeFichier("identifiants", "Question");
   assert.ok(question.length > 0);
-  assert.ok(nonTranche.includes(`- **controles** : ${question}`), "la ligne porte la question de l'aide");
-  assert.ok(!nonTranche.includes(sectionDeFichier("controles", "Sens")), "le sens ne se recopie pas");
+  assert.ok(nonTranche.includes(`- **identifiants** : ${question}`), "la ligne porte la question de l'aide");
+  assert.ok(!nonTranche.includes(sectionDeFichier("identifiants", "Sens")), "le sens ne se recopie pas");
 });
 
 test("G5 : le guide s'ouvre sur la commande épinglée à la version de la CLI", () => {
@@ -665,4 +677,27 @@ test("D3 : une taille que la pièce n'a pas s'imprime avec la cause du kit, sans
 test("D3 : un hôte sans pièce n'imprime aucune section de vues résolues", () => {
   const { sortie } = lancer(DEUX_CONTRATS);
   assert.doesNotMatch(sortie, /^## Vues résolues des pièces/m);
+});
+
+test("D24 : le guide imprime le réglage du défaut d'un échange, aux clés du contrat de la dépendance", () => {
+  const carte = contrat("Carte", { dependances: ["Badge"] });
+  carte.props.signe = { type: "instance-swap", default: "Badge", defaultArgs: { tone: "alerte" } };
+  carte.props.coin = { type: "instance-swap", default: "Badge" };
+  const { code, sortie, erreur } = lancer({ [CARTE]: carte, [BADGE]: contrat("Badge") });
+  assert.equal(code, 0, erreur);
+  assert.match(sortie, /^- `signe` : Badge, tone `alerte`\.$/m);
+  assert.doesNotMatch(sortie, /`coin` :/);
+});
+
+test("D24 : un échange d'une pièce s'imprime sous le nom de sa pièce, et sans réglage le guide n'ajoute rien", () => {
+  const hublot = hublotAvecPiece();
+  hublot.pieces.Volet.props.signe = { type: "instance-swap", default: "Badge", defaultArgs: { tone: "alerte", visible: true } };
+  for (const renvoi of hublot.variants[0].pieces) renvoi.values = { ...renvoi.values, signe: "Badge" };
+  const badge = contrat("Badge");
+  badge.props.visible = { type: "boolean", default: false };
+  const { code, sortie, erreur } = lancer({ [HUBLOT]: hublot, [BADGE]: badge }, [HUBLOT]);
+  assert.equal(code, 0, erreur);
+  assert.match(sortie, /^- `Volet\.signe` : Badge, tone `alerte`, visible `true`\.$/m);
+  const sans = lancer(DEUX_CONTRATS);
+  assert.doesNotMatch(sans.sortie, /Réglage par défaut/);
 });

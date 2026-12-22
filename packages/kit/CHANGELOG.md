@@ -5,6 +5,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.21.73
+
+### ajout
+
+- `Contract` décrit le contrat 15.2. Une prop `instance-swap` reçoit le champ facultatif `defaultArgs`, les valeurs que l'instance par défaut porte dans le variant de référence, aux clés du contrat du composant `default`. Le champ est absent quand l'instance n'a aucune prop publiée. Geste dans un module : aucun, un module qui ne lit pas `defaultArgs` reste inchangé. Pour rendre le défaut d'un échange, appliquer `defaultArgs` au composant que `default` nomme.
+
+Décidé par le mainteneur (P57, lot 1.4, question Q8).
+
 ## 0.21.44
 
 ### ajout

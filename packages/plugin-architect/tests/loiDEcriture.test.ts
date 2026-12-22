@@ -11,6 +11,9 @@
  * Seule `creerUneVariableAliasee`, dans `ecriture/variables.ts`, appelle `createVariable` : la préparation d'un composant et la
  * création de C82 passent par elle.
  *
+ * Seul `ecriture/textes-modifiables.ts` appelle `addComponentProperty` et `deleteComponentProperty` : C104 crée la propriété de texte d'un texte que le
+ * designer rend modifiable, et la retire si une liaison est refusée (P57, lot 2.3).
+ *
  * Deux fichiers importent une variable par sa clé : `lecture.ts`, pour lire la
  * cible d'un alias que Figma ne rend pas par son identifiant et les valeurs d'un
  * groupe de library que le mode Tokens ouvre, et `ecriture/liaisons.ts`, pour la
@@ -107,6 +110,16 @@ test('dans src/ecriture/, seule creerUneVariableAliasee appelle createVariable',
   assert.ok(fin > debut);
   assert.ok(appel.test(texte.slice(debut, fin)), 'createVariable n’est plus appelé dans creerUneVariableAliasee');
   assert.ok(!appel.test(texte.slice(0, debut) + texte.slice(fin)), 'createVariable est appelé hors de creerUneVariableAliasee');
+});
+
+test('dans src/ecriture/, seul textes-modifiables.ts crée ou retire une propriété de composant', () => {
+  const sansCommentaires = (texte: string): string => texte.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const fichiersDEcriture = fs.readdirSync(ECRITURE).filter((nom) => nom.endsWith('.ts'));
+  const appelants = fichiersDEcriture.filter((nom) => /\.(?:add|delete|edit)ComponentProperty\s*\(/.test(sansCommentaires(fs.readFileSync(path.join(ECRITURE, nom), 'utf8'))));
+  assert.deepEqual(appelants, ['textes-modifiables.ts']);
+  const texte = sansCommentaires(fs.readFileSync(path.join(ECRITURE, 'textes-modifiables.ts'), 'utf8'));
+  assert.ok(/\.addComponentProperty\s*\(\s*nom,\s*'TEXT'/.test(texte), 'la propriété créée n’est plus de type TEXT');
+  assert.ok(!/editComponentProperty/.test(texte), 'une propriété existante ne se modifie pas');
 });
 
 test('seuls le routage et l’aperçu exportent une image', () => {

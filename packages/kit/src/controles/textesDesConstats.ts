@@ -1,5 +1,5 @@
 /**
- * Les phrases des constats de composant, en français : ce que le panneau d'un plugin dit d'un constat de `C7` à `C103`, sa conséquence et
+ * Les phrases des constats de composant, en français : ce que le panneau d'un plugin dit d'un constat de `C7` à `C104`, sa conséquence et
  * son geste. Ce fichier est l'unique propriétaire de ces mots ; `phrasesDesConstats.ts` choisit la phrase d'un constat, et UCM Architect
  * ne garde que les textes de ses boutons et de ses titres.
  *
@@ -538,6 +538,16 @@ export const TEXTES_DES_CONSTATS = {
       return `La propriété ${propriete} pilote le layer ${premier.nom}${comptes ? ` dans ${typeof premier.variants === 'string' ? premier.variants : `${premier.variants} variante${(premier.variants ?? 0) > 1 ? 's' : ''}`}` : ''}${suite}.`;
     },
     layerSousPlusieursNomsStatut: 'Vérifiez qu’il s’agit du même layer, puis donnez-lui un seul nom',
+    /** C104 : un texte sans propriété de texte. Le contenu que le layer montre s'écrit entre guillemets français ; la phrase cite le layer par sa mention. */
+    texteSansPropriete: (layer: string, contenu: string): string => `Le texte ${layer} (« ${contenu} ») n’a pas de propriété de texte.`,
+    texteSansProprieteConsequence: 'Il ne sera pas modifiable.',
+    texteSansProprieteGeste: 'Dites si ce texte peut changer',
+    /** Les deux réponses de la question de C104 ; « modifiable » crée la propriété de texte, « fixe » range la carte parmi les gardés. */
+    texteSansProprieteReponses: { modifiable: 'Ce texte doit être modifiable', fixe: 'Ce texte reste toujours le même' },
+    /** La ligne « Règle » de la carte de correction que la réponse « modifiable » tire. */
+    texteSansProprieteRegle: 'Le designer a dit que ce texte doit être modifiable.',
+    /** C104 sans proposition : le texte diffère d'un variant à l'autre, ou le composant n'est pas lu en entier. */
+    texteSansProprieteAFaire: 'Créez la propriété de texte dans Figma, puis reliez-y ce layer',
   },
   carteDuComposant: {
     /** La phrase du masquage d'un constat (`faits.masque` vaut `layer` ou `ancetre`) ; vide quand le layer est visible. */

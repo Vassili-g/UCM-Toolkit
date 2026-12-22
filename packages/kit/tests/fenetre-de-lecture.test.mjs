@@ -59,12 +59,12 @@ test("les diagnostics, états et échantillons 15.0 refusent les types étranger
   }
 });
 
-test("la fenêtre lit de 14.0 à 15.1 entre les refus ancien et recent", () => {
-  assert.deepEqual(["13.0", "14.0", "15.0", "15.1", "15.2", "16.0"].map((version) => verdictDeVersion(version)),
-    ["ancien", "ok", "ok", "ok", "recent", "recent"]);
+test("la fenêtre lit de 14.0 à 15.2 entre les refus ancien et recent", () => {
+  assert.deepEqual(["13.0", "14.0", "15.0", "15.1", "15.2", "15.3", "16.0"].map((version) => verdictDeVersion(version)),
+    ["ancien", "ok", "ok", "ok", "ok", "recent", "recent"]);
   assert.equal(VERSION_CONTRAT_MINIMALE, "14.0");
-  assert.equal(VERSION_CONTRAT_MAXIMALE, "15.1");
-  assert.equal(CONTRACT_VERSION, "15.1");
+  assert.equal(VERSION_CONTRAT_MAXIMALE, "15.2");
+  assert.equal(CONTRACT_VERSION, "15.2");
 });
 
 test("la traçabilité Figma obligatoire manque au schéma et au lecteur 15.0", () => {

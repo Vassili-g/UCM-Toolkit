@@ -189,6 +189,24 @@ export function publierLesValeursPreferees(props: Readonly<Record<string, Contra
 }
 
 /**
+ * Pose le réglage de l'instance par défaut (`defaultArgs`, forme 15.2) sur chaque prop `instance-swap` dont le `default` nomme le
+ * composant que cette instance pose. Un autre composant, un réglage vide, une prop exposée (`source`) ou une prop d'un autre type ne posent rien : le réglage
+ * d'un composant ne décrit pas celui qu'un autre variant place à sa place, et le champ est absent plutôt que vide. Les props
+ * sont modifiées sur place, comme pour les règles `@default`.
+ */
+export function poserLesReglagesDesDefauts(
+  props: Record<string, ContractProp>,
+  reglages: ReadonlyMap<string, { composant: string; args: Record<string, string | boolean> }>,
+): void {
+  for (const [cle, { composant, args }] of reglages) {
+    // `propByName` vit dans `contract/parsers`, qui importe ce module : l'importer ici ferait un cycle.
+    const prop = Object.prototype.hasOwnProperty.call(props, cle) ? props[cle] : undefined;
+    if (prop?.type !== 'instance-swap' || prop.source || prop.default !== composant || Object.keys(args).length === 0) continue;
+    prop.defaultArgs = { ...args };
+  }
+}
+
+/**
  * Un axe « état » (hover, focus, disabled…) est design-only : il décrit des
  * états d'interaction, pas des choix d'API. Il est exclu des props : seule
  * sa valeur Disable devient une prop booléenne `disabled`. Détecté par le

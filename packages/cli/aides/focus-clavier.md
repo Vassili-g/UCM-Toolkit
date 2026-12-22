@@ -17,6 +17,12 @@ l'hôte impose à cette occurrence reste appliquée dans cet état.
 
 Comment le repository distingue-t-il le focus clavier du clic ?
 
+## Écriture par défaut
+
+Dans une feuille CSS, l'état de focus du contrat se lit par `:focus-visible`,
+jamais par `:focus`. Quand le contrat dessine un indicateur de focus, la règle
+`:focus-visible` du composant pose `outline: none` et dessine cet indicateur.
+
 ## Preuve
 
 Navigation au clavier, puis clic sur le même composant.

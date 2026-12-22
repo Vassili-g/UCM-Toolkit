@@ -1,9 +1,9 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/Vassili-g/UCM-Toolkit/schema/ucm-contract-15.1.schema.json",
-  "title": "Contrat de composant UCM 15.1",
+  "$id": "https://github.com/Vassili-g/UCM-Toolkit/schema/ucm-contract-15.2.schema.json",
+  "title": "Contrat de composant UCM 15.2",
   "description": "Ce schéma décrit la FORME d'un contrat, pas sa cohérence interne. Il ne vérifie pas les renvois internes : une entrée de `variants` peut citer une vue absente de `variantViews`, une icône un slot absent de `structure`, un token une référence inexistante. Il ne contraint pas non plus le FORMAT des valeurs : une référence de token `{chemin.du.token}`, une mesure `120px` et une piste `1fr` y sont de simples chaînes, parce que TypeScript les décrit par des types que JSON Schema ne sait pas porter. Un contrat valide au sens de ce schéma reste donc à vérifier par un consommateur.",
-  "x-ucm-contract-version": "15.1",
+  "x-ucm-contract-version": "15.2",
   "$ref": "#/definitions/Contract",
   "definitions": {
     "Contract": {
@@ -180,7 +180,7 @@
         "contractVersion": {
           "type": "string",
           "description": "Version du schéma du contrat, à incrémenter à chaque changement de forme.",
-          "const": "15.1"
+          "const": "15.2"
         },
         "exportedAt": {
           "type": "string",
@@ -490,6 +490,16 @@
         "default": {
           "type": "string",
           "description": "Nom du composant choisi par défaut : celui de son component set, ou le sien s'il n'appartient à aucun."
+        },
+        "defaultArgs": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "boolean"
+            ]
+          },
+          "description": "Le réglage de l'instance par défaut (15.2) : les valeurs que ses propriétés de composant portent dans le variant de référence, aux clés publiques du contrat du composant `default`, avec la forme de `args` d'un échantillon. Chaque clé est une prop que ce contrat publie. Absent quand l'instance n'a aucune propriété publiée, ou n'est pas celle du composant `default`."
         },
         "preferredValues": {
           "type": "array",

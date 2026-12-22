@@ -79,6 +79,9 @@ export const TEXTES_CORRECTIONS = {
     aucuneValeur: 'Aucune valeur',
     // L'encart porte l'ancien et le nouveau nom.
     renommerLeLayerSeul: 'Le layer sera renommé',
+    // C104 : la réponse « Ce texte doit être modifiable » crée une propriété de texte et la relie au layer.
+    rendreLeTexteModifiable: 'Le texte sera modifiable',
+    aucunePropriete: 'aucune propriété de texte',
     lierLaTailleSeule: (famille: string): string => `Le ${famille} du layer sera lié à un token`,
     variantsDuLayer: (variants: number): string => `${variants} variantes`,
     sansNom: '(sans nom)',

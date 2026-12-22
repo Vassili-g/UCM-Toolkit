@@ -139,7 +139,7 @@ function apresDeLaLigne(ligne: LigneDeCarte, composant: string): MorceauDeCarte[
   }
   if (sorte === 'exposition-instance') return [morceauMention(mentionDuLayerNomme(ligne.apres))];
   if (sorte === 'nom-de-calque') return [morceauMention(mentionDuLayerNomme(ligne.apres))];
-  if (sorte === 'nom-de-valeur' || sorte === 'regles') return [morceauEmphase(ligne.apres)];
+  if (sorte === 'nom-de-valeur' || sorte === 'regles' || sorte === 'texte-modifiable') return [morceauEmphase(ligne.apres)];
   return [morceauMention(cheminMarque(ligne.apres, ligne.marquesApres, 'retenu', apres.collection ?? null))];
 }
 

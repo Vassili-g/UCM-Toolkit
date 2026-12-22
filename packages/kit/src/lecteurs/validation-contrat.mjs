@@ -904,6 +904,11 @@ function compteOmisValide(compte) {
   return Number.isInteger(compte) && compte > 0;
 }
 
+/** Le réglage de l'instance par défaut d'un échange (15.2) : un objet de textes et de booléens, comme `args`. */
+function reglageDuDefautValide(reglage) {
+  return estObjet(reglage) && Object.values(reglage).every((valeur) => typeof valeur === "string" || typeof valeur === "boolean");
+}
+
 /** La v8 porte enfin les deux types de component properties jusque-là perdus. */
 function validerPropsV8(props, invalides) {
   for (const [nom, prop] of Object.entries(estObjet(props) ? props : {})) {
@@ -916,6 +921,7 @@ function validerPropsV8(props, invalides) {
     // quand Figma n'en donne pas. Une absence est donc valide, et une valeur présente doit avoir la bonne forme.
     if (prop.type === "instance-swap") {
       if (prop.default !== undefined && !estTexte(prop.default)) invalides.push(`${prefixe}.default`);
+      if (prop.defaultArgs !== undefined && !reglageDuDefautValide(prop.defaultArgs)) invalides.push(`${prefixe}.defaultArgs`);
       if (prop.preferredValues !== undefined && !valeursPrefereesValides(prop.preferredValues)) {
         invalides.push(`${prefixe}.preferredValues`);
       }

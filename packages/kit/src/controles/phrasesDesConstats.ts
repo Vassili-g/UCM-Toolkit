@@ -554,6 +554,8 @@ function precise(constat: Constat, contexte: Contexte, groupe: readonly Constat[
       return texteQuiSuitSonContenu(constat, contexte);
     case 'C91':
       return layerSousPlusieursNoms(constat, contexte);
+    case 'C104':
+      return texteSansPropriete(constat, contexte);
     case 'C87': {
       const hote = texte(faits.hote) ?? contexte.composant;
       return {
@@ -669,6 +671,21 @@ function variantesDeLaListe(liste: string, connus: readonly string[]): string[] 
     }
   }
   return reste === '' && trouvees.length > 0 ? trouvees : null;
+}
+
+/**
+ * C104 : un texte sans propriété de texte, avec le contenu qu'il montre. Les accents graves du contenu ne se lisent pas comme du code.
+ * Avec une question, le geste invite à répondre ; sans elle, il dit quoi faire dans Figma.
+ */
+function texteSansPropriete(constat: Constat, contexte: Contexte): Contenu | null {
+  const calque = texte(constat.faits.calque);
+  if (calque === null || typeof constat.faits.texte !== 'string') return null;
+  return {
+    phrase: T.texteSansPropriete(layerCite(constat, contexte, calque, 'TEXT'), constat.faits.texte.replace(/`/g, '’')),
+    lieu: duConstat({ sansLayer: true }),
+    consequence: T.texteSansProprieteConsequence,
+    geste: constat.question === undefined ? T.texteSansProprieteAFaire : T.texteSansProprieteGeste,
+  };
 }
 
 /** C91 : une phrase par propriété qui pilote, sous des noms différents, le même layer dans plusieurs variants. */

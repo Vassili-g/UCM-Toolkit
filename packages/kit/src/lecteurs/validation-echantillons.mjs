@@ -17,6 +17,8 @@
  * qu'elles répondent toutes à la même question, et à ce qu'un `masterPath` et un
  * `slotPath` ne se contrôlent pas dans deux endroits différents.
  *
+ * Le réglage par défaut d'un échange (`defaultArgs`, 15.2) se joint ici aussi : ses clés sont celles d'`args`, et la question la même.
+ *
  * Le geste attendu est presque toujours le même : réexporter. Deux contrats qui
  * ne se joignent plus sont, dans l'immense majorité des cas, deux exports pris à
  * des dates différentes.
@@ -105,14 +107,14 @@ function cardinalites(dependances) {
  * jamais, un `slot`, dont le contenu libre n'est pas une valeur, et une prop
  * d'icône runtime, que les règles `@icons` fabriquent sans porteur Figma.
  */
-function validerArgs(instance, dependance, ajouter) {
+function validerArgs(instance, dependance, ajouter, pose = "Le sample pose") {
   const surface = surfacePublique(dependance);
   const nom = instance.component;
   for (const [cle, valeur] of Object.entries(estObjet(instance.args) ? instance.args : {})) {
     const prop = surface.get(cle);
     if (!prop) {
       ajouter(
-        `Le sample pose « ${cle} » sur la dépendance « ${nom} », dont le contrat ne publie `
+        `${pose} « ${cle} » sur la dépendance « ${nom} », dont le contrat ne publie `
           + `aucune prop ni axe d'états de ce nom. Réexportez les deux composants depuis `
           + `Figma ; si l'écart persiste, la propriété a été renommée d'un seul côté.`,
       );
@@ -120,7 +122,7 @@ function validerArgs(instance, dependance, ajouter) {
     }
     if (prop.type === "slot") {
       ajouter(
-        `Le sample pose « ${cle} » sur la dépendance « ${nom} », dont la prop est un slot : `
+        `${pose} « ${cle} » sur la dépendance « ${nom} », dont la prop est un slot : `
           + `son contenu libre n'est pas une valeur qu'un développeur puisse reconstruire. `
           + `Réexportez les deux composants depuis Figma.`,
       );
@@ -128,14 +130,14 @@ function validerArgs(instance, dependance, ajouter) {
     }
     if (typeof valeur === "boolean" && prop.type !== "boolean") {
       ajouter(
-        `Le sample pose le booléen « ${cle} » sur la dépendance « ${nom} », dont la prop est `
+        `${pose} le booléen « ${cle} » sur la dépendance « ${nom} », dont la prop est `
           + `de type « ${prop.type} ». Réexportez les deux composants depuis Figma.`,
       );
       continue;
     }
     if (typeof valeur === "string" && prop.type === "boolean") {
       ajouter(
-        `Le sample pose le texte « ${cle} » sur la dépendance « ${nom} », dont la prop est `
+        `${pose} le texte « ${cle} » sur la dépendance « ${nom} », dont la prop est `
           + `un booléen. Réexportez les deux composants depuis Figma.`,
       );
       continue;
@@ -148,7 +150,7 @@ function validerArgs(instance, dependance, ajouter) {
       const admises = (Array.isArray(prop.values) ? prop.values : [])
         .map((option) => `« ${option} »`).join(", ") || "aucune valeur";
       ajouter(
-        `Le sample pose « ${cle} = ${valeur} » sur la dépendance « ${nom} », dont le contrat `
+        `${pose} « ${cle} = ${valeur} » sur la dépendance « ${nom} », dont le contrat `
           + `n'admet que ${admises}. Réexportez les deux composants depuis Figma.`,
       );
     }
@@ -447,6 +449,7 @@ export function cheminsRefusesDesEchantillonsDePieces(contrat, index) {
  * plusieurs variants ne produit donc qu'un constat.
  */
 export function validerAdressesDEchantillons(documents, parNom, ajouter) {
+  validerLesReglagesDesDefauts(documents, parNom, ajouter);
   // Le parcours tient sa pile lui-même, dans l'ordre de la récursion d'origine :
   // un échantillon imbriqué 10 000 fois épuisait la pile de Node, et le contrôle
   // levait au lieu de conclure.
@@ -500,6 +503,35 @@ export function validerAdressesDEchantillons(documents, parNom, ajouter) {
         const noter = (message) => ajouter(chemin, message);
         validerRacines(proprietaire, variant, cle, echantillon, noter);
         validerTextes(proprietaire, variant, cle, echantillon, noter);
+      }
+    }
+  }
+}
+
+/**
+ * Chaque clé du réglage par défaut d'un échange désigne-t-elle une prop que la dépendance publie ? (15.2)
+ *
+ * `defaultArgs` a la forme d'`args` et se juge de même : la dépendance est celle que `default` nomme, et un contrat absent ou
+ * ambigu dans le graphe laisse le réglage sans jugement, comme pour un échantillon. L'hôte et chaque pièce portent leurs propres props.
+ */
+function validerLesReglagesDesDefauts(documents, parNom, ajouter) {
+  for (const { chemin, contrat } of documents) {
+    const proprietaires = [
+      ["", contrat],
+      ...Object.keys(versionAuMoins(contrat, 15, 0) && estObjet(contrat?.pieces) ? contrat.pieces : {})
+        .map((cle) => [`pieces.${cle}.`, contratDeLaPiece(contrat, cle)]),
+    ];
+    for (const [prefixe, proprietaire] of proprietaires) {
+      for (const [nom, prop] of Object.entries(estObjet(proprietaire?.props) ? proprietaire.props : {})) {
+        if (!estObjet(prop) || prop.type !== "instance-swap" || !estObjet(prop.defaultArgs) || !estTexte(prop.default)) continue;
+        const cibles = parNom.get(prop.default) ?? [];
+        if (cibles.length !== 1) continue;
+        validerArgs(
+          { component: prop.default, args: prop.defaultArgs },
+          cibles[0].contrat,
+          (message) => ajouter(chemin, message),
+          `Le réglage par défaut de « ${prefixe}props.${nom} » pose`,
+        );
       }
     }
   }

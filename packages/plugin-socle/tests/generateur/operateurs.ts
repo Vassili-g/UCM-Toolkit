@@ -159,10 +159,11 @@ export function rendreIllisible(base:DocumentGenere,operation:string):DocumentGe
  }
  return d;
 }
+// C104 (texte sans propriété de texte, P57) nomme le calque : une transformation qui renomme un calque le change, sans changer un verdict de l'oracle.
 export function signatureConstats(doc:DocumentGenere,constats:any[]):string{
  const ids=doc.spec.idsCanoniques??{};
  const id=(s:string)=>ids[s]??s;
  const nodes=new Map(doc.noeuds.map(n=>[n.name,n.id]));
  const cible=(x:any)=>x?{...x,layer:x.layer?id(x.layer):undefined}:undefined;
- return JSON.stringify(constats.map(c=>({code:c.code,type:c.type,cibles:[...new Set([...(c.variants??[]).map((x:string)=>id(nodes.get(x)??x)),...(c.layers??[]).map(id),...(c.faits?.surcharge?[id(c.faits.surcharge)]:[])])].sort(),faits:Object.fromEntries(Object.entries(c.faits??{}).filter(([k])=>['champ','indice','plageDebut','plageFin','motif','genre','role','attendu','cause','portee','valeur'].includes(k))),candidats:(c.question?.candidats??[]).map((x:any)=>({nom:x.nom,cle:x.cle? id(x.cle):undefined,valeur:x.valeur})).sort((a:any,b:any)=>JSON.stringify(a).localeCompare(JSON.stringify(b))),proposition:c.correction?{cle:c.correction.apres.cle,nom:c.correction.apres.nom,cible:cible(c.correction.cible)}:undefined})).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
+ return JSON.stringify(constats.filter(c=>c.code!=='C104').map(c=>({code:c.code,type:c.type,cibles:[...new Set([...(c.variants??[]).map((x:string)=>id(nodes.get(x)??x)),...(c.layers??[]).map(id),...(c.faits?.surcharge?[id(c.faits.surcharge)]:[])])].sort(),faits:Object.fromEntries(Object.entries(c.faits??{}).filter(([k])=>['champ','indice','plageDebut','plageFin','motif','genre','role','attendu','cause','portee','valeur'].includes(k))),candidats:(c.question?.candidats??[]).map((x:any)=>({nom:x.nom,cle:x.cle? id(x.cle):undefined,valeur:x.valeur})).sort((a:any,b:any)=>JSON.stringify(a).localeCompare(JSON.stringify(b))),proposition:c.correction?{cle:c.correction.apres.cle,nom:c.correction.apres.nom,cible:cible(c.correction.cible)}:undefined})).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
 }
