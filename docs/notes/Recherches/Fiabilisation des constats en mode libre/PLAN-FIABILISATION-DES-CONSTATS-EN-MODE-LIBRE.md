@@ -106,7 +106,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
   - Corrections : un calcul écrit sans le kit compare les valeurs. Aucune correction cochée d'avance ne change le rendu. Les 150 liaisons de styles proposées ont la valeur du champ. Les 135 corrections qui changent le rendu arrivent décochées.
   - Exports, avec déclarations : 257 constats puis 174 sur le relevé, 1 438 puis 410 sur l'export de l'Exporter (18 et 22 décembre).
   - Une library inventée sans défaut rend 0 constat ; un défaut posé en rend 1.
-- [ ] 7.2 Publication du kit, de la CLI et de l'adaptateur (skill `publier-paquets`), puis `npm run build:plugin -- architect`.
+- [x] 7.2 Publication du kit, de la CLI et de l'adaptateur (skill `publier-paquets`), puis `npm run build:plugin -- architect`. Servis : kit 0.21.76, CLI 0.4.185, adaptateur 0.3.185.
   - Dépend de : 7.1. Agent : la conversation principale.
 - [ ] 7.3 (mainteneur) Recette dans Figma sur la library de référence.
   - Dépend de : 7.2. Agent : le mainteneur.
