@@ -462,7 +462,9 @@ n'avertit que sur ce qu'il publie, et les entrailles d'une icône ou les calques
 d'une dépendance restent décrits par leur propre contrat. Aucune valeur au défaut de
 Figma, ni aucune valeur sans effet sur le rendu, ne produit de message. Un cadre
 sans découpage rend comme le CSS par défaut, et un découpage ne manque que s'il
-coupe un enfant visible. Un rapport que le designer cesse de lire ne protège plus rien. C'est la seule
+coupe un enfant visible : l'enfant sort du rectangle du cadre, ou il est peint et
+l'arc d'un coin arrondi lui retire plus d'un demi-pixel. Un texte ou un tracé laisse
+ses coins vides et ne compte pas pour les arcs. Un rapport que le designer cesse de lire ne protège plus rien. C'est la seule
 réserve, et elle se lit sur la valeur, jamais sur l'usage supposé du calque. Les
 tracés internes d’une icône restent hors de la portée du relevé, sauf les peintures que l'hôte y ajoute ou change. Un dégradé, une image, une vidéo, un motif ou un shader visible posé sur un tracé de dépendance reçoit la perte de `unsupportedProperties.ts`, la même que sur un calque publié. Le moteur transmet ce point au canal que lit Architect. Une peinture masquée ou identique à celle du maître, orientation du dégradé comprise (`gradientTransform`), ne reçoit aucune perte de repeint. Le seuil de
 neutralité de la rotation est un centième de degré, très en dessous du premier

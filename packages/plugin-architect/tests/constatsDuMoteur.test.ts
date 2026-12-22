@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { analyserLeDessin } from '../../plugin-socle/tests/generateur/analyse';
+import { poserUnCalque } from '../../plugin-socle/tests/generateur/capacites';
 import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 
 import { CODES_DES_CONSTATS, type Constat, type ReleveDeComposant } from '@ucm-kit/core/controles';
@@ -24,6 +25,22 @@ test('Architect garde une seule carte pour le défaut de règles d’une pièce'
   assert.equal(sansLesDoublonsDuMoteur(moteur).length, 1);
   const c43: Constat = { id: 'regles:C43', code: 'C43', type: 'corriger', famille: 'regles', variants: [], layers: ['cellule'], faits: {} };
   assert.deepEqual(sansLesDoublonsDuMoteur([c43, ...moteur]).map((c) => c.code), ['C43']);
+});
+
+test('Architect signale avant l’export un cadre arrondi qui rogne un enfant aux coins carrés', async () => {
+  for (const [rayon, attendu] of [[0, 1], [12, 0]] as const) {
+    const doc = dessinerLaboratoire('contours');
+    poserUnCalque(doc, 'v', { id: 'carte', name: 'Carte', type: 'FRAME', props: { width: 100, height: 60, cornerRadius: 12, clipsContent: true } });
+    poserUnCalque(doc, 'carte', { id: 'photo', name: 'Photo', type: 'RECTANGLE', props: { width: 100, height: 60, cornerRadius: rayon, fills: [{ type: 'IMAGE', imageHash: 'h', scaleMode: 'FILL' }] } });
+    const { interne } = await analyserLeDessin(doc);
+    const coins = constatsDuMoteur(interne).filter((c) => /clip content/.test(String(c.faits.titre)));
+    assert.equal(coins.length, attendu);
+    for (const { code, layers, faits } of coins) {
+      assert.equal(code, 'C42');
+      assert.deepEqual(layers, ['carte']);
+      assert.match(String(faits.action), /même corner radius/);
+    }
+  }
 });
 
 const cas: ReadonlyArray<[string, PointACorriger, { code: string; type: string; famille: string }]> = [

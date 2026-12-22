@@ -7,7 +7,7 @@ contracts. It lives outside
 depends on the TypeScript compiler, a 23 MB dependency.
 
 ```sh
-npm install --save-dev --save-exact @ucm-kit/adapter-typescript@0.3.187 @ucm-kit/cli@0.4.187
+npm install --save-dev --save-exact @ucm-kit/adapter-typescript@0.3.188 @ucm-kit/cli@0.4.188
 npx ucm-typescript          # generates the types from the contracts
 npx --no-install ucm check  # checks the contracts, parity included
 ```
@@ -24,7 +24,7 @@ reported:
 | Gap | What it means |
 |---|---|
 | Missing prop | The contract declares a prop the component's public API does not expose |
-| Incompatible type | A `boolean` prop of the contract is typed as something else |
+| Incompatible type | A `boolean` prop is typed as something else, a text prop only accepts numbers or booleans, or an enum prop accepts neither its words nor its numbers |
 | Value the code does not offer | The contract publishes an enum value the declared union leaves out |
 | Unused boolean | A `boolean` prop is declared but never read by the component |
 | Unused enum | An enum prop is declared but never read by the component |
@@ -59,8 +59,16 @@ exists for a single component.
 
 ## What it does not measure
 
-Type comparison covers `boolean` props only. `string`, `icon`, `instance-swap`
-and `slot` props are checked for presence and never for type.
+Type comparison covers `boolean`, `string` and enum props. `icon`,
+`instance-swap` and `slot` props are checked for presence and never for type.
+
+A wider type that still accepts the contract is not reported:
+
+- `boolean | "indeterminate"` for a `boolean` prop;
+- `ReactNode`, or any union that contains text, for a `string` prop;
+- `1 | 2 | 3` or `number` for an enum whose values are all numbers;
+- `boolean` for an enum whose values are `true` and `false`. A third value in the
+  contract makes `boolean` incompatible.
 
 Enum values are compared with the **declared union only**. A union smaller than
 the contract is reported; a union that accepts more is not. On a widened type
@@ -69,6 +77,9 @@ such as `string`, nothing is reported.
 What the component does with a value is not checked: a `switch` with a
 `default`, a partial mapping table, or a value forwarded to a child all pass. A
 contract describes the views that exist, not the logic that picks one.
+
+A component can be a function or a class. A prop that only one branch of a union
+declares counts as optional.
 
 A prop relayed through `{...rest}` without being read is reported as unused.
 

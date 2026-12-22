@@ -15,8 +15,8 @@
  *   contrat n'a jamais prétendu décrire.
  * - **Aucune valeur neutre n'avertit.** Une propriété au défaut de Figma ne
  *   manque à personne. Un `clipsContent`, activé par défaut sur toute frame,
- *   n'est donc pas relevé : un rapport que le designer cesse de lire ne protège
- *   plus rien.
+ *   n'est donc relevé que s'il coupe un enfant (`decoupage.ts`) : un rapport que
+ *   le designer cesse de lire ne protège plus rien.
  *
  * Ces deux garde-fous se répondent, et c'est ce qui a longtemps laissé passer
  * `isMask`. Le silence lui avait été accordé au nom du second (le masque
@@ -32,6 +32,7 @@
 import { peintureVisible } from '@ucm-kit/core/controles';
 import type { PeintureLue } from '../analyse/faits';
 import { CHAMPS_DES_PEINTURES_NON_PORTEES } from '../analyse/faits';
+import { unEnfantCouvreUnCoinArrondi, unEnfantDeborde } from './decoupage';
 import { estPlaceParSesContraintes, layoutConstraints } from './flexLayout';
 import { espacementDesLignesAutomatique } from './nodeBindings';
 import { usageDuCalque } from './textRendering';
@@ -102,28 +103,9 @@ type TexteDePerte = {
   geste: string;
   texteDePerte: string;
   cisaillement?: { manque: string; geste: string };
+  /** Le texte du panneau quand la découpe coupe seulement un coin arrondi. */
+  coinsArrondis?: { manque: string; geste: string };
 };
-
-/** Vrai si un enfant visible sort des bornes du cadre, d'au moins un centième de pixel. */
-function unEnfantDeborde(n: FigmaPropertyBag): boolean {
-  const largeur = n.width, hauteur = n.height;
-  if (typeof largeur !== 'number' || typeof hauteur !== 'number' || !Array.isArray(n.children)) return false;
-  return (n.children as FigmaPropertyBag[]).some((enfant) => {
-    const { x, y, width, height } = enfant;
-    if (enfant.visible === false || typeof width !== 'number' || typeof height !== 'number') return false;
-    const transform = enfant.relativeTransform;
-    if (Array.isArray(transform) && transform.length === 2
-      && transform.every(ligne => Array.isArray(ligne) && ligne.length === 3 && ligne.every(v => typeof v === 'number' && Number.isFinite(v)))) {
-      return [[0, 0], [width, 0], [width, height], [0, height]].some(([cx, cy]) => {
-        const px = transform[0][0] * cx + transform[0][1] * cy + transform[0][2];
-        const py = transform[1][0] * cx + transform[1][1] * cy + transform[1][2];
-        return px < -0.01 || py < -0.01 || px > largeur + 0.01 || py > hauteur + 0.01;
-      });
-    }
-    if (typeof x !== 'number' || typeof y !== 'number') return false;
-    return x < -0.01 || y < -0.01 || x + width > largeur + 0.01 || y + height > hauteur + 0.01;
-  });
-}
 
 /** Vrai si l'arc s'écarte de l'ellipse pleine. */
 function arcReglé(valeur: unknown): boolean {
@@ -139,7 +121,7 @@ function arcReglé(valeur: unknown): boolean {
 const REGLAGES_SANS_CHAMP = [
   { propriete: 'maskType', champ: 'mask type', manque: 'le type du masque', actif: (v: unknown, n: FigmaPropertyBag) => n.isMask === true && v !== undefined && v !== 'ALPHA' },
   // Sans découpage, le contenu déborde comme en CSS par défaut : seul un découpage qui coupe un enfant se perd.
-  { propriete: 'clipsContent', champ: 'clip content', manque: 'le découpage du contenu qui dépasse du cadre', actif: (v: unknown, n: FigmaPropertyBag) => v === true && unEnfantDeborde(n) },
+  { propriete: 'clipsContent', champ: 'clip content', manque: 'le découpage du contenu qui dépasse du cadre', actif: (v: unknown, n: FigmaPropertyBag) => v === true && (unEnfantDeborde(n) || unEnfantCouvreUnCoinArrondi(n)) },
   { propriete: 'itemReverseZIndex', champ: 'reverse z-index', manque: 'l’ordre de peinture inversé des enfants', actif: (v: unknown) => v === true },
   { propriete: 'booleanOperation', champ: 'boolean operation', manque: 'l’opération booléenne du dessin', actif: (v: unknown) => typeof v === 'string' },
   { propriete: 'vectorPaths', champ: 'vector paths', manque: 'les tracés du dessin', actif: (v: unknown, n: FigmaPropertyBag) => n.type !== 'TEXT_PATH' && Array.isArray(v) && v.length > 0 },
@@ -244,6 +226,15 @@ export const REGISTRE_DES_PERTES: Readonly<Record<string, TexteDePerte>> = {
   },
   ...PERTES_DE_PEINTURE,
   ...Object.fromEntries(REGLAGES_SANS_CHAMP.map(({ propriete, manque }) => [propriete, textesSansChamp(manque)])),
+  // TODO(texte) Valider la perte des coins arrondis d'un cadre qui rogne ses enfants.
+  clipsContent: {
+    ...textesSansChamp('le découpage du contenu qui dépasse du cadre'),
+    texteDePerte: 'Le contrat omet le découpage du contenu qui dépasse du cadre ou de ses coins arrondis. Signalez cette limite au mainteneur du plugin.',
+    coinsArrondis: {
+      manque: 'le découpage des enfants de ce layer par ses coins arrondis',
+      geste: 'Donnez aux layers placés dans ces coins le même corner radius que ce layer, ou signalez cette limite au mainteneur du plugin',
+    },
+  },
   isMask: textesSansChamp('le découpage du masque'),
   openTypeFeatures: textesSansChamp('les fonctionnalités OpenType du texte'),
   listSpacing: textesSansChamp('l’espacement des éléments de liste'),
@@ -638,7 +629,8 @@ function proprietesNonPortees(node: SceneNode, destinations: DestinationsLues = 
   for (const reglage of REGLAGES_SANS_CHAMP) {
     const valeur = champDuNoeud(node, reglage.propriete);
     if (!reglage.actif(valeur, values)) continue;
-    relevees.push({ propriete: reglage.propriete, champ: reglage.champ, ...REGISTRE_DES_PERTES[reglage.propriete] });
+    const { manque, geste, coinsArrondis } = REGISTRE_DES_PERTES[reglage.propriete];
+    relevees.push({ propriete: reglage.propriete, champ: reglage.champ, ...(coinsArrondis && !unEnfantDeborde(values) ? coinsArrondis : { manque, geste }) });
   }
   return relevees;
 }

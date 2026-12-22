@@ -596,6 +596,11 @@ du calque : sa boîte quand il a un fill, son contenu quand il n'en a pas, les
 lettres d'un texte. D'où les trois propriétés CSS d'une ombre portée.
 `filter: drop-shadow()` et `text-shadow` n'écrivent pas `spread`.
 
+Figma mesure une ombre intérieure depuis le bord du cadre, et CSS depuis
+l'intérieur de la bordure. Sous une bordure à `inLayout: true` de même largeur
+sur les quatre côtés, le consommateur retire cette largeur au `spread`. Une
+bordure de largeur inégale n'a pas d'équivalent exact dans une seule ombre.
+
 Le moteur n'écrit ni le bruit, ni la texture, ni le verre, ni un shader, ni le
 flou progressif, ni une ombre hors du mode de fusion « Normal » ou visible
 derrière un calque transparent. Chacun avertit, et le style se publie sans lui.
@@ -647,6 +652,9 @@ dessin ne dit rien.
 conteneur est un auto layout linéaire ; `columns`, `rows`, `columnSizes`,
 `rowSizes`, `columnGap` et `rowGap` dès qu'il est une grille. `gap` n'est relevé
 qu'à partir de deux enfants, un conteneur qui n'en range qu'un n'espace rien.
+Un gap négatif lié à une variable se publie comme les autres, par la référence
+de son token : les enfants se chevauchent. CSS n'a pas de `gap` négatif, et le
+consommateur l'écrit en marges négatives.
 `padding` et `radius` sont relevés sur chaque conteneur, à la règle commune.
 Pour un node sans disposition, `layout` reste absent. Sous un cadre, un
 composant ou une instance, ses enfants sont placés par leurs contraintes (voir
@@ -971,7 +979,7 @@ rien en silence.
 - sur une peinture `IMAGE`, `VIDEO` ou `PATTERN` non représentée, le type, puis chaque sous-champ qui change le rendu. `scaleMode` à `FILL`, des filtres à zéro, une rotation à 0 et une transformation identité ne reçoivent pas de perte propre. `scalingFactor` d’une image ou d’une vidéo en reçoit une seulement en `TILE`. Le contenu (`imageHash`, `videoHash`, `sourceNodeId`) se dit par le type. Une peinture shader nomme seulement `SHADER` ;
 - sur chaque calque publié encore, un réglage sans champ dont la valeur
   change le rendu : `maskType`, un découpage (`clipsContent`) qui coupe un
-  enfant visible, `itemReverseZIndex`, la géométrie d'un
+  enfant visible, au bord du cadre ou dans un coin arrondi, `itemReverseZIndex`, la géométrie d'un
   tracé hors d'une icône (`booleanOperation`, `vectorPaths`, `vectorNetwork`,
   `handleMirroring`, `pointCount`, `innerRadius`), l'arc d'une ellipse qui
   n'est pas pleine (`arcData`), un lien de texte (`hyperlink`),

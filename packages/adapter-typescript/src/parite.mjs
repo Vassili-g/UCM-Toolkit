@@ -6,6 +6,9 @@
  * déclare, les BOOLEAN réellement lues et les dépendances composées rendues.
  * Un axe à plusieurs valeurs sans défaut exige une prop obligatoire.
  *
+ * Un composant est une fonction ou une classe. Une classe lit ses props par
+ * `this.props` et par le paramètre de son constructeur.
+ *
  * Les pièces internes se lisent dans le même programme : `<Pièce>Props` se
  * compare quand une interface ou un alias de ce nom existe dans les fichiers du
  * programme, exportée ou non. Sans cette interface, la pièce se juge par
@@ -43,10 +46,10 @@ function nomDeBinding(noeud) {
     : null;
 }
 
-/** Fonction portée par une expression, à travers les emballages usuels. */
+/** Fonction ou classe portée par une expression, à travers les emballages usuels. */
 function fonctionEmballee(noeud) {
   if (!noeud) return null;
-  if (ts.isArrowFunction(noeud) || ts.isFunctionExpression(noeud)) return noeud;
+  if (ts.isArrowFunction(noeud) || ts.isFunctionExpression(noeud) || ts.isClassExpression(noeud)) return noeud;
   if (!ts.isCallExpression(noeud)) return null;
   for (const argument of noeud.arguments) {
     const fonction = fonctionEmballee(argument);
@@ -55,20 +58,26 @@ function fonctionEmballee(noeud) {
   return null;
 }
 
-/** Recherche la fonction qui porte le même nom que le fichier, ou l'export par défaut. */
+/** Une fonction ou une classe déclarée. */
+const estDeclarationDeComposant = (noeud) => ts.isFunctionDeclaration(noeud) || ts.isClassDeclaration(noeud);
+
+/** Ce qu'un composant exécute : le corps d'une fonction, chaque membre d'une classe. */
+const corpsDuComposant = (composant) => (composant && ts.isClassLike(composant) ? composant : composant?.body);
+
+/** Recherche la fonction ou la classe qui porte le même nom que le fichier, ou l'export par défaut. */
 function trouverFonctionComposant(source, nomComposant) {
   let nommee = null;
   let parDefaut = null;
 
   ts.forEachChild(source, (noeud) => {
-    if (ts.isFunctionDeclaration(noeud) && noeud.name?.text === nomComposant) {
+    if (estDeclarationDeComposant(noeud) && noeud.name?.text === nomComposant) {
       nommee = noeud;
       return;
     }
     // `export default function (…)` n'est pas une affectation d'export : c'est
     // une déclaration, anonyme ou nommée autrement que le fichier.
     if (
-      ts.isFunctionDeclaration(noeud)
+      estDeclarationDeComposant(noeud)
       && noeud.modifiers?.some((modificateur) => modificateur.kind === ts.SyntaxKind.DefaultKeyword)
     ) {
       parDefaut = noeud;
@@ -110,31 +119,51 @@ function symboleLuDans(noeud, symbole, verificateur) {
   return lu;
 }
 
-/** Relève les props effectivement consommées par la fonction du composant. */
+/** Le paramètre qui porte les props : celui de la fonction, ou celui du constructeur de la classe. */
+function parametreDesProps(composant) {
+  if (!ts.isClassLike(composant)) return composant.parameters[0];
+  return composant.members.find((membre) => ts.isConstructorDeclaration(membre) && membre.body)?.parameters[0];
+}
+
+/** Vrai pour `this.props`. */
+const estThisProps = (expression) => ts.isPropertyAccessExpression(expression)
+  && expression.expression.kind === ts.SyntaxKind.ThisKeyword
+  && expression.name.text === "props";
+
+/** Relève les props effectivement consommées par la fonction ou la classe du composant. */
 function propsConsommees(fonction, nomsProps, verificateur) {
   const consommees = new Set();
-  const parametre = fonction?.parameters[0];
-  if (!parametre || !fonction.body) return consommees;
+  const corps = corpsDuComposant(fonction);
+  if (!corps) return consommees;
+  const parametre = parametreDesProps(fonction);
+  const enClasse = ts.isClassLike(fonction);
+  if (!parametre && !enClasse) return consommees;
 
-  if (ts.isObjectBindingPattern(parametre.name)) {
-    for (const element of parametre.name.elements) {
+  // Une prop décomposée compte si la variable locale est lue.
+  const releverLaDecomposition = (motif) => {
+    for (const element of motif.elements) {
       if (element.dotDotDotToken || !ts.isIdentifier(element.name)) continue;
       const nom = nomDeBinding(element.propertyName ?? element.name);
       const symbole = verificateur.getSymbolAtLocation(element.name);
-      if (nom && symbole && symboleLuDans(fonction.body, symbole, verificateur)) {
-        consommees.add(nom);
-      }
+      if (nom && symbole && symboleLuDans(corps, symbole, verificateur)) consommees.add(nom);
     }
-    return consommees;
+  };
+
+  if (parametre && ts.isObjectBindingPattern(parametre.name)) {
+    releverLaDecomposition(parametre.name);
+    if (!enClasse) return consommees;
   }
 
-  if (!ts.isIdentifier(parametre.name)) return consommees;
-  const symboleParametre = verificateur.getSymbolAtLocation(parametre.name);
-  if (!symboleParametre) return consommees;
+  const symboleParametre = parametre && ts.isIdentifier(parametre.name)
+    ? verificateur.getSymbolAtLocation(parametre.name)
+    : undefined;
+  if (!symboleParametre && !enClasse) return consommees;
 
   const estLeParametre = (expression) => (
-    ts.isIdentifier(expression)
-    && verificateur.getSymbolAtLocation(expression) === symboleParametre
+    (enClasse && estThisProps(expression))
+    || (symboleParametre !== undefined
+      && ts.isIdentifier(expression)
+      && verificateur.getSymbolAtLocation(expression) === symboleParametre)
   );
   const visiter = (noeud) => {
     if (ts.isPropertyAccessExpression(noeud) && estLeParametre(noeud.expression)) {
@@ -157,19 +186,11 @@ function propsConsommees(fonction, nomsProps, verificateur) {
       && noeud.initializer
       && estLeParametre(noeud.initializer)
     ) {
-      // `const { a } = props` : la prop compte si la variable locale est lue.
-      for (const element of noeud.name.elements) {
-        if (element.dotDotDotToken || !ts.isIdentifier(element.name)) continue;
-        const nom = nomDeBinding(element.propertyName ?? element.name);
-        const symbole = verificateur.getSymbolAtLocation(element.name);
-        if (nom && symbole && symboleLuDans(fonction.body, symbole, verificateur)) {
-          consommees.add(nom);
-        }
-      }
+      releverLaDecomposition(noeud.name);
     }
     ts.forEachChild(noeud, visiter);
   };
-  visiter(fonction.body);
+  visiter(corps);
   return consommees;
 }
 
@@ -195,10 +216,10 @@ function maximumRendus(...releves) {
   return maximum;
 }
 
-/** Fonction portée par le symbole d'une balise locale. */
+/** Fonction ou classe portée par le symbole d'une balise locale. */
 function fonctionLocale(symbole) {
   for (const declaration of symbole?.declarations ?? []) {
-    if (ts.isFunctionDeclaration(declaration)) return declaration;
+    if (estDeclarationDeComposant(declaration)) return declaration;
     if (ts.isVariableDeclaration(declaration)) {
       const fonction = fonctionEmballee(declaration.initializer);
       if (fonction) return fonction;
@@ -225,9 +246,10 @@ function composantsRendus(fonction, verificateur, nomsDePieces = new Set(), piec
   const enCours = new Set();
 
   const releverFonction = (fonctionLue) => {
-    if (!fonctionLue?.body || enCours.has(fonctionLue)) return new Map();
+    const corps = corpsDuComposant(fonctionLue);
+    if (!corps || enCours.has(fonctionLue)) return new Map();
     enCours.add(fonctionLue);
-    const rendus = releverNoeud(fonctionLue.body);
+    const rendus = releverNoeud(corps);
     enCours.delete(fonctionLue);
     return rendus;
   };
@@ -241,7 +263,7 @@ function composantsRendus(fonction, verificateur, nomsDePieces = new Set(), piec
       .find((nom) => nomsDePieces.has(nom));
     if (nomDeLaPiece) {
       const fonctionDeLaPiece = fonctionLocale(cible);
-      if (fonctionDeLaPiece?.body) return releverFonction(fonctionDeLaPiece);
+      if (corpsDuComposant(fonctionDeLaPiece)) return releverFonction(fonctionDeLaPiece);
       piecesIntrouvables.add(nomDeLaPiece);
       return new Map();
     }
@@ -326,10 +348,52 @@ function familleDeType(item) {
     return "nombre";
   }
   if (flags & (ts.TypeFlags.Boolean | ts.TypeFlags.BooleanLiteral)) return "booleen";
+  if (flags & ts.TypeFlags.Null) return "nulle";
   if (flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never | ts.TypeFlags.Instantiable)) {
     return "indeterminee";
   }
   return "autre";
+}
+
+/** La valeur d'un littéral de texte, de nombre ou de booléen, écrite comme le contrat l'écrit ; `null` pour tout autre type. */
+function valeurLitterale(item, verificateur) {
+  if (item.isStringLiteral() || item.isNumberLiteral()) return String(item.value);
+  return item.flags & ts.TypeFlags.BooleanLiteral ? verificateur.typeToString(item) : null;
+}
+
+/**
+ * Vrai pour un type qui accepte `true` et `false`, et au plus des mots en plus : une case à cocher se déclare
+ * `boolean | "indeterminate"`. Un littéral booléen seul passe aussi.
+ */
+function estTypeBooleen(significatifs) {
+  const booleens = significatifs.filter(({ flags }) => flags & (ts.TypeFlags.Boolean | ts.TypeFlags.BooleanLiteral));
+  if (booleens.length === 0) return false;
+  if (booleens.length === significatifs.length) return true;
+  const complet = booleens.length === 2 || booleens.some(({ flags }) => flags & ts.TypeFlags.Boolean);
+  return complet && significatifs.every((item) => booleens.includes(item) || item.isStringLiteral());
+}
+
+/**
+ * Les membres d'un type de props, avec leurs types et leur caractère facultatif. `getPropertiesOfType` rend seulement les
+ * membres communs aux branches d'une union : une prop de quelques branches s'ajoute, facultative, avec le type de chacune.
+ */
+function membresDuType(type, noeud, verificateur) {
+  const typeDe = (membre) => verificateur.getTypeOfSymbolAtLocation(membre, membre.valueDeclaration ?? noeud);
+  const membres = new Map(verificateur.getPropertiesOfType(type).map((membre) => [
+    membre.getName(), { types: [typeDe(membre)], facultative: Boolean(membre.flags & ts.SymbolFlags.Optional) },
+  ]));
+  const communs = new Set(membres.keys());
+  for (const branche of type.isUnion() ? type.types : []) {
+    for (const membre of verificateur.getPropertiesOfType(branche)) {
+      const nom = membre.getName();
+      if (communs.has(nom)) continue;
+      const typeDuMembre = typeDe(membre);
+      const deja = membres.get(nom);
+      if (!deja) membres.set(nom, { types: [typeDuMembre], facultative: true });
+      else if (!deja.types.includes(typeDuMembre)) deja.types.push(typeDuMembre);
+    }
+  }
+  return membres;
 }
 
 /** Vrai pour une interface ou un alias de type : ce qui peut déclarer une `<Nom>Props`. */
@@ -346,36 +410,27 @@ function estDeclarationDeProps(noeud) {
  */
 function relevePropsDeLInterface(noeud, fonction, verificateur, usageInconnuSansFonction = false) {
   const type = verificateur.getTypeAtLocation(noeud.name);
-  const membres = verificateur.getPropertiesOfType(type);
-  const consommees = propsConsommees(fonction, membres.map((membre) => membre.getName()), verificateur);
+  const membres = membresDuType(type, noeud, verificateur);
+  const consommees = propsConsommees(fonction, [...membres.keys()], verificateur);
   const inconnu = usageInconnuSansFonction && !fonction;
-  return Object.fromEntries(membres.map((membre) => {
-    const typeMembre = verificateur.getTypeOfSymbolAtLocation(
-      membre,
-      membre.valueDeclaration ?? noeud,
-    );
-    const significatifs = (typeMembre.isUnion() ? typeMembre.types : [typeMembre])
+  return Object.fromEntries(Array.from(membres, ([nom, { types, facultative }]) => {
+    const significatifs = [...new Set(types.flatMap((item) => (item.isUnion() ? item.types : [item])))]
       .filter((item) => !(item.flags & ts.TypeFlags.Undefined));
-    const estBoolean = significatifs.length > 0 && significatifs.every(
-      (item) => Boolean(item.flags & (ts.TypeFlags.Boolean | ts.TypeFlags.BooleanLiteral)),
-    );
+    const litteraux = significatifs.filter((item) => !(item.flags & ts.TypeFlags.Null)).map((item) => valeurLitterale(item, verificateur));
     // Le texte écrit dans le source ne dit rien d'un alias : `Ton | undefined`
     // masque autant une union complète qu'une union amputée. La résolution,
     // elle, rend les littéraux même dérivés d'un `as const`, et ne rend rien
     // d'un type élargi, donc silence plutôt que faux positif.
-    const valeurs = significatifs.length > 0
-      && significatifs.every((item) => item.isStringLiteral())
-      ? significatifs.map((item) => item.value)
-      : null;
-    return [membre.getName(), {
-      facultative: Boolean(membre.flags & ts.SymbolFlags.Optional),
-      type: estBoolean ? "boolean" : "autre",
-      typescript: verificateur.typeToString(typeMembre),
+    const valeurs = litteraux.length > 0 && !litteraux.includes(null) ? litteraux : null;
+    return [nom, {
+      facultative,
+      type: estTypeBooleen(significatifs) ? "boolean" : "autre",
+      typescript: [...new Set(types.map((item) => verificateur.typeToString(item)))].join(" | "),
       valeurs,
       familles: significatifs.length > 0
         ? [...new Set(significatifs.map(familleDeType))].sort()
         : ["indeterminee"],
-      utilisee: inconnu || consommees.has(membre.getName()),
+      utilisee: inconnu || consommees.has(nom),
     }];
   }));
 }
@@ -462,9 +517,15 @@ export function lireApiPublique(fichiers, racine, identifiants = new Map(), piec
  *
  * Un type plus large mais compatible est accepté : `string` ou une union qui
  * contient une chaîne couvre un enum, comme une union plus large que ses
- * valeurs (voir `valeursNonImplementees`).
+ * valeurs (voir `valeursNonImplementees`). Des nombres couvrent un enum de
+ * nombres, et `boolean` un enum dont chaque valeur est `true` ou `false`.
+ *
+ * Un texte se refuse seulement quand aucune branche ne le porte et que toutes
+ * sont des nombres ou des booléens : un élément React ou un objet de traduction
+ * peut porter ce texte.
  */
-function verdictDeType(typeContrat, prop) {
+function verdictDeType(propDuContrat, prop) {
+  const typeContrat = propDuContrat?.type;
   if (typeContrat === "boolean") {
     if (prop.type === "boolean") return null;
     return Array.isArray(prop.familles) && prop.familles.every((famille) => famille === "indeterminee")
@@ -472,10 +533,19 @@ function verdictDeType(typeContrat, prop) {
       : "incorrect";
   }
   // Un relevé sans familles vient d'un lecteur qui ne les mesure pas : taire.
-  if (typeContrat !== "enum" || !Array.isArray(prop.familles)) return null;
+  if (!["enum", "string"].includes(typeContrat) || !Array.isArray(prop.familles)) return null;
   if (prop.familles.includes("texte")) return null;
-  return prop.familles.includes("indeterminee") ? "non-analyse" : "incorrect";
+  if (prop.familles.includes("indeterminee")) return "non-analyse";
+  if (typeContrat === "string") return prop.familles.every((famille) => FAMILLES_SANS_TEXTE.has(famille)) ? "incorrect" : null;
+  const attendues = Array.isArray(propDuContrat.values) ? propDuContrat.values : [];
+  if (attendues.length === 0) return "incorrect";
+  const couvertes = (valeur) => (prop.familles.includes("nombre") && estNombreEcrit(valeur))
+    || (prop.familles.includes("booleen") && ["true", "false"].includes(valeur));
+  return attendues.every(couvertes) ? null : "incorrect";
 }
+
+const FAMILLES_SANS_TEXTE = new Set(["nombre", "booleen", "nulle"]);
+const estNombreEcrit = (valeur) => valeur !== "" && String(Number(valeur)) === valeur;
 
 /**
  * Compare les props qu'un contrat déclare à celles d'une interface relevée.
@@ -492,7 +562,7 @@ function comparerLesProps(proprietes, props, prefixe = "") {
     .map((nom) => `${prefixe}${nom}`);
   const verdictsDeType = declarees.flatMap(([nom, prop]) => {
     if (!(nom in props)) return [];
-    const verdict = verdictDeType(prop?.type, props[nom]);
+    const verdict = verdictDeType(prop, props[nom]);
     return verdict ? [{ verdict, prop: `${prefixe}${nom}`, attendu: prop.type, recu: props[nom].typescript }] : [];
   });
   const parProp = (gauche, droite) => gauche.prop.localeCompare(droite.prop);
@@ -521,9 +591,10 @@ function comparerLesProps(proprietes, props, prefixe = "") {
     .map(([nom]) => `${prefixe}${nom}`)
     .sort();
   // Une union plus large que le contrat ne se rapporte pas : accepter plus ne
-  // contredit rien, et le dire ferait du contrat un plafond.
+  // contredit rien, et le dire ferait du contrat un plafond. Un type incorrect
+  // se dit une fois, sans la liste de ses valeurs.
   const valeursNonImplementees = enums
-    .filter(([nom]) => Array.isArray(props[nom].valeurs))
+    .filter(([nom, prop]) => Array.isArray(props[nom].valeurs) && verdictDeType(prop, props[nom]) === null)
     .map(([nom, prop]) => ({
       prop: `${prefixe}${nom}`,
       valeurs: prop.values.filter((valeur) => !props[nom].valeurs.includes(valeur)),

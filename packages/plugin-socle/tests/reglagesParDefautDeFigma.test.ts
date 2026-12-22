@@ -72,6 +72,52 @@ test('un découpage qui coupe un enfant et une liste espacée rendent leur perte
   assert.ok(champsDe(calque({ type: 'TEXT', listSpacing: 4, characters: 'Un', getStyledTextSegments: () => [{ start: 0, end: 2, listOptions: { type: 'UNORDERED' } }] })).includes('listSpacing'));
 });
 
+/** Un cadre de 100 sur 60 qui rogne, arrondi à 12, et un enfant placé dedans. */
+const plein = [{ type: 'SOLID', visible: true }];
+const carte = (enfant: Record<string, unknown>, extra: Record<string, unknown> = {}) => calque({
+  width: 100, height: 60, cornerRadius: 12, topLeftRadius: 12, topRightRadius: 12, bottomRightRadius: 12, bottomLeftRadius: 12,
+  children: [{ type: 'RECTANGLE', fills: plein, x: 0, y: 0, width: 100, height: 30, ...enfant }], ...extra,
+});
+const rayons = (tl: number, tr: number, br: number, bl: number) => ({ topLeftRadius: tl, topRightRadius: tr, bottomRightRadius: br, bottomLeftRadius: bl });
+const texte = { type: 'TEXT', fills: plein, x: 0, y: 0, width: 40, height: 20 };
+
+for (const [nom, node, perte] of [
+  ['un enfant plein aux coins carrés dans les coins du haut', carte({}), true],
+  ['un enfant au rayon plus petit', carte({ cornerRadius: 4, ...rayons(4, 4, 4, 4) }), true],
+  ['un enfant au même rayon', carte({ height: 60, cornerRadius: 12, ...rayons(12, 12, 12, 12) }), false],
+  ['un enfant arrondi aux seuls coins qu’il touche', carte({ cornerRadius: Symbol('figma.mixed'), ...rayons(12, 12, 0, 0) }), false],
+  ['un enfant au rayon concentrique, à 4 px des bords', carte({ x: 4, y: 4, width: 92, height: 52, cornerRadius: 8, ...rayons(8, 8, 8, 8) }), false],
+  ['un enfant carré loin des coins', carte({ x: 0, y: 20, height: 20 }), false],
+  ['un enfant carré à 4 px des bords, que l’arc ne touche pas', carte({ x: 4, y: 4, width: 92, height: 52 }), false],
+  ['un enfant carré à 1 px des bords', carte({ x: 1, y: 1, width: 98, height: 58 }), true],
+  // Relevé sur une capture réelle : deux séparateurs dans un cadre arrondi à 6, dont l'arc retire 0,1 px.
+  ['un séparateur à 4 px du haut', carte({ y: 4, height: 2, ...rayons(1, 1, 1, 1) }, { height: 20, cornerRadius: 6, ...rayons(6, 6, 6, 6) }), false],
+  ['un enfant masqué', carte({ visible: false }), false],
+  ['un enfant d’opacité nulle', carte({ opacity: 0 }), false],
+  ['un enfant sans peinture visible', carte({ fills: [{ type: 'SOLID', visible: false }], strokes: [] }), false],
+  ['un enfant bordé d’un seul stroke', carte({ fills: [], strokes: plein }), true],
+  ['un texte dans le coin', carte(texte), false],
+  ['un cadre sans peinture autour d’une image', carte({ type: 'FRAME', fills: [], children: [{ type: 'RECTANGLE', fills: [{ type: 'IMAGE' }], x: 0, y: 0, width: 100, height: 30 }] }), true],
+  ['un cadre sans peinture autour d’un texte', carte({ type: 'FRAME', fills: [], children: [texte] }), false],
+  ['une image placée loin du coin par son cadre', carte({ type: 'FRAME', fills: [], x: 0, y: 15, height: 30, children: [{ type: 'RECTANGLE', fills: plein, x: 0, y: 0, width: 100, height: 30 }] }), false],
+  ['une image d’un groupe, placée d’après le cadre', carte({ type: 'GROUP', fills: undefined, x: 0, y: 15, height: 30, children: [{ type: 'RECTANGLE', fills: plein, x: 0, y: 15, width: 100, height: 30 }] }), false],
+  ['un rond dans une pilule', carte({ type: 'ELLIPSE', width: 60, height: 60 }, { cornerRadius: 999, ...rayons(999, 999, 999, 999) }), false],
+  ['un carré dans une pilule', carte({ width: 60, height: 60 }, { cornerRadius: 999, ...rayons(999, 999, 999, 999) }), true],
+  ['un cadre qui ne rogne pas', carte({}, { clipsContent: false }), false],
+  ['un cadre aux coins carrés', carte({}, { cornerRadius: 0, ...rayons(0, 0, 0, 0) }), false],
+  ['un cadre arrondi en bas seulement', carte({}, { cornerRadius: Symbol('figma.mixed'), ...rayons(0, 0, 12, 12) }), false],
+] as const) test(`un cadre arrondi : ${nom} ${perte ? 'rend' : 'ne rend pas'} la perte du découpage`, () => {
+  assert.deepEqual(champsDe(node), perte ? ['clipsContent'] : []);
+});
+
+test('la perte des coins arrondis donne au designer le geste qui la referme', () => {
+  const [coins] = unsupportedPropertyWarnings(carte({}));
+  assert.match(coins.impact ?? '', /coins arrondis/);
+  assert.match(coins.action ?? '', /corner radius/);
+  const [bord] = unsupportedPropertyWarnings(carte({ y: 40 }));
+  assert.match(bord.impact ?? '', /dépasse du cadre/);
+});
+
 for (const [layoutMode, strokeAlign, included, attendu] of [
   ['HORIZONTAL', 'INSIDE', true, true], ['HORIZONTAL', 'INSIDE', false, undefined],
   ['NONE', 'INSIDE', true, undefined], ['HORIZONTAL', 'CENTER', true, undefined],

@@ -12,7 +12,9 @@ premier effet peint au-dessus des autres. Un champ absent de `offsetX`,
 `offsetY`, `blur` ou `spread` vaut zéro. Une ombre sans `color` ne se rend pas.
 Une ombre suit la forme dessinée du calque : sa boîte quand il a un fill, son
 contenu quand il n'en a pas, les lettres d'un texte. `blur` est le rayon de
-Figma : une ombre le reçoit tel quel, un flou divisé par deux. `figmaName` est
+Figma : une ombre le reçoit tel quel, un flou divisé par deux. Figma mesure une
+ombre intérieure depuis le bord du cadre, et CSS depuis l'intérieur de la
+bordure. `figmaName` est
 une identité, jamais un chemin de token.
 
 ## Écriture par défaut
@@ -25,6 +27,13 @@ calque sans fill, une ombre portée s'écrit
 Plusieurs ombres se composent dans une seule déclaration, dans l'ordre de
 `effects`. Sur une cible qui porte aussi un `border`, les deux se composent dans
 la même `box-shadow`, le contour en premier.
+
+Sur une cible dont le `border` porte `inLayout: true`, une `inner-shadow` retire
+l'épaisseur de la bordure à son spread, absent ou non :
+`box-shadow: inset <offsetX> <offsetY> <blur> calc(<spread> - <width>) <color>`.
+Sans cela, l'ombre se rend trop loin du bord, de cette épaisseur. Un `spread`
+absent s'écrit `0px` dans ce calcul. Une bordure de largeur inégale n'a pas
+d'écriture exacte avec un seul `spread` : le rapporter au développeur.
 
 `layer-blur` donne `filter: blur(calc(<blur> / 2))`, `backdrop-blur`
 `backdrop-filter: blur(calc(<blur> / 2))`.
