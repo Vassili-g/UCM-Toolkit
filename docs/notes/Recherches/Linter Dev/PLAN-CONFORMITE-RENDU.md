@@ -279,12 +279,44 @@ L'observation demande en outre un navigateur réel. Un DOM simulé sans moteur d
 disposition ni cascade CSS ne rendrait ni géométrie ni styles calculés fiables,
 c'est-à-dire précisément ce que le bloc B est venu chercher.
 
-### Ce que ça ne fait pas
+### Configuration de montage
 
-Un affichage sans navigateur n'atteint pas les états déclenchés par la souris ou
-le clavier : survol, focus, appui. Tout ce qui passe par une option du
-composant, comme « désactivé », est couvert. Le reste demande un environnement
-de navigateur simulé.
+Le vérificateur monte les composants lui-même et n'attend pas Storybook. Un
+essai a mesuré ainsi les 270 configurations du Button de recette. Le
+repository consommateur déclare, par composant, ce que le contrat ne dit pas :
+
+| Donnée | Pourquoi |
+|---|---|
+| Largeur | Une racine en Fill publie `stretch` sans largeur. Le rapport cite la largeur employée. |
+| Valeurs d'exemple | Le code peut exiger une prop que le contrat ne connaît pas, comme le `src` d'une image. |
+| Parent | Un onglet ne se monte pas hors de sa liste d'onglets. |
+| Provider et thème | Sans lui, chaque token prend sa valeur de secours. |
+| Fichiers statiques | Une icône servie par l'application manque dans la page de mesure. |
+
+P9 relit cette configuration pour ses stories. Un montage refusé nomme la prop
+obligatoire, le parent ou le fichier qui manque.
+
+### Protections contre les fausses mesures
+
+Une police absente, une animation en cours ou une barre de défilement donnent un
+écart faux ou un accord faux. La recherche de P59 liste [17 cas et leur
+protection](../Fid%C3%A9lit%C3%A9%20de%20Figma%20au%20code/RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md#m2-se-protéger-des-fausses-mesures-p20). Chaque cas reçoit un composant
+témoin qui le provoque. Une mesure impossible se compte « non vérifiable » et ne
+vaut jamais un accord.
+
+### Comparaison d'images
+
+Une image se compare après les mesures, et seulement si toutes concordent. Elle
+montre alors ce que le contrat ne décrit pas, comme une icône fausse aux bonnes
+dimensions. La comparaison à la dernière capture acceptée signale une régression
+du code et suit la règle du §7. La comparaison à une image de Figma demande une
+relecture et ne bloque pas. Le rapport sépare les deux.
+
+### Survol, focus et appui
+
+La [recherche de P10](../Comparateur%20de%20rendu/RECHERCHE-COMPARATEUR-RENDU.md) obtient ces trois
+états dans Chromium, Firefox et WebKit, par de vrais événements. Le choix 3 de
+cette recherche décide s'ils entrent dans la première version.
 
 ### Étapes
 
@@ -293,21 +325,25 @@ de navigateur simulé.
 3. Écrire le parcours des combinaisons et des options de visibilité.
 4. Éprouver la convention sur un nouveau composant de validation reconstruit à
    froid, explicitement prévu pour cette recherche.
-5. Comparer sa couverture à ce que la relecture humaine d'une reconstruction à
-   froid constate aujourd'hui, seul point de comparaison disponible.
+5. Rejouer les [21 défauts posés](../Fid%C3%A9lit%C3%A9%20de%20Figma%20au%20code/RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md#m8-éprouver-le-contrôle-du-rendu-sur-des-défauts-posés-p10-p20) dans le Button et l'Icon de recette.
+   `ucm check` seul en laisse passer 14. Avec la mesure du rendu, aucun ne doit passer.
+6. Comparer sa couverture à ce que la relecture humaine d'une reconstruction à
+   froid constate aujourd'hui.
 
 ### [À décider]
 
-- Couvre-t-on les états d'interaction ? Cela suppose un environnement de
-  navigateur simulé, donc une dépendance supplémentaire et un temps
-  d'exécution plus long.
+- Couvre-t-on les états d'interaction dès la première version ? Le choix 3 de P10
+  porte cette décision.
+- D'où vient l'image de Figma, si la comparaison à la maquette est retenue ? Le
+  contrat ne porte aucun asset.
 - Que fait-on d'un composant qui ne peut pas être affiché seul, parce qu'il
   a besoin d'un contexte applicatif ? Proposition : un avertissement nommé et
   compté, jamais un silence.
 
 ### Effort indicatif
 
-2 à 3 jours.
+2 à 3 jours, sans la configuration de montage ni les protections, que cette
+estimation ne connaissait pas.
 
 ---
 
@@ -335,7 +371,11 @@ soit adapter cette attribution.
 ### Étapes
 
 1. Ajouter une section « écarts de rendu » au message, avec pour chaque écart :
-   le composant, la combinaison, ce que dit le contrat, ce qui est affiché.
+   le composant, la combinaison, ce que dit le contrat, ce qui est affiché. Un
+   même écart sur plusieurs variantes donne une ligne avec sa condition, comme
+   « `size: small`, toutes couleurs ». `variantsDeLHote`
+   (`packages/cli/src/vues-resolues.mjs`) calcule déjà cette condition pour
+   `ucm guide` ; le rapport la reprend chez un propriétaire commun.
 2. Corriger l'attribution du responsable.
 3. Afficher en tête un décompte : combien de composants vérifiés, combien en
    écart, combien non vérifiables.
@@ -451,14 +491,15 @@ une réécriture.
 À annoncer clairement à côté des contrôles, pour éviter qu'on leur prête des
 garanties qu'ils n'ont pas.
 
-- **La ressemblance avec la maquette Figma.** Rien ne compare des images. Les
-  contrôles prouvent que le composant emploie les valeurs du contrat, pas qu'il
-  ressemble à la maquette.
+- **La ressemblance avec la maquette Figma.** Les contrôles prouvent que le
+  composant emploie les valeurs du contrat, pas qu'il ressemble à la maquette.
+  Une comparaison d'images peut demander une relecture ; elle ne prouve rien
+  seule.
 - **La fraîcheur d'un export.** Aucun contrôle ne peut prouver qu'un contrat
   correspond au dernier état du document Figma. La date d'export peut être
   affichée, l'état ne peut pas être garanti.
-- **L'ordre de priorité des états.** Vérifier que « désactivé » l'emporte sur
-  « survol » demanderait un vrai navigateur.
+- **L'ordre de priorité des états.** Aucun test ne vérifie que « désactivé »
+  l'emporte sur « survol ».
 - **La propriété CSS employée pour un rôle.** Peindre un fond avec
   `background` ou `background-color` reste un choix du développeur.
 - **Le comportement applicatif.** Événements, clavier, accessibilité : le
@@ -537,7 +578,7 @@ contrôles restent des recommandations.
 5. Quelles clauses le vérificateur générique doit-il prouver pour valoir la
    relecture humaine d'une reconstruction à froid ?
 6. Faut-il une période d'observation avant que le vérificateur bloque ? Le §7 décide qu'il bloque, sans fixer de période.
-7. Couvre-t-on les états d'interaction, et à quel moment ?
+7. Couvre-t-on les états d'interaction, et à quel moment ? (choix 3 de P10)
 8. Que fait-on d'un composant impossible à afficher seul ?
 9. Installe-t-on les règles d'éditeur ?
 10. Qui porte la décision sur le plan GitHub, et sous quel délai ?

@@ -519,7 +519,7 @@
         {
           "chemin": "packages/kit/tests/ (observations écrites à la main)",
           "action": "créer",
-          "quoi": "Un témoin conforme et une mutation par famille, sans afficher de composant."
+          "quoi": "Un témoin conforme et les défauts posés que l’observation peut porter, sans afficher de composant."
         },
         {
           "chemin": "packages/cli/src/tokens-css.mjs",
@@ -544,10 +544,13 @@
       ],
       "criteresDeFin": [
         "Le témoin conforme rend 0 écart.",
-        "Une mutation de couleur, de padding, de police et d'ordre des slots rend chacune un écart localisé.",
+        "Les 18 défauts posés que l’essai a vus dans le rendu rendent chacun un écart localisé : couleur, padding, police, rayon, gap, direction, alignement, taille d’icône, survol.",
+        "Un texte absent et une icône d’une autre couleur, que l’essai n’a pas vus, rendent aussi un écart.",
+        "Un fond peint par une variable `--ucm-*` posée sur le parent donne le token du contrat.",
         "Deux tokens de même valeur sont distingués sous la feuille à valeur unique.",
         "Aucun test ni module du comparateur ne cite un nom de composant.",
-        "Le rapport sépare les configurations jugées des observations impossibles ou incomplètes."
+        "Le rapport sépare les configurations jugées des observations impossibles ou incomplètes.",
+        "Une mesure impossible ne compte jamais comme un accord."
       ],
       "risques": [
         "La feuille à valeur unique déforme la mise en page et fausse les mesures de géométrie si un seul passage sert aux deux.",
@@ -563,16 +566,17 @@
       "titre": "Storybook généré, vitrine à la place du Hub",
       "titreCourt": "Storybook généré",
       "sujet": "Modules consommateurs",
-      "resume": "Générer une story par entrée exacte de `variants`, monter le Storybook dans intencial-library, ajouter `figmaFileKey` à `ucm.config.json` et retirer le Hub.",
+      "resume": "Générer une story par entrée exacte de `variants`, monter le Storybook dans intencial-library avec la configuration de montage de P20, ajouter `figmaFileKey` à `ucm.config.json` et retirer le Hub.",
       "importance": "haute",
-      "raisonImportance": "Le vérificateur de rendu a besoin d'un montage de chaque combinaison, et l'équipe n'a pas d'autre vitrine que le Hub, que la décision remplace.",
+      "raisonImportance": "L'équipe n'a pas d'autre vitrine que le Hub, que la décision remplace. Le vérificateur de rendu (P20) ne l'attend plus.",
       "prio": 2,
       "dependances": [
         "P1",
-        "P18"
+        "P18",
+        "P20"
       ],
       "complexite": "l",
-      "raisonComplexite": "Un générateur dans le toolkit, un montage React propre au projet (providers, icônes, contenus) et une clé de configuration publiée dans le kit.",
+      "raisonComplexite": "Un générateur dans le toolkit, une intégration Storybook propre au projet et une clé de configuration publiée dans le kit. Les providers, les parents et les valeurs d'exemple viennent de P20.",
       "coutHumain": "Répondre à trois questions : lieu du générateur, arrêt du Hub, version de `CSF`.",
       "porteur": "les deux",
       "promesse": "C",
@@ -585,7 +589,7 @@
         {
           "chemin": "../intencial-library/.storybook/",
           "action": "créer",
-          "quoi": "Configuration et montage React, feuille de `ucm tokens css`."
+          "quoi": "Configuration de Storybook et feuille de `ucm tokens css`. Le montage React relit la configuration de P20 au lieu d’en déclarer une seconde."
         },
         {
           "chemin": "packages/kit/src/format/configuration.ts",
@@ -618,7 +622,8 @@
         "Ajouter une variante au contrat change seulement la story correspondante.",
         "`lireConfiguration` rend `figmaFileKey` et `configuration.test.mjs` le couvre.",
         "Le build Storybook passe dans le CI d'intencial-library.",
-        "Le relevé distingue les configurations accessibles, exécutées et effectivement jugées, y compris les axes exposés par les pièces internes. Sur le Button de recette en 15.1, les 90 variantes de l’hôte et les trois tailles exposées donnent 270 cas pour ces seuls axes."
+        "Le relevé distingue les configurations accessibles, exécutées et effectivement jugées, y compris les axes exposés par les pièces internes. Sur le Button de recette en 15.1, les 90 variantes de l’hôte et les trois tailles exposées donnent 270 cas pour ces seuls axes.",
+        "Une story et une mesure du même composant emploient la même largeur, le même parent et les mêmes valeurs d’exemple, lus dans un seul fichier."
       ],
       "questions": [
         "Le générateur vit-il dans le toolkit (définition) ou dans la bibliothèque (intégration) ?",
@@ -967,25 +972,29 @@
       "titreCourt": "Vérificateur de rendu",
       "sujet": "Modules consommateurs",
       "recherche": "docs/notes/Recherches/Linter Dev/PLAN-CONFORMITE-RENDU.md",
-      "resume": "Ce qu'il fait : il affiche chaque composant dans un navigateur sans écran, variante par variante, mesure le rendu et passe les mesures au comparateur (P10). Où : c'est un module consommateur, installé dans le repository de la bibliothèque (intencial-library), comme le linter. Quand : en local, quand le développeur ou son agent le lance avant de pousser, puis en CI sur chaque pull request, à côté d'`ucm check`, avec le même rapport. Pourquoi : avec P10, c'est ce qui fera bloquer les dimensions, la typographie et la structure, que le linter ne voit pas. Une capture validée par le designer devient la référence qu'un changement du code seul ne peut plus casser sans le dire. Ne voit pas : le survol, le focus et l'appui.",
+      "resume": "Ce qu'il fait : il affiche chaque composant dans un navigateur sans écran, variante par variante, mesure le rendu et passe les mesures au comparateur (P10). Il monte les composants lui-même, à partir d'une configuration du repository, sans Storybook. Où : c'est un module consommateur, installé dans le repository de la bibliothèque (intencial-library), comme le linter. Quand : en local, quand le développeur ou son agent le lance avant de pousser, puis en CI sur chaque pull request, à côté d'`ucm check`, avec le même rapport. Pourquoi : avec P10, c'est ce qui fera bloquer les dimensions, la typographie et la structure, que le linter ne voit pas. Une capture validée par le designer devient la référence qu'un changement du code seul ne peut plus casser sans le dire. Ne voit pas : le comportement, le clavier et l'accessibilité, que le contrat ne décrit pas.",
       "importance": "haute",
       "raisonImportance": "C'est la seule pièce qui fait bloquer dimensions, typographie et structure, et qui garde une capture validée contre un changement du code seul.",
-      "prio": 3,
+      "prio": 2,
       "dependances": [
         "P10",
-        "P9",
         "P19"
       ],
       "complexite": "l",
-      "raisonComplexite": "Observation Playwright, stockage des captures, parcours des états, section de rapport et attribution du responsable (blocs C et D : 3 à 4 jours estimés, hors captures).",
+      "raisonComplexite": "Configuration de montage, observation Playwright, protections contre les fausses mesures, stockage des captures, section de rapport et attribution du responsable (blocs C et D : 3 à 4 jours estimés, hors captures, configuration de montage et protections).",
       "coutHumain": "Répondre à trois questions : blocage ou période d'observation, lieu de validation du rendu, Playwright ou Chromatic.",
       "porteur": "les deux",
       "promesse": "R",
       "points": [
         {
-          "chemin": "../intencial-library/ (observation des stories)",
+          "chemin": "../intencial-library/ (configuration de montage)",
           "action": "créer",
-          "quoi": "Script Playwright qui produit l'observation normalisée de chaque story."
+          "quoi": "Déclarer par composant la largeur d’un composant en Fill, les valeurs d’exemple que le contrat ne connaît pas, le parent exigé, le provider, le thème et les fichiers statiques. P9 relit cette configuration."
+        },
+        {
+          "chemin": "../intencial-library/ (observation des variantes)",
+          "action": "créer",
+          "quoi": "Script Playwright qui monte chaque variante exacte et produit son observation normalisée."
         },
         {
           "chemin": "../intencial-library/ (captures de référence)",
@@ -1000,7 +1009,7 @@
         {
           "chemin": "packages/kit/src/lecteurs/controle-repository.mjs",
           "action": "modifier",
-          "quoi": "Section « écarts de rendu » et décompte vérifiés, en écart, non vérifiables."
+          "quoi": "Section « écarts de rendu » et décompte vérifiés, en écart, non vérifiables. Un même écart sur plusieurs variantes donne une ligne avec sa condition, comme « size: small, toutes couleurs »."
         },
         {
           "chemin": "packages/kit/src/lecteurs/diagnostic-tests.mjs",
@@ -1011,21 +1020,32 @@
           "chemin": "packages/cli/src/check.mjs",
           "action": "modifier",
           "quoi": "Entrée des observations ou des écarts produits par le job."
+        },
+        {
+          "chemin": "docs/notes/Recherches/Fidélité de Figma au code/RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md",
+          "action": "vérifier",
+          "quoi": "Le tableau M2 liste les fausses mesures. Chaque ligne devient un cas de test, avec un composant témoin qui la provoque."
         }
       ],
       "criteresDeFin": [
+        "Le Button de recette se mesure dans ses 270 configurations sans Storybook.",
+        "Les 21 défauts posés dans le Button et l’Icon rendent chacun le rapport rouge, par `ucm check` ou par la mesure du rendu.",
         "Un écart injecté de couleur, de padding, de police et d'ordre rend le job rouge avec composant, combinaison, slot, attendu et obtenu.",
         "Une demande qui change seulement le code et modifie une capture validée est rouge.",
         "Une demande qui change le contrat et les captures est verte, captures « à valider ».",
-        "Une dérogation motivée rend le job vert et apparaît dans le rapport."
+        "Une dérogation motivée rend le job vert et apparaît dans le rapport.",
+        "Une mesure impossible est comptée « non vérifiable » et nommée. Elle ne compte jamais comme un accord.",
+        "Un padding faux sur 90 variantes donne une ligne, avec la condition qui les réunit.",
+        "Un montage refusé nomme la prop obligatoire, le parent ou le fichier qui manque."
       ],
       "risques": [
         "Les polices de Linux en CI rendent autrement que la machine du designer : captures instables.",
-        "Le temps du job croît avec le nombre de combinaisons."
+        "Le temps du job croît avec le nombre de combinaisons.",
+        "Une largeur de montage différente de celle de Figma change les mesures d’un composant en Fill : le rapport cite la largeur employée."
       ],
       "prioDuMainteneur": {
-        "prio": 3,
-        "raison": "Éprouver le vérificateur de rendu en CI avant le verrou de P17."
+        "prio": 2,
+        "raison": "Brancher le comparateur juste après P10, sans attendre Storybook : P10 seul ne mesure rien."
       }
     },
     {
@@ -1033,7 +1053,7 @@
       "titre": "Suivi de la santé des composants, puis intégration dans Storybook",
       "titreCourt": "Santé des composants",
       "sujet": "Modules consommateurs",
-      "resume": "Le premier relevé affiche les états calculés par le kit pour toute la bibliothèque, les retards et les dérogations à valider. Storybook accueille ensuite ce relevé et les résultats du vérificateur quand ils sont disponibles.",
+      "resume": "Le premier relevé affiche les états calculés par le kit pour toute la bibliothèque, les retards, les dérogations à valider et les tokens que rien n’utilise. Storybook accueille ensuite ce relevé, les résultats du vérificateur et les composants touchés par un changement, quand ils sont disponibles.",
       "importance": "moyenne",
       "raisonImportance": "Le rapport d'`ucm check` ne parle que de la demande en cours : rien ne montre l'état de toute la bibliothèque, ni les composants en retard sur leur contrat.",
       "prio": 4,
@@ -1056,17 +1076,30 @@
           "chemin": "packages/kit/src/modules/index.mjs",
           "action": "modifier",
           "quoi": "Ajouter à la prise le nom qui rend l'état des composants, quand la page l'importe."
+        },
+        {
+          "chemin": "packages/kit/src/lecteurs/ (tokens inutilisés)",
+          "action": "créer",
+          "quoi": "Relever les tokens que ni un contrat, ni un alias, ni le code ne cite. `collecterReferences` rend déjà les références d’un contrat."
+        },
+        {
+          "chemin": "docs/notes/Recherches/Diff Sémantique/PLAN-DIFF-SEMANTIQUE.md",
+          "action": "vérifier",
+          "quoi": "Les composants touchés par un changement viennent du calcul d’impact de P11 (D8). La page ne le refait pas."
         }
       ],
       "criteresDeFin": [
         "Le relevé initial signale les retards et les dérogations sans installer Storybook, le linter ou le vérificateur de rendu.",
-        "Le relevé et le rapport d’`ucm check` donnent le même état pour chaque composant."
+        "Le relevé et le rapport d’`ucm check` donnent le même état pour chaque composant.",
+        "Un token cité seulement par un alias utilisé ne passe pas pour inutilisé.",
+        "Une donnée que le relevé n’a pas pu lire s’affiche « non mesuré », jamais « 0 »."
       ],
       "questions": [
         "Quel nom la prise ajoute-t-elle pour lire l'état des composants, quand la page l'importe ?"
       ],
       "risques": [
-        "Une page qui recalculerait l'état elle-même divergerait du verdict d'`ucm check`."
+        "Une page qui recalculerait l'état elle-même divergerait du verdict d'`ucm check`.",
+        "Un token inutilisé dans ce repository peut servir ailleurs : la page le signale sans conseiller de le supprimer."
       ],
       "prioDuMainteneur": {
         "prio": 4,
@@ -1079,7 +1112,7 @@
       "titreCourt": "Intégration auto",
       "sujet": "Modules consommateurs",
       "recherche": "docs/notes/Recherches/Optimisation Tokens/Formalisation de la solution/PLAN-IMPLEMENTEUR.md",
-      "resume": "Un agent applique un nouveau contrat à un composant déjà utilisé. Il corrige les écarts signalés par le linter et le vérificateur. Le développeur vérifie que le composant conserve son comportement applicatif.",
+      "resume": "Un agent applique un nouveau contrat à un composant déjà utilisé. Il corrige les écarts signalés par le linter et le vérificateur, et garde une correction seulement si une nouvelle mesure du rendu la prouve. Le développeur vérifie que le composant conserve son comportement applicatif.",
       "importance": "moyenne",
       "raisonImportance": "La revue du plan d'implémenteur estime le compilateur à 34 à 61 sessions sans volume pour l'amortir ; la boucle agent ne vaut qu'avec le vérificateur.",
       "prio": 4,
@@ -1090,14 +1123,14 @@
       ],
       "complexite": "xl",
       "raisonComplexite": "La boucle elle-même tient en une skill, mais le résultat dépend du vérificateur, des politiques de code et d'une mesure du temps humain.",
-      "coutHumain": "Répondre à deux questions : plafond de sessions, propriétaire des fichiers de l'agent. Mesurer le temps humain d'un réexport.",
+      "coutHumain": "Répondre à deux questions : plafond de sessions, propriétaire des fichiers de l'agent. Mesurer le temps humain d'un réexport. Relire la première correction de chaque valeur.",
       "porteur": "développeurs",
       "promesse": "C",
       "points": [
         {
           "chemin": "../intencial-library/.agents/skills/ucm-implementer/SKILL.md",
           "action": "modifier",
-          "quoi": "Mettre à jour le composant existant, corriger les écarts de code et de rendu, puis rejouer les tests de comportement."
+          "quoi": "Mettre à jour le composant existant, corriger les écarts de code et de rendu, puis rejouer les tests de comportement. Mesurer avant et après chaque correction, dans toutes les variantes et dans les composants qui partagent la règle modifiée."
         },
         {
           "chemin": ".agents/skills/consommer-contrat/SKILL.md",
@@ -1117,10 +1150,13 @@
       ],
       "criteresDeFin": [
         "Sur un réexport réel, l’agent met à jour le composant. Le linter et le vérificateur ne relèvent plus d’écart. Les tests de comportement existants passent et le développeur relit les changements.",
+        "Une correction qui change un second champ ou un second composant est retirée. Le rapport nomme les champs touchés et laisse l’écart ouvert.",
+        "Une mesure qui disparaît après une correction compte comme un changement.",
         "Le temps humain d'un réexport est mesuré avant et après."
       ],
       "risques": [
-        "Le comportement ne se déduit pas du contrat (revue §2.2) : l'agent peut rendre un composant conforme au rendu et faux dans son action."
+        "Le comportement ne se déduit pas du contrat (revue §2.2) : l'agent peut rendre un composant conforme au rendu et faux dans son action.",
+        "La mesure prouve que le code suit le contrat. Elle ne voit pas une valeur fausse dans le contrat lui-même."
       ],
       "prioDuMainteneur": {
         "prio": 5,
@@ -1133,15 +1169,15 @@
       "titreCourt": "Diff sémantique",
       "sujet": "Outils de revue",
       "recherche": "docs/notes/Recherches/Diff Sémantique/PLAN-DIFF-SEMANTIQUE.md",
-      "resume": "Exécuter PLAN-DIFF-SEMANTIQUE.md : `ucm diff --base` compare contrats et tokens entre une révision et l'arbre de travail.",
+      "resume": "Comparer deux états d’un composant ou des tokens et dire ce qui change. `ucm diff --base` compare une révision et l'arbre de travail pour la revue. L’Exporter montre ensuite au designer ce qui change dans un composant avant de le publier.",
       "importance": "basse",
-      "raisonImportance": "Le diff aide la revue sans rien bloquer ; la revue du plan d'implémenteur juge qu'on peut démarrer sans lui (décision 8).",
+      "raisonImportance": "Le diff aide la revue sans rien bloquer ; la revue du plan d'implémenteur juge qu'on peut démarrer sans lui (décision 8). Dans l’Exporter, il montre au designer un changement involontaire avant la demande de fusion.",
       "prio": 4,
       "dependances": [
         "P1"
       ],
       "complexite": "l",
-      "raisonComplexite": "Le plan compte les lots L0 à L8 et une porte humaine H1.",
+      "raisonComplexite": "Le plan compte les lots L0 à L9 et une porte humaine H1.",
       "coutHumain": "Consigner la porte H1 et répondre à une question : l'entrée du diff dans le rapport.",
       "porteur": "mainteneur",
       "promesse": "R",
@@ -1165,19 +1201,26 @@
           "chemin": "packages/cli/tests/ (diff)",
           "action": "créer",
           "quoi": "Matrice de validation du §5 du plan."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/ui/ (onglet Composant)",
+          "action": "modifier",
+          "quoi": "Lot L9 : lister ce qui change depuis le contrat publié, avec les phrases de `ucm diff`. L’onglet Tokens le fait déjà pour les tokens."
         }
       ],
       "criteresDeFin": [
         "Les conditions du §12 du plan sont remplies.",
         "Deux exécutions de `ucm diff --base <révision> --json` sur les mêmes entrées écrivent le même JSON.",
-        "La porte H1 est consignée."
+        "La porte H1 est consignée.",
+        "Dans l’Exporter, un composant déjà publié montre la liste de ses changements avant le bouton Publier. Un composant inchangé le dit.",
+        "Une valeur de variant renommée porte la mention « renommage probable » à côté du retrait et de l’ajout."
       ],
       "risques": [
         "Un résumé exact mais trop long n'est pas adopté (critère H1)."
       ],
       "prioDuMainteneur": {
         "prio": 4,
-        "raison": "Expliquer les changements d’un réexport avant d’automatiser la mise à jour du code."
+        "raison": "Expliquer les changements d’un réexport avant d’automatiser la mise à jour du code, puis les montrer au designer avant la publication."
       }
     },
     {
@@ -2866,14 +2909,14 @@
       "sujet": "Outils de revue",
       "recherche": "docs/notes/Recherches/Fidélité de Figma au code/RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md",
       "plan": "docs/notes/Recherches/Fidélité de Figma au code/PLAN-FIDELITE-DE-FIGMA-AU-CODE.md",
-      "resume": "P59 corrige onze défauts établis entre Figma, le contrat et le code. Trois viennent des aides que l’agent suit pour écrire un composant : deux Fill de largeurs inégales, un mauvais attribut pour l’état `selected`, un texte de démonstration pris pour défaut. Les autres concernent les ombres, le gap négatif, les coins arrondis, la parité des props et la version du plugin. Un relevé dans Figma tranche ensuite neuf lectures. La piste inscrit enfin huit méthodes dans P8, P9, P10, P11 et P20.",
+      "resume": "P59 corrige onze défauts établis entre Figma, le contrat et le code. Trois viennent des aides que l’agent suit pour écrire un composant : deux Fill de largeurs inégales, un mauvais attribut pour l’état `selected`, un texte d’illustration recopié dans le code. Les autres concernent les ombres, le gap négatif, les coins arrondis, la parité des props et la version du plugin. Un relevé dans Figma tranche ensuite neuf lectures. Les méthodes utiles aux autres pistes sont déjà inscrites dans P8, P9, P10, P11, P20 et P24.",
       "importance": "haute",
       "raisonImportance": "L’aide actuelle donne deux largeurs différentes à deux Fill que Figma dessine égaux. Une correction de couleur acceptée par le designer peut effacer le spread de son ombre. La parité refuse des types React corrects.",
-      "prio": 2,
+      "prio": 1,
       "dependances": [],
       "complexite": "m",
       "raisonComplexite": "Chaque défaut établi tient dans un ou deux fichiers. Les lectures de l’Exporter attendent un relevé dans Figma.",
-      "coutHumain": "Le mainteneur répond à deux questions et lance une fois le relevé dans Figma. Le designer n’a rien à faire.",
+      "coutHumain": "Le mainteneur lance une fois le relevé dans Figma. Le designer n’a rien à faire.",
       "porteur": "mainteneur",
       "promesse": "R",
       "points": [
@@ -2916,17 +2959,31 @@
           "chemin": "packages/plugin-socle/src/composant/contract/publication.ts",
           "action": "modifier",
           "quoi": "Écrire la version du plugin dans le contrat."
+        },
+        {
+          "chemin": "packages/cli/aides/composant.md",
+          "action": "modifier",
+          "quoi": "Ne plus recopier dans le code le texte d’illustration d’une propriété de texte."
+        },
+        {
+          "chemin": "packages/cli/aides/echantillon.md",
+          "action": "modifier",
+          "quoi": "Écrire tel quel un texte sans propriété, sans créer de prop."
         }
       ],
       "criteresDeFin": [
         "Chaque défaut établi a un test qui échoue sans sa correction.",
         "Chaque lecture douteuse de Figma a une réponse mesurée, puis une correction ou une fermeture écrite.",
-        "P8, P9, P10, P11 et P20 portent chacune la méthode qui les concerne et son critère de fin."
+        "Un texte d’illustration n’arrive jamais dans le code, et un texte final y arrive tel quel, sans prop."
       ],
       "risques": [
         "Figma peut répondre autrement selon la version de l’application.",
         "Une aide modifiée change le code que l’agent écrit pour tous les composants."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 1,
+        "raison": "Corriger les aides avant de rejouer les reconstructions (P57, case 5.2) et avant le pilote (P1)."
+      }
     }
   ]
 }

@@ -16,7 +16,8 @@ Le mainteneur a décidé que la couleur, les dimensions, la typographie, la
 structure et l'ordre rendus bloquent après comparaison au contrat (décision
 `rendu-controle-par-le-verificateur` de `decisions.json`). P10 écrit la pièce
 qui rend cette décision applicable : la fonction qui compare un rendu observé
-au contrat. P20 la branchera dans le CI, et P9 fournira les stories à observer.
+au contrat. P20 montera les composants, les mesurera et la branchera dans le CI, sans attendre
+le Storybook de P9.
 
 ## 2. Pourquoi un code conforme peut mal s'afficher
 
@@ -277,7 +278,17 @@ critère « deux tokens de même valeur sont distingués sous la feuille à vale
 unique ». Le critère deviendrait « deux tokens de même valeur sont distingués
 par la lecture de la cascade ».
 
-## 8. Ce que P10 ne fera pas
+## 8. Les cas de test
+
+Un essai a posé [21 défauts](../Fid%C3%A9lit%C3%A9%20de%20Figma%20au%20code/RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md#m8-éprouver-le-contrôle-du-rendu-sur-des-défauts-posés-p10-p20) dans le Button et l'Icon de recette. La mesure
+du rendu en a vu 18. Ces défauts remplacent les quatre mutations prévues.
+
+- Les 18 défauts vus rendent chacun un écart avec le slot, la propriété, la valeur attendue et la valeur obtenue.
+- Le texte absent rend un écart. L'outil de l'essai avait conclu à un accord, avec 5 400 mesures impossibles.
+- Une icône d'une autre couleur rend un écart. La police d'icônes n'était pas chargée pendant l'essai.
+- Une mesure impossible sort dans une liste séparée des accords et des écarts.
+
+## 9. Ce que P10 ne fera pas
 
 - Comparer des images. La capture validée par le designer appartient à P20.
 - Dire si le composant ressemble à la maquette Figma. Le comparateur prouve

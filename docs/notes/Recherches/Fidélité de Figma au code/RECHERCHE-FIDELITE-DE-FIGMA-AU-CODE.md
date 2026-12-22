@@ -53,15 +53,24 @@ Preuve : exécuté sur [parite.mjs](../../../../packages/adapter-typescript/src/
 | enum `true`, `false` | `boolean` | type incorrect |
 | tout contrat | composant écrit en classe | fonction absente |
 
-Le troisième cas suit [FORMAT.md](../../../format/FORMAT.md), qui garde cet axe en enum de chaînes. Le mainteneur décide si la parité accepte aussi `boolean` (question 1).
+Le troisième cas suit [FORMAT.md](../../../format/FORMAT.md), qui garde cet axe en enum de chaînes. La parité acceptera aussi `boolean` (décision 1).
 
 ### F13. `selected` donne toujours `aria-selected`
 
 Preuve : lu. [vocabulaire.ts](../../../../packages/kit/src/referentiel/vocabulaire.ts) donne le sélecteur `[aria-selected="true"]` à tout état `selected`, et l'[aide des états](../../../../packages/cli/aides/etats.md) dit de l'employer tel quel. `aria-selected` vaut pour un onglet ou une option de liste. Un bouton bascule emploie `aria-pressed`, une case à cocher et un bouton radio emploient `aria-checked` ou `:checked`.
 
-### F14. Le texte de démonstration devient le défaut du code
+### F14. Les aides confondent le texte d'illustration et le texte final
 
-Preuve : lu. L'Exporter publie le texte par défaut d'une propriété TEXT, et l'[aide du composant](../../../../packages/cli/aides/composant.md) dit d'appliquer ce défaut tel quel. Si le développeur oublie le texte, l'application affiche « Label ». L'action « Rendre modifiable » d'Architect crée d'autres propriétés de ce type. Le mainteneur décide du sens de ce défaut (question 2).
+Preuve : lu. Dans Figma, la distinction existe. Architect demande au designer si un texte sans propriété doit être modifiable ou s'il reste toujours le même (C104, case 2.3 de [P57](../Défauts%20des%20reconstructions%20à%20froid/PLAN-DEFAUTS-DES-RECONSTRUCTIONS-A-FROID.md)). Le contrat la garde aussi, car seul un texte modifiable y a une prop. Les aides que lit le développeur disent le contraire dans les deux cas.
+
+| Texte dans Figma | Sens | Ce que l'aide fait écrire | Ce qu'il faut écrire |
+|---|---|---|---|
+| Avec une propriété de texte | illustration, l'application donne le vrai texte | [composant.md](../../../../packages/cli/aides/composant.md) recopie « Label » comme défaut de la prop. L'application affiche « Label » si le développeur oublie le texte. | Une prop sans défaut. Le guide montre « Label » comme exemple. |
+| Sans propriété de texte | final, toujours le même | [echantillon.md](../../../../packages/cli/aides/echantillon.md) en fait un contenu « que l'appelant remplace ». L'agent invente une prop, comme sur Alert (D8 de P57). | Le texte tel quel dans le code, sans prop. |
+
+Un texte final qui change d'un variant à l'autre s'écrit tel quel dans chaque variant.
+
+Un troisième cas n'a pas de question. Quand l'hôte écrit un texte dans une instance posée, par exemple « Fermer » dans un Button, Architect ne juge pas ce texte ([textesSansPropriete.ts](../../../../packages/plugin-architect/src/textesSansPropriete.ts)). Si l'instance n'est pas exposée, le contrat de l'hôte n'a pas de prop pour lui, et le texte compte comme final sans que le designer l'ait dit.
 
 ### F15. Le contrat ne dit pas quelle version du plugin l'a écrit
 
@@ -121,9 +130,9 @@ Une mesure impossible ne compte jamais comme un accord. Un essai a retiré le te
 
 ### M3. Déclarer comment monter un composant (P9, P20)
 
-Un composant en Fill n'a pas de largeur propre. La story et la mesure lui donnent la largeur du variant dans Figma, et le rapport cite cette largeur. Aucun document de P9, P10 ou P20 ne traite ce cas.
+Un composant en Fill n'a pas de largeur propre. La story et la mesure lui donnent la largeur du variant dans Figma, et le rapport cite cette largeur. Le contrat ne donne pas cette largeur, car une racine en Fill publie `stretch`. La configuration de montage la déclare.
 
-Une configuration commune déclare aussi les valeurs d'exemple des props que le contrat ne connaît pas (`src` d'une image), le parent exigé, le provider et les fichiers statiques. Un montage refusé nomme la prop obligatoire qui manque. P20 a besoin de cette configuration, pas de Storybook : son plan n'emploie aucune story.
+Une configuration commune déclare aussi les valeurs d'exemple des props que le contrat ne connaît pas (`src` d'une image), le parent exigé, le provider et les fichiers statiques. Un montage refusé nomme la prop obligatoire qui manque. P20 crée cette configuration et n'attend pas Storybook. P9 la relit pour ses stories.
 
 ### M4. Dire un écart une fois par condition (P20)
 
@@ -159,6 +168,10 @@ Un essai a posé 21 défauts dans le Button et l'Icon de recette, puis a lancé 
 
 `ucm check` laisse passer 14 défauts sur 21, et la mesure 3. Les deux contrôles se complètent. Ces 21 défauts deviennent les cas de test de P10 et P20, à la place des quatre mutations prévues. L'essai n'a pas fait varier les icônes du Button ni l'affichage de son label, et la police d'icônes n'était pas chargée.
 
+### M9. Montrer les tokens inutilisés et les composants touchés (P24)
+
+La page de santé liste les tokens que ni un contrat, ni un alias, ni le code ne cite. Elle les signale sans conseiller de les supprimer, car un autre repository peut s'en servir. Elle montre aussi les composants touchés par un changement, d'après le calcul d'impact de P11. Une donnée illisible s'affiche « non mesuré », jamais « 0 ».
+
 ## Écarté
 
 - **Écrire dans Figma depuis le code.** Le sens va de Figma au code ([CONCEPT.md](../../../../CONCEPT.md)).
@@ -171,7 +184,8 @@ Un essai a posé 21 défauts dans le Button et l'Icon de recette, puis a lancé 
 - **Publier le rôle ou le comportement d'un élément.** L'aide du composant laisse ce choix au développeur.
 - **Traiter la couleur d'une icône dessinée au trait.** Le contrat la publie comme une bordure. Le cas ne se présente pas avec les icônes pleines de FontAwesome.
 
-## Questions au mainteneur
+## Décisions du mainteneur
 
-1. Un axe `true` / `false` accepte-t-il `boolean` dans le code (F12) ? Recommandation : oui dans la parité, sans changer le contrat. Un développeur React écrit `loading?: boolean`.
-2. Le texte par défaut d'une propriété TEXT est-il un défaut ou un exemple (F14) ? Recommandation : un exemple. La prop de texte devient obligatoire dans le code, et le guide montre le texte comme exemple.
+1. Un axe `true` / `false` accepte `boolean` dans le code (F12). Le contrat ne change pas.
+2. Un texte d'illustration se distingue d'un texte final, qui n'est pas modifiable (F14). P57 pose déjà la question dans Figma. P59 porte cette réponse jusqu'au code.
+3. P59 passe en prio 1 et P20 en prio 2. P20 n'attend plus Storybook.

@@ -162,7 +162,7 @@ La carte se rejoue après le pilote, avant le passage en masse, et à chaque fai
 - R5. La skill `ucm-implementer` reconstruit un composant depuis son contrat. Le fichier de comportements doit lui parvenir avec le contrat. Aucune fonction de reconstruction ne s'écrit chez le consommateur (VALIDATIONS-MVP.md, skill `consommer-contrat`). À outiller.
 - R6. intencial-library charge les polices et les icônes. Son `package.json` n'en déclare aucune. À outiller.
 - R7. Les contrastes de chaque état sur chaque marque se vérifient sur le code reconstruit, avec `ucm tokens references` et la feuille de `ucm tokens css`. À outiller.
-- R8. Le rendu comparé au contrat (P10, P20) bloque. Le rendu comparé à l'ancien code sert de référence et ne bloque pas. P20 ne voit ni le survol, ni le focus, ni l'appui. Décidé pour la distinction. À outiller.
+- R8. Le rendu comparé au contrat (P10, P20) bloque. Le rendu comparé à l'ancien code sert de référence et ne bloque pas. Le survol, le focus et l'appui se mesurent dans les trois moteurs ; le choix 3 de P10 décide de leur place dans la première version. Décidé pour la distinction. À outiller.
 - R9. Les tests du code reconstruit couvrent les comportements du fichier de comportements. À outiller.
 
 ## 11. Préparer la migration des applications

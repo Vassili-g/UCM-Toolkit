@@ -62,11 +62,12 @@ Le plan traite :
 - les valeurs et alias de tokens dans `$value` et `com.ucm.modes` ;
 - la propagation par les alias et la composition dans les deux révisions ;
 - un résultat JSON versionné et un résumé terminal ;
-- la comparaison entre une révision Git et l'arbre de travail.
+- la comparaison entre une révision Git et l'arbre de travail ;
+- après H1, la liste des changements d'un composant dans l'Exporter (D11, L9).
 
 Le plan ne traite pas :
 
-- l'API Figma, le plugin et son interface ;
+- l'API Figma, et le plugin en dehors du lot L9 ;
 - la comparaison du rendu dans un navigateur ;
 - les usages dans le code applicatif ;
 - la détection automatique d'un renommage de prop ou de token ;
@@ -226,6 +227,18 @@ comme un multiensemble :
 
 Cette règle conserve chaque variant sans inventer une correspondance fondée sur
 sa position ou son identifiant Figma.
+
+**Mention « renommage probable ».** Quand le designer renomme `medium` en `md`,
+le diff rend un retrait et un ajout. Il ajoute une mention à côté de ces deux
+faits, sans les retirer ni associer les variants, si quatre conditions tiennent :
+
+1. l'ancienne valeur n'existe plus dans l'axe ;
+2. la nouvelle valeur n'existait pas avant ;
+3. chaque variant de l'ancienne valeur porte la nouvelle sous le même `nodeId` ;
+4. ses autres axes n'ont pas changé.
+
+Un variant supprimé puis recréé change de `nodeId` et ne reçoit pas la mention.
+Deux valeurs échangées ne la reçoivent pas non plus, car la condition 1 manque.
 
 ### D6. Projection comparée d'un contrat
 
@@ -421,6 +434,22 @@ Sans `--json`, la commande n'écrit aucun fichier. Avec cette option, elle écri
 uniquement le chemin demandé. Elle n'ouvre aucune pull request et ne modifie
 aucun artefact comparé.
 
+### D11. La liste des changements dans l'Exporter
+
+L'onglet Tokens de l'Exporter liste les changements depuis la dernière
+publication. L'onglet Composant dit seulement que le composant est déjà publié.
+Le designer ne voit donc pas un changement involontaire avant la demande de
+fusion.
+
+L'Exporter compare le contrat publié et celui qu'il va publier, par la
+bibliothèque de D1, et reprend les phrases du terminal. Il ne calcule aucun fait
+lui-même. L'impact sur les autres composants reste dans `ucm diff`, car le plugin
+ne lit pas tous les contrats. La liste informe et ne bloque pas la publication. Un
+contrat publié illisible donne une phrase qui le dit, et la publication reste
+possible.
+
+Le lot L9 commence après H1, qui juge d'abord si ces phrases sont utiles.
+
 ## 5. Matrice de validation obligatoire
 
 ### Contrats et catalogues
@@ -441,6 +470,9 @@ aucun artefact comparé.
 | valeur d'enum ajoutée ou retirée | ajout ou retrait ciblé |
 | description seule modifiée | changement `documentation` |
 | variant ajouté ou retiré | fait situé à sa coordonnée |
+| valeur de variant renommée, mêmes `nodeId` | retrait, ajout et mention « renommage probable » |
+| valeur supprimée puis recréée sous un autre nom | retrait et ajout, sans mention |
+| deux valeurs échangées | changements à chaque coordonnée, sans mention |
 | vue égale sous une autre clé de catalogue | aucun changement |
 | structure, typographie ou peinture modifiée | changement `rendering` situé |
 | `nodeId` de variant seul modifié | changement `metadata` |
@@ -723,6 +755,7 @@ Actions :
 - [ ] Séparer descriptions, `intent`, échantillons et métadonnées.
 - [ ] Couvrir chaque feuille publique par le test d'exhaustivité des domaines.
 - [ ] Traiter les coordonnées dupliquées sans appariement arbitraire.
+- [ ] Ajouter la mention « renommage probable » selon D5.
 - [ ] Produire un ajout ou un retrait pour un contrat non rapproché.
 - [ ] Muter successivement une prop, une structure, une dépendance et un
       échantillon ; chaque écart doit rejoindre son domaine.
@@ -889,6 +922,30 @@ Actions selon la décision :
 La publication npm reste hors de ce plan. Elle exige l'autorisation du
 mainteneur et suit le workflow de publication existant.
 
+### L9 : liste des changements dans l'Exporter
+
+But : montrer au designer ce qui change dans son composant avant de publier.
+Ce lot s'exécute si H1 garde la bibliothèque.
+
+Fichiers autorisés :
+
+- onglet Composant de `packages/plugin-exporter/src/ui/` et ses tests ;
+- lecture du contrat publié dans `packages/plugin-exporter/src/` ;
+- journal.
+
+Actions :
+
+- [ ] Relever comment l'onglet Tokens lit et affiche ses changements, et réutiliser
+      ce code.
+- [ ] Faire valider une maquette par le mainteneur.
+- [ ] Comparer le contrat publié et le contrat prêt, par la bibliothèque du kit.
+- [ ] Couvrir quatre cas : composant neuf, inchangé, modifié, contrat publié
+      illisible.
+- [ ] Vérifier que la bibliothèque s'exécute dans le plugin, sans API de Node.
+
+Critère de sortie : un padding changé par erreur se lit dans la liste avant le
+bouton Publier.
+
 ## 12. Conditions de fin
 
 Le plan est terminé seulement si :
@@ -911,6 +968,8 @@ Le plan est terminé seulement si :
 - [ ] si H1 retire l'expérimentation, aucune surface correspondante ne reste
       dans les archives ;
 - [ ] H1 porte une décision explicite ;
+- [ ] si H1 garde la bibliothèque, l'Exporter montre les changements d'un composant
+      avant sa publication (L9) ;
 - [ ] la documentation et les versions correspondent à cette décision ;
 - [ ] le journal ne contient aucune réserve ouverte.
 
