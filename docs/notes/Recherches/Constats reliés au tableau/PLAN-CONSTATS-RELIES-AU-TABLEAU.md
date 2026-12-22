@@ -36,7 +36,7 @@ export type Issue = Designation | { readonly sorte: 'aucune'; readonly raison: R
 export function designationDesConstats(constats: readonly Constat[], index: Index): Issue;
 
 // packages/plugin-architect/src/ui/tokens/designationDesCorrections.ts
-export function designationDesCorrections(corrections: readonly Correction[], constats: readonly Constat[], index: Index): Issue;
+export function designationDesCorrections(corrections: readonly Correction[], index: Index): Issue;
 export function designationDuStyle(constats: readonly Constat[], index: Index): Issue;
 
 // packages/plugin-architect/src/ui/tokens/designationDesNoms.ts
@@ -100,11 +100,11 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
   - [x] 3.2c Réunir plusieurs constats : une entrée par variable, avec l'union de ses modes, dans l'ordre du relevé.
   - [x] 3.2d Écrire la loi `tests/designation.test.ts` : un cas par genre, avec la désignation attendue de la section 4. Un genre sans cas échoue.
   - [x] 3.2e Couvrir les cas limites : variable supprimée depuis l'analyse, mode supprimé, deux variables de même nom dans deux collections, fichier hors UCM, variable d'une library.
-- [ ] 3.3 (en cours : implementeur) Désigner les variables d'une correction et d'un style. Dépend de : 3.2.
+- [x] 3.3 (b49443ea) Désigner les variables d'une correction et d'un style. Dépend de : 3.2.
   - Fichiers : `packages/plugin-architect/src/ui/tokens/designationDesCorrections.ts` (neuf) et son test.
-  - [ ] 3.3a Désigner les corrections `alias-de-mode`, `scope` et `variable`. Une création rend une variable absente, avec le nom que la correction écrirait.
-  - [ ] 3.3b Désigner les variables proposées de C95, C96 et `style-du-mode`. Sans proposition, rendre `style-sans-variable`.
-  - [ ] 3.3c Étendre la loi de 3.2d à chaque sorte de correction et à chaque constat de style.
+  - [x] 3.3a Désigner les corrections `alias-de-mode`, `scope` et `variable`. Une création rend une variable absente, avec le nom que la correction écrirait.
+  - [x] 3.3b Désigner les variables proposées de C95, C96 et `style-du-mode`. Sans proposition, rendre `style-sans-variable`.
+  - [x] 3.3c Étendre la loi de 3.2d à chaque sorte de correction et à chaque constat de style.
 - [ ] 3.4 `implementeur` Désigner les variables d'une carte de noms. Dépend de : 3.2.
   - Fichiers : `packages/plugin-architect/src/ui/tokens/designationDesNoms.ts` (neuf) et son test.
   - [ ] 3.4a Désigner un groupe de renommages, une collection et un nom publié.
@@ -112,30 +112,31 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
 
 ## 4. Montrer la vue dans le tableau
 
-- [ ] 4.1 (en cours : implementeur) Ouvrir, remplacer et fermer une vue (R2 à R7), sans changer le dessin du tableau. Dépend de : 3.2.
+- [x] 4.1 (b49443ea) Ouvrir, remplacer et fermer une vue (R2 à R7), sans changer le dessin du tableau. Dépend de : 3.2.
   - Fichiers : `packages/plugin-architect/src/ui/etat.ts`, `packages/plugin-architect/src/ui/application.ts`, `packages/plugin-architect/tests/vueDuConstat.test.ts` (neuf).
-  - [ ] 4.1a Écrire `voir` et `fermerLaVue`. Passer d'une carte à une autre garde l'`avant` de la première. La croix rend alors le lieu de départ.
-  - [ ] 4.1b Fermer la vue sans rendre l'ancien lieu dans `ouvrirGroupe`, `rechercher`, `rechercherParLien` et `suivre`. `choisirMode`, `filtrer` et `inspecter` la gardent.
-  - [ ] 4.1c Mettre la vue à jour dans `poserReleve` : une variable créée depuis prend son identifiant, une variable supprimée sort, une vue vide se ferme.
-  - [ ] 4.1d Garder `filtreDeLaBarre` tel quel à l'ouverture et à la fermeture. Le test compare la liste des renommages avant, pendant et après (R6).
-- [ ] 4.2 `implementeur-exigeant` Dessiner la vue (R3, R9 et la note 2.3). Dépend de : 2.3, 4.1.
+  - [x] 4.1a Écrire `voir` et `fermerLaVue`. Passer d'une carte à une autre garde l'`avant` de la première. La croix rend alors le lieu de départ.
+  - [x] 4.1b Fermer la vue sans rendre l'ancien lieu dans `ouvrirGroupe`, `rechercher`, `rechercherParLien` et `suivre`. `choisirMode`, `filtrer` et `inspecter` la gardent.
+  - [x] 4.1c Mettre la vue à jour dans `poserReleve` : une variable créée depuis prend son identifiant, une variable supprimée sort, une vue vide se ferme.
+  - [x] 4.1d Garder `filtreDeLaBarre` tel quel à l'ouverture et à la fermeture. Le test compare la liste des renommages avant, pendant et après (R6).
+- [ ] 4.2 (en cours : implementeur-exigeant) Dessiner la vue (R3, R9 et la note 2.3). Dépend de : 2.3, 4.1.
   - Fichiers : `packages/plugin-architect/src/ui/lignesDuTableau.ts` (neuf), `packages/plugin-architect/src/ui/table.ts`, `packages/plugin-architect/src/ui/arbre.ts`, `packages/plugin-architect/src/ui/recherche/lignes.ts`, `packages/plugin-architect/src/ui/styles/arbre.css`, `packages/plugin-architect/src/ui/textes/arbre.ts`.
   - [ ] 4.2a Calculer sans DOM les lignes du tableau : variable, intertitre de collection ou de dossier, variable absente. `VariableDesignee` reçoit `type?`, que la désignation d'une variable absente remplit quand le constat ou la création le donne. Les trois ont la même hauteur, que la liste virtuelle exige.
   - [ ] 4.2b Mettre en avant les lignes et les cases désignées. Faire défiler jusqu'à la première ligne, puis jusqu'à la première colonne de mode désignée. L'en-tête « Nom » passe au-dessus des autres en-têtes : aujourd'hui, ils se superposent quand le tableau défile vers la droite (`.cellule-entete:first-child`, sans `z-index`).
   - [ ] 4.2c Poser la puce et sa croix au-dessus du tableau. Échap ferme la vue quand le focus est dans le tableau ou sur la puce.
   - [ ] 4.2d Montrer dans l'arbre le dossier ouvert, ou les collections de la vue avec leur nombre, comme pendant une recherche.
   - [ ] 4.2e Vérifier que le tableau sans vue rend le même DOM qu'avant le lot.
+  - [ ] 4.2f Donner à une liste ce que le tableau tire encore de la seule première collection : titre, colonnes de mode, collection marquée dans l'arbre. `cleDeVue` de `table.ts` distingue deux cartes. Dans un fichier sans variable locale, `bibliotheque` charge les valeurs de toutes les collections de la liste.
 
 ## 5. Poser le bouton sur les cartes
 
-- [ ] 5.1 `implementeur` Donner un signe et un état enfoncé à une action de carte. Dépend de : 2.3.
+- [ ] 5.1 `implementeur` Donner un signe et un état enfoncé à une action de carte. Attend sur `main` les deux lots de l'étape 9 de P58, qui écrivent les mêmes fichiers du kit et du socle. Dépend de : 2.3.
   - Fichiers : `packages/kit/src/referentiel/signes.ts`, `packages/kit/src/referentiel/carte.ts`, `packages/plugin-socle/src/ui/CarteDeConstat.ts`, `packages/plugin-socle/src/ui/langage.css`, et la planche du socle.
   - [ ] 5.1a Ajouter le signe validé à la famille de signes `interface`, avec son emploi.
   - [ ] 5.1b Ajouter `signe?: string` et `enfoncee?: boolean` à `ActionDeCarte`. Le socle dessine le signe, pose `aria-pressed` et range cette action à la place validée.
   - [ ] 5.1c Ajouter la classe `carte-constat-montree`, qui trace le contour sans toucher au liseré de gravité.
   - [ ] 5.1d Vérifier que les cartes de l'Exporter et de Palettes rendent le même DOM qu'avant.
   - [ ] 5.1e Exporter du kit `canoniqueDuSegment` (`packages/kit/src/controles/integrite.ts`) et supprimer sa copie `canonique` de `packages/plugin-architect/src/ui/tokens/designation.ts`.
-  - [ ] 5.1f Publier la collection de la rampe dans `cran-absent` (`packages/kit/src/controles/integrite.ts`) et `idDuMode` dans C20 (`packages/kit/src/controles/couche.ts`), puis les lire dans `designation.ts`. Sans eux, une rampe présente dans `brands` et `utility` reste `introuvable`, et deux modes de même nom laissent la variable sans mode.
+  - [ ] 5.1f Publier la collection de la rampe dans `cran-absent` (`packages/kit/src/controles/integrite.ts`) `idDuMode` dans C20 (`packages/kit/src/controles/couche.ts`) et les clés des variables de même nom dans C96 (`candidats` n'en donne que le nombre), puis les lire dans la désignation. Sans eux, une rampe présente dans `brands` et `utility` reste `introuvable`, et deux modes de même nom laissent la variable sans mode.
 - [ ] 5.2 `implementeur-exigeant` Relier les constats, les cartes gardées et les cartes ignorées. Dépend de : 3.2, 4.2, 5.1.
   - Fichiers : `packages/plugin-architect/src/ui/tokens/lienVersLeTableau.ts` (neuf), `packages/plugin-architect/src/ui/structure/aFaire.ts`, `packages/plugin-architect/src/ui/structure/carte.ts`, `packages/plugin-architect/src/ui/structure/index.ts`, `packages/plugin-architect/src/ui/index.ts`, `packages/plugin-architect/src/ui/textes/structure.ts`.
   - [ ] 5.2a Écrire `LienVersLeTableau` : le libellé et le nom accessible suivent la désignation (R10), l'annonce suit R11.
