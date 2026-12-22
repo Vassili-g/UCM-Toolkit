@@ -1,6 +1,6 @@
 # Plan de P59 : fidélité de Figma au code
 
-La [recherche](./RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md) décrit chaque point F1 à F20 et M1 à M9, avec sa preuve. Une case cochée porte le hash de son commit. Chaque correction arrive avec un test qui échoue sans elle.
+La [recherche](./RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md) décrit chaque point F1 à F21 et M1 à M9, avec sa preuve. Une case cochée porte le hash de son commit. Chaque correction arrive avec un test qui échoue sans elle.
 
 ## 1. Corriger les défauts établis
 
@@ -34,16 +34,18 @@ La [recherche](./RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md) décrit chaque point F1
 ## 2. Mesurer Figma, puis corriger
 
 - [x] 2.1 (f4597181) Écrire le relevé à lancer dans Figma. Un script crée les cas F1, F6 à F9 et F16 à F20 sur une page neuve, lit les réponses de Figma, affiche un tableau et supprime la page. Il s'exécute dans un plugin de développement, car le connecteur de Figma peut répondre autrement qu'un plugin.
-  - Fichiers : [releve-figma/](./releve-figma/). Un essai sur un Figma simulé rend 43 mesures et supprime la page et les variables. Aucune mesure n'est encore faite dans Figma.
-- [ ] 2.2 (mainteneur) Lancer le relevé dans Figma et rendre le tableau. Dépend de : 2.1.
-  - Ouvrir un fichier vide qui accepte une page de plus. Choisir Plugins, Development, « Import plugin from manifest… », puis le `manifest.json` de [releve-figma/](./releve-figma/). Lancer « UCM, relevé de fidélité (P59) », puis « Copier le tableau ».
-- [ ] 2.3 Accepter l'opacité qui vient de la variable (F6). Un fill dont l'opacité égale celle de sa variable ne donne plus de perte. Une opacité posée en plus par le designer en donne toujours une. Dépend de : 2.2.
-  - Fichiers : `packages/plugin-socle/src/composant/contract/unsupportedProperties.ts`, et chaque lecteur de l'opacité d'un paint.
-- [ ] 2.4 Lire la vraie taille d'un layer masqué (F7) ou tourné (F8). Un layer masqué se lit par `primaryAxisSizingMode`, `counterAxisSizingMode` ou `textAutoResize`. Dépend de : 2.2.
+  - Fichiers : [releve-figma/](./releve-figma/). Le relevé rend 43 mesures.
+- [x] 2.2 (4a97baad) (mainteneur) Lancer le relevé dans Figma et rendre le tableau. Fait le 22 décembre 2026. Les réponses sont dans la [recherche](./RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md#relevé-du-22-décembre-2026).
+- [x] 2.3 (4a97baad) Accepter l'opacité qui vient de la variable (F6). Un fill dont l'opacité égale celle de sa variable ne donne plus de perte. Une opacité posée en plus par le designer en donne toujours une. Architect ne compte plus cette opacité deux fois dans un contraste.
+  - Fichiers : `packages/plugin-socle/src/composant/contract/opacitesDesVariables.ts`, `packages/kit/src/controles/accessibilite.ts`, `packages/kit/src/controles/gardeDuDessin.ts`.
+- [x] 2.4 (4a97baad) Lire la vraie taille d'un texte masqué (F7) et d'un layer tourné de 90° (F8). Le texte se lit par `textAutoResize`. Le menu d'un layer tourné parle des axes du parent, donc sa largeur et sa hauteur s'échangent.
   - Fichiers : `packages/plugin-socle/src/composant/contract/flexLayout.ts`.
-- [ ] 2.5 Avertir quand Figma ne dessine pas le spread publié (F9). Le lot choisit entre un avertissement et un spread non publié d'après le relevé. Dépend de : 2.2.
-- [ ] 2.6 Corriger les lectures que le relevé confirme parmi F16 à F20 : ombre non dessinée, Hug sans contenu, opacité d'un texte lié, graisse d'une police variable, composant principal supprimé. Dépend de : 2.2.
-  - Fichiers : ceux que cite la recherche pour chaque point.
+- [x] 2.5 (4a97baad) Avertir quand Figma ne dessine pas le spread publié (F9). Le lot retient l'avertissement : un style d'effets se partage entre plusieurs layers, donc le contrat ne peut pas retirer le spread pour un seul.
+  - Fichiers : `packages/plugin-socle/src/composant/contract/ombresNonDessinees.ts`.
+- [x] 2.6 (4a97baad) Avertir d'une ombre que Figma ne dessine pas (F16), d'un Hug sans contenu (F17) et d'un composant principal supprimé (F20). Le relevé dément F18 et F19, fermés sans code.
+  - Fichiers : `ombresNonDessinees.ts`, `flexLayout.ts`, `extractLayout.ts` et `composedComponents.ts` de `packages/plugin-socle/src/composant/contract/`.
+- [ ] 2.7 Publier la couleur d'une variable à 0 % (F21). Un fill ou un stroke lié à une variable transparente garde son token dans le contrat. Une opacité à 0 posée par le designer reste écartée. Le lot mesure d'abord les tokens que Button et SegmentedButton gagnent.
+  - Fichiers : `peintureVisible` du kit et ses lecteurs, `docs/format/FORMAT.md`, `packages/plugin-exporter/tests/pertesPeintures.test.ts`.
 
 Un point que le relevé dément se ferme sans code, avec la réponse de Figma écrite dans la recherche. Un double de test reprend chaque réponse mesurée.
 
