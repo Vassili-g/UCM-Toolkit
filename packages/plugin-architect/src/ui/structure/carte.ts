@@ -13,7 +13,7 @@
  * coché ; aucune carte n'a son propre Appliquer, car les renommages passent avant. Un objet paraît une fois par carte : une mention de la
  * ligne Où que le reste de la carte cite quitte la ligne Où (`sansRepetition`).
  */
-import { TEXTES_DU_VOCABULAIRE } from '@ucm-kit/core/controles';
+import { enListe, TEXTES_DU_VOCABULAIRE } from '@ucm-kit/core/controles';
 import type { Constat } from '../../messages/commun';
 import type { CarteDeSection } from '../virtualisation';
 import {
@@ -209,7 +209,8 @@ export function carteDeConstatDeStructure(constat: ConstatAFaire, options: Optio
     const style = constat.lieu.find((morceau): morceau is { readonly style: string } => typeof morceau === 'object' && 'style' in morceau);
     const nom = constat.variable?.nom ?? style?.style ?? '';
     const A = TEXTES.aliasAttendu;
-    const [libelle, nomAccessible] = constat.ecart === 'alias' ? [A.garderTelQuel, constat.variables.length > 1 ? A.garderTelQuelLesVariables(constat.variables.length) : A.garderTelQuelPour(nom)] : constat.ecart === 'lien' ? [T.garderCeLien, T.garderCeLienPour(nom)]
+    const [libelle, nomAccessible] = constat.ecart === 'jeux-identiques' ? [A.garderTelQuel, A.garderTelQuelPour(enListe(constat.jeuxIdentiques ?? []))]
+      : constat.ecart === 'alias' ? [A.garderTelQuel, constat.variables.length > 1 ? A.garderTelQuelLesVariables(constat.variables.length) : A.garderTelQuelPour(nom)] : constat.ecart === 'lien' ? [T.garderCeLien, T.garderCeLienPour(nom)]
       : constat.ecart === 'transparente' ? [TEXTES.couleurTransparente.garder, TEXTES.couleurTransparente.garderPour(nom)] : constat.ecart === 'espace' ? [E.garderCetteEspace, E.garderCetteEspacePour(nom)] : [T.garderCetteDifference, T.garderCetteDifferencePour(nom)];
     // Garder est l'action principale d'une carte sans Choisir, comme celui de P22 ; Ouvrir la fiche reste à côté.
     const ajouter = constat.ecart === 'transparente' ? actions.unshift.bind(actions) : actions.push.bind(actions);
@@ -360,6 +361,18 @@ export function carteDeCrans(carte: CarteDeCrans, options: OptionsDeCorrection):
 
 /** Une correction de mode : une variable dont l'alias d'un mode change, ou prend une valeur en dur. La valeur en pixels suit chaque chemin. */
 export function carteDeModes(carte: CarteDeModes, options: OptionsDeCorrection): CarteDeConstat {
+  if (carte.dossierDePaire) {
+    const T = TEXTES.paireDeGroupes;
+    const groupes = [...new Set(carte.lignes.map(l => l.groupe))];
+    return sansRepetition({ id: carte.cle, tete: { gabarit: 'correction' }, ou: [],
+      quoi: [morceauTexte(T.dossiersARenommer(String(carte.dossierDePaire.faits.groupe), String(carte.dossierDePaire.faits.autreGroupe), groupes.length))], consequence: [morceauTexte(T.effetDuRenommage)],
+      actions: [{ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: T.garderCetteDifference, nomAccessible: T.garderCetteDifferencePour(groupes.join(', ')), inactive: options.inactif }],
+      encart: encartDeValeurs(groupes.map(groupe => {
+        const lignes = carte.lignes.filter(l => l.groupe === groupe);
+        return { id: groupe!, qui: [morceauTexte(T.nombreDeVariables(lignes.length))], avant: [citerLeChemin(lignes[0].avant, true)], apres: [citerLeChemin(lignes[0].apres, true)], ...(lignes.every(l => options.cochees.has(l.id)) ? {} : { cochee: false as const }) };
+      }), TEXTES.colonneVariable, options),
+    });
+  }
   if (carte.aliasEntreGroupes) return carteDeConstatDeStructure(carte.aliasEntreGroupes, { inactif: options.inactif, question: false, horsUcm: true });
   if (carte.aliasAttendu) return carteDUnAliasAttendu(carte, options);
   if (carte.retraitDEspace) return carteDuRetraitDEspace(carte, options);

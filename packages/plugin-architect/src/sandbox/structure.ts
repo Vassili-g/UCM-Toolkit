@@ -45,14 +45,14 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { ajouterUneException, ajouterUneExceptionDeJeu, constatPorteUneProposition, corrigerLaQuestionDAlias, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, estUnEcartGarde, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition } from '@ucm-kit/core/controles';
+import { ajouterUneException, ajouterUneExceptionDeJeu, constatPorteUneProposition, corrigerLaQuestionDAlias, corrigerLaQuestionDeDossier, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, estUnEcartGarde, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition } from '@ucm-kit/core/controles';
 import type { CatalogueDeReference, ChoixDePaire, ChoixDesJeux, Constat, Correction, ExceptionDeJeu, ExceptionDeStyle, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 
 import { catalogueDuFichier, fondDeLaPageDuThemeClair } from '../catalogue';
 import { lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDesJeux, rangerLesChoixDePaires } from '../ecriture/configuration';
-import { cleDUnRoleIgnore, ignorerUnConstat, ignorerUnRole, nePlusIgnorer, retablirUnRole, rolesIgnoresDe, separerLesIgnores, type ResultatDIgnorer } from '../ecriture/ignores';
+import { GENRES_GARDES_TELS_QUELS, cleDUnRoleIgnore, ignorerUnConstat, ignorerUnRole, nePlusIgnorer, retablirUnRole, rolesIgnoresDe, separerLesIgnores, type ResultatDIgnorer } from '../ecriture/ignores';
 import { lireLesGardes, lireLesIgnores, lireLesNotesDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { ecrireLaStructure, estUneLiaisonDeStyle, fusionnerLesVariables, type DemandeDeFusion, type ResultatDEcritureDeStructure, type ResultatDeFusion } from '../ecriture/structure';
 import { compterLesAppelsDuPort, idsDesLocales, lireLesVariables, mesurerUnePhaseDeTokens, type AppelsDePhase } from '../lecture';
@@ -418,15 +418,12 @@ async function refiltrerLaLectureGardee(numero: number, acces: Acces, contexte: 
 
 type DemandeDIgnorerDeStructure = Exclude<DemandeDeStructure, { type: 'lire-structure' | 'appliquer-structure' | 'fusionner-variables' | 'garder-un-ecart-de-jeu' | 'ne-plus-garder-un-ecart' }>;
 
-/** Les genres que Garder tel quel range dans la liste d'Ignorer : l'alias attendu (P58 3.3) et le style en dur à vérifier (P58 4.5). */
-const GENRES_GARDES_TELS_QUELS: readonly unknown[] = ['alias-attendu', 'style-en-dur'];
-
 /**
  * Vrai quand le constat est une carte sans correction ni question que Garder tel quel range dans la liste d'Ignorer : un alias attendu, ou un
  * C95 « à vérifier » (structure libre, un champ sans variable de même valeur). Un C95 « à corriger » n'a pas ce geste.
  */
 const estUnConstatAGarderTelQuel = (constat: Constat | undefined): constat is Constat =>
-  constat !== undefined && !constatPorteUneProposition(constat) && (constat.faits.genre === 'alias-attendu' || (constat.faits.genre === 'style-en-dur' && constat.type === 'verifier'));
+  constat !== undefined && !constatPorteUneProposition(constat) && GENRES_GARDES_TELS_QUELS.includes(constat.faits.genre) && (constat.faits.genre !== 'style-en-dur' || constat.type === 'verifier');
 
 /** Range ou retire la clé que la demande désigne, puis refiltre la lecture gardée ou relit la structure. */
 async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contexte: Contexte): Promise<void> {
@@ -578,7 +575,7 @@ async function repondreALAlias(demande: Extract<DemandeDeStructure, { type: 'rep
   const constat = envoyes.get(demande.constat);
   const libre = lectureLibre;
   if (!constat || !libre || libre.reper !== reperDesLectures()) { await lire(demande.demande, acces, contexte); return; }
-  const corrections = corrigerLaQuestionDAlias(libre.catalogue, constat, demande.choix);
+  const corrections = constat.faits.genre === 'dossier-d-un-seul-cote' ? corrigerLaQuestionDeDossier(libre.catalogue, constat, demande.choix) : corrigerLaQuestionDAlias(libre.catalogue, constat, demande.choix);
   const reponse: Constat = corrections.length === 0 ? constat : { ...constat, question: undefined, corrections };
   const tous = libre.tous.map((autre) => (autre.id === constat.id ? reponse : autre));
   lectureLibre = { ...libre, tous };
@@ -587,7 +584,7 @@ async function repondreALAlias(demande: Extract<DemandeDeStructure, { type: 'rep
 
 /** Prépare les corrections de la réponse, sans écrire de variable. */
 async function repondreAuLien(demande: Extract<DemandeDeStructure, { type: 'repondre-au-lien' }>, acces: Acces, contexte: Contexte): Promise<void> {
-  if (envoyes.get(demande.constat)?.faits.genre === 'alias-attendu') { await repondreALAlias(demande, acces, contexte); return; }
+  if (['alias-attendu', 'dossier-d-un-seul-cote'].includes(String(envoyes.get(demande.constat)?.faits.genre))) { await repondreALAlias(demande, acces, contexte); return; }
   if (!gardee || gardee.reper !== reperDesLectures()) await lire(demande.demande, acces, contexte);
   let reglages: Awaited<ReturnType<Acces['reglages']>>;
   try { reglages = await acces.reglages(contexte); } catch { await lire(demande.demande, acces, contexte); return; }

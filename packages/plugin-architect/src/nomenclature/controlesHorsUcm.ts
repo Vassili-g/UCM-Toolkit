@@ -69,7 +69,7 @@ export function controlerHorsUcm(entree: EntreeHorsUcm, horloge: () => number = 
     ...(catalogue ? mesurer('structure-jeux', () => controlerLesCouleursTransparentes(catalogue, jeux ?? undefined, { gardes: true })) : []),
     ...(catalogue ? mesurer('structure-paires', () => controlerLesPairesDeGroupes(catalogue, paires, { gardes: true })) : []),
     ...mesurer('structure-styles', () => constatsDesStylesLus(styles, catalogue, 'libre', jeux ?? undefined)),
-    ...(jeux === null ? [] : mesurer('structure-jeux', () => controlerLesJeuxDeStyles(styles, jeux, 'libre', { gardes: true }))),
+    ...(jeux === null ? [] : mesurer('structure-jeux', () => controlerLesJeuxDeStyles(styles, jeux, 'libre', { gardes: true, catalogue }))),
     ...(jeux === null || catalogue === null ? [] : mesurer('structure-jeux', () => controlerLesEspaces(catalogue, jeux, { gardes: true }))),
   ];
   return { constats, heures };

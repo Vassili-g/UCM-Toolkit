@@ -210,13 +210,54 @@ export function jeuxProposes(jeux: readonly JeuDeStyles[], choix: ChoixDesJeux):
 const estGardee = (choix: ChoixDesJeux, style: string, champ: ChampDeJeu): boolean => choix.exceptions.some((exception) => estUneException(exception) && exception.style === style && exception.champ === champ);
 
 /**
+ * Les dossiers se comparent avec tous leurs styles, y compris ceux sans correspondant dans les autres dossiers. Un champ en dur de même valeur
+ * dans chaque dossier ne les distingue pas (un espacement des paragraphes à 0 reste en dur). Un dossier sans aucun champ lié n'est pas jugé :
+ * le mode du cadre n'y choisit rien.
+ */
+function controlerLesJeuxIdentiques(styles: readonly StyleLocalLu[], jeux: readonly JeuDeStyles[], choix: ChoixDesJeux, catalogue?: CatalogueDeReference | null): Constat[] {
+  if (jeux.length === 0) return [];
+  const rang = jeux[0].rang;
+  const dossiers = [...new Set(jeux.flatMap(jeu => jeu.dossiers))];
+  const parSignature = new Map<string, { dossiers: string[]; nombre: number }>();
+  for (const dossier of dossiers) {
+    const duDossier = styles.filter((style): style is StyleDeTexteLu => style.sorte === 'texte' && style.nom.split('/').length > rang + 1 && style.nom.split('/')[rang] === dossier);
+    const empreintes: string[] = [];
+    let lies = 0;
+    for (const style of duDossier) {
+      const valeurs = CHAMPS_DE_JEU.map(({ cle }) => valeurDuChamp(style, cle));
+      if (valeurs.some(valeur => valeur === null)) break;
+      lies += valeurs.filter(valeur => valeur!.nature === 'lie').length;
+      const nom = style.nom.split('/').filter((_, place) => place !== rang).join('/');
+      empreintes.push(JSON.stringify([nom, valeurs.map(valeur => (valeur?.nature === 'lie' ? ['lie', valeur.cle] : [valeur?.nature, valeur?.valeur]))]));
+    }
+    if (empreintes.length !== duDossier.length || lies === 0) continue;
+    const signature = JSON.stringify(empreintes.sort());
+    const groupe = parSignature.get(signature) ?? { dossiers: [], nombre: duDossier.length };
+    groupe.dossiers.push(dossier);
+    parSignature.set(signature, groupe);
+  }
+  return [...parSignature.values()].filter(groupe => groupe.dossiers.length >= 2).map(groupe => {
+    const aGarder = groupe.dossiers.find(dossier => choix.modesDesDossiers?.some(association => {
+      if (association.dossier !== dossier || !catalogue) return false;
+      const collection = collectionParCle(catalogue, association.collection);
+      return collection?.etat === 'lue' && association.mode === (collection.modeParDefaut ?? collection.modes[0]?.id);
+    })) ?? groupe.dossiers[0];
+    return {
+      id: `C63:jeux-identiques:${[...groupe.dossiers].sort().join(',')}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
+      faits: { genre: 'jeux-identiques', jeux: groupe.dossiers.join('\n'), nombreDeJeux: groupe.dossiers.length, nombreDeStyles: groupe.nombre, aGarder },
+    };
+  });
+}
+
+/**
  * Les C63 `style-hors-du-jeu` : un par style dont un champ coché diffère, dans l'ordre des jeux, des champs puis des styles. Avec `gardes`,
  * un écart dont l'exception est rangée est rendu aussi, marqué `garde: 'oui'` ; sans lui, une exception retire la carte.
  */
-export function controlerLesJeuxDeStyles(styles: readonly StyleLocalLu[], choix: ChoixDesJeux, architecture: 'ucm' | 'libre' = 'libre', options: { readonly gardes?: boolean } = {}): Constat[] {
+export function controlerLesJeuxDeStyles(styles: readonly StyleLocalLu[], choix: ChoixDesJeux, architecture: 'ucm' | 'libre' = 'libre', options: { readonly gardes?: boolean; readonly catalogue?: CatalogueDeReference | null } = {}): Constat[] {
   if (architecture !== 'libre' || choix.champs.length === 0) return [];
   const constats: Constat[] = [];
-  for (const jeu of jeuxDeStyles(styles)) {
+  const jeux = jeuxDeStyles(styles);
+  for (const jeu of jeux) {
     for (const { cle } of CHAMPS_DE_JEU.filter((champ) => choix.champs.includes(champ.cle))) {
       const valeurs = valeursDuJeu(jeu, cle);
       if (valeurs === null || valeurs.every((valeur) => memeValeur(valeur, valeurs[0]))) continue;
@@ -238,7 +279,7 @@ export function controlerLesJeuxDeStyles(styles: readonly StyleLocalLu[], choix:
       });
     }
   }
-  return constats;
+  return [...constats, ...controlerLesJeuxIdentiques(styles, jeux, choix, options.catalogue)];
 }
 
 // ---------- Les textes des variables ----------

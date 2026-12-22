@@ -10,7 +10,7 @@
  * correction par mode vers le même chemin de son propre groupe, de même type, si sa chaîne d'alias ne revient pas à la variable corrigée.
  */
 import { cheminDansLaCollection, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type ValeurDeMode, type VariableDuCatalogue } from './catalogue.js';
-import type { Constat } from './constat.js';
+import type { Constat, Correction } from './constat.js';
 import { porteeCompatible } from './portees.js';
 import { SCOPES_DE_FIGMA } from './textesDesConstats.js';
 
@@ -257,6 +257,78 @@ export const cheminDe = (catalogue: CatalogueDeReference, variable: VariableDuCa
 
 const dernierSegment = (chemin: string): string => chemin.split('/').at(-1)!;
 
+/** Reconnaît dans l'écriture et l'Historique le renommage déclaré d'un dossier de paire. */
+export const REGLE_DU_RENOMMAGE_DE_DOSSIER = 'C63:renommage-de-dossier';
+
+interface CoupleDeDossiers {
+  cle: string;
+  source: string;
+  cible: string;
+  corrections: Correction[];
+}
+
+/** Un couple couvre tous les parents de la carte ; une collision écarte le dossier entier. */
+function couplesDeDossiers(catalogue: CatalogueDeReference, constat: Constat): CoupleDeDossiers[] {
+  const dossiers = String(constat.faits.dossiers ?? '').split('\n').filter(Boolean);
+  const candidats = String(constat.faits.candidats ?? '').split('\n').filter(Boolean);
+  const groupeSource = String(constat.faits.groupeA);
+  const groupeCible = String(constat.faits.groupeB);
+  const prefixe = (chemin: string, groupe: string): string => {
+    const collection = String(constat.faits.collection);
+    return chemin.slice(`${collection}/${groupe}/`.length).split('/').slice(0, -1).join('/');
+  };
+  const sourceEstA = dossiers[0]?.startsWith(`${constat.faits.collection}/${groupeSource}/`);
+  const groupe = sourceEstA ? groupeSource : groupeCible;
+  const autre = sourceEstA ? groupeCible : groupeSource;
+  const resultat: CoupleDeDossiers[] = [];
+  for (const source of [...new Set(dossiers.map(dernierSegment))]) {
+    for (const cible of [...new Set(candidats.map(dernierSegment))]) {
+      const corrections: Correction[] = [];
+      let valide = true;
+      for (const dossier of dossiers.filter(d => dernierSegment(d) === source)) {
+        const candidat = candidats.find(c => dernierSegment(c) === cible && prefixe(c, autre) === prefixe(dossier, groupe));
+        if (!candidat) { valide = false; break; }
+        const feuilles = catalogue.variables.filter(v => v.etat === 'presente' && cheminDe(catalogue, v).startsWith(`${dossier}/`));
+        const opposees = catalogue.variables.filter(v => v.etat === 'presente' && cheminDe(catalogue, v).startsWith(`${candidat}/`));
+        if (!feuilles.some(v => opposees.some(w => w.type === v.type && cheminDe(catalogue, w).slice(candidat.length) === cheminDe(catalogue, v).slice(dossier.length)))) { valide = false; break; }
+        for (const variable of feuilles) {
+          const relatif = cheminDe(catalogue, variable).slice(dossier.length + 1);
+          const segments = variable.nom.split('/');
+          segments[segments.length - relatif.split('/').length - 1] = cible;
+          const nom = segments.join('/');
+          if (catalogue.variables.some(v => v.collection === variable.collection && v.cle !== variable.cle && v.nom === nom)) { valide = false; break; }
+          corrections.push({ id: `${constat.id}:${variable.cle}`, sorte: 'variable', cible: { variable: variable.cle }, avant: variable.nom,
+            apres: { nom }, aRelire: { avant: variable.nom, regle: REGLE_DU_RENOMMAGE_DE_DOSSIER } });
+        }
+        if (!valide) break;
+      }
+      if (valide && corrections.length) resultat.push({ cle: JSON.stringify([source, cible]), source, cible, corrections });
+    }
+  }
+  return resultat;
+}
+
+/** La réponse désigne un couple stable ; le dernier couple restant se résout seulement s'il est unique. */
+export function corrigerLaQuestionDeDossier(catalogue: CatalogueDeReference, constat: Constat, choix: string): Correction[] {
+  if (constat.faits.genre !== 'dossier-d-un-seul-cote' || estUnEcartGarde(constat) || !constat.question?.candidats.some(c => c.cle === choix)) return [];
+  const couples = couplesDeDossiers(catalogue, constat);
+  const choisi = couples.find(c => c.cle === choix);
+  if (!choisi) return [];
+  const sources = new Set(String(constat.faits.dossiers).split('\n').map(dernierSegment));
+  const cibles = new Set(String(constat.faits.candidats).split('\n').map(dernierSegment));
+  const restants = couples.filter(c => c.source !== choisi.source && c.cible !== choisi.cible);
+  return [...choisi.corrections, ...(sources.size === 2 && cibles.size === 2 && restants.length === 1 ? restants[0].corrections : [])];
+}
+
+function proposerLeRenommage(catalogue: CatalogueDeReference, constat: Constat): void {
+  if (estUnEcartGarde(constat)) return;
+  const couples = couplesDeDossiers(catalogue, constat);
+  const sources = new Set(String(constat.faits.dossiers).split('\n').map(dernierSegment));
+  const cibles = new Set(String(constat.faits.candidats).split('\n').map(dernierSegment));
+  if (couples.length === 1 && sources.size === 1 && cibles.size === 1) constat.corrections = couples[0].corrections;
+  else if (couples.length >= 2 && couples.length <= 12) constat.question = { id: constat.id, candidats: couples.map(c => ({ cle: c.cle, nom: `${c.source} en ${c.cible}` })) };
+}
+
 interface CoteDeLaPaire {
   readonly groupe: string;
   readonly noms: NomsDuGroupe;
@@ -348,11 +420,13 @@ function constatsDuCote(
       const [nom, feuille] = [...cote.noms].find(([nom]) => nom.startsWith(`${relatif}/`))!;
       return cheminDe(catalogue, feuille).slice(0, -(nom.length - relatif.length));
     };
-    constats.push({
+    const constat: Constat = {
       id: `C63:${variable.collection}|${chemin}:dossier-d-un-seul-cote:${identite}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
       faits: { genre: 'dossier-d-un-seul-cote', dossiers: carte.dossiers.map(dossier => montre(ici, dossier)).join('\n'), nombre: variables.filter(([nom]) => !la.noms.has(nom)).length,
         candidats: [...new Set(carte.candidats)].map(candidat => montre(la, candidat)).join('\n'), exception, ...enTete, ...(gardee ? FAIT_GARDE : {}) },
-    });
+    };
+    proposerLeRenommage(catalogue, constat);
+    constats.push(constat);
   }
   for (const [nom, variable] of ici.noms) {
     const chemin = segmentsDe(catalogue, variable).join('/');

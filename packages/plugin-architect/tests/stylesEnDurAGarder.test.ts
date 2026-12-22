@@ -19,13 +19,12 @@ import { reinitialiserLAnalyse } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { rangementDeFigma, oublierLaLectureGardee, traiterAvec, type Acces } from '../src/sandbox/structure';
 import { ACTIONS_DE_STRUCTURE } from '../src/ui/structure/carte';
-import { monterAFaire } from '../src/ui/structure/aFaire';
-import { GROUPES, type Noms } from '../src/ui/structure/lecture';
+import { type Noms } from '../src/ui/structure/lecture';
 import { carteDeStyle, estUnConstatDeStyle, lireLesStylesGardes, monterLesStylesEnDur } from '../src/ui/structure/stylesEnDur';
-import { monterLePanneauDesTokens } from '../src/ui/tokens/panneau';
 import { TEXTES } from '../src/ui/textes';
 import { atelierDEcriture } from './figmaDeTest';
 import { accesDeStructure } from './outils/accesDeStructure';
+import { monterLePanneauAFaire } from './outils/panneauAFaire';
 
 poserLeDom();
 
@@ -192,13 +191,7 @@ test('la carte gardée passe sous « Gardés tels quels », avec « Ne plus gard
   const [c95] = stylesDe(premiere.constats);
   const gardee = await traiter({ type: 'garder-un-ecart-de-paire', demande: 2, constat: c95.id });
   assert.deepEqual(stylesDe(gardee.constats).map(({ id }) => id), stylesDe(premiere.constats).filter(({ id }) => id !== c95.id).map(({ id }) => id), 'l’autre style reste à faire');
-  const demandes: string[] = [];
-  const racine = document.createElement('div');
-  const panneau = monterLePanneauDesTokens({ racine, nomenclature: { questions: document.createElement('div'), renommages: document.createElement('div'), remises: document.createElement('div') }, auChangement() {} });
-  const hotes = Object.fromEntries(GROUPES.map((groupe) => [groupe, panneau.hote(groupe)])) as Parameters<typeof monterAFaire>[0];
-  const aFaire = monterAFaire(hotes, panneau.ignores, () => {}, {
-    ignorerPourLaPalette() {}, ignorerDansLeFichier() {}, nePlusIgnorerLeConstat() {}, nePlusIgnorerLeRole() {}, nePlusGarderUnEcart: (id) => demandes.push(id),
-  });
+  const { aFaire, panneau, demandes } = monterLePanneauAFaire();
   const gardes = lireLesStylesGardes(gardee.ignores.gardes ?? []);
   assert.deepEqual(gardes.map(({ id }) => id), [c95.id]);
   aFaire.poser([], { constats: [], roles: [], gardes });

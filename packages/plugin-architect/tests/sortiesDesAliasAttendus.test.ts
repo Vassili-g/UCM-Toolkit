@@ -16,10 +16,8 @@ import type { Contexte } from '../src/sandbox/contexte';
 import { rangementDeFigma } from '../src/sandbox/ignores';
 import { rangementDeFigma as rangementDeStructure, oublierLaLectureGardee, traiterAvec, type Acces } from '../src/sandbox/structure';
 import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure } from '../src/ui/structure/carte';
-import { monterAFaire } from '../src/ui/structure/aFaire';
 import { monterLesCorrections } from '../src/ui/structure/corrections';
-import { GROUPES, lireLesConstats, lireLesCorrections, type Noms } from '../src/ui/structure/lecture';
-import { monterLePanneauDesTokens } from '../src/ui/tokens/panneau';
+import { lireLesConstats, lireLesCorrections, type Noms } from '../src/ui/structure/lecture';
 import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import { ACCES_DE_FIGMA } from '../src/sandbox/structure';
@@ -27,6 +25,7 @@ import { atelierDEcriture, collectionFigma, portDeTest, variableFigma } from './
 import { collection, modes, variable } from './outils/cataloguesDAlias';
 import { figmaLibre } from './outils/configurationDeTest';
 import { accesDeStructure } from './outils/accesDeStructure';
+import { monterLePanneauAFaire } from './outils/panneauAFaire';
 
 poserLeDom();
 
@@ -186,13 +185,7 @@ test('la section Gardés montre la carte gardée avec « Ne plus garder », et l
   const constat = deLaVariable(premiere.constats, 'fond/libre');
   const gardee = await traiter({ type: 'garder-un-ecart-de-paire', demande: 2, constat: constat.id });
   assert.deepEqual(lireLesIgnores(api), [constat.id]);
-  const demandes: string[] = [];
-  const racine = document.createElement('div');
-  const panneau = monterLePanneauDesTokens({ racine, nomenclature: { questions: document.createElement('div'), renommages: document.createElement('div'), remises: document.createElement('div') }, auChangement() {} });
-  const hotes = Object.fromEntries(GROUPES.map((groupe) => [groupe, panneau.hote(groupe)])) as Parameters<typeof monterAFaire>[0];
-  const aFaire = monterAFaire(hotes, panneau.ignores, () => {}, {
-    ignorerPourLaPalette() {}, ignorerDansLeFichier() {}, nePlusIgnorerLeConstat() {}, nePlusIgnorerLeRole() {}, nePlusGarderUnEcart: (id) => demandes.push(id),
-  });
+  const { aFaire, panneau, demandes } = monterLePanneauAFaire();
   aFaire.poser([], { constats: [], roles: [], gardes: lireLesConstats(gardee.ignores.gardes ?? [], NOMS) });
   const section = comme(panneau.ignores);
   comme(section.querySelector('.bande-element')).clic();

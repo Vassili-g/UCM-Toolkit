@@ -24,6 +24,9 @@ export { lireLesIgnores, type PortDIgnores };
 const PREFIXE = 'proposition:';
 const PREFIXE_DU_ROLE = 'role-ucm:';
 
+/** Les genres que Garder tel quel peut ranger hors UCM dans la liste d'Ignorer. */
+export const GENRES_GARDES_TELS_QUELS: readonly unknown[] = ['alias-attendu', 'style-en-dur', 'jeux-identiques'];
+
 /** La clé qui retire la proposition d'un constat sans l'ignorer. */
 export const cleDeLaProposition = (idDuConstat: string): string => `${PREFIXE}${idDuConstat}`;
 
@@ -72,7 +75,7 @@ export type ResultatDIgnorer =
 export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'constat' | 'proposition' | 'garde', justification?: string): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
   const refus = (motif: 'non-ucm' | 'limite' | 'sans-proposition' | 'justification-vide' | 'non-gardable'): ResultatDIgnorer => ({ ecrit: false, cles: rangees, motif });
-  if (!documentEnUcmComplet(api.root) && !(portee === 'garde' && (constat.faits.genre === 'alias-attendu' || constat.faits.genre === 'style-en-dur' || constat.code === 'C104'))) return refus('non-ucm');
+  if (!documentEnUcmComplet(api.root) && !(portee === 'garde' && (GENRES_GARDES_TELS_QUELS.includes(constat.faits.genre) || constat.code === 'C104'))) return refus('non-ucm');
   if (constat.limite) return refus('limite');
   if (portee === 'proposition' && !constatPorteUneProposition(constat)) return refus('sans-proposition');
   if (portee === 'garde') {

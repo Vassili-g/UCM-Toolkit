@@ -3,7 +3,7 @@
  * vide), la cible d'alias d'un mode (sorte `alias-de-mode`), la création d'alias dans `theme`, `brands` et `utility` et le renommage C94 (sorte `variable`). Défait
  * aussi, par le journal de structure, ce que ces écritures et les créations de variables ont fait.
  *
- * Les scopes, créations et renommages exigent une déclaration UCM, relue au début du lot et avant chaque écriture (`non-ucm` sinon). Les alias de mode
+ * Les scopes, créations et renommages hors dossier de paire exigent une déclaration UCM, relue au début du lot et avant chaque écriture (`non-ucm` sinon). Les alias de mode
  * s'écrivent aussi en structure libre. Chaque correction relit ensuite ce
  * que l'analyse avait lu : la variable existe (`objet-change`), elle porte encore le nom que l'analyse a lu (`objet-change` ; l'appelant
  * donne ces noms dans `nomsLus`, et sans lui le nom de l'analyse n'est pas vérifié), ses scopes ou l'alias du mode sont ceux de `aRelire.avant`
@@ -24,7 +24,7 @@
  * (`sansAnnulation`) et l'écran les dit au designer. Sans écriture, le journal
  * précédent reste. Un lot pose un seul point d'annulation, après toutes les écritures.
  *
- * L'annulation remet, ligne par ligne et dans l'ordre inverse de l'écriture, l'état que le journal a gardé. Une ligne dont l'objet a
+ * L'annulation remet les noms par un lot synchrone et les autres lignes dans l'ordre inverse de leur écriture. Une ligne dont l'objet a
  * changé depuis est sautée et reste au journal. Une variable créée n'est supprimée que si aucune autre variable du fichier ne la vise
  * en alias et qu'aucun layer du fichier ne lui est lié ; les usages des autres fichiers échappent au plugin (`LIMITE_DES_USAGES`).
  * Une cible importée reste abonnée au fichier après annulation ; le journal garde le remplacement de l'alias, sans ligne de création pour cet import.
@@ -37,7 +37,7 @@
  * essai finit le reste. Un emplacement d'un layer qu'on ne sait pas réécrire refuse la fusion entière (`non-pris-en-charge`).
  *
  * Une liaison de style (C96, sorte `liaison` dont la cible porte `style`) relie un champ d'un style local de texte ou d'ombre à la variable
- * locale que la correction propose. Elle s'écrit aussi hors UCM, où `scope` et `variable` sautent `non-ucm`. Un alias qui remplace la valeur
+ * locale que la correction propose. Elle s'écrit aussi hors UCM, où `scope` et les écritures `variable` hors dossier de paire sautent `non-ucm`. Un alias qui remplace la valeur
  * saisie d'un mode (`aRelire.valeurSaisie`, règles d'alias de la Configuration, P46 5.7-C) exige la valeur de l'analyse (`fait-faux` sinon) et une cible
  * de même type (`cible-introuvable` sinon). La ligne `valeur-saisie` du journal garde la valeur d'avant. Un texte sans espace au bord
  * (C63, `texte-avec-espace`) est une correction `alias-de-mode` sans cible, dont `apres.valeur` est un texte : la variable doit être de type STRING
@@ -53,8 +53,9 @@
  *
  * Une cible d'alias absente des variables locales s'importe par `importVariableByKeyAsync` avant la dernière relecture de l'état d'avant.
  */
+import { REGLE_DU_RENOMMAGE_DE_DOSSIER } from '@ucm-kit/core/controles';
 import type { Correction, ValeurSaisie } from '@ucm-kit/core/controles';
-import { CIBLES_DES_COLLECTIONS, COLLECTIONS_SANS_PORTEE, ESPACE_ARCHITECT, collectionUcmReconnue, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
+import { CIBLES_DES_COLLECTIONS, COLLECTIONS_SANS_PORTEE, ESPACE_ARCHITECT, architectureDuDocument, collectionUcmReconnue, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 
 import { COUCHE_DES_COULEURS } from '../preparations';
 import { pendantUneEcriture } from '../sandbox/acquisition';
@@ -62,7 +63,7 @@ import {
   CLE_JOURNAL_DE_STRUCTURE, estLeJournalDeStructureCourant, identifiantDeLot, lireLeJournalDeStructure, nettoyerLeJournalDeStructure, rangerLeJournalDeStructure, retirer,
   type LigneDeStructure, type OpaciteDeJournal, type PortDeRegles,
 } from './journal';
-import { creerPortDeRegles, renommerLaVariableLocale } from './noms';
+import { creerPortDeRegles, renommerLesVariablesLocales } from './noms';
 import { creerUneVariableAliasee, lireUneCouleurComposee, memeOpacite, opaciteDeFigma, type CollectionEcrivable } from './variables';
 
 export type MotifDeStructureSaute =
@@ -261,6 +262,15 @@ interface Plan {
   readonly ligne: LigneDeStructure;
 }
 
+/** Seul le renommage déclaré du dossier ouvre cette écriture en structure libre. */
+function renommageDeDossier(correction: Correction): boolean {
+  return correction.sorte === 'variable' && !correction.creation && correction.aRelire.regle === REGLE_DU_RENOMMAGE_DE_DOSSIER;
+}
+function dossierAdmis(api: ApiDeStructure, regle: string | undefined): boolean {
+  const architecture = architectureDuDocument(api.root);
+  return regle === REGLE_DU_RENOMMAGE_DE_DOSSIER && (architecture === 'libre' || architecture === 'absente');
+}
+
 /** La dernière relecture suit les attentes de Figma ; la validation et l'écriture du plan ne se séparent par aucune attente. */
 function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[], collections: readonly CollectionEcrivable[], api: ApiDeStructure): Plan | MotifDeStructureSaute {
   const { ligne } = plan;
@@ -276,7 +286,6 @@ function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[], c
   }
   const variable = trouverLaVariable(locales, ligne.variable);
   if (!variable || variable.remote || variable.name !== ligne.nom) return 'objet-change';
-  if (ligne.sorte === 'nom') return renommerLaVariableLocale(variable, ligne.apres, locales, collections, api) ? plan : 'objet-change';
   if (ligne.sorte === 'scopes') return memeEnsemble(variable.scopes, ligne.avant) ? plan : 'fait-faux';
   if (ligne.sorte === 'valeur-saisie') {
     const cible = trouverLaVariable(locales, ligne.apres, plan.cibleImportee);
@@ -455,11 +464,11 @@ async function planifier(
   if (nomsLus && nomsLus.get(correction.id) !== variable.name) return 'objet-change';
   const nom = variable.name;
   if (correction.sorte === 'variable') {
-    if (nom !== correction.aRelire.avant || nom !== correction.avant || !renommerLaVariableLocale(variable, correction.apres.nom, locales, collections, api)) return 'objet-change';
-    const ligne: LigneDeStructure = { sorte: 'nom', variable: variable.id, nom, apres: correction.apres.nom };
-    return { correction, ligne, ecrire: (fraiches) => {
-      if (!renommerLaVariableLocale(trouverLaVariable(fraiches, ligne.variable)!, ligne.apres, fraiches, collections, api, true)) throw new Error('Renommage refusé');
-      return ligne;
+    if (nom !== correction.aRelire.avant || nom !== correction.avant) return 'objet-change';
+    const ligne: LigneDeStructure = { sorte: 'nom', variable: variable.id, nom, apres: correction.apres.nom, ...(renommageDeDossier(correction) ? { regle: REGLE_DU_RENOMMAGE_DE_DOSSIER } : {}) };
+    // Les noms d'un lot s'écrivent ensemble, par `renommerLesVariablesLocales`.
+    return { correction, ligne, ecrire: () => {
+      throw new Error('Un nom s’écrit avec son lot');
     } };
   }
   if (correction.sorte === 'scope') {
@@ -540,10 +549,11 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
   const deStyles = corrections.filter(estUneLiaisonDeStyle);
   const ecrites: string[] = [];
   if (deVariables.length === 0 && deStyles.length === 0) return { ecrites, sautees: [], sansAnnulation: [] };
-  // Hors UCM, les scopes, créations et renommages restent réservés à leur déclaration UCM.
+  // Hors UCM, seul le renommage déclaré du dossier de paire rejoint les alias de mode.
   const ucm = documentEnUcmComplet(api.root);
-  const nonUcm = ucm ? [] : deVariables.filter(({ sorte }) => sorte !== 'alias-de-mode').map(({ id }): StructureSautee => ({ id, motif: 'non-ucm' }));
-  const aEcrire = ucm ? deVariables : deVariables.filter(({ sorte }) => sorte === 'alias-de-mode');
+  const admise = (c: Correction): boolean => c.sorte === 'alias-de-mode' || (renommageDeDossier(c) && dossierAdmis(api, c.aRelire.regle));
+  const nonUcm = ucm ? [] : deVariables.filter(c => !admise(c)).map(({ id }): StructureSautee => ({ id, motif: 'non-ucm' }));
+  const aEcrire = ucm ? deVariables : deVariables.filter(admise);
   const sautees: StructureSautee[] = [...nonUcm];
   if (aEcrire.length === 0 && deStyles.length === 0) return { ecrites, sautees, sansAnnulation: [] };
   const stockage = options.stockage ?? creerPortDeRegles(figma);
@@ -609,6 +619,7 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
 
   const faites: LigneDeStructure[] = [];
   for (const plan of plans) {
+    if (plan.ligne.sorte === 'nom') continue;
     try {
       const relu = relireSansAttendre(plan, locales, collections, api);
       if (typeof relu === 'string') {
@@ -622,12 +633,28 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
       sautees.push(...(plan.ids ?? [plan.correction.id]).map((id) => ({ id, motif: 'erreur' as const })));
     }
   }
+  // Les noms passent après les autres écritures, qui relisent le nom de l'analyse ; l'annulation les rend en premier.
+  const noms = plans.filter((plan): plan is Plan & { ligne: Extract<LigneDeStructure, { sorte: 'nom' }> } => plan.ligne.sorte === 'nom');
+  if (noms.length > 0) {
+    const admis = noms.filter(plan => documentEnUcmComplet(api.root) || (renommageDeDossier(plan.correction) && dossierAdmis(api, plan.ligne.regle)));
+    const demandes = admis.flatMap(plan => {
+      const variable = trouverLaVariable(locales, plan.ligne.variable);
+      return variable ? [{ variable, ancienNom: plan.ligne.nom, nouveauNom: plan.ligne.apres }] : [];
+    });
+    let renommes: ReadonlySet<string> | null = null;
+    try { renommes = renommerLesVariablesLocales(demandes, locales, collections, api); } catch { /* Le motif `erreur` le dit pour chaque nom. */ }
+    for (const plan of noms) {
+      const ids = plan.ids ?? [plan.correction.id];
+      if (renommes?.has(plan.ligne.variable)) { faites.push(plan.ligne); ecrites.push(...ids); }
+      else sautees.push(...ids.map(id => ({ id, motif: !admis.includes(plan) ? 'non-ucm' as const : renommes === null ? 'erreur' as const : 'objet-change' as const })));
+    }
+  }
   if (faites.length === 0) {
     retirer(stockage, prevu);
     return { ecrites, sautees, sansAnnulation: [] };
   }
   // Si la réécriture échoue, le journal prévu reste valide : l'annulation reconnaît une ligne jamais écrite à son état d'avant.
-  const identiques = faites.length === plans.length && faites.every((ligne, rang) => ligne === plans[rang]?.ligne);
+  const identiques = faites.length === plans.length && plans.every(({ ligne }) => faites.includes(ligne));
   const reecrit = identiques ? undefined : rangerLeJournalDeStructure(stockage, { heure, lignes: faites }, nouveauLot());
   const sansAnnulation = identiques || reecrit ? [] : faites.flatMap((ligne) => (ligne.sorte === 'creation' ? [ligne.nom] : []));
   nettoyerLeJournalDeStructure(stockage, (reecrit ?? prevu).cles);
@@ -937,7 +964,7 @@ async function defaireUneLiaisonDeStyle(api: ApiDeStructure, ligne: Extract<Lign
   return 'defaite';
 }
 
-async function defaireLaLigne(api: ApiDeStructure, ligne: LigneDeStructure, journalCourant: () => boolean): Promise<SortDeLaLigne> {
+async function defaireLaLigne(api: ApiDeStructure, ligne: Exclude<LigneDeStructure, { sorte: 'nom' }>, journalCourant: () => boolean): Promise<SortDeLaLigne> {
   if (ligne.sorte === 'valeur-de-style') {
     const style = await api.getStyleByIdAsync?.(ligne.variable);
     const avant = ligne.avant === null ? null : await api.variables.getVariableByIdAsync(ligne.avant).catch(() => null);
@@ -988,13 +1015,6 @@ async function defaireLaLigne(api: ApiDeStructure, ligne: LigneDeStructure, jour
     return 'defaite';
   }
   if (!variable || variable.remote) return 'objet-change';
-  if (ligne.sorte === 'nom') {
-    if (variable.name === ligne.nom) return 'retablie';
-    if (variable.name !== ligne.apres) return 'objet-change';
-    const collections = await api.variables.getLocalVariableCollectionsAsync();
-    if (!journalCourant() || !documentEnUcmComplet(api.root) || variable.name !== ligne.apres) return 'objet-change';
-    return renommerLaVariableLocale(variable, ligne.nom, locales, collections, api, true) ? 'defaite' : 'objet-change';
-  }
   if (ligne.sorte === 'scopes') {
     if (memeEnsemble(variable.scopes, ligne.avant)) return 'retablie';
     if (!memeEnsemble(variable.scopes, ligne.apres)) return 'objet-change';
@@ -1060,7 +1080,31 @@ async function defaireLeDernierLot(options: OptionsDeStructure): Promise<Resulta
   const sautees: LigneDAnnulationSautee[] = [];
   const restantes: LigneDeStructure[] = [];
   let defaites = 0;
+  const noms = journal.lignes.filter((ligne): ligne is Extract<LigneDeStructure, { sorte: 'nom' }> => ligne.sorte === 'nom');
+  if (noms.length) {
+    try {
+      const locales = await api.variables.getLocalVariablesAsync();
+      const collections = await api.variables.getLocalVariableCollectionsAsync();
+      const admises = noms.filter(ligne => journalCourant() && (documentEnUcmComplet(api.root) || dossierAdmis(api, ligne.regle)));
+      const demandes = admises.flatMap(ligne => {
+        const variable = trouverLaVariable(locales, ligne.variable);
+        return variable ? [{ variable, ancienNom: ligne.apres, nouveauNom: ligne.nom }] : [];
+      });
+      const renommes = renommerLesVariablesLocales(demandes, locales, collections, api);
+      for (const ligne of noms) {
+        const variable = trouverLaVariable(locales, ligne.variable);
+        if (renommes.has(ligne.variable)) defaites++;
+        else if (!admises.includes(ligne) || variable?.name !== ligne.nom) {
+          sautees.push({ variable: ligne.variable, sorte: 'nom', motif: 'objet-change' });
+          restantes.push(ligne);
+        }
+      }
+    } catch {
+      for (const ligne of noms) { sautees.push({ variable: ligne.variable, sorte: 'nom', motif: 'erreur' }); restantes.push(ligne); }
+    }
+  }
   for (const ligne of [...journal.lignes].reverse()) {
+    if (ligne.sorte === 'nom') continue;
     let sort: SortDeLaLigne;
     try { sort = await defaireLaLigne(api, ligne, journalCourant); } catch { sort = 'erreur'; }
     if (sort === 'defaite') defaites += 1;

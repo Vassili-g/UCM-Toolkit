@@ -36,23 +36,28 @@ export interface SessionEcriture {
 }
 export interface PortEcriture { ouvrir(): Promise<SessionEcriture> }
 
-/** Contrôle un nom de variable avec les mêmes gardes de collision que Nomenclature, puis l'écrit à la demande du journal de structure. */
-export function renommerLaVariableLocale(
-  variable: { readonly id: string; name: string; readonly remote?: boolean; readonly variableCollectionId?: string }, nouveauNom: string,
+/**
+ * Contrôle les noms d'un lot de structure avec les gardes de collision de Nomenclature, puis les écrit : un seul inventaire, sans attente
+ * jusqu'à la dernière écriture. Rend l'identifiant de chaque variable qui porte son nouveau nom.
+ */
+export function renommerLesVariablesLocales(
+  demandes: readonly { readonly variable: { readonly id: string; name: string; readonly variableCollectionId?: string }; readonly nouveauNom: string; readonly ancienNom: string }[],
   locales: readonly { readonly id: string; name: string; readonly remote?: boolean; readonly variableCollectionId?: string }[],
   collections: readonly { readonly id: string; readonly name: string }[],
-  api: { readonly root: { getSharedPluginData(espace: string, cle: string): string } }, ecriture = false,
-): boolean {
+  api: { readonly root: { getSharedPluginData(espace: string, cle: string): string } },
+): ReadonlySet<string> {
   const stockage = creerPortDeRegles(api as PluginAPI);
-  if (reglesFuturesDuStockage(stockage).length > 0) return false;
+  if (reglesFuturesDuStockage(stockage).length > 0 || demandes.length === 0) return new Set();
   const lues = locales as readonly Variable[];
   const inventaire = inventaireDeLectures(collections as readonly VariableCollection[], lues, lecteurDeVariablesFigma(api as PluginAPI, lues));
+  const parId = new Map(locales.map(v => [v.id, v]));
   const session: SessionEcriture = { inventaire, collection: () => null,
-    variable: (id) => locales.find((locale) => locale.id === id) as VariableModifiable | undefined ?? null, commitUndo: () => {} };
-  const demande: RenommageDemande = { id: variable.id, type: 'variable', figmaId: variable.id, collectionId: variable.variableCollectionId ?? '', ancienNom: variable.name, nouveauNom };
-  const controle = controler([demande], inventaire, session, true, reglesRangeesMaintenant(stockage));
-  if (controle.elements.length !== 1) return false;
-  return !ecriture || ecrire(controle).renommes.some(({ nouveauNom: ecrit }) => ecrit === nouveauNom);
+    variable: id => parId.get(id) as VariableModifiable | undefined ?? null, commitUndo: () => {} };
+  const demandesLues: RenommageDemande[] = demandes.map(({ variable, nouveauNom, ancienNom }) => ({ id: variable.id, type: 'variable', figmaId: variable.id, collectionId: variable.variableCollectionId ?? '', ancienNom, nouveauNom }));
+  const controle = controler(demandesLues, inventaire, session, true, reglesRangeesMaintenant(stockage));
+  // Un objet resté sur un nom provisoire n'est pas renommé.
+  const vises = new Map(demandes.map(({ variable, nouveauNom }) => [variable.id, nouveauNom]));
+  return new Set(ecrire(controle).renommes.filter(({ id, nouveauNom }) => vises.get(id) === nouveauNom).map(({ id }) => id));
 }
 
 interface DemandeCommune {

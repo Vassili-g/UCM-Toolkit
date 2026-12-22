@@ -15,6 +15,10 @@ const NOMBRES_EN_LETTRES = ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 
 const dansChacunDe = (nombre: number): string => (nombre === 1 ? 'dans ce mode' : `dans chacun de ces ${NOMBRES_EN_LETTRES[nombre] || nombre} modes`);
 
 export const TEXTES_STRUCTURE = {
+  jeuxIdentiques: {
+    phrase: (jeux: readonly string[]): string => `Les jeux ${liste(jeux)} ont les mêmes variables et les mêmes valeurs. Un seul jeu suffit. Le mode du cadre choisit la valeur.`,
+    geste: (aGarder: string): string => `Gardez ${aGarder}, puis remplacez les styles des autres jeux dans vos maquettes avant de les supprimer.`,
+  },
   // Onglet : une lecture qui n'a pas abouti ne dit jamais que rien n'est à régler (E4.2)
   lectureDeStructureEchouee: {
     'lecture-levee': 'Le plugin n’a pas pu lire les variables du fichier. Actualisez pour relancer la lecture.',
@@ -89,6 +93,11 @@ export const TEXTES_STRUCTURE = {
   },
   // Les paires de groupes à comparer de la Configuration (P46, 5.7-D) : l'alias qui passe d'un groupe à l'autre, le nom présent d'un seul côté.
   paireDeGroupes: {
+    dossiersARenommer: (groupe: string, autre: string, n: number): string => (n === 1 ? `Ce dossier du groupe ${groupe} n’existe pas dans le groupe ${autre}.` : `Ces ${n} dossiers du groupe ${groupe} n’existent pas dans le groupe ${autre}.`),
+    choisirLeRenommage: 'Choisissez le dossier à renommer ou cliquez sur « Garder cette différence »',
+    effetDuRenommage: 'Les variables gardent leurs liaisons. Leur nom publié change.',
+    choixDuDossier: (couple: string): string => `Renommer ${couple}`,
+    nombreDeVariables: (n: number): string => variables(n),
     dossierDebut: 'Le dossier ',
     dossierFin: (groupe: string, autre: string, n: string): string => ` du groupe ${groupe} n’existe pas dans le groupe ${autre} : ses ${n} variables n’y ont pas de nom identique.`,
     dossiersCandidats: (autre: string): string => ` Dossiers du groupe ${autre} placés au même endroit : `,

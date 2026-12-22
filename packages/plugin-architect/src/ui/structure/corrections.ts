@@ -134,7 +134,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
   }
 
   /** Une carte dessinée d'après ce qui est coché maintenant ; ses cases cochent les lignes de la carte. */
-  function suivre(lignes: readonly { readonly id: string; readonly groupe?: string }[], donnees: () => CarteDeConstat, constats: readonly Constat[] = [], aliasEntreGroupes?: ConstatAFaire, jeu?: true): HTMLElement {
+  function suivre(lignes: readonly { readonly id: string; readonly groupe?: string }[], donnees: () => CarteDeConstat, constats: readonly Constat[] = [], aliasEntreGroupes?: ConstatAFaire, jeu?: true, dossier?: Constat): HTMLElement {
     const deLaCarte = lignes.map(({ id }) => id);
     const gestesDeLaCarte: GestesDeCarte = {
       ligneCochee: (id, coche) => cocherLes(lignes.filter(ligne => (ligne.groupe ?? ligne.id) === id).map(ligne => ligne.id), coche),
@@ -142,6 +142,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       action(id) {
         if (id === ACTIONS_DE_STRUCTURE.garderUnEcart && !figees) {
           for (const constat of aliasEntreGroupes?.constatsDePaire ?? []) garderUnEcart?.(constat.id);
+          if (dossier) garderUnEcart?.(dossier.id);
           if (jeu) for (const ligne of lignes) garderUnEcartDeJeu?.(ligne.id);
         }
       },
@@ -197,8 +198,8 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       ]);
       posees = [];
       for (const id of [...cochees]) if (!ids.includes(id)) cochees.delete(id);
-      const cartes = <Carte extends { readonly cle: string; readonly lignes: readonly { readonly id: string }[]; readonly constats?: readonly Constat[]; readonly aliasEntreGroupes?: ConstatAFaire; readonly jeu?: true }>(liste: readonly Carte[], donnees: (carte: Carte, avec: OptionsDeCorrection) => CarteDeConstat): CarteDeSection[] =>
-        liste.map((carte) => ({ cle: carte.cle, creer: () => suivre(carte.lignes, () => donnees(carte, options()), carte.constats, carte.aliasEntreGroupes, carte.jeu) }));
+      const cartes = <Carte extends { readonly cle: string; readonly lignes: readonly { readonly id: string }[]; readonly constats?: readonly Constat[]; readonly aliasEntreGroupes?: ConstatAFaire; readonly jeu?: true; readonly dossierDePaire?: Constat }>(liste: readonly Carte[], donnees: (carte: Carte, avec: OptionsDeCorrection) => CarteDeConstat): CarteDeSection[] =>
+        liste.map((carte) => ({ cle: carte.cle, creer: () => suivre(carte.lignes, () => donnees(carte, options()), carte.constats, carte.aliasEntreGroupes, carte.jeu, carte.dossierDePaire) }));
       listes.manquantes.poser([...cartes(variables, carteDeVariablesManquantes), ...cartes(modes.filter(({ groupe }) => groupe === 'manquantes'), carteDeModes)], true);
       listes.crans.poser([...cartes(crans, carteDeCrans), ...cartes(modes.filter(({ groupe }) => groupe === 'crans'), carteDeModes)], true);
       listes.modes.poser(cartes(modes.filter(({ groupe }) => !groupe), carteDeModes), true);

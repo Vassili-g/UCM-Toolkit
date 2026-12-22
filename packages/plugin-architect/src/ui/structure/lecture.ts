@@ -77,7 +77,8 @@ export interface ConstatAFaire {
    * Un écart que le designer peut garder : « Garder ce lien » pour un alias entre deux groupes comparés, « Garder cette différence » pour un nom d'un seul
    * côté (5.7-D) ou pour un style qui diffère de son jeu (`jeu`, 5.14), « Garder cette espace » pour un texte (`espace`, 5.14). Absent pour tout autre constat.
    */
-  readonly ecart?: 'lien' | 'difference' | 'jeu' | 'espace' | 'transparente' | 'alias';
+  readonly ecart?: 'lien' | 'difference' | 'jeu' | 'espace' | 'transparente' | 'alias' | 'jeux-identiques';
+  readonly jeuxIdentiques?: readonly string[];
   /** Le rôle du thème qu'une palette n'a pas (`surface/subtle`), pour Ignorer « Dans tout le fichier » ; `null` pour tout autre constat. */
   readonly role: string | null;
   /** Les réponses d'une question, sans aucune cochée ; vide pour un constat sans choix. */
@@ -98,12 +99,14 @@ export interface ConstatAFaire {
 }
 
 type GenreDeConstat =
+  | 'jeux-identiques'
   | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias' | 'alias-attendu' | 'alias-entre-groupes' | 'nom-d-un-seul-cote' | 'dossier-d-un-seul-cote' | 'style-hors-du-jeu' | 'texte-avec-espace' | 'couleur-transparente'
   | 'variable-absente' | 'cran-absent' | 'cran' | 'couche' | 'valeur-directe' | 'mode-du-theme' | 'type' | 'mal-rangee'
   | 'variable-inconnue' | 'rampe-autre-palette' | 'branche-de-mode' | 'sens-partage' | 'theme-en-double' | 'role-en-double' | 'cible-inaccessible'
   | 'theme-non-reconnu' | 'scopes' | 'lien-manquant' | 'lien-a-corriger' | 'palette-a-choisir' | 'charte-a-choisir' | 'rampe-a-completer' | 'alias-de-composant' | 'vocabulaire-du-nom';
 
 const GENRES_DECLARES: readonly GenreDeConstat[] = [
+  'jeux-identiques',
   'vocabulaire-du-nom',
   'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias', 'alias-attendu', 'alias-entre-groupes', 'nom-d-un-seul-cote', 'dossier-d-un-seul-cote', 'style-hors-du-jeu', 'texte-avec-espace', 'couleur-transparente',
   'variable-absente', 'cran-absent', 'cran', 'couche', 'valeur-directe', 'mode-du-theme', 'type', 'mal-rangee',
@@ -112,6 +115,7 @@ const GENRES_DECLARES: readonly GenreDeConstat[] = [
 ];
 
 const GROUPE_DU_GENRE: Readonly<Record<GenreDeConstat, GroupeDeCarte>> = {
+  'jeux-identiques': 'textes',
   'vocabulaire-du-nom': 'rangement',
   'alias-supprime': 'alias',
   'library-inactive': 'alias',
@@ -245,6 +249,7 @@ interface Lecture {
 
 /** Les genres dont le fait `variable` n'est pas une variable à ouvrir : un rôle, une liste ou rien. */
 const SANS_VARIABLE: readonly GenreDeConstat[] = [
+  'jeux-identiques',
   'doublons', 'style-hors-du-jeu', 'variable-absente', 'cran-absent', 'mode-du-theme', 'branche-de-mode', 'sens-partage', 'theme-en-double', 'role-en-double', 'cible-inaccessible', 'theme-non-reconnu',
 ];
 
@@ -294,6 +299,7 @@ function couleursProposees(candidats: Lecture['candidats']): ('noir' | 'blanc')[
  */
 function choixDe(genre: GenreDeConstat, lecture: Lecture): readonly ChoixDeCarte[] {
   const { constat, candidats } = lecture;
+  if (genre === 'dossier-d-un-seul-cote') return candidats.map(({ chemin, cle }) => ({ libelle: TEXTES.paireDeGroupes.choixDuDossier(chemin), dessin: null, lien: { constat: constat.id, choix: cle ?? '' } }));
   if (genre === 'vocabulaire-du-nom') return candidats.map(({ chemin }) => ({ libelle: chemin, dessin: null, chemin, lien: { constat: constat.id, choix: chemin } }));
   if (genre === 'palette-a-choisir' || genre === 'charte-a-choisir') {
     return candidats.map(({ chemin, cle }) => ({ libelle: genre === 'palette-a-choisir' ? TEXTES.utiliserLaPalette(chemin) : TEXTES.viser(chemin), dessin: null, chemin, ...(genre === 'palette-a-choisir' ? { palette: true as const } : {}), lien: { constat: constat.id, choix: cle ?? chemin } }));
@@ -431,6 +437,8 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
       return [dossiers.length > 1 ? T.dossiersDebut : T.dossierDebut, ...dossiers.flatMap((chemin, i) => [i === 0 ? '' : ', ', { chemin }]), (dossiers.length > 1 ? T.dossiersFin : T.dossierFin)(fait(constat, 'groupe'), fait(constat, 'autreGroupe'), fait(constat, 'nombre')),
         ...(candidats.length === 0 ? [] : [T.dossiersCandidats(fait(constat, 'autreGroupe')), ...candidats.flatMap((chemin, i) => [i === 0 ? '' : ', ', { chemin }]), '.'])];
     }
+    case 'jeux-identiques':
+      return [TEXTES.jeuxIdentiques.phrase(fait(constat, 'jeux').split('\n'))];
     case 'style-hors-du-jeu':
       return phraseDUnStyleDuJeu(constat);
     case 'couleur-transparente':
@@ -535,7 +543,9 @@ function statutDe(genre: GenreDeConstat, lecture: Lecture): string | null {
     case 'nom-d-un-seul-cote':
       return TEXTES.paireDeGroupes.gesteDeLaDifference;
     case 'dossier-d-un-seul-cote':
-      return TEXTES.paireDeGroupes.gesteDuDossier;
+      return constat.question === undefined ? TEXTES.paireDeGroupes.gesteDuDossier : TEXTES.paireDeGroupes.choisirLeRenommage;
+    case 'jeux-identiques':
+      return TEXTES.jeuxIdentiques.geste(fait(constat, 'aGarder'));
     case 'style-hors-du-jeu': {
       const champ = TEXTES.jeuDeStyles.champs[fait(constat, 'champ')];
       return champ === undefined ? null : TEXTES.jeuDeStyles.geste(champ.complement, champ.voulue);
@@ -792,6 +802,7 @@ export function lireLesConstats(constats: readonly Constat[], noms: Noms, regrou
       phrase: paire && paire.length > 1 ? [TEXTES.paireDeGroupes.aliasPluriel(fait(constat, 'groupe'), paire.length), { chemin: fait(constat, 'cible') }, TEXTES.paireDeGroupes.aliasFin(fait(constat, 'autreGroupe'), fait(constat, 'groupe'))] : phraseDe(genre, lecture),
       lieu: paire && paire.length > 1 ? [] : lieu,
       statut: statutDe(genre, lecture),
+      ...(genre === 'jeux-identiques' ? { ecart: 'jeux-identiques' as const, jeuxIdentiques: fait(constat, 'jeux').split('\n') } : {}),
       ...(ciblage === undefined ? {} : { ciblage }),
       faits: faitsDe(genre, lecture),
       variable: (paire && paire.length > 1) || reunis !== null || SANS_VARIABLE.includes(genre) || variable === null ? null : { nom: variable.nom, cle: variable.cle },
@@ -827,6 +838,7 @@ export interface LigneDeCorrection {
   readonly variable?: string;
   readonly avant: string;
   readonly apres: string;
+  readonly groupe?: string;
   /** Les valeurs en pixels que rendent la cible actuelle et la cible proposée, quand le constat les donne (alias C20 du mode Tokens). */
   readonly valeurAvant?: number;
   readonly valeurApres?: number;
@@ -845,6 +857,7 @@ export interface CarteDeModes {
   /** Une règle d'alias de la Configuration (5.7-C) : une carte par variable, une ligne par mode à valeur saisie. */
   readonly aliasAttendu?: { readonly constat: Constat; readonly collection: string; readonly cibles: readonly string[]; readonly couleur: boolean };
   readonly aliasEntreGroupes?: ConstatAFaire;
+  readonly dossierDePaire?: Constat;
   /** Le retrait de l'espace au bord d'un texte (C63 `texte-avec-espace`) : une carte par variable, une ligne par mode, le texte d'avant et le texte d'après. */
   readonly retraitDEspace?: { readonly constat: Constat };
   /** La carte offre « Garder » : le geste range l'exception de chaque mode de ses lignes (comme une carte de jeu de styles). */
@@ -1003,6 +1016,13 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
         cibles: parMode.flatMap(({ mode, cible }) => (cible ? [{ mode: TEXTES.libelleDuMode(modeDuThemeReconnu(mode) ?? mode), cible: noms.nom(cible.cle) ?? cible.nom }] : [])),
       });
       variables.set(regroupe, carte);
+    } else if (correction.sorte === 'variable' && constat?.faits.genre === 'dossier-d-un-seul-cote' && !correction.creation) {
+      const carte = cartesDAlias.get(constat.id) ?? { sorte: 'modes' as const, cle: constat.id, mode: '', variable: '', cran: '', cocheeParDefaut: false, dossierDePaire: constat, lignes: [] as LigneDeCorrection[] };
+      const dossiers = String(constat.faits.dossiers).split('\n');
+      const dossier = dossiers.find(d => nom.startsWith(d + '/') || (String(constat.faits.collection) + '/' + correction.avant).startsWith(d + '/')) ?? '';
+      const profondeur = dossier.split('/').length - 1;
+      carte.lignes.push({ id: correction.id, groupe: dossier, avant: dossier, apres: [String(constat.faits.collection), ...correction.apres.nom.split('/').slice(0, profondeur)].join('/') });
+      if (!cartesDAlias.has(constat.id)) { cartesDAlias.set(constat.id, carte); modes.push(carte); }
     } else if (correction.sorte === 'variable' && correction.cible.variable && !correction.creation) {
       modes.push({ sorte: 'modes', cle: correction.id, mode: '', variable: nom, cran: '', groupe: 'rangement', renommage: true,
         ...(constat && offreIgnorerEnStructure(constat) ? { constats: [constat] } : {}),
