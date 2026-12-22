@@ -143,8 +143,8 @@ function* liaisonsDuNoeudParEtapes(noeud: NoeudLu, copiees?: PeinturesCopiees, p
   yield* liaisonsDe(lire(noeud, 'boundVariables'), '', ignorer);
   yield* liaisonsDesPeintures(copiees ? valeurSiAcquise(copiees.fills) : lire(noeud, 'fills'), 'fills');
   yield* liaisonsDesPeintures(copiees ? valeurSiAcquise(copiees.strokes) : lire(noeud, 'strokes'), 'strokes');
-  yield* liaisonsDesElements(noeud.effects, 'effects');
-  yield* liaisonsDesElements(noeud.layoutGrids, 'layoutGrids');
+  yield* liaisonsDesElements(lire<NoeudLu['effects']>(noeud, 'effects'), 'effects');
+  yield* liaisonsDesElements(lire<NoeudLu['layoutGrids']>(noeud, 'layoutGrids'), 'layoutGrids');
   if (texte && partages) {
     const lus = yield* partages();
     if (lus.etat === 'refuse') throw new Error(lus.message ?? 'segments illisibles');

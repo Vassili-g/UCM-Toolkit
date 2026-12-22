@@ -1,6 +1,8 @@
 /** Pertes des pièces et des occurrences, portée des liaisons et des textes sur tracé. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { assemblerEn15 } from '../src/composant/contract/assemblageDesPieces';
+import { buildMeta } from '../src/composant/contract/publication';
 import { pertesDuContrat } from '../src/composant/contract/pertesDesPieces';
 import { analyserLeDessin } from './generateur/analyse';
 import { dessinerLaboratoire } from './generateur/dessinsLaboratoires';
@@ -65,6 +67,27 @@ test('une valeur préférée interne sur un échange propre de l’hôte reçoit
   calqueDe(document, 'jeu').props.componentPropertyDefinitions['Badge#1:0'] = { type: 'INSTANCE_SWAP', defaultValue: 'signe-a', preferredValues: [{ type: 'COMPONENT_SET', key: 'cle-puce' }] };
   const { contrat } = await analyserLeDessin(document);
   assert.ok(contrat.meta.diagnostics.some((d: any) => d.contractPath === 'props.badge' && d.message.includes('.Puce')));
+});
+
+test('le coût des valeurs préférées ne suit pas leur nombre', async () => {
+  // Le nombre de fois où l'assemblage parcourt les composants posés : chaque parcours relit leurs champs dans Figma.
+  const parcoursPour = async (nombre: number): Promise<number> => {
+    const { document } = construireStressTest(18);
+    const inconnues = Array.from({ length: nombre }, (_, rang) => ({ type: 'COMPONENT', key: `cle-inconnue-${rang}` }));
+    calqueDe(document, 'jeu').props.componentPropertyDefinitions['Badge#1:0'] = { type: 'INSTANCE_SWAP', defaultValue: 'signe-a', preferredValues: [...inconnues, { type: 'COMPONENT_SET', key: 'cle-puce' }] };
+    return analyserLeDessin(document, async ({ interne }) => {
+      let parcours = 0;
+      for (const analyse of [interne, ...interne.pourLaPublication.pieces.values()]) {
+        const maitres = analyse.pourLaPublication.mainByInstanceId as Map<string, ComponentNode>;
+        const valeurs = maitres.values.bind(maitres);
+        maitres.values = () => { parcours += 1; return valeurs(); };
+      }
+      const contrat = await assemblerEn15(interne, buildMeta(interne.pourLaPublication.componentSet));
+      assert.ok(contrat.meta.diagnostics?.some((d) => d.contractPath === 'props.badge' && d.message.includes('.Puce')));
+      return parcours;
+    });
+  };
+  assert.equal(await parcoursPour(500), await parcoursPour(1));
 });
 
 test('les côtés sans variable d’un contour sans couleur liée gardent une perte regroupée', async () => {

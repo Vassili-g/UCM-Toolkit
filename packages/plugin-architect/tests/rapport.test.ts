@@ -20,6 +20,8 @@ import { contenuDuRapportDeTokens, nomDuRapportDeTokens } from '../src/ui/telech
 import type { Contexte } from '../src/sandbox/contexte';
 import { DOMAINES, tableDesTypes } from '../src/sandbox/index';
 import { traiter, lireLesDonneesDuRapport } from '../src/sandbox/rapport';
+import { reinitialiserLAnalyse, traiter as analyser } from '../src/sandbox/analyse';
+import type { TraceDeMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { traiterAvec, oublierLaLectureGardee, catalogueDeLaDerniereLectureLibre } from '../src/sandbox/structure';
 import { controlerLesAliasAttendus, type CatalogueDeReference, type RegleDAlias } from '@ucm-kit/core/controles';
 import { accesDeStructure } from './outils/accesDeStructure';
@@ -97,6 +99,24 @@ test('rapport.ts rend la capture du jeu en JSON, sans rien écrire', async () =>
   const capture = JSON.parse(message.capture) as CaptureArchitect;
   assert.ok(capture.noeuds.jeu);
   assert.ok(capture.noeuds.repos);
+});
+
+test('le rapport d’un composant analysé porte la durée de chaque étape, sans que l’interface reçoive la trace', async () => {
+  reinitialiserLAnalyse();
+  const b = banc();
+  await analyser({ type: 'analyser', demande: 1 }, b.contexte);
+  const analyse = b.envoyes.find((message) => message.type === 'analyse');
+  assert.ok(analyse && !('mesure' in analyse));
+  await traiter({ type: 'preparer-le-rapport', demande: 2, sujet: 'jeu' }, b.contexte);
+  const message = b.envoyes[b.envoyes.length - 1] as Extract<MessageDeRapport, { type: 'rapport-pret' }>;
+  const { mesure } = JSON.parse(message.capture) as { mesure: TraceDeMesure };
+  assert.ok(mesure.etapes.some(({ nom }) => nom === 'releve'));
+  assert.ok(mesure.etapes.every(({ ms }) => typeof ms === 'number'));
+  assert.equal(typeof mesure.totalMs, 'number');
+  reinitialiserLAnalyse();
+  await traiter({ type: 'preparer-le-rapport', demande: 3, sujet: 'jeu' }, b.contexte);
+  const sans = b.envoyes[b.envoyes.length - 1] as Extract<MessageDeRapport, { type: 'rapport-pret' }>;
+  assert.equal('mesure' in (JSON.parse(sans.capture) as object), false);
 });
 
 test('rapport.ts capture le jeu entier quand on lui donne un de ses variants', async () => {

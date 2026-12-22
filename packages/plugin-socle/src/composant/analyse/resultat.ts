@@ -322,13 +322,17 @@ export async function nomsDesDefautsDInstanceSwap(
     const noeud = await figma.getNodeByIdAsync(id).catch(() => null);
     ajouter(noeud, id);
   }
-  const cles = Object.values(definitions ?? {}).flatMap((definition) =>
-    (definition.preferredValues ?? []).map(({ key }) => key));
-  const resteAResoudre = () => cles.some((cle) => !noms.has(cle));
+  // Un échange peut déclarer toute une bibliothèque d'icônes, et la page contenir ces mêmes icônes : chaque clé se cherche par ensemble.
+  const cles = new Set(Object.values(definitions ?? {}).flatMap((definition) =>
+    (definition.preferredValues ?? []).map(({ key }) => key)));
+  const resteAResoudre = () => {
+    for (const cle of cles) if (!noms.has(cle)) return true;
+    return false;
+  };
   if (!resteAResoudre()) return noms;
   try {
     for (const noeud of lieux.page?.findAllWithCriteria({ types: ['COMPONENT', 'COMPONENT_SET'] }) ?? []) {
-      if (cles.includes(noeud.key)) ajouter(noeud);
+      if (cles.has(noeud.key)) ajouter(noeud);
     }
     for (const instance of lieux.composant?.findAllWithCriteria({ types: ['INSTANCE'] }) ?? []) {
       if (!resteAResoudre()) break;

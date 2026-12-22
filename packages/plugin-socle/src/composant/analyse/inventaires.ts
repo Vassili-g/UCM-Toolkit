@@ -23,7 +23,7 @@
  * lecteurs suivants : ils voient tous la même. Elle ne sert pas d'une demande à l'autre.
  */
 import { lectureNative, type LecteurDeChamp } from './acquisition';
-import { compter } from '../contract/mesure';
+import { compter, mesurerSousCompteur } from '../contract/mesure';
 import type { OptionsDeLIndex } from '../contract/composedComponents';
 import { creerMemoireDeRessources, type MemoireDeRessources, type OptionsDeLaMemoire } from './ressources';
 
@@ -31,9 +31,22 @@ import { creerMemoireDeRessources, type MemoireDeRessources, type OptionsDeLaMem
  * Lit `noeud[champ]` une fois par nœud et par champ, sur l'identifiant du nœud. Une valeur absente (`undefined`) se
  * mémorise aussi ; une lecture qui lève lève comme avant et n'est pas mémorisée. Sans identifiant textuel, la lecture est
  * directe. La valeur est partagée entre les lecteurs, là où Figma rend une copie neuve de `boundVariables`, `fills` ou
- * `children` à chaque lecture : un appelant ne la modifie pas.
+ * `children` à chaque lecture : un appelant ne la modifie pas. `componentProperties` se garde sans `preferredValues`.
  */
 export type MemoireDeChamps = LecteurDeChamp;
+
+/**
+ * Les propriétés posées d'une instance sans leurs `preferredValues`. Figma les répète sur chaque instance d'un échange (220 Ko par
+ * icône sur le Button de la capture P61) ; les lecteurs les prennent dans `componentPropertyDefinitions` du composant.
+ */
+function sansLesValeursPreferees(proprietes: unknown): unknown {
+  if (typeof proprietes !== 'object' || proprietes === null) return proprietes;
+  return Object.fromEntries(Object.entries(proprietes).map(([nom, propriete]) => {
+    if (typeof propriete !== 'object' || propriete === null || !('preferredValues' in propriete)) return [nom, propriete];
+    const { preferredValues: _preferredValues, ...reste } = propriete as Record<string, unknown>;
+    return [nom, reste];
+  }));
+}
 
 export function creerMemoireDeChamps(): MemoireDeChamps {
   const noeuds = new Map<string, Map<string, unknown>>();
@@ -52,7 +65,10 @@ export function creerMemoireDeChamps(): MemoireDeChamps {
     if (champs.has(champ)) {
       return champs.get(champ) as T;
     }
-    const valeur = lectureNative<T>(noeud, champ);
+    if (champ === 'componentProperties') compter('lecturesDeComponentProperties');
+    const valeur = champ === 'componentProperties'
+      ? sansLesValeursPreferees(mesurerSousCompteur('msComponentProperties', () => lectureNative(noeud, champ))) as T
+      : lectureNative<T>(noeud, champ);
     champs.set(champ, valeur);
     return valeur;
   };

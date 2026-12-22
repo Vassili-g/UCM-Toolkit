@@ -10,7 +10,7 @@ import type { FigmaVariantLabels } from '@ucm-kit/core/format';
 import { VARIANTES_MONTREES_AVANT_LE_RESTE } from '@ucm-kit/core/referentiel';
 import type { FaitsDImbrique } from '@ucm-kit/core/referentiel';
 import { getAllNodes } from './exportableNodes';
-import { maitreDe } from './porteeDAnalyse';
+import { champDuNoeud, maitreDe } from './porteeDAnalyse';
 import { pousserSansNode } from './localisation';
 import type { Constat } from './localisation';
 import type { ComposedInstances } from './exportableNodes';
@@ -109,8 +109,8 @@ export function getVariantValues(component: ComponentNode): Record<string, strin
 }
 
 function* getVariantValuesParEtapes(component: ComponentNode): Generator<void, Record<string, string>> {
-  const source = component.variantProperties ?? {};
-  const variants = yield* parseVariantName(component.name);
+  const source = champDuNoeud<ComponentNode['variantProperties']>(component, 'variantProperties') ?? {};
+  const variants = yield* parseVariantName(champDuNoeud<string>(component, 'name'));
 
   for (const propertyName of Object.keys(source)) {
     yield;

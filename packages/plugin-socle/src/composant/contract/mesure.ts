@@ -33,6 +33,9 @@ export type Compteur =
   | 'porteeRefusee'
   | 'appelsApiArchitect'
   | 'proprietesDuReleve'
+  /** Les lectures natives de `componentProperties` et leur durée : la plus lourde des lectures, car Figma y joint les valeurs préférées. */
+  | 'lecturesDeComponentProperties'
+  | 'msComponentProperties'
   | 'attentesArchitect'
   | 'msEnAttenteArchitect'
   | 'cessionsArchitect'

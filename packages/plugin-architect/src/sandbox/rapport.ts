@@ -3,7 +3,7 @@
  *
  * `preparer-le-rapport` lit le nœud du sujet et sa page, puis rend sa capture (`capturerLeComposant`) en JSON, sans les
  * imports de library que l'analyse a faits. Lecture seule : rien ne s'écrit dans le document. Un nœud absent ou dont la lecture
- * lève rend `rapport-echoue`. La capture porte des données du document : elle part
+ * lève rend `rapport-echoue`. La trace de la dernière analyse de ce nœud (durée de chaque étape, comptes) s'y joint sous `mesure`. La capture porte des données du document : elle part
  * vers l'interface, qui la propose en téléchargement, et nulle part ailleurs.
  * `preparer-le-rapport-de-tokens` rend `mesuresDuModeTokens()` (des durées et des comptes d'appels), les justifications des ignorés, puis de
  * quoi rejouer le moteur hors de Figma : le catalogue des variables (noms, valeurs, alias, scopes), les déclarations rangées et les styles
@@ -11,7 +11,7 @@
  * lecture refusée ou qui lève laisse sa clé à `null` avec sa raison, et le rapport part quand même.
  */
 import type { DemandeDeRapport } from '../messages/rapport';
-import { pageDuNoeud } from './analyse';
+import { pageDuNoeud, traceDeLaDerniereAnalyse } from './analyse';
 import { capturerLeComposant, mesuresDuModeTokens } from './capture';
 import type { Contexte, Traiter } from './contexte';
 import { lireLesIgnores, lireLesJustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
@@ -31,7 +31,8 @@ async function preparer(demande: number, sujet: string, { figma, envoyer }: Cont
     const jeu = noeud.type === 'COMPONENT' && noeud.parent?.type === 'COMPONENT_SET' ? noeud.parent : noeud;
     const page = pageDuNoeud<PageNode>(jeu, figma.currentPage);
     const capture = await capturerLeComposant(figma, { jeu, page, imports: null });
-    envoyer({ type: 'rapport-pret', demande, capture: JSON.stringify(capture) });
+    const mesure = traceDeLaDerniereAnalyse(jeu.id) ?? traceDeLaDerniereAnalyse(sujet);
+    envoyer({ type: 'rapport-pret', demande, capture: JSON.stringify({ ...capture, ...(mesure ? { mesure } : {}) }) });
   } catch {
     envoyer({ type: 'rapport-echoue', demande });
   }

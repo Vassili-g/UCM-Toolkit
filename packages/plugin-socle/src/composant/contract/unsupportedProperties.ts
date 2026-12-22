@@ -121,7 +121,7 @@ function arcReglé(valeur: unknown): boolean {
  * `constrainProportions` n'y est pas : c'est un verrou de l'éditeur, que `targetAspectRatio` remplace pour le rendu.
  */
 const REGLAGES_SANS_CHAMP = [
-  { propriete: 'maskType', champ: 'mask type', manque: 'le type du masque', actif: (v: unknown, n: FigmaPropertyBag) => n.isMask === true && v !== undefined && v !== 'ALPHA' },
+  { propriete: 'maskType', champ: 'mask type', manque: 'le type du masque', actif: (v: unknown, n: FigmaPropertyBag) => champDuNoeud(n, 'isMask') === true && v !== undefined && v !== 'ALPHA' },
   // Sans découpage, le contenu déborde comme en CSS par défaut : seul un découpage qui coupe un enfant se perd.
   { propriete: 'clipsContent', champ: 'clip content', manque: 'le découpage du contenu qui dépasse du cadre', actif: (v: unknown, n: FigmaPropertyBag) => v === true && (unEnfantDeborde(n) || unEnfantCouvreUnCoinArrondi(n)) },
   { propriete: 'itemReverseZIndex', champ: 'reverse z-index', manque: 'l’ordre de peinture inversé des enfants', actif: (v: unknown) => v === true },
@@ -543,7 +543,8 @@ function proprietesNonPortees(node: SceneNode, destinations: DestinationsLues = 
 
   relevees.push(...proprietesDesPeinturesAReglages(node, lues));
 
-  if (!FUSIONS_NEUTRES.has(values.blendMode) && values.blendMode !== undefined) {
+  const fusion = champDuNoeud(node, 'blendMode');
+  if (!FUSIONS_NEUTRES.has(fusion) && fusion !== undefined) {
     relevees.push({
       // TODO(texte) Valider la phrase adressée du contrat, désormais publiée par le nom API.
       propriete: 'blendMode',
@@ -565,7 +566,7 @@ function proprietesNonPortees(node: SceneNode, destinations: DestinationsLues = 
   // développeur peindrait par-dessus le contenu la couleur qui était censée le
   // révéler : le seul cas où le contrat ne perd pas une propriété mais en
   // invente une.
-  if (values.isMask === true) {
+  if (champDuNoeud(node, 'isMask') === true) {
     relevees.push({
       // TODO(texte) Valider la phrase adressée du contrat, désormais publiée par le nom API.
       propriete: 'isMask',
@@ -618,7 +619,7 @@ function proprietesNonPortees(node: SceneNode, destinations: DestinationsLues = 
     });
   }
 
-  relevees.push(...transformationsNonPortees(node, values));
+  relevees.push(...transformationsNonPortees(node));
   for (const { propriete, champ, manque, geste, lectureRefusee, destinations: lues } of donnees3dEtTemporellesNonPortees(node, destinations)) {
     relevees.push({ propriete, champ, manque, geste, ...(lectureRefusee ? { lectureRefusee } : {}), ...(lues ? { destinations: lues } : {}) });
   }
@@ -840,7 +841,7 @@ export function donnees3dEtTemporellesNonPortees(node: SceneNode, destinations: 
  * Une grille masquée compte aussi. GRID ne change pas les contraintes, et un enfant en flux ne les applique pas.
  */
 export function grillesDesContraintes(node: SceneNode): readonly LayoutGrid[] | null {
-  const parent = (node as { parent?: SceneNode | null }).parent;
+  const parent = champDuNoeud<SceneNode | null | undefined>(node, 'parent');
   const contraintes = layoutConstraints(node);
   if (!parent || !contraintes || !estPlaceParSesContraintes(parent, node)) return null;
   const grilles = champDuNoeud<readonly LayoutGrid[] | undefined>(parent, 'layoutGrids');
@@ -870,7 +871,7 @@ function deformationDe(transform: unknown): 'miroir' | 'cisaillement' | null {
  * proportions d'une contrainte `scale`, texte sur un tracé, groupe de transformation. La forme 15.0 seule les dit ; une valeur neutre
  * n'avertit pas. Une occurrence de pièce reçoit la perte de son `scaleFactor` à son renvoi (`renvoisDesPieces.ts`).
  */
-function transformationsNonPortees(node: SceneNode, values: FigmaPropertyBag): ProprieteNonPortee[] {
+function transformationsNonPortees(node: SceneNode): ProprieteNonPortee[] {
   const relevees: ProprieteNonPortee[] = [];
   const ajouter = (propriete: string, champ: string, cisaillement = false): void => {
     const entree = REGISTRE_DES_PERTES[propriete];
@@ -878,19 +879,20 @@ function transformationsNonPortees(node: SceneNode, values: FigmaPropertyBag): P
     relevees.push({ propriete, champ, manque, geste: avecSignalement(geste) });
   };
 
-  const deformation = deformationDe(values.relativeTransform);
+  const deformation = deformationDe(champDuNoeud(node, 'relativeTransform'));
   if (deformation === 'miroir') {
     ajouter('relativeTransform', 'flip');
   } else if (deformation === 'cisaillement') {
     ajouter('relativeTransform', 'skew', true);
   }
 
-  if (typeof values.scaleFactor === 'number' && Math.abs(values.scaleFactor - 1) > BRUIT) {
+  const echelle = champDuNoeud(node, 'scaleFactor');
+  if (typeof echelle === 'number' && Math.abs(echelle - 1) > BRUIT) {
     ajouter('scaleFactor', 'scale');
   }
 
   const contraintes = layoutConstraints(node);
-  const parent = (node as { parent?: SceneNode | null }).parent;
+  const parent = champDuNoeud<SceneNode | null | undefined>(node, 'parent');
   if ((contraintes?.horizontal === 'scale' || contraintes?.vertical === 'scale') && parent && estPlaceParSesContraintes(parent, node)) {
     ajouter('constraints', 'constraint scale');
   }
