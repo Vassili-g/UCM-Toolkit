@@ -24,8 +24,9 @@ Chaque carte dit ce qu'elle désigne. Le tableau choisit la vue d'après cette s
 |---|---|---|
 | Une variable | Son dossier ouvert, sa ligne en avant | Voir la variable |
 | Une variable dans un ou plusieurs modes | La même vue, avec les cases de ces modes en avant | Voir la variable |
-| Plusieurs variables | Ces variables seules, sous un intertitre par collection et par dossier | Voir les 6 variables |
+| Plusieurs variables | Ces variables seules, sous un intertitre par collection | Voir les 6 variables |
 | Une variable absente | Le dossier où elle doit être, avec une ligne en pointillés à son nom | Voir le dossier |
+| Plusieurs variables absentes | Les dossiers où elles doivent être, avec leurs variables et les lignes en pointillés | Voir les 11 dossiers |
 | Un dossier | Ce dossier ouvert | Voir le dossier |
 | Une collection | Cette collection ouverte | Voir la collection |
 | Ni variable ni dossier | Rien | Pas de bouton |
@@ -36,7 +37,7 @@ Règles communes :
 - R2. Une seule carte est montrée à la fois. Un clic sur une autre carte remplace la vue. Un second clic sur la même carte la ferme.
 - R3. Une puce au-dessus du tableau nomme la vue et porte une croix. La croix rend la collection, le dossier, la recherche et les filtres d'avant.
 - R4. La vue s'ouvre sans filtre, pour qu'aucune variable désignée ne manque.
-- R5. Choisir un dossier dans l'arbre, taper une recherche ou suivre un alias ferme la vue et garde le nouveau lieu.
+- R5. Choisir un dossier dans l'arbre, taper une recherche ou suivre un alias ferme la vue et garde le nouveau lieu. Sous une recherche, la collection et le dossier d'avant la vue reviennent : vider le champ les montre.
 - R6. La liste des constats ne change ni de contenu ni de position.
 - R7. Une relecture du fichier garde la vue. Une variable supprimée depuis en sort. La vue se ferme quand il n'en reste aucune.
 - R8. Le bouton reste actif pendant une analyse, car il n'écrit rien.
@@ -47,9 +48,9 @@ Règles communes :
 ## 3. Le langage visuel
 
 - Un signe accompagne ce bouton et aucun autre. La famille `interface` du kit reçoit ce signe. `loupe` dit déjà « lancer une recherche » et `cible` dit déjà « surface tactile ».
-- Le bouton a toujours la même place dans la rangée d'actions. Il n'est jamais l'action principale, qui reste celle qui écrit.
+- Le bouton est toujours en haut à droite de la carte. L'action principale reste celle qui écrit, dans la rangée du bas.
 - La carte montrée prend un contour. Son liseré gauche dit déjà la gravité et ne change pas.
-- Les lignes, les cases et la puce prennent la même teinte que ce contour. Le rose et l'olive disent déjà « dossier » et « variable », le vert dit « renommé ». La maquette part de la teinte de sélection, `--fond-selection`.
+- Les lignes, les cases et la puce prennent la même teinte que ce contour. Le rose et l'olive disent déjà « dossier » et « variable », le vert dit « renommé ». La teinte est celle de la sélection, `--texte-marque`.
 - Le mot est « variable ». Les phrases des cartes et Figma l'emploient.
 
 ## 4. L'évaluation de tous les constats
@@ -122,10 +123,70 @@ Le kit ajoute donc trois faits : `cle` (la clé de la variable), `idDuMode` (dé
 - Écrire une requête dans le champ de recherche : une liste de clés est illisible, et une recherche par nom trouve d'autres variables (E6).
 - Mode Composant : le mainteneur l’écarte pour le moment. Deux formes ont été envisagées, un passage au mode Tokens avec « Retour au constat » ou une fiche de la variable dans le panneau.
 
-## Questions au mainteneur
+## 7. Note de conception
 
-La maquette (2.1) montre chaque réponse possible. Recommandation entre parenthèses.
+Le mainteneur a validé la [maquette 2.1](./Maquettes/MAQUETTE-2.1-VOIR-LA-VARIABLE.html) et suivi les cinq recommandations. Un texte absent de cette note se demande, il ne s'invente pas.
 
-- Q1. La puce se montre-t-elle aussi pour une seule variable ? (Oui : la vue se ferme toujours de la même façon.)
-- Q2. Quel libellé pour plusieurs variables absentes de dossiers différents ? (« Voir les 3 dossiers ».)
-- Q3. Quel signe et quelle teinte ? (Deux signes et deux teintes à comparer sur les vrais écrans.)
+| Question | Décision |
+|---|---|
+| Q1 | La puce se montre toujours, même pour une seule variable. |
+| Q2 | Plusieurs variables absentes de dossiers différents se montrent dans leurs dossiers, avec les variables déjà présentes. |
+| Q3 | Le signe est un tableau dont une ligne est pleine. La teinte est `--texte-marque`, le bleu de sélection. |
+| Q4 | Le bouton est en haut à droite de la carte. |
+| Q5 | Le mot est « variable ». |
+
+### Bouton
+
+| La carte désigne | Libellé | Nom accessible |
+|---|---|---|
+| Une variable présente | Voir la variable | Voir la variable primary/ring dans le tableau |
+| Plusieurs variables, dont une présente au moins | Voir les 6 variables | Voir les 6 variables dans le tableau : Button/bg/default et 5 autres |
+| Des variables absentes d'un même dossier, ou un dossier | Voir le dossier | Voir le dossier tertiary dans le tableau |
+| Des variables absentes de plusieurs dossiers | Voir les 11 dossiers | Voir les 11 dossiers dans le tableau : primary/surface et 10 autres |
+| Une collection, ou une variable absente dont aucun dossier n'existe | Voir la collection | Voir la collection theme dans le tableau |
+
+Avec deux éléments, la fin du nom accessible est « et 1 autre ». Les nombres prennent l'espace des milliers de `nombreLisible`.
+
+Le bouton porte `aria-pressed`. Il vaut `true` quand sa vue est ouverte, et le libellé ne change pas. Sur une carte de renommage ou une question de nom, il se place avant la mention d'origine « UCM ». « Ouvrir la fiche » et le lien « Voir les N variables » des questions disparaissent.
+
+### Puce
+
+La rangée commence par « Constat montré ». La puce suit, avec sa croix. Le nom accessible et l'infobulle de la croix sont « Revenir au tableau d'avant ».
+
+| Vue | Texte de la puce (le premier mot en gris, le reste en gras) |
+|---|---|
+| Une variable | variable primary/ring |
+| Une variable dans un mode, dans deux modes | variable primary/ring, en dark ; variable primary/ring, en light et dark |
+| Plusieurs variables | 6 variables |
+| Un dossier, un dossier dans un mode | dossier tertiary ; dossier secondary, en light |
+| Plusieurs dossiers | 11 dossiers |
+| Une collection | collection theme |
+
+Les modes gardent l'écriture de Figma. Un nom trop long se coupe par des points de suspension, et l'infobulle le donne en entier.
+
+### Tête et lignes du tableau
+
+- Une variable, un dossier ou une collection : l'emplacement et le titre habituels du tableau. Avec des variables à créer, la note est « 1 variable, 1 à créer ».
+- Une liste a pour titre « Variables du constat ». Son emplacement cite les collections, comme « Interface et theme » ou « brands, Interface et theme ». La note est « 6 variables », « 6 variables, dont 2 à créer » ou « 11 variables à créer dans 11 dossiers ».
+- Un filtre posé pendant la vue change la note en « 3 variables sur 6 ».
+- Une liste de deux collections ou plus a un intertitre par collection. Une liste qui contient une variable absente a un intertitre par dossier. Une liste d'une seule collection sans variable absente n'en a pas. L'intertitre porte la mention de la collection ou du dossier et son compte : « 4 variables », « 5 variables, 1 à créer ».
+- Une variable absente est la dernière ligne de son dossier, où Figma la créera. Chaque colonne de mode dit « à créer ». La maquette la montrait en premier dans `tertiary` : la règle l'emporte. Son type se montre quand la désignation le donne, sinon la case est vide.
+
+### Annonces
+
+- À l'ouverture : « Le tableau montre la variable primary/ring. », « Le tableau montre la variable primary/ring, en dark. », « Le tableau montre 6 variables. », « Le tableau montre le dossier tertiary. », « Le tableau montre 11 dossiers. », « Le tableau montre la collection theme. ». Avec des variables à créer, une phrase suit : « La variable solid/default est à créer. » ou « 11 variables sont à créer. »
+- À la fermeture : « Le tableau d'avant est affiché. »
+- Quand une relecture du fichier ferme la vue : « Les variables du constat ne sont plus dans le fichier. Le tableau d'avant est affiché. »
+
+### Dessin
+
+Les règles CSS de la maquette (`FEUILLE` dans `Maquettes/maquette-2-1.js`) font foi pour les mesures.
+
+- Signe de 14 px sur la grille de 16. Son nom dans la famille `interface` est `voir-dans-le-tableau`.
+- Bouton de 22 px de haut, rayon 11 px, 5 px entre le signe et le mot, texte `--corps` en 600, gris au repos. Ouvert : bord `--texte-marque`, fond à 18 % de cette teinte, texte `--texte`.
+- Carte montrée : contour intérieur `--texte-marque` de 2 px (bord et `box-shadow: inset`). Le liseré gauche garde la couleur de la gravité. Un contour extérieur dépasse sur le pied « Appliquer ».
+- Ligne désignée : barre gauche de 3 px et fond à 13 %. Case d'un mode désigné : bord de 1 px, rayon 5 px, fond à 18 %. En-tête du mode d'un dossier : trait de 2 px dessous.
+- Seule la ligne d'une variable présente montrée dans son dossier est en avant. Une liste ne met aucune ligne en avant, sauf ses cases de mode.
+- Ligne absente : bord pointillé de 1 px, barre gauche de 3 px, fond à 7 %.
+- Toutes les lignes ont la hauteur de la liste virtuelle, 40 px dans la maquette.
+- Contrastes mesurés : teinte sur le fond 8,0, nom sur la ligne en avant 10,4, texte gris dans la case 4,9.
