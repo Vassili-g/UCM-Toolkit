@@ -40,6 +40,7 @@ import { TEXTES } from './textes';
 import { creerVueComposant } from './vues/composant';
 import { creerMentionDeStructure, estHorsUcm } from './vues/horsUcm';
 import { estUneCapture, recevoirLaCapture } from './capture';
+import { creerRegionParlee } from 'ucm-plugin-socle/src/ui/RegionParlee';
 
 const etat = etatInitial();
 let branchements: Branchements;
@@ -87,9 +88,7 @@ secours.hidden = true;
 secours.setAttribute('aria-label', TEXTES.copieRefusee);
 annonce.append(annonceTexte, secours);
 
-const ditAuLecteur = document.createElement('div');
-ditAuLecteur.className = 'visuellement-masque';
-ditAuLecteur.setAttribute('role', 'status');
+const ditAuLecteur = creerRegionParlee();
 
 const lateral = document.createElement('aside');
 lateral.className = 'panneau-lateral';

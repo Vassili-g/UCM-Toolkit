@@ -65,6 +65,7 @@ import { creerSocleLocalise } from './socleLocalise';
 const REFERENCE = glypheDuSigne('reference');
 import { lignesDeSortie, type LigneDeSortie } from './sorties';
 import { type Constat, type ConstatIllustre } from './textes';
+import { creerRegionParlee } from 'ucm-plugin-socle/src/ui/RegionParlee';
 
 export interface OngletGestionUi {
   element: HTMLDivElement;
@@ -297,9 +298,7 @@ function construireVues(i18n: Localisation) {
     const zoneDuResultat = document.createElement('div');
     zoneDuResultat.hidden = true;
     /** L'annonce de la progression aux lecteurs d'écran : une région `status` sans place dans la page ([R4]). */
-    const annonceDuDessin = document.createElement('div');
-    annonceDuDessin.className = 'visuellement-masque';
-    annonceDuDessin.setAttribute('role', 'status');
+    const annonceDuDessin = creerRegionParlee();
     /** Ce qu'une écriture de variables refuse pour toutes les palettes : la recette a changé, ou le suivi est d'une version plus récente. */
     const zoneDesVariables = document.createElement('div');
     zoneDesVariables.className = 'page-stack';
