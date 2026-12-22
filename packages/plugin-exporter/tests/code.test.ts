@@ -28,6 +28,7 @@ import { doubleDuDocument } from '../../plugin-socle/tests/generateur/double';
 import * as sources from 'ucm-plugin-socle/src/composant/template/sources';
 import * as modele from 'ucm-plugin-socle/src/composant/template/modele';
 import * as mesure from 'ucm-plugin-socle/src/composant/contract/mesure';
+import { estUnePieceInterne } from 'ucm-plugin-socle/src/composant/contract/imbriques';
 import { componentOwner, IndexModifie } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import * as refusDePublication from 'ucm-plugin-socle/src/composant/contract/refusDePublication';
 import * as termes from '../src/forges/termes';
@@ -231,6 +232,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
       hasUsableRules: () => regles.exploitables,
     },
     'ucm-plugin-socle/src/composant/analyse/inventaires': inventaires,
+    'ucm-plugin-socle/src/composant/contract/imbriques': { estUnePieceInterne },
     'ucm-plugin-socle/src/composant/contract/composedComponents': {
       IndexModifie,
       componentOwner,
@@ -4058,10 +4060,10 @@ test('P48 3.1 sélectionner un calque intérieur relit sa variante', async () =>
   assert.deepEqual(b.exports, ['seconde']);
 });
 
-test('P48 3.1 sélectionner un maître garde le sujet et relit le maître', async () => {
+test('P48 3.1 sélectionner une pièce interne garde le sujet et relit la pièce', async () => {
   const b = ouvrirPourRelire();
   let valeur = 0;
-  const maitre = { ...selectionDe('maitre'), children: [],
+  const maitre = { ...selectionDe('maitre'), name: '.Maitre', children: [],
     exportAsync: async () => { b.exports.push('maitre'); return { valeur }; },
   };
   Object.assign(b.variantes[0], { children: [{ id: 'pose', type: 'INSTANCE', getMainComponentAsync: async () => maitre }] });
@@ -4078,6 +4080,23 @@ test('P48 3.1 sélectionner un maître garde le sujet et relit le maître', asyn
   await b.h.attendreLesRetouches();
   assert.equal(b.h.appels.analyses, 2);
 });
+
+for (const variante of [false, true]) {
+  test(`sélectionner ${variante ? 'une variante d’un' : 'un'} composant que le sujet utilise lance son analyse et change le nom affiché`, async () => {
+    const b = ouvrirPourRelire();
+    const icone = { ...selectionDe('icone'), name: 'Icon', type: variante ? 'COMPONENT_SET' : 'COMPONENT', children: [] as unknown[], exportAsync: async () => ({}) };
+    const dessin = { ...selectionDe('icone-medium', icone as never), name: 'Size=medium', children: [], exportAsync: async () => ({}) };
+    if (variante) icone.children.push(dessin);
+    Object.assign(b.variantes[0], { children: [{ id: 'pose', type: 'INSTANCE', getMainComponentAsync: async () => (variante ? dessin : icone) }] });
+    await b.analyser();
+    assert.equal(b.h.appels.analyses, 1);
+    b.selectionner([variante ? dessin : icone]);
+    await b.h.attendreLaSelection();
+    assert.equal(b.h.appels.analyses, 2);
+    const cible = b.h.messages.filter((m) => m.type === 'cible').at(-1) as { selectionId?: string } | undefined;
+    assert.equal(cible?.selectionId, 'icone');
+  });
+}
 
 test('P48 3.1 analyse, publication et sélection en attente suspendent les relectures ciblées', async () => {
   const b = ouvrirPourRelire(true);
@@ -4110,10 +4129,10 @@ test('P48 3.1 analyse, publication et sélection en attente suspendent les relec
   assert.deepEqual(b.exports, []);
 });
 
-test('P48 3.1 un maître sélectionné sur une autre page relance sur la page du sujet', async () => {
+test('P48 3.1 une pièce interne sélectionnée sur une autre page relance sur la page du sujet', async () => {
   const b = ouvrirPourRelire();
   let valeur = 0;
-  const maitre = { ...selectionDe('maitre-hors-page'), children: [], exportAsync: async () => ({ valeur }) };
+  const maitre = { ...selectionDe('maitre-hors-page'), name: '.MaitreHorsPage', children: [], exportAsync: async () => ({ valeur }) };
   Object.assign(b.variantes[0], { children: [{ id: 'pose', type: 'INSTANCE', getMainComponentAsync: async () => maitre }] });
   const pageDuSujet = b.h.runtime.currentPage;
   const pages: unknown[] = [];

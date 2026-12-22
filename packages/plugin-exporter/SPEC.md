@@ -137,8 +137,9 @@ ne relancent rien. Dans la recette 6.7, Figma n’a émis aucun `nodechange`, m�
 à une écoute posée après `loadAsync`. L’Exporter relit donc une seule variante
 sélectionnée toutes les 1,5 s quand rien ne court. Plusieurs variantes
 sélectionnées alternent. Un calque intérieur désigne sa variante, un jeu
-sélectionné désigne sa variante par défaut. Un maître local sélectionné garde
-le composant affiché et se relit de même. Une sélection hors de ces parties
+sélectionné désigne sa variante par défaut. Une pièce interne sélectionnée
+(`.Ring`) garde le composant affiché et se relit de même. Un composant que le
+sujet utilise (Icon dans Button) lance sa propre analyse. Une sélection hors de ces parties
 ne déclenche aucun export.
 
 La signature entière se lit au début de chaque analyse, puis avant Publier

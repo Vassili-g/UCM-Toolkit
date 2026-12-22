@@ -10,6 +10,7 @@ import { componentOwner, IndexModifie, oublierLaPage } from 'ucm-plugin-socle/sr
 import { MARQUEUR_A_COMPLETER } from '@ucm-kit/core/referentiel';
 import { extractRules, hasUsableRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ExtractedRules, ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
+import { estUnePieceInterne } from 'ucm-plugin-socle/src/composant/contract/imbriques';
 import { ETAPES_DE_L_ANALYSE, analyserLeComposant, getSelectedComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import type { ResultatDAnalyse } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import { creerInventairesDeLaDemande, type InventairesDeLaDemande } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
@@ -577,11 +578,14 @@ async function analyserLaSelectionEnAttente(): Promise<void> {
 figma.on('selectionchange', () => {
   if (mode !== 'composant') return;
   rangDeLaRelecture = 0;
-  if (retenirLaSelection().length > 0) {
+  const sujet = sujetDeSelection();
+  // Le dessin affiché contient aussi les composants que le sujet utilise. Une pièce interne fait partie de son contrat et le garde
+  // affiché ; un composant qui a son propre contrat devient le sujet.
+  const autreComposant = sujet !== null && sujet.id !== sujetAffiche?.composant.id && !estUnePieceInterne(sujet.name);
+  if (retenirLaSelection().length > 0 && !autreComposant) {
     if (!selectionEnAttente?.retouche) selectionEnAttente = null;
     return;
   }
-  const sujet = sujetDeSelection();
   if (!sujet) return;
   if (sujet.id === sujetAffiche?.composant.id) {
     if (!selectionEnAttente?.retouche) selectionEnAttente = null;
