@@ -52,7 +52,7 @@ test('C22 relie par clé le token groupé de Success non chargé après le clic 
   const contexteDeCartes = { composant: 'Boite', variants: releve.variants, layers: new Map([['cadre', 'Cadre']]), constats: [constat] };
   const cartes = cartesDeCorrections([constat], contexteDeCartes);
   const demandes: (readonly string[])[] = [];
-  const panneau = monterLesCorrections({ appliquer: (ids) => demandes.push(ids), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
+  const panneau = monterLesCorrections({ appliquer: (ids) => demandes.push(ids), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, montrerLesRegles() {}, auChangement() {} });
   panneau.poser({ analyse: { identite: analyse, statut: 'complete', perimee: false, ecriture: null } as never, contexte: contexteDeCartes, cartes });
   panneau.commencer();
   // Une case redessine la carte : elle se retrouve dans son hôte, comme dans le panneau.

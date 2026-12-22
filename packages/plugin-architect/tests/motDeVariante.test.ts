@@ -227,11 +227,10 @@ const carteQ = (c: Constat, options: { choisie?: string } = {}) => {
 const textes = (morceaux: readonly unknown[]): string => (morceaux as { texte?: string; emphase?: string; mention?: { segments: { texte: string }[] } }[])
   .map((m) => m.texte ?? m.emphase ?? m.mention?.segments.map((s) => s.texte).join(' ') ?? '').join('');
 
-test('la carte d’un mot inconnu : Retenir grisé, aucune réponse cochée, valeurs avec leur composant, puis « Aucune valeur »', () => {
+test('la carte d’un mot inconnu : ni Retenir ni réponse cochée, valeurs avec leur composant, puis « Aucune valeur »', () => {
   const carte = carteQ(constat());
   assert.deepEqual(erreursDeCarte(carte), []);
-  assert.deepEqual((carte.actions ?? []).map(({ id, libelle }) => [id, libelle]), [['lier', 'Retenir'], ['plus-tard', 'Plus tard'], ['ne-plus-proposer', 'Ne plus proposer'], ['ignorer', 'Ignorer']]);
-  assert.equal(carte.actions?.[0].inactive, true);
+  assert.deepEqual((carte.actions ?? []).map(({ id, libelle }) => [id, libelle]), [['plus-tard', 'Plus tard'], ['ne-plus-proposer', 'Ne plus proposer'], ['ignorer', 'Ignorer']]);
   // Le composant que la dernière valeur cite déjà quitte la ligne Où : un objet paraît une fois par carte.
   assert.deepEqual(carte.ou, []);
   const sansHote = constat('Unselected', { id: 'C32:mot-inconnu:unselected', candidats: [{ nom: 'Selected = false', cle: FAUX }, { nom: 'Aucune valeur', cle: '' }] });
@@ -247,8 +246,8 @@ test('la carte d’un mot inconnu : Retenir grisé, aucune réponse cochée, val
   assert.deepEqual(mention.segments[0].parties?.filter((p) => p.marque !== undefined), [{ texte: 'Unselected', marque: 'retenu' }]);
 });
 
-test('une réponse cochée choisit Retenir ; le candidat recommandé est coché d’avance et Retenir reste actif', () => {
-  assert.equal(carteQ(constat(), { choisie: VRAI }).actions?.[0].inactive, false);
+test('sans candidat recommandé, aucun bouton Retenir ; le candidat recommandé est coché d’avance et Retenir reste actif', () => {
+  assert.equal(carteQ(constat(), { choisie: VRAI }).actions?.some(({ id }) => id === 'lier'), false);
   const recommande = constat('Selected');
   recommande.question!.candidats[1] = { ...recommande.question!.candidats[1], recommande: true };
   const carte = carteQ(recommande);
@@ -256,13 +255,8 @@ test('une réponse cochée choisit Retenir ; le candidat recommandé est coché 
   assert.equal(carte.actions?.[0].inactive, false);
 });
 
-test('la question répondue se lit « Le mot … désignera … de … » et la carte de correction montre le token puis la valeur', () => {
+test('la correction d’un mot dit « Le mot … désignera … de … » et montre le token puis la valeur', () => {
   const correction = correctionDe('C32:mot-inconnu:unselected', FAUX);
-  const carte = carteDeQuestion(constat(), CONTEXTE_Q)!;
-  assert.equal(carte.reponseEnTexte(correction), 'Le mot `Unselected` désignera Selected = false de .Cellule.');
-  const hote = carte.reponseEnTexte(correctionDe('x', TAILLE, 'Unselected', 'Size = M'));
-  assert.match(hote, /désignera Size = M de StressTest\.$/);
-
   const contexte: ContexteDeCartes = { composant: 'StressTest', variants: CONTEXTE_Q.variants, layers: new Map(), library: null, constats: [] };
   const [cartes] = [cartesDeCorrections([{ ...constat(), question: undefined, correction }], contexte)];
   assert.equal(cartes.length, 1);
@@ -277,33 +271,26 @@ test('la question répondue se lit « Le mot … désignera … de … » et la 
   assert.equal(textes(prete.carte.consequence ?? []), 'Architect retient ce choix pour StressTest et ne pose plus la question.');
 });
 
-test('le geste Retenir envoie la réponse cochée, et la première coche redessine la carte', () => {
+test('sans candidat recommandé, cocher la réponse l’envoie et redessine la carte, sans bouton Retenir', () => {
   const envoyes: string[][] = [];
   let redessins = 0;
-  const vue = questions.monterLesQuestions({ repondre: (q, r) => envoyes.push([q, r]), annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, redessiner: () => { redessins += 1; } });
+  const vue = questions.monterLesQuestions({ repondre: (q, r) => envoyes.push([q, r]), annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, reponse: () => document.createElement('div'), redessiner: () => { redessins += 1; } });
   vue.poser({ identite: { sujet: 'StressTest', generation: 1 }, statut: 'complete', perimee: false, variants: CONTEXTE_Q.variants, repondues: {} } as never);
   const groupe = regrouperLesCartes([carteDeQuestion(constat(), CONTEXTE_Q)!], {});
   const premiere = comme(vue.cartes(groupe)[0]);
-  const retenir = () => premiere.querySelectorAll('button').find((b) => b.textContent === 'Retenir')!;
-  retenir().clic();
-  assert.deepEqual(envoyes, [], 'sans réponse cochée, Retenir ne répond pas');
+  assert.equal(premiere.querySelectorAll('button').some((b) => b.textContent === 'Retenir'), false);
   const radios = premiere.querySelectorAll('input');
   radios[1].checked = true;
   radios[1].dispatchEvent(new Event('change'));
-  assert.equal(redessins, 1);
-  const redessinee = comme(vue.cartes(groupe)[0]);
-  assert.equal(redessinee.querySelectorAll('button').find((b) => b.textContent === 'Retenir')!.disabled, false);
-  redessinee.querySelectorAll('button').find((b) => b.textContent === 'Retenir')!.clic();
   assert.deepEqual(envoyes, [['C32:mot-inconnu:unselected', VRAI]]);
+  assert.equal(redessins, 1);
 });
 
-test('« Aucune valeur » se lit « Le mot … restera un mot de description », et Appliquer compte le mot retenu', () => {
+test('la correction « Aucune valeur » dit « Le mot … restera un mot de description », et Appliquer compte le mot retenu', () => {
   const correction = correctionDe('C32:mot-inconnu:unselected', '', 'Unselected', 'Aucune valeur');
-  const carte = carteDeQuestion(constat(), CONTEXTE_Q)!;
-  assert.equal(carte.reponseEnTexte(correction), 'Le mot `Unselected` restera un mot de description qu’Architect ne vérifie pas.');
   const contexte: ContexteDeCartes = { composant: 'StressTest', variants: CONTEXTE_Q.variants, layers: new Map(), library: null, constats: [] };
   const [cartes] = [cartesDeCorrections([{ ...constat(), question: undefined, correction }], contexte)];
   const prete = carteDeCorrection(cartes[0], contexte, { cochees: new Set([correction.id]), selectionnes: [], inactif: false });
   assert.equal(textes(prete.carte.quoi ?? []), 'Le mot Unselected restera un mot de description qu’Architect ne vérifie pas');
-  assert.equal(resumeDuLot(0, 0, [], 0, 0, 0, 0, 0, 2), '2 mots de nom retenus');
+  assert.equal(resumeDuLot(0, [], [], 0, 0, 0, 0, 0, 2), '2 mots de nom retenus');
 });

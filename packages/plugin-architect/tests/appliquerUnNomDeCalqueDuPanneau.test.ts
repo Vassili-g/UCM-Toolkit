@@ -44,7 +44,7 @@ test('une correction nom-de-calque cochée part au sandbox quand le designer cli
   assert.equal(cartes.length, 1);
   assert.equal(cartes[0].lignes[0].correction.sorte, 'nom-de-calque');
   const envois: string[][] = [];
-  const corrections = monterLesCorrections({ appliquer: (ids) => envois.push([...ids]), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
+  const corrections = monterLesCorrections({ appliquer: (ids) => envois.push([...ids]), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, montrerLesRegles() {}, auChangement() {} });
   corrections.poser({ analyse, contexte, cartes });
   corrections.commencer();
   // Une case redessine la carte : elle se retrouve dans son hôte, comme dans le panneau.
@@ -83,7 +83,7 @@ test('la case de la ligne de l’encart coche et décoche sa correction, avec un
   recevoirUneAnalyse(etat, { type: 'analyse-commencee', analyse: IDENTITE });
   recevoirUneAnalyse(etat, { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats: [c90], lecture: null, variants, sansTokens: false });
   const cartes = cartesDeCorrections([c90], contexte);
-  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
+  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, montrerLesRegles() {}, auChangement() {} });
   corrections.poser({ analyse: etat.analyse!, contexte, cartes });
   corrections.commencer();
   const hote = comme(document.createElement('div'));

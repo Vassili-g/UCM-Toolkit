@@ -562,9 +562,9 @@ export const TEXTES_DES_CONSTATS = {
     proprieteExposeeRegle: 'Le designer a dit que cette propriété reste toujours la même.',
     proprieteExposeeCorrection: 'La propriété ne sera plus modifiable',
     proprieteExposee: {
-      taille: { consequence: 'La taille de l’icône sera donc modifiable.', modifiable: 'La taille de l’icône doit être modifiable', fixe: 'La taille de l’icône reste toujours la même', geste: 'Dites si la taille de l’icône peut changer' },
-      icone: { consequence: 'L’icône sera donc modifiable.', modifiable: 'L’icône doit être modifiable', fixe: 'L’icône de chaque variante reste toujours la même', geste: 'Dites si l’icône peut changer' },
-      autre: { consequence: 'Cette propriété sera donc modifiable.', modifiable: 'Cette propriété doit être modifiable', fixe: 'Cette propriété reste toujours la même', geste: 'Dites si cette propriété peut changer' },
+      taille: { consequence: 'Sans règle, la taille de l’icône sera modifiable.', modifiable: 'La taille de l’icône doit être modifiable', fixe: 'La taille de l’icône reste toujours la même', geste: 'Dites si la taille de l’icône peut changer' },
+      icone: { consequence: 'Sans règle, l’icône sera modifiable.', modifiable: 'L’icône doit être modifiable', fixe: 'L’icône de chaque variante reste toujours la même', geste: 'Dites si l’icône peut changer' },
+      autre: { consequence: 'Sans règle, cette propriété sera modifiable.', modifiable: 'Cette propriété doit être modifiable', fixe: 'Cette propriété reste toujours la même', geste: 'Dites si cette propriété peut changer' },
     },
   },
   carteDuComposant: {

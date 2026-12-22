@@ -125,7 +125,7 @@ const lesIds = constatsAlert.flatMap((constat) => (constat.correction ? [constat
 const panneauOuvert = [preferences(), etroite, choisir(alertCorrections), composant(alertCorrections), apercu(alertCorrections), { message: analyseCorrections }, { message: aucunIgnore }, { clic: '.bouton-panneau' }];
 const toutCocher = { clic: '.corrections-pied .cocher-global' };
 const appliquer = { clic: '.corrections-pied .btn-primary' };
-const lot = { type: 'corrections-appliquees', analyse: IDENTITE, ecrites: 9, sautees: [], resume: '8 layers liés, 1 instance de règles créée' };
+const lot = { type: 'corrections-appliquees', analyse: IDENTITE, ecrites: 9, sautees: [], resume: '8 layers liés, 1 bloc de règles créé' };
 const perime = (cause) => ({ message: { type: 'perime', analyse: IDENTITE, cause } });
 
 /**
@@ -280,7 +280,7 @@ const ETATS = [
     id: 'corrections-sautees', titre: 'Corrections sautées', quand: 'Le sandbox écrit 8 corrections sur 9 et en saute une : le layer a disparu.',
     regarder: 'La ligne de réussite compte la correction sautée et dit pourquoi ; la carte qui la portait reste à appliquer.',
     existe: true,
-    atteinte: [...panneauOuvert, toutCocher, appliquer, { message: { type: 'corrections-appliquees', analyse: IDENTITE, ecrites: 8, sautees: [{ id: 'cor:icon', motif: 'layer-absent' }], resume: '7 layers liés, 1 instance de règles créée. 1 correction sautée : 1 car le layer n’existe plus.' } }, perime('ecriture')],
+    atteinte: [...panneauOuvert, toutCocher, appliquer, { message: { type: 'corrections-appliquees', analyse: IDENTITE, ecrites: 8, sautees: [{ id: 'cor:icon', motif: 'layer-absent' }], resume: '7 layers liés, 1 bloc de règles créé. 1 correction sautée : 1 car le layer n’existe plus.' } }, perime('ecriture')],
   },
 ].map((etat) => ({ ...etat, disposition: 'etroite' }));
 

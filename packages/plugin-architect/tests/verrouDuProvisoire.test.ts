@@ -128,10 +128,10 @@ function monterLesModules(phase: Phase) {
   };
   const panneau = elementsDuPanneau(analyse!.constats, contexte, { reponses: {}, preparee: null, sansTokens: false });
   const cartes = panneau.elements.flatMap((element) => element.corrections);
-  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
+  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, montrerLesRegles() {}, auChangement() {} });
   corrections.poser({ analyse: analyse!, contexte, cartes });
   corrections.commencer();
-  const questions = monterLesQuestions({ repondre() {}, annuler() {}, ignorer() {}, nePlusProposer() {}, selectionner() {}, redessiner() {} });
+  const questions = monterLesQuestions({ repondre() {}, annuler() {}, ignorer() {}, nePlusProposer() {}, selectionner() {}, reponse: () => document.createElement('div'), redessiner() {} });
   questions.poser(analyse!);
   const aFaire = monterAFaire({ selectionner() {}, proposer() {}, ignorer() {}, nePlusIgnorer() {}, redessiner() {} });
   aFaire.poser({ analyse: analyse!, contexte });

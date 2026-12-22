@@ -168,15 +168,14 @@ test('un refus du sandbox s’affiche sous le champ et la cible reste à tranche
   assert.ok(banc.racine.textContent.includes('Écrivez un nom.'));
 });
 
-test('une réponse admise remplace la carte par sa ligne et devient une carte de Corrections, décochée', () => {
+test('une réponse admise reste dans sa carte, champ grisé, avec l’encart des deux noms coché', () => {
   const banc = monterLePanneauDeNommage([c89]);
   banc.recevoir({ type: 'question-repondue', analyse: identite, question: cle(c89, 0), correction: correction(cle(c89, 0), 'Frame 12', 'badge', ['alert:l:title']) });
-  assert.equal(champs(banc.racine).length, 1, 'la cible répondue n’a plus de champ');
-  assert.ok(banc.racine.textContent.includes('Le layer sera renommé'));
+  assert.deepEqual(champs(banc.racine).map((champ) => champ.disabled), [true, false], 'la cible répondue garde son champ, grisé');
   assert.ok(banc.racine.textContent.includes('Frame 12') && banc.racine.textContent.includes('badge'), 'l’encart dit l’ancien et le nouveau nom');
   const cases = banc.racine.querySelectorAll('input').filter((candidat) => candidat.type === 'checkbox');
   assert.ok(cases.length > 0);
-  assert.ok(cases.every((candidat) => !candidat.checked), 'aucune correction ne démarre cochée');
+  assert.ok(cases.every((candidat) => candidat.checked), 'la correction d’une réponse démarre cochée');
 });
 
 test('les corrections exactes du kit arrivent décochées dans Corrections, sans seconde carte À faire pour le même constat', () => {

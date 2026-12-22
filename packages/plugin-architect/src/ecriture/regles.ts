@@ -50,10 +50,20 @@ export type MotifDeReglesSaute = 'objet-change' | 'instance-remplie' | 'erreur' 
 /** `cause` : le message de l'écriture qui a levé, quand ce n'est ni un objet changé ni un refus de relecture ; le résumé du lot le cite. */
 export interface ReglesSautees { readonly id: string; readonly motif: MotifDeReglesSaute; readonly instancesRestantes?: number; readonly cause?: string }
 
+/** Un bloc de règles que l'écriture a posé ou complété : le composant qui le porte, ce qui lui est arrivé et le nombre de règles posées. */
+export interface BlocDeReglesEcrit {
+  readonly composant: string;
+  readonly nom: string;
+  readonly sorte: 'cree' | 'rempli' | 'ajoute';
+  readonly regles: number;
+}
+
 export interface ResultatDEcritureDesRegles {
   /** Les identifiants des corrections écrites. */
   readonly ecrites: string[];
   readonly sautees: ReglesSautees[];
+  /** Les blocs écrits ; absent quand aucun ne l'est. */
+  readonly blocs?: readonly BlocDeReglesEcrit[];
   /**
    * Présent quand une écriture interrompue laisse un conteneur créé, touche une instance collée ou ne garantit pas son nettoyage.
    */
@@ -190,6 +200,7 @@ export async function ecrireLesRegles(
 ): Promise<ResultatDEcritureDesRegles> {
   const ecrites: string[] = [];
   const sautees: ReglesSautees[] = [];
+  const blocs: BlocDeReglesEcrit[] = [];
   const ajouts = new Map<string, Correction[]>();
   let peutAvoirEcrit = false;
   for (const correction of corrections) {
@@ -222,7 +233,10 @@ export async function ecrireLesRegles(
       // `remplir` écrit le nom dans le conteneur que l'analyse a vu au nom vide ou marqué, sans toucher à ses règles ; un conteneur que
       // rien d'autre n'occupe reçoit en plus le modèle, comme `creer`. Si la page n'en porte plus un seul, rien ne s'écrit.
       if (operation === 'remplir' && !releve.conteneurVierge) {
-        if (await port.nommerLOrphelin?.(composant, valider)) ecrites.push(correction.id); else saute('objet-change');
+        if (await port.nommerLOrphelin?.(composant, valider)) {
+          ecrites.push(correction.id);
+          blocs.push({ composant: composant.id, nom, sorte: 'rempli', regles: 0 });
+        } else saute('objet-change');
         continue;
       }
       const modele = modeles.get(correction.id);
@@ -236,13 +250,15 @@ export async function ecrireLesRegles(
         if (sourcesDeLaCible) cibles.push({ composant: piece.composant, modele: piece.modele, sources: sourcesDeLaCible });
       }
       if (cibles.length === 0 || (seulementInternes && !port.creerEnUnGeste)) { saute('objet-change'); continue; }
+      // Les pièces dont la pose renonce : leur bloc n'est pas à compter.
+      const ecartees = new Set<CibleDeCreation>();
       for (const cible of cibles) {
         const nomCible = cible.composant.name;
         cible.valider = () => {
           valider();
           const changement = relireSansAttendre(cible.composant, nomCible, port)
             ?? (cible.composant.parent && conteneurSansAttendre(cible.composant) ? 'objet-change' : null);
-          if (cible.composant !== composant && changement === 'objet-change') return false;
+          if (cible.composant !== composant && changement === 'objet-change') { ecartees.add(cible); return false; }
           refusFinal = changement;
           if (refusFinal) throw new Error(refusFinal);
         };
@@ -253,6 +269,11 @@ export async function ecrireLesRegles(
         if (resultat.conteneurs.length === 0) { saute('objet-change'); continue; }
       } else await port.creer(cibles[0].composant, cibles[0].modele, cibles[0].sources, annoncer, cibles[0].valider);
       ecrites.push(correction.id);
+      for (const cible of cibles) {
+        if (ecartees.has(cible)) continue;
+        const sorte = operation === 'remplir' && cible.composant === composant ? 'rempli' : 'cree';
+        blocs.push({ composant: cible.composant.id, nom: cible.composant.name, sorte, regles: nombreDeRegles(cible.modele) });
+      }
     } catch (erreur) {
       if (erreur instanceof Error && erreur.message === 'objet-change') refusFinal = 'objet-change';
       const interruption = erreur instanceof CreationInterrompue ? erreur : null;
@@ -267,9 +288,25 @@ export async function ecrireLesRegles(
     }
   }
   for (const [layer, groupe] of ajouts) {
-    if (await ajouterAuComposant(layer, groupe, modeles, port, annoncer, ecrites, sautees)) peutAvoirEcrit = true;
+    if (await ajouterAuComposant(layer, groupe, modeles, port, annoncer, ecrites, sautees, blocs)) peutAvoirEcrit = true;
   }
-  return { ecrites, sautees, ...(peutAvoirEcrit ? { peutAvoirEcrit } : {}) };
+  return { ecrites, sautees, ...(blocs.length > 0 ? { blocs } : {}), ...(peutAvoirEcrit ? { peutAvoirEcrit } : {}) };
+}
+
+/**
+ * Le bloc de règles de chacun de ces composants, quand sa page en porte un : de quoi le montrer dans Figma. La page se charge avant
+ * d'être lue, car le bloc d'une pièce interne est souvent ailleurs que le composant analysé.
+ */
+export async function blocsDeReglesDe(composants: readonly string[]): Promise<string[]> {
+  const blocs: string[] = [];
+  for (const id of composants) {
+    const composant = await PORT_DE_FIGMA.composant(id);
+    if (!composant) continue;
+    await pageDe(composant).loadAsync();
+    const bloc = conteneurSansAttendre(composant);
+    if (bloc) blocs.push(bloc.id);
+  }
+  return blocs;
 }
 
 /** Un composant, toutes ses corrections `ajouter` : une relecture, un seul appel d'écriture. Rend vrai quand cet appel a levé. */
@@ -281,6 +318,7 @@ async function ajouterAuComposant(
   annoncer: Annonce,
   ecrites: string[],
   sautees: ReglesSautees[],
+  blocs: BlocDeReglesEcrit[],
 ): Promise<boolean> {
   let ecritureLancee = false;
   let refusFinal: MotifDeReglesSaute | null = null;
@@ -306,11 +344,14 @@ async function ajouterAuComposant(
       const { sources } = await port.resoudre(releve);
       if (!sources) { sauteTout('erreur'); return false; }
       ecritureLancee = true;
-      await port.ajouter(conteneur, reglesManquantes(fusionner(retenus), presentes), sources, annoncer, () => {
+      const manquantes = reglesManquantes(fusionner(retenus), presentes);
+      const resultat = await port.ajouter(conteneur, manquantes, sources, annoncer, () => {
         refusFinal = relireSansAttendre(composant, nom, port);
         if (!refusFinal && composant.parent && conteneurSansAttendre(composant)?.id !== conteneur.id) refusFinal = 'objet-change';
         if (refusFinal) throw new Error(refusFinal);
       });
+      // Un double de test ne rend rien : le modèle demandé donne alors le nombre.
+      blocs.push({ composant: composant.id, nom, sorte: 'ajoute', regles: resultat?.regles ?? nombreDeRegles(manquantes) });
     }
     for (const { id } of aSauter) sautees.push({ id, motif: 'objet-change' });
     for (const { id } of aPoser) ecrites.push(id);

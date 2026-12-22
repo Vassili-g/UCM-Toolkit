@@ -53,7 +53,7 @@ function monterLesCartes() {
   const demandes: string[] = [];
   let redessins = 0;
   const questions = monterLesQuestions({
-    repondre() {}, annuler() {}, selectionner() {}, redessiner: () => { redessins += 1; },
+    repondre() {}, annuler() {}, selectionner() {}, reponse: () => document.createElement('div'), redessiner: () => { redessins += 1; },
     ignorer: (constats, justification) => demandes.push(`ignorer:${constats.map(({ id }) => id).join(',')}:${justification}`),
     nePlusProposer: (constats) => demandes.push(`proposition:${constats.map(({ id }) => id).join(',')}`),
   });

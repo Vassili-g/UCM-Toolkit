@@ -463,3 +463,14 @@ test('une variante nommée sans valeur ne donne pas de mention : le texte reste 
   assert.ok(toutes !== null);
   for (const segment of toutes.segments) assert.notEqual(segment.texte.trim(), '', 'aucun segment vide');
 });
+
+test('l’encart d’une réponse tirée entre dans la validation de la carte et dans ses mentions', () => {
+  const ligne = { id: 'a', avant: [], apres: [morceauMention(mentionDeToken('color/fond'))] };
+  const effet = { forme: 'valeurs' as const, titreAvant: 'A', titreApres: 'B', lignes: [ligne] };
+  const choix: CarteDeConstat = { id: 'q', tete: { gabarit: 'question' }, ou: [], encart: { forme: 'choix', titre: 'R', reponses: [{ id: 'a', texte: [mots('A')] }], effet } };
+  assert.deepEqual(erreursDeCarte(choix), []);
+  assert.deepEqual(objetsRepetes({ ...choix, ou: [mentionDeToken('color/fond')] }).map((m) => m.sorte), ['token']);
+  assert.deepEqual(erreursDeCarte({ ...choix, encart: { ...choix.encart as Extract<CarteDeConstat['encart'], { forme: 'choix' }>, effet: { ...effet, lignes: [ligne, ligne] } } }), ['encart valeurs : l’identifiant « a » est employé deux fois']);
+  const saisie: CarteDeConstat = { id: 's', tete: { gabarit: 'question' }, ou: [], encart: { forme: 'saisie', titre: 'N', nomAccessible: 'N', valeur: 'contour', action: 'lier', effet } };
+  assert.deepEqual(erreursDeCarte(saisie), [], 'répondue, une saisie n’a plus son action de réponse');
+});

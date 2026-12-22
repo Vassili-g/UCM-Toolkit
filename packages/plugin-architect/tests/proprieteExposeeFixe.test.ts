@@ -53,7 +53,7 @@ test('deux variants donnent une question par prop avec les textes et la valeur c
   assert.deepEqual(c.question.candidats.map((r: any) => r.nom), ['La taille de l’icône doit être modifiable', 'La taille de l’icône reste toujours la même']);
   const p = phraseDeConstat(c, contexte, [c])!;
   assert.equal(aplatirLesMorceaux(p.quoi), 'L’instance `Signe` d’Astre montre la propriété `Mesure` d’Icon.');
-  assert.equal(aplatirLesMorceaux(p.consequence!), 'La taille de l’icône sera donc modifiable. Toutes les variantes d’Astre posent `Medium`.');
+  assert.equal(aplatirLesMorceaux(p.consequence!), 'Sans règle, la taille de l’icône sera modifiable. Toutes les variantes d’Astre posent `Medium`.');
   assert.equal(aplatirLesMorceaux(p.geste!), 'Dites si la taille de l’icône peut changer');
   assert.equal(questions(donnees('Large'))[0].faits.valeurCommune, undefined);
 });
@@ -161,8 +161,10 @@ test('la carte attend une réponse et la réponse fixe retient la clé publiée 
   const groupe = regrouperLesCartes([carte], {})[0];
   const commune = carteDeQuestionCommune(groupe, contexte, { selectionnes: [], inactif: false, plusTard: false });
   assert.equal(commune.encart?.forme, 'choix');
-  assert.equal(commune.actions?.find((a) => a.id === 'lier')?.inactive, true);
-  assert.equal(commune.actions?.some((a) => a.id === 'garder'), false);
+  // Cocher répond : la carte n’a de bouton de réponse que pour la réponse qui garde le contrat.
+  assert.equal(commune.actions?.some((a) => a.id === 'lier' || a.id === 'garder'), false);
+  const gardee = carteDeQuestionCommune(groupe, contexte, { selectionnes: [], inactif: false, plusTard: false, choisie: 'modifiable' });
+  assert.deepEqual(gardee.actions?.filter((a) => a.principale === true).map(({ id, libelle }) => [id, libelle]), [['garder', 'Garder tel quel']]);
   regles.retenirLesModeles(null, [c]);
   const correction = regles.correctionDeProprieteFixe(c, d.releve)!;
   assert.equal(correction.sorte, 'regles'); assert.equal(correction.apres.nom, 'ajouter');

@@ -65,7 +65,7 @@ test('la carte montre une ligne ; sa case arrive décochée et coche les deux co
   const contexte = contexteDe(analyse.constats);
   const cartes = elementsDuPanneau(analyse.constats, contexte).elements.flatMap((element) => element.corrections);
   const aVenir: number[] = [];
-  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement: () => aVenir.push(corrections.liaisonsAVenir().length) });
+  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, montrerLesRegles() {}, auChangement: () => aVenir.push(corrections.liaisonsAVenir().length) });
   corrections.poser({ analyse, contexte, cartes });
   corrections.commencer();
   const [rendue] = corrections.cartes(cartes).map(comme);

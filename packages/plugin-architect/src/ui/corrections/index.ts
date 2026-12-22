@@ -9,6 +9,9 @@
  * règle qui propose la correction. Une carte écrite reste, appliquée, jusqu'à la prochaine analyse. Le bouton Sélectionner change la sélection de Figma, et l'écran ne la
  * change jamais ailleurs. Une case change le dessin de la carte et du pied seulement : le clavier garde son focus. Ce que le designer a
  * coché tombe quand une nouvelle analyse arrive.
+ *
+ * La correction qu'une réponse tire n'a pas sa propre carte : la carte de la question la porte (`reponse`). Ses lignes arrivent cochées,
+ * à la première réponse comme à une réponse qui la remplace ; ses cases, son Appliquer et le pied suivent les règles des autres cartes.
  */
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
@@ -21,7 +24,7 @@ import type { Constat } from '../../messages/commun';
 import { estEcrite } from '../../messages/corrections';
 import { analyseApplicable, selectionPermise, enStructureLibre, type AnalyseRecue } from '../composant/analyse';
 import { TEXTES } from '../textes';
-import { ACTIONS_DE_CORRECTION, carteDeCorrection } from './carte';
+import { ACTIONS_DE_CORRECTION, carteDeCorrection, composantsDuBloc, reglesAjoutees, type CarteDeCorrectionPrete } from './carte';
 import type { CarteDeCorrections, ContexteDeCartes, LigneDeCarte } from './modele';
 
 const T = TEXTES.correctionsDuComposant;
@@ -31,6 +34,8 @@ export interface OptionsDesCorrections {
   readonly appliquer: (ids: readonly string[], liaisons: number) => void;
   /** Sélectionne ces layers dans Figma. */
   readonly selectionner: (layers: readonly string[]) => void;
+  /** Mène aux blocs de règles de ces composants dans Figma. */
+  readonly montrerLesRegles: (composants: readonly string[]) => void;
   /** Les layers que le plugin a sélectionnés depuis le dernier changement de sélection de Figma ; aucun par défaut. */
   readonly selectionnes?: () => readonly string[];
   /** Range le choix de ne plus proposer ces corrections. */
@@ -70,6 +75,11 @@ export interface Corrections {
   commencer(): void;
   /** Dessine ces cartes. */
   cartes(cartes: readonly CarteDeCorrections[]): HTMLElement[];
+  /**
+   * Dessine la carte d'une question répondue : `dessiner` la compose avec la correction tirée et ses gestes, et une case qui change la
+   * redessine comme les autres.
+   */
+  reponse(carte: CarteDeCorrections, dessiner: (prete: CarteDeCorrectionPrete, gestes: GestesDeCarte) => HTMLElement): HTMLElement;
   /** Le pied : le résumé de ce qui est coché dans tout le panneau, et « Appliquer tout ». `visible` dit la part que la vue montre, quand elle n'est pas entière. */
   pied(visible: PartVisible | null, inactif?: boolean): HTMLElement;
   /** « Tout cocher » et « Tout décocher » d'une section, ou `null` quand ses cartes n'ont aucune case. */
@@ -89,13 +99,27 @@ export function tonDuLot(lot: { readonly ecrites: number; readonly sautees: numb
   return lot.ecrites > 0 ? 'verifier' : 'bloquant';
 }
 
-/** La ligne du lot écrit, que l'analyse périmée garde en tête de sa liste ; `null` quand aucun lot n'a été écrit. Verte seulement quand tout est écrit. */
-export function resultatDuLotEcrit(analyse: AnalyseRecue): HTMLElement | null {
+/**
+ * La ligne du lot écrit, que l'analyse périmée garde en tête de sa liste ; `null` quand aucun lot n'a été écrit. Verte seulement quand
+ * tout est écrit. Un lot qui a écrit des règles propose de montrer leurs blocs.
+ */
+export function resultatDuLotEcrit(analyse: AnalyseRecue, montrerLesRegles?: (composants: readonly string[]) => void): HTMLElement | null {
   const { lot } = analyse;
   if (!lot) return null;
   const ton = tonDuLot(lot);
   const annulation = lot.ecrites > 0 ? T.ctrlZ : undefined;
-  return ton === 'tenu' ? creerResultat(lot.resume, annulation) : creerAlerte(ton, { texte: lot.resume, ...(annulation === undefined ? {} : { meta: annulation }) });
+  const { blocs = [] } = lot;
+  const bouton = montrerLesRegles === undefined || blocs.length === 0 ? null : document.createElement('button');
+  if (bouton !== null) {
+    bouton.type = 'button';
+    bouton.className = 'btn-texte';
+    bouton.textContent = T.montrerLeBlocDeRegles;
+    bouton.addEventListener('click', () => montrerLesRegles!(blocs));
+  }
+  if (ton !== 'tenu') return creerAlerte(ton, { texte: lot.resume, ...(annulation === undefined ? {} : { meta: annulation }), ...(bouton === null ? {} : { actions: [bouton] }) });
+  const ligne = creerResultat(lot.resume, annulation);
+  if (bouton !== null) ligne.querySelector('.resultat-corps')!.append(bouton);
+  return ligne;
 }
 
 /** Le message de l'écriture en cours. */
@@ -114,9 +138,11 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
   const cochees = new Set<string>();
   /** Les lignes déjà posées de l'analyse : une ligne `delier` arrive cochée à sa première pose, et un décochage tient ensuite. */
   const posees = new Set<string>();
+  /** Ce que chaque ligne d'une réponse tirée écrira : une réponse qui change la coche de nouveau. */
+  const tirees = new Map<string, string>();
   let derniereAVenir = '';
   /** Les cartes du dessin en cours : une case ou un bouton qui change les redessine une à une. */
-  let cartesPosees: Array<{ element: HTMLElement; carte: CarteDeCorrections }> = [];
+  let cartesPosees: Array<{ element: HTMLElement; dessiner: () => HTMLElement }> = [];
   let piedPose: { element: HTMLElement; visible: PartVisible | null; inactif: boolean } | null = null;
 
   const cartesDuPanneau = (): readonly CarteDeCorrections[] => entree?.cartes ?? [];
@@ -169,7 +195,8 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
         : T.pied(
           cartesCochees.length,
           new Set(lignes.filter((ligne) => sorte(ligne) === 'liaison').map((ligne) => ligne.correction.cible.layer)).size,
-          lignes.filter((ligne) => sorte(ligne) === 'regles').length,
+          lignes.filter((ligne) => sorte(ligne) === 'regles' && ligne.correction.apres.nom !== 'ajouter').length,
+          lignes.reduce((somme, ligne) => somme + reglesAjoutees(ligne), 0),
           lignes.filter((ligne) => sorte(ligne) === 'nom-de-valeur').length,
           cachees,
         );
@@ -206,15 +233,16 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
       action: (id) => {
         if (id === ACTIONS_DE_CORRECTION.appliquer) ecrire(lignesCochees([carte]));
         else if (id === ACTIONS_DE_CORRECTION.selectionner) options.selectionner(carte.layers);
+        else if (id === ACTIONS_DE_CORRECTION.montrerLesRegles) options.montrerLesRegles(composantsDuBloc(carte, carte.appliquee === true ? 'appliquee' : undefined));
         else if (id === ACTIONS_DE_CORRECTION.nePlusProposer) options.ignorer(carte.constats);
         else if (id === ACTIONS_DE_CARTE.garder) options.garder?.(carte.constats);
       },
     };
   }
 
-  /** Le dessin d'une carte, d'après ce qui est coché maintenant. */
-  function dessinerLaCarte(carte: CarteDeCorrections): HTMLElement {
-    const { carte: donnees, idsDeLigne } = carteDeCorrection(carte, entree!.contexte, {
+  /** Les données d'une carte d'après ce qui est coché maintenant. */
+  function preter(carte: CarteDeCorrections): CarteDeCorrectionPrete {
+    return carteDeCorrection(carte, entree!.contexte, {
       cochees,
       selectionnes: options.selectionnes?.() ?? [],
       inactif: !applicable(),
@@ -222,12 +250,17 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
       ...(enStructureLibre(entree!.analyse) ? { sansIgnorer: true } : {}),
       ...(carte.appliquee === true ? { etat: 'appliquee' as const } : {}),
     });
+  }
+
+  /** Le dessin d'une carte de corrections. */
+  function dessinerLaCarte(carte: CarteDeCorrections): HTMLElement {
+    const { carte: donnees, idsDeLigne } = preter(carte);
     return creerCarteAvecJustification(donnees, gestesDe(carte, idsDeLigne), (texte) => options.ignorerLesConstats(carte.constats, texte));
   }
 
-  function creerLaCarte(carte: CarteDeCorrections): HTMLElement {
-    const element = dessinerLaCarte(carte);
-    cartesPosees.push({ element, carte });
+  function poserLaCarte(dessiner: () => HTMLElement): HTMLElement {
+    const element = dessiner();
+    cartesPosees.push({ element, dessiner });
     return element;
   }
 
@@ -237,7 +270,7 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
       const actif = document.activeElement as HTMLElement | null;
       const balise = actif !== null && posee.element.contains(actif) ? actif.tagName.toLowerCase() : null;
       const rang = balise === null ? -1 : Array.from(posee.element.querySelectorAll<HTMLElement>(balise)).indexOf(actif!);
-      const element = dessinerLaCarte(posee.carte);
+      const element = posee.dessiner();
       posee.element.replaceWith(element);
       posee.element = element;
       if (balise !== null && rang >= 0) Array.from(element.querySelectorAll<HTMLElement>(balise))[rang]?.focus();
@@ -276,9 +309,16 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
         identite = nouvelle;
         cochees.clear();
         posees.clear();
+        tirees.clear();
       }
       const presentes = new Set(suivante.cartes.flatMap((carte) => carte.lignes.map((ligne) => ligne.id)));
       for (const id of cochees) if (!presentes.has(id)) cochees.delete(id);
+      for (const id of tirees.keys()) if (!presentes.has(id)) tirees.delete(id);
+      for (const ligne of suivante.cartes.filter((carte) => carte.reponse === true).flatMap((carte) => carte.lignes)) {
+        const ecriture = JSON.stringify(ligne.correction.apres);
+        if (tirees.get(ligne.id) !== ecriture) cochees.add(ligne.id);
+        tirees.set(ligne.id, ecriture);
+      }
       for (const ligne of suivante.cartes.flatMap((carte) => carte.lignes)) {
         if (!posees.has(ligne.id) && (ligne.correction.sorte === 'delier' || ligne.correction.sorte === 'exposition-instance')) cochees.add(ligne.id);
         posees.add(ligne.id);
@@ -290,7 +330,11 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
       cartesPosees = [];
       piedPose = null;
     },
-    cartes: (cartes) => cartes.map(creerLaCarte),
+    cartes: (cartes) => cartes.map((carte) => poserLaCarte(() => dessinerLaCarte(carte))),
+    reponse: (carte, dessiner) => poserLaCarte(() => {
+      const prete = preter(carte);
+      return dessiner(prete, gestesDe(carte, prete.idsDeLigne));
+    }),
     pied: (visible, inactif = false) => creerLePied(visible, inactif),
     actionsDeSection(cartes) {
       if (!cartes.some((carte) => carte.lignes.length > 0)) return null;

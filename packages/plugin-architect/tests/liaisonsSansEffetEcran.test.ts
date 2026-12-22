@@ -43,7 +43,7 @@ test('C67 : la carte reprend exposerIcone et arrive cochée sans recocher un cho
   const etat = etatInitial();
   recevoirUneAnalyse(etat, { type: 'analyse-commencee', analyse: IDENTITE });
   recevoirUneAnalyse(etat, { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats: [constat], lecture: null, variants, sansTokens: false });
-  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
+  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, montrerLesRegles() {}, auChangement() {} });
   const entree = { analyse: etat.analyse!, contexte: contexteIcone, cartes };
   corrections.poser(entree);
   corrections.commencer();
@@ -70,7 +70,7 @@ test('la carte arrive cochée ; décochée, elle le reste à la pose suivante de
   const analyse = etat.analyse!;
   const cartes = elementsDuPanneau(analyse.constats, contexte).elements.flatMap((element) => element.corrections);
   const appliquees: string[][] = [];
-  const corrections = monterLesCorrections({ appliquer: (ids) => appliquees.push([...ids]), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
+  const corrections = monterLesCorrections({ appliquer: (ids) => appliquees.push([...ids]), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, montrerLesRegles() {}, auChangement() {} });
   corrections.poser({ analyse, contexte, cartes });
   corrections.commencer();
   const cases = () => comme(corrections.cartes(cartes)[0]).querySelectorAll('.carte-constat-case input').filter((caseACocher) => caseACocher.type === 'checkbox');

@@ -14,11 +14,12 @@
  * Une liaison d'état (C16, un layer de State=hover lié au token du repos) a sa forme : le titre cite l'état et le token d'état, l'effet
  * met en couleur le segment qui change, et l'indice du moteur (ce que font les autres variants du même état) suit la ligne grise.
  */
-import { TEXTES_DES_CONSTATS, type CibleDeSaisie } from '@ucm-kit/core/controles';
+import { type CibleDeSaisie } from '@ucm-kit/core/controles';
 import { REPONSE_FIXE, REPONSE_MODIFIABLE } from '../../textesSansPropriete';
 
 import type { Constat, Correction } from '../../messages/commun';
 import { cleDeCible } from '../../messages/questions';
+import type { CarteDeCorrections } from '../corrections/modele';
 import { type MorceauDeLieu } from '../composant/variants';
 import { TEXTES } from '../textes';
 import { mentionDeComposantImbrique, sorteDeLImbrique, type Mention } from '@ucm-kit/core/referentiel';
@@ -60,9 +61,6 @@ export interface CarteDeQuestion {
   readonly indice: string | null;
   readonly principal: ReponseProposee;
   readonly autres: readonly ReponseProposee[];
-  /** La ligne que la réponse tire : « title sera lié à colors/info/standard/title. » */
-  readonly reponseEnTexte: (correction: Correction) => string;
-  readonly reponseEnMorceaux?: (correction: Correction) => readonly MorceauDeTexte[];
   /** Un token proche : l'encart dit l'écart de chaque candidat. */
   readonly proche: boolean;
   /** Ce que deux cartes partagent pour se montrer en une seule ; `null` quand la carte reste seule. */
@@ -71,7 +69,7 @@ export interface CarteDeQuestion {
   readonly saisie?: { readonly type: string };
   /** Les layers que Sélectionner vise, quand ce ne sont pas ceux du constat : ceux de la cible. */
   readonly layers?: readonly string[];
-  /** Aucune réponse n'est cochée d'avance (C32 sans candidat recommandé) : `principal.reponse` ne vaut rien et Retenir attend un choix. */
+  /** Aucune réponse n'est cochée d'avance (C32 sans candidat recommandé, C104, C105) : `principal.reponse` ne vaut rien et cocher un radio répond. */
   readonly aChoisir?: true;
 }
 
@@ -163,7 +161,6 @@ function questionDEtat(constat: Constat, id: string, candidats: readonly { reado
     indice,
     principal: { libelle: T.lierAuTokenDEtat(etat), reponse: reponseDe(premier) },
     autres: candidats.slice(1).map((candidat) => ({ libelle: T.lierA(sansPrefixe(candidat.nom, contexte.composant).split('/').slice(-1)[0]), reponse: reponseDe(candidat) })),
-    reponseEnTexte: (correction) => T.seraLie(citer(layerDe(constat, layer)), correction.apres.nom),
     proche: false, groupe: null,
   };
 }
@@ -178,7 +175,6 @@ function questionDeMot(constat: Constat, id: string, candidats: readonly { reado
     id, constat, origine: null, lieu: [], indice: null, titre: [titre], titreEnTexte: titre, meta: '',
     principal: { libelle: T.boutonRetenir, reponse: recommande === undefined ? '' : reponseDe(recommande) }, autres: [],
     ...(recommande === undefined ? { aChoisir: true as const } : {}),
-    reponseEnTexte: (correction) => correction.apres.cle === '' ? T.motDecoratif(mot) : T.motDesigne(mot, correction.apres.nom, composantDeLaReponse(correction.apres.cle, contexte.composant)),
     proche: false, groupe: null,
   };
 }
@@ -190,13 +186,10 @@ function questionDeMot(constat: Constat, id: string, candidats: readonly { reado
 function questionDeModification(constat: Constat, id: string, candidats: readonly { readonly cle?: string; readonly nom: string }[], contexte: ContexteDeQuestions): CarteDeQuestion | null {
   const calque = texte(constat.code === 'C105' ? constat.faits.proprieteFigma : constat.faits.calque);
   if (calque === null || candidats.length === 0) return null;
-  const mentions: Mention[] = [];
-  const citer = (mention: Mention): string => { mentions.push(mention); return citationDeMention(mentions.length - 1); };
   const noms = constat.variants.map((variant) => contexte.variants.find((candidat) => candidat.id === variant)?.nom ?? variant);
   return {
-    id, constat, mentions, origine: null, lieu: lieuDeVariantes(contexte, noms), indice: null, titre: [calque], titreEnTexte: calque, meta: '',
+    id, constat, origine: null, lieu: lieuDeVariantes(contexte, noms), indice: null, titre: [calque], titreEnTexte: calque, meta: '',
     principal: { libelle: T.boutonRetenir, reponse: '' }, autres: [], aChoisir: true,
-    reponseEnTexte: () => constat.code === 'C105' ? TEXTES_DES_CONSTATS.aFaireDuComposant.proprieteExposeeCorrection : T.texteSeraModifiable(citer(layerDe(constat, calque, 'TEXT'))),
     proche: false, groupe: null,
   };
 }
@@ -215,7 +208,6 @@ function questionDeNom(constat: Constat, id: string, candidats: readonly { reado
     meta: `${T.lesTokensEmploient(premier.nom)}${T.codeADevoirModifier}`,
     principal: { libelle: T.boutonRenommer, reponse: reponseDe(premier) },
     autres: candidats.slice(1).map((candidat) => ({ libelle: T.renommerEn(candidat.nom), reponse: reponseDe(candidat) })),
-    reponseEnTexte: (correction) => T.seraRenomme(correction.avant ?? avant, correction.apres.nom),
     proche: false, groupe: null,
   };
 }
@@ -247,7 +239,6 @@ function questionDeLiaison(constat: Constat, id: string, candidats: readonly { r
       : TEXTES.aFaireDuComposant.couleurDIcone(pieceCitee, varianteCitee, citer(mentionDuLayerNomme(texte(constat.faits.instance) ?? '', 'INSTANCE')), texte(constat.faits.champ) ?? 'fills', citer(layerDe(constat, layer)), texte(constat.faits.token) ?? '', nombre(constat.faits.sousInstance) === 1),
     principal: { libelle: T.boutonLier, reponse: reponseDe(premier) },
     autres: autres.map((candidat) => ({ libelle: T.lierA(sansPrefixe(candidat.nom, contexte.composant).split('/').slice(-1)[0]), reponse: reponseDe(candidat) })),
-    reponseEnTexte: (correction) => T.seraLie(citer(layerDe(constat, layer)), sansPrefixe(correction.apres.nom, contexte.composant)),
     proche: false, groupe: null,
   };
 }
@@ -281,11 +272,6 @@ function questionProche(constat: Constat, id: string, candidats: readonly Candid
     titreEnTexte: `${T.leDeLayer(propriete)}${texteDeLaMention(layerDe(constat, layer))}${T.vautSansToken(valeur, famille)}`,
     meta: avecLesFaits(constat, citer(layerDe(constat, layer)), T.lierChangeLeRendu, citer),
     principal: propositions[0], autres: propositions.slice(1),
-    reponseEnTexte: (correction) => {
-      const rang = candidats.findIndex((candidat) => (candidat.cle !== undefined ? candidat.cle === correction.apres.cle : candidat.nom === correction.apres.nom));
-      const token = sansPrefixe(correction.apres.nom, contexte.composant);
-      return rang < 0 ? T.seraLie(citer(layerDe(constat, layer)), token) : T.valeurChange(citer(layerDe(constat, layer)), token, valeur, cibles[rang] as number);
-    },
     proche: true,
     groupe: JSON.stringify([layer, champ, valeur, candidats.map((candidat) => [reponseDe(candidat), candidat.valeur])]),
   };
@@ -308,7 +294,6 @@ function carteDeSaisie(constat: Constat, rang: number, cible: CibleDeSaisie, con
       TEXTES.aFaireDuComposant.noteDeRenommage,
     ].filter((phrase) => phrase !== '').join(' '),
     principal: { libelle: T.boutonRenommer, reponse: '' }, autres: [],
-    reponseEnTexte: (correction) => T.layerSeraRenomme(citer(mentionDuLayerNomme(correction.avant ?? nom ?? '', cible.type)), citer(mentionDuLayerNomme(correction.apres.nom, cible.type))),
     proche: false, groupe: null, saisie: { type: cible.type }, layers: cible.layers,
   };
 }
@@ -316,7 +301,7 @@ function carteDeSaisie(constat: Constat, rang: number, cible: CibleDeSaisie, con
 function finirLaCarte(carte: CarteDeQuestion | null, contexte: ContexteDeQuestions): CarteDeQuestion | null {
   if (carte === null) return null;
   const titreEnTexte = carte.titre.map((m) => typeof m === 'string' ? m : 'mention' in m ? texteDeLaMention(m.mention) : 'chemin' in m ? m.chemin : 'retire' in m ? m.retire : m.retenu).join('');
-  return { ...carte, composant: contexte.composant, contexte, titreEnTexte, reponseEnTexte: (correction) => phraseAplatie(carte.reponseEnTexte(correction), carte.mentions ?? []), reponseEnMorceaux: (correction) => morceauxAvecMentions(carte.reponseEnTexte(correction), carte.mentions ?? []), meta: phraseAplatie(carte.meta, carte.mentions ?? []), morceauxDeMeta: morceauxAvecMentions(carte.meta, carte.mentions ?? []) };
+  return { ...carte, composant: contexte.composant, contexte, titreEnTexte, meta: phraseAplatie(carte.meta, carte.mentions ?? []), morceauxDeMeta: morceauxAvecMentions(carte.meta, carte.mentions ?? []) };
 }
 
 /** Les cartes d'un constat : une par cible pour une question à champ libre, une seule pour les autres, aucune sans proposition à faire. */
@@ -351,17 +336,29 @@ export interface GroupeDeQuestions {
   readonly carte: CarteDeQuestion;
   /** Toutes les cartes du groupe, dont la première. */
   readonly cartes: readonly CarteDeQuestion[];
+  /** La correction que les réponses du groupe ont tirée, que le panneau montre dans la carte ; absente tant qu'il n'est pas répondu. */
+  readonly effet?: CarteDeCorrections;
+}
+
+/** La réponse qu'une correction tirée traduit : de quoi cocher son radio. `undefined` quand aucun candidat ne la donne (saisie libre). */
+export function reponseDeLaCorrection(carte: CarteDeQuestion, correction: Correction): string | undefined {
+  const candidats = carte.constat.question?.candidats ?? [];
+  // C104 et C105 ne tirent une correction que de la réponse qui ne garde pas le contrat.
+  const trouve = estUneQuestionDeModification(carte.constat)
+    ? candidats.find((candidat) => !reponseQuiGarde(carte.constat, reponseDe(candidat)))
+    : candidats.find((candidat) => (candidat.cle !== undefined ? candidat.cle === correction.apres.cle : candidat.nom === correction.apres.nom));
+  return trouve === undefined ? undefined : reponseDe(trouve);
 }
 
 /**
- * Regroupe les cartes qui portent le même `groupe`. Une carte répondue ne se mêle qu'aux cartes qui ont reçu le même token.
- * Le groupe garde l'ordre de sa première carte. Aucune correction ne se calcule ici.
+ * Regroupe les cartes qui portent le même `groupe`. Une carte répondue ne se mêle qu'aux cartes qui ont reçu le même token, et dont la
+ * correction est écrite ou non comme la sienne. Le groupe garde l'ordre de sa première carte. Aucune correction ne se calcule ici.
  */
-export function regrouperLesCartes(cartes: readonly CarteDeQuestion[], repondues: Readonly<Record<string, Correction>>): GroupeDeQuestions[] {
+export function regrouperLesCartes(cartes: readonly CarteDeQuestion[], repondues: Readonly<Record<string, Correction>>, ecrites: ReadonlySet<string> = new Set()): GroupeDeQuestions[] {
   const groupes = new Map<string, CarteDeQuestion[]>();
   for (const carte of cartes) {
     const reponse = repondues[carte.id];
-    const cle = carte.groupe === null ? `seule:${carte.id}` : `${carte.groupe}|${reponse === undefined ? 'a-trancher' : `repondue:${reponse.apres.cle ?? reponse.apres.nom}`}`;
+    const cle = carte.groupe === null ? `seule:${carte.id}` : `${carte.groupe}|${reponse === undefined ? 'a-trancher' : `repondue:${reponse.apres.cle ?? reponse.apres.nom}${ecrites.has(reponse.id) ? ':ecrite' : ''}`}`;
     groupes.set(cle, [...(groupes.get(cle) ?? []), carte]);
   }
   return [...groupes.values()].map((liste) => ({ carte: liste[0], cartes: liste }));

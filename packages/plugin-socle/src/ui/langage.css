@@ -215,6 +215,7 @@
   font-weight: 600;
 }
 .resultat-corps { display: grid; min-width: 0; gap: var(--espace-serre); }
+.resultat-corps > .btn-texte { justify-self: start; padding-inline: 0; }
 .resultat .meta { color: inherit; font-weight: 400; }
 
 /* La carte qu'un clic ailleurs vient d'ouvrir. Bordure et ombre, pas outline : un repère de maquette pose son propre outline.

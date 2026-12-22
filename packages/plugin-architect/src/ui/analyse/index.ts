@@ -29,7 +29,7 @@ import { carteDInformation } from '../ignores/carte';
 import { correctionsDuConstat } from '../ignores/modele';
 import { elementDuConstat, estUneInformation, nombreDePoints, sansLesBloquants, type ElementDuPanneau, type IdDElement, type PanneauParElements } from '../panneau/elements';
 import { ligneDInformation } from '../panneau/informations';
-import { constatAvecSesReponses, panneauDeLAnalyse, pointsDeLAnalyse } from '../panneau/points';
+import { panneauDeLAnalyse, pointsDeLAnalyse } from '../panneau/points';
 import { creerEnTeteDesBloquants, creerSection, creerSectionInformations, creerSectionGardes, creerSectionTenue, creerSommaire } from '../panneau/rendu';
 import { monterLesQuestions } from '../questions';
 import { TEXTES } from '../textes';
@@ -64,7 +64,7 @@ export interface PanneauDesConstats {
 interface Rendu {
   readonly analyse: AnalyseRecue;
   readonly panneau: PanneauParElements;
-  /** Les cartes de corrections de tout le panneau, visibles ou non : le pied les compte toutes. */
+  /** Les cartes à cocher de tout le panneau, réponses comprises, visibles ou non : le pied les compte toutes. */
   readonly cartes: readonly CarteDeCorrections[];
   /** Les cartes des corrections déjà écrites : elles restent, appliquées, jusqu'à la prochaine analyse. */
   readonly appliquees: readonly CarteDeCorrections[];
@@ -81,6 +81,10 @@ function bouton(libelle: string, onClick: () => void, action?: string): HTMLElem
 /** Les cartes de corrections d'un élément : celles d'une préparation d'abord. */
 const correctionsDe = (element: Pick<ElementDuPanneau, 'corrections'> & { readonly preparee?: CarteDeCorrections | null }): readonly CarteDeCorrections[] =>
   [...(element.preparee ? [element.preparee] : []), ...element.corrections];
+
+/** Les cartes dont le designer peut cocher les lignes : les corrections, et les réponses pas encore écrites. */
+const cochablesDe = (element: Pick<ElementDuPanneau, 'corrections' | 'questions'> & { readonly preparee?: CarteDeCorrections | null }): readonly CarteDeCorrections[] =>
+  [...correctionsDe(element), ...element.questions.flatMap(({ effet }) => (effet === undefined || effet.appliquee === true ? [] : [effet]))];
 
 /** Les constats que le designer a ignorés, informations exclues : elles n'ont ni carte, ni « Ne plus ignorer ». */
 const ignoresDe = (analyse: AnalyseRecue): Constat[] => enStructureLibre(analyse) ? [] : analyse.tous.filter((constat) => analyse.ignores.includes(constat.id) && !estUneInformation(constat));
@@ -122,6 +126,30 @@ function alerteDeLaPartielle(causes: AnalyseRecue['causes']): HTMLElement {
   return alerte;
 }
 
+/**
+ * Le focus posé dans la carte d'une question, à rendre après un redessin : répondre remplace le dessin de la carte, et le clavier doit
+ * rester sur la réponse cochée. Le bouton que la réponse retire rend le focus à cette réponse.
+ */
+function retenirLeFocus(hote: HTMLElement): () => void {
+  const cartes = (): HTMLElement[] => Array.from(hote.querySelectorAll<HTMLElement>('.carte-constat'));
+  const cle = (carte: HTMLElement): string | undefined => carte.dataset.question ?? carte.dataset.reponse;
+  const actif = document.activeElement as HTMLElement | null;
+  const carte = actif === null ? undefined : cartes().find((candidate) => cle(candidate) !== undefined && candidate.contains(actif));
+  if (actif === null || carte === undefined) return () => {};
+  const id = cle(carte);
+  const action = actif.dataset.action;
+  const balise = actif.tagName.toLowerCase();
+  const rang = Array.from(carte.querySelectorAll(balise)).indexOf(actif);
+  return () => {
+    const suivante = cartes().find((candidate) => cle(candidate) === id);
+    if (!suivante) return;
+    const meme = action === undefined ? suivante.querySelectorAll<HTMLElement>(balise)[rang]
+      : Array.from(suivante.querySelectorAll<HTMLElement>('button')).find((bouton) => bouton.dataset.action === action);
+    const cible = meme ?? Array.from(suivante.querySelectorAll<HTMLInputElement>('input')).find((entree) => entree.checked);
+    cible?.focus({ preventScroll: true });
+  };
+}
+
 /** Ce que les tests remplacent : le téléchargement et l'horloge. */
 export interface OptionsDuPanneau {
   readonly telecharger?: typeof telecharger;
@@ -159,11 +187,20 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
   }
   const selectionnes = (): readonly string[] => selectionDuPlugin;
 
+  /** Mène aux blocs de règles de ces composants : Figma change de page au besoin, et le sandbox y sélectionne les blocs. */
+  function montrerLesRegles(composants: readonly string[]): void {
+    selectionDuPlugin = [];
+    vue.poserLaSelectionDuPlugin([]);
+    app.selectionner([], composants);
+    dessiner();
+  }
+
   /** Quand le designer coche ou décoche, la vue Composant montre les liaisons à venir. */
   const corrections = monterLesCorrections({
     appliquer: (ids, liaisons) => app.appliquer(ids, liaisons),
     selectionner,
     selectionnes,
+    montrerLesRegles,
     ignorer: (constats) => app.ignorerLaProposition(constats),
     ignorerLesConstats: (constats, justification) => { for (const constat of constats) app.ignorer(constat, justification); },
     garder: (constats) => { for (const constat of constats) app.garder(constat); },
@@ -177,6 +214,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     garder: (constats) => { for (const constat of constats) app.garder(constat); },
     selectionner,
     selectionnes,
+    reponse: (effet, composer) => corrections.reponse(effet, composer),
     redessiner: () => dessiner(),
   });
   const aFaire = monterAFaire({
@@ -208,7 +246,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
 
   /** La carte que la vue désigne se voit : son élément est choisi ou « Tout », et sa section est ouverte. */
   function reveler(carte: CarteDeCorrections): void {
-    const element = rendu?.panneau.elements.find((candidat) => correctionsDe(candidat).some((autre) => autre.cle === carte.cle));
+    const element = rendu?.panneau.elements.find((candidat) => cochablesDe(candidat).some((autre) => autre.cle === carte.cle));
     if (element) {
       choixDeSections.set(element.id, true);
       if (etat.panneau.element !== 'tout' && etat.panneau.element !== element.id) etat.panneau = { ...etat.panneau, element: 'tout' };
@@ -248,9 +286,8 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
   function constatsEcrits(analyse: AnalyseRecue): Constat[] {
     const ecrites = new Set(analyse.appliquees);
     return analyse.constats.flatMap((constat) => {
-      const vu = constatAvecSesReponses(constat, analyse);
-      const deLaLigne = correctionsDuConstat(vu).filter(({ id }) => ecrites.has(id));
-      return deLaLigne.length === 0 ? [] : [{ ...vu, correction: undefined, corrections: deLaLigne }];
+      const deLaLigne = correctionsDuConstat(constat).filter(({ id }) => ecrites.has(id));
+      return deLaLigne.length === 0 ? [] : [{ ...constat, correction: undefined, corrections: deLaLigne }];
     });
   }
 
@@ -265,7 +302,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
       etatDuRapport = 'repos';
     }
     const { contexte, panneau } = panneauDeLAnalyse(etat, lecture, analyse);
-    const cartes = panneau.elements.flatMap(correctionsDe);
+    const cartes = panneau.elements.flatMap(cochablesDe);
     const appliquees = analyse.lot === null || analyse.appliquees.length === 0 ? [] : cartesDeCorrections(constatsEcrits(analyse), { ...contexte, constats: analyse.constats }).map((carte) => ({ ...carte, cle: `${carte.cle}|appliquee`, appliquee: true as const }));
     rendu = { analyse, panneau, cartes, appliquees, contexte, ignores: ignoresDe(analyse) };
     corrections.poser({ analyse, contexte, cartes });
@@ -358,7 +395,16 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     });
   }
 
+  /** Le défilement lu quand l'écriture a commencé : l'écran d'écriture le perd, le panneau écrit le retrouve. */
+  let defilementAvantLEcriture: Array<{ element: HTMLElement; haut: number; gauche: number }> | null = null;
+
   function dessiner(): void {
+    const rendreLeFocus = retenirLeFocus(listeHote);
+    composer();
+    rendreLeFocus();
+  }
+
+  function composer(): void {
     if (!rendu) return;
     const { analyse, panneau, cartes, appliquees, ignores, contexte } = rendu;
     corrections.commencer();
@@ -382,7 +428,8 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
           for (const section of Array.from(listeHote.querySelectorAll<HTMLElement>('.section-element'))) if (section.dataset.element === element.id) section.querySelector<HTMLElement>('.bande-element')?.focus();
         },
         corps: () => cartesDe(aMontrer),
-        actions: () => corrections.actionsDeSection(correctionsDe(aMontrer)),
+        // Une réponse cochée ne fait pas apparaître cette ligne : la carte répondue ne descend pas. Le pied prend sa case.
+        actions: () => (correctionsDe(aMontrer).some((carte) => carte.lignes.length > 0) ? corrections.actionsDeSection(cochablesDe(aMontrer)) : null),
       });
     });
     const cartesEnTete = tout ? cartesDe(panneau.enTete) : [];
@@ -395,9 +442,9 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     const aucunVisible = toutIgnore && tout && !provisoire ? [videIgnores(ignores.length)] : [];
     const informations = tout && panneau.informations.length > 0 ? [sectionDesInformations(analyse, panneau, contexte)] : [];
     const ignoresMontres = tout ? ignores : ignores.filter((constat) => elementDuConstat(constat) === choisi);
-    const visible = tout ? null : { cartes: montres.flatMap(correctionsDe), element: TEXTES.elementsDuPanneau.libelles[choisi] };
-    sommaireHote.replaceChildren(...(panneau.elements.length > 0 ? [creerSommaire(panneau.elements, choisi, choisir)] : []));
-    listeHote.replaceChildren(...(analyse.perimee ? [resultatDuLotEcrit(analyse)].filter((ligne): ligne is HTMLElement => ligne !== null) : []), ...corrections.cartes(appliquees), ...aucunVisible, ...enTete, ...sections, ...tenus, ...informations, ...aFaire.ignores(ignoresMontres, (lignes, nombre) => creerSectionGardes({
+    const visible = tout ? null : { cartes: montres.flatMap(cochablesDe), element: TEXTES.elementsDuPanneau.libelles[choisi] };
+    sommaireHote.replaceChildren(...(nombreDePoints(panneau) > 0 || choisi !== 'tout' ? [creerSommaire(panneau.elements, choisi, choisir)] : []));
+    listeHote.replaceChildren(...(analyse.perimee ? [resultatDuLotEcrit(analyse, montrerLesRegles)].filter((ligne): ligne is HTMLElement => ligne !== null) : []), ...corrections.cartes(appliquees), ...aucunVisible, ...enTete, ...sections, ...tenus, ...informations, ...aFaire.ignores(ignoresMontres, (lignes, nombre) => creerSectionGardes({
       ouverte: gardesOuverts, lignes, nombre,
       basculer: (suite) => {
         gardesOuverts = suite;
@@ -519,9 +566,15 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
       // Remplacer les enfants peut ramener le défilement à zéro : celui du panneau et de ses parents est rendu après le dessin.
       const defilements: Array<{ element: HTMLElement; haut: number; gauche: number }> = [];
       for (let element: HTMLElement | null = colonne; element; element = element.parentElement) defilements.push({ element, haut: element.scrollTop, gauche: element.scrollLeft });
+      const rendreLeFocus = retenirLeFocus(listeHote);
+      const enEcriture = etat.analyse !== null && etat.analyse.ecriture !== null;
+      if (enEcriture) defilementAvantLEcriture ??= defilements;
       pile.replaceChildren(...enfants());
       poserLesLiaisonsDansLaVue();
-      for (const { element, haut, gauche } of defilements) { element.scrollTop = haut; element.scrollLeft = gauche; }
+      const aRendre = enEcriture ? defilements : defilementAvantLEcriture ?? defilements;
+      if (!enEcriture) defilementAvantLEcriture = null;
+      for (const { element, haut, gauche } of aRendre) { element.scrollTop = haut; element.scrollLeft = gauche; }
+      rendreLeFocus();
     },
   };
 }

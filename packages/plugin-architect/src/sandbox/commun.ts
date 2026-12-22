@@ -63,19 +63,21 @@ export function ouvrirLaFenetre({ figma }: Contexte): Promise<Disposition> {
  * Les nœuds que le plugin vient de sélectionner. Le `selectionchange` qui suit
  * porte `origine: 'plugin'` ; tout autre changement porte `'figma'`.
  */
-let selectionDuPlugin: readonly string[] | null = null;
+let selectionDuPlugin: { readonly ids: readonly string[]; readonly durable: boolean } | null = null;
 
-export function retenirLaSelectionDuPlugin(ids: readonly string[]): void {
-  selectionDuPlugin = [...ids];
+/** `durable` : un changement de page suit, qui relit la sélection une seconde fois ; elle reste celle du plugin tant qu'elle ne change pas. */
+export function retenirLaSelectionDuPlugin(ids: readonly string[], durable = false): void {
+  selectionDuPlugin = { ids: [...ids], durable };
 }
 
-/** Qui a posé la sélection `ids` : le plugin si elle est celle qu'il vient de poser, une seule fois. */
+/** Qui a posé la sélection `ids` : le plugin si elle est celle qu'il vient de poser, une seule fois hors d'un changement de page. */
 export function origineDeLaSelection(ids: readonly string[]): 'plugin' | 'figma' {
   const retenue = selectionDuPlugin;
-  selectionDuPlugin = null;
-  if (retenue === null || retenue.length !== ids.length) return 'figma';
-  const posee = new Set(retenue);
-  return ids.every((id) => posee.has(id)) ? 'plugin' : 'figma';
+  if (retenue === null) return 'figma';
+  const posee = new Set(retenue.ids);
+  const meme = retenue.ids.length === ids.length && ids.every((id) => posee.has(id));
+  if (!meme || !retenue.durable) selectionDuPlugin = null;
+  return meme ? 'plugin' : 'figma';
 }
 
 /** Envoie la sélection à l'interface et rend ce qu'elle désigne, pour les règles de péremption. */

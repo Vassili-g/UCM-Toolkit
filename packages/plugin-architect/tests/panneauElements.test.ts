@@ -150,21 +150,24 @@ test('chaque élément a un signe du kit', () => {
   for (const signe of Object.values(SIGNE_DE_L_ELEMENT)) assert.ok(SIGNES.some((candidat) => candidat.id === signe), signe);
 });
 
-test('une question répondue garde son groupe de questions, rangé avec son élément, sans changer les points', () => {
+test('une question répondue garde sa carte, avec la correction tirée, sans carte de correction ni point de plus', () => {
   const question = constatsAlert.find((constat) => constat.question);
   assert.ok(question?.question);
   const reponse = { id: 'rep:1', sorte: 'liaison' as const, cible: { layer: question.layers[0], champ: 'fills' }, avant: null, apres: { nom: 'alert/colors/info/standard/title' }, aRelire: { regle: 'r', avant: null } };
-  const jeu = constatsAlert.map((constat) => (constat === question ? { ...constat, correction: reponse } : constat));
-  const sans = elementsDuPanneau(jeu, { ...contexte, constats: jeu });
-  const avec = elementsDuPanneau(jeu, { ...contexte, constats: jeu }, { reponses: { [question.question.id]: reponse } });
+  const sans = elementsDuPanneau(constatsAlert, contexte);
+  const avec = elementsDuPanneau(constatsAlert, contexte, { reponses: { [question.question.id]: reponse } });
   const couleurs = (panneau: typeof sans) => panneau.elements.find((element) => element.id === 'couleurs')!;
-  // Sans la réponse, la question disparaît de la liste des questions ; avec elle, sa ligne de réponse reste.
-  assert.equal(couleurs(sans).questions.length, 2);
-  assert.equal(couleurs(avec).questions.length, 3);
-  assert.equal(couleurs(avec).questions.some((groupe) => groupe.cartes.some((carte) => carte.id === question.question!.id)), true);
-  // La correction de la réponse est une carte de corrections ; les points ne comptent le constat qu'une fois.
-  assert.equal(couleurs(avec).points, 14);
+  assert.equal(couleurs(avec).questions.length, couleurs(sans).questions.length);
+  const groupe = couleurs(avec).questions.find(({ carte }) => carte.id === question.question!.id)!;
+  assert.deepEqual(groupe.effet?.lignes.map(({ id }) => id), ['rep:1']);
+  assert.equal(couleurs(avec).corrections.length, couleurs(sans).corrections.length);
   assert.equal(couleurs(avec).points, couleurs(sans).points);
+  // Écrite, la carte reste tant que la ligne du lot tient, et ne compte plus.
+  const ecrite = elementsDuPanneau(constatsAlert, contexte, { reponses: { [question.question.id]: reponse }, ecrites: new Set(['rep:1']), montrerLesEcrites: true });
+  assert.equal(couleurs(ecrite).points, couleurs(sans).points - 1);
+  assert.equal(couleurs(ecrite).questions.find(({ carte }) => carte.id === question.question!.id)?.effet?.appliquee, true);
+  const relue = elementsDuPanneau(constatsAlert, contexte, { reponses: { [question.question.id]: reponse }, ecrites: new Set(['rep:1']) });
+  assert.equal(couleurs(relue).questions.length, couleurs(sans).questions.length - 1);
 });
 
 test('la préparation et le composant sans token sont des points de « Tokens du composant »', () => {

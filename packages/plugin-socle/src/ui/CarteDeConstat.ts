@@ -13,7 +13,7 @@
 import type { ActionDeCarte, CarteDeConstat, EtatDeCarte, GabaritDeCarte, TypeDAlerte } from '@ucm-kit/core/referentiel';
 import { creerGravite, marquerDuTon, poserTon } from './Alerte';
 import { createButton } from './Button';
-import { creerEncartDeCarte, tientEnColonnes, type MesureDeEncart } from './EncartDeCarte';
+import { creerEncartsDeCarte, tientEnColonnes, type MesureDeEncart } from './EncartDeCarte';
 import { creerListeDeMention, creerMention, creerSigneDeMention } from './Mention';
 import { rendreLesMorceaux } from './Morceaux';
 import { glypheDe } from './Signe';
@@ -291,7 +291,7 @@ export function creerCarteDeConstat(carte: CarteDeConstat, gestes: GestesDeCarte
   racine.append(creerContexte(carte, textes));
   const quoi = creerQuoi(carte);
   if (quoi !== null) racine.append(quoi);
-  if (carte.encart !== undefined) racine.append(creerEncartDeCarte(carte.encart, gestesDuRendu, textes, mesure));
+  if (carte.encart !== undefined) racine.append(...creerEncartsDeCarte(carte.encart, gestesDuRendu, textes, mesure));
   const geste = creerGeste(carte);
   if (geste !== null) racine.append(geste);
   const actions = creerActions(carte, gestesDuRendu, textes);
