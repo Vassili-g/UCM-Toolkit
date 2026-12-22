@@ -191,7 +191,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       designations = new Map([
         ...creations,
         ...crans.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.variable] as const)),
-        ...modes.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, carte.variable] as const)),
+        ...modes.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.variable ?? carte.variable] as const)),
         ...scopes.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.avant] as const)),
         ...styles.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, carte.style] as const)),
       ]);

@@ -25,7 +25,7 @@ import { ACTIONS_DE_CARTE, carteDeGarde, sansRepetition } from '../ignores/carte
 import { TEXTES } from '../textes';
 import { TEXTES_STYLES_LIES as TEXTES_LIES } from '../textes/stylesLies';
 import {
-  morceauxCites, nomDesCibles, phraseDesCibles, phraseDuTexteAvecEspace, segmentsQuiChangent,
+  morceauxCites, nomDesCibles, phraseDesCibles, phraseDuTexteAvecEspace, regrouperLesAliasAttendus, segmentsQuiChangent,
   type CarteDeCrans, type CarteDeModes, type CarteDeScopes, type CarteDeVariables, type ChoixDeCarte, type ConstatAFaire, type MorceauDeLieu,
 } from './lecture';
 import { mentionDeStyle } from './stylesEnDur';
@@ -209,7 +209,7 @@ export function carteDeConstatDeStructure(constat: ConstatAFaire, options: Optio
     const style = constat.lieu.find((morceau): morceau is { readonly style: string } => typeof morceau === 'object' && 'style' in morceau);
     const nom = constat.variable?.nom ?? style?.style ?? '';
     const A = TEXTES.aliasAttendu;
-    const [libelle, nomAccessible] = constat.ecart === 'alias' ? [A.garderTelQuel, A.garderTelQuelPour(nom)] : constat.ecart === 'lien' ? [T.garderCeLien, T.garderCeLienPour(nom)]
+    const [libelle, nomAccessible] = constat.ecart === 'alias' ? [A.garderTelQuel, constat.variables.length > 1 ? A.garderTelQuelLesVariables(constat.variables.length) : A.garderTelQuelPour(nom)] : constat.ecart === 'lien' ? [T.garderCeLien, T.garderCeLienPour(nom)]
       : constat.ecart === 'transparente' ? [TEXTES.couleurTransparente.garder, TEXTES.couleurTransparente.garderPour(nom)] : constat.ecart === 'espace' ? [E.garderCetteEspace, E.garderCetteEspacePour(nom)] : [T.garderCetteDifference, T.garderCetteDifferencePour(nom)];
     // Garder est l'action principale d'une carte sans Choisir, comme celui de P22 ; Ouvrir la fiche reste à côté.
     const ajouter = constat.ecart === 'transparente' ? actions.unshift.bind(actions) : actions.push.bind(actions);
@@ -411,19 +411,21 @@ function carteDUnAliasAttendu(carte: CarteDeModes, options: OptionsDeCorrection)
   const T = TEXTES.aliasAttendu;
   const { constat, collection, cibles, couleur } = carte.aliasAttendu!;
   const regle = T.regle(couleur);
-  const saisis = carte.lignes.map(({ mode }) => mode ?? '');
+  const saisis = [...new Set(carte.lignes.map(({ mode }) => mode ?? ''))];
+  // Une carte réunie (P58, 3.9) a une ligne par variable et par mode : la ligne nomme la variable, puis le mode.
+  const nombre = new Set(carte.lignes.flatMap(({ variable }) => (variable === undefined ? [] : [variable]))).size;
   const lignes = carte.lignes.map((ligne): LigneDeValeurs => ({
     id: ligne.id,
-    qui: [morceauTexte(ligne.mode ?? '')],
+    qui: nombre > 1 ? [morceauMention(variableDuNom(ligne.variable ?? carte.variable, { horsUcm: true })), morceauTexte(`${TEXTES.virgule}${ligne.mode ?? ''}`)] : [morceauTexte(ligne.mode ?? '')],
     avant: [morceauMention(mentionDeValeurEnDur(ligne.avant))],
     apres: [morceauMention(variableDuNom(ligne.apres, { horsUcm: true }))],
     ...coche(ligne.id, options),
   }));
   return sansRepetition({
-    id: carte.cle, tete: { gabarit: 'correction' }, ou: [variableDuNom(carte.variable, { horsUcm: true })],
-    quoi: [morceauTexte(T.saisie(couleur, saisis)), morceauTexte(` ${regle.debut}`), citerLeChemin(collection, true), morceauTexte(regle.milieu), ...phraseDesCibles(cibles).map((morceau) => typeof morceau === 'string' ? morceauTexte(morceau) : citerLeChemin('chemin' in morceau ? morceau.chemin : '', true)), morceauTexte(regle.fin)],
-    consequence: [morceauTexte(T.gesteSaisie(nomDesCibles(cibles), saisis.length))],
-    encart: encartDeValeurs(lignes, T.colonneMode, options),
+    id: carte.cle, tete: { gabarit: 'correction' }, ou: nombre > 1 ? [] : [variableDuNom(carte.variable, { horsUcm: true })],
+    quoi: [morceauTexte(nombre > 1 ? T.saisiePlurielle(couleur, nombre, saisis) : T.saisie(couleur, saisis)), morceauTexte(` ${regle.debut}`), citerLeChemin(collection, true), morceauTexte(regle.milieu), ...phraseDesCibles(cibles).map((morceau) => typeof morceau === 'string' ? morceauTexte(morceau) : citerLeChemin('chemin' in morceau ? morceau.chemin : '', true)), morceauTexte(regle.fin)],
+    consequence: [morceauTexte((nombre > 1 ? T.gesteSaisiePluriel : T.gesteSaisie)(nomDesCibles(cibles), saisis.length))],
+    encart: encartDeValeurs(lignes, nombre > 1 ? T.colonneVariableEtMode : T.colonneMode, options),
   });
 }
 
@@ -527,14 +529,35 @@ export function carteDeStyleLie(carte: CarteDeStyleLie, options: OptionsDeCorrec
 }
 
 
-/** Les cartes d'alias attendus partagent leurs intertitres, avec ou sans correction. */
-export function grouperLesAliasAttendus(entrees: readonly { constat: Constat; carte: CarteDeSection }[]): CarteDeSection[] {
-  const groupes = new Map<string, typeof entrees[number][]>();
+/** Une carte d'alias attendu, le constat qui l'ouvre et le nombre de variables qu'elle réunit (une seule si absent). */
+export interface EntreeDAliasAttendu {
+  readonly constat: Constat;
+  readonly carte: CarteDeSection;
+  readonly nombre?: number;
+}
+
+/**
+ * Les cartes d'alias attendus que `constats` ouvre, avec le nombre de variables de chacune. Les cartes sont lues avec le regroupement : celle d'un groupe
+ * porte l'identifiant de son premier constat, les autres constats du groupe n'ont pas de carte à eux.
+ */
+export function entreesDAliasAttendus(constats: readonly Constat[], cartes: readonly CarteDeSection[]): EntreeDAliasAttendu[] {
+  const parCle = new Map(cartes.map((carte) => [carte.cle, carte]));
+  const groupes = regrouperLesAliasAttendus(constats);
+  return constats.flatMap((constat) => {
+    const carte = parCle.get(constat.id);
+    return carte === undefined ? [] : [{ constat, carte, nombre: groupes.get(constat.id)?.length ?? 1 }];
+  });
+}
+
+/** Les cartes d'alias attendus partagent leurs intertitres, avec ou sans correction ; l'intertitre compte les variables, qu'une carte en réunisse une ou plusieurs. */
+export function grouperLesAliasAttendus(entrees: readonly EntreeDAliasAttendu[]): CarteDeSection[] {
+  const groupes = new Map<string, EntreeDAliasAttendu[]>();
   for (const entree of entrees) {
     const { collection, modes, modesAilleurs } = entree.constat.faits;
     const cle = JSON.stringify([collection, modes, modesAilleurs]);
     groupes.set(cle, [...(groupes.get(cle) ?? []), entree]);
   }
+  const variablesDe = (groupe: readonly EntreeDAliasAttendu[]): number => groupe.reduce((total, { nombre }) => total + (nombre ?? 1), 0);
   const rangs = (groupe: typeof entrees): number[] => {
     const faits = groupe[0].constat.faits;
     const ordre = String(faits.ordreDesModes ?? '').split(', ');
@@ -546,8 +569,8 @@ export function grouperLesAliasAttendus(entrees: readonly { constat: Constat; ca
     for (let i = 0; i < Math.min(aa.length, bb.length); i++) if (aa[i] !== bb[i]) return aa[i] - bb[i];
     return aa.length - bb.length;
   };
-  return [...groupes.entries()].sort(([, a], [, b]) => b.length - a.length || comparer(a, b)).flatMap(([cle, groupe]) => [
-    { cle: `alias-modes:${cle}`, intertitre: true, creer: () => creerIntertitre(TEXTES.aliasAttendu.intertitre(String(groupe[0].constat.faits.modes ?? '').split(', ').filter(Boolean), String(groupe[0].constat.faits.modesAilleurs ?? '').split(', ').filter(Boolean), groupe.length)) },
+  return [...groupes.entries()].sort(([, a], [, b]) => variablesDe(b) - variablesDe(a) || comparer(a, b)).flatMap(([cle, groupe]) => [
+    { cle: `alias-modes:${cle}`, intertitre: true, creer: () => creerIntertitre(TEXTES.aliasAttendu.intertitre(String(groupe[0].constat.faits.modes ?? '').split(', ').filter(Boolean), String(groupe[0].constat.faits.modesAilleurs ?? '').split(', ').filter(Boolean), variablesDe(groupe))) },
     ...groupe.map(({ carte }) => carte),
   ]);
 }

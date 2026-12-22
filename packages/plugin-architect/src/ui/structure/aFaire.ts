@@ -176,9 +176,9 @@ export function monterAFaire(
       justifications = ignores?.justifications ?? {};
       justificationsDesRoles = ignores?.justificationsDesRoles ?? {};
       posees = [];
-      alias = (constats ?? []).filter((c) => c.constat?.faits.genre === 'alias-attendu').map((constat) => ({ cle: constat.id, question: questions.has(constat.id), creer: () => suivre(() => dessinerLaCarte(constat, questions.has(constat.id))) }));
+      alias = (constats ?? []).filter((c) => c.aliasAttendu === true).map((constat) => ({ cle: constat.id, question: questions.has(constat.id), creer: () => suivre(() => dessinerLaCarte(constat, questions.has(constat.id))) }));
       for (const groupe of GROUPES_DES_CARTES) {
-        const duGroupe = (constats ?? []).filter((constat) => constat.groupe === groupe && (!aliasARegrouper || constat.constat?.faits.genre !== 'alias-attendu'));
+        const duGroupe = (constats ?? []).filter((constat) => constat.groupe === groupe && (!aliasARegrouper || constat.aliasAttendu !== true));
         lignes[groupe]?.poser(duGroupe.map((constat): CarteDeSection => ({
           cle: constat.id,
           question: questions.has(constat.id),

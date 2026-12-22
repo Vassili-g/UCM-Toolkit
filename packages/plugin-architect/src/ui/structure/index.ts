@@ -19,7 +19,7 @@ import { TEXTES } from '../textes';
 import { monterLePied } from '../tokens/cochage';
 import { monterAFaire } from './aFaire';
 import { rendreLesMorceaux } from 'ucm-plugin-socle/src/ui/Morceaux';
-import { enMorceaux, grouperLesAliasAttendus } from './carte';
+import { entreesDAliasAttendus, enMorceaux, grouperLesAliasAttendus } from './carte';
 import { creerHoteDeCartes } from '../virtualisation';
 import { monterLesCorrections } from './corrections';
 import { GROUPES_DES_CARTES, lireLInformationDuTheme, lireLesConstats, lireLesCorrections, type GroupeDeConstat, type Noms } from './lecture';
@@ -162,17 +162,13 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
   });
 
   function rendre(): void {
-    const constats = recu ? lireLesConstats(recu.constats, noms) : null;
+    const constats = recu ? lireLesConstats(recu.constats, noms, true) : null;
     const questions = new Set(recu?.constats.filter((constat) => constat.question).map(({ id }) => id));
     aFaire.poser(constats, recu ? { constats: lireLesConstats(recu.ignores.constats, noms), roles: recu.ignores.roles, gardes: [...lireLesConstats(recu.ignores.gardes ?? [], noms), ...lireLesStylesGardes(recu.ignores.gardes ?? [])] } : undefined, questions);
     stylesEnDur.poser(recu?.constats ?? []);
     surLesStyles?.(recu?.constats ?? []);
-    corrections.poser(recu ? lireLesCorrections(recu.corrections, noms, recu.constats) : null);
-    const cartesDAlias = new Map([...aFaire.cartesDAlias(), ...corrections.cartesDAlias()].map((carte) => [carte.cle, carte]));
-    aliasGroupes.poser(grouperLesAliasAttendus((recu?.constats ?? []).flatMap((constat) => {
-      const carte = cartesDAlias.get(constat.id);
-      return carte ? [{ constat, carte }] : [];
-    })), true);
+    corrections.poser(recu ? lireLesCorrections(recu.corrections, noms, recu.constats, true) : null);
+    aliasGroupes.poser(grouperLesAliasAttendus(entreesDAliasAttendus(recu?.constats ?? [], [...aFaire.cartesDAlias(), ...corrections.cartesDAlias()])), true);
     const information = recu ? lireLInformationDuTheme(recu.constats) : null;
     hoteDeLInformation.hidden = information === null;
     if (information === null) hoteDeLInformation.replaceChildren();

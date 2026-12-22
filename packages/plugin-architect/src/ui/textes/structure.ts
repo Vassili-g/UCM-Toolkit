@@ -68,6 +68,15 @@ export const TEXTES_STRUCTURE = {
     }),
     gesteSaisie: (collection: string, nombre: number): string => `Remplacez la valeur par un alias de ${collection} ${dansChacunDe(nombre)}`,
     gesteAilleurs: (collection: string, nombre: number): string => `Remplacez l’alias par un alias de ${collection} ${dansChacunDe(nombre)}`,
+    // Une carte qui réunit les variables d'une même règle et des mêmes modes (P58, 3.9) : la phrase du constat au pluriel, avec le nombre de variables.
+    saisiePlurielle: (couleur: boolean, nombre: number, modes: readonly string[]): string => `Ces ${nombre} ${couleur ? 'couleurs ont' : 'variables ont'} une valeur saisie directement ${dansLesModes(modes)}.`,
+    ailleursPlurielle: (couleur: boolean, nombre: number, modes: readonly string[], cibles: readonly string[]): string => `Ces ${nombre} ${couleur ? 'couleurs sont des alias' : 'variables sont des alias'} de variables hors de ${liste(cibles.map((cible) => `\`${cible}\``))} ${dansLesModes(modes)}.`,
+    gesteSaisiePluriel: (collection: string, nombre: number): string => `Remplacez chaque valeur par un alias de ${collection} ${dansChacunDe(nombre)}`,
+    gesteAilleursPluriel: (collection: string, nombre: number): string => `Remplacez chaque alias par un alias de ${collection} ${dansChacunDe(nombre)}`,
+    ouGarderPluriel: ' ou cliquez sur « Garder tel quel » si ces valeurs sont voulues',
+    garderPluriel: 'Cliquez sur « Garder tel quel » si ces valeurs sont voulues',
+    garderTelQuelLesVariables: (nombre: number): string => `Garder tel quel : ${variables(nombre)}`,
+    colonneVariableEtMode: 'Variable et mode',
     // Garder tel quel (P58, 3.3) : la carte sans correction ni question. Textes proposés, à valider.
     garderTelQuel: 'Garder tel quel',
     garderTelQuelPour: (nom: string): string => `Garder tel quel : ${nom}`,
