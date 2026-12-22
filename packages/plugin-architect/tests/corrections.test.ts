@@ -11,7 +11,7 @@ import type { IdentiteDAnalyse } from '../src/messages/commun';
 import {
   commencerUneAnalyse, correctionsDeLAnalyse, prendreLaPlaceDUneEcriture, reinitialiserLAnalyse, retenirLesCorrections, surChangementDuDocument, traiterAvec as traiterAnalyse,
 } from '../src/sandbox/analyse';
-import { origineDeLaSelection } from '../src/sandbox/commun';
+import { origineDeLaSelection, retenirLaSelectionDuPlugin } from '../src/sandbox/commun';
 import type { Contexte } from '../src/sandbox/contexte';
 import { resumeDuLot, traiterAvec, type Ecritures } from '../src/sandbox/corrections';
 import { atelierDEcriture } from './figmaDeTest';
@@ -41,9 +41,12 @@ function ecritures(sur: { refusees?: Record<string, string>; leve?: boolean; att
       lots.push(corrections.map((c) => c.id));
       await sur.attente;
       if (sur.leve) throw new Error('Figma refuse');
+      const ecrites = corrections.filter((c) => !sur.refusees?.[c.id]);
+      const regles = ecrites.filter((c) => c.sorte === 'regles');
       return {
-        ecrites: corrections.filter((c) => !sur.refusees?.[c.id]).map((c) => c.id),
+        ecrites: ecrites.map((c) => c.id),
         sautees: corrections.filter((c) => sur.refusees?.[c.id]).map((c) => ({ id: c.id, motif: sur.refusees?.[c.id] as 'erreur' })),
+        ...(regles.length > 0 ? { blocs: regles.map(() => bloc('cree')) } : {}),
       };
     },
     async selectionner(layers) {
@@ -58,6 +61,16 @@ const deType = <T extends PluginMessage['type']>(envoyes: PluginMessage[], type:
 
 beforeEach(() => reinitialiserLAnalyse());
 
+test('montrer un bloc de règles ne dépend pas de l’analyse courante', async () => {
+  const b = banc();
+  const e = ecritures();
+  const montres: Array<readonly string[]> = [];
+  const perimee = { sujet: 'Alert', generation: 99 };
+  await traiterAvec({ ...e.doubles, montrerLesRegles: async (composants) => montres.push(composants) })({ type: 'selectionner', analyse: perimee, layers: [], blocsDeRegles: ['1:2'] }, b.contexte);
+  assert.deepEqual(montres, [['1:2']]);
+  assert.deepEqual(e.selections, []);
+});
+
 test('les liaisons et les règles de l’analyse courante s’écrivent, puis perime ecriture', async () => {
   const b = banc();
   const e = ecritures();
@@ -65,7 +78,7 @@ test('les liaisons et les règles de l’analyse courante s’écrivent, puis pe
   await traiterAvec(e.doubles)({ type: 'appliquer-corrections', analyse, ids: ['l1', 'r1', 'l2'] }, b.contexte);
   assert.deepEqual(e.lots, [['l1', 'r1', 'l2']]);
   assert.deepEqual(b.envoyes, [
-    { type: 'corrections-appliquees', analyse, ecrites: 3, sautees: [], resume: '2 layers liés, 1 instance de règles créée' },
+    { type: 'corrections-appliquees', analyse, ecrites: 3, sautees: [], blocs: ['1:Jauge'], resume: '2 layers liés, 1 bloc de règles créé' },
     { type: 'perime', analyse, cause: 'ecriture' },
   ]);
 });
@@ -104,7 +117,7 @@ test('une correction delier (C93) entre dans le lot et se compte à part des lia
   const [rendu] = deType(b.envoyes, 'corrections-appliquees');
   assert.equal(rendu.ecrites, 3);
   assert.equal(rendu.resume, '1 layer lié, 2 liaisons sans effet retirées');
-  assert.equal(resumeDuLot(0, 0, [], 0, 0, 1), '1 liaison sans effet retirée');
+  assert.equal(resumeDuLot(0, [], [], 0, 0, 1), '1 liaison sans effet retirée');
 });
 
 test('les sautées du lot sont rendues avec leur motif, comptées dans le résumé', async () => {
@@ -228,19 +241,25 @@ test('une analyse retient les corrections de ses constats, par identifiant', asy
   assert.deepEqual([...(retenues ?? new Map()).keys()], ['regles:creer:jeu-Alert']);
 });
 
+const bloc = (sorte: 'cree' | 'rempli' | 'ajoute', nom = 'Jauge', regles = 3) => ({ composant: `1:${nom}`, nom, sorte, regles });
+
 test('resume : les variantes de la ligne de réussite', () => {
-  assert.equal(resumeDuLot(8, 1, []), '8 layers liés, 1 instance de règles créée');
-  assert.equal(resumeDuLot(1, 0, []), '1 layer lié');
-  assert.equal(resumeDuLot(0, 1, []), '1 instance de règles créée');
-  assert.equal(resumeDuLot(0, 0, []), 'Aucune correction écrite');
-  assert.equal(resumeDuLot(2, 0, [{ motif: 'erreur' }]), '2 layers liés. 1 correction sautée : 1 car Figma a refusé l’écriture.');
-  assert.equal(resumeDuLot(0, 0, [{ motif: 'non-pris-en-charge' }, { motif: 'non-pris-en-charge' }]), 'Aucune correction écrite. 2 corrections sautées : 2 car ce genre de correction n’est pas encore pris en charge.');
-  assert.equal(resumeDuLot(1, 0, [{ motif: 'non-ucm' }, { motif: 'instance-remplie' }]), '1 layer lié. 2 corrections sautées : 1 car le fichier ne déclare plus UCM, 1 car l’instance de règles contient déjà des règles.');
+  assert.equal(resumeDuLot(8, [bloc('cree')], []), '8 layers liés, 1 bloc de règles créé');
+  assert.equal(resumeDuLot(1, [], []), '1 layer lié');
+  assert.equal(resumeDuLot(0, [bloc('cree')], []), '1 bloc de règles créé');
+  assert.equal(resumeDuLot(0, [bloc('cree'), bloc('cree'), bloc('rempli')], []), '2 blocs de règles créés, 1 bloc de règles rempli');
+  assert.equal(resumeDuLot(0, [bloc('ajoute', 'Jauge', 1)], []), '1 règle ajoutée au bloc de règles de Jauge');
+  assert.equal(resumeDuLot(0, [bloc('ajoute', '.Curseur', 2)], []), '2 règles ajoutées au bloc de règles de .Curseur');
+  assert.equal(resumeDuLot(0, [bloc('ajoute', 'Jauge', 2), bloc('ajoute', '.Curseur', 1)], []), '3 règles ajoutées aux blocs de règles de Jauge et .Curseur');
+  assert.equal(resumeDuLot(0, [], []), 'Aucune correction écrite');
+  assert.equal(resumeDuLot(2, [], [{ motif: 'erreur' }]), '2 layers liés. 1 correction sautée : 1 car Figma a refusé l’écriture.');
+  assert.equal(resumeDuLot(0, [], [{ motif: 'non-pris-en-charge' }, { motif: 'non-pris-en-charge' }]), 'Aucune correction écrite. 2 corrections sautées : 2 car ce genre de correction n’est pas encore pris en charge.');
+  assert.equal(resumeDuLot(1, [], [{ motif: 'non-ucm' }, { motif: 'instance-remplie' }]), '1 layer lié. 2 corrections sautées : 1 car le fichier ne déclare plus UCM, 1 car l’instance de règles contient déjà des règles.');
 });
 
 test('le résumé nomme les instances restées après une création interrompue', () => {
-  assert.ok(resumeDuLot(0, 0, [{ motif: 'conteneur-reste' }]).endsWith('La création s’est interrompue. Une instance de règles créée pendant la tentative est restée : supprimez-la, puis recommencez.'));
-  assert.ok(resumeDuLot(0, 0, [{ motif: 'conteneur-reste', instancesRestantes: 2 } as never]).endsWith('La création s’est interrompue. 2 instances de règles créées pendant la tentative sont restées : supprimez-les, puis recommencez.'));
+  assert.ok(resumeDuLot(0, [], [{ motif: 'conteneur-reste' }]).endsWith('La création s’est interrompue. Une instance de règles créée pendant la tentative est restée : supprimez-la, puis recommencez.'));
+  assert.ok(resumeDuLot(0, [], [{ motif: 'conteneur-reste', instancesRestantes: 2 } as never]).endsWith('La création s’est interrompue. 2 instances de règles créées pendant la tentative sont restées : supprimez-les, puis recommencez.'));
 });
 
 test('selectionner : une identité périmée est ignorée, la courante passe', async () => {
@@ -286,7 +305,6 @@ test('selectionnerLesLayers : le calque peint par une surcharge se sélectionne 
 test('selectionnerLesLayers : un centrage refusé ne change ni la sélection posée ni le résultat, et le selectionchange reste celui du plugin', async () => {
   const a = atelierDEcriture({ refusees: new Set(['centrage']) });
   const un = a.layer('1:1', 'FRAME');
-  const { retenirLaSelectionDuPlugin } = await import('../src/sandbox/commun');
   const posees = await selectionnerLesLayers(['1:1'], retenirLaSelectionDuPlugin, a.api as unknown as ApiDeSelection);
   assert.deepEqual(posees, ['1:1']);
   assert.deepEqual(a.selection(), [un]);
@@ -310,7 +328,6 @@ test('selectionnerLesLayers : aucun layer restant, la sélection ne change pas',
 test('la sélection posée par le domaine est reconnue comme celle du plugin, une seule fois', async () => {
   const a = atelierDEcriture();
   a.layer('1:1', 'FRAME');
-  const { retenirLaSelectionDuPlugin } = await import('../src/sandbox/commun');
   await selectionnerLesLayers(['1:1'], retenirLaSelectionDuPlugin, a.api as unknown as ApiDeSelection);
   assert.equal(origineDeLaSelection(['1:1']), 'plugin');
   assert.equal(origineDeLaSelection(['1:1']), 'figma');
@@ -403,4 +420,26 @@ test('servir-de-modele pendant une opération rend occupe', async () => {
   assert.deepEqual(deType(b.envoyes, 'occupe'), [{ type: 'occupe', analyse }]);
   assert.deepEqual(deType(b.envoyes, 'modele-propose'), []);
   if ('liberer' in place) place.liberer();
+});
+
+test('avec changerDePage, la sélection mène à la page du bloc et reste celle du plugin après les deux événements', async () => {
+  const page = (id: string) => ({ id, type: 'PAGE', parent: null, selection: [] as unknown[] });
+  const [courante, autre] = [page('0:1'), page('0:2')];
+  const bloc = { id: '9:1', type: 'INSTANCE', parent: autre };
+  const visitees: string[] = [];
+  const api = {
+    currentPage: courante,
+    viewport: { scrollAndZoomIntoView() {} },
+    async getNodeByIdAsync() { return bloc; },
+    async setCurrentPageAsync(cible: typeof autre) { visitees.push(cible.id); api.currentPage = cible; },
+  };
+  assert.deepEqual(await selectionnerLesLayers(['9:1'], (ids) => retenirLaSelectionDuPlugin(ids, true), api as unknown as ApiDeSelection), []);
+  const posees = await selectionnerLesLayers(['9:1'], (ids) => retenirLaSelectionDuPlugin(ids, true), api as unknown as ApiDeSelection, { changerDePage: true });
+  assert.deepEqual(posees, ['9:1']);
+  assert.deepEqual(visitees, ['0:2']);
+  assert.deepEqual(autre.selection, [bloc]);
+  assert.equal(origineDeLaSelection(['9:1']), 'plugin');
+  assert.equal(origineDeLaSelection(['9:1']), 'plugin');
+  assert.equal(origineDeLaSelection(['1:1']), 'figma');
+  assert.equal(origineDeLaSelection(['9:1']), 'figma');
 });

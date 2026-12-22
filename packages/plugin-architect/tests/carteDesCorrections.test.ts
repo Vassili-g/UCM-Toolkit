@@ -201,7 +201,7 @@ function monter(): Banc {
   recevoirUneAnalyse(etat, { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats: A4, lecture: null, variants: JAUGE, sansTokens: false });
   const cartes = cartesDeCorrections(A4, CONTEXTE_JAUGE);
   const envois: Banc['envois'] = [];
-  const corrections = monterLesCorrections({ appliquer: (ids, liaisons) => envois.push({ ids, liaisons }), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
+  const corrections = monterLesCorrections({ appliquer: (ids, liaisons) => envois.push({ ids, liaisons }), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, montrerLesRegles() {}, auChangement() {} });
   corrections.poser({ analyse: etat.analyse!, contexte: CONTEXTE_JAUGE, cartes });
   corrections.commencer();
   const hote = comme(document.createElement('div'));
@@ -269,7 +269,7 @@ test('Appliquer d’une analyse périmée ne part pas : la case et le bouton son
   recevoirUneAnalyse(etat, { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats: A4, lecture: null, variants: JAUGE, sansTokens: false });
   const cartes = cartesDeCorrections(A4, CONTEXTE_JAUGE);
   const envois: string[][] = [];
-  const corrections = monterLesCorrections({ appliquer: (ids) => envois.push([...ids]), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
+  const corrections = monterLesCorrections({ appliquer: (ids) => envois.push([...ids]), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, montrerLesRegles() {}, auChangement() {} });
   corrections.poser({ analyse: { ...etat.analyse!, perimee: true, cause: 'document' }, contexte: CONTEXTE_JAUGE, cartes });
   corrections.commencer();
   const rendue = comme(corrections.cartes(cartes)[0]);

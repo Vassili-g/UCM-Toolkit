@@ -345,6 +345,19 @@ ETATS.push(
   },
 );
 
+/* P58, 9.2 à 9.5 : les cartes d'alias d'un fichier en structure libre, sorties des vrais contrôles du kit. */
+const enLibre = require('../structure/libre.cjs');
+ETATS.push({
+  id: 't-alias-libre', titre: 'Tokens, alias en structure libre', quand: 'Le designer ouvre Constats sur un fichier libre : un composant aux couleurs saisies, une variable qui cite l’autre mode, une valeur que 13 teintes portent.',
+  regarder: 'Dans Alias, une seule carte pour les deux dossiers de bouton, aux lignes cochées ; la carte de lien dit le mode sombre, le dossier clair cité et la part des alias qui suivent leur mode ; la ligne de lien/texte dit le contraste perdu avec lien/fond et arrive décochée ; la carte du séparateur dit « 13 variables de teintes » sans les lister et n’a aucun radio.',
+  existe: true,
+  atteinte: [
+    preferences(), releve(enLibre.releveLibre()),
+    { message: { type: 'declaration', architecture: 'libre' } }, { message: messages.initial(true) }, { message: messages.bilan(1, { ...bilans.rienAFaire, architecture: 'libre' }) },
+    { message: enLibre.reponse, attendre: '#panneau-a-appliquer .structure-liste .carte-constat' },
+  ],
+});
+
 /*
  * Lots E4b et E4c. Une lecture qui n'aboutit pas le dit ; chaque motif de saut a sa phrase ; un constat de scopes sans sa proposition
  * garde sa carte ; le rôle écrit deux fois se fusionne en choisissant « Garder … » puis Choisir.

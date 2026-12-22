@@ -178,7 +178,7 @@ const modele: ModeleDeRegles = { nom: 'Alert', sections: [] };
 /** La correction « créer » d'un composant 3:3, et un port de règles dont seule la création varie d'un test à l'autre. */
 const correctionDeCreation: Correction = { id: 'regles:creer:3:3', sorte: 'regles', cible: { layer: '3:3' }, avant: null, apres: { nom: 'creer' }, aRelire: { regle: 'regles', avant: null } };
 const portDeCreation = (creer: PortDEcritureDesRegles['creer']): PortDEcritureDesRegles => ({
-  composant: async () => ({ id: '3:3' } as ComponentSetNode),
+  composant: async () => ({ id: '3:3', name: 'Boite' } as ComponentSetNode),
   releve: async () => releveVide(),
   resoudre: async () => ({ sources: {} as SourcesDeCreation, refus: null }),
   presentes: async () => new Set(),
@@ -198,7 +198,7 @@ test('un lot : liaisons et règles écrites, puis un seul commitUndo, après tou
     regles,
     liaison('c2', { layer: '1:2', champ: 'fills', indice: 0 }),
   ], { modeles: new Map([[regles.id, modele]]), portDeRegles: port }, a.api);
-  assert.deepEqual(rendu, { ecrites: ['c1', 'c2', regles.id], sautees: [] });
+  assert.deepEqual(rendu, { ecrites: ['c1', 'c2', regles.id], sautees: [], blocs: [{ composant: '3:3', nom: 'Boite', sorte: 'cree', regles: 0 }] });
   assert.equal(a.journal.filter((ligne) => ligne === 'commitUndo').length, 1);
   assert.equal(a.journal[a.journal.length - 1], 'commitUndo');
   assert.ok(a.journal.includes('regles'));

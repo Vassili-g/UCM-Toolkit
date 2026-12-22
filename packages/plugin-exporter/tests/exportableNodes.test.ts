@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { contientUneInstanceRendue, getAllNodes, getAllNodesParEtapes } from 'ucm-plugin-socle/src/composant/contract/exportableNodes';
+import { avecArretAuxPieces, contientUneInstanceRendue, getAllNodes, getAllNodesParEtapes } from 'ucm-plugin-socle/src/composant/contract/exportableNodes';
 import { localisationsDe, partiesDe, raisonsSansNode } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import { abandonnerLaMesure, fermerLaMesure, ouvrirLaMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { textSlots } from 'ucm-plugin-socle/src/composant/contract/extractVariantTypography';
@@ -441,4 +441,16 @@ test('un calcul de filtre interrompu ne range rien', async () => {
     compteurs = fermerLaMesure('')!.compteurs;
   } finally { abandonnerLaMesure(); }
   assert.equal(compteurs.parcoursFiltresReutilises, 1);
+});
+
+test('le relevé qui arrête aux pièces se garde, et se refait quand son relevé d’origine a grandi', () => {
+  const pieces = new Map([['piece', 'Cellule']]);
+  const composed = Object.assign(new Map([['bouton', { component: 'Button', figmaLayer: 'Button' }]]), { piecesInternes: pieces });
+  const arret = avecArretAuxPieces(composed);
+  assert.equal(avecArretAuxPieces(composed), arret);
+  assert.deepEqual([...arret.keys()], ['bouton', 'piece']);
+  pieces.set('autre', 'Ligne');
+  assert.deepEqual([...avecArretAuxPieces(composed).keys()], ['bouton', 'piece', 'autre']);
+  composed.set('lien', { component: 'Link', figmaLayer: 'Link' });
+  assert.deepEqual([...avecArretAuxPieces(composed).keys()], ['bouton', 'lien', 'piece', 'autre']);
 });

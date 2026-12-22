@@ -46,7 +46,7 @@ import { ecrireLesTextesModifiables, type ApiDeTextesModifiables } from './texte
 import { ecrireLesMotsDeVariantes, type ApiDeMotsDeVariantes } from './mots-de-variantes';
 import { ecrireLesNomsDeValeurs, type ApiDeNomsDeValeurs } from './noms-de-valeurs';
 import { ecrireLesRegles } from './regles';
-import type { PortDEcritureDesRegles, ReglesSautees } from './regles';
+import type { BlocDeReglesEcrit, PortDEcritureDesRegles, ReglesSautees, ResultatDEcritureDesRegles } from './regles';
 
 /** `sous-instance` et `maitre-distant` : un nom de calque ne s'écrit ni sous une instance ni dans un maître de library (`noms-de-calques.ts`). */
 export type MotifDeLiaisonSaute = 'objet-change' | 'fait-faux' | 'cible-introuvable' | 'erreur' | 'non-ucm' | 'sous-instance' | 'maitre-distant' | 'propriete-existante';
@@ -374,6 +374,8 @@ export interface ResultatDUnLot {
   readonly peutAvoirEcrit?: true;
   /** Le nombre de calques que les corrections `nom-de-calque` ont renommés ; absent hors de ces corrections. */
   readonly calques?: number;
+  /** Les blocs de règles écrits ; absent quand aucun ne l'est. */
+  readonly blocs?: readonly BlocDeReglesEcrit[];
 }
 
 /** Ce que le lot reçoit en plus des corrections : de quoi écrire les règles. */
@@ -397,7 +399,7 @@ export async function ecrireLeLot(corrections: readonly Correction[], options: O
   const visees = horsUcm ? corrections.filter((correction) => (!reglesPermises && correction.sorte === 'regles') || correction.sorte === 'nom-de-valeur' || correction.sorte === 'exposition-instance') : [];
   const liaisons = await ecrireLesLiaisons(corrections, api);
   const deliees = await ecrireLesLiaisonsSansEffet(corrections, api);
-  const regles = !reglesPermises ? { ecrites: [] as string[], sautees: [] as ReglesSautees[], peutAvoirEcrit: undefined } : await ecrireLesRegles(corrections, options.annoncer, options.modeles, options.portDeRegles);
+  const regles: ResultatDEcritureDesRegles = !reglesPermises ? { ecrites: [], sautees: [] } : await ecrireLesRegles(corrections, options.annoncer, options.modeles, options.portDeRegles);
   const noms = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesNomsDeValeurs(corrections, api as unknown as ApiDeNomsDeValeurs);
   // Un mot de variante (C32, P55) range un choix du composant sans toucher à un token : il vaut dans les deux structures.
   const mots = await ecrireLesMotsDeVariantes(corrections, api as unknown as ApiDeMotsDeVariantes);
@@ -416,6 +418,6 @@ export async function ecrireLeLot(corrections: readonly Correction[], options: O
   }
   return {
     ecrites, sautees: [...visees.map(({ id }) => ({ id, motif: 'non-ucm' as const })), ...liaisons.sautees, ...deliees.sautees, ...regles.sautees, ...noms.sautees, ...mots.sautees, ...calques.sautees, ...expositions.sautees, ...textes.sautees],
-    ...(regles.peutAvoirEcrit || calques.peutAvoirEcrit || expositions.peutAvoirEcrit || textes.peutAvoirEcrit ? { peutAvoirEcrit: true as const } : {}), ...(calques.calques > 0 ? { calques: calques.calques } : {}),
+    ...(regles.peutAvoirEcrit || calques.peutAvoirEcrit || expositions.peutAvoirEcrit || textes.peutAvoirEcrit ? { peutAvoirEcrit: true as const } : {}), ...(calques.calques > 0 ? { calques: calques.calques } : {}), ...(regles.blocs === undefined ? {} : { blocs: regles.blocs }),
   };
 }

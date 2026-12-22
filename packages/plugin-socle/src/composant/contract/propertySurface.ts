@@ -9,7 +9,10 @@
  * le slot publié de l'instance.
  */
 import { componentOwner } from './composedComponents';
+import { estUnePieceDeLArret, getAllNodes } from './exportableNodes';
+import type { ComposedInstances } from './exportableNodes';
 import type { PublishedNodePaths } from './extractLayout';
+import { publishedSlots, publishesChildren } from './structureTree';
 import {
   definePropOn,
   extractContractPropertyModel,
@@ -22,7 +25,7 @@ import type { PointACorriger } from './localisation';
 import { champDuNoeud } from './porteeDAnalyse';
 import type { ContractProp } from '@ucm-kit/core/format';
 import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
-import { estUneIconeCertaine, formeReconnue, NOMS_D_AXES } from '@ucm-kit/core/referentiel';
+import { CALQUES_DU_KIT_DE_REGLES, estUneIconeCertaine, formeReconnue, NOMS_D_AXES } from '@ucm-kit/core/referentiel';
 import type { LayerPourLesDefinitions } from '@ucm-kit/core/referentiel';
 import { semanticEnumName } from '../analyse/proprietesEtEtats';
 import type { IconRule } from './rulesModel';
@@ -190,6 +193,39 @@ function instancesDuVariant(variant: ComponentNode): InstanceNode[] {
 
 export function instancesExposeesDuVariant(variant: ComponentNode): InstanceNode[] {
   return instancesDuVariant(variant).filter(estUneInstanceExposee);
+}
+
+/**
+ * Le chemin de slots qu'une vue exacte donne à `node` sous la racine du variant, ou `undefined` quand aucune vue ne le publie :
+ * la descente d'`extractLayout`, suivie sur les seuls ancêtres du node. Un calque sous une feuille prend le chemin de la feuille.
+ */
+export function cheminPublie(
+  variant: ComponentNode,
+  node: SceneNode,
+  composed: ComposedInstances,
+  iconNames: ReadonlySet<string>,
+): string[] | undefined {
+  const lignee: SceneNode[] = [];
+  let courant: BaseNode | null = node;
+  while (courant && courant.id !== variant.id) {
+    lignee.unshift(courant as SceneNode);
+    courant = champDuNoeud<BaseNode | null>(courant, 'parent');
+  }
+  if (!courant) return undefined;
+  const chemin: string[] = [];
+  let parent: SceneNode = variant;
+  for (const [rang, enfant] of lignee.entries()) {
+    const slot = publishedSlots(parent, iconNames, composed).find((affecte) => affecte.child.id === enfant.id)?.slot;
+    if (slot === undefined) return undefined;
+    chemin.push(slot);
+    if (enfant.id === node.id) return chemin;
+    if (estUnePieceDeLArret(composed, enfant.id)) return undefined;
+    if (!publishesChildren(enfant, iconNames, composed, rang + 1)) {
+      return getAllNodes(enfant, [], composed).some((descendant) => descendant.id === node.id) ? chemin : undefined;
+    }
+    parent = enfant;
+  }
+  return undefined;
 }
 
 /** Composant, chemin des noms depuis la racine du variant et rang parmi les homonymes de chaque niveau. */
@@ -593,9 +629,8 @@ export function calculerLesPropsFixes(
       refus('une règle @icons la désigne comme le remplacement d’une icône modifiable.',
         'Passez cette icône en « strict », ou supprimez la règle @fixed, puis réexportez.');
     } else if (modifiables.get(cible)?.taille) {
-      const { nom, taille } = modifiables.get(cible)!;
-      refus(`la règle @icons « ${nom} » déclare ${taille ? 'sa taille' : 'son glyphe'} modifiable.`,
-        `Supprimez la règle @fixed, ou rendez visible seulement « ${taille ? 'size-strict' : 'strict'} » au lieu de « ${taille ? 'size-modifiable' : 'modifiable'} » dans cette règle @icons, puis réexportez.`);
+      refus(`la règle @icons « ${modifiables.get(cible)!.nom} » déclare sa taille modifiable.`,
+        `Supprimez la règle @fixed, ou rendez visible seulement « ${CALQUES_DU_KIT_DE_REGLES.tailleStricte} » au lieu de « ${CALQUES_DU_KIT_DE_REGLES.tailleModifiable} » dans cette règle @icons, puis réexportez.`);
     } else {
       retirees.push(cible);
     }

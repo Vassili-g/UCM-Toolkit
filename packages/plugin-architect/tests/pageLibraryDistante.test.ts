@@ -51,9 +51,10 @@ function portManuel() {
       return { issue, annuler() {} };
     },
   };
-  // Borné : une demande qui ne vient pas fait échouer le test au lieu de le bloquer.
+  // Borné par le temps : le code testé rend la main par des minuteries, et 1 000 tours de `setImmediate` durent 8 ms sur la CI.
   const attendre = async (nombre: number): Promise<void> => {
-    for (let tour = 0; demandes.length < nombre && tour < 1000; tour += 1) await new Promise((suite) => setImmediate(suite));
+    const limite = Date.now() + 10_000;
+    while (demandes.length < nombre && Date.now() < limite) await new Promise((suite) => setTimeout(suite, 1));
     assert.ok(demandes.length >= nombre, `${demandes.length} demande(s) reçue(s) sur ${nombre}`);
   };
   return { port, demandes, attendre };

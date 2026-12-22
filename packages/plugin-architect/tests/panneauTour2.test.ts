@@ -113,9 +113,9 @@ const c89: Constat = {
 test('G-T2-1 : une réponse à saisie écrite devient une carte appliquée, la cible sans réponse reste une question', () => {
   const reponse = renommage(cleDeCible('C89:Medaille', 0), 'Frame 1', 'badge');
   const { avant, apres, element } = panneauApresEcriture(c89, [reponse.id], { [reponse.id]: reponse });
-  assert.ok(avant.includes('Le layer sera renommé') && avant.includes('badge'));
+  assert.ok(avant.includes('Frame 1') && avant.includes('badge'));
   const cartes = cartesDuPanneau(element);
-  assert.ok(!cartes.some((carte) => !carte.appliquee && carte.texte.includes('Le layer sera renommé')), 'la réponse écrite ne doit plus se proposer');
+  assert.ok(!cartes.some((carte) => !carte.appliquee && carte.texte.includes('badge')), 'la réponse écrite ne doit plus se proposer');
   assert.ok(cartes.some((carte) => carte.appliquee && carte.texte.includes('badge')));
   assert.ok(apres.includes('Nommer le layer Frame 2'), 'la cible sans réponse reste à trancher');
 });

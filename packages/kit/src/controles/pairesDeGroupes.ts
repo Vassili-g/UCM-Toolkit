@@ -322,8 +322,44 @@ export function corrigerLaQuestionDeDossier(catalogue: CatalogueDeReference, con
   return [...choisi.corrections, ...(sources.size === 2 && cibles.size === 2 && restants.length === 1 ? restants[0].corrections : [])];
 }
 
+/** Le nombre de dossiers de même rang qui portent ce nom : même profondeur et même dossier parent, hors des dossiers de la carte. */
+function dossiersDuMemeRang(catalogue: CatalogueDeReference, dossiers: readonly string[], nom: string, deLaCarte: ReadonlySet<string>): number {
+  const trouves = new Set<string>();
+  for (const dossier of dossiers) {
+    const segments = dossier.split('/');
+    for (const variable of catalogue.variables) {
+      if (variable.etat !== 'presente') continue;
+      const chemin = cheminDe(catalogue, variable).split('/');
+      // Le dossier de la variable couvre au moins la profondeur du dossier comparé.
+      if (chemin.length <= segments.length || chemin[0] !== segments[0]) continue;
+      if (chemin[segments.length - 1] !== nom || chemin[segments.length - 2] !== segments[segments.length - 2]) continue;
+      const frere = chemin.slice(0, segments.length).join('/');
+      if (!deLaCarte.has(frere)) trouves.add(frere);
+    }
+  }
+  return trouves.size;
+}
+
+/**
+ * Le renommage va vers le nom le plus fréquent parmi les dossiers de même rang (P58, 9.1) : quand le nom du dossier absent l'est plus que
+ * celui de son vis-à-vis, la carte se retourne et renomme le vis-à-vis. À égalité, elle garde son sens ; aucune case n'arrive cochée.
+ */
+function orienterVersLeNomLePlusFrequent(catalogue: CatalogueDeReference, constat: Constat): void {
+  const lignes = (cle: string): string[] => String(constat.faits[cle]).split('\n').filter(Boolean);
+  const dossiers = lignes('dossiers');
+  const candidats = lignes('candidats');
+  const noms = [...new Set(dossiers.map(dernierSegment))];
+  const autres = [...new Set(candidats.map(dernierSegment))];
+  if (noms.length !== 1 || autres.length !== 1) return;
+  const deLaCarte = new Set([...dossiers, ...candidats]);
+  if (dossiersDuMemeRang(catalogue, dossiers, noms[0], deLaCarte) <= dossiersDuMemeRang(catalogue, candidats, autres[0], deLaCarte)) return;
+  const { groupe, autreGroupe } = constat.faits;
+  Object.assign(constat.faits, { dossiers: candidats.join('\n'), candidats: dossiers.join('\n'), groupe: autreGroupe, autreGroupe: groupe });
+}
+
 function proposerLeRenommage(catalogue: CatalogueDeReference, constat: Constat): void {
   if (estUnEcartGarde(constat)) return;
+  orienterVersLeNomLePlusFrequent(catalogue, constat);
   const couples = couplesDeDossiers(catalogue, constat);
   const sources = new Set(String(constat.faits.dossiers).split('\n').map(dernierSegment));
   const cibles = new Set(String(constat.faits.candidats).split('\n').map(dernierSegment));
@@ -393,7 +429,7 @@ export function candidatDeLaPaire(catalogue: CatalogueDeReference, source: Varia
 }
 
 /** Une cible en boucle ne reçoit pas de nouvel alias. Hors de la collection source, Figma lit le mode par défaut. */
-function fermeraitUneBoucle(catalogue: CatalogueDeReference, source: VariableDuCatalogue, cible: VariableDuCatalogue, mode: string): boolean {
+export function fermeraitUneBoucle(catalogue: CatalogueDeReference, source: VariableDuCatalogue, cible: VariableDuCatalogue, mode: string): boolean {
   const visites = new Set<string>();
   let courante: VariableDuCatalogue | undefined = cible;
   while (courante !== undefined) {

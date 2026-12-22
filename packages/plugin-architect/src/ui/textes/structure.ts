@@ -125,6 +125,11 @@ export const TEXTES_STRUCTURE = {
     garderPluriel: 'Cliquez sur « Garder tel quel » si ces valeurs sont voulues',
     garderTelQuelLesVariables: (nombre: number): string => `Garder tel quel : ${variables(nombre)}`,
     colonneVariableEtMode: 'Variable et mode',
+    // Une carte qui réunit les variables d'un dossier dont les modes en écart diffèrent (P58, 9.5).
+    modesVaries: (couleur: boolean, nombre: number, cibles: readonly string[]): string => `Ces ${nombre} ${couleur ? 'couleurs' : 'variables'} n’ont pas d’alias de ${liste(cibles.map((cible) => `\`${cible}\``))} dans certains de leurs modes.`,
+    gesteModesVaries: (collection: string): string => `Donnez-leur un alias de ${collection} dans ces modes`,
+    // Une question sans indice et à plus de 12 candidates ne les liste pas (P58, 9.4) : la phrase dit leur nombre et la valeur.
+    sansListe: (nombre: number, valeur: string | null): { readonly debut: string; readonly fin: string } => ({ debut: `${variables(nombre)} de `, fin: valeur === null ? ' ont la valeur saisie.' : ` ont la valeur ${valeur}.` }),
     // Garder tel quel (P58, 3.3) : la carte sans correction ni question. Textes proposés, à valider.
     garderTelQuel: 'Garder tel quel',
     garderTelQuelPour: (nom: string): string => `Garder tel quel : ${nom}`,
@@ -151,6 +156,7 @@ export const TEXTES_STRUCTURE = {
     aliasDebut: (groupe: string): string => `Cette variable du groupe ${groupe} est un alias de `,
     aliasPluriel: (groupe: string, nombre: number): string => `Ces ${nombre} variables du groupe ${groupe} sont des alias de `,
     citerLeMemeChemin: (groupe: string): string => `Citer le même chemin dans ${groupe}`,
+    variablesDuGroupe: (groupe: string): string => `variables du groupe ${groupe}`,
     aliasFin: (autre: string, groupe: string): string => `. Vous avez choisi de comparer les groupes ${autre} et ${groupe}.`,
     gesteDuLien: (groupe: string): string => `Choisissez une variable du groupe ${groupe} pour cet alias ou cliquez sur « Garder ce lien » si ce lien est voulu`,
     nomAbsent: (autre: string, nom: string): string => `Le groupe ${autre} ne contient pas de variable nommée ${nom}.`,
@@ -160,6 +166,24 @@ export const TEXTES_STRUCTURE = {
     garderCetteDifference: 'Garder cette différence',
     garderCeLienPour: (nom: string): string => `Garder ce lien : ${nom}`,
     garderCetteDifferencePour: (nom: string): string => `Garder cette différence : ${nom}`,
+  },
+  // Une variable qui, dans un mode, cite le dossier d'un autre mode (P58, 9.3).
+  modeCroise: {
+    cite: (nombre: number, modes: readonly string[] | null, dossier: string | null): string => {
+      const vise = dossier === null ? 'le dossier d’un autre mode' : `le dossier ${dossier}`;
+      if (modes === null) return `Ces ${nombre} variables citent, dans certains de leurs modes, ${vise}.`;
+      const ou = dansLesModes(modes);
+      return `${ou.charAt(0).toUpperCase()}${ou.slice(1)}, ${nombre === 1 ? 'cette variable cite' : `ces ${nombre} variables citent`} ${vise}.`;
+    },
+    suivi: (suivent: number, sur: number): string => `${suivent} alias sur ${sur} de cette collection citent le dossier de leur mode.`,
+    geste: 'Remplacez l’alias par une variable du dossier de son mode ou cliquez sur « Garder tel quel » si ce lien est voulu',
+    gestePluriel: 'Remplacez chaque alias par une variable du dossier de son mode ou cliquez sur « Garder tel quel » si ces liens sont voulus',
+    consequence: 'Citer le même chemin dans le dossier de son mode',
+  },
+  // Une correction d'alias qui rend deux couleurs d'un dossier illisibles ensemble (P58, 9.2) : sa ligne le dit.
+  contrastePerdu: {
+    debut: 'Le contraste avec ',
+    fin: (avant: number, apres: number, mode: string): string => ` passe de ${String(avant).replace('.', ',')} à ${String(apres).replace('.', ',')} (${mode}).`,
   },
   // Les jeux de styles et les textes des variables de la Configuration (P46, 5.14) : le style dont un champ coché diffère, le texte avec une espace au bord.
   couleurTransparente: {

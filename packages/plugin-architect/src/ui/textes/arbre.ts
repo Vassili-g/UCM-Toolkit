@@ -1,8 +1,40 @@
-/** Les textes de l'arbre et du tableau des tokens : la lecture du relevé, l'arbre, la table, les valeurs et le survol. */
+/** Les textes de l'arbre et du tableau des tokens : la lecture du relevé, l'arbre, la table, la vue d'un constat, les valeurs et le survol. */
 import type { TypeDeVariable } from '../../modele';
+import type { ObjetDeVue, ResumeDeVue } from '../lignesDuTableau';
 import type { OrigineDuMode, StatutDeResolution } from '../../resolution';
 
 const nombreLisible = (nombre: number): string => String(Math.trunc(nombre)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+
+const variables = (nombre: number): string => `${nombreLisible(nombre)} variable${nombre > 1 ? 's' : ''}`;
+const enumerer = (noms: readonly string[]): string => (noms.length < 2 ? noms.join('') : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`);
+const enModes = (modes: readonly string[]): string => (modes.length === 0 ? '' : `, en ${enumerer(modes)}`);
+const ARTICLES = { variable: 'la variable', dossier: 'le dossier', collection: 'la collection' } as const;
+
+/** La puce d'une vue : `type` en gris, `nom` en gras. Un compte n'a pas de partie grise. */
+function puceDeVue(objet: ObjetDeVue): { readonly type: string; readonly nom: string } {
+  if ('nombre' in objet) return { type: '', nom: objet.sorte === 'variables' ? variables(objet.nombre) : `${nombreLisible(objet.nombre)} dossiers` };
+  return { type: objet.sorte, nom: `${objet.nom}${enModes(objet.modes)}` };
+}
+
+function annonceDeVue(objet: ObjetDeVue, aCreer: readonly string[]): string {
+  const { type, nom } = puceDeVue(objet);
+  const montre = `Le tableau montre ${type === '' ? nom : `${ARTICLES[type as keyof typeof ARTICLES]} ${nom}`}.`;
+  if (aCreer.length === 0) return montre;
+  return `${montre} ${aCreer.length === 1 ? `La variable ${aCreer[0]} est à créer.` : `${nombreLisible(aCreer.length)} variables sont à créer.`}`;
+}
+
+/** La note sous le titre pendant une vue. */
+function noteDeVue({ liste, presentes, retenues, aCreer, dossiers, filtree }: ResumeDeVue): string {
+  const suite = aCreer === 0 ? '' : `, ${nombreLisible(aCreer)} à créer`;
+  if (filtree && presentes > 0) return `${nombreLisible(retenues)} variable${retenues > 1 ? 's' : ''} sur ${nombreLisible(presentes)}${suite}`;
+  if (!liste) return `${variables(presentes)}${suite}`;
+  if (aCreer === 0) return variables(presentes);
+  if (presentes === 0) return `${variables(aCreer)} à créer dans ${nombreLisible(dossiers)} dossiers`;
+  return `${variables(presentes + aCreer)}, dont ${nombreLisible(aCreer)} à créer`;
+}
+
+/** Le compte d'un intertitre du tableau pendant une vue. */
+const compteDeLIntertitre = (presentes: number, aCreer: number): string => `${variables(presentes)}${aCreer === 0 ? '' : `, ${nombreLisible(aCreer)} à créer`}`;
 
 export const TEXTES_ARBRE = {
   // Lecture
@@ -63,6 +95,18 @@ export const TEXTES_ARBRE = {
   chemin: 'Emplacement',
   modesAffiches: 'Modes affichés',
   termeRenomme: (nom: string) => `Ouvrir la carte qui propose ${nom}`,
+  // La vue d'un constat
+  constatMontre: 'Constat montré',
+  revenirAuTableau: 'Revenir au tableau d’avant',
+  variablesDuConstat: 'Variables du constat',
+  aCreer: 'à créer',
+  enumerer,
+  puceDeVue,
+  annonceDeVue,
+  noteDeVue,
+  compteDeLIntertitre,
+  tableauDAvant: 'Le tableau d’avant est affiché.',
+  vueFermeeParRelecture: 'Les variables du constat ne sont plus dans le fichier. Le tableau d’avant est affiché.',
   // Valeurs
   types: { COLOR: 'Couleur', FLOAT: 'Nombre', STRING: 'Texte', BOOLEAN: 'Booléen', EASING: 'Courbe', TIMING: 'Durée' } satisfies Record<TypeDeVariable, string>,
   chaineVide: '(texte vide)',

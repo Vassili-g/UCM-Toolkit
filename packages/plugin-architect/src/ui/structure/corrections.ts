@@ -2,9 +2,9 @@
  * Les corrections de structure : une carte commune du socle (`creerCarteDeConstat`) par rôle de variable manquante, par rôle et par mode
  * de cran, par variable d'une règle d'alias cochée dans la Configuration, par correction de mode, par dossier de scopes et par style lié à une variable absente (C96), rangées dans le conteneur de leur
  * catégorie (Variables manquantes, Crans, Modes, Scopes, Textes, Ombres). `./carte.ts` donne les données de chaque carte ; chaque
- * correction est une ligne de son encart, avec sa case. Les alias entre groupes citant une même variable partagent une case pour tous
- * leurs modes. Seuls un remplacement unique d'alias de composant et une liaison de style aux
- * valeurs égales (`cocheeParDefaut`) arrivent cochés. Le module garde les cases cochées et redessine les cartes à chaque case. Le
+ * correction est une ligne de son encart, avec sa case. Un alias entre groupes a une case par cible, pour tous ses modes. Seules les
+ * lignes `cocheeParDefaut` arrivent cochées (un remplacement qui garde le rendu, une liaison de style aux valeurs égales) ; une ligne qui
+ * fait perdre un contraste ne se coche qu'à la main. Le module garde les cases cochées et redessine les cartes à chaque case. Le
  * pied commun (`tokens/cochage.ts`) compte les lignes cochées et envoie leurs identifiants, que le sandbox relit avant d'écrire.
  * « Tout cocher » et « Tout décocher » de chaque catégorie sont rendus ici, et le panneau les pose sous la bande de la section.
  *
@@ -15,8 +15,7 @@
 import type { CarteDeConstat } from '@ucm-kit/core/referentiel';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
-import { creerLigneDeReponse, poserAvantLesActions, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
-import { creerCaseACocher } from 'ucm-plugin-socle/src/ui/CarteCochable';
+import type { GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import { creerCarteAvecJustification } from '../ignores';
 import type { Constat } from '../../messages/commun';
 import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
@@ -25,7 +24,7 @@ import { creerLesGestesDeSection } from '../tokens/cochage';
 import { creerHoteDeCartes, type CarteDeSection, type HoteDeCartes } from '../virtualisation';
 import { ACTIONS_DE_STRUCTURE, carteDeCrans, carteDeModes, carteDeScopes, carteDeStyleLie, carteDeVariablesManquantes, type OptionsDeCorrection } from './carte';
 import type { CategorieDeStyle } from './stylesEnDur';
-import type { ConstatAFaire, CorrectionsLues } from './lecture';
+import type { CorrectionsLues } from './lecture';
 
 /** Les catégories dont les corrections se rangent dans un conteneur à elles. */
 export type CategorieDeCorrection = 'manquantes' | 'crans' | 'modes' | 'scopes' | 'rangement' | 'alias';
@@ -97,12 +96,14 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
   let designations = new Map<string, string>();
   /** Les lignes cochées : une ligne qui n'y est pas est décochée, donc toute ligne arrive décochée, relecture comprise. */
   const cochees = new Set<string>();
+  /** Les lignes qui font perdre un contraste (P58, 9.2) : seul le designer les coche, à la main. */
+  let averties = new Set<string>();
   let figees = false;
   let posees: CartePosee[] = [];
   let alias: CarteDeSection[] = [];
   const listes = Object.fromEntries(CATEGORIES.map((categorie) => [categorie, creerHoteDeCartes(hotes[categorie] ?? element, questionsSeules)])) as Record<CategorieAvecCases, HoteDeCartes>;
   const gestes = Object.fromEntries(CATEGORIES.map((categorie) => {
-    const deLaCategorie = creerLesGestesDeSection(() => cocherLes(idsParCategorie[categorie], true), () => cocherLes(idsParCategorie[categorie], false));
+    const deLaCategorie = creerLesGestesDeSection(() => cocherEnBloc(idsParCategorie[categorie]), () => cocherLes(idsParCategorie[categorie], false));
     deLaCategorie.hidden = true;
     return [categorie, deLaCategorie];
   })) as Record<CategorieAvecCases, HTMLElement>;
@@ -133,15 +134,24 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
     auChangement();
   }
 
+  /** « Tout cocher » : une ligne avertie garde sa case. */
+  function cocherEnBloc(lignes: readonly string[]): void {
+    cocherLes(lignes.filter((id) => !averties.has(id)), true);
+  }
+
   /** Une carte dessinée d'après ce qui est coché maintenant ; ses cases cochent les lignes de la carte. */
-  function suivre(lignes: readonly { readonly id: string; readonly groupe?: string }[], donnees: () => CarteDeConstat, constats: readonly Constat[] = [], aliasEntreGroupes?: ConstatAFaire, jeu?: true, dossier?: Constat): HTMLElement {
+  function suivre(lignes: readonly { readonly id: string; readonly groupe?: string }[], donnees: () => CarteDeConstat, constats: readonly Constat[] = [], aliasEntreGroupes: readonly Constat[] = [], jeu?: true, dossier?: Constat): HTMLElement {
     const deLaCarte = lignes.map(({ id }) => id);
     const gestesDeLaCarte: GestesDeCarte = {
       ligneCochee: (id, coche) => cocherLes(lignes.filter(ligne => (ligne.groupe ?? ligne.id) === id).map(ligne => ligne.id), coche),
-      toutesCochees: (coche) => cocherLes(deLaCarte, coche),
+      // La case de tête coche les lignes sans avertissement ; quand elles le sont déjà, elle décoche la carte.
+      toutesCochees(coche) {
+        if (coche && deLaCarte.some((id) => !averties.has(id) && !cochees.has(id))) cocherEnBloc(deLaCarte);
+        else cocherLes(deLaCarte, false);
+      },
       action(id) {
         if (id === ACTIONS_DE_STRUCTURE.garderUnEcart && !figees) {
-          for (const constat of aliasEntreGroupes?.constatsDePaire ?? []) garderUnEcart?.(constat.id);
+          for (const constat of aliasEntreGroupes) garderUnEcart?.(constat.id);
           if (dossier) garderUnEcart?.(dossier.id);
           if (jeu) for (const ligne of lignes) garderUnEcartDeJeu?.(ligne.id);
         }
@@ -152,16 +162,6 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       const actions = constats.length && ignorer ? [...(carte.actions ?? []), { id: 'ignorer', libelle: TEXTES.aFaireDuComposant.ignorer, inactive: figees }] : carte.actions;
       const element = creerCarteAvecJustification({ ...carte, actions }, gestesDeLaCarte, (texte) => ignorer?.(constats, texte));
       if (carte.tete.gabarit === 'question') element.classList.add('constat-question');
-      if (aliasEntreGroupes) {
-        const libelle = TEXTES.paireDeGroupes.citerLeMemeChemin(String(aliasEntreGroupes.constatsDePaire?.[0].faits.groupe ?? ''));
-        const ligne = creerLigneDeReponse();
-        const caseACocher = creerCaseACocher(libelle, coche => { if (!figees) cocherLes(deLaCarte, coche); });
-        caseACocher.checked = deLaCarte.every(id => cochees.has(id));
-        caseACocher.indeterminate = !caseACocher.checked && deLaCarte.some(id => cochees.has(id));
-        caseACocher.disabled = figees;
-        ligne.append(caseACocher, libelle);
-        poserAvantLesActions(element, ligne);
-      }
       return element;
     };
     const posee: CartePosee = { element: dessiner(), dessiner };
@@ -183,8 +183,11 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       idsParCategorie = { manquantes: [...idsDe(variables), ...idsDe(modes.filter(({ groupe }) => groupe === 'manquantes'))], crans: [...idsDe(crans), ...idsDe(modes.filter(({ groupe }) => groupe === 'crans'))], modes: idsDe(modes.filter(({ groupe }) => !groupe)), scopes: idsDe(scopes), rangement: idsDe(modes.filter(({ groupe }) => groupe === 'rangement')), alias: idsDe(modes.filter(({ groupe }) => groupe === 'alias')), textes: [...idsDe(stylesDe('textes')), ...idsDe(modes.filter(({ groupe }) => groupe === 'textes'))], ombres: idsDe(stylesDe('ombres')) };
       ids = CATEGORIES.flatMap((categorie) => idsParCategorie[categorie]);
       for (const carte of modes) {
-        if (carte.cocheeParDefaut) for (const ligne of carte.lignes) if (!precedents.has(ligne.id)) cochees.add(ligne.id);
+        for (const ligne of carte.lignes) {
+          if ((ligne.cocheeParDefaut ?? carte.cocheeParDefaut) && ligne.avertissement === undefined && !precedents.has(ligne.id)) cochees.add(ligne.id);
+        }
       }
+      averties = new Set(modes.flatMap((carte) => carte.lignes.flatMap((ligne) => (ligne.avertissement === undefined ? [] : [ligne.id]))));
       for (const carte of styles) {
         for (const ligne of carte.lignes) if (ligne.cocheeParDefaut && !precedents.has(ligne.id)) cochees.add(ligne.id);
       }
@@ -198,8 +201,8 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       ]);
       posees = [];
       for (const id of [...cochees]) if (!ids.includes(id)) cochees.delete(id);
-      const cartes = <Carte extends { readonly cle: string; readonly lignes: readonly { readonly id: string }[]; readonly constats?: readonly Constat[]; readonly aliasEntreGroupes?: ConstatAFaire; readonly jeu?: true; readonly dossierDePaire?: Constat }>(liste: readonly Carte[], donnees: (carte: Carte, avec: OptionsDeCorrection) => CarteDeConstat): CarteDeSection[] =>
-        liste.map((carte) => ({ cle: carte.cle, creer: () => suivre(carte.lignes, () => donnees(carte, options()), carte.constats, carte.aliasEntreGroupes, carte.jeu, carte.dossierDePaire) }));
+      const cartes = <Carte extends { readonly cle: string; readonly lignes: readonly { readonly id: string }[]; readonly constats?: readonly Constat[]; readonly aliasEntreGroupes?: { readonly constats: readonly Constat[] }; readonly jeu?: true; readonly dossierDePaire?: Constat }>(liste: readonly Carte[], donnees: (carte: Carte, avec: OptionsDeCorrection) => CarteDeConstat): CarteDeSection[] =>
+        liste.map((carte) => ({ cle: carte.cle, creer: () => suivre(carte.lignes, () => donnees(carte, options()), carte.constats, carte.aliasEntreGroupes?.constats, carte.jeu, carte.dossierDePaire) }));
       listes.manquantes.poser([...cartes(variables, carteDeVariablesManquantes), ...cartes(modes.filter(({ groupe }) => groupe === 'manquantes'), carteDeModes)], true);
       listes.crans.poser([...cartes(crans, carteDeCrans), ...cartes(modes.filter(({ groupe }) => groupe === 'crans'), carteDeModes)], true);
       listes.modes.poser(cartes(modes.filter(({ groupe }) => !groupe), carteDeModes), true);
@@ -216,7 +219,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
     },
     nombre: () => ids.length,
     idsCoches: () => ids.filter((id) => cochees.has(id)),
-    toutCocher: (categorie) => cocherLes(categorie ? idsParCategorie[categorie] : ids, true),
+    toutCocher: (categorie) => cocherEnBloc(categorie ? idsParCategorie[categorie] : ids),
     toutDecocher: (categorie) => cocherLes(categorie ? idsParCategorie[categorie] : ids, false),
     figer(suivantes) {
       if (suivantes === figees) return;

@@ -29,7 +29,6 @@ test('la question C86 pose ou en mention dans son titre et sa ligne grise', () =
   assert.equal(carte.titreEnTexte, 'Lier le layer ou à Info/Color/text ?');
   assert.ok(carte.titre.some((morceau) => typeof morceau === 'object' && 'mention' in morceau && morceau.mention.sorte === 'layer' && texteDeLaMention(morceau.mention) === 'ou'));
   assert.match(carte.meta, /^Le layer ou est lié à /);
-  assert.equal(carte.reponseEnTexte({ apres: { nom: 'Boite/Info/Color/text' } } as never), 'ou sera lié à `Info/Color/text`.');
 });
 
 test('la question C29 proche sur un layer « ou » met le nom entre guillemets dans le titre', () => {

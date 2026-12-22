@@ -15,7 +15,7 @@ import {
 } from '@ucm-kit/core/referentiel';
 import { identifiantDe, type Index } from '../../indexation';
 import type { Constat } from '../../messages/commun';
-import { ciblesDeLaValeur } from '../../modele';
+import { ciblesDeLaValeur, type TypeDeVariable } from '../../modele';
 import { genreDe, type GenreDeConstat } from '../structure/lecture';
 
 export interface VariableDesignee {
@@ -25,6 +25,8 @@ export interface VariableDesignee {
   /** Le nom Figma, sans la collection. */
   readonly nom: string;
   readonly modes: readonly string[];
+  /** Le type d'une variable absente, quand la création ou le genre du constat le donne ; celui d'une présente se lit sur elle. */
+  readonly type?: TypeDeVariable;
 }
 
 export type Designation =
@@ -196,9 +198,9 @@ export function presente(index: Index, id: string, modes: readonly string[] = []
 
 export const desVariables = (variables: readonly VariableDesignee[]): Issue => (variables.length === 0 ? INTROUVABLE : { sorte: 'variables', variables });
 
-const unDossier = (collection: string, groupe: readonly string[], modes: readonly string[] = []): Issue => ({ sorte: 'dossier', collection, groupe, modes });
+export const unDossier = (collection: string, groupe: readonly string[], modes: readonly string[] = []): Issue => ({ sorte: 'dossier', collection, groupe, modes });
 
-export const absente = (collection: string, nom: string): Issue => desVariables([{ id: null, collection, nom, modes: [] }]);
+export const absente = (collection: string, nom: string, type: TypeDeVariable): Issue => desVariables([{ id: null, collection, nom, modes: [], type }]);
 
 /** La collection que l'identifiant d'un constat C82 nomme après son genre. Deux collections peuvent porter le nom que les faits disent. */
 function collectionDeLIdentifiant(index: Index, constat: Constat): string | undefined {
@@ -295,7 +297,8 @@ const leRoleAbsent: Designateur = (constat, index) => {
   const nom = texteDuFait(constat, 'nom');
   const creee = nom === undefined ? variableAuChemin(index, collection, chemin) : reperesDeCollection(index, collection).parNom.get(nom);
   if (creee !== undefined) return desVariables([presente(index, creee)]);
-  return nom === undefined ? dossierLePlusProche(index, collection, chemin.slice(0, -1)) : absente(collection, nom);
+  // Un rôle du thème est une couleur : le kit le crée avec ce type, et juge en C82 `type` celui qui en porte un autre.
+  return nom === undefined ? dossierLePlusProche(index, collection, chemin.slice(0, -1)) : absente(collection, nom, 'COLOR');
 };
 
 /**
@@ -314,7 +317,7 @@ const laNuanceAbsente: Designateur = (constat, index) => {
   if (porteuses.length !== 1) return INTROUVABLE;
   const [{ id, dossier }] = porteuses;
   const creee = variableAuChemin(index, id, [...rampe, String(cran)]);
-  return creee === undefined ? absente(id, [...dossier.segments, cran].join('/')) : desVariables([presente(index, creee)]);
+  return creee === undefined ? absente(id, [...dossier.segments, cran].join('/'), 'COLOR') : desVariables([presente(index, creee)]);
 };
 
 /** Le lien d'un mode d'une variable qui existe, ou la variable à créer : seul le second n'a pas de clé. */
@@ -326,7 +329,7 @@ const leLienManquant: Designateur = (constat, index) => {
   const nom = texteDuFait(constat, 'nom');
   const creee = nom === undefined ? variableAuChemin(index, collection, chemin) : reperesDeCollection(index, collection).parNom.get(nom);
   if (creee !== undefined) return desVariables([presente(index, creee)]);
-  return nom === undefined ? dossierLePlusProche(index, collection, chemin.slice(0, -1)) : absente(collection, nom);
+  return nom === undefined ? dossierLePlusProche(index, collection, chemin.slice(0, -1)) : absente(collection, nom, 'COLOR');
 };
 
 /** La couleur de charte : la variable et son mode. Absente, le constat n'en donne pas l'écriture. */
@@ -383,6 +386,7 @@ const DESIGNATIONS: Readonly<Record<GenreDeConstat, Designateur>> = {
   'alias-de-composant': laVariableEtSesModes,
   'lien-a-corriger': laVariableEtSesModes,
   'alias-attendu': laVariableEtSesModes,
+  'mode-croise': laVariableEtSesModes,
   'texte-avec-espace': laVariableEtSesModes,
   scopes: laVariable,
   type: laVariable,

@@ -219,7 +219,7 @@ async function dependencyOpacity(
   resolver: TokenResolver,
   warnings: string[],
 ): Promise<string | null> {
-  const opacite = (instance as unknown as { opacity?: unknown }).opacity;
+  const opacite = champDuNoeud(instance, 'opacity');
   if (typeof opacite !== 'number') return null;
   const principal = await maitreDe(instance as InstanceNode);
   const reference = typeof principal?.opacity === 'number' ? principal.opacity : 1;

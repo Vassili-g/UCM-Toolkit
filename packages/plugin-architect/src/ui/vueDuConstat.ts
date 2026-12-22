@@ -15,10 +15,15 @@ export interface LieuDUneDesignation {
   readonly liste: boolean;
 }
 
-/** Le dossier existant le plus proche d'une variable absente, par la règle qui désigne aussi le dossier d'un rôle sans nom. */
-function lieuDUneAbsente(index: Index, { collection, nom }: VariableDesignee): LieuDUneDesignation {
+/** Le chemin d'un nom dans sa collection, sans la collection que le nom redit. */
+export function cheminDansLaCollection(index: Index, collection: string, nom: string): readonly string[] {
   const nomDeCollection = index.collections.get(collection)?.nom ?? '';
-  const chemin = cheminDeLaVariable(nom, { nom: nomDeCollection, role: collectionUcmReconnue(nomDeCollection) ?? null }).slice(0, -1);
+  return cheminDeLaVariable(nom, { nom: nomDeCollection, role: collectionUcmReconnue(nomDeCollection) ?? null });
+}
+
+/** Le dossier existant le plus proche d'une variable absente, par la règle qui désigne aussi le dossier d'un rôle sans nom. */
+export function lieuDUneAbsente(index: Index, { collection, nom }: VariableDesignee): LieuDUneDesignation {
+  const chemin = cheminDansLaCollection(index, collection, nom).slice(0, -1);
   const proche = dossierLePlusProche(index, collection, chemin);
   return { collection, groupe: proche.sorte === 'dossier' ? proche.groupe : [], liste: false };
 }

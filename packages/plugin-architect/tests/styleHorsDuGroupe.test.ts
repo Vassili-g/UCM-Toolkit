@@ -162,11 +162,12 @@ test('la première réponse prépare la liaison, Appliquer l’écrit et l’His
   assert.equal(m.lie('n4'), 'id-n1-etalement');
 });
 
-test('une valeur égale dans chaque mode donne une case cochée et une réponse sans parenthèse', async () => {
+test('une valeur égale dans chaque mode donne la liaison sans question, la case cochée (P58, 9.4)', async () => {
   const m = monde(undefined, 2);
-  const { constat, carte } = await questionLue(m);
-  assert.equal(reponses(carte)[0], 'Lier l’étalement à `ombres/n4/etalement`');
-  await m.envoyer({ type: 'repondre-au-lien', demande: 2, constat: constat.id, choix: 'n4-etalement' });
+  await m.envoyer({ type: 'lire-structure', demande: 1 });
+  const [constat] = m.horsDuGroupe();
+  assert.equal(constat.question, undefined);
+  assert.equal(constat.correction?.apres.cle, 'n4-etalement');
   const element = () => document.createElement('div');
   const rendu = monterLesCorrections({ element: element(), hotes: { manquantes: element(), crans: element(), modes: element(), scopes: element(), ombres: element() }, auChangement() {} });
   rendu.poser(lireLesCorrections(m.structure().corrections, SANS_NOMS, m.structure().constats));

@@ -105,10 +105,10 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
   - [x] 3.3a Désigner les corrections `alias-de-mode`, `scope` et `variable`. Une création rend une variable absente, avec le nom que la correction écrirait.
   - [x] 3.3b Désigner les variables proposées de C95, C96 et `style-du-mode`. Sans proposition, rendre `style-sans-variable`.
   - [x] 3.3c Étendre la loi de 3.2d à chaque sorte de correction et à chaque constat de style.
-- [ ] 3.4 `implementeur` Désigner les variables d'une carte de noms. Dépend de : 3.2.
+- [x] 3.4 (161e47db) Désigner les variables d'une carte de noms. Dépend de : 3.2.
   - Fichiers : `packages/plugin-architect/src/ui/tokens/designationDesNoms.ts` (neuf) et son test.
-  - [ ] 3.4a Désigner un groupe de renommages, une collection et un nom publié.
-  - [ ] 3.4b Désigner une question par `emploieUneForme`. Comparer le nombre obtenu à `terme.nombre` sur la fixture de Nomenclature. Un écart se rend à l'orchestrateur, sans correction.
+  - [x] 3.4a Désigner un groupe de renommages, une collection et un nom publié.
+  - [x] 3.4b Désigner une question par `emploieUneForme`. Comparer le nombre obtenu à `terme.nombre` sur la fixture de Nomenclature. Un écart se rend à l'orchestrateur, sans correction.
 
 ## 4. Montrer la vue dans le tableau
 
@@ -118,14 +118,14 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
   - [x] 4.1b Fermer la vue sans rendre l'ancien lieu dans `ouvrirGroupe`, `rechercher`, `rechercherParLien` et `suivre`. `choisirMode`, `filtrer` et `inspecter` la gardent.
   - [x] 4.1c Mettre la vue à jour dans `poserReleve` : une variable créée depuis prend son identifiant, une variable supprimée sort, une vue vide se ferme.
   - [x] 4.1d Garder `filtreDeLaBarre` tel quel à l'ouverture et à la fermeture. Le test compare la liste des renommages avant, pendant et après (R6).
-- [ ] 4.2 (en cours : implementeur-exigeant) Dessiner la vue (R3, R9 et la note 2.3). Dépend de : 2.3, 4.1.
+- [x] 4.2 (07562255) Dessiner la vue (R3, R9 et la note 2.3). Dépend de : 2.3, 4.1.
   - Fichiers : `packages/plugin-architect/src/ui/lignesDuTableau.ts` (neuf), `packages/plugin-architect/src/ui/table.ts`, `packages/plugin-architect/src/ui/arbre.ts`, `packages/plugin-architect/src/ui/recherche/lignes.ts`, `packages/plugin-architect/src/ui/styles/arbre.css`, `packages/plugin-architect/src/ui/textes/arbre.ts`.
-  - [ ] 4.2a Calculer sans DOM les lignes du tableau : variable, intertitre de collection ou de dossier, variable absente. `VariableDesignee` reçoit `type?`, que la désignation d'une variable absente remplit quand le constat ou la création le donne. Les trois ont la même hauteur, que la liste virtuelle exige.
-  - [ ] 4.2b Mettre en avant les lignes et les cases désignées. Faire défiler jusqu'à la première ligne, puis jusqu'à la première colonne de mode désignée. L'en-tête « Nom » passe au-dessus des autres en-têtes : aujourd'hui, ils se superposent quand le tableau défile vers la droite (`.cellule-entete:first-child`, sans `z-index`).
-  - [ ] 4.2c Poser la puce et sa croix au-dessus du tableau. Échap ferme la vue quand le focus est dans le tableau ou sur la puce.
-  - [ ] 4.2d Montrer dans l'arbre le dossier ouvert, ou les collections de la vue avec leur nombre, comme pendant une recherche.
-  - [ ] 4.2e Vérifier que le tableau sans vue rend le même DOM qu'avant le lot.
-  - [ ] 4.2f Donner à une liste ce que le tableau tire encore de la seule première collection : titre, colonnes de mode, collection marquée dans l'arbre. `cleDeVue` de `table.ts` distingue deux cartes. Dans un fichier sans variable locale, `bibliotheque` charge les valeurs de toutes les collections de la liste.
+  - [x] 4.2a Calculer sans DOM les lignes du tableau : variable, intertitre de collection ou de dossier, variable absente. `VariableDesignee` reçoit `type?`, que la désignation d'une variable absente remplit quand le constat ou la création le donne. Les trois ont la même hauteur, que la liste virtuelle exige.
+  - [x] 4.2b Mettre en avant les lignes et les cases désignées. Faire défiler jusqu'à la première ligne, puis jusqu'à la première colonne de mode désignée. L'en-tête « Nom » passe au-dessus des autres en-têtes : aujourd'hui, ils se superposent quand le tableau défile vers la droite (`.cellule-entete:first-child`, sans `z-index`).
+  - [x] 4.2c Poser la puce et sa croix au-dessus du tableau. Échap ferme la vue quand le focus est dans le tableau ou sur la puce.
+  - [x] 4.2d Montrer dans l'arbre le dossier ouvert, ou les collections de la vue avec leur nombre, comme pendant une recherche.
+  - [x] 4.2e Vérifier que le tableau sans vue rend le même DOM qu'avant le lot.
+  - [x] 4.2f Donner à une liste ce que le tableau tire encore de la seule première collection : titre, colonnes de mode, collection marquée dans l'arbre. `cleDeVue` de `table.ts` distingue deux cartes. Dans un fichier sans variable locale, `bibliotheque` charge les valeurs de toutes les collections de la liste.
 
 ## 5. Poser le bouton sur les cartes
 
@@ -152,7 +152,7 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
 - [ ] 5.4 `implementeur-exigeant` Relier les cartes de noms. Dépend de : 3.4, 5.2.
   - Fichiers : `packages/plugin-architect/src/ui/nomenclature/aAppliquer.ts`, `packages/plugin-architect/src/ui/nomenclature/aTrancher.ts`, `packages/plugin-architect/src/ui/nomenclature/questions.ts`, `packages/plugin-architect/src/ui/nomenclature/renommages.ts`, `packages/plugin-architect/src/ui/tokens/panneau.ts`.
   - [ ] 5.4a Charger toutes les pages du groupe cliqué, et de lui seul. Le bouton annonce le total connu, le tableau se complète à chaque page.
-  - [ ] 5.4b Poser le bouton sur les renommages, les questions et les noms publiés.
+  - [ ] 5.4b Poser le bouton sur les renommages, les questions et les noms publiés. Écarter des questions les variables des collections que Nomenclature n'analyse pas : `designationDUneQuestion` ne les reçoit pas encore. Vérifier qu'un terme de deux mots (`stress-test`) retrouve un segment écrit `StressTest`.
   - [ ] 5.4c Remplacer la recherche textuelle de « Voir les N variables » (E6). Garder la recherche `terme:` de la fiche d'un terme.
   - [ ] 5.4d Garder les noms verts des renommages cochés et leur lien vers la carte pendant une vue.
 - [ ] 5.5 `implementeur` Ajouter les états de galerie de la maquette et adapter les tests d'interface qui citent l'ancien bouton. Dépend de : 5.3, 5.4.

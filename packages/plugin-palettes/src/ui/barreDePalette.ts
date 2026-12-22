@@ -13,6 +13,7 @@ import { type GesteDePalette } from './menuPalette';
 import { creerVuesMenuPalette } from './menuPalette';
 import { creerVuesSelecteur } from './selecteur';
 import { creerSocleLocalise } from './socleLocalise';
+import { creerRegionParlee } from 'ucm-plugin-socle/src/ui/RegionParlee';
 
 /** Ce que la barre demande à l'onglet Création, qui porte la recette. */
 export interface GestesDeLaBarre {
@@ -126,10 +127,7 @@ function construireVues(i18n: Localisation) {
     ligneDAnnulation.hidden = true;
 
     // Hors de la mise en page : la région n'est que lue.
-    const annonces = document.createElement('div');
-    annonces.className = 'visuellement-masque';
-    annonces.setAttribute('role', 'status');
-    annonces.setAttribute('aria-live', 'polite');
+    const annonces = creerRegionParlee();
     function annoncer(texte: Texte): void {
       annonces.textContent = '';
       i18n.lier(annonces, 'textContent', texte);

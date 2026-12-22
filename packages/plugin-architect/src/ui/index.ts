@@ -25,6 +25,7 @@ import { creerFiche } from './fiche';
 import { monterPreparation } from './preparation';
 import { monterCreation } from './preparation/creation';
 import { accueilVisible, collectionDuFiltre, etatInitial, poserReleve } from './etat';
+import { lieuxALire } from './lignesDuTableau';
 import { monterNomenclature } from './nomenclature';
 import { monterBibliotheque } from './bibliotheque';
 import { creerCalculateurDeNoms, estCalculDesNoms } from './nomenclature/calculDesNoms';
@@ -39,6 +40,7 @@ import { TEXTES } from './textes';
 import { creerVueComposant } from './vues/composant';
 import { creerMentionDeStructure, estHorsUcm } from './vues/horsUcm';
 import { estUneCapture, recevoirLaCapture } from './capture';
+import { creerRegionParlee } from 'ucm-plugin-socle/src/ui/RegionParlee';
 
 const etat = etatInitial();
 let branchements: Branchements;
@@ -85,6 +87,8 @@ secours.readOnly = true;
 secours.hidden = true;
 secours.setAttribute('aria-label', TEXTES.copieRefusee);
 annonce.append(annonceTexte, secours);
+
+const ditAuLecteur = creerRegionParlee();
 
 const lateral = document.createElement('aside');
 lateral.className = 'panneau-lateral';
@@ -178,13 +182,24 @@ const structure = monterStructure(nomenclature.coquille, {
   apresLaStructure: () => { actualisation.noter('structure-rendue'); actualisation.recevoir('structure'); },
 });
 
+/** Pose un nouveau relevé ; une vue de constat qu'il ferme s'annonce. */
+function relire(releve: Parameters<typeof poserReleve>[1]): void {
+  const ouverte = etat.vue !== null;
+  poserReleve(etat, releve);
+  // Le relevé vide d'un fichier qui tire ses variables d'une library précède celui de la library : aucune variable n'a quitté le fichier.
+  if (ouverte && etat.vue === null && (releve.variables.length > 0 || !etat.bibliotheque)) app.direAuLecteur(TEXTES.vueFermeeParRelecture);
+}
+
+/** Le lieu dont la library importe les valeurs : le lieu ouvert, ou chaque dossier d'une liste de constats, tour à tour. */
+let lieuSuivi: ReturnType<typeof lieuxALire>[number] = etat.position;
+
 /** Un fichier sans variable locale montre la library dont il tire les siennes ; ses onglets de renommage se grisent, et l'alerte dit où les renommer. */
 const bibliotheque = monterBibliotheque({
   envoyer: versSandbox,
-  position: () => etat.position,
+  position: () => lieuSuivi,
   poser(releve, library) {
     etat.bibliotheque = library;
-    poserReleve(etat, releve);
+    relire(releve);
     const cle = library.cleDuFichierDesTokens;
     nomenclature.coquille.poserLaLibrary({ nom: library.nom, ouvrir: cle === null ? null : () => void window.open(`https://www.figma.com/design/${encodeURIComponent(cle)}`, '_blank', 'noopener') });
     app.rendre();
@@ -238,7 +253,7 @@ nomenclature.coquille.surChangement(placerLaConfiguration);
 
 const bulle = installerSurvol(app);
 const poignee = createResizeGrip(versSandbox);
-racine.replaceChildren(barre.element, corps, pied, annonce, bulle, poignee, preparation.element);
+racine.replaceChildren(barre.element, corps, pied, annonce, ditAuLecteur, bulle, poignee, preparation.element);
 
 /** Monte le mode de la disposition sous la barre. L'annonce et la poignée restent dans les deux. */
 function poserLaDisposition(disposition: Disposition): void {
@@ -246,7 +261,7 @@ function poserLaDisposition(disposition: Disposition): void {
   etat.disposition = disposition;
   racine.classList.toggle('application-etroite', disposition === 'etroite');
   if (disposition === 'etroite') racine.replaceChildren(barre.element, corpsComposant.element, annonce, poignee, preparation.element);
-  else racine.replaceChildren(barre.element, corps, pied, annonce, bulle, poignee, preparation.element);
+  else racine.replaceChildren(barre.element, corps, pied, annonce, ditAuLecteur, bulle, poignee, preparation.element);
   placerLaConfiguration();
   app.rendre();
   corpsComposant.mettreAJour();
@@ -296,7 +311,7 @@ branchements = {
     actualisation.rafraichir();
     if (demandees.has('pied') || demandees.has('barre')) rendrePied();
     poserLeFiltre();
-    bibliotheque.suivre();
+    for (lieuSuivi of lieuxALire(etat)) bibliotheque.suivre();
   },
   montrerDansLaTable: (variable) => table.montrer(variable),
   actualiser: (auDemarrage) => actualisation.commencer(!auDemarrage),
@@ -315,6 +330,9 @@ branchements = {
       secours.focus();
       secours.select();
     }
+  },
+  direAuLecteur(texte) {
+    ditAuLecteur.textContent = texte;
   },
   disposer: poserLaDisposition,
 };
@@ -378,7 +396,7 @@ function recevoir(message: PluginMessage): void {
       etat.lecture = { statut: 'attente' };
       actualisation.noter('releve-recu');
       structure.noterLaTaille('releve', JSON.stringify(message).length);
-      poserReleve(etat, message.releve);
+      relire(message.releve);
       // Le fichier a des variables locales : la library s'oublie avant le rendu, sinon l'arbre garde son titre de library.
       if (message.releve.variables.length > 0 && etat.bibliotheque) {
         etat.bibliotheque = null;

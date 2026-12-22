@@ -152,7 +152,7 @@ test('la réponse « modifiable » tire la correction du constat ; un relevé qu
   assert.equal(correctionDuTexteModifiable(constat, null), null);
 });
 
-test('la carte de la question dit la phrase, offre les deux réponses sans en cocher, porte le geste et grise Retenir jusqu’au choix', () => {
+test('la carte de la question dit la phrase, offre les deux réponses sans en cocher, porte le geste, sans bouton Retenir', () => {
   const [constat] = controlerLesTextesSansPropriete(deuxVariants());
   const contexte = { composant: 'Alert', variants: [{ id: 'a', nom: 'Type=a' }, { id: 'b', nom: 'Type=b' }], layers: new Map<string, string>() };
   const groupe = regrouperLesCartes([carteDeQuestion(constat, contexte)!], {})[0];
@@ -165,13 +165,11 @@ test('la carte de la question dit la phrase, offre les deux réponses sans en co
   if (encart?.forme !== 'choix') return;
   assert.deepEqual(encart.reponses.map(({ id, texte }) => [id, aplatirLesMorceaux(texte)]), [[REPONSE_MODIFIABLE, 'Ce texte doit être modifiable'], [REPONSE_FIXE, 'Ce texte reste toujours le même']]);
   assert.equal(encart.propose, undefined);
-  const lier = (carte: typeof sans) => carte.actions!.find(({ id }) => id === 'lier')!;
-  assert.equal(lier(sans).libelle, 'Retenir');
-  assert.equal(lier(sans).inactive, true);
+  assert.equal(sans.actions!.some(({ id }) => id === 'lier' || id === 'garder' || id === 'appliquer'), false);
+  assert.equal(sans.actions!.some(({ principale }) => principale === true), false);
   assert.ok(sans.actions!.some(({ id }) => id === 'selectionner'));
-  assert.equal(sans.actions!.some(({ id }) => id === 'garder'), false);
   const choisie = carteDeQuestionCommune(groupe, contexte, { selectionnes: [], inactif: false, plusTard: false, choisie: REPONSE_FIXE });
-  assert.equal(lier(choisie).inactive, false);
+  assert.deepEqual(choisie.actions!.filter(({ principale }) => principale === true).map(({ id, libelle }) => [id, libelle]), [['garder', 'Garder tel quel']]);
 });
 
 /** Un jeu de variants Alert dont chaque variant porte un texte `label`, sur le double qui écrit : la propriété et les liaisons entrent dans le journal. */
@@ -221,7 +219,7 @@ test('Appliquer crée la propriété de texte sur le jeu, avec le texte pour dé
   assert.deepEqual(a.journal, ['propriete:label#9:1:TEXT:Titre', 'lier:v-label:{"characters":"label#9:1"}', 'lier:v-bis-label:{"characters":"label#9:1"}', 'commitUndo']);
   assert.deepEqual(definitions['label#9:1'], { type: 'TEXT', defaultValue: 'Titre' });
   assert.ok(textes.every((calque) => (calque.componentPropertyReferences as { characters: string }).characters === 'label#9:1'));
-  assert.equal(resumeDuLot(0, 0, [], 0, 0, 0, 0, 0, 0, 1), '1 propriété de texte créée');
+  assert.equal(resumeDuLot(0, [], [], 0, 0, 0, 0, 0, 0, 1), '1 propriété de texte créée');
 });
 
 test('l’export du même composant publie la propriété de texte que l’écriture a créée', async () => {
@@ -272,7 +270,7 @@ test('un nom de propriété déjà pris saute la carte sans rien écrire ni suff
   assert.deepEqual(resultat.sautees, [{ id: 'C104:Alert:label', motif: 'propriete-existante' }]);
   assert.deepEqual(a.journal, []);
   assert.deepEqual(Object.keys(definitions), ['label#1:0']);
-  assert.equal(resumeDuLot(0, 0, resultat.sautees), 'Aucune correction écrite. 1 correction sautée : 1 car une propriété du composant porte déjà ce nom.');
+  assert.equal(resumeDuLot(0, [], resultat.sautees), 'Aucune correction écrite. 1 correction sautée : 1 car une propriété du composant porte déjà ce nom.');
 });
 
 test('un texte qui diffère d’un variant à l’autre saute la correction : relier le texte à la propriété effacerait l’un des deux', async () => {

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  GENRE_HORS_DU_GROUPE, controlerLaStructure, controlerLeCatalogue, controlerLesAliasDesComposants, controlerLesCouleursTransparentes, controlerLesEspaces,
+  GENRE_HORS_DU_GROUPE, controlerLaStructure, controlerLeCatalogue, controlerLesAliasDesComposants, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesModesCroises,
   controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, controlerLIntegriteUcm,
   type CatalogueDeReference, type Constat, type ReleveDeComposant, type StyleLocalLu,
 } from '@ucm-kit/core/controles';
@@ -186,6 +186,14 @@ const CAS: Readonly<Record<GenreDeConstat, () => Cas>> = {
     for (const rang of [1, 2, 3]) poser(c, 'M', `texte/${rang}`, { Light: BLEU, Dark: BLEU });
     const controle = (catalogue: CatalogueDeReference) => controlerLesGenresPhysiques(catalogue, [{ source: 'Mode', cible: 'Couleurs', type: 'COLOR' }]);
     return cas(c, 'dossier-hors-regle', controle, variables(vue('M', 'texte/1'), vue('M', 'texte/2'), vue('M', 'texte/3')), {}, 'libre');
+  },
+  'mode-croise': () => {
+    const c = libre();
+    for (let rang = 1; rang <= 11; rang++) {
+      for (const dossier of ['light', 'dark']) poser(c, 'Co', `${dossier}/ton-${rang}`, { Valeur: BLEU });
+      poser(c, 'M', `bloc/ton-${rang}`, { Light: alias(`Co/light/ton-${rang}`), Dark: alias(`Co/${rang === 1 ? 'light' : 'dark'}/ton-${rang}`) });
+    }
+    return cas(c, 'mode-croise', controlerLesModesCroises, variables(vue('M', 'bloc/ton-1', 'Dark')), {}, 'libre');
   },
   'alias-entre-groupes': () => {
     const c = libre();

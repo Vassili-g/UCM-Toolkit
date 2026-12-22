@@ -123,12 +123,21 @@ test('deux questions donnent deux cartes, une par variable, sous un seul interti
   assert.ok(cartes(hote).every((carte) => carte.querySelectorAll('button').every((bouton) => bouton.textContent !== 'Garder tel quel')));
 });
 
-test('deux ensembles de modes différents donnent deux cartes sous deux intertitres', () => {
-  const seulementClair = variable('b', 'fond/b', 'Mode', { clair: { valeur: ROSE } });
+test('deux ensembles de modes différents dans deux dossiers donnent deux cartes sous deux intertitres', () => {
+  const seulementClair = variable('b', 'trait/b', 'Mode', { clair: { valeur: ROSE } });
   const constats = controlerLesAliasAttendus(catalogue([dansLesDeuxModes('a', 'fond/a', ROSE), seulementClair]), [regle]);
   const { hote } = monterLesAlias(constats);
   assert.equal(cartes(hote).length, 2);
   assert.deepEqual(intertitres(hote), ['Saisies dans clair (1 variable)', 'Saisies dans clair et sombre (1 variable)']);
+});
+
+test('les variables d’un dossier dont seuls les modes diffèrent donnent une carte, et son intertitre réunit leurs modes (P58, 9.5)', () => {
+  const seulementClair = variable('b', 'fond/b', 'Mode', { clair: { valeur: ROSE } });
+  const constats = controlerLesAliasAttendus(catalogue([dansLesDeuxModes('a', 'fond/a', ROSE), seulementClair]), [regle]);
+  const { hote } = monterLesAlias(constats);
+  assert.equal(cartes(hote).length, 1);
+  assert.deepEqual(intertitres(hote), ['Saisies dans clair et sombre (2 variables)']);
+  assert.match(cartes(hote)[0].textContent, /Ces 2 couleurs n’ont pas d’alias de .*dans certains de leurs modes\./);
 });
 
 test('un constat seul garde sa carte actuelle, avec ou sans correction', () => {

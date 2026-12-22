@@ -24,8 +24,9 @@
  * Le champ hors du groupe se lit dans la structure des chemins, sans aucun mot d'un nom. On compare les champs liés d'un style de texte,
  * ou d'un effet d'une ombre, dont les variables locales sont dans la même collection ; une liaison que C96 juge n'entre pas. Un champ lié à
  * `P/H/reste` est hors du groupe quand au moins deux autres champs, et plus de la moitié des champs comparés, sont liés sous un dossier frère
- * `P/G`, et que `P/G/reste` existe une fois dans la collection, de même type et d'un scope qui admet le champ. La question a deux candidats,
- * cette variable puis la variable liée : la première réponse rend la liaison (`corrigerLaQuestionDeStyle`), la seconde garde l'écart.
+ * `P/G`, et que `P/G/reste` existe une fois dans la collection, de même type et d'un scope qui admet le champ. Quand l'homologue rend la même
+ * valeur dans chaque mode, le constat porte la liaison. Sinon la question a deux candidats, cette variable puis la variable liée : la
+ * première réponse rend la liaison (`corrigerLaQuestionDeStyle`), la seconde garde l'écart.
  */
 import { poidsDeGraisse } from '../format/typography.js';
 import { hexaDeFigma, PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
@@ -499,7 +500,7 @@ function constatsHorsDuGroupe(style: StyleLocalLu, catalogue: CatalogueDeReferen
     const apres = valeur(trouve.homologue, defaut);
     const id = `C63:${style.id}:${GENRE_HORS_DU_GROUPE}:${liaison.champ}${effet === undefined ? '' : `:${effet}`}`;
     const nom = lie.segments.join('/');
-    return [{
+    const constat: Constat = {
       id, code: 'C63', type: 'verifier', famille: 'tokens', variants: [], layers: [],
       faits: {
         genre: GENRE_HORS_DU_GROUPE, style: style.nom, styleId: style.id, sorte: style.sorte, champ: liaison.champ,
@@ -511,7 +512,11 @@ function constatsHorsDuGroupe(style: StyleLocalLu, catalogue: CatalogueDeReferen
         { cle: trouve.homologue.cle, nom: trouve.chemin, collection: collection.nom },
         { cle: variable.cle, nom, collection: collection.nom },
       ] },
-    }];
+    };
+    // Les autres champs désignent le groupe et l'homologue rend la même valeur dans chaque mode : la liaison est prête, sans question (P58, 9.4).
+    if (!egales) return [constat];
+    const { question, ...reste } = constat;
+    return [{ ...reste, correction: corrigerLaQuestionDeStyle(constat, trouve.homologue.cle)! }];
   }));
 }
 

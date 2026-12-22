@@ -339,6 +339,10 @@ sans encre. Trois cas n'en produisent aucun, un paint masqué ou d'opacité null
 et un stroke d'épaisseur zéro ne peignent rien, et une peinture non unie relève
 du relevé des propriétés non portables.
 
+Une peinture liée à une variable à 0 % publie son token : la variable peut être
+visible dans un autre mode. Une opacité à 0 que le designer pose sur la peinture
+l'écarte du contrat.
+
 **Couleurs d'une pièce (15.0).** Le maître d'une pièce porte souvent un gris d'aperçu, que chaque occurrence repeint. Le moteur juge chaque couleur d'une variante de pièce à son emplacement : le chemin du calque publié, le champ (`fills` ou `strokes`) et le token. Un token du composant hôte (dossier des composants désigné, nom de l'hôte en premier segment) est une couleur réelle. Un autre token est d'aperçu quand au moins une occurrence peut montrer la variante et que chaque occurrence qui le peut repeint l'emplacement ; une couleur d'aperçu n'entre dans aucune entrée ni aucun renvoi. Une occurrence peut montrer la variante qu'elle cite, et celles qu'elle atteint par l'axe d'états de la pièce ou par un axe que son propriétaire expose à ce slot. Tout autre cas est une anomalie : elle se publie comme une couleur réelle et ne reçoit aucun diagnostic de perte, Architect seul la signale. Une peinture libre (sans variable) n'entre jamais dans le contrat, quel que soit son verdict : Architect la signale (C87 d'origine `en-dur`), et l'Exporter garde son diagnostic de couleur non transmise. Sans dossier désigné, aucun token n'est du composant : seul le repeint compte, et les autres emplacements se publient comme en 14.0, où le moteur ne jugeait rien.
 
 **Une clé que deux couleurs partagent s'allonge.** Deux calques d'un même
@@ -1358,8 +1362,16 @@ acceptée, et une collision ou une propriété rejetée ne réapparaît pas sous
 nom brut. Les valeurs portables sont celles de `VARIANT`, `BOOLEAN`, `TEXT` et
 d'un `INSTANCE_SWAP` dont le composant peut être nommé. `SLOT` est omis : son
 contenu libre n'est pas une valeur qu'un développeur peut reconstruire depuis ce
-champ. Pour une dépendance, le moteur lit les propriétés de son owner ; les
-props de ses instances exposées n'entrent pas dans `args`.
+champ. Pour une dépendance, `args` porte les propriétés de son owner, puis celles
+qu'il tient de ses instances exposées, récursivement à travers ses pièces
+internes. Elles ont les clés que son propre contrat publie (section « 1.
+Props ») et la valeur que l'instance posée porte. Une prop qu'une règle `@fixed`
+de la dépendance retire n'y entre pas.
+
+Un texte que ce parent écrit dans une pièce d'une dépendance se publie dans les
+`overrides` de la dépendance, `figmaPath` passant par le calque de la pièce. La
+pièce n'ouvre aucune entrée `composes`. Une pièce du composant exporté garde son
+propre échantillon.
 
 Le **relevé positionnel nu** suit la visibilité **effective** de l'instantané :
 le calque et tous ses parents jusqu'à la racine du composant exporté doivent
@@ -1463,8 +1475,14 @@ texte de maquette en forme de référence n'est pas un token. Ce qu'il ne sait p
 lire, il l'omet. En contrepartie, `args` est publié comme un **sous-ensemble**,
 et voici ce qu'il ne sait structurellement pas porter :
 
-- une prop qu'une dépendance tient d'une de ses instances exposées : `args` ne
-  porte que les props propres de son owner ;
+- une prop exposée dont la provenance est indécidable : calque introuvable ou
+  masqué sans liaison, maître illisible, instance ambiguë d'un variant à l'autre ou composant
+  remplacé sous l'instance exposée ;
+- un échange d'instance d'une prop exposée que la dépendance fixe par `@fixed` et
+  qu'une règle `@icons` désigne : `args` l'omet, alors que le contrat de la
+  dépendance le publie ;
+- un remplacement sans prop dans une pièce d'une dépendance : `swaps` s'arrête à
+  la pièce ;
 - une prop d'une dépendance dont l'owner n'a pas été indexé par le relevé de
   composition : `args` se tait plutôt que de répondre depuis une surface
   reconstruite à la volée ;

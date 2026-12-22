@@ -181,6 +181,10 @@ const EXCEPTIONS: readonly Exception[] = [
   {"fichier":"src/composant/template/ecriture.ts","entree":"?","mot":"SLOT"},
   // Champ de lecture, clé de diagnostic ou type de nœud de l’API, jamais un libellé affiché.
   {"fichier":"src/composant/template/ecriture.ts","entree":"?","mot":"layoutMode"},
+  // Champ de lecture de la définition du composant, jamais un libellé affiché.
+  {"fichier":"src/composant/contract/composedComponents.ts","entree":"?","mot":"componentPropertyDefinitions"},
+  // Même champ, lu pour la surface d'une dépendance qui expose une pièce.
+  {"fichier":"src/composant/contract/composedComponents.ts","entree":"?","mot":"componentPropertyDefinitions"},
   // Type de nœud de l’API : un texte sur tracé a la boîte de sa courbe (`resolveSlotSize`).
   {"fichier":"src/composant/contract/nodeBindings.ts","entree":"?","mot":"TEXT_PATH"},
 ];

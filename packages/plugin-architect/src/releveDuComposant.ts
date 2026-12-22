@@ -972,7 +972,7 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
   const dimensions = dimensionsDe(noeud, manquees);
   const [id, nom, type] = [noeud.id, lecteur.lire<string>(noeud, 'name'), noeud.type];
   const visible = champLu(noeud, 'visible', lecteur.lire) !== false;
-  const opacite = estUnNombre(champLu(noeud, 'opacity')) ? champLu(noeud, 'opacity') as number : 1;
+  const opacite = estUnNombre(champLu(noeud, 'opacity', lecteur.lire)) ? champLu(noeud, 'opacity', lecteur.lire) as number : 1;
   const compterLaLecture = () => compter('proprietesDuReleve');
   const fills = await lireLesPeinturesParEtapes(noeud, 'fills', lecteur.cooperation, compterLaLecture, lecteur.lire);
   const layer: LayerLu = {
@@ -1277,7 +1277,7 @@ async function lireLesCalquesSousLesInstances(port: PortDuComposant, lecteur: Le
 
 /** Les valeurs de variant d'un composant : `variantProperties`, sinon son nom `Propriété=Valeur, …`. */
 async function valeursDuVariant(variant: NoeudLu, cooperation: ContexteCooperatif, lire: LecteurDeChamp): Promise<Record<string, string>> {
-  const propres = champLu(variant, 'variantProperties');
+  const propres = champLu(variant, 'variantProperties', lire);
   if (estUnObjet(propres)) {
     const valeurs: Record<string, string> = {};
     for (const nom of Object.keys(propres)) {

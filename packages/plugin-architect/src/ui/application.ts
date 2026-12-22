@@ -17,6 +17,8 @@ import { FILTRES_PAR_DEFAUT, passeLesFiltres, type Etat, type Filtres, type Posi
 import { PREFIXE_TERME, retenirLesFormes } from './recherche/requete';
 import { versSandbox } from './pont';
 import type { Designation } from './tokens/designation';
+import { nommerLaVue } from './lignesDuTableau';
+import { TEXTES } from './textes';
 import { lieuDeDesignation } from './vueDuConstat';
 
 /** Les zones de l'écran, rendues séparément. */
@@ -96,8 +98,8 @@ export interface Application {
   annulerAnalyse(): void;
   /** Écrit dans Figma les corrections cochées ; `liaisons` compte celles qui lient un layer, pour la ligne d'écriture en cours. Sans effet pendant une écriture ou sur une analyse périmée. */
   appliquer(ids: readonly string[], liaisons: number): void;
-  /** Sélectionne ces layers dans Figma : seul geste du plugin qui change la sélection. */
-  selectionner(layers: readonly string[]): void;
+  /** Sélectionne ces layers dans Figma : seul geste du plugin qui change la sélection. `blocsDeRegles` mène aux blocs de ces composants. */
+  selectionner(layers: readonly string[], blocsDeRegles?: readonly string[]): void;
   /** Range le choix de ne plus proposer la correction de ces constats : les constats restent, sans leur correction. */
   ignorerLaProposition(constats: readonly Constat[]): void;
   /** Répond à une question du moteur : `reponse` est la clé du candidat choisi, sinon son nom. Sans effet sur une analyse périmée. */
@@ -125,6 +127,8 @@ export interface Application {
   annulerLecture(): void;
   /** Annonce un texte à la zone `aria-live` ; `zoneDeSecours` montre un texte à copier à la main. */
   annoncer(texte: string, zoneDeSecours?: string): void;
+  /** Dit un texte aux seuls lecteurs d'écran, quand l'écran le montre déjà. */
+  direAuLecteur(texte: string): void;
   rangerPreferences(preferences: Preferences): void;
   /** Fait défiler la table jusqu'à la variable. */
   montrerDansLaTable: (variable: string) => void;
@@ -142,6 +146,7 @@ export interface Branchements {
   readonly actualiser?: (auDemarrage: boolean) => void;
   readonly rendre: (zones: readonly Zone[]) => void;
   readonly annoncer: (texte: string, zoneDeSecours?: string) => void;
+  readonly direAuLecteur: (texte: string) => void;
   readonly disposer: (disposition: Disposition) => void;
 }
 
@@ -175,10 +180,16 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
   const toutes: readonly Zone[] = ['barre', 'arbre', 'table', 'fiche', 'vue', 'pied'];
 
   const zonesDeLaVue: readonly Zone[] = ['arbre', 'table', 'fiche', 'vue'];
+  /** Ferme la vue au profit d'un nouveau lieu : l'annonce qui la décrivait ne vaut plus. */
+  const abandonnerLaVue = (): void => {
+    if (!etat.vue) return;
+    etat.vue = null;
+    app.direAuLecteur('');
+  };
   /** Ferme la vue avant une recherche : la collection et le dossier sous la recherche redeviennent ceux d'avant, les filtres courants restent. */
   const quitterLaVuePourChercher = (): Position => {
     const { vue, position } = etat;
-    etat.vue = null;
+    abandonnerLaVue();
     return vue ? { ...position, collection: vue.avant.collection, groupe: vue.avant.groupe } : position;
   };
 
@@ -211,13 +222,13 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       const id = etat.index ? identifiantDe(etat.index, cible) : undefined;
       const variable = id === undefined ? undefined : etat.index!.variables.get(id);
       if (!variable) {
-        etat.vue = null;
+        abandonnerLaVue();
         etat.position = { ...etat.position, inspectee: cible };
         app.rendre();
         return;
       }
       for (const cle of clesDesAncetres(variable)) etat.replies.delete(cle);
-      etat.vue = null;
+      abandonnerLaVue();
       etat.position = { ...etat.position, collection: variable.collection, groupe: segmentsDeGroupe(variable.nom), recherche: '', filtres: filtresQuiMontrent(etat, variable), inspectee: variable.id };
       app.rendre();
       branchements().montrerDansLaTable(variable.id);
@@ -235,8 +246,9 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       app.rechercheParLien = false;
       for (const cle of clesDuChemin(collection, groupe)) etat.replies.delete(cle);
       app.rendre(zonesDeLaVue);
-      const presente = designation.sorte === 'variables' ? designation.variables.find(({ id }) => id !== null)?.id : undefined;
-      if (presente) branchements().montrerDansLaTable(presente);
+      // Le tableau défile de lui-même, sans prendre le focus : le bouton qui a ouvert la vue le garde.
+      const { objet, aCreer } = nommerLaVue(designation, index, TEXTES.segmentVide);
+      app.direAuLecteur(TEXTES.annonceDeVue(objet, aCreer));
     },
     fermerLaVue() {
       const { vue } = etat;
@@ -244,9 +256,10 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       etat.vue = null;
       etat.position = { ...vue.avant, inspectee: etat.position.inspectee };
       app.rendre(zonesDeLaVue);
+      app.direAuLecteur(TEXTES.tableauDAvant);
     },
     ouvrirGroupe(collection, segments) {
-      etat.vue = null;
+      abandonnerLaVue();
       etat.position = { ...etat.position, collection, groupe: [...segments], recherche: '' };
       etat.filtreDeLaBarre = true;
       app.rendre(['barre', 'arbre', 'table', 'vue', 'pied']);
@@ -342,9 +355,9 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       versSandbox({ type: 'appliquer-corrections', analyse: analyse.identite, ids });
       app.rendre(['barre', 'vue']);
     },
-    selectionner(layers) {
+    selectionner(layers, blocsDeRegles = []) {
       const { analyse } = etat;
-      if (selectionPermise(analyse) && layers.length > 0) versSandbox({ type: 'selectionner', analyse: analyse!.identite, layers });
+      if (selectionPermise(analyse) && layers.length + blocsDeRegles.length > 0) versSandbox({ type: 'selectionner', analyse: analyse!.identite, layers, ...(blocsDeRegles.length > 0 ? { blocsDeRegles } : {}) });
     },
     ignorerLaProposition(constats) {
       const { analyse } = etat;
@@ -411,6 +424,9 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
     },
     annoncer(texte, zoneDeSecours) {
       branchements().annoncer(texte, zoneDeSecours);
+    },
+    direAuLecteur(texte) {
+      branchements().direAuLecteur(texte);
     },
     rangerPreferences(preferences) {
       etat.preferences = preferences;

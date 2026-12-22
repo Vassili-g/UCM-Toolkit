@@ -91,9 +91,12 @@ export function creerContexteCooperatif(options: OptionsDeCooperation = {}): Con
   };
 }
 
+/** Un relevé de dépendances sous lequel une valeur est rangée : la table de l'appelant, et la copie de son contenu à cet instant. */
+type ReleveRange = { readonly source: ReadonlyMap<string, object>; readonly copie: ReadonlyMap<string, object> };
+
 type ContexteMemorise = {
   iconNames: ReadonlySet<string>;
-  composed: ReadonlyMap<string, object>;
+  composed: ReleveRange;
   valeur: unknown;
 };
 
@@ -123,7 +126,7 @@ type Portee = {
   /** Les chemins de texte de chaque racine, par id, avec le contexte complet qui les a produits. */
   chemins: Map<string, ContexteMemorise[]>;
   /** Le parcours rendable de chaque racine, par id, avec le contenu de `composed` qui l'a filtré. */
-  filtres: Map<string, Array<{ composed: ReadonlyMap<string, object>; valeur: unknown }>>;
+  filtres: Map<string, Array<{ composed: ReleveRange; valeur: unknown }>>;
   cooperation: ContexteCooperatif;
 };
 
@@ -333,9 +336,24 @@ function memesNoms(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   return true;
 }
 
+/**
+ * Vrai si la table est celle qui a été rangée, sans entrée de plus ni de moins. Le relevé d'un hôte compte une entrée par instance
+ * et se compare des milliers de fois par analyse : la même table se reconnaît sans parcourir ses entrées. Une table de relevé ne
+ * change plus une fois construite (`ComposedInstances` est en lecture seule).
+ */
+function memeTable(range: ReleveRange, composed: ReadonlyMap<string, object>): boolean {
+  return range.source === composed && range.copie.size === composed.size;
+}
+
+/** Vrai si les deux tables portent les mêmes ids. */
+function memesIdentifiants(a: ReadonlyMap<string, object>, b: ReadonlyMap<string, object>): boolean {
+  if (a.size !== b.size) return false;
+  for (const id of a.keys()) if (!b.has(id)) return false;
+  return true;
+}
+
 /** Vrai si les deux tables portent les mêmes ids et, pour chacun, une dépendance de mêmes champs. */
 function memesDependances(a: ReadonlyMap<string, object>, b: ReadonlyMap<string, object>): boolean {
-  if (a === b) return true;
   if (a.size !== b.size) return false;
   for (const [id, x] of a) {
     const y = b.get(id) as Record<string, unknown> | undefined;
@@ -361,7 +379,8 @@ export function cheminsMemorises<T>(
   composed: ReadonlyMap<string, object>,
 ): T | undefined {
   const connus = typeof racine.id === 'string' ? porteeQuiMemorise()?.chemins.get(racine.id) : undefined;
-  const trouve = connus?.find((c) => memesNoms(c.iconNames, iconNames) && memesDependances(c.composed, composed));
+  const trouve = connus?.find((c) => memesNoms(c.iconNames, iconNames)
+    && (memeTable(c.composed, composed) || memesDependances(c.composed.copie, composed)));
   if (!trouve) return undefined;
   compter('cheminsDeTexteReutilises');
   return trouve.valeur as T;
@@ -380,19 +399,19 @@ export function memoriserLesChemins(
   const memoire = typeof racine.id === 'string' ? porteeQuiMemorise()?.chemins : undefined;
   if (!memoire) return;
   const connus = memoire.get(racine.id) ?? [];
-  connus.push({ iconNames: new Set(iconNames), composed: new Map(composed), valeur });
+  connus.push({ iconNames: new Set(iconNames), composed: { source: composed, copie: new Map(composed) }, valeur });
   memoire.set(racine.id, connus);
 }
 
 /**
  * Le parcours rendable déjà filtré pour cette racine et ce contenu de `composed`, ou undefined.
  *
- * Seul le contenu de `composed` entre dans la clé : le filtre ne lit ni les noms d'icônes ni le canal de
- * diagnostics. La valeur est rendue telle que `memoriserLeParcoursFiltre` l'a rangée, sans copie.
+ * Seuls les ids de `composed` entrent dans la clé : le filtre demande à la table si elle contient un calque, et ne
+ * lit ni la dépendance rangée sous l'id, ni les noms d'icônes, ni le canal de diagnostics. La valeur est rendue telle que `memoriserLeParcoursFiltre` l'a rangée, sans copie.
  */
 export function parcoursFiltreMemorise<T>(racine: SceneNode, composed: ReadonlyMap<string, object>): T | undefined {
   const connus = typeof racine.id === 'string' ? porteeQuiMemorise()?.filtres.get(racine.id) : undefined;
-  const trouve = connus?.find((c) => memesDependances(c.composed, composed));
+  const trouve = connus?.find((c) => memeTable(c.composed, composed) || memesIdentifiants(c.composed.copie, composed));
   if (!trouve) return undefined;
   compter('parcoursFiltresReutilises');
   return trouve.valeur as T;
@@ -403,7 +422,7 @@ export function memoriserLeParcoursFiltre(racine: SceneNode, composed: ReadonlyM
   const memoire = typeof racine.id === 'string' ? porteeQuiMemorise()?.filtres : undefined;
   if (!memoire) return;
   const connus = memoire.get(racine.id) ?? [];
-  connus.push({ composed: new Map(composed), valeur });
+  connus.push({ composed: { source: composed, copie: new Map(composed) }, valeur });
   memoire.set(racine.id, connus);
 }
 

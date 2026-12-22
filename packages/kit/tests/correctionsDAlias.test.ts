@@ -128,10 +128,16 @@ test('D préfère le seul candidat cité par une autre variable de la source', (
 });
 
 test('D ne compte pas les alias du constat et refuse deux candidats déjà cités', () => {
-  const c = catalogue(variable('x', 'S', { u: valeur(), v: alias('a') }), variable('a', 'T', { m: valeur() }), variable('b', 'T', { m: valeur() }));
+  const c = catalogue(variable('x', 'S', { u: valeur() }), variable('a', 'T', { m: valeur() }), variable('b', 'T', { m: valeur() }));
   assert.equal(constater(c).question?.candidats.length, 2);
   c.variables.push(variable('j', 'S', { u: alias('a'), v: alias('b') }));
   assert.equal(constater(c).question?.candidats.length, 2);
+});
+
+test('la cible qu’un autre mode de la variable cite répond à sa propre question (P58, 9.4)', () => {
+  const c = catalogue(variable('x', 'S', { u: valeur(), v: alias('a') }), variable('a', 'T', { m: valeur() }), variable('b', 'T', { m: valeur() }));
+  assert.equal(constater(c).question, undefined);
+  assert.equal(cible(constater(c)), 'a');
 });
 
 test('D demande confirmation pour FLOAT à tous les scopes sans voisine du dossier en règle', () => {

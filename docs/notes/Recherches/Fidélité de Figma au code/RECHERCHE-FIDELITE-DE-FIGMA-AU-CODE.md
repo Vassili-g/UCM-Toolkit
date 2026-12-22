@@ -119,15 +119,15 @@ Le relevé ne mesure pas ces cas :
 
 L'opacité posée après la liaison garde son avertissement si elle diffère de celle de la variable. Un parent que Figma n'expose pas ne donne aucun avertissement.
 
-Sur 7 captures réelles, toutes les opacités des fills liés (0,08, 0,12 et 0,4) égalent celle de leur variable. Un seul composant principal supprimé apparaît, `.focusRipple` dans Button. L'ombre qui suit les enfants touche 32 variants de Button, dont la racine n'a pas de fill : son rayon est de 0 et celui de `.sizeWrapperButton` de 4.
+Sur 7 captures réelles, toutes les opacités des fills liés (0,08, 0,12 et 0,4) égalent celle de leur variable. Un seul composant principal supprimé apparaît. L'ombre qui suit les enfants touche 32 variants d'un composant dont la racine n'a pas de fill : le rayon de la racine est de 0, celui de son enfant est de 4.
 
 ### F21. La couleur d'une variable à 0 % manque dans le contrat
 
 L'Exporter écartait un fill ou un stroke dont l'opacité est de 0. Figma rend cette opacité pour une variable transparente à 0 % (F6). Le contrat ne citait donc pas la variable, alors qu'elle peut être visible dans un autre mode.
 
-La capture du 16 décembre montre le cas sur Icon. Le stroke de 6 variants est lié à `iA/border/default`, qui vaut 0 % en clair et 16 % en sombre. Le contrat perdait ce stroke, donc le code n'avait aucune bordure en sombre.
+Une capture d'un fichier qui n'est pas celui d'UCM montre le cas. Le stroke de 6 variants est lié à une variable qui vaut 0 % en clair et 16 % en sombre. Le contrat perdait ce stroke, donc le code n'avait aucune bordure en sombre.
 
-La case 2.7 publie ce token. Icon gagne 6 couleurs de stroke et 6 pertes d'épaisseur, car cette épaisseur n'a pas de variable. Le contrat de Button et les constats d'Architect sur Button ne changent pas. SegmentedButton n'a pas de capture, donc son gain n'est pas mesuré.
+La case 2.7 publie ce token. Ce composant gagne 6 couleurs de stroke et 6 pertes d'épaisseur, car cette épaisseur n'a pas de variable. Le contrat de Button et les constats d'Architect sur Button ne changent pas. Le gain des autres composants d'UCM n'est pas mesuré.
 
 ## Méthodes à ajouter aux autres pistes
 

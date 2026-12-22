@@ -86,7 +86,7 @@ for (const distante of [false, true]) test(`le bouton Lier de C86 écrit le cand
   retenirLesCorrections(analyse, [constat], releve);
   const carte = carteDeQuestion(constat, { composant: 'Boite', layers: new Map([['L1', 'fond']]), variants: releve.variants })!;
   const demandes: { question: string; reponse: string }[] = [];
-  const questions = monterLesQuestions({ repondre: (question, reponse) => demandes.push({ question, reponse }), annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, redessiner() {} });
+  const questions = monterLesQuestions({ repondre: (question, reponse) => demandes.push({ question, reponse }), annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, reponse: () => document.createElement('div'), redessiner() {} });
   questions.poser({ identite: analyse, statut: 'complete', perimee: false, repondues: {}, variants: releve.variants, ecriture: null } as never);
   const [element] = questions.cartes(regrouperLesCartes([carte], {})).map(comme);
   assert.equal(element.querySelectorAll('input').length, 1);

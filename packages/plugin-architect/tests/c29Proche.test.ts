@@ -11,6 +11,7 @@ import type { PluginMessage } from '../src/messages';
 import { commencerUneAnalyse, correctionsDeLAnalyse, reinitialiserLAnalyse, retenirLesCorrections } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { traiter } from '../src/sandbox/questions';
+import { carteDeReponse } from '../src/ui/corrections/modele';
 import { carteDeQuestion, regrouperLesCartes, reponsesDuGroupe, type ContexteDeQuestions } from '../src/ui/questions/modele';
 
 const dimensions = { x: 0, y: 0, largeur: 20, hauteur: 20 };
@@ -77,7 +78,7 @@ test('une réponse à une question C29 à plusieurs exacts porte la valeur lue, 
   assert.equal(aRelire?.regle, 'Le designer a choisi ce token parmi les candidats du moteur.');
 });
 
-test('la carte d’une question proche : titre, un bouton par candidat avec son écart, méta, ligne de réponse', () => {
+test('la carte d’une question proche : titre, un bouton par candidat avec son écart, méta, encart de la réponse', () => {
   const lu = releve('v1');
   const [constat] = c29(lu, catalogue(rayon('r12', 12), rayon('r14', 14)));
   const carte = carteDeQuestion(constat, contexteUi(lu));
@@ -89,7 +90,8 @@ test('la carte d’une question proche : titre, un bouton par candidat avec son 
   assert.equal(carte.meta, 'Cette liaison changera le rendu du layer.');
   assert.equal(carte.proche, true);
   const correction = { id: constat.id, sorte: 'liaison', cible: {}, avant: null, apres: { cle: 'r14', nom: 'alert/size/radius' }, aRelire: { regle: '', avant: null, valeur: 13 } } as const;
-  assert.equal(carte.reponseEnTexte(correction), 'fond sera lié à `size/radius`. Sa valeur passera de 13 px à 14 px.');
+  const effet = carteDeReponse(carte.id, [{ ...constat, correction }], { ...contexteUi(lu), library: null, constats: [] });
+  assert.deepEqual(effet.lignes.map(({ avant, apres }) => [avant, apres]), [['13 px', 'size/radius']]);
 });
 
 test('le titre d’une question proche dit la famille du champ lu', () => {

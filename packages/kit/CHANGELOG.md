@@ -5,7 +5,7 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
-## 0.22.0
+## 0.22.1
 
 ### rupture
 
@@ -17,7 +17,7 @@ Décidé par le mainteneur (P59, case 1.4).
 
 - `preparerControle` accepte `var(--ucm-icon-color, var(--token))`, et `--ucm-<rôle>` pour un rôle que le contrat déclare. Un composant hôte pose cette variable pour changer la couleur d'une dépendance. Sans token en repli, la variable reste un `token-inconnu`. Geste dans un module : aucun.
 
-Décidé par la conversation principale dans le plan de P57 (case 3.6).
+Décidé par le mainteneur (P57, case 3.6).
 
 ## 0.21.73
 

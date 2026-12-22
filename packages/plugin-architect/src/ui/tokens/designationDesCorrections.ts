@@ -25,10 +25,10 @@ const laCible = (index: Index, cle: string | undefined, modes: readonly string[]
   (cle === undefined ? INTROUVABLE : desCles(index, [cle], () => modes));
 
 /** La variable à créer ; créée depuis l'analyse, elle porte ce nom exact dans sa collection et prend son identifiant. */
-function laCreation(index: Index, { collection, nom }: CreationDeVariable): Issue {
+function laCreation(index: Index, { collection, nom, type }: CreationDeVariable): Issue {
   if (!index.collections.has(collection) || nom === '') return INTROUVABLE;
   const creee = reperesDeCollection(index, collection).parNom.get(nom);
-  return creee === undefined ? absente(collection, nom) : desVariables([presente(index, creee)]);
+  return creee === undefined ? absente(collection, nom, type) : desVariables([presente(index, creee)]);
 }
 
 type Designateur = (correction: Correction, index: Index) => Issue;

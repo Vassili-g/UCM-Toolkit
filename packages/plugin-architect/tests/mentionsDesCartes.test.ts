@@ -66,7 +66,7 @@ function carteDeCorrections(c: Constat): ElementDeTest {
   const analyse = etat.analyse!;
   const cartes = elementsDuPanneau(analyse.constats, contexteDeCartes).elements.flatMap((element) => element.corrections);
   assert.equal(cartes.length, 1, 'une seule carte de corrections');
-  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
+  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, montrerLesRegles() {}, auChangement() {} });
   corrections.poser({ analyse, contexte: contexteDeCartes, cartes });
   corrections.commencer();
   return comme(corrections.cartes(cartes)[0]);

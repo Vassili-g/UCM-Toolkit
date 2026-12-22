@@ -29,9 +29,9 @@ test('un ajout de règles qui lève garde sa cause, et le résumé la cite', asy
   const resultat = await ecrireLesRegles([correction('a'), correction('b')], () => {}, new Map([['a', modele], ['b', modele]]) as any, port);
   assert.deepEqual(resultat.ecrites, []);
   assert.deepEqual(resultat.sautees, [{ id: 'a', motif: 'erreur', cause: CAUSE }, { id: 'b', motif: 'erreur', cause: CAUSE }]);
-  assert.equal(resumeDuLot(0, 0, resultat.sautees), `Aucune correction écrite. 2 corrections sautées : 2 car Figma a refusé l’écriture. ${CAUSE}`);
+  assert.equal(resumeDuLot(0, [], resultat.sautees), `Aucune correction écrite. 2 corrections sautées : 2 car Figma a refusé l’écriture. ${CAUSE}`);
 });
 
 test('un refus de relecture reste sans cause', () => {
-  assert.equal(resumeDuLot(0, 0, [{ motif: 'objet-change' }]), 'Aucune correction écrite. 1 correction sautée : 1 car le composant a changé depuis l’analyse.');
+  assert.equal(resumeDuLot(0, [], [{ motif: 'objet-change' }]), 'Aucune correction écrite. 1 correction sautée : 1 car le composant a changé depuis l’analyse.');
 });

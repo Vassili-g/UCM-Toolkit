@@ -66,7 +66,7 @@ l'analyse. Le pied de la fenêtre donne l'heure et le numéro du relevé.
 Le nom d'une variable est un chemin : les groupes en gris, le dernier segment en gris clair. Quand un renommage coché de Constats change un terme, la table montre le nom entier après l'application et ce terme en vert ; un clic sur lui ouvre sa carte dans Constats.
 
 Le centre ne montre plus que la table. Le panneau latéral de 640 px porte Nomenclature ; la fiche d'une variable s'ouvre sur lui.
-Le panneau latéral indique Structure libre ou Structure UCM, avec Changer vers la Configuration. Constats reste accessible sans constat. Règles reste accessible en structure libre pour choisir l’écriture des groupes, des variables et des collections, le vocabulaire du designer et le signalement des noms publiés. Constats range ses cartes par catégorie, dans un sommaire (Tout, une puce par catégorie, Questions) et des sections repliables. La collection choisie dans l'arbre filtre les renommages de la section Noms : une puce « collection » sous les onglets la nomme, et sa croix enlève le filtre. Sous le filtre, Appliquer n'écrit que les noms de cette collection. Les autres sections ne suivent pas ce filtre : leurs constats (variables manquantes, crans, alias, modes, valeurs, couches, types, rangement) disent chacun où le régler dans la fenêtre Variables, et « Ouvrir la fiche » montre la variable dans l'explorateur. Les sections Variables manquantes, Crans, Modes et Scopes portent aussi les corrections à appliquer : variables à créer dans theme, brands et utility, crans à corriger, modes et scopes, avec les cases de l'onglet Scope de Figma avant et après (Show in all, Frame fill, Shape fill…). Les nouveaux groupes de renommages arrivent cochés en structure libre. Les autres cases arrivent décochées. Au-delà de 50 cartes dans un conteneur, la liste défile sur 480 px ; au-delà de 20 cartes, Noms arrive repliée.
+Le panneau latéral indique Structure libre ou Structure UCM, avec Changer vers la Configuration. Constats reste accessible sans constat. Règles reste accessible en structure libre pour choisir l’écriture des groupes, des variables et des collections, le vocabulaire du designer et le signalement des noms publiés. Constats range ses cartes par catégorie, dans un sommaire (Tout, une puce par catégorie, Questions) et des sections repliables. La collection choisie dans l'arbre filtre les renommages de la section Noms : une puce « collection » sous les onglets la nomme, et sa croix enlève le filtre. Sous le filtre, Appliquer n'écrit que les noms de cette collection. Les autres sections ne suivent pas ce filtre : leurs constats (variables manquantes, crans, alias, modes, valeurs, couches, types, rangement) disent chacun où le régler dans la fenêtre Variables, et « Ouvrir la fiche » montre la variable dans l'explorateur. Les sections Variables manquantes, Crans, Modes et Scopes portent aussi les corrections à appliquer : variables à créer dans theme, brands et utility, crans à corriger, modes et scopes, avec les cases de l'onglet Scope de Figma avant et après (Show in all, Frame fill, Shape fill…). Les nouveaux groupes de renommages arrivent cochés en structure libre. Une correction d'alias arrive cochée seulement si le rendu reste identique dans chaque mode. Les autres cases arrivent décochées. Une ligne qui fait passer un contraste de 4,5 ou plus à moins de 3 porte un avertissement, et Tout cocher la laisse décochée. Au-delà de 50 cartes dans un conteneur, la liste défile sur 480 px ; au-delà de 20 cartes, Noms arrive repliée.
 
 La [maquette de la navigation](https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Explorateur%20Tokens/Recette%201/MAQUETTE-RECETTE-1.html)
 montre la bascule des deux modes et la recherche dans l'arbre.
@@ -122,12 +122,16 @@ couleur, forme, espacement, taille, texte.
   peint par une surcharge, il vise ce calque et non l'instance. Il dit ensuite
   Sélectionnés, jusqu'à ce que la sélection de Figma change. Ouvrir une carte ne
   sélectionne rien. Une question à choix du moteur utilise la carte commune.
-  Son encart choisit le premier candidat. Lier envoie la réponse choisie.
+  Son encart coche le premier candidat, et Lier envoie la réponse choisie. Sur
+  « modifiable ou toujours le même » (C104, C105), cocher une réponse répond.
   Plus tard retire les choix et laisse Répondre maintenant. Le menu range
   Ne plus proposer et Ignorer. Les questions à saisie libre ont un encart. Le nom reste après un redessin ou un refus. Renommer attend un nom non vide. Entrée envoie la réponse.
-  La réponse
-  devient une carte de corrections de la section, et Annuler la réponse la
-  retire. Un constat à faire dans Figma porte le type de son alerte : il garde
+  La carte répondue reste à sa place. Elle montre sous ses réponses l'avant et
+  l'après de ce qui sera écrit, cochés, avec Appliquer et Annuler la réponse.
+  La réponse qui garde le contrat propose Garder tel quel à la place. Une carte
+  qui écrit une règle dit dans quel bloc de règles elle ira, et Montrer le bloc
+  de règles le sélectionne avant comme après l'écriture.
+  Un constat à faire dans Figma porte le type de son alerte : il garde
   son chevron en haut à droite et ses boutons dans une ligne d'actions en bas.
   Les constats de rôle (C17, C24) sans correction ni question qui visent le
   même calque du même rôle forment une seule carte, qui compte leurs variants,

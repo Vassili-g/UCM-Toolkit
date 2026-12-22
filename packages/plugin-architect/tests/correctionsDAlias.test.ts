@@ -1,7 +1,7 @@
 /** Les propositions K2 passent par la carte, Appliquer, l'écriture et l'annulation. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { controlerLesAliasAttendus, corrigerLaQuestionDAlias, type CatalogueDeReference, type ChoixDePaire, type Constat, type RegleDAlias } from '@ucm-kit/core/controles';
+import { controlerLesAliasAttendus, corrigerLaQuestionDAlias, regrouperLesCartesDAlias, type CatalogueDeReference, type ChoixDePaire, type Constat, type RegleDAlias } from '@ucm-kit/core/controles';
 import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 import { atelierDEcriture } from './figmaDeTest';
 import { collection, variable } from './outils/cataloguesDAlias';
@@ -9,7 +9,7 @@ import { accesDeStructure } from './outils/accesDeStructure';
 import { oublierLaLectureGardee, traiterAvec } from '../src/sandbox/structure';
 import { ecrireLaStructure, annulerLeDernierLotDeStructure, type ApiDeStructure } from '../src/ecriture/structure';
 import { creerPortDeRegles } from '../src/ecriture/noms';
-import { lireLesConstats, lireLesCorrections, regrouperLesAliasAttendus } from '../src/ui/structure/lecture';
+import { lireLesConstats, lireLesCorrections } from '../src/ui/structure/lecture';
 import { monterLePanneauDesTokens } from '../src/ui/tokens/panneau';
 import { monterStructure } from '../src/ui/structure';
 import { SANS_RENOMMAGES } from '../src/ui/tokens/cochage';
@@ -82,8 +82,10 @@ test('le cochage sépare les rendus différents, les scopes incertains et les do
   const constat: Constat = { id: 'c', code: 'C63', type: 'corriger', famille: 'liaisons', layers: [], variants: [], corrections: [correction], faits: { genre: 'alias-attendu', collection: 'S', renduIdentique: 'oui' } };
   const liste = [constat, ...['renduIdentique', 'sansVoisineEnRegle', 'parDossierDeMode'].map((fait, i) => ({ ...constat, id: `c${i}`, corrections: [{ ...correction, id: `k${i}` }], faits: { ...constat.faits, [fait]: fait === 'renduIdentique' ? 'non' : 'oui' } }))];
   const cartes = lireLesCorrections(liste.flatMap(c => c.corrections ?? []), { nom: () => null, cle: () => null }, liste, true).modes;
-  assert.deepEqual(cartes.map(c => c.cocheeParDefaut), [true, false]);
-  assert.equal(regrouperLesAliasAttendus(liste).get('c')!.length, 1);
+  // Les quatre constats tiennent dans un dossier et ne diffèrent que par leur case : une carte, et chaque ligne garde la sienne (P58, 9.5).
+  assert.equal(cartes.length, 1);
+  assert.deepEqual(cartes[0].lignes.map(l => l.cocheeParDefaut), [true, false, false, false]);
+  assert.equal(regrouperLesCartesDAlias(liste).get('c')!.length, 4);
   const sansPreuve = { ...constat, faits: { genre: 'alias-attendu' } };
   assert.equal(lireLesCorrections([correction], { nom: () => null, cle: () => null }, [sansPreuve]).modes[0].cocheeParDefaut, false);
 });

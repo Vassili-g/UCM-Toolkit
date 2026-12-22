@@ -121,7 +121,7 @@ test('la ligne qui lie une couleur en dur dit d’abord la valeur en dur, puis l
   assert.deepEqual(cartes[0].lignes[0].variant, [['State', 'Default'], ['Size', 'Default']]);
   assert.deepEqual(enSegments(cartes[0].meta.slice(0, 2)), [['Button', 'State=Default', 'Size=Default'], ', ']);
 
-  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
+  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, montrerLesRegles() {}, auChangement() {} });
   const analyse = { identite: { sujet: 'Button', generation: 1 }, statut: 'complete', perimee: false, ecriture: null } as never;
   corrections.poser({ analyse, contexte, cartes });
   corrections.commencer();
@@ -149,7 +149,7 @@ test('la ligne de lieu d’une question donne le nombre de variants et leurs puc
   assert.deepEqual(enSegments(carte.lieu), [['Button', 'State=Default', '2 variantes']]);
   assert.equal(carte.meta, 'Le layer label n’est lié à aucune variable. ');
 
-  const questions = monterLesQuestions({ repondre() {}, annuler() {}, ignorer() {}, nePlusProposer() {}, selectionner() {}, redessiner() {} });
+  const questions = monterLesQuestions({ repondre() {}, annuler() {}, ignorer() {}, nePlusProposer() {}, selectionner() {}, reponse: () => document.createElement('div'), redessiner() {} });
   questions.poser({ identite: { sujet: 'Button', generation: 1 }, statut: 'complete', perimee: false, repondues: {}, variants: JEU } as never);
   const [element] = questions.cartes([{ carte, cartes: [carte] }]).map(comme);
   assert.deepEqual(textes(element.querySelectorAll('.carte-constat-ou .mention-sujet .mention-seg')), ['Button', 'State=Default', '2 variantes']);

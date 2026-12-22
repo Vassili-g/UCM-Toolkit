@@ -30,6 +30,8 @@ export interface LotEcrit {
   readonly sautees: number;
   /** Les identifiants des corrections envoyées que le sandbox n'a pas sautées. */
   readonly appliquees: readonly string[];
+  /** Les composants dont le lot a écrit un bloc de règles ; absent quand il n'en a écrit aucun. */
+  readonly blocs?: readonly string[];
 }
 
 /** Les liaisons que le sandbox tire d'une préparation rangée pour l'analyse retenue ; `enAttente` n'a pas de case. */
@@ -258,7 +260,7 @@ export function recevoirUneAnalyse(etat: Etat, message: MessageRecuDeLAnalyse): 
       {
         const sautees = new Set(message.sautees.map(({ id }) => id));
         const ecrites = (courante.ecriture?.ids ?? []).filter((id) => !sautees.has(id));
-        etat.analyse = { ...courante, ecriture: null, refusPendantEcriture: false, lot: { resume: message.resume, ecrites: message.ecrites, sautees: message.sautees.length, appliquees: ecrites }, appliquees: [...courante.appliquees, ...ecrites] };
+        etat.analyse = { ...courante, ecriture: null, refusPendantEcriture: false, lot: { resume: message.resume, ecrites: message.ecrites, sautees: message.sautees.length, appliquees: ecrites, ...(message.blocs === undefined ? {} : { blocs: message.blocs }) }, appliquees: [...courante.appliquees, ...ecrites] };
       }
       return;
   }

@@ -296,7 +296,7 @@ async function jouerLotMixte(lot: LotMixte, variante: Variante): Promise<SortieD
   for (const id of rendu.ecrites) compte[sorteDe(id)] += 1;
   return {
     constats: [],
-    donnees: { rendu, appels: m.appels, undo: a.journal.filter((ligne) => ligne === 'commitUndo').length, resume: resumeDuLot(compte.liaison, compte.regles, rendu.sautees, compte['nom-de-valeur']) },
+    donnees: { rendu, appels: m.appels, undo: a.journal.filter((ligne) => ligne === 'commitUndo').length, resume: resumeDuLot(compte.liaison, rendu.blocs ?? [], rendu.sautees, compte['nom-de-valeur']) },
   };
 }
 
@@ -408,12 +408,13 @@ function operateursE6(registre: Registre): void {
     });
   };
   const sautee = (motif: string) => ({ motif });
-  e6('`objet-change`', [0, 0, [sautee('objet-change')]], /^Aucune correction écrite\. 1 correction sautée : 1 car [^.]+\.$/);
-  e6('`instance-remplie`', [0, 0, [sautee('instance-remplie')]], /^Aucune correction écrite\. 1 correction sautée : 1 car [^.]+\.$/);
-  e6('`erreur`', [0, 0, [sautee('erreur')]], /^Aucune correction écrite\. 1 correction sautée : 1 car [^.]+\.$/);
-  e6('`non-ucm`', [0, 0, [sautee('non-ucm')]], /^Aucune correction écrite\. 1 correction sautée : 1 car [^.]+\.$/);
-  e6('un mélange de motifs', [1, 0, [sautee('objet-change'), sautee('objet-change'), sautee('erreur')]], /^1 layer lié\. 3 corrections sautées : 2 car [^,]+, 1 car [^.]+\.$/);
-  e6('le pluriel', [2, 2, [sautee('erreur'), sautee('erreur')], 0], /^2 layers liés, 2 instances de règles créées\. 2 corrections sautées : 2 car [^.]+\.$/);
+  e6('`objet-change`', [0, [], [sautee('objet-change')]], /^Aucune correction écrite\. 1 correction sautée : 1 car [^.]+\.$/);
+  e6('`instance-remplie`', [0, [], [sautee('instance-remplie')]], /^Aucune correction écrite\. 1 correction sautée : 1 car [^.]+\.$/);
+  e6('`erreur`', [0, [], [sautee('erreur')]], /^Aucune correction écrite\. 1 correction sautée : 1 car [^.]+\.$/);
+  e6('`non-ucm`', [0, [], [sautee('non-ucm')]], /^Aucune correction écrite\. 1 correction sautée : 1 car [^.]+\.$/);
+  e6('un mélange de motifs', [1, [], [sautee('objet-change'), sautee('objet-change'), sautee('erreur')]], /^1 layer lié\. 3 corrections sautées : 2 car [^,]+, 1 car [^.]+\.$/);
+  const blocCree = { composant: '1:1', nom: 'Boite', sorte: 'cree' as const, regles: 3 };
+  e6('le pluriel', [2, [blocCree, blocCree], [sautee('erreur'), sautee('erreur')], 0], /^2 layers liés, 2 blocs de règles créés\. 2 corrections sautées : 2 car [^.]+\.$/);
 }
 
 export function operateursEcriture(): CasF8[] {

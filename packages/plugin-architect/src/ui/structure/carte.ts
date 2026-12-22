@@ -13,7 +13,7 @@
  * coché ; aucune carte n'a son propre Appliquer, car les renommages passent avant. Un objet paraît une fois par carte : une mention de la
  * ligne Où que le reste de la carte cite quitte la ligne Où (`sansRepetition`).
  */
-import { enListe, TEXTES_DU_VOCABULAIRE } from '@ucm-kit/core/controles';
+import { enListe, regrouperLesCartesDAlias, TEXTES_DU_VOCABULAIRE } from '@ucm-kit/core/controles';
 import type { Constat } from '../../messages/commun';
 import type { CarteDeSection } from '../virtualisation';
 import {
@@ -25,8 +25,8 @@ import { ACTIONS_DE_CARTE, carteDeGarde, sansRepetition } from '../ignores/carte
 import { TEXTES } from '../textes';
 import { TEXTES_STYLES_LIES as TEXTES_LIES } from '../textes/stylesLies';
 import {
-  morceauxCites, nomDesCibles, phraseDesCibles, phraseDuTexteAvecEspace, regrouperLesAliasAttendus, segmentsQuiChangent,
-  type CarteDeCrans, type CarteDeModes, type CarteDeScopes, type CarteDeVariables, type ChoixDeCarte, type ConstatAFaire, type MorceauDeLieu,
+  morceauxCites, nomDesCibles, phraseDesAliasEntreGroupes, phraseDesCibles, phraseDUnModeCroise, phraseDuTexteAvecEspace, segmentsQuiChangent,
+  type CarteDeCrans, type CarteDeModes, type CarteDeScopes, type CarteDeVariables, type ChoixDeCarte, type ConstatAFaire, type LigneDeCorrection, type MorceauDeLieu,
 } from './lecture';
 import { mentionDeStyle } from './stylesEnDur';
 import type { CarteDeStyleLie, ChampDeStyleLie } from './stylesLies';
@@ -374,7 +374,8 @@ export function carteDeModes(carte: CarteDeModes, options: OptionsDeCorrection):
       }), TEXTES.colonneVariable, options),
     });
   }
-  if (carte.aliasEntreGroupes) return carteDeConstatDeStructure(carte.aliasEntreGroupes, { inactif: options.inactif, question: false, horsUcm: true });
+  if (carte.aliasEntreGroupes) return carteDesAliasEntreGroupes(carte, options);
+  if (carte.modeCroise) return carteDUnModeCroise(carte, options);
   if (carte.aliasAttendu) return carteDUnAliasAttendu(carte, options);
   if (carte.retraitDEspace) return carteDuRetraitDEspace(carte, options);
   const [ligne] = carte.lignes;
@@ -417,29 +418,111 @@ function carteDuRetraitDEspace(carte: CarteDeModes, options: OptionsDeCorrection
   });
 }
 
+/** Le contraste que la correction d'une ligne fait perdre (P58, 9.2), après la valeur qu'elle écrit. */
+function avertissementDeLigne(ligne: LigneDeCorrection | undefined): MorceauDeCarte[] {
+  if (ligne?.avertissement === undefined) return [];
+  const { variable, avant, apres, mode } = ligne.avertissement;
+  const T = TEXTES.contrastePerdu;
+  return [morceauTexte(` ${T.debut}`), morceauMention(variableDuNom(variable, { horsUcm: true })), morceauTexte(T.fin(avant, apres, mode))];
+}
+
+/** Le chemin d'une variable sous le dossier que la ligne Où nomme. */
+const sousLeDossier = (nom: string, dossier: string): string => (nom.startsWith(`${dossier}/`) ? nom.slice(dossier.length + 1) : nom);
+
 /**
- * Une règle d'alias de la Configuration (P46, 5.7-C) : la phrase du constat sur la variable, puis une ligne par mode à valeur saisie, la valeur
- * d'aujourd'hui et l'alias de la collection cible. Hors UCM, aucun nom n'a de pastille de collection ni de rôle.
+ * Une règle d'alias de la Configuration (P46, 5.7-C) : la phrase du constat sur la variable, puis une ligne par mode à corriger, la valeur ou
+ * l'alias d'aujourd'hui et l'alias de la collection cible. Hors UCM, aucun nom n'a de pastille de collection ni de rôle.
  */
 function carteDUnAliasAttendu(carte: CarteDeModes, options: OptionsDeCorrection): CarteDeConstat {
   const T = TEXTES.aliasAttendu;
   const { constat, collection, cibles, couleur } = carte.aliasAttendu!;
   const regle = T.regle(couleur);
-  const saisis = [...new Set(carte.lignes.map(({ mode }) => mode ?? ''))];
-  // Une carte réunie (P58, 3.9) a une ligne par variable et par mode : la ligne nomme la variable, puis le mode.
-  const nombre = new Set(carte.lignes.flatMap(({ variable }) => (variable === undefined ? [] : [variable]))).size;
+  const modesDe = (lignes: readonly LigneDeCorrection[], saisie: boolean): string[] => [...new Set(lignes.filter((ligne) => (ligne.saisie !== false) === saisie).map(({ mode }) => mode ?? ''))];
+  const saisis = modesDe(carte.lignes, true);
+  const ailleurs = modesDe(carte.lignes, false);
+  // Une carte réunie (P58, 3.9 et 9.5) a une ligne par variable et par mode : la ligne nomme la variable, puis le mode.
+  const variables = [...new Set(carte.lignes.flatMap(({ variable }) => (variable === undefined ? [] : [variable])))];
+  const nombre = variables.length;
+  const ecartsDe = (variable: string): string => {
+    const lignes = carte.lignes.filter((ligne) => ligne.variable === variable);
+    return JSON.stringify([modesDe(lignes, true).sort(), modesDe(lignes, false).sort()]);
+  };
+  const uniforme = new Set(variables.map(ecartsDe)).size <= 1;
   const lignes = carte.lignes.map((ligne): LigneDeValeurs => ({
     id: ligne.id,
     qui: nombre > 1 ? [morceauMention(variableDuNom(ligne.variable ?? carte.variable, { horsUcm: true })), morceauTexte(`${TEXTES.virgule}${ligne.mode ?? ''}`)] : [morceauTexte(ligne.mode ?? '')],
-    avant: [morceauMention(mentionDeValeurEnDur(ligne.avant))],
-    apres: [morceauMention(variableDuNom(ligne.apres, { horsUcm: true }))],
+    avant: [ligne.saisie === false ? morceauMention(variableDuNom(ligne.avant, { horsUcm: true })) : morceauMention(mentionDeValeurEnDur(ligne.avant))],
+    apres: [morceauMention(variableDuNom(ligne.apres, { horsUcm: true })), ...avertissementDeLigne(ligne)],
+    ...coche(ligne.id, options),
+  }));
+  const ecarts: MorceauDeCarte[] = !uniforme ? enTexte(T.modesVaries(couleur, nombre, cibles)) : [
+    ...(saisis.length === 0 ? [] : [morceauTexte(nombre > 1 ? T.saisiePlurielle(couleur, nombre, saisis) : T.saisie(couleur, saisis))]),
+    ...(ailleurs.length === 0 ? [] : enTexte(`${saisis.length === 0 ? '' : ' '}${nombre > 1 ? T.ailleursPlurielle(couleur, nombre, ailleurs, cibles) : T.ailleurs(couleur, ailleurs, cibles)}`)),
+  ];
+  const gestes = !uniforme ? [T.gesteModesVaries(nomDesCibles(cibles))] : [
+    ...(saisis.length === 0 ? [] : [(nombre > 1 ? T.gesteSaisiePluriel : T.gesteSaisie)(nomDesCibles(cibles), saisis.length)]),
+    ...(ailleurs.length === 0 ? [] : [(nombre > 1 ? T.gesteAilleursPluriel : T.gesteAilleurs)(nomDesCibles(cibles), ailleurs.length)]),
+  ];
+  return sansRepetition({
+    id: carte.cle, tete: { gabarit: 'correction' }, ou: nombre > 1 ? [] : [variableDuNom(carte.variable, { horsUcm: true })],
+    quoi: [...ecarts, morceauTexte(` ${regle.debut}`), citerLeChemin(collection, true), morceauTexte(regle.milieu), ...phraseDesCibles(cibles).map((morceau) => typeof morceau === 'string' ? morceauTexte(morceau) : citerLeChemin('chemin' in morceau ? morceau.chemin : '', true)), morceauTexte(regle.fin)],
+    consequence: [morceauTexte(gestes.join('. '))],
+    encart: encartDeValeurs(lignes, nombre > 1 ? T.colonneVariableEtMode : T.colonneMode, options),
+  });
+}
+
+/**
+ * Les alias entre deux groupes comparés d'un composant (P58, 9.5) : une ligne par variable et par cible, sa case, et « Citer le même chemin »
+ * dans son groupe. « Garder ce lien » range l'exception de chaque variable de la carte.
+ */
+function carteDesAliasEntreGroupes(carte: CarteDeModes, options: OptionsDeCorrection): CarteDeConstat {
+  const T = TEXTES.paireDeGroupes;
+  const { constats, groupe, dossier } = carte.aliasEntreGroupes!;
+  const parLigne = new Map<string, LigneDeCorrection[]>();
+  for (const ligne of carte.lignes) parLigne.set(ligne.groupe ?? ligne.id, [...(parLigne.get(ligne.groupe ?? ligne.id) ?? []), ligne]);
+  // Une variable qui a plusieurs lignes dit les modes de chacune.
+  const lignesDeVariable = new Map<string, number>();
+  for (const [premiere] of parLigne.values()) lignesDeVariable.set(premiere.variable ?? '', (lignesDeVariable.get(premiere.variable ?? '') ?? 0) + 1);
+  const lignes = [...parLigne].map(([id, reunies]): LigneDeValeurs => {
+    const [premiere] = reunies;
+    const variable = premiere.variable ?? carte.variable;
+    const modes = (lignesDeVariable.get(premiere.variable ?? '') ?? 0) > 1 ? reunies.map(({ mode }) => mode ?? '').join(TEXTES.virgule) : '';
+    return {
+      id,
+      qui: [morceauMention(variableDuNom(sousLeDossier(variable, dossier), { horsUcm: true })), ...(modes === '' ? [] : [morceauTexte(`${TEXTES.virgule}${modes}`)])],
+      avant: [morceauMention(variableDuNom(premiere.avant, { horsUcm: true }))],
+      apres: [morceauMention(variableDuNom(premiere.apres, { horsUcm: true })), ...avertissementDeLigne(reunies.find((ligne) => ligne.avertissement !== undefined))],
+      ...(reunies.every((ligne) => options.cochees.has(ligne.id)) ? {} : { cochee: false as const }),
+    };
+  });
+  return sansRepetition({
+    id: carte.cle, tete: { gabarit: 'correction' }, ou: [variableDuNom(dossier, { horsUcm: true })],
+    quoi: enMorceaux(phraseDesAliasEntreGroupes(constats), true),
+    consequence: [morceauTexte(T.citerLeMemeChemin(groupe))],
+    actions: [{ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: T.garderCeLien, nomAccessible: T.garderCeLienPour(dossier), inactive: options.inactif }],
+    encart: encartDeValeurs(lignes, TEXTES.colonneVariable, options),
+  });
+}
+
+/** Les variables d'un dossier qui citent le dossier d'un autre mode (P58, 9.3) : une ligne par variable et par mode. */
+function carteDUnModeCroise(carte: CarteDeModes, options: OptionsDeCorrection): CarteDeConstat {
+  const T = TEXTES.modeCroise;
+  const { constats } = carte.modeCroise!;
+  const variables = [...new Set(carte.lignes.map(({ variable }) => variable ?? carte.variable))];
+  const plusieurs = variables.length > 1;
+  const dossier = carte.variable.split('/').slice(0, -1).join('/');
+  const lignes = carte.lignes.map((ligne): LigneDeValeurs => ({
+    id: ligne.id,
+    qui: plusieurs ? [morceauMention(variableDuNom(sousLeDossier(ligne.variable ?? carte.variable, dossier), { horsUcm: true })), morceauTexte(`${TEXTES.virgule}${ligne.mode ?? ''}`)] : [morceauTexte(ligne.mode ?? '')],
+    avant: [morceauMention(variableDuNom(ligne.avant, { horsUcm: true }))],
+    apres: [morceauMention(variableDuNom(ligne.apres, { horsUcm: true })), ...avertissementDeLigne(ligne)],
     ...coche(ligne.id, options),
   }));
   return sansRepetition({
-    id: carte.cle, tete: { gabarit: 'correction' }, ou: nombre > 1 ? [] : [variableDuNom(carte.variable, { horsUcm: true })],
-    quoi: [morceauTexte(nombre > 1 ? T.saisiePlurielle(couleur, nombre, saisis) : T.saisie(couleur, saisis)), morceauTexte(` ${regle.debut}`), citerLeChemin(collection, true), morceauTexte(regle.milieu), ...phraseDesCibles(cibles).map((morceau) => typeof morceau === 'string' ? morceauTexte(morceau) : citerLeChemin('chemin' in morceau ? morceau.chemin : '', true)), morceauTexte(regle.fin)],
-    consequence: [morceauTexte((nombre > 1 ? T.gesteSaisiePluriel : T.gesteSaisie)(nomDesCibles(cibles), saisis.length))],
-    encart: encartDeValeurs(lignes, nombre > 1 ? T.colonneVariableEtMode : T.colonneMode, options),
+    id: carte.cle, tete: { gabarit: 'correction' }, ou: [variableDuNom(plusieurs ? dossier : carte.variable, { horsUcm: true })],
+    quoi: [morceauTexte(phraseDUnModeCroise(constats))],
+    consequence: [morceauTexte(T.consequence)],
+    encart: encartDeValeurs(lignes, plusieurs ? TEXTES.aliasAttendu.colonneVariableEtMode : TEXTES.aliasAttendu.colonneMode, options),
   });
 }
 
@@ -543,39 +626,44 @@ export function carteDeStyleLie(carte: CarteDeStyleLie, options: OptionsDeCorrec
 }
 
 
-/** Une carte d'alias attendu, le constat qui l'ouvre et le nombre de variables qu'elle réunit (une seule si absent). */
+/** Une carte d'alias attendu, le constat qui l'ouvre et les constats qu'elle réunit (lui seul si absent). */
 export interface EntreeDAliasAttendu {
   readonly constat: Constat;
   readonly carte: CarteDeSection;
-  readonly nombre?: number;
+  readonly membres?: readonly Constat[];
 }
 
 /**
- * Les cartes d'alias attendus que `constats` ouvre, avec le nombre de variables de chacune. Les cartes sont lues avec le regroupement : celle d'un groupe
+ * Les cartes d'alias attendus que `constats` ouvre, avec les constats de chacune. Les cartes sont lues avec le regroupement : celle d'un groupe
  * porte l'identifiant de son premier constat, les autres constats du groupe n'ont pas de carte à eux.
  */
 export function entreesDAliasAttendus(constats: readonly Constat[], cartes: readonly CarteDeSection[]): EntreeDAliasAttendu[] {
   const parCle = new Map(cartes.map((carte) => [carte.cle, carte]));
-  const groupes = regrouperLesAliasAttendus(constats);
+  const groupes = regrouperLesCartesDAlias(constats);
   return constats.flatMap((constat) => {
-    const carte = parCle.get(constat.id);
-    return carte === undefined ? [] : [{ constat, carte, nombre: groupes.get(constat.id)?.length ?? 1 }];
+    const carte = constat.faits.genre === 'alias-attendu' ? parCle.get(constat.id) : undefined;
+    return carte === undefined ? [] : [{ constat, carte, membres: groupes.get(constat.id) }];
   });
+}
+
+/** Les modes de `cle` que les constats d'une carte ont en écart, dans l'ordre de la collection. */
+function modesDeLEntree({ constat, membres = [constat] }: EntreeDAliasAttendu, cle: 'modes' | 'modesAilleurs'): string[] {
+  const ordre = String(constat.faits.ordreDesModes ?? '').split(', ');
+  const modes = new Set(membres.flatMap((membre) => String(membre.faits[cle] ?? '').split(', ').filter(Boolean)));
+  return [...modes].sort((a, b) => ordre.indexOf(a) - ordre.indexOf(b));
 }
 
 /** Les cartes d'alias attendus partagent leurs intertitres, avec ou sans correction ; l'intertitre compte les variables, qu'une carte en réunisse une ou plusieurs. */
 export function grouperLesAliasAttendus(entrees: readonly EntreeDAliasAttendu[]): CarteDeSection[] {
   const groupes = new Map<string, EntreeDAliasAttendu[]>();
   for (const entree of entrees) {
-    const { collection, modes, modesAilleurs } = entree.constat.faits;
-    const cle = JSON.stringify([collection, modes, modesAilleurs]);
+    const cle = JSON.stringify([entree.constat.faits.collection, modesDeLEntree(entree, 'modes').join(', '), modesDeLEntree(entree, 'modesAilleurs').join(', ')]);
     groupes.set(cle, [...(groupes.get(cle) ?? []), entree]);
   }
-  const variablesDe = (groupe: readonly EntreeDAliasAttendu[]): number => groupe.reduce((total, { nombre }) => total + (nombre ?? 1), 0);
-  const rangs = (groupe: typeof entrees): number[] => {
-    const faits = groupe[0].constat.faits;
-    const ordre = String(faits.ordreDesModes ?? '').split(', ');
-    const modes = `${faits.modes ?? ''}, ${faits.modesAilleurs ?? ''}`.split(', ');
+  const variablesDe = (groupe: readonly EntreeDAliasAttendu[]): number => groupe.reduce((total, { membres }) => total + (membres?.length ?? 1), 0);
+  const rangs = ([premiere]: typeof entrees): number[] => {
+    const ordre = String(premiere.constat.faits.ordreDesModes ?? '').split(', ');
+    const modes = [...modesDeLEntree(premiere, 'modes'), ...modesDeLEntree(premiere, 'modesAilleurs')];
     return ordre.flatMap((nom, rang) => modes.includes(nom) ? [rang] : []);
   };
   const comparer = (a: typeof entrees, b: typeof entrees): number => {
@@ -584,7 +672,7 @@ export function grouperLesAliasAttendus(entrees: readonly EntreeDAliasAttendu[])
     return aa.length - bb.length;
   };
   return [...groupes.entries()].sort(([, a], [, b]) => variablesDe(b) - variablesDe(a) || comparer(a, b)).flatMap(([cle, groupe]) => [
-    { cle: `alias-modes:${cle}`, intertitre: true, creer: () => creerIntertitre(TEXTES.aliasAttendu.intertitre(String(groupe[0].constat.faits.modes ?? '').split(', ').filter(Boolean), String(groupe[0].constat.faits.modesAilleurs ?? '').split(', ').filter(Boolean), variablesDe(groupe))) },
+    { cle: `alias-modes:${cle}`, intertitre: true, creer: () => creerIntertitre(TEXTES.aliasAttendu.intertitre(modesDeLEntree(groupe[0], 'modes'), modesDeLEntree(groupe[0], 'modesAilleurs'), variablesDe(groupe))) },
     ...groupe.map(({ carte }) => carte),
   ]);
 }

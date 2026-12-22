@@ -14,8 +14,8 @@ import {
   findMissingVariantCombinationsParEtapes,
 } from '../contract/componentTree';
 import type { VariantMatrix } from '../contract/componentTree';
-import { componentOwner, indexContractedNames, pageDe, scanComposedMatrix } from '../contract/composedComponents';
-import type { ComposedMatrixScan, OptionsDeLIndex } from '../contract/composedComponents';
+import { ajouterLesExpositions, componentOwner, indexContractedNames, pageDe, scanComposedMatrix } from '../contract/composedComponents';
+import type { ComposedMatrixScan, OptionsDeLIndex, SurfacesDesDependances } from '../contract/composedComponents';
 import { extractRules } from '../contract/extractRules';
 import type { ExtractedRules } from '../contract/extractRules';
 import { avecArretAuxPieces, contientUneInstanceRendueParEtapes, getAllNodes } from '../contract/exportableNodes';
@@ -323,13 +323,17 @@ export async function nomsDesDefautsDInstanceSwap(
     const noeud = await figma.getNodeByIdAsync(id).catch(() => null);
     ajouter(noeud, id);
   }
-  const cles = Object.values(definitions ?? {}).flatMap((definition) =>
-    (definition.preferredValues ?? []).map(({ key }) => key));
-  const resteAResoudre = () => cles.some((cle) => !noms.has(cle));
+  // Un échange peut déclarer toute une bibliothèque d'icônes, et la page contenir ces mêmes icônes : chaque clé se cherche par ensemble.
+  const cles = new Set(Object.values(definitions ?? {}).flatMap((definition) =>
+    (definition.preferredValues ?? []).map(({ key }) => key)));
+  const resteAResoudre = () => {
+    for (const cle of cles) if (!noms.has(cle)) return true;
+    return false;
+  };
   if (!resteAResoudre()) return noms;
   try {
     for (const noeud of lieux.page?.findAllWithCriteria({ types: ['COMPONENT', 'COMPONENT_SET'] }) ?? []) {
-      if (cles.includes(noeud.key)) ajouter(noeud);
+      if (cles.has(noeud.key)) ajouter(noeud);
     }
     for (const instance of lieux.composant?.findAllWithCriteria({ types: ['INSTANCE'] }) ?? []) {
       if (!resteAResoudre()) break;
@@ -410,6 +414,7 @@ export async function calculerLAnalyse(
     empruntees: new Map(),
     surfacesEnAttente: new Map(),
     surfaces: new Map(),
+    dependances: new Map(),
     resultats: new Map(),
     exposes: new Map(),
     pretees: new Map(),
@@ -520,6 +525,8 @@ type ContexteDesProprietaires = {
   surfacesEnAttente: Map<string, SurfaceEnAttente>;
   /** Surface terminée de chaque propriétaire, que lisent les expositions de ses contenants. */
   surfaces: Map<string, ModeleDeSurface>;
+  /** La surface de chaque dépendance qui expose des instances, pour l'échantillon et les réglages par défaut. */
+  dependances: SurfacesDesDependances;
   /** Le résultat de chaque propriétaire lu, par identifiant. */
   resultats: Map<string, ResultatInterne>;
   /** Les instances de chaque pièce qu'un propriétaire expose, par identifiant du propriétaire puis de la pièce. */
@@ -767,7 +774,7 @@ async function calculerUnProprietaire(
     mainByInstanceId: maitresLus,
     warnings: compositionWarnings,
     swapDefaults,
-    propertySurfaces,
+    propertySurfaces: surfacesPropres,
   } = await scanComposedMatrix(
     matrix.variants.map((entry) => entry.component),
     referenceComponent,
@@ -775,6 +782,13 @@ async function calculerUnProprietaire(
   );
   const mainByInstanceId = contexte.maitres;
   for (const [id, maitre] of maitresLus) mainByInstanceId.set(id, maitre);
+  const propertySurfaces = await ajouterLesExpositions(surfacesPropres, composed, mainByInstanceId, contexte.dependances, {
+    pages: contexte.pages,
+    regles: (proprietaire, pageDuProprietaire) => {
+      const scan = () => extractRules(proprietaire, pageDuProprietaire);
+      return inventaires ? inventaires.reglesDeLaPage(pageDuProprietaire, proprietaire, scan) : scan();
+    },
+  });
   warnings.push(...compositionWarnings);
   // Un message qui change de canal laisse sa cible derrière lui si le registre
   // ne suit pas. C'est le prix du registre indexé par canal, et le seul endroit
