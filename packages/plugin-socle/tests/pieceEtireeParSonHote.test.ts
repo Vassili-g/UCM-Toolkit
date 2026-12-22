@@ -13,7 +13,7 @@ const anneau = (contraintes?: { horizontal: string; vertical: string }) => ({
   slot: 'ring', piece: 'Ring', position: 'absolute', ...(contraintes ? { constraints: contraintes } : {}),
 });
 
-function diagnosticsDeRing(emplois: unknown[][]): string[] {
+function diagnosticsDeRing(emplois: unknown[][], cible = '1:1'): string[] {
   const contrat = {
     variants: [], pieces: { Ring: { variants: [{ nodeId: '1:1' }], props: {} } },
     viewStructures: Object.fromEntries(emplois.map((children, rang) => [`st${rang}`, { children }])),
@@ -22,12 +22,12 @@ function diagnosticsDeRing(emplois: unknown[][]): string[] {
     warnings: [MESSAGE_TAILLE, MESSAGE_GAP],
     projectionWarnings: new Set([MESSAGE_TAILLE, MESSAGE_GAP]),
     parties: new Map([
-      [MESSAGE_TAILLE, { famille: 'variables', titre: TITRE_TAILLE }],
-      [MESSAGE_GAP, { famille: 'disposition', titre: TITRE_GAP }],
+      [MESSAGE_TAILLE, { famille: 'variables', titre: TITRE_TAILLE, sansAutoLayout: true }],
+      [MESSAGE_GAP, { famille: 'disposition', titre: TITRE_GAP, sansAutoLayout: true }],
     ]),
-    localisations: new Map(),
+    localisations: new Map([[MESSAGE_TAILLE, [cible]], [MESSAGE_GAP, [cible]]]),
     pourLaPublication: {
-      matrix: { variants: [] },
+      matrix: { variants: [{ component: { id: '1:1' } }] },
       extracted: { cheminsParVariant: new Map(), vuesParVariant: new Map() },
       composed: {}, renvoisDesPieces: new Map(), mainByInstanceId: new Map(),
     },
@@ -43,6 +43,10 @@ const etire = { horizontal: 'stretch', vertical: 'stretch' };
 
 test('une pièce étirée dans les deux axes dans tous ses emplois perd ses deux avertissements', () => {
   assert.deepEqual(diagnosticsDeRing([[anneau(etire)], [anneau(etire)]]), []);
+});
+
+test('un layer intérieur de la pièce étirée garde ses avertissements', () => {
+  assert.equal(diagnosticsDeRing([[anneau(etire)]], '1:2').length, 2);
 });
 
 test('un emploi sans étirement garde les deux avertissements', () => {

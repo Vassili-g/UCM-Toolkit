@@ -22,6 +22,8 @@ Défauts sans traitement : D15 (Q6), D17 (environnement), D20 et D30 (voulus par
   - Fichiers : `packages/plugin-socle/src/composant/contract/extractRules.ts`, `propertySurface.ts`, `packages/kit/src/format/types.ts`, `docs/format/FORMAT.md`, `docs/format/CHANGELOG-FORMAT.md`. Dépend de : 1.2 (même surface de props). Agent : `implementeur-exigeant`. Fait : `types.ts` ne change pas, seule la prop disparaît. Le kit `.ruleItem` n'a pas de variant `@fixed` : un calque tag renommé sur une instance `@default` donne un warning de contradiction, à régler en 2.2.
 - [x] 1.4 (6cb9470a) D24 (Q8). Le défaut d'un échange publie aussi le réglage de son instance : le slot `badge` de StressTest dit « Icon, glyphe `square-dashed`, taille `extra-large` », et plus seulement « Icon ». FORMAT.md, `CHANGELOG-FORMAT.md`, `types.ts` et le schéma dérivé suivent ; le guide imprime ce réglage.
   - Fichiers : `packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts`, `packages/plugin-socle/src/composant/analyse/resultat.ts`, `packages/kit/src/format/types.ts`, `docs/format/FORMAT.md`, `docs/format/CHANGELOG-FORMAT.md`, `packages/cli/src/guide.mjs`. Dépend de : 1.3 (même schéma). Agent : `implementeur-exigeant`.
+- [ ] 1.5 D6 et D24, relevés sur les contrats réexportés le 22/12. L'avertissement d'une pièce étirée se reconnaît aussi quand son jeu n'a qu'une variante (`.Ring`) : le point porte `sansAutoLayout`, et le titre ne sert plus. Le réglage du défaut d'un échange se lit dans les autres variantes quand celle de référence ne pose pas l'instance (`badge`). Les tests partent d'un vrai export.
+  - Fichiers : `packages/plugin-socle/src/composant/contract/{localisation,extractLayout,nodeBindings,pertesDesPieces}.ts`, `packages/plugin-socle/src/composant/analyse/resultat.ts`, `docs/format/FORMAT.md`. Dépend de : 1.1, 1.4. Agent : la conversation principale. Demande un réexport de Button et de StressTest.
 
 ## Étape 2. Les constats d'Architect avant l'export
 
@@ -58,10 +60,10 @@ D25 n'a pas de constat : la règle devrait lire le nom d'une variable. Le design
 
 ## Étape 5. Publication et recette
 
-- [ ] 5.1 Publier `@ucm-kit/core`, `@ucm-kit/cli` et `@ucm-kit/adapter-typescript`, avec D12, par la skill `publier-paquets`.
+- [x] 5.1 (22/12, exécution 51032182162 : kit 0.21.76, CLI 0.4.185, adaptateur 0.3.185) Publier `@ucm-kit/core`, `@ucm-kit/cli` et `@ucm-kit/adapter-typescript`, avec D12, par la skill `publier-paquets`.
   - Dépend de : 1.1, 1.2, 1.3, 1.4, 2.2, 2.3, 2.4, 3.1, 3.2, 3.3, 3.4, 3.5, 4.1, 4.2. Agent : la conversation principale.
 - [ ] 5.2 Rejouer à froid Icon, Button, Alert, TileLink et StressTest, comme en P22 12.11, sur les contrats que le mainteneur a réexportés. Chaque défaut D1 à D30 est fermé ou rangé dans une case nouvelle.
-  - Dépend de : 5.1. Agent : cinq agents Sonnet sans contexte, deux à la fois.
+  - Dépend de : 1.5, 5.1. Agent : cinq agents Sonnet sans contexte, deux à la fois.
 
 ## Décisions du 21/12
 

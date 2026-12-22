@@ -721,9 +721,6 @@ const DIMENSIONS = { width: 'la largeur', height: 'la hauteur' } as const;
  * contraintes et ne lui donnent aucune taille : `stretch` hors d'un parent
  * dimensionné rendrait une boîte vide.
  */
-/** Le titre du point « taille sans variable » d'une racine de variant sans auto layout ; `pertesDesPieces.ts` le reconnaît. */
-export const titreDeTailleSansAutoLayout = (axe: 'width' | 'height'): string => `${axe} : aucune variable associée sur des variants sans auto layout.`;
-
 function warnUntokenizedFreeSize(component: SceneNode, warnings: string[]): void {
   if (!placeSesEnfantsParContraintes(component)) return;
   const fixed = fixedDimensions(component);
@@ -732,7 +729,8 @@ function warnUntokenizedFreeSize(component: SceneNode, warnings: string[]): void
     if (estUneRacineDeVariant(warnings, component)) {
       pousserPourLesVariants(warnings, component, {
         famille: 'variables',
-        titre: titreDeTailleSansAutoLayout(axe),
+        sansAutoLayout: true,
+        titre: `${axe} : aucune variable associée sur des variants sans auto layout.`,
         impact: `Le contrat ne transmettra pas ${DIMENSIONS[axe]} des variants concernés.`,
         action: `Reliez ${axe} à une variable dans chaque variant concerné, ou configurez leur `
           + `taille avec un auto layout, puis réexportez.`,
@@ -741,6 +739,7 @@ function warnUntokenizedFreeSize(component: SceneNode, warnings: string[]): void
     }
     pousserLocalise(warnings, 'Layer', component, {
       famille: 'variables',
+      sansAutoLayout: true,
       champ: axe,
       manque: 'aucune variable associée.',
       impact: `Le contrat ne transmettra pas ${DIMENSIONS[axe]} de ce layer sans auto layout.`,

@@ -31,9 +31,6 @@ import type {
 import { estUneRacineDeVariant, pousserPourLesVariants, pousserSurLeMaitre } from './localisation';
 import type { Constat, PointACorriger } from './localisation';
 
-/** Le titre du point « gap et padding » d'une racine de variant sans auto layout ; `pertesDesPieces.ts` le reconnaît. */
-export const TITRE_DE_GAP_SANS_AUTO_LAYOUT = 'gap et padding : aucun auto layout configuré.';
-
 /** Une liste d'alternatives ; tous les champs d'une alternative sont requis. */
 export type FieldAlternatives = ReadonlyArray<ReadonlyArray<string>>;
 
@@ -531,7 +528,8 @@ async function resolveGroup<K extends string>(
     if (estUneRacineDeVariant(warnings, node)) {
       pousserPourLesVariants(warnings, node, {
         famille: 'disposition',
-        titre: TITRE_DE_GAP_SANS_AUTO_LAYOUT,
+        sansAutoLayout: true,
+        titre: 'gap et padding : aucun auto layout configuré.',
         impact: 'Le contrat ne transmettra aucune valeur de gap ou de padding pour ces variants.',
         action: 'Pour transmettre ces espacements, configurez un auto layout et reliez les '
           + 'valeurs de gap et de padding à des variables, puis réexportez.',
@@ -540,6 +538,7 @@ async function resolveGroup<K extends string>(
     }
     await pousserSurLeMaitre(warnings, node, ['layoutMode'], {
       famille: 'disposition',
+      sansAutoLayout: true,
       manque: `il n'utilise pas d'auto layout, donc Figma ne lui applique ni gap ni padding.`,
       impact: `Le contrat ne précisera pas les espacements de ce layer.`,
       action: `Appliquez un auto layout au layer si son espacement doit être transmis au développeur, `

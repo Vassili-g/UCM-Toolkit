@@ -345,28 +345,46 @@ export async function nomsDesDefautsDInstanceSwap(
  * se désigne par la liaison `mainComponent` que `extractPropertyBindings` a relevée, et le réglage se lit comme les `args` d'une
  * dépendance (`reglageDeLInstance`) : ses props sont celles que le contrat de ce composant publie, et une instance sans composant
  * contracté n'a pas de réglage. Une prop liée à plusieurs calques garde le premier, dans l'ordre du document.
+ *
+ * Quand le variant de référence ne pose pas l'instance, le réglage vient des variants qui posent le composant par défaut, s'ils
+ * portent tous le même. Deux réglages différents n'en donnent aucun : l'ordre des variants ne porte pas de sens.
  */
 async function reglagesDesDefautsDEchange(
   reference: ComponentNode,
+  variants: readonly ComponentNode[],
+  props: Readonly<Record<string, ContractProp>>,
   liaisons: readonly PropertyBindingScan['bindings'][number][],
   composed: ComposedMatrixScan['composed'],
   mainByInstanceId: ComposedMatrixScan['mainByInstanceId'],
   propertySurfaces: ComposedMatrixScan['propertySurfaces'],
 ): Promise<Map<string, { composant: string; args: Record<string, string | boolean> }>> {
   const reglages = new Map<string, { composant: string; args: Record<string, string | boolean> }>();
-  const visees = liaisons.filter(({ target, variantNodeId }) => target === 'mainComponent' && variantNodeId === reference.id);
-  if (visees.length === 0) return reglages;
-  const instances = new Map<string, InstanceNode>();
-  for (const noeud of getAllNodes(reference, [], avecArretAuxPieces(composed))) {
-    await respirerSiBesoin();
-    if (noeud.type === 'INSTANCE') instances.set(noeud.id, noeud);
+  const echanges = liaisons.filter(({ target }) => target === 'mainComponent');
+  const enReference = new Set(echanges.filter(({ variantNodeId }) => variantNodeId === reference.id).map(({ prop }) => prop));
+  const divergentes = new Set<string>();
+  for (const variant of [reference, ...variants.filter((autre) => autre !== reference)]) {
+    const visees = echanges.filter(({ prop, variantNodeId }) => variantNodeId === variant.id && (variant === reference || !enReference.has(prop)));
+    if (visees.length === 0) continue;
+    const instances = new Map<string, InstanceNode>();
+    for (const noeud of getAllNodes(variant, [], avecArretAuxPieces(composed))) {
+      await respirerSiBesoin();
+      if (noeud.type === 'INSTANCE') instances.set(noeud.id, noeud);
+    }
+    const lues = new Set<string>();
+    for (const { prop, nodeId } of visees) {
+      const instance = instances.get(nodeId);
+      if (!instance || lues.has(prop)) continue;
+      const reglage = await calculerParTranches(reglageDeLInstance(instance, composed, mainByInstanceId, propertySurfaces));
+      if (!reglage) continue;
+      lues.add(prop);
+      const publiee = Object.prototype.hasOwnProperty.call(props, prop) ? props[prop] : undefined;
+      if (variant !== reference && (publiee?.type !== 'instance-swap' || publiee.default !== reglage.composant)) continue;
+      const connu = reglages.get(prop);
+      if (connu && JSON.stringify(connu.args) !== JSON.stringify(reglage.args)) divergentes.add(prop);
+      if (!connu) reglages.set(prop, reglage);
+    }
   }
-  for (const { prop, nodeId } of visees) {
-    const instance = instances.get(nodeId);
-    if (!instance || reglages.has(prop)) continue;
-    const reglage = await calculerParTranches(reglageDeLInstance(instance, composed, mainByInstanceId, propertySurfaces));
-    if (reglage) reglages.set(prop, reglage);
-  }
+  for (const prop of divergentes) reglages.delete(prop);
   return reglages;
 }
 
@@ -1022,7 +1040,7 @@ async function calculerUnProprietaire(
         for (const cle of retirees) exposees.taillesDIcones.delete(cle);
         exposees.posees = exposees.posees.filter(({ cle }) => !retirees.includes(cle));
       }
-      poserLesReglagesDesDefauts(props, await reglagesDesDefautsDEchange(referenceComponent, propertyBindings, composed, mainByInstanceId, propertySurfaces));
+      poserLesReglagesDesDefauts(props, await reglagesDesDefautsDEchange(referenceComponent, matrix.variants.map(({ component }) => component), props, propertyBindings, composed, mainByInstanceId, propertySurfaces));
       warningCursor = warnings.length;
       for (const variant of extracted.variants) {
         await respirerSiBesoin();

@@ -26,8 +26,6 @@
  * les seules couleurs publiées de chaque propriétaire.
  */
 import { aplatir, sansI } from './renvoisDesPieces';
-import { titreDeTailleSansAutoLayout } from './extractLayout';
-import { TITRE_DE_GAP_SANS_AUTO_LAYOUT } from './nodeBindings';
 import { CODE_APPARIEMENT_AMBIGU, CODE_SELECTION_NON_UNIQUE } from '@ucm-kit/core/format';
 import type { ChildStructure, Contract, ContractDiagnostic, ContractProp, ContractVariant, PieceReference } from '@ucm-kit/core/format';
 import { pertesDEtatAttendues, variantesDeLaPerteRegroupee } from '@ucm-kit/core/lecteurs/navigateur';
@@ -214,17 +212,6 @@ function pieceEtireeParSonHote(contrat: Contract, piece: string): boolean {
     && enfant.constraints?.horizontal === 'stretch' && enfant.constraints?.vertical === 'stretch');
 }
 
-/**
- * Les deux avertissements d'une racine de variante sans auto layout, reconnus par le titre de leur point, que `analyse.parties` garde.
- * Les titres viennent de leurs émetteurs, `extractLayout.ts` et `nodeBindings.ts`.
- */
-const TITRES_DE_RACINE_SANS_AUTO_LAYOUT = new Set([
-  titreDeTailleSansAutoLayout('width'), titreDeTailleSansAutoLayout('height'), TITRE_DE_GAP_SANS_AUTO_LAYOUT,
-]);
-
-function estUnAvertissementDeRacineSansAutoLayout(point: { titre?: string } | undefined): boolean {
-  return point?.titre !== undefined && TITRES_DE_RACINE_SANS_AUTO_LAYOUT.has(point.titre);
-}
 
 /** Les constats d'un propriétaire, dans l'ordre de ses messages. */
 function releverLesConstats(
@@ -247,16 +234,18 @@ function releverLesConstats(
     }
     return cellules;
   };
+  const racines = new Set(matrix.variants.map(({ component }) => component.id));
   const constats: Constat15[] = [];
   for (const message of analyse.warnings) {
     const perte = analyse.projectionWarnings.has(message);
     // Une pièce n'a que ses pertes à publier : ses notes d'export sont celles de son propre export.
     if (cle !== undefined && !perte) continue;
     const point = analyse.parties.get(message);
-    if (cle !== undefined && estUnAvertissementDeRacineSansAutoLayout(point) && pieceEtireeParSonHote(contrat, cle)) continue;
     // Une couleur d'ombre sans variable se publie au chemin de sa couleur dans `effectStyles`, une fois par style (`pertesDesCouleursDOmbre`).
     if (point?.styleDEffetsSansCouleur !== undefined) continue;
     const ids = calquesDePublication(analyse.localisations.get(message) ?? []);
+    // Seule la racine d'une variante prend la taille que l'hôte lui donne : un layer intérieur sans auto layout garde son avertissement.
+    if (cle !== undefined && point?.sansAutoLayout && ids.length > 0 && ids.every((id) => racines.has(id)) && pieceEtireeParSonHote(contrat, cle)) continue;
     // Les réglages propres à la racine d'une instance de pièce se comparent à sa variante dans le renvoi.
     const instanceDePiece = (id: string): boolean => point?.propriete !== undefined
       && composed.piecesInternes?.has(id) === true;
