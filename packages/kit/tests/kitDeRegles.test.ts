@@ -56,6 +56,7 @@ test('les noms des maîtres et des calques sont ceux du kit Figma', () => {
   });
   assert.deepEqual(Object.values(CALQUES_DU_KIT_DE_REGLES), [
     'component-name', 'content', 'prop', 'icon', 'modifiable', 'strict',
+    'size-modifiable', 'size-strict',
   ]);
   assert.equal(MARQUEUR_A_COMPLETER, '[À compléter]');
 });

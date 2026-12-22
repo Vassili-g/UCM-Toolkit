@@ -17,7 +17,7 @@ import {
   propByName,
 } from './parsers';
 import type { ContractPropertyModel } from './parsers';
-import { noter, noterLesParties, noterSansNode, phraseDe, pousserSansNode } from './localisation';
+import { noter, noterLesParties, noterSansNode, phraseDe, pointDe } from './localisation';
 import type { PointACorriger } from './localisation';
 import { champDuNoeud } from './porteeDAnalyse';
 import type { ContractProp } from '@ucm-kit/core/format';
@@ -25,6 +25,7 @@ import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
 import { estUneIconeCertaine, formeReconnue, NOMS_D_AXES } from '@ucm-kit/core/referentiel';
 import type { LayerPourLesDefinitions } from '@ucm-kit/core/referentiel';
 import { semanticEnumName } from '../analyse/proprietesEtEtats';
+import type { IconRule } from './rulesModel';
 
 type OrigineDeProp = { cle: string; figmaName: string; instanceId?: string };
 export type ModeleDeSurface = {
@@ -142,6 +143,9 @@ export type PropExposee = {
   instanceDeValeurId?: string;
   variantId: string;
 };
+
+/** Origine d'une prop exposée : le calque de son instance, jamais un nom déduit de sa clé publique. */
+export type OrigineDePropFixe = { cle: string; calque: string; taille: boolean };
 
 const handleDe = (occurrence: OccurrenceExposee, figmaName: string) => `${occurrence.id}\u0000${figmaName}`;
 
@@ -413,10 +417,12 @@ export function poserLesProprietesExposees(
   dependances: ReadonlyMap<string, { component: string }> = new Map(),
   // Les clés qu'une règle `@fixed` va retirer (`ciblesFixees`) : une prop qui n'existera plus ne reçoit aucune perte d'exposition.
   fixees: ReadonlySet<string> = new Set(),
-): { cles: Map<string, string>; pertes: string[]; posees: PropExposee[]; taillesDIcones: Set<string> } {
+  reglesDIcones: readonly IconRule[] = [],
+): { cles: Map<string, string>; pertes: string[]; posees: PropExposee[]; taillesDIcones: Set<string>; originesDeRegles: OrigineDePropFixe[] } {
   const cles = new Map<string, string>();
   const taillesDIcones = new Set<string>();
   const posees: PropExposee[] = [];
+  const originesDeRegles: OrigineDePropFixe[] = [];
   const pertes: string[] = [];
   const prises = new Set(Object.keys(props));
   const cheminDe = (occurrence: OccurrenceExposee, variant: ComponentNode): string[] | undefined => {
@@ -442,7 +448,8 @@ export function poserLesProprietesExposees(
       cles.set(handleDe(occurrence, cle), finale);
       // La taille d'une icône exposée suit celle du composant : aucune règle d'usage ne la réclame. Une taille que la pièce de l'occurrence
       // marquait déjà reste marquée chez son exposant.
-      const estUneTaille = (prop.type === 'enum' && estUnAxeDeTaille(figmaName, prop.values) && estUneIconeExposee(occurrence, instanceDeReference))
+      const axeDeTaille = prop.type === 'enum' && estUnAxeDeTaille(figmaName, prop.values);
+      const estUneTaille = (axeDeTaille && estUneIconeExposee(occurrence, instanceDeReference))
         || occurrence.modele.taillesDIcones.has(cle);
       if (estUneTaille) taillesDIcones.add(finale);
       for (const [variantId, instance] of occurrence.parVariant) {
@@ -452,7 +459,10 @@ export function poserLesProprietesExposees(
           });
         }
       }
-      if (fixees.has(finale) && (prop.type === 'enum' || prop.type === 'instance-swap')) continue;
+      const origine = { cle: finale, calque: occurrence.calque, taille: axeDeTaille || occurrence.modele.taillesDIcones.has(cle) };
+      originesDeRegles.push(origine);
+      // Le même calcul que le retrait évite de publier une perte sur une propriété qui va disparaître.
+      if (calculerLesPropsFixes(props, [...fixees], new Set(), reglesDIcones, [origine]).retirees.includes(finale)) continue;
       publiees.push(finale);
       nomsPublies.push(figmaName.replace(/#.*$/, ''));
     }
@@ -507,7 +517,7 @@ export function poserLesProprietesExposees(
       }
     }
   }
-  return { cles, pertes, posees, taillesDIcones };
+  return { cles, pertes, posees, taillesDIcones, originesDeRegles };
 }
 
 /** Les cibles `@fixed` qu'aucune autre règle ne répète : une cible répétée ne retire rien (`retirerLesPropsFixes`). */
@@ -523,7 +533,7 @@ export function refusDeProprieteFixe(prop: ContractProp, cible: string, runtimeP
 }
 
 /**
- * Retire de `props` celles qu'une règle `@fixed` déclare fixes, et rend leurs clés.
+ * Calcule les props exposées que `@fixed` ou `@icons` fixent, sans modifier la surface ni les règles.
  *
  * Le designer expose une instance pour changer son glyphe, et Figma remonte toutes ses props sur l'hôte, taille comprise. La règle
  * dit que l'une d'elles n'appartient pas à l'API de l'hôte : sa valeur reste celle que chaque variante pose, lue au renvoi de
@@ -534,21 +544,38 @@ export function refusDeProprieteFixe(prop: ContractProp, cible: string, runtimeP
  * contestable ferait disparaître une API sans que le designer l'ait voulu. Aucune déduction : une taille égale dans tous les variants
  * ne se retire pas sans règle.
  */
-export function retirerLesPropsFixes(
-  props: Record<string, ContractProp>,
+export function calculerLesPropsFixes(
+  props: Readonly<Record<string, ContractProp>>,
   cibles: readonly string[],
   runtimeProps: ReadonlySet<string>,
-  warnings: string[],
-): string[] {
+  icones: readonly IconRule[] = [],
+  origines: readonly OrigineDePropFixe[] = [],
+): { retirees: string[]; warnings: PointACorriger[] } {
   const retirees: string[] = [];
+  const warnings: PointACorriger[] = [];
+  const refusees = new Set<string>();
+  const fixesDIcones = new Set<string>();
+  const modifiables = new Map<string, { nom: string; taille: boolean }>();
+  for (const origine of origines) {
+    const prop = props[origine.cle];
+    if (!prop?.source) continue;
+    for (const regle of icones.filter(({ iconName }) => iconName === origine.calque)) {
+      const taille = origine.taille && prop.type === 'enum';
+      if (!taille && prop.type !== 'instance-swap') continue;
+      const politique = taille ? regle.sizePolicy : regle.policy;
+      if (politique === 'strict') fixesDIcones.add(origine.cle);
+      if (politique === 'modifiable') modifiables.set(origine.cle, { nom: regle.iconName, taille });
+    }
+  }
   for (const cible of new Set(cibles)) {
     const refus = (manque: string, action: string) => {
-      pousserSansNode(warnings, `Règle @fixed « ${cible} »`, {
+      refusees.add(cible);
+      warnings.push(pointDe(`Règle @fixed « ${cible} »`, {
         famille: 'regles',
         manque,
         impact: 'La règle n’est pas appliquée : la propriété reste publiée.',
         action,
-      });
+      }));
     };
     const prop = propByName(props, cible);
     const motif = prop ? refusDeProprieteFixe(prop, cible, runtimeProps) : null;
@@ -565,12 +592,31 @@ export function retirerLesPropsFixes(
     } else if (motif === 'icone') {
       refus('une règle @icons la désigne comme le remplacement d’une icône modifiable.',
         'Passez cette icône en « strict », ou supprimez la règle @fixed, puis réexportez.');
+    } else if (modifiables.get(cible)?.taille) {
+      const { nom, taille } = modifiables.get(cible)!;
+      refus(`la règle @icons « ${nom} » déclare ${taille ? 'sa taille' : 'son glyphe'} modifiable.`,
+        `Supprimez la règle @fixed, ou rendez visible seulement « ${taille ? 'size-strict' : 'strict'} » au lieu de « ${taille ? 'size-modifiable' : 'modifiable'} » dans cette règle @icons, puis réexportez.`);
     } else {
-      delete props[cible];
       retirees.push(cible);
     }
   }
-  return retirees;
+  for (const cle of fixesDIcones) {
+    if (!refusees.has(cle) && !modifiables.has(cle) && !runtimeProps.has(cle) && !retirees.includes(cle)) retirees.push(cle);
+  }
+  return { retirees, warnings };
+}
+
+/** Retire les props décidées par le calcul commun ; les appelants retirent leurs liaisons et leurs valeurs avec les clés rendues. */
+export function retirerLesPropsFixes(
+  props: Record<string, ContractProp>,
+  cibles: readonly string[],
+  runtimeProps: ReadonlySet<string>,
+  warnings: string[],
+  decision = calculerLesPropsFixes(props, cibles, runtimeProps),
+): string[] {
+  for (const point of decision.warnings) warnings.push(noterLesParties(warnings, point));
+  for (const cle of decision.retirees) delete props[cle];
+  return decision.retirees;
 }
 
 /** Remplace les clés provisoires des liaisons et des valeurs appliquées ; une clé sans prop publiée disparaît. */

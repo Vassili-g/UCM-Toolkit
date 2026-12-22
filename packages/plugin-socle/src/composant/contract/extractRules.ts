@@ -323,7 +323,7 @@ function visibilityOfLayer(instance: InstanceNode, layerName: string): boolean |
   return node ? node.visible !== false : null;
 }
 
-/** Construit l'entrée `@icons` à partir de ses trois calques dédiés. */
+/** Lit séparément les choix du glyphe et de la taille ; les anciens blocs n'ont pas de ligne de taille. */
 function iconRuleEntry(instance: InstanceNode): RuleEntry {
   const modifiable = visibilityOfLayer(instance, CALQUES_DU_KIT_DE_REGLES.modifiable);
   const strict = visibilityOfLayer(instance, CALQUES_DU_KIT_DE_REGLES.strict);
@@ -333,6 +333,10 @@ function iconRuleEntry(instance: InstanceNode): RuleEntry {
     content: '',
     iconName: textOfLayer(instance, CALQUES_DU_KIT_DE_REGLES.icone),
     iconPolicy: iconPolicyFromVisibility(modifiable, strict),
+    iconSizePolicy: iconPolicyFromVisibility(
+      visibilityOfLayer(instance, CALQUES_DU_KIT_DE_REGLES.tailleModifiable),
+      visibilityOfLayer(instance, CALQUES_DU_KIT_DE_REGLES.tailleStricte),
+    ),
   };
 }
 

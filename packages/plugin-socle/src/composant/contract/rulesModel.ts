@@ -49,10 +49,11 @@ export type RuleEntry = {
   prop?: string;
   iconName?: string;
   iconPolicy?: IconPolicy;
+  iconSizePolicy?: IconPolicy;
 };
 
 /** Règle d'icône normalisée, reliée par son nom Figma exact. */
-export type IconRule = { iconName: string; policy: IconPolicy };
+export type IconRule = { iconName: string; policy: IconPolicy; sizePolicy?: IconPolicy };
 
 /** Résultat exploitable de la lecture de toutes les règles. */
 export type RulesResult = {
@@ -213,7 +214,7 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
           action: 'Supprimez la seconde, puis réexportez.',
         });
       } else {
-        iconRules.push({ iconName, policy: entry.iconPolicy });
+        iconRules.push({ iconName, policy: entry.iconPolicy, ...(entry.iconSizePolicy ? { sizePolicy: entry.iconSizePolicy } : {}) });
       }
     } else {
       const key = (entry.prop ?? '').trim();

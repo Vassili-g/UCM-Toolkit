@@ -18,6 +18,8 @@ export const CALQUES_DU_KIT_DE_REGLES = {
   icone: 'icon',
   modifiable: 'modifiable',
   strict: 'strict',
+  tailleModifiable: 'size-modifiable',
+  tailleStricte: 'size-strict',
 } as const;
 export type CalqueDuKitDeRegles = (typeof CALQUES_DU_KIT_DE_REGLES)[keyof typeof CALQUES_DU_KIT_DE_REGLES];
 

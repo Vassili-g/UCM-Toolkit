@@ -47,6 +47,7 @@ import {
   instancesExposeesDuVariant,
   lireLesExpositions,
   ciblesFixees,
+  calculerLesPropsFixes,
   poserLesProprietesExposees,
   reecrireLesCles,
   retirerLesPropsFixes,
@@ -994,7 +995,8 @@ async function calculerUnProprietaire(
       // Les clés des props exposées se décident ici : le préfixe d'une clé est le
       // slot publié de l'instance, que l'extraction vient de rendre.
       const aFixer = ciblesFixees(rules.fixedProps);
-      const exposees = poserLesProprietesExposees(props, expositions, extracted.cheminsParVariant, warnings, composed, aFixer);
+      const reglesDIcones = [...rules.iconRules, ...empruntees.filter(({ iconName }) => !rules.iconRules.some((regle) => regle.iconName === iconName))];
+      const exposees = poserLesProprietesExposees(props, expositions, extracted.cheminsParVariant, warnings, composed, aFixer, reglesDIcones);
       propertyBindings = reecrireLesCles(propertyBindings, appliedByVariant, exposees.cles) as typeof propertyBindings;
       markProjectionWarningsSince(warningCursor);
       warningCursor = warnings.length;
@@ -1029,11 +1031,12 @@ async function calculerUnProprietaire(
       });
       markProjectionWarningsSince(warningCursor);
       warningCursor = warnings.length;
-      // Une règle `@fixed` retire la prop d'une instance exposée après les règles d'icône : celles-ci disent si une prop d'échange pilote
+      // Le retrait suit les règles d'icône : celles-ci disent si une prop d'échange pilote
       // une icône modifiable, et la retirer alors laisserait l'icône sans porteur. Les liaisons, valeurs et props marquées qui la
       // citent partent avec elle.
       const prisesParUneIcone = new Set([...Object.values(icons), ...Object.values(iconesEn15.icons)].flatMap(({ runtimeProp }) => runtimeProp ? [runtimeProp] : []));
-      const retirees = retirerLesPropsFixes(props, rules.fixedProps, prisesParUneIcone, warnings);
+      const decision = calculerLesPropsFixes(props, rules.fixedProps, prisesParUneIcone, reglesDIcones, exposees.originesDeRegles);
+      const retirees = retirerLesPropsFixes(props, rules.fixedProps, prisesParUneIcone, warnings, decision);
       if (retirees.length > 0) {
         propertyBindings = propertyBindings.filter(({ prop }) => !retirees.includes(prop));
         for (const valeurs of appliedByVariant.values()) for (const cle of retirees) delete valeurs[cle];

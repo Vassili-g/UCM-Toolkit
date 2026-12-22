@@ -214,6 +214,9 @@ suffixe entier libre à partir de 2. Un hôte qui a son propre axe `size` garde
 `size`, et l'axe exposé de `.sizeWrapperButton` devient `sizewrapperbuttonSize`.
 Une règle `@fixed` (section 7) retire une de ces props de l'hôte, quand le
 designer dit qu'elle est fixe.
+Une règle `@icons` retire aussi le glyphe exposé d'une icône `strict` et sa
+taille exposée quand seul `size-strict` est visible. Les valeurs de chaque
+variante restent dans ses vues et ses renvois.
 Deux occurrences du même set comptent comme deux instances, et une même
 instance garde sa clé dans tous les variants. Une instance exposée dans une
 partie des variants publie ses props. Une instance absente de certains variants
@@ -1095,26 +1098,38 @@ Chaque tag remplit un champ :
   `@default` sur le même axe, un axe introuvable ou une valeur absente des
   `values` produisent chacun un warning ; rien n'est publié.
 - `@fixed` + calque `prop` (ex. `icon-left-size`) retire la prop de l'hôte qu'une
-  instance exposée remonte : elle n'est pas publiée. Le designer expose une instance
-  pour en changer le glyphe, et Figma remonte toutes ses props, taille comprise ;
-  la règle dit que l'une d'elles est fixe. Le nom se normalise comme les props
+  instance exposée remonte : elle n'est pas publiée. Cette règle sert aux
+  propriétés qui ne viennent pas d'une icône. Les règles déjà posées sur une
+  icône restent lues. Le nom se normalise comme les props
   exportées (`icon-left-size` → `iconLeftSize`). La cible est une prop de l'hôte
-  qui a une `source`, axe de variantes ou échange d'instance : le `glyph` d'une
-  icône exposée que `@icons` déclare `strict` s'écrit donc `glyph`. La valeur de
+  qui a une `source`, axe de variantes ou échange d'instance. La valeur de
   chaque variante reste dans le renvoi de l'instance (taille de la pièce citée,
-  `values` d'une pièce). Rien ne se déduit : une taille égale dans tous les
-  variants, ou une icône `strict`, ne retire aucune prop sans la règle. Une
+  `values` d'une pièce). Une taille égale dans tous les variants ne suffit pas
+  à retirer une prop. Une
   cible introuvable, une prop propre à l'hôte (sans `source`), une prop qui n'est
   ni un axe de variantes ni un échange d'instance, une cible répétée et une prop
   d'échange que la règle `@icons` d'une icône modifiable désigne comme
   `runtimeProp` produisent chacune un warning, et la prop reste publiée.
+  Une taille que `@fixed` fixe et que `size-modifiable` déclare modifiable reste
+  aussi publiée, avec un warning qui demande d'accorder les deux règles.
 - `@icons` → politique d'icône dans `icons` :
   - **Déclaration**, la variante de règle contient un calque texte `icon`
     (nom exact du calque graphique du composant), plus les calques
-    `modifiable`, `OR` et `strict` ;
+    `modifiable`, `OR`, `strict`, `size-modifiable`, `size-OR` et `size-strict`.
+    Les calques `OR` et `size-OR` servent au dessin et ne sont pas lus ;
   - **Politique**, exactement un des calques `modifiable` / `strict` doit
     être visible : le premier autorise le remplacement de l'icône par le
-    consommateur, le second impose celle de Figma ;
+    consommateur, le second impose celle de Figma et retire sa prop d'échange
+    exposée, avec ses liaisons et ses valeurs appliquées. La définition dans
+    `icons` garde sa politique `strict` et son glyphe ;
+  - **Taille**, seul `size-strict` visible retire la prop de taille exposée de
+    cette instance. Seul `size-modifiable` visible conserve cette prop. Les deux
+    calques visibles, masqués ou absents ne donnent aucune réponse et ne
+    produisent aucun warning. Les anciens blocs gardent donc leur surface de
+    taille. Le lien suit l'instance d'origine de la prop, sans déduire un nom de
+    propriété. Une icône sans prop exposée ne retire rien. Les règles de la
+    pièce et celles que l'hôte lui prête suivent le même retrait avant la
+    remontée des props chez l'exposant ;
   - **Rapprochement**, uniquement par égalité exacte de nom avec un calque
     graphique de l'un des variants ; aucun rôle de position n'est deviné. Les
     occurrences répétées d'un même calque à travers la matrice sont résumées,

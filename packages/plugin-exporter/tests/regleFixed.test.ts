@@ -3,7 +3,7 @@
  *
  * Le designer expose une instance (une icône) pour laisser changer son glyphe, et Figma remonte toutes ses props sur l'hôte, taille
  * comprise. La règle `@fixed` du bloc `.componentRules` dit que l'une d'elles n'appartient pas à l'API de l'hôte : la valeur de chaque
- * variante reste lue au renvoi de l'instance. Aucune déduction : sans la règle, la prop est publiée.
+ * variante reste lue au renvoi de l'instance. Une règle `@icons` fixe aussi le glyphe et la taille de son icône.
  *
  * Les dessins sont ceux des laboratoires : `collision-axe` (l'hôte `Lanternon` expose la pièce `.Cellule` et son axe `Size`, dont
  * l'hôte a aussi un `size` propre) et `icone-hote` (l'hôte expose `Signe`, une dépendance à règles avec un glyphe échangeable).
@@ -14,8 +14,11 @@ import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm
 import type { Contract } from '@ucm-kit/core/format';
 import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { buildRules } from 'ucm-plugin-socle/src/composant/contract/rulesModel';
+import { calculerLesPropsFixes, retirerLesPropsFixes } from 'ucm-plugin-socle/src/composant/contract/propertySurface';
+import { partiesDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import { ajouterUneRegleFixe, dessinerLaboratoire, exposerLeSigne } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
-import { calqueDe, echanger } from '../../plugin-socle/tests/generateur/capacites';
+import { calqueDe, echanger, poserUnCalque } from '../../plugin-socle/tests/generateur/capacites';
+import { ref } from '../../plugin-socle/tests/generateur/modele';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import { assemblerLeDocument as assemblerLeDocumentBrut } from './aides/documentDuBanc';
 
@@ -100,10 +103,12 @@ function hoteAuGlypheExpose(strict: boolean): DocumentGenere {
 
 const echangesExposes = (contrat: Contract) => Object.entries(contrat.props ?? {}).filter(([, prop]) => prop.type === 'instance-swap' && prop.source !== undefined);
 
-test('une icône stricte dont le glyphe est exposé publie le glyphe sans la règle, et ne le publie plus avec elle', async () => {
+test('une icône stricte retire son glyphe exposé sans @fixed et garde sa définition', async () => {
   const sans = (await assemblerLeDocument(hoteAuGlypheExpose(true))).contrat15;
-  assert.equal(echangesExposes(sans).length, 1, 'sans règle, le glyphe exposé est publié');
+  assert.equal(echangesExposes(sans).length, 0, 'la règle @icons suffit');
   assert.equal(sans.icons?.iconeGauche.policy, 'strict');
+  assert.equal(sans.icons?.iconeGauche.figmaName, 'Etoile');
+  assert.equal(JSON.stringify({ props: sans.props, variants: sans.variants }).includes('"glyphe"'), false);
 
   const doc = hoteAuGlypheExpose(true);
   ajouterUneRegleFixe(doc, 'Lanternon', 'glyphe');
@@ -116,9 +121,12 @@ test('une icône stricte dont le glyphe est exposé publie le glyphe sans la rè
   assert.deepEqual(reglesFixes(resultat), []);
 });
 
-test('une icône stricte ne retire pas son glyphe exposé à elle seule', async () => {
-  const { contrat15 } = await assemblerLeDocument(hoteAuGlypheExpose(true));
-  assert.equal(echangesExposes(contrat15).length, 1);
+test('une icône stricte non exposée ne retire aucune prop et ne reçoit aucun warning de règle', async () => {
+  const doc = dessinerLaboratoire('icone-hote');
+  rendreLIconeStricte(doc);
+  const resultat = await assemblerLeDocument(doc);
+  assert.deepEqual(resultat.interne.warnings.filter((message) => /Règle @/.test(message)), []);
+  assert.equal(resultat.contrat15.icons?.iconeGauche.policy, 'strict');
 });
 
 test('une règle @fixed qui vise le glyphe d’une icône modifiable laisse le glyphe publié et le dit', async () => {
@@ -174,4 +182,144 @@ test('une règle @fixed sans cible n’est pas exportée et le dit', () => {
   assert.deepEqual(lue.fixedProps, []);
   assert.equal(lue.warnings.length, 1);
   assert.match(lue.warnings[0], /^Règle @fixed : le layer « prop » est vide/);
+});
+
+/** La ligne de taille appartient à la règle de cette instance, indépendamment de la ligne du glyphe. */
+function tailleDeLIcone(doc: DocumentGenere, bloc: string, icone: string, modifiable: boolean, strict: boolean): void {
+  const regle = `regle-icone-${bloc}-${icone}`;
+  for (const [nom, visible] of [['size-modifiable', modifiable], ['size-strict', strict]] as const) {
+    poserUnCalque(doc, regle, { id: `${regle}-${nom}`, type: 'TEXT', name: nom, props: { characters: nom, visible } });
+  }
+}
+
+/** Le dessin de Signe emploie « Taille », hors des noms d'axe du référentiel ; ces cas éprouvent l'axe reconnu « Size ». */
+function nommerLAxeDeTaille(doc: DocumentGenere): void {
+  for (const noeud of doc.noeuds) {
+    for (const champ of ['componentPropertyDefinitions', 'componentProperties', 'variantProperties']) {
+      const proprietes = noeud.props[champ];
+      if (proprietes && 'Taille' in proprietes) {
+        proprietes.Size = proprietes.Taille;
+        delete proprietes.Taille;
+      }
+    }
+    noeud.name = noeud.name.replace(/^Taille=/, 'Size=');
+  }
+}
+
+test('la ligne de taille retire seulement une taille strict et ne change jamais la politique du glyphe', async (t) => {
+  for (const [nom, visibilites, retiree] of [
+    ['strict', [false, true], true], ['modifiable', [true, false], false],
+    ['deux visibles', [true, true], false], ['deux masqués', [false, false], false], ['absents', undefined, false],
+  ] as const) {
+    await t.test(nom, async () => {
+      const doc = hoteAuGlypheExpose(false);
+      nommerLAxeDeTaille(doc);
+      echanger(doc, 'icone-v-bis', 'signe-1');
+      if (visibilites) tailleDeLIcone(doc, 'Lanternon', 'icone-gauche', visibilites[0], visibilites[1]);
+      const resultat = await assemblerLeDocument(doc);
+      estValide(resultat.contrat15, nom);
+      const taille = Object.entries(resultat.contrat15.props ?? {}).find(([, prop]) => prop.source?.prop === 'size');
+      assert.equal(taille === undefined, retiree, 'la taille seule suit la ligne taille');
+      assert.equal(echangesExposes(resultat.contrat15).length, 1, 'le glyphe reste modifiable');
+      assert.equal(resultat.contrat15.icons?.iconeGauche.policy, 'modifiable');
+      assert.deepEqual(resultat.interne.warnings.filter((message) => /Règle @/.test(message)), []);
+      if (retiree) {
+        const sans = hoteAuGlypheExpose(false);
+        nommerLAxeDeTaille(sans);
+        echanger(sans, 'icone-v-bis', 'signe-1');
+        assert.deepEqual(resultat.contrat15.variantViews, (await assemblerLeDocument(sans)).contrat15.variantViews, 'les vues gardent chaque taille');
+      }
+    });
+  }
+});
+
+test('@fixed et la ligne de taille conservent la compatibilité et signalent seulement une contradiction', async (t) => {
+  for (const [nom, ligne, publiee] of [
+    ['ancien bloc', undefined, false], ['accord', [false, true], false], ['contradiction', [true, false], true],
+  ] as const) {
+    await t.test(nom, async () => {
+      const doc = hoteAuGlypheExpose(false);
+      nommerLAxeDeTaille(doc);
+      ajouterUneRegleFixe(doc, 'Lanternon', 'size');
+      if (ligne) tailleDeLIcone(doc, 'Lanternon', 'icone-gauche', ligne[0], ligne[1]);
+      const resultat = await assemblerLeDocument(doc);
+      assert.equal(Boolean(resultat.contrat15.props?.size), publiee);
+      const messages = reglesFixes(resultat);
+      assert.equal(messages.length, publiee ? 1 : 0, messages.join(' | '));
+      if (publiee) {
+        assert.match(messages[0], /@icons.*icone-gauche/);
+        assert.match(messages[0], /size-modifiable/);
+        assert.match(messages[0], /Supprimez.*@fixed/);
+      }
+    });
+  }
+});
+
+test('la taille stricte sans exposition ne crée ni propriété ni warning', async () => {
+  const doc = dessinerLaboratoire('icone-hote');
+  tailleDeLIcone(doc, 'Lanternon', 'icone-gauche', false, true);
+  const resultat = await assemblerLeDocument(doc);
+  assert.equal(resultat.contrat15.props?.taille, undefined);
+  assert.deepEqual(resultat.interne.warnings.filter((message) => /Règle @/.test(message)), []);
+});
+
+test('le calcul des retraits ne modifie pas ses entrées et ne déduit aucune origine d’une clé de prop', () => {
+  const props: NonNullable<Contract['props']> = {
+    corolle: { type: 'enum', values: ['small', 'large'], source: { slotPath: ['astre'], prop: 'size' } },
+    astreSize: { type: 'enum', values: ['small', 'large'], source: { slotPath: ['brume'], prop: 'size' } },
+    motif: { type: 'instance-swap' },
+  };
+  const avant = JSON.stringify(props);
+  const resultat = calculerLesPropsFixes(props, [], new Set(), [
+    { iconName: 'Astre', policy: 'strict', sizePolicy: 'strict' },
+    { iconName: 'Brume', policy: 'modifiable', sizePolicy: 'modifiable' },
+  ], [
+    { cle: 'corolle', calque: 'Astre', taille: true },
+    { cle: 'astreSize', calque: 'Brume', taille: true },
+    { cle: 'motif', calque: 'Astre', taille: false },
+  ]);
+  assert.deepEqual(resultat, { retirees: ['corolle'], warnings: [] });
+  assert.equal(JSON.stringify(props), avant);
+});
+
+test('le calcul rend le warning structuré et le retrait enregistre ses trois parties dans le canal', () => {
+  const props: NonNullable<Contract['props']> = {
+    corolle: { type: 'enum', values: ['small', 'large'], source: { slotPath: ['astre'], prop: 'size' } },
+  };
+  const decision = calculerLesPropsFixes(props, ['corolle'], new Set(), [
+    { iconName: 'Astre', policy: 'strict', sizePolicy: 'modifiable' },
+  ], [{ cle: 'corolle', calque: 'Astre', taille: true }]);
+  assert.equal(decision.warnings.length, 1);
+  const warnings: string[] = [];
+  retirerLesPropsFixes(props, ['corolle'], new Set(), warnings, decision);
+  assert.equal(partiesDe(warnings).size, 1);
+  assert.equal(warnings.length, 1);
+  assert.ok(props.corolle);
+});
+
+test('les règles de la pièce et celles de l’hôte suivent les instances d’origine de deux icônes', async (t) => {
+  for (const bloc of ['Lanternon', '.Cellule']) {
+    await t.test(bloc, async () => {
+      const doc = dessinerLaboratoire(bloc === 'Lanternon' ? 'icones-bouton' : 'icones-bloc-propre');
+      nommerLAxeDeTaille(doc);
+      exposerLeSigne(doc, [['icone-gauche', 'cellule-0'], ['icone-droite', 'cellule-0']]);
+      calqueDe(doc, 'cellule-0').props.exposedInstances = [ref('icone-gauche'), ref('icone-droite')];
+      for (const id of ['pose', 'pose-bis']) calqueDe(doc, id).props.isExposedInstance = true;
+      const prefixe = `regle-icone-${bloc}-icone-gauche`;
+      calqueDe(doc, `${prefixe}-strict`).props.visible = true;
+      calqueDe(doc, `${prefixe}-modifiable`).props.visible = false;
+      tailleDeLIcone(doc, bloc, 'icone-gauche', false, true);
+      const resultat = await assemblerLeDocument(doc);
+      estValide(resultat.contrat15, bloc);
+      const piece = Object.values(resultat.contrat15.pieces ?? {}).find((entree) => entree.props?.iconRight);
+      assert.ok(piece, 'la pièce qui contient les deux icônes');
+      const propsDeGauche = Object.values(piece.props ?? {}).filter((prop) => prop.source?.slotPath?.[0] === 'icone-gauche');
+      assert.equal(propsDeGauche.length, 0, 'la première icône fixe son glyphe et sa taille');
+      const propsDeDroite = Object.entries(piece.props ?? {}).filter(([, prop]) => prop.source?.slotPath?.[0] === 'icone-droite');
+      assert.equal(propsDeDroite.length, 2, 'l’autre instance garde son glyphe et sa taille');
+      for (const [cle] of propsDeDroite) assert.ok(Object.values(resultat.contrat15.props ?? {}).some((prop) => prop.source?.prop === cle));
+      assert.equal(Object.values(resultat.contrat15.props ?? {}).filter((prop) => prop.source?.prop === 'taille').length, 0);
+      assert.deepEqual(resultat.interne.warnings.filter((message) => /Règle @/.test(message)), []);
+    });
+  }
 });
