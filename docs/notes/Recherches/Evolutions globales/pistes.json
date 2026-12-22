@@ -3051,7 +3051,7 @@
       "sujet": "Plugin Architect",
       "recherche": "docs/notes/Recherches/Vitesse d'Architect/RECHERCHE-VITESSE-D'ARCHITECT.md",
       "plan": "docs/notes/Recherches/Vitesse d'Architect/PLAN-VITESSE-D'ARCHITECT.md",
-      "resume": "L’analyse du Button (90 variantes) dure 138,6 s dans le dernier rapport, contre 5 s mesurées à la fin du lot 16. Une seule fonction du socle, `pieceDeLaValeurPreferee`, prend les trois quarts du calcul rejoué hors de Figma : elle relit tous les composants posés pour chacune des 3 144 valeurs préférées de l’échange d’icône. Architect l’exécute depuis P57 2.4 ; UCM Exporter l’exécute à chaque publication depuis P22 5.10. Une correction prototype ramène le rejeu de 33,6 s à 6,6 s avec les mêmes constats. Un second Opus doit chercher les failles de cette solution avant toute écriture, puis fixer la solution finale et les autres gains.",
+      "resume": "L’analyse du Button (90 variantes) dure 138,6 s dans le dernier rapport, contre 5 s fin octobre. Une boucle du socle relisait tous les composants posés pour chacune des 3 144 valeurs préférées de l’échange d’icône, et Figma renvoyait cette liste 371 fois. Les deux causes sont corrigées, avec les mêmes constats et le même contrat sur 18 captures. La durée attendue est d’environ 10 s. Le rapport téléchargé porte maintenant la durée de chaque étape, et la recette dans Figma doit confirmer la durée totale.",
       "importance": "critique",
       "raisonImportance": "Le designer attend plus de deux minutes à chaque analyse du Button, et la publication par UCM Exporter paie le même calcul.",
       "prio": 0,
@@ -3068,9 +3068,9 @@
           "quoi": "Ranger les composants internes par clé une seule fois, au lieu de les relire pour chaque valeur préférée."
         },
         {
-          "chemin": "packages/plugin-socle/src/composant/contract/composedComponents.ts",
-          "action": "modifier",
-          "quoi": "Lire le type du parent d’un composant dans la mémoire de l’analyse."
+          "chemin": "packages/plugin-socle/src/composant/contract/proprietesDeLInstance.ts",
+          "action": "créer",
+          "quoi": "Déduire les propriétés d’une icône posée de son composant, sans relire la liste des valeurs préférées."
         },
         {
           "chemin": "packages/plugin-socle/src/composant/analyse/inventaires.ts",

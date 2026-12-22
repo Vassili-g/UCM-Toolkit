@@ -1,16 +1,13 @@
 # Vitesse d'Architect
 
-L'analyse du Button dure 138,6 s dans UCM Architect, d'après le dernier rapport téléchargé. Une seule boucle du socle prend les trois quarts du calcul. Ce document porte les mesures et une solution proposée. Le [plan](./PLAN-VITESSE-D'ARCHITECT.md) commence par sa contre-expertise.
+L'analyse du Button dure 105 à 138,6 s dans UCM Architect, d'après deux rapports du 22 décembre. La liste des valeurs préférées du composant `Icon` prend la plus grande part de ce temps, par une boucle du code et par les réponses de Figma. La solution retenue ramène l'analyse à environ 10 s, durée estimée que la recette doit mesurer. Le [plan](./PLAN-VITESSE-D'ARCHITECT.md) porte les lots.
 
 ## Statut des affirmations
 
 - Mesuré : relevé dans Figma, ou obtenu en rejouant la capture du rapport.
-- Lu : constaté dans le code.
-- À prouver : hypothèse que la contre-expertise confirme ou écarte.
+- Estimé : calculé depuis des mesures, sans relevé dans Figma.
 
-## Les mesures
-
-Mesuré dans Figma :
+## Les mesures dans Figma
 
 | Date | Durée du Button (90 variantes) | Source |
 |---|---|---|
@@ -18,80 +15,79 @@ Mesuré dans Figma :
 | 22 décembre, 13 h 08 | 105,1 s | rapport téléchargé, `analyse.dureeMs` |
 | 22 décembre, 15 h 10 | 138,6 s | rapport téléchargé, `analyse.dureeMs` |
 
-Le rapport donne seulement la durée totale. La capture qu'il contient permet de rejouer l'analyse sous Node.
+## Où passe le temps
 
-Mesuré par le rejeu de la capture de 15 h 10, sous `node --jitless` (un interprète sans compilation à la volée, comme le sandbox de Figma) :
+Le composant `Icon` déclare 3 144 valeurs préférées. Le contrat s'en sert pour nommer les composants recommandés et pour signaler une valeur qui désigne un composant interne. Elles ne lient pas le code ([FORMAT.md](../../../format/FORMAT.md)).
 
-| | Code actuel | Avec la correction proposée |
+| Cause | Part des 138,6 s | Statut |
 |---|---|---|
-| Durée totale | 33,6 s | 6,6 s |
-| Étape `compaction.pertes` | 25,4 s | 0,3 s |
-| Lectures de champs de nœuds | 11 408 483 | 314 360 |
-| Constats rendus | 7 | les mêmes 7, au caractère près |
+| `pertesDesValeursPreferees` reparcourt les composants posés pour chaque valeur préférée | environ 81 s | mesuré par P48 dans l'Exporter, sur un Button de 90 variantes |
+| Figma joint la liste (220 Ko) à chaque lecture de `componentProperties` d'une icône, 371 fois par analyse | au plus 37 s | estimé, d'après l'heure des messages d'une capture |
+| Le reste | environ 20 s | par différence |
 
-## La cause principale
+La première description de P61 attribuait la boucle au coût de 11 millions de lectures du champ `type`. Le banc du 27 octobre mesure 0,4 µs pour `type`, donc 4 s en tout. Le temps de la boucle est du calcul : l'interprète du sandbox exécute 11 millions de tours.
 
-Lu dans `packages/plugin-socle/src/composant/contract/pertesDesPieces.ts` : `pertesDesValeursPreferees` cherche si une valeur préférée d'un échange désigne une pièce interne. Pour chaque valeur, `pieceDeLaValeurPreferee` relit le composant principal de chaque instance de l'hôte et de ses pièces. L'échange d'icône du composant `Icon` déclare 3 144 valeurs préférées.
+La boucle existe depuis le 1er décembre (f6f06b753). Architect la paie depuis le 21 décembre (53eef620b, P57 2.4), car il assemble depuis ce jour le contrat complet pour annoncer les pertes des pièces.
 
-Mesuré : 11 095 512 des 11 408 483 lectures portent sur le champ `type` d'un component set. `componentOwner` (`composedComponents.ts`) lit ce champ sans passer par la mémoire de l'analyse. Dans Figma, chacune de ces lectures appelle l'API.
+## Le moteur de référence
 
-Lu dans l'historique :
+`node --jitless` ressemble au sandbox de Figma, et le QuickJS du dépôt n'y ressemble pas. Le calage rejoue les contrôles du mode Tokens d'un rapport du 19 décembre, qui porte leurs durées dans Figma.
 
-- La boucle existe depuis le 1er décembre (f6f06b753). UCM Exporter la paie à chaque publication.
-- Architect la paie depuis le 21 décembre (53eef620b, P57 2.4). `analyserLeComposant` assemble depuis ce jour le contrat complet quand `publier` vaut `false`, pour que les constats C97 à C103 annoncent les pertes des pièces.
-- P48 avait mesuré 81 s dans l'étape compaction de l'Exporter pour un Button de 90 variantes (fd6330da0), sans trouver la fonction.
+| Contrôle | Figma | `node --jitless` | QuickJS sous Node |
+|---|---|---|---|
+| Genres | 89 ms | 81 ms | 321 ms |
+| Alias | 2 744 ms | 3 041 ms | 9 970 ms |
+| Jeux | 1 746 ms | 1 442 ms | 6 624 ms |
+| Paires | 66 ms | 97 ms | 223 ms |
+| Styles | 2 908 ms | 3 145 ms | 10 792 ms |
 
-## Les causes secondaires
+Le rapport de `--jitless` à Figma va de 1 à 1,8 selon la charge de la machine. Une optimisation se classe donc sous `--jitless`.
 
-Mesuré sur le rejeu corrigé (6,6 s) :
+## Les failles de la première solution
 
-1. Figma répète les 3 144 valeurs préférées dans `componentProperties` de chaque instance d'icône. 186 instances portent ainsi 220 Ko chacune, soit 41 Mo des 49 Mo de la capture. `proprietesPosees` (`renvoisDesPieces.ts`) prend 1,4 s à les lire. `extractSamples.ts` les relit hors de la mémoire. Aucun lecteur n'emploie ces valeurs sur une instance.
-2. `memesDependances` (`porteeDAnalyse.ts`) prend 0,6 s. Elle compare le contenu de deux tables à chaque reprise d'un parcours déjà calculé.
-3. Le contrôle du nommage prend 0,7 s, dont 0,5 s à redécouper les mêmes segments de noms (`frontieres`, `decouperSegment`).
-4. 314 360 lectures portent sur 38 181 couples de nœud et de champ. La majorité relit `id`.
-5. L'assemblage lit les échantillons des variantes (0,25 s) et élide le contrat (0,28 s). Architect n'emploie de cet assemblage que les pertes des pièces.
+- Elle laissait 189 lectures de 220 Ko sur 371. Garder `componentProperties` en mémoire évite la seconde lecture d'une instance, et chaque instance reste lue une fois.
+- La mémoire du champ `type` dans `componentOwner` ne gagnait rien, à 0,4 µs par lecture. Elle est retirée.
+- L'index des pièces garde la première pièce rencontrée, comme la boucle. Un composant illisible ou sans clé ne nomme toujours aucune pièce.
+- Aucun lecteur de `packages/*/src` ne prend `preferredValues` sur une instance.
 
-## La solution proposée
+## La solution retenue
 
-Le patch `_local/p61/correction-proposee.patch` s'applique sur f65e29575. Les 985 tests du socle passent avec lui. Il n'est pas dans le code. Il fait quatre changements :
+1. Un index des pièces internes par clé remplace la boucle (`pertesDesPieces.ts`).
+2. `proprietesDeLInstance.ts` déduit les propriétés d'une instance de son composant, sans la lire. La règle vaut pour un composant qui déclare des axes de variante et exactement un échange. Sur 13 186 instances relevées dans Figma, la déduction rend les mêmes noms, le même ordre, les mêmes types et les mêmes valeurs d'axe. Un booléen ou un texte change l'ordre que rend Figma, donc l'instance se lit alors comme avant.
+3. La mémoire de l'analyse sert aussi les lectures qui la contournaient : `parent`, `constraints`, `rotation`, `effects`, `layoutGrids`, `children` et les propriétés sans champ.
+4. La table qui arrête aux pièces se garde avec son relevé, et une table identique se reconnaît sans comparer son contenu (`exportableNodes.ts`, `porteeDAnalyse.ts`).
+5. Le kit garde le découpage d'un segment et la comparaison de deux valeurs d'axe, 20 000 entrées au plus.
+6. L'élision du contrat copie une valeur simple sans générateur.
+7. Le rapport téléchargé porte la durée de chaque étape et le compte des lectures de `componentProperties`.
 
-1. Un index des pièces internes par clé de composant, construit une fois par contrat. La première pièce rencontrée garde son nom, comme aujourd'hui.
-2. `componentOwner` lit le type du parent dans la mémoire de l'analyse.
-3. `extractSamples.ts` lit `componentProperties` dans cette mémoire.
-4. La mémoire garde `componentProperties` sans `preferredValues`.
+| Mesuré par le rejeu du Button | Avant | Après |
+|---|---|---|
+| Lectures de champs de nœuds | 11 408 483 | 296 434 |
+| Lectures de plus de 20 Ko | 371 | 3 |
+| Lectures répétées, au tarif du banc | non mesuré | 1 s |
+| Toutes les lectures, au tarif du banc | 9,7 s | 3,7 s |
 
-Un test compare le nombre de parcours des composants posés pour 1 et pour 500 valeurs préférées. Il échoue sur le code actuel.
+L'estimation de 10 s additionne 4 s de lectures et 3 à 6 s de calcul. Le plancher des lectures, un champ lu une seule fois, est de 2,5 s.
 
-Quatre gains restent à étudier, sans prototype :
+## La preuve d'égalité
 
-- garder le découpage d'un segment de nom pour les appels suivants ;
-- reconnaître une table de dépendances identique sans comparer son contenu ;
-- lire les pertes des pièces sans assembler les échantillons ni élider le contrat ;
-- passer les contrôles du composant au Worker de l'écran, comme les contrôles du mode Tokens (P58 3.7, e4f770755).
+Les constats, les messages et le contrat de l'Exporter sont identiques avant et après sur 18 captures, soit 54 sorties comparées par empreinte. Seule la date d'export est neutralisée. 11 captures vont jusqu'au contrat complet. Les 7 autres rendent la même erreur ou le même arrêt des deux côtés.
 
-Le rapport téléchargé doit aussi porter la durée de chaque étape. Cette mesure existe déjà (`mesurer: true`), et son absence a imposé un rejeu.
+## Les gains écartés
 
-## Ce qui reste à prouver
-
-- Le gain dans Figma. Si le rapport du rejeu tenait, l'analyse passerait de 138,6 s à 27 s. Si la boucle coûte les 81 s de P48, il resterait 57 s. Ces deux estimations dépassent les 14 s demandées.
-- Le coût d'une lecture de `componentProperties` dans Figma. Le double du rejeu recopie la valeur en JavaScript. Figma la transmet par son API, à un coût inconnu.
-- La croissance du reste. Le lot 16 mesurait 0,33 s de calcul sous Node en octobre. La capture d'octobre ne se rejoue plus sur le code actuel : le moteur s'arrête. La part due au code et la part due au fichier ne sont donc pas séparées.
-- L'écart entre les moteurs. Le QuickJS du dépôt (`quickjs-emscripten` 0.15.0) rejoue l'analyse corrigée en 64 s. Le contrôle du nommage y prend 19,7 s et celui des oublis 8,9 s, contre moins de 1 s chacun sous `--jitless`. Il faut savoir lequel des deux moteurs ressemble à Figma avant de classer les gains.
+- Passer les contrôles du composant au Worker de l'écran. Les contrôles prennent moins de 1,5 s sous `--jitless`, et le transfert du relevé en reprend une part. À rouvrir si le rapport de la recette montre plus de 3 s dans les contrôles.
+- Passer le moteur entier au Worker. Il lit Figma tout au long du calcul, et un Worker n'a pas accès à Figma.
+- Lire les pertes des pièces sans assembler le contrat. L'assemblage restant prend environ 0,5 s, et une seconde voie de calcul pourrait diverger de l'Exporter.
+- Ne plus publier les valeurs préférées. Le gain serait de moins de 0,5 s, et le contrat perdrait un champ.
 
 ## Rejouer les mesures
 
-`_local/p61/` contient la capture, le patch, les sorties et les scripts. La capture porte des données d'un fichier Figma : elle ne se commite pas.
+`_local/p61/` contient la capture, la première solution, les sorties et les scripts. La capture porte des données d'un fichier Figma : elle ne se commite pas.
 
 ```sh
 node _local/p61/bundle.cjs "$(pwd -W)" _local/p61/actuel.cjs
 node --jitless _local/p61/actuel.cjs _local/p61/capture-button-2026-12-22.json _local/p61/actuel.json
 node _local/p61/egal.cjs _local/p61/jl-avant.json _local/p61/actuel.json
-node _local/p61/lectures.cjs _local/p61/actuel.cjs _local/p61/capture-button-2026-12-22.json
-MAX=100 node _local/p61/qjs.cjs "$(pwd -W)" _local/p61/capture-button-2026-12-22.json _local/p61/qjs.json
 ```
 
-`egal.cjs` compare le statut, les constats et les constats ignorés. Il ne compare pas le contrat que publie UCM Exporter.
-
-## Questions au mainteneur
-
-Aucune avant la contre-expertise.
+`oracle.sh` compare les constats, les messages et le contrat de deux versions sur toutes les captures locales. `natives.cjs` liste les lectures répétées par fonction, `gros.cjs` les lectures de plus de 20 Ko.
