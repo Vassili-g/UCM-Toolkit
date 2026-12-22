@@ -105,10 +105,10 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
   - [x] 3.3a Désigner les corrections `alias-de-mode`, `scope` et `variable`. Une création rend une variable absente, avec le nom que la correction écrirait.
   - [x] 3.3b Désigner les variables proposées de C95, C96 et `style-du-mode`. Sans proposition, rendre `style-sans-variable`.
   - [x] 3.3c Étendre la loi de 3.2d à chaque sorte de correction et à chaque constat de style.
-- [ ] 3.4 (en cours : implementeur) Désigner les variables d'une carte de noms. Dépend de : 3.2.
+- [x] 3.4 (161e47db) Désigner les variables d'une carte de noms. Dépend de : 3.2.
   - Fichiers : `packages/plugin-architect/src/ui/tokens/designationDesNoms.ts` (neuf) et son test.
-  - [ ] 3.4a Désigner un groupe de renommages, une collection et un nom publié.
-  - [ ] 3.4b Désigner une question par `emploieUneForme`. Comparer le nombre obtenu à `terme.nombre` sur la fixture de Nomenclature. Un écart se rend à l'orchestrateur, sans correction.
+  - [x] 3.4a Désigner un groupe de renommages, une collection et un nom publié.
+  - [x] 3.4b Désigner une question par `emploieUneForme`. Comparer le nombre obtenu à `terme.nombre` sur la fixture de Nomenclature. Un écart se rend à l'orchestrateur, sans correction.
 
 ## 4. Montrer la vue dans le tableau
 
@@ -152,7 +152,7 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
 - [ ] 5.4 `implementeur-exigeant` Relier les cartes de noms. Dépend de : 3.4, 5.2.
   - Fichiers : `packages/plugin-architect/src/ui/nomenclature/aAppliquer.ts`, `packages/plugin-architect/src/ui/nomenclature/aTrancher.ts`, `packages/plugin-architect/src/ui/nomenclature/questions.ts`, `packages/plugin-architect/src/ui/nomenclature/renommages.ts`, `packages/plugin-architect/src/ui/tokens/panneau.ts`.
   - [ ] 5.4a Charger toutes les pages du groupe cliqué, et de lui seul. Le bouton annonce le total connu, le tableau se complète à chaque page.
-  - [ ] 5.4b Poser le bouton sur les renommages, les questions et les noms publiés.
+  - [ ] 5.4b Poser le bouton sur les renommages, les questions et les noms publiés. Écarter des questions les variables des collections que Nomenclature n'analyse pas : `designationDUneQuestion` ne les reçoit pas encore. Vérifier qu'un terme de deux mots (`stress-test`) retrouve un segment écrit `StressTest`.
   - [ ] 5.4c Remplacer la recherche textuelle de « Voir les N variables » (E6). Garder la recherche `terme:` de la fiche d'un terme.
   - [ ] 5.4d Garder les noms verts des renommages cochés et leur lien vers la carte pendant une vue.
 - [ ] 5.5 `implementeur` Ajouter les états de galerie de la maquette et adapter les tests d'interface qui citent l'ancien bouton. Dépend de : 5.3, 5.4.
