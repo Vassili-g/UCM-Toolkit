@@ -1174,6 +1174,7 @@ button.tete-bouton {
 .carte-constat-reponse.carte-constat-avec-apercu { grid-template-columns: 14px auto minmax(0, 1fr) auto; }
 .carte-constat-reponse.carte-constat-choisi { border-color: var(--bordure); background: color-mix(in srgb, var(--texte) 6%, var(--fond-encart)); }
 .carte-constat-reponse input { margin: 0; }
+.carte-constat-reponse:has(input:disabled) { cursor: default; color: var(--texte-second); }
 .carte-constat-reponse-texte { min-width: 0; overflow-wrap: anywhere; }
 .carte-constat-reponse-meta { color: var(--texte-second); font-size: var(--corps); white-space: nowrap; }
 .carte-constat-apercu-bouton { display: inline-block; padding: 3px 10px; border-radius: 4px; font-size: var(--corps); font-weight: 600; }

@@ -1223,6 +1223,11 @@ la section de l'exemple `@default`. Si le jeu des règles n'a pas de variante `@
 locale. Un jeu distant, sans `@default`, ou dont l'axe du tag est ambigu, saute la correction. « Doit être modifiable » range la carte par
 « Garder tel quel ».
 
+Une pièce interne exposée répond pour son hôte dans deux cas. Une propriété qui traverse la pièce, comme la taille d'une icône, se demande sur la
+pièce seule, car sa réponse vaut pour l'hôte. Sans bloc de règles sur la pièce, la question reste sur l'hôte. L'axe propre de la pièce ne se
+demande pas quand l'hôte ne pose pas toutes ses valeurs : l'exposition est alors le seul accès aux autres valeurs, donc l'axe est modifiable.
+Quand l'hôte pose déjà toutes les valeurs, l'exposition peut servir une autre propriété de la pièce, et la question reste.
+
 ### Sceau de validation
 
 Le sceau dit à UCM Exporter qu'Architect a validé le composant qui part. Il existe seulement dans un fichier déclaré `ucm`. Architect

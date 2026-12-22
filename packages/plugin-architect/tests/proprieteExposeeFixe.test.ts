@@ -21,6 +21,16 @@ import { calqueDe } from '../../plugin-socle/tests/generateur/capacites';
 import { analyserDocument } from './generateur/analyserDocument';
 import { ajouterLesRegles, creerLesRegles } from '../../plugin-socle/src/composant/template/ecriture';
 
+/** `axes-propres` pose les deux tailles de la pièce interne, donc sa taille se demande ; `deux-tailles` n'en pose qu'une. */
+function dessinExpose(dessin: 'axes-propres' | 'deux-tailles') {
+  const doc = dessinerLaboratoire(dessin);
+  for (const [v, pose] of [['v', 'pose'], ['v-bis', 'pose-bis']]) {
+    calqueDe(doc, pose).props.isExposedInstance = true;
+    calqueDe(doc, v).props.exposedInstances = [{ ref: pose }];
+  }
+  return doc;
+}
+
 const contexte = { composant: 'Astre', variants: [{ id: 'a', nom: 'Tone=doux' }, { id: 'b', nom: 'Tone=fort' }], layers: new Map<string, string>() };
 function donnees(valeurB = 'Medium') {
   const instance = (id: string, valeur: string): any => ({ id, nom: 'Signe', type: 'INSTANCE', parent: null, instanceDe: { nom: 'Icon', cle: 'icone', valeurs: { Mesure: valeur }, exposee: true, distante: false, pilotee: null } });
@@ -88,6 +98,55 @@ test('les props exposées d’une pièce utilisent son bloc et son propriétaire
   assert.equal(correction.cible.layer, 'piece');
 });
 
+/** L'hôte pose une pièce interne exposée qui a son propre axe « Taille » et remonte la mesure d'une icône ; ses deux variants posent `poses`. */
+function hoteEtPiece(poses: readonly string[] = ['Medium', 'Medium']) {
+  const d = donnees(); const piece = donnees();
+  piece.interne.pourLaPublication.componentSet = { id: 'piece', name: '.Brume' };
+  piece.interne.props.taille = { type: 'enum', values: ['medium', 'large'] };
+  d.releve.wrappers = [{ id: 'piece', cle: 'cle-piece', nom: '.Brume', distante: false, proprietes: [], variants: piece.releve.variants }];
+  d.interne.pourLaPublication.pieces.set('piece', piece.interne);
+  for (const v of d.releve.variants) Object.assign(v.layers[0], { nom: '.Brume' }), Object.assign(v.layers[0].instanceDe, { nom: '.Brume', cle: 'cle-piece' });
+  const origine = (cle: string, figmaName: string, profonde: boolean) => d.releve.variants.map((v: any, i: number) => ({ cle, figmaName, instanceId: v.layers[0].id, variantId: v.id, ...(profonde ? { instanceDeValeurId: `${v.layers[0].id};${i}` } : {}) }));
+  d.interne.taillesDIconesExposees = ['icon-left-size'];
+  d.interne.props = {
+    taille: { type: 'enum', values: ['medium', 'large'], source: { slotPath: ['brume'], prop: 'taille' } },
+    'icon-left-size': { type: 'enum', values: ['medium', 'large'], source: { slotPath: ['brume'], prop: 'icon-left-size' } },
+  };
+  d.interne.pourLaPublication.proprietesExposees = [...origine('taille', 'Taille', false), ...origine('icon-left-size', 'Mesure', true)];
+  d.interne.pourLaPublication.appliedByVariant = new Map([['a', { taille: poses[0].toLowerCase() }], ['b', { taille: poses[1].toLowerCase() }]]);
+  return { ...d, piece };
+}
+const cles = (d: any): string[] => questions(d).map((c) => `${c.faits.proprietaireId}:${c.faits.propriete}`);
+
+test('l’axe propre d’une pièce interne ne pose aucune question quand l’hôte ne pose pas toutes ses valeurs', () => {
+  assert.deepEqual(cles(hoteEtPiece()), ['piece:icon-left-size']);
+});
+
+test('l’axe propre d’une pièce interne garde sa question quand les variantes de l’hôte posent déjà toutes ses valeurs', () => {
+  assert.deepEqual(cles(hoteEtPiece(['Medium', 'Large'])), ['hote:taille', 'piece:icon-left-size']);
+});
+
+test('l’axe d’un composant public exposé garde sa question', () => {
+  const d = hoteEtPiece();
+  d.releve.wrappers[0].nom = 'Brume'; for (const v of d.releve.variants) v.layers[0].instanceDe.nom = 'Brume';
+  assert.ok(cles(d).includes('hote:taille'));
+});
+
+test('une propriété qui traverse la pièce se demande une seule fois, sur la pièce', () => {
+  const d = hoteEtPiece();
+  assert.equal(cles(d).filter((c) => c.endsWith('icon-left-size')).length, 1);
+  // Une icône que la règle de la pièce déclare modifiable a déjà sa réponse : ni la pièce ni l'hôte ne la redemandent.
+  d.piece.interne.props['icon-left-size'].type = 'instance-swap'; d.interne.props['icon-left-size'].type = 'instance-swap';
+  d.piece.interne.pourLaPublication.icons = { x: { policy: 'modifiable', runtimeProp: 'icon-left-size' } };
+  assert.deepEqual(cles(d), []);
+});
+
+test('une pièce sans bloc de règles laisse la question à l’hôte', () => {
+  const d = hoteEtPiece();
+  d.piece.interne.rules.sectionFound = false;
+  assert.deepEqual(cles(d), ['hote:icon-left-size']);
+});
+
 test('sans bloc, homonyme ou analyse incomplète aucune question, et les règles inactives la filtrent', () => {
   for (const changer of [(d: any) => { d.interne.rules.sectionFound = false; }, (d: any) => { d.interne.rules.homonymes = ['autre']; }, (d: any) => { d.interne.couverture.etat = 'partielle'; }, (d: any) => { d.releve.lecture.layersNonLus = 1; }]) {
     const d = donnees(); changer(d); assert.deepEqual(questions(d), []);
@@ -127,13 +186,12 @@ test('la réponse modifiable se range parmi les gardés et ne revient pas à l�
 });
 
 test('l’analyse complète pose la question, C43 seul prépare le bloc absent, et un moteur refusé ne pose rien', async () => {
-  const doc = dessinerLaboratoire('deux-tailles');
-  for (const [v, pose] of [['v', 'pose'], ['v-bis', 'pose-bis']]) {
-    calqueDe(doc, pose).props.isExposedInstance = true;
-    calqueDe(doc, v).props.exposedInstances = [{ ref: pose }];
-  }
+  const doc = dessinExpose('axes-propres');
   const analyse = await analyserDocument(doc);
   assert.equal(analyse.constats.filter((c) => c.code === 'C105').length, 1, JSON.stringify({ statut: analyse.statut, lecture: analyse.lecture, layers: analyse.releve?.variants.map((v: any) => v.layers.filter((l: any) => l.type === 'INSTANCE').map((l: any) => [l.id, l.nom])), codes: analyse.constats.map((c) => [c.code,c.faits]) }));
+  const inaccessible = await analyserDocument(dessinExpose('deux-tailles'));
+  assert.equal(inaccessible.statut, 'complete');
+  assert.equal(inaccessible.constats.some((c) => c.code === 'C105'), false);
   const sansRegles = await analyserDocument(doc, { declaration: '', reglesDUsage: false });
   assert.equal(sansRegles.constats.some((c) => c.code === 'C105'), false);
   const refus = await analyserDocument(doc, { lecteurs: { moteur: async () => { throw new Error('moteur refusé'); } } });
@@ -199,11 +257,7 @@ test('une règle fixed apparue depuis l’analyse saute la correction sans crée
 
 /** Le dessin de lecture reçoit les opérations mutables de l'atelier des règles. */
 function dessinMutable(a: ReturnType<typeof atelierDeVarianteFixe>) {
-  const doc = dessinerLaboratoire('deux-tailles');
-  for (const [v, pose] of [['v', 'pose'], ['v-bis', 'pose-bis']]) {
-    calqueDe(doc, pose).props.isExposedInstance = true;
-    calqueDe(doc, v).props.exposedInstances = [{ ref: pose }];
-  }
+  const doc = dessinExpose('axes-propres');
   const d = doubleDuDocument(doc); const nodes = new Map<string, any>();
   const fabriquer = (id: string): any => {
     if (nodes.has(id)) return nodes.get(id);

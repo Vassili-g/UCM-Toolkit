@@ -17,6 +17,7 @@
  */
 import { REGISTRES, estUneIconeCertaine, formeReconnue, nomCompacte, termeReconnu } from '@ucm-kit/core/referentiel';
 import { lectureComplete, TEXTES_DES_CONSTATS, type Constat, type Correction, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import type { ContractProp } from '@ucm-kit/core/format';
 import type { InventairesDeLaDemande } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
 import { normalizePropKey, normalizePropValue } from 'ucm-plugin-socle/src/composant/analyse/proprietesEtEtats';
 import { extractRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
@@ -26,27 +27,46 @@ import { elideContract } from 'ucm-plugin-socle/src/composant/contract/elideNeut
 import { extractContractPropertyModel } from 'ucm-plugin-socle/src/composant/contract/parsers';
 import { cibleCompacte, identiteDeRegle, modeleDeRegles, nombreDeRegles, piecesAPoser, reglesManquantes, restreindreAuParent, surfaceDesReglesDuParent } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ContratLu, ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
+import { estUnePieceInterne } from 'ucm-plugin-socle/src/composant/contract/imbriques';
 import { refusDeProprieteFixe } from 'ucm-plugin-socle/src/composant/contract/propertySurface';
 import { REPONSE_FIXE, REPONSE_MODIFIABLE } from './textesSansPropriete';
 
 /** L'hôte et les pièces locales déjà lus par le moteur et le relevé. La session garde ces faits sans `pourLaPublication`. */
 export function constatsDesProprietesExposees(interne: ResultatInterne, releve: ReleveDeComposant): Constat[] {
-  const constats = constatsDuProprietaireExpose(interne, releve);
-  for (const [id, piece] of interne.pourLaPublication?.pieces ?? []) {
+  const lues = [...interne.pourLaPublication?.pieces ?? []].flatMap(([id, piece]) => {
     const wrapper = releve.wrappers?.find((w) => w.id === id && w.distante === false);
-    if (!wrapper || wrapper.variants.some((v) => !v.layers)) continue;
-    constats.push(...constatsDuProprietaireExpose(piece, { ...releve,
+    if (!wrapper || wrapper.variants.some((v) => !v.layers)) return [];
+    return [{ interne: piece, releve: { ...releve,
       jeu: { id, cle: wrapper.cle, nom: wrapper.nom }, proprietes: wrapper.proprietes, wrappers: [],
       variants: wrapper.variants.map((v) => ({ ...v, layers: v.layers!, modesEffectifs: v.modesEffectifs ?? {} })),
-    }));
-  }
-  return constats;
+    } }];
+  });
+  const pieces = new Map(lues.filter((piece) => estUnePieceInterne(piece.releve.jeu.nom)).map((piece) => [piece.releve.jeu.cle, piece] as const));
+  return [{ interne, releve }, ...lues].flatMap((proprietaire) => constatsDuProprietaireExpose(proprietaire, pieces));
+}
+
+interface ProprietaireLu { readonly interne: ResultatInterne; readonly releve: ReleveDeComposant }
+
+/** Sans lecture complète ni bloc de règles unique, une réponse n'a pas de domicile : aucune question. */
+const peutPoserSesQuestions = ({ interne, releve }: ProprietaireLu): boolean =>
+  lectureComplete(releve) && interne.couverture.etat === 'complete' && interne.rules.sectionFound && (interne.rules.homonymes?.length ?? 0) === 0;
+
+/**
+ * Vrai quand la pièce interne exposée répond déjà pour la prop de son hôte. Une prop que la pièce remonte elle-même se demande sur la pièce,
+ * dont la réponse vaut pour l'hôte. L'axe propre de la pièce est modifiable sans question tant que l'hôte ne pose pas toutes ses valeurs :
+ * l'exposition est alors le seul accès aux autres. Un axe que l'hôte épuise peut venir de l'exposition d'une autre propriété, donc se demande.
+ */
+function laPieceRepond(piece: ProprietaireLu, prop: ContractProp, posees: readonly string[]): boolean {
+  const deLaPiece = prop.source && piece.interne.props[prop.source.prop];
+  if (!deLaPiece) return false;
+  if (deLaPiece.source) return peutPoserSesQuestions(piece);
+  return deLaPiece.type !== 'enum' || deLaPiece.values.some((valeur) => !posees.includes(valeur));
 }
 
 /** La condition du socle juge la prop ; les origines du moteur et les layers du relevé donnent seuls les faits de sa question. */
-function constatsDuProprietaireExpose(interne: ResultatInterne, releve: ReleveDeComposant): Constat[] {
-  if (!interne.pourLaPublication?.proprietesExposees?.length) return [];
-  if (!lectureComplete(releve) || interne.couverture.etat !== 'complete' || !interne.rules.sectionFound || (interne.rules.homonymes?.length ?? 0) > 0) return [];
+function constatsDuProprietaireExpose(proprietaire: ProprietaireLu, pieces: ReadonlyMap<string, ProprietaireLu>): Constat[] {
+  const { interne, releve } = proprietaire;
+  if (!interne.pourLaPublication?.proprietesExposees?.length || !peutPoserSesQuestions(proprietaire)) return [];
   const publication = interne.pourLaPublication;
   const runtimeProps = new Set([...Object.values(publication.icons), ...Object.values(publication.iconesEn15.icons)].flatMap(({ runtimeProp }) => runtimeProp ? [runtimeProp] : []));
   const layers = new Map(releve.variants.flatMap((v) => v.layers.map((l) => [l.id, l] as const)));
@@ -65,6 +85,8 @@ function constatsDuProprietaireExpose(interne: ResultatInterne, releve: ReleveDe
       return layers.get(origine.instanceDeValeurId ?? origine.instanceId)?.instanceDe?.valeurs?.[origine.figmaName]
         ?? publication.appliedByVariant.get(v.id)?.[cle];
     });
+    const piece = pieces.get(layer.instanceDe.cle);
+    if (piece && laPieceRepond(piece, prop, valeurs.flatMap((v) => typeof v === 'string' ? [normalizePropValue(v)] : []))) continue;
     const commune = valeurs.length > 0 && valeurs.every((v) => v !== undefined && v === valeurs[0]) ? String(valeurs[0]) : undefined;
     const strict = estUneIcone && interne.rules.iconRules.some((r) => r.iconName === layer.nom && r.policy === 'strict');
     const id = `C105:${releve.jeu.id}:${cle}`;
