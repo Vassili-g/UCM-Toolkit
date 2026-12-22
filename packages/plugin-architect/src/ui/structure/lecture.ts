@@ -101,14 +101,14 @@ export interface ConstatAFaire {
   };
 }
 
-type GenreDeConstat =
+export type GenreDeConstat =
   | 'jeux-identiques' | typeof GENRE_HORS_DU_GROUPE
   | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias' | 'alias-attendu' | 'alias-entre-groupes' | 'nom-d-un-seul-cote' | 'dossier-d-un-seul-cote' | 'style-hors-du-jeu' | 'texte-avec-espace' | 'couleur-transparente'
   | 'variable-absente' | 'cran-absent' | 'cran' | 'couche' | 'valeur-directe' | 'mode-du-theme' | 'type' | 'mal-rangee'
   | 'variable-inconnue' | 'rampe-autre-palette' | 'branche-de-mode' | 'sens-partage' | 'theme-en-double' | 'role-en-double' | 'cible-inaccessible'
   | 'theme-non-reconnu' | 'scopes' | 'lien-manquant' | 'lien-a-corriger' | 'palette-a-choisir' | 'charte-a-choisir' | 'rampe-a-completer' | 'alias-de-composant' | 'vocabulaire-du-nom';
 
-const GENRES_DECLARES: readonly GenreDeConstat[] = [
+export const GENRES_DECLARES: readonly GenreDeConstat[] = [
   'jeux-identiques', GENRE_HORS_DU_GROUPE,
   'vocabulaire-du-nom',
   'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias', 'alias-attendu', 'alias-entre-groupes', 'nom-d-un-seul-cote', 'dossier-d-un-seul-cote', 'style-hors-du-jeu', 'texte-avec-espace', 'couleur-transparente',
@@ -181,7 +181,7 @@ export function rampeDeLaPalette(index: Index | null | undefined, palette: strin
   return crans.length === 0 ? null : crans.map(({ hexa }) => hexa);
 }
 
-function genreDe(constat: Constat): GenreDeConstat | null {
+export function genreDe(constat: Constat): GenreDeConstat | null {
   const { genre, soeurs, doublons } = constat.faits;
   if (typeof genre === 'string' && (GENRES_DECLARES as readonly string[]).includes(genre)) return genre as GenreDeConstat;
   if (typeof soeurs === 'number') return 'valeur-vide';
