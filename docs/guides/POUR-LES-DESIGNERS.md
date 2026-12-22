@@ -418,7 +418,7 @@ définition complète est écrite.
 | **Parité** | La comparaison entre les props du contrat et l'API réelle du composant dans le code. [validations du MVP](../../VALIDATIONS-MVP.md) |
 | **Couverture portable** | Le champ qui dit si l'export a tout su décrire. `complete` : rien n'est perdu. `partial` : un message nomme le calque et la propriété concernés. [Métadonnées](../format/FORMAT.md#métadonnées) |
 | **Diagnostic** | Un message adressé à vous, avec son constat, son impact et son geste. [8. Rendu sémantique et garde-fous](../format/FORMAT.md#8-rendu-sémantique-et-garde-fous) |
-| **Échantillon de maquette** | Ce que Figma affichait au moment de l'export : textes, valeurs. Il aide à retrouver l'esthétique voulue. Aucun contrôle ne le compare au code. [9. Échantillon de maquette](../format/FORMAT.md#9-échantillon-de-maquette) |
+| **Échantillon de maquette** | Ce que Figma affichait au moment de l'export : textes, valeurs. Il aide à retrouver l'esthétique voulue. Un texte qui a une propriété de texte est une illustration : l'écran donne le vrai texte. Un texte sans propriété reste toujours le même. Aucun contrôle ne le compare au code. [9. Échantillon de maquette](../format/FORMAT.md#9-échantillon-de-maquette) |
 | **Adaptateur** | Un paquet optionnel qui apprend à la CI à lire le code d'une technologie donnée. Sans lui, les contrôles indépendants du langage fonctionnent quand même. [README du CLI](../../packages/cli/README.md) |
 | **Composant jetable** | Un composant reconstruit depuis son seul contrat, pour vérifier que ce contrat suffit. Il se jette et se refait. Il ne forme jamais une bibliothèque |
 

@@ -14,8 +14,8 @@ autre vue ni avec la projection `structure`. Son arbre se construit depuis
 rien à publier ; sous un dictionnaire, la clé est une donnée, si bien que
 `stateModel.states.default: {}` existe.
 
-Chaque entrée de `props` s'expose sous son nom et son type. Un `default` publié s'applique tel quel, sauf celui d'une prop `instance-swap`, qui nomme le composant choisi par défaut. Un `default` d'`instance-swap` en forme d'identifiant Figma, deux nombres séparés par `:` comme `12:345`, ne se recopie jamais : le composant par défaut se demande au développeur. `defaultArgs`, sur une prop `instance-swap`, donne le réglage de l'instance par défaut, une valeur par prop que le contrat du composant `default` publie, sous la clé de ce contrat : rendre le défaut avec ces valeurs, et non avec celles de la dépendance. L'absence d'un `default` laisse le choix au développeur. Un axe de variantes sans `default` publié donne une prop obligatoire, sans `?`. L'écran qui pose le composant choisit la valeur. Une prop ne devient facultative que si le contrat publie son `default`. Un booléen du
-contrat se lit effectivement. Une prop `icon`, `string` ou `instance-swap`
+Chaque entrée de `props` s'expose sous son nom et son type. Un `default` publié s'applique tel quel, sauf celui d'une prop `string` et celui d'une prop `instance-swap`. Le `default` d'une prop `string` est un texte d'illustration : la maquette le montre à la place du texte que l'écran donnera. Il ne se recopie jamais dans le composant, ni comme défaut de la prop, ni comme contenu de repli. La prop est obligatoire quand aucune prop ne masque son slot, facultative sinon, même si un type généré la rend facultative. Le `default` d'une prop `instance-swap` nomme le composant choisi par défaut. Un `default` d'`instance-swap` en forme d'identifiant Figma, deux nombres séparés par `:` comme `12:345`, ne se recopie jamais : le composant par défaut se demande au développeur. `defaultArgs`, sur une prop `instance-swap`, donne le réglage de l'instance par défaut, une valeur par prop que le contrat du composant `default` publie, sous la clé de ce contrat : rendre le défaut avec ces valeurs, et non avec celles de la dépendance. L'absence d'un `default` laisse le choix au développeur. Un axe de variantes sans `default` publié donne une prop obligatoire, sans `?`. L'écran qui pose le composant choisit la valeur. Un axe ne devient facultatif que si le contrat publie son `default`. Un booléen du
+contrat se lit effectivement. Une prop `icon` ou `instance-swap`
 accepte aussi l'absence de valeur quand son défaut le permet. Une prop `slot` reçoit une API explicite, sans sémantique que le contrat ne publie pas. Son `default` rapporte la maquette et ne se recopie pas. Les `settings` d'un slot (`minChildren`, `maxChildren`, `allowPreferredValuesOnly`, `stretchChildOnInsert`, `displayEmptyByDefault`) et les `preferredValues` d'un `slot` ou d'un `instance-swap` rapportent les réglages de la maquette : ils ne lient pas le code, et aucune borne ni liste ne s'impose à l'exécution. Le `type` et la `key` d'une valeur préférée identifient un composant Figma, que son `name` nomme ; `preferredValuesOmitted` compte les valeurs préférées que le contrat ne nomme pas et ne publie donc pas. L'axe de
 `stateModel` pilote l'état et ne devient pas une prop, sauf s'il figure aussi
 dans `props`.
@@ -49,8 +49,8 @@ indisponible laisse la source non vérifiée.
 
 Le renvoi porte ses `values` posées. Sans réglage applicatif d'un BOOLEAN ou
 d'un INSTANCE_SWAP exposé, employer cette valeur, jamais le `default` de
-l'hôte. Un axe non réglé garde la coordonnée de `renvoi.variant`. Le contenu
-TEXT reste indicatif dans l'échantillon. Le renvoi est complet,
+l'hôte. Un axe non réglé garde la coordonnée de `renvoi.variant`. Un
+texte sans prop est final et s'écrit tel quel, comme le dit l'aide `echantillon`. Le renvoi est complet,
 même quand une feuille manque. Ne pas compléter son rendu avec la variante
 citée. Employer `resoudreOccurrence` pour changer d'axes ou d'état. Une valeur
 imposée par l'hôte vaut dans chaque variante atteignable, sur le même calque

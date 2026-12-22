@@ -65,7 +65,8 @@ La dernière ligne se lit autrement que les autres. Tout ce qui précède est
 **normatif** : le contrat l'affirme, et un contrôle peut l'opposer au code. Le
 contenu de maquette est **indicatif** : il dit ce que Figma montrait au moment
 de l'export, pour qu'un humain ou un agent retrouve l'esthétique voulue sans
-avoir à la deviner. Aucun contrôle ne le compare au code.
+avoir à la deviner. Aucun contrôle ne le compare au code. Un texte sans propriété
+de texte fait exception : il n'est pas modifiable, et le code l'écrit tel quel.
 
 L'échantillon ne contient jamais de donnée de rendu. Une couleur ou une
 dimension qui manquerait là est un trou du contrat normatif, à corriger là-bas.

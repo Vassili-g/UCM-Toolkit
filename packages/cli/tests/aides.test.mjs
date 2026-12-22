@@ -46,6 +46,15 @@ test("l'aide peinture décrit aussi le texte et les surfaces repeintes d'une dé
   assert.doesNotMatch(aide, /seulement la couleur de son icône/);
 });
 
+test("P59 1.12 : aucune aide ne recopie un texte d'illustration ni ne rend un texte final remplaçable", () => {
+  const corps = (nom) => AIDES.find((aide) => aide.nom === nom).corps.replace(/\s+/g, " ");
+  assert.match(corps("composant"), /sauf celui d'une prop `string`/);
+  assert.match(corps("composant"), /Il ne se recopie jamais dans le composant, ni comme défaut de la prop, ni comme contenu de repli/);
+  assert.match(corps("echantillon"), /Un texte final n'a pas de prop dans le contrat cible/);
+  assert.match(corps("echantillon"), /Il n'est pas modifiable\. Le composant l'écrit tel quel, et aucune prop ne se crée pour lui/);
+  for (const nom of ["composant", "echantillon"]) assert.doesNotMatch(corps(nom), /contenu par défaut du slot|TEXT reste indicatif/, nom);
+});
+
 test("chaque aide a un en-tête de deux clés, aide et quand, et son nom est celui du fichier", () => {
   assert.ok(AIDES.length > 0, "aucune aide trouvée");
   for (const aide of AIDES) {

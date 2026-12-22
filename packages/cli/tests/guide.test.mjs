@@ -14,6 +14,7 @@ import { codeIdentifier } from "@ucm-kit/core/format";
 import { BASES_15 } from "../../kit/tests/banc/contrats-15.mjs";
 import { FICHIERS_EPINGLES } from "../src/fichiers-du-consommateur.mjs";
 import { guide, noyauEnDesaccord } from "../src/guide.mjs";
+import { textesDuComposant } from "../src/textes.mjs";
 import { vuesResoluesDesPieces } from "../src/vues-resolues.mjs";
 import { executer } from "../src/ucm.mjs";
 
@@ -700,4 +701,78 @@ test("D24 : un échange d'une pièce s'imprime sous le nom de sa pièce, et sans
   assert.match(sortie, /^- `Volet\.signe` : Badge, tone `alerte`, visible `true`\.$/m);
   const sans = lancer(DEUX_CONTRATS);
   assert.doesNotMatch(sans.sortie, /Réglage par défaut/);
+});
+
+/** La section « Textes du composant » du guide, ou "" quand elle manque. */
+function sectionDesTextes(sortie) {
+  const debut = sortie.indexOf("## Textes du composant");
+  return debut === -1 ? "" : sortie.slice(debut, sortie.indexOf("\n## ", debut));
+}
+
+/** Les deux listes de la section : illustrations, puis textes finaux. */
+function textesRanges(sortie) {
+  const section = sectionDesTextes(sortie);
+  const coupe = section.indexOf("Textes finaux.");
+  const puces = (texte) => texte.split("\n").filter((ligne) => ligne.startsWith("- "));
+  return { illustrations: puces(coupe === -1 ? section : section.slice(0, coupe)), finaux: coupe === -1 ? [] : puces(section.slice(coupe)) };
+}
+
+test("P59 1.12 : une prop de texte est une illustration, un texte sans prop est final", () => {
+  const carte = contrat("Carte");
+  carte.props.titre = { type: "string", default: "Label" };
+  carte.props.note = { type: "string" };
+  carte.samples = { s1: { args: { tone: "neutre", titre: "Label" }, text: [{ slotPath: ["label"], value: "Mentions légales" }] } };
+  for (const variant of carte.variants) variant.sample = "s1";
+  const { code, sortie, erreur } = lancer({ [CARTE]: carte });
+  assert.equal(code, 0, erreur);
+  assert.deepEqual(textesRanges(sortie), {
+    illustrations: ["- prop `titre` : la maquette montre « Label »", "- prop `note` : la maquette ne montre aucun texte"],
+    finaux: ["- `label` : « Mentions légales »"],
+  });
+});
+
+test("P59 1.12 : un texte final qui change selon le variant donne une ligne par valeur", () => {
+  const carte = contrat("Carte");
+  carte.samples = { s1: { text: [{ slotPath: ["label"], value: "Info" }] }, s2: { text: [{ slotPath: ["label"], value: "Alerte" }] } };
+  carte.variants.forEach((variant, rang) => { variant.sample = `s${rang + 1}`; });
+  const { sortie } = lancer({ [CARTE]: carte });
+  assert.deepEqual(textesRanges(sortie).finaux, ["- `label`, pour tone=neutre : « Info »", "- `label`, pour tone=alerte : « Alerte »"]);
+});
+
+test("P59 1.12 : le texte posé dans une dépendance est final, sauf quand l'hôte expose sa prop", () => {
+  const badge = contrat("Badge");
+  badge.props.libelle = { type: "string", default: "Badge" };
+  const carte = contrat("Carte", { dependances: ["Badge"] });
+  carte.samples = { s1: { composes: [{ figmaLayer: "Badge", component: "Badge", slotPath: ["badge"], args: { tone: "alerte", libelle: "Fermer" } }] } };
+  for (const variant of carte.variants) variant.sample = "s1";
+  const fixe = lancer({ [CARTE]: carte, [BADGE]: badge });
+  assert.equal(fixe.code, 0, fixe.erreur);
+  assert.deepEqual(textesRanges(fixe.sortie), { illustrations: [], finaux: ["- `badge`, prop `libelle` : « Fermer »"] });
+
+  carte.props.libelle = { type: "string", default: "Fermer", source: { slotPath: ["badge"], prop: "libelle", component: "Badge" } };
+  const expose = lancer({ [CARTE]: carte, [BADGE]: badge });
+  assert.equal(expose.code, 0, expose.erreur);
+  assert.deepEqual(textesRanges(expose.sortie), { illustrations: ["- prop `libelle` : la maquette montre « Fermer »"], finaux: [] });
+});
+
+test("P59 1.12 : les textes d'une pièce, sans propriété, non exposés ou écrits dans une occurrence, sont finaux", () => {
+  const hublot = BASES_15.base();
+  const [renvoi] = hublot.variants[0].pieces;
+  const cle = "Volet";
+  hublot.pieces[cle].props.contenu = { type: "string", default: "Contenu" };
+  hublot.pieces[cle].variants.forEach((variant) => { variant.sample = "p"; });
+  hublot.variants[0].sample = "h";
+  hublot.samples = { p: { args: { contenu: "Contenu" } }, h: { pieces: [{ slotPath: renvoi.slotPath, args: { contenu: "Posé par l'hôte" } }] } };
+  const fixe = textesRanges(textesDuComposant(hublot) + "\n## ");
+  assert.deepEqual(fixe, {
+    illustrations: [],
+    finaux: [`- \`${renvoi.slotPath.join("/")}\`, prop \`contenu\` : « Posé par l'hôte »`, "- pièce Volet, prop `contenu` : « Contenu »"],
+  });
+  hublot.samples.h = {};
+  hublot.props.contenu = { type: "string", default: "Contenu", source: { slotPath: renvoi.slotPath, prop: "contenu" } };
+  assert.deepEqual(textesRanges(textesDuComposant(hublot) + "\n## "), { illustrations: ["- prop `contenu` : la maquette montre « Contenu »"], finaux: [] });
+});
+
+test("P59 1.12 : un contrat sans texte n'imprime pas la section", () => {
+  assert.equal(sectionDesTextes(lancer(DEUX_CONTRATS).sortie), "");
 });

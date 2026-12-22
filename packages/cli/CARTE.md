@@ -23,6 +23,7 @@ Ligne de commande : @ucm-kit/cli, publiée.
 - deroger.mjs : `ucm deroger`, écrit une dérogation du code dans `.ucm/derogations.json`, avec l'export du contrat et l'auteur
 - aides.mjs : `ucm aides` : catalogue, une aide, copie dans les conventions
 - guide.mjs : `ucm guide` : procédure, diagnostics, API des dépendances, aides et modes
+- textes.mjs : section « Textes du composant » du guide : textes d'illustration, qui ont une prop de l'hôte, et textes finaux, qui n'en ont pas
 - vues-resolues.mjs : section « Vues résolues des pièces » du guide : `resoudreOccurrence` du kit pour chaque combinaison d'axes exposés, variants de l'hôte regroupés
 - conventions.mjs : `.ucm/conventions.md` : fichier le plus proche, ses sections, ses anomalies
 - contrats.mjs : chemins des contrats d'un dossier, `[]` quand le dossier n'existe pas ; toute autre erreur remonte

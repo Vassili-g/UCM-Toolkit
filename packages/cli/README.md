@@ -16,7 +16,7 @@ matches them.
 Requires Node 22 or later. At the root of the repository:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.185 init
+npx --yes @ucm-kit/cli@0.4.186 init
 ```
 
 1. Commit and push the files `init` wrote.
@@ -27,7 +27,7 @@ npx --yes @ucm-kit/cli@0.4.185 init
 To run the check locally:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.185 check --report ci-report.md
+npx --yes @ucm-kit/cli@0.4.186 check --report ci-report.md
 ```
 
 `--yes` skips the npx confirmation prompt. Pin an exact version, without `^`:
@@ -88,7 +88,7 @@ contract would resolve to the same file. A repository that does not write React
 states its own extension:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.185 init --components Sources/DesignSystem --implementation '{dir}/{id}.swift'
+npx --yes @ucm-kit/cli@0.4.186 init --components Sources/DesignSystem --implementation '{dir}/{id}.swift'
 ```
 
 The three path options act only on a first install. `ucm init` never overwrites
@@ -166,7 +166,7 @@ job runs no code from the repository: it receives the report as an artifact
 and posts it with `ucm rapport-github`, replacing its previous comment:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.185 rapport-github --depot "$GITHUB_REPOSITORY" --demande "$NUMERO" --fichier ci-report.md
+npx --yes @ucm-kit/cli@0.4.186 rapport-github --depot "$GITHUB_REPOSITORY" --demande "$NUMERO" --fichier ci-report.md
 ```
 
 | Option | Effect |
@@ -229,7 +229,7 @@ directory. It writes a minimal report when the check stopped before writing
 one, then posts the report:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.185 rapport-gitlab --projet "$CI_PROJECT_ID" --merge-request "$CI_MERGE_REQUEST_IID" --fichier "$CI_PROJECT_DIR/ci-report.md" --api "$CI_API_V4_URL"
+npx --yes @ucm-kit/cli@0.4.186 rapport-gitlab --projet "$CI_PROJECT_ID" --merge-request "$CI_MERGE_REQUEST_IID" --fichier "$CI_PROJECT_DIR/ci-report.md" --api "$CI_API_V4_URL"
 ```
 
 | Option | Effect |
@@ -551,13 +551,16 @@ writes to `<file>`:
 4. the target contract's version, portable coverage and export diagnostics,
    then the props and samples of each dependency; the target contract stays in
    its own file and is not copied into the guide;
-5. for each piece the host places, the view `resoudreOccurrence` resolves for
+5. the component's texts, in two lists: placeholder texts, which the screen
+   replaces through a prop and which the code never contains, and final texts,
+   which the code writes as they are, with no prop;
+6. for each piece the host places, the view `resoudreOccurrence` resolves for
    each combination of exposed piece axes (a size, for instance): boxes,
    typography, icons and paints, with the host variants that share it;
-6. each guide the contract's characteristics use, with the repository's section
+7. each guide the contract's characteristics use, with the repository's section
    or the default writing, and the proof;
-7. the anchors the conventions leave open, as questions for a developer;
-8. the mode axes that reach the contract, their attributes, and the contexts to
+8. the anchors the conventions leave open, as questions for a developer;
+9. the mode axes that reach the contract, their attributes, and the contexts to
    check;
 9. the icons the contract asks for, then the size of each part.
 

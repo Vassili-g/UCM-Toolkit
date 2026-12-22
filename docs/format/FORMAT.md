@@ -133,7 +133,7 @@ Le contenu par défaut d'un `SLOT` de l'hôte se décrit dans les slots de l'hô
 
 Le moteur relève aussi, sur chaque renvoi, les écarts de l'échantillon de l'occurrence (`echantillon`, §9). Il compare l'échantillon de l'instance, lu dans le relevé de l'hôte qui s'arrête aux pièces, à celui de la variante citée, lu dans l'analyse de sa pièce. Il garde les textes de propriété `TEXT` que le propriétaire n'expose pas à ce slot, les textes saisis sans propriété, l'usage des dépendances dont l'entrée change, et les écarts des occurrences intérieures. Une valeur égale à celle de la variante citée n'est pas un écart, même posée par l'hôte (A22d). Une couleur, une mise en page ou une taille n'en sont pas non plus : la vue et la feuille du renvoi les portent. La typographie, les effets et les icônes n'en sont pas non plus : la vue du renvoi les porte. Le contenu d'un `SLOT` rempli sort de cette comparaison, comme de la vue. Un renvoi sans écart n'a pas d'échantillon.
 
-Un renvoi absent de `tokens` ne peint aucune couleur. Le lecteur ne lui prête jamais la feuille de la variante citée. Il lit ses renvois intérieurs dans `renvoi.pieces`. Les axes viennent des coordonnées de `renvoi.variant`. Le contenu TEXT reste indicatif dans les échantillons.
+Un renvoi absent de `tokens` ne peint aucune couleur. Le lecteur ne lui prête jamais la feuille de la variante citée. Il lit ses renvois intérieurs dans `renvoi.pieces`. Les axes viennent des coordonnées de `renvoi.variant`. Un texte de l'échantillon se lit selon la section 9, « Texte d'illustration et texte final ».
 
 Chaque valeur BOOLEAN ou INSTANCE_SWAP posée s'écrit aussi lorsqu'elle égale le défaut. Sans réglage par le code, le lecteur prend cette valeur posée. Le défaut de la propriété de l'hôte ne décrit pas la pose.
 
@@ -167,7 +167,7 @@ Les écarts s'appliquent à V′ quelle que soit sa valeur initiale. Une occurre
 
 Une pièce intérieure garde la pose de V′, sauf pour un axe que l'hôte a réglé différemment de la pose de V. Ses écarts se relèvent contre sa propre variante citée. Une valeur d'axe égale à la pose suit cette convention, dans l'attente de la décision sur les valeurs imposées égales.
 
-Deux pertes d'état sont admises, la sélection non unique et l'appariement ambigu. Un écart qui traverse deux frères de même nom ne se départage pas par leur rang. La pose de départ garde alors le renvoi complet, car sans changement d'axes ni d'état rien ne se transfère. Seules les coordonnées atteintes par un changement d'axe exposé ou d'état restent non résolues. Le texte reste indicatif.
+Deux pertes d'état sont admises, la sélection non unique et l'appariement ambigu. Un écart qui traverse deux frères de même nom ne se départage pas par leur rang. La pose de départ garde alors le renvoi complet, car sans changement d'axes ni d'état rien ne se transfère. Seules les coordonnées atteintes par un changement d'axe exposé ou d'état restent non résolues.
 
 La boîte du slot s'applique après la résolution du contenu. Le fond d'une peinture à la racine de la pièce se cherche dans l'hôte au plus long préfixe du chemin déplié, selon la section 2. Le lecteur garde une pile des entrées ouvertes et refuse un cycle avant de descendre. La profondeur du chemin déplié comprend l'hôte et les cadres, avec une borne de 12 niveaux.
 
@@ -261,10 +261,11 @@ même signification : **aucun défaut publié**, jamais « inconnu ».
 |---|---|---|
 | enum | la règle `@default` de `.componentRules`, et elle seule | oui, cas courant |
 | boolean | le `defaultValue` de la boolean property Figma | non, le champ est toujours écrit |
-| string, icon, slot | le `defaultValue` Figma, s'il existe | oui |
+| string | le `defaultValue` Figma, s'il existe : un texte d'illustration (§9) | oui |
+| icon, slot | le `defaultValue` Figma, s'il existe | oui |
 | instance-swap | le nom du composant que désigne le `defaultValue` Figma, s'il se résout | oui |
 
-Un `default` publié s'applique tel quel ; son absence laisse le choix au développeur. Le `default` d'une prop `instance-swap` nomme un composant, jamais un identifiant Figma.
+Un `default` publié s'applique tel quel, sauf celui d'une prop `string`, qui ne se recopie pas dans le code ; son absence laisse le choix au développeur. Le `default` d'une prop `instance-swap` nomme un composant, jamais un identifiant Figma.
 
 **Le réglage du défaut d'un échange (`defaultArgs`, 15.2).** Une prop `instance-swap` de l'hôte ou d'une pièce publie aussi `defaultArgs` : les valeurs que l'instance par défaut porte dans le variant de référence, une par prop que le contrat du composant `default` publie, sous la clé de ce contrat. Il a la forme d'`args` d'un échantillon : une valeur d'enum, un booléen, un texte, ou le nom d'un composant échangé à l'intérieur, et il garde les valeurs égales au `default` de la dépendance, comme `args`. Sans `defaultArgs`, le développeur rend le composant avec les défauts de la dépendance. Le champ est absent quand l'instance n'a aucune prop publiée, quand elle ne pose pas le composant que `default` nomme, ou quand le contrat de ce composant manque à l'export. Une prop exposée (`source`) porte le même `defaultArgs` que sa cible. `ucm check` refuse une clé que le contrat de la dépendance ne publie pas, et une valeur qu'il n'admet pas.
 
@@ -1298,6 +1299,21 @@ contenu n'en publie qu'une.
 calque texte non renommé le même nom que son contenu, mais cette égalité ne
 change pas la responsabilité du champ : le contenu se lit dans `samples`, ou
 nulle part.
+
+**Texte d'illustration et texte final.** Une propriété TEXT dit que l'écran
+donnera le texte. Son contenu dans Figma est une illustration, et le code ne
+l'écrit jamais, même comme défaut. Un texte sans propriété n'est pas modifiable.
+Le code l'écrit tel quel et ne crée pas de prop. Le contrat garde cette
+différence sans champ de plus :
+
+| Texte | Où il se lit | Sens |
+| --- | --- | --- |
+| prop `string` du contrat cible | `default` et `args` | illustration |
+| `text` d'un échantillon, écart d'une occurrence de pièce compris | `value` | final |
+| prop `string` d'une dépendance ou d'une pièce, que son propriétaire n'expose pas | `args` de son usage | final |
+
+UCM Architect demande au designer si un texte sans propriété peut changer (C104).
+Un contrat exporté sans cette réponse se lit de la même façon.
 
 **Ce que l'échantillon porte.** `args` donne les valeurs appliquées dans ce
 variant : la visibilité réelle d'un slot optionnel (que `optional` ne disait

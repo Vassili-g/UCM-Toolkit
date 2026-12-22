@@ -119,7 +119,7 @@ function resoudre(contrat, pose, { renvoi, slot }, valeurs) {
  * fusion ne reste. Un axe dont la boîte porte toutes les valeurs de l'hôte ne
  * s'écrit pas ; un groupe qui porte tous les variants s'écrit « tous ».
  */
-function variantsDeLHote(variants, tous) {
+export function variantsDeLHote(variants, tous) {
   if (variants.length === tous.length) return `tous les variants de l'hôte (${tous.length})`;
   const axes = [...new Set(variants.flatMap((variant) => Object.keys(variant.values ?? {})))];
   let boites = variants.map((variant) => axes.map((axe) => new Set([variant.values?.[axe]])));
