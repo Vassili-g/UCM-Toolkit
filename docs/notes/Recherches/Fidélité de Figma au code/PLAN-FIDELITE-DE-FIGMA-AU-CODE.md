@@ -4,7 +4,7 @@ La [recherche](./RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md) décrit chaque point F1
 
 ## 1. Corriger les défauts établis
 
-- [ ] 1.1 Garder le spread d'une ombre liée (F1). Remettre le spread d'avant après chaque `setBoundVariableForEffect`, par une seule fonction appelée aux deux endroits. Le double de test rend d'abord un spread à 0, comme le cas à couvrir. Le test applique une correction de couleur sur une ombre de spread 4 et relit 4.
+- [x] 1.1 (4ad16d13) Garder le spread d'une ombre liée (F1). Remettre le spread d'avant après chaque `setBoundVariableForEffect`, par une seule fonction appelée aux deux endroits. Le double de test rend d'abord un spread à 0, comme le cas à couvrir. Le test applique une correction de couleur sur une ombre de spread 4 et relit 4.
   - Fichiers : `packages/plugin-architect/src/ecriture/structure.ts`, `packages/plugin-architect/tests/figmaDeTest.ts`.
 - [ ] 1.2 Lire les props de toutes les branches d'une union (F2). Une prop présente dans une seule branche existe et compte comme facultative. Le test reprend le composant de la recherche et attend `manquantes: []`. Une prop absente de toutes les branches reste manquante.
   - Fichiers : `packages/adapter-typescript/src/parite.mjs`.
@@ -12,7 +12,7 @@ La [recherche](./RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md) décrit chaque point F1
   - Fichiers : `packages/adapter-typescript/src/parite.mjs`. Dépend de : 1.2 (même fichier).
 - [ ] 1.4 Écrire un gap négatif en marges (F4). L'aide dit de poser une marge négative sur chaque enfant sauf le premier, dans le sens de la disposition, quand le token a une valeur négative. Le lot vérifie d'abord ce que l'Exporter publie pour un gap de -8 lié à une variable.
   - Fichiers : `packages/cli/aides/disposition.md`, `packages/cli/tests/aides.test.mjs`.
-- [ ] 1.5 Placer l'ombre intérieure sous une bordure comptée (F5). L'aide et FORMAT.md disent d'ajouter l'épaisseur de la bordure au spread. Une page de test compare les deux rendus dans les trois moteurs, sur une bordure égale des quatre côtés. Une bordure inégale reçoit une limite écrite.
+- [ ] 1.5 Placer l'ombre intérieure sous une bordure comptée (F5). L'aide et FORMAT.md disent de retirer l'épaisseur de la bordure au spread. La mesure a corrigé cette case, qui disait d'ajouter l'épaisseur : le navigateur dessine l'ombre depuis l'intérieur de la bordure, donc trop loin de cette épaisseur. Une page de test compare les deux rendus dans les trois moteurs, sur une bordure égale des quatre côtés. Une bordure inégale reçoit une limite écrite.
   - Fichiers : `packages/cli/aides/ombre.md`, `docs/format/FORMAT.md`.
 - [x] 1.6 (dea1fe6d) Partager la place entre deux Fill comme Figma (F10). Les deux aides font écrire `flex: 1 1 0` avec `min-width: 0` en ligne et `min-height: 0` en colonne. Sous un parent en Hug, elles gardent `flex-grow: 1`. Une page de test mesure les deux cas et le retour à la ligne dans les trois moteurs. Avant la case 5.2 de P57, qui rejoue les reconstructions avec ces aides.
   - Fichiers : `packages/cli/aides/disposition.md`, `packages/cli/aides/dimensions.md`, `packages/cli/tests/aides.test.mjs`.
@@ -33,8 +33,10 @@ La [recherche](./RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md) décrit chaque point F1
 
 ## 2. Mesurer Figma, puis corriger
 
-- [ ] 2.1 Écrire le relevé à lancer dans Figma. Un script crée les cas F1, F6 à F9 et F16 à F20 sur une page neuve, lit les réponses de Figma, affiche un tableau et supprime la page. Il s'exécute dans un plugin de développement, car le connecteur de Figma peut répondre autrement qu'un plugin.
+- [x] 2.1 (f4597181) Écrire le relevé à lancer dans Figma. Un script crée les cas F1, F6 à F9 et F16 à F20 sur une page neuve, lit les réponses de Figma, affiche un tableau et supprime la page. Il s'exécute dans un plugin de développement, car le connecteur de Figma peut répondre autrement qu'un plugin.
+  - Fichiers : [releve-figma/](./releve-figma/). Un essai sur un Figma simulé rend 43 mesures et supprime la page et les variables. Aucune mesure n'est encore faite dans Figma.
 - [ ] 2.2 (mainteneur) Lancer le relevé dans Figma et rendre le tableau. Dépend de : 2.1.
+  - Ouvrir un fichier vide qui accepte une page de plus. Choisir Plugins, Development, « Import plugin from manifest… », puis le `manifest.json` de [releve-figma/](./releve-figma/). Lancer « UCM, relevé de fidélité (P59) », puis « Copier le tableau ».
 - [ ] 2.3 Accepter l'opacité qui vient de la variable (F6). Un fill dont l'opacité égale celle de sa variable ne donne plus de perte. Une opacité posée en plus par le designer en donne toujours une. Dépend de : 2.2.
   - Fichiers : `packages/plugin-socle/src/composant/contract/unsupportedProperties.ts`, et chaque lecteur de l'opacité d'un paint.
 - [ ] 2.4 Lire la vraie taille d'un layer masqué (F7) ou tourné (F8). Un layer masqué se lit par `primaryAxisSizingMode`, `counterAxisSizingMode` ou `textAutoResize`. Dépend de : 2.2.
