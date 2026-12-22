@@ -198,7 +198,7 @@ export function presente(index: Index, id: string, modes: readonly string[] = []
 
 export const desVariables = (variables: readonly VariableDesignee[]): Issue => (variables.length === 0 ? INTROUVABLE : { sorte: 'variables', variables });
 
-const unDossier = (collection: string, groupe: readonly string[], modes: readonly string[] = []): Issue => ({ sorte: 'dossier', collection, groupe, modes });
+export const unDossier = (collection: string, groupe: readonly string[], modes: readonly string[] = []): Issue => ({ sorte: 'dossier', collection, groupe, modes });
 
 export const absente = (collection: string, nom: string, type: TypeDeVariable): Issue => desVariables([{ id: null, collection, nom, modes: [], type }]);
 
