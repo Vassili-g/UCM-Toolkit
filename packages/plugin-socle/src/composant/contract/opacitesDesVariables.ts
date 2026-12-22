@@ -75,19 +75,27 @@ export function opaciteDuDesigner(paint: PeintureLue, lues: OpacitesDesVariables
 }
 
 /**
+ * La peinture telle que le contrat la transmet : l'opacité tenue de la variable reste au token, seule celle du designer reste ici. Une
+ * peinture liée à une variable à 0 % garde ainsi sa couleur, qu'un autre mode peut rendre visible.
+ */
+export function sansLOpaciteDeLaVariable(paint: PeintureLue, lues: OpacitesDesVariables): PeintureLue {
+  const opacity = opaciteDuDesigner(paint, lues);
+  return opacity === (paint.opacity ?? 1) ? paint : { ...paint, opacity };
+}
+
+/**
  * Les alphas des variables que portent les fills et les strokes transparents de ce calque. `resolveForConsumer` rend la valeur de Figma ;
  * la chaîne d'alias la complète, car aucune mesure ne dit si cette méthode applique l'opacité d'une couleur composée. Une variable
- * illisible garde la perte : rien ne prouve que l'opacité est la sienne.
+ * illisible garde la perte : rien ne prouve que l'opacité est la sienne. `peinturesLues` évite de relire un champ que l'appelant tient déjà.
  */
-export async function opacitesDesVariables(node: SceneNode): Promise<OpacitesDesVariables> {
+export async function opacitesDesVariables(node: SceneNode, peinturesLues?: readonly PeintureLue[]): Promise<OpacitesDesVariables> {
   const lues = new Map<string, readonly number[]>();
-  for (const champ of ['fills', 'strokes'] as const) {
-    const peintures = peinturesDuNoeud(node, champ);
-    if (peintures.etat !== 'acquis') continue;
-    for (const paint of peintures.valeur) {
+  const listes = peinturesLues ? [peinturesLues] : (['fills', 'strokes'] as const).map((champ) => peinturesDuNoeud(node, champ)).map((etat) => (etat.etat === 'acquis' ? etat.valeur : []));
+  for (const peintures of listes) {
+    for (const paint of peintures) {
       const id = paint.boundVariables?.color?.id;
       const opacite = paint.opacity ?? 1;
-      if (id === undefined || lues.has(id) || paint.type !== 'SOLID' || paint.visible === false || opacite <= 0 || opacite === 1) continue;
+      if (id === undefined || lues.has(id) || paint.type !== 'SOLID' || paint.visible === false || opacite === 1) continue;
       const alphas: number[] = [];
       const ajouter = async (lire: () => Promise<number | null>): Promise<void> => {
         try {

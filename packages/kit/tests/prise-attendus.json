@@ -413,6 +413,8 @@
       "déclaration gap : #123456": "valeur-en-dur #123456 [dimension]",
       "déclaration row-gap : #123456": "valeur-en-dur #123456 [dimension]",
       "déclaration column-gap : #123456": "valeur-en-dur #123456 [dimension]",
+      "déclaration margin-left : #123456": "valeur-en-dur #123456 [dimension]",
+      "déclaration margin-top : #123456": "valeur-en-dur #123456 [dimension]",
       "déclaration border-radius : #123456": "valeur-en-dur #123456 [dimension]",
       "déclaration border-top-left-radius : #123456": "valeur-en-dur #123456 [dimension]",
       "déclaration border-top-right-radius : #123456": "valeur-en-dur #123456 [dimension]",

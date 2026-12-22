@@ -156,7 +156,6 @@ function warnHugSansContenu(node: SceneNode, warnings: string[], parent?: SceneN
   const cotes = cotesHugSansContenu(node, parent);
   if (cotes.length === 0) return;
   const champ = cotes.join(' et ');
-  // TODO(texte) Valider le diagnostic d'un auto layout en Hug sans enfant visible (proposition du 22 décembre).
   const manque = 'aucun layer enfant visible ne donne sa taille à cet auto layout en Hug.';
   const impact = 'Figma garde la taille d’avant. Dans le code, l’auto layout se réduira à son padding.';
   if (estUneRacineDeVariant(warnings, node)) {

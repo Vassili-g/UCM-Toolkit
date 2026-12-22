@@ -101,7 +101,7 @@ Le mainteneur a lancé [le relevé](./releve-figma/) dans Figma, qui a rendu 43 
 | F1 | Lier la couleur, le rayon ou le décalage remet le spread à 0. Lier le spread le garde. | La case 1.1 suffit. |
 | F6 | Un fill lié à une variable à 6 % rend une opacité de 0,06, même s'il était à 50 % avant la liaison. Figma le dessine à 5,88 %. | Corrigé (2.3). |
 | F7 | Un cadre en Hug masqué garde sa réponse. Un layer en Fill masqué répond `FIXED` et garde `layoutGrow` ou `layoutAlign`. Un texte masqué répond `FIXED` sur ses deux axes, et `textAutoResize` reste juste. | Corrigé pour le texte (2.4). Le cadre en Hug est démenti, et le Fill était déjà lu. |
-| F8 | Sur un layer tourné de 90°, les menus parlent des axes du parent. Fill horizontal étire la hauteur du layer, Fill vertical sa largeur. | Corrigé (2.4). |
+| F8 | Sur un layer tourné de 90°, les menus parlent des axes du parent. Fill horizontal étire la hauteur du layer, Fill vertical sa largeur. | Corrigé (2.4). Le sceau d'Architect (`taillesFixes`) garde l'ancienne lecture : la changer périmerait les sceaux posés, et aucune capture ne contient de layer tourné. |
 | F9 | Le spread d'une ombre portée se dessine sur un rectangle avec fill et sur un cadre avec fill qui rogne. Il ne se dessine pas sur un cadre avec fill qui ne rogne pas, ni sur un cadre sans fill. | Avertissement (2.5). |
 | F16 | Un cadre sans fill et sans enfant ne dessine aucune ombre, portée ou intérieure. Avec un enfant, l'ombre suit l'enfant. Avec un fill, elle suit le cadre. | Avertissement (2.6). |
 | F17 | Un cadre en Hug dont le seul enfant est masqué, absolu ou supprimé garde 76 × 46 px. Son padding seul donnerait 16 × 16 px. | Avertissement (2.6). |
@@ -123,7 +123,11 @@ Sur 7 captures réelles, toutes les opacités des fills liés (0,08, 0,12 et 0,4
 
 ### F21. La couleur d'une variable à 0 % manque dans le contrat
 
-L'Exporter écarte un fill ou un stroke dont l'opacité est de 0. Figma rend cette opacité pour une variable transparente à 0 % (F6). Le contrat ne cite donc pas la variable, alors qu'elle peut être visible dans un autre mode. Button et SegmentedButton portent ce cas avec `iA/border/default`. La règle est écrite dans [FORMAT.md](../../../format/FORMAT.md) et tenue par `pertesPeintures.test.ts` : la changer ajoute des tokens aux contrats publiés.
+L'Exporter écartait un fill ou un stroke dont l'opacité est de 0. Figma rend cette opacité pour une variable transparente à 0 % (F6). Le contrat ne citait donc pas la variable, alors qu'elle peut être visible dans un autre mode.
+
+La capture du 16 décembre montre le cas sur Icon. Le stroke de 6 variants est lié à `iA/border/default`, qui vaut 0 % en clair et 16 % en sombre. Le contrat perdait ce stroke, donc le code n'avait aucune bordure en sombre.
+
+La case 2.7 publie ce token. Icon gagne 6 couleurs de stroke et 6 pertes d'épaisseur, car cette épaisseur n'a pas de variable. Le contrat de Button et les constats d'Architect sur Button ne changent pas. SegmentedButton n'a pas de capture, donc son gain n'est pas mesuré.
 
 ## Méthodes à ajouter aux autres pistes
 

@@ -27,7 +27,7 @@ for (const champ of ['fills', 'strokes'] as const) {
       assert.match(pertes[0].message, propriete === 'opacity' ? /pleine opacité/ : /blend mode/);
     });
   }
-  // Une opacité nulle écarte la peinture comme un masque (`peintureVisible` du kit) : le contrat ne publie pas sa couleur.
+  // Une opacité nulle que la variable ne porte pas écarte la peinture comme un masque : le contrat ne publie pas sa couleur.
   for (const peinture of [{ opacity: 0.5, visible: false }, { opacity: 0 }, { opacity: 0, blendMode: 'MULTIPLY' }, { opacity: 1, blendMode: 'NORMAL' }, { blendMode: 'PASS_THROUGH' }, {}]) {
     test(`un ${champ} uni lié masqué ou neutre ne reçoit aucune perte (${JSON.stringify(peinture)})`, async () => {
       const doc = dessinerLaboratoire('contours');

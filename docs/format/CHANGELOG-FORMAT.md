@@ -431,6 +431,14 @@ la 15.2 (COMPATIBILITE.md).
 
 **Ce qui ne change pas** : les champs de la 15.1 gardent leur nom et leur forme.
 
+**Perte entre la 15.0 et la 15.2, corrigée sans changement de forme.** De la
+15.0 à la correction, l'exporteur omettait deux faits d'une dépendance qui
+expose des instances. `samples[].composes[].args` ne portait que ses props
+propres : une prop tenue d'une instance exposée, telle la taille d'un Button
+lue sur sa pièce, manquait, et `defaultArgs` avec elle. Les textes écrits dans
+une pièce de la dépendance manquaient à `overrides`. La 13.0 les publiait. Un
+contrat de ces versions se répare par un réexport.
+
 ---
 
 ## `tokens.json`

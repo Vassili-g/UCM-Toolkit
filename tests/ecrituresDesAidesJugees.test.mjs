@@ -35,12 +35,6 @@ const index = indexerTokensDtcg(ARBRE);
 const contexte = creerContexteDuJuge({ tokens: { etat: etatDuFormatDeTokens(ARBRE), index, noms: nomsCssDesTokens(index) }, contrat: CONTRAT });
 const VARIABLE = "var(--x)";
 
-/**
- * Les propriétés qu'une aide fait écrire et que le juge ne lit pas. Les marges reçoivent le token d'un `gap` négatif, que CSS
- * refuse dans `gap` (P59, F4). Les juger est un réglage du linter, que seul le mainteneur décide.
- */
-const PROPRIETES_NON_JUGEES = new Set(["margin-left", "margin-top"]);
-
 const proprietesDeFamille = new Set(PROPRIETES_PAR_FAMILLE.map((entree) => entree.propriete));
 
 /** Les déclarations `propriete: valeur` de la section « Écriture par défaut » d'un texte d'aide. */
@@ -79,6 +73,6 @@ test("P1 : chaque écriture par défaut passe le juge sans constat", () => {
 });
 
 test("P2 : chaque propriété qui reçoit un token figure dans PROPRIETES_PAR_FAMILLE", () => {
-  const absentes = toutes.filter((e) => e.recoitUnToken && !proprietesDeFamille.has(e.propriete) && !PROPRIETES_NON_JUGEES.has(e.propriete)).map((e) => `${e.aide} : ${e.propriete}`);
+  const absentes = toutes.filter((e) => e.recoitUnToken && !proprietesDeFamille.has(e.propriete)).map((e) => `${e.aide} : ${e.propriete}`);
   assert.deepEqual(absentes, []);
 });

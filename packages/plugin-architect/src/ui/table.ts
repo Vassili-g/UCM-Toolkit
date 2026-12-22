@@ -13,6 +13,10 @@
  * Les lignes sont virtualisées : une table de dix mille variables ne monte
  * que les lignes visibles.
  *
+ * Pendant la vue d'un constat (`lignesDuTableau.ts`), une puce la nomme et la
+ * ferme, les lignes et les cases désignées sont en avant, et le tableau défile
+ * jusqu'à elles sans prendre le focus.
+ *
  * Le nom d'une variable est un chemin : seul le terme que Corrections
  * propose, quand son renommage est coché, prend le vert et ouvre sa carte.
  * Le nom reste entier, celui qu'aura la variable après l'application.
@@ -21,12 +25,15 @@
  * elle se lit dans chaque vue, et se met à jour même quand la table est cachée.
  */
 import { mentionDesModes, poserUneMention, texteDeLaMention } from './mentions';
+import { mentionDeVariable } from '@ucm-kit/core/referentiel';
 import { creerChemin, creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
+import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
 import { familles, modesDeFamille } from '../indexation';
 import { TYPES_DE_VARIABLE, type CollectionRelevee, type VariableRelevee } from '../modele';
 import { valeurPourLeMode } from '../resolution';
 import type { Application, Composant } from './application';
-import { FILTRES_PAR_DEFAUT, variablesAffichees, type Filtres } from './etat';
+import { FILTRES_PAR_DEFAUT, type Filtres } from './etat';
+import { collectionDeLaVue, lignesDuTableau, modesDesignes, nommerLaVue, resumeDeLaVue, type LigneAbsente, type LigneDeVariable, type LigneDIntertitre, type LigneDuTableau } from './lignesDuTableau';
 import { creerPoignee } from './poignee';
 import { valeurCherchee } from './recherche/lignes';
 import { formesDeLaRequete } from './recherche/resultats';
@@ -34,6 +41,7 @@ import { lireLaRecherche, segmentsCherches } from './recherche/requete';
 import { TEXTES } from './textes';
 import { nomDeCible, rendreValeurResolue } from './valeurs';
 import { creerListeVirtuelle } from './virtualisation';
+import { lieuDeDesignation } from './vueDuConstat';
 
 export const HAUTEUR_DE_LIGNE = 40;
 
@@ -108,7 +116,47 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
 
   element.append(filtres, liste.element, vide);
 
-  let lignes: VariableRelevee[] = [];
+  // La puce de la vue d'un constat : posée en tête du tableau tant que la vue est ouverte. Sa croix est un bouton, que le clavier atteint.
+  const rangee = document.createElement('div');
+  rangee.className = 'vue-du-constat';
+  const constatMontre = document.createElement('span');
+  constatMontre.textContent = TEXTES.constatMontre;
+  const puce = document.createElement('span');
+  puce.className = 'puce-filtre';
+  const puceType = document.createElement('span');
+  puceType.className = 'puce-type';
+  const puceNom = document.createElement('span');
+  puceNom.className = 'puce-nom';
+  const croix = document.createElement('button');
+  croix.type = 'button';
+  croix.className = 'puce-x';
+  croix.title = TEXTES.revenirAuTableau;
+  croix.setAttribute('aria-label', TEXTES.revenirAuTableau);
+  croix.textContent = glypheDe('fermer');
+  puce.append(puceNom, croix);
+  rangee.append(constatMontre, puce);
+
+  /** Ferme la vue et laisse le focus sur le tableau : la puce qui le portait disparaît. */
+  function quitterLaVue(): void {
+    app.fermerLaVue();
+    const cible = liste.element.hidden ? vide : liste.element;
+    cible.tabIndex = -1;
+    cible.focus({ preventScroll: true });
+  }
+  croix.addEventListener('click', quitterLaVue);
+  function fermerParEchap(evenement: KeyboardEvent): void {
+    // La bulle d'une chaîne ouverte prend Échap la première (`survol.ts`).
+    const bulle = document.getElementById('bulle-chaine');
+    if (evenement.key !== 'Escape' || !app.etat.vue || (bulle && !bulle.hidden)) return;
+    evenement.preventDefault();
+    quitterLaVue();
+  }
+  element.addEventListener('keydown', fermerParEchap);
+  rangee.addEventListener('keydown', fermerParEchap);
+
+  let lignes: LigneDuTableau[] = [];
+  /** La vue que le défilement a déjà amenée à l'écran : une autre carte, une réouverture ou un nouveau relevé en font une autre. */
+  let vueDefilee: object | null = null;
   /** Ce que dit la recherche en cours : les segments des noms qui répondent s'y colorent en rose. */
   let requete = lireLaRecherche('');
   let modesDeLaCollection: CollectionRelevee['modes'] = [];
@@ -203,16 +251,72 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
     return collection && collection.modes.length === 1 ? { texte: TEXTES.defautDeFamille(collection.modes[0].nom), mode: collection.modes[0].nom } : { texte: TEXTES.colonneContexte };
   }
 
-  function rendreLigne(rang: number): HTMLElement {
-    const variable = lignes[rang];
-    const { etat } = app;
+  function rendreIntertitre({ collection, groupe, presentes, aCreer }: LigneDIntertitre): HTMLElement {
+    const rangee = document.createElement('div');
+    rangee.className = 'table-ligne ligne-intertitre';
+    rangee.setAttribute('role', 'row');
+    const contenu = document.createElement('div');
+    contenu.className = 'intertitre-de-vue';
+    contenu.setAttribute('role', 'rowheader');
+    const nom = app.etat.index?.collections.get(collection)?.nom ?? '';
+    const chemin = groupe.map((segment) => segment || TEXTES.segmentVide).join('/');
+    // La collection, puis le dossier en un seul niveau : le dossier entier est l'objet que l'intertitre nomme.
+    const mention = mentionDeVariable(nom, chemin);
+    const [deLaCollection, duDossier] = mention.segments;
+    poserUneMention(contenu, { ...mention, segments: chemin === '' ? [deLaCollection] : [deLaCollection, { ...duDossier, parties: undefined }] }, []);
+    contenu.title = chemin === '' ? nom : `${nom} / ${chemin}`;
+    const compte = document.createElement('span');
+    compte.className = 'intertitre-de-vue-compte';
+    compte.textContent = TEXTES.compteDeLIntertitre(presentes, aCreer);
+    contenu.append(compte);
+    rangee.append(contenu);
+    return rangee;
+  }
+
+  /** La ligne et ses cellules de nom et de type, communes à une variable présente et à une variable à créer. */
+  function debutDeLigne(nom: Node, type: string): HTMLDivElement {
     const rangee = document.createElement('div');
     rangee.className = 'table-ligne';
     rangee.setAttribute('role', 'row');
-    rangee.classList.toggle('ligne-choisie', etat.position.inspectee === variable.id);
-    const nom = document.createElement('div');
-    nom.className = 'cellule-nom';
-    nom.setAttribute('role', 'rowheader');
+    const celluleNom = document.createElement('div');
+    celluleNom.className = 'cellule-nom';
+    celluleNom.setAttribute('role', 'rowheader');
+    celluleNom.append(nom);
+    const celluleType = document.createElement('div');
+    celluleType.className = 'cellule-type';
+    celluleType.setAttribute('role', 'cell');
+    celluleType.textContent = type;
+    rangee.append(celluleNom, celluleType);
+    return rangee;
+  }
+
+  function rendreAbsente({ nom, debut, type }: LigneAbsente): HTMLElement {
+    const libelle = document.createElement('span');
+    libelle.className = 'nom-de-token';
+    libelle.append(creerChemin(nom.split('/').slice(debut).join('/')));
+    const rangee = debutDeLigne(libelle, type === undefined ? '' : TEXTES.types[type]);
+    rangee.classList.add('ligne-absente');
+    for (let colonne = 0; colonne < colonnesDeValeur.length; colonne += 1) {
+      const cellule = document.createElement('div');
+      cellule.className = 'cellule-valeur';
+      cellule.setAttribute('role', 'cell');
+      const mot = document.createElement('span');
+      mot.className = 'mot-absent';
+      mot.textContent = TEXTES.aCreer;
+      cellule.append(mot);
+      rangee.append(cellule);
+    }
+    return rangee;
+  }
+
+  function rendreLigne(rang: number): HTMLElement {
+    const ligne = lignes[rang];
+    if (ligne.sorte === 'intertitre') return rendreIntertitre(ligne);
+    return ligne.sorte === 'absente' ? rendreAbsente(ligne) : rendreVariable(ligne);
+  }
+
+  function rendreVariable({ variable, debut, montree, modes }: LigneDeVariable): HTMLElement {
+    const { etat } = app;
     const bouton = document.createElement('button');
     bouton.type = 'button';
     bouton.className = 'nom-de-token';
@@ -221,7 +325,6 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
     bouton.dataset.mode = '';
     const renommage = app.renommages.de(variable.id);
     const segments = (renommage?.nouveau ?? variable.nom).split('/');
-    const debut = etat.position.recherche ? 0 : etat.position.groupe.length;
     const cible = app.renommages.cible();
     const ajouts = renommage ? [...renommage.cartes.keys()].map((rang) => segments[rang]) : [];
     const termeCible = cible?.variable === variable.id ? segments[cible.rang] : null;
@@ -238,15 +341,52 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
       app.inspecter(variable.id);
     });
     bouton.setAttribute('aria-label', TEXTES.ouvrir(nomDeCible(etat.index!, variable.id)));
-    nom.append(bouton);
-    const type = document.createElement('div');
-    type.className = 'cellule-type';
-    type.setAttribute('role', 'cell');
-    type.textContent = TEXTES.types[variable.type];
-    rangee.append(nom, type);
+    const rangee = debutDeLigne(bouton, TEXTES.types[variable.type]);
+    rangee.classList.toggle('ligne-choisie', etat.position.inspectee === variable.id);
+    if (montree) rangee.classList.add('ligne-montree');
     if (modesDeLaCollection.length === 0) rangee.append(celluleDeValeur(variable, null));
-    else for (const mode of modesDeLaCollection) rangee.append(celluleDeValeur(variable, mode.id));
+    else {
+      for (const mode of modesDeLaCollection) {
+        const cellule = celluleDeValeur(variable, mode.id);
+        if (modes.includes(mode.id)) cellule.classList.add('case-montree');
+        rangee.append(cellule);
+      }
+    }
     return rangee;
+  }
+
+  function poserLaPuce(): void {
+    const { vue, index } = app.etat;
+    if (!vue || !index) {
+      rangee.remove();
+      return;
+    }
+    const { type, nom } = TEXTES.puceDeVue(nommerLaVue(vue.designation, index, TEXTES.segmentVide).objet);
+    puceType.textContent = type;
+    if (type === '') puceType.remove();
+    else puce.prepend(puceType);
+    puceNom.textContent = nom;
+    puce.title = type === '' ? nom : `${type} ${nom}`;
+    if (rangee.parentElement !== tete) tete.prepend(rangee);
+  }
+
+  /** Amène à l'écran la première ligne désignée, puis la première colonne de mode désignée, sans déplacer le focus. */
+  function defilerVersLaVue(): void {
+    const rang = lignes.findIndex((ligne) => ligne.sorte === 'absente' || (ligne.sorte === 'variable' && ligne.designee));
+    if (rang >= 0) liste.montrer(rang);
+    const { designation } = app.etat.vue!;
+    const designes = modesDesignes(designation);
+    const colonne = modesDeLaCollection.findIndex((mode) => designes.has(mode.id));
+    if (colonne < 0) return;
+    const [nom, enTete] = [entete.children[0], entete.children[colonne + 2]].map((cellule) => cellule.getBoundingClientRect());
+    const cadre = liste.element.getBoundingClientRect();
+    // La colonne du nom reste en place : une valeur ne se voit qu'à sa droite.
+    const gauche = enTete.left - cadre.left - nom.width;
+    const depasse = enTete.right - cadre.left - liste.element.clientWidth;
+    // Une case coupée n'est pas lisible. Un dossier ne désigne que l'en-tête, qui se lit tant que la moitié de la colonne est là.
+    const tolere = designation.sorte === 'dossier' ? enTete.width / 2 : 0;
+    if (depasse > tolere) liste.element.scrollLeft += Math.min(depasse + 8, gauche);
+    else if (gauche < 0) liste.element.scrollLeft += gauche;
   }
 
   function poserFiltres(): void {
@@ -329,37 +469,56 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
       const { index, position } = etat;
       const collection = position.collection ? index.collections.get(position.collection) : undefined;
       const recherche = position.recherche.trim() !== '';
-      lignes = variablesAffichees(etat, valeurDeLaRecherche);
-      modesDeLaCollection = recherche || etat.preferences.vueCompacte || !collection ? [] : collection.modes;
+      const { vue } = etat;
+      lignes = lignesDuTableau(etat, valeurDeLaRecherche);
+      const trouvees = lignes.flatMap((ligne) => (ligne.sorte === 'variable' ? [ligne.variable] : []));
+      // Une vue montre les colonnes de mode dès que toutes ses variables sont d'une collection, même en vue compacte.
+      const deLaVue = vue ? collectionDeLaVue(vue.designation) : null;
+      modesDeLaCollection = recherche || (vue ? deLaVue === null : etat.preferences.vueCompacte) || !collection ? [] : collection.modes;
       poserLesModes();
+      poserLaPuce();
 
       requete = lireLaRecherche(position.recherche);
-      emplacement.textContent = recherche ? TEXTES.emplacementDeLaRecherche : [collection?.nom ?? '', ...position.groupe.slice(0, -1).map((segment) => segment || TEXTES.segmentVide)].join(' / ');
-      titre.textContent = recherche ? TEXTES.titreDeLaRecherche : (position.groupe[position.groupe.length - 1] ?? collection?.nom ?? '') || TEXTES.segmentVide;
-      poserLaNote(resume, !recherche ? TEXTES.compte(lignes.length) : requete.sorte === 'terme' ? TEXTES.noteDuTerme(lignes.length, formesDeLaRequete(requete)) : requete.sorte === 'vise' ? TEXTES.noteDeVise(lignes.length, requete.cible) : TEXTES.noteDeRecherche(lignes.length));
+      // Une liste ne tire son titre et son emplacement d'aucune collection seule.
+      const enListe = vue !== null && lieuDeDesignation(vue.designation, index).liste;
+      if (enListe && vue.designation.sorte === 'variables') {
+        emplacement.textContent = TEXTES.enumerer([...new Set(vue.designation.variables.map((designee) => index.collections.get(designee.collection)?.nom ?? ''))]);
+        titre.textContent = TEXTES.variablesDuConstat;
+      } else {
+        emplacement.textContent = recherche ? TEXTES.emplacementDeLaRecherche : [collection?.nom ?? '', ...position.groupe.slice(0, -1).map((segment) => segment || TEXTES.segmentVide)].join(' / ');
+        titre.textContent = recherche ? TEXTES.titreDeLaRecherche : (position.groupe[position.groupe.length - 1] ?? collection?.nom ?? '') || TEXTES.segmentVide;
+      }
+      poserLaNote(resume, vue ? TEXTES.noteDeVue(resumeDeLaVue(etat, lignes)) : !recherche ? TEXTES.compte(lignes.length) : requete.sorte === 'terme' ? TEXTES.noteDuTerme(lignes.length, formesDeLaRequete(requete)) : requete.sorte === 'vise' ? TEXTES.noteDeVise(lignes.length, requete.cible) : TEXTES.noteDeRecherche(lignes.length));
       poserFiltres();
 
       colonnesDeValeur = modesDeLaCollection.length === 0 ? [COLONNE_DU_CONTEXTE] : modesDeLaCollection.map((mode) => `${collection?.id}:${mode.id}`);
       poserColonnes();
-      const unique = titreDeLaColonneUnique(recherche, lignes);
+      const unique = titreDeLaColonneUnique(recherche, trouvees);
+      const dossierDesModes = vue?.designation.sorte === 'dossier' ? modesDesignes(vue.designation) : null;
       entete.replaceChildren(
         cellule(TEXTES.colonneNom, 'nom'),
         cellule(TEXTES.colonneType, 'type'),
         ...(modesDeLaCollection.length === 0
           ? [cellule(unique.texte, 'valeur', COLONNE_DU_CONTEXTE, unique.mode)]
-          : modesDeLaCollection.map((mode, rang) => cellule(mode.id === collection?.modeParDefaut ? TEXTES.defautDeFamille(mode.nom) : mode.nom, 'valeur', colonnesDeValeur[rang], mode.nom))),
+          : modesDeLaCollection.map((mode, rang) => {
+            const enTete = cellule(mode.id === collection?.modeParDefaut ? TEXTES.defautDeFamille(mode.nom) : mode.nom, 'valeur', colonnesDeValeur[rang], mode.nom);
+            if (dossierDesModes?.has(mode.id)) enTete.classList.add('mode-montre');
+            return enTete;
+          })),
       );
 
-      const cle = JSON.stringify([position.collection, position.groupe, position.recherche, position.filtres, modesDeLaCollection.length, etat.preferences.vueCompacte, etat.releve?.revision]);
+      const cle = JSON.stringify([position.collection, position.groupe, position.recherche, position.filtres, modesDeLaCollection.length, etat.preferences.vueCompacte, etat.releve?.revision, vue?.carte ?? null]);
       const memeVue = cle === cleDeVue;
       cleDeVue = cle;
       liste.element.hidden = lignes.length === 0;
       vide.hidden = lignes.length > 0;
       vide.textContent = recherche || JSON.stringify(position.filtres) !== JSON.stringify(FILTRES_PAR_DEFAUT) ? TEXTES.aucunResultat : TEXTES.aucuneVariableIci;
       liste.poser(lignes.length, rendreLigne, memeVue);
+      if (vue && vue !== vueDefilee && lignes.length > 0) defilerVersLaVue();
+      vueDefilee = vue;
     },
     montrer(variable) {
-      const rang = lignes.findIndex((ligne) => ligne.id === variable);
+      const rang = lignes.findIndex((ligne) => ligne.sorte === 'variable' && ligne.variable.id === variable);
       if (rang < 0) return;
       liste.montrer(rang);
       liste.element.querySelector<HTMLElement>(`[data-focus="${CSS.escape(`nom:${variable}`)}"]`)?.focus({ preventScroll: true });

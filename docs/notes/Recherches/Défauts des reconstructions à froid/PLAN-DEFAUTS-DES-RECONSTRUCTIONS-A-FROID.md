@@ -25,6 +25,9 @@ Défauts sans traitement : D15 (Q6), D17 (environnement), D20 et D30 (voulus par
 - [x] 1.5 (f2350b0e) D6 et D24, relevés sur les contrats réexportés le 22/12. L'avertissement d'une pièce étirée se reconnaît aussi quand son jeu n'a qu'une variante (`.Ring`) : le point porte `sansAutoLayout`, et le titre ne sert plus. Le réglage du défaut d'un échange se lit dans les autres variantes quand celle de référence ne pose pas l'instance (`badge`). Les tests partent d'un vrai export.
   - Fichiers : `packages/plugin-socle/src/composant/contract/{localisation,extractLayout,nodeBindings,pertesDesPieces}.ts`, `packages/plugin-socle/src/composant/analyse/resultat.ts`, `docs/format/FORMAT.md`. Dépend de : 1.1, 1.4. Agent : la conversation principale. Demande un réexport de Button et de StressTest.
 
+- [x] 1.6 (cd27a7161) Régression de P22 4.2 (`a46dd3e7`), relevée le 22/12 par la reconstruction à froid d'Alert (5.2). Jusqu'au contrat 13.0, Alert publiait `size: small`, `iconLeft: false`, `iconRight: false`, `label: true` et le texte « Action » du Button qu'il pose. Depuis le 15.0, il publie seulement `color`, `variant` et `state`. `samples[].composes[].args` publie de nouveau les props que la dépendance tient de ses instances exposées, aux clés publiques de son propre contrat et sans celles que ses règles `@fixed` retirent. `overrides` publie de nouveau un texte saisi dans une pièce interne de la dépendance. Le contrat reste en 15.2.
+  - Fichiers : `extractSamples.ts`, `composedComponents.ts`, `propertySurface.ts` du socle, FORMAT.md §9, `CHANGELOG-FORMAT.md`, `invariants/echantillon.md` de l'Exporter. Dépend de : rien. Agent : `implementeur-exigeant`.
+
 ## Étape 2. Les constats d'Architect avant l'export
 
 - [x] 2.1 (78833c4c) Maquette des deux nouvelles cartes, sur la galerie réelle d'Architect : la question « La taille de l'icône est fixe » ou « Le code peut la changer » (Q3), et le texte sans propriété avec « Rendre modifiable » ou « Garder tel quel » (Q4). Les cartes reprennent les formes validées et le geste « Garder tel quel » existant. La maquette finit par son tableau de questions, et le mainteneur la valide.
@@ -51,6 +54,9 @@ D25 n'a pas de constat : la règle devrait lire le nom d'une variable. Le design
 - [x] 3.5 (ef14220f) D11, côté CLI. `aides.mjs`, `conventions.mjs` et le commentaire écrit par `ucm init` (`fichiers-du-consommateur.mjs`) disent la même place pour la ligne « Contrôle : ». Règle tenue par `conventions.mjs` et ses tests : la ligne vaut pour l'aide de sa section ; avant la première section, pour l'aide `composant`, sans répondre à la question `controles`. L'avertissement et le commentaire le disent maintenant ; le Playground se règle en 4.2.
   - Fichiers : `packages/cli/src/aides.mjs`, `fichiers-du-consommateur.mjs`, `packages/cli/README.md`, `packages/cli/tests/commande-aides.test.mjs`. Dépend de : rien. Agent : `implementeur`.
 
+- [x] 3.6 (941e5a23) Contradiction entre le guide et le contrôle, relevée le 22/12 par la reconstruction à froid d'Icon (5.2). L'aide `icone-composant` demande `var(--ucm-icon-color, <token>)`, et `ucm check` refusait cette variable. Le juge du code l'accepte, ainsi que `--ucm-<rôle>` pour un rôle du contrat, seulement avec un token en repli. `ucm tokens references` traduit la référence écrite dans ce repli.
+  - Fichiers : `packages/kit/src/lecteurs/controle-du-code.mjs`, `packages/cli/src/tokens-references.mjs`. Dépend de : 3.1. Agent : conversation principale.
+
 ## Étape 4. Les skills et les conventions du Playground
 
 - [x] 4.1 (d8e0af30) D13. La procédure qu'imprime `ucm guide` dit que le code d'une dépendance se lit seulement pour son API, et que l'écriture d'un token vient de l'aide `resolution-token` et des conventions. Elle interdisait déjà un composant voisin pris comme modèle. La skill `consommer-contrat` renvoie au guide, et le relais `ucm-implementer` ne recopie aucune règle : ni l'un ni l'autre ne change.
@@ -64,6 +70,7 @@ D25 n'a pas de constat : la règle devrait lire le nom d'une variable. Le design
   - Dépend de : 1.1, 1.2, 1.3, 1.4, 2.2, 2.3, 2.4, 3.1, 3.2, 3.3, 3.4, 3.5, 4.1, 4.2. Agent : la conversation principale.
 - [ ] 5.2 Rejouer à froid Icon, Button, Alert, TileLink et StressTest, comme en P22 12.11, sur les contrats que le mainteneur a réexportés. Chaque défaut D1 à D30 est fermé ou rangé dans une case nouvelle.
   - Dépend de : 1.5, 5.1. Agent : cinq agents Sonnet sans contexte, deux à la fois.
+  - Fait le 22/12 sur la branche locale `recette/froid-2026-12-22` de `UCM-Playground-froid` : Icon, TileLink et Alert, conformes pour `ucm check` avec la 3.6. Rendu pas encore comparé à la maquette. Défauts trouvés : 1.6 et 3.6. Restent Button et StressTest, après leur réexport. Icon et Alert se rejouent si leur contrat change. Relevés : `_local/p57/froid/`.
 
 ## Décisions du 21/12
 

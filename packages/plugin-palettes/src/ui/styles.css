@@ -47,19 +47,6 @@
   gap: var(--espace-controle);
 }
 
-/* Un texte que seuls les lecteurs d'écran lisent : une région `status`, sans place dans la page. */
-.visuellement-masque {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 /* Le bouton d'un dessin en cours montre la progression dans sa boîte : la largeur mesurée au départ tient, le texte long se coupe. */
 .geste-en-progression {
   box-sizing: border-box;

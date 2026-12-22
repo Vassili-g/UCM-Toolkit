@@ -167,6 +167,19 @@ test("C8 : un repli écrit en dur donne repli-en-dur, même si le token existe",
   assert.deepEqual(juger({ releve: { chaines: [chaine("var(--components-button-sizes-medium-gap, var(--w))")] } }).constats, []);
 });
 
+test("P57 5.2 : la variable d'un rôle, lue avec le token de la dépendance en repli, ne donne aucun constat", () => {
+  const contrat = copie(BUTTON);
+  contrat.rendering = { roles: { foreground: { kind: "paint", cssProperties: ["color", "fill"] } } };
+  const lire = (texte) => juger({ contrat, releve: { chaines: [chaine(texte)] } }).constats;
+  assert.deepEqual(lire("var(--ucm-icon-color, var(--c))"), []);
+  assert.deepEqual(lire("var(--ucm-foreground, var(--c))"), []);
+  // Sans repli, l'icône posée seule n'a aucune couleur.
+  assert.deepEqual(codes({ constats: lire("var(--ucm-icon-color)") }), ["token-inconnu"]);
+  assert.deepEqual(codes({ constats: lire("var(--ucm-icon-color, #000)") }), ["repli-en-dur", "token-inconnu"]);
+  assert.deepEqual(lire("var(--ucm-icon-color, var(--absente))").map(({ faits }) => faits), [{ variable: "--absente" }]);
+  assert.deepEqual(lire("var(--ucm-icon-colr, var(--c))").map(({ faits }) => faits), [{ variable: "--ucm-icon-colr" }]);
+});
+
 test("C9 : le morceau fixe d'un gabarit qui ouvre var(-- donne non-analyse, forme gabarit", () => {
   for (const texte of ["var(--", ")", "var(--components-button-"]) {
     const constats = juger({ releve: { chaines: [chaine(texte)] } }).constats;

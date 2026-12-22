@@ -208,6 +208,7 @@ function creerContexteDuJuge({ tokens = null, contrat = null, variables = [] } =
     index: lisible ? tokens.index : new Map(),
     noms: lisible ? (tokens.noms ?? nomsCssDesTokens(tokens.index)) : new Map(),
     variables: new Set(variables),
+    variablesDeRole: new Set(["icon-color", ...Object.keys(contrat?.rendering?.roles ?? {})].map((role) => `--ucm-${role}`)),
     publiees: contrat === null ? null : valeursPubliees(contrat),
   };
 }
@@ -266,7 +267,9 @@ function citationsDe(texte, contexte, { parPartie, debut, fin }) {
     if (!contexte.citations) continue;
     const chemins = contexte.noms.get(variable);
     if (chemins && chemins.length > 1) ajouter(`ambigu:${variable}`, "nom-css-ambigu", { variable, chemins: [...chemins].sort() });
-    else if (!chemins && !contexte.variables.has(variable)) ajouter(`variable:${variable}`, "token-inconnu", { variable });
+    // L'hôte pose `--ucm-<rôle>` sur une dépendance, qui la lit avec son propre token en repli (aide `icone-composant`).
+    const roleAvecRepli = contexte.variablesDeRole.has(variable) && /var\(/i.test(repli);
+    if (!chemins && !contexte.variables.has(variable) && !roleAvecRepli) ajouter(`variable:${variable}`, "token-inconnu", { variable });
   }
   return sorties;
 }

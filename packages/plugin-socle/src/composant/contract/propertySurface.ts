@@ -9,7 +9,10 @@
  * le slot publié de l'instance.
  */
 import { componentOwner } from './composedComponents';
+import { estUnePieceDeLArret, getAllNodes } from './exportableNodes';
+import type { ComposedInstances } from './exportableNodes';
 import type { PublishedNodePaths } from './extractLayout';
+import { publishedSlots, publishesChildren } from './structureTree';
 import {
   definePropOn,
   extractContractPropertyModel,
@@ -186,6 +189,39 @@ function instancesDuVariant(variant: ComponentNode): InstanceNode[] {
 
 export function instancesExposeesDuVariant(variant: ComponentNode): InstanceNode[] {
   return instancesDuVariant(variant).filter(estUneInstanceExposee);
+}
+
+/**
+ * Le chemin de slots qu'une vue exacte donne à `node` sous la racine du variant, ou `undefined` quand aucune vue ne le publie :
+ * la descente d'`extractLayout`, suivie sur les seuls ancêtres du node. Un calque sous une feuille prend le chemin de la feuille.
+ */
+export function cheminPublie(
+  variant: ComponentNode,
+  node: SceneNode,
+  composed: ComposedInstances,
+  iconNames: ReadonlySet<string>,
+): string[] | undefined {
+  const lignee: SceneNode[] = [];
+  let courant: BaseNode | null = node;
+  while (courant && courant.id !== variant.id) {
+    lignee.unshift(courant as SceneNode);
+    courant = champDuNoeud<BaseNode | null>(courant, 'parent');
+  }
+  if (!courant) return undefined;
+  const chemin: string[] = [];
+  let parent: SceneNode = variant;
+  for (const [rang, enfant] of lignee.entries()) {
+    const slot = publishedSlots(parent, iconNames, composed).find((affecte) => affecte.child.id === enfant.id)?.slot;
+    if (slot === undefined) return undefined;
+    chemin.push(slot);
+    if (enfant.id === node.id) return chemin;
+    if (estUnePieceDeLArret(composed, enfant.id)) return undefined;
+    if (!publishesChildren(enfant, iconNames, composed, rang + 1)) {
+      return getAllNodes(enfant, [], composed).some((descendant) => descendant.id === node.id) ? chemin : undefined;
+    }
+    parent = enfant;
+  }
+  return undefined;
 }
 
 /** Composant, chemin des noms depuis la racine du variant et rang parmi les homonymes de chaque niveau. */

@@ -52,7 +52,6 @@ export function ombreNonDessinee(node: SceneNode): OmbreNonDessinee | null {
   return avecSpread && champDuNoeud(node, 'clipsContent') === false ? 'sans-spread' : null;
 }
 
-// TODO(texte) Valider les trois diagnostics d'une ombre que Figma ne dessine pas comme le code (proposition du 22 décembre).
 const TEXTES: Readonly<Record<OmbreNonDessinee, { manque: string; impact: string; action: string }>> = {
   'autour-des-enfants': {
     manque: 'sans fill visible, Figma dessine l’ombre autour des layers enfants.',

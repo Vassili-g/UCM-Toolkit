@@ -161,12 +161,14 @@ function propsConsommees(fonction, nomsProps, verificateur) {
 
   const estLeParametre = (expression) => (
     (enClasse && estThisProps(expression))
-    || (symboleParametre !== undefined
-      && ts.isIdentifier(expression)
-      && verificateur.getSymbolAtLocation(expression) === symboleParametre)
+    || (ts.isIdentifier(expression) && nomsDesProps.has(verificateur.getSymbolAtLocation(expression)))
   );
+  // Une constante locale peut reprendre les props entières : `const p = this.props`.
+  const nomsDesProps = new Set(symboleParametre ? [symboleParametre] : []);
   const visiter = (noeud) => {
-    if (ts.isPropertyAccessExpression(noeud) && estLeParametre(noeud.expression)) {
+    if (ts.isVariableDeclaration(noeud) && ts.isIdentifier(noeud.name) && noeud.initializer && estLeParametre(noeud.initializer)) {
+      nomsDesProps.add(verificateur.getSymbolAtLocation(noeud.name));
+    } else if (ts.isPropertyAccessExpression(noeud) && estLeParametre(noeud.expression)) {
       consommees.add(noeud.name.text);
     } else if (
       ts.isElementAccessExpression(noeud)
@@ -414,7 +416,10 @@ function relevePropsDeLInterface(noeud, fonction, verificateur, usageInconnuSans
   const consommees = propsConsommees(fonction, [...membres.keys()], verificateur);
   const inconnu = usageInconnuSansFonction && !fonction;
   return Object.fromEntries(Array.from(membres, ([nom, { types, facultative }]) => {
-    const significatifs = [...new Set(types.flatMap((item) => (item.isUnion() ? item.types : [item])))]
+    // Un paramètre de type (`T extends string`) vaut sa contrainte : c'est elle que l'appelant doit tenir.
+    const resolus = types.flatMap((item) => (item.isUnion() ? item.types : [item]))
+      .map((item) => (item.flags & ts.TypeFlags.Instantiable ? verificateur.getBaseConstraintOfType(item) ?? item : item));
+    const significatifs = [...new Set(resolus.flatMap((item) => (item.isUnion() ? item.types : [item])))]
       .filter((item) => !(item.flags & ts.TypeFlags.Undefined));
     const litteraux = significatifs.filter((item) => !(item.flags & ts.TypeFlags.Null)).map((item) => valeurLitterale(item, verificateur));
     // Le texte écrit dans le source ne dit rien d'un alias : `Ton | undefined`

@@ -3043,6 +3043,59 @@
         "prio": 1,
         "raison": "Relier chaque constat au tableau, à la demande du mainteneur."
       }
+    },
+    {
+      "id": "P61",
+      "titre": "UCM Architect analyse un composant en quelques secondes, même quand une propriété d’échange déclare des milliers de composants",
+      "titreCourt": "Vitesse de l’analyse d’Architect",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Vitesse d'Architect/RECHERCHE-VITESSE-D'ARCHITECT.md",
+      "plan": "docs/notes/Recherches/Vitesse d'Architect/PLAN-VITESSE-D'ARCHITECT.md",
+      "resume": "L’analyse du Button (90 variantes) dure 138,6 s dans le dernier rapport, contre 5 s mesurées à la fin du lot 16. Une seule fonction du socle, `pieceDeLaValeurPreferee`, prend les trois quarts du calcul rejoué hors de Figma : elle relit tous les composants posés pour chacune des 3 144 valeurs préférées de l’échange d’icône. Architect l’exécute depuis P57 2.4 ; UCM Exporter l’exécute à chaque publication depuis P22 5.10. Une correction prototype ramène le rejeu de 33,6 s à 6,6 s avec les mêmes constats. Un second Opus doit chercher les failles de cette solution avant toute écriture, puis fixer la solution finale et les autres gains.",
+      "importance": "critique",
+      "raisonImportance": "Le designer attend plus de deux minutes à chaque analyse du Button, et la publication par UCM Exporter paie le même calcul.",
+      "prio": 0,
+      "dependances": [],
+      "complexite": "m",
+      "raisonComplexite": "La cause principale tient dans une fonction. Les autres gains touchent la mémoire des lectures, l’assemblage du contrat et les contrôles, sans changer un seul constat.",
+      "coutHumain": "Le mainteneur relance l’analyse du Button dans Figma avant et après la correction, puis donne les deux rapports.",
+      "porteur": "mainteneur",
+      "promesse": "R",
+      "points": [
+        {
+          "chemin": "packages/plugin-socle/src/composant/contract/pertesDesPieces.ts",
+          "action": "modifier",
+          "quoi": "Ranger les composants internes par clé une seule fois, au lieu de les relire pour chaque valeur préférée."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/composant/contract/composedComponents.ts",
+          "action": "modifier",
+          "quoi": "Lire le type du parent d’un composant dans la mémoire de l’analyse."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/composant/analyse/inventaires.ts",
+          "action": "modifier",
+          "quoi": "Ne plus garder les valeurs préférées que Figma répète sur chaque instance d’icône."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/sandbox/rapport.ts",
+          "action": "modifier",
+          "quoi": "Écrire la durée de chaque étape dans le rapport téléchargé."
+        }
+      ],
+      "criteresDeFin": [
+        "Le Button du dernier rapport s’analyse dans Figma en 14 s au plus, mesuré par le mainteneur ; la contre-expertise dit si 5 s reste atteignable.",
+        "Les constats, les corrections et le contrat publié sont identiques avant et après, sur la capture du Button et sur les fixtures.",
+        "Un test échoue quand le nombre de lectures dans Figma augmente avec le nombre de valeurs préférées."
+      ],
+      "risques": [
+        "Le rejeu hors de Figma ne mesure pas le coût réel d’une lecture : le gain final se mesure dans Figma.",
+        "La fonction corrigée sert aussi à UCM Exporter : une différence de sortie changerait le contrat publié."
+      ],
+      "prioDuMainteneur": {
+        "prio": 0,
+        "raison": "L’analyse du Button dépasse deux minutes ; le mainteneur juge ce temps inacceptable."
+      }
     }
   ]
 }

@@ -15,7 +15,7 @@ import {
 } from '@ucm-kit/core/referentiel';
 import { identifiantDe, type Index } from '../../indexation';
 import type { Constat } from '../../messages/commun';
-import { ciblesDeLaValeur } from '../../modele';
+import { ciblesDeLaValeur, type TypeDeVariable } from '../../modele';
 import { genreDe, type GenreDeConstat } from '../structure/lecture';
 
 export interface VariableDesignee {
@@ -25,6 +25,8 @@ export interface VariableDesignee {
   /** Le nom Figma, sans la collection. */
   readonly nom: string;
   readonly modes: readonly string[];
+  /** Le type d'une variable absente, quand la création ou le genre du constat le donne ; celui d'une présente se lit sur elle. */
+  readonly type?: TypeDeVariable;
 }
 
 export type Designation =
@@ -36,9 +38,9 @@ export type RaisonSansVue = 'style-sans-variable' | 'introuvable' | 'sans-carte'
 
 export type Issue = Designation | { readonly sorte: 'aucune'; readonly raison: RaisonSansVue };
 
-const INTROUVABLE: Issue = { sorte: 'aucune', raison: 'introuvable' };
-const SANS_CARTE: Issue = { sorte: 'aucune', raison: 'sans-carte' };
-const STYLE_SANS_VARIABLE: Issue = { sorte: 'aucune', raison: 'style-sans-variable' };
+export const INTROUVABLE: Issue = { sorte: 'aucune', raison: 'introuvable' };
+export const SANS_CARTE: Issue = { sorte: 'aucune', raison: 'sans-carte' };
+export const STYLE_SANS_VARIABLE: Issue = { sorte: 'aucune', raison: 'style-sans-variable' };
 
 // ---------- Les repères de l'index ----------
 
@@ -111,7 +113,7 @@ function canonique(segment: string): string {
 
 const cleDuChemin = (chemin: readonly string[]): string => chemin.map(canonique).join('/');
 
-function reperesDeCollection(index: Index, collection: string): ReperesDeCollection {
+export function reperesDeCollection(index: Index, collection: string): ReperesDeCollection {
   const { collections } = reperesDe(index);
   const connus = collections.get(collection);
   if (connus) return connus;
@@ -169,7 +171,7 @@ const texteDuFait = (constat: Constat, cle: string): string | undefined => {
 const lignesDuFait = (constat: Constat, cle: string): string[] => texteDuFait(constat, cle)?.split('\n') ?? [];
 
 /** Les modes du constat que la collection déclare encore. Un nom de mode sans identifiant ne désigne un mode que s'il est seul à le porter. */
-function modesDuConstat(index: Index, constat: Constat, collection: string): string[] {
+export function modesDuConstat(index: Index, constat: Constat, collection: string): string[] {
   const identifiants = [...lignesDuFait(constat, 'idDuMode'), ...lignesDuFait(constat, 'idsDesModes')];
   if (identifiants.length > 0) return identifiants.filter((id) => index.collections.get(collection)?.modes.some((mode) => mode.id === id));
   const nom = texteDuFait(constat, 'mode');
@@ -189,16 +191,16 @@ function variableDuConstat(index: Index, constat: Constat): string | undefined {
   return trouvees.length === 1 ? trouvees[0] : undefined;
 }
 
-function presente(index: Index, id: string, modes: readonly string[] = []): VariableDesignee {
+export function presente(index: Index, id: string, modes: readonly string[] = []): VariableDesignee {
   const variable = index.variables.get(id)!;
   return { id, collection: variable.collection, nom: variable.nom, modes };
 }
 
-const desVariables = (variables: readonly VariableDesignee[]): Issue => (variables.length === 0 ? INTROUVABLE : { sorte: 'variables', variables });
+export const desVariables = (variables: readonly VariableDesignee[]): Issue => (variables.length === 0 ? INTROUVABLE : { sorte: 'variables', variables });
 
-const unDossier = (collection: string, groupe: readonly string[], modes: readonly string[] = []): Issue => ({ sorte: 'dossier', collection, groupe, modes });
+export const unDossier = (collection: string, groupe: readonly string[], modes: readonly string[] = []): Issue => ({ sorte: 'dossier', collection, groupe, modes });
 
-const absente = (collection: string, nom: string): Issue => desVariables([{ id: null, collection, nom, modes: [] }]);
+export const absente = (collection: string, nom: string, type: TypeDeVariable): Issue => desVariables([{ id: null, collection, nom, modes: [], type }]);
 
 /** La collection que l'identifiant d'un constat C82 nomme après son genre. Deux collections peuvent porter le nom que les faits disent. */
 function collectionDeLIdentifiant(index: Index, constat: Constat): string | undefined {
@@ -215,7 +217,7 @@ function collectionDesFaits(index: Index, constat: Constat): string | undefined 
 }
 
 /** Le dossier existant le plus proche de `chemin` ; la collection quand aucun de ses préfixes n'est un dossier. */
-function dossierLePlusProche(index: Index, collection: string, chemin: readonly string[], constat?: Constat): Issue {
+export function dossierLePlusProche(index: Index, collection: string, chemin: readonly string[], constat?: Constat): Issue {
   const modes = constat ? modesDuConstat(index, constat, collection) : [];
   for (let profondeur = chemin.length; profondeur > 0; profondeur -= 1) {
     const dossier = dossierDe(index, collection, chemin.slice(0, profondeur));
@@ -239,7 +241,7 @@ const laVariable: Designateur = (constat, index) => {
 };
 
 /** Les variables que ces clés nomment, chacune avec les modes que `modesDe` lui donne ; une variable supprimée depuis n'y est pas. */
-function desCles(index: Index, cles: readonly string[], modesDe: (id: string) => readonly string[] = () => []): Issue {
+export function desCles(index: Index, cles: readonly string[], modesDe: (id: string) => readonly string[] = () => []): Issue {
   return desVariables(cles.flatMap((cle) => {
     const id = identifiantDe(index, cle);
     return id === undefined ? [] : [presente(index, id, modesDe(id))];
@@ -295,7 +297,8 @@ const leRoleAbsent: Designateur = (constat, index) => {
   const nom = texteDuFait(constat, 'nom');
   const creee = nom === undefined ? variableAuChemin(index, collection, chemin) : reperesDeCollection(index, collection).parNom.get(nom);
   if (creee !== undefined) return desVariables([presente(index, creee)]);
-  return nom === undefined ? dossierLePlusProche(index, collection, chemin.slice(0, -1)) : absente(collection, nom);
+  // Un rôle du thème est une couleur : le kit le crée avec ce type, et juge en C82 `type` celui qui en porte un autre.
+  return nom === undefined ? dossierLePlusProche(index, collection, chemin.slice(0, -1)) : absente(collection, nom, 'COLOR');
 };
 
 /**
@@ -314,7 +317,7 @@ const laNuanceAbsente: Designateur = (constat, index) => {
   if (porteuses.length !== 1) return INTROUVABLE;
   const [{ id, dossier }] = porteuses;
   const creee = variableAuChemin(index, id, [...rampe, String(cran)]);
-  return creee === undefined ? absente(id, [...dossier.segments, cran].join('/')) : desVariables([presente(index, creee)]);
+  return creee === undefined ? absente(id, [...dossier.segments, cran].join('/'), 'COLOR') : desVariables([presente(index, creee)]);
 };
 
 /** Le lien d'un mode d'une variable qui existe, ou la variable à créer : seul le second n'a pas de clé. */
@@ -326,7 +329,7 @@ const leLienManquant: Designateur = (constat, index) => {
   const nom = texteDuFait(constat, 'nom');
   const creee = nom === undefined ? variableAuChemin(index, collection, chemin) : reperesDeCollection(index, collection).parNom.get(nom);
   if (creee !== undefined) return desVariables([presente(index, creee)]);
-  return nom === undefined ? dossierLePlusProche(index, collection, chemin.slice(0, -1)) : absente(collection, nom);
+  return nom === undefined ? dossierLePlusProche(index, collection, chemin.slice(0, -1)) : absente(collection, nom, 'COLOR');
 };
 
 /** La couleur de charte : la variable et son mode. Absente, le constat n'en donne pas l'écriture. */
@@ -413,7 +416,7 @@ const DESIGNATIONS: Readonly<Record<GenreDeConstat, Designateur>> = {
 // ---------- La réunion ----------
 
 /** Une entrée par variable, avec l'union de ses modes ; dans l'ordre du relevé, les absentes après les présentes de leur collection. */
-function reunirLesVariables(index: Index, designees: readonly VariableDesignee[]): VariableDesignee[] {
+export function reunirLesVariables(index: Index, designees: readonly VariableDesignee[]): VariableDesignee[] {
   const { rang, rangDeCollection } = reperesDe(index);
   const parVariable = new Map<string, { variable: VariableDesignee; modes: Set<string> }>();
   for (const variable of designees) {
@@ -428,7 +431,7 @@ function reunirLesVariables(index: Index, designees: readonly VariableDesignee[]
     .sort((a, b) => (rangDeCollection.get(a.collection) ?? 0) - (rangDeCollection.get(b.collection) ?? 0) || place(a) - place(b));
 }
 
-const modesDansLOrdre = (index: Index, collection: string, modes: ReadonlySet<string>): string[] =>
+export const modesDansLOrdre = (index: Index, collection: string, modes: ReadonlySet<string>): string[] =>
   (index.collections.get(collection)?.modes ?? []).flatMap(({ id }) => (modes.has(id) ? [id] : []));
 
 /**

@@ -3,6 +3,7 @@
  * Dans le code, chaque chaîne entière `"{chemin}"` devient `"var(--nom)"`.
  * Dans les valeurs des feuilles `.css`, `.scss` et `.less`, `{chemin}` devient `var(--nom)`.
  * Une référence entière entre guillemets y perd ses guillemets.
+ * Dans le code, le repli d'une variable se remplace aussi : `"var(--ucm-icon-color, {chemin})"`.
  *
  * Dans le code, seule une chaîne dont tout le contenu est une référence se remplace. Une
  * référence absente de `tokens.json`, prise dans une chaîne plus longue ou un
@@ -23,6 +24,9 @@ import { conventionsLesPlusProches, lireConventions } from "./conventions.mjs";
 export const USAGE_REFERENCES = "ucm tokens references [--verifier] <fichiers…>";
 
 const SECTION_DU_REPOSITORY = "resolution-token";
+
+/** `var(--nom, {chemin})`, l'écriture que l'aide `icone-composant` demande à une dépendance. */
+const REPLI_D_UNE_VARIABLE = /^(var\(--[\w-]+,\s*)(\{[^{}]+\})\)$/;
 
 const remplacees = (nombre) => `${libelleNombre(nombre, "référence")} ${nombre === 1 ? "remplacée" : "remplacées"}`;
 
@@ -153,7 +157,9 @@ function traiter(texte, index, noms, extension) {
   const feuille = [".css", ".scss", ".less"].includes(extension);
   const candidats = feuille ? referencesDeFeuille(texte, extension !== ".css") : litteraux(texte);
   for (const { debut, fin, guillemet } of candidats) {
-    const contenu = texte.slice(debut + guillemet.length, fin + 1 - guillemet.length);
+    const chaine = texte.slice(debut + guillemet.length, fin + 1 - guillemet.length);
+    const repli = guillemet === "`" ? null : REPLI_D_UNE_VARIABLE.exec(chaine);
+    const contenu = repli ? repli[2] : chaine;
     const ligne = ligneDe(texte, debut);
     if (guillemet === "`") {
       for (const [reference] of contenu.matchAll(referencesDansUnTexte())) {
@@ -167,7 +173,8 @@ function traiter(texte, index, noms, extension) {
         laissees.push({ ligne, reference: contenu, raison: "absente de tokens.json" });
       } else {
         const delimiteur = feuille ? "" : guillemet;
-        sortie += `${texte.slice(curseur, debut)}${delimiteur}var(${noms.get(chemin)})${delimiteur}`;
+        const valeur = repli ? `${repli[1]}var(${noms.get(chemin)}))` : `var(${noms.get(chemin)})`;
+        sortie += `${texte.slice(curseur, debut)}${delimiteur}${valeur}${delimiteur}`;
         curseur = fin + 1;
         remplacees.push({ ligne, reference: contenu });
       }
