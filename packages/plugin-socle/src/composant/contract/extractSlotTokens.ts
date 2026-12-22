@@ -28,6 +28,7 @@ import {
 import { paintSiteRole, roleKind } from './semantics';
 import { isIconLayer } from './slotNames';
 import { estUnCalqueTexte } from './textRendering';
+import { opacitesDesVariables, sansLOpaciteDeLaVariable } from './opacitesDesVariables';
 import type { StrokeAlignment, StrokeWidth } from '@ucm-kit/core/format';
 import { calqueDansSaVariante, estUneRacineDeVariant, phraseDe, pointDe, pousserLocalise, pousserNote, pousserPourLesVariants, sujet, sujetDuChamp, sujetSansNode } from './localisation';
 import { enfantsDe, maitreDansLIndex, champDuNoeud, peinturesDuNoeud } from './porteeDAnalyse';
@@ -237,9 +238,10 @@ function colorRole(
  * Vrai si cette peinture met réellement de l'encre sur le calque.
  *
  * Les réserves sont ce qui distingue un diagnostic d'un rapport qu'on cesse de
- * lire, et elles valent dans les deux sens : un paint masqué ou d'opacité nulle
- * ne réclame aucune variable, et la couleur qu'il porterait n'appartient à aucun
- * calque du contrat. Une peinture non SOLID n'est de toute façon liable à
+ * lire, et elles valent dans les deux sens : un paint masqué, ou que le designer
+ * a mis à une opacité nulle, ne réclame aucune variable, et la couleur qu'il
+ * porterait n'appartient à aucun calque du contrat. Une opacité nulle tenue de
+ * la variable n'en est pas une (`sansLOpaciteDeLaVariable`). Une peinture non SOLID n'est de toute façon liable à
  * aucune variable de couleur : `unsupportedProperties` la signale ailleurs, et
  * le geste demandé ici n'existerait pas.
  */
@@ -291,10 +293,10 @@ function peintureDuKit(paint: PeintureLue, champ: (typeof BOUND_FIELDS)[number],
  * riche que ce que les peintures déclarent. Ne perdre aucune couleur passe
  * avant gagner un diagnostic : c'est la seule chose qu'on ne s'autorise pas.
  */
-function lirePeintures(
+async function lirePeintures(
   node: SceneNode,
   field: (typeof BOUND_FIELDS)[number],
-): { aliases: VariableAlias[]; libres: number; visibles: number; lues?: readonly PeintureLue[] } {
+): Promise<{ aliases: VariableAlias[]; libres: number; visibles: number; lues?: readonly PeintureLue[] }> {
   const duNode = variableAliases(getBinding(node, field));
   const values = node as unknown as Record<string, unknown>;
   const lues = peinturesDuNoeud(node, field);
@@ -302,7 +304,8 @@ function lirePeintures(
   if (lues.etat === 'refuse' && lues.raison === 'leve') throw new Error(lues.message);
   // `figma.mixed` ou champ absent : rien de lisible, donc rien à réclamer.
   if (lues.etat !== 'acquis') return { aliases: duNode, libres: 0, visibles: 0 };
-  const liste = lues.valeur;
+  const opacites = await opacitesDesVariables(node, lues.valeur);
+  const liste = lues.valeur.map((paint) => sansLOpaciteDeLaVariable(paint, opacites));
   // Un contour d'épaisseur nulle ne trace rien. Ce qu'il publie ne change pas
   // pour autant : la réserve porte sur le geste demandé, pas sur le relevé.
   if (field === 'strokes' && contourSansEpaisseur(node)) return { aliases: duNode, libres: 0, visibles: 0 };
@@ -424,7 +427,7 @@ export async function getSlotTokens(
     //, le contrat annoncerait une couleur qu'aucun de ses calques ne peint.
     if (composed.has(node.id)) continue;
     for (const field of BOUND_FIELDS) {
-      const { aliases, libres, visibles, lues } = lirePeintures(node, field);
+      const { aliases, libres, visibles, lues } = await lirePeintures(node, field);
       libresVus += libres;
       visiblesVus += visibles;
       warnPeinturesLibres(node, field, libres, warnings);
@@ -770,11 +773,11 @@ export async function couleursDesDependances(
     if (!maitre) continue;
     for await (const { noeud, contrepartie, origine } of correspondancesDeLaDependance(dependance, maitre, lecteurs)) {
       for (const champ of BOUND_FIELDS) {
-        const posee = lirePeintures(noeud, champ);
-        let attendue = lirePeintures(contrepartie, champ);
+        const posee = await lirePeintures(noeud, champ);
+        let attendue = await lirePeintures(contrepartie, champ);
         // Un glyphe échangé garde la liaison que le maître de la dépendance pose à cet emplacement : elle est celle de la dépendance, non une couleur de l'hôte.
         if (origine && posee.lues && attendue.lues) {
-          const deLOrigine = lirePeintures(origine, champ);
+          const deLOrigine = await lirePeintures(origine, champ);
           const origines = deLOrigine.lues?.map((paint, indice) => peintureDuKit(paint, champ, indice, origine.id));
           if (origines && peinturesAttenduesDeLaDependance(
             posee.lues.map((paint, indice) => peintureDuKit(paint, champ, indice, noeud.id)),

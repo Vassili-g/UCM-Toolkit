@@ -179,3 +179,21 @@ export class Bouton extends Component<BoutonProps> { render() { return <b {...th
   assert.deepEqual(rendu.compositionsIncorrectes, []);
   assert.deepEqual(rendu.booleensNonUtilises, []);
 });
+
+test("une constante qui reprend les props entières les lit, en fonction comme en classe", () => {
+  const props = "export interface BoutonProps { actif?: boolean; muet?: boolean; label: string }\n";
+  const contrat = { label: TEXTE, actif: BOOLEEN, muet: BOOLEEN };
+  for (const code of [
+    "export function Bouton(props: BoutonProps) { const p = props; const { label } = p; return <b data-a={p.actif}>{label}</b>; }",
+    "export class Bouton extends Component<BoutonProps> { render() { const p = this.props; return <b data-a={p.actif}>{p.label}</b>; } }",
+  ]) assert.deepEqual(ecarts(contrat, props + code).booleensNonUtilises, ["muet"]);
+});
+
+test("un paramètre de type se juge par sa contrainte", () => {
+  const code = `export interface BoutonProps<T extends string, N extends number, V extends "s" | "m"> { label: T; titre: N; taille: V }
+export function Bouton<T extends string, N extends number, V extends "s" | "m">(p: BoutonProps<T, N, V>) { return <b title={p.label}>{p.titre}{p.taille}</b>; }`;
+  const rendu = ecarts({ label: TEXTE, titre: TEXTE, taille: axe("s", "m", "l") }, code);
+  assert.deepEqual(rendu.typesNonAnalyses, []);
+  assert.deepEqual(rendu.typesIncorrects.map(({ prop }) => prop), ["titre"]);
+  assert.deepEqual(rendu.valeursNonImplementees, [{ prop: "taille", valeurs: ["l"] }]);
+});

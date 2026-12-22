@@ -53,6 +53,8 @@ const PROPRIETES_PAR_FAMILLE = [
   { propriete: "padding-block-end", familles: ["dimension"], raison: "Marge intérieure, fin de l'axe vertical." },
   { propriete: "gap", familles: ["dimension"], raison: "Espace entre enfants." },
   { propriete: "row-gap", familles: ["dimension"], raison: "Espace entre lignes." },
+  { propriete: "margin-left", familles: ["dimension"], raison: "Espace entre enfants d'une ligne, quand le token du `gap` est négatif." },
+  { propriete: "margin-top", familles: ["dimension"], raison: "Espace entre enfants d'une colonne, quand le token du `gap` est négatif." },
   { propriete: "column-gap", familles: ["dimension"], raison: "Espace entre colonnes." },
   { propriete: "border-radius", familles: ["dimension"], raison: "Rayon des quatre coins." },
   { propriete: "border-top-left-radius", familles: ["dimension"], raison: "Rayon du coin haut gauche." },

@@ -35,7 +35,7 @@ import { CHAMPS_DES_PEINTURES_NON_PORTEES } from '../analyse/faits';
 import { unEnfantCouvreUnCoinArrondi, unEnfantDeborde } from './decoupage';
 import { estPlaceParSesContraintes, layoutConstraints } from './flexLayout';
 import { espacementDesLignesAutomatique } from './nodeBindings';
-import { opaciteDuDesigner } from './opacitesDesVariables';
+import { opaciteDuDesigner, sansLOpaciteDeLaVariable } from './opacitesDesVariables';
 import type { OpacitesDesVariables } from './opacitesDesVariables';
 import { usageDuCalque } from './textRendering';
 import type { CalqueTexte } from './textRendering';
@@ -228,7 +228,6 @@ export const REGISTRE_DES_PERTES: Readonly<Record<string, TexteDePerte>> = {
   },
   ...PERTES_DE_PEINTURE,
   ...Object.fromEntries(REGLAGES_SANS_CHAMP.map(({ propriete, manque }) => [propriete, textesSansChamp(manque)])),
-  // TODO(texte) Valider la perte des coins arrondis d'un cadre qui rogne ses enfants.
   clipsContent: {
     ...textesSansChamp('le découpage du contenu qui dépasse du cadre'),
     texteDePerte: 'Le contrat omet le découpage du contenu qui dépasse du cadre ou de ses coins arrondis. Signalez cette limite au mainteneur du plugin.',
@@ -507,9 +506,11 @@ function proprietesNonPortees(node: SceneNode, destinations: DestinationsLues = 
       });
       continue;
     }
-    // La couleur publiée est celle d'une peinture que `peintureVisible` du kit garde : une opacité nulle l'écarte comme un masque.
-    const uniesLiees = peintures.filter((paint) => paint.type === 'SOLID' && paint.boundVariables?.color && peintureVisible(paint));
-    if (uniesLiees.some((paint) => opaciteDuDesigner(paint, opacites) !== 1)) {
+    // La couleur publiée est celle d'une peinture que `peintureVisible` du kit garde : une opacité nulle l'écarte comme un masque, sauf
+    // quand elle vient de la variable, que le contrat cite.
+    const uniesLiees = peintures.filter((paint) => paint.type === 'SOLID' && paint.boundVariables?.color)
+      .map((paint) => sansLOpaciteDeLaVariable(paint, opacites)).filter((paint) => peintureVisible(paint));
+    if (uniesLiees.some((paint) => paint.opacity !== undefined && paint.opacity !== 1)) {
       relevees.push({
         propriete: 'opacity',
         champ: `opacité du ${libelle}`,

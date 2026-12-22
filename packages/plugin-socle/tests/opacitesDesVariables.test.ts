@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { getSlotTokens, releveDesPeintures } from '../src/composant/contract/extractSlotTokens';
 import { opacitesDesVariables } from '../src/composant/contract/opacitesDesVariables';
 import { reglagesVisuelsNonPortes, unsupportedPropertyWarnings } from '../src/composant/contract/unsupportedProperties';
 
@@ -67,4 +68,39 @@ test('la comparaison d’une occurrence à son maître ignore l’opacité de la
   Object.assign(node, { fills: [{ type: 'SOLID', color: NOIR, opacity: 0.5, boundVariables: { color: alias('inconnue') } }] });
   const [reglage] = reglagesVisuelsNonPortes(node, await opacitesDesVariables(node)).filter(({ propriete }) => propriete === 'opacity');
   assert.deepEqual(reglage.valeur, [undefined, [0.5], [1]]);
+});
+
+/** Le contour d'Icon mesuré dans une capture : la variable vaut 0 % en clair et 16 % en sombre. */
+async function couleursPubliees(champ: 'fills' | 'strokes', opacity: number, modes: Record<string, string> = {}) {
+  const node = Object.assign(cadre(champ, opacity, modes), { visible: true, strokeWeight: 1, strokeAlign: 'INSIDE', effects: [], boundVariables: { [champ]: [alias('voile')] }, children: [], findAll: () => [] });
+  const feuille = await getSlotTokens(node, { resolve: async () => 'mode.ia.border.default' }, []);
+  return { tokens: [...feuille.paints, ...feuille.strokes].map(({ token }) => token), peintures: releveDesPeintures(feuille).peintures };
+}
+const CONTOUR_TRANSPARENT_EN_CLAIR = { voile: { valeurs: { clair: { color: alias('noir'), opacity: 0 }, sombre: { color: alias('noir'), opacity: 16 } }, rendue: { ...NOIR, a: 0 } }, noir: { valeurs: { clair: { ...NOIR, a: 1 }, sombre: { ...NOIR, a: 1 } } } };
+
+for (const champ of ['fills', 'strokes'] as const) {
+  test(`${champ} : une variable à 0 % garde son token, une opacité à 0 posée par le designer l'écarte`, async () => {
+    poserFigma(CONTOUR_TRANSPARENT_EN_CLAIR);
+    assert.deepEqual((await couleursPubliees(champ, 0)).tokens, ['mode.ia.border.default']);
+    poserFigma({ voile: { valeurs: { clair: { ...NOIR, a: 1 } }, rendue: { ...NOIR, a: 1 } } });
+    assert.deepEqual((await couleursPubliees(champ, 0)).tokens, []);
+    poserFigma({});
+    assert.deepEqual((await couleursPubliees(champ, 0)).tokens, [], 'une variable illisible ne prouve rien');
+  });
+}
+
+test('un blend mode posé sur une variable à 0 % est une perte, car sa couleur se publie', async () => {
+  poserFigma(CONTOUR_TRANSPARENT_EN_CLAIR);
+  const node = cadre('fills', 0);
+  Object.assign((node as unknown as { fills: object[] }).fills[0], { blendMode: 'MULTIPLY' });
+  const proprietes = unsupportedPropertyWarnings(node, false, new Map(), await opacitesDesVariables(node)).map(({ propriete }) => propriete);
+  assert.deepEqual(proprietes, ['blendMode']);
+});
+
+test('la même variable lue dans deux modes d’alphas différents est la même peinture', async () => {
+  poserFigma({ ...CONTOUR_TRANSPARENT_EN_CLAIR, voile: { valeurs: CONTOUR_TRANSPARENT_EN_CLAIR.voile.valeurs } });
+  const [clair] = (await couleursPubliees('strokes', 0)).peintures;
+  const [sombre] = (await couleursPubliees('strokes', 0.16, { theme: 'sombre' })).peintures;
+  assert.equal(clair.visible, true);
+  assert.equal(clair.signature, sombre.signature);
 });
