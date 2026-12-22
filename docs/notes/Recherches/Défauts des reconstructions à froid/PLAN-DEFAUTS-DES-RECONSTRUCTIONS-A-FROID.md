@@ -51,6 +51,9 @@ D25 n'a pas de constat : la règle devrait lire le nom d'une variable. Le design
 - [x] 3.5 (ef14220f) D11, côté CLI. `aides.mjs`, `conventions.mjs` et le commentaire écrit par `ucm init` (`fichiers-du-consommateur.mjs`) disent la même place pour la ligne « Contrôle : ». Règle tenue par `conventions.mjs` et ses tests : la ligne vaut pour l'aide de sa section ; avant la première section, pour l'aide `composant`, sans répondre à la question `controles`. L'avertissement et le commentaire le disent maintenant ; le Playground se règle en 4.2.
   - Fichiers : `packages/cli/src/aides.mjs`, `fichiers-du-consommateur.mjs`, `packages/cli/README.md`, `packages/cli/tests/commande-aides.test.mjs`. Dépend de : rien. Agent : `implementeur`.
 
+- [ ] 3.6 Contradiction entre le guide et le contrôle, relevée le 22/12 par la reconstruction à froid d'Icon (5.2). L'aide `icone-composant` demande `var(--ucm-icon-color, <token>)`, et `ucm check` refusait cette variable. Le juge du code l'accepte, ainsi que `--ucm-<rôle>` pour un rôle du contrat, seulement avec un token en repli. `ucm tokens references` traduit la référence écrite dans ce repli.
+  - Fichiers : `packages/kit/src/lecteurs/controle-du-code.mjs`, `packages/cli/src/tokens-references.mjs`. Dépend de : 3.1. Agent : conversation principale.
+
 ## Étape 4. Les skills et les conventions du Playground
 
 - [x] 4.1 (d8e0af30) D13. La procédure qu'imprime `ucm guide` dit que le code d'une dépendance se lit seulement pour son API, et que l'écriture d'un token vient de l'aide `resolution-token` et des conventions. Elle interdisait déjà un composant voisin pris comme modèle. La skill `consommer-contrat` renvoie au guide, et le relais `ucm-implementer` ne recopie aucune règle : ni l'un ni l'autre ne change.

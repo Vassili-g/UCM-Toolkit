@@ -85,6 +85,15 @@ test("G6 : une référence absente et une référence dans un gabarit restent, n
   assert.match(erreur, /a\.ts:3 : \{a\.b\} reste en place, dans une chaîne plus longue/);
 });
 
+test("P57 5.2 : la référence en repli d'une variable de rôle devient var(--nom)", () => {
+  const { code, erreur, relus } = lancer({ "a.ts": "const s = \"var(--ucm-icon-color, {café.fond})\";\n" }, ["a.ts"]);
+  assert.equal(code, 0, erreur);
+  assert.equal(relus["a.ts"], "const s = \"var(--ucm-icon-color, var(--cafe-fond))\";\n");
+  const absente = lancer({ "a.ts": "const s = \"var(--ucm-icon-color, {x.absent})\";\n" }, ["a.ts"]);
+  assert.equal(absente.code, 1);
+  assert.match(absente.erreur, /a\.ts:1 : \{x\.absent\} reste en place, absente de tokens\.json/);
+});
+
 test("G7 : deux chemins au même nom CSS arrêtent la commande avant toute écriture", () => {
   const tokens = { $extensions: { "com.ucm.formatVersion": 2 }, a: { b: { $type: "number", $value: 1 }, B: { $type: "number", $value: 2 } } };
   const source = "const x = \"{a.b}\";\n";

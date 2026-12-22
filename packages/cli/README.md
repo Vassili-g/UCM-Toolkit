@@ -360,7 +360,8 @@ In code files, `ucm tokens references <files>` rewrites every string literal who
 content is a contract reference, `"{path}"`, into `"var(--name)"`. The name
 comes from the token file, the same rule as the stylesheet, and the quotes, line
 endings and byte order mark of the file stay as they are. A second run changes
-nothing.
+nothing. The fallback of a variable is also rewritten:
+`"var(--ucm-icon-color, {path})"` becomes `"var(--ucm-icon-color, var(--name))"`.
 
 In `.css`, `.scss` and `.less` files, write references in declaration values,
 for example `color: {theme.text};` or `border: 1px solid {theme.border};`.

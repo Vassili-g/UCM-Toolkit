@@ -11,6 +11,10 @@ l'éditeur du développeur. `ucm check` rend le même verdict dans la pull reque
 | `token-inconnu` | une référence `{chemin}` ou une variable `var(--nom)` qui ne nomme aucun token de `tokens.json`, ou un repli écrit en dur dans `var(--nom, 8px)` |
 | `valeur-en-dur` | une couleur, une longueur ou un nombre visuel que le contrat ne publie pas, comme `#ff0000` ou `12px` |
 
+Il accepte `var(--ucm-icon-color, var(--nom))` et `var(--ucm-<rôle>, var(--nom))`
+quand le contrat déclare le rôle : un composant hôte pose cette variable pour
+changer la couleur d'une dépendance.
+
 Il juge les fichiers d'un composant : le fichier que le contrat désigne, et les
 fichiers qu'il importe depuis son dossier. Les tests et les stories ne sont pas
 jugés.
