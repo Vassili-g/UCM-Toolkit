@@ -58,7 +58,7 @@ function monde(options: OptionsDeLEcriture = {}, refuserLeJournal = false) {
   const poserLesLayers = () => {
     a.layer('L1', 'FRAME', { name: 'Fond', fills: [peinture('V:2')], boundVariables: { paddingLeft: alias('V:2') } });
     a.layer('L2', 'TEXT', { name: 'Titre', segments: [{ start: 0, end: 5, fills: [peinture('V:2')] }] });
-    a.layer('L3', 'FRAME', { name: 'Ombre', effects: [{ type: 'DROP_SHADOW', boundVariables: { color: alias('V:2') } }] });
+    a.layer('L3', 'FRAME', { name: 'Ombre', effects: [{ type: 'DROP_SHADOW', spread: 4, boundVariables: { color: alias('V:2') } }] });
     a.layer('L4', 'FRAME', { name: 'Autre', strokes: [peinture('V:1')] });
   };
   return {
@@ -101,6 +101,7 @@ test('E4.4 : les layers liés à la retirée visent la gardée, ceux qui n’y �
   assert.deepEqual(layer('L1').fills[0].boundVariables.color, alias('V:1'));
   assert.deepEqual(layer('L2').segments[0].fills[0].boundVariables.color, alias('V:1'));
   assert.deepEqual(layer('L3').effects[0].boundVariables.color, alias('V:1'));
+  assert.equal(layer('L3').effects[0].spread, 4, 'l’ombre garde son spread');
   assert.deepEqual(layer('L4').strokes[0].boundVariables.color, alias('V:1'), 'L4 était déjà sur la gardée');
   assert.equal(m.a.journal.filter((ligne) => ligne.endsWith(':L4')).length, 0, 'aucune écriture sur L4');
 });

@@ -172,9 +172,10 @@ export function atelierDEcriture(options: OptionsDeLEcriture = {}) {
         journal.push(`peinture:${variable.key}`);
         return { ...peinture, boundVariables: { ...(peinture.boundVariables as object), color: { type: 'VARIABLE_ALIAS', id: variable.id } } };
       },
+      /** Le cas le plus défavorable de Figma : l'ombre rendue perd son spread, quel que soit le champ lié (P59, F1). */
       setBoundVariableForEffect(effet: Record<string, unknown>, champ: string, variable: VariableDEcriture) {
         journal.push(`effet:${variable.key}`);
-        return { ...effet, boundVariables: { ...(effet.boundVariables as object), [champ]: { type: 'VARIABLE_ALIAS', id: variable.id } } };
+        return { ...effet, ...('spread' in effet ? { spread: 0 } : {}), boundVariables: { ...(effet.boundVariables as object), [champ]: { type: 'VARIABLE_ALIAS', id: variable.id } } };
       },
     },
     commitUndo() {

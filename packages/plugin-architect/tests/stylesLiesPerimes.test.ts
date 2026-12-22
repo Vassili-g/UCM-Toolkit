@@ -177,7 +177,7 @@ function monde({ libre = false, locales }: { libre?: boolean; locales?: Variable
   };
   const second = { type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.4 }, offset: { x: 0, y: 8 }, radius: 16, spread: 0, boundVariables: {} };
   let effets: Record<string, unknown>[] = [
-    { type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.2 }, offset: { x: 0, y: 4 }, radius: 8, spread: 0, boundVariables: { radius: alias('V:old-blur') } },
+    { type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.2 }, offset: { x: 0, y: 4 }, radius: 8, spread: 4, boundVariables: { radius: alias('V:old-blur') } },
     second,
   ];
   const ombre: StyleDeTest = { id: 'S:2', name: 'Elevation/Douce' };
@@ -263,6 +263,7 @@ test('(4) Appliquer sur une ombre lie le flou de l’effet visé, réécrit les 
   assert.deepEqual(m.ecritures, ['effets']);
   const [premier, second] = m.effets();
   assert.deepEqual(premier.boundVariables, { radius: alias('V:blur') });
+  assert.equal(premier.spread, 4, 'l’ombre garde son spread');
   assert.equal(second, m.second, 'le second effet est le même objet');
   assert.deepEqual((await m.lire(3)).filter(({ id }) => id === 'C96:S:2:radius:1'), []);
 });

@@ -412,6 +412,17 @@ function relireUneLiaisonDeStyle(style: StyleEcrivable, locales: readonly Variab
   return !variable || variable.remote || variable.resolvedType !== typeDuChampDeStyle(champ) ? 'objet-change' : variable;
 }
 
+/**
+ * L'effet lié à `variable`, avec son spread d'avant : `setBoundVariableForEffect` peut rendre l'ombre avec un spread à 0, quel que soit le
+ * champ lié. Seule la liaison du spread lui-même garde la valeur que Figma rend.
+ */
+function lierUnEffet(api: ApiDeStructure, effet: unknown, champ: string, variable: object | null): unknown {
+  if (!api.variables.setBoundVariableForEffect) throw new Error('Cette version de Figma ne lie pas un effet.');
+  const lie = api.variables.setBoundVariableForEffect(effet, champ, variable);
+  const { spread } = effet as { spread?: number };
+  return spread === undefined || (champ === 'spread' && variable) ? lie : { ...(lie as object), spread };
+}
+
 /** Lie le champ du style à `variable` : `setBoundVariable` pour un texte, l'effet visé réécrit dans une copie des effets pour une ombre. */
 function lierLeChampDeStyle(api: ApiDeStructure, style: StyleEcrivable, champ: string, indice: number | undefined, variable: object | null): void {
   if (indice === undefined) {
@@ -421,7 +432,7 @@ function lierLeChampDeStyle(api: ApiDeStructure, style: StyleEcrivable, champ: s
   }
   if (!api.variables.setBoundVariableForEffect || !Array.isArray(style.effects)) throw new Error('Style illisible');
   const copie = [...style.effects];
-  copie[indice - 1] = api.variables.setBoundVariableForEffect(copie[indice - 1], champ, variable);
+  copie[indice - 1] = lierUnEffet(api, copie[indice - 1], champ, variable);
   style.effects = copie;
 }
 
@@ -767,7 +778,7 @@ function relier(api: ApiDeStructure, noeud: NoeudDUsage, emplacement: string, va
   if (sorte === 'effets') {
     if (!Array.isArray(noeud.effects) || !api.variables.setBoundVariableForEffect) throw new Error('Ce layer ne lie pas un effet.');
     const copie = [...noeud.effects];
-    copie[Number(a)] = api.variables.setBoundVariableForEffect(copie[Number(a)], b, variable);
+    copie[Number(a)] = lierUnEffet(api, copie[Number(a)], b, variable);
     noeud.effects = copie;
     return;
   }
