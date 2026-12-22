@@ -15,15 +15,30 @@
  */
 import { CALQUES_DU_KIT_DE_REGLES, nomCompacte, sorteDeLImbrique } from '@ucm-kit/core/referentiel';
 import { porteLeNom, rulesContainerOwner } from './extractRules';
-import { getAllNodes, hasAncestorIn } from './exportableNodes';
-import { normalizePropKey } from './parsers';
-import { buildContractPropertySurface } from './propertySurface';
-import type { ContractPropertySurface } from './propertySurface';
+import { estUnePieceInterne } from './imbriques';
+import type { ExtractedRules } from './extractRules';
+import { buildVariantMatrixParEtapes } from './componentTree';
+import { avecArretAuxPieces, getAllNodes, hasAncestorIn } from './exportableNodes';
+import type { ComposedInstances } from './exportableNodes';
+import { definePropOn, extractContractPropertyModel, normalizePropKey } from './parsers';
+import {
+  buildContractPropertySurface,
+  cheminPublie,
+  ciblesFixees,
+  finirLesSurfaces,
+  instancesExposeesDuVariant,
+  lireLesExpositions,
+  modeleDeLaSurface,
+  poserLesProprietesExposees,
+  retirerLesPropsFixes,
+} from './propertySurface';
+import type { ContractPropertySurface, ModeleDeSurface, PropExposee, SurfaceEnAttente } from './propertySurface';
+import type { PublishedNodePaths } from './extractLayout';
 import { codeIdentifier } from '@ucm-kit/core/format';
-import type { ComposedDependency } from '@ucm-kit/core/format';
+import type { ComposedDependency, ContractProp } from '@ucm-kit/core/format';
 import { pousserLocalise, reporterLocalisations } from './localisation';
 import { avancer, compter } from './mesure';
-import { champDuNoeud, maitreDe, respirerSiBesoin } from './porteeDAnalyse';
+import { calculerParTranches, champDuNoeud, maitreDe, respirerSiBesoin } from './porteeDAnalyse';
 import type { LecteurDeChamp } from '../analyse/acquisition';
 
 /** Noms compactés des composants qui possèdent leur propre contrat. */
@@ -75,8 +90,16 @@ export type MasterInstanceDefaults = ReadonlyMap<
 /** Relevé des maîtres, indexé par l'id du composant maître d'une dépendance. */
 export type SwapDefaults = ReadonlyMap<string, MasterInstanceDefaults>;
 
-/** Surface publique d'un owner contracté. */
-export type DependencyPropertySurface = ContractPropertySurface;
+/** Une prop que la dépendance tient d'une instance exposée, avec le propriétaire du composant qu'elle doit y trouver. */
+export type PropDeDependanceExposee = PropExposee & { proprietaire: string };
+
+/**
+ * Surface publique d'un owner contracté : ses props propres, puis, par variant, les props que ses instances exposées lui donnent
+ * sous les clés de son propre export. `exposees` est absent quand aucune instance posée n'en expose.
+ */
+export type DependencyPropertySurface = ContractPropertySurface & {
+  exposees?: ReadonlyMap<string, readonly PropDeDependanceExposee[]>;
+};
 
 /** Surfaces indexées par l'id du Component ou Component Set propriétaire. */
 export type DependencyPropertySurfaces = ReadonlyMap<string, DependencyPropertySurface>;
@@ -202,6 +225,8 @@ export type OptionsDeLIndex = {
   avantChaquePage?: () => Promise<void>;
   /** `analyse` quand un designer attend le résultat, `fond` pour un préchauffage. */
   priorite?: 'fond' | 'analyse';
+  /** Un calcul intérieur à une étape : il n'annonce pas son avancement, qui ferait reculer la barre. */
+  sansAvancement?: boolean;
   /** Les pages chargées et balayées une fois pour l'hôte et ses pièces. */
   pagesDeLaDemande?: Map<unknown, Promise<EntreeDePage>>;
 };
@@ -288,7 +313,7 @@ async function calculerLIndex(
       if (!noms) {
         // Le nombre de pages n'est connu qu'à la fin : chacune avance la barre
         // de la moitié de ce qui reste.
-        avancer(nomsParPage.size, nomsParPage.size + 1, false);
+        if (!options.sansAvancement) avancer(nomsParPage.size, nomsParPage.size + 1, false);
         let lecture = options.pagesDeLaDemande?.get(cleDePage);
         if (lecture && (await lecture).sale) lecture = undefined;
         if (!lecture) {
@@ -487,7 +512,6 @@ async function contractedOwner(
     return { name: null, main: null };
   }
   if (estSupprime(main)) {
-    // TODO(texte) Valider le diagnostic d'un composant principal supprimé (proposition du 22 décembre).
     pousserLocalise(warnings, 'Layer', instance, {
       famille: 'imbriques',
       manque: 'le composant principal de cette instance a été supprimé.',
@@ -605,6 +629,166 @@ async function indexDependencyPropertySurfaces(
     return [ownerId, surface] as const;
   });
   return new Map(entries);
+}
+
+/** Les règles d'un propriétaire, lues comme pour son propre export. */
+type LecteurDeRegles = (proprietaire: Proprietaire, page: PageNode) => Promise<Pick<ExtractedRules, 'iconRules' | 'fixedProps'>>;
+
+/** Les surfaces complètes d'une analyse, par identifiant de propriétaire : une dépendance se calcule une fois. */
+export type SurfacesDesDependances = Map<string, Promise<DependencyPropertySurface>>;
+
+/**
+ * Ajoute aux surfaces les props que chaque dépendance tient de ses instances exposées, nommées comme dans son propre export
+ * (`lireLesExpositions`, `poserLesProprietesExposees`, `finirLesSurfaces`). Une dépendance dont aucune instance posée n'expose
+ * rien garde sa surface, sans lecture de plus. Ce qui ne se lit pas s'omet, sans message : l'échantillon n'avertit de rien.
+ */
+export async function ajouterLesExpositions(
+  surfaces: DependencyPropertySurfaces,
+  composed: ReadonlyMap<string, ComposedDependency>,
+  mainByInstanceId: ReadonlyMap<string, ComponentNode>,
+  memoire: SurfacesDesDependances,
+  options: { pages?: OptionsDeLIndex['pagesDeLaDemande']; regles: LecteurDeRegles },
+): Promise<DependencyPropertySurfaces> {
+  const exposants = new Map<string, Proprietaire>();
+  const vus = new Set<string>();
+  for (const id of composed.keys()) {
+    const main = mainByInstanceId.get(id);
+    if (!main || vus.has(main.id)) continue;
+    vus.add(main.id);
+    const owner = componentOwner(main);
+    if (!owner || exposants.has(owner.id) || !surfaces.has(owner.id)) continue;
+    if (instancesExposeesDuVariant(main).length > 0) exposants.set(owner.id, owner);
+  }
+  if (exposants.size === 0) return surfaces;
+  const completes = new Map(surfaces);
+  for (const [id, owner] of exposants) {
+    let calcul = memoire.get(id);
+    if (!calcul) {
+      calcul = surfaceAvecExpositions(owner, surfaces.get(id)!, options);
+      memoire.set(id, calcul);
+    }
+    completes.set(id, await calcul);
+  }
+  return completes;
+}
+
+/** Rejoue, pour une dépendance et les pièces qu'elle expose, le nommage des props exposées de son export. */
+async function surfaceAvecExpositions(
+  dependance: Proprietaire,
+  directe: DependencyPropertySurface,
+  options: { pages?: OptionsDeLIndex['pagesDeLaDemande']; regles: LecteurDeRegles },
+): Promise<DependencyPropertySurface> {
+  const attentes = new Map<string, SurfaceEnAttente>();
+  const modeles = new Map<string, ModeleDeSurface>();
+  const posees = new Map<string, PropExposee[]>();
+  /** Le propriétaire attendu de chaque instance exposée, par identifiant de son calque dans le maître qui l'expose. */
+  const attendus = new Map<string, string>();
+  const prepares = new Set<string>();
+
+  const preparer = async (proprietaire: Proprietaire, pretees: ExtractedRules['iconRules']): Promise<void> => {
+    if (prepares.has(proprietaire.id)) return;
+    prepares.add(proprietaire.id);
+    let definitions: ComponentPropertyDefinitions;
+    // Figma lève sur un jeu dont des variantes sont en conflit : son export est bloqué, et rien ne s'en tire.
+    try { definitions = proprietaire.componentPropertyDefinitions ?? {}; } catch { return; }
+    const page = pageDe(proprietaire);
+    if (!page) return;
+    const { matrix } = await calculerParTranches(buildVariantMatrixParEtapes(proprietaire));
+    const variants = matrix.variants.map(({ component }) => component);
+    // Le nommage rapproche les instances de premier niveau de tous les variants : leurs seuls maîtres se lisent partout.
+    const maitres = new Map<string, ComponentNode>();
+    for (let debut = 0; debut < variants.length; debut += TRANCHE_DE_VARIANTS) {
+      await respirerSiBesoin();
+      const instances = variants.slice(debut, debut + TRANCHE_DE_VARIANTS)
+        .flatMap((variant) => instancesRendues(variant).filter((instance) => !estSousUneInstance(instance, variant)));
+      const lus = await Promise.all(instances.map(maitreDe));
+      instances.forEach((instance, rang) => { if (lus[rang]) maitres.set(instance.id, lus[rang]!); });
+    }
+    const regles = await options.regles(proprietaire, page);
+    const iconRules = [...regles.iconRules, ...pretees];
+    for (const variant of variants) {
+      await respirerSiBesoin();
+      for (const instance of instancesExposeesDuVariant(variant)) {
+        const maitre = maitres.get(instance.id);
+        const expose = maitre ? componentOwner(maitre) : null;
+        if (!expose) continue;
+        attendus.set(instance.id, expose.id);
+        if (estUnePieceInterne(champDuNoeud<string>(expose, 'name'))) await preparer(expose, iconRules);
+      }
+    }
+    const iconNames = new Set(iconRules.map(({ iconName }) => iconName));
+    // Un slot se nomme d'après les dépendances et les pièces du variant : ce relevé complet ne se fait que pour les variants
+    // qui donnent leur slot à une instance exposée.
+    const releves = new Map<ComponentNode, ComposedInstances>();
+    const releveDe = async (variant: ComponentNode): Promise<ComposedInstances> => {
+      let releve = releves.get(variant);
+      if (!releve) {
+        const contractes = await indexContractedNames([variant], { priorite: 'analyse', pagesDeLaDemande: options.pages, sansAvancement: true });
+        const scan = await scanComposedInstances(variant, contractes);
+        for (const [id, maitre] of scan.mainByInstanceId) maitres.set(id, maitre);
+        releve = avecArretAuxPieces(scan.composed);
+        releves.set(variant, releve);
+      }
+      return releve;
+    };
+    attentes.set(proprietaire.id, {
+      variants,
+      maitres,
+      calculer: async () => {
+        const direct = extractContractPropertyModel(definitions, []);
+        const props: Record<string, ContractProp> = {};
+        for (const [cle, prop] of Object.entries(direct.props)) definePropOn(props, cle, prop);
+        const expositions = lireLesExpositions(variants, maitres, modeles);
+        const chemins = new Map<ComponentNode, PublishedNodePaths>();
+        for (const occurrence of expositions.occurrences) {
+          // Le nommage lit le slot du premier variant qui publie l'instance ; les autres ne servent qu'à des pertes.
+          for (const variant of variants) {
+            const instance = occurrence.parVariant.get(variant.id);
+            if (!instance) continue;
+            await respirerSiBesoin();
+            const chemin = cheminPublie(variant, instance, await releveDe(variant), iconNames);
+            if (!chemin) continue;
+            chemins.set(variant, (chemins.get(variant) ?? new Map()).set(instance.id, chemin));
+            break;
+          }
+        }
+        const exposees = poserLesProprietesExposees(props, expositions, chemins, [], new Map(), ciblesFixees(regles.fixedProps));
+        // Sans les règles d'icône jouées, aucun échange n'est tenu pour celui d'une icône : une prop fixée s'omet.
+        const retirees = retirerLesPropsFixes(props, regles.fixedProps, new Set(), []);
+        const gardees = exposees.posees.filter(({ cle }) => !retirees.includes(cle));
+        posees.set(proprietaire.id, gardees);
+        return modeleDeLaSurface(direct, props, gardees, exposees.taillesDIcones);
+      },
+    });
+  };
+
+  await preparer(dependance, []);
+  try {
+    await finirLesSurfaces(attentes, modeles);
+  } catch (erreur) {
+    if (erreur instanceof Error && erreur.message === 'cycle-de-sources') return directe;
+    throw erreur;
+  }
+  const exposees = new Map<string, PropDeDependanceExposee[]>();
+  for (const posee of posees.get(dependance.id) ?? []) {
+    const terminale = posee.instanceDeValeurId ?? posee.instanceId;
+    const proprietaire = attendus.get(terminale.slice(terminale.lastIndexOf(';') + 1).replace(/^I/, ''));
+    if (!proprietaire) continue;
+    const duVariant = exposees.get(posee.variantId) ?? [];
+    duVariant.push({ ...posee, proprietaire });
+    exposees.set(posee.variantId, duVariant);
+  }
+  return { ...directe, exposees };
+}
+
+/** Vrai si une instance enveloppe ce calque sous la racine : ses propriétés appartiennent à celle-ci. */
+function estSousUneInstance(node: SceneNode, racine: SceneNode): boolean {
+  let courant = champDuNoeud<BaseNode | null>(node, 'parent');
+  while (courant && courant.id !== racine.id) {
+    if (courant.type === 'INSTANCE') return true;
+    courant = champDuNoeud<BaseNode | null>(courant, 'parent');
+  }
+  return false;
 }
 
 /**

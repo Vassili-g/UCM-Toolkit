@@ -607,6 +607,7 @@ Une instance est exposée quand elle porte `isExposedInstance` sans passer par u
 Il y ajoute les props de chaque instance exposée des variants, avec les clés et
 les pertes que décrit [FORMAT.md, 1. Props](../../docs/format/FORMAT.md#1-props).
 Une pièce exposée apporte aussi les props de ses propres instances exposées, sur autant de niveaux que Figma en montre.
+Pour une dépendance posée dont le variant expose une instance, le moteur lit aussi tous les variants et les règles de la dépendance. Il en tire les clés que les `args` de l'échantillon portent ([FORMAT.md, 9. Échantillon de maquette](../../docs/format/FORMAT.md#9-échantillon-de-maquette)).
 Le contrat 15.0 publie la `source` de chaque prop exposée, relative à son propriétaire, comme le décrit
 [FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150).
 Le moteur lit toute la liste des valeurs préférées d'un échange ou d'un slot, et ne publie, à la fin de l'assemblage, que celles dont il

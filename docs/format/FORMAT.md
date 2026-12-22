@@ -1343,8 +1343,16 @@ acceptée, et une collision ou une propriété rejetée ne réapparaît pas sous
 nom brut. Les valeurs portables sont celles de `VARIANT`, `BOOLEAN`, `TEXT` et
 d'un `INSTANCE_SWAP` dont le composant peut être nommé. `SLOT` est omis : son
 contenu libre n'est pas une valeur qu'un développeur peut reconstruire depuis ce
-champ. Pour une dépendance, le moteur lit les propriétés de son owner ; les
-props de ses instances exposées n'entrent pas dans `args`.
+champ. Pour une dépendance, `args` porte les propriétés de son owner, puis celles
+qu'il tient de ses instances exposées, récursivement à travers ses pièces
+internes. Elles ont les clés que son propre contrat publie (section « 1.
+Props ») et la valeur que l'instance posée porte. Une prop qu'une règle `@fixed`
+de la dépendance retire n'y entre pas.
+
+Un texte que ce parent écrit dans une pièce d'une dépendance se publie dans les
+`overrides` de la dépendance, `figmaPath` passant par le calque de la pièce. La
+pièce n'ouvre aucune entrée `composes`. Une pièce du composant exporté garde son
+propre échantillon.
 
 Le **relevé positionnel nu** suit la visibilité **effective** de l'instantané :
 le calque et tous ses parents jusqu'à la racine du composant exporté doivent
@@ -1448,8 +1456,14 @@ texte de maquette en forme de référence n'est pas un token. Ce qu'il ne sait p
 lire, il l'omet. En contrepartie, `args` est publié comme un **sous-ensemble**,
 et voici ce qu'il ne sait structurellement pas porter :
 
-- une prop qu'une dépendance tient d'une de ses instances exposées : `args` ne
-  porte que les props propres de son owner ;
+- une prop exposée dont la provenance est indécidable : calque introuvable ou
+  masqué sans liaison, maître illisible, instance ambiguë d'un variant à l'autre ou composant
+  remplacé sous l'instance exposée ;
+- un échange d'instance d'une prop exposée que la dépendance fixe par `@fixed` et
+  qu'une règle `@icons` désigne : `args` l'omet, alors que le contrat de la
+  dépendance le publie ;
+- un remplacement sans prop dans une pièce d'une dépendance : `swaps` s'arrête à
+  la pièce ;
 - une prop d'une dépendance dont l'owner n'a pas été indexé par le relevé de
   composition : `args` se tait plutôt que de répondre depuis une surface
   reconstruite à la volée ;

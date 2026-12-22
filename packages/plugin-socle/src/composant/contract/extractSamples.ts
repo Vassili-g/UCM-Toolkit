@@ -28,9 +28,11 @@ import type {
   DependencyPropertySurface,
   DependencyPropertySurfaces,
   MasterInstanceDefaults,
+  PropDeDependanceExposee,
   SwapDefaults,
 } from './composedComponents';
-import { estUnArret } from './exportableNodes';
+import { componentOwner } from './composedComponents';
+import { estUnContenuCoupe, estUnePieceDeLArret } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import type { PublishedNodePaths } from './extractLayout';
 import { textSlotsParEtapes } from './extractVariantTypography';
@@ -42,6 +44,7 @@ import {
 import type { ContractPropertyModel } from './parsers';
 import { figmaPath } from './slotRelations';
 import { estUneValeurDesactivee } from '@ucm-kit/core/format';
+import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
 import type {
   ComposedDependency,
   ContractSample,
@@ -249,9 +252,69 @@ type InstanceArguments = {
   viaProps: Set<string>;
 };
 
+/** Les instances d'identifiants `cherches` sous `instance`, masquées et pièces comprises. */
+function* calquesSous(instance: InstanceNode, cherches: ReadonlySet<string>): Generator<void, Map<string, InstanceNode>> {
+  const trouves = new Map<string, InstanceNode>();
+  const pile: SceneNode[] = [instance];
+  while (pile.length > 0 && trouves.size < cherches.size) {
+    yield;
+    const node = pile.pop() as SceneNode;
+    if (node.type === 'INSTANCE' && cherches.has(node.id)) trouves.set(node.id, node);
+    let enfants: readonly SceneNode[] = [];
+    try { enfants = 'children' in node ? node.children : []; } catch { enfants = []; }
+    for (let index = enfants.length - 1; index >= 0; index -= 1) pile.push(enfants[index]);
+  }
+  return trouves;
+}
+
 /**
- * Les valeurs appliquées d'une instance, lues sur ses propres props publiques.
- * Les props de ses instances exposées ne sont pas aplaties ici.
+ * Les valeurs que l'instance porte pour les props que son composant tient d'instances exposées, sous les clés de la surface.
+ * Une clé sans calque, avec deux calques, ou dont le calque pose un autre composant que celui attendu, s'omet.
+ */
+function* argumentsExposes(
+  instance: InstanceNode,
+  exposees: readonly PropDeDependanceExposee[],
+  args: Record<string, string | boolean>,
+  resolveurPour: (scope: InstanceNode) => (figmaName: string) => Generator<void, InstanceNode | undefined>,
+  mainByInstanceId: ReadonlyMap<string, ComponentNode>,
+  viaProps: Set<string>,
+): Generator<void, void> {
+  const parCle = new Map<string, Array<{ id: string; exposee: PropDeDependanceExposee }>>();
+  const cherches = new Set<string>();
+  for (const exposee of exposees) {
+    yield;
+    const id = joindreNodeIds(instance.id, exposee.instanceDeValeurId ?? exposee.instanceId);
+    cherches.add(id);
+    const candidats = parCle.get(exposee.cle) ?? [];
+    candidats.push({ id, exposee });
+    parCle.set(exposee.cle, candidats);
+  }
+  const calques = yield* calquesSous(instance, cherches);
+  const resolveurs = new Map<string, ReturnType<typeof resolveurPour>>();
+  for (const [cle, candidats] of parCle) {
+    yield;
+    const lus = candidats.flatMap(({ id, exposee }) => {
+      const calque = calques.get(id);
+      const main = mainByInstanceId.get(id);
+      return calque && main && componentOwner(main)?.id === exposee.proprietaire ? [{ calque, figmaName: exposee.figmaName }] : [];
+    });
+    if (lus.length !== 1) continue;
+    const { calque, figmaName } = lus[0];
+    const property = componentPropertiesOf(calque)[figmaName];
+    if (!property) continue;
+    let resolveur = resolveurs.get(calque.id);
+    if (!resolveur) resolveurs.set(calque.id, resolveur = resolveurPour(calque));
+    yield* argumentsOf(
+      { [figmaName]: property },
+      { props: {}, publicVariantKeyByRawKey: new Map(), publicPropertyKeyByFigmaName: new Map([[figmaName, cle]]) },
+      args, resolveur, mainByInstanceId, viaProps,
+    );
+  }
+}
+
+/**
+ * Les valeurs appliquées d'une instance : ses propres props publiques, puis celles que son composant tient de ses instances
+ * exposées, dans l'ordre et sous les clés de sa surface.
  *
  * Le relevé des cibles d'INSTANCE_SWAP est paresseux : un composé dont aucune
  * dépendance n'expose de remplacement natif ne parcourt aucun sous-arbre de
@@ -277,6 +340,9 @@ function* instanceArguments(
     componentPropertiesOf(instance), surface.direct, args,
     resolveurPour(instance), mainByInstanceId, viaProps,
   );
+  const main = mainByInstanceId.get(instance.id);
+  const exposees = main ? surface.exposees?.get(main.id) : undefined;
+  if (exposees) yield* argumentsExposes(instance, exposees, args, resolveurPour, mainByInstanceId, viaProps);
 
   return { args, viaProps };
 }
@@ -601,8 +667,11 @@ type IndexedSampleDependency = {
  * Indexe en une passe les dépendances et le propriétaire de chaque node.
  *
  * Transporter le propriétaire pendant la descente évite de remonter les parents
- * pour chaque dépendance et chaque surcharge. L'ordre reste celui du document. Une pièce que le relevé arrête, et tout ce qu'elle
- * contient, sortent de l'index ; un relevé sans pièce ne change pas.
+ * pour chaque dépendance et chaque surcharge. L'ordre reste celui du document.
+ *
+ * Une pièce posée par le composant exporté, et tout ce qu'elle contient, sortent de l'index : elle a son propre échantillon. Une
+ * pièce sous une dépendance y reste, parce que les textes que ce parent y écrit ne sont publiés nulle part ailleurs ; ses
+ * calques appartiennent à la dépendance, et aucune entrée ne s'ouvre en dessous.
  */
 function* indexSampleDependencies(
   root: SceneNode,
@@ -616,8 +685,8 @@ function* indexSampleDependencies(
   const nodesById = new Map<string, SceneNode>();
   const ownerByNodeId = new Map<string, InstanceNode>();
 
-  const stack: Array<{ node: SceneNode; owner: InstanceNode | null }> = [
-    { node: root, owner: null },
+  const stack: Array<{ node: SceneNode; owner: InstanceNode | null; sousPiece: boolean }> = [
+    { node: root, owner: null, sousPiece: false },
   ];
   while (stack.length > 0) {
     yield;
@@ -630,12 +699,13 @@ function* indexSampleDependencies(
     // `nearestAncestorIn`, sans une remontée par trouvaille.
     if (owner) ownerByNodeId.set(node.id, owner);
 
-    // Dans le relevé qui arrête aux pièces (forme 15.0), une pièce posée n'est pas une dépendance : elle a son propre échantillon,
-    // et ses descendants lui appartiennent. La racine n'est jamais un arrêt, même quand elle est l'instance d'une occurrence.
-    if (node !== root && estUnArret(composed, node.id)) continue;
+    // La racine n'est jamais un arrêt, même quand elle est l'instance d'une occurrence.
+    const piece = node !== root && estUnePieceDeLArret(composed, node.id);
+    if (node !== root && (estUnContenuCoupe(composed, node.id) || (piece && !owner))) continue;
+    const sousPiece = current.sousPiece || piece;
 
     let childOwner = owner;
-    const dependency = composed.get(node.id);
+    const dependency = sousPiece ? undefined : composed.get(node.id);
     if (dependency && node.type === 'INSTANCE') {
       entries.push({ instance: node, dependency, parent: owner });
       childOwner = node;
@@ -644,7 +714,7 @@ function* indexSampleDependencies(
     const children = 'children' in node ? node.children : [];
     for (let index = children.length - 1; index >= 0; index -= 1) {
       yield;
-      stack.push({ node: children[index], owner: childOwner });
+      stack.push({ node: children[index], owner: childOwner, sousPiece });
     }
   }
   return { entries, nodesById, ownerByNodeId };
