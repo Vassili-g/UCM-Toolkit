@@ -839,11 +839,25 @@ export function registreDeLAxe(axe: AxeDuComposant): Registre | undefined {
 /** Le rôle dont une valeur de variant a une écriture décidée ; `undefined` pour un style, que le registre ne nomme pas. */
 const roleDeValeur = (axe: AxeDuComposant): RoleDeValeur | undefined => (axe === 'style' ? undefined : axe);
 
+/** Les comparaisons déjà faites : un contrôle oppose chaque segment de token à chaque valeur de chaque variant. Les registres sont fixes. */
+const COMPARAISONS_MEMORISEES_MAX = 20_000;
+const comparaisons = new Map<string, boolean>();
+
 /**
  * Égalité de forme, puis le segment que le token écrit pour la valeur (`16/9` donne `16-9`, `Small` donne `sm`), puis même terme lu
  * des deux côtés (`termeLu` : `Extra Large` et `xl`, `base` et `Medium`) ; deux valeurs inconnues ne sont pas égales.
  */
 export function memeValeurDAxe(axe: AxeDuComposant, segment: string, valeur: string): boolean {
+  const cle = `${axe}\0${segment}\0${valeur}`;
+  const connue = comparaisons.get(cle);
+  if (connue !== undefined) return connue;
+  const egales = comparerLesValeursDAxe(axe, segment, valeur);
+  if (comparaisons.size >= COMPARAISONS_MEMORISEES_MAX) comparaisons.clear();
+  comparaisons.set(cle, egales);
+  return egales;
+}
+
+function comparerLesValeursDAxe(axe: AxeDuComposant, segment: string, valeur: string): boolean {
   if (formeReconnue(segment) === formeReconnue(valeur)) return true;
   if (formeReconnue(segmentDeToken(valeur, roleDeValeur(axe))) === formeReconnue(segment)) return true;
   const registre = registreDeLAxe(axe);

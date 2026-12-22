@@ -35,6 +35,7 @@ import { componentOwner } from './composedComponents';
 import { estUnContenuCoupe, estUnePieceDeLArret } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import type { PublishedNodePaths } from './extractLayout';
+import { champDuNoeud } from './porteeDAnalyse';
 import { textSlotsParEtapes } from './extractVariantTypography';
 import {
   isStateProperty,
@@ -42,6 +43,8 @@ import {
   normalizePropValue,
 } from './parsers';
 import type { ContractPropertyModel } from './parsers';
+import { proprietesDeLInstance } from './proprietesDeLInstance';
+import type { ProprietesPosees } from './proprietesDeLInstance';
 import { figmaPath } from './slotRelations';
 import { estUneValeurDesactivee } from '@ucm-kit/core/format';
 import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
@@ -61,15 +64,6 @@ export type SampleSource = {
   /** Chemins de l'arbre exact, collectés pendant l'extraction de sa vue. */
   paths: PublishedNodePaths;
 };
-
-/** Lecture gardée : `componentProperties` lève sur une instance orpheline. */
-function componentPropertiesOf(instance: InstanceNode): ComponentProperties {
-  try {
-    return instance.componentProperties;
-  } catch {
-    return {};
-  }
-}
 
 /**
  * Visibilité effective d'un node dans l'instantané courant, `owner` inclus.
@@ -96,9 +90,9 @@ function* visibleParEtapes(node: SceneNode, owner: SceneNode): Generator<void, b
   let current: BaseNode | null | undefined = node;
   while (current) {
     yield;
-    if ('visible' in current && current.visible === false) return false;
+    if ('visible' in current && champDuNoeud(current, 'visible') === false) return false;
     if (current === owner) return true;
-    current = current.parent;
+    current = champDuNoeud<BaseNode | null>(current, 'parent');
   }
   return false;
 }
@@ -137,7 +131,7 @@ function* swapTargets(
         continue;
       }
     }
-    const children = 'children' in node ? node.children : [];
+    const children = 'children' in node ? champDuNoeud<readonly SceneNode[]>(node, 'children') : [];
     for (let index = children.length - 1; index >= 0; index -= 1) {
       yield;
       stack.push(children[index]);
@@ -171,7 +165,7 @@ function swapReferenceOf(node: SceneNode): string | undefined {
  * le composant exporté.
  */
 function* argumentsOf(
-  properties: ComponentProperties,
+  properties: ProprietesPosees,
   model: ContractPropertyModel,
   args: Record<string, string | boolean>,
   resolveSwap: (figmaName: string) => Generator<void, InstanceNode | undefined>,
@@ -241,7 +235,8 @@ function surfaceDeLInstance(
 ): DependencyPropertySurface | null {
   const main = mainByInstanceId.get(instance.id);
   if (!main) return null;
-  const owner = main.parent?.type === 'COMPONENT_SET' ? main.parent : main;
+  const parent = champDuNoeud<BaseNode | null>(main, 'parent');
+  const owner = parent?.type === 'COMPONENT_SET' ? parent : main;
   return propertySurfaces.get(owner.id) ?? null;
 }
 
@@ -261,7 +256,7 @@ function* calquesSous(instance: InstanceNode, cherches: ReadonlySet<string>): Ge
     const node = pile.pop() as SceneNode;
     if (node.type === 'INSTANCE' && cherches.has(node.id)) trouves.set(node.id, node);
     let enfants: readonly SceneNode[] = [];
-    try { enfants = 'children' in node ? node.children : []; } catch { enfants = []; }
+    try { enfants = 'children' in node ? champDuNoeud<readonly SceneNode[]>(node, 'children') : []; } catch { enfants = []; }
     for (let index = enfants.length - 1; index >= 0; index -= 1) pile.push(enfants[index]);
   }
   return trouves;
@@ -300,7 +295,7 @@ function* argumentsExposes(
     });
     if (lus.length !== 1) continue;
     const { calque, figmaName } = lus[0];
-    const property = componentPropertiesOf(calque)[figmaName];
+    const property = proprietesDeLInstance(calque, mainByInstanceId.get(calque.id))[figmaName];
     if (!property) continue;
     let resolveur = resolveurs.get(calque.id);
     if (!resolveur) resolveurs.set(calque.id, resolveur = resolveurPour(calque));
@@ -337,7 +332,7 @@ function* instanceArguments(
   };
 
   yield* argumentsOf(
-    componentPropertiesOf(instance), surface.direct, args,
+    proprietesDeLInstance(instance, mainByInstanceId.get(instance.id)), surface.direct, args,
     resolveurPour(instance), mainByInstanceId, viaProps,
   );
   const main = mainByInstanceId.get(instance.id);
@@ -563,7 +558,7 @@ function* swapsOf(
     }
 
     if (current.node.type === 'SLOT') continue;
-    const children = 'children' in current.node ? current.node.children : [];
+    const children = 'children' in current.node ? champDuNoeud<readonly SceneNode[]>(current.node, 'children') : [];
     for (let index = children.length - 1; index >= 0; index -= 1) {
       yield;
       const child = children[index];
@@ -572,7 +567,7 @@ function* swapsOf(
         indexes: [...current.indexes, index],
         // La visibilité héritée voyage avec le parcours : chaque calque est
         // lu une seule fois, même sur un arbre très profond.
-        visible: current.visible && child.visible !== false,
+        visible: current.visible && champDuNoeud(child, 'visible') !== false,
       });
     }
   }
@@ -711,7 +706,7 @@ function* indexSampleDependencies(
       childOwner = node;
     }
 
-    const children = 'children' in node ? node.children : [];
+    const children = 'children' in node ? champDuNoeud<readonly SceneNode[]>(node, 'children') : [];
     for (let index = children.length - 1; index >= 0; index -= 1) {
       yield;
       stack.push({ node: children[index], owner: childOwner, sousPiece });

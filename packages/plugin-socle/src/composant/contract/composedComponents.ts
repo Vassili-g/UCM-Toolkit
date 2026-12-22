@@ -625,7 +625,7 @@ async function indexDependencyPropertySurfaces(
   }
 
   const entries = Array.from(representatives, ([ownerId, owner]) => {
-    const surface = buildContractPropertySurface(owner.componentPropertyDefinitions ?? {});
+    const surface = buildContractPropertySurface(champDuNoeud<ComponentPropertyDefinitions | undefined>(owner, 'componentPropertyDefinitions') ?? {});
     return [ownerId, surface] as const;
   });
   return new Map(entries);
@@ -690,7 +690,7 @@ async function surfaceAvecExpositions(
     prepares.add(proprietaire.id);
     let definitions: ComponentPropertyDefinitions;
     // Figma lève sur un jeu dont des variantes sont en conflit : son export est bloqué, et rien ne s'en tire.
-    try { definitions = proprietaire.componentPropertyDefinitions ?? {}; } catch { return; }
+    try { definitions = champDuNoeud<ComponentPropertyDefinitions | undefined>(proprietaire, 'componentPropertyDefinitions') ?? {}; } catch { return; }
     const page = pageDe(proprietaire);
     if (!page) return;
     const { matrix } = await calculerParTranches(buildVariantMatrixParEtapes(proprietaire));

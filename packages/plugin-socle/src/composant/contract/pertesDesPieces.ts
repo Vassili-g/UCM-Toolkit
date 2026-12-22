@@ -422,27 +422,32 @@ function pertesDesRenvois(
   return diagnostics;
 }
 
-/** Le nom du composant qu'une valeur préférée désigne parmi ceux que l'analyse a lus, ou `undefined` : la clé ne se résout pas ici. */
-function pieceDeLaValeurPreferee(cle: string, analyses: readonly Analyse[]): string | undefined {
+/**
+ * Les pièces internes que l'analyse a lues, par clé de composant : la première rencontrée garde son nom. L'index se construit une fois
+ * par contrat, car un échange d'icône déclare des milliers de valeurs préférées et chaque maître relu coûte un appel à Figma.
+ */
+function piecesInternesParCle(analyses: readonly Analyse[]): ReadonlyMap<string, string> {
+  const pieces = new Map<string, string>();
+  const vus = new Set<ComponentNode>();
   for (const { pourLaPublication } of analyses) {
     for (const maitre of pourLaPublication.mainByInstanceId.values()) {
+      if (vus.has(maitre)) continue;
+      vus.add(maitre);
       const proprietaire = componentOwner(maitre);
       if (!proprietaire) continue;
-      let cleDuComposant: unknown;
-      let nom = '';
       try {
-        cleDuComposant = champDuNoeud(proprietaire, 'key');
-        nom = champDuNoeud<string>(proprietaire, 'name');
-      } catch { continue; }
-      if (cleDuComposant === cle && estUnePieceInterne(nom)) return nom;
+        const cle = champDuNoeud<string>(proprietaire, 'key');
+        const nom = champDuNoeud<string>(proprietaire, 'name');
+        if (!pieces.has(cle) && estUnePieceInterne(nom)) pieces.set(cle, nom);
+      } catch { /* un maître illisible ne nomme aucune pièce */ }
     }
   }
-  return undefined;
+  return pieces;
 }
 
 /** Une perte par échange exposé dont une valeur préférée désigne une pièce : le contrat ne dit pas ce qu'elle rend (A04b). */
 function pertesDesValeursPreferees(contrat: Contract, proprietaires: readonly ProprietaireDePertes[]): ContractDiagnostic[] {
-  const analyses = proprietaires.map(({ analyse }) => analyse);
+  const pieces = piecesInternesParCle(proprietaires.map(({ analyse }) => analyse));
   const diagnostics: ContractDiagnostic[] = [];
   for (const { cle } of proprietaires) {
     const props: Record<string, ContractProp> = (cle === undefined ? contrat.props : contrat.pieces?.[cle]?.props) ?? {};
@@ -454,7 +459,7 @@ function pertesDesValeursPreferees(contrat: Contract, proprietaires: readonly Pr
       // Deux valeurs préférées peuvent désigner la même pièce, par deux de ses variantes : une perte par pièce.
       const nommees = new Set<string>();
       for (const preferee of prop.preferredValues ?? []) {
-        const piece = pieceDeLaValeurPreferee(preferee.key, analyses);
+        const piece = pieces.get(preferee.key);
         if (!piece || nommees.has(piece)) continue;
         nommees.add(piece);
         const point = pointDe(`Propriété de composant « ${nom} »`, {

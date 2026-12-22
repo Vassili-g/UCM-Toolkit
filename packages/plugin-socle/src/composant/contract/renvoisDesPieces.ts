@@ -56,6 +56,7 @@ import { componentOwner, ownerComponentName } from './composedComponents';
 import { calquesDePublication, localisationsDe, partiesDe, phraseDe, pointDe, reporterLocalisations, sujetSansNode } from './localisation';
 import { enfantsDe, champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
 import { estUneInstanceExposee } from './propertySurface';
+import { proprietesDeLInstance } from './proprietesDeLInstance';
 import { opacitesDesVariables } from './opacitesDesVariables';
 import { destinationsDisparues, donnees3dEtTemporellesNonPortees, grillesDesContraintes, reglagesVisuelsNonPortes } from './unsupportedProperties';
 import { layoutConstraints } from './flexLayout';
@@ -198,11 +199,9 @@ function instanceDeLEchange(portee: InstanceNode, figmaName: string): InstanceNo
 }
 
 /** Les propriétés `TEXT` d'une instance, par nom Figma. */
-function textesPoses(instance: InstanceNode): Record<string, string> {
-  let lues: ComponentProperties = {};
-  try { lues = champDuNoeud<ComponentProperties>(instance, 'componentProperties') ?? {}; } catch { lues = {}; }
+function textesPoses(instance: InstanceNode, maitres: ReadonlyMap<string, ComponentNode>): Record<string, string> {
   const textes: Record<string, string> = {};
-  for (const [nom, propriete] of Object.entries(lues)) {
+  for (const [nom, propriete] of Object.entries(proprietesDeLInstance(instance, maitres.get(instance.id)))) {
     if (propriete.type === 'TEXT' && typeof propriete.value === 'string') Object.defineProperty(textes, nom, { value: propriete.value, enumerable: true, writable: true, configurable: true });
   }
   return textes;
@@ -210,11 +209,9 @@ function textesPoses(instance: InstanceNode): Record<string, string> {
 
 /** Les booléens et les échanges d'une instance. Un axe ou un texte n'en fait pas partie (§2.4) ; les textes ont leur relevé. */
 function proprietesPosees(instance: InstanceNode, maitres: ReadonlyMap<string, ComponentNode>): Record<string, string | boolean> {
-  let lues: ComponentProperties = {};
-  try { lues = champDuNoeud<ComponentProperties>(instance, 'componentProperties') ?? {}; } catch { lues = {}; }
   const posees: Record<string, string | boolean> = {};
   const poser = (nom: string, valeur: string | boolean) => Object.defineProperty(posees, nom, { value: valeur, enumerable: true, writable: true, configurable: true });
-  for (const [nom, propriete] of Object.entries(lues)) {
+  for (const [nom, propriete] of Object.entries(proprietesDeLInstance(instance, maitres.get(instance.id)))) {
     if (propriete.type === 'BOOLEAN' && typeof propriete.value === 'boolean') poser(nom, propriete.value);
     if (propriete.type !== 'INSTANCE_SWAP') continue;
     // `componentProperties` rend l'identifiant du composant placé, que le contrat ne publie jamais : le nom vient du maître de
@@ -235,10 +232,10 @@ function releverLesProprietes(instance: SceneNode, maitres: ReadonlyMap<string, 
 }
 
 /** Les propriétés `TEXT` posées sur l'occurrence et sur chacune de ses instances exposées. */
-function releverLesTextes(instance: SceneNode): Map<string, Record<string, string>> {
+function releverLesTextes(instance: SceneNode, maitres: ReadonlyMap<string, ComponentNode>): Map<string, Record<string, string>> {
   const textes = new Map<string, Record<string, string>>();
   if (instance.type !== 'INSTANCE') return textes;
-  for (const porteuse of [instance, ...instancesExposees(instance)]) textes.set(porteuse.id, textesPoses(porteuse));
+  for (const porteuse of [instance, ...instancesExposees(instance)]) textes.set(porteuse.id, textesPoses(porteuse, maitres));
   return textes;
 }
 
@@ -604,7 +601,7 @@ async function releverUneOccurrence(
     pertes: pertesDesSlotsRemplis(instance, piece, remplis, chemins),
     pertesDeValeur,
     instance,
-    textes: releverLesTextes(instance),
+    textes: releverLesTextes(instance, contexte.maitres),
     typographie: typographie.typographyByComponent.get(racine) ?? [],
     stylesDeTexte: typographie.textStyles,
     effets: effets.usesByComponent.get(racine) ?? [],

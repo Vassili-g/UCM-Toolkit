@@ -281,9 +281,7 @@ export function gridItemProperties(parent: SceneNode, child: SceneNode): GridPla
  * droite se rend en haut à gauche.
  */
 export function layoutConstraints(node: SceneNode): LayoutConstraints | null {
-  const constraints = asPropertyBag(node).constraints as
-    | { horizontal?: unknown; vertical?: unknown }
-    | undefined;
+  const constraints = champDuNoeud<{ horizontal?: unknown; vertical?: unknown } | undefined>(node, 'constraints');
   if (!constraints) return null;
 
   const horizontal = ({
@@ -351,7 +349,7 @@ function mesure(value: unknown): number | null {
  * deux champs décrivent le même modèle.
  */
 export function rotationDegrees(node: SceneNode): `${number}deg` | null {
-  const rotation = mesure(asPropertyBag(node).rotation);
+  const rotation = mesure(champDuNoeud(node, 'rotation'));
   if (rotation === null || Math.abs(rotation) <= ROTATION_NEUTRE) return null;
   return `${arrondi(-rotation)}deg`;
 }
@@ -491,7 +489,7 @@ const axePrincipal = (node: SceneNode): 'horizontal' | 'vertical' => (champDuNoe
 
 /** Vrai quand un quart de tour couche le calque : sa largeur occupe la hauteur de son parent. */
 function estTourneDUnQuart(node: SceneNode): boolean {
-  const rotation = mesure(asPropertyBag(node).rotation);
+  const rotation = mesure(champDuNoeud(node, 'rotation'));
   return rotation !== null && Math.abs(Math.abs(rotation % 180) - 90) <= ROTATION_NEUTRE;
 }
 
@@ -519,8 +517,7 @@ export function menuDeDimensionnement(
   node: SceneNode,
   parent?: SceneNode,
 ): { horizontal: unknown; vertical: unknown } {
-  const values = asPropertyBag(node);
-  const menu = { horizontal: values.layoutSizingHorizontal, vertical: values.layoutSizingVertical };
+  const menu = { horizontal: champDuNoeud(node, 'layoutSizingHorizontal'), vertical: champDuNoeud(node, 'layoutSizingVertical') };
   const contenu = suitSonContenu(node);
   const tourne = estTourneDUnQuart(node);
   if (menu.horizontal === 'FIXED' && (tourne ? contenu.height : contenu.width)) menu.horizontal = 'HUG';
@@ -550,12 +547,11 @@ export function menuDeDimensionnement(
  * module reste l'autorité sur le vocabulaire CSS, et fournit ici le repli.
  */
 export function containerSizing(node: SceneNode): ContainerSizing {
-  const values = asPropertyBag(node);
   const cssSizing = (sizing: unknown): AxisSizing =>
     sizing === 'HUG' ? 'fit-content' : 'stretch';
   return {
-    width: cssSizing(values.layoutSizingHorizontal),
-    height: cssSizing(values.layoutSizingVertical),
+    width: cssSizing(champDuNoeud(node, 'layoutSizingHorizontal')),
+    height: cssSizing(champDuNoeud(node, 'layoutSizingVertical')),
   };
 }
 

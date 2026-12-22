@@ -1885,6 +1885,13 @@ let analysesDuDesigner = 0;
 /** L'entrée de session qu'une prélecture a promue en dernier : le clic qui la trouve intacte compte `clicApresPrelecture:repris`. */
 let entreeDeLaPrelecture: EntreeDeSessionDAnalyse | null = null;
 
+/** La trace de la dernière analyse demandée et le nœud de son sujet, que le rapport du composant joint. */
+let derniereTrace: { readonly noeud: string | null; readonly trace: TraceDeMesure } | null = null;
+
+/** Les durées et les comptes de la dernière analyse de ce nœud, ou `undefined` si la dernière analyse a porté sur un autre. */
+export const traceDeLaDerniereAnalyse = (noeud: string): TraceDeMesure | undefined =>
+  (derniereTrace?.noeud === noeud ? derniereTrace.trace : undefined);
+
 /** Les compteurs de la prélecture, versés dans la trace de la première demande mesurée qui suit. */
 const bilanDeLaPrelecture = new Map<Compteur, number>();
 
@@ -2199,15 +2206,17 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
   });
   const ouvrirLaTrace = (): void => {
     ouvrirLaMesure();
-    // Les compteurs d'une prélecture passée n'avaient aucune trace où se poser : la première trace ouverte après elle les reçoit.
+    if (!demande.mesurer) return;
+    // Les compteurs d'une prélecture passée n'avaient aucune trace où se poser : la première demande mesurée après elle les reçoit.
     for (const [nom, n] of bilanDeLaPrelecture) compter(nom, n);
     bilanDeLaPrelecture.clear();
   };
-  if (demande.mesurer) ouvrirLaTrace();
+  // Chaque analyse demandée se mesure : le rapport du composant dit quelle étape a duré. Seule une demande `mesurer` reçoit la trace.
+  if (!enPrelecture) ouvrirLaTrace();
   const importsEnregistres = enregistrerLesImports(demande.capturer === true);
-  let mesureOuverte = demande.mesurer === true;
+  let mesureOuverte = !enPrelecture;
   const noterLaPrelecture = (nom: Compteur): void => {
-    if (mesureOuverte) compter(nom);
+    if (mesureOuverte && demande.mesurer) compter(nom);
     else bilanDeLaPrelecture.set(nom, (bilanDeLaPrelecture.get(nom) ?? 0) + 1);
   };
   let mesureClose: TraceDeMesure | null = null;
@@ -2215,7 +2224,10 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     if (!mesureOuverte) return mesureClose;
     mesureOuverte = false;
     const trace = fermerLaMesure(contenu);
-    if (trace) trace.fin = fin;
+    if (trace) {
+      trace.fin = fin;
+      derniereTrace = { noeud: noeudDuSujet, trace };
+    }
     mesureClose = trace;
     return trace;
   };
@@ -2314,15 +2326,15 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       sansTokens: lecture.sansTokens,
       ...(hotes ? { hotes: hotes.resume } : {}),
     }), 'projection');
-    const contenu = mesureOuverte ? JSON.stringify(sortie) : '';
-    if (mesureOuverte) compter('tailleSortieArchitect', contenu.length);
+    const contenu = mesureOuverte && demande.mesurer ? JSON.stringify(sortie) : '';
+    if (contenu !== '') compter('tailleSortieArchitect', contenu.length);
     const mesure = courant.cloreMesure?.(statut, contenu);
     const envoyee = demande.demande === undefined ? undefined : mesuresEnvoyees.get(demande.demande);
     if (envoyee) {
       envoyee.envois['resultat-final'] = Date.now();
       if (tous.length && envoyee.envois['premiers-constats'] === undefined) envoyee.envois['premiers-constats'] = Date.now();
     }
-    emettre({ type: 'analyse', analyse: identite as IdentiteDAnalyse, ...(demande.demande !== undefined ? { demande: demande.demande } : {}), statut, architecture: libre ? 'libre' : 'ucm', ...(libre && lecture.collections.length > 0 ? { collectionsDesTokens: lecture.collections } : {}), ...sortie, ...(causes.length > 0 ? { causes } : {}), progression: { phase: 'projection', fraction: 1 }, ...(mesure ? { mesure } : {}) });
+    emettre({ type: 'analyse', analyse: identite as IdentiteDAnalyse, ...(demande.demande !== undefined ? { demande: demande.demande } : {}), statut, architecture: libre ? 'libre' : 'ucm', ...(libre && lecture.collections.length > 0 ? { collectionsDesTokens: lecture.collections } : {}), ...sortie, ...(causes.length > 0 ? { causes } : {}), progression: { phase: 'projection', fraction: 1 }, ...(mesure && demande.mesurer ? { mesure } : {}) });
     // Les propositions retirées partent avec les ignorés : sans elles, une nouvelle analyse rendrait la correction ou la question.
     if (releve !== null) {
       const justifications = lireLesJustificationsDesIgnores(contexte.figma);
@@ -2341,11 +2353,9 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
         courant.demande = clic.demande;
         analysesDuDesigner += 1;
         if (courante && identite && memeIdentite(courante.identite, identite)) courante.silencieuse = false;
-        if (clic.mesurer) {
-          ouvrirLaTrace();
-          mesureOuverte = true;
-          etape(phaseCourante);
-        }
+        ouvrirLaTrace();
+        mesureOuverte = true;
+        etape(phaseCourante);
         noterLaPrelecture('clicApresPrelecture:premierPlan');
         if (!identite) return;
         if (clic.mesurer && clic.demande !== undefined) {
@@ -2794,6 +2804,7 @@ export function fermerLaSession(): void {
 /** Pour les tests : oublie l'opération en cours et l'analyse courante. */
 export function reinitialiserLAnalyse(): void {
   operation = null;
+  derniereTrace = null;
   hotesChoisis.clear();
   generation = 0;
   entreeDeLaPrelecture = null;

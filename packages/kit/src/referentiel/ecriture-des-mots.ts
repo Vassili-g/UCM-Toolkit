@@ -31,12 +31,25 @@ export function nombreNegatif(segment: string): string | undefined {
   return /^-\d/u.test(segment) ? segment.slice(1) : undefined;
 }
 
+/** Les segments déjà découpés : les contrôles d'un composant découpent les mêmes noms des milliers de fois, et le résultat ne dépend que du segment. */
+const DECOUPAGES_MEMORISES_MAX = 20_000;
+const decoupages = new Map<string, readonly string[]>();
+
 /**
  * Découpe un segment, sans deviner les mots d'une forme soudée absente du registre. Une forme soudée que le registre connaît (`fontfamily`)
  * se coupe où qu'elle soit : seule (`fontfamily`) ou jointe à d'autres mots (`fontfamily-thin`), sans quoi le renommage vers `font-family`
- * ne la reconnaîtrait que seule (E14, S5).
+ * ne la reconnaîtrait que seule (E14, S5). Le tableau rendu est une copie, que l'appelant peut modifier.
  */
 export function decouperSegment(segment: string): string[] {
+  const connus = decoupages.get(segment);
+  if (connus) return [...connus];
+  const mots = calculerLeDecoupage(segment);
+  if (decoupages.size >= DECOUPAGES_MEMORISES_MAX) decoupages.clear();
+  decoupages.set(segment, mots);
+  return [...mots];
+}
+
+function calculerLeDecoupage(segment: string): string[] {
   const nombre = nombreNegatif(segment);
   if (nombre !== undefined) return [MOT_DU_NOMBRE_NEGATIF, ...decouperSegment(nombre)];
   return frontieres(segment).split(/[-_\s\0]+/u).filter(Boolean).flatMap((mot) => {

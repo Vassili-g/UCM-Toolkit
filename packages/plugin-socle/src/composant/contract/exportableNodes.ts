@@ -18,6 +18,9 @@ import type { ComposedDependency } from '@ucm-kit/core/format';
 import { noter, phraseDe, pointDe, pousserNote, sujet } from './localisation';
 import type { PointACorriger, Sujet } from './localisation';
 
+/** Le parent d'un calque, lu une fois par portée : chaque parcours remonte les mêmes ancêtres. */
+const parentDe = (node: BaseNode): BaseNode | null => champDuNoeud<BaseNode | null>(node, 'parent');
+
 /** Vrai si la visibilité peut changer via l'API publique ou un mode de variable. */
 function hasDynamicVisibility(node: SceneNode): boolean {
   return Boolean(champDuNoeud<SceneNode['componentPropertyReferences']>(node, 'componentPropertyReferences')?.visible)
@@ -98,20 +101,28 @@ export type ComposedInstances = ReadonlyMap<string, ComposedDependency> & {
   readonly contenusCoupes?: ReadonlySet<string>;
 };
 
+/** Les copies rendues par `avecArretAuxPieces`, par relevé d'origine, avec ses deux tailles : un relevé complété depuis se recopie. */
+const relevesAvecArret = new WeakMap<ComposedInstances, { readonly releve: ComposedInstances; readonly pieces: number; readonly entrees: number }>();
+
 /**
  * Le même relevé, où chaque pièce arrête le parcours comme une dépendance : ses descendants sortent du
  * parcours de l'hôte, elle compte comme une information, et elle n'est jamais une dépendance. C'est la
  * forme 15.0 de l'hôte. Sans pièce, le relevé lui-même, inchangé.
  *
  * La copie a sa propre identité de contenu : la mémoire des parcours (`porteeDAnalyse.ts`) ne confond
- * pas ses parcours avec ceux du relevé qui descend dans les pièces.
+ * pas ses parcours avec ceux du relevé qui descend dans les pièces. Elle est gardée avec le relevé : chaque
+ * étape de l'analyse la demande, et la mémoire des parcours reconnaît la même table sans en comparer le contenu.
  */
 export function avecArretAuxPieces(composed: ComposedInstances): ComposedInstances {
   const pieces = composed.piecesInternes;
   if (!pieces || pieces.size === 0) return composed;
+  const garde = relevesAvecArret.get(composed);
+  if (garde && garde.pieces === pieces.size && garde.entrees === composed.size) return garde.releve;
   const arret = new Map(composed);
   for (const [id, cle] of pieces) arret.set(id, { component: cle, figmaLayer: cle });
-  return Object.assign(arret, { piecesInternes: pieces, arretAuxPieces: true as const });
+  const releve = Object.assign(arret, { piecesInternes: pieces, arretAuxPieces: true as const });
+  relevesAvecArret.set(composed, { releve, pieces: pieces.size, entrees: composed.size });
+  return releve;
 }
 
 /** Vrai si cette instance est une pièce où le relevé `avecArretAuxPieces` arrête le parcours. */
@@ -205,12 +216,12 @@ export function nearestAncestorIn(
 export function* nearestAncestorInParEtapes(node: SceneNode, root: SceneNode, composed: ComposedInstances): Generator<void, ComposedDependency | null> {
   if (composed.size === 0) return null;
 
-  let current: BaseNode | null | undefined = node.parent;
+  let current: BaseNode | null | undefined = parentDe(node);
   while (current && current !== root) {
     yield;
     const dependency = composed.get(current.id);
     if (dependency) return dependency;
-    current = current.parent;
+    current = parentDe(current);
   }
   return null;
 }
@@ -305,7 +316,7 @@ function* releverLesNodesParEtapes(root: SceneNode, warnings: string[], composed
     while (parent && !etats.has(parent)) {
       yield;
       chemin.push(parent);
-      parent = parent.parent;
+      parent = parentDe(parent);
     }
     let etat = parent ? etats.get(parent)! : visible;
     while (chemin.length > 0) {
@@ -324,7 +335,7 @@ function* releverLesNodesParEtapes(root: SceneNode, warnings: string[], composed
   for (const node of descendants) {
     yield;
     // L'instance composée elle-même n'est pas élaguée : seul son contenu l'est.
-    if ((yield* etatDe(node.parent)).composed) continue;
+    if ((yield* etatDe(parentDe(node))).composed) continue;
 
     const hidden = (yield* etatDe(node)).hidden;
     if (!hidden) {
@@ -377,7 +388,7 @@ export function* contientUneInstanceRendueParEtapes(racine: SceneNode): Generato
     while (courant && courant !== racine) {
       yield;
       if (isStaticallyHidden(courant as SceneNode)) { masque = true; break; }
-      courant = courant.parent;
+      courant = parentDe(courant);
     }
     if (!masque) return true;
   }

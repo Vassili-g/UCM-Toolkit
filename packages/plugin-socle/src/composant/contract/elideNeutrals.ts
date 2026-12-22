@@ -127,25 +127,29 @@ export function* elideNeutralsParEtapes<T>(value: T, path: string | readonly str
   return yield* elider(value, segmentsDe(path));
 }
 
+/** Vrai pour une valeur sans contenu à élider : tout sauf un objet ou un tableau. */
+const estSimple = (value: unknown): boolean => value === null || typeof value !== 'object';
+
+/**
+ * Une étape par objet ou tableau. Une valeur simple se recopie sans générateur ni chemin : un contrat en porte des dizaines de milliers,
+ * et le moteur du sandbox interprète chaque appel.
+ */
 function* elider<T>(value: T, segments: readonly string[]): Generator<void, T> {
   yield;
+  if (estSimple(value)) return value;
   if (Array.isArray(value)) {
     const result = new Array(value.length);
     for (let rang = 0; rang < value.length; rang += 1) {
-      yield;
-      if (rang in value) result[rang] = yield* elider(value[rang], segments);
+      if (rang in value) result[rang] = estSimple(value[rang]) ? value[rang] : yield* elider(value[rang], segments);
     }
     return result as T;
   }
-  if (value === null || typeof value !== 'object') return value;
   const result: Record<string, unknown> = {};
   for (const key of Object.keys(value as object)) {
-    yield;
     const item = (value as Record<string, unknown>)[key];
-    const chemin = [...segments, key];
-    if (isNeutral(item) && !estProtege(chemin)) continue;
+    if (isNeutral(item) && !estProtege([...segments, key])) continue;
     Object.defineProperty(result, key, {
-      value: yield* elider(item, chemin),
+      value: estSimple(item) ? item : yield* elider(item, [...segments, key]),
       enumerable: true,
       writable: true,
       configurable: true,
