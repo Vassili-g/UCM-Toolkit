@@ -99,8 +99,13 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
 
 ## Étape 7. Vérification et publication
 
-- [ ] 7.1 Rejeu des deux exports de la library de référence : comptes par genre avant et après, nombre de gestes du designer avant et après (case 2.1), aucune correction fausse, une library inventée sans défaut sans constat.
+- [x] 7.1 (d8db4bf4) Rejeu des deux exports de la library de référence : comptes par genre avant et après, nombre de gestes du designer avant et après (case 2.1), aucune correction fausse, une library inventée sans défaut sans constat.
   - Dépend de : étapes 1 à 6. Agent : `verificateur` pour les commandes, la conversation principale pour le jugement.
+  - Rapport du 19 décembre, version 3 (340 constats, 48 corrections) : 341 constats et 278 corrections avec les mêmes déclarations. Les 461 constats et 433 corrections viennent de l'association des dossiers aux modes, qui remplace 108 cartes C95 par 228 champs à lier.
+  - Gestes : 475 au départ, 173 avec les déclarations du rapport, 127 avec les associations pré-remplies, dont 28 réponses pour les champs de style à plusieurs candidats. L'analyse en visait 91.
+  - Corrections : un calcul écrit sans le kit compare les valeurs. Aucune correction cochée d'avance ne change le rendu. Les 150 liaisons de styles proposées ont la valeur du champ. Les 135 corrections qui changent le rendu arrivent décochées.
+  - Exports, avec déclarations : 257 constats puis 174 sur le relevé, 1 438 puis 410 sur l'export de l'Exporter (18 et 22 décembre).
+  - Une library inventée sans défaut rend 0 constat ; un défaut posé en rend 1.
 - [ ] 7.2 Publication du kit, de la CLI et de l'adaptateur (skill `publier-paquets`), puis `npm run build:plugin -- architect`.
   - Dépend de : 7.1. Agent : la conversation principale.
 - [ ] 7.3 (mainteneur) Recette dans Figma sur la library de référence.
