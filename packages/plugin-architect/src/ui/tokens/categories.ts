@@ -96,10 +96,10 @@ export function lireLesCategories({ nomenclature, constats, corrections, noms, p
 
   const questions = new Set(constats.filter((constat) => constat.question).map(({ id }) => id));
   for (const constat of constats.filter(estUnConstatDeStyle)) ajouter(categorieDuStyle(constat), { sorte: 'style', constat, estUneQuestion: false });
-  for (const constat of lireLesConstats(constats, noms)) {
+  for (const constat of lireLesConstats(constats, noms, true)) {
     ajouter(constat.groupe, { sorte: 'constat', constat, estUneQuestion: questions.has(constat.id) });
   }
-  const lues = lireLesCorrections(corrections, noms, constats);
+  const lues = lireLesCorrections(corrections, noms, constats, true);
   for (const correction of lues.variables) ajouter('manquantes', { sorte: 'correction', correction, estUneQuestion: false });
   for (const correction of lues.crans) ajouter('crans', { sorte: 'correction', correction, estUneQuestion: false });
   for (const correction of lues.modes) ajouter(correction.groupe ?? 'modes', { sorte: 'correction', correction, estUneQuestion: false });

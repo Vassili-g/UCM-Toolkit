@@ -104,3 +104,11 @@ test('R6 garde les champs sans candidat et liste les variables ambiguës dans la
   assert.equal(carte.tete.gabarit, 'question');
   assert.deepEqual(erreursDeCarte(carte), []);
 });
+
+test('R6 Configuration associe un dossier à un mode sans égard à la casse, et choisit la collection qui nomme le plus de dossiers', async () => {
+  const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
+  b.recevoir({ jeux: [{ nom: 'Titre', dossiers: ['PETIT', 'Moyen'], nombre: 2, gardees: 0 }], choixDesJeux: { champs: [], espaces: false, exceptions: [] },
+    collectionsDesModes: [{ cle: 't', nom: 'Teintes', modes: [{ id: 'est', nom: 'est' }, { id: 'ouest', nom: 'ouest' }] }, ...catalogue.collections.map(({ cle, nom, modes }) => ({ cle, nom, modes }))] });
+  const demande = envoyes.filter(e => JSON.stringify(e).includes('ranger-modes-des-jeux')).at(-1) as { demande?: unknown } | undefined;
+  assert.ok(JSON.stringify(demande).includes(JSON.stringify([{ dossier: 'PETIT', collection: 'c', mode: 'petit' }, { dossier: 'Moyen', collection: 'c', mode: 'moyen' }])));
+});

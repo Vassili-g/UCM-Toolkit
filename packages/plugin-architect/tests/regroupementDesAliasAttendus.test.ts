@@ -14,6 +14,7 @@ import { monterAFaire } from '../src/ui/structure/aFaire';
 import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure, entreesDAliasAttendus, grouperLesAliasAttendus } from '../src/ui/structure/carte';
 import { monterLesCorrections } from '../src/ui/structure/corrections';
 import { GROUPES_DES_CARTES, lireLesConstats, lireLesCorrections, type Noms } from '../src/ui/structure/lecture';
+import { lireLesCategories } from '../src/ui/tokens/categories';
 import { creerHoteDeCartes } from '../src/ui/virtualisation';
 import { casesDeLignes } from './outils/casesDeLignes';
 import { collection, modes, variable } from './outils/cataloguesDAlias';
@@ -149,4 +150,12 @@ test('deux règles différentes ne se regroupent pas, même avec les mêmes mode
   const constats = controlerLesAliasAttendus(catalogue([dansLesDeuxModes('a', 'fond/a', ROSE), dansLesDeuxModes('b', 'fond/b', ROSE)]), [regle, regleSansType]);
   assert.equal(constats.length, 4);
   assert.equal(lireLesConstats(constats, NOMS, true).length, 2, 'une carte par règle');
+});
+
+test('le nombre d’une catégorie est celui des cartes regroupées', () => {
+  const lu = catalogue([dansLesDeuxModes('a', 'fond/a', ROSE), dansLesDeuxModes('b', 'fond/b', ROSE), dansLesDeuxModes('c', 'fond/c', BLEU), dansLesDeuxModes('d', 'fond/d', BLEU)]);
+  const constats = controlerLesAliasAttendus(lu, [regle]);
+  const categories = lireLesCategories({ nomenclature: null, constats, corrections: constats.flatMap((constat) => constat.corrections ?? []), noms: NOMS, partielle: false, horsUcm: true });
+  assert.equal(constats.length, 4);
+  assert.equal(categories.find(({ id }) => id === 'alias')!.nombre, 2, 'une carte sans correction pour deux variables, une carte de corrections pour deux autres');
 });

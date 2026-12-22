@@ -102,7 +102,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
 - [x] 7.1 (d8db4bf4) Rejeu des deux exports de la library de référence : comptes par genre avant et après, nombre de gestes du designer avant et après (case 2.1), aucune correction fausse, une library inventée sans défaut sans constat.
   - Dépend de : étapes 1 à 6. Agent : `verificateur` pour les commandes, la conversation principale pour le jugement.
   - Rapport du 19 décembre, version 3 (340 constats, 48 corrections) : 341 constats et 278 corrections avec les mêmes déclarations. Les 461 constats et 433 corrections viennent de l'association des dossiers aux modes, qui remplace 108 cartes C95 par 228 champs à lier.
-  - Gestes : 475 au départ, 173 avec les déclarations du rapport, 127 avec les associations pré-remplies, dont 28 réponses pour les champs de style à plusieurs candidats. L'analyse en visait 91.
+  - Gestes : 475 au départ, 173 avec les déclarations du rapport, 127 avec les associations des dossiers aux modes, dont 28 réponses pour les champs de style à plusieurs candidats. L'analyse en visait 91. Le chiffre de 127 était faux pour le plugin : le rejeu ignorait la casse, le plugin non, et aucune association ne se faisait (8.1).
   - Corrections : un calcul écrit sans le kit compare les valeurs. Aucune correction cochée d'avance ne change le rendu. Les 150 liaisons de styles proposées ont la valeur du champ. Les 135 corrections qui changent le rendu arrivent décochées.
   - Exports, avec déclarations : 257 constats puis 174 sur le relevé, 1 438 puis 410 sur l'export de l'Exporter (18 et 22 décembre).
   - Une library inventée sans défaut rend 0 constat ; un défaut posé en rend 1.
@@ -111,3 +111,19 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
 - [ ] 7.3 (mainteneur) Recette dans Figma sur la library de référence.
   - Dépend de : 7.2. Agent : le mainteneur.
   - Reprend les recettes 3.5 et 6.2 de P46, archivée le 19 décembre : sur un fichier déclaré en structure libre et relié à la library du client, analyser Button, appliquer, puis vérifier quelques variantes ; relire le mode Tokens d'une library en structure libre (règle d'alias à plusieurs cibles, cartes alias-attendu groupées par modes, couleur transparente dans Valeurs).
+
+## Étape 8. Retours de la recette du 22 décembre
+
+Le rapport du 22 décembre rend 341 constats. Le compteur affichait 321 et l'écran dessinait 177 cartes. Chaque constat a été relu avec ses valeurs, dans `_local/p58/recette-7.1/`. Les mesures ci-dessous portent sur ce rapport.
+
+- [x] 8.1 Association d'un dossier à un mode sans égard à la casse (`PETIT` suit `petit`), pour les jeux de styles et les règles d'alias. La collection proposée est celle qui nomme le plus de dossiers. Test : `modesDesJeux.test.ts`.
+- [x] 8.2 Le nombre d'une catégorie compte les cartes regroupées. Le compteur passe de 321 à 177. Test : `regroupementDesAliasAttendus.test.ts`.
+- [ ] 8.3 Une règle d'alias ne juge pas un dossier où aucune variable ne la suit, quand les autres dossiers la suivent. 28 constats injustes : les 28 mesures de texte ne citent jamais la collection des tailles, alors que 179 des 195 autres mesures la citent. Le seuil et le geste du designer sont à fixer dans la maquette 8.9.
+- [ ] 8.4 Une valeur saisie dans un seul mode, quand tous les autres modes citent la même variable. De même valeur, cette variable devient la correction cochée (4 constats). De valeur différente, elle est proposée décochée, et la correction actuelle vers une couleur de même valeur n'arrive plus cochée (47 constats, dont un mode de marque resté blanc : fond, bordure et texte y sont blancs). Une seule carte par mode.
+- [ ] 8.5 Un alias qui saute une collection reçoit la variable intermédiaire qui cite la même cible, quand elle est unique. Même rendu, correction cochée (9 constats entiers, 1 en partie).
+- [ ] 8.6 Un alias saisi dans un seul mode suit la paire de groupes déclarée : l'autre mode cite `sombre/x`, celui-ci doit citer `clair/x`. Même rendu dans chaque mode de la cible, correction cochée (10 constats) ; rendu différent, décochée (2 constats).
+- [ ] 8.7 Entre deux variables de même valeur, celle que la collection cite déjà l'emporte quand elle est la seule citée (6 questions : 55 alias vers l'une, 0 vers l'autre). Un nombre qui n'est pas une dimension ne se distingue pas d'une taille (1 constat, un nombre de colonnes) : une correction sur une variable à tous les scopes, dont aucune voisine du dossier ne suit la règle, arrive décochée.
+- [ ] 8.8 Champs de style : la taille et l'interligne se départagent par leur dossier commun, sans lire un nom (22 des 28 réponses). Les jeux qui visent les mêmes variables forment une seule carte (36 cartes deviennent 13). Un champ sans variable le dit sur la carte (6 jeux). Les styles d'ombre en dur sur le même champ forment une carte (4 deviennent 1).
+- [ ] 8.9 Maquette de la page Library : les réglages et leurs effets, sans la liste des jeux, avec la seule ligne d'association utile. L'association se fait dès l'analyse, sans ouvrir la page.
+- [ ] 8.10 `alias-entre-groupes` : une correction de même rendu dans chaque mode arrive cochée (5 des 41 variables). Les 36 autres restent un choix du designer.
+- [ ] 8.11 Rejeu du rapport par le plugin seul, sans règle écrite dans le script de mesure, puis version et publication.

@@ -87,6 +87,12 @@ function poserLaCollection(ligne: LigneDeCollection, collection: Pick<Collection
   ligne.detail.textContent = detail;
 }
 
+/** Le mode qu'un dossier nomme, sans égard à la casse ni aux espaces de bord : `XS-S` suit `xs-s`. Le nom exact passe d'abord. */
+const modeDuDossier = <M extends { readonly nom: string }>(modes: readonly M[], dossier: string): M | undefined => {
+  const nu = (nom: string): string => nom.trim().toLowerCase();
+  return modes.find(m => m.nom === dossier) ?? modes.find(m => nu(m.nom) === nu(dossier));
+};
+
 /** Monte la page Configuration dans le conteneur de la coquille. */
 export function monterConfiguration(coquille: Coquille, collerUnePreparation: () => void = () => {}): ConfigurationMontee {
   const { frontiere } = coquille;
@@ -705,7 +711,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     const dossiers = [...new Set((jeuxProposes ?? []).flatMap(j => j.dossiers))];
     modesDesJeux.hidden = dossiers.length === 0 || collectionsDesModes.length === 0;
     const collection = collectionsDesModes.find(c => c.cle === (choixDesJeux.modesDesDossiers?.[0]?.collection ?? collectionDesModes))
-      ?? [...collectionsDesModes].sort((a, b) => b.modes.filter(m => dossiers.includes(m.nom)).length - a.modes.filter(m => dossiers.includes(m.nom)).length)[0];
+      ?? [...collectionsDesModes].sort((a, b) => dossiers.filter(d => modeDuDossier(b.modes, d)).length - dossiers.filter(d => modeDuDossier(a.modes, d)).length)[0];
     if (!collection) return;
     collectionDesModes = collection.cle;
     const titre = document.createElement('p'); titre.className = 'field-help config-sous-titre'; titre.textContent = T.modesDesJeux;
@@ -713,7 +719,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     const regle = document.createElement('label'); regle.className = 'config-ligne';
     const coche = document.createElement('input'); coche.type = 'checkbox';
     const proposes = dossiers.flatMap(dossier => {
-      const mode = collection.modes.find(m => m.nom === dossier);
+      const mode = modeDuDossier(collection.modes, dossier);
       return mode ? [{ dossier, collection: collection.cle, mode: mode.id }] : [];
     });
     coche.checked = choixDesJeux.modesDesDossiers === undefined ? proposes.length > 0 : choixDesJeux.modesDesDossiers.length > 0;
@@ -732,7 +738,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
       collectionDesModes = select.value;
       const choisie = collectionsDesModes.find(c => c.cle === select.value)!;
       envoyer(dossiers.flatMap(dossier => {
-        const mode = choisie.modes.find(m => m.nom === dossier);
+        const mode = modeDuDossier(choisie.modes, dossier);
         return mode ? [{ dossier, collection: choisie.cle, mode: mode.id }] : [];
       }));
       poserLesModes();
@@ -835,7 +841,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     const associationsProposees = (r: RegleDAlias): { dossier: string; mode: string }[] => {
       const modes = collectionsDesModes.find(c => c.nom === r.source)?.modes ?? [];
       const dossiers = (message.dossiersDesAlias ?? []).find(d => memeRegle(d, r))?.dossiers ?? [];
-      return dossiers.flatMap(d => { const mode = modes.find(m => m.nom === d.split('/').at(-1))?.id; return mode ? [{ dossier: d, mode }] : []; });
+      return dossiers.flatMap(d => { const mode = modeDuDossier(modes, d.split('/').at(-1)!)?.id; return mode ? [{ dossier: d, mode }] : []; });
     };
     // Ce que la section montre est ce qui est rangé : une proposition se range à son premier affichage, et le designer la change par la liste.
     let proposeesARanger = false;
