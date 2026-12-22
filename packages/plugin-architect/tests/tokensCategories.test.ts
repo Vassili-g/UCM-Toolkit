@@ -28,7 +28,7 @@ function donneesDe(id: string): DonneesDesCategories {
     if (message?.type === 'releve') releve = message.releve;
   }
   const collections = new Map(releve?.collections.map(({ id: cle, nom }) => [cle, nom]));
-  const noms = new Map(releve?.variables.map(({ id: cle, nom, collection }) => [cle, `${collections.get(collection)}/${nom}`]));
+  const noms = new Map(releve?.variables.flatMap(({ id, cle, nom, collection }) => { const entier = `${collections.get(collection)}/${nom}`; return [[id, entier], ...(cle === null ? [] : [[cle, entier] as const])] as const; }));
   return {
     nomenclature, constats, corrections, partielle: false,
     noms: { nom: (cle) => noms.get(cle) ?? null, cle: (nom) => [...noms].find(([, entier]) => entier === nom)?.[0] ?? null },

@@ -21,7 +21,7 @@ Plugin UCM Architect : ucm-architect-plugin, privé, lecture et corrections apr�
 - catalogue.ts : catalogue de référence du mode Composant (`repliSurLeFichier` dit qu'il se lit dans le fichier faute de library lisible) : library lue par noms (en structure libre, toutes ses collections sans rôle, `architecture: 'libre'`), valeurs lues par identifiant quand le relevé le donne, sinon importées par clé (avec leurs cibles d'alias et les modes de leurs collections), variables du fichier (une collection dont un membre manque aux variables lues, ou lue par ses seules cibles d'alias, porte `lectureEnPartie`) ; `fondDeLaPageDuThemeClair` lit `elevation/page` du mode Light du thème en `#RRGGBB` ; `catalogueDeFigma` (dans `sandbox/analyse.ts`) y joint `librariesActives`, les collections et variables que `teamLibrary` rend, pour C86 ; `chargerLesTaillesLibres` complète les FLOAT par identifiant connu sans import, avec un plafond de 200 lectures, alias compris
 - modele.ts : relevé sérialisable : collections, modes, extensions, valeurs typées, lectures manquées
 - groupes.ts : arbre des groupes, des seuls segments `/` des noms Figma
-- indexation.ts : index d'identité, familles de collections et références inverses par mode
+- indexation.ts : index d'identité (identifiant, clé Figma, nom entier), familles de collections et références inverses par mode
 - resolution.ts : chaîne explicative dans un contexte de modes, et sa mémoire
 - diagnostics.ts : chaînes qui n'aboutissent pas, regroupées par cause
 - copie.ts : formats de copie et leur précision

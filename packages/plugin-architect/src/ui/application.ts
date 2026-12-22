@@ -4,14 +4,16 @@
  * geste, sans modifier l'état elles-mêmes.
  */
 import { clesDesAncetres, segmentsDeGroupe, type NoeudDeGroupe } from '../groupes';
+import { identifiantDe } from '../indexation';
 import { TAILLE_COMPOSANT_PANNEAU_OUVERT, TAILLE_ETROITE, type Disposition } from '../fenetre';
 import type { Preferences } from '../preferences';
 import { contexteDeColonne, type Resultat } from '../resolution';
+import type { VariableRelevee } from '../modele';
 import type { IntentionDAnalyse } from '../messages/analyse';
 import type { Constat } from '../messages/commun';
 import type { MessageDeRapport } from '../messages/rapport';
 import { analyseApplicable, selectionPermise, calculEnCours, noterLEnvoi, noterLaDemandeDAnalyse, demandeDAnalyseEnCours, selectionSurLAnalyse } from './composant/analyse';
-import type { Etat, Filtres } from './etat';
+import { FILTRES_PAR_DEFAUT, passeLesFiltres, type Etat, type Filtres } from './etat';
 import { PREFIXE_TERME, retenirLesFormes } from './recherche/requete';
 import { versSandbox } from './pont';
 
@@ -55,6 +57,7 @@ export interface Application {
   inspecter(variable: string): void;
   /** Ferme la fiche ; la ligne choisie du tableau perd son fond. */
   fermerLaFiche(): void;
+  /** Montre la variable, désignée par son identifiant ou sa clé Figma, dans le tableau ; les filtres qui la masquent reviennent à leur défaut. */
   suivre(variable: string): void;
   ouvrirGroupe(collection: string, segments: readonly string[]): void;
   basculerRepli(cle: string): void;
@@ -144,6 +147,17 @@ export interface Branchements {
 export const DELAI_DU_RAPPORT_DE_TOKENS_MS = 120_000;
 export const DELAI_DU_RAPPORT_DU_COMPOSANT_MS = 120_000;
 
+/** Les filtres courants, chacun de ceux qui masquent la variable revenu à son défaut. */
+function filtresQuiMontrent(etat: Etat, variable: VariableRelevee): Filtres {
+  const { filtres } = etat.position;
+  const masque = (nom: keyof Filtres): boolean => !passeLesFiltres({ ...etat, position: { ...etat.position, filtres: { ...FILTRES_PAR_DEFAUT, [nom]: filtres[nom] } } }, variable);
+  return {
+    type: masque('type') ? FILTRES_PAR_DEFAUT.type : filtres.type,
+    nature: masque('nature') ? FILTRES_PAR_DEFAUT.nature : filtres.nature,
+    provenance: masque('provenance') ? FILTRES_PAR_DEFAUT.provenance : filtres.provenance,
+  };
+}
+
 export function creerApplication(etat: Etat, branchements: () => Branchements): Application {
   let compteur = 0;
   let rapportAttendu: { readonly demande: number; readonly auRetour: (capture: string | null) => void; readonly minuterie: ReturnType<typeof setTimeout> } | null = null;
@@ -180,16 +194,17 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       app.rendre(['table', 'fiche', 'vue', 'barre']);
     },
     suivre(cible) {
-      const variable = etat.index?.variables.get(cible);
+      const id = etat.index ? identifiantDe(etat.index, cible) : undefined;
+      const variable = id === undefined ? undefined : etat.index!.variables.get(id);
       if (!variable) {
         etat.position = { ...etat.position, inspectee: cible };
         app.rendre();
         return;
       }
       for (const cle of clesDesAncetres(variable)) etat.replies.delete(cle);
-      etat.position = { ...etat.position, collection: variable.collection, groupe: segmentsDeGroupe(variable.nom), recherche: '', inspectee: cible };
+      etat.position = { ...etat.position, collection: variable.collection, groupe: segmentsDeGroupe(variable.nom), recherche: '', filtres: filtresQuiMontrent(etat, variable), inspectee: variable.id };
       app.rendre();
-      branchements().montrerDansLaTable(cible);
+      branchements().montrerDansLaTable(variable.id);
     },
     ouvrirGroupe(collection, segments) {
       etat.position = { ...etat.position, collection, groupe: [...segments], recherche: '' };

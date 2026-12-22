@@ -19,6 +19,8 @@ export interface ReferenceEntrante {
 export interface Index {
   readonly releve: Releve;
   readonly variables: ReadonlyMap<string, VariableRelevee>;
+  /** La clé Figma de chaque variable qui en a une, vers son identifiant : le kit nomme une variable par sa clé. */
+  readonly parCle: ReadonlyMap<string, string>;
   readonly collections: ReadonlyMap<string, CollectionRelevee>;
   /** La collection qui déclare chaque mode. */
   readonly collectionDuMode: ReadonlyMap<string, string>;
@@ -31,6 +33,7 @@ export interface Index {
 
 export function indexer(releve: Releve): Index {
   const variables = new Map(releve.variables.map((variable) => [variable.id, variable]));
+  const parCle = new Map(releve.variables.flatMap((variable) => (variable.cle === null ? [] : [[variable.cle, variable.id] as const])));
   const collections = new Map(releve.collections.map((collection) => [collection.id, collection]));
   const collectionDuMode = new Map<string, string>();
   const membres = new Map<string, Set<string>>();
@@ -58,7 +61,36 @@ export function indexer(releve: Releve): Index {
     }
   }
   const manquees = new Map(releve.manquees.map((manquee) => [manquee.id, manquee]));
-  return { releve, variables, collections, collectionDuMode, membres, manquees, entrantes };
+  return { releve, variables, parCle, collections, collectionDuMode, membres, manquees, entrantes };
+}
+
+/** L'identifiant d'une variable désignée par sa clé Figma ou par son identifiant ; `undefined` quand le relevé ne la connaît pas. */
+export function identifiantDe(index: Index, cible: string): string | undefined {
+  return index.variables.has(cible) ? cible : index.parCle.get(cible);
+}
+
+/** Le nom entier d'une variable : sa collection, puis son nom. */
+export function nomEntier(index: Index, variable: VariableRelevee): string {
+  const collection = index.collections.get(variable.collection);
+  return collection ? `${collection.nom}/${variable.nom}` : variable.nom;
+}
+
+/** Une table par index, bâtie au premier appel : un relevé qui n'en demande aucune ne la paie pas. */
+const nomsEntiers = new WeakMap<Index, ReadonlyMap<string, string>>();
+
+/** L'identifiant de la variable qui porte ce nom entier ; à noms égaux, la première du relevé. */
+export function identifiantDuNom(index: Index, nom: string): string | undefined {
+  let table = nomsEntiers.get(index);
+  if (!table) {
+    const bati = new Map<string, string>();
+    for (const variable of index.variables.values()) {
+      const entier = nomEntier(index, variable);
+      if (!bati.has(entier)) bati.set(entier, variable.id);
+    }
+    nomsEntiers.set(index, bati);
+    table = bati;
+  }
+  return table.get(nom);
 }
 
 /** La famille d'une collection : la racine de sa chaîne d'extensions, ou elle-même. */

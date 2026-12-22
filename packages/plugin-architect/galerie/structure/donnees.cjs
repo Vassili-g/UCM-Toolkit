@@ -69,29 +69,32 @@ function releveDeStructure() {
 /** Le bilan de Nomenclature : 10 + 8 + 66 + 1 renommages, trois questions. */
 const bilanDeStructure = { ...bilans.travail, groupes: [{ ...bilans.travail.groupes[0], variables: 10 }, ...bilans.travail.groupes.slice(1)] };
 
+/** La clé Figma que le relevé de ces états donne à une variable : le kit cite une variable par sa clé, jamais par son identifiant. */
+const cle = (id) => `cle-${id}`;
+
 const constat = (id, type, faits, plus = {}) => ({ id, code: 'C63', type, famille: 'liaisons', variants: [], layers: [], faits, ...plus });
 const scope = (variable) => ({
-  id: `scope:${variable}`, sorte: 'scope', cible: { variable: `theme:${variable}` }, avant: 'ALL_SCOPES', apres: { nom: 'FRAME_FILL,SHAPE_FILL' },
+  id: `scope:${variable}`, sorte: 'scope', cible: { variable: cle(`theme:${variable}`) }, avant: 'ALL_SCOPES', apres: { nom: 'FRAME_FILL,SHAPE_FILL' },
   aRelire: { regle: 'UCM réserve le dossier surface aux fonds.', avant: 'ALL_SCOPES' },
 });
 const rampe = {
-  id: 'mode:success/vivid/ring', sorte: 'alias-de-mode', cible: { variable: 'theme:success/vivid/ring', mode: 'dark' }, avant: 'brands:success/light/600',
-  apres: { cle: 'brands:success/dark/600', nom: 'success/dark/600' }, aRelire: { axes: { mode: 'Dark' }, regle: 'En Dark, UCM attend le cran 600 de la rampe Dark.', avant: 'brands:success/light/600' },
+  id: 'mode:success/vivid/ring', sorte: 'alias-de-mode', cible: { variable: cle('theme:success/vivid/ring'), mode: 'dark' }, avant: cle('brands:success/light/600'),
+  apres: { cle: cle('brands:success/dark/600'), nom: 'success/dark/600' }, aRelire: { axes: { mode: 'Dark' }, regle: 'En Dark, UCM attend le cran 600 de la rampe Dark.', avant: cle('brands:success/light/600') },
 };
 const CORRECTIONS = [rampe, scope('primary/surface/default'), scope('primary/surface/hover'), scope('info/soft/surface/default')];
 
 const CONSTATS = [
   constat('afaire:alias', 'corriger', {
-    genre: 'alias-supprime', variable: 'theme/info/soft/page/border', cle: 'theme:info/soft/page/border', mode: 'Light',
+    genre: 'alias-supprime', variable: 'theme/info/soft/page/border', cle: cle('theme:info/soft/page/border'), mode: 'Light',
     voisine: 'theme/info/soft/page/foreground', cibleDeLaVoisine: 'brands/info/light/700',
   }),
-  constat('afaire:library', 'corriger', { genre: 'library-inactive', variable: 'theme/success/vivid/ring', cle: 'theme:success/vivid/ring', library: 'Intencial Brands' }),
-  constat('afaire:mode', 'verifier', { genre: 'sans-valeur-en-mode', variable: 'theme/neutral/page/foreground-subtle', cle: 'theme:neutral/page/foreground-subtle', mode: 'Dark' }),
-  constat('afaire:vide', 'verifier', { variable: 'components/button/color/primary/contained/focus/ring', cle: 'components:button/focus/ring', mode: 'Valeur', soeurs: 4 }),
+  constat('afaire:library', 'corriger', { genre: 'library-inactive', variable: 'theme/success/vivid/ring', cle: cle('theme:success/vivid/ring'), library: 'Intencial Brands' }),
+  constat('afaire:mode', 'verifier', { genre: 'sans-valeur-en-mode', variable: 'theme/neutral/page/foreground-subtle', cle: cle('theme:neutral/page/foreground-subtle'), mode: 'Dark' }),
+  constat('afaire:vide', 'verifier', { variable: 'components/button/color/primary/contained/focus/ring', cle: cle('components:button/focus/ring'), mode: 'Valeur', soeurs: 4 }),
   constat('afaire:echelle', 'info', { mode: 'Valeur', valeur: 6, doublons: 2 }, {
-    famille: 'tailles', question: { id: 'afaire:echelle', candidats: [{ cle: 'layout:sizing/1,5', nom: 'sizing/1,5' }, { cle: 'layout:sizing/2', nom: 'sizing/2' }] },
+    famille: 'tailles', question: { id: 'afaire:echelle', candidats: [{ cle: cle('layout:sizing/1,5'), nom: 'sizing/1,5' }, { cle: cle('layout:sizing/2'), nom: 'sizing/2' }] },
   }),
-  constat('afaire:couche', 'corriger', { genre: 'couleur-sans-alias', variable: 'theme/elevation/raised', cle: 'theme:elevation/raised', valeur: '#FFFFFF' }),
+  constat('afaire:couche', 'corriger', { genre: 'couleur-sans-alias', variable: 'theme/elevation/raised', cle: cle('theme:elevation/raised'), valeur: '#FFFFFF' }),
   ...CORRECTIONS.map((correction) => constat(`corrigeable:${correction.id}`, 'corriger', { variable: correction.cible.variable }, { correction })),
 ];
 

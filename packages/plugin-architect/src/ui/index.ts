@@ -12,6 +12,7 @@
 import { createResizeGrip } from 'ucm-plugin-socle/src/ui/ResizeGrip';
 
 import type { Disposition } from '../fenetre';
+import { identifiantDe, identifiantDuNom, nomEntier } from '../indexation';
 import type { PluginMessage } from '../messages';
 import type { MessageDePreparation } from '../messages/preparation';
 import { estMessageDeNomenclature } from '../messages/nomenclature';
@@ -142,14 +143,12 @@ app.renommages = {
 const noms: Noms = {
   mode(collection, id) { return etat.index?.collections.get(collection)?.modes.find((mode) => mode.id === id)?.nom ?? null; },
   nom(cle) {
-    const variable = etat.index?.variables.get(cle) ?? [...(etat.index?.variables.values() ?? [])].find((candidate) => candidate.cle === cle);
-    if (!variable) return null;
-    const collection = etat.index?.collections.get(variable.collection);
-    return collection ? `${collection.nom}/${variable.nom}` : variable.nom;
+    const { index } = etat;
+    const id = index ? identifiantDe(index, cle) : undefined;
+    return index && id !== undefined ? nomEntier(index, index.variables.get(id)!) : null;
   },
   cle(nom) {
-    const trouvee = [...(etat.index?.variables.values() ?? [])].find((variable) => noms.nom(variable.id) === nom);
-    return trouvee?.id ?? null;
+    return (etat.index ? identifiantDuNom(etat.index, nom) : undefined) ?? null;
   },
   rampe: (palette) => rampeDeLaPalette(etat.index, palette),
   modesDe(nom) {
