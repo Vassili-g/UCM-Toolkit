@@ -357,6 +357,7 @@
 
 .cellule-entete:first-child {
   position: sticky;
+  z-index: 1;
   left: 0;
   background: var(--fond-bloc);
 }
@@ -477,6 +478,122 @@
 
 .vide {
   padding: 32px;
+  color: var(--texte-second);
+}
+
+/*
+ * La vue d'un constat (P60) : la puce qui la nomme, les lignes et les cases qu'elle met en avant, les intertitres et les variables à
+ * créer. La teinte est celle de la sélection. Ces règles suivent celles du survol et de la ligne choisie, qu'elles remplacent.
+ */
+.vue-du-constat {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--texte-second);
+  font-size: var(--corps);
+  white-space: nowrap;
+}
+
+.vue-du-constat .puce-filtre {
+  min-width: 0;
+  height: 22px;
+  border: 1px solid var(--texte-marque);
+  background: color-mix(in srgb, var(--texte-marque) 18%, var(--fond));
+}
+
+.vue-du-constat .puce-nom {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.vue-du-constat .puce-x {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+}
+
+.table-ligne.ligne-montree,
+.table-ligne.ligne-montree .cellule-nom {
+  background: color-mix(in srgb, var(--texte-marque) 13%, var(--fond));
+}
+
+.table-ligne.ligne-montree .cellule-nom {
+  box-shadow: inset 3px 0 0 var(--texte-marque);
+}
+
+.cellule-valeur.case-montree {
+  margin: 4px 6px;
+  padding: 0 9px;
+  border: 1px solid var(--texte-marque);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--texte-marque) 18%, var(--fond));
+}
+
+.cellule-entete.mode-montre {
+  box-shadow: inset 0 -2px 0 var(--texte-marque);
+}
+
+.table-ligne.ligne-absente,
+.table-ligne.ligne-absente .cellule-nom {
+  background: color-mix(in srgb, var(--texte-marque) 7%, var(--fond));
+}
+
+.table-ligne.ligne-absente {
+  border: 1px dashed var(--texte-marque);
+  border-left: 0;
+}
+
+.table-ligne.ligne-absente .cellule-nom {
+  box-shadow: inset 3px 0 0 var(--texte-marque);
+}
+
+.ligne-absente .nom-de-token {
+  cursor: default;
+  text-decoration: none;
+}
+
+.mot-absent {
+  color: var(--texte-second);
+  font-size: var(--corps);
+}
+
+.table-ligne.ligne-intertitre {
+  grid-template-columns: 1fr;
+  align-items: center;
+  background: var(--fond-bloc);
+}
+
+/* L'intertitre reste à l'écran quand le tableau défile, et son compte tient dans la largeur visible. */
+.table-corps:has(.ligne-intertitre) {
+  container-type: inline-size;
+}
+
+.intertitre-de-vue {
+  position: sticky;
+  left: 0;
+  display: flex;
+  width: min(488px, 100cqw);
+  align-items: center;
+  gap: 8px;
+  padding: 0 var(--espace-page);
+  font-size: var(--corps);
+  white-space: nowrap;
+}
+
+.intertitre-de-vue > .mention {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.intertitre-de-vue-compte {
+  margin-left: auto;
   color: var(--texte-second);
 }
 

@@ -44,11 +44,13 @@ function banc() {
   poserReleve(etat, releve());
   const rendus: Zone[][] = [];
   const montrees: string[] = [];
+  const annonces: string[] = [];
   const app = creerApplication(etat, () => ({
     rendre: (zones: readonly Zone[]) => rendus.push([...zones]),
     montrerDansLaTable: (variable: string) => montrees.push(variable),
+    direAuLecteur: (texte: string) => annonces.push(texte),
   }) as never);
-  return { etat, app, rendus, montrees };
+  return { etat, app, rendus, montrees, annonces };
 }
 
 const designee = (id: string | null, collection: string, nom: string, modes: string[] = []): VariableDesignee => ({ id, collection, nom, modes });
@@ -181,16 +183,62 @@ test('sans vue, les variables affichées ne changent pas', () => {
   assert.deepEqual(affichees(etat), ['v:a', 'v:b', 'v:n']);
 });
 
-test('voir déplie les ancêtres du lieu et montre la première variable présente', () => {
+test('voir déplie les ancêtres du lieu et laisse le focus à la carte : le tableau défile de lui-même', () => {
   const { etat, app, montrees } = banc();
   const cles = [cleDeGroupe('C2', []), cleDeGroupe('C2', ['texte'])];
   for (const cle of cles) etat.replies.add(cle);
   app.voir('constat:1', de(designee(null, 'C2', 'texte/x'), T));
   assert.equal(etat.replies.has(cles[0]), false);
-  assert.deepEqual(montrees, ['v:t']);
   app.voir('constat:2', dossier('C2', ['texte']));
   assert.equal(etat.replies.has(cles[1]), false);
-  assert.deepEqual(montrees, ['v:t']);
+  // `montrerDansLaTable` pose le focus sur la ligne : une vue ne l'appelle pas.
+  assert.deepEqual(montrees, []);
+});
+
+test('l’ouverture et la fermeture s’annoncent', () => {
+  const { app, annonces } = banc();
+  app.voir('constat:1', de({ ...A, modes: ['C1:Sombre'] }));
+  app.voir('constat:2', de({ ...A, modes: ['C1:Clair', 'C1:Sombre'] }));
+  app.voir('constat:3', de(A));
+  app.voir('constat:4', de(T, B, N));
+  app.voir('constat:5', dossier('C1', ['fond'], ['C1:Clair']));
+  app.voir('constat:6', dossier('C2', []));
+  app.voir('constat:6', dossier('C2', []));
+  assert.deepEqual(annonces, [
+    'Le tableau montre la variable fond/neutre/a, en Sombre.',
+    'Le tableau montre la variable fond/neutre/a, en Clair et Sombre.',
+    'Le tableau montre la variable fond/neutre/a.',
+    'Le tableau montre 3 variables.',
+    'Le tableau montre le dossier fond, en Clair.',
+    'Le tableau montre la collection collection C2.',
+    'Le tableau d’avant est affiché.',
+  ]);
+});
+
+test('l’annonce des variables à créer les nomme sous leur dossier, ou les compte', () => {
+  const { app, annonces } = banc();
+  app.voir('constat:1', de(designee(null, 'C1', 'fond/vif/x')));
+  app.voir('constat:2', de(designee(null, 'C1', 'fond/neutre/x'), designee(null, 'C1', 'fond/neutre/y')));
+  app.voir('constat:3', de(designee(null, 'C1', 'fond/neutre/x'), designee(null, 'C2', 'texte/y')));
+  app.voir('constat:4', de(T, designee(null, 'C1', 'fond/neutre/x')));
+  assert.deepEqual(annonces, [
+    'Le tableau montre le dossier fond. La variable vif/x est à créer.',
+    'Le tableau montre le dossier fond/neutre. 2 variables sont à créer.',
+    'Le tableau montre 2 dossiers. 2 variables sont à créer.',
+    'Le tableau montre 2 variables. La variable fond/neutre/x est à créer.',
+  ]);
+});
+
+test('un nouveau lieu efface l’annonce de la vue qu’il ferme, et rien sans vue', () => {
+  const { app, annonces } = banc();
+  app.ouvrirGroupe('C1', []);
+  app.rechercher('a');
+  assert.deepEqual(annonces, []);
+  for (const geste of [() => app.ouvrirGroupe('C2', []), () => app.rechercher('a'), () => app.suivre('cle:v:t')]) {
+    app.voir('constat:1', de(A));
+    geste();
+    assert.equal(annonces.pop(), '');
+  }
 });
 
 // ---------- Les gestes ----------

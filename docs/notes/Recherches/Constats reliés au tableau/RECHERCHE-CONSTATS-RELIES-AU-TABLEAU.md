@@ -174,6 +174,8 @@ Les modes gardent l'écriture de Figma. Un nom trop long se coupe par des points
 
 ### Annonces
 
+Seuls les lecteurs d'écran disent ces phrases (`direAuLecteur`). À l'écran, la puce porte déjà cette information, et le bandeau de `annoncer` couvrirait les cartes.
+
 - À l'ouverture : « Le tableau montre la variable primary/ring. », « Le tableau montre la variable primary/ring, en dark. », « Le tableau montre 6 variables. », « Le tableau montre le dossier tertiary. », « Le tableau montre 11 dossiers. », « Le tableau montre la collection theme. ». Avec des variables à créer, une phrase suit : « La variable solid/default est à créer. » ou « 11 variables sont à créer. »
 - À la fermeture : « Le tableau d'avant est affiché. »
 - Quand une relecture du fichier ferme la vue : « Les variables du constat ne sont plus dans le fichier. Le tableau d'avant est affiché. »

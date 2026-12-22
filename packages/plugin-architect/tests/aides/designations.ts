@@ -23,7 +23,7 @@ export function poser(c: Monde, collection: string, nom: string, valeurs: Record
 
 export const vue = (collection: string, nom: string, ...modes: string[]): VariableDesignee =>
   ({ id: `${collection}/${nom}`, collection, nom, modes: modes.map((mode) => `${collection}:${mode}`) });
-export const neuve = (collection: string, nom: string): VariableDesignee => ({ id: null, collection, nom, modes: [] });
+export const neuve = (collection: string, nom: string): VariableDesignee => ({ id: null, collection, nom, modes: [], type: 'COLOR' });
 export const variables = (...designees: VariableDesignee[]): Issue => ({ sorte: 'variables', variables: designees });
 export const aucune = (raison: 'style-sans-variable' | 'introuvable' | 'sans-carte'): Issue => ({ sorte: 'aucune', raison });
 
