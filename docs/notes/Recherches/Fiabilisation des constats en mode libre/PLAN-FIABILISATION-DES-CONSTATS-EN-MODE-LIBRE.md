@@ -12,7 +12,7 @@ Agents : Codex `gpt-6.1-sol` effort `medium` pour un lot isolé aux tests clairs
 
 - [x] 1.1 (618a5a81) R8a. Un C63 `dossier-d-un-seul-cote` par dossier présent d'un seul côté d'une paire, qui absorbe les `nom-d-un-seul-cote` de ses variables, avec ses dossiers candidats et Garder. Rejeu attendu : `nom-d-un-seul-cote` de 80 à 8 au plus.
   - Fichiers : `packages/kit/src/controles/pairesDeGroupes.ts`, `packages/kit/tests/dossiersDUnSeulCote.test.ts`, `packages/plugin-architect/src/ui/structure/lecture.ts`, `packages/plugin-architect/src/ui/textes/structure.ts`, `packages/plugin-architect/src/sandbox/structure.ts`. Dépend de : `35e3b7a2` (L1 de P46). Agent : Codex, effort `medium`.
-- [ ] 1.2 (en cours : Codex) R8b. Le geste de la carte de dossier. Avec un seul candidat, une correction décochée « Renommer le dossier F en G » renomme les variables du dossier par l'écriture des noms de Nomenclature (`packages/plugin-architect/src/ecriture/noms.ts`, `planifier`). Avec plusieurs candidats, une question à choix dont la réponse fait le même renommage. Historique annule le renommage. Un test rejoue Appliquer sur un double de Figma.
+- [x] 1.2 (be404ff6) R8b. Le geste de la carte de dossier. Avec un seul candidat, une correction décochée « Renommer le dossier F en G » renomme les variables du dossier par l'écriture des noms de Nomenclature (`packages/plugin-architect/src/ecriture/noms.ts`, `planifier`). Avec plusieurs candidats, une question à choix dont la réponse fait le même renommage. Historique annule le renommage. Un test rejoue Appliquer sur un double de Figma.
   - Dépend de : 1.1. Agent : Codex, effort `high`.
 - [x] 1.3 (07c35901) R8c. Un même dossier répété sous plusieurs parents, avec les mêmes candidats, donne une seule carte qui liste ses parents.
   - Dépend de : 1.1. Agent : Codex, effort `medium`.
@@ -87,9 +87,9 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
   - Dépend de : rien. Agent : la conversation principale. Maquette : [MAQUETTE-5.1-JEUX-ET-MODES.html](./Maquettes/MAQUETTE-5.1-JEUX-ET-MODES.html), validée le 21 décembre avec ses recommandations (Q10 à Q13 de la recherche).
 - [x] 5.2 (c93fdc0d) R6. Correction décochée (Q10) qui lie les champs des styles d'un jeu à la variable désignée par la règle des jeux et des modes et par le scope ; une question pour deux candidats. Aucun mot du nom n'est lu. Sur le rapport du 19 décembre, la règle ferme 42 des 108 cartes C95 de texte ; le dossier commun au style et à la variable ne sert qu'à pré-remplir l'association (Q6). Une carte par jeu, qui nomme ses styles (Q13), et la phrase qui dit que le mode du cadre choisit la valeur une fois le champ lié.
   - Fichiers : `packages/kit/src/controles/styles.ts`, `packages/kit/src/controles/jeuxDeStyles.ts`, la Configuration de l'onglet Library. Dépend de : 5.1, 1.7, Q6. Agent : `implementeur-exigeant`.
-- [ ] 5.3 (en cours : Codex) R13. Constat « à vérifier » quand des jeux de styles portent les mêmes liaisons.
+- [x] 5.3 (be404ff6) R13. Constat « à vérifier » quand des jeux de styles portent les mêmes liaisons.
   - Dépend de : 5.2. Agent : Codex, effort `medium`.
-- [ ] 5.4 R14 (L11, venu de P56 le 21 décembre). Question dans le mode Tokens (Q11) quand un champ de style est lié au même chemin dans un groupe voisin de celui de ses autres champs : « Lier à {même chemin dans le groupe des autres champs} » prépare la liaison, « Garder » range l'écart parmi les gardés.
+- [ ] 5.4 (en cours) R14 (L11, venu de P56 le 21 décembre). Question dans le mode Tokens (Q11) quand un champ de style est lié au même chemin dans un groupe voisin de celui de ses autres champs : « Lier à {même chemin dans le groupe des autres champs} » prépare la liaison, « Garder » range l'écart parmi les gardés.
   - Fichiers : `packages/kit/src/controles/styles.ts`, les questions de structure de `packages/plugin-architect/src/ui/structure/`. Dépend de : 5.2 (même fichier). Agent : `implementeur-exigeant`.
 
 ## Étape 6. Candidat du dossier de palette
