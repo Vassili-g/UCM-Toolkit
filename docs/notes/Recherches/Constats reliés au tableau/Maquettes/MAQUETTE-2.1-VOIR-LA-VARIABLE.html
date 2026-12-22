@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>P60, maquette 2.1 : voir dans le tableau la variable d’un constat</title>
+  <link rel="stylesheet" href="../../Architect%20en%20structure%20libre/Maquettes/maquette-sans-token.css">
+  <script src="galerie/p60-architect.js" defer></script>
+  <script src="../../Architect%20en%20structure%20libre/Maquettes/maquette-commun.js" defer></script>
+  <script src="../../Fiabilisation%20des%20constats%20en%20mode%20libre/Maquettes/maquette-outils.js" defer></script>
+  <script src="maquette-2-1.js" defer></script>
+  <style>
+    body { max-width: 1362px; }
+    iframe { width: 1360px; height: 800px; max-width: none; }
+    figure { margin-bottom: 40px; }
+    figcaption { color: #e7e8eb; font-size: 15px; font-weight: 600; }
+    #familles { height: 2060px; }
+    #places { height: 580px; }
+    td.etat { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <h1>Voir dans le tableau la variable d’un constat</h1>
+  <p>Chaque carte de l’onglet Constats reçoit un bouton. Un clic ouvre le tableau au bon endroit et met la variable en avant. Les constats restent affichés. Les écrans sont ceux du plugin, à sa taille d’ouverture. Les noms et les valeurs sont inventés.</p>
+
+  <h2>Le geste, sur un exemple</h2>
+  <figure>
+    <figcaption>Une variable, dans un mode</figcaption>
+    <iframe id="mode" title="Une variable dans un mode"></iframe>
+    <ol class="legende">
+      <li>Le bouton remplace « Ouvrir la fiche ». Il est toujours en haut à droite de la carte. Un second clic revient au tableau d’avant.</li>
+      <li>La carte ouverte prend un contour bleu. Le plugin l’emploie déjà pour la carte qu’un nom du tableau vient d’ouvrir. Le trait orange ou jaune à gauche ne change pas.</li>
+      <li>Une puce dit ce que le tableau montre. Sa croix rend la collection, le dossier, la recherche et les filtres d’avant.</li>
+      <li>La ligne de la variable est en bleu. Le constat porte sur Dark, donc la case de Dark est encadrée. Le tableau défile seul jusqu’à cette case.</li>
+      <li>L’arbre s’ouvre sur le dossier de la variable. Un clic sur un autre dossier ferme la vue.</li>
+    </ol>
+    <p>La fiche ne s’ouvre plus toute seule, car elle couvrait les constats. Un clic sur le nom dans le tableau l’ouvre toujours.</p>
+  </figure>
+
+  <h2>Ce que le tableau montre selon la carte</h2>
+  <figure>
+    <figcaption>Une variable : son dossier s’ouvre et sa ligne est en avant</figcaption>
+    <iframe id="variable" title="Une variable"></iframe>
+  </figure>
+  <figure>
+    <figcaption>6 variables de deux collections : le tableau ne montre qu’elles</figcaption>
+    <iframe id="collections" title="Six variables de deux collections"></iframe>
+    <p>Un intertitre sépare les collections. L’arbre donne le nombre de variables de chacune, comme pendant une recherche. Le tableau n’a qu’une colonne de valeur, car les deux collections n’ont pas les mêmes modes.</p>
+  </figure>
+  <figure>
+    <figcaption>200 variables d’une collection : le tableau défile et garde ses colonnes de mode</figcaption>
+    <iframe id="deux-cents" title="Deux cents variables"></iframe>
+  </figure>
+  <figure>
+    <figcaption>Une variable absente du fichier : le dossier où la créer</figcaption>
+    <iframe id="absente" title="Une variable absente"></iframe>
+    <ol class="legende" start="6">
+      <li>La variable n’existe pas encore, donc le bouton dit « Voir le dossier ». Une ligne en pointillés montre sa place. Quand le dossier n’existe pas non plus, le bouton dit « Voir la collection ».</li>
+    </ol>
+  </figure>
+  <figure>
+    <figcaption>Un dossier, dans un mode : le dossier s’ouvre et l’en-tête du mode est souligné</figcaption>
+    <iframe id="dossier" title="Un dossier"></iframe>
+  </figure>
+  <figure>
+    <figcaption>Une collection</figcaption>
+    <iframe id="collection" title="Une collection"></iframe>
+  </figure>
+
+  <h2>Le bouton sur chaque famille de carte</h2>
+  <figure>
+    <figcaption>Vue fermée à gauche, vue ouverte à droite</figcaption>
+    <iframe id="familles" title="Familles de cartes"></iframe>
+    <p>Le bouton d’un style compte les variables proposées. Une carte sur un style sans variable proposée n’a pas de bouton, car le tableau ne montre pas les styles.</p>
+  </figure>
+
+  <h2>Les choix à faire</h2>
+  <figure>
+    <figcaption>Q2, réponse A : 11 variables à créer, chacune dans son dossier, avec les variables déjà présentes</figcaption>
+    <iframe id="absentes-a" title="Variables absentes, réponse A"></iframe>
+  </figure>
+  <figure>
+    <figcaption>Q2, réponse B : les 11 variables à créer seules</figcaption>
+    <iframe id="absentes-b" title="Variables absentes, réponse B"></iframe>
+  </figure>
+  <figure>
+    <figcaption>Q3, réponse A : signe du tableau et bleu de sélection</figcaption>
+    <iframe id="teinte-a" title="Signe et teinte, réponse A"></iframe>
+  </figure>
+  <figure>
+    <figcaption>Q3, réponse B : signe de l’œil et turquoise</figcaption>
+    <iframe id="teinte-b" title="Signe et teinte, réponse B"></iframe>
+    <table id="contrastes">
+      <thead><tr><th>Teinte</th><th>Teinte sur le fond du tableau (3 au moins)</th><th>Nom sur la ligne en avant (4,5 au moins)</th><th>Texte gris dans la case encadrée (4,5 au moins)</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </figure>
+  <figure>
+    <figcaption>Q4 : la place du bouton</figcaption>
+    <iframe id="places" title="Place du bouton"></iframe>
+  </figure>
+
+  <section aria-labelledby="questions">
+    <h2 id="questions">Questions</h2>
+    <table>
+      <thead><tr><th>Question</th><th>Réponses possibles</th><th>Recommandation</th><th>État</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Q1. La puce se montre-t-elle aussi pour une seule variable ?</td>
+          <td>A. Oui, dans tous les cas. B. Seulement pour plusieurs variables.</td>
+          <td>A. La vue se ferme alors toujours de la même façon.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q2. Que montrer pour plusieurs variables absentes ?</td>
+          <td>A. « Voir les 11 dossiers », avec les variables déjà présentes. B. « Voir les 11 variables », les lignes à créer seules.</td>
+          <td>A. La carte liste déjà les 11 noms. Le dossier montre en plus ce qui existe à côté.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q3. Quel signe et quelle teinte ? Les deux choix sont indépendants.</td>
+          <td>A. Le tableau, en bleu. B. L’œil, en turquoise.</td>
+          <td>A pour les deux. Dans Figma, l’œil affiche ou masque un calque. Le bleu est déjà la couleur de la sélection, de la puce de filtre et du contour de carte.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q4. Où placer le bouton ?</td>
+          <td>A. En haut à droite de la carte. B. En bas, avec les autres boutons.</td>
+          <td>A. Le bouton garde la même place sur toutes les cartes, même sur une correction longue ou sans autre bouton.</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+        <tr>
+          <td>Q5. Quel mot ?</td>
+          <td>A. « Voir la variable », « Voir les 6 variables ». B. « Voir le token », « Voir les 6 tokens ».</td>
+          <td>A. Les phrases des cartes, le tableau et Figma disent « variable ».</td>
+          <td class="etat">Ouverte</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>

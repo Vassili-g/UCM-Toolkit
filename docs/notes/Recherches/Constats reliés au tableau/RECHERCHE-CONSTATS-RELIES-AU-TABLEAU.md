@@ -69,7 +69,7 @@ La vue suit une règle : montrer l'endroit où le designer agit. Les noms sont c
 | `dossier-d-un-seul-cote` | Les variables de ces dossiers |
 | `style-hors-du-groupe` | La variable liée et son homologue |
 | `variable-absente` | La variable absente, dans le dossier de la palette |
-| `cran-absent` | La nuance absente, dans la rampe de `primitives` |
+| `cran-absent` | La nuance absente, dans la rampe de `brands` ou d'`utility` |
 | `lien-manquant` | La variable et le mode si elle existe, sinon la variable absente |
 | `charte-a-choisir` | La variable `identity/<famille>` et le mode, absente si elle n'existe pas |
 | `palette-a-choisir`, `sens-partage` | Le dossier du groupe et le mode |
