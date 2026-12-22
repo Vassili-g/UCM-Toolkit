@@ -1,6 +1,6 @@
 # Plan de P59 : fidélité de Figma au code
 
-La [recherche](./RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md) décrit chaque point F1 à F9 et M1 à M6, avec sa preuve. Une case cochée porte le hash de son commit. Chaque correction arrive avec un test qui échoue sans elle.
+La [recherche](./RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md) décrit chaque point F1 à F20 et M1 à M8, avec sa preuve. Une case cochée porte le hash de son commit. Chaque correction arrive avec un test qui échoue sans elle.
 
 ## 1. Corriger les défauts établis
 
@@ -14,16 +14,31 @@ La [recherche](./RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md) décrit chaque point F1
   - Fichiers : `packages/cli/aides/disposition.md`, `packages/cli/tests/aides.test.mjs`.
 - [ ] 1.5 Placer l'ombre intérieure sous une bordure comptée (F5). L'aide et FORMAT.md disent d'ajouter l'épaisseur de la bordure au spread. Une page de test compare les deux rendus dans les trois moteurs, sur une bordure égale des quatre côtés. Une bordure inégale reçoit une limite écrite.
   - Fichiers : `packages/cli/aides/ombre.md`, `docs/format/FORMAT.md`.
+- [ ] 1.6 Partager la place entre deux Fill comme Figma (F10). Les deux aides font écrire `flex: 1 1 0` avec `min-width: 0` en ligne et `min-height: 0` en colonne. Sous un parent en Hug, elles gardent `flex-grow: 1`. Une page de test mesure les deux cas et le retour à la ligne dans les trois moteurs. Avant la case 5.2 de P57, qui rejoue les reconstructions avec ces aides.
+  - Fichiers : `packages/cli/aides/disposition.md`, `packages/cli/aides/dimensions.md`, `packages/cli/tests/aides.test.mjs`.
+- [ ] 1.7 Avertir quand un cadre arrondi rogne un enfant aux coins carrés (F11). L'avertissement part si un enfant visible couvre un coin arrondi du cadre et si son propre rayon est plus petit. Un enfant éloigné des coins n'en donne pas. Architect porte le même constat avant l'export.
+  - Fichiers : `packages/plugin-socle/src/composant/contract/unsupportedProperties.ts`, et chaque lecteur de ce constat.
+- [ ] 1.8 Accepter les types React corrects (F12). `boolean` avec un mot en plus passe pour un booléen. `1 | 2 | 3` passe pour un enum de mêmes valeurs. Un composant en classe se lit par le type de ses props. Dépend de : 1.2 et 1.3 (même fichier).
+  - Fichiers : `packages/adapter-typescript/src/parite.mjs`.
+- [ ] 1.9 Donner le bon attribut à `selected` (F13). L'aide associe l'attribut à l'élément : `aria-selected` pour un onglet ou une option, `aria-pressed` pour un bouton bascule, `aria-checked` ou `:checked` pour une case et un bouton radio. Avant la case 5.2 de P57.
+  - Fichiers : `packages/cli/aides/etats.md`, `docs/format/FORMAT.md`.
+- [ ] 1.10 Écrire dans `meta` la version du plugin qui a produit le contrat (F15). `ucm check` ne compare pas ce champ. Un contrat sans ce champ reste valide.
+  - Fichiers : `packages/kit/src/format/types.ts`, `packages/plugin-socle/src/composant/contract/publication.ts`, `docs/format/FORMAT.md`, `docs/format/CHANGELOG-FORMAT.md`.
+- [ ] 1.11 (mainteneur) Répondre aux deux questions de la recherche.
+- [ ] 1.12 Appliquer les réponses : `boolean` accepté pour un axe `true` / `false` (F12), texte par défaut traité comme un exemple (F14). Dépend de : 1.8, 1.11.
+  - Fichiers : `packages/adapter-typescript/src/parite.mjs`, `packages/cli/aides/composant.md`, `docs/format/FORMAT.md`.
 
 ## 2. Mesurer Figma, puis corriger
 
-- [ ] 2.1 Écrire le relevé à lancer dans Figma. Un script crée les cas F1 et F6 à F9 sur une page neuve, lit les réponses de Figma, affiche un tableau et supprime la page. Il s'exécute dans un plugin de développement, car le connecteur de Figma peut répondre autrement qu'un plugin.
+- [ ] 2.1 Écrire le relevé à lancer dans Figma. Un script crée les cas F1, F6 à F9 et F16 à F20 sur une page neuve, lit les réponses de Figma, affiche un tableau et supprime la page. Il s'exécute dans un plugin de développement, car le connecteur de Figma peut répondre autrement qu'un plugin.
 - [ ] 2.2 (mainteneur) Lancer le relevé dans Figma et rendre le tableau. Dépend de : 2.1.
 - [ ] 2.3 Accepter l'opacité qui vient de la variable (F6). Un fill dont l'opacité égale celle de sa variable ne donne plus de perte. Une opacité posée en plus par le designer en donne toujours une. Dépend de : 2.2.
   - Fichiers : `packages/plugin-socle/src/composant/contract/unsupportedProperties.ts`, et chaque lecteur de l'opacité d'un paint.
 - [ ] 2.4 Lire la vraie taille d'un layer masqué (F7) ou tourné (F8). Un layer masqué se lit par `primaryAxisSizingMode`, `counterAxisSizingMode` ou `textAutoResize`. Dépend de : 2.2.
   - Fichiers : `packages/plugin-socle/src/composant/contract/flexLayout.ts`.
 - [ ] 2.5 Avertir quand Figma ne dessine pas le spread publié (F9). Le lot choisit entre un avertissement et un spread non publié d'après le relevé. Dépend de : 2.2.
+- [ ] 2.6 Corriger les lectures que le relevé confirme parmi F16 à F20 : ombre non dessinée, Hug sans contenu, opacité d'un texte lié, graisse d'une police variable, composant principal supprimé. Dépend de : 2.2.
+  - Fichiers : ceux que cite la recherche pour chaque point.
 
 Un point que le relevé dément se ferme sans code, avec la réponse de Figma écrite dans la recherche. Un double de test reprend chaque réponse mesurée.
 
@@ -33,8 +48,10 @@ Chaque case écrit la méthode et son critère de fin dans la piste qui la réal
 
 - [ ] 3.1 Inscrire dans P20 les fausses mesures (M2), les écarts regroupés (M4) et la comparaison d'images (M5). Chaque ligne du tableau M2 devient un cas de test du vérificateur, avec un composant témoin qui le provoque. Corriger la phrase de P20 qui exclut le survol, le focus et l'appui, car la recherche de P10 les obtient dans les trois moteurs.
   - Fichiers : `docs/notes/Recherches/Linter Dev/PLAN-CONFORMITE-RENDU.md`, `docs/notes/Recherches/Evolutions globales/pistes.json`.
-- [ ] 3.2 Inscrire dans P9 et P20 la largeur de montage (M3). Vérifier que le contrat permet de la retrouver. Sinon, poser la question au mainteneur avant de toucher au format.
+- [ ] 3.2 Inscrire dans P9 et P20 la configuration de montage (M3) : largeur, valeurs d'exemple, parent, provider, fichiers statiques. Vérifier que le contrat permet de retrouver la largeur. Sinon, poser la question au mainteneur avant de toucher au format.
 - [ ] 3.3 Inscrire dans P8 la preuve par le rendu (M1). Critère de fin : une correction qui change un second champ, ou un second composant, est retirée et nommée.
   - Fichiers : `docs/notes/Recherches/Evolutions globales/pistes.json`.
-- [ ] 3.4 Inscrire dans P11 la mention de renommage (M6), comme ajout à D5. Cas de test : une valeur renommée, une valeur supprimée puis recréée, deux valeurs échangées.
+- [ ] 3.4 Inscrire dans P11 la mention de renommage (M6), comme ajout à D5. Cas de test : une valeur renommée, une valeur supprimée puis recréée, deux valeurs échangées. Inscrire aussi la liste des changements d'un composant avant sa publication (M7).
   - Fichiers : `docs/notes/Recherches/Diff Sémantique/PLAN-DIFF-SEMANTIQUE.md`.
+- [ ] 3.5 Inscrire dans P10 et P20 les 21 défauts posés (M8) comme cas de test. Critère de fin : les 18 défauts que l'essai a mesurés restent vus, le texte absent et la couleur visible d'une icône le deviennent, et aucune mesure impossible ne compte comme un accord.
+  - Fichiers : `docs/notes/Recherches/Comparateur de rendu/RECHERCHE-COMPARATEUR-RENDU.md`, `docs/notes/Recherches/Evolutions globales/pistes.json`.

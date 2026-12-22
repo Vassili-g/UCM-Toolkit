@@ -2866,14 +2866,14 @@
       "sujet": "Outils de revue",
       "recherche": "docs/notes/Recherches/Fidélité de Figma au code/RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md",
       "plan": "docs/notes/Recherches/Fidélité de Figma au code/PLAN-FIDELITE-DE-FIGMA-AU-CODE.md",
-      "resume": "P59 corrige cinq défauts établis : le spread d’une ombre perdu quand Architect lie une variable, deux erreurs de la parité des props, le gap négatif et l’ombre intérieure sous une bordure. Un relevé dans Figma tranche ensuite quatre lectures de l’Exporter. La piste inscrit enfin six méthodes dans P8, P9, P11 et P20, dont la correction du code prouvée par son rendu.",
+      "resume": "P59 corrige onze défauts établis entre Figma, le contrat et le code. Trois viennent des aides que l’agent suit pour écrire un composant : deux Fill de largeurs inégales, un mauvais attribut pour l’état `selected`, un texte de démonstration pris pour défaut. Les autres concernent les ombres, le gap négatif, les coins arrondis, la parité des props et la version du plugin. Un relevé dans Figma tranche ensuite neuf lectures. La piste inscrit enfin huit méthodes dans P8, P9, P10, P11 et P20.",
       "importance": "haute",
-      "raisonImportance": "Une correction de couleur acceptée par le designer peut effacer le spread de son ombre. La parité annonce absente une prop que le composant accepte.",
+      "raisonImportance": "L’aide actuelle donne deux largeurs différentes à deux Fill que Figma dessine égaux. Une correction de couleur acceptée par le designer peut effacer le spread de son ombre. La parité refuse des types React corrects.",
       "prio": 2,
       "dependances": [],
       "complexite": "m",
       "raisonComplexite": "Chaque défaut établi tient dans un ou deux fichiers. Les lectures de l’Exporter attendent un relevé dans Figma.",
-      "coutHumain": "Le mainteneur lance une fois le relevé dans Figma. Le designer n’a rien à faire.",
+      "coutHumain": "Le mainteneur répond à deux questions et lance une fois le relevé dans Figma. Le designer n’a rien à faire.",
       "porteur": "mainteneur",
       "promesse": "R",
       "points": [
@@ -2885,12 +2885,12 @@
         {
           "chemin": "packages/adapter-typescript/src/parite.mjs",
           "action": "modifier",
-          "quoi": "Lire les props de toutes les branches d’une union et juger le type d’une prop de texte."
+          "quoi": "Lire les props de toutes les branches d’une union, juger le type d’une prop de texte et accepter les types React corrects."
         },
         {
           "chemin": "packages/cli/aides/disposition.md",
           "action": "modifier",
-          "quoi": "Écrire un gap négatif en marges."
+          "quoi": "Partager la place entre deux Fill comme Figma et écrire un gap négatif en marges."
         },
         {
           "chemin": "packages/cli/aides/ombre.md",
@@ -2900,18 +2900,28 @@
         {
           "chemin": "packages/plugin-socle/src/composant/contract/unsupportedProperties.ts",
           "action": "modifier",
-          "quoi": "Accepter l’opacité qui vient de la variable, si le relevé la confirme."
+          "quoi": "Avertir quand un cadre arrondi rogne un enfant aux coins carrés. Accepter l’opacité qui vient de la variable, si le relevé la confirme."
         },
         {
           "chemin": "packages/plugin-socle/src/composant/contract/flexLayout.ts",
           "action": "modifier",
           "quoi": "Lire la taille d’un layer masqué ou tourné, si le relevé confirme l’écart."
+        },
+        {
+          "chemin": "packages/cli/aides/etats.md",
+          "action": "modifier",
+          "quoi": "Associer l’attribut de `selected` à l’élément."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/composant/contract/publication.ts",
+          "action": "modifier",
+          "quoi": "Écrire la version du plugin dans le contrat."
         }
       ],
       "criteresDeFin": [
         "Chaque défaut établi a un test qui échoue sans sa correction.",
         "Chaque lecture douteuse de Figma a une réponse mesurée, puis une correction ou une fermeture écrite.",
-        "P8, P9, P11 et P20 portent chacune la méthode qui les concerne et son critère de fin."
+        "P8, P9, P10, P11 et P20 portent chacune la méthode qui les concerne et son critère de fin."
       ],
       "risques": [
         "Figma peut répondre autrement selon la version de l’application.",

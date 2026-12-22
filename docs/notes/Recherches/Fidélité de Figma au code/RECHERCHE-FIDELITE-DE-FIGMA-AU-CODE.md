@@ -32,6 +32,41 @@ Preuve : lu. Figma accepte un gap négatif, pour des avatars qui se chevauchent 
 
 Preuve : lu. Figma mesure une ombre intérieure depuis le bord du cadre. CSS la mesure depuis l'intérieur de la bordure. Sous une bordure publiée avec `inLayout`, l'ombre se rend donc trop loin, de l'épaisseur de la bordure. [FORMAT.md](../../../format/FORMAT.md) donne déjà cette règle pour les distances `inset`, et l'[aide des ombres](../../../../packages/cli/aides/ombre.md) ne la donne pas pour l'ombre intérieure.
 
+### F10. Deux Fill côte à côte n'ont pas la même largeur
+
+Preuve : exécuté dans Chromium. Figma partage la place à parts égales entre deux enfants en Fill. L'[aide de disposition](../../../../packages/cli/aides/disposition.md) et l'[aide des dimensions](../../../../packages/cli/aides/dimensions.md) font écrire `flex-grow: 1` seul. Dans une ligne de 400 px, les textes « OK » et « Un libellé nettement plus long » donnent alors 118 et 282 px. `flex: 1 1 0` avec `min-width: 0` donne 200 et 200. Sous `flex-wrap: wrap`, `flex-grow: 1` envoie aussi un texte long à la ligne suivante.
+
+Sous un parent en Hug, `flex: 1 1 0` écrase le contenu. Ce cas garde `flex-grow: 1`.
+
+### F11. Un cadre arrondi qui rogne perd ses coins dans le code
+
+Preuve : exécuté. Un cadre au rayon de 12 px rogne un enfant plein aux coins carrés. `reglagesVisuelsNonPortes` ne rend aucune perte, car [unsupportedProperties.ts](../../../../packages/plugin-socle/src/composant/contract/unsupportedProperties.ts) compare des rectangles sans regarder le rayon. Le contrat ne publie pas la découpe. Une image en haut d'une carte sort donc avec des coins carrés, sans avertissement.
+
+### F12. La parité refuse des types React corrects
+
+Preuve : exécuté sur [parite.mjs](../../../../packages/adapter-typescript/src/parite.mjs).
+
+| Contrat | Code | Verdict |
+|---|---|---|
+| booléen | `boolean \| "indeterminate"` | type incorrect |
+| enum `1`, `2`, `3` | `1 \| 2 \| 3` | type incorrect |
+| enum `true`, `false` | `boolean` | type incorrect |
+| tout contrat | composant écrit en classe | fonction absente |
+
+Le troisième cas suit [FORMAT.md](../../../format/FORMAT.md), qui garde cet axe en enum de chaînes. Le mainteneur décide si la parité accepte aussi `boolean` (question 1).
+
+### F13. `selected` donne toujours `aria-selected`
+
+Preuve : lu. [vocabulaire.ts](../../../../packages/kit/src/referentiel/vocabulaire.ts) donne le sélecteur `[aria-selected="true"]` à tout état `selected`, et l'[aide des états](../../../../packages/cli/aides/etats.md) dit de l'employer tel quel. `aria-selected` vaut pour un onglet ou une option de liste. Un bouton bascule emploie `aria-pressed`, une case à cocher et un bouton radio emploient `aria-checked` ou `:checked`.
+
+### F14. Le texte de démonstration devient le défaut du code
+
+Preuve : lu. L'Exporter publie le texte par défaut d'une propriété TEXT, et l'[aide du composant](../../../../packages/cli/aides/composant.md) dit d'appliquer ce défaut tel quel. Si le développeur oublie le texte, l'application affiche « Label ». L'action « Rendre modifiable » d'Architect crée d'autres propriétés de ce type. Le mainteneur décide du sens de ce défaut (question 2).
+
+### F15. Le contrat ne dit pas quelle version du plugin l'a écrit
+
+Preuve : lu. `meta` porte la version du format et la date d'export ([publication.ts](../../../../packages/plugin-socle/src/composant/contract/publication.ts)). Une correction de lecture dans le plugin ne change pas la version du format. Rien ne désigne alors les contrats à réexporter.
+
 ## Réponses de Figma à mesurer
 
 Chaque ligne décrit ce qu'UCM fait aujourd'hui et ce que la mesure peut changer.
@@ -42,6 +77,11 @@ Chaque ligne décrit ce qu'UCM fait aujourd'hui et ce que la mesure peut changer
 | F7 | Un layer en Hug masqué par une propriété booléenne. Figma peut répondre `FIXED`. | [flexLayout.ts](../../../../packages/plugin-socle/src/composant/contract/flexLayout.ts), `menuDeDimensionnement`, corrige ce cas pour Fill, pas pour Hug. | Le code reçoit une taille fixe pour un layer qui suit son contenu. |
 | F8 | Un layer en Fill tourné de 90°. Fill peut parler du côté du parent, pas de celui du layer. | `menuDeDimensionnement` ne lit pas la rotation. | La largeur et la hauteur s'inversent dans le code. |
 | F9 | Une ombre avec spread sur un cadre sans fill ou qui ne rogne pas son contenu. Figma peut ne pas dessiner le spread. | L'Exporter publie le spread, et le code le rend. | Le code montre une ombre plus large que la maquette. |
+| F16 | Une ombre intérieure sur un cadre sans fill, et une ombre portée sur un cadre sans fill qui rogne. Figma peut ne dessiner aucune des deux. | L'Exporter publie l'ombre. | Le code montre une ombre absente de la maquette. |
+| F17 | Un cadre en Hug dont tous les enfants sont masqués, absolus ou absents. Figma peut garder la taille précédente. | `flexLayout.ts` publie `fit-content`. | Le cadre se réduit à son padding dans le code. |
+| F18 | Un texte lié par Architect à une variable de couleur transparente. Figma peut afficher le texte plein. | [structure.ts](../../../../packages/plugin-architect/src/ecriture/structure.ts) lie la couleur sans relire l'opacité. | Une correction acceptée change la couleur affichée. |
+| F19 | Une police variable à la graisse 450. Figma peut rendre la graisse du style nommé. | L'Exporter publie `fontWeight` tel que lu. | Le texte est plus fin ou plus gras que la maquette. |
+| F20 | Une instance dont le composant principal est supprimé. Figma peut encore rendre ce composant. | [composedComponents.ts](../../../../packages/plugin-socle/src/composant/contract/composedComponents.ts) ne teste pas la suppression. | Le contrat compose un composant qui n'existe plus. |
 
 ## Méthodes à ajouter aux autres pistes
 
@@ -49,11 +89,13 @@ Chaque ligne décrit ce qu'UCM fait aujourd'hui et ce que la mesure peut changer
 
 L'agent mesure le composant, applique sa correction, puis mesure à nouveau. La correction est gardée si le champ demandé prend la valeur du contrat et si aucun autre champ ne change, dans toutes les variantes et dans les composants qui partagent la règle modifiée. Une mesure qui disparaît compte comme un changement. Sinon la correction est retirée et l'écart reste ouvert, avec les champs touchés.
 
+Une correction automatique qui rapproche le code d'une valeur fausse du contrat reste possible. Le développeur relit donc la première correction de chaque valeur.
+
 La preuve utilise le comparateur de P10 et le navigateur de P20. Elle remplace la relecture de chaque ligne par la relecture des seuls écarts qui restent.
 
 ### M2. Se protéger des fausses mesures (P20)
 
-La [recherche de P10](../Comparateur%20de%20rendu/RECHERCHE-COMPARATEUR-RENDU.md) couvre les polices demandées, la densité de pixels, les animations réduites et les vrais événements de survol, d'appui et de focus. Il reste ces cas, qui donnent un écart faux ou un accord faux :
+La [recherche de P10](../Comparateur%20de%20rendu/RECHERCHE-COMPARATEUR-RENDU.md) couvre les polices demandées, les animations réduites et les vrais événements de survol, d'appui et de focus. Il reste ces cas, qui donnent un écart faux ou un accord faux :
 
 | Cas | Effet sur la mesure | Protection |
 |---|---|---|
@@ -65,10 +107,23 @@ La [recherche de P10](../Comparateur%20de%20rendu/RECHERCHE-COMPARATEUR-RENDU.md
 | La feuille compilée est plus ancienne que les sources. | La mesure porte sur l'ancien code. | Refuser la mesure et nommer la feuille. |
 | Une animation sans fin tourne. | La valeur dépend de l'instant. | Lire l'animation à un instant fixe. |
 | Le composant remplit son parent. | Sa largeur dépend de la page. | Voir M3. |
+| Une bordure de 1,5 px. | Chromium la rend à 1 px, même avec `deviceScaleFactor: 2` de Playwright. | Lancer Chromium avec `--force-device-scale-factor=2`, qui rend 1,5 px (mesuré). |
+| Une largeur partagée tombe entre deux pixels. | Un tiers de 100 px se lit 33,328 px (mesuré). | Accepter un écart de 0,04 px. |
+| Le composant demande un fichier que la page ne sert pas. | Une icône manque et passe pour absente du code. | Couper le réseau, nommer chaque fichier demandé et classer la mesure « non observée ». |
+| Le composant n'affiche rien, ou s'affiche sous `body` par un portail. | Rien n'est mesuré, et rien ne diffère. | Suivre le portail. Classer un montage vide « non observé ». |
+| Un texte est réservé aux lecteurs d'écran, réduit par `scale(0)` ou placé hors de la découpe. | L'ordre et le nombre des slots changent. | Le compter comme absent de l'écran. |
+| Le composant porte un champ natif. | Le focus et le survol visent l'enveloppe, et l'état ne se déclenche pas. | Viser le champ. |
+| Le navigateur dessine son propre anneau de focus. | Un contour apparaît sans règle du composant. | Le neutraliser avant de juger. |
+| Le composant se déplace par `transform`. | `getBoundingClientRect` rend la boîte déplacée. | Comparer la boîte de mise en page. |
+| Une ombre ou un fond transparent est déclaré. | La valeur diffère de `none` sans rien peindre. | Retirer les couches qui ne peignent rien. |
 
-### M3. Donner une largeur de montage aux composants qui remplissent leur parent (P9, P20)
+Une mesure impossible ne compte jamais comme un accord. Un essai a retiré le texte d'un bouton. L'outil de mesure a conclu que tout concordait, avec 5 400 mesures impossibles dans le même rapport.
+
+### M3. Déclarer comment monter un composant (P9, P20)
 
 Un composant en Fill n'a pas de largeur propre. La story et la mesure lui donnent la largeur du variant dans Figma, et le rapport cite cette largeur. Aucun document de P9, P10 ou P20 ne traite ce cas.
+
+Une configuration commune déclare aussi les valeurs d'exemple des props que le contrat ne connaît pas (`src` d'une image), le parent exigé, le provider et les fichiers statiques. Un montage refusé nomme la prop obligatoire qui manque. P20 a besoin de cette configuration, pas de Storybook : son plan n'emploie aucune story.
 
 ### M4. Dire un écart une fois par condition (P20)
 
@@ -78,9 +133,31 @@ Un même défaut de padding sur 90 variantes donne une ligne, « `size: small`, 
 
 Une image se compare à la maquette seulement si toutes les mesures concordent. Elle signale alors ce que le contrat ne décrit pas, comme une icône fausse aux bonnes dimensions. Ce signal demande une relecture et ne bloque pas la demande de fusion.
 
+La comparaison à l'image de Figma et la comparaison à la dernière capture acceptée sont deux contrôles. La première juge la fidélité, la seconde signale une régression du code. Le rapport les sépare.
+
 ### M6. Reconnaître une valeur de variant renommée (P11)
 
 Quand le designer renomme `medium` en `md`, le [plan du diff](../Diff%20Sémantique/PLAN-DIFF-SEMANTIQUE.md) rend un retrait et un ajout. Sa décision D5 interdit de déduire un renommage de ces deux faits. Le `nodeId` de chaque variant apporte une preuve distincte : tous les variants `medium` d'avant portent `md` après, avec les mêmes identifiants et les mêmes autres axes. Le diff peut alors ajouter la mention « renommage probable » à côté des deux faits, sans les retirer. Un variant supprimé puis recréé change d'identifiant et ne reçoit pas la mention.
+
+### M7. Montrer ce qui change dans un composant avant de publier (P11)
+
+L'onglet Tokens de l'Exporter liste les changements depuis la dernière publication. L'onglet Composant dit seulement que le composant est déjà publié. Le comparateur de P11 peut remplir cette liste dans le plugin, avec les mêmes phrases que `ucm diff`. Le designer voit alors un changement involontaire avant d'ouvrir la demande de fusion.
+
+### M8. Éprouver le contrôle du rendu sur des défauts posés (P10, P20)
+
+Un essai a posé 21 défauts dans le Button et l'Icon de recette, puis a lancé `ucm check` et une mesure du rendu dans Chromium. Le composant sain donne 0 écart des deux côtés.
+
+| Défauts posés | `ucm check` | Mesure du rendu |
+|---|---|---|
+| Couleur, padding, taille ou graisse en dur ; valeur de prop retirée (5) | vus | vus |
+| Mauvais token de couleur, de padding ou de hauteur ; rayon ou gap oublié (5) | non vus | vus |
+| Règle `!important`, feuille globale (2) | non vus | vus |
+| Prop `size` ignorée, variants croisés, survol cassé (3) | non vus | vus |
+| Direction en colonne, alignement, taille d'icône (3) | non vus | vus |
+| Couleur d'icône en dur (2) | vus | non vus |
+| Texte absent (1) | non vu | non vu |
+
+`ucm check` laisse passer 14 défauts sur 21, et la mesure 3. Les deux contrôles se complètent. Ces 21 défauts deviennent les cas de test de P10 et P20, à la place des quatre mutations prévues. L'essai n'a pas fait varier les icônes du Button ni l'affichage de son label, et la police d'icônes n'était pas chargée.
 
 ## Écarté
 
@@ -89,5 +166,12 @@ Quand le designer renomme `medium` en `md`, le [plan du diff](../Diff%20Sémanti
 - **Ranger une image de la maquette dans le contrat.** Le contrat ne porte aucun asset.
 - **Comparer la valeur par défaut du code à celle du contrat.** [FORMAT.md](../../../format/FORMAT.md) dit que ce sont deux décisions distinctes.
 - **Traduire les noms de props entre le contrat et le code.** Le designer et le développeur s'accordent sur le nom, et Figma l'enregistre.
-- **Avertir pour tout cadre qui rogne son contenu.** Figma active ce réglage sur chaque nouveau cadre. L'Exporter avertit déjà quand un enfant visible est coupé.
+- **Avertir pour tout cadre qui rogne son contenu.** Figma active ce réglage sur chaque nouveau cadre. L'Exporter avertit déjà quand un enfant dépasse du rectangle du cadre. F11 couvre le seul cas qui manque, les coins arrondis.
 - **Mesurer un échantillon de variantes.** Sur le Button de recette, une sélection d'un cas sur trois garde une seule des trois tailles. Les 270 cas restent la référence.
+- **Publier le rôle ou le comportement d'un élément.** L'aide du composant laisse ce choix au développeur.
+- **Traiter la couleur d'une icône dessinée au trait.** Le contrat la publie comme une bordure. Le cas ne se présente pas avec les icônes pleines de FontAwesome.
+
+## Questions au mainteneur
+
+1. Un axe `true` / `false` accepte-t-il `boolean` dans le code (F12) ? Recommandation : oui dans la parité, sans changer le contrat. Un développeur React écrit `loading?: boolean`.
+2. Le texte par défaut d'une propriété TEXT est-il un défaut ou un exemple (F14) ? Recommandation : un exemple. La prop de texte devient obligatoire dans le code, et le guide montre le texte comme exemple.

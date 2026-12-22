@@ -263,6 +263,14 @@ déclaration `padding`. Le domaine CSS du protocole est marqué expérimental, e
 la version de Chromium épinglée par Playwright le garde stable d'une exécution
 à l'autre.
 
+Un second essai, sur le Button de recette, montre une limite de A. Le navigateur
+rend `var(--ucm-bg-default)`, pas le token, car les aides d'UCM font passer les
+couleurs par des variables `--ucm-*` posées sur le parent. La lecture doit donc
+remonter de variable en variable, ancêtres compris, jusqu'au token. Avec B, la
+valeur unique traverse cette chaîne sans lecture supplémentaire. A reste
+recommandée, avec un critère de plus : un fond peint par une variable `--ucm-*`
+donne le token du contrat.
+
 Adopter A retire de P10 deux points de la piste : l'option de
 `packages/cli/src/tokens-css.mjs` qui écrit la feuille à valeur unique, et le
 critère « deux tokens de même valeur sont distingués sous la feuille à valeur
