@@ -1676,7 +1676,7 @@ a.produit:focus-visible { outline: 2px solid var(--vif); outline-offset: 1px; }
     <h4>Jobs des workflows</h4>
     <div class="defile"><table><tr><th>Job</th><th>Déclencheur</th><th>Ce qu'il lance</th></tr><tr><td><code>ci.yml</code>, job <code>test</code></td><td>push sur main, pull request</td><td><code>npm test</code>, <code>npm run build</code></td></tr><tr><td><code>ci.yml</code>, job <code>cascade</code></td><td>push sur main, pull request</td><td><code>npm run cascade</code>, <code>npm run test:ui --workspace ucm-exporter-plugin</code>, <code>npm run test:ui --workspace ucm-palettes-plugin</code>, <code>npm run test:ui --workspace ucm-architect-plugin</code></td></tr><tr><td><code>publish.yml</code>, job <code>publish</code></td><td>lancement à la main</td><td><code>npm test</code>, <code>node scripts/pins-servis.mjs</code></td></tr></table></div>
   </div></details>
-  <details class="pli" id="annexe-entrees"><summary>Les 9 points d'entrée du kit <span class="doux">752 noms uniques, la CLI et l'adaptateur en importent 72</span></summary><div class="contenu">
+  <details class="pli" id="annexe-entrees"><summary>Les 9 points d'entrée du kit <span class="doux">763 noms uniques, la CLI et l'adaptateur en importent 72</span></summary><div class="contenu">
     <p>Les chemins d'import de <code>@ucm-kit/core</code>, lus dans <code>packages/kit/package.json</code>, avec le nombre de noms que chacun exporte. La prise <code>./modules</code> est promise aux modules consommateurs. Les autres portes servent les outils internes UCM.</p>
     <div class="defile"><table>
       <tr><th>Point d'entrée</th><th class="n">Exports</th><th>Contenu</th></tr>
@@ -1684,13 +1684,13 @@ a.produit:focus-visible { outline: 2px solid var(--vif); outline-offset: 1px; }
       <tr><td><code>./format</code></td><td class="n">69</td><td>Types du contrat, versions, noms de code et de variable CSS, grammaire de <code>ucm.config.json</code></td></tr>
       <tr><td><code>./emplois</code></td><td class="n">49</td><td>Table du thème, 9 garanties, contraste WCAG, sans dépendance</td></tr>
       <tr><td><code>./referentiel</code></td><td class="n">285</td><td>Toutes les définitions UCM (partie 4)</td></tr>
-      <tr><td><code>./controles</code></td><td class="n">188</td><td>Contrôles, corrections, préparation des tokens</td></tr>
+      <tr><td><code>./controles</code></td><td class="n">199</td><td>Contrôles, corrections, préparation des tokens</td></tr>
       <tr><td><code>./protocoles</code></td><td class="n">75</td><td>Données échangées entre plugins : recette, nommage, architecture</td></tr>
       <tr><td><code>./nommage</code></td><td class="n">22</td><td>Calcul des noms selon les règles du fichier</td></tr>
       <tr><td><code>./lecteurs</code></td><td class="n">119</td><td>Validation de contrat, tokens, parité, rapport, verdict, en <code>.mjs</code> avec Node</td></tr>
       <tr><td><code>./lecteurs/navigateur</code></td><td class="n">95</td><td>Les mêmes lecteurs sans Node</td></tr>
     </table></div>
-    <p>Les deux points d'entrée des lecteurs partagent la plupart de leurs noms, d'où 910 exports pour 752 noms uniques. Une définition UCM se modifie dans <code>src/referentiel/</code> seulement, et un test refuse sa copie ailleurs. <code>emplois</code> n'a aucune dépendance. Le kit n'importe rien du moteur de couleur. Chaque modification du référentiel change la version du kit.</p>
+    <p>Les deux points d'entrée des lecteurs partagent la plupart de leurs noms, d'où 921 exports pour 763 noms uniques. Une définition UCM se modifie dans <code>src/referentiel/</code> seulement, et un test refuse sa copie ailleurs. <code>emplois</code> n'a aucune dépendance. Le kit n'importe rien du moteur de couleur. Chaque modification du référentiel change la version du kit.</p>
   </div></details>
 
   <details class="pli" id="annexe-tests"><summary>Fichiers de test des paquets <span class="doux">nombre de fichiers par paquet</span></summary><div class="contenu">
@@ -1698,12 +1698,12 @@ a.produit:focus-visible { outline: 2px solid var(--vif); outline-offset: 1px; }
     <div class="defile"><table>
       <tr><th>Paquet</th><th class="n">Fichiers de test</th></tr>
       <tr><td>UCM Palettes</td><td class="n">65</td></tr>
-      <tr><td>UCM Architect</td><td class="n">358</td></tr>
+      <tr><td>UCM Architect</td><td class="n">360</td></tr>
       <tr><td>Exporter</td><td class="n">169</td></tr>
       <tr><td>Socle</td><td class="n">107</td></tr>
       <tr><td>CLI</td><td class="n">22</td></tr>
       <tr><td>Adaptateur TypeScript</td><td class="n">9</td></tr>
-      <tr><td>Kit</td><td class="n">253</td></tr>
+      <tr><td>Kit</td><td class="n">254</td></tr>
       <tr><td>Moteur de couleur</td><td class="n">37</td></tr>
     </table></div>
   </div></details>
