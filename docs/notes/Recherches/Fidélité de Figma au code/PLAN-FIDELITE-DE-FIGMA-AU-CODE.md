@@ -49,15 +49,15 @@ Un point que le relevé dément se ferme sans code, avec la réponse de Figma é
 
 Chaque case écrit la méthode et son critère de fin dans la piste qui la réalisera.
 
-- [ ] 3.1 Inscrire dans P20 les fausses mesures (M2), les écarts regroupés (M4) et la comparaison d'images (M5). Corriger la phrase qui exclut le survol, le focus et l'appui.
+- [x] 3.1 (236a1356) Inscrire dans P20 les fausses mesures (M2), les écarts regroupés (M4) et la comparaison d'images (M5). Corriger la phrase qui exclut le survol, le focus et l'appui.
   - Fichiers : `docs/notes/Recherches/Linter Dev/PLAN-CONFORMITE-RENDU.md`, `docs/notes/Recherches/Evolutions globales/pistes.json`.
-- [ ] 3.2 Inscrire la configuration de montage (M3). P20 la crée, P9 la relit et attend P20. La largeur vient de cette configuration, car le contrat ne la donne pas pour une racine en Fill.
+- [x] 3.2 (236a1356) Inscrire la configuration de montage (M3). P20 la crée, P9 la relit et attend P20. La largeur vient de cette configuration, car le contrat ne la donne pas pour une racine en Fill.
   - Fichiers : les mêmes.
-- [ ] 3.3 Inscrire dans P8 la preuve par le rendu (M1). Critère de fin : une correction qui change un second champ, ou un second composant, est retirée et nommée.
+- [x] 3.3 (236a1356) Inscrire dans P8 la preuve par le rendu (M1). Critère de fin : une correction qui change un second champ, ou un second composant, est retirée et nommée.
   - Fichiers : `docs/notes/Recherches/Evolutions globales/pistes.json`.
-- [ ] 3.4 Inscrire dans P11 la mention de renommage (M6, décision D5) et la liste des changements avant publication (M7, décision D11 et lot L9).
+- [x] 3.4 (236a1356) Inscrire dans P11 la mention de renommage (M6, décision D5) et la liste des changements avant publication (M7, décision D11 et lot L9).
   - Fichiers : `docs/notes/Recherches/Diff Sémantique/PLAN-DIFF-SEMANTIQUE.md`.
-- [ ] 3.5 Inscrire dans P10 et P20 les 21 défauts posés (M8) comme cas de test.
+- [x] 3.5 (236a1356) Inscrire dans P10 et P20 les 21 défauts posés (M8) comme cas de test.
   - Fichiers : `docs/notes/Recherches/Comparateur de rendu/RECHERCHE-COMPARATEUR-RENDU.md`, `docs/notes/Recherches/Evolutions globales/pistes.json`.
-- [ ] 3.6 Inscrire dans P24 les tokens inutilisés et les composants touchés (M9).
+- [x] 3.6 (236a1356) Inscrire dans P24 les tokens inutilisés et les composants touchés (M9).
   - Fichiers : `docs/notes/Recherches/Evolutions globales/pistes.json`.
