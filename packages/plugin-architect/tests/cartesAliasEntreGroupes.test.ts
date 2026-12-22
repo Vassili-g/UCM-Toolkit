@@ -46,28 +46,34 @@ function ecran(liste = constats()) {
   return { racine: comme(racine), tokens, envoyes, cartes };
 }
 
-test('quatre variables qui citent deux cibles donnent deux cartes, dont une liste de trois chemins complets', () => {
+test('quatre variables de deux composants donnent deux cartes, une ligne et une case par variable', () => {
   const b = ecran();
   assert.equal(b.cartes().length, 2);
   const premiere = b.cartes()[0];
-  assert.equal(premiere.querySelectorAll('.carte-constat-liste-ligne').length || premiere.querySelectorAll('.carte-constat-liste li').length, 3);
   for (const nom of ['a', 'b', 'c']) assert.ok(premiere.textContent.includes(nom));
   const lecture = lireLesCorrections(constats().flatMap(c => c.corrections!), noms, constats());
   assert.equal(lecture.modes.length, 2);
-  assert.deepEqual(lecture.modes[0].aliasEntreGroupes?.variables, ['Thème/sombre/texte/a', 'Thème/sombre/texte/b', 'Thème/sombre/texte/c']);
+  assert.deepEqual(lecture.modes[0].aliasEntreGroupes?.constats.map(c => c.faits.variable), ['Thème/sombre/texte/a', 'Thème/sombre/texte/b', 'Thème/sombre/texte/c']);
+  assert.equal(lecture.modes[0].aliasEntreGroupes?.dossier, 'Thème/sombre/texte');
   assert.equal(lireLesConstats(constats(), noms).length, 0, 'les corrections ne doublent pas les constats');
 });
 
-test('la seule case d’une carte arrive décochée et coche tous ses modes, sans cocher l’autre cible', () => {
+test('la case de tête d’une carte arrive décochée et coche tous les modes de ses lignes, sans cocher l’autre composant', () => {
   const b = ecran();
   const cases = b.cartes()[0].querySelectorAll('input');
-  assert.equal(cases.length, 1);
-  assert.equal(cases[0].checked, false);
+  assert.equal(cases.length, 4, 'la case de tête, puis une par ligne');
+  assert.deepEqual(Array.from(cases, c => c.checked), [false, false, false, false]);
   cases[0].clic();
   comme(tokensBoutonAppliquer(b.tokens.pied)).clic();
   const application = b.envoyes.find(m => m.type === 'appliquer-structure');
   assert.ok(application && application.type === 'appliquer-structure');
   assert.deepEqual(application.ids, constats().slice(0, 3).flatMap(c => c.corrections!.map(({ id }) => id)));
+});
+
+test('une ligne arrive cochée quand son rendu ne change pas, et sa voisine non', () => {
+  const liste = constats().slice(0, 2).map((c, rang) => ({ ...c, faits: { ...c.faits, renduIdentique: rang === 0 ? 'oui' : 'non' } }));
+  const b = ecran(liste);
+  assert.deepEqual(Array.from(b.cartes()[0].querySelectorAll('input'), c => c.checked), [false, true, false]);
 });
 const tokensBoutonAppliquer = (pied: HTMLElement) => comme(pied).querySelectorAll('button').find(b => b.classList.contains('btn-primary'))!;
 

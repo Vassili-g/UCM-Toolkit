@@ -46,7 +46,7 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { ajouterUneException, ajouterUneExceptionDeJeu, constatPorteUneProposition, corrigerLaQuestionDAlias, corrigerLaQuestionDeDossier, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, corrigerLaQuestionDeStyle, estUnEcartGarde, GENRE_HORS_DU_GROUPE, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition } from '@ucm-kit/core/controles';
+import { ajouterUneException, ajouterUneExceptionDeJeu, constatPorteUneProposition, corrigerLaQuestionDAlias, corrigerLaQuestionDeDossier, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, corrigerLaQuestionDeStyle, estUnEcartGarde, GENRE_HORS_DU_GROUPE, signalerLesContrastes, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition } from '@ucm-kit/core/controles';
 import type { CatalogueDeReference, ChoixDePaire, ChoixDesJeux, Constat, Correction, ExceptionDeJeu, ExceptionDeStyle, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
@@ -579,7 +579,10 @@ function preparerLaReponse(catalogue: CatalogueDeReference, constat: Constat, ch
     return correction === null ? constat : { ...constat, question: undefined, correction };
   }
   const corrections = constat.faits.genre === 'dossier-d-un-seul-cote' ? corrigerLaQuestionDeDossier(catalogue, constat, choix) : corrigerLaQuestionDAlias(catalogue, constat, choix, paires);
-  return corrections.length === 0 ? constat : { ...constat, question: undefined, corrections };
+  if (corrections.length === 0) return constat;
+  const reponse: Constat = { ...constat, question: undefined, corrections };
+  signalerLesContrastes(catalogue, [reponse]);
+  return reponse;
 }
 
 /**

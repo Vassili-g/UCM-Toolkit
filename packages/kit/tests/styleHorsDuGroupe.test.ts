@@ -95,7 +95,8 @@ test('un champ de texte se compare aux champs liés du même style', () => {
   const liaisons = [liaisonVers(catalogue, 'fontSize', 'n1-taille'), liaisonVers(catalogue, 'lineHeight', 'n2-interligne'), liaisonVers(catalogue, 'paragraphIndent', 'n2-retrait')];
   const style: StyleLocalLu = { sorte: 'texte', id: 'S:titre', nom: 'Titre', taille: 12, interligne: { unite: 'PIXELS', valeur: 12 }, retraitDesParagraphes: 12, liees: ['fontSize', 'lineHeight', 'paragraphIndent'], liaisons };
   const [constat] = juger(catalogue, [style]);
-  assert.deepEqual([constat.id, constat.faits.groupe, constat.faits.effet, constat.question?.candidats[0].cle], ['C63:S:titre:style-hors-du-groupe:fontSize', 'lettres/n2', undefined, 'n2-taille']);
+  // La valeur de l'homologue est égale dans chaque mode : la liaison est prête, sans question (P58, 9.4).
+  assert.deepEqual([constat.id, constat.faits.groupe, constat.faits.effet, constat.question, constat.correction?.apres.cle], ['C63:S:titre:style-hors-du-groupe:fontSize', 'lettres/n2', undefined, undefined, 'n2-taille']);
 });
 
 test('renommer chaque segment en gardant la structure ne change pas le compte', () => {

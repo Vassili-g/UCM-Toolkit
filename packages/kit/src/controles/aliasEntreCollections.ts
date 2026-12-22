@@ -10,8 +10,9 @@
  * Sans candidat de cet étage, la liste reste entière. Un alias hors des collections cibles reste à cet étage. Une candidate de la
  * collection qui cite, saisie dans ce mode, enfreint la même règle : elle passe après celles qui la respectent.
  * Les alias transitifs sont admis et les propositions qui formeraient une boucle sont retirées. Quand plusieurs candidates restent possibles dans chaque
- * mode jugé, le constat pose la question « laquelle viser » ; `corrigerLaQuestionDAlias` en tire les corrections. Une règle dont une
- * collection n'est plus lue ne juge rien.
+ * mode jugé, les indices du fichier (`indicesDAlias.ts`) désignent la cible ; sans indice, le constat pose la question « laquelle viser »,
+ * que `corrigerLaQuestionDAlias` tire en corrections, ou dit seulement leur nombre au-delà de 12 candidates. Une règle dont une collection
+ * n'est plus lue ne juge rien.
  */
 import { memeCouleur } from './gardeDuDessin.js';
 import { versRgb8, versOctet } from '../emplois/couleur.js';
@@ -20,6 +21,7 @@ import { candidatDeLongueur } from './candidatsDeLongueur.js';
 import { cheminComplet, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction, ValeurSaisie } from './constat.js';
 import { lireUneCouleur, valeursParMode } from './styles.js';
+import { indexerPourLesIndices, indiceDuMode, type ContexteDesIndices, type IndexDesIndices } from './indicesDAlias.js';
 import { modeDuDossier } from './modeDuDossier.js';
 import { appliquerLOpaciteDAlias, candidatDeLaPaire, memeRenduDAlias, memeNombreDAlias, type ChoixDePaire } from './pairesDeGroupes.js';
 import { dossierDeLaVariable, releverLesDossiers, regrouperLesReglesDAlias, type RegleDAlias, type VariableJugee } from './reglesDAlias.js';
@@ -164,15 +166,17 @@ function candidatesCommunes(listes: readonly (readonly VariableDuCatalogue[])[])
  */
 function correctionsVers(
   catalogue: CatalogueDeReference, constat: Constat, variable: VariableDuCatalogue, saisis: readonly { id: string; nom: string }[], cibles: ReadonlyMap<string, VariableDuCatalogue>,
+  parIndice: ReadonlySet<string> = new Set(),
 ): Correction[] {
   const valeursComparees = new Map<string, boolean>();
   constat.faits.renduIdentique = [...cibles].every(([mode, cible]) => {
     const cle = JSON.stringify([cible.cle, cible.collection === variable.collection ? mode : null, variable.valeurs?.[mode]]);
-    if (!valeursComparees.has(cle)) valeursComparees.set(cle, memeRenduDAlias(catalogue, variable, mode, cible, { modeSourceSeulement: constat.faits.memeQueLesAutresModes === 'oui' }));
+    // Une cible de la même collection se lit dans le mode écrit : les autres modes ne comptent pas pour elle quand un autre mode ou un indice la désigne.
+    if (!valeursComparees.has(cle)) valeursComparees.set(cle, memeRenduDAlias(catalogue, variable, mode, cible, { modeSourceSeulement: constat.faits.memeQueLesAutresModes === 'oui' || parIndice.has(mode) }));
     return valeursComparees.get(cle);
   }) ? 'oui' : 'non';
   const clesDesCibles = new Set(lireLesCiblesDAlias(constat).flatMap(nom => collectionsLues(catalogue, nom).map(c => c.cle)));
-  if (variable.type === 'FLOAT' && [...cibles.values()].some(v => v.scopes?.includes('ALL_SCOPES')) && !aUneVoisineEnRegle(catalogue, variable, clesDesCibles)) constat.faits.sansVoisineEnRegle = 'oui';
+  if (variable.type === 'FLOAT' && usageNonProuve(variable, [...cibles.values()]) && !aUneVoisineEnRegle(catalogue, variable, clesDesCibles)) constat.faits.sansVoisineEnRegle = 'oui';
   else delete constat.faits.sansVoisineEnRegle;
   return saisis.flatMap(({ id: mode, nom: nomDuMode }): Correction[] => {
     const cible = cibles.get(mode);
@@ -206,6 +210,9 @@ function modesDeLaRegle(catalogue: CatalogueDeReference, variable: VariableDuCat
 }
 
 type RegleRegroupee = ReturnType<typeof regrouperLesReglesDAlias>[number];
+
+/** Au-delà, une question sans indice ne liste plus ses candidates : la carte dit la valeur et le geste. */
+export const CANDIDATES_LISTEES_AU_PLUS = 12;
 
 /** Les mêmes variables et modes servent au contrôle, aux dossiers et au compte, sans recherche de valeur égale. */
 function preparerLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee) {
@@ -249,6 +256,15 @@ function candidatesDejaCitees(catalogue: CatalogueDeReference, variable: Variabl
     Object.values(v.valeurs ?? {}).some(e => 'alias' in e && e.alias === c.cle)));
 }
 
+/**
+ * Aucun scope ne dit à quoi sert la cible : elle est ouverte à tout, ou elle n'en a aucun et la variable n'en dit pas plus. Une voisine en
+ * règle est alors la seule preuve de l'usage.
+ */
+function usageNonProuve(variable: VariableDuCatalogue, cibles: readonly VariableDuCatalogue[]): boolean {
+  const sansUsage = !variable.scopes?.length || variable.scopes.includes('ALL_SCOPES');
+  return cibles.some(({ scopes }) => scopes?.includes('ALL_SCOPES') || (sansUsage && scopes?.length === 0));
+}
+
 /** Le dossier est le parent complet de la variable ; une voisine sans valeur dans un mode ne prouve pas la règle. */
 function aUneVoisineEnRegle(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, cibles: ReadonlySet<string>): boolean {
   const dossier = (v: VariableDuCatalogue) => v.nom.split('/').slice(0, -1).join('/');
@@ -257,7 +273,7 @@ function aUneVoisineEnRegle(catalogue: CatalogueDeReference, variable: VariableD
 }
 
 /** Le détail du constat partage la lecture des modes avec le compte et conserve les candidats du premier passage. */
-function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee, { variable, saisis, ailleurs }: VariableJugee, cibles: ReadonlySet<string>, partielle: boolean, chercher: ChercherLesCandidats, paires: readonly ChoixDePaire[]) {
+function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee, { variable, saisis, ailleurs }: VariableJugee, indices: () => IndexDesIndices, cibles: ReadonlySet<string>, partielle: boolean, chercher: ChercherLesCandidats, paires: readonly ChoixDePaire[]) {
   if (saisis.length === 0 && ailleurs.length === 0) return null;
   const collection = collectionParCle(catalogue, variable.collection)!;
   const id = `C63:${variable.cle}:alias-attendu:${JSON.stringify([regle.source, regle.type])}`;
@@ -280,50 +296,89 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee
   return {
     constat, dossiers,
     terminer(associations: NonNullable<RegleRegroupee['associations']>): void {
-      if (partielle) return;
       const duDossier = (candidats: readonly VariableDuCatalogue[], mode: string) => candidats.filter(c => associations.some(a =>
         a.mode === mode && c.nom.startsWith(`${a.dossier}/`) && collectionParCle(catalogue, c.collection)?.nom === a.cible));
       const associationsCompletes = trouvees.every((candidats, rang) => candidats !== null &&
         (candidats.length === 1 || duDossier(candidats, saisis[rang].id).length === 1));
       const modes = collection.modes.filter(m => [...saisis, ...ailleurs].some(s => s.id === m.id));
+      const contexte: ContexteDesIndices = {
+        catalogue, variable, cibles, partielle, associations, index: indices(),
+        memeValeur: (cible, mode) => memeRenduDAlias(catalogue, variable, mode, cible, { modeSourceSeulement: cible.collection === variable.collection }),
+      };
+      // Une library lue en partie ne porte aucune autre preuve qu'un indice de même valeur : ni valeur égale seule, ni question.
+      const lus = modes.map(mode => {
+        const entree = variable.valeurs![mode.id];
+        let candidats: VariableDuCatalogue[] = [];
+        let raison: 'dossier' | 'commune' | 'paire' | 'sautee' | undefined;
+        if (!partielle) {
+          candidats = 'valeur' in entree ? candidatsDuBas(catalogue, variable, mode.id, cibles, chercher(variable, mode.id)) ?? [] : [];
+          const parLeDossier = duDossier(candidats, mode.id);
+          const commune = cibleDesAutresModes(catalogue, variable, saisis, mode.id, cibles);
+          if (associationsCompletes && candidats.length > 1 && parLeDossier.length === 1) {
+            candidats = parLeDossier;
+            raison = 'dossier';
+          } else if (commune && 'valeur' in entree) {
+            candidats = [commune];
+            raison = 'commune';
+          } else {
+            const paire = candidatDeLaPaire(catalogue, variable, mode.id, paires);
+            if (paire && cibles.has(paire.collection)) { candidats = [paire]; raison = 'paire'; }
+            else if ('alias' in entree) {
+              candidats = intermediaires(catalogue, variable, mode.id, cibles);
+              if (candidats.length) raison = 'sautee';
+            }
+          }
+        }
+        return { mode: mode.id, entree, candidats, raison };
+      });
+      // Les indices répondent aux questions du fichier : ils départagent, complètent les modes sans candidate d'une variable qui a une question,
+      // ou remplacent une homonyme de même valeur par la variable que les autres modes citent. Les choix du designer restent.
+      const uneQuestion = lus.some(lu => lu.candidats.length > 1);
+      const resolus = lus.map(lu => {
+        const { candidats, raison, entree } = lu;
+        if (raison === 'dossier' || raison === 'paire') return lu;
+        const sansCandidate = candidats.length === 0 && (partielle || (uneQuestion && 'valeur' in entree));
+        if (candidats.length !== 1 && candidats.length < 2 && !sansCandidate) return lu;
+        const indice = indiceDuMode(contexte, lu.mode);
+        const pris = indice !== undefined && (candidats.length !== 1 || (indice.egale && indice.citee && candidats[0].cle !== indice.cible.cle));
+        return pris ? { ...lu, candidats: [indice.cible], raison: undefined, parIndice: true } : lu;
+      });
+      const retenusParIndice = resolus.every(lu => lu.candidats.length === 1);
+      if (partielle && !retenusParIndice) return;
       const retenues = new Map<string, VariableDuCatalogue>();
       const questions: { mode: string; candidats: VariableDuCatalogue[] }[] = [];
       const parMode: VariableDuCatalogue[][] = [];
-      for (const mode of modes) {
-        const entree = variable.valeurs![mode.id];
-        let candidats = 'valeur' in entree ? candidatsDuBas(catalogue, variable, mode.id, cibles, chercher(variable, mode.id)) ?? [] : [];
-        const parLeDossier = duDossier(candidats, mode.id);
-        const commune = cibleDesAutresModes(catalogue, variable, saisis, mode.id, cibles);
-        if (associationsCompletes && candidats.length > 1 && parLeDossier.length === 1) {
-          candidats = parLeDossier;
-          constat.faits.parDossierDeMode = 'oui';
-        } else if (commune && 'valeur' in entree) {
-          candidats = [commune];
+      const parIndice = new Set<string>();
+      for (const lu of retenusParIndice ? resolus : lus) {
+        const { mode, entree, raison } = lu;
+        if ('parIndice' in lu) parIndice.add(mode);
+        let candidats = lu.candidats;
+        if (raison === 'dossier') constat.faits.parDossierDeMode = 'oui';
+        if (raison === 'paire') constat.faits.paireDeGroupes = 'oui';
+        if (raison === 'sautee') constat.faits.collectionSautee = 'oui';
+        if (raison === 'commune' && 'valeur' in entree) {
           constat.faits.memeQueLesAutresModes = 'oui';
           constat.faits.valeurAvant = JSON.stringify(entree.valeur);
-          constat.faits.valeurApres = JSON.stringify(valeursResolues(catalogue, commune)[modeDeComparaison(catalogue, variable, commune, mode.id)!] ?? null);
-        } else {
-          const paire = candidatDeLaPaire(catalogue, variable, mode.id, paires);
-          if (paire && cibles.has(paire.collection)) { candidats = [paire]; constat.faits.paireDeGroupes = 'oui'; }
-          else if ('alias' in entree) {
-            candidats = intermediaires(catalogue, variable, mode.id, cibles);
-            if (candidats.length) constat.faits.collectionSautee = 'oui';
-          }
+          constat.faits.valeurApres = JSON.stringify(valeursResolues(catalogue, candidats[0])[modeDeComparaison(catalogue, variable, candidats[0], mode)!] ?? null);
         }
         if (candidats.length > 1) {
           const citees = candidatesDejaCitees(catalogue, variable, candidats);
           if (citees.length === 1) { candidats = citees; constat.faits.dejaCitee = 'oui'; }
         }
-        if (candidats.length === 1) retenues.set(mode.id, candidats[0]);
-        else questions.push({ mode: mode.id, candidats });
+        if (candidats.length === 1) retenues.set(mode, candidats[0]);
+        else questions.push({ mode, candidats });
         parMode.push(candidats);
       }
       const partiellePermise = constat.faits.collectionSautee === 'oui' || constat.faits.paireDeGroupes === 'oui';
       if (!partiellePermise && retenues.size !== modes.length) retenues.clear();
-      constat.corrections = correctionsVers(catalogue, constat, variable, modes, retenues);
+      constat.corrections = correctionsVers(catalogue, constat, variable, modes, retenues, parIndice);
       if (constat.corrections.length === 0) delete constat.corrections;
       const communes = candidatesCommunes(partiellePermise ? questions.map(q => q.candidats) : parMode);
-      if (communes.length > 1) {
+      if (communes.length > CANDIDATES_LISTEES_AU_PLUS) {
+        constat.faits.sansListe = communes.length;
+        const valeurs = new Set(modes.map(mode => JSON.stringify(valeursResolues(catalogue, variable)[mode.id] ?? null)));
+        if (valeurs.size === 1) constat.faits.valeurPartagee = [...valeurs][0];
+      } else if (communes.length > 1) {
         constat.faits.modesDeLaQuestion = questions.map(q => q.mode).join('\n');
         constat.question = { id, candidats: communes.map(cible => ({ cle: cible.cle, nom: cheminComplet(cible.nom, collectionParCle(catalogue, cible.collection)!) })) };
       }
@@ -351,6 +406,9 @@ export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regle
   for (const regle of regrouperLesReglesDAlias(regles)) {
     const { cibles, variablesDeLaCible, variables, partielle, dossiers } = preparerLaRegle(catalogue, regle);
     const chercher = indexerLesCandidats(catalogue, variablesDeLaCible);
+    // Les index des indices se construisent à la première variable qui les demande.
+    let index: IndexDesIndices | undefined;
+    const indices = (): IndexDesIndices => index ??= indexerPourLesIndices(catalogue, variablesDeLaCible);
     for (const dossier of dossiers.filter(d => d.choix === undefined)) constats.push({
       id: `C63:dossier-hors-regle:${JSON.stringify([regle.source, regle.type, dossier.dossier])}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
       faits: { genre: 'dossier-hors-regle', collection: regle.source, cibles: regle.cibles.join(', '), nombreDeCibles: regle.cibles.length,
@@ -359,7 +417,7 @@ export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regle
     const analyses = variables.flatMap(entree => {
       const dossier = dossierDeLaVariable(entree.variable, dossiers);
       if (dossier && dossier.choix !== 'signaler') return [];
-      const analyse = constatDeLaRegle(catalogue, regle, entree, cibles, partielle, chercher, paires);
+      const analyse = constatDeLaRegle(catalogue, regle, entree, indices, cibles, partielle, chercher, paires);
       return analyse ? [analyse] : [];
     });
     const associations = associationsDeLaRegle(catalogue, regle, analyses.flatMap(a => a.dossiers));

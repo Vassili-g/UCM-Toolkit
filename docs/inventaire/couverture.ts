@@ -101,7 +101,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Règles d'alias, paires de groupes, jeux de styles et textes des variables de la Configuration d'Architect ; la page montre leur constat par le code C63.",
-      noms: ["controlerLesAliasAttendus", "corrigerLaQuestionDAlias", "corrigerLaQuestionDeDossier", "REGLE_DU_RENOMMAGE_DE_DOSSIER", "estUnEcartGarde", "retirerUneException", "retirerUneExceptionDeJeu", "lireLesReglesDAlias", "lireLesCiblesDAlias", "compterLaRegleDAlias", "dossiersDesQuestionsDAlias", "dossiersHorsRegle", "choisirUnDossier", "compterLesVariablesSignalees", "regrouperLesReglesDAlias", "reglesDAliasProposees", "texteDesReglesDAlias", "controlerLesPairesDeGroupes", "pairesDeGroupesAProposer", "lireLesChoixDePaires", "texteDesChoixDePaires", "choisirPourUnePaire", "ajouterUneException", "RECOUVREMENT_MINIMUM", "VARIABLES_MINIMUM_PAR_GROUPE", "GRAPPE_MAXIMALE", "CHAMPS_DE_JEU", "SANS_CHOIX_DE_JEUX", "ajouterUneExceptionDeJeu", "cocherLesEspaces", "cocherUnChamp", "compterLesChamps", "compterLesEspaces", "controlerLesCouleursTransparentes", "controlerLesEspaces", "controlerLesJeuxDeStyles", "jeuxDeStyles", "jeuxProposes", "modesDesDossiersProposes", "lireLeChoixDesJeux", "texteDuChoixDesJeux"],
+      noms: ["controlerLesAliasAttendus", "corrigerLaQuestionDAlias", "corrigerLaQuestionDeDossier", "REGLE_DU_RENOMMAGE_DE_DOSSIER", "estUnEcartGarde", "retirerUneException", "retirerUneExceptionDeJeu", "lireLesReglesDAlias", "lireLesCiblesDAlias", "compterLaRegleDAlias", "dossiersDesQuestionsDAlias", "dossiersHorsRegle", "choisirUnDossier", "compterLesVariablesSignalees", "regrouperLesReglesDAlias", "reglesDAliasProposees", "texteDesReglesDAlias", "controlerLesPairesDeGroupes", "controlerLesModesCroises", "signalerLesContrastes", "lireLesContrastes", "regrouperLesCartesDAlias", "composantDeLAlias", "aliasCocheParDefaut", "pairesDeGroupesAProposer", "lireLesChoixDePaires", "texteDesChoixDePaires", "choisirPourUnePaire", "ajouterUneException", "RECOUVREMENT_MINIMUM", "VARIABLES_MINIMUM_PAR_GROUPE", "GRAPPE_MAXIMALE", "CHAMPS_DE_JEU", "SANS_CHOIX_DE_JEUX", "ajouterUneExceptionDeJeu", "cocherLesEspaces", "cocherUnChamp", "compterLesChamps", "compterLesEspaces", "controlerLesCouleursTransparentes", "controlerLesEspaces", "controlerLesJeuxDeStyles", "jeuxDeStyles", "jeuxProposes", "modesDesDossiersProposes", "lireLeChoixDesJeux", "texteDuChoixDesJeux"],
     },
     {
       motif: "Champ de style lié hors du groupe des autres ; la page montre son constat par le code C63.",
@@ -137,7 +137,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Borne, seuil ou liste interne d'un contrôle d'Architect, sans intérêt pour le lecteur de la page.",
-      noms: ["BORNE_DE_COMBINAISONS", "INDICE_CRAN_SANS_SENS", "PROFONDEUR_D_ALIAS", "SEUILS_D_ACCESSIBILITE"],
+      noms: ["ALIAS_MINIMUM_DU_MODE_SUIVI", "BORNE_DE_COMBINAISONS", "CANDIDATES_LISTEES_AU_PLUS", "CONTRASTE_LISIBLE", "CONTRASTE_PERDU", "PART_DES_MODES_SUIVIS", "INDICE_CRAN_SANS_SENS", "PROFONDEUR_D_ALIAS", "SEUILS_D_ACCESSIBILITE"],
     },
     {
       motif: "Phrase d'un constat (quoi, conséquence, geste) et textes dont elle se compose, lus par les plugins ; la page montre les constats par leur code, pas leur rédaction.",

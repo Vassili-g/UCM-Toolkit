@@ -25,7 +25,7 @@ const PREFIXE = 'proposition:';
 const PREFIXE_DU_ROLE = 'role-ucm:';
 
 /** Les genres que Garder tel quel peut ranger hors UCM dans la liste d'Ignorer. */
-export const GENRES_GARDES_TELS_QUELS: readonly unknown[] = ['alias-attendu', 'style-en-dur', 'jeux-identiques', GENRE_HORS_DU_GROUPE];
+export const GENRES_GARDES_TELS_QUELS: readonly unknown[] = ['alias-attendu', 'mode-croise', 'style-en-dur', 'jeux-identiques', GENRE_HORS_DU_GROUPE];
 
 /** La clé qui retire la proposition d'un constat sans l'ignorer. */
 export const cleDeLaProposition = (idDuConstat: string): string => `${PREFIXE}${idDuConstat}`;
@@ -69,7 +69,7 @@ export type ResultatDIgnorer =
  * le constat gardé tel quel (portée `garde`, sans justification). Rien n'est
  * écrit pour un constat `limite`, pour une proposition qui n'existe pas, pour
  * un constat qui n'est pas `gardable`, ni hors UCM. Seules exceptions hors UCM : Garder un genre de `GENRES_GARDES_TELS_QUELS`, dont la règle
- * n'existe qu'en structure libre (P58 3.3, 4.5, 5.3, 5.4), un texte sans propriété de texte (C104, P57 2.3) et une propriété exposée (C105, P57 2.2), dont
+ * n'existe qu'en structure libre (P58 3.3, 4.5, 5.3, 5.4, 9.3), un texte sans propriété de texte (C104, P57 2.3) et une propriété exposée (C105, P57 2.2), dont
  * les règles valent dans les deux structures.
  */
 export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'constat' | 'proposition' | 'garde', justification?: string): ResultatDIgnorer {

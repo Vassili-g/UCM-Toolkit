@@ -383,6 +383,7 @@ const DESIGNATIONS: Readonly<Record<GenreDeConstat, Designateur>> = {
   'alias-de-composant': laVariableEtSesModes,
   'lien-a-corriger': laVariableEtSesModes,
   'alias-attendu': laVariableEtSesModes,
+  'mode-croise': laVariableEtSesModes,
   'texte-avec-espace': laVariableEtSesModes,
   scopes: laVariable,
   type: laVariable,
