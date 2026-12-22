@@ -1,0 +1,83 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body { font: 12px/1.5 Inter, system-ui, sans-serif; margin: 16px; color: #1e1e1e; background: #fff; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border-bottom: 1px solid #ddd; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { position: sticky; top: 0; background: #fff; }
+  button { font: inherit; padding: 6px 12px; margin-right: 8px; }
+  #restes { color: #b00020; }
+  textarea { width: 100%; height: 120px; }
+</style>
+<p id="etat" role="status">Le relevé commence…</p>
+<p id="restes"></p>
+<p><button id="copier" disabled>Copier le tableau</button><button id="fermer">Fermer</button></p>
+<textarea id="secours" hidden></textarea>
+<table hidden><thead><tr><th>Cas<th>Montage<th>Réponse de Figma<th>Conclusion</tr></thead><tbody></tbody></table>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const dire = (message) => parent.postMessage({ pluginMessage: message }, '*');
+  let markdown = '';
+
+  async function pixelsDe(octets) {
+    const image = await createImageBitmap(new Blob([octets], { type: 'image/png' }));
+    const toile = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+    const pinceau = toile.getContext('2d', { willReadFrequently: true });
+    pinceau.drawImage(image, 0, 0);
+    return pinceau.getImageData(0, 0, image.width, image.height);
+  }
+
+  /** Un pixel compte quand un canal change de plus de 8 sur 255 ; l'encre et le plus sombre lisent aussi les changements plus faibles. */
+  async function mesurer({ avant, apres, cadre }) {
+    const [a, b] = await Promise.all([pixelsDe(avant), pixelsDe(apres)]);
+    if (a.width !== b.width || a.height !== b.height) throw new Error('les deux images n’ont pas la même taille');
+    let pixels = 0, encre = 0, plusSombre = 255;
+    const boite = { gauche: Infinity, haut: Infinity, droite: -Infinity, bas: -Infinity };
+    for (let i = 0; i < a.data.length; i += 4) {
+      const ecart = Math.max(Math.abs(a.data[i] - b.data[i]), Math.abs(a.data[i + 1] - b.data[i + 1]), Math.abs(a.data[i + 2] - b.data[i + 2]));
+      encre += ecart / 255;
+      if (ecart > 0) plusSombre = Math.min(plusSombre, b.data[i]);
+      if (ecart <= 8) continue;
+      pixels += 1;
+      const x = (i / 4) % a.width - cadre.x, y = Math.floor(i / 4 / a.width) - cadre.y;
+      boite.gauche = Math.min(boite.gauche, x); boite.haut = Math.min(boite.haut, y);
+      boite.droite = Math.max(boite.droite, x + 1); boite.bas = Math.max(boite.bas, y + 1);
+    }
+    const milieu = ((cadre.y + cadre.cote / 2) * b.width + cadre.x + cadre.cote / 2) * 4;
+    return { pixels, encre, plusSombre, boite: pixels === 0 ? null : boite, centre: [b.data[milieu], b.data[milieu + 1], b.data[milieu + 2]] };
+  }
+
+  function afficher({ lignes, restes }) {
+    const corps = document.querySelector('tbody');
+    for (const ligne of lignes) {
+      const rang = corps.insertRow();
+      for (const champ of ['cas', 'montage', 'reponse', 'conclusion']) rang.insertCell().textContent = ligne[champ];
+    }
+    document.querySelector('table').hidden = false;
+    $('copier').disabled = false;
+    $('etat').textContent = `${lignes.length} mesures. ${restes.length === 0 ? 'La page et les variables temporaires sont supprimées.' : ''}`;
+    $('restes').textContent = restes.length === 0 ? '' : `À supprimer à la main : ${restes.join(', ')}.`;
+    const propre = (texte) => String(texte).replace(/\|/g, '/');
+    markdown = ['| Cas | Montage | Réponse de Figma | Conclusion |', '|---|---|---|---|', ...lignes.map((l) => `| ${[l.cas, l.montage, l.reponse, l.conclusion].map(propre).join(' | ')} |`)].join('\n');
+  }
+
+  $('fermer').onclick = () => dire({ type: 'fermer' });
+  // Figma refuse parfois `navigator.clipboard` dans une fenêtre de plugin : la copie passe par une zone de texte, qui reste visible en secours.
+  $('copier').onclick = () => {
+    $('secours').hidden = false;
+    $('secours').value = markdown;
+    $('secours').select();
+    $('copier').textContent = document.execCommand('copy') ? 'Tableau copié' : 'Copiez le texte ci-dessous';
+  };
+  onmessage = async ({ data }) => {
+    const message = data.pluginMessage;
+    if (!message) return;
+    if (message.type === 'avancement') $('etat').textContent = `Mesure de ${message.cas}…`;
+    if (message.type === 'tableau') afficher(message);
+    if (message.type === 'mesurer') {
+      try { dire({ type: 'mesure', numero: message.numero, mesure: await mesurer(message) }); }
+      catch (erreur) { dire({ type: 'mesure', numero: message.numero, erreur: String(erreur && erreur.message ? erreur.message : erreur) }); }
+    }
+  };
+  dire({ type: 'prete' });
+</script>
