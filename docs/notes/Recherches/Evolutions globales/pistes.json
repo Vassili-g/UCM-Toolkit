@@ -2915,8 +2915,8 @@
       "prio": 1,
       "dependances": [],
       "complexite": "m",
-      "raisonComplexite": "Chaque défaut établi tient dans un ou deux fichiers. Les lectures de l’Exporter attendent un relevé dans Figma.",
-      "coutHumain": "Le mainteneur lance une fois le relevé dans Figma. Le designer n’a rien à faire.",
+      "raisonComplexite": "Chaque défaut établi tient dans un ou deux fichiers. Les lectures de l’Exporter suivent les réponses d’un relevé fait dans Figma.",
+      "coutHumain": "Le mainteneur a lancé le relevé dans Figma. Le designer n’a rien à faire.",
       "porteur": "mainteneur",
       "promesse": "R",
       "points": [

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { fixedDimensions } from '../src/composant/contract/flexLayout';
+import { fixedDimensions, flexItemProperties, menuDeDimensionnement } from '../src/composant/contract/flexLayout';
 import { hasCornerRadiusProperty, resolveSlotSize } from '../src/composant/contract/nodeBindings';
 
 const MIXTE = Symbol.for('mixed');
@@ -53,4 +53,36 @@ test('témoin : un texte en Fixed size réclame ses deux dimensions', async () =
   const fige = calque('TEXT', { textAutoResize: 'NONE' });
   assert.deepEqual(fixedDimensions(fige, cadreSansAutoLayout), { width: true, height: true });
   assert.equal((await avertissementsDeTaille(fige)).length, 2);
+});
+
+/** Une rangée en auto layout : son axe principal est la largeur. */
+const rangee = { id: '1:3', type: 'FRAME', name: 'Rangée', layoutMode: 'HORIZONTAL', children: [] } as unknown as SceneNode;
+
+test('un texte masqué garde le dimensionnement que son redimensionnement dit (P59 F7)', () => {
+  // Figma rend FIXED sur les deux axes d'un texte masqué ; un layoutAlign laissé par l'histoire du calque ne l'étire pas.
+  const masque = (textAutoResize: string) => calque('TEXT', { visible: false, textAutoResize, layoutAlign: 'STRETCH', parent: rangee });
+  assert.deepEqual(menuDeDimensionnement(masque('WIDTH_AND_HEIGHT'), rangee), { horizontal: 'HUG', vertical: 'HUG' });
+  assert.deepEqual(menuDeDimensionnement(masque('HEIGHT'), rangee), { horizontal: 'FIXED', vertical: 'HUG' });
+  assert.deepEqual(flexItemProperties(rangee, masque('WIDTH_AND_HEIGHT')), {});
+});
+
+for (const rotation of [90, -90, 270]) {
+  test(`sous une rotation de ${rotation}°, le Fill horizontal étire la hauteur du layer (P59 F8)`, () => {
+    const tourne = (champs: Record<string, unknown>) => fixedDimensions(calque('RECTANGLE', { rotation, parent: rangee, ...champs }), rangee);
+    assert.deepEqual(tourne({ layoutSizingHorizontal: 'FILL' }), { width: true, height: false });
+    assert.deepEqual(tourne({ layoutSizingVertical: 'FILL' }), { width: false, height: true });
+  });
+}
+
+test('un layer droit ou retourné garde ses axes', () => {
+  for (const rotation of [0, 180, 45]) {
+    assert.deepEqual(fixedDimensions(calque('RECTANGLE', { rotation, layoutSizingHorizontal: 'FILL', parent: rangee }), rangee), { width: false, height: true });
+  }
+});
+
+test('un texte et un auto layout tournés suivent leur contenu dans leurs propres axes', () => {
+  assert.deepEqual(fixedDimensions(calque('TEXT', { rotation: 90, textAutoResize: 'HEIGHT', parent: rangee }), rangee), { width: true, height: false });
+  const cadre = (layoutMode: string) => calque('FRAME', { rotation: 90, layoutMode, primaryAxisSizingMode: 'AUTO', counterAxisSizingMode: 'FIXED', parent: rangee });
+  assert.deepEqual(fixedDimensions(cadre('HORIZONTAL'), rangee), { width: false, height: true });
+  assert.deepEqual(fixedDimensions(cadre('VERTICAL'), rangee), { width: true, height: false });
 });

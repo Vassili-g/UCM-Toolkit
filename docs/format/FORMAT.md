@@ -880,6 +880,10 @@ comme dans Figma, la place de ses voisins peut différer de quelques pixels.
 Aucun geste n'est demandé, le redresser lui retirerait sa rotation, donc
 l'export n'en dit rien.
 
+Sous un quart de tour, `flexGrow` et `alignSelf` parlent des axes du parent, et
+`size` parle de ceux du layer. Un layer qui remplit la largeur de son parent y
+étire sa hauteur, et `size.width` porte sa largeur fixe.
+
 #### Opacité
 
 `opacity` cite le token qui porte l'opacité du layer, sur le composant comme
@@ -970,7 +974,8 @@ rien en silence.
 - sur **chaque calque publié**, et sur lui seul, les propriétés à effet visuel
   qu'aucun champ ne porte : un **mask**, une peinture non unie (**dégradé**,
   image) en `fill` ou en `stroke`, l'opacité ou le blend mode d'une couleur unie
-  liée, que le contrat publie pleine et normale, plusieurs peintures « mixed » sur un même
+  liée, que le contrat publie pleine et normale (une opacité égale à celle de la
+  variable liée n'est pas une perte, le token la porte), plusieurs peintures « mixed » sur un même
   calque, un **blend mode** non neutre, un **pointillé**, et pour un texte :
   une liste à puces ou numérotée, et sur un texte qui contient une liste
   `listSpacing` et `hangingList` (le contrat ne décrit aucune liste), `hangingPunctuation`, un réglage du soulignement ou

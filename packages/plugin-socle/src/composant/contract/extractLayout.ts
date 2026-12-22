@@ -45,11 +45,13 @@ import {
   publishedSlots,
   publishesChildren,
 } from './structureTree';
+import { opacitesDesVariables } from './opacitesDesVariables';
 import { destinationsDisparues, unsupportedPropertyWarnings } from './unsupportedProperties';
 import { porteDesEffets } from './effectStyles';
 import type { EffectCarrier } from './effectStyles';
 import {
   containerSizing,
+  cotesHugSansContenu,
   fixedDimensions,
   flexContainerProperties,
   flexItemProperties,
@@ -144,9 +146,30 @@ function autoLayoutDirection(node: SceneNode): LayoutDirection | null {
  */
 async function warnUnsupportedProperties(node: SceneNode, warnings: string[]): Promise<void> {
   const racine = estUneRacineDeVariant(warnings, node);
-  for (const point of unsupportedPropertyWarnings(node, racine, await destinationsDisparues(node))) {
+  for (const point of unsupportedPropertyWarnings(node, racine, await destinationsDisparues(node), await opacitesDesVariables(node))) {
     pousserNote(warnings, point, sujet('Layer', node));
   }
+}
+
+/** Avertit d'un auto layout en `Hug` que Figma garde plus grand que son padding alors qu'aucun enfant visible ne le remplit. */
+function warnHugSansContenu(node: SceneNode, warnings: string[], parent?: SceneNode): void {
+  const cotes = cotesHugSansContenu(node, parent);
+  if (cotes.length === 0) return;
+  const champ = cotes.join(' et ');
+  // TODO(texte) Valider le diagnostic d'un auto layout en Hug sans enfant visible (proposition du 22 décembre).
+  const manque = 'aucun layer enfant visible ne donne sa taille à cet auto layout en Hug.';
+  const impact = 'Figma garde la taille d’avant. Dans le code, l’auto layout se réduira à son padding.';
+  if (estUneRacineDeVariant(warnings, node)) {
+    pousserPourLesVariants(warnings, node, {
+      famille: 'disposition', titre: `${champ} : ${manque}`, impact,
+      action: 'Affichez un layer enfant, ou choisissez Fixed et reliez la taille à une variable dans chaque variant concerné, puis réexportez.',
+    });
+    return;
+  }
+  pousserLocalise(warnings, 'Layer', node, {
+    famille: 'disposition', champ, manque, impact,
+    action: 'Masquez aussi ce layer, ou choisissez Fixed et reliez sa taille à une variable, puis réexportez.',
+  });
 }
 
 /**
@@ -529,6 +552,7 @@ async function describeNode(
   // contrat : c'est à lui de s'en plaindre, pas à celui-ci.
   if (!estUneDependance) {
     await warnUnsupportedProperties(child, warnings);
+    warnHugSansContenu(child, warnings, parent);
     if (effectCarriers && porteDesEffets(child)) {
       effectCarriers.push({ node: child, slotPath: [...path] });
     }
@@ -782,6 +806,7 @@ export async function extractLayout(
   warnIntermediateBounds(component, layoutNode, warnings);
   warnUntokenizedFreeSize(component, warnings);
   await warnUnsupportedProperties(layoutNode, warnings);
+  warnHugSansContenu(layoutNode, warnings);
   if (effectCarriers && porteDesEffets(layoutNode)) {
     effectCarriers.push({ node: layoutNode, slotPath: [] });
   }

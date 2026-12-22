@@ -26,6 +26,7 @@ import {
   sujet,
 } from './localisation';
 import type { EffetOmis } from './localisation';
+import { signalerLOmbreNonDessinee } from './ombresNonDessinees';
 import { champDuNoeud, styleDeLaPortee } from './porteeDAnalyse';
 
 /** Un calque publié qui porte des effets, et son chemin dans la vue. */
@@ -451,6 +452,7 @@ export async function extractEffectStyles(
         });
       }
       if (charge.definition.effects.length === 0) continue;
+      signalerLOmbreNonDessinee(node, warnings);
       effectStyles.set(charge.cle, charge.definition);
       uses.push({ slotPath: [...slotPath], style: charge.cle });
     }

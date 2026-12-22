@@ -81,7 +81,8 @@ function gardeDansLaCombinaison(catalogue: CatalogueDeReference, proposition: Pr
   const proposee = couleurDeLiaison(catalogue, variant, vue, candidat.cle);
   const actuelle = liaison ? couleurDeLiaison(catalogue, variant, vue, liaison.variable.cle) : peinture.couleur;
   if (proposee === 'mode-illisible' || actuelle === 'mode-illisible' || !actuelle) return 'inconnu';
-  if (memeCouleur(proposee, actuelle)) return 'garde';
+  // Une peinture libre porte son opacité à part ; celle d'une peinture liée est déjà dans la couleur de sa variable.
+  if (memeCouleur(proposee, actuelle, liaison ? 1 : peinture.opacite)) return 'garde';
   return contrasteTenu(catalogue, proposition, combinaison, vue, niveau);
 }
 
@@ -102,7 +103,8 @@ function contrasteTenu(catalogue: CatalogueDeReference, proposition: Proposition
   if ((layer.blendMode !== undefined && layer.blendMode !== 'NORMAL' && layer.blendMode !== 'PASS_THROUGH') || layer.flouArrierePlan) return 'inconnu';
   const fond = fondEffectif(variant, layer, catalogue, produit);
   if ('limite' in fond || fond.a < 1 - 1e-9) return 'inconnu';
-  const peintures = peinturesVisees(layer, proposition) ?? [];
+  // Lier une peinture remplace son opacité par celle de la variable (mesuré, P59 F6 et F18) : celle d'avant ne se compte plus.
+  const peintures = (peinturesVisees(layer, proposition) ?? []).map((peinture) => (peinture.indice === indice ? { ...peinture, opacite: 1 } : peinture));
   const liaisons = liaison?.surcharge
     ? layer.liaisons.filter((entree) => entree.surcharge?.id === liaison.surcharge!.id)
     : plage ? (layer.texte?.plages.find((entree) => entree.debut === plage.debut && entree.fin === plage.fin)?.liaisons ?? []) : liaisonsPropres(layer);

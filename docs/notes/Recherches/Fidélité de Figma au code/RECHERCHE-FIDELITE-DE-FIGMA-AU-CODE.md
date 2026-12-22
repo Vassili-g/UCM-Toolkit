@@ -14,7 +14,7 @@ Chaque point dit d'où vient sa preuve :
 
 Preuve : lu, puis à mesurer. Architect lie un champ d'ombre par `setBoundVariableForEffect`, puis réécrit la liste des effets ([structure.ts](../../../../packages/plugin-architect/src/ecriture/structure.ts), `lierLeChampDeStyle` et la sorte `effets`). Dans un plugin, cette fonction de Figma peut rendre l'ombre avec un spread à 0, quel que soit le champ lié. Le designer accepte alors une correction de couleur et perd le spread de son ombre.
 
-Le double de test ([figmaDeTest.ts](../../../../packages/plugin-architect/tests/figmaDeTest.ts)) garde le spread, donc aucun test ne peut voir la perte. La correction remet le spread d'avant après chaque liaison. Elle ne change rien si Figma le garde.
+Le double de test ([figmaDeTest.ts](../../../../packages/plugin-architect/tests/figmaDeTest.ts)) garde le spread, donc aucun test ne peut voir la perte. La correction remet le spread d'avant après chaque liaison. Elle ne change rien si Figma le garde. Le relevé du 22 décembre confirme la perte : lier la couleur, le rayon ou le décalage remet le spread à 0, et lier le spread le garde.
 
 ### F2. La parité annonce absente une prop qui existe
 
@@ -91,6 +91,39 @@ Chaque ligne décrit ce qu'UCM fait aujourd'hui et ce que la mesure peut changer
 | F18 | Un texte lié par Architect à une variable de couleur transparente. Figma peut afficher le texte plein. | [structure.ts](../../../../packages/plugin-architect/src/ecriture/structure.ts) lie la couleur sans relire l'opacité. | Une correction acceptée change la couleur affichée. |
 | F19 | Une police variable à la graisse 450. Figma peut rendre la graisse du style nommé. | L'Exporter publie `fontWeight` tel que lu. | Le texte est plus fin ou plus gras que la maquette. |
 | F20 | Une instance dont le composant principal est supprimé. Figma peut encore rendre ce composant. | [composedComponents.ts](../../../../packages/plugin-socle/src/composant/contract/composedComponents.ts) ne teste pas la suppression. | Le contrat compose un composant qui n'existe plus. |
+
+### Relevé du 22 décembre 2026
+
+Le mainteneur a lancé [le relevé](./releve-figma/) dans Figma, qui a rendu 43 mesures. Les tests du socle et du kit reprennent ces réponses.
+
+| Point | Réponse de Figma | Suite |
+|---|---|---|
+| F1 | Lier la couleur, le rayon ou le décalage remet le spread à 0. Lier le spread le garde. | La case 1.1 suffit. |
+| F6 | Un fill lié à une variable à 6 % rend une opacité de 0,06, même s'il était à 50 % avant la liaison. Figma le dessine à 5,88 %. | Corrigé (2.3). |
+| F7 | Un cadre en Hug masqué garde sa réponse. Un layer en Fill masqué répond `FIXED` et garde `layoutGrow` ou `layoutAlign`. Un texte masqué répond `FIXED` sur ses deux axes, et `textAutoResize` reste juste. | Corrigé pour le texte (2.4). Le cadre en Hug est démenti, et le Fill était déjà lu. |
+| F8 | Sur un layer tourné de 90°, les menus parlent des axes du parent. Fill horizontal étire la hauteur du layer, Fill vertical sa largeur. | Corrigé (2.4). |
+| F9 | Le spread d'une ombre portée se dessine sur un rectangle avec fill et sur un cadre avec fill qui rogne. Il ne se dessine pas sur un cadre avec fill qui ne rogne pas, ni sur un cadre sans fill. | Avertissement (2.5). |
+| F16 | Un cadre sans fill et sans enfant ne dessine aucune ombre, portée ou intérieure. Avec un enfant, l'ombre suit l'enfant. Avec un fill, elle suit le cadre. | Avertissement (2.6). |
+| F17 | Un cadre en Hug dont le seul enfant est masqué, absolu ou supprimé garde 76 × 46 px. Son padding seul donnerait 16 × 16 px. | Avertissement (2.6). |
+| F18 | Un texte lié à une variable transparente prend l'opacité de la variable. | Démenti, aucun code. |
+| F19 | Une graisse de 450 se lit 450 et se dessine entre 400 et 500. | Démenti, aucun code. |
+| F20 | L'instance d'un composant supprimé rend encore ce composant, avec `removed` à `false` et aucun parent. | Avertissement (2.6). |
+
+Le relevé ne mesure pas ces cas :
+
+- une opacité posée après la liaison du fill ;
+- un fill à 50 % lié à une variable opaque ;
+- un layer en Hug tourné de 90° ;
+- une ombre sur un cadre qui a un stroke et aucun fill ;
+- le parent d'un jeu de variants supprimé.
+
+L'opacité posée après la liaison garde son avertissement si elle diffère de celle de la variable. Un parent que Figma n'expose pas ne donne aucun avertissement.
+
+Sur 7 captures réelles, toutes les opacités des fills liés (0,08, 0,12 et 0,4) égalent celle de leur variable. Un seul composant principal supprimé apparaît, `.focusRipple` dans Button. L'ombre qui suit les enfants touche 32 variants de Button, dont la racine n'a pas de fill : son rayon est de 0 et celui de `.sizeWrapperButton` de 4.
+
+### F21. La couleur d'une variable à 0 % manque dans le contrat
+
+L'Exporter écarte un fill ou un stroke dont l'opacité est de 0. Figma rend cette opacité pour une variable transparente à 0 % (F6). Le contrat ne cite donc pas la variable, alors qu'elle peut être visible dans un autre mode. Button et SegmentedButton portent ce cas avec `iA/border/default`. La règle est écrite dans [FORMAT.md](../../../format/FORMAT.md) et tenue par `pertesPeintures.test.ts` : la changer ajoute des tokens aux contrats publiés.
 
 ## Méthodes à ajouter aux autres pistes
 

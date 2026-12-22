@@ -585,6 +585,8 @@ interface MemoireDesCouleurs {
   readonly nombreDeCollections: number;
   readonly clotures: Map<string, CollectionDuCatalogue[]>;
   readonly couleurs: Map<string, CouleurDeLiaison>;
+  /** Par clé de variable : les alphas que ses modes peuvent rendre, alias et opacités composées suivis. */
+  readonly alphas: Map<string, ReadonlySet<number>>;
 }
 
 const memoiresDesCouleurs = new WeakMap<CatalogueDeReference, MemoireDesCouleurs>();
@@ -602,7 +604,7 @@ function memoireDesCouleurs(catalogue: CatalogueDeReference): MemoireDesCouleurs
     && connue.collections === collections && connue.nombreDeCollections === collections.length) return connue;
   const neuve = {
     variables, nombreDeVariables: variables.length, collections, nombreDeCollections: collections.length,
-    clotures: new Map<string, CollectionDuCatalogue[]>(), couleurs: new Map<string, CouleurDeLiaison>(),
+    clotures: new Map<string, CollectionDuCatalogue[]>(), couleurs: new Map<string, CouleurDeLiaison>(), alphas: new Map<string, ReadonlySet<number>>(),
   };
   memoiresDesCouleurs.set(catalogue, neuve);
   return neuve;
@@ -723,6 +725,39 @@ function resoudreLaCouleur(
   return { raison, ...source, ...(mode ? { modeVariable: mode } : {}) };
 }
 
+/** Les alphas que les modes de la variable peuvent rendre. Une valeur illisible n'en ajoute aucun ; un cycle d'alias s'arrête à la variable déjà vue. */
+function alphasDeLaVariable(catalogue: CatalogueDeReference, cle: string): ReadonlySet<number> {
+  const memoire = memoireDesCouleurs(catalogue).alphas;
+  const connus = memoire.get(cle);
+  if (connus) return connus;
+  const alphas = new Set<number>();
+  memoire.set(cle, alphas);
+  const variable = variableDuCatalogue(catalogue, cle);
+  if (variable === 'absente' || variable.etat !== 'presente' || !variable.valeurs) return alphas;
+  const rangs = Math.max(1, ...catalogue.collections.map(({ modes }) => modes.length));
+  for (const valeur of Object.values(variable.valeurs)) {
+    const { opacite } = valeur;
+    const fractions = opacite === undefined ? [1] : Array.from({ length: 'fraction' in opacite ? 1 : rangs }, (_, rang) => fractionDeLOpacite(catalogue, opacite, ({ modes }) => modes[rang]?.id));
+    const couleur = 'valeur' in valeur ? valeur.valeur as Partial<Rgba> | null : null;
+    const bases = 'alias' in valeur ? alphasDeLaVariable(catalogue, valeur.alias) : couleur && typeof couleur === 'object' ? [couleur.a ?? 1] : [];
+    for (const base of bases) for (const fraction of fractions) if (fraction !== null) alphas.add(base * fraction);
+  }
+  return alphas;
+}
+
+/** Deux opacités égales à un demi-pas de 8 bits près : Figma rend 0,05999999865889549 pour 6 %. */
+const memeAlpha = (a: number, b: number): boolean => Math.abs(a - b) < 0.5 / 255;
+
+/**
+ * L'opacité que le designer a posée sur une peinture liée, en plus de celle de sa variable. Figma rend comme opacité d'une peinture liée
+ * l'alpha de la variable dans le mode du layer (mesuré, P59 F6) : cette opacité est déjà dans la couleur résolue, et la multiplier la
+ * compterait deux fois. Elle se reconnaît dans n'importe quel mode, car la combinaison mesurée n'est pas toujours celle du layer.
+ */
+function opaciteEnPlusDeLaVariable(catalogue: CatalogueDeReference, cle: string, opacite: number, alpha: number): number {
+  if (opacite === 1 || memeAlpha(opacite, alpha)) return 1;
+  return [...alphasDeLaVariable(catalogue, cle)].some((connu) => memeAlpha(opacite, connu)) ? 1 : opacite;
+}
+
 /**
  * Les couches unies d'une liste de peintures, de la plus haute à la première opaque. `opaciteDuLayer` est l'opacité effective du
  * layer : le produit de la sienne et de celles de ses ancêtres. Une peinture d'alpha effectif nul n'est pas une couche.
@@ -751,6 +786,7 @@ function pileDetaillee(
     if (p.blendMode !== 'NORMAL' && p.blendMode !== 'PASS_THROUGH') return { limite: 'mode-de-fusion' };
     const liaison = liaisons.find((l) => l.champ === p.champ && (l.indice ?? 0) === p.indice);
     let couleur: Rgba | undefined = p.couleur;
+    let opacite = p.opacite;
     if (liaison?.illisible) return { limite: 'mode-illisible', detail: { raison: 'liaison-illisible' } };
     if (liaison) {
       const lue = couleurDeLiaisonDetaillee(catalogue, variant, combinaison, liaison.variable.cle);
@@ -759,9 +795,10 @@ function pileDetaillee(
         return { limite: 'mode-illisible', detail: { ...lue, ...(variableLiee ? { variableLiee } : {}) } };
       }
       couleur = lue;
+      opacite = opaciteEnPlusDeLaVariable(catalogue, liaison.variable.cle, opacite, lue.a);
     }
     if (!couleur) return { limite: 'couleur-absente' };
-    const a = couleur.a * p.opacite * opaciteDuLayer;
+    const a = couleur.a * opacite * opaciteDuLayer;
     if (!couleurDansLeGamut(couleur) || !composanteDansLeGamut(a)) return { limite: 'couleur-hors-gamut' };
     if (a === 0) continue;
     couches.push({ r: couleur.r, g: couleur.g, b: couleur.b, a });

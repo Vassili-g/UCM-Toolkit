@@ -398,7 +398,8 @@ test('le scénario du composant réel passe les lois, et seules les familles cor
     const point = resultat.parties.get(message);
     return !point?.propriete && point?.styleDEffetsSansCouleur === undefined;
   });
-  assert.deepEqual(deLHote.filter(d => !d.figma?.property).map(({ message }) => message.replace(/ Dans \d+ variantes\.$/, '')), libres);
+  // Un constat que seules certaines variantes portent a une entrée par variante : l'ombre des deux racines sans fill en a deux.
+  assert.deepEqual([...new Set(deLHote.filter(d => !d.figma?.property).map(({ message }) => message.replace(/ Dans \d+ variantes\.$/, '')))], libres);
   for (const message of resultat.warnings) {
     const propriete = resultat.parties.get(message)?.propriete;
     if (propriete) assert.ok(diagnostics.some(d => d.figma?.property === propriete), message);

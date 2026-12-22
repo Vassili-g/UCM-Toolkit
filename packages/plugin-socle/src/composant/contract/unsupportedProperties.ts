@@ -35,6 +35,8 @@ import { CHAMPS_DES_PEINTURES_NON_PORTEES } from '../analyse/faits';
 import { unEnfantCouvreUnCoinArrondi, unEnfantDeborde } from './decoupage';
 import { estPlaceParSesContraintes, layoutConstraints } from './flexLayout';
 import { espacementDesLignesAutomatique } from './nodeBindings';
+import { opaciteDuDesigner } from './opacitesDesVariables';
+import type { OpacitesDesVariables } from './opacitesDesVariables';
 import { usageDuCalque } from './textRendering';
 import type { CalqueTexte } from './textRendering';
 import { pointDe, sujet, pousserLocalise } from './localisation';
@@ -480,9 +482,10 @@ function proprietesDesPeinturesAReglages(
  * Relève, sur un calque publié, ce que le schéma ne sait pas porter.
  *
  * Fonction pure : elle ne lit que le node et ne connaît ni la matrice, ni le
- * contrat en cours. C'est ce qui la rend vérifiable sans le runtime Figma.
+ * contrat en cours. C'est ce qui la rend vérifiable sans le runtime Figma. Ce
+ * qui demande une lecture asynchrone (`destinations`, `opacites`) lui est passé.
  */
-function proprietesNonPortees(node: SceneNode, destinations: DestinationsLues = new Map()): ProprieteNonPortee[] {
+function proprietesNonPortees(node: SceneNode, destinations: DestinationsLues = new Map(), opacites: OpacitesDesVariables = new Map()): ProprieteNonPortee[] {
   const values = asPropertyBag(node);
   const relevees: ProprieteNonPortee[] = [];
 
@@ -506,7 +509,7 @@ function proprietesNonPortees(node: SceneNode, destinations: DestinationsLues = 
     }
     // La couleur publiée est celle d'une peinture que `peintureVisible` du kit garde : une opacité nulle l'écarte comme un masque.
     const uniesLiees = peintures.filter((paint) => paint.type === 'SOLID' && paint.boundVariables?.color && peintureVisible(paint));
-    if (uniesLiees.some((paint) => paint.opacity !== undefined && paint.opacity !== 1)) {
+    if (uniesLiees.some((paint) => opaciteDuDesigner(paint, opacites) !== 1)) {
       relevees.push({
         propriete: 'opacity',
         champ: `opacité du ${libelle}`,
@@ -636,14 +639,14 @@ function proprietesNonPortees(node: SceneNode, destinations: DestinationsLues = 
 }
 
 /** Le même relevé que le panneau, avec la valeur à comparer à celle de la variante citée. */
-export function reglagesVisuelsNonPortes(node: SceneNode): Array<{ propriete: string; valeur: unknown; lectureRefusee?: true }> {
-  const cles = new Set(proprietesNonPortees(node).flatMap(p => p.propriete ? [p.propriete] : []));
+export function reglagesVisuelsNonPortes(node: SceneNode, opacites: OpacitesDesVariables = new Map()): Array<{ propriete: string; valeur: unknown; lectureRefusee?: true }> {
+  const cles = new Set(proprietesNonPortees(node, new Map(), opacites).flatMap(p => p.propriete ? [p.propriete] : []));
   const reglages = [...cles].filter(cle => cle !== 'layoutGrids' && cle !== 'scaleFactor' && !CHAMPS_3D_ET_TEMPORELS.includes(cle)).map(propriete => ({
     propriete,
     valeur: propriete === 'textDecoration'
       ? ['textDecorationStyle', 'textDecorationOffset', 'textDecorationThickness', 'textDecorationColor', 'textDecorationSkipInk'].map(cle => champDuNoeud(node, cle))
       : propriete === 'opacity' || propriete === 'blendMode'
-        ? [champDuNoeud(node, propriete), ...(['fills', 'strokes'] as const).map(champ => peinturesVisibles(node, champ)?.map(p => (p as unknown as FigmaPropertyBag)[propriete]))]
+        ? [champDuNoeud(node, propriete), ...(['fills', 'strokes'] as const).map(champ => peinturesVisibles(node, champ)?.map(p => propriete === 'opacity' ? opaciteDuDesigner(p, opacites) : p.blendMode))]
         : PERTES_DE_PEINTURE[propriete]
           ? reglagesDesPeinturesNonPortees(node).filter(p => p.propriete === propriete).map(p => p.valeur)
           : champDuNoeud(node, propriete),
@@ -1081,8 +1084,9 @@ export function unsupportedPropertyWarnings(
   node: SceneNode,
   racineDeVariant = false,
   destinations: DestinationsLues = new Map(),
+  opacites: OpacitesDesVariables = new Map(),
 ): Array<PointACorriger & { lectureRefusee?: true }> {
-  return proprietesNonPortees(node, destinations).map((relevee) => avertissementDePropriete(node, relevee, racineDeVariant));
+  return proprietesNonPortees(node, destinations, opacites).map((relevee) => avertissementDePropriete(node, relevee, racineDeVariant));
 }
 
 function avertissementDePropriete(node: SceneNode, relevee: ProprieteNonPortee, racineDeVariant = false): PointACorriger & { lectureRefusee?: true } {

@@ -401,6 +401,20 @@ L'ordre de CSS se déduit de celui de Figma en retournant la liste. Supposé :
 Figma range ses effets comme ses fills, le dernier peint au-dessus. La recette
 le vérifie sur un style à deux ombres de couleurs opposées.
 
+Figma ne dessine pas toute ombre qu'il range (mesuré dans Figma) :
+
+| Cadre | Ce que Figma dessine |
+|---|---|
+| avec fill, « Clip content » activé | l'ombre et son spread |
+| avec fill, « Clip content » désactivé | l'ombre portée sans son spread |
+| sans fill, avec un enfant | l'ombre autour de l'enfant, sans spread |
+| sans fill, sans enfant | rien, ombre portée ou intérieure |
+
+CSS dessine l'ombre et son spread autour de la boîte dans tous les cas.
+`ombresNonDessinees.ts` avertit donc sur les trois derniers cadres. Le contrat
+publie quand même l'effect style, que d'autres calques partagent. Un cadre sans
+fill qui porte un stroke n'a pas été mesuré et reste muet.
+
 Un effet sans style avertit sur les racines de variants en une seule ligne,
 comme la borne sans variable. L'effect style introuvable et l'écart au style
 gardent une ligne par calque : le mainteneur n'a pas retenu leur texte de

@@ -117,7 +117,9 @@ export function transformer(base:DocumentGenere,operation:string,graine:number):
   // Chaque variant reçoit son cadre : une structure qui diffère d'un variant à l'autre n'est plus une transformation neutre.
   for(const root of variantes(d)){
    const enfants=[...root.children];const id='cadre-neutre'+(root.id==='v'?'':'-'+root.id);
-   const frame:Noeud={id,type:'FRAME',name:'Enveloppe neutre',parent:root.id,children:enfants,props:{...copie(root.props),layoutMode:'HORIZONTAL',layoutSizingHorizontal:'HUG',layoutSizingVertical:'HUG',primaryAxisSizingMode:'AUTO',counterAxisSizingMode:'AUTO',itemSpacing:0,paddingLeft:0,paddingRight:0,paddingTop:0,paddingBottom:0,fills:[],strokes:[],boundVariables:{},cornerRadius:0}};
+   const frame:Noeud={id,type:'FRAME',name:'Enveloppe neutre',parent:root.id,children:enfants,props:{...copie(root.props),layoutMode:'HORIZONTAL',layoutSizingHorizontal:'HUG',layoutSizingVertical:'HUG',primaryAxisSizingMode:'AUTO',counterAxisSizingMode:'AUTO',itemSpacing:0,paddingLeft:0,paddingRight:0,paddingTop:0,paddingBottom:0,fills:[],strokes:[],boundVariables:{},cornerRadius:0,
+    // Figma réduit un cadre en Hug créé sans enfant à son padding, ici nul.
+    ...(enfants.length?{}:{width:0,height:0})}};
    delete frame.props.variantProperties;delete frame.props.componentPropertyDefinitions;
    delete frame.props.fillStyleId;delete frame.props.textStyleId;
    for(const child of enfants)d.noeuds.find(n=>n.id===child)!.parent=id;root.children=[id];d.noeuds.push(frame);

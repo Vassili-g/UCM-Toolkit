@@ -18,7 +18,7 @@ import type {
   SizeBounds,
 } from '@ucm-kit/core/format';
 import { estUneRacineDeVariant, pousserLocalise, pousserPourLesVariants } from './localisation';
-import { champDuNoeud } from './porteeDAnalyse';
+import { champDuNoeud, enfantsDe } from './porteeDAnalyse';
 import type { Constat } from './localisation';
 
 type FlexContainerProperties = {
@@ -470,14 +470,47 @@ function childSizing(parent: SceneNode, child: SceneNode): { main: unknown; cros
 }
 
 /**
+ * Les côtés qu'un calque règle sur son contenu, dans ses propres axes : ceux d'un texte par son redimensionnement, ceux d'un auto
+ * layout tourné par les modes de ses deux axes. Un auto layout droit rend `HUG` dans son menu, même masqué (mesuré).
+ */
+function suitSonContenu(node: SceneNode): { width: boolean; height: boolean } {
+  if (estTourneDUnQuart(node) && isLinearAutoLayout(node)) {
+    const principal = champDuNoeud(node, 'primaryAxisSizingMode') === 'AUTO';
+    const secondaire = champDuNoeud(node, 'counterAxisSizingMode') === 'AUTO';
+    return axePrincipal(node) === 'horizontal' ? { width: principal, height: secondaire } : { width: secondaire, height: principal };
+  }
+  const redimensionnement = node.type === 'TEXT' ? champDuNoeud(node, 'textAutoResize') : undefined;
+  return {
+    width: redimensionnement === 'WIDTH_AND_HEIGHT',
+    height: redimensionnement === 'WIDTH_AND_HEIGHT' || redimensionnement === 'HEIGHT',
+  };
+}
+
+/** L'axe principal d'un auto layout linéaire. */
+const axePrincipal = (node: SceneNode): 'horizontal' | 'vertical' => (champDuNoeud(node, 'layoutMode') === 'HORIZONTAL' ? 'horizontal' : 'vertical');
+
+/** Vrai quand un quart de tour couche le calque : sa largeur occupe la hauteur de son parent. */
+function estTourneDUnQuart(node: SceneNode): boolean {
+  const rotation = mesure(asPropertyBag(node).rotation);
+  return rotation !== null && Math.abs(Math.abs(rotation % 180) - 90) <= ROTATION_NEUTRE;
+}
+
+/**
  * Le menu de dimensionnement d'un calque, lu avec son parent.
  *
  * Sous un auto layout linéaire, un axe `FIXED` que Figma étire se lit `FILL` :
  * `layoutAlign: STRETCH` sur l'axe secondaire, `layoutGrow: 1` sur l'axe
  * principal. Mesuré : un enfant masqué réglé `Fill` rend `FIXED` et garde
- * `layoutAlign: STRETCH`. Le cas de `layoutGrow` n'a pas été mesuré, et la
- * lecture le traite de la même façon. `HUG` reste `HUG`, quelle que soit la
- * valeur historique.
+ * `layoutAlign: STRETCH` ou `layoutGrow: 1`. `HUG` reste `HUG`, quelle que
+ * soit la valeur historique.
+ *
+ * Un texte suit son contenu sur l'axe que son redimensionnement lui rend :
+ * « Auto width » (`WIDTH_AND_HEIGHT`) sur les deux, « Auto height » (`HEIGHT`)
+ * sur la hauteur. Masqué, ou hors d'un auto layout, il rend pourtant `FIXED`
+ * (mesuré), et `textAutoResize` reste juste.
+ *
+ * Les deux axes sont ceux du parent, même quand le calque est tourné (mesuré) :
+ * `fixedDimensions` les ramène à la largeur et à la hauteur du calque.
  *
  * Sans parent, c'est-à-dire pour la racine du composant, et pour un enfant
  * absolu ou un enfant de grille, le menu se lit seul.
@@ -488,9 +521,13 @@ export function menuDeDimensionnement(
 ): { horizontal: unknown; vertical: unknown } {
   const values = asPropertyBag(node);
   const menu = { horizontal: values.layoutSizingHorizontal, vertical: values.layoutSizingVertical };
+  const contenu = suitSonContenu(node);
+  const tourne = estTourneDUnQuart(node);
+  if (menu.horizontal === 'FIXED' && (tourne ? contenu.height : contenu.width)) menu.horizontal = 'HUG';
+  if (menu.vertical === 'FIXED' && (tourne ? contenu.width : contenu.height)) menu.vertical = 'HUG';
   if (!parent || !isLinearAutoLayout(parent) || isAbsolutePositioned(node)) return menu;
 
-  const principal = champDuNoeud(parent, 'layoutMode') === 'HORIZONTAL' ? 'horizontal' : 'vertical';
+  const principal = axePrincipal(parent);
   const secondaire = principal === 'horizontal' ? 'vertical' : 'horizontal';
   if (menu[secondaire] === 'FIXED' && champDuNoeud(node, 'layoutAlign') === 'STRETCH') menu[secondaire] = 'FILL';
   if (menu[principal] === 'FIXED' && champDuNoeud(node, 'layoutGrow') === 1) menu[principal] = 'FILL';
@@ -538,10 +575,9 @@ export function containerSizing(node: SceneNode): ContainerSizing {
  * designer une liaison qui briserait l'accroche. Un axe accroché au centre
  * garde sa dimension : ses deux côtés ne font que le recentrer.
  *
- * Un texte suit son contenu sur l'axe que son redimensionnement lui rend :
- * « Auto width » (`WIDTH_AND_HEIGHT`) sur les deux, « Auto height » (`HEIGHT`)
- * sur la hauteur. Hors d'un auto layout, Figma affiche pourtant `Fixed` dans le
- * menu, et le designer ne peut relier aucune variable à cette dimension.
+ * Sous un quart de tour, le menu horizontal décide de la hauteur du calque et le
+ * menu vertical de sa largeur : `Fill` sur la largeur du parent étire la hauteur
+ * du calque (mesuré).
  *
  * Le parent décide de la lecture (`menuDeDimensionnement`) ; la racine du
  * composant n'en passe pas.
@@ -557,15 +593,35 @@ export function fixedDimensions(
   const figee = (sizing: unknown) => sizing !== 'HUG' && sizing !== 'FILL';
   const accrocheAuxDeuxBords = (ancrage: string | undefined) =>
     ancrage === 'stretch' || ancrage === 'scale';
-  const redimensionnement = node.type === 'TEXT' ? champDuNoeud(node, 'textAutoResize') : undefined;
-  const suitSonTexte = {
-    width: redimensionnement === 'WIDTH_AND_HEIGHT',
-    height: redimensionnement === 'WIDTH_AND_HEIGHT' || redimensionnement === 'HEIGHT',
+  const horizontal = figee(menu.horizontal) && !accrocheAuxDeuxBords(contraintes?.horizontal);
+  const vertical = figee(menu.vertical) && !accrocheAuxDeuxBords(contraintes?.vertical);
+  return estTourneDUnQuart(node) ? { width: vertical, height: horizontal } : { width: horizontal, height: vertical };
+}
+
+/**
+ * Les côtés en `Hug` d'un auto layout dont aucun enfant visible ne donne la taille. Figma y garde la taille d'avant (mesuré : 76 × 46
+ * pour un padding de 8, que l'enfant soit masqué, absolu ou supprimé), et CSS réduit la boîte à son padding. Un côté qui a déjà la
+ * taille de son padding, bornes et strokes comptés, n'est pas rendu, ni un côté dont une mesure manque.
+ */
+export function cotesHugSansContenu(node: SceneNode, parent?: SceneNode): Array<'width' | 'height'> {
+  if (!isLinearAutoLayout(node)) return [];
+  if (enfantsDe(node).some((enfant) => champDuNoeud(enfant, 'visible') !== false && !isAbsolutePositioned(enfant))) return [];
+  const menu = menuDeDimensionnement(node, parent);
+  const tourne = estTourneDUnQuart(node);
+  const lire = (champ: string): number | null => mesure(champDuNoeud(node, champ));
+  const compte = champDuNoeud(node, 'strokesIncludedInLayout') === true;
+  const garde = (cote: 'width' | 'height', bords: readonly [string, string], min: string, max: string): boolean => {
+    if (((cote === 'width') !== tourne ? menu.horizontal : menu.vertical) !== 'HUG') return false;
+    const [taille, debut, fin] = [lire(cote), lire(`padding${bords[0]}`), lire(`padding${bords[1]}`)];
+    if (taille === null || debut === null || fin === null) return false;
+    const strokes = compte ? bords.reduce((somme, bord) => somme + (lire(`stroke${bord}Weight`) ?? 0), 0) : 0;
+    const attendue = Math.max(lire(min) ?? 0, Math.min(lire(max) ?? Infinity, debut + fin + strokes));
+    return Math.abs(taille - attendue) > 0.5;
   };
-  return {
-    width: figee(menu.horizontal) && !accrocheAuxDeuxBords(contraintes?.horizontal) && !suitSonTexte.width,
-    height: figee(menu.vertical) && !accrocheAuxDeuxBords(contraintes?.vertical) && !suitSonTexte.height,
-  };
+  return [
+    ...(garde('width', ['Left', 'Right'], 'minWidth', 'maxWidth') ? ['width' as const] : []),
+    ...(garde('height', ['Top', 'Bottom'], 'minHeight', 'maxHeight') ? ['height' as const] : []),
+  ];
 }
 
 /** Les quatre bornes de taille de Figma, dans l'ordre du panneau. */

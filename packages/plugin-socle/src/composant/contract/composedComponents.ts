@@ -486,8 +486,30 @@ async function contractedOwner(
     });
     return { name: null, main: null };
   }
+  if (estSupprime(main)) {
+    // TODO(texte) Valider le diagnostic d'un composant principal supprimé (proposition du 22 décembre).
+    pousserLocalise(warnings, 'Layer', instance, {
+      famille: 'imbriques',
+      manque: 'le composant principal de cette instance a été supprimé.',
+      impact: 'Le contrat citera un composant qui n’existe plus dans Figma.',
+      action: 'Utilisez « Restore main component » sur cette instance, ou remplacez-la, puis réexportez.',
+    });
+  }
 
   return { name: estContracte(owner, contracted, main) ? champDuNoeud<string>(owner, 'name') : null, main };
+}
+
+/**
+ * Vrai quand ce composant local a été supprimé : Figma rend encore le composant principal de l'instance, sans page au-dessus de lui
+ * (mesuré, P59 F20). Un parent que Figma n'expose pas ne prouve rien.
+ */
+export function estSupprime(main: ComponentNode): boolean {
+  try {
+    if (champDuNoeud(main, 'remote') !== false) return false;
+    let courant: BaseNode | null | undefined = main;
+    while (courant && courant.type !== 'PAGE' && courant.type !== 'DOCUMENT') courant = champDuNoeud<BaseNode | null | undefined>(courant, 'parent');
+    return courant === null;
+  } catch { return false; }
 }
 
 /** Nom du composant unifié derrière un maître : celui du SET quand il existe. */

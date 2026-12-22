@@ -9,6 +9,7 @@ import {
   controlerLAccessibilite, fractionDeLOpacite, PROFONDEUR_D_ALIAS, type CatalogueDeReference, type LayerLu, type ReleveDeComposant, type VariableDuCatalogue,
 } from '../src/controles/index.js';
 import { variablesQuiVisent } from '../src/controles/catalogue.js';
+import { gardeLeDessin } from '../src/controles/gardeDuDessin.js';
 
 type Valeurs = VariableDuCatalogue['valeurs'];
 
@@ -138,4 +139,34 @@ test('une variable FLOAT citée seulement par l’opacité d’une couleur compo
   const catalogue = catalogueDe([noir, opacite, voile]);
   assert.deepEqual(variablesQuiVisent(catalogue, 'opacite-forte').map(({ cle }) => cle), ['voile']);
   assert.deepEqual(variablesQuiVisent(catalogue, 'noir').map(({ cle }) => cle), ['voile']);
+});
+
+/** Le verdict de C49 quand Figma rend `opacite` sur le fill du texte lié. */
+function verdictAvecOpaciteLue(variables: VariableDuCatalogue[], opacite: number) {
+  const lu = releve();
+  lu.variants[0].layers[1].texte!.plages[0].peintures[0].opacite = opacite;
+  const [mesure] = controlerLAccessibilite(lu, catalogueDe(variables), { niveau: 'AA' }).filter((c) => c.code === 'C49' && c.faits.usage !== 'taille' && !c.limite);
+  return mesure ? Number(mesure.faits.rapport) : null;
+}
+
+test('l’opacité que Figma rend sur un fill lié est celle de la variable : elle ne se compte qu’une fois (P59 F6)', () => {
+  const texte = (a: number, b: number) => couleur('texte', { a: { alias: 'noir', opacite: { fraction: a } }, b: { alias: 'noir', opacite: { fraction: b } } });
+  assert.equal(verdictAvecOpaciteLue([noir, texte(0.4, 0.4)], 0.4000000059604645), 2.84);
+  // Le layer lu en mode clair (0,4) se mesure aussi en mode sombre (0,5) : 0,4 reste l'opacité de la variable.
+  assert.equal(verdictAvecOpaciteLue([noir, texte(0.4, 0.5)], 0.4), verdictAvecOpaciteLue([noir, texte(0.4, 0.5)], 1));
+  // Une opacité que la variable n'a dans aucun mode vient du designer : elle se compte.
+  assert.equal(verdictAvecOpaciteLue([noir, couleur('texte', { a: { alias: 'noir' }, b: { alias: 'noir' } })], 0.4), 2.84);
+});
+
+test('un fill libre transparent garde son dessin avec une variable de même opacité, pas avec une variable opaque', () => {
+  const lu = releve();
+  const [racine, texte] = lu.variants[0].layers;
+  const plage = texte.texte!.plages[0];
+  const calque: LayerLu = { ...texte, liaisons: [], texte: { style: null, plages: [{ ...plage, liaisons: [], peintures: [{ ...plage.peintures[0], opacite: 0.8 }] }] } };
+  const garde = (alpha: number) => gardeLeDessin(
+    catalogueDe([couleur('texte', { a: { valeur: { ...NOIR, a: alpha } }, b: { valeur: { ...NOIR, a: alpha } } })]),
+    { variant: { ...lu.variants[0], layers: [racine, calque] }, layer: calque, champ: 'fills', plage: { debut: 0, fin: 5 }, candidat: { cle: 'texte', nom: 'texte', collection: 'cc' } as never },
+  );
+  assert.equal(garde(0.8), 'garde');
+  assert.equal(garde(0.4), 'change');
 });
