@@ -13,8 +13,8 @@
   <style>
     .paire, .trio { grid-template-columns: repeat(auto-fit, 500px); }
     #aujourdhui { height: 2170px; }
-    #propose { height: 1170px; }
-    #deplie, #non-reconnu, #question { height: 440px; }
+    #propose { height: 1290px; }
+    #deplie, #non-reconnu, #question { height: 490px; }
   </style>
 </head>
 <body>
@@ -26,35 +26,35 @@
         <figcaption>Aujourd’hui</figcaption>
         <iframe id="aujourdhui" title="Page Library d’aujourd’hui"></iframe>
         <ol class="legende">
-          <li>La liste des jeux ne se règle pas. Avec 36 jeux, elle occupe plusieurs écrans.</li>
-          <li>Les modes des jeux prennent quatre lignes, même quand Architect a tout reconnu.</li>
-          <li>« 150 alias sur 186 » ne dit pas combien de variables sont signalées. Les 36 autres le sont une par une, dont 24 dans un dossier où aucune ne suit la règle.</li>
+          <li>Cette liste ne se règle pas. Avec 36 noms de style, elle occupe plusieurs écrans.</li>
+          <li>Le lien entre les dossiers et les modes prend quatre lignes, même quand Architect a tout reconnu.</li>
+          <li>« 150 alias sur 186 » ne dit pas combien de variables sont signalées. Les 36 autres le sont une par une. 24 d’entre elles sont dans un même dossier, où aucune variable n’a d’alias.</li>
         </ol>
       </figure>
       <figure>
         <figcaption>Proposé</figcaption>
         <iframe id="propose" title="Page Library proposée"></iframe>
         <ol class="legende">
-          <li>Une phrase en tête dit à quoi sert la page. Les longues aides de chaque section disparaissent.</li>
-          <li>Les palettes et leurs modes tiennent sur une ligne. Le chevron ouvre le détail.</li>
-          <li>Le nombre à droite compte les écarts : les variables ou les jeux qui ne suivent pas la règle. Il s’affiche aussi pour une règle décochée.</li>
-          <li>Un dossier où aucune variable ne suit la règle a sa propre ligne. Ses 24 variables ne sont pas comptées dans les écarts tant que vous n’avez pas choisi.</li>
-          <li>La liste des jeux devient une phrase. Architect la remplit pendant l’analyse, sans que vous ouvriez cette page.</li>
+          <li>Une phrase dit à quoi servent les cases. Chaque section garde une aide de deux phrases au plus.</li>
+          <li>Architect a reconnu le mode de chaque dossier par son nom. Le chevron ouvre le détail pour le changer.</li>
+          <li>À droite d’une vérification, le nombre compte ce qu’Architect signale si la case est cochée. À droite d’une collection, il compte les alias qui existent déjà vers elle.</li>
+          <li>Architect ne sait pas si ce dossier est voulu. Ses 24 variables ne comptent pas dans les 12 de la ligne au-dessus tant que vous n’avez pas choisi.</li>
+          <li>Cette ligne remplace la liste des styles et les quatre lignes des modes. Architect la remplit pendant l’analyse, sans que vous ouvriez cette page.</li>
         </ol>
       </figure>
     </div>
     <h2>Les autres états</h2>
     <div class="trio">
       <figure>
-        <figcaption>Jeux de styles, détail ouvert</figcaption>
-        <iframe id="deplie" title="Modes des jeux, détail ouvert"></iframe>
+        <figcaption>Styles par écran, détail ouvert</figcaption>
+        <iframe id="deplie" title="Styles par écran, détail ouvert"></iframe>
         <ol class="legende" start="6">
-          <li>Si la phrase est fausse, changez ici la collection ou le mode d’un dossier.</li>
+          <li>Si Architect s’est trompé, changez ici la collection ou le mode d’un dossier.</li>
         </ol>
       </figure>
       <figure>
-        <figcaption>Jeux de styles, aucun mode reconnu</figcaption>
-        <iframe id="non-reconnu" title="Modes des jeux, aucun mode reconnu"></iframe>
+        <figcaption>Styles par écran, aucun mode reconnu</figcaption>
+        <iframe id="non-reconnu" title="Styles par écran, aucun mode reconnu"></iframe>
         <ol class="legende" start="7">
           <li>Aucun dossier ne porte le nom d’un mode. La ligne arrive ouverte et décochée. Les dossiers s’affichent quand la collection est choisie.</li>
         </ol>
@@ -74,21 +74,21 @@
       <thead><tr><th>Question</th><th>Options</th><th>Recommandation</th><th>État</th></tr></thead>
       <tbody>
         <tr>
-          <td>Q1. Que fait Architect d’un dossier où aucune variable ne suit la règle ?</td>
+          <td>Q1. Que fait Architect d’un dossier où aucune variable n’a d’alias, alors que les autres dossiers en ont ?</td>
           <td>A. Une seule question, sans signaler les variables avant votre réponse. B. Un constat par variable, comme aujourd’hui. C. Rien.</td>
-          <td>A. Architect ne sait pas si le dossier est oublié ou voulu. La question arrive à partir de 3 variables, quand au moins trois quarts des variables des autres dossiers suivent la règle.</td>
+          <td>A. Architect ne sait pas si c’est un oubli ou un choix. Il pose la question à partir de 3 variables, si au moins trois quarts des variables des autres dossiers ont un alias.</td>
           <td class="etat">À décider</td>
         </tr>
         <tr>
-          <td>Q2. Que devient la liste des jeux de styles ?</td>
+          <td>Q2. Que devient la liste des noms de style ?</td>
           <td>A. Elle disparaît. B. Elle reste, repliée.</td>
-          <td>A. Elle ne contient aucun réglage. Le mode Tokens nomme déjà le jeu sur chaque carte.</td>
+          <td>A. Elle ne contient aucun réglage. Le mode Tokens nomme déjà le style sur chaque carte.</td>
           <td class="etat">À décider</td>
         </tr>
         <tr>
-          <td>Q3. Quel nombre afficher à droite d’une règle ?</td>
-          <td>A. Les écarts, par exemple « 12 écarts ». B. Les alias, par exemple « 150 alias sur 186 ».</td>
-          <td>A. Ce nombre annonce ce que la case ajoute au mode Tokens.</td>
+          <td>Q3. Quel nombre afficher à droite d’une case ?</td>
+          <td>A. Ce qu’Architect signale, par exemple « 12 variables ». B. Les alias, par exemple « 150 alias sur 186 ».</td>
+          <td>A. Vous voyez combien de problèmes la case ajoute au mode Tokens.</td>
           <td class="etat">À décider</td>
         </tr>
         <tr>

@@ -23,7 +23,7 @@ const ETATS = {
 
 /**
  * La library inventée de la maquette 8.9, envoyée au plugin réel : la page d'aujourd'hui se dessine avec les données de la page proposée.
- * Deux palettes suivent les modes de Mode, trois dossiers de styles suivent ceux de Mise en page, à la casse près.
+ * Deux palettes suivent les modes de Mode, trois dossiers de styles suivent ceux de Mise en page.
  */
 const JEUX = ['Titre/Grand', 'Titre/Moyen', 'Titre/Petit', 'Corps/Grand', 'Corps/Normal', 'Corps/Petit', 'Corps/Fort', 'Libellé/Grand', 'Libellé/Normal', 'Libellé/Petit', 'Lien/Normal', 'Lien/Petit'];
 const LIBRARY = {
@@ -38,11 +38,11 @@ const LIBRARY = {
   dossiersDesAlias: [{ source: 'Mode', cible: 'Couleurs', type: 'COLOR', dossiers: ['atelier', 'boreal'] }],
   collectionsDesModes: [
     { cle: 'mode', nom: 'Mode', modes: [{ id: 'm1', nom: 'Atelier' }, { id: 'm2', nom: 'Boreal' }] },
-    { cle: 'mise-en-page', nom: 'Mise en page', modes: [{ id: 'l1', nom: 'petit' }, { id: 'l2', nom: 'moyen' }, { id: 'l3', nom: 'grand' }] },
+    { cle: 'mise-en-page', nom: 'Mise en page', modes: [{ id: 'l1', nom: 'Mobile' }, { id: 'l2', nom: 'Tablette' }, { id: 'l3', nom: 'Bureau' }] },
   ],
   paires: [{ collection: 'Mode', a: 'clair', b: 'sombre', communs: 118, union: 121 }],
   choixDePaires: [{ collection: 'Mode', a: 'clair', b: 'sombre', choix: 'comparer', exceptions: ['nom:sombre/puce/inactive'] }],
-  jeux: JEUX.map((nom) => ({ nom, dossiers: ['PETIT', 'MOYEN', 'GRAND'], nombre: 3, gardees: 0 })),
+  jeux: JEUX.map((nom) => ({ nom, dossiers: ['Mobile', 'Tablette', 'Bureau'], nombre: 3, gardees: 0 })),
   champsDesJeux: [['famille', 12], ['graisse', 11], ['taille', 0], ['interligne', 1], ['espacement', 12], ['espacement-des-paragraphes', 12], ['retrait-des-paragraphes', 12]].map(([cle, identiques]) => ({ cle, identiques, sur: 12 })),
   choixDesJeux: { champs: ['famille', 'graisse'], espaces: false, exceptions: [] },
 };

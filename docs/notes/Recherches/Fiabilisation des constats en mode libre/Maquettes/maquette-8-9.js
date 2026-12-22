@@ -7,17 +7,25 @@ const CLASSE = G.etats[ETAT].classe;
 const FEUILLE = `.config-liste:has(.repere-maquette) { overflow: visible; }
   .maquette-mode { display: inline-block; width: auto; margin: 0 4px; padding: 1px 6px; height: 22px; }
   .maquette-dossier { grid-template-columns: 14px minmax(0, 1fr) auto; }
-  .maquette-suite { grid-template-columns: 12px 14px minmax(0, 1fr) auto; }
+  .maquette-suite { grid-template-columns: 12px 14px minmax(0, 1fr); }
+  .maquette-detail { display: block; }
   .maquette-dossier .bascule { gap: 0; padding: 0; }
   .maquette-dossier .bascule-choix { height: 20px; padding: 0 8px; }`;
 
 const sectionDe = (doc, titre) => [...doc.querySelectorAll('.config-titre')].find((h) => h.textContent === titre).parentElement;
 const ligneAvec = (section, texte) => [...section.querySelectorAll('.config-ligne')].find((l) => l.textContent.includes(texte));
 
-/** Une phrase dont les morceaux entre accents graves sont des noms : « Les styles `PETIT` suivent… ». */
+/** Une phrase dont les morceaux entre accents graves sont des noms : « Les styles `Mobile` suivent… ». */
 function ecrire(doc, cible, texte) {
   cible.replaceChildren(...texte.split('`').map((morceau, rang) => (rang % 2 ? nom(doc, morceau) : morceau)));
   return cible;
+}
+
+/** Une phrase et son détail dessous, comme la ligne d'une paire de groupes. */
+function phraseEtDetail(doc, phrase, detail) {
+  const texte = el(doc, 'span');
+  texte.append(ecrire(doc, el(doc, 'span', 'config-phrase'), phrase), ecrire(doc, el(doc, 'span', 'config-detail maquette-detail'), detail));
+  return texte;
 }
 
 /** Le chevron réel des listes de l'onglet Composants, replié ou déplié. */
@@ -39,7 +47,7 @@ function caseACocher(doc, cochee) {
 function association(doc, dossier, modes, mode) {
   const ligne = el(doc, 'div', 'config-ligne config-groupe');
   const phrase = el(doc, 'span', 'config-phrase');
-  phrase.append(nom(doc, dossier), ' suit le mode ', choix(doc, [...modes, 'Aucun mode'], mode));
+  phrase.append('Dossier ', nom(doc, dossier), ' pour le mode ', choix(doc, [...modes, 'Aucun mode'], mode));
   ligne.append(el(doc, 'span'), phrase, el(doc, 'span', 'config-detail'));
   return ligne;
 }
@@ -48,67 +56,70 @@ function association(doc, dossier, modes, mode) {
 function ligneDesModes(doc, { phrase, cochee, detail, ouverte = false, collection, collections, associations }) {
   const bloc = el(doc, 'div');
   const ligne = el(doc, 'div', 'config-ligne maquette-suite');
-  ligne.append(chevron(doc, ouverte, 'Modes des dossiers'), caseACocher(doc, cochee), ecrire(doc, el(doc, 'span', 'config-phrase'), phrase), el(doc, 'span', 'config-detail', detail));
+  ligne.append(chevron(doc, ouverte, 'Modes des dossiers'), caseACocher(doc, cochee), phraseEtDetail(doc, phrase, detail));
   bloc.append(ligne);
   if (ouverte) {
     const choisir = el(doc, 'div', 'config-ligne config-groupe');
     const texte = el(doc, 'span', 'config-phrase');
-    texte.append('Collection qui porte les modes ', choix(doc, collections, collection));
+    texte.append('Collection des variables ', choix(doc, collections, collection));
     choisir.append(el(doc, 'span'), texte, el(doc, 'span', 'config-detail'));
     bloc.append(choisir, ...associations);
   }
   return bloc;
 }
 
-const SUIVENT = { phrase: 'Les styles `PETIT`, `MOYEN` et `GRAND` suivent les modes de `Mise en page`', cochee: true, detail: '12 jeux', collections: ['Mise en page', 'Mode'], collection: 'Mise en page' };
-const MODES = ['petit', 'moyen', 'grand'];
+const SUIVENT = { phrase: 'Proposer des variables de `Mise en page` pour les tailles', cochee: true, detail: 'Dossier `Mobile` pour le mode Mobile, `Tablette` pour le mode Tablette, `Bureau` pour le mode Bureau', collections: ['Mise en page', 'Mode'], collection: 'Mise en page' };
+const MODES = ['Mobile', 'Tablette', 'Bureau'];
 
 /** La page proposée. `modes` décrit la ligne des modes des styles. */
 function proposee(modes) {
   const doc = lire(ETAT);
   const page = doc.getElementById('panneau-library');
-  page.previousElementSibling.textContent = 'Cochez les règles que la library doit suivre. Le mode Tokens signale chaque écart.';
+  page.previousElementSibling.textContent = 'Cochez ce qu’Architect doit vérifier. Il affiche les problèmes dans le mode Tokens.';
 
   const alias = sectionDe(doc, 'Alias entre collections');
-  alias.querySelector('.field-help').remove();
-  const ecarts = (section, texte, detail) => {
-    const ligne = ligneAvec(section, texte);
+  alias.querySelector('.field-help').textContent = 'Un alias prend la valeur d’une autre variable. Une couleur ou une taille saisie à la main n’a pas d’alias.';
+  const compte = (section, avant, phrase, detail) => {
+    const ligne = ligneAvec(section, avant);
+    ecrire(doc, ligne.querySelector('.config-phrase'), phrase);
     ligne.querySelector('.config-detail').textContent = detail;
     return ligne;
   };
-  ecarts(alias, 'Chaque couleur de Mode', '23 écarts');
-  ecarts(alias, 'Chaque couleur de Btn', '4 écarts');
-  const mesures = ecarts(alias, 'Chaque variable de Mise en page', '12 écarts');
+  compte(alias, 'Chaque couleur de Mode', 'Signaler les couleurs de `Mode` sans alias vers les collections cochées', '23 variables');
+  compte(alias, 'Chaque couleur de Btn', 'Signaler les couleurs de `Btn` sans alias vers `Mode`', '4 variables');
+  const mesures = compte(alias, 'Chaque variable de Mise en page', 'Signaler les variables de `Mise en page` sans alias vers `Tailles`', '12 variables');
   const [premiere, seconde] = [...alias.querySelectorAll('.config-ligne')].filter((l) => l.textContent.includes('suit le mode'));
   const palettes = el(doc, 'div', 'config-ligne config-groupe');
-  palettes.append(chevron(doc, false, 'Modes des dossiers'), ecrire(doc, el(doc, 'span', 'config-phrase'), 'Les dossiers `atelier` et `boreal` de `Couleurs` suivent les modes de `Mode`'));
+  palettes.append(chevron(doc, false, 'Modes des dossiers'), phraseEtDetail(doc, 'Proposer les nuances de `Couleurs` selon le mode', 'Dossier `atelier` pour le mode Atelier, `boreal` pour le mode Boreal'));
   premiere.replaceWith(palettes);
   seconde.remove();
 
   const dossier = el(doc, 'div', 'config-ligne config-groupe maquette-dossier');
   const bascule = doc.querySelector('.config-paire .bascule').cloneNode(true);
   bascule.setAttribute('aria-label', 'Dossier texte');
-  [...bascule.children].forEach((bouton, rang) => { bouton.textContent = ['Exclure', 'Signaler'][rang]; bouton.setAttribute('aria-pressed', 'false'); });
-  dossier.append(el(doc, 'span'), ecrire(doc, el(doc, 'span', 'config-phrase'), 'Aucune des 24 variables du dossier `texte` ne suit cette règle'), bascule);
+  [...bascule.children].forEach((bouton, rang) => { bouton.textContent = ['C’est voulu', 'Signaler'][rang]; bouton.setAttribute('aria-pressed', 'false'); });
+  dossier.append(el(doc, 'span'), phraseEtDetail(doc, 'Les 24 variables du dossier `texte` n’ont aucun alias vers `Tailles`. Faut-il les signaler ?', 'Dans les autres dossiers, 150 variables sur 162 en ont un.'), bascule);
   mesures.after(dossier);
 
   const groupes = sectionDe(doc, 'Comparer deux groupes');
-  groupes.querySelector('.field-help').textContent = '« Comparer » signale une variable présente dans un seul des deux groupes, et un alias qui va d’un groupe à l’autre.';
-  groupes.querySelector('.config-detail').textContent = '3 écarts, dont 1 gardé';
+  groupes.querySelector('.field-help').textContent = '« Comparer » signale les noms absents d’un des deux groupes. Architect signale aussi les alias d’un groupe vers l’autre.';
+  groupes.querySelector('.config-detail').textContent = '3 différences, dont 1 gardée';
 
   const jeux = sectionDe(doc, 'Jeux de styles');
-  jeux.querySelector('.field-help').textContent = 'Un jeu réunit les styles de texte du même nom, comme PETIT/Titre/Grand et GRAND/Titre/Grand.';
+  jeux.querySelector('.config-titre').textContent = 'Styles par écran';
+  jeux.querySelector('.field-help').textContent = 'Mobile/Titre/Grand, Tablette/Titre/Grand et Bureau/Titre/Grand sont trois versions du style Titre/Grand.';
   const [listeDesJeux] = jeux.querySelectorAll('.config-liste');
   jeux.querySelectorAll('.config-ligne select').forEach((s) => s.closest('.config-liste')?.parentElement.remove());
   const ligne = ligneDesModes(doc, { ...modes, associations: (modes.associations ?? []).map(([d, m]) => association(doc, d, modes.modes, m)) });
   listeDesJeux.replaceChildren(ligne);
-  jeux.querySelector('.config-sous-titre').textContent = 'Cochez ce qui doit rester identique dans chaque jeu.';
-  const parChamp = ['aucun écart', '1 écart', '12 écarts', '11 écarts', 'aucun écart', 'aucun écart', 'aucun écart'];
+  jeux.querySelector('.config-sous-titre').textContent = 'Cochez les propriétés à comparer d’un écran à l’autre. Si Police est cochée, Architect signale un Titre/Grand en Inter dans Mobile et en Arial dans Bureau.';
+  const parChamp = ['aucun style', '1 style sur 12', '12 styles sur 12', '11 styles sur 12', 'aucun style', 'aucun style', 'aucun style'];
   jeux.querySelectorAll('.config-champ .config-detail').forEach((detail, rang) => { detail.textContent = parChamp[rang]; });
 
   const textes = sectionDe(doc, 'Textes des variables');
   textes.querySelector('.field-help').remove();
-  textes.querySelector('.config-detail').textContent = '4 écarts';
+  textes.querySelector('.config-phrase').textContent = 'Signaler les textes qui commencent ou finissent par une espace';
+  textes.querySelector('.config-detail').textContent = '4 textes';
   return { doc, page, alias, groupes, jeux, palettes, dossier, ligne, mesures };
 }
 
@@ -147,19 +158,19 @@ function questionDuDossier() {
   const carte = doc.querySelector('.constat-question');
   carte.querySelector('.carte-constat-ou').replaceChildren(mentionDeVariable(doc, 'Mise en page/texte'));
   carte.querySelector('.carte-constat-phrase').replaceChildren(
-    'Aucune des 24 variables de ce dossier n’est un alias de ', mentionDeVariable(doc, 'Tailles'),
-    '. Dans les autres dossiers de ', mentionDeVariable(doc, 'Mise en page'), ', 150 variables sur 162 le sont.');
+    'Les 24 variables du dossier ', mentionDeVariable(doc, 'texte'), ' n’ont aucun alias vers ', mentionDeVariable(doc, 'Tailles'),
+    '. Dans les autres dossiers, 150 variables sur 162 en ont un.');
   const [garder, signaler] = carte.querySelectorAll('.carte-constat-reponse-texte');
-  garder.textContent = 'Exclure ce dossier de la règle, c’est voulu';
-  signaler.textContent = 'Signaler ses 24 variables';
+  garder.textContent = 'C’est voulu, ne pas les signaler';
+  signaler.textContent = 'Signaler les 24 variables';
   repere(carte.querySelector('[data-forme="choix"]'), 8);
-  carte.querySelector('.carte-constat-geste span:last-child').textContent = 'Dites si ce dossier doit suivre la règle';
+  carte.querySelector('.carte-constat-geste span:last-child').textContent = 'Choisissez une réponse';
   carte.querySelector('[aria-label^="Ouvrir la fiche"]')?.remove();
   monter('question', doc, { galerie: G, classe: G.etats['t-regle-d-alias-plusieurs-candidates'].classe, feuille: DEPLIE + FEUILLE });
 }
 
 aujourdhui();
 propose();
-etatDesJeux('deplie', { ...SUIVENT, ouverte: true, modes: MODES, associations: [['PETIT', 'petit'], ['MOYEN', 'moyen'], ['GRAND', 'grand']] });
-etatDesJeux('non-reconnu', { phrase: 'Les styles `Bureau`, `Tablette` et `Mobile` ne suivent aucun mode', cochee: false, detail: '12 jeux', ouverte: true, collections: ['Choisir', 'Mise en page', 'Mode'], collection: 'Choisir' });
+etatDesJeux('deplie', { ...SUIVENT, ouverte: true, modes: MODES, associations: [['Mobile', 'Mobile'], ['Tablette', 'Tablette'], ['Bureau', 'Bureau']] });
+etatDesJeux('non-reconnu', { phrase: 'Proposer des variables pour les tailles', cochee: false, detail: 'Choisissez la collection qui a un mode par taille d’écran.', ouverte: true, collections: ['Choisir', 'Mise en page', 'Mode'], collection: 'Choisir' });
 questionDuDossier();
