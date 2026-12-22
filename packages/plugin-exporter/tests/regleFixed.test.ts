@@ -16,7 +16,7 @@ import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { buildRules } from 'ucm-plugin-socle/src/composant/contract/rulesModel';
 import { calculerLesPropsFixes, retirerLesPropsFixes } from 'ucm-plugin-socle/src/composant/contract/propertySurface';
 import { partiesDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
-import { ajouterUneRegleFixe, dessinerLaboratoire, exposerLeSigne } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
+import { ajouterUneRegleFixe, dessinerLaboratoire, exposerLeSigne, poserLaTailleDeLIcone } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe, echanger, poserUnCalque } from '../../plugin-socle/tests/generateur/capacites';
 import { ref } from '../../plugin-socle/tests/generateur/modele';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
@@ -184,14 +184,6 @@ test('une règle @fixed sans cible n’est pas exportée et le dit', () => {
   assert.match(lue.warnings[0], /^Règle @fixed : le layer « prop » est vide/);
 });
 
-/** La ligne de taille appartient à la règle de cette instance, indépendamment de la ligne du glyphe. */
-function tailleDeLIcone(doc: DocumentGenere, bloc: string, icone: string, modifiable: boolean, strict: boolean): void {
-  const regle = `regle-icone-${bloc}-${icone}`;
-  for (const [nom, visible] of [['size-modifiable', modifiable], ['size-strict', strict]] as const) {
-    poserUnCalque(doc, regle, { id: `${regle}-${nom}`, type: 'TEXT', name: nom, props: { characters: nom, visible } });
-  }
-}
-
 /** Le dessin de Signe emploie « Taille », hors des noms d'axe du référentiel ; ces cas éprouvent l'axe reconnu « Size ». */
 function nommerLAxeDeTaille(doc: DocumentGenere): void {
   for (const noeud of doc.noeuds) {
@@ -215,7 +207,7 @@ test('la ligne de taille retire seulement une taille strict et ne change jamais 
       const doc = hoteAuGlypheExpose(false);
       nommerLAxeDeTaille(doc);
       echanger(doc, 'icone-v-bis', 'signe-1');
-      if (visibilites) tailleDeLIcone(doc, 'Lanternon', 'icone-gauche', visibilites[0], visibilites[1]);
+      if (visibilites) poserLaTailleDeLIcone(doc, 'Lanternon', 'icone-gauche', visibilites[0], visibilites[1]);
       const resultat = await assemblerLeDocument(doc);
       estValide(resultat.contrat15, nom);
       const taille = Object.entries(resultat.contrat15.props ?? {}).find(([, prop]) => prop.source?.prop === 'size');
@@ -241,7 +233,7 @@ test('@fixed et la ligne de taille conservent la compatibilité et signalent seu
       const doc = hoteAuGlypheExpose(false);
       nommerLAxeDeTaille(doc);
       ajouterUneRegleFixe(doc, 'Lanternon', 'size');
-      if (ligne) tailleDeLIcone(doc, 'Lanternon', 'icone-gauche', ligne[0], ligne[1]);
+      if (ligne) poserLaTailleDeLIcone(doc, 'Lanternon', 'icone-gauche', ligne[0], ligne[1]);
       const resultat = await assemblerLeDocument(doc);
       assert.equal(Boolean(resultat.contrat15.props?.size), publiee);
       const messages = reglesFixes(resultat);
@@ -257,7 +249,7 @@ test('@fixed et la ligne de taille conservent la compatibilité et signalent seu
 
 test('la taille stricte sans exposition ne crée ni propriété ni warning', async () => {
   const doc = dessinerLaboratoire('icone-hote');
-  tailleDeLIcone(doc, 'Lanternon', 'icone-gauche', false, true);
+  poserLaTailleDeLIcone(doc, 'Lanternon', 'icone-gauche', false, true);
   const resultat = await assemblerLeDocument(doc);
   assert.equal(resultat.contrat15.props?.taille, undefined);
   assert.deepEqual(resultat.interne.warnings.filter((message) => /Règle @/.test(message)), []);
@@ -308,7 +300,7 @@ test('les règles de la pièce et celles de l’hôte suivent les instances d’
       const prefixe = `regle-icone-${bloc}-icone-gauche`;
       calqueDe(doc, `${prefixe}-strict`).props.visible = true;
       calqueDe(doc, `${prefixe}-modifiable`).props.visible = false;
-      tailleDeLIcone(doc, bloc, 'icone-gauche', false, true);
+      poserLaTailleDeLIcone(doc, bloc, 'icone-gauche', false, true);
       const resultat = await assemblerLeDocument(doc);
       estValide(resultat.contrat15, bloc);
       const piece = Object.values(resultat.contrat15.pieces ?? {}).find((entree) => entree.props?.iconRight);
