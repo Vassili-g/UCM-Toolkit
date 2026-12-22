@@ -56,7 +56,7 @@ Règles communes :
 
 La vue suit une règle : montrer l'endroit où le designer agit. Les noms sont ceux de `GenreDeConstat` dans `packages/plugin-architect/src/ui/structure/lecture.ts`.
 
-### Constats de structure (39 genres)
+### Constats de structure (40 genres)
 
 | Genres | Désignation |
 |---|---|
@@ -66,7 +66,7 @@ La vue suit une règle : montrer l'endroit où le designer agit. Les noms sont c
 | `doublons` | Les variables de même valeur et le mode |
 | `role-en-double` | Les variables du même rôle |
 | `cible-inaccessible` | Les variables dont l'alias ne se lit pas, avec le mode |
-| `dossier-d-un-seul-cote` | Les variables de ces dossiers |
+| `dossier-d-un-seul-cote`, `dossier-hors-regle` | Les variables de ces dossiers |
 | `style-hors-du-groupe` | La variable liée et son homologue |
 | `variable-absente` | La variable absente, dans le dossier de la palette |
 | `cran-absent` | La nuance absente, dans la rampe de `brands` ou d'`utility` |

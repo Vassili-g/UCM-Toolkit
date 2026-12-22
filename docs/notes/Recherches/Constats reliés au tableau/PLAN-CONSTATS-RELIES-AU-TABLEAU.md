@@ -93,7 +93,7 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
   - [x] 3.1b Ajouter `cles` à `cible-inaccessible` : les variables dont l'alias ne se lit pas, sans doublon.
   - [x] 3.1c Écrire un test qui parcourt la fixture d'intégrité et celle des contrôles de structure. Un constat dont le fait `variable` nomme une variable présente sans porter sa `cle` échoue.
   - [x] 3.1d Vérifier que l'identifiant, le texte et les exceptions gardées de chaque constat ne changent pas.
-- [x] 3.2 (d495b307) Désigner les variables d'un constat (recherche, section 4, 39 genres). Dépend de : 1.1, 3.1.
+- [x] 3.2 (d495b307) Désigner les variables d'un constat (recherche, section 4, 40 genres). Dépend de : 1.1, 3.1.
   - Fichiers : `packages/plugin-architect/src/ui/tokens/designation.ts` (neuf), `packages/plugin-architect/tests/designation.test.ts` (neuf). `packages/plugin-architect/src/ui/structure/lecture.ts` exporte seulement le type et la liste des genres.
   - [x] 3.2a Écrire les repères de l'index, calculés une fois par index : identifiant par clé, par collection et nom, mode par nom dans une collection, variables d'un dossier. Un nom présent dans deux collections, sans autre indice, rend `introuvable`.
   - [x] 3.2b Écrire la désignation de chaque genre dans un `Record<GenreDeConstat, …>` : un genre ajouté sans désignation arrête `tsc`. `style-hors-du-groupe` ne porte pas `cle` : sa variable liée se lit par `liee`, son identifiant Figma.
