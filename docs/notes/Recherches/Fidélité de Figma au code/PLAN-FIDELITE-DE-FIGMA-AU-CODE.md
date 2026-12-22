@@ -44,8 +44,8 @@ La [recherche](./RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md) décrit chaque point F1
   - Fichiers : `packages/plugin-socle/src/composant/contract/ombresNonDessinees.ts`.
 - [x] 2.6 (4a97baad) Avertir d'une ombre que Figma ne dessine pas (F16), d'un Hug sans contenu (F17) et d'un composant principal supprimé (F20). Le relevé dément F18 et F19, fermés sans code.
   - Fichiers : `ombresNonDessinees.ts`, `flexLayout.ts`, `extractLayout.ts` et `composedComponents.ts` de `packages/plugin-socle/src/composant/contract/`.
-- [ ] 2.7 Publier la couleur d'une variable à 0 % (F21). Un fill ou un stroke lié à une variable transparente garde son token dans le contrat. Une opacité à 0 posée par le designer reste écartée. Le lot mesure d'abord les tokens que Button et SegmentedButton gagnent.
-  - Fichiers : `peintureVisible` du kit et ses lecteurs, `docs/format/FORMAT.md`, `packages/plugin-exporter/tests/pertesPeintures.test.ts`.
+- [x] 2.7 (477ca9ac) Publier la couleur d'une variable à 0 % (F21). Un fill ou un stroke lié à une variable transparente garde son token dans le contrat. Une opacité à 0 posée par le designer reste écartée. Sur les captures, Icon gagne 6 couleurs de stroke et Button ne change pas. SegmentedButton n'a pas de capture.
+  - Fichiers : `opacitesDesVariables.ts`, `extractSlotTokens.ts` et `unsupportedProperties.ts` de `packages/plugin-socle/src/composant/contract/`, `docs/format/FORMAT.md`, `packages/plugin-exporter/invariants/couleurs.md`.
 
 Un point que le relevé dément se ferme sans code, avec la réponse de Figma écrite dans la recherche. Un double de test reprend chaque réponse mesurée.
 
