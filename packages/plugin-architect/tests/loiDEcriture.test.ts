@@ -82,6 +82,14 @@ test('hors de src/ecriture/, aucun fichier de src/ n’importe l’écriture du 
   assert.deepEqual(importeurs.map((fichier) => path.relative(racine, fichier)), []);
 });
 
+test('dans le socle, seul template/ecriture.ts copie une variante de composant', () => {
+  const socle = path.resolve(racine, '../plugin-socle/src/composant');
+  const appelants = fs.readdirSync(socle, { recursive: true }).filter((nom): nom is string => typeof nom === 'string' && nom.endsWith('.ts'))
+    .filter((nom) => /\.clone\s*\(/.test(fs.readFileSync(path.join(socle, nom), 'utf8')))
+    .map((nom) => nom.split(path.sep).join('/'));
+  assert.deepEqual(appelants, ['template/ecriture.ts']);
+});
+
 test('seule la lecture importe une variable, par sa clé', () => {
   const importateurs = fichiers(SOURCE).filter((fichier) => {
     const texte = fs.readFileSync(fichier, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');

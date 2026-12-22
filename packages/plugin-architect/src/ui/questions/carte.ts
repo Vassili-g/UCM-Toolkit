@@ -7,7 +7,7 @@ import { lireLaMentionDuLayer } from '../../mentionsDesConstats';
 import { mentionDesVariants, mentionDuLayerNomme, texteDeLaMention } from '../mentions';
 import { citationDeMention } from '../textes/commun';
 import { TEXTES } from '../textes';
-import { composantDeLaReponse, estUneQuestionDeMot, estUneQuestionDeTexte, faitsAjoutes, type ContexteDeQuestions, type GroupeDeQuestions } from './modele';
+import { composantDeLaReponse, estUneQuestionDeMot, estUneQuestionDeModification, faitsAjoutes, type ContexteDeQuestions, type GroupeDeQuestions } from './modele';
 
 const T = TEXTES.questionsDuComposant;
 
@@ -36,9 +36,9 @@ export function carteDeQuestionCommune(groupe: GroupeDeQuestions, contexte: Cont
   const composantSeul = mentionDesVariants(contexte.composant, [], [contexte.composant]);
   const ou = questionDeMot && composantSeul !== null ? [composantSeul]
     : [...(variantes === null ? [] : [variantes]), ...(constat.layers.length === 0 ? [] : [layer])];
-  // C104 : le texte sans propriété de texte se répond par Retenir, rien n'étant coché d'avance ; sa carte garde Sélectionner et n'a pas de Garder, la réponse « reste toujours le même » en tient lieu.
-  const questionDeTexte = estUneQuestionDeTexte(constat);
-  const principale = questionDeMot || questionDeTexte ? T.boutonRetenir : carte.principal.libelle === T.boutonRenommer ? T.boutonRenommer : T.boutonLier;
+  // C104 et C105 attendent un choix : la réponse qui garde le contrat tient lieu du bouton Garder.
+  const questionDeModification = estUneQuestionDeModification(constat);
+  const principale = questionDeMot || questionDeModification ? T.boutonRetenir : carte.principal.libelle === T.boutonRenommer ? T.boutonRenommer : T.boutonLier;
   const sansChoix = carte.aChoisir === true && options.choisie === undefined;
   const contexteDePhrase = { ...contexte, layers: new Map([...contexte.layers, [constat.layers[0], texteDeLaMention(layer)]]) };
   const phrase = phraseDeConstat(constat, contexteDePhrase, groupe.cartes.map((membre) => membre.constat));
@@ -71,9 +71,9 @@ export function carteDeQuestionCommune(groupe: GroupeDeQuestions, contexte: Cont
   const actuelDejaCite = objetsRepetes({ ...base, encart: { forme: 'choix', titre: '', actuel: { titre: '', valeur: actuel }, reponses: [] } }).length > 0;
   return sansRepetition({
     ...base,
-    ...(questionDeTexte && phrase?.geste !== undefined ? { geste: phrase.geste } : {}),
-    encart: questionDeTexte ? {
-      forme: 'choix', titre: T.choixDuTexte, ...(options.choisie === undefined ? {} : { propose: options.choisie }),
+    ...(questionDeModification && phrase?.geste !== undefined ? { geste: phrase.geste } : {}),
+    encart: questionDeModification ? {
+      forme: 'choix', titre: constat.code === 'C105' ? carte.titreEnTexte : T.choixDuTexte, ...(options.choisie === undefined ? {} : { propose: options.choisie }),
       reponses: candidats.map((candidat) => ({ id: candidat.cle ?? candidat.nom, texte: [morceauTexte(candidat.nom)] })),
     } : carte.saisie !== undefined ? {
       forme: 'saisie', titre: T.champDeNom, nomAccessible: T.repondre(T.champDeNom, carte.titreEnTexte),
@@ -95,7 +95,7 @@ export function carteDeQuestionCommune(groupe: GroupeDeQuestions, contexte: Cont
     actions: [
       { id: 'lier', libelle: principale, principale: true, inactive: options.inactif || sansChoix, nomAccessible: questionDeMot ? T.retenirLaValeur(String(constat.faits.mot ?? '')) : T.repondre(principale, carte.titreEnTexte) },
       ...(questionDeMot ? [] : boutonSelectionner(layersDuGroupe(groupe), carte.titreEnTexte, options, false)),
-      ...(questionDeTexte ? [] : actionGarder(groupe.cartes.map((membre) => membre.constat), carte.titreEnTexte, options, false)),
+      ...(questionDeModification ? [] : actionGarder(groupe.cartes.map((membre) => membre.constat), carte.titreEnTexte, options, false)),
       { id: 'plus-tard', libelle: T.plusTard, inactive: options.inactif, nomAccessible: T.plusTardPour(carte.titreEnTexte) },
       ...(options.sansIgnorer === true ? [] : [
         { id: 'ne-plus-proposer', libelle: TEXTES.correctionsDuComposant.nePlusProposer(0), rare: true, inactive: options.inactif },

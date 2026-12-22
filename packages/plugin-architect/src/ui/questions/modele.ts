@@ -14,7 +14,8 @@
  * Une liaison d'état (C16, un layer de State=hover lié au token du repos) a sa forme : le titre cite l'état et le token d'état, l'effet
  * met en couleur le segment qui change, et l'indice du moteur (ce que font les autres variants du même état) suit la ligne grise.
  */
-import type { CibleDeSaisie } from '@ucm-kit/core/controles';
+import { TEXTES_DES_CONSTATS, type CibleDeSaisie } from '@ucm-kit/core/controles';
+import { REPONSE_FIXE, REPONSE_MODIFIABLE } from '../../textesSansPropriete';
 
 import type { Constat, Correction } from '../../messages/commun';
 import { cleDeCible } from '../../messages/questions';
@@ -124,8 +125,11 @@ const reponseDe = (candidat: { readonly cle?: string; readonly nom: string }): s
 /** C32 et C22 regroupé demandent de ranger un mot pour une valeur de variante. */
 export const estUneQuestionDeMot = (constat: Constat): boolean => (constat.code === 'C32' && constat.faits.motif === 'mot-inconnu') || (constat.code === 'C22' && constat.faits.motif === 'mot-de-variante');
 
-/** C104 : le texte sans propriété de texte demande s'il doit être modifiable ou rester fixe. */
-export const estUneQuestionDeTexte = (constat: Constat): boolean => constat.code === 'C104';
+/** Le texte sans propriété et la prop exposée demandent s'ils doivent être modifiables ou rester fixes. */
+export const estUneQuestionDeModification = (constat: Constat): boolean => constat.code === 'C104' || constat.code === 'C105';
+
+/** La réponse qui garde le contrat actuel range la carte sans demander de correction. */
+export const reponseQuiGarde = (constat: Constat, reponse: string): boolean => (constat.code === 'C104' && reponse === REPONSE_FIXE) || (constat.code === 'C105' && reponse === REPONSE_MODIFIABLE);
 
 /**
  * Le composant qui porte la valeur d'un candidat de C32 : la clé `<jeu de la pièce>/<propriété>\u0000<valeur>` nomme la pièce (`.Cellule/Selected`),
@@ -180,11 +184,11 @@ function questionDeMot(constat: Constat, id: string, candidats: readonly { reado
 }
 
 /**
- * La question d'un texte sans propriété de texte (C104) : deux réponses, aucune cochée d'avance. « Ce texte doit être modifiable » tire une correction ;
- * « Ce texte reste toujours le même » range la carte parmi les gardés (`questions/index.ts`), sans correction.
+ * Le texte sans propriété (C104) et la prop exposée (C105) ont deux réponses sans choix initial. C104 corrige vers un texte modifiable,
+ * C105 vers une prop fixe. L'autre réponse garde le contrat et range la carte parmi les gardés (`questions/index.ts`).
  */
-function questionDeTexte(constat: Constat, id: string, candidats: readonly { readonly cle?: string; readonly nom: string }[], contexte: ContexteDeQuestions): CarteDeQuestion | null {
-  const calque = texte(constat.faits.calque);
+function questionDeModification(constat: Constat, id: string, candidats: readonly { readonly cle?: string; readonly nom: string }[], contexte: ContexteDeQuestions): CarteDeQuestion | null {
+  const calque = texte(constat.code === 'C105' ? constat.faits.proprieteFigma : constat.faits.calque);
   if (calque === null || candidats.length === 0) return null;
   const mentions: Mention[] = [];
   const citer = (mention: Mention): string => { mentions.push(mention); return citationDeMention(mentions.length - 1); };
@@ -192,7 +196,7 @@ function questionDeTexte(constat: Constat, id: string, candidats: readonly { rea
   return {
     id, constat, mentions, origine: null, lieu: lieuDeVariantes(contexte, noms), indice: null, titre: [calque], titreEnTexte: calque, meta: '',
     principal: { libelle: T.boutonRetenir, reponse: '' }, autres: [], aChoisir: true,
-    reponseEnTexte: () => T.texteSeraModifiable(citer(layerDe(constat, calque, 'TEXT'))),
+    reponseEnTexte: () => constat.code === 'C105' ? TEXTES_DES_CONSTATS.aFaireDuComposant.proprieteExposeeCorrection : T.texteSeraModifiable(citer(layerDe(constat, calque, 'TEXT'))),
     proche: false, groupe: null,
   };
 }
@@ -328,7 +332,7 @@ export function carteDeQuestion(constat: Constat, contexte: ContexteDeQuestions)
   const { question } = constat;
   if (!question) return null;
   if (estUneQuestionDeMot(constat)) return finirLaCarte(questionDeMot(constat, question.id, question.candidats, contexte), contexte);
-  if (estUneQuestionDeTexte(constat)) return finirLaCarte(questionDeTexte(constat, question.id, question.candidats, contexte), contexte);
+  if (estUneQuestionDeModification(constat)) return finirLaCarte(questionDeModification(constat, question.id, question.candidats, contexte), contexte);
   if (constat.code === 'C12' || constat.code === 'C13') return finirLaCarte(questionDeNom(constat, question.id, question.candidats, contexte), contexte);
   if (constat.code === 'C16' && question.indice !== undefined) {
     const etat = questionDEtat(constat, question.id, question.candidats, question.indice, contexte);

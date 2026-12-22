@@ -42,7 +42,7 @@
  * événement du document la lève.
  */
 import { lireLesReglesDUsage } from '../ecriture/configuration';
-import { adapterLesExpositionsIcones, CONSTATS_DES_REGLES_D_USAGE, CONSTATS_DE_LA_STRUCTURE_LIBRE } from '@ucm-kit/core/controles';
+import { adapterLesExpositionsIcones, lectureComplete, CONSTATS_DES_REGLES_D_USAGE, CONSTATS_DE_LA_STRUCTURE_LIBRE } from '@ucm-kit/core/controles';
 import { documentEnUcmComplet, jugeeCommeUcm, type ArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import {
   calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLeContrasteDeLaPieceParEtapes, controlerLeNommageDesCalques, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, sansLesConstatsDesIconesCorrigees, clesDesCandidatsDeRepliDeLAncienneLibrary, clesDesTokensDeCouleurAttendus, clesDesVariablesDeLayoutDesAliasDeComposant, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
@@ -87,7 +87,7 @@ import type { PluginMessage } from '../messages';
 import type { NiveauDAccessibilite } from '../messages/configuration';
 import type { CauseDePartielle, CauseDePeremption, DemandeDAnalyse, DetailDePeremption, HotesDeLAnalyse, IntentionDAnalyse, StatutDAnalyse, PhaseDAnalyse, ProgressionDAnalyse } from '../messages/analyse';
 import type { IdentiteDAnalyse, OrigineDeSelection } from '../messages/commun';
-import { constatsDeRegles, internesAPoser, lireLesRegles, retenirLesModeles, type ReleveDesRegles } from '../regles';
+import { constatsDeRegles, constatsDesProprietesExposees, internesAPoser, lireLesRegles, retenirLesModeles, type ReleveDesRegles } from '../regles';
 import { lireLeReleve, type IssueDuReleve } from '../releveDuComposant';
 import { controlerLesTextesSansPropriete } from '../textesSansPropriete';
 import { lireLesLibrariesAuClic } from './anticipation';
@@ -175,6 +175,8 @@ export type RelevesDeSourceRetenu = { readonly conteneurDuComposant: boolean; re
 
 /** Le résultat du moteur tel que la session le retient : sans `pourLaPublication` ni nœud Figma (voir `sansPublication`). */
 export type MoteurRetenu = Omit<ResultatInterne, 'pourLaPublication' | 'rules'> & {
+  /** Les faits des props exposées, calculés avant le retrait des entrées de publication. */
+  questionsExposees?: readonly Constat[];
   rules: Omit<ExtractedRules, 'releve'> & { releve: RelevesDeSourceRetenu };
   /** Les couleurs des pièces jugées en anomalie (8.2) : le jugement lit `pourLaPublication`, que la session ne garde pas. Absent d'un double de test. */
   couleursDesPieces?: readonly CouleurDePieceJugee[];
@@ -446,14 +448,14 @@ const TOUTES_LES_VARIANTES: ReadonlySet<string> = { has: () => true } as unknown
  * Le résultat du moteur sans `pourLaPublication` et sans les nœuds Figma que `rules.releve` porte. Les doubles de test
  * du moteur n'ont pas de `rules` : ils passent tels quels.
  */
-function sansPublication(interne: ResultatInterne): MoteurRetenu {
+function sansPublication(interne: ResultatInterne, releveDuComposant: ReleveDeComposant): MoteurRetenu {
   const { pourLaPublication, rules, ...reste } = interne;
   if (!rules) return reste as MoteurRetenu;
   const { releve } = rules;
   const couleursDesPieces = anomaliesDesPieces(interne);
   const apercusDesPieces = couleursDeLaPiece(interne, TOUTES_LES_VARIANTES).filter(({ verdict }) => verdict === 'apercu');
   const internes = internesAPoser(interne);
-  return { ...reste, ...(couleursDesPieces.length > 0 ? { couleursDesPieces } : {}), ...(apercusDesPieces.length > 0 ? { apercusDesPieces } : {}), ...(internes ? { internesAPoser: internes } : {}), rules: { ...rules, releve: { conteneurDuComposant: releve.conteneurDuComposant, conteneurVierge: idDuNoeud(releve.conteneurVierge), maitreLocal: idDuNoeud(releve.maitreLocal), instanceSource: idDuNoeud(releve.instanceSource) } } };
+  return { ...reste, questionsExposees: constatsDesProprietesExposees(interne, releveDuComposant), ...(couleursDesPieces.length > 0 ? { couleursDesPieces } : {}), ...(apercusDesPieces.length > 0 ? { apercusDesPieces } : {}), ...(internes ? { internesAPoser: internes } : {}), rules: { ...rules, releve: { conteneurDuComposant: releve.conteneurDuComposant, conteneurVierge: idDuNoeud(releve.conteneurVierge), maitreLocal: idDuNoeud(releve.maitreLocal), instanceSource: idDuNoeud(releve.instanceSource) } } };
 }
 
 export type RevisionDAnalyse = RevisionDeTravail<SortiesDeSession, RequetesDeSession>;
@@ -2596,7 +2598,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     } else {
       const resultat = moteurEnCours ? reprendre(await moteurEnCours) : await lancerLeMoteur('attente');
       if (resultat.etat === 'annulee' || jeton.leve) return rendre('annulee', [], null);
-      moteur = sansPublication(resultat.interne);
+      moteur = sansPublication(resultat.interne, releve);
       phase('regles');
       if (moteur.couverture.etat === 'complete') {
         const lues = await lireLesReglesDe(resultat.interne);
@@ -2625,7 +2627,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     const contexteDHote = hotes?.contexte;
     const modeles = reglesLues;
     nomsDesIcones = nomsDesIconesCites(reglesLues, moteur.couverture, lecturesRefusees);
-    retenir(() => retenirLesModeles(modeles));
+    retenir(() => retenirLesModeles(modeles, moteur.questionsExposees));
     const tous = await requete('corrections', async () => {
       etape('controle-fusion');
       const variantsDuReleve = releve.variants;
@@ -2639,7 +2641,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       const contrasteDeLaPiece = estUnePiece && couleursJugees && occurrencesJugees && contexteDHote
         ? await calculerParEtapes(controlerLeContrasteDeLaPieceParEtapes(releve, catalogue, { niveau, hote: contexteDHote, couleurs: { verdicts: couleursJugees, occurrences: occurrencesJugees } }), cooperation)
         : [];
-      const brut = mesurerLeCalcul(() => [...adapterLesExpositionsIcones(releve, duKit, nomsDesIcones === 'inconnus' ? [] : reglesLues?.politiquesDesIcones ?? []), ...contrasteDeLaPiece, ...constatsDuNommageDesCalques(releve, catalogue, nomsDesIcones, architectureUcm, moteur.iconesDesPieces && new Map([...moteur.iconesDesPieces].map(([id, noms]) => [id, [...noms]] as const))), ...controlerLesTextesSansPropriete(releve), ...(estUnePiece ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, anomalies, architectureUcm, contexteDHote), ...constatsDesInstances(releve, architectureUcm, contexteDHote, catalogue, estUnePiece ? couleursJugees : moteur.apercusDesPieces), ...(information ? [information] : [])], 'controles', true);
+      const brut = mesurerLeCalcul(() => [...adapterLesExpositionsIcones(releve, duKit, nomsDesIcones === 'inconnus' ? [] : reglesLues?.politiquesDesIcones ?? []), ...contrasteDeLaPiece, ...constatsDuNommageDesCalques(releve, catalogue, nomsDesIcones, architectureUcm, moteur.iconesDesPieces && new Map([...moteur.iconesDesPieces].map(([id, noms]) => [id, [...noms]] as const))), ...controlerLesTextesSansPropriete(releve), ...(estUnePiece ? [] : [...constatsDeRegles(reglesLues, moteur.internesAPoser), ...(reglesLues?.instancePresente && !reglesLues.homonymes?.length && lectureComplete(releve) ? moteur.questionsExposees ?? [] : [])]), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, anomalies, architectureUcm, contexteDHote), ...constatsDesInstances(releve, architectureUcm, contexteDHote, catalogue, estUnePiece ? couleursJugees : moteur.apercusDesPieces), ...(information ? [information] : [])], 'controles', true);
       phase('corrections');
       await cooperation.cederSiBesoin();
       // C25 et C29 naissent des corrections : le doublon du moteur se retire après elles. Un C49 d'icône sous un C92 corrigeable mesure l'aperçu de l'icône : il se retire aussi.
@@ -2685,8 +2687,12 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       retenirLeMaximum('entreesDuJournal', journal?.depuis(0).length ?? 0);
     }
     if (!discrete) poserLesRetenues();
+    const pourLEnvoi = (constats: readonly Constat[]): readonly Constat[] => {
+      const complets = statutFinal === 'complete' ? constats : constats.filter((constat) => constat.code !== 'C105');
+      return horsUcm() ? constatsDeLaStructureLibre(complets, contexte.figma) : complets;
+    };
     // Le seul filtre de la structure libre : ce qui part à l'écran, et ce que `retenirLesCorrections` garde pour Appliquer.
-    rendre(statutFinal, horsUcm() ? constatsDeLaStructureLibre(visibles, contexte.figma) : visibles, releve, ignores, horsUcm() ? constatsDeLaStructureLibre(tous, contexte.figma) : tous, propositionsRetirees(rangees), causes);
+    rendre(statutFinal, pourLEnvoi(visibles), releve, ignores, pourLEnvoi(tous), propositionsRetirees(rangees), causes);
     // La capture suit l'envoi de la trace et garde la place d'opération : une écriture demandée pendant ce temps rend `occupe`.
     await capturerSiDemande(demande, contexte, { noeud: sujet.noeud, page: pageDuNoeud(sujet.noeud, contexte.figma.currentPage), imports: importsEnregistres });
   } catch (erreur) {

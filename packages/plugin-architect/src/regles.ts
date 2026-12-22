@@ -6,6 +6,7 @@
  * `regles` : `creer`, ou `remplir` quand la page porte un seul conteneur au nom
  * vide ou marqué, que la correction nomme au lieu d'en poser un second) et C45 (propriété sans règle
  * `@prop`, règle sans propriété, valeur inconnue, règle probablement renommée).
+ * C105 demande au designer si une prop exposée doit être modifiable ou rester fixe ; la réponse fixe retient un modèle `@fixed`.
  * C44, la validation des règles, vient du moteur
  * (`constatsDuMoteur.ts`). Le modèle que la correction posera est celui du
  * socle : il pose `@usage`, `@prop`, `@boolean` et `@icons`, jamais `@default`,
@@ -14,8 +15,8 @@
  * Les modèles des corrections sont retenus ici, par identifiant de correction :
  * l'écriture (`ecriture/regles.ts`) les relit au moment d'appliquer.
  */
-import { REGISTRES, formeReconnue, nomCompacte, termeReconnu } from '@ucm-kit/core/referentiel';
-import type { Constat, Correction } from '@ucm-kit/core/controles';
+import { REGISTRES, estUneIconeCertaine, formeReconnue, nomCompacte, termeReconnu } from '@ucm-kit/core/referentiel';
+import { lectureComplete, TEXTES_DES_CONSTATS, type Constat, type Correction, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import type { InventairesDeLaDemande } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
 import { normalizePropKey, normalizePropValue } from 'ucm-plugin-socle/src/composant/analyse/proprietesEtEtats';
 import { extractRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
@@ -23,8 +24,71 @@ import { cleDeRegle } from 'ucm-plugin-socle/src/composant/contract/rulesModel';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import { elideContract } from 'ucm-plugin-socle/src/composant/contract/elideNeutrals';
 import { extractContractPropertyModel } from 'ucm-plugin-socle/src/composant/contract/parsers';
-import { cibleCompacte, modeleDeRegles, nombreDeRegles, piecesAPoser, reglesManquantes, restreindreAuParent, surfaceDesReglesDuParent } from 'ucm-plugin-socle/src/composant/template/modele';
+import { cibleCompacte, identiteDeRegle, modeleDeRegles, nombreDeRegles, piecesAPoser, reglesManquantes, restreindreAuParent, surfaceDesReglesDuParent } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ContratLu, ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
+import { refusDeProprieteFixe } from 'ucm-plugin-socle/src/composant/contract/propertySurface';
+import { REPONSE_FIXE, REPONSE_MODIFIABLE } from './textesSansPropriete';
+
+/** L'hôte et les pièces locales déjà lus par le moteur et le relevé. La session garde ces faits sans `pourLaPublication`. */
+export function constatsDesProprietesExposees(interne: ResultatInterne, releve: ReleveDeComposant): Constat[] {
+  const constats = constatsDuProprietaireExpose(interne, releve);
+  for (const [id, piece] of interne.pourLaPublication?.pieces ?? []) {
+    const wrapper = releve.wrappers?.find((w) => w.id === id && w.distante === false);
+    if (!wrapper || wrapper.variants.some((v) => !v.layers)) continue;
+    constats.push(...constatsDuProprietaireExpose(piece, { ...releve,
+      jeu: { id, cle: wrapper.cle, nom: wrapper.nom }, proprietes: wrapper.proprietes, wrappers: [],
+      variants: wrapper.variants.map((v) => ({ ...v, layers: v.layers!, modesEffectifs: v.modesEffectifs ?? {} })),
+    }));
+  }
+  return constats;
+}
+
+/** La condition du socle juge la prop ; les origines du moteur et les layers du relevé donnent seuls les faits de sa question. */
+function constatsDuProprietaireExpose(interne: ResultatInterne, releve: ReleveDeComposant): Constat[] {
+  if (!interne.pourLaPublication?.proprietesExposees?.length) return [];
+  if (!lectureComplete(releve) || interne.couverture.etat !== 'complete' || !interne.rules.sectionFound || (interne.rules.homonymes?.length ?? 0) > 0) return [];
+  const publication = interne.pourLaPublication;
+  const runtimeProps = new Set([...Object.values(publication.icons), ...Object.values(publication.iconesEn15.icons)].flatMap(({ runtimeProp }) => runtimeProp ? [runtimeProp] : []));
+  const layers = new Map(releve.variants.flatMap((v) => v.layers.map((l) => [l.id, l] as const)));
+  const constats: Constat[] = [];
+  for (const [cle, prop] of Object.entries(interne.props)) {
+    if (refusDeProprieteFixe(prop, cle, runtimeProps) !== null) continue;
+    const origines = publication.proprietesExposees.filter((p) => p.cle === cle);
+    const premiere = origines[0];
+    const layer = premiere && layers.get(premiere.instanceId);
+    if (!layer?.instanceDe || origines.length === 0) continue;
+    const estUneIcone = estUneIconeCertaine({ nom: layer.nom, type: layer.type, instanceDe: layer.instanceDe });
+    const nature = interne.taillesDIconesExposees.includes(cle) ? 'taille' : prop.type === 'instance-swap' && estUneIcone ? 'icone' : 'autre';
+    const valeurs = releve.variants.map((v) => {
+      const origine = origines.find((o) => o.variantId === v.id);
+      if (!origine) return undefined;
+      return layers.get(origine.instanceDeValeurId ?? origine.instanceId)?.instanceDe?.valeurs?.[origine.figmaName]
+        ?? publication.appliedByVariant.get(v.id)?.[cle];
+    });
+    const commune = valeurs.length > 0 && valeurs.every((v) => v !== undefined && v === valeurs[0]) ? String(valeurs[0]) : undefined;
+    const strict = estUneIcone && interne.rules.iconRules.some((r) => r.iconName === layer.nom && r.policy === 'strict');
+    const id = `C105:${releve.jeu.id}:${cle}`;
+    const reponses = TEXTES_DES_CONSTATS.aFaireDuComposant.proprieteExposee[nature];
+    constats.push({
+      id, code: 'C105', type: 'corriger', famille: 'regles', gardable: true,
+      variants: [...new Set(origines.map((o) => o.variantId))], layers: [...new Set(origines.map((o) => o.instanceId))],
+      faits: { proprietaireId: releve.jeu.id ?? publication.componentSet.id, composant: releve.jeu.nom, calque: layer.nom,
+        propriete: cle, proprieteFigma: premiere.figmaName.replace(/#.*$/, ''), composantDeLInstance: layer.instanceDe.nom, nature,
+        ...(commune === undefined ? {} : { valeurCommune: commune }), ...(strict ? { strict: 1 } : {}) },
+      question: { id, candidats: [{ cle: REPONSE_MODIFIABLE, nom: reponses.modifiable }, { cle: REPONSE_FIXE, nom: reponses.fixe }] },
+    });
+  }
+  return constats;
+}
+
+/** La réponse fixe reprend l'ajout de règles retenu à l'analyse ; une lecture incomplète ne tire rien. */
+export function correctionDeProprieteFixe(constat: Constat, releve: ReleveDeComposant | null): Correction | null {
+  if (constat.code !== 'C105' || !constat.question || !releve || !lectureComplete(releve) || typeof constat.faits.proprietaireId !== 'string' || typeof constat.faits.propriete !== 'string') return null;
+  const proprietaire = constat.faits.proprietaireId;
+  if (proprietaire !== releve.jeu.id && !releve.wrappers?.some((w) => w.id === proprietaire && w.distante === false)) return null;
+  return { ...correctionDAjout(proprietaire, constat.faits.propriete), id: constat.question.id,
+    aRelire: { avant: null, regle: TEXTES_DES_CONSTATS.aFaireDuComposant.proprieteExposeeRegle } };
+}
 
 /** Ce qu'une correction de sorte `regles` demande (`apres.nom`). */
 export type OperationDeRegles = 'creer' | 'creer-internes' | 'remplir' | 'ajouter' | 'retirer';
@@ -326,7 +390,7 @@ export function constatsDeRegles(releve: ReleveDesRegles | null, internes?: read
 let modelesRetenus: ReadonlyMap<string, ModeleDeRegles> = new Map();
 
 /** Retient le modèle de la correction de la dernière analyse, par identifiant de correction. */
-export function retenirLesModeles(releve: ReleveDesRegles | null): void {
+export function retenirLesModeles(releve: ReleveDesRegles | null, questions: readonly Constat[] = []): void {
   const retenus = new Map<string, ModeleDeRegles>();
   if (releve && !releve.instancePresente) retenus.set(identifiantDeCorrection(releve.composant.id), releve.modele);
   if (releve?.instancePresente) {
@@ -334,6 +398,10 @@ export function retenirLesModeles(releve: ReleveDesRegles | null): void {
       if (constat.correction?.apres.nom !== 'ajouter') continue;
       retenus.set(constat.correction.id, modeleDUnAjout(releve.manquantes, String(constat.faits.propriete)));
     }
+  }
+  for (const question of questions) {
+    if (question.code !== 'C105' || !question.question || typeof question.faits.propriete !== 'string') continue;
+    retenus.set(question.question.id, { nom: String(question.faits.composant), sections: [{ tag: 'fixed', elements: [{ genre: 'regle', tag: 'fixed', cible: question.faits.propriete }] }] });
   }
   modelesRetenus = retenus;
 }
@@ -375,15 +443,15 @@ export function contratDesReglesDe(surface: Pick<SurfaceDuMoteur, 'props' | 'sta
   return elideContract({ props: surface.props, stateModel: surface.stateModel }, []) as ContratLu;
 }
 
-/** Les cibles des règles que l'instance porte, rédigées ou non, compactées par `cibleCompacte`. */
+/** Les cibles rédigées ou non, compactées par `cibleCompacte`, avec un espace propre à `fixed` par `identiteDeRegle`. */
 export function ciblesPresentes(
-  lues: Pick<Awaited<ReturnType<typeof extractRules>>, 'propDescriptions' | 'booleanDescriptions' | 'ciblesNonRedigees'>,
+  lues: Pick<Awaited<ReturnType<typeof extractRules>>, 'propDescriptions' | 'booleanDescriptions' | 'ciblesNonRedigees'> & Partial<Pick<Awaited<ReturnType<typeof extractRules>>, 'fixedProps'>>,
 ): string[] {
   return [
     ...Object.entries(lues.propDescriptions).flatMap(([axe, valeurs]) => Object.keys(valeurs).map((valeur) => `${axe}.${valeur}`)),
     ...Object.keys(lues.booleanDescriptions),
     ...lues.ciblesNonRedigees,
-  ].map(cibleCompacte);
+  ].map(cibleCompacte).concat((lues.fixedProps ?? []).map((cible) => identiteDeRegle('fixed', cible)));
 }
 
 /**

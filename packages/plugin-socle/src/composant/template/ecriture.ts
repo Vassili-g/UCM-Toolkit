@@ -2,10 +2,10 @@
  * Poser dans le document les règles d'usage d'un composant.
  *
  * Seul fichier du moteur qui écrit dans Figma, et seul exclu de la loi du
- * document intact. Ce qu'il pose se défait d'un geste : supprimer le conteneur.
+ * document intact. La création d'un bloc se défait en supprimant le conteneur.
  * Il crée un ou plusieurs conteneurs en un seul geste (`creerLesReglesEnUnGeste`,
  * dont `creerLesRegles` est le cas d'une cible), ou complète un conteneur déjà rempli
- * sans retirer aucune règle rédigée (`ajouterLesRegles`).
+ * sans retirer aucune règle rédigée (`ajouterLesRegles`). Un ajout `@fixed` peut aussi créer sa variante locale dans `.ruleItem`.
  *
  * Trois règles d'écriture, mesurées dans Figma (`SPEC.md`, « Comment l'écriture
  * range une règle »), et aucune n'est négociable :
@@ -24,7 +24,7 @@
  * gardent des chemins morts, et l'analyse ne les reconnaît plus. Elle se
  * reconstruit : ses règles se relisent (cible et description, telles qu'écrites),
  * une section neuve les reçoit avec les manquantes hors de l'arbre, puis prend
- * la place de l'ancienne d'un seul geste, comme à la création.
+ * la place de l'ancienne d'un seul geste, comme à la création. Les anciennes restent jusqu'à la dernière garde.
  * Une signature des identités, de l'ordre et des textes protège cette relecture
  * pendant la préparation. Les gardes de l'appelant précèdent les écritures sans attente.
  */
@@ -35,9 +35,10 @@ import {
   porteLeMarqueur,
 } from '@ucm-kit/core/referentiel';
 import { distribueSesEnfants } from '../analyse/acquisition';
-import { cibleCompacte, completerLaSection, nombreDeRegles, reglesManquantes } from './modele';
+import { identiteDeRegle, completerLaSection, nombreDeRegles, reglesManquantes } from './modele';
 import type { ElementDeModele, ModeleDeRegles, SectionDeModele } from './modele';
 import type { SourcesDeCreation } from './sources';
+import { varianteDuCatalogue } from './sources';
 import type { RuleTag } from '../contract/extractRules';
 import { ruleTagFromLayerName, ruleTagFromValue } from '../contract/rulesModel';
 import type { Annonce } from '../annonce';
@@ -558,6 +559,71 @@ export async function creerLesRegles(
 
 /** L'ordre où le template range les sections d'un conteneur. */
 const ORDRE_DES_SECTIONS: RuleTag[] = ['usage', 'prop', 'boolean', 'icons'];
+const rangDeLaSection = (tag: RuleTag): number => tag === 'default' || tag === 'fixed' ? ORDRE_DES_SECTIONS.length : ORDRE_DES_SECTIONS.indexOf(tag);
+
+/** L'absence d'une variante utilisable saute la correction avant toute pose. */
+export class VarianteFixeAbsente extends Error {
+  constructor() { super('la library des règles n’a pas de variante @fixed'); }
+}
+
+/**
+ * Le nom de la variante `@fixed` : celui de `@default`, où la valeur du seul axe qui porte le tag change, avec la même écriture. Quand
+ * plusieurs axes valent `default`, celui qui écrit le « @ » porte le tag ; sans lui, rien ne les départage et le nom est `null`.
+ */
+function nomDeLaVarianteFixe(nom: string): string | null {
+  const axes = nom.split(',').map((axe) => ({ axe, valeur: axe.slice(axe.indexOf('=') + 1).trim() }));
+  const candidats = axes.filter(({ valeur }) => ruleTagFromValue(valeur) === 'default');
+  const marques = candidats.filter(({ valeur }) => valeur.startsWith('@'));
+  const [porteur, autre] = marques.length > 0 ? marques : candidats;
+  if (!porteur || autre) return null;
+  return axes.map((axe) => (axe === porteur ? axe.axe.replace(/default(?=\s*$)/i, 'fixed') : axe.axe)).join(',');
+}
+
+/** Crée la variante locale après les relectures ; le retour défait sa création si la pose échoue. */
+function preparerLaVarianteFixe(sources: SourcesDeCreation): () => void {
+  const existante = varianteDuCatalogue(sources.regles, 'fixed') ?? sources.regles.get('fixed');
+  if (existante) { sources.regles.set('fixed', existante); return () => {}; }
+  const defaut = sources.regles.get('default');
+  const catalogue = defaut?.parent;
+  if (!defaut || defaut.removed || defaut.remote || catalogue?.type !== 'COMPONENT_SET' || catalogue.removed || catalogue.remote || !sources.sections.has('fixed')) throw new VarianteFixeAbsente();
+  const nom = nomDeLaVarianteFixe(defaut.name);
+  if (nom === null) throw new VarianteFixeAbsente();
+  const largeur = catalogue.width;
+  const hauteur = catalogue.height;
+  const bas = Math.max(...catalogue.children.map((n) => n.y + n.height));
+  let variante: ComponentNode | null = null;
+  let agrandie = false;
+  let nouvelleLargeur = largeur;
+  let nouvelleHauteur = hauteur;
+  const annuler = (): void => {
+    variante?.remove();
+    sources.regles.delete('fixed');
+    if (agrandie && catalogue.width === nouvelleLargeur && catalogue.height === nouvelleHauteur) catalogue.resizeWithoutConstraints(largeur, hauteur);
+  };
+  try {
+    variante = defaut.clone();
+    // Figma pose la copie sur la page courante : elle rejoint le jeu avec son nom définitif, deux variantes de même nom étant en conflit.
+    variante.name = nom;
+    catalogue.appendChild(variante);
+    const tag = calqueTexte(variante, '@default');
+    const contenu = calqueTexte(variante, CALQUES_DU_KIT_DE_REGLES.contenu);
+    if (!tag || !contenu) throw new VarianteFixeAbsente();
+    tag.name = '@fixed';
+    tag.characters = tag.characters.replace(/@default/gi, '@fixed');
+    contenu.characters = 'Écrivez dans « prop » le nom de la propriété qui reste toujours la même, par exemple icon-left-size.';
+    variante.x = defaut.x;
+    variante.y = bas + ECART;
+    if (catalogue.layoutMode === 'NONE') {
+      nouvelleLargeur = Math.max(largeur, variante.x + variante.width);
+      nouvelleHauteur = Math.max(hauteur, variante.y + variante.height);
+      // `resize` appliquerait les contraintes des variantes voisines et les déplacerait.
+      catalogue.resizeWithoutConstraints(nouvelleLargeur, nouvelleHauteur);
+      agrandie = true;
+    }
+    sources.regles.set('fixed', variante);
+    return annuler;
+  } catch (erreur) { annuler(); throw erreur; }
+}
 
 /**
  * Où se range une section de ce tag : l'index de la dernière section du même
@@ -572,7 +638,7 @@ async function placeDeLaSection(
   tag: RuleTag,
   sources: SourcesDeCreation,
 ): Promise<{ existante: number; index: number }> {
-  const rang = ORDRE_DES_SECTIONS.indexOf(tag);
+  const rang = rangDeLaSection(tag);
   let memeTag = -1;
   let avant = -1;
   for (let index = 0; index < enfants.length; index += 1) {
@@ -583,7 +649,7 @@ async function placeDeLaSection(
     for (const [autre, source] of sources.sections) {
       if (source.id !== maitre.id) continue;
       if (autre === tag) memeTag = index;
-      else if (ORDRE_DES_SECTIONS.indexOf(autre) < rang) avant = index;
+      else if (rangDeLaSection(autre) < rang) avant = index;
     }
   }
   return { existante: memeTag, index: (memeTag >= 0 ? memeTag : avant) + 1 };
@@ -676,6 +742,7 @@ async function rangerLaSection(
   sources: SourcesDeCreation,
   enAttente: Set<SceneNode>,
   rangees: string[],
+  anciennes: string[],
   signature: { valeur: string; ecrit: boolean },
   valider?: () => void,
 ): Promise<void> {
@@ -710,8 +777,7 @@ async function rangerLaSection(
     if (relu.removed || signatureDuConteneur(relu) !== apresInsertion) throw new ObjetChange();
     const aRetirer = slotDe(relu, SLOT_DES_SECTIONS)!.children.find((enfant) => enfant.id === ancienne.id && !enfant.removed);
     if (!aRetirer) throw new ObjetChange();
-    aRetirer.remove();
-    rangees.pop();
+    anciennes.push(aRetirer.id);
   }
   const relus = (await slotFrais(conteneur, SLOT_DES_SECTIONS)).children;
   const rangee = relus[sectionRangee(relus, idHorsDeLArbre, place)];
@@ -740,12 +806,17 @@ export async function ajouterLesRegles(
   valider?: () => void,
 ): Promise<ResultatDeCreation> {
   annoncer('Vérification des polices…');
+  sources = { ...sources, regles: new Map(sources.regles), sections: new Map(sources.sections) };
+  const sectionDuDefaut = sources.sections.get('default');
+  if (sectionDuDefaut) sources.sections.set('fixed', sectionDuDefaut);
   await chargerLesPolicesDesSources([sources]);
 
   const enAttente = new Set<SceneNode>();
   const rangees: string[] = [];
+  const anciennes: string[] = [];
   const vivant = await frais(conteneur);
   const signature = { valeur: signatureDuConteneur(vivant), ecrit: false };
+  let annulerLaVariante: (() => void) | undefined;
   try {
     const aPreparer: Array<{ section: SectionDeModele; remplace: boolean; ajoutees: number }> = [];
     for (const manquante of manquantes.sections) {
@@ -753,7 +824,7 @@ export async function ajouterLesRegles(
       const { existante } = await placeDeLaSection(enfants, manquante.tag, sources);
       const relus = existante >= 0 ? await relireLaSection(conteneur, existante, manquante.tag) : [];
       const presentes = new Set(relus.flatMap((element) =>
-        element.genre === 'regle' && element.cible !== undefined ? [cibleCompacte(element.cible)] : []));
+        element.genre === 'regle' && element.cible !== undefined ? [identiteDeRegle(element.tag, element.cible)] : []));
       const modeleRelu = reglesManquantes({ nom: manquantes.nom, sections: [manquante] }, presentes);
       const ajoutees = nombreDeRegles(modeleRelu);
       if (ajoutees === 0) continue;
@@ -767,6 +838,13 @@ export async function ajouterLesRegles(
         : { section, remplace: false, ajoutees });
     }
 
+    const reluAvantCreation = await frais(conteneur);
+    valider?.();
+    if (reluAvantCreation.removed || signatureDuConteneur(reluAvantCreation) !== signature.valeur) throw new ObjetChange();
+    if (aPreparer.some(({ section }) => section.elements.some((e) => e.genre === 'regle' && e.tag === 'fixed'))) {
+      if (!sectionDuDefaut) throw new VarianteFixeAbsente();
+      annulerLaVariante = preparerLaVarianteFixe(sources);
+    }
     const pretes: SectionPrete[] = [];
     let posees = 0;
     for (const { section, remplace, ajoutees } of aPreparer) {
@@ -776,14 +854,22 @@ export async function ajouterLesRegles(
       posees += ajoutees;
     }
     for (const prete of pretes) {
-      await rangerLaSection(prete, conteneur, sources, enAttente, rangees, signature, valider);
+      await rangerLaSection(prete, conteneur, sources, enAttente, rangees, anciennes, signature, valider);
     }
     valider?.();
     const relu = await frais(conteneur);
     if (relu.removed || signatureDuConteneur(relu) !== signature.valeur) throw new ObjetChange();
+    // Les anciennes sections restent jusqu'à la dernière garde : une pose ou une relecture refusée peut encore retirer toutes les neuves.
+    for (const id of anciennes) {
+      const ancienne = slotDe(relu, SLOT_DES_SECTIONS)?.children.find((n) => !n.removed && n.id === id);
+      if (!ancienne) throw new ObjetChange();
+    }
+    for (const id of anciennes) slotDe(relu, SLOT_DES_SECTIONS)!.children.find((n) => !n.removed && n.id === id)!.remove();
     return { conteneur, regles: posees };
   } catch (erreur) {
     retirerLesEnAttente(enAttente);
+    annulerLaVariante?.();
+    if (erreur instanceof VarianteFixeAbsente) throw erreur;
     if (erreur instanceof ObjetChange && !signature.ecrit) throw erreur;
     for (const id of rangees) {
       try {

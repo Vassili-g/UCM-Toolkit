@@ -19,6 +19,7 @@ import type { RuleTag } from '@ucm-kit/core/referentiel';
 import type { ResultatInterne } from '../analyse/resultat';
 import { clesDeclareesParLePorteur } from '../contract/imbriques';
 import type { ReleveDeSource } from '../contract/extractRules';
+import { cleDeRegle } from '../contract/rulesModel';
 
 /** Ce que le modèle lit du contrat, et rien d'autre. */
 export type ContratLu = Pick<Contract, 'props' | 'stateModel'>;
@@ -188,6 +189,11 @@ export function cibleCompacte(cible: string): string {
   return nomCompacte(cible);
 }
 
+/** `fixed` possède son espace de cibles : une règle `prop` ou `default` ne peut pas la remplacer. */
+export function identiteDeRegle(tag: RuleTag, cible: string): string {
+  return tag === 'fixed' ? `fixed:${cleDeRegle(cible)}` : cibleCompacte(cible);
+}
+
 /** L'axe d'une cible : ce qui précède son dernier point. */
 function axeDeLaCible(cible: string): string {
   return cible.slice(0, Math.max(0, cible.lastIndexOf('.')));
@@ -197,8 +203,8 @@ function axeDeLaCible(cible: string): string {
  * Le modèle réduit aux règles que l'instance ne porte pas encore.
  *
  * `presentes` : les cibles déjà posées, rédigées ou non, compactées par
- * `cibleCompacte`. Seules les règles `prop` et `boolean` ont une cible à
- * comparer ; `usage` et `icons` n'en ont pas, et ne sont jamais rendues.
+ * `cibleCompacte` pour `prop` et `boolean`, `identiteDeRegle` pour `fixed`.
+ * `usage` et `icons` ne sont jamais rendues.
  * La section `prop` garde l'ordre du modèle, avec un séparateur seulement entre
  * deux règles manquantes d'axes différents.
  */
@@ -208,12 +214,12 @@ export function reglesManquantes(
 ): ModeleDeRegles {
   const sections: SectionDeModele[] = [];
   for (const section of modele.sections) {
-    if (section.tag !== 'prop' && section.tag !== 'boolean') continue;
+    if (section.tag !== 'prop' && section.tag !== 'boolean' && section.tag !== 'fixed') continue;
     const elements: ElementDeModele[] = [];
     let axePrecedent: string | null = null;
     for (const element of section.elements) {
       if (element.genre !== 'regle' || element.cible === undefined) continue;
-      if (presentes.has(cibleCompacte(element.cible))) continue;
+      if (presentes.has(identiteDeRegle(element.tag, element.cible))) continue;
       const axe = axeDeLaCible(element.cible);
       if (section.tag === 'prop' && axePrecedent !== null && axe !== axePrecedent) {
         elements.push({ genre: 'separateur' });

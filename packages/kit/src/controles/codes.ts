@@ -1,5 +1,5 @@
 /**
- * Le catalogue des codes de constat : la seule liste des `C7` à `C104` que les contrôles du kit et ceux d'UCM Architect rendent.
+ * Le catalogue des codes de constat : la seule liste des `C7` à `C105` que les contrôles du kit et ceux d'UCM Architect rendent.
  *
  * Chaque code y figure une fois. `Constat.code` ne prend que ces valeurs : un code absent d'ici ne compile pas, et
  * `tests/codesDesConstats.test.ts` relève les codes écrits dans `packages/kit/src/` et `packages/plugin-architect/src/` pour exiger
@@ -91,11 +91,12 @@ export const CODES_DES_CONSTATS = [
   { code: 'C102', familles: ['export'], types: ['verifier'], sens: 'Un échange propre à une pièce ne désigne aucun composant nommé.', structureLibre: true },
   { code: 'C103', familles: ['export'], types: ['verifier'], sens: 'Une perte de réglage ou de peinture assemblée sur une pièce ne possède aucun autre constat dédié.', structureLibre: true },
   { code: 'C104', familles: ['typographie'], types: ['corriger', 'verifier'], sens: 'Un calque de texte du composant n’a pas de propriété de texte : le contrat ne le rend pas modifiable, et le designer dit s’il doit l’être ou rester fixe.', structureLibre: true },
+  { code: 'C105', familles: ['regles'], types: ['corriger'], sens: 'Une instance exposée remonte une propriété de variante ou d’échange. Le designer dit si cette propriété doit être modifiable ou rester fixe.' },
 ] as const satisfies readonly EntreeDuCatalogue[];
 
 export type CodeDeConstat = (typeof CODES_DES_CONSTATS)[number]['code'];
 
 /** Les codes qu'une analyse garde dans un fichier en structure libre, dans l'ordre du catalogue. */
-export const CONSTATS_DES_REGLES_D_USAGE: readonly CodeDeConstat[] = ['C43', 'C44', 'C45', 'C67'];
+export const CONSTATS_DES_REGLES_D_USAGE: readonly CodeDeConstat[] = ['C43', 'C44', 'C45', 'C67', 'C105'];
 
 export const CONSTATS_DE_LA_STRUCTURE_LIBRE: readonly CodeDeConstat[] = CODES_DES_CONSTATS.filter((entree) => 'structureLibre' in entree).map((entree) => entree.code);

@@ -123,7 +123,7 @@ export interface ContexteDeCartes {
   readonly liaisons?: ContexteDAFaire['liaisons'];
 }
 
-type Genre = 'propriete' | 'modele' | 'mot' | 'regles' | 'nom' | 'calque' | 'tailles' | 'texte' | 'jetons' | 'lier' | 'alias' | 'library' | 'delier' | 'exposition' | 'declaree';
+type Genre = 'fixe' | 'propriete' | 'modele' | 'mot' | 'regles' | 'nom' | 'calque' | 'tailles' | 'texte' | 'jetons' | 'lier' | 'alias' | 'library' | 'delier' | 'exposition' | 'declaree';
 
 const segments = (nom: string): string[] => nom.split('/');
 
@@ -155,6 +155,7 @@ function sorteDuModele(constat: Constat): 'couleurs' | 'tailles' | null {
 }
 
 function genreDe(constat: Constat, correction: Correction, contexte: ContexteDeCartes): { cle: string; genre: Genre; section: SectionDeCorrections } {
+  if (constat.code === 'C105') return { cle: `fixe:${correction.id}`, genre: 'fixe', section: 'regles' };
   // Les liaisons sans effet (C93) d'un composant font une seule carte, à une ligne, que le panneau coche d'avance.
   if (correction.sorte === 'exposition-instance') return { cle: `exposition:${correction.id}`, genre: 'exposition', section: 'regles' };
   if (correction.sorte === 'delier') return { cle: 'delier', genre: 'delier', section: 'liaisons' };
@@ -308,6 +309,9 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     // Le layer de chaque ligne est dans l'encart : la phrase ne le cite pas une seconde fois.
     phrase = [T.lierLaTailleSeule(famille)];
     if (layerCite !== null && groupes.length === 1) meta = [...variantsDeLaMeta];
+  } else if (genre === 'fixe') {
+    phrase = [TEXTES.aFaireDuComposant.proprieteExposeeCorrection];
+    meta = [];
   } else if (genre === 'regles' && premiere.correction.apres.nom === 'ajouter') {
     phrase = [T.ajouterLesRegles(contexte.composant)];
     meta = [T.reglesAjouteesMeta(constats.reduce((somme, constat) => somme + Number(constat.faits.regles ?? 0), 0))];

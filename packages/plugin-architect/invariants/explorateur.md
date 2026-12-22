@@ -1,5 +1,7 @@
 # Explorateur de tokens
 
+- **C105 demande si chaque prop exposée fixable doit être modifiable ou rester fixe.** Props du moteur, condition commune `refusDeProprieteFixe` du socle, hôte et pièces locales déjà lus. Bloc présent, aucun homonyme, analyse complète ; activation comme C45. Réponse fixe : ajout `@fixed` de la clé publiée, modèle retenu, relecture à Appliquer. Réponse modifiable : Garder tel quel. Aucune création pendant l'analyse. Autorité : `src/regles.ts` `constatsDesProprietesExposees`, `src/sandbox/questions.ts`, `src/ecriture/regles.ts`. Tests : `tests/proprieteExposeeFixe.test.ts`, `tests/loiDEcriture.test.ts`.
+
 - **R6 lie les champs des styles d'un jeu par les modes déclarés et les scopes compatibles.** C63 `style-du-mode`, carte par jeu, cases décochées, champ sans candidat visible sans case. Borne : tous les dossiers associés à une seule collection ; aucun nom lu dans le calcul ; plusieurs candidats donnent une question. Autorité : `kit/src/controles/styles.ts`, `src/ui/structure/stylesLies.ts`. Tests : `tests/modesDesJeux.test.ts`, `kit/tests/modesDesJeux.test.ts`. Spec : [Styles locaux](../SPEC.md#styles-locaux-c95).
 
 - **Une écriture de style de texte charge sa police avant sa dernière relecture.** Valeur saisie de famille de police ou de style de police : police proposée chargée aussi. Historique soumis à la même règle. Refus de chargement : `erreur`, sans écriture. Autorité : `src/ecriture/structure.ts` `chargerLaPoliceDuStyle`. Tests : `tests/ecritureDesJeuxDeStyles.test.ts`.

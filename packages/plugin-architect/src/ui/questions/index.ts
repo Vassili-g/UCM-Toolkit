@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Les questions et leurs réponses passent par la carte commune du socle. Ce module conserve les choix, les saisies et les reports
  * pendant une analyse. La structure libre retire Ignorer et Ne plus proposer des cartes. Les gestes envoient les réponses du groupe ; seul le sandbox décide de leur correction ou de leur refus.
  */
@@ -11,7 +11,7 @@ import { morceauxAvecMentions, versLesMorceaux } from '../ignores/modele';
 import { TEXTES } from '../textes';
 import { reponsesDuGroupe, type GroupeDeQuestions } from './modele';
 import { carteDeQuestionCommune, layersDuGroupe } from './carte';
-import { REPONSE_FIXE } from '../../textesSansPropriete';
+import { reponseQuiGarde } from './modele';
 export { carteDeQuestionCommune } from './carte';
 
 const T = TEXTES.questionsDuComposant;
@@ -71,8 +71,8 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
             if (valeur.trim() !== '') options.repondre(carte.id, valeur);
           } else if (carte.aChoisir !== true || choix.has(carte.id)) {
             const reponse = choix.get(carte.id) ?? carte.principal.reponse;
-            // C104 : « Ce texte reste toujours le même » range la carte parmi les gardés ; aucune réponse ne part au sandbox.
-            if (carte.constat.code === 'C104' && reponse === REPONSE_FIXE) options.garder?.(groupe.cartes.map((membre) => membre.constat));
+            // La réponse qui conserve le contrat range la carte parmi les gardés, sans correction.
+            if (reponseQuiGarde(carte.constat, reponse)) options.garder?.(groupe.cartes.map((membre) => membre.constat));
             else for (const demande of reponsesDuGroupe(groupe, reponse)) options.repondre(demande.question, demande.reponse);
           }
         } else if (id === 'annuler') for (const membre of groupe.cartes) options.annuler(membre.id);

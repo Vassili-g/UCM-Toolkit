@@ -252,11 +252,22 @@ async function maitreDuCatalogue(
  * consulte : ici le tag ne juge personne, il choisit la variante à copier, et
  * une valeur de variante auto-nommée par Figma n'a rien à dire sur ce choix.
  */
-function tagAffiche(exemple: InstanceNode): RuleTag | null {
+function tagAffiche(exemple: InstanceNode | ComponentNode): RuleTag | null {
   const calque = exemple.findOne(
     (enfant) => enfant.type === 'TEXT' && ruleTagFromLayerName(enfant.name) !== null,
   );
   return calque ? ruleTagFromLayerName(calque.name) : null;
+}
+
+/** La variante dont le layer de tag dit `tag`, même quand le maître n'en montre aucun exemple. Lecture seule. */
+export function varianteDuCatalogue(regles: ReadonlyMap<RuleTag, ComponentNode>, tag: RuleTag): ComponentNode | null {
+  for (const regle of regles.values()) {
+    if (regle.parent?.type !== 'COMPONENT_SET') continue;
+    for (const variante of regle.parent.children) {
+      if (variante.type === 'COMPONENT' && tagAffiche(variante) === tag) return variante;
+    }
+  }
+  return null;
 }
 
 /**
@@ -282,6 +293,14 @@ async function exemplesDuMaitre(maitre: ComponentNode): Promise<{
       if (!variante || tag === null || regles.has(tag)) continue;
       regles.set(tag, variante);
       sections.set(tag, maitreDeSection);
+    }
+  }
+  const sectionDuDefaut = sections.get('default');
+  if (sectionDuDefaut) {
+    const fixed = varianteDuCatalogue(regles, 'fixed');
+    if (fixed) {
+      sections.set('fixed', sectionDuDefaut);
+      regles.set('fixed', fixed);
     }
   }
   return { sections, regles };

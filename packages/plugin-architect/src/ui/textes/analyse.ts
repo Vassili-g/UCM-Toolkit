@@ -1,7 +1,7 @@
 /** Les textes du panneau des constats, dont les collections lues et l'absence de token en structure libre. Les textes des cartes de Corrections sont dans `corrections.ts`. */
 
-/** « de » devant une consonne, « d’ » devant une voyelle ou un h. */
-export const de = (nom: string): string => (/^[aeiouyàâéèêîôûh]/i.test(nom) ? `d’${nom}` : `de ${nom}`);
+import { TEXTES_DES_CONSTATS } from '@ucm-kit/core/controles';
+export const de = TEXTES_DES_CONSTATS.de;
 
 /** Un nombre à la française, séparé par une espace simple : 2 000. */
 const nombre = (valeur: number): string => String(valeur).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');

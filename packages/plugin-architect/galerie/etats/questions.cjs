@@ -110,6 +110,18 @@ const motRetenu = { message: { type: 'question-repondue', analyse: IDENTITE, que
 } } };
 const cibleRepondue = { message: { type: 'question-repondue', analyse: IDENTITE, question: 'C89:Alert:cible:0', correction: nomDeCalque('C89:Alert:cible:0', 'Frame 12', 'badge', ['alert:l:gauche']) } };
 
+/** Deux propriétés qu'une instance exposée remonte (C105) : la taille d'une icône, et l'échange d'une icône que les règles fixent. */
+const proprieteExposee = (propriete, proprieteFigma, nature, reponses, faits = {}) => constat(`C105:alert-set:${propriete}`, 'C105', 'corriger', 'regles', {
+  proprietaireId: 'alert-set', composant: 'Alert', calque: 'icon', propriete, proprieteFigma, composantDeLInstance: 'Icon', nature, ...faits,
+}, [INFO, SUCCES], ['alert:l:icon'], {
+  gardable: true,
+  question: { id: `C105:alert-set:${propriete}`, candidats: [{ cle: 'modifiable', nom: reponses[0] }, { cle: 'fixe', nom: reponses[1] }] },
+});
+const analyseDeProprietesExposees = { ...analyseDeMots, constats: [
+  proprieteExposee('iconSize', 'Size', 'taille', ['La taille de l’icône doit être modifiable', 'La taille de l’icône reste toujours la même'], { valeurCommune: 'M' }),
+  proprieteExposee('icon', 'Icon', 'icone', ['L’icône doit être modifiable', 'L’icône de chaque variante reste toujours la même'], { strict: 1 }),
+] };
+
 const ouvrirLePanneau = [preferences(), etroite, choisir(alertCorrections), composant(alertCorrections), apercu(alertCorrections), { message: analyseDeQuestions }, { message: ignoresDeQuestions }, { clic: '.bouton-panneau' }];
 const puceCouleurs = { clic: '.puce-element[data-element="couleurs"]' };
 const repondue = { message: { type: 'question-repondue', analyse: IDENTITE, question: 'q:C15:title', correction: correctionDeTitre } };
@@ -179,6 +191,11 @@ const ETATS = [
     id: 'c-mot-retenu', titre: 'Mot retenu', quand: 'Le designer retient « Selected = false » pour le mot Unselected ; le sandbox rend la correction exacte.',
     regarder: 'La question devient une carte de correction cochée : le token avec le mot en surbrillance, puis la valeur désignée avec son composant. Appliquer range le mot dans la Configuration du composant. La question du mot Selected reste à trancher.',
     existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: analyseDeMots }, { clic: '.bouton-panneau' }, puceTokens, motRetenu],
+  },
+  {
+    id: 'q-propriete-exposee', titre: 'Propriété exposée', quand: 'Alert montre la taille et l’échange de son instance d’icône ; le designer ouvre le panneau des constats.',
+    regarder: 'Une carte par propriété, avec deux réponses et aucun choix initial. Retenir est grisé. La première carte dit que toutes les variantes d’Alert posent M ; la seconde dit que les règles d’Alert fixent cette icône.',
+    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: analyseDeProprietesExposees }, { clic: '.bouton-panneau' }],
   },
   {
     id: 'q-perimee', titre: 'Questions d’une analyse périmée', quand: 'Le designer change la sélection dans Figma : l’analyse est périmée.',

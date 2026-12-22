@@ -515,6 +515,13 @@ export function ciblesFixees(cibles: readonly string[]): Set<string> {
   return new Set(cibles.filter((cible) => cibles.indexOf(cible) === cibles.lastIndexOf(cible)));
 }
 
+/** La raison qui interdit de fixer une prop exposée ; `null` désigne la surface commune au retrait et à la question d'Architect. */
+export function refusDeProprieteFixe(prop: ContractProp, cible: string, runtimeProps: ReadonlySet<string>): 'propre' | 'type' | 'icone' | null {
+  if (!prop.source) return 'propre';
+  if (prop.type !== 'enum' && prop.type !== 'instance-swap') return 'type';
+  return runtimeProps.has(cible) ? 'icone' : null;
+}
+
 /**
  * Retire de `props` celles qu'une règle `@fixed` déclare fixes, et rend leurs clés.
  *
@@ -544,17 +551,18 @@ export function retirerLesPropsFixes(
       });
     };
     const prop = propByName(props, cible);
+    const motif = prop ? refusDeProprieteFixe(prop, cible, runtimeProps) : null;
     if (cibles.filter((autre) => autre === cible).length > 1) {
       refus('elle apparaît deux fois.', 'Ne gardez qu’une règle pour cette propriété, puis réexportez.');
     } else if (!prop) {
       refus('le composant n’a aucune propriété de ce nom.', 'Vérifiez l’orthographe dans le layer « prop » de la règle, puis réexportez.');
-    } else if (!prop.source) {
+    } else if (motif === 'propre') {
       refus('cette propriété est celle du composant, et non celle d’une instance exposée.',
         'Supprimez la règle, ou visez une propriété que l’instance exposée remonte, puis réexportez.');
-    } else if (prop.type !== 'enum' && prop.type !== 'instance-swap') {
+    } else if (motif === 'type') {
       refus('elle ne vise ni un axe de variantes ni un échange d’instance.',
         'Supprimez la règle, ou visez l’axe ou l’échange de l’instance exposée, puis réexportez.');
-    } else if (runtimeProps.has(cible)) {
+    } else if (motif === 'icone') {
       refus('une règle @icons la désigne comme le remplacement d’une icône modifiable.',
         'Passez cette icône en « strict », ou supprimez la règle @fixed, puis réexportez.');
     } else {

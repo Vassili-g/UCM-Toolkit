@@ -1203,6 +1203,14 @@ par une règle `@icons` de l'analyse (refus `regle-icone`, ou `regles-inconnues`
 quand le texte diffère d'un variant à l'autre, car la liaison remplacerait ces textes par un seul ; ni sur un relevé borné, ni quand deux
 calques d'un variant ont le même chemin. Un nom de propriété déjà pris saute la correction. Ctrl+Z défait l'écriture, que l'Historique ne garde pas.
 
+**Propriété exposée à fixer (C105).** Une instance exposée remonte ses propriétés dans le contrat de l'hôte, où elles deviennent modifiables.
+`constatsDesProprietesExposees` (`regles.ts`) pose une question par propriété de variante ou d'échange remontée, sur l'hôte et sur ses pièces
+locales déjà lues. L'échange d'une icône déjà modifiable n'en reçoit pas. La question demande un relevé et un moteur complets, un bloc de règles et aucun
+homonyme. « Reste toujours la même » prépare une règle `@fixed` de la clé publiée. À Appliquer, le socle relit le bloc et ajoute la règle à
+la section de l'exemple `@default`. Si le jeu des règles n'a pas de variante `@fixed`, il la crée par copie de sa variante `@default`
+locale. Un jeu distant, sans `@default`, ou dont l'axe du tag est ambigu, saute la correction. « Doit être modifiable » range la carte par
+« Garder tel quel ».
+
 ### Sceau de validation
 
 Le sceau dit à UCM Exporter qu'Architect a validé le composant qui part. Il existe seulement dans un fichier déclaré `ucm`. Architect

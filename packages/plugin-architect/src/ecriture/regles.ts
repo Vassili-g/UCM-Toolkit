@@ -30,12 +30,12 @@
  */
 import { lireLesReglesDUsage } from './configuration';
 import type { Correction } from '@ucm-kit/core/controles';
-import { CALQUES_DU_KIT_DE_REGLES, nomCompacte, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
+import { CALQUES_DU_KIT_DE_REGLES, TAGS_DES_REGLES, nomCompacte, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import { extractRules, orphelinsDeLaPage, porteLeNom, rulesContainerOwner } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import { analyserLeComposant } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
-import { ajouterLesRegles, CreationInterrompue, creerLesRegles, creerLesReglesEnUnGeste, nommerLeConteneur, ObjetChange } from 'ucm-plugin-socle/src/composant/template/ecriture';
+import { ajouterLesRegles, CreationInterrompue, creerLesRegles, creerLesReglesEnUnGeste, nommerLeConteneur, ObjetChange, VarianteFixeAbsente } from 'ucm-plugin-socle/src/composant/template/ecriture';
 import type { CibleDeCreation } from 'ucm-plugin-socle/src/composant/template/ecriture';
 import { nombreDeRegles, piecesAPoser, reglesManquantes } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ModeleDeRegles, PieceAPoser, SectionDeModele } from 'ucm-plugin-socle/src/composant/template/modele';
@@ -164,14 +164,16 @@ function relireSansAttendre(composant: Composant, nom: string, port: PortDEcritu
   return null;
 }
 
-/** Les modèles réunis en une section `prop` puis une section `boolean`, séparateurs laissés à `reglesManquantes`. */
+/** Les modèles réunis par tag, séparateurs laissés à `reglesManquantes`. */
 function fusionner(modeles: readonly ModeleDeRegles[]): ModeleDeRegles {
-  const sections: SectionDeModele[] = [];
-  for (const tag of ['prop', 'boolean'] as const) {
-    const elements = modeles.flatMap((modele) => modele.sections.filter((section) => section.tag === tag).flatMap((section) => section.elements));
-    if (elements.length > 0) sections.push({ tag, elements });
+  const sections = new Map<SectionDeModele['tag'], SectionDeModele>();
+  for (const modele of modeles) {
+    for (const section of reglesManquantes(modele, new Set()).sections) {
+      const precedente = sections.get(section.tag);
+      sections.set(section.tag, { tag: section.tag, elements: [...(precedente?.elements ?? []), ...section.elements] });
+    }
   }
-  return { nom: modeles[0]?.nom ?? '', sections };
+  return { nom: modeles[0]?.nom ?? '', sections: [...sections.values()].sort((a, b) => TAGS_DES_REGLES.indexOf(a.tag) - TAGS_DES_REGLES.indexOf(b.tag)) };
 }
 
 /**
@@ -318,6 +320,6 @@ async function ajouterAuComposant(
     const cause = !refusFinal && erreur instanceof Error && erreur.message !== '' ? erreur.message : undefined;
     if (cause === undefined) sauteTout(refusFinal ?? 'erreur');
     else for (const { id } of groupe) sautees.push({ id, motif: 'erreur', cause });
-    return ecritureLancee && !refusFinal;
+    return ecritureLancee && !refusFinal && !(erreur instanceof VarianteFixeAbsente);
   }
 }

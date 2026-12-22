@@ -309,10 +309,12 @@ function ciblesDuConstat(doc:DocumentGenere,c:any):string[] {
 }
 
 export interface ComparaisonOracle { conformes:boolean; manquants:Attendu[]; inattendus:any[]; correspondances:{attendu:Attendu;constat:any}[]; }
+/** Le corpus ne déclare pas l'intention de rendre un texte ou une prop exposée modifiable. Les tests de ces deux questions la jugent. */
+export const jugeParLOracle = (constat: { code: string }): boolean => constat.code !== 'C104' && constat.code !== 'C105';
+
 export function comparerConstats(doc:DocumentGenere,constats:any[]):ComparaisonOracle {
   const attendus=[...doc.oracle.attendus.map(a=>({...a,info:false})),...doc.oracle.infos.map(a=>({...a,info:true}))];
-  // C104 (texte sans propriété de texte, P57) : l'oracle ne modèle pas les propriétés de texte des documents tirés, il ne juge pas ce constat.
-  const disponibles=constats.filter(c=>c.code!=='C104').map((c,i)=>({c,i,cibles:ciblesDuConstat(doc,c)}));
+  const disponibles=constats.filter(jugeParLOracle).map((c,i)=>({c,i,cibles:ciblesDuConstat(doc,c)}));
   const pris=new Set<number>();const manquants:Attendu[]=[];const correspondances:ComparaisonOracle['correspondances']=[];
   for(const a of attendus) {
     const trouve=disponibles.find(({c,i,cibles})=>!pris.has(i)&&c.code===a.code&&(c.type==='info')===a.info&&(!a.type||a.type===c.type)&&egales(unique(a.cibles),cibles)&&Object.entries(a.faits??{}).every(([k,v])=>egales(c.faits?.[k],v))&&(!a.candidats||egales(unique(a.candidats),unique((c.question?.candidats??[]).map((x:any)=>String(x.cle))))));

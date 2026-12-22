@@ -1,4 +1,4 @@
-﻿# Carte : plugin-socle
+# Carte : plugin-socle
 
 Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 
@@ -112,8 +112,8 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 
 ## src/composant/template/
 - modele.ts : du contrat au modèle des règles à poser, sans Figma ; `surfaceDesReglesDuParent` donne les clés que le bloc de l'hôte documente, pour l'Exporter et Architect ; `piecesAPoser` désigne les composants internes à choix sans bloc, avec le modèle de chacun et le texte repris de l'hôte
-- sources.ts : ce que le document offre, et les maîtres à copier ; `sourcesDeLaPiece` donne ceux d'une pièce et son conteneur vierge
-- ecriture.ts : le seul fichier qui écrive dans le document ; `creerLesReglesEnUnGeste` pose plusieurs blocs d'un coup, avec ou sans celui de l'hôte, `creerLesRegles` en est le cas d'une cible ; un geste interrompu lève `CreationInterrompue`, qui compte les instances créées restées et les instances collées touchées et garde la cause ; `ObjetChange` signale une signature modifiée pendant la préparation
+- sources.ts : ce que le document offre, et les maîtres à copier ; `varianteDuCatalogue` retrouve aussi `@fixed` hors des exemples, dans la section de `@default` ; `sourcesDeLaPiece` donne ceux d'une pièce et son conteneur vierge
+- ecriture.ts : le seul fichier qui écrive dans le document ; `creerLesReglesEnUnGeste` pose plusieurs blocs d'un coup, avec ou sans celui de l'hôte, `creerLesRegles` en est le cas d'une cible ; un geste interrompu lève `CreationInterrompue`, qui compte les instances créées restées et les instances collées touchées et garde la cause ; `ObjetChange` signale une signature modifiée pendant la préparation ; `ajouterLesRegles` crée au besoin la variante locale `@fixed` depuis `@default`, puis la retire si la pose échoue
 
 ## src/sceau/
 - ignores.ts : lecture des clés d'Ignorer, des justifications et des marques « gardé » à la racine du fichier, commune à Architect et à l'Exporter

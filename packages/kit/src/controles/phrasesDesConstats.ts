@@ -556,6 +556,18 @@ function precise(constat: Constat, contexte: Contexte, groupe: readonly Constat[
       return layerSousPlusieursNoms(constat, contexte);
     case 'C104':
       return texteSansPropriete(constat, contexte);
+    case 'C105': {
+      const nature = faits.nature === 'taille' || faits.nature === 'icone' ? faits.nature : 'autre';
+      const textes = T.proprieteExposee[nature];
+      const hote = texte(faits.composant) ?? contexte.composant;
+      const valeur = texte(faits.valeurCommune);
+      return {
+        phrase: T.proprieteExposeePhrase(`\`${texte(faits.calque) ?? ''}\``, hote, `\`${texte(faits.proprieteFigma) ?? ''}\``, texte(faits.composantDeLInstance) ?? ''),
+        lieu: duConstat({ sansLayer: true }),
+        consequence: [textes.consequence, ...(valeur === null ? [] : [T.proprieteExposeeValeur(hote, `\`${valeur}\``)]), ...(faits.strict === 1 ? [T.proprieteExposeeStrict(hote)] : [])].join(' '),
+        geste: textes.geste,
+      };
+    }
     case 'C87': {
       const hote = texte(faits.hote) ?? contexte.composant;
       return {

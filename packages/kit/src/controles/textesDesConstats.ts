@@ -1,5 +1,5 @@
 /**
- * Les phrases des constats de composant, en français : ce que le panneau d'un plugin dit d'un constat de `C7` à `C104`, sa conséquence et
+ * Les phrases des constats de composant, en français : ce que le panneau d'un plugin dit d'un constat de `C7` à `C105`, sa conséquence et
  * son geste. Ce fichier est l'unique propriétaire de ces mots ; `phrasesDesConstats.ts` choisit la phrase d'un constat, et UCM Architect
  * ne garde que les textes de ses boutons et de ses titres.
  *
@@ -15,6 +15,9 @@
 
 const DEBUT_DE_CITATION = '\u0001';
 const FIN_DE_CITATION = '\u0002';
+
+/** « de » devant une consonne, « d’ » devant une voyelle ou un h. */
+const de = (nom: string): string => (/^[aeiouyàâéèêîôûh]/i.test(nom) ? `d’${nom}` : `de ${nom}`);
 
 /** Les conséquences des pertes de pièces calculées par le socle, avant l’export. */
 export const TEXTES_DES_PERTES_DES_PIECES = {
@@ -156,6 +159,7 @@ const tokensEnPhrase = (tokens: readonly string[]): string => {
 
 
 export const TEXTES_DES_CONSTATS = {
+  de,
   informationsDuPanneau: {
     cibleInaccessible: (collection: string, cibles: number, alias: number): string => `${alias} lien${alias === 1 ? '' : 's'} renvoie${alias === 1 ? '' : 'nt'} à ${cibles} variable${cibles === 1 ? '' : 's'} de la collection \`${collection}\` que le plugin ne peut pas lire.`,
     premierVariantHorsBudget: (layers: number, budget: number): string => `La première variante contient ${layers} layers, au-delà de la limite de lecture de ${budget} layers. Architect la lit quand même en entier.`,
@@ -548,6 +552,16 @@ export const TEXTES_DES_CONSTATS = {
     texteSansProprieteRegle: 'Le designer a dit que ce texte doit être modifiable.',
     /** C104 sans proposition : le texte diffère d'un variant à l'autre, ou le composant n'est pas lu en entier. */
     texteSansProprieteAFaire: 'Créez la propriété de texte dans Figma, puis reliez-y ce layer',
+    proprieteExposeePhrase: (instance: string, hote: string, propriete: string, composant: string): string => `L’instance ${instance} ${de(hote)} montre la propriété ${propriete} ${de(composant)}.`,
+    proprieteExposeeValeur: (hote: string, valeur: string): string => `Toutes les variantes ${de(hote)} posent ${valeur}.`,
+    proprieteExposeeStrict: (hote: string): string => `Les règles ${de(hote)} fixent cette icône.`,
+    proprieteExposeeRegle: 'Le designer a dit que cette propriété reste toujours la même.',
+    proprieteExposeeCorrection: 'La propriété ne sera plus modifiable',
+    proprieteExposee: {
+      taille: { consequence: 'La taille de l’icône sera donc modifiable.', modifiable: 'La taille de l’icône doit être modifiable', fixe: 'La taille de l’icône reste toujours la même', geste: 'Dites si la taille de l’icône peut changer' },
+      icone: { consequence: 'L’icône sera donc modifiable.', modifiable: 'L’icône doit être modifiable', fixe: 'L’icône de chaque variante reste toujours la même', geste: 'Dites si l’icône peut changer' },
+      autre: { consequence: 'Cette propriété sera donc modifiable.', modifiable: 'Cette propriété doit être modifiable', fixe: 'Cette propriété reste toujours la même', geste: 'Dites si cette propriété peut changer' },
+    },
   },
   carteDuComposant: {
     /** La phrase du masquage d'un constat (`faits.masque` vaut `layer` ou `ancetre`) ; vide quand le layer est visible. */
