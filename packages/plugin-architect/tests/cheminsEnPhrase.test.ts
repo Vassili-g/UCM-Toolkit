@@ -178,6 +178,8 @@ const PARAMETRES_DE_CHEMIN = ['token', 'cible', 'variable', 'remplacant', 'chemi
 /** Les insertions que le scan laisse en texte simple, chacune avec sa raison. `extrait` se retrouve dans la ligne du gabarit. */
 const EXCEPTIONS: ReadonlyArray<{ readonly fichier: string; readonly extrait: string; readonly raison: string }> = [
   { fichier: 'structure.ts', extrait: 'viser: (cible: string): string => `Viser ${cible}`', raison: 'libellé d’un bouton de réponse, posé par textContent' },
+  { fichier: 'structure.ts', extrait: '`Lier ${champDit(champ)[0]} à ${chemin}', raison: 'libellé d’une réponse, dont `reponseDe` remplace le chemin par sa mention' },
+  { fichier: 'structure.ts', extrait: 'garder: (chemin: string): string =>', raison: 'libellé d’une réponse, dont `reponseDe` remplace le chemin par sa mention' },
   { fichier: 'questions.ts', extrait: 'adopter: (cible: number', raison: 'libellé d’un bouton, et `cible` est une valeur en pixels' },
   { fichier: 'questions.ts', extrait: 'valeurChange: (layer: string, token: string, valeur: number, cible: number)', raison: '`cible` est une valeur en pixels, le chemin `token` est déjà entre accents graves' },
   { fichier: 'textesDesConstats.ts', extrait: 'const debut = `Le contraste du ${CHAMPS_DE_CONTRASTE', raison: '`cible` est ici un nom de layer déjà entre accents graves, pas un chemin' },

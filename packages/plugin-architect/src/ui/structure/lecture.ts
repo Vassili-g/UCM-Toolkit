@@ -9,7 +9,7 @@
  * retrouve la variable par son nom entier. Un constat C82 n'a pas `cle` : son identifiant la porte (`C82:<genre>:<clé>[:<mode>]`), et
  * le fait `variable` est le nom sans la collection.
  */
-import { estUnEcartGarde, grouperLesCouches, lireLesCiblesDAlias, TEXTES_DU_VOCABULAIRE } from '@ucm-kit/core/controles';
+import { estUnEcartGarde, GENRE_HORS_DU_GROUPE, grouperLesCouches, lireLesCiblesDAlias, TEXTES_DU_VOCABULAIRE } from '@ucm-kit/core/controles';
 import { DESTINATION_DES_PALETTES, MODES, ciblesAdmises, collectionUcmReconnue, modeDuThemeReconnu, variableDuThemeReconnue } from '@ucm-kit/core/referentiel';
 import type { TypeDAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import type { Index } from '../../indexation';
@@ -17,7 +17,7 @@ import type { Constat, Correction } from '../../messages/commun';
 import { hexaDeCouleur } from '../../modele';
 import { TEXTES } from '../textes';
 import { TEXTES_STYLES } from '../textes/stylesEnDur';
-import { lireLesStylesLies, type CarteDeStyleLie } from './stylesLies';
+import { lireLesStylesLies, phraseDuChampHorsDuGroupe, sujetDuStyle, valeurDite, type CarteDeStyleLie } from './stylesLies';
 
 /** Un morceau de phrase : du texte, ou un chemin que l'écran met en forme. */
 export type Morceau = string | { readonly chemin: string };
@@ -30,8 +30,11 @@ export const GROUPES = ['manquantes', 'crans', 'alias', 'modes', 'valeurs', 'cou
 
 export type GroupeDeConstat = (typeof GROUPES)[number];
 
-/** Les groupes qui reçoivent des cartes : ceux des intertitres, puis `textes`, la catégorie des styles de texte (C95, C96), où se rangent aussi les jeux de styles et les textes des variables (5.14). */
-export const GROUPES_DES_CARTES = [...GROUPES, 'textes'] as const;
+/**
+ * Les groupes qui reçoivent des cartes : ceux des intertitres, puis les catégories des styles. `textes` (C95, C96) reçoit aussi les jeux de
+ * styles et les textes des variables (5.14) ; `textes` et `ombres` reçoivent la question d'un champ hors du groupe des autres.
+ */
+export const GROUPES_DES_CARTES = [...GROUPES, 'textes', 'ombres'] as const;
 
 export type GroupeDeCarte = (typeof GROUPES_DES_CARTES)[number];
 
@@ -99,14 +102,14 @@ export interface ConstatAFaire {
 }
 
 type GenreDeConstat =
-  | 'jeux-identiques'
+  | 'jeux-identiques' | typeof GENRE_HORS_DU_GROUPE
   | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias' | 'alias-attendu' | 'alias-entre-groupes' | 'nom-d-un-seul-cote' | 'dossier-d-un-seul-cote' | 'style-hors-du-jeu' | 'texte-avec-espace' | 'couleur-transparente'
   | 'variable-absente' | 'cran-absent' | 'cran' | 'couche' | 'valeur-directe' | 'mode-du-theme' | 'type' | 'mal-rangee'
   | 'variable-inconnue' | 'rampe-autre-palette' | 'branche-de-mode' | 'sens-partage' | 'theme-en-double' | 'role-en-double' | 'cible-inaccessible'
   | 'theme-non-reconnu' | 'scopes' | 'lien-manquant' | 'lien-a-corriger' | 'palette-a-choisir' | 'charte-a-choisir' | 'rampe-a-completer' | 'alias-de-composant' | 'vocabulaire-du-nom';
 
 const GENRES_DECLARES: readonly GenreDeConstat[] = [
-  'jeux-identiques',
+  'jeux-identiques', GENRE_HORS_DU_GROUPE,
   'vocabulaire-du-nom',
   'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias', 'alias-attendu', 'alias-entre-groupes', 'nom-d-un-seul-cote', 'dossier-d-un-seul-cote', 'style-hors-du-jeu', 'texte-avec-espace', 'couleur-transparente',
   'variable-absente', 'cran-absent', 'cran', 'couche', 'valeur-directe', 'mode-du-theme', 'type', 'mal-rangee',
@@ -116,6 +119,8 @@ const GENRES_DECLARES: readonly GenreDeConstat[] = [
 
 const GROUPE_DU_GENRE: Readonly<Record<GenreDeConstat, GroupeDeCarte>> = {
   'jeux-identiques': 'textes',
+  // Une ombre se range dans `ombres` (`lireLesConstats`).
+  [GENRE_HORS_DU_GROUPE]: 'textes',
   'vocabulaire-du-nom': 'rangement',
   'alias-supprime': 'alias',
   'library-inactive': 'alias',
@@ -249,7 +254,7 @@ interface Lecture {
 
 /** Les genres dont le fait `variable` n'est pas une variable à ouvrir : un rôle, une liste ou rien. */
 const SANS_VARIABLE: readonly GenreDeConstat[] = [
-  'jeux-identiques',
+  'jeux-identiques', GENRE_HORS_DU_GROUPE,
   'doublons', 'style-hors-du-jeu', 'variable-absente', 'cran-absent', 'mode-du-theme', 'branche-de-mode', 'sens-partage', 'theme-en-double', 'role-en-double', 'cible-inaccessible', 'theme-non-reconnu',
 ];
 
@@ -293,12 +298,23 @@ function couleursProposees(candidats: Lecture['candidats']): ('noir' | 'blanc')[
   return lues.length === 2 && lues[0] !== lues[1] ? lues : ['blanc', 'noir'];
 }
 
+/** Les deux réponses d'un champ hors du groupe, dans l'ordre de la question : lier à la variable du groupe, ou garder la variable liée. */
+function choixDuChampHorsDuGroupe(constat: Constat): readonly ChoixDeCarte[] {
+  const [avant, apres] = [valeurDite(constat.faits.avant), valeurDite(constat.faits.apres)];
+  const valeurs = avant === undefined || apres === undefined || avant === apres ? undefined : { avant, apres };
+  return (constat.question?.candidats ?? []).map(({ cle, nom }, rang): ChoixDeCarte => ({
+    libelle: rang === 0 ? TEXTES.champHorsDuGroupe.lier(fait(constat, 'champ'), nom, valeurs) : TEXTES.champHorsDuGroupe.garder(nom),
+    dessin: null, chemin: nom, lien: { constat: constat.id, choix: cle ?? nom },
+  }));
+}
+
 /**
  * Les réponses d'une question de structure. Le texte des boutons se décrit par le rendu (noir ou blanc), jamais par le sens. Quand le
  * kit ne dit pas la couleur actuelle du texte (palette partagée, cran numérique), aucune réponse ne garde rien : chacune passe à une couleur.
  */
 function choixDe(genre: GenreDeConstat, lecture: Lecture): readonly ChoixDeCarte[] {
   const { constat, candidats } = lecture;
+  if (genre === GENRE_HORS_DU_GROUPE) return choixDuChampHorsDuGroupe(constat);
   if (genre === 'dossier-d-un-seul-cote') return candidats.map(({ chemin, cle }) => ({ libelle: TEXTES.paireDeGroupes.choixDuDossier(chemin), dessin: null, lien: { constat: constat.id, choix: cle ?? '' } }));
   if (genre === 'vocabulaire-du-nom') return candidats.map(({ chemin }) => ({ libelle: chemin, dessin: null, chemin, lien: { constat: constat.id, choix: chemin } }));
   if (genre === 'palette-a-choisir' || genre === 'charte-a-choisir') {
@@ -437,6 +453,8 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
       return [dossiers.length > 1 ? T.dossiersDebut : T.dossierDebut, ...dossiers.flatMap((chemin, i) => [i === 0 ? '' : ', ', { chemin }]), (dossiers.length > 1 ? T.dossiersFin : T.dossierFin)(fait(constat, 'groupe'), fait(constat, 'autreGroupe'), fait(constat, 'nombre')),
         ...(candidats.length === 0 ? [] : [T.dossiersCandidats(fait(constat, 'autreGroupe')), ...candidats.flatMap((chemin, i) => [i === 0 ? '' : ', ', { chemin }]), '.'])];
     }
+    case GENRE_HORS_DU_GROUPE:
+      return phraseDuChampHorsDuGroupe(constat);
     case 'jeux-identiques':
       return [TEXTES.jeuxIdentiques.phrase(fait(constat, 'jeux').split('\n'))];
     case 'style-hors-du-jeu':
@@ -544,6 +562,8 @@ function statutDe(genre: GenreDeConstat, lecture: Lecture): string | null {
       return TEXTES.paireDeGroupes.gesteDeLaDifference;
     case 'dossier-d-un-seul-cote':
       return constat.question === undefined ? TEXTES.paireDeGroupes.gesteDuDossier : TEXTES.paireDeGroupes.choisirLeRenommage;
+    case GENRE_HORS_DU_GROUPE:
+      return TEXTES.champHorsDuGroupe.geste(sujetDuStyle(constat));
     case 'jeux-identiques':
       return TEXTES.jeuxIdentiques.geste(fait(constat, 'aGarder'));
     case 'style-hors-du-jeu': {
@@ -659,6 +679,8 @@ function leMode(constat: Constat): MorceauDeLieu {
 function lieuDe(genre: GenreDeConstat, lecture: Lecture): readonly MorceauDeLieu[] {
   const { constat, variable, candidats } = lecture;
   switch (genre) {
+    case GENRE_HORS_DU_GROUPE:
+      return [{ style: fait(constat, 'style'), ...(constat.faits.sorte === 'ombre' ? { sorte: 'ombre' as const } : {}) }];
     case 'doublons':
       return candidats.flatMap((morceau, rang) => (rang === 0 ? [morceau] : [TEXTES.et, morceau]));
     case 'couleur-sans-alias':
@@ -798,7 +820,7 @@ export function lireLesConstats(constats: readonly Constat[], noms: Noms, regrou
       id: constat.id,
       ...(offreIgnorerEnStructure(constat) ? { constat } : {}),
       type: constat.type,
-      groupe: GROUPE_DU_GENRE[genre],
+      groupe: genre === GENRE_HORS_DU_GROUPE && constat.faits.sorte === 'ombre' ? 'ombres' : GROUPE_DU_GENRE[genre],
       phrase: paire && paire.length > 1 ? [TEXTES.paireDeGroupes.aliasPluriel(fait(constat, 'groupe'), paire.length), { chemin: fait(constat, 'cible') }, TEXTES.paireDeGroupes.aliasFin(fait(constat, 'autreGroupe'), fait(constat, 'groupe'))] : phraseDe(genre, lecture),
       lieu: paire && paire.length > 1 ? [] : lieu,
       statut: statutDe(genre, lecture),

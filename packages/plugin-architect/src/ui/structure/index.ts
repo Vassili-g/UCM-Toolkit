@@ -88,7 +88,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     return sous;
   };
   const hotesDeCorrections = { manquantes: sousHote('manquantes'), crans: sousHote('crans'), modes: sousHote('modes'), scopes: sousHote('scopes'), rangement: sousHote('rangement'), alias: sousHote('alias'), textes: sousHote('textes'), ombres: sousHote('ombres') };
-  const hotesDAFaire = Object.fromEntries(GROUPES_DES_CARTES.map((groupe) => [groupe, sousHote(groupe)])) as Record<GroupeDeConstat, HTMLElement> & { textes: HTMLElement };
+  const hotesDAFaire = Object.fromEntries(GROUPES_DES_CARTES.map((groupe) => [groupe, sousHote(groupe)])) as Record<GroupeDeConstat, HTMLElement> & { textes: HTMLElement; ombres: HTMLElement };
   /** Les listes longues ne gardent que les cartes à question sous la puce Questions du sommaire. */
   const questionsSeules = (): boolean => tokens.choix() === QUESTIONS;
   const garderUnEcart = (constat: string): void => demanderAvec(numero => ({ type: 'garder-un-ecart-de-paire', demande: numero, constat }));

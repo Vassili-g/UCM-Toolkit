@@ -14,7 +14,40 @@ const NOMBRES_EN_LETTRES = ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 
 /** « dans ce mode », « dans chacun de ces deux modes ». */
 const dansChacunDe = (nombre: number): string => (nombre === 1 ? 'dans ce mode' : `dans chacun de ces ${NOMBRES_EN_LETTRES[nombre] || nombre} modes`);
 
+/** Un champ de style tel qu'une phrase le nomme, par son nom dans Figma, et s'il est féminin. */
+const CHAMPS_DITS: Readonly<Record<string, readonly [string, boolean?]>> = {
+  fontFamily: ['la famille de police', true], fontStyle: ['le style de police'], fontWeight: ['le style de police'], fontSize: ['la taille', true],
+  lineHeight: ['l’interligne'], letterSpacing: ['l’espacement des lettres'], paragraphSpacing: ['l’espacement des paragraphes'], paragraphIndent: ['le retrait des paragraphes'],
+  color: ['la couleur', true], offsetX: ['le décalage horizontal'], offsetY: ['le décalage vertical'], radius: ['le flou'], spread: ['l’étalement'],
+};
+const champDit = (champ: string): readonly [string, boolean?] => CHAMPS_DITS[champ] ?? [champ];
+
+/** Le champ d'un style : `ombre` est le rang de l'ombre quand le style en porte plusieurs. */
+interface SujetDeStyle { readonly champ: string; readonly sorte: 'texte' | 'ombre'; readonly ombre?: number }
+
+/** « l’étalement de cette ombre », « la taille de ce style », « le flou de l’ombre 2 de ce style ». */
+const champDuStyle = ({ champ, sorte, ombre }: SujetDeStyle): string =>
+  `${champDit(champ)[0]} ${sorte === 'texte' ? 'de ce style' : ombre === undefined ? 'de cette ombre' : `de l’ombre ${ombre} de ce style`}`;
+
+const enTeteDePhrase = (texte: string): string => `${texte.charAt(0).toLocaleUpperCase('fr')}${texte.slice(1)}`;
+
 export const TEXTES_STRUCTURE = {
+  // La question d'un champ de style lié au même chemin dans le groupe voisin de celui des autres champs (C63 style-hors-du-groupe)
+  champHorsDuGroupe: {
+    /** `tous` : chacun des autres champs comparés est lié sous `groupe`. */
+    phrase: (sujet: SujetDeStyle, variable: string, groupe: string, autres: number, tous: boolean): readonly (string | { readonly chemin: string })[] => {
+      const nombre = NOMBRES_EN_LETTRES[autres] || String(autres);
+      return [
+        `${enTeteDePhrase(champDuStyle(sujet))} est lié${champDit(sujet.champ)[1] ? 'e' : ''} à `, { chemin: variable },
+        `. ${tous ? `Ses ${nombre} autres champs` : `${enTeteDePhrase(nombre)} de ses autres champs`} sont liés à des variables de `, { chemin: groupe }, '.',
+      ];
+    },
+    /** `valeurs` : la valeur dans le mode par défaut de la variable proposée et celle de la variable liée, quand elles diffèrent. */
+    lier: (champ: string, chemin: string, valeurs?: { readonly apres: string; readonly avant: string }): string =>
+      `Lier ${champDit(champ)[0]} à ${chemin}${valeurs ? ` (${valeurs.apres} au lieu de ${valeurs.avant})` : ''}`,
+    garder: (chemin: string): string => `Garder ${chemin}, c’est voulu`,
+    geste: (sujet: SujetDeStyle): string => `Choisissez la variable que ${champDuStyle(sujet)} doit suivre`,
+  },
   jeuxIdentiques: {
     phrase: (jeux: readonly string[]): string => `Les jeux ${liste(jeux)} ont les mêmes variables et les mêmes valeurs. Un seul jeu suffit. Le mode du cadre choisit la valeur.`,
     geste: (aGarder: string): string => `Gardez ${aGarder}, puis remplacez les styles des autres jeux dans vos maquettes avant de les supprimer.`,

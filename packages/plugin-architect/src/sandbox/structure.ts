@@ -12,7 +12,8 @@
  * styles (C95, C96) et les genres de C63 qui jugent un fait physique du fichier (`controlerLesGenresPhysiques`), sans correction, et les alias que les règles de la Configuration
  * attendent (`alias-attendu`, une correction par mode à valeur saisie) ; le sandbox lit le catalogue, les styles et les choix rangés, et le Worker
  * de l'interface juge le tout (`nomenclature/controlesHorsUcm.ts`), le sandbox le faisant lui-même quand le Worker manque, avec les mêmes constats dans le même ordre ;
- * la réponse à la question d'un alias reste dans le sandbox ;
+ * la réponse à la question d'un alias ou d'un champ de style hors du groupe des autres reste dans le sandbox, et la réponse qui garde la
+ * variable liée range le constat comme Garder ;
  * quand la lecture échoue, les listes sont vides. Le sandbox retient ces corrections, par identifiant : `appliquer-structure` n'écrit que celles-là
  * (`ecriture/structure.ts`), une opération à la fois, analyse comprise (une demande reçue pendant ce temps saute tout en
  * `occupe`). Le lot écrit, `structure-appliquee` part (avec les noms des variables créées que l'Historique ne pourra pas annuler), les corrections retenues sont oubliées et l'analyse d'un composant
@@ -45,7 +46,7 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { ajouterUneException, ajouterUneExceptionDeJeu, constatPorteUneProposition, corrigerLaQuestionDAlias, corrigerLaQuestionDeDossier, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, estUnEcartGarde, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition } from '@ucm-kit/core/controles';
+import { ajouterUneException, ajouterUneExceptionDeJeu, constatPorteUneProposition, corrigerLaQuestionDAlias, corrigerLaQuestionDeDossier, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, corrigerLaQuestionDeStyle, estUnEcartGarde, GENRE_HORS_DU_GROUPE, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition } from '@ucm-kit/core/controles';
 import type { CatalogueDeReference, ChoixDePaire, ChoixDesJeux, Constat, Correction, ExceptionDeJeu, ExceptionDeStyle, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
@@ -419,11 +420,14 @@ async function refiltrerLaLectureGardee(numero: number, acces: Acces, contexte: 
 type DemandeDIgnorerDeStructure = Exclude<DemandeDeStructure, { type: 'lire-structure' | 'appliquer-structure' | 'fusionner-variables' | 'garder-un-ecart-de-jeu' | 'ne-plus-garder-un-ecart' }>;
 
 /**
- * Vrai quand le constat est une carte sans correction ni question que Garder tel quel range dans la liste d'Ignorer : un alias attendu, ou un
- * C95 « à vérifier » (structure libre, un champ sans variable de même valeur). Un C95 « à corriger » n'a pas ce geste.
+ * Vrai quand Garder range le constat dans la liste d'Ignorer : une carte sans correction ni question (un alias attendu, un C95 « à vérifier »
+ * en structure libre, un champ sans variable de même valeur, des jeux identiques), ou la question d'un champ de style hors du groupe des
+ * autres, dont Garder est une réponse. Un C95 « à corriger » n'a pas ce geste.
  */
 const estUnConstatAGarderTelQuel = (constat: Constat | undefined): constat is Constat =>
-  constat !== undefined && !constatPorteUneProposition(constat) && GENRES_GARDES_TELS_QUELS.includes(constat.faits.genre) && (constat.faits.genre !== 'style-en-dur' || constat.type === 'verifier');
+  constat !== undefined && GENRES_GARDES_TELS_QUELS.includes(constat.faits.genre)
+  && (constat.faits.genre === GENRE_HORS_DU_GROUPE ? constat.question !== undefined : !constatPorteUneProposition(constat))
+  && (constat.faits.genre !== 'style-en-dur' || constat.type === 'verifier');
 
 /** Range ou retire la clé que la demande désigne, puis refiltre la lecture gardée ou relit la structure. */
 async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contexte: Contexte): Promise<void> {
@@ -567,24 +571,42 @@ export function traiterAvec(acces: Acces): Traiter<DemandeDeStructure> {
   };
 }
 
+/** Le constat sans sa question, avec les corrections que la réponse désigne ; tel quel pour une réponse qui n'en désigne aucune. */
+function preparerLaReponse(catalogue: CatalogueDeReference, constat: Constat, choix: string): Constat {
+  if (constat.faits.genre === GENRE_HORS_DU_GROUPE) {
+    const correction = corrigerLaQuestionDeStyle(constat, choix);
+    return correction === null ? constat : { ...constat, question: undefined, correction };
+  }
+  const corrections = constat.faits.genre === 'dossier-d-un-seul-cote' ? corrigerLaQuestionDeDossier(catalogue, constat, choix) : corrigerLaQuestionDAlias(catalogue, constat, choix);
+  return corrections.length === 0 ? constat : { ...constat, question: undefined, corrections };
+}
+
 /**
- * La réponse à la question d'un `alias-attendu` (5.17) : la carte reste la même, sans question, avec une correction par mode saisi vers la
- * variable choisie. Une réponse hors des candidates laisse la question. Sans lecture libre fraîche, la structure se relit.
+ * La réponse à une question d'un fichier hors UCM (un `alias-attendu`, un dossier d'un seul côté, un champ de style hors du groupe) : la
+ * carte reste la même, sans question, avec les corrections vers la variable choisie. Une réponse hors des candidates laisse la question. Les
+ * constats ignorés et gardés le restent. Sans lecture libre fraîche, la structure se relit.
  */
 async function repondreALAlias(demande: Extract<DemandeDeStructure, { type: 'repondre-au-lien' }>, acces: Acces, contexte: Contexte): Promise<void> {
   const constat = envoyes.get(demande.constat);
   const libre = lectureLibre;
   if (!constat || !libre || libre.reper !== reperDesLectures()) { await lire(demande.demande, acces, contexte); return; }
-  const corrections = constat.faits.genre === 'dossier-d-un-seul-cote' ? corrigerLaQuestionDeDossier(libre.catalogue, constat, demande.choix) : corrigerLaQuestionDAlias(libre.catalogue, constat, demande.choix);
-  const reponse: Constat = corrections.length === 0 ? constat : { ...constat, question: undefined, corrections };
+  const reponse = preparerLaReponse(libre.catalogue, constat, demande.choix);
   const tous = libre.tous.map((autre) => (autre.id === constat.id ? reponse : autre));
   lectureLibre = { ...libre, tous };
-  rendre(demande.demande, contexte, tous, [], [], undefined, false);
+  let cles: readonly string[] = [];
+  try { cles = (await acces.reglages(contexte)).cles; } catch { /* des clés illisibles n'écartent rien */ }
+  rendre(demande.demande, contexte, tous, cles, [], undefined, false);
 }
 
-/** Prépare les corrections de la réponse, sans écrire de variable. */
+/** Prépare les corrections de la réponse, sans écrire de variable ; la réponse qui garde la variable liée d'un champ de style range le constat. */
 async function repondreAuLien(demande: Extract<DemandeDeStructure, { type: 'repondre-au-lien' }>, acces: Acces, contexte: Contexte): Promise<void> {
-  if (['alias-attendu', 'dossier-d-un-seul-cote'].includes(String(envoyes.get(demande.constat)?.faits.genre))) { await repondreALAlias(demande, acces, contexte); return; }
+  const repondu = envoyes.get(demande.constat);
+  // Les candidats d'un champ de style : la variable du groupe des autres champs, puis la variable liée.
+  if (repondu?.faits.genre === GENRE_HORS_DU_GROUPE && demande.choix === repondu.question?.candidats[1]?.cle) {
+    await ignorer({ type: 'garder-un-ecart-de-paire', demande: demande.demande, constat: demande.constat }, acces, contexte);
+    return;
+  }
+  if (['alias-attendu', 'dossier-d-un-seul-cote', GENRE_HORS_DU_GROUPE].includes(String(repondu?.faits.genre))) { await repondreALAlias(demande, acces, contexte); return; }
   if (!gardee || gardee.reper !== reperDesLectures()) await lire(demande.demande, acces, contexte);
   let reglages: Awaited<ReturnType<Acces['reglages']>>;
   try { reglages = await acces.reglages(contexte); } catch { await lire(demande.demande, acces, contexte); return; }

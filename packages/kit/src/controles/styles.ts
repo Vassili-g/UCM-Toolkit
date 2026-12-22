@@ -1,5 +1,6 @@
 /**
  * C95 relève les champs en dur des styles locaux. C96 propose de remplacer leurs liaisons périmées par l'unique variable locale de même nom lu.
+ * C63 `style-hors-du-groupe` demande si un champ lié doit suivre le groupe de variables des autres champs (structure libre, catalogue lu).
  *
  * Le contrôle lit des styles déjà copiés hors de Figma (`StyleLocalLu`) et le catalogue du fichier. C95 rend un constat par style, qui
  * porte un champ par valeur en dur et, pour chaque champ, toutes les variables de même valeur avec leur collection et leurs modes. Un
@@ -19,16 +20,22 @@
  *
  * Le mode d'une valeur vient de la variable, jamais du dossier du style : une variable est candidate pour chaque mode dont la valeur
  * égale celle du champ, et ses `modes` les nomment.
+ *
+ * Le champ hors du groupe se lit dans la structure des chemins, sans aucun mot d'un nom. On compare les champs liés d'un style de texte,
+ * ou d'un effet d'une ombre, dont les variables locales sont dans la même collection ; une liaison que C96 juge n'entre pas. Un champ lié à
+ * `P/H/reste` est hors du groupe quand au moins deux autres champs, et plus de la moitié des champs comparés, sont liés sous un dossier frère
+ * `P/G`, et que `P/G/reste` existe une fois dans la collection, de même type et d'un scope qui admet le champ. La question a deux candidats,
+ * cette variable puis la variable liée : la première réponse rend la liaison (`corrigerLaQuestionDeStyle`), la seconde garde l'écart.
  */
 import { poidsDeGraisse } from '../format/typography.js';
 import { hexaDeFigma, PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { CHAMPS_DES_STYLES, champsEnDurDuStyle } from '../referentiel/architecture.js';
 import { nomSansCasseNiFamille } from './ancienneLibrary.js';
-import { cheminDeLaVariable, collectionParCle, variableDuCatalogue, variableParCle, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { cheminDansLaCollection, cheminDeLaVariable, collectionParCle, variableDuCatalogue, variableParCle, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import { rangDeLaPorteeDeStyle } from './portees.js';
 import { CHAMPS_DE_JEU, correctionDuJeu, jeuxDeStyles, valeurDuChamp, type ChoixDesJeux } from './jeuxDeStyles.js';
 import { candidatDeLongueur, EGALITE_EN_PIXELS, modeDeLaCible } from './candidatsDeLongueur.js';
-import type { Constat } from './constat.js';
+import type { Constat, Correction } from './constat.js';
 import { memeCouleur } from './gardeDuDessin.js';
 
 /** Une couleur de Figma en composantes de 0 à 1. */
@@ -213,6 +220,9 @@ function champsEnDurDeLOmbre(style: StyleDOmbreLu, champLie?: string): ChampAChe
 
 const champsEnDur = (style: StyleLocalLu): ChampACherche[] => (style.sorte === 'texte' ? champsEnDurDuTexte(style) : champsEnDurDeLOmbre(style));
 
+/** Le champ hors du groupe, et les deux autres au moins qui forment ce groupe. */
+const CHAMPS_POUR_UN_GROUPE = 3;
+
 /** Vrai quand au moins un champ du style est écrit en dur : sans lui, la recherche des variables n'a pas lieu. */
 export const styleADesChampsEnDur = (style: StyleLocalLu): boolean => champsEnDur(style).length > 0;
 
@@ -246,9 +256,13 @@ function liaisonsDuStyle(style: StyleLocalLu): { liaison: LiaisonDeStyle; effet?
     : style.effets.flatMap((effet, indice) => EST_UNE_OMBRE(effet) ? (effet.liaisons ?? []).map(liaison => ({ liaison, effet: indice + 1 })) : []);
 }
 
-/** Vrai quand une liaison du style demande la lecture du catalogue pour C96 ; avec un catalogue, les liaisons locales connues sont écartées. */
+/**
+ * Vrai quand les liaisons du style demandent les contrôles : une liaison à lire pour C96 (avec un catalogue, les liaisons locales connues sont
+ * écartées), ou, avec un catalogue, les trois champs liés sans lesquels aucun ne sort du groupe des autres (C63).
+ */
 export const styleADesLiaisonsAJuger = (style: StyleLocalLu, catalogue: CatalogueDeReference | null = null): boolean =>
-  liaisonsDuStyle(style).some(({ liaison }) => liaisonALire(liaison, catalogue));
+  liaisonsDuStyle(style).some(({ liaison }) => liaisonALire(liaison, catalogue))
+  || (catalogue !== null && liaisonsDuStyle(style).length >= CHAMPS_POUR_UN_GROUPE);
 
 // ---------- Les variables de même valeur ----------
 
@@ -410,6 +424,108 @@ function constatsDesLiaisons(style: StyleLocalLu, catalogue: CatalogueDeReferenc
   });
 }
 
+// ---------- Le champ hors du groupe des autres ----------
+
+export const GENRE_HORS_DU_GROUPE = 'style-hors-du-groupe';
+
+/** Un champ lié à une variable locale du catalogue : ce que la comparaison des groupes lit. */
+interface ChampCompare {
+  readonly liaison: LiaisonDeStyle;
+  readonly effet?: number;
+  readonly champ: ChampACherche;
+  readonly variable: VariableDuCatalogue;
+  readonly segments: readonly string[];
+}
+
+/** Les champs liés du style, par ensemble comparable : un même effet d'ombre (ou le style de texte) et une même collection. */
+function champsComparables(style: StyleLocalLu, catalogue: CatalogueDeReference): ChampCompare[][] {
+  const ensembles = new Map<string, ChampCompare[]>();
+  for (const { liaison, effet } of liaisonsDuStyle(style)) {
+    const liee = liaison.variable;
+    if (liee === null || liaisonAJuger(liaison, catalogue, (nom) => nom)) continue;
+    const variable = variableParCle(catalogue, liee.cle) ?? variableParCle(catalogue, liee.id);
+    const champ = champDeLaLiaison(style, liaison, effet);
+    if (!variable || !variableLocale(variable) || !champ) continue;
+    const cle = JSON.stringify([effet, variable.collection]);
+    const ensemble = ensembles.get(cle) ?? [];
+    ensemble.push({ liaison, ...(effet === undefined ? {} : { effet }), champ, variable, segments: cheminDansLaCollection(variable, catalogue) });
+    ensembles.set(cle, ensemble);
+  }
+  return [...ensembles.values()];
+}
+
+/**
+ * Le dossier frère `P/G` où la plupart des autres champs sont liés, et la variable de même chemin dans ce dossier ; `null` sans les deux.
+ * Un seul parent `P` peut réunir plus de la moitié des champs comparés : deux groupes majoritaires seraient disjoints.
+ */
+function groupeDesAutres(lie: ChampCompare, compares: readonly ChampCompare[], catalogue: CatalogueDeReference) {
+  for (let rang = lie.segments.length - 2; rang >= 0; rang -= 1) {
+    const freres = compares.filter((autre) => autre.segments.length > rang + 1 && autre.segments[rang] !== lie.segments[rang]
+      && autre.segments.slice(0, rang).every((segment, i) => segment === lie.segments[i]));
+    const comptes = new Map<string, number>();
+    for (const { segments } of freres) comptes.set(segments[rang], (comptes.get(segments[rang]) ?? 0) + 1);
+    const majoritaire = [...comptes].find(([, nombre]) => nombre >= CHAMPS_POUR_UN_GROUPE - 1 && nombre * 2 > compares.length);
+    if (!majoritaire) continue;
+    const [dossier, autres] = majoritaire;
+    const groupe = [...lie.segments.slice(0, rang), dossier];
+    const chemin = [...groupe, ...lie.segments.slice(rang + 1)].join('/');
+    const homologues = catalogue.variables.filter((variable) => variableLocale(variable) && variable.etat === 'presente'
+      && variable.collection === lie.variable.collection && cheminDansLaCollection(variable, catalogue).join('/') === chemin);
+    const [homologue] = homologues;
+    if (homologues.length !== 1 || homologue.type !== lie.variable.type || rangDeLaPorteeDeStyle(homologue.scopes, lie.champ.cle) === 2) continue;
+    return { groupe: groupe.join('/'), autres, chemin, homologue };
+  }
+  return null;
+}
+
+/** Un constat par champ hors du groupe, avec sa question à deux candidats : la variable du groupe, puis la variable liée. */
+function constatsHorsDuGroupe(style: StyleLocalLu, catalogue: CatalogueDeReference): Constat[] {
+  const ombres = style.sorte === 'ombre' ? style.effets.flatMap((effet, indice) => (EST_UNE_OMBRE(effet) ? [indice + 1] : [])) : [];
+  return champsComparables(style, catalogue).flatMap((compares) => compares.flatMap((lie): Constat[] => {
+    const trouve = groupeDesAutres(lie, compares, catalogue);
+    const collection = collectionParCle(catalogue, lie.variable.collection);
+    if (!trouve || !collection) return [];
+    const { liaison, effet, champ, variable } = lie;
+    const defaut = collection.modeParDefaut ?? collection.modes[0]?.id;
+    const valeur = (de: VariableDuCatalogue, mode: string | undefined): string | undefined => {
+      const lue = valeurDuCandidat(catalogue, de, mode, champ);
+      return lue === undefined ? undefined : valeurLisible(lue);
+    };
+    const egales = collection.modes.every(({ id }) => {
+      const liee = valeur(variable, id);
+      return liee !== undefined && liee === valeur(trouve.homologue, id);
+    });
+    const avant = valeur(variable, defaut);
+    const apres = valeur(trouve.homologue, defaut);
+    const id = `C63:${style.id}:${GENRE_HORS_DU_GROUPE}:${liaison.champ}${effet === undefined ? '' : `:${effet}`}`;
+    const nom = lie.segments.join('/');
+    return [{
+      id, code: 'C63', type: 'verifier', famille: 'tokens', variants: [], layers: [],
+      faits: {
+        genre: GENRE_HORS_DU_GROUPE, style: style.nom, styleId: style.id, sorte: style.sorte, champ: liaison.champ,
+        ...(effet === undefined ? {} : { effet }), ...(ombres.length > 1 ? { ombre: ombres.indexOf(effet!) + 1 } : {}),
+        liee: liaison.variable!.id, variable: nom, groupe: trouve.groupe, homologue: trouve.chemin, autres: trouve.autres, compares: compares.length,
+        valeurs: egales ? 'egales' : 'differentes', ...(avant === undefined ? {} : { avant }), ...(apres === undefined ? {} : { apres }),
+      },
+      question: { id, candidats: [
+        { cle: trouve.homologue.cle, nom: trouve.chemin, collection: collection.nom },
+        { cle: variable.cle, nom, collection: collection.nom },
+      ] },
+    }];
+  }));
+}
+
+/** La liaison que donne la première réponse à la question d'un champ hors du groupe ; `null` pour toute autre réponse. */
+export function corrigerLaQuestionDeStyle(constat: Constat, choix: string): Correction | null {
+  const homologue = constat.question?.candidats[0];
+  const { faits } = constat;
+  if (faits.genre !== GENRE_HORS_DU_GROUPE || !homologue?.cle || homologue.cle !== choix) return null;
+  return {
+    id: constat.id, sorte: 'liaison', cible: { style: String(faits.styleId), champ: String(faits.champ), ...(typeof faits.effet === 'number' ? { indice: faits.effet } : {}) },
+    avant: String(faits.variable), apres: { cle: homologue.cle, nom: homologue.nom, collection: homologue.collection }, aRelire: { regle: 'C63', avant: String(faits.liee) },
+  };
+}
+
 // ---------- Le contrôle ----------
 
 export interface EntreeDesStyles {
@@ -421,7 +537,7 @@ export interface EntreeDesStyles {
   readonly architecture: 'ucm' | 'libre';
 }
 
-/** Les C95 des champs en dur, puis les C96 des liaisons périmées, dans l'ordre des styles donnés. */
+/** Les C95 des champs en dur, les C96 des liaisons périmées, puis les champs hors du groupe (C63), dans l'ordre des styles donnés. */
 export function controlerLesStyles({ styles, catalogue, architecture, choixDesJeux }: EntreeDesStyles): Constat[] {
   const constats: Constat[] = [];
   for (const style of styles) {
@@ -450,7 +566,8 @@ export function controlerLesStyles({ styles, catalogue, architecture, choixDesJe
   }
   const jeux = architecture === 'libre' && catalogue && choixDesJeux ? constatsDesModes(styles, catalogue, choixDesJeux) : [];
   const couverts = new Set(jeux.map(c => String(c.faits.styleId)));
-  return [...constats.filter(c => !couverts.has(c.id.slice('C95:'.length))), ...jeux, ...styles.flatMap(style => constatsDesLiaisons(style, catalogue, architecture))];
+  const groupes = architecture === 'libre' && catalogue ? styles.flatMap(style => constatsHorsDuGroupe(style, catalogue)) : [];
+  return [...constats.filter(c => !couverts.has(c.id.slice('C95:'.length))), ...jeux, ...styles.flatMap(style => constatsDesLiaisons(style, catalogue, architecture)), ...groupes];
 }
 
 /** R6 compare les valeurs dans les seuls modes déclarés, puis filtre les scopes sans lire les noms. */

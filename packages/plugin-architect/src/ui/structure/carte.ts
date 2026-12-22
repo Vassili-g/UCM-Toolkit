@@ -483,8 +483,8 @@ export function partiesQuiChangent(liee: { nom: string; collection: string }, pr
 }
 
 /**
- * Les champs d'un style lié à une variable absente du fichier (C96) : une ligne par champ, la variable liée aujourd'hui puis la variable
- * locale proposée, avec leurs valeurs quand elles diffèrent. Dans une même collection, la ligne ne montre que la fin du nom qui change.
+ * Les champs d'un style à relier : lié à une variable absente du fichier (C96), ou hors du groupe des autres après la réponse à sa question
+ * (`phrase`). Une ligne par champ, la variable liée aujourd'hui puis la variable locale proposée, avec leurs valeurs quand elles diffèrent. Dans une même collection, la ligne ne montre que la fin du nom qui change.
  * Un champ sans correction garde sa ligne, sans case, et dit pourquoi ; le geste se fait alors dans Figma.
  */
 export function carteDeStyleLie(carte: CarteDeStyleLie, options: OptionsDeCorrection): CarteDeConstat {
@@ -530,8 +530,8 @@ export function carteDeStyleLie(carte: CarteDeStyleLie, options: OptionsDeCorrec
   return sansRepetition({
     id: carte.cle, tete: carte.modesDuJeu && carte.champs.some(c => c.candidats > 1) ? { gabarit: 'question' } : carte.lignes.length > 0 ? { gabarit: 'correction' } : { gravite: carte.type },
     ou: carte.modesDuJeu ? carte.modesDuJeu.styles.map(nom => mentionDeStyle(nom, 'texte')) : [mentionDeStyle(carte.style, carte.estUneOmbre ? 'ombre' : 'texte')],
-    quoi: [morceauTexte(carte.modesDuJeu ? T.champsDuJeu(carte.modesDuJeu.styles.length, carte.modesDuJeu.nom, carte.champs.length, carte.modesDuJeu.collection, carte.champs.some(c => c.candidats > 1)) : carte.jeu ? T.jeu : T.quoi(carte.champs.length))],
-    ...(carte.modesDuJeu ? { consequence: [morceauTexte(T.consequenceDuMode)] } : carte.jeu ? {} : { consequence: [morceauTexte(T.consequence)] }),
+    quoi: carte.phrase ? enMorceaux(carte.phrase, true) : [morceauTexte(carte.modesDuJeu ? T.champsDuJeu(carte.modesDuJeu.styles.length, carte.modesDuJeu.nom, carte.champs.length, carte.modesDuJeu.collection, carte.champs.some(c => c.candidats > 1)) : carte.jeu ? T.jeu : T.quoi(carte.champs.length))],
+    ...(carte.modesDuJeu ? { consequence: [morceauTexte(T.consequenceDuMode)] } : carte.jeu || carte.phrase ? {} : { consequence: [morceauTexte(T.consequence)] }),
     ...(carte.jeu ? { actions: [{ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: TEXTES.paireDeGroupes.garderCetteDifference, inactive: options.inactif }] } : {}),
     encart: {
       forme: 'valeurs', titreAvant: TEXTES.legendeAujourdhui, titreApres: TEXTES.legendeApres, titreQui: T.titreDuChamp,

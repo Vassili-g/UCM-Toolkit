@@ -9,7 +9,7 @@ export { cheminComplet, cheminDansLaCollection, cheminDeLaVariable, collectionsD
 export type { CibleDeSaisie, Constat, Correction, CreationDeVariable, Question, ValeurSaisie } from './constat.js';
 export { constatPorteUneProposition, sansLaProposition } from './constat.js';
 export type { CandidatDeStyle, ChampDeStyleEnDur, CleDeChampDeStyle, CouleurDeStyle, EffetLu, EntreeDesStyles, LiaisonDeStyle, StyleDeTexteLu, StyleDOmbreLu, StyleLocalLu, ValeurDeStyle } from './styles.js';
-export { controlerLesStyles, styleADesChampsEnDur, styleADesLiaisonsAJuger } from './styles.js';
+export { controlerLesStyles, corrigerLaQuestionDeStyle, GENRE_HORS_DU_GROUPE, styleADesChampsEnDur, styleADesLiaisonsAJuger } from './styles.js';
 export type { TypeDAlerte } from '../referentiel/signaux.js';
 export type { CodeDeConstat } from './codes.js';
 export { CODES_DES_CONSTATS, CONSTATS_DES_REGLES_D_USAGE, CONSTATS_DE_LA_STRUCTURE_LIBRE } from './codes.js';

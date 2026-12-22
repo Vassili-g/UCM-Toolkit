@@ -1,15 +1,20 @@
 /**
- * La lecture de C96 pour le mode Tokens : un champ de style local de texte ou d'ombre lié à une variable que les collections du fichier
+ * La lecture des liaisons de styles pour le mode Tokens. C96 : un champ de style local de texte ou d'ombre lié à une variable que les collections du fichier
  * ne portent pas (P53, 2.1). Le kit rend un constat par champ (`controlerLesStyles`), avec une correction quand une seule variable locale
  * porte le même nom lu ; ce fichier regroupe les constats d'un même style en une carte (`CarteDeStyleLie`), sans DOM. La carte se
  * dessine dans `carte.ts` (`carteDeStyleLie`), ses cases vivent dans `corrections.ts`.
  *
  * Une correction dont les valeurs sont égales arrive cochée (`cocheeParDefaut`), seconde exception à la règle des cases décochées après
  * le remplacement unique d'alias C20. Un champ sans correction (zéro ou plusieurs candidats, liaison illisible) reste dans la carte sans case.
+ *
+ * Un champ hors du groupe des autres (C63 `style-hors-du-groupe`, P58 5.4) n'a de correction qu'après la réponse à sa question : sa carte
+ * garde la phrase de la question, et arrive cochée quand les deux variables valent la même chose dans chaque mode.
  */
+import { GENRE_HORS_DU_GROUPE } from '@ucm-kit/core/controles';
 import { CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
 
 import type { Constat } from '../../messages/commun';
+import { TEXTES } from '../textes';
 import { TEXTES_STYLES_LIES as T } from '../textes/stylesLies';
 import { categorieDuStyle, texteDeLaValeur, type CategorieDeStyle } from './stylesEnDur';
 
@@ -35,6 +40,8 @@ export interface ChampDeStyleLie {
 }
 
 export interface CarteDeStyleLie {
+  /** La phrase de la carte d'un champ hors du groupe des autres ; absente, la carte dit les variables absentes du fichier. */
+  readonly phrase?: readonly (string | { readonly chemin: string })[];
   readonly modesDuJeu?: { readonly nom: string; readonly styles: readonly string[]; readonly collection: string };
   readonly jeu?: true;
   readonly sorte: 'styles';
@@ -56,8 +63,19 @@ function identifiantDuStyle(constat: Constat): string {
   return constat.id.slice('C96:'.length, constat.id.length - suffixe.length);
 }
 
+/** Le champ que la question d'un champ hors du groupe nomme. */
+export const sujetDuStyle = ({ faits }: Constat): { champ: string; sorte: 'texte' | 'ombre'; ombre?: number } => ({
+  champ: String(faits.champ), sorte: faits.sorte === 'ombre' ? 'ombre' : 'texte', ...(typeof faits.ombre === 'number' ? { ombre: faits.ombre } : {}),
+});
+
+/** La phrase d'un champ hors du groupe des autres, sur sa question, sa correction et sa carte gardée. */
+export function phraseDuChampHorsDuGroupe(constat: Constat): readonly (string | { readonly chemin: string })[] {
+  const { variable, groupe, autres, compares } = constat.faits;
+  return TEXTES.champHorsDuGroupe.phrase(sujetDuStyle(constat), String(variable), String(groupe), Number(autres), Number(autres) === Number(compares) - 1);
+}
+
 /** Une valeur du kit (`24px`, `150%`, `#24364A`, `Bold`) dite comme celle de C95 (`24 px`, `150 %`). */
-function valeurDite(valeur: unknown): string | undefined {
+export function valeurDite(valeur: unknown): string | undefined {
   if (typeof valeur !== 'string') return undefined;
   const mesure = /^(-?\d+(?:\.\d+)?)(px|%)$/u.exec(valeur);
   return mesure ? texteDeLaValeur({ nombre: Number(mesure[1]), unite: mesure[2] as 'px' | '%' }) : valeur;
@@ -111,6 +129,21 @@ export function lireLesStylesLies(constats: readonly Constat[]): CarteDeStyleLie
         ...(faits.natureDesAutres === 'lie' ? {} : { saisieApres: dit(faits.natureDesAutres, faits.valeurDesAutres) }),
         proposee: { nom: correction.apres.nom, collection: '', egale: false },
       }], lignes: [{ id: correction.id, cocheeParDefaut: false }],
+    });
+  }
+  for (const constat of constats.filter(c => c.faits.genre === GENRE_HORS_DU_GROUPE && c.correction)) {
+    const correction = constat.correction!;
+    const { faits } = constat;
+    const sorte = faits.sorte === 'ombre' ? 'ombre' : 'texte';
+    const egale = faits.valeurs === 'egales';
+    const collection = correction.apres.collection ?? '';
+    cartes.push({
+      sorte: 'styles', cle: constat.id, categorie: categorieDuStyle(constat), style: String(faits.style), estUneOmbre: sorte === 'ombre', type: constat.type,
+      phrase: phraseDuChampHorsDuGroupe(constat),
+      champs: [{ id: constat.id, nom: T.nomDuChamp(libelleDuChamp(sorte, String(faits.champ)), typeof faits.ombre === 'number' ? faits.ombre : undefined), candidats: 1,
+        liee: { nom: correction.avant ?? '', collection }, valeur: valeurDite(faits.avant),
+        proposee: { nom: correction.apres.nom, collection, egale, valeur: valeurDite(faits.apres) },
+      }], lignes: [{ id: correction.id, cocheeParDefaut: egale }],
     });
   }
   const parJeu = new Map<string, Constat[]>();

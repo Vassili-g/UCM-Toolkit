@@ -13,7 +13,7 @@
  * « Garder » (portée `garde`) range l'identifiant d'un constat `gardable` dans la même liste, sans texte : sa note porte la marque « gardé ».
  * Le sceau et l'Exporter le comptent comme ignoré. « Ne plus ignorer » le retire, comme un ignoré.
  */
-import { constatPorteUneProposition, sansLaProposition, type Constat } from '@ucm-kit/core/controles';
+import { constatPorteUneProposition, GENRE_HORS_DU_GROUPE, sansLaProposition, type Constat } from '@ucm-kit/core/controles';
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import { lireLesIgnores, lireLesNotesDesIgnores, type NotesDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
@@ -25,7 +25,7 @@ const PREFIXE = 'proposition:';
 const PREFIXE_DU_ROLE = 'role-ucm:';
 
 /** Les genres que Garder tel quel peut ranger hors UCM dans la liste d'Ignorer. */
-export const GENRES_GARDES_TELS_QUELS: readonly unknown[] = ['alias-attendu', 'style-en-dur', 'jeux-identiques'];
+export const GENRES_GARDES_TELS_QUELS: readonly unknown[] = ['alias-attendu', 'style-en-dur', 'jeux-identiques', GENRE_HORS_DU_GROUPE];
 
 /** La clé qui retire la proposition d'un constat sans l'ignorer. */
 export const cleDeLaProposition = (idDuConstat: string): string => `${PREFIXE}${idDuConstat}`;
@@ -68,9 +68,9 @@ export type ResultatDIgnorer =
  * Range `constat` (portée `constat`), sa proposition (portée `proposition`) ou
  * le constat gardé tel quel (portée `garde`, sans justification). Rien n'est
  * écrit pour un constat `limite`, pour une proposition qui n'existe pas, pour
- * un constat qui n'est pas `gardable`, ni hors UCM. Seules exceptions hors UCM : Garder un `alias-attendu` ou un
- * `style-en-dur` de structure libre (P58 3.3, 4.5), dont la règle n'existe que hors UCM, un texte sans propriété de texte (C104, P57 2.3) et
- * une propriété exposée (C105, P57 2.2), dont les règles valent dans les deux structures.
+ * un constat qui n'est pas `gardable`, ni hors UCM. Seules exceptions hors UCM : Garder un genre de `GENRES_GARDES_TELS_QUELS`, dont la règle
+ * n'existe qu'en structure libre (P58 3.3, 4.5, 5.3, 5.4), un texte sans propriété de texte (C104, P57 2.3) et une propriété exposée (C105, P57 2.2), dont
+ * les règles valent dans les deux structures.
  */
 export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'constat' | 'proposition' | 'garde', justification?: string): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
@@ -93,7 +93,7 @@ export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'c
 export function nePlusIgnorer(api: PortDIgnores, idDuConstat: string): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
   const justifications = { ...lireLesNotesDesIgnores(api) };
-  // Hors UCM, seul un gardé se retire : il ne peut venir que du Garder d'un `alias-attendu`, d'un `style-en-dur`, d'un C104 ou d'un C105.
+  // Hors UCM, seul un gardé se retire : il ne peut venir que du Garder d'un genre de `GENRES_GARDES_TELS_QUELS`, d'un C104 ou d'un C105.
   const note = justifications[idDuConstat];
   if (!documentEnUcmComplet(api.root) && !(note !== undefined && 'garde' in note)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
   const avaitUneJustification = Object.prototype.hasOwnProperty.call(justifications, idDuConstat);

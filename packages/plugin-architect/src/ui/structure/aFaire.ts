@@ -73,7 +73,7 @@ interface CartePosee {
 }
 
 export function monterAFaire(
-  hotes: Readonly<Record<GroupeDeConstat, HTMLElement>> & { readonly textes?: HTMLElement },
+  hotes: Readonly<Record<GroupeDeConstat, HTMLElement>> & { readonly textes?: HTMLElement; readonly ombres?: HTMLElement },
   hoteDesIgnores: HTMLElement,
   ouvrirLaFiche: (variable: { nom: string; cle: string | null }) => void,
   gestes: GestesDIgnorer,
