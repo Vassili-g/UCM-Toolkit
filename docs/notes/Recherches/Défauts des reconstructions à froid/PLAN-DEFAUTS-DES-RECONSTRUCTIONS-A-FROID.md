@@ -25,6 +25,9 @@ Défauts sans traitement : D15 (Q6), D17 (environnement), D20 et D30 (voulus par
 - [x] 1.5 (f2350b0e) D6 et D24, relevés sur les contrats réexportés le 22/12. L'avertissement d'une pièce étirée se reconnaît aussi quand son jeu n'a qu'une variante (`.Ring`) : le point porte `sansAutoLayout`, et le titre ne sert plus. Le réglage du défaut d'un échange se lit dans les autres variantes quand celle de référence ne pose pas l'instance (`badge`). Les tests partent d'un vrai export.
   - Fichiers : `packages/plugin-socle/src/composant/contract/{localisation,extractLayout,nodeBindings,pertesDesPieces}.ts`, `packages/plugin-socle/src/composant/analyse/resultat.ts`, `docs/format/FORMAT.md`. Dépend de : 1.1, 1.4. Agent : la conversation principale. Demande un réexport de Button et de StressTest.
 
+- [ ] 1.6 Réglages d'une dépendance tenus d'une instance exposée, relevés le 22/12 par la reconstruction à froid d'Alert (5.2). Alert pose Button, et son contrat publie `color`, `variant` et `state`, sans `size`, `label`, `iconLeft` ni `iconRight` : Button les tient de `.sizeWrapperButton`. `size` n'a pas de défaut, donc le développeur ne peut pas savoir quelle taille poser. `samples[].composes[].args` publie aussi ces valeurs, aux clés publiques du contrat de la dépendance, sans les props fixées par `@fixed`. FORMAT.md §9 range aujourd'hui ce cas parmi les limites. Le changement part avec le contrat 15.3 de P59 (1.10).
+  - Fichiers : `extractSamples.ts`, `composedComponents.ts`, `propertySurface.ts` du socle, FORMAT.md, `CHANGELOG-FORMAT.md`. Dépend de : P59 1.10 pour le numéro de format. Agent : `implementeur-exigeant`.
+
 ## Étape 2. Les constats d'Architect avant l'export
 
 - [x] 2.1 (78833c4c) Maquette des deux nouvelles cartes, sur la galerie réelle d'Architect : la question « La taille de l'icône est fixe » ou « Le code peut la changer » (Q3), et le texte sans propriété avec « Rendre modifiable » ou « Garder tel quel » (Q4). Les cartes reprennent les formes validées et le geste « Garder tel quel » existant. La maquette finit par son tableau de questions, et le mainteneur la valide.
@@ -67,6 +70,7 @@ D25 n'a pas de constat : la règle devrait lire le nom d'une variable. Le design
   - Dépend de : 1.1, 1.2, 1.3, 1.4, 2.2, 2.3, 2.4, 3.1, 3.2, 3.3, 3.4, 3.5, 4.1, 4.2. Agent : la conversation principale.
 - [ ] 5.2 Rejouer à froid Icon, Button, Alert, TileLink et StressTest, comme en P22 12.11, sur les contrats que le mainteneur a réexportés. Chaque défaut D1 à D30 est fermé ou rangé dans une case nouvelle.
   - Dépend de : 1.5, 5.1. Agent : cinq agents Sonnet sans contexte, deux à la fois.
+  - Fait le 22/12 sur la branche locale `recette/froid-2026-12-22` de `UCM-Playground-froid` : Icon, TileLink et Alert, conformes pour `ucm check` avec la 3.6. Rendu pas encore comparé à la maquette. Défauts trouvés : 1.6 et 3.6. Restent Button et StressTest, après leur réexport. Icon et Alert se rejouent si leur contrat change. Relevés : `_local/p57/froid/`.
 
 ## Décisions du 21/12
 
