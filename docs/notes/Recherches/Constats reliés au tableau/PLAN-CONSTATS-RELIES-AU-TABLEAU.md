@@ -129,7 +129,7 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
 
 ## 5. Poser le bouton sur les cartes
 
-- [ ] 5.1 `implementeur` Donner un signe et un état enfoncé à une action de carte. Attend sur `main` les deux lots de l'étape 9 de P58, qui écrivent les mêmes fichiers du kit et du socle. Dépend de : 2.3.
+- [ ] 5.1 (en cours : implementeur-exigeant) Donner un signe et un état enfoncé à une action de carte. Attend sur `main` les deux lots de l'étape 9 de P58, qui écrivent les mêmes fichiers du kit et du socle. Dépend de : 2.3.
   - Fichiers : `packages/kit/src/referentiel/signes.ts`, `packages/kit/src/referentiel/carte.ts`, `packages/plugin-socle/src/ui/CarteDeConstat.ts`, `packages/plugin-socle/src/ui/langage.css`, et la planche du socle.
   - [ ] 5.1a Ajouter le signe validé à la famille de signes `interface`, avec son emploi.
   - [ ] 5.1b Ajouter `signe?: string` et `enfoncee?: boolean` à `ActionDeCarte`. Le socle dessine le signe, pose `aria-pressed` et range cette action à la place validée.
