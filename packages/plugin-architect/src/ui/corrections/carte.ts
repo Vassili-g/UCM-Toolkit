@@ -9,6 +9,9 @@
  * la variable attend sa publication a sa ligne sans case. Un objet paraît une fois par carte : une mention de la ligne Où que l'encart
  * cite aussi quitte la ligne Où.
  *
+ * Une carte qui ajoute des règles dit dans quel bloc elles iront, qui n'est pas toujours celui du composant analysé ; « Montrer le bloc de
+ * règles » l'y mène, avant et après l'écriture quand le bloc existe, après seulement quand l'écriture le crée.
+ *
  * Appliquer ouvre la rangée d'actions et dit le nombre de liaisons qu'il écrit ; Garder (constat `gardable`) suit Sélectionner ; Ignorer et Ne plus proposer sont sous « ⋯ ». Une carte
  * appliquée n'a plus de case ni d'Appliquer ; une carte annulée propose Appliquer de nouveau. La structure libre masque Ignorer et Ne plus proposer.
  */
@@ -31,7 +34,7 @@ import type { CarteDeCorrections, ContexteDeCartes, GroupeDeTaille, LigneDeCarte
 const T = TEXTES.correctionsDuComposant;
 
 /** Les identifiants des actions d'une carte de corrections, que `GestesDeCarte.action` reçoit. */
-export const ACTIONS_DE_CORRECTION = { appliquer: 'appliquer', selectionner: 'selectionner', ignorer: 'ignorer', nePlusProposer: 'ne-plus-proposer' } as const;
+export const ACTIONS_DE_CORRECTION = { appliquer: 'appliquer', selectionner: 'selectionner', montrerLesRegles: 'montrer-les-regles', ignorer: 'ignorer', nePlusProposer: 'ne-plus-proposer' } as const;
 
 export interface OptionsDeCorrection {
   /** Les identifiants des corrections que le designer a cochées, de toutes les cartes. */
@@ -206,6 +209,43 @@ function encartDeLaCarte(carte: CarteDeCorrections, contexte: ContexteDeCartes, 
   };
 }
 
+/** Le nombre de règles qu'une ligne ajoute à un bloc existant. */
+export const reglesAjoutees = ({ correction, constat }: LigneDeCarte): number =>
+  (correction.sorte === 'regles' && correction.apres.nom === 'ajouter' ? Number(constat?.faits.regles ?? 1) : 0);
+
+/** Les lignes de la carte qui écrivent des règles par cette opération. */
+const lignesDeRegles = (carte: CarteDeCorrections, operation: 'ajouter' | 'creer' | 'remplir'): readonly LigneDeCarte[] =>
+  carte.lignes.filter(({ correction }) => correction.sorte === 'regles' && correction.apres.nom === operation);
+
+/** Les composants dont la carte peut montrer le bloc de règles : ceux qui l'ont déjà, et, une fois la carte écrite, ceux qui viennent de le recevoir. */
+export function composantsDuBloc(carte: CarteDeCorrections, etat?: 'appliquee' | 'annulee'): readonly string[] {
+  const lignes = [...lignesDeRegles(carte, 'ajouter'), ...(etat === 'appliquee' ? [...lignesDeRegles(carte, 'creer'), ...lignesDeRegles(carte, 'remplir')] : [])];
+  return [...new Set(lignes.flatMap(({ correction }) => (correction.cible.layer === undefined ? [] : [correction.cible.layer])))];
+}
+
+/** La ligne qui dit, avant l'écriture, dans quel bloc de règles la carte écrit ; vide quand elle n'ajoute ni ne crée de bloc. */
+export function ligneDuBlocDeRegles(carte: CarteDeCorrections, etat?: 'appliquee' | 'annulee'): MorceauDeCarte[] {
+  if (etat === 'appliquee') return [];
+  const ajoutees = lignesDeRegles(carte, 'ajouter');
+  const lignes = ajoutees.length > 0 ? ajoutees : lignesDeRegles(carte, 'creer');
+  const nom = lignes[0]?.constat?.faits.composant;
+  if (typeof nom !== 'string' || nom === '') return [];
+  // Le composant se cite par son nom seul : sans variants, il n'a que lui-même pour variante, et la mention existe toujours.
+  const mention = mentionDesVariants(nom, [], [nom])!;
+  const regles = ajoutees.reduce((somme, ligne) => somme + reglesAjoutees(ligne), 0);
+  const phrase = ajoutees.length > 0 ? T.blocDeReglesExistant(regles) : T.blocDeReglesACreer;
+  return [morceauTexte(phrase.debut), morceauMention(mention), morceauTexte(phrase.fin)];
+}
+
+/** Le bouton qui mène au bloc de règles : comme Sélectionner, il reste actif sur une analyse seulement périmée. */
+function boutonDuBloc(composants: readonly string[], phrase: string, options: Pick<OptionsDeCorrection, 'inactif' | 'selectionPermise'>, principale: boolean): ActionDeCarte[] {
+  if (composants.length === 0) return [];
+  return [{
+    id: ACTIONS_DE_CORRECTION.montrerLesRegles, libelle: T.montrerLeBlocDeRegles, ...(principale ? { principale: true } : {}),
+    inactive: options.inactif && options.selectionPermise !== true, ...(phrase === '' ? {} : { nomAccessible: `${T.montrerLeBlocDeRegles} : ${phrase}` }),
+  }];
+}
+
 /** La propriété sans son layer : « Fill du layer icon » devient « Fill », quand la carte cite déjà le layer ailleurs. */
 function sansLeLayer(morceaux: readonly Morceau[]): Morceau[] {
   const texte = morceaux.flatMap((morceau) => (typeof morceau === 'string' ? [morceau] : [])).join('');
@@ -217,11 +257,11 @@ function sansLeLayer(morceaux: readonly Morceau[]): Morceau[] {
  * La conséquence : ce que la ligne grise disait après les lieux, les variables en attente, puis la propriété et la règle que la carte
  * relit (la carte est toujours dépliée, ces faits ne se cachent plus derrière un clic). Quand le layer de la propriété paraît déjà ailleurs dans la carte, la propriété ne dit que le champ.
  */
-function consequenceDeLaCarte(carte: CarteDeCorrections, reste: readonly MorceauDeCarte[], contexte: ContexteDeCartes, champSeul: boolean): MorceauDeCarte[] | undefined {
+function consequenceDeLaCarte(carte: CarteDeCorrections, reste: readonly MorceauDeCarte[], contexte: ContexteDeCartes, champSeul: boolean, etat?: 'appliquee' | 'annulee'): MorceauDeCarte[] | undefined {
   const enAttente = variablesNonPublieesDeLaListe(carte.attente);
   const attente = enAttente === 0 ? [] : [morceauTexte(`${TEXTES_PREPARATION.preparationVariablesNonPubliees(enAttente)} ${TEXTES_PREPARATION.preparationPublierPourLier(contexte.library ?? null)}`)];
   const faits = carte.faits.map(({ etiquette, valeur, morceaux }) => [morceauTexte(`${etiquette} : `), ...(morceaux === undefined ? [morceauTexte(valeur)] : enMorceaux(champSeul ? sansLeLayer(morceaux) : morceaux, contexte)), ...(/[.!?]$/.test(valeur) ? [] : [morceauTexte('.')])]);
-  const consequence = enSuivant([reste, attente, ...faits]);
+  const consequence = enSuivant([reste, ligneDuBlocDeRegles(carte, etat), attente, ...faits]);
   return consequence.length === 0 ? undefined : consequence;
 }
 
@@ -245,6 +285,7 @@ function actionsDeLaCarte(carte: CarteDeCorrections, options: OptionsDeCorrectio
     });
   }
   actions.push(...boutonSelectionner(carte.layers, phrase, options, !proposable));
+  actions.push(...boutonDuBloc(composantsDuBloc(carte, options.etat), phrase, options, !proposable && actions.length === 0));
   if (options.etat === 'appliquee') return actions;
   actions.push(...actionGarder(carte.constats, phrase, options, false));
   const regles = carte.constats.length > 0 && carte.constats.every((constat) => constat.limite !== true
@@ -265,7 +306,7 @@ export function carteDeCorrection(carte: CarteDeCorrections, contexte: ContexteD
   const detail = encartDeLaCarte(carte, contexte, options);
   const actions = actionsDeLaCarte(carte, options);
   const donnees = (champSeul: boolean): CarteDeConstat => {
-    const consequence = modele ? undefined : consequenceDeLaCarte(carte, reste, contexte, champSeul);
+    const consequence = modele ? undefined : consequenceDeLaCarte(carte, reste, contexte, champSeul, options.etat);
     return {
       id: carte.cle,
       tete: { gabarit: modele ? 'modele' : 'correction' },

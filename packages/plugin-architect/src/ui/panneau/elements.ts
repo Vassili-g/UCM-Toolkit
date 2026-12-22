@@ -8,16 +8,17 @@
  * dans l'accessibilité.
  *
  * Une carte reste entière : elle prend l'élément de son premier constat, et tous ses constats se rangent dans cet élément. Le nombre de
- * points d'un élément est le nombre de cartes que le panneau y montre (un groupe de questions ou de constats à faire en est une),
- * pas celui de leurs constats : une carte de 180 constats est un point. Un groupe de questions répondu garde sa ligne mais ne compte
- * pas : sa correction est déjà une carte de corrections. `constats` garde chaque constat une fois.
+ * points d'un élément est le nombre de cartes ouvertes que le panneau y montre (un groupe de questions ou de constats à faire en est
+ * une), pas celui de leurs constats : une carte de 180 constats est un point. `constats` garde chaque constat une fois.
+ *
+ * Une question garde sa carte : sa réponse ne change ni sa place ni le nombre de points. La correction tirée est l'`effet` du groupe,
+ * jamais une carte de `corrections`. Une fois écrite, la carte reste, appliquée, tant que la ligne du lot tient, et ne compte plus.
  *
  * Un constat Bloquant est compté dans son élément (le nombre et l'icône) et se lit dans `bloquants`, pour l'en-tête de « Tout ».
  * L'élément garde ses cartes Bloquant (la vue d'un élément les montre) ; `sansLesBloquants` les retire pour « Tout », qui les montre
  * en tête par `enTete`. Une carte qui mêle des constats Bloquant et d'autres reste dans sa section.
  *
- * `constats` sont les constats visibles : ni ignorés, ni appliqués, et une question répondue y porte déjà sa correction. Une question
- * répondue garde sa ligne de réponse dans `questions`, rangée avec les questions de son élément : `reponses` dit lesquelles.
+ * `constats` sont les constats visibles : ni ignorés, ni écrits. `reponses` dit la correction que chaque réponse a tirée.
  *
  * Le nombre de points du panneau (`nombreDePoints`) est le seul nombre que le designer lit : la pastille de la barre, la ligne du sceau, la
  * puce « Tout », les sections et la marque du sceau dans Figma le reprennent, jamais le nombre de constats.
@@ -30,9 +31,9 @@
  */
 import { natureDe, type Nature } from '../../composant';
 import type { Constat, Correction } from '../../messages/commun';
-import { cartesDeCorrections, type CarteDeCorrections, type ContexteDeCartes } from '../corrections/modele';
+import { carteDeReponse, cartesDeCorrections, type CarteDeCorrections, type ContexteDeCartes } from '../corrections/modele';
 import { carteDAFaire, correctionsDuConstat, estAFaire, regrouperLesConstats, type CarteDAFaire } from '../ignores/modele';
-import { cartesDeQuestion, estUneQuestion, regrouperLesCartes, type GroupeDeQuestions } from '../questions/modele';
+import { cartesDeQuestion, estUneQuestion, regrouperLesCartes, type CarteDeQuestion, type GroupeDeQuestions } from '../questions/modele';
 import { ELEMENTS_DU_PANNEAU, type IdDElement } from '../textes/elements';
 
 export { ELEMENTS_DU_PANNEAU, type IdDElement };
@@ -66,6 +67,10 @@ export interface ElementDuPanneau {
 export interface AjoutsAuPanneau {
   /** Les corrections que les réponses du designer ont tirées, par identifiant de question. */
   readonly reponses?: Readonly<Record<string, Correction>>;
+  /** Les identifiants des corrections écrites. */
+  readonly ecrites?: ReadonlySet<string>;
+  /** La ligne du lot tient encore : les questions écrites restent, appliquées. */
+  readonly montrerLesEcrites?: boolean;
   readonly preparee?: CarteDeCorrections | null;
   readonly sansTokens?: boolean;
 }
@@ -112,16 +117,25 @@ const garde = (constats: readonly Constat[]): boolean => !constats.every(estBloq
 /** Les constats que porte une entrée : ceux d'une carte de corrections, d'un groupe de questions ou d'un constat à faire. */
 type Entree = { readonly constats: readonly Constat[] };
 
-export function elementsDuPanneau(tous: readonly Constat[], contexte: ContexteDeCartes, { reponses = {}, preparee = null, sansTokens = false }: AjoutsAuPanneau = {}): PanneauParElements {
+export function elementsDuPanneau(tous: readonly Constat[], contexte: ContexteDeCartes, { reponses = {}, ecrites = new Set<string>(), montrerLesEcrites = false, preparee = null, sansTokens = false }: AjoutsAuPanneau = {}): PanneauParElements {
   const constats = tous.filter((constat) => !estUneInformation(constat));
   const corrections: Array<Entree & { carte: CarteDeCorrections }> = cartesDeCorrections(constats, { ...contexte, constats }).map((carte) => ({ carte, constats: carte.constats }));
-  const repondue = (constat: Constat): boolean => constat.question !== undefined && reponses[constat.question.id] !== undefined;
-  const cartesDeQuestions = constats.filter((constat) => estUneQuestion(constat) || repondue(constat)).flatMap((constat) => cartesDeQuestion(constat, contexte));
-  const questions: Array<Entree & { groupe: GroupeDeQuestions }> = regrouperLesCartes(cartesDeQuestions, reponses).map((groupe) => ({ groupe, constats: groupe.cartes.map((carte) => carte.constat) }));
+  const cartesDeQuestions = constats.filter(estUneQuestion).flatMap((constat) => cartesDeQuestion(constat, contexte));
+  const ecrite = (carte: CarteDeQuestion): boolean => reponses[carte.id] !== undefined && ecrites.has(reponses[carte.id].id);
+  const appliquee = (groupe: GroupeDeQuestions): boolean => groupe.cartes.every(ecrite);
+  // La correction que les réponses du groupe ont tirée, que la carte de la question montre.
+  const avecSonEffet = (groupe: GroupeDeQuestions): GroupeDeQuestions => {
+    const repondus = groupe.cartes.flatMap((carte) => (reponses[carte.id] === undefined ? [] : [{ ...carte.constat, correction: reponses[carte.id], corrections: undefined }]));
+    if (repondus.length === 0) return groupe;
+    const effet = carteDeReponse(groupe.carte.id, repondus, contexte);
+    return { ...groupe, effet: appliquee(groupe) ? { ...effet, appliquee: true as const } : effet };
+  };
+  const questions: Array<Entree & { groupe: GroupeDeQuestions }> = regrouperLesCartes(cartesDeQuestions.filter((carte) => montrerLesEcrites || !ecrite(carte)), reponses, ecrites)
+    .map((groupe) => ({ groupe: avecSonEffet(groupe), constats: groupe.cartes.map((carte) => carte.constat) }));
+  // Les constats d'une question écrite n'attendent plus rien : ni section, ni en-tête des Bloquants.
+  const regles = new Set(cartesDeQuestions.filter(ecrite).map((carte) => carte.constat));
   const aFaire: Array<Entree & { carte: CarteDAFaire }> = regrouperLesConstats(constats.filter(estAFaire), contexte).map((groupe) => ({ carte: carteDAFaire(groupe[0], contexte, groupe), constats: groupe }));
 
-  // Un groupe répondu garde sa ligne, et sa correction est déjà une carte de corrections : il ne compte pas une seconde fois.
-  const repondu = (groupe: GroupeDeQuestions): boolean => groupe.cartes.every((carte) => reponses[carte.id] !== undefined);
   const premier = (entree: Entree): IdDElement => elementDuConstat(entree.constats[0]);
   const rang = new Map(constats.map((constat, position) => [constat, position]));
 
@@ -129,23 +143,23 @@ export function elementsDuPanneau(tous: readonly Constat[], contexte: ContexteDe
     const mesCorrections = corrections.filter((entree) => entree.constats.length > 0 && premier(entree) === id);
     const mesQuestions = questions.filter((entree) => premier(entree) === id);
     const mesAFaire = aFaire.filter((entree) => premier(entree) === id);
-    const rangees = [...mesCorrections, ...mesQuestions, ...mesAFaire].flatMap((entree) => entree.constats);
+    const rangees = [...mesCorrections, ...mesQuestions, ...mesAFaire].flatMap((entree) => entree.constats).filter((constat) => !regles.has(constat));
     const tries = [...new Set(rangees)].sort((a, b) => (rang.get(a) ?? 0) - (rang.get(b) ?? 0));
     const ajouts = id === 'tokens' ? { preparee, sansTokens } : { preparee: null, sansTokens: false };
     return {
       id, corrections: mesCorrections.map((entree) => entree.carte), questions: mesQuestions.map((entree) => entree.groupe), aFaire: mesAFaire.map((entree) => entree.carte),
-      constats: tries, points: mesCorrections.length + mesQuestions.filter((entree) => !repondu(entree.groupe)).length + mesAFaire.length + (ajouts.preparee === null ? 0 : 1) + (ajouts.sansTokens ? 1 : 0), bloquant: tries.some(estBloquant), ...ajouts,
+      constats: tries, points: mesCorrections.length + mesQuestions.filter((entree) => !appliquee(entree.groupe)).length + mesAFaire.length + (ajouts.preparee === null ? 0 : 1) + (ajouts.sansTokens ? 1 : 0), bloquant: tries.some(estBloquant), ...ajouts,
     };
   });
   return {
-    elements: elements.filter((element) => element.points > 0),
-    bloquants: constats.filter(estBloquant),
+    elements: elements.filter((element) => element.points > 0 || element.questions.length > 0),
+    bloquants: constats.filter((constat) => estBloquant(constat) && !regles.has(constat)),
     enTete: {
       corrections: elements.flatMap((element) => element.corrections.filter((carte) => !garde(carte.constats))),
       questions: elements.flatMap((element) => element.questions.filter((groupe) => !garde(groupe.cartes.map((carte) => carte.constat)))),
       aFaire: elements.flatMap((element) => element.aFaire.filter((carte) => !garde(carte.groupe))),
     },
-    tenus: elements.filter((element) => element.points === 0 && element.id !== 'libraries').map((element) => element.id),
+    tenus: elements.filter((element) => element.points === 0 && element.questions.length === 0 && element.id !== 'libraries').map((element) => element.id),
     informations: tous.filter((constat) => estUneInformation(constat) && !estUneInformationMasquee(constat)),
   };
 }

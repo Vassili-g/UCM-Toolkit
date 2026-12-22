@@ -386,7 +386,7 @@ test('E4.5 : « Appliquer tout » envoie la ligne alias-de-mode cochée, sans la
   const panneau = elementsDuPanneau(analyse.constats, contexte, { reponses: {}, preparee: null, sansTokens: false });
   const cartes = panneau.elements.flatMap((element) => element.corrections);
   const envois: Array<{ ids: readonly string[]; liaisons: number }> = [];
-  const corrections = monterLesCorrections({ appliquer: (ids, liaisons) => envois.push({ ids, liaisons }), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
+  const corrections = monterLesCorrections({ appliquer: (ids, liaisons) => envois.push({ ids, liaisons }), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, montrerLesRegles() {}, auChangement() {} });
   corrections.poser({ analyse, contexte, cartes });
   corrections.commencer();
   assert.equal(cartes.length, 1);

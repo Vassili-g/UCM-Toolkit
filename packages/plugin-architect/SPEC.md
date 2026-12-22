@@ -751,6 +751,10 @@ les reprend une à une.
 
 Une carte de question porte trois gestes. Ignorer écarte son constat pour le fichier. « Ne plus proposer » retire la question pour le fichier et laisse le constat dans la section de sa catégorie de l'onglet Constats. « Plus tard » la reporte pour la session seulement. Chaque analyse renvoie les propositions retirées avec les constats ignorés (message `ignores`, champ `propositions`).
 
+Une question garde sa carte. La réponse ajoute sous ses réponses l'encart avant et après de la correction tirée, la case cochée ; la carte compte le même point qu'avant. « Appliquer » écrit ses lignes cochées, « Appliquer tout » les prend aussi, « Annuler la réponse » prend la place de « Plus tard ». C104, C105 et un mot sans valeur recommandée n'ont pas de bouton de réponse : cocher répond. La réponse qui garde le contrat n'a pas d'encart, et « Garder tel quel » range la carte. Une fois écrite, la carte reste à sa place, marquée Appliquée, jusqu'à l'analyse suivante.
+
+Une règle ajoutée va dans le bloc de règles du composant qui porte la propriété, souvent une pièce interne placée loin du composant analysé. La carte le nomme avant l'écriture. « Montrer le bloc de règles » change de page au besoin, sélectionne le bloc et y amène la vue ; la ligne de réussite du lot porte le même bouton. Elle compte les règles écrites et nomme leurs composants.
+
 ## Analyse et corrections
 
 Ignorer un constat exige une justification écrite, quel que soit son code, dans le mode Composant comme dans le mode Tokens (Ignorer, Ignorer pour cette palette, Ignorer dans tout le fichier). Le champ Justification accompagne la carte : le premier clic sur Ignorer l'ouvre, le second ignore. Ignorer reste inactif quand le champ est vide ou ne contient que des espaces. L'écriture refuse aussi ces saisies. Ne plus proposer et Ne plus ignorer ne demandent rien. Un constat ignoré avant cette exigence reste ignoré, sans justification.

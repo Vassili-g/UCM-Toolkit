@@ -118,12 +118,22 @@ const proprieteExposee = (propriete, proprieteFigma, nature, reponses, faits = {
   question: { id: `C105:alert-set:${propriete}`, candidats: [{ cle: 'modifiable', nom: reponses[0] }, { cle: 'fixe', nom: reponses[1] }] },
 });
 const analyseDeProprietesExposees = { ...analyseDeMots, constats: [
-  proprieteExposee('iconSize', 'Size', 'taille', ['La taille de l’icône doit être modifiable', 'La taille de l’icône reste toujours la même'], { valeurCommune: 'M' }),
+  // La propriété d’une pièce interne : sa règle va dans le bloc de la pièce, ailleurs que celui d’Alert.
+  proprieteExposee('iconSize', 'Size', 'taille', ['La taille de l’icône doit être modifiable', 'La taille de l’icône reste toujours la même'], { valeurCommune: 'M', proprietaireId: 'piece-taille', composant: '.pieceTaille' }),
   proprieteExposee('icon', 'Icon', 'icone', ['L’icône doit être modifiable', 'L’icône de chaque variante reste toujours la même'], { strict: 1 }),
 ] };
 
 const ouvrirLePanneau = [preferences(), etroite, choisir(alertCorrections), composant(alertCorrections), apercu(alertCorrections), { message: analyseDeQuestions }, { message: ignoresDeQuestions }, { clic: '.bouton-panneau' }];
 const puceCouleurs = { clic: '.puce-element[data-element="couleurs"]' };
+
+/** La carte de la première propriété exposée, et ses deux réponses : la première garde le contrat, la seconde ajoute une règle. */
+const QUESTION_DE_TAILLE = 'C105:alert-set:iconSize';
+const ouvrirLesProprietes = [...ouvrirLePanneau.slice(0, 5), { message: analyseDeProprietesExposees }, { clic: '.bouton-panneau' }];
+const cocherLaReponse = (rang) => ({ clic: `[data-question="${QUESTION_DE_TAILLE}"] .carte-constat-reponse:nth-of-type(${rang}) input` });
+const regleTiree = { message: { type: 'question-repondue', analyse: IDENTITE, question: QUESTION_DE_TAILLE, correction: {
+  id: QUESTION_DE_TAILLE, sorte: 'regles', cible: { layer: 'piece-taille' }, avant: null, apres: { nom: 'ajouter' }, aRelire: { avant: null, regle: 'Une propriété que les règles fixent a sa règle.' },
+} } };
+const reglesAjoutees = { message: { type: 'corrections-appliquees', analyse: IDENTITE, ecrites: 1, sautees: [], resume: '1 règle ajoutée au bloc de règles de .pieceTaille', blocs: ['piece-taille'] } };
 const repondue = { message: { type: 'question-repondue', analyse: IDENTITE, question: 'q:C15:title', correction: correctionDeTitre } };
 const proche = {
   ...questionDeTitre, id: 'C29:proche', code: 'C29', famille: 'tailles',
@@ -149,13 +159,13 @@ const ETATS = [
   },
   {
     id: 'c-tranchee', titre: 'Question répondue', quand: 'Le designer lie title au token proposé ; le sandbox rend la correction exacte.',
-    regarder: 'La carte commune dit que title sera lié au token choisi. Annuler la réponse retire ce choix. La question suivante reste à trancher. Corrections gagne une carte.',
+    regarder: 'La question de title garde sa carte et ses radios, le token choisi coché. Sous les radios, l’encart avant et après porte sa case cochée. Appliquer remplace Lier, Annuler la réponse remplace Plus tard. La puce garde le même nombre de points et le pied compte la ligne.',
     existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs, { clic: '[data-question] .btn-secondary' }, repondue],
   },
   {
     id: 'q-annulee', titre: 'Réponse annulée', quand: 'Le designer annule sa réponse ; le sandbox retire la correction.',
-    regarder: 'La carte de la question revient avec son encart de choix ; Corrections perd la carte que la réponse avait tirée.',
-    existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs, { clic: '[data-question] .btn-secondary' }, repondue, { clic: '[data-reponse] .carte-constat-actions .btn-texte:last-child' }, { message: { type: 'question-repondue', analyse: IDENTITE, question: 'q:C15:title', correction: null } }],
+    regarder: 'La carte perd son encart avant et après ; Lier et Plus tard reviennent ; le pied ne compte plus la ligne.',
+    existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs, { clic: '[data-question] .btn-secondary' }, repondue, { clic: '[data-reponse] .carte-constat-actions > .btn-texte:nth-child(3)' }, { message: { type: 'question-repondue', analyse: IDENTITE, question: 'q:C15:title', correction: null } }],
   },
   {
     id: 'q-plus-tard', titre: 'Question reportée', quand: 'Le designer reporte une question de liaison.',
@@ -179,23 +189,38 @@ const ETATS = [
   },
   {
     id: 'c-nommage-repondu', titre: 'Nom de layer saisi', quand: 'Le designer écrit « badge » pour la première frame ; le sandbox rend la correction exacte.',
-    regarder: 'La carte commune dit que la frame sera renommée et garde Annuler la réponse. Corrections gagne la carte « Renommer « Frame 12 » en « badge » », décochée. La seconde frame garde son champ.',
+    regarder: 'La carte de la première frame garde sa place : le champ grisé dit « badge », l’encart coché dit Frame 12 puis badge, Appliquer et Annuler la réponse suivent. La seconde frame garde son champ.',
     existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: analyseDeNommage }, { clic: '.bouton-panneau' }, puceTokens, cibleRepondue],
   },
   {
     id: 'q-mot-inconnu', titre: 'Mot inconnu du nom d’un token', quand: 'Deux tokens portent un mot que le kit ne reconnaît pas (Unselected, Selected) ; le designer choisit la puce Tokens.',
-    regarder: 'Une carte par mot. Le token cité met le mot en surbrillance ; la liste « Désigne » donne une valeur par ligne, avec le composant qui la porte, puis « Aucune valeur ». Retenir est grisé tant que rien n’est coché (Unselected) ; la valeur true du mot Selected est cochée d’avance. Plus tard et le menu ⋯ restent, Sélectionner est absent.',
+    regarder: 'Une carte par mot. Le token cité met le mot en surbrillance ; la liste « Désigne » donne une valeur par ligne, avec le composant qui la porte, puis « Aucune valeur ». Sans valeur cochée d’avance (Unselected), la carte n’a pas de bouton Retenir : cocher répond. La valeur true du mot Selected est cochée d’avance et garde Retenir. Plus tard et le menu ⋯ restent, Sélectionner est absent.',
     existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: analyseDeMots }, { clic: '.bouton-panneau' }, puceTokens],
   },
   {
     id: 'c-mot-retenu', titre: 'Mot retenu', quand: 'Le designer retient « Selected = false » pour le mot Unselected ; le sandbox rend la correction exacte.',
-    regarder: 'La question devient une carte de correction cochée : le token avec le mot en surbrillance, puis la valeur désignée avec son composant. Appliquer range le mot dans la Configuration du composant. La question du mot Selected reste à trancher.',
+    regarder: 'La carte du mot Unselected garde ses radios, la valeur choisie cochée ; l’encart coché donne le token puis la valeur ; Appliquer et Annuler la réponse suivent. La question du mot Selected reste à trancher.',
     existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: analyseDeMots }, { clic: '.bouton-panneau' }, puceTokens, motRetenu],
   },
   {
     id: 'q-propriete-exposee', titre: 'Propriété exposée', quand: 'Alert montre la taille et l’échange de son instance d’icône ; le designer ouvre le panneau des constats.',
-    regarder: 'Une carte par propriété, avec deux réponses et aucun choix initial. Retenir est grisé. La première carte dit que toutes les variantes d’Alert posent M ; la seconde dit que les règles d’Alert fixent cette icône.',
+    regarder: 'Une carte par propriété, avec deux réponses, aucune cochée et aucun bouton principal : cocher vaut réponse. La première propriété est celle de la pièce .pieceTaille.',
     existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: analyseDeProprietesExposees }, { clic: '.bouton-panneau' }],
+  },
+  {
+    id: 'q-propriete-repondue', titre: 'Propriété exposée répondue', quand: 'Le designer coche « La taille de l’icône reste toujours la même » ; le sandbox rend la règle à ajouter.',
+    regarder: 'La même carte : la réponse reste cochée, l’encart avant et après porte sa case cochée, la conséquence nomme le bloc de règles de .pieceTaille. Appliquer, Sélectionner, Montrer le bloc de règles et Annuler la réponse ; aucune autre carte n’apparaît et la puce garde 2.',
+    existe: true, atteinte: [...ouvrirLesProprietes, cocherLaReponse(2), regleTiree],
+  },
+  {
+    id: 'q-propriete-gardee', titre: 'Réponse qui garde le contrat', quand: 'Le designer coche « La taille de l’icône doit être modifiable ».',
+    regarder: 'La carte reste en place, sans encart ; son bouton principal dit Garder tel quel, et lui seul range la carte.',
+    existe: true, atteinte: [...ouvrirLesProprietes, cocherLaReponse(1)],
+  },
+  {
+    id: 'q-propriete-appliquee', titre: 'Règle écrite', quand: 'Le designer clique Appliquer ; le sandbox écrit la règle puis périme l’analyse.',
+    regarder: 'La ligne du lot dit « 1 règle ajoutée au bloc de règles de .pieceTaille » avec Montrer le bloc de règles. La carte reste à sa place, marquée Appliquée, radios grisés, avec Sélectionner et Montrer le bloc de règles.',
+    existe: true, atteinte: [...ouvrirLesProprietes, cocherLaReponse(2), regleTiree, { clic: '[data-reponse] [data-action="appliquer"]' }, reglesAjoutees, { message: { type: 'perime', analyse: IDENTITE, cause: 'ecriture' } }],
   },
   {
     id: 'q-perimee', titre: 'Questions d’une analyse périmée', quand: 'Le designer change la sélection dans Figma : l’analyse est périmée.',

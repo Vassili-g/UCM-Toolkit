@@ -673,3 +673,22 @@ test('poserAvantLesActions place le nœud juste avant la rangée d’actions, ou
   poserAvantLesActions(sans as unknown as HTMLElement, autre);
   assert.equal(sans.children[sans.children.length - 1], autre);
 });
+
+test('une réponse tirée dessine son encart de valeurs après les réponses, et figer les réponses laisse ses cases', () => {
+  const cochees: Array<[string, boolean]> = [];
+  const effet: EncartDeValeurs = { forme: 'valeurs', titreAvant: 'Aujourd’hui', titreApres: 'Après', cases: true, lignes: [{ id: 'l', avant: [mots('aucune règle')], apres: [mots('taille')] }] };
+  const carte = creer(
+    { id: 'q', tete: { gabarit: 'question' }, ou: [UNE], encart: { forme: 'choix', titre: 'Taille', reponses: [{ id: 'a', texte: [mots('A')] }, { id: 'b', texte: [mots('B')] }], propose: 'b', effet } },
+    { ligneCochee: (id, coche) => cochees.push([id, coche]) },
+  );
+  const encarts = carte.querySelectorAll('.carte-constat-encart');
+  assert.equal(encarts.length, 2);
+  assert.equal(encarts[0]!.querySelectorAll('.carte-constat-reponse').length, 2);
+  assert.ok(encarts[1]!.classes.has('carte-constat-valeurs'));
+  figerLesReponses(carte as unknown as HTMLElement, true);
+  assert.deepEqual(carte.querySelectorAll('.carte-constat-reponse input').map((entree) => entree.disabled), [true, true]);
+  const caseDeLigne = encarts[1]!.querySelector('input')!;
+  assert.equal(caseDeLigne.disabled, false);
+  caseDeLigne.clic();
+  assert.deepEqual(cochees, [['l', false]]);
+});

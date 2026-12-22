@@ -38,7 +38,8 @@ export function creerSommaire(elements: readonly ElementDuPanneau[], choisi: Ele
   const total = nombreDePoints({ elements });
   return creerGroupeDePuces(T.etiquetteDuSommaire, [
     puce('tout', T.tout, total, false, choisi === 'tout', choisir),
-    ...elements.map((element) => puce(element.id, T.libelles[element.id], element.points, element.bloquant, choisi === element.id, choisir)),
+    // Un élément dont les seules cartes sont écrites garde sa section, sans puce tant qu'il n'est pas choisi.
+    ...elements.filter((element) => element.points > 0 || element.id === choisi).map((element) => puce(element.id, T.libelles[element.id], element.points, element.bloquant, choisi === element.id, choisir)),
   ]);
 }
 

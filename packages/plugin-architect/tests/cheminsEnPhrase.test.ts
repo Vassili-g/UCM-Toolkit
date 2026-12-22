@@ -4,6 +4,9 @@
  * d'un alias, les questions et leur réponse ; un scan des gabarits refuse un chemin inséré sans ses accents graves.
  */
 import assert from 'node:assert/strict';
+import { texteDeLaMention } from '../src/ui/mentions';
+import { carteDeCorrection } from '../src/ui/corrections/carte';
+import { carteDeReponse } from '../src/ui/corrections/modele';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -142,7 +145,7 @@ const proche: Constat = {
 };
 
 function dessinerLesQuestions(repondues: AnalyseRecue['repondues']): ElementDeTest[] {
-  const questions = monterLesQuestions({ repondre() {}, annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, redessiner() {} });
+  const questions = monterLesQuestions({ repondre() {}, annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, reponse: () => document.createElement('div'), redessiner() {} });
   questions.poser({ ...analyseRecue([liaison, proche]), repondues });
   const cartes = [liaison, proche].map((constat) => carteDeQuestion(constat, contexteDeQuestions)!);
   return questions.cartes(regrouperLesCartes(cartes, {})).map(comme);
@@ -159,15 +162,16 @@ test('le token d’un candidat proche se lit avec le même élément que le titr
   assert.deepEqual(texteDe(carte.querySelectorAll('.carte-constat-reponse .mention-token')), ['Alert/Size/Radius-12', 'Alert/Size/Radius-14']);
 });
 
-test('la réponse d’une question écrit le token choisi avec le même élément', () => {
+test('la correction qu’une réponse tire écrit le token choisi avec le même élément', () => {
   const reponse: Correction = {
     id: 'q:C15:title', sorte: 'liaison', cible: { layer: 'L1', champ: 'fills' }, avant: null, apres: { cle: 'a', nom: 'Alert/Colors/Info/Standard/Title' },
     aRelire: { regle: 'Choix du designer.', avant: null },
   };
-  const [resultat] = dessinerLesQuestions({ 'q:C15:title': reponse });
-  assert.equal(resultat.textContent.includes('sera lié à Alert/Colors/Info/Standard/Title.'), true);
-  assert.deepEqual(texteDe(resultat.querySelectorAll('.mention-token')), ['Alert/Colors/Info/Standard/Title']);
-  assert.equal(resultat.textContent.includes('`'), false);
+  const contexte = { ...contexteDeQuestions, library: null, constats: [liaison] };
+  const effet = carteDeReponse(liaison.id, [{ ...liaison, correction: reponse }], contexte);
+  const { carte } = carteDeCorrection(effet, contexte, { cochees: new Set([reponse.id]), selectionnes: [], inactif: false });
+  const lignes = carte.encart?.forme === 'valeurs' ? carte.encart.lignes : [];
+  assert.deepEqual(lignes.map(({ apres }) => apres.map((morceau) => ('mention' in morceau ? [morceau.mention.sorte, texteDeLaMention(morceau.mention)] : morceau))), [[['token', 'Colors/Info/Standard/Title']]]);
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -181,7 +185,6 @@ const EXCEPTIONS: ReadonlyArray<{ readonly fichier: string; readonly extrait: st
   { fichier: 'structure.ts', extrait: '`Lier ${champDit(champ)[0]} à ${chemin}', raison: 'libellé d’une réponse, dont `reponseDe` remplace le chemin par sa mention' },
   { fichier: 'structure.ts', extrait: 'garder: (chemin: string): string =>', raison: 'libellé d’une réponse, dont `reponseDe` remplace le chemin par sa mention' },
   { fichier: 'questions.ts', extrait: 'adopter: (cible: number', raison: 'libellé d’un bouton, et `cible` est une valeur en pixels' },
-  { fichier: 'questions.ts', extrait: 'valeurChange: (layer: string, token: string, valeur: number, cible: number)', raison: '`cible` est une valeur en pixels, le chemin `token` est déjà entre accents graves' },
   { fichier: 'textesDesConstats.ts', extrait: 'const debut = `Le contraste du ${CHAMPS_DE_CONTRASTE', raison: '`cible` est ici un nom de layer déjà entre accents graves, pas un chemin' },
 ];
 

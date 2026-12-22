@@ -20,7 +20,8 @@
  * `appliquer-corrections`, et `retires`, les C81 de ce modèle. Le variant vient
  * de la section Variants ou des faits d'un C81. Analyse périmée : aucun constat. Rien ne s'écrit.
  *
- * `selectionner` et `servir-de-modele` ignorent une identité qui n'est pas celle de l'analyse courante.
+ * `selectionner` et `servir-de-modele` ignorent une identité qui n'est pas celle de l'analyse courante ; montrer un bloc de règles la
+ * passe outre, car ce geste suit une écriture qu'une relecture a pu remplacer.
  */
 import { proposerLaPropagation, type Correction } from '@ucm-kit/core/controles';
 
@@ -33,6 +34,7 @@ import {
   analyseCourante, catalogueDeLAnalyse, constatDeLAnalyse, correctionsDeLAnalyse, perimerApresUneEcriture, prendreLaPlaceDUneEcriture, releveDeLAnalyse, retenirLaPropagation,
 } from './analyse';
 import { retenirLaSelectionDuPlugin } from './commun';
+import { blocsDeReglesDe, type BlocDeReglesEcrit } from '../ecriture/regles';
 import type { Contexte, Traiter } from './contexte';
 
 export const TYPES: readonly DemandeDeCorrections['type'][] = ['appliquer-corrections', 'selectionner', 'servir-de-modele'];
@@ -45,6 +47,8 @@ export interface Ecritures {
   /** Pose le point d'annulation du clic, quand les écritures de structure en laissent le soin à l'orchestrateur. Absent, aucun point n'est posé. */
   pointDAnnulation?(): void;
   selectionner(layers: readonly string[]): Promise<unknown>;
+  /** Mène au bloc de règles de ces composants, sur sa page. Absent d'un double de test : rien à montrer. */
+  montrerLesRegles?(composants: readonly string[]): Promise<unknown>;
 }
 
 /** Ce que les tests remplacent dans les écritures de Figma : l'API des liaisons, qui porte aussi le point d'annulation, et celle de la structure. */
@@ -60,6 +64,7 @@ export function ecrituresDeFigma(ports: PortsDesEcritures = {}): Ecritures {
     structure: (corrections, nomsLus) => ecrireLaStructure(corrections, { ...ports.structure, nomsLus, sansPointDAnnulation: true }),
     pointDAnnulation: () => poserLePointDAnnulation(ports.liaisons),
     selectionner: (layers) => selectionnerLesLayers(layers, retenirLaSelectionDuPlugin),
+    montrerLesRegles: async (composants) => selectionnerLesLayers(await blocsDeReglesDe(composants), (ids) => retenirLaSelectionDuPlugin(ids, true), undefined, { changerDePage: true }),
   };
 }
 
@@ -89,15 +94,30 @@ const RAISONS: Readonly<Record<MotifAvecRaison, string>> = {
 
 const pluriel = (nombre: number): string => (nombre > 1 ? 's' : '');
 
+/** « A », « A et B », « A, B et C ». */
+const enumerer = (noms: readonly string[]): string => (noms.length < 2 ? noms.join('') : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`);
+
+/** Ce que le lot a fait aux blocs de règles, une partie par opération : le nombre est celui des blocs, ou des règles réellement écrites. */
+function resumeDesRegles(blocs: readonly BlocDeReglesEcrit[]): string[] {
+  const deSorte = (sorte: BlocDeReglesEcrit['sorte']): readonly BlocDeReglesEcrit[] => blocs.filter((bloc) => bloc.sorte === sorte);
+  const [crees, remplis, ajouts] = [deSorte('cree').length, deSorte('rempli').length, deSorte('ajoute')];
+  const regles = ajouts.reduce((somme, bloc) => somme + bloc.regles, 0);
+  return [
+    crees > 0 ? `${crees} bloc${pluriel(crees)} de règles créé${pluriel(crees)}` : '',
+    remplis > 0 ? `${remplis} bloc${pluriel(remplis)} de règles rempli${pluriel(remplis)}` : '',
+    regles > 0 ? `${regles} règle${pluriel(regles)} ajoutée${pluriel(regles)} ${ajouts.length > 1 ? 'aux blocs' : 'au bloc'} de règles de ${enumerer(ajouts.map(({ nom }) => nom))}` : '',
+  ];
+}
+
 /**
  * La ligne de réussite : ce qui est écrit, puis les corrections sautées et
- * pourquoi. `8 layers liés, 1 instance de règles créée` quand rien n'est sauté.
+ * pourquoi. `8 layers liés, 1 bloc de règles créé` quand rien n'est sauté.
  */
-export function resumeDuLot(liaisons: number, regles: number, sautees: readonly { motif: string; instancesRestantes?: number; cause?: string }[], noms = 0, alias = 0, deliees = 0, calques = 0, expositions = 0, mots = 0, textes = 0): string {
+export function resumeDuLot(liaisons: number, blocs: readonly BlocDeReglesEcrit[], sautees: readonly { motif: string; instancesRestantes?: number; cause?: string }[], noms = 0, alias = 0, deliees = 0, calques = 0, expositions = 0, mots = 0, textes = 0): string {
   const ecrit = [
     expositions > 0 ? `${expositions} icône${pluriel(expositions)} exposée${pluriel(expositions)}` : '',
     liaisons > 0 ? `${liaisons} layer${pluriel(liaisons)} lié${pluriel(liaisons)}` : '',
-    regles > 0 ? `${regles} instance${pluriel(regles)} de règles créée${pluriel(regles)}` : '',
+    ...resumeDesRegles(blocs),
     noms > 0 ? `${noms} valeur${pluriel(noms)} de variante renommée${pluriel(noms)}` : '',
     alias > 0 ? `${alias} correction${pluriel(alias)} de structure` : '',
     deliees > 0 ? `${deliees} liaison${pluriel(deliees)} sans effet retirée${pluriel(deliees)}` : '',
@@ -123,6 +143,8 @@ export function resumeDuLot(liaisons: number, regles: number, sautees: readonly 
 export function traiterAvec(ecritures: Ecritures): Traiter<DemandeDeCorrections> {
   return async (demande, contexte) => {
     if (demande.type === 'selectionner') {
+      // Un bloc de règles ne dépend pas de l'analyse affichée.
+      if (demande.blocsDeRegles !== undefined) { await ecritures.montrerLesRegles?.(demande.blocsDeRegles); return; }
       const courante = analyseCourante();
       if (courante && courante.sujet === demande.analyse.sujet && courante.generation === demande.analyse.generation) await ecritures.selectionner(demande.layers);
       return;
@@ -168,6 +190,7 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
   const sautees: { id: string; motif: string; instancesRestantes?: number }[] = [];
   const compte = Object.fromEntries(SORTES_ECRITES.map((sorte) => [sorte, 0])) as Record<SorteEcrite, number>;
   let calquesRenommes = 0;
+  let blocs: readonly BlocDeReglesEcrit[] = [];
   let ecrit = false;
   // Des écritures de structure sont faites et aucun point ne les ferme encore : le lot de liaisons le posera, sinon l'orchestrateur.
   let pointAPoser = false;
@@ -212,6 +235,7 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
             if (sorte !== undefined && estEcrite(sorte)) compte[sorte] += 1;
           }
           calquesRenommes += lot.calques ?? 0;
+          blocs = lot.blocs ?? [];
           const lotAFerme = lot.ecrites.length > 0 || lot.peutAvoirEcrit === true;
           ecrit = ecrit || lotAFerme;
           // `ecrireLeLot` pose son point dans ces deux cas, après les alias déjà écrits : un seul Ctrl+Z défait tout.
@@ -237,7 +261,8 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
       analyse: demande.analyse,
       ecrites: compte.liaison + compte.delier + compte.regles + compte['nom-de-valeur'] + compte['nom-de-calque'] + compte['alias-de-mode'] + compte['exposition-instance'] + compte['mot-de-variante'] + compte['texte-modifiable'],
       sautees,
-      resume: resumeDuLot(compte.liaison, compte.regles, sautees, compte['nom-de-valeur'], compte['alias-de-mode'], compte.delier, calquesRenommes, compte['exposition-instance'], compte['mot-de-variante'], compte['texte-modifiable']),
+      ...(blocs.length > 0 ? { blocs: blocs.map(({ composant }) => composant) } : {}),
+      resume: resumeDuLot(compte.liaison, blocs, sautees, compte['nom-de-valeur'], compte['alias-de-mode'], compte.delier, calquesRenommes, compte['exposition-instance'], compte['mot-de-variante'], compte['texte-modifiable']),
     });
     if (ecrit) perimerApresUneEcriture(contexte);
   } finally {

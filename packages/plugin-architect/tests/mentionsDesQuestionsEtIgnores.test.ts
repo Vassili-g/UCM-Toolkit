@@ -61,7 +61,7 @@ test('une question sur trois variantes pose la valeur commune puis le compte et 
   assert.equal(lieu?.mention.sorte, 'variantes');
   assert.equal(noms(lieu!.mention).at(-1), '3 variantes');
   assert.ok(noms(lieu!.mention).includes('Neutre'));
-  const questions = monterLesQuestions({ repondre() {}, annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, redessiner() {} });
+  const questions = monterLesQuestions({ repondre() {}, annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, reponse: () => document.createElement('div'), redessiner() {} });
   questions.poser(analyse([c]));
   const dom = comme(questions.cartes([{ carte, cartes: [carte] }])[0]);
   const bouton = comme(dom.querySelector('button.mention-sujet'));
@@ -95,7 +95,7 @@ test('Type=Default dans un texte d’Etiquette garde le nom de propriété en me
   assert.match(dom.textContent, /Type=Default/);
   const c = brut('C25', { calque: 'Libelle', autresEcarts: 'Type=Default' }, { variants: [], question: { id: 'etiquette', candidats: [{ nom: 'Etiquette/Color/foreground' }] } });
   const carte = carteDeQuestion(c, { ...contexte, composant: 'Etiquette', variants: variantsDEtiquette })!;
-  const questions = monterLesQuestions({ repondre() {}, annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, redessiner() {} });
+  const questions = monterLesQuestions({ repondre() {}, annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, reponse: () => document.createElement('div'), redessiner() {} });
   questions.poser({ ...analyse([c]), variants: variantsDEtiquette });
   const meta = comme(questions.cartes([{ carte, cartes: [carte] }])[0]).querySelectorAll('.carte-constat-consequence .mention-sujet').at(-1)!;
   assert.match(meta.textContent, /EtiquetteType=Default/);
@@ -138,13 +138,6 @@ test('une question de Préparation cite la paire de variante dans son titre', ()
   assert.ok(comme(preparation.element).querySelector('h3 .mention-sujet'));
 });
 
-test('la réponse de nommage cite les deux noms de layer en mentions', () => {
-  const c = brut('C89', {}, { question: { id: 'nom', candidats: [], saisie: { cibles: [{ type: 'TEXT', layers: ['libelle'], variants: [], noms: ['Libelle'], presents: [] }] } } as Constat['question'] });
-  const carte = cartesDeQuestion(c, contexte)[0];
-  const morceaux = carte.reponseEnMorceaux!({ avant: 'Libelle', apres: { nom: 'Texte' } } as never);
-  assert.equal(morceaux.filter((m) => typeof m !== 'string' && 'mention' in m && m.mention.sorte === 'layer').length, 2);
-});
-
 test('le diff de renommage cite les deux noms de layer en mentions', () => {
   const c = brut('C89', { calque: 'Libelle' }, { correction: {
     id: 'nom:libelle', sorte: 'nom-de-calque', cible: { layers: ['libelle'] }, avant: 'Libelle', apres: { nom: 'Texte' },
@@ -155,7 +148,7 @@ test('le diff de renommage cite les deux noms de layer en mentions', () => {
   recevoirUneAnalyse(etat, { type: 'analyse', analyse: { sujet: 'Pastille', generation: 1 }, statut: 'complete', constats: [c], lecture: null, variants, sansTokens: false });
   const contexteDeCorrections = { ...contexte, library: null, constats: [c] };
   const cartes = cartesDeCorrections([c], contexteDeCorrections);
-  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
+  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, montrerLesRegles() {}, auChangement() {} });
   corrections.poser({ analyse: etat.analyse!, contexte: contexteDeCorrections, cartes });
   corrections.commencer();
   assert.equal(comme(corrections.cartes(cartes)[0]).querySelectorAll('.carte-constat-encart .mention-layer').length, 2);

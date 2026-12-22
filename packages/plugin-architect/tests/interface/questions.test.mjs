@@ -1,6 +1,6 @@
 /**
- * Les interactions du domaine `questions` : répondre à une question du moteur, voir la correction qu'elle tire devenir une carte de
- * corrections de sa section, annuler la réponse. Le panneau n'écrit rien : il envoie `repondre` et `annuler-reponse`, et ne retient que ce que le sandbox rend.
+ * Les interactions du domaine `questions` : répondre à une question du moteur, voir la correction qu'elle tire s'ajouter à sa carte,
+ * annuler la réponse. Le panneau n'écrit rien : il envoie `repondre` et `annuler-reponse`, et ne retient que ce que le sandbox rend.
  * Ces tests jouent des messages et des demandes que `fermer` ne connaît pas : ils vérifient eux-mêmes les erreurs de la page.
  */
 import assert from 'node:assert/strict';
@@ -77,14 +77,15 @@ test('choisir un autre candidat puis Lier répond par sa clé, Renommer par le n
   } finally { await terminer(page); }
 });
 
-test('la réponse du sandbox montre le résultat, ajoute la correction à sa section et compte une question de moins', async () => {
+test('la réponse du sandbox s’ajoute sous les radios de la même carte, qui reste un point', async () => {
   const page = await ouvrirLesQuestions();
   try {
     assert.equal(await correctionsDuPanneau(page).count(), 4);
     const pointsDeCouleurs = await page.locator('.puce-element[data-element="couleurs"] .nombre').textContent();
     await envoyer(page, repondue());
-    assert.equal(await page.locator('.arch-laterale [data-reponse] .carte-constat-phrase').innerText(), 'title sera lié à alert/colors/info/standard/title.');
-    assert.deepEqual(await page.locator('[data-reponse] .carte-constat-actions .btn-texte').allInnerTexts(), ['Annuler la réponse']);
+    assert.equal(await page.locator('.arch-laterale [data-reponse]').getByRole('radio').count(), 2);
+    assert.equal(await page.locator('.arch-laterale [data-reponse] input[type="checkbox"]').isChecked(), true);
+    assert.deepEqual(await page.locator('[data-reponse] .carte-constat-actions > button').allInnerTexts(), ['Appliquer', 'Sélectionner', 'Annuler la réponse']);
     assert.equal(await cartes(page).count(), 1);
     assert.equal(await correctionsDuPanneau(page).count(), 5);
     // La question répondue reste un point : sa correction est celle du même constat.

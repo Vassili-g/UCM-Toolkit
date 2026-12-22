@@ -122,12 +122,16 @@ couleur, forme, espacement, taille, texte.
   peint par une surcharge, il vise ce calque et non l'instance. Il dit ensuite
   Sélectionnés, jusqu'à ce que la sélection de Figma change. Ouvrir une carte ne
   sélectionne rien. Une question à choix du moteur utilise la carte commune.
-  Son encart choisit le premier candidat. Lier envoie la réponse choisie.
+  Son encart coche le premier candidat, et Lier envoie la réponse choisie. Sur
+  « modifiable ou toujours le même » (C104, C105), cocher une réponse répond.
   Plus tard retire les choix et laisse Répondre maintenant. Le menu range
   Ne plus proposer et Ignorer. Les questions à saisie libre ont un encart. Le nom reste après un redessin ou un refus. Renommer attend un nom non vide. Entrée envoie la réponse.
-  La réponse
-  devient une carte de corrections de la section, et Annuler la réponse la
-  retire. Un constat à faire dans Figma porte le type de son alerte : il garde
+  La carte répondue reste à sa place. Elle montre sous ses réponses l'avant et
+  l'après de ce qui sera écrit, cochés, avec Appliquer et Annuler la réponse.
+  La réponse qui garde le contrat propose Garder tel quel à la place. Une carte
+  qui écrit une règle dit dans quel bloc de règles elle ira, et Montrer le bloc
+  de règles le sélectionne avant comme après l'écriture.
+  Un constat à faire dans Figma porte le type de son alerte : il garde
   son chevron en haut à droite et ses boutons dans une ligne d'actions en bas.
   Les constats de rôle (C17, C24) sans correction ni question qui visent le
   même calque du même rôle forment une seule carte, qui compte leurs variants,

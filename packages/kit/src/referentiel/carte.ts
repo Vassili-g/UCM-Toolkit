@@ -84,9 +84,14 @@ export interface EncartDeChoix {
   actuel?: { titre: string; valeur: readonly Morceau[] };
   reponses: readonly ReponseDeChoix[];
   propose?: string;
+  /** Ce que la réponse tirée écrira : un encart de valeurs, dessiné sous les réponses. Absent tant qu'aucune réponse n'est tirée. */
+  effet?: EncartDeValeurs;
 }
 
-/** Un texte conservé par le plugin. Entrée déclenche `action` seulement quand le nom n'est pas vide. */
+/**
+ * Un texte conservé par le plugin. Entrée déclenche `action` seulement quand le nom n'est pas vide. Avec `effet` (le texte est déjà
+ * répondu), `action` peut ne plus être un bouton : la carte porte alors le bouton principal qui écrit l'effet.
+ */
 export interface EncartDeSaisie {
   forme: 'saisie';
   titre: string;
@@ -95,6 +100,7 @@ export interface EncartDeSaisie {
   action: string;
   refus?: string;
   inactive?: boolean;
+  effet?: EncartDeValeurs;
 }
 
 /**
@@ -197,12 +203,12 @@ function mentionsDeLEncart(encart: EncartDeCarte | undefined): Mention[] {
   if (encart === undefined) return [];
   switch (encart.forme) {
     case 'valeurs': return (['qui', 'avant', 'apres'] as const).flatMap((colonne) => uneParCle(encart.lignes.flatMap((l) => mentionsDesMorceaux(l[colonne]))));
-    case 'choix': return [...mentionsDesMorceaux(encart.actuel?.valeur), ...encart.reponses.flatMap((r) => mentionsDesMorceaux(r.texte))];
+    case 'choix': return [...mentionsDesMorceaux(encart.actuel?.valeur), ...encart.reponses.flatMap((r) => mentionsDesMorceaux(r.texte)), ...mentionsDeLEncart(encart.effet)];
     case 'liste': return encart.lignes.flatMap(mentionsDesMorceaux);
     case 'champs': return encart.champs.flatMap((champ) => [...mentionsDesMorceaux(champ.ligne), ...[...champ.candidates, ...(champ.suite?.candidates ?? [])].flatMap((r) => mentionsDesMorceaux(r.texte))]);
     case 'rampe': return mentionsDesMorceaux(encart.legende);
     case 'mesure': return [];
-    case 'saisie': return [];
+    case 'saisie': return mentionsDeLEncart(encart.effet);
   }
 }
 
@@ -246,15 +252,15 @@ export function erreursDeCarte(carte: CarteDeConstat): string[] {
   for (const a of actions) if (a.principale === true && a.rare === true) erreurs.push(`actions : « ${a.id} » est principale et rare`);
 
   const encart = carte.encart;
-  if (encart?.forme === 'valeurs') {
-    for (const id of identifiantsEnDouble(encart.lignes.map((l) => l.id))) erreurs.push(`encart valeurs : l’identifiant « ${id} » est employé deux fois`);
-  } else if (encart?.forme === 'choix') {
+  const valeurs = encart?.forme === 'valeurs' ? encart : encart?.forme === 'choix' || encart?.forme === 'saisie' ? encart.effet : undefined;
+  for (const id of identifiantsEnDouble(valeurs?.lignes.map((l) => l.id) ?? [])) erreurs.push(`encart valeurs : l’identifiant « ${id} » est employé deux fois`);
+  if (encart?.forme === 'choix') {
     for (const id of identifiantsEnDouble(encart.reponses.map((r) => r.id))) erreurs.push(`encart choix : l’identifiant « ${id} » est employé deux fois`);
     if (encart.propose !== undefined && !encart.reponses.some((r) => r.id === encart.propose)) {
       erreurs.push(`encart choix : la réponse proposée « ${encart.propose} » n’existe pas`);
     }
   } else if (encart?.forme === 'saisie') {
-    if (!actions.some((action) => action.id === encart.action && action.principale === true)) erreurs.push(`encart saisie : l’action « ${encart.action} » doit être principale`);
+    if (encart.effet === undefined && !actions.some((action) => action.id === encart.action && action.principale === true)) erreurs.push(`encart saisie : l’action « ${encart.action} » doit être principale`);
   } else if (encart?.forme === 'mesure') {
     const courantes = encart.lignes.filter((l) => l.courante === true).length;
     if (courantes > 1) erreurs.push(`encart mesure : une seule ligne peut être la courante, ${courantes} trouvées`);

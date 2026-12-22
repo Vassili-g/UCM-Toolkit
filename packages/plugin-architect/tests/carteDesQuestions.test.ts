@@ -4,6 +4,8 @@ import test from 'node:test';
 import type { Constat, ReleveDeComposant } from '@ucm-kit/core/controles';
 import { objetsRepetes, erreursDeCarte } from '@ucm-kit/core/referentiel';
 import * as questions from '../src/ui/questions';
+import { monterLesCorrections } from '../src/ui/corrections';
+import { carteDeReponse } from '../src/ui/corrections/modele';
 import { carteDeQuestion, cartesDeQuestion, regrouperLesCartes, type ContexteDeQuestions } from '../src/ui/questions/modele';
 import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 import { commencerUneAnalyse, retenirLesCorrections, reinitialiserLAnalyse } from '../src/sandbox/analyse';
@@ -23,15 +25,24 @@ const A5: Constat = {
 const groupeDe = (constat = A5, ctx = contexte) => regrouperLesCartes([carteDeQuestion(constat, ctx)!], {})[0];
 const convertir = (constat = A5, plusTard = false) => questions.carteDeQuestionCommune(groupeDe(constat), contexte, { selectionnes: [], inactif: false, plusTard });
 
-test('la réponse et Annuler restent sur une carte commune sans choix', () => {
+test('répondue, la carte garde ses radios et reçoit l’encart de sa correction, Appliquer et Annuler la réponse', () => {
   poserLeDom();
   const annulations: string[] = [];
-  const vue = questions.monterLesQuestions({ repondre() {}, annuler: (id) => annulations.push(id), selectionner() {}, ignorer() {}, nePlusProposer() {}, redessiner() {} });
-  vue.poser({ identite: { sujet: 'Pastille', generation: 1 }, statut: 'complete', perimee: false, variants: contexte.variants, repondues: { a5: { id: 'a5', sorte: 'liaison', cible: { layer: 'L1', champ: 'fills' }, avant: null, apres: { nom: 'pastille/color/error/background' }, aRelire: { regle: 'Choix du designer.', avant: null } } } } as never);
-  const elements = vue.cartes([groupeDe()]).map(comme);
+  const reponse = { id: 'a5', sorte: 'liaison' as const, cible: { layer: 'L1', champ: 'fills' }, avant: null, apres: { nom: 'pastille/color/error/background' }, aRelire: { regle: 'Choix du designer.', avant: null } };
+  const analyse = { identite: { sujet: 'Pastille', generation: 1 }, statut: 'complete', perimee: false, ecriture: null, constats: [A5], variants: contexte.variants, repondues: { a5: reponse } } as never;
+  const contexteDeCartes = { ...contexte, library: null, constats: [A5] };
+  const effet = carteDeReponse('a5', [{ ...A5, correction: reponse }], contexteDeCartes);
+  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, montrerLesRegles() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
+  corrections.poser({ analyse, contexte: contexteDeCartes, cartes: [effet] });
+  corrections.commencer();
+  const vue = questions.monterLesQuestions({ repondre() {}, annuler: (id) => annulations.push(id), selectionner() {}, ignorer() {}, nePlusProposer() {}, reponse: (carte, composer) => corrections.reponse(carte, composer), redessiner() {} });
+  vue.poser(analyse);
+  const elements = vue.cartes([{ ...groupeDe(), effet }]).map(comme);
   assert.equal(elements.length, 1);
   assert.equal(elements[0].classes.has('carte-constat'), true);
-  assert.equal(elements[0].querySelectorAll('input').length, 0);
+  assert.equal(elements[0].querySelectorAll('.carte-constat-reponse input').length, 2);
+  assert.deepEqual(elements[0].querySelectorAll('input.case').map((c) => c.checked), [true]);
+  assert.ok(elements[0].querySelectorAll('button').some((b) => b.textContent === 'Appliquer'));
   const annuler = elements[0].querySelectorAll('button').find((b) => b.textContent === 'Annuler la réponse')!;
   annuler.clic();
   assert.deepEqual(annulations, ['a5']);
@@ -43,7 +54,7 @@ for (const code of ['C89', 'C90', 'C91'] as const) test(`${code} conserve sa sai
   const cartes = cartesDeQuestion(constat, contexte);
   const groupes = regrouperLesCartes(cartes, {});
   const demandes: string[] = [];
-  const vue = questions.monterLesQuestions({ repondre: (_, nom) => demandes.push(nom), annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, redessiner() {} });
+  const vue = questions.monterLesQuestions({ repondre: (_, nom) => demandes.push(nom), annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, reponse: () => document.createElement('div'), redessiner() {} });
   const analyse = { identite: { sujet: 'Pastille', generation: 1 }, statut: 'complete', perimee: false, repondues: {}, variants: contexte.variants };
   vue.poser(analyse as never);
   const premiere = comme(vue.cartes(groupes)[0]);
@@ -79,6 +90,22 @@ test('A5 : question, variante et layer, valeur en dur et deux tokens sans répé
   assert.deepEqual(carte.encart.reponses.map(({ texte }) => 'mention' in texte[0] ? texte[0].mention.sorte : undefined), ['token', 'token']);
   assert.deepEqual(carte.encart.reponses.map(({ meta }) => meta), [undefined, undefined]);
   assert.equal(carte.encart.propose, 'outlined');
+});
+
+test('répondre ne change pas la ligne Où : l’encart ne répète pas la variante qu’elle cite, et garde sa colonne s’il en dit une autre', () => {
+  const avantLaReponse = convertir();
+  const variante = avantLaReponse.ou[0];
+  const repondre = (mention: typeof variante) => questions.carteDeQuestionCommune(groupeDe(), contexte, { selectionnes: [], inactif: false, plusTard: false, tiree: {
+    carte: { id: 'r', tete: { gabarit: 'correction' }, ou: [], encart: { forme: 'valeurs', titreQui: 'Variante', titreAvant: 'Aujourd’hui', titreApres: 'Après', lignes: [{ id: 'a', qui: [{ mention }], avant: [], apres: [] }] } },
+  } as never });
+  const meme = repondre(variante);
+  assert.deepEqual(meme.ou, avantLaReponse.ou);
+  assert.equal(meme.encart?.forme === 'choix' && meme.encart.effet?.titreQui, undefined);
+  assert.equal(meme.encart?.forme === 'choix' && meme.encart.effet?.lignes[0].qui, undefined);
+  assert.deepEqual(objetsRepetes(meme), []);
+  const autre = repondre({ sorte: 'variante', segments: [{ texte: 'Severity=success' }] } as never);
+  assert.deepEqual(autre.ou, avantLaReponse.ou);
+  assert.equal(autre.encart?.forme === 'choix' && autre.encart.effet?.titreQui, 'Variante');
 });
 
 test('A6 : le token proche porte sa valeur et son écart, avec la conséquence', () => {
@@ -131,7 +158,7 @@ test('choisir le second token puis Lier écrit sa liaison dans Figma', async () 
   const analyse = commencerUneAnalyse('Jauge', ['jeu'], ctx);
   retenirLesCorrections(analyse, [constat], releve);
   const demandes: { question: string; reponse: string }[] = [];
-  const vue = questions.monterLesQuestions({ repondre: (question, reponse) => demandes.push({ question, reponse }), annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, redessiner() {} });
+  const vue = questions.monterLesQuestions({ repondre: (question, reponse) => demandes.push({ question, reponse }), annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, reponse: () => document.createElement('div'), redessiner() {} });
   vue.poser({ identite: analyse, statut: 'complete', perimee: false, repondues: {}, variants: releve.variants, ecriture: null } as never);
   const groupes = [groupeDe(constat, { composant: 'Jauge', variants: releve.variants, layers: contexte.layers })];
   const [element] = vue.cartes(groupes).map(comme);

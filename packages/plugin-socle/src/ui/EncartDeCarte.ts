@@ -375,8 +375,16 @@ function creerEncartDeChamps(encart: EncartDeChamps): HTMLElement {
   return racine;
 }
 
-/** L'encart d'une carte, selon sa forme. */
-export function creerEncartDeCarte(encart: EncartDeCarte, gestes: GestesDeCarte, textes: TextesDeCarte, mesure: MesureDeEncart): HTMLElement {
+/**
+ * Les encarts d'une carte : celui de sa forme, puis l'effet d'une réponse tirée (`effet`), l'encart de valeurs d'une correction sous les
+ * réponses ou sous le champ.
+ */
+export function creerEncartsDeCarte(encart: EncartDeCarte, gestes: GestesDeCarte, textes: TextesDeCarte, mesure: MesureDeEncart): HTMLElement[] {
+  const effet = encart.forme === 'choix' || encart.forme === 'saisie' ? encart.effet : undefined;
+  return [creerEncartDeForme(encart, gestes, textes, mesure), ...(effet === undefined ? [] : [creerEncartDeValeurs(effet, gestes, textes, mesure)])];
+}
+
+function creerEncartDeForme(encart: EncartDeCarte, gestes: GestesDeCarte, textes: TextesDeCarte, mesure: MesureDeEncart): HTMLElement {
   switch (encart.forme) {
     case 'valeurs': return creerEncartDeValeurs(encart, gestes, textes, mesure);
     case 'choix': return creerEncartDeChoix(encart, gestes, textes);

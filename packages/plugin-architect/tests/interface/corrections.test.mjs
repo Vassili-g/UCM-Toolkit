@@ -64,7 +64,7 @@ test('quatre cartes arrivent décochées, rangées par élément, et « Tout coc
     await page.locator('.corrections-pied .cocher-global').click();
     assert.equal(await page.locator(`${CARTES} ${LIGNES}:not(:checked)`).count(), 0);
     assert.ok(await page.locator(`${CARTES} ${LIGNES}:checked`).count() >= 4);
-    assert.equal(await pied(page), '4 corrections cochées, 8 layers, 1 instance');
+    assert.equal(await pied(page), '4 corrections cochées, 8 layers, 1 bloc de règles');
     assert.equal(await appliquer(page).isEnabled(), true);
     assert.equal(await appliquer(page).innerText(), 'Appliquer tout');
   } finally { await terminer(page); }
@@ -81,7 +81,7 @@ test('Appliquer sur une carte n’écrit que ses lignes cochées ; Appliquer tou
     await envoyer(page, { type: 'occupe', analyse: IDENTITE });
 
     await page.locator('.puce-element[data-element="tailles"]').click();
-    assert.equal(await pied(page), '4 corrections cochées, dont 1 dans Tailles et forme, 8 layers, 1 instance');
+    assert.equal(await pied(page), '4 corrections cochées, dont 1 dans Tailles et forme, 8 layers, 1 bloc de règles');
     await appliquer(page).click();
     const toutes = await demandes(page, 'appliquer-corrections');
     assert.deepEqual([...toutes[1].ids].sort(), [...lesIds].sort());
@@ -93,7 +93,7 @@ test('Appliquer n’envoie que les corrections cochées, sous l’identité de l
   try {
     // La première carte est ouverte : sa première ligne, celle de l'icône, se décoche.
     await cartes(page).first().locator(LIGNES).first().uncheck();
-    assert.equal(await pied(page), '4 corrections cochées, 7 layers, 1 instance');
+    assert.equal(await pied(page), '4 corrections cochées, 7 layers, 1 bloc de règles');
     assert.equal(await cartes(page).first().locator(ENTETE).evaluate((caseACocher) => caseACocher.indeterminate), true);
     await appliquer(page).click();
     const envoyees = await demandes(page, 'appliquer-corrections');
@@ -195,7 +195,7 @@ test('après l’écriture : la ligne de réussite et Ctrl+Z, puis, après un Ct
     await envoyer(page, { type: 'perime', analyse: IDENTITE, cause: 'ecriture' });
     const texte = await texteDuPanneau(page);
     assert.match(texte, /Le composant a changé depuis l’analyse\./);
-    assert.match(texte, /✓ 8 layers liés, 1 instance de règles créée/);
+    assert.match(texte, /✓ 8 layers liés, 1 bloc de règles créé/);
     assert.match(texte, /Ctrl\+Z dans Figma défait ce lot\./);
     assert.ok(await page.locator('.section-element').count() > 0, 'la liste reste lisible');
     assert.equal(await appliquer(page).isDisabled(), true);
@@ -213,7 +213,7 @@ test('les corrections sautées s’annoncent avec leur motif, dans la ligne de r
   const page = await ouvrirCoche();
   try {
     await appliquer(page).click();
-    const resume = '7 layers liés, 1 instance de règles créée. 1 correction sautée : 1 car le layer n’existe plus.';
+    const resume = '7 layers liés, 1 bloc de règles créé. 1 correction sautée : 1 car le layer n’existe plus.';
     await envoyer(page, { type: 'corrections-appliquees', analyse: IDENTITE, ecrites: 8, sautees: [{ id: 'cor:icon', motif: 'layer-absent' }], resume });
     await envoyer(page, { type: 'perime', analyse: IDENTITE, cause: 'ecriture' });
     assert.match(await texteDuPanneau(page), /1 correction sautée : 1 car le layer n’existe plus\./);

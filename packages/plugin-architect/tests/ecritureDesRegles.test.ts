@@ -27,7 +27,7 @@ function banc(sur: { composant?: boolean; releve?: Partial<ReleveDeSource>; refu
   const geste: CibleDeCreation[][] = [];
   const ajoutees: ModeleDeRegles[] = [];
   const port: PortDEcritureDesRegles = {
-    composant: async () => (sur.composant === false ? null : ({ id: '1:2' } as ComponentSetNode)),
+    composant: async () => (sur.composant === false ? null : ({ id: '1:2', name: 'Alert' } as ComponentSetNode)),
     releve: async () => ({ ...releveVide(), ...sur.releve }),
     resoudre: async () => (sur.refus ? { sources: null, refus: 'non' } : { sources, refus: null }),
     presentes: async () => new Set((sur.presentes ?? []).map(cibleCompacte)),
@@ -64,24 +64,28 @@ function banc(sur: { composant?: boolean; releve?: Partial<ReleveDeSource>; refu
 
 const modeles = new Map([['c1', modele]]);
 
+/** Le bloc que l'écriture dit avoir écrit sur le composant du banc, ou sur une de ses pièces. */
+const bloc = (sorte: 'cree' | 'rempli' | 'ajoute', regles: number, nom = 'Alert', composant = '1:2') => ({ composant, nom, sorte, regles });
+const blocDePiece = (nom: string) => bloc('cree', 1, nom, `p:${nom}`);
+
 test('une création relit, puis écrit', async () => {
   const b = banc();
   const rendu = await ecrireLesRegles([correction('creer')], () => {}, modeles, b.port);
-  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [] });
+  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [], blocs: [bloc('cree', 0)] });
   assert.deepEqual(b.appels, ['creer']);
 });
 
 test('remplir écrit le nom dans l’unique conteneur au nom vide, sans rien créer (Q-F89-6)', async () => {
   const b = banc();
   const rendu = await ecrireLesRegles([correction('remplir')], () => {}, modeles, b.port);
-  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [] });
+  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [], blocs: [bloc('rempli', 0)] });
   assert.deepEqual(b.appels, ['nommer']);
 });
 
 test('remplir sur un conteneur vierge pose le modèle dedans, comme creer', async () => {
   const b = banc({ releve: { conteneurVierge: {} as InstanceNode } });
   const rendu = await ecrireLesRegles([correction('remplir')], () => {}, modeles, b.port);
-  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [] });
+  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [], blocs: [bloc('rempli', 0)] });
   assert.deepEqual(b.appels, ['creer']);
 });
 
@@ -119,7 +123,7 @@ test('retrait sur une instance remplie : sauté instance-remplie ; ajout : une �
   const b = banc({ releve: { conteneurDuComposant: true } });
   const ajoutable = new Map([['a', modeleDe('prop', 'size.sm')]]);
   const rendu = await ecrireLesRegles([correction('ajouter', 'a'), correction('retirer', 'r')], () => {}, ajoutable, b.port);
-  assert.deepEqual(rendu, { ecrites: ['a'], sautees: [{ id: 'r', motif: 'instance-remplie' }] });
+  assert.deepEqual(rendu, { ecrites: ['a'], sautees: [{ id: 'r', motif: 'instance-remplie' }], blocs: [bloc('ajoute', 1)] });
   assert.deepEqual(b.appels, ['ajouter']);
 });
 
@@ -127,7 +131,7 @@ test('deux ajouts du même composant : un seul appel, modèle fusionné dans l�
   const b = banc({ releve: { conteneurDuComposant: true } });
   const deux = new Map([['b', modeleDe('boolean', 'disabled')], ['a', modeleDe('prop', 'size.sm', 'size.lg')]]);
   const rendu = await ecrireLesRegles([correction('ajouter', 'b'), correction('ajouter', 'a')], () => {}, deux, b.port);
-  assert.deepEqual(rendu, { ecrites: ['b', 'a'], sautees: [] });
+  assert.deepEqual(rendu, { ecrites: ['b', 'a'], sautees: [], blocs: [bloc('ajoute', 1)] });
   assert.deepEqual(b.appels, ['ajouter']);
   assert.deepEqual(b.ajoutees[0], { nom: 'Alert', sections: [{ tag: 'prop', elements: [regle('prop', 'size.sm'), regle('prop', 'size.lg')] }, { tag: 'boolean', elements: [regle('boolean', 'disabled')] }] });
 });
@@ -143,7 +147,7 @@ test('une correction déjà satisfaite ne bloque pas l’autre du groupe', async
   const b = banc({ releve: { conteneurDuComposant: true }, presentes: ['size.sm'] });
   const deux = new Map([['a', modeleDe('prop', 'size.sm')], ['b', modeleDe('boolean', 'disabled')]]);
   const rendu = await ecrireLesRegles([correction('ajouter', 'a'), correction('ajouter', 'b')], () => {}, deux, b.port);
-  assert.deepEqual(rendu, { ecrites: ['b'], sautees: [{ id: 'a', motif: 'objet-change' }] });
+  assert.deepEqual(rendu, { ecrites: ['b'], sautees: [{ id: 'a', motif: 'objet-change' }], blocs: [bloc('ajoute', 1)] });
   assert.deepEqual(b.ajoutees[0].sections, [{ tag: 'boolean', elements: [regle('boolean', 'disabled')] }]);
 });
 
@@ -191,7 +195,7 @@ const piece = (nom: string, releve: Partial<ReleveDeSource> = {}): PieceAPoser =
 test('une création pose le bloc de chaque composant interne dans le même geste, avec son modèle et sa page', async () => {
   const b = banc({ pieces: [piece('.Coque'), piece('.Bague', { conteneurVierge: { id: 'v' } as InstanceNode })] });
   const rendu = await ecrireLesRegles([correction('creer')], () => {}, modeles, b.port);
-  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [] });
+  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [], blocs: [bloc('cree', 0), blocDePiece('.Coque'), blocDePiece('.Bague')] });
   assert.deepEqual(b.appels, ['geste']);
   const [cibles] = b.geste;
   assert.deepEqual(cibles.map((cible) => cible.composant.id), ['1:2', 'p:.Coque', 'p:.Bague']);
@@ -202,7 +206,7 @@ test('une création pose le bloc de chaque composant interne dans le même geste
 test('un composant interne dont le bloc est apparu depuis l’analyse n’est pas posé, l’hôte l’est', async () => {
   const b = banc({ pieces: [piece('.Coque', { conteneurDuComposant: true })] });
   const rendu = await ecrireLesRegles([correction('creer')], () => {}, modeles, b.port);
-  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [] });
+  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [], blocs: [bloc('cree', 0)] });
   assert.deepEqual(b.appels, ['creer']);
 });
 
@@ -246,7 +250,7 @@ test('10.4d : une erreur avant toute écriture (sources refusées, composants in
 test('la création des composants internes ne touche pas l’instance de l’hôte', async () => {
   const b = banc({ releve: { conteneurDuComposant: true }, pieces: [piece('.Coque')] });
   const rendu = await ecrireLesRegles([correction('creer-internes')], () => {}, modeles, b.port);
-  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [] });
+  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [], blocs: [blocDePiece('.Coque')] });
   assert.deepEqual(b.appels, ['geste']);
   assert.deepEqual(b.geste[0].map(({ composant }) => composant.id), ['p:.Coque']);
 });
@@ -254,7 +258,7 @@ test('la création des composants internes ne touche pas l’instance de l’hô
 test('la création des composants internes utilise leurs modèles sans modèle retenu pour l’hôte documenté', async () => {
   const b = banc({ releve: { conteneurDuComposant: true }, pieces: [piece('.Coque')] });
   const rendu = await ecrireLesRegles([correction('creer-internes')], () => {}, new Map(), b.port);
-  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [] });
+  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [], blocs: [blocDePiece('.Coque')] });
   assert.equal(b.geste[0][0].modele.nom, '.Coque');
 });
 

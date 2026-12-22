@@ -108,6 +108,8 @@ export interface CarteDeCorrections {
   readonly uneLigne?: true;
   /** Le lot de la carte est écrit : elle reste dans le panneau, sans case ni Appliquer, jusqu'à la prochaine analyse. */
   readonly appliquee?: true;
+  /** La correction vient d'une réponse : la carte de la question la porte, et ses lignes arrivent cochées. */
+  readonly reponse?: true;
 }
 
 export interface ContexteDeCartes {
@@ -415,4 +417,14 @@ export function cartesDeCorrections(constats: readonly Constat[], contexte: Cont
   }
   const cartes = [...groupes].map(([cle, groupe]) => carteDe(cle, groupe.genre, groupe.section, groupe.lignes, contexte));
   return SECTIONS.flatMap((section) => cartes.filter((carte) => carte.section === section));
+}
+
+/**
+ * La correction que les réponses d'un groupe de questions ont tirée, en une carte que la carte de la question porte : elle ne se mêle à
+ * aucune carte d'une règle. Chaque constat de `repondus` porte la réponse de sa question dans `correction`.
+ */
+export function carteDeReponse(cle: string, repondus: readonly (Constat & { readonly correction: Correction })[], contexte: ContexteDeCartes): CarteDeCorrections {
+  const { genre, section } = genreDe(repondus[0], repondus[0].correction, contexte);
+  const lignes = repondus.map((constat) => ligneDe(constat, constat.correction, contexte));
+  return { ...carteDe(`reponse:${cle}`, genre, section, lignes, contexte), reponse: true };
 }

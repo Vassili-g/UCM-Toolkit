@@ -352,7 +352,7 @@ test('le pied se recompte quand une case change et « Appliquer tout » s’éte
   assert.equal(boutonDePied(banc).disabled, true);
 });
 
-test('une question répondue garde sa ligne de réponse avec Annuler la réponse, dans la section de son élément', () => {
+test('une question répondue garde sa carte avec Appliquer et Annuler la réponse, dans la section de son élément', () => {
   const question = constatsAlert.find((constat) => constat.question);
   assert.ok(question?.question);
   const reponse = { id: 'rep:1', sorte: 'liaison' as const, cible: { layer: question.layers[0], champ: 'fills' }, avant: null, apres: { nom: 'alert/colors/info/standard/title' }, aRelire: { regle: 'r', avant: null } };
@@ -360,12 +360,14 @@ test('une question répondue garde sa ligne de réponse avec Annuler la réponse
   bande(sectionDe(banc, 'couleurs')).clic();
   const ligne = sectionDe(banc, 'couleurs').querySelectorAll('.carte-constat').filter((carte) => carte.dataset.reponse !== undefined);
   assert.equal(ligne.length, 1);
-  assert.match(ligne[0].textContent, /Appliquez cette réponse avec les corrections de cette section\./);
+  assert.ok(ligne[0].querySelectorAll('.carte-constat-reponse input').length > 0, 'les radios restent');
+  assert.ok(ligne[0].querySelector('.carte-constat-valeurs'));
+  assert.equal(boutonsDeCartes(ligne[0]).length, 1);
   const annuler = ligne[0].querySelectorAll('.carte-constat-actions .btn-texte').filter((bouton) => bouton.textContent.startsWith('Annuler'));
   assert.deepEqual(textes(annuler), ['Annuler la réponse']);
   annuler[0].clic();
   assert.deepEqual(banc.envois.annulees, [question.question.id]);
-  // Sa correction est une carte de corrections de plus, et les points ne changent pas.
+  // La correction tirée reste dans la carte, et les points ne changent pas.
   assert.equal(nombre(sectionDe(banc, 'couleurs')), '14');
 });
 
@@ -840,7 +842,7 @@ test('un nouveau résultat du même sujet décoche les corrections conservées e
   assert.ok(banc.envois.appliquer[0].ids.includes(ajoutee.correction!.id), 'la correction ajoutée est cochable');
 });
 
-test('la réponse à une question ajoute une correction décochée et garde les coches du designer', () => {
+test('la réponse à une question arrive cochée et garde les coches du designer', () => {
   const question = constatsAlert.find((constat) => constat.question);
   assert.ok(question?.question);
   const banc = monterCoche();
@@ -857,14 +859,14 @@ test('la réponse à une question ajoute une correction décochée et garde les 
   assert.ok(carte);
   const cases = casesDe(carte);
   assert.ok(cases.length > 0);
-  assert.ok(cases.every((element) => !element.checked && !element.indeterminate));
-  assert.match(comme(pied(banc).querySelector('.corrections-resume')).textContent, /^4 corrections cochées/);
-  boutonDePied(banc).clic();
-  assert.deepEqual(banc.envois.appliquer[1], avant, 'seules les anciennes coches partent');
-  caseDeCarte(carte).clic();
+  assert.ok(cases.every((element) => element.checked));
   assert.match(comme(pied(banc).querySelector('.corrections-resume')).textContent, /^5 corrections cochées/);
   boutonDePied(banc).clic();
-  assert.deepEqual([...banc.envois.appliquer[2].ids].sort(), [...avant.ids, correction.id].sort());
+  assert.deepEqual([...banc.envois.appliquer[1].ids].sort(), [...avant.ids, correction.id].sort());
+  caseDeCarte(carte).clic();
+  assert.match(comme(pied(banc).querySelector('.corrections-resume')).textContent, /^4 corrections cochées/);
+  boutonDePied(banc).clic();
+  assert.deepEqual(banc.envois.appliquer[2], avant, 'seules les anciennes coches partent');
 });
 
 test('chaque section qui a des cases porte Tout cocher et Tout décocher sous sa bande ; les autres n’en ont pas', () => {

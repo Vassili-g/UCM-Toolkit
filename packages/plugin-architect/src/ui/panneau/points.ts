@@ -7,7 +7,6 @@
  */
 import { champDe, natureDe, type LectureDeComposant } from '../../composant';
 import type { Constat } from '../../messages/commun';
-import { cleDeCible } from '../../messages/questions';
 import { aPreparer, type AnalyseRecue } from '../composant/analyse';
 import { carteDesLiaisonsPreparees } from '../corrections/liaisons';
 import type { ContexteDeCartes } from '../corrections/modele';
@@ -38,33 +37,18 @@ function contexteDe(etat: Etat, lecture: LectureDeComposant | null, analyse: Ana
 }
 
 /**
- * Les constats que le panneau range : une question répondue porte déjà sa correction, et une correction écrite n'est plus un point.
- * La ligne de réponse de la question reste (`reponses`) pour que le designer puisse l'annuler. Une correction écrite quitte le constat,
- * qu'elle soit seule (`correction`) ou l'une de `corrections` : le constat part avec sa dernière correction, sauf s'il garde une cible
- * à saisie sans réponse.
+ * Les constats que le panneau range : une correction écrite du moteur n'est plus un point. Elle quitte le constat, qu'elle soit seule
+ * (`correction`) ou l'une de `corrections` : le constat part avec sa dernière correction, sauf s'il porte aussi une question à champ libre.
+ * Les réponses du designer ne se mêlent pas aux constats : la carte de la question les montre (`reponses`).
  */
-export function constatAvecSesReponses(constat: Constat, analyse: AnalyseRecue): Constat {
-  const { question } = constat;
-  if (question === undefined) return constat;
-  // Une question à champ libre garde une réponse par cible : chacune est une correction de plus du constat.
-  const saisies = (question.saisie?.cibles ?? []).flatMap((_, rang) => analyse.repondues[cleDeCible(question.id, rang)] ?? []);
-  const reponse = analyse.repondues[question.id];
-  if (saisies.length > 0) return { ...constat, corrections: [...(constat.corrections ?? []), ...saisies] };
-  return reponse !== undefined ? { ...constat, correction: reponse } : constat;
-}
-
-/** Les constats que le panneau montre : ni ignorés, ni écrits, une question répondue portant sa correction. */
 export function constatsAMontrer(analyse: AnalyseRecue): Constat[] {
   const ecrites = new Set(analyse.appliquees);
   return analyse.constats.flatMap((constat) => {
-    const { question } = constat;
-    const vu = constatAvecSesReponses(constat, analyse);
-    const propositions = correctionsDuConstat(vu);
+    const propositions = correctionsDuConstat(constat);
     const restantes = propositions.filter(({ id }) => !ecrites.has(id));
-    if (restantes.length === propositions.length) return [vu];
-    const sansReponse = (question?.saisie?.cibles ?? []).some((_, rang) => analyse.repondues[cleDeCible(question!.id, rang)] === undefined);
-    if (restantes.length === 0 && !sansReponse) return [];
-    return [{ ...vu, correction: undefined, corrections: restantes }];
+    if (restantes.length === propositions.length) return [constat];
+    if (restantes.length === 0 && constat.question?.saisie === undefined) return [];
+    return [{ ...constat, correction: undefined, corrections: restantes }];
   });
 }
 
@@ -82,7 +66,7 @@ export function panneauDeLAnalyse(etat: Etat, lecture: LectureDeComposant | null
   if (dernier !== null && dernier.analyse === analyse && dernier.lecture === lecture && dernier.reference === reference && dernier.index === index) return dernier.resultat;
   const contexte = contexteDe(etat, lecture, analyse);
   const preparee = analyse.liaisons === null ? null : carteDesLiaisonsPreparees(analyse.liaisons, analyse.appliquees, contexte);
-  const panneau = elementsDuPanneau(constatsAMontrer(analyse), contexte, { reponses: analyse.repondues, preparee, sansTokens: aPreparer(analyse) });
+  const panneau = elementsDuPanneau(constatsAMontrer(analyse), contexte, { reponses: analyse.repondues, ecrites: new Set(analyse.appliquees), montrerLesEcrites: analyse.lot !== null, preparee, sansTokens: aPreparer(analyse) });
   const resultat = { contexte, panneau };
   dernier = { analyse, lecture, reference, index, resultat };
   return resultat;

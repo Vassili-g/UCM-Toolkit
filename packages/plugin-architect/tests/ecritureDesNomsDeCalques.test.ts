@@ -272,9 +272,9 @@ test('hors UCM, la correction de C90 désactive autoRename et pose le nom de la 
 });
 
 test('le résumé compte les layers renommés au singulier et au pluriel', () => {
-  assert.equal(resumeDuLot(0, 0, [], 0, 0, 0, 1), '1 layer renommé');
-  assert.equal(resumeDuLot(0, 0, [], 0, 0, 0, 3), '3 layers renommés');
-  assert.equal(resumeDuLot(2, 0, [{ motif: 'sous-instance' }], 0, 0, 0, 3), '2 layers liés, 3 layers renommés. 1 correction sautée : 1 car le layer est dans une instance.');
+  assert.equal(resumeDuLot(0, [], [], 0, 0, 0, 1), '1 layer renommé');
+  assert.equal(resumeDuLot(0, [], [], 0, 0, 0, 3), '3 layers renommés');
+  assert.equal(resumeDuLot(2, [], [{ motif: 'sous-instance' }], 0, 0, 0, 3), '2 layers liés, 3 layers renommés. 1 correction sautée : 1 car le layer est dans une instance.');
 });
 
 test('(4) le moteur du socle exporte le composant avant et après : seule la clé du calque renommé change, l’icône d’une règle @icons reste trouvée', async () => {

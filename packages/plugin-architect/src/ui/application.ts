@@ -90,8 +90,8 @@ export interface Application {
   annulerAnalyse(): void;
   /** Écrit dans Figma les corrections cochées ; `liaisons` compte celles qui lient un layer, pour la ligne d'écriture en cours. Sans effet pendant une écriture ou sur une analyse périmée. */
   appliquer(ids: readonly string[], liaisons: number): void;
-  /** Sélectionne ces layers dans Figma : seul geste du plugin qui change la sélection. */
-  selectionner(layers: readonly string[]): void;
+  /** Sélectionne ces layers dans Figma : seul geste du plugin qui change la sélection. `blocsDeRegles` mène aux blocs de ces composants. */
+  selectionner(layers: readonly string[], blocsDeRegles?: readonly string[]): void;
   /** Range le choix de ne plus proposer la correction de ces constats : les constats restent, sans leur correction. */
   ignorerLaProposition(constats: readonly Constat[]): void;
   /** Répond à une question du moteur : `reponse` est la clé du candidat choisi, sinon son nom. Sans effet sur une analyse périmée. */
@@ -302,9 +302,9 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       versSandbox({ type: 'appliquer-corrections', analyse: analyse.identite, ids });
       app.rendre(['barre', 'vue']);
     },
-    selectionner(layers) {
+    selectionner(layers, blocsDeRegles = []) {
       const { analyse } = etat;
-      if (selectionPermise(analyse) && layers.length > 0) versSandbox({ type: 'selectionner', analyse: analyse!.identite, layers });
+      if (selectionPermise(analyse) && layers.length + blocsDeRegles.length > 0) versSandbox({ type: 'selectionner', analyse: analyse!.identite, layers, ...(blocsDeRegles.length > 0 ? { blocsDeRegles } : {}) });
     },
     ignorerLaProposition(constats) {
       const { analyse } = etat;
