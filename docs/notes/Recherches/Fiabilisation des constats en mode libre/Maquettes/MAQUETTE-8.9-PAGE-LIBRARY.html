@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>P58, maquette 8.9 : la page Library</title>
+  <link rel="stylesheet" href="../../Architect%20en%20structure%20libre/Maquettes/maquette-sans-token.css">
+  <link rel="stylesheet" href="../../Architect%20en%20structure%20libre/Maquettes/maquette-declarations.css">
+  <script src="galerie/p58-architect.js" defer></script>
+  <script src="../../Architect%20en%20structure%20libre/Maquettes/maquette-commun.js" defer></script>
+  <script src="maquette-outils.js" defer></script>
+  <script src="maquette-8-9.js" defer></script>
+  <style>
+    .paire, .trio { grid-template-columns: repeat(auto-fit, 500px); }
+    #aujourdhui { height: 2170px; }
+    #propose { height: 1170px; }
+    #deplie, #non-reconnu, #question { height: 440px; }
+  </style>
+</head>
+<body>
+  <h1>La page Library</h1>
+  <p>Les écrans viennent du plugin. Les noms et les nombres de la library sont inventés, et ils sont les mêmes avant et après.</p>
+  <main>
+    <div class="paire">
+      <figure>
+        <figcaption>Aujourd’hui</figcaption>
+        <iframe id="aujourdhui" title="Page Library d’aujourd’hui"></iframe>
+        <ol class="legende">
+          <li>La liste des jeux ne se règle pas. Avec 36 jeux, elle occupe plusieurs écrans.</li>
+          <li>Les modes des jeux prennent quatre lignes, même quand Architect a tout reconnu.</li>
+          <li>« 150 alias sur 186 » ne dit pas combien de variables sont signalées. Les 36 autres le sont une par une, dont 24 dans un dossier où aucune ne suit la règle.</li>
+        </ol>
+      </figure>
+      <figure>
+        <figcaption>Proposé</figcaption>
+        <iframe id="propose" title="Page Library proposée"></iframe>
+        <ol class="legende">
+          <li>Une phrase en tête dit à quoi sert la page. Les longues aides de chaque section disparaissent.</li>
+          <li>Les palettes et leurs modes tiennent sur une ligne. Le chevron ouvre le détail.</li>
+          <li>Le nombre à droite compte les écarts : les variables ou les jeux qui ne suivent pas la règle. Il s’affiche aussi pour une règle décochée.</li>
+          <li>Un dossier où aucune variable ne suit la règle a sa propre ligne. Ses 24 variables ne sont pas comptées dans les écarts tant que vous n’avez pas choisi.</li>
+          <li>La liste des jeux devient une phrase. Architect la remplit pendant l’analyse, sans que vous ouvriez cette page.</li>
+        </ol>
+      </figure>
+    </div>
+    <h2>Les autres états</h2>
+    <div class="trio">
+      <figure>
+        <figcaption>Jeux de styles, détail ouvert</figcaption>
+        <iframe id="deplie" title="Modes des jeux, détail ouvert"></iframe>
+        <ol class="legende" start="6">
+          <li>Si la phrase est fausse, changez ici la collection ou le mode d’un dossier.</li>
+        </ol>
+      </figure>
+      <figure>
+        <figcaption>Jeux de styles, aucun mode reconnu</figcaption>
+        <iframe id="non-reconnu" title="Modes des jeux, aucun mode reconnu"></iframe>
+        <ol class="legende" start="7">
+          <li>Aucun dossier ne porte le nom d’un mode. La ligne arrive ouverte et décochée. Les dossiers s’affichent quand la collection est choisie.</li>
+        </ol>
+      </figure>
+      <figure>
+        <figcaption>Mode Tokens, catégorie Alias</figcaption>
+        <iframe id="question" title="Question sur un dossier"></iframe>
+        <ol class="legende" start="8">
+          <li>Une question remplace 24 constats. La réponse se range dans la page Library, où elle se change.</li>
+        </ol>
+      </figure>
+    </div>
+  </main>
+  <section>
+    <h2>Questions</h2>
+    <table>
+      <thead><tr><th>Question</th><th>Options</th><th>Recommandation</th><th>État</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Q1. Que fait Architect d’un dossier où aucune variable ne suit la règle ?</td>
+          <td>A. Une seule question, sans signaler les variables avant votre réponse. B. Un constat par variable, comme aujourd’hui. C. Rien.</td>
+          <td>A. Architect ne sait pas si le dossier est oublié ou voulu. La question arrive à partir de 3 variables, quand au moins trois quarts des variables des autres dossiers suivent la règle.</td>
+          <td class="etat">À décider</td>
+        </tr>
+        <tr>
+          <td>Q2. Que devient la liste des jeux de styles ?</td>
+          <td>A. Elle disparaît. B. Elle reste, repliée.</td>
+          <td>A. Elle ne contient aucun réglage. Le mode Tokens nomme déjà le jeu sur chaque carte.</td>
+          <td class="etat">À décider</td>
+        </tr>
+        <tr>
+          <td>Q3. Quel nombre afficher à droite d’une règle ?</td>
+          <td>A. Les écarts, par exemple « 12 écarts ». B. Les alias, par exemple « 150 alias sur 186 ».</td>
+          <td>A. Ce nombre annonce ce que la case ajoute au mode Tokens.</td>
+          <td class="etat">À décider</td>
+        </tr>
+        <tr>
+          <td>Q4. Que montre une section sans rien à régler, par exemple aucune paire de groupes ?</td>
+          <td>A. La section disparaît. B. Elle garde son titre et une phrase, comme aujourd’hui.</td>
+          <td>A. La page montre alors seulement ce qui se règle.</td>
+          <td class="etat">À décider</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>
