@@ -2984,6 +2984,65 @@
         "prio": 1,
         "raison": "Corriger les aides avant de rejouer les reconstructions (P57, case 5.2) et avant le pilote (P1)."
       }
+    },
+    {
+      "id": "P60",
+      "titre": "Depuis un constat du mode Tokens d’UCM Architect, un bouton montre dans le tableau les variables que ce constat désigne",
+      "titreCourt": "Constats reliés au tableau",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Constats reliés au tableau/RECHERCHE-CONSTATS-RELIES-AU-TABLEAU.md",
+      "plan": "docs/notes/Recherches/Constats reliés au tableau/PLAN-CONSTATS-RELIES-AU-TABLEAU.md",
+      "resume": "Chaque carte de l’onglet Constats qui désigne une variable, un dossier ou une collection reçoit un même bouton, « Voir la variable » ou « Voir les 6 variables ». Au clic, le tableau montre ces variables, avec la case du mode en cause. Une croix rend la vue d’avant. Le bouton remplace « Ouvrir la fiche », qui n’affiche rien dans un vrai fichier et dont la fiche couvre les constats. Le mode Composant est hors du sujet.",
+      "importance": "haute",
+      "raisonImportance": "Un constat nomme aujourd’hui des variables que le designer doit chercher lui-même dans le tableau. Le seul bouton qui les montre est en panne, car il confond la clé Figma d’une variable et son identifiant.",
+      "prio": 1,
+      "dependances": [],
+      "complexite": "m",
+      "raisonComplexite": "Trois familles de cartes et 39 genres de constats de structure à relier par une seule règle. Le tableau apprend une vue de plus. Aucune écriture dans Figma ne change.",
+      "coutHumain": "Le mainteneur valide une maquette, puis essaie le plugin dans Figma. Le designer n’a rien à régler.",
+      "porteur": "mainteneur",
+      "promesse": "C",
+      "points": [
+        {
+          "chemin": "packages/plugin-architect/src/indexation.ts",
+          "action": "modifier",
+          "quoi": "Retrouver une variable par sa clé Figma comme par son identifiant."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/ui/tokens/designation.ts",
+          "action": "créer",
+          "quoi": "Dire ce que chaque carte désigne : des variables avec leurs modes, ou un dossier."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/ui/tokens/lienVersLeTableau.ts",
+          "action": "créer",
+          "quoi": "Donner le même bouton à toutes les cartes et retenir la carte montrée."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/ui/table.ts",
+          "action": "modifier",
+          "quoi": "Montrer la vue d’un constat, avec ses lignes et ses cases en avant."
+        },
+        {
+          "chemin": "packages/kit/src/controles/integrite.ts",
+          "action": "modifier",
+          "quoi": "Joindre au constat la clé des variables qu’il juge."
+        }
+      ],
+      "criteresDeFin": [
+        "Chaque genre de constat, de correction et de carte de noms a une désignation, ou une raison écrite de ne pas en avoir ; un genre ajouté sans l’une ni l’autre fait échouer un test.",
+        "Le bouton montre la bonne variable quand sa clé Figma diffère de son identifiant.",
+        "La croix rend la collection, le groupe, la recherche et les filtres d’avant.",
+        "La liste des constats ne change ni de contenu ni de position pendant le geste."
+      ],
+      "risques": [
+        "P58 modifie les mêmes fichiers de lecture des constats : un lot de P60 qui les touche attend que celui de P58 soit commité.",
+        "Une carte peut réunir plusieurs centaines de variables : la vue doit rester aussi rapide que le tableau actuel."
+      ],
+      "prioDuMainteneur": {
+        "prio": 1,
+        "raison": "Relier chaque constat au tableau, à la demande du mainteneur."
+      }
     }
   ]
 }
