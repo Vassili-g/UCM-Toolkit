@@ -6,36 +6,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   GENRE_HORS_DU_GROUPE, controlerLaStructure, controlerLeCatalogue, controlerLesAliasDesComposants, controlerLesCouleursTransparentes, controlerLesEspaces,
-  controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, controlerLesStyles, controlerLIntegriteUcm,
+  controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, controlerLIntegriteUcm,
   type CatalogueDeReference, type Constat, type ReleveDeComposant, type StyleLocalLu,
 } from '@ucm-kit/core/controles';
 import { cranDeLaVariable, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import type { TypeDeVariable, ValeurSource, VariableRelevee } from '../src/modele';
-import { catalogueDuFichier } from '../src/catalogue';
+import type { ValeurSource } from '../src/modele';
 import { indexer, type Index } from '../src/indexation';
 import { GENRES_DECLARES, genreDe, type GenreDeConstat } from '../src/ui/structure/lecture';
-import { designationDesConstats, type Issue, type VariableDesignee } from '../src/ui/tokens/designation';
-import { NIVEAUX, ombresDesNiveaux } from '../../kit/tests/ombresDeQuatreNiveaux';
+import { designationDesConstats, type Issue } from '../src/ui/tokens/designation';
+import { BLEU, CRANS, ECRITURE, aucune, horsDuGroupe, lire, neuve, poser, variables, vue, type Monde } from './aides/designations';
 import { alias, constructeur, couleur, nombre, texte } from './fixtures';
 
-type Monde = ReturnType<typeof constructeur>;
-
-const BLEU = couleur('#336699');
-const CRANS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
-const ECRITURE = { groupes: { casse: 'minuscules', separateur: 'tiret' }, variables: { casse: 'minuscules', separateur: 'tiret' } } as const;
-
-/** L'identifiant d'une variable est `<collection>/<nom>`, sa clé `cle-<identifiant>`, l'identifiant d'un mode `<collection>:<nom>`. */
-function poser(c: Monde, collection: string, nom: string, valeurs: Record<string, ValeurSource>, type: TypeDeVariable = 'COLOR', options: Partial<VariableRelevee> = {}) {
-  return c.variable(`${collection}/${nom}`, collection, nom, type, valeurs, options);
-}
-
-const vue = (collection: string, nom: string, ...modes: string[]): VariableDesignee =>
-  ({ id: `${collection}/${nom}`, collection, nom, modes: modes.map((mode) => `${collection}:${mode}`) });
-const neuve = (collection: string, nom: string): VariableDesignee => ({ id: null, collection, nom, modes: [] });
-const variables = (...designees: VariableDesignee[]): Issue => ({ sorte: 'variables', variables: designees });
 const dossier = (collection: string, groupe: string[], ...modes: string[]): Issue =>
   ({ sorte: 'dossier', collection, groupe, modes: modes.map((mode) => `${collection}:${mode}`) });
-const aucune = (raison: 'style-sans-variable' | 'introuvable' | 'sans-carte'): Issue => ({ sorte: 'aucune', raison });
 
 /** Les identifiants de collection portent des « : » et l'un est le début d'un autre, comme ceux de Figma. */
 const THEME = 'C:1';
@@ -80,11 +63,6 @@ function libre(): Monde {
   return c;
 }
 
-function lire(c: Monde, architecture: 'ucm' | 'libre' = 'ucm'): { index: Index; catalogue: CatalogueDeReference } {
-  const releve = c.releve();
-  return { index: indexer(releve), catalogue: catalogueDuFichier(releve, architecture) };
-}
-
 /** Les constats d'un genre, ceux dont les faits portent `faits`. */
 function choisis(constats: readonly Constat[], genre: GenreDeConstat, faits: Record<string, string> = {}): Constat[] {
   return constats.filter((constat) => genreDe(constat) === genre && Object.entries(faits).every(([nom, valeur]) => constat.faits[nom] === valeur));
@@ -123,24 +101,6 @@ const COMPOSANT: ReleveDeComposant = {
   ], variants: [], lecture: { layersLus: 0, layersNonLus: 0, variantsNonLus: [], manquees: [] }, espaceDeCouleur: 'srgb',
 };
 
-/** Le champ de style d'un niveau d'ombre lié au groupe d'un autre : les variables de `ombresDesNiveaux`, sous l'identifiant `id-<clé>`. */
-function champHorsDuGroupe(): Cas {
-  const c = constructeur('Library');
-  c.collection('c:relief', 'Relief', ['jour', 'nuit']);
-  c.collection('c:teinte', 'Teinte', ['m']);
-  for (const [rang, niveau] of NIVEAUX.entries()) {
-    for (const champ of ['decalage-x', 'decalage-y', 'flou', 'etalement']) {
-      const valeur = nombre((rang + 1) * 2);
-      c.variable(`id-${niveau}-${champ}`, 'c:relief', `ombres/${niveau}/${champ}`, 'FLOAT', { jour: valeur, nuit: valeur }, { cle: `${niveau}-${champ}`, portees: ['EFFECT_FLOAT'] });
-    }
-  }
-  c.variable('id-voile', 'c:teinte', 'voile', 'COLOR', { m: couleur('#000000', 0.2) }, { cle: 'voile', portees: ['EFFECT_COLOR'] });
-  const { index, catalogue } = lire(c, 'libre');
-  const constats = controlerLesStyles({ styles: ombresDesNiveaux(catalogue), catalogue, architecture: 'libre' });
-  const designee = (niveau: string): VariableDesignee => ({ id: `id-${niveau}-etalement`, collection: 'c:relief', nom: `ombres/${niveau}/etalement`, modes: [] });
-  return { index, constats: choisis(constats, GENRE_HORS_DU_GROUPE), attendu: variables(designee('n1'), designee('n4')) };
-}
-
 /** Un fichier UCM dont `brands` lie `primary` à la palette `cobalt` de `primitives`, sauf les cellules de `sauf`. */
 function liens(sauf: { absentes?: string[]; sansValeur?: string[]; fausse?: string; cobaltSans?: string } = {}): Monde {
   const c = constructeur('Liens');
@@ -167,7 +127,7 @@ const CAS: Readonly<Record<GenreDeConstat, () => Cas>> = {
     const liee = { champ: 'fontSize', variable: { id: 'v', cle: 'cle-v', nom: 'taille', collection: 'Mode', type: 'FLOAT' as const, distante: false } };
     return styles('jeux-identiques', ['A/titre', 'B/titre'].map((nom) => styleDeTexte(nom, { liees: ['fontSize'], liaisons: [liee], taille: 12, famille: 'Inter', graisse: 'Bold', interligne: { unite: 'AUTO' }, espacement: { unite: 'PERCENT', valeur: 0 }, espacementDesParagraphes: 0, retraitDesParagraphes: 0 })));
   },
-  [GENRE_HORS_DU_GROUPE]: champHorsDuGroupe,
+  [GENRE_HORS_DU_GROUPE]: horsDuGroupe,
   'style-hors-du-jeu': () => styles('style-hors-du-jeu', [styleDeTexte('A/titre', { taille: 12 }), styleDeTexte('B/titre', { taille: 14 })]),
   'vocabulaire-du-nom': () => {
     const c = ucm();

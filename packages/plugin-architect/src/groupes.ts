@@ -109,8 +109,12 @@ export function lignesVisibles(arbres: readonly NoeudDeGroupe[], replies: Readon
   return lignes;
 }
 
+/** Les clés de la collection et de chaque groupe du chemin, ce groupe compris. */
+export function clesDuChemin(collection: string, segments: readonly string[]): string[] {
+  return Array.from({ length: segments.length + 1 }, (_, profondeur) => cleDeGroupe(collection, segments.slice(0, profondeur)));
+}
+
 /** Les clés de la collection et des groupes ancêtres d'une variable dans `collection`, pour les déplier. */
 export function clesDesAncetres(variable: VariableRelevee, collection: string = variable.collection): string[] {
-  const segments = segmentsDeGroupe(variable.nom);
-  return Array.from({ length: segments.length + 1 }, (_, profondeur) => cleDeGroupe(collection, segments.slice(0, profondeur)));
+  return clesDuChemin(collection, segmentsDeGroupe(variable.nom));
 }

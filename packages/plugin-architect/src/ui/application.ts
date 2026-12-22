@@ -3,7 +3,7 @@
  * zones reçoivent l'application entière ; elles lisent l'état et appellent un
  * geste, sans modifier l'état elles-mêmes.
  */
-import { clesDesAncetres, segmentsDeGroupe, type NoeudDeGroupe } from '../groupes';
+import { clesDesAncetres, clesDuChemin, segmentsDeGroupe, type NoeudDeGroupe } from '../groupes';
 import { identifiantDe } from '../indexation';
 import { TAILLE_COMPOSANT_PANNEAU_OUVERT, TAILLE_ETROITE, type Disposition } from '../fenetre';
 import type { Preferences } from '../preferences';
@@ -13,9 +13,11 @@ import type { IntentionDAnalyse } from '../messages/analyse';
 import type { Constat } from '../messages/commun';
 import type { MessageDeRapport } from '../messages/rapport';
 import { analyseApplicable, selectionPermise, calculEnCours, noterLEnvoi, noterLaDemandeDAnalyse, demandeDAnalyseEnCours, selectionSurLAnalyse } from './composant/analyse';
-import { FILTRES_PAR_DEFAUT, passeLesFiltres, type Etat, type Filtres } from './etat';
+import { FILTRES_PAR_DEFAUT, passeLesFiltres, type Etat, type Filtres, type Position } from './etat';
 import { PREFIXE_TERME, retenirLesFormes } from './recherche/requete';
 import { versSandbox } from './pont';
+import type { Designation } from './tokens/designation';
+import { lieuDeDesignation } from './vueDuConstat';
 
 /** Les zones de l'écran, rendues séparément. */
 export type Zone = 'barre' | 'arbre' | 'table' | 'fiche' | 'vue' | 'pied';
@@ -59,6 +61,10 @@ export interface Application {
   fermerLaFiche(): void;
   /** Montre la variable, désignée par son identifiant ou sa clé Figma, dans le tableau ; les filtres qui la masquent reviennent à leur défaut. */
   suivre(variable: string): void;
+  /** Montre dans le tableau ce que désigne la carte d'un constat ; rappeler la même carte ferme la vue. */
+  voir(carte: string, designation: Designation): void;
+  /** Rend le lieu, la recherche et les filtres d'avant la vue ; la fiche reste telle quelle. */
+  fermerLaVue(): void;
   ouvrirGroupe(collection: string, segments: readonly string[]): void;
   basculerRepli(cle: string): void;
   /** Replie toutes les sections de l'arbre, sauf celle qui est choisie et ses parents. */
@@ -168,6 +174,14 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
   };
   const toutes: readonly Zone[] = ['barre', 'arbre', 'table', 'fiche', 'vue', 'pied'];
 
+  const zonesDeLaVue: readonly Zone[] = ['arbre', 'table', 'fiche', 'vue'];
+  /** Ferme la vue avant une recherche : la collection et le dossier sous la recherche redeviennent ceux d'avant, les filtres courants restent. */
+  const quitterLaVuePourChercher = (): Position => {
+    const { vue, position } = etat;
+    etat.vue = null;
+    return vue ? { ...position, collection: vue.avant.collection, groupe: vue.avant.groupe } : position;
+  };
+
   const app: Application = {
     etat,
     renommages: { de: () => undefined, cible: () => null, ouvrir: () => {} },
@@ -197,16 +211,42 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       const id = etat.index ? identifiantDe(etat.index, cible) : undefined;
       const variable = id === undefined ? undefined : etat.index!.variables.get(id);
       if (!variable) {
+        etat.vue = null;
         etat.position = { ...etat.position, inspectee: cible };
         app.rendre();
         return;
       }
       for (const cle of clesDesAncetres(variable)) etat.replies.delete(cle);
+      etat.vue = null;
       etat.position = { ...etat.position, collection: variable.collection, groupe: segmentsDeGroupe(variable.nom), recherche: '', filtres: filtresQuiMontrent(etat, variable), inspectee: variable.id };
       app.rendre();
       branchements().montrerDansLaTable(variable.id);
     },
+    voir(carte, designation) {
+      if (etat.vue?.carte === carte) {
+        app.fermerLaVue();
+        return;
+      }
+      const { index } = etat;
+      if (!index) return;
+      const { collection, groupe } = lieuDeDesignation(designation, index);
+      etat.vue = { carte, designation, avant: etat.vue?.avant ?? etat.position };
+      etat.position = { collection, groupe, recherche: '', filtres: FILTRES_PAR_DEFAUT, inspectee: null };
+      app.rechercheParLien = false;
+      for (const cle of clesDuChemin(collection, groupe)) etat.replies.delete(cle);
+      app.rendre(zonesDeLaVue);
+      const presente = designation.sorte === 'variables' ? designation.variables.find(({ id }) => id !== null)?.id : undefined;
+      if (presente) branchements().montrerDansLaTable(presente);
+    },
+    fermerLaVue() {
+      const { vue } = etat;
+      if (!vue) return;
+      etat.vue = null;
+      etat.position = { ...vue.avant, inspectee: etat.position.inspectee };
+      app.rendre(zonesDeLaVue);
+    },
     ouvrirGroupe(collection, segments) {
+      etat.vue = null;
       etat.position = { ...etat.position, collection, groupe: [...segments], recherche: '' };
       etat.filtreDeLaBarre = true;
       app.rendre(['barre', 'arbre', 'table', 'vue', 'pied']);
@@ -249,12 +289,12 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
     },
     rechercher(texte) {
       app.rechercheParLien = false;
-      etat.position = { ...etat.position, recherche: texte };
+      etat.position = { ...quitterLaVuePourChercher(), recherche: texte };
       app.rendre(['arbre', 'table', 'vue', 'pied']);
     },
     rechercherParLien(texte) {
       app.rechercheParLien = true;
-      etat.position = { ...etat.position, recherche: texte, inspectee: null };
+      etat.position = { ...quitterLaVuePourChercher(), recherche: texte, inspectee: null };
       app.rendre();
     },
     rechercherLeTerme(mot, formes) {

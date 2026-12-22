@@ -20,6 +20,8 @@ import { PREFERENCES_PAR_DEFAUT, type Preferences } from '../preferences';
 import { creerResolveur, type Contexte, type Resolveur } from '../resolution';
 import { variablesTrouvees } from './recherche/resultats';
 import type { IdDElement } from './textes/elements';
+import type { Designation } from './tokens/designation';
+import { designationAJour, lieuDeDesignation } from './vueDuConstat';
 
 /** L'image d'un sujet, gardée sous une URL de blob, et la zone qu'elle couvre dans la page. */
 export interface ApercuRecu {
@@ -81,6 +83,13 @@ export interface Position {
   readonly inspectee: string | null;
 }
 
+/** Ce qu'un constat montre dans le tableau : la carte qui l'a ouvert, et le lieu que sa fermeture rend. */
+export interface VueDuConstat {
+  readonly carte: string;
+  readonly designation: Designation;
+  readonly avant: Position;
+}
+
 export type Lecture =
   | { readonly statut: 'attente' }
   | { readonly statut: 'en-cours'; readonly demande: number; readonly phase: string; readonly fait: number; readonly total: number }
@@ -101,6 +110,7 @@ export interface Etat {
   arbres: NoeudDeGroupe[];
   lecture: Lecture;
   position: Position;
+  vue: VueDuConstat | null;
   replies: Set<string>;
   contexte: Contexte;
   /**
@@ -138,6 +148,7 @@ export function etatInitial(): Etat {
     arbres: [],
     lecture: { statut: 'attente' },
     position: { collection: null, groupe: [], recherche: '', filtres: FILTRES_PAR_DEFAUT, inspectee: null },
+    vue: null,
     replies: new Set(),
     contexte: {},
     filtreDeLaBarre: false,
@@ -153,6 +164,33 @@ export function etatInitial(): Etat {
   };
 }
 
+/** La position que le relevé porte encore : sans sa collection, la première, et aucun groupe. */
+function positionValide(position: Position, index: Index): Position {
+  const collection = position.collection && index.collections.has(position.collection) ? position.collection : (index.releve.collections[0]?.id ?? null);
+  const inspectee = position.inspectee && index.variables.has(position.inspectee) ? position.inspectee : null;
+  return { ...position, collection, groupe: collection === position.collection ? position.groupe : [], inspectee };
+}
+
+/** Relit la position et la vue dans le relevé. Une vue qui ne montre plus rien se ferme sur le lieu d'avant, la fiche restant telle quelle. */
+function relireLaPosition(etat: Etat, index: Index): void {
+  const { vue } = etat;
+  const position = positionValide(etat.position, index);
+  if (!vue) {
+    etat.position = position;
+    return;
+  }
+  const avant = positionValide(vue.avant, index);
+  const designation = designationAJour(vue.designation, index);
+  if (!designation) {
+    etat.vue = null;
+    etat.position = { ...avant, inspectee: position.inspectee };
+    return;
+  }
+  const { collection, groupe } = lieuDeDesignation(designation, index);
+  etat.vue = { ...vue, designation, avant };
+  etat.position = { ...position, collection, groupe };
+}
+
 /**
  * Pose un relevé. La navigation garde sa collection, son groupe et le token
  * inspecté quand ils existent encore ; sinon elle ouvre la première collection.
@@ -166,10 +204,8 @@ export function poserReleve(etat: Etat, releve: Releve, original = true): void {
   etat.arbres = releve.collections.map((collection) => arbreDeCollection(collection, index.variables));
   const garderContexte = (contexte: Contexte): Contexte => Object.fromEntries(Object.entries(contexte).filter(([famille, mode]) => modesDeFamille(index, famille).some((candidat) => candidat.mode.id === mode)));
   etat.contexte = garderContexte(etat.contexte);
-  const { position } = etat;
-  const collection = position.collection && index.collections.has(position.collection) ? position.collection : (releve.collections[0]?.id ?? null);
-  const inspectee = position.inspectee && index.variables.has(position.inspectee) ? position.inspectee : null;
-  etat.position = { ...position, collection, groupe: collection === position.collection ? position.groupe : [], inspectee };
+  relireLaPosition(etat, index);
+  const { collection } = etat.position;
   // À la première lecture, l'arbre montre les collections et les groupes de premier niveau de la collection ouverte.
   if (etat.replies.size === 0) {
     for (const arbre of etat.arbres) {
@@ -202,13 +238,20 @@ function texteCherche(etat: Etat, variable: VariableRelevee, valeur: (id: string
 }
 
 /**
- * Les variables affichées : toute la collection, un groupe et ses
+ * Les variables affichées : les variables désignées d'une vue en liste, dans
+ * l'ordre de la désignation, toute la collection, un groupe et ses
  * descendants, ou, pendant une recherche (texte, `terme:` ou `vise:`), toutes
  * les collections.
  */
 export function variablesAffichees(etat: Etat, valeur: (id: string) => string): VariableRelevee[] {
-  const { index, position } = etat;
+  const { index, position, vue } = etat;
   if (!index) return [];
+  if (vue?.designation.sorte === 'variables' && lieuDeDesignation(vue.designation, index).liste) {
+    return vue.designation.variables.flatMap(({ id }) => {
+      const variable = id === null ? undefined : index.variables.get(id);
+      return variable && passeLesFiltres(etat, variable) ? [variable] : [];
+    });
+  }
   if (position.recherche.trim()) return variablesTrouvees(index, position.recherche, (variable) => passeLesFiltres(etat, variable), (variable) => texteCherche(etat, variable, valeur));
   const collection = position.collection ? index.collections.get(position.collection) : undefined;
   if (!collection) return [];
@@ -222,8 +265,12 @@ export function variablesAffichees(etat: Etat, valeur: (id: string) => string): 
   return liste;
 }
 
-/** La collection qui filtre la barre latérale : celle que l'arbre a choisie, hors recherche et tant que la croix de la puce n'a pas retiré le filtre. */
+/**
+ * La collection qui filtre la barre latérale : celle que l'arbre a choisie, hors recherche et tant que la croix de la puce n'a pas retiré
+ * le filtre. Pendant une vue, elle se lit sur le lieu d'avant : ouvrir un constat ne change pas la liste des constats.
+ */
 export function collectionDuFiltre(etat: Etat): string | null {
-  if (!etat.filtreDeLaBarre || etat.position.recherche.trim() !== '') return null;
-  return etat.position.collection;
+  const choisie = etat.vue?.avant ?? etat.position;
+  if (!etat.filtreDeLaBarre || choisie.recherche.trim() !== '') return null;
+  return choisie.collection;
 }
