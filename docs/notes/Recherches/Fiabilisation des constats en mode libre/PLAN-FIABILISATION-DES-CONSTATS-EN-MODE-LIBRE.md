@@ -89,7 +89,7 @@ Ordre de passage : 3.1 d'abord, car il retire 61 faux constats et fixe les candi
   - Fichiers : `packages/kit/src/controles/styles.ts`, `packages/kit/src/controles/jeuxDeStyles.ts`, la Configuration de l'onglet Library. Dépend de : 5.1, 1.7, Q6. Agent : `implementeur-exigeant`.
 - [x] 5.3 (be404ff6) R13. Constat « à vérifier » quand des jeux de styles portent les mêmes liaisons.
   - Dépend de : 5.2. Agent : Codex, effort `medium`.
-- [ ] 5.4 (en cours) R14 (L11, venu de P56 le 21 décembre). Question dans le mode Tokens (Q11) quand un champ de style est lié au même chemin dans un groupe voisin de celui de ses autres champs : « Lier à {même chemin dans le groupe des autres champs} » prépare la liaison, « Garder » range l'écart parmi les gardés.
+- [x] 5.4 (d8db4bf4) R14 (L11, venu de P56 le 21 décembre). Question dans le mode Tokens (Q11) quand un champ de style est lié au même chemin dans un groupe voisin de celui de ses autres champs : « Lier à {même chemin dans le groupe des autres champs} » prépare la liaison, « Garder » range l'écart parmi les gardés.
   - Fichiers : `packages/kit/src/controles/styles.ts`, les questions de structure de `packages/plugin-architect/src/ui/structure/`. Dépend de : 5.2 (même fichier). Agent : `implementeur-exigeant`.
 
 ## Étape 6. Candidat du dossier de palette
