@@ -396,6 +396,33 @@ test('une palette à créer désigne le dossier de son groupe dans la collection
   assert.deepEqual(designationDesConstats(constats, index), dossier('U', ['success'], 'Mode'));
 });
 
+test('une rampe portée par `brands` et `utility` désigne la collection que le constat nomme, sinon rien', () => {
+  const c = theme(ROLES, {}, [300]);
+  rampe(c, 'U', 'primary/light', 'Mode');
+  const { index, catalogue } = lire(c);
+  const constats = choisis(integrite(catalogue), 'cran-absent', { rampe: 'primary/light' });
+  assert.deepEqual(designationDesConstats(constats, index), variables(neuve(BRANDS, 'primary/light/300')));
+  const sansCollection = constats.map((constat) => { const { cleDeCollection: _, ...faits } = constat.faits; return { ...constat, faits }; });
+  assert.deepEqual(designationDesConstats(sansCollection, index), aucune('introuvable'));
+  assert.deepEqual(designationDesConstats(constats.map((constat) => ({ ...constat, faits: { ...constat.faits, cleDeCollection: 'disparue' } })), index), aucune('introuvable'));
+});
+
+test('le dossier des couleurs de `primitives` se reconnaît sous l’écriture du fichier', () => {
+  const c = constructeur('Palettes en Colors');
+  c.collection(BRANDS, 'brands', ['Marque']);
+  c.collection('P', 'primitives', ['Mode']);
+  for (const mode of ['light', 'dark']) {
+    for (const cran of CRANS) {
+      if (`${mode}/${cran}` !== 'dark/700') poser(c, 'P', `Colors/cobalt/${mode}/${cran}`, { Mode: BLEU });
+      poser(c, BRANDS, `primary/${mode}/${cran}`, `${mode}/${cran}` === 'dark/700' ? {} : { Marque: alias(`P/Colors/cobalt/${mode}/${cran}`) });
+    }
+  }
+  const { index, catalogue } = lire(c);
+  const constats = choisis(integrite(catalogue), 'rampe-a-completer', { palette: 'cobalt' });
+  assert.ok(constats.length > 0, 'le contrôle du kit ne rend aucune palette à compléter');
+  assert.deepEqual(designationDesConstats(constats, index), dossier('P', ['Colors', 'cobalt']));
+});
+
 // ---------- La réunion et les cas limites ----------
 
 const sansValeur = (c: Monde): Constat[] => choisis(controlerLesGenresPhysiques(lire(c, 'libre').catalogue), 'sans-valeur-en-mode');
@@ -473,6 +500,22 @@ test('sans identifiant, deux modes de même nom ne désignent aucun mode', () =>
   const { idDuMode: _, ...sansIdentifiant } = constat.faits;
   assert.deepEqual(designationDesConstats([constat], homonymes), variables(vue('M', 'a', 'Dark')));
   assert.deepEqual(designationDesConstats([{ ...constat, faits: sansIdentifiant }], homonymes), variables(vue('M', 'a')));
+});
+
+test('un alias de composant garde son mode quand deux modes portent le même nom', () => {
+  const c = ucm();
+  poser(c, 'P', 'Dimension/20', { Mode: nombre(20) }, 'FLOAT');
+  poser(c, 'L', 'Sizing/5', { Mode: alias('P/Dimension/20') }, 'FLOAT');
+  c.collection('K2', 'components', ['Compact', 'Large']);
+  poser(c, 'K2', 'Button/size/height', { Compact: alias('P/Dimension/20'), Large: alias('L/Sizing/5') }, 'FLOAT');
+  const { catalogue } = lire(c);
+  const [constat] = controlerLesAliasDesComposants(catalogue);
+  assert.ok(constat);
+  const releve = c.releve();
+  const homonymes = indexer({ ...releve, collections: releve.collections.map((collection) => (collection.id === 'K2'
+    ? { ...collection, modes: collection.modes.map((mode) => ({ ...mode, nom: 'Compact' })) } : collection)) });
+  const memeNom = { ...constat, faits: { ...constat.faits, mode: 'Compact' } };
+  assert.deepEqual(designationDesConstats([memeNom], homonymes), variables(vue('K2', 'Button/size/height', 'Compact')));
 });
 
 test('la variable d’une library se désigne par sa clé', () => {

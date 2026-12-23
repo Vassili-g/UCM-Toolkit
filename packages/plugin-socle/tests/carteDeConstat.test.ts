@@ -25,7 +25,7 @@ import {
   type JeuDeMention,
   type Mention,
 } from '@ucm-kit/core/referentiel';
-import { boutonsDAction, creerCarteDeConstat, figerLesReponses, poserAvantLesActions, type GestesDeCarte, type TextesDeCarte } from '../src/ui/CarteDeConstat';
+import { boutonsDAction, creerCarteDeConstat, figerLesReponses, marquerLaCarteMontree, poserAvantLesActions, poserLaBascule, type GestesDeCarte, type TextesDeCarte } from '../src/ui/CarteDeConstat';
 import { feuilleDuLangage } from '../lois/styles';
 import { comme, poserLeDom, textes, type ElementDeTest } from './aides/domDeTest';
 
@@ -691,4 +691,68 @@ test('une réponse tirée dessine son encart de valeurs après les réponses, et
   assert.equal(caseDeLigne.disabled, false);
   caseDeLigne.clic();
   assert.deepEqual(cochees, [['l', false]]);
+});
+
+// ---------- La bascule de la tête et la carte montrée (P60, lot 5.1) ----------
+
+const VOIR = { id: 'voir', libelle: 'Voir', signe: 'voir-dans-le-tableau', nomAccessible: 'Voir primary/ring dans le tableau', enfoncee: false };
+const AVEC_BASCULE: CarteDeConstat = { id: 'bascule', tete: { gravite: 'corriger' }, meta: '3 lignes', ou: [], quoi: [mots('Une phrase.')], actions: [VOIR] };
+
+test('une bascule se pose au bout de la tête, sans rangée d’actions', () => {
+  const appuis: string[] = [];
+  const racine = creer(AVEC_BASCULE, { action: (id) => appuis.push(id) });
+  const tete = racine.querySelector('.carte-constat-tete')!;
+  assert.deepEqual(classesDesEnfants(tete), ['gravite', 'carte-constat-meta', 'carte-constat-bascule']);
+  assert.equal(racine.querySelector('.carte-constat-actions'), null);
+  const bascule = tete.querySelector('.carte-constat-bascule')!;
+  assert.equal(bascule.getAttribute('aria-pressed'), 'false');
+  assert.equal(bascule.getAttribute('aria-label'), 'Voir primary/ring dans le tableau');
+  assert.equal(bascule.textContent, 'Voir');
+  assert.equal(bascule.querySelector('svg')!.getAttribute('width'), '14');
+  assert.equal(racine.classes.has('carte-constat-montree'), false);
+  assert.deepEqual(boutonsDAction(racine as unknown as ParentNode), []);
+  bascule.clic();
+  assert.deepEqual(appuis, ['voir']);
+  assert.equal(bascule.getAttribute('aria-pressed'), 'false', 'le plugin change l’état, pas l’appui');
+});
+
+test('les autres actions restent dans leur rangée, et une bascule inactive ne répond pas', () => {
+  const appuis: string[] = [];
+  const racine = creer({ ...AVEC_BASCULE, actions: [{ ...VOIR, inactive: true }, { id: 'ignorer', libelle: 'Ignorer' }] }, { action: (id) => appuis.push(id) });
+  assert.deepEqual(textes(racine.querySelectorAll('.carte-constat-actions > button')), ['Ignorer']);
+  const bascule = racine.querySelector('.carte-constat-bascule')!;
+  assert.equal(bascule.disabled, true);
+  bascule.clic();
+  assert.deepEqual(appuis, []);
+});
+
+test('une carte dessinée enfoncée est montrée, et `marquerLaCarteMontree` la bascule sans la redessiner', () => {
+  const racine = creer({ ...AVEC_BASCULE, actions: [{ ...VOIR, enfoncee: true }] });
+  const bascule = racine.querySelector('.carte-constat-bascule')!;
+  assert.equal(racine.classes.has('carte-constat-montree'), true);
+  assert.equal(bascule.getAttribute('aria-pressed'), 'true');
+  marquerLaCarteMontree(racine as unknown as HTMLElement, false);
+  assert.equal(racine.classes.has('carte-constat-montree'), false);
+  assert.equal(bascule.getAttribute('aria-pressed'), 'false');
+  marquerLaCarteMontree(racine as unknown as HTMLElement, true);
+  assert.equal(racine.classes.has('carte-constat-montree'), true);
+  assert.equal(bascule.getAttribute('aria-pressed'), 'true');
+  assert.equal(racine.querySelector('.carte-constat-bascule'), bascule, 'le même bouton');
+});
+
+test('une bascule passe avant la mention d’origine d’une tête', () => {
+  const tete = comme(document.createElement('div'));
+  const titre = comme(document.createElement('span'));
+  const origine = comme(document.createElement('span'));
+  origine.className = 'origine';
+  tete.append(titre, origine);
+  const bascule = comme(poserLaBascule(tete as unknown as HTMLElement, VOIR, () => {}));
+  assert.deepEqual(tete.children, [titre, bascule, origine]);
+});
+
+test('la feuille du langage cerne la carte montrée sans toucher à son liseré gauche', () => {
+  const regle = /\.carte-constat\.carte-constat-montree \{([^}]*)\}/.exec(feuilleDuLangage())?.[1] ?? '';
+  assert.match(regle, /box-shadow: inset 0 0 0 1px var\(--texte-marque\)/);
+  assert.match(regle, /border-top-color: var\(--texte-marque\)/);
+  assert.doesNotMatch(regle, /border-color|border-left/);
 });

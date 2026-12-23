@@ -4,7 +4,8 @@
  * encart ou une rangée d'actions. Les classes `carte-constat-*` viennent de `langage.css`.
  *
  * Six places, dans cet ordre : la tête, la ligne Où (le contexte), le quoi et la conséquence, l'encart, le geste, les actions. Une place
- * sans donnée n'est pas posée et ne laisse aucun écart. Les écarts sont ceux du socle (`langage.css`).
+ * sans donnée n'est pas posée et ne laisse aucun écart. Les écarts sont ceux du socle (`langage.css`). Une action qui porte `enfoncee`
+ * est une bascule : elle se pose dans la tête.
  *
  * La carte n'a pas d'état à elle : une case, un choix ou une action rappellent le plugin par `GestesDeCarte`, qui range l'état et
  * redessine. Seul l'état d'affichage suit sur place : la case d'en-tête d'un encart, partielle quand les lignes diffèrent, et la
@@ -16,7 +17,7 @@ import { createButton } from './Button';
 import { creerEncartsDeCarte, tientEnColonnes, type MesureDeEncart } from './EncartDeCarte';
 import { creerListeDeMention, creerMention, creerSigneDeMention } from './Mention';
 import { rendreLesMorceaux } from './Morceaux';
-import { glypheDe } from './Signe';
+import { creerSvgDuSigne, glypheDe } from './Signe';
 
 /** Ce que le designer fait sur une carte. Chaque rappel est facultatif : une carte sans case n'appelle ni `ligneCochee` ni `toutesCochees`. */
 export interface GestesDeCarte {
@@ -58,6 +59,34 @@ const SIGNE_DE_LETAT: Readonly<Record<'appliquee' | 'annulee' | 'plus-tard' | 'g
   'plus-tard': 'plus-tard',
 };
 
+const estUneBascule = (action: ActionDeCarte): boolean => action.enfoncee !== undefined;
+
+/**
+ * Pose la bascule d'une carte à droite de `tete`, avant la mention d'origine (`.origine`) quand la tête en porte une. L'appui ne change
+ * pas l'état du bouton : le plugin le pose par `marquerLaCarteMontree`, ou redessine la carte.
+ */
+export function poserLaBascule(tete: HTMLElement, action: ActionDeCarte, surAppui: () => void): HTMLButtonElement {
+  const bascule = document.createElement('button');
+  bascule.type = 'button';
+  bascule.className = 'carte-constat-bascule';
+  bascule.setAttribute('aria-pressed', String(action.enfoncee === true));
+  bascule.disabled = action.inactive === true;
+  if (action.nomAccessible !== undefined) bascule.setAttribute('aria-label', action.nomAccessible);
+  if (action.signe !== undefined) bascule.append(creerSvgDuSigne(action.signe, 14));
+  bascule.append(action.libelle);
+  bascule.addEventListener('click', surAppui);
+  const origine = Array.from(tete.children).find((enfant) => enfant.classList.contains('origine'));
+  if (origine) origine.before(bascule);
+  else tete.append(bascule);
+  return bascule;
+}
+
+/** Cerne la carte dont la vue est ouverte et enfonce sa bascule, ou retire les deux, sans redessiner la carte. */
+export function marquerLaCarteMontree(carte: HTMLElement, montree: boolean): void {
+  carte.classList.toggle('carte-constat-montree', montree);
+  carte.querySelector('.carte-constat-bascule')?.setAttribute('aria-pressed', String(montree));
+}
+
 /** Le mot neutre de la tête : le signe, puis le mot, à l'encre du texte. */
 function creerMotNeutre(signe: string, mot: string): HTMLElement {
   const element = document.createElement('span');
@@ -90,7 +119,7 @@ function graviteDe(carte: CarteDeConstat): TypeDAlerte | null {
   return carte.tete.gravite ?? null;
 }
 
-function creerTete(carte: CarteDeConstat, textes: TextesDeCarte): HTMLElement {
+function creerTete(carte: CarteDeConstat, gestes: GestesDeCarte, textes: TextesDeCarte): HTMLElement {
   const tete = document.createElement('div');
   tete.className = 'carte-constat-tete';
   const etat = carte.etat;
@@ -104,6 +133,8 @@ function creerTete(carte: CarteDeConstat, textes: TextesDeCarte): HTMLElement {
   }
   const meta = creerMeta(carte, textes);
   if (meta !== null) tete.append(meta);
+  const bascule = carte.actions?.find(estUneBascule);
+  if (bascule !== undefined) poserLaBascule(tete, bascule, () => gestes.action?.(bascule.id));
   return tete;
 }
 
@@ -117,10 +148,10 @@ function poserLeLisere(racine: HTMLElement, carte: CarteDeConstat): void {
 }
 
 /** La tête, puis la ligne Où et la liste que déplie une de ses mentions. */
-function creerContexte(carte: CarteDeConstat, textes: TextesDeCarte): HTMLElement {
+function creerContexte(carte: CarteDeConstat, gestes: GestesDeCarte, textes: TextesDeCarte): HTMLElement {
   const contexte = document.createElement('div');
   contexte.className = 'carte-constat-contexte';
-  contexte.append(creerTete(carte, textes));
+  contexte.append(creerTete(carte, gestes, textes));
   if (carte.ou.length === 0) return contexte;
   const ligne = document.createElement('div');
   ligne.className = 'carte-constat-ou';
@@ -231,7 +262,7 @@ function creerMenuDesActions(rares: readonly ActionDeCarte[], gestes: GestesDeCa
  * rares. L'ordre des données fixe celui des boutons texte et du menu.
  */
 function creerActions(carte: CarteDeConstat, gestes: GestesDeCarte, textes: TextesDeCarte): HTMLElement | null {
-  const actions = carte.actions ?? [];
+  const actions = (carte.actions ?? []).filter((a) => !estUneBascule(a));
   const rares = actions.filter((a) => a.rare === true && a.principale !== true);
   const visibles = [...actions.filter((a) => a.principale === true), ...actions.filter((a) => a.principale !== true && a.rare !== true)];
   if (visibles.length === 0 && rares.length === 0) return null;
@@ -288,7 +319,7 @@ export function creerCarteDeConstat(carte: CarteDeConstat, gestes: GestesDeCarte
   if (carte.etat === 'plus-tard' || carte.etat === 'ignoree') racine.classList.add('carte-constat-muette');
   if (carte.etat === 'perimee') racine.classList.add('carte-constat-perimee');
 
-  racine.append(creerContexte(carte, textes));
+  racine.append(creerContexte(carte, gestesDuRendu, textes));
   const quoi = creerQuoi(carte);
   if (quoi !== null) racine.append(quoi);
   if (carte.encart !== undefined) racine.append(...creerEncartsDeCarte(carte.encart, gestesDuRendu, textes, mesure));
@@ -297,6 +328,7 @@ export function creerCarteDeConstat(carte: CarteDeConstat, gestes: GestesDeCarte
   const actions = creerActions(carte, gestesDuRendu, textes);
   if (actions !== null) racine.append(actions);
   poserLaValidite();
+  if (carte.actions?.some((action) => action.enfoncee === true)) marquerLaCarteMontree(racine, true);
   return racine;
 }
 

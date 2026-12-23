@@ -9,7 +9,7 @@ import { SIGNES, TYPES_D_ALERTE, erreursDeCarte, objetsRepetes } from '@ucm-kit/
 // L'import de type met la source de la planche sous le contrôle de `npm run typecheck`.
 import type { montrerLaPlanche } from '../galerie/planche/contenu';
 import type { montrerLesCartes } from '../galerie/planche/cartes';
-import { ARCHETYPES, EPREUVES, ETATS, TETES } from '../galerie/planche/archetypes';
+import { ARCHETYPES, BASCULES, EPREUVES, ETATS, TETES } from '../galerie/planche/archetypes';
 
 const { construirePlanche } = require('../galerie/planche.cjs') as { construirePlanche: (racine: string) => void };
 
@@ -55,7 +55,8 @@ test('la galerie des cartes montre A1 à A18, les têtes, les états et les épr
   assert.equal(TETES.length, 8);
   assert.deepEqual(ETATS.map((e) => e.id), ['decochee', 'appliquee', 'annulee', 'plus-tard', 'perimee']);
   assert.equal(EPREUVES.length, 6);
-  const toutes = [...ARCHETYPES, ...TETES, ...ETATS, ...EPREUVES];
+  assert.deepEqual(BASCULES.map((b) => b.carte.actions?.map((a) => a.enfoncee)), [[false], [true]]);
+  const toutes = [...ARCHETYPES, ...TETES, ...ETATS, ...BASCULES, ...EPREUVES];
   assert.equal(new Set(toutes.map((c) => c.carte.id)).size, toutes.length, 'un identifiant par carte');
   for (const { id, carte } of toutes) {
     assert.deepEqual(erreursDeCarte(carte), [], id);

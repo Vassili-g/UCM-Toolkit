@@ -12,6 +12,7 @@
  */
 import type { Mention, SorteDeMention } from './mentions.js';
 import type { TypeDAlerte } from './signaux.js';
+import { SIGNES } from './signes.js';
 
 /**
  * Un morceau de phrase : du texte, un objet cité, ou un mot en gras (`medium` et `md` dans « UCM écrit `medium`, pas `md` »). `discret`
@@ -159,7 +160,10 @@ export interface EncartDeChamps {
 
 export type EncartDeCarte = EncartDeChamps | EncartDeValeurs | EncartDeChoix | EncartDeSaisie | EncartDeMesure | EncartDeListe | EncartDeRampe;
 
-/** `principale` : le bouton bordé, au plus un par carte. `rare` : la rangée sous « ⋯ ». */
+/**
+ * `principale` : le bouton bordé, au plus un par carte. `rare` : la rangée sous « ⋯ ». `enfoncee`, `true` ou `false`, fait de l’action une
+ * bascule : elle se pose à droite de la tête, hors de la rangée d’actions, au plus une par carte ; `true` marque aussi la carte comme montrée.
+ */
 export interface ActionDeCarte {
   id: string;
   libelle: string;
@@ -169,6 +173,9 @@ export interface ActionDeCarte {
   inactive?: boolean;
   /** Le nom que lit un lecteur d'écran quand le libellé seul ne dit pas sur quoi l'action porte. */
   nomAccessible?: string;
+  /** Un identifiant de `SIGNES`, dessiné devant le libellé d'une bascule. */
+  signe?: string;
+  enfoncee?: boolean;
 }
 
 export interface CarteDeConstat {
@@ -240,8 +247,9 @@ export function objetsRepetes(carte: CarteDeConstat): Mention[] {
 const identifiantsEnDouble = (ids: readonly string[]): string[] => [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
 
 /**
- * Les écarts d'une carte aux règles que le type ne dit pas : un seul bouton principal, jamais principal et rare, des identifiants
- * distincts, une réponse proposée qui existe, une seule ligne courante, des rangs de rampe dans la rampe. Vide : la carte est valide.
+ * Les écarts d'une carte aux règles que le type ne dit pas : un seul bouton principal, jamais principal et rare, une seule bascule, ni
+ * principale ni rare, un signe qui existe, des identifiants distincts, une réponse proposée qui existe, une seule ligne courante, des rangs
+ * de rampe dans la rampe. Vide : la carte est valide.
  */
 export function erreursDeCarte(carte: CarteDeConstat): string[] {
   const erreurs: string[] = [];
@@ -250,6 +258,10 @@ export function erreursDeCarte(carte: CarteDeConstat): string[] {
   if (principales > 1) erreurs.push(`actions : au plus une action principale, ${principales} trouvées`);
   for (const id of identifiantsEnDouble(actions.map((a) => a.id))) erreurs.push(`actions : l’identifiant « ${id} » est employé deux fois`);
   for (const a of actions) if (a.principale === true && a.rare === true) erreurs.push(`actions : « ${a.id} » est principale et rare`);
+  const bascules = actions.filter((a) => a.enfoncee !== undefined);
+  if (bascules.length > 1) erreurs.push(`actions : au plus une bascule, ${bascules.length} trouvées`);
+  for (const a of bascules) if (a.principale === true || a.rare === true) erreurs.push(`actions : « ${a.id} » est une bascule, ni principale ni rare`);
+  for (const a of actions) if (a.signe !== undefined && !SIGNES.some((signe) => signe.id === a.signe)) erreurs.push(`actions : le signe « ${a.signe} » n’existe pas`);
 
   const encart = carte.encart;
   const valeurs = encart?.forme === 'valeurs' ? encart : encart?.forme === 'choix' || encart?.forme === 'saisie' ? encart.effet : undefined;

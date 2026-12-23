@@ -99,9 +99,9 @@ test('les douze catégories du mode Tokens ont un signe dans rubrique-tokens', (
   assert.deepEqual([...propres, ...reprises].sort(), ['a-creer', 'couches', 'cran', 'mode', 'nom', 'rangement', 'rompue', 'scope', 'text-style', 'types', 'usage-effet', 'valeurs']);
 });
 
-test('la famille interface porte seize signes propres et reprend « différent » à écart', () => {
+test('la famille interface porte dix-sept signes propres et reprend « différent » à écart', () => {
   const propres = SIGNES.filter((signe) => signe.famille === 'interface').map((signe) => signe.id);
-  assert.deepEqual(propres, ['chevron', 'fermer', 'lien-externe', 'reglages', 'poignee', 'loupe', 'tout-replier', 'panneau-lateral', 'synchroniser', 'menu', 'ajouter', 'retirer', 'modifie', 'avant-apres', 'separateur', 'vide']);
+  assert.deepEqual(propres, ['chevron', 'fermer', 'lien-externe', 'reglages', 'poignee', 'loupe', 'tout-replier', 'panneau-lateral', 'synchroniser', 'menu', 'ajouter', 'retirer', 'modifie', 'avant-apres', 'separateur', 'vide', 'voir-dans-le-tableau']);
   assert.deepEqual(sansEmploi(REPRISES_DE_SIGNES.find((reprise) => reprise.famille === 'interface')?.reprend), [{ id: 'ecart', libelle: 'différent' }]);
   assert.equal(FAMILLES_DE_SIGNES.find((famille) => famille.id === 'interface')?.teinte, null);
 });
@@ -261,4 +261,11 @@ test('P52 : fichiers-produits et typescript sont dans la famille publication, av
   assert.equal(ts?.libelle, 'fichier TypeScript');
   assert.match(ts?.trace ?? '', /<text x="8.2" y="12.2" font-size="5.2" text-anchor="middle" font-weight="700">TS<\/text>/u);
   assert.ok(fichiers?.emploi && ts?.emploi);
+});
+
+test('voir-dans-le-tableau dessine un tableau dont une ligne est pleine, sans trait ajouté sur la ligne', () => {
+  const svg = svgDuSigne('voir-dans-le-tableau', 14);
+  assert.match(svg, /viewBox="0 0 16 16" width="14" height="14"/);
+  assert.match(svg, /<rect x="1\.75" y="2\.5" width="12\.5" height="11" rx="1\.5" fill="none" stroke="currentColor" stroke-width="1\.3"\/>/);
+  assert.match(svg, /<rect x="3\.6" y="7\.6" width="8\.8" height="2\.6" rx="0\.6" fill="currentColor" stroke="none"\/>/);
 });

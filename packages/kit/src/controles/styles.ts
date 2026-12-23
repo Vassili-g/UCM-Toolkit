@@ -406,7 +406,8 @@ function constatsDesLiaisons(style: StyleLocalLu, catalogue: CatalogueDeReferenc
       id, code: 'C96', type: 'corriger', famille: 'tokens', variants: [], layers: [],
       faits: { genre: 'style-lie-a-une-variable-perimee', style: style.nom, sorte: style.sorte, champ: liaison.champ,
         ...(effet === undefined ? {} : { effet }), ...(liee === null ? {} : { variable: liee.nom, collection: liee.collection }),
-        candidats: candidats.length, ...(champ === undefined ? {} : { avant: valeurLisible(champ.valeur) }),
+        candidats: candidats.length, ...(candidats.length === 0 ? {} : { cles: candidats.map(({ cle }) => cle).join('\n') }),
+        ...(champ === undefined ? {} : { avant: valeurLisible(champ.valeur) }),
       },
     };
     if (candidats.length !== 1 || catalogue === null || liee === null) return constat;

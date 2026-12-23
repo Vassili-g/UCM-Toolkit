@@ -41,6 +41,7 @@ test('une valeur différente garde la correction et montre les deux valeurs', ()
 test('deux noms lus locaux rendent deux candidats sans correction', () => {
   const [c] = juger([texte()], catalogue([locale(), locale({ cle: 'seconde', collection: 'bis' })]));
   assert.equal(c?.faits.candidats, 2);
+  assert.equal(c?.faits.cles, 'locale\nseconde');
   assert.equal(c?.correction, undefined);
 });
 

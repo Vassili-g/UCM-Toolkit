@@ -129,15 +129,15 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
 
 ## 5. Poser le bouton sur les cartes
 
-- [ ] 5.1 `implementeur` Donner un signe et un état enfoncé à une action de carte. Attend sur `main` les deux lots de l'étape 9 de P58, qui écrivent les mêmes fichiers du kit et du socle. Dépend de : 2.3.
+- [x] 5.1 (8bc54d6a5) Donner un signe et un état enfoncé à une action de carte. Attend sur `main` les deux lots de l'étape 9 de P58, qui écrivent les mêmes fichiers du kit et du socle. Dépend de : 2.3.
   - Fichiers : `packages/kit/src/referentiel/signes.ts`, `packages/kit/src/referentiel/carte.ts`, `packages/plugin-socle/src/ui/CarteDeConstat.ts`, `packages/plugin-socle/src/ui/langage.css`, et la planche du socle.
-  - [ ] 5.1a Ajouter le signe validé à la famille de signes `interface`, avec son emploi.
-  - [ ] 5.1b Ajouter `signe?: string` et `enfoncee?: boolean` à `ActionDeCarte`. Le socle dessine le signe, pose `aria-pressed` et range cette action à la place validée.
-  - [ ] 5.1c Ajouter la classe `carte-constat-montree`, qui trace le contour sans toucher au liseré de gravité.
-  - [ ] 5.1d Vérifier que les cartes de l'Exporter et de Palettes rendent le même DOM qu'avant.
-  - [ ] 5.1e Exporter du kit `canoniqueDuSegment` (`packages/kit/src/controles/integrite.ts`) et supprimer sa copie `canonique` de `packages/plugin-architect/src/ui/tokens/designation.ts`.
-  - [ ] 5.1f Publier la collection de la rampe dans `cran-absent` (`packages/kit/src/controles/integrite.ts`) `idDuMode` dans C20 (`packages/kit/src/controles/couche.ts`) et les clés des variables de même nom dans C96 (`candidats` n'en donne que le nombre), puis les lire dans la désignation. Sans eux, une rampe présente dans `brands` et `utility` reste `introuvable`, et deux modes de même nom laissent la variable sans mode.
-- [ ] 5.2 `implementeur-exigeant` Relier les constats, les cartes gardées et les cartes ignorées. Dépend de : 3.2, 4.2, 5.1.
+  - [x] 5.1a Ajouter le signe validé à la famille de signes `interface`, avec son emploi.
+  - [x] 5.1b Ajouter `signe?: string` et `enfoncee?: boolean` à `ActionDeCarte`. Le socle dessine le signe, pose `aria-pressed` et range cette action à la place validée.
+  - [x] 5.1c Ajouter la classe `carte-constat-montree`, qui trace le contour sans toucher au liseré de gravité.
+  - [x] 5.1d Vérifier que les cartes de l'Exporter et de Palettes rendent le même DOM qu'avant.
+  - [x] 5.1e Exporter du kit `canoniqueDuSegment` (`packages/kit/src/controles/integrite.ts`) et supprimer sa copie `canonique` de `packages/plugin-architect/src/ui/tokens/designation.ts`.
+  - [x] 5.1f Publier la collection de la rampe dans `cran-absent` (`packages/kit/src/controles/integrite.ts`) `idDuMode` dans C20 (`packages/kit/src/controles/couche.ts`) et les clés des variables de même nom dans C96 (`candidats` n'en donne que le nombre), puis les lire dans la désignation. Sans eux, une rampe présente dans `brands` et `utility` reste `introuvable`, et deux modes de même nom laissent la variable sans mode.
+- [ ] 5.2 (en cours : implementeur-exigeant) Relier les constats, les cartes gardées et les cartes ignorées. Dépend de : 3.2, 4.2, 5.1.
   - Fichiers : `packages/plugin-architect/src/ui/tokens/lienVersLeTableau.ts` (neuf), `packages/plugin-architect/src/ui/structure/aFaire.ts`, `packages/plugin-architect/src/ui/structure/carte.ts`, `packages/plugin-architect/src/ui/structure/index.ts`, `packages/plugin-architect/src/ui/index.ts`, `packages/plugin-architect/src/ui/textes/structure.ts`.
   - [ ] 5.2a Écrire `LienVersLeTableau` : le libellé et le nom accessible suivent la désignation (R10), l'annonce suit R11.
   - [ ] 5.2b Calculer la désignation à la création de la carte, pas à l'arrivée du message. Une carte hors de l'écran ne coûte rien.

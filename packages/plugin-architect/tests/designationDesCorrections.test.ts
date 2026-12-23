@@ -306,6 +306,19 @@ test('un style lié à une variable absente désigne la variable locale proposé
   assert.deepEqual(designationDuStyle(constats, index), variables(vue('Y', 'titre/taille')));
 });
 
+test('une liaison périmée que plusieurs variables de même nom peuvent reprendre les désigne toutes', () => {
+  const c = typo();
+  c.collection('Y2', 'Typo', ['Mobile']);
+  poser(c, 'Y2', 'titre/taille', { Mobile: nombre(14) }, 'FLOAT', { portees: ['FONT_SIZE'] });
+  const perime = style('Titre', { liees: ['fontSize'], taille: 14, liaisons: [lie('fontSize', 'perdue', 'titre/taille')] });
+  const { index, constats } = stylesLus([perime], c);
+  const perimes = duGenre(constats, 'style-lie-a-une-variable-perimee');
+  assert.equal(perimes[0]?.correction, undefined);
+  assert.deepEqual(designationDuStyle(perimes, index), variables(vue('Y', 'titre/taille'), vue('Y2', 'titre/taille')));
+  const sansCles = perimes.map((constat) => { const { cles: _, ...faits } = constat.faits; return { ...constat, faits }; });
+  assert.deepEqual(designationDuStyle(sansCles, index), aucune('style-sans-variable'));
+});
+
 test('un style associé à un mode désigne les variables proposées avec leur mode', () => {
   const { index, constats } = stylesLus(PAR_ECRAN);
   assert.deepEqual(designationDuStyle(duGenre(constats, 'style-du-mode'), index), variables(vue('Y', 'titre/taille', 'Mobile', 'Bureau'), vue('Y', 'titre/interligne', 'Mobile', 'Bureau')));
