@@ -155,16 +155,19 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
   - [x] 5.4b Poser le bouton sur les renommages, les questions et les noms publiés. Écarter des questions les variables des collections que Nomenclature n'analyse pas : `designationDUneQuestion` ne les reçoit pas encore. Vérifier qu'un terme de deux mots (`stress-test`) retrouve un segment écrit `StressTest`.
   - [x] 5.4c Remplacer la recherche textuelle de « Voir les N variables » (E6). Garder la recherche `terme:` de la fiche d'un terme.
   - [x] 5.4d Garder les noms verts des renommages cochés et leur lien vers la carte pendant une vue.
-- [ ] 5.5 (en cours : implementeur) Ajouter les états de galerie de la maquette et adapter les tests d'interface qui citent l'ancien bouton. Dépend de : 5.3, 5.4.
+- [x] 5.5 (eb41abdab, 66e0c7adb) Ajouter les états de galerie de la maquette et adapter les tests d'interface qui citent l'ancien bouton. Dépend de : 5.3, 5.4.
   - Fichiers : `packages/plugin-architect/galerie/etats/structure.cjs`, `packages/plugin-architect/galerie/etats/styles.cjs`, `packages/plugin-architect/galerie/etats/nomenclature.cjs`, `packages/plugin-architect/tests/interface/structure.test.mjs`, `packages/plugin-architect/galerie/etats/recherche.cjs`, `packages/plugin-architect/galerie/cadres.json`.
-  - [ ] 5.5a Réparer les états de galerie qui n'arrivent jamais à « prêt » : `t-questions-de-structure`, `t-couches-groupees`, `t-variables-manquantes` et `t-integrite-a-faire` cliquent une croix de filtre absente à l'ouverture.
-  - [ ] 5.5b Refaire `t-questions`, qui clique le lien supprimé « Voir les 2 variables », et ses citations dans `cadres.json`.
-  - [ ] 5.5c Donner aux noms fabriqués l'identité que Nomenclature écrit (`["variable", id]`) : les cartes de renommage de la galerie n'ont pas de bouton sans elle.
+  - [x] 5.5a Réparer les états de galerie qui n'arrivent jamais à « prêt » : `t-questions-de-structure`, `t-couches-groupees`, `t-variables-manquantes` et `t-integrite-a-faire` cliquent une croix de filtre absente à l'ouverture.
+  - [x] 5.5b Refaire `t-questions`, qui clique le lien supprimé « Voir les 2 variables », et ses citations dans `cadres.json`.
+  - [x] 5.5c Donner aux noms fabriqués l'identité que Nomenclature écrit (`["variable", id]`) : les cartes de renommage de la galerie n'ont pas de bouton sans elle.
+  - [x] 5.5d Défaut trouvé par ces états : le filtre de l'arbre cachait tous les renommages, et la table comme la fiche ne montraient aucun nom neuf. Trois lecteurs comparaient l'identité de Nomenclature à un identifiant Figma. Les données de la galerie écrivaient des identifiants Figma et cachaient le défaut.
 
 ## 6. Vérifier et livrer
 
-- [ ] 6.1 `implementeur` Mesurer le geste sur la galerie, dans Chromium : 10 000 variables, une carte de 800 variables. Le tableau répond en moins de 100 ms, et l'onglet Constats ne s'affiche pas plus lentement qu'avant P60. Un dépassement se corrige dans ce lot. Dépend de : 5.5.
-- [ ] 6.2 Conversation principale. Comparer chaque écran de la galerie à la maquette, puis chaque genre à la section 4 de la recherche. Dépend de : 5.5.
+- [x] 6.1 `implementeur` Mesurer le geste sur la galerie, dans Chromium : 10 000 variables, une carte de 800 variables. Le tableau répond en moins de 100 ms, et l'onglet Constats ne s'affiche pas plus lentement qu'avant P60. Un dépassement se corrige dans ce lot. Dépend de : 5.5.
+  - Mesure du 23 décembre 2026, médiane de 10 gestes : « Voir les 800 variables » s'ouvre en 29 ms (35 ms au plus) et se ferme en 20 ms ; « Voir la variable » s'ouvre en 16 ms. L'onglet Constats s'affiche en 391 ms, contre 798 ms avant P60.
+- [x] 6.2 Conversation principale. Comparer chaque écran de la galerie à la maquette, puis chaque genre à la section 4 de la recherche. Dépend de : 5.5.
+  - Les 11 écrans suivent la maquette ; la marge du bouton d'une carte de noms a été corrigée à 10 px. Les 41 genres ont un test qui vérifie la désignation de la section 4 (`packages/plugin-architect/tests/designation.test.ts`).
 - [ ] 6.3 Codex, session neuve, lecture seule. Chercher une carte qui montre la mauvaise variable, un mode faux, une vue qui ne rend pas le lieu d'avant. Chaque défaut confirmé reçoit un test. Dépend de : 6.1, 6.2.
 - [ ] 6.4 Conversation principale. Lancer `npm run agents:diff`, publier les paquets changés (skill `publier-paquets`), puis `npm run build:plugin -- architect`. Dépend de : 6.3.
 - [ ] 6.5 (mainteneur) Essayer le plugin dans Figma sur un fichier UCM et sur un fichier en structure libre. Dépend de : 6.4.

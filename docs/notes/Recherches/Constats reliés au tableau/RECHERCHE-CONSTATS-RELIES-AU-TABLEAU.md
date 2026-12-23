@@ -57,11 +57,11 @@ Règles communes :
 
 La vue suit une règle : montrer l'endroit où le designer agit. Les noms sont ceux de `GenreDeConstat` dans `packages/plugin-architect/src/ui/structure/lecture.ts`.
 
-### Constats de structure (40 genres)
+### Constats de structure (41 genres)
 
 | Genres | Désignation |
 |---|---|
-| `alias-supprime`, `library-inactive`, `sans-valeur-en-mode`, `valeur-vide`, `couleur-sans-alias`, `valeur-directe`, `couche`, `cran`, `rampe-autre-palette`, `branche-de-mode`, `alias-de-composant`, `lien-a-corriger` | La variable et le mode |
+| `alias-supprime`, `library-inactive`, `sans-valeur-en-mode`, `valeur-vide`, `couleur-sans-alias`, `valeur-directe`, `couche`, `cran`, `rampe-autre-palette`, `branche-de-mode`, `mode-croise`, `alias-de-composant`, `lien-a-corriger` | La variable et le mode |
 | `alias-attendu`, `texte-avec-espace` | La variable et chaque mode en écart |
 | `scopes`, `type`, `mal-rangee`, `variable-inconnue`, `vocabulaire-du-nom`, `couleur-transparente`, `nom-d-un-seul-cote`, `alias-entre-groupes` | La variable |
 | `doublons` | Les variables de même valeur et le mode |
