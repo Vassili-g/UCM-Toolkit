@@ -10,6 +10,9 @@
  * Au-delà de `SEUIL_DE_LISTE` cartes, la liste est virtuelle (`virtualisation.ts`) : une carte n'est créée qu'à son arrivée à l'écran,
  * d'après les réponses, les saisies et les attentes que ce module garde par clé de question. Un bilan, une réponse ou un refus repose
  * la liste et recrée les cartes visibles.
+ *
+ * La carte d'une question, saisie d'un autre terme comprise, porte le bouton qui montre ses variables dans le tableau
+ * (`tokens/lienVersLeTableau.ts`). Une règle reçue, un conflit, une ligne de réussite et « Plus tard » n'en ont pas.
  */
 import { creerIntertitre } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
@@ -36,10 +39,14 @@ import { TEXTES_TOKENS } from '../textes/tokens';
 import { creerHoteDeCartes, type CarteDeSection } from '../virtualisation';
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
 import { creerBoutonTexte as fabriquerBoutonTexte } from '../tokens/cochage';
+import { designationDUneQuestion } from '../tokens/designationDesNoms';
+import { cleDeNom, creerBasculeDeCarte, type AccesAuTableau, type BasculeDeCarte } from '../tokens/lienVersLeTableau';
 
 /** Une entrée de la liste : son élément, et ce que l'écran peut en faire. */
 interface Entree {
   readonly element: HTMLElement;
+  /** Le bouton vers le tableau, pour les cartes qui en ont un. Il n'écrit rien : `figer` ne le désactive pas. */
+  readonly bascule?: BasculeDeCarte;
   /** Désactive les boutons pendant qu'une demande est en vol. */
   figer(): void;
   /** `autre-terme` rend le focus au bouton qui a ouvert le champ. */
@@ -191,13 +198,15 @@ export interface ATrancher {
  * la liste ; la réponse acceptée à une demande de l'onglet réduit sa carte à
  * une ligne, qui disparaît au changement d'onglet.
  */
-export function monterATrancher(coquille: Coquille): ATrancher {
+export function monterATrancher(coquille: Coquille, tableau: AccesAuTableau | null = null): ATrancher {
   const { frontiere } = coquille;
   const panneau = coquille.panneaux.aTrancher;
   const questions = new Map<string, QuestionVue>();
   let plusTard: readonly QuestionVue[] = [];
   let autresPistes = 0;
   let renommages = 0;
+  /** Les collections que le dernier bilan dit analysées : une question ne désigne que leurs variables. */
+  let analysees: ReadonlySet<string> = new Set();
   let plusTardOuvert = false;
   let recues: readonly RegleRecue[] = [];
   /** Les clés affichées, dans l'ordre : une ligne de réussite retrouve ainsi la place de sa carte. */
@@ -246,6 +255,13 @@ export function monterATrancher(coquille: Coquille): ATrancher {
     return true;
   }
 
+  /** Le bouton d'une question : sa carte, et la tête qui le reçoit. */
+  function relierLaQuestion(question: QuestionVue, element: HTMLElement, tete: HTMLElement): BasculeDeCarte {
+    const bascule = creerBasculeDeCarte({ tableau, cle: cleDeNom(question.cle), carte: element, tete, designer: (index) => designationDUneQuestion(question, index, analysees) });
+    bascule.relier();
+    return bascule;
+  }
+
   function creerCarte(question: QuestionVue): Entree {
     const carte = carteDeQuestion(question);
     const element = document.createElement('div');
@@ -282,24 +298,21 @@ export function monterATrancher(coquille: Coquille): ATrancher {
       return fabriquerPied(gauche, [plusTardDeLaCarte]);
     }
 
+    let entete: HTMLElement;
     if (carte.forme === 'proposition') {
       element.classList.add('question-proposition');
-      const entete = document.createElement('div');
+      entete = document.createElement('div');
       entete.className = 'question-entete';
       entete.append(fabriquerTitreDeProposition(carte.titre));
       if (carte.ucm) entete.append(fabriquerOrigine(TEXTES.pastilleUcm));
       const detail = document.createElement('span');
       detail.className = 'meta';
       poserLeTexte(detail, carte.detail);
-      const { voir } = carte;
-      if (voir) {
-        const lien = fabriquerBoutonTexte(voir.libelle, () => coquille.rechercher(voir.recherche));
-        detail.append(' ', lien);
-      }
       element.append(entete, detail);
       if (carte.effet) element.append(fabriquerRenommage(carte.effet));
     } else {
-      element.append(fabriquerEntete(carte.question, carte.indice));
+      entete = fabriquerEntete(carte.question, carte.indice);
+      element.append(entete);
       const ligne = document.createElement('div');
       ligne.className = 'question-collection';
       const nom = document.createElement('code');
@@ -342,10 +355,12 @@ export function monterATrancher(coquille: Coquille): ATrancher {
 
     return {
       element,
+      bascule: relierLaQuestion(question, element, entete),
       figer,
       focaliser(sur) {
         const cible = sur === 'autre-terme' ? parId.get('autre-terme') : undefined;
-        (cible ?? element.querySelector('button'))?.focus();
+        // La première action du pied, non le premier bouton de la carte, qui est celui du tableau.
+        (cible ?? element.querySelector<HTMLElement>('.question-pied button'))?.focus();
       },
     };
   }
@@ -382,9 +397,7 @@ export function monterATrancher(coquille: Coquille): ATrancher {
     const champ = champAutreTerme(question);
     const element = document.createElement('div');
     element.className = 'carte question';
-    const titre = document.createElement('span');
-    titre.className = 'question-titre';
-    titre.textContent = champ.question;
+    const entete = fabriquerEntete(champ.question, null);
     const saisie = document.createElement('input');
     saisie.type = 'text';
     saisie.className = 'input';
@@ -428,8 +441,8 @@ export function monterATrancher(coquille: Coquille): ATrancher {
       }
     });
 
-    element.append(titre, saisie, effet.element, fabriquerPied([], [retour, enregistrer]));
-    return { element, figer, focaliser: () => saisie.focus() };
+    element.append(entete, saisie, effet.element, fabriquerPied([], [retour, enregistrer]));
+    return { element, bascule: relierLaQuestion(question, element, entete), figer, focaliser: () => saisie.focus() };
   }
 
   function creerCarteDeConflit(cle: string, lesConflits: readonly ConflitVue[]): Entree {
@@ -635,6 +648,7 @@ export function monterATrancher(coquille: Coquille): ATrancher {
     for (const question of bilan.questions) questions.set(question.cle, question);
     plusTard = bilan.plusTard;
     autresPistes = bilan.autresPistes;
+    analysees = new Set(bilan.collections.filter((collection) => collection.analysee).map((collection) => collection.id));
     renommages = comptesDuBilan(bilan).aAppliquer;
     if (attente) {
       const cle = cleDe(attente);
@@ -710,6 +724,13 @@ export function monterATrancher(coquille: Coquille): ATrancher {
     lignes.clear();
     rendre();
   }).observe(panneau.element, { attributes: true, attributeFilter: ['hidden'] });
+
+  tableau?.lien.surChangement(() => {
+    for (const entree of entrees.values()) entree.bascule?.marquer();
+  });
+  tableau?.lien.surNouveauReleve(() => {
+    for (const entree of entrees.values()) entree.bascule?.relier();
+  });
 
   const dejaLu = coquille.etat().bilan;
   if (dejaLu) traiterLeBilan(0, dejaLu);

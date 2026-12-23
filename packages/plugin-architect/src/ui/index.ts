@@ -32,7 +32,7 @@ import { creerCalculateurDeNoms, estCalculDesNoms } from './nomenclature/calculD
 import { estReglesRecues } from './nomenclature/reglesRecues';
 import { creerActualisation, joindreLesReperes, texteDeLaLecture } from './tokens/actualisation';
 import { monterStructure } from './structure';
-import { creerLienVersLeTableau } from './tokens/lienVersLeTableau';
+import { creerLienVersLeTableau, type AccesAuTableau } from './tokens/lienVersLeTableau';
 import { rampeDeLaPalette, type Noms } from './structure/lecture';
 import { versSandbox } from './pont';
 import { installerSurvol } from './survol';
@@ -47,6 +47,8 @@ const etat = etatInitial();
 let branchements: Branchements;
 const app = creerApplication(etat, () => branchements);
 const lienVersLeTableau = creerLienVersLeTableau(app);
+/** Ce que les cartes de l'onglet Constats lisent pour montrer leurs variables dans le tableau. */
+const tableau: AccesAuTableau = { lien: lienVersLeTableau, index: () => etat.index };
 
 /** `index.html` déclare ce conteneur ; `tests/buildUi.test.ts` tient le gabarit. */
 const racine = document.getElementById('app') as HTMLElement;
@@ -100,7 +102,7 @@ lateral.append(mentionDeStructure.element, hoteDeNomenclature);
 const nomenclature = monterNomenclature(hoteDeNomenclature, versSandbox, {
   appartient: (identifiant, collection) => identifiant === collection || etat.index?.variables.get(identifiant)?.collection === collection,
   enleverLeFiltre: () => app.enleverLeFiltre(),
-  rechercher: (texte) => app.rechercherParLien(texte),
+  tableau,
   rechercherLeTerme: (mot, formes) => app.rechercherLeTerme(mot, formes),
   collerUnePreparation: () => {
     app.changerDisposition('etroite');
@@ -179,7 +181,7 @@ nomenclature.coquille.abonner((message) => {
 });
 const structure = monterStructure(nomenclature.coquille, {
   surLotDeVariables: nomenclature.noterLeLotDeVariables,
-  envoyer: versSandbox, rangerLesRegles: (regles) => versSandbox({ type: 'ranger-regles-d-alias', regles }), noms, tableau: { lien: lienVersLeTableau, index: () => etat.index }, preparerLeRapport: (auRetour) => app.preparerLeRapportDeTokens((mesures) => auRetour(mesures === null ? null : joindreLesReperes(mesures, actualisation.reperes()))),
+  envoyer: versSandbox, rangerLesRegles: (regles) => versSandbox({ type: 'ranger-regles-d-alias', regles }), noms, tableau, preparerLeRapport: (auRetour) => app.preparerLeRapportDeTokens((mesures) => auRetour(mesures === null ? null : joindreLesReperes(mesures, actualisation.reperes()))),
   horsUcm: () => estHorsUcm(etat.architecture),
   apresLaStructure: () => { actualisation.noter('structure-rendue'); actualisation.recevoir('structure'); },
 });

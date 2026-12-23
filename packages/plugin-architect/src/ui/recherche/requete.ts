@@ -1,9 +1,9 @@
 /**
  * Ce que le champ de recherche de l'arbre dit : un texte libre, `terme:` suivi
- * d'un terme, ou `vise:` suivi du nom d'une variable. Les trois liens de
- * l'écran (une question, la feuille d'un terme, la fiche d'une variable)
- * écrivent leur recherche dans ce champ, exactement comme si le designer
- * l'avait tapée : aucun autre filtre n'agit sur la table.
+ * d'un terme, ou `vise:` suivi du nom d'une variable. Les deux liens de
+ * l'écran (la feuille d'un terme, la fiche d'une variable) écrivent leur
+ * recherche dans ce champ, exactement comme si le designer l'avait tapée :
+ * aucun autre filtre n'agit sur la table.
  */
 import { REGISTRES } from '@ucm-kit/core/referentiel';
 import { dependantsDirects, type Index } from '../../indexation';

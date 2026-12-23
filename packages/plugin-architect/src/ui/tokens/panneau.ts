@@ -26,6 +26,8 @@ import { TEXTES } from '../textes';
 import { TEXTES_TOKENS } from '../textes/tokens';
 import { rafraichirLesListesDe } from '../virtualisation';
 import { lireLesCategories, type CategorieDeTokens, type DonneesDesCategories, type IdDeCategorie } from './categories';
+import { designationDUnNomPublie } from './designationDesNoms';
+import { cleDeNom, creerBasculeDeCarte, type AccesAuTableau, type BasculeDeCarte } from './lienVersLeTableau';
 
 export const QUESTIONS = 'questions';
 
@@ -99,6 +101,8 @@ export interface PanneauDesTokens {
    * Questions. L'élément dure autant que le panneau ; son module le masque quand la section n'a aucune case.
    */
   poserLesGestes(id: IdDeCategorie, gestes: HTMLElement | null): void;
+  /** Donne aux cartes des noms publiés, que le panneau dessine lui-même, leur bouton vers le tableau des variables. */
+  lierLeTableau(tableau: AccesAuTableau): void;
   /** Le conteneur des constats ignorés, en fin de liste sous « Tout ». */
   readonly ignores: HTMLElement;
   /** La zone sous le sommaire : les lignes de résultat de la structure. */
@@ -206,6 +210,9 @@ export function monterLePanneauDesTokens({ racine, nomenclature, auChangement }:
   };
 
   const gestes = new Map<IdDeCategorie, HTMLElement>();
+  let tableau: AccesAuTableau | null = null;
+  /** Les boutons des noms publiés du dessin courant. */
+  let publies: BasculeDeCarte[] = [];
 
   let donnees: DonneesDuPanneau = { bilan: null, reglesRecues: 0 };
   let structure: StructureLue | null = null;
@@ -283,6 +290,12 @@ export function monterLePanneauDesTokens({ racine, nomenclature, auChangement }:
         encart: { forme: 'valeurs', titreAvant: TEXTES.legendeAujourdhui, titreApres: TEXTES.legendeApres,
           lignes: [{ id: nom.id, avant: [morceauTexte(nom.nom)], apres: [morceauTexte(nom.publie)] }] },
       }, {}, TEXTES_DE_CARTE_FR);
+      const bascule = creerBasculeDeCarte({
+        tableau, cle: cleDeNom(`nom-publie:${nom.id}`), carte, tete: carte.querySelector<HTMLElement>('.carte-constat-tete')!,
+        designer: (index) => designationDUnNomPublie(nom, index),
+      });
+      bascule.relier();
+      publies.push(bascule);
       corps.push(carte);
     }
     return corps.filter((element) => !element.hidden);
@@ -380,6 +393,7 @@ export function monterLePanneauDesTokens({ racine, nomenclature, auChangement }:
   }
 
   function rendre(): void {
+    publies = [];
     const effectif = choixEffectif();
     const visibles = vues.filter((vue) => vue.visible);
     // Noms en cours n'a ni nombre ni carte : il garde sa section, mais ni puce ni part du total.
@@ -405,6 +419,15 @@ export function monterLePanneauDesTokens({ racine, nomenclature, auChangement }:
     poserLesGestes(id, element) {
       if (element === null) gestes.delete(id);
       else gestes.set(id, element);
+    },
+    lierLeTableau(acces) {
+      tableau = acces;
+      acces.lien.surChangement(() => {
+        for (const bascule of publies) bascule.marquer();
+      });
+      acces.lien.surNouveauReleve(() => {
+        for (const bascule of publies) bascule.relier();
+      });
     },
     ignores,
     haut,

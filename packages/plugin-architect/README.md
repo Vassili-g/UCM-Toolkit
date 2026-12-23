@@ -45,10 +45,10 @@ l'analyse. Le pied de la fenêtre donne l'heure et le numéro du relevé.
   sections, sauf celle qui est choisie. La recherche, sous le titre de
   l'arbre, porte sur toutes les collections : l'arbre ne liste alors que celles
   qui ont un résultat, avec leur nombre. `terme:background` cherche un terme
-  et ses formes, `vise:Card/bg/default` les variables qui visent ce nom. Trois
-  liens écrivent leur recherche dans le champ : « Voir les N variables » sous
-  une question, « Filtrer le tableau des tokens » dans la feuille d'un terme,
-  « Afficher ces N variables » dans la fiche d'une variable.
+  et ses formes, `vise:Card/bg/default` les variables qui visent ce nom. Deux
+  liens écrivent leur recherche dans le champ : « Filtrer le tableau des
+  tokens » dans la feuille d'un terme, « Afficher ces N variables » dans la
+  fiche d'une variable.
 - **Table.** Une colonne par mode de la collection, avec l'alias direct ou la
   valeur rangée, puis le résultat. La vue compacte garde la seule colonne du
   contexte actif. Sous le titre, « Modes affichés » tient sur une ligne : un

@@ -1,4 +1,4 @@
-/** Les textes de la recherche de l'arbre : le tableau qui la montre et les trois liens qui l'écrivent. */
+/** Les textes de la recherche de l'arbre : le tableau qui la montre et les deux liens qui l'écrivent. */
 
 const variables = (nombre: number): string => `${nombre} variable${nombre > 1 ? 's' : ''}`;
 

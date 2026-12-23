@@ -6,6 +6,7 @@
  * le relevé ne connaît plus sort de la désignation : le nom ne le remplace jamais.
  */
 import type { NomPublie } from '@ucm-kit/core/nommage';
+import { decouperSegment } from '@ucm-kit/core/referentiel';
 import type { Index } from '../../indexation';
 import type { LigneVue, QuestionVue } from '../../messages/nomenclature';
 import { emploieUneForme } from '../recherche/requete';
@@ -44,14 +45,27 @@ export function designationDesRenommages(lignes: readonly Pick<LigneVue, 'id'>[]
   return collections.size === 1 ? designationDUneCollection([...collections][0]!, index) : INTROUVABLE;
 }
 
-export function designationDUneQuestion(question: QuestionVue, index: Index): Issue {
+/**
+ * Vrai quand le nom écrit un des mots : un segment entier ou un de ses mots (`emploieUneForme`), ou des mots qui se suivent dans un
+ * segment tel que le kit le découpe, pour un terme de plusieurs mots (`stress-test` dans `StressTest`).
+ */
+function ecritUnMot(nom: string, mots: readonly string[]): boolean {
+  if (emploieUneForme(nom, mots)) return true;
+  const segments = nom.split('/').map((segment) => `-${decouperSegment(segment).join('-').toLowerCase()}-`);
+  return mots.some((mot) => segments.some((segment) => segment.includes(`-${mot.toLowerCase()}-`)));
+}
+
+/** `analysees` : les collections que Nomenclature analyse (`Bilan.collections`) ; les variables des autres ne comptent pas. */
+export function designationDUneQuestion(question: QuestionVue, index: Index, analysees: ReadonlySet<string>): Issue {
   // La clé d'une question de collection est `collection:` suivi de l'identité (`questions.ts` du kit) ; la vue ne la porte pas ailleurs.
   if (question.type === 'collection') return designationDUneCollection(question.cle.slice('collection:'.length), index);
   const termes = question.type === 'paire' ? question.termes : [question.terme];
   // Le mot exact, sans les formes tolérées de `formesDuTerme` : la carte compte les noms qui écrivent ce mot.
   const formes = termes.map(({ mot }) => mot);
-  // Nomenclature ne lit que les variables locales.
-  return lesVariables(index, index.releve.variables.filter((variable) => !variable.distante && emploieUneForme(variable.nom, formes)).map(({ id }) => id));
+  // Nomenclature ne lit que les variables locales des collections qu'elle analyse.
+  return lesVariables(index, index.releve.variables
+    .filter((variable) => !variable.distante && analysees.has(variable.collection) && ecritUnMot(variable.nom, formes))
+    .map(({ id }) => id));
 }
 
 export function designationDUnNomPublie({ id }: Pick<NomPublie, 'id'>, index: Index): Issue {

@@ -117,7 +117,7 @@ test('les nombres à quatre chiffres prennent l’espace des milliers, dans le l
 test('sans désignation ou sans relevé, aucun bouton', () => {
   const { lien } = banc();
   assert.equal(lien.action('constat:1', { sorte: 'aucune', raison: 'introuvable' }), null);
-  const vide = creerLienVersLeTableau({ etat: etatInitial(), voir: () => {} });
+  const vide = creerLienVersLeTableau({ etat: etatInitial(), voir: () => {}, completerLaVue: () => {} });
   assert.equal(vide.action('constat:1', de(presente('primary/ring'))), null);
 });
 
