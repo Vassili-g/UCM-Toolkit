@@ -24,7 +24,7 @@ import type { Constat } from '../../messages/commun';
 import { estEcrite } from '../../messages/corrections';
 import { analyseApplicable, selectionPermise, enStructureLibre, type AnalyseRecue } from '../composant/analyse';
 import { TEXTES } from '../textes';
-import { ACTIONS_DE_CORRECTION, carteDeCorrection, composantsDuBloc, reglesAjoutees, type CarteDeCorrectionPrete } from './carte';
+import { ACTIONS_DE_CORRECTION, carteDeCorrection, composantsDuBloc, nombreDeReglesAjoutees, type CarteDeCorrectionPrete } from './carte';
 import type { CarteDeCorrections, ContexteDeCartes, LigneDeCarte } from './modele';
 
 const T = TEXTES.correctionsDuComposant;
@@ -195,10 +195,11 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
         : T.pied(
           cartesCochees.length,
           new Set(lignes.filter((ligne) => sorte(ligne) === 'liaison').map((ligne) => ligne.correction.cible.layer)).size,
-          lignes.filter((ligne) => sorte(ligne) === 'regles' && ligne.correction.apres.nom !== 'ajouter').length,
-          lignes.reduce((somme, ligne) => somme + reglesAjoutees(ligne), 0),
+          lignes.filter((ligne) => sorte(ligne) === 'regles' && !['ajouter', 'choix-icone'].includes(ligne.correction.apres.nom)).length,
+          nombreDeReglesAjoutees(lignes),
           lignes.filter((ligne) => sorte(ligne) === 'nom-de-valeur').length,
           cachees,
+          new Set(lignes.filter((l) => l.correction.apres.nom === 'choix-icone' && l.correction.avant).map((l) => l.correction.avant)).size,
         );
       const gras = document.createElement('b');
       gras.textContent = texte.gras;

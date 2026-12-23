@@ -556,6 +556,7 @@ function precise(constat: Constat, contexte: Contexte, groupe: readonly Constat[
       return layerSousPlusieursNoms(constat, contexte);
     case 'C104':
       return texteSansPropriete(constat, contexte);
+    case 'C106': return { phrase: T.migrerLaRegleIcone(texte(faits.nature) ?? ''), lieu: duConstat(), geste: T.migrerLaRegleIconeGeste };
     case 'C105': {
       const nature = faits.nature === 'taille' || faits.nature === 'icone' ? faits.nature : 'autre';
       const textes = T.proprieteExposee[nature];

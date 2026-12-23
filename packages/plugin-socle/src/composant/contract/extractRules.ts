@@ -323,7 +323,7 @@ function visibilityOfLayer(instance: InstanceNode, layerName: string): boolean |
   return node ? node.visible !== false : null;
 }
 
-/** Construit l'entrée `@icons` à partir de ses trois calques dédiés. */
+/** Lit séparément les choix du glyphe et de la taille ; les anciens blocs n'ont pas de ligne de taille. */
 function iconRuleEntry(instance: InstanceNode): RuleEntry {
   const modifiable = visibilityOfLayer(instance, CALQUES_DU_KIT_DE_REGLES.modifiable);
   const strict = visibilityOfLayer(instance, CALQUES_DU_KIT_DE_REGLES.strict);
@@ -333,6 +333,10 @@ function iconRuleEntry(instance: InstanceNode): RuleEntry {
     content: '',
     iconName: textOfLayer(instance, CALQUES_DU_KIT_DE_REGLES.icone),
     iconPolicy: iconPolicyFromVisibility(modifiable, strict),
+    iconSizePolicy: iconPolicyFromVisibility(
+      visibilityOfLayer(instance, CALQUES_DU_KIT_DE_REGLES.tailleModifiable),
+      visibilityOfLayer(instance, CALQUES_DU_KIT_DE_REGLES.tailleStricte),
+    ),
   };
 }
 
@@ -451,7 +455,7 @@ function ruleTagOf(instance: InstanceNode, warnings: string[]): RuleTag | null {
 }
 
 /** Les instances sans calque de nom ne demandent aucune fouille de leur contenu. */
-function candidatsDeRegles(page: PageNode): SceneNode[] {
+export function candidatsDeRegles(page: PageNode): SceneNode[] {
   if (typeof page.findAllWithCriteria !== 'function') {
     return page.findAll((node) => node.type === 'INSTANCE' || node.type === 'COMPONENT' || node.type === 'COMPONENT_SET');
   }
@@ -590,6 +594,7 @@ export async function extractRules(
       enumDefaults: {},
       fixedProps: [],
       iconRules: [],
+      iconSizeRules: [],
       warnings: absent,
       sectionFound: false,
       releve,
@@ -701,6 +706,7 @@ export async function extractRules(
     enumDefaults: built.enumDefaults,
     fixedProps: built.fixedProps,
     iconRules: built.iconRules,
+    iconSizeRules: built.iconSizeRules,
     warnings: tous,
     sectionFound: true,
     releve,

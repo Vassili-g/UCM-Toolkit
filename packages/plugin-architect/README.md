@@ -53,6 +53,10 @@ l'analyse. Le pied de la fenêtre donne l'heure et le numéro du relevé.
   valeur rangée, puis le résultat. La vue compacte garde la seule colonne du
   contexte actif. Sous le titre, « Modes affichés » tient sur une ligne : un
   menu par collection à plusieurs modes.
+- **Voir la variable.** Ce bouton, en tête d'une carte de Constats, montre dans
+  la table les variables de la carte. La puce « Constat montré » les nomme.
+  Une variable à créer a une ligne en pointillés dans son dossier. Un second
+  clic, la croix de la puce ou Échap rend la table et la recherche d'avant.
 - **Contexte.** Chaque collection prend son mode par défaut. Les onglets
   Comparer, Dépendants, Diagnostics, Intégrations et Relevés sont retirés ;
   leurs calculs purs restent dans le code.

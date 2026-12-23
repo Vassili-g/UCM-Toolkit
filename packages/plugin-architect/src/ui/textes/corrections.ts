@@ -106,6 +106,9 @@ export const TEXTES_CORRECTIONS = {
     blocDeReglesACreer: { debut: 'Un bloc de règles sera créé pour ', fin: '.' },
     montrerLeBlocDeRegles: 'Montrer le bloc de règles',
     aucuneRegle: 'aucune règle',
+    aucuneReponse: 'aucune réponse',
+    choixIcone: (nature: string, choix: string): string => `${nature === 'taille' ? 'taille' : 'icône'} ${choix === 'strict' ? 'fixe' : 'modifiable'}`,
+    ancienKit: 'Le kit de règles de ce fichier est ancien : il n’a pas encore ce choix dans @icons. Mettez-le à jour.',
     layers: (noms: readonly string[], inconnus: number): string => (noms.length === 0 ? `${inconnus} layer${pluriel(inconnus)}` : `layer${pluriel(noms.length)} ${liste(noms)}`),
     champDeLaCarte: (champ: string): string => CHAMPS_DE_LA_CARTE[champ] ?? champ,
     champDeFigma: (champ: string): string => CHAMPS[champ] ?? champ,
@@ -115,9 +118,9 @@ export const TEXTES_CORRECTIONS = {
     regle: 'Règle',
     duLayer: (champ: string, layer: string): string => `${champ} du layer ${layer}`,
     nePlusProposer: (layers: number): string => (layers === 0 ? 'Ne plus proposer' : layers > 1 ? `Ne plus proposer pour ces ${layers} layers` : 'Ne plus proposer pour ce layer'),
-    pied: (cartes: number, layers: number, blocs: number, regles: number, valeurs: number, cachees: { readonly dans: number; readonly element: string } | null = null): { readonly gras: string; readonly suite: string } => ({
+    pied: (cartes: number, layers: number, blocs: number, regles: number, valeurs: number, cachees: { readonly dans: number; readonly element: string } | null = null, remplies = 0): { readonly gras: string; readonly suite: string } => ({
       gras: `${cartes} correction${pluriel(cartes)}`,
-      suite: ` cochée${pluriel(cartes)}${dontDans(cachees)}${layers > 0 ? `, ${layers} layer${pluriel(layers)}` : ''}${blocs > 0 ? `, ${blocs} bloc${pluriel(blocs)} de règles` : ''}${regles > 0 ? `, ${regles} règle${pluriel(regles)}` : ''}${valeurs > 0 ? `, ${valeurs} valeur${pluriel(valeurs)} de variante` : ''}`,
+      suite: ` cochée${pluriel(cartes)}${dontDans(cachees)}${layers > 0 ? `, ${layers} layer${pluriel(layers)}` : ''}${blocs > 0 ? `, ${blocs} bloc${pluriel(blocs)} de règles` : ''}${regles > 0 ? `, ${regles} règle${pluriel(regles)}` : ''}${remplies > 0 ? `, ${remplies} règle${pluriel(remplies)} remplie${pluriel(remplies)}` : ''}${valeurs > 0 ? `, ${valeurs} valeur${pluriel(valeurs)} de variante` : ''}`,
     }),
     piedDeLaCopie: (liaisons: number, cachees: { readonly dans: number; readonly element: string } | null = null): { readonly gras: string; readonly suite: string } => ({ gras: `${liaisons} liaison${pluriel(liaisons)}`, suite: ` cochée${pluriel(liaisons)}${dontDans(cachees)}` }),
     aucuneCochee: 'Aucune correction cochée',

@@ -425,6 +425,15 @@ reconstruction à froid les figeait sans prop pour les changer.
    composant avec les défauts de la dépendance, comme jusqu'ici. Une prop exposée
    d'une pièce (`source`) porte le même `defaultArgs` que sa cible.
 
+La règle `@icons` retire désormais le glyphe exposé quand `strict` est visible,
+et la taille exposée quand seul `size-strict` est visible. Leurs liaisons et
+valeurs appliquées disparaissent avec les props. Les vues gardent le glyphe et
+la taille de chaque variante. Les anciens blocs sans calques de taille gardent
+leurs props de taille. Les règles `@fixed` déjà posées restent lues. Une taille
+fixée par `@fixed` et déclarée modifiable par `size-modifiable` reste publiée,
+avec un warning qui demande d'accorder les règles. Cette lecture n'ajoute aucun
+champ au format.
+
 La fenêtre de lecture porte la 14.0, la 15.0, la 15.1 et la 15.2 : une mineure s'y
 ajoute sans en refermer la borne basse. Le kit en premier, puis le plugin qui produit
 la 15.2 (COMPATIBILITE.md).

@@ -90,19 +90,23 @@ lecture. Le plugin lit le tag, jamais la section.
 | `@prop` | `variant.contained` dans `prop`, le texte dans `content` | quand choisir cette valeur de variante |
 | `@boolean` | `icon-left` dans `prop`, le texte dans `content` | à quoi sert cette boolean property |
 | `@default` | `color.secondary` dans `prop` | la valeur par défaut de cette variant property |
-| `@fixed` | `icon-left-size` dans `prop` | la propriété qu'une instance exposée remonte et que le design fixe : elle n'entre pas dans le contrat |
-| `@icons` | le nom du calque d'icône dans `icon` | la politique de cette icône |
+| `@fixed` | le nom d'une propriété exposée dans `prop` | la propriété fixe hors icône, retirée du contrat (les règles déjà posées sur les icônes restent lues) |
+| `@icons` | le nom du calque d'icône dans `icon`, un choix pour le glyphe et un pour la taille | `strict` retire le glyphe exposé, `size-strict` retire la taille exposée |
 
 Une règle `@icons` demande un geste de plus : rendez visible exactement un des
 deux calques `modifiable` ou `strict`. Le premier autorise le développeur à
 remplacer l'icône, le second impose celle de la maquette. Le nom écrit dans
 `icon` doit être celui du calque d'icône, à l'identique.
+Pour sa taille, rendez visible `size-modifiable` ou `size-strict`. Les deux
+visibles, masqués ou absents ne donnent aucune réponse, sans warning.
+Le contrat conserve alors la prop de taille exposée. La valeur de chaque
+variante reste dans ses vues quand une prop est retirée.
 
 Un `@default` n'a pas de texte à rédiger : le plugin ne lit que sa cible, dans
 `prop`. Sans lui, aucune valeur par défaut n'entre dans le contrat pour cette
 variant property. La position d'un variant dans un set ne décide de rien.
 
-Un `@fixed` n'a pas non plus de texte à rédiger : le plugin lit sa cible dans `prop`. Sans lui, une propriété que l'instance exposée remonte reste dans le contrat, même quand sa valeur est la même dans tous les variants. La valeur de chaque variant reste lue dans l'instance.
+Un `@fixed` n'a pas non plus de texte à rédiger : le plugin lit sa cible dans `prop`. Une valeur identique dans tous les variants ne retire aucune prop à elle seule. Une ancienne règle `@fixed` qui contredit `size-modifiable` laisse la prop publiée et reçoit un warning. Accordez les deux règles, puis réexportez.
 
 Les variants de `.ruleItem` qui n'écrivent ni texte ni cible, `divider` par
 exemple, mettent en page. Le plugin les ignore.

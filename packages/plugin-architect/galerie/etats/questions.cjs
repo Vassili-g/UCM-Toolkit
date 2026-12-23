@@ -112,7 +112,7 @@ const cibleRepondue = { message: { type: 'question-repondue', analyse: IDENTITE,
 
 /** Deux propriétés qu'une instance exposée remonte (C105) : la taille d'une icône, et l'échange d'une icône que les règles fixent. */
 const proprieteExposee = (propriete, proprieteFigma, nature, reponses, faits = {}) => constat(`C105:alert-set:${propriete}`, 'C105', 'corriger', 'regles', {
-  proprietaireId: 'alert-set', composant: 'Alert', calque: 'icon', propriete, proprieteFigma, composantDeLInstance: 'Icon', nature, ...faits,
+  proprietaireId: 'alert-set', composant: 'Alert', calque: 'icon', propriete, proprieteFigma, composantDeLInstance: 'Icon', nature, editionIcone: 1, regleIcone: 'regle-icon-piece', avantTaille: '[true,true,true]', avantIcone: '[true,true,true]', ...faits,
 }, [INFO, SUCCES], ['alert:l:icon'], {
   gardable: true,
   question: { id: `C105:alert-set:${propriete}`, candidats: [{ cle: 'modifiable', nom: reponses[0] }, { cle: 'fixe', nom: reponses[1] }] },
@@ -126,14 +126,20 @@ const analyseDeProprietesExposees = { ...analyseDeMots, constats: [
 const ouvrirLePanneau = [preferences(), etroite, choisir(alertCorrections), composant(alertCorrections), apercu(alertCorrections), { message: analyseDeQuestions }, { message: ignoresDeQuestions }, { clic: '.bouton-panneau' }];
 const puceCouleurs = { clic: '.puce-element[data-element="couleurs"]' };
 
-/** La carte de la première propriété exposée, et ses deux réponses : la première garde le contrat, la seconde ajoute une règle. */
+/** Les deux réponses remplissent la règle de la pièce. */
 const QUESTION_DE_TAILLE = 'C105:alert-set:iconSize';
 const ouvrirLesProprietes = [...ouvrirLePanneau.slice(0, 5), { message: analyseDeProprietesExposees }, { clic: '.bouton-panneau' }];
 const cocherLaReponse = (rang) => ({ clic: `[data-question="${QUESTION_DE_TAILLE}"] .carte-constat-reponse:nth-of-type(${rang}) input` });
 const regleTiree = { message: { type: 'question-repondue', analyse: IDENTITE, question: QUESTION_DE_TAILLE, correction: {
-  id: QUESTION_DE_TAILLE, sorte: 'regles', cible: { layer: 'piece-taille' }, avant: null, apres: { nom: 'ajouter' }, aRelire: { avant: null, regle: 'Une propriété que les règles fixent a sa règle.' },
+  id: QUESTION_DE_TAILLE, sorte: 'regles', cible: { layer: 'piece-taille', champ: 'taille' }, avant: 'regle-icon-piece', apres: { nom: 'choix-icone', cle: 'icon', valeur: 'strict' }, aRelire: { avant: '[true,true,true]', regle: '@icons' },
 } } };
-const reglesAjoutees = { message: { type: 'corrections-appliquees', analyse: IDENTITE, ecrites: 1, sautees: [], resume: '1 règle ajoutée au bloc de règles de .pieceTaille', blocs: ['piece-taille'] } };
+const regleModifiable = { message: { ...regleTiree.message, correction: { ...regleTiree.message.correction, apres: { ...regleTiree.message.correction.apres, valeur: 'modifiable' } } } };
+const analyseAncienKit = { ...analyseDeProprietesExposees, constats: [ { ...analyseDeProprietesExposees.constats[0], faits: { ...analyseDeProprietesExposees.constats[0].faits, editionIcone: 0, ancienKit: 1 } } ] };
+const migration = {
+  ...analyseDeProprietesExposees.constats[0], id: 'C106:piece-taille:iconSize', code: 'C106', question: undefined,
+  correction: { ...regleTiree.message.correction, id: 'C106:piece-taille:iconSize', cible: { layer: 'piece-taille', layers: ['regle-fixe'], champ: 'taille' }, aRelire: { ...regleTiree.message.correction.aRelire, reference: 'iconSize' } },
+};
+const reglesAjoutees = { message: { type: 'corrections-appliquees', analyse: IDENTITE, ecrites: 1, sautees: [], resume: '1 règle remplie', blocs: ['piece-taille'] } };
 const repondue = { message: { type: 'question-repondue', analyse: IDENTITE, question: 'q:C15:title', correction: correctionDeTitre } };
 const proche = {
   ...questionDeTitre, id: 'C29:proche', code: 'C29', famille: 'tailles',
@@ -208,19 +214,29 @@ const ETATS = [
     existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: analyseDeProprietesExposees }, { clic: '.bouton-panneau' }],
   },
   {
-    id: 'q-propriete-repondue', titre: 'Propriété exposée répondue', quand: 'Le designer coche « La taille de l’icône reste toujours la même » ; le sandbox rend la règle à ajouter.',
+    id: 'q-propriete-repondue', titre: 'Propriété exposée répondue', quand: 'Le designer coche « La taille de l’icône reste toujours la même » ; le sandbox rend le choix à écrire dans @icons.',
     regarder: 'La même carte : la réponse reste cochée, l’encart avant et après porte sa case cochée, la conséquence nomme le bloc de règles de .pieceTaille. Appliquer, Sélectionner, Montrer le bloc de règles et Annuler la réponse ; aucune autre carte n’apparaît et la puce garde 2.',
     existe: true, atteinte: [...ouvrirLesProprietes, cocherLaReponse(2), regleTiree],
   },
   {
-    id: 'q-propriete-gardee', titre: 'Réponse qui garde le contrat', quand: 'Le designer coche « La taille de l’icône doit être modifiable ».',
-    regarder: 'La carte reste en place, sans encart ; son bouton principal dit Garder tel quel, et lui seul range la carte.',
-    existe: true, atteinte: [...ouvrirLesProprietes, cocherLaReponse(1)],
+    id: 'q-propriete-gardee', titre: 'Taille modifiable', quand: 'Le designer coche « La taille de l’icône doit être modifiable ».',
+    regarder: 'L’encart coché dit aucune réponse puis taille modifiable. Appliquer et Annuler la réponse restent sur la carte.',
+    existe: true, atteinte: [...ouvrirLesProprietes, cocherLaReponse(1), regleModifiable],
   },
   {
     id: 'q-propriete-appliquee', titre: 'Règle écrite', quand: 'Le designer clique Appliquer ; le sandbox écrit la règle puis périme l’analyse.',
-    regarder: 'La ligne du lot dit « 1 règle ajoutée au bloc de règles de .pieceTaille » avec Montrer le bloc de règles. La carte reste à sa place, marquée Appliquée, radios grisés, avec Sélectionner et Montrer le bloc de règles.',
+    regarder: 'La ligne du lot dit « 1 règle remplie » avec Montrer le bloc de règles. La carte reste à sa place, marquée Appliquée, radios grisés, avec Sélectionner et Montrer le bloc de règles.',
     existe: true, atteinte: [...ouvrirLesProprietes, cocherLaReponse(2), regleTiree, { clic: '[data-reponse] [data-action="appliquer"]' }, reglesAjoutees, { message: { type: 'perime', analyse: IDENTITE, cause: 'ecriture' } }],
+  },
+  {
+    id: 'q-propriete-ancien-kit', titre: 'Kit de règles ancien', quand: 'Le kit du fichier n’a pas les deux calques de taille.',
+    regarder: 'La carte demande de mettre le kit à jour. La réponse modifiable propose Garder tel quel.',
+    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: analyseAncienKit }, { clic: '.bouton-panneau' }, cocherLaReponse(1)],
+  },
+  {
+    id: 'c-migration-icone', titre: 'Choix fixe dans @icons', quand: 'Une règle @fixed fixe la taille de l’icône dans un kit actuel.',
+    regarder: 'La correction est décochée. La carte explique le déplacement du choix vers @icons et nomme le bloc de la pièce.',
+    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: { ...analyseDeProprietesExposees, constats: [migration] } }, { clic: '.bouton-panneau' }],
   },
   {
     id: 'q-perimee', titre: 'Questions d’une analyse périmée', quand: 'Le designer change la sélection dans Figma : l’analyse est périmée.',

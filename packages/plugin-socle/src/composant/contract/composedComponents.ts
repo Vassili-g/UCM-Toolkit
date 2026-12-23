@@ -24,6 +24,7 @@ import { definePropOn, extractContractPropertyModel, normalizePropKey } from './
 import {
   buildContractPropertySurface,
   cheminPublie,
+  calculerLesPropsFixes,
   ciblesFixees,
   finirLesSurfaces,
   instancesExposeesDuVariant,
@@ -632,7 +633,7 @@ async function indexDependencyPropertySurfaces(
 }
 
 /** Les règles d'un propriétaire, lues comme pour son propre export. */
-type LecteurDeRegles = (proprietaire: Proprietaire, page: PageNode) => Promise<Pick<ExtractedRules, 'iconRules' | 'fixedProps'>>;
+type LecteurDeRegles = (proprietaire: Proprietaire, page: PageNode) => Promise<Pick<ExtractedRules, 'iconRules' | 'iconSizeRules' | 'fixedProps'>>;
 
 /** Les surfaces complètes d'une analyse, par identifiant de propriétaire : une dépendance se calcule une fois. */
 export type SurfacesDesDependances = Map<string, Promise<DependencyPropertySurface>>;
@@ -685,7 +686,7 @@ async function surfaceAvecExpositions(
   const attendus = new Map<string, string>();
   const prepares = new Set<string>();
 
-  const preparer = async (proprietaire: Proprietaire, pretees: ExtractedRules['iconRules']): Promise<void> => {
+  const preparer = async (proprietaire: Proprietaire, pretees: ExtractedRules['iconRules'], taillesPretees: ExtractedRules['iconSizeRules']): Promise<void> => {
     if (prepares.has(proprietaire.id)) return;
     prepares.add(proprietaire.id);
     let definitions: ComponentPropertyDefinitions;
@@ -706,6 +707,7 @@ async function surfaceAvecExpositions(
     }
     const regles = await options.regles(proprietaire, page);
     const iconRules = [...regles.iconRules, ...pretees];
+    const iconSizeRules = [...regles.iconSizeRules, ...taillesPretees];
     for (const variant of variants) {
       await respirerSiBesoin();
       for (const instance of instancesExposeesDuVariant(variant)) {
@@ -713,7 +715,7 @@ async function surfaceAvecExpositions(
         const expose = maitre ? componentOwner(maitre) : null;
         if (!expose) continue;
         attendus.set(instance.id, expose.id);
-        if (estUnePieceInterne(champDuNoeud<string>(expose, 'name'))) await preparer(expose, iconRules);
+        if (estUnePieceInterne(champDuNoeud<string>(expose, 'name'))) await preparer(expose, iconRules, iconSizeRules);
       }
     }
     const iconNames = new Set(iconRules.map(({ iconName }) => iconName));
@@ -752,9 +754,12 @@ async function surfaceAvecExpositions(
             break;
           }
         }
-        const exposees = poserLesProprietesExposees(props, expositions, chemins, [], new Map(), ciblesFixees(regles.fixedProps));
-        // Sans les règles d'icône jouées, aucun échange n'est tenu pour celui d'une icône : une prop fixée s'omet.
-        const retirees = retirerLesPropsFixes(props, regles.fixedProps, new Set(), []);
+        const exposees = poserLesProprietesExposees(props, expositions, chemins, [], new Map(), ciblesFixees(regles.fixedProps), iconRules, iconSizeRules);
+        // L'échange exposé qu'une règle `@icons` déclare modifiable porte le glyphe de son icône : `@fixed` ne le retire pas.
+        const modifiables = new Set(iconRules.flatMap(({ iconName, policy }) => (policy === 'modifiable' ? [iconName] : [])));
+        const portees = new Set(exposees.originesDeRegles.flatMap(({ cle, calque }) => (modifiables.has(calque) && props[cle]?.type === 'instance-swap' ? [cle] : [])));
+        const decision = calculerLesPropsFixes(props, regles.fixedProps, portees, iconRules, exposees.originesDeRegles, iconSizeRules);
+        const retirees = retirerLesPropsFixes(props, regles.fixedProps, portees, [], decision);
         const gardees = exposees.posees.filter(({ cle }) => !retirees.includes(cle));
         posees.set(proprietaire.id, gardees);
         return modeleDeLaSurface(direct, props, gardees, exposees.taillesDIcones);
@@ -762,7 +767,7 @@ async function surfaceAvecExpositions(
     });
   };
 
-  await preparer(dependance, []);
+  await preparer(dependance, [], []);
   try {
     await finirLesSurfaces(attentes, modeles);
   } catch (erreur) {
