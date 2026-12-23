@@ -137,19 +137,19 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
   - [x] 5.1d Vérifier que les cartes de l'Exporter et de Palettes rendent le même DOM qu'avant.
   - [x] 5.1e Exporter du kit `canoniqueDuSegment` (`packages/kit/src/controles/integrite.ts`) et supprimer sa copie `canonique` de `packages/plugin-architect/src/ui/tokens/designation.ts`.
   - [x] 5.1f Publier la collection de la rampe dans `cran-absent` (`packages/kit/src/controles/integrite.ts`) `idDuMode` dans C20 (`packages/kit/src/controles/couche.ts`) et les clés des variables de même nom dans C96 (`candidats` n'en donne que le nombre), puis les lire dans la désignation. Sans eux, une rampe présente dans `brands` et `utility` reste `introuvable`, et deux modes de même nom laissent la variable sans mode.
-- [ ] 5.2 (en cours : implementeur-exigeant) Relier les constats, les cartes gardées et les cartes ignorées. Dépend de : 3.2, 4.2, 5.1.
+- [x] 5.2 (744bf5761) Relier les constats, les cartes gardées et les cartes ignorées. Dépend de : 3.2, 4.2, 5.1.
   - Fichiers : `packages/plugin-architect/src/ui/tokens/lienVersLeTableau.ts` (neuf), `packages/plugin-architect/src/ui/structure/aFaire.ts`, `packages/plugin-architect/src/ui/structure/carte.ts`, `packages/plugin-architect/src/ui/structure/index.ts`, `packages/plugin-architect/src/ui/index.ts`, `packages/plugin-architect/src/ui/textes/structure.ts`.
-  - [ ] 5.2a Écrire `LienVersLeTableau` : le libellé et le nom accessible suivent la désignation (R10), l'annonce suit R11.
-  - [ ] 5.2b Calculer la désignation à la création de la carte, pas à l'arrivée du message. Une carte hors de l'écran ne coûte rien.
-  - [ ] 5.2c Marquer la carte montrée, y compris quand la liste virtuelle la recrée. Le changement de vue ne redessine aucune carte et ne déplace pas le défilement (R6).
-  - [ ] 5.2d Garder le bouton actif quand `figer` grise les autres actions (R8).
-  - [ ] 5.2e Retirer `ouvrirLaFiche`, son action, ses textes et `SANS_VARIABLE`. Remplacer les attentes de test qui citent « Ouvrir la fiche ».
-- [ ] 5.3 `implementeur` Relier les corrections à cocher et les styles. Dépend de : 3.3, 5.2.
+  - [x] 5.2a Écrire `LienVersLeTableau` : le libellé et le nom accessible suivent la désignation (R10), l'annonce suit R11.
+  - [x] 5.2b Calculer la désignation à la création de la carte, pas à l'arrivée du message. Une carte hors de l'écran ne coûte rien.
+  - [x] 5.2c Marquer la carte montrée, y compris quand la liste virtuelle la recrée. Le changement de vue ne redessine aucune carte et ne déplace pas le défilement (R6).
+  - [x] 5.2d Garder le bouton actif quand `figer` grise les autres actions (R8).
+  - [x] 5.2e Retirer `ouvrirLaFiche`, son action, ses textes et `SANS_VARIABLE`. Remplacer les attentes de test qui citent « Ouvrir la fiche ».
+- [ ] 5.3 (en cours : implementeur) Relier les corrections à cocher et les styles. Dépend de : 3.3, 5.2.
   - Fichiers : `packages/plugin-architect/src/ui/structure/corrections.ts`, `packages/plugin-architect/src/ui/structure/stylesEnDur.ts`.
   - [ ] 5.3a Poser le bouton sur chaque carte de correction. Une case cochée ne change pas la vue.
   - [ ] 5.3b Poser le bouton sur chaque carte de style qui propose une variable.
   - [ ] 5.3c Après Appliquer, garder la vue : elle montre les valeurs écrites, et une variable créée remplace sa ligne en pointillés.
-- [ ] 5.4 `implementeur-exigeant` Relier les cartes de noms. Dépend de : 3.4, 5.2.
+- [ ] 5.4 (en cours : implementeur-exigeant) Relier les cartes de noms. Dépend de : 3.4, 5.2.
   - Fichiers : `packages/plugin-architect/src/ui/nomenclature/aAppliquer.ts`, `packages/plugin-architect/src/ui/nomenclature/aTrancher.ts`, `packages/plugin-architect/src/ui/nomenclature/questions.ts`, `packages/plugin-architect/src/ui/nomenclature/renommages.ts`, `packages/plugin-architect/src/ui/tokens/panneau.ts`.
   - [ ] 5.4a Charger toutes les pages du groupe cliqué, et de lui seul. Le bouton annonce le total connu, le tableau se complète à chaque page.
   - [ ] 5.4b Poser le bouton sur les renommages, les questions et les noms publiés. Écarter des questions les variables des collections que Nomenclature n'analyse pas : `designationDUneQuestion` ne les reçoit pas encore. Vérifier qu'un terme de deux mots (`stress-test`) retrouve un segment écrit `StressTest`.
