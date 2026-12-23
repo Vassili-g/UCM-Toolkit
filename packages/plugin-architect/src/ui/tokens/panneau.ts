@@ -82,8 +82,6 @@ export interface AttenteDeLAnalyse {
    * manque encore, ou aucune analyse des noms ne court). Sans lui, Noms garde le texte de lecture d'une analyse que l'écran a demandée seul.
    */
   readonly texteDesNoms?: string | null;
-  /** Vrai quand le texte paraît aussi en tête des constats tant que la structure manque. */
-  readonly enTete: boolean;
 }
 
 /** Ce que les modules de cartes lisent de l'attente : les cartes de structure et le pied Appliquer s'y accordent. */
@@ -423,7 +421,7 @@ export function monterLePanneauDesTokens({ racine, nomenclature, auChangement }:
       const avant = attenteDeLActualisation;
       attenteDeLActualisation = suivante;
       // Le message paraît en tête tant que la structure manque ; les constats restent là, leurs gestes désactivés par `surAttente`.
-      const charge = suivante !== null && suivante.structure && suivante.enTete;
+      const charge = suivante !== null && suivante.structure;
       chargement.hidden = !charge;
       resumeHote.hidden = charge || resumeHote.childNodes.length === 0;
       texteDeChargement.textContent = charge ? suivante.texte : '';
@@ -434,7 +432,7 @@ export function monterLePanneauDesTokens({ racine, nomenclature, auChangement }:
       const lecture = suivante === null ? null : suivante.texteDesNoms ?? suivante.texte;
       for (const rappel of [...surTextes]) rappel(lecture);
       // Un changement de texte seul (la progression de la lecture) ne redessine pas les sections.
-      if (avant?.structure === suivante?.structure && avant?.noms === suivante?.noms && avant?.enTete === suivante?.enTete) return;
+      if (avant?.structure === suivante?.structure && avant?.noms === suivante?.noms) return;
       recalculer();
       rendre();
       signalerLAttente();

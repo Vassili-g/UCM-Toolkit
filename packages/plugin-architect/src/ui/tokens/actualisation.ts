@@ -16,6 +16,8 @@
  * Il tient aussi les repères du rapport (`Repere`) : l'heure, en millisecondes depuis 1970 comme les phases du sandbox, du départ de
  * l'actualisation, de la réception puis du rendu des constats de structure et des noms, et de la fin du rendu complet.
  */
+import type { EtapeDuChargement } from 'ucm-plugin-socle/src/ui/EcranDeChargement';
+
 import type { EtapeDesNoms } from '../../messages/nomenclature';
 import type { Lecture } from '../etat';
 import { TEXTES } from '../textes';
@@ -25,9 +27,21 @@ import type { PanneauDesTokens } from './panneau';
 /** Ce qu'une actualisation attend : la lecture des variables, la structure, et les noms quand leur analyse est relancée. */
 export type PartDeLActualisation = 'releve' | 'structure' | 'noms';
 
-/** Le texte de la lecture du relevé : « Lecture des cibles des alias… » à la phase des références, sinon « Lecture des variables… », sans total. */
+/**
+ * Le texte de la lecture du relevé en tête des constats : le compte des cibles d'alias à la phase des références, sinon « Lecture des
+ * variables… », sans total : le fil des noms compte ces mêmes variables dans la section Noms.
+ */
 export function texteDeLaLecture(lecture: Lecture): string {
-  return lecture.statut === 'en-cours' && lecture.phase === 'references' ? TEXTES.lectureDesCibles : TEXTES.lectureEnCours;
+  return lecture.statut === 'en-cours' && lecture.phase === 'references' ? etapeDeLaLecture(lecture).texte : TEXTES.lectureEnCours;
+}
+
+/** L'étape de la lecture du relevé pour l'écran de chargement et l'accueil, avec son compte dès qu'il est connu. */
+export function etapeDeLaLecture(lecture: Lecture): EtapeDuChargement {
+  if (lecture.statut !== 'en-cours') return { texte: TEXTES.lectureEnCours, fait: 0, total: 0 };
+  const { fait, total } = lecture;
+  if (lecture.phase === 'references') return { texte: total > 0 ? TEXTES.lectureDesCiblesAvecCompte(fait, total) : TEXTES.lectureDesCibles, fait, total };
+  if (lecture.phase === 'variables' && total > 0) return { texte: TEXTES.lectureAvecCompte(fait, total), fait, total };
+  return { texte: TEXTES.lectureEnCours, fait: 0, total: 0 };
 }
 
 /** Les moments que l'interface note pour une actualisation. `affichage-complet` : la dernière part est rendue et le chargement se retire. */
@@ -53,10 +67,10 @@ export interface OptionsDActualisation {
 
 export interface Actualisation {
   /**
-   * Une lecture part : le suivi recommence, et les noms sont relancés si le fichier en a un bilan. `avecChargement` faux (la lecture de
-   * l'ouverture) : le message de lecture ne paraît pas en tête des constats, mais la durée paraît à la fin.
+   * Une lecture part : le suivi recommence, et les noms sont relancés si le fichier en a un bilan. À l'ouverture, l'écran de chargement
+   * couvre ce message jusqu'aux premières variables ; il dit ensuite ce qui se lit encore.
    */
-  commencer(avecChargement?: boolean): void;
+  commencer(): void;
   /** Une part est arrivée ; sans effet si elle n'est pas attendue. La dernière montre la durée. */
   recevoir(part: PartDeLActualisation): void;
   /** Un `bilan` neuf arrive d'une analyse des noms que l'écran avait lui-même demandée pendant l'actualisation : elle compte aussi. */
@@ -80,7 +94,6 @@ export function creerActualisation({ panneau, lecture, relancerLesNoms, horloge 
   let attendues = new Set<PartDeLActualisation>();
   let debut = 0;
   let suivie = false;
-  let chargement = true;
   let numero = 0;
   /** Le relevé est reçu : la structure se vérifie, sans autre événement à suivre avant ses constats. */
   let structureEnVerification = false;
@@ -114,13 +127,11 @@ export function creerActualisation({ panneau, lecture, relancerLesNoms, horloge 
       noms: attendues.has('noms'),
       texte: structureEnVerification ? TEXTES.verificationDeLaStructure : texteDeLaLecture(lecture()),
       texteDesNoms: texteDesNoms(),
-      enTete: chargement,
     });
   }
 
   return {
-    commencer(avecChargement = true) {
-      chargement = avecChargement;
+    commencer() {
       numero += 1;
       noter('depart');
       attendues = new Set<PartDeLActualisation>(['releve', 'structure']);

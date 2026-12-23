@@ -45,6 +45,12 @@ export const TEXTES_ARBRE = {
   lectureEnCours: 'Lecture des variables…',
   // Une étape, un texte : chacun suit l'événement du calcul qui le déclenche (`tokens/actualisation.ts`), jamais une minuterie.
   lectureDesCibles: 'Lecture des cibles des alias…',
+  lectureDesCiblesAvecCompte: (lues: number, total: number) => `Lecture des cibles des alias, ${nombreLisible(lues)} sur ${nombreLisible(total)}`,
+  lectureDeLaSelection: 'Lecture de la sélection…',
+  lectureDeLaLibrary: 'Lecture des variables de la library…',
+  /** Le bloc d'un alias dont la cible n'est pas encore lue, dans la fiche et au survol. */
+  valeurEnLecture: { titre: 'Valeur en cours de lecture', detail: 'La variable visée par cet alias n’est pas encore lue.', action: 'La valeur s’affiche à la fin de la lecture.' },
+  avancementDeLaLecture: 'Avancement de la lecture',
   /** Les variables acquises sur le total de l'inventaire ; les milliers se séparent d'une espace insécable. */
   lectureAvecCompte: (lues: number, total: number) => `Lecture des variables, ${nombreLisible(lues)} sur ${nombreLisible(total)}`,
   verificationDeLaStructure: 'Vérification des variables et des alias…',

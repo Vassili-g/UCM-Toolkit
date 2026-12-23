@@ -90,8 +90,8 @@ export interface Application {
   filtrer(filtres: Partial<Filtres>): void;
   /** Passe de l'explorateur de tokens à la vue composant, ou l'inverse. Le sandbox donne à la fenêtre la taille de la disposition. */
   changerDisposition(disposition: Disposition): void;
-  /** Relit les variables du fichier. `auDemarrage` : la lecture de l'ouverture, qui ne montre pas de chargement dans l'onglet Constats mais en montre la durée. */
-  actualiser(auDemarrage?: boolean): void;
+  /** Relit les variables du fichier, à l'ouverture comme au geste Actualiser. */
+  actualiser(): void;
   /** Lance l'analyse du composant sélectionné ; `actualiser` dit au sandbox de ne reprendre aucun résultat précédent. */
   /** `hote` : l'hôte que le designer choisit pour juger une pièce interne posée par plusieurs composants. */
   analyser(intention?: IntentionDAnalyse, hote?: string): void;
@@ -142,8 +142,8 @@ export interface Branchements {
   /** Absent, le lien « Changer » de l'analyse ouvre seulement la Configuration. */
   readonly ouvrirLesCollectionsDesTokens?: () => void;
   readonly montrerDansLaTable: (variable: string) => void;
-  /** Appelé après l'envoi de `lire-releve`, au geste Actualiser comme à l'ouverture (`auDemarrage`) : relance les noms et suit la fin de l'analyse. */
-  readonly actualiser?: (auDemarrage: boolean) => void;
+  /** Appelé après l'envoi de `lire-releve`, au geste Actualiser comme à l'ouverture : relance les noms et suit la fin de l'analyse. */
+  readonly actualiser?: () => void;
   readonly rendre: (zones: readonly Zone[]) => void;
   readonly annoncer: (texte: string, zoneDeSecours?: string) => void;
   readonly direAuLecteur: (texte: string) => void;
@@ -323,12 +323,12 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       versSandbox({ type: 'changer-disposition', disposition });
       branchements().disposer(disposition);
     },
-    actualiser(auDemarrage = false) {
+    actualiser() {
       const demande = app.nouvelleDemande();
       etat.lecture = { statut: 'en-cours', demande, phase: 'collections', fait: 0, total: 1 };
-      versSandbox({ type: 'lire-releve', demande });
+      versSandbox({ type: 'lire-releve', demande, ...(etat.releve === null ? { provisoire: true } : {}) });
       // L'analyse des noms part après la lecture des variables, qu'elle reprend pendant qu'elle lit (`sandbox/acquisition.ts`).
-      branchements().actualiser?.(auDemarrage);
+      branchements().actualiser?.();
       app.rendre(['barre', 'pied', 'table']);
     },
     analyser(intention = 'analyser', hote) {

@@ -10,6 +10,7 @@
  * l'autre.
  */
 import { createResizeGrip } from 'ucm-plugin-socle/src/ui/ResizeGrip';
+import logo from '../../../../docs/marque/logos/ucm-token-explorer.svg';
 
 import type { Disposition } from '../fenetre';
 import { identifiantDe, identifiantDuNom, nomEntier } from '../indexation';
@@ -24,13 +25,16 @@ import { creerCorpsDuComposant } from './composant/corps';
 import { creerFiche } from './fiche';
 import { monterPreparation } from './preparation';
 import { monterCreation } from './preparation/creation';
-import { accueilVisible, collectionDuFiltre, etatInitial, poserReleve } from './etat';
+import { accueilVisible, collectionDuFiltre, etatInitial, poserReleve, retirerLeReleveProvisoire } from './etat';
 import { lieuxALire } from './lignesDuTableau';
 import { monterNomenclature } from './nomenclature';
 import { monterBibliotheque } from './bibliotheque';
+import { creerOuverture } from './ouverture';
+import { creerPied } from './pied';
+import { heureLisible } from './textes/composant';
 import { creerCalculateurDeNoms, estCalculDesNoms } from './nomenclature/calculDesNoms';
 import { estReglesRecues } from './nomenclature/reglesRecues';
-import { creerActualisation, joindreLesReperes, texteDeLaLecture } from './tokens/actualisation';
+import { creerActualisation, etapeDeLaLecture, joindreLesReperes } from './tokens/actualisation';
 import { monterStructure } from './structure';
 import { creerLienVersLeTableau } from './tokens/lienVersLeTableau';
 import { rampeDeLaPalette, type Noms } from './structure/lecture';
@@ -52,6 +56,8 @@ const lienVersLeTableau = creerLienVersLeTableau(app);
 const racine = document.getElementById('app') as HTMLElement;
 racine.className = 'application';
 
+const ouverture = creerOuverture({ racine, logo, disposition: () => etat.disposition, envoyer: versSandbox });
+
 const barre = creerBarre(app);
 const arbre = creerArbre(app);
 const table = creerTable(app);
@@ -70,13 +76,7 @@ const centre = document.createElement('main');
 centre.className = 'centre';
 centre.append(accueil, table.tete, panneau);
 
-const pied = document.createElement('footer');
-pied.className = 'pied';
-const perimetre = document.createElement('span');
-perimetre.className = 'pied-perimetre';
-const fraicheur = document.createElement('span');
-fraicheur.className = 'pied-fraicheur';
-pied.append(perimetre, fraicheur);
+const pied = creerPied(app);
 
 const annonce = document.createElement('div');
 annonce.className = 'annonce';
@@ -255,22 +255,21 @@ nomenclature.coquille.surChangement(placerLaConfiguration);
 
 const bulle = installerSurvol(app);
 const poignee = createResizeGrip(versSandbox);
-racine.replaceChildren(barre.element, corps, pied, annonce, ditAuLecteur, bulle, poignee, preparation.element);
+ouverture.monter(barre.element, corps, pied.element, annonce, ditAuLecteur, bulle, poignee, preparation.element);
 
 /** Monte le mode de la disposition sous la barre. L'annonce et la poignée restent dans les deux. */
 function poserLaDisposition(disposition: Disposition): void {
   if (etat.disposition === disposition) return;
   etat.disposition = disposition;
   racine.classList.toggle('application-etroite', disposition === 'etroite');
-  if (disposition === 'etroite') racine.replaceChildren(barre.element, corpsComposant.element, annonce, poignee, preparation.element);
-  else racine.replaceChildren(barre.element, corps, pied, annonce, ditAuLecteur, bulle, poignee, preparation.element);
+  if (disposition === 'etroite') ouverture.monter(barre.element, corpsComposant.element, annonce, poignee, preparation.element);
+  else ouverture.monter(barre.element, corps, pied.element, annonce, ditAuLecteur, bulle, poignee, preparation.element);
   placerLaConfiguration();
   app.rendre();
   corpsComposant.mettreAJour();
   vueComposant.activer();
 }
 
-const heure = (millisecondes: number) => new Date(millisecondes).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' });
 
 function rendreAccueil(): void {
   const { lecture, index } = etat;
@@ -278,9 +277,9 @@ function rendreAccueil(): void {
   const parties: HTMLElement[] = [];
   const texte = document.createElement('p');
   texte.className = 'accueil-texte';
-  if (lecture.statut === 'en-cours') texte.textContent = texteDeLaLecture(lecture);
+  if (lecture.statut === 'en-cours') texte.textContent = etapeDeLaLecture(lecture).texte;
   else if (lecture.statut === 'annulee') texte.textContent = TEXTES.lectureAnnulee;
-  else if (lecture.statut === 'echouee') texte.textContent = etat.releve ? TEXTES.donneesAnciennes(heure(etat.releve.luA)) : TEXTES.lectureEchouee(lecture.message);
+  else if (lecture.statut === 'echouee') texte.textContent = etat.releve ? TEXTES.donneesAnciennes(heureLisible(etat.releve.luA)) : TEXTES.lectureEchouee(lecture.message);
   else if (etat.releve && etat.releve.variables.length === 0) texte.textContent = TEXTES.aucuneVariable;
   else texte.textContent = TEXTES.pret;
   parties.push(texte);
@@ -295,12 +294,6 @@ function rendreAccueil(): void {
   accueil.replaceChildren(...parties);
 }
 
-function rendrePied(): void {
-  const { releve, index } = etat;
-  perimetre.textContent = releve ? `${TEXTES.perimetre(releve.variables.length, releve.collections.length)}${releve.manquees.length ? ` · ${TEXTES.manquees(releve.manquees.length)}` : ''}` : '';
-  fraicheur.textContent = releve && index ? TEXTES.fraicheur(heure(releve.luA)) : '';
-}
-
 branchements = {
   rendre(zones: readonly Zone[]) {
     const demandees = new Set(zones);
@@ -311,13 +304,13 @@ branchements = {
     if (demandees.has('fiche')) fiche.mettreAJour();
     rendreAccueil();
     actualisation.rafraichir();
-    if (demandees.has('pied') || demandees.has('barre')) rendrePied();
+    if (demandees.has('pied') || demandees.has('barre')) pied.mettreAJour();
     poserLeFiltre();
     for (lieuSuivi of lieuxALire(etat)) bibliotheque.suivre();
     lienVersLeTableau.apresRendu();
   },
   montrerDansLaTable: (variable) => table.montrer(variable),
-  actualiser: (auDemarrage) => actualisation.commencer(!auDemarrage),
+  actualiser: () => actualisation.commencer(),
   ouvrirLaConfiguration: () => nomenclature.coquille.ouvrirLaConfiguration(),
   fermerLaConfiguration: () => nomenclature.coquille.fermerLaConfiguration(),
   configurationOuverte: () => nomenclature.coquille.etat().ecran === 'configuration',
@@ -391,14 +384,25 @@ function recevoir(message: PluginMessage): void {
     case 'progression':
       if (demandeCourante(message.demande)) {
         etat.lecture = { statut: 'en-cours', demande: message.demande, phase: message.phase, fait: message.fait, total: message.total };
-        app.rendre(['barre']);
+        ouverture.suivre('large', etapeDeLaLecture(etat.lecture));
+        // Sous l'écran de chargement, rien d'autre ne se voit : la fenêtre ne se redessine pas à chaque compte.
+        if (!ouverture.enCours()) app.rendre(['barre']);
       }
+      return;
+    case 'releve-provisoire':
+      if (!demandeCourante(message.demande)) return;
+      etat.releveProvisoire = true;
+      relire(message.releve);
+      app.rendre();
+      ouverture.montrer('large');
       return;
     case 'releve':
       if (!demandeCourante(message.demande)) return;
       etat.lecture = { statut: 'attente' };
       actualisation.noter('releve-recu');
-      structure.noterLaTaille('releve', JSON.stringify(message).length);
+      // La taille se mesure après l'affichage : écrire tout le relevé en texte le retarderait.
+      setTimeout(() => structure.noterLaTaille('releve', JSON.stringify(message).length), 0);
+      etat.releveProvisoire = false;
       relire(message.releve);
       // Le fichier a des variables locales : la library s'oublie avant le rendu, sinon l'arbre garde son titre de library.
       if (message.releve.variables.length > 0 && etat.bibliotheque) {
@@ -409,27 +413,36 @@ function recevoir(message: PluginMessage): void {
       app.rendre();
       structure.demander();
       actualisation.recevoir('releve');
-      if (message.releve.variables.length === 0) bibliotheque.demander();
+      if (message.releve.variables.length === 0) {
+        ouverture.suivre('large', { texte: TEXTES.lectureDeLaLibrary, fait: 0, total: 0 });
+        bibliotheque.demander();
+      } else ouverture.montrer('large');
       return;
     case 'bibliotheque':
     case 'valeurs':
       bibliotheque.recevoir(message);
+      ouverture.montrer('large');
       return;
     case 'bibliotheque-illisible':
+      ouverture.montrer('large');
       return;
     case 'lecture-echouee':
       // Une lecture échouée, celle du relevé ou de la structure, ferme le chargement : les constats reviennent sans durée.
       actualisation.abandonner();
       if (demandeCourante(message.demande)) {
+        retirerLeReleveProvisoire(etat);
         etat.lecture = { statut: 'echouee', message: message.message };
-        app.rendre(['barre', 'pied']);
+        app.rendre();
+        ouverture.montrer('large');
       } else vueComposant.recevoirEchec(message.demande, message.message);
       return;
     case 'annulation':
       if (demandeCourante(message.demande)) {
         actualisation.abandonner();
+        retirerLeReleveProvisoire(etat);
         etat.lecture = etat.releve ? { statut: 'attente' } : { statut: 'annulee' };
-        app.rendre(['barre', 'pied', 'table']);
+        app.rendre();
+        ouverture.montrer('large');
       }
       return;
     case 'selection':
@@ -440,9 +453,13 @@ function recevoir(message: PluginMessage): void {
       vueComposant.recevoirSelection(message.sujet, message.ignores);
       // Analyser se grise quand la sélection ne contient aucun composant : la barre relit la sélection.
       app.rendre(['barre']);
+      ouverture.montrer('etroite');
       return;
     case 'disposition':
       poserLaDisposition(message.disposition);
+      ouverture.suivre('etroite', { texte: TEXTES.lectureDeLaSelection, fait: 0, total: 0 });
+      if (etat.composant.selectionConnue) ouverture.montrer('etroite');
+      if (etat.releve !== null) ouverture.montrer('large');
       return;
     case 'declaration':
       etat.architecture = message.architecture;
@@ -524,5 +541,5 @@ window.addEventListener('message', (evenement: MessageEvent) => {
 
 app.rendre();
 versSandbox({ type: 'lire-preferences' });
-app.actualiser(true);
+app.actualiser();
 versSandbox({ type: 'lire-preparations' });

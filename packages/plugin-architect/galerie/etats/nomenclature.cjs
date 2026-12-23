@@ -9,7 +9,7 @@
  * chaque geste qui interroge le sandbox prend le numéro suivant.
  */
 const { bilans, fiches, messages, conflitDeFichier, conflitDeCycle, renommagesInterface, pagesInterface, variablesDeInterface } = require('../nomenclature/donnees.cjs');
-const { preferences, releve, groupe, chevron, constructeur, alias, nombre, couleur } = require('./aide.cjs');
+const { preferences, releve, libre, groupe, chevron, constructeur, alias, nombre, couleur } = require('./aide.cjs');
 const { structureAFaire } = require('../structure/donnees.cjs');
 
 /**
@@ -54,7 +54,9 @@ const reglesRecues = {
   ],
 };
 
-const etat = (id, titre, quand, regarder, atteinte) => ({ id, titre, quand, regarder, existe: true, atteinte });
+/** Les variables et la structure sont lues avant les noms : le sandbox répond dans cet ordre, et l'écran de chargement cède aux variables. */
+const VARIABLES_LUES = [libre, { message: { type: 'structure', demande: 1, constats: [], corrections: [], ignores: { constats: [], roles: [] } } }];
+const etat = (id, titre, quand, regarder, atteinte, avant = VARIABLES_LUES) => ({ id, titre, quand, regarder, existe: true, atteinte: [...avant, ...atteinte] });
 const msg = (message, attendre) => (attendre ? { message, attendre } : { message });
 const clic = (selecteur, attendre) => (attendre ? { clic: selecteur, attendre } : { clic: selecteur });
 
@@ -211,7 +213,7 @@ const ETATS = [
     [...ouvert(bilans.travail), ...appliquer, msg(messages.application(3)), msg(messages.erreur(3, 'echec'), '.resultat:not([hidden])')]),
   etat('sans-variable-locale', 'Sans variable locale', 'Le fichier n’a que des variables de bibliothèque.',
     'Le message qui renvoie au fichier des tokens, sur Constats.',
-    ouvert(bilans.sansVariableLocale)),
+    ouvert(bilans.sansVariableLocale), [releve(constructeur('Sans variable').releve()), { message: { type: 'bibliotheque', demande: 1, library: null, collections: [], cleDuFichierDesTokens: null } }]),
   etat('a-trancher', 'Questions', 'Le designer choisit la puce Questions du sommaire.',
     'Seule la section Noms reste, avec ses questions : la paire de termes face à face, la proposition bordée de bleu, puis la faute et l’échelle ; Autres pistes en bas.',
     [...ouvert(bilans.travail), clic('[data-element="questions"]', '.carte.question')]),

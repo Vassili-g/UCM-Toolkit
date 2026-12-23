@@ -103,6 +103,8 @@ export function accueilVisible(lecture: Lecture, indexLu: boolean): boolean {
 
 export interface Etat {
   releve: Releve | null;
+  /** Vrai tant que `releve` ne porte que les variables du fichier : une cible d'alias absente n'est pas encore lue. */
+  releveProvisoire: boolean;
   /** Le relevé lu dans Figma, conservé pendant une simulation. */
   releveOriginal: Releve | null;
   index: Index | null;
@@ -142,6 +144,7 @@ export type ElementChoisi = 'tout' | IdDElement;
 export function etatInitial(): Etat {
   return {
     releve: null,
+    releveProvisoire: false,
     releveOriginal: null,
     index: null,
     resolveur: null,
@@ -189,6 +192,12 @@ function relireLaPosition(etat: Etat, index: Index): void {
   const { collection, groupe } = lieuDeDesignation(designation, index);
   etat.vue = { ...vue, designation, avant };
   etat.position = { ...position, collection, groupe };
+}
+
+/** Retire un relevé provisoire que la lecture n'a pas complété : aucune donnée partielle ne reste affichée. */
+export function retirerLeReleveProvisoire(etat: Etat): void {
+  if (!etat.releveProvisoire) return;
+  Object.assign(etat, { releve: null, releveProvisoire: false, releveOriginal: null, index: null, resolveur: null, arbres: [] });
 }
 
 /**

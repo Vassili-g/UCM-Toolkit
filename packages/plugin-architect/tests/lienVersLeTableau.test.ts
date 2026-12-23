@@ -250,7 +250,7 @@ test('figer grise les autres actions : la bascule reste active, la carte montré
   m.bascule(garde.id).focus();
   for (const perimee of [true, false]) {
     const avant = m.bascule(garde.id);
-    m.tokens.poserLAttente(perimee ? { texte: '', enTete: false, structure: true, noms: false } : null);
+    m.tokens.poserLAttente(perimee ? { texte: '', structure: true, noms: false } : null);
     const nouvelle = m.bascule(garde.id);
     assert.notEqual(nouvelle, avant, 'la carte est redessinée');
     assert.equal(nouvelle.disabled, false);

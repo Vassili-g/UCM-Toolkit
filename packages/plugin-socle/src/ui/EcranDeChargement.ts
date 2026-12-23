@@ -5,6 +5,7 @@
  * Le plugin passe le fichier de sa marque tel quel. La feuille (`langage.css`, « Écran de chargement ») recolore ses formes par leur rang
  * selon `data-logo` et les anime : un logo de plus y ajoute ses règles. Les textes viennent de l'appelant, le socle ne dit rien au designer.
  */
+/// <reference path="./svg.d.ts" />
 import { creerJauge } from './Jauge';
 
 /** Le délai avant que l'écran apparaisse, et la durée de son fondu : `langage.css` écrit les mêmes valeurs, et un test les compare. */

@@ -38,6 +38,7 @@ import { lireLeDepot, lireAvantEcriture, publishArtifact, exportBranchName, chan
 import { ErreurDeDescription, ErreurDeForge } from '../src/forges/forge';
 import type { EcritureDemandee } from '../src/forges/forge';
 import { construireLesTokens, demanderLesLocales, lireLesVariables } from '../src/tokens/exportTokens';
+import * as cadenceDeLAvancement from '../../plugin-socle/src/cadenceDeLAvancement';
 import * as traceDuDemarrage from '../../plugin-socle/src/traceDuDemarrage';
 import * as contenuConstruit from '../src/tokens/contenuConstruit';
 import * as collections from '../src/tokens/collections';
@@ -219,6 +220,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
   const modules: Record<string, unknown> = {
     './pointsGardes': pointsGardes,
     './cession': { ceder: tourner },
+    'ucm-plugin-socle/src/cadenceDeLAvancement': cadenceDeLAvancement,
     'ucm-plugin-socle/src/traceDuDemarrage': traceDuDemarrage,
     './ui/calculDesTokensAtelier': atelierDeTokens,
     './ui/textes': { TEXTES },

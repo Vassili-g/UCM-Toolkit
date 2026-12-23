@@ -4,13 +4,13 @@ La [recherche](./RECHERCHE-DEMARRAGE-DES-PLUGINS.md) porte les mesures, les caus
 
 ## 1. Écran de chargement
 
-- [ ] 1.1 Passer l'écran de chargement de l'Exporter dans le socle, avec le logo en paramètre, l'étape en cours, le compte et la jauge. Fichiers : `packages/plugin-socle/src/ui/EcranDeChargement.ts`, `packages/plugin-socle/src/ui/langage.css`. Test : `packages/plugin-exporter/tests/ecranDeChargement.test.ts`.
+- [x] 1.1 (cc7c6427d) Passer l'écran de chargement de l'Exporter dans le socle, avec le logo en paramètre, l'étape en cours, le compte et la jauge. Fichiers : `packages/plugin-socle/src/ui/EcranDeChargement.ts`, `packages/plugin-socle/src/ui/langage.css`. Test : `packages/plugin-exporter/tests/ecranDeChargement.test.ts`.
 
 ## 2. UCM Exporter
 
-- [ ] 2.1 Lire les variables de library 8 à la fois, copier chaque variable une seule fois et par tranches, et annoncer le compte. Fichiers : `src/tokens/exportTokens.ts`, `src/tokens/instantane.ts`. Critère : la lecture rendue est identique à la précédente. Dépend de : 1.1.
-- [ ] 2.2 Lancer les lectures du mode Tokens avant que l'interface soit prête. Fichier : `src/code.ts`. Critère : une seule lecture des variables à l'ouverture, et aucune quand « Gérer les tokens » est désactivé. Dépend de : 2.1.
-- [ ] 2.3 Montrer les collections avant la réponse du dépôt et avant le contenu construit, cases et Publier grisés. Fichiers : `src/code.ts`, `src/messages.ts`, `src/ui/calculDesTokensEcran.ts`, `src/ui/calculDesTokensAtelier.ts`, `src/ui/index.ts`. Dépend de : 2.2.
+- [x] 2.1 (cc7c6427d) Lire les variables de library 8 à la fois, copier chaque variable une seule fois et par tranches, et annoncer le compte. Fichiers : `src/tokens/exportTokens.ts`, `src/tokens/instantane.ts`. Critère : la lecture rendue est identique à la précédente. Dépend de : 1.1.
+- [x] 2.2 (cc7c6427d) Lancer les lectures du mode Tokens avant que l'interface soit prête. Fichier : `src/code.ts`. Critère : une seule lecture des variables à l'ouverture, et aucune quand « Gérer les tokens » est désactivé. Dépend de : 2.1.
+- [x] 2.3 (cc7c6427d) Montrer les collections avant la réponse du dépôt et avant le contenu construit, cases et Publier grisés. Fichiers : `src/code.ts`, `src/messages.ts`, `src/ui/calculDesTokensEcran.ts`, `src/ui/calculDesTokensAtelier.ts`, `src/ui/index.ts`. Dépend de : 2.2.
 
 ## 3. UCM Architect
 

@@ -69,7 +69,8 @@ import type { TermesDeForge } from './forges/termes';
 import { verdictDePrevol } from './prevol';
 import { exigenceDeSceau, signatureDuDessin, signatureDUneVariante, enteteDuDessin, maitresLocauxDe, jugementTransmis, texteDuRefus, verdictDuComposant } from './sceau';
 import { ceder } from './cession';
-import { ouvrirLaTraceDuDemarrage } from 'ucm-plugin-socle/src/traceDuDemarrage';
+import { cadencerLAvancement } from 'ucm-plugin-socle/src/cadenceDeLAvancement';
+import { ouvrirLaTraceDuDemarrage, PREMIERE_VUE } from 'ucm-plugin-socle/src/traceDuDemarrage';
 import type { JugementDuSceau } from './sceau';
 import { collecterReferences, sansEchantillon } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ControleDuComposant } from './messages';
@@ -815,22 +816,6 @@ async function demanderLeDepot(utile: () => boolean = () => true): Promise<Depot
 /** Ce que l'ouverture demande avant que l'interface soit prête : le dépôt et les listes locales. La copie des variables, qui occupe Figma, attend l'interface. */
 type DemandesDOuverture = { depot: Promise<DepotDemande>; locales: LocalesDemandees };
 
-/** Le délai entre deux avancements d'une même étape : l'écran les redessine tous. */
-const INTERVALLE_D_AVANCEMENT_MS = 80;
-
-/** Envoie l'avancement de la lecture ; le début et la fin d'une étape partent toujours. */
-function creerSuiviDeLaLecture(): (avancement: AvancementDesVariables) => void {
-  let phase = '';
-  let envoye = 0;
-  return (avancement) => {
-    const maintenant = Date.now();
-    if (avancement.phase === phase && avancement.fait < avancement.total && maintenant - envoye < INTERVALLE_D_AVANCEMENT_MS) return;
-    phase = avancement.phase;
-    envoye = maintenant;
-    versUi({ type: 'avancement-de-la-lecture', ...avancement });
-  };
-}
-
 /** Vrai jusqu'à la première lecture montrée : elle seule s'affiche avant le dépôt, les suivantes gardent la vue déjà lue. */
 let premiereLecture = true;
 /** Le nombre de lectures du mode Tokens dont les variables ne sont pas encore montrées : le parcours des sources leur laisse le sandbox. */
@@ -866,7 +851,7 @@ async function lireLesTokensPuisLeDepot(declencheur: Declencheur, demandes: Dema
   const attenteDuDepot = depotDemande.then((lu) => (depotLu = lu));
   let echecDuDepot: { erreur: unknown } | null = null;
   attenteDuDepot.catch((erreur: unknown) => { echecDuDepot = { erreur }; });
-  const lireLesVariablesDuFichier = lireEtCopierLesVariables(mesure, { locales: demandes?.locales, respirer: ceder, avancer: creerSuiviDeLaLecture() });
+  const lireLesVariablesDuFichier = lireEtCopierLesVariables(mesure, { locales: demandes?.locales, respirer: ceder, avancer: cadencerLAvancement((avancement) => versUi({ type: 'avancement-de-la-lecture', ...avancement })) });
   // Hors de la première lecture, la vue d'avant reste affichée : un choix sans dépôt la remplacerait par « tout coché ».
   const lecture = premiereLecture ? await lireLesVariablesDuFichier : (await Promise.all([attenteDuDepot, lireLesVariablesDuFichier]))[1];
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
@@ -2038,6 +2023,7 @@ async function traiterMessage(message: UiRequest): Promise<void> {
     // corrige quand le parcours finit. Lancé plus bas, une lecture de réglages
     // en échec laisserait la carte chercher jusqu'à la fermeture du plugin.
     demarrage.noter('interface');
+    if (mode === 'tokens') demarrage.attendre('depot');
     const ouverture = lecturesDOuverture;
     lecturesDOuverture = null;
     const libererLeParcours = mode === 'tokens' ? retenirLeParcours() : () => undefined;
@@ -2060,8 +2046,7 @@ async function traiterMessage(message: UiRequest): Promise<void> {
   }
 
   if (message.type === 'premiere-vue') {
-    demarrage.noter('premiereVue');
-    demarrage.ecrire();
+    demarrage.noter(PREMIERE_VUE);
     return;
   }
 

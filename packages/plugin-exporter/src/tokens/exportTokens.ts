@@ -70,7 +70,7 @@ import { serializeJson } from 'ucm-plugin-socle/src/composant/contract/serialize
 import { noterLesParties, partiesDe, pointDe, pousserSansNode } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { Constat, PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
-import { executerAuPlus } from 'ucm-plugin-socle/src/composant/analyse/limiteur';
+import { BUDGET_DE_COPIE_MS, executerAuPlus } from 'ucm-plugin-socle/src/composant/analyse/limiteur';
 import { creerContexteCooperatif } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 import { contexteDeLaFeuille, contexteDuFichier, contextesDuFichierComplet } from './garde';
 
@@ -1553,9 +1553,6 @@ async function lireLesStyles(locales: LocalesDemandees): Promise<StylesLocauxCop
 
 /** Où en est la lecture : les variables du fichier copiées, puis les variables de library reçues. `total` grandit avec les chaînes d'alias. */
 export type AvancementDesVariables = { readonly phase: 'variables' | 'libraries'; readonly fait: number; readonly total: number };
-
-/** Le calcul que la copie enchaîne avant de rendre la main : le compte affiché avance, et Figma reste utilisable. */
-export const BUDGET_DE_COPIE_MS = 100;
 
 export interface OptionsDeLectureDesVariables {
   readonly mesurerLesStyles?: (lire: () => Promise<StylesLocauxCopies>) => Promise<StylesLocauxCopies>;

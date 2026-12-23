@@ -2617,6 +2617,123 @@ button.tete-bouton {
   .jauge.indeterminee .jauge-remplissage { animation: none; width: 100%; opacity: 0.5; }
 }
 
+/* ---------- L'écran de chargement ----------
+   Le logo du plugin (`docs/marque/logos/`, passé tel quel à `EcranDeChargement.ts`) en gris, au centre de la fenêtre, puis l'étape en
+   cours et sa jauge, de l'ouverture à la première donnée. `fill` d'une règle l'emporte sur l'attribut de présentation du fichier.
+   `data-logo` nomme la marque : ses formes se recolorent par rang. Les durées (120 ms, 150 ms) sont celles de `EcranDeChargement.ts`.
+   Dans le logo, seuls l'opacité et `transform` bougent. Pendant l'écran, `data-chargement` cache le reste de la fenêtre. */
+[data-chargement] > :not(.ecran-chargement) {
+  visibility: hidden;
+}
+
+.ecran-chargement {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--espace-bloc);
+  background: var(--fond);
+  animation: fondu 150ms ease-out 120ms both;
+}
+
+.ecran-chargement[data-fini] {
+  animation: ecran-chargement-sortie 150ms ease-in both;
+  pointer-events: none;
+}
+
+@keyframes ecran-chargement-sortie {
+  to { opacity: 0; }
+}
+
+.ecran-chargement-logo svg {
+  display: block;
+  width: 56px;
+  height: 56px;
+  pointer-events: none;
+}
+
+/* La largeur est fixe : le compte qui grandit ne déplace ni le texte ni la jauge. */
+.ecran-chargement-suivi {
+  display: grid;
+  width: 280px;
+  max-width: calc(100vw - 48px);
+  gap: 8px;
+}
+
+.ecran-chargement-suivi[hidden] { display: none; }
+
+.ecran-chargement-texte {
+  margin: 0;
+  color: var(--texte-second);
+  font-size: var(--libelle);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--libelle-interligne);
+  text-align: center;
+}
+
+.ecran-chargement g > rect { fill: var(--fond-bloc); }
+
+/* L'Exporter : 1 à 3 les grands faisceaux, 4 à 6 les faisceaux intérieurs, 7 le foyer. */
+[data-logo='exporter'] path:nth-of-type(1) { fill: var(--fond-note); }
+[data-logo='exporter'] path:nth-of-type(2) { fill: var(--bordure); }
+[data-logo='exporter'] path:nth-of-type(3) { fill: var(--ton-neutre); }
+[data-logo='exporter'] path:nth-of-type(n + 4):nth-of-type(-n + 6) { fill: var(--texte-second); }
+[data-logo='exporter'] path:nth-of-type(7) { fill: var(--texte); }
+
+/* Architect : 1 à 3 les trois arcs, puis le disque du centre. */
+[data-logo='architect'] path:nth-of-type(1) { fill: var(--bordure); }
+[data-logo='architect'] path:nth-of-type(2) { fill: var(--ton-neutre); }
+[data-logo='architect'] path:nth-of-type(3) { fill: var(--texte-second); }
+[data-logo='architect'] circle { fill: var(--texte); }
+
+/* Une vague de 1,6 s : les grandes formes s'allument l'une après l'autre, les intérieures 0,1 s après la leur, puis le centre pulse. */
+@keyframes ecran-faisceau {
+  0% { opacity: 0.35; }
+  15% { opacity: 1; }
+  35%, 100% { opacity: 0.35; }
+}
+
+@keyframes ecran-foyer {
+  0% { opacity: 0.6; transform: scale(0.9); }
+  30% { opacity: 1; transform: scale(1); }
+  60%, 100% { opacity: 0.6; transform: scale(0.9); }
+}
+
+.ecran-chargement path { animation: ecran-faisceau 1.6s ease-in-out infinite both; }
+.ecran-chargement path:nth-of-type(1) { animation-delay: 0s; }
+.ecran-chargement path:nth-of-type(2) { animation-delay: 0.2s; }
+.ecran-chargement path:nth-of-type(3) { animation-delay: 0.4s; }
+[data-logo='exporter'] path:nth-of-type(4) { animation-delay: 0.1s; }
+[data-logo='exporter'] path:nth-of-type(5) { animation-delay: 0.3s; }
+[data-logo='exporter'] path:nth-of-type(6) { animation-delay: 0.5s; }
+
+[data-logo='exporter'] path:nth-of-type(7) {
+  animation-name: ecran-foyer;
+  animation-delay: 0.6s;
+  transform-box: view-box;
+  transform-origin: 70px 50px;
+}
+
+[data-logo='architect'] circle {
+  animation: ecran-foyer 1.6s ease-in-out 0.6s infinite both;
+  transform-box: view-box;
+  transform-origin: 50px 51px;
+}
+
+/* Mouvement réduit : le logo est entier et immobile, sans fondu ; le délai de 120 ms reste, pour qu'une ouverture rapide ne le montre pas. */
+@media (prefers-reduced-motion: reduce) {
+  .ecran-chargement { animation: fondu 1ms linear 120ms both; }
+  .ecran-chargement[data-fini] { display: none; }
+
+  .ecran-chargement[data-logo] :is(path:nth-of-type(n), circle) {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* ---------- La carte de constat ----------
    Six places dans l'ordre : le contexte (tête et ligne Où), le quoi, l'encart, le geste, les actions. Une place sans donnée n'est pas
    posée. Quatre écarts, tous du socle : 4 px dans le contexte, 8 px avant la phrase, 12 px entre les blocs et au bord, 8 px dans l'encart. */

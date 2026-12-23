@@ -9,6 +9,9 @@
  */
 const OPTIONS_COMMUNES = { bundle: true, format: 'iife', platform: 'browser', target: 'chrome80', minify: true };
 
+/** L'écran de chargement importe le logo de sa marque (`docs/marque/logos/`) comme une chaîne, sans recopier les tracés dans le code. */
+const LOGOS_EN_TEXTE = { '.svg': 'text' };
+
 /**
  * La ligne que `--banner:js=<code>` ajoute en tête du bundle de l'interface (le build de capture y pose ses drapeaux), lue dans
  * `argv` ; `undefined` sans cet argument.
@@ -30,10 +33,11 @@ function construireUiAvecTravailleur({ buildSync, racine, entree, sortie, travai
     ...commun,
     entryPoints: [entree],
     outfile: sortie,
+    loader: LOGOS_EN_TEXTE,
     define: { [travailleur.constante]: JSON.stringify(source) },
     ...(banniere ? { banner: { js: banniere } } : {}),
   });
   return source.length;
 }
 
-module.exports = { construireUiAvecTravailleur, lireLaBanniere };
+module.exports = { construireUiAvecTravailleur, lireLaBanniere, LOGOS_EN_TEXTE };

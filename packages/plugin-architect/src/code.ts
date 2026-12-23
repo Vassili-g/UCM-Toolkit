@@ -14,6 +14,7 @@
  * Le bouton de relance de la marque du sceau lance le plugin avec `figma.command` à `COMMANDE_D_OUVERTURE`. Aucune
  * branche ne la lit : ce lancement ouvre l'interface comme un lancement ordinaire (`tests/marqueDuSceau.test.ts`).
  */
+import { demanderLesLocalesDOuverture, demarrage } from './sandbox/ouverture';
 import { TAILLE_PAR_DEFAUT } from './fenetre';
 import type { PluginMessage, UiRequest } from './messages';
 import { analysesLanceesParLeDesigner, annulerLaPrelecture, fermerLaSession, operationEnCours, surChangementDeStyle, surInterruptionDePage, surChangementDuDocument, surSelection } from './sandbox/analyse';
@@ -96,6 +97,11 @@ const prelectureDesTokens = creerLaPrelectureDesTokens({
 
 const domaineDe = tableDesTypes();
 const ouverture = ouvrirLaFenetre(contexte);
+// Le mode Tokens s'ouvre sur les variables : leur demande part pendant que l'interface se monte. Le mode Composant montre d'abord la sélection.
+if (sujetDeLaSelectionCourante(figma).sujet === null) {
+  demarrage.attendre('alias');
+  demanderLesLocalesDOuverture(portDeLecture(figma));
+}
 
 function aLaSelection(): void {
   prelectureDesTokens.surChangement();
@@ -112,6 +118,7 @@ async function traiterMessage(message: UiRequest): Promise<void> {
   poserLaDemandeDeTokens('demande' in message && typeof message.demande === 'number' ? message.demande : null);
   await (DOMAINES[domaine as keyof typeof DOMAINES].traiter as (demande: UiRequest, contexte: Contexte) => Promise<void>)(message, contexte);
   if (message.type === 'lire-preferences') {
+    demarrage.noter('interface');
     await ouverture;
     annoncerLOuverture(contexte);
   } else if (domaine === 'nomenclature') {

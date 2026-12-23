@@ -227,14 +227,16 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
     contenu.className = 'cellule-valeur';
     contenu.setAttribute('role', 'cell');
     if (!index) return contenu;
-    if (app.etat.bibliotheque && Object.keys(variable.valeurs).length === 0 && !index.manquees.has(variable.id)) {
+    const enAttente = (): HTMLDivElement => {
       const attente = document.createElement('span');
       attente.className = 'valeur-attente';
       attente.title = TEXTES.valeurEnCoursDeLecture;
       contenu.append(attente);
       return contenu;
-    }
+    };
+    if (app.etat.bibliotheque && Object.keys(variable.valeurs).length === 0 && !index.manquees.has(variable.id)) return enAttente();
     const resultat = app.resultat(variable.id, mode);
+    if (app.etat.releveProvisoire && resultat.statut === 'inaccessible') return enAttente();
     const premiere = resultat.etapes[0];
     const source = mode ? valeurPourLeMode(index, variable.id, variable.collection, mode)?.valeur : premiere?.source;
     contenu.append(rendreValeurResolue(index, source, resultat, (cible) => app.suivre(cible), { variable: variable.id, mode: mode ?? '' }));

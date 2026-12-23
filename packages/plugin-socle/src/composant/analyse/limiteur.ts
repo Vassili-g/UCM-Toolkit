@@ -10,6 +10,12 @@
 /** Le nombre de requêtes indépendantes en vol vers Figma au même moment. */
 export const REQUETES_EN_VOL = 8;
 
+/**
+ * Le calcul que la copie des variables d'un fichier enchaîne avant de rendre la main à Figma, à l'ouverture d'un plugin : le compte
+ * affiché avance et Figma reste utilisable. Plus court, les cessions coûteraient plus qu'elles ne montrent.
+ */
+export const BUDGET_DE_COPIE_MS = 100;
+
 export interface OptionsDuLimiteur {
   /** Le nombre de tâches en vol ; `REQUETES_EN_VOL` par défaut. */
   readonly limite?: number;

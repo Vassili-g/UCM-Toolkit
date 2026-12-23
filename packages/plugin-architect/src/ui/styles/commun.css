@@ -265,6 +265,20 @@ textarea {
   white-space: nowrap;
 }
 
+/* La lecture en cours : son étape, puis une jauge courte. */
+.pied-lecture {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-controle);
+  white-space: nowrap;
+}
+
+.pied-lecture[hidden] { display: none; }
+
+.pied-lecture > :last-child {
+  width: 120px;
+}
+
 /* L'annonce : centrée au-dessus du pied, claire sur l'écran sombre. */
 .annonce {
   position: fixed;

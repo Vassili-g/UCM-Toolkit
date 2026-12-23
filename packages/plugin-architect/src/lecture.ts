@@ -25,8 +25,9 @@
  * locales du fichier (`estSupprimee`).
  */
 import { couleurComposee } from 'ucm-plugin-socle/src/composant/variables';
-import { executerAuPlus, REQUETES_EN_VOL } from 'ucm-plugin-socle/src/composant/analyse/limiteur';
+import { BUDGET_DE_COPIE_MS, executerAuPlus, REQUETES_EN_VOL } from 'ucm-plugin-socle/src/composant/analyse/limiteur';
 import { attendrePourLaMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
+import { creerContexteCooperatif } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 import { cleDeBibliotheque } from 'ucm-plugin-socle/src/identifiantsDeLibrary';
 
 import { ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
@@ -519,16 +520,42 @@ export type IssueDeLectureAcquise =
   | { readonly statut: 'lu'; readonly releve: Releve; readonly lues: VariablesLues; readonly idsLocaux: readonly string[] }
   | { readonly statut: 'annule' };
 
+export interface OptionsDuReleve {
+  /**
+   * Reçoit les objets locaux dès qu'ils sont lus, avant la lecture de leurs cibles : un autre lecteur du même moment peut les reprendre
+   * sans appeler `getLocalVariablesAsync` de nouveau.
+   */
+  readonly apresLesLocales?: (locales: LocalesLues) => void;
+  /** Reçoit le relevé des seules variables du fichier, quand il reste plus de `CONCURRENCE` cibles à lire : moins, le relevé entier suit aussitôt. */
+  readonly provisoire?: (releve: Releve) => void;
+  /** Rend la main à Figma pendant la conversion des variables ; sans elle, la conversion ne s'interrompt pas. */
+  readonly respirer?: () => Promise<void>;
+}
+
+/** Vrai quand les variables du fichier visent plus de `seuil` variables que la lecture n'a pas encore. */
+function restePlusDeCibles({ collections, variables, ecartees }: VariablesLues, seuil: number): boolean {
+  const manquantes = new Set<string>();
+  const noter = (id: string): boolean => {
+    if (!variables.has(id) && !ecartees.has(id)) manquantes.add(id);
+    return manquantes.size > seuil;
+  };
+  const viseesPar = (valeurs: Readonly<Record<string, ValeurSource>>): boolean => Object.values(valeurs).some((valeur) => ciblesDeLaValeur(valeur).some(noter));
+  for (const variable of variables.values()) if (viseesPar(variable.valeurs)) return true;
+  for (const collection of collections.values()) {
+    if (collection.variables.some(noter) || Object.values(collection.extension?.surcharges ?? {}).some(viseesPar)) return true;
+  }
+  return false;
+}
+
 /**
  * Lit toutes les variables accessibles et les cibles de leurs alias. `espace` est celui du profil du document, que
  * l'appelant lit (`espaceDuProfil` du kit) : le relevé le porte pour le contraste et les copies de couleur.
- * `apresLesLocales` reçoit les objets locaux dès qu'ils sont lus, avant la lecture de leurs cibles : un autre lecteur du même
- * moment peut les reprendre sans appeler `getLocalVariablesAsync` de nouveau.
  */
 export async function lireLeReleveAcquis(
   port: PortDeLecture, fichier: string, revision: number, suivi: SuiviDeLecture, horloge: () => number, espace: EspaceDuReleve = 'srgb',
-  apresLesLocales?: (locales: LocalesLues) => void,
+  { apresLesLocales, provisoire, respirer }: OptionsDuReleve = {},
 ): Promise<IssueDeLectureAcquise> {
+  const { cederSiBesoin } = creerContexteCooperatif({ respirer, budgetDeCalculMs: BUDGET_DE_COPIE_MS });
   const lues: VariablesLues = { collections: new Map(), variables: new Map(), manquees: new Map(), ecartees: new Set() };
   const { collections, variables, manquees, ecartees } = lues;
   let collectionsEtendues = false;
@@ -546,37 +573,47 @@ export async function lireLeReleveAcquis(
   }
   if (suivi.annulee()) return { statut: 'annule' };
 
-  suivi.progression?.('variables', 0, 1);
+  suivi.progression?.('variables', 0, 0);
   const locales = await lectureDesVariables;
+  let converties = 0;
   for (const variable of locales) {
     const convertie = convertirVariable(variable);
     if (convertie) variables.set(convertie.id, convertie);
     else ecartees.add(variable.id);
+    converties += 1;
+    const cession = cederSiBesoin();
+    if (!cession) continue;
+    suivi.progression?.('variables', converties, locales.length);
+    await cession;
+    if (suivi.annulee()) return { statut: 'annule' };
   }
   apresLesLocales?.({ collections: collectionsLocales, variables: locales });
   if (suivi.annulee()) return { statut: 'annule' };
+
+  // `separerLesModes` remplace des entrées de ses tables : le relevé travaille sur des copies, `lues` garde l'état d'avant.
+  const composer = (): Releve => {
+    const collectionsDuReleve = new Map(collections);
+    const variablesDuReleve = new Map(variables);
+    separerLesModes(collectionsDuReleve, variablesDuReleve);
+    return {
+      format: FORMAT_DU_RELEVE,
+      revision,
+      fichier,
+      luA: horloge(),
+      collections: [...collectionsDuReleve.values()],
+      variables: [...variablesDuReleve.values()],
+      manquees: [...manquees.values()],
+      capacites: { collectionsEtendues, variablesDistantes: [...variablesDuReleve.values()].some((variable) => variable.distante) },
+      espace,
+    };
+  };
+  if (provisoire && variables.size > 0 && restePlusDeCibles(lues, CONCURRENCE)) provisoire(composer());
 
   if (!(await lireLesVariables(port, [], suivi, idsDesLocales(locales), { lues, membres: true }))) return { statut: 'annule' };
   await lireLesBasesDesExtensions(port, lues);
   if (suivi.annulee()) return { statut: 'annule' };
 
-  // `separerLesModes` remplace des entrées de ses tables : le relevé travaille sur des copies, `lues` garde l'état d'avant.
-  const collectionsDuReleve = new Map(collections);
-  const variablesDuReleve = new Map(variables);
-  separerLesModes(collectionsDuReleve, variablesDuReleve);
-
-  const releve: Releve = {
-    format: FORMAT_DU_RELEVE,
-    revision,
-    fichier,
-    luA: horloge(),
-    collections: [...collectionsDuReleve.values()],
-    variables: [...variablesDuReleve.values()],
-    manquees: [...manquees.values()],
-    capacites: { collectionsEtendues, variablesDistantes: [...variablesDuReleve.values()].some((variable) => variable.distante) },
-    espace,
-  };
-  return { statut: 'lu', releve, lues, idsLocaux: locales.map((variable) => variable.id) };
+  return { statut: 'lu', releve: composer(), lues, idsLocaux: locales.map((variable) => variable.id) };
 }
 
 /** Le relevé seul : `lireLeReleveAcquis` sans ce que le mode Tokens reprend. */

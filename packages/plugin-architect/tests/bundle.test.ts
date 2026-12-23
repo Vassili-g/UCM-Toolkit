@@ -10,10 +10,12 @@ import test from 'node:test';
 
 import { buildSync } from 'esbuild';
 
+const { LOGOS_EN_TEXTE } = require('ucm-plugin-socle/build/travailleur-ui.cjs') as { LOGOS_EN_TEXTE: Record<string, 'text'> };
+
 const racine = path.resolve(__dirname, '..');
 
 function construire(entree: string): string {
-  const resultat = buildSync({ entryPoints: [path.join(racine, entree)], bundle: true, write: false, platform: 'browser', target: 'chrome80', format: 'iife', logLevel: 'silent' });
+  const resultat = buildSync({ entryPoints: [path.join(racine, entree)], bundle: true, write: false, platform: 'browser', target: 'chrome80', format: 'iife', logLevel: 'silent', loader: LOGOS_EN_TEXTE });
   return resultat.outputFiles[0].text;
 }
 

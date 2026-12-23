@@ -5,7 +5,7 @@
  * Le bilan de Nomenclature donne la demande 1 de la frontière, et la liste des termes de Règles les demandes 2 et 3.
  */
 const { releveVide, library, bilans, messages } = require('../bibliotheque/donnees.cjs');
-const { preferences, releve, groupe, chevron } = require('./aide.cjs');
+const { preferences, releve, constructeur, groupe, chevron } = require('./aide.cjs');
 
 /** Neuf valeurs sur treize sont lues : les quatre dernières restent en attente. */
 const LUES = 9;
@@ -35,6 +35,8 @@ const ETATS = [
     existe: true,
     atteinte: bibliotheque(null),
   },
+  { id: 'vide', titre: 'Fichier sans variable', quand: 'Le relevé ne contient aucune collection, et aucune library ne répond.', regarder: 'L’accueil le dit, sans alerte d’absence d’UCM.', existe: true, atteinte: [releve(constructeur('Vide').releve()), { message: { type: 'bibliotheque', demande: 1, library: null, collections: [], cleDuFichierDesTokens: null } }] },
+  { id: 'vide-library-en-lecture', titre: 'Fichier sans variable, library en cours de lecture', quand: 'Le fichier n’a aucune variable ; le plugin demande celles de la library.', regarder: 'L’écran de chargement reste et nomme la library ; la jauge va et vient.', existe: true, atteinte: [releve(constructeur('Vide').releve())] },
 ];
 
 module.exports = { ETATS };

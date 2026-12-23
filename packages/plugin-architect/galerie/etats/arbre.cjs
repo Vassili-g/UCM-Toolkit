@@ -1,9 +1,14 @@
 /** Les états de l'arbre et du tableau des tokens : lecture, arbre, table, valeurs, survol de la chaîne. */
-const { preferences, libre, releve, displayP3, multimarque, groupe, chevron, releveProfond, constructeur, grandReleve } = require('./aide.cjs');
+const { preferences, libre, releve, displayP3, multimarque, groupe, chevron, releveProfond, grandReleve, cinqCollections } = require('./aide.cjs');
+
+/** Le relevé avant la lecture des cibles : la collection primitives, tenue ici pour celle d'une library, n'y est pas encore. */
+function avantLesCibles(complet) {
+  return { ...complet, collections: complet.collections.filter(({ id }) => id !== 'primitives'), variables: complet.variables.filter(({ collection }) => collection !== 'primitives') };
+}
 
 const ETATS = [
-  { id: 'chargement', titre: 'Lecture en cours', quand: 'Le sandbox lit les cibles des alias.', regarder: 'La progression nomme la phase et le compte ; aucune table vide ne la précède.', existe: true, atteinte: [{ message: { type: 'progression', demande: 1, phase: 'references', fait: 12, total: 40 } }] },
-  { id: 'vide', titre: 'Fichier sans variable', quand: 'Le relevé ne contient aucune collection.', regarder: 'L’accueil le dit, sans alerte d’absence d’UCM.', existe: true, atteinte: [releve(constructeur('Vide').releve())] },
+  { id: 'chargement', titre: 'Ouverture, lecture en cours', quand: 'Le plugin vient de s’ouvrir et lit les variables du fichier.', regarder: 'Le logo d’Architect s’anime ; le texte et la jauge donnent le compte des variables lues.', existe: true, atteinte: [{ message: { type: 'progression', demande: 1, phase: 'variables', fait: 1240, total: 3100 } }] },
+  { id: 'cibles-en-lecture', titre: 'Variables affichées, alias en cours de lecture', quand: 'Les variables du fichier sont lues ; les variables que leurs alias visent dans la library se lisent encore.', regarder: 'Le tableau et l’arbre sont remplis ; un alias vers la library montre un trait gris à la place de sa valeur ; le pied donne le compte des cibles lues et sa jauge.', existe: true, atteinte: [preferences(), { message: { type: 'releve-provisoire', demande: 1, releve: avantLesCibles(cinqCollections()) } }, { message: { type: 'progression', demande: 1, phase: 'references', fait: 12, total: 40 } }, groupe('marque')] },
   { id: 'lecture-refusee', titre: 'Lecture refusée', quand: 'La première lecture lève.', regarder: 'Le message nomme l’échec et propose d’actualiser.', existe: true, atteinte: [{ message: { type: 'lecture-echouee', demande: 1, message: 'Accès refusé' } }] },
   { id: 'lecture-annulee', titre: 'Lecture annulée', quand: 'Le designer annule la première lecture.', regarder: 'Aucune donnée partielle ; le bouton relance la lecture.', existe: true, atteinte: [{ message: { type: 'annulation', demande: 1 } }] },
   { id: 'table-libre', titre: 'Projet libre, collection entière', quand: 'Un fichier sans UCM, collection Interface ouverte.', regarder: 'La bascule sur « Tokens », la recherche sous le titre de l’arbre ; les quatre types, zéro, faux et texte vide affichés ; aucun onglet ni alerte UCM.', existe: true, atteinte: [preferences(), libre] },

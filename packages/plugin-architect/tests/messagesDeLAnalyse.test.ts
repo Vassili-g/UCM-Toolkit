@@ -96,7 +96,7 @@ test('G3 : les textes se suivent dans l’ordre des événements, pareils avec l
     assert.deepEqual(worker.vus, sandbox.vus, `mêmes textes, structure ${structureAvant ? 'avant' : 'après'} les noms`);
   }
   const { vus } = await jouer('sandbox', false);
-  const cibles = TEXTES.lectureDesCibles;
+  const cibles = TEXTES.lectureDesCiblesAvecCompte(3, 9);
   const sansCompte = vus.filter((ligne) => !ligne.includes('Lecture des variables, ')).filter((ligne, i, liste) => ligne !== liste[i - 1]);
   assert.deepEqual(sansCompte, [
     `${TEXTES.lectureEnCours} | -`,

@@ -11,6 +11,7 @@ import { fichierDeTaille } from './aides/fichierDeTaille';
 import { avecLaMarqueDuFormat3 } from './aides/marqueDuFormat3';
 import { instantaneDeLaLecture, serialiserLInstantane, rehydraterLInstantane } from '../src/tokens/instantane';
 import { aplatirLesTokens } from '../src/tokens/changements';
+import { BUDGET_DE_COPIE_MS } from '../../plugin-socle/src/composant/analyse/limiteur';
 
 type OptionsDeLecture = {
   variablesDistantes?: Variable[];
@@ -393,7 +394,7 @@ test('P62 : la copie rend la main à Figma quand son budget est dépassé, sans 
   const vraieHorloge = Date.now;
   let maintenant = 0;
   let cessions = 0;
-  Date.now = () => (maintenant += moteur.BUDGET_DE_COPIE_MS / 2);
+  Date.now = () => (maintenant += BUDGET_DE_COPIE_MS / 2);
   try {
     const lecture = await dansFigma(fichier, () => moteur.lireLesVariables({ respirer: async () => { cessions += 1; } }));
     assert.deepEqual(lecture, attendue);

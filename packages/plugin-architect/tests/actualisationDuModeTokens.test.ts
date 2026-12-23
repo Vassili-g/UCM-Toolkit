@@ -22,7 +22,7 @@ import { creerCoquille } from '../src/ui/nomenclature/coquille';
 import { creerVueDAnalyse } from '../src/ui/nomenclature/panneaux';
 import { creerFrontiere, type MessageAAfficher } from '../src/ui/nomenclature/frontiere';
 import { monterStructure } from '../src/ui/structure';
-import { creerActualisation, texteDeLaLecture } from '../src/ui/tokens/actualisation';
+import { creerActualisation, etapeDeLaLecture, texteDeLaLecture } from '../src/ui/tokens/actualisation';
 import { monterLePanneauDesTokens, type AttenteDeLAnalyse } from '../src/ui/tokens/panneau';
 import { TEXTES } from '../src/ui/textes';
 
@@ -48,11 +48,11 @@ function suivi(options: { noms?: boolean; lecture?: () => Lecture } = {}) {
 test('l’attente dit à chaque part reçue ce qui manque encore, jusqu’à la dernière ; la durée prend alors sa place', () => {
   const { actualisation, panneau, avancer } = suivi({ noms: true });
   actualisation.commencer();
-  assert.deepEqual(panneau.attente, { structure: true, noms: true, texte: TEXTES.lectureEnCours, texteDesNoms: null, enTete: true });
+  assert.deepEqual(panneau.attente, { structure: true, noms: true, texte: TEXTES.lectureEnCours, texteDesNoms: null });
   actualisation.recevoir('releve');
-  assert.deepEqual(panneau.attente, { structure: true, noms: true, texte: TEXTES.verificationDeLaStructure, texteDesNoms: null, enTete: true }, 'la structure suit le relevé');
+  assert.deepEqual(panneau.attente, { structure: true, noms: true, texte: TEXTES.verificationDeLaStructure, texteDesNoms: null }, 'la structure suit le relevé');
   actualisation.recevoir('structure');
-  assert.deepEqual(panneau.attente, { structure: false, noms: true, texte: TEXTES.verificationDeLaStructure, texteDesNoms: TEXTES.verificationDesNomsContinue, enTete: true }, 'les noms manquent encore');
+  assert.deepEqual(panneau.attente, { structure: false, noms: true, texte: TEXTES.verificationDeLaStructure, texteDesNoms: TEXTES.verificationDesNomsContinue }, 'les noms manquent encore');
   assert.equal(panneau.resume, null);
   avancer(3_400);
   actualisation.recevoir('noms');
@@ -67,7 +67,7 @@ test('sans bilan, les noms ne sont pas attendus ; une part inattendue ou répét
   actualisation.commencer();
   actualisation.recevoir('noms');
   actualisation.recevoir('releve');
-  assert.deepEqual(panneau.attente, { structure: true, noms: false, texte: TEXTES.verificationDeLaStructure, texteDesNoms: null, enTete: true });
+  assert.deepEqual(panneau.attente, { structure: true, noms: false, texte: TEXTES.verificationDeLaStructure, texteDesNoms: null });
   actualisation.recevoir('structure');
   assert.equal(panneau.attente, null);
   const resume = panneau.resume;
@@ -104,23 +104,27 @@ test('une lecture échouée ou annulée lève l’attente sans durée, et un nou
   assert.equal((panneau.attente as AttenteDeLAnalyse | null)?.texte, TEXTES.lectureEnCours);
 });
 
-test('le texte de la lecture suit la phase du relevé : « Lecture des variables… » sans total, « Lecture des cibles des alias… » aux références', () => {
+test('le texte de la lecture suit la phase du relevé : « Lecture des variables… » sans total, le compte des cibles aux références', () => {
   assert.equal(texteDeLaLecture({ statut: 'en-cours', demande: 1, phase: 'variables', fait: 0, total: 1 }), TEXTES.lectureEnCours);
   assert.equal(texteDeLaLecture({ statut: 'en-cours', demande: 1, phase: 'variables', fait: 12, total: 40 }), TEXTES.lectureEnCours, 'aucun total pour les listes locales');
-  assert.equal(texteDeLaLecture({ statut: 'en-cours', demande: 1, phase: 'references', fait: 12, total: 40 }), TEXTES.lectureDesCibles);
+  assert.equal(texteDeLaLecture({ statut: 'en-cours', demande: 1, phase: 'references', fait: 12, total: 40 }), 'Lecture des cibles des alias, 12 sur 40');
+  assert.equal(texteDeLaLecture({ statut: 'en-cours', demande: 1, phase: 'references', fait: 0, total: 0 }), TEXTES.lectureDesCibles);
   assert.equal(texteDeLaLecture(ATTENTE), TEXTES.lectureEnCours);
   const lecture: { courante: Lecture } = { courante: { statut: 'en-cours', demande: 1, phase: 'variables', fait: 0, total: 1 } };
   const { actualisation, panneau } = suivi({ lecture: () => lecture.courante });
   actualisation.commencer();
   lecture.courante = { statut: 'en-cours', demande: 1, phase: 'references', fait: 12, total: 40 };
   actualisation.rafraichir();
-  assert.equal(panneau.attente?.texte, TEXTES.lectureDesCibles);
+  assert.equal(panneau.attente?.texte, TEXTES.lectureDesCiblesAvecCompte(12, 40));
 });
 
-test('à l’ouverture, l’attente est suivie sans que son texte paraisse en tête des constats', () => {
-  const { actualisation, panneau } = suivi({ noms: true });
-  actualisation.commencer(false);
-  assert.deepEqual(panneau.attente, { structure: true, noms: true, texte: TEXTES.lectureEnCours, texteDesNoms: null, enTete: false });
+test('l’étape de la lecture porte son compte aux deux phases, et aucun total tant qu’il n’est pas connu', () => {
+  const enCours = (phase: 'variables' | 'collections' | 'references', fait: number, total: number) => etapeDeLaLecture({ statut: 'en-cours', demande: 1, phase, fait, total });
+  assert.deepEqual(enCours('collections', 0, 1), { texte: TEXTES.lectureEnCours, fait: 0, total: 0 });
+  assert.deepEqual(enCours('variables', 0, 0), { texte: TEXTES.lectureEnCours, fait: 0, total: 0 });
+  assert.deepEqual(enCours('variables', 12, 40), { texte: TEXTES.lectureAvecCompte(12, 40), fait: 12, total: 40 });
+  assert.deepEqual(enCours('references', 12, 40), { texte: 'Lecture des cibles des alias, 12 sur 40', fait: 12, total: 40 });
+  assert.deepEqual(etapeDeLaLecture(ATTENTE), { texte: TEXTES.lectureEnCours, fait: 0, total: 0 });
 });
 
 // Le panneau : le message de lecture reste en tête sans cacher les constats, la durée est la ligne `.arch-resume` du mode Composant.
@@ -134,7 +138,7 @@ function panneau() {
   return { tokens, racine: lu(racine) };
 }
 
-const ATTENTE_DE_STRUCTURE: AttenteDeLAnalyse = { structure: true, noms: false, texte: TEXTES.lectureEnCours, enTete: true };
+const ATTENTE_DE_STRUCTURE: AttenteDeLAnalyse = { structure: true, noms: false, texte: TEXTES.lectureEnCours };
 
 test('G2.1 : le message de lecture paraît en tête tant que la structure manque, et les constats restent visibles', () => {
   const { tokens, racine } = panneau();
@@ -235,9 +239,9 @@ function chaine() {
     envoyer: (message) => envois.push(message as UiRequest), noms: { nom: () => null, cle: () => null },
     apresLaStructure: () => actualisation.recevoir('structure'),
   });
-  const app = creerApplication(etat, () => ({ rendre() {}, actualiser: (auDemarrage: boolean) => actualisation.commencer(!auDemarrage) }) as never);
+  const app = creerApplication(etat, () => ({ rendre() {}, actualiser: () => actualisation.commencer() }) as never);
   const barre = creerBarre(app);
-  const demarrer = () => app.actualiser(true);
+  const demarrer = () => app.actualiser();
   const actualiser = lu(comme(barre.element).querySelector('.barre-lecture .icon-button'));
   assert.ok(actualiser.classList.contains('avec-libelle'));
   assert.equal(actualiser.querySelector('span')?.textContent, 'Actualiser');
@@ -299,11 +303,11 @@ test('au premier lancement, sans bilan, Actualiser ne lance pas l’analyse des 
   assert.notEqual(banc.racineDesConstats.querySelector('.arch-resume .meta'), null);
 });
 
-test('à l’ouverture, la durée paraît après la première analyse sans message de lecture en tête des constats', () => {
+test('à l’ouverture, le message de lecture paraît en tête des constats, puis la durée après la première analyse', () => {
   const banc = chaine();
   banc.demarrer();
   assert.deepEqual(banc.types(), ['lire-releve']);
-  assert.equal(lu(banc.racineDesConstats.querySelector('.accueil')).hidden, true, 'le chargement de l’ouverture reste celui d’avant');
+  assert.equal(lu(banc.racineDesConstats.querySelector('.accueil')).hidden, false, 'les variables s’affichent avant la fin de la lecture : l’onglet Constats dit qu’elle continue');
   banc.avancer(2_000);
   banc.releveRendu();
   assert.equal(banc.racineDesConstats.querySelector('.arch-resume .meta'), null);
@@ -385,10 +389,10 @@ test('G2.1 : l’ordre des catégories et l’état des cartes sont, à la fin, 
   direct.tokens.poserLaStructure(lue);
 
   const progressif = monter();
-  progressif.tokens.poserLAttente({ structure: true, noms: true, texte: TEXTES.lectureEnCours, enTete: true });
+  progressif.tokens.poserLAttente({ structure: true, noms: true, texte: TEXTES.lectureEnCours });
   progressif.tokens.poserLaStructure(lue);
   assert.ok(sectionsDe(progressif.racine).length > 1, 'les sections de structure paraissent avant le bilan');
-  progressif.tokens.poserLAttente({ structure: false, noms: true, texte: TEXTES.lectureEnCours, enTete: true });
+  progressif.tokens.poserLAttente({ structure: false, noms: true, texte: TEXTES.lectureEnCours });
   progressif.tokens.poser({ bilan: bilans.travail, reglesRecues: 0 });
   progressif.tokens.poserLAttente(null);
 
@@ -412,11 +416,11 @@ test('G2.2 : aucune catégorie ne se déclare tenue avant la fin de l’analyse,
   assert.ok(toutes > 0, 'sans attente, les catégories sans carte sont tenues');
 
   const structureAttendue = monter();
-  structureAttendue.tokens.poserLAttente({ structure: true, noms: false, texte: TEXTES.lectureEnCours, enTete: true });
+  structureAttendue.tokens.poserLAttente({ structure: true, noms: false, texte: TEXTES.lectureEnCours });
   assert.equal(tenues(structureAttendue.racine), 0, 'la structure affichée est celle de la révision précédente');
 
   const nomsAttendus = monter();
-  nomsAttendus.tokens.poserLAttente({ structure: false, noms: true, texte: TEXTES.lectureEnCours, enTete: true });
+  nomsAttendus.tokens.poserLAttente({ structure: false, noms: true, texte: TEXTES.lectureEnCours });
   assert.equal(tenues(nomsAttendus.racine), 0, 'la structure est reçue mais les noms manquent');
   nomsAttendus.tokens.poserLAttente(null);
   assert.equal(tenues(nomsAttendus.racine), toutes, 'la fin de l’analyse déclare les catégories tenues');

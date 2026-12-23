@@ -13,6 +13,7 @@ import { nomDeCible, rendreResultat } from './valeurs';
 
 /** Le constat d'une chaîne qui n'aboutit pas, dans le relevé du fichier : titre, détail et geste. */
 export function constatDeChaine(app: Application, resultat: Resultat): { titre: string; detail: string; action: string } | null {
+  if (app.etat.releveProvisoire && resultat.statut === 'inaccessible') return TEXTES.valeurEnLecture;
   return app.etat.index ? constatDeResultat(app.etat.index, resultat) : null;
 }
 
