@@ -1,5 +1,5 @@
 /**
- * Les phrases des constats de composant, en français : ce que le panneau d'un plugin dit d'un constat de `C7` à `C105`, sa conséquence et
+ * Les phrases des constats de composant, en français : ce que le panneau d'un plugin dit d'un constat de `C7` à `C106`, sa conséquence et
  * son geste. Ce fichier est l'unique propriétaire de ces mots ; `phrasesDesConstats.ts` choisit la phrase d'un constat, et UCM Architect
  * ne garde que les textes de ses boutons et de ses titres.
  *
@@ -560,6 +560,8 @@ export const TEXTES_DES_CONSTATS = {
     proprieteExposeeValeur: (hote: string, valeur: string): string => `Toutes les variantes ${de(hote)} posent ${valeur}.`,
     proprieteExposeeStrict: (hote: string): string => `Les règles ${de(hote)} fixent cette icône.`,
     proprieteExposeeRegle: 'Le designer a dit que cette propriété reste toujours la même.',
+    migrerLaRegleIcone: (nature: string): string => `La règle @fixed dit ${nature === 'taille' ? 'que la taille de cette icône ne change pas' : 'que cette icône ne change pas'}. Ce choix se dit maintenant dans la règle @icons.`,
+    migrerLaRegleIconeGeste: 'Déplacez ce choix dans @icons',
     proprieteExposeeCorrection: 'La propriété ne sera plus modifiable',
     proprieteExposee: {
       taille: { consequence: 'Sans règle, la taille de l’icône sera modifiable.', modifiable: 'La taille de l’icône doit être modifiable', fixe: 'La taille de l’icône reste toujours la même', geste: 'Dites si la taille de l’icône peut changer' },

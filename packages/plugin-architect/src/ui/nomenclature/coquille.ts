@@ -93,8 +93,6 @@ export interface Coquille {
   renommages(): PontDesRenommages;
   /** Branche le pont des renommages : leurs cases, leur compte et leur écriture. */
   lierLesRenommages(pont: PontDesRenommages): void;
-  /** Écrit un texte dans la recherche de l'arbre, comme une recherche tapée. Sans hôte qui la porte, ne fait rien. */
-  rechercher(texte: string): void;
   /** Filtre le tableau sur un terme, avec les formes que la fiche du terme énumère. */
   rechercherLeTerme(mot: string, formes: readonly string[]): void;
 }
@@ -110,8 +108,7 @@ export interface OptionsDeCoquille {
   readonly poignee?: boolean;
   /** Le geste de la croix de la puce du filtre. */
   readonly enleverLeFiltre?: () => void;
-  /** Les liens qui écrivent dans la recherche de l'arbre. */
-  readonly rechercher?: (texte: string) => void;
+  /** Le lien qui écrit un terme dans la recherche de l'arbre. */
   readonly rechercherLeTerme?: (mot: string, formes: readonly string[]) => void;
 }
 
@@ -376,7 +373,6 @@ export function creerCoquille(app: HTMLElement, envoyer: (message: UiMessage) =>
     lierLesRenommages(pont) {
       renommages = pont;
     },
-    rechercher: (texte) => options.rechercher?.(texte),
     rechercherLeTerme: (mot, formes) => options.rechercherLeTerme?.(mot, formes),
   };
 }

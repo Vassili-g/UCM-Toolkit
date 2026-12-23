@@ -530,7 +530,7 @@ export const TEXTES = {
     return reference ? `${lesVariables(nombre)} ; ${reference.mot} est employé dans ${lesVariables(reference.nombre)}` : lesVariables(nombre);
   },
 
-  /** « Une lettre d'écart. background est employé dans 40 variables. » : l'indice, puis la référence ; le nombre du terme est dans le lien qui suit. */
+  /** « Une lettre d'écart. background est employé dans 40 variables. » : l'indice, puis la référence ; le nombre du terme est dans le bouton de la carte. */
   detailDeFaute: (reference: { readonly mot: string; readonly nombre: number }): string => `${INDICE_DE_FAUTE}. ${reference.mot} est employé dans ${nombreDeNoms(reference.nombre, 0)}.`,
   /** « status est aussi à une lettre. » ; deux termes ou plus, la liste est jointe par des virgules puis « et ». */
   detailDesAutresTermes: (termes: readonly string[]): string => {
@@ -538,7 +538,6 @@ export const TEXTES = {
     return `${liste} ${termes.length > 1 ? 'sont' : 'est'} aussi à une lettre.`;
   },
   corrigerEn: (mot: string): string => `Corriger en ${mot}`,
-  voirLesVariables: (nombre: number): string => (nombre > 1 ? `Voir les ${nombre} variables` : 'Voir la variable'),
   filtrerLeTableau: 'Filtrer le tableau des tokens',
 
   /** « Abréviation · 12 variables à renommer · background déjà dans 40 » : l'indice, le nombre du terme écarté, puis celui du terme proposé. */

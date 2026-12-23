@@ -1,14 +1,15 @@
-// Définit les unités d'audit et écrit carte.json avec leurs fichiers explicites.
+// Définit les unités d'audit et construit la carte de leurs fichiers. Un fichier qu'aucun motif ne prend rejoint l'unité la plus proche.
 // Usage `node carte-definition.mjs [dossier du dépôt]`, par défaut le clone s'il existe, sinon ce dépôt.
 // Motifs d'une unité : « dossier/ » prend tout le dossier, « dossier/* » ses seuls fichiers directs,
 // « dossier/nom » un fichier par son nom sans extension. `reste` prend les fichiers encore libres d'un dossier, `resteDirect` ceux de ses fichiers directs.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 
 import { DEPOT as TOOLKIT, ETAT, CLONE } from './lib/chemins.mjs';
-
-const DEPOT = process.argv[2] ?? (fs.existsSync(path.join(CLONE, '.git')) ? CLONE : TOOLKIT);
+import { ecrireJsonAtomique } from './lib/etat.mjs';
+import { dansLePerimetre, uniteDuNouveau, uniteDuPaquetNouveau } from './lib/carte.mjs';
 
 const P = 'packages/';
 const SOC = `${P}plugin-socle/src/composant/contract/`;
@@ -19,13 +20,13 @@ const SPEC_EXP = `${EXP}SPEC.md`;
 const SPEC_ARCH = `${P}plugin-architect/SPEC.md`;
 const avec = (dossier, ...noms) => noms.map((n) => dossier + n);
 
-const UNITES = [
+export const UNITES = [
   // Niveau 1 : ce qui sort faux sans alerte ou détruit des données.
   { id: 'contrat-liaisons-couleurs', niveau: 1, promesse: "Le contrat publie pour chaque calque et chaque variant le token de couleur réellement lié dans Figma, y compris par mode forcé.",
-    fichiers: avec(SOC, 'nodeBindings', 'colorKeys', 'jugementDesCouleurs', 'propertyBindings', 'extractVariantTokens', 'extractSlotTokens', 'modesForces', 'elideNeutrals'),
+    fichiers: avec(SOC, 'nodeBindings', 'colorKeys', 'jugementDesCouleurs', 'propertyBindings', 'extractVariantTokens', 'extractSlotTokens', 'modesForces', 'elideNeutrals', 'opacitesDesVariables'),
     references: [FORMAT, SPEC_EXP, ...INV_EXP('couleurs', 'tokens-et-variables')] },
   { id: 'contrat-layout-typographie', niveau: 1, promesse: "Le contrat publie la disposition, les tailles, les effets et la typographie de chaque variant tels que Figma les rend.",
-    fichiers: avec(SOC, 'extractLayout', 'flexLayout', 'layoutNodes', 'mesure', 'extractSizes', 'textRendering', 'extractVariantTypography', 'effectStyles'),
+    fichiers: avec(SOC, 'extractLayout', 'flexLayout', 'layoutNodes', 'mesure', 'extractSizes', 'textRendering', 'extractVariantTypography', 'effectStyles', 'decoupage', 'ombresNonDessinees'),
     references: [FORMAT, SPEC_EXP, ...INV_EXP('layout', 'grilles')] },
   { id: 'contrat-structure-slots', niveau: 1, promesse: "Le contrat publie l'arbre du composant, ses slots, leurs relations et ses composants imbriqués sans perte ni doublon.",
     fichiers: avec(SOC, 'componentTree', 'structureTree', 'extractStructure', 'slotNames', 'slotRelations', 'exportableNodes', 'imbriques', 'composedComponents', 'semantics'),
@@ -34,7 +35,7 @@ const UNITES = [
     fichiers: avec(SOC, 'propertySurface', 'compactVariants', 'mergeBooleanDescriptions', 'mergeEnumDefaults', 'mergeIconRules', 'mergePropDescriptions', 'extractRules', 'rulesModel', 'parsers', 'unsupportedProperties'),
     references: [FORMAT, SPEC_EXP, ...INV_EXP('portee-du-contrat')] },
   { id: 'contrat-pieces-et-echantillons', niveau: 1, promesse: "Le contrat publie les pièces internes, leurs icônes et les échantillons de rendu sans perdre une pièce ni la confondre avec une autre.",
-    fichiers: avec(SOC, 'assemblageDesPieces', 'echantillonsDesPieces', 'pertesDesPieces', 'proprietesDesPieces', 'renvoisDesPieces', 'iconesDesDependances', 'extractIconLayers', 'famillesDePoint', 'extractSamples'),
+    fichiers: avec(SOC, 'assemblageDesPieces', 'echantillonsDesPieces', 'pertesDesPieces', 'proprietesDesPieces', 'renvoisDesPieces', 'iconesDesDependances', 'extractIconLayers', 'famillesDePoint', 'extractSamples', 'proprietesDeLInstance'),
     references: [FORMAT, SPEC_EXP, ...INV_EXP('echantillon', 'composition')] },
   { id: 'contrat-assemblage-publication', niveau: 1, promesse: "L'export assemble un contrat complet dans sa portée, sérialisé de façon stable, et refuse de publier un contrat incomplet.",
     fichiers: [...avec(SOC, 'exportComponent', 'publication', 'refusDePublication', 'nomDuContrat', 'serializeJson', 'budget', 'localisation', 'porteeDAnalyse', 'cleDUnConstatDuMoteur'), `${P}plugin-socle/src/composant/template/`],
@@ -94,7 +95,7 @@ const UNITES = [
 
   // Niveau 2 : ce qui juge faux de façon visible.
   { id: 'controles-couleurs-et-mapping', niveau: 2, promesse: "Les contrôles de couleur, d'accessibilité, de thème et d'alias signalent chaque vrai défaut et seulement eux.",
-    fichiers: avec(`${P}kit/src/controles/`, 'mapping', 'couleursDansLesInstances', 'couleursDesPieces', 'contrasteDesPieces', 'accessibilite', 'theme', 'liaisonsSansEffet', 'remplacantDAlias', 'aliasEntreCollections'),
+    fichiers: avec(`${P}kit/src/controles/`, 'mapping', 'couleursDansLesInstances', 'couleursDesPieces', 'contrasteDesPieces', 'accessibilite', 'theme', 'liaisonsSansEffet', 'remplacantDAlias', 'aliasEntreCollections', 'cartesDAlias', 'indicesDAlias', 'reglesDAlias', 'modesCroises', 'modeDuDossier', 'lisibilite'),
     references: [`${P}kit/invariants/referentiel.md`, SPEC_ARCH] },
   { id: 'controles-nommage-et-styles', niveau: 2, promesse: "Les contrôles de nommage, d'oubli, de typographie et de styles signalent chaque vrai défaut et seulement eux.",
     fichiers: avec(`${P}kit/src/controles/`, 'nommage', 'nommageDesCalques', 'vocabulaireDuCatalogue', 'catalogue', 'oublis', 'pairesDeGroupes', 'fonctionDuComposant', 'candidatsDeLongueur', 'typographie', 'styles', 'jeuxDeStyles'),
@@ -118,7 +119,7 @@ const UNITES = [
     fichiers: avec(`${P}kit/src/lecteurs/`, 'diagnostic-architecture', 'diagnostic-contrastes', 'diagnostic-markdown', 'diagnostic-parite', 'diagnostic-tests', 'diagnostic-tokens', 'avertissements-export', 'caracteristiques'),
     references: [FORMAT] },
   { id: 'cli-check-et-rapports', niveau: 2, promesse: "La CLI rend ses rapports GitHub et GitLab, ses dérogations et son guide de façon juste.",
-    fichiers: avec(`${P}cli/src/`, 'check', 'rapport-github', 'rapport-gitlab', 'arguments-rapport', 'deroger', 'guide', 'aides', 'rangs', 'ucm'),
+    fichiers: avec(`${P}cli/src/`, 'check', 'rapport-github', 'rapport-gitlab', 'arguments-rapport', 'deroger', 'guide', 'aides', 'rangs', 'ucm', 'textes', 'vues-resolues'),
     references: [`${P}cli/AGENTS.md`] },
   { id: 'architect-releve', niveau: 2, promesse: "Architect relève le composant, ses styles, ses instances et ses pièces tels qu'ils sont dans Figma.",
     fichiers: avec(`${P}plugin-architect/src/`, 'releveDuComposant', 'lecture', 'lectureDuComposant', 'lectureDesStyles', 'resolution', 'imbriquesDuReleve', 'peinturesDesInstances', 'couleursDesPieces', 'contrasteDeLaPiece', 'contraste'),
@@ -171,12 +172,21 @@ const UNITES = [
   { id: 'hub', niveau: 3, promesse: "Le hub génère sa page depuis son modèle sans perte.", fichiers: [`${P}hub/src/`], references: [`${P}hub/invariants/hub.md`] },
   { id: 'scripts-du-depot', niveau: 3, promesse: "Les scripts du dépôt (hooks, contrôle de style, sujets, vues, empreinte du kit) font ce que leur en-tête annonce.",
     fichiers: ['scripts/'], references: ['CONTRIBUTING.md'] },
+  { id: 'galeries-des-plugins', niveau: 3, promesse: "La galerie montre chaque écran des plugins avec le même code que dans Figma et des données plausibles.",
+    fichiers: ['exporter', 'palettes', 'socle'].map((n) => `${P}plugin-${n}/galerie/`), references: ['CONTRIBUTING.md'] },
+  { id: 'galerie-architect', niveau: 3, promesse: "La galerie d'Architect montre chaque écran avec le même code et des données plausibles.",
+    fichiers: [`${P}plugin-architect/galerie/`], references: ['CONTRIBUTING.md', SPEC_ARCH] },
+  { id: 'stress-analyse-architect', niveau: 3, promesse: "Le banc d'épreuve de l'analyse d'Architect injecte de vrais défauts et compte juste ce que les contrôles trouvent.",
+    fichiers: [`${P}plugin-architect/scripts/stress/f8-analyse/`], references: [SPEC_ARCH] },
+  { id: 'scripts-architect', niveau: 3, promesse: "Les autres scripts d'Architect (construction, mesures, rejeux, épreuves) font ce que leur en-tête annonce.",
+    reste: `${P}plugin-architect/scripts/`, references: [`${P}plugin-architect/AGENTS.md`] },
+  { id: 'scripts-des-paquets', niveau: 3, promesse: "Les scripts de construction, de test et de planche des autres paquets font ce que leur en-tête annonce.",
+    fichiers: [...['adapter-typescript', 'cli', 'couleur', 'hub', 'kit', 'plugin-exporter', 'plugin-palettes'].map((n) => `${P}${n}/scripts/`), `${P}couleur/planche/`, `${P}plugin-exporter/sondes/`, `${P}plugin-socle/build/`, `${P}plugin-socle/lois/`],
+    references: ['CONTRIBUTING.md'] },
+  { id: 'pages-generees', niveau: 3, promesse: "L'inventaire, la chaîne et la page des constats se génèrent depuis leurs sources, sans fait faux ni périmé.",
+    fichiers: ['docs/inventaire/', 'docs/marque/'], references: ['CONTRIBUTING.md'] },
 ];
 
-const git = (...a) => execFileSync('git', ['-C', DEPOT, ...a], { encoding: 'utf8', maxBuffer: 64 << 20 });
-const tous = git('ls-files', 'packages/*/src/**', 'scripts/**').trim().split('\n').filter((f) => /\.(ts|tsx|mjs|cjs|js)$/.test(f));
-const tests = git('ls-files', 'packages/*/tests/**', 'tests/**').trim().split('\n').filter((f) => /\.test\.(ts|mjs|cjs|js)$/.test(f));
-const lignes = (f) => fs.readFileSync(path.join(DEPOT, f), 'utf8').split('\n').length;
 const sansExt = (f) => f.replace(/\.(ts|tsx|mjs|cjs|js)$/, '');
 const dossier = (f) => f.slice(0, f.lastIndexOf('/') + 1);
 
@@ -186,47 +196,78 @@ function correspond(f, motif) {
   return sansExt(f) === motif;
 }
 
-const pris = new Map();
-const erreurs = [];
-for (const u of UNITES) {
-  u.liste = [];
-  for (const m of u.fichiers ?? []) {
-    const trouves = tous.filter((f) => correspond(f, m));
-    if (trouves.length === 0) erreurs.push(`${u.id} : motif sans fichier « ${m} »`);
-    for (const f of trouves) { u.liste.push(f); pris.set(f, (pris.get(f) ?? 0) + 1); }
-  }
-}
-for (const u of UNITES.filter((x) => x.reste || x.resteDirect)) {
-  const libre = (x) => !pris.has(x) && (u.reste ? x.startsWith(u.reste) : dossier(x) === u.resteDirect);
-  for (const f of tous.filter(libre)) { u.liste.push(f); pris.set(f, 1); }
-}
-
-function testsDe(u) {
-  const paquets = new Set(u.liste.map((f) => f.split('/').slice(0, 2).join('/')));
-  const noms = new Set(u.liste.map((f) => path.basename(sansExt(f)).toLowerCase()).filter((n) => n.length >= 5 && n !== 'index'));
+function testsDe(u, tests) {
+  const paquets = new Set(u.fichiers.map((f) => f.split('/').slice(0, 2).join('/')));
+  const noms = new Set(u.fichiers.map((f) => path.basename(sansExt(f)).toLowerCase()).filter((n) => n.length >= 5 && n !== 'index'));
   return tests.filter((t) => {
     const racine = t.split('/').slice(0, 2).join('/');
-    if (!paquets.has(racine) && !(t.startsWith('tests/') && u.id === 'scripts-du-depot')) return false;
+    if (!paquets.has(racine) && !(t.startsWith('tests/') && ['scripts-du-depot', 'pages-generees'].includes(u.id))) return false;
     const b = path.basename(t).toLowerCase().replace(/[-_.]/g, '');
     return [...noms].some((n) => b.includes(n.replace(/[-_.]/g, '')));
   }).slice(0, 20);
 }
 
-const unites = UNITES.map((u) => {
-  const fichiers = [...new Set(u.liste)].sort();
-  return { id: u.id, promesse: u.promesse, niveau: u.niveau, fichiers, tests: testsDe({ ...u, liste: fichiers }),
-    references: u.references.filter((r) => fs.existsSync(path.join(DEPOT, r))), lignes: fichiers.reduce((s, f) => s + lignes(f), 0) };
-});
+/**
+ * La carte des fichiers suivis de `depot`. Chaque fichier du périmètre y a une unité : `rattaches` liste ceux qu'aucun motif ne prend,
+ * `motifsVides` les motifs dont le fichier a disparu. Une unité sans fichier sort de la carte.
+ */
+export function construireCarte(depot, definition = UNITES) {
+  const git = (...a) => execFileSync('git', ['-C', depot, ...a], { encoding: 'utf8', maxBuffer: 64 << 20 });
+  const suivis = git('ls-files', '-z').split('\0').filter(Boolean);
+  const tous = suivis.filter(dansLePerimetre);
+  const tests = suivis.filter((f) => /^(packages\/[^/]+\/)?tests\/.*\.test\.(ts|mjs|cjs|js)$/.test(f));
+  const lignes = (f) => fs.readFileSync(path.join(depot, f), 'utf8').split('\n').length;
 
-const orphelins = tous.filter((f) => !pris.has(f));
-const vides = unites.filter((u) => u.fichiers.length === 0).map((u) => u.id);
-const commit = git('rev-parse', 'HEAD').trim();
-fs.mkdirSync(ETAT, { recursive: true });
-fs.writeFileSync(path.join(ETAT, 'carte.json'), JSON.stringify({ commit, unites }, null, 2) + '\n');
+  const pris = new Set();
+  const motifsVides = [];
+  const unites = definition.map((u) => ({ ...u, fichiers: [] }));
+  definition.forEach((u, i) => {
+    for (const m of u.fichiers ?? []) {
+      const trouves = tous.filter((f) => correspond(f, m) && !pris.has(f));
+      if (!tous.some((f) => correspond(f, m))) motifsVides.push(`${u.id} : ${m}`);
+      for (const f of trouves) { unites[i].fichiers.push(f); pris.add(f); }
+    }
+  });
+  definition.forEach((u, i) => {
+    if (!u.reste && !u.resteDirect) return;
+    for (const f of tous) if (!pris.has(f) && (u.reste ? f.startsWith(u.reste) : dossier(f) === u.resteDirect)) { unites[i].fichiers.push(f); pris.add(f); }
+  });
+  const rattaches = [];
+  const reperes = unites.map((u) => ({ ...u, fichiers: [...u.fichiers] }));
+  for (const f of tous.filter((x) => !pris.has(x))) {
+    let id = uniteDuNouveau(f, reperes);
+    if (!id) {
+      const neuve = uniteDuPaquetNouveau(f);
+      id = neuve.id;
+      if (!unites.some((u) => u.id === id)) unites.push({ ...neuve, fichiers: [] });
+    }
+    unites.find((u) => u.id === id).fichiers.push(f);
+    rattaches.push({ fichier: f, unite: id });
+  }
+  return {
+    carte: {
+      commit: git('rev-parse', 'HEAD').trim(),
+      unites: unites.filter((u) => u.fichiers.length).map((u) => {
+        const fichiers = u.fichiers.sort();
+        return { id: u.id, promesse: u.promesse, niveau: u.niveau, fichiers, tests: testsDe({ id: u.id, fichiers }, tests),
+          references: u.references.filter((r) => fs.existsSync(path.join(depot, r))), lignes: fichiers.reduce((s, f) => s + lignes(f), 0) };
+      }),
+    },
+    rattaches, motifsVides,
+  };
+}
 
-console.log(`dépôt ${DEPOT} @ ${commit.slice(0, 8)} : ${unites.length} unités, ${tous.length} fichiers`);
-for (const u of unites) console.log(`N${u.niveau} ${u.id.padEnd(40)} ${String(u.fichiers.length).padStart(4)} fichiers ${String(u.lignes).padStart(6)} lignes ${String(u.tests.length).padStart(3)} tests ${u.lignes > 5000 ? ' > 5000' : ''}`);
-for (const e of erreurs) console.log(`ERREUR ${e}`);
-if (orphelins.length) console.log(`ORPHELINS (${orphelins.length}) : ${orphelins.join(' ')}`);
-if (vides.length) console.log(`UNITÉS VIDES : ${vides.join(' ')}`);
-process.exitCode = erreurs.length || orphelins.length || vides.length ? 1 : 0;
+/** Écrit `carte.json` dans l'état et rend ce que `construireCarte` a trouvé. */
+export async function ecrireCarte({ depot = fs.existsSync(path.join(CLONE, '.git')) ? CLONE : TOOLKIT, dossier: etat = ETAT } = {}) {
+  const resultat = construireCarte(depot);
+  await ecrireJsonAtomique(path.join(etat, 'carte.json'), resultat.carte);
+  return resultat;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { carte, rattaches, motifsVides } = await ecrireCarte(process.argv[2] ? { depot: process.argv[2] } : {});
+  console.log(`${carte.commit.slice(0, 8)} : ${carte.unites.length} unités, ${carte.unites.reduce((s, u) => s + u.fichiers.length, 0)} fichiers`);
+  for (const u of carte.unites) console.log(`N${u.niveau} ${u.id.padEnd(40)} ${String(u.fichiers.length).padStart(4)} fichiers ${String(u.lignes).padStart(6)} lignes ${String(u.tests.length).padStart(3)} tests ${u.lignes > 5000 ? ' > 5000' : ''}`);
+  for (const r of rattaches) console.log(`RATTACHÉ ${r.fichier} -> ${r.unite}`);
+  for (const m of motifsVides) console.log(`MOTIF SANS FICHIER ${m}`);
+}

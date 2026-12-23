@@ -80,7 +80,7 @@ test('le renommage de vocabulaire paraît coché dans Rangement', () => {
 
 test('le lot de variables paraît dans l’Historique avec son annulation', () => {
   const hote = element();
-  const coquille = creerCoquille(hote, () => {}, { poignee: false, enleverLeFiltre() {}, rechercher() {}, rechercherLeTerme() {} });
+  const coquille = creerCoquille(hote, () => {}, { poignee: false, enleverLeFiltre() {}, rechercherLeTerme() {} });
   monterConfiguration(coquille).noterLeLotDeVariables(1);
   assert.ok(hote.textContent?.includes('Dernières corrections des variables'));
   assert.ok(hote.textContent?.includes('1 correction'));

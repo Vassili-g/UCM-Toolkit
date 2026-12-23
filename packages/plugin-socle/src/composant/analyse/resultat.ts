@@ -47,11 +47,12 @@ import {
   instancesExposeesDuVariant,
   lireLesExpositions,
   ciblesFixees,
+  calculerLesPropsFixes,
   poserLesProprietesExposees,
   reecrireLesCles,
   retirerLesPropsFixes,
 } from '../contract/propertySurface';
-import type { ModeleDeSurface, PropExposee, SurfaceEnAttente } from '../contract/propertySurface';
+import type { ModeleDeSurface, PropExposee, OrigineDePropFixe, SurfaceEnAttente } from '../contract/propertySurface';
 import { mergeBooleanDescriptions } from '../contract/mergeBooleanDescriptions';
 import { mergeEnumDefaults } from '../contract/mergeEnumDefaults';
 import { reglageDeLInstance } from '../contract/extractSamples';
@@ -130,6 +131,8 @@ export type PourLaPublication = {
   liaisonsExposees: PropertyBindingScan['exposees'];
   /** Les props exposées et l'instance qui les porte dans chaque variant (§2.5). */
   proprietesExposees: PropExposee[];
+  /** Origines retirées par une règle fixe, pour déplacer cette réponse dans le bloc sans déduire une cible de son nom. */
+  fixeesDesIcones?: OrigineDePropFixe[];
   /**
    * Les liaisons publiées : celles que ce propriétaire garde, et celles qui passent à la variante d'une pièce. Avant la fin de
    * `calculerLAnalyse`, aucune ne passe.
@@ -411,6 +414,7 @@ export async function calculerLAnalyse(
     contractes: new Set(),
     maitres: new Map(),
     empruntees: new Map(),
+    taillesEmpruntees: new Map(),
     surfacesEnAttente: new Map(),
     surfaces: new Map(),
     dependances: new Map(),
@@ -439,6 +443,7 @@ export async function calculerLAnalyse(
     if (proprietaire.composant === componentSet) hote = resultat;
     const { matrix, composed, mainByInstanceId } = resultat.pourLaPublication;
     const pretees = [...resultat.rules.iconRules, ...(contexte.empruntees.get(id) ?? [])];
+    const taillesPretees = [...resultat.rules.iconSizeRules, ...(contexte.taillesEmpruntees.get(id) ?? [])];
     const exposees = new Map<string, Set<string>>();
     for (const { component } of matrix.variants) {
       const ids = new Set(instancesExposeesDuVariant(component).map((instance) => instance.id));
@@ -467,6 +472,8 @@ export async function calculerLAnalyse(
     contexte.exposes.set(id, exposees);
     contexte.pretees.set(id, new Set(pretees.map(({ iconName }) => normalizePropKey(iconName))));
     for (const pieceId of exposees.keys()) {
+      const taillesConnues = contexte.taillesEmpruntees.get(pieceId) ?? [];
+      contexte.taillesEmpruntees.set(pieceId, [...taillesConnues, ...taillesPretees.filter(({ iconName }) => !taillesConnues.some((r) => r.iconName === iconName))]);
       const connues = contexte.empruntees.get(pieceId) ?? [];
       contexte.empruntees.set(pieceId, [...connues, ...pretees.filter(({ iconName }) => !connues.some((regle) => regle.iconName === iconName))]);
     }
@@ -521,6 +528,7 @@ type ContexteDesProprietaires = {
   maitres: Map<string, ComponentNode>;
   /** Les règles `@icons` que chaque pièce exposée reçoit de son exposant, par identifiant de son propriétaire. */
   empruntees: Map<string, IconRule[]>;
+  taillesEmpruntees: Map<string, IconRule[]>;
   surfacesEnAttente: Map<string, SurfaceEnAttente>;
   /** Surface terminée de chaque propriétaire, que lisent les expositions de ses contenants. */
   surfaces: Map<string, ModeleDeSurface>;
@@ -662,6 +670,7 @@ async function calculerUnProprietaire(
   const definitions = definitionsLisibles(componentSet);
   const { inventaires } = contexte;
   const empruntees = contexte.empruntees.get(componentSet.id) ?? [];
+  const taillesEmpruntees = contexte.taillesEmpruntees.get(componentSet.id) ?? [];
   const verifier = () => verifierLAnnulation(jeton);
   verifier();
   await annoncer('Lecture des règles d’usage…');
@@ -1008,7 +1017,9 @@ async function calculerUnProprietaire(
       // Les clés des props exposées se décident ici : le préfixe d'une clé est le
       // slot publié de l'instance, que l'extraction vient de rendre.
       const aFixer = ciblesFixees(rules.fixedProps);
-      const exposees = poserLesProprietesExposees(props, expositions, extracted.cheminsParVariant, warnings, composed, aFixer);
+      const reglesDIcones = [...rules.iconRules, ...empruntees.filter(({ iconName }) => !rules.iconRules.some((regle) => regle.iconName === iconName))];
+      const taillesDesIcones = [...rules.iconSizeRules, ...taillesEmpruntees.filter(({ iconName }) => !rules.iconSizeRules.some((r) => r.iconName === iconName))];
+      const exposees = poserLesProprietesExposees(props, expositions, extracted.cheminsParVariant, warnings, composed, aFixer, reglesDIcones, taillesDesIcones);
       propertyBindings = reecrireLesCles(propertyBindings, appliedByVariant, exposees.cles) as typeof propertyBindings;
       markProjectionWarningsSince(warningCursor);
       warningCursor = warnings.length;
@@ -1043,11 +1054,13 @@ async function calculerUnProprietaire(
       });
       markProjectionWarningsSince(warningCursor);
       warningCursor = warnings.length;
-      // Une règle `@fixed` retire la prop d'une instance exposée après les règles d'icône : celles-ci disent si une prop d'échange pilote
+      // Le retrait suit les règles d'icône : celles-ci disent si une prop d'échange pilote
       // une icône modifiable, et la retirer alors laisserait l'icône sans porteur. Les liaisons, valeurs et props marquées qui la
       // citent partent avec elle.
       const prisesParUneIcone = new Set([...Object.values(icons), ...Object.values(iconesEn15.icons)].flatMap(({ runtimeProp }) => runtimeProp ? [runtimeProp] : []));
-      const retirees = retirerLesPropsFixes(props, rules.fixedProps, prisesParUneIcone, warnings);
+      const decision = calculerLesPropsFixes(props, rules.fixedProps, prisesParUneIcone, reglesDIcones, exposees.originesDeRegles, taillesDesIcones);
+      const fixeesDesIcones = exposees.originesDeRegles.filter((o) => decision.retirees.includes(o.cle) && rules.fixedProps.includes(o.cle) && (o.taille || props[o.cle]?.type === 'instance-swap'));
+      const retirees = retirerLesPropsFixes(props, rules.fixedProps, prisesParUneIcone, warnings, decision);
       if (retirees.length > 0) {
         propertyBindings = propertyBindings.filter(({ prop }) => !retirees.includes(prop));
         for (const valeurs of appliedByVariant.values()) for (const cle of retirees) delete valeurs[cle];
@@ -1100,7 +1113,7 @@ async function calculerUnProprietaire(
       warningCursor = warnings.length;
 
       Object.assign(resultat.pourLaPublication, { propertyBindings, appliedByVariant, liaisonsExposees,
-        proprietesExposees: exposees.posees, liaisonsDesPieces: { restantes: propertyBindings, passees: [] }, icons, suiviDesIcones, iconesEn15 });
+        proprietesExposees: exposees.posees, fixeesDesIcones, liaisonsDesPieces: { restantes: propertyBindings, passees: [] }, icons, suiviDesIcones, iconesEn15 });
       resultat.taillesDIconesExposees = [...exposees.taillesDIcones];
       Object.assign(resultat, joindreLesCanaux({ composant: componentSet, imbriques, warnings,
         avertissementsDeStructure: extracted.warnings, projectionWarnings, valeursConfondues }));

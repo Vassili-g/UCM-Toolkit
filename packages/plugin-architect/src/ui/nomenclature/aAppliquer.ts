@@ -12,6 +12,9 @@ import { estHorsUcm } from '@ucm-kit/core/nommage';
  * première apparition à l'écran. Une carte créée est gardée avec ses noms chargés, sa case et son dépliage, jusqu'au prochain bilan ;
  * les boucles de ce module ne parcourent que les cartes créées, et une carte nouvelle prend l'état du modèle, du filtre et de la
  * carte ciblée à sa création. Le seuil de repli de la section Noms (`tokens/panneau.ts`) est une autre règle.
+ *
+ * Le bouton d'une carte vers le tableau (`tokens/lienVersLeTableau.ts`) désigne les noms que la carte compte : ceux dont son groupe
+ * décide la case, et sous le filtre de l'arbre ceux qu'elle montre.
  */
 import { CONVENTIONS, REGISTRE_CASSES, REGISTRE_SEPARATEURS, libelleDuTerme, termeRetenu, type Convention } from '@ucm-kit/core/referentiel';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
@@ -32,6 +35,7 @@ import {
   ligneCochee,
   nombreCocheDuGroupe,
   oublierLesInclus,
+  principalDe,
   reconcilier,
   restreindre,
   versSelection,
@@ -47,6 +51,8 @@ import { creerLaSuiteDuPied } from './suiteDuPied';
 import { creerLesGestesDeSection, type CompteDesRenommages, type IssueDesRenommages, type PontDesRenommages } from '../tokens/cochage';
 import { creerHoteDeCartes, type CarteDeSection } from '../virtualisation';
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
+import { designationDesRenommages } from '../tokens/designationDesNoms';
+import { cleDeNom, creerBasculeDeCarte, type AccesAuTableau, type BasculeDeCarte } from '../tokens/lienVersLeTableau';
 
 type Pastille = 'nouveau' | 'bloque' | 'protege' | 'non-verifie';
 
@@ -329,6 +335,8 @@ export function ouvrirConfirmation({ variables, collections, renommer, auRetour,
 interface CarteDeGroupe {
   readonly groupe: GroupeVue;
   readonly element: HTMLElement;
+  /** Le bouton de la carte vers le tableau des variables. */
+  readonly bascule: BasculeDeCarte;
   /** Déplie la carte, la montre et y pose le focus ; sans effet quand elle n'a rien à déplier. */
   deplier(): void;
   /** Montre les seuls noms du filtre ; `null` rend les noms que la carte a chargés elle-même. */
@@ -343,6 +351,8 @@ interface CarteDeGroupe {
 export interface OptionsDeCorrections {
   /** Vrai quand le nom (une variable, ou une collection) fait partie de la collection de l'arbre. */
   readonly appartient: (identifiant: string, collection: string) => boolean;
+  /** Absent : aucune carte n'a de bouton vers le tableau des variables. */
+  readonly tableau?: AccesAuTableau | null;
 }
 
 /**
@@ -352,7 +362,7 @@ export interface OptionsDeCorrections {
  * pont ne comptent que les noms de la collection choisie, et l'application n'écrit
  * qu'eux. Le pont est rangé dans la coquille : le pied commun l'y lit.
  */
-export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCorrections): Reserve {
+export function monterAAppliquer(coquille: Coquille, { appartient, tableau = null }: OptionsDeCorrections): Reserve {
   const { frontiere } = coquille;
   const reserve = creerLaReserve(frontiere);
   let bilan: Bilan | null = null;
@@ -436,6 +446,7 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
     const lignes = nomsRetenusPar(carte.groupe.cle);
     carte.filtrer(lignes);
     carte.element.hidden = lignes !== null && lignes.length === 0;
+    carte.bascule.relier();
   }
 
   /** Marque la carte que « Voir dans Corrections » vient d'ouvrir : bordure et fond bleus. */
@@ -454,6 +465,8 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
       ajusterLaCarte(carte);
       carte.rafraichir();
       marquerLaCarteCiblee(carte);
+      // La vue ouverte sur une carte que ce bilan recrée attend les pages de son groupe pour se compléter.
+      if (tableau?.lien.ouverte() === cleDeNom(groupe.cle)) reserve.chargerLeGroupe(groupe.cle);
     }
     return carte;
   }
@@ -513,7 +526,8 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
     const rangs: { readonly ligne: LigneVue; readonly caseACocher: HTMLInputElement; readonly element: HTMLElement }[] = [];
     /** Les noms que la carte a chargés elle-même : ses trois premiers, puis les pages demandées. */
     const chargees: LigneVue[] = [];
-    let sousFiltre = false;
+    /** Les noms que le filtre de l'arbre fait montrer à la carte, `null` sans filtre. */
+    let filtrees: readonly LigneVue[] | null = null;
     let file = creerLaFile(generation, total, groupe.apercu.length);
     /** Vrai tant que la file enchaîne les pages après le clic sur le bouton des autres noms. */
     let enChargement = false;
@@ -541,6 +555,19 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
       droite: aDroite,
     });
     const { element, bouton, corps } = carteUi;
+    /** Sous le filtre, les noms montrés. Sinon les noms lus dont ce groupe décide la case : un nom partagé appartient à une autre carte. */
+    const nomsDesignes = (): readonly LigneVue[] => filtrees
+      ?? [...new Map([...chargees, ...reserve.lignesDuGroupe(cle)].map((ligne) => [ligne.id, ligne])).values()]
+        .filter((ligne) => principalDe(modele, ligne, cle) === cle);
+    const bascule = creerBasculeDeCarte({
+      tableau,
+      cle: cleDeNom(cle),
+      carte: element,
+      tete: carteUi.tete,
+      designer: (index) => designationDesRenommages(nomsDesignes(), index),
+      total: () => (filtrees === null && groupe.variables > 0 && nomsDesignes().length < total ? groupe.variables : undefined),
+      apresLOuverture: () => reserve.chargerLeGroupe(cle),
+    });
     // Une carte qui ne se déplie plus (ses noms ont disparu) quitte la liste des cartes dépliées.
     if (!peutSeDeplier) deplies.delete(cle);
     const legende = fabriquerLaLegende();
@@ -573,7 +600,7 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
 
     function rafraichirLesAutres(): void {
       const nombre = nomsRestants(file);
-      ligneDesAutres.hidden = nombre === 0 || sousFiltre;
+      ligneDesAutres.hidden = nombre === 0 || filtrees !== null;
       boutonDesAutres.hidden = enChargement;
       chargement.hidden = !enChargement;
       boutonDesAutres.textContent = TEXTES.afficherLesAutresNoms(nombre);
@@ -615,6 +642,7 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
     return {
       groupe,
       element,
+      bascule,
       deplier() {
         if (!peutSeDeplier) return;
         carteUi.deplier(true);
@@ -623,9 +651,9 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
       },
       filtrer(lignes) {
         const souhaite = lignes !== null;
-        const memes = souhaite === sousFiltre && (!souhaite || (lignes.length === rangs.length && lignes.every((ligne, rang) => ligne.id === rangs[rang].ligne.id)));
+        const memes = souhaite === (filtrees !== null) && (!souhaite || (lignes.length === rangs.length && lignes.every((ligne, rang) => ligne.id === rangs[rang].ligne.id)));
+        filtrees = lignes;
         if (memes) return;
-        sousFiltre = souhaite;
         rangs.length = 0;
         corps.replaceChildren(legende, ligneDesAutres);
         const montrees = lignes ?? chargees;
@@ -654,9 +682,10 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
         for (const ligne of nouvelles) {
           connues.add(ligne.id);
           chargees.push(ligne);
-          if (!sousFiltre) ajouterUneLigne(ligne);
+          if (filtrees === null) ajouterUneLigne(ligne);
         }
         rafraichir();
+        bascule.relier();
         if (enChargement) demanderLaPageSuivante();
         else rafraichirLesAutres();
       },
@@ -990,6 +1019,13 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
     appliquerLeFiltre();
   });
   reserve.abonner(() => appliquerLeFiltre());
+
+  tableau?.lien.surChangement(() => {
+    for (const carte of cartes) carte.bascule.marquer();
+  });
+  tableau?.lien.surNouveauReleve(() => {
+    for (const carte of cartes) carte.bascule.relier();
+  });
 
   const dejaLu = coquille.etat().bilan;
   if (dejaLu) traiterLeBilan(dejaLu, null);

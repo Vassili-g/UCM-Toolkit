@@ -12,12 +12,12 @@ Orchestrateur sans modèle : `scripts/audit-continu/`. Il ouvre une session neuv
 - `npm run audit -- jour` : lance la journée. Consomme le quota de Claude et de Codex : seulement à la demande du mainteneur.
 - `npm run audit -- etat` : couverture de chaque unité (`jamais`, `perimee`, `lue`) et nombre de passes.
 - `npm run audit -- rapport` : réécrit `_local/audit-continu/rapport.html`.
-- `npm run audit -- carte` : fichiers suivis hors de toute unité, et fichiers de la carte disparus.
-- `npm run audit:carte` : réécrit `carte.json` depuis `UNITES` de `carte-definition.mjs`.
+- `npm run audit -- carte` : fichiers suivis du clone absents de `carte.json`, et fichiers de la carte disparus.
+- `npm run audit:carte` : réécrit `carte.json` et liste les fichiers rattachés d'office. La journée le fait seule.
 
 ## Préparer
 
-- Clone voisin `../UCM-Audit` : `git clone`, `git remote set-url --push origin PUSH-DESACTIVE`, `npm ci`, construction du kit. La journée le met à jour par `fetch` et fusion en avance rapide seulement.
+- Clone voisin `../UCM-Audit` : `git clone`, `git remote set-url --push origin PUSH-DESACTIVE`, `npm ci`, construction du kit. La journée le met ensuite à jour seule (« Suivi de `main` »).
 - TeamClaude dans `%LOCALAPPDATA%/TeamClaude/assistant/` ; `AUDIT_TEAMCLAUDE` en donne un autre.
 - `_local/audit-continu/reglages.json`, facultatif : `clone`, `heureDernierLancement`, `heureArret` (`"HH:MM"`). Sans heure, la journée s'arrête à la fin des tâches ou par Ctrl+C. `AUDIT_ETAT` et `AUDIT_CLONE` remplacent le dossier d'état et le clone.
 
@@ -30,6 +30,14 @@ Orchestrateur sans modèle : `scripts/audit-continu/`. Il ouvre une session neuv
 - Constat confirmé = test qui échoue, copié dans `preuves/`, et correctif proposé jamais appliqué.
 - Quota épuisé : `pause-claude.txt` ou `pause-codex.txt` reçoit la date ISO de reprise. Supprimer le fichier relance le moteur.
 - Heure de dernier lancement passée : aucune session neuve. Heure d'arrêt : sessions tuées, réservations et `progression.md` gardées pour la reprise.
+
+## Suivi de `main`
+
+- `lib/clone.mjs` met le clone sur `main` au lancement, puis dès qu'aucune session ne tourne. Après 1 h (`RETARD_MAX_MS`), si `main` a avancé, un moteur libre attend la fin de l'autre session. Le clone ne bouge jamais pendant une session.
+- `npm ci` si `package-lock.json` a changé, construction du kit si `packages/kit/` a changé. `clone-pret.txt` porte le dernier commit préparé. Une préparation en échec bloque tout lancement jusqu'au tour suivant.
+- Historique réécrit : `reset --hard` du clone, seulement s'il est propre et sans commit à lui. Sinon `ERREUR` au journal.
+- La carte se recalcule à chaque mise à jour. Périmètre : `dansLePerimetre` de `lib/carte.mjs`, soit le code des paquets, de `scripts/`, de `docs/inventaire/` et de `docs/marque/`, hors tests. Un fichier hors motif rejoint l'unité la plus proche (`uniteDuNouveau`), un paquet nouveau reçoit l'unité `nouveau-<paquet>` ; le journal les nomme.
+- Une unité qui reçoit un fichier devient `perimee`, donc relue. Un travail non commité n'est pas lu.
 
 ## État
 
@@ -45,6 +53,6 @@ Orchestrateur sans modèle : `scripts/audit-continu/`. Il ouvre une session neuv
 
 ## Modifier l'outil
 
-- Unité ajoutée ou fichier nouveau hors carte : `UNITES` de `carte-definition.mjs`, puis `npm run audit:carte` et `npm run audit -- carte` à 0 orphelin.
+- Unité ajoutée, ou fichier rattaché d'office à mieux placer : `UNITES` de `carte-definition.mjs`. Garder une unité sous 8 000 lignes : une lecture partielle ne compte pas comme passe.
 - Gabarits : `prompts/trouveur.md`, `juge.md`, `synthese.md`. JSON écrit en UTF-8 sans BOM ; `lib/sorties.mjs` `normaliser` défait encore les enveloppes de PowerShell.
 - Tests : `scripts/audit-continu/tests/`, lancés par `/tests/auditContinu.test.mjs` avec un état temporaire.

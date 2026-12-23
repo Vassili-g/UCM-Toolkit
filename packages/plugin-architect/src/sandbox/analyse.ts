@@ -87,7 +87,7 @@ import type { PluginMessage } from '../messages';
 import type { NiveauDAccessibilite } from '../messages/configuration';
 import type { CauseDePartielle, CauseDePeremption, DemandeDAnalyse, DetailDePeremption, HotesDeLAnalyse, IntentionDAnalyse, StatutDAnalyse, PhaseDAnalyse, ProgressionDAnalyse } from '../messages/analyse';
 import type { IdentiteDAnalyse, OrigineDeSelection } from '../messages/commun';
-import { constatsDeRegles, constatsDesProprietesExposees, internesAPoser, lireLesRegles, retenirLesModeles, type ReleveDesRegles } from '../regles';
+import { constatsDeRegles, constatsDesProprietesExposees, lireLesEditionsDesIcones, internesAPoser, lireLesRegles, retenirLesModeles, type ReleveDesRegles } from '../regles';
 import { lireLeReleve, type IssueDuReleve } from '../releveDuComposant';
 import { controlerLesTextesSansPropriete } from '../textesSansPropriete';
 import { lireLesLibrariesAuClic } from './anticipation';
@@ -448,14 +448,14 @@ const TOUTES_LES_VARIANTES: ReadonlySet<string> = { has: () => true } as unknown
  * Le résultat du moteur sans `pourLaPublication` et sans les nœuds Figma que `rules.releve` porte. Les doubles de test
  * du moteur n'ont pas de `rules` : ils passent tels quels.
  */
-function sansPublication(interne: ResultatInterne, releveDuComposant: ReleveDeComposant): MoteurRetenu {
+async function sansPublication(interne: ResultatInterne, releveDuComposant: ReleveDeComposant): Promise<MoteurRetenu> {
   const { pourLaPublication, rules, ...reste } = interne;
   if (!rules) return reste as MoteurRetenu;
   const { releve } = rules;
   const couleursDesPieces = anomaliesDesPieces(interne);
   const apercusDesPieces = couleursDeLaPiece(interne, TOUTES_LES_VARIANTES).filter(({ verdict }) => verdict === 'apercu');
   const internes = internesAPoser(interne);
-  return { ...reste, questionsExposees: constatsDesProprietesExposees(interne, releveDuComposant), ...(couleursDesPieces.length > 0 ? { couleursDesPieces } : {}), ...(apercusDesPieces.length > 0 ? { apercusDesPieces } : {}), ...(internes ? { internesAPoser: internes } : {}), rules: { ...rules, releve: { conteneurDuComposant: releve.conteneurDuComposant, conteneurVierge: idDuNoeud(releve.conteneurVierge), maitreLocal: idDuNoeud(releve.maitreLocal), instanceSource: idDuNoeud(releve.instanceSource) } } };
+  return { ...reste, questionsExposees: constatsDesProprietesExposees(interne, releveDuComposant, await lireLesEditionsDesIcones(interne)), ...(couleursDesPieces.length > 0 ? { couleursDesPieces } : {}), ...(apercusDesPieces.length > 0 ? { apercusDesPieces } : {}), ...(internes ? { internesAPoser: internes } : {}), rules: { ...rules, releve: { conteneurDuComposant: releve.conteneurDuComposant, conteneurVierge: idDuNoeud(releve.conteneurVierge), maitreLocal: idDuNoeud(releve.maitreLocal), instanceSource: idDuNoeud(releve.instanceSource) } } };
 }
 
 export type RevisionDAnalyse = RevisionDeTravail<SortiesDeSession, RequetesDeSession>;
@@ -2608,7 +2608,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     } else {
       const resultat = moteurEnCours ? reprendre(await moteurEnCours) : await lancerLeMoteur('attente');
       if (resultat.etat === 'annulee' || jeton.leve) return rendre('annulee', [], null);
-      moteur = sansPublication(resultat.interne, releve);
+      moteur = await sansPublication(resultat.interne, releve);
       phase('regles');
       if (moteur.couverture.etat === 'complete') {
         const lues = await lireLesReglesDe(resultat.interne);
@@ -2698,7 +2698,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     }
     if (!discrete) poserLesRetenues();
     const pourLEnvoi = (constats: readonly Constat[]): readonly Constat[] => {
-      const complets = statutFinal === 'complete' ? constats : constats.filter((constat) => constat.code !== 'C105');
+      const complets = statutFinal === 'complete' ? constats : constats.filter((constat) => constat.code !== 'C105' && constat.code !== 'C106');
       return horsUcm() ? constatsDeLaStructureLibre(complets, contexte.figma) : complets;
     };
     // Le seul filtre de la structure libre : ce qui part à l'écran, et ce que `retenirLesCorrections` garde pour Appliquer.

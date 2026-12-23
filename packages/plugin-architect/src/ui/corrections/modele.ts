@@ -9,6 +9,7 @@
  * Les noms de variables s'affichent sans le préfixe du composant
  * (`alert/colors/...` devient `colors/...`), comme la vue Composant les montre.
  */
+import { politiqueDuChoixIcone } from 'ucm-plugin-socle/src/composant/template/modele';
 import { TEXTES_DES_CONSTATS } from '@ucm-kit/core/controles';
 import type { Mention } from '@ucm-kit/core/referentiel';
 
@@ -157,7 +158,7 @@ function sorteDuModele(constat: Constat): 'couleurs' | 'tailles' | null {
 }
 
 function genreDe(constat: Constat, correction: Correction, contexte: ContexteDeCartes): { cle: string; genre: Genre; section: SectionDeCorrections } {
-  if (constat.code === 'C105') return { cle: `fixe:${correction.id}`, genre: 'fixe', section: 'regles' };
+  if ((constat.code === 'C105' || constat.code === 'C106')) return { cle: `fixe:${correction.id}`, genre: 'fixe', section: 'regles' };
   // Les liaisons sans effet (C93) d'un composant font une seule carte, à une ligne, que le panneau coche d'avance.
   if (correction.sorte === 'exposition-instance') return { cle: `exposition:${correction.id}`, genre: 'exposition', section: 'regles' };
   if (correction.sorte === 'delier') return { cle: 'delier', genre: 'delier', section: 'liaisons' };
@@ -191,8 +192,13 @@ function proprieteDeLaLigne(constat: Constat): string {
 }
 
 function ligneDe(constat: Constat, correction: Correction, contexte: ContexteDeCartes): LigneDeCarte {
+  if (correction.sorte === 'regles' && correction.apres.nom === 'choix-icone') {
+    const choix = constat?.code === 'C106' ? 'strict' : politiqueDuChoixIcone(correction.aRelire.avant ?? '');
+    return { id: correction.id, constat, correction, avant: choix ? T.choixIcone(correction.cible.champ ?? '', choix) : T.aucuneReponse, ...(choix === null ? { absence: true as const } : {}), variant: [], apres: T.choixIcone(correction.cible.champ ?? '', String(correction.apres.valeur)), marquesAvant: [], marquesApres: [] };
+  }
   if (correction.sorte === 'regles' && correction.apres.nom === 'ajouter') {
-    return { id: correction.id, constat, correction, avant: T.aucuneRegle, absence: true, variant: [], apres: proprieteDeLaLigne(constat), marquesAvant: [], marquesApres: [] };
+    const icone = constat?.code === 'C105' && (constat.faits.nature === 'taille' || constat.faits.nature === 'icone');
+    return { id: correction.id, constat, correction, avant: icone ? T.aucuneReponse : T.aucuneRegle, absence: true, variant: [], apres: icone ? T.choixIcone(String(constat.faits.nature), 'strict') : proprieteDeLaLigne(constat), marquesAvant: [], marquesApres: [] };
   }
   if (correction.sorte === 'texte-modifiable') {
     return { id: correction.id, constat, correction, avant: T.aucunePropriete, absence: true, variant: [], apres: correction.apres.nom, marquesAvant: [], marquesApres: [] };
@@ -312,7 +318,8 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     phrase = [T.lierLaTailleSeule(famille)];
     if (layerCite !== null && groupes.length === 1) meta = [...variantsDeLaMeta];
   } else if (genre === 'fixe') {
-    phrase = [TEXTES.aFaireDuComposant.proprieteExposeeCorrection];
+    const nature = faitsPremiers.nature === 'taille' ? 'taille' : 'icone';
+    phrase = [constats[0].code === 'C106' ? TEXTES.aFaireDuComposant.migrerLaRegleIcone(nature) : premiere.correction.apres.nom === 'choix-icone' ? TEXTES.aFaireDuComposant.proprieteExposee[nature][premiere.correction.apres.valeur === 'strict' ? 'fixe' : 'modifiable'] : TEXTES.aFaireDuComposant.proprieteExposeeCorrection];
     meta = [];
   } else if (genre === 'regles' && premiere.correction.apres.nom === 'ajouter') {
     phrase = [T.ajouterLesRegles(contexte.composant)];

@@ -17,7 +17,7 @@ import { FILTRES_PAR_DEFAUT, passeLesFiltres, type Etat, type Filtres, type Posi
 import { PREFIXE_TERME, retenirLesFormes } from './recherche/requete';
 import { versSandbox } from './pont';
 import type { Designation } from './tokens/designation';
-import { nommerLaVue } from './lignesDuTableau';
+import { nommerAvecLeTotal } from './tokens/lienVersLeTableau';
 import { TEXTES } from './textes';
 import { lieuDeDesignation } from './vueDuConstat';
 
@@ -63,8 +63,10 @@ export interface Application {
   fermerLaFiche(): void;
   /** Montre la variable, désignée par son identifiant ou sa clé Figma, dans le tableau ; les filtres qui la masquent reviennent à leur défaut. */
   suivre(variable: string): void;
-  /** Montre dans le tableau ce que désigne la carte d'un constat ; rappeler la même carte ferme la vue. */
-  voir(carte: string, designation: Designation): void;
+  /** Montre dans le tableau ce que désigne la carte d'un constat ; rappeler la même carte ferme la vue. `total` : voir `nommerAvecLeTotal`. */
+  voir(carte: string, designation: Designation, total?: number): void;
+  /** Remplace la désignation de la vue ouverte sur cette carte et rend le tableau, sans annonce ; sans effet sur une autre carte. */
+  completerLaVue(carte: string, designation: Designation): void;
   /** Rend le lieu, la recherche et les filtres d'avant la vue ; la fiche reste telle quelle. */
   fermerLaVue(): void;
   ouvrirGroupe(collection: string, segments: readonly string[]): void;
@@ -233,7 +235,7 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       app.rendre();
       branchements().montrerDansLaTable(variable.id);
     },
-    voir(carte, designation) {
+    voir(carte, designation, total) {
       if (etat.vue?.carte === carte) {
         app.fermerLaVue();
         return;
@@ -247,8 +249,22 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       for (const cle of clesDuChemin(collection, groupe)) etat.replies.delete(cle);
       app.rendre(zonesDeLaVue);
       // Le tableau défile de lui-même, sans prendre le focus : le bouton qui a ouvert la vue le garde.
-      const { objet, aCreer } = nommerLaVue(designation, index, TEXTES.segmentVide);
+      const { objet, aCreer } = nommerAvecLeTotal(designation, index, total);
       app.direAuLecteur(TEXTES.annonceDeVue(objet, aCreer));
+    },
+    completerLaVue(carte, designation) {
+      const { vue, index } = etat;
+      if (!vue || vue.carte !== carte || !index || JSON.stringify(vue.designation) === JSON.stringify(designation)) return;
+      const enListe = lieuDeDesignation(vue.designation, index).liste;
+      // La vue reste le même objet : le tableau ne défile qu'à l'ouverture d'une vue.
+      Object.assign(vue, { designation });
+      // Une désignation qui était déjà une liste le reste : seul le passage d'un dossier à un autre lieu déplace le tableau.
+      if (!enListe) {
+        const { collection, groupe } = lieuDeDesignation(designation, index);
+        etat.position = { ...etat.position, collection, groupe };
+        for (const cle of clesDuChemin(collection, groupe)) etat.replies.delete(cle);
+      }
+      app.rendre(['arbre', 'table', 'vue']);
     },
     fermerLaVue() {
       const { vue } = etat;

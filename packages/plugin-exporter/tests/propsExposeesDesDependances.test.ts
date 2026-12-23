@@ -11,7 +11,7 @@ import {
 } from '../../plugin-socle/tests/generateur/capacites';
 import { actualiserInventaires, actualiserLesCouleurs, dresserCarte, ref, resoudreLesModes } from '../../plugin-socle/tests/generateur/modele';
 import { ecrireReglesDuBanc } from '../../plugin-socle/tests/generateur/regles';
-import { ajouterUneRegleFixe } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
+import { ajouterUneRegleFixe, ajouterUneRegleIcone, poserLaTailleDeLIcone } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { analyserLeDessin } from '../../plugin-socle/tests/generateur/analyse';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 
@@ -192,12 +192,41 @@ test('une prop qu’une règle @fixed retire du contrat de la dépendance n’en
   assert.equal(usage.args.iconrightSize, 'small');
 });
 
+test('les props que la règle @icons de la dépendance fixe n’entrent pas dans args, et ses choix modifiables y restent', async () => {
+  for (const [glypheStrict, tailleStricte] of [[true, false], [false, true], [true, true], [false, false]]) {
+    const nom = `glyphe ${glypheStrict ? 'strict' : 'modifiable'}, taille ${tailleStricte ? 'stricte' : 'modifiable'}`;
+    const doc = dessin();
+    ajouterUneRegleIcone(doc, 'Button', 'iconLeft', glypheStrict);
+    poserLaTailleDeLIcone(doc, 'Button', 'iconLeft', !tailleStricte, tailleStricte);
+    finir(doc);
+    const bouton = await exporter(doc, 'bouton');
+    // Le premier échange exposé prend le nom court `glyph`.
+    const attendues = [...(glypheStrict ? [] : ['glyph']), ...(tailleStricte ? [] : ['iconleftSize'])];
+    const deLaGauche = (cles: object): string[] => ['glyph', 'iconleftSize'].filter((cle) => cle in cles);
+    assert.deepEqual(deLaGauche(bouton.props), attendues, nom);
+    const [usage] = usages(await exporter(doc, 'jeu'));
+    verifierLaParite(usage.args, bouton, nom);
+    assert.deepEqual(deLaGauche(usage.args), attendues, nom);
+  }
+});
+
 test('une dépendance qui n’expose rien garde les args de ses seules props', async () => {
   const doc = finir(dessin({ sansExposition: true }));
   const bouton = await exporter(doc, 'bouton');
   const [usage] = usages(await exporter(doc, 'jeu'));
   verifierLaParite(usage.args, bouton, 'sans exposition');
   assert.deepEqual(usage.args, { color: 'info', iconLeft: true, iconRight: true, label: true });
+});
+
+test('une taille stricte sans réponse sur le glyphe disparaît aussi des args de la dépendance', async () => {
+  const doc = dessin(); ajouterUneRegleIcone(doc, 'Button', 'iconLeft', false);
+  calqueDe(doc, 'regle-icone-Button-iconLeft-strict').props.visible = true;
+  poserLaTailleDeLIcone(doc, 'Button', 'iconLeft', false, true); finir(doc);
+  const bouton = await exporter(doc, 'bouton');
+  assert.equal('iconleftSize' in bouton.props, false);
+  const [usage] = usages(await exporter(doc, 'jeu'));
+  verifierLaParite(usage.args, bouton, 'taille sans réponse du glyphe');
+  assert.equal('iconleftSize' in usage.args, false);
 });
 
 test('une valeur sans calque sûr s’omet, sans message ni effet sur la couverture', async () => {

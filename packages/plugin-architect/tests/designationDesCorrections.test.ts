@@ -6,69 +6,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  SANS_CHOIX_DE_JEUX, controlerLeCatalogue, controlerLesAliasDesComposants, controlerLesEspaces, controlerLesGenresPhysiques,
-  controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, controlerLesStyles, controlerLIntegriteUcm, corrigerLaQuestionDeStyle,
+  SANS_CHOIX_DE_JEUX, controlerLesJeuxDeStyles, controlerLesStyles, controlerLIntegriteUcm, corrigerLaQuestionDeStyle,
   type CatalogueDeReference, type Constat, type Correction, type StyleDeTexteLu, type StyleLocalLu,
 } from '@ucm-kit/core/controles';
-import { cranDeLaVariable, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import type { ValeurSource } from '../src/modele';
 import type { Index } from '../src/indexation';
 import { grouperLesStylesEnDur } from '../src/ui/structure/stylesEnDur';
 import { lireLesCorrections, type CorrectionsLues } from '../src/ui/structure/lecture';
 import type { Issue } from '../src/ui/tokens/designation';
 import { designationDesCorrections, designationDuStyle } from '../src/ui/tokens/designationDesCorrections';
 import { BLEU, CRANS, ECRITURE, aucune, horsDuGroupe, lire, neuve, poser, variables, vue, type Monde } from './aides/designations';
-import { alias, constructeur, couleur, nombre, texte } from './fixtures';
+import { controlesLibres, controlesUcm, correctionsDe, libre, ucm, unSeulRole } from './aides/mondesDesCorrections';
+import { alias, constructeur, nombre, texte } from './fixtures';
 
 const NOMS = { nom: () => null, cle: () => null };
 
-/** Ce que le sandbox envoie avec les constats : la correction de chacun, ou ses corrections. */
-const correctionsDe = (constats: readonly Constat[]): Correction[] => constats.flatMap((constat) => (constat.correction ? [constat.correction] : constat.corrections ?? []));
-
 const duGenre = (constats: readonly Constat[], genre: string): Constat[] => constats.filter(({ faits }) => faits.genre === genre);
 
-// ---------- Le fichier UCM ----------
-
-const ROLES: VariableDuTheme[] = ['solid/default', 'solid/hover', 'solid/pressed', 'surface/default'];
-
-function rampe(c: Monde, collection: string, chemin: string, mode: string, sauf: number[] = []): void {
-  for (const cran of CRANS.filter((candidat) => !sauf.includes(candidat))) poser(c, collection, `${chemin}/${cran}`, { [mode]: BLEU });
-}
-
-const visee = (role: VariableDuTheme, mode: 'light' | 'dark', cran?: number): ValeurSource =>
-  alias(`B/primary/${mode}/${String(cran ?? cranDeLaVariable(role, mode, mode === 'light' ? 'normal' : 'inverse'))}`);
-
-/**
- * Un fichier UCM qui appelle chaque carte : un rôle absent (`surface/hover`), une nuance absente (`primary/light/300`), un cran faux, un
- * segment mal écrit, un alias de composant hors de `layout`, des scopes sur une variable visée.
- */
-function ucm(corrige: { cree?: boolean; sans?: string } = {}): Monde {
-  const c = constructeur('Fichier UCM');
-  c.collection('T', 'theme', ['light', 'dark']);
-  c.collection('B', 'brands', ['Marque']);
-  c.collection('P', 'primitives', ['Mode']);
-  c.collection('K', 'components', ['Mode']);
-  c.collection('L', 'layout', ['Mode']);
-  rampe(c, 'B', 'primary/light', 'Marque', corrige.cree ? [] : [300]);
-  rampe(c, 'B', 'primary/dark', 'Marque');
-  const roles = corrige.cree ? [...ROLES, 'surface/hover' as const] : ROLES;
-  for (const role of roles.filter((candidat) => `primary/${candidat}` !== corrige.sans)) {
-    poser(c, 'T', `primary/${role}`, { light: visee(role, 'light', role === 'solid/hover' ? 500 : undefined), dark: visee(role, 'dark') });
-  }
-  poser(c, 'P', 'colors/ambre/light/500', { Mode: BLEU });
-  poser(c, 'P', 'Dimension/20', { Mode: nombre(20) }, 'FLOAT');
-  poser(c, 'L', 'Sizing/5', { Mode: alias('P/Dimension/20') }, 'FLOAT');
-  poser(c, 'K', 'Button/size/height', { Mode: alias('P/Dimension/20') }, 'FLOAT');
-  return c;
-}
-
-const controlesUcm = (catalogue: CatalogueDeReference): Constat[] => [
-  ...controlerLeCatalogue(catalogue), ...controlerLIntegriteUcm(catalogue, { ecriture: ECRITURE }), ...controlerLesAliasDesComposants(catalogue),
-];
-
-/** Les mêmes, avec `surface/hover` pour seul rôle absent : le fichier en manque bien d'autres. */
-const unSeulRole = (catalogue: CatalogueDeReference): Constat[] =>
-  controlesUcm(catalogue).filter(({ faits }) => faits.genre !== 'variable-absente' || faits.variable === 'surface/hover');
+// ---------- Les liens de brands ----------
 
 /** Les liens de `brands` vers `primitives` : un lien faux, un mode sans lien, un lien à créer. */
 function liens(sauf: { absente?: string } = { absente: 'dark/700' }): Monde {
@@ -86,33 +40,6 @@ function liens(sauf: { absente?: string } = { absente: 'dark/700' }): Monde {
   }
   return c;
 }
-
-// ---------- Le fichier libre ----------
-
-const PAIRE = [{ collection: 'Mode', a: 'clair', b: 'sombre', choix: 'comparer' as const, exceptions: [] }];
-const REGLES = [{ source: 'Mode', cible: 'Couleurs', type: 'COLOR' as const }];
-const ESPACES = { champs: [], espaces: true, exceptions: [] };
-
-function libre(): Monde {
-  const c = constructeur('Fichier libre');
-  c.collection('M', 'Mode', ['Light', 'Dark']);
-  c.collection('Co', 'Couleurs', ['Valeur']);
-  c.collection('X', 'Textes', ['Fr', 'En']);
-  poser(c, 'Co', 'bleu', { Valeur: BLEU });
-  poser(c, 'Co', 'rouge', { Valeur: couleur('#993333') });
-  poser(c, 'M', 'lien', { Light: BLEU, Dark: BLEU });
-  poser(c, 'M', 'clair/fond', { Light: alias('M/sombre/fond'), Dark: alias('M/sombre/fond') });
-  poser(c, 'M', 'sombre/fond', { Light: alias('Co/bleu'), Dark: alias('Co/bleu') });
-  poser(c, 'M', 'clair/texte', { Light: alias('M/sombre/fond'), Dark: alias('M/sombre/fond') });
-  poser(c, 'M', 'sombre/texte', { Light: alias('Co/bleu'), Dark: alias('Co/bleu') });
-  for (const nom of ['clair/bouton/a', 'clair/bouton/b', 'sombre/btn/a', 'sombre/btn/b']) poser(c, 'M', nom, { Light: alias('Co/rouge'), Dark: alias('Co/rouge') });
-  poser(c, 'X', 'envoyer', { Fr: texte('Envoyer '), En: texte(' Send') }, 'STRING');
-  return c;
-}
-
-const controlesLibres = (catalogue: CatalogueDeReference): Constat[] => [
-  ...controlerLesGenresPhysiques(catalogue, REGLES), ...controlerLesPairesDeGroupes(catalogue, PAIRE), ...controlerLesEspaces(catalogue, ESPACES),
-];
 
 // ---------- Les styles ----------
 

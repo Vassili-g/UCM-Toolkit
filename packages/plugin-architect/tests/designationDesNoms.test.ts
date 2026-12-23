@@ -16,6 +16,8 @@ const collection = (id: string): string => JSON.stringify(['collection', id]);
 const lignes = (...identites: string[]) => identites.map((id) => ({ id }));
 const dossier = (id: string) => ({ sorte: 'dossier', collection: id, groupe: [], modes: [] });
 const INTROUVABLE = aucune('introuvable');
+/** Nomenclature analyse toutes les collections du relevé. */
+const toutes = (index: ReturnType<typeof lire>['index']) => new Set(index.releve.collections.map(({ id }) => id));
 
 const terme = (mot: string): TermeVue => ({ mot, nombre: 0, ucm: false, exemples: [] });
 const ecriture = (mot: TermeVue): QuestionVue => ({ type: 'ecriture-du-terme', cle: '', indice: 'faute', terme: mot, proposition: [], reference: null, effet: null });
@@ -59,10 +61,10 @@ test('le renommage d’une collection désigne la collection ; les variables l�
 test('une collection et la question sur une collection désignent la collection par son identité', () => {
   const { index } = lire(monde());
   const question: QuestionVue = { type: 'collection', cle: `collection:${collection('B')}`, nom: 'Color Brands', nombre: 1, proposee: null };
-  assert.deepEqual(designationDUneQuestion(question, index), dossier('B'));
+  assert.deepEqual(designationDUneQuestion(question, index, toutes(index)), dossier('B'));
   assert.deepEqual(designationDUneCollection(collection('B'), index), dossier('B'));
   assert.deepEqual(designationDUneCollection(variable('B'), index), INTROUVABLE);
-  assert.deepEqual(designationDUneQuestion({ ...question, cle: `collection:${collection('supprimee')}` }, index), INTROUVABLE);
+  assert.deepEqual(designationDUneQuestion({ ...question, cle: `collection:${collection('supprimee')}` }, index, toutes(index)), INTROUVABLE);
 });
 
 test('un nom publié désigne sa variable', () => {
@@ -73,9 +75,25 @@ test('un nom publié désigne sa variable', () => {
 
 test('une question désigne les variables locales qui emploient un de ses termes', () => {
   const { index } = lire(monde());
-  assert.deepEqual(designationDUneQuestion(paire('gap', 'space'), index), variables(vue('A', 'card/gap'), vue('A', 'card/space'), vue('B', 'brand/gap')));
-  assert.deepEqual(designationDUneQuestion(ecriture(terme('fill')), index), variables(vue('A', 'card/fill')));
-  assert.deepEqual(designationDUneQuestion(ecriture(terme('absent')), index), INTROUVABLE);
+  assert.deepEqual(designationDUneQuestion(paire('gap', 'space'), index, toutes(index)), variables(vue('A', 'card/gap'), vue('A', 'card/space'), vue('B', 'brand/gap')));
+  assert.deepEqual(designationDUneQuestion(ecriture(terme('fill')), index, toutes(index)), variables(vue('A', 'card/fill')));
+  assert.deepEqual(designationDUneQuestion(ecriture(terme('absent')), index, toutes(index)), INTROUVABLE);
+});
+
+test('P60 5.4b : les variables d’une collection que Nomenclature n’analyse pas sortent de la question', () => {
+  const { index } = lire(monde());
+  assert.deepEqual(designationDUneQuestion(paire('gap', 'space'), index, new Set(['A'])), variables(vue('A', 'card/gap'), vue('A', 'card/space')));
+  assert.deepEqual(designationDUneQuestion(paire('gap', 'space'), index, new Set()), INTROUVABLE);
+});
+
+test('P60 5.4b : un terme de deux mots retrouve le segment qui les colle ou les sépare, non l’un des deux mots seul', () => {
+  const c = constructeur();
+  c.collection('A', 'components', ['m']);
+  for (const nom of ['StressTest/fill', 'stressTest/line', 'stress_test/gap', 'stress-test/ring', 'stress/fill', 'test/stress', 'MyStressTestCard/fill']) poser(c, 'A', nom, { m: BLEU });
+  const { index } = lire(c);
+  assert.deepEqual(designationDUneQuestion(ecriture(terme('stress-test')), index, toutes(index)), variables(
+    vue('A', 'StressTest/fill'), vue('A', 'stressTest/line'), vue('A', 'stress_test/gap'), vue('A', 'stress-test/ring'), vue('A', 'MyStressTestCard/fill'),
+  ));
 });
 
 // ---------- Sur les fixtures de Nomenclature ----------
@@ -112,11 +130,13 @@ test('sur les fixtures de Nomenclature, le nombre désigné pour un terme est `t
   let compares = 0;
   for (const fixture of FIXTURES) {
     const index = releveDe(fixture);
-    for (const question of calculerLeBilanDirect(await entreeDeFixture(fixture)).questions) {
+    const bilan = calculerLeBilanDirect(await entreeDeFixture(fixture));
+    const analysees = new Set(bilan.collections.filter(({ analysee }) => analysee).map(({ id }) => id));
+    for (const question of bilan.questions) {
       if (question.type === 'collection') continue;
       for (const lu of question.type === 'paire' ? question.termes : [question.terme]) {
         compares += 1;
-        assert.equal(nomsDe(designationDUneQuestion(ecriture(lu), index)).length, lu.nombre, `${fixture.nom} ${lu.mot}`);
+        assert.equal(nomsDe(designationDUneQuestion(ecriture(lu), index, analysees)).length, lu.nombre, `${fixture.nom} ${lu.mot}`);
       }
     }
   }
@@ -127,5 +147,5 @@ test('une forme tolérée du terme ne compte pas : la question porte sur le mot 
   const c = constructeur();
   c.collection('A', 'components', ['m']);
   for (const nom of ['bouton/hover', 'bouton/hovered']) poser(c, 'A', nom, { m: BLEU });
-  assert.deepEqual(designationDUneQuestion(ecriture(terme('hover')), lire(c).index), variables(vue('A', 'bouton/hover')));
+  assert.deepEqual(designationDUneQuestion(ecriture(terme('hover')), lire(c).index, new Set(['A'])), variables(vue('A', 'bouton/hover')));
 });

@@ -52,7 +52,7 @@ function correctionDeLaReponse(constat: Constat, reponse: string, releve: Releve
   }
   // C104 : « Ce texte doit être modifiable » tire la création de la propriété de texte. L'autre réponse ne tire rien : le geste « Garder » range la carte.
   if (constat.code === 'C104') return candidat.cle === REPONSE_MODIFIABLE ? correctionDuTexteModifiable(constat, releve) : null;
-  if (constat.code === 'C105') return candidat.cle === REPONSE_FIXE ? correctionDeProprieteFixe(constat, releve) : null;
+  if (constat.code === 'C105') return correctionDeProprieteFixe(constat, releve, candidat.cle);
   // C32 mot inconnu (P55) : la réponse range le mot dans le choix du composant, sans toucher au nom d'aucun token. Le jeu est celui du relevé courant ; un constat qui nomme un autre jeu ne tire rien.
   const motDeVariante = constat.code === 'C22' && constat.faits.motif === 'mot-de-variante';
   if ((constat.code === 'C32' && constat.faits.motif === 'mot-inconnu') || motDeVariante) {

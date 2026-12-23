@@ -1217,6 +1217,8 @@ button.tete-bouton {
 .carte-constat-tete .carte-constat-bascule { margin: -3px -4px -3px auto; }
 /* La carte dont la vue est ouverte : un contour intérieur de 2 px (bord et ombre). Le liseré gauche garde la couleur de la gravité. */
 .carte-constat.carte-constat-montree { box-shadow: inset 0 0 0 1px var(--texte-marque); border-top-color: var(--texte-marque); border-right-color: var(--texte-marque); border-bottom-color: var(--texte-marque); }
+/* Une carte cochable ou une question, sans liseré de gravité : le contour fait le tour. */
+.carte.carte-constat-montree { border-color: var(--texte-marque); box-shadow: inset 0 0 0 1px var(--texte-marque); }
 
 .carte-constat-quoi { display: flex; flex-direction: column; gap: 2px; }
 .carte-constat-quoi p { margin: 0; max-width: none; }

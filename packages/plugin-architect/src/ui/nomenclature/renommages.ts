@@ -8,6 +8,9 @@
  * Les pages demandées ici commencent à 0, 50, 100 : une carte, elle, demande la
  * suite de ses trois premiers noms (3, 53, 103). Les deux ne partagent donc pas
  * de clé de lecture.
+ *
+ * Le bouton d'une carte vers le tableau des variables demande les pages de son
+ * seul groupe (`chargerLeGroupe`), sous un filtre ou sans.
  */
 import type { Bilan, GroupeVue, LigneVue, MessageDeNomenclature } from '../../messages/nomenclature';
 import type { RenommageAffiche } from '../application';
@@ -31,6 +34,8 @@ export interface Reserve {
   reinitialiser(bilan: Bilan | null): void;
   /** Demande la première page de chaque groupe qui n'est pas lu ; sans effet sur un groupe déjà demandé. */
   charger(): void;
+  /** Demande les pages de ce seul groupe ; sans effet s'il est lu ou déjà demandé. */
+  chargerLeGroupe(cle: string): void;
   recevoir(message: MessageDeLignes): void;
   /** Une lecture a échoué : le groupe qui l'attendait garde ce qu'il a. */
   echouer(demande: number): void;
@@ -86,6 +91,11 @@ export function creerLaReserve(frontiere: Frontiere): Reserve {
     return resultat;
   }
 
+  function chargerLeGroupe(cle: string): void {
+    const charge = charges.get(cle);
+    if (charge && !charge.complete && charge.demande === null) demander(cle, charge);
+  }
+
   return {
     reinitialiser(bilan) {
       groupes = bilan?.groupes ?? [];
@@ -93,8 +103,9 @@ export function creerLaReserve(frontiere: Frontiere): Reserve {
       changer();
     },
     charger() {
-      for (const [cle, charge] of charges) if (!charge.complete && charge.demande === null) demander(cle, charge);
+      for (const cle of charges.keys()) chargerLeGroupe(cle);
     },
+    chargerLeGroupe,
     recevoir(message) {
       const charge = charges.get(message.groupe);
       if (!charge || charge.complete || message.debut !== charge.prochain) return;

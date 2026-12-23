@@ -127,7 +127,7 @@ export const estUneQuestionDeMot = (constat: Constat): boolean => (constat.code 
 export const estUneQuestionDeModification = (constat: Constat): boolean => constat.code === 'C104' || constat.code === 'C105';
 
 /** La réponse qui garde le contrat actuel range la carte sans demander de correction. */
-export const reponseQuiGarde = (constat: Constat, reponse: string): boolean => (constat.code === 'C104' && reponse === REPONSE_FIXE) || (constat.code === 'C105' && reponse === REPONSE_MODIFIABLE);
+export const reponseQuiGarde = (constat: Constat, reponse: string): boolean => (constat.code === 'C104' && reponse === REPONSE_FIXE) || (constat.code === 'C105' && constat.faits.editionIcone !== 1 && reponse === REPONSE_MODIFIABLE);
 
 /**
  * Le composant qui porte la valeur d'un candidat de C32 : la clé `<jeu de la pièce>/<propriété>\u0000<valeur>` nomme la pièce (`.Cellule/Selected`),

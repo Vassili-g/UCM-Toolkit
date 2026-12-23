@@ -6,7 +6,7 @@
  * `regles` : `creer`, ou `remplir` quand la page porte un seul conteneur au nom
  * vide ou marqué, que la correction nomme au lieu d'en poser un second) et C45 (propriété sans règle
  * `@prop`, règle sans propriété, valeur inconnue, règle probablement renommée).
- * C105 demande au designer si une prop exposée doit être modifiable ou rester fixe ; la réponse fixe retient un modèle `@fixed`.
+ * C105 demande au designer si une prop exposée doit être modifiable ou rester fixe ; une icône remplit `@icons`, les autres propriétés gardent le modèle `@fixed`.
  * C44, la validation des règles, vient du moteur
  * (`constatsDuMoteur.ts`). Le modèle que la correction posera est celui du
  * socle : il pose `@usage`, `@prop`, `@boolean` et `@icons`, jamais `@default`,
@@ -15,24 +15,71 @@
  * Les modèles des corrections sont retenus ici, par identifiant de correction :
  * l'écriture (`ecriture/regles.ts`) les relit au moment d'appliquer.
  */
-import { REGISTRES, estUneIconeCertaine, formeReconnue, nomCompacte, termeReconnu } from '@ucm-kit/core/referentiel';
+import { CALQUES_DU_KIT_DE_REGLES, REGISTRES, estUneIconeCertaine, formeReconnue, nomCompacte, termeReconnu } from '@ucm-kit/core/referentiel';
 import { lectureComplete, TEXTES_DES_CONSTATS, type Constat, type Correction, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import type { ContractProp } from '@ucm-kit/core/format';
 import type { InventairesDeLaDemande } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
 import { normalizePropKey, normalizePropValue } from 'ucm-plugin-socle/src/composant/analyse/proprietesEtEtats';
-import { extractRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
+import { candidatsDeRegles, extractRules, rulesContainerOwner, textOfLayer } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { cleDeRegle } from 'ucm-plugin-socle/src/composant/contract/rulesModel';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import { elideContract } from 'ucm-plugin-socle/src/composant/contract/elideNeutrals';
 import { extractContractPropertyModel } from 'ucm-plugin-socle/src/composant/contract/parsers';
-import { cibleCompacte, identiteDeRegle, modeleDeRegles, nombreDeRegles, piecesAPoser, reglesManquantes, restreindreAuParent, surfaceDesReglesDuParent } from 'ucm-plugin-socle/src/composant/template/modele';
+import { cibleCompacte, etatDuChoixIcone, identiteDeRegle, modeleDeRegles, nombreDeRegles, piecesAPoser, reglesManquantes, restreindreAuParent, surfaceDesReglesDuParent } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ContratLu, ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
 import { estUnePieceInterne } from 'ucm-plugin-socle/src/composant/contract/imbriques';
 import { refusDeProprieteFixe } from 'ucm-plugin-socle/src/composant/contract/propertySurface';
 import { REPONSE_FIXE, REPONSE_MODIFIABLE } from './textesSansPropriete';
+import { resoudreLesSources, varianteDuCatalogue } from 'ucm-plugin-socle/src/composant/template/sources';
+
+type EditionIcone = { tailles: boolean; icones: { nom: string; id: string; taille: string; icone: string; tailles: boolean }[]; fixes: { id: string; cible: string }[] };
+
+/** Les calques masqués portent une réponse : le parcours garde leur visibilité. */
+export function reglesIconesDuBloc(bloc: InstanceNode): InstanceNode[] {
+  return reglesDuBloc(bloc, 'icons');
+}
+
+const reglesDuBloc = (bloc: InstanceNode, tag: string): InstanceNode[] =>
+  bloc.findAll((n) => n.type === 'INSTANCE' && n.findOne((c) => {
+    if (c.name !== `@${tag}`) return false;
+    let parent = c.parent;
+    while (parent && parent !== n && parent.type !== 'INSTANCE') parent = parent.parent;
+    return parent === n;
+  }) !== null) as InstanceNode[];
+
+/**
+ * Lit le bloc, puis la variante que l'écriture emploierait. Un échec garde le repli ancien kit. Un propriétaire sans prop exposée ne pose
+ * ni C105 ni C106 : il ne lit rien. La page et ses sources se lisent une fois pour toutes les pièces qu'elle porte.
+ */
+export async function lireLesEditionsDesIcones(interne: ResultatInterne): Promise<ReadonlyMap<string, EditionIcone>> {
+  const editions = new Map<string, EditionIcone>();
+  const conteneurs = new Map<PageNode, InstanceNode[]>();
+  const variantes = new Map<PageNode, Promise<ComponentNode | InstanceNode | undefined>>();
+  for (const lu of [interne, ...interne.pourLaPublication?.pieces?.values() ?? []]) {
+    const composant = lu.pourLaPublication?.componentSet;
+    if (!composant || !(lu.pourLaPublication?.proprietesExposees?.length || lu.pourLaPublication?.fixeesDesIcones?.length)) continue;
+    try {
+      let page: BaseNode | null = composant;
+      while (page && page.type !== 'PAGE') page = page.parent;
+      const active = page as PageNode | null ?? figma.currentPage;
+      if (!conteneurs.has(active)) conteneurs.set(active, candidatsDeRegles(active).filter((n): n is InstanceNode => n.type === 'INSTANCE'));
+      const bloc = conteneurs.get(active)!.find((n) => rulesContainerOwner(n) === nomCompacte(composant.name));
+      const aLesTailles = (n: ComponentNode | InstanceNode): boolean => [CALQUES_DU_KIT_DE_REGLES.tailleModifiable, CALQUES_DU_KIT_DE_REGLES.tailleStricte].every((nom) => n.findOne((c) => c.name === nom) !== null);
+      if (!variantes.has(active)) {
+        variantes.set(active, resoudreLesSources(lu.rules.releve).then(({ sources }) =>
+          (sources ? sources.regles.get('icons') ?? varianteDuCatalogue(sources.regles, 'icons') ?? undefined : undefined)).catch(() => undefined));
+      }
+      const variante = await variantes.get(active);
+      const icones = (bloc ? reglesIconesDuBloc(bloc) : []).map((r) => ({ nom: textOfLayer(r, CALQUES_DU_KIT_DE_REGLES.icone), id: r.id, taille: etatDuChoixIcone(r, 'taille'), icone: etatDuChoixIcone(r, 'icone'), tailles: aLesTailles(r) }));
+      const fixes = (bloc ? reglesDuBloc(bloc, 'fixed') : []).map((r) => ({ id: r.id, cible: cleDeRegle(textOfLayer(r, CALQUES_DU_KIT_DE_REGLES.cible)) }));
+      editions.set(composant.id, { tailles: !!variante && aLesTailles(variante), icones, fixes });
+    } catch { editions.set(composant.id, { tailles: false, icones: [], fixes: [] }); }
+  }
+  return editions;
+}
 
 /** L'hôte et les pièces locales déjà lus par le moteur et le relevé. La session garde ces faits sans `pourLaPublication`. */
-export function constatsDesProprietesExposees(interne: ResultatInterne, releve: ReleveDeComposant): Constat[] {
+export function constatsDesProprietesExposees(interne: ResultatInterne, releve: ReleveDeComposant, editions: ReadonlyMap<string, EditionIcone> = new Map()): Constat[] {
   const lues = [...interne.pourLaPublication?.pieces ?? []].flatMap(([id, piece]) => {
     const wrapper = releve.wrappers?.find((w) => w.id === id && w.distante === false);
     if (!wrapper || wrapper.variants.some((v) => !v.layers)) return [];
@@ -42,7 +89,7 @@ export function constatsDesProprietesExposees(interne: ResultatInterne, releve: 
     } }];
   });
   const pieces = new Map(lues.filter((piece) => estUnePieceInterne(piece.releve.jeu.nom)).map((piece) => [piece.releve.jeu.cle, piece] as const));
-  return [{ interne, releve }, ...lues].flatMap((proprietaire) => constatsDuProprietaireExpose(proprietaire, pieces));
+  return [{ interne, releve }, ...lues].flatMap((proprietaire) => constatsDuProprietaireExpose(proprietaire, pieces, editions.get(proprietaire.releve.jeu.id ?? '')));
 }
 
 interface ProprietaireLu { readonly interne: ResultatInterne; readonly releve: ReleveDeComposant }
@@ -64,13 +111,29 @@ function laPieceRepond(piece: ProprietaireLu, prop: ContractProp, posees: readon
 }
 
 /** La condition du socle juge la prop ; les origines du moteur et les layers du relevé donnent seuls les faits de sa question. */
-function constatsDuProprietaireExpose(proprietaire: ProprietaireLu, pieces: ReadonlyMap<string, ProprietaireLu>): Constat[] {
+function constatsDuProprietaireExpose(proprietaire: ProprietaireLu, pieces: ReadonlyMap<string, ProprietaireLu>, edition?: EditionIcone): Constat[] {
   const { interne, releve } = proprietaire;
-  if (!interne.pourLaPublication?.proprietesExposees?.length || !peutPoserSesQuestions(proprietaire)) return [];
+  if (!interne.pourLaPublication || !peutPoserSesQuestions(proprietaire)) return [];
   const publication = interne.pourLaPublication;
   const runtimeProps = new Set([...Object.values(publication.icons), ...Object.values(publication.iconesEn15.icons)].flatMap(({ runtimeProp }) => runtimeProp ? [runtimeProp] : []));
   const layers = new Map(releve.variants.flatMap((v) => v.layers.map((l) => [l.id, l] as const)));
   const constats: Constat[] = [];
+  for (const origine of publication.fixeesDesIcones ?? []) {
+    const reglesIcone = edition?.icones.filter((r) => r.nom === origine.calque) ?? [];
+    const regle = reglesIcone[0];
+    if (!(regle ? regle.tailles : edition?.tailles) || reglesIcone.length > 1) continue;
+    const fixes = edition?.fixes.filter((r) => r.cible === origine.cle) ?? [];
+    if (fixes.length !== 1) continue;
+    const id = `C106:${releve.jeu.id}:${origine.cle}`;
+    const nature = origine.taille ? 'taille' : 'icone';
+    const constat: Constat = { id, code: 'C106', type: 'corriger', famille: 'regles', variants: [], layers: [],
+      faits: { composant: releve.jeu.nom, proprietaireId: releve.jeu.id ?? publication.componentSet.id, nature, calque: origine.calque, propriete: origine.cle, editionIcone: 1, regleIcone: regle?.id ?? '', avantTaille: regle?.taille ?? '', avantIcone: regle?.icone ?? '' } };
+    const correction = correctionDeProprieteFixe({ ...constat, code: 'C105', question: { id, candidats: [] } }, releve);
+    if (!correction) continue;
+    correction.cible.layers = [fixes[0].id]; correction.aRelire.reference = origine.cle;
+    constat.correction = correction;
+    constats.push(constat);
+  }
   for (const [cle, prop] of Object.entries(interne.props)) {
     if (refusDeProprieteFixe(prop, cle, runtimeProps) !== null) continue;
     const origines = publication.proprietesExposees.filter((p) => p.cle === cle);
@@ -79,6 +142,9 @@ function constatsDuProprietaireExpose(proprietaire: ProprietaireLu, pieces: Read
     if (!layer?.instanceDe || origines.length === 0) continue;
     const estUneIcone = estUneIconeCertaine({ nom: layer.nom, type: layer.type, instanceDe: layer.instanceDe });
     const nature = interne.taillesDIconesExposees.includes(cle) ? 'taille' : prop.type === 'instance-swap' && estUneIcone ? 'icone' : 'autre';
+    const reglesIcone = edition?.icones.filter((r) => r.nom === layer.nom) ?? [];
+    const regleIcone = reglesIcone[0];
+    const moderne = regleIcone ? regleIcone.tailles : edition?.tailles === true;
     const valeurs = releve.variants.map((v) => {
       const origine = origines.find((o) => o.variantId === v.id);
       if (!origine) return undefined;
@@ -96,6 +162,8 @@ function constatsDuProprietaireExpose(proprietaire: ProprietaireLu, pieces: Read
       variants: [...new Set(origines.map((o) => o.variantId))], layers: [...new Set(origines.map((o) => o.instanceId))],
       faits: { proprietaireId: releve.jeu.id ?? publication.componentSet.id, composant: releve.jeu.nom, calque: layer.nom,
         propriete: cle, proprieteFigma: premiere.figmaName.replace(/#.*$/, ''), composantDeLInstance: layer.instanceDe.nom, nature,
+        ...(nature !== 'autre' && (nature === 'icone' || moderne) && reglesIcone.length <= 1 ? { editionIcone: 1, regleIcone: regleIcone?.id ?? '', avantTaille: regleIcone?.taille ?? '', avantIcone: regleIcone?.icone ?? '' } : {}),
+        ...(nature === 'taille' && !moderne ? { ancienKit: 1 } : {}),
         ...(commune === undefined ? {} : { valeurCommune: commune }), ...(strict ? { strict: 1 } : {}) },
       question: { id, candidats: [{ cle: REPONSE_MODIFIABLE, nom: reponses.modifiable }, { cle: REPONSE_FIXE, nom: reponses.fixe }] },
     });
@@ -104,16 +172,23 @@ function constatsDuProprietaireExpose(proprietaire: ProprietaireLu, pieces: Read
 }
 
 /** La réponse fixe reprend l'ajout de règles retenu à l'analyse ; une lecture incomplète ne tire rien. */
-export function correctionDeProprieteFixe(constat: Constat, releve: ReleveDeComposant | null): Correction | null {
+export function correctionDeProprieteFixe(constat: Constat, releve: ReleveDeComposant | null, reponse: string = REPONSE_FIXE): Correction | null {
   if (constat.code !== 'C105' || !constat.question || !releve || !lectureComplete(releve) || typeof constat.faits.proprietaireId !== 'string' || typeof constat.faits.propriete !== 'string') return null;
   const proprietaire = constat.faits.proprietaireId;
   if (proprietaire !== releve.jeu.id && !releve.wrappers?.some((w) => w.id === proprietaire && w.distante === false)) return null;
+  if (constat.faits.editionIcone === 1) {
+    const nature = constat.faits.nature === 'taille' ? 'taille' : 'icone';
+    return { id: constat.question.id, sorte: 'regles', cible: { layer: proprietaire, champ: nature },
+      avant: String(constat.faits.regleIcone), apres: { nom: 'choix-icone', cle: String(constat.faits.calque), valeur: reponse === REPONSE_FIXE ? 'strict' : 'modifiable' },
+      aRelire: { regle: 'icons', avant: String(nature === 'taille' ? constat.faits.avantTaille : constat.faits.avantIcone) } };
+  }
+  if (reponse !== REPONSE_FIXE) return null;
   return { ...correctionDAjout(proprietaire, constat.faits.propriete), id: constat.question.id,
     aRelire: { avant: null, regle: TEXTES_DES_CONSTATS.aFaireDuComposant.proprieteExposeeRegle } };
 }
 
 /** Ce qu'une correction de sorte `regles` demande (`apres.nom`). */
-export type OperationDeRegles = 'creer' | 'creer-internes' | 'remplir' | 'ajouter' | 'retirer';
+export type OperationDeRegles = 'creer' | 'creer-internes' | 'remplir' | 'ajouter' | 'retirer' | 'choix-icone';
 
 /** Ce que l'analyse lit des règles d'un composant. */
 export interface ReleveDesRegles {
@@ -422,7 +497,7 @@ export function retenirLesModeles(releve: ReleveDesRegles | null, questions: rea
     }
   }
   for (const question of questions) {
-    if (question.code !== 'C105' || !question.question || typeof question.faits.propriete !== 'string') continue;
+    if (question.code !== 'C105' || question.faits.editionIcone === 1 || !question.question || typeof question.faits.propriete !== 'string') continue;
     retenus.set(question.question.id, { nom: String(question.faits.composant), sections: [{ tag: 'fixed', elements: [{ genre: 'regle', tag: 'fixed', cible: question.faits.propriete }] }] });
   }
   modelesRetenus = retenus;

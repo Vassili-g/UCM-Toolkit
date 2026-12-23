@@ -35,9 +35,11 @@ import { extractRules, orphelinsDeLaPage, porteLeNom, rulesContainerOwner } from
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import { analyserLeComposant } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
-import { ajouterLesRegles, CreationInterrompue, creerLesRegles, creerLesReglesEnUnGeste, nommerLeConteneur, ObjetChange, VarianteFixeAbsente } from 'ucm-plugin-socle/src/composant/template/ecriture';
+import { ajouterLesRegles, CreationInterrompue, creerLesRegles, creerLesReglesEnUnGeste, nommerLeConteneur, ObjetChange, VarianteFixeAbsente, remplirLeChoixIcone, retirerLaRegleFixe } from 'ucm-plugin-socle/src/composant/template/ecriture';
 import type { CibleDeCreation } from 'ucm-plugin-socle/src/composant/template/ecriture';
-import { nombreDeRegles, piecesAPoser, reglesManquantes } from 'ucm-plugin-socle/src/composant/template/modele';
+import { reglesIconesDuBloc } from '../regles';
+import { textOfLayer } from 'ucm-plugin-socle/src/composant/contract/extractRules';
+import { regleFixeDuBloc, etatDuChoixIcone, nombreDeRegles, piecesAPoser, reglesManquantes } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ModeleDeRegles, PieceAPoser, SectionDeModele } from 'ucm-plugin-socle/src/composant/template/modele';
 import { chercherLaSourceDansLeDocument, resoudreLesSources, sourcesDeLaPiece } from 'ucm-plugin-socle/src/composant/template/sources';
 import type { ResolutionDeSources } from 'ucm-plugin-socle/src/composant/template/sources';
@@ -54,7 +56,7 @@ export interface ReglesSautees { readonly id: string; readonly motif: MotifDeReg
 export interface BlocDeReglesEcrit {
   readonly composant: string;
   readonly nom: string;
-  readonly sorte: 'cree' | 'rempli' | 'ajoute';
+  readonly sorte: 'cree' | 'rempli' | 'ajoute' | 'regle-remplie';
   readonly regles: number;
 }
 
@@ -202,6 +204,8 @@ export async function ecrireLesRegles(
   const sautees: ReglesSautees[] = [];
   const blocs: BlocDeReglesEcrit[] = [];
   const ajouts = new Map<string, Correction[]>();
+  const iconesCreees = new Set<string>();
+  const iconesRemplies = new Set<string>();
   let peutAvoirEcrit = false;
   for (const correction of corrections) {
     if (correction.sorte !== 'regles') continue;
@@ -224,6 +228,42 @@ export async function ecrireLesRegles(
         if (refusFinal) throw new Error(refusFinal);
       };
       const releve = await port.releve(composant);
+      if (operation === 'choix-icone') {
+        const conteneur = await port.conteneur(composant);
+        if (!conteneur || !correction.apres.cle) { saute('objet-change'); continue; }
+        const validerLeChoix = (): void => {
+          valider();
+          if (correction.cible.layers?.[0] && correction.aRelire.reference && !regleFixeDuBloc(conteneur, correction.cible.layers[0], correction.aRelire.reference)) throw new ObjetChange();
+        };
+        validerLeChoix();
+        const nature = correction.cible.champ === 'taille' ? 'taille' : 'icone';
+        const reponse = correction.apres.valeur === 'strict' ? 'strict' : 'modifiable';
+        const trouver = (): InstanceNode[] => reglesIconesDuBloc(conteneur).filter((r) => textOfLayer(r, CALQUES_DU_KIT_DE_REGLES.icone) === correction.apres.cle);
+        const cle = `${composant.id}:${correction.apres.cle}`;
+        const candidates = trouver();
+        const regle = candidates[0];
+        if (candidates.length > 1 || (correction.avant ? regle?.id !== correction.avant : regle && !iconesCreees.has(cle))) { saute('objet-change'); continue; }
+        if (regle) {
+          const attendu = correction.avant ? correction.aRelire.avant ?? undefined : etatDuChoixIcone(regle, nature);
+          await remplirLeChoixIcone(regle, nature, reponse, attendu, () => { validerLeChoix(); if (trouver()[0]?.id !== regle.id) throw new ObjetChange(); }, () => { ecritureLancee = true; });
+          if (!iconesRemplies.has(cle) && !iconesCreees.has(cle)) {
+            blocs.push({ composant: composant.id, nom, sorte: 'regle-remplie', regles: 1 }); iconesRemplies.add(cle);
+          }
+        } else {
+          if (correction.avant) { saute('objet-change'); continue; }
+          const { sources } = await port.resoudre(releve);
+          if (!sources) { saute('erreur'); continue; }
+          const modele: ModeleDeRegles = { nom, sections: [{ tag: 'icons', elements: [{ genre: 'regle', tag: 'icons', icone: correction.apres.cle, choixIcone: { nature, reponse } }] }] };
+          ecritureLancee = true;
+          if (trouver().length > 0) throw new ObjetChange();
+          await port.ajouter(conteneur, modele, sources, annoncer, validerLeChoix);
+          iconesCreees.add(cle);
+          blocs.push({ composant: composant.id, nom, sorte: 'ajoute', regles: 1 });
+        }
+        if (correction.cible.layers?.[0] && correction.aRelire.reference) await retirerLaRegleFixe(conteneur, correction.cible.layers[0], correction.aRelire.reference, valider);
+        ecrites.push(correction.id);
+        continue;
+      }
       const seulementInternes = operation === 'creer-internes';
       if (operation !== 'creer' && operation !== 'remplir' && !seulementInternes) {
         saute(releve.conteneurDuComposant ? 'instance-remplie' : 'objet-change');
@@ -278,6 +318,11 @@ export async function ecrireLesRegles(
       if (erreur instanceof Error && erreur.message === 'objet-change') refusFinal = 'objet-change';
       const interruption = erreur instanceof CreationInterrompue ? erreur : null;
       if (interruption?.cause instanceof ObjetChange) refusFinal = 'objet-change';
+      if (operation === 'choix-icone') {
+        saute(refusFinal ?? 'erreur');
+        if (ecritureLancee) peutAvoirEcrit = true;
+        continue;
+      }
       if (ecritureLancee && (!interruption || interruption.instancesRestantes > 0)) {
         sautees.push({ id: correction.id, motif: 'conteneur-reste', ...(interruption ? { instancesRestantes: interruption.instancesRestantes } : {}) });
         peutAvoirEcrit = true;

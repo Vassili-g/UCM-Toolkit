@@ -1,5 +1,5 @@
 // Point d'entrée de l'audit continu, sans modèle : `jour` lance la journée jusqu'à la fin des tâches, l'heure d'arrêt réglée ou Ctrl+C.
-// `etat` affiche la couverture de chaque unité, `carte` vérifie que la carte couvre chaque fichier suivi, `rapport` réécrit la page.
+// `etat` affiche la couverture de chaque unité, `carte` compare la carte aux fichiers suivis du clone, `rapport` réécrit la page.
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';

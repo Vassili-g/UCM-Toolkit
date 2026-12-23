@@ -52,6 +52,14 @@ export function ajouterUneRegleIcone(doc: DocumentGenere, bloc: string, icone: s
   texte('modifiable', 'modifiable', 'modifiable', !strict);
 }
 
+/** Ajoute la ligne de taille à la règle `@icons` de cette icône, indépendante de la ligne du glyphe. */
+export function poserLaTailleDeLIcone(doc: DocumentGenere, bloc: string, icone: string, modifiable: boolean, strict: boolean): void {
+  const regle = `regle-icone-${bloc}-${icone}`;
+  for (const [nom, visible] of [['size-modifiable', modifiable], ['size-strict', strict]] as const) {
+    poserUnCalque(doc, regle, { id: `${regle}-${nom}`, type: 'TEXT', name: nom, props: { characters: nom, visible } });
+  }
+}
+
 /** Les primitives communes ajoutent seulement des nœuds et des règles au document du générateur. */
 function atelier() {
   const graine = 22104;

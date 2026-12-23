@@ -7,14 +7,19 @@
  * « Garder tel quel », qui le range dans la liste d'Ignorer avec la marque « gardé » (le sandbox) ; la carte gardée passe sous « Gardés tels quels ».
  *
  * Les styles d'ombre en dur sur les mêmes champs partagent une carte (P58 8.8) : elle les nomme, et son geste vaut pour chacun.
+ *
+ * Une carte qui propose une variable porte en tête la bascule du tableau (P60, `tokens/lienVersLeTableau.ts`) : ce n'est pas un geste sur
+ * le fichier, elle reste active quand `figer` grise Garder tel quel, et la carte montrée se marque sans se redessiner.
  */
-import { mentionDeVariable, morceauTexte, type CarteDeConstat, type ChampDeCarte, type Morceau, type Mention, type ReponseDeChoix } from '@ucm-kit/core/referentiel';
+import { mentionDeVariable, morceauTexte, type ActionDeCarte, type CarteDeConstat, type ChampDeCarte, type Morceau, type Mention, type ReponseDeChoix } from '@ucm-kit/core/referentiel';
 import { enListe, type CandidatDeStyle, type ChampDeStyleEnDur, type ValeurDeStyle } from '@ucm-kit/core/controles';
-import { creerCarteDeConstat } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { creerCarteDeConstat, marquerLaCarteMontree } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 
 import type { Constat } from '../../messages/commun';
 import { TEXTES } from '../textes';
 import { ACTION_DU_C30_LIBRE, TEXTES_STYLES as T } from '../textes/stylesEnDur';
+import { designationDuStyle } from '../tokens/designationDesCorrections';
+import { ACTION_VOIR, relierUneCarte, type AccesAuTableau } from '../tokens/lienVersLeTableau';
 import { creerHoteDeCartes } from '../virtualisation';
 import { ACTIONS_DE_STRUCTURE } from './carte';
 import type { ConstatAFaire } from './lecture';
@@ -94,7 +99,7 @@ export function grouperLesStylesEnDur(constats: readonly Constat[]): Constat[][]
   return [...groupes.values()];
 }
 
-export function carteDesStylesEnDur(constats: readonly Constat[], options: { readonly inactif?: boolean } = {}): CarteDeConstat {
+export function carteDesStylesEnDur(constats: readonly Constat[], options: { readonly inactif?: boolean; readonly voir?: ActionDeCarte | null } = {}): CarteDeConstat {
   const [premier] = constats;
   const champs = premier.champsDeStyle ?? [];
   const noms = constats.map((constat) => String(constat.faits.style ?? ''));
@@ -102,6 +107,10 @@ export function carteDesStylesEnDur(constats: readonly Constat[], options: { rea
   // Une valeur en dur sans variable de même valeur peut rester ainsi : le texte est celui du C30 en structure libre.
   const geste: Morceau[] = [morceauTexte(garder ? ACTION_DU_C30_LIBRE : `${T.geste} ${T.aideDuMode}`)];
   const A = TEXTES.aliasAttendu;
+  const actions: ActionDeCarte[] = [
+    ...(garder ? [{ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: A.garderTelQuel, principale: true, inactive: options.inactif === true, nomAccessible: A.garderTelQuelPour(enListe(noms)) }] : []),
+    ...(options.voir ? [options.voir] : []),
+  ];
   return {
     id: premier.id,
     tete: { gravite: premier.type },
@@ -115,7 +124,7 @@ export function carteDesStylesEnDur(constats: readonly Constat[], options: { rea
       })), rang)),
     },
     geste,
-    ...(garder ? { actions: [{ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: A.garderTelQuel, principale: true, inactive: options.inactif === true, nomAccessible: A.garderTelQuelPour(enListe(noms)) }] } : {}),
+    ...(actions.length > 0 ? { actions } : {}),
   };
 }
 
@@ -147,15 +156,36 @@ export interface GestesDeStyle {
  * Range les cartes des styles dans le conteneur de leur catégorie (Textes, Ombres). Une carte se redessine à chaque lecture ; `figer(true)` grise
  * Garder tel quel quand la lecture affichée est périmée, comme les cartes à faire.
  */
-export function monterLesStylesEnDur(hotes: Readonly<Record<CategorieDeStyle, HTMLElement>>, questionsSeules: () => boolean = () => false, gestes: GestesDeStyle = {}): { poser(constats: readonly Constat[]): void; figer(perimee: boolean): void } {
+export function monterLesStylesEnDur(
+  hotes: Readonly<Record<CategorieDeStyle, HTMLElement>>,
+  questionsSeules: () => boolean = () => false,
+  gestes: GestesDeStyle = {},
+  /** `null` : aucune carte n'a de bouton vers le tableau. */
+  tableau: AccesAuTableau | null = null,
+): { poser(constats: readonly Constat[]): void; figer(perimee: boolean): void } {
   const lignes = { textes: creerHoteDeCartes(hotes.textes, questionsSeules), ombres: creerHoteDeCartes(hotes.ombres, questionsSeules) };
   let figees = false;
-  let posees: { element: HTMLElement; groupe: readonly Constat[] }[] = [];
-  function dessiner(groupe: readonly Constat[]): HTMLElement {
-    const element = creerCarteDeConstat(carteDesStylesEnDur(groupe, { inactif: figees }), {
-      action: (id) => { if (id === ACTIONS_DE_STRUCTURE.garderUnEcart && !figees) for (const constat of groupe) gestes.garder?.(constat.id); },
+  interface CarteSuivie {
+    element: HTMLElement;
+    readonly cle: string;
+    readonly groupe: readonly Constat[];
+    readonly montrer: ReturnType<typeof relierUneCarte>;
+  }
+  let posees: CarteSuivie[] = [];
+  tableau?.lien.surChangement(() => {
+    const ouverte = tableau.lien.ouverte();
+    for (const suivie of posees) marquerLaCarteMontree(suivie.element, suivie.cle === ouverte);
+  });
+  function dessiner({ cle, groupe, montrer }: Omit<CarteSuivie, 'element'>): HTMLElement {
+    const element = creerCarteDeConstat(carteDesStylesEnDur(groupe, { inactif: figees, voir: montrer.voir }), {
+      action(id) {
+        if (id === ACTION_VOIR) montrer.basculer();
+        else if (id === ACTIONS_DE_STRUCTURE.garderUnEcart && !figees) for (const constat of groupe) gestes.garder?.(constat.id);
+      },
     }, TEXTES.carteDeConstat);
     element.dataset.constat = groupe[0].id;
+    // `montrer.voir` date de la création de la carte : la marque dit la vue d'aujourd'hui.
+    if (tableau) marquerLaCarteMontree(element, cle === tableau.lien.ouverte());
     return element;
   }
   return {
@@ -166,7 +196,9 @@ export function monterLesStylesEnDur(hotes: Readonly<Record<CategorieDeStyle, HT
         lignes[categorie].poser(duGroupe.map((groupe) => ({
           cle: groupe[0].id,
           creer: () => {
-            const suivie = { element: dessiner(groupe), groupe };
+            const cle = `style:${groupe[0].id}`;
+            const carte = { cle, groupe, montrer: relierUneCarte(tableau, cle, (index) => designationDuStyle(groupe, index)) };
+            const suivie = { ...carte, element: dessiner(carte) };
             posees.push(suivie);
             return suivie.element;
           },
@@ -178,9 +210,12 @@ export function monterLesStylesEnDur(hotes: Readonly<Record<CategorieDeStyle, HT
       figees = perimee;
       for (const suivie of posees) {
         if (!estAGarderTelQuel(suivie.groupe[0])) continue;
-        const element = dessiner(suivie.groupe);
+        const bascule = suivie.element.querySelector('.carte-constat-bascule');
+        const avaitLeFocus = bascule !== null && bascule === document.activeElement;
+        const element = dessiner(suivie);
         suivie.element.replaceWith(element);
         suivie.element = element;
+        if (avaitLeFocus) element.querySelector<HTMLButtonElement>('.carte-constat-bascule')?.focus({ preventScroll: true });
       }
     },
   };

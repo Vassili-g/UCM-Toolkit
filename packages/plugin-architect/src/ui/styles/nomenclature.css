@@ -959,6 +959,19 @@ select.config-mode {
   gap: var(--espace-controle);
 }
 
+/* Le bouton vers le tableau des variables, au bout de la tête. La marge négative garde à la tête sa hauteur. */
+.question-entete > .carte-constat-bascule {
+  margin: -3px 0 -3px auto;
+}
+
+.carte > .tete:has(> .carte-constat-bascule) {
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+}
+
+.carte > .tete > .carte-constat-bascule {
+  margin: -3px 0;
+}
+
 .question-titre {
   font-size: var(--libelle);
   font-weight: 600;

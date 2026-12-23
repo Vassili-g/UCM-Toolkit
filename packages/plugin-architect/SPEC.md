@@ -774,9 +774,9 @@ les reprend une à une.
 
 Une carte de question porte trois gestes. Ignorer écarte son constat pour le fichier. « Ne plus proposer » retire la question pour le fichier et laisse le constat dans la section de sa catégorie de l'onglet Constats. « Plus tard » la reporte pour la session seulement. Chaque analyse renvoie les propositions retirées avec les constats ignorés (message `ignores`, champ `propositions`).
 
-Une question garde sa carte. La réponse ajoute sous ses réponses l'encart avant et après de la correction tirée, la case cochée ; la carte compte le même point qu'avant. « Appliquer » écrit ses lignes cochées, « Appliquer tout » les prend aussi, « Annuler la réponse » prend la place de « Plus tard ». C104, C105 et un mot sans valeur recommandée n'ont pas de bouton de réponse : cocher répond. La réponse qui garde le contrat n'a pas d'encart, et « Garder tel quel » range la carte. Une fois écrite, la carte reste à sa place, marquée Appliquée, jusqu'à l'analyse suivante.
+Une question garde sa carte. La réponse ajoute sous ses réponses l'encart avant et après de la correction tirée, la case cochée ; la carte compte le même point qu'avant. « Appliquer » écrit ses lignes cochées, « Appliquer tout » les prend aussi, « Annuler la réponse » prend la place de « Plus tard ». C104, C105 et un mot sans valeur recommandée n'ont pas de bouton de réponse : cocher répond. La réponse qui ne tire aucune correction n'a pas d'encart, et « Garder tel quel » range la carte. Une fois écrite, la carte reste à sa place, marquée Appliquée, jusqu'à l'analyse suivante.
 
-Une règle ajoutée va dans le bloc de règles du composant qui porte la propriété, souvent une pièce interne placée loin du composant analysé. La carte le nomme avant l'écriture. « Montrer le bloc de règles » change de page au besoin, sélectionne le bloc et y amène la vue ; la ligne de réussite du lot porte le même bouton. Elle compte les règles écrites et nomme leurs composants.
+Une règle ajoutée ou remplie va dans le bloc de règles du composant qui porte la propriété, souvent une pièce interne placée loin du composant analysé. La carte le nomme avant l'écriture. « Montrer le bloc de règles » change de page au besoin, sélectionne le bloc et y amène la vue ; la ligne de réussite du lot porte le même bouton. Elle compte les règles écrites et nomme leurs composants.
 
 ## Analyse et corrections
 
@@ -1265,10 +1265,27 @@ propriété de texte ne donne rien non plus, car l'exposition ne le publierait p
 **Propriété exposée à fixer (C105).** Une instance exposée remonte ses propriétés dans le contrat de l'hôte, où elles deviennent modifiables.
 `constatsDesProprietesExposees` (`regles.ts`) pose une question par propriété de variante ou d'échange remontée, sur l'hôte et sur ses pièces
 locales déjà lues. L'échange d'une icône déjà modifiable n'en reçoit pas. La question demande un relevé et un moteur complets, un bloc de règles et aucun
-homonyme. « Reste toujours la même » prépare une règle `@fixed` de la clé publiée. À Appliquer, le socle relit le bloc et ajoute la règle à
-la section de l'exemple `@default`. Si le jeu des règles n'a pas de variante `@fixed`, il la crée par copie de sa variante `@default`
-locale. Un jeu distant, sans `@default`, ou dont l'axe du tag est ambigu, saute la correction. « Doit être modifiable » range la carte par
-« Garder tel quel ».
+homonyme. Pour une icône, les deux réponses remplissent sa règle `@icons` dans le bloc du propriétaire.
+La taille choisit `size-strict` ou `size-modifiable`. Le glyphe choisit `strict` ou `modifiable`.
+Le socle masque l'autre choix et le calque `OR` de cette ligne. L'autre ligne garde sa réponse.
+Une règle absente se crée dans la section des icônes. Deux réponses sur la même icône créent une seule règle.
+La ligne sans réponse garde les deux choix du kit. Le warning du lecteur sur un glyphe sans réponse reste présent.
+
+La présence des deux calques de taille se lit sur la règle du bloc, sinon sur la variante que l'écriture emploierait.
+Une lecture impossible garde le comportement des anciens kits. La carte demande alors de mettre le kit à jour.
+Pour une autre propriété ou une taille dans un ancien kit, « Reste toujours la même » prépare `@fixed` de la clé publiée.
+Le socle ajoute cette règle dans la section de l'exemple `@default`.
+Sans variante `@fixed`, il la crée par copie de la variante `@default` locale.
+Un jeu distant, sans `@default`, ou dont l'axe du tag est ambigu, saute la correction.
+« Doit être modifiable » range alors la carte par « Garder tel quel ».
+
+C106 propose de déplacer une réponse `@fixed` vers `@icons` dans un kit actuel.
+La correction commence décochée. Elle remplit la réponse fixe, puis retire `@fixed` dans le même lot d'annulation.
+Un remplissage en échec conserve `@fixed`. La taille se lit même sans réponse sur le glyphe. Le warning de cette ligne reste présent.
+
+Appliquer relit la ligne choisie avant de l'écrire. Une réponse du designer depuis l'analyse saute la correction (`objet-change`).
+L'encart dit « aucune réponse », « taille fixe », « taille modifiable », « icône fixe » ou « icône modifiable ».
+Le résumé compte séparément les règles ajoutées et les règles remplies.
 
 Une pièce interne exposée répond pour son hôte dans deux cas. Une propriété qui traverse la pièce, comme la taille d'une icône, se demande sur la
 pièce seule, car sa réponse vaut pour l'hôte. Sans bloc de règles sur la pièce, la question reste sur l'hôte. L'axe propre de la pièce ne se
