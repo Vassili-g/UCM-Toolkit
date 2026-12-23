@@ -38,7 +38,7 @@ Aucune mesure de bout en bout n'existe dans Figma. Le lot 4.1 ajoute la ligne `[
 - **Montrer l'arbre d'Architect dès la lecture des variables du fichier.** Une valeur qui vient d'une library garde sa place grise jusqu'au relevé complet. Les constats se calculent sur le relevé complet seulement.
 - **Lire 8 variables de library à la fois dans l'Exporter**, par le limiteur du socle. L'ordre des variables ne change pas.
 - **Lire chaque valeur une fois.** L'Exporter copie la variable, puis cherche ses alias dans la copie.
-- **Partager l'écran de chargement de l'Exporter.** Il passe dans le socle avec le logo de chaque plugin, le nom de l'étape, le compte des variables et une jauge. Les copies cèdent la main toutes les 40 ms, pour que le compte avance à l'écran.
+- **Partager l'écran de chargement de l'Exporter.** Il passe dans le socle avec le logo de chaque plugin, le nom de l'étape, le compte des variables et une jauge. Les copies cèdent la main toutes les 100 ms, pour que le compte avance à l'écran.
 
 ## Les gains écartés
 
