@@ -35,6 +35,7 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Fidélité de Figma au code][fidelite-de-figma-au-code] | Corriger les valeurs perdues entre Figma, le contrat et le code, et compléter les méthodes du contrôle de rendu, des corrections et du diff. | Recherche en cours. |
 | [Constats reliés au tableau][constats-relies-au-tableau] | Montrer dans le tableau d’UCM Architect les variables que désigne un constat du mode Tokens | Recherche en cours. |
 | [Vitesse d'Architect][vitesse-d'architect] | Trouver pourquoi l’analyse du Button dépasse deux minutes dans UCM Architect, et la ramener à quelques secondes sans changer un constat. | Recherche en cours. |
+| [Démarrage des plugins][demarrage-des-plugins] | Réduire l’attente entre l’ouverture d’UCM Exporter ou d’UCM Architect et leurs premières données. | Recherche en cours. |
 
 La [spécification de Palettes][spec-palettes] demeure la référence de son
 comportement, même si elle est encore rangée dans le dossier de recherche.
@@ -194,6 +195,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [fidelite-de-figma-au-code]: ./Fid%C3%A9lit%C3%A9%20de%20Figma%20au%20code/RECHERCHE-FIDELITE-DE-FIGMA-AU-CODE.md
 [constats-relies-au-tableau]: ./Constats%20reli%C3%A9s%20au%20tableau/RECHERCHE-CONSTATS-RELIES-AU-TABLEAU.md
 [vitesse-d'architect]: ./Vitesse%20d'Architect/RECHERCHE-VITESSE-D'ARCHITECT.md
+[demarrage-des-plugins]: ./D%C3%A9marrage%20des%20plugins/RECHERCHE-DEMARRAGE-DES-PLUGINS.md
 [debug-&-handoff-exporter]: https://github.com/Vassili-g/UCM-Toolkit/blob/389b2592/docs/notes/Recherches/Debug%20%26%20Handoff%20Exporter/RECHERCHE-DEBUG-%26-HANDOFF-EXPORTER.md
 [fiabilisation-d'architect]: https://github.com/Vassili-g/UCM-Toolkit/blob/797cfd49/docs/notes/Recherches/Fiabilisation%20d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md
 [recette-qualite-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20CRITIQUE%20de%20qualit%C3%A9/PLAN-IMPLEMENTATION.md

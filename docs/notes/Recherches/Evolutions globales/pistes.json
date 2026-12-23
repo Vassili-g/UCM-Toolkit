@@ -3096,6 +3096,65 @@
         "prio": 0,
         "raison": "L’analyse du Button dépasse deux minutes ; le mainteneur juge ce temps inacceptable."
       }
+    },
+    {
+      "id": "P62",
+      "titre": "UCM Exporter et UCM Architect montrent leurs premières données dès qu’elles sont lues, avec un chargement qui avance en direct",
+      "titreCourt": "Démarrage des plugins",
+      "sujet": "Plugin Exporter",
+      "recherche": "docs/notes/Recherches/Démarrage des plugins/RECHERCHE-DEMARRAGE-DES-PLUGINS.md",
+      "plan": "docs/notes/Recherches/Démarrage des plugins/PLAN-DEMARRAGE-DES-PLUGINS.md",
+      "resume": "À l’ouverture, les deux plugins attendaient la fin de toutes leurs lectures avant de montrer quoi que ce soit. L’Exporter attendait le dépôt et la construction du fichier, Architect attendait les variables des libraries. Les lectures partent maintenant dès le lancement, les collections et l’arbre paraissent dès que les variables du fichier sont lues, et l’écran de chargement compte les variables en direct.",
+      "importance": "haute",
+      "raisonImportance": "Le designer attend devant un écran sans donnée à chaque ouverture des deux plugins.",
+      "prio": 1,
+      "dependances": [],
+      "complexite": "m",
+      "raisonComplexite": "Le démarrage traverse le sandbox, le Worker et l’écran des deux plugins. Le contenu exporté et les constats ne changent pas.",
+      "coutHumain": "Le mainteneur ouvre les deux plugins dans Figma et lit la ligne de mesure de la console.",
+      "porteur": "mainteneur",
+      "promesse": "R",
+      "points": [
+        {
+          "chemin": "packages/plugin-socle/src/ui/EcranDeChargement.ts",
+          "action": "créer",
+          "quoi": "Partager l’écran de chargement de l’Exporter, avec l’étape en cours et sa jauge."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/code.ts",
+          "action": "modifier",
+          "quoi": "Lancer les lectures avant que l’interface soit prête, et montrer les collections sans attendre le dépôt."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/tokens/exportTokens.ts",
+          "action": "modifier",
+          "quoi": "Lire ensemble les variables des libraries, et copier celles du fichier par tranches."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/lecture.ts",
+          "action": "modifier",
+          "quoi": "Rendre un premier relevé avec les seules variables du fichier."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/ui/index.ts",
+          "action": "modifier",
+          "quoi": "Montrer l’arbre et le tableau pendant que les libraries se lisent."
+        }
+      ],
+      "criteresDeFin": [
+        "Les collections de l’Exporter paraissent avant la réponse du dépôt et avant le contenu construit.",
+        "L’arbre d’Architect paraît avant la lecture des variables de library.",
+        "Le chargement nomme l’étape en cours et compte les variables lues.",
+        "Le fichier de tokens, le relevé final et les constats sont identiques avant et après."
+      ],
+      "risques": [
+        "La durée réelle se mesure seulement dans Figma.",
+        "P60 modifie aussi l’interface d’Architect : ses commits passent avant la fusion."
+      ],
+      "prioDuMainteneur": {
+        "prio": 1,
+        "raison": "Réduire l’attente avant les premières données, à la demande du mainteneur."
+      }
     }
   ]
 }

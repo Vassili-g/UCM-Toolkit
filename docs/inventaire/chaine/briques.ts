@@ -371,6 +371,7 @@ export const EXCLUSIONS_DE_PISTES: Readonly<Record<string, string>> = {
   P59: 'Corrige des écarts entre Figma, le contrat et le code chez leurs propriétaires, sans brique nouvelle : les cartes restent les mêmes.',
   P60: 'Relie les constats du mode Tokens d\'UCM Architect à son tableau des variables, sans brique nouvelle : la carte UCM Architect reste la même.',
   P61: 'Accélère l\'analyse d\'UCM Architect sans changer ses constats, sans brique nouvelle : la carte UCM Architect reste la même.',
+  P62: 'Réduit l\'attente à l\'ouverture d\'UCM Exporter et d\'UCM Architect, sans brique nouvelle : les cartes restent les mêmes.',
 };
 
 export const JAUGES: readonly Jauge[] = [

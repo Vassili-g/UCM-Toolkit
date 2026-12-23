@@ -1,0 +1,24 @@
+# Plan de P62 : démarrage des plugins
+
+La [recherche](./RECHERCHE-DEMARRAGE-DES-PLUGINS.md) porte les mesures, les causes et la solution retenue. Une case cochée porte le hash de son commit.
+
+## 1. Écran de chargement
+
+- [ ] 1.1 Passer l'écran de chargement de l'Exporter dans le socle, avec le logo en paramètre, l'étape en cours, le compte et la jauge. Fichiers : `packages/plugin-socle/src/ui/EcranDeChargement.ts`, `packages/plugin-socle/src/ui/langage.css`. Test : `packages/plugin-exporter/tests/ecranDeChargement.test.ts`.
+
+## 2. UCM Exporter
+
+- [ ] 2.1 Lire les variables de library 8 à la fois, copier chaque variable une seule fois et par tranches, et annoncer le compte. Fichiers : `src/tokens/exportTokens.ts`, `src/tokens/instantane.ts`. Critère : la lecture rendue est identique à la précédente. Dépend de : 1.1.
+- [ ] 2.2 Lancer les lectures du mode Tokens avant que l'interface soit prête. Fichier : `src/code.ts`. Critère : une seule lecture des variables à l'ouverture, et aucune quand « Gérer les tokens » est désactivé. Dépend de : 2.1.
+- [ ] 2.3 Montrer les collections avant la réponse du dépôt et avant le contenu construit, cases et Publier grisés. Fichiers : `src/code.ts`, `src/messages.ts`, `src/ui/calculDesTokensEcran.ts`, `src/ui/calculDesTokensAtelier.ts`, `src/ui/index.ts`. Dépend de : 2.2.
+
+## 3. UCM Architect
+
+- [ ] 3.1 Demander les variables du fichier dès le lancement, convertir par tranches et annoncer le compte. Fichiers : `src/code.ts`, `src/lecture.ts`, `src/sandbox/arbre.ts`. Dépend de : 1.1.
+- [ ] 3.2 Rendre un premier relevé avec les seules variables du fichier, et montrer l'arbre et le tableau dessus. Fichiers : `src/lecture.ts`, `src/modele.ts`, `src/ui/index.ts`, `src/ui/table.ts`. Critère : les constats ne partent que sur le relevé complet. Dépend de : 3.1.
+- [ ] 3.3 Poser l'écran de chargement partagé à l'ouverture. Fichiers : `src/ui/index.ts`, `scripts/build-ui-js.cjs`. Dépend de : 3.2.
+
+## 4. Mesure et recette
+
+- [ ] 4.1 Écrire à chaque ouverture la ligne `[ucm:demarrage]` dans la console : l'interface prête, les premières données et la fin de la lecture, en millisecondes depuis le lancement. Dépend de : 2.3, 3.3.
+- [ ] 4.2 Le mainteneur ouvre les deux plugins dans Figma sur son plus gros fichier et donne les deux lignes. Dépend de : 4.1.
