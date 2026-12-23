@@ -22,5 +22,7 @@ export const HEURE_DERNIER_LANCEMENT = heure(reglages.heureDernierLancement);
 export const HEURE_ARRET = heure(reglages.heureArret);
 export const DUREE_SESSION_MS = 90 * 60_000;
 export const EXPIRATION_RESERVATION_MS = 2 * 3600_000;
+// Pendant une session, le clone ne bouge pas. Passé ce délai, un moteur libre attend la fin de l'autre pour que le clone rejoigne `main`.
+export const RETARD_MAX_MS = 60 * 60_000;
 export const ECHECS_MAX = 2;
 export const CONSTATS_MAX = 5;

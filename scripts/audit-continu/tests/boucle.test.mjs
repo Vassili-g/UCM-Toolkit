@@ -40,8 +40,10 @@ async function monde(t, { heure = [10, 0] } = {}) {
     async arreter(p) { arretes.push(p); },
   };
   let termine = 0;
-  const boucle = creerBoucle({ moteurs, maintenant: () => m.now, dossier, clone, terminer: () => { termine++; }, ecrire: () => {}, heureDernierLancement: '19:00', heureArret: '19:20' });
-  return { boucle, dossier, clone, m, quotas, lances, arretes, moteurs, ouverts, etat: { get termine() { return termine; }, get max() { return maxConcurrents; }, get remises() { return remisesUtilisees; } },
+  const suivi = { retard: false, suivis: 0, panne: false, enRetard: async () => suivi.retard,
+    suivre: async () => { suivi.suivis++; if (suivi.panne) throw new Error('npm ci'); suivi.retard = false; return { commit: 'c'.repeat(40), change: false }; } };
+  const boucle = creerBoucle({ moteurs, suivi, maintenant: () => m.now, dossier, clone, terminer: () => { termine++; }, ecrire: () => {}, heureDernierLancement: '19:00', heureArret: '19:20' });
+  return { boucle, dossier, clone, m, suivi, quotas, lances, arretes, moteurs, ouverts, etat: { get termine() { return termine; }, get max() { return maxConcurrents; }, get remises() { return remisesUtilisees; } },
     parMoteur: moteur => lances.filter(l => l.tache.moteur === moteur) };
 }
 const fin = (extra = {}) => ({ code: 0, sortie: '', epuisement: null, depassement: false, ...extra });
@@ -169,4 +171,37 @@ test('deux fins simultanées : un tour à la fois, aucune tâche réservée deux
   const ids = Object.keys(r);
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(w.ouverts.size, ids.length);
+});
+test('le clone suit main entre deux sessions, jamais pendant une session', async t => {
+  const w = await monde(t);
+  await w.boucle.tour(); await w.boucle.pret();
+  assert.equal(w.suivi.suivis, 1);
+  const [a, b] = w.lances;
+  w.suivi.retard = true;
+  a.resoudre(fin({ code: 1 })); await attendre(); await w.boucle.pret();
+  assert.equal(w.suivi.suivis, 1);
+  assert.equal(w.lances.length, 3, 'avant une heure, le moteur libre repart');
+  w.m.now = new Date(2026, 11, 21, 11, 1);
+  w.lances[2].resoudre(fin({ code: 1 })); await attendre(); await w.boucle.pret();
+  assert.equal(w.lances.length, 3, 'passé une heure, il attend l’autre session');
+  assert.equal(w.suivi.suivis, 1);
+  b.resoudre(fin({ code: 1 })); await attendre(); await w.boucle.pret();
+  assert.equal(w.suivi.suivis, 2);
+  assert.equal(w.lances.length, 4, 'la journée reprend ; la tâche échouée deux fois reste bloquée');
+});
+test('sans avance de main, un moteur libre n’attend pas', async t => {
+  const w = await monde(t);
+  await w.boucle.tour(); await w.boucle.pret();
+  w.m.now = new Date(2026, 11, 21, 11, 1);
+  w.lances[0].resoudre(fin({ code: 1 })); await attendre(); await w.boucle.pret();
+  assert.equal(w.lances.length, 3);
+});
+test('un clone non préparé ne lance aucune session', async t => {
+  const w = await monde(t);
+  w.suivi.panne = true;
+  await w.boucle.tour(); await w.boucle.pret();
+  assert.equal(w.lances.length, 0);
+  w.suivi.panne = false;
+  await w.boucle.tour(); await w.boucle.pret();
+  assert.equal(w.lances.length, 2);
 });

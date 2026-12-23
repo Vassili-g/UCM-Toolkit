@@ -1,15 +1,17 @@
-// Orchestrateur d'une journée : il met le clone à jour, réserve une tâche par moteur, lance une session neuve,
+// Orchestrateur d'une journée : entre deux sessions il met le clone et la carte à jour, puis il réserve une tâche par moteur, lance une session neuve,
 // intègre sa sortie, puis réécrit le rapport. Tout l'état est dans des fichiers : une journée coupée reprend à la suivante.
 import { readdir, readFile, writeFile, mkdir, rm, copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { ETAT, CLONE, HEURE_DERNIER_LANCEMENT, HEURE_ARRET, ECHECS_MAX } from './chemins.mjs';
+import { ETAT, CLONE, HEURE_DERNIER_LANCEMENT, HEURE_ARRET, ECHECS_MAX, RETARD_MAX_MS } from './chemins.mjs';
 import { lireJson, ecrireJsonAtomique, journal, avecVerrou } from './etat.mjs';
 import { lirePasses, empreintes, etatUnite, chaudsParUnite } from './registre.mjs';
 import { choisirTache } from './choix.mjs';
 import { integrerPassage, integrerJugement, integrerSynthese } from './sorties.mjs';
 import { genererRapport } from './rapport.mjs';
+import { actualiserClone, mainAAvance } from './clone.mjs';
+import { ecrireCarte } from '../carte-definition.mjs';
 import { construirePrompt, construireSortie, nomDeTache } from './prompts.mjs';
 
 const executer = promisify(execFile);
@@ -44,13 +46,24 @@ export async function ecrireRapport(dossier, clone, maintenant = () => new Date(
   await writeFile(join(dossier, 'rapport.html'), genererRapport({ ...etat, etats, genereLe: new Date(maintenant()).toISOString() }));
 }
 
-export function creerBoucle({ moteurs, maintenant = () => new Date(), dossier = ETAT, clone = CLONE, terminer = () => {}, ecrire = console.log, intervalle = 15 * 60_000, heureDernierLancement = HEURE_DERNIER_LANCEMENT, heureArret = HEURE_ARRET }) {
+/** Le clone au niveau de `main` et la carte recalculée sur lui : tout fichier nouveau entre dans une unité. */
+const SUIVI = {
+  enRetard: ({ clone }) => mainAAvance(clone),
+  async suivre({ clone, dossier }) {
+    const etat = await actualiserClone({ clone, dossier });
+    return { ...etat, ...await ecrireCarte({ depot: clone, dossier }) };
+  },
+};
+
+export function creerBoucle({ moteurs, suivi = SUIVI, maintenant = () => new Date(), dossier = ETAT, clone = CLONE, terminer = () => {}, ecrire = console.log, intervalle = 15 * 60_000, heureDernierLancement = HEURE_DERNIER_LANCEMENT, heureArret = HEURE_ARRET }) {
   const sessions = new Map();
   let file = Promise.resolve();
   let termine = false;
   let minuterie = null;
   let arret = null;
   let teamclaude = null;
+  let dernierSuivi = null;
+  let attenteDite = false;
 
   const heure = () => { const d = new Date(maintenant()); return d.getHours() * 60 + d.getMinutes(); };
   const iso = () => new Date(maintenant()).toISOString();
@@ -223,6 +236,7 @@ export function creerBoucle({ moteurs, maintenant = () => new Date(), dossier = 
     if (heureDernierLancement && h >= minutes(heureDernierLancement)) { await log('INFO', `Après ${heureDernierLancement} : aucun lancement.`); return; }
     const libres = MOTEURS.filter(m => !sessions.has(m));
     if (!libres.length) return;
+    if (!await suivreMain()) return;
     const q = await quotas();
     for (const moteur of libres) {
       if (!q[moteur]?.utilisable) { await log('INFO', `${moteur} inutilisable : ${q[moteur]?.raison ?? 'quota'}.`); continue; }
@@ -249,12 +263,27 @@ export function creerBoucle({ moteurs, maintenant = () => new Date(), dossier = 
     await lancerSession(tache);
   }
 
-  async function preparerClone() {
+  // Rend faux quand aucune session ne doit partir : le clone est à refaire, ou l'autre moteur doit finir avant qu'il bouge.
+  async function suivreMain() {
+    if (sessions.size) {
+      if (dernierSuivi === null || new Date(maintenant()) - dernierSuivi < RETARD_MAX_MS) return true;
+      let retard = false;
+      try { retard = await suivi.enRetard({ clone, dossier }); } catch (e) { await log('ERREUR', `Avance de main illisible : ${e.message.split('\n')[0]}`); }
+      if (!retard) { dernierSuivi = new Date(maintenant()); return true; }
+      if (!attenteDite) { attenteDite = true; await log('INFO', 'main a avancé : le clone se met à jour à la fin de la session en cours.'); }
+      return false;
+    }
     try {
-      await executer('git', ['-C', clone, 'fetch', 'origin', 'main']);
-      await executer('git', ['-C', clone, 'merge', '--ff-only', 'origin/main']);
-      await log('INFO', 'Clone remis sur origin/main.');
-    } catch (e) { await log('ERREUR', `Clone non mis à jour : ${e.message.split('\n')[0]}`); }
+      const { commit, change, carte, rattaches = [], motifsVides = [] } = await suivi.suivre({ clone, dossier });
+      dernierSuivi = new Date(maintenant());
+      attenteDite = false;
+      if (change) {
+        await log('INFO', `Clone sur ${commit.slice(0, 9)}, carte de ${carte.unites.length} unités.`);
+        for (const r of rattaches) await log('INFO', `Fichier nouveau ${r.fichier} rattaché à ${r.unite}.`);
+        for (const m of motifsVides) await log('INFO', `Motif de la carte sans fichier : ${m}.`);
+      }
+      return true;
+    } catch (e) { await log('ERREUR', `Clone ou carte non mis à jour, aucun lancement : ${e.message.split('\n').slice(0, 3).join(' ')}`); return false; }
   }
 
   async function bilan() {
@@ -280,7 +309,7 @@ export function creerBoucle({ moteurs, maintenant = () => new Date(), dossier = 
     interrompre: raison => enfiler(() => interrompre(raison)),
     async demarrer() {
       await dossierProgression();
-      await preparerClone();
+      await enfiler(suivreMain);
       await bilan();
       await enfiler(syntheseSiBesoin);
       await enfiler(tourInterne);
