@@ -21,17 +21,15 @@
  * existent dans le DOM. Une carte créée est gardée jusqu'à la lecture suivante.
  */
 import { grouperLesCouches } from '@ucm-kit/core/controles';
-import type { ActionDeCarte } from '@ucm-kit/core/referentiel';
 import { creerCarteDeConstat, figerLesReponses, marquerLaCarteMontree, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import { creerCarteAvecJustification, afficherLaJustification } from '../ignores';
 import type { JustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
-import type { Index } from '../../indexation';
 import type { Constat } from '../../messages/commun';
 import { creerSectionGardes } from '../panneau/rendu';
 import { TEXTES } from '../textes';
 import { designationDesConstats } from '../tokens/designation';
 import { designationDuStyle } from '../tokens/designationDesCorrections';
-import { ACTION_VOIR, type LienVersLeTableau } from '../tokens/lienVersLeTableau';
+import { ACTION_VOIR, relierUneCarte, type AccesAuTableau } from '../tokens/lienVersLeTableau';
 import { creerHoteDeCartes, type CarteDeSection } from '../virtualisation';
 import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure, carteDuConstatGarde, carteDuConstatIgnore, carteDuRoleIgnore, choixDeLaReponse, creerIntertitre, sEcrit } from './carte';
 import { GROUPES_DES_CARTES, type ConstatAFaire, type GroupeDeCarte, type GroupeDeConstat } from './lecture';
@@ -48,13 +46,6 @@ export interface IgnoresLus {
   readonly gardes?: readonly ConstatAFaire[];
   readonly justifications?: JustificationsDesIgnores;
   readonly justificationsDesRoles?: Readonly<Record<string, string>>;
-}
-
-/** Ce que les cartes lisent pour montrer leurs variables dans le tableau. */
-export interface AccesAuTableau {
-  readonly lien: LienVersLeTableau;
-  /** L'index du relevé, lu à la création de chaque carte ; `null`, la carte n'a pas de bouton. */
-  readonly index: () => Index | null;
 }
 
 /** Les constats reçus du sandbox, liste par liste : les désignations des cartes les lisent. */
@@ -156,16 +147,11 @@ export function monterAFaire(
   const cleDe = (constat: ConstatAFaire): string => `constat:${constat.id}`;
 
   /** La bascule d'une carte de constat et son appui. La désignation se calcule ici, à la création de la carte. */
-  function montrerDe(constat: ConstatAFaire, origines: (carte: ConstatAFaire) => readonly Constat[]): { readonly voir: ActionDeCarte | null; basculer(): void } {
-    const index = tableau?.index();
-    if (!tableau || !index) return { voir: null, basculer: () => {} };
-    const constats = origines(constat);
-    const issue = constats.some(estUnConstatDeStyle) ? designationDuStyle(constats, index) : designationDesConstats(constats, index);
-    const cle = cleDe(constat);
-    return {
-      voir: tableau.lien.action(cle, issue),
-      basculer: () => { if (issue.sorte !== 'aucune') tableau.lien.basculer(cle, issue); },
-    };
+  function montrerDe(constat: ConstatAFaire, origines: (carte: ConstatAFaire) => readonly Constat[]): ReturnType<typeof relierUneCarte> {
+    return relierUneCarte(tableau, cleDe(constat), (index) => {
+      const constats = origines(constat);
+      return constats.some(estUnConstatDeStyle) ? designationDuStyle(constats, index) : designationDesConstats(constats, index);
+    });
   }
 
   function dessinerLaCarte(constat: ConstatAFaire, question: boolean, origines: (carte: ConstatAFaire) => readonly Constat[]): HTMLElement {

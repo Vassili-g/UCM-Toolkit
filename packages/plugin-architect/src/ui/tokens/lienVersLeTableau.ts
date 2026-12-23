@@ -5,6 +5,7 @@
  */
 import type { ActionDeCarte } from '@ucm-kit/core/referentiel';
 
+import type { Index } from '../../indexation';
 import type { Application } from '../application';
 import { nommerLaVue } from '../lignesDuTableau';
 import { TEXTES } from '../textes';
@@ -22,6 +23,24 @@ export interface LienVersLeTableau {
   ouverte(): string | null;
   /** `rappel` est appelé quand la carte montrée change ; la fonction rendue désabonne. */
   surChangement(rappel: () => void): () => void;
+}
+
+/** Ce qu'une carte lit pour montrer ses variables dans le tableau. */
+export interface AccesAuTableau {
+  readonly lien: LienVersLeTableau;
+  /** L'index du relevé, lu à la création de chaque carte ; `null`, la carte n'a pas de bouton. */
+  readonly index: () => Index | null;
+}
+
+/** Le bouton de la carte `cle` et son appui. `designer` est appelé tout de suite : appeler à la création de la carte, jamais avant. */
+export function relierUneCarte(tableau: AccesAuTableau | null, cle: string, designer: (index: Index) => Issue): { readonly voir: ActionDeCarte | null; basculer(): void } {
+  const index = tableau?.index();
+  if (!tableau || !index) return { voir: null, basculer: () => {} };
+  const issue = designer(index);
+  return {
+    voir: tableau.lien.action(cle, issue),
+    basculer: () => { if (issue.sorte !== 'aucune') tableau.lien.basculer(cle, issue); },
+  };
 }
 
 /** `apresRendu` suit chaque rendu de l'application : c'est le seul point qui prévient les abonnés, quel que soit le geste qui change la vue. */
