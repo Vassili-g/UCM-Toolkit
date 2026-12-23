@@ -53,7 +53,7 @@ export type RuleEntry = {
 };
 
 /** Règle d'icône normalisée, reliée par son nom Figma exact. */
-export type IconRule = { iconName: string; policy: IconPolicy; sizePolicy?: IconPolicy };
+export type IconRule = { iconName: string; policy: IconPolicy };
 
 /** Résultat exploitable de la lecture de toutes les règles. */
 export type RulesResult = {
@@ -72,6 +72,7 @@ export type RulesResult = {
    */
   fixedProps: string[];
   iconRules: IconRule[];
+  iconSizeRules: IconRule[];
   warnings: string[];
 };
 
@@ -92,6 +93,7 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
   const enumDefaults = new Map<string, string>();
   const fixedProps: string[] = [];
   const iconRules: IconRule[] = [];
+  const iconSizeRules: IconRule[] = [];
 
   for (const entry of entries) {
     const content = entry.content.trim();
@@ -188,6 +190,7 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
       fixedProps.push(propName);
     } else if (entry.tag === 'icons') {
       const iconName = entry.iconName?.trim() ?? '';
+      if (iconName && entry.iconSizePolicy && !iconSizeRules.some((r) => normalizePropKey(r.iconName) === normalizePropKey(iconName))) iconSizeRules.push({ iconName, policy: entry.iconSizePolicy });
       if (!iconName) {
         pousserSansNode(warnings, 'Règle @icons', {
           famille: 'regles',
@@ -214,7 +217,7 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
           action: 'Supprimez la seconde, puis réexportez.',
         });
       } else {
-        iconRules.push({ iconName, policy: entry.iconPolicy, ...(entry.iconSizePolicy ? { sizePolicy: entry.iconSizePolicy } : {}) });
+        iconRules.push({ iconName, policy: entry.iconPolicy });
       }
     } else {
       const key = (entry.prop ?? '').trim();
@@ -270,6 +273,7 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
     enumDefaults: Object.fromEntries(enumDefaults),
     fixedProps,
     iconRules,
+    iconSizeRules,
     warnings,
   };
 }
@@ -281,7 +285,8 @@ export function hasUsableRules(result: RulesResult): boolean {
     || Object.keys(result.booleanDescriptions).length > 0
     || Object.keys(result.enumDefaults).length > 0
     || result.fixedProps.length > 0
-    || result.iconRules.length > 0;
+    || result.iconRules.length > 0
+    || result.iconSizeRules.length > 0;
 }
 
 /** Exige la visibilité exclusive de `modifiable` ou `strict`. */

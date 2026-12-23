@@ -11,6 +11,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm-kit/core/lecteurs';
+import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import type { Contract } from '@ucm-kit/core/format';
 import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { buildRules } from 'ucm-plugin-socle/src/composant/contract/rulesModel';
@@ -22,7 +23,7 @@ import { ref } from '../../plugin-socle/tests/generateur/modele';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import { assemblerLeDocument as assemblerLeDocumentBrut } from './aides/documentDuBanc';
 
-type Assemble = { contrat: Contract; contrat15: Contract; interne: { warnings: string[] } };
+type Assemble = { contrat: Contract; contrat15: Contract; interne: ResultatInterne };
 const assemblerLeDocument = (doc: DocumentGenere): Promise<Assemble> => assemblerLeDocumentBrut(doc) as unknown as Promise<Assemble>;
 
 function estValide(contrat: Contract, message: string): void {
@@ -198,6 +199,29 @@ function nommerLAxeDeTaille(doc: DocumentGenere): void {
   }
 }
 
+test('la taille stricte se lit même quand le glyphe attend sa réponse', async () => {
+  const doc = hoteAuGlypheExpose(false); nommerLAxeDeTaille(doc);
+  calqueDe(doc, 'regle-icone-Lanternon-icone-gauche-strict').props.visible = true;
+  poserLaTailleDeLIcone(doc, 'Lanternon', 'icone-gauche', false, true);
+  const resultat = await assemblerLeDocument(doc);
+  assert.equal(Object.values(resultat.contrat15.props ?? {}).some((p) => p.source?.prop === 'size'), false);
+  assert.ok([resultat.interne, ...resultat.interne.pourLaPublication.pieces.values()].some((r) => r.warnings.some((m: string) => /tous les deux visibles/.test(m))));
+});
+
+for (const bloc of ['Lanternon', '.Cellule']) test(`la taille sans réponse de glyphe suit les règles de ${bloc} dans une pièce`, async () => {
+  const doc = dessinerLaboratoire(bloc === 'Lanternon' ? 'icones-bouton' : 'icones-bloc-propre');
+  nommerLAxeDeTaille(doc); exposerLeSigne(doc, [['icone-gauche', 'cellule-0'], ['icone-droite', 'cellule-0']]);
+  calqueDe(doc, 'cellule-0').props.exposedInstances = [ref('icone-gauche'), ref('icone-droite')];
+  for (const id of ['pose', 'pose-bis']) calqueDe(doc, id).props.isExposedInstance = true;
+  calqueDe(doc, `regle-icone-${bloc}-icone-gauche-strict`).props.visible = true;
+  poserLaTailleDeLIcone(doc, bloc, 'icone-gauche', false, true);
+  const resultat = await assemblerLeDocument(doc);
+  const piece = Object.values(resultat.contrat15.pieces ?? {}).find((p) => p.props?.iconRight)!;
+  assert.ok(piece);
+  assert.equal(Object.values(piece.props ?? {}).some((p) => p.source?.slotPath?.[0] === 'icone-gauche' && p.type === 'enum'), false);
+  assert.ok([resultat.interne, ...resultat.interne.pourLaPublication.pieces.values()].some((r) => r.warnings.some((m: string) => /tous les deux visibles/.test(m))));
+});
+
 test('la ligne de taille retire seulement une taille strict et ne change jamais la politique du glyphe', async (t) => {
   for (const [nom, visibilites, retiree] of [
     ['strict', [false, true], true], ['modifiable', [true, false], false],
@@ -263,13 +287,13 @@ test('le calcul des retraits ne modifie pas ses entrées et ne déduit aucune or
   };
   const avant = JSON.stringify(props);
   const resultat = calculerLesPropsFixes(props, [], new Set(), [
-    { iconName: 'Astre', policy: 'strict', sizePolicy: 'strict' },
-    { iconName: 'Brume', policy: 'modifiable', sizePolicy: 'modifiable' },
+    { iconName: 'Astre', policy: 'strict' },
+    { iconName: 'Brume', policy: 'modifiable' },
   ], [
     { cle: 'corolle', calque: 'Astre', taille: true },
     { cle: 'astreSize', calque: 'Brume', taille: true },
     { cle: 'motif', calque: 'Astre', taille: false },
-  ]);
+  ], [{ iconName: 'Astre', policy: 'strict' }, { iconName: 'Brume', policy: 'modifiable' }]);
   assert.deepEqual(resultat, { retirees: ['corolle'], warnings: [] });
   assert.equal(JSON.stringify(props), avant);
 });
@@ -279,8 +303,8 @@ test('le calcul rend le warning structuré et le retrait enregistre ses trois pa
     corolle: { type: 'enum', values: ['small', 'large'], source: { slotPath: ['astre'], prop: 'size' } },
   };
   const decision = calculerLesPropsFixes(props, ['corolle'], new Set(), [
-    { iconName: 'Astre', policy: 'strict', sizePolicy: 'modifiable' },
-  ], [{ cle: 'corolle', calque: 'Astre', taille: true }]);
+    { iconName: 'Astre', policy: 'strict' },
+  ], [{ cle: 'corolle', calque: 'Astre', taille: true }], [{ iconName: 'Astre', policy: 'modifiable' }]);
   assert.equal(decision.warnings.length, 1);
   const warnings: string[] = [];
   retirerLesPropsFixes(props, ['corolle'], new Set(), warnings, decision);

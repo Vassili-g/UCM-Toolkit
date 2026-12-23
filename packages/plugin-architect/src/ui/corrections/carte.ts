@@ -123,6 +123,7 @@ function mentionDeVariante(nom: string, contexte: ContexteDeCartes): Mention | n
 /** Les morceaux de la colonne d'aujourd'hui : un layer ou une valeur en dur, un chemin dont les segments à retirer sont marqués. */
 function avantDeLaLigne(ligne: LigneDeCarte): MorceauDeCarte[] {
   const { sorte } = ligne.correction;
+  if (ligne.correction.apres.nom === 'choix-icone') return [morceauTexte(ligne.avant)];
   if (ligne.absence === true) return [morceauTexte(ligne.avant)];
   if (sorte === 'exposition-instance') return [morceauMention(mentionDuLayerNomme(ligne.avant))];
   if (sorte === 'nom-de-calque') return [morceauMention(mentionDuLayerNomme(ligne.avant))];
@@ -211,28 +212,35 @@ function encartDeLaCarte(carte: CarteDeCorrections, contexte: ContexteDeCartes, 
 
 /** Le nombre de règles qu'une ligne ajoute à un bloc existant. */
 export const reglesAjoutees = ({ correction, constat }: LigneDeCarte): number =>
-  (correction.sorte === 'regles' && correction.apres.nom === 'ajouter' ? Number(constat?.faits.regles ?? 1) : 0);
+  (correction.sorte === 'regles' && (correction.apres.nom === 'ajouter' || (correction.apres.nom === 'choix-icone' && !correction.avant)) ? Number(constat?.faits.regles ?? 1) : 0);
+
+/** Deux réponses sur la même icône ne posent qu'une règle. */
+export function nombreDeReglesAjoutees(lignes: readonly LigneDeCarte[]): number {
+  const icones = lignes.filter((l) => l.correction.apres.nom === 'choix-icone' && !l.correction.avant);
+  return new Set(icones.map((l) => `${l.correction.cible.layer}:${l.correction.apres.cle}`)).size
+    + lignes.filter((l) => l.correction.apres.nom !== 'choix-icone').reduce((somme, l) => somme + reglesAjoutees(l), 0);
+}
 
 /** Les lignes de la carte qui écrivent des règles par cette opération. */
-const lignesDeRegles = (carte: CarteDeCorrections, operation: 'ajouter' | 'creer' | 'remplir'): readonly LigneDeCarte[] =>
+const lignesDeRegles = (carte: CarteDeCorrections, operation: 'ajouter' | 'creer' | 'remplir' | 'choix-icone'): readonly LigneDeCarte[] =>
   carte.lignes.filter(({ correction }) => correction.sorte === 'regles' && correction.apres.nom === operation);
 
 /** Les composants dont la carte peut montrer le bloc de règles : ceux qui l'ont déjà, et, une fois la carte écrite, ceux qui viennent de le recevoir. */
 export function composantsDuBloc(carte: CarteDeCorrections, etat?: 'appliquee' | 'annulee'): readonly string[] {
-  const lignes = [...lignesDeRegles(carte, 'ajouter'), ...(etat === 'appliquee' ? [...lignesDeRegles(carte, 'creer'), ...lignesDeRegles(carte, 'remplir')] : [])];
+  const lignes = [...lignesDeRegles(carte, 'ajouter'), ...lignesDeRegles(carte, 'choix-icone'), ...(etat === 'appliquee' ? [...lignesDeRegles(carte, 'creer'), ...lignesDeRegles(carte, 'remplir')] : [])];
   return [...new Set(lignes.flatMap(({ correction }) => (correction.cible.layer === undefined ? [] : [correction.cible.layer])))];
 }
 
 /** La ligne qui dit, avant l'écriture, dans quel bloc de règles la carte écrit ; vide quand elle n'ajoute ni ne crée de bloc. */
 export function ligneDuBlocDeRegles(carte: CarteDeCorrections, etat?: 'appliquee' | 'annulee'): MorceauDeCarte[] {
   if (etat === 'appliquee') return [];
-  const ajoutees = lignesDeRegles(carte, 'ajouter');
+  const ajoutees = [...lignesDeRegles(carte, 'ajouter'), ...lignesDeRegles(carte, 'choix-icone')];
   const lignes = ajoutees.length > 0 ? ajoutees : lignesDeRegles(carte, 'creer');
   const nom = lignes[0]?.constat?.faits.composant;
   if (typeof nom !== 'string' || nom === '') return [];
   // Le composant se cite par son nom seul : sans variants, il n'a que lui-même pour variante, et la mention existe toujours.
   const mention = mentionDesVariants(nom, [], [nom])!;
-  const regles = ajoutees.reduce((somme, ligne) => somme + reglesAjoutees(ligne), 0);
+  const regles = nombreDeReglesAjoutees(ajoutees);
   const phrase = ajoutees.length > 0 ? T.blocDeReglesExistant(regles) : T.blocDeReglesACreer;
   return [morceauTexte(phrase.debut), morceauMention(mention), morceauTexte(phrase.fin)];
 }

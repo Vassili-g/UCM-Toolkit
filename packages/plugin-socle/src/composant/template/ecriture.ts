@@ -35,7 +35,7 @@ import {
   porteLeMarqueur,
 } from '@ucm-kit/core/referentiel';
 import { distribueSesEnfants } from '../analyse/acquisition';
-import { identiteDeRegle, completerLaSection, nombreDeRegles, reglesManquantes } from './modele';
+import { regleFixeDuBloc, etatDuChoixIcone, nomsDuChoixIcone, nomsDesChoixIcone, identiteDeRegle, completerLaSection, nombreDeRegles, reglesManquantes } from './modele';
 import type { ElementDeModele, ModeleDeRegles, SectionDeModele } from './modele';
 import type { SourcesDeCreation } from './sources';
 import { varianteDuCatalogue } from './sources';
@@ -229,6 +229,37 @@ async function marquerLeCalqueIcon(regle: InstanceNode): Promise<void> {
   await ecrireDans(regle, CALQUES_DU_KIT_DE_REGLES.icone, `${MARQUEUR_A_COMPLETER} ${calque.characters}`);
 }
 
+/** Les deux lignes passent par cette écriture, avec relecture avant et après chaque visibilité. */
+export async function remplirLeChoixIcone(regle: InstanceNode, nature: 'taille' | 'icone', reponse: 'strict' | 'modifiable', attendu?: string, valider?: () => void, noterEcriture?: () => void): Promise<void> {
+  const vivant = await frais(regle);
+  valider?.();
+  if (attendu !== undefined && etatDuChoixIcone(vivant, nature) !== attendu) throw new ObjetChange();
+  const noms = nomsDuChoixIcone(nature);
+  if (noms.slice(0, 2).some((nom) => !vivant.findOne((n) => n.name === nom))) throw new ObjetChange();
+  let signature = etatDuChoixIcone(vivant, nature);
+  for (let i = 0; i < noms.length; i += 1) {
+    const courant = await frais(regle);
+    valider?.();
+    if (etatDuChoixIcone(courant, nature) !== signature) throw new ObjetChange();
+    const visible = i === (reponse === 'modifiable' ? 0 : 1);
+    const n = courant.findOne((enfant) => enfant.name === noms[i]);
+    if (!n) continue;
+    noterEcriture?.();
+    n.visible = visible;
+    signature = etatDuChoixIcone(courant, nature);
+    if ((await frais(regle)).findOne((enfant) => enfant.name === noms[i])?.visible !== visible) throw new Error('Choix d’icône non écrit');
+  }
+}
+
+/** Le retrait suit le remplissage réussi de la réponse ; une règle disparue ou déplacée reste intacte. */
+export async function retirerLaRegleFixe(conteneur: InstanceNode, id: string, cible: string, valider: () => void): Promise<void> {
+  const vivant = await frais(conteneur);
+  valider();
+  const regle = regleFixeDuBloc(vivant, id, cible);
+  if (!regle) throw new ObjetChange();
+  regle.remove();
+}
+
 /**
  * Pose une règle dans une section : créée hors de l'arbre, écrite, puis rangée.
  *
@@ -251,7 +282,15 @@ async function poserUnElement(
   if (element.genre === 'regle' && element.description !== undefined) {
     await ecrireDans(regle, CALQUES_DU_KIT_DE_REGLES.contenu, element.description);
   }
-  if (element.genre === 'regle' && element.tag === 'icons') await marquerLeCalqueIcon(regle);
+  if (element.genre === 'regle' && element.tag === 'icons') {
+    if (element.icone === undefined) await marquerLeCalqueIcon(regle);
+    else await ecrireDans(regle, CALQUES_DU_KIT_DE_REGLES.icone, element.icone);
+    for (const [nom, visible] of Object.entries(element.visibilites ?? {})) {
+      const calque = (await frais(regle)).findOne((n) => n.name === nom);
+      if (calque) calque.visible = visible;
+    }
+    if (element.choixIcone) await remplirLeChoixIcone(regle, element.choixIcone.nature, element.choixIcone.reponse);
+  }
   (await slotFrais(section, SLOT_DES_REGLES)).appendChild(regle);
   enAttente.delete(regle);
   etirer(await slotFrais(section, SLOT_DES_REGLES));
@@ -682,7 +721,7 @@ async function relireLaSection(
     }
     const cible = calqueTexte(enfant, CALQUES_DU_KIT_DE_REGLES.cible);
     const description = calqueTexte(enfant, CALQUES_DU_KIT_DE_REGLES.contenu);
-    if (!cible && !description) {
+    if (!cible && !description && tagDeLaRegle(enfant, tag) !== 'icons') {
       elements.push({ genre: 'separateur' });
       continue;
     }
@@ -691,6 +730,10 @@ async function relireLaSection(
       tag: tagDeLaRegle(enfant, tag),
       cible: cible?.characters,
       description: description?.characters,
+      ...(tagDeLaRegle(enfant, tag) === 'icons' ? {
+        icone: calqueTexte(enfant, CALQUES_DU_KIT_DE_REGLES.icone)?.characters,
+        visibilites: Object.fromEntries(enfant.findAll((n) => nomsDesChoixIcone().includes(n.name)).map((n) => [n.name, n.visible !== false])),
+      } : {}),
     });
   }
   return elements;
@@ -717,6 +760,7 @@ type SectionPrete = { tag: RuleTag; instance: InstanceNode; remplace: boolean };
  */
 function signatureDuConteneur(conteneur: InstanceNode): string {
   const lire = (node: SceneNode): unknown => [node.id, node.type, node.name,
+    node.visible,
     node.type === 'TEXT' ? node.characters : null,
     node.type === 'INSTANCE' ? node.variantProperties : null,
     'children' in node ? node.children.filter((enfant) => !enfant.removed).map(lire) : null];
@@ -809,13 +853,13 @@ export async function ajouterLesRegles(
   sources = { ...sources, regles: new Map(sources.regles), sections: new Map(sources.sections) };
   const sectionDuDefaut = sources.sections.get('default');
   if (sectionDuDefaut) sources.sections.set('fixed', sectionDuDefaut);
-  await chargerLesPolicesDesSources([sources]);
 
   const enAttente = new Set<SceneNode>();
   const rangees: string[] = [];
   const anciennes: string[] = [];
   const vivant = await frais(conteneur);
   const signature = { valeur: signatureDuConteneur(vivant), ecrit: false };
+  await chargerLesPolicesDesSources([sources]);
   let annulerLaVariante: (() => void) | undefined;
   try {
     const aPreparer: Array<{ section: SectionDeModele; remplace: boolean; ajoutees: number }> = [];
@@ -824,7 +868,7 @@ export async function ajouterLesRegles(
       const { existante } = await placeDeLaSection(enfants, manquante.tag, sources);
       const relus = existante >= 0 ? await relireLaSection(conteneur, existante, manquante.tag) : [];
       const presentes = new Set(relus.flatMap((element) =>
-        element.genre === 'regle' && element.cible !== undefined ? [identiteDeRegle(element.tag, element.cible)] : []));
+        element.genre === 'regle' && (element.icone ?? element.cible) !== undefined ? [identiteDeRegle(element.tag, (element.icone ?? element.cible)!)] : []));
       const modeleRelu = reglesManquantes({ nom: manquantes.nom, sections: [manquante] }, presentes);
       const ajoutees = nombreDeRegles(modeleRelu);
       if (ajoutees === 0) continue;

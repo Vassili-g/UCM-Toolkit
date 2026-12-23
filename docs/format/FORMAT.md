@@ -1130,7 +1130,7 @@ Chaque tag remplit un champ :
     cette instance. Seul `size-modifiable` visible conserve cette prop. Les deux
     calques visibles, masqués ou absents ne donnent aucune réponse et ne
     produisent aucun warning. Les anciens blocs gardent donc leur surface de
-    taille. Le lien suit l'instance d'origine de la prop, sans déduire un nom de
+    taille. La taille se lit même quand le glyphe attend sa réponse. Le warning du glyphe reste présent. Le lien suit l'instance d'origine de la prop, sans déduire un nom de
     propriété. Une icône sans prop exposée ne retire rien. Les règles de la
     pièce et celles que l'hôte lui prête suivent le même retrait avant la
     remontée des props chez l'exposant ;

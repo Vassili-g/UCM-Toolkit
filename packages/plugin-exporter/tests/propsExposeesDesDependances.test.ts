@@ -218,6 +218,17 @@ test('une dépendance qui n’expose rien garde les args de ses seules props', a
   assert.deepEqual(usage.args, { color: 'info', iconLeft: true, iconRight: true, label: true });
 });
 
+test('une taille stricte sans réponse sur le glyphe disparaît aussi des args de la dépendance', async () => {
+  const doc = dessin(); ajouterUneRegleIcone(doc, 'Button', 'iconLeft', false);
+  calqueDe(doc, 'regle-icone-Button-iconLeft-strict').props.visible = true;
+  poserLaTailleDeLIcone(doc, 'Button', 'iconLeft', false, true); finir(doc);
+  const bouton = await exporter(doc, 'bouton');
+  assert.equal('iconleftSize' in bouton.props, false);
+  const [usage] = usages(await exporter(doc, 'jeu'));
+  verifierLaParite(usage.args, bouton, 'taille sans réponse du glyphe');
+  assert.equal('iconleftSize' in usage.args, false);
+});
+
 test('une valeur sans calque sûr s’omet, sans message ni effet sur la couverture', async () => {
   const sain = await exporter(finir(dessin()), 'jeu');
 

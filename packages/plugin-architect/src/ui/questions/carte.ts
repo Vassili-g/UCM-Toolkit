@@ -67,6 +67,7 @@ export function carteDeQuestionCommune(groupe: GroupeDeQuestions, contexte: Cont
     ...(nomDeValeur ? [morceauTexte(T.codeADevoirModifier)] : carte.proche ? [morceauTexte(T.lierChangeLeRendu)] : phrase?.consequence ?? []),
     ...(ajoutes === '' ? [] : [morceauTexte(' '), ...versLesMorceaux(morceauxAvecMentions(ajoutes, mentions), contexte)]),
     ...(constat.code === 'C86' ? [morceauTexte(` ${T.seuleDuGroupe}`)] : []),
+    ...(constat.faits.ancienKit === 1 ? [morceauTexte(` ${TEXTES.correctionsDuComposant.ancienKit}`)] : []),
     ...(carte.indice === null ? [] : [morceauTexte(` ${carte.indice}`)]),
     ...(bloc.length === 0 ? [] : [morceauTexte(' '), ...bloc]),
   ];

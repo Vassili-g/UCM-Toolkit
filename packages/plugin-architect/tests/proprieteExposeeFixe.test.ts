@@ -9,6 +9,8 @@ import { carteDeQuestionCommune } from '../src/ui/questions';
 import { carteDeQuestion, regrouperLesCartes, reponseQuiGarde } from '../src/ui/questions/modele';
 import { constatsDeLaStructureLibre, LECTEURS_DE_FIGMA, reinitialiserLAnalyse, traiterAvec } from '../src/sandbox/analyse';
 import { traiter as repondre } from '../src/sandbox/questions';
+import { resumeDuLot } from '../src/sandbox/corrections';
+import { carteDeCorrection, nombreDeReglesAjoutees } from '../src/ui/corrections/carte';
 import { cartesDeCorrections } from '../src/ui/corrections/modele';
 import { ignorerUnConstat, separerLesIgnores } from '../src/ecriture/ignores';
 import { atelierDEcriture } from './figmaDeTest';
@@ -16,7 +18,7 @@ import { atelierDeVarianteFixe } from '../../plugin-socle/tests/atelierDeVariant
 import { analyserLeComposant } from '../../plugin-socle/src/composant/contract/exportComponent';
 import { oublierLIndexDuDocument } from '../../plugin-socle/src/composant/contract/composedComponents';
 import { doubleDuDocument } from '../../plugin-socle/tests/generateur/double';
-import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
+import { dessinerLaboratoire, exposerLeSigne } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe } from '../../plugin-socle/tests/generateur/capacites';
 import { analyserDocument } from './generateur/analyserDocument';
 import { ajouterLesRegles, creerLesRegles } from '../../plugin-socle/src/composant/template/ecriture';
@@ -45,6 +47,142 @@ function donnees(valeurB = 'Medium') {
   return { releve, interne };
 }
 const questions = (d = donnees()): any[] => regles.constatsDesProprietesExposees(d.interne, d.releve);
+
+/** Le catalogue inventé porte les deux lignes de choix du kit actuel. */
+function atelierDesIcones() {
+  const a = atelierDeVarianteFixe();
+  const maitre = a.variante('icons', 180);
+  for (const nom of ['icon', 'modifiable', 'strict', 'OR', 'size-modifiable', 'size-strict', 'size-OR']) {
+    maitre.appendChild(a.texte(nom, nom === 'icon' ? '[À compléter]' : nom));
+  }
+  a.sources.regles.set('icons', maitre); a.sources.sections.set('icons', a.section);
+  const exemple = a.section.createInstance(); exemple.children[0].appendChild(maitre.createInstance());
+  a.maitre.children[1].appendChild(exemple);
+  return { ...a, maitreIcone: maitre };
+}
+
+const portDesIcones = (a: ReturnType<typeof atelierDesIcones>, d: ReturnType<typeof donnees>): any => ({
+  architectureUcm: () => true, composant: async () => ({ id: 'hote', name: 'Astre' }),
+  releve: async () => d.interne.rules.releve, conteneur: async () => a.conteneur,
+  presentes: async () => new Set(), resoudre: async () => ({ sources: a.sources, refus: null }), ajouter: ajouterLesRegles, creer: creerLesRegles,
+});
+
+test('@icons deux réponses créent une seule règle et le lecteur relit les deux choix', async (t) => {
+  const a = atelierDesIcones(); const d = donnees();
+  const avant = (globalThis as any).figma; (globalThis as any).figma = a.api;
+  t.after(() => { (globalThis as any).figma = avant; });
+  d.interne.rules.releve = { maitreLocal: a.maitre, instanceSource: null };
+  const editions = await regles.lireLesEditionsDesIcones(d.interne);
+  const [c] = regles.constatsDesProprietesExposees(d.interne, d.releve, editions);
+  assert.equal(c.faits.editionIcone, 1);
+  const taille = regles.correctionDeProprieteFixe(c, d.releve, 'fixe')!;
+  const glyphe = regles.correctionDeProprieteFixe({ ...c, question: { ...c.question!, id: 'glyphe' }, faits: { ...c.faits, nature: 'icone' } }, d.releve, 'modifiable')!;
+  const resultat = await ecrireLesRegles([taille, glyphe], () => {}, new Map(), portDesIcones(a, d));
+  assert.deepEqual(resultat.sautees, []);
+  assert.equal(resultat.ecrites.length, 2);
+  assert.equal(nombreDeReglesAjoutees([{ correction: taille }, { correction: glyphe }] as any), 1);
+  const lu = await (await import('../../plugin-socle/src/composant/contract/extractRules')).extractRules({ id: 'hote', name: 'Astre' } as any, a.page);
+  assert.deepEqual(lu.iconRules, [{ iconName: 'Signe', policy: 'modifiable' }]);
+  assert.deepEqual(lu.iconSizeRules, [{ iconName: 'Signe', policy: 'strict' }]);
+  assert.deepEqual(lu.fixedProps, []);
+  assert.equal(a.conteneur.findAll((n: any) => n.name === 'icon').length, 1);
+});
+
+test('@icons la page se lit une fois pour l’hôte et ses pièces, et jamais sans prop exposée', async (t) => {
+  const a = atelierDesIcones(); const d = donnees();
+  const avant = (globalThis as any).figma; (globalThis as any).figma = a.api;
+  t.after(() => { (globalThis as any).figma = avant; });
+  d.interne.rules.releve = { maitreLocal: a.maitre, instanceSource: null };
+  let lectures = 0;
+  for (const nom of ['findAll', 'findAllWithCriteria']) {
+    const lire = a.page[nom];
+    if (typeof lire !== 'function') continue;
+    a.page[nom] = function (this: any, ...args: any[]) { lectures += 1; return lire.apply(this, args); };
+  }
+  const { pourLaPublication } = d.interne;
+  await regles.lireLesEditionsDesIcones({ ...d.interne, pourLaPublication: { ...pourLaPublication, pieces: new Map() } } as any);
+  const seul = lectures;
+  assert.ok(seul > 0);
+  const piece = (id: string, exposees: unknown[]): any => ({ rules: d.interne.rules,
+    pourLaPublication: { componentSet: { ...pourLaPublication.componentSet, id, name: id }, proprietesExposees: exposees } });
+  const pieces = new Map([['p1', piece('p1', pourLaPublication.proprietesExposees)], ['p2', piece('p2', pourLaPublication.proprietesExposees)], ['p3', piece('p3', [])]]);
+  lectures = 0;
+  const editions = await regles.lireLesEditionsDesIcones({ ...d.interne, pourLaPublication: { ...pourLaPublication, pieces } } as any);
+  assert.equal(lectures, seul);
+  assert.equal(editions.has('p1') && editions.has('p2'), true);
+  assert.equal(editions.has('p3'), false);
+  lectures = 0;
+  await regles.lireLesEditionsDesIcones({ ...d.interne, pourLaPublication: { ...pourLaPublication, proprietesExposees: [], pieces: new Map() } } as any);
+  assert.equal(lectures, 0);
+});
+
+test('@icons ancien kit garde fixed, kit actuel propose les deux écritures', async (t) => {
+  const a = atelierDesIcones(); const d = donnees();
+  const avant = (globalThis as any).figma; (globalThis as any).figma = a.api;
+  t.after(() => { (globalThis as any).figma = avant; });
+  d.interne.rules.releve = { maitreLocal: a.maitre, instanceSource: null };
+  for (const moderne of [true, false]) {
+    if (!moderne) a.maitreIcone.findOne((n: any) => n.name === 'size-strict').remove();
+    const editions = await regles.lireLesEditionsDesIcones(d.interne);
+    const [c] = regles.constatsDesProprietesExposees(d.interne, d.releve, editions);
+    assert.equal(c.faits.editionIcone === 1, moderne);
+    assert.equal(reponseQuiGarde(c, 'modifiable'), !moderne);
+    assert.equal(regles.correctionDeProprieteFixe(c, d.releve, 'fixe')?.apres.nom, moderne ? 'choix-icone' : 'ajouter');
+    if (!moderne) {
+      assert.equal(c.faits.ancienKit, 1);
+      const carte = carteDeQuestionCommune(regrouperLesCartes([carteDeQuestion(c, contexte)!], {})[0], contexte, { selectionnes: [], inactif: false, plusTard: false });
+      assert.match(JSON.stringify(carte), /Le kit de règles de ce fichier est ancien/);
+    }
+  }
+});
+
+test('@icons une réponse du designer pendant la préparation saute objet-change', async (t) => {
+  const a = atelierDesIcones(); const d = donnees();
+  const avant = (globalThis as any).figma; (globalThis as any).figma = a.api;
+  t.after(() => { (globalThis as any).figma = avant; });
+  d.interne.rules.releve = { maitreLocal: a.maitre, instanceSource: null };
+  const section = a.section.createInstance(); const r = a.maitreIcone.createInstance();
+  r.findOne((n: any) => n.name === 'icon').characters = 'Signe';
+  section.children[0].appendChild(r); a.conteneur.children[1].appendChild(section);
+  const editions = await regles.lireLesEditionsDesIcones(d.interne);
+  const [c] = regles.constatsDesProprietesExposees(d.interne, d.releve, editions);
+  const correction = regles.correctionDeProprieteFixe(c, d.releve, 'fixe')!;
+  r.findOne((n: any) => n.name === 'size-strict').visible = false;
+  const resultat = await ecrireLesRegles([correction], () => {}, new Map(), portDesIcones(a, d));
+  assert.deepEqual(resultat.sautees, [{ id: correction.id, motif: 'objet-change' }]);
+});
+
+for (const nature of ['taille', 'icone'] as const) for (const reponse of ['fixe', 'modifiable']) {
+  test(`@icons ${nature} ${reponse} se relit après Appliquer sans changer l’autre ligne`, async (t) => {
+    const a = atelierDesIcones(); const d = donnees();
+    const avant = (globalThis as any).figma; (globalThis as any).figma = a.api;
+    t.after(() => { (globalThis as any).figma = avant; });
+    const section = a.section.createInstance(); const r = a.maitreIcone.createInstance();
+    r.findOne((n: any) => n.name === 'icon').characters = 'Signe';
+    section.children[0].appendChild(r); a.conteneur.children[1].appendChild(section);
+    d.interne.rules.releve = { maitreLocal: a.maitre, instanceSource: null };
+    if (nature === 'taille') r.findOne((n: any) => n.name === 'modifiable').visible = false;
+    const editions = await regles.lireLesEditionsDesIcones(d.interne);
+    const [c] = regles.constatsDesProprietesExposees(d.interne, d.releve, editions);
+    c.faits.nature = nature;
+    const correction = regles.correctionDeProprieteFixe(c, d.releve, reponse)!;
+    assert.ok(correction);
+    assert.equal(reponseQuiGarde(c, reponse), false);
+    const resultat = await ecrireLesRegles([correction], () => {}, new Map(), portDesIcones(a, d));
+    assert.deepEqual(resultat.sautees, []);
+    assert.match(resumeDuLot(0, resultat.blocs ?? [], []), /1 règle remplie/);
+    const lu = await (await import('../../plugin-socle/src/composant/contract/extractRules')).extractRules({ id: 'hote', name: 'Astre' } as any, a.page);
+    if (nature === 'taille') {
+      assert.equal(lu.iconSizeRules[0]?.policy, reponse === 'fixe' ? 'strict' : 'modifiable');
+      assert.equal(r.findOne((n: any) => n.name === 'strict').visible, undefined);
+    } else assert.equal(lu.iconRules[0]?.policy, reponse === 'fixe' ? 'strict' : 'modifiable');
+    assert.equal(r.findOne((n: any) => n.name === (nature === 'taille' ? 'size-OR' : 'OR')).visible, false);
+    assert.deepEqual(lu.fixedProps, []);
+    const [carte] = cartesDeCorrections([{ ...c, correction }], { ...contexte, constats: [c] });
+    assert.equal(carte.lignes[0].avant, 'aucune réponse');
+    assert.equal(carte.lignes[0].apres, `${nature === 'taille' ? 'taille' : 'icône'} ${reponse === 'fixe' ? 'fixe' : 'modifiable'}`);
+  });
+}
 
 test('deux variants donnent une question par prop avec les textes et la valeur commune', () => {
   const [c] = questions();
@@ -171,8 +309,8 @@ test('la carte attend une réponse et la réponse fixe retient la clé publiée 
   assert.deepEqual(regles.modelesDeLAnalyse().get(correction.id)?.sections, [{ tag: 'fixed', elements: [{ genre: 'regle', tag: 'fixed', cible: 'icon-left-size' }] }]);
   const [carteDeCorrection] = cartesDeCorrections([{ ...c, correction }], { ...contexte, constats: [c] });
   assert.equal(carteDeCorrection.phrase.join(''), 'La propriété ne sera plus modifiable');
-  assert.equal(carteDeCorrection.lignes[0].avant, 'aucune règle');
-  assert.equal(carteDeCorrection.lignes[0].apres, 'icon-left-size');
+  assert.equal(carteDeCorrection.lignes[0].avant, 'aucune réponse');
+  assert.equal(carteDeCorrection.lignes[0].apres, 'taille fixe');
 });
 
 test('la réponse modifiable se range parmi les gardés et ne revient pas à l’analyse suivante, en structure UCM comme en structure libre', () => {
@@ -258,8 +396,7 @@ test('une règle fixed apparue depuis l’analyse saute la correction sans crée
 });
 
 /** Le dessin de lecture reçoit les opérations mutables de l'atelier des règles. */
-function dessinMutable(a: ReturnType<typeof atelierDeVarianteFixe>) {
-  const doc = dessinExpose('axes-propres');
+function dessinMutable(a: ReturnType<typeof atelierDeVarianteFixe>, doc = dessinExpose('axes-propres')) {
   const d = doubleDuDocument(doc); const nodes = new Map<string, any>();
   const fabriquer = (id: string): any => {
     if (nodes.has(id)) return nodes.get(id);
@@ -293,6 +430,62 @@ function dessinMutable(a: ReturnType<typeof atelierDeVarianteFixe>) {
   return { api, hote, nodes };
 }
 
+function dessinIconeExposee() {
+  const doc = dessinerLaboratoire('icone-hote');
+  exposerLeSigne(doc, [['icone-v', 'v'], ['icone-v-bis', 'v-bis']]);
+  for (const n of doc.noeuds) {
+    for (const champ of ['componentPropertyDefinitions', 'componentProperties', 'variantProperties']) {
+      const p = n.props[champ]; if (p && 'Taille' in p) { p.Size = p.Taille; delete p.Taille; }
+    }
+    n.name = n.name.replace(/^Taille=/, 'Size=');
+  }
+  return doc;
+}
+
+for (const nature of ['taille', 'icone'] as const) test(`@icons migre fixed ${nature} après remplissage et conserve le contrat publié`, async (t) => {
+  const a = atelierDesIcones(); const doc = dessinIconeExposee();
+  const d = dessinMutable(a, doc);
+  const avant = (globalThis as any).figma; (globalThis as any).figma = d.api;
+  t.after(() => { (globalThis as any).figma = avant; oublierLIndexDuDocument(); });
+  const analyser = async () => {
+    oublierLIndexDuDocument();
+    const r = await analyserLeComposant(() => {}, { composant: d.hote, page: d.api.currentPage });
+    assert.equal(r.etat, 'complete'); return r as any;
+  };
+  await ajouterLesRegles(a.conteneur, { nom: d.hote.name, sections: [{ tag: 'icons', elements: [{ genre: 'regle', tag: 'icons', icone: 'icone-gauche', ...(nature === 'icone' ? { choixIcone: { nature: 'icone' as const, reponse: 'strict' as const } } : {}) }] }] }, a.sources, () => {});
+  const initial = await analyser();
+  // La cible vient du moteur, avant que la règle fixe la retire de sa surface.
+  const cible = nature === 'taille' ? Object.keys(initial.interne.props).find((cle) => initial.interne.props[cle].source?.prop === 'size') : 'glyphe'; assert.ok(cible, JSON.stringify({props: initial.interne.props, warnings: initial.interne.warnings}));
+  await ajouterLesRegles(a.conteneur, { nom: d.hote.name, sections: [{ tag: 'fixed', elements: [{ genre: 'regle', tag: 'fixed', cible }] }] }, a.sources, () => {});
+  const fixe = await analyser();
+  const releve = donnees().releve;
+  releve.jeu.id = d.hote.id;
+  const editions = await regles.lireLesEditionsDesIcones(fixe.interne);
+  const migrations = regles.constatsDesProprietesExposees(fixe.interne, releve, editions).filter((c: any) => c.code === 'C106');
+  assert.equal(migrations.length, 1);
+  const correction = migrations[0].correction!;
+  const [carte] = cartesDeCorrections(migrations, { ...contexte, constats: migrations });
+  const prete = carteDeCorrection(carte, { ...contexte, constats: migrations }, { cochees: new Set(), selectionnes: [], inactif: false });
+  assert.equal((prete.carte.encart as any).lignes[0].cochee, false);
+  const regle = a.conteneur.findOne((n: any) => n.id === correction.avant);
+  const strict = regle.findOne((n: any) => n.name === (nature === 'taille' ? 'size-strict' : 'strict'));
+  Object.defineProperty(strict, 'visible', { configurable: true, get: () => true, set: () => { throw new Error('Écriture inventée refusée'); } });
+  const refuse = await ecrireLesRegles([correction]);
+  assert.equal(refuse.ecrites.length, 0);
+  assert.equal(refuse.peutAvoirEcrit, true);
+  assert.deepEqual((await analyser()).interne.rules.fixedProps, [cible]);
+  Object.defineProperty(strict, 'visible', { configurable: true, writable: true, value: true });
+  regle.findOne((n: any) => n.name === (nature === 'taille' ? 'size-modifiable' : 'modifiable')).visible = nature === 'taille';
+  const resultat = await ecrireLesRegles([correction]);
+  assert.deepEqual(resultat.sautees, []);
+  const suivant = await analyser();
+  const apres = JSON.parse(suivant.export.content); const precedent = JSON.parse(fixe.export.content);
+  delete apres.meta.exportedAt; delete precedent.meta.exportedAt;
+  assert.deepEqual(apres, precedent);
+  assert.deepEqual(suivant.interne.rules.fixedProps, []);
+  assert.equal((nature === 'taille' ? suivant.interne.rules.iconSizeRules : suivant.interne.rules.iconRules)[0]?.policy, 'strict');
+});
+
 test('réponse fixe puis Appliquer sur le même double retire la prop du contrat et la question suivante', async (t) => {
   const a = atelierDeVarianteFixe(); const d = dessinMutable(a);
   const avant = (globalThis as any).figma; (globalThis as any).figma = d.api;
@@ -323,4 +516,21 @@ test('réponse fixe puis Appliquer sur le même double retire la prop du contrat
   const nouvelleAnalyse = messages.find((m) => m.type === 'analyse');
   assert.ok(nouvelleAnalyse);
   assert.equal(nouvelleAnalyse.constats.some((q: any) => q.code === 'C105' && q.faits.propriete === c.faits.propriete), false);
+});
+
+
+test('@icons répondre seulement sur la taille crée une règle dont la taille fixe se publie', async (t) => {
+  const a = atelierDesIcones(); const d = dessinMutable(a, dessinIconeExposee());
+  const avant = (globalThis as any).figma; (globalThis as any).figma = d.api;
+  t.after(() => { (globalThis as any).figma = avant; oublierLIndexDuDocument(); });
+  const donne = donnees(); donne.releve.jeu.id = d.hote.id;
+  const [question] = questions(donne);
+  question.faits = { ...question.faits, proprietaireId: d.hote.id, editionIcone: 1, regleIcone: '', avantTaille: '', calque: 'icone-gauche' };
+  const correction = regles.correctionDeProprieteFixe(question, donne.releve, 'fixe')!;
+  const ecrit = await ecrireLesRegles([correction]); assert.deepEqual(ecrit.sautees, []);
+  oublierLIndexDuDocument();
+  const r = await analyserLeComposant(() => {}, { composant: d.hote, page: d.api.currentPage }) as any;
+  assert.equal(Object.values(r.interne.props).some((p: any) => p.source?.prop === 'size'), false);
+  assert.deepEqual(r.interne.rules.iconSizeRules, [{ iconName: 'icone-gauche', policy: 'strict' }]);
+  assert.ok(r.interne.warnings.some((m: string) => /tous les deux visibles/.test(m)));
 });

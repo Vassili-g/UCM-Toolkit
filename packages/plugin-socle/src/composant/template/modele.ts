@@ -14,12 +14,12 @@
  */
 import { estUneValeurDesactivee } from '@ucm-kit/core/format';
 import type { Contract, ContractProp, PieceSource } from '@ucm-kit/core/format';
-import { nomCompacte } from '@ucm-kit/core/referentiel';
+import { CALQUES_DU_KIT_DE_REGLES, nomCompacte } from '@ucm-kit/core/referentiel';
 import type { RuleTag } from '@ucm-kit/core/referentiel';
 import type { ResultatInterne } from '../analyse/resultat';
 import { clesDeclareesParLePorteur } from '../contract/imbriques';
 import type { ReleveDeSource } from '../contract/extractRules';
-import { cleDeRegle } from '../contract/rulesModel';
+import { cleDeRegle, iconPolicyFromVisibility } from '../contract/rulesModel';
 
 /** Ce que le modèle lit du contrat, et rien d'autre. */
 export type ContratLu = Pick<Contract, 'props' | 'stateModel'>;
@@ -87,7 +87,7 @@ export function surfaceDesReglesDuParent(
  * porte pas.
  */
 export type ElementDeModele =
-  | { genre: 'regle'; tag: RuleTag; cible?: string; description?: string }
+  | { genre: 'regle'; tag: RuleTag; cible?: string; description?: string; icone?: string; choixIcone?: { nature: 'taille' | 'icone'; reponse: 'strict' | 'modifiable' }; visibilites?: Record<string, boolean> }
   | { genre: 'separateur' };
 
 /** Les éléments d'une section, dans l'ordre où le template les pose. */
@@ -184,6 +184,34 @@ export function modeleDeRegles(
   return { nom, sections };
 }
 
+export const nomsDuChoixIcone = (nature: 'taille' | 'icone'): readonly string[] => nature === 'taille'
+  ? [CALQUES_DU_KIT_DE_REGLES.tailleModifiable, CALQUES_DU_KIT_DE_REGLES.tailleStricte, CALQUES_DU_KIT_DE_REGLES.tailleOu]
+  : [CALQUES_DU_KIT_DE_REGLES.modifiable, CALQUES_DU_KIT_DE_REGLES.strict, CALQUES_DU_KIT_DE_REGLES.ou];
+
+export const nomsDesChoixIcone = (): readonly string[] => [...nomsDuChoixIcone('taille'), ...nomsDuChoixIcone('icone')];
+
+/** La signature distingue une réponse, une absence de réponse et un ancien kit. */
+export function etatDuChoixIcone(regle: InstanceNode, nature: 'taille' | 'icone'): string {
+  return JSON.stringify(nomsDuChoixIcone(nature).map((nom) => {
+    const n = regle.findOne((enfant) => enfant.name === nom);
+    return n ? n.visible !== false : null;
+  }));
+}
+
+/** La cible relue avant les deux écritures d'une migration. */
+export function regleFixeDuBloc(conteneur: InstanceNode, id: string, cible: string): InstanceNode | null {
+  const regle = conteneur.findOne((n) => n.id === id && n.type === 'INSTANCE') as InstanceNode | null;
+  if (!regle?.findOne((n) => n.name === '@fixed')) return null;
+  const texte = regle.findOne((n) => n.type === 'TEXT' && n.name === CALQUES_DU_KIT_DE_REGLES.cible) as TextNode | null;
+  return texte && cleDeRegle(texte.characters) === cible ? regle : null;
+}
+
+/** La même interprétation que le moteur, à partir de la signature retenue par Architect. */
+export function politiqueDuChoixIcone(etat: string): 'strict' | 'modifiable' | null {
+  const visibilites = JSON.parse(etat || '[]');
+  return iconPolicyFromVisibility(visibilites[0] ?? null, visibilites[1] ?? null) ?? null;
+}
+
 /** Compacte une cible de règle pour la comparer, comme un nom de composant : sans espaces, tirets, soulignés ni suffixe `#1:2`, en minuscules ; le point reste. */
 export function cibleCompacte(cible: string): string {
   return nomCompacte(cible);
@@ -191,6 +219,7 @@ export function cibleCompacte(cible: string): string {
 
 /** `fixed` possède son espace de cibles : une règle `prop` ou `default` ne peut pas la remplacer. */
 export function identiteDeRegle(tag: RuleTag, cible: string): string {
+  if (tag === 'icons') return `icons:${cible}`;
   return tag === 'fixed' ? `fixed:${cleDeRegle(cible)}` : cibleCompacte(cible);
 }
 
@@ -204,7 +233,7 @@ function axeDeLaCible(cible: string): string {
  *
  * `presentes` : les cibles déjà posées, rédigées ou non, compactées par
  * `cibleCompacte` pour `prop` et `boolean`, `identiteDeRegle` pour `fixed`.
- * `usage` et `icons` ne sont jamais rendues.
+ * `usage` et les icônes sans nom ne sont jamais rendues.
  * La section `prop` garde l'ordre du modèle, avec un séparateur seulement entre
  * deux règles manquantes d'axes différents.
  */
@@ -214,13 +243,15 @@ export function reglesManquantes(
 ): ModeleDeRegles {
   const sections: SectionDeModele[] = [];
   for (const section of modele.sections) {
-    if (section.tag !== 'prop' && section.tag !== 'boolean' && section.tag !== 'fixed') continue;
+    if (section.tag !== 'prop' && section.tag !== 'boolean' && section.tag !== 'fixed' && section.tag !== 'icons') continue;
     const elements: ElementDeModele[] = [];
     let axePrecedent: string | null = null;
     for (const element of section.elements) {
-      if (element.genre !== 'regle' || element.cible === undefined) continue;
-      if (presentes.has(identiteDeRegle(element.tag, element.cible))) continue;
-      const axe = axeDeLaCible(element.cible);
+      if (element.genre !== 'regle') continue;
+      const cible = element.tag === 'icons' ? element.icone : element.cible;
+      if (cible === undefined) continue;
+      if (presentes.has(identiteDeRegle(element.tag, cible))) continue;
+      const axe = axeDeLaCible(cible);
       if (section.tag === 'prop' && axePrecedent !== null && axe !== axePrecedent) {
         elements.push({ genre: 'separateur' });
       }

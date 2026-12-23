@@ -49,7 +49,7 @@ contient `modifiable`, `OR` et `strict`. La ligne de taille contient
 dessin. Rendez visible un seul choix par ligne pour donner une réponse.
 `strict` retire le glyphe exposé du contrat. `size-strict` retire sa taille
 exposée. Les deux choix de taille visibles, masqués ou absents ne donnent
-aucune réponse, sans warning.
+aucune réponse, sans warning. La taille se lit même quand le glyphe attend sa réponse. Le warning du glyphe reste présent.
 
 La variante `@fixed` porte le nom d'une propriété exposée dans `prop`. Elle
 sert aux propriétés qui ne viennent pas d'une icône. Pour une icône, réglez
@@ -62,7 +62,7 @@ Le mainteneur passe chaque point avant une publication.
 
 - **Noms exacts.** Les maîtres s'appellent `.componentRules`, `.rulesSection` et
   `.ruleItem`. Les calques s'appellent `component-name`, `content`, `prop`,
-  `icon`, `modifiable`, `strict`, `size-modifiable`, `size-strict`, et un calque par tag (`@usage`, `@prop`…). Le
+  `icon`, `modifiable`, `strict`, `OR`, `size-modifiable`, `size-strict`, `size-OR`, et un calque par tag (`@usage`, `@prop`…). Le
   plugin rapproche par nom, sans casse ni espaces, jamais par clé : une faute de
   nom rend le kit muet, sans message.
 - **Marqueur.** Le calque `content` des variants `@usage`, `@prop` et

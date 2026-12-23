@@ -454,6 +454,7 @@ export function poserLesProprietesExposees(
   // Les clés qu'une règle `@fixed` va retirer (`ciblesFixees`) : une prop qui n'existera plus ne reçoit aucune perte d'exposition.
   fixees: ReadonlySet<string> = new Set(),
   reglesDIcones: readonly IconRule[] = [],
+  taillesDesIcones: readonly IconRule[] = [],
 ): { cles: Map<string, string>; pertes: string[]; posees: PropExposee[]; taillesDIcones: Set<string>; originesDeRegles: OrigineDePropFixe[] } {
   const cles = new Map<string, string>();
   const taillesDIcones = new Set<string>();
@@ -498,7 +499,7 @@ export function poserLesProprietesExposees(
       const origine = { cle: finale, calque: occurrence.calque, taille: axeDeTaille || occurrence.modele.taillesDIcones.has(cle) };
       originesDeRegles.push(origine);
       // Le même calcul que le retrait évite de publier une perte sur une propriété qui va disparaître.
-      if (calculerLesPropsFixes(props, [...fixees], new Set(), reglesDIcones, [origine]).retirees.includes(finale)) continue;
+      if (calculerLesPropsFixes(props, [...fixees], new Set(), reglesDIcones, [origine], taillesDesIcones).retirees.includes(finale)) continue;
       publiees.push(finale);
       nomsPublies.push(figmaName.replace(/#.*$/, ''));
     }
@@ -586,6 +587,7 @@ export function calculerLesPropsFixes(
   runtimeProps: ReadonlySet<string>,
   icones: readonly IconRule[] = [],
   origines: readonly OrigineDePropFixe[] = [],
+  taillesDesIcones: readonly IconRule[] = [],
 ): { retirees: string[]; warnings: PointACorriger[] } {
   const retirees: string[] = [];
   const warnings: PointACorriger[] = [];
@@ -595,10 +597,10 @@ export function calculerLesPropsFixes(
   for (const origine of origines) {
     const prop = props[origine.cle];
     if (!prop?.source) continue;
-    for (const regle of icones.filter(({ iconName }) => iconName === origine.calque)) {
-      const taille = origine.taille && prop.type === 'enum';
+    const taille = origine.taille && prop.type === 'enum';
+    for (const regle of (taille ? taillesDesIcones : icones).filter(({ iconName }) => iconName === origine.calque)) {
       if (!taille && prop.type !== 'instance-swap') continue;
-      const politique = taille ? regle.sizePolicy : regle.policy;
+      const politique = regle.policy;
       if (politique === 'strict') fixesDIcones.add(origine.cle);
       if (politique === 'modifiable') modifiables.set(origine.cle, { nom: regle.iconName, taille });
     }

@@ -455,7 +455,7 @@ function ruleTagOf(instance: InstanceNode, warnings: string[]): RuleTag | null {
 }
 
 /** Les instances sans calque de nom ne demandent aucune fouille de leur contenu. */
-function candidatsDeRegles(page: PageNode): SceneNode[] {
+export function candidatsDeRegles(page: PageNode): SceneNode[] {
   if (typeof page.findAllWithCriteria !== 'function') {
     return page.findAll((node) => node.type === 'INSTANCE' || node.type === 'COMPONENT' || node.type === 'COMPONENT_SET');
   }
@@ -594,6 +594,7 @@ export async function extractRules(
       enumDefaults: {},
       fixedProps: [],
       iconRules: [],
+      iconSizeRules: [],
       warnings: absent,
       sectionFound: false,
       releve,
@@ -705,6 +706,7 @@ export async function extractRules(
     enumDefaults: built.enumDefaults,
     fixedProps: built.fixedProps,
     iconRules: built.iconRules,
+    iconSizeRules: built.iconSizeRules,
     warnings: tous,
     sectionFound: true,
     releve,

@@ -101,8 +101,10 @@ const enumerer = (noms: readonly string[]): string => (noms.length < 2 ? noms.jo
 function resumeDesRegles(blocs: readonly BlocDeReglesEcrit[]): string[] {
   const deSorte = (sorte: BlocDeReglesEcrit['sorte']): readonly BlocDeReglesEcrit[] => blocs.filter((bloc) => bloc.sorte === sorte);
   const [crees, remplis, ajouts] = [deSorte('cree').length, deSorte('rempli').length, deSorte('ajoute')];
+  const remplies = deSorte('regle-remplie').reduce((somme, bloc) => somme + bloc.regles, 0);
   const regles = ajouts.reduce((somme, bloc) => somme + bloc.regles, 0);
   return [
+    remplies > 0 ? `${remplies} règle${pluriel(remplies)} remplie${pluriel(remplies)}` : '',
     crees > 0 ? `${crees} bloc${pluriel(crees)} de règles créé${pluriel(crees)}` : '',
     remplis > 0 ? `${remplis} bloc${pluriel(remplis)} de règles rempli${pluriel(remplis)}` : '',
     regles > 0 ? `${regles} règle${pluriel(regles)} ajoutée${pluriel(regles)} ${ajouts.length > 1 ? 'aux blocs' : 'au bloc'} de règles de ${enumerer(ajouts.map(({ nom }) => nom))}` : '',
