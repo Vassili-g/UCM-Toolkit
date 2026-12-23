@@ -11,16 +11,24 @@
  * Une catégorie de plus de `SEUIL_DE_LISTE` cartes les range dans une liste virtuelle (`virtualisation.ts`). Les cases cochées vivent
  * dans un ensemble du module, et « Tout cocher » le lit : une carte hors du DOM compte comme les autres. Une carte créée à son arrivée
  * à l'écran prend ses cases dans cet ensemble.
+ *
+ * La bascule en tête de carte (P60, `tokens/lienVersLeTableau.ts`) montre dans le tableau les variables des corrections de la carte, ou
+ * pour une carte de style les variables que ses constats proposent. Sa désignation se calcule une fois, à la création de la carte, sur les
+ * corrections et les constats reçus. La case cochée ne change pas la vue, et la carte montrée se marque sans se redessiner.
  */
 import type { CarteDeConstat } from '@ucm-kit/core/referentiel';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
-import type { GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { marquerLaCarteMontree, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import type { Index } from '../../indexation';
 import { creerCarteAvecJustification } from '../ignores';
-import type { Constat } from '../../messages/commun';
+import type { Constat, Correction } from '../../messages/commun';
 import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
 import { TEXTES } from '../textes';
 import { creerLesGestesDeSection } from '../tokens/cochage';
+import type { Issue } from '../tokens/designation';
+import { designationDesCorrections, designationDuStyle } from '../tokens/designationDesCorrections';
+import { ACTION_VOIR, relierUneCarte, type AccesAuTableau } from '../tokens/lienVersLeTableau';
 import { creerHoteDeCartes, type CarteDeSection, type HoteDeCartes } from '../virtualisation';
 import { ACTIONS_DE_STRUCTURE, carteDeCrans, carteDeModes, carteDeScopes, carteDeStyleLie, carteDeVariablesManquantes, type OptionsDeCorrection } from './carte';
 import type { CategorieDeStyle } from './stylesEnDur';
@@ -32,10 +40,27 @@ export type CategorieDeCorrection = 'manquantes' | 'crans' | 'modes' | 'scopes' 
 /** Les catégories dont les lignes portent une case : les corrections de structure, et les liaisons de styles (C96) de Textes et Ombres. */
 export type CategorieAvecCases = CategorieDeCorrection | CategorieDeStyle;
 
+/** Ce que le sandbox a envoyé : les cartes à cocher et les cartes de style y retrouvent ce qu'elles désignent. */
+export interface CorrectionsRecues {
+  readonly corrections: readonly Correction[];
+  readonly constats: readonly Constat[];
+}
+
+const RIEN_DE_RECU: CorrectionsRecues = { corrections: [], constats: [] };
+
+/** Une table bâtie à la première demande. */
+function aLaDemande<V>(entrees: () => Iterable<readonly [string, V]>): (ids: readonly string[]) => V[] {
+  let table: Map<string, V> | null = null;
+  return (ids) => {
+    const parId = (table ??= new Map(entrees()));
+    return [...new Set(ids.flatMap((id) => parId.get(id) ?? []))];
+  };
+}
+
 export interface CorrectionsDeStructure {
   cartesDAlias(): readonly CarteDeSection[];
   /** Montre les corrections reçues ; `null` tant que le sandbox n'a pas répondu. Une ligne nouvelle arrive décochée. */
-  poser(lecture: CorrectionsLues | null): void;
+  poser(lecture: CorrectionsLues | null, recues?: CorrectionsRecues): void;
   /** Le nombre de lignes de correction que la lecture propose, cochées ou non. */
   nombre(): number;
   /** Les identifiants des lignes cochées, dans l'ordre de la lecture. */
@@ -72,16 +97,20 @@ export interface OptionsDeCorrections {
   readonly auChangement: () => void;
   /** Vrai quand la puce Questions du sommaire isole les cartes qui posent une question : aucune correction n'en est une. */
   readonly questionsSeules?: () => boolean;
+  /** Absent : aucune carte n'a de bouton vers le tableau. */
+  readonly tableau?: AccesAuTableau | null;
 }
 
 const CATEGORIES: readonly CategorieAvecCases[] = ['manquantes', 'crans', 'modes', 'scopes', 'rangement', 'alias', 'textes', 'ombres'];
 
 interface CartePosee {
   element: HTMLElement;
+  /** La clé que le lien au tableau reconnaît : `correction:<cle>`, ou `style:<cle>`. */
+  readonly cle: string;
   readonly dessiner: () => HTMLElement;
 }
 
-export function monterLesCorrections({ element, hotes, auChangement, questionsSeules, ignorer, garderUnEcart, garderUnEcartDeJeu, aliasARegrouper = false }: OptionsDeCorrections): CorrectionsDeStructure {
+export function monterLesCorrections({ element, hotes, auChangement, questionsSeules, ignorer, garderUnEcart, garderUnEcartDeJeu, aliasARegrouper = false, tableau = null }: OptionsDeCorrections): CorrectionsDeStructure {
   element.hidden = true;
   const resultat = document.createElement('div');
   resultat.hidden = true;
@@ -109,6 +138,11 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
   })) as Record<CategorieAvecCases, HTMLElement>;
 
   const options = (): OptionsDeCorrection => ({ cochees, inactif: figees });
+
+  tableau?.lien.surChangement(() => {
+    const ouverte = tableau.lien.ouverte();
+    for (const posee of posees) marquerLaCarteMontree(posee.element, posee.cle === ouverte);
+  });
 
   /** Remplace chaque carte par son dessin à jour ; le focus reste sur la même case ou le même bouton. */
   function redessiner(): void {
@@ -140,8 +174,9 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
   }
 
   /** Une carte dessinée d'après ce qui est coché maintenant ; ses cases cochent les lignes de la carte. */
-  function suivre(lignes: readonly { readonly id: string; readonly groupe?: string }[], donnees: () => CarteDeConstat, constats: readonly Constat[] = [], aliasEntreGroupes: readonly Constat[] = [], jeu?: true, dossier?: Constat): HTMLElement {
+  function suivre(cle: string, designer: (index: Index) => Issue, lignes: readonly { readonly id: string; readonly groupe?: string }[], donnees: () => CarteDeConstat, constats: readonly Constat[] = [], aliasEntreGroupes: readonly Constat[] = [], jeu?: true, dossier?: Constat): HTMLElement {
     const deLaCarte = lignes.map(({ id }) => id);
+    const montrer = relierUneCarte(tableau, cle, designer);
     const gestesDeLaCarte: GestesDeCarte = {
       ligneCochee: (id, coche) => cocherLes(lignes.filter(ligne => (ligne.groupe ?? ligne.id) === id).map(ligne => ligne.id), coche),
       // La case de tête coche les lignes sans avertissement ; quand elles le sont déjà, elle décoche la carte.
@@ -150,7 +185,8 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
         else cocherLes(deLaCarte, false);
       },
       action(id) {
-        if (id === ACTIONS_DE_STRUCTURE.garderUnEcart && !figees) {
+        if (id === ACTION_VOIR) montrer.basculer();
+        else if (id === ACTIONS_DE_STRUCTURE.garderUnEcart && !figees) {
           for (const constat of aliasEntreGroupes) garderUnEcart?.(constat.id);
           if (dossier) garderUnEcart?.(dossier.id);
           if (jeu) for (const ligne of lignes) garderUnEcartDeJeu?.(ligne.id);
@@ -159,19 +195,25 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
     };
     const dessiner = (): HTMLElement => {
       const carte = donnees();
-      const actions = constats.length && ignorer ? [...(carte.actions ?? []), { id: 'ignorer', libelle: TEXTES.aFaireDuComposant.ignorer, inactive: figees }] : carte.actions;
+      const avecIgnorer = constats.length && ignorer ? [...(carte.actions ?? []), { id: 'ignorer', libelle: TEXTES.aFaireDuComposant.ignorer, inactive: figees }] : carte.actions;
+      const actions = montrer.voir ? [...(avecIgnorer ?? []), montrer.voir] : avecIgnorer;
       const element = creerCarteAvecJustification({ ...carte, actions }, gestesDeLaCarte, (texte) => ignorer?.(constats, texte));
       if (carte.tete.gabarit === 'question') element.classList.add('constat-question');
+      // `montrer.voir` date de la création de la carte : la marque dit la vue d'aujourd'hui.
+      if (tableau) marquerLaCarteMontree(element, cle === tableau.lien.ouverte());
       return element;
     };
-    const posee: CartePosee = { element: dessiner(), dessiner };
+    const posee: CartePosee = { element: dessiner(), cle, dessiner };
     posees.push(posee);
     return posee.element;
   }
 
   return {
     cartesDAlias: () => alias,
-    poser(lecture) {
+    poser(lecture, recues = RIEN_DE_RECU) {
+      const correctionsDe = aLaDemande(() => recues.corrections.map((correction) => [correction.id, correction] as const));
+      const constatsDe = aLaDemande(() => recues.constats.flatMap((constat) => [constat, constat.correction, ...(constat.corrections ?? [])]
+        .flatMap((porteur) => (porteur ? [[porteur.id, constat] as const] : []))));
       const precedents = new Set(ids);
       const variables = lecture?.variables ?? [];
       const crans = lecture?.crans ?? [];
@@ -201,8 +243,23 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       ]);
       posees = [];
       for (const id of [...cochees]) if (!ids.includes(id)) cochees.delete(id);
-      const cartes = <Carte extends { readonly cle: string; readonly lignes: readonly { readonly id: string }[]; readonly constats?: readonly Constat[]; readonly aliasEntreGroupes?: { readonly constats: readonly Constat[] }; readonly jeu?: true; readonly dossierDePaire?: Constat }>(liste: readonly Carte[], donnees: (carte: Carte, avec: OptionsDeCorrection) => CarteDeConstat): CarteDeSection[] =>
-        liste.map((carte) => ({ cle: carte.cle, creer: () => suivre(carte.lignes, () => donnees(carte, options()), carte.constats, carte.aliasEntreGroupes?.constats, carte.jeu, carte.dossierDePaire) }));
+      /** La clé d'une carte et sa désignation. Une carte de style a aussi des champs sans ligne, sous l'identifiant de leur constat. */
+      const relier = ({ sorte, cle, lignes, champs = [] }: { readonly sorte: string; readonly cle: string; readonly lignes: readonly { readonly id: string }[]; readonly champs?: readonly { readonly id: string }[] }) => {
+        const style = sorte === 'styles';
+        const ids = [...champs, ...lignes].map(({ id }) => id);
+        return {
+          cle: `${style ? 'style' : 'correction'}:${cle}`,
+          designer: (index: Index): Issue => (style ? designationDuStyle(constatsDe(ids), index) : designationDesCorrections(correctionsDe(ids), index)),
+        };
+      };
+      const cartes = <Carte extends { readonly sorte: string; readonly champs?: readonly { readonly id: string }[]; readonly cle: string; readonly lignes: readonly { readonly id: string }[]; readonly constats?: readonly Constat[]; readonly aliasEntreGroupes?: { readonly constats: readonly Constat[] }; readonly jeu?: true; readonly dossierDePaire?: Constat }>(liste: readonly Carte[], donnees: (carte: Carte, avec: OptionsDeCorrection) => CarteDeConstat): CarteDeSection[] =>
+        liste.map((carte) => ({
+          cle: carte.cle,
+          creer: () => {
+            const { cle, designer } = relier(carte);
+            return suivre(cle, designer, carte.lignes, () => donnees(carte, options()), carte.constats, carte.aliasEntreGroupes?.constats, carte.jeu, carte.dossierDePaire);
+          },
+        }));
       listes.manquantes.poser([...cartes(variables, carteDeVariablesManquantes), ...cartes(modes.filter(({ groupe }) => groupe === 'manquantes'), carteDeModes)], true);
       listes.crans.poser([...cartes(crans, carteDeCrans), ...cartes(modes.filter(({ groupe }) => groupe === 'crans'), carteDeModes)], true);
       listes.modes.poser(cartes(modes.filter(({ groupe }) => !groupe), carteDeModes), true);

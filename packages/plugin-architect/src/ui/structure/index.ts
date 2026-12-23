@@ -111,7 +111,7 @@ export function monterStructure(coquille: Coquille, { envoyer, rangerLesRegles, 
     demander();
   }
   const garderUnEcartDeJeu = (constat: string): void => demanderAvec(numero => ({ type: 'garder-un-ecart-de-jeu', demande: numero, constat }));
-  const stylesEnDur = monterLesStylesEnDur({ textes: sousHote('textes'), ombres: sousHote('ombres') }, questionsSeules, { garder: garderUnEcart });
+  const stylesEnDur = monterLesStylesEnDur({ textes: sousHote('textes'), ombres: sousHote('ombres') }, questionsSeules, { garder: garderUnEcart }, tableau ?? null);
   const aFaire = monterAFaire(hotesDAFaire, tokens.ignores, tableau ?? null, {
     ignorerPourLaPalette: (constat, justification) => demanderAvec((numero) => ({ type: 'ignorer-constat-de-structure', demande: numero, constat, justification })),
     ignorerDansLeFichier: (role, justification) => demanderAvec((numero) => ({ type: 'ignorer-role', demande: numero, role, justification })),
@@ -131,7 +131,7 @@ export function monterStructure(coquille: Coquille, { envoyer, rangerLesRegles, 
   const hoteDuResultat = document.createElement('div');
   hoteDuResultat.className = 'page-stack';
   let recompter = (): void => {};
-  const corrections = monterLesCorrections({ aliasARegrouper: true, element: hoteDuResultat, hotes: hotesDeCorrections, auChangement: () => recompter(), questionsSeules,
+  const corrections = monterLesCorrections({ aliasARegrouper: true, element: hoteDuResultat, hotes: hotesDeCorrections, auChangement: () => recompter(), questionsSeules, tableau,
     garderUnEcart,
     garderUnEcartDeJeu,
     ignorer(constats, justification) {
@@ -183,7 +183,7 @@ export function monterStructure(coquille: Coquille, { envoyer, rangerLesRegles, 
       recu ? { constats: recu.constats, ignores: recu.ignores.constats, gardes: recu.ignores.gardes ?? [] } : undefined);
     stylesEnDur.poser(recu?.constats ?? []);
     surLesStyles?.(recu?.constats ?? []);
-    corrections.poser(recu ? lireLesCorrections(recu.corrections, noms, recu.constats, true) : null);
+    corrections.poser(recu ? lireLesCorrections(recu.corrections, noms, recu.constats, true) : null, recu ?? undefined);
     aliasGroupes.poser(grouperLesAliasAttendus(entreesDAliasAttendus(recu?.constats ?? [], [...aFaire.cartesDAlias(), ...corrections.cartesDAlias()])), true);
     const information = recu ? lireLInformationDuTheme(recu.constats) : null;
     hoteDeLInformation.hidden = information === null;
