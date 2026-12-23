@@ -183,7 +183,6 @@ export async function lancerLaChaine(parametres: ParametresDeChaine): Promise<Ch
       pendants.push(traiter(reelle, contexte));
     },
     noms: nomsDe(() => etat.catalogue),
-    ouvrirLaFiche() {},
   });
   const attendre = async (): Promise<void> => {
     while (pendants.length > 0) await Promise.all(pendants.splice(0));

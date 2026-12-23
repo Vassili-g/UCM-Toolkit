@@ -174,10 +174,10 @@ test('les deux cartes du mode Tokens ont leur phrase, leur geste et leur bouton 
   };
   const lien = rendue('alias-entre-groupes', 's-debut');
   for (const phrase of ['Cette variable du groupe sombre est un alias de ', '. Vous avez choisi de comparer les groupes clair et sombre.', 'Choisissez une variable du groupe sombre pour cet alias ou cliquez sur « Garder ce lien » si ce lien est voulu']) assert.ok(lien.texte.includes(phrase), phrase);
-  assert.deepEqual(lien.carte.actions!.map(({ id, libelle }) => [id, libelle]), [[ACTIONS_DE_STRUCTURE.ouvrirLaFiche, 'Ouvrir la fiche'], [ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder ce lien']]);
+  assert.deepEqual(lien.carte.actions!.map(({ id, libelle }) => [id, libelle]), [[ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder ce lien']]);
   const nom = rendue('nom-d-un-seul-cote', 's-puce');
   for (const phrase of ['Le groupe clair ne contient pas de variable nommée puce/inactive.', 'Le nom le plus proche est ', 'Donnez le même nom aux deux variables si elles ont le même rôle ou cliquez sur « Garder cette différence »']) assert.ok(nom.texte.includes(phrase), phrase);
-  assert.deepEqual(nom.carte.actions!.map(({ id, libelle }) => [id, libelle]), [[ACTIONS_DE_STRUCTURE.ouvrirLaFiche, 'Ouvrir la fiche'], [ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder cette différence']]);
+  assert.deepEqual(nom.carte.actions!.map(({ id, libelle }) => [id, libelle]), [[ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder cette différence']]);
   for (const { texte } of [lien, nom]) assert.equal(/"signe":"(theme|primitives|brands|utility|components|layout)"/u.test(texte), false);
   assert.equal(lien.carte.actions!.some(({ id }) => id === 'ignorer'), false);
   assert.equal(lus.find(({ id }) => id === message.constats.find(({ faits }) => faits.cle === 's-debut')!.id)!.groupe, 'alias');

@@ -218,7 +218,7 @@ test('le bouton de palette prépare les aperçus dans Constats avec toutes les c
   const racine = element();
   const tokens = monterLePanneauDesTokens({ racine, nomenclature: { questions: element(), renommages: element(), remises: element() }, auChangement() {} });
   const envoyes: DemandeDeStructure[] = [];
-  const structure = monterStructure({ pied: element(), tokens, renommages: () => SANS_RENOMMAGES } as unknown as Coquille, { envoyer: (message) => envoyes.push(message), noms, ouvrirLaFiche() {} });
+  const structure = monterStructure({ pied: element(), tokens, renommages: () => SANS_RENOMMAGES } as unknown as Coquille, { envoyer: (message) => envoyes.push(message), noms });
   const catalogue = sansSecondaire();
   const question = controlerLIntegriteUcm(catalogue, { ecriture }).find(({ id }) => id === 'C82:palette-a-choisir:brands:marque-1:secondary')!;
   structure.demander();

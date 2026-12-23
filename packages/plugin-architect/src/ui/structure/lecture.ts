@@ -76,7 +76,7 @@ export interface ConstatAFaire {
   /** Où le régler dans Figma ; `null` quand le constat n'a pas de geste à dire. */
   readonly statut: string | null;
   readonly faits: readonly FaitDeConstat[];
-  /** La variable que « Ouvrir la fiche » désigne ; `null` quand le constat n'en désigne pas une seule. */
+  /** La variable que le nom accessible de « Garder » cite ; `null` sans fait `variable`, ou pour une carte qui réunit des constats. */
   readonly variable: { readonly nom: string; readonly cle: string | null } | null;
   /**
    * Un écart que le designer peut garder : « Garder ce lien » pour un alias entre deux groupes comparés, « Garder cette différence » pour un nom d'un seul
@@ -257,12 +257,6 @@ interface Lecture {
   /** Les constats que la carte réunit ; absent, la carte d'un seul. */
   readonly membres?: readonly Constat[];
 }
-
-/** Les genres dont le fait `variable` n'est pas une variable à ouvrir : un rôle, une liste ou rien. */
-const SANS_VARIABLE: readonly GenreDeConstat[] = [
-  'jeux-identiques', 'dossier-hors-regle', GENRE_HORS_DU_GROUPE,
-  'doublons', 'style-hors-du-jeu', 'variable-absente', 'cran-absent', 'mode-du-theme', 'branche-de-mode', 'sens-partage', 'theme-en-double', 'role-en-double', 'cible-inaccessible', 'theme-non-reconnu',
-];
 
 const libelleDuMode = (nom: string): string => TEXTES.libelleDuMode(modeDuThemeReconnu(nom) ?? nom);
 
@@ -873,7 +867,7 @@ export function lireLesConstats(constats: readonly Constat[], noms: Noms, regrou
       ...(genre === 'jeux-identiques' ? { ecart: 'jeux-identiques' as const, jeuxIdentiques: fait(constat, 'jeux').split('\n'), consequence: [TEXTES.jeuxIdentiques.consequence] } : {}),
       ...(ciblage === undefined ? {} : { ciblage }),
       faits: faitsDe(genre, lecture),
-      variable: reunis !== null || SANS_VARIABLE.includes(genre) || variable === null ? null : { nom: variable.nom, cle: variable.cle },
+      variable: reunis !== null || variable === null ? null : { nom: variable.nom, cle: variable.cle },
       ...(genre === 'alias-entre-groupes' && carte !== undefined ? { constatsDePaire: carte } : reunis === null ? {} : { constatsDePaire: reunis }),
       ...(genre === 'alias-attendu' ? { aliasAttendu: true as const } : {}),
       ...((genre === 'alias-attendu' && constat.question === undefined) || genre === 'mode-croise' ? { ecart: 'alias' as const } : genre === 'alias-entre-groupes' ? { ecart: 'lien' as const } : (genre === 'nom-d-un-seul-cote' || genre === 'dossier-d-un-seul-cote') ? { ecart: 'difference' as const } : genre === 'style-hors-du-jeu' ? { ecart: 'jeu' as const } : genre === 'couleur-transparente' ? { ecart: 'transparente' as const } : genre === 'texte-avec-espace' ? { ecart: 'espace' as const } : {}),

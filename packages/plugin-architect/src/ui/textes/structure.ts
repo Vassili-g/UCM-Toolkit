@@ -1,11 +1,24 @@
 /** Les textes de « À faire dans Figma » en mode Tokens, des corrections de structure (variables manquantes, crans, modes, scopes), et de leur application. */
 
+import type { ObjetDeVue } from '../lignesDuTableau';
+import { ARTICLES, nombreLisible, TEXTES_ARBRE } from './arbre';
 import { TEXTES } from './nomenclature';
 import { enListe as liste, GESTES_DE_STRUCTURE, INDICE_CRAN_SANS_SENS, SCOPES_DE_FIGMA, scopeDeFigma } from '@ucm-kit/core/controles';
 
 const variables = (nombre: number): string => (nombre === 1 ? '1 variable' : `${nombre} variables`);
 const corrections = (nombre: number): string => (nombre === 1 ? '1 correction' : `${nombre} corrections`);
 const listeOu = (mots: readonly string[]): string => (mots.length < 2 ? mots.join('') : `${mots.slice(0, -1).join(', ')} ou ${mots[mots.length - 1]}`);
+
+/** Le bouton dit le même objet que la puce de la vue qu'il ouvre (P60). Un compte cite son premier élément dans le nom accessible. */
+function voirDansLeTableau(objet: ObjetDeVue): { readonly libelle: string; readonly nomAccessible: string } {
+  if (!('nombre' in objet)) {
+    const libelle = `Voir ${ARTICLES[objet.sorte]}`;
+    return { libelle, nomAccessible: `${libelle} ${objet.nom} dans le tableau` };
+  }
+  const libelle = `Voir les ${TEXTES_ARBRE.puceDeVue(objet).nom}`;
+  const autres = objet.nombre - 1;
+  return { libelle, nomAccessible: `${libelle} dans le tableau : ${objet.premier} et ${nombreLisible(autres)} autre${autres > 1 ? 's' : ''}` };
+}
 
 /** « dans le mode clair », « dans les modes clair et sombre ». */
 const dansLesModes = (modes: readonly string[]): string => (modes.length === 1 ? `dans le mode ${modes[0]}` : `dans les modes ${modes.length < 2 ? modes.join('') : `${modes.slice(0, -1).join(', ')} et ${modes[modes.length - 1]}`}`);
@@ -298,7 +311,7 @@ export const TEXTES_STRUCTURE = {
   sesVoisines: 'Ses voisines',
   vise: ' vise ',
   et: ' et ',
-  ouvrirLaFiche: 'Ouvrir la fiche',
+  voirDansLeTableau,
   // Corrections de modes
   viserLaRampe: (mode: string): string => `Lier aux nuances ${mode} de cette palette`,
   attendLeCran: (mode: string, cran: string): string => `En ${mode}, il faut lier cette variable à la nuance ${cran} du groupe ${mode}.`,
@@ -364,7 +377,6 @@ export const TEXTES_STRUCTURE = {
     'journal-impossible': 'Le plugin n’a pas pu préparer l’annulation. Rien n’a été écrit.',
     'existe-divergente': 'Une variable de ce nom existe déjà avec d’autres liaisons.',
   } as Readonly<Record<string, string>>,
-  ouvrirLaFicheDe: (nom: string): string => `Ouvrir la fiche de ${nom}`,
   // Ignorer (Q6)
   ignorerPourLaPalette: 'Ignorer pour cette palette',
   ignorerDansLeFichier: 'Ignorer dans tout le fichier',

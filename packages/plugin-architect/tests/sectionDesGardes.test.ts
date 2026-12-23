@@ -35,7 +35,7 @@ function monter() {
   const racine = document.createElement('div');
   const panneau = monterLePanneauDesTokens({ racine, nomenclature: { questions: document.createElement('div'), renommages: document.createElement('div'), remises: document.createElement('div') }, auChangement() {} });
   const hotes = Object.fromEntries(GROUPES.map((groupe) => [groupe, panneau.hote(groupe)])) as Record<(typeof GROUPES)[number], HTMLElement>;
-  return { racine, panneau, aFaire: monterAFaire(hotes, panneau.ignores, () => {}, gestes) };
+  return { racine, panneau, aFaire: monterAFaire(hotes, panneau.ignores, null, gestes) };
 }
 
 test('la section Gardés montre chaque écart gardé avec la tête « Gardé tel quel » et la seule action « Ne plus garder »', () => {

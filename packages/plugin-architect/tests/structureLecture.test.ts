@@ -60,7 +60,6 @@ test('une variable absente dit pourquoi le plugin ne la crée pas', () => {
   assert.equal(texte(sansJumelle.phrase), 'Cette palette n’a pas `ring`. Aucune variable de cette palette n’est liée à une variable de brands ou utility.');
   assert.equal(sansJumelle.statut, 'Dans la fenêtre Variables, créez la variable ring');
   assert.deepEqual(sansJumelle.lieu, [{ chemin: 'theme/tertiary' }]);
-  assert.equal(sansJumelle.variable, null);
   assert.equal(texte(lire('prefixes-multiples').phrase), 'Cette palette n’a pas `ring`. Les variables de cette palette sont liées à plusieurs groupes de nuances.');
   const sansEcriture = lire('sans-ecriture');
   assert.equal(texte(sansEcriture.phrase), 'Cette palette n’a pas `ring`.');

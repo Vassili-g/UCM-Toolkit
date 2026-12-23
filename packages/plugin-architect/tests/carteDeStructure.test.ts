@@ -54,7 +54,7 @@ const lu = (constat: ConstatDeMessage) => lireLesConstats([constat], SANS_NOMS)[
 
 const A11 = constatDe('C82:variable-absente:theme|primary/surface/subtle', { genre: 'variable-absente', variable: 'surface/subtle', groupe: 'primary' });
 
-test('A11, un rôle absent d’une palette : gravité en tête, la palette dans Où, Ouvrir la fiche absent faute de variable, Ignorer rangé sous « ⋯ »', () => {
+test('A11, un rôle absent d’une palette : gravité en tête, la palette dans Où, Ignorer rangé sous « ⋯ »', () => {
   const carte = carteDeConstatDeStructure(lu(A11), { inactif: false, question: false });
   verifier(carte);
   assert.deepEqual(carte.tete, { gravite: 'corriger' });
@@ -212,7 +212,7 @@ function monterLaStructure(constats: readonly ConstatDeMessage[], corrections: r
   const nomenclature = { questions: element(), renommages: element(), remises: element() };
   const tokens = monterLePanneauDesTokens({ racine, nomenclature, auChangement() {} });
   const coquille = { pied: element(), tokens, renommages: () => SANS_RENOMMAGES } as unknown as Coquille;
-  const structure = monterStructure(coquille, { envoyer: (message) => envoyes.push(message), noms: SANS_NOMS, ouvrirLaFiche() {} });
+  const structure = monterStructure(coquille, { envoyer: (message) => envoyes.push(message), noms: SANS_NOMS });
   const lecture = { type: 'structure' as const, constats: [...constats], corrections: [...corrections], ignores: { constats: [], roles: [] } };
   structure.demander();
   structure.recevoir({ ...lecture, demande: 1 });

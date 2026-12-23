@@ -91,7 +91,7 @@ async function questionLue(m: ReturnType<typeof monde>) {
   return { constat, lu, carte: carteDeConstatDeStructure(lu, { inactif: false, question: true, horsUcm: true }) };
 }
 
-test('la carte de la question rend les textes de la maquette, dans Ombres, sans « Ouvrir la fiche »', async () => {
+test('la carte de la question rend les textes de la maquette, dans Ombres, sans autre action', async () => {
   const m = monde();
   const { constat, lu, carte } = await questionLue(m);
   assert.equal(m.horsDuGroupe().length, 1);
@@ -112,7 +112,7 @@ test('la carte se range dans Ombres et Choisir envoie la réponse cochée', asyn
   const { constat, lu } = await questionLue(m);
   const hotes = Object.fromEntries(GROUPES_DES_CARTES.map((groupe) => [groupe, document.createElement('div')])) as unknown as Parameters<typeof monterAFaire>[0];
   const envois: [string, string][] = [];
-  const aFaire = monterAFaire(hotes, document.createElement('div'), () => {}, {
+  const aFaire = monterAFaire(hotes, document.createElement('div'), null, {
     ignorerPourLaPalette() {}, ignorerDansLeFichier() {}, nePlusIgnorerLeConstat() {}, nePlusIgnorerLeRole() {},
     repondreAuLien: (id, choix) => envois.push([id, choix]),
   }, () => false, undefined, () => true);

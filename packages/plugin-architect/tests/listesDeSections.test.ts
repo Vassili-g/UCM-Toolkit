@@ -182,7 +182,7 @@ function monterLaStructure(constats: readonly Constat[], corrections: readonly C
   const racine = element();
   const tokens = monterLePanneauDesTokens({ racine, nomenclature: { questions: element(), renommages: element(), remises: element() }, auChangement() {} });
   const envoyes: DemandeDeStructure[] = [];
-  const structure = monterStructure({ pied: element(), tokens, renommages: () => SANS_RENOMMAGES } as unknown as Coquille, { envoyer: (message) => envoyes.push(message), noms: SANS_NOMS, ouvrirLaFiche() {} });
+  const structure = monterStructure({ pied: element(), tokens, renommages: () => SANS_RENOMMAGES } as unknown as Coquille, { envoyer: (message) => envoyes.push(message), noms: SANS_NOMS });
   structure.demander();
   structure.recevoir({ type: 'structure', demande: 1, constats: [...constats], corrections: [...corrections], ignores: { constats: [], roles: [] } });
   const section = (id: string): ElementDeTest => comme(comme(racine).querySelectorAll('.section-element').find((candidate) => candidate.dataset.element === id));

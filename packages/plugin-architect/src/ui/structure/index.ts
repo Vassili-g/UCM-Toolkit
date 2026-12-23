@@ -18,7 +18,7 @@ import { QUESTIONS } from '../tokens/panneau';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { TEXTES } from '../textes';
 import { monterLePied } from '../tokens/cochage';
-import { monterAFaire } from './aFaire';
+import { monterAFaire, type AccesAuTableau } from './aFaire';
 import { rendreLesMorceaux } from 'ucm-plugin-socle/src/ui/Morceaux';
 import { entreesDAliasAttendus, enMorceaux, grouperLesAliasAttendus } from './carte';
 import { creerHoteDeCartes } from '../virtualisation';
@@ -33,8 +33,8 @@ export interface OptionsDeStructure {
   readonly rangerLesRegles?: (regles: readonly RegleDAlias[]) => void;
   /** Le relevé courant, lu au moment du rendu : une variable se retrouve par sa clé ou par son nom entier. */
   readonly noms: Noms;
-  /** Montre une variable dans l'explorateur, fiche ouverte. */
-  readonly ouvrirLaFiche: (cle: string) => void;
+  /** Montre dans le tableau les variables d'une carte (P60) ; absent, aucune carte n'a de bouton. */
+  readonly tableau?: AccesAuTableau;
   /** Demande au sandbox les mesures du mode Tokens ; absent, le lien du rapport ne se monte pas. */
   readonly preparerLeRapport?: (auRetour: (mesures: string | null) => void) => void;
   readonly telecharger?: (nom: string, contenu: string, type: string) => void;
@@ -58,7 +58,7 @@ export interface Structure {
   recevoir(message: MessageDeStructure): void;
 }
 
-export function monterStructure(coquille: Coquille, { envoyer, rangerLesRegles, noms, ouvrirLaFiche, preparerLeRapport, telecharger, maintenant, apresLaStructure, surLesStyles, horsUcm, surLotDeVariables, horloge = () => globalThis.performance?.now() ?? Date.now() }: OptionsDeStructure): Structure {
+export function monterStructure(coquille: Coquille, { envoyer, rangerLesRegles, noms, tableau, preparerLeRapport, telecharger, maintenant, apresLaStructure, surLesStyles, horsUcm, surLotDeVariables, horloge = () => globalThis.performance?.now() ?? Date.now() }: OptionsDeStructure): Structure {
   const mesures = creerLesMesuresDuPanneau();
   let derniereStructure: Extract<MessageDeStructure, { type: 'structure' }> | null = null;
   const rapport = preparerLeRapport
@@ -111,10 +111,7 @@ export function monterStructure(coquille: Coquille, { envoyer, rangerLesRegles, 
   }
   const garderUnEcartDeJeu = (constat: string): void => demanderAvec(numero => ({ type: 'garder-un-ecart-de-jeu', demande: numero, constat }));
   const stylesEnDur = monterLesStylesEnDur({ textes: sousHote('textes'), ombres: sousHote('ombres') }, questionsSeules, { garder: garderUnEcart });
-  const aFaire = monterAFaire(hotesDAFaire, tokens.ignores, ({ nom, cle }) => {
-    const cible = cle ?? noms.cle(nom);
-    if (cible !== null) ouvrirLaFiche(cible);
-  }, {
+  const aFaire = monterAFaire(hotesDAFaire, tokens.ignores, tableau ?? null, {
     ignorerPourLaPalette: (constat, justification) => demanderAvec((numero) => ({ type: 'ignorer-constat-de-structure', demande: numero, constat, justification })),
     ignorerDansLeFichier: (role, justification) => demanderAvec((numero) => ({ type: 'ignorer-role', demande: numero, role, justification })),
     nePlusIgnorerLeConstat: (constat) => demanderAvec((numero) => ({ type: 'retablir-constat-de-structure', demande: numero, constat })),
@@ -181,7 +178,8 @@ export function monterStructure(coquille: Coquille, { envoyer, rangerLesRegles, 
   function rendre(): void {
     const constats = recu ? lireLesConstats(recu.constats, noms, true) : null;
     const questions = new Set(recu?.constats.filter(estUneQuestionDeStructure).map(({ id }) => id));
-    aFaire.poser(constats, recu ? { constats: lireLesConstats(recu.ignores.constats, noms), roles: recu.ignores.roles, gardes: [...lireLesConstats(recu.ignores.gardes ?? [], noms), ...lireLesStylesGardes(recu.ignores.gardes ?? [])] } : undefined, questions);
+    aFaire.poser(constats, recu ? { constats: lireLesConstats(recu.ignores.constats, noms), roles: recu.ignores.roles, gardes: [...lireLesConstats(recu.ignores.gardes ?? [], noms), ...lireLesStylesGardes(recu.ignores.gardes ?? [])] } : undefined, questions,
+      recu ? { constats: recu.constats, ignores: recu.ignores.constats, gardes: recu.ignores.gardes ?? [] } : undefined);
     stylesEnDur.poser(recu?.constats ?? []);
     surLesStyles?.(recu?.constats ?? []);
     corrections.poser(recu ? lireLesCorrections(recu.corrections, noms, recu.constats, true) : null);

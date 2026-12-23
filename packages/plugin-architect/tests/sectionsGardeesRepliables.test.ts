@@ -36,7 +36,7 @@ test('Composant, aucun gardé ne crée de section', () => {
 test('Structure, deux gardés repliés puis ouverts après lecture', () => {
   const racine = document.createElement('div');
   const hotes = Object.fromEntries(GROUPES.map(g => [g, document.createElement('div')])) as never;
-  const panneau = monterAFaire(hotes, racine, () => {}, { ignorerPourLaPalette() {}, ignorerDansLeFichier() {}, nePlusIgnorerLeConstat() {}, nePlusIgnorerLeRole() {} });
+  const panneau = monterAFaire(hotes, racine, null, { ignorerPourLaPalette() {}, ignorerDansLeFichier() {}, nePlusIgnorerLeConstat() {}, nePlusIgnorerLeRole() {} });
   const lus = lireLesConstats(gardes, { nom: () => null, cle: () => null });
   const poser = () => panneau.poser(lireLesConstats([constat('a1')], { nom: () => null, cle: () => null }), { constats: [], roles: [], gardes: lus });
   poser();

@@ -38,7 +38,7 @@ function ecran(liste = constats()) {
   const tokens = monterLePanneauDesTokens({ racine, nomenclature: { questions: element(), renommages: element(), remises: element() }, auChangement() {} });
   const envoyes: DemandeDeStructure[] = [];
   const structure = monterStructure({ pied: element(), tokens, renommages: () => SANS_RENOMMAGES } as unknown as Coquille,
-    { envoyer: message => envoyes.push(message), noms, ouvrirLaFiche() {}, horsUcm: () => true });
+    { envoyer: message => envoyes.push(message), noms, horsUcm: () => true });
   structure.demander();
   structure.recevoir({ type: 'structure', demande: 1, constats: liste, corrections: liste.flatMap(c => c.corrections ?? []), ignores: { constats: [], roles: [] } });
   envoyes.length = 0;

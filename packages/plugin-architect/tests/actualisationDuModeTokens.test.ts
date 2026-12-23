@@ -232,7 +232,7 @@ function chaine() {
     else if (message.type === 'bilan' || message.type === 'erreur') actualisation.recevoir('noms');
   });
   const structure = monterStructure(coquille, {
-    envoyer: (message) => envois.push(message as UiRequest), noms: { nom: () => null, cle: () => null }, ouvrirLaFiche: () => {},
+    envoyer: (message) => envois.push(message as UiRequest), noms: { nom: () => null, cle: () => null },
     apresLaStructure: () => actualisation.recevoir('structure'),
   });
   const app = creerApplication(etat, () => ({ rendre() {}, actualiser: (auDemarrage: boolean) => actualisation.commencer(!auDemarrage) }) as never);

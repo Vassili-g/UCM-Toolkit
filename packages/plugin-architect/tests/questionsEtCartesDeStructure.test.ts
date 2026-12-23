@@ -31,7 +31,7 @@ const unique = (constats: readonly Constat[]): ConstatAFaire => lireLesConstats(
 
 function monter(constats: readonly ConstatAFaire[]): Record<(typeof GROUPES)[number], HTMLElement> {
   const hotes = Object.fromEntries(GROUPES.map((groupe) => [groupe, document.createElement('div')])) as unknown as Record<(typeof GROUPES)[number], HTMLElement>;
-  monterAFaire(hotes, document.createElement('div'), () => {}, gestes).poser(constats);
+  monterAFaire(hotes, document.createElement('div'), null, gestes).poser(constats);
   return hotes;
 }
 
@@ -62,7 +62,6 @@ test('E4.1 : une palette partagée dessine un bouton et un encadré dans chaque 
   assert.equal(texte(lu.phrase), 'Texte des boutons et des encadrés de la palette secondary');
   assert.deepEqual(lu.choix, [{ libelle: 'Passer au texte blanc', dessin: 'blanc' }, { libelle: 'Passer au texte noir', dessin: 'noir' }]);
   assert.equal(lu.groupe, 'crans');
-  assert.equal(lu.variable, null);
   const carte = comme(monter([lu]).crans);
   assert.equal(carte.querySelectorAll('.carte-constat-apercu-bouton').length, 2, 'un bouton d’exemple par réponse');
   assert.deepEqual(carte.querySelectorAll('.carte-constat-reponse-texte').map((reponse) => reponse.textContent), ['Passer au texte blanc', 'Passer au texte noir']);

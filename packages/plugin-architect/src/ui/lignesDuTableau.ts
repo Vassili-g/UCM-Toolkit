@@ -212,7 +212,8 @@ export function resumeDeLaVue(etat: Etat, lignes: readonly LigneDuTableau[]): Re
 /** Ce que la vue montre, tel que la puce et l'annonce le nomment. */
 export type ObjetDeVue =
   | { readonly sorte: 'variable' | 'dossier' | 'collection'; readonly nom: string; readonly modes: readonly string[] }
-  | { readonly sorte: 'variables' | 'dossiers'; readonly nombre: number };
+  /** `premier` nomme la première variable, ou le premier dossier, que le compte réunit. */
+  | { readonly sorte: 'variables' | 'dossiers'; readonly nombre: number; readonly premier: string };
 
 export interface VueNommee {
   readonly objet: ObjetDeVue;
@@ -224,7 +225,7 @@ export interface VueNommee {
 export function nommerLaVue(designation: Designation, index: Index, segmentVide: string): VueNommee {
   const nomDesModes = (collection: string, modes: ReadonlySet<string>): string[] =>
     (index.collections.get(collection)?.modes ?? []).flatMap(({ id, nom }) => (modes.has(id) ? [nom] : []));
-  const nomDuLieu = (collection: string, groupe: readonly string[], modes: readonly string[]): ObjetDeVue => ({
+  const nomDuLieu = (collection: string, groupe: readonly string[], modes: readonly string[]): Extract<ObjetDeVue, { readonly nom: string }> => ({
     sorte: groupe.length === 0 ? 'collection' : 'dossier',
     nom: groupe.length === 0 ? index.collections.get(collection)?.nom ?? '' : groupe.map((segment) => segment || segmentVide).join('/'),
     modes: nomDesModes(collection, new Set(modes)),
@@ -240,13 +241,14 @@ export function nommerLaVue(designation: Designation, index: Index, segmentVide:
   }
   if (absentes.length === variables.length) {
     if (!liste) return { objet: nomDuLieu(collection, groupe, []), aCreer };
-    const dossiers = new Set(absentes.map((absente) => {
+    const dossiers = new Map(absentes.map((absente) => {
       const lieu = lieuDUneAbsente(index, absente);
-      return cleDeGroupe(lieu.collection, lieu.groupe);
+      return [cleDeGroupe(lieu.collection, lieu.groupe), lieu] as const;
     }));
-    return { objet: { sorte: 'dossiers', nombre: dossiers.size }, aCreer };
+    const [lieu] = dossiers.values();
+    return { objet: { sorte: 'dossiers', nombre: dossiers.size, premier: nomDuLieu(lieu.collection, lieu.groupe, []).nom }, aCreer };
   }
-  return { objet: { sorte: 'variables', nombre: variables.length }, aCreer };
+  return { objet: { sorte: 'variables', nombre: variables.length, premier: premiere.nom }, aCreer };
 }
 
 /**

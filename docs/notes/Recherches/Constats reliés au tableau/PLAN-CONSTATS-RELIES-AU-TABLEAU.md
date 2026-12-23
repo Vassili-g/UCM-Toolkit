@@ -156,7 +156,7 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
   - [ ] 5.4c Remplacer la recherche textuelle de « Voir les N variables » (E6). Garder la recherche `terme:` de la fiche d'un terme.
   - [ ] 5.4d Garder les noms verts des renommages cochés et leur lien vers la carte pendant une vue.
 - [ ] 5.5 `implementeur` Ajouter les états de galerie de la maquette et adapter les tests d'interface qui citent l'ancien bouton. Dépend de : 5.3, 5.4.
-  - Fichiers : `packages/plugin-architect/galerie/etats/structure.cjs`, `packages/plugin-architect/galerie/etats/nomenclature.cjs`, `packages/plugin-architect/tests/interface/structure.test.mjs`.
+  - Fichiers : `packages/plugin-architect/galerie/etats/structure.cjs`, `packages/plugin-architect/galerie/etats/styles.cjs`, `packages/plugin-architect/galerie/etats/nomenclature.cjs`, `packages/plugin-architect/tests/interface/structure.test.mjs`.
   - [ ] 5.5a Réparer les états de galerie qui n'arrivent jamais à « prêt » : `t-questions-de-structure`, `t-couches-groupees`, `t-variables-manquantes` et `t-integrite-a-faire` cliquent une croix de filtre absente à l'ouverture.
 
 ## 6. Vérifier et livrer

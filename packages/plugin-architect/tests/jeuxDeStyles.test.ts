@@ -161,7 +161,7 @@ test('D1 cliquer Garder sur la correction range le jeu dans Figma et retire sa c
   const tokens = monterLePanneauDesTokens({ racine, nomenclature: { questions: element(), renommages: element(), remises: element() }, auChangement() {} });
   const demandes: Promise<void>[] = [];
   const ecran = monterStructure({ pied: element(), tokens, renommages: () => SANS_RENOMMAGES } as unknown as import('../src/ui/nomenclature/coquille').Coquille, {
-    noms: { nom: () => null, cle: () => null }, ouvrirLaFiche() {}, horsUcm: () => true,
+    noms: { nom: () => null, cle: () => null }, horsUcm: () => true,
     envoyer: demande => { demandes.push(lecture.traiterLaStructure(demande, lecture.contexte)); },
   });
   ecran.demander();

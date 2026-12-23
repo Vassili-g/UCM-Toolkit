@@ -129,7 +129,7 @@ function monterLaStructure() {
   const racine = element();
   const tokens = monterLePanneauDesTokens({ racine, nomenclature: { questions: element(), renommages: element(), remises: element() }, auChangement() {} });
   const envoyes: DemandeDeStructure[] = [];
-  const structure = monterStructure({ pied: element(), tokens, renommages: () => SANS_RENOMMAGES } as unknown as Coquille, { envoyer: (message) => envoyes.push(message), noms: SANS_NOMS, ouvrirLaFiche() {} });
+  const structure = monterStructure({ pied: element(), tokens, renommages: () => SANS_RENOMMAGES } as unknown as Coquille, { envoyer: (message) => envoyes.push(message), noms: SANS_NOMS });
   tokens.poser({ bilan: bilans.rienAFaire, reglesRecues: 0 });
   structure.demander();
   return { racine: comme(racine), tokens, structure, envoyes, haut: comme(tokens.haut), pied: comme(tokens.pied) };

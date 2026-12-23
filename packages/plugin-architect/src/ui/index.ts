@@ -32,6 +32,7 @@ import { creerCalculateurDeNoms, estCalculDesNoms } from './nomenclature/calculD
 import { estReglesRecues } from './nomenclature/reglesRecues';
 import { creerActualisation, joindreLesReperes, texteDeLaLecture } from './tokens/actualisation';
 import { monterStructure } from './structure';
+import { creerLienVersLeTableau } from './tokens/lienVersLeTableau';
 import { rampeDeLaPalette, type Noms } from './structure/lecture';
 import { versSandbox } from './pont';
 import { installerSurvol } from './survol';
@@ -45,6 +46,7 @@ import { creerRegionParlee } from 'ucm-plugin-socle/src/ui/RegionParlee';
 const etat = etatInitial();
 let branchements: Branchements;
 const app = creerApplication(etat, () => branchements);
+const lienVersLeTableau = creerLienVersLeTableau(app);
 
 /** `index.html` déclare ce conteneur ; `tests/buildUi.test.ts` tient le gabarit. */
 const racine = document.getElementById('app') as HTMLElement;
@@ -177,7 +179,7 @@ nomenclature.coquille.abonner((message) => {
 });
 const structure = monterStructure(nomenclature.coquille, {
   surLotDeVariables: nomenclature.noterLeLotDeVariables,
-  envoyer: versSandbox, rangerLesRegles: (regles) => versSandbox({ type: 'ranger-regles-d-alias', regles }), noms, ouvrirLaFiche: (cle) => app.suivre(cle), preparerLeRapport: (auRetour) => app.preparerLeRapportDeTokens((mesures) => auRetour(mesures === null ? null : joindreLesReperes(mesures, actualisation.reperes()))),
+  envoyer: versSandbox, rangerLesRegles: (regles) => versSandbox({ type: 'ranger-regles-d-alias', regles }), noms, tableau: { lien: lienVersLeTableau, index: () => etat.index }, preparerLeRapport: (auRetour) => app.preparerLeRapportDeTokens((mesures) => auRetour(mesures === null ? null : joindreLesReperes(mesures, actualisation.reperes()))),
   horsUcm: () => estHorsUcm(etat.architecture),
   apresLaStructure: () => { actualisation.noter('structure-rendue'); actualisation.recevoir('structure'); },
 });
@@ -312,6 +314,7 @@ branchements = {
     if (demandees.has('pied') || demandees.has('barre')) rendrePied();
     poserLeFiltre();
     for (lieuSuivi of lieuxALire(etat)) bibliotheque.suivre();
+    lienVersLeTableau.apresRendu();
   },
   montrerDansLaTable: (variable) => table.montrer(variable),
   actualiser: (auDemarrage) => actualisation.commencer(!auDemarrage),

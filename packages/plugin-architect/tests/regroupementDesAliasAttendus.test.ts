@@ -37,7 +37,7 @@ function monterLesAlias(constats: readonly Constat[]) {
   const corrections = constats.flatMap((constat) => constat.corrections ?? []);
   const demandes: string[] = [];
   const hotes = Object.fromEntries(GROUPES_DES_CARTES.map((groupe) => [groupe, document.createElement('div')])) as unknown as Parameters<typeof monterAFaire>[0];
-  const aFaire = monterAFaire(hotes, document.createElement('div'), () => {}, {
+  const aFaire = monterAFaire(hotes, document.createElement('div'), null, {
     ignorerPourLaPalette() {}, ignorerDansLeFichier() {}, nePlusIgnorerLeConstat() {}, nePlusIgnorerLeRole() {}, garderUnEcart: (id) => demandes.push(id),
   }, () => false, undefined, () => true, true);
   const montees = monterLesCorrections({

@@ -74,7 +74,7 @@ async function monter(b: ReturnType<typeof fichier>) {
     demandes.push(demande.type === 'ranger-regles-d-alias' ? traiter(demande, lecture.contexte) : lecture.traiterLaStructure(demande as never, lecture.contexte));
   };
   const ecran = monterStructure({ pied: element(), tokens, renommages: () => SANS_RENOMMAGES } as unknown as import('../src/ui/nomenclature/coquille').Coquille, {
-    noms: NOMS, ouvrirLaFiche() {}, horsUcm: () => true,
+    noms: NOMS, horsUcm: () => true,
     envoyer: porter,
     rangerLesRegles: (regles) => porter({ type: 'ranger-regles-d-alias', regles }),
   });

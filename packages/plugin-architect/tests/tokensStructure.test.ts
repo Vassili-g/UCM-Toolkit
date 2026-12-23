@@ -144,7 +144,7 @@ const cartesDe = (hote: HTMLElement): ElementDeTest[] => comme(hote).querySelect
 
 test('chaque carte À faire se pose dans le conteneur de son groupe, avec Ignorer sous « ⋯ »', () => {
   const hotes = Object.fromEntries(GROUPES.map((groupe) => [groupe, element()])) as Record<(typeof GROUPES)[number], HTMLElement>;
-  const aFaire = monterAFaire(hotes, element(), () => {}, gestes);
+  const aFaire = monterAFaire(hotes, element(), null, gestes);
   const constats = lireLesConstats([...integrite.aFaire, ...integrite.sansEcriture], SANS_NOMS);
   aFaire.poser(constats);
   let total = 0;
@@ -182,7 +182,7 @@ test('les ignorés ferment la liste de Tout, sous leur intertitre, et se retiren
   const nomenclature = { questions: element(), renommages: element(), remises: element() };
   const panneau = monterLePanneauDesTokens({ racine, nomenclature, auChangement() {} });
   const hotes = Object.fromEntries(GROUPES.map((groupe) => [groupe, panneau.hote(groupe)])) as Record<(typeof GROUPES)[number], HTMLElement>;
-  const aFaire = monterAFaire(hotes, panneau.ignores, () => {}, gestes);
+  const aFaire = monterAFaire(hotes, panneau.ignores, null, gestes);
   const constats = lireLesConstats(integrite.sansEcriture, SANS_NOMS);
   aFaire.poser(constats.slice(1), { constats: constats.slice(0, 1), roles: ['surface/subtle'] });
   panneau.poser({ bilan: bilans.rienAFaire, reglesRecues: 0 });

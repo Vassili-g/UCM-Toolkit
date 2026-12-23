@@ -8,7 +8,7 @@ export function monterLePanneauAFaire() {
   const bloc = () => document.createElement('div');
   const panneau = monterLePanneauDesTokens({ racine: bloc(), nomenclature: { questions: bloc(), renommages: bloc(), remises: bloc() }, auChangement() {} });
   const hotes = Object.fromEntries(GROUPES.map((groupe) => [groupe, panneau.hote(groupe)])) as Parameters<typeof monterAFaire>[0];
-  const aFaire = monterAFaire(hotes, panneau.ignores, () => {}, {
+  const aFaire = monterAFaire(hotes, panneau.ignores, null, {
     ignorerPourLaPalette() {}, ignorerDansLeFichier() {}, nePlusIgnorerLeConstat() {}, nePlusIgnorerLeRole() {}, nePlusGarderUnEcart: (id) => demandes.push(id),
   });
   return { aFaire, panneau, demandes };

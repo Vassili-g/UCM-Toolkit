@@ -426,7 +426,7 @@ function monterLaStructureAvecUnPont() {
     abonner: () => () => {},
   };
   const envoyes: DemandeDeStructure[] = [];
-  monterStructure({ pied: element(), tokens, renommages: () => pont } as unknown as Coquille, { envoyer: (message) => envoyes.push(message), noms: SANS_NOMS, ouvrirLaFiche() {} });
+  monterStructure({ pied: element(), tokens, renommages: () => pont } as unknown as Coquille, { envoyer: (message) => envoyes.push(message), noms: SANS_NOMS });
   return { suites, envoyes, appliquer: comme(tokens.pied) };
 }
 

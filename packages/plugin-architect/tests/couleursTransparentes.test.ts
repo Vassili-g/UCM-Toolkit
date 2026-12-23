@@ -31,7 +31,7 @@ test('sans déclaration, Garder range dans le document et Ne plus garder ramène
   const retour = await b.lire({ type: 'ne-plus-garder-un-ecart', demande: 4, constat: carte.id });
   assert.ok(retour.constats.some(c => c.id === carte.id));
 });
-test('Valeurs paraît avec la carte, sa phrase, son geste et ses deux boutons', async () => {
+test('Valeurs paraît avec la carte, sa phrase, son geste et son bouton', async () => {
   const b = await banc();
   const options = { nomenclature: null, corrections: [], noms, partielle: false, horsUcm: true };
   assert.ok(lireLesCategories({ ...options, constats: b.premiere.constats }).some(c => c.id === 'valeurs'));
@@ -40,5 +40,5 @@ test('Valeurs paraît avec la carte, sa phrase, son geste et ses deux boutons', 
   const carte = carteDeConstatDeStructure(lue, { inactif: false, question: false, horsUcm: true });
   assert.match(JSON.stringify(carte), /Cette couleur est transparente dans les quatre modes/);
   assert.match(JSON.stringify(carte), /Donnez-lui une opacité/);
-  assert.deepEqual(carte.actions!.map(a => a.libelle), ['Garder cette couleur', 'Ouvrir la fiche']);
+  assert.deepEqual(carte.actions!.map(a => a.libelle), ['Garder cette couleur']);
 });

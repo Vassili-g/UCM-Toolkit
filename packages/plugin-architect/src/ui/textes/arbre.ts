@@ -3,12 +3,13 @@ import type { TypeDeVariable } from '../../modele';
 import type { ObjetDeVue, ResumeDeVue } from '../lignesDuTableau';
 import type { OrigineDuMode, StatutDeResolution } from '../../resolution';
 
-const nombreLisible = (nombre: number): string => String(Math.trunc(nombre)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+export const nombreLisible = (nombre: number): string => String(Math.trunc(nombre)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
 
 const variables = (nombre: number): string => `${nombreLisible(nombre)} variable${nombre > 1 ? 's' : ''}`;
 const enumerer = (noms: readonly string[]): string => (noms.length < 2 ? noms.join('') : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`);
 const enModes = (modes: readonly string[]): string => (modes.length === 0 ? '' : `, en ${enumerer(modes)}`);
-const ARTICLES = { variable: 'la variable', dossier: 'le dossier', collection: 'la collection' } as const;
+/** Le nom d'un objet de vue avec son article : l'annonce et le bouton d'une carte le disent. */
+export const ARTICLES = { variable: 'la variable', dossier: 'le dossier', collection: 'la collection' } as const;
 
 /** La puce d'une vue : `type` en gris, `nom` en gras. Un compte n'a pas de partie grise. */
 function puceDeVue(objet: ObjetDeVue): { readonly type: string; readonly nom: string } {

@@ -56,7 +56,7 @@ for (const sorte of ['A', 'B', 'C'] as const) for (const changee of [false, true
   const hote = () => document.createElement('div');
   const tokens = monterLePanneauDesTokens({ racine: hote(), nomenclature: { questions: hote(), renommages: hote(), remises: hote() }, auChangement() {} });
   const structure = monterStructure({ pied: hote(), tokens, renommages: () => SANS_RENOMMAGES } as unknown as Coquille,
-    { envoyer: m => envoyes.push(m), noms: { nom: cle => cat.variables.find(v => v.cle === cle)?.nom ?? null, cle: () => null }, ouvrirLaFiche() {}, horsUcm: () => true });
+    { envoyer: m => envoyes.push(m), noms: { nom: cle => cat.variables.find(v => v.cle === cle)?.nom ?? null, cle: () => null }, horsUcm: () => true });
   structure.demander();
   structure.recevoir(lecture);
   const avant = structuredClone(atelier.variable('V:x')!.valuesByMode!['S:u']);

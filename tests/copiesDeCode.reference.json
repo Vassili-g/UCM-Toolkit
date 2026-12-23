@@ -927,16 +927,15 @@
     "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
-    "empreinte": "41d0520f60b3",
+    "empreinte": "15c101858871",
     "fichiers": [
       "packages/plugin-architect/tests/echecsIgnoresEtAliasDeStructure.test.ts",
       "packages/plugin-architect/tests/fusionDeVariablesEcran.test.ts"
     ],
-    "lignes": 6,
-    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
+    "lignes": 6
   },
   {
-    "empreinte": "b6dfbe19ab46",
+    "empreinte": "41d0520f60b3",
     "fichiers": [
       "packages/plugin-architect/tests/echecsIgnoresEtAliasDeStructure.test.ts",
       "packages/plugin-architect/tests/fusionDeVariablesEcran.test.ts"

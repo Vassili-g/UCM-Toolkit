@@ -365,7 +365,7 @@ test('la structure mesure la taille de releve et de structure et le rendu, et mo
   const telechargements: Array<{ contenu: string }> = [];
   let tic = 0;
   const structure = monterStructure(coquille as never, {
-    envoyer: (message) => envoyes.push(message as never), noms: { nom: () => null, cle: () => null }, ouvrirLaFiche() {},
+    envoyer: (message) => envoyes.push(message as never), noms: { nom: () => null, cle: () => null },
     preparerLeRapport: (auRetour) => demandes.push(auRetour), telecharger: (_nom, contenu) => telechargements.push({ contenu }), horloge: () => (tic += 5),
   });
   const lien = comme(pied.querySelector('.pied-rapport'));
