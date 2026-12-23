@@ -14,11 +14,11 @@ La [recherche](./RECHERCHE-DEMARRAGE-DES-PLUGINS.md) porte les mesures, les caus
 
 ## 3. UCM Architect
 
-- [ ] 3.1 Demander les variables du fichier dès le lancement, convertir par tranches et annoncer le compte. Fichiers : `src/code.ts`, `src/lecture.ts`, `src/sandbox/arbre.ts`. Dépend de : 1.1.
-- [ ] 3.2 Rendre un premier relevé avec les seules variables du fichier, et montrer l'arbre et le tableau dessus. Fichiers : `src/lecture.ts`, `src/modele.ts`, `src/ui/index.ts`, `src/ui/table.ts`. Critère : les constats ne partent que sur le relevé complet. Dépend de : 3.1.
-- [ ] 3.3 Poser l'écran de chargement partagé à l'ouverture. Fichiers : `src/ui/index.ts`, `scripts/build-ui-js.cjs`. Dépend de : 3.2.
+- [x] 3.1 (461d226e2) Demander les variables du fichier dès le lancement, convertir par tranches et annoncer le compte. Fichiers : `src/code.ts`, `src/lecture.ts`, `src/sandbox/arbre.ts`. Dépend de : 1.1.
+- [x] 3.2 (461d226e2) Rendre un premier relevé avec les seules variables du fichier, et montrer l'arbre et le tableau dessus. Fichiers : `src/lecture.ts`, `src/modele.ts`, `src/ui/index.ts`, `src/ui/table.ts`. Critère : les constats ne partent que sur le relevé complet. Dépend de : 3.1.
+- [x] 3.3 (461d226e2) Poser l'écran de chargement partagé à l'ouverture. Fichiers : `src/ui/index.ts`, `scripts/build-ui-js.cjs`. Dépend de : 3.2.
 
 ## 4. Mesure et recette
 
-- [ ] 4.1 Écrire à chaque ouverture la ligne `[ucm:demarrage]` dans la console : l'interface prête, les premières données et la fin de la lecture, en millisecondes depuis le lancement. Dépend de : 2.3, 3.3.
+- [x] 4.1 (461d226e2) Écrire à chaque ouverture la ligne `[ucm:demarrage]` dans la console : l'interface prête, les premières données et la fin de la lecture, en millisecondes depuis le lancement. Dépend de : 2.3, 3.3.
 - [ ] 4.2 Le mainteneur ouvre les deux plugins dans Figma sur son plus gros fichier et donne les deux lignes. Dépend de : 4.1.
