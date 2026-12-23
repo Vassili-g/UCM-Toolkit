@@ -31,9 +31,21 @@ function copierChamps(source: object, champs: readonly string[]): Record<string,
   }
   return resultat;
 }
-function copierCollection(collection: VariableCollection): VariableCollection {
+/** Les copies déjà détachées de Figma : `lireLesVariables` copie en lisant, et l'instantané les reprend sans les copier de nouveau. */
+const detachees = new WeakSet<object>();
+
+export function copierLaVariable(variable: Variable): Variable {
+  if (detachees.has(variable)) return variable;
+  const copie = copierChamps(variable, CHAMPS_VARIABLE);
+  detachees.add(copie);
+  return copie as unknown as Variable;
+}
+
+export function copierCollection(collection: VariableCollection): VariableCollection {
+  if (detachees.has(collection)) return collection;
   const copie = copierChamps(collection, CHAMPS_COLLECTION);
   if (copie.isExtension === true) Object.assign(copie, copierChamps(collection, CHAMPS_EXTENSION));
+  detachees.add(copie);
   return copie as unknown as VariableCollection;
 }
 
@@ -78,8 +90,8 @@ export function instantaneDeLaLecture(lecture: LectureDesVariables): LectureDesV
   return {
     collections: lecture.collections.map(copierCollection),
     collectionsDistantes: lecture.collectionsDistantes.map(copierCollection),
-    variables: lecture.variables.map((v) => copierChamps(v, CHAMPS_VARIABLE) as unknown as Variable),
-    variablesDistantes: lecture.variablesDistantes.map((v) => copierChamps(v, CHAMPS_VARIABLE) as unknown as Variable),
+    variables: lecture.variables.map(copierLaVariable),
+    variablesDistantes: lecture.variablesDistantes.map(copierLaVariable),
     document: copieJson(lecture.document),
     ...(lecture.structure === undefined ? {} : { structure: lecture.structure }),
     liaisonsDesTextStyles: {

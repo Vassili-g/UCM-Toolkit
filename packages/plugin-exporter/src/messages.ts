@@ -112,6 +112,8 @@ export type UiRequest =
    * rien ; la publication consomme ce qu'elle a produit.
    */
   | { type: 'ui-ready' }
+  /** L'écran de chargement vient de céder à la première vue. */
+  | { type: 'premiere-vue' }
   | { type: 'regard' }
   | { type: 'mode'; mode: Mode }
   | { type: 'actualiser' }
@@ -285,6 +287,10 @@ export type PluginMessage =
   | { type: 'collections'; releve: ReleveDesCollections }
   /** Une copie sérialisée par génération ; le Worker relève les collections et rapproche le choix résolu. */
   | ({ type: 'lecture-tokens' } & LectureDuModeTokens)
+  /** La fin de la lecture du dépôt après une `lecture-tokens` provisoire : le choix se résout de nouveau, sans renvoyer les variables. */
+  | ({ type: 'depot-des-tokens' } & Omit<LectureDuModeTokens, 'instantane' | 'provisoire'>)
+  /** L'étape de la lecture du mode Tokens, que l'écran de chargement et la carte en attente montrent. `total` à 0 : nombre inconnu. */
+  | { type: 'avancement-de-la-lecture'; phase: PhaseDeLecture; fait: number; total: number }
   | { type: 'verification-tokens'; operation: number; generation: number; empreinte: string | null; choix: SelectionDeTokens | null }
   | { type: 'contrats-tokens'; generation: number; contrats?: ContratsCitantLesTokens }
   /**
@@ -392,6 +398,8 @@ export type RequeteDeTokens =
   | ({ type: 'lecture'; instantane: LecturePourTransfert; depot: DepotDuCalcul; envoi: EnvoiRange | null; contrats?: ContratsCitantLesTokens; choix?: SelectionDeTokens | null } & IdentiteDeCalcul)
   /** La fin de la recherche des contrats : les changements du dernier contenu se redessinent sans le reconstruire. */
   | ({ type: 'contrats'; contrats?: ContratsCitantLesTokens } & IdentiteDeCalcul)
+  /** Le dépôt lu après les variables : la lecture gardée le reçoit et rapproche le choix résolu, sans relever de nouveau les collections. */
+  | ({ type: 'depot'; depot: DepotDuCalcul; envoi: EnvoiRange | null; choix: SelectionDeTokens | null } & IdentiteDeCalcul)
   | ({ type: 'vue'; choix: EtatDuChoix } & IdentiteDeCalcul)
   | ({ type: 'contenu'; choix: EtatDuChoix } & IdentiteDeCalcul)
   /** Le verdict de Publier sur la lecture gardée, avec l'empreinte que le pied affichait. */
@@ -408,15 +416,19 @@ export type ResultatDeCalculDeTokens =
   | { type: 'perimee' }
   | { type: 'echec' };
 
+export type PhaseDeLecture = 'variables' | 'libraries' | 'collections';
+
 export type LectureDuModeTokens = Omit<Extract<RequeteDeTokens, { type: 'lecture' }>, 'type' | 'demande' | 'choix'> & {
   choix: SelectionDeTokens | null;
   source: SourceDuChoix;
   nonLu: boolean;
   publication: SelectionDeTokens | null;
+  /** Vrai quand le dépôt se lit encore : les collections s'affichent, cases et Publier grisés, jusqu'à `depot-des-tokens`. */
+  provisoire?: true;
 };
 
 /** Le sandbox possède déjà la copie de cette génération ; le repli ne la retransmet pas. */
-export type CalculDeTokensEnRepli = Exclude<RequeteDeTokens, { type: 'lecture' }> | ({ type: 'lecture' } & IdentiteDeCalcul);
+export type CalculDeTokensEnRepli = Exclude<RequeteDeTokens, { type: 'lecture' | 'depot' }> | ({ type: 'lecture' } & IdentiteDeCalcul);
 export type ReponseDuCalculDeTokens = ResultatDeCalculDeTokens & IdentiteDeCalcul;
 
 /** Les heures du Worker, en millisecondes d'horloge : réception de la requête, début et fin du calcul. */

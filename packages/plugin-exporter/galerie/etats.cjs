@@ -180,7 +180,7 @@ const changementsDe = (reste) => ({ message: { type: 'changements', changements:
 const contenuSans = (depot) => ({ message: { ...CONTENU_CONSTRUIT.message, depot, verdict: null } });
 /**
  * Ce que le circuit rend après `collections` et `choix` : le contenu construit, puis les changements, absents sans base. Sans ces deux
- * messages, la carte des tokens garde son attente (`CarteTokens.reveler`) : un état qui montre la carte les porte.
+ * messages ni `vue-du-choix`, la carte des tokens garde son attente (`CarteTokens.reveler`) : un état qui montre la carte les porte.
  */
 const LECTURE_ENTIERE = [CONTENU_CONSTRUIT, { message: { type: 'changements', changements: null } }];
 const lectureDeGalerie = (presente) => ({
@@ -440,11 +440,12 @@ const ETATS = [
   {
     id: 'ouverture-chargement',
     titre: 'Ouverture, chargement',
-    quand: 'Le plugin vient de s’ouvrir en mode Tokens : le sandbox a annoncé le mode, les réglages et les collections, et la première lecture entière n’est pas finie.',
-    regarder: 'Le logo de l’Exporter, en gris, au centre de la fenêtre, sans texte, ni barre, ni pied. Les trois grands faisceaux s’allument l’un après l’autre vers le foyer, les faisceaux intérieurs les suivent, puis le foyer pulse, en boucle de 1,6 s. La capture prend l’image à 2,5 s : une phase où les faisceaux sont encore atténués. Le contenu n’arrive jamais dans cet état : l’écran reste jusqu’au premier contenu construit.',
+    quand: 'Le plugin vient de s’ouvrir en mode Tokens : le sandbox a annoncé le mode et les réglages, et il lit les variables du fichier.',
+    regarder: 'Le logo de l’Exporter, en gris, au centre de la fenêtre, puis « Lecture des variables du fichier, 1 240 sur 3 211 » et sa jauge aux deux cinquièmes, sans barre ni pied. Les trois grands faisceaux s’allument l’un après l’autre vers le foyer, les faisceaux intérieurs les suivent, puis le foyer pulse, en boucle de 1,6 s. La capture prend l’image à 2,5 s : une phase où les faisceaux sont encore atténués. Les cartes n’arrivent jamais dans cet état : l’écran reste jusqu’à la première vue du choix.',
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
+      { message: { type: 'avancement-de-la-lecture', phase: 'variables', fait: 1240, total: 3211 } },
     ],
   },
   {
@@ -1882,7 +1883,9 @@ const ecransDesCollections = [
     { message: { type: 'reponse-tokens-repli', reponse: { type: 'lue', demande: 1, generation: 1, releve: COLLECTIONS_PRESENTES, etat: choixInitialDesCollections } } },
     { message: { type: 'contrats-tokens', generation: 1, contrats: { etat: 'lu', parToken: {} } } },
     { message: { type: 'verification-tokens', generation: 1, operation: 1, empreinte: null, choix: null } },
+    { message: { type: 'depot-des-tokens', generation: 1, depot: { etat: 'local' }, envoi: null, choix: null, source: 'defaut', nonLu: false, publication: null } },
   ]],
+  ['tokens-depot-en-lecture', 'Collections affichées, dépôt en cours de lecture', choixInitialDesCollections, {}, COLLECTIONS_PRESENTES, [vueDuChoix({})]],
   ['tokens-fichiers-envoyes', 'Fichiers envoyés, carte dépliée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}),
     contenuAvecSorties(sortiesDeGalerie()), { message: { type: 'changements', changements: null } }, DEPLIER_LES_FICHIERS]],
   ['tokens-fichiers-modifies', 'Fichiers modifiés depuis la dernière publication', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}),
@@ -1982,7 +1985,7 @@ const REGARDER_LES_TOKENS = {
 };
 for (const [id, titre, etat, options = {}, releve = COLLECTIONS_PRESENTES, vues = []] of ecransDesCollections) {
   const avecContrats = id.startsWith('tokens-changements-contrats-');
-  const surDepot = avecContrats || id.startsWith('tokens-fichiers-') || id.startsWith('reglages-fichiers-') || id.startsWith('pied-connexion-') || ['tokens-ouverture-depot', 'tokens-publication-faite', 'tokens-bloquant-dans-sa-collection', 'tokens-tiroir-destinations', 'tokens-tiroir-gestion', 'tokens-reglages'].includes(id);
+  const surDepot = avecContrats || id === 'tokens-depot-en-lecture' || id.startsWith('tokens-fichiers-') || id.startsWith('reglages-fichiers-') || id.startsWith('pied-connexion-') || ['tokens-ouverture-depot', 'tokens-publication-faite', 'tokens-bloquant-dans-sa-collection', 'tokens-tiroir-destinations', 'tokens-tiroir-gestion', 'tokens-reglages'].includes(id);
   const enLocal = id === 'tokens-telechargement-fait';
   const ecran = {
     id, titre, forge: surDepot ? 'github' : (enLocal ? 'mixte' : 'aucune'), ...(enLocal ? { forgeActive: 'github' } : {}), quand: titre, regarder: ECRANS_DES_STYLES.find(e => e[0] === id)?.[5] ?? REGARDER_LES_TOKENS[id] ?? 'Les cartes, leurs lignes grises, les alertes et le compte du pied.', existe: true,
@@ -1991,7 +1994,7 @@ for (const [id, titre, etat, options = {}, releve = COLLECTIONS_PRESENTES, vues 
       ...(enLocal ? exportLocal(['github'], 'github') : []),
       { message: { type: 'collections', releve } },
       { message: { type: 'choix', etat, source: 'poste', nonLu: false, ...options } },
-      ...(etat.collections.some(c => c.exportee) || id === 'pied-aucune-collection' ? [contenuSans(id === 'pied-depot-non-lu' ? 'non-lu' : 'local')] : []),
+      ...(id !== 'tokens-depot-en-lecture' && etat.collections.some(c => c.exportee) || id === 'pied-aucune-collection' ? [contenuSans(id === 'pied-depot-non-lu' ? 'non-lu' : 'local')] : []),
       ...vues,
       ...(id === 'tokens-axe-declare' ? [{ message: { type: 'depot', resume: null, ligne: null, repli: null, modes: { theme: 'data-theme' } } }] : []),
       ...(['tokens-collection-depliee', 'tokens-dossier-cite', 'tokens-axe-declare'].includes(id)

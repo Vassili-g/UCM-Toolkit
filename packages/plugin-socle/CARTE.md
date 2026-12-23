@@ -39,6 +39,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 
 ## src/
 - fenetre.ts : taille bornée de la fenêtre, rangée dans clientStorage
+- traceDuDemarrage.ts : `ouvrirLaTraceDuDemarrage`, la ligne `[ucm:demarrage]` de la console : le temps de chaque étape de l'ouverture depuis le lancement du code
 - clientDeTravailleur.ts : le client d'un Worker de l'interface, que le plugin pilote par un `ProtocoleDeTravailleur` (messages, rapprochement des réponses, règle de remplacement, repli) : Worker lancé depuis un `Blob` (`travailleurDepuisSource`), né au montage (`demarrer`), délai de démarrage de 5 s, requêtes numérotées, réponse périmée ignorée, jeté et replié (`indisponible`, `demarrage`, `echec`) sans relance dans la session ; tests/clientDeTravailleur.test.ts
 - fileDeTravailleur.ts : la file d'un Worker de calcul, côté Worker : une requête à la fois, la suivante choisie par le plugin, les requêtes remplacées retirées sans réponse, le service différé pour que les requêtes arrivées entre-temps rejoignent la file ; tests des Workers d'Architect et de l'Exporter
 - inventaireDeNoms.ts : acquisition de l'inventaire depuis Figma : ports de lecture, lecture par lots, lecture du suivi de Palettes ; forme de l'inventaire et protection sont dans `@ucm-kit/core/nommage`
@@ -148,6 +149,8 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - DetailReplie.ts : réponse repliée, ouverte par le chevron du socle
 - EtatVide.ts : `creerEtatVide` (`.vc-vide`, texte centré et pictogramme `vide` facultatif)
 - Jauge.ts : `creerJauge` (`.jauge`, `role="progressbar"` ; `valeur` de 0 à 1, `null` pour le mode indéterminé)
+- EcranDeChargement.ts : `createEcranDeChargement`, l'écran de l'ouverture d'un plugin : logo de la marque passé par le plugin et animé par la feuille (`data-logo`), étape, compte et jauge (`suivre`), sortie par un fondu ou sans fondu avant 120 ms (`terminer`) ; tests/ecranDeChargement.test.ts
+- nombreLisible.ts : un entier avec une espace insécable entre les milliers
 - PressePapiers.ts : `copierTexte` et `copierAvecRepli`, la copie dans le presse-papiers de tous les plugins (`navigator.clipboard`, puis zone de texte et `execCommand`)
 - Filtre.ts : puce de filtre et recherche active
 - Signe.ts : la tuile d'un signe de `SIGNES` (kit) : taille 14, 16 ou 24 px, gris ou dans la teinte de sa famille, valeur de couleur de token dans la tuile ; `creerSvgDuSigne` pose le SVG d'un signe par `createElementNS`, `creerGlyphe` et `glypheDe` donnent les caractères des glyphes de la famille `interface`

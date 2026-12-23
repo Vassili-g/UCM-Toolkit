@@ -38,7 +38,8 @@ for (const immediat of [false, true]) {
         return { element: element(), mettreAJour(etat: { actualiser: boolean }) { actualisationVisible = etat.actualiser; } };
       } },
       'ucm-plugin-socle/src/ui/EnTete': {},
-      './components/EcranDeChargement': { createEcranDeChargement: () => ({ element: element(), terminer() {} }) },
+      'ucm-plugin-socle/src/ui/EcranDeChargement': { createEcranDeChargement: () => ({ element: element(), suivre() {}, terminer() {} }) },
+      '../../../../docs/marque/logos/ucm-exporter.svg': '',
       './components/ConfigurationPage': { createConfigurationPage: () => ({ element: element(), afficherVersion() {}, acceptRemoteSettings() {}, fermer: element() }) },
       './components/ListeDesDepots': { createListeDesDepots: () => ({
         destination: element(), gestion: element(), nouvelAjout() {}, vueParDefaut: () => 'ajout', accepterReglages() {},
@@ -54,7 +55,7 @@ for (const immediat of [false, true]) {
           return { element: element(), mettreAJour() {}, poserLaDestination() {}, geler() {}, montrerLaVue() {}, tiroirOuvert: () => false, fermerLeTiroir() {}, bouton: () => null };
         },
       },
-      './textes': { TEXTES: { enTete: { configuration: 'Configuration' } } },
+      './textes': { TEXTES: { enTete: { configuration: 'Configuration' }, chargement: { jauge: 'Avancement', selection: 'Lecture…' } } },
       'ucm-plugin-socle/src/ui/ResizeGrip': { createResizeGrip: element },
       './pont': { versSandbox: (message: unknown) => {
         envois.push(message);

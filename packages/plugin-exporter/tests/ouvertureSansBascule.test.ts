@@ -31,7 +31,8 @@ const LECTURE: Message[] = [
   { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [], aVerifier: [] },
   { type: 'changements', changements: null },
 ];
-const CONTENU = 'contenu-construit';
+/** Le message qui montre les cartes : le contenu construit rend ensuite leurs cases. */
+const VUE = 'vue-du-choix';
 
 /**
  * Les vues que le designer voit : aucune tant que l'interface n'est pas montée dans la fenêtre, ni tant que l'écran de chargement
@@ -62,14 +63,14 @@ test('mode seul ne monte rien : ni la vue Composant ni la vue Tokens ne paraisse
   assert.deepEqual(vuesVisibles(t), []);
 });
 
-test('ouverture en mode Tokens : la première vue visible est Tokens, au premier contenu construit ; Composant n’apparaît à aucun moment', () => {
+test('ouverture en mode Tokens : la première vue visible est Tokens, à la première vue du choix ; Composant n’apparaît à aucun moment', () => {
   const t = monter('tokens');
   const histoire = rejouer(t, [t.reglages(true), ...LECTURE]);
   assert.deepEqual(histoire.slice(0, 2), [{ apres: 'mode', vues: [] }, { apres: 'settings', vues: [] }]);
-  let contenuRecu = false;
+  let vueRecue = false;
   for (const { apres, vues } of histoire.slice(1)) {
-    contenuRecu ||= apres === CONTENU;
-    assert.deepEqual(vues, contenuRecu ? ['tokens'] : [], `après ${apres}`);
+    vueRecue ||= apres === VUE;
+    assert.deepEqual(vues, vueRecue ? ['tokens'] : [], `après ${apres}`);
   }
   assert.deepEqual(histoire.at(-1)?.vues, ['tokens']);
 });
@@ -92,20 +93,17 @@ test('des réglages illisibles montent la vue Composant plutôt qu’une fenêtr
   assert.deepEqual(vuesVisibles(t), ['composant']);
 });
 
-test('la carte Tokens garde son attente jusqu’à contenu-construit, puis montre tout d’un coup', () => {
+test('la carte Tokens garde son attente jusqu’à vue-du-choix, puis montre ses cartes d’un coup', () => {
   const t = monter('tokens');
   t.recevoir(t.reglages(true));
   assert.equal(sujet(t).hidden, false, 'l’attente est la ligne de lecture de la carte');
-  for (const message of LECTURE) {
-    const dernier = message.type === CONTENU;
-    if (dernier) assert.equal(liste(t).hidden, true, 'les cartes restent cachées jusqu’au contenu construit');
+  for (const message of LECTURE.slice(0, 2)) {
     t.recevoir(message);
-    if (!dernier && message.type !== 'changements') {
-      assert.equal(liste(t).hidden, true, `après ${message.type}`);
-      assert.equal(sujet(t).hidden, false, `après ${message.type}`);
-      assert.equal(apparait(t), false, `après ${message.type}`);
-    }
+    assert.equal(liste(t).hidden, true, `après ${message.type}`);
+    assert.equal(sujet(t).hidden, false, `après ${message.type}`);
+    assert.equal(apparait(t), false, `après ${message.type}`);
   }
+  t.recevoir(LECTURE[2]);
   assert.equal(liste(t).hidden, false);
   assert.equal(sujet(t).hidden, true);
   assert.equal(apparait(t), true);

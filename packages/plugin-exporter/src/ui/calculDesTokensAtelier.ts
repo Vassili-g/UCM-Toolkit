@@ -15,10 +15,12 @@ import { rehydraterLInstantane } from '../tokens/instantane';
 import { aplatirLeContenu } from '../tokens/rangement';
 import { vueDuChoix } from '../tokens/vueDuChoix';
 import { releverLesCollections } from '../tokens/collections';
+import type { ReleveDesCollections } from '../tokens/collections';
 import { rapprocherLeChoix } from '../tokens/choix';
 
 type Gardee = Pick<Extract<RequeteDeTokens, { type: 'lecture' }>, 'generation' | 'depot' | 'envoi' | 'contrats'> & {
   readonly lecture: LectureDesVariables;
+  readonly releve: ReleveDesCollections;
   /** L'aplati et le jumeau du dernier contenu construit : les contrats qui arrivent redessinent les changements sans le reconstruire. */
   base: { aplati: NonNullable<ReturnType<typeof aplatirLeContenu>>; jumeau: Parameters<typeof changementsDuContenu>[2] } | null;
 };
@@ -40,8 +42,9 @@ export function creerAtelierDeTokens(lire = rehydraterLInstantane): AtelierDeTok
       if (requete.type === 'lecture') {
         // Une lecture plus ancienne que celle qu'il garde ne la remplace pas.
         if (gardee !== null && requete.generation < gardee.generation) return { type: 'perimee' };
-        gardee = { generation: requete.generation, lecture: lire(requete.instantane), depot: requete.depot, envoi: requete.envoi, contrats: requete.contrats, base: null };
-        const releve = releverLesCollections(gardee.lecture);
+        const lecture = lire(requete.instantane);
+        const releve = releverLesCollections(lecture);
+        gardee = { generation: requete.generation, lecture, releve, depot: requete.depot, envoi: requete.envoi, contrats: requete.contrats, base: null };
         return { type: 'lue', releve, etat: rapprocherLeChoix(releve, requete.choix ?? null) };
       }
       const garde = gardee;
@@ -55,6 +58,10 @@ export function creerAtelierDeTokens(lire = rehydraterLInstantane): AtelierDeTok
           garde.base = aplati === null ? null : { aplati, jumeau: construit.verdict?.jumeau ?? null };
           return { type: 'contenu', construit, changements: changementsDeLaBase(garde), annonce: construit.contenu === null ? null : annonceDuFormat(construit.contenu) };
         }
+        case 'depot':
+          garde.depot = requete.depot;
+          garde.envoi = requete.envoi;
+          return { type: 'lue', releve: garde.releve, etat: rapprocherLeChoix(garde.releve, requete.choix) };
         case 'contrats':
           garde.contrats = requete.contrats;
           return { type: 'changements', changements: changementsDeLaBase(garde) };

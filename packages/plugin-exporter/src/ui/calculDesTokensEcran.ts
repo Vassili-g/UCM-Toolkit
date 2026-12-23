@@ -55,7 +55,7 @@ export function creerCircuitDesTokens(options: OptionsDuCircuit) {
     const requete = attendues.get(reponse.demande);
     if (!requete || !lecture || reponse.generation !== generation) return;
     if (reponse.type === 'non-calcule') {
-      const repli = requete.type === 'lecture' ? { type: 'lecture' as const, demande: requete.demande, generation } : requete;
+      const repli = requete.type === 'lecture' || requete.type === 'depot' ? { type: 'lecture' as const, demande: requete.demande, generation } : requete;
       options.versSandbox({ type: 'calcul-tokens-repli', requete: repli });
       return;
     }
@@ -67,9 +67,13 @@ export function creerCircuitDesTokens(options: OptionsDuCircuit) {
     }
     switch (reponse.type) {
       case 'lue':
+        // Le dépôt est arrivé pendant le relevé : sa réponse porte le choix à montrer.
+        if ([...attendues.values()].some(({ type }) => type === 'depot')) break;
         releve = reponse.releve;
         options.rendre({ type: 'collections', releve });
         options.rendre({ type: 'choix', etat: reponse.etat, source: lecture.source, nonLu: lecture.nonLu, publication: lecture.publication });
+        // Sans dépôt lu, le contenu n'aurait aucune base à comparer : les cartes suffisent.
+        if (lecture.provisoire) { demander({ type: 'vue', choix: reponse.etat, generation, demande: ++demande }); break; }
         calculerLeChoix(reponse.etat);
         verifier();
         break;
@@ -107,6 +111,14 @@ export function creerCircuitDesTokens(options: OptionsDuCircuit) {
           envoi: message.envoi, contrats: message.contrats, choix: message.choix });
         return true;
       }
+      if (message.type === 'depot-des-tokens') {
+        if (!lecture || message.generation !== generation) return true;
+        const { type: _type, ...recu } = message;
+        lecture = { ...lecture, ...recu, provisoire: undefined };
+        options.attendre(true);
+        demander({ type: 'depot', demande: ++demande, generation, depot: message.depot, envoi: message.envoi, choix: message.choix });
+        return true;
+      }
       if (message.type === 'contrats-tokens') {
         if (lecture && message.generation === generation) demander({ type: 'contrats', demande: ++demande, generation, contrats: message.contrats });
         return true;
@@ -122,7 +134,7 @@ export function creerCircuitDesTokens(options: OptionsDuCircuit) {
       return false;
     },
     changer(choix: SelectionDeTokens) {
-      if (!lecture || !releve || lecture.nonLu) return;
+      if (!lecture || !releve || lecture.nonLu || lecture.provisoire) return;
       options.attendre(true);
       options.versSandbox({ type: 'choix', choix });
       calculerLeChoix(rapprocherLeChoix(releve, choix));

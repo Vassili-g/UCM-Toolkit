@@ -13,7 +13,7 @@
 import { TEXTES } from '../ui/textes';
 import { architectureDuDocument, nombreNegatif, segmentDeToken, type ArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import { construireLesStyles, aliasDesStyles, aDesStylesAConstruire, type ChampDeStyleResolu } from './stylesComposes';
-import { copierLesStylesDeTexte, copierLesStylesDEffet, copierLesStylesDePeinture } from './instantane';
+import { copierCollection, copierLaVariable, copierLesStylesDeTexte, copierLesStylesDEffet, copierLesStylesDePeinture } from './instantane';
 import type { StyleDeTexteCopie, StyleDEffetCopie, StyleDePeintureCopie } from './instantane';
 import {
   EXTENSION_AXE_TOKENS,
@@ -70,6 +70,8 @@ import { serializeJson } from 'ucm-plugin-socle/src/composant/contract/serialize
 import { noterLesParties, partiesDe, pointDe, pousserSansNode } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { Constat, PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
+import { executerAuPlus } from 'ucm-plugin-socle/src/composant/analyse/limiteur';
+import { creerContexteCooperatif } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 import { contexteDeLaFeuille, contexteDuFichier, contextesDuFichierComplet } from './garde';
 
 /** Ce que la commande renvoie à l'UI : le fichier à télécharger + un bilan. */
@@ -1508,23 +1510,83 @@ async function nomsDesLibraries(distantes: readonly VariableCollection[]): Promi
   return noms;
 }
 
-async function lireLesStyles(): Promise<StylesLocauxCopies> {
-  async function lire<T, C>(acquerir: () => Promise<T[]>, copier: (styles: T[]) => C[]): Promise<{ styles: C[]; illisibles: boolean }> {
-    try { return { styles: copier(await acquerir()), illisibles: false }; }
+/** Les objets locaux demandés à Figma, sans attendre leur réponse. */
+export interface LocalesDemandees {
+  readonly collections: Promise<VariableCollection[]>;
+  readonly variables: Promise<Variable[]>;
+  readonly stylesDeTexte: Promise<TextStyle[]>;
+  readonly stylesDEffet: Promise<EffectStyle[]>;
+  readonly stylesDePeinture: Promise<PaintStyle[]>;
+}
+
+/**
+ * Demande à Figma les cinq listes locales ensemble. L'ouverture du plugin l'appelle avant que l'interface soit prête : seules les
+ * réponses de Figma s'attendent, aucune propriété ne se lit. Un refus attend celui qui lit la promesse.
+ */
+export function demanderLesLocales(): LocalesDemandees {
+  // Une méthode absente ou qui lève aussitôt rend une promesse refusée, comme un refus de Figma.
+  const demander = <T>(appel: () => Promise<T>): Promise<T> => {
+    const reponse = (async () => appel())();
+    reponse.catch(() => undefined);
+    return reponse;
+  };
+  return {
+    collections: demander(() => figma.variables.getLocalVariableCollectionsAsync()),
+    variables: demander(() => figma.variables.getLocalVariablesAsync()),
+    stylesDeTexte: demander(() => figma.getLocalTextStylesAsync()),
+    stylesDEffet: demander(() => figma.getLocalEffectStylesAsync()),
+    stylesDePeinture: demander(() => figma.getLocalPaintStylesAsync()),
+  };
+}
+
+async function lireLesStyles(locales: LocalesDemandees): Promise<StylesLocauxCopies> {
+  async function lire<T, C>(reponse: Promise<T[]>, copier: (styles: T[]) => C[]): Promise<{ styles: C[]; illisibles: boolean }> {
+    try { return { styles: copier(await reponse), illisibles: false }; }
     catch { return { styles: [], illisibles: true }; }
   }
-  const texte = await lire(() => figma.getLocalTextStylesAsync(), copierLesStylesDeTexte);
-  const effet = await lire(() => figma.getLocalEffectStylesAsync(), copierLesStylesDEffet);
-  const peinture = await lire(() => figma.getLocalPaintStylesAsync(), copierLesStylesDePeinture);
+  const texte = await lire(locales.stylesDeTexte, copierLesStylesDeTexte);
+  const effet = await lire(locales.stylesDEffet, copierLesStylesDEffet);
+  const peinture = await lire(locales.stylesDePeinture, copierLesStylesDePeinture);
   return { stylesDeTexte: texte.styles, stylesDEffet: effet.styles, stylesDePeinture: peinture.styles,
     stylesDeTexteIllisibles: texte.illisibles, stylesDEffetIllisibles: effet.illisibles, stylesDePeintureIllisibles: peinture.illisibles };
 }
 
-export async function lireLesVariables(mesurerLesStyles: (lire: () => Promise<StylesLocauxCopies>) => Promise<StylesLocauxCopies> = (lire) => lire()): Promise<LectureDesVariables> {
-  const collections = await figma.variables.getLocalVariableCollectionsAsync();
-  const variables = await figma.variables.getLocalVariablesAsync();
+/** Où en est la lecture : les variables du fichier copiées, puis les variables de library reçues. `total` grandit avec les chaînes d'alias. */
+export type AvancementDesVariables = { readonly phase: 'variables' | 'libraries'; readonly fait: number; readonly total: number };
+
+/** Le calcul que la copie enchaîne avant de rendre la main : le compte affiché avance, et Figma reste utilisable. */
+export const BUDGET_DE_COPIE_MS = 100;
+
+export interface OptionsDeLectureDesVariables {
+  readonly mesurerLesStyles?: (lire: () => Promise<StylesLocauxCopies>) => Promise<StylesLocauxCopies>;
+  /** Les listes déjà demandées ; sans elles, la lecture les demande. */
+  readonly locales?: LocalesDemandees;
+  /** Rend la main à Figma ; sans elle, la copie ne s'interrompt pas. */
+  readonly respirer?: () => Promise<void>;
+  readonly avancer?: (avancement: AvancementDesVariables) => void;
+}
+
+/**
+ * Lit les variables, les collections et les styles du fichier, puis les variables de library que leurs alias visent. Chaque variable et
+ * chaque collection rendue est une copie, faite une seule fois : ses alias se cherchent dans la copie.
+ */
+export async function lireLesVariables(options: OptionsDeLectureDesVariables = {}): Promise<LectureDesVariables> {
+  const { mesurerLesStyles = (lire) => lire(), locales = demanderLesLocales(), avancer = () => undefined } = options;
+  const { cederSiBesoin } = creerContexteCooperatif({ respirer: options.respirer, budgetDeCalculMs: BUDGET_DE_COPIE_MS });
+  const collections = (await locales.collections).map(copierCollection);
+  const variablesDeFigma = await locales.variables;
+  const variables: Variable[] = [];
+  avancer({ phase: 'variables', fait: 0, total: variablesDeFigma.length });
+  for (const variable of variablesDeFigma) {
+    variables.push(copierLaVariable(variable));
+    const cession = cederSiBesoin();
+    if (cession) {
+      avancer({ phase: 'variables', fait: variables.length, total: variablesDeFigma.length });
+      await cession;
+    }
+  }
   const document = { name: figma.root.name, documentColorProfile: figma.root.documentColorProfile };
-  const styles = await mesurerLesStyles(lireLesStyles);
+  const styles = await mesurerLesStyles(() => lireLesStyles(locales));
   let structure: ArchitectureDuFichier = 'absente';
   try {
     if (typeof figma.root.getSharedPluginData === 'function') structure = architectureDuDocument(figma.root);
@@ -1552,42 +1614,56 @@ export async function lireLesVariables(mesurerLesStyles: (lire: () => Promise<St
   for (const variable of variables) releverLesValeurs(variable.valuesByMode);
   for (const collection of collections) releverLesSurcharges(collection);
 
-  // Le Set reçoit aussi les cibles des variables distantes en cours de lecture.
-  // Chaque identifiant n'est demandé qu'une fois, même dans une chaîne cyclique.
-  for (const id of cibles) {
-    if (variablesConnues.has(id)) continue;
-    let variable: Variable | null = null;
-    try {
-      variable = await figma.variables.getVariableByIdAsync(id);
-    } catch {
+  // Les cibles se lisent par vagues, `REQUETES_EN_VOL` à la fois : une vague porte les cibles que la précédente a fait connaître. Les
+  // réponses se rangent dans l'ordre des demandes, celui d'une lecture une à une. Chaque identifiant n'est demandé qu'une fois,
+  // même dans une chaîne cyclique.
+  const demandees = new Set<string>();
+  let recues = 0;
+  for (;;) {
+    const vague = [...cibles].filter((id) => !variablesConnues.has(id) && !demandees.has(id));
+    if (vague.length === 0) break;
+    for (const id of vague) demandees.add(id);
+    avancer({ phase: 'libraries', fait: recues, total: demandees.size });
+    const { resultats: lues } = await executerAuPlus(vague, async (id): Promise<Variable | null> => {
       // Une cible illisible garde son identifiant pour le jugement du choix exporté.
-    }
-    if (!variable) {
-      variablesIllisibles.add(id);
-      continue;
-    }
-    // Figma rend encore une variable locale supprimée, avec `remote` faux et sa
-    // collection locale : elle n'est pas de library, et l'alias reste sans cible.
-    if (variable.remote !== true) continue;
-    variablesConnues.add(variable.id);
-    variablesDistantes.push(variable);
-    releverLesValeurs(variable.valuesByMode);
+      const lue = await figma.variables.getVariableByIdAsync(id).catch(() => null);
+      recues += 1;
+      avancer({ phase: 'libraries', fait: recues, total: demandees.size });
+      return lue;
+    });
+    const distantes: Variable[] = [];
+    vague.forEach((id, rang) => {
+      const variable = lues[rang];
+      if (!variable) {
+        variablesIllisibles.add(id);
+        return;
+      }
+      // Figma rend encore une variable locale supprimée, avec `remote` faux et sa
+      // collection locale : elle n'est pas de library, et l'alias reste sans cible.
+      if (variable.remote !== true) return;
+      const copie = copierLaVariable(variable);
+      variablesConnues.add(copie.id);
+      variablesDistantes.push(copie);
+      distantes.push(copie);
+      releverLesValeurs(copie.valuesByMode);
+    });
 
-    const collectionId = variable.variableCollectionId;
-    if (collectionsConnues.has(collectionId) || collectionsDistantesIllisibles.has(collectionId)) continue;
-    let collection: VariableCollection | null = null;
-    try {
-      collection = await figma.variables.getVariableCollectionByIdAsync(collectionId);
-    } catch {
+    const collectionsAVoir = [...new Set(distantes.map(({ variableCollectionId }) => variableCollectionId))]
+      .filter((id) => !collectionsConnues.has(id) && !collectionsDistantesIllisibles.has(id));
+    const { resultats: collectionsLues } = await executerAuPlus(collectionsAVoir,
       // Le futur refus reste borné aux valeurs exportées qui atteignent cette collection.
-    }
-    if (!collection) {
-      collectionsDistantesIllisibles.add(collectionId);
-      continue;
-    }
-    collectionsConnues.add(collection.id);
-    collectionsDistantes.push(collection);
-    releverLesSurcharges(collection);
+      (id) => figma.variables.getVariableCollectionByIdAsync(id).catch(() => null));
+    collectionsAVoir.forEach((id, rang) => {
+      const lue = collectionsLues[rang];
+      if (!lue) {
+        collectionsDistantesIllisibles.add(id);
+        return;
+      }
+      const collection = copierCollection(lue);
+      collectionsConnues.add(collection.id);
+      collectionsDistantes.push(collection);
+      releverLesSurcharges(collection);
+    });
   }
 
   return {

@@ -344,3 +344,67 @@ test('une variable locale supprimée encore lisible reste un alias sans cible, p
     ]);
   }, { variablesDistantes: [supprimee] });
 });
+
+/** Un fichier dont `nombre` variables visent chacune une variable de library, qui en vise une seconde. */
+function fichierAuxLibraries(nombre: number) {
+  const locale = collection('locale', 'theme', ['clair']);
+  const distante = collectionDistante('distante', 'socle', ['clair'], 'socle-key');
+  const numeros = Array.from({ length: nombre }, (_, rang) => rang);
+  const secondes = numeros.map((rang) => variableDistante(distante, `VariableID:seconde-${rang}/1`, `base/${rang}`, 'FLOAT', [rang], `seconde-${rang}`));
+  const premieres = numeros.map((rang) => variableDistante(distante, `VariableID:premiere-${rang}/1`, `role/${rang}`, 'FLOAT', [alias(secondes[rang].id)], `premiere-${rang}`));
+  const fichier: FichierDeVariables = { collections: [locale], variables: premieres.map((cible, rang) => variable(locale, `v-${rang}`, `cote/${rang}`, 'FLOAT', [alias(cible.id)])), textStyles: [] };
+  return { fichier, variablesDistantes: [...premieres, ...secondes], collectionsDistantes: [distante] };
+}
+
+test('P62 : les variables de library se demandent par 8, et se rangent dans l’ordre des demandes', async () => {
+  const { fichier, ...options } = fichierAuxLibraries(20);
+  await dansFigma(fichier, async () => {
+    const figmaDeTest = (globalThis as unknown as { figma: { variables: { getVariableByIdAsync(id: string): Promise<unknown> } } }).figma.variables;
+    const lire = figmaDeTest.getVariableByIdAsync;
+    let enVol = 0;
+    let maximum = 0;
+    let rang = 0;
+    figmaDeTest.getVariableByIdAsync = async (id) => {
+      maximum = Math.max(maximum, ++enVol);
+      // Les réponses arrivent dans le désordre.
+      await new Promise((resoudre) => setTimeout(resoudre, (rang++ * 7) % 5));
+      enVol -= 1;
+      return lire(id);
+    };
+    const lecture = await moteur.lireLesVariables();
+    assert.equal(maximum, 8);
+    assert.deepEqual(lecture.variablesDistantes.map(({ id }) => id), options.variablesDistantes.map(({ id }) => id));
+    assert.equal(lecture.collectionsDistantes.length, 1);
+  }, options);
+});
+
+test('P62 : l’avancement compte les variables du fichier, puis celles des libraries', async () => {
+  const { fichier, ...options } = fichierAuxLibraries(3);
+  const vus: moteur.AvancementDesVariables[] = [];
+  await dansFigma(fichier, () => moteur.lireLesVariables({ avancer: (avancement) => { vus.push(avancement); } }), options);
+  assert.deepEqual(vus[0], { phase: 'variables', fait: 0, total: 3 });
+  const libraries = vus.filter(({ phase }) => phase === 'libraries').map(({ fait, total }) => [fait, total]);
+  assert.deepEqual(libraries, [[0, 3], [1, 3], [2, 3], [3, 3], [3, 6], [4, 6], [5, 6], [6, 6]]);
+});
+
+test('P62 : la copie rend la main à Figma quand son budget est dépassé, sans changer la lecture', async () => {
+  const fichier = fichierDeVariables();
+  const attendue = await dansFigma(fichier, () => moteur.lireLesVariables());
+  const vraieHorloge = Date.now;
+  let maintenant = 0;
+  let cessions = 0;
+  Date.now = () => (maintenant += moteur.BUDGET_DE_COPIE_MS / 2);
+  try {
+    const lecture = await dansFigma(fichier, () => moteur.lireLesVariables({ respirer: async () => { cessions += 1; } }));
+    assert.deepEqual(lecture, attendue);
+  } finally { Date.now = vraieHorloge; }
+  assert.ok(cessions > 1);
+});
+
+test('P62 : l’instantané d’une lecture ne copie pas une seconde fois ses variables', async () => {
+  const lecture = await dansFigma(fichierDeVariables(), () => moteur.lireLesVariables());
+  const copie = instantaneDeLaLecture(lecture);
+  assert.equal(copie.variables[0], lecture.variables[0]);
+  assert.equal(copie.collections[0], lecture.collections[0]);
+  assert.deepEqual(copie, lecture);
+});

@@ -31,10 +31,14 @@ export interface CarteTokensUi extends CarteCommandeUi {
    * Sans cet appel, la carte montre son contenu au fil des messages.
    */
   attendreLaPremiereLecture(): void;
+  /** Vrai de `attendreLaPremiereLecture()` à `reveler()`. */
+  attendSaPremiereLecture(): boolean;
+  /** L'étape de la lecture en cours, que la carte en attente montre à la place de « Lecture des variables… ». */
+  suivreLaLecture(texte: string): void;
   /** Montre d'un coup le contenu construit, par un fondu ; sans effet hors de l'attente. */
   reveler(): void;
   /**
-   * Une autre destination se lit : la carte garde ce qu'elle montre, cases grisées, jusqu'à `finirLaRelecture()`. Les collections
+   * La lecture n'est pas finie, ou une autre destination se lit : la carte garde ce qu'elle montre, cases grisées, jusqu'à `finirLaRelecture()`. Les collections
    * et le choix reçus entre-temps remplacent les cartes quand le choix arrive, sans vider la liste avant.
    */
   attendreLaRelecture(): void;
@@ -493,6 +497,10 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       enAttente = true;
       element.removeAttribute('data-apparait');
       masquerLeContenu(true);
+    },
+    attendSaPremiereLecture: () => enAttente,
+    suivreLaLecture(texte) {
+      if (enAttente) resume.textContent = texte;
     },
     reveler() {
       if (!enAttente) return;

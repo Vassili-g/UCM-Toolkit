@@ -268,3 +268,58 @@ for (const panne of ['perimee', 'echec'] as const) test(`P48 2.5 écran : verifi
   assert.deepEqual(retour, { type: 'tokens-verifies', operation: 9, generation: 1, choix: rapproche,
     verdict: verifierLExport(lectureInventee(), rapproche, contenu.empreinte) });
 });
+
+const lectureProvisoire = () => ({ ...messageDeLecture(), depot: { etat: 'non-lu' as const, raison: 'Lecture en cours' }, provisoire: true as const });
+const depotLu = (choix: ReturnType<typeof rangerLeChoix> | null = null): Extract<PluginMessage, { type: 'depot-des-tokens' }> =>
+  ({ type: 'depot-des-tokens', generation: 1, depot: { etat: 'local' }, envoi: null, choix, source: choix ? 'publication' : 'defaut', nonLu: false, publication: choix });
+
+test('P62 écran : une lecture provisoire montre les cartes sans construire de contenu, et ignore les cases', async () => {
+  const b = await ecran();
+  b.circuit.recevoir(lectureProvisoire());
+  b.worker.vider();
+  assert.deepEqual(b.worker.requetes.map(({ type }) => type), ['lecture', 'vue']);
+  assert.deepEqual(b.messages.map(({ type }) => type), ['collections', 'choix', 'vue-du-choix']);
+  assert.deepEqual(b.attentes, [true], 'le pied attend toujours');
+  b.circuit.changer(rangerLeChoix(rapprocherLeChoix(releverLesCollections(lectureInventee()), null)));
+  assert.equal(b.envois.length, 0);
+});
+
+test('P62 écran : le dépôt reçu ensuite rend le même contenu qu’une lecture entière, sans renvoyer les variables', async () => {
+  const entiere = await ecran();
+  entiere.circuit.recevoir(messageDeLecture());
+  entiere.worker.vider();
+  const b = await ecran();
+  b.circuit.recevoir(lectureProvisoire());
+  b.worker.vider();
+  b.circuit.recevoir(depotLu());
+  b.worker.vider();
+  assert.equal(b.worker.requetes.filter(({ type }) => type === 'lecture').length, 1);
+  for (const type of ['collections', 'choix', 'vue-du-choix', 'contenu-construit', 'changements'] as const) {
+    assert.deepEqual(b.messages.filter((m) => m.type === type).at(-1), entiere.messages.filter((m) => m.type === type).at(-1), type);
+  }
+  assert.deepEqual(b.attentes, [true, true, false]);
+});
+
+test('P62 écran : un dépôt arrivé pendant le relevé des collections montre un seul choix, le sien', async () => {
+  const b = await ecran();
+  const releve = releverLesCollections(lectureInventee());
+  const depart = rapprocherLeChoix(releve, null);
+  const publie = rangerLeChoix({ ...depart, collections: depart.collections.map((c, rang) => ({ ...c, exportee: rang === 0 })) });
+  b.circuit.recevoir(lectureProvisoire());
+  b.circuit.recevoir(depotLu(publie));
+  b.worker.vider();
+  const choix = b.messages.filter((m) => m.type === 'choix');
+  assert.equal(choix.length, 1);
+  assert.deepEqual(choix[0], { type: 'choix', etat: rapprocherLeChoix(releve, publie), source: 'publication', nonLu: false, publication: publie });
+  assert.equal(b.messages.filter((m) => m.type === 'contenu-construit').length, 1);
+});
+
+test('P62 écran : Worker absent, le dépôt se rejoue au sandbox comme une lecture, sans son contenu', async () => {
+  const b = await ecran(true);
+  b.circuit.recevoir(lectureProvisoire());
+  b.circuit.recevoir(depotLu());
+  assert.deepEqual(b.envois, [
+    { type: 'calcul-tokens-repli', requete: { type: 'lecture', demande: 1, generation: 1 } },
+    { type: 'calcul-tokens-repli', requete: { type: 'lecture', demande: 2, generation: 1 } },
+  ]);
+});

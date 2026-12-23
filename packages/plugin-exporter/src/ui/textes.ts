@@ -1,3 +1,4 @@
+import { nombreLisible } from 'ucm-plugin-socle/src/ui/nombreLisible';
 import { TEXTES_DE_CARTE_FR } from 'ucm-plugin-socle/src/ui/textesDeCarte';
 
 const OUVRIR_CONFIGURATION = 'Ouvrir la configuration';
@@ -19,6 +20,11 @@ const TYPES_DE_TOKENS: Readonly<Record<string, readonly [string, string]>> = {
   string: ['texte', 'textes'],
 };
 
+const LECTURE_DU_FICHIER = 'Lecture des variables du fichier…';
+/** Le compte d'une étape de lecture, « … , 1 240 sur 3 211 » ; sans total connu, l'étape seule. */
+const etapeAvecCompte = (etape: string) => (fait: number, total: number): string =>
+  total === 0 ? etape : `${etape.replace(/…$/, '')}, ${nombreLisible(fait)} sur ${nombreLisible(total)}`;
+
 /** Textes de la barre, du composant, de la publication, de la configuration et de la revue Tokens. */
 export const TEXTES = {
   enTete: {
@@ -28,6 +34,14 @@ export const TEXTES = {
     modeTokens: 'Tokens',
     modeComposant: 'Composant',
     actualiser: 'Actualiser',
+  },
+  /** L'étape de la lecture sous le logo de l'écran de chargement, et sur la carte Tokens en attente. */
+  chargement: {
+    jauge: 'Avancement de la lecture',
+    selection: 'Lecture de la sélection…',
+    variables: etapeAvecCompte(LECTURE_DU_FICHIER),
+    libraries: etapeAvecCompte('Lecture des variables des libraries…'),
+    collections: etapeAvecCompte('Préparation des collections…'),
   },
   composant: {
     analyse: 'Analyse du composant…',
@@ -67,7 +81,7 @@ export const TEXTES = {
     nonFusionnes: 'Les tokens ne sont pas encore fusionnés dans le dépôt.',
     fusionnerTokens: 'Demandez à un développeur de fusionner la demande des tokens avant celle du composant.',
     surtitre: 'Tokens du fichier',
-    lectureDuFichier: 'Lecture des variables du fichier…',
+    lectureDuFichier: LECTURE_DU_FICHIER,
     apparueDepuisLaPublication: 'Nouvelle depuis la dernière publication',
     apparueDepuisLeChoix: 'Nouvelle depuis votre dernier choix',
     choixAVerifier: 'Le choix diffère de la dernière publication. Vérifiez les cases dans le plugin.',

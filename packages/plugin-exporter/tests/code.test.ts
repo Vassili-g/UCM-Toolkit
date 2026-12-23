@@ -37,7 +37,8 @@ import * as contratsCitantLesTokens from '../src/tokens/contratsCitantLesTokens'
 import { lireLeDepot, lireAvantEcriture, publishArtifact, exportBranchName, changementDuDepot } from '../src/depot';
 import { ErreurDeDescription, ErreurDeForge } from '../src/forges/forge';
 import type { EcritureDemandee } from '../src/forges/forge';
-import { construireLesTokens, lireLesVariables } from '../src/tokens/exportTokens';
+import { construireLesTokens, demanderLesLocales, lireLesVariables } from '../src/tokens/exportTokens';
+import * as traceDuDemarrage from '../../plugin-socle/src/traceDuDemarrage';
 import * as contenuConstruit from '../src/tokens/contenuConstruit';
 import * as collections from '../src/tokens/collections';
 import * as choix from '../src/tokens/choix';
@@ -218,6 +219,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
   const modules: Record<string, unknown> = {
     './pointsGardes': pointsGardes,
     './cession': { ceder: tourner },
+    'ucm-plugin-socle/src/traceDuDemarrage': traceDuDemarrage,
     './ui/calculDesTokensAtelier': atelierDeTokens,
     './ui/textes': { TEXTES },
     '@ucm-kit/core/format': format, '@ucm-kit/core/referentiel': referentiel, './config': config, './connexion': connexion,
@@ -269,7 +271,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
     },
     // La vraie trace : le banc joue ses étapes depuis `exporte.traiter`.
     'ucm-plugin-socle/src/composant/contract/mesure': mesure,
-    './tokens/exportTokens': { lireLesVariables, annonceDuFormat: () => { calculsSandbox.annonces += 1; return null; } },
+    './tokens/exportTokens': { demanderLesLocales, lireLesVariables, annonceDuFormat: () => { calculsSandbox.annonces += 1; return null; } },
     './tokens/contenuConstruit': {
       ...contenuConstruit,
       construireLeContenu: (...entree: Parameters<typeof contenuConstruit.construireLeContenu>) => { calculsSandbox.contenus += 1; appels.constructions.push(entree[1]); return contenuConstruit.construireLeContenu(...entree); },
@@ -363,7 +365,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
     if (message.type === 'lecture-tokens') lecturePendantPublication = publicationEnAttente;
     if (message.type === 'verification-tokens' && worker.retenir) { worker.verdicts.push(message); return nombre; }
     circuit.recevoir(message);
-    if (message.type === 'lecture-tokens' || message.type === 'contrats-tokens' || message.type === 'verification-tokens') void Promise.resolve().then(viderLeWorker);
+    if (message.type === 'lecture-tokens' || message.type === 'depot-des-tokens' || message.type === 'contrats-tokens' || message.type === 'verification-tokens') void Promise.resolve().then(viderLeWorker);
     return nombre;
   };
   function viderLeWorker() { while (fileDuWorker.length) fileDuWorker.shift()!(); }
@@ -4387,4 +4389,131 @@ test('un changement de destination en mode Composant ne lit pas les tokens', asy
   await h.envoyer({ type: 'export-local', valeur: true });
   await tourner();
   assert.equal(h.messages.some((m) => m.type === 'lecture-tokens'), false);
+});
+
+/* ---------- P62 : l'ouverture ---------- */
+
+/** Le mode Tokens dont la forge répond seulement à `repondre()`. */
+function ouvrirAvecUnDepotLent() {
+  const h = ouvrirModeTokens();
+  let repondre!: () => void;
+  const reponse = new Promise<void>((resoudre) => { repondre = resoudre; });
+  const demandees: string[] = [];
+  h.forge.lireFichier = async (chemin) => {
+    demandees.push(chemin);
+    await reponse;
+    return chemin === 'tokens.json' ? { contenu: publieAvecChoix(choixDeTest('publie', false)), version: {} } : null;
+  };
+  const avancer = async () => { for (let tache = 0; tache < 30; tache++) await tourner(); h.viderLeWorker(); await tourner(); };
+  return { h, repondre, demandees, avancer };
+}
+
+test('P62 : le dépôt et les variables se demandent avant ui-ready, une seule fois, et rien ne part vers l’interface', async () => {
+  const { h, repondre, demandees, avancer } = ouvrirAvecUnDepotLent();
+  await avancer();
+  assert.ok(demandees.length > 0);
+  assert.equal(h.lecturesDuMode.variables, 1);
+  assert.deepEqual(h.messages.map(({ type }) => type), ['mode']);
+  repondre();
+  await h.envoyer({ type: 'ui-ready' });
+  await avancer();
+  assert.equal(h.lecturesDuMode.variables, 1);
+  assert.equal(demandees.filter((chemin) => chemin === 'tokens.json').length, 1);
+  assert.equal(contenusConstruits(h).length, 1);
+});
+
+test('P62 : en mode Composant, l’ouverture ne demande ni le dépôt des tokens ni les variables', async () => {
+  const h = ouvrirModeTokens([selectionDe('a')]);
+  for (let tache = 0; tache < 20; tache++) await tourner();
+  assert.equal(h.lecturesDuMode.variables, 0);
+  assert.equal(h.lecturesDuMode.fichiers.length, 0);
+});
+
+test('P62 : les collections s’affichent avant la réponse du dépôt, sans case ni publication, puis le choix publié arrive', async () => {
+  const { h, repondre, avancer } = ouvrirAvecUnDepotLent();
+  const ouverture = h.envoyer({ type: 'ui-ready' });
+  await avancer();
+  const provisoire = h.messages.find((m) => m.type === 'lecture-tokens');
+  assert.ok(provisoire?.type === 'lecture-tokens');
+  assert.equal(provisoire.provisoire, true);
+  assert.equal(provisoire.nonLu, false, 'un dépôt en cours de lecture n’est pas un échec');
+  assert.ok(h.messages.some(({ type }) => type === 'vue-du-choix'));
+  assert.equal(contenusConstruits(h).length, 0);
+  await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
+  await h.envoyer({ type: 'publier', genre: 'tokens', operation: 2, empreinte: null });
+  assert.equal(h.stockage.has('choixDesTokens'), false);
+  assert.equal(h.appels.publications, 0);
+  repondre();
+  await ouverture;
+  await avancer();
+  assert.equal(h.messages.filter(({ type }) => type === 'lecture-tokens').length, 1, 'les variables ne repartent pas');
+  assert.equal(choixAffiche(h).source, 'publication');
+  assert.equal(choixAffiche(h).nonLu, false);
+  assert.equal(contenusConstruits(h).length, 1);
+  await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
+  assert.equal(h.stockage.has('choixDesTokens'), true);
+});
+
+test('P62 : un dépôt qui casse après l’affichage des collections se dit non lu', async () => {
+  const h = ouvrirModeTokens();
+  let refuser!: (erreur: Error) => void;
+  h.forge.lireFichier = () => new Promise((_resoudre, rejeter) => { refuser = rejeter; });
+  const ouverture = h.envoyer({ type: 'ui-ready' });
+  for (let tache = 0; tache < 30; tache++) await tourner();
+  assert.ok(h.messages.some(({ type }) => type === 'lecture-tokens'));
+  refuser(new SyntaxError('Unexpected token <'));
+  await ouverture;
+  for (let tache = 0; tache < 10; tache++) await tourner();
+  h.viderLeWorker();
+  assert.equal(choixAffiche(h).nonLu, true);
+  assert.equal(contenusConstruits(h).at(-1)?.type, 'contenu-construit');
+});
+
+test('P62 : Actualiser garde la vue lue jusqu’à la réponse du dépôt', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  await tourner();
+  h.viderLeWorker();
+  const lectures = () => h.messages.filter(({ type }) => type === 'lecture-tokens').length;
+  const avant = lectures();
+  let repondre!: () => void;
+  const reponse = new Promise<void>((resoudre) => { repondre = resoudre; });
+  h.forge.lireFichier = async () => { await reponse; return null; };
+  const actualisation = h.envoyer({ type: 'actualiser' });
+  for (let tache = 0; tache < 30; tache++) await tourner();
+  assert.equal(lectures(), avant);
+  repondre();
+  await actualisation;
+  assert.equal(lectures(), avant + 1);
+  assert.ok(h.messages.every((m) => m.type !== 'depot-des-tokens'));
+});
+
+test('P62 : l’avancement de la lecture part vers l’écran, étape par étape', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  const etapes = h.messages.flatMap((m) => m.type === 'avancement-de-la-lecture' ? [m] : []);
+  assert.deepEqual([...new Set(etapes.map(({ phase }) => phase))], ['variables', 'collections']);
+  assert.ok(h.messages.findIndex(({ type }) => type === 'avancement-de-la-lecture') < h.messages.findIndex(({ type }) => type === 'lecture-tokens'));
+});
+
+test('P62 : le parcours des sources attend que les variables soient montrées', async () => {
+  const h = ouvrirModeTokens();
+  let repondre!: () => void;
+  const reponse = new Promise<void>((resoudre) => { repondre = resoudre; });
+  const lire = h.runtime.variables.getLocalVariablesAsync;
+  h.runtime.variables.getLocalVariablesAsync = async () => { await reponse; return lire(); };
+  let pagesChargees = 0;
+  Object.assign(h.runtime.root, { children: [{ type: 'PAGE', id: 'autre', children: [], loadAsync: async () => { pagesChargees += 1; }, findAllWithCriteria: () => [] }] });
+  const reprendre = async () => {
+    for (const [id, rappel] of [...h.temporisations]) if (h.delais.get(id) === 150) { h.temporisations.delete(id); rappel(); }
+    for (let tache = 0; tache < 30; tache++) await tourner();
+  };
+  const ouverture = h.envoyer({ type: 'ui-ready' });
+  await reprendre();
+  await reprendre();
+  assert.equal(pagesChargees, 0);
+  repondre();
+  await ouverture;
+  await reprendre();
+  assert.equal(pagesChargees, 1);
 });

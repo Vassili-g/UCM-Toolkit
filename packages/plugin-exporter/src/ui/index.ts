@@ -10,7 +10,8 @@ import type { JugementTransmis, Mode, PluginMessage, Provenance, ReglagesPublics
 import type { VueDeCommande } from './components/CarteCommande';
 import { createBarre } from './components/Barre';
 import { createConfigurationPage } from './components/ConfigurationPage';
-import { createEcranDeChargement } from './components/EcranDeChargement';
+import { createEcranDeChargement } from 'ucm-plugin-socle/src/ui/EcranDeChargement';
+import logo from '../../../../docs/marque/logos/ucm-exporter.svg';
 import { createListeDesDepots } from './components/ListeDesDepots';
 import { createVueComposant } from './components/VueComposant';
 import { createCarteTokens } from './components/CarteTokens';
@@ -38,7 +39,7 @@ window.addEventListener('focus', signalerLeRegard);
 const app = document.getElementById('app') as HTMLElement;
 app.className = 'container';
 /** L'écran de chargement occupe la fenêtre dès l'ouverture : la barre, la vue et le pied restent cachés jusqu'à `finirLeChargement`. */
-const chargement = createEcranDeChargement();
+const chargement = createEcranDeChargement({ logo, marque: 'exporter', nomDeLaJauge: TEXTES.chargement.jauge });
 app.setAttribute('data-chargement', '');
 app.append(chargement.element);
 
@@ -68,7 +69,7 @@ const tokens = createCarteTokens({
   },
   onActualiser: () => versSandbox({ type: 'actualiser' }),
 });
-// Avant la première lecture entière, la carte garde son attente : `contenu-construit` la révèle d'un coup.
+// Avant la première lecture, la carte garde son attente : la première `vue-du-choix` la révèle d'un coup.
 tokens.attendreLaPremiereLecture();
 
 const CARTES: Record<Mode, VueDeCommande> = { tokens, composant };
@@ -425,8 +426,8 @@ function monterSiPret() {
  * destination ou la réactivation de « Gérer les tokens » gardent l'attente de la carte Tokens.
  */
 let chargementEnCours = true;
-/** Le premier `contenu-construit` est reçu : la vue Tokens est entière. */
-let premiereLectureFaite = false;
+/** La première `vue-du-choix` est reçue : la vue Tokens montre ses collections. */
+let premiereVueDesTokens = false;
 /** Le premier `cible` ou `status` est reçu : la vue Composant montre son sujet, son vide ou son opération au lieu d'un état provisoire. */
 let vueComposantRemplie = false;
 /** Une lecture a échoué (statut d'erreur sans opération, réglages illisibles, erreur de l'interface) : la vue montre l'échec, l'écran cède. */
@@ -437,6 +438,7 @@ function finirLeChargement() {
   app.removeAttribute('data-chargement');
   app.setAttribute('data-apparait', '');
   chargement.terminer();
+  versSandbox({ type: 'premiere-vue' });
 }
 
 /**
@@ -451,7 +453,7 @@ function leverLeChargementSiPret() {
     monterSiPret();
   }
   if (!interfaceMontee) return;
-  if (echecDuChargement || (modeAffiche() === 'tokens' ? premiereLectureFaite : vueComposantRemplie)) finirLeChargement();
+  if (echecDuChargement || (modeAffiche() === 'tokens' ? premiereVueDesTokens : vueComposantRemplie)) finirLeChargement();
 }
 
 /**
@@ -513,7 +515,22 @@ function traiterLeMessage(message: PluginMessage): void {
     tokens.recevoirChoix(message);
   }
 
-  if (message.type === 'vue-du-choix') tokens.recevoirVue(message.vue);
+  if (message.type === 'avancement-de-la-lecture') {
+    const etape = { texte: TEXTES.chargement[message.phase](message.fait, message.total), fait: message.fait, total: message.total };
+    if (modeAffiche() === 'tokens' || !interfaceMontee) chargement.suivre(etape);
+    tokens.suivreLaLecture(etape.texte);
+  }
+
+  if (message.type === 'vue-du-choix') {
+    // Les cartes se montrent sans attendre le dépôt ni le contenu : cases et Publier restent grisés jusqu'à `contenu-construit`.
+    if (tokens.attendSaPremiereLecture()) {
+      relectureDesTokens = true;
+      tokens.attendreLaRelecture();
+    }
+    tokens.recevoirVue(message.vue);
+    premiereVueDesTokens = true;
+    tokens.reveler();
+  }
   if (message.type === 'contenu-construit') {
     verificationDesTokens = false;
     contenuDesTokens = message;
@@ -523,9 +540,8 @@ function traiterLeMessage(message: PluginMessage): void {
     tokens.recevoirAvertissements(message.warnings);
     tokens.recevoirBloquants(message.bloquants);
     tokens.recevoirAVerifier(message.aVerifier);
-    premiereLectureFaite = true;
     finirLaRelecture();
-    // Le circuit rend `collections`, `choix` et `vue-du-choix` avant lui : la première lecture est entière avec ce message.
+    premiereVueDesTokens = true;
     tokens.reveler();
   }
   if (message.type === 'changements') tokens.recevoirChangements(message.changements);
@@ -540,6 +556,7 @@ function traiterLeMessage(message: PluginMessage): void {
     if (message.mode === 'composant') quitterLesTokens();
     modeCourant = message.mode;
     modeRecu = true;
+    if (chargementEnCours && message.mode === 'composant') chargement.suivre({ texte: TEXTES.chargement.selection, fait: 0, total: 0 });
   }
   if (message.type === 'depots-illisibles') {
     reglagesAnnonces = true;

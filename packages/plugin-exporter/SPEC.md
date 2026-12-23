@@ -734,6 +734,13 @@ leurs liaisons en objets simples. `liaisonsDesTextStyles` se déduit des copies
 de texte. Une erreur de lecture d'une sorte conserve les variables et les
 autres sortes de styles.
 
+`demanderLesLocales` demande les cinq listes locales ensemble. Chaque variable et chaque
+collection se copie une seule fois, et ses alias se cherchent dans la copie. La copie rend la
+main à Figma toutes les 100 ms à l'ouverture. À Publier, elle ne s'interrompt pas : une retouche
+du fichier ne tombe pas au milieu. Les variables de library se demandent 8 à la fois
+(`REQUETES_EN_VOL` du socle), par vagues, et se rangent dans l'ordre des demandes.
+`avancement-de-la-lecture` donne l'étape et son compte à l'écran de chargement.
+
 `instantaneDeLaLecture` détache ces copies avec les variables. Le transfert
 JSON conserve les styles jusqu'au Worker de l'écran. Les calculs ne relisent
 aucun style de Figma. La trace `[ucm:mesure-tokens]` mesure la lecture et la
@@ -1207,7 +1214,15 @@ Elle la date par la création de la plus ancienne demande fusionnée vers cette
 base qui a apporté le commit, sinon par la date d'auteur de ce commit.
 Le sandbox lit le dépôt et les variables à l'ouverture du mode Tokens et à chaque
 Actualiser. Il copie les variables et transmet un instantané sérialisé par génération
-à l'interface (`lecture-tokens`). Le Worker relève les collections, rapproche le choix
+à l'interface (`lecture-tokens`).
+À l'ouverture du plugin, les lectures partent avant que l'interface soit prête
+(`lecturesDOuverture`, `src/code.ts`) : la gestion des tokens, puis le dépôt et les listes
+locales. `ui-ready` les prend une seule fois. La copie des variables, qui occupe Figma,
+attend l'interface. Le parcours des sources des règles attend que les variables soient montrées.
+La première lecture n'attend pas le dépôt. Les variables partent alors avec `provisoire`, et le
+dépôt suit dans `depot-des-tokens`, sans renvoyer les variables. Entre les deux, le sandbox
+tient le choix pour « non lu » : ni case ni publication ne partent. Une lecture suivante attend
+le dépôt, car un choix sans dépôt remplacerait la vue déjà lue. Le Worker relève les collections, rapproche le choix
 résolu du poste et du dépôt, puis calcule la vue et le contenu du choix affiché.
 Une collection ou une library absente de ce choix porte sur sa carte la ligne
 « Nouvelle depuis la dernière publication » ou « Nouvelle depuis votre dernier choix ».
@@ -1219,7 +1234,8 @@ les bloquants en rouge et les constats à vérifier en orange.
 En export local, la lecture du dépôt ne fait aucun appel réseau.
 Chaque case changée met l'écran à jour sans attendre. Le sandbox range seulement
 le choix. Le Worker calcule la vue puis le contenu (`construireLeContenu`), sur sa lecture
-gardée. Une demande remplace celle de même sorte qui attend. Aucun délai de construction
+gardée. Une lecture provisoire calcule la vue seule. L'interface montre les cartes à la première
+vue, cases et Publier grisés jusqu'à `contenu-construit`. Une demande remplace celle de même sorte qui attend. Aucun délai de construction
 ne retient la dernière case. Le message `contenu-construit` porte le contenu, son empreinte, le verdict de
 `jugerLeDepot` rejoué (`null` sans dépôt lu) et l'état du dépôt ; l'interface garde
 l'empreinte pour le pied. Un choix « non lu » se construit une fois à l'ouverture,

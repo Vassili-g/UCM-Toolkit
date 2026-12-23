@@ -22,9 +22,9 @@ import {
 import type { EtapePrevue } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { CONTRACT_VERSION, NOM_CONFIGURATION } from '@ucm-kit/core/format';
 import { TEXTES } from './ui/textes';
-import { lireLesVariables } from './tokens/exportTokens';
+import { demanderLesLocales, lireLesVariables } from './tokens/exportTokens';
 import { instantaneDeLaLecture, serialiserLInstantane } from './tokens/instantane';
-import type { LectureDesVariables } from './tokens/exportTokens';
+import type { AvancementDesVariables, LectureDesVariables, LocalesDemandees, OptionsDeLectureDesVariables } from './tokens/exportTokens';
 import { collectionsRacines } from './tokens/collections';
 import { rangerLeChoix } from './tokens/choix';
 import type { EtatDuChoix } from './tokens/choix';
@@ -69,6 +69,7 @@ import type { TermesDeForge } from './forges/termes';
 import { verdictDePrevol } from './prevol';
 import { exigenceDeSceau, signatureDuDessin, signatureDUneVariante, enteteDuDessin, maitresLocauxDe, jugementTransmis, texteDuRefus, verdictDuComposant } from './sceau';
 import { ceder } from './cession';
+import { ouvrirLaTraceDuDemarrage } from 'ucm-plugin-socle/src/traceDuDemarrage';
 import type { JugementDuSceau } from './sceau';
 import { collecterReferences, sansEchantillon } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ControleDuComposant } from './messages';
@@ -120,6 +121,7 @@ import type { CalculDeTokensEnRepli, LectureDuModeTokens } from './messages';
  * suite, tandis que `clientStorage` est asynchrone. Ouvrir petit puis agrandir se
  * voit ; ne pas ouvrir du tout se voit bien davantage.
  */
+const demarrage = ouvrirLaTraceDuDemarrage('exporter');
 figma.showUI(__html__, {
   themeColors: false,
   width: TAILLE_PAR_DEFAUT.largeur,
@@ -773,7 +775,7 @@ versUi({ type: 'mode', mode });
 type ChoixDuMode = { cle: CleDuPoste; selection: SelectionDeTokens | null; source: SourceDuChoix; nonLu: boolean };
 
 /** `destination` : la clé de destination lue avec le dépôt ; Publier refuse quand elle a changé. */
-type LectureGardeeDesTokens = { generation: number; instantane: LectureDuModeTokens['instantane']; texteInstantane: string; depot: EtatDuDepot; lecture: LectureDesVariables; choix: ChoixDuMode; destination: string; envoi: EnvoiRange | null; contrats?: ContratsCitantLesTokens; atelier?: AtelierDeTokens };
+type LectureGardeeDesTokens = { generation: number; instantane: LectureDuModeTokens['instantane']; depot: EtatDuDepot; provisoire?: true; lecture: LectureDesVariables; choix: ChoixDuMode; destination: string; envoi: EnvoiRange | null; contrats?: ContratsCitantLesTokens; atelier?: AtelierDeTokens };
 let lectureDuModeTokens: LectureGardeeDesTokens | null = null;
 let generationDuModeTokens = 0;
 type TokensVerifies = Extract<UiRequest, { type: 'tokens-verifies' }>;
@@ -791,25 +793,82 @@ const ARTEFACT_DES_TOKENS = { kind: 'tokens', filename: 'tokens.json' } as const
 const CHOIX_NON_LU = TEXTES.publication.raisons.choixNonLu;
 
 /** Figma se lit une fois, lentement ; la copie détachée porte ensuite tout calcul, la case, la vérification et l'envoi (P48, 1.0). */
-async function lireEtCopierLesVariables(mesure: ReturnType<typeof ouvrirMesureTokens>): Promise<LectureDesVariables> {
-  const lue = await mesure.attendre('lireLesVariables', () => lireLesVariables((lire) => mesure.attendre('lireLesStyles', lire)));
+async function lireEtCopierLesVariables(mesure: ReturnType<typeof ouvrirMesureTokens>, options: OptionsDeLectureDesVariables = {}): Promise<LectureDesVariables> {
+  const lue = await mesure.attendre('lireLesVariables', () => lireLesVariables({ ...options, mesurerLesStyles: (lire) => mesure.attendre('lireLesStyles', lire) }));
   return mesure.mesurer('instantane', () => instantaneDeLaLecture(lue));
 }
 
-async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise<void> {
+/** La destination lue et la lecture du dépôt qu'elle lance, sans l'attendre. `depot` vaut `null` sans gestion des tokens. */
+type DepotDemande = { instantane: Instantane; forge: ReturnType<typeof forgeDe> | null; depot: Promise<EtatDuDepot> | null };
+
+async function demanderLeDepot(utile: () => boolean = () => true): Promise<DepotDemande> {
+  const instantane = await parLaFile(lireInstantane);
+  if (!instantane.tokens || !utile()) return { instantane, forge: null, depot: null };
+  const forge = instantane.validation.config ? forgeDe(instantane.validation.config) : null;
+  // Le réglage des fichiers pour le code est rangé par dépôt ; un stockage illisible le laisse éteint.
+  const reglagePlugin = await reglageDesSortiesDuDepot(instantane.validation.config);
+  const depot = lireLeDepot(forge, ARTEFACT_DES_TOKENS, { reglagePlugin });
+  depot.catch(() => undefined);
+  return { instantane, forge, depot };
+}
+
+/** Ce que l'ouverture demande avant que l'interface soit prête : le dépôt et les listes locales. La copie des variables, qui occupe Figma, attend l'interface. */
+type DemandesDOuverture = { depot: Promise<DepotDemande>; locales: LocalesDemandees };
+
+/** Le délai entre deux avancements d'une même étape : l'écran les redessine tous. */
+const INTERVALLE_D_AVANCEMENT_MS = 80;
+
+/** Envoie l'avancement de la lecture ; le début et la fin d'une étape partent toujours. */
+function creerSuiviDeLaLecture(): (avancement: AvancementDesVariables) => void {
+  let phase = '';
+  let envoye = 0;
+  return (avancement) => {
+    const maintenant = Date.now();
+    if (avancement.phase === phase && avancement.fait < avancement.total && maintenant - envoye < INTERVALLE_D_AVANCEMENT_MS) return;
+    phase = avancement.phase;
+    envoye = maintenant;
+    versUi({ type: 'avancement-de-la-lecture', ...avancement });
+  };
+}
+
+/** Vrai jusqu'à la première lecture montrée : elle seule s'affiche avant le dépôt, les suivantes gardent la vue déjà lue. */
+let premiereLecture = true;
+/** Le nombre de lectures du mode Tokens dont les variables ne sont pas encore montrées : le parcours des sources leur laisse le sandbox. */
+let lecturesDesTokens = 0;
+
+/** Retient le parcours des sources ; la fonction rendue le libère, une seule fois. */
+function retenirLeParcours(): () => void {
+  let retenu = true;
+  lecturesDesTokens += 1;
+  return () => {
+    if (retenu) lecturesDesTokens -= 1;
+    retenu = false;
+  };
+}
+
+async function lireLeModeTokens(declencheur: Declencheur = 'ouverture', demandes: DemandesDOuverture | null = null): Promise<void> {
+  const libererLeParcours = retenirLeParcours();
+  try {
+    await lireLesTokensPuisLeDepot(declencheur, demandes, libererLeParcours);
+  } finally { libererLeParcours(); }
+}
+
+async function lireLesTokensPuisLeDepot(declencheur: Declencheur, demandes: DemandesDOuverture | null, libererLeParcours: () => void): Promise<void> {
   interrompreLaVerificationDesTokens();
   const mesure = ouvrirMesureTokens(declencheur);
   const generation = ++generationDuModeTokens;
   if (mode !== 'tokens') return;
-  const instantane = await parLaFile(lireInstantane);
-  if (!instantane.tokens || mode !== 'tokens' || generation !== generationDuModeTokens) return;
-  const forge = instantane.validation.config ? forgeDe(instantane.validation.config) : null;
-  // Le réglage des fichiers pour le code est rangé par dépôt ; un stockage illisible le laisse éteint.
-  const reglagePlugin = await reglageDesSortiesDuDepot(instantane.validation.config);
-  const [depot, lecture] = await Promise.all([
-    lireLeDepot(forge, ARTEFACT_DES_TOKENS, { reglagePlugin }),
-    lireEtCopierLesVariables(mesure),
-  ]);
+  versUi({ type: 'avancement-de-la-lecture', phase: 'variables', fait: 0, total: 0 });
+  const { instantane, forge, depot: depotDemande } = await (demandes?.depot
+    ?? demanderLeDepot(() => mode === 'tokens' && generation === generationDuModeTokens));
+  if (!depotDemande || mode !== 'tokens' || generation !== generationDuModeTokens) return;
+  let depotLu: EtatDuDepot | null = null;
+  const attenteDuDepot = depotDemande.then((lu) => (depotLu = lu));
+  let echecDuDepot: { erreur: unknown } | null = null;
+  attenteDuDepot.catch((erreur: unknown) => { echecDuDepot = { erreur }; });
+  const lireLesVariablesDuFichier = lireEtCopierLesVariables(mesure, { locales: demandes?.locales, respirer: ceder, avancer: creerSuiviDeLaLecture() });
+  // Hors de la première lecture, la vue d'avant reste affichée : un choix sans dépôt la remplacerait par « tout coché ».
+  const lecture = premiereLecture ? await lireLesVariablesDuFichier : (await Promise.all([attenteDuDepot, lireLesVariablesDuFichier]))[1];
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
   // Les fichiers sans collection se reconnaissent par les styles ; les autres gardent leur clé déjà rangée.
   const cle = instantane.validation.config
@@ -821,13 +880,34 @@ async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise
   // Le dernier envoi rangé sert de base à 6.1 quand le dépôt ne rend pas de publication ; un stockage illisible n'en donne aucun.
   const envoi = await parLaFile(() => lireLeDernierEnvoi(cle)).catch(() => null);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
-  const resolu = resoudreLeChoix(poste, depot);
-  const choix: ChoixDuMode = { cle, selection: resolu.choix, source: resolu.source, nonLu: resolu.nonLu };
-  const transfert = serialiserLInstantane(lecture);
-  const lu: NonNullable<typeof lectureDuModeTokens> = { generation, instantane: transfert, texteInstantane: JSON.stringify(transfert), depot, lecture, choix, destination: instantane.destination, envoi };
+  const choixPour = (depot: EtatDuDepot): ChoixDuMode => {
+    const resolu = resoudreLeChoix(poste, depot);
+    return { cle, selection: resolu.choix, source: resolu.source, nonLu: resolu.nonLu };
+  };
+  // Une panne du dépôt déjà connue remonte ; plus tard, les collections sont affichées et le dépôt se dit « non lu ».
+  if (echecDuDepot) throw (echecDuDepot as { erreur: unknown }).erreur;
+  versUi({ type: 'avancement-de-la-lecture', phase: 'collections', fait: 0, total: 0 });
+  const depotDeDepart: EtatDuDepot = depotLu ?? { etat: 'non-lu', raison: TEXTES.publication.lectureEnCours };
+  const lu: NonNullable<typeof lectureDuModeTokens> = { generation, instantane: serialiserLInstantane(lecture), depot: depotDeDepart, lecture,
+    // Le choix d'une lecture provisoire reste « non lu » dans le sandbox : ni case ni publication ne partent avant le dépôt.
+    choix: { ...choixPour(depotDeDepart), ...(depotLu ? {} : { nonLu: true }) }, destination: instantane.destination, envoi, ...(depotLu ? {} : { provisoire: true as const }) };
   lectureDuModeTokens = lu;
+  premiereLecture = false;
   versUi({ type: 'lecture-tokens', ...lecturePourLEcran(lu) });
+  libererLeParcours();
+  demarrage.noter('variables');
   mesure.fermer(lecture);
+  if (lu.provisoire) {
+    const recu = await attenteDuDepot.catch((): EtatDuDepot => ({ etat: 'non-lu', raison: ECHEC_GENERIQUE }));
+    if (mode !== 'tokens' || lectureDuModeTokens !== lu || lu.generation !== generationDuModeTokens) return;
+    lu.depot = recu;
+    lu.choix = choixPour(recu);
+    delete lu.provisoire;
+    const { instantane: _instantane, ...reste } = lecturePourLEcran(lu);
+    versUi({ type: 'depot-des-tokens', ...reste });
+  }
+  demarrage.noter('depot');
+  const { depot } = lu;
   // La recherche des contrats suit l'affichage : jusqu'à 200 lectures de la forge ne retiennent ni l'écran ni la file
   // du stockage, où seuls passent la lecture et l'écriture de son cache (6.6).
   if (depot.etat !== 'lu') return;
@@ -849,7 +929,8 @@ async function reglageDesSortiesDuDepot(config: ConfigurationDuDepot | null): Pr
 
 function lecturePourLEcran(lu: NonNullable<typeof lectureDuModeTokens>): LectureDuModeTokens {
   return { generation: lu.generation, instantane: lu.instantane, depot: lu.depot, envoi: lu.envoi, contrats: lu.contrats,
-    choix: lu.choix.selection, source: lu.choix.source, nonLu: lu.choix.nonLu,
+    // Une lecture provisoire grise la vue par `provisoire` : « choix non lu » dirait un échec.
+    choix: lu.choix.selection, source: lu.choix.source, nonLu: lu.choix.nonLu && !lu.provisoire, ...(lu.provisoire ? { provisoire: true } : {}),
     publication: lu.depot.etat === 'lu' ? selectionDeLaDernierePublication(lu.depot) : null };
 }
 
@@ -931,16 +1012,17 @@ let parcoursReclame = false;
 const PAUSE_PARCOURS_MS = 150;
 
 /**
- * Suspend le parcours tant qu'une opération demandée par le designer court.
+ * Suspend le parcours tant qu'une opération demandée par le designer court, ou que le mode Tokens se lit.
  *
- * Le sandbox n'a qu'un fil : une page relevée pendant une analyse la ralentit
- * d'autant, et le designer attend cette analyse.
+ * Le sandbox n'a qu'un fil : une page relevée pendant une analyse ou une lecture
+ * la ralentit d'autant, et le designer attend son résultat.
  */
 function laisserPasserLesOperations(): Promise<void> {
-  if (operationEnCours === null || parcoursReclame) return Promise.resolve();
+  const libre = () => (operationEnCours === null && lecturesDesTokens === 0) || parcoursReclame;
+  if (libre()) return Promise.resolve();
   return new Promise((resolve) => {
     const reprendre = () => {
-      if (operationEnCours === null || parcoursReclame) resolve();
+      if (libre()) resolve();
       else setTimeout(reprendre, PAUSE_PARCOURS_MS);
     };
     setTimeout(reprendre, PAUSE_PARCOURS_MS);
@@ -1608,11 +1690,10 @@ async function lireEtVerifierLesTokens(lu: NonNullable<typeof lectureDuModeToken
     lecture = await lireEtCopierLesVariables(mesure);
     if (lectureDuModeTokens !== lu || mode !== 'tokens' || lu.generation !== generationDuModeTokens) return null;
     const instantane = serialiserLInstantane(lecture);
-    const texte = JSON.stringify(instantane);
-    if (texte !== lu.texteInstantane) {
+    // Comparés ici seulement : écrire les deux textes à l'ouverture retarderait l'affichage.
+    if (JSON.stringify(instantane) !== JSON.stringify(lu.instantane)) {
       lu.lecture = lecture;
       lu.instantane = instantane;
-      lu.texteInstantane = texte;
       lu.atelier = undefined;
       lu.generation = ++generationDuModeTokens;
       versUi({ type: 'lecture-tokens', ...lecturePourLEcran(lu) });
@@ -1956,16 +2037,31 @@ async function traiterMessage(message: UiRequest): Promise<void> {
     // pas attendu : la carte s'affiche sur le relevé de la page active, et se
     // corrige quand le parcours finit. Lancé plus bas, une lecture de réglages
     // en échec laisserait la carte chercher jusqu'à la fermeture du plugin.
+    demarrage.noter('interface');
+    const ouverture = lecturesDOuverture;
+    lecturesDOuverture = null;
+    const libererLeParcours = mode === 'tokens' ? retenirLeParcours() : () => undefined;
     void lancerLeParcours()
       .then(() => reportSelectionState())
       .catch(signalerEchec);
-    const gestionDesTokens = await parLaFile(lireGestionDesTokens);
-    if (!gestionDesTokens) await changerMode('composant');
-    await Promise.all([
-      reportSelectionState(),
-      refreshConfiguration(),
-      gestionDesTokens && mode === 'tokens' ? lireLeModeTokens() : null,
-    ]);
+    let lectures: Promise<unknown>[];
+    try {
+      const gestionDesTokens = await (ouverture?.gestion ?? parLaFile(lireGestionDesTokens));
+      const demandes = await ouverture?.demandes ?? null;
+      if (!gestionDesTokens) await changerMode('composant');
+      lectures = [
+        gestionDesTokens && mode === 'tokens' ? lireLeModeTokens('ouverture', demandes) : Promise.resolve(),
+        reportSelectionState(),
+        refreshConfiguration(),
+      ];
+    } finally { libererLeParcours(); }
+    await Promise.all(lectures);
+    return;
+  }
+
+  if (message.type === 'premiere-vue') {
+    demarrage.noter('premiereVue');
+    demarrage.ecrire();
     return;
   }
 
@@ -2152,6 +2248,18 @@ async function traiterMessage(message: UiRequest): Promise<void> {
     return;
   }
 }
+
+/**
+ * Les lectures lancées au chargement du code, que `ui-ready` prend une seule fois : la gestion des tokens, puis, en mode Tokens, le dépôt
+ * et les listes locales. L'interface se monte pendant qu'elles s'exécutent. Rien ne part vers elle avant qu'elle soit prête.
+ */
+let lecturesDOuverture: { gestion: Promise<boolean>; demandes: Promise<DemandesDOuverture | null> } | null = (() => {
+  const gestion = parLaFile(lireGestionDesTokens);
+  // `ui-ready` attend `gestion` et reçoit son refus ; ici, il dit seulement que rien n'est demandé d'avance.
+  const demandes = gestion.then((gere) => (gere && mode === 'tokens' ? { depot: demanderLeDepot(), locales: demanderLesLocales() } : null), () => null);
+  void demandes.then((lancees) => lancees?.depot.catch(() => undefined));
+  return { gestion, demandes };
+})();
 
 figma.ui.onmessage = async (message: UiRequest) => {
   if (!message || typeof message.type !== 'string') return;

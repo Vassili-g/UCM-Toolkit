@@ -25,10 +25,10 @@ export interface OptionsDuServiceDesCalculsDeTokens {
   readonly differer?: (rappel: () => void) => void;
 }
 
-const TYPES_SERVIS: ReadonlySet<string> = new Set<RequeteDeTokens['type']>(['lecture', 'contrats', 'vue', 'contenu', 'verifier']);
+const TYPES_SERVIS: ReadonlySet<string> = new Set<RequeteDeTokens['type']>(['lecture', 'depot', 'contrats', 'vue', 'contenu', 'verifier']);
 
-/** La lecture passe avant tout : une requête n'a de sens que sur sa lecture. La vue passe avant le contenu : elle met les cartes à jour, le contenu vient ensuite. */
-const RANG: Record<RequeteDeTokens['type'], number> = { lecture: 0, vue: 1, contrats: 2, contenu: 2, verifier: 2 };
+/** La lecture passe avant tout : une requête n'a de sens que sur sa lecture. Le dépôt la suit : il change le choix que la vue montre. La vue passe avant le contenu : elle met les cartes à jour, le contenu vient ensuite. */
+const RANG: Record<RequeteDeTokens['type'], number> = { lecture: 0, depot: 1, vue: 2, contrats: 3, contenu: 3, verifier: 3 };
 
 /** Le Worker sert une requête à la fois, sans interrompre celle qui a commencé ; à rang égal, l'ordre d'arrivée décide. */
 export function servirLesCalculsDeTokens(portee: Portee, options: OptionsDuServiceDesCalculsDeTokens = {}): void {

@@ -1,9 +1,10 @@
 /** Les textes de l'arbre et du tableau des tokens : la lecture du relevé, l'arbre, la table, la vue d'un constat, les valeurs et le survol. */
+import { nombreLisible } from 'ucm-plugin-socle/src/ui/nombreLisible';
 import type { TypeDeVariable } from '../../modele';
 import type { ObjetDeVue, ResumeDeVue } from '../lignesDuTableau';
 import type { OrigineDuMode, StatutDeResolution } from '../../resolution';
 
-export const nombreLisible = (nombre: number): string => String(Math.trunc(nombre)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+export { nombreLisible };
 
 const variables = (nombre: number): string => `${nombreLisible(nombre)} variable${nombre > 1 ? 's' : ''}`;
 const enumerer = (noms: readonly string[]): string => (noms.length < 2 ? noms.join('') : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`);
