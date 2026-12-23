@@ -969,7 +969,7 @@ select.config-mode {
 }
 
 .carte > .tete > .carte-constat-bascule {
-  margin: -3px 0;
+  margin: -3px 10px -3px 0;
 }
 
 .question-titre {

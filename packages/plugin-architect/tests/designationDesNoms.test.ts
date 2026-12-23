@@ -5,7 +5,7 @@ import { nomsChangesALaPublication } from '@ucm-kit/core/nommage';
 import type { QuestionVue, TermeVue } from '../src/messages/nomenclature';
 import { calculerLeBilanDirect } from '../src/nomenclature/calcul';
 import {
-  designationDesRenommages, designationDUneCollection, designationDUneQuestion, designationDUnNomPublie,
+  designationDesRenommages, designationDUneCollection, designationDUneQuestion, designationDUnNomPublie, estDansLaCollection,
 } from '../src/ui/tokens/designationDesNoms';
 import { BLEU, aucune, lire, poser, variables, vue, type Monde } from './aides/designations';
 import { constructeur } from './fixtures';
@@ -124,6 +124,25 @@ test('les identités que Nomenclature écrit se retrouvent dans le relevé : lig
     }
   }
   assert.ok(lues > 0 && publies > 0, `${lues} groupes, ${publies} noms publiés`);
+});
+
+test('sur les fixtures de Nomenclature, le filtre de l’arbre retient chaque renommage dans sa collection et dans aucune autre', async () => {
+  let retenus = 0;
+  for (const fixture of FIXTURES) {
+    const index = releveDe(fixture);
+    const { groupes } = calculerLeBilanDirect(await entreeDeFixture(fixture));
+    for (const ligne of groupes.flatMap(({ apercu }) => apercu)) {
+      const collections = [...index.collections.values()].filter(({ id }) => estDansLaCollection(ligne.id, id, index));
+      assert.equal(collections.length, 1, `${fixture.nom} ${ligne.ancien}`);
+      const [laSienne] = collections;
+      assert.ok(laSienne!.nom === ligne.ancien || index.releve.variables.some(({ nom, collection: id }) => nom === ligne.ancien && id === laSienne!.id), ligne.ancien);
+      retenus += 1;
+    }
+  }
+  assert.ok(retenus > 0);
+  const { index } = lire(monde());
+  assert.equal(estDansLaCollection('A/card/gap', 'A', index), false, 'un identifiant Figma n’est pas une identité');
+  assert.equal(estDansLaCollection(variable('A/card/gap'), 'A', null), false);
 });
 
 test('sur les fixtures de Nomenclature, le nombre désigné pour un terme est `terme.nombre`, que la carte affiche', async () => {

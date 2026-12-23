@@ -350,7 +350,7 @@ interface CarteDeGroupe {
 
 export interface OptionsDeCorrections {
   /** Vrai quand le nom (une variable, ou une collection) fait partie de la collection de l'arbre. */
-  readonly appartient: (identifiant: string, collection: string) => boolean;
+  readonly appartient: (identite: string, collection: string) => boolean;
   /** Absent : aucune carte n'a de bouton vers le tableau des variables. */
   readonly tableau?: AccesAuTableau | null;
 }

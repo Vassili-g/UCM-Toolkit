@@ -29,7 +29,7 @@ export interface NomenclatureMontee {
 
 export interface OptionsDeNomenclature {
   /** Vrai quand le nom (une variable, ou une collection) fait partie de la collection de l'arbre. */
-  readonly appartient: (identifiant: string, collection: string) => boolean;
+  readonly appartient: (identite: string, collection: string) => boolean;
   /** Le geste de la croix de la puce du filtre de l'arbre. */
   readonly enleverLeFiltre: () => void;
   /** Ce que les cartes de noms lisent pour montrer leurs variables ; absent, elles n'ont pas de bouton. */

@@ -53,7 +53,20 @@ export interface AvancementLecture { readonly lues: number; readonly total: numb
 /** Nombre de variables dont on lit l'alias et la protection avant de rendre la main. */
 export const TAILLE_DU_LOT = 500;
 
-function identite(...parties: readonly string[]): string { return JSON.stringify(parties); }
+type SorteDObjet = 'variable' | 'collection';
+
+/** L'identité d'un objet dans l'inventaire. Elle n'est pas son identifiant Figma : un relevé, un index ou une table se lit par `identifiantFigma`. */
+export function identite(sorte: SorteDObjet, identifiant: string): string { return JSON.stringify([sorte, identifiant]); }
+
+/** L'identifiant Figma que porte une identité de cette sorte, `undefined` pour une autre sorte ou un autre texte. */
+export function identifiantFigma(identiteLue: string, sorte: SorteDObjet): string | undefined {
+  try {
+    const parties: unknown = JSON.parse(identiteLue);
+    return Array.isArray(parties) && parties[0] === sorte && typeof parties[1] === 'string' ? parties[1] : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Les segments d'un nom de variable qui précèdent son nom final sont ses

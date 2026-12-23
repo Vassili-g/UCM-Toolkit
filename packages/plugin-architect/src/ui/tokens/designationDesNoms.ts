@@ -2,30 +2,29 @@
  * Ce que le tableau de l'explorateur montre pour une carte de noms du mode Tokens (P60, recherche, section 4) : les variables d'un
  * renommage, d'une question ou d'un nom publié, ou une collection.
  *
- * Nomenclature identifie un objet par `JSON.stringify([sorte, identifiant Figma])` (`inventaireDeNoms.ts` du socle). Un identifiant que
- * le relevé ne connaît plus sort de la désignation : le nom ne le remplace jamais.
+ * Nomenclature identifie un objet par son identité (`inventaireDeNoms.ts` du socle), non par son identifiant Figma. Un identifiant que le
+ * relevé ne connaît plus sort de la désignation : le nom ne le remplace jamais.
  */
 import type { NomPublie } from '@ucm-kit/core/nommage';
 import { decouperSegment } from '@ucm-kit/core/referentiel';
+import { identifiantFigma } from 'ucm-plugin-socle/src/inventaireDeNoms';
 import type { Index } from '../../indexation';
 import type { LigneVue, QuestionVue } from '../../messages/nomenclature';
 import { emploieUneForme } from '../recherche/requete';
 import { INTROUVABLE, desVariables, presente, reunirLesVariables, unDossier, type Issue } from './designation';
-
-function identifiantFigma(identite: string, sorte: 'variable' | 'collection'): string | undefined {
-  try {
-    const parties: unknown = JSON.parse(identite);
-    return Array.isArray(parties) && parties[0] === sorte && typeof parties[1] === 'string' ? parties[1] : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 const lesVariables = (index: Index, ids: readonly string[]): Issue =>
   desVariables(reunirLesVariables(index, ids.filter((id) => index.variables.has(id)).map((id) => presente(index, id))));
 
 const lesIdentifiants = (identites: readonly string[], sorte: 'variable' | 'collection'): string[] =>
   identites.flatMap((identite) => identifiantFigma(identite, sorte) ?? []);
+
+/** Vrai quand le renommage de cette identité change un nom de la collection, le sien compris : le filtre de l'arbre le retient. */
+export function estDansLaCollection(identite: string, collection: string, index: Index | null): boolean {
+  if (identifiantFigma(identite, 'collection') === collection) return true;
+  const id = identifiantFigma(identite, 'variable');
+  return id !== undefined && index?.variables.get(id)?.collection === collection;
+}
 
 /** La collection que Nomenclature désigne par cette identité. */
 export function designationDUneCollection(identite: string, index: Index): Issue {

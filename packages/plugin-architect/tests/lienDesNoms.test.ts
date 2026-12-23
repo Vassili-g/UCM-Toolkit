@@ -25,6 +25,7 @@ import { monterAAppliquer } from '../src/ui/nomenclature/aAppliquer';
 import { monterATrancher } from '../src/ui/nomenclature/aTrancher';
 import { creerCoquille } from '../src/ui/nomenclature/coquille';
 import { TEXTES as TEXTES_DE_NOMS } from '../src/ui/textes/nomenclature';
+import { estDansLaCollection } from '../src/ui/tokens/designationDesNoms';
 import { creerLienVersLeTableau } from '../src/ui/tokens/lienVersLeTableau';
 import { constructeur, couleur } from './fixtures';
 
@@ -105,10 +106,7 @@ function banc(fixture: Fixture, { avecReleve = true } = {}) {
   const envois: DemandeDeNomenclature[] = [];
   const coquille = creerCoquille(document.createElement('div'), (message) => envois.push(message as DemandeDeNomenclature), { poignee: false });
   coquille.tokens.lierLeTableau(tableau);
-  const appartient = (identite: string, collection: string): boolean => {
-    const [, id] = JSON.parse(identite) as [string, string];
-    return etat.index?.variables.get(id)?.collection === collection;
-  };
+  const appartient = (identite: string, collection: string): boolean => estDansLaCollection(identite, collection, etat.index);
   const reserve = monterAAppliquer(coquille, { appartient, tableau });
   monterATrancher(coquille, tableau);
   const groupes = fixture.groupes ?? [];
@@ -268,7 +266,7 @@ test('la carte montrée est cernée et sa bascule enfoncée ; un second appui fe
 test('pendant une vue, un renommage coché garde son nom neuf et son lien vers la carte', () => {
   const { reserve, renommages, servirUnePage } = banc({ groupes: [groupe('petit', petit.map((nom) => ligne(nom)))] });
   renommages()[0]!.querySelector('input')!.clic();
-  const affiche = () => reserve.de(variable('petit/n0'));
+  const affiche = () => reserve.de('v:petit/n0');
   cliquer(renommages()[0]!);
   while (servirUnePage());
   assert.equal(affiche()?.nouveau, 'x/petit/n0');

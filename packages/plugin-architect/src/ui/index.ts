@@ -36,6 +36,7 @@ import { creerCalculateurDeNoms, estCalculDesNoms } from './nomenclature/calculD
 import { estReglesRecues } from './nomenclature/reglesRecues';
 import { creerActualisation, etapeDeLaLecture, joindreLesReperes } from './tokens/actualisation';
 import { monterStructure } from './structure';
+import { estDansLaCollection } from './tokens/designationDesNoms';
 import { creerLienVersLeTableau, type AccesAuTableau } from './tokens/lienVersLeTableau';
 import { rampeDeLaPalette, type Noms } from './structure/lecture';
 import { versSandbox } from './pont';
@@ -100,7 +101,7 @@ const hoteDeNomenclature = document.createElement('div');
 const mentionDeStructure = creerMentionDeStructure(app);
 lateral.append(mentionDeStructure.element, hoteDeNomenclature);
 const nomenclature = monterNomenclature(hoteDeNomenclature, versSandbox, {
-  appartient: (identifiant, collection) => identifiant === collection || etat.index?.variables.get(identifiant)?.collection === collection,
+  appartient: (identite, collection) => estDansLaCollection(identite, collection, etat.index),
   enleverLeFiltre: () => app.enleverLeFiltre(),
   tableau,
   rechercherLeTerme: (mot, formes) => app.rechercherLeTerme(mot, formes),

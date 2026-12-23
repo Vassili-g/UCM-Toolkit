@@ -12,6 +12,7 @@
  * Le bouton d'une carte vers le tableau des variables demande les pages de son
  * seul groupe (`chargerLeGroupe`), sous un filtre ou sans.
  */
+import { identite } from 'ucm-plugin-socle/src/inventaireDeNoms';
 import type { Bilan, GroupeVue, LigneVue, MessageDeNomenclature } from '../../messages/nomenclature';
 import type { RenommageAffiche } from '../application';
 import type { Frontiere } from './frontiere';
@@ -47,7 +48,7 @@ export interface Reserve {
   toutEstCharge(): boolean;
   /** Les noms cochés que le filtre retient, un par identifiant. */
   retenus(appartient: (ligne: LigneVue) => boolean): readonly NomRetenu[];
-  /** Ce que la table montre pour une variable cochée, `undefined` quand rien ne la renomme. */
+  /** Ce que la table montre pour une variable cochée, donnée par son identifiant Figma, `undefined` quand rien ne la renomme. */
   de(variable: string): RenommageAffiche | undefined;
   abonner(rappel: () => void): () => void;
 }
@@ -149,7 +150,7 @@ export function creerLaReserve(frontiere: Frontiere): Reserve {
     },
     de(variable) {
       table ??= construireLaTable();
-      return table.get(variable);
+      return table.get(identite('variable', variable));
     },
     abonner(rappel) {
       rappels.add(rappel);
