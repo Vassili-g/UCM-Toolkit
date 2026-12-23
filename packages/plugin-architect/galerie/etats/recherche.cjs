@@ -1,6 +1,6 @@
 /**
- * Les états de la recherche dans l'arbre : le texte tapé, puis les trois liens qui l'écrivent (une question, la feuille d'un terme, la fiche
- * d'une variable). Les cadres `t-questions` et `t-terme` jouent la suite de Nomenclature qui précède le lien ; elle suit l'ordre de `t-renommages` :
+ * Les états de la recherche dans l'arbre : le texte tapé, puis les deux liens qui l'écrivent (la feuille d'un terme, la fiche
+ * d'une variable), et la vue des variables qu'ouvre une question. Les cadres `t-questions` et `t-terme` jouent la suite de Nomenclature qui précède le lien ; elle suit l'ordre de `t-renommages` :
  * le relevé et le choix de Interface d'abord, donc le filtre de l'arbre déjà posé quand le bilan arrive et demande les noms de chaque groupe
  * (demandes 2 à 5).
  */
@@ -22,10 +22,10 @@ const ETATS = [
   { id: 'recherche-globale', titre: 'Recherche dans toutes les collections', quand: 'Le designer cherche « surface ».', regarder: 'L’arbre ne liste que les collections qui ont un résultat, chacune avec son nombre ; le tableau s’intitule Recherche et compte ses variables.', existe: true, atteinte: [preferences(), libre, { saisie: { dans: '.recherche', valeur: 'surface' } }] },
   { id: 'recherche-vide', titre: 'Recherche sans résultat', quand: 'Aucune variable ne correspond.', regarder: 'Le message propose de vider la recherche.', existe: true, atteinte: [preferences(), libre, { saisie: { dans: '.recherche', valeur: 'introuvable-xyz' } }] },
   {
-    id: 't-questions', titre: 'Tokens, Questions et recherche', quand: 'Le designer ouvre les questions et suit « Voir les 2 variables », sous la question qui corrige backgrond.',
-    regarder: 'La recherche backgrond dans le champ de l’arbre, à bordure bleue ; l’arbre ne liste que Interface avec 2 ; le tableau montre Drawer/backgrond/default et Modal/backgrond/default, le terme en rose ; aucune puce de filtre sous les onglets.',
+    id: 't-questions', titre: 'Tokens, Questions et vue des variables', quand: 'Le designer ouvre les questions et appuie sur « Voir les 2 variables », en tête de la question qui corrige backgrond.',
+    regarder: 'La carte de la question est cernée et son bouton enfoncé ; la puce « 2 variables » sous les onglets ; le tableau montre Drawer/backgrond/default et Modal/backgrond/default ; le champ de recherche reste vide.',
     existe: true,
-    atteinte: [...ouverture(releveQuestions(), bilanDesQuestions, pagesDuTerme(demandes)), { clic: '[data-element="questions"]' }, { clic: '.question-proposition .btn-texte' }],
+    atteinte: [...ouverture(releveQuestions(), bilanDesQuestions, pagesDuTerme(demandes)), { clic: '[data-element="questions"]' }, { clic: '.question-proposition .carte-constat-bascule', attendre: '.carte-constat-montree' }],
   },
   {
     id: 't-terme', titre: 'Tokens, terme filtré depuis Règles', quand: 'Le designer ouvre la feuille de background dans Règles et appuie sur Filtrer le tableau des tokens.',

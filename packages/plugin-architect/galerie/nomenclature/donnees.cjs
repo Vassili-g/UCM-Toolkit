@@ -310,7 +310,17 @@ const effetDeTerme = { sorte: 'terme', avant: 'radius', apres: 'corner', nombre:
 const conflitDeFichier = { type: 'contredit-ucm', terme: 'surface', remplace: 'bg', termeUcm: 'background' };
 const conflitDeCycle = { type: 'cycle', termes: ['bg', 'back', 'bg'] };
 
-const m = (type, demande, reste) => ({ type, demande, ...reste });
+/** L'identité d'un objet telle que Nomenclature l'écrit ; les données de ce fichier gardent l'identifiant Figma seul. */
+const identifiees = (sorte, lignes) => lignes.map((ligne) => ({ ...ligne, id: JSON.stringify([sorte, ligne.id]) }));
+const sorteDuGroupe = (cle) => (cle.startsWith('collection:') ? 'collection' : 'variable');
+
+/** Le seul point qui donne aux lignes d'un bilan ou d'une page leur identité. */
+function m(type, demande, reste) {
+  if (type === 'lignes') return { type, demande, ...reste, lignes: identifiees(sorteDuGroupe(reste.groupe), reste.lignes) };
+  if (type !== 'bilan') return { type, demande, ...reste };
+  const groupes = reste.bilan.groupes.map((groupe) => ({ ...groupe, apercu: identifiees(sorteDuGroupe(groupe.cle), groupe.apercu) }));
+  return { type, demande, ...reste, bilan: { ...reste.bilan, groupes } };
+}
 
 const reponseDeTermes = (demande, sections, comptes, reste = {}) => m('termes', demande, { generation: 1, section: null, debut: 0, sections, comptes, ...reste });
 
@@ -320,6 +330,8 @@ const messages = {
   /** Le calcul des noms entre dans une étape (`lexique` ou `questions`). */
   etape: (etape) => m('etape-des-noms', 1, { etape }),
   bilan: (demande, bilan) => m('bilan', demande, { bilan }),
+  /** Une page dont l'appelant donne les lignes, à l'identifiant Figma. */
+  page: (demande, reste) => m('lignes', demande, reste),
   lignes: (demande, debut) => m('lignes', demande, { generation: 1, groupe: groupeBackground.cle, debut, lignes: lignesSupplementaires.slice(debut - groupeBackground.apercu.length, debut - groupeBackground.apercu.length + 50), total: 12 }),
   // Une réponse de la liste : sans `section`, les premières lignes de chaque section ; avec `section`, la page qui commence à `debut`.
   termes: (demande) => reponseDeTermes(demande, sectionsDeBase, comptesDeBase),

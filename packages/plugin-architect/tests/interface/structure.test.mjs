@@ -8,7 +8,8 @@ import test from 'node:test';
 import { avecReleve, envoyer, exiger, lancerLeNavigateur, ouvrir } from './aide.mjs';
 
 const { releveDeStructure, bilanDeStructure, structure } = exiger('../../galerie/structure/donnees.cjs');
-const { messages } = exiger('../../galerie/nomenclature/donnees.cjs');
+const { bilans, messages } = exiger('../../galerie/nomenclature/donnees.cjs');
+const integrite = exiger('../../galerie/structure/integrite.cjs');
 
 lancerLeNavigateur();
 
@@ -57,11 +58,51 @@ test('un chemin cité dans une phrase prend un fond gris, et le mot « vise » r
   } finally { await page.context().close(); }
 });
 
-test('Ouvrir la fiche montre la variable en cause dans l’explorateur', async () => {
+const ALIAS = '#panneau-a-appliquer [data-constat^="afaire:alias"] .carte-constat-bascule';
+const LIBRARY = '#panneau-a-appliquer [data-constat^="afaire:library"] .carte-constat-bascule';
+const lieuDuTableau = async (page) => Promise.all(['.emplacement', '.table-titre', '.table-tete .note'].map((selecteur) => page.locator(selecteur).textContent()));
+
+test('la bascule garde le focus, et un second appui rend le lieu d’avant', async () => {
   const page = await ouvrirLaStructure();
   try {
-    await page.locator('#panneau-a-appliquer .structure-liste .carte-constat:not(:has(.carte-constat-valeurs)) .carte-constat-actions button', { hasText: 'Ouvrir la fiche' }).first().click();
-    assert.equal(await page.locator('.feuille-voile .feuille-titre').textContent(), 'info/soft/page/border');
+    const avant = await lieuDuTableau(page);
+    const bascule = page.locator(ALIAS);
+    await bascule.focus();
+    await page.keyboard.press('Enter');
+    assert.notDeepEqual(await lieuDuTableau(page), avant);
+    assert.equal(await bascule.getAttribute('aria-pressed'), 'true');
+    assert.equal(await bascule.evaluate((element) => document.activeElement === element), true, 'le focus reste sur la bascule');
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await lieuDuTableau(page), avant);
+    assert.equal(await bascule.getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('.carte-constat-montree').count(), 0);
+    assert.deepEqual(page.erreurs, []);
+  } finally { await page.context().close(); }
+});
+
+test('une seule carte est montrée à la fois', async () => {
+  const page = await ouvrirLaStructure();
+  try {
+    await page.locator(ALIAS).click();
+    await page.locator(LIBRARY).click();
+    assert.equal(await page.locator('.carte-constat-montree').count(), 1);
+    assert.equal(await page.locator(ALIAS).getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator(LIBRARY).getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(page.erreurs, []);
+  } finally { await page.context().close(); }
+});
+
+test('la première ligne désignée est visible dans le tableau', async () => {
+  const page = await ouvrir({ hauteur: 600 });
+  try {
+    await avecReleve(page, integrite.releveAuxEcarts());
+    await envoyer(page, messages.initial(true));
+    await envoyer(page, messages.bilan(1, bilans.rienAFaire));
+    await envoyer(page, integrite.reponse(integrite.aFaire, 1));
+    await page.locator('#panneau-a-appliquer [data-constat^="C82:type:"] .carte-constat-bascule').click();
+    const [ligne, corps] = await Promise.all(['.table-ligne.ligne-montree', '.table-corps'].map((selecteur) => page.locator(selecteur).first().boundingBox()));
+    assert.ok(ligne.y >= corps.y && ligne.y + ligne.height <= corps.y + corps.height, `ligne ${ligne.y} hors du corps ${corps.y} à ${corps.y + corps.height}`);
+    assert.ok(await page.locator('.table-corps').evaluate((element) => element.scrollTop > 0), 'la ligne était hors de vue avant le défilement');
     assert.deepEqual(page.erreurs, []);
   } finally { await page.context().close(); }
 });

@@ -281,12 +281,12 @@ const ETATS = [
   },
   {
     id: 't-paires-de-groupes-hors-ucm', titre: 'Paire de groupes comparée, alias et noms d’un seul côté', quand: 'Mode/clair et Mode/sombre sont à Comparer ; sombre/degrade/debut est un alias de clair/primaire, puce/inactive et puce/non-choisie n’ont pas d’homologue.',
-    regarder: 'Alias compte une carte à vérifier sur Mode/sombre/degrade/debut : « Cette variable du groupe sombre est un alias de Mode/clair/primaire. Vous avez choisi de comparer les groupes clair et sombre. », le geste avec « Garder ce lien » et deux boutons, Ouvrir la fiche puis Garder ce lien. Modes compte deux cartes à vérifier, une par nom, par exemple « Le groupe clair ne contient pas de variable nommée puce/inactive. Le nom le plus proche est Mode/clair/puce/non-choisie. » avec les boutons Ouvrir la fiche et Garder cette différence. Aucune pastille de collection ni de rôle, aucun bouton Ignorer, aucune case.',
+    regarder: 'Alias compte une carte à vérifier sur Mode/sombre/degrade/debut : « Cette variable du groupe sombre est un alias de Mode/clair/primaire. Vous avez choisi de comparer les groupes clair et sombre. », le geste avec « Garder ce lien » et le bouton Garder ce lien, sous « Voir la variable » en tête. Modes compte deux cartes à vérifier, une par nom, par exemple « Le groupe clair ne contient pas de variable nommée puce/inactive. Le nom le plus proche est Mode/clair/puce/non-choisie. » avec le bouton Garder cette différence, sous « Voir la variable » en tête. Aucune pastille de collection ni de rôle, aucun bouton Ignorer, aucune case.',
     existe: true, atteinte: ouvrirDesPaires([COMPARER]),
   },
   {
     id: 't-jeux-de-styles-hors-ucm', titre: 'Jeu de styles et texte avec une espace, à vérifier', quand: 'Graisse est cochée pour les jeux de styles, la règle des espaces est cochée ; Tablette/Titre/Grand est en Regular, Bureau et Mobile en Bold ; Contenu/bouton/envoyer finit par une espace en mode Clair.',
-    regarder: 'Textes compte deux cartes à vérifier. La première nomme Tablette / Titre / Grand : « La graisse de ce style est Regular. Les autres styles nommés Titre/Grand ont la graisse Bold. Vous avez choisi de comparer la graisse entre dossiers. », le geste « Changez la graisse du style dans Figma. Pour conserver cette différence, cliquez sur « Garder cette différence ». » et le seul bouton Garder cette différence. La seconde nomme la variable Contenu / bouton / envoyer : « Le texte de cette variable finit par une espace dans le mode Clair. Vous avez choisi des textes sans espace au début ni à la fin. », le geste « Retirez l’espace dans la fenêtre Variables ou cliquez sur « Garder cette espace » si elle est voulue » et les boutons Ouvrir la fiche et Garder cette espace. Aucune pastille de collection ni de rôle, aucun bouton Ignorer, aucune case.',
+    regarder: 'Textes compte deux cartes à vérifier. La première nomme Tablette / Titre / Grand : « La graisse de ce style est Regular. Les autres styles nommés Titre/Grand ont la graisse Bold. Vous avez choisi de comparer la graisse entre dossiers. », le geste « Changez la graisse du style dans Figma. Pour conserver cette différence, cliquez sur « Garder cette différence ». » et le seul bouton Garder cette différence. La seconde nomme la variable Contenu / bouton / envoyer : « Le texte de cette variable finit par une espace dans le mode Clair. Vous avez choisi des textes sans espace au début ni à la fin. », le geste « Retirez l’espace dans la fenêtre Variables ou cliquez sur « Garder cette espace » si elle est voulue » et le bouton Garder cette espace, sous « Voir la variable » en tête. Aucune pastille de collection ni de rôle, aucun bouton Ignorer, aucune case.',
     existe: true, atteinte: ouvrirDesJeux(),
   },
   {
@@ -306,7 +306,7 @@ const ETATS = [
   },
   {
     id: 't-jeux-gardes-hors-ucm', titre: 'Jeu de styles gardé, texte avec une espace à vérifier', quand: 'La graisse de Tablette/Titre/Grand est gardée ; Contenu/bouton/envoyer finit par une espace en mode Clair et reste à vérifier.',
-    regarder: 'Textes compte une carte à vérifier, sur Contenu / bouton / envoyer, avec Garder cette espace en bouton principal à côté d’Ouvrir la fiche. Sous les constats, l’intertitre Gardés tels quels ouvre une carte à tête verte « Gardé tel quel » sur Tablette / Titre / Grand, dont le seul bouton est Ne plus garder.',
+    regarder: 'Textes compte une carte à vérifier, sur Contenu / bouton / envoyer, avec Garder cette espace en bouton principal et « Voir la variable » en tête. Sous les constats, l’intertitre Gardés tels quels ouvre une carte à tête verte « Gardé tel quel » sur Tablette / Titre / Grand, dont le seul bouton est Ne plus garder.',
     existe: true, atteinte: ouvrirDesEcartsGardes(catalogueDeJeux, [
       ...controlerLesJeuxDeStyles(stylesDuJeu, { ...CHOIX_DES_JEUX, exceptions: [{ style: 'Tablette/Titre/Grand', champ: 'graisse' }] }, 'libre', { gardes: true }),
       ...controlerLesEspaces(catalogueDeJeux, CHOIX_DES_JEUX),
@@ -334,6 +334,6 @@ for (const gardee of [false, true]) {
   const constats = controlerLesCouleursTransparentes(catalogueTransparent, choix, { gardes: true });
   const atteinte = ouvrirDesEcartsGardes(enHexa(catalogueTransparent), constats);
   atteinte[atteinte.length - 1].attendre = gardee ? '#panneau-a-appliquer [data-element="gardes"]' : '#panneau-a-appliquer [data-element="valeurs"] .carte-constat';
-  ETATS.push({ id: gardee ? 't-couleur-transparente-gardee' : 't-couleur-transparente', titre: gardee ? 'Couleur transparente gardée' : 'Couleur transparente dans tous les modes', quand: 'Mode/bordure/assistant est transparente dans quatre modes.', regarder: gardee ? 'Gardés tels quels contient la couleur avec Ne plus garder.' : 'Valeurs contient une carte À vérifier avec Garder cette couleur puis Ouvrir la fiche.', existe: true, atteinte });
+  ETATS.push({ id: gardee ? 't-couleur-transparente-gardee' : 't-couleur-transparente', titre: gardee ? 'Couleur transparente gardée' : 'Couleur transparente dans tous les modes', quand: 'Mode/bordure/assistant est transparente dans quatre modes.', regarder: gardee ? 'Gardés tels quels contient la couleur avec Ne plus garder.' : 'Valeurs contient une carte À vérifier avec Garder cette couleur et « Voir la variable » en tête.', existe: true, atteinte });
 }
 module.exports = { ETATS };

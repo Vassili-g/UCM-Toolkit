@@ -3,7 +3,7 @@
  * près. Chaque fabrique copie le relevé et change ce que son cadre montre.
  */
 const { releveIntencial } = require('../etats/nomenclature.cjs');
-const { bilans, fiches, messages, pagesInterface } = require('../nomenclature/donnees.cjs');
+const { bilans, fiches, messages, pagesInterface, renommagesInterface } = require('../nomenclature/donnees.cjs');
 const { alias, couleur } = require('../etats/aide.cjs');
 
 const copie = (valeur) => JSON.parse(JSON.stringify(valeur));
@@ -78,6 +78,14 @@ function releveFiche() {
   return releve;
 }
 
+/** t-vue-collections : deux couleurs du thème écrivent `bg`, et Nomenclature analyse theme avec Interface. */
+function releveDeDeuxCollections() {
+  const releve = copie(releveIntencial());
+  for (const [id, nom] of [['theme-9', 'info/soft/bg'], ['theme-10', 'danger/soft/bg']]) Object.assign(parId(releve, id), { nom, type: 'COLOR', valeurs: { 'theme:light': couleur('#E6F1FB'), 'theme:dark': couleur('#E6F1FB') } });
+  return releve;
+}
+const bilanDeDeuxCollections = { ...bilans.travail, collections: [...renommagesInterface.collections, { id: 'theme', nom: 'theme', nombre: 180, analysee: true, protegees: 0 }] };
+
 /** Les lignes que la lecture des groupes de background et de hover rend pour la recherche `terme:background`. */
 const ligne = (id, ancien, nouveau, marques) => ({ id, ancien, nouveau, marques, aussi: [] });
 const fondsDuTerme = [
@@ -87,11 +95,11 @@ const fondsDuTerme = [
 const survolsDuTerme = [ligne('i2', 'Button/bg/hovered', 'Button/background/hover', [2])];
 const pagesDuTerme = (demandes) => {
   const pages = pagesInterface(demandes);
-  const page = (modele, lignes) => ({ ...modele, debut: 0, lignes, total: lignes.length });
+  const page = (modele, lignes) => messages.page(modele.demande, { generation: modele.generation, groupe: modele.groupe, debut: 0, lignes, total: lignes.length });
   return [page(pages[0], fondsDuTerme), page(pages[1], survolsDuTerme), ...pages.slice(2)];
 };
 
 /** Le bilan des questions : la faute et les mots collés, une question remise à plus tard, deux autres pistes. */
-const bilanDesQuestions = { ...bilans.travail, questions: bilans.travail.questions.slice(1) };
+const bilanDesQuestions = { ...bilans.travail, questions: bilans.travail.questions.slice(1), collections: renommagesInterface.collections };
 
-module.exports = { releveQuestions, releveTerme, releveFiche, bilanDesQuestions, pagesDuTerme, fiches, messages, bilans, pagesInterface };
+module.exports = { releveQuestions, releveTerme, releveFiche, releveDeDeuxCollections, bilanDeDeuxCollections, fondsDuTerme, bilanDesQuestions, pagesDuTerme, fiches, messages, bilans, pagesInterface };

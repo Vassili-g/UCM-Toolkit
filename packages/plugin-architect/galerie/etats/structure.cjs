@@ -16,7 +16,7 @@ const ouvert = () => [
 const ETATS = [
   {
     id: 't-structure', titre: 'Tokens, constats à régler dans Figma', quand: 'Le designer ouvre Constats, sur le groupe primary du thème ; les cartes sont ouvertes, sans pli.',
-    regarder: 'Six constats à régler dans Figma, sous Alias, Modes, Valeurs et Couches ; chacun a son liseré, son icône et son mot ; les chemins sont cités dans les phrases, sur fond gris ; « vise » reste du texte ; « Ouvrir la fiche » est dans la rangée d’actions de la carte ; les renommages de Noms ouvrent la liste.',
+    regarder: 'Six constats à régler dans Figma, sous Alias, Modes, Valeurs et Couches ; chacun a son liseré, son icône et son mot ; les chemins sont cités dans les phrases, sur fond gris ; « vise » reste du texte ; « Voir la variable » est en tête de la carte ; les renommages de Noms ouvrent la liste.',
     existe: true,
     atteinte: ouvert(),
   },
@@ -31,7 +31,7 @@ const ETATS = [
 /*
  * Le contrôle d'intégrité C82. Les constats sortent du vrai contrôle du kit sur sa fixture (`structure/integrite.cjs`). L'état joue
  * le message `structure` qu'en rend le sandbox, sous la demande 1 ; Appliquer prend la demande 2 et la relecture qui suit la 3.
- * Un bilan sans renommage laisse l'onglet Corrections à la structure seule, et la croix de la puce retire le filtre de l'arbre.
+ * Un bilan sans renommage laisse l'onglet Corrections à la structure seule.
  */
 const integrite = require('../structure/integrite.cjs');
 const { bilans } = require('../nomenclature/donnees.cjs');
@@ -40,7 +40,6 @@ const ouvertIntegrite = (donneesDuReleve, constats, attendre, ignores) => [
   preferences(), releve(donneesDuReleve),
   { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
   { message: integrite.reponse(constats, 1, ignores), attendre },
-  { clic: '.puce-x' },
 ];
 const CARTES_DE_CORRECTION = '#panneau-a-appliquer .structure-liste .carte-constat';
 const CARTES_A_FAIRE = '#panneau-a-appliquer .structure-liste .carte-constat';
@@ -170,7 +169,6 @@ ETATS.push({
     preferences(), releve(integrite.releveAuxEcarts()),
     { message: messages.initial(true) }, { message: messages.bilan(1, bilans.travail), attendre: '.liste' },
     { message: integrite.reponse(integrite.aFaire, 1), attendre: CARTES_A_FAIRE },
-    { clic: '.puce-x' },
   ],
 });
 
@@ -183,7 +181,6 @@ const ouvertAuCochage = () => [
   preferences(), releve(integrite.releveDeBase()),
   { message: messages.initial(true) }, { message: messages.bilan(1, bilanDuCochage), attendre: '.liste' },
   { message: integrite.reponse(integrite.manquantes, 1), attendre: CARTES_DE_CORRECTION },
-  { clic: '.puce-x' },
 ];
 
 ETATS.push(
@@ -222,7 +219,6 @@ ETATS.push({
     preferences(), releve(integrite.releveAuxEcarts()),
     { message: messages.initial(true) }, { message: messages.bilan(1, bilanLong), attendre: '.liste' },
     { message: integrite.reponse(integrite.aFaire, 1), attendre: CARTES_A_FAIRE },
-    { clic: '.puce-x' },
   ],
 });
 
@@ -247,7 +243,6 @@ ETATS.push(
       preferences(), releve(integrite.releveAuxEcarts()),
       { message: messages.initial(true) }, { message: messages.bilan(1, bilanTresLong), attendre: '.liste' },
       { message: integrite.reponse(integrite.aFaire, 1), attendre: CARTES_A_FAIRE },
-      { clic: '.puce-x' },
       ouvrirNoms,
     ],
   },
@@ -259,7 +254,6 @@ ETATS.push(
       preferences(), releve(integrite.releveAuxEcarts()),
       { message: messages.initial(true) }, { message: messages.bilan(1, bilanTresLong), attendre: '.liste' },
       { message: integrite.reponse([], 1) },
-      { clic: '.puce-x' },
       ouvrirNoms,
       { clic: '#panneau-a-appliquer .corrections-pied .cocher-global' },
     ],
@@ -272,7 +266,6 @@ ETATS.push(
       preferences(), releve(integrite.releveAuxEcarts()),
       { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
       { message: integrite.reponse([...integrite.aFaire, ...constatsTresLongs], 1), attendre: '.liste-de-cartes' },
-      { clic: '.puce-x' },
     ],
   },
 );
@@ -291,7 +284,6 @@ ETATS.push(
       preferences(), releve(integrite.releveAuxEcarts()),
       { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
       { message: integrite.reponse([], 1), attendre: '.bande-element.tenue' },
-      { clic: '.puce-x' },
     ],
   },
   {
@@ -301,7 +293,6 @@ ETATS.push(
     atteinte: [
       preferences(), releve(integrite.releveAuxEcarts()),
       { message: messages.initial(true) }, { message: messages.bilan(1, bilans.travail), attendre: '.liste' },
-      { clic: '.puce-x' },
     ],
   },
 );
@@ -315,7 +306,6 @@ const ouvertEnTete = (constats, attendre) => [
   preferences(), releve(integrite.releveDeBase()),
   { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
   { message: integrite.reponse(constats, 1), attendre },
-  { clic: '.puce-x' },
 ];
 
 ETATS.push(
@@ -366,7 +356,6 @@ const echec = (cause) => [
   preferences(), releve(integrite.releveDeBase()),
   { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
   { message: { ...integrite.reponse([], 1), echec: cause }, attendre: '#panneau-a-appliquer .alerte' },
-  { clic: '.puce-x' },
 ];
 const idsDeScopes = integrite.libraryEtScopes.filter((constat) => constat.correction && constat.correction.sorte === 'scope').map((constat) => constat.correction.id);
 /** Le designer coche la première réponse de la carte, puis clique Choisir, grisé jusque-là. */
@@ -402,7 +391,7 @@ ETATS.push(
   },
   {
     id: 't-scopes-sans-proposition', titre: 'Tokens, scopes sans proposition', quand: 'Le designer a retiré la proposition de deux constats de scopes : ils restent à régler, sans correction à cocher.',
-    regarder: 'Dans la section Scopes, deux cartes à corriger sans case ni bouton d’écriture : « Aujourd’hui, son scope est Show in all. » et « Aujourd’hui, ses scopes sont Show in all, Text fill. », chacune avec sa variable dans la ligne Où et « Ouvrir la fiche » dans sa rangée d’actions.',
+    regarder: 'Dans la section Scopes, deux cartes à corriger sans case ni bouton d’écriture : « Aujourd’hui, son scope est Show in all. » et « Aujourd’hui, ses scopes sont Show in all, Text fill. », chacune avec sa variable dans la ligne Où et « Voir la variable » en tête.',
     existe: true,
     atteinte: ouvertEnTete(e4a.scopesSansProposition, CARTES_A_FAIRE),
   },

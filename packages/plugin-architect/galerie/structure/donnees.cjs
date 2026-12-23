@@ -89,7 +89,7 @@ const CONSTATS = [
     voisine: 'theme/info/soft/page/foreground', cibleDeLaVoisine: 'brands/info/light/700',
   }),
   constat('afaire:library', 'corriger', { genre: 'library-inactive', variable: 'theme/success/vivid/ring', cle: cle('theme:success/vivid/ring'), library: 'Intencial Brands' }),
-  constat('afaire:mode', 'verifier', { genre: 'sans-valeur-en-mode', variable: 'theme/neutral/page/foreground-subtle', cle: cle('theme:neutral/page/foreground-subtle'), mode: 'Dark' }),
+  constat('afaire:mode', 'verifier', { genre: 'sans-valeur-en-mode', variable: 'theme/neutral/page/foreground-subtle', cle: cle('theme:neutral/page/foreground-subtle'), mode: 'Dark', idDuMode: 'theme:dark' }),
   constat('afaire:vide', 'verifier', { variable: 'components/button/color/primary/contained/focus/ring', cle: cle('components:button/focus/ring'), mode: 'Valeur', soeurs: 4 }),
   constat('afaire:echelle', 'info', { mode: 'Valeur', valeur: 6, doublons: 2 }, {
     famille: 'tailles', question: { id: 'afaire:echelle', candidats: [{ cle: cle('layout:sizing/1,5'), nom: 'sizing/1,5' }, { cle: cle('layout:sizing/2'), nom: 'sizing/2' }] },

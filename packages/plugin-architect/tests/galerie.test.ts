@@ -72,9 +72,9 @@ test('tout message que le sandbox peut envoyer a un état où le regarder', () =
   // Les états de préparation et de Configuration jouent aussi le bilan de Nomenclature et la lecture de structure, dont les états sont jugés ailleurs.
   for (const type of ['initial', 'bilan', 'structure']) declares.add(type);
   assert.ok(declares.size > 0);
-  // Les états de la recherche et de la fiche jouent des messages de Nomenclature, que ces domaines ne déclarent pas : ils n'ont aucun message propre.
+  // Les états de la recherche, de la fiche et de la vue d'un constat jouent des messages de Nomenclature, que ces domaines ne déclarent pas : ils n'ont aucun message propre.
   // Ceux de la library jouent aussi des messages de Nomenclature ; ses propres messages (`bibliotheque`, `valeurs`) entrent ici quand `bibliotheque-illisible` aura son état (e-biblio, lot U6).
-  const avecMessages = ETATS.filter((etat) => !['recherche', 'fiche', 'structure', 'bibliotheque'].includes((etat as { domaine?: string }).domaine ?? ''));
+  const avecMessages = ETATS.filter((etat) => !['recherche', 'fiche', 'vue', 'structure', 'bibliotheque'].includes((etat as { domaine?: string }).domaine ?? ''));
   assert.deepEqual(ecartsDesMessages(declares, avecMessages), { jamaisRegardes: [], inventes: [] });
 });
 
