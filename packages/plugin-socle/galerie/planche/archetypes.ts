@@ -394,6 +394,16 @@ const E_MOT_DE_PASSE = variante('Champ de saisie', { Size: 'Extra Large', State:
 const E_DOUZE = variantes('Puce', 12);
 const E_JAUGE = variantes('Jauge', 3);
 
+const voir = (enfoncee: boolean): CarteDeConstat['actions'] => [
+  { id: 'voir', libelle: 'Voir la variable', signe: 'voir-dans-le-tableau', enfoncee, nomAccessible: 'Voir la variable pastille/color/info/background dans le tableau' },
+];
+
+/** La bascule de la tête au repos, puis enfoncée sur une carte montrée. */
+export const BASCULES: readonly CarteDeGalerie[] = [false, true].map((enfoncee) => {
+  const id = enfoncee ? 'bascule-enfoncee' : 'bascule-au-repos';
+  return { id, titre: enfoncee ? 'Bascule enfoncée, carte montrée' : 'Bascule au repos', source: 'P60', carte: { id, tete: { gravite: 'corriger' }, ...A3_BASE, actions: voir(enfoncee) } };
+});
+
 export const EPREUVES: readonly CarteDeGalerie[] = [
   {
     id: 'e-chemin-profond', titre: 'Variante à quatre propriétés, chemin profond', source: 'épreuve',

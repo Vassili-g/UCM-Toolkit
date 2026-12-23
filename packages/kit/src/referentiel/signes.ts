@@ -295,6 +295,7 @@ const EMPLOIS: Readonly<Record<string, string>> = {
   'avant-apres': 'Aller d’une valeur d’avant à la valeur d’après. Pour un écart de rendu avec Figma, prendre `ecart`. En texte, le caractère « → » (champ glyphe) remplace le dessin.',
   separateur: 'Séparer deux niveaux d’un chemin. Pour une section qui se plie, prendre `chevron`. En texte, le caractère « › » (champ glyphe) remplace le dessin.',
   vide: 'Une vue sans rien à montrer. Pour un terme sans règle, prendre `sans-regle`.',
+  'voir-dans-le-tableau': 'Ouvrir le tableau des variables à la vue d’un constat. Pour les layers que le plugin sélectionne, prendre `selection`.',
 };
 
 /**
@@ -506,6 +507,7 @@ const SIGNES_SANS_EMPLOI: readonly Omit<SigneDuLangage, 'emploi'>[] = [
     ['avant-apres', 'avant, après', '<path d="M3.2 8h8.8M8.8 4.8 12 8l-3.2 3.2"/>', 'Va d’une valeur d’avant à la valeur d’après.'],
     ['separateur', 'séparateur de chemin', '<path d="m6 3.5 4.5 4.5L6 12.5"/>', 'Sépare deux niveaux d’un chemin.'],
     ['vide', 'vide', '<path d="M8 1.5 14.5 8 8 14.5 1.5 8z" stroke-dasharray="1.1 1.1"/>', 'Rien à montrer dans cette vue.'],
+    ['voir-dans-le-tableau', 'voir dans le tableau', '<rect x="1.75" y="2.5" width="12.5" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.75 5.6h12.5" stroke="currentColor" stroke-width="1.3"/><rect x="3.6" y="7.6" width="8.8" height="2.6" rx="0.6" fill="currentColor" stroke="none"/>', 'Un tableau dont une ligne est pleine : la vue du tableau des variables qu’un constat ouvre.'],
   ]).map((signe) => (signe.id === 'reglages' || signe.id === 'synchroniser' ? { ...signe, grille: 512 } : signe)),
 ];
 

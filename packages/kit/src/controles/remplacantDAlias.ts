@@ -166,7 +166,7 @@ export function controlerLesAliasDesComposants(catalogue: CatalogueDeReference):
         id, code: 'C20', type: 'corriger', famille: 'liaisons', variants: [], layers: [],
         faits: {
           // `variable` : le nom que l'écriture du mode Tokens compare à celui de la variable avant d'écrire ; sans lui, elle saute la correction.
-          genre: 'alias-de-composant', token: variable.nom, variable: variable.nom, cle: variable.cle, couche: couche.nom, admises: admises.join(','), cible: cible.nom, mode: mode.nom,
+          genre: 'alias-de-composant', token: variable.nom, variable: variable.nom, cle: variable.cle, couche: couche.nom, admises: admises.join(','), cible: cible.nom, mode: mode.nom, idDuMode: mode.id,
           ...(remplacant ? { remplacant: cheminDuRemplacant(catalogue, remplacant) } : {}),
           ...(enDur === undefined ? {} : { enDur }),
           ...(valeurAvant === undefined ? {} : { valeurAvant }),

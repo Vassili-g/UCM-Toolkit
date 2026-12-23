@@ -8,11 +8,8 @@
  * Un mélange de variables et de dossiers garde les variables. Aucune carte de `lireLesConstats` n'en réunit : ses cartes à plusieurs
  * constats (paire de groupes, alias attendus, couches) ne désignent que des variables.
  */
-import { GENRE_HORS_DU_GROUPE, cheminDeLaVariable } from '@ucm-kit/core/controles';
-import {
-  DESTINATION_DES_PALETTES, FAMILLES_BRANDS, FAMILLES_PRIMITIVES, FAMILLES_UTILITY, REGISTRE_COULEURS_ABSOLUES, REGISTRE_ELEVATIONS, REGISTRE_MODES,
-  REGISTRE_PROFILS, collectionUcmReconnue, formeReconnue, termeReconnu,
-} from '@ucm-kit/core/referentiel';
+import { GENRE_HORS_DU_GROUPE, canoniqueDuSegment, cheminDeLaVariable } from '@ucm-kit/core/controles';
+import { DESTINATION_DES_PALETTES, FAMILLES_PRIMITIVES, collectionUcmReconnue, termeReconnu } from '@ucm-kit/core/referentiel';
 import { identifiantDe, type Index } from '../../indexation';
 import type { Constat } from '../../messages/commun';
 import { ciblesDeLaValeur, type TypeDeVariable } from '../../modele';
@@ -95,23 +92,8 @@ function reperesDe(index: Index): Reperes {
   return reperes;
 }
 
-/**
- * Les contrôles de liens du kit (`controles/integrite.ts`, non exporté) comparent un segment par son terme dans ces registres, sinon par sa
- * forme : un chemin qu'ils citent se retrouve de la même façon. `FAMILLES_PRIMITIVES` reconnaît le dossier `color` des palettes.
- */
-const REGISTRES_DES_CHEMINS = [
-  FAMILLES_UTILITY, FAMILLES_BRANDS, FAMILLES_PRIMITIVES, REGISTRE_PROFILS, REGISTRE_MODES, REGISTRE_COULEURS_ABSOLUES, REGISTRE_ELEVATIONS,
-];
-
-function canonique(segment: string): string {
-  for (const registre of REGISTRES_DES_CHEMINS) {
-    const terme = termeReconnu(registre, segment);
-    if (terme) return terme.id;
-  }
-  return formeReconnue(segment);
-}
-
-const cleDuChemin = (chemin: readonly string[]): string => chemin.map(canonique).join('/');
+/** La comparaison des contrôles de liens du kit : un chemin qu'ils citent se retrouve de la même façon. */
+const cleDuChemin = (chemin: readonly string[]): string => chemin.map(canoniqueDuSegment).join('/');
 
 export function reperesDeCollection(index: Index, collection: string): ReperesDeCollection {
   const { collections } = reperesDe(index);
@@ -302,16 +284,18 @@ const leRoleAbsent: Designateur = (constat, index) => {
 };
 
 /**
- * La nuance absente d'une rampe de `brands` ou de `utility`. Le constat donne la rampe sans sa collection : une seule des deux doit la porter.
+ * La nuance absente d'une rampe de `brands` ou de `utility`. Sans la collection de la rampe dans le constat, une seule des deux doit la porter.
  * Son nom reprend le dossier tel que Figma l'écrit.
  */
 const laNuanceAbsente: Designateur = (constat, index) => {
   const rampe = texteDuFait(constat, 'rampe')?.split('/');
   const cran = constat.faits.cran;
   if (rampe === undefined || cran === undefined) return INTROUVABLE;
+  const dite = texteDuFait(constat, 'cleDeCollection');
   const porteuses = index.releve.collections.flatMap(({ id, nom }) => {
     const role = collectionUcmReconnue(nom);
-    const dossier = role === 'brands' || role === 'utility' ? dossierDe(index, id, rampe) : undefined;
+    const retenue = dite === undefined ? role === 'brands' || role === 'utility' : id === dite;
+    const dossier = retenue ? dossierDe(index, id, rampe) : undefined;
     return dossier ? [{ id, dossier }] : [];
   });
   if (porteuses.length !== 1) return INTROUVABLE;
@@ -356,15 +340,24 @@ const leDossierDeLaBranche: Designateur = (constat, index) => {
   return collection === undefined || groupe === undefined ? INTROUVABLE : dossierLePlusProche(index, collection, [groupe], constat);
 };
 
+/**
+ * Le dossier des palettes tel que la collection l'écrit (`Colors`) : le kit le reconnaît par `FAMILLES_PRIMITIVES`, un registre que
+ * `canoniqueDuSegment` ne lit pas.
+ */
+function dossierDesCouleurs(index: Index, collection: string): string {
+  const ecrit = [...reperesDeCollection(index, collection).dossiers.values()].flat()
+    .find(({ chemin }) => chemin.length === 1 && termeReconnu(FAMILLES_PRIMITIVES, chemin[0]!)?.id === DESTINATION_DES_PALETTES.groupe);
+  return ecrit?.chemin[0] ?? DESTINATION_DES_PALETTES.groupe;
+}
+
 /** La palette de `primitives` à compléter ; sans palette, le dossier de la branche qui l'attend. */
 const laPaletteACompleter: Designateur = (constat, index) => {
   const palette = texteDuFait(constat, 'palette');
   if (palette === undefined) return leDossierDeLaBranche(constat, index);
-  const chemin = [DESTINATION_DES_PALETTES.groupe, palette];
   const primitives = index.releve.collections.filter(({ nom }) => collectionUcmReconnue(nom) === DESTINATION_DES_PALETTES.collection);
-  const porteuses = primitives.filter(({ id }) => dossierDe(index, id, chemin) !== undefined);
+  const porteuses = primitives.filter(({ id }) => dossierDe(index, id, [dossierDesCouleurs(index, id), palette]) !== undefined);
   const [collection, ...autres] = porteuses.length > 0 ? porteuses : primitives;
-  return collection === undefined || autres.length > 0 ? INTROUVABLE : dossierLePlusProche(index, collection.id, chemin);
+  return collection === undefined || autres.length > 0 ? INTROUVABLE : dossierLePlusProche(index, collection.id, [dossierDesCouleurs(index, collection.id), palette]);
 };
 
 const aucunStyle: Designateur = () => STYLE_SANS_VARIABLE;

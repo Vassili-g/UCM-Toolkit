@@ -106,9 +106,55 @@ test('7. un cran absent de la rampe est un constat de rampe, sans création', ()
   assert.equal(rampe[0].faits.rampe, 'primary/light');
   assert.equal(rampe[0].faits.cran, 50);
   assert.equal(rampe[0].faits.variables, 'primary/surface/subtle');
+  assert.equal(rampe[0].faits.cleDeCollection, 'brands', 'la collection de la rampe où créer la nuance');
   assert.equal(rampe[0].correction, undefined);
   assert.equal(constats.filter((constat) => constat.faits.genre === 'variable-absente').length, 22);
   assert.ok(constats.every((constat) => constat.faits.variable !== 'surface/subtle' || constat.faits.groupe !== 'primary'));
+});
+
+/** Les nuances absentes que le catalogue fait dire au contrôle, après une copie de `collection` sous la clé `<collection>-bis`. */
+const nuancesAbsentes = (catalogue: CatalogueDeReference, id: string, double?: string): Constat[] => {
+  const avec: CatalogueDeReference = double === undefined ? catalogue : {
+    ...catalogue,
+    collections: [...catalogue.collections, { ...catalogue.collections.find(({ cle }) => cle === double)!, cle: `${double}-bis` }],
+    variables: [...catalogue.variables, ...catalogue.variables.filter((entree) => entree.collection === double)
+      .map((entree) => ({ ...entree, cle: cleDeLaFixture(`${double}-bis`, entree.nom), collection: `${double}-bis` }))],
+  };
+  return controlerLIntegriteUcm(avec, { ecriture: avecEcriture('minuscules', 'tiret') }).filter((constat) => constat.id === id);
+};
+
+test('7 bis. une nuance que deux collections `utility` pourraient recevoir ne nomme aucune collection', () => {
+  const catalogue = catalogueDeStructure();
+  // Sans le groupe `neutral`, seules les variables globales visent le neutre : le contrôle cherche sa rampe dans `utility`.
+  const globales: CatalogueDeReference = {
+    ...catalogue,
+    variables: catalogue.variables.filter((entree) => entree.cle !== cleDeLaFixture('utility', 'neutral/light/200') && !(entree.collection === 'theme' && entree.nom.startsWith('neutral/'))),
+  };
+  const id = 'C82:cran-absent:theme:neutral/light/200';
+  assert.equal(nuancesAbsentes(globales, id)[0]?.faits.cleDeCollection, 'utility');
+  const [deux] = nuancesAbsentes(globales, id, 'utility');
+  assert.ok(deux);
+  assert.equal(deux.faits.cleDeCollection, undefined);
+});
+
+test('7 ter. deux groupes qui visent la même rampe dans deux collections ne nomment aucune collection', () => {
+  const catalogue = catalogueDeStructure();
+  const sans = { ...catalogue, variables: catalogue.variables.filter((entree) => entree.cle !== cleDeLaFixture('brands', 'primary/light/50')) };
+  const ailleurs: CatalogueDeReference = {
+    ...sans,
+    collections: [...sans.collections, { ...sans.collections.find(({ cle }) => cle === 'brands')!, cle: 'brands-bis' }],
+    variables: [
+      ...sans.variables.map((entree) => (entree.collection === 'theme' && entree.nom.startsWith('secondary/') ? {
+        ...entree,
+        valeurs: Object.fromEntries(Object.entries(entree.valeurs ?? {}).map(([mode, valeur]) => [mode, 'alias' in valeur ? { alias: valeur.alias.replace('brands|secondary/', 'brands-bis|primary/') } : valeur])),
+      } : entree)),
+      ...sans.variables.filter((entree) => entree.collection === 'brands' && entree.nom.startsWith('primary/'))
+        .map((entree) => ({ ...entree, cle: cleDeLaFixture('brands-bis', entree.nom), collection: 'brands-bis' })),
+    ],
+  };
+  const [constat] = nuancesAbsentes(ailleurs, 'C82:cran-absent:theme:primary/light/50');
+  assert.match(String(constat?.faits.variables), /primary\/surface\/subtle.*secondary\/surface\/subtle/);
+  assert.equal(constat.faits.cleDeCollection, undefined);
 });
 
 test('8. un rôle ignoré n’est cité par aucun constat', () => {

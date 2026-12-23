@@ -3,8 +3,8 @@
  * `creerCarteDeConstat` sur les mêmes cadres que la maquette v2 de P43. Les mots de la galerie (têtes de gabarit, états, menu) sont
  * ceux de la maquette. Un plugin donne les siens, dans sa langue.
  */
-import { creerCarteDeConstat, type TextesDeCarte } from '../../src/ui/CarteDeConstat';
-import { ARCHETYPES, EPREUVES, ETATS, TETES, type CarteDeGalerie } from './archetypes';
+import { creerCarteDeConstat, marquerLaCarteMontree, type TextesDeCarte } from '../../src/ui/CarteDeConstat';
+import { ARCHETYPES, BASCULES, EPREUVES, ETATS, TETES, type CarteDeGalerie } from './archetypes';
 
 export const TEXTES_DE_LA_GALERIE: TextesDeCarte = {
   gabarits: { correction: 'Correction', modele: 'Correction par modèle', question: 'Question' },
@@ -29,7 +29,10 @@ const AVEC_LISTE_DEPLIEE: ReadonlySet<string> = new Set(['e-douze-variantes']);
 function cadre(carte: CarteDeGalerie, etroit: boolean): HTMLElement {
   const noeud = balise('div');
   noeud.className = etroit ? 'planche-cadre planche-cadre-etroit' : 'planche-cadre';
-  const rendue = creerCarteDeConstat(carte.carte, {}, TEXTES_DE_LA_GALERIE);
+  // Le seul geste que la galerie rejoue : la bascule montre ou quitte sa carte.
+  const rendue: HTMLElement = creerCarteDeConstat(carte.carte, {
+    action: (id) => { if (id === 'voir') marquerLaCarteMontree(rendue, !rendue.classList.contains('carte-constat-montree')); },
+  }, TEXTES_DE_LA_GALERIE);
   if (AVEC_LISTE_DEPLIEE.has(carte.id)) rendue.querySelector<HTMLElement>('.carte-constat-ou button')?.click();
   noeud.append(rendue);
   return noeud;
@@ -65,6 +68,7 @@ export function montrerLesCartes(hote: HTMLElement): void {
     ...section('Les têtes', 'planche-tetes', TETES, true),
     ...section('Les archétypes d’UCM Architect, de l’Exporter et de Palettes', 'planche-cartes', ARCHETYPES, false),
     ...section('Les états d’une carte', 'planche-cartes', ETATS, false),
+    ...section('La bascule de la tête', 'planche-cartes', BASCULES, false),
     ...section('Épreuves à 340 px', 'planche-epreuves', EPREUVES, true),
   );
 }

@@ -1932,6 +1932,14 @@ window.REFERENTIEL = {
      "emploi": "Une vue sans rien à montrer. Pour un terme sans règle, prendre `sans-regle`.",
      "trace": "<path d=\"M8 1.5 14.5 8 8 14.5 1.5 8z\" stroke-dasharray=\"1.1 1.1\"/>",
      "grille": 16
+    },
+    {
+     "id": "voir-dans-le-tableau",
+     "libelle": "voir dans le tableau",
+     "sens": "Un tableau dont une ligne est pleine : la vue du tableau des variables qu’un constat ouvre.",
+     "emploi": "Ouvrir le tableau des variables à la vue d’un constat. Pour les layers que le plugin sélectionne, prendre `selection`.",
+     "trace": "<rect x=\"1.75\" y=\"2.5\" width=\"12.5\" height=\"11\" rx=\"1.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M1.75 5.6h12.5\" stroke=\"currentColor\" stroke-width=\"1.3\"/><rect x=\"3.6\" y=\"7.6\" width=\"8.8\" height=\"2.6\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\"/>",
+     "grille": 16
     }
    ],
    "reprises": [

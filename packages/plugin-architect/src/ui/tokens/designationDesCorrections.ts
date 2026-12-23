@@ -57,9 +57,13 @@ export function designationDesCorrections(corrections: readonly Correction[], in
 
 // ---------- Les styles ----------
 
-/** Les variables qu'un constat de style propose : par champ en dur, par sa correction ou par sa question. Une valeur écrite n'en est pas une. */
-function proposees({ champsDeStyle, correction, question }: Constat): string[] {
+/**
+ * Les variables qu'un constat de style propose : par champ en dur, par sa correction, par sa question, ou parmi les variables de même nom
+ * d'une liaison périmée (`faits.cles`, C96). Une valeur écrite n'en est pas une.
+ */
+function proposees({ champsDeStyle, correction, question, faits }: Constat): string[] {
   return [
+    ...(typeof faits.cles === 'string' ? faits.cles.split('\n') : []),
     ...(champsDeStyle ?? []).flatMap(({ candidats }) => candidats.map(({ cle }) => cle)),
     ...(correction?.apres.cle === undefined ? [] : [correction.apres.cle]),
     ...(question?.candidats ?? []).flatMap(({ cle }) => (cle === undefined ? [] : [cle])),

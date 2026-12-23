@@ -57,7 +57,7 @@ export { CHAMPS_DE_JEU, SANS_CHOIX_DE_JEUX, ajouterUneExceptionDeJeu, cocherLesE
 export { controlerLaStructure, controlerLaStructureParEtapes, controlerLeCatalogue, controlerLesAliasesManquants, controlerLesGenresPhysiques } from './structure.js';
 export { corrigerLaQuestionDeNom, sansLesNomsDejaJuges } from './vocabulaireDuCatalogue.js';
 export { TEXTES_DU_VOCABULAIRE } from './textesDesConstats.js';
-export { controlerLIntegriteUcm, INDICE_CRAN_SANS_SENS, corrigerLaQuestionDeLien, grouperLesCouches } from './integrite.js';
+export { canoniqueDuSegment, controlerLIntegriteUcm, INDICE_CRAN_SANS_SENS, corrigerLaQuestionDeLien, grouperLesCouches } from './integrite.js';
 export { catalogueDepuisTokens } from './projection-dtcg.js';
 export { constatExpliqueParLExport } from './exclusionsDeLExport.js';
 export type { BilanDeConversion, ConversionDeTokens } from './projection-dtcg.js';

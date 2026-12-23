@@ -1089,6 +1089,18 @@ button.tete-bouton {
 .carte-constat-ou { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-serre); font-size: var(--corps); line-height: 18px; }
 .carte-constat-chevron { padding: 0 1px; color: var(--texte-second); font-size: var(--corps); }
 
+/* La bascule de la tête : grise au repos, cernée et teintée enfoncée. La marge négative garde à la tête sa hauteur. */
+.carte-constat-bascule { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border: 1px solid transparent; border-radius: 11px; background: none; color: var(--texte-second); cursor: pointer; font: inherit; font-size: var(--corps); font-weight: 600; white-space: nowrap; }
+.carte-constat-bascule:hover:not(:disabled) { color: var(--texte); background: var(--fond-survol); }
+.carte-constat-bascule[aria-pressed="true"],
+.carte-constat-bascule[aria-pressed="true"]:hover:not(:disabled) { border-color: var(--texte-marque); background: var(--fond-selection); color: var(--texte); }
+.carte-constat-bascule[aria-pressed="true"] svg { color: var(--texte-marque); }
+.carte-constat-bascule:disabled { cursor: wait; opacity: 0.5; }
+.carte-constat-bascule:focus-visible { outline: 2px solid var(--bordure-marque); outline-offset: 2px; }
+.carte-constat-tete .carte-constat-bascule { margin: -3px -4px -3px auto; }
+/* La carte dont la vue est ouverte : un contour intérieur de 2 px (bord et ombre). Le liseré gauche garde la couleur de la gravité. */
+.carte-constat.carte-constat-montree { box-shadow: inset 0 0 0 1px var(--texte-marque); border-top-color: var(--texte-marque); border-right-color: var(--texte-marque); border-bottom-color: var(--texte-marque); }
+
 .carte-constat-quoi { display: flex; flex-direction: column; gap: 2px; }
 .carte-constat-quoi p { margin: 0; max-width: none; }
 .carte-constat-phrase { color: var(--texte); font-size: var(--libelle); line-height: 20px; }

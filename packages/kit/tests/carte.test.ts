@@ -453,6 +453,16 @@ test('erreursDeCarte refuse deux actions principales, un identifiant en double, 
   );
 });
 
+test('erreursDeCarte refuse deux bascules, une bascule principale ou rare et un signe inconnu', () => {
+  const base: CarteDeConstat = { id: 'x', tete: { gabarit: 'correction' }, ou: [] };
+  const voir = { id: 'voir', libelle: 'V', signe: 'voir-dans-le-tableau', enfoncee: false };
+  assert.deepEqual(erreursDeCarte({ ...base, actions: [voir] }), []);
+  assert.deepEqual(erreursDeCarte({ ...base, actions: [voir, { ...voir, id: 'autre', enfoncee: true }] }), ['actions : au plus une bascule, 2 trouvées']);
+  assert.deepEqual(erreursDeCarte({ ...base, actions: [{ ...voir, principale: true }] }), ['actions : « voir » est une bascule, ni principale ni rare']);
+  assert.deepEqual(erreursDeCarte({ ...base, actions: [{ ...voir, rare: true }] }), ['actions : « voir » est une bascule, ni principale ni rare']);
+  assert.deepEqual(erreursDeCarte({ ...base, actions: [{ ...voir, signe: 'nexiste-pas' }] }), ['actions : le signe « nexiste-pas » n’existe pas']);
+});
+
 // B1 de P43 : une variante écrite sans valeur (`Severity=`) n'a pas de segment vide.
 
 test('une variante nommée sans valeur ne donne pas de mention : le texte reste tel que Figma l’écrit', () => {

@@ -72,10 +72,11 @@ export interface ModeLu { readonly id: string; readonly nom: string; readonly uc
 
 type Resolution =
   | { readonly etat: 'trouvee'; readonly cible: { readonly cle: string; readonly nom: string }; readonly vise: string | number }
-  | { readonly etat: 'cran-absent'; readonly rampe: readonly string[]; readonly cran: number }
+  | { readonly etat: 'cran-absent'; readonly rampe: readonly string[]; readonly cran: number; readonly collection?: string }
   | { readonly etat: 'sans-correction'; readonly raison: string; readonly vise?: string | number };
 
-interface CranAbsent { readonly rampe: readonly string[]; readonly cran: number; readonly variables: string[] }
+/** `collections` : la clé de la collection de la rampe pour chaque manque réuni, `undefined` quand le contrôle ne la sait pas. */
+interface CranAbsent { readonly rampe: readonly string[]; readonly cran: number; readonly variables: string[]; readonly collections: Set<string | undefined> }
 
 /** Les variables de `brands` et de `utility`, par collection et forme du chemin : la lecture se fait une fois par appel. */
 interface IndexDesCibles {
@@ -158,10 +159,12 @@ function controlerUnTheme(catalogue: CatalogueDeReference, theme: CollectionDuCa
   const constats: Constat[] = [];
   const cransAbsents = new Map<string, CranAbsent>();
 
-  const noterLeCranAbsent = (rampe: readonly string[], cran: number, libelle: string): void => {
+  const noterLeCranAbsent = ({ rampe, cran, collection }: { rampe: readonly string[]; cran: number; collection?: string }, libelle: string): void => {
     const cle = `${formeDuChemin(rampe)}/${cran}`;
-    const connu = cransAbsents.get(cle);
-    if (connu) connu.variables.push(libelle); else cransAbsents.set(cle, { rampe, cran, variables: [libelle] });
+    const connu = cransAbsents.get(cle) ?? { rampe, cran, variables: [], collections: new Set<string | undefined>() };
+    cransAbsents.set(cle, connu);
+    connu.variables.push(libelle);
+    connu.collections.add(collection);
   };
 
   // Un nom proche d'un rôle (Q-F2-1) : la question passe avant la création du rôle, qui doublonnerait la variable fautive.
@@ -186,7 +189,7 @@ function controlerUnTheme(catalogue: CatalogueDeReference, theme: CollectionDuCa
     const nom = ecriture ? nomCree(prefixe, role, ecriture) : undefined;
     const libelle = [...prefixe.segments, role].join('/');
     if (manques.length > 0) {
-      for (const manque of manques) noterLeCranAbsent(manque.rampe, manque.cran, libelle);
+      for (const manque of manques) noterLeCranAbsent(manque, libelle);
       return;
     }
     const formeDuGroupe = formeDuChemin(prefixe.segments);
@@ -227,7 +230,7 @@ function controlerUnTheme(catalogue: CatalogueDeReference, theme: CollectionDuCa
         const jugement = jugerLeCran(catalogue, index, groupe ? lesJumelles(catalogue, prefixe, mode) : undefined, role, variable, mode);
         if (!jugement) continue;
         if (jugement.constat) constats.push(jugement.constat);
-        if (jugement.cranAbsent) noterLeCranAbsent(jugement.cranAbsent.rampe, jugement.cranAbsent.cran, [...prefixe.segments, role].join('/'));
+        if (jugement.cranAbsent) noterLeCranAbsent(jugement.cranAbsent, [...prefixe.segments, role].join('/'));
       }
     };
     for (const [role, variable] of prefixe.presentes) if (!ignores.has(role) && jugees.includes(role)) juger(role, variable);
@@ -254,9 +257,11 @@ function controlerUnTheme(catalogue: CatalogueDeReference, theme: CollectionDuCa
   }
 
   for (const [cle, manque] of cransAbsents) {
+    // Une rampe que deux collections portent ne dit pas où créer la nuance : le constat ne nomme alors aucune collection.
+    const [collection, ...autres] = manque.collections;
     constats.push({
       id: `C82:cran-absent:${theme.cle}:${cle}`, code: 'C82', type: 'corriger', famille: 'liaisons', variants: [], layers: [],
-      faits: { genre: 'cran-absent', rampe: manque.rampe.join('/'), cran: manque.cran, variables: manque.variables.join(', ') },
+      faits: { genre: 'cran-absent', rampe: manque.rampe.join('/'), cran: manque.cran, variables: manque.variables.join(', '), ...(collection === undefined || autres.length > 0 ? {} : { cleDeCollection: collection }) },
     });
   }
   return constats;
@@ -460,7 +465,7 @@ function jugerLeCran(
   if (memeCible(lue.visee, attendue)) return undefined;
   faits.attendu = valeurVisee(attendue);
   const resolution = viser(catalogue, index, jumelles, lue, attendue, mode, jumelles !== undefined);
-  if (resolution.etat === 'cran-absent') return { cranAbsent: { rampe: resolution.rampe, cran: resolution.cran } };
+  if (resolution.etat === 'cran-absent') return { cranAbsent: resolution };
   if (resolution.etat === 'trouvee' && !lue.rampe.distante) {
     const sensDit = memeCible(normal, inverse) ? '' : ` dans le sens ${sens}`;
     constat.correction = {
@@ -490,7 +495,7 @@ function viser(
   }
   if (rampe.distante) return { etat: 'sans-correction', raison: 'cible-de-library', vise: attendue.cran };
   const trouvees = index.parChemin.get(`${rampe.collection}\0${formeDuChemin([...rampe.segments, String(attendue.cran)])}`) ?? [];
-  if (trouvees.length === 0) return { etat: 'cran-absent', rampe: rampe.segments, cran: attendue.cran };
+  if (trouvees.length === 0) return { etat: 'cran-absent', rampe: rampe.segments, cran: attendue.cran, collection: rampe.collection };
   return uneSeule(trouvees, attendue.cran);
 }
 
@@ -652,7 +657,7 @@ function resoudre(catalogue: CatalogueDeReference, index: IndexDesCibles, prefix
   if (!rampe) return chercherDansUtility(catalogue, index, ['neutral', mode.ucm, String(cible.cran)], vise, cible.cran);
   if (rampe.distante) return { etat: 'sans-correction', raison: 'cible-de-library', vise };
   const trouvees = index.parChemin.get(`${rampe.collection}\0${formeDuChemin([...rampe.segments, String(cible.cran)])}`) ?? [];
-  if (trouvees.length === 0) return { etat: 'cran-absent', rampe: rampe.segments, cran: cible.cran };
+  if (trouvees.length === 0) return { etat: 'cran-absent', rampe: rampe.segments, cran: cible.cran, collection: rampe.collection };
   return uneSeule(trouvees, vise);
 }
 
@@ -663,14 +668,16 @@ function chercherDansUtility(
   const forme = formeDuChemin(chemin);
   const rampe = formeDuChemin(chemin.slice(0, -1));
   const trouvees: VariableDuCatalogue[] = [];
-  let rampeLue: readonly string[] | undefined;
+  const porteuses: { collection: string; segments: readonly string[] }[] = [];
   for (const collection of catalogue.collections) {
     if (collection.role !== 'utility' || collection.etat !== 'lue') continue;
     trouvees.push(...index.parChemin.get(`${collection.cle}\0${forme}`) ?? []);
-    rampeLue ??= index.rampes.get(`${collection.cle}\0${rampe}`);
+    const segments = index.rampes.get(`${collection.cle}\0${rampe}`);
+    if (segments) porteuses.push({ collection: collection.cle, segments });
   }
   if (trouvees.length === 0) {
-    if (cranDeRampe !== undefined && rampeLue) return { etat: 'cran-absent', rampe: rampeLue, cran: cranDeRampe };
+    const [porteuse, ...autres] = porteuses;
+    if (cranDeRampe !== undefined && porteuse) return { etat: 'cran-absent', rampe: porteuse.segments, cran: cranDeRampe, ...(autres.length > 0 ? {} : { collection: porteuse.collection }) };
     return { etat: 'sans-correction', raison: 'cible-introuvable', ...(vise === undefined ? {} : { vise }) };
   }
   return uneSeule(trouvees, vise);
@@ -769,7 +776,8 @@ const BRANCHES = {
 /** Les collections dont C82 juge les liens vers `primitives`. */
 type CollectionDeLien = keyof typeof BRANCHES;
 
-const canoniqueDuSegment = (segment: string): string => {
+/** Un segment de chemin tel que les liens de `brands` et de `utility` le comparent : son terme dans ces registres, sinon sa forme. */
+export const canoniqueDuSegment = (segment: string): string => {
   for (const registre of REGISTRES_DES_LIENS) {
     const terme = termeReconnu(registre, segment);
     if (terme) return terme.id;
