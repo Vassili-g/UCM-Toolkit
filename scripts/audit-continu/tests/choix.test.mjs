@@ -39,3 +39,17 @@ test('choisirTache ignore un jugement réservé ou bloqué', async () => {
   assert.equal((await choisir({ constats: [c()], echecs: { 'jugement:u-001': 2 } })).type, 'passage');
 });
 test('choisirTache ne reprend jamais une réservation à deux échecs', async () => assert.equal(await choisir({ reservations: { 'passage:u:conformite': { ...reservation, debut: '2026-01-02T09:00:00Z' } }, echecs: { 'passage:u:conformite': 2 } }), null));
+test('choisirTache Claude juge son propre constat avec Opus, une seule fois', async () => {
+  const t = await choisir({ moteur: 'claude', carte: { unites: [u('u', 3)] }, constats: [c('claude')] });
+  assert.equal(t.type, 'jugement'); assert.equal(t.modele, 'opus');
+  assert.equal((await choisir({ moteur: 'claude', constats: [{ ...c('claude'), statut: 'a-valider', jugements: [{ moteur: 'claude' }] }] })).type, 'passage');
+});
+test('choisirTache Codex donne le second avis sur un bloquant que Claude a trouvé et jugé', async () => {
+  const seul = (gravite, extra = []) => ({ ...c('claude'), statut: 'confirme', jugements: [{ moteur: 'claude', statut: 'confirme', gravite }, ...extra] });
+  assert.equal((await choisir({ constats: [seul('bloquant')] })).type, 'jugement');
+  assert.equal((await choisir({ constats: [seul('majeur')] })).type, 'passage');
+  assert.equal((await choisir({ constats: [seul('bloquant', [{ moteur: 'codex', gravite: 'bloquant' }])] })).type, 'passage');
+  assert.equal((await choisir({ moteur: 'claude', constats: [seul('bloquant')] })).type, 'passage');
+  assert.equal((await choisir({ constats: [{ ...seul('bloquant'), trouve: { moteur: 'codex', date: '2026-01-01' } }] })).type, 'passage');
+});
+test('choisirTache reprend une tâche coupée avant un nouveau jugement', async () => assert.equal((await choisir({ constats: [c()], reservations: { 'jugement:u-009': { type: 'jugement', unite: 'u', constat: 'u-009', moteur: 'codex', modele: 'm', debut: '2026-01-02T09:00:00Z' } } })).constat, 'u-009'));

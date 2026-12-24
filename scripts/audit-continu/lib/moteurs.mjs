@@ -58,7 +58,7 @@ export async function resoudreTeamClaude({ dossierTeamClaude } = {}) {
   return { claudePath: rt.claudePath, configDir: rt.configDir, url: conn.url, key: conn.key, codexPath: require(join(dossier, 'codex.cjs')).findCodex() };
 }
 
-const AUTORISES = ['Read', 'Grep', 'Glob', 'Write(_local/audit-sortie/**)', 'Edit(_local/audit-sortie/**)', 'Bash(npx tsx:*)', 'Bash(node:*)', 'Bash(npm test:*)', 'Bash(git log:*)', 'Bash(git diff:*)', 'Bash(git show:*)', 'Bash(git blame:*)', 'Bash(rg:*)'];
+const AUTORISES = ['Read', 'Grep', 'Glob', 'Write(_local/audit-sortie/**)', 'Edit(_local/audit-sortie/**)', 'Bash(npx tsx:*)', 'Bash(node:*)', 'Bash(npm test:*)', 'Bash(git log:*)', 'Bash(git diff:*)', 'Bash(git show:*)', 'Bash(git blame:*)', 'Bash(rg:*)', 'Bash(mkdir:*)', 'Bash(ls:*)', 'Bash(wc:*)', 'Bash(cat:*)', 'Bash(head:*)', 'Bash(tail:*)'];
 const REFUSES = ['Bash(git push:*)', 'Bash(git commit:*)', 'Bash(git checkout:*)', 'Bash(git stash:*)', 'Bash(git restore:*)', 'Bash(npm publish:*)'];
 
 export function commande(tache, { clone, teamclaude, dossier = ETAT }) {

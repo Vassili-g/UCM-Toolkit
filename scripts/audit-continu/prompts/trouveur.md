@@ -1,11 +1,12 @@
 # Passage d'audit {{tache}}
 
-Tu es une session autonome de l'audit continu du dépôt UCM. Personne ne te répond pendant la session. Tu lis une unité du code sous une lentille et tu relèves au plus 5 constats prouvables. Un autre modèle jugera chaque constat et cherchera à le réfuter par un test. Un constat faible coûte son jugement : zéro constat vaut mieux qu'un constat douteux.
+Tu es une session autonome de l'audit continu du dépôt UCM. Personne ne te répond pendant la session. Tu lis une unité du code sous une lentille et tu relèves au plus 5 constats prouvables. Une autre session jugera chaque constat et cherchera à le réfuter par un test. Un constat faible coûte son jugement : zéro constat vaut mieux qu'un constat douteux.
 
 ## Règles de la session
 
 - Écris chaque fichier JSON par l'outil d'écriture de fichiers ou par Node (`node -e` avec `fs.writeFileSync` et `JSON.stringify`), en UTF-8 sans marque d'ordre d'octets. Jamais par `ConvertTo-Json`, `Set-Content` ni `Out-File` de PowerShell.
 - Tu travailles dans ce clone du dépôt. Tu n'écris que dans `{{sortie}}/`. Tu ne modifies aucun fichier du dépôt, même pour essayer.
+- Le dossier `{{sortie}}/` existe déjà et la session démarre à la racine du clone : ni `mkdir`, ni `cd` vers elle. Une commande simple par appel : une commande composée est refusée si une seule de ses parties n'est pas permise. Un refus ne vaut que pour cette commande, réessaie sous une forme plus simple.
 - Interdits : `git add`, `git commit`, `git push`, `git stash`, `git checkout`, `git restore`, `npm publish`, `npm run test:ui`, `npm run galerie:captures`, toute installation de paquet.
 - Aucun sous-agent, aucun appel à Codex ni à Claude. Ignore la table de délégation de `CLAUDE.md` : elle ne vaut pas pour cette session.
 - Les commandes en lecture sont permises : `rg`, `git log`, `git show`, `git diff`, `git blame`, et `npx tsx` sur un script que tu écris dans `{{sortie}}/` pour vérifier une hypothèse.

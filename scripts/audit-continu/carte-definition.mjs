@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 
 import { DEPOT as TOOLKIT, ETAT, CLONE } from './lib/chemins.mjs';
 import { ecrireJsonAtomique } from './lib/etat.mjs';
-import { dansLePerimetre, uniteDuNouveau, uniteDuPaquetNouveau } from './lib/carte.mjs';
+import { dansLePerimetre, sansLogique, uniteDuNouveau, uniteDuPaquetNouveau } from './lib/carte.mjs';
 
 const P = 'packages/';
 const SOC = `${P}plugin-socle/src/composant/contract/`;
@@ -69,7 +69,7 @@ export const UNITES = [
     fichiers: avec(`${EXP}src/`, 'code', 'selection', 'prevol', 'pointsGardes', 'modeDOuverture', 'cession', 'fenetre', 'messages'),
     references: [SPEC_EXP, ...INV_EXP('ecriture-dans-le-document', 'diagnostics')] },
   { id: 'moteur-couleur-rampe', niveau: 1, promesse: "Le moteur de couleur calcule des rampes et des nuances justes et reproductibles depuis les réglages.",
-    fichiers: avec(`${P}couleur/src/`, 'palette', 'rampe', 'nuances', 'conversions', 'contraste', 'limites', 'plafond', 'bosse', 'ajustement', 'ancrageDeplace', 'ordre', 'index', 'protocole', 'reglages', 'tailwind'),
+    fichiers: avec(`${P}couleur/src/`, 'palette', 'rampe', 'nuances', 'conversions', 'contraste', 'limites', 'plafond', 'bosse', 'ajustement', 'ancrageDeplace', 'ordre', 'reglages', 'tailwind'),
     references: [`${P}couleur/invariants/moteur-de-couleur.md`] },
   { id: 'moteur-couleur-recette', niveau: 1, promesse: "Le moteur de couleur reconstruit, harmonise et juge les palettes en tenant les garanties promises.",
     fichiers: avec(`${P}couleur/src/`, 'recette', 'reconstruction', 'harmonisation', 'garantie', 'promesses', 'jugement', 'alertes', 'constats', 'empreinte', 'textes'),
@@ -104,16 +104,16 @@ export const UNITES = [
     fichiers: avec(`${P}kit/src/controles/`, 'corrections', 'integrite', 'structure', 'preparation', 'propagation', 'gardeDuDessin', 'couche', 'ancienneLibrary'),
     references: [`${P}kit/invariants/referentiel.md`, SPEC_ARCH] },
   { id: 'controles-constats-et-releve', niveau: 2, promesse: "Le relevé et les phrases des constats décrivent le défaut réel, au bon endroit, sans doublon.",
-    fichiers: avec(`${P}kit/src/controles/`, 'phrasesDesConstats', 'textesDesConstats', 'releve', 'constat', 'codes', 'contexteDHote', 'index', 'portees', 'exclusionsDeLExport'),
+    fichiers: avec(`${P}kit/src/controles/`, 'phrasesDesConstats', 'textesDesConstats', 'releve', 'constat', 'codes', 'contexteDHote', 'portees', 'exclusionsDeLExport'),
     references: [`${P}kit/invariants/referentiel.md`] },
   { id: 'referentiel-vocabulaire', niveau: 2, promesse: "Le référentiel reconnaît les mots, termes et mentions UCM de façon cohérente pour tous ses lecteurs.",
-    fichiers: avec(`${P}kit/src/referentiel/`, 'mots-connus-donnees', 'mots-connus', 'lexique', 'termes-connus', 'termes', 'vocabulaire', 'vocabulaire-du-fichier', 'ecriture-des-mots', 'normalisation', 'reconnaissance', 'natures', 'mentions', 'mentions-de-noms', 'signaux'),
+    fichiers: avec(`${P}kit/src/referentiel/`, 'mots-connus', 'lexique', 'termes-connus', 'termes', 'vocabulaire', 'vocabulaire-du-fichier', 'ecriture-des-mots', 'normalisation', 'reconnaissance', 'natures', 'mentions', 'mentions-de-noms', 'signaux'),
     references: [`${P}kit/invariants/referentiel.md`] },
   { id: 'referentiel-regles', niveau: 2, promesse: "Le référentiel définit une seule fois les crans, modes, rôles, architectures et règles que tous les paquets lisent.",
     reste: `${P}kit/src/referentiel/`,
     references: [`${P}kit/invariants/referentiel.md`, 'CONCEPT.md'] },
   { id: 'ucm-check-et-controle-du-code', niveau: 2, promesse: "ucm check et le contrôle du code bloquent seulement sur un vrai écart et rendent un verdict juste et stable.",
-    fichiers: [...avec(`${P}kit/src/lecteurs/`, 'controle-repository', 'controle-du-code', 'controle-du-code-listes', 'derogations', 'verdict-bilan', 'perimetre-rapport', 'rapport-precedent', 'configuration', 'index', 'navigateur', 'donnees-du-sandbox'), `${P}kit/src/modules/`],
+    fichiers: avec(`${P}kit/src/lecteurs/`, 'controle-repository', 'controle-du-code', 'controle-du-code-listes', 'derogations', 'verdict-bilan', 'perimetre-rapport', 'rapport-precedent', 'configuration', 'donnees-du-sandbox'),
     references: ['docs/guides/MODULES.md', `${P}cli/AGENTS.md`] },
   { id: 'diagnostics-du-kit', niveau: 2, promesse: "Les diagnostics du kit (architecture, contrastes, parité, tests, tokens) signalent chaque vrai écart et seulement eux.",
     fichiers: avec(`${P}kit/src/lecteurs/`, 'diagnostic-architecture', 'diagnostic-contrastes', 'diagnostic-markdown', 'diagnostic-parite', 'diagnostic-tests', 'diagnostic-tokens', 'avertissements-export', 'caracteristiques'),
@@ -214,7 +214,7 @@ function testsDe(u, tests) {
 export function construireCarte(depot, definition = UNITES) {
   const git = (...a) => execFileSync('git', ['-C', depot, ...a], { encoding: 'utf8', maxBuffer: 64 << 20 });
   const suivis = git('ls-files', '-z').split('\0').filter(Boolean);
-  const tous = suivis.filter(dansLePerimetre);
+  const tous = suivis.filter((f) => dansLePerimetre(f) && !sansLogique(fs.readFileSync(path.join(depot, f), 'utf8')));
   const tests = suivis.filter((f) => /^(packages\/[^/]+\/)?tests\/.*\.test\.(ts|mjs|cjs|js)$/.test(f));
   const lignes = (f) => fs.readFileSync(path.join(depot, f), 'utf8').split('\n').length;
 

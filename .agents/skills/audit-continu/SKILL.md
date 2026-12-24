@@ -1,6 +1,6 @@
 ---
 name: audit-continu
-description: "Lancer, reprendre ou lire l'audit continu du dépôt : Codex et Claude relèvent des constats unité par unité, un autre modèle les juge, une page locale les range par catégorie. Charger avant `npm run audit`, avant de lire `_local/audit-continu/`, ou pour corriger un constat confirmé."
+description: "Lancer, reprendre ou lire l'audit continu du dépôt : Codex et Claude relèvent des constats unité par unité, une autre session les juge, une page locale les range par catégorie. Charger avant `npm run audit`, avant de lire `_local/audit-continu/`, ou pour corriger un constat confirmé."
 ---
 
 # Audit continu
@@ -24,8 +24,9 @@ Orchestrateur sans modèle : `scripts/audit-continu/`. Il ouvre une session neuv
 ## Règles de la boucle
 
 - Une session au plus par moteur, 90 min au plus. Réservation expirée après 2 h. Une tâche qui échoue 2 fois est bloquée (`echecs.json`).
-- Tâche suivante d'un moteur : sa réservation expirée, puis un constat trouvé par l'autre moteur, sinon la passe de l'unité au rang le plus bas. Rang = (passes complètes, moins 1 si `perimee`) / poids ; poids 4 en N1, 2 en N2, 1 en N3. 8 lentilles en rotation (`prompts/lentilles.json`).
-- Un moteur juge seulement les constats de l'autre. Claude : Sonnet, Opus pour juger en N1. 2 jugements au plus par constat.
+- Tâche suivante d'un moteur : sa réservation expirée, puis un constat à juger, sinon la passe de l'unité au rang le plus bas. Rang = (passes complètes, moins 1 si `perimee`) / poids ; poids 4 en N1, 2 en N2, 1 en N3. 8 lentilles en rotation (`prompts/lentilles.json`).
+- Un moteur juge les constats de l'autre. Claude juge aussi les siens, une fois, par une session Opus neuve ; Codex rend un second avis sur un bloquant que Claude a trouvé et confirmé seul. Claude : Sonnet, Opus pour juger ses constats ou en N1. 2 jugements au plus par constat.
+- Aucune passe tant qu'un constat peut être jugé par le moteur libre.
 - Un agent écrit seulement dans `_local/audit-sortie/<tâche>/` du clone. Aucun commit, aucun push, aucune publication : `commande` de `lib/moteurs.mjs` refuse ces outils et vide les jetons.
 - Constat confirmé = test qui échoue, copié dans `preuves/`, et correctif proposé jamais appliqué.
 - Passe partielle (un fichier de l'unité non lu) : la suivante reçoit les fichiers « déjà lus » et complète. Une passe qui n'en lit aucun nouveau compte un échec.
@@ -37,7 +38,7 @@ Orchestrateur sans modèle : `scripts/audit-continu/`. Il ouvre une session neuv
 - `lib/clone.mjs` met le clone sur `main` au lancement, puis dès qu'aucune session ne tourne. Après 1 h (`RETARD_MAX_MS`), si `main` a avancé, un moteur libre attend la fin de l'autre session. Le clone ne bouge jamais pendant une session.
 - `npm ci` si `package-lock.json` a changé, construction du kit si `packages/kit/` a changé. `clone-pret.txt` porte le dernier commit préparé. Une préparation en échec bloque tout lancement jusqu'au tour suivant.
 - Historique réécrit : `reset --hard` du clone, seulement s'il est propre et sans commit à lui. Sinon `ERREUR` au journal.
-- La carte se recalcule à chaque mise à jour. Périmètre : `dansLePerimetre` de `lib/carte.mjs`, soit le code des paquets, de `scripts/`, de `docs/inventaire/` et de `docs/marque/`, hors tests. Un fichier hors motif rejoint l'unité la plus proche (`uniteDuNouveau`), un paquet nouveau reçoit l'unité `nouveau-<paquet>` ; le journal les nomme.
+- La carte se recalcule à chaque mise à jour. Périmètre : `dansLePerimetre` de `lib/carte.mjs`, soit le code des paquets, de `scripts/`, de `docs/inventaire/` et de `docs/marque/`, hors tests, fichiers générés et fichiers de réexport (`sansLogique`). Un fichier hors motif rejoint l'unité la plus proche (`uniteDuNouveau`), un paquet nouveau reçoit l'unité `nouveau-<paquet>` ; le journal les nomme.
 - Une unité qui reçoit un fichier devient `perimee`, donc relue. Un travail non commité n'est pas lu.
 
 ## État

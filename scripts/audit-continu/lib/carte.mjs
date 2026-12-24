@@ -6,12 +6,19 @@ import { join } from 'node:path';
 const executer = promisify(execFile);
 // Tout le code suivi des paquets, des scripts et des pages générées. Les tests servent de preuve à leur unité, et docs/notes garde des maquettes datées.
 export const dansLePerimetre = c => /^(?:packages\/[^/]+\/|scripts\/|docs\/inventaire\/|docs\/marque\/).*\.(?:ts|tsx|mjs|cjs|js)$/.test(c) && !/(?:^|\/)tests\//.test(c);
+// Un fichier généré ou fait seulement de réexports n'a rien à auditer : les agents ne le lisent pas en entier, et sa passe restait partielle.
+export function sansLogique(contenu) {
+  if (/^\s*(?:\/\*+[\s*]*|\/\/\s*)Fichier généré par/.test(contenu)) return true;
+  const code = contenu.replace(/\/\*[^]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').trim();
+  return code !== '' && code.replace(/export\s+(?:type\s+)?(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s+from\s+['"][^'"]+['"]\s*;?[ \t]*(?:\/\/.*)?/g, '').trim() === '';
+}
 export async function inventaire(clone) {
   const { stdout } = await executer('git', ['-C', clone, 'ls-files', '-z'], { maxBuffer: 32 * 1024 * 1024 });
-  return Promise.all(stdout.split('\0').filter(dansLePerimetre).map(async chemin => {
+  const fichiers = await Promise.all(stdout.split('\0').filter(dansLePerimetre).map(async chemin => {
     const contenu = await readFile(join(clone, chemin), 'utf8');
-    return { chemin, lignes: contenu === '' ? 0 : contenu.split('\n').length - Number(contenu.endsWith('\n')) };
+    return sansLogique(contenu) ? null : { chemin, lignes: contenu === '' ? 0 : contenu.split('\n').length - Number(contenu.endsWith('\n')) };
   }));
+  return fichiers.filter(Boolean);
 }
 export function verifierCouverture(carte, inventaire) {
   const declares = new Set(carte.unites.flatMap(u => u.fichiers));

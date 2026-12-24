@@ -43,3 +43,11 @@ test('la carte réelle couvre chaque fichier suivi du dépôt', async () => {
   const { carte } = construireCarte(DEPOT);
   assert.deepEqual(verifierCouverture(carte, await inventaire(DEPOT)), { orphelins: [], absents: [] });
 });
+test('sansLogique : fichier généré et réexport seulement', async () => {
+  const { sansLogique } = await import('../lib/carte.mjs');
+  assert.equal(sansLogique('/**\n * Fichier généré par `x.ts` : ne pas modifier.\n */\nexport const A = 1;\n'), true);
+  assert.equal(sansLogique("/** Porte. */\nexport * from './a.js';\nexport type { B,\n  C } from './b.js'; // note\n"), true);
+  assert.equal(sansLogique("export * from './a.js';\nexport const x = 1;\n"), false);
+  assert.equal(sansLogique("const entete = 'Fichier généré par y';\n"), false);
+  assert.equal(sansLogique(''), false);
+});

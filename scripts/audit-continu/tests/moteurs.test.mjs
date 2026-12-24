@@ -63,6 +63,7 @@ test('commande Claude', async t => {
   assert.equal(c.args[c.args.indexOf('--model') + 1], 'opus');
   const refus = c.args.slice(c.args.indexOf('--disallowedTools'));
   for (const r of ['Bash(git push:*)', 'Bash(git commit:*)', 'Bash(npm publish:*)']) assert.ok(refus.includes(r), r);
+  for (const a of ['Bash(mkdir:*)', 'Bash(ls:*)', 'Bash(wc:*)', 'Bash(cat:*)']) assert.ok(c.args.includes(a), a);
   assert.ok(!c.args.includes('bypassPermissions'));
   assert.equal(c.env.ANTHROPIC_BASE_URL, TC.url); assert.equal(c.env.ANTHROPIC_API_KEY, 'k');
   assert.equal(c.env.CLAUDE_CONFIG_DIR, TC.configDir);
