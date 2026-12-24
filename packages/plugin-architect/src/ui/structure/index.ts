@@ -4,7 +4,8 @@
  * dans Figma et les corrections de variables manquantes, de crans, de modes et de scopes, chacun dans le conteneur de sa catégorie.
  * Les cases arrivent décochées, sauf celles du renommage de vocabulaire, du remplacement unique d'alias C20 et d'une liaison de style aux
  * valeurs égales (C96). Le pied commun de l'onglet (`tokens/cochage.ts`) compte les cases cochées des renommages et des
- * corrections de structure ; Appliquer envoie d'abord les renommages, puis les corrections de structure ce module envoie ici.
+ * corrections de structure ; Appliquer envoie d'abord les renommages, puis les corrections de structure que ce module envoie ici.
+ * Après l'écriture, les variables du tableau se relisent avant la structure (`relireLesVariables`).
  * Le panneau tire le compte de l'onglet des cartes que ce module lui livre. Pendant une analyse, les cartes de la révision précédente
  * restent affichées : leurs cases, leurs gestes de section et leurs boutons d'Ignorer sont désactivés tant que la structure manque, et
  * Appliquer l'est tant que l'analyse n'est pas finie, noms compris.
@@ -30,6 +31,11 @@ import { lireLesStylesGardes, monterLesStylesEnDur } from './stylesEnDur';
 
 export interface OptionsDeStructure {
   readonly envoyer: (message: DemandeDeStructure) => void;
+  /**
+   * Relit les variables après une écriture ; l'hôte appelle `demander` quand cette lecture finit, réussie ou non. Le tableau montre ainsi les
+   * valeurs écrites. Absent, seule la structure se relit.
+   */
+  readonly relireLesVariables?: () => void;
   /** Range les règles d'alias avec la réponse à la question d'un dossier hors règle, comme la Configuration le fait. */
   readonly rangerLesRegles?: (regles: readonly RegleDAlias[]) => void;
   /** Le relevé courant, lu au moment du rendu : une variable se retrouve par sa clé ou par son nom entier. */
@@ -59,7 +65,7 @@ export interface Structure {
   recevoir(message: MessageDeStructure): void;
 }
 
-export function monterStructure(coquille: Coquille, { envoyer, rangerLesRegles, noms, tableau, preparerLeRapport, telecharger, maintenant, apresLaStructure, surLesStyles, horsUcm, surLotDeVariables, horloge = () => globalThis.performance?.now() ?? Date.now() }: OptionsDeStructure): Structure {
+export function monterStructure(coquille: Coquille, { envoyer, relireLesVariables, rangerLesRegles, noms, tableau, preparerLeRapport, telecharger, maintenant, apresLaStructure, surLesStyles, horsUcm, surLotDeVariables, horloge = () => globalThis.performance?.now() ?? Date.now() }: OptionsDeStructure): Structure {
   const mesures = creerLesMesuresDuPanneau();
   let derniereStructure: Extract<MessageDeStructure, { type: 'structure' }> | null = null;
   const rapport = preparerLeRapport
@@ -159,7 +165,7 @@ export function monterStructure(coquille: Coquille, { envoyer, rangerLesRegles, 
       idsCoches: corrections.idsCoches,
       lignes: corrections.nombre,
       toutCocher: () => corrections.toutCocher(),
-      relire: demander,
+      relire: relireApresUneEcriture,
       ecrire(ids) {
         envoyees = ids;
         demandeDApplication = nouvelleDemande();
@@ -209,6 +215,12 @@ export function monterStructure(coquille: Coquille, { envoyer, rangerLesRegles, 
     envoyer({ type: 'lire-structure', demande });
   }
 
+  /** Les renommages ou les corrections sont écrits : le relevé affiché, puis les constats, datent d'avant. */
+  function relireApresUneEcriture(): void {
+    if (relireLesVariables) relireLesVariables();
+    else demander();
+  }
+
   return {
     noterLaTaille: (message, octets) => mesures.noterLaTaille(message, octets),
     demander,
@@ -230,7 +242,7 @@ export function monterStructure(coquille: Coquille, { envoyer, rangerLesRegles, 
       corrections.appliquee(envoyees, message.ecrites, message.sautees, message.sansAnnulation);
       if (message.ecrites > 0) surLotDeVariables?.(message.ecrites);
       pied.structureRevenue();
-      demander();
+      relireApresUneEcriture();
     },
   };
 }

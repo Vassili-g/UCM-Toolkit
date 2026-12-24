@@ -237,7 +237,7 @@ function chaine() {
   });
   const structure = monterStructure(coquille, {
     envoyer: (message) => envois.push(message as UiRequest), noms: { nom: () => null, cle: () => null },
-    apresLaStructure: () => actualisation.recevoir('structure'),
+    apresLaStructure: () => actualisation.recevoir('structure'), relireLesVariables: () => app.relireApresUneEcriture(),
   });
   const app = creerApplication(etat, () => ({ rendre() {}, actualiser: () => actualisation.commencer() }) as never);
   const barre = creerBarre(app);
@@ -248,7 +248,7 @@ function chaine() {
   assert.equal(actualiser.querySelector('svg')?.getAttribute('width'), '12');
   const racineDesConstats = lu(coquille.panneaux.constats.contenu);
   return {
-    envois, coquille, actualisation, etat, racineDesConstats, actualiser, demarrer,
+    envois, coquille, structure, actualisation, etat, racineDesConstats, actualiser, demarrer,
     avancer: (ms: number) => { temps += ms; },
     /** Le sandbox rend le relevé de la dernière demande, comme `case 'releve'` de l'entrée : la structure part en réponse. */
     releveRendu() {
@@ -448,7 +448,8 @@ test('G2.3 : Appliquer reste désactivé tant que les noms manquent, même avec 
   assert.equal(appliquerDe(banc.racineDesConstats).disabled, false, 'l’analyse est complète');
 });
 
-test('G2.3 : pendant Actualiser, les corrections de la révision précédente sont désactivées, la nouvelle structure les rouvre', () => {
+/** Une analyse complète, structure et noms reçus, avec des corrections à cocher. */
+function chaineAnalysee(): ReturnType<typeof chaine> {
   const banc = chaine();
   const premier = banc.coquille.frontiere.analyser();
   banc.coquille.frontiere.recevoir(bilanDe(premier, 1));
@@ -456,6 +457,11 @@ test('G2.3 : pendant Actualiser, les corrections de la révision précédente so
   banc.releveRendu();
   banc.structureRendue(MANQUANTES);
   banc.coquille.frontiere.recevoir(bilanDe(derniereDemandeDesNoms(banc), 2));
+  return banc;
+}
+
+test('G2.3 : pendant Actualiser, les corrections de la révision précédente sont désactivées, la nouvelle structure les rouvre', () => {
+  const banc = chaineAnalysee();
   const cochee = casesDe(banc.racineDesConstats)[0];
   cochee.clic();
   assert.ok(casesDe(banc.racineDesConstats).every((caseACocher) => !caseACocher.disabled), 'hors analyse, les cases sont ouvertes');
@@ -511,3 +517,16 @@ test('G3 : la barre de lecture disparaît à N variables sur N, et le titre port
   assert.equal(lu(element.querySelector('.etat-titre')).textContent, 'Lecture des variables…');
 }
 );
+
+// P60 6.3 : le tableau lit le relevé. Sans nouveau relevé, une variable créée resterait « à créer » jusqu'au prochain Actualiser.
+test('après Appliquer, les variables se relisent avant la structure, sans relancer les noms', () => {
+  const banc = chaineAnalysee();
+  casesDe(banc.racineDesConstats)[0].clic();
+  banc.envois.length = 0;
+  appliquerDe(banc.racineDesConstats).clic();
+  const { demande } = banc.envois.at(-1) as Extract<UiRequest, { type: 'appliquer-structure' }>;
+  banc.structure.recevoir({ type: 'structure-appliquee', demande, ecrites: 1, sautees: [], sansAnnulation: [] });
+  assert.deepEqual(banc.types(), ['appliquer-structure', 'lire-releve']);
+  banc.releveRendu();
+  assert.deepEqual(banc.types(), ['appliquer-structure', 'lire-releve', 'lire-structure']);
+});

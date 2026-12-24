@@ -295,7 +295,7 @@ test('`completer` ne touche ni une vue fermée ni la vue d’une autre carte', (
   lien.basculer('constat:1', designation);
   lien.completer('nom:x', autre);
   app.completerLaVue('nom:x', autre);
-  assert.equal(etat.vue!.designation, designation);
+  assert.deepEqual(etat.vue!.designation, designation);
 });
 
 // ---------- Les questions ----------

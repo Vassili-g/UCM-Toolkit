@@ -180,7 +180,10 @@ nomenclature.coquille.abonner((message) => {
     actualisation.recevoir('noms');
   }
 });
+/** La lecture des variables qui suit une écriture ; si elle échoue ou s'annule, les constats se relisent quand même. */
+let relectureApresEcriture: number | null = null;
 const structure = monterStructure(nomenclature.coquille, {
+  relireLesVariables: () => { relectureApresEcriture = app.relireApresUneEcriture(); },
   surLotDeVariables: nomenclature.noterLeLotDeVariables,
   envoyer: versSandbox, rangerLesRegles: (regles) => versSandbox({ type: 'ranger-regles-d-alias', regles }), noms, tableau, preparerLeRapport: (auRetour) => app.preparerLeRapportDeTokens((mesures) => auRetour(mesures === null ? null : joindreLesReperes(mesures, actualisation.reperes()))),
   horsUcm: () => estHorsUcm(etat.architecture),
@@ -436,6 +439,7 @@ function recevoir(message: PluginMessage): void {
         retirerLeReleveProvisoire(etat);
         etat.lecture = { statut: 'echouee', message: message.message };
         app.rendre();
+        if (message.demande === relectureApresEcriture) structure.demander();
         ouverture.montrer('large');
       } else vueComposant.recevoirEchec(message.demande, message.message);
       return;
@@ -445,6 +449,7 @@ function recevoir(message: PluginMessage): void {
         retirerLeReleveProvisoire(etat);
         etat.lecture = etat.releve ? { statut: 'attente' } : { statut: 'annulee' };
         app.rendre();
+        if (message.demande === relectureApresEcriture) structure.demander();
         ouverture.montrer('large');
       }
       return;

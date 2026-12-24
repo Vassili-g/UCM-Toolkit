@@ -110,6 +110,15 @@ test('la fermeture garde la fiche comme elle est à ce moment', () => {
   assert.equal(etat.position.inspectee, 'v:b');
 });
 
+test('P60 6.3 : la fermeture rend au champ de recherche la marque du lien qui l’a rempli', () => {
+  const { app } = banc();
+  app.rechercherParLien('terme:fond');
+  app.voir('constat:A', de(A));
+  app.voir('constat:B', de(T));
+  app.fermerLaVue();
+  assert.equal(app.rechercheParLien, true);
+});
+
 test('sans vue, fermer ne fait rien', () => {
   const { etat, app, rendus } = auDepart();
   const avant = etat.position;
@@ -154,12 +163,12 @@ test('le lieu d’une désignation', () => {
   assert.deepEqual(lieu(de(A, designee(null, 'C1', 'fond/neutre/x'))), { collection: 'C1', groupe: [], liste: true });
 });
 
-test('une liste de deux collections montre les variables désignées, dans leur ordre, sans les absentes', () => {
+test('une liste de deux collections montre les variables désignées, dans l’ordre du relevé, sans les absentes', () => {
   const { etat, app } = banc();
   app.voir('constat:1', de(T, designee(null, 'C1', 'fond/x'), B, N));
-  assert.deepEqual(affichees(etat), ['v:t', 'v:b', 'v:n']);
+  assert.deepEqual(affichees(etat), ['v:b', 'v:n', 'v:t']);
   app.filtrer({ type: 'COLOR' });
-  assert.deepEqual(affichees(etat), ['v:t', 'v:b']);
+  assert.deepEqual(affichees(etat), ['v:b', 'v:t']);
   app.fermerLaVue();
   assert.deepEqual(etat.position.filtres, FILTRES_PAR_DEFAUT);
 });
@@ -366,4 +375,29 @@ test('le lieu d’avant se valide comme la position quand sa collection dispara�
   app.fermerLaVue();
   assert.equal(etat.position.collection, 'C1');
   assert.deepEqual(etat.position.groupe, []);
+});
+
+// ---------- Une désignation plus ancienne que le relevé ----------
+
+/** Une carte calcule sa désignation à sa création et reste active pendant une analyse : le relevé a pu changer avant l'appui. */
+test('P60 6.3 : voir relit dans le relevé courant une désignation calculée sur le précédent', () => {
+  const { etat, app } = banc();
+  poserReleve(etat, releve([...BASE.filter(({ id }) => id !== 'v:b'), { id: 'v:c', collection: 'C1', nom: 'fond/neutre/c' }, { id: 'v:b', collection: 'C1', nom: 'bord/b' }], undefined, 2));
+  app.voir('correction:1', de(designee(null, 'C1', 'fond/neutre/c')));
+  assert.deepEqual(etat.vue?.designation, de(designee('v:c', 'C1', 'fond/neutre/c')), 'la variable créée depuis n’est plus à créer');
+  app.voir('constat:1', de(B));
+  assert.deepEqual(etat.vue?.designation, de(designee('v:b', 'C1', 'bord/b')), 'la variable renommée se montre sous son nom d’aujourd’hui');
+  assert.deepEqual(etat.position.groupe, ['bord']);
+});
+
+test('P60 6.3 : une carte dont les variables ont toutes quitté le fichier n’ouvre rien, ferme la vue d’une autre et le dit', () => {
+  const { etat, app, annonces } = banc();
+  app.ouvrirGroupe('C1', ['taille']);
+  const depart = etat.position;
+  app.voir('constat:1', de(T));
+  poserReleve(etat, releve(BASE.filter(({ id }) => id !== 'v:a'), undefined, 2));
+  app.voir('constat:2', de(A));
+  assert.equal(etat.vue, null);
+  assert.deepEqual(etat.position, depart);
+  assert.equal(annonces.at(-1), 'Les variables du constat ne sont plus dans le fichier. Le tableau d’avant est affiché.');
 });

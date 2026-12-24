@@ -19,8 +19,8 @@
  * `occupe`). Le lot écrit, `structure-appliquee` part (avec les noms des variables créées que l'Historique ne pourra pas annuler), les corrections retenues sont oubliées et l'analyse d'un composant
  * éventuelle est périmée.
  *
- * Après Appliquer (D4b), la relecture est complète : l'interface envoie `lire-structure` à la réponse `structure-appliquee`, et il lit
- * tout Figma. `appliquer-structure` ferme la reprise de l'acquisition du relevé et oublie la lecture gardée avant d'écrire ; l'écriture
+ * Après Appliquer (D4b), la relecture est complète : à la réponse `structure-appliquee`, l'interface envoie `lire-releve`, qui lit
+ * tout Figma pour le tableau, puis `lire-structure`, qui la reprend dans un fichier UCM. `appliquer-structure` ferme la reprise de l'acquisition du relevé et oublie la lecture gardée avant d'écrire ; l'écriture
  * périme l'acquisition même refusée ou levée (`pendantUneEcriture`), comme l'annulation de l'Historique. Avant d'écrire, l'écriture relit
  * les variables visées (existence, scopes, alias du mode, cible, collection de `theme`, `brands` ou `utility`) et saute ce qui a changé depuis la lecture.
  * Aucune relecture ciblée des variables écrites n'existe, parce que les contrôles du kit lisent plus que ces variables :

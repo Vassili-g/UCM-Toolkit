@@ -19,7 +19,7 @@ import { versSandbox } from './pont';
 import type { Designation } from './tokens/designation';
 import { nommerAvecLeTotal } from './tokens/lienVersLeTableau';
 import { TEXTES } from './textes';
-import { lieuDeDesignation } from './vueDuConstat';
+import { designationAJour, lieuDeDesignation } from './vueDuConstat';
 
 /** Les zones de l'écran, rendues séparément. */
 export type Zone = 'barre' | 'arbre' | 'table' | 'fiche' | 'vue' | 'pied';
@@ -63,7 +63,10 @@ export interface Application {
   fermerLaFiche(): void;
   /** Montre la variable, désignée par son identifiant ou sa clé Figma, dans le tableau ; les filtres qui la masquent reviennent à leur défaut. */
   suivre(variable: string): void;
-  /** Montre dans le tableau ce que désigne la carte d'un constat ; rappeler la même carte ferme la vue. `total` : voir `nommerAvecLeTotal`. */
+  /**
+   * Montre dans le tableau ce que désigne la carte d'un constat ; rappeler la même carte ferme la vue. La désignation se relit dans le relevé
+   * courant ; quand plus rien n'en reste, la vue ouverte se ferme et l'annonce le dit. `total` : voir `nommerAvecLeTotal`.
+   */
   voir(carte: string, designation: Designation, total?: number): void;
   /** Remplace la désignation de la vue ouverte sur cette carte et rend le tableau, sans annonce ; sans effet sur une autre carte. */
   completerLaVue(carte: string, designation: Designation): void;
@@ -94,6 +97,8 @@ export interface Application {
   changerDisposition(disposition: Disposition): void;
   /** Relit les variables du fichier, à l'ouverture comme au geste Actualiser. */
   actualiser(): void;
+  /** Relit les variables que le plugin vient d'écrire, sans relancer les noms ni le suivi d'Actualiser ; rend le numéro de la demande. */
+  relireApresUneEcriture(): number;
   /** Lance l'analyse du composant sélectionné ; `actualiser` dit au sandbox de ne reprendre aucun résultat précédent. */
   /** `hote` : l'hôte que le designer choisit pour juger une pièce interne posée par plusieurs composants. */
   analyser(intention?: IntentionDAnalyse, hote?: string): void;
@@ -181,6 +186,8 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
   };
   const toutes: readonly Zone[] = ['barre', 'arbre', 'table', 'fiche', 'vue', 'pied'];
 
+  /** `rechercheParLien` avant l'ouverture de la vue : sa fermeture rend la recherche telle que le champ la montrait. */
+  let lienDAvant = false;
   const zonesDeLaVue: readonly Zone[] = ['arbre', 'table', 'fiche', 'vue'];
   /** Ferme la vue au profit d'un nouveau lieu : l'annonce qui la décrivait ne vaut plus. */
   const abandonnerLaVue = (): void => {
@@ -193,6 +200,14 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
     const { vue, position } = etat;
     abandonnerLaVue();
     return vue ? { ...position, collection: vue.avant.collection, groupe: vue.avant.groupe } : position;
+  };
+
+  /** Envoie la lecture du relevé, la plus récente seule répondue, et rend son numéro. */
+  const lireLeReleve = (): number => {
+    const demande = app.nouvelleDemande();
+    etat.lecture = { statut: 'en-cours', demande, phase: 'collections', fait: 0, total: 1 };
+    versSandbox({ type: 'lire-releve', demande, ...(etat.releve === null ? { provisoire: true } : {}) });
+    return demande;
   };
 
   const app: Application = {
@@ -235,14 +250,22 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       app.rendre();
       branchements().montrerDansLaTable(variable.id);
     },
-    voir(carte, designation, total) {
+    voir(carte, designee, total) {
       if (etat.vue?.carte === carte) {
         app.fermerLaVue();
         return;
       }
       const { index } = etat;
       if (!index) return;
+      // Une carte garde la désignation de sa création : pendant une analyse, le relevé est plus récent qu'elle.
+      const designation = designationAJour(designee, index);
+      if (!designation) {
+        app.fermerLaVue();
+        app.direAuLecteur(TEXTES.vueFermeeParRelecture);
+        return;
+      }
       const { collection, groupe } = lieuDeDesignation(designation, index);
+      if (!etat.vue) lienDAvant = app.rechercheParLien;
       etat.vue = { carte, designation, avant: etat.vue?.avant ?? etat.position };
       etat.position = { collection, groupe, recherche: '', filtres: FILTRES_PAR_DEFAUT, inspectee: null };
       app.rechercheParLien = false;
@@ -271,6 +294,7 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       if (!vue) return;
       etat.vue = null;
       etat.position = { ...vue.avant, inspectee: etat.position.inspectee };
+      app.rechercheParLien = lienDAvant;
       app.rendre(zonesDeLaVue);
       app.direAuLecteur(TEXTES.tableauDAvant);
     },
@@ -340,12 +364,15 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       branchements().disposer(disposition);
     },
     actualiser() {
-      const demande = app.nouvelleDemande();
-      etat.lecture = { statut: 'en-cours', demande, phase: 'collections', fait: 0, total: 1 };
-      versSandbox({ type: 'lire-releve', demande, ...(etat.releve === null ? { provisoire: true } : {}) });
+      lireLeReleve();
       // L'analyse des noms part après la lecture des variables, qu'elle reprend pendant qu'elle lit (`sandbox/acquisition.ts`).
       branchements().actualiser?.();
       app.rendre(['barre', 'pied', 'table']);
+    },
+    relireApresUneEcriture() {
+      const demande = lireLeReleve();
+      app.rendre(['barre', 'pied']);
+      return demande;
     },
     analyser(intention = 'analyser', hote) {
       if (demandeDAnalyseEnCours(etat) !== null) return;

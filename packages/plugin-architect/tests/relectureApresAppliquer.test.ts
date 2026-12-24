@@ -1,5 +1,5 @@
 /**
- * La relecture qui suit Appliquer (D4b) : après une écriture, le `lire-structure` de l'interface relit tout Figma. Chaque geste est
+ * La relecture qui suit Appliquer (D4b) : après une écriture, `lire-structure` seul relit tout Figma (l'interface envoie `lire-releve` avant). Chaque geste est
  * joué sur un fichier de test dont l'écriture et la lecture partagent les mêmes objets, comme dans Figma ; le message `structure`
  * de cette relecture est comparé, entier et dans son ordre, à celui d'un Actualiser complet (`lire-releve` puis `lire-structure`,
  * qui reprend l'acquisition du relevé). Aucune voie ciblée n'existe : les tests prouvent le repli complet et qu'aucune correction
