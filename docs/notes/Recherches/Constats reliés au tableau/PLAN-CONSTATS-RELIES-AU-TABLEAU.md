@@ -168,8 +168,15 @@ Aucun lot de cette étape ne change l'écran. Aucun n'attend la maquette.
   - Mesure du 23 décembre 2026, médiane de 10 gestes : « Voir les 800 variables » s'ouvre en 29 ms (35 ms au plus) et se ferme en 20 ms ; « Voir la variable » s'ouvre en 16 ms. L'onglet Constats s'affiche en 391 ms, contre 798 ms avant P60.
 - [x] 6.2 Conversation principale. Comparer chaque écran de la galerie à la maquette, puis chaque genre à la section 4 de la recherche. Dépend de : 5.5.
   - Les 11 écrans suivent la maquette ; la marge du bouton d'une carte de noms a été corrigée à 10 px. Les 41 genres ont un test qui vérifie la désignation de la section 4 (`packages/plugin-architect/tests/designation.test.ts`).
-- [ ] 6.3 Codex, session neuve, lecture seule. Chercher une carte qui montre la mauvaise variable, un mode faux, une vue qui ne rend pas le lieu d'avant. Chaque défaut confirmé reçoit un test. Dépend de : 6.1, 6.2.
-- [ ] 6.4 Conversation principale. Lancer `npm run agents:diff`, publier les paquets changés (skill `publier-paquets`), puis `npm run build:plugin -- architect`. Dépend de : 6.3.
+- [x] 6.3 (91237aaca) Codex, session neuve, lecture seule. Chercher une carte qui montre la mauvaise variable, un mode faux, une vue qui ne rend pas le lieu d'avant. Chaque défaut confirmé reçoit un test. Dépend de : 6.1, 6.2.
+  - Relecture menée par Claude le 24 décembre 2026, faute de quota Codex. Trois défauts confirmés et corrigés, chacun avec son test :
+    - après Appliquer, le tableau gardait les anciennes valeurs jusqu'à Actualiser ;
+    - pendant une analyse, une carte pouvait montrer une variable renommée ou supprimée ;
+    - la fermeture de la vue effaçait la bordure du champ de recherche rempli par un lien.
+  - Contrôle sur deux fichiers réels rejoués : 5 078 constats et 177 cartes de correction, aucune variable ni aucun mode faux.
+  - Limite connue : annuler un lot par l'Historique ne relit ni les variables ni les constats.
+- [x] 6.4 Conversation principale. Lancer `npm run agents:diff`, publier les paquets changés (skill `publier-paquets`), puis `npm run build:plugin -- architect`. Dépend de : 6.3.
+  - Aucun paquet publié n'a changé depuis `@ucm-kit/core` 0.22.4.
 - [ ] 6.5 (mainteneur) Essayer le plugin dans Figma sur un fichier UCM et sur un fichier en structure libre. Dépend de : 6.4.
 
 ## Ordre de lancement
