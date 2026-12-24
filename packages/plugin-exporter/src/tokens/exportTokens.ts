@@ -2939,7 +2939,7 @@ export function construireSansLesPertes(lecture: LectureDesVariables, choix?: Et
     const leaf = buildLeaf(variable, collection, ctx, warnings);
     if (!insert(tree, path, leaf, warnings)) continue;
     typeParChemin.set(path, leaf.$type);
-    if (leaf.$extensions && Object.keys(leaf.$extensions).some((cle) => cle !== EXTENSION_ID_TOKENS)) {
+    if (leaf.$extensions?.[EXTENSION_MODES_TOKENS] !== undefined) {
       feuillesAModes.push({ variable, collection, leaf });
     }
   }

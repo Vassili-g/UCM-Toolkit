@@ -752,7 +752,9 @@ function tagDeLaRegle(regle: InstanceNode, parDefaut: RuleTag): RuleTag {
 }
 
 /** Une section prête, hors de l'arbre : elle remplace l'ancienne section du tag, ou s'ajoute. */
-type SectionPrete = { tag: RuleTag; instance: InstanceNode; remplace: boolean };
+type SectionPrete = { tag: RuleTag; instance: InstanceNode; remplace: boolean; recopie: string };
+/** Une section remplacée : son id, et le contenu que la section neuve a recopié. */
+type SectionRemplacee = { id: string; recopie: string };
 
 /**
  * Identités, ordre et textes relus sans attente avant chaque remplacement. Une coquille (`removed`) est sautée sans être parcourue :
@@ -765,6 +767,15 @@ function signatureDuConteneur(conteneur: InstanceNode): string {
     node.type === 'INSTANCE' ? node.variantProperties : null,
     'children' in node ? node.children.filter((enfant) => !enfant.removed).map(lire) : null];
   return JSON.stringify(lire(conteneur));
+}
+
+/** Le contenu d'une section sans ses identités : l'id de ses calques est un chemin, qu'un rangement voisin déplace. */
+function contenuDeLaSection(section: SceneNode): string {
+  const lire = (node: SceneNode): unknown => [node.type, node.name, node.visible,
+    node.type === 'TEXT' ? node.characters : null,
+    node.type === 'INSTANCE' ? node.variantProperties : null,
+    'children' in node ? node.children.filter((enfant) => !enfant.removed).map(lire) : null];
+  return JSON.stringify(lire(section));
 }
 
 /** La section rangée, retrouvée dans le slot relu : son id devient un chemin qui finit par l'id qu'elle avait hors de l'arbre. */
@@ -786,7 +797,7 @@ async function rangerLaSection(
   sources: SourcesDeCreation,
   enAttente: Set<SceneNode>,
   rangees: string[],
-  anciennes: string[],
+  anciennes: SectionRemplacee[],
   signature: { valeur: string; ecrit: boolean },
   valider?: () => void,
 ): Promise<void> {
@@ -821,7 +832,7 @@ async function rangerLaSection(
     if (relu.removed || signatureDuConteneur(relu) !== apresInsertion) throw new ObjetChange();
     const aRetirer = slotDe(relu, SLOT_DES_SECTIONS)!.children.find((enfant) => enfant.id === ancienne.id && !enfant.removed);
     if (!aRetirer) throw new ObjetChange();
-    anciennes.push(aRetirer.id);
+    anciennes.push({ id: aRetirer.id, recopie: prete.recopie });
   }
   const relus = (await slotFrais(conteneur, SLOT_DES_SECTIONS)).children;
   const rangee = relus[sectionRangee(relus, idHorsDeLArbre, place)];
@@ -856,13 +867,13 @@ export async function ajouterLesRegles(
 
   const enAttente = new Set<SceneNode>();
   const rangees: string[] = [];
-  const anciennes: string[] = [];
+  const anciennes: SectionRemplacee[] = [];
   const vivant = await frais(conteneur);
   const signature = { valeur: signatureDuConteneur(vivant), ecrit: false };
   await chargerLesPolicesDesSources([sources]);
   let annulerLaVariante: (() => void) | undefined;
   try {
-    const aPreparer: Array<{ section: SectionDeModele; remplace: boolean; ajoutees: number }> = [];
+    const aPreparer: Array<{ section: SectionDeModele; remplace: boolean; existante: number; ajoutees: number }> = [];
     for (const manquante of manquantes.sections) {
       const enfants = (await slotFrais(conteneur, SLOT_DES_SECTIONS)).children;
       const { existante } = await placeDeLaSection(enfants, manquante.tag, sources);
@@ -877,24 +888,27 @@ export async function ajouterLesRegles(
         ? {
             section: completerLaSection(relus, section),
             remplace: true,
+            existante,
             ajoutees,
           }
-        : { section, remplace: false, ajoutees });
+        : { section, remplace: false, existante, ajoutees });
     }
 
     const reluAvantCreation = await frais(conteneur);
     valider?.();
     if (reluAvantCreation.removed || signatureDuConteneur(reluAvantCreation) !== signature.valeur) throw new ObjetChange();
+    const sectionsRelues = slotDe(reluAvantCreation, SLOT_DES_SECTIONS)?.children ?? [];
+    const recopies = aPreparer.map(({ remplace, existante }) => (remplace ? contenuDeLaSection(sectionsRelues[existante]) : ''));
     if (aPreparer.some(({ section }) => section.elements.some((e) => e.genre === 'regle' && e.tag === 'fixed'))) {
       if (!sectionDuDefaut) throw new VarianteFixeAbsente();
       annulerLaVariante = preparerLaVarianteFixe(sources);
     }
     const pretes: SectionPrete[] = [];
     let posees = 0;
-    for (const { section, remplace, ajoutees } of aPreparer) {
+    for (const [rang, { section, remplace, ajoutees }] of aPreparer.entries()) {
       annoncer(`Règles ajoutées : ${posees} sur ${nombreDeRegles(manquantes)}…`);
       const instance = await remplirUneSection(section, sources, enAttente);
-      pretes.push({ tag: section.tag, instance, remplace });
+      pretes.push({ tag: section.tag, instance, remplace, recopie: recopies[rang] });
       posees += ajoutees;
     }
     for (const prete of pretes) {
@@ -904,11 +918,12 @@ export async function ajouterLesRegles(
     const relu = await frais(conteneur);
     if (relu.removed || signatureDuConteneur(relu) !== signature.valeur) throw new ObjetChange();
     // Les anciennes sections restent jusqu'à la dernière garde : une pose ou une relecture refusée peut encore retirer toutes les neuves.
-    for (const id of anciennes) {
+    // La signature suit le conteneur d'un rangement à l'autre : seule cette comparaison voit une ancienne section retouchée entre-temps.
+    for (const { id, recopie } of anciennes) {
       const ancienne = slotDe(relu, SLOT_DES_SECTIONS)?.children.find((n) => !n.removed && n.id === id);
-      if (!ancienne) throw new ObjetChange();
+      if (!ancienne || contenuDeLaSection(ancienne) !== recopie) throw new ObjetChange();
     }
-    for (const id of anciennes) slotDe(relu, SLOT_DES_SECTIONS)!.children.find((n) => !n.removed && n.id === id)!.remove();
+    for (const { id } of anciennes) slotDe(relu, SLOT_DES_SECTIONS)!.children.find((n) => !n.removed && n.id === id)!.remove();
     return { conteneur, regles: posees };
   } catch (erreur) {
     retirerLesEnAttente(enAttente);

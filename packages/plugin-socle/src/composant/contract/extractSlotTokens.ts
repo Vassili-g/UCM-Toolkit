@@ -306,13 +306,12 @@ async function lirePeintures(
   if (lues.etat !== 'acquis') return { aliases: duNode, libres: 0, visibles: 0 };
   const opacites = await opacitesDesVariables(node, lues.valeur);
   const liste = lues.valeur.map((paint) => sansLOpaciteDeLaVariable(paint, opacites));
-  // Un contour d'épaisseur nulle ne trace rien. Ce qu'il publie ne change pas
-  // pour autant : la réserve porte sur le geste demandé, pas sur le relevé.
-  if (field === 'strokes' && contourSansEpaisseur(node)) return { aliases: duNode, libres: 0, visibles: 0 };
+  // Un contour d'épaisseur nulle ne trace rien : il ne réclame aucun geste, mais publie les mêmes couleurs qu'un contour épais.
+  const sansEpaisseur = field === 'strokes' && contourSansEpaisseur(node);
   // Le node connaît une liaison qu'aucune peinture ne déclare : la lecture
   // exacte est incomplète, et seul le repli garantit qu'aucune ne se perd.
   if (liste.filter((paint) => aliasDuPaint(paint)).length < duNode.length) {
-    return { aliases: duNode, libres: 0, visibles: liste.filter((paint) => peintureVisible(paint)).length };
+    return { aliases: duNode, libres: 0, visibles: sansEpaisseur ? 0 : liste.filter((paint) => peintureVisible(paint)).length };
   }
 
   const aliases: VariableAlias[] = [];
@@ -324,7 +323,7 @@ async function lirePeintures(
     if (alias) aliases.push(alias);
     else libres += 1;
   }
-  return { aliases, libres, visibles, lues: liste };
+  return sansEpaisseur ? { aliases, libres: 0, visibles: 0 } : { aliases, libres, visibles, lues: liste };
 }
 
 /**
