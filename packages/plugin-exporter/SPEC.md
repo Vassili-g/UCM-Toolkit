@@ -121,8 +121,11 @@ L'hôte qui pose une pièce a, par variant, un seul arbre, arrêté à la pièce
 Le moteur juge les couleurs d'une pièce par emplacement avant de décider leurs clés : une couleur d'aperçu ne se publie nulle part
 ([FORMAT.md, 2. Tokens de variantes](../../docs/format/FORMAT.md#2-tokens-de-variantes)).
 
-En mode Composant, sélectionner un autre composant lance son analyse après
-200 ms. L’analyse remplace le contrat conservé. Un variant désigne son component set.
+En mode Composant, sélectionner un autre composant montre aussitôt sa carte, avec
+son nom, son type et son nombre de variants, et lance son analyse après 200 ms.
+La carte ignore dès lors les résultats de l’analyse précédente, qui s’arrête.
+Revenir au composant précédent avant ce délai relance son analyse.
+L’analyse remplace le contrat conservé. Un variant désigne son component set.
 Une sélection vide, un calque, une page, le même composant ou plusieurs de ses
 variants conservent le sujet affiché. Pendant une publication, la dernière
 sélection de composant attend sa fin. Le mode Tokens ignore la sélection.
@@ -145,7 +148,9 @@ ne déclenche aucun export.
 La signature entière se lit au début de chaque analyse, puis avant Publier
 ou Télécharger. Elle compare le sceau, les clés d’Ignorer et les champs propres
 des jeux avec les exports JSON de Figma (`JSON_REST_V1`) des variantes et des
-maîtres autonomes. Chaque export cède la main à Figma avant le suivant.
+maîtres autonomes. Huit exports au plus sont en vol, et chacun part dans sa propre
+tâche. La signature se lit avant le moteur : lue après, elle couvrirait un dessin
+que le contrat ne décrit pas.
 Le jeu ne s’exporte jamais. Les champs propres retenus sont l’identité, la clé,
 le nom, la description, les définitions de propriétés, la variante par défaut
 et l’ordre des enfants. La position du jeu sur sa page n’entre pas dans la
@@ -159,7 +164,10 @@ L’analyse relancée recalcule l’empreinte du sceau. Avant l’envoi, un dess
 changé refuse la sortie et relance l’analyse. Le refus du sceau garde sa
 priorité quand il bloque déjà la sortie. Sinon, le refus demande de publier
 après la nouvelle analyse. Revenir sur un composant déjà analysé relance
-l'analyse, sans mémoire des résultats précédents.
+l'analyse, sans reprendre le résultat précédent. Seuls ses derniers chiffres se
+montrent, en gris, jusqu'aux nouveaux.
+Le dépôt se lit pendant le jugement du sceau. L'interface reçoit les chiffres dès
+que le contrat est terminé, puis chaque contrôle dès qu'il est jugé.
 Une panne de configuration laisse téléchargeable le fichier déjà produit.
 
 L'analyse d'un composant compare chaque référence du contrat au `tokens.json`

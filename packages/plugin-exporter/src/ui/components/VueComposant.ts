@@ -7,7 +7,7 @@
  * sélection hors composant ne l'efface pas.
  */
 import type { Cible } from '../../cible';
-import type { ConstatDeRefus, PluginMessage, ResumeDuComposant } from '../../messages';
+import type { ConstatDeRefus, ControleDuComposant, PluginMessage, ResumeDuComposant } from '../../messages';
 import type { Offre } from 'ucm-plugin-socle/src/composant/template/sources';
 import { MAITRES_DU_KIT_DE_REGLES } from '@ucm-kit/core/referentiel';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
@@ -176,6 +176,8 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
   let progression: Progression | null = null;
   let note: Note | null = null;
   let resume: ResumeDuComposant | null = null;
+  /** Les chiffres de chaque composant analysé depuis l'ouverture : l'analyse suivante les montre en gris jusqu'aux siens. */
+  const derniersChiffres = new Map<string, Pick<ResumeDuComposant, 'variants' | 'tokens' | 'pieces'>>();
   let publication = false;
   let etapes: string[] = [];
   let telechargement: { filename: string; content: string } | null = null;
@@ -183,14 +185,46 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
   let succes: { texte: string; demande: { url: string; libelle: string } | null } | null = null;
   let identique: string | null = null;
 
+  /** Les chiffres de la carte. Pendant l'analyse, un chiffre inconnu garde sa place ; hors analyse, il ne se montre pas. */
+  function chiffresDeLaCarte(cible: Cible): Parameters<typeof creerCarteResume>[0]['chiffres'] {
+    const { variants, tokens, pieces } = TEXTES.composant;
+    if (resume) return [{ libelle: variants, valeur: resume.variants }, { libelle: tokens, valeur: resume.tokens }, { libelle: pieces, valeur: resume.pieces }];
+    const lus = cible.variants === undefined ? [] : [{ libelle: variants, valeur: cible.variants }];
+    if (!progression) return lus;
+    const connus = selectionAffichee === undefined ? undefined : derniersChiffres.get(selectionAffichee);
+    const attendu = (libelle: string, valeur: number | undefined) => ({ libelle, valeur: valeur ?? null, provisoire: valeur !== undefined });
+    return [...(lus.length ? lus : [attendu(variants, connus?.variants)]), attendu(tokens, connus?.tokens), attendu(pieces, connus?.pieces)];
+  }
+
+  /** Les bandes des contrôles déjà connus ; un contrôle en cours ne se montre que pendant l'analyse. */
+  function rendreControles(controles: readonly ControleDuComposant[]): HTMLElement | null {
+    const montres = progression ? controles : controles.filter(({ etat }) => etat !== 'en-cours');
+    if (!montres.length) return null;
+    const titres = TEXTES.composant.titresControles;
+    const signes = { sceau: 'component', variables: 'variable', tokens: 'alias' };
+    return creerControles(TEXTES.composant.controles, montres.map((controle) => {
+      const chemins = creerCheminsDeLAlerte(controle.chemins ?? []);
+      const nombre = controle.chemins?.length;
+      const alerte = controle.etat === 'tenu' || controle.etat === 'en-cours' ? undefined : creerAlerte(controle.etat, { mot: true, titre: controle.titre ?? controle.texte, texte: controle.titre ? controle.texte : undefined,
+        actions: controle.cle === 'variables' && onTokens ? [createButton({ label: TEXTES.composant.passerAuxTokens, variant: 'secondary', onClick: onTokens })] : [] });
+      if (alerte && nombre) {
+        const titre = alerte.querySelector('.alerte-titre')!;
+        titre.textContent = TEXTES.composant.variablesAbsentes(nombre);
+        const geste = document.createElement('p');
+        geste.textContent = TEXTES.composant.corrigerVariables;
+        titre.after(chemins, geste);
+      }
+      return creerBandeDeControle(creerSigne(signes[controle.cle], { taille: 24 }), titres[controle.cle], controle.etat, alerte, nombre);
+    }));
+  }
+
   function rendreResume() {
     // Le sujet se montre toujours dans la carte, dès qu'il est connu, même avant le début de son analyse.
     resultat.hidden = !cibleAffichee;
     if (resultat.hidden || !cibleAffichee) { resultat.replaceChildren(); return; }
     const carte = creerCarteResume({ nom: cibleAffichee.nom, genre: cibleAffichee.genre,
       signe: cibleAffichee.genre === 'Component set' ? 'component-set' : 'component', chemin: resume?.chemin,
-      chiffres: resume ? [{ libelle: TEXTES.composant.variants, valeur: resume.variants }, { libelle: TEXTES.composant.tokens, valeur: resume.tokens }, { libelle: TEXTES.composant.pieces, valeur: resume.pieces }]
-        : cibleAffichee.variants === undefined ? [] : [{ libelle: TEXTES.composant.variants, valeur: cibleAffichee.variants }] });
+      chiffres: chiffresDeLaCarte(cibleAffichee) });
     const enfants: Node[] = [carte];
     if (publication || progression) {
       const bloc = document.createElement('div');
@@ -198,6 +232,8 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
       bloc.append(creerJauge({ valeur: publication ? null : progression!.fraction, nomAccessible: publication ? etapes.at(-1) ?? TEXTES.composant.publicationEnCours : ligne.textContent ?? '' }),
         publication ? creerEtapes(etapes) : ligne);
       enfants.push(bloc);
+      const controles = !publication && resume ? rendreControles(resume.controles) : null;
+      if (controles) enfants.push(controles);
     } else if (!resume) {
       resultat.replaceChildren(...enfants);
       return;
@@ -232,26 +268,8 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
         texte: bloque ? (sceau?.cause ? TEXTES.publication.sceau[sceau.cause].complet : note?.texte || TEXTES.composant.controleEchoue) : verifier ? TEXTES.composant.pointAVerifier : resume.depot ? TEXTES.composant.destinationDepot(resume.depot) : resume.chemin === resume.filename ? TEXTES.composant.destinationLocale : note?.texte,
         meta: note?.refus?.objets.map((objet) => objet.chemin).join(', ') || undefined,
       }));
-      if (resume.controles.length) {
-        const bandes: HTMLElement[] = [];
-        const titres = TEXTES.composant.titresControles;
-        const signes = { sceau: 'component', variables: 'variable', tokens: 'alias' };
-        for (const controle of resume.controles) {
-          const chemins = creerCheminsDeLAlerte(controle.chemins ?? []);
-          const nombre = controle.chemins?.length;
-          const alerte = controle.etat === 'tenu' ? undefined : creerAlerte(controle.etat, { mot: true, titre: controle.titre ?? controle.texte, texte: controle.titre ? controle.texte : undefined,
-            actions: controle.cle === 'variables' && onTokens ? [createButton({ label: TEXTES.composant.passerAuxTokens, variant: 'secondary', onClick: onTokens })] : [] });
-          if (alerte && nombre) {
-            const titre = alerte.querySelector('.alerte-titre')!;
-            titre.textContent = TEXTES.composant.variablesAbsentes(nombre);
-            const geste = document.createElement('p');
-            geste.textContent = TEXTES.composant.corrigerVariables;
-            titre.after(chemins, geste);
-          }
-          bandes.push(creerBandeDeControle(creerSigne(signes[controle.cle], { taille: 24 }), titres[controle.cle], controle.etat, alerte, nombre));
-        }
-        enfants.push(creerControles(TEXTES.composant.controles, bandes));
-      }
+      const controles = rendreControles(resume.controles);
+      if (controles) enfants.push(controles);
     }
     resultat.replaceChildren(...enfants);
   }
@@ -304,7 +322,11 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
   return {
     element,
     compteRendu,
-    recevoirResume(message) { resume = message; rafraichir(); },
+    recevoirResume(message) {
+      resume = message;
+      if (selectionAffichee !== undefined) derniersChiffres.set(selectionAffichee, { variants: message.variants, tokens: message.tokens, pieces: message.pieces });
+      rafraichir();
+    },
     nomDuFichier: () => resume?.filename ?? null,
     publicationBloquee: () => resume?.controles.some((c) => c.etat === 'bloquant') ?? false,
     commencerPublication() { publication = true; etapes = []; echec = null; succes = null; identique = null; telechargement = null; rafraichir(); },

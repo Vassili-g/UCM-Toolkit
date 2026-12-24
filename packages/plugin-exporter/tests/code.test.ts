@@ -213,6 +213,8 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
   };
   // La configuration et la fenêtre emploient le même runtime que le routeur.
   (globalThis as unknown as { figma: unknown }).figma = runtime;
+  /** Le banc tait les pauses de la signature ; `reelles` garde celles du sandbox, qui lisent l'annulation. */
+  const pauses = { reelles: false };
   const handler = async (annoncer: unknown, options: { respirer: () => Promise<void> }) => {
     appels.analyses += 1;
     return exporte.traiter(annoncer, options);
@@ -227,7 +229,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
     '@ucm-kit/core/format': format, '@ucm-kit/core/referentiel': referentiel, './config': config, './connexion': connexion,
     './cible': cible, './selection': { lireLaSelection: async (selection: { type: string; name: string }[]) => selection.map(({ type, name }) => ({ type, name })) }, './fenetre': fenetre, './prevol': prevol,
     './sceau': { ...sceau,
-      signatureDuDessin: (racine: Parameters<typeof sceau.signatureDuDessin>[0], noeud: Parameters<typeof sceau.signatureDuDessin>[1], maitres: Parameters<typeof sceau.signatureDuDessin>[2], options: Parameters<typeof sceau.signatureDuDessin>[3]) => sceau.signatureDuDessin(racine, noeud, maitres, { ...options, pause: async () => {} }),
+      signatureDuDessin: (racine: Parameters<typeof sceau.signatureDuDessin>[0], noeud: Parameters<typeof sceau.signatureDuDessin>[1], maitres: Parameters<typeof sceau.signatureDuDessin>[2], options: Parameters<typeof sceau.signatureDuDessin>[3]) => sceau.signatureDuDessin(racine, noeud, maitres, { ...options, pause: pauses.reelles ? options?.pause : async () => {} }),
       verdictDuComposant: (...entree: Parameters<typeof sceau.verdictDuComposant>) => { appels.verdictsDeSceau += 1; return sceau.verdictDuComposant(...entree); },
     },
     'ucm-plugin-socle/src/composant/contract/extractRules': {
@@ -379,7 +381,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
       const releve = messages.filter((m) => m.type === 'collections').at(-1)?.releve;
       return { ...lu, releve, choix: { ...lu.choix, etat: releve ? rapprocherLeChoix(releve, lu.choix.selection) : undefined } };
     },
-    messages, contenusPublies, traces, appels, alteration, racine, delais, interne, exporte, publication, lecture, connexionDe, temporisations, releve, regles, resolution, creation, runtime, stockage,
+    pauses, messages, contenusPublies, traces, appels, alteration, racine, delais, interne, exporte, publication, lecture, connexionDe, temporisations, releve, regles, resolution, creation, runtime, stockage,
     envoyer: async (message: UiRequest) => {
       if (message?.type === 'choix') { lecturePendantPublication = false; circuit.changer(message.choix); }
       else {
@@ -431,12 +433,12 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
 for (const [nom, selection, mode] of [
   ['vide', [], 'tokens'],
   ['composant', [selectionDe('a')], 'composant'],
-  ['component set', [{ ...selectionDe('jeu'), type: 'COMPONENT_SET' }], 'composant'],
+  ['component set', [{ ...selectionDe('jeu'), type: 'COMPONENT_SET', children: [] as unknown[] }], 'composant'],
   ['variant', [selectionDe('variant', { type: 'COMPONENT_SET' })], 'composant'],
   ['calque', [{ ...selectionDe('calque', { type: 'COMPONENT' }), type: 'FRAME' }], 'tokens'],
 ] as const) {
   test(`le mode d’ouverture sur ${nom} part avant ui-ready et revient quand l’interface est prête`, async () => {
-    const h = ouvrir([...selection]);
+    const h = ouvrir([...selection] as ReturnType<typeof selectionDe>[]);
     const initial = h.messages[0];
     assert.ok(initial?.type === 'mode');
     assert.equal(initial.mode, mode);
@@ -532,9 +534,12 @@ for (const attenteDe of ['depot', 'configuration'] as const) {
 
 test('une respiration déjà annulée n’envoie aucun avancement', async () => {
   const h = ouvrir();
+  const avancements = () => h.messages.filter(({ type }) => type === 'avancement').length;
+  let avant = 0;
   h.exporte.traiter = async (_annoncer, options) => {
     mesure.etape('structure');
     mesure.avancer(1, 2);
+    avant = avancements();
     h.selectionner('b');
     const respiration = options!.respirer!();
     for (const rappel of h.temporisations.values()) rappel();
@@ -542,7 +547,7 @@ test('une respiration déjà annulée n’envoie aucun avancement', async () => 
     return resultat('exemple.contract.json');
   };
   await h.envoyer({ type: 'analyser-composant', operation: 1 });
-  assert.equal(h.messages.some(({ type }) => type === 'avancement'), false);
+  assert.equal(avancements(), avant);
   assert.equal(statuts(h).at(-1), 'Export annulé. Rien n’a été écrit.');
 });
 
@@ -662,10 +667,13 @@ test('une analyse de composant envoie son avancement, puis sa trace au pied de p
   await h.envoyer({ type: 'analyser-composant', operation: 1 });
 
   const avancements = h.messages.flatMap((message) => (message.type === 'avancement' ? [message] : []));
-  // Poids du banc : 1 pour `regles`, 1 pour `structure`, 6 pour `depot`.
+  // Poids du banc : 60 pour `signature`, 8 pour `sujet`, 1 pour `regles`, 1 pour `structure`, 40 pour `controle`, 6 pour `depot`.
   assert.deepEqual(avancements.map(({ fraction, fait, total }) => ({ fraction, fait, total })), [
-    { fraction: 1.5 / 8, fait: 1, total: 2 },
-    { fraction: 2 / 8, fait: undefined, total: undefined },
+    { fraction: 0, fait: undefined, total: undefined },
+    { fraction: 60 / 116, fait: 1, total: 1 },
+    { fraction: 69.5 / 116, fait: 1, total: 2 },
+    { fraction: 70 / 116, fait: undefined, total: undefined },
+    { fraction: 110 / 116, fait: undefined, total: undefined },
   ]);
   assert.ok(avancements.every(({ operation }) => operation === 1));
 
@@ -673,7 +681,7 @@ test('une analyse de composant envoie son avancement, puis sa trace au pied de p
   const rangDeLaMesure = h.messages.findIndex(({ type }) => type === 'mesure');
   assert.ok(rangDuVerdict >= 0 && rangDeLaMesure > rangDuVerdict, 'la trace suit le verdict');
   const envoyee = h.messages[rangDeLaMesure] as Extract<PluginMessage, { type: 'mesure' }>;
-  assert.deepEqual(envoyee.trace.etapes.map(({ nom }) => nom), ['signature', 'sujet', 'regles', 'structure', 'depot']);
+  assert.deepEqual(envoyee.trace.etapes.map(({ nom }) => nom), ['signature', 'sujet', 'regles', 'structure', 'sujet', 'controle', 'depot']);
   assert.deepEqual(h.traces.map((trace) => JSON.parse(trace)), [envoyee.trace]);
 });
 
@@ -766,7 +774,7 @@ test('deux publications simultanées ne créent qu’une pull request', async ()
 
 test('le même sujet et tous ses variants conservent le résultat', async () => {
   const h = ouvrir();
-  const jeu = { ...selectionDe('jeu'), type: 'COMPONENT_SET', name: 'BaliseAction' };
+  const jeu = { ...selectionDe('jeu'), type: 'COMPONENT_SET', name: 'BaliseAction', children: [] as unknown[] };
   h.selectionnerNoeuds([jeu]);
   assert.equal(h.appels.analyses, 0);
   await h.attendreLaSelection();
@@ -778,6 +786,51 @@ test('le même sujet et tous ses variants conservent le résultat', async () => 
   assert.equal(h.appels.analyses, 1);
   await h.envoyer({ type: 'publier', genre: 'component', operation: 2 });
   assert.ok(h.messages.some(({ type }) => type === 'download'));
+});
+
+/** Les annonces d'un sujet faites dès sa sélection, par identifiant. */
+const annonces = (h: ReturnType<typeof ouvrir>) => h.messages.flatMap((m) => (m.type === 'cible' && m.analyseAVenir ? [m.selectionId] : []));
+
+test('P62 5.1 la carte se montre à la sélection, avant le délai et sans lire le dessin', () => {
+  const exports: string[] = [];
+  const variante = { ...selectionDe('v1'), exportAsync: async () => { exports.push('v1'); return {}; } };
+  const jeu = { ...selectionDe('jeu'), type: 'COMPONENT_SET', name: 'BaliseAction', children: [variante, selectionDe('v2')] };
+  const h = ouvrir();
+  h.selectionnerNoeuds([jeu]);
+  const annonce = h.messages.find((m) => m.type === 'cible' && m.analyseAVenir);
+  assert.ok(annonce?.type === 'cible');
+  assert.equal(annonce.selectionId, 'jeu');
+  assert.deepEqual([annonce.cible?.nom, annonce.cible?.genre, annonce.cible?.variants], ['BaliseAction', 'Component set', 2]);
+  assert.equal(h.appels.analyses, 0);
+  assert.deepEqual(exports, []);
+});
+
+test('P62 5.1 revenir au premier composant avant le délai le remontre et relance son analyse', async () => {
+  const h = ouvrir();
+  const a = selectionDe('a');
+  h.selectionnerNoeuds([a]);
+  await h.attendreLaSelection();
+  h.selectionner('b');
+  h.selectionnerNoeuds([a]);
+  await h.attendreLaSelection();
+  assert.deepEqual(annonces(h), ['a', 'b', 'a']);
+  assert.equal(h.messages.filter((m) => m.type === 'cible').at(-1)?.selectionId, 'a');
+  assert.equal(h.appels.analyses, 2);
+  await h.envoyer({ type: 'publier', genre: 'component', operation: 9 });
+  assert.ok(h.messages.some(({ type }) => type === 'download'), 'l’analyse refaite se publie');
+});
+
+test('P62 5.1 un composant annoncé puis quitté pour le mode Tokens reprend son analyse au retour', async () => {
+  const h = ouvrir([{ ...selectionDe('cadre'), type: 'FRAME' }]);
+  await h.envoyer({ type: 'mode', mode: 'composant' });
+  h.selectionner('b');
+  await h.envoyer({ type: 'mode', mode: 'tokens' });
+  await h.attendreLaSelection();
+  assert.equal(h.appels.analyses, 0);
+  h.runtime.currentPage.selection = [];
+  await h.envoyer({ type: 'mode', mode: 'composant' });
+  await h.attendreLaSelection();
+  assert.equal(h.appels.analyses, 1);
 });
 
 test('un composant puis un calque, une sélection vide ou une page gardent le sujet affiché', async () => {
@@ -932,7 +985,7 @@ test('un autre component set remplace une analyse en cours après le délai', as
   };
   h.selectionner('a');
   await h.attendreLaSelection();
-  const jeu = { ...selectionDe('jeu'), type: 'COMPONENT_SET', name: 'Pastille' };
+  const jeu = { ...selectionDe('jeu'), type: 'COMPONENT_SET', name: 'Pastille', children: [] as unknown[] };
   h.selectionnerNoeuds([jeu]);
   await h.attendreLaSelection();
   assert.equal(h.appels.analyses, 1);
@@ -980,6 +1033,7 @@ test('la dernière sélection pendant la publication attend sa fin', async () =>
   h.selectionner('c');
   await h.attendreLaSelection();
   assert.equal(h.appels.analyses, 1);
+  assert.deepEqual(annonces(h), [], 'la carte garde le composant publié');
   attente.resoudre({ status: 'created', path: 'balise-action.contract.json', pullRequestUrl: 'https://github.com/o/r/pull/1' });
   await publication;
   await tourner();
@@ -1006,7 +1060,7 @@ test('Tokens ignore la sélection et Composant analyse seulement un nouveau suje
 
 test('un variant analyse son component set et partage son analyse avec l’offre creer-internes', async () => {
   const h = ouvrir();
-  const jeu = { ...selectionDe('jeu'), type: 'COMPONENT_SET', name: 'BaliseAction' };
+  const jeu = { ...selectionDe('jeu'), type: 'COMPONENT_SET', name: 'BaliseAction', children: [] as unknown[] };
   const piece = pieceInterne('Pastille', 'Taille', ['S', 'L']);
   h.releve.actuel.conteneurDuComposant = true;
   h.interne.actuel.pourLaPublication.pieces.set(piece.composant.id, piece.analyse);
@@ -1994,7 +2048,7 @@ test('le relevé de la page décide de l’offre que la carte du composant reço
 
 test('un variant reçoit l’offre de son component set', async () => {
   const h = ouvrir();
-  const jeu = { ...selectionDe('jeu'), type: 'COMPONENT_SET', name: 'BaliseAction' };
+  const jeu = { ...selectionDe('jeu'), type: 'COMPONENT_SET', name: 'BaliseAction', children: [] as unknown[] };
   h.releve.actuel = {
     conteneurDuComposant: false, conteneurVierge: null,
     maitreLocal: null, instanceSource: { id: 'i' } as never,
@@ -2836,8 +2890,9 @@ test('en structure UCM, un sceau périmé transmet un jugement non valide', asyn
   calqueDe(b.document, 'v').props.paddingLeft = 15;
   await b.analyser(contratSerialise());
   assert.deepEqual(jugementsEnvoyes(b), ['perime-empreinte']);
-  const resume = b.h.messages.find((message) => message.type === 'resume-composant');
-  assert.equal(resume?.controles.find((controle) => controle.cle === 'sceau')?.cause, 'perime-empreinte');
+  const sceaux = b.h.messages.flatMap((message) => (message.type === 'resume-composant' ? message.controles.filter(({ cle }) => cle === 'sceau') : []));
+  assert.equal(sceaux[0]?.etat, 'en-cours', 'la bande attend le jugement');
+  assert.equal(sceaux.at(-1)?.cause, 'perime-empreinte');
 });
 
 test('en structure UCM, un sceau valide transmet un jugement valide', async () => {
@@ -3974,6 +4029,53 @@ test('P48 3.1 la sélection hors du composant ne déclenche aucun export pendant
   b.exports.length = 0;
   for (let temps = 1500; temps <= 10500; temps += 1500) await laisserRelire(b.h);
   assert.deepEqual(b.exports, []);
+});
+
+test('P62 5.4 un autre composant sélectionné arrête les exports du premier et garde sa carte', async () => {
+  const b = ouvrirPourRelire();
+  const attentes: (() => void)[] = [];
+  const nombreuses = Array.from({ length: 30 }, (_, rang) => ({ ...b.variantes[0], id: `v${rang}`, exportAsync: async () => {
+    b.exports.push(`v${rang}`);
+    await new Promise<void>((rendre) => attentes.push(rendre));
+    return { id: `v${rang}`, valeur: 0 };
+  } }));
+  b.jeu.children = nombreuses as never;
+  b.h.pauses.reelles = true;
+  const analyse = b.analyser();
+  for (let tache = 0; tache < 20; tache++) await tourner();
+  assert.equal(b.exports.length, 8);
+  b.h.selectionner('autre');
+  attentes.splice(0).forEach((rendre) => rendre());
+  await analyse;
+  assert.equal(b.exports.length, 8, 'aucun export ne part après la nouvelle sélection');
+  assert.equal(b.h.appels.analyses, 0);
+  assert.equal(b.h.messages.filter((m) => m.type === 'cible').at(-1)?.selectionId, 'autre');
+  b.h.pauses.reelles = false;
+  await b.h.attendreLaSelection();
+  assert.equal(b.h.appels.analyses, 1);
+});
+
+test('P62 5.4 le dépôt se lit pendant le jugement du sceau, et chaque contrôle paraît à son tour', async () => {
+  const b = ouvrirUnJeu();
+  b.sceauDuJeu(await sceauPose(b));
+  const depot = differe<void>();
+  const lireFichier = b.h.forge.lireFichier;
+  let demandesAuDepot = 0;
+  b.h.forge.lireFichier = async (chemin, ref) => {
+    demandesAuDepot += 1;
+    await depot.promesse;
+    return lireFichier(chemin, ref);
+  };
+  const analyse = b.analyser(contratSerialise());
+  const etats = () => b.h.messages.flatMap((m) => (m.type === 'resume-composant' ? [m.controles.map(({ cle, etat }) => `${cle} ${etat}`).join(', ')] : []));
+  for (let tache = 0; tache < 200 && !etats().at(-1)?.startsWith('sceau tenu'); tache++) await tourner();
+  assert.ok(demandesAuDepot > 0, 'le dépôt est demandé avant la fin du jugement');
+  assert.deepEqual(etats(), [
+    'sceau en-cours', 'sceau en-cours, variables en-cours, tokens en-cours', 'sceau tenu, variables en-cours, tokens en-cours',
+  ]);
+  depot.resoudre();
+  await analyse;
+  assert.equal(etats().at(-1)?.includes('en-cours'), false);
 });
 
 test('P48 3.1 analyse, repos et Publier ne font aucun export de COMPONENT_SET', async () => {

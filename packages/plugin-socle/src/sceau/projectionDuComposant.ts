@@ -30,9 +30,9 @@ import type { ChampDeSegment, EtatEcrit, PeintureLue } from '../composant/analys
 import { estUnePieceInterne } from '../composant/contract/imbriques';
 import { creerContexteCooperatif } from '../composant/contract/porteeDAnalyse';
 
-/** Le budget de la projection, puis une pause au tour suivant de la boucle du sandbox. */
-export const creerCessionDeLaProjection = (budgetDeCalculMs?: number): Cession => creerContexteCooperatif({
-  respirer: () => new Promise((resolve) => setTimeout(resolve, 0)), budgetDeCalculMs,
+/** Le budget de la projection, puis une pause au tour suivant de la boucle du sandbox. Un jeton levé arrête le parcours au calque suivant. */
+export const creerCessionDeLaProjection = (budgetDeCalculMs?: number, jeton?: { readonly leve: boolean }): Cession => creerContexteCooperatif({
+  respirer: () => new Promise((resolve) => setTimeout(resolve, 0)), budgetDeCalculMs, jeton,
 });
 
 type Brut = Record<string, unknown>;

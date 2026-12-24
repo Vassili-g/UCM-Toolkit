@@ -45,6 +45,8 @@ export const TEXTES = {
   },
   composant: {
     analyse: 'Analyse du composant…',
+    lectureDuDessin: 'Lecture du dessin…',
+    controle: 'Contrôle du composant…',
     variants: 'Variants',
     tokens: 'Tokens',
     pieces: 'Pièces internes',
@@ -315,6 +317,7 @@ export const TEXTES = {
     etapes: {
       signature: 'Relevé du dessin',
       sujet: 'Lecture du sujet',
+      controle: 'Contrôle du composant',
       regles: 'Règles d’usage',
       variants: 'Variants',
       index: 'Index des composants référencés',

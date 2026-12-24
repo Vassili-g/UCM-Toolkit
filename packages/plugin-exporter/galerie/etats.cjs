@@ -619,9 +619,9 @@ const ETATS = [
     id: 'analyse-en-cours',
     titre: 'Analyse en cours',
     quand:
-      "La sélection du composant lance son analyse après 200 ms. Le sandbox écrit « Analyse du composant… » puis nomme le composant.",
+      "La sélection montre la carte aussitôt et lance l’analyse après 200 ms. Le sandbox écrit « Analyse du composant… ».",
     regarder:
-      "La carte montre le nom, Component set et le nombre de variants. Les tokens, les pièces internes et le fichier sont absents. La jauge indéterminée et la ligne « Analyse du composant… » suivent la carte. Le pied est grisé et Actualiser est absent de la barre.",
+      "La carte montre le nom, Component set et le nombre de variants. Les tokens et les pièces internes ont une place grise, le fichier est absent. La jauge indéterminée et la ligne « Analyse du composant… » suivent la carte. Le pied est grisé et Actualiser est absent de la barre.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
@@ -659,6 +659,38 @@ const ETATS = [
       SELECTION_PRETE,
       { message: { type: 'phase', texte: 'Écriture du contrat…' } },
       { message: { type: 'avancement', fraction: 0.62, fait: 12, total: 40 } },
+    ],
+  },
+  {
+    id: 'analyse-controles-en-cours',
+    titre: 'Analyse en cours, contrôles attendus',
+    quand: 'Le contrat est terminé. La validation d’UCM Architect est jugée, le dépôt répond encore.',
+    regarder:
+      'La carte porte ses trois chiffres et le fichier. La jauge reste. Chaque contrôle attendu a sa bande avec un anneau, et la bande jugée montre sa coche.',
+    existe: true,
+    atteinte: [
+      ...ouverture('connecte'),
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
+      cible([{ type: 'COMPONENT_SET', name: 'Button', jeu: JEU_PASTILLE }]),
+      { message: { type: 'resume-composant', filename: 'Button.contract.json', chemin: 'Button.contract.json', variants: 18, tokens: 201, pieces: 2,
+        controles: [{ cle: 'sceau', etat: 'tenu' }, { cle: 'variables', etat: 'en-cours' }, { cle: 'tokens', etat: 'en-cours' }] } },
+      { message: { type: 'phase', texte: 'Lecture du dépôt…' } },
+      { message: { type: 'avancement', fraction: 0.97 } },
+    ],
+  },
+  {
+    id: 'analyse-derniers-chiffres',
+    titre: 'Analyse en cours, composant déjà analysé',
+    quand: 'Le designer revient sur un composant analysé depuis l’ouverture du plugin.',
+    regarder: 'Les tokens et les pièces internes reprennent leurs derniers chiffres, en gris, jusqu’à la fin de l’analyse.',
+    existe: true,
+    atteinte: [
+      ...ouverture('connecte'),
+      cible([{ type: 'COMPONENT_SET', name: 'Button', jeu: JEU_PASTILLE }]),
+      { message: { type: 'resume-composant', filename: 'Button.contract.json', chemin: 'Button.contract.json', variants: 18, tokens: 201, pieces: 2, controles: [] } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
+      { message: { type: 'phase', texte: TEXTES.composant.lectureDuDessin } },
+      { message: { type: 'avancement', fraction: 0.18, fait: 34, total: 98 } },
     ],
   },
   {

@@ -5,7 +5,8 @@ export interface DescriptionDeResume {
   nom: string;
   genre: string;
   signe: string;
-  chiffres: readonly { libelle: string; valeur: number }[];
+  /** `null` : le chiffre n'est pas encore connu, une place grise le remplace. `provisoire` : le dernier chiffre connu, en attente de sa confirmation. */
+  chiffres: readonly { libelle: string; valeur: number | null; provisoire?: boolean }[];
   chemin?: string;
 }
 
@@ -44,7 +45,13 @@ export function creerCarteResume({ nom, genre, signe, chiffres, chemin }: Descri
     const etiquette = document.createElement('dt');
     etiquette.textContent = chiffre.libelle;
     const valeur = document.createElement('dd');
-    valeur.textContent = String(chiffre.valeur);
+    if (chiffre.valeur === null) {
+      const attente = document.createElement('span');
+      attente.className = 'valeur-attente';
+      valeur.append(attente);
+    } else valeur.textContent = String(chiffre.valeur);
+    if (chiffre.provisoire) valeur.className = 'provisoire';
+    if (chiffre.valeur === null || chiffre.provisoire) valeur.setAttribute('aria-busy', 'true');
     bloc.append(etiquette, valeur);
     nombres.append(bloc);
   }

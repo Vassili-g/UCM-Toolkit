@@ -16,7 +16,7 @@ import type { ResultatDAnalyse } from 'ucm-plugin-socle/src/composant/contract/e
 import { creerInventairesDeLaDemande, type InventairesDeLaDemande } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
 import { refusDePieceSeule } from 'ucm-plugin-socle/src/composant/contract/refusDePublication';
 import {
-  abandonnerLaMesure, avancementCourant, compter, etape, fermerLaMesure, ouvrirLaMesure,
+  abandonnerLaMesure, avancementCourant, avancer, compter, etape, fermerLaMesure, ouvrirLaMesure,
   retenirLeMaximum,
 } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import type { EtapePrevue } from 'ucm-plugin-socle/src/composant/contract/mesure';
@@ -73,7 +73,7 @@ import { cadencerLAvancement } from 'ucm-plugin-socle/src/cadenceDeLAvancement';
 import { ouvrirLaTraceDuDemarrage, PREMIERE_VUE } from 'ucm-plugin-socle/src/traceDuDemarrage';
 import type { JugementDuSceau } from './sceau';
 import { collecterReferences, sansEchantillon } from '@ucm-kit/core/lecteurs/navigateur';
-import type { ControleDuComposant } from './messages';
+import type { ControleDuComposant, ResumeDuComposant } from './messages';
 import type { CodeVerdict } from './prevol';
 import {
   chercherLaSourceDansLeDocument,
@@ -488,6 +488,9 @@ async function reportSelectionState(): Promise<void> {
   if (mode !== 'composant') return;
   const sujet = sujetDeSelection();
   if (sujet && sujet.id !== sujetAffiche?.composant.id) programmerAnalyse(sujet);
+  else if (!sujet && sujetAnnonce) programmerAnalyse(sujetAnnonce.composant);
+  // La carte montre déjà le composant annoncé : revenir au précédent l'effacerait.
+  if (sujetAnnonce) return;
   if (sujetAffiche) {
     await afficherLeSujet(sujetAffiche.composant);
     return;
@@ -540,6 +543,8 @@ let selectionTimer: number | null = null;
 let sujetAffiche: { composant: ComponentNode | ComponentSetNode; page: PageNode } | null = null;
 let identifiantsDuSujet = new Set<string>();
 let analyseDuSujet: Extract<ResultatDAnalyse, { etat: 'complete' }>['interne'] | null = null;
+/** Le sujet que la carte montre depuis la sélection, jusqu'au début de son analyse. */
+let sujetAnnonce: { composant: ComponentNode | ComponentSetNode; page: PageNode } | null = null;
 let selectionEnAttente: { composant: ComponentNode | ComponentSetNode; page: PageNode; prete: boolean; retouche: boolean } | null = null;
 let derniereOperation = 0;
 
@@ -558,8 +563,10 @@ function releverLesIdentifiantsDuSujet(composant: ComponentNode | ComponentSetNo
 function programmerAnalyse(composant: ComponentNode | ComponentSetNode, retouche = false): void {
   if (!retouche && selectionEnAttente?.composant.id === composant.id) return;
   if (selectionTimer !== null) clearTimeout(selectionTimer);
-  const page = retouche && sujetAffiche?.composant.id === composant.id ? sujetAffiche.page : figma.currentPage;
+  const page = [sujetAffiche, sujetAnnonce].find((sujet) => sujet?.composant.id === composant.id)?.page ?? figma.currentPage;
   selectionEnAttente = { composant, page, prete: false, retouche };
+  // Une publication ou une création garde sa carte ; la sélection qui l'attend s'affiche au début de son analyse.
+  if (!retouche && !publicationEnCours && operationEnCours !== 'regles') annoncerLeSujet(composant, page);
   if (!publicationEnCours) {
     analysesGardees.delete('component');
     if (operationEnCours === 'component') annulation ??= 'demandee';
@@ -569,6 +576,26 @@ function programmerAnalyse(composant: ComponentNode | ComponentSetNode, retouche
     if (selectionEnAttente) selectionEnAttente.prete = true;
     void analyserLaSelectionEnAttente().catch(signalerEchec);
   }, retouche ? RETOUCHE_DEBOUNCE_MS : SELECTION_DEBOUNCE_MS);
+}
+
+/** Montre le sujet dès sa sélection, avec ce qui se lit sans parcourir le dessin. */
+function annoncerLeSujet(composant: ComponentNode | ComponentSetNode, page: PageNode): void {
+  sujetAnnonce = { composant, page };
+  // Une lecture du sujet précédent, encore en attente, ne doit pas reprendre la carte.
+  selectionToken += 1;
+  const { cible } = etatDeCible([{ type: composant.type, name: composant.name }]);
+  if (!cible) return;
+  versUi({
+    type: 'cible', selectionId: composant.id, detail: detailDeCible(cible), offre: null, avertissement: null, analyseAVenir: true,
+    cible: composant.type === 'COMPONENT_SET' ? { ...cible, variants: composant.children.length } : cible,
+  });
+}
+
+/** La sélection revient au sujet affiché : son analyse reprend si un autre sujet a pris la carte entre-temps. */
+function revenirAuSujetAffiche(): void {
+  if (selectionEnAttente?.retouche) return;
+  if (sujetAnnonce && sujetAffiche && sujetAnnonce.composant.id !== sujetAffiche.composant.id) programmerAnalyse(sujetAffiche.composant);
+  else if (!sujetAnnonce) selectionEnAttente = null;
 }
 
 async function analyserLaSelectionEnAttente(): Promise<void> {
@@ -586,12 +613,12 @@ figma.on('selectionchange', () => {
   // affiché ; un composant qui a son propre contrat devient le sujet.
   const autreComposant = sujet !== null && sujet.id !== sujetAffiche?.composant.id && !estUnePieceInterne(sujet.name);
   if (retenirLaSelection().length > 0 && !autreComposant) {
-    if (!selectionEnAttente?.retouche) selectionEnAttente = null;
+    revenirAuSujetAffiche();
     return;
   }
   if (!sujet) return;
   if (sujet.id === sujetAffiche?.composant.id) {
-    if (!selectionEnAttente?.retouche) selectionEnAttente = null;
+    revenirAuSujetAffiche();
     return;
   }
   programmerAnalyse(sujet);
@@ -645,10 +672,12 @@ let dessinAffiche: DessinLu | null = null;
 const partiesVues = new Set<string>();
 let rangDeLaRelecture = 0;
 
-async function signatureDuSujet(composant: ComponentNode | ComponentSetNode, maitres: (ComponentNode | ComponentSetNode)[]): Promise<DessinLu> {
+async function signatureDuSujet(composant: ComponentNode | ComponentSetNode, maitres: (ComponentNode | ComponentSetNode)[],
+  suivi: Pick<NonNullable<Parameters<typeof signatureDuDessin>[3]>, 'pause' | 'avancer'> = {}): Promise<DessinLu> {
   const parties: DessinLu['parties'] = new Map();
   const entete = enteteDuDessin(figma.root, composant, maitres);
   const signature = await signatureDuDessin(figma.root, composant, maitres, {
+    ...suivi,
     retenir: (noeud, signature) => {
       if (noeud.id) parties.set(noeud.id, { noeud: noeud as ComponentNode, signature });
     },
@@ -756,6 +785,8 @@ type AnalyseGardee = {
   moteur?: PointsDuMoteur;
   succes: string;
   avertissements: number;
+  /** Les chiffres de la carte, comptés une fois sur le contrat terminé. */
+  chiffres?: Pick<ResumeDuComposant, 'variants' | 'tokens' | 'pieces'>;
   /** La clé lue au pré-vol : une publication vers une autre destination est refusée. */
   destination: string;
   composantId?: string;
@@ -1152,10 +1183,14 @@ function noterUnContact(): void {
 }
 
 /**
- * Les étapes d'une analyse de composant, lecture du dépôt comprise. Celles des
- * tokens ne sont pas pesées : leur carte n'a pas de barre.
+ * Les étapes d'une analyse de composant, de la signature du dessin à la lecture
+ * du dépôt. Les poids suivent la trace d'un set de 90 variants, sur l'échelle de
+ * `ETAPES_DE_L_ANALYSE`. Celles des tokens ne sont pas pesées : leur carte n'a
+ * pas de barre.
  */
-const ETAPES_DU_COMPOSANT: readonly EtapePrevue[] = [...ETAPES_DE_L_ANALYSE, { nom: 'depot', poids: 6 }];
+const ETAPES_DU_COMPOSANT: readonly EtapePrevue[] = [
+  { nom: 'signature', poids: 60 }, { nom: 'sujet', poids: 8 }, ...ETAPES_DE_L_ANALYSE, { nom: 'controle', poids: 40 }, { nom: 'depot', poids: 6 },
+];
 
 /** La provenance de l'analyse en cours, et le dernier avancement envoyé. */
 let avancementDeLAnalyse: { provenance: Provenance; envoye: string } | null = null;
@@ -1180,11 +1215,11 @@ function signalerAvancement(): void {
  * Juge le sceau de validation du composant Figma : en structure UCM, il doit couvrir le composant ; hors structure UCM, rien ne se
  * lit ni ne se calcule. Lecture seule : l'Exporter n'écrit jamais le sceau.
  */
-async function jugerLeSceau(noeud: ComponentNode | ComponentSetNode): Promise<JugementDuSceau> {
+async function jugerLeSceau(noeud: ComponentNode | ComponentSetNode, jeton?: { readonly leve: boolean }): Promise<JugementDuSceau> {
   const exigence = exigenceDeSceau(figma.root);
   if (exigence === 'aucune') return { etat: 'exempte' };
   if (exigence === 'declaration-illisible') return { etat: 'declaration-illisible' };
-  return { etat: 'verdict', verdict: await verdictDuComposant(figma.root, noeud, figma) };
+  return { etat: 'verdict', verdict: await verdictDuComposant(figma.root, noeud, figma, jeton) };
 }
 
 /**
@@ -1231,12 +1266,23 @@ function postVerdict(
   });
 }
 
-/** Le résumé porte le contrat sérialisé, après compaction et élision. Les échantillons ne comptent pas comme tokens. */
+/** Les chiffres du contrat sérialisé, après compaction et élision. Les échantillons ne comptent pas comme tokens. */
+function chiffresDuContrat(content: string): NonNullable<AnalyseGardee['chiffres']> {
+  const contrat = JSON.parse(content);
+  return {
+    variants: contrat.variants?.length ?? 0,
+    tokens: collecterReferences(sansEchantillon(contrat)).size,
+    pieces: Object.keys(contrat.pieces ?? {}).length,
+  };
+}
+
+/** Le résumé de la carte : les chiffres, et chaque contrôle jugé ou en cours. */
 function postResumeComposant(analyse: AnalyseGardee, provenance: Provenance, chemin = analyse.filename, controles: ControleDuComposant[] = [], depot?: string): void {
   if (analyse.kind !== 'component') return;
-  const contrat = JSON.parse(analyse.content);
+  const chiffres = analyse.chiffres ??= chiffresDuContrat(analyse.content);
   const jugement = analyse.sceau ? jugementTransmis(analyse.sceau) : null;
-  const sceau: ControleDuComposant[] = jugement ? [{
+  const sceauAttendu = !analyse.sceau && analyse.noeud !== undefined && exigenceDeSceau(figma.root) === 'sceau';
+  const sceau: ControleDuComposant[] = sceauAttendu ? [{ cle: 'sceau', etat: 'en-cours' }] : jugement ? [{
     cle: 'sceau', etat: jugement === 'valide' ? 'tenu' : 'bloquant',
     ...(jugement !== 'valide' && jugement !== 'declaration-illisible' ? { cause: jugement } : {}),
     ...(jugement !== 'valide' ? { texte: texteDuRefus(analyse.sceau!) ?? '' } : {}),
@@ -1244,9 +1290,7 @@ function postResumeComposant(analyse: AnalyseGardee, provenance: Provenance, che
   versUi({
     type: 'resume-composant', filename: analyse.filename, chemin,
     ...(depot ? { depot } : {}),
-    variants: contrat.variants?.length ?? 0,
-    tokens: collecterReferences(sansEchantillon(contrat)).size,
-    pieces: Object.keys(contrat.pieces ?? {}).length,
+    ...chiffres,
     controles: [...sceau, ...controles], ...provenance,
   });
 }
@@ -1274,18 +1318,38 @@ async function analyserComposant(
     retenirLaSelection();
     analyseDuSujet = null;
     selectionEnAttente = null;
+    sujetAnnonce = null;
   }
   // La signature se lit avant l'analyse : une retouche faite pendant l'analyse la rend différente à la relecture suivante.
   let lue: DessinLu | undefined;
   await analyser('Analyse du composant…', 'Contrat généré', 'component', operation, async (annoncer, options) => {
     const inventaires = creerInventairesDeLaDemande();
     etape('signature');
+    // Le message part pendant l'attente des maîtres.
+    void annoncer(TEXTES.composant.lectureDuDessin);
     const maitres = await maitresLocauxDe(sujet.composant).catch(() => []);
-    lue = await signatureDuSujet(sujet.composant, maitres);
+    verifierAnnulation();
+    // L'en-tête de la signature se lit avant les règles d'usage, qui citent les propriétés du composant.
+    const signature = signatureDuSujet(sujet.composant, maitres, {
+      pause: async () => {
+        await ceder();
+        noterUnContact();
+        verifierAnnulation();
+      },
+      avancer: (fait, total) => {
+        avancer(fait, total);
+        signalerAvancement();
+      },
+    });
+    const sujetLu = afficherLeSujet(sujet.composant, inventaires);
+    // Son échec se lit après la signature : sans ce lecteur, il serait un rejet non géré.
+    sujetLu.catch(() => undefined);
+    lue = await signature;
+    verifierAnnulation();
     dessinAffiche = lue;
     retenirLaSelection();
     etape('sujet');
-    await afficherLeSujet(sujet.composant, inventaires);
+    await sujetLu;
     verifierAnnulation();
     const refus = refusDePieceSeule(sujet.composant.name);
     if (refus) throw new Error(refus);
@@ -1293,6 +1357,7 @@ async function analyserComposant(
     verifierAnnulation();
     if (analyse.etat === 'annulee') throw new ExportAnnule();
     analyseDuSujet = analyse.interne;
+    etape('sujet');
     await afficherLeSujet(sujet.composant, inventaires);
     return { ...analyse.export, moteur: analyse.interne };
   }, sujet.composant, () => lue);
@@ -1361,19 +1426,38 @@ async function analyser(
       avertissements: 0,
       destination: provenance.destination,
       ...(composantId ? { composantId } : {}),
-      ...(composant ? { noeud: composant, sceau: await jugerLeSceau(composant), dessin: dessin?.() } : {}),
+      ...(composant ? { noeud: composant, dessin: dessin?.() } : {}),
     };
     analyseProduite = analyse;
-    const jugement = analyse.sceau ? jugementTransmis(analyse.sceau) : null;
-    if (jugement) versUi({ type: 'sceau', jugement, ...provenance });
     postResumeComposant(analyse, provenance);
 
+    versUi({ type: 'phase', texte: TEXTES.composant.controle, ...provenance });
+    etape('controle');
+    signalerAvancement();
     const instantane = await parLaFile(lireInstantane);
     if (instantane.destination !== provenance.destination) annulation ??= 'reglages';
     verifierAnnulation();
     suivreLaDestination(instantane);
     const { validation } = instantane;
-    if (!validation.valid || !validation.config) {
+    const forge = validation.valid && validation.config ? forgeDe(validation.config) : null;
+    // Le réseau répond pendant que le sandbox projette le composant pour juger le sceau.
+    // Gestion des tokens désactivée, l'analyse ne lit pas l'état des tokens du
+    // dépôt et le verdict ne porte aucune consigne à leur sujet.
+    const lectureDuDepot = forge ? lireAvantEcriture(forge, artefactDe(analyse), { avecTokens: instantane.tokens }) : null;
+    // Son échec se lit après le sceau : sans ce lecteur, il serait un rejet non géré.
+    lectureDuDepot?.catch(() => undefined);
+    const controlesDuDepot: ControleDuComposant[] = lectureDuDepot && instantane.tokens
+      ? [{ cle: 'variables', etat: 'en-cours' }, { cle: 'tokens', etat: 'en-cours' }] : [];
+    if (controlesDuDepot.length) postResumeComposant(analyse, provenance, analyse.filename, controlesDuDepot);
+    if (composant) {
+      noterUnContact();
+      analyse.sceau = await jugerLeSceau(composant, { get leve() { return annulation !== null; } });
+      verifierAnnulation();
+      const jugement = jugementTransmis(analyse.sceau);
+      if (jugement) versUi({ type: 'sceau', jugement, ...provenance });
+      postResumeComposant(analyse, provenance, analyse.filename, controlesDuDepot);
+    }
+    if (!forge || !lectureDuDepot || !validation.config) {
       analysesGardees.set(artifactKind, analyse);
       postVerdict(analyse, 'sans-depot', provenance, { repli: repliDe(instantane) });
       return;
@@ -1383,10 +1467,7 @@ async function analyser(
     etape('depot');
     signalerAvancement();
     noterUnContact();
-    const forge = forgeDe(validation.config);
-    // Gestion des tokens désactivée, l'analyse ne lit pas l'état des tokens du
-    // dépôt et le verdict ne porte aucune consigne à leur sujet.
-    const lecture = await lireAvantEcriture(forge, artefactDe(analyse), { avecTokens: instantane.tokens });
+    const lecture = await lectureDuDepot;
     verifierAnnulation();
 
     postResumeComposant(analyse, provenance, lecture.path, lecture.tokens ? [

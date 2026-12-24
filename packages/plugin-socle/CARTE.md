@@ -144,8 +144,8 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - Bascule.ts : `creerBascule`, groupe de deux boutons à `aria-pressed` (`.bascule`, `.bascule-choix`), sans rappel sur le choix actif
 - CarteCochable.ts : `creerCarteCochable`, `.carte > .tete > .case + .tete-bouton(.pile, .droite)` suivi du corps `.noms-corps` (case sœur de la tête, chevron du socle, `.ecartee`, tête sans bouton quand la carte ne se déplie pas), signe et dépendance facultatifs, comptes de changements actualisés par `poserLesComptes`, puces sans nombre des bloquants (rouge) et des constats à vérifier (orange), nombre dans le titre, retraits en rouge, constat en tête du corps ouvert sauf sur une carte que le designer a repliée (`replie`) ; `creerPileDeCarte` (nom et lignes grises), `creerIntertitre` (titre sans case d'une liste de cartes), `creerTitreDeRangees` (titre discret d'un groupe de rangées), `creerRangee` (case, libellé, nombre en gris, verrou avec sa raison) et `creerCaseACocher`
 - Bande.ts : `creerBande` (`.bande-element` : signe, titre, nombre, chevron sous `aria-expanded` ; variante `compacte` de 22 px), `creerBandeTenue` et `creerBandeEnCours` (groupes sans bouton), `creerPuce` (`.puce-element` à `aria-pressed`) et `creerGroupeDePuces` (`.sommaire-elements`, variante `compact`)
-- BandeDeControle.ts : groupe de contrôles, bande tenue ou bande repliable ouverte sur son alerte
-- CarteResume.ts : carte résumé d'un composant, chiffres fournis par le plugin et chemin du fichier
+- BandeDeControle.ts : groupe de contrôles, bande en cours avec son anneau, bande tenue ou bande repliable ouverte sur son alerte
+- CarteResume.ts : carte résumé d'un composant, chiffres fournis par le plugin (place grise d'un chiffre inconnu, gris d'un chiffre à confirmer) et chemin du fichier
 - Etapes.ts : liste des étapes reçues, dernière étape en cours et précédentes tenues
 - DetailReplie.ts : réponse repliée, ouverte par le chevron du socle
 - EtatVide.ts : `creerEtatVide` (`.vc-vide`, texte centré et pictogramme `vide` facultatif)

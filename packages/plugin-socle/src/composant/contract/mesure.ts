@@ -36,6 +36,8 @@ export type Compteur =
   /** Les lectures natives de `componentProperties` et leur durée : la plus lourde des lectures, car Figma y joint les valeurs préférées. */
   | 'lecturesDeComponentProperties'
   | 'msComponentProperties'
+  /** La mise en texte des exports JSON que compare la signature du dessin ; l'attente de ces exports se lit sous `api:exportAsync`. */
+  | 'msTexteDuDessin'
   | 'attentesArchitect'
   | 'msEnAttenteArchitect'
   | 'cessionsArchitect'

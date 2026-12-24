@@ -12,6 +12,8 @@ import {
 } from '@ucm-kit/core/protocoles';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, architectureDuDocument, type RacineDuDocument } from '@ucm-kit/core/referentiel';
 import { lireLesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import { executerAuPlus } from 'ucm-plugin-socle/src/composant/analyse/limiteur';
+import { attendrePourLaMesure, mesurerSousCompteur } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { creerCessionDeLaProjection, projeterLeComposant, type PortDeLaProjection } from 'ucm-plugin-socle/src/sceau/projectionDuComposant';
 import { DECLARATION_NON_LISIBLE } from './connexion';
 import type { JugementTransmis } from './messages';
@@ -51,21 +53,31 @@ export interface NoeudExportable {
   exportAsync(reglages: { format: 'JSON_REST_V1' }): Promise<unknown>;
 }
 
-/** Les maîtres locaux des pièces et de leurs propres pièces, une fois chacun. Un maître de library ne change pas ici. */
+/**
+ * Les maîtres locaux des pièces et de leurs propres pièces, une fois chacun. Un maître de library ne change pas ici.
+ * Les maîtres d'une vague se demandent ensemble : à la suite, un Button de 90 variantes en attend 484.
+ */
 export async function maitresLocauxDe(composant: ComponentNode | ComponentSetNode): Promise<(ComponentNode | ComponentSetNode)[]> {
   const vus = new Set<string>([composant.id]);
   const maitres: (ComponentNode | ComponentSetNode)[] = [];
-  const pile: BaseNode[] = [composant];
-  while (pile.length > 0) {
-    const noeud = pile.pop()!;
-    if ('children' in noeud) pile.push(...noeud.children);
-    if (noeud.type !== 'INSTANCE') continue;
-    const principal = await noeud.getMainComponentAsync();
-    const maitre = principal?.parent?.type === 'COMPONENT_SET' ? principal.parent : principal;
-    if (!maitre || maitre.remote || vus.has(maitre.id)) continue;
-    vus.add(maitre.id);
-    maitres.push(maitre);
-    pile.push(maitre);
+  let vague: BaseNode[] = [composant];
+  while (vague.length > 0) {
+    const instances: InstanceNode[] = [];
+    while (vague.length > 0) {
+      const noeud = vague.pop()!;
+      if ('children' in noeud) vague.push(...noeud.children);
+      if (noeud.type === 'INSTANCE') instances.push(noeud);
+    }
+    const principaux = await Promise.all(instances.map((instance) =>
+      attendrePourLaMesure(() => instance.getMainComponentAsync(), 'parallele', undefined, 'getMainComponentAsync')));
+    vague = [];
+    for (const principal of principaux) {
+      const maitre = principal?.parent?.type === 'COMPONENT_SET' ? principal.parent : principal;
+      if (!maitre || maitre.remote || vus.has(maitre.id)) continue;
+      vus.add(maitre.id);
+      maitres.push(maitre);
+      vague.push(maitre);
+    }
   }
   return maitres;
 }
@@ -92,41 +104,49 @@ export async function signatureDUneVariante(noeud: NoeudExportable, pause = cede
     await pause();
     if (noeud.removed) return 'retiré';
     if (noeud.type === 'COMPONENT_SET') return null;
-    return JSON.stringify(await noeud.exportAsync({ format: 'JSON_REST_V1' }));
+    const lu = await attendrePourLaMesure(() => noeud.exportAsync({ format: 'JSON_REST_V1' }), 'parallele', undefined, 'exportAsync');
+    return mesurerSousCompteur('msTexteDuDessin', () => JSON.stringify(lu));
   } catch { return null; }
 }
 
 /**
- * Signature en mémoire, sans jugement ni écriture. Chaque variante et chaque maître local s'exportent dans une tâche propre.
+ * Signature en mémoire, sans jugement ni écriture. Chaque variante et chaque maître local s'exportent dans une tâche propre,
+ * plusieurs exports en vol ; le texte garde l'ordre du dessin. Une partie illisible, ou une `pause` qui lève, arrête les départs.
  * Une différence relance l'analyse, qui recalcule l'empreinte du sceau.
  */
 export async function signatureDuDessin(racine: RacineDuDocument, noeud: NoeudDuSceau & NoeudExportable, maitres: readonly NoeudExportable[],
-  options: { pause?: () => Promise<void>; retenir?: (noeud: NoeudExportable, signature: string) => void } = {}): Promise<string | null> {
+  options: {
+    pause?: () => Promise<void>;
+    retenir?: (noeud: NoeudExportable, signature: string) => void;
+    avancer?: (fait: number, total: number) => void;
+  } = {}): Promise<string | null> {
   try {
     const entete = enteteDuDessin(racine, noeud, maitres);
     if (entete === null) return null;
-    const parties = [entete];
-    for (const sujet of [noeud, ...maitres]) {
-      if (sujet.removed) { parties.push('retiré'); continue; }
-      const variantes = sujet.type === 'COMPONENT_SET' ? sujet.children ?? [] : [sujet];
-      for (const variante of variantes) {
-        const signature = await signatureDUneVariante(variante, options.pause);
-        if (signature === null) return null;
-        options.retenir?.(variante, signature);
-        parties.push(signature);
-      }
-    }
-    return parties.join('\n');
+    const aLire = [noeud, ...maitres].flatMap((sujet): readonly (NoeudExportable | null)[] =>
+      sujet.removed ? [null] : sujet.type === 'COMPONENT_SET' ? sujet.children ?? [] : [sujet]);
+    let faites = 0;
+    const { resultats } = await executerAuPlus(aLire, async (partie) => {
+      const signature = partie === null ? 'retiré' : await signatureDUneVariante(partie, options.pause);
+      if (signature === null) throw new Error('partie du dessin illisible');
+      if (partie !== null) options.retenir?.(partie, signature);
+      options.avancer?.(++faites, aLire.length);
+      return signature;
+    });
+    return [entete, ...resultats].join('\n');
   } catch { return null; }
 }
 
-/** Relit le sceau et les clés d'Ignorer, projette le composant Figma et compare son empreinte au sceau. Ne lève jamais. */
-export async function verdictDuComposant(racine: RacineDuDocument, noeud: NoeudDuSceau, port: PortDeLaProjection): Promise<VerdictDuSceau> {
+/**
+ * Relit le sceau et les clés d'Ignorer, projette le composant Figma et compare son empreinte au sceau. Ne lève jamais : un `jeton`
+ * levé arrête la projection et rend `illisible`, que l'appelant écarte en lisant son annulation.
+ */
+export async function verdictDuComposant(racine: RacineDuDocument, noeud: NoeudDuSceau, port: PortDeLaProjection, jeton?: { readonly leve: boolean }): Promise<VerdictDuSceau> {
   try {
     const lu = lireLeSceau(noeud.getSharedPluginData(ESPACE_ARCHITECT, CLE_DU_SCEAU));
     if (lu.etat !== 'courant') return lu.etat;
     return verdictDuSceau(lu, {
-      empreinte: empreinteDuComposant(await projeterLeComposant(noeud, port, creerCessionDeLaProjection())),
+      empreinte: empreinteDuComposant(await projeterLeComposant(noeud, port, creerCessionDeLaProjection(undefined, jeton))),
       ignores: lireLesIgnores({ root: racine }, true),
       empreinteVersion: VERSION_DE_L_EMPREINTE,
       moteurVersion: VERSION_DU_MOTEUR_DE_VALIDATION,

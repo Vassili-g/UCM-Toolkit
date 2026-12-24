@@ -1,13 +1,4 @@
-/* La Library lue depuis le fichier des composants : une valeur pas encore importée, des onglets de renommage grisés. */
-.valeur-attente {
-  display: inline-block;
-  width: 92px;
-  height: 10px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, var(--fond-survol) 0 100%);
-  opacity: 0.7;
-}
-
+/* La Library lue depuis le fichier des composants : des onglets de renommage grisés. */
 .onglet[disabled] {
   opacity: 0.45;
   cursor: default;

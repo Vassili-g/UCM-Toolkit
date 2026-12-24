@@ -315,6 +315,8 @@ let gestionDesTokens: boolean | null = null;
 /** Le numéro de la dernière analyse ou publication demandée. */
 let operationLancee = 0;
 let composantId: string | undefined;
+/** L'analyse que la sélection d'un autre composant a dépassée : ses résultats tardifs ne s'écrivent pas sur la nouvelle carte. */
+let analyseDepassee: number | null = null;
 
 /**
  * Un résultat s'affiche s'il vient de la dernière opération et de la
@@ -322,7 +324,7 @@ let composantId: string | undefined;
  * toute opération.
  */
 function resultatActuel({ destination, operation }: Partial<Provenance>): boolean {
-  if (operation !== undefined && operation !== operationLancee) return false;
+  if (operation !== undefined && (operation !== operationLancee || operation === analyseDepassee)) return false;
   return destination === undefined || destinationCourante === null || destination === destinationCourante;
 }
 
@@ -609,6 +611,12 @@ function traiterLeMessage(message: PluginMessage): void {
   if (message.type === 'cible' && composant.afficher(message)) {
     composantId = message.selectionId;
     nomDuComposant = message.cible?.nom ?? null;
+    if (message.analyseAVenir) {
+      if (operationEnCours === 'analyse') analyseDepassee = operationLancee;
+      composant.reinitialiser();
+      oublier('composant');
+      composant.ecrireNote('loading', TEXTES.composant.analyse);
+    }
   }
 
   monterSiPret();
@@ -671,6 +679,7 @@ function traiterLeMessage(message: PluginMessage): void {
     if (message.state === 'loading' && message.composantId !== undefined) {
       composantId = message.composantId;
       operationLancee = message.operation ?? operationLancee;
+      analyseDepassee = null;
       active = composant;
       composant.reinitialiser();
       oublier('composant');

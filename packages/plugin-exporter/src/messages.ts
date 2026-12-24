@@ -50,10 +50,10 @@ export interface ConstatDeRefus {
 /** Ce que l'analyse d'un composant en structure UCM retient du sceau de validation, pour le pied. Hors structure UCM, aucun message ne part. */
 export type JugementTransmis = import('@ucm-kit/core/protocoles').VerdictDuSceau | 'declaration-illisible';
 
-/** Un contrôle effectivement fait ; son absence ne vaut jamais un succès. */
+/** Un contrôle fait, ou `en-cours` pendant l'analyse ; son absence ne vaut jamais un succès. */
 export interface ControleDuComposant {
   cle: 'sceau' | 'variables' | 'tokens';
-  etat: 'tenu' | 'bloquant' | 'verifier';
+  etat: 'en-cours' | 'tenu' | 'bloquant' | 'verifier';
   cause?: Exclude<JugementTransmis, 'valide' | 'declaration-illisible'>;
   titre?: string;
   texte?: string;
@@ -235,6 +235,8 @@ export type PluginMessage =
        */
       offre?: Offre | 'creer-internes' | null;
       avertissement: string | null;
+      /** Le sujet vient d'être sélectionné et son analyse n'est pas commencée : la jauge démarre, et l'analyse en cours ne vaut plus pour la carte. */
+      analyseAVenir?: true;
     }
   /**
    * La page que le parcours des règles va charger, et le nombre de pages à

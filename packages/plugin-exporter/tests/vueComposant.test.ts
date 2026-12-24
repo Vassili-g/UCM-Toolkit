@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { comme, textes } from '../../plugin-socle/tests/aides/domDeTest';
+import type { ControleDuComposant } from '../src/messages';
 import { TEXTES } from '../src/ui/textes';
 import { cible, cibleComposant, cibleVide, monter, verdict, type InterfaceMontee } from './aides/interfaceMontee';
 
@@ -38,14 +39,15 @@ const jeuEnAnalyse = cible([{ type: 'COMPONENT_SET', name: 'Card', jeu: {
   variants: [{ valeurs: { Size: 'Small' } }, { valeurs: { Size: 'Large' } }],
 } }], '2:2');
 
-test('pendant l’analyse du jeu, la carte précède la jauge et omet les données inconnues', () => {
+test('pendant l’analyse du jeu, la carte précède la jauge et garde la place des chiffres inconnus', () => {
   const t = ouvrir();
   lancer(t, jeuEnAnalyse, 1);
   const carte = comme(vue(t).querySelector('.carte-composant'));
   assert.equal(carte.querySelector('h2')?.textContent, 'Card');
   assert.equal(carte.querySelector('.cc-sous')?.textContent, 'Component set');
-  assert.deepEqual(carte.querySelectorAll('dt').map((e) => e.textContent), ['Variants']);
-  assert.deepEqual(carte.querySelectorAll('dd').map((e) => e.textContent), ['2']);
+  assert.deepEqual(carte.querySelectorAll('dt').map((e) => e.textContent), ['Variants', 'Tokens', 'Pièces internes']);
+  assert.deepEqual(carte.querySelectorAll('dd').map((e) => e.textContent), ['2', '', '']);
+  assert.equal(carte.querySelectorAll('.valeur-attente').length, 2);
   assert.equal(carte.querySelector('.cc-chemin'), null);
   const resultat = comme(vue(t).querySelector('.resultat-composant'));
   assert.equal(resultat.hidden, false);
@@ -53,13 +55,13 @@ test('pendant l’analyse du jeu, la carte précède la jauge et omet les donné
   assert.equal(comme(resultat.childNodes[1]).classList.contains('progression'), true);
 });
 
-test('pendant l’analyse du composant seul, la carte omet les chiffres et le fichier', () => {
+test('pendant l’analyse du composant seul, la carte garde la place des chiffres et omet le fichier', () => {
   const t = ouvrir();
   lancer(t, cible([{ type: 'COMPONENT', name: 'Badge' }], '3:3'), 1);
   const carte = comme(vue(t).querySelector('.carte-composant'));
   assert.equal(carte.querySelector('h2')?.textContent, 'Badge');
   assert.equal(carte.querySelector('.cc-sous')?.textContent, 'Component');
-  assert.equal(carte.querySelector('.cc-chiffres'), null);
+  assert.equal(carte.querySelectorAll('.valeur-attente').length, 3);
   assert.equal(carte.querySelector('.cc-chemin'), null);
 });
 
@@ -84,7 +86,7 @@ test('pendant l’analyse, la carte suit la nouvelle sélection', () => {
   const carte = comme(vue(t).querySelector('.carte-composant'));
   assert.equal(carte.querySelector('h2')?.textContent, 'Badge');
   assert.equal(carte.querySelector('.cc-sous')?.textContent, 'Component');
-  assert.equal(carte.querySelector('.cc-chiffres'), null);
+  assert.equal(carte.querySelectorAll('.valeur-attente').length, 3);
   assert.equal(carte.querySelector('.cc-chemin'), null);
   assert.equal(vue(t).querySelectorAll('.carte-composant').length, 1);
 });
@@ -438,4 +440,68 @@ test('un sujet annoncé hors de toute analyse s’affiche dans la carte, jamais 
   assert.equal(comme(resultat.querySelector('.carte-composant h2')).textContent, 'Card');
   assert.equal(vue(t).querySelector('.cible-nom'), null);
   assert.equal(vue(t).querySelector('.cible-detail'), null);
+});
+
+/** Ce que le sandbox envoie dès la sélection d'un autre composant, avant le début de son analyse. */
+const annoncer = (sujet: ReturnType<typeof cible>) => ({ ...sujet, analyseAVenir: true as const });
+const resume = (operation: number, chiffres: { variants: number; tokens: number; pieces: number }, controles: ControleDuComposant[] = []) => (
+  { type: 'resume-composant' as const, filename: 'Card.contract.json', chemin: 'Card.contract.json', ...chiffres, controles, operation });
+const chiffres = (t: InterfaceMontee) => comme(vue(t).querySelector('.carte-composant')).querySelectorAll('dd').map((e) => e.textContent);
+const badge = cible([{ type: 'COMPONENT', name: 'Badge' }], '3:3');
+
+test('P62 5.1 la sélection montre la carte et la jauge avant le début de l’analyse', () => {
+  const t = ouvrir();
+  t.recevoir(annoncer(jeuEnAnalyse));
+  assert.equal(vue(t).querySelector('.carte-composant h2')?.textContent, 'Card');
+  assert.ok(vue(t).querySelector('.resultat-composant .progression'));
+  assert.ok(vue(t).textContent.includes(TEXTES.composant.analyse));
+  assert.equal(boutonsDuPied(t).every((bouton) => bouton.disabled), true);
+});
+
+test('P62 5.1 l’analyse dépassée n’écrit ni ses chiffres, ni son verdict, ni son annulation sur la nouvelle carte', () => {
+  const t = ouvrir();
+  lancer(t, jeuEnAnalyse, 1);
+  t.recevoir(annoncer(badge));
+  t.recevoir(resume(1, { variants: 2, tokens: 7, pieces: 3 }) as never);
+  t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt.', action: 'Publier le composant', operation: 1 });
+  t.recevoir({ type: 'status', state: 'error', text: 'Export annulé. Rien n’a été écrit.', operation: 1 });
+  assert.equal(vue(t).querySelector('.carte-composant h2')?.textContent, 'Badge');
+  assert.deepEqual(chiffres(t), ['', '', '']);
+  assert.ok(vue(t).querySelector('.resultat-composant .progression'));
+  assert.equal(vue(t).textContent.includes('Export annulé'), false);
+  lancer(t, badge, 2);
+  t.recevoir(resume(2, { variants: 1, tokens: 4, pieces: 0 }) as never);
+  assert.deepEqual(chiffres(t), ['1', '4', '0']);
+});
+
+test('P62 5.2 un composant déjà analysé montre ses derniers chiffres en gris jusqu’aux nouveaux', () => {
+  const t = ouvrir();
+  lancer(t, jeuEnAnalyse, 1);
+  t.recevoir(resume(1, { variants: 2, tokens: 7, pieces: 3 }) as never);
+  t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt.', action: 'Publier le composant', operation: 1 });
+  assert.equal(vue(t).querySelectorAll('.provisoire').length, 0);
+  t.recevoir(annoncer(badge));
+  assert.deepEqual(chiffres(t), ['', '', ''], 'un autre composant ne reprend pas ces chiffres');
+  t.recevoir(annoncer(jeuEnAnalyse));
+  assert.deepEqual(chiffres(t), ['2', '7', '3']);
+  assert.equal(vue(t).querySelectorAll('.provisoire').length, 2, 'les variants se lisent dès la sélection');
+  lancer(t, jeuEnAnalyse, 2);
+  t.recevoir(resume(2, { variants: 2, tokens: 8, pieces: 3 }) as never);
+  assert.deepEqual(chiffres(t), ['2', '8', '3']);
+  assert.equal(vue(t).querySelectorAll('.provisoire').length, 0);
+});
+
+test('P62 5.3 chaque contrôle garde sa bande pendant l’analyse, puis montre son jugement', () => {
+  const t = ouvrir();
+  lancer(t, jeuEnAnalyse, 1);
+  const lus = { variants: 2, tokens: 7, pieces: 3 };
+  t.recevoir(resume(1, lus, [{ cle: 'sceau', etat: 'en-cours' }, { cle: 'variables', etat: 'en-cours' }, { cle: 'tokens', etat: 'en-cours' }]) as never);
+  assert.ok(vue(t).querySelector('.resultat-composant .progression'), 'la jauge reste');
+  assert.equal(vue(t).querySelectorAll('.controles .chargeur').length, 3);
+  t.recevoir(resume(1, lus, [{ cle: 'sceau', etat: 'tenu' }, { cle: 'variables', etat: 'en-cours' }, { cle: 'tokens', etat: 'en-cours' }]) as never);
+  assert.equal(vue(t).querySelectorAll('.controles .tenue').length, 1);
+  assert.equal(vue(t).querySelectorAll('.controles .chargeur').length, 2);
+  t.recevoir({ type: 'status', state: 'error', text: 'Le dépôt ne répond pas.', operation: 1 });
+  assert.equal(vue(t).querySelectorAll('.controles .chargeur').length, 0, 'un contrôle jamais jugé ne tourne pas sans fin');
+  assert.equal(vue(t).querySelectorAll('.controles .tenue').length, 1);
 });

@@ -47,7 +47,7 @@ export function creerEtatDePublication({ ton, texte, auClic, infobulle, chargeme
 }
 
 /** L'anneau de 12 px d'un chargement, décoratif : le texte de l'état dit ce qui se charge. */
-function creerChargeur(): HTMLSpanElement {
+export function creerChargeur(): HTMLSpanElement {
   const chargeur = document.createElement('span');
   chargeur.className = 'chargeur';
   chargeur.setAttribute('aria-hidden', 'true');
