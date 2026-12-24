@@ -38,7 +38,7 @@ test('integrerPassage rejette une sortie invalide sans inscrire de passe', async
 });
 test('integrerJugement copie preuve et patch et fixe le statut', async t => {
   const { integrerPassage, integrerJugement } = await import('../lib/sorties.mjs'); const ctx = await contexte(t); await integrerPassage(tache, passage(), ctx);
-  const dossierSortie = join(ctx.dossier, 'sortie'); await mkdir(dossierSortie); await writeFile(join(dossierSortie, 'preuve.test.ts'), 'preuve'); await writeFile(join(dossierSortie, 'correctif.patch'), 'patch');
+  const dossierSortie = join(ctx.dossier, 'sortie'); await mkdir(dossierSortie); await writeFile(join(dossierSortie, 'u-001.test.ts'), 'preuve'); await writeFile(join(dossierSortie, 'u-001.patch'), 'patch');
   await integrerJugement({ constat: 'u-001' }, { statut: 'confirme', raison: 'test exécuté' }, { ...ctx, dossierSortie, moteur: 'claude', modele: 'opus', date: ctx.fin });
   assert.equal(await readFile(join(ctx.dossier, 'preuves/u-001.test.ts'), 'utf8'), 'preuve'); assert.equal(await readFile(join(ctx.dossier, 'patchs/u-001.patch'), 'utf8'), 'patch');
   const c = JSON.parse(await readFile(join(ctx.dossier, 'constats/u-001.json'), 'utf8')); assert.equal(c.statut, 'confirme'); assert.equal(c.jugements[0].preuve, 'preuves/u-001.test.ts');
@@ -100,3 +100,10 @@ test('integrerPassage compte un échec quand une passe partielle ne lit aucun fi
   await integrerPassage(tache, { fichiers_lus: ['a.ts'], constats: [] }, ctx);
   assert.equal(await lire(), 1);
 });
+for (const [resultat, categorie, statut] of [['echoue', 'bug', 'confirme'], ['passe', 'bug', 'a-valider'], ['absent', 'bug', 'a-valider'], ['illisible', 'bug', 'a-valider'], [null, 'bug', 'confirme'], ['absent', 'dette', 'confirme']])
+  test(`integrerJugement rejoue la preuve : ${resultat} pour ${categorie} donne ${statut}`, async t => {
+    const { integrerPassage, integrerJugement } = await import('../lib/sorties.mjs'); const ctx = await contexte(t);
+    await integrerPassage(tache, { ...passage(), constats: [{ ...brut, categorie }] }, ctx);
+    const c = await integrerJugement({ id: 'jugement:u-001', constat: 'u-001' }, { statut: 'confirme', raison: 'prouvé' }, { ...ctx, dossierSortie: ctx.dossier, eprouver: async () => resultat });
+    assert.equal(c.statut, statut);
+  });

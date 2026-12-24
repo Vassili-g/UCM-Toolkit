@@ -64,6 +64,7 @@ test('commande Claude', async t => {
   const refus = c.args.slice(c.args.indexOf('--disallowedTools'));
   for (const r of ['Bash(git push:*)', 'Bash(git commit:*)', 'Bash(npm publish:*)']) assert.ok(refus.includes(r), r);
   for (const a of ['Bash(mkdir:*)', 'Bash(ls:*)', 'Bash(wc:*)', 'Bash(cat:*)']) assert.ok(c.args.includes(a), a);
+  assert.ok(c.args.includes('--bare'));
   assert.ok(!c.args.includes('bypassPermissions'));
   assert.equal(c.env.ANTHROPIC_BASE_URL, TC.url); assert.equal(c.env.ANTHROPIC_API_KEY, 'k');
   assert.equal(c.env.CLAUDE_CONFIG_DIR, TC.configDir);
@@ -161,4 +162,14 @@ test('texteDErreur sans JSON ne lit la fin du journal que sur un code non nul', 
   const { texteDErreur } = await import('../lib/moteurs.mjs');
   assert.equal(texteDErreur('rate limit', 0), '');
   assert.equal(texteDErreur('rate limit', 1), 'rate limit');
+});
+test('eprouver distingue un test qui échoue, qui passe, absent ou illisible', async () => {
+  const { eprouver } = await import('../lib/moteurs.mjs'); const { DEPOT } = await import('../lib/chemins.mjs');
+  const d = await mkdtemp(join(tmpdir(), 'audit-preuve-'));
+  try {
+    await writeFile(join(d, 'non.test.ts'), "import test from 'node:test'; import assert from 'node:assert/strict'; test('x', () => assert.equal(1, 2));");
+    await writeFile(join(d, 'oui.test.ts'), "import test from 'node:test'; test('x', () => {});");
+    await writeFile(join(d, 'casse.test.ts'), "import './rien'; import test from 'node:test'; test('x', () => {});");
+    assert.deepEqual(await Promise.all(['non', 'oui', 'casse', 'rien'].map(n => eprouver(DEPOT, join(d, `${n}.test.ts`)))), ['echoue', 'passe', 'illisible', 'absent']);
+  } finally { await rm(d, { recursive: true, force: true }); }
 });

@@ -205,3 +205,30 @@ test('un clone non préparé ne lance aucune session', async t => {
   await w.boucle.tour(); await w.boucle.pret();
   assert.equal(w.lances.length, 2);
 });
+async function avecLot(t) {
+  const w = await monde(t, { heure: [18, 0] });
+  await mkdir(join(w.dossier, 'constats'), { recursive: true });
+  for (const n of [1, 2]) await writeFile(join(w.dossier, 'constats', `u1-00${n}.json`), JSON.stringify({ id: `u1-00${n}`, unite: 'u1', ...brut, trouve: { moteur: 'claude', date: '2026-12-20' }, statut: 'a-juger', jugements: [] }));
+  w.quotas.codex.utilisable = false;
+  await w.boucle.tour(); await w.boucle.pret();
+  const [s] = w.lances;
+  assert.deepEqual(s.tache.constats, ['u1-001', 'u1-002']);
+  await writeFile(join(s.opts.sortie, 'u1-001.jugement.json'), JSON.stringify({ statut: 'rejete', raison: 'r' }));
+  return { w, s, statut: async n => (await lire(join(w.dossier, 'constats', `u1-00${n}.json`))).statut };
+}
+test('un lot coupé garde ses verdicts finis et ne réserve que les autres', async t => {
+  const { w, s, statut } = await avecLot(t);
+  w.m.now = new Date(2026, 11, 21, 19, 20);
+  await w.boucle.tour(); await w.boucle.pret();
+  assert.equal(await statut(1), 'rejete'); assert.equal(await statut(2), 'a-juger');
+  assert.deepEqual((await reservations(w))[s.tache.id].constats, ['u1-002']);
+});
+test('un lot fini sans tous ses verdicts compte un échec au constat manquant seulement', async t => {
+  const { w, s, statut } = await avecLot(t);
+  w.quotas.claude.utilisable = false;
+  s.resoudre(fin());
+  await attendre(); await w.boucle.pret();
+  assert.equal(await statut(1), 'rejete');
+  assert.deepEqual(await lire(join(w.dossier, 'echecs.json')), { 'jugement:u1-002': 1 });
+  assert.deepEqual(await reservations(w), {});
+});

@@ -16,7 +16,7 @@ Tu es une session autonome de l'audit continu du dépôt UCM. Personne ne te ré
 
 - Identifiant : `{{unite_id}}`, niveau {{niveau}}. Le niveau 1 couvre une sortie publiée ou une écriture dans le document, le 2 un jugement montré au designer, le 3 l'interface et l'outillage.
 - Promesse : {{promesse}}
-- Fichiers de l'unité, à lire chacun en entier. Un fichier marqué « déjà lu » l'a été par une passe précédente : ne le relis que pour vérifier un soupçon :
+- Fichiers de l'unité. « fourni » : son texte entier est à la fin de ce prompt, ne l'ouvre pas. « à ouvrir » : lis-le en entier. « déjà lu » : une passe précédente l'a lu et il n'a pas changé, ne l'ouvre que pour vérifier un soupçon :
 {{fichiers}}
 - Tests existants qui la couvrent sans doute (liste indicative, cherche les autres par `rg`) :
 {{tests}}
@@ -43,8 +43,10 @@ Comportements établis comme voulus ; ne les relève pas :
 
 ## Méthode
 
-1. Lis les sections des références qui concernent l'unité, puis chaque fichier de l'unité en entier, puis les tests qui la couvrent.
-2. Après chaque fichier lu, réécris `{{sortie}}/progression.json` : `{"fichiers_lus": [...], "constats": [...], "note": "où tu en es et la piste en cours"}`. Après chaque constat, réécris-le aussi. Une session coupée reprend par ce fichier.
+Chaque appel d'outil relit tout le contexte. Groupe donc les lectures et les recherches indépendantes dans un même tour, et lis une plage de lignes plutôt qu'un fichier hors de l'unité en entier.
+
+1. Lis le code fourni et les fichiers à ouvrir, puis les sections des références et les tests qui servent à vérifier un soupçon.
+2. Après chaque constat établi, réécris `{{sortie}}/progression.json` : `{"fichiers_lus": [...], "constats": [...], "note": "où tu en es et la piste en cours"}`. Une session coupée reprend par ce fichier.
 3. Pour chaque soupçon, avant de le relever :
    - suis les appelants (`rg`) : un cas que l'appelant n'envoie jamais n'est pas un défaut ;
    - lis l'historique de la ligne (`git log -L` ou `git blame`, puis le message du commit) : un commit qui explique le choix fait un comportement voulu ;
@@ -85,3 +87,9 @@ Quand tout est lu, écris `{{sortie}}/passage.json`, en dernier, en JSON valide 
 ```
 
 `lieu` désigne un fichier de l'unité. `fichiers_lus` liste chaque fichier lu en entier. Les textes sont en français, une phrase par fait.
+
+## Le code fourni
+
+Chaque ligne commence par son numéro.
+
+{{code}}

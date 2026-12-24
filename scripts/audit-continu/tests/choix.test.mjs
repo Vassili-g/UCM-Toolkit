@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const u = (id = 'u', niveau = 1) => ({ id, niveau, fichiers: [id] });
 const p = (id = 'u', lentille = 'conformite', fin = '2026-01-01') => ({ unite: id, lentille, statut: 'complet', empreintes: { [id]: 'x' }, fin });
 const c = (moteur = 'claude') => ({ id: 'u-001', unite: 'u', statut: 'a-juger', trouve: { moteur, date: '2026-01-01' }, jugements: [] });
-const base = () => ({ carte: { unites: [u()] }, passes: [], constats: [], reservations: {}, echecs: {}, empreintesActuelles: { u: 'x', v: 'x' }, chauds: {}, moteur: 'codex', maintenant: new Date('2026-01-02T12:00:00Z') });
+const base = () => ({ carte: { unites: [u()] }, passes: [], constats: [], reservations: {}, echecs: {}, empreintesActuelles: { u: 'x', v: 'x' }, chauds: {}, moteur: 'codex', relireInchange: true, maintenant: new Date('2026-01-02T12:00:00Z') });
 async function choisir(options = {}) { return (await import('../lib/choix.mjs')).choisirTache({ ...base(), ...options }); }
 test('choisirTache jugement avant passage', async () => assert.equal((await choisir({ constats: [c()] })).type, 'jugement'));
 test('choisirTache Codex ne juge jamais son constat', async () => assert.equal((await choisir({ constats: [c('codex')] })).type, 'passage'));
@@ -52,4 +52,25 @@ test('choisirTache Codex donne le second avis sur un bloquant que Claude a trouv
   assert.equal((await choisir({ moteur: 'claude', constats: [seul('bloquant')] })).type, 'passage');
   assert.equal((await choisir({ constats: [{ ...seul('bloquant'), trouve: { moteur: 'codex', date: '2026-01-01' } }] })).type, 'passage');
 });
-test('choisirTache reprend une tâche coupée avant un nouveau jugement', async () => assert.equal((await choisir({ constats: [c()], reservations: { 'jugement:u-009': { type: 'jugement', unite: 'u', constat: 'u-009', moteur: 'codex', modele: 'm', debut: '2026-01-02T09:00:00Z' } } })).constat, 'u-009'));
+test('choisirTache reprend une tâche coupée avant un nouveau jugement', async () => assert.deepEqual((await choisir({ constats: [c()], reservations: { 'jugement:u-009': { type: 'jugement', unite: 'u', constat: 'u-009', moteur: 'codex', modele: 'm', debut: '2026-01-02T09:00:00Z' } } })).constats, ['u-009']));
+test('choisirTache juge ensemble cinq constats au plus d’une même unité, les plus graves d’abord', async () => {
+  const k = (id, categorie, unite = 'u') => ({ ...c('claude'), id, unite, categorie });
+  const constats = [k('u-1', 'dette'), k('v-1', 'bug', 'v'), ...[2, 3, 4, 5, 6].map(n => k(`u-${n}`, 'bug'))];
+  const carte = { unites: [u(), u('v', 2)] };
+  const t = await choisir({ carte, constats });
+  assert.equal(t.id, 'jugement:u-2'); assert.deepEqual(t.constats, ['u-2', 'u-3', 'u-4', 'u-5', 'u-6']);
+  const reservations = { [t.id]: { ...t, moteur: 'claude', debut: '2026-01-02T11:30:00Z' } };
+  assert.deepEqual((await choisir({ carte, constats, reservations })).constats, ['v-1'], 'un bug de niveau 2 passe avant une dette de niveau 1');
+});
+test('choisirTache ne relit pas une unité inchangée, sauf réglage', async () => {
+  assert.equal(await choisir({ passes: [p()], relireInchange: false }), null);
+  assert.equal((await choisir({ passes: [p()], relireInchange: false, empreintesActuelles: { u: 'y' } })).unite, 'u');
+  assert.equal((await choisir({ relireInchange: false })).unite, 'u');
+});
+test('elaguer retire d’une réservation les constats déjà jugés', async () => {
+  const { elaguer } = await import('../lib/choix.mjs');
+  const r = { type: 'jugement', unite: 'u', moteur: 'claude', constats: ['u-001', 'u-002'] };
+  const constats = [c(), { ...c(), id: 'u-002', statut: 'rejete' }];
+  assert.deepEqual(elaguer({ a: r, b: { ...r, constats: ['u-002'] }, c: reservation, d: { type: 'jugement', unite: 'u', moteur: 'claude', constat: 'u-001' } }, constats),
+    { a: { ...r, constats: ['u-001'] }, c: reservation, d: { type: 'jugement', unite: 'u', moteur: 'claude', constats: ['u-001'] } });
+});

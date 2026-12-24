@@ -89,7 +89,17 @@ export async function integrerPassage(tache, brut, { dossier = ETAT, commit, emp
     return passe;
   }, { dossier });
 }
-export async function integrerJugement(tache, brut, { dossier = ETAT, dossierSortie, moteur, modele, date = new Date().toISOString() } = {}) {
+const PROUVES_PAR_UN_TEST = ['bug', 'perte-de-donnees', 'faux-constat'];
+/** Pourquoi une confirmation ne tient pas : l'orchestrateur rejoue le test de preuve lui-même, sans modèle. `null` quand elle tient. */
+async function reserveSurLaPreuve(tache, brut, { dossier, dossierSortie, eprouver }) {
+  if (!eprouver || !dossierSortie || normaliser(brut)?.statut !== 'confirme' || !identifiant(tache.constat)) return null;
+  const constat = await lireJson(join(dossier, 'constats', `${tache.constat}.json`));
+  if (!PROUVES_PAR_UN_TEST.includes(constat?.categorie)) return null;
+  const resultat = await eprouver(join(dossierSortie, `${tache.constat}.test.ts`));
+  return { absent: 'Confirmé sans test de preuve.', passe: 'Le test de preuve rejoué passe.', illisible: 'Le test de preuve rejoué ne se charge pas.' }[resultat] ?? null;
+}
+export async function integrerJugement(tache, brut, { dossier = ETAT, dossierSortie, eprouver, moteur, modele, date = new Date().toISOString() } = {}) {
+  const reserve = await reserveSurLaPreuve(tache, brut, { dossier, dossierSortie, eprouver });
   return avecVerrou(async () => {
     const json = normaliser(brut);
     if (!identifiant(tache.constat)) return rejeter(tache, ['Identifiant de constat invalide.'], dossier);
@@ -100,9 +110,10 @@ export async function integrerJugement(tache, brut, { dossier = ETAT, dossierSor
     const constat = await lireJson(chemin);
     if (!constat) return rejeter(tache, ['Constat inconnu.'], dossier);
     const jugement = { moteur, modele, date, statut: json.statut, raison: json.raison };
+    if (reserve) { jugement.statut = 'a-valider'; jugement.raison = `${reserve} ${json.raison}`; }
     for (const champ of ['gravite', 'effet', 'source', 'question']) if (json[champ] !== undefined) jugement[champ] = json[champ];
     if (dossierSortie) {
-      for (const [source, repertoire, extension, champ] of [['preuve.test.ts', 'preuves', '.test.ts', 'preuve'], ['correctif.patch', 'patchs', '.patch', 'patch']]) {
+      for (const [source, repertoire, extension, champ] of [[`${constat.id}.test.ts`, 'preuves', '.test.ts', 'preuve'], [`${constat.id}.patch`, 'patchs', '.patch', 'patch']]) {
         const destination = `${repertoire}/${constat.id}${extension}`;
         await mkdir(join(dossier, repertoire), { recursive: true });
         try { await copyFile(join(dossierSortie, source), join(dossier, destination)); jugement[champ] = destination; }

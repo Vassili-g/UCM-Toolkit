@@ -21,11 +21,19 @@ export async function empreintes(clone, chemins) {
     catch (e) { if (e.code === 'ENOENT') return [chemin, null]; throw e; }
   })));
 }
-// Une passe partielle transmet ses fichiers lus à la suivante de la même unité et de la même lentille, tant qu'ils n'ont pas changé.
+/**
+ * Les fichiers qu'une passe n'a pas à relire, tant qu'ils n'ont pas changé : ceux de la passe partielle qu'elle complète,
+ * sinon ceux de la dernière passe complète de l'unité. Liste vide quand rien n'a changé depuis : la passe relit alors tout sous une autre lentille.
+ */
 export function dejaLus(passes, unite, lentille, empreintesActuelles) {
-  const derniere = passes.filter(p => p.unite === unite && p.lentille === lentille).at(-1);
-  if (derniere?.statut !== 'partiel') return [];
-  return (derniere.lus ?? []).filter(c => empreintesActuelles[c] != null && empreintesActuelles[c] === derniere.empreintes[c]);
+  const siennes = passes.filter(p => p.unite === unite);
+  const inchanges = (p, chemins) => chemins.filter(c => empreintesActuelles[c] != null && empreintesActuelles[c] === p.empreintes?.[c]);
+  const partielle = siennes.filter(p => p.lentille === lentille).at(-1);
+  if (partielle?.statut === 'partiel' && partielle.lus) return inchanges(partielle, partielle.lus);
+  const complete = siennes.filter(p => p.statut === 'complet').at(-1);
+  if (!complete) return [];
+  const gardes = inchanges(complete, Object.keys(complete.empreintes ?? {}));
+  return Object.entries(empreintesActuelles).some(([c, e]) => e != null && !gardes.includes(c)) ? gardes : [];
 }
 export function etatUnite(unite, passes, empreintesActuelles) {
   const completes = passes.filter(p => p.unite === unite.id && p.statut === 'complet').sort((a, b) => String(a.fin).localeCompare(String(b.fin)));

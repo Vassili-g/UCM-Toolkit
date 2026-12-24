@@ -4,15 +4,15 @@ import { readdir, readFile, writeFile, mkdir, rm, copyFile } from 'node:fs/promi
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { ETAT, CLONE, HEURE_DERNIER_LANCEMENT, HEURE_ARRET, ECHECS_MAX, RETARD_MAX_MS } from './chemins.mjs';
+import { ETAT, CLONE, HEURE_DERNIER_LANCEMENT, HEURE_ARRET, ECHECS_MAX, RETARD_MAX_MS, RELIRE_INCHANGE } from './chemins.mjs';
 import { lireJson, ecrireJsonAtomique, journal, avecVerrou } from './etat.mjs';
 import { lirePasses, empreintes, etatUnite, chaudsParUnite } from './registre.mjs';
-import { choisirTache } from './choix.mjs';
+import { choisirTache, constatsDe, elaguer } from './choix.mjs';
 import { integrerPassage, integrerJugement, integrerSynthese } from './sorties.mjs';
 import { genererRapport } from './rapport.mjs';
 import { actualiserClone, mainAAvance } from './clone.mjs';
 import { ecrireCarte } from '../carte-definition.mjs';
-import { construirePrompt, construireSortie, nomDeTache } from './prompts.mjs';
+import { preparerPrompt, construireSortie, nomDeTache } from './prompts.mjs';
 
 const executer = promisify(execFile);
 const MOTEURS = ['codex', 'claude'];
@@ -55,7 +55,7 @@ const SUIVI = {
   },
 };
 
-export function creerBoucle({ moteurs, suivi = SUIVI, maintenant = () => new Date(), dossier = ETAT, clone = CLONE, terminer = () => {}, ecrire = console.log, intervalle = 15 * 60_000, heureDernierLancement = HEURE_DERNIER_LANCEMENT, heureArret = HEURE_ARRET }) {
+export function creerBoucle({ moteurs, suivi = SUIVI, maintenant = () => new Date(), dossier = ETAT, clone = CLONE, terminer = () => {}, ecrire = console.log, intervalle = 15 * 60_000, heureDernierLancement = HEURE_DERNIER_LANCEMENT, heureArret = HEURE_ARRET, relireInchange = RELIRE_INCHANGE }) {
   const sessions = new Map();
   let file = Promise.resolve();
   let termine = false;
@@ -122,7 +122,8 @@ export function creerBoucle({ moteurs, suivi = SUIVI, maintenant = () => new Dat
   async function reserver(moteur) {
     return avecVerrou(async () => {
       const etat = await chargerEtat(dossier);
-      const tache = choisirTache({ ...etat, empreintesActuelles: await empreintesDeLaCarte(clone, etat.carte), chauds: await chauds(etat.carte), moteur, maintenant: iso() });
+      etat.reservations = elaguer(etat.reservations, etat.constats);
+      const tache = choisirTache({ ...etat, relireInchange, empreintesActuelles: await empreintesDeLaCarte(clone, etat.carte), chauds: await chauds(etat.carte), moteur, maintenant: iso() });
       if (!tache) return null;
       etat.reservations[tache.id] = { ...tache, debut: iso(), pid: process.pid };
       await ecrireJsonAtomique(join(dossier, 'reservations.json'), etat.reservations);
@@ -134,22 +135,23 @@ export function creerBoucle({ moteurs, suivi = SUIVI, maintenant = () => new Dat
     const relatif = construireSortie(tache.id);
     const sortie = join(clone, relatif);
     const debut = iso();
-    let lance;
+    let lance, fournis;
     try {
       await rm(sortie, { recursive: true, force: true });
       await mkdir(sortie, { recursive: true });
       try { await copyFile(join(dossier, 'progression', `${nomDeTache(tache.id)}.json`), join(sortie, 'progression.json')); }
       catch (e) { if (e.code !== 'ENOENT') throw e; }
-      const prompt = construirePrompt(tache, { dossier, clone, maintenant });
+      const prepare = preparerPrompt(tache, { dossier, clone, maintenant });
+      fournis = prepare.fournis;
       teamclaude ??= await moteurs.resoudreTeamClaude().catch(async e => { await log('ERREUR', `TeamClaude introuvable : ${e.message}`); return null; });
-      lance = await moteurs.lancer(tache, prompt, { clone, dossier, sortie, teamclaude });
+      lance = await moteurs.lancer(tache, prepare.prompt, { clone, dossier, sortie, teamclaude });
     } catch (e) {
       await compterEchec(tache.id);
       await modifierReservations(r => { delete r[tache.id]; });
       await log('ERREUR', `Lancement de ${tache.id} impossible : ${e.message}`);
       return;
     }
-    const session = { tache, processus: lance.processus, debut, sortie, arretee: false };
+    const session = { tache, processus: lance.processus, debut, sortie, fournis, arretee: false };
     sessions.set(tache.moteur, session);
     await log('INFO', `Lancé ${tache.id} (${tache.moteur}, ${tache.modele}).`);
     const apres = r => enfiler(() => finDeSession(session, r));
@@ -165,9 +167,35 @@ export function creerBoucle({ moteurs, suivi = SUIVI, maintenant = () => new Dat
   }
   async function dossierProgression() { await mkdir(join(dossier, 'progression'), { recursive: true }); }
 
+  // Un verdict par constat, chacun dans son fichier : une session coupée rend ceux qu'elle a finis. Rend les constats sans verdict.
+  async function integrerLesJugements({ tache, sortie }) {
+    const manquants = [];
+    for (const constat of constatsDe(tache)) {
+      const id = `jugement:${constat}`;
+      let json;
+      try { json = await lireJson(join(sortie, `${constat}.jugement.json`), undefined); }
+      catch (e) { await log('ERREUR', `${id} illisible : ${e.message}`); }
+      if (json === undefined) { manquants.push(constat); continue; }
+      await integrerJugement({ id, constat }, json, { dossier, moteur: tache.moteur, modele: tache.modele, dossierSortie: sortie, date: iso(),
+        eprouver: moteurs.eprouver && (chemin => moteurs.eprouver(clone, chemin)) }).catch(e => log('ERREUR', `${id} rejeté : ${e.message}`));
+    }
+    return manquants;
+  }
+  async function garderLesJugementsFinis(session) {
+    if (session.tache.type !== 'jugement') return;
+    const restants = await integrerLesJugements(session);
+    await modifierReservations(r => { if (restants.length) r[session.tache.id] = { ...r[session.tache.id], constats: restants }; else delete r[session.tache.id]; });
+  }
+
   async function integrer(session, resultat) {
     const { tache, sortie } = session;
-    const fichier = { passage: 'passage.json', jugement: 'jugement.json', synthese: 'synthese.json' }[tache.type];
+    if (tache.type === 'jugement') {
+      const manquants = await integrerLesJugements(session);
+      for (const c of manquants) await compterEchec(`jugement:${c}`);
+      if (manquants.length) throw new Error(`sans verdict pour ${manquants.join(', ')} (code ${resultat.code}${resultat.depassement ? ', durée dépassée' : ''})`);
+      return;
+    }
+    const fichier = { passage: 'passage.json', synthese: 'synthese.json' }[tache.type];
     let json;
     try { json = await lireJson(join(sortie, fichier), undefined); }
     catch (e) { await compterEchec(tache.id); throw new Error(`${fichier} illisible : ${e.message}`); }
@@ -180,9 +208,9 @@ export function creerBoucle({ moteurs, suivi = SUIVI, maintenant = () => new Dat
     if (tache.type === 'passage') {
       const unite = (await lireJson(join(dossier, 'carte.json'), { unites: [] })).unites.find(u => u.id === tache.unite);
       const { stdout } = await executer('git', ['-C', clone, 'rev-parse', 'HEAD']);
+      // Un fichier fourni dans le prompt est lu, que la session le redise ou non.
+      if (Array.isArray(json?.fichiers_lus)) json.fichiers_lus = [...json.fichiers_lus, ...session.fournis];
       await integrerPassage(tache, json, { ...contexte, commit: stdout.trim(), empreintes: await empreintes(clone, unite?.fichiers ?? []), debut: session.debut, fin });
-    } else if (tache.type === 'jugement') {
-      await integrerJugement(tache, json, { ...contexte, dossierSortie: sortie, date: fin });
     } else {
       await integrerSynthese(json, { dossier });
       await writeFile(join(dossier, 'derniere-synthese.txt'), session.debut);
@@ -197,6 +225,7 @@ export function creerBoucle({ moteurs, suivi = SUIVI, maintenant = () => new Dat
     if (session.arretee) { await log('INFO', `Session ${tache.id} arrêtée, tâche gardée pour la reprise.`); return; }
     if (resultat.epuisement) {
       const reprise = new Date(resultat.epuisement).toISOString();
+      await garderLesJugementsFinis(session);
       await writeFile(join(dossier, `pause-${tache.moteur}.txt`), `${reprise}\n`);
       await log('INFO', `Quota ${tache.moteur} épuisé : pause jusqu'à ${reprise}, ${tache.id} sera reprise.`);
     } else {
@@ -223,6 +252,7 @@ export function creerBoucle({ moteurs, suivi = SUIVI, maintenant = () => new Dat
       session.arretee = true;
       await moteurs.arreter(session.processus).catch(e => log('ERREUR', `Arrêt de ${session.tache.id} : ${e.message}`));
       await sauverProgression(session);
+      await garderLesJugementsFinis(session).catch(e => log('ERREUR', `Verdicts de ${session.tache.id} : ${e.message}`));
     }
     await log('INFO', `Arrêt (${raison}) : ${sessions.size} session(s) interrompue(s).`);
     await ecrireRapport(dossier, clone, maintenant).catch(e => log('ERREUR', `Rapport : ${e.message}`));
@@ -251,6 +281,8 @@ export function creerBoucle({ moteurs, suivi = SUIVI, maintenant = () => new Dat
     const h = heure();
     if (termine || (heureDernierLancement && h >= minutes(heureDernierLancement)) || sessions.has('claude')) return;
     const derniere = await lireTexte(join(dossier, 'derniere-synthese.txt'));
+    // Une synthèse par jour : elle relit tous les constats confirmés.
+    if (derniere && jourLocal(new Date(derniere)) === jourLocal(new Date(maintenant()))) return;
     const etat = await chargerEtat(dossier);
     const change = etat.constats.some(c => [c.trouve?.date, ...(c.jugements ?? []).map(j => j.date)].some(d => d && (!derniere || d > derniere)));
     if (!change) return;

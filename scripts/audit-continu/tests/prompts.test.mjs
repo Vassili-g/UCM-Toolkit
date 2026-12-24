@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { construirePrompt, construireSortie } from '../lib/prompts.mjs';
+import { construirePrompt, construireSortie, preparerPrompt } from '../lib/prompts.mjs';
 
 async function contexte(t, { carteUnite = {}, constats = [], comportements = [], progression, pistes } = {}) {
   const dossier = await mkdtemp(join(tmpdir(), 'audit-prompts-'));
@@ -95,5 +95,15 @@ test('un passage marque les fichiers déjà lus par une passe partielle', async 
   await writeFile(join(c.dossier, 'registre.jsonl'), `${JSON.stringify({ unite: 'u1', lentille: 'conformite', statut: 'partiel', lus: ['a.ts'], empreintes: { 'a.ts': sha } })}\n`);
   const texte = construirePrompt(passage, c);
   assert.match(texte, /- a\.ts \(3 lignes\), déjà lu/);
-  assert.match(texte, /- b\.ts \(1 lignes\)\n/);
+  assert.match(texte, /- b\.ts \(1 lignes\), fourni\n/);
+  assert.match(texte, /<fichier chemin="b\.ts">\n1\tun\n<\/fichier>/);
+  assert.doesNotMatch(texte, /<fichier chemin="a\.ts">/);
+  assert.deepEqual(preparerPrompt(passage, c).fournis, ['b.ts']);
+});
+test('un lot de jugements porte chaque constat et un seul extrait pour deux lieux voisins', async t => {
+  const c = await contexte(t, { constats: [constat('u1-001', 'a-juger'), constat('u1-002', 'a-juger', { lieu: 'a.ts:3' })] });
+  const texte = construirePrompt({ id: 'jugement:u1-001', type: 'jugement', unite: 'u1', constats: ['u1-001', 'u1-002'], moteur: 'claude', modele: 'opus' }, c);
+  assert.match(texte, /"id": "u1-002"/);
+  assert.equal(texte.match(/<extrait /g).length, 1);
+  assert.match(texte, /<extrait chemin="a\.ts" lignes="1-4">\n1\tun\n2\tdeux/);
 });

@@ -1,6 +1,6 @@
 # Jugement {{tache}}
 
-Tu es une session autonome de l'audit continu du dépôt UCM. Personne ne te répond pendant la session. Une autre session a relevé le constat ci-dessous. Ton mandat est de le réfuter. Tu ne le confirmes que si un test le prouve, ou, pour la dette, une règle dupliquée ou la performance, si le code cité et un coût chiffré le prouvent. Les audits par modèle produisent surtout de faux constats ; un constat confirmé à tort fera perdre du temps au mainteneur.
+Tu es une session autonome de l'audit continu du dépôt UCM. Personne ne te répond pendant la session. D'autres sessions ont relevé les constats ci-dessous, tous dans la même unité. Ton mandat est de réfuter chacun d'eux. Tu ne confirmes un constat que si un test le prouve, ou, pour la dette, une règle dupliquée ou la performance, si le code cité et un coût chiffré le prouvent. Les audits par modèle produisent surtout de faux constats ; un constat confirmé à tort fera perdre du temps au mainteneur.
 
 ## Règles de la session
 
@@ -11,14 +11,13 @@ Tu es une session autonome de l'audit continu du dépôt UCM. Personne ne te ré
 - Aucun sous-agent, aucun appel à Codex ni à Claude. Ignore la table de délégation de `CLAUDE.md` : elle ne vaut pas pour cette session.
 - Une commande dont la sortie dépasse 50 lignes écrit dans `{{sortie}}/` ; lis seulement ce qui compte.
 
-## Le constat
+## Les constats
+
+Juge-les dans cet ordre, chacun pour lui-même : le verdict de l'un ne dit rien des autres. `jugements_precedents` porte l'avis des sessions passées.
 
 ```json
-{{constat}}
+{{lot}}
 ```
-
-Jugements précédents de ce constat (vide s'il n'y en a pas) :
-{{jugements_precedents}}
 
 Unité `{{unite_id}}`, niveau {{niveau}}. Promesse : {{promesse}}
 
@@ -37,12 +36,14 @@ Comportements établis comme voulus :
 
 ## Méthode
 
-Après chaque étape, réécris `{{sortie}}/progression.json` : `{"etapes_faites": [...], "note": "où tu en es"}`.
+Écris le verdict d'un constat dès qu'il est établi, avant de passer au suivant : une session coupée garde les verdicts écrits.
 
-1. Lis le code cité, ses appelants (`rg`) et la documentation qui le concerne.
+Chaque appel d'outil relit tout le contexte. Groupe donc les lectures et les recherches indépendantes dans un même tour, et lis une plage de lignes plutôt qu'un fichier entier. `<id>` est l'identifiant du constat.
+
+1. Lis le code cité (extraits à la fin de ce prompt), ses appelants (`rg`) et la documentation qui le concerne.
 2. Cherche l'intention : historique de la ligne (`git log -L`, `git blame`, message du commit), test qui fixe le comportement, phrase de `FORMAT.md`, d'une `SPEC.md` ou d'un invariant. Une intention écrite fait un `comportement-voulu` ; cite sa source.
 3. Selon la catégorie :
-   - `bug`, `perte-de-donnees`, `faux-constat` : écris `{{sortie}}/preuve.test.ts`, un test `node:test` qui décrit le comportement attendu et importe le code réel par chemin relatif depuis `{{sortie}}/` (les doubles de Figma des tests du paquet sont réutilisables). Lance-le depuis la racine du clone : `npx tsx --test {{sortie}}/preuve.test.ts`. Le constat est confirmé seulement si le test échoue, et pour la raison annoncée. Un test qui passe réfute le constat. Un test que tu ne parviens pas à écrire laisse le constat `a-valider`, avec la raison.
+   - `bug`, `perte-de-donnees`, `faux-constat` : écris `{{sortie}}/<id>.test.ts`, un test `node:test` qui décrit le comportement attendu et importe le code réel par chemin relatif depuis `{{sortie}}/` (les doubles de Figma des tests du paquet sont réutilisables). Lance-le depuis la racine du clone : `npx tsx --test {{sortie}}/<id>.test.ts`. Le constat est confirmé seulement si le test échoue, et pour la raison annoncée. Si le module importé a un `await` de premier niveau (la CLI), écris d'abord `{{sortie}}/package.json` avec `{"type":"module"}`. L'orchestrateur rejoue ensuite ce test : une confirmation dont le test passe ou manque est annulée. Un test qui passe réfute le constat. Un test que tu ne parviens pas à écrire laisse le constat `a-valider`, avec la raison.
    - `regle-dupliquee`, `dette`, `performance` : cite les lignes exactes et chiffre le coût (nombre de copies et leurs écarts, lignes mortes, appels répétés et leur nombre sur un fichier de plusieurs centaines de composants). Sans coût concret, `rejete`.
 4. Si la documentation, les tests et l'historique ne disent pas si le comportement est voulu, le statut est `question`. Le mainteneur lira la question sans contexte et sans avoir ce code en tête. Écris-la en mots simples, sans nom de fonction sauf nécessité :
    - `situation` : ce qui se passe, vu du designer ou du développeur ;
@@ -53,11 +54,11 @@ Après chaque étape, réécris `{{sortie}}/progression.json` : `{"etapes_faites
    - `bloquant` : une sortie publiée fausse, une donnée perdue, un plantage sur un geste courant ;
    - `majeur` : un jugement faux montré au designer, un geste faux mais réparable ;
    - `mineur` : le reste.
-6. Correctif facultatif : seulement s'il est court et sûr, écris `{{sortie}}/correctif.patch` en diff unifié depuis la racine du clone, sans l'appliquer.
+6. Correctif facultatif : seulement s'il est court et sûr, écris `{{sortie}}/<id>.patch` en diff unifié depuis la racine du clone, sans l'appliquer.
 
 ## Sortie
 
-Écris `{{sortie}}/jugement.json`, en dernier, en JSON valide :
+Pour chaque constat, écris `{{sortie}}/<id>.jugement.json`, après son test, en JSON valide :
 
 ```json
 {
@@ -65,11 +66,15 @@ Après chaque étape, réécris `{{sortie}}/progression.json` : `{"etapes_faites
   "raison": "pourquoi, en phrases courtes, avec les lignes citées et le résultat du test",
   "gravite": "bloquant | majeur | mineur (si confirmé)",
   "effet": "ce que voit le designer ou le développeur (si confirmé)",
-  "preuve": "preuve.test.ts (si écrit)",
-  "patch": "correctif.patch (si écrit)",
   "source": "document, test ou commit qui établit l'intention (si comportement-voulu)",
   "question": { "situation": "", "exemple": "", "comportementA": "", "comportementB": "", "recommandation": "" }
 }
 ```
 
 Omets les champs qui ne s'appliquent pas. Les textes sont en français, une phrase par fait.
+
+## Le code cité
+
+Chaque ligne commence par son numéro.
+
+{{code}}

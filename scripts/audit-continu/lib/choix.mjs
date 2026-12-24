@@ -1,5 +1,5 @@
-// Choix de la tâche suivante d'un moteur : sa réservation expirée, puis un constat à juger, sinon la passe de l'unité la moins couverte.
-import { LENTILLES, EXPIRATION_RESERVATION_MS, ECHECS_MAX } from './chemins.mjs';
+// Choix de la tâche suivante d'un moteur : sa réservation expirée, puis un lot de constats à juger, sinon la passe de l'unité la moins couverte.
+import { LENTILLES, EXPIRATION_RESERVATION_MS, ECHECS_MAX, LOT_DE_JUGEMENTS } from './chemins.mjs';
 import { etatUnite } from './registre.mjs';
 // Un niveau revient plus souvent que le suivant : une passe compte 1/4 en N1, 1/2 en N2, 1 en N3.
 // Toute unité jamais lue passe avant une seconde passe, dans l'ordre des niveaux.
@@ -13,24 +13,43 @@ const sonPropre = (c, moteur) => moteur === 'claude' && c.trouve.moteur === 'cla
 // Un bloquant que Claude a trouvé et confirmé seul reçoit l'avis de l'autre moteur.
 const secondAvis = (c, moteur) => moteur === 'codex' && c.trouve.moteur === 'claude' && c.statut === 'confirme'
   && c.jugements?.at(-1)?.gravite === 'bloquant' && c.jugements.every(j => j.moteur === 'claude');
-export function choisirTache({ carte, passes, constats, reservations, echecs, empreintesActuelles, chauds, moteur, maintenant }) {
+// Ce qui trompe le designer ou le développeur se juge avant la dette, les règles dupliquées et la performance.
+const PRIORITAIRES = ['perte-de-donnees', 'bug', 'faux-constat'];
+const retard = c => Number(!PRIORITAIRES.includes(c.categorie));
+export const constatsDe = r => r.constats ?? (r.constat ? [r.constat] : []);
+/** Les réservations sans les constats jugés depuis : une session coupée a pu en rendre une partie. */
+export function elaguer(reservations, constats) {
+  const parId = new Map(constats.map(c => [c.id, c]));
+  return Object.fromEntries(Object.entries(reservations).flatMap(([id, r]) => {
+    if (r.type !== 'jugement') return [[id, r]];
+    const { constat, ...reste } = r;
+    const restants = constatsDe(r).filter(i => parId.has(i) && (aJuger(parId.get(i)) || secondAvis(parId.get(i), r.moteur)));
+    return restants.length ? [[id, { ...reste, constats: restants }]] : [];
+  }));
+}
+export function choisirTache({ carte, passes, constats, reservations, echecs, empreintesActuelles, chauds, moteur, maintenant, relireInchange = false }) {
   const unites = new Map(carte.unites.map(u => [u.id, u]));
   const disponible = id => (echecs[id] ?? 0) < ECHECS_MAX;
   for (const [id, r] of Object.entries(reservations)) {
     if (r.moteur === moteur && disponible(id) && new Date(maintenant) - new Date(r.debut) > EXPIRATION_RESERVATION_MS) {
-      const { type, unite, lentille, constat, modele } = r;
-      return { id, type, unite, ...(lentille !== undefined ? { lentille } : {}), ...(constat !== undefined ? { constat } : {}), moteur, modele };
+      const { type, unite, lentille, modele } = r;
+      return { id, type, unite, ...(lentille !== undefined ? { lentille } : {}), ...(type === 'jugement' ? { constats: constatsDe(r) } : {}), moteur, modele };
     }
   }
+  const reserves = new Set(Object.values(reservations).flatMap(constatsDe));
   const jugements = constats.filter(c => (secondAvis(c, moteur) || (aJuger(c) && ((c.jugements?.at(-1)?.moteur ?? c.trouve.moteur) !== moteur || sonPropre(c, moteur))))
-    && (c.jugements?.length ?? 0) < JUGEMENTS_MAX && unites.has(c.unite) && !reservations[`jugement:${c.id}`] && disponible(`jugement:${c.id}`))
-    .sort((a, b) => secondAvis(b, moteur) - secondAvis(a, moteur) || unites.get(a.unite).niveau - unites.get(b.unite).niveau || String(a.trouve.date).localeCompare(String(b.trouve.date)));
+    && (c.jugements?.length ?? 0) < JUGEMENTS_MAX && unites.has(c.unite) && !reserves.has(c.id) && disponible(`jugement:${c.id}`))
+    .sort((a, b) => secondAvis(b, moteur) - secondAvis(a, moteur) || retard(a) - retard(b) || unites.get(a.unite).niveau - unites.get(b.unite).niveau || String(a.trouve.date).localeCompare(String(b.trouve.date)));
   if (jugements.length) {
-    const c = jugements[0]; return { id: `jugement:${c.id}`, type: 'jugement', unite: c.unite, constat: c.id, moteur, modele: sonPropre(c, moteur) ? 'opus' : modele(moteur, unites.get(c.unite).niveau, true) };
+    const { unite } = jugements[0];
+    const lot = jugements.filter(c => c.unite === unite).slice(0, LOT_DE_JUGEMENTS);
+    return { id: `jugement:${lot[0].id}`, type: 'jugement', unite, constats: lot.map(c => c.id), moteur,
+      modele: lot.some(c => sonPropre(c, moteur)) ? 'opus' : modele(moteur, unites.get(unite).niveau, true) };
   }
   const ordre = { jamais: 0, perimee: 1, lue: 2 };
   const candidates = carte.unites.filter(u => !Object.values(reservations).some(r => r.unite === u.id))
     .map(u => ({ u, etat: etatUnite(u, passes, empreintesActuelles) }))
+    .filter(({ etat }) => relireInchange || etat.etat !== 'lue')
     .sort((a, b) => rang(a.u, a.etat) - rang(b.u, b.etat) || a.u.niveau - b.u.niveau || ordre[a.etat.etat] - ordre[b.etat.etat] || a.etat.passes - b.etat.passes || (chauds[b.u.id] ?? 0) - (chauds[a.u.id] ?? 0));
   for (const { u, etat } of candidates) {
     const lentille = LENTILLES.find(l => !etat.lentillesFaites.includes(l)) ?? [...LENTILLES].sort((a, b) => {

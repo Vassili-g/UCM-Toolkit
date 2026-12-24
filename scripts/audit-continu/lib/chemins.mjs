@@ -26,3 +26,9 @@ export const EXPIRATION_RESERVATION_MS = 2 * 3600_000;
 export const RETARD_MAX_MS = 60 * 60_000;
 export const ECHECS_MAX = 2;
 export const CONSTATS_MAX = 5;
+/** Constats d'une même unité qu'une session juge ensemble : elle ne lit le code qu'une fois. */
+export const LOT_DE_JUGEMENTS = 5;
+/** Caractères de code qu'un prompt fournit : un fichier ouvert pendant la session coûte un tour, et chaque tour relit tout le contexte. */
+export const CODE_FOURNI_MAX = 500_000;
+/** `relireInchange: true` relit aussi, lentille après lentille, une unité dont le code n'a pas changé. */
+export const RELIRE_INCHANGE = reglages.relireInchange === true;

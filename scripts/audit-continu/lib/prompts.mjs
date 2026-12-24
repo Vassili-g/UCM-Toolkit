@@ -3,7 +3,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { ETAT, CLONE } from './chemins.mjs';
+import { ETAT, CLONE, CODE_FOURNI_MAX } from './chemins.mjs';
+import { constatsDe as constatsDeLaTache } from './choix.mjs';
 import { dejaLus } from './registre.mjs';
 
 const PROMPTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'prompts');
@@ -40,8 +41,46 @@ const constatsDe = dossier => {
   return noms.map(n => lireOu(join(dossier, 'constats', n)));
 };
 
+const numeroter = (texte, debut = 1) => texte.replace(/\r?\n$/, '').split(/\r?\n/).map((l, i) => `${debut + i}\t${l}`).join('\n');
+const lireCode = (clone, f) => { try { return readFileSync(join(clone, f), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
+/** Les fichiers entiers qui tiennent dans la borne, dans l'ordre de l'unité. */
+function fournirLesFichiers(clone, fichiers) {
+  const fournis = [], blocs = [];
+  let reste = CODE_FOURNI_MAX;
+  for (const f of fichiers) {
+    const contenu = lireCode(clone, f);
+    if (contenu === null || contenu.length > reste) continue;
+    reste -= contenu.length; fournis.push(f);
+    blocs.push(`<fichier chemin="${f}">\n${numeroter(contenu)}\n</fichier>`);
+  }
+  return { fournis, texte: blocs.join('\n') || AUCUN };
+}
+/** Le code autour de chaque lieu cité, les extraits voisins réunis. */
+function fournirLesExtraits(clone, lieux, marge = 80) {
+  const parFichier = new Map();
+  for (const lieu of lieux) {
+    const m = /^(.*?):(\d+)(?:-(\d+))?$/.exec(lieu);
+    if (m) parFichier.set(m[1], [...(parFichier.get(m[1]) ?? []), [Math.max(1, m[2] - marge), Number(m[3] ?? m[2]) + marge]]);
+  }
+  const blocs = [];
+  for (const [f, plages] of parFichier) {
+    const contenu = lireCode(clone, f);
+    if (contenu === null) continue;
+    const lignes = contenu.split(/\r?\n/), reunies = [];
+    for (const [d, a] of plages.sort((x, y) => x[0] - y[0])) {
+      if (reunies.length && d <= reunies.at(-1)[1] + 1) reunies.at(-1)[1] = Math.max(reunies.at(-1)[1], a);
+      else reunies.push([d, a]);
+    }
+    for (const [d, a] of reunies) blocs.push(`<extrait chemin="${f}" lignes="${d}-${Math.min(a, lignes.length)}">\n${numeroter(lignes.slice(d - 1, a).join('\n'), d)}\n</extrait>`);
+  }
+  return blocs.join('\n') || AUCUN;
+}
+const resume = c => { const j = c.jugements?.at(-1) ?? {}; return { id: c.id, unite: c.unite, categorie: c.categorie, statut: c.statut, lieu: c.lieu, gravite: j.gravite, effet: j.effet ?? c.effet, raison: j.raison?.slice(0, 500), question: c.question }; };
+
 // Un marqueur sans valeur lève une erreur : un prompt à trou ne part jamais.
-export function construirePrompt(tache, contexte = {}) {
+export const construirePrompt = (tache, contexte) => preparerPrompt(tache, contexte).prompt;
+/** Le prompt d'une tâche, et les fichiers qu'il fournit en entier : la session n'a pas à les ouvrir. */
+export function preparerPrompt(tache, contexte = {}) {
   const { dossier = ETAT, clone = CLONE, maintenant = () => new Date() } = contexte;
   const modele = contexte.modeles?.[tache.type] ?? (MODELES[tache.type]
     ? readFileSync(join(PROMPTS, MODELES[tache.type]), 'utf8')
@@ -52,13 +91,13 @@ export function construirePrompt(tache, contexte = {}) {
   const voulus = lireOu(join(dossier, 'comportements-voulus.json'), []).filter(c => !c.unite || c.unite === tache.unite);
   const progression = lireOu(join(dossier, 'progression', `${nomDeTache(tache.id)}.json`), null);
   const lentilles = lireOu(join(PROMPTS, 'lentilles.json'), {});
-  const cible = tache.type === 'jugement' ? constats.find(c => c.id === tache.constat) : null;
-  if (tache.type === 'jugement' && !cible) throw new Error(`Constat inconnu : ${tache.constat}`);
-  const { jugements = [], ...sansJugements } = cible ?? {};
+  const lot = tache.type === 'jugement' ? constatsDeLaTache(tache).map(id => constats.find(c => c.id === id) ?? (() => { throw new Error(`Constat inconnu : ${id}`); })()) : [];
   const pistes = contexte.pistes ?? lireOu(join(dossier, 'pistes.json'), []);
   const lus = tache.type === 'passage'
     ? dejaLus(passesDe(dossier), tache.unite, tache.lentille, Object.fromEntries((unite.fichiers ?? []).map(f => [f, empreinteDe(clone, f)])))
     : [];
+  const aLire = tache.type === 'passage' ? (unite.fichiers ?? []).filter(f => !lus.includes(f)) : [];
+  const { fournis, texte: codeDesFichiers } = fournirLesFichiers(clone, aLire);
   const valeurs = {
     tache: tache.id,
     sortie: construireSortie(tache.id),
@@ -68,7 +107,7 @@ export function construirePrompt(tache, contexte = {}) {
     fichiers: puces((unite.fichiers ?? []).map(f => {
       const n = lignesDe(clone, f);
       if (n === null) return `${f} (absent du clone)`;
-      return `${f} (${n} lignes)${lus.includes(f) ? ', déjà lu' : ''}`;
+      return `${f} (${n} lignes)${tache.type !== 'passage' ? '' : lus.includes(f) ? ', déjà lu' : fournis.includes(f) ? ', fourni' : ', à ouvrir'}`;
     })),
     tests: puces(unite.tests ?? []),
     references: puces(unite.references ?? []),
@@ -80,14 +119,15 @@ export function construirePrompt(tache, contexte = {}) {
     progression: progression
       ? `Une session précédente a été coupée. Reprends à partir de cet état :\n\n\`\`\`json\n${JSON.stringify(progression, null, 2)}\n\`\`\``
       : 'Aucune session précédente.',
-    constat: JSON.stringify(sansJugements, null, 2),
-    jugements_precedents: jugements.length ? JSON.stringify(jugements, null, 2) : AUCUN,
-    constats: JSON.stringify(constats.filter(c => ['confirme', 'confirme-sans-test', 'question'].includes(c.statut)), null, 2),
+    code: tache.type === 'jugement' ? fournirLesExtraits(clone, lot.map(c => c.lieu)) : codeDesFichiers,
+    lot: JSON.stringify(lot.map(({ jugements = [], ...c }) => ({ ...c, jugements_precedents: jugements })), null, 1),
+    constats: JSON.stringify(constats.filter(c => ['confirme', 'confirme-sans-test', 'question'].includes(c.statut)).map(resume), null, 1),
     pistes: JSON.stringify(pistes, null, 2),
     date: tache.type === 'synthese' ? tache.id.split(':')[1] : new Date(maintenant()).toISOString().slice(0, 10),
   };
-  return modele.replace(/\{\{([a-z_]+)\}\}/g, (_, nom) => {
+  const prompt = modele.replace(/\{\{([a-z_]+)\}\}/g, (_, nom) => {
     if (!(nom in valeurs)) throw new Error(`Marqueur inconnu : {{${nom}}}`);
     return String(valeurs[nom]);
   });
+  return { prompt, fournis };
 }

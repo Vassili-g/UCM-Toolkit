@@ -1,6 +1,6 @@
 // Claude et Codex par TeamClaude : quotas, commande d'une session sans droit d'écriture Git, lancement, arrêt,
 // et lecture de l'épuisement du quota dans le seul message d'erreur final.
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { closeSync, mkdirSync, openSync, writeFileSync, existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -61,10 +61,28 @@ export async function resoudreTeamClaude({ dossierTeamClaude } = {}) {
 const AUTORISES = ['Read', 'Grep', 'Glob', 'Write(_local/audit-sortie/**)', 'Edit(_local/audit-sortie/**)', 'Bash(npx tsx:*)', 'Bash(node:*)', 'Bash(npm test:*)', 'Bash(git log:*)', 'Bash(git diff:*)', 'Bash(git show:*)', 'Bash(git blame:*)', 'Bash(rg:*)', 'Bash(mkdir:*)', 'Bash(ls:*)', 'Bash(wc:*)', 'Bash(cat:*)', 'Bash(head:*)', 'Bash(tail:*)'];
 const REFUSES = ['Bash(git push:*)', 'Bash(git commit:*)', 'Bash(git checkout:*)', 'Bash(git stash:*)', 'Bash(git restore:*)', 'Bash(npm publish:*)'];
 
+// Skills, agents, serveurs MCP, hooks et guides du dépôt pesaient 44 000 jetons, relus à chaque tour. Le prompt porte les règles utiles.
+const ALLEGEE = ['--bare', '--strict-mcp-config', '--disable-slash-commands', '--tools', 'Read,Grep,Glob,Bash,Write,Edit'];
+
+/** Rejoue un test de preuve dans le clone : `echoue`, `passe`, `absent`, `illisible` (import cassé), ou `null` s'il n'a pas pu tourner. */
+export function eprouver(clone, chemin, dureeMs = 120_000) {
+  if (!existsSync(chemin)) return Promise.resolve('absent');
+  // Hérité d'un test, NODE_TEST_CONTEXT ferait sortir en 0 un test qui échoue.
+  const { NODE_TEST_CONTEXT: _, ...env } = process.env;
+  return new Promise(resolve => {
+    execFile(process.execPath, [join(clone, 'node_modules', 'tsx', 'dist', 'cli.mjs'), '--test', chemin], { cwd: clone, env, timeout: dureeMs, windowsHide: true, maxBuffer: 32 << 20 }, (erreur, sortie, plainte) => {
+      if (!erreur) return resolve('passe');
+      if (erreur.killed || typeof erreur.code !== 'number') return resolve(null);
+      resolve(/ERR_MODULE_NOT_FOUND|Cannot find module|TransformError/.test(`${sortie}${plainte}`) ? 'illisible' : 'echoue');
+    });
+  });
+}
+
 export function commande(tache, { clone, teamclaude, dossier = ETAT }) {
   const npmrc = join(dossier, 'npmrc-vide');
   if (!existsSync(npmrc)) { mkdirSync(dossier, { recursive: true }); writeFileSync(npmrc, ''); }
-  const base = { ...process.env, NPM_CONFIG_USERCONFIG: npmrc, GH_TOKEN: '', GITLAB_TOKEN: '', GIT_TERMINAL_PROMPT: '0' };
+  // Une session de Claude Code qui lance l'audit transmettrait ses propres réglages aux sessions de l'audit.
+  const base = { ...Object.fromEntries(Object.entries(process.env).filter(([nom]) => !/^CLAUDE(?:_|CODE)/.test(nom))), NPM_CONFIG_USERCONFIG: npmrc, GH_TOKEN: '', GITLAB_TOKEN: '', GIT_TERMINAL_PROMPT: '0' };
   if (tache.moteur === 'codex') {
     return {
       exe: teamclaude.codexPath,
@@ -74,7 +92,7 @@ export function commande(tache, { clone, teamclaude, dossier = ETAT }) {
   }
   return {
     exe: teamclaude.claudePath,
-    args: ['-p', '--output-format', 'json', '--model', tache.modele, '--max-turns', '200', '--permission-mode', 'dontAsk', '--allowedTools', ...AUTORISES, '--disallowedTools', ...REFUSES],
+    args: ['-p', '--output-format', 'json', '--model', tache.modele, '--max-turns', '200', ...ALLEGEE, '--permission-mode', 'dontAsk', '--allowedTools', ...AUTORISES, '--disallowedTools', ...REFUSES],
     env: { ...base, ANTHROPIC_BASE_URL: teamclaude.url, ANTHROPIC_API_KEY: teamclaude.key || 'teamclaude-local', CLAUDE_CONFIG_DIR: teamclaude.configDir, CLAUDECODE: '', ELECTRON_RUN_AS_NODE: '' },
     cwd: clone,
   };
