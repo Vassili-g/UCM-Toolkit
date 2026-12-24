@@ -3,7 +3,7 @@ import { readdir, copyFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ETAT, CONSTATS_MAX } from './chemins.mjs';
 import { avecVerrou, ecrireJsonAtomique, lireJson, journal } from './etat.mjs';
-import { ajouterPasse } from './registre.mjs';
+import { ajouterPasse, lirePasses, dejaLus } from './registre.mjs';
 const categories = ['bug', 'perte-de-donnees', 'faux-constat', 'regle-dupliquee', 'dette', 'performance'];
 const statuts = ['a-valider', 'confirme', 'confirme-sans-test', 'comportement-voulu', 'rejete', 'question'];
 const objet = valeur => valeur !== null && typeof valeur === 'object' && !Array.isArray(valeur);
@@ -37,13 +37,14 @@ export function validerPassage(json, unite) {
   }
   return { ok: erreurs.length === 0, erreurs };
 }
+async function compterEchec(id, dossier) {
+  const chemin = join(dossier, 'echecs.json');
+  const echecs = await lireJson(chemin, {});
+  echecs[id] = (echecs[id] ?? 0) + 1;
+  await ecrireJsonAtomique(chemin, echecs);
+}
 async function rejeter(tache, erreurs, dossier) {
-  if (tache?.id) {
-    const chemin = join(dossier, 'echecs.json');
-    const echecs = await lireJson(chemin, {});
-    echecs[tache.id] = (echecs[tache.id] ?? 0) + 1;
-    await ecrireJsonAtomique(chemin, echecs);
-  }
+  if (tache?.id) await compterEchec(tache.id, dossier);
   const message = erreurs.join(' ');
   await journal('ERREUR', message, { dossier });
   throw new Error(message);
@@ -75,9 +76,16 @@ export async function integrerPassage(tache, brut, { dossier = ETAT, commit, emp
       });
       ids.push(id);
     }
+    const avant = dejaLus(await lirePasses({ dossier }), unite.id, tache.lentille, empreintes ?? {});
+    const lus = unite.fichiers.filter(c => avant.includes(c) || json.fichiers_lus.includes(c));
     const passe = { tache: tache.id, unite: unite.id, lentille: tache.lentille, moteur, modele, commit, empreintes, constats: ids, debut, fin,
-      statut: unite.fichiers.every(c => json.fichiers_lus.includes(c)) ? 'complet' : 'partiel' };
+      lus, statut: lus.length === unite.fichiers.length ? 'complet' : 'partiel' };
     await ajouterPasse(passe, { dossier });
+    // Sans ce compte, une passe qui n'avance pas serait relancée sans fin.
+    if (passe.statut === 'partiel' && lus.length === avant.length) {
+      await compterEchec(tache.id, dossier);
+      await journal('ERREUR', `${tache.id} : passe partielle sans fichier nouveau, restent ${unite.fichiers.filter(c => !lus.includes(c)).join(', ')}.`, { dossier });
+    }
     return passe;
   }, { dossier });
 }

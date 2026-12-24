@@ -15,7 +15,7 @@ Tu es une session autonome de l'audit continu du dépôt UCM. Personne ne te ré
 
 - Identifiant : `{{unite_id}}`, niveau {{niveau}}. Le niveau 1 couvre une sortie publiée ou une écriture dans le document, le 2 un jugement montré au designer, le 3 l'interface et l'outillage.
 - Promesse : {{promesse}}
-- Fichiers de l'unité, à lire chacun en entier :
+- Fichiers de l'unité, à lire chacun en entier. Un fichier marqué « déjà lu » l'a été par une passe précédente : ne le relis que pour vérifier un soupçon :
 {{fichiers}}
 - Tests existants qui la couvrent sans doute (liste indicative, cherche les autres par `rg`) :
 {{tests}}

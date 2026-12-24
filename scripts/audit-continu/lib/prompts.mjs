@@ -2,7 +2,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { ETAT, CLONE } from './chemins.mjs';
+import { dejaLus } from './registre.mjs';
 
 const PROMPTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'prompts');
 const MODELES = { passage: 'trouveur.md', jugement: 'juge.md', synthese: 'synthese.md' };
@@ -22,6 +24,14 @@ const lignesDe = (clone, chemin) => {
     const contenu = readFileSync(join(clone, chemin), 'utf8');
     return contenu === '' ? 0 : contenu.split('\n').length - Number(contenu.endsWith('\n'));
   } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+};
+const passesDe = dossier => {
+  try { return readFileSync(join(dossier, 'registre.jsonl'), 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l)); }
+  catch (e) { if (e.code === 'ENOENT') return []; throw e; }
+};
+const empreinteDe = (clone, chemin) => {
+  try { return createHash('sha1').update(readFileSync(join(clone, chemin))).digest('hex'); }
+  catch (e) { if (e.code === 'ENOENT') return null; throw e; }
 };
 const constatsDe = dossier => {
   let noms = [];
@@ -46,6 +56,9 @@ export function construirePrompt(tache, contexte = {}) {
   if (tache.type === 'jugement' && !cible) throw new Error(`Constat inconnu : ${tache.constat}`);
   const { jugements = [], ...sansJugements } = cible ?? {};
   const pistes = contexte.pistes ?? lireOu(join(dossier, 'pistes.json'), []);
+  const lus = tache.type === 'passage'
+    ? dejaLus(passesDe(dossier), tache.unite, tache.lentille, Object.fromEntries((unite.fichiers ?? []).map(f => [f, empreinteDe(clone, f)])))
+    : [];
   const valeurs = {
     tache: tache.id,
     sortie: construireSortie(tache.id),
@@ -54,7 +67,8 @@ export function construirePrompt(tache, contexte = {}) {
     niveau: unite.niveau ?? '',
     fichiers: puces((unite.fichiers ?? []).map(f => {
       const n = lignesDe(clone, f);
-      return n === null ? `${f} (absent du clone)` : `${f} (${n} lignes)`;
+      if (n === null) return `${f} (absent du clone)`;
+      return `${f} (${n} lignes)${lus.includes(f) ? ', déjà lu' : ''}`;
     })),
     tests: puces(unite.tests ?? []),
     references: puces(unite.references ?? []),

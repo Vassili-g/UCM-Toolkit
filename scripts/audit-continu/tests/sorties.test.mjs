@@ -79,3 +79,24 @@ test('normaliser aplatit une enveloppe en tête de liste', async () => {
   const { normaliser } = await import('../lib/sorties.mjs');
   assert.deepEqual(normaliser({ fichiers_lus: [{ value: ['a.ts', 'b.ts'], Count: 2 }, 'c.test.ts'] }), { fichiers_lus: ['a.ts', 'b.ts', 'c.test.ts'] });
 });
+
+test('integrerPassage cumule les fichiers lus des passes partielles', async t => {
+  const { integrerPassage } = await import('../lib/sorties.mjs'); const { lirePasses } = await import('../lib/registre.mjs'); const ctx = await contexte(t);
+  await integrerPassage(tache, { fichiers_lus: ['a.ts'], constats: [] }, ctx);
+  await integrerPassage(tache, { fichiers_lus: ['b.ts'], constats: [] }, ctx);
+  assert.deepEqual((await lirePasses(ctx)).map(p => p.statut), ['partiel', 'complet']);
+});
+test('integrerPassage oublie un fichier lu qui a changé depuis', async t => {
+  const { integrerPassage } = await import('../lib/sorties.mjs'); const { lirePasses } = await import('../lib/registre.mjs'); const ctx = await contexte(t);
+  await integrerPassage(tache, { fichiers_lus: ['a.ts'], constats: [] }, ctx);
+  await integrerPassage(tache, { fichiers_lus: ['b.ts'], constats: [] }, { ...ctx, empreintes: { 'a.ts': 'change', 'b.ts': 'y' } });
+  assert.equal((await lirePasses(ctx))[1].statut, 'partiel');
+});
+test('integrerPassage compte un échec quand une passe partielle ne lit aucun fichier nouveau', async t => {
+  const { integrerPassage } = await import('../lib/sorties.mjs'); const ctx = await contexte(t);
+  const lire = async () => { try { return JSON.parse(await readFile(join(ctx.dossier, 'echecs.json'), 'utf8'))[tache.id]; } catch { return undefined; } };
+  await integrerPassage(tache, { fichiers_lus: ['a.ts'], constats: [] }, ctx);
+  assert.equal(await lire(), undefined);
+  await integrerPassage(tache, { fichiers_lus: ['a.ts'], constats: [] }, ctx);
+  assert.equal(await lire(), 1);
+});

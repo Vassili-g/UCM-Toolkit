@@ -21,6 +21,12 @@ export async function empreintes(clone, chemins) {
     catch (e) { if (e.code === 'ENOENT') return [chemin, null]; throw e; }
   })));
 }
+// Une passe partielle transmet ses fichiers lus à la suivante de la même unité et de la même lentille, tant qu'ils n'ont pas changé.
+export function dejaLus(passes, unite, lentille, empreintesActuelles) {
+  const derniere = passes.filter(p => p.unite === unite && p.lentille === lentille).at(-1);
+  if (derniere?.statut !== 'partiel') return [];
+  return (derniere.lus ?? []).filter(c => empreintesActuelles[c] != null && empreintesActuelles[c] === derniere.empreintes[c]);
+}
 export function etatUnite(unite, passes, empreintesActuelles) {
   const completes = passes.filter(p => p.unite === unite.id && p.statut === 'complet').sort((a, b) => String(a.fin).localeCompare(String(b.fin)));
   const resultat = { etat: 'jamais', passes: completes.length, lentillesFaites: [...new Set(completes.map(p => p.lentille))] };

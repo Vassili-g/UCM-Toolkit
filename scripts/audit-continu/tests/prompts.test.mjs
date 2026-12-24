@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { construirePrompt, construireSortie } from '../lib/prompts.mjs';
@@ -86,4 +87,13 @@ test('une tâche inconnue ou un modèle avec un marqueur inconnu lève une erreu
 });
 test('construireSortie donne le chemin relatif sans deux-points', () => {
   assert.equal(construireSortie('jugement:u1-001'), '_local/audit-sortie/jugement__u1-001');
+});
+test('un passage marque les fichiers déjà lus par une passe partielle', async t => {
+  const c = await contexte(t, { carteUnite: { fichiers: ['a.ts', 'b.ts'] } });
+  await writeFile(join(c.clone, 'b.ts'), 'un\n');
+  const sha = createHash('sha1').update('un\ndeux\ntrois\n').digest('hex');
+  await writeFile(join(c.dossier, 'registre.jsonl'), `${JSON.stringify({ unite: 'u1', lentille: 'conformite', statut: 'partiel', lus: ['a.ts'], empreintes: { 'a.ts': sha } })}\n`);
+  const texte = construirePrompt(passage, c);
+  assert.match(texte, /- a\.ts \(3 lignes\), déjà lu/);
+  assert.match(texte, /- b\.ts \(1 lignes\)\n/);
 });

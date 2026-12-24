@@ -28,6 +28,7 @@ Orchestrateur sans modèle : `scripts/audit-continu/`. Il ouvre une session neuv
 - Un moteur juge seulement les constats de l'autre. Claude : Sonnet, Opus pour juger en N1. 2 jugements au plus par constat.
 - Un agent écrit seulement dans `_local/audit-sortie/<tâche>/` du clone. Aucun commit, aucun push, aucune publication : `commande` de `lib/moteurs.mjs` refuse ces outils et vide les jetons.
 - Constat confirmé = test qui échoue, copié dans `preuves/`, et correctif proposé jamais appliqué.
+- Passe partielle (un fichier de l'unité non lu) : la suivante reçoit les fichiers « déjà lus » et complète. Une passe qui n'en lit aucun nouveau compte un échec.
 - Quota épuisé : `pause-claude.txt` ou `pause-codex.txt` reçoit la date ISO de reprise. Supprimer le fichier relance le moteur.
 - Heure de dernier lancement passée : aucune session neuve. Heure d'arrêt : sessions tuées, réservations et `progression.md` gardées pour la reprise.
 
