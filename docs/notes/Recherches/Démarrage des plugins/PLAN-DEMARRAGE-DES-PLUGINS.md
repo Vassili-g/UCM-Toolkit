@@ -22,3 +22,14 @@ La [recherche](./RECHERCHE-DEMARRAGE-DES-PLUGINS.md) porte les mesures, les caus
 
 - [x] 4.1 (461d226e2) Écrire à chaque ouverture la ligne `[ucm:demarrage]` dans la console : l'interface prête, les premières données et la fin de la lecture, en millisecondes depuis le lancement. Dépend de : 2.3, 3.3.
 - [ ] 4.2 Le mainteneur ouvre les deux plugins dans Figma sur son plus gros fichier et donne les deux lignes. Dépend de : 4.1.
+
+## 5. Sélection d'un composant dans UCM Exporter
+
+Le mainteneur a validé ces lots le 24 décembre 2026. La [recherche](./RECHERCHE-DEMARRAGE-DES-PLUGINS.md#sélection-dun-composant) porte la trace du Button.
+
+- [x] 5.1 (702642e02) Afficher la carte au clic, avant l'attente de 200 ms : nom, type et nombre de variants. Une analyse dépassée n'écrit plus rien sur la carte du nouveau composant. Fichiers : `src/code.ts`, `src/messages.ts`, `src/ui/index.ts`.
+- [x] 5.2 (702642e02) Garder une place grise pour les tokens et les pièces internes jusqu'au chiffre exact. Un composant déjà analysé depuis l'ouverture montre ses derniers chiffres en gris. Fichiers : `packages/plugin-socle/src/ui/CarteResume.ts`, `src/ui/components/VueComposant.ts`. Dépend de : 5.1.
+- [x] 5.3 (702642e02) Lancer la jauge au clic, compter les parties du dessin lues, et montrer chaque contrôle dès qu'il est jugé. Fichiers : `src/code.ts`, `packages/plugin-socle/src/ui/BandeDeControle.ts`, `src/ui/components/VueComposant.ts`. Dépend de : 5.1.
+- [x] 5.4 (702642e02) Lire les maîtres par vagues et les exports du dessin 8 à la fois. Lire le dépôt pendant le jugement du sceau. Arrêter ces lectures dès qu'un autre composant est sélectionné. Fichiers : `src/sceau.ts`, `src/code.ts`. Critère : la signature garde le même texte, et chaque export part dans sa propre tâche.
+- [ ] 5.5 Le mainteneur analyse le Button et donne la nouvelle trace. Dépend de : 5.4.
+- [ ] 5.6 Accélérer les étapes que la trace de 5.5 montre les plus longues. Candidates : `structure.vues` (3,1 s) et le jugement du sceau (environ 2,5 s). Dépend de : 5.5.

@@ -40,6 +40,23 @@ Aucune mesure de bout en bout n'existe dans Figma. Le lot 4.1 ajoute la ligne `[
 - **Lire chaque valeur une fois.** L'Exporter copie la variable, puis cherche ses alias dans la copie.
 - **Partager l'écran de chargement de l'Exporter.** Il passe dans le socle avec le logo de chaque plugin, le nom de l'étape, le compte des variables et une jauge. Les copies cèdent la main toutes les 100 ms, pour que le compte avance à l'écran.
 
+## Sélection d'un composant
+
+En mode Composant, l'Exporter montrait la carte du Button plus de 6 s après le clic. La trace que le mainteneur a relevée dans Figma le 24 décembre 2026 donne 16,5 s pour l'analyse des 90 variantes.
+
+| Étape | Durée | Statut |
+|---|---|---|
+| Signature du dessin : maîtres des instances, puis 98 exports JSON à la suite | 5 840 ms | mesuré, nombre d'exports relevé sur la capture du 22 décembre |
+| Lecture du sujet et des règles d'usage | 910 ms | mesuré |
+| Moteur, dont `structure.vues` 3 115 ms | environ 5 600 ms | mesuré |
+| Sérialisation, second relevé du sujet et jugement du sceau | 2 761 ms | mesuré ensemble |
+| Lecture du dépôt | 1 397 ms | mesuré |
+| Plus longue attente sans message à l'interface | 6 721 ms | mesuré |
+
+Le nom, le type et le nombre de variants se lisent sans aucune de ces étapes. La carte les montre donc au clic. Le nombre de tokens se compte dans le contrat terminé : un comptage des variables liées dans le dessin trouve 194 variables, le contrat en porte 201. La carte garde une place grise plutôt qu'un chiffre qui changerait.
+
+La signature reste lue avant le moteur. Figma ne signale pas une retouche faite à la main, donc une signature lue après le moteur couvrirait un dessin que le contrat ne décrit pas.
+
 ## Les gains écartés
 
 - Réduire le code du sandbox par la minification. Le gain mesuré est de 10 % environ sur la compilation et l'exécution, et les traces d'erreur deviendraient illisibles.
