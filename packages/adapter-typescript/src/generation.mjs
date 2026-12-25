@@ -33,7 +33,7 @@ export type ${nomDuType} = ${union};`;
 export function typesDuContrat(contrat) {
   const composant = codeIdentifier(String(contrat?.name ?? ""));
   const enums = enumsDe(contrat?.props);
-  const nomsAxes = nomsEnumsDeVariantes(enums.map(([nom]) => nom), contrat.structure?.variantAxes);
+  const nomsAxes = nomsEnumsDeVariantes(enums.map(([nom]) => nom), contrat?.structure?.variantAxes);
   const typeExact = nomsAxes.length > 0 ? typeVariantesExactes(composant, nomsAxes, contrat.variants) : null;
   const nomsPris = new Set();
   if (Object.keys(contrat?.pieces ?? {}).length > 0) nomsPris.add(`${composant}Props`);
@@ -82,6 +82,7 @@ export function typesDuContrat(contrat) {
  *
  * Un contrat illisible est omis : `ucm check` en possède le diagnostic précis,
  * tandis que ce générateur ne doit jamais masquer ce rapport par une exception.
+ * De deux contrats au même identifiant de code, seul le premier donne son fichier.
  */
 export function genererTypes(racine = process.cwd(), { dossierSortie = "src/generated/contracts" } = {}) {
   const { configuration, erreur } = lireConfiguration(racine);
@@ -101,6 +102,7 @@ export function genererTypes(racine = process.cwd(), { dossierSortie = "src/gene
     contrats = [];
   }
 
+  const ecrits = new Set();
   for (const chemin of contrats) {
     let contrat;
     try {
@@ -112,6 +114,11 @@ export function genererTypes(racine = process.cwd(), { dossierSortie = "src/gene
     const resultat = typesDuContrat(contrat);
     if (!resultat) continue;
     const cible = join(sortie, `${resultat.composant}.ts`);
+    if (ecrits.has(cible)) {
+      omis.push({ chemin, raison: "collision" });
+      continue;
+    }
+    ecrits.add(cible);
     writeFileSync(cible, resultat.contenu, "utf8");
     generes.push({ ...resultat, chemin: cible });
   }
@@ -125,6 +132,8 @@ export function rendreGeneration({ generes, omis }) {
     ...generes.map(({ composant, nombreUnions, chemin }) => (
       `${GLYPHES.tenu.brut} ${composant} : ${libelleNombre(nombreUnions, "union")} générée${nombreUnions === 1 ? "" : "s"}. Fichier : ${chemin}`
     )),
-    ...omis.map(({ chemin }) => `${GLYPHES.corriger.brut} ${basename(chemin)} illisible : types non générés (lancez « ucm check »).`),
+    ...omis.map(({ chemin, raison }) => (raison === "collision"
+      ? `${GLYPHES.corriger.brut} ${chemin} donne le même identifiant de code qu'un autre contrat : types non générés (lancez « ucm check »).`
+      : `${GLYPHES.corriger.brut} ${basename(chemin)} illisible : types non générés (lancez « ucm check »).`)),
   ].join("\n");
 }

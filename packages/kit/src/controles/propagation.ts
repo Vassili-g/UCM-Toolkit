@@ -7,7 +7,7 @@
  * catalogue ; sinon le constat porte une question sans réponse cochée. Une liaison que C93 retire (`liaisonARetirer`) ne sert pas de modèle.
  */
 import { natureDuChamp } from '../referentiel/architecture.js';
-import type { CatalogueDeReference, VariableDuCatalogue } from './catalogue.js';
+import { variableParCle, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
 import { axesDuReleve, constatDuComposant, estUnePieceInterne, nomLibrePourLaVariante, segmentEcritPourLaValeur, tokensDuComposant, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { champSansEffet, lecturesDesPeintures, liaisonARetirer } from './liaisonsSansEffet.js';
@@ -57,7 +57,7 @@ function propositions(releve: ReleveDeComposant, catalogue: CatalogueDeReference
   for (const layer of modele.layers) {
     for (const liaison of liaisonsPropres(layer)) {
       if (liaisonARetirer(releve, layer, liaison)) continue;
-      const source = catalogue.variables.find(({ cle }) => cle === liaison.variable.cle);
+      const source = variableParCle(catalogue, liaison.variable.cle);
       if (!source || source.etat !== 'presente') continue;
       const token = tokens.find((entree) => entree.variable.cle === source.cle);
       if (!token || (token.valeursLibres ? !token.valeursLibres.length : token.lecture.length === 0)) continue;
@@ -102,7 +102,7 @@ export interface CandidatDeModele { sorte: SorteDeModele; modele: string; layers
  */
 export function candidatsDeModele(releve: ReleveDeComposant, catalogue: CatalogueDeReference): CandidatDeModele[] {
   const sorteDe = (liaison: LiaisonLue): SorteDeModele | null => {
-    const variable = catalogue.variables.find(({ cle }) => cle === liaison.variable.cle);
+    const variable = variableParCle(catalogue, liaison.variable.cle);
     return variable && variable.etat === 'presente' ? sorteDeLaLiaison(liaison.champ, variable.type) : null;
   };
   const candidats: CandidatDeModele[] = [];

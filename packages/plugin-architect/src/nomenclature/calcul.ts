@@ -50,6 +50,22 @@ export function moteurAnnonceur(moteur: Moteur, signaler: (etape: EtapeDesNoms) 
   };
 }
 
+const vocabulairesIndexes = new WeakMap<Moteur['indexerVocabulaire'], { readonly cle: string; readonly indexation: Indexation }>();
+
+/**
+ * L'index du vocabulaire que donnent ces règles. Le dernier index calculé se garde : un geste l'essaie avant d'écrire, puis le
+ * recalcul des noms le reprend pour les mêmes termes.
+ */
+export function indexerLesRegles(moteur: Moteur, regles: ReglesDuFichier): Indexation {
+  const vocabulaire = vocabulaireDuFichier(regles);
+  const cle = JSON.stringify(vocabulaire);
+  const deja = vocabulairesIndexes.get(moteur.indexerVocabulaire);
+  if (deja?.cle === cle) return deja.indexation;
+  const indexation = moteur.indexerVocabulaire(vocabulaire);
+  vocabulairesIndexes.set(moteur.indexerVocabulaire, { cle, indexation });
+  return indexation;
+}
+
 // Les règles qui comptent pour le calcul
 
 export const premierLancement = (regles: ReglesDuFichier): boolean => regles.ecriture === undefined || regles.ecritureDeLaV1;
@@ -231,7 +247,7 @@ export function* recalculer(moteur: Moteur, base: Etat, regles: ReglesDuFichier,
     || base.regles.architecture !== regles.architecture
     || palettesLibresSelon(base.inventaire, base.regles) !== palettesLibresSelon(base.inventaire, regles)) return yield* calculerTout(moteur, base.inventaire, regles);
   const termes = termesChanges(base.regles, regles);
-  const indexation = termes.length > 0 ? moteur.indexerVocabulaire(vocabulaireDuFichier(regles)) : base.indexation;
+  const indexation = termes.length > 0 ? indexerLesRegles(moteur, regles) : base.indexation;
   const ecriture = ecritureEffective(regles, base.lexique);
   const options = { nonRenommables: base.nonRenommables };
   let brut = base.brut;

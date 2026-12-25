@@ -151,7 +151,7 @@ export function lignesDuTableau(etat: Etat, valeur: (id: string) => string): Lig
   };
   const absentes = designees.filter(({ id }) => id === null);
   if (!vue || !lieuDeDesignation(vue.designation, index).liste) {
-    const debut = position.recherche ? 0 : position.groupe.length;
+    const debut = position.recherche.trim() ? 0 : position.groupe.length;
     return [...affichees.map((variable) => ligne(variable, debut, true)), ...absentes.map((absente) => ligneAbsente(index, absente, position.groupe))];
   }
   if (absentes.length > 0) return lignesParDossier(etat, index, designees, affichees, ligne);

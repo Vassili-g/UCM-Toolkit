@@ -143,6 +143,21 @@ test("deux pièces se comparent avec un seul programme TypeScript", () => {
   assert.equal(mesuresDeLecture.programmes - avant, 1);
 });
 
+test("chaque interface se relève une fois, quel que soit le nombre de composants", () => {
+  const racine = mkdtempSync(join(tmpdir(), "ucm-interfaces-"));
+  try {
+    const fichiers = Array.from({ length: 12 }, (_, rang) => join(racine, `C${rang}.ts`));
+    fichiers.forEach((fichier, rang) => writeFileSync(fichier, `export interface C${rang}Props { a: string }\nexport function C${rang}(p: C${rang}Props) { return p.a; }\n`, "utf8"));
+    const avant = mesuresDeLecture.interfaces;
+    const api = lireApiPublique(fichiers, racinePaquet);
+    assert.equal(Object.keys(api.get(fichiers[0]).interfaces).length, 11);
+    assert.equal("C3Props" in api.get(fichiers[3]).interfaces, false);
+    assert.equal(mesuresDeLecture.interfaces - avant, 12);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
 /** Relève et compare un hôte dont les pièces `Segment` et `Puce` sont déclarées au contrat. */
 function parite(nom) {
   const fichier = join(racinePaquet, "tests", "fixtures", `${nom}.tsx`);

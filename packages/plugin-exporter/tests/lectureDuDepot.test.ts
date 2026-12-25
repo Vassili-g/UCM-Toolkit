@@ -164,3 +164,23 @@ test('un contrat de composant ne lit pas l\'historique et conserve son jugement'
   assert.equal(jugerLeDepot(depot, artifact).jumeau?.ou, 'branche main');
   assert.deepEqual(jugerLeDepot(depot, artifact).jumeau, (await lireAvantEcriture(forge, artifact)).jumeau);
 });
+
+test('les branches des demandes se lisent à plusieurs, six au plus, et gardent leur ordre', async () => {
+  const demandes = Array.from({ length: 15 }, (_, rang) => demande(`ucm-exporter/export-tokens-20260917-1000${String(rang).padStart(2, '0')}`, null));
+  const forge = forgeEnMemoire(Object.fromEntries(demandes.map(({ branche }) => [branche, { 'tokens.json': branche }])), demandes);
+  const lire = forge.lireFichier.bind(forge);
+  let enVol = 0;
+  let maximum = 0;
+  forge.lireFichier = async (chemin, ref) => {
+    enVol += 1;
+    maximum = Math.max(maximum, enVol);
+    // Les premières demandes répondent les dernières : l'ordre rendu ne suit pas celui des réponses.
+    const rang = demandes.findIndex(({ branche }) => branche === ref);
+    await new Promise((suite) => setTimeout(suite, rang < 0 ? 0 : 15 - rang));
+    enVol -= 1;
+    return lire(chemin, ref);
+  };
+  const depot = await lireUnDepot(forge);
+  assert.equal(maximum, 6);
+  assert.deepEqual(depot.enVol.map(({ branche }) => branche), demandes.map(({ branche }) => branche));
+});

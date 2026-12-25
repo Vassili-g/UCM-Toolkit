@@ -192,9 +192,22 @@ function sansPrefixe(nom: string, composant: string): string {
   return nom.toLowerCase().startsWith(prefixe) ? nom.slice(prefixe.length) : nom;
 }
 
+const nomsMemorises = new WeakMap<ContexteDePhrase['variants'], { readonly nombre: number; readonly parId: ReadonlyMap<string, string> }>();
+
+/** Les noms du contexte par identifiant, indexés une fois par liste : chaque carte d'un grand jeu relit les mêmes. Le premier doublon gagne. */
+function nomsParId(variants: ContexteDePhrase['variants']): ReadonlyMap<string, string> {
+  const connu = nomsMemorises.get(variants);
+  if (connu?.nombre === variants.length) return connu.parId;
+  const parId = new Map<string, string>();
+  for (const { id, nom } of variants) if (!parId.has(id)) parId.set(id, nom);
+  nomsMemorises.set(variants, { nombre: variants.length, parId });
+  return parId;
+}
+
 /** Le nom Figma de chaque variant du constat, par identifiant ; l'identifiant lui-même quand le contexte ne connaît pas le variant. */
 export function nomsDesVariants(constat: Constat, contexte: Pick<ContexteDePhrase, 'variants'>): string[] {
-  return constat.variants.map((variant) => contexte.variants.find((candidat) => candidat.id === variant)?.nom ?? variant);
+  const noms = nomsParId(contexte.variants);
+  return constat.variants.map((variant) => noms.get(variant) ?? variant);
 }
 
 /** Le calque que le constat nomme (`faits.calque`), ou le seul nom que portent ses layers ; `null` sinon. */

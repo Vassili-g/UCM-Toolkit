@@ -24,7 +24,7 @@
  * `tete` nomme le groupe ouvert. L'entrée la place au-dessus des onglets :
  * elle se lit dans chaque vue, et se met à jour même quand la table est cachée.
  */
-import { mentionDesModes, poserUneMention, texteDeLaMention } from './mentions';
+import { mentionDuModeNomme, poserUneMention, texteDeLaMention } from './mentions';
 import { mentionDeVariable } from '@ucm-kit/core/referentiel';
 import { creerChemin, creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
@@ -193,7 +193,7 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
     element.setAttribute('role', 'columnheader');
     const libelle = document.createElement('span');
     libelle.className = 'cellule-entete-nom';
-    const mention = mode === undefined ? null : mentionDesModes(mode);
+    const mention = mode === undefined ? null : mentionDuModeNomme(mode);
     if (mention === null) libelle.textContent = texte;
     else {
       poserUneMention(libelle, mention, []);
@@ -435,7 +435,7 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
       for (const { mode } of choix) {
         const option = document.createElement('option');
         option.value = mode.id;
-        const mention = mentionDesModes(mode.nom);
+        const mention = mentionDuModeNomme(mode.nom);
         option.textContent = mention === null ? mode.nom : texteDeLaMention(mention);
         option.selected = mode.id === actuel;
         menu.append(option);
@@ -488,7 +488,7 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
         titre.textContent = TEXTES.variablesDuConstat;
       } else {
         emplacement.textContent = recherche ? TEXTES.emplacementDeLaRecherche : [collection?.nom ?? '', ...position.groupe.slice(0, -1).map((segment) => segment || TEXTES.segmentVide)].join(' / ');
-        titre.textContent = recherche ? TEXTES.titreDeLaRecherche : (position.groupe[position.groupe.length - 1] ?? collection?.nom ?? '') || TEXTES.segmentVide;
+        titre.textContent = recherche ? TEXTES.titreDeLaRecherche : collection === undefined ? '' : (position.groupe[position.groupe.length - 1] ?? collection.nom) || TEXTES.segmentVide;
       }
       poserLaNote(resume, vue ? TEXTES.noteDeVue(resumeDeLaVue(etat, lignes)) : !recherche ? TEXTES.compte(lignes.length) : requete.sorte === 'terme' ? TEXTES.noteDuTerme(lignes.length, formesDeLaRequete(requete)) : requete.sorte === 'vise' ? TEXTES.noteDeVise(lignes.length, requete.cible) : TEXTES.noteDeRecherche(lignes.length));
       poserFiltres();
@@ -514,7 +514,7 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
       cleDeVue = cle;
       liste.element.hidden = lignes.length === 0;
       vide.hidden = lignes.length > 0;
-      vide.textContent = recherche || JSON.stringify(position.filtres) !== JSON.stringify(FILTRES_PAR_DEFAUT) ? TEXTES.aucunResultat : TEXTES.aucuneVariableIci;
+      vide.textContent = index.variables.size === 0 ? TEXTES.aucuneVariable : recherche || JSON.stringify(position.filtres) !== JSON.stringify(FILTRES_PAR_DEFAUT) ? TEXTES.aucunResultat : TEXTES.aucuneVariableIci;
       liste.poser(lignes.length, rendreLigne, memeVue);
       if (vue && vue !== vueDefilee && lignes.length > 0) defilerVersLaVue();
       vueDefilee = vue;

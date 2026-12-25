@@ -8,11 +8,11 @@
 import { REGISTRES, REGISTRES_ARCHITECTURE, COLLECTIONS, decouperSegment, type Collection, type ConflitDeVocabulaire, type Lexique, type Mots, type Question } from '@ucm-kit/core/referentiel';
 import type { CodeDErreur, ConflitVue, EffetVue, GesteSurLesRegles, MessageDeNomenclature, Reponse, Selection } from '../messages/nomenclature';
 import type { DemandeDeLecture, RenommageAEcrire, TravailDePreparation } from '../messages/calculDesNoms';
-import { jointure, motsDe, motsDuTermeUcm, type Calcul, type Etat, type Moteur } from './calcul';
+import { indexerLesRegles, jointure, motsDe, motsDuTermeUcm, type Calcul, type Etat, type Moteur } from './calcul';
 import { conflitVue, effetDEcriture, effetDeTerme, type EntreeDeProjection } from './projection';
 import {
   CLE_EXCLUES, cleDuTermeOrdinaire, cleEcart, cleOrdinaire, clePlusTard, cleReponse, cleTerme, cleVoulu, cleDistinct, defaireReponse,
-  defaireLImport, estMot, exporterLesRegles, lireLesRegles, preparerReponse, serialiserRegle, vocabulaireDuFichier,
+  defaireLImport, estMot, exporterLesRegles, lireLesRegles, preparerReponse, serialiserRegle,
   type Ecriture, type ReglesDuFichier,
 } from './regles';
 
@@ -184,7 +184,7 @@ export function essayerLesEcritures(
     else suivant.set(cle, texte);
   }
   const regles = lireLesRegles(suivant);
-  return { regles, conflits: moteur.indexerVocabulaire(vocabulaireDuFichier(regles)).conflits };
+  return { regles, conflits: indexerLesRegles(moteur, regles).conflits };
 }
 
 /** Le résultat de `ecrituresDeLaDemande` puis `essayerLesEcritures` : les écritures à ranger et les règles qu'elles donnent, ou le refus du vocabulaire. */

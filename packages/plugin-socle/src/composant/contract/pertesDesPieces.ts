@@ -224,15 +224,18 @@ function releverLesConstats(
   const { matrix, extracted, composed } = analyse.pourLaPublication;
   const chemins = matrix.variants.map(({ component }) => extracted.cheminsParVariant.get(component));
   const dansUnePiece = dansUnePieceDe([...(composed.piecesInternes?.keys() ?? [])].map(sansI));
+  type Cellule = Constat15['cellules'][number];
+  let celluleParId: Map<string, Cellule> | undefined;
+  // La première variante qui porte un calque donne sa cellule. L'index se construit au premier message qui cite un calque.
   const cellulesDe = (ids: readonly string[]): Constat15['cellules'] => {
-    const cellules: Constat15['cellules'] = [];
-    for (const id of ids) {
+    if (ids.length === 0) return [];
+    if (!celluleParId) {
+      celluleParId = new Map();
       for (const [rang, table] of chemins.entries()) {
-        const slotPath = table?.get(id);
-        if (slotPath) { cellules.push({ rang, slotPath }); break; }
+        for (const [id, slotPath] of table ?? []) if (!celluleParId.has(id)) celluleParId.set(id, { rang, slotPath });
       }
     }
-    return cellules;
+    return ids.flatMap((id) => celluleParId?.get(id) ?? []);
   };
   const racines = new Set(matrix.variants.map(({ component }) => component.id));
   const constats: Constat15[] = [];
@@ -582,6 +585,21 @@ function pointsDesPertes(diagnostics: readonly ContractDiagnostic[], entrees: En
   const renvois = renvoisParChemin(contrat, proprietaires);
   const existants = new Map(proprietaires.map(({ analyse }) => [analyse, new Map(constatsIdentifiesDuMoteur(analyse).map((entree) => [entree.phrase, entree]))]));
   const points: PointDePerteDePiece[] = [];
+  const parAdresse = new Map<ReadonlyMap<string, readonly string[]>, Map<string, string[]>>();
+  const calquesALAdresse = (table: ReadonlyMap<string, readonly string[]>, adresse: string): readonly string[] => {
+    let index = parAdresse.get(table);
+    if (!index) {
+      index = new Map();
+      for (const [id, chemin] of table) {
+        const cle = JSON.stringify(chemin);
+        const calques = index.get(cle);
+        if (calques) calques.push(id);
+        else index.set(cle, [id]);
+      }
+      parAdresse.set(table, index);
+    }
+    return index.get(adresse) ?? [];
+  };
   for (const diagnostic of diagnostics) {
     if (diagnostic.code === NOTE) continue;
     const chemin = diagnostic.contractPath ?? '';
@@ -599,15 +617,14 @@ function pointsDesPertes(diagnostics: readonly ContractDiagnostic[], entrees: En
     const nodes = origine?.nodes ?? (renvoi ? [renvoi.nodeId] : [...(analyse.localisations.get(diagnostic.message) ?? [])]);
     const variants: string[] = [];
     const adresseDeLaPerte = diagnostic.slotPath ?? adressesDesPertes.get(diagnostic);
+    const cleDAdresse = adresseDeLaPerte ? JSON.stringify(adresseDeLaPerte) : null;
     const base = proprietaire.cle ? `pieces.${proprietaire.cle}.` : '';
     const rang = /^variants\[(\d+)\]/.exec(chemin.slice(base.length));
     for (const [index, { component }] of analyse.pourLaPublication.matrix.variants.entries()) {
       const table = analyse.pourLaPublication.extracted.cheminsParVariant.get(component);
       if (rang ? index !== Number(rang[1]) : !adresseDeLaPerte && !nodes.some((id) => id === component.id || table?.has(id))) continue;
       variants.push(component.id);
-      if (adresseDeLaPerte) {
-        for (const [id, adresse] of table ?? []) if (JSON.stringify(adresse) === JSON.stringify(adresseDeLaPerte)) nodes.push(id);
-      }
+      if (cleDAdresse !== null && table) nodes.push(...calquesALAdresse(table, cleDAdresse));
     }
     if (perte === CODE_VALEUR_PREFEREE_INTERNE) {
       nodes.push(analyse.pourLaPublication.componentSet.id);

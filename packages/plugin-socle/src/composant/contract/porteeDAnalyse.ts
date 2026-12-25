@@ -127,6 +127,8 @@ type Portee = {
   chemins: Map<string, ContexteMemorise[]>;
   /** Le parcours rendable de chaque racine, par id, avec le contenu de `composed` qui l'a filtré. */
   filtres: Map<string, Array<{ composed: ReleveRange; valeur: unknown }>>;
+  /** La dernière copie de chaque relevé de dépendances : toutes les racines rangées sous la même table la partagent. */
+  releves: Map<ReadonlyMap<string, object>, ReleveRange>;
   cooperation: ContexteCooperatif;
 };
 
@@ -176,6 +178,7 @@ export async function dansUnePorteeDAnalyse<T>(
     parcours: new Map(),
     chemins: new Map(),
     filtres: new Map(),
+    releves: new Map(),
     cooperation: options.cooperation ?? creerContexteCooperatif(options),
   };
   portee = ouverte;
@@ -345,6 +348,15 @@ function memeTable(range: ReleveRange, composed: ReadonlyMap<string, object>): b
   return range.source === composed && range.copie.size === composed.size;
 }
 
+/** Le relevé sous lequel ranger une valeur. La table se recopie une fois, puis de nouveau si elle a changé de taille. */
+function rangerLeReleve(releves: Portee['releves'], composed: ReadonlyMap<string, object>): ReleveRange {
+  const deja = releves.get(composed);
+  if (deja && memeTable(deja, composed)) return deja;
+  const range: ReleveRange = { source: composed, copie: new Map(composed) };
+  releves.set(composed, range);
+  return range;
+}
+
 /** Vrai si les deux tables portent les mêmes ids. */
 function memesIdentifiants(a: ReadonlyMap<string, object>, b: ReadonlyMap<string, object>): boolean {
   if (a.size !== b.size) return false;
@@ -396,11 +408,11 @@ export function memoriserLesChemins(
   composed: ReadonlyMap<string, object>,
   valeur: unknown,
 ): void {
-  const memoire = typeof racine.id === 'string' ? porteeQuiMemorise()?.chemins : undefined;
-  if (!memoire) return;
-  const connus = memoire.get(racine.id) ?? [];
-  connus.push({ iconNames: new Set(iconNames), composed: { source: composed, copie: new Map(composed) }, valeur });
-  memoire.set(racine.id, connus);
+  const ouverte = typeof racine.id === 'string' ? porteeQuiMemorise() : null;
+  if (!ouverte) return;
+  const connus = ouverte.chemins.get(racine.id) ?? [];
+  connus.push({ iconNames: new Set(iconNames), composed: rangerLeReleve(ouverte.releves, composed), valeur });
+  ouverte.chemins.set(racine.id, connus);
 }
 
 /**
@@ -419,11 +431,11 @@ export function parcoursFiltreMemorise<T>(racine: SceneNode, composed: ReadonlyM
 
 /** Range le parcours rendable d'une racine pour son `composed`, recopié. Sans effet hors portée. */
 export function memoriserLeParcoursFiltre(racine: SceneNode, composed: ReadonlyMap<string, object>, valeur: unknown): void {
-  const memoire = typeof racine.id === 'string' ? porteeQuiMemorise()?.filtres : undefined;
-  if (!memoire) return;
-  const connus = memoire.get(racine.id) ?? [];
-  connus.push({ composed: { source: composed, copie: new Map(composed) }, valeur });
-  memoire.set(racine.id, connus);
+  const ouverte = typeof racine.id === 'string' ? porteeQuiMemorise() : null;
+  if (!ouverte) return;
+  const connus = ouverte.filtres.get(racine.id) ?? [];
+  connus.push({ composed: rangerLeReleve(ouverte.releves, composed), valeur });
+  ouverte.filtres.set(racine.id, connus);
 }
 
 /**

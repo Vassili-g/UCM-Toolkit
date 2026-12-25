@@ -457,13 +457,25 @@ function validerDerives(releve: Releve, derives: unknown): void {
 /** Les bornes d'une liste libre (W6) viennent du référentiel, qui en tire les numéros d'une palette. */
 export { BORNES_DES_CRANS_LIBRES };
 
+const nombreDeCransAdmis = (crans: readonly number[]): boolean =>
+  crans.length >= BORNES_DES_CRANS_LIBRES.nombre[0] && crans.length <= BORNES_DES_CRANS_LIBRES.nombre[1];
+
+/** Vrai quand le cran de ce rang est au pas, dans les bornes et après le précédent. */
+function cranLibreAdmis(crans: readonly number[], rang: number): boolean {
+  const { pas, premier, dernier } = BORNES_DES_CRANS_LIBRES;
+  const cran = crans[rang];
+  return Number.isInteger(cran) && cran % pas === 0 && cran >= premier && cran <= dernier && (rang === 0 || cran > crans[rang - 1]);
+}
+
+/** Vrai quand une palette libre peut porter cette liste. */
+export const cransLibresAdmis = (crans: readonly number[]): boolean =>
+  nombreDeCransAdmis(crans) && crans.every((_, rang) => cranLibreAdmis(crans, rang));
+
 function validerCransLibres(releve: Releve, crans: unknown, chemin: string): void {
   if (!releve.nombres(crans, chemin)) return;
-  const { nombre, pas, premier, dernier } = BORNES_DES_CRANS_LIBRES;
-  if (crans.length < nombre[0] || crans.length > nombre[1]) releve.refuser('crans-libres-nombre', chemin, crans.length);
+  if (!nombreDeCransAdmis(crans)) releve.refuser('crans-libres-nombre', chemin, crans.length);
   crans.forEach((cran, rang) => {
-    const horsPas = !Number.isInteger(cran) || cran % pas !== 0 || cran < premier || cran > dernier;
-    if (horsPas || (rang > 0 && cran <= crans[rang - 1])) releve.refuser('crans-libres-numeros', `${chemin}[${rang}]`, cran);
+    if (!cranLibreAdmis(crans, rang)) releve.refuser('crans-libres-numeros', `${chemin}[${rang}]`, cran);
   });
 }
 

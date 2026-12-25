@@ -50,11 +50,13 @@ export async function rechercherLesContrats(
     }
     await stockage.setAsync(CLE_DES_REFERENCES, cache).catch(() => undefined);
   }
+  let listeLue = false;
   try {
     const liste = await forge.listerFichiers(dossier);
     if (liste.tronque) return { etat: 'arretee', cause: 'forge' };
     const prefixe = `${dossier.replace(/\/$/, '')}/`;
     const fichiers = liste.fichiers.filter(({ chemin }) => chemin.startsWith(prefixe) && chemin.endsWith('.contract.json'));
+    listeLue = true;
     // Les blobs disparus quittent le cache même si le nombre de contrats arrête les lectures.
     for (const { empreinte } of fichiers) if (anciens[empreinte]) blobs[empreinte] = anciens[empreinte];
     if (fichiers.length > MAXIMUM_DE_CONTRATS) {
@@ -76,7 +78,8 @@ export async function rechercherLesContrats(
     await ranger();
     return { etat: 'lu', parToken: { ...parToken } };
   } catch {
-    await ranger();
+    // Sans la liste, `blobs` est vide : le ranger effacerait les références déjà lues.
+    if (listeLue) await ranger();
     return { etat: 'arretee', cause: 'forge' };
   }
 }

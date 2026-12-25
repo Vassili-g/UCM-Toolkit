@@ -51,7 +51,7 @@ import {
   type Mode,
   type Profil,
 } from './rampe';
-import { figeesParIntensite, validerRecette, type CouleursFigees, type Palette, type Recette } from './recette';
+import { cransLibresAdmis, figeesParIntensite, validerRecette, type CouleursFigees, type Palette, type Recette } from './recette';
 import { prereglageTailwind } from './tailwind';
 import { rangsDesTextes } from './textes';
 
@@ -206,6 +206,9 @@ function bati(recette: Recette, figee: PaletteFigee): Cadre | null {
   const grille = grilleDe(recette, { crans: figee.crans } as Palette);
   const nuances = figee.crans.length;
   if (nuances < 3) return null;
+  const commune = figee.crans.length === recette.crans.length && figee.crans.every((numero, rang) => numero === recette.crans[rang]);
+  // Hors de la liste commune, une palette essayée porte ces numéros : une liste refusée ne donnerait aucun réglage.
+  if (!commune && !cransLibresAdmis(figee.crans)) return null;
   const lot: readonly (readonly [Profil, CouleursFigees])[] = figeesParIntensite(figee.figees)
     ? [['soft', figee.figees.soft], ['vivid', figee.figees.vivid]]
     : [['vivid', figee.figees]];
@@ -232,7 +235,6 @@ function bati(recette: Recette, figee: PaletteFigee): Cadre | null {
       oklch[cle]![mode] = octets[cle]![mode]!.map(rgb8VersOklch);
     }
   }
-  const commune = figee.crans.length === recette.crans.length && figee.crans.every((numero, rang) => numero === recette.crans[rang]);
   const sansTexte: ReadonlySet<number> = new Set();
   return {
     recette,

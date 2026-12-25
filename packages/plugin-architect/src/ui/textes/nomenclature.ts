@@ -208,7 +208,7 @@ export const TEXTES = {
   collectionDeCeFichier: 'Ce fichier',
   sansCollectionDeVariables: 'Ce fichier et sa library n’ont aucune collection de variables.',
   modeComposantLit: 'Le mode Composant lit',
-  libraryChoisieParceQue: (nombre: number): string => `Choisie parce que ses variables sont liées à ${nombre} layers de ce fichier.`,
+  libraryChoisieParceQue: (nombre: number): string => `Choisie parce que ses variables sont liées à ${nombre} layer${nombre === 1 ? '' : 's'} de ce fichier.`,
   accessibilite: 'Accessibilité',
   niveauDeContraste: 'Niveau de contraste',
   niveauAa: 'AA',
@@ -246,7 +246,9 @@ export const TEXTES = {
     `${nombre === 1 ? '1 variable de couleur n’a pas pu être rétablie.' : `${nombre} variables de couleur n’ont pas pu être rétablies.`} `
     + 'UCM Architect n’a pas pu lire ce qu’UCM Palettes a noté dans ce fichier. Relancez l’analyse, puis annulez de nouveau.',
   annulationDuRenommagePartielle: (retablis: number, sautes: number): string =>
-    `${noms(retablis)} rétablis, ${sautes} n’ont pas pu l’être : un autre nom occupe leur place ou ils ont changé depuis. Le plugin les garde ; annulez de nouveau après avoir corrigé.`,
+    `${noms(retablis)} ${retablis === 1 ? 'rétabli' : 'rétablis'}, ${sautes === 1
+      ? '1 n’a pas pu l’être : un autre nom occupe sa place ou il a changé depuis. Le plugin le garde'
+      : `${sautes} n’ont pas pu l’être : un autre nom occupe leur place ou ils ont changé depuis. Le plugin les garde`} ; annulez de nouveau après avoir corrigé.`,
   /**
    * Une annulation qui laisse des noms dans une collection décochée de « Collections analysées ». La collection se coche dans l'onglet
    * Réglages de la Configuration et l'annulation se refait dans l'onglet Historique ; depuis l'onglet Constats (`depuis`),
@@ -279,10 +281,10 @@ export const TEXTES = {
   annulerLeLotDeVariables: 'Annuler ces corrections',
   lotDeVariablesAnnule: (nombre: number): string => `${nombre} correction${nombre === 1 ? ' annulée' : 's annulées'}.`,
   nomDeVariableNonRetabli: (nom: string): string => `Le nom de « ${nom} » n’a pas été rétabli. Vérifiez cette variable dans la fenêtre Variables.`,
-  creationDeVariablesHistorique: (nombre: number, composant: string, quand: string): string => `${nombre} variables de ${composant}, ${quand}`,
+  creationDeVariablesHistorique: (nombre: number, composant: string, quand: string): string => `${nombre} variable${nombre === 1 ? '' : 's'} de ${composant}, ${quand}`,
   annulerLaCreation: 'Annuler la création',
   creationPublieeAide: 'Si la library est publiée, les layers liés à ces variables perdront leur liaison.',
-  annulationStructureFaite: (nombre: number): string => `${nombre} variables supprimées.`,
+  annulationStructureFaite: (nombre: number): string => nombre === 1 ? '1 variable supprimée.' : `${nombre} variables supprimées.`,
   annulationStructureOccupee: 'Une opération est en cours. Réessayez après sa fin.',
   annulationStructureHorsUcm: 'Architect ne lit pas la déclaration de structure de ce fichier. Rien n’a été annulé.',
   annulationStructureJournalAbsent: 'Aucune structure ne peut être annulée : le journal est absent de ce fichier.',

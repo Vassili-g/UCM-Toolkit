@@ -521,7 +521,7 @@ async function afficherLeSujet(component: ComponentNode | ComponentSetNode, inve
   if (!etat.cible) return;
 
   const page = sujetAffiche?.page ?? figma.currentPage;
-  const scan = () => extractRules(component, page);
+  const scan = () => extractRules(component, page, inventaires);
   const rules = await (inventaires ? inventaires.reglesDeLaPage(page, component, scan) : scan());
 
   // La sélection a pu changer pendant la lecture asynchrone : on abandonne alors.

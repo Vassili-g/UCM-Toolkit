@@ -33,7 +33,7 @@ export function constatDeResultat(index: Index, resultat: Resultat): { titre: st
     case 'type-incompatible':
       return {
         titre: TEXTES.constat['type-incompatible'].titre,
-        detail: TEXTES.constat['type-incompatible'].detail(nom(resultat.variable), resultat.obtenu in TEXTES.types ? TEXTES.types[resultat.obtenu as keyof typeof TEXTES.types] : resultat.obtenu, TEXTES.types[resultat.attendu]),
+        detail: TEXTES.constat['type-incompatible'].detail(nom(resultat.variable), TEXTES.types[resultat.attendu], resultat.obtenu in TEXTES.types ? TEXTES.types[resultat.obtenu as keyof typeof TEXTES.types] : resultat.obtenu),
         action: TEXTES.constat['type-incompatible'].action,
       };
     case 'non-pris-en-charge': {

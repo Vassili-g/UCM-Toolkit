@@ -116,7 +116,7 @@ test('la première rencontre B,A,B garde B,A par id de set et partage les ressou
     assert.equal(dessin.lectures.collections, 1);
     assert.equal(dessin.lectures.variables, 1);
     assert.equal(dessin.lectures.nomsDeVariable, 1, 'l’index des variables se construit une seule fois');
-    assert.equal(dessin.lectures.noms, 3, 'un index de noms et les règles propres aux deux pièces');
+    assert.equal(dessin.lectures.noms, 2, 'un index de noms et un seul parcours des règles pour les deux pièces');
     assert.deepEqual(dessin.lectures.pages, ['pieces']);
     assert.deepEqual([...dessin.lectures.maitres.values()], [1, 1, 1]);
     for (const piece of pieces.values()) {

@@ -88,3 +88,14 @@ test('6.6 200 contrats partageant un blob ne lisent qu’un fichier', async () =
   assert.equal(resultat.parToken['theme.ancien'].length, 200);
   assert.equal(f.appels.total, 2);
 });
+
+test('un listage refusé garde les références rangées : la recherche suivante ne relit aucun contrat', async () => {
+  const { rechercherLesContrats } = await lecteur();
+  const stockage = poste(); const f = forge();
+  await rechercherLesContrats(f.forge, dossier, 'depot-a', stockage);
+  const refusee = forgeEnMemoire({}, [], { total: 0 }, {}, { main: { [dossier]: new ErreurDeForge('quota', 429) } });
+  assert.deepEqual(await rechercherLesContrats(refusee, dossier, 'depot-a', stockage), { etat: 'arretee', cause: 'forge' });
+  const avant = f.appels.total;
+  assert.equal((await rechercherLesContrats(f.forge, dossier, 'depot-a', stockage))?.etat, 'lu');
+  assert.equal(f.appels.total, avant + 1, 'seule la liste se relit');
+});

@@ -1087,9 +1087,10 @@ export function* controlerNommageParEtapes(releve: ReleveDeComposant, catalogue:
               break;
             }
           }
+          // Une valeur couverte par une famille n'a ni C12 ni C13 : les autres variants n'y changent rien.
           if (couverte) {
             dejaCouverte = true;
-            continue;
+            break;
           }
           const noms = candidatsParFamille.get(famille) ?? new Set<string>();
           for (const token of groupe) {
@@ -1100,6 +1101,7 @@ export function* controlerNommageParEtapes(releve: ReleveDeComposant, catalogue:
           }
           if (noms.size) candidatsParFamille.set(famille, noms);
         }
+        if (dejaCouverte) break;
       }
       if (dejaCouverte) continue;
       if (!candidatsParFamille.size) continue;

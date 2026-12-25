@@ -68,6 +68,38 @@ test("la génération suit les chemins du repository et accepte une sortie confi
   }
 });
 
+/** Génère les types de ces contrats, un par dossier, et rend le compte rendu avec le premier fichier écrit. */
+function genererDepuis(contrats) {
+  const racine = mkdtempSync(join(tmpdir(), "ucm-adapter-typescript-"));
+  try {
+    writeFileSync(join(racine, "ucm.config.json"), JSON.stringify({ components: "design" }), "utf8");
+    contrats.forEach((contenu, rang) => {
+      const dossier = join(racine, "design", String(rang));
+      mkdirSync(dossier, { recursive: true });
+      writeFileSync(join(dossier, "Piece.contract.json"), JSON.stringify(contenu), "utf8");
+    });
+    const resultat = genererTypes(racine, { dossierSortie: "generated" });
+    return { resultat, premier: readFileSync(resultat.generes[0].chemin, "utf8") };
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+}
+
+test("un contrat null n'interrompt pas la génération des autres contrats", () => {
+  assert.equal(typesDuContrat(null), null);
+  const { resultat } = genererDepuis([null, contrat()]);
+  assert.deepEqual(resultat.generes.map(({ composant }) => composant), ["Button"]);
+});
+
+test("deux contrats au même identifiant de code : le premier fichier reste et le second se signale", () => {
+  const taille = (...values) => ({ taille: { type: "enum", values } });
+  const { resultat, premier } = genererDepuis([{ name: "Icon Button", props: taille("s", "m") }, { name: "IconButton", props: taille("x", "y") }]);
+  assert.equal(resultat.generes.length, 1);
+  assert.match(premier, /"s" \| "m"/);
+  assert.deepEqual(resultat.omis.map(({ raison }) => raison), ["collision"]);
+  assert.match(rendreGeneration(resultat), /même identifiant de code/);
+});
+
 test("le nom d'un type de prop suit codeIdentifier : accents retirés, bosses de casse coupées", () => {
   const resultat = typesDuContrat({
     name: "Button",

@@ -31,7 +31,7 @@ import { designationDesConstats } from '../tokens/designation';
 import { designationDuStyle } from '../tokens/designationDesCorrections';
 import { ACTION_VOIR, relierUneCarte, type AccesAuTableau } from '../tokens/lienVersLeTableau';
 import { creerHoteDeCartes, type CarteDeSection } from '../virtualisation';
-import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure, carteDuConstatGarde, carteDuConstatIgnore, carteDuRoleIgnore, choixDeLaReponse, creerIntertitre, sEcrit } from './carte';
+import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure, carteDuConstatGarde, carteDuConstatIgnore, carteDuRoleIgnore, choixDeLaReponse, cibleDuChoix, creerIntertitre, sEcrit } from './carte';
 import { GROUPES_DES_CARTES, type ConstatAFaire, type GroupeDeCarte, type GroupeDeConstat } from './lecture';
 import { estUnConstatDeStyle } from './stylesEnDur';
 
@@ -121,8 +121,16 @@ export function monterAFaire(
 ): AFaire {
   let justifications: JustificationsDesIgnores = {};
   let justificationsDesRoles: Readonly<Record<string, string>> = {};
-  /** Les réponses choisies par le designer : un nouveau message ne les efface pas. */
+  /**
+   * Ce que désigne la réponse choisie de chaque constat : un nouveau message ne l'efface pas. Le rang ne se garde pas, car une variable
+   * supprimée décale les réponses ; une réponse qui n'est plus proposée n'est plus choisie.
+   */
   const choisies = new Map<string, string>();
+  const reponseChoisie = (constat: ConstatAFaire): string | undefined => {
+    const cible = choisies.get(constat.id);
+    const rang = cible === undefined ? -1 : constat.choix.findIndex((choix) => cibleDuChoix(choix) === cible);
+    return rang < 0 ? undefined : `r${rang}`;
+  };
   const lignes = Object.fromEntries(GROUPES_DES_CARTES.flatMap((groupe) => (hotes[groupe] === undefined ? [] : [[groupe, creerHoteDeCartes(hotes[groupe], questionsSeules)]]))) as Partial<Record<GroupeDeCarte, ReturnType<typeof creerHoteDeCartes>>>;
   const hoteDesCartesIgnorees = document.createElement('div');
   const ligneDesIgnores = creerHoteDeCartes(hoteDesIgnores);
@@ -156,10 +164,11 @@ export function monterAFaire(
 
   function dessinerLaCarte(constat: ConstatAFaire, question: boolean, origines: (carte: ConstatAFaire) => readonly Constat[]): HTMLElement {
     const montrer = montrerDe(constat, origines);
-    const donnees = carteDeConstatDeStructure(constat, { inactif: figees, question, horsUcm: horsUcm(), choisie: choisies.get(constat.id), voir: montrer.voir, ...(rampe === undefined ? {} : { rampe }) });
+    const donnees = carteDeConstatDeStructure(constat, { inactif: figees, question, horsUcm: horsUcm(), choisie: reponseChoisie(constat), voir: montrer.voir, ...(rampe === undefined ? {} : { rampe }) });
     const gestesDeLaCarte: GestesDeCarte = {
       reponseChoisie: (id) => {
-        choisies.set(constat.id, id);
+        const choix = choixDeLaReponse(constat, id);
+        if (choix) choisies.set(constat.id, cibleDuChoix(choix));
         // Choisir s'ouvre dès qu'une réponse est choisie, sans dessiner la carte de nouveau : la case cochée garde le focus.
         if (!figees) element.querySelectorAll('button').forEach((bouton) => { if (bouton.dataset.action === ACTIONS_DE_STRUCTURE.choisir) bouton.disabled = false; });
       },
@@ -170,7 +179,7 @@ export function monterAFaire(
           for (const membre of constat.constatsDePaire ?? [constat]) garder?.(membre.id);
         }
         else if (id === ACTIONS_DE_STRUCTURE.choisir) {
-          const choix = choixDeLaReponse(constat, choisies.get(constat.id));
+          const choix = choixDeLaReponse(constat, reponseChoisie(constat));
           if (choix?.lien) gestes.repondreAuLien?.(choix.lien.constat, choix.lien.choix);
           else if (choix?.fusion) gestes.fusionner?.(choix.fusion.constat, choix.fusion.garder);
         }

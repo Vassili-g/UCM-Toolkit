@@ -6,7 +6,7 @@
  * de types) et ne juge rien : reconnaître une valeur visuelle revient au kit.
  */
 import { readFileSync, statSync } from "node:fs";
-import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import ts from "typescript";
 
@@ -433,7 +433,7 @@ export function fichiersDuComposant(implementation) {
   const dossier = dirname(racine);
   const dansLeDossier = (chemin) => {
     const chemRelatif = relative(dossier, chemin);
-    return chemRelatif !== "" && !chemRelatif.startsWith("..") && !isAbsolute(chemRelatif);
+    return chemRelatif !== "" && chemRelatif !== ".." && !chemRelatif.startsWith(`..${sep}`) && !isAbsolute(chemRelatif);
   };
   const vus = new Set([cleDeChemin(racine)]);
   const file = [racine];

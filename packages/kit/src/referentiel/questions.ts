@@ -5,7 +5,7 @@ import type { DejaJuge, IndexDuVocabulaire, Lexique, Mots, NomLu, Question, Remp
 import { motConnu } from './mots-connus.js';
 import { collectionUcmReconnue } from './normalisation.js';
 import { detecterBranchesParalleles } from './branches-paralleles.js';
-import { decouperEnTermesAvecUnTermeDeComposant, decouperEnTermesExacts, decouperPourQuestions, distanceUnOuEchange, FRONTIERE_D_UN_SIGLE, opposes, termeAvecSesTirets, termeConnu, termeDeComposant, termeOuFormeConnu, termeSoude, termesADeuxLettres, termesAUneLettre, termesCompose, termesDeDeuxLettresAUneLettre } from './termes-connus.js';
+import { chercheurDeVoisins, decouperEnTermesAvecUnTermeDeComposant, decouperEnTermesExacts, decouperPourQuestions, distanceUnOuEchange, FRONTIERE_D_UN_SIGLE, opposes, termeAvecSesTirets, termeConnu, termeDeComposant, termeOuFormeConnu, termeSoude, termesADeuxLettres, termesAUneLettre, termesCompose, termesDeDeuxLettresAUneLettre } from './termes-connus.js';
 import { ABREVIATIONS, FORMES_D_UN_MEME_MOT, MOTS_DISTINCTS, REGISTRES, SYNONYMES_COURANTS } from './vocabulaire.js';
 
 const TAILLE_D_UN_LOT = 10;
@@ -570,13 +570,14 @@ export function* detecterParEtapes(lexique: Lexique, index: IndexDuVocabulaire, 
 
   // Une faute d'un terme connu (D1, D2) : une lettre, ou deux au-dessus de leur seuil, sans place partagée ni nombre d'emplois minimal, même si le terme manque au fichier.
   const aLire = [...observes.values(), ...[...morceauxObserves.values(), ...nomsDeComposant.values()].filter((morceau) => !observes.has(morceau.mot))];
+  const voisinsObserves = chercheurDeVoisins(observes.keys());
   for (const observe of aLire) {
     yield;
     const mot = observe.mot;
     const longueur = [...mot].length;
     if (longueur < LONGUEUR_MINIMALE_D_UNE_FAUTE_D_UN_MOT_COURT || voulus.has(mot) || termesUcm.has(mot) || !uniquementDesLettres.test(mot)
       || termeOuFormeConnu(mot) || termeDeComposant(mot) || termeSoude(mot) || pluralDeComposant(mot) || !motsApplicables.has(mot)) continue;
-    const aUneLettre = options.sansUcm ? [...observes.keys()].filter(autre => autre !== mot && distanceUnOuEchange(mot, autre)) : termesAUneLettre(mot);
+    const aUneLettre = options.sansUcm ? voisinsObserves(mot) : termesAUneLettre(mot);
     // E16.2 : trois lettres exigent qu'un seul terme du kit soit à une lettre du mot. Une abréviation du kit (`btn`) est déjà écartée par `termeOuFormeConnu`.
     if (longueur === LONGUEUR_MINIMALE_D_UNE_FAUTE_D_UN_MOT_COURT && aUneLettre.length !== 1) continue;
     // E17.1 : un mot de 3 lettres est aussi proche d'un terme de 2 lettres (`bgg` près de `bg`), que l'index des termes de 3 lettres au moins ne voit pas.

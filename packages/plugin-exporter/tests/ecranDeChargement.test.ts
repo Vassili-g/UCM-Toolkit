@@ -51,7 +51,9 @@ test('l’écran est dans le DOM dès l’ouverture, et aucune vue n’est visib
   assert.deepEqual(vuesVisibles(t), []);
 });
 
-test('mode Tokens : l’écran reste jusqu’à la première vue-du-choix, puis cède à la vue Tokens seule, sans attendre le contenu', () => {
+test('mode Tokens : l’écran reste jusqu’à la première vue-du-choix, puis cède à la vue Tokens seule, sans attendre le contenu', (contexte) => {
+  // Une machine chargée dépasse le délai d’apparition : l’horloge figée garde la sortie sans fondu.
+  contexte.mock.timers.enable({ apis: ['Date'], now: 0 });
   const t = monter('tokens');
   t.recevoir(t.reglages(true));
   for (const message of AVANT_LA_VUE) {
@@ -72,7 +74,9 @@ test('mode Tokens : l’écran reste jusqu’à la première vue-du-choix, puis 
   assert.equal(t.app.hasAttribute('data-apparait'), true, 'barre, vue et pied paraissent par le fondu existant');
 });
 
-test('mode Tokens : une vue reçue avant les réglages lève l’écran dès que la fenêtre est montée', () => {
+test('mode Tokens : une vue reçue avant les réglages lève l’écran dès que la fenêtre est montée', (contexte) => {
+  // Une machine chargée dépasse le délai d’apparition : l’horloge figée garde la sortie sans fondu.
+  contexte.mock.timers.enable({ apis: ['Date'], now: 0 });
   const t = monter('tokens');
   for (const message of [...AVANT_LA_VUE, VUE]) t.recevoir(message);
   assert.ok(ecran(t), 'sans réglages, la fenêtre n’est pas montée');
@@ -130,7 +134,9 @@ test('une ouverture plus rapide que le délai de 120 ms ne montre pas l’écran
   }
 });
 
-test('mode Composant : l’écran reste jusqu’au premier message du sujet, puis cède à la vue Composant', () => {
+test('mode Composant : l’écran reste jusqu’au premier message du sujet, puis cède à la vue Composant', (contexte) => {
+  // Une machine chargée dépasse le délai d’apparition : l’horloge figée garde la sortie sans fondu.
+  contexte.mock.timers.enable({ apis: ['Date'], now: 0 });
   const t = monter('composant');
   t.recevoir(t.reglages(true));
   assert.ok(ecran(t), 'les réglages seuls laissent la vue Composant à son état vide provisoire');
@@ -140,7 +146,9 @@ test('mode Composant : l’écran reste jusqu’au premier message du sujet, pui
   assert.deepEqual(vuesVisibles(t), ['composant']);
 });
 
-test('mode Composant : une sélection sans composant (cible vide) lève aussi l’écran', () => {
+test('mode Composant : une sélection sans composant (cible vide) lève aussi l’écran', (contexte) => {
+  // Une machine chargée dépasse le délai d’apparition : l’horloge figée garde la sortie sans fondu.
+  contexte.mock.timers.enable({ apis: ['Date'], now: 0 });
   const t = monter('composant');
   t.recevoir(t.reglages(true));
   assert.ok(ecran(t));
@@ -149,7 +157,9 @@ test('mode Composant : une sélection sans composant (cible vide) lève aussi l�
   assert.deepEqual(vuesVisibles(t), ['composant']);
 });
 
-test('mode Composant : une cible reçue avant les réglages lève l’écran dès que la fenêtre est montée', () => {
+test('mode Composant : une cible reçue avant les réglages lève l’écran dès que la fenêtre est montée', (contexte) => {
+  // Une machine chargée dépasse le délai d’apparition : l’horloge figée garde la sortie sans fondu.
+  contexte.mock.timers.enable({ apis: ['Date'], now: 0 });
   const t = monter('composant');
   t.recevoir(cibleComposant);
   assert.ok(ecran(t));
@@ -158,7 +168,9 @@ test('mode Composant : une cible reçue avant les réglages lève l’écran dè
   assert.deepEqual(vuesVisibles(t), ['composant']);
 });
 
-test('mode Composant : le début d’une analyse (status loading) lève l’écran', () => {
+test('mode Composant : le début d’une analyse (status loading) lève l’écran', (contexte) => {
+  // Une machine chargée dépasse le délai d’apparition : l’horloge figée garde la sortie sans fondu.
+  contexte.mock.timers.enable({ apis: ['Date'], now: 0 });
   const t = monter('composant');
   t.recevoir(t.reglages(true));
   assert.ok(ecran(t));
@@ -166,7 +178,9 @@ test('mode Composant : le début d’une analyse (status loading) lève l’écr
   assertLeveeSansTrace(t, 'après status loading');
 });
 
-test('sans gestion des tokens, l’ouverture en mode Tokens attend la vue Composant, pas une lecture qui ne viendra pas', () => {
+test('sans gestion des tokens, l’ouverture en mode Tokens attend la vue Composant, pas une lecture qui ne viendra pas', (contexte) => {
+  // Une machine chargée dépasse le délai d’apparition : l’horloge figée garde la sortie sans fondu.
+  contexte.mock.timers.enable({ apis: ['Date'], now: 0 });
   const t = monter('tokens');
   t.recevoir(t.reglages(false));
   assert.ok(ecran(t));
@@ -175,7 +189,9 @@ test('sans gestion des tokens, l’ouverture en mode Tokens attend la vue Compos
   assert.deepEqual(vuesVisibles(t), ['composant']);
 });
 
-test('échec : une lecture des tokens qui échoue après les réglages retire l’écran, et la vue Tokens montre l’échec', () => {
+test('échec : une lecture des tokens qui échoue après les réglages retire l’écran, et la vue Tokens montre l’échec', (contexte) => {
+  // Une machine chargée dépasse le délai d’apparition : l’horloge figée garde la sortie sans fondu.
+  contexte.mock.timers.enable({ apis: ['Date'], now: 0 });
   const t = monter('tokens');
   t.recevoir(t.reglages(true));
   assert.ok(ecran(t));
@@ -185,14 +201,18 @@ test('échec : une lecture des tokens qui échoue après les réglages retire l�
   assert.equal(sujetDesTokens(t).hidden, true, 'la carte ne dit plus « Lecture… » : elle porte l’échec');
 });
 
-test('échec : une erreur du sandbox avant les réglages monte la fenêtre et retire l’écran', () => {
+test('échec : une erreur du sandbox avant les réglages monte la fenêtre et retire l’écran', (contexte) => {
+  // Une machine chargée dépasse le délai d’apparition : l’horloge figée garde la sortie sans fondu.
+  contexte.mock.timers.enable({ apis: ['Date'], now: 0 });
   const t = monter('tokens');
   t.recevoir({ type: 'status', state: 'error', text: 'La demande n’a pas abouti.' });
   assertLeveeSansTrace(t, 'après status error sans settings');
   assert.deepEqual(vuesVisibles(t), ['composant'], 'sans réglages, la vue Composant porte le message');
 });
 
-test('échec : des réglages illisibles retirent l’écran', () => {
+test('échec : des réglages illisibles retirent l’écran', (contexte) => {
+  // Une machine chargée dépasse le délai d’apparition : l’horloge figée garde la sortie sans fondu.
+  contexte.mock.timers.enable({ apis: ['Date'], now: 0 });
   const t = monter('tokens');
   assert.ok(ecran(t));
   t.recevoir({ type: 'depots-illisibles', texte: 'Illisible', geste: 'Réparer' });
@@ -200,7 +220,9 @@ test('échec : des réglages illisibles retirent l’écran', () => {
   assert.deepEqual(vuesVisibles(t), ['composant']);
 });
 
-test('échec : une erreur de l’interface avant les réglages retire l’écran', () => {
+test('échec : une erreur de l’interface avant les réglages retire l’écran', (contexte) => {
+  // Une machine chargée dépasse le délai d’apparition : l’horloge figée garde la sortie sans fondu.
+  contexte.mock.timers.enable({ apis: ['Date'], now: 0 });
   const t = monter('tokens');
   t.signalerUneErreur('boom');
   assertLeveeSansTrace(t, 'après l’erreur de la fenêtre');
@@ -214,7 +236,9 @@ test('un statut d’erreur lié à une opération ne compte pas comme un échec 
   assert.ok(ecran(t), 'une opération n’existe pas encore à l’ouverture : seule la lecture lève l’écran');
 });
 
-test('hors ouverture : une relecture, un changement de destination et la réactivation des tokens ne remontrent pas l’écran', () => {
+test('hors ouverture : une relecture, un changement de destination et la réactivation des tokens ne remontrent pas l’écran', (contexte) => {
+  // Une machine chargée dépasse le délai d’apparition : l’horloge figée garde la sortie sans fondu.
+  contexte.mock.timers.enable({ apis: ['Date'], now: 0 });
   const t = monter('tokens');
   t.recevoir(t.reglages(true));
   for (const message of [...AVANT_LA_VUE, VUE, CONTENU]) t.recevoir(message);

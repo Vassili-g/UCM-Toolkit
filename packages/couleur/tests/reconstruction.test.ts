@@ -173,6 +173,21 @@ test('reconstruction : une liste de nuances qui ne correspond pas aux couleurs r
   assert.equal(await reconstruireLesReglages(RECETTE, { ...figee, crans: figee.crans.slice(1) }), null);
 });
 
+for (const [nom, crans, rangs] of [
+  ['trop courte', [100, 500, 900], [1, 5, 9]],
+  ['hors du pas', [10, 20, 30, 40, 50], [1, 3, 5, 7, 9]],
+] as const) {
+  test(`reconstruction : une liste ${nom}, que les palettes libres refusent, rend null sans chercher`, async () => {
+    const entiere = figerLaPalette(RECETTE, tirage(1).palette);
+    const { soft, vivid } = entiere.figees as { soft: { light: string[] }; vivid: { light: string[] } };
+    const garder = ({ light }: { light: string[] }) => ({ light: rangs.map((rang) => light[rang]) });
+    let progressions = 0;
+    const figee: PaletteFigee = { ...entiere, crans, figees: { soft: garder(soft), vivid: garder(vivid) } };
+    assert.equal(await reconstruireLesReglages(RECETTE, figee, { budgetMs: 15000, progression: () => { progressions += 1; } }), null);
+    assert.equal(progressions, 0);
+  });
+}
+
 /** Une palette de la mesure à une intensité, et ses couleurs figées. */
 function figeeUnique(numero: number): { palette: Palette; figee: PaletteFigee } {
   const { palette: tiree } = tirage(numero);

@@ -264,6 +264,16 @@ test("E20 les fichiers d'un composant suivent les imports relatifs dans son doss
   }
 });
 
+test("E20 un fichier du dossier dont le nom commence par deux points est suivi", () => {
+  const racine = fabriquer({ "A/A.ts": 'import { a } from "./..aide";', "A/..aide.ts": "export const a = 1;" });
+  try {
+    const implementation = join(racine, "A", "A.ts");
+    assert.deepEqual(fichiersDuComposant(implementation).fichiers, [implementation, join(racine, "A", "..aide.ts")]);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
 test("E20 un import dont le fichier manque est ignoré", () => {
   const racine = fabriquer({ "A/A.tsx": 'import "./absent";\nimport "./style.css";' });
   try {

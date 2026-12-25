@@ -446,32 +446,49 @@ function relevePropsDeLInterface(noeud, fonction, verificateur, usageInconnuSans
  * premier nom rencontré l'emporte. La fonction d'une pièce porte le nom de
  * l'interface sans son suffixe, dans le fichier qui déclare l'interface.
  */
-function interfacesDeProps(sourceHote, nomHote, programme, verificateur) {
+function interfacesDeProps(sourceHote, nomHote, declarations) {
   const interfaces = {};
-  const sources = [
-    sourceHote,
-    ...programme.getSourceFiles().filter((source) => (
-      source !== sourceHote && !source.isDeclarationFile && !/[\/]node_modules[\/]/.test(source.fileName)
-    )),
-  ];
-  for (const source of sources) {
-    ts.forEachChild(source, (noeud) => {
-      if (!estDeclarationDeProps(noeud)) return;
-      const nom = noeud.name.text;
-      if (nom === nomHote || !nom.endsWith("Props") || nom in interfaces) return;
-      const fonction = trouverFonctionComposant(source, nom.slice(0, -"Props".length));
-      interfaces[nom] = { props: relevePropsDeLInterface(noeud, fonction, verificateur, true), fonctionTrouvee: Boolean(fonction) };
-    });
+  const hote = declarations.filter(({ source }) => source === sourceHote);
+  for (const { source, nom, relever } of [...hote, ...declarations]) {
+    // Une déclaration de l'hôte passe deux fois : la seconde trouve son nom déjà pris.
+    if (nom === nomHote || nom in interfaces || (source !== sourceHote && horsDuProjet(source))) continue;
+    interfaces[nom] = relever();
   }
   return interfaces;
 }
 
+const horsDuProjet = (source) => source.isDeclarationFile || /[\\/]node_modules[\\/]/.test(source.fileName);
+
+/** Les `<Nom>Props` des fichiers du projet et des hôtes. `relever` lit chaque interface une fois, quel que soit le nombre d'hôtes. */
+function declarationsDeProps(programme, verificateur, hotes) {
+  const declarations = [];
+  for (const source of programme.getSourceFiles()) {
+    if (horsDuProjet(source) && !hotes.has(source)) continue;
+    ts.forEachChild(source, (noeud) => {
+      if (!estDeclarationDeProps(noeud) || !noeud.name.text.endsWith("Props")) return;
+      const nom = noeud.name.text;
+      let releve = null;
+      const relever = () => {
+        if (releve === null) {
+          mesuresDeLecture.interfaces += 1;
+          const fonction = trouverFonctionComposant(source, nom.slice(0, -"Props".length));
+          releve = { props: relevePropsDeLInterface(noeud, fonction, verificateur, true), fonctionTrouvee: Boolean(fonction) };
+        }
+        return releve;
+      };
+      declarations.push({ source, nom, relever });
+    });
+  }
+  return declarations;
+}
+
 /**
- * Nombre de programmes TypeScript créés par ce module. Un test de lot le lit
- * pour prouver qu'un appel de `lireApiPublique` n'en crée qu'un seul ; la porte
- * publique ne l'expose pas.
+ * Nombre de programmes TypeScript créés et de `<Nom>Props` relevées par ce
+ * module. Un test de lot les lit pour prouver qu'un appel de `lireApiPublique`
+ * crée un seul programme et relève chaque interface une fois ; la porte publique
+ * ne les expose pas.
  */
-export const mesuresDeLecture = { programmes: 0 };
+export const mesuresDeLecture = { programmes: 0, interfaces: 0 };
 
 /**
  * Relève en un seul programme les API publiques des fichiers qui existent.
@@ -487,6 +504,7 @@ export function lireApiPublique(fichiers, racine, identifiants = new Map(), piec
   mesuresDeLecture.programmes += 1;
   const programme = ts.createProgram(existants, optionsTypeScript(racine));
   const verificateur = programme.getTypeChecker();
+  const declarations = declarationsDeProps(programme, verificateur, new Set(existants.map((fichier) => programme.getSourceFile(fichier))));
 
   for (const fichier of existants) {
     const source = programme.getSourceFile(fichier);
@@ -508,7 +526,7 @@ export function lireApiPublique(fichiers, racine, identifiants = new Map(), piec
       fonctionTrouvee: Boolean(fonction),
       composants,
       piecesIntrouvables: [...piecesIntrouvables].sort(),
-      interfaces: interfacesDeProps(source, attendue, programme, verificateur),
+      interfaces: interfacesDeProps(source, attendue, declarations),
     });
   }
 

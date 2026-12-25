@@ -42,6 +42,7 @@ import {
   ruleTagFromValue,
 } from './rulesModel';
 import type { RuleEntry, RuleTag, RulesResult } from './rulesModel';
+import type { InventairesDeLaDemande } from '../analyse/inventaires';
 import { maitreDe } from './porteeDAnalyse';
 export {
   buildRules,
@@ -496,6 +497,11 @@ function homonymesDe(candidats: readonly SceneNode[], composant: ComponentNode |
 
 export const conseilPourLesReglesDeplacees = "Si ses règles sont déjà écrites sur une autre page, déplacez-les à côté du composant.";
 
+/** `candidatsDeRegles`, avec un seul parcours de la page pour tous les lecteurs d'une demande qui porte ses inventaires. */
+export function candidatsPartages(page: PageNode, inventaires?: Pick<InventairesDeLaDemande, 'candidatsDeLaPage'>): readonly SceneNode[] {
+  return inventaires ? inventaires.candidatsDeLaPage(page, () => candidatsDeRegles(page)) : candidatsDeRegles(page);
+}
+
 /**
  * Point d'entrée : lit le `.componentRules` du composant sélectionné et en tire
  * l'intention + la doc par valeur. `sectionFound` distingue « pas de conteneur »
@@ -508,13 +514,14 @@ export const conseilPourLesReglesDeplacees = "Si ses règles sont déjà écrite
 export async function extractRules(
   componentSet: ComponentNode | ComponentSetNode,
   page: PageNode = figma.currentPage,
+  inventaires?: Pick<InventairesDeLaDemande, 'candidatsDeLaPage'>,
 ): Promise<ExtractedRules> {
   const owner = nomCompacte(componentSet.name);
   const releve = releveVide();
   // On les cherche tous : n'en lire qu'un alors que la page en porte plusieurs
   // ferait disparaître des règles sans que rien ne le dise. Le même parcours
   // relève ce dont l'offre de création a besoin.
-  const candidats = candidatsDeRegles(page);
+  const candidats = candidatsPartages(page, inventaires);
   // Deux composants au nom compacté égal ne partagent pas leur conteneur (Q-F89-7) : aucun ne lit celui qui porte ce nom.
   const homonymes = homonymesDe(candidats, componentSet, owner);
   const containers = candidats.filter((node) => {

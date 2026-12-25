@@ -642,7 +642,7 @@ async function nomsDIconesDesPieces(
     if (!proprietaire || noms.has(proprietaire.id)) continue;
     const page = pageDe(proprietaire);
     if (!page) continue;
-    const scan = () => extractRules(proprietaire, page);
+    const scan = () => extractRules(proprietaire, page, inventaires);
     const regles = await (inventaires ? inventaires.reglesDeLaPage(page, proprietaire, scan) : scan());
     noms.set(proprietaire.id, new Set(regles.iconRules.map((regle) => regle.iconName)));
   }
@@ -678,7 +678,7 @@ async function calculerUnProprietaire(
 
   // Les règles enrichissent l'intention et la documentation, mais ne sont plus
   // une précondition d'export. Leur absence reste visible dans les diagnostics.
-  const scanDesRegles = () => extractRules(componentSet, page);
+  const scanDesRegles = () => extractRules(componentSet, page, inventaires);
   const rules = await (inventaires ? inventaires.reglesDeLaPage(page, componentSet, scanDesRegles) : scanDesRegles());
   const warnings: string[] = [...rules.warnings];
   reporterLocalisations(rules.warnings, warnings);
@@ -792,7 +792,7 @@ async function calculerUnProprietaire(
   const propertySurfaces = await ajouterLesExpositions(surfacesPropres, composed, mainByInstanceId, contexte.dependances, {
     pages: contexte.pages,
     regles: (proprietaire, pageDuProprietaire) => {
-      const scan = () => extractRules(proprietaire, pageDuProprietaire);
+      const scan = () => extractRules(proprietaire, pageDuProprietaire, inventaires);
       return inventaires ? inventaires.reglesDeLaPage(pageDuProprietaire, proprietaire, scan) : scan();
     },
   });

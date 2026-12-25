@@ -231,6 +231,12 @@ function gridSelfAlignment(value: unknown): AlignSelf | null {
   return null;
 }
 
+/** L'étendue d'un enfant de grille sur un axe, `null` quand il tient dans une seule cellule. */
+function etendueDeGrille(enfant: SceneNode, champ: 'gridColumnSpan' | 'gridRowSpan'): number | null {
+  const etendue: unknown = champDuNoeud(enfant, champ);
+  return typeof etendue === 'number' && etendue > 1 ? etendue : null;
+}
+
 /**
  * Place d'un enfant dans la grille de son parent : son étendue et son
  * alignement dans sa cellule.
@@ -241,32 +247,28 @@ function gridSelfAlignment(value: unknown): AlignSelf | null {
  */
 export function gridItemProperties(parent: SceneNode, child: SceneNode): GridPlacement {
   if (!isGridAutoLayout(parent)) return {};
-  const values = asPropertyBag(child);
+  const lire = (champ: string): unknown => champDuNoeud(child, champ);
   const placement: GridPlacement = {};
   const enfants = champDuNoeud(parent, 'children') as readonly SceneNode[] | undefined;
+  // Chaque enfant interroge ses frères : la mémoire de la portée évite de relire toute la grille à chacun.
   const automatique = champDuNoeud(parent, 'gridItemsPositioning') === 'ROW_AUTO_FLOW'
-    && enfants !== undefined && enfants.every((enfant) => {
-      const cellule = asPropertyBag(enfant);
-      return !(typeof cellule.gridColumnSpan === 'number' && cellule.gridColumnSpan > 1)
-        && !(typeof cellule.gridRowSpan === 'number' && cellule.gridRowSpan > 1);
-    });
+    && enfants !== undefined && enfants.every((enfant) => etendueDeGrille(enfant, 'gridColumnSpan') === null
+      && etendueDeGrille(enfant, 'gridRowSpan') === null);
 
   // Les ancres explicites de Figma comptent à partir de 0, celles de CSS à partir de 1.
-  if (!automatique && typeof values.gridColumnAnchorIndex === 'number') {
-    placement.columnStart = values.gridColumnAnchorIndex + 1;
+  if (!automatique) {
+    const colonne = lire('gridColumnAnchorIndex');
+    const ligne = lire('gridRowAnchorIndex');
+    if (typeof colonne === 'number') placement.columnStart = colonne + 1;
+    if (typeof ligne === 'number') placement.rowStart = ligne + 1;
   }
-  if (!automatique && typeof values.gridRowAnchorIndex === 'number') {
-    placement.rowStart = values.gridRowAnchorIndex + 1;
-  }
-  if (typeof values.gridColumnSpan === 'number' && values.gridColumnSpan > 1) {
-    placement.columnSpan = values.gridColumnSpan;
-  }
-  if (typeof values.gridRowSpan === 'number' && values.gridRowSpan > 1) {
-    placement.rowSpan = values.gridRowSpan;
-  }
-  const justify = gridSelfAlignment(values.gridChildHorizontalAlign);
+  const colonnes = etendueDeGrille(child, 'gridColumnSpan');
+  if (colonnes !== null) placement.columnSpan = colonnes;
+  const lignes = etendueDeGrille(child, 'gridRowSpan');
+  if (lignes !== null) placement.rowSpan = lignes;
+  const justify = gridSelfAlignment(lire('gridChildHorizontalAlign'));
   if (justify) placement.justifySelf = justify;
-  const align = gridSelfAlignment(values.gridChildVerticalAlign);
+  const align = gridSelfAlignment(lire('gridChildVerticalAlign'));
   if (align) placement.alignSelf = align;
   return placement;
 }

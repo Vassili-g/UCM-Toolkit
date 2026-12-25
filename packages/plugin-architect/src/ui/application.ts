@@ -178,11 +178,15 @@ function filtresQuiMontrent(etat: Etat, variable: VariableRelevee): Filtres {
 
 export function creerApplication(etat: Etat, branchements: () => Branchements): Application {
   let compteur = 0;
-  let rapportAttendu: { readonly demande: number; readonly auRetour: (capture: string | null) => void; readonly minuterie: ReturnType<typeof setTimeout> } | null = null;
-  /** Une demande de rapport remplace la précédente, dont la minuterie s'arrête ; sans réponse au bout de `delai`, `auRetour` reçoit `null`. */
-  const attendreLeRapport = (demande: number, delai: number, auRetour: (capture: string | null) => void): void => {
-    if (rapportAttendu !== null) clearTimeout(rapportAttendu.minuterie);
-    rapportAttendu = { demande, auRetour, minuterie: setTimeout(() => app.recevoirLeRapport({ type: 'rapport-echoue', demande }), delai) };
+  type Rapport = 'composant' | 'tokens';
+  const rapportsAttendus = new Map<Rapport, { readonly demande: number; readonly auRetour: (capture: string | null) => void; readonly minuterie: ReturnType<typeof setTimeout> }>();
+  /**
+   * Une demande remplace la précédente du même rapport, dont la minuterie s'arrête ; sans réponse au bout de `delai`, `auRetour` reçoit
+   * `null`. Le rapport du composant et celui du mode Tokens s'attendent chacun de leur côté.
+   */
+  const attendreLeRapport = (rapport: Rapport, demande: number, delai: number, auRetour: (capture: string | null) => void): void => {
+    clearTimeout(rapportsAttendus.get(rapport)?.minuterie);
+    rapportsAttendus.set(rapport, { demande, auRetour, minuterie: setTimeout(() => app.recevoirLeRapport({ type: 'rapport-echoue', demande }), delai) });
   };
   const toutes: readonly Zone[] = ['barre', 'arbre', 'table', 'fiche', 'vue', 'pied'];
 
@@ -434,19 +438,20 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
     },
     preparerLeRapport(sujet, auRetour) {
       const demande = app.nouvelleDemande();
-      attendreLeRapport(demande, DELAI_DU_RAPPORT_DU_COMPOSANT_MS, auRetour);
+      attendreLeRapport('composant', demande, DELAI_DU_RAPPORT_DU_COMPOSANT_MS, auRetour);
       versSandbox({ type: 'preparer-le-rapport', demande, sujet });
     },
     preparerLeRapportDeTokens(auRetour) {
       const demande = app.nouvelleDemande();
-      attendreLeRapport(demande, DELAI_DU_RAPPORT_DE_TOKENS_MS, auRetour);
+      attendreLeRapport('tokens', demande, DELAI_DU_RAPPORT_DE_TOKENS_MS, auRetour);
       versSandbox({ type: 'preparer-le-rapport-de-tokens', demande });
     },
     recevoirLeRapport(message) {
-      if (rapportAttendu === null || rapportAttendu.demande !== message.demande) return;
-      const { auRetour, minuterie } = rapportAttendu;
+      const attendu = [...rapportsAttendus].find(([, { demande }]) => demande === message.demande);
+      if (!attendu) return;
+      const [rapport, { auRetour, minuterie }] = attendu;
       clearTimeout(minuterie);
-      rapportAttendu = null;
+      rapportsAttendus.delete(rapport);
       auRetour(message.type === 'rapport-pret' ? message.capture : message.type === 'rapport-de-tokens-pret' ? message.mesures : null);
     },
     basculerLePanneau() {

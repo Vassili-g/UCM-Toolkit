@@ -736,15 +736,17 @@ export async function destinationsDisparues(node: SceneNode): Promise<Destinatio
   let reactions: unknown;
   try { reactions = champDuNoeud(node as SceneNode & Donnees3dDuNoeud, 'reactions'); } catch { return lues; }
   if (!Array.isArray(reactions)) return lues;
-  const variantes = variantesDuJeuDe(node);
   const ids = new Set<string>();
   for (const entree of reactions) {
     const { actions, action } = (entree ?? {}) as { actions?: unknown; action?: unknown };
     for (const a of Array.isArray(actions) ? actions : action ? [action] : []) {
       const { type, navigation, destinationId } = (a ?? {}) as { type?: unknown; navigation?: unknown; destinationId?: unknown };
-      if (type === 'NODE' && navigation === 'CHANGE_TO' && typeof destinationId === 'string' && !variantes?.has(destinationId)) ids.add(destinationId);
+      if (type === 'NODE' && navigation === 'CHANGE_TO' && typeof destinationId === 'string') ids.add(destinationId);
     }
   }
+  // La plupart des calques n'ont aucune interaction : les variantes du jeu ne se lisent que pour une destination à juger.
+  if (ids.size === 0) return lues;
+  for (const variante of variantesDuJeuDe(node) ?? []) ids.delete(variante);
   await Promise.all([...ids].map(async (id) => {
     try { lues.set(id, lectureDeLaDestination(id, await figma.getNodeByIdAsync(id))); } catch { lues.set(id, { id, rendu: 'illisible' }); }
   }));

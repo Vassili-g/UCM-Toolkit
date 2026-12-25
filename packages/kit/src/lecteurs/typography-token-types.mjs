@@ -118,10 +118,11 @@ function parcourirChaine(reference, index) {
  * Renvoie les incohérences entre les champs réellement déclarés d'un text
  * style 4.6 et les types DTCG de leurs références. Une incohérence qui vient
  * d'un mode porte en plus `feuille` et `mode`, et `extension` quand elle vient
- * d'une surcharge.
+ * d'une surcharge. `tokens` est le document, ou l'index que `indexerTokensDtcg`
+ * en a déjà tiré : un repository l'indexe une fois pour tous ses contrats.
  */
 export function erreursTypesTypographiques(contrat, tokens) {
-  const index = indexerTokensDtcg(tokens);
+  const index = tokens instanceof Map ? tokens : indexerTokensDtcg(tokens);
   const erreurs = [];
   const styles = estObjet(contrat?.textStyles) ? contrat.textStyles : {};
 

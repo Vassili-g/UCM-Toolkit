@@ -286,7 +286,6 @@ function rendreAccueil(): void {
   if (lecture.statut === 'en-cours') texte.textContent = etapeDeLaLecture(lecture).texte;
   else if (lecture.statut === 'annulee') texte.textContent = TEXTES.lectureAnnulee;
   else if (lecture.statut === 'echouee') texte.textContent = etat.releve ? TEXTES.donneesAnciennes(heureLisible(etat.releve.luA)) : TEXTES.lectureEchouee(lecture.message);
-  else if (etat.releve && etat.releve.variables.length === 0) texte.textContent = TEXTES.aucuneVariable;
   else texte.textContent = TEXTES.pret;
   parties.push(texte);
   if (lecture.statut !== 'en-cours' && !index) {

@@ -269,3 +269,24 @@ test('une réponse choisie survit à la lecture suivante, et Choisir reste ouver
   assert.deepEqual(banc.racine.querySelectorAll('.carte-constat-reponse input').map(({ checked }) => checked), [false, true, false]);
   assert.equal(comme(banc.racine.querySelectorAll('button').find((bouton) => bouton.dataset.action === ACTIONS_DE_STRUCTURE.choisir)).disabled, false);
 });
+
+test('une réponse choisie suit sa variable quand la liste change, et s’efface avec elle', () => {
+  const candidats = A16.question!.candidats;
+  const avec = (gardes: typeof candidats): ConstatDeMessage => ({ ...A16, question: { ...A16.question!, candidats: gardes } });
+  const banc = monterLaStructure([A16], []);
+  const reponses = () => banc.racine.querySelectorAll('.carte-constat-reponse input');
+  const choisir = () => comme(banc.racine.querySelectorAll('button').find((bouton) => bouton.dataset.action === ACTIONS_DE_STRUCTURE.choisir));
+  const recevoir = (demande: number, constat: ConstatDeMessage) => {
+    banc.structure.demander();
+    banc.structure.recevoir({ type: 'structure', demande, constats: [constat], corrections: [], ignores: { constats: [], roles: [] } });
+  };
+  reponses()[1].checked = true;
+  reponses()[1].dispatchEvent(new Event('change'));
+  recevoir(2, avec(candidats.slice(1)));
+  assert.deepEqual(reponses().map(({ checked }) => checked), candidats.slice(1).map((_, rang) => rang === 0));
+  choisir().clic();
+  assert.equal((banc.envoyes.at(-1) as { choix?: string }).choix, candidats[1].cle, 'le rang 1 désigne maintenant une autre réponse : c’est la variable choisie qui part');
+  recevoir(4, avec([candidats[0], ...candidats.slice(2)]));
+  assert.ok(reponses().every(({ checked }) => !checked));
+  assert.equal(choisir().disabled, true);
+});

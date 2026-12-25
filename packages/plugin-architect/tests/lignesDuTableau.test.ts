@@ -203,3 +203,21 @@ test('dix mille variables et une liste de huit cents : les lignes se calculent v
     app.fermerLaVue();
   }
 });
+
+test('une recherche faite d’espaces garde le dossier ouvert et coupe les noms à ce dossier', () => {
+  const etat = etatInitial();
+  poserReleve(etat, releve());
+  etat.position = { ...etat.position, collection: 'T', groupe: ['theme', 'primary'] };
+  const avant = lignes(etat);
+  etat.position = { ...etat.position, recherche: '  ' };
+  assert.deepEqual(lignes(etat), avant);
+});
+
+test('un arbre que le designer a déplié en entier reste déplié après Actualiser', () => {
+  const etat = etatInitial();
+  poserReleve(etat, releve());
+  assert.ok(etat.replies.size > 0, 'la première lecture replie les groupes');
+  etat.replies.clear();
+  poserReleve(etat, releve(2));
+  assert.equal(etat.replies.size, 0);
+});

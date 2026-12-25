@@ -21,7 +21,7 @@ import { sansSuffixeDePropriete } from '@ucm-kit/core/format';
 import type { ContractProp } from '@ucm-kit/core/format';
 import type { InventairesDeLaDemande } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
 import { normalizePropKey, normalizePropValue } from 'ucm-plugin-socle/src/composant/analyse/proprietesEtEtats';
-import { candidatsDeRegles, extractRules, rulesContainerOwner, textOfLayer } from 'ucm-plugin-socle/src/composant/contract/extractRules';
+import { candidatsPartages, extractRules, rulesContainerOwner, textOfLayer } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { cleDeRegle, ruleTagFromLayerName } from 'ucm-plugin-socle/src/composant/contract/rulesModel';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import { elideContract } from 'ucm-plugin-socle/src/composant/contract/elideNeutrals';
@@ -53,7 +53,7 @@ const reglesDuBloc = (bloc: InstanceNode, tag: string): InstanceNode[] =>
  * Lit le bloc, puis la variante que l'écriture emploierait. Un échec garde le repli ancien kit. Un propriétaire sans prop exposée ne pose
  * ni C105 ni C106 : il ne lit rien. La page et ses sources se lisent une fois pour toutes les pièces qu'elle porte.
  */
-export async function lireLesEditionsDesIcones(interne: ResultatInterne): Promise<ReadonlyMap<string, EditionIcone>> {
+export async function lireLesEditionsDesIcones(interne: ResultatInterne, inventaires?: InventairesDeLaDemande): Promise<ReadonlyMap<string, EditionIcone>> {
   const editions = new Map<string, EditionIcone>();
   const conteneurs = new Map<PageNode, InstanceNode[]>();
   const variantes = new Map<PageNode, Promise<ComponentNode | InstanceNode | undefined>>();
@@ -64,7 +64,7 @@ export async function lireLesEditionsDesIcones(interne: ResultatInterne): Promis
       let page: BaseNode | null = composant;
       while (page && page.type !== 'PAGE') page = page.parent;
       const active = page as PageNode | null ?? figma.currentPage;
-      if (!conteneurs.has(active)) conteneurs.set(active, candidatsDeRegles(active).filter((n): n is InstanceNode => n.type === 'INSTANCE'));
+      if (!conteneurs.has(active)) conteneurs.set(active, candidatsPartages(active, inventaires).filter((n): n is InstanceNode => n.type === 'INSTANCE'));
       const bloc = conteneurs.get(active)!.find((n) => rulesContainerOwner(n) === nomCompacte(composant.name));
       const aLesTailles = (n: ComponentNode | InstanceNode): boolean => [CALQUES_DU_KIT_DE_REGLES.tailleModifiable, CALQUES_DU_KIT_DE_REGLES.tailleStricte].every((nom) => n.findOne((c) => c.name === nom) !== null);
       if (!variantes.has(active)) {
@@ -566,7 +566,7 @@ export async function lireLesRegles(
   inventaires?: InventairesDeLaDemande,
 ): Promise<ReleveDesRegles> {
   const page = pageDe(composant);
-  const scanDesRegles = () => extractRules(composant, page);
+  const scanDesRegles = () => extractRules(composant, page, inventaires);
   const lues = await (inventaires ? inventaires.reglesDeLaPage(page, composant, scanDesRegles) : scanDesRegles());
   const contrat = contratDesReglesDe(surfaceDuMoteur);
   const declarees = clesDeclarees(composant);

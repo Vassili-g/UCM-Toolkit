@@ -148,6 +148,9 @@ function reponseDe(choix: ChoixDeCarte, rang: number, options: OptionsDeConstat)
 /** Une question dont la réponse s'écrit : un lien de palette ou de charte, ou la variable gardée d'un rôle en double. */
 export const sEcrit = (constat: ConstatAFaire): boolean => constat.choix.some(({ lien, fusion }) => lien !== undefined || fusion !== undefined);
 
+/** Ce qu'une réponse désigne, quel que soit son rang : la variable gardée, la palette, ou son texte quand elle ne s'écrit pas d'ici. */
+export const cibleDuChoix = ({ fusion, lien, chemin, libelle }: ChoixDeCarte): string => JSON.stringify([fusion?.garder ?? null, lien?.choix ?? null, fusion || lien ? null : chemin ?? libelle]);
+
 /** La réponse que le designer a choisie : le rang de l'identifiant `r<rang>`. */
 export function choixDeLaReponse(constat: ConstatAFaire, id: string | undefined): ChoixDeCarte | undefined {
   return id === undefined ? undefined : constat.choix[Number(id.slice(1))];

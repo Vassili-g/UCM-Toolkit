@@ -165,7 +165,7 @@ function controlerLesLibrariesInactives(catalogue: CatalogueDeReference): Consta
     return collection.modes.flatMap((mode) => {
       const valeur = variable.valeurs?.[mode.id];
       if (!valeur || !('alias' in valeur)) return [];
-      const cible = catalogue.variables.find(({ cle }) => cle === valeur.alias);
+      const cible = variableParCle(catalogue, valeur.alias);
       const collectionCible = cible && collectionDuCatalogue(catalogue, cible.collection);
       if (!cible || (cible.etat !== 'inaccessible' && collectionCible?.etat !== 'inaccessible')) return [];
       return [constatGenre('C63', `${variable.cle}:${mode.id}:library-inactive`, 'library-inactive', {
@@ -428,7 +428,7 @@ export function* contournementsDuTheme(releve: ReleveDeComposant, catalogue: Cat
       yield;
       const valeur = variable.valeurs?.[mode.id];
       if (!valeur || !('alias' in valeur)) continue;
-      const cible = yield* chercherVariable(catalogue, (entree) => entree.cle === valeur.alias);
+      const cible = variableParCle(catalogue, valeur.alias);
       const collectionCible = cible && collectionParCle(catalogue, cible.collection);
       if (!cible || roleCollection(catalogue, cible) !== 'brands') continue;
       let partieDeMode: string | undefined;
@@ -512,15 +512,5 @@ function variablesDeLaPaletteAuCran(
 function roleCollection(catalogue: CatalogueDeReference, variable: VariableDuCatalogue) { return collectionParCle(catalogue, variable.collection)?.role; }
 function memeEnsemble(gauche: readonly string[], droite: readonly string[]): boolean {
   return gauche.length === droite.length && gauche.every((valeur) => droite.includes(valeur));
-}
-/** Cède toutes les 256 variables parcourues, comme les autres parcours linéaires du catalogue. */
-function* chercherVariable(catalogue: CatalogueDeReference, predicat: (variable: VariableDuCatalogue) => boolean): Generator<void, VariableDuCatalogue | undefined> {
-  let parcourues = 0;
-  for (const variable of catalogue.variables) {
-    parcourues += 1;
-    if (parcourues % 256 === 0) yield;
-    if (predicat(variable)) return variable;
-  }
-  return undefined;
 }
 function collectionDuCatalogue(catalogue: CatalogueDeReference, cle: string) { return collectionParCle(catalogue, cle); }

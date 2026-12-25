@@ -450,14 +450,14 @@ const TOUTES_LES_VARIANTES: ReadonlySet<string> = { has: () => true } as unknown
  * Le résultat du moteur sans `pourLaPublication` et sans les nœuds Figma que `rules.releve` porte. Les doubles de test
  * du moteur n'ont pas de `rules` : ils passent tels quels.
  */
-async function sansPublication(interne: ResultatInterne, releveDuComposant: ReleveDeComposant): Promise<MoteurRetenu> {
+async function sansPublication(interne: ResultatInterne, releveDuComposant: ReleveDeComposant, inventaires?: InventairesDeLaDemande): Promise<MoteurRetenu> {
   const { pourLaPublication, rules, ...reste } = interne;
   if (!rules) return reste as MoteurRetenu;
   const { releve } = rules;
   const couleursDesPieces = anomaliesDesPieces(interne);
   const apercusDesPieces = couleursDeLaPiece(interne, TOUTES_LES_VARIANTES).filter(({ verdict }) => verdict === 'apercu');
   const internes = internesAPoser(interne);
-  return { ...reste, questionsExposees: constatsDesProprietesExposees(interne, releveDuComposant, await lireLesEditionsDesIcones(interne)), ...(couleursDesPieces.length > 0 ? { couleursDesPieces } : {}), ...(apercusDesPieces.length > 0 ? { apercusDesPieces } : {}), ...(internes ? { internesAPoser: internes } : {}), rules: { ...rules, releve: { conteneurDuComposant: releve.conteneurDuComposant, conteneurVierge: idDuNoeud(releve.conteneurVierge), maitreLocal: idDuNoeud(releve.maitreLocal), instanceSource: idDuNoeud(releve.instanceSource) } } };
+  return { ...reste, questionsExposees: constatsDesProprietesExposees(interne, releveDuComposant, await lireLesEditionsDesIcones(interne, inventaires)), ...(couleursDesPieces.length > 0 ? { couleursDesPieces } : {}), ...(apercusDesPieces.length > 0 ? { apercusDesPieces } : {}), ...(internes ? { internesAPoser: internes } : {}), rules: { ...rules, releve: { conteneurDuComposant: releve.conteneurDuComposant, conteneurVierge: idDuNoeud(releve.conteneurVierge), maitreLocal: idDuNoeud(releve.maitreLocal), instanceSource: idDuNoeud(releve.instanceSource) } } };
 }
 
 export type RevisionDAnalyse = RevisionDeTravail<SortiesDeSession, RequetesDeSession>;
@@ -586,7 +586,14 @@ function maitresSuivisParLeJournal(dependances: DependancesDuMoteur | null, page
   );
   const suivis = new Set(maitresSuivis);
   const noeuds = new Set<string>();
-  for (const maitre of dependances.maitres) if (suivis.has(maitre.id)) for (const id of [maitre.id, ...maitre.noeuds]) noeuds.add(id);
+  // Les variants d'un même jeu partagent la même liste de nœuds : elle se parcourt une fois.
+  const listes = new Set<readonly string[]>();
+  for (const maitre of dependances.maitres) {
+    if (!suivis.has(maitre.id)) continue;
+    noeuds.add(maitre.id);
+    listes.add(maitre.noeuds);
+  }
+  for (const liste of listes) for (const id of liste) noeuds.add(id);
   return { maitres: suivis, noeuds };
 }
 
@@ -1473,37 +1480,60 @@ function definitionDuMaitreDistant(maitre: NoeudDeDependance, lire: LecteurDeCha
  */
 export const PROFONDEUR_DES_MAITRES = 8;
 
+/** Ce qu'un maître local, ou son jeu de variants, contient : ses nœuds, leurs liaisons et ses instances imbriquées. */
+interface ContenuDUnMaitre {
+  readonly noeuds: readonly string[];
+  readonly liaisons: readonly unknown[];
+  readonly imbriquees: readonly NoeudDeDependance[];
+}
+
+/** Lit le contenu d'un maître local une fois par lecture des dépendances : les variants d'un même jeu partagent le même parcours. */
+function contenuDuMaitre(racine: NoeudDeDependance, lire: LecteurDeChamp, contenus: Map<unknown, ContenuDUnMaitre>): ContenuDUnMaitre & { readonly dejaLu: boolean } {
+  const deja = contenus.get(racine.id);
+  if (deja) return { ...deja, dejaLu: true };
+  const noeuds: string[] = [];
+  const liaisons: unknown[] = [];
+  const imbriquees: NoeudDeDependance[] = [];
+  for (const noeud of [racine, ...(racine.findAll?.(() => true) ?? [])]) {
+    if (typeof noeud.id === 'string') {
+      noeuds.push(noeud.id);
+      liaisons.push(valeurSimple(lire(noeud, 'boundVariables')));
+    }
+    if (noeud !== racine && lire(noeud, 'type') === 'INSTANCE') imbriquees.push(noeud);
+  }
+  const contenu: ContenuDUnMaitre = { noeuds, liaisons, imbriquees };
+  if (typeof racine.id === 'string') contenus.set(racine.id, contenu);
+  return { ...contenu, dejaLu: false };
+}
+
 /**
  * Le maître d'une instance tel que le moteur le lira, avec les instances qu'il contient (son jeu compris) ; `null` quand
- * il ne se lit pas. Un maître distant ou d'origine inconnue n'est pas parcouru.
+ * il ne se lit pas. Un maître distant ou d'origine inconnue n'est pas parcouru. `imbriquees` est vide quand un autre variant du
+ * même jeu a déjà rendu ces instances.
  */
-async function decrireLeMaitre(maitre: NoeudDeDependance, inventaires?: InventairesDeLaDemande): Promise<{ readonly maitre: Omit<MaitreDeDependance, 'instances'>; readonly imbriquees: readonly NoeudDeDependance[] } | null> {
+async function decrireLeMaitre(maitre: NoeudDeDependance, contenus: Map<unknown, ContenuDUnMaitre>, inventaires?: InventairesDeLaDemande): Promise<{ readonly maitre: Omit<MaitreDeDependance, 'instances'>; readonly imbriquees: readonly NoeudDeDependance[] } | null> {
   try {
     if (typeof maitre.id !== 'string') return null;
     const lire = inventaires?.champs ?? lectureNative;
     const remoteLu = lire(maitre, 'remote');
     const remote = typeof remoteLu === 'boolean' ? remoteLu : null;
     const pageId = pageDuNoeud<{ readonly id?: unknown } | null>(maitre as { type?: string; parent?: unknown }, null)?.id;
-    const noeuds: string[] = [];
-    const liaisons: unknown[] = [];
-    const imbriquees: NoeudDeDependance[] = [];
+    let contenu: ContenuDUnMaitre & { readonly dejaLu: boolean } = { noeuds: [], liaisons: [], imbriquees: [], dejaLu: false };
     let noms: readonly string[] | null = null;
     if (remote === false) {
       // Un variant se lit avec son jeu : le moteur en lit les propriétés et les autres variants.
       const parent = lire<NoeudDeDependance | null | undefined>(maitre, 'parent');
       const racine = lire(maitre, 'type') === 'COMPONENT' && parent?.type === 'COMPONENT_SET' ? parent : maitre;
-      for (const noeud of [racine, ...(racine.findAll?.(() => true) ?? [])]) {
-        if (typeof noeud.id === 'string') {
-          noeuds.push(noeud.id);
-          liaisons.push(valeurSimple(lire(noeud, 'boundVariables')));
-        }
-        if (noeud !== racine && lire(noeud, 'type') === 'INSTANCE') imbriquees.push(noeud);
-      }
+      contenu = contenuDuMaitre(racine, lire, contenus);
       const page = pageDuNoeud<PageNode | null>(maitre as { type?: string; parent?: unknown }, null);
       if (page) noms = [...(inventaires ? inventaires.nomsDeLaPage(page, () => nomsDeLaPage(page)) : nomsDeLaPage(page))];
     }
     const definition = remote === true ? definitionDuMaitreDistant(maitre, lire) : null;
-    return { maitre: { id: maitre.id, remote, page: typeof pageId === 'string' ? pageId : null, noeuds, instancesImbriquees: imbriquees.length, nomsDeLaPage: noms, liaisons, definition }, imbriquees };
+    const { noeuds, liaisons, imbriquees, dejaLu } = contenu;
+    return {
+      maitre: { id: maitre.id, remote, page: typeof pageId === 'string' ? pageId : null, noeuds, instancesImbriquees: imbriquees.length, nomsDeLaPage: noms, liaisons, definition },
+      imbriquees: dejaLu ? [] : imbriquees,
+    };
   } catch {
     return null;
   }
@@ -1565,7 +1595,7 @@ function reglesSansNoeuds(regles: ExtractedRules): unknown {
 export async function dependancesDeFigma(sujet: SujetAAnalyser, { figma }: Contexte, inventaires?: InventairesDeLaDemande, cooperation?: ContexteCooperatif): Promise<DependancesDuMoteur> {
   const composant = sujet.noeud as unknown as ComponentSetNode;
   const page = pageDuNoeud(sujet.noeud, figma.currentPage);
-  const scanDesRegles = () => extractRules(composant, page);
+  const scanDesRegles = () => extractRules(composant, page, inventaires);
   const lireLesCollections = () => figma.variables.getLocalVariableCollectionsAsync();
   const lireLesVariables = () => figma.variables.getLocalVariablesAsync();
   const [regles, collections, variables] = await Promise.all([
@@ -1597,6 +1627,7 @@ export async function dependancesDeFigma(sujet: SujetAAnalyser, { figma }: Conte
     styles.push({ id, definition: definitions.get(id) });
   }
   const lus = new Map<string, { maitre: Omit<MaitreDeDependance, 'instances'>; instances: number }>();
+  const contenus = new Map<unknown, ContenuDUnMaitre>();
   // Le maître lu de chaque instance parcourue, et les instances dont le maître est distant : leurs calques se relisent.
   const maitreLu = new Map<unknown, string>();
   const instancesDistantes: NoeudDeDependance[] = [];
@@ -1617,7 +1648,7 @@ export async function dependancesDeFigma(sujet: SujetAAnalyser, { figma }: Conte
       deja.instances += 1;
       continue;
     }
-    const decrit = await decrireLeMaitre(natif, inventaires);
+    const decrit = await decrireLeMaitre(natif, contenus, inventaires);
     if (!decrit) continue;
     lus.set(id, { maitre: decrit.maitre, instances: 1 });
     sousLesMaitres.push(...decrit.imbriquees);
@@ -1635,7 +1666,7 @@ export async function dependancesDeFigma(sujet: SujetAAnalyser, { figma }: Conte
       }
       noterLeMaitre(instance, natif);
       if (lus.has(id)) continue;
-      const decrit = await decrireLeMaitre(natif, inventaires);
+      const decrit = await decrireLeMaitre(natif, contenus, inventaires);
       if (!decrit) {
         imbriqueesNonLues += 1;
         continue;
@@ -1689,7 +1720,7 @@ function noterLesAlias(valeur: unknown, vers: Set<string>): void {
  */
 export async function variablesDesDependances(dependances: DependancesDuMoteur, { figma }: Contexte, inventaires?: InventairesDeLaDemande, jeton?: JetonDAnnulation): Promise<DependancesDuMoteur> {
   const alias = new Set<string>();
-  for (const { liaisons } of dependances.maitres) noterLesAlias(liaisons, alias);
+  for (const liaisons of new Set(dependances.maitres.map((maitre) => maitre.liaisons))) noterLesAlias(liaisons, alias);
   const rangDesLiaisons = 2 + CHAMPS_SOUS_UNE_INSTANCE.indexOf('boundVariables');
   for (const calque of dependances.calquesDesInstancesDistantes) noterLesAlias(calque[rangDesLiaisons], alias);
   for (const { definition } of dependances.styles) noterLesAlias(definition, alias);
@@ -2612,7 +2643,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     } else {
       const resultat = moteurEnCours ? reprendre(await moteurEnCours) : await lancerLeMoteur('attente');
       if (resultat.etat === 'annulee' || jeton.leve) return rendre('annulee', [], null);
-      moteur = await sansPublication(resultat.interne, releve);
+      moteur = await sansPublication(resultat.interne, releve, inventaires);
       phase('regles');
       if (moteur.couverture.etat === 'complete') {
         const lues = await lireLesReglesDe(resultat.interne);

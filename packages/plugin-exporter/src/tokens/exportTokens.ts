@@ -2268,16 +2268,16 @@ function modesPerdus(
   }
   // Les références publiées peuvent propager la perte d'une feuille dont le mode par défaut diffère du leur.
   for (const ecarts of ecartsParContexte.values()) {
+    const rangsParChemin = new Map<string, number[]>();
+    ecarts.forEach(({ chemin }, rang) => rangsParChemin.set(chemin, [...rangsParChemin.get(chemin) ?? [], rang]));
     for (const ecart of ecarts) {
+      // Les causes gardent l'ordre des écarts : il décide l'ordre des pertes montrées.
+      const causes = [...ecart.dependances].flatMap((chemin) => rangsParChemin.get(chemin) ?? []).sort((a, b) => a - b).map((rang) => ecarts[rang]);
       const collections = new Set(ecart.collections);
-      for (const cause of ecarts) {
-        if (ecart.dependances.has(cause.chemin)) cause.collections.forEach((collectionId) => collections.add(collectionId));
-      }
+      for (const cause of causes) cause.collections.forEach((collectionId) => collections.add(collectionId));
       for (const collectionId of collections) {
         const cibles = new Set(ecart.cibles.get(collectionId));
-        for (const cause of ecarts) {
-          if (ecart.dependances.has(cause.chemin)) cause.cibles.get(collectionId)?.forEach((cible) => cibles.add(cible));
-        }
+        for (const cause of causes) cause.cibles.get(collectionId)?.forEach((cible) => cibles.add(cible));
         noter(ecart.variable, collectionId, ecart.mode, cibles);
       }
     }

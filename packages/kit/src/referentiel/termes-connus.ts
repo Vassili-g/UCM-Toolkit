@@ -83,6 +83,29 @@ function retraits(mot: string, fois: number): Set<string> {
   return tous;
 }
 
+/**
+ * Le chercheur des voisins d'un mot (`distanceUnOuEchange`) parmi `mots`, rendus dans l'ordre de la liste, sans le mot lui-même. Deux
+ * voisins partagent un mot auquel il manque une lettre au plus : seuls ceux qui en partagent un se comparent. L'index se construit à la
+ * première recherche.
+ */
+export function chercheurDeVoisins(mots: Iterable<string>): (mot: string) => string[] {
+  let liste: readonly string[] = [];
+  let index: Map<string, number[]> | undefined;
+  return (mot) => {
+    if (!index) {
+      index = new Map();
+      liste = [...mots];
+      for (const [rang, connu] of liste.entries()) for (const retrait of retraits(connu, 1)) {
+        const rangs = index.get(retrait);
+        if (rangs) rangs.push(rang); else index.set(retrait, [rang]);
+      }
+    }
+    const rangs = new Set<number>();
+    for (const retrait of retraits(mot, 1)) for (const rang of index.get(retrait) ?? []) rangs.add(rang);
+    return [...rangs].sort((a, b) => a - b).map((rang) => liste[rang]).filter((autre) => autre !== mot && distanceUnOuEchange(mot, autre));
+  };
+}
+
 type IndexDesRetraits = Map<string, string[]>;
 const indexDesRetraits = new Map<number, IndexDesRetraits>();
 /** Les termes des registres de composant (`padding`, `width`, `height`, `gap`) ne servent pas au découpage, mais une faute les vise (E-04). */

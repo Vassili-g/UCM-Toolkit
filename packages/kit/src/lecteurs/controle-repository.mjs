@@ -193,7 +193,7 @@ function analyser(chemin, contexte, erreursGraphe = []) {
     avertissements: avertissementsCorrigeables(contrat),
     parite,
     manquants: referencesAbsentes(citees, tokensExistants),
-    typesTypographiques: erreursTypesTypographiques(contrat, tokensDtcg),
+    typesTypographiques: erreursTypesTypographiques(contrat, tokensExistants),
     // Les couleurs sous leur seuil de contraste contre leur fond, dans tout `tokens.json`.
     contrastes: constatsDesContrastes(contrat, tokensDtcg),
     total: citees.size,
@@ -1504,9 +1504,10 @@ export function controlerRepository(racine, {
   let apiPublique;
   // Les pièces du contrat ne sont pas des dépendances du code : l'adaptateur
   // reçoit leurs identifiants pour les déplier au lieu de les compter.
+  const contratParChemin = new Map(documents.map(({ chemin, contrat }) => [chemin, contrat]));
   const pieces = new Map(contrats.map((chemin, rang) => [
     implementations[rang],
-    Object.keys(documents.find((document) => document.chemin === chemin)?.contrat?.pieces ?? {}),
+    Object.keys(contratParChemin.get(chemin)?.pieces ?? {}),
   ]));
   // L'adaptateur dit lui-même ce qui lui manque (un `tsconfig.json` absent, par exemple) : le rapport reprend sa phrase.
   let raisonAdaptateur = null;
@@ -1532,7 +1533,7 @@ export function controlerRepository(racine, {
   // et le verdict couvrent alors les mêmes écarts.
   const derogations = lireDerogationsDuDepot(racine);
   const lecteur = adaptateur.lecteurDuCode;
-  const documentsDuCode = contrats.map((chemin) => ({ chemin, contrat: documents.find((document) => document.chemin === chemin)?.contrat ?? null }));
+  const documentsDuCode = contrats.map((chemin) => ({ chemin, contrat: contratParChemin.get(chemin) ?? null }));
   const entreeDuJuge = {
     racine: resolve(racine),
     configuration,

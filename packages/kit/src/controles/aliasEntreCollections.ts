@@ -250,10 +250,48 @@ function intermediaires(catalogue: CatalogueDeReference, variable: VariableDuCat
   });
 }
 
+/** Ce qu'un contrôle lit de tout le catalogue pour juger une variable : chaque index se construit une fois, pas une fois par variable. */
+interface PreuvesDUsage {
+  readonly variables: readonly VariableDuCatalogue[];
+  readonly nombre: number;
+  /** Par collection puis par variable visée : les variables de la collection qui la citent dans un mode. */
+  readonly citations: Map<string, Map<string, Set<string>>>;
+  /** Par collections cibles puis par dossier : les variables dont chaque mode vise une cible. */
+  readonly enRegle: Map<string, Map<string, Set<string>>>;
+}
+const preuvesMemorisees = new WeakMap<CatalogueDeReference, PreuvesDUsage>();
+
+function preuvesDUsage(catalogue: CatalogueDeReference): PreuvesDUsage {
+  const { variables } = catalogue;
+  const connues = preuvesMemorisees.get(catalogue);
+  if (connues && connues.variables === variables && connues.nombre === variables.length) return connues;
+  const preuves: PreuvesDUsage = { variables, nombre: variables.length, citations: new Map(), enRegle: new Map() };
+  preuvesMemorisees.set(catalogue, preuves);
+  return preuves;
+}
+
+function ranger(index: Map<string, Set<string>>, cle: string, variable: string): void {
+  const rangees = index.get(cle);
+  if (rangees) rangees.add(variable); else index.set(cle, new Set([variable]));
+}
+
+/** Vrai quand une autre variable que `cle` est rangée. */
+const uneAutre = (rangees: ReadonlySet<string> | undefined, cle: string): boolean => rangees !== undefined && (rangees.size > 1 || !rangees.has(cle));
+
 /** Les alias du constat et ceux des autres collections ne prouvent aucun usage dans la source. */
 function candidatesDejaCitees(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, candidats: readonly VariableDuCatalogue[]): VariableDuCatalogue[] {
-  return candidats.filter(c => catalogue.variables.some(v => v.etat === 'presente' && v.collection === variable.collection && v.cle !== variable.cle &&
-    Object.values(v.valeurs ?? {}).some(e => 'alias' in e && e.alias === c.cle)));
+  const { citations } = preuvesDUsage(catalogue);
+  let deLaCollection = citations.get(variable.collection);
+  if (!deLaCollection) {
+    deLaCollection = new Map();
+    for (const v of catalogue.variables) {
+      if (v.etat !== 'presente' || v.collection !== variable.collection) continue;
+      for (const e of Object.values(v.valeurs ?? {})) if ('alias' in e) ranger(deLaCollection, e.alias, v.cle);
+    }
+    citations.set(variable.collection, deLaCollection);
+  }
+  const lues = deLaCollection;
+  return candidats.filter(c => uneAutre(lues.get(c.cle), variable.cle));
 }
 
 /**
@@ -267,9 +305,19 @@ function usageNonProuve(variable: VariableDuCatalogue, cibles: readonly Variable
 
 /** Le dossier est le parent complet de la variable ; une voisine sans valeur dans un mode ne prouve pas la règle. */
 function aUneVoisineEnRegle(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, cibles: ReadonlySet<string>): boolean {
-  const dossier = (v: VariableDuCatalogue) => v.nom.split('/').slice(0, -1).join('/');
-  return catalogue.variables.some(v => v.etat === 'presente' && v.cle !== variable.cle && v.collection === variable.collection && dossier(v) === dossier(variable) &&
-    collectionParCle(catalogue, v.collection)!.modes.every(m => visee(catalogue, v, m.id, cibles)));
+  const dossier = (v: VariableDuCatalogue) => JSON.stringify([v.collection, ...v.nom.split('/').slice(0, -1)]);
+  const { enRegle } = preuvesDUsage(catalogue);
+  const cle = JSON.stringify([variable.collection, ...[...cibles].sort()]);
+  let parDossier = enRegle.get(cle);
+  if (!parDossier) {
+    parDossier = new Map();
+    const { modes } = collectionParCle(catalogue, variable.collection)!;
+    for (const v of catalogue.variables) {
+      if (v.etat === 'presente' && v.collection === variable.collection && modes.every(m => visee(catalogue, v, m.id, cibles))) ranger(parDossier, dossier(v), v.cle);
+    }
+    enRegle.set(cle, parDossier);
+  }
+  return uneAutre(parDossier.get(dossier(variable)), variable.cle);
 }
 
 /** Le détail du constat partage la lecture des modes avec le compte et conserve les candidats du premier passage. */
@@ -402,6 +450,8 @@ const modeAssocieAuDossier = (modes: CollectionDuCatalogue['modes'], dossier: st
  */
 export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regles: readonly RegleDAlias[], paires: readonly ChoixDePaire[] = []): Constat[] {
   if (catalogue.architecture !== 'libre') return [];
+  // Les valeurs du catalogue ont pu changer depuis le dernier contrôle : les preuves d'usage se relisent.
+  preuvesMemorisees.delete(catalogue);
   const constats: Constat[] = [];
   for (const regle of regrouperLesReglesDAlias(regles)) {
     const { cibles, variablesDeLaCible, variables, partielle, dossiers } = preparerLaRegle(catalogue, regle);

@@ -205,6 +205,7 @@ export function retirerLeReleveProvisoire(etat: Etat): void {
  * inspecté quand ils existent encore ; sinon elle ouvre la première collection.
  */
 export function poserReleve(etat: Etat, releve: Releve, original = true): void {
+  const arbreDejaMontre = etat.arbres.some(({ enfants }) => enfants.length > 0);
   etat.releve = releve;
   if (original) etat.releveOriginal = releve;
   const index = indexer(releve);
@@ -216,7 +217,7 @@ export function poserReleve(etat: Etat, releve: Releve, original = true): void {
   relireLaPosition(etat, index);
   const { collection } = etat.position;
   // À la première lecture, l'arbre montre les collections et les groupes de premier niveau de la collection ouverte.
-  if (etat.replies.size === 0) {
+  if (!arbreDejaMontre && etat.replies.size === 0) {
     for (const arbre of etat.arbres) {
       if (arbre.collection !== collection) etat.replies.add(arbre.cle);
       for (const enfant of arbre.enfants) etat.replies.add(enfant.cle);

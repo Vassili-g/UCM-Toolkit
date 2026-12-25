@@ -388,7 +388,8 @@ function jugerDirective(directive) {
 // ─── Les fichiers et les composants ───────────────────────────────────────
 
 const enSlash = (chemin) => chemin.split(sep).join("/");
-const memeChemin = (gauche, droite) => relative(gauche, droite) === "";
+/** Deux écritures d'un même fichier ont la même clé : Windows ignore la casse d'un chemin. */
+const cleDeChemin = (chemin) => (sep === "\\" ? resolve(chemin).toLowerCase() : resolve(chemin));
 const lireEnUtf8 = (chemin) => readFileSync(chemin, "utf8");
 
 const limite = (code, composant, faits = {}) => ({ code, composant, message: messageDeLaLimite(code, faits), faits });
@@ -427,6 +428,24 @@ function fichiersDuComposant(implementation, { lecteur, extensions, cache }) {
   return fichiers;
 }
 
+/** Les composants que chaque fichier sert, par clé de chemin. Le cache garde la table tant que la liste de documents est la même. */
+function composantsParFichier({ racine, configuration, documents, lecteur, extensions, cache }) {
+  const connue = cache.get("composants-par-fichier");
+  if (connue?.documents === documents) return connue.table;
+  const table = new Map();
+  for (const document of documents) {
+    const implementation = resolve(racine, cheminImplementation(document.chemin, configuration.implementation));
+    const fichiers = fichiersDuComposant(implementation, { lecteur, extensions, cache });
+    const membre = { ...document, id: identifiantDuContrat(document.chemin), implementation, fichiers };
+    for (const cle of new Set(fichiers.map(cleDeChemin))) {
+      const membres = table.get(cle);
+      if (membres) membres.push(membre); else table.set(cle, [membre]);
+    }
+  }
+  cache.set("composants-par-fichier", { documents, table });
+  return table;
+}
+
 /**
  * Juge un fichier avec les données déjà lues.
  *
@@ -455,18 +474,12 @@ function preparerControleDepuis(fichier, options = {}) {
   let relatif = null;
   try {
     const absolu = resolve(racine, fichier);
-    const chemin = relative(racine, absolu);
-    if (chemin === "" || chemin.startsWith("..") || isAbsolute(chemin)) return { racine, fichier: null, composants: [], limites, constats: [] };
-    relatif = enSlash(chemin);
+    const chemin = enSlash(relative(racine, absolu));
+    if (chemin === "" || chemin === ".." || chemin.startsWith("../") || isAbsolute(chemin)) return { racine, fichier: null, composants: [], limites, constats: [] };
+    relatif = chemin;
 
     const extensions = (lecteur?.extensions ?? []).map((extension) => extension.toLowerCase());
-    const membres = [];
-    for (const document of documents) {
-      const implementation = resolve(racine, cheminImplementation(document.chemin, configuration.implementation));
-      const fichiers = fichiersDuComposant(implementation, { lecteur, extensions, cache });
-      if (!fichiers.some((candidat) => memeChemin(candidat, absolu))) continue;
-      membres.push({ ...document, id: identifiantDuContrat(document.chemin), implementation, fichiers });
-    }
+    const membres = [...(composantsParFichier({ racine, configuration, documents, lecteur, extensions, cache }).get(cleDeChemin(absolu)) ?? [])];
     if (membres.length === 0) return { racine, fichier: relatif, composants: [], limites, constats: [] };
     membres.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const composants = [...new Set(membres.map((membre) => membre.id))];
@@ -494,7 +507,7 @@ function preparerControleDepuis(fichier, options = {}) {
       limites.push(limite("lecture-incomplete", null, { erreurs: releve.lecture.erreurs }));
     }
 
-    const partagent = membres.filter((membre) => memeChemin(membre.implementation, absolu));
+    const partagent = membres.filter((membre) => cleDeChemin(membre.implementation) === cleDeChemin(absolu));
     const multiples = partagent.length > 1;
     if (multiples) limites.push(limite("contrats-multiples", null, { composants: [...new Set(partagent.map((membre) => membre.id))] }));
     if (composants.length > 1 && !(multiples && partagent.length === membres.length)) limites.push(limite("fichier-partage", null, { composants }));
@@ -522,7 +535,7 @@ function preparerControleDepuis(fichier, options = {}) {
 
       const variables = new Set(releve.variables ?? []);
       for (const autre of membre.fichiers) {
-        if (memeChemin(autre, absolu)) continue;
+        if (cleDeChemin(autre) === cleDeChemin(absolu)) continue;
         for (const variable of relever(autre, { lecteur, lire, cache })?.variables ?? []) variables.add(variable);
       }
       const contexte = creerContexteDuJuge({ tokens, contrat, variables });

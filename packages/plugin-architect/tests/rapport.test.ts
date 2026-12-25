@@ -555,3 +555,16 @@ test('le lecteur du catalogue gardé rend null sans lecture, et un catalogue pé
   oublierLaLectureGardee();
   assert.equal(catalogueDeLaDerniereLectureLibre(), null);
 });
+
+test('le rapport du composant et celui du mode Tokens s’attendent chacun de leur côté', () => {
+  const envoyes: { pluginMessage: { type: string; demande: number } }[] = [];
+  (globalThis as { parent?: unknown }).parent = { postMessage: (message: never) => envoyes.push(message) };
+  const app = creerApplication({} as never, () => ({}) as never);
+  const retours: string[] = [];
+  app.preparerLeRapport('Alert', (capture) => retours.push(`composant ${capture}`));
+  app.preparerLeRapportDeTokens((mesures) => retours.push(`tokens ${mesures}`));
+  const [composant, tokens] = envoyes.map(({ pluginMessage }) => pluginMessage.demande);
+  app.recevoirLeRapport({ type: 'rapport-pret', demande: composant, capture: '{}' });
+  app.recevoirLeRapport({ type: 'rapport-echoue', demande: tokens });
+  assert.deepEqual(retours, ['composant {}', 'tokens null']);
+});

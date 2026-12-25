@@ -89,6 +89,11 @@ export interface InventairesDeLaDemande {
   /** Les noms de composant que `page` écrit, une lecture par page et par demande ; sans identifiant de page, chaque appel lit. */
   nomsDeLaPage<T>(page: { readonly id?: unknown }, lire: () => T): T;
   /**
+   * Les nœuds de `page` où les règles se cherchent (`candidatsDeRegles`), un parcours par page et par demande : l'hôte, ses pièces
+   * et la lecture des choix d'icônes cherchent leur conteneur dans la même page. Sans identifiant de page, chaque appel lit.
+   */
+  candidatsDeLaPage<T>(page: { readonly id?: unknown }, lire: () => T): T;
+  /**
    * Le nœud que `getNodeByIdAsync` rend pour `id`, une lecture par identifiant et par demande, refus compris : la prélecture
    * du relevé d'Architect demande en avance les cibles de surcharges que le relevé demandera ensuite. Le nœud rendu se lit
    * en direct ; un changement du document pendant la demande la périme déjà.
@@ -110,6 +115,7 @@ export interface OptionsDesInventaires {
 export function creerInventairesDeLaDemande(options: OptionsDesInventaires = {}): InventairesDeLaDemande {
   const lues = new Map<string, Promise<unknown>>();
   const nomsParPage = new Map<string, () => unknown>();
+  const candidatsParPage = new Map<string, () => unknown>();
   const noeuds = new Map<string, Promise<unknown>>();
 
   const unefois = <T>(cle: string, lire: () => Promise<T>): Promise<T> => {
@@ -121,6 +127,28 @@ export function creerInventairesDeLaDemande(options: OptionsDesInventaires = {})
     const lecture = lire();
     lues.set(cle, lecture);
     return lecture;
+  };
+
+  /** Une lecture synchrone par page. Une lecture qui lève lève pour tous les lecteurs de la page, comme un refus des autres inventaires. */
+  const unefoisParPage = <T>(rangees: Map<string, () => unknown>, page: { readonly id?: unknown }, lire: () => T): T => {
+    if (typeof page.id !== 'string') return lire();
+    const deja = rangees.get(page.id);
+    if (deja) {
+      compter('inventairesReutilises');
+      return deja() as T;
+    }
+    let issue: { readonly lu: T } | { readonly erreur: unknown };
+    try {
+      issue = { lu: lire() };
+    } catch (erreur) {
+      issue = { erreur };
+    }
+    const rendre = (): T => {
+      if ('erreur' in issue) throw issue.erreur;
+      return issue.lu;
+    };
+    rangees.set(page.id, rendre);
+    return rendre();
   };
 
   return {
@@ -137,27 +165,8 @@ export function creerInventairesDeLaDemande(options: OptionsDesInventaires = {})
       }
       return lecture;
     },
-    nomsDeLaPage: <T>(page: { readonly id?: unknown }, lire: () => T): T => {
-      if (typeof page.id !== 'string') return lire();
-      const deja = nomsParPage.get(page.id);
-      if (deja) {
-        compter('inventairesReutilises');
-        return deja() as T;
-      }
-      // Une lecture qui lève lève pour tous les lecteurs de la page, comme un refus des autres inventaires.
-      let issue: { readonly lu: T } | { readonly erreur: unknown };
-      try {
-        issue = { lu: lire() };
-      } catch (erreur) {
-        issue = { erreur };
-      }
-      const rendre = (): T => {
-        if ('erreur' in issue) throw issue.erreur;
-        return issue.lu;
-      };
-      nomsParPage.set(page.id, rendre);
-      return rendre();
-    },
+    nomsDeLaPage: (page, lire) => unefoisParPage(nomsParPage, page, lire),
+    candidatsDeLaPage: (page, lire) => unefoisParPage(candidatsParPage, page, lire),
     ressources: options.ressources ? creerMemoireDeRessources(options.ressources) : undefined,
     champs: creerMemoireDeChamps(),
     pagesDeLaDemande: new Map(),

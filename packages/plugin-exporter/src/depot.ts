@@ -32,6 +32,7 @@ import type { ReglageDeSortie } from '@ucm-kit/core/lecteurs/navigateur';
 
 import { TEXTES } from './ui/textes';
 import { catalogueDepuisTokens } from '@ucm-kit/core/controles';
+import { executerAuPlus } from 'ucm-plugin-socle/src/composant/analyse/limiteur';
 import { texteDuType } from 'ucm-plugin-socle/src/ui/Alerte';
 
 import { utf8ByteLength } from './base64';
@@ -526,6 +527,9 @@ function refusDeCollision(
  */
 type ExportEnVol = { contenu: string; ou: string; url: string | null; branche: string; creeeLe: string | null };
 
+/** Une forge limite les requêtes simultanées d'un même jeton : ce nombre reste loin de ce plafond. */
+const LECTURES_SIMULTANEES = 6;
+
 /**
  * Les exports du même artefact encore en vol, c'est-à-dire dans une demande
  * ouverte et pas encore fusionnée.
@@ -535,24 +539,22 @@ type ExportEnVol = { contenu: string; ou: string; url: string | null; branche: s
  */
 async function exportsEnVol(forge: Forge, kind: ArtifactKind, path: string): Promise<ExportEnVol[]> {
   const prefixe = prefixeDeBranche(kind);
-  const trouves: ExportEnVol[] = [];
-  for (const demande of await forge.demandesOuvertes()) {
-    if (demande.branche.indexOf(prefixe) !== 0) continue;
+  const demandes = (await forge.demandesOuvertes()).filter(({ branche }) => branche.indexOf(prefixe) === 0);
+  // Les branches se lisent à plusieurs, et les exports gardent l'ordre des demandes : le premier jumeau trouvé est celui qui se cite.
+  const { resultats } = await executerAuPlus(demandes, async (demande): Promise<ExportEnVol | null> => {
     const fichier = await forge.lireFichier(path, demande.branche);
-    if (fichier) {
-      trouves.push({
-        contenu: fichier.contenu,
-        ou: `${forge.termes.demande} d'export ouverte, branche ${demande.branche}`,
-        // L'URL n'est utile qu'au doublon, qui envoie le designer fusionner ce
-        // qui est déjà déposé. Le refus de collision, lui, ne s'en sert pas :
-        // le geste qu'il demande se fait dans Figma, pas sur la forge.
-        url: demande.url,
-        branche: demande.branche,
-        creeeLe: demande.creeeLe,
-      });
-    }
-  }
-  return trouves;
+    return fichier && {
+      contenu: fichier.contenu,
+      ou: `${forge.termes.demande} d'export ouverte, branche ${demande.branche}`,
+      // L'URL n'est utile qu'au doublon, qui envoie le designer fusionner ce
+      // qui est déjà déposé. Le refus de collision, lui, ne s'en sert pas :
+      // le geste qu'il demande se fait dans Figma, pas sur la forge.
+      url: demande.url,
+      branche: demande.branche,
+      creeeLe: demande.creeeLe,
+    };
+  }, { limite: LECTURES_SIMULTANEES });
+  return resultats.filter((trouve): trouve is ExportEnVol => trouve !== null);
 }
 
 /**
@@ -751,16 +753,17 @@ async function lireHistorique(forge: Forge, path: string): Promise<DepotLu['hist
  */
 async function lireLesSorties(forge: Forge, layout: RepositoryLayout, reglagePlugin: ReglageDuPlugin): Promise<SortiesDuDepot> {
   const effectif = reglageEffectif(layout.sorties, reglagePlugin, layout.tokens);
-  const existants: FichierExistant[] = [];
-  const vus = new Set<string>();
+  const candidats = new Set<string>();
   for (const reglage of effectif.reglages) {
     for (const { chemin } of await forge.listerLeDossier(reglage.dossier.replace(/\/+$/, ''))) {
-      if (!estCandidat(chemin, layout.tokens) || vus.has(chemin)) continue;
-      vus.add(chemin);
-      const fichier = await forge.lireFichier(chemin);
-      if (fichier) existants.push({ chemin, contenu: fichier.contenu, version: fichier.version });
+      if (estCandidat(chemin, layout.tokens)) candidats.add(chemin);
     }
   }
+  const { resultats } = await executerAuPlus([...candidats], async (chemin): Promise<FichierExistant | null> => {
+    const fichier = await forge.lireFichier(chemin);
+    return fichier && { chemin, contenu: fichier.contenu, version: fichier.version };
+  }, { limite: LECTURES_SIMULTANEES });
+  const existants = resultats.filter((fichier): fichier is FichierExistant => fichier !== null);
   return { ...effectif, reglagePlugin, existants };
 }
 

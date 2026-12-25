@@ -86,6 +86,29 @@ function estUnDessin<T extends LayerPourLeDessin>(
     .every((enfant) => TRACES.has(enfant.type) || estUnDessin(enfant, enfantsDe, avecAutoLayout));
 }
 
+interface ArbreDesLayers<T> {
+  readonly nombre: number;
+  readonly parId: ReadonlyMap<string, T>;
+  readonly enfantsDe: ReadonlyMap<string, readonly T[]>;
+}
+
+const arbresMemorises = new WeakMap<readonly LayerPourLeDessin[], ArbreDesLayers<LayerPourLeDessin>>();
+
+/** Les layers d'un propriétaire par identifiant et par parent, rangés une fois par liste : chaque tracé d'un dessin relit les mêmes. */
+function arbreDe<T extends LayerPourLeDessin>(layers: readonly T[]): ArbreDesLayers<T> {
+  const connu = arbresMemorises.get(layers) as ArbreDesLayers<T> | undefined;
+  if (connu?.nombre === layers.length) return connu;
+  const enfantsDe = new Map<string, T[]>();
+  for (const layer of layers) {
+    if (layer.parent === null) continue;
+    const freres = enfantsDe.get(layer.parent);
+    if (freres) freres.push(layer); else enfantsDe.set(layer.parent, [layer]);
+  }
+  const arbre = { nombre: layers.length, parId: new Map(layers.map((layer) => [layer.id, layer])), enfantsDe };
+  arbresMemorises.set(layers, arbre);
+  return arbre;
+}
+
 /**
  * Un tracé (`VECTOR`, `BOOLEAN_OPERATION`, `STAR`, `POLYGON`, `LINE`, `ELLIPSE`) est dans un dessin quand l'un de ses ancêtres en est un.
  * `layers` est le propriétaire entier : l'ancêtre sans parent dans la liste est le calque de l'hôte, exclu. Un `RECTANGLE` n'est jamais un tracé.
@@ -96,9 +119,7 @@ export function estUnTraceDeDessin<T extends LayerPourLeDessin>(
   avecAutoLayout: (layer: T) => boolean,
 ): boolean {
   if (!TRACES.has(layer.type)) return false;
-  const parId = new Map(layers.map((autre) => [autre.id, autre]));
-  const enfantsDe = new Map<string, T[]>();
-  for (const autre of layers) if (autre.parent !== null) enfantsDe.set(autre.parent, [...(enfantsDe.get(autre.parent) ?? []), autre]);
+  const { parId, enfantsDe } = arbreDe(layers);
   const vus = new Set<string>();
   for (let ancetre = layer.parent === null ? undefined : parId.get(layer.parent); ancetre !== undefined && !vus.has(ancetre.id); ancetre = ancetre.parent === null ? undefined : parId.get(ancetre.parent)) {
     vus.add(ancetre.id);
@@ -115,8 +136,7 @@ export function estUnTraceDeDessin<T extends LayerPourLeDessin>(
  * variant entier, racine comprise ; sans descendant visible, ce n'est pas un dessin.
  */
 export function estUnVariantDeDessin<T extends LayerPourLeDessin>(layers: readonly T[], avecAutoLayout: (layer: T) => boolean): boolean {
-  const enfantsDe = new Map<string, T[]>();
-  for (const autre of layers) if (autre.parent !== null) enfantsDe.set(autre.parent, [...(enfantsDe.get(autre.parent) ?? []), autre]);
+  const { enfantsDe } = arbreDe(layers);
   const racine = layers.find((autre) => autre.parent === null);
   if (racine === undefined) return false;
   const visibles = (enfantsDe.get(racine.id) ?? []).filter((enfant) => enfant.visible);

@@ -90,7 +90,7 @@ export const TEXTES_CORRECTIONS = {
     // La ligne grise d'un alias de mode : « En » puis la mention du mode.
     enLeMode: 'En ',
     // La fin de la ligne grise d'une copie, après les mentions des variantes.
-    liaisonsEtQuestions: (liaisons: number, questions: number): string => `, ${liaisons} liaisons exactes, ${questions} cas dans Questions`,
+    liaisonsEtQuestions: (liaisons: number, questions: number): string => `, ${liaisons === 1 ? '1 liaison exacte' : `${liaisons} liaisons exactes`}, ${questions} cas dans Questions`,
     copieMeta: (variants: number, liaisons: number, questions: number): string => `${variants} variantes, ${liaisons} liaisons exactes, ${questions} cas dans Questions`,
     reglesMeta: (regles: number, proprietes: string, internes: { readonly nombre: number; readonly noms: string } | null = null): string => {
       const debut = `${regles} règle${pluriel(regles)}${proprietes === '' ? '' : ` : ${proprietes}`}. ${regles === 1 ? 'Elle sera placée' : 'Elles seront placées'} à côté du composant.`;
