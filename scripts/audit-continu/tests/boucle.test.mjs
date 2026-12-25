@@ -187,7 +187,7 @@ test('le clone suit main entre deux sessions, jamais pendant une session', async
   assert.equal(w.suivi.suivis, 1);
   b.resoudre(fin({ code: 1 })); await attendre(); await w.boucle.pret();
   assert.equal(w.suivi.suivis, 2);
-  assert.equal(w.lances.length, 4, 'la journée reprend ; la tâche échouée deux fois reste bloquée');
+  assert.equal(w.lances.length, 5, 'la journée reprend ; la tâche échouée deux fois laisse la place à la lentille suivante');
 });
 test('sans avance de main, un moteur libre n’attend pas', async t => {
   const w = await monde(t);

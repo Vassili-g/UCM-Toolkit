@@ -1,5 +1,5 @@
-// Choix de la tâche suivante d'un moteur : sa réservation expirée, puis un lot de constats à juger, sinon la passe de l'unité la moins couverte.
-import { LENTILLES, EXPIRATION_RESERVATION_MS, ECHECS_MAX, LOT_DE_JUGEMENTS } from './chemins.mjs';
+// Choix de la tâche suivante d'un moteur : sa réservation expirée, puis un défaut critique à juger, puis en alternance une passe critique et un autre lot à juger.
+import { lentillesDe, NIVEAU_CRITIQUE, EXPIRATION_RESERVATION_MS, ECHECS_MAX, LOT_DE_JUGEMENTS } from './chemins.mjs';
 import { etatUnite } from './registre.mjs';
 // Un niveau revient plus souvent que le suivant : une passe compte 1/4 en N1, 1/2 en N2, 1 en N3.
 // Toute unité jamais lue passe avant une seconde passe, dans l'ordre des niveaux.
@@ -40,24 +40,41 @@ export function choisirTache({ carte, passes, constats, reservations, echecs, em
   const jugements = constats.filter(c => (secondAvis(c, moteur) || (aJuger(c) && ((c.jugements?.at(-1)?.moteur ?? c.trouve.moteur) !== moteur || sonPropre(c, moteur))))
     && (c.jugements?.length ?? 0) < JUGEMENTS_MAX && unites.has(c.unite) && !reserves.has(c.id) && disponible(`jugement:${c.id}`))
     .sort((a, b) => secondAvis(b, moteur) - secondAvis(a, moteur) || retard(a) - retard(b) || unites.get(a.unite).niveau - unites.get(b.unite).niveau || String(a.trouve.date).localeCompare(String(b.trouve.date)));
+  const passage = garder => choisirPassage({ garder, carte, passes, reservations, empreintesActuelles, chauds, moteur, relireInchange, disponible });
   if (jugements.length) {
+    const urgent = secondAvis(jugements[0], moteur) || (!retard(jugements[0]) && critique(unites.get(jugements[0].unite)));
+    // Le reste des jugements ne retient pas la recherche dans le code critique : une passe suit chaque lot jugé.
+    if (!urgent && dernierJugement(constats, moteur) > dernierePasse(passes, moteur)) {
+      const tache = passage(critique);
+      if (tache) return tache;
+    }
     const { unite } = jugements[0];
     const lot = jugements.filter(c => c.unite === unite).slice(0, LOT_DE_JUGEMENTS);
     return { id: `jugement:${lot[0].id}`, type: 'jugement', unite, constats: lot.map(c => c.id), moteur,
       modele: lot.some(c => sonPropre(c, moteur)) ? 'opus' : modele(moteur, unites.get(unite).niveau, true) };
   }
+  return passage();
+}
+const critique = u => u.niveau <= NIVEAU_CRITIQUE;
+const plusTard = dates => dates.map(String).sort().at(-1) ?? '';
+const dernierJugement = (constats, moteur) => plusTard(constats.flatMap(c => (c.jugements ?? []).filter(j => j.moteur === moteur && j.date).map(j => j.date)));
+const dernierePasse = (passes, moteur) => plusTard(passes.filter(p => p.moteur === moteur && p.fin).map(p => p.fin));
+function choisirPassage({ garder = () => true, carte, passes, reservations, empreintesActuelles, chauds, moteur, relireInchange, disponible }) {
   const ordre = { jamais: 0, perimee: 1, lue: 2 };
-  const candidates = carte.unites.filter(u => !Object.values(reservations).some(r => r.unite === u.id))
+  const candidates = carte.unites.filter(u => garder(u) && !Object.values(reservations).some(r => r.unite === u.id))
     .map(u => ({ u, etat: etatUnite(u, passes, empreintesActuelles) }))
-    .filter(({ etat }) => relireInchange || etat.etat !== 'lue')
+    .filter(({ u, etat }) => relireInchange || etat.etat !== 'lue' || (critique(u) && lentillesDe(u.id).some(l => !etat.lentillesFaites.includes(l))))
     .sort((a, b) => rang(a.u, a.etat) - rang(b.u, b.etat) || a.u.niveau - b.u.niveau || ordre[a.etat.etat] - ordre[b.etat.etat] || a.etat.passes - b.etat.passes || (chauds[b.u.id] ?? 0) - (chauds[a.u.id] ?? 0));
   for (const { u, etat } of candidates) {
-    const lentille = LENTILLES.find(l => !etat.lentillesFaites.includes(l)) ?? [...LENTILLES].sort((a, b) => {
+    // Une passe bloquée laisse la place à la lentille suivante : elle ne ferme pas l'unité.
+    const possibles = lentillesDe(u.id).filter(l => disponible(`passage:${u.id}:${l}`));
+    const neuve = possibles.find(l => !etat.lentillesFaites.includes(l));
+    if (!neuve && etat.etat === 'lue' && !relireInchange) continue;
+    const lentille = neuve ?? [...possibles].sort((a, b) => {
       const derniere = l => passes.filter(p => p.unite === u.id && p.lentille === l && p.statut === 'complet').map(p => p.fin).sort().at(-1);
       return String(derniere(a)).localeCompare(String(derniere(b)));
     })[0];
-    const id = `passage:${u.id}:${lentille}`;
-    if (disponible(id)) return { id, type: 'passage', unite: u.id, lentille, moteur, modele: modele(moteur, u.niveau) };
+    if (lentille) return { id: `passage:${u.id}:${lentille}`, type: 'passage', unite: u.id, lentille, moteur, modele: modele(moteur, u.niveau) };
   }
   return null;
 }

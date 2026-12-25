@@ -16,7 +16,17 @@ const heure = v => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
 // Le clone voisin du dépôt, sans URL de push : les agents y lisent et y lancent les tests sans toucher au dépôt de travail.
 export const CLONE = process.env.AUDIT_CLONE || reglages.clone || resolve(DEPOT, '..', 'UCM-Audit');
 export const SORTIE = join(CLONE, '_local', 'audit-sortie');
-export const LENTILLES = Object.freeze(['conformite', 'cas-limites', 'ecriture', 'lecteurs-multiples', 'regles-dupliquees', 'controles-silencieux', 'dette', 'performance']);
+/** L'ordre des passes d'une unité : les défauts publiés, tus ou lents avant l'entretien du code. */
+export const LENTILLES = Object.freeze(['conformite', 'cas-limites', 'performance', 'controles-silencieux', 'ecriture', 'lecteurs-multiples', 'anciens-fichiers', 'securite', 'regles-dupliquees', 'dette']);
+/** Une lentille citée ici ne passe que sur ces unités ; les autres passent partout. */
+const LENTILLES_RESERVEES = {
+  securite: ['exporter-publication-forges', 'exporter-orchestration', 'noms-et-protocoles', 'cli-init-et-sorties', 'cli-check-et-rapports', 'exporter-interface'],
+  'anciens-fichiers': ['format-du-contrat', 'validation-du-contrat', 'tokens-dtcg-du-kit', 'noms-et-protocoles', 'exporter-tokens-changements', 'exporter-orchestration', 'palettes-ecriture-variables', 'palettes-lecture-edition',
+    'architect-ecriture', 'architect-gestes-sandbox', 'architect-analyse-sandbox', 'architect-nomenclature', 'cli-init-et-sorties', 'ucm-check-et-controle-du-code'],
+};
+export const lentillesDe = id => LENTILLES.filter(l => LENTILLES_RESERVEES[l]?.includes(id) ?? true);
+/** Jusqu'à ce niveau, une unité inchangée reçoit toutes ses lentilles. Au-delà, elle n'est relue que si son code change. */
+export const NIVEAU_CRITIQUE = 2;
 // Sans heure réglée, la journée ne s'arrête qu'à la fin des tâches ou par Ctrl+C.
 export const HEURE_DERNIER_LANCEMENT = heure(reglages.heureDernierLancement);
 export const HEURE_ARRET = heure(reglages.heureArret);

@@ -4,7 +4,7 @@ Tu es une session autonome de l'audit continu du dépôt UCM. Personne ne te ré
 
 ## Règles de la session
 
-- Écris chaque fichier JSON par l'outil d'écriture de fichiers ou par Node (`node -e` avec `fs.writeFileSync` et `JSON.stringify`), en UTF-8 sans marque d'ordre d'octets. Jamais par `ConvertTo-Json`, `Set-Content` ni `Out-File` de PowerShell.
+- Écris chaque fichier JSON par l'outil d'écriture de fichiers (`Write`, ou `Edit` avec un `old_string` vide si `Write` manque : les deux créent le fichier), en UTF-8 sans marque d'ordre d'octets. Jamais par un `node -e` à plusieurs lignes ou à substitution `$(…)`, que la session refuse, ni par `ConvertTo-Json`, `Set-Content` ou `Out-File` de PowerShell.
 - Tu travailles dans ce clone du dépôt. Tu n'écris que dans `{{sortie}}/`. Tu ne modifies aucun fichier du dépôt, même pour essayer.
 - Le dossier `{{sortie}}/` existe déjà et la session démarre à la racine du clone : ni `mkdir`, ni `cd` vers elle. Une commande simple par appel : une commande composée est refusée si une seule de ses parties n'est pas permise. Un refus ne vaut que pour cette commande, réessaie sous une forme plus simple.
 - Interdits : `git add`, `git commit`, `git push`, `git stash`, `git checkout`, `git restore`, `npm publish`, `npm run test:ui`, `npm run galerie:captures`, toute installation de paquet.

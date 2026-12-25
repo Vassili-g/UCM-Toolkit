@@ -4,6 +4,8 @@ const u = (id = 'u', niveau = 1) => ({ id, niveau, fichiers: [id] });
 const p = (id = 'u', lentille = 'conformite', fin = '2026-01-01') => ({ unite: id, lentille, statut: 'complet', empreintes: { [id]: 'x' }, fin });
 const c = (moteur = 'claude') => ({ id: 'u-001', unite: 'u', statut: 'a-juger', trouve: { moteur, date: '2026-01-01' }, jugements: [] });
 const base = () => ({ carte: { unites: [u()] }, passes: [], constats: [], reservations: {}, echecs: {}, empreintesActuelles: { u: 'x', v: 'x' }, chauds: {}, moteur: 'codex', relireInchange: true, maintenant: new Date('2026-01-02T12:00:00Z') });
+const { LENTILLES: TOUTES } = await import('../lib/chemins.mjs');
+const TOUT_BLOQUE = Object.fromEntries(TOUTES.map(l => [`passage:u:${l}`, 2]));
 async function choisir(options = {}) { return (await import('../lib/choix.mjs')).choisirTache({ ...base(), ...options }); }
 test('choisirTache jugement avant passage', async () => assert.equal((await choisir({ constats: [c()] })).type, 'jugement'));
 test('choisirTache Codex ne juge jamais son constat', async () => assert.equal((await choisir({ constats: [c('codex')] })).type, 'passage'));
@@ -26,7 +28,7 @@ const reservation = { type: 'passage', unite: 'u', lentille: 'conformite', moteu
 test('choisirTache saute une unité réservée', async () => assert.equal(await choisir({ reservations: { 'passage:u:conformite': reservation } }), null));
 test('choisirTache reprend une réservation de plus de 2 heures avec le même moteur', async () => assert.equal((await choisir({ reservations: { 'passage:u:conformite': { ...reservation, debut: '2026-01-02T09:00:00Z' } } })).id, 'passage:u:conformite'));
 test('choisirTache ne reprend pas une réservation de l’autre moteur', async () => assert.equal(await choisir({ reservations: { 'passage:u:conformite': { ...reservation, moteur: 'claude', debut: '2026-01-02T09:00:00Z' } } }), null));
-test('choisirTache ne rend jamais une tâche à deux échecs', async () => assert.equal(await choisir({ echecs: { 'passage:u:conformite': 2 } }), null));
+test('choisirTache ne rend jamais une tâche à deux échecs', async () => assert.equal(await choisir({ echecs: TOUT_BLOQUE }), null));
 test('choisirTache première lentille non faite', async () => assert.equal((await choisir({ passes: [p()] })).lentille, 'cas-limites'));
 test('choisirTache toutes faites prend la lentille la moins récemment passée', async () => {
   const { LENTILLES } = await import('../lib/chemins.mjs');
@@ -38,7 +40,7 @@ test('choisirTache ignore un jugement réservé ou bloqué', async () => {
   assert.equal((await choisir({ constats: [c()], reservations: { 'jugement:u-001': { ...reservation, type: 'jugement', constat: 'u-001', unite: undefined } } })).type, 'passage');
   assert.equal((await choisir({ constats: [c()], echecs: { 'jugement:u-001': 2 } })).type, 'passage');
 });
-test('choisirTache ne reprend jamais une réservation à deux échecs', async () => assert.equal(await choisir({ reservations: { 'passage:u:conformite': { ...reservation, debut: '2026-01-02T09:00:00Z' } }, echecs: { 'passage:u:conformite': 2 } }), null));
+test('choisirTache ne reprend jamais une réservation à deux échecs', async () => assert.equal(await choisir({ reservations: { 'passage:u:conformite': { ...reservation, debut: '2026-01-02T09:00:00Z' } }, echecs: TOUT_BLOQUE }), null));
 test('choisirTache Claude juge son propre constat avec Opus, une seule fois', async () => {
   const t = await choisir({ moteur: 'claude', carte: { unites: [u('u', 3)] }, constats: [c('claude')] });
   assert.equal(t.type, 'jugement'); assert.equal(t.modele, 'opus');
@@ -62,10 +64,35 @@ test('choisirTache juge ensemble cinq constats au plus d’une même unité, les
   const reservations = { [t.id]: { ...t, moteur: 'claude', debut: '2026-01-02T11:30:00Z' } };
   assert.deepEqual((await choisir({ carte, constats, reservations })).constats, ['v-1'], 'un bug de niveau 2 passe avant une dette de niveau 1');
 });
-test('choisirTache ne relit pas une unité inchangée, sauf réglage', async () => {
-  assert.equal(await choisir({ passes: [p()], relireInchange: false }), null);
-  assert.equal((await choisir({ passes: [p()], relireInchange: false, empreintesActuelles: { u: 'y' } })).unite, 'u');
-  assert.equal((await choisir({ relireInchange: false })).unite, 'u');
+test('choisirTache ne relit pas une unité de niveau 3 inchangée, sauf réglage', async () => {
+  const carte = { unites: [u('u', 3)] };
+  assert.equal(await choisir({ carte, passes: [p()], relireInchange: false }), null);
+  assert.equal((await choisir({ carte, passes: [p()], relireInchange: false, empreintesActuelles: { u: 'y' } })).unite, 'u');
+  assert.equal((await choisir({ carte, relireInchange: false })).unite, 'u');
+});
+test('choisirTache donne toutes ses lentilles à une unité critique inchangée, puis s’arrête', async () => {
+  const { lentillesDe } = await import('../lib/chemins.mjs');
+  const passes = [];
+  for (const attendue of lentillesDe('u')) {
+    const t = await choisir({ carte: { unites: [u('u', 2)] }, passes, relireInchange: false });
+    assert.equal(t.lentille, attendue);
+    passes.push(p('u', attendue));
+  }
+  assert.equal(await choisir({ carte: { unites: [u('u', 2)] }, passes, relireInchange: false }), null);
+});
+test('choisirTache passe à la lentille suivante quand une passe est bloquée', async () => {
+  const echecs = { 'passage:u:conformite': 2 };
+  assert.equal((await choisir({ echecs, relireInchange: false })).lentille, 'cas-limites');
+});
+test('choisirTache alterne recherche critique et jugements secondaires, jamais avant un défaut critique', async () => {
+  const carte = { unites: [u(), u('v', 3)] };
+  const juge = { ...c('claude'), id: 'v-009', unite: 'v', statut: 'confirme', jugements: [{ moteur: 'claude', date: '2026-01-02' }] };
+  const secondaire = { ...c('claude'), id: 'v-001', unite: 'v', categorie: 'bug' };
+  const passe = fin => [{ ...p('u', 'conformite', fin), moteur: 'claude' }];
+  const options = { moteur: 'claude', carte, relireInchange: false };
+  assert.equal((await choisir({ ...options, constats: [juge, secondaire], passes: passe('2026-01-01') })).type, 'passage');
+  assert.equal((await choisir({ ...options, constats: [juge, secondaire], passes: passe('2026-01-03') })).type, 'jugement');
+  assert.equal((await choisir({ ...options, constats: [juge, secondaire, { ...c('claude'), categorie: 'bug' }], passes: passe('2026-01-01') })).id, 'jugement:u-001');
 });
 test('elaguer retire d’une réservation les constats déjà jugés', async () => {
   const { elaguer } = await import('../lib/choix.mjs');

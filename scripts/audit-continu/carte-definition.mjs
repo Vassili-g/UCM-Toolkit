@@ -167,7 +167,7 @@ export const UNITES = [
     reste: `${P}plugin-palettes/src/ui/`, references: [`${P}plugin-palettes/invariants/interface.md`] },
   { id: 'palettes-langues', niveau: 3, promesse: "Les catalogues de textes de Palettes ont les mêmes clés en français et en anglais et formatent les nombres justes.",
     fichiers: [`${P}plugin-palettes/src/i18n/`], references: [`${P}plugin-palettes/invariants/langue.md`] },
-  { id: 'socle-interface-et-travailleurs', niveau: 3, promesse: "Les composants d'interface partagés et la file de travailleurs du socle se comportent de la même façon dans les trois plugins.",
+  { id: 'socle-interface-et-travailleurs', niveau: 2, promesse: "Les composants d'interface partagés et la file de travailleurs du socle se comportent de la même façon dans les trois plugins.",
     fichiers: [`${P}plugin-socle/src/ui/`, `${P}plugin-socle/src/*`], references: [`${P}plugin-socle/AGENTS.md`] },
   { id: 'hub', niveau: 3, promesse: "Le hub génère sa page depuis son modèle sans perte.", fichiers: [`${P}hub/src/`], references: [`${P}hub/invariants/hub.md`] },
   { id: 'scripts-du-depot', niveau: 3, promesse: "Les scripts du dépôt (hooks, contrôle de style, sujets, vues, empreinte du kit) font ce que leur en-tête annonce.",

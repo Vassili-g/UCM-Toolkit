@@ -24,11 +24,11 @@ Orchestrateur sans modèle : `scripts/audit-continu/`. Il ouvre une session neuv
 ## Règles de la boucle
 
 - Une session au plus par moteur, 90 min au plus. Réservation expirée après 2 h. Une tâche qui échoue 2 fois est bloquée (`echecs.json`).
-- Tâche suivante d'un moteur : sa réservation expirée, puis un lot de constats à juger, sinon la passe de l'unité au rang le plus bas. Rang = (passes complètes, moins 1 si `perimee`) / poids ; poids 4 en N1, 2 en N2, 1 en N3. 8 lentilles en rotation (`prompts/lentilles.json`).
+- Tâche suivante d'un moteur : sa réservation expirée, puis un défaut critique à juger (perte de données, bug ou faux constat des niveaux 1 et 2), puis en alternance une passe critique et un autre lot à juger, sinon la passe de l'unité au rang le plus bas. Rang = (passes complètes, moins 1 si `perimee`) / poids ; poids 4 en N1, 2 en N2, 1 en N3. 10 lentilles (`prompts/lentilles.json`), dans l'ordre de `LENTILLES` ; `securite` et `anciens-fichiers` ne passent que sur les unités de `LENTILLES_RESERVEES`. Une passe bloquée laisse la place à la lentille suivante.
 - Un moteur juge les constats de l'autre. Claude juge aussi les siens, une fois, par une session Opus neuve ; Codex rend un second avis sur un bloquant que Claude a trouvé et confirmé seul. Claude : Sonnet, Opus pour juger ses constats ou en N1. 2 jugements au plus par constat.
-- Aucune passe tant qu'un constat peut être jugé par le moteur libre. Pertes de données, bugs et faux constats d'abord, puis par niveau. Un lot = 5 constats au plus d'une même unité, un fichier de verdict par constat : une session coupée garde les verdicts finis.
+- Pertes de données, bugs et faux constats d'abord, puis par niveau. Un lot = 5 constats au plus d'une même unité, un fichier de verdict par constat : une session coupée garde les verdicts finis.
 - L'orchestrateur rejoue le test d'un bug confirmé (`eprouver`) ; test absent, illisible ou qui passe : `a-valider`.
-- Une unité inchangée depuis sa dernière passe complète n'est pas relue ; `relireInchange: true` dans `reglages.json` lève cette borne. Une unité `perimee` ne relit que ses fichiers changés (`dejaLus`).
+- Une unité de niveau 1 ou 2 reçoit toutes ses lentilles, même inchangée (`NIVEAU_CRITIQUE`). Une unité de niveau 3 inchangée depuis sa dernière passe complète n'est pas relue ; `relireInchange: true` dans `reglages.json` lève cette borne. Une unité `perimee` ne relit que ses fichiers changés (`dejaLus`).
 - Coût : une session Claude part sans skills, MCP, hooks ni guides (`ALLEGEE` de `lib/moteurs.mjs`, 2 000 jetons au lieu de 46 000) ; ce qu'elle doit savoir s'écrit dans `prompts/`. Le prompt fournit le code (`CODE_FOURNI_MAX`), que la session n'ouvre pas.
 - Synthèse : une par jour, au lancement.
 - Un agent écrit seulement dans `_local/audit-sortie/<tâche>/` du clone. Aucun commit, aucun push, aucune publication : `commande` de `lib/moteurs.mjs` refuse ces outils et vide les jetons.
