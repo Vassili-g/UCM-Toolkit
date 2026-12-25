@@ -353,20 +353,30 @@ export type RefusDeValeur = {
 const estNombreFini = (valeur: unknown): valeur is number => typeof valeur === 'number' && Number.isFinite(valeur);
 
 /**
- * Lit la valeur littérale d'un token `color` ou `dimension` dans la seule forme
- * que docs/format/FORMAT.md fixe : une couleur `{ colorSpace, components,
- * alpha }`, une dimension `{ value, unit: 'px' }`. Une chaîne (`"#ff0000"`,
+ * Lit la valeur littérale d'un token `color`, `dimension` ou `duration` dans la
+ * forme que docs/format/FORMAT.md fixe : une couleur `{ colorSpace, components,
+ * alpha }`, une dimension `{ value, unit: 'px' }`, une durée `{ value, unit }`
+ * en `s` ou en `ms`, l'autre unité de DTCG, toujours rendue en secondes. Une chaîne (`"#ff0000"`,
  * `"16px"`), un nombre nu, une couleur sans `alpha` ou une unité `rem` sont
  * refusés : un lecteur qui en devinerait le sens donnerait à un même fichier
  * une réponse différente selon la commande.
  */
 export function valeurDuToken(type: 'color', valeur: unknown): { valeur: CouleurDeToken } | { refus: RefusDeValeur };
 export function valeurDuToken(type: 'dimension', valeur: unknown): { valeur: DimensionDeToken } | { refus: RefusDeValeur };
+export function valeurDuToken(type: 'duration', valeur: unknown): { valeur: DureeDeToken } | { refus: RefusDeValeur };
 export function valeurDuToken(
-  type: 'color' | 'dimension',
+  type: 'color' | 'dimension' | 'duration',
   valeur: unknown,
-): { valeur: CouleurDeToken | DimensionDeToken } | { refus: RefusDeValeur } {
+): { valeur: CouleurDeToken | DimensionDeToken | DureeDeToken } | { refus: RefusDeValeur } {
   const forme = (texte: string): { refus: RefusDeValeur } => ({ refus: { cause: 'forme-inconnue', texte } });
+  if (type === 'duration') {
+    if (!estObjet(valeur) || !estNombreFini(valeur.value) || typeof valeur.unit !== 'string') {
+      return forme('une durée s’écrit { "value": nombre, "unit": "s" }.');
+    }
+    if (valeur.unit === 's') return { valeur: { value: valeur.value, unit: 's' } };
+    if (valeur.unit === 'ms') return { valeur: { value: valeur.value / 1000, unit: 's' } };
+    return { refus: { cause: 'unite-inconnue', texte: `l’unité « ${valeur.unit} » n’est ni « s » ni « ms ».` } };
+  }
   if (type === 'dimension') {
     if (!estObjet(valeur) || !estNombreFini(valeur.value) || typeof valeur.unit !== 'string') {
       return forme('une dimension s’écrit { "value": nombre, "unit": "px" }.');

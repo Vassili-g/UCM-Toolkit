@@ -386,7 +386,7 @@ function cartePaquetDe(b: Brique, briques: readonly Brique[]): Brique | undefine
 /**
  * Les cartes dont une carte dépend : d'abord les traits `requis`, puis les `dependencies` du produit pour une carte de produit ou de
  * paquet, les paquets que cite un module, et le kit pour un paquet à venir qui en reçoit des portes. Un paquet privé n'en reçoit aucune :
- * les plugins l'embarquent à la construction.
+ * les plugins l'embarquent à la construction. Un outil qui a sa carte de paquet en dépend aussi.
  */
 export function dependancesDe(b: Brique, briques: readonly Brique[], references: ReferencesDuRegistre): string[] {
   const requises = (b.recoit ?? []).filter((r) => r.requis === true).map((r) => r.de);
@@ -399,6 +399,8 @@ export function dependancesDe(b: Brique, briques: readonly Brique[], references:
   } else if (b.genre === 'paquet' && b.produit === undefined && (b.portes ?? []).length > 0) {
     paquets = briques.filter((autre) => autre.genre === 'paquet' && autre.produit === 'kit');
   }
+  const sien = cartePaquetDe(b, briques);
+  if (sien !== undefined) paquets = [...paquets, sien];
   return [...new Set([...requises, ...paquets.map((carte) => carte.id)])];
 }
 

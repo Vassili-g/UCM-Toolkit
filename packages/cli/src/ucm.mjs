@@ -218,7 +218,7 @@ function executerCommande(arguments_, {
     const { chemins, sansAgents, forge, erreur } = lireArgumentsInit(arguments_.slice(1));
     if (erreur) {
       const alerter = sorties.alerter ?? console.error;
-      alerter(`${erreur}\n\nucm init [--components <dossier>] [--tokens <dossier>] [--implementation <motif>] [--sans-agents] [--forge github|gitlab]`);
+      alerter(`${erreur}\n\n${COMMANDES[0].usage}`);
       return 2;
     }
     // Un adaptateur qui ne se charge pas prive le repository de ses gabarits,

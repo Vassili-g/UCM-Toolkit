@@ -286,6 +286,12 @@ test('des fichiers d’arrivée vides listent tous les atomes de la source', () 
 
 const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'verifier-conservation.mjs');
 
+test('S13 --domaines sans aucun nom sort 2 au lieu de tout contrôler', () => {
+  const resultat = spawnSync(process.execPath, [SCRIPT, '--domaines', ','], { encoding: 'utf8' });
+  assert.equal(resultat.status, 2);
+  assert.match(resultat.stderr, /au moins un domaine/);
+});
+
 test('S13 --domaines sur un domaine sans groupe source sort 2 et le dit', () => {
   const resultat = spawnSync(process.execPath, [SCRIPT, '--domaines', 'referentiel'], { encoding: 'utf8' });
   assert.equal(resultat.status, 2, resultat.stdout + resultat.stderr);

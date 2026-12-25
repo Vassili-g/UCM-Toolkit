@@ -7,7 +7,7 @@ import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { createOnglets } from 'ucm-plugin-socle/src/ui/Onglets';
 import { createInterrupteur } from 'ucm-plugin-socle/src/ui/Interrupteur';
 import { creerRangee } from 'ucm-plugin-socle/src/ui/CarteCochable';
-import type { Bilan, CollectionVue, ProtectionVue } from '../../messages/nomenclature';
+import { LIMITE_D_IMPORT, type Bilan, type CollectionVue, type ProtectionVue } from '../../messages/nomenclature';
 import type { ChampDeFonction, CouleurDeLaPiece, PiecePlacee } from '@ucm-kit/core/controles';
 import type { CollectionConfiguree, MessageDeConfiguration } from '../../messages/configuration';
 import type { Coquille } from './coquille';
@@ -28,9 +28,6 @@ export interface ConfigurationMontee {
   /** Passe à l'onglet Composants et amène la section des tokens dans la vue dès sa réception. */
   montrerLesCollectionsDesTokens(): void;
 }
-
-/** La taille d'import que `estUiMessage` accepte (`src/messages.ts`) : au-delà, le sandbox ignore la demande. */
-const LIMITE_D_IMPORT = 1_000_000;
 
 interface LigneDeCollection {
   readonly id: string;

@@ -30,6 +30,12 @@ test('la valeur est renommée dans chaque variant qui la porte, les autres propr
   assert.deepEqual(a.journal, ['nom:jeu-v0:Size=md, State=default', 'nom:jeu-v1:Size=md, State=hover']);
 });
 
+test('un morceau sans propriété ou sans valeur reste dans le nom, seule la valeur visée change', async () => {
+  const a = atelier(['Size=Medium, brouillon, State=, Tone=a=b']);
+  assert.deepEqual((await ecrireLesNomsDeValeurs([renommage('n1')], a.noms)).ecrites, ['n1']);
+  assert.deepEqual(a.journal, ['nom:jeu-v0:Size=md, brouillon, State=, Tone=a=b']);
+});
+
 test('une valeur cible déjà présente dans la propriété n’est jamais écrite : fait-faux', async () => {
   const a = atelier(['Size=Medium', 'Size=md']);
   const rendu = await ecrireLesNomsDeValeurs([renommage('n1')], a.noms);

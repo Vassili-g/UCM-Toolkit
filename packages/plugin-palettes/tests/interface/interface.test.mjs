@@ -7901,7 +7901,7 @@ const EFFET_DU_THEME = {
   light: 'Light inversé. Les nuances 500 à 700 passent à 0,745 · 0,69 · 0,61. Le bouton reste la 700 ; son survol et son appui vont vers la page : 600, 500.',
   dark: 'Dark inversé. Les nuances 500 à 800 passent à 0,45 · 0,50 · 0,55 · 0,70. Le bouton reste la 700 ; son survol et son appui vont vers la page : 600, 500.',
 };
-const EFFET_COMMUN = 'Le texte coloré et les contours montent d’une nuance. Les variables de ce thème passeront « À actualiser » dans Gestion.';
+const EFFET_COMMUN = 'Le texte coloré et les contours montent d’une nuance. Les variables de ce thème passeront « À mettre à jour » dans Gestion.';
 
 for (const [light, dark] of [['blanc', 'noir'], ['noir', 'noir'], ['blanc', 'blanc'], ['noir', 'blanc']]) {
   test(`[ENT-16] le texte des boutons ${light} en Light et ${dark} en Dark : segments, message d’effet, étiquettes, courbes et libellés des fonds`, async () => {

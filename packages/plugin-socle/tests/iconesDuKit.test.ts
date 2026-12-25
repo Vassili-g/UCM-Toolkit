@@ -216,7 +216,7 @@ test('le repli texte d\'un type d\'alerte est celui du kit, en sortie brute ou e
   }
 });
 
-/** Un nœud de FORMES en texte, dans l'ordre des attributs posés. */
+/** Un nœud de formes en texte, dans l'ordre des attributs posés. */
 const enTexte = (forme: Noeud): string => `<${forme.balise}${[...forme.attributs].map(([nom, valeur]) => ` ${nom}="${valeur}"`).join('')}/>`;
 
 test('svgDeLAlerte écrit les formes de creerIcone, au même ordre et avec les mêmes attributs', () => {

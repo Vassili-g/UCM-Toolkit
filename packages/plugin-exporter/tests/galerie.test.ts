@@ -209,7 +209,7 @@ test('tout message que le sandbox peut envoyer a un état où le regarder', () =
  * Une carte incomplète est pire qu'un paragraphe : elle promet une structure
  * qu'elle ne tient pas.
  *
- * La galerie est le seul endroit où l'on REGARDE ces cartes ; un état qui en
+ * La galerie est le seul endroit où l'on regarde ces cartes ; un état qui en
  * joue une sans son impact ou sans son geste ferait juger la mise en page sur
  * un contenu que le moteur ne produit pas. La loi jumelle, côté moteur, refuse
  * qu'un tel message sorte (`loiDesParties.test.ts`) : celle-ci refuse qu'on le

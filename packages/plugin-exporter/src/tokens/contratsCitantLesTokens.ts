@@ -42,6 +42,8 @@ export async function rechercherLesContrats(
   const anciens = cache[cle]?.blobs ?? Object.create(null) as Record<string, string[]>;
   const blobs: Record<string, string[]> = Object.create(null);
   async function ranger(): Promise<void> {
+    // Une autre recherche a pu ranger l'entrée d'un autre dépôt pendant les lectures de la forge : relire avant d'écrire.
+    const cache = lireLeCache(await stockage.getAsync(CLE_DES_REFERENCES).catch(() => undefined));
     cache[cle] = { blobs, ecritLe: Date.now() };
     const cles = Object.keys(cache).sort((a, b) => cache[a].ecritLe - cache[b].ecritLe);
     for (const ancienne of cles) {

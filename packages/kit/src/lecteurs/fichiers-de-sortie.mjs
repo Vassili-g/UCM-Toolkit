@@ -112,6 +112,11 @@ export function fichiersDeSortie(document, reglage) {
       refuser(pointe, "type-absent", `« ${pointe} » n'a pas de $type, ni le sien ni celui d'un groupe : aucun fichier ne peut le recevoir.`);
       continue;
     }
+    // Le type nomme la constante exportée et le fichier : `../x` écrirait hors du dossier réglé.
+    if (!IDENTIFIANT.test(token.type)) {
+      refuser(pointe, "type-illisible", `« ${pointe} » a le $type « ${token.type} », qui ne peut nommer ni un fichier ni une constante.`);
+      continue;
+    }
     const ecrites = [];
     for (const [mode, valeur] of token.valeurs) {
       const sortie = valeurDeSortie(token.type, valeur, pointe);

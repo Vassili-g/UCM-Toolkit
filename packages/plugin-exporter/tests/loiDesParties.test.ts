@@ -78,10 +78,10 @@ test('un message ne s’écrit jamais directement dans un canal de diagnostics',
 });
 
 /**
- * La seconde moitié : ce que le moteur SORT porte bien ses parties.
+ * La seconde moitié : ce que le moteur sort porte bien ses parties.
  *
  * Elle s'exécute sur la sortie, avec les autres lois, et ne prouve que ce que
- * les scénarios déclenchent — c'est pourquoi la première moitié lit la source.
+ * les scénarios déclenchent : c'est pourquoi la première moitié lit la source.
  */
 export function verifierLesPartiesDesDiagnostics(
   messages: readonly string[],
@@ -101,7 +101,7 @@ export function verifierLesPartiesDesDiagnostics(
       fautifs.push(`${vides.join(', ')} vide(s) — ${message.slice(0, 90)}`);
       continue;
     }
-    // La phrase compacte se DÉRIVE des parties : si les deux divergent, la pull
+    // La phrase compacte se dérive des parties : si les deux divergent, la pull
     // request et la carte ne disent plus la même chose, et c'est exactement ce
     // que « sans seconde rédaction » interdit. La liste d'un point bloquant se
     // lit après son titre, qui l'annonce par « : ».

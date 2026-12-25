@@ -150,7 +150,7 @@ const TYPOGRAPHY: readonly EntreeDEchelle[] = Object.entries(STYLES).flatMap(([s
   { chemin: `${style}/letter-spacing`, alias: `primitives/letter-spacing/${nomDe(APPROCHES, approche)}` },
 ]);
 
-/** Les échelles de départ : 61 valeurs hors couleur de `primitives`, 31 variables de `layout` et 60 de `typography`. */
+/** Les échelles de départ : 61 valeurs hors couleur de `primitives`, 32 variables de `layout` et 60 de `typography`. */
 export const ECHELLES_DE_REFERENCE: Readonly<Record<'primitives' | 'layout' | 'typography', readonly EntreeDEchelle[]>> = {
   primitives: PRIMITIVES,
   layout: LAYOUT,

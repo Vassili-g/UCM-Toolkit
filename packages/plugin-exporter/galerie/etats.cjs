@@ -1656,30 +1656,6 @@ const ETATS = [
       verdict({ code: 'sans-depot', genre: 'component', avertissements: 0, repli: 'aucun-depot' }),
     ],
   },
-  {
-    id: 'pied-alerte-choix',
-    titre: 'Pied de publication, choix à vérifier',
-    quand: "Le choix est « tout coché » alors que la dernière publication écarte un élément du fichier (M2).",
-    regarder: null,
-    existe: false,
-    attendu: '5.5',
-  },
-  {
-    id: 'pied-aucune-collection',
-    titre: 'Pied de publication, aucune collection cochée',
-    quand: "Le designer a décoché toutes les collections.",
-    regarder: null,
-    existe: false,
-    attendu: '5.5',
-  },
-  {
-    id: 'pied-choix-non-lu',
-    titre: 'Pied de publication, choix non lu',
-    quand: "Le poste n'a pas de choix et le dépôt n'est pas lu : publier ferait partir tout coché sans l'alerte de M2.",
-    regarder: null,
-    existe: false,
-    attendu: '5.4',
-  },
 ];
 
 /**

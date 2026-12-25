@@ -11,7 +11,6 @@
  * La page est autonome et n'a autorité sur rien. `genererPageTokens` ne lit que le dépôt ; seul le lancement par `npm run vues` écrit le
  * fichier. Un `{{nom}}` du gabarit sans valeur fait échouer la génération.
  */
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,6 +22,7 @@ import { fichiersDeSortie } from '@ucm-kit/core/lecteurs';
 import { CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
 
 import { tokensDeDemonstration } from './demonstration';
+import { avecCode, echapper, lire, remplirLeGabarit } from '../ecriture';
 
 const dossier = path.dirname(fileURLToPath(import.meta.url));
 const racine = path.join(dossier, '..', '..', '..');
@@ -31,10 +31,6 @@ export const CHEMIN_DE_LA_PAGE_TOKENS = path.join(racine, 'FORMAT-TOKENS-UCM.htm
 type Document = Record<string, any>;
 type Cle = string | number;
 
-// Copies de `generer-constats.ts`, où ces trois fonctions sont privées : ce fichier n'est pas du périmètre de ce lot.
-const echapper = (texte: string): string => texte.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const avecCode = (texte: string): string => echapper(texte).replace(/`([^`]+)`/g, '<code>$1</code>');
-const lire = (...morceaux: string[]): string => readFileSync(path.join(...morceaux), 'utf8').replace(/\r\n/g, '\n');
 
 /** Un exemple de la page : le chemin JSON où le moteur a écrit la valeur, et cette valeur. */
 export interface ExempleDeLaPage { readonly source: string; readonly chemin: readonly Cle[]; readonly valeur: unknown; readonly affichage: 'cellule' | 'bloc' }
@@ -366,24 +362,12 @@ ${table(['<code>$type</code>', 'Valeur écrite', 'Exemple'], valeursDeSortie.map
     ['styles', '5. Les styles'], ['extensions', '6. Les extensions com.ucm.*'], ['absences', '7. Ce que le fichier ne contient pas'],
     ['sorties', '8. Les fichiers pour le code'],
   ];
-  const page = remplir(lire(dossier, 'gabarit.html'), {
+  const page = remplirLeGabarit(lire(dossier, 'gabarit.html'), {
     css: lire(dossier, 'page.css'),
     sommaire: sections.map(([id, titreDeSection]) => `<li><a href="#${id}">${echapper(titreDeSection.replace(/^\d+\. /, ''))}</a></li>`).join(''),
     sections: [section1, section2, section3, section4, section5, section6, section7, section8].join('\n'),
-  });
+  }, 'generer-page-tokens.ts');
   return { page, exemples };
-}
-
-function remplir(gabarit: string, valeurs: Readonly<Record<string, string>>): string {
-  const employes = new Set<string>();
-  const page = gabarit.replace(/\{\{([\w-]+)\}\}/g, (_, nom: string) => {
-    if (!(nom in valeurs)) throw new Error(`Le gabarit de la page des tokens demande {{${nom}}}, que generer-page-tokens.ts ne renseigne pas`);
-    employes.add(nom);
-    return valeurs[nom];
-  });
-  const inutiles = Object.keys(valeurs).filter((nom) => !employes.has(nom));
-  if (inutiles.length > 0) throw new Error(`generer-page-tokens.ts renseigne ${inutiles.join(', ')} que le gabarit n'emploie pas`);
-  return page;
 }
 
 /** Le contenu exact de `FORMAT-TOKENS-UCM.html`. */

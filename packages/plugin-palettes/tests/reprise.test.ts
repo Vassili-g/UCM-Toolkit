@@ -1168,3 +1168,31 @@ test('[VAR-05] un renommage qu’une variable étrangère bloque reste à mettre
   const libre = await tokens(figma, recette, palette);
   assert.deepEqual([libre.etat, libre.nomsOccupes, figma.variable('color/slate/50').name], ['a-jour', [], 'color/slate/50']);
 });
+
+test('un nom occupé par une variable hors de la palette apparaît une fois quand Dark est en mode', async () => {
+  const figma = new FauxFigma();
+  const collection = figma.variables.createVariableCollection('Brand');
+  collection.renameMode(collection.defaultModeId, 'Light');
+  const dark = collection.addMode('Dark');
+  TAILWIND.forEach((nuance, rang) => {
+    const variable = figma.variables.createVariable(`slate/${nuance}`, collection, 'COLOR');
+    variable.setValueForMode(collection.defaultModeId, composantes(SLATE[rang]));
+    variable.setValueForMode(dark, composantes(NUIT[rang]));
+  });
+  const suivi = lireLeSuiviRange(figma.root);
+  figma.root.setSharedPluginData('ucm_palettes', 'variables', texteDuSuivi({ ...suivi, destination: { ...suivi.destination, groupe: '' } }));
+  const lu = await lireLesVariablesDuFichier(api(figma));
+  const [source] = palettesDuFichier(lu.variables, lu.collections, variablesSuivies(lu.suivi, new Set()));
+  const palette = reprendreDuFichier(VIDE, 'p-000000a1', source, 'recalculees')!;
+  const recette = ajouter(VIDE, palette);
+  const issue = await reprendreLaPalette(api(figma), { recette, empreinteLue: empreinte(VIDE), palette: palette.id, source: { collection: source.collection, chemin: source.chemin } });
+  assert.equal(issue.issue, 'reprise');
+  assert.ok(lireLeSuiviRange(figma.root).palettes[palette.id].modes.dark !== undefined, 'le suivi garde un mode Dark');
+  // La variable d'origine slate/50 disparaît ; une variable alias, hors du suivi, prend son nom.
+  figma.variable('slate/50').remove();
+  const alias = figma.variables.createVariable('slate/50', collection, 'COLOR');
+  for (const mode of collection.modes) alias.setValueForMode(mode.modeId, { type: 'VARIABLE_ALIAS', id: figma.variable('slate/100').id });
+  const tokens = tokensDeLaPalette(recette, palette, await lireLesVariablesDuFichier(api(figma)));
+  assert.ok(tokens.nomsOccupes.length > 0, 'le nom slate/50 est occupé');
+  assert.deepEqual(tokens.nomsOccupes, [...new Set(tokens.nomsOccupes)], `noms occupés en double : ${tokens.nomsOccupes.join(', ')}`);
+});

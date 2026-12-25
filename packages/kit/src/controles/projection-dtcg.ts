@@ -50,10 +50,11 @@ const OBJET = (valeur: unknown): valeur is Record<string, unknown> => valeur !==
 
 interface Feuille { collection: string; chemin: string[]; type: string | undefined; brut: Record<string, unknown> }
 
-function collecter(tokens: Record<string, unknown>): { feuilles: Feuille[]; racines: string[]; aLaRacine: number } {
+/** `aLaRacine` : les tokens de premier niveau, par nom, avec leur valeur. Sans collection, ils n'ont pas de variable au catalogue. */
+function collecter(tokens: Record<string, unknown>): { feuilles: Feuille[]; racines: string[]; aLaRacine: Map<string, unknown> } {
   const feuilles: Feuille[] = [];
   const racines: string[] = [];
-  let aLaRacine = 0;
+  const aLaRacine = new Map<string, unknown>();
   const visiter = (noeud: Record<string, unknown>, chemin: string[], collection: string, typeHerite: string | undefined): void => {
     const type = typeof noeud.$type === 'string' ? noeud.$type : typeHerite;
     for (const [cle, valeur] of Object.entries(noeud)) {
@@ -65,9 +66,9 @@ function collecter(tokens: Record<string, unknown>): { feuilles: Feuille[]; raci
   };
   for (const [cle, racine] of Object.entries(tokens)) {
     if (cle.startsWith('$') || !OBJET(racine)) continue;
-    if ('$value' in racine) { aLaRacine += 1; continue; }
+    if ('$value' in racine) { aLaRacine.set(cle, racine.$value); continue; }
     racines.push(cle);
-    visiter(racine, [], cle, undefined);
+    visiter(racine, [], cle, typeof tokens.$type === 'string' ? tokens.$type : undefined);
   }
   return { feuilles, racines, aLaRacine };
 }
@@ -93,7 +94,10 @@ function litteral(type: string, valeur: unknown): unknown {
       const lue = valeurDuToken('dimension', valeur);
       return 'refus' in lue ? 'sautee' : lue.valeur.value;
     }
-    case 'duration': return OBJET(valeur) && canal(valeur.value) !== undefined ? valeur.value : canal(valeur) ?? 'sautee';
+    case 'duration': {
+      const lue = valeurDuToken('duration', valeur);
+      return 'refus' in lue ? 'sautee' : lue.valeur.value;
+    }
     case 'number': case 'fontWeight': return canal(valeur) ?? (typeof valeur === 'string' ? valeur : 'sautee');
     case 'fontFamily': return typeof valeur === 'string' ? valeur : Array.isArray(valeur) ? valeur.join(', ') : 'sautee';
     case 'string': return typeof valeur === 'string' ? valeur : 'sautee';
@@ -146,7 +150,19 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
     return OBJET(declaration) && Array.isArray(declaration.modes) ? declaration.modes.filter((mode): mode is string => typeof mode === 'string') : undefined;
   };
 
-  const { feuilles, racines } = collecter(tokens);
+  const { feuilles, racines, aLaRacine } = collecter(tokens);
+  /** La valeur, ou celle du token de premier niveau que l'alias vise. Une boucle entre ces tokens garde l'alias, qui reste non résolu. */
+  const sansAliasDePremierNiveau = (valeur: unknown): unknown => {
+    const suivis = new Set<string>();
+    let courante = valeur;
+    for (;;) {
+      const cible = cheminDeReference(courante);
+      if (cible === null || !aLaRacine.has(cible)) return courante;
+      if (suivis.has(cible)) return valeur;
+      suivis.add(cible);
+      courante = aLaRacine.get(cible);
+    }
+  };
   const bilan: BilanDeConversion = {
     collections: racines.length, variables: 0, variablesParType: {}, jetonsSautes: 0, jetonsSautesParType: {}, valeursSautees: 0,
     aliasTotal: 0, aliasResolus: 0, aliasNonResolus: 0, aliasVersJetonSaute: 0, modesHorsAxe: 0, collectionsAvecAxes: 0,
@@ -207,9 +223,10 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
     const composees = OBJET(feuille.brut.$extensions) && OBJET(feuille.brut.$extensions[EXTENSION_ALIAS_OPACITE_TOKENS])
       ? feuille.brut.$extensions[EXTENSION_ALIAS_OPACITE_TOKENS] as Record<string, unknown> : {};
     // Une collection sans axe lit son unique mode sous `base`, alors que l'extension le nomme par son nom Figma.
-    const uniqueComposee = modes.length === 1 && modes[0] === MODE_DE_BASE && Object.keys(composees).length === 1 ? Object.values(composees)[0] : undefined;
+    // Une feuille qui porte plusieurs modes sans axe (axe écarté) lit `$value` sans entrée, comme `entreeAliasOpacite`.
+    const uniqueComposee = modes.length === 1 && modes[0] === MODE_DE_BASE && Object.keys(composees).length === 1 && Object.keys(parMode).length <= 1 ? Object.values(composees)[0] : undefined;
     for (const mode of modes) {
-      const brut = mode in parMode ? parMode[mode] : feuille.brut.$value;
+      const brut = sansAliasDePremierNiveau(mode in parMode ? parMode[mode] : feuille.brut.$value);
       const composee = mode in composees ? composees[mode] : uniqueComposee;
       if (OBJET(composee)) {
         const reference = composee.reference === undefined ? undefined : cheminDeReference(composee.reference);

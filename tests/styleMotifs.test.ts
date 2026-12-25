@@ -17,6 +17,7 @@ import {
   AGENTS_A_CONVERTIR,
   EXCLUS_DU_CONTROLE,
   REGLES_ECRIRE,
+  blocsDeCommentaire,
   estExclu,
   estJugeable,
   fautesDeReponse,
@@ -253,6 +254,22 @@ test('un fichier exclu porte une raison', () => {
   assert.equal(estExclu('docs/essai.md'), false);
 });
 
+test('une apostrophe dans une expression régulière ne cache pas les commentaires suivants', () => {
+  const textes = (contenu: string) => (blocsDeCommentaire(contenu) as { lignes: { texte: string }[] }[]).flatMap(({ lignes }) => lignes.map(({ texte }) => texte.trim()));
+  assert.deepEqual(textes("const motif = /l'/;\n// Le premier.\nconst moitie = a / 2; // Le second.\n"), ['Le premier.', 'Le second.']);
+  assert.deepEqual(textes("const motif = /[/']/.test(nom);\n// Le seul.\n"), ['Le seul.']);
+});
+
+test('un chemin demandé et absent sort en 2, une extension hors du périmètre est nommée', () => {
+  const lancer = (chemin: string) => spawnSync(process.execPath, [path.join(racine, 'scripts/controle-style.mjs'), chemin], { encoding: 'utf8' });
+  const absent = lancer('docs/n-existe-pas.md');
+  assert.equal(absent.status, 2);
+  assert.match(absent.stderr, /docs\/n-existe-pas\.md/);
+  const horsPerimetre = lancer('package-lock.json');
+  assert.equal(horsPerimetre.status, 0);
+  assert.match(horsPerimetre.stdout, /Non contrôlé/);
+});
+
 test('une réponse est contrôlée sans code, sans citation et sans autre règle', () => {
   const noms = (texte: string) => (fautesDeReponse(texte) as Faute[]).map((faute) => faute.regle);
   assert.deepEqual(noms('Excellente question ! Parfait, voici.'), ['formule-de-reponse', 'attaque-enthousiaste']);
@@ -262,6 +279,7 @@ test('une réponse est contrôlée sans code, sans citation et sans autre règle
   assert.deepEqual(noms('Un MOT en capitales, avec permet de et →.'), []);
   assert.deepEqual(noms('Un tiret — en incise.'), ['tiret-cadratin']);
   assert.deepEqual(noms('# Titre — admis\n| a — b |\n|---|'), []);
+  assert.deepEqual(noms('## Tout est fait ✅\n| Tout est fait ✅ |'), []);
 });
 
 /** Lance `hook-reponse.mjs` avec une entrée fabriquée. */

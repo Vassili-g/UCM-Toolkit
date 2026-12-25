@@ -330,13 +330,29 @@ export function lignesDeProse(contenu) {
     .map(({ numero, texte }) => ({ numero, texte: texte.replace(/`[^`\n]*`/g, '') }));
 }
 
+/** Ce qui précède un littéral d'expression régulière : le début du texte, un signe après lequel une division n'a pas de sens, ou un mot-clé. */
+const AVANT_UNE_REGEX = /(?:^|[(,=:[!&|?{};+\-*%~<>^\n]|\b(?:return|typeof|case|in|of|do|else|void|delete))[ \t\r]*$/;
+
+/** Le rang qui suit le littéral ouvert en `debut`, ou `debut` quand la ligne ne le ferme pas. */
+function finDeLaRegex(contenu, debut) {
+  let classe = false;
+  for (let i = debut + 1; i < contenu.length && contenu[i] !== '\n'; i += 1) {
+    if (contenu[i] === '\\') i += 1;
+    else if (contenu[i] === '[') classe = true;
+    else if (contenu[i] === ']') classe = false;
+    else if (contenu[i] === '/' && !classe) return i + 1;
+  }
+  return debut;
+}
+
 /**
  * Les commentaires d'une source, groupés en blocs et rendus ligne par ligne.
  *
  * Le scanner avance caractère par caractère pour ne pas prendre un `//` écrit
- * dans une chaîne pour un commentaire. Il ne reconnaît pas les littéraux
- * d'expression régulière ; le dépôt n'en écrit aucun qui contienne `//` ou
- * `/*`, et un tel littéral ouvrirait un commentaire fantôme.
+ * dans une chaîne pour un commentaire. Il saute aussi un littéral d'expression
+ * régulière : une apostrophe y ouvrirait une chaîne qui cacherait les
+ * commentaires suivants. Une barre oblique ouvre un littéral quand elle ne
+ * peut pas diviser, d'après le signe ou le mot qui la précède.
  *
  * Chaque bloc porte sa ligne de départ, sa taille en caractères et son texte
  * débarrassé des marqueurs, des accents graves et des adresses. Sans ce
@@ -408,6 +424,12 @@ export function blocsDeCommentaire(contenu) {
       continue;
     }
 
+    if (c === '/' && AVANT_UNE_REGEX.test(contenu.slice(Math.max(0, i - 40), i))) {
+      fermer();
+      const fin = finDeLaRegex(contenu, i);
+      if (fin > i) { i = fin; continue; }
+    }
+
     if (c === '\n') {
       let j = i + 1;
       while (j < contenu.length && (contenu[j] === ' ' || contenu[j] === '\t')) j += 1;
@@ -447,7 +469,7 @@ function lignesDuBloc(bloc) {
  * les nomment entre guillemets. Sans cette coupe, le contrôle refuserait le
  * texte qui écrit la règle, ce qui est le plus court chemin vers un contrôle
  * désarmé. La coupe ne vaut que pour les trois règles qui portent sur un mot
- * employé : citer « MÊME » en capitales reste une emphase.
+ * employé : un mot cité en capitales reste une emphase.
  */
 function sansCitations(lignes) {
   let dedans = false;
@@ -1105,10 +1127,10 @@ export function rapport(fautes) {
 export function fautesDeReponse(texte) {
   const lignes = lignesHorsDesBlocs(texte)
     .map(({ numero, texte: ligne }) => ({ numero, texte: ligne.replace(/`[^`\n]*`/g, '') }));
-  const citees = sansCitations(lignes);
+  const citees = sansCitations(lignes).map((ligne) => (/^\s*(?:#{1,6}\s|\|)/.test(ligne.texte) ? { ...ligne, texte: '' } : ligne));
   const fautes = [...fautesDeRefusPartout('réponse', citees)];
   for (const { numero, texte } of citees) {
-    if (texte.includes(TIRET_CADRATIN) && !texte.startsWith('#') && !texte.startsWith('|')) {
+    if (texte.includes(TIRET_CADRATIN)) {
       fautes.push({
         regle: 'tiret-cadratin', niveau: 'refus', ou: `réponse:${numero}`, extrait: `« ${TIRET_CADRATIN} » dans : ${texte.trim().slice(0, 130)}`,
       });
@@ -1144,6 +1166,16 @@ if (lanceDirectement) {
   const chemins = (demandes.length > 0
     ? demandes.map((brut) => path.relative(racine, path.resolve(brut)).split(path.sep).join('/'))
     : fichiersAControler()).filter((chemin) => !horsPerimetre(chemin));
+
+  // Un chemin demandé et absent n'a pas été contrôlé : dire « Style conforme. » cacherait une faute de frappe.
+  const absents = demandes.length === 0 ? [] : chemins.filter((chemin) => !fs.existsSync(path.join(racine, chemin)));
+  if (absents.length > 0) {
+    process.stderr.write(`Fichier introuvable : ${absents.join(', ')}.\n`);
+    process.exit(2);
+  }
+
+  const nonJuges = demandes.length === 0 ? [] : chemins.filter((chemin) => !estJugeable(chemin));
+  if (nonJuges.length > 0) console.log(`Non contrôlé, extension hors du périmètre : ${nonJuges.join(', ')}.`);
 
   const toutes = [];
   for (const chemin of chemins) {

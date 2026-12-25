@@ -668,10 +668,14 @@ export function buildLeaf(
   const graisse = ctx.graisses.has(variable.id);
   const $type = typeDeFeuille(variable, root, rootPath, ctx);
 
+  // Le mode par défaut est lu pour `$value` puis pour `com.ucm.modes` : son absence ne se dit qu'une fois.
+  const modesSansValeur = new Set<string>();
   const valueForMode = (modeId: string): unknown => {
     const raw = variable.valuesByMode[modeId];
     const mode = collection.modes.find((candidate) => candidate.modeId === modeId);
     if (raw === undefined) {
+      if (modesSansValeur.has(modeId)) return null;
+      modesSansValeur.add(modeId);
       pousserSansNode(warnings, `Variable « ${variable.name} »`, {
         famille: 'fichier',
         manque: mode

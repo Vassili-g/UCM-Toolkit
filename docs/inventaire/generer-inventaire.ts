@@ -17,6 +17,7 @@ import { PRODUITS } from '@ucm-kit/core/referentiel';
 import { BRIQUES, NOMBRES_ECRITS } from './chaine/briques';
 import { donneesDeLaChaine, type DonneesDeLaChaine } from './chaine/calculs';
 import * as releves from './releves';
+import { avecCode, echapper, pourLeScript } from './ecriture';
 
 const dossier = path.dirname(fileURLToPath(import.meta.url));
 export const CHEMIN_DE_L_INVENTAIRE = path.join(dossier, '..', '..', 'INVENTAIRE-UCM.html');
@@ -28,12 +29,8 @@ const motDuNombre = (nombre: number): string => {
   return MOTS[nombre];
 };
 const premiereMajuscule = (texte: string): string => texte.charAt(0).toUpperCase() + texte.slice(1);
-const echapper = (texte: string): string => texte.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const avecCode = (texte: string): string => echapper(texte).replace(/`([^`]+)`/g, '<code>$1</code>');
 const nombreEspace = (nombre: number): string => String(nombre).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const listeDeCodes = (noms: readonly string[]): string => noms.map((nom) => `<code>${nom}</code>`).join(', ');
-/** Une donnée de script : le JSON ne ferme jamais la balise `script`. */
-const pourLeScript = (donnee: unknown): string => JSON.stringify(donnee).replace(/</g, '\\u003c');
 
 function lireDuDossier(nom: string): string {
   return readFileSync(path.join(dossier, nom), 'utf8').replace(/\r\n/g, '\n');
@@ -113,9 +110,9 @@ function annexes(): string {
   const declencheur = (job: { declencheurs: string[]; branches: string | null }): string =>
     job.declencheurs.map((nom) => (nom === 'push' ? `push sur ${job.branches}` : nom === 'pull_request' ? 'pull request' : nom === 'workflow_dispatch' ? 'lancement à la main' : nom)).join(', ');
 
-  return `<!-- Un pli par élément visuel, lu dans le dépôt par releves.ts : signesEtAlertes (kit : signes.ts, svgDuSigne ; socle : Alerte.ts), signauxDuLangage (kit : signaux.ts), iconesDuContratDeRecette (fixture Button 13.0), marque, references, outillage (docs/marque/, docs/references/, .agents/skills/, .claude/agents/, package.json, .github/workflows/). -->
+  return `<!-- Un pli par élément visuel, lu dans le dépôt par releves.ts : signesEtAlertes (kit : signes.ts, svgDuSigne ; socle : Alerte.ts), signauxDuLangage (kit : signaux.ts), iconesDuContratDeRecette (${iconesDeComposant.chemin}), marque, references, outillage (docs/marque/, docs/references/, .agents/skills/, .claude/agents/, package.json, .github/workflows/). -->
   <details class="pli" id="annexe-icones"><summary>Jeu d'icônes UCM <span class="doux">${nombreDeSignes} icônes en ${familles.length} familles</span></summary><div class="contenu">
-    <p>Le jeu d'icônes que les trois plugins dessinent dans leur interface dans leur interface : types de variables, usages, objets Figma, rubriques, verdicts, pictogrammes de Palettes et interface. Le kit porte le tracé, le libellé et l'emploi de chaque signe, et un tracé appartient à un seul signe. Le socle les dessine en 14, 16 ou 24 px. Le dépôt n'en fournit aucun à une application.</p>
+    <p>Le jeu d'icônes que les trois plugins dessinent dans leur interface : types de variables, usages, objets Figma, rubriques, verdicts, pictogrammes de Palettes et interface. Le kit porte le tracé, le libellé et l'emploi de chaque signe, et un tracé appartient à un seul signe. Le socle les dessine en 14, 16 ou 24 px. Le dépôt n'en fournit aucun à une application.</p>
     <p class="defini">Défini dans <code>packages/kit/src/referentiel/signes.ts</code> et dessiné par <code>packages/plugin-socle/src/ui/Signe.ts</code>. La planche <code>packages/plugin-socle/galerie/planche/</code> montre tous les signes.</p>
     ${famillesHtml}
   </div></details>
@@ -331,6 +328,7 @@ async function valeurs(): Promise<{ liste: Record<string, string>; idsTermines: 
     'tailles:premiere': tailles.premiere,
     'tailles:derniere': tailles.derniere,
     'proprietes:nombre': String(releves.nombreDeProprietesDeComposant()),
+    'depot:adresse': releves.DEPOT_SUR_GITHUB,
     'lignes-garanties': lignesDesGaranties(),
     'lignes-familles': lignesDesFamilles(),
     // Les fonds de page

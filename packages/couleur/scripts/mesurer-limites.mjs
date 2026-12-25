@@ -108,7 +108,7 @@ const ecrireLimite = (recette, grandeur, { bas, haut }) => `[${ecrireBorne(recet
   durees = [];
 }
 
-ecrire('Limites dynamiques, sept garanties, deux intensités synchronisées, teinte Tailwind, saturation et luminosité à zéro');
+ecrire('Limites dynamiques, neuf garanties, deux intensités synchronisées, teinte Tailwind, saturation et luminosité à zéro');
 for (const [nom, hexa] of REFERENCES) {
   const { recette, palette } = paletteDe(hexa);
   ecrire(`\n${nom} ${hexa} · Tailwind ${virgule(palette.derive.vivid.clair, 1)}° / ${virgule(palette.derive.vivid.sombre, 1)}°`);

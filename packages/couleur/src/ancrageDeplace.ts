@@ -8,7 +8,7 @@
  * - Le cran libéré part de la clarté de la courbe, avec la teinte et la part de
  *   chroma de la référence, et s'éclaircit par pas de `PAS_DE_LA_CORRECTION`
  *   jusqu'au seuil sur les fonds, sans passer la clarté du cran plus clair voisin.
- * - Les crans entre le fond le plus sombre de la garantie et la référence prennent
+ * - Les crans entre le fond le plus clair de la garantie et la référence prennent
  *   la part `f` de leur écart à un espacement régulier entre ce fond et la référence
  *   (`f` vaut 1/3 pour le premier cran, 2/3 pour le suivant). Un cran déjà au-dessus
  *   de cet espacement ne bouge pas. Teinte et part de chroma de chaque cran sont gardées.
@@ -26,7 +26,7 @@ import { cranDeLaVisee, type Cran } from './rampe';
 import type { Recette } from './recette';
 import { PAS_DE_LA_CORRECTION, fondsDesTextes } from './textes';
 
-/** Le cran du texte de la page en Dark normal, et les rangs des fonds que la garantie 9 lui oppose, du plus clair au plus sombre. */
+/** Le cran du texte de la page en Dark normal, et les rangs des fonds que la garantie 9 lui oppose, par rang croissant. */
 export interface TexteSurveille {
   readonly rang: number;
   readonly fonds: readonly number[];

@@ -6,7 +6,7 @@
  */
 import { pointsGardesDuMoteur } from './pointsGardes';
 import type { PointsDuMoteur } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
-import { componentOwner, IndexModifie, oublierLaPage } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
+import { componentOwner, IndexModifie, oublierLaPage, pageDe } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { MARQUEUR_A_COMPLETER } from '@ucm-kit/core/referentiel';
 import { extractRules, hasUsableRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ExtractedRules, ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
@@ -1326,7 +1326,7 @@ async function analyserComposant(
   }
   // La signature se lit avant l'analyse : une retouche faite pendant l'analyse la rend différente à la relecture suivante.
   let lue: DessinLu | undefined;
-  await analyser('Analyse du composant…', 'Contrat généré', 'component', operation, async (annoncer, options) => {
+  await analyser(TEXTES.composant.analyse, 'Contrat généré', 'component', operation, async (annoncer, options) => {
     const inventaires = creerInventairesDeLaDemande();
     etape('signature');
     // Le message part pendant l'attente des maîtres.
@@ -1969,7 +1969,7 @@ async function creerRegles(operation: number): Promise<void> {
       return;
     }
 
-    annoncer('Analyse du composant…');
+    annoncer(TEXTES.composant.analyse);
     // Le contrat que le développeur recevra est ce que les règles documentent :
     // le modèle se lit dessus, jamais sur les propriétés Figma brutes, qui
     // ignorent la couche sémantique.
@@ -2068,13 +2068,6 @@ async function montrerLesCalques(nodeIds: readonly string[]): Promise<void> {
   const cibles = retrouves.filter((node) => pageDe(node) === page) as SceneNode[];
   figma.currentPage.selection = cibles;
   figma.viewport.scrollAndZoomIntoView(cibles);
-}
-
-/** La page qui porte ce node, en remontant ses parents. */
-function pageDe(node: BaseNode): PageNode | null {
-  let courant: BaseNode | null = node;
-  while (courant && courant.type !== 'PAGE') courant = courant.parent;
-  return courant?.type === 'PAGE' ? courant : null;
 }
 
 async function traiterMessage(message: UiRequest): Promise<void> {

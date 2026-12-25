@@ -12,6 +12,7 @@ import {
   arrondir,
   boutsDe,
   candidatDeTeinte,
+  cransLibresAdmis,
   cleDuPorteur,
   decalageRange,
   departDe,
@@ -497,13 +498,6 @@ export function basculerNuance(palette: Palette, numero: number): Palette {
 /** Ce que « Modifier dans le plugin » fait des couleurs lues : les recalculer, ou les figer ([VAR-13]). */
 export type ModeDeReprise = 'recalculees' | 'telles-quelles';
 
-/** Vrai quand des nuances lues peuvent faire la liste d'une palette libre : 4 à 13 multiples de 50, de 50 à 1050. */
-function nuancesLibres(nuances: readonly number[]): boolean {
-  const { nombre, pas, premier, dernier } = BORNES_DES_CRANS_LIBRES;
-  return nuances.length >= nombre[0] && nuances.length <= nombre[1]
-    && nuances.every((nuance) => Number.isInteger(nuance) && nuance % pas === 0 && nuance >= premier && nuance <= dernier);
-}
-
 /** Le nom d'une palette reprise : le dernier segment non numérique de son chemin, ou sa collection. */
 export function nomDeLaReprise(source: Pick<PaletteDuFichier, 'chemin' | 'nomDeLaCollection'>): string {
   const segments = source.chemin.split('/').map((segment) => segment.trim()).filter((segment) => segment !== '' && !/^\d+$/.test(segment));
@@ -536,7 +530,7 @@ export function reprendreDuFichier(recette: Recette, id: string, source: Palette
   const nommee: Palette = { ...neuve, nom: nomDeLaReprise(source) };
   if (mode === 'recalculees') {
     const communes = lues.nuances.length === recette.crans.length && lues.nuances.every((nuance, rang) => nuance === recette.crans[rang]);
-    return communes || !nuancesLibres(lues.nuances) ? nommee : { ...nommee, crans: [...lues.nuances] };
+    return communes || !cransLibresAdmis(lues.nuances) ? nommee : { ...nommee, crans: [...lues.nuances] };
   }
   const light = colorees.map(({ rang }) => lues.light[rang]!.slice(0, 7));
   const dark = lues.dark ? colorees.map(({ rang }, place) => (lues.dark![rang] ?? light[place]).slice(0, 7)) : undefined;
@@ -560,5 +554,5 @@ function reprendreLaGroupee(recette: Recette, id: string, source: PaletteGroupee
   // Figée, la palette garde les nuances que les couleurs lues colorent : aucune liste libre ne les remplace.
   if (mode === 'telles-quelles') return nommee;
   const communes = couleurs.nuances.length === recette.crans.length && couleurs.nuances.every((nuance, rang) => nuance === recette.crans[rang]);
-  return communes || !nuancesLibres(couleurs.nuances) ? nommee : { ...nommee, crans: [...couleurs.nuances] };
+  return communes || !cransLibresAdmis(couleurs.nuances) ? nommee : { ...nommee, crans: [...couleurs.nuances] };
 }

@@ -38,7 +38,7 @@ export const FAMILLES_DE_SIGNES = [
   { id: 'typographie', libelle: 'Typographie', teinte: 'texte', pose: poseDeTuile(teinteDe('texte')) },
   { id: 'couche', libelle: 'Couche UCM, dans l’ordre de la library', teinte: 'tokens', pose: poseDeTuile(teinteDe('tokens')) },
   { id: 'etat-token', libelle: 'État d’un token', teinte: 'tokens', pose: poseDeTuile(teinteDe('tokens'), ' `a-creer` reçoit la classe `signe-absent`.') },
-  { id: 'rubrique-tokens', libelle: 'Rubrique du mode Tokens', teinte: 'tokens', pose: poseDeTuile(teinteDe('tokens'), ' Pour `a-creer`, `cran`, `rompue`, `mode` et `scope`, reprises par cette famille, passer `famille: "rubrique-tokens"` pour en prendre la teinte.') },
+  { id: 'rubrique-tokens', libelle: 'Rubrique du mode Tokens', teinte: 'tokens', pose: poseDeTuile(teinteDe('tokens'), ' Pour `a-creer`, `cran`, `rompue`, `mode`, `scope`, `text-style` et `usage-effet`, reprises par cette famille, passer `famille: "rubrique-tokens"` pour en prendre la teinte.') },
   { id: 'objet-figma', libelle: 'Objet de Figma', teinte: 'variants', pose: poseDeTuile(teinteDe('variants')) },
   { id: 'property', libelle: 'Property de composant', teinte: 'variants', pose: poseDeTuile(teinteDe('variants'), ' Pour `type-boolean`, `text` et `slot`, reprises par cette famille, passer `famille: "property"`.') },
   { id: 'regles', libelle: 'Règles d’utilisation (.componentRules)', teinte: 'regles', pose: poseDeTuile(teinteDe('regles'), ' Pour `prop-variant` et `type-boolean`, reprises par cette famille, passer `famille: "regles"`.') },

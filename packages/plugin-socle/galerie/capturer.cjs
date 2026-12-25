@@ -5,6 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { pathToFileURL } = require('url');
 const { MODES, sortieDe } = require('./banc.cjs');
 
 const CANDIDATS = [
@@ -28,7 +29,7 @@ function trouverChrome() {
 }
 
 function urlFichier(chemin) {
-  return `file:///${chemin.replace(/\\/g, '/').replace(/^\//, '')}`;
+  return pathToFileURL(chemin).href;
 }
 
 /**
@@ -36,6 +37,8 @@ function urlFichier(chemin) {
  */
 function capturer(chrome, racineProfils, page, image, largeur, hauteur) {
   const profil = fs.mkdtempSync(path.join(racineProfils, 'profil-'));
+  // Une image d'une exécution précédente ne doit pas passer pour celle-ci.
+  fs.rmSync(image, { force: true });
   const resultat = spawnSync(
     chrome,
     [
@@ -52,8 +55,8 @@ function capturer(chrome, racineProfils, page, image, largeur, hauteur) {
     ],
     { encoding: 'utf8', timeout: 45000, killSignal: 'SIGKILL' },
   );
-  if (!fs.existsSync(image)) {
-    throw new Error(`Capture manquante : ${image}\n${resultat.stderr || resultat.stdout}`);
+  if (resultat.error || !fs.existsSync(image)) {
+    throw new Error(`Capture manquante : ${image}\n${resultat.error?.message ?? ''}\n${resultat.stderr || resultat.stdout}`);
   }
 }
 

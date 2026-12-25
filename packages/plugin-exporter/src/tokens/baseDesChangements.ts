@@ -64,7 +64,7 @@ export function changementsDuContenu(
   if (publication !== null && aplatiPublie !== null && !posteEstPlusRecent(publication, envoi)) {
     const entrees = comparerLesTokens(aplatiPublie, nouveau);
     // Seule la demande ouverte et le fichier de la base donnent un jumeau (5.1) : une version de l'historique est une base de comparaison, jamais « rien à publier ».
-    return { ...cites, source: publication.source, historiqueNonLu, posteTropGrand, identique: entrees.length === 0, rienAPublier: jumeau !== null, entrees };
+    return { ...cites, source: publication.source, historiqueNonLu, posteTropGrand, identique: entrees.length === 0, rienAPublier: publication.source !== 'historique' && jumeau !== null, entrees };
   }
   if (envoi?.aplati) {
     const entrees = comparerLesTokens(envoi.aplati, nouveau);

@@ -243,6 +243,11 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
       IndexModifie,
       componentOwner,
       oublierLaPage: (page: unknown) => { appels.pagesOubliees.push(page); },
+      pageDe: (node: any) => {
+        let courant = node;
+        while (courant && courant.type !== 'PAGE') courant = courant.parent;
+        return courant ?? null;
+      },
     },
     'ucm-plugin-socle/src/composant/contract/refusDePublication': refusDePublication,
     // Le vrai relevé lit les définitions Figma ; ici la clé publique vaut le

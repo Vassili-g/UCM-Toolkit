@@ -122,31 +122,25 @@ export function lireLesCouplesDeNommage(racine: { getSharedPluginDataKeys(espace
 /**
  * Ce que les règles de nommage du fichier lisent : leurs couples (clé, texte) dans `ESPACE_ARCHITECT`, les collections et
  * toutes les variables locales, de tous types. `undefined` quand aucune écriture n'est rangée en v2 : Palettes garde ses
- * noms bruts. `memo` garde l'alias et la palette d'une variable d'une lecture à l'autre.
+ * noms bruts. Chaque appel relit l'alias et la donnée `palette` de chaque variable.
  */
 export function lireLesDonneesDeNommage(
   racine: { getSharedPluginDataKeys(espace: string): string[]; getSharedPluginData(espace: string, cle: string): string },
   collections: readonly VariableCollection[],
   variables: readonly Variable[],
-  memo: LecturesDeNommage = new Map(),
 ): DonneesDeNommage | undefined {
   const couples = lireLesCouplesDeNommage(racine);
   const regles = lireReglesDeNommage(couples);
   if (!regles) return undefined;
-  const lecture = (variable: Variable) => {
-    let lue = memo.get(variable.id);
-    if (!lue) {
-      const premier = Object.values(variable.valuesByMode)[0];
-      // Une couleur composée (`{ color, opacity }`) nomme la variable de sa couleur, comme un alias simple.
-      const composee = couleurComposee(premier);
-      const alias = typeof premier === 'object' && premier !== null && 'type' in premier && premier.type === 'VARIABLE_ALIAS'
-        ? premier.id
-        : composee && 'alias' in composee.couleur ? composee.couleur.alias.id : undefined;
-      const palette = variable.getSharedPluginData(ESPACE_PARTAGE, CLES_PARTAGEES_DE_PALETTES.palette);
-      lue = { ...(alias ? { alias } : {}), ...(palette ? { palette } : {}) };
-      memo.set(variable.id, lue);
-    }
-    return lue;
+  const lecture = (variable: Variable): { readonly alias?: string; readonly palette?: string } => {
+    const premier = Object.values(variable.valuesByMode)[0];
+    // Une couleur composée (`{ color, opacity }`) nomme la variable de sa couleur, comme un alias simple.
+    const composee = couleurComposee(premier);
+    const alias = typeof premier === 'object' && premier !== null && 'type' in premier && premier.type === 'VARIABLE_ALIAS'
+      ? premier.id
+      : composee && 'alias' in composee.couleur ? composee.couleur.alias.id : undefined;
+    const palette = variable.getSharedPluginData(ESPACE_PARTAGE, CLES_PARTAGEES_DE_PALETTES.palette);
+    return { ...(alias ? { alias } : {}), ...(palette ? { palette } : {}) };
   };
   const locales = collections.filter((collection) => !collection.remote);
   return {

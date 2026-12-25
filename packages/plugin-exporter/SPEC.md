@@ -1378,7 +1378,7 @@ l'état de chaque fichier et les dépose.
   `.ts`, ou, pour un `.json`, son chemin dans `sortis` du dernier envoi rangé (`derniersEnvoisDesTokens`), seule
   mémoire des `.json` sortis. Tout autre fichier reste en place.
 - **Un refus du kit** (`reference-nulle`, `cycle`, `deux-axes`, `collection-etendue`, `espace-de-couleur`,
-  `modes-illisibles`, `type-absent`) devient un constat à vérifier, sans `severite`, un par couple (collection du
+  `modes-illisibles`, `type-absent`, `type-illisible`) devient un constat à vérifier, sans `severite`, un par couple (collection du
   token, sorte de refus) : la collection est le préfixe le plus long du chemin, et le titre la nomme comme les autres
   points de la carte des collections. La sorte est « à corriger » pour `reference-nulle` et `cycle` : le designer
   corrige chaque token signalé dans Figma, puis actualise dans le plugin. Pour les autres, la sorte est « limite

@@ -35,7 +35,7 @@ import type { PointDePerteDePiece } from '../contract/pertesDesPieces';
 import { poserLesProprietesDesPieces } from '../contract/proprietesDesPieces';
 import type { LiaisonsDesPieces } from '../contract/proprietesDesPieces';
 import type { RenvoiDePiece } from '../contract/renvoisDesPieces';
-import { collidingVariantAxes, extractContractPropertyModel, normalizePropKey } from '../contract/parsers';
+import { collidingVariantAxes, extractContractPropertyModel, normalizePropKey, propByName } from '../contract/parsers';
 import { lesValeursDeVariantConfondues, pointDesValeursConfondues, poserLesReglagesDesDefauts } from './proprietesEtEtats';
 import type { ContractPropertyModel, ValeursConfondues } from './proprietesEtEtats';
 import {
@@ -383,7 +383,7 @@ async function reglagesDesDefautsDEchange(
       const reglage = await calculerParTranches(reglageDeLInstance(instance, composed, mainByInstanceId, propertySurfaces));
       if (!reglage) continue;
       lues.add(prop);
-      const publiee = Object.prototype.hasOwnProperty.call(props, prop) ? props[prop] : undefined;
+      const publiee = propByName(props, prop);
       if (variant !== reference && (publiee?.type !== 'instance-swap' || publiee.default !== reglage.composant)) continue;
       const connu = reglages.get(prop);
       if (connu && JSON.stringify(connu.args) !== JSON.stringify(reglage.args)) divergentes.add(prop);

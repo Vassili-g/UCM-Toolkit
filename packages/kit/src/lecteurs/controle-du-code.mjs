@@ -297,7 +297,13 @@ function rejeteesDUneDeclaration(texte, publiees) {
           juger(partie.args, true);
           break;
         case "fonction":
-          if (!publiees.has(partie.canon)) juger(partie.args, false);
+          if (publiees.has(partie.canon)) break;
+          // Le premier argument de `repeat()` compte les pistes (`3`, `auto-fill`) : ce n'est pas une valeur visuelle.
+          if (partie.canon.startsWith("repeat(")) {
+            juger(decouper(partie.args).slice(1).join(" "), false);
+            break;
+          }
+          juger(partie.args, false);
           break;
         default:
       }

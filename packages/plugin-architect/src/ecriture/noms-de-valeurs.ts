@@ -53,7 +53,14 @@ function lireLeNom(nom: string): Array<[string, string]> {
   });
 }
 
-const ecrireLeNom = (paires: ReadonlyArray<readonly [string, string]>): string => paires.map(([propriete, valeur]) => `${propriete}=${valeur}`).join(', ');
+/** Le nom avec la nouvelle valeur. Les autres morceaux se recopient tels quels : un morceau sans `=` ou sans valeur reste dans le nom. */
+function remplacerLaValeur(nom: string, propriete: string, ancienne: string, nouvelle: string): string {
+  return nom.split(',').map((morceau) => {
+    const [paire] = lireLeNom(morceau);
+    if (paire?.[0] !== propriete || paire[1] !== ancienne) return morceau;
+    return `${/^\s*/.exec(morceau)![0]}${propriete}=${nouvelle}`;
+  }).join(',');
+}
 
 /** Les nouveaux noms des variants, ou le motif de l'écart entre la correction et le jeu. */
 function renommages(jeu: JeuRenommable | null, correction: Correction): Array<{ variant: VariantRenommable; nom: string }> | MotifDeLiaisonSaute {
@@ -66,9 +73,8 @@ function renommages(jeu: JeuRenommable | null, correction: Correction): Array<{ 
   if (!dePropriete.some(({ paires }) => paires.some(([nom, valeur]) => nom === propriete && valeur === ancienne))) return 'objet-change';
   const confondue = (valeur: string): boolean => valeur === nouvelle || (valeur !== ancienne && normalizePropValue(valeur) === normalizePropValue(nouvelle));
   if (nouvelle === '' || dePropriete.some(({ paires }) => paires.some(([nom, valeur]) => nom === propriete && confondue(valeur)))) return 'fait-faux';
-  return dePropriete.filter(({ paires }) => paires.some(([nom, valeur]) => nom === propriete && valeur === ancienne)).map(({ variant, paires }) => ({
-    variant,
-    nom: ecrireLeNom(paires.map(([nom, valeur]) => [nom, nom === propriete && valeur === ancienne ? nouvelle : valeur] as const)),
+  return dePropriete.filter(({ paires }) => paires.some(([nom, valeur]) => nom === propriete && valeur === ancienne)).map(({ variant }) => ({
+    variant, nom: remplacerLaValeur(variant.name, propriete, ancienne, nouvelle),
   }));
 }
 

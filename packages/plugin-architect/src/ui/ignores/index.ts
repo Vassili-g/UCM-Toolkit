@@ -218,9 +218,8 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
         ...(sectionDesGardes ? gardesRendus : []),
         ...(ignores.length === 0 ? [] : [creerIntertitre(T.ignores), ...cartesDAFaire(ignores, contexte).map((carte) => {
           const element = creerCarteDeConstat(carteIgnoree(carte, contexte, reglages), gestesDe(carte), TEXTES.carteDeConstat);
-          for (const membre of carte.groupe) {
-            afficherLaJustification(element, analyse.justifications?.[membre.id]?.texte);
-          }
+          const textes = new Set(carte.groupe.map((membre) => analyse.justifications?.[membre.id]?.texte));
+          for (const texte of textes) afficherLaJustification(element, texte);
           return element;
         })]),
         ...(!sectionDesGardes ? gardesRendus : []),

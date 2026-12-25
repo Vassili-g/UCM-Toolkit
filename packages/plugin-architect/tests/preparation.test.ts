@@ -164,6 +164,15 @@ test('preparer : chaque candidat d’une question montre la cible qu’il donner
   const avecValeurs = avecCouleur.dernier('plan-de-preparation').apercus['dossier:soft'];
   assert.equal(avecValeurs.surface[0].couleur, '#FF8000');
   assert.equal(avecValeurs.solid[0].couleur, undefined);
+
+  // Une opacité posée sur l'alias et une autre sur la couleur visée se multiplient.
+  const translucide = banc({ catalogue: { ...coloree, variables: coloree.variables.map((variable) => {
+    if (variable.nom === 'theme/danger/soft/surface/default') return { ...variable, valeurs: { 'm-light': { alias: 'base', opacite: { fraction: 0.5 } } } };
+    if (variable.cle === 'base') return { ...variable, valeurs: { 'm-light': { valeur: { r: 1, g: 0.5, b: 0, a: 1 }, opacite: { fraction: 0.4 } } } };
+    return variable;
+  }) } });
+  await translucide.traiter({ type: 'preparer', analyse: analyse(translucide), reponses: {} }, translucide.contexte);
+  assert.equal(translucide.dernier('plan-de-preparation').apercus['dossier:soft'].surface[0].couleur, '#FF800033');
   reinitialiserLAnalyse();
 });
 

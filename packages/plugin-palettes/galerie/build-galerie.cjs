@@ -21,14 +21,17 @@ const chemins = [
 ];
 function selecteurDansLaLangue(selecteur, langue) {
   for (const [domaine, cle] of chemins) selecteur = selecteur.replaceAll(CATALOGUES.fr[domaine][cle], CATALOGUES[langue][domaine][cle]);
+  for (const mode of ['light', 'dark']) {
+    selecteur = selecteur.replaceAll(CATALOGUES.fr.TEXTES_DU_TEXTE_DES_BOUTONS.groupe(mode), CATALOGUES[langue].TEXTES_DU_TEXTE_DES_BOUTONS.groupe(mode));
+  }
   if (langue === 'en') selecteur = selecteur.replaceAll('Profil Vivid, nuance', 'Profile Vivid, shade');
   return selecteur;
 }
 const dansLaLangue = (langue) => ETATS.map((etat) => ({
   ...etat,
   atteinte: [{ message: { type: 'langue', langue } }, ...(etat.atteinte ?? []).map((etape) => {
-    if (etape.clic) return { clic: selecteurDansLaLangue(etape.clic, langue) };
-    if (etape.saisie) return { saisie: { ...etape.saisie, dans: selecteurDansLaLangue(etape.saisie.dans, langue) } };
+    if (etape.clic) return { ...etape, clic: selecteurDansLaLangue(etape.clic, langue) };
+    if (etape.saisie) return { ...etape, saisie: { ...etape.saisie, dans: selecteurDansLaLangue(etape.saisie.dans, langue) } };
     return etape;
   })],
 }));

@@ -710,3 +710,32 @@ test("la mesure des rangs fixe la langue de git, dont elle lit les messages", ()
   });
   assert.deepEqual(langues, ["C"]);
 });
+
+test("la mesure des rangs parcourt l'historique une seule fois, quel que soit le nombre de composants", () => {
+  const racine = mkdtempSync(join(tmpdir(), "ucm-rangs-"));
+  const git = (...arguments_) => execFileSync("git", arguments_, { cwd: racine, encoding: "utf8", stdio: "pipe" });
+  try {
+    git("init", "-q");
+    git("config", "user.email", "test@exemple.fr");
+    git("config", "user.name", "Test");
+    const contrats = [];
+    for (let rang = 0; rang < 12; rang += 1) {
+      const dossier = join(racine, "components", `Élément ${rang} [x]`);
+      mkdirSync(dossier, { recursive: true });
+      contrats.push(join(dossier, `C${rang}.contract.json`));
+      writeFileSync(contrats[rang], "{}");
+      writeFileSync(join(dossier, `C${rang}.tsx`), "");
+      if (rang % 4 === 3) { git("add", "."); git("commit", "-qm", `lot ${rang}`); }
+    }
+    let parcours = 0;
+    const { rangs } = mesurerLesRangs(racine, { implementation: "{dir}/{id}.tsx", tokens: "tokens.json" }, contrats, {
+      executer: (commande, arguments_, options) => { parcours += Number(arguments_[0] === "log"); return execFileSync(commande, arguments_, options); },
+    });
+    assert.equal(parcours, 1);
+    assert.deepEqual(Object.values(rangs.composants).map(({ contrat, code }) => [contrat, code]),
+      [3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1].map((rang) => [rang, rang]));
+    assert.equal(rangs.tokens, null);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});

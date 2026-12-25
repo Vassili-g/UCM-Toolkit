@@ -387,7 +387,7 @@ export function monterRegles(coquille: Coquille): ReglesMontees {
     publication.hidden = !bilan?.nomsPublies;
     rangeePublication.poser(bilan?.ecriture.signalerNomsPublies ?? false);
     comptePublication.textContent = T.compteNomsPublies(bilan?.nomsPublies?.filter(nom => nom.sorte === 'caracteres').length ?? 0, bilan?.nomsPublies?.filter(nom => nom.sorte === 'forme').length ?? 0, bilan?.nomsPublies?.filter(nom => nom.propose !== undefined).length ?? 0);
-    if (bilan?.ecriture.collections.convention) poserLeSpecimen(collections, textesDeConvention(bilan.ecriture.collections.convention));
+    poserLeSpecimen(collections, bilan?.ecriture.collections.convention ? textesDeConvention(bilan.ecriture.collections.convention) : { specimen: TEXTES.nomsUcm, libelle: TEXTES.nomsUcm });
     poserLeSpecimen(groupes, bilan ? textesDeConvention(bilan.ecriture.groupes.convention) : null);
     poserLeSpecimen(noms, bilan ? textesDeConvention(bilan.ecriture.variables.convention) : null);
     poserLExemple(groupes, bilan?.ecriture.groupes.exemple ?? null);

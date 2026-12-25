@@ -58,7 +58,7 @@ function paletteNeuve(hexa) {
   return { recette: { ...recetteDeBase, palettes: [palette] }, palette };
 }
 
-/** Les promesses manquées d'un jeu de rampes, jugées comme `verifierPromesses` les juge (garanties G1 à G7). */
+/** Les promesses manquées d'un jeu de rampes, jugées comme `verifierPromesses` les juge (toutes les garanties de `GARANTIES`). */
 function manquees(recette, rampes) {
   const fonds = { light: lireHexa(recette.fonds.light), dark: lireHexa(recette.fonds.dark) };
   const cartes = { light: couleurDeLaCarte(recette, 'light'), dark: couleurDeLaCarte(recette, 'dark') };

@@ -123,15 +123,24 @@ function cheminRenomme(ancien: string, nouveau: string): HTMLSpanElement {
   element.className = 'ch';
   const anciens = ancien.split('/');
   const nouveaux = nouveau.split('/');
-  for (let rang = 0; rang < Math.max(anciens.length, nouveaux.length); rang += 1) {
-    if (rang > 0) element.append('/');
-    const a = anciens[rang];
-    const n = nouveaux[rang];
-    if (a === n) element.append(n);
-    else if (a === undefined) element.append(creerSegmentNouveau(n));
-    else if (n === undefined) element.append(creerSegmentAncien(a));
-    else element.append(creerSegmentAncien(a), ' ', creerSegmentNouveau(n));
+  // Les segments communs en tête et en queue restent en texte ; seul le milieu est aligné par rang.
+  let debut = 0;
+  while (debut < anciens.length && debut < nouveaux.length && anciens[debut] === nouveaux[debut]) debut += 1;
+  let fin = 0;
+  while (fin < anciens.length - debut && fin < nouveaux.length - debut && anciens[anciens.length - 1 - fin] === nouveaux[nouveaux.length - 1 - fin]) fin += 1;
+  const milieuAncien = anciens.slice(debut, anciens.length - fin);
+  const milieuNouveau = nouveaux.slice(debut, nouveaux.length - fin);
+  const morceaux: (string | Node)[][] = anciens.slice(0, debut).map((segment) => [segment]);
+  for (let rang = 0; rang < Math.max(milieuAncien.length, milieuNouveau.length); rang += 1) {
+    const a = milieuAncien[rang];
+    const n = milieuNouveau[rang];
+    if (a === n) morceaux.push([n]);
+    else if (a === undefined) morceaux.push([creerSegmentNouveau(n)]);
+    else if (n === undefined) morceaux.push([creerSegmentAncien(a)]);
+    else morceaux.push([creerSegmentAncien(a), ' ', creerSegmentNouveau(n)]);
   }
+  for (const segment of anciens.slice(anciens.length - fin)) morceaux.push([segment]);
+  morceaux.forEach((morceau, rang) => { if (rang > 0) element.append('/'); element.append(...morceau); });
   return element;
 }
 

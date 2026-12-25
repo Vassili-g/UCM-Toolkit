@@ -22,22 +22,12 @@
  *
  * Usage : `node scripts/mesurer-prose.mjs > docs/notes/baseline-prose.json`
  */
-import { blocsDeCommentaire } from './controle-style.mjs';
-import { execFileSync } from 'node:child_process';
+import { blocsDeCommentaire, fichiersSuivis, racine } from './controle-style.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Bornes de la distribution, en caractères, du plus grand au plus petit. */
 const PALIERS = [1200, 600, 300, 150, 0];
-
-/** Fichiers suivis par Git, en chemins relatifs à séparateur `/`. */
-function fichiersSuivis() {
-  const sortie = execFileSync('git', ['ls-files'], { cwd: racine, encoding: 'utf8' });
-  return sortie.split(/\r?\n/).filter(Boolean);
-}
 
 const lire = (chemin) => fs.readFileSync(path.join(racine, chemin), 'utf8');
 

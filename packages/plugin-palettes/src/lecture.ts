@@ -144,11 +144,13 @@ export interface CadresResolus<N> {
 const estPossede = (noeud: NoeudLu): boolean => noeud.getSharedPluginData(ESPACE_PARTAGE, CLES_DU_CADRE.proprietaire) === noeud.id;
 const paletteDu = (noeud: NoeudLu): string => noeud.getSharedPluginData(ESPACE_PARTAGE, CLES_DU_CADRE.cadre);
 
-/** La page qui porte un nœud, en remontant ses parents ; `null` hors du document. */
-function pageDu(noeud: NoeudLu): PageLue | null {
-  let courant: NoeudLu | null = noeud.parent;
+interface NoeudAvecParent<N> { readonly type: string; readonly parent: N | null }
+
+/** La page qui porte un nœud, en remontant ses parents ; `null` hors du document. `P` est le type sous lequel l'appelant lit cette page. */
+export function pageDuNoeud<P, N extends NoeudAvecParent<N>>(noeud: N): P | null {
+  let courant: N | null = noeud.parent;
   while (courant && courant.type !== 'PAGE') courant = courant.parent;
-  return courant as PageLue | null;
+  return courant as unknown as P | null;
 }
 
 /**
@@ -189,7 +191,7 @@ export async function resoudreLesCadres<N>(figma: FigmaDeLaLecture, toutesLesPag
   for (const { palette, id, noeud, refus } of lus) {
     try {
       if (refus) throw new Error(`lecture refusée : ${id}`);
-      const saPage = noeud && !noeud.removed && noeud.type === 'FRAME' && paletteDu(noeud) === palette && estPossede(noeud) ? pageDu(noeud) : null;
+      const saPage = noeud && !noeud.removed && noeud.type === 'FRAME' && paletteDu(noeud) === palette && estPossede(noeud) ? pageDuNoeud<PageLue, NoeudLu>(noeud) : null;
       if (!saPage) {
         manquants.push({ palette, cadre: id, raison: 'introuvable' });
         continue;

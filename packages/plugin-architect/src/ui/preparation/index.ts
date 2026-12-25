@@ -219,7 +219,8 @@ export function monterPreparation(etat: Etat): Preparation {
     const nom = etat.composant.lecture?.sujet.nom ?? rangee?.source.jeu.nom ?? '';
     titre.textContent = T.preparationTitre(nom);
     corps.replaceChildren();
-    const nombreDeQuestions = plan ? Math.max(0, plan.questions.length - Object.keys(reponses).length + (Object.keys(reponses).length ? 1 : 0)) : 0;
+    // Le kit ne remet pas dans le plan une question répondue : le plan compte seul ce qui reste, comme le bouton Préparer.
+    const nombreDeQuestions = plan ? plan.questions.length : 0;
     statut.textContent = plan ? T.preparationQuestionsRestantes(nombreDeQuestions) : '';
     preparer.disabled = enCours || !plan || plan.variables.length === 0 || plan.questions.length > 0;
     preparer.hidden = rangee !== null || refus !== null;

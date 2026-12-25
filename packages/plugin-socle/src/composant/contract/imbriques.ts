@@ -315,7 +315,8 @@ export function releverLesImbriques(sources: SourcesDuReleve): ReleveDesImbrique
     parComposant.set(proprietaire.id, groupe);
     sansRegles.push(groupe);
   }
-  return { auParent, sansRegles: sansRegles.filter((groupe) => groupe.cles.length > 0 || choixIllisibles.has(groupe)), sansPorteur: [...sansPorteur, ...restantes] };
+  // Une propriété se rencontre une fois par instance et par variant : le point la nomme une seule fois.
+  return { auParent, sansRegles: sansRegles.filter((groupe) => groupe.cles.length > 0 || choixIllisibles.has(groupe)), sansPorteur: [...new Set([...sansPorteur, ...restantes])] };
 }
 
 /** Un point bloquant et les nodes que sa carte sélectionne. */

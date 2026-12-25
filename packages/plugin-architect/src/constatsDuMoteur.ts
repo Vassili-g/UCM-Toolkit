@@ -145,7 +145,7 @@ export function sansLesDoublonsDuMoteur(constats: readonly Constat[]): Constat[]
   const jugesParLeKit = constats.filter((constat) => constat.code === 'C25' || constat.code === 'C29');
   const peinturesLibresDites = constats.filter((constat) => constat.code === 'C87' && constat.faits.origine === 'en-dur');
   const reglesDitesParC45 = new Set(constats.flatMap((constat) => {
-    if (constat.code !== 'C45' || (constat.faits.ecart !== 'renommee' && constat.faits.ecart !== 'sans-propriete')) return [];
+    if (constat.code !== 'C45' || (constat.faits.ecart !== 'renommee' && constat.faits.ecart !== 'regle-renommee' && constat.faits.ecart !== 'sans-propriete')) return [];
     return [cleDeRegle(String(constat.faits.regle ?? ''))];
   }));
   return constats.filter((constat) => {

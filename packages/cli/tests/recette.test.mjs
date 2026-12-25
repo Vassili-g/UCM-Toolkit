@@ -200,13 +200,13 @@ test("critère 6 — une implémentation que rien ne sait lire n'est ni en atten
 });
 
 /* ------------------------------------------------------------------------ */
-/* critère 5 — les tokens sont résolus sans aucune chaîne CSS.                     */
+/* critère 5 : les tokens sont résolus sans aucune chaîne CSS.                     */
 /* ------------------------------------------------------------------------ */
 
 /**
  * Le verrou de la portabilité : le contrôle d'existence lit le fichier
  * DTCG, jamais la feuille CSS qu'il produirait. Ce repo n'a ni Style
- * Dictionary, ni PostCSS, ni un seul `.css` — et les deux références du contrat
+ * Dictionary, ni PostCSS, ni un seul `.css`, et les deux références du contrat
  * sont comptées.
  *
  * `opacites.50%` est le token piège du jeu ci-dessus : son nom ne survit pas à la projection
@@ -286,7 +286,7 @@ test("critère 4 — un contrat en avance accuse le repository, du titre à l'ac
  * d'une action qui demande de réexporter. Deux phrases vraies séparément, qui
  * se contredisent dans le même rapport, la fausse étant la première que le
  * designer lit. Aucun test ne l'avait vu parce que tous fabriquaient une
- * version FUTURE : le sens `ancien` n'était éprouvé qu'au niveau de la section.
+ * version future : le sens `ancien` n'était éprouvé qu'au niveau de la section.
  */
 test("critère 4 — un contrat en retard demande un réexport, et le titre ne le dément pas", () => {
   const perime = contrat("Badge", versionSousLaFenetre());
@@ -306,7 +306,7 @@ test("critère 4 — un contrat en retard demande un réexport, et le titre ne l
 });
 
 /* ------------------------------------------------------------------------ */
-/* critère 7 — un contrat réellement cassé bloque.                                 */
+/* critère 7 : un contrat réellement cassé bloque.                                 */
 /* ------------------------------------------------------------------------ */
 
 /**
@@ -361,20 +361,20 @@ test("critère 7 — un contrat cassé ne salit pas ses voisins", () => {
 });
 
 /* ------------------------------------------------------------------------ */
-/* montée de version — la montée de version, du refus au réexport.                         */
+/* Montée de version, du refus au réexport.                         */
 /* ------------------------------------------------------------------------ */
 
 /**
  * Le repository a rattrapé le format, ses contrats non : c'est l'état où se
  * trouve tout consommateur le lendemain d'une montée du kit.
  *
- * La séquence entière est jouée sur le MÊME dossier, parce que c'est la
+ * La séquence entière est jouée sur le même dossier, parce que c'est la
  * séquence qui est le sujet : refus qui nomme le designer et son geste,
  * réexport, fermeture. Un test qui vérifierait les deux extrémités sur deux
  * dossiers prouverait deux états, pas une sortie de crise.
  *
  * La largeur de la fenêtre de lecture n'est pas figée ici : ce fichier éprouve
- * la version immédiatement SOUS `VERSION_CONTRAT_MINIMALE`, quelle que soit la
+ * la version immédiatement sous `VERSION_CONTRAT_MINIMALE`, quelle que soit la
  * distance entre les deux bornes.
  */
 test("montée de version — un contrat d'une version révolue est refusé, puis le réexport referme", () => {

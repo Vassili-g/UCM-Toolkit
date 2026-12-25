@@ -93,7 +93,17 @@ function genreDe({ code, faits }) {
   return "autre";
 }
 
-const coupe = (texte) => (texte.length <= LONGUEUR_D_UN_EXEMPLE ? texte : `${texte.slice(0, LONGUEUR_D_UN_EXEMPLE - 1)}…`);
+/**
+ * Coupe un exemple trop long sans séparer les deux moitiés d'un caractère
+ * et referme le segment de code que la coupe laisse ouvert.
+ */
+function coupe(texte) {
+  if (texte.length <= LONGUEUR_D_UN_EXEMPLE) return texte;
+  let tranche = texte.slice(0, LONGUEUR_D_UN_EXEMPLE - 2);
+  if (/[\uD800-\uDBFF]$/.test(tranche)) tranche = tranche.slice(0, -1);
+  const ouvert = (tranche.match(/`/g) ?? []).length % 2 === 1;
+  return `${tranche}…${ouvert ? "`" : ""}`;
+}
 
 /**
  * L'architecture d'un `tokens.json`. Ne lève jamais : un fichier que la

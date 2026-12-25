@@ -175,11 +175,10 @@ function construireVues(i18n: Localisation) {
    */
   function libelleDeLaLigne(ligne: LigneDeGarantie): Texte {
     const variable = ligne.garantie.premier.variable;
-    const [fond, ...autres] = ligne.garantie.fonds;
-    if (autres.length === 0 && 'variable' in fond) {
-      if (variable === 'surface/foreground') return TEXTES_DES_GARANTIES.texteALAppui;
-      if (variable === 'page/foreground') return TEXTES_DES_GARANTIES.texteDeLaPageSurUnFondTeinte;
-    }
+    const fonds = ligne.garantie.fonds;
+    // La garantie 8 juge le texte de surface sur le seul état pressé ; la garantie 9, le texte de la page sur des fonds teintés seulement.
+    if (variable === 'surface/foreground' && fonds.length === 1 && 'variable' in fonds[0]) return TEXTES_DES_GARANTIES.texteALAppui;
+    if (variable === 'page/foreground' && fonds.every((fond) => 'variable' in fond)) return TEXTES_DES_GARANTIES.texteDeLaPageSurUnFondTeinte;
     if (variable === 'solid/foreground') return i18n.composer`${LIBELLE_DE_LA_VARIABLE[variable]} ${TEXTES_DES_GARANTIES.sur} ${LIBELLE_DE_LA_VARIABLE['solid/default']}`;
     return LIBELLE_DE_LA_VARIABLE[variable];
   }

@@ -696,14 +696,17 @@ function lignesGitlab(racine) {
   try {
     const ci = readFileSync(join(racine, CI_GITLAB_RACINE), "utf8");
     const stages = blocDeRacine(ci, "stages");
-    if (stages !== null && !/(?:^|[\s,\[])(?:-\s*)?test(?=$|[\s,\]])/m.test(stages)) {
+    const nomsDesStages = (stages ?? "").replace(/(^|\s)#.*$/gm, "$1").split(/[\n,[\]]/).map((nom) => nom.replace(/^\s*-\s+/, "").trim().replace(/^(["'])(.*)\1$/, "$2"));
+    if (stages !== null && !nomsDesStages.includes("test")) {
       lignes.push({
         fichier: CI_GITLAB_RACINE,
         ligne: "ajoutez `test` à `stages:`. Le job ucm s'y range, et GitLab refuse un pipeline dont un job vise un stage absent.",
       });
     }
     const workflow = blocDeRacine(ci, "workflow");
-    const exclutLesMr = /if:\s*[^\n]*merge_request_event[\s\S]{0,160}?when:\s*never/.test(workflow ?? '');
+    // GitLab suit la première règle vraie : le `when: never` d'une autre règle ne compte pas.
+    const regleDesMr = (workflow ?? "").split(/^\s*-\s+/m).find((regle) => regle.includes("merge_request_event"));
+    const exclutLesMr = /when:\s*never/.test(regleDesMr ?? "");
     if (workflow !== null && /^[ \t]+rules:/m.test(workflow) && (!workflow.includes("merge_request_event") || exclutLesMr)) {
       lignes.push({
         fichier: CI_GITLAB_RACINE,
@@ -740,7 +743,9 @@ export function init(racine, {
   // pas devenir le signal qui désigne GitLab.
   const forge = forgeDuRepository(racine, { forge: forgeDemandee, git });
 
-  for (const fichier of fichiers(version, chemins, { agents: !sansAgents, gabarits, forge: forge.nom })) {
+  // `ucm.config.json` déjà là se garde : `.gitattributes` protège alors le fichier de tokens qu'il nomme.
+  const cheminsEcrits = existsSync(join(racine, NOM_CONFIGURATION)) ? lireConfiguration(racine).configuration ?? chemins : chemins;
+  for (const fichier of fichiers(version, cheminsEcrits, { agents: !sansAgents, gabarits, forge: forge.nom })) {
     const cible = join(racine, fichier.chemin);
     if (existsSync(cible)) deja.push({ ...fichier, cible });
     else aEcrire.push({ ...fichier, cible });
@@ -852,7 +857,7 @@ export function rendreInit({
   lignes.push(
     ecrits.length > 0
       ? `Installé avec @ucm-kit/cli ${version}.\n${ou}`
-      : restantes.length === 0
+      : restantes.length === 0 && rappels.length === 0 && !optionsIgnorees
         ? "Rien à faire : ce repository est déjà installé."
         : "Aucun fichier à écrire : ce repository est déjà installé.",
   );

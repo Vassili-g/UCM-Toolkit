@@ -167,11 +167,15 @@ export function etatInitial(): Etat {
   };
 }
 
-/** La position que le relevé porte encore : sans sa collection, la première, et aucun groupe. */
+/** La position que le relevé porte encore : sans sa collection, la première, et aucun groupe ; un groupe sans variable n'existe plus. */
 function positionValide(position: Position, index: Index): Position {
   const collection = position.collection && index.collections.has(position.collection) ? position.collection : (index.releve.collections[0]?.id ?? null);
   const inspectee = position.inspectee && index.variables.has(position.inspectee) ? position.inspectee : null;
-  return { ...position, collection, groupe: collection === position.collection ? position.groupe : [], inspectee };
+  const groupeExiste = position.groupe.length === 0 || (collection !== null && (index.collections.get(collection)?.variables.some((id) => {
+    const variable = index.variables.get(id);
+    return variable !== undefined && commencePar(segmentsDeGroupe(variable.nom), position.groupe);
+  }) ?? false));
+  return { ...position, collection, groupe: collection === position.collection && groupeExiste ? position.groupe : [], inspectee };
 }
 
 /** Relit la position et la vue dans le relevé. Une vue qui ne montre plus rien se ferme sur le lieu d'avant, la fiche restant telle quelle. */

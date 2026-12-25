@@ -440,7 +440,7 @@ function* peinturesSansLiaison(releve: ReleveDeComposant, layer: LayerLu): Gener
       parcourues += 1;
       if (parcourues % 256 === 0) yield;
       if (liaison.surcharge || liaison.champ !== peinture.champ) continue;
-      if (plage ? liaison.plage?.debut === plage.debut && liaison.plage.fin === plage.fin : liaison.indice === peinture.indice) return true;
+      if (plage ? liaison.plage?.debut === plage.debut && liaison.plage.fin === plage.fin && (liaison.indice ?? 0) === peinture.indice : liaison.indice === peinture.indice) return true;
     }
     return false;
   };

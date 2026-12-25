@@ -293,10 +293,14 @@ function composantsRendus(fonction, verificateur, nomsDePieces = new Set(), piec
     ) {
       return releverNoeud(noeud.right);
     }
-    if (ts.isJsxSelfClosingElement(noeud)) return releverBalise(noeud.tagName);
+    // Une balise écrite dans un attribut (`icon={<Icon />}`) est écrite dans le composant.
+    if (ts.isJsxSelfClosingElement(noeud)) {
+      return additionnerRendus(releverBalise(noeud.tagName), releverNoeud(noeud.attributes));
+    }
     if (ts.isJsxElement(noeud)) {
       return additionnerRendus(
         releverBalise(noeud.openingElement.tagName),
+        releverNoeud(noeud.openingElement.attributes),
         ...noeud.children.map(releverNoeud),
       );
     }

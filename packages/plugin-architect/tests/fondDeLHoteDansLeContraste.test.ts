@@ -183,3 +183,10 @@ test('P41 3.4 (F-5) : le repeint d’un tracé ne repeint pas les calques qui pa
   assert.deepEqual(mesuresDe(hote.constats as ConstatDeTest[]), [], 'depuis l’hôte, le noir sur blanc passe');
   assert.deepEqual(mesuresDe(piece.constats as ConstatDeTest[]), [], 'depuis la pièce, les mêmes occurrences passent aussi : aucun fond noir fabriqué');
 });
+
+test('une manquée sur componentPropertyDefinitions ne retire pas le fond des occurrences', () => {
+  const variants = [variantDeLHote('a', 'i-a'), variantDeLHote('b', 'i-b')];
+  // La manquée que proprietesDe (releveDuComposant.ts:1312) consigne quand la lecture des propriétés du composant lève.
+  const releve = releveDeLHote(variants, { manquees: [{ champ: 'componentPropertyDefinitions', motif: 'Component set has existing errors' }] });
+  assert.ok(fondsDesOccurrences(releve)('i-a'), 'ni un calque du variant ni une collection : le fond reste prouvé');
+});

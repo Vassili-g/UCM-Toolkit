@@ -100,11 +100,12 @@ test('donneesDeLaChaine() ne s\'écarte de la sortie de A3 que par les écarts a
     'KIT kit>socle : absent -> ["format","architecture","controles"]',
   ];
   // Les dépendances viennent des `dependencies` des package.json (le kit, le moteur, le socle, le paquet de l'adaptateur), des paquets
-  // que cite un module, et des traits `requis`. Le rendu ajoute encore les siennes : ces ajouts ne changent aucun état.
+  // que cite un module, de la carte de paquet d'un outil, et des traits `requis`.
   const dependances = [
-    'NOEUDS adaptateur deps : ["contrat"] -> ["contrat","kit"]',
+    'NOEUDS adaptateur deps : ["contrat"] -> ["contrat","kit","padapt"]',
     'NOEUDS architect deps : absent -> ["kit","moteur","socle"]',
-    'NOEUDS cli deps : ["exporter"] -> ["exporter","kit"]',
+    'NOEUDS architecture deps : absent -> ["kit"]',
+    'NOEUDS cli deps : ["exporter"] -> ["exporter","kit","pcli"]',
     'NOEUDS exporter deps : absent -> ["kit","socle"]',
     'NOEUDS implementer deps : ["contrat"] -> ["contrat","pimpl","pcli"]',
     'NOEUDS linter deps : ["contrat"] -> ["contrat","kit","padapt"]',

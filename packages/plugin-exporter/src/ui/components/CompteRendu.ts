@@ -287,7 +287,7 @@ export function createCompteRendu(options: OptionsDuCompteRendu = {}): CompteRen
       // Seul le sandbox Figma sait ouvrir le navigateur : on lui délègue.
       lien.addEventListener('click', (evenement) => {
         evenement.preventDefault();
-        parent.postMessage({ pluginMessage: { type: 'open-external', url } }, '*');
+        versSandbox({ type: 'open-external', url });
       });
       ajouterEntree(lien);
     },

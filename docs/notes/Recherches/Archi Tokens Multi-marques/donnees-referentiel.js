@@ -913,7 +913,7 @@ window.REFERENTIEL = {
    "libelle": "Rubrique du mode Tokens",
    "teinte": "tokens",
    "pose": {
-    "fonction": "`creerSigne(id, options)` du socle (`packages/plugin-socle/src/ui/Signe.ts`). Pour `a-creer`, `cran`, `rompue`, `mode` et `scope`, reprises par cette famille, passer `famille: \"rubrique-tokens\"` pour en prendre la teinte.",
+    "fonction": "`creerSigne(id, options)` du socle (`packages/plugin-socle/src/ui/Signe.ts`). Pour `a-creer`, `cran`, `rompue`, `mode`, `scope`, `text-style` et `usage-effet`, reprises par cette famille, passer `famille: \"rubrique-tokens\"` pour en prendre la teinte.",
     "tailles": "14 px dans un texte ou un bouton, 16 px dans une ligne (défaut), 24 px dans une bande de section.",
     "teinte": "Avec `informe: true`, la tuile prend la couleur « tokens ». Sans lui, elle reste grise : réserver la couleur à un signe qui porte une information.",
     "nom": "Sans option `titre`, la tuile est décorative et le mot écrit à côté nomme le signe. Quand rien n’est écrit à côté, passer `titre` avec le libellé du signe : la tuile prend alors `role=\"img\"` et `aria-label`."

@@ -157,6 +157,22 @@ export function definePropOn(
 }
 
 /**
+ * Lit une prop par son nom sans jamais atteindre le prototype d'`Object`.
+ *
+ * Les noms interrogés viennent de Figma ou du texte libre d'une règle, et
+ * `props` est un objet littéral : demander « constructor » ou « toString » y
+ * obtiendrait une fonction héritée pour réponse, donc une prop que le composant
+ * n'expose pas. Unique autorité sur cette lecture, pour que la précaution ne
+ * dépende pas de la vigilance de chaque appelant.
+ */
+export function propByName(
+  props: Readonly<Record<string, ContractProp>>,
+  name: string,
+): ContractProp | undefined {
+  return Object.prototype.hasOwnProperty.call(props, name) ? props[name] : undefined;
+}
+
+/**
  * Ce que le contrat publie des valeurs préférées d'un `instance-swap` ou d'un `slot` (forme 15.1) : les entrées que `name` résout,
  * dans l'ordre de Figma, et `preferredValuesOmitted`, le nombre de celles qu'il ne nomme pas. Une clé sans nom ne lie aucun code
  * et pèse des centaines de Ko dans un échange d'icône ; sans entrée nommée, `preferredValues` est absent, et sans entrée omise,
@@ -195,8 +211,7 @@ export function poserLesReglagesDesDefauts(
   reglages: ReadonlyMap<string, { composant: string; args: Record<string, string | boolean> }>,
 ): void {
   for (const [cle, { composant, args }] of reglages) {
-    // `propByName` vit dans `contract/parsers`, qui importe ce module : l'importer ici ferait un cycle.
-    const prop = Object.prototype.hasOwnProperty.call(props, cle) ? props[cle] : undefined;
+    const prop = propByName(props, cle);
     if (prop?.type !== 'instance-swap' || prop.source || prop.default !== composant || Object.keys(args).length === 0) continue;
     prop.defaultArgs = { ...args };
   }

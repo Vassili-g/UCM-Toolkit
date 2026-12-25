@@ -432,9 +432,8 @@ test("version non lue ET champs invalides : c'est la version qui parle", () => {
 
 /**
  * Le pendant, et il tient la nuance qui empêche l'inversion d'aller trop loin :
- * un contrat sans version LISIBLE n'est pas un contrat périmé, c'est un contrat
- * cassé. Sans lui, la correction remplacerait une accusation fausse par une
- * autre — « réexportez, votre schéma est trop ancien » pour un fichier vide.
+ * un contrat sans version lisible est cassé, et ne se dit pas périmé. Sans ce
+ * test, un fichier vide recevrait « réexportez, votre schéma est trop ancien ».
  */
 test("un contrat sans version lisible reste cassé, pas périmé", () => {
   const sansVersion = contrat();
@@ -464,7 +463,7 @@ test("contrat réellement cassé : refus, et le geste correctif est le réexport
  * la lecture du CSS : un fichier de tokens absent ou illisible se publie comme
  * le reste, sinon le refus serait muet.
  *
- * Absent et illisible portent des titres DIFFÉRENTS parce qu'ils appellent des
+ * Absent et illisible portent des titres différents parce qu'ils appellent des
  * gestes différents : régénérer, ou cesser d'éditer le fichier à la main.
  */
 test("tokens illisibles ou absents : le refus porte quand même un message", () => {
@@ -635,7 +634,7 @@ test("sans adaptateur, le noyau dit où est l'implémentation et rien de plus", 
  * L'adaptateur est la seule porte par laquelle une connaissance de stack entre.
  *
  * Ce faux adaptateur ne lit aucun langage : il rend un écart directement. Ce
- * qu'on vérifie est le CHEMIN — que le contrôle l'appelle, lui passe le chemin
+ * qu'on vérifie est le trajet. Le contrôle l'appelle, lui passe le chemin
  * d'implémentation résolu par le motif, et publie son verdict : un écart refuse
  * un contrôle sans base, qui répond de tout le repository.
  */

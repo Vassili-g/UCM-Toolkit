@@ -1,11 +1,38 @@
 /** Mesure les rangs des contrats, de leur implémentation et des tokens sur le premier parent de Git. Le kit juge ces mesures. */
 import { execFileSync } from "node:child_process";
-import { relative, resolve } from "node:path";
+import { isAbsolute, relative, resolve } from "node:path";
 import { cheminImplementation, identifiantDuContrat } from "@ucm-kit/core/lecteurs";
 
 /** Un chemin relatif au dossier contrôlé, avec les séparateurs que Git rend. */
 const relatif = (racine, chemin) => relative(racine, resolve(racine, chemin)).replaceAll("\\", "/");
 const cheminsDe = (texte) => texte.split("\0").filter(Boolean);
+
+/** Le début d'un commit dans la sortie de `git log` : aucun chemin ne porte ce caractère. */
+const DEBUT_DE_COMMIT = "\x01";
+
+/**
+ * Le dernier commit de la ligne principale qui touche chaque chemin, avec sa date.
+ *
+ * Un seul parcours de l'historique : un `git log` par fichier demandait 14 s à un
+ * repository de 300 composants. Les chemins passent par l'entrée standard, car une
+ * ligne de commande de Windows n'en porte que quelques centaines.
+ */
+function derniersCommits(git, reference, chemins) {
+  const derniers = new Map();
+  if (chemins.length === 0) return derniers;
+  const sortie = git(
+    ["log", "--stdin", "-z", "--relative", "--no-renames", "--name-only", "--first-parent", "--diff-merges=first-parent", "--format=%x01%H%x00%cI", reference],
+    `--\n${chemins.map((chemin) => `:(literal)${chemin}\n`).join("")}`,
+  );
+  for (const commit of sortie.split(DEBUT_DE_COMMIT).slice(1)) {
+    const [empreinte, depuis, ...touches] = commit.split("\0");
+    for (const touche of touches) {
+      const chemin = touche.replace(/^\n/, "");
+      if (chemin !== "" && !derniers.has(chemin)) derniers.set(chemin, { commit: empreinte, depuis });
+    }
+  }
+  return derniers;
+}
 
 /** Le plus petit rang connu des fichiers, `null` si aucun n'est connu. */
 function rangDuCode(fichiers, mesurer) {
@@ -22,7 +49,10 @@ function rangDuCode(fichiers, mesurer) {
  */
 export function mesurerLesRangs(racine, configuration, contrats, { base = null, modifies = [], executer = execFileSync, maintenant = new Date(), fichiersDuComposant } = {}) {
   // Les deux replis ci-dessous lisent le message de git : sa langue est fixée.
-  const git = (arguments_) => executer("git", arguments_, { cwd: racine, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, LC_ALL: "C" } });
+  const git = (arguments_, entree) => executer("git", arguments_, {
+    cwd: racine, encoding: "utf8", stdio: [entree === undefined ? "ignore" : "pipe", "pipe", "pipe"], env: { ...process.env, LC_ALL: "C" },
+    maxBuffer: Infinity, ...(entree === undefined ? {} : { input: entree }),
+  });
   try { git(["rev-parse", "--show-toplevel"]); } catch (erreur) {
     if (/not a git repository/i.test(String(erreur?.stderr))) return { historique: "aucun", rangs: {} };
     throw erreur;
@@ -42,26 +72,24 @@ export function mesurerLesRangs(racine, configuration, contrats, { base = null, 
     for (const chemin of cheminsDe(git(["diff", "--name-only", "-z", "--relative", "HEAD"]))) modifiesDuDossier.add(chemin);
     for (const chemin of cheminsDe(git(["ls-files", "--others", "--exclude-standard", "-z"]))) modifiesDuDossier.add(chemin);
   }
-  const mesures = new Map();
+  const codeDe = new Map(contrats.map((contrat) => {
+    const implementation = cheminImplementation(contrat, configuration.implementation);
+    return [contrat, fichiersDuComposant ? fichiersDuComposant(implementation).fichiers : [implementation]];
+  }));
+  const aMesurer = new Set([configuration.tokens, ...contrats, ...[...codeDe.values()].flat()].map((chemin) => relatif(racine, chemin)));
+  // Un fichier hors du dossier contrôlé n'est pas dans la sortie de `--relative` : il n'a pas de rang.
+  const derniers = derniersCommits(git, reference, [...aMesurer].filter((nom) => nom !== "" && !modifiesDuDossier.has(nom) && nom !== ".." && !nom.startsWith("../") && !isAbsolute(nom)));
   const mesurer = (chemin) => {
     const nom = relatif(racine, chemin);
-    if (mesures.has(nom)) return mesures.get(nom);
-    let mesure;
-    if (modifiesDuDossier.has(nom)) mesure = { rang: 0, depuis: new Date(maintenant).toISOString() };
-    else {
-      const dernier = git(["log", "--first-parent", "--diff-merges=first-parent", "-1", "--format=%H%x00%cI", reference, "--", `:(literal)${nom}`]).trim();
-      const [commit, depuis] = dernier.split("\0");
-      mesure = { rang: rangParCommit.get(commit) ?? null, ...(depuis ? { depuis } : {}) };
-    }
-    mesures.set(nom, mesure);
-    return mesure;
+    if (modifiesDuDossier.has(nom)) return { rang: 0, depuis: new Date(maintenant).toISOString() };
+    const dernier = derniers.get(nom);
+    return dernier === undefined ? { rang: null } : { rang: rangParCommit.get(dernier.commit) ?? null, depuis: dernier.depuis };
   };
   const identifiants = contrats.map(identifiantDuContrat);
   const estUnique = (id) => identifiants.indexOf(id) === identifiants.lastIndexOf(id);
   const composants = Object.fromEntries(contrats.map((contrat) => {
     const contratMesure = mesurer(contrat);
-    const implementation = cheminImplementation(contrat, configuration.implementation);
-    const code = fichiersDuComposant ? rangDuCode(fichiersDuComposant(implementation).fichiers, mesurer) : mesurer(implementation).rang;
+    const code = rangDuCode(codeDe.get(contrat), mesurer);
     const id = identifiantDuContrat(contrat);
     return [estUnique(id) ? id : relatif(racine, contrat), { contrat: contratMesure.rang, code, depuis: contratMesure.depuis }];
   }));

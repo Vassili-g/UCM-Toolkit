@@ -221,7 +221,7 @@ export function planDesVariables(recette: Recette, palette: Palette, destination
         // Sans variable, l'entrée en crée une, ou reprend celle de ce nom que la palette suit sous une autre clé.
         const libre = !occupant || (origine.suivies.has(occupant.id) && !(cible !== undefined && occupant.valeurs[cible] === null));
         if (libre) reprises.push({ ...entree, nom: voulu });
-        else if (occupant && !origine.suivies.has(occupant.id)) nomsOccupes.push(voulu);
+        else if (occupant && !origine.suivies.has(occupant.id) && !nomsOccupes.includes(voulu)) nomsOccupes.push(voulu);
         return;
       }
       // Une variable garde son nom quand une autre porte déjà celui que le plan lui donne ; une variable que le plugin ne suit pas se nomme au designer ([VAR-05]).

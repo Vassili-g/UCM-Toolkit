@@ -14,18 +14,17 @@ import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { corpusDeMesure, releverLesRefus } from "../tests/refus-enregistres.test.mjs";
+import { mesure } from "../tests/refus-enregistres.test.mjs";
 
 const ici = dirname(fileURLToPath(import.meta.url));
-const releve = Object.fromEntries(
-  corpusDeMesure().map(([nom, contrat]) => [nom, releverLesRefus(contrat)]),
-);
+// Le module de test relève le corpus en se chargeant : le relever ici doublerait la durée.
+const releve = Object.fromEntries(mesure.map(([nom, , relev]) => [nom, relev]));
 const chemin = join(ici, "..", "tests", "refus-enregistres.json");
 writeFileSync(chemin, `${JSON.stringify(releve, null, 2)}\n`, "utf8");
 
-for (const [nom, mesure] of Object.entries(releve)) {
+for (const [nom, compte] of Object.entries(releve)) {
   console.log(
-    `${nom} : ${mesure.mutations} mutations, ${mesure.refusees} refusées, `
-      + `${mesure.controlesDeclenches.length} contrôles exercés`,
+    `${nom} : ${compte.mutations} mutations, ${compte.refusees} refusées, `
+      + `${compte.controlesDeclenches.length} contrôles exercés`,
   );
 }

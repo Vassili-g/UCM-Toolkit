@@ -150,10 +150,10 @@ export function corpusDeMesure() {
 /**
  * Le corpus est mesuré une fois pour les deux tests.
  *
- * 23 482 mutations, chacune revalidant un contrat entier : le relever deux fois
- * doublait la durée de toute la suite du kit pour ne rien prouver de plus.
+ * Chaque mutation revalide un contrat entier : le relever deux fois doublait la
+ * durée de la suite du kit. `scripts/generer-refus.mjs` reprend cette mesure.
  */
-const mesure = corpusDeMesure().map(([nom, contrat]) => [nom, contrat, releverLesRefus(contrat)]);
+export const mesure = corpusDeMesure().map(([nom, contrat]) => [nom, contrat, releverLesRefus(contrat)]);
 
 test("les refus du validateur n'ont pas bougé", () => {
   const releve = Object.fromEntries(mesure.map(([nom, , relev]) => [nom, relev]));

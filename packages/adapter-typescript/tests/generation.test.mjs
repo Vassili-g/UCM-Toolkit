@@ -120,3 +120,31 @@ test("une prop dont le nom commence par un chiffre reçoit le préfixe de codeId
 
   assert.match(resultat.contenu, /export type Button2xl = "a" \| "b"/);
 });
+
+test("un nom de prop qui ferme le commentaire n'écrit aucun code dans le fichier généré", () => {
+  const nom = "a */ export const intrus = 1; /* b";
+  const { contenu } = typesDuContrat({ name: "Button", props: { [nom]: { type: "enum", values: ["x", "y"] } } });
+  const sansCommentaires = contenu.replace(/\/\*[\s\S]*?\*\//g, "");
+
+  assert.doesNotMatch(sansCommentaires.replace(/"(?:[^"\\]|\\.)*"/g, ""), /intrus/);
+});
+
+test("un contrat illisible garde les fichiers générés, et un fichier écrit à la main reste", () => {
+  const racine = mkdtempSync(join(tmpdir(), "ucm-types-gardes-"));
+  try {
+    mkdirSync(join(racine, "components"));
+    writeFileSync(join(racine, "components", "Button.contract.json"), JSON.stringify(contrat()));
+    genererTypes(racine, { dossierSortie: "generated" });
+    writeFileSync(join(racine, "generated", "main.ts"), "export type Main = 1;\n");
+    writeFileSync(join(racine, "components", "Button.contract.json"), "{");
+    assert.deepEqual(genererTypes(racine, { dossierSortie: "generated" }).supprimes, []);
+
+    rmSync(join(racine, "components", "Button.contract.json"));
+    const resultat = genererTypes(racine, { dossierSortie: "generated" });
+    assert.deepEqual(resultat.supprimes, [join(racine, "generated", "Button.ts")]);
+    assert.match(rendreGeneration(resultat), /Button\.ts supprimé/);
+    assert.match(readFileSync(join(racine, "generated", "main.ts"), "utf8"), /Main/);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});

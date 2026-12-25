@@ -388,12 +388,18 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
   }
 
   // Le layer masqué et les segments que la même correction règle aussi s'ajoutent à la ligne grise (Q-F3-1, Q-F3-16).
+  const dites = new Set<string>();
   for (const ligne of lignes) {
     const layer = ligne.correction.cible.layer;
     const nom = layer === undefined ? null : nomDuLayer(ligne.constat, layer, contexte);
     const masque = ligne.constat === null ? '' : TEXTES.carteDuComposant.masquage(citer(lireLaMentionDuLayer(ligne.constat.faits) ?? mentionDuLayerNomme(nom ?? '')), texte(ligne.constat.faits.masque), texte(ligne.constat.faits.ancetre) === null ? null : citer(mentionDuLayerNomme(texte(ligne.constat.faits.ancetre)!)));
     const autres = ligne.constat === null ? null : texte(ligne.constat.faits.autresEcarts);
-    for (const phrase of [masque, autres === null ? '' : TEXTES.carteDuComposant.reglesAussi(autres)]) if (phrase !== '' && !meta.includes(` ${phrase}`)) meta.push(' ', ...morceauxAvecMentions(phrase, mentions));
+    for (const phrase of [masque, autres === null ? '' : TEXTES.carteDuComposant.reglesAussi(autres)]) {
+      const aplatie = phraseAplatie(phrase, mentions);
+      if (phrase === '' || dites.has(aplatie)) continue;
+      dites.add(aplatie);
+      meta.push(' ', ...morceauxAvecMentions(phrase, mentions));
+    }
   }
 
   const proprietes = uniques(lignes.flatMap((ligne) => {

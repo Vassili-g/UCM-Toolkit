@@ -46,7 +46,7 @@ function scriptReserveLance(commande, interdits) {
     const nom = scriptReserveLance(chaine.slice(1, -1), interdits);
     if (nom !== undefined) return nom;
   }
-  for (const segment of commandeSansTexte(continuee).split(/;|&&|\|\||\||\n/)) {
+  for (const segment of commandeSansTexte(continuee).split(/;|&|\||\n|\$?\(|\)|`/)) {
     const mots = segment.trim().split(/\s+/);
     const npm = mots.findIndex((mot) => /(?:^|[\\/])npm(?:\.cmd|\.exe)?$/i.test(mot));
     if (npm === -1) continue;

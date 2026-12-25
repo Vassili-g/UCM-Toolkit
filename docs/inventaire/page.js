@@ -32,8 +32,8 @@
   // Chaque collection : ce qu'elle porte, qui l'écrit dans Figma, ce que le kit définit, et d'où viennent les valeurs affichées.
   var SOURCES = { palettes: 'Palettes', architect: 'Architect', designer: 'Designer', kit: 'Kit', demo: 'Démonstration' };
   var NOTES = {
-    components: ["Couleurs et dimensions de chaque composant.",[["architect",""]],"la forme des noms, 25 propriétés admises",[["demo","exemples de chemins"]]],
-    theme: ["Rôles de couleur.",[["architect",""]],"24 variables et le cran de chacune",[["kit","crans"],["demo","couleurs"]]],
+    components: ["Couleurs et dimensions de chaque composant.",[["architect",""]],"la forme des noms, {{proprietes:nombre}} propriétés admises",[["demo","exemples de chemins"]]],
+    theme: ["Rôles de couleur.",[["architect",""]],"{{theme:variables}} variables et le cran de chacune",[["kit","crans"],["demo","couleurs"]]],
     brands: ["Palettes de marque.",[["designer",""],["architect","propose les liens manquants"]],"les noms attendus",[["demo","couleurs"]]],
     utility: ["Neutre, élévation et statuts.",[["designer",""],["architect","propose les liens manquants"]],"les noms attendus, le cran de chaque élévation",[["demo","couleurs"]]],
     primitives: ["Valeurs brutes.",[["palettes","couleurs"],["designer","dimensions et polices"]],"les noms, une échelle de dimensions et de polices",[["demo","couleurs"],["kit","dimensions et polices"]]],
@@ -346,7 +346,7 @@
     for (var i = 1; i < morceaux.length; i += 2) blocs += '<dt>' + esc(morceaux[i]) + '</dt><dd>' + txt(morceaux[i + 1].trim()) + '</dd>';
     return tete + '<dl class="blocs-resume">' + blocs + '</dl>';
   }
-  function lienGitHub(chemin) { return 'https://github.com/Vassili-g/UCM-Toolkit/blob/main/' + chemin.split('/').map(encodeURIComponent).join('/'); }
+  function lienGitHub(chemin) { return '{{depot:adresse}}/main/' + chemin.split('/').map(encodeURIComponent).join('/'); }
 
   // Le repère « a bougé » : le navigateur garde la date de la dernière visite et celle d'avant. Une piste dont un lot est plus récent
   // que la visite d'avant porte un point. Sans localStorage, aucune piste n'est marquée.

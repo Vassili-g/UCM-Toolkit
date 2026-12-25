@@ -418,3 +418,26 @@ test('E4.5 : l’écriture de structure change l’alias du token pour le mode, 
   assert.equal((await annulerLeDernierLotDeStructure(choix)).defaites, 1);
   assert.deepEqual(a.variable('V:1')!.valuesByMode['m-dark'], alias('V:2'));
 });
+
+// Les justifications des cartes ignorées
+
+test('la carte du constat ignoré en mode Tokens affiche sa justification', () => {
+  const banc = monterLaStructure();
+  const ignore = constatDe('C63:k1:scopes', { variable: 'primary/ring', scopes: 'ALL_SCOPES' });
+  banc.structure.recevoir({
+    type: 'structure', demande: 1, constats: [], corrections: [],
+    ignores: { constats: [ignore], roles: [], justifications: { 'C63:k1:scopes': { texte: 'Voulu par la charte', date: '2026-12-01T00:00:00.000Z' } } },
+  });
+  const muettes = banc.racine.querySelectorAll('.carte-constat').filter((carte) => carte.classes.has('carte-constat-muette'));
+  assert.equal(muettes.length, 1, 'la carte ignorée existe');
+  assert.ok(muettes[0].textContent.includes('Voulu par la charte'), `texte de la carte : ${muettes[0].textContent}`);
+});
+
+test('la carte du rôle ignoré en mode Tokens affiche sa justification', () => {
+  const banc = monterLaStructure();
+  banc.structure.recevoir({
+    type: 'structure', demande: 1, constats: [], corrections: [],
+    ignores: { constats: [], roles: ['primary'], justificationsDesRoles: { primary: 'Rôle hors charte, voulu' } },
+  });
+  assert.ok(banc.racine.textContent.includes('Rôle hors charte, voulu'), banc.racine.textContent);
+});

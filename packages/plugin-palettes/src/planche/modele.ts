@@ -18,6 +18,7 @@
  */
 import { SEUILS_PAR_USAGE } from '@ucm-kit/core/referentiel';
 import {
+  CONTENU_COMPLET,
   COULEUR_DU_TEXTE_DES_BOUTONS,
   DOSSIERS,
   ETATS,
@@ -718,7 +719,7 @@ export interface CalquesDesParties extends Readonly<Record<Mode, number>> {
  * moins le cadre sans elle. La carte « Contenu des planches » les écrit.
  */
 export function calquesDesParties(recette: Recette, palette: Palette, profil: ProfilDuDocument): CalquesDesParties {
-  const complete = { ...recette, contenuDesPlanches: { note: true, usages: true, grilles: true, light: true, dark: true } };
+  const complete = { ...recette, contenuDesPlanches: CONTENU_COMPLET };
   const total = compterCalques(construire(complete, palette, profil, []));
   const sans = (partie: keyof CalquesDesParties) =>
     total - compterCalques(construire({ ...complete, contenuDesPlanches: { ...complete.contenuDesPlanches, [partie]: false } }, palette, profil, []));

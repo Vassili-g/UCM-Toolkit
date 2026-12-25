@@ -50,7 +50,8 @@ function releveTerme() {
   ];
   const premieres = lignes.map(([id, nom, cible]) => variableDInterface(modele, id, nom, cible));
   const gardees = new Set(lignes.map(([id]) => id));
-  const reste = anciennes.filter((variable) => !gardees.has(variable.id));
+  // Interface garde ses 66 variables : les dix lignes en remplacent dix anciennes.
+  const reste = anciennes.filter((variable) => !gardees.has(variable.id)).slice(0, anciennes.length - lignes.length);
   // 45 autres variables emploient background ; les onze dernières n'emploient aucun des trois termes.
   reste.forEach((variable, rang) => {
     variable.nom = rang < 45 ? `Panel/background/niveau${rang}` : `Panel/border/niveau${rang}`;

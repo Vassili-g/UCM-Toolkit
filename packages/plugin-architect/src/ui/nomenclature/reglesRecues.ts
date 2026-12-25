@@ -1,23 +1,12 @@
 /**
  * Les règles de nommage que le mode Composant prépare et que le mode Tokens reçoit : des questions, en tête de l'onglet Questions.
  *
- * Aucun message du sandbox n'apporte encore ces règles : B8 les tirera du texte de préparation. L'interface les reçoit sous un
- * message qu'elle lit elle-même, `regles-recues`, que ce fichier décrit ; B8 le produira ou le remplacera.
+ * Le sandbox les envoie dans le message `regles-recues` quand le texte de préparation lu (`lire-texte`) en porte. Le contrat du message
+ * vit dans `messages/nomenclature.ts` ; l'interface le lit elle-même, et ce fichier n'en garde que le garde de type.
  */
-import type { LigneVue } from '../../messages/nomenclature';
+import type { LigneVue, MessageDeReglesRecues, RegleRecue } from '../../messages/nomenclature';
 
-/** Une règle préparée depuis un composant : le terme qui disparaît, le terme voulu, et un nom réel du composant avant et après. */
-export interface RegleRecue {
-  readonly ancien: string;
-  readonly nouveau: string;
-  readonly composant: string;
-  readonly exemple: { readonly ancien: string; readonly nouveau: string };
-}
-
-export interface MessageDeReglesRecues {
-  readonly type: 'regles-recues';
-  readonly regles: readonly RegleRecue[];
-}
+export type { MessageDeReglesRecues, RegleRecue };
 
 const texte = (valeur: unknown): boolean => typeof valeur === 'string' && valeur !== '';
 

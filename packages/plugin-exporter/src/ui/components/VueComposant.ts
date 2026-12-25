@@ -20,6 +20,7 @@ import { creerBandeDeControle, creerControles } from 'ucm-plugin-socle/src/ui/Ba
 import { creerSigne } from 'ucm-plugin-socle/src/ui/Signe';
 import { creerEtapes } from 'ucm-plugin-socle/src/ui/Etapes';
 import { creerDetailReplie } from 'ucm-plugin-socle/src/ui/DetailReplie';
+import { versSandbox } from '../pont';
 import { TEXTES } from '../textes';
 import type { EtatNote, VueDeCommande } from './CarteCommande';
 import { createCompteRendu, creerAlerteDeNote, creerCarteDeRefus } from './CompteRendu';
@@ -136,7 +137,7 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
     // Une iframe de plugin n'a pas de navigateur : seul le sandbox ouvre un lien.
     lien.addEventListener('click', (evenement) => {
       evenement.preventDefault();
-      parent.postMessage({ pluginMessage: { type: 'open-external', url: LIEN_DU_KIT } }, '*');
+      versSandbox({ type: 'open-external', url: LIEN_DU_KIT });
     });
     return lien;
   }

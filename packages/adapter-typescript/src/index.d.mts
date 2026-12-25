@@ -107,6 +107,8 @@ export function genererTypes(
 ): {
   generes: Array<{ composant: string; nombreUnions: number; contenu: string; chemin: string }>;
   omis: Array<{ chemin: string; raison: string }>;
+  /** Les fichiers générés que plus aucun contrat ne donne ; aucun quand un contrat est illisible. */
+  supprimes: string[];
   dossierSortie: string;
 };
 export function rendreGeneration(resultat: ReturnType<typeof genererTypes>): string;

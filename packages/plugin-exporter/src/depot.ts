@@ -7,7 +7,6 @@ import type { PointGardeDansLaDemande } from './pointsGardes';
 import {
   CONFIGURATION_PAR_DEFAUT,
   EXTENSION_ID_TOKENS,
-  EXTENSION_SELECTION_TOKENS,
   NOM_CONFIGURATION,
   comparerIdentiteDeContrat,
   configurationDepuisJson,
@@ -273,10 +272,8 @@ function lignesDIdentite(artifact: RepositoryArtifact, forge: Forge): string[] {
  */
 function lignesDesTokens(artifact: RepositoryArtifact, forge: Forge, ajouteLesIdentifiants: boolean, sorties: SortiesDeLaDemande | null): string[] {
   const lignes: string[] = [];
-  const selection = (lireArtefact(artifact) as { $extensions?: Record<string, unknown> } | null)?.$extensions?.[EXTENSION_SELECTION_TOKENS] as
-    { collections?: Array<{ prefixe?: string; exportee?: boolean }> } | undefined;
-  const exclues = (selection?.collections ?? []).filter(({ exportee }) => exportee === false)
-    .map(({ prefixe }) => `\`${forge.sansLienAutomatique(prefixe ?? '') || 'sans préfixe'}\``);
+  // La lecture de `com.ucm.selection` est celle du kit : collections et libraries décochées.
+  const exclues = collectionsExclues([artifact.content]).map((prefixe) => `\`${forge.sansLienAutomatique(prefixe)}\``);
   if (exclues.length > 0) {
     lignes.push(`Collection${exclues.length === 1 ? ' exclue' : 's exclues'} de cet export : ${exclues.join(', ')}.`);
   }
@@ -943,8 +940,9 @@ export async function publishArtifact(
 ): Promise<PublishResult> {
   const { forge: nomDeForge, limiteDeFichier } = forge.termes;
   if (utf8ByteLength(artifact.content) > limiteDeFichier.octets) {
+    const sujet = artifact.kind === 'tokens' ? `Le fichier ${artifact.filename}` : 'Le contrat';
     throw new ErreurDeForge(
-      `Le contrat dépasse la limite ${nomDeForge} de ${limiteDeFichier.libelle}. Il reste disponible en téléchargement local.`,
+      `${sujet} dépasse la limite ${nomDeForge} de ${limiteDeFichier.libelle}. Il reste disponible en téléchargement local.`,
     );
   }
   // La lecture est refaite ici, même quand le pré-vol vient de la faire : entre

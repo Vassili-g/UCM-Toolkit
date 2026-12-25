@@ -14,10 +14,11 @@
  * Seul `ecriture/textes-modifiables.ts` appelle `addComponentProperty` et `deleteComponentProperty` : C104 crée la propriété de texte d'un texte que le
  * designer rend modifiable, et la retire si une liaison est refusée (P57, lot 2.3).
  *
- * Deux fichiers importent une variable par sa clé : `lecture.ts`, pour lire la
+ * Trois fichiers importent une variable par sa clé : `lecture.ts`, pour lire la
  * cible d'un alias que Figma ne rend pas par son identifiant et les valeurs d'un
- * groupe de library que le mode Tokens ouvre, et `ecriture/liaisons.ts`, pour la
- * variable cible d'une liaison. Seul `ecriture/selection.ts` change la sélection.
+ * groupe de library que le mode Tokens ouvre, `ecriture/liaisons.ts`, pour la
+ * variable cible d'une liaison, et `ecriture/structure.ts`, pour la cible d'une
+ * correction de mode ou de valeur saisie. Seul `ecriture/selection.ts` change la sélection.
  *
  * `clientStorage` reçoit la taille de la fenêtre et les préférences du
  * designer, et `figma.ui.resize` redimensionne la fenêtre du plugin.

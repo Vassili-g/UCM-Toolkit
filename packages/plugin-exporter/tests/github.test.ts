@@ -795,7 +795,7 @@ test('deux composants Figma distincts au même chemin : l’export est refusé, 
     },
   );
 
-  // Le refus tombe AVANT toute écriture. Une branche créée puis abandonnée
+  // Le refus tombe avant toute écriture. Une branche créée puis abandonnée
   // laisserait une trace que personne n'ira nettoyer.
   assert.deepEqual(calls.map((call) => call.method), ['GET', 'GET', 'GET']);
 });
@@ -1224,8 +1224,8 @@ test('l’en-tête annonce le schéma que porte le contrat déposé', () => {
 test('le schéma annoncé est celui du FICHIER, pas celui du plugin', () => {
   // La mutation que ce test attrape : annoncer `CONTRACT_VERSION`. Le corps
   // deviendrait un énoncé sur le plugin déguisé en énoncé sur le fichier, et
-  // un contrat produit par une autre version — le seul cas où la ligne sert à
-  // quelque chose — serait annoncé faux. Le contenu ci-dessous ne peut pas
+  // un contrat produit par une autre version, le seul cas où la ligne sert à
+  // quelque chose, serait annoncé faux. Le contenu ci-dessous ne peut pas
   // être celui du plugin courant : il n'existe aucun schéma 3.0 aujourd'hui.
   const corps = pullRequestBody(
     'src/components/Alert/Alert.contract.json',

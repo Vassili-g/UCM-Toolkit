@@ -507,6 +507,7 @@ function lireOptions(argv) {
     if (option === '--ref') options.ref = valeur();
     else if (option === '--domaines') {
       options.domaines = valeur().split(',').map((id) => id.trim()).filter((id) => id !== '');
+      if (options.domaines.length === 0) throw new Error("L'option --domaines attend au moins un domaine.");
     } else if (option === '--manifeste') options.manifeste = valeur();
     else if (option === '--source') {
       const texte = valeur();

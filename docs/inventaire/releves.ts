@@ -101,6 +101,7 @@ const {
   SIGNES,
   TYPES_D_ALERTE,
   svgDuSigne,
+  SEUILS_PAR_USAGE,
 } = suivre('referentiel', referentielBrut);
 const {
   COULEUR_DU_TEXTE_DES_BOUTONS,
@@ -211,7 +212,7 @@ export function referencePourLePanneau() {
 
 /** Les garanties en lignes de tableau : variable, fonds regroupés par famille, seuil. */
 export function lignesDesGaranties(): { numero: number; variable: string; fonds: string; seuil: string }[] {
-  const seuils = referentielBrut.SEUILS_PAR_USAGE;
+  const seuils = SEUILS_PAR_USAGE;
   const nomDuFond = (fond: FondDeGarantie): { famille: string; etat: string } => {
     if ('fondDeLaPage' in fond) return { famille: '', etat: 'page' };
     if ('fondDeLaCarte' in fond) return { famille: '', etat: 'carte' };

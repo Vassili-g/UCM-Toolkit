@@ -66,9 +66,9 @@ function comparerNombre(source, publiee) {
 }
 
 function comparerDuree(source, publiee) {
-  if (!estObjet(publiee) || !estNombreFini(publiee.value) || typeof publiee.unit !== "string") return nonComparable("forme-inconnue");
-  if (publiee.unit !== "s" && publiee.unit !== "ms") return nonComparable("unite-inconnue");
-  const secondes = publiee.unit === "ms" ? publiee.value / 1000 : publiee.value;
+  const lue = valeurDuToken("duration", publiee);
+  if ("refus" in lue) return nonComparable(lue.refus.cause);
+  const secondes = lue.valeur.value;
   return selon(Math.abs(source.secondes - secondes) <= TOLERANCE_DE_DUREE * Math.max(1, Math.abs(source.secondes), Math.abs(secondes)));
 }
 

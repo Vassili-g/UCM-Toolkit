@@ -35,20 +35,9 @@ const BASE = 1376, HAUT = 852;
 let LARGE = BASE, F = 1;
 const largeurDe = n => n.fichier ? 170 : n.note ? 176 : n.paquet ? (n.large ? 360 : 180) : 190;
 const gaucheDe = n => Math.round((n.x + largeurDe(n) / 2) * F - largeurDe(n) / 2);
-const { ZONES, LEGENDES, LIENS, KIT, MARQUES, GARANTIES, logos, FICHES, pageDesFiches } = donnees;
-// La boucle de dépendances ci-dessous ajoute des champs aux cartes : elle travaille sur des copies.
-const NOEUDS = donnees.NOEUDS.map(n => ({ ...n }));
+const { ZONES, NOEUDS, LEGENDES, LIENS, KIT, MARQUES, GARANTIES, logos, FICHES, pageDesFiches } = donnees;
 
 const TAGS = { livre: 'Disponible', partie: 'En partie', venir: 'À venir' };
-for (const [cible, sources] of Object.entries({
-  palettes: ['kit', 'moteur', 'socle'], architect: ['kit', 'moteur', 'socle'], exporter: ['kit', 'socle'],
-  pcli: ['kit'], padapt: ['kit'], pimpl: ['kit'],
-  cli: ['pcli'], adaptateur: ['padapt'], implementer: ['pimpl'],
-  linter: ['kit', 'padapt'], storybook: ['kit'], rendu: ['kit'],
-})) {
-  const n = NOEUDS.find(x => x.id === cible);
-  n.deps = [...(n.deps || []), ...sources];
-}
 const PAR_ID = Object.fromEntries(NOEUDS.map(n => [n.id, n]));
 const SCENARIOS = { sans: () => false, auj: n => !!n.auj, cible: () => true };
 const coche = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M2.5 6.5l2.5 2.5 4.5-5"/></svg>';
@@ -248,7 +237,7 @@ function carte(n) {
   const m = n.modes ? n.modes[mode[n.id]] : n;
   let classe = [n.fixe ? 'fixe' : '', n.paquet ? 'kit paquet' : '', n.large ? 'large' : ''].join(' '), phrase = m.phrase, inter = coche;
   if (!n.fixe && !actif[n.id]) { classe += ' eteint'; inter = croix; phrase = n.sans; }
-  else if (!n.fixe && !effectif(n.id)) { classe += ' prive'; inter = croix; const r = racine(n.id); phrase = r.kit ? `Ne fonctionne pas sans ${r.nom}.` : `Rien à lire sans ${r.nom}.`; }
+  else if (!n.fixe && !effectif(n.id)) { classe += ' prive'; inter = croix; const r = racine(n.id); phrase = r.paquet ? `Ne fonctionne pas sans ${r.nom}.` : `Rien à lire sans ${r.nom}.`; }
   if (estOuvert) phrase = m.phrase;
   const alt = n.alternative && !actif[n.id] && !estOuvert ? n.alternative : null;
   if (alt) classe += ' alternative';

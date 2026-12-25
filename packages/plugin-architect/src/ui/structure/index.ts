@@ -185,7 +185,7 @@ export function monterStructure(coquille: Coquille, { envoyer, relireLesVariable
   function rendre(): void {
     const constats = recu ? lireLesConstats(recu.constats, noms, true) : null;
     const questions = new Set(recu?.constats.filter(estUneQuestionDeStructure).map(({ id }) => id));
-    aFaire.poser(constats, recu ? { constats: lireLesConstats(recu.ignores.constats, noms), roles: recu.ignores.roles, gardes: [...lireLesConstats(recu.ignores.gardes ?? [], noms), ...lireLesStylesGardes(recu.ignores.gardes ?? [])] } : undefined, questions,
+    aFaire.poser(constats, recu ? { constats: lireLesConstats(recu.ignores.constats, noms), roles: recu.ignores.roles, gardes: [...lireLesConstats(recu.ignores.gardes ?? [], noms), ...lireLesStylesGardes(recu.ignores.gardes ?? [])], justifications: recu.ignores.justifications, justificationsDesRoles: recu.ignores.justificationsDesRoles } : undefined, questions,
       recu ? { constats: recu.constats, ignores: recu.ignores.constats, gardes: recu.ignores.gardes ?? [] } : undefined);
     stylesEnDur.poser(recu?.constats ?? []);
     surLesStyles?.(recu?.constats ?? []);

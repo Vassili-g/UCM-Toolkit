@@ -16,8 +16,8 @@
  * `ecrireLeLot`. `lire-texte` envoie aussi `regles-recues` quand le texte porte des règles.
  */
 import {
-  cheminComplet, cheminDeLaVariable, collectionDuCatalogue, estDuComposant, preparerLesTokens, PROFONDEUR_D_ALIAS, variableDuCatalogue, variablesParCheminComplet,
-  type CatalogueDeReference, type Correction, type LieuDePreparation, type OptionsDeLaPreparation, type PreparationDesTokens, type ReponsesDePreparation, type VariableDuCatalogue,
+  cheminComplet, cheminDeLaVariable, collectionDuCatalogue, estDuComposant, fractionDeLOpacite, preparerLesTokens, PROFONDEUR_D_ALIAS, variableDuCatalogue, variablesParCheminComplet,
+  type CatalogueDeReference, type CollectionDuCatalogue, type Correction, type LieuDePreparation, type OptionsDeLaPreparation, type PreparationDesTokens, type ReponsesDePreparation, type VariableDuCatalogue,
 } from '@ucm-kit/core/controles';
 import { modeDuThemeReconnu, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import { lireLesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
@@ -159,21 +159,27 @@ const PLANS_D_APERCU_MAX = 40;
 
 const cleDuLieu = (lieu: LieuDePreparation): string => `${lieu.variant}\u0000${lieu.layer}\u0000${lieu.champ}\u0000${lieu.indice ?? ''}`;
 
-/** La couleur Light d'une variable du catalogue, alias suivis ; `undefined` quand une valeur manque en chemin, ou quand plusieurs clés portent ce chemin. */
+/** La couleur Light d'une variable du catalogue, alias suivis et opacités multipliées ; `undefined` quand une valeur manque en chemin, ou quand plusieurs clés portent ce chemin. */
 function couleurDeLaCible(catalogue: CatalogueDeReference, nom: string): string | undefined {
   const candidates = variablesParCheminComplet(catalogue, nom);
   let variable: VariableDuCatalogue | 'absente' = candidates.length === 1 ? candidates[0] : 'absente';
+  const modeLight = (modes: CollectionDuCatalogue['modes']) => modes.find((candidat) => modeDuThemeReconnu(candidat.nom) === 'light') ?? modes[0];
+  let opacite = 1;
   for (let tour = 0; tour <= PROFONDEUR_D_ALIAS; tour += 1) {
     if (variable === 'absente' || variable.type !== 'COLOR' || variable.etat !== 'presente' || !variable.valeurs) return undefined;
     const collection = collectionDuCatalogue(catalogue, variable.collection);
-    const modes = collection === 'absente' ? [] : collection.modes;
-    const mode = modes.find((candidat) => modeDuThemeReconnu(candidat.nom) === 'light') ?? modes[0];
+    const mode = collection === 'absente' ? undefined : modeLight(collection.modes);
     const valeur = mode ? variable.valeurs[mode.id] : Object.values(variable.valeurs)[0];
     if (!valeur) return undefined;
+    if (valeur.opacite) {
+      const fraction = fractionDeLOpacite(catalogue, valeur.opacite, ({ modes }) => modeLight(modes)?.id);
+      if (fraction === null) return undefined;
+      opacite *= fraction;
+    }
     if ('alias' in valeur) { variable = variableDuCatalogue(catalogue, valeur.alias); continue; }
     const couleur = valeur.valeur as { r?: unknown; g?: unknown; b?: unknown; a?: unknown } | null;
     if (!couleur || typeof couleur.r !== 'number' || typeof couleur.g !== 'number' || typeof couleur.b !== 'number') return undefined;
-    return hexaDeCouleur({ r: couleur.r, g: couleur.g, b: couleur.b, a: typeof couleur.a === 'number' ? couleur.a : 1 }).hexa;
+    return hexaDeCouleur({ r: couleur.r, g: couleur.g, b: couleur.b, a: (typeof couleur.a === 'number' ? couleur.a : 1) * opacite }).hexa;
   }
   return undefined;
 }

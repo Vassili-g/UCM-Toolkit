@@ -33,7 +33,7 @@ export const MOT_DU_NOMBRE_NEGATIF = 'negative';
  * du segment d'un token et la normalisation la lisent, car le découpage sur les tirets perdrait ce signe (`sizing/-4` deviendrait `sizing/4`).
  */
 export function nombreNegatif(segment: string): string | undefined {
-  return /^-\d/u.test(segment) ? segment.slice(1) : undefined;
+  return /^-\.?\d/u.test(segment) ? segment.slice(1) : undefined;
 }
 
 /** Les segments déjà découpés : les contrôles d'un composant découpent les mêmes noms des milliers de fois, et le résultat ne dépend que du segment. */
@@ -41,9 +41,10 @@ const DECOUPAGES_MEMORISES_MAX = 20_000;
 const decoupages = new Map<string, readonly string[]>();
 
 /**
- * Découpe un segment, sans deviner les mots d'une forme soudée absente du registre. Une forme soudée que le registre connaît (`fontfamily`)
- * se coupe où qu'elle soit : seule (`fontfamily`) ou jointe à d'autres mots (`fontfamily-thin`), sans quoi le renommage vers `font-family`
- * ne la reconnaîtrait que seule (E14, S5). Le tableau rendu est une copie, que l'appelant peut modifier.
+ * Découpe un segment. Une forme soudée que le registre connaît (`fontfamily`) se coupe où qu'elle soit : seule (`fontfamily`) ou jointe
+ * à d'autres mots (`fontfamily-thin`), sans quoi le renommage vers `font-family` ne la reconnaîtrait que seule (E14, S5). Un autre mot
+ * soudé se coupe quand chaque morceau est un terme connu ou une faute proche (`textsucccess` donne `text`, `succcess`), comme les
+ * questions le découpent ; un morceau inconnu garde le bloc entier (`scalewrap`). Le tableau rendu est une copie, que l'appelant peut modifier.
  */
 export function decouperSegment(segment: string): string[] {
   const connus = decoupages.get(segment);
@@ -73,7 +74,7 @@ function calculerLeDecoupage(segment: string): string[] {
 function trancherUnBlocSoude(mot: string): string[] {
   if (!/^\p{L}+$/u.test(mot)) return [mot];
   const morceaux = decouperUnBloc(mot);
-  if (morceaux.length < 2 || morceaux.join('') !== mot.toLowerCase()) return [mot];
+  if (morceaux.length < 2 || morceaux.join('') !== mot) return [mot];
   let debut = 0;
   return morceaux.map((morceau) => mot.slice(debut, (debut += morceau.length)));
 }

@@ -53,7 +53,8 @@ function* ecrire(value: unknown, depth: number, indent: number): Generator<void,
     const items: string[] = new Array(value.length);
     for (let rang = 0; rang < value.length; rang += 1) {
       yield;
-      if (rang in value) items[rang] = inner + (yield* ecrire(value[rang], depth - 1, indent + 1));
+      // Comme `JSON.stringify` : un trou ou un `undefined` de tableau s'écrit `null`.
+      items[rang] = inner + ((rang in value ? (yield* ecrire(value[rang], depth - 1, indent + 1)) as string | undefined : undefined) ?? 'null');
     }
     return `[\n${items.join(',\n')}\n${pad}]`;
   }
@@ -65,7 +66,9 @@ function* ecrire(value: unknown, depth: number, indent: number): Generator<void,
   const items: string[] = [];
   for (const [key, item] of entries) {
     yield;
-    items.push(`${inner}${JSON.stringify(String(key))}:${yield* ecrire(item, depth - 1, indent + 1)}`);
+    // Comme `JSON.stringify` : une clé dont la valeur ne s'écrit pas (`undefined`, fonction) est omise.
+    const texte = (yield* ecrire(item, depth - 1, indent + 1)) as string | undefined;
+    if (texte !== undefined) items.push(`${inner}${JSON.stringify(String(key))}:${texte}`);
   }
   if (items.length === 0) return '{}';
   return `{\n${items.join(',\n')}\n${pad}}`;

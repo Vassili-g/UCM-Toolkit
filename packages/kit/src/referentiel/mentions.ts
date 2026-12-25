@@ -20,6 +20,7 @@ import { contraste, type Rgb8 } from '../emplois/contraste.js';
 import { hexaDeFigma } from '../emplois/couleur.js';
 import { SEUILS_PAR_USAGE } from './contraste.js';
 import type { Collection } from './architecture.js';
+import { collectionUcmReconnue } from './normalisation.js';
 import { sorteDeLImbrique, type SorteDImbrique } from './composition.js';
 
 /**
@@ -302,7 +303,7 @@ const memeCollection = (a: string, b: string): boolean => a.toLowerCase() === b.
 export function mentionDeMode(combinaison: readonly ModeDeCombinaison[], options: OptionsDeMode = {}): Mention | null {
   const gardes = combinaison.filter((m) => m.modesDeLaCollection > 1 && m.changeLeResultat);
   if (gardes.length === 0) return null;
-  const collections = gardes.map((m) => m.collection);
+  const collections = gardes.map((m) => m.collection).filter((collection) => collection !== '');
   const nommees = options.collectionsNommees;
   const segments = gardes.flatMap((m) => {
     const valeur = segment('valeur', m.mode, 'mode');
@@ -310,12 +311,12 @@ export function mentionDeMode(combinaison: readonly ModeDeCombinaison[], options
       nommees !== undefined && !memeCollection(m.collection, COLLECTION_DU_THEME) && !nommees.some((n) => memeCollection(n, m.collection));
     return ouvreParLaCollection ? [segment('collection', m.collection, 'mode'), valeur] : [valeur];
   });
-  return {
+  const mention: Mention = {
     sorte: 'mode',
     role: 'mode',
     segments: [{ ...segments[0]!, signe: 'mode' }, ...segments.slice(1)],
-    survol: gardes.length === 1 ? `Collection ${collections[0]}` : `Collections ${collections.join(', ')}`,
   };
+  return collections.length === 0 ? mention : { ...mention, survol: collections.length === 1 ? `Collection ${collections[0]}` : `Collections ${collections.join(', ')}` };
 }
 
 /** Le champ de Figma et le signe de sa propriété, comme le panneau de Figma la dessine. `fill` et `stroke` prennent un pictogramme, car `usage-fill` et `usage-stroke` laissent leur lecteur peindre la couleur lue. */
@@ -355,19 +356,18 @@ export const SIGNES_DES_SCOPES: Readonly<Record<string, string>> = {
   'Font size': SIGNES_DES_CHAMPS['font size'],
 };
 
-/** Le signe de couche de chaque collection, sans tenir compte de la casse. Une collection inconnue prend celui du thème. */
-const SIGNES_DES_COLLECTIONS: Readonly<Record<string, string>> = {
+/** Le signe de couche de chaque collection, lue par `collectionUcmReconnue` (casse, séparateurs, noms anciens). Une collection inconnue prend celui du thème. */
+const SIGNES_DES_COLLECTIONS: Readonly<Record<Collection, string>> = {
   primitives: 'couche-primitives',
   brands: 'couche-layout',
   layout: 'couche-layout',
   typography: 'couche-layout',
   utility: 'couche-layout',
-  density: 'couche-layout',
   theme: 'couche-theme',
   components: 'couche-components',
 };
 
-const signeDeLaCollection = (nom: string): string => SIGNES_DES_COLLECTIONS[nom.toLowerCase()] ?? 'couche-theme';
+const signeDeLaCollection = (nom: string): string => SIGNES_DES_COLLECTIONS[collectionUcmReconnue(nom) ?? 'theme'];
 
 /** Un champ de Figma : le signe de sa propriété, puis son nom. */
 export function mentionDeChamp(champ: ChampDeFigma): Mention {

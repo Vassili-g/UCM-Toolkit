@@ -1488,8 +1488,7 @@ des variables locales ou d'une variable, `catalogue-absent` quand un fichier UCM
 Constats pose alors une alerte à vérifier en tête et ne déclare aucune catégorie tenue, car une catégorie sans
 carte n'a pas été lue. Un constat de scopes dont la proposition est retirée (« Ne plus proposer ») garde sa
 carte dans Scopes, sans correction ni case ; l'ignorer le range sous Ignorés. Chaque motif de saut d'une
-écriture de structure se dit à l'écran par sa phrase de `TEXTES.motifDeSaut` ; les motifs qui n'en ont pas
-encore attendent leur texte.
+écriture de structure se dit à l'écran par sa phrase de `TEXTES.motifDeSaut`.
 
 Deux variables du même rôle dans une palette (`role-en-double`) se fusionnent sur le clic de « Garder … »
 (Q-F2-6, option C), jamais cochées d'avance. Le sandbox relie à la variable gardée chaque token et chaque

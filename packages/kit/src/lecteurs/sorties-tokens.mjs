@@ -7,7 +7,7 @@
  * classe) ; elle lit les modes comme `valeurDansLeContexte` les lit. Les écritures
  * de sortie (hexadécimal, fichiers) sont celles des lots suivants.
  *
- * @typedef {'reference-nulle' | 'cycle' | 'deux-axes' | 'collection-etendue' | 'espace-de-couleur' | 'modes-illisibles' | 'type-absent'} RaisonDeRefus
+ * @typedef {'reference-nulle' | 'cycle' | 'deux-axes' | 'collection-etendue' | 'espace-de-couleur' | 'modes-illisibles' | 'type-absent' | 'type-illisible'} RaisonDeRefus
  *
  * @typedef {object} RefusDeSortie
  * @property {string} chemin Le chemin pointé du token refusé.

@@ -409,7 +409,7 @@ export const TEXTES_DU_TEXTE_DES_BOUTONS = {
   etiquetteDeLigne: 'inversé',
   remplacer: 'Remplacer',
   annuler: 'Annuler',
-  effetCommun: 'Le texte coloré et les contours montent d’une nuance. Les variables de ce thème passeront « À actualiser » dans Gestion.',
+  effetCommun: 'Le texte coloré et les contours montent d’une nuance. Les variables de ce thème passeront « À mettre à jour » dans Gestion.',
   // Les nuances qui changent et leurs valeurs par défaut, calculées depuis la recette.
   effetDuTheme: (mode: Mode, nuances: readonly number[], valeurs: readonly number[]) =>
     `${NOM_DU_MODE[mode]} inversé. Les nuances ${nuances[0]} à ${nuances[nuances.length - 1]} passent à ${valeurs.map(luminositeInverseeEcrite).join(' · ')}. Le bouton reste la ${TABLE_DES_DOSSIERS[mode].inverse['solid/default']} ; son survol et son appui vont vers la page : ${TABLE_DES_DOSSIERS[mode].inverse['solid/hover']}, ${TABLE_DES_DOSSIERS[mode].inverse['solid/pressed']}.`,

@@ -483,7 +483,8 @@ declare module "@ucm-kit/core/lecteurs" {
     | "collection-etendue"
     | "espace-de-couleur"
     | "modes-illisibles"
-    | "type-absent";
+    | "type-absent"
+    | "type-illisible";
 
   /** Un refus de sortie : le token, sa raison, et une phrase qui nomme le token et la cause. */
   export interface RefusDeSortie {

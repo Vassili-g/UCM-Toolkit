@@ -8,7 +8,6 @@
  * La page est autonome et n'a autorité sur rien. `genererConstats` ne lit que le dépôt ; seul le lancement par `npm run vues` écrit le
  * fichier. Un `{{nom}}` du gabarit sans valeur fait échouer la génération.
  */
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,16 +24,12 @@ import { cartesDArchitect } from './architect';
 import { cartesDeLExporter } from './exporter';
 import { cartesDePalettes } from './palettes';
 import type { AnomalieDeCarte, CarteDePage, DonneesDeLaPage, IdDePlugin, PluginDePage } from './types';
+import { avecCode, echapper, lire, pourLeScript, remplirLeGabarit } from '../ecriture';
 
 const dossier = path.dirname(fileURLToPath(import.meta.url));
 const racine = path.join(dossier, '..', '..', '..');
 export const CHEMIN_DES_CONSTATS = path.join(racine, 'CONSTATS-UCM.html');
 
-const echapper = (texte: string): string => texte.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const avecCode = (texte: string): string => echapper(texte).replace(/`([^`]+)`/g, '<code>$1</code>');
-/** Une donnée de script : le JSON ne ferme jamais la balise `script`. */
-const pourLeScript = (donnee: unknown): string => JSON.stringify(donnee).replace(/</g, '\\u003c');
-const lire = (...morceaux: string[]): string => readFileSync(path.join(...morceaux), 'utf8').replace(/\r\n/g, '\n');
 
 /** La largeur de la fenêtre de chaque plugin : le cadre d'une carte a celle du panneau, avec la marge de page du socle. */
 const LARGEUR_DU_PANNEAU: Readonly<Record<IdDePlugin, number>> = {
@@ -153,24 +148,12 @@ function manquesHtml(donnees: DonneesDeLaPage): string {
   return `<table><tr><th>Code</th><th>Genre</th><th>Raison</th></tr>${lignes.join('')}</table>`;
 }
 
-function remplir(gabarit: string, valeurs: Readonly<Record<string, string>>): string {
-  const employes = new Set<string>();
-  const page = gabarit.replace(/\{\{([\w-]+)\}\}/g, (_, nom: string) => {
-    if (!(nom in valeurs)) throw new Error(`Le gabarit des constats demande {{${nom}}}, que generer-constats.ts ne renseigne pas`);
-    employes.add(nom);
-    return valeurs[nom];
-  });
-  const inutiles = Object.keys(valeurs).filter((nom) => !employes.has(nom));
-  if (inutiles.length > 0) throw new Error(`generer-constats.ts renseigne ${inutiles.join(', ')} que le gabarit n'emploie pas`);
-  return page;
-}
-
 /** Le contenu exact de `CONSTATS-UCM.html`. */
 export function genererConstats(): string {
   const donnees = donneesDesConstats();
   const lignesDeCompte = donnees.plugins.map((plugin) => `<tr><td><a href="#${plugin.id}">${echapper(plugin.titre)}</a></td><td>${plugin.cartes.length}</td><td>${LARGEUR_DU_PANNEAU[plugin.id]} px</td></tr>`).join('');
   const pourLeNavigateur = donnees.plugins.map((plugin) => ({ id: plugin.id, textes: plugin.textes, cartes: plugin.cartes.map(({ carte }) => carte) }));
-  return remplir(lire(dossier, 'gabarit.html'), {
+  return remplirLeGabarit(lire(dossier, 'gabarit.html'), {
     css: lire(dossier, 'page.css'),
     comptes: lignesDeCompte,
     total: String(donnees.plugins.reduce((somme, plugin) => somme + plugin.cartes.length, 0)),
@@ -180,5 +163,5 @@ export function genererConstats(): string {
     donnees: pourLeScript(pourLeNavigateur),
     feuille: feuilleDuSocle(),
     script: scriptDeLaPage(),
-  });
+  }, 'generer-constats.ts');
 }

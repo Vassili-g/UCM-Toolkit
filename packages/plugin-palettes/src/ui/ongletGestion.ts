@@ -1528,7 +1528,7 @@ function construireVues(i18n: Localisation) {
         deplierLesDecisions();
         // Un encart ouvert sur une palette que la recette ne porte plus, ou qui n'a plus rien à créer ni à remplacer, se ferme.
         const ouvert = encart === null ? undefined : tokens.get(encart);
-        if (encart !== null && (!ouvert || (ouvert.aCreer.length === 0 && ouvert.aRenommer.length === 0 && !(ouvert.reprise && ouvert.aRemplacer > 0)))) encart = null;
+        if (encart !== null && (!ouvert || (ouvert.aCreer.length === 0 && ouvert.existantes.length === 0 && ouvert.aRenommer.length === 0 && !(ouvert.reprise && ouvert.aRemplacer > 0)))) encart = null;
         if (variablesAConfirmer !== null && !orphelines.some((orpheline) => orpheline.palette === variablesAConfirmer)) variablesAConfirmer = null;
         rendre();
       },
@@ -1622,7 +1622,8 @@ function construireVues(i18n: Localisation) {
         const ensuite = apresLaDestination;
         apresLaDestination = null;
         rendreLeBloc(connexion.changerLaDestination);
-        if (ensuite !== null && (tokens.get(ensuite)?.aCreer.length ?? 0) > 0) {
+        const apres = ensuite === null ? undefined : tokens.get(ensuite);
+        if (ensuite !== null && apres && (apres.aCreer.length > 0 || apres.existantes.length > 0)) {
           encart = ensuite;
           depliee = ensuite;
           gesteAFocaliser = { palette: ensuite, geste: 'confirmer-ecriture' };

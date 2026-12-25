@@ -1,6 +1,6 @@
 /**
  * Le domaine `bibliotheque` : l'arbre d'une library lu depuis ses noms, puis les valeurs d'un groupe à son ouverture.
- * Les noms viennent de `teamLibrary` (rien n'est importé) ; les valeurs s'importent par clé, par lots de huit.
+ * Les noms viennent de `teamLibrary` (rien n'est importé) ; les valeurs s'importent par clé, selon `IMPORTS_EN_VOL` dans `lecture.ts`.
  */
 import { choixDeCollectionsApplicable, variablesDuComposantLibre } from '@ucm-kit/core/controles';
 import { choisirLaLibrary, lireLesLibraries, type CollectionDeLibrary, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';

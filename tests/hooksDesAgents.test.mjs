@@ -102,6 +102,9 @@ test('H5b : `test:ui` lancé par npm.cmd, après une option à valeur, par bash 
       'bash -c "npm run test:ui"',
       "powershell -Command 'npm run galerie:captures'",
       'npm run `\n  test:ui',
+      'npm run build & npm run test:ui',
+      '(npm run test:ui)',
+      'echo $(npm run test:ui)',
     ]) {
       const refus = lancer(dossier, 'hook-commandes.mjs', { tool_input: { command: commande } });
       assert.equal(refus.code, 2, commande);

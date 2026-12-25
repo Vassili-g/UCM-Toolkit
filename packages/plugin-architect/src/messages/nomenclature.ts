@@ -298,7 +298,8 @@ const sansDoublon = (valeur: unknown): boolean => chaines(valeur) && new Set(val
 const objet = (valeur: unknown): valeur is Objet => !!valeur && typeof valeur === 'object' && !Array.isArray(valeur);
 const nombreFini = (valeur: unknown): boolean => typeof valeur === 'number' && Number.isFinite(valeur);
 
-const LIMITE_D_IMPORT = 1_000_000;
+/** La taille d'un texte d'import que `estUiMessage` accepte : au-delà, le sandbox ignore la demande. */
+export const LIMITE_D_IMPORT = 1_000_000;
 const membres = (valeur: unknown, permis: readonly string[]): boolean => Array.isArray(valeur) && valeur.every((element) => permis.includes(element as string));
 
 function estEcriture(brut: unknown): boolean {

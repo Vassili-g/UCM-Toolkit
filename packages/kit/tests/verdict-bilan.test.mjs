@@ -93,7 +93,7 @@ test("le sens de l'écart de version décide du responsable annoncé", () => {
 });
 
 /**
- * Une version illisible — champ absent, vide, ou d'un autre type — est traitée
+ * Une version illisible (champ absent, vide, ou d'un autre type) est traitée
  * comme ancienne par `verdictDeVersion` : c'est le seul cas qu'un réexport
  * corrige. Le titre doit suivre la même règle plutôt que de retomber sur la
  * phrase du sens opposé.
@@ -105,7 +105,7 @@ test("une version sans verdict lisible est annoncée comme un réexport", () => 
 
 /**
  * Les deux sens dans le même rapport : aucune phrase unique n'est vraie. En
- * choisir une accuserait la moitié des contrats à tort — on renvoie au détail,
+ * choisir une accuserait la moitié des contrats à tort. Le titre renvoie au détail,
  * qui nomme le geste contrat par contrat.
  */
 test("deux sens d'écart dans le même rapport ne désignent aucun responsable unique", () => {

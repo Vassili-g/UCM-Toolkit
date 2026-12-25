@@ -16,24 +16,9 @@ export {
   isStateProperty,
   normalizePropKey,
   normalizePropValue,
+  propByName,
 } from '../analyse/proprietesEtEtats';
 export type { ContractPropertyModel } from '../analyse/proprietesEtEtats';
-
-/**
- * Lit une prop par son nom sans jamais atteindre le prototype d'`Object`.
- *
- * Les noms interrogés viennent de Figma ou du texte libre d'une règle, et
- * `props` est un objet littéral : demander « constructor » ou « toString » y
- * obtiendrait une fonction héritée pour réponse, donc une prop que le composant
- * n'expose pas. Unique autorité sur cette lecture, pour que la précaution ne
- * dépende pas de la vigilance de chaque appelant.
- */
-export function propByName(
-  props: Record<string, ContractProp>,
-  name: string,
-): ContractProp | undefined {
-  return Object.prototype.hasOwnProperty.call(props, name) ? props[name] : undefined;
-}
 
 /**
  * Les deux component properties de type `VARIANT` dont les noms se confondent

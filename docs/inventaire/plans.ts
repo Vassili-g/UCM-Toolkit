@@ -209,7 +209,7 @@ export function casesParentesIncoherentes(lots: Lot[]): { numero: string; fait: 
 export function lotsEnCours(lots: Lot[]): { numero: string; faits: number; total: number }[] {
   return lots
     .map((lot) => ({ lot, numero: lot.numero, faits: lot.sousLots.filter((s) => s.fait).length, total: lot.sousLots.length }))
-    .filter(({ lot, faits, total }) => (!lot.fait && lot.lance !== null) || (faits > 0 && faits < total))
+    .filter(({ lot, faits, total }) => !lot.fait && (lot.lance !== null || (faits > 0 && faits < total)))
     .map(({ numero, faits, total }) => ({ numero, faits, total }));
 }
 

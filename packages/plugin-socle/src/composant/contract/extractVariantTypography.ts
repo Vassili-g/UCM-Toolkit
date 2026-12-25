@@ -362,6 +362,8 @@ export async function extractVariantTypography(
           impact: `Le développeur n'aura pas la typographie du layer « ${textNode.name} ».`,
           action: `Renommez l'un des deux styles, puis réexportez.`,
         });
+        // Le calque ne publie aucun usage : ses alignements et sa troncature actifs reçoivent leur perte (FORMAT.md, usages).
+        usagesNonPortes.set(textNode.id, signalerUsagesSansStylePortable(textNode, warnings));
         continue;
       }
       styleIdByKey.set(loaded.key, loaded.id);

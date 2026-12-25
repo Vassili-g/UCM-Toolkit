@@ -568,7 +568,7 @@ test('après l’arrêt du moteur pendant le provisoire, le panneau montre l’�
 test('le final partielle après le provisoire montre la bannière de ses causes et le pied, sans section tenue', () => {
   const banc = monter(constatsAlert, { statut: 'provisoire', progression: { lus: 11, total: 11, phase: 'imbriques', fraction: 0.35 } });
   banc.actualiser({ statut: 'partielle', progression: null, causes: [{ cause: 'layers', lus: 2000, total: 2640 }] });
-  assert.deepEqual(textes(banc.racine.querySelectorAll('ul.causes li')), ['Le moteur a lu 2 000 layers sur 2 640.']);
+  assert.deepEqual(textes(banc.racine.querySelectorAll('ul.causes li')), ['Le moteur a lu 2 000 layers sur 2 640.']);
   assert.match(banc.racine.textContent, /Analyse partielle\./);
   assert.match(banc.racine.textContent, /Les constats portent sur la partie lue\./);
   assert.equal(banc.racine.querySelector('.jauge'), null);
@@ -579,7 +579,7 @@ test('le final partielle après le provisoire montre la bannière de ses causes 
 
 const LIGNES_DES_CAUSES = {
   variants: ['Le moteur a lu 54 variantes sur 90.', { cause: 'variants', lus: 54, total: 90 }],
-  layers: ['Le moteur a lu 2 000 layers sur 2 640.', { cause: 'layers', lus: 2000, total: 2640 }],
+  layers: ['Le moteur a lu 2 000 layers sur 2 640.', { cause: 'layers', lus: 2000, total: 2640 }],
   moteurSansTotal: ['Le moteur n’a pas lu tout le composant.', { cause: 'layers', lus: 2000, total: null }],
   lectures: ['3 lectures ont échoué.', { cause: 'lectures', nombre: 3 }],
   regles: ['Les règles d’utilisation n’ont pas pu être lues.', { cause: 'regles' }],

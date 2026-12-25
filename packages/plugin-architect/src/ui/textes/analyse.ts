@@ -1,10 +1,8 @@
 /** Les textes du panneau des constats, dont les collections lues et l'absence de token en structure libre. Les textes des cartes de Corrections sont dans `corrections.ts`. */
 
 import { TEXTES_DES_CONSTATS } from '@ucm-kit/core/controles';
+import { nombreLisible } from 'ucm-plugin-socle/src/ui/nombreLisible';
 export const de = TEXTES_DES_CONSTATS.de;
-
-/** Un nombre à la française, séparé par une espace simple : 2 000. */
-const nombre = (valeur: number): string => String(valeur).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 const MOTS: Readonly<Record<number, string>> = { 2: 'Deux', 3: 'Trois', 4: 'Quatre', 5: 'Cinq' };
 
@@ -93,8 +91,8 @@ export const TEXTES_ANALYSE = {
     /** Une ligne par cause ; jamais « N lus sur N » : le total d'une lecture partielle dépasse toujours ce qui a été lu. */
     partielleCauses: {
       variants: (lus: number, total: number): string => (total <= lus ? 'Le moteur n’a pas lu toutes les variantes.' : `Le moteur a lu ${lus} ${lus > 1 ? 'variantes' : 'variante'} sur ${total}.`),
-      layers: (lus: number, total: number | null): string => (total === null || total <= lus ? 'Le moteur n’a pas lu tout le composant.' : `Le moteur a lu ${nombre(lus)} layers sur ${nombre(total)}.`),
-      lectures: (nombreDeLectures: number): string => (nombreDeLectures > 1 ? `${nombre(nombreDeLectures)} lectures ont échoué.` : '1 lecture a échoué.'),
+      layers: (lus: number, total: number | null): string => (total === null || total <= lus ? 'Le moteur n’a pas lu tout le composant.' : `Le moteur a lu ${nombreLisible(lus)} layers sur ${nombreLisible(total)}.`),
+      lectures: (nombreDeLectures: number): string => (nombreDeLectures > 1 ? `${nombreLisible(nombreDeLectures)} lectures ont échoué.` : '1 lecture a échoué.'),
       regles: 'Les règles d’utilisation n’ont pas pu être lues.',
       niveau: 'Le niveau du fichier n’a pas pu être lu. Le niveau AA s’applique.',
       ignores: 'Les constats ignorés n’ont pas pu être lus. Ils s’affichent de nouveau.',

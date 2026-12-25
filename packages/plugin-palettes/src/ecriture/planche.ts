@@ -19,6 +19,7 @@ import {
   couleurDeLaSelection,
   lireEtat,
   lirePlanche,
+  pageDuNoeud,
   resoudreLesCadres,
   type PageLue,
   type PlancheRangee,
@@ -387,9 +388,7 @@ export async function dessinerLaPlanche(
 
 /** L'identifiant de la page qui porte un cadre, en remontant ses parents. */
 function pageDuCadre(cadre: FrameNode | undefined): string {
-  let courant: BaseNode | null = cadre?.parent ?? null;
-  while (courant && courant.type !== 'PAGE') courant = courant.parent;
-  return courant?.id ?? '';
+  return cadre === undefined ? '' : pageDuNoeud<PageNode, BaseNode>(cadre)?.id ?? '';
 }
 
 /** L'API que le retrait d'un cadre emploie. */
@@ -450,9 +449,7 @@ export async function retirerLeCadre(figma: FigmaDuRetrait, demande: DemandeDeRe
 
   if (present) {
     // La page du cadre se charge avant de le retirer (`documentAccess: "dynamic-page"`).
-    let page: BaseNode | null = cadre!.parent;
-    while (page && page.type !== 'PAGE') page = page.parent;
-    if (page) await (page as PageNode).loadAsync();
+    await pageDuNoeud<PageNode, BaseNode>(cadre!)?.loadAsync();
     cadre!.remove();
   }
   if (suiviChange) {
@@ -516,11 +513,7 @@ export async function choisirLaPage(figma: FigmaDeLaPage, demande: DemandeDePage
   await cible.loadAsync();
 
   const resolus = await resoudreLesCadres<FrameNode>(figma);
-  const pageDe = (noeud: BaseNode): BaseNode | null => {
-    let courant: BaseNode | null = noeud.parent;
-    while (courant && courant.type !== 'PAGE') courant = courant.parent;
-    return courant;
-  };
+  const pageDe = (noeud: BaseNode): PageNode | null => pageDuNoeud<PageNode, BaseNode>(noeud);
   const surLaCible = [...resolus.possedes.values()].map(({ noeud }) => noeud).filter((noeud) => noeud.parent === cible);
   const ranger = () => {
     const suivante: PlancheRangee = {

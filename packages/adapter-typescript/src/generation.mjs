@@ -1,5 +1,5 @@
 /** Génère les unions TypeScript dérivées des contrats d'un repository. */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
 import { codeIdentifier } from "@ucm-kit/core/format";
@@ -9,6 +9,9 @@ import { nomLibre, nomsEnumsDeVariantes, typePropsDeLHote, typeVariantesExactes 
 import { TYPES_D_ALERTE } from "@ucm-kit/core/referentiel";
 
 const GLYPHES = Object.fromEntries(TYPES_D_ALERTE.map(({ id, texte }) => [id, texte]));
+
+/** La tête de chaque fichier écrit ici. Elle reconnaît, dans le dossier de sortie, un fichier que ce générateur possède. */
+const TETE = "/**\n * Types dérivés de ";
 
 /** Props enum à valeurs textuelles, dans l'ordre du contrat. */
 function enumsDe(props) {
@@ -25,7 +28,8 @@ function enumsDe(props) {
 /** Déclaration d'une union, commentée par le propriétaire de la prop. */
 function declarerUnion(nomDuType, nomDeLaProp, valeurs, proprietaire) {
   const union = valeurs.map((valeur) => JSON.stringify(valeur)).join(" | ");
-  return `/** Valeurs de la prop « ${nomDeLaProp} » ${proprietaire}. */
+  // Un nom de propriété Figma est libre : `*/` fermerait le commentaire, et la suite du nom deviendrait du code.
+  return `/** Valeurs de la prop « ${nomDeLaProp.replaceAll("*/", "*\\/").replace(/[\r\n\u2028\u2029]+/g, " ")} » ${proprietaire}. */
 export type ${nomDuType} = ${union};`;
 }
 
@@ -65,8 +69,7 @@ export function typesDuContrat(contrat) {
     composant,
     nombreUnions,
     contenu: [
-      "/**",
-      ` * Types dérivés de ${composant}.contract.json — NE PAS ÉDITER À LA MAIN.`,
+      `${TETE}${composant}.contract.json — NE PAS ÉDITER À LA MAIN.`,
       " * Régénéré par `ucm-typescript` : ces unions reflètent mécaniquement les",
       " * enums du contrat, comme une feuille de tokens reflète tokens.json.",
       " */",
@@ -83,6 +86,8 @@ export function typesDuContrat(contrat) {
  * Un contrat illisible est omis : `ucm check` en possède le diagnostic précis,
  * tandis que ce générateur ne doit jamais masquer ce rapport par une exception.
  * De deux contrats au même identifiant de code, seul le premier donne son fichier.
+ * Un fichier généré que plus aucun contrat ne donne est supprimé, reconnu à son en-tête.
+ * Un contrat illisible garde les siens : rien ne dit quel fichier il donnait.
  */
 export function genererTypes(racine = process.cwd(), { dossierSortie = "src/generated/contracts" } = {}) {
   const { configuration, erreur } = lireConfiguration(racine);
@@ -123,11 +128,21 @@ export function genererTypes(racine = process.cwd(), { dossierSortie = "src/gene
     generes.push({ ...resultat, chemin: cible });
   }
 
-  return { generes, omis, dossierSortie: sortie };
+  const supprimes = [];
+  if (!omis.some(({ raison }) => raison === "illisible")) {
+    for (const nom of readdirSync(sortie).filter((entree) => entree.endsWith(".ts")).sort()) {
+      const chemin = join(sortie, nom);
+      if (ecrits.has(chemin) || !readFileSync(chemin, "utf8").replaceAll("\r\n", "\n").startsWith(TETE)) continue;
+      rmSync(chemin);
+      supprimes.push(chemin);
+    }
+  }
+
+  return { generes, omis, supprimes, dossierSortie: sortie };
 }
 
 /** Texte terminal d'un compte rendu de génération. */
-export function rendreGeneration({ generes, omis }) {
+export function rendreGeneration({ generes, omis, supprimes = [] }) {
   return [
     ...generes.map(({ composant, nombreUnions, chemin }) => (
       `${GLYPHES.tenu.brut} ${composant} : ${libelleNombre(nombreUnions, "union")} générée${nombreUnions === 1 ? "" : "s"}. Fichier : ${chemin}`
@@ -135,5 +150,6 @@ export function rendreGeneration({ generes, omis }) {
     ...omis.map(({ chemin, raison }) => (raison === "collision"
       ? `${GLYPHES.corriger.brut} ${chemin} donne le même identifiant de code qu'un autre contrat : types non générés (lancez « ucm check »).`
       : `${GLYPHES.corriger.brut} ${basename(chemin)} illisible : types non générés (lancez « ucm check »).`)),
+    ...supprimes.map((chemin) => `${GLYPHES.tenu.brut} ${chemin} supprimé : plus aucun contrat ne donne ces types.`),
   ].join("\n");
 }

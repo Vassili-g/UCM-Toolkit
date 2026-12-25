@@ -59,6 +59,18 @@ export function conventionsLesPlusProches(depart, racine) {
   }
 }
 
+/**
+ * Remplace les commentaires HTML d'un texte, sauf ceux d'un bloc de code ou d'un
+ * code en ligne : ils appartiennent à l'exemple que le développeur a écrit. Un
+ * commentaire ouvert avant un bloc garde ce bloc dans sa portée.
+ */
+function remplacerLesCommentaires(texte, remplacer) {
+  return texte.replace(
+    /^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t]*\1[`~]*[ \t]*$|$(?![\s\S]))|(`+)[^`\n](?:[^\n]*?[^`\n])?\2(?!`)|<!--([\s\S]*?)-->/gm,
+    (entier, bloc, accents, commentaire) => (commentaire === undefined ? entier : remplacer(entier, commentaire)),
+  );
+}
+
 /** Retire les lignes `Contrôle :` d'un texte, et rend leurs commandes entre accents graves. */
 function extraireControles(texte) {
   const controles = [];
@@ -82,8 +94,7 @@ function extraireControles(texte) {
  */
 export function lireConventions(texte, aides) {
   const anomalies = [];
-  const nettoye = texte.normalize("NFC").replace(/\r\n/g, "\n")
-    .replace(COMMENTAIRE, (entier, contenu) => (MARQUEUR.test(contenu.trim()) ? entier : ""));
+  const nettoye = remplacerLesCommentaires(texte.normalize("NFC").replace(/\r\n/g, "\n"), (entier, contenu) => (MARQUEUR.test(contenu.trim()) ? entier : ""));
   const lignes = nettoye.split("\n");
 
   let ecrituresParDefaut = true;
@@ -128,7 +139,7 @@ export function lireConventions(texte, aides) {
       continue;
     }
     let copie = null;
-    const sansMarqueur = contenu.join("\n").replace(COMMENTAIRE, (entier, commentaire) => {
+    const sansMarqueur = remplacerLesCommentaires(contenu.join("\n"), (entier, commentaire) => {
       const marqueur = MARQUEUR.exec(commentaire.trim());
       if (marqueur) copie = { aide: marqueur[1], version: marqueur[2], empreinte: marqueur[3] ?? null };
       return "";

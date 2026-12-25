@@ -3,18 +3,13 @@
  * le cadrer. Elle change la vue du designer, jamais le document.
  */
 
+import { pageDuNoeud } from './lecture';
+
 /** Ce que la navigation demande à Figma. */
 export interface FigmaDeLaNavigation {
   getNodeByIdAsync(id: string): Promise<unknown>;
   setCurrentPageAsync(page: PageNode): Promise<void>;
   readonly viewport: { scrollAndZoomIntoView(noeuds: readonly SceneNode[]): void };
-}
-
-/** La page qui porte un nœud, en remontant ses parents. */
-function pageDu(noeud: BaseNode): PageNode | null {
-  let courant = noeud.parent;
-  while (courant && courant.type !== 'PAGE') courant = courant.parent;
-  return courant as PageNode | null;
 }
 
 /**
@@ -28,10 +23,10 @@ export async function voirSurLaPlanche(figma: FigmaDeLaNavigation, page: string,
     const noeud = await figma.getNodeByIdAsync(id) as SceneNode | null;
     if (noeud && !noeud.removed) noeuds.push(noeud);
   }
-  const cible = noeuds.length > 0 ? pageDu(noeuds[0]) : await figma.getNodeByIdAsync(page) as PageNode | null;
+  const cible = noeuds.length > 0 ? pageDuNoeud<PageNode, BaseNode>(noeuds[0]) : await figma.getNodeByIdAsync(page) as PageNode | null;
   if (!cible || cible.type !== 'PAGE' || cible.removed) return false;
   await figma.setCurrentPageAsync(cible);
-  const surLaPage = noeuds.filter((noeud) => pageDu(noeud) === cible);
+  const surLaPage = noeuds.filter((noeud) => pageDuNoeud<PageNode, BaseNode>(noeud) === cible);
   if (surLaPage.length > 0) figma.viewport.scrollAndZoomIntoView(surLaPage);
   return true;
 }

@@ -99,7 +99,8 @@ export async function occurrencesDeContraste(
  */
 export function fondsDesOccurrences(releveDeLHote: ReleveDeComposant): (instance: string) => FondDeLOccurrence | undefined {
   const { lecture } = releveDeLHote;
-  const complet = lecture.layersNonLus === 0 && !lecture.manquees.some(({ layer }) => layer === undefined);
+  // Les propriétés du composant ne peignent aucun calque et ne choisissent aucun mode : leur lecture manquée ne retire aucun fond.
+  const complet = lecture.layersNonLus === 0 && !lecture.manquees.some(({ layer, champ }) => layer === undefined && champ !== 'componentPropertyDefinitions');
   const parInstance = new Map<string, FondDeLOccurrence>();
   if (complet) {
     for (const variant of releveDeLHote.variants) {

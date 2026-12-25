@@ -56,7 +56,7 @@ const SIGNATURES: ReadonlyArray<{ readonly reconnait: RegExp; readonly rattachem
 /** F9 : le rattachement du cas l'emporte ; à défaut, le texte de l'écart reconnaît une hypothèse ou un écart connu. */
 const SIGNATURES_F9: ReadonlyArray<{ readonly reconnait: RegExp; readonly rattachement: string }> = [
   { reconnait: /statut final : "complete", attendu "partielle"/, rattachement: `${HYPOTHESES.H13} ; E-31` },
-  { reconnait: /lus sur \\1/, rattachement: `${HYPOTHESES.H14} ; E-32` },
+  { reconnait: /l’écran dit \/a lu \(/, rattachement: `${HYPOTHESES.H14} ; E-32` },
   { reconnait: /l’écran montre \d+ section\(s\) de constats/, rattachement: `${HYPOTHESES.H19} ; E-38` },
   { reconnait: /`occupe` a mis `ecriture`/, rattachement: `${HYPOTHESES.H20} ; E-39` },
   { reconnait: /l’écran ne dit pas \/catalogue/, rattachement: `${HYPOTHESES.H18} ; E-31` },

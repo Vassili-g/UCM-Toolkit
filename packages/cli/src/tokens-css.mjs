@@ -75,8 +75,8 @@ function chaineCss(texte) {
 }
 
 /**
- * L'écriture CSS d'un littéral de ce `$type`, ou `null` quand sa forme n'est pas celle du format. Une couleur et une
- * dimension rendent `{ refus }`, la phrase de `valeurDuToken` qui dit ce que le format attend.
+ * L'écriture CSS d'un littéral de ce `$type`, ou `null` quand sa forme n'est pas celle du format. Une couleur, une
+ * dimension et une durée rendent `{ refus }`, la phrase de `valeurDuToken` qui dit ce que le format attend.
  */
 function litteral(type, valeur, repliDeFamille) {
   switch (type) {
@@ -90,8 +90,10 @@ function litteral(type, valeur, repliDeFamille) {
       const lue = valeurDuToken("dimension", valeur);
       return "refus" in lue ? { refus: lue.refus.texte } : `${lue.valeur.value}px`;
     }
-    case "duration":
-      return fini(valeur?.value) && valeur.unit === "s" ? `${valeur.value}s` : null;
+    case "duration": {
+      const lue = valeurDuToken("duration", valeur);
+      return "refus" in lue ? { refus: lue.refus.texte } : `${lue.valeur.value}s`;
+    }
     case "cubicBezier": {
       const courbe = Array.isArray(valeur) && valeur.length === 4 && valeur.every(fini)
         && valeur[0] >= 0 && valeur[0] <= 1 && valeur[2] >= 0 && valeur[2] <= 1;

@@ -82,7 +82,7 @@ function motJuge(mot: string): string {
 /**
  * Les morceaux d'un mot de casse mixte (`controlItemBgAmctive` : `control`, `Item`, `Bg`, `Amctive`). Le kit ne les lit pas comme des mots du
  * fichier : `TileLinksWrap` ne fait pas de `wrap` un terme (PLAN-VOCABULAIRE). Seule la faute d'un terme connu les lit, aux seuils de longueur
- * des autres fautes (E15, dès 4 lettres, sauf mot connu). Un morceau à une lettre d'un terme se corrige sans que ses voisins soient connus.
+ * des autres fautes (E15, dès 3 lettres, sauf mot connu). Un morceau à une lettre d'un terme se corrige sans que ses voisins soient connus.
  */
 function morceauxDeCasse(mot: string): string[] {
   const morceaux = mot.replace(/(\p{Ll}|\p{N})(\p{Lu})/gu, '$1\0$2').replace(FRONTIERE_D_UN_SIGLE, '$1\0$2').split('\0');
@@ -603,7 +603,7 @@ export function* detecterParEtapes(lexique: Lexique, index: IndexDuVocabulaire, 
     const employes = (candidat: string): number => observes.get(candidat)?.noms.size ?? 0;
     const classes = [...candidats].sort((x, y) => Number(termesUcm.has(y)) - Number(termesUcm.has(x)) || employes(y) - employes(x) || comparer(x, y));
     const reference = classes[0];
-    // E15 : de 4 à 6 lettres, la faute ne vaut que pour un mot que le dictionnaire ne connaît pas ; il n'est lu que pour un mot qui a déjà une référence.
+    // E15 : de 3 à 6 lettres, la faute ne vaut que pour un mot que le dictionnaire ne connaît pas ; il n'est lu que pour un mot qui a déjà une référence.
     if (reference === undefined || (longueur < LONGUEUR_MINIMALE_D_UNE_FAUTE_A_UNE_LETTRE && motConnu(mot))) continue;
     const cle = `ecriture-du-terme:faute:${[mot, reference].sort(comparer).join('|')}`;
     if (plusTard.has(cle)) continue;
