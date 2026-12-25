@@ -105,11 +105,21 @@ test('H5b : `test:ui` lancé par npm.cmd, après une option à valeur, par bash 
       'npm run build & npm run test:ui',
       '(npm run test:ui)',
       'echo $(npm run test:ui)',
+      'npm run "test:ui"',
+      "npm run 'test:ui'",
+      'npm run -w "ucm-plugin-palettes" test:ui',
+      'npm run --prefix "un dossier" test:ui',
+      'cat <<< foo\nnpm run test:ui',
+      'echo $((1 << n))\nnpm run test:ui',
+      'echo "a << b"\nnpm run test:ui',
     ]) {
       const refus = lancer(dossier, 'hook-commandes.mjs', { tool_input: { command: commande } });
       assert.equal(refus.code, 2, commande);
     }
     assert.equal(lancer(dossier, 'hook-commandes.mjs', { tool_input: { command: 'npm run --workspace ucm-plugin-palettes test' } }).code, 0);
+    for (const commande of ["cat <<'FIN'\nnpm run test:ui\nFIN", 'git commit -m "npm run test:ui reste réservé"']) {
+      assert.equal(lancer(dossier, 'hook-commandes.mjs', { tool_input: { command: commande } }).code, 0, commande);
+    }
   } finally {
     fs.rmSync(dossier, { recursive: true, force: true });
   }

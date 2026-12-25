@@ -8,7 +8,7 @@ import test from 'node:test';
 import { tokenCssVariable } from '@ucm-kit/core/format';
 import { axesDeTokens, contextesDesAxes, valeurDansLeContexte } from '@ucm-kit/core/lecteurs';
 
-import { etatDesTokensDuFichier, modeCollisionWarnings } from '../src/tokens/exportTokens';
+import { modeCollisionWarnings } from '../src/tokens/exportTokens';
 import { alias, collection, exporterLeFichier, extension, rgba, variable } from './fichierDeVariables';
 
 async function exporter(collections: VariableCollection[], variables: Variable[]) {
@@ -232,18 +232,4 @@ test('une collection étendue ne devient pas un axe, et ses modes hérités ne r
   const couleur = collection('couleur', 'Color', ['Light', 'light']);
   const marque = extension('marque', 'Marque B', couleur, couleur);
   assert.equal(modeCollisionWarnings([couleur, marque]).length, 1);
-});
-
-test('le résumé des tokens compte une fois une variable héritée par une extension', async () => {
-  const { collections, variables } = fichierEtendu();
-  const precedent = (globalThis as { figma?: unknown }).figma;
-  (globalThis as { figma?: unknown }).figma = {
-    variables: { getLocalVariableCollectionsAsync: async () => collections },
-  };
-  try {
-    assert.equal(variables.length, 2);
-    assert.equal((await etatDesTokensDuFichier()).resume, '3 collections, 2 variables, 2 modes');
-  } finally {
-    (globalThis as { figma?: unknown }).figma = precedent;
-  }
 });

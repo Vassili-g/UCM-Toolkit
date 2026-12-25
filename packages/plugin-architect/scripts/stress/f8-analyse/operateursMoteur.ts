@@ -1,6 +1,6 @@
 /**
  * Les opérateurs du moteur du stress test F8 : la traduction des points de l'exporteur en constats C30, C34, C35, C41, C42 et C44
- * (`constatsDuMoteur.ts`) et leur rangement dans le panneau (`elementDuConstat`). 114 cas : M1 40, M2 8, M3 17, M4 5, M6 14, M7 21, M8 9.
+ * (`constatsDuMoteur.ts`) et leur rangement dans le panneau (`elementDuConstat`). 115 cas : M1 41, M2 8, M3 17, M4 5, M6 14, M7 21, M8 9.
  *
  * Un point est une phrase du moteur (`PointACorriger` du socle) posée sur des nœuds. Le moteur double rend les mêmes `warnings`,
  * `parties` et `localisations` que le moteur réel. L'oracle vient de l'inventaire 4.8 et de la section 3.3 du plan : le code suit le

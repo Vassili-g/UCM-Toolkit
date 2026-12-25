@@ -83,13 +83,13 @@ test('P41 3.5 : chaque limite de couverture nomme sa variante, ses éléments et
   };
   for (const code of ['C49', 'C50'] as const) {
     for (const [cause, explication] of Object.entries(causes)) {
-      const info = constat({ id: `${code}:couverture:State=Hover:${cause}`, code, type: 'info', famille: 'contraste', layers: [], faits: { cause, variante: 'State=Hover', cibles: 2, calques: 'Libellé / Signe' } });
+      const info = constat({ id: `${code}:couverture:State=Hover:${cause}`, code, type: 'info', famille: 'contraste', layers: [], faits: { cause, variante: 'State=Hover', cibles: 2, calques: 2, calque1: 'Libellé', calque2: 'Signe' } });
       assert.equal(ligneDInformation(info, contexte).phrase, `Dans la variante Button Hover, le contraste de 2 éléments n’est pas mesuré. Les layers concernés sont Libellé et Signe. ${explication}`);
     }
   }
 });
 
 test('P41 3.5 : une limite de couverture conserve la raison du fond et le singulier', () => {
-  const info = constat({ id: 'C49:couverture:State=Hover:fond-indetermine', code: 'C49', type: 'info', famille: 'contraste', layers: [], faits: { cause: 'fond-indetermine', variante: 'State=Hover', cibles: 1, calques: 'Libellé', raison: 'fond-sans-opacite' } });
+  const info = constat({ id: 'C49:couverture:State=Hover:fond-indetermine', code: 'C49', type: 'info', famille: 'contraste', layers: [], faits: { cause: 'fond-indetermine', variante: 'State=Hover', cibles: 1, calques: 1, calque1: 'Libellé', raison: 'fond-sans-opacite' } });
   assert.equal(ligneDInformation(info, contexte).phrase, 'Dans la variante Button Hover, le contraste de 1 élément n’est pas mesuré. Le layer concerné est Libellé. Le plugin n’a pas trouvé de fond opaque.');
 });

@@ -334,6 +334,8 @@ export function preparerLesTokens(
   // Relevé des couleurs en dur, par layer.
   interface Trouvaille {
     variant: VariantLu; layer: LayerLu; peinture: PeintureLue; role: Role; unite: string; attend: string[];
+    /** La plage du texte qui porte la peinture, quand le calque en a plusieurs. */
+    plage?: { debut: number; fin: number };
     /** Un emplacement d'instance : `layer` est son occurrence, `valeurs` les axes de la cible, `liee` la clé de la variable que le calque lie déjà. */
     emplacement?: { source: EmplacementDuReleve; valeurs: Record<string, string>; declaree: boolean; liee?: string };
   }
@@ -359,10 +361,11 @@ export function preparerLesTokens(
     };
     for (const layer of variant.layers) {
       const nonLiees = layer.type === 'TEXT'
-        ? (layer.texte?.plages ?? []).flatMap((plage) => plage.peintures
-          .filter((peinture) => !plage.liaisons.some((liaison) => liaison.champ === 'fills' && (liaison.indice ?? 0) === peinture.indice)))
-        : layer.peintures.filter((peinture) => !liaisonsPropres(layer).some((liaison) => !liaison.plage && liaison.champ === peinture.champ && (liaison.indice ?? 0) === peinture.indice));
-      for (const peinture of nonLiees) {
+        ? (layer.texte?.plages ?? []).flatMap((plage, _, plages) => plage.peintures
+          .filter((peinture) => !plage.liaisons.some((liaison) => liaison.champ === 'fills' && (liaison.indice ?? 0) === peinture.indice))
+          .map((peinture) => ({ peinture, plage: plages.length > 1 ? { debut: plage.debut, fin: plage.fin } : undefined })))
+        : layer.peintures.filter((peinture) => !liaisonsPropres(layer).some((liaison) => !liaison.plage && liaison.champ === peinture.champ && (liaison.indice ?? 0) === peinture.indice)).map((peinture) => ({ peinture, plage: undefined }));
+      for (const { peinture, plage } of nonLiees) {
         if (!peinture.visible || peinture.type !== 'SOLID') continue;
         let role: Role;
         let unite = layer.id;
@@ -383,7 +386,7 @@ export function preparerLesTokens(
             }
           }
         } else role = 'background';
-        trouvailles.push({ variant, layer, peinture, role, unite, attend });
+        trouvailles.push({ variant, layer, peinture, plage, role, unite, attend });
       }
       for (const { champ, valeur } of layer.valeursEnDur) {
         if (valeur !== 0 && ['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom', 'itemSpacing', 'cornerRadius', 'strokeWeight'].includes(champ)) {
@@ -646,7 +649,7 @@ export function preparerLesTokens(
   /** Le chemin réel d'une variable lue par `variablesParCheminComplet` : sa collection est connue, car l'index ne retient que celles-là. */
   const cheminReel = (variable: VariableDuCatalogue): string => cheminComplet(variable.nom, collectionParCle(catalogue, variable.collection)!);
 
-  for (const { variant, layer, peinture, role, attend, emplacement } of trouvailles) {
+  for (const { variant, layer, peinture, plage, role, attend, emplacement } of trouvailles) {
     // La cible d'un emplacement d'instance lit les axes de l'occurrence ; les noms d'élément et les lieux gardent le variant de l'hôte.
     const lu: VariantLu = emplacement ? { ...variant, valeurs: emplacement.valeurs } : variant;
     const etat = etatDe(lu);
@@ -708,7 +711,7 @@ export function preparerLesTokens(
           ...(emplacement.declaree ? { declaree: true as const } : {}),
           ...(emplacement.source.maitre ? { maitre: emplacement.source.maitre.cle } : {}),
         }
-        : { variant: variant.id, layer: layer.id, champ: peinture.champ, indice: peinture.indice },
+        : { variant: variant.id, layer: layer.id, champ: peinture.champ, indice: peinture.indice, ...(plage ? { plage } : {}) },
       ordre: 'couleur', hexa: hexaDe(peinture.couleur),
       absente: cible !== undefined && !existe && VARIABLES_DU_THEME.includes(variable as VariableDuTheme) ? cible : undefined,
     });

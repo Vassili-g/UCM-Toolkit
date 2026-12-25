@@ -27,7 +27,7 @@ export interface NoeudLu {
   readonly layoutGrids?: unknown;
   readonly resolvedVariableModes?: Readonly<Record<string, string>>;
   readonly explicitVariableModes?: Readonly<Record<string, string>>;
-  getStyledTextSegments?(champs: string[]): ReadonlyArray<{ start: number; end: number; boundVariables?: unknown; fills?: unknown; textStyleId?: string }>;
+  getStyledTextSegments?(champs: string[]): ReadonlyArray<{ start: number; end: number; boundVariables?: unknown; fills?: unknown; textStyleId?: string; fontSize?: unknown }>;
   findAll?(): readonly NoeudLu[];
   /** Ce que la vue composant lit en plus. Une propriété mixte porte un symbole, d'où `unknown`. */
   readonly children?: readonly NoeudLu[];

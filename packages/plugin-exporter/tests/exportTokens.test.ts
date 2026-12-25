@@ -17,7 +17,6 @@ import {
   insert,
   isUnitless,
   modeCollisionWarnings,
-  resumeDesTokens,
 } from '../src/tokens/exportTokens';
 import type { ExportContext } from '../src/tokens/exportTokens';
 import { collisionWarnings, indexVariables, VariableNameResolver } from 'ucm-plugin-socle/src/composant/variables';
@@ -320,43 +319,6 @@ test('un mode homonyme d’Object.prototype reste une marque exportée', () => {
     `{"constructor":${srgb(1, 0, 0)},"__proto__":${srgb(0, 1, 0)},"marque-3":${srgb(0, 0, 1)}}`,
   );
   assert.deepEqual(warnings, []);
-});
-
-/**
- * L'export des tokens est de portée fichier : il ignore la sélection et
- * lit toutes les variables locales. Rien à l'écran n'en disait la taille, si
- * bien que la commande partait sans que personne sache sur quoi.
- */
-test('le résumé des tokens compte ce qui part, au singulier comme au pluriel', () => {
-  assert.deepEqual(resumeDesTokens({ collections: 3, variables: 128, modes: 2 }), {
-    resume: '3 collections, 128 variables, 2 modes',
-    presents: true,
-  });
-  assert.deepEqual(resumeDesTokens({ collections: 1, variables: 1, modes: 1 }), {
-    resume: '1 collection, 1 variable',
-    presents: true,
-  });
-});
-
-test('un fichier sans variable locale le dit, au lieu de compter zéro', () => {
-  assert.deepEqual(resumeDesTokens({ collections: 0, variables: 0, modes: 0 }), {
-    resume: 'Ce fichier ne contient aucune variable locale.',
-    presents: false,
-  });
-});
-
-/**
- * L'interface n'offre la commande que si elle a quelque chose à emporter.
- * Ce sont donc les variables qui décident, et non les collections : trois
- * collections vides annonceraient du contenu que `handleExportTokens` refuse
- * ensuite d'exporter, et le designer découvrirait une erreur rouge après le
- * clic pour un fichier parfaitement normal.
- */
-test('des collections vides ne comptent pas comme des tokens présents', () => {
-  assert.deepEqual(resumeDesTokens({ collections: 3, variables: 0, modes: 2 }), {
-    resume: 'Ce fichier ne contient aucune variable locale.',
-    presents: false,
-  });
 });
 
 /**

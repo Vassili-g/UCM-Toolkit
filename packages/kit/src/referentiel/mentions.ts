@@ -380,12 +380,17 @@ export function mentionDeRole(chemin: string, options: { attendu?: boolean } = {
   return options.attendu ? { ...mention, attendu: true } : mention;
 }
 
-/** Marque un segment du chemin par son texte ; sans marque, le chemin est écrit tel quel. */
-export type MarquesDeChemin = Partial<Record<MarqueDeSegment, string>>;
+/**
+ * Marque un seul niveau du chemin, par son rang ou par son texte. Un texte écrit à plusieurs niveaux désigne le dernier, celui du rôle.
+ * Sans marque, le chemin est écrit tel quel.
+ */
+export type MarquesDeChemin = Partial<Record<MarqueDeSegment, string | number>>;
 
 function segmentDeChemin(chemin: string, role: RoleDeMention, signe: string | undefined, marques: MarquesDeChemin): SegmentDeMention {
-  const parties = chemin.split('/').map((texte): PartieDeChemin => {
-    const marque = (['retire', 'retenu', 'cause'] as const).find((m) => marques[m] === texte);
+  const textes = chemin.split('/');
+  const rangMarque = (marque: string | number | undefined): number => (typeof marque === 'number' ? marque : marque === undefined ? -1 : textes.lastIndexOf(marque));
+  const parties = textes.map((texte, rang): PartieDeChemin => {
+    const marque = (['retire', 'retenu', 'cause'] as const).find((m) => rangMarque(marques[m]) === rang);
     return marque === undefined ? { texte } : { texte, marque };
   });
   return { ...segment('chemin', chemin, role, signe), parties };

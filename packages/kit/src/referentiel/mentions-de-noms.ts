@@ -99,11 +99,21 @@ export function mentionDuLayerNomme(nom: string, type = ''): Mention {
   });
 }
 
+/** Le caractère sans largeur (U+2060) qui protège une virgule ou un « en » écrits dans un nom : la phrase s'affiche telle quelle, et le découpage l'ignore. */
+const PROTECTION = '\u2060';
+
+/** La part d'étiquette d'une collection : « Theme en Light ». `modesDeLEtiquette` la relit sans perte, quels que soient les deux noms. */
+export function etiquetteDUnMode(collection: string, mode: string): string {
+  const proteger = (nom: string): string => nom.replace(/, /g, `,${PROTECTION} `).replace(/ en(?= )/g, ` ${PROTECTION}en`);
+  return `${proteger(collection)} en ${proteger(mode)}`;
+}
+
 /** Les collections et les modes d'une étiquette de mesure : « Components en Mode 1, Theme en Dark ». Sans « en », le mode seul. */
 export function modesDeLEtiquette(etiquette: string): { collection: string; mode: string }[] {
   return etiquette.split(', ').filter((partie) => partie !== '').map((partie) => {
-    const rang = partie.indexOf(' en ');
-    return rang < 0 ? { collection: '', mode: partie } : { collection: partie.slice(0, rang), mode: partie.slice(rang + 4) };
+    const rang = partie.lastIndexOf(' en ');
+    const lire = (nom: string): string => nom.split(PROTECTION).join('');
+    return rang < 0 ? { collection: '', mode: lire(partie) } : { collection: lire(partie.slice(0, rang)), mode: lire(partie.slice(rang + 4)) };
   });
 }
 
@@ -118,6 +128,9 @@ export function mentionDesModes(etiquette: string | null): Mention | null {
     .map(({ collection, mode }) => ({ collection, mode, modesDeLaCollection: 2, changeLeResultat: true }));
   return mentionDeMode(combinaison);
 }
+
+/** La mention d'un mode par son seul nom, tel que Figma le donne. `mentionDesModes` lit une étiquette de mesure, qu'elle coupe à « en » et aux virgules. */
+export const mentionDuModeNomme = (nom: string): Mention | null => (nom === '' ? null : mentionDeMode([{ collection: '', mode: nom, modesDeLaCollection: 2, changeLeResultat: true }]));
 
 /** Le texte d'une mention pour un nom accessible : ses segments, séparés d'une espace. */
 export const texteDeLaMention = (mention: Mention): string => mention.segments.map(({ texte }) => texte).join(' ');

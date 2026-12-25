@@ -112,9 +112,10 @@ export interface Constat {
   limite?: true;
   /**
    * Le constat devine une intention : l'état relevé peut être un oubli ou un choix voulu, et le designer peut dire qu'il le garde (« Garder »,
-   * sans justification). Posé seulement quand la couleur gardée est liée à un token, que le contrat publie comme une couleur réelle : une
-   * peinture libre n'entre jamais dans le contrat (FORMAT.md, « Couleurs d'une pièce »). C87, C88 et C92. Architect le pose aussi sur le
-   * C42 du moteur « « X » n'est que dans N variants sur M » : le contrat décrit chaque variant exactement, l'absence peut être voulue.
+   * sans justification). Pour une couleur de pièce (C87, C88, C92), il demande une couleur liée à un token : une peinture libre n'entre
+   * jamais dans le contrat (FORMAT.md, « Couleurs d'une pièce »). Architect le pose aussi sur le C42 du moteur « « X » n'est que dans N
+   * variants sur M », sur les pertes de pièce et le mode forcé (C97 à C102), sur un texte sans propriété (C104) et sur C105 ; en structure
+   * libre, il le pose sur les écarts C63 et C95 que le designer garde.
    */
   gardable?: true;
 }

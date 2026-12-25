@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { pathToFileURL } = require('url');
-const { MODES, sortieDe } = require('./banc.cjs');
+const { MARQUE_PRETE, MODES, sortieDe } = require('./banc.cjs');
 
 const CANDIDATS = [
   process.env.UCM_CHROME,
@@ -32,6 +32,15 @@ function urlFichier(chemin) {
   return pathToFileURL(chemin).href;
 }
 
+/** Une planche joue un état par fenêtre, une page d'état en joue un seul. Rend ce que la console dit quand un pilote n'a pas fini, sinon `null`. */
+function etatsNonJoues(page, console_) {
+  const attendus = page.includes('class="grille"') ? page.split('<iframe').length - 1 : 1;
+  const joues = console_.split(MARQUE_PRETE).length - 1;
+  if (joues >= attendus) return null;
+  const erreurs = console_.split(/\r?\n/).filter((ligne) => ligne.includes('Galerie : '));
+  return [`${attendus - joues} état(s) sur ${attendus} n'ont pas fini leur scénario.`, ...erreurs].join('\n');
+}
+
 /**
  * Une capture, un profil, une limite de temps.
  */
@@ -50,6 +59,8 @@ function capturer(chrome, racineProfils, page, image, largeur, hauteur) {
       // Le pilote de la galerie joue son scénario en quelques dizaines de
       // millisecondes ; le budget laisse la marge, il ne l'attend pas.
       '--virtual-time-budget=2500',
+      // La console de chaque état passe par la sortie d'erreur : `etatsNonJoues` y lit la marque du pilote.
+      '--enable-logging=stderr',
       `--screenshot=${image}`,
       urlFichier(page),
     ],
@@ -57,6 +68,11 @@ function capturer(chrome, racineProfils, page, image, largeur, hauteur) {
   );
   if (resultat.error || !fs.existsSync(image)) {
     throw new Error(`Capture manquante : ${image}\n${resultat.error?.message ?? ''}\n${resultat.stderr || resultat.stdout}`);
+  }
+  const erreur = etatsNonJoues(fs.readFileSync(page, 'utf8'), resultat.stderr ?? '');
+  if (erreur !== null) {
+    fs.rmSync(image, { force: true });
+    throw new Error(`Capture d'un écran à moitié joué : ${page}\n${erreur}`);
   }
 }
 

@@ -120,7 +120,7 @@ test('le sandbox range la mention des layers pour C25 hors des quatre codes du l
 });
 
 test('une limite de contraste cite la variante et les layers dans les Informations', () => {
-  const c = brut('C49', { variante: variants[0].nom, cibles: 1, calques: 'Trait', cause: 'fond-externe-absent' }, { type: 'info' });
+  const c = brut('C49', { variante: variants[0].nom, cibles: 1, calques: 1, calque1: 'Trait', cause: 'fond-externe-absent' }, { type: 'info' });
   const ligne = ligneDInformation(c, contexte);
   const dom = comme(creerCarteDeConstat(carteDInformation(ligne, contexte, { selectionnes: [], inactif: false }), {}, TEXTES.carteDeConstat));
   assert.ok(dom.querySelector('.carte-constat-phrase .mention-sujet'));

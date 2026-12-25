@@ -9,6 +9,7 @@ import { GARANTIES, seuilDeLaGarantie, seuilDuTexteGaranti, type MembreDeLaPaire
 import { atteintLeSeuil, contraste, contrasteTronque } from '../emplois/contraste.js';
 import { composer, couleurDansLeGamut, composanteDansLeGamut, hexaDeFigma, OPAQUE, PROFONDEUR_D_ALIAS, versRgb8, type Rgba } from '../emplois/couleur.js';
 import { SEUILS_PAR_ROLE, SEUILS_PAR_USAGE, SEUIL_GRAND_TEXTE_AA, SEUIL_TEXTE_AAA } from '../referentiel/contraste.js';
+import { etiquetteDUnMode } from '../referentiel/mentions-de-noms.js';
 import { estUnAnneau, estUneIconeMesuree, estUnTraceDeLIcone } from '../referentiel/layers.js';
 import { RECOMMANDATIONS } from '../referentiel/recommandations.js';
 import type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, FonctionDuComposant, VariableDuCatalogue } from './catalogue.js';
@@ -309,7 +310,7 @@ export function controlerLeContrasteDeLaPiece(
 function constatsDeCouverture(couverture: Couverture): Constat[] {
   return [...couverture.values()].map(({ code, variante, cause, cibles, calques, raison }): Constat => ({
     id: `${code}:couverture:${variante}:${cause}`, code, type: 'info', famille: 'contraste', variants: [variante], layers: [], limite: true,
-    faits: { cause, variante, cibles, calques: [...calques].join(' / '), ...(raison ? { raison } : {}) },
+    faits: { cause, variante, cibles, calques: calques.size, ...Object.fromEntries([...calques].map((calque, rang) => [`calque${rang + 1}`, calque])), ...(raison ? { raison } : {}) },
   }));
 }
 
@@ -566,7 +567,7 @@ function* combinaisonsDeModes(
       const { collection } = colonnes[i];
       const mode = colonnes[i].modes[rang[i]];
       modes.set(collection.cle, mode.id);
-      const etiquette = `${collection.nom} en ${mode.nom}`;
+      const etiquette = etiquetteDUnMode(collection.nom, mode.nom);
       if (varie[i]) etiquettes.push(etiquette);
       if (collection !== themeDuRepli) { if (varie[i]) sansTheme.push(etiquette); sansThemeModes.push(mode.id); }
     }

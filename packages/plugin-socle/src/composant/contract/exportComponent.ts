@@ -233,7 +233,8 @@ export async function analyserLeComposant(
   }
 }
 
-function refusDuComposantSupprime(composant: ComponentNode | ComponentSetNode): void {
+/** Lève le refus nommé quand le composant n'est plus dans le fichier. */
+export function refusDuComposantSupprime(composant: ComponentNode | ComponentSetNode): void {
   let supprime: boolean;
   try {
     supprime = composant.removed;

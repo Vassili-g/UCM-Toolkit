@@ -1,15 +1,15 @@
 /**
- * Le corpus des points du moteur du stress test F8 : 40 gabarits de `PointACorriger` recopiés des sites `pointDe` du socle
+ * Le corpus des points du moteur du stress test F8 : 41 gabarits de `PointACorriger` recopiés des sites `pointDe` du socle
  * (`packages/plugin-socle/src/composant/`), rangés par famille. Chaque gabarit porte le sens du point et le constat que l'inventaire
  * (4.8) en attend : le code vient du sens, jamais d'un mot du titre.
  *
- *   variables 11, disposition 6, proprietes 9, imbriques 4, styles 2, regles 6, non-exportes 2.
+ *   variables 11, disposition 6, proprietes 9, imbriques 4, styles 2, regles 6, non-exportes 2, fichier 1.
  *
  * Les points `proprietes` autres que « pilote » suivent la décision Q-F89-10 : C34 pour une combinaison manquante et un état non reconnu
  * ou toléré, C42 bloquant pour « aucun variant », C42 à vérifier pour « aucune propriété définie » et les collisions de noms.
  *
- * `couvertureDesSites` compte les sites `famille: '…'` du socle par famille : une famille qui a des sites et aucun gabarit fait échouer
- * le contrôle. Il ne rapproche pas chaque site d'un gabarit (le socle en compte plusieurs dizaines, le corpus en garde 40).
+ * `couvertureDesSites` compte les sites `famille: '…'` du socle par famille : `mesurer.ts` sort en erreur quand une famille a
+ * des sites et aucun gabarit. Il ne rapproche pas chaque site d'un gabarit (le socle en compte plusieurs dizaines, le corpus en garde 41).
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -121,7 +121,11 @@ const NON_EXPORTES = [
   gabarit('non-exportes-2', point('non-exportes', 'Layer « Card », blend mode : ce mode de fusion n’est pas pris en charge.', { calque: 'Card' }), 'autre'),
 ];
 
-export const CORPUS_DU_MOTEUR: readonly GabaritDuMoteur[] = [...VARIABLES, ...DISPOSITION, ...PROPRIETES, ...IMBRIQUES, ...STYLES, ...REGLES, ...NON_EXPORTES];
+const FICHIER = [
+  gabarit('fichier-1', point('fichier', 'Variables « color/primary » et « Color/Primary » : leurs noms donnent le même token « color.primary ».'), 'autre'),
+];
+
+export const CORPUS_DU_MOTEUR: readonly GabaritDuMoteur[] = [...VARIABLES, ...DISPOSITION, ...PROPRIETES, ...IMBRIQUES, ...STYLES, ...REGLES, ...NON_EXPORTES, ...FICHIER];
 
 export const gabaritDe = (id: string): GabaritDuMoteur => CORPUS_DU_MOTEUR.find((entree) => entree.id === id)!;
 
@@ -141,12 +145,12 @@ function fichiersTs(dossier: string): string[] {
   });
 }
 
-/** Les sites `famille: '…'` du socle (hors `template/`, qui écrit) contre les gabarits du corpus. */
+/** Les sites `famille: '…'` du socle (hors `template/`, qui écrit) contre les gabarits du corpus. Une famille écrite après `code: 'C…'` est celle d'un constat du kit. */
 export function couvertureDesSites(): CouvertureDUneFamille[] {
   const racine = path.resolve(__dirname, '../../../../plugin-socle/src/composant');
   const sites = new Map<string, number>();
   for (const fichier of fichiersTs(racine).filter((chemin) => !chemin.includes(`${path.sep}template${path.sep}`))) {
-    for (const [, famille] of readFileSync(fichier, 'utf8').matchAll(/famille: '([a-z-]+)'/g)) sites.set(famille, (sites.get(famille) ?? 0) + 1);
+    for (const [, famille] of readFileSync(fichier, 'utf8').matchAll(/(?<!code: 'C\d+', )famille: '([a-z-]+)'/g)) sites.set(famille, (sites.get(famille) ?? 0) + 1);
   }
   return [...sites].map(([famille, nombre]) => ({ famille, sites: nombre, gabarits: CORPUS_DU_MOTEUR.filter((entree) => entree.point.famille === famille).length }));
 }

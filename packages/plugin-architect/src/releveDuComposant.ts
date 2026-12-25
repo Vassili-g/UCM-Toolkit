@@ -148,6 +148,7 @@ function nombreDe<K extends ChampDeMiseEnPage>(table: TableDesChamps<Pick<Champs
 }
 
 const CHAMPS_NUMERIQUES = ['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom', 'itemSpacing'] as const;
+const COTES_DU_CONTOUR = ['strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight'] as const;
 const RAYONS = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius'] as const;
 
 /** Le rayon commun du layer, ou ses quatre rayons quand il n'a pas de rayon commun ; chacun `undefined` quand il ne se lit pas. */
@@ -205,7 +206,17 @@ async function valeursEnDur(noeud: NoeudLu, liaisons: readonly LiaisonLue[], dim
   if (rayons.commun !== undefined) ajouter('cornerRadius', rayons.commun, ...RAYONS);
   else for (const [rang, coin] of RAYONS.entries()) ajouter(coin, rayons.coins[rang], 'cornerRadius');
   // Figma donne une épaisseur (1 par défaut) à tout layer, même sans contour : sans contour visible, elle ne se voit pas. Le kit juge (`epaisseurSeVoit`).
-  if (epaisseurSeVoit(layer)) ajouter('strokeWeight', epaisseur, 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight');
+  if (epaisseurSeVoit(layer)) {
+    if (epaisseur !== undefined) ajouter('strokeWeight', epaisseur, ...COTES_DU_CONTOUR);
+    else {
+      // Des côtés différents n'ont pas d'épaisseur commune : chaque côté dessiné se juge seul.
+      const cotes = miseEnPage(noeud, COTES_DU_CONTOUR);
+      for (const cote of COTES_DU_CONTOUR) {
+        const valeur = nombreDe(cotes, cote, noeud.id, manquees);
+        if (valeur !== 0) ajouter(cote, valeur, 'strokeWeight');
+      }
+    }
+  }
   if (dimensions) {
     if (!liee('width')) valeurs.push({ champ: 'width', valeur: dimensions.largeur });
     if (!liee('height')) valeurs.push({ champ: 'height', valeur: dimensions.hauteur });
@@ -871,7 +882,7 @@ async function taillesDesSurcharges(port: PortDuComposant, instance: NoeudLu, su
       for (const champ of champs) {
         await lecteur.cooperation.cederSiBesoin();
         const autres = champ === 'cornerRadius' ? RAYONS : RAYONS.includes(champ as typeof RAYONS[number]) ? ['cornerRadius']
-          : champ === 'strokeWeight' ? ['strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight'] : [];
+          : champ === 'strokeWeight' ? COTES_DU_CONTOUR : [];
         if (estUnObjet(liees) && [champ, ...autres].some((cle) => liees[cle] !== undefined)) continue;
         try {
           const valeur = champLu(noeud, champ, lecteur.lire);

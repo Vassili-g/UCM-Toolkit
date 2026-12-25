@@ -22,7 +22,9 @@ import { carteDeConflit } from './questions';
 import type { ReglesMontees } from './regles';
 import { TEXTES } from '../textes/nomenclature';
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
+import { creerChange, creerOrigine } from './change';
 import { copierTexte } from 'ucm-plugin-socle/src/ui/PressePapiers';
+import { el } from '../dom';
 
 /** Le délai après lequel une saisie calme demande sa simulation. */
 const DELAI_DE_SIMULATION = 250;
@@ -168,13 +170,6 @@ export function termesDuReferentiel(): string[] {
   return [...new Set(REGISTRES.flatMap(({ termes }) => termes.map(({ id }) => id)))].filter((id) => /\p{L}/u.test(id)).sort();
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(balise: K, classe = '', texte = ''): HTMLElementTagNameMap[K] {
-  const element = document.createElement(balise);
-  if (classe !== '') element.className = classe;
-  if (texte !== '') element.textContent = texte;
-  return element;
-}
-
 function creerChemin(ligne: LigneVue): HTMLElement {
   const chemin = el('span', 'chemin');
   ligne.ancien.split('/').forEach((segment, rang) => {
@@ -184,13 +179,6 @@ function creerChemin(ligne: LigneVue): HTMLElement {
   return chemin;
 }
 
-function creerChange(avant: string, apres: string, autres: number): HTMLElement {
-  const change = el('span', 'change');
-  change.append(el('code', 'avant', avant), el('span', 'fleche', glypheDe('avant-apres')), el('code', 'apres', apres));
-  if (autres > 0) change.append(el('span', 'plus', `${glypheDe('ajouter')}${autres}`));
-  return change;
-}
-
 function creerLeContenu(): HTMLElement {
   const contenu = el('div');
   contenu.className = 'feuille-contenu';
@@ -198,7 +186,7 @@ function creerLeContenu(): HTMLElement {
 }
 
 function creerPastille(texte: string, variante: 'ucm' | 'personnalise' | 'indice'): HTMLElement {
-  return variante === 'indice' ? el('span', 'noms-pastille pastille-indice', texte) : el('span', 'origine', texte);
+  return variante === 'indice' ? el('span', 'noms-pastille pastille-indice', texte) : creerOrigine(texte);
 }
 
 /** Le pied d'une feuille : un bouton à gauche, ou rien, puis les boutons à droite. */
@@ -223,7 +211,7 @@ function creerEffetDeTerme(effet: EffetVue | null): HTMLElement {
     bloc.append(el('span', 'meta', TEXTES.aucunNomNeChange));
     return bloc;
   }
-  bloc.append(creerChange(effet.avant, effet.apres, 0), el('span', 'meta', TEXTES.rejoindrontAAppliquer(effet.nombre)));
+  bloc.append(creerChange(effet.avant, effet.apres), el('span', 'meta', TEXTES.rejoindrontAAppliquer(effet.nombre)));
   if (effet.exemple) bloc.append(creerChemin(effet.exemple));
   return bloc;
 }
@@ -295,7 +283,7 @@ export function monterFeuilles(coquille: Coquille, regles: ReglesMontees): void 
         effet.replaceChildren(el('span', 'meta', TEXTES.aucunNomNeChange));
         return;
       }
-      effet.replaceChildren(creerChange(recu.exemple.avant, recu.exemple.apres, recu.renommages - 1), el('span', 'meta', TEXTES.rejoindrontAAppliquer(recu.renommages)));
+      effet.replaceChildren(creerChange(recu.exemple.avant, recu.exemple.apres, { autres: recu.renommages - 1 }), el('span', 'meta', TEXTES.rejoindrontAAppliquer(recu.renommages)));
     }
 
     ouverte = {

@@ -8,27 +8,27 @@
 export interface OptionsDeChemin {
   /** Les termes à mettre en avant : rose pour un groupe, olive pour la variable. */
   readonly vus?: readonly string[];
-  /** Les segments qui arrivent, en vert. */
-  readonly ajouts?: readonly string[];
+  /** Les rangs des segments qui arrivent, en vert : deux segments peuvent porter le même texte. */
+  readonly ajouts?: readonly number[];
   /** Les segments qui arrivent ouvrent la carte qui les propose. */
   readonly lien?: boolean;
-  /** Le segment sous le pointeur, parmi les ajouts. */
-  readonly survol?: string | null;
+  /** Le rang du segment sous le pointeur, parmi les ajouts. */
+  readonly survol?: number | null;
   /** Le chemin sert de titre : un cran plus grand. */
   readonly titre?: boolean;
   /** Le chemin est cité dans une phrase : un fond discret le sépare du texte. */
   readonly enPhrase?: boolean;
 }
 
-function segment(texte: string, estVariable: boolean, options: OptionsDeChemin): HTMLSpanElement {
+function segment(texte: string, rang: number, estVariable: boolean, options: OptionsDeChemin): HTMLSpanElement {
   const { vus = [], ajouts = [], lien = false, survol = null } = options;
   const element = document.createElement('span');
   element.textContent = texte;
   // Un littéral par classe : la loi des styles ne lit que les classes écrites en toutes lettres.
-  if (ajouts.includes(texte)) {
+  if (ajouts.includes(rang)) {
     element.className = 'ch-ajout';
     if (lien) element.classList.add('ch-lien');
-    if (texte === survol) element.classList.add('survol');
+    if (rang === survol) element.classList.add('survol');
   } else if (vus.includes(texte)) {
     if (estVariable) element.className = 'ch-variable-vu';
     else element.className = 'ch-groupe-vu';
@@ -54,7 +54,7 @@ export function creerChemin(nom: string, options: OptionsDeChemin = {}): HTMLSpa
       barre.textContent = '/';
       racine.append(barre);
     }
-    racine.append(segment(texte, rang === segments.length - 1, options));
+    racine.append(segment(texte, rang, rang === segments.length - 1, options));
   });
   return racine;
 }

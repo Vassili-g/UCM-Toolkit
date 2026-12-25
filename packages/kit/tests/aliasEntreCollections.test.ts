@@ -402,9 +402,3 @@ test('un choix hors de la question, ou un autre constat, ne rend aucune correcti
   assert.deepEqual(corrigerLaQuestionDAlias(c, { ...constat, faits: { ...constat.faits, genre: 'autre' } }, 'azur'), []);
   assert.deepEqual(corrigerLaQuestionDAlias(c, { ...constat, question: undefined }, 'azur'), []);
 });
-
-
-test('L8 le compte regroupé suit les alias de deux cibles selon le mode', async () => {
-  const controles = await import('../src/controles/aliasEntreCollections.js');
-  assert.deepEqual(controles.compterLaRegleDAlias(mixte(), deuxCibles), { alias: 2, sur: 2 });
-});

@@ -27,7 +27,7 @@ import { variablesDeLaRampe } from '../variables/bibliotheques';
 import { memeNomFigma } from '../variables/noms';
 import { conversionDeLaReprise } from '../variables/conversion';
 import { COLLECTION_A_CREER, creerNommeur } from '../variables/nommeur';
-import { MODE_PAR_DEFAUT_A_CREER, idSimuleDeLaVariable, planDuLot, suiviApresLEcriture, type DecisionDuLot } from '../variables/lot';
+import { MODE_PAR_DEFAUT_A_CREER, idSimuleDeLaVariable, planDuLot, suiviApresLEcriture, type DecisionDuLot, type ModeVise } from '../variables/lot';
 import { etatDAvant, journalDesVariables, type EtatDAvant, type Reste } from './restaurationDesVariables';
 export type { Reste } from './restaurationDesVariables';
 import { validerLaDestination, type Destination, type RefusDeDestination } from '../variables/destination';
@@ -72,8 +72,8 @@ export type IssueDeLaPalette =
   | { readonly palette: string; readonly issue: 'collection-introuvable' }
   | { readonly palette: string; readonly issue: 'couche-interdite'; readonly nom: string }
   | { readonly palette: string; readonly issue: 'mode-introuvable'; readonly mode: ModeDuPlan }
-  /** Figma a refusé un mode Light ou Dark, selon l'offre du fichier ([VAR-10]). */
-  | { readonly palette: string; readonly issue: 'modes-refuses'; readonly message: string }
+  /** Figma a refusé un mode Light ou Dark, selon l'offre du fichier ([VAR-10]) : la collection et les modes que cette palette venait d'écrire sont défaits. */
+  | { readonly palette: string; readonly issue: 'modes-refuses'; readonly message: string; readonly restes?: readonly Reste[] }
   /** Figma a levé au milieu de la palette : les variables que cette écriture venait de créer pour elle sont retirées. */
   | { readonly palette: string; readonly issue: 'interrompue'; readonly message: string; readonly restes?: readonly Reste[] }
   /** La recette rangée ne contient pas cette palette. */
@@ -135,6 +135,12 @@ export async function ecrireLesVariables(figma: FigmaDesVariablesEcrites, demand
     const locales = new Map(toutesLesVariables.filter((variable) => variable.resolvedType === 'COLOR').map((variable) => [variable.id, variable]));
     const identifiants = new Map<string, string>();
     const modesFaits = new Set<string>();
+    // Le plan ne demande un mode qu'à la première palette qui l'emploie. Si Figma refuse ce mode, la palette suivante le redemande.
+    const modesDemandes = new Map<string, ModeVise['creer']>();
+    for (const decision of lot.palettes) {
+      if (decision.decision !== 'ecrire') continue;
+      for (const vise of Object.values(decision.modes)) if (vise?.creer) modesDemandes.set(vise.id, vise.creer);
+    }
     const idReel = (id: string): string => identifiants.get(id) ?? id;
     let destination = inventaire.suivi.destination;
     let suivies = { ...inventaire.suivi.palettes };
@@ -161,6 +167,11 @@ export async function ecrireLesVariables(figma: FigmaDesVariablesEcrites, demand
         const prise = aPrendre.find((cible) => [...locales.values()].some((variable) => variable.variableCollectionId === collection!.id && variable.id !== cible.id && memeNomFigma(variable.name, cible.nom)));
         if (prise) return { palette: id, issue: 'nom-pris', nom: prise.nom };
       }
+      const etape = journal.etape();
+      const destinationAvant = destination;
+      const identifiantsAvant = [...identifiants];
+      const creerLaCollection = collection === undefined;
+      const modesDeLaPalette: string[] = [];
       if (!collection) {
         if ('id' in decision.collection) return { palette: id, issue: 'collection-introuvable' };
         try {
@@ -175,27 +186,43 @@ export async function ecrireLesVariables(figma: FigmaDesVariablesEcrites, demand
         identifiants.set(MODE_PAR_DEFAUT_A_CREER, collection.defaultModeId);
         destination = { ...destination, collection: { id: collection.id } };
       }
+      // Relu après le retrait, l'identifiant d'une collection retirée lèverait dans Figma.
+      const idDeLaCollection = collection.id;
       const modes: { [M in ModeDuPlan]?: string } = {};
       try {
         for (const [mode, vise] of Object.entries(decision.modes)) {
           let reel = idReel(vise.id);
-          if (vise.creer && !modesFaits.has(vise.id)) {
-            if (vise.creer.renommer) {
+          const creer = modesDemandes.get(vise.id);
+          if (creer && !modesFaits.has(vise.id)) {
+            if (creer.renommer) {
               const avant = collection.modes.find((mode) => mode.modeId === reel)!.name;
               journal.ajouter({ faite: 'mode-renomme', collection, mode: reel, avant });
-              collection.renameMode(reel, vise.creer.nom);
+              collection.renameMode(reel, creer.nom);
             } else {
-              reel = collection.addMode(vise.creer.nom);
+              reel = collection.addMode(creer.nom);
               journal.ajouter({ faite: 'mode-ajoute', collection, mode: reel });
             }
             identifiants.set(vise.id, reel);
             modesFaits.add(vise.id);
+            modesDeLaPalette.push(vise.id);
           }
           modes[mode as ModeDuPlan] = reel;
         }
       } catch (erreur) {
         unEchec = true;
-        return { palette: id, issue: 'modes-refuses', message: messageDe(erreur) };
+        const restes = journal.defaire(undefined, etape);
+        for (const mode of modesDeLaPalette) modesFaits.delete(mode);
+        identifiants.clear();
+        for (const [simule, reel] of identifiantsAvant) identifiants.set(simule, reel);
+        if (creerLaCollection && restes.some((reste) => reste.reste === 'collection-creee')) {
+          identifiants.set(COLLECTION_A_CREER, collection.id);
+          identifiants.set(MODE_PAR_DEFAUT_A_CREER, collection.defaultModeId);
+        } else if (creerLaCollection) {
+          // La palette suivante du lot recrée la collection, et la destination garde le nom choisi par le designer.
+          collections.delete(idDeLaCollection);
+          destination = destinationAvant;
+        }
+        return { palette: id, issue: 'modes-refuses', message: messageDe(erreur), ...(restes.length > 0 ? { restes } : {}) };
       }
       const suivieAvant = inventaire.suivi.palettes[id];
       const idsSuivis = new Set(Object.values(suivieAvant?.variables ?? {}).map((variable) => variable.id));

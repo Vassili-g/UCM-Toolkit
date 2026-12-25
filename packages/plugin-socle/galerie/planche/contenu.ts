@@ -219,7 +219,7 @@ export function montrerLaPlanche(hote: HTMLElement): void {
     paragraphe('Une variante dans une phrase : le texte de ', creerMention(mentionDeVariantes(JEU, [VARIANTES[0]])), ' manque de contraste.'),
     paragraphe('Un groupe mis en avant : ', creerChemin('Modal/backgrond/default', { vus: ['backgrond'] })),
     paragraphe('Une variable mise en avant : ', creerChemin('Card/bg/default', { vus: ['default'] })),
-    paragraphe('Un renommage dans une liste : ', creerChemin('Button/background/hover', { ajouts: ['background'], lien: true })),
+    paragraphe('Un renommage dans une liste : ', creerChemin('Button/background/hover', { ajouts: [1], lien: true })),
     paragraphe(
       'Un changement en deux colonnes : ',
       creerCheminLigne('colors/', creerSegmentAncien('info'), '/standard/icon'),

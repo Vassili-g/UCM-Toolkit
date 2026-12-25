@@ -94,6 +94,20 @@ import {
  * design n'ait changé.
  */
 export type PlacedDependencies = Map<ChildStructure, ComposedDependency>;
+/**
+ * Décrit les frères en parallèle, puis range leurs porteurs d'effets dans l'ordre des calques Figma : l'ordre des `await` changerait
+ * sinon la clé de deux styles homonymes.
+ */
+async function enfantsDansLOrdre(
+  porteurs: EffectCarrier[] | undefined,
+  taches: readonly ((porteurs: EffectCarrier[] | undefined) => Promise<ChildStructure>)[],
+): Promise<ChildStructure[]> {
+  const parEnfant = taches.map((): EffectCarrier[] | undefined => (porteurs ? [] : undefined));
+  const enfants = await Promise.all(taches.map((tache, rang) => tache(parEnfant[rang])));
+  for (const duFrere of parEnfant) if (porteurs && duFrere) porteurs.push(...duFrere);
+  return enfants;
+}
+
 /** Chemin exact de chaque node publié, collecté pendant l'unique descente de l'arbre. */
 export type PublishedNodePaths = Map<string, string[]>;
 
@@ -661,8 +675,8 @@ async function describeNode(
       assignments.length,
       dependencies,
     );
-    entry.children = await Promise.all(
-      assignments.map(({ child: branch, slot: branchSlot }) =>
+    entry.children = await enfantsDansLOrdre(effectCarriers,
+      assignments.map(({ child: branch, slot: branchSlot }) => (porteurs) =>
         describeNode(
           child,
           branch,
@@ -677,7 +691,7 @@ async function describeNode(
           suppressedSizeNodeIds,
           [...path, branchSlot],
           publishedNodePaths,
-          effectCarriers,
+          porteurs,
         )),
     );
   } else if (dependencies.length === 0 && textNodes(child, warnings, composed).length === 0) {
@@ -841,8 +855,8 @@ export async function extractLayout(
     resolveOpacity(layoutNode, resolver, warnings),
   ]);
 
-  const children = await Promise.all(
-    publishedSlots(layoutNode, iconNames, composed, warnings).map(({ child, slot }) =>
+  const children = await enfantsDansLOrdre(effectCarriers,
+    publishedSlots(layoutNode, iconNames, composed, warnings).map(({ child, slot }) => (porteurs) =>
       describeNode(
         layoutNode,
         child,
@@ -857,7 +871,7 @@ export async function extractLayout(
         suppressedSizeNodeIds,
         [slot],
         publishedNodePaths,
-        effectCarriers,
+        porteurs,
       )),
   );
 

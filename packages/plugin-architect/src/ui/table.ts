@@ -328,8 +328,8 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
     const renommage = app.renommages.de(variable.id);
     const segments = (renommage?.nouveau ?? variable.nom).split('/');
     const cible = app.renommages.cible();
-    const ajouts = renommage ? [...renommage.cartes.keys()].map((rang) => segments[rang]) : [];
-    const termeCible = cible?.variable === variable.id ? segments[cible.rang] : null;
+    const ajouts = renommage ? [...renommage.cartes.keys()].map((rang) => rang - debut) : [];
+    const termeCible = cible?.variable === variable.id ? cible.rang - debut : null;
     bouton.append(creerChemin(segments.slice(debut).join('/'), { ajouts, lien: true, survol: termeCible, vus: segmentsCherches(requete, variable.nom) }));
     bouton.addEventListener('click', (evenement) => {
       const terme = evenement.target instanceof Element ? evenement.target.closest('.ch-lien') : null;

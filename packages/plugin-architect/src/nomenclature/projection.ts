@@ -23,6 +23,9 @@ import {
 } from '../messages/nomenclature';
 import type { ImportRange, ReglesDuFichier } from './regles';
 
+/** Les questions ouvertes montrées ensemble ; celles que le designer met de côté ne comptent pas. */
+export const QUESTIONS_AU_PLUS = 10;
+
 export type { RequeteDeTermes };
 
 /** Nombre d'entrées d'une page de `lignes` ou de `termes`. */
@@ -626,10 +629,12 @@ export function projeter(entree: EntreeDeProjection): Projection {
   const questionsAffichees = (): { readonly questions: readonly Question[]; readonly misesDeCote: readonly Question[]; readonly autres: number } =>
     unique('questions', () => {
       const plusTard = new Set(regles.plusTard);
+      const ouvertes = entree.questions.questions.filter((question) => !plusTard.has(question.cle));
       return {
-        questions: entree.questions.questions.filter((question) => !plusTard.has(question.cle)),
+        questions: ouvertes.slice(0, QUESTIONS_AU_PLUS),
         misesDeCote: entree.questions.questions.filter((question) => plusTard.has(question.cle)),
-        autres: entree.questions.autres.filter((question) => !plusTard.has(question.cle)).length,
+        // Une clé mise de côté qui ne désigne plus aucune question agrandit la détection sans libérer de place.
+        autres: entree.questions.autres.filter((question) => !plusTard.has(question.cle)).length + Math.max(0, ouvertes.length - QUESTIONS_AU_PLUS),
       };
     });
 

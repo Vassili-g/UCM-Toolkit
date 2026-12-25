@@ -80,8 +80,6 @@ export const TEXTES = {
     publicationChangee: 'La dernière publication a changé depuis l’affichage. Relisez les changements dans le plugin avant de publier.',
     lectureDepot: (nom: string) => `Lecture du dépôt ${nom}`,
     ecritureFichier: (nom: string) => `Écriture de ${nom}`,
-    nonFusionnes: 'Les tokens ne sont pas encore fusionnés dans le dépôt.',
-    fusionnerTokens: 'Demandez à un développeur de fusionner la demande des tokens avant celle du composant.',
     surtitre: 'Tokens du fichier',
     lectureDuFichier: LECTURE_DU_FICHIER,
     apparueDepuisLaPublication: 'Nouvelle depuis la dernière publication',

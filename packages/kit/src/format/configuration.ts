@@ -26,14 +26,17 @@ export const NOM_CONFIGURATION = 'ucm.config.json';
  */
 export const MOTIF_IMPLEMENTATION_PAR_DEFAUT = '{dir}/{id}.tsx';
 
-/**
- * Le réglage d'une sortie de `tokens.json`. Les valeurs
- * suivantes (`css`, `collection`, `references`) s'ajoutent ici et dans `VALEURS_DE_SORTIE` quand leur lot arrive.
- */
+/** Les valeurs admises d'une sortie, seule liste du kit : les suivantes (`css`, `collection`, `references`) s'ajoutent ici quand leur lot arrive. */
+export const VALEURS_DE_SORTIE = {
+  format: ['typescript', 'json'],
+  decoupage: ['type', 'fichier-unique'],
+  resolution: ['valeurs'],
+} as const;
+
+/** Le réglage d'une sortie de `tokens.json`. */
 export type ReglageDeSortieConfigure = {
-  format: 'typescript' | 'json';
-  decoupage: 'type' | 'fichier-unique';
-  resolution: 'valeurs';
+  [Champ in keyof typeof VALEURS_DE_SORTIE]: (typeof VALEURS_DE_SORTIE)[Champ][number];
+} & {
   /** Dossier du repository sous lequel les fichiers de la sortie s'écrivent. */
   dossier: string;
 };
@@ -58,12 +61,7 @@ export type ConfigurationRepository = {
   sorties?: ReglageDeSortieConfigure[];
 };
 
-const VALEURS_DE_SORTIE = {
-  format: ['typescript', 'json'],
-  decoupage: ['type', 'fichier-unique'],
-  resolution: ['valeurs'],
-} as const;
-const CHAMPS_D_UNE_SORTIE = ['format', 'decoupage', 'resolution', 'dossier'];
+const CHAMPS_D_UNE_SORTIE = [...Object.keys(VALEURS_DE_SORTIE), 'dossier'];
 
 /** Les champs qui portent un chemin, et qui ont un défaut. */
 const CHAMPS_DE_CHEMIN = ['components', 'tokens', 'implementation'] as const;

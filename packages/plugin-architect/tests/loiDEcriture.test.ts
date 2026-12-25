@@ -139,7 +139,7 @@ test('seuls le routage et l’aperçu exportent une image', () => {
   assert.deepEqual(exportateurs.map((fichier) => path.relative(SOURCE, fichier)).filter((fichier) => fichier !== 'code.ts'), ['apercu.ts']);
 });
 
-test('le noyau ne lit ni Figma, ni le DOM, ni UCM', () => {
+test('le noyau ne lit ni Figma, ni le DOM, ni UCM, sauf la conversion de couleur d’espace.ts', () => {
   const noyau = ['modele.ts', 'groupes.ts', 'indexation.ts', 'resolution.ts', 'diagnostics.ts', 'copie.ts', 'composant.ts'];
   const fautes: string[] = [];
   for (const nom of noyau) {

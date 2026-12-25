@@ -403,6 +403,8 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
   const hote = preparation.source.jeu.cle;
   const declares = new Set((preparation.maitres ?? []).filter((declaration) => declaration.hote === hote).map(({ cle }) => cle));
   const index = emplacementsDuReleve(releve, declares);
+  /** Une préparation rangée avant la plage des lieux nomme deux fois le même texte. */
+  const posees = new Set<string>();
   for (const variable of preparation.variables) {
     const candidates = parForme.get(formeDuChemin(variable.nom));
     // Deux clés pour une même forme : aucune n'est choisie, car la liaison pointerait peut-être la mauvaise variable.
@@ -451,7 +453,10 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
         const aLier = (peinture: { champ: string; indice: number; type: string; visible: boolean }): boolean =>
           peinture.champ === lieu.champ && peinture.visible && peinture.type === 'SOLID' && (lieu.indice === undefined || peinture.indice === lieu.indice);
         if (layer.type === 'TEXT' && lieu.champ === 'fills') {
-          for (const plage of layer.texte?.plages ?? []) {
+          const plages = layer.texte?.plages ?? [];
+          // La plage du lieu désigne la peinture à lier. Un texte retouché depuis n'a plus cette plage : toutes ses plages restent candidates.
+          const visees = lieu.plage === undefined ? [] : plages.filter((plage) => memePlage(plage, lieu.plage));
+          for (const plage of visees.length > 0 ? visees : plages) {
             for (const peinture of plage.peintures.filter(aLier)) {
               if (!plage.liaisons.some((liaison) => liaison.champ === 'fills' && (liaison.indice ?? 0) === peinture.indice)) {
                 cibles.push({ layer: layer.id, champ: 'fills', indice: peinture.indice, plage: { debut: plage.debut, fin: plage.fin } });
@@ -475,8 +480,11 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
           continue;
         }
         const suite = `${cible.champ}${cible.indice === undefined ? '' : `:${cible.indice}`}${cible.plage ? `:${cible.plage.debut}-${cible.plage.fin}` : ''}`;
+        const id = `preparation:${preparation.id}:${layer.id}:${suite}`;
+        if (posees.has(id)) continue;
+        posees.add(id);
         corrections.push({
-          id: `preparation:${preparation.id}:${layer.id}:${suite}`, sorte: 'liaison', cible, avant, apres: { cle, nom: nomReel },
+          id, sorte: 'liaison', cible, avant, apres: { cle, nom: nomReel },
           aRelire: { axes: variant.valeurs, regle: REGLE_DE_LIAISON, avant },
         });
       }

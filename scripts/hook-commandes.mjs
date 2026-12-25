@@ -6,7 +6,7 @@
  * (`test:ui`, `galerie:captures`). Une commande qui lance l'un d'eux par
  * `npm run` (ou `npm run-script`) sort en code 2, sauf si le fichier
  * `_local/autorise-test-ui` existe : le mainteneur le crée pour autoriser une
- * session. Un nom écrit dans une chaîne entre guillemets ou dans le corps d'un
+ * session. Un nom écrit dans un texte entre guillemets ou dans le corps d'un
  * heredoc ne lance rien, et ne compte pas, sauf la chaîne que `bash -c`,
  * `cmd /c` ou `powershell -Command` exécute. `npm.cmd` vaut `npm`.
  *
@@ -19,17 +19,29 @@ import { lireDemandeDuHook as demande } from './demande-du-hook.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** Le texte de la commande sans le corps de ses heredocs ni ses chaînes entre guillemets. */
+const CHAINE = /'[^']*'|"(?:\\.|[^"\\])*"/g;
+/** Un seul mot entre guillemets reste un argument : le shell lance `test:ui` pour `npm run "test:ui"`. */
+const MOT_SIMPLE = /^[\w@:.\/\\-]+$/;
+/** Ce qui remplace un texte : un mot, pour que `-w "un paquet"` garde sa valeur. */
+const TEXTE_RETIRE = '_';
+
+/** La ligne sans ce qui écrit `<<` sans ouvrir de heredoc : un calcul (`$((1 << n))`) et une chaîne, sauf la marque entre guillemets (`<<'FIN'`). */
+function sansFauxHeredoc(ligne) {
+  return ligne.replace(/\(\((?:[^()]|\([^()]*\))*\)\)/g, ' ')
+    .replace(/(<<-?\s*)?('[^']*'|"(?:\\.|[^"\\])*")/g, (tout, ouverture) => (ouverture ? tout : ' '));
+}
+
+/** Le texte de la commande sans le corps de ses heredocs ni les textes entre guillemets. */
 function commandeSansTexte(commande) {
   const lignes = commande.split(/\r?\n/);
   const gardees = [];
   for (let i = 0; i < lignes.length; i++) {
     gardees.push(lignes[i]);
-    const marque = /<<-?\s*['"]?([A-Za-z_][\w-]*)['"]?/.exec(lignes[i]);
+    const marque = /(?<!<)<<(?!<)-?\s*['"]?([A-Za-z_][\w-]*)['"]?/.exec(sansFauxHeredoc(lignes[i]));
     if (!marque) continue;
     while (i + 1 < lignes.length && lignes[i + 1].trim() !== marque[1]) i++;
   }
-  return gardees.join('\n').replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, ' ');
+  return gardees.join('\n').replace(CHAINE, (chaine) => (MOT_SIMPLE.test(chaine.slice(1, -1)) ? chaine.slice(1, -1) : TEXTE_RETIRE));
 }
 
 /** Les options de npm qui prennent le mot suivant : `npm run -w paquet test:ui` lance `test:ui`. */

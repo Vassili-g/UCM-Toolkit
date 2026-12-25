@@ -21,7 +21,7 @@ import { ecrireContraste, ecrireSeuil } from '../emplois/contraste.js';
 import { morceauEmphase, morceauMention, morceauTexte, type Morceau } from '../referentiel/carte.js';
 import { mentionDeComposantImbrique, mentionDeToken, type Mention } from '../referentiel/mentions.js';
 import {
-  mentionDesModes, mentionDesVariants, mentionDUneVariante, mentionDuLayerNomme, type VariantDuJeu,
+  mentionDesModes, mentionDuModeNomme, mentionDesVariants, mentionDUneVariante, mentionDuLayerNomme, type VariantDuJeu,
 } from '../referentiel/mentions-de-noms.js';
 import { sorteDeLImbrique } from '../referentiel/composition.js';
 import type { SorteDeModele } from './propagation.js';
@@ -71,7 +71,7 @@ function pairePourUnSegment(token: string | null, segment: string | null, attend
   const parties = token.split('/');
   if (parties.filter((partie) => partie === segment).length !== 1) return null;
   const apres = parties.map((partie) => (partie === segment ? attendu : partie)).join('/');
-  return { sorte: 'paire', avant: mentionDeToken(token, { retire: segment }), apres: mentionDeToken(apres, { retenu: attendu }), titreApres: 'attendu' };
+  return { sorte: 'paire', avant: mentionDeToken(token, { retire: segment }), apres: mentionDeToken(apres, { retenu: parties.indexOf(segment) }), titreApres: 'attendu' };
 }
 
 /**
@@ -247,7 +247,7 @@ function varianteCitee(contexte: Contexte, nom: string): string {
   const mention = mentionDUneVariante(contexte.composant, contexte.variants, nom);
   return mention === null ? nom : contexte.citer(mention);
 }
-const modeCite = (contexte: Contexte, nom: string): string => { const mention = mentionDesModes(nom); return mention === null ? nom : contexte.citer(mention); };
+const modeCite = (contexte: Contexte, nom: string): string => { const mention = mentionDuModeNomme(nom); return mention === null ? nom : contexte.citer(mention); };
 const pieceCitee = (contexte: Contexte, nom: string): string => nom === '' ? '' : contexte.citer(mentionDeComposantImbrique(nom, sorteDeLImbrique({ nom, reglesTrouvees: false })));
 
 const fixe = (phrase: string): LieuDePhrase => ({ sorte: 'texte', morceaux: phrase === '' ? [] : [morceauTexte(phrase)] });
@@ -1101,7 +1101,7 @@ function contenuDInformation(constat: Constat, contexte: Contexte): { readonly p
   const { faits } = constat;
   const layer = (nom: string): string => contexte.citer(lireLaMentionDuLayer(faits)?.segments.at(-1)?.texte === nom ? lireLaMentionDuLayer(faits)! : mentionDuLayerNomme(nom));
   const variante = (nom: string): string => { const mention = mentionDUneVariante(contexte.composant, contexte.variants, nom); return mention === null ? nom : contexte.citer(mention); };
-  const modes = (nom: string | null): string | null => { const mention = mentionDesModes(nom); return mention === null ? null : contexte.citer(mention); };
+  const modes = (nom: string | null): string | null => { const mention = nom === null ? null : mentionDuModeNomme(nom); return mention === null ? null : contexte.citer(mention); };
   const calque = texte(faits.calque) === null ? null : layer(texte(faits.calque)!);
   const sansLayer = (phrase: string): { phrase: string; lieu: LieuDePhrase } => ({ phrase, lieu: duConstat({ sansLayer: true }) });
   if (constat.code === 'C53') {
@@ -1131,7 +1131,7 @@ function contenuDInformation(constat: Constat, contexte: Contexte): { readonly p
     const champ = texte(faits.champ) ?? 'fills';
     if (faits.variante !== undefined && faits.cibles !== undefined && cause !== null) {
       return sansLayer(TI.contrasteNonMesureDansLaVariante(
-        variante(texte(faits.variante) ?? ''), Number(faits.cibles), (texte(faits.calques) ?? '').split(' / ').filter(Boolean).map(layer), cause, raison,
+        variante(texte(faits.variante) ?? ''), Number(faits.cibles), lignesDeNom(constat, 'calques', 'calque', 'type').map(({ nom }) => layer(nom)), cause, raison,
       ));
     }
     if (cause === 'mode-illisible') {
@@ -1154,12 +1154,9 @@ function contenuDInformation(constat: Constat, contexte: Contexte): { readonly p
 
 /**
  * Ce que la section Informations du panneau montre d'un constat `info` : sa phrase et son lieu. Une information dit ce que l'analyse n'a pas
- * pu ou pas voulu mesurer ; elle n'a ni sévérité, ni statut, ni geste. Le kit rend huit sortes d'information : les variants désactivés
- * exclus du contraste (C53), une limite de lecture du contraste (C49, C50), le fond de repli pris sur la page Figma (C49, C50), la borne
- * des combinaisons de modes (C49), une icône que les règles ne pilotent pas (C67, cause `icone-non-pilotee` ; la cause
- * `icones-permises-non-lues` reste dans le rapport), une icône dont le choix n'est pas exposé sur l'hôte (C67, cause `exposition-manquante`, de la même sorte), un texte à plusieurs text styles (C64), une pièce interne analysée seule (C85) et
- * une propriété de variant à une seule valeur ou au nom par défaut de Figma (C63). Un autre constat `info` garde la phrase qu'il porte,
- * ou une phrase générique.
+ * pu ou pas voulu mesurer ; elle n'a ni sévérité, ni statut, ni geste. `contenuDInformation` a une branche par sorte d'information, et
+ * rend pour un autre constat `info` la phrase qu'il porte, ou une phrase générique. La cause `icones-permises-non-lues` de C67 reste dans
+ * le rapport.
  */
 export function phraseDInformation(constat: Constat, contexte: ContexteDePhrase): InformationDePhrase {
   const registre = nouveauRegistre();

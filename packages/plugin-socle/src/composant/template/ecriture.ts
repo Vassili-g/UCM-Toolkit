@@ -35,6 +35,7 @@ import {
   porteLeMarqueur,
 } from '@ucm-kit/core/referentiel';
 import { distribueSesEnfants } from '../analyse/acquisition';
+import { porteLeNom } from '../contract/extractRules';
 import { regleFixeDuBloc, etatDuChoixIcone, nomsDuChoixIcone, nomsDesChoixIcone, identiteDeRegle, completerLaSection, nombreDeRegles, reglesManquantes } from './modele';
 import type { ElementDeModele, ModeleDeRegles, SectionDeModele } from './modele';
 import type { SourcesDeCreation } from './sources';
@@ -77,9 +78,8 @@ async function frais<T extends BaseNode>(node: T): Promise<T> {
  * qu'un à chaque niveau.
  */
 function slotDe(node: SceneNode & ChildrenMixin, nom: string): SlotNode | null {
-  const cible = nom.trim().toLowerCase();
   const nomme = node.findOne(
-    (enfant) => enfant.type === 'SLOT' && enfant.name.trim().toLowerCase() === cible,
+    (enfant) => enfant.type === 'SLOT' && porteLeNom(enfant, nom),
   );
   return (nomme ?? node.findOne((enfant) => enfant.type === 'SLOT')) as SlotNode | null;
 }
@@ -142,9 +142,8 @@ async function chargerLesPolices(node: SceneNode): Promise<void> {
 
 /** Le premier calque texte d'un nom donné, retrouvé dans le porteur. */
 function calqueTexte(porteur: SceneNode & ChildrenMixin, nom: string): TextNode | null {
-  const cible = nom.trim().toLowerCase();
   return porteur.findOne(
-    (enfant) => enfant.type === 'TEXT' && enfant.name.trim().toLowerCase() === cible,
+    (enfant) => enfant.type === 'TEXT' && porteLeNom(enfant, nom),
   ) as TextNode | null;
 }
 
@@ -235,19 +234,19 @@ export async function remplirLeChoixIcone(regle: InstanceNode, nature: 'taille' 
   valider?.();
   if (attendu !== undefined && etatDuChoixIcone(vivant, nature) !== attendu) throw new ObjetChange();
   const noms = nomsDuChoixIcone(nature);
-  if (noms.slice(0, 2).some((nom) => !vivant.findOne((n) => n.name === nom))) throw new ObjetChange();
+  if (noms.slice(0, 2).some((nom) => !vivant.findOne((n) => porteLeNom(n, nom)))) throw new ObjetChange();
   let signature = etatDuChoixIcone(vivant, nature);
   for (let i = 0; i < noms.length; i += 1) {
     const courant = await frais(regle);
     valider?.();
     if (etatDuChoixIcone(courant, nature) !== signature) throw new ObjetChange();
     const visible = i === (reponse === 'modifiable' ? 0 : 1);
-    const n = courant.findOne((enfant) => enfant.name === noms[i]);
+    const n = courant.findOne((enfant) => porteLeNom(enfant, noms[i]));
     if (!n) continue;
     noterEcriture?.();
     n.visible = visible;
     signature = etatDuChoixIcone(courant, nature);
-    if ((await frais(regle)).findOne((enfant) => enfant.name === noms[i])?.visible !== visible) throw new Error('Choix d’icône non écrit');
+    if ((await frais(regle)).findOne((enfant) => porteLeNom(enfant, noms[i]))?.visible !== visible) throw new Error('Choix d’icône non écrit');
   }
 }
 
@@ -286,7 +285,7 @@ async function poserUnElement(
     if (element.icone === undefined) await marquerLeCalqueIcon(regle);
     else await ecrireDans(regle, CALQUES_DU_KIT_DE_REGLES.icone, element.icone);
     for (const [nom, visible] of Object.entries(element.visibilites ?? {})) {
-      const calque = (await frais(regle)).findOne((n) => n.name === nom);
+      const calque = (await frais(regle)).findOne((n) => porteLeNom(n, nom));
       if (calque) calque.visible = visible;
     }
     if (element.choixIcone) await remplirLeChoixIcone(regle, element.choixIcone.nature, element.choixIcone.reponse);
@@ -732,7 +731,10 @@ async function relireLaSection(
       description: description?.characters,
       ...(tagDeLaRegle(enfant, tag) === 'icons' ? {
         icone: calqueTexte(enfant, CALQUES_DU_KIT_DE_REGLES.icone)?.characters,
-        visibilites: Object.fromEntries(enfant.findAll((n) => nomsDesChoixIcone().includes(n.name)).map((n) => [n.name, n.visible !== false])),
+        visibilites: Object.fromEntries(nomsDesChoixIcone().flatMap((nom) => {
+          const calque = enfant.findOne((n) => porteLeNom(n, nom));
+          return calque ? [[nom, calque.visible !== false]] : [];
+        })),
       } : {}),
     });
   }

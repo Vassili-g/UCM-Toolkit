@@ -51,6 +51,7 @@ import { creerLaSuiteDuPied } from './suiteDuPied';
 import { creerLesGestesDeSection, type CompteDesRenommages, type IssueDesRenommages, type PontDesRenommages } from '../tokens/cochage';
 import { creerHoteDeCartes, type CarteDeSection } from '../virtualisation';
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
+import { creerChange, creerOrigine } from './change';
 import { designationDesRenommages } from '../tokens/designationDesNoms';
 import { cleDeNom, creerBasculeDeCarte, type AccesAuTableau, type BasculeDeCarte } from '../tokens/lienVersLeTableau';
 
@@ -99,28 +100,6 @@ function detailDuGroupe(groupe: GroupeVue): string {
   }
 }
 
-function fabriquerChange(avant: string, apres: string, autres: number): HTMLElement {
-  const change = document.createElement('span');
-  change.className = 'change';
-  const codeAvant = document.createElement('code');
-  codeAvant.className = 'avant';
-  codeAvant.textContent = avant;
-  const fleche = document.createElement('span');
-  fleche.className = 'fleche';
-  fleche.textContent = glypheDe('avant-apres');
-  const codeApres = document.createElement('code');
-  codeApres.className = 'apres';
-  codeApres.textContent = apres;
-  change.append(codeAvant, fleche, codeApres);
-  if (autres > 0) {
-    const plus = document.createElement('span');
-    plus.className = 'plus';
-    plus.textContent = `${glypheDe('ajouter')}${autres}`;
-    change.append(plus);
-  }
-  return change;
-}
-
 function fabriquerPastille(variante: Pastille): HTMLElement {
   const pastille = document.createElement('span');
   pastille.className = 'noms-pastille';
@@ -143,14 +122,6 @@ function fabriquerPastille(variante: Pastille): HTMLElement {
       break;
   }
   return pastille;
-}
-
-/** L'origine d'une règle de terme : du texte gris, sans fond. */
-function fabriquerOrigine(origine: 'ucm' | 'personnalise'): HTMLElement {
-  const element = document.createElement('span');
-  element.className = 'origine';
-  element.textContent = origine === 'ucm' ? TEXTES.pastilleUcm : TEXTES.pastillePersonnalise;
-  return element;
 }
 
 function fabriquerJeton(texte: string, variante: 'retire' | 'retenu' | 'neutre'): HTMLElement {
@@ -501,14 +472,12 @@ export function monterAAppliquer(coquille: Coquille, { appartient, tableau = nul
     hote.poser(elements, true);
   }
 
-  /** Montre dans chaque carte les noms du filtre, retire les cartes sans nom retenu, et pose le compte de l'onglet. */
+  /** Montre dans chaque carte les noms du filtre et retire les cartes sans nom retenu. */
   function appliquerLeFiltre(): void {
     const filtre = leFiltre();
     if (filtre) reserve.charger();
     for (const carte of cartes) ajusterLaCarte(carte);
     poserLesCartes();
-    const sousFiltre = nomsDuFiltre();
-    coquille.poserLeCompteDesCorrections(sousFiltre ? sousFiltre.variables + sousFiltre.collections : null);
     synchroniser();
   }
 
@@ -537,7 +506,7 @@ export function monterAAppliquer(coquille: Coquille, { appartient, tableau = nul
     const detail = document.createElement('span');
     detail.className = 'meta';
     const aDroite: HTMLElement[] = [];
-    if (groupe.regle.sorte === 'terme') aDroite.push(fabriquerOrigine(groupe.regle.origine === 'ucm' ? 'ucm' : 'personnalise'));
+    if (groupe.regle.sorte === 'terme') aDroite.push(creerOrigine(groupe.regle.origine === 'ucm' ? TEXTES.pastilleUcm : TEXTES.pastillePersonnalise));
     if (groupe.nouveau) aDroite.push(fabriquerPastille('nouveau'));
     const carteUi = creerCarteCochable({
       libelleDeLaCase: TEXTES.renommerUnGroupe(groupe.avant, groupe.apres),
@@ -723,7 +692,7 @@ export function monterAAppliquer(coquille: Coquille, { appartient, tableau = nul
       poserLeTexte(explication, bloque.chemin
         ? { 'meme-token': TEXTES.memeToken, 'token-et-groupe': TEXTES.tokenEtGroupe, 'meme-axe': TEXTES.memeAxe, 'axe-et-extensions': TEXTES.axeEtExtensions, 'meme-nom-css': TEXTES.memeNomCss }[bloque.chemin.motif](bloque.chemin.apres, bloque.chemin.autre)
         : TEXTES.nomBloque(bloque.collection, bloque.apres));
-      pile.append(fabriquerChange(bloque.avant, bloque.apres, 0), explication);
+      pile.append(creerChange(bloque.avant, bloque.apres), explication);
       info.append(pile, fabriquerPastille('bloque'));
       corps.append(info);
     }

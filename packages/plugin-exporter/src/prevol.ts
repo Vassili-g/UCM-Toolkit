@@ -35,7 +35,6 @@ export type EntreeDeVerdict = {
   source?: string | null;
 
   ou?: string | null;
-  avertissements: number;
 
   /** L'état des tokens du repository, lu pour un composant à publier. */
   tokens?: EtatDesTokens | null;
@@ -59,13 +58,10 @@ export type EntreeDeVerdict = {
  * Seul endroit qui juge des tokens non fusionnés : l'état `warning` du verdict
  * suit cette consigne.
  */
-function ordreDesTokens(tokens: EtatDesTokens | null | undefined, demande: string): string | null {
-  if (tokens === 'absents') {
-    return `Le dépôt ne contient pas les tokens. Publiez-les. Demandez ensuite à un développeur de fusionner leur ${demande} avant celle du composant. La fusion du composant reste bloquée jusque-là.`;
-  }
-  if (tokens === 'en-attente') {
-    return `Les tokens ne sont pas encore fusionnés dans le dépôt. Demandez à un développeur de fusionner leur ${demande} avant celle du composant. La fusion du composant reste bloquée jusque-là.`;
-  }
+export function ordreDesTokens(tokens: EtatDesTokens | null | undefined, demande: string): { titre: string; texte: string } | null {
+  const fusion = `de fusionner leur ${demande} avant celle du composant. La fusion du composant reste bloquée jusque-là.`;
+  if (tokens === 'absents') return { titre: 'Le dépôt ne contient pas les tokens.', texte: `Publiez-les. Demandez ensuite à un développeur ${fusion}` };
+  if (tokens === 'en-attente') return { titre: 'Les tokens ne sont pas encore fusionnés dans le dépôt.', texte: `Demandez à un développeur ${fusion}` };
   return null;
 }
 
@@ -73,34 +69,23 @@ const NOM = { component: 'le contrat', tokens: 'les tokens' } as const;
 
 const PUBLIER = { component: 'Publier le composant', tokens: 'Publier les tokens' } as const;
 
-/**
- * Choisit le constat et l'action. Les points à corriger passent en premier mais
- * n'interdisent pas la publication : un avertissement n'est pas un refus.
- */
+/** Choisit le constat et l'action. */
 export function verdictDePrevol(entree: EntreeDeVerdict): Verdict {
-  const points = entree.avertissements > 0
-    ? `${entree.avertissements} point${entree.avertissements === 1 ? '' : 's'} à corriger dans Figma.`
-    : null;
-  const etat = points ? 'warning' : '';
-
   if (entree.code === 'identique') {
     return {
       code: 'identique',
-      texte: joindre(points, `Identique à ce qui est déjà déposé (${entree.ou ?? 'dépôt'}). Rien à publier.`),
+      texte: `Identique à ce qui est déjà déposé (${entree.ou ?? 'dépôt'}). Rien à publier.`,
       action: null,
-      etat,
+      etat: '',
     };
   }
 
   if (entree.code === 'sans-depot') {
     return {
       code: 'sans-depot',
-      texte: joindre(
-        points,
-        `${TEXTES_DE_REPLI[entree.repli ?? 'aucun-depot'].verdict} ${majuscule(NOM[entree.genre])} ${entree.genre === 'tokens' ? 'seront téléchargés' : 'sera téléchargé'} sur votre poste.`,
-      ),
+      texte: `${TEXTES_DE_REPLI[entree.repli ?? 'aucun-depot'].verdict} ${majuscule(NOM[entree.genre])} ${entree.genre === 'tokens' ? 'seront téléchargés' : 'sera téléchargé'} sur votre poste.`,
       action: `Télécharger ${NOM[entree.genre]}`,
-      etat,
+      etat: '',
     };
   }
 
@@ -109,15 +94,11 @@ export function verdictDePrevol(entree: EntreeDeVerdict): Verdict {
   const ordre = entree.genre === 'component' ? ordreDesTokens(entree.tokens, entree.demande ?? 'demande de fusion') : null;
   return {
     code: 'a-publier',
-    texte: [points, `Prêt à publier dans ${entree.nom ? `${entree.nom} : ` : ''}${ou}${decide}.`, ordre].filter(Boolean).join(' '),
+    texte: [`Prêt à publier dans ${entree.nom ? `${entree.nom} : ` : ''}${ou}${decide}.`, ordre?.titre, ordre?.texte].filter(Boolean).join(' '),
     action: PUBLIER[entree.genre],
-    etat: points || ordre ? 'warning' : '',
+    etat: ordre ? 'warning' : '',
     ...(ordre ? { refus: { objets: entree.fichierDesTokens ? [{ sorte: 'fichier' as const, chemin: entree.fichierDesTokens }] : [] } } : {}),
   };
-}
-
-function joindre(premier: string | null, second: string): string {
-  return premier ? `${premier} ${second}` : second;
 }
 
 function majuscule(mot: string): string {

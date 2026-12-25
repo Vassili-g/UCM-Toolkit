@@ -12,7 +12,7 @@ const lire = async c => JSON.parse(await readFile(c, 'utf8'));
 const brut = { categorie: 'bug', lieu: 'a.ts:1', scenario: { entree: 'x', observe: 'y', attendu: 'z' }, effet: 'perte' };
 const attendre = () => new Promise(r => setImmediate(r));
 
-async function monde(t, { heure = [10, 0] } = {}) {
+async function monde(t, { heure = [10, 0], sansHeure = false, sansUnite = false } = {}) {
   const racine = await mkdtemp(join(tmpdir(), 'audit-boucle-'));
   t.after(() => rm(racine, { recursive: true, force: true }));
   const dossier = join(racine, 'etat'), clone = join(racine, 'clone');
@@ -21,7 +21,7 @@ async function monde(t, { heure = [10, 0] } = {}) {
   await writeFile(join(clone, 'a.ts'), 'a\n'); await writeFile(join(clone, 'b.ts'), 'b\n');
   git(clone, 'add', '.'); git(clone, 'commit', '-q', '-m', 'init');
   const unite = (id, niveau, f) => ({ id, promesse: `Promesse ${id}.`, niveau, fichiers: [f], tests: [], references: [], lignes: 1 });
-  await writeFile(join(dossier, 'carte.json'), JSON.stringify({ commit: 'x', unites: [unite('u1', 1, 'a.ts'), unite('u2', 2, 'b.ts')] }));
+  await writeFile(join(dossier, 'carte.json'), JSON.stringify({ commit: 'x', unites: sansUnite ? [] : [unite('u1', 1, 'a.ts'), unite('u2', 2, 'b.ts')] }));
   const m = { now: new Date(2026, 11, 21, ...heure) };
   const quotas = { claude: { utilisable: true }, codex: { utilisable: true, remises: 0 } };
   const lances = [], arretes = [], ouverts = new Map();
@@ -42,7 +42,7 @@ async function monde(t, { heure = [10, 0] } = {}) {
   let termine = 0;
   const suivi = { retard: false, suivis: 0, panne: false, enRetard: async () => suivi.retard,
     suivre: async () => { suivi.suivis++; if (suivi.panne) throw new Error('npm ci'); suivi.retard = false; return { commit: 'c'.repeat(40), change: false }; } };
-  const boucle = creerBoucle({ moteurs, suivi, maintenant: () => m.now, dossier, clone, terminer: () => { termine++; }, ecrire: () => {}, heureDernierLancement: '19:00', heureArret: '19:20' });
+  const boucle = creerBoucle({ moteurs, suivi, maintenant: () => m.now, dossier, clone, terminer: () => { termine++; }, ecrire: () => {}, heureDernierLancement: sansHeure ? null : '19:00', heureArret: sansHeure ? null : '19:20' });
   return { boucle, dossier, clone, m, suivi, quotas, lances, arretes, moteurs, ouverts, etat: { get termine() { return termine; }, get max() { return maxConcurrents; }, get remises() { return remisesUtilisees; } },
     parMoteur: moteur => lances.filter(l => l.tache.moteur === moteur) };
 }
@@ -231,4 +231,14 @@ test('un lot fini sans tous ses verdicts compte un échec au constat manquant se
   assert.equal(await statut(1), 'rejete');
   assert.deepEqual(await lire(join(w.dossier, 'echecs.json')), { 'jugement:u1-002': 1 });
   assert.deepEqual(await reservations(w), {});
+});
+
+test('sans heure réglée, la journée s’arrête quand aucun moteur n’a de tâche, et attend un moteur en pause', async t => {
+  const fini = await monde(t, { sansHeure: true, sansUnite: true });
+  await fini.boucle.tour(); await fini.boucle.pret();
+  assert.equal(fini.etat.termine, 1);
+  const enPause = await monde(t, { sansHeure: true, sansUnite: true });
+  enPause.quotas.codex.utilisable = false;
+  await enPause.boucle.tour(); await enPause.boucle.pret();
+  assert.equal(enPause.etat.termine, 0);
 });

@@ -9,10 +9,12 @@
  * ici, une valeur hors des listes admises lève une `TypeError`.
  *
  * @typedef {import("./sorties-tokens.mjs").RefusDeSortie} RefusDeSortie
- * @typedef {{ readonly format: "typescript" | "json", readonly decoupage: "type" | "fichier-unique", readonly resolution: "valeurs", readonly dossier: string }} ReglageDeSortie
+ * @typedef {Readonly<import("@ucm-kit/core/format").ReglageDeSortieConfigure>} ReglageDeSortie
  * @typedef {{ readonly chemin: string, readonly contenu: string, readonly nombre: number, readonly type?: string }} FichierDeSortie
  * `nombre` : les tokens que le fichier écrit ; `type` : le `$type` du fichier en découpage `type`, absent en `fichier-unique`.
  */
+import { VALEURS_DE_SORTIE } from "@ucm-kit/core/format";
+
 import { axesDeTokens } from "./modes-tokens.mjs";
 import { tokensFinaux } from "./sorties-tokens.mjs";
 import { valeurDeSortie } from "./valeurs-de-sortie.mjs";
@@ -20,9 +22,6 @@ import { valeurDeSortie } from "./valeurs-de-sortie.mjs";
 const ENTETE = "// Fichier généré par UCM depuis tokens.json. Ne pas le modifier à la main.";
 const IDENTIFIANT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const ETATS_REFUSES = new Set(["incoherent", "anterieur", "axe-ecarte"]);
-
-const FORMATS = ["typescript", "json"];
-const DECOUPAGES = ["type", "fichier-unique"];
 
 /** Une feuille de l'arbre : sa valeur écrite en TypeScript (`texte`) et en JSON (`valeur`, une Map pour les modes). */
 class Feuille {
@@ -80,9 +79,9 @@ function json(noeud, indentation) {
  * @returns {{ readonly fichiers: readonly FichierDeSortie[] } | { readonly refus: readonly RefusDeSortie[] }}
  */
 export function fichiersDeSortie(document, reglage) {
-  if (!FORMATS.includes(reglage?.format) || !DECOUPAGES.includes(reglage.decoupage) || reglage.resolution !== "valeurs"
-    || typeof reglage.dossier !== "string") {
-    throw new TypeError("Le réglage de sortie attendu est { format: \"typescript\" | \"json\", decoupage: \"type\" | \"fichier-unique\", resolution: \"valeurs\", dossier }.");
+  if (Object.entries(VALEURS_DE_SORTIE).some(([champ, admises]) => !admises.includes(reglage?.[champ])) || typeof reglage.dossier !== "string") {
+    const champs = Object.entries(VALEURS_DE_SORTIE).map(([champ, admises]) => `${champ}: ${admises.map((valeur) => `"${valeur}"`).join(" | ")}`);
+    throw new TypeError(`Le réglage de sortie attendu est { ${champs.join(", ")}, dossier }.`);
   }
 
   const { etat, constats } = axesDeTokens(document);

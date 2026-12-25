@@ -19,7 +19,7 @@ import {
   type Inventaire,
 } from '@ucm-kit/core/nommage';
 import type { Bilan, EcritureChoisie, EtapeDesNoms } from '../messages/nomenclature';
-import { projeter, type EntreeDeProjection, type Projection } from './projection';
+import { projeter, QUESTIONS_AU_PLUS, type EntreeDeProjection, type Projection } from './projection';
 import { dejaJugeDuFichier, vocabulaireDuFichier, type ReglesDuFichier } from './regles';
 
 export interface Moteur {
@@ -133,10 +133,10 @@ export interface Etat extends Calcul {
 
 /**
  * Les questions sont détectées sans `plusTard` : la projection sépare celles que le fichier met de côté.
- * Le plafond de dix s'agrandit du nombre de questions mises de côté, qui ne prennent donc aucune place.
+ * Le plafond s'agrandit du nombre de clés mises de côté, puis la projection garde dix questions ouvertes.
  */
 function* detecter(moteur: Moteur, lexique: Lexique, indexation: Indexation, regles: ReglesDuFichier): Generator<void, ResultatDesQuestions> {
-  return yield* moteur.detecterParEtapes(lexique, indexation.index, { ...dejaJugeDuFichier(regles), plusTard: [] }, { maximum: 10 + regles.plusTard.length, sansUcm: estHorsUcm(regles.architecture) });
+  return yield* moteur.detecterParEtapes(lexique, indexation.index, { ...dejaJugeDuFichier(regles), plusTard: [] }, { maximum: QUESTIONS_AU_PLUS + regles.plusTard.length, sansUcm: estHorsUcm(regles.architecture) });
 }
 
 /** Le nom d'une collection UCM écrit dans la convention des collections, comme le kit l'écrit pour un renommage proposé. */

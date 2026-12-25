@@ -268,13 +268,16 @@ export function creerBoucle({ moteurs, suivi = SUIVI, maintenant = () => new Dat
     if (!libres.length) return;
     if (!await suivreMain()) return;
     const q = await quotas();
+    let sansTache = 0;
     for (const moteur of libres) {
       if (!q[moteur]?.utilisable) { await log('INFO', `${moteur} inutilisable : ${q[moteur]?.raison ?? 'quota'}.`); continue; }
       if (await enPause(moteur)) { await log('INFO', `${moteur} en pause jusqu'à ${await lireTexte(join(dossier, `pause-${moteur}.txt`))}.`); continue; }
       const tache = await reserver(moteur);
-      if (!tache) { await log('INFO', `Aucune tâche pour ${moteur}.`); continue; }
+      if (!tache) { sansTache++; await log('INFO', `Aucune tâche pour ${moteur}.`); continue; }
       await lancerSession(tache);
     }
+    // Sans heure réglée, la journée s'arrête à la fin des tâches. Un moteur en pause ou sans quota peut encore en recevoir : la boucle l'attend.
+    if (!heureArret && !sessions.size && sansTache === MOTEURS.length) await interrompre('fin des tâches');
   }
 
   async function syntheseSiBesoin() {
@@ -345,6 +348,7 @@ export function creerBoucle({ moteurs, suivi = SUIVI, maintenant = () => new Dat
       await bilan();
       await enfiler(syntheseSiBesoin);
       await enfiler(tourInterne);
+      if (termine) return;
       minuterie = setInterval(() => { enfiler(tourInterne); }, intervalle);
       // L'arrêt ne dépend pas de la minuterie des tours : un tour une minute avant l'heure donnerait le suivant après elle.
       if (heureArret) {

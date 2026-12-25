@@ -16,6 +16,7 @@ import { estUneValeurDesactivee } from '@ucm-kit/core/format';
 import type { Contract, ContractProp, PieceSource } from '@ucm-kit/core/format';
 import { CALQUES_DU_KIT_DE_REGLES, nomCompacte } from '@ucm-kit/core/referentiel';
 import type { RuleTag } from '@ucm-kit/core/referentiel';
+import { porteLeNom } from '../contract/extractRules';
 import type { ResultatInterne } from '../analyse/resultat';
 import { clesDeclareesParLePorteur } from '../contract/imbriques';
 import type { ReleveDeSource } from '../contract/extractRules';
@@ -193,7 +194,7 @@ export const nomsDesChoixIcone = (): readonly string[] => [...nomsDuChoixIcone('
 /** La signature distingue une réponse, une absence de réponse et un ancien kit. */
 export function etatDuChoixIcone(regle: InstanceNode, nature: 'taille' | 'icone'): string {
   return JSON.stringify(nomsDuChoixIcone(nature).map((nom) => {
-    const n = regle.findOne((enfant) => enfant.name === nom);
+    const n = regle.findOne((enfant) => porteLeNom(enfant, nom));
     return n ? n.visible !== false : null;
   }));
 }
@@ -202,7 +203,7 @@ export function etatDuChoixIcone(regle: InstanceNode, nature: 'taille' | 'icone'
 export function regleFixeDuBloc(conteneur: InstanceNode, id: string, cible: string): InstanceNode | null {
   const regle = conteneur.findOne((n) => n.id === id && n.type === 'INSTANCE') as InstanceNode | null;
   if (!regle?.findOne((n) => n.name === '@fixed')) return null;
-  const texte = regle.findOne((n) => n.type === 'TEXT' && n.name === CALQUES_DU_KIT_DE_REGLES.cible) as TextNode | null;
+  const texte = regle.findOne((n) => n.type === 'TEXT' && porteLeNom(n, CALQUES_DU_KIT_DE_REGLES.cible)) as TextNode | null;
   return texte && cleDeRegle(texte.characters) === cible ? regle : null;
 }
 

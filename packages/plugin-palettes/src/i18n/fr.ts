@@ -6,8 +6,9 @@
  * Les clés `soft`, `vivid`, `light`, `dark` et les codes d'emploi restent
  * ceux des données ; seul leur affichage se traduit ici.
  */
-import { MINIMUMS_ADMIS, SEUIL_TEXTE_AAA, SEUILS_PAR_USAGE, TYPES_D_ALERTE, glypheDuSigne, libellesDesVariables, MODES as MODES_DU_REFERENTIEL, type EncartDeMesure, type Mention, type Morceau, type VariableLibellee } from '@ucm-kit/core/referentiel';
+import { BORNES_DES_CRANS_LIBRES, MINIMUMS_ADMIS, SEUIL_TEXTE_AAA, SEUILS_PAR_USAGE, TYPES_D_ALERTE, glypheDuSigne, libellesDesVariables, MODES as MODES_DU_REFERENTIEL, type EncartDeMesure, type Mention, type Morceau, type VariableLibellee } from '@ucm-kit/core/referentiel';
 import { carteDuGroupe, collectionCitee, couleurCitee, intensiteCitee, copieSansCouleurDesOrigines, paletteCitee, quoiDeLaCouche, texteDesMorceaux, themeCite, variableCitee } from './objetsDeConstat';
+import { borne, nombreBrut, seuil } from './nombres';
 import type { ChampDePalette } from '../importation';
 import type { IssueDeLaPage } from '../ecriture/planche';
 import type { EtatDuCadre } from '../planche/fraicheur';
@@ -16,7 +17,8 @@ import {
   FORMAT_RECETTE,
   ecrireArrondi,
   ecrireContraste,
-  ecrireSeuil,
+  BORNES_DES_REGLAGES,
+  BORNES_DU_COLOR_SHIFT,
   TABLE_DES_DOSSIERS,
   niveauxWcag,
   sensDuTheme,
@@ -394,8 +396,8 @@ export const TEXTES_DU_PREREGLAGE = {
 
 /** Une luminosité de la courbe inversée : deux décimales au moins, trois au plus (« 0,50 », « 0,745 »). */
 function luminositeInverseeEcrite(valeur: number): string {
-  const [entier, decimales = ''] = String(Math.round(valeur * 1000) / 1000).split('.');
-  return `${entier},${decimales.padEnd(2, '0')}`;
+  const milliemes = Math.round(valeur * 1000);
+  return borne(milliemes / 1000, 'fr', { decimales: milliemes % 10 === 0 ? 2 : 3 });
 }
 
 /** Le texte des boutons de chaque thème, sous le fond de la page (S9, I9, I10). */
@@ -482,7 +484,7 @@ export function palettesConcernees(nombre: number): string {
 
 /** Un nombre tel que les réglages l'affichent, à virgule. */
 export function nombreEcrit(valeur: number): string {
-  return String(valeur).replace('.', ',');
+  return nombreBrut(valeur, 'fr');
 }
 
 /** Une saisie qui n'est pas un nombre. */
@@ -496,7 +498,7 @@ export function contrasteEcrit(valeur: number): string {
 }
 
 /** Un seuil de contraste, sans arrondi : « 4,5 », « 3 », « 4,25 ». */
-const seuilEcrit = (valeur: number): string => ecrireSeuil(valeur, { rapport: false });
+const seuilEcrit = (valeur: number): string => seuil(valeur, 'fr', { rapport: false });
 
 /**
  * La courbe qui ne tient plus la garantie des courbes ([ENT-10]). Le texte des
@@ -631,7 +633,7 @@ export const TEXTES_DU_MODELE = {
   modele: 'Standard',
   libre: 'Libre',
   aideLibre: 'Sans rôles ni garanties',
-  nuances: (nombre: number) => `Nuances · ${nombre} sur 13 au plus`,
+  nuances: (nombre: number) => `Nuances · ${nombre} sur ${BORNES_DES_CRANS_LIBRES.nombre[1]} au plus`,
   puce: (numero: number) => `Nuance ${numero}`,
 } as const;
 
@@ -1187,7 +1189,7 @@ export interface Constat {
 
 /** Un nombre écrit à la française : virgule décimale. */
 function nombre(valeur: string | number | undefined): string {
-  return typeof valeur === 'number' ? String(valeur).replace('.', ',') : String(valeur ?? '');
+  return typeof valeur === 'number' ? nombreBrut(valeur, 'fr') : String(valeur ?? '');
 }
 
 const rangEcrit = (rang: number): string => (rang === 0 ? '1re' : `${rang + 1}e`);
@@ -1314,11 +1316,11 @@ const REFUS: Record<RegleRecette, (champ: string, valeur: string) => string> = {
     : 'Préréglage Tailwind : nom de gamme vide. Nommez chaque gamme.'),
   'derives-crans': (champ, valeur) => `${champ} : ${valeur} invalide. Chaque gamme compte au moins deux nuances, de la plus claire à la plus sombre, avec une luminosité entre 0 et 1 (exclus) et une teinte de 0° inclus à 360° exclu.`,
   enveloppe: (champ, valeur) => `${champ} : ${valeur} sort des bornes. Faites corriger ce champ dans le fichier.`,
-  'derive-bornes': (champ, valeur) => `${champ} : ${valeur}°. Saisissez un décalage entre −90° et +90°.`,
+  'derive-bornes': (champ, valeur) => `${champ} : ${valeur}°. Saisissez un décalage entre ${borne(-BORNES_DU_COLOR_SHIFT.teinte, 'fr')}° et ${borne(BORNES_DU_COLOR_SHIFT.teinte, 'fr', { signe: true })}°.`,
   'derive-lien': (champ) => `${champ} : Color shift différents malgré la synchronisation. Alignez leurs valeurs ou désactivez la synchronisation.`,
   // Les trois règles du format 7 ([MOT-30]).
-  'derive-saturation': (champ, valeur) => `${champ} : ${valeur}. Saisissez un décalage de saturation entre −1 et 1.`,
-  'derive-clarte': (champ, valeur) => `${champ} : ${valeur}. Saisissez un décalage de luminosité entre −0,15 et 0,15.`,
+  'derive-saturation': (champ, valeur) => `${champ} : ${valeur}. Saisissez un décalage de saturation entre ${borne(-BORNES_DU_COLOR_SHIFT.saturation, 'fr')} et ${borne(BORNES_DU_COLOR_SHIFT.saturation, 'fr')}.`,
+  'derive-clarte': (champ, valeur) => `${champ} : ${valeur}. Saisissez un décalage de luminosité entre ${borne(-BORNES_DU_COLOR_SHIFT.clarte, 'fr', { decimales: 2 })} et ${borne(BORNES_DU_COLOR_SHIFT.clarte, 'fr', { decimales: 2 })}.`,
   'derive-nulle': (champ) => `${champ} : deux décalages à zéro. Retirez ce champ du fichier.`,
   'origine-inconnue': (champ, valeur) => `${champ} : origine « ${valeur} » inconnue. Faites corriger ce champ dans le fichier.`,
   'identifiant-forme': (champ, valeur) => `Identifiant « ${valeur} » invalide. Utilisez p- suivi de huit caractères parmi 0–9 et a–f.`,
@@ -1326,8 +1328,8 @@ const REFUS: Record<RegleRecette, (champ: string, valeur: string) => string> = {
   'base-inconnue': (champ, valeur) => `${champ} : « ${valeur} » invalide. Indiquez soft ou vivid, ou retirez le champ pour le choix automatique.`,
   'crans-emplois': (champ, valeur) => `Ajoutez la nuance ${valeur}, nécessaire aux usages et aux contrastes.`,
   // N101 : les quatre règles du format 3 (W6.3, W7.2).
-  'crans-libres-nombre': (champ, valeur) => `${champ} : ${valeur} nuances. Choisissez un nombre entre 4 et 13.`,
-  'crans-libres-numeros': (champ, valeur) => `${champ} : « ${valeur} » n’est pas accepté. Utilisez un multiple de 50 entre 50 et 1050, plus grand que le numéro précédent.`,
+  'crans-libres-nombre': (champ, valeur) => `${champ} : ${valeur} nuances. Choisissez un nombre entre ${BORNES_DES_CRANS_LIBRES.nombre[0]} et ${BORNES_DES_CRANS_LIBRES.nombre[1]}.`,
+  'crans-libres-numeros': (champ, valeur) => `${champ} : « ${valeur} » n’est pas accepté. Utilisez un multiple de ${BORNES_DES_CRANS_LIBRES.pas} entre ${BORNES_DES_CRANS_LIBRES.premier} et ${BORNES_DES_CRANS_LIBRES.dernier}, plus grand que le numéro précédent.`,
   'base-libre': (champ) => `${champ} : sans effet sur une palette libre. Retirez ce champ du fichier.`,
   'originale-identique': (champ) => `${champ} : identique à la référence. Retirez ce champ du fichier.`,
   // Les quatre règles du format 4 ([ENT-14], [MOT-28], [PLA-28]).
@@ -1336,7 +1338,7 @@ const REFUS: Record<RegleRecette, (champ: string, valeur: string) => string> = {
   'fonds-sombres-bornes': (champ, valeur) => `${champ} : ${valeur}. Saisissez une intensité entre 0 et 1.`,
   'contenu-sans-theme': (champ) => `${champ} : gardez au moins un thème, Light ou Dark.`,
   // Les huit règles du format 5 (Z10.5, N141).
-  'reglages-bornes': (champ, valeur) => `${champ} : « ${valeur} » sort des bornes. La teinte va de −30° à +30°, la luminosité de −0,10 à +0,10, la saturation de 0 à 1.`,
+  'reglages-bornes': (champ, valeur) => `${champ} : « ${valeur} » sort des bornes. La teinte va de ${borne(-BORNES_DES_REGLAGES.teinte, 'fr')}° à ${borne(BORNES_DES_REGLAGES.teinte, 'fr', { signe: true })}°, la luminosité de ${borne(BORNES_DES_REGLAGES.clarte.bas, 'fr', { decimales: 2 })} à ${borne(BORNES_DES_REGLAGES.clarte.haut, 'fr', { decimales: 2, signe: true })}, la saturation de 0 à 1.`,
   'reglage-nul': (champ) => `${champ} : réglage à zéro. Retirez ce champ du fichier.`,
   'reglages-intensites': (champ) => `${champ} : incompatible avec le nombre d’intensités. Retirez ce champ du fichier.`,
   'porteur-base': (champ) => `${champ} : profil déjà défini par base. Retirez ce champ du fichier.`,
@@ -1834,7 +1836,7 @@ export function verdictDuTheme(manquees: number): string {
 
 /** La légende des grilles, en une ligne ([PLA-16], N099). */
 export function legendeDesContrastes(seuils: Recette['seuils']): string {
-  return `Ligne : fond · colonne : texte · gras dès ${seuilEcrit(seuils.texte)}:1 · maigre dès ${seuilEcrit(seuils.nonTexte)}:1 · effacé en dessous · AA dès ${ecrireSeuil(SEUILS_PAR_USAGE.texte)} · AAA dès ${ecrireSeuil(SEUIL_TEXTE_AAA)}`;
+  return `Ligne : fond · colonne : texte · gras dès ${seuilEcrit(seuils.texte)}:1 · maigre dès ${seuilEcrit(seuils.nonTexte)}:1 · effacé en dessous · AA dès ${seuil(SEUILS_PAR_USAGE.texte, 'fr')} · AAA dès ${seuil(SEUIL_TEXTE_AAA, 'fr')}`;
 }
 
 /** Les libellés de l'onglet Gestion ([UI-24] à [UI-29]). */
@@ -2191,13 +2193,13 @@ export function collectionDisparue(palette: string): Constat {
   };
 }
 
-/** Figma a refusé un mode Light ou Dark ([VAR-10]). */
-export function modesRefuses(palette: string, message: string): ConstatIllustre {
+/** Figma a refusé un mode Light ou Dark ([VAR-10]) ; `restes` nomme ce que le plugin n'a pas pu défaire. */
+export function modesRefuses(palette: string, message: string, restes: readonly ResteNomme[] = []): ConstatIllustre {
   return {
     ou: `Tokens non écrits : ${palette}`,
     titre: 'Tokens non écrits',
     objets: [paletteCitee(palette)],
-    quoi: 'Figma a refusé d’ajouter un mode Light ou Dark à la collection.',
+    quoi: `Figma a refusé d’ajouter un mode Light ou Dark à la collection.${restes.length === 0 ? '' : ` Certains changements n’ont pas pu être annulés. ${resteChange(restes)}`}`,
     geste: 'Choisissez « Dans le chemin » dans la destination des tokens, ou une collection qui porte déjà ces deux modes.',
     detail: `Détail de l’erreur : ${message}`,
   };

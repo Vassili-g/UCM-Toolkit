@@ -28,7 +28,7 @@ function monter(groupes: Bilan['groupes']) {
   const contenu = document.createElement('div');
   const coquille = {
     frontiere: { generation: () => 1, analyser: () => 1, annulerLeDernier: () => 1, lignes: () => null, selection: () => null, appliquer: () => 2 },
-    panneaux: { aAppliquer: { contenu } }, tokens: { poserLesGestes() {} }, filtre: () => null, enleverLeFiltre() {}, poserLeCompteDesCorrections() {},
+    panneaux: { aAppliquer: { contenu } }, tokens: { poserLesGestes() {} }, filtre: () => null, enleverLeFiltre() {},
     abonner: (fonction: (message: MessageAAfficher) => void) => { ecouteur = fonction; return () => {}; },
     surCarteDemandee() {}, surChangement() {}, etat: () => ({ onglet: 'a-appliquer', carteDemandee: null, bilan: null }),
     lierLesRenommages: (lie: PontDesRenommages) => { pont = lie; },

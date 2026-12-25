@@ -77,6 +77,15 @@ const ROLES: readonly (readonly [Role, string, RegExp])[] = [
   ['info', libelleDuRegistre(REGISTRE_STATUTS, 'info'), /sky|blue|cyan|info|bleu|azure/i],
 ];
 
+/** L'icône d'Alerte de chaque statut du banc. */
+const ICONE_DU_ROLE: { readonly [R in Role]?: Statut } = { success: 'succes', warning: 'alerte', danger: 'alerte', info: 'info' };
+
+/** L'icône qui va avec le nom d'une palette, d'après les teintes de `ROLES`. Un nom sans statut prend l'icône d'information. */
+function statutDeLaPalette(nom: string): Statut {
+  const role = ROLES.find(([id, , motif]) => ICONE_DU_ROLE[id] !== undefined && motif.test(nom));
+  return role ? ICONE_DU_ROLE[role[0]]! : 'info';
+}
+
 type ProfilAffiche = (typeof PROFILS)[number];
 
 interface Etat {
@@ -352,7 +361,7 @@ function panneauDeComposants(jeu: Jeu): string {
   const neutre = neutreDuMode(jeu.mode);
   const page = jeu.page;
   const carte = jeu.carte;
-  const statut: Statut = /green|grass|success|vert|emerald|lime/i.test(jeu.palette.nom) ? 'succes' : /red|poppy|danger|amber|orange|warning|sun|yellow/i.test(jeu.palette.nom) ? 'alerte' : 'info';
+  const statut = statutDeLaPalette(jeu.palette.nom);
   const vivid = jeu.intensite === 'soft' ? jeuDuModele(modele, jeu.palette.rang, 'vivid', jeu.mode) : undefined;
   return `<div class="panneau" style="background:${page.hexa};color:${neutre.principal.hexa}">
     <div class="titre-panneau">${nomDuMode(jeu.mode)} · ${nomDeLIntensite(jeu.intensite)}</div>
@@ -400,15 +409,15 @@ function ecran(mode: Mode): string {
   const page = marque.page;
   const carte = marque.carte;
   const subtil = neutre.secondaire ?? neutre.principal;
-  const statuts: readonly (readonly [Role, string, string, Statut])[] = [
-    ['success', 'Virement envoyé', 'Le bénéficiaire le recevra demain.', 'succes'],
-    ['warning', 'Plafond presque atteint', 'Il reste 120 € ce mois-ci.', 'alerte'],
-    ['danger', 'Paiement refusé', 'La carte a expiré le 30 septembre.', 'alerte'],
-    ['info', 'Nouveau relevé', 'Votre relevé d’octobre est disponible.', 'info'],
+  const statuts: readonly (readonly [Role, string, string])[] = [
+    ['success', 'Virement envoyé', 'Le bénéficiaire le recevra demain.'],
+    ['warning', 'Plafond presque atteint', 'Il reste 120 € ce mois-ci.'],
+    ['danger', 'Paiement refusé', 'La carte a expiré le 30 septembre.'],
+    ['info', 'Nouveau relevé', 'Votre relevé d’octobre est disponible.'],
   ];
-  const alertes = statuts.map(([role, titre, texte, icone]) => {
+  const alertes = statuts.map(([role, titre, texte]) => {
     const jeu = jeuDuRole(role, mode);
-    return jeu ? alerte(jeu, 'filled', titre, texte, icone, { action: etat.action }) : '';
+    return jeu ? alerte(jeu, 'filled', titre, texte, ICONE_DU_ROLE[role] ?? 'info', { action: etat.action }) : '';
   }).join('');
   const lignes = [['Loyer', '−950,00 €', 'success', 'Payé'], ['Abonnement', '−12,99 €', 'warning', 'En attente'], ['Remboursement', '+45,00 €', 'info', 'Reçu'], ['Achat en ligne', '−89,90 €', 'danger', 'Refusé']] as const;
   const tableau = lignes.map(([libelle, montant, role, etiquette]) => {

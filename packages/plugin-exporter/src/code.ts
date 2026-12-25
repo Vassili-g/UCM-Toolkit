@@ -8,10 +8,10 @@ import { pointsGardesDuMoteur } from './pointsGardes';
 import type { PointsDuMoteur } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
 import { componentOwner, IndexModifie, oublierLaPage, pageDe } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { MARQUEUR_A_COMPLETER } from '@ucm-kit/core/referentiel';
-import { extractRules, hasUsableRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
+import { conteneurSansAttendre, extractRules, hasUsableRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ExtractedRules, ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { estUnePieceInterne } from 'ucm-plugin-socle/src/composant/contract/imbriques';
-import { ETAPES_DE_L_ANALYSE, analyserLeComposant, getSelectedComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+import { ETAPES_DE_L_ANALYSE, analyserLeComposant, getSelectedComponent, refusDuComposantSupprime } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import type { ResultatDAnalyse } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import { creerInventairesDeLaDemande, type InventairesDeLaDemande } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
 import { refusDePieceSeule } from 'ucm-plugin-socle/src/composant/contract/refusDePublication';
@@ -66,7 +66,7 @@ import { ErreurDeDescription, ErreurDeForge } from './forges/forge';
 import { forgeDe } from './forges';
 import { TERMES } from './forges/termes';
 import type { TermesDeForge } from './forges/termes';
-import { verdictDePrevol } from './prevol';
+import { ordreDesTokens, verdictDePrevol } from './prevol';
 import { exigenceDeSceau, signatureDuDessin, signatureDUneVariante, enteteDuDessin, maitresLocauxDe, jugementTransmis, texteDuRefus, verdictDuComposant } from './sceau';
 import { ceder } from './cession';
 import { cadencerLAvancement } from 'ucm-plugin-socle/src/cadenceDeLAvancement';
@@ -103,6 +103,7 @@ import {
   COMPOSANT_PLUS_SELECTIONNE,
   OPERATION_DEJA_EN_COURS,
   REGLES_DEJA_POSEES,
+  CIBLE_DES_REGLES_CHANGEE,
   TEXTES_DE_REPLI,
   TOKENS_DESACTIVES,
 } from './connexion';
@@ -784,7 +785,6 @@ type AnalyseGardee = {
   warnings: string[];
   moteur?: PointsDuMoteur;
   succes: string;
-  avertissements: number;
   /** Les chiffres de la carte, comptés une fois sur le contrat terminé. */
   chiffres?: Pick<ResumeDuComposant, 'variants' | 'tokens' | 'pieces'>;
   /** La clé lue au pré-vol : une publication vers une autre destination est refusée. */
@@ -1261,11 +1261,11 @@ function postVerdict(
   analyse: AnalyseGardee,
   code: CodeVerdict,
   provenance: Provenance,
-  precision: Omit<Parameters<typeof verdictDePrevol>[0], 'code' | 'genre' | 'avertissements'> = {},
+  precision: Omit<Parameters<typeof verdictDePrevol>[0], 'code' | 'genre'> = {},
 ): void {
   versUi({
     type: 'verdict',
-    ...verdictDePrevol({ code, genre: analyse.kind, avertissements: analyse.avertissements, ...precision }),
+    ...verdictDePrevol({ code, genre: analyse.kind, ...precision }),
     ...provenance,
   });
 }
@@ -1327,6 +1327,7 @@ async function analyserComposant(
   // La signature se lit avant l'analyse : une retouche faite pendant l'analyse la rend différente à la relecture suivante.
   let lue: DessinLu | undefined;
   await analyser(TEXTES.composant.analyse, 'Contrat généré', 'component', operation, async (annoncer, options) => {
+    refusDuComposantSupprime(sujet.composant);
     const inventaires = creerInventairesDeLaDemande();
     etape('signature');
     // Le message part pendant l'attente des maîtres.
@@ -1350,6 +1351,7 @@ async function analyserComposant(
     sujetLu.catch(() => undefined);
     lue = await signature;
     verifierAnnulation();
+    refusDuComposantSupprime(sujet.composant);
     dessinAffiche = lue;
     retenirLaSelection();
     etape('sujet');
@@ -1427,7 +1429,6 @@ async function analyser(
       warnings: result.warnings ?? [],
       ...(result.moteur ? { moteur: result.moteur } : {}),
       succes,
-      avertissements: 0,
       destination: provenance.destination,
       ...(composantId ? { composantId } : {}),
       ...(composant ? { noeud: composant, dessin: dessin?.() } : {}),
@@ -1477,7 +1478,7 @@ async function analyser(
     postResumeComposant(analyse, provenance, lecture.path, lecture.tokens ? [
       { cle: 'variables', etat: lecture.refus ? 'bloquant' : 'tenu', ...(lecture.refus ? { texte: lecture.refus, chemins: lecture.variablesAbsentes } : {}) },
       { cle: 'tokens', etat: lecture.tokens === 'fusionnes' ? 'tenu' : 'verifier',
-        ...(lecture.tokens !== 'fusionnes' ? { titre: TEXTES.tokens.nonFusionnes, texte: TEXTES.tokens.fusionnerTokens } : {}) },
+        ...(lecture.tokens !== 'fusionnes' ? ordreDesTokens(lecture.tokens, forge!.termes.demande) ?? {} : {}) },
     ] : [], nomDuDepot(validation.config.projet));
 
     if (lecture.refus) {
@@ -1995,6 +1996,15 @@ async function creerRegles(operation: number): Promise<void> {
     if (cibles.length === 0) {
       postStatus('info', REGLES_DEJA_POSEES, provenance);
       return;
+    }
+    // L'analyse et la lecture des pages durent : un composant a pu recevoir son bloc, changer de nom ou disparaître pendant ce temps.
+    for (const cible of cibles) {
+      const nom = cible.composant.name;
+      cible.valider = () => {
+        const { composant: vise } = cible;
+        const pageDuBloc = vise.removed ? null : pageDe(vise);
+        if (vise.removed || vise.name !== nom || (pageDuBloc && conteneurSansAttendre(vise, pageDuBloc))) throw new Error(CIBLE_DES_REGLES_CHANGEE);
+      };
     }
     const resultat = await creerLesReglesEnUnGeste(cibles, annoncer);
     // Le conteneur posé déclare le composant comme dépendance UCM. La page

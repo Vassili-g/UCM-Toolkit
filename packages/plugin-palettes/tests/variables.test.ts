@@ -438,6 +438,30 @@ test('[VAR-10] un mode que Figma refuse arrête la palette avec le message de Fi
   assert.equal(lireLeSuiviRange(figma.root).palettes[GRIS.id], undefined);
 });
 
+test('[VAR-10] un mode refusé rend le fichier tel qu’il était : ni collection laissée, ni mode renommé, ni destination changée', async () => {
+  const neuf = fichier();
+  neuf.limiteDeModes = 1;
+  poserLaDestination(neuf, { collection: { nom: 'primitives' }, groupe: 'color', themes: 'modes' });
+  const destination = lireLeSuiviRange(neuf.root).destination;
+  assert.deepEqual((await ecrire(neuf, [GRIS, BLEU])).map(({ issue }) => issue), ['modes-refuses', 'modes-refuses']);
+  assert.equal(neuf.collections.size, 0);
+  assert.deepEqual(lireLeSuiviRange(neuf.root).destination, destination);
+
+  const existante = fichier();
+  const collection = existante.variables.createVariableCollection('Brand');
+  existante.limiteDeModes = 1;
+  poserLaDestination(existante, { collection: { id: collection.id }, groupe: 'color', themes: 'modes' });
+  assert.equal((await ecrire(existante, [GRIS]))[0].issue, 'modes-refuses');
+  assert.deepEqual(collection.modes.map((mode) => mode.name), ['Mode 1']);
+
+  const retenue = fichier();
+  retenue.limiteDeModes = 1;
+  retenue.retraitsRefuses = true;
+  poserLaDestination(retenue, { collection: { nom: 'primitives' }, groupe: 'color', themes: 'modes' });
+  const [issue] = await ecrire(retenue, [GRIS]);
+  assert.deepEqual(issue.issue === 'modes-refuses' && issue.restes?.map(({ reste }) => reste), ['collection-creee']);
+});
+
 test('[VAR-10] thèmes dans le chemin, collection à deux modes : la même valeur s’écrit dans tous les modes', async () => {
   const figma = fichier();
   const collection = figma.variables.createVariableCollection('Brand');

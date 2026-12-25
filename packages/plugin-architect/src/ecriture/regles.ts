@@ -31,7 +31,7 @@
 import { lireLesReglesDUsage } from './configuration';
 import type { Correction } from '@ucm-kit/core/controles';
 import { CALQUES_DU_KIT_DE_REGLES, TAGS_DES_REGLES, nomCompacte, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
-import { extractRules, orphelinsDeLaPage, porteLeNom, rulesContainerOwner } from 'ucm-plugin-socle/src/composant/contract/extractRules';
+import { conteneurSansAttendre, extractRules, orphelinsDeLaPage } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import { analyserLeComposant } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
@@ -126,7 +126,7 @@ const PORT_DE_FIGMA: PortDEcritureDesRegles = {
   // Le critère est celui d'`extractRules` : le calque de nom, dans l'ordre des
   // instances de la page, donc la première instance qu'il lit.
   async conteneur(composant) {
-    return conteneurSansAttendre(composant);
+    return conteneurSansAttendre(composant, pageDe(composant));
   },
   resoudre: resoudreLesSources,
   creer: creerLesRegles,
@@ -142,27 +142,13 @@ const PORT_DE_FIGMA: PortDEcritureDesRegles = {
     return nommerLeConteneur(orphelins[0], composant.name, () => {
       valider?.();
       const courants = orphelinsDeLaPage(pageDe(composant));
-      if (courants.length !== 1 || courants[0].id !== orphelins[0].id || conteneurSansAttendre(composant)) throw new Error('objet-change');
+      if (courants.length !== 1 || courants[0].id !== orphelins[0].id || conteneurSansAttendre(composant, pageDe(composant))) throw new Error('objet-change');
     });
   },
 };
 
 function architectureUcmDeFigma(): boolean {
   return documentEnUcmComplet(figma.root) || lireLesReglesDUsage(figma);
-}
-
-/** Même propriétaire que la lecture des règles, sans lecture asynchrone avant la pose. */
-function conteneurSansAttendre(composant: Composant): InstanceNode | null {
-  const page = pageDe(composant);
-  const porteurs = new Set<string>();
-  for (const texte of page.findAll((node) => node.type === 'TEXT')) {
-    if (!porteLeNom(texte, CALQUES_DU_KIT_DE_REGLES.nomDuComposant)) continue;
-    for (let parent = texte.parent; parent && parent !== page; parent = parent.parent) {
-      if (parent.type === 'INSTANCE') porteurs.add(parent.id);
-    }
-  }
-  return page.findAll((node) => node.type === 'INSTANCE').find((node) =>
-    porteurs.has(node.id) && rulesContainerOwner(node as InstanceNode) === nomCompacte(composant.name)) as InstanceNode | undefined ?? null;
 }
 
 function estUcm(port: PortDEcritureDesRegles): boolean {
@@ -297,7 +283,7 @@ export async function ecrireLesRegles(
         cible.valider = () => {
           valider();
           const changement = relireSansAttendre(cible.composant, nomCible, port)
-            ?? (cible.composant.parent && conteneurSansAttendre(cible.composant) ? 'objet-change' : null);
+            ?? (cible.composant.parent && conteneurSansAttendre(cible.composant, pageDe(cible.composant)) ? 'objet-change' : null);
           if (cible.composant !== composant && changement === 'objet-change') { ecartees.add(cible); return false; }
           refusFinal = changement;
           if (refusFinal) throw new Error(refusFinal);
@@ -348,7 +334,7 @@ export async function blocsDeReglesDe(composants: readonly string[]): Promise<st
     const composant = await PORT_DE_FIGMA.composant(id);
     if (!composant) continue;
     await pageDe(composant).loadAsync();
-    const bloc = conteneurSansAttendre(composant);
+    const bloc = conteneurSansAttendre(composant, pageDe(composant));
     if (bloc) blocs.push(bloc.id);
   }
   return blocs;
@@ -392,7 +378,7 @@ async function ajouterAuComposant(
       const manquantes = reglesManquantes(fusionner(retenus), presentes);
       const resultat = await port.ajouter(conteneur, manquantes, sources, annoncer, () => {
         refusFinal = relireSansAttendre(composant, nom, port);
-        if (!refusFinal && composant.parent && conteneurSansAttendre(composant)?.id !== conteneur.id) refusFinal = 'objet-change';
+        if (!refusFinal && composant.parent && conteneurSansAttendre(composant, pageDe(composant))?.id !== conteneur.id) refusFinal = 'objet-change';
         if (refusFinal) throw new Error(refusFinal);
       });
       // Un double de test ne rend rien : le modèle demandé donne alors le nombre.

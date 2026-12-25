@@ -13,13 +13,7 @@ import type { Application } from '../application';
 import { TEXTES } from '../textes';
 import { couleurCss } from '../valeurs';
 import { NOMS_LISTES_AU_PLUS, modeleDeLaFiche, type FicheDeVariable } from './modele';
-
-function el<K extends keyof HTMLElementTagNameMap>(balise: K, classe = '', texte = ''): HTMLElementTagNameMap[K] {
-  const element = document.createElement(balise);
-  if (classe !== '') element.className = classe;
-  if (texte !== '') element.textContent = texte;
-  return element;
-}
+import { el } from '../dom';
 
 function lien(libelle: string, auClic: () => void): HTMLButtonElement {
   const bouton = el('button', '', libelle);

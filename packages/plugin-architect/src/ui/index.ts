@@ -161,7 +161,8 @@ const noms: Noms = {
   },
   rampe: (palette) => rampeDeLaPalette(etat.index, palette),
   modesDe(nom) {
-    const collection = [...(etat.index?.collections.values() ?? [])].find((candidate) => candidate.nom === nom.split('/')[0]);
+    // Le nom d'une collection peut contenir « / » : la plus longue qui commence le nom entier est la sienne.
+    const [collection] = [...(etat.index?.collections.values() ?? [])].filter((candidate) => nom.startsWith(`${candidate.nom}/`)).sort((a, b) => b.nom.length - a.nom.length);
     return collection ? collection.modes.length : null;
   },
 };

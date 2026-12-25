@@ -184,14 +184,14 @@ test("une apostrophe de texte ne masque pas les références qui suivent", () =>
   assert.match(relus["a.tsx"], /"var\(--a-b\)"/);
 });
 
-test("G12 : ucm --help liste la commande, et ucm tokens sans sous-commande nomme css et references", () => {
+test("G12 : ucm --help liste la commande, et ucm tokens sans sous-commande nomme css, references et sorties", () => {
   const lignes = [];
   executer(["--help"], { ecrire: (t) => lignes.push(t) });
   assert.match(lignes.join("\n"), /ucm tokens references\s+remplace/);
   assert.match(lignes.join("\n"), /ucm tokens references \[--verifier\] <fichiers…>/);
   const alertes = [];
   assert.equal(executer(["tokens"], { racine: tmpdir(), ecrire: () => {}, alerter: (t) => alertes.push(t) }), 2);
-  assert.match(alertes.join("\n"), /css ou references/);
+  assert.match(alertes.join("\n"), /css, references ou sorties/);
 });
 
 for (const extension of ["css", "scss", "less"]) {

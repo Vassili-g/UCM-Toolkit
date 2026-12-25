@@ -17,7 +17,7 @@ import { natureDe } from '../../composant';
 import { lireLaMentionDuLayer } from '../../mentionsDesConstats';
 import type { Constat, Correction } from '../../messages/commun';
 import { layersASelectionner, morceauxAvecMentions, phraseAplatie, type MorceauDeTexte, type ContexteDAFaire } from '../ignores/modele';
-import { mentionDesVariants, mentionDesModes, mentionDUneVariante, mentionDuLayerNomme } from '../mentions';
+import { mentionDesVariants, mentionDuModeNomme, mentionDUneVariante, mentionDuLayerNomme } from '../mentions';
 import { citationDeMention } from '../textes/commun';
 import { TEXTES } from '../textes';
 import { pairesDuNom, type MorceauDeLieu, type PaireDeVariant } from '../composant/variants';
@@ -377,7 +377,8 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
   } else if (genre === 'alias') {
     const variable = texte(faitsPremiers.variable);
     phrase = [...(variable === null ? [T.lierLeComposant(contexte.composant)] : morceauxCites(T.lier(variable))), { chemin: premiere.apres }];
-    const mention = mentionDesModes(texte(faitsPremiers.mode));
+    const mode = texte(faitsPremiers.mode);
+    const mention = mode === null ? null : mentionDuModeNomme(mode);
     meta = mention === null ? [] : [T.enLeMode, { mention }];
   } else if (layerCite !== null) {
     // Le layer se cite par sa mention, dans la phrase : la ligne grise ne le répète pas.

@@ -730,7 +730,7 @@ test("ucm tokens passe par l'aiguillage, et l'aide nomme la commande", () => {
   const alertes = [];
   const lignes = [];
   assert.equal(executer(["tokens"], { racine: tmpdir(), ecrire: (texte) => lignes.push(texte), alerter: (texte) => alertes.push(texte) }), 2);
-  assert.match(alertes.join("\n"), /ucm tokens attend une sous-commande : css/);
+  assert.match(alertes.join("\n"), /ucm tokens attend une sous-commande : css, references ou sorties\./);
 
   executer(["--help"], { ecrire: (texte) => lignes.push(texte) });
   assert.match(lignes.join("\n"), /ucm tokens css --out <fichier>/);

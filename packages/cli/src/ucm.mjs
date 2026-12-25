@@ -21,7 +21,7 @@ import { iconesDuRepository, rendreIcones } from "./icons.mjs";
 import { FORGES, init, lireArgumentsInit, rendreInit } from "./init.mjs";
 import { rapportGithub } from "./rapport-github.mjs";
 import { rapportGitlab } from "./rapport-gitlab.mjs";
-import { USAGE_TOKENS, tokensCss } from "./tokens-css.mjs";
+import { SOUS_COMMANDES_ATTENDUES, SOUS_COMMANDES_TOKENS, USAGE_TOKENS, tokensCss } from "./tokens-css.mjs";
 import { tokensReferences } from "./tokens-references.mjs";
 import { tokensSorties } from "./tokens-sorties.mjs";
 
@@ -258,8 +258,8 @@ function executerCommande(arguments_, {
   }
 
   if (commande === "tokens") {
-    if (arguments_[1] !== undefined && arguments_[1] !== "css" && arguments_[1] !== "references" && arguments_[1] !== "sorties") {
-      (sorties.alerter ?? console.error)(`Sous-commande inconnue : ${arguments_[1]}. ucm tokens attend css, references ou sorties.
+    if (arguments_[1] !== undefined && !SOUS_COMMANDES_TOKENS.includes(arguments_[1])) {
+      (sorties.alerter ?? console.error)(`Sous-commande inconnue : ${arguments_[1]}. ${SOUS_COMMANDES_ATTENDUES}
 
 ${USAGE_TOKENS}`);
       return 2;

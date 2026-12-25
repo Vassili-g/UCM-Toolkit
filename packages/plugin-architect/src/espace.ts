@@ -3,8 +3,8 @@
  * la copie hexadécimale. La conversion est celle d'UCM Palettes (`p3VersRgb8`
  * de `ucm-couleur`) : elle arrondit à 8 bits et borne ce qui sort du gamut sRGB.
  *
- * Hors du noyau, qui n'importe pas `ucm-couleur` : `copie.ts` reçoit la
- * fonction `versSrgb` par ses options.
+ * Seul fichier par lequel le noyau (`modele.ts`) atteint `ucm-couleur` ; la
+ * copie reçoit `versSrgb` par ses options.
  */
 import { p3VersRgb8, rgb8VersP3 } from 'ucm-couleur';
 

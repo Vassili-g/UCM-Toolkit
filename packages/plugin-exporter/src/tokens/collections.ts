@@ -3,7 +3,7 @@ import { cheminCitable, joinTokenPath, normalizeName, prefixeDeCollection } from
 import { indexVariables } from 'ucm-plugin-socle/src/composant/variables';
 import { cleDeBibliotheque } from 'ucm-plugin-socle/src/identifiantsDeLibrary';
 import {
-  aliasCites, axesDesCollections, commeExtension, ecarterLesEasingsSansCourbe,
+  aliasCites, axesDesCollections, cheminRelatif, commeExtension, ecarterLesEasingsSansCourbe,
   estUneExtension, parcourirLesChaines, releverLesAliasesManquants, variablesDeLibraryAtteintes, versionPrincipale,
 } from './exportTokens';
 import type { LectureDesVariables } from './exportTokens';
@@ -84,9 +84,7 @@ function librariesParCle(lecture: LectureDesVariables, atteintesDe: (cle: string
 
 function dossierDe(variable: Variable, collection: VariableCollection): Pick<DossierDeCollection, 'segment' | 'nom'> | undefined {
   const prefixe = prefixeDeCollection(collection.name);
-  const chemin = joinTokenPath(collection.name, variable.name);
-  const relatif = prefixe && chemin.startsWith(`${prefixe}.`) ? chemin.slice(prefixe.length + 1) : chemin;
-  const segments = relatif.split('.');
+  const segments = cheminRelatif(variable, collection).split('.');
   if (segments.length < 2) return undefined;
   const nomNormalise = cheminCitable(normalizeName(variable.name));
   let sauter = prefixe && nomNormalise.startsWith(`${prefixe}.`) ? prefixe.split('.').length : 0;

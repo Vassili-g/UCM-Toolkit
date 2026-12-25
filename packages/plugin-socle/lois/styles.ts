@@ -73,6 +73,10 @@ export function classesPosees({ source, valeursDeGabarit }: EntreesLoiDesStyles)
   for (const affectation of source.matchAll(/className = '([^']+)'/g)) {
     for (const classe of affectation[1].split(/\s+/)) posees.add(classe);
   }
+  // `el(balise, classe, texte)`, la fabrique d'éléments d'Architect.
+  for (const fabrique of source.matchAll(/\bel\('[\w-]+', '([^']+)'/g)) {
+    for (const classe of fabrique[1].split(/\s+/)) posees.add(classe);
+  }
   // Un élément SVG n'a pas de `className` modifiable : il reçoit sa classe par
   // `setAttribute('class', …)` ou `classList.add(…)`, littéraux seulement.
   for (const attribut of source.matchAll(/setAttribute\('class', '([^']+)'\)/g)) {

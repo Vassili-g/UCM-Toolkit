@@ -19,7 +19,7 @@ export interface FeuilleAplatie {
   e?: string;
   h?: Record<string, string>;
   /**
-   * Ce que la liste des changements écrit à la place de la valeur, par mode : `@chemin` pour un alias, le nombre ou le mot pour
+   * Ce que la liste des changements écrit à la place de la valeur, par mode : `@chemin` pour un alias, `@@` pour un texte qui commence par « @ », le nombre ou le mot pour
    * une valeur simple. Absent d'un aplati rangé avant 6.2 et pour une valeur composée ; aucune comparaison ne le lit.
    */
   a?: Record<string, string>;
@@ -92,6 +92,8 @@ function lectureDeLaValeur(valeur: unknown): string | undefined {
   const reference = cheminDeReference(valeur);
   let lecture: string | undefined;
   if (reference !== null) lecture = `@${reference}`;
+  // Un texte qui commence par « @ » double ce signe : la bande le lirait sinon comme un alias.
+  else if (typeof valeur === 'string' && valeur.startsWith('@')) lecture = `@${valeur}`;
   else if (typeof valeur === 'number' || typeof valeur === 'boolean' || typeof valeur === 'string') lecture = String(valeur);
   else if (valeur !== null && typeof valeur === 'object' && 'value' in valeur && 'unit' in valeur) {
     const { value, unit } = valeur as { value: unknown; unit: unknown };

@@ -69,8 +69,6 @@ export interface Coquille {
   fermerLaConfiguration(): void;
   /** Le filtre de l'arbre, `null` quand aucune collection ne filtre. */
   filtre(): FiltreDeCollection | null;
-  /** Sans effet : l'onglet Constats compte des cartes, que le filtre de l'arbre ne change pas. */
-  poserLeCompteDesCorrections(nombre: number | null): void;
   poserLeFiltre(filtre: FiltreDeCollection | null): void;
   /** Le geste de la croix de la puce du filtre, sans effet quand l'hôte ne l'a pas branché. */
   enleverLeFiltre(): void;
@@ -315,7 +313,6 @@ export function creerCoquille(app: HTMLElement, envoyer: (message: UiMessage) =>
       alerteDePreparation.hidden = alerte === null;
     },
     filtre: () => filtre,
-    poserLeCompteDesCorrections() {},
     poserLeCompteDesReglesRecues(nombre) {
       if (nombre === reglesRecues) return;
       reglesRecues = nombre;

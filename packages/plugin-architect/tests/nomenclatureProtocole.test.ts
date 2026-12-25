@@ -1036,3 +1036,34 @@ test('deux collections répondues vers la même collection UCM : aucune n’est 
   const lesDeux = proposes.filter((ancien) => bloques.includes(ancien));
   assert.deepEqual(lesDeux, [], `proposées : ${JSON.stringify(proposes)} ; bloquées : ${JSON.stringify(bilan.bloques)}`);
 });
+
+const MOTS_SANS_REGLE = ['quux', 'blorp', 'frobz', 'snark', 'glimt', 'trubb', 'vexil', 'plonk', 'dreek', 'skibb', 'wumpf', 'yarkz', 'zintl', 'corbx', 'flimp', 'grokk'];
+
+/** Des clés « plus tard » qui ne désignent aucune question détectée ne font pas dépasser dix questions affichées. */
+function fichierAuxNombreusesQuestions() {
+  const variables: [string, string, string][] = [];
+  let n = 0;
+  for (const mot of MOTS_SANS_REGLE) {
+    for (const nom of [`tile/${mot}/fill`, `tile/${mot}/fg`, `tile/${mot}ed/text`, `tile/${mot}ed/line`]) variables.push([`v${++n}`, nom, 'c']);
+  }
+  return banc({ collections: [['c', 'components']], variables });
+}
+
+test('témoin : sans clé plus-tard, au plus dix questions sont affichées et le fichier en a davantage', async () => {
+  const b = fichierAuxNombreusesQuestions();
+  await b.envoyer({ type: 'noms-analyser' });
+  await b.envoyer({ type: 'regle', geste: { type: 'ecriture', ecriture: { groupes: minusculesTirets, variables: minusculesTirets } } });
+  const bilan = b.dernierBilan();
+  assert.equal(bilan.questions.length, 10, `questions : ${bilan.questions.length}, autres pistes : ${bilan.autresPistes}`);
+});
+
+test('quinze clés plus-tard périmées ne font pas afficher plus de dix questions', async () => {
+  const b = fichierAuxNombreusesQuestions();
+  await b.envoyer({ type: 'noms-analyser' });
+  await b.envoyer({ type: 'regle', geste: { type: 'ecriture', ecriture: { groupes: minusculesTirets, variables: minusculesTirets } } });
+  for (let i = 0; i < 15; i++) b.stock.set(`plus-tard:paire:absent${i}|absentes${i}`, JSON.stringify({ version: 1 }));
+  await b.envoyer({ type: 'noms-analyser' });
+  const bilan = b.dernierBilan();
+  assert.deepEqual(bilan.plusTard, [], 'aucune question détectée n’est mise de côté');
+  assert.ok(bilan.questions.length <= 10, `questions affichées : ${bilan.questions.length}`);
+});

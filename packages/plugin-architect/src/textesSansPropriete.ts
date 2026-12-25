@@ -25,6 +25,9 @@ import type { Constat, Correction, LayerLu, ReleveDeComposant } from '@ucm-kit/c
 export const REPONSE_MODIFIABLE = 'modifiable';
 export const REPONSE_FIXE = 'fixe';
 
+/** Le chemin dans un identifiant : un « / » écrit dans un nom de calque s'échappe, pour ne pas se confondre avec un ancêtre. */
+const cheminDIdentifiant = (chemin: readonly string[]): string => chemin.map((nom) => nom.replace(/[\\/]/g, '\\$&')).join('/');
+
 /** Le calque est visible et aucun de ses ancêtres du variant ne le masque. */
 function seVoit(layer: LayerLu, parId: ReadonlyMap<string, LayerLu>): boolean {
   const vus = new Set<string>();
@@ -78,7 +81,7 @@ function textesDesInstances(proprietaires: ReturnType<typeof calquesPropresDuRel
     for (const { chemin, propriete, entrees } of groupes.values()) {
       if (exposeesOuInconnues.has(chemin.join('\u0000'))) continue;
       constats.push({
-        id: `C104:${identifiant}:${chemin.join('/')}:${propriete}`, code: 'C104', type: 'verifier', famille: 'typographie',
+        id: `C104:${identifiant}:${cheminDIdentifiant(chemin)}:${propriete}`, code: 'C104', type: 'verifier', famille: 'typographie',
         variants: [...new Set(entrees.map(({ variant }) => variant))], layers: entrees.map(({ layer }) => layer.id),
         faits: { proprietaire, calque: chemin[chemin.length - 1], chemin: chemin.join('/'), texte: entrees[0].valeur, proprieteDInstance: sansSuffixeDePropriete(propriete) },
         gardable: true,
@@ -129,7 +132,7 @@ export function controlerLesTextesSansPropriete(releve: ReleveDeComposant): Cons
         proprietaire: groupe.proprietaire, calque, chemin: groupe.chemin.join('/'), texte: contenus[0] ?? '',
         ...(complete ? {} : { lectureIncomplete: 1 }), ...(homonymes ? { homonymes: 1 } : {}), ...(textesDifferents ? { textesDifferents: 1 } : {}),
       };
-      const id = `C104:${groupe.identifiant}:${groupe.chemin.join('/')}`;
+      const id = `C104:${groupe.identifiant}:${cheminDIdentifiant(groupe.chemin)}`;
       const interrogeable = complete && !homonymes && !textesDifferents;
       const reponses = TEXTES_DES_CONSTATS.aFaireDuComposant.texteSansProprieteReponses;
       constats.push({

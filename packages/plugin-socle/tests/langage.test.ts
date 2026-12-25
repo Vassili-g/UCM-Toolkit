@@ -51,7 +51,7 @@ test('un chemin est gris, sa variable gris clair ; un terme désigné prend sa c
 });
 
 test('un segment qui arrive est vert, et cliquable quand il ouvre une carte', () => {
-  const chemin = noeud(creerChemin('Button/background/hover', { ajouts: ['background'], lien: true, survol: 'background' }));
+  const chemin = noeud(creerChemin('Button/background/hover', { ajouts: [1], lien: true, survol: 1 }));
   const [, , arrivee] = enfantsNoeuds(chemin);
   assert.deepEqual(classesDe(arrivee), ['ch-ajout', 'ch-lien', 'survol']);
 });

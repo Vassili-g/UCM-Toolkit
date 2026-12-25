@@ -353,3 +353,27 @@ test('un nom publié désigne sa variable', () => {
   cliquer(carte);
   assert.equal(etat.vue, null);
 });
+
+test('le refus de « Ajouter la règle » dit pourquoi au designer', () => {
+  const envois: DemandeDeNomenclature[] = [];
+  const coquille = creerCoquille(document.createElement('div'), (message) => envois.push(message as DemandeDeNomenclature), { poignee: false });
+  const aTrancher = monterATrancher(coquille, null);
+  const demande = coquille.frontiere.analyser();
+  coquille.frontiere.recevoir({ type: 'bilan', demande, bilan: { ...bilans.travail, generation: 1, questions: [], plusTard: [], autresPistes: 0 } });
+
+  aTrancher.poserLesReglesRecues([{ ancien: 'gap', nouveau: 'space', composant: 'Bouton', exemple: { ancien: 'button/gap', nouveau: 'button/space' } }]);
+  const contenu = comme(coquille.panneaux.aTrancher.contenu);
+  const ajouter = contenu.querySelectorAll('button').find((bouton) => bouton.textContent === TEXTES_DE_NOMS.reglesRecues.ajouter);
+  assert.ok(ajouter, 'la carte de la règle reçue porte « Ajouter la règle »');
+  ajouter.clic();
+
+  const geste = envois.filter((message) => message.type === 'regle').at(-1) as { demande: number } | undefined;
+  assert.ok(geste, 'le clic envoie un geste regle');
+  coquille.frontiere.recevoir({ type: 'refus', demande: geste.demande, conflits: [{ type: 'deja-remplace', remplace: 'gap', par: 'gutter' }] });
+
+  const rendu = contenu.querySelectorAll('button').find((bouton) => bouton.textContent === TEXTES_DE_NOMS.reglesRecues.ajouter);
+  assert.ok(rendu && !rendu.disabled, 'le refus a été traité : la carte revient, son bouton actif');
+  const alertes = contenu.querySelectorAll('.etat-erreur').filter((element: ElementDeTest) => !element.hidden && element.textContent.trim() !== '');
+  const cartesDeConflit = contenu.querySelectorAll('.question-alerte');
+  assert.ok(alertes.length > 0 || cartesDeConflit.length > 0, 'le refus produit un message ou une carte de conflit visible');
+});

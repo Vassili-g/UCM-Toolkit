@@ -6,8 +6,8 @@
  *
  *   npx tsx packages/plugin-architect/scripts/stress/f8-analyse/mesurer.ts [--famille F8|F9|toutes] [--operateur G1] [--cas G1-3] [--bases] [--graine 7108]
  *
- * Sans filtre, il mesure les cas de chaque famille : pour F8, les bases (48 profils de règles, 72 profils d'analyse, 40 gabarits du
- * moteur), les 235 opérateurs (section B), les 67 faux positifs (section A) et les 16 interactions (section C) ; pour F9, les 344
+ * Sans filtre, il mesure les cas de chaque famille : pour F8, les bases (48 profils de règles, 72 profils d'analyse, 41 gabarits du
+ * moteur), les 236 opérateurs (section B), les 67 faux positifs (section A) et les 16 interactions (section C) ; pour F9, les 344
  * opérateurs, les 88 faux positifs, dont les 72 profils d'analyse, et les 20 interactions. `--famille` vaut `toutes` par défaut.
  * `--operateur`, `--cas` et `--bases` filtrent et n'écrivent rien : le rapport va à l'écran, et `--cas` imprime en plus les constats
  * émis et l'oracle. Le rapport ne porte ni date ni durée, pour que deux exécutions donnent le même `.json`. Le harnais ne corrige rien :
@@ -279,6 +279,10 @@ async function mesurerUneFamille(famille: Famille, graine: number, operateur: st
     }
   }
   const texte = rapportTexte(famille, graine, mesures, bases);
+  if (bases && bases.corpus.famillesSansGabarit.length > 0) {
+    console.error(`Familles de points sans gabarit dans corpusDuMoteur.ts : ${bases.corpus.famillesSansGabarit.join(', ')}.`);
+    process.exitCode = 1;
+  }
   if (identifiant !== undefined) imprimerLeCas(mesures[0]);
   if (filtre || seulesLesBases) {
     console.log(`\n${texte}`);

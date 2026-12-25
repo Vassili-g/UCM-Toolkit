@@ -351,7 +351,7 @@ function* constatsManquantsParEtapes(releve: ReleveDeComposant, constats: readon
           faits: {
             calque: layer.nom, champ: peinture.champ, ...(occurrence ? { occurrence } : {}), ...(peinture.couleur === undefined ? {} : { valeur: hexaDeFigma(peinture.couleur, { alpha: true }) }),
             ...(plage ? { plageDebut: plage.debut, plageFin: plage.fin, ...(occurrence ? { indice: peinture.indice } : {}) } : { indice: peinture.indice }),
-            ...faitsDeMasquage(masques.get(layer.id)),
+            ...faitsDeMasquage(masquageDe(variant, masques, layer, occurrence)),
           },
         });
       }
@@ -415,6 +415,14 @@ function masquesDuVariant(variant: VariantLu): Map<string, Masquage> {
     }
   }
   return masques;
+}
+
+/** Un calque lu dans une instance suit le masquage de cette instance, qui est alors son ancêtre masqué. */
+function masquageDe(variant: VariantLu, masques: ReadonlyMap<string, Masquage>, layer: LayerLu, occurrence: string | undefined): Masquage | undefined {
+  if (occurrence === undefined) return masques.get(layer.id);
+  const masquage = masques.get(occurrence);
+  if (masquage?.par !== 'layer') return masquage;
+  return { par: 'ancetre', ancetre: variant.layers.find(({ id }) => id === occurrence)!.nom };
 }
 
 /** Les faits qui disent au designer que le layer est masqué (Q-F3-1) : `masque` vaut `layer` ou `ancetre`, et `ancetre` nomme alors le parent masqué. */
@@ -485,7 +493,7 @@ function* constatsDeValeursEnDurParEtapes(releve: ReleveDeComposant, libre = fal
         if (familleDeChampSansEffet(valeur.champ) === 'epaisseur' ? !epaisseurSeVoit(layer) : champSansEffet(layer, valeur.champ, lecturesDesPeintures(releve.lecture.manquees, layer.id))) continue;
         resultat.push({
           id: `C29:${variant.id}:${layer.id}:${valeur.champ}:${valeur.valeur}`, code: 'C29', type: 'corriger', famille: 'tailles',
-          variants: [variant.id], layers: [layer.id], faits: { calque: layer.nom, champ: valeur.champ, valeur: valeur.valeur, ...(occurrence ? { occurrence } : {}), ...faitsDeMasquage(masques.get(layer.id)) },
+          variants: [variant.id], layers: [layer.id], faits: { calque: layer.nom, champ: valeur.champ, valeur: valeur.valeur, ...(occurrence ? { occurrence } : {}), ...faitsDeMasquage(masquageDe(variant, masques, layer, occurrence)) },
         });
       }
     }

@@ -6,7 +6,7 @@
  * aucun autre filtre n'agit sur la table.
  */
 import { REGISTRES } from '@ucm-kit/core/referentiel';
-import { dependantsDirects, type Index } from '../../indexation';
+import { dependantsDirects, nomEntier, type Index } from '../../indexation';
 import type { VariableRelevee } from '../../modele';
 
 export type Requete =
@@ -61,9 +61,9 @@ export function emploieUneForme(nom: string, formes: readonly string[]): boolean
   return nom.split('/').some((segment) => retenues.has(segment.toLocaleLowerCase('fr')) || motsDuSegment(segment).some((mot) => retenues.has(mot)));
 }
 
-/** Les variables qui pointent directement une variable de ce nom, dans un mode quelconque. */
+/** Les variables qui pointent directement une variable de ce nom, seul ou précédé de sa collection, dans un mode quelconque. */
 export function variablesQuiVisent(index: Index, cible: string): Set<string> {
-  const visees = index.releve.variables.filter((variable) => variable.nom === cible);
+  const visees = index.releve.variables.filter((variable) => variable.nom === cible || nomEntier(index, variable) === cible);
   return new Set(visees.flatMap((variable) => dependantsDirects(index, variable.id)));
 }
 

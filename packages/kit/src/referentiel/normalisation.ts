@@ -5,7 +5,7 @@
  */
 import { COLLECTIONS, DESTINATION_DES_PALETTES, FORMES_ANCIENNES_DES_COLLECTIONS, REGISTRES_ARCHITECTURE, type Collection } from './architecture.js';
 import { type Casse, type Separateur, type Convention, type NomANormaliser, type ConventionsParCategorie, type CategorieDeNom } from './conventions.js';
-import { assembler, capitale, categorieDuSegment, commencerDetectionDesConventions, decouperSegment, motsAvecCasse, nombreNegatif } from './ecriture-des-mots.js';
+import { assembler, capitale, categorieDuSegment, commencerDetectionDesConventions, decouperSegment, ecritureStable, motsAvecCasse, nombreNegatif } from './ecriture-des-mots.js';
 import { REGISTRES } from './vocabulaire.js';
 import { termePourCategorie } from './termes.js';
 import { formeReconnue } from './reconnaissance.js';
@@ -79,7 +79,7 @@ function proposer(nom: NomANormaliser, conventions: ConventionsParCategorie, ter
     if (avecCasse.some((mot, rang) => mot !== mots[rang])) raisons.add('casse');
     const avecSeparateurs = assembler(segment, avecCasse, choix.separateur);
     if (avecSeparateurs !== assembler(segment, avecCasse, 'inchange')) raisons.add('separateur');
-    return avecSeparateurs;
+    return ecritureStable(segment, avecSeparateurs, choix);
   }).join('/');
   if (nouveauNom === nom.nom) return undefined;
   const { nom: ancienNom, ...identite } = nom;

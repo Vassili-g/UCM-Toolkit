@@ -156,6 +156,16 @@ function stylesDeTexteDe(noeud: NoeudLu): string[] {
   return [...new Set(ids)];
 }
 
+/** Les tailles de texte qu'aucune variable ne lie : celle du calque, ou chaque taille différente de ses segments. */
+function taillesEnDur(noeud: NoeudLu, liee: boolean): readonly number[] {
+  if (estUnNombre(noeud.fontSize)) return liee ? [] : [noeud.fontSize];
+  if (noeud.fontSize === undefined || typeof noeud.getStyledTextSegments !== 'function') return [];
+  const tailles = noeud.getStyledTextSegments(['fontSize', 'boundVariables'])
+    .filter(({ boundVariables }) => !(estUnObjet(boundVariables) && boundVariables.fontSize))
+    .map(({ fontSize }) => fontSize).filter(estUnNombre);
+  return [...new Set(tailles)];
+}
+
 const aplatVisible = (peinture: unknown): peinture is Record<string, unknown> =>
   estUnObjet(peinture) && peinture.type === 'SOLID' && peintureVisible(peinture as { visible?: boolean; opacity?: number }) && estUnObjet(peinture.color);
 
@@ -204,7 +214,9 @@ function valeursSansToken(noeud: NoeudLu, liaisons: ReadonlyArray<{ propriete: s
       if (estUnNombre(valeur) && valeur !== 0 && !liee(champ) && !espacementSansEffet(noeud as unknown as SceneNode, champ)) directes.push({ propriete: champ, valeur: String(valeur) });
     }
   }
-  if (noeud.type === 'TEXT' && !porteUnStyle && estUnNombre(noeud.fontSize) && !liee('fontSize')) directes.push({ propriete: 'fontSize', valeur: String(noeud.fontSize) });
+  if (noeud.type === 'TEXT' && !porteUnStyle) {
+    for (const taille of taillesEnDur(noeud, liee('fontSize'))) directes.push({ propriete: 'fontSize', valeur: String(taille) });
+  }
   return directes;
 }
 

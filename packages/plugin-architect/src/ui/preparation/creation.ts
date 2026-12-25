@@ -3,7 +3,7 @@
  * les variables, puis le résultat en tête de Corrections. L'écriture se fait dans le sandbox (`creer-variables`) ; l'interface ne
  * garde que la préparation à l'écran et les réponses du designer.
  */
-import { mentionDesModes, poserUneMention } from '../mentions';
+import { mentionDuModeNomme, poserUneMention } from '../mentions';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { creerChemin, creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
@@ -12,6 +12,7 @@ import type { DemandeDePreparation, MessageDePreparation, PreparationVue, Variab
 import type { Coquille } from '../nomenclature/coquille';
 import { TEXTES } from '../textes/nomenclature';
 import { TEXTES_PREPARATION as T } from '../textes/preparation';
+import { el } from '../dom';
 
 type VariablesCreees = Extract<MessageDePreparation, { type: 'variables-creees' }>;
 
@@ -31,13 +32,6 @@ export interface Creation {
   recevoirLesPreparations(preparations: readonly PreparationVue[]): void;
   recevoirLeResultat(message: VariablesCreees): void;
 }
-
-const el = <K extends keyof HTMLElementTagNameMap>(balise: K, classe = '', texte = ''): HTMLElementTagNameMap[K] => {
-  const element = document.createElement(balise);
-  if (classe !== '') element.className = classe;
-  if (texte !== '') element.textContent = texte;
-  return element;
-};
 
 /** Les variables que la création écrirait : celles qui n'ont pas encore été créées, y compris celles dont l'essai a échoué. */
 const aCreer = (preparation: PreparationVue): readonly VariableVue[] => preparation.variables.filter((variable) => variable.etat === 'a-creer' || variable.etat === 'echec');
@@ -78,7 +72,7 @@ export function monterCreation({ coquille, envoyer, nomDuFichier, surCreation }:
     const vise = el('span', 'chemin-apres');
     ciblesDe(variable).forEach(({ mode, cible }, rang) => {
       if (rang > 0) vise.append(el('br'));
-      const mention = mentionDesModes(mode);
+      const mention = (mode === null ? null : mentionDuModeNomme(mode));
       if (mention !== null) { poserUneMention(vise, mention, []); vise.append(' : '); }
       vise.append(creerChemin(cible));
     });
@@ -95,7 +89,7 @@ export function monterCreation({ coquille, envoyer, nomDuFichier, surCreation }:
     const vise = el('span', 'chemin-apres');
     const [{ mode = null, cible = '' } = {}] = ciblesDe(variable);
     const cibleEnPhrase = document.createDocumentFragment();
-    const mention = mentionDesModes(mode);
+    const mention = (mode === null ? null : mentionDuModeNomme(mode));
     if (mention !== null) { poserUneMention(cibleEnPhrase, mention, []); cibleEnPhrase.append(' : '); }
     cibleEnPhrase.append(creerCheminEnPhrase(cible));
     if (variable.etat === 'existe-identique') {

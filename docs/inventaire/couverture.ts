@@ -12,6 +12,10 @@ export interface GroupeExclu {
 export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
   "export ./referentiel": [
     {
+      motif: "Citation d'un layer ou d'un mode par son nom Figma, appelée par les phrases des constats.",
+      noms: ["cleDeCalque", "etiquetteDUnMode", "mentionDuModeNomme"],
+    },
+    {
       motif: "Le classement d'un champ de typographie dans sa collection sert aux contrôles et à l'export.",
       noms: ["collectionDuChampDeTypographie"],
     },
@@ -101,7 +105,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Règles d'alias, paires de groupes, jeux de styles et textes des variables de la Configuration d'Architect ; la page montre leur constat par le code C63.",
-      noms: ["controlerLesAliasAttendus", "corrigerLaQuestionDAlias", "corrigerLaQuestionDeDossier", "REGLE_DU_RENOMMAGE_DE_DOSSIER", "estUnEcartGarde", "retirerUneException", "retirerUneExceptionDeJeu", "lireLesReglesDAlias", "lireLesCiblesDAlias", "compterLaRegleDAlias", "dossiersDesQuestionsDAlias", "dossiersHorsRegle", "choisirUnDossier", "compterLesVariablesSignalees", "regrouperLesReglesDAlias", "reglesDAliasProposees", "texteDesReglesDAlias", "controlerLesPairesDeGroupes", "controlerLesModesCroises", "signalerLesContrastes", "lireLesContrastes", "regrouperLesCartesDAlias", "composantDeLAlias", "aliasCocheParDefaut", "pairesDeGroupesAProposer", "lireLesChoixDePaires", "texteDesChoixDePaires", "choisirPourUnePaire", "ajouterUneException", "RECOUVREMENT_MINIMUM", "VARIABLES_MINIMUM_PAR_GROUPE", "GRAPPE_MAXIMALE", "CHAMPS_DE_JEU", "SANS_CHOIX_DE_JEUX", "ajouterUneExceptionDeJeu", "cocherLesEspaces", "cocherUnChamp", "compterLesChamps", "compterLesEspaces", "controlerLesCouleursTransparentes", "controlerLesEspaces", "controlerLesJeuxDeStyles", "jeuxDeStyles", "jeuxProposes", "modesDesDossiersProposes", "lireLeChoixDesJeux", "texteDuChoixDesJeux"],
+      noms: ["controlerLesAliasAttendus", "corrigerLaQuestionDAlias", "corrigerLaQuestionDeDossier", "REGLE_DU_RENOMMAGE_DE_DOSSIER", "estUnEcartGarde", "retirerUneException", "retirerUneExceptionDeJeu", "lireLesReglesDAlias", "lireLesCiblesDAlias", "dossiersDesQuestionsDAlias", "dossiersHorsRegle", "choisirUnDossier", "compterLesVariablesSignalees", "regrouperLesReglesDAlias", "reglesDAliasProposees", "texteDesReglesDAlias", "controlerLesPairesDeGroupes", "controlerLesModesCroises", "signalerLesContrastes", "lireLesContrastes", "regrouperLesCartesDAlias", "composantDeLAlias", "aliasCocheParDefaut", "pairesDeGroupesAProposer", "lireLesChoixDePaires", "texteDesChoixDePaires", "choisirPourUnePaire", "ajouterUneException", "RECOUVREMENT_MINIMUM", "VARIABLES_MINIMUM_PAR_GROUPE", "GRAPPE_MAXIMALE", "CHAMPS_DE_JEU", "SANS_CHOIX_DE_JEUX", "ajouterUneExceptionDeJeu", "cocherLesEspaces", "cocherUnChamp", "compterLesChamps", "compterLesEspaces", "controlerLesCouleursTransparentes", "controlerLesEspaces", "controlerLesJeuxDeStyles", "jeuxDeStyles", "jeuxProposes", "modesDesDossiersProposes", "lireLeChoixDesJeux", "texteDuChoixDesJeux"],
     },
     {
       motif: "Champ de style lié hors du groupe des autres ; la page montre son constat par le code C63.",

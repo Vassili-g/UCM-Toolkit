@@ -446,6 +446,9 @@ export const OPERATION_DEJA_EN_COURS =
 export const REGLES_DEJA_POSEES =
   'Les règles d’usage de ce composant sont déjà posées. Actualisez dans le plugin pour voir l’état à jour.';
 
+/** Un composant a reçu un bloc, changé de nom ou disparu entre le clic et la pose de ses règles. */
+export const CIBLE_DES_REGLES_CHANGEE = 'Un composant ou ses règles d’usage ont changé pendant la création. Relancez la création.';
+
 /** La réponse à une analyse demandée pour un composant que le sandbox n'affiche plus : la sélection a changé entre l'affichage et le clic. */
 export const COMPOSANT_PLUS_SELECTIONNE =
   'Ce composant n’est plus sélectionné. Sélectionnez-le dans Figma, puis analysez de nouveau.';

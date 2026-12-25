@@ -33,6 +33,7 @@ import {
   estUneInstanceVierge,
   nomCompacte,
   porteLeMarqueur,
+  cleDeCalque,
 } from '@ucm-kit/core/referentiel';
 import type { TextesDesCalques } from '@ucm-kit/core/referentiel';
 import {
@@ -190,7 +191,8 @@ export function nomLisible(node: { name: string }): string | null {
 
 /** Vrai d'un node dont le nom vaut la cible, espaces et casse en moins. */
 export function porteLeNom(node: { name: string }, cible: string): boolean {
-  return nomLisible(node)?.trim().toLowerCase() === cible;
+  const nom = nomLisible(node);
+  return nom !== null && nom !== undefined && cleDeCalque(nom) === cleDeCalque(cible);
 }
 
 /** Texte du premier calque texte d'un nom donné dans un node (vide si absent). */
@@ -745,4 +747,17 @@ export function sorteDuPointDeRegles(
   if (/instances écrivent/.test(titre)) return 'plusieurs-instances';
   if (/le même nom une fois les espaces, tirets et soulignés retirés/.test(titre)) return 'nom-compacte-double';
   return null;
+}
+
+/** Même propriétaire que la lecture des règles, sans lecture asynchrone avant la pose. */
+export function conteneurSansAttendre(composant: ComponentNode | ComponentSetNode, page: PageNode): InstanceNode | null {
+  const porteurs = new Set<string>();
+  for (const texte of page.findAll((node) => node.type === 'TEXT')) {
+    if (!porteLeNom(texte, CALQUES_DU_KIT_DE_REGLES.nomDuComposant)) continue;
+    for (let parent = texte.parent; parent && parent !== page; parent = parent.parent) {
+      if (parent.type === 'INSTANCE') porteurs.add(parent.id);
+    }
+  }
+  return page.findAll((node) => node.type === 'INSTANCE').find((node) =>
+    porteurs.has(node.id) && rulesContainerOwner(node as InstanceNode) === nomCompacte(composant.name)) as InstanceNode | undefined ?? null;
 }

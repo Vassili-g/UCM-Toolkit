@@ -155,6 +155,12 @@ export function selectionDeLaDernierePublication(depot: Extract<EtatDuDepot, { e
   return contenu === null ? null : selectionDuContenu(contenu);
 }
 
+/** Rien ne dit ce qui a été publié : ni fichier sur la base, ni demande ouverte, et l'historique ne se lit pas (ou le dépôt non plus). */
+export function rienNeDitLaPublication(depot: EtatDuDepot): boolean {
+  if (depot.etat === 'non-lu') return true;
+  return depot.etat === 'lu' && depot.surLaBase === null && depot.enVol.length === 0 && depot.historique?.etat === 'non-lu';
+}
+
 /**
  * D'où vient le choix à l'ouverture : le poste, sinon `com.ucm.selection` de la dernière publication (M1), sinon l'état par
  * défaut (M13, M14). Il est « non lu » sans choix du poste quand le dépôt n'est pas lu, ou quand rien ne dit ce qui a été
@@ -164,9 +170,7 @@ export function selectionDeLaDernierePublication(depot: Extract<EtatDuDepot, { e
 export function resoudreLeChoix(poste: SelectionDeTokens | null, depot: EtatDuDepot): ChoixResolu {
   if (poste) return { choix: poste, source: 'poste', nonLu: false };
   if (depot.etat === 'local') return { choix: null, source: 'defaut', nonLu: false };
-  if (depot.etat === 'non-lu') return { choix: null, source: 'defaut', nonLu: true };
-  const publie = selectionDeLaDernierePublication(depot);
+  const publie = depot.etat === 'lu' ? selectionDeLaDernierePublication(depot) : null;
   if (publie) return { choix: publie, source: 'publication', nonLu: false };
-  const rienNeDit = depot.surLaBase === null && depot.enVol.length === 0 && depot.historique?.etat === 'non-lu';
-  return { choix: null, source: 'defaut', nonLu: rienNeDit };
+  return { choix: null, source: 'defaut', nonLu: rienNeDitLaPublication(depot) };
 }

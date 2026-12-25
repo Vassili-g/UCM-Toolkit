@@ -534,12 +534,7 @@ declare module "@ucm-kit/core/lecteurs" {
   export function possede(objet: object, cle: PropertyKey): boolean;
 
   /** Le réglage d'une sortie, tel que `ucm.config.json` le déclare. */
-  export interface ReglageDeSortie {
-    readonly format: "typescript" | "json";
-    readonly decoupage: "type" | "fichier-unique";
-    readonly resolution: "valeurs";
-    readonly dossier: string;
-  }
+  export type ReglageDeSortie = Readonly<import("@ucm-kit/core/format").ReglageDeSortieConfigure>;
 
   /** Un fichier de sortie : son chemin dans le repository, son contenu en LF, le nombre de tokens qu'il écrit et, en découpage `type`, son `$type`. */
   export interface FichierDeSortie {

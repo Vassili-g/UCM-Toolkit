@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { CasF8 } from '../scripts/stress/f8-analyse/cas';
-import { CORPUS_DU_MOTEUR } from '../scripts/stress/f8-analyse/corpusDuMoteur';
+import { CORPUS_DU_MOTEUR, couvertureDesSites } from '../scripts/stress/f8-analyse/corpusDuMoteur';
 import { fauxPositifs } from '../scripts/stress/f8-analyse/fauxPositifs';
 import { interactions } from '../scripts/stress/f8-analyse/interactions';
 import { tousLesCas } from '../scripts/stress/f8-analyse/operateurs';
@@ -20,19 +20,20 @@ const parOperateur = (operateur: string): CasF8[] => cas.filter((entree) => entr
 const unCas = (id: string): CasF8 => cas.find((entree) => entree.id === id)!;
 
 const NOMBRES: Readonly<Record<string, number>> = {
-  G1: 6, G2: 15, H1: 16, H2: 16, H3: 12, H4: 14, J1: 6, E1: 8, E2: 10, E3: 2, E4: 5, E5: 5, E6: 6, M1: 40, M2: 8, M3: 17, M4: 5, M6: 14, M7: 21, M8: 9,
+  G1: 6, G2: 15, H1: 16, H2: 16, H3: 12, H4: 14, J1: 6, E1: 8, E2: 10, E3: 2, E4: 5, E5: 5, E6: 6, M1: 41, M2: 8, M3: 17, M4: 5, M6: 14, M7: 21, M8: 9,
 };
 
-test('F8 : 235 cas, aux nombres du plan pour chaque opérateur', () => {
+test('F8 : 236 cas, aux nombres du plan pour chaque opérateur', () => {
   for (const [operateur, nombre] of Object.entries(NOMBRES)) assert.equal(parOperateur(operateur).length, nombre, operateur);
-  assert.equal(cas.length, 235);
-  assert.equal(new Set(cas.map(({ id }) => id)).size, 235, 'les identifiants sont uniques');
+  assert.equal(cas.length, 236);
+  assert.equal(new Set(cas.map(({ id }) => id)).size, 236, 'les identifiants sont uniques');
 });
 
-test('F8 : 67 faux positifs, 16 interactions, 40 gabarits du moteur, 48 profils de règles, 72 profils d’analyse', () => {
+test('F8 : 67 faux positifs, 16 interactions, 41 gabarits du moteur, 48 profils de règles, 72 profils d’analyse', () => {
   assert.equal(fauxPositifs().length, 67);
   assert.equal(interactions().length, 16);
-  assert.equal(CORPUS_DU_MOTEUR.length, 40);
+  assert.equal(CORPUS_DU_MOTEUR.length, 41);
+  assert.deepEqual(couvertureDesSites().filter(({ gabarits }) => gabarits === 0), [], 'une famille de points du socle n’a aucun gabarit');
   assert.equal(PROFILS_DE_REGLES.length, 48);
   assert.equal(PROFILS_D_ANALYSE.length, 72);
   assert.equal(PROFIL_R0.id, 'r09');

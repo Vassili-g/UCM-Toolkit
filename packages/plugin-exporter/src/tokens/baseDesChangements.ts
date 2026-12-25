@@ -8,7 +8,7 @@ import { dateDeCreation } from '../forges/forge';
 import type { EtatDuDepot, LectureDuDepot } from '../depot';
 import { comparerLesTokens } from './changements';
 import type { ChangementDeToken, TokensAplatis } from './changements';
-import { aplatirLeContenu } from './rangement';
+import { aplatirLeContenu, rienNeDitLaPublication } from './rangement';
 import type { EnvoiRange } from './rangement';
 import type { ContratsCitantLesTokens } from './contratsCitantLesTokens';
 
@@ -32,12 +32,6 @@ export type ChangementsDuContenu = {
   contrats?: ContratsCitantLesTokens;
 };
 
-/** Rien ne dit ce qui a été publié : ni fichier sur la base, ni demande ouverte, et l'historique ne se lit pas (ou le dépôt non plus). */
-function historiqueIllisible(depot: EtatDuDepot): boolean {
-  if (depot.etat === 'non-lu') return true;
-  return depot.etat === 'lu' && depot.surLaBase === null && depot.enVol.length === 0 && depot.historique?.etat === 'non-lu';
-}
-
 /**
  * M1 : l'aplati du poste passe devant la publication de la forge seulement quand sa date est strictement plus récente ; à égalité,
  * la forge passe devant. Un aplati sans date ne sert que sans publication lue. Le fichier de la base n'a pas de date quand
@@ -57,7 +51,7 @@ export function changementsDuContenu(
   contrats?: ContratsCitantLesTokens,
 ): ChangementsDuContenu {
   const cites = contrats?.etat === 'arretee' || (contrats?.etat === 'lu' && Object.keys(contrats.parToken).length > 0) ? { contrats } : {};
-  const historiqueNonLu = historiqueIllisible(depot);
+  const historiqueNonLu = rienNeDitLaPublication(depot);
   const posteTropGrand = envoi?.tropGrand === true && envoi.aplati === null;
   const publication = depot.etat === 'lu' ? laDernierePublication(depot) : null;
   const aplatiPublie = publication === null ? null : aplatirLeContenu(publication.contenu);

@@ -351,7 +351,6 @@ function monterLesRenommages(groupes: Bilan['groupes'], filtre: { id: string; no
     tokens: { poserLesGestes() {} },
     filtre: () => filtre,
     enleverLeFiltre,
-    poserLeCompteDesCorrections() {},
     abonner: (fonction: (message: MessageAAfficher) => void) => { ecouteur = fonction; return () => {}; },
     surCarteDemandee() {},
     surChangement() {},

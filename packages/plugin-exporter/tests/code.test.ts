@@ -18,6 +18,7 @@ import * as pointsGardes from '../src/pointsGardes';
 import type { PointsDuMoteur } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
 import { constatsIdentifiesDuMoteur } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
 import * as inventaires from 'ucm-plugin-socle/src/composant/analyse/inventaires';
+import { refusDuComposantSupprime } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import { extractRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { TEXTES } from '../src/ui/textes';
 import * as protocoles from '@ucm-kit/core/protocoles';
@@ -173,7 +174,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
     },
   };
   /** Ce que la lecture des règles conclut du conteneur ; le test le choisit. */
-  const regles = { exploitables: true, aRediger: 0, lectureNative: false };
+  const regles = { exploitables: true, aRediger: 0, lectureNative: false, conteneurPendantLAnalyse: null as unknown };
   /** Le test de connexion, par configuration reçue. */
   const connexionDe = { traiter: async (_config: { projet: string; jeton: string }): Promise<Diagnostic> => ({ cause: 'connecte', layout: null }) };
   /** Les données partagées de la racine, par `espace|clé` : sans entrée, le fichier ne déclare rien. */
@@ -236,6 +237,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
       extractRules: async (...entree: Parameters<typeof extractRules>) => regles.lectureNative
         ? extractRules(...entree) : { releve: releve.actuel, aRediger: regles.aRediger },
       hasUsableRules: () => regles.exploitables,
+      conteneurSansAttendre: () => regles.conteneurPendantLAnalyse,
     },
     'ucm-plugin-socle/src/composant/analyse/inventaires': inventaires,
     'ucm-plugin-socle/src/composant/contract/imbriques': { estUnePieceInterne },
@@ -276,6 +278,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
       }),
       exporterLeContratSelectionne: handler,
       getSelectedComponent: () => runtime.currentPage.selection[0],
+      refusDuComposantSupprime,
       ETAPES_DE_L_ANALYSE: [{ nom: 'regles', poids: 1 }, { nom: 'structure', poids: 1 }],
     },
     // La vraie trace : le banc joue ses étapes depuis `exporte.traiter`.
@@ -593,6 +596,38 @@ for (const autrePage of [false, true]) {
     assert.equal(h.appels.ecritures, 1);
   });
 }
+
+test('un bloc de règles posé pendant la création arrête la pose avant un second bloc', async () => {
+  const h = ouvrir();
+  Object.assign(h.runtime.currentPage.selection[0], { parent: { type: 'PAGE' } });
+  h.exporte.traiter = async () => {
+    h.regles.conteneurPendantLAnalyse = {};
+    return resultat('exemple.contract.json');
+  };
+  await h.envoyer({ type: 'creer-regles', operation: 1 });
+  assert.equal(h.appels.cibles.length, 1);
+  assert.throws(() => (h.appels.cibles[0] as { valider?: () => void }).valider?.(), { message: connexion.CIBLE_DES_REGLES_CHANGEE });
+});
+
+test('le composant affiché puis supprimé donne le refus nommé, pas l’erreur de Figma', async () => {
+  let supprime = false;
+  const illisible = <T,>(valeur: T): T => { if (supprime) throw new Error('The node with id "jeu" does not exist'); return valeur; };
+  const variante = { id: 'variante', type: 'COMPONENT', name: 'Taille=S', children: [] as unknown[], parent: null as unknown };
+  const { name: _name, ...reste } = selectionDe('jeu');
+  const jeu = Object.defineProperties({ ...reste, type: 'COMPONENT_SET' }, {
+    removed: { get: () => supprime }, name: { get: () => illisible('Lanternon') }, children: { get: () => illisible([variante]) },
+  });
+  variante.parent = jeu;
+  const h = ouvrir([jeu as unknown as ReturnType<typeof selectionDe>]);
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  h.messages.length = 0;
+  supprime = true;
+  h.supprimer('jeu');
+  await h.attendreLesRetouches();
+  const erreurs = h.messages.flatMap((message) => (message.type === 'status' && message.state === 'error' ? [message.text] : []));
+  assert.equal(erreurs.length, 1);
+  assert.match(erreurs[0], /^Le composant a été supprimé du fichier\./);
+});
 
 test('deux demandes simultanées ne lancent qu’une analyse', async () => {
   const h = ouvrir();

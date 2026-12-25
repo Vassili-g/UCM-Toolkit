@@ -54,6 +54,9 @@ import { FORMES_ANCIENNES_DES_COLLECTIONS } from "@ucm-kit/core/referentiel";
 import { contratsDuDossier } from "./contrats.mjs";
 
 export const USAGE_TOKENS = "ucm tokens css --out <fichier> [--sans-modes]\nucm tokens references [--verifier] <fichiers…>\nucm tokens sorties";
+/** Les sous-commandes de `ucm tokens`, seule liste que l'aiguillage et les messages lisent. */
+export const SOUS_COMMANDES_TOKENS = ["css", "references", "sorties"];
+export const SOUS_COMMANDES_ATTENDUES = `ucm tokens attend une sous-commande : ${SOUS_COMMANDES_TOKENS.slice(0, -1).join(", ")} ou ${SOUS_COMMANDES_TOKENS.at(-1)}.`;
 
 const possede = (objet, cle) => Object.prototype.hasOwnProperty.call(objet, cle);
 const objet = (valeur) => typeof valeur === "object" && valeur !== null && !Array.isArray(valeur);
@@ -748,7 +751,7 @@ export function lireArgumentsTokens(arguments_) {
   if (sousCommande !== "css") {
     return {
       erreur: sousCommande === undefined
-        ? "ucm tokens attend une sous-commande : css ou references."
+        ? SOUS_COMMANDES_ATTENDUES
         : `Sous-commande inconnue : ${sousCommande}`,
     };
   }

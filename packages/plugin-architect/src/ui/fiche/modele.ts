@@ -5,7 +5,7 @@
  * aucun message ne part au sandbox.
  */
 import { nomDeMode } from '../../copie';
-import { dependantsDirects } from '../../indexation';
+import { dependantsDirects, nomEntier } from '../../indexation';
 import { espaceDuReleve, type ValeurTerminale } from '../../modele';
 import type { Application } from '../application';
 import { constatDeChaine } from '../chaine';
@@ -27,7 +27,7 @@ export type FinDeChaine =
 /** Le renommage coché pour cette variable : son nom entier après l'application, les segments qui arrivent, et le segment que la carte de Corrections propose. */
 export interface RenommageDeFiche {
   readonly nouveau: string;
-  readonly ajouts: readonly string[];
+  readonly ajouts: readonly number[];
   readonly regle: { readonly rang: number; readonly avant: string; readonly apres: string } | null;
 }
 
@@ -73,9 +73,11 @@ export function modeleDeLaFiche(app: Application, id: string): FicheDeVariable |
   const nouveaux = coche?.nouveau.split('/') ?? [];
   const rangs = coche ? [...coche.cartes.keys()].sort((a, b) => a - b) : [];
   const renommage: RenommageDeFiche | null = coche
-    ? { nouveau: coche.nouveau, ajouts: rangs.map((rang) => nouveaux[rang]), regle: rangs.length > 0 ? { rang: rangs[0], avant: segments[rangs[0]] ?? '', apres: nouveaux[rangs[0]] } : null }
+    ? { nouveau: coche.nouveau, ajouts: rangs, regle: rangs.length > 0 ? { rang: rangs[0], avant: segments[rangs[0]] ?? '', apres: nouveaux[rangs[0]] } : null }
     : null;
 
+  // Le nom seul viserait aussi la variable de même nom d'une autre collection.
+  const aUnHomonyme = index.releve.variables.some((autre) => autre.id !== id && autre.nom === variable.nom);
   const sources = dependantsDirects(index, id).map((source) => index.variables.get(source)?.nom).filter((nom): nom is string => nom !== undefined);
   return {
     id,
@@ -85,7 +87,7 @@ export function modeleDeLaFiche(app: Application, id: string): FicheDeVariable |
     etapes,
     fin,
     renommage,
-    utilisee: { total: sources.length, noms: sources.slice(0, NOMS_LISTES_AU_PLUS), recherche: `${PREFIXE_VISE}${variable.nom}` },
+    utilisee: { total: sources.length, noms: sources.slice(0, NOMS_LISTES_AU_PLUS), recherche: `${PREFIXE_VISE}${aUnHomonyme ? nomEntier(index, variable) : variable.nom}` },
   };
 }
 

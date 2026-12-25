@@ -38,6 +38,7 @@ import { TEXTES } from '../textes/nomenclature';
 import { TEXTES_TOKENS } from '../textes/tokens';
 import { creerHoteDeCartes, type CarteDeSection } from '../virtualisation';
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
+import { creerChange, creerOrigine } from './change';
 import { creerBoutonTexte as fabriquerBoutonTexte } from '../tokens/cochage';
 import { designationDUneQuestion } from '../tokens/designationDesNoms';
 import { cleDeNom, creerBasculeDeCarte, type AccesAuTableau, type BasculeDeCarte } from '../tokens/lienVersLeTableau';
@@ -87,39 +88,11 @@ function fabriquerMotCite(mot: string, sorte: 'retire' | 'retenu'): HTMLElement 
   return code;
 }
 
-/** « avant → après », ou le seul terme quand la réponse n'en remplace aucun. */
-function fabriquerChange(avant: string, separateur: 'avant-apres' | 'ecart' | null, apres: string | null): HTMLElement {
-  const change = document.createElement('span');
-  change.className = 'change';
-  const codeAvant = document.createElement('code');
-  codeAvant.textContent = avant;
-  change.append(codeAvant);
-  if (separateur !== null && apres !== null) {
-    codeAvant.className = 'avant';
-    const fleche = document.createElement('span');
-    fleche.className = 'fleche';
-    fleche.textContent = glypheDe(separateur);
-    const codeApres = document.createElement('code');
-    codeApres.className = 'apres';
-    codeApres.textContent = apres;
-    change.append(fleche, codeApres);
-  }
-  return change;
-}
-
 function fabriquerPastille(texte: string): HTMLElement {
   const pastille = document.createElement('span');
   pastille.className = 'noms-pastille pastille-indice';
   pastille.textContent = texte;
   return pastille;
-}
-
-/** L'origine d'un terme UCM : du texte gris, sans fond. */
-function fabriquerOrigine(texte: string): HTMLElement {
-  const origine = document.createElement('span');
-  origine.className = 'origine';
-  origine.textContent = texte;
-  return origine;
 }
 
 /**
@@ -167,7 +140,7 @@ function fabriquerEffet(avant: string, apres: string, detail: string): { readonl
   const note = document.createElement('span');
   note.className = 'meta';
   function poser(nouvelAvant: string, nouvelApres: string, nouveauDetail: string): void {
-    element.replaceChildren(fabriquerChange(nouvelAvant, 'avant-apres', nouvelApres), note);
+    element.replaceChildren(creerChange(nouvelAvant, nouvelApres), note);
     note.textContent = nouveauDetail;
   }
   poser(avant, apres, detail);
@@ -238,6 +211,17 @@ export function monterATrancher(coquille: Coquille, tableau: AccesAuTableau | nu
     message.textContent = texte ?? '';
   }
 
+  /** Le refus d'une règle, qui n'a pas de carte de conflit à elle : son titre, puis l'explication de chaque conflit. */
+  function direLeRefus(refus: readonly ConflitVue[]): void {
+    const { titre, blocs } = carteDeConflit(refus);
+    dire(`${titre}.`);
+    for (const { explication } of blocs) {
+      const phrase = document.createElement('span');
+      poserLeTexte(phrase, explication);
+      message.append(' ', phrase);
+    }
+  }
+
   /** Envoie la réponse et rend `true` ; une demande déjà en vol pour cette question n'en part pas une seconde. */
   function repondre(question: QuestionVue, reponse: Reponse): boolean {
     if (enCours.has(question.cle)) return false;
@@ -304,7 +288,7 @@ export function monterATrancher(coquille: Coquille, tableau: AccesAuTableau | nu
       entete = document.createElement('div');
       entete.className = 'question-entete';
       entete.append(fabriquerTitreDeProposition(carte.titre));
-      if (carte.ucm) entete.append(fabriquerOrigine(TEXTES.pastilleUcm));
+      if (carte.ucm) entete.append(creerOrigine(TEXTES.pastilleUcm));
       const detail = document.createElement('span');
       detail.className = 'meta';
       poserLeTexte(detail, carte.detail);
@@ -372,7 +356,7 @@ export function monterATrancher(coquille: Coquille, tableau: AccesAuTableau | nu
     element.className = 'carte question question-proposition';
     const entete = document.createElement('div');
     entete.className = 'question-entete';
-    entete.append(fabriquerTitreDeProposition({ avant: TEXTES.reglesRecues.titre, ancien: regle.ancien, entre: TEXTES.reglesRecues.fleche, nouveau: regle.nouveau }), fabriquerOrigine(regle.composant));
+    entete.append(fabriquerTitreDeProposition({ avant: TEXTES.reglesRecues.titre, ancien: regle.ancien, entre: TEXTES.reglesRecues.fleche, nouveau: regle.nouveau }), creerOrigine(regle.composant));
     const detail = document.createElement('span');
     detail.className = 'meta';
     detail.textContent = TEXTES.reglesRecues.detail(regle.composant);
@@ -460,7 +444,7 @@ export function monterATrancher(coquille: Coquille, tableau: AccesAuTableau | nu
     for (const bloc of carte.blocs) {
       const effet = document.createElement('div');
       effet.className = 'effet';
-      if (bloc.avant !== null && bloc.apres !== null) effet.append(fabriquerChange(bloc.avant, 'avant-apres', bloc.apres));
+      if (bloc.avant !== null && bloc.apres !== null) effet.append(creerChange(bloc.avant, bloc.apres));
       const explication = document.createElement('span');
       explication.className = 'meta';
       poserLeTexte(explication, bloc.explication);
@@ -501,7 +485,7 @@ export function monterATrancher(coquille: Coquille, tableau: AccesAuTableau | nu
     const detail = document.createElement('span');
     detail.className = 'meta';
     detail.textContent = ligne.detail;
-    texte.append(coche, fabriquerChange(ligne.avant, ligne.separateur, ligne.apres), detail);
+    texte.append(coche, creerChange(ligne.avant, ligne.apres, ligne.separateur === null ? {} : { separateur: ligne.separateur }), detail);
     const annuler = document.createElement('button');
     annuler.type = 'button';
     annuler.className = 'resultat-action';
@@ -555,7 +539,7 @@ export function monterATrancher(coquille: Coquille, tableau: AccesAuTableau | nu
         if (demanderUnGeste(reprise.cle, { type: 'reprendre', question: reprise.cle }, 'reprendre')) reprendre.disabled = true;
       });
       reprendre.setAttribute('aria-label', TEXTES.reprendreLaQuestion(reprise.avant, reprise.apres));
-      rang.append(fabriquerChange(reprise.avant, reprise.apres === null ? null : 'avant-apres', reprise.apres), reprendre);
+      rang.append(creerChange(reprise.avant, reprise.apres), reprendre);
       corps.append(rang);
     }
 
@@ -700,6 +684,7 @@ export function monterATrancher(coquille: Coquille, tableau: AccesAuTableau | nu
         const cle = cleDe(attente);
         enCours.delete(cle);
         if (attente.sorte === 'repondre') conflits.set(cle, recu.conflits);
+        else direLeRefus(recu.conflits);
         aFocaliser = { cle };
         rendre();
         break;

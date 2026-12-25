@@ -33,9 +33,12 @@ function neutraliserBalises(texte) {
   return texte.replace(/<\/script/gi, '<\\/script').replace(/<\/style/gi, '<\\/style');
 }
 
+/** Ce que le pilote écrit dans la console quand l'état est joué en entier. */
+const MARQUE_PRETE = 'ucm-galerie:pret';
+
 /**
  * Le pilote. Il attend une image stable avant de se déclarer prêt : la capture
- * s'appuie sur `data-galerie` pour ne pas photographier un écran à moitié joué.
+ * lit la marque `MARQUE_PRETE` dans la console pour refuser un écran à moitié joué.
  * Une étape qui porte `attendre` attend ensuite que ce sélecteur trouve un
  * élément : un calcul étalé entre les images, comme une limite dynamique.
  */
@@ -95,6 +98,7 @@ function pilote(etat) {
       await pause(8);
     }
     document.documentElement.dataset.galerie = 'pret';
+    console.log('${MARQUE_PRETE}');
   })();
 })();
 </script>`;
@@ -247,4 +251,4 @@ function construireGalerie(galerie) {
   );
 }
 
-module.exports = { MODES, PAR_PLANCHE, DECALQUE, construireGalerie, sortieDe };
+module.exports = { MARQUE_PRETE, MODES, PAR_PLANCHE, DECALQUE, construireGalerie, sortieDe };

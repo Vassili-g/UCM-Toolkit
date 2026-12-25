@@ -75,10 +75,12 @@ export function journalDesVariables(appels: AppelsDeRestauration) {
   return {
     ajouter(mutation: Mutation): void { mutations.push({ ...mutation, active: true }); },
     aDesMutations: () => mutations.some((mutation) => mutation.active),
-    /** Sans palette, défait tout ; sinon garde les modifications des variables que cette palette suivait déjà. */
-    defaire(palette?: string): Reste[] {
+    /** Le nombre de mutations déjà notées : `defaire` s'y arrête quand on le lui passe en `depuis`. */
+    etape: () => mutations.length,
+    /** Sans palette, défait tout ce qui suit l'étape `depuis` ; sinon garde les modifications des variables que cette palette suivait déjà. */
+    defaire(palette?: string, depuis = 0): Reste[] {
       const restes: Reste[] = [];
-      for (const mutation of [...mutations].reverse()) {
+      for (const mutation of mutations.slice(depuis).reverse()) {
         if (!mutation.active) continue;
         if (palette !== undefined && (!('palette' in mutation) || mutation.palette !== palette || (mutation.faite === 'modification' && mutation.suivieAvant))) continue;
         try {

@@ -1605,7 +1605,7 @@ function construireVues(i18n: Localisation) {
             else if (issue.issue === 'collection-introuvable') refusDesTokens.set(issue.palette, collectionDisparue(nom(issue.palette)));
             else if (issue.issue === 'couche-interdite') refusDesTokens.set(issue.palette, coucheInterdite(nom(issue.palette), issue.nom));
             else if (issue.issue === 'mode-introuvable') refusDesTokens.set(issue.palette, modeDisparu(nom(issue.palette), issue.mode));
-            else if (issue.issue === 'modes-refuses') refusDesTokens.set(issue.palette, modesRefuses(nom(issue.palette), issue.message));
+            else if (issue.issue === 'modes-refuses') refusDesTokens.set(issue.palette, modesRefuses(nom(issue.palette), issue.message, restesNommes(issue.restes ?? [])));
             else if (issue.issue === 'interrompue') refusDesTokens.set(issue.palette, ecritureInterrompue(nom(issue.palette), issue.message, restesNommes(issue.restes ?? [])));
           }
         }

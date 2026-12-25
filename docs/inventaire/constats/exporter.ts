@@ -32,11 +32,11 @@ const COLLECTIONS: readonly { titre: string; constat: ConstatDeCollection }[] = 
 /** Les cartes de l'Exporter, avec les mots de la carte du socle. */
 export function cartesDeLExporter(): CarteDePage[] {
   const consigne = verdictDePrevol({
-    code: 'a-publier', genre: 'component', chemin: 'components/Pastille/Pastille.contract.json', nom: 'acme/design-system', avertissements: 0,
+    code: 'a-publier', genre: 'component', chemin: 'components/Pastille/Pastille.contract.json', nom: 'acme/design-system',
     tokens: 'absents', fichierDesTokens: 'tokens.json', demande: 'demande de fusion',
   });
   const attente = verdictDePrevol({
-    code: 'a-publier', genre: 'component', chemin: 'components/Pastille/Pastille.contract.json', nom: 'acme/design-system', avertissements: 0,
+    code: 'a-publier', genre: 'component', chemin: 'components/Pastille/Pastille.contract.json', nom: 'acme/design-system',
     tokens: 'en-attente', fichierDesTokens: 'tokens.json', demande: 'demande de fusion',
   });
   const cartes: CarteDePage[] = [

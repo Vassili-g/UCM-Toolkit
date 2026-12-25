@@ -607,18 +607,6 @@ export function corrigerLaQuestionDAlias(catalogue: CatalogueDeReference, consta
 }
 
 
-/** Le compte d'une règle cochée, avec l'union des cibles admises dans chaque mode. */
-export function compterLaRegleDAlias(catalogue: CatalogueDeReference, regles: readonly RegleDAlias[]): { alias: number; sur: number } {
-  const [regle] = regrouperLesReglesDAlias(regles);
-  if (!regle) return { alias: 0, sur: 0 };
-  const cibles = new Set(regle.cibles.flatMap((nom) => collectionsLues(catalogue, nom).map(({ cle }) => cle)));
-  const variables = presentes(catalogue, new Set(collectionsLues(catalogue, regle.source).map(({ cle }) => cle))).filter((variable) => regle.type === null || variable.type === regle.type);
-  return { alias: variables.filter((variable) => {
-    const modes = collectionParCle(catalogue, variable.collection)?.modes ?? [];
-    return modes.length > 0 && modes.every(({ id }) => visee(catalogue, variable, id, cibles));
-  }).length, sur: variables.length };
-}
-
 
 /**
  * Les collections admises, dans un seul fait. Un nom de collection peut contenir `, ` : les noms se séparent alors par un retour à la ligne,

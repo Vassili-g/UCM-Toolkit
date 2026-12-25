@@ -117,7 +117,7 @@ export interface VerdictDuKitDeRegles {
 }
 
 /** Les noms de calque se comparent sans casse ni espaces de bord, comme l'export les rapproche. */
-function cleDeCalque(nom: string): string {
+export function cleDeCalque(nom: string): string {
   return nom.trim().toLowerCase();
 }
 

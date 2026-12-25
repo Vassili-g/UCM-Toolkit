@@ -24,7 +24,7 @@ export function reinitialiserLaReconnaissance(): void {
 }
 
 /**
- * Le texte ramené à la forme qu'on compare : mots de `decouperSegment`, en minuscules, joints par `-`.
+ * Le texte ramené à la forme qu'on compare : une lettre accentuée s'y écrit en un seul caractère (NFC), puis mots de `decouperSegment`, en minuscules, joints par `-`.
  * Le résultat ne dépend que de constantes du module, qu'aucun code n'écrit après le chargement : il est mémorisé, et la mémoire est vidée en entier au plafond.
  */
 export function formeReconnue(texte: string): string {
@@ -32,7 +32,7 @@ export function formeReconnue(texte: string): string {
   const memorisee = formes.get(texte);
   if (memorisee !== undefined) return memorisee;
   statistiques.calculs++;
-  const forme = decouperSegment(texte).map((mot) => mot.toLowerCase()).join('-');
+  const forme = decouperSegment(texte.normalize('NFC')).map((mot) => mot.toLowerCase()).join('-');
   if (formes.size >= FORMES_MEMORISEES_MAX) formes.clear();
   formes.set(texte, forme);
   return forme;

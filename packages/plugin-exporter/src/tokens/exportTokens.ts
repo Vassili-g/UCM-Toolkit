@@ -1425,45 +1425,6 @@ export function annonceDuFormat(contenu: string): string | null {
     : null;
 }
 
-/** Résumé de portée fichier : la sélection Figma n'intervient pas. */
-export type ResumeDesTokens = {
-
-  resume: string;
-
-  presents: boolean;
-};
-
-/** Forme le résumé affiché et indique si une analyse peut commencer. */
-export function resumeDesTokens(
-  compte: { collections: number; variables: number; modes: number },
-): ResumeDesTokens {
-  if (compte.variables === 0) {
-    return { resume: 'Ce fichier ne contient aucune variable locale.', presents: false };
-  }
-  const parties = [
-    `${compte.collections} collection${compte.collections === 1 ? '' : 's'}`,
-    `${compte.variables} variable${compte.variables === 1 ? '' : 's'}`,
-  ];
-  if (compte.modes > 1) parties.push(`${compte.modes} modes`);
-  return { resume: parties.join(', '), presents: true };
-}
-
-/**
- * Compte sans tout charger : les collections portent déjà leurs identifiants de
- * variables et leurs modes, donc `getLocalVariablesAsync` n'est pas payé ici.
- */
-export async function etatDesTokensDuFichier(): Promise<ResumeDesTokens> {
-  const collections = await figma.variables.getLocalVariableCollectionsAsync();
-  const modes = new Set<string>();
-  let variables = 0;
-  for (const collection of collections) {
-    // Une collection étendue liste aussi les variables héritées de sa racine.
-    if (!estUneExtension(collection)) variables += collection.variableIds.length;
-    for (const mode of collection.modes) modes.add(mode.name);
-  }
-  return resumeDesTokens({ collections: collections.length, variables, modes: modes.size });
-}
-
 /**
  * Champs de chaîne d'un text style autres que la famille.
  *

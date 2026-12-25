@@ -129,8 +129,9 @@ export {
   estCheminDuRepository,
   jsonSansBom,
   sansBom,
+  VALEURS_DE_SORTIE,
 } from './configuration.js';
-export type { ConfigurationRepository } from './configuration.js';
+export type { ConfigurationRepository, ReglageDeSortieConfigure } from './configuration.js';
 export { cheminCitable, prefixeDeCollection, joinTokenPath } from './chemins-de-tokens.js';
 export { deciderAxesDesCollections } from './axes-de-collections.js';
 export type { CollectionPourAxe, AxeDeCollectionDecide, ConflitDAxes, OptionsDesAxes } from './axes-de-collections.js';

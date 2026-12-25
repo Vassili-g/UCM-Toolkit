@@ -73,8 +73,8 @@ export interface CarteDAFaire {
   readonly modele?: ModeleDeCarte;
 }
 
-const PAIRES = '[A-Z][A-Za-z0-9]*=[\\w-]+';
-const MOTIF = new RegExp(`(${PAIRES}(?:, ${PAIRES})*)|((?<![\\w=])[a-z0-9-]+(?:/[a-z0-9,.{}-]+)+)`, 'g');
+const PAIRES = '\\p{Lu}[\\p{L}\\p{M}\\p{N}]*=[\\p{L}\\p{M}\\p{N}_-]+';
+const MOTIF = new RegExp(`(${PAIRES}(?:, ${PAIRES})*)|((?<![\\p{L}\\p{M}\\p{N}_=])[\\p{Ll}\\p{M}\\p{N}-]+(?:/[\\p{Ll}\\p{M}\\p{N},.{}-]+)+)`, 'gu');
 
 /** Découpe un texte : les accents graves citent un mot, ou un chemin quand il porte une barre oblique ; les variants et les chemins nus se reconnaissent dans le reste. */
 export function morceauxDuTexte(texte: string): MorceauDeTexte[] {

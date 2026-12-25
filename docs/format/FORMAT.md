@@ -39,8 +39,8 @@ du repository consommateur.
 projection : il publie des noms de tokens, et un consommateur choisit comment
 les écrire. Celui qui installe `@ucm-kit/core` emploie `tokenCssVariable` ;
 celui qui écrit la sienne applique la même règle, décrite ici pour qu'une copie
-dans une autre langue tombe juste : décomposition `NFKD` et accents retirés,
-minuscules, toute suite de caractères qui n'est ni lettre ni chiffre devient un
+dans une autre langue tombe juste : décomposition `NFKD`, accents `U+0300` à `U+036F` retirés,
+recomposition `NFC`, minuscules, toute suite de caractères qui n'est ni lettre, ni marque, ni chiffre devient un
 seul tiret, tirets de bord retirés. `Café/Fond` donne `--cafe-fond`, que l'accent
 arrive composé ou décomposé ; le chemin du token, lui, garde ses accents. Elle
 ne coupe pas sur les bosses de casse, ce qui la distingue d'un `kebabCase` de
@@ -326,10 +326,8 @@ Un design system reste libre de nommer ses rôles (`…/background`,
 autorité** sur la déduction, seul moyen de distinguer un `ring` d'un `border`.
 Elle se lit sur le dernier segment du **token**, jamais sur la clé publiée. En
 revanche elle n'est pas exigée : l'exiger imposerait au design system un
-renommage que rien ne justifie. Seul subsiste le **warning agrégé** du rôle
-déclaré puis employé sur le mauvais support, un `…/border` posé en remplissage :
-le nom et le calque se contredisent, et le contrat ne peut pas trancher. Un seul
-message par rôle fautif, avec son nombre d'occurrences et un token en exemple.
+renommage que rien ne justifie. Un nom qui contredit son support, un `…/border`
+posé en remplissage, ne donne aucun message : le contrat publie le rôle du support.
 Un rôle n'apparaît que s'il est réellement lié, rien n'est forcé ni inventé.
 
 Le contrat ne publie que les couleurs **liées**. Une peinture unie posée à la

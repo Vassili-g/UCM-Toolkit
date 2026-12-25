@@ -15,7 +15,7 @@ import { REGISTRE_ETATS, REGISTRE_TAILLES, REGISTRES, TAILLES_DE_VARIANT } from 
  */
 export function frontieres(segment: string): string {
   return segment.replace(FRONTIERE_D_UN_SIGLE, '$1\0$2')
-    .replace(/(\p{Ll}|\p{N}(?!X+[SL](?!\p{L})))(\p{Lu})/gu, '$1\0$2');
+    .replace(/(\p{Ll}\p{M}*|\p{N}(?!X+[SL](?!\p{L})))(\p{Lu})/gu, '$1\0$2');
 }
 
 const termesDecomposables = [...REGISTRES, ...REGISTRES_ARCHITECTURE].flatMap((registre) => registre.termes).map((terme) => terme.id);
@@ -341,4 +341,23 @@ export function commencerDetectionDesConventions(): {
       })) as Record<CategorieDeNom, ConventionDetectee>;
     },
   };
+}
+
+const ETAPES_MAXIMALES_D_UNE_ECRITURE = 3;
+
+/**
+ * Reprend l'écriture jusqu'à ce que sa relecture ne la change plus. Un mot qui ne commence pas par une lettre (`(orientation:`) reçoit une
+ * majuscule que la relecture en camelCase ne voit pas : `@media (orientation: landscape)` devient `@media(orientation:Landscape)`, lu comme
+ * un seul mot, que le second passage met en minuscules. Sans cette reprise, le renommage n'est pas idempotent (N-01).
+ */
+export function ecritureStable(segment: string, ecrit: string, choix: { readonly casse: Casse; readonly separateur: Separateur } | undefined): string {
+  if (ecrit === segment) return ecrit;
+  const casse = choix?.casse ?? 'inchangee', separateur = choix?.separateur ?? 'inchange';
+  let stable = ecrit;
+  for (let etape = 0; etape < ETAPES_MAXIMALES_D_UNE_ECRITURE; etape++) {
+    const suivant = assembler(stable, motsAvecCasse(decouperSegment(stable), casse), separateur);
+    if (suivant === stable) break;
+    stable = suivant;
+  }
+  return stable;
 }

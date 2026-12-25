@@ -664,9 +664,12 @@ export function creerVueComposant(app: Application): VueComposant {
     return prefixe !== '' && correction.apres.startsWith(prefixe) ? correction.apres.slice(prefixe.length) : correction.apres;
   }
 
-  const segmentsChanges = (avant: string, apres: string): string[] => {
+  /** Les rangs, dans le nom montré, des segments que la correction change. */
+  const segmentsChanges = (avant: string, apres: string, montre: string): number[] => {
     const anciens = avant.split('/');
-    return apres.split('/').filter((segment, rang) => segment !== anciens[rang]);
+    const nouveaux = apres.split('/');
+    const retires = nouveaux.length - montre.split('/').length;
+    return nouveaux.flatMap((segment, rang) => (segment !== anciens[rang] && rang >= retires ? [rang - retires] : []));
   };
 
   /** Ce que le clic sur une ligne fait : suivre le lien d'un segment corrigé, sinon déplier ou replier la chaîne. Il lit l'état courant, car le nœud de la ligne survit aux dessins. */
@@ -726,7 +729,10 @@ export function creerVueComposant(app: Application): VueComposant {
     const changee = correctionDe(ligne);
     if (changee) bouton.classList.add('corrige');
     else bouton.classList.remove('corrige');
-    sens.append(changee ? creerChemin(nomApresCorrection(ligne, changee), { ajouts: segmentsChanges(ligne.nomComplet, changee.apres), lien: true }) : creerChemin(ligne.nomCourt));
+    if (changee) {
+      const montre = nomApresCorrection(ligne, changee);
+      sens.append(creerChemin(montre, { ajouts: segmentsChanges(ligne.nomComplet, changee.apres, montre), lien: true }));
+    } else sens.append(creerChemin(ligne.nomCourt));
     nom.append(sens);
     identite.append(nom);
 

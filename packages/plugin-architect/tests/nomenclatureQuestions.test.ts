@@ -260,6 +260,7 @@ test('UCM et Personnalisé s’écrivent en texte gris dans une carte de questio
   for (const fichier of ['aTrancher.ts', 'feuilles.ts', 'aAppliquer.ts']) {
     const texte = source(fichier);
     assert.doesNotMatch(texte, /pastille-ucm|pastille-personnalise|pastille-\$\{/u, fichier);
-    assert.match(texte, /'origine'/u, fichier);
+    assert.match(texte, /creerOrigine\(/u, fichier);
   }
+  assert.match(source('change.ts'), /'origine'/u);
 });

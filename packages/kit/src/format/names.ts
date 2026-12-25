@@ -57,9 +57,12 @@ export function nomFigmaReconstruit(
   return parties.join(', ');
 }
 
-/** Le texte sans ses accents, après décomposition des caractères de compatibilité : le retrait que les noms de tokens et de code partagent. */
+/**
+ * Le texte sans ses accents, après décomposition des caractères de compatibilité : le retrait que les noms de tokens et de code partagent.
+ * Une marque d'une autre écriture (dakuten, voyelle du hindi) appartient à sa lettre : la recomposition la garde.
+ */
 export function sansAccent(texte: string): string {
-  return texte.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+  return texte.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC');
 }
 
 /** Produit l'identifiant TypeScript stable d'un nom Figma libre. */
@@ -121,7 +124,7 @@ export function codeIdentifier(name: string): string {
 export function tokenCssVariable(path: string): string {
   const kebab = sansAccent(path)
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '');
   return `--${kebab}`;
 }

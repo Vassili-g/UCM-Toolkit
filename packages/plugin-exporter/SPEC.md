@@ -1196,8 +1196,9 @@ Chaque commande conserve son périmètre :
 
 - **Exporter le composant** → demande contenant uniquement
   `{components}/{IdentifiantCode}/{IdentifiantCode}.contract.json` ;
-- **Exporter les tokens** → demande contenant uniquement `{tokens}`, qui est un
-  chemin de fichier et jamais un dossier.
+- **Exporter les tokens** → demande contenant `{tokens}`, qui est un chemin de
+  fichier et jamais un dossier, et les fichiers des sorties réglées (écrits ou
+  retirés).
 
 `{components}` et `{tokens}` sont les deux champs de `ucm.config.json`.
 

@@ -8,6 +8,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const requerir = createRequire(import.meta.url);
+const { MARQUE_PRETE } = requerir('../galerie/banc.cjs') as { MARQUE_PRETE: string };
 type Lancement = { status: number | null; stdout: string; stderr: string; error?: Error };
 
 /** Capture l'état « accueil » d'une galerie posée dans `dossierDuClone`. `lancer` remplace Chrome et reçoit ses arguments. */
@@ -28,6 +29,7 @@ function capturer(t: { after(geste: () => void): void }, dossierDuClone: string,
   fs.mkdirSync(dossier, { recursive: true });
   const image = path.join(dossier, 'accueil.png');
   if (ancienneImage) fs.writeFileSync(image, 'ANCIEN PNG');
+  fs.writeFileSync(path.join(dossier, 'accueil.html'), '<!doctype html>');
   process.env.UCM_CHROME = process.execPath;
   processus.spawnSync = (_chrome: string, arguments_: string[]) => lancer(arguments_);
   console.log = () => {};
@@ -42,7 +44,7 @@ test('l’adresse donnée à Chrome désigne la page, même sous un dossier dont
   const { page } = capturer(t, 'projet C#', false, (arguments_) => {
     adresse = arguments_.at(-1)!;
     fs.writeFileSync(arguments_.find((argument) => argument.startsWith('--screenshot='))!.slice('--screenshot='.length), 'PNG');
-    return { status: 0, stdout: '', stderr: '' };
+    return { status: 0, stdout: '', stderr: `INFO:CONSOLE "${MARQUE_PRETE}"` };
   });
   assert.equal(fileURLToPath(new URL(adresse)), page);
 });
@@ -52,4 +54,17 @@ test('un Chrome arrêté sans rien écrire lève une erreur, même avec l’imag
     () => capturer(t, 'projet', true, () => ({ status: null, stdout: '', stderr: '', error: new Error('ETIMEDOUT') })),
     /Capture manquante/,
   );
+});
+
+test('un état dont le scénario s’arrête en route ne passe pas pour une capture réussie', (t) => {
+  let ecrite = '';
+  assert.throws(
+    () => capturer(t, 'projet', false, (arguments_) => {
+      ecrite = arguments_.find((argument) => argument.startsWith('--screenshot='))!.slice('--screenshot='.length);
+      fs.writeFileSync(ecrite, 'PNG');
+      return { status: 0, stdout: '', stderr: 'INFO:CONSOLE "Uncaught Error: Galerie : aucun élément pour #bouton-renomme"' };
+    }),
+    /à moitié joué[\s\S]*aucun élément pour #bouton-renomme/,
+  );
+  assert.equal(fs.existsSync(ecrite), false);
 });

@@ -34,7 +34,7 @@ const { annonceDuFormat } = chargerSandbox('tokens/exportTokens');
 const { releverLesCollections } = chargerSandbox('tokens/collections');
 const { serialiserLInstantane } = chargerSandbox('tokens/instantane');
 const { rapprocherLeChoix, rangerLeChoix, cocherUneCollection, cocherUnDossier, cocherUneLibrary } = chargerSandbox('tokens/choix');
-const { verdictDePrevol } = chargerSandbox('prevol');
+const { ordreDesTokens, verdictDePrevol } = chargerSandbox('prevol');
 const { stylesLocaux, collection, variable, alias } = chargerSandbox('../tests/fichierDeVariables');
 const { lectureDuFichier } = chargerSandbox('../tests/aides/lectureDuFichier');
 const { vueDuChoix: calculerVueDuChoix } = chargerSandbox('tokens/vueDuChoix');
@@ -411,7 +411,7 @@ const PIED_ANALYSE = [
   SELECTION_PRETE,
   { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
 ];
-const PIED_A_PUBLIER = verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0 });
+const PIED_A_PUBLIER = verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG });
 
 /**
  * Le tiroir de destination s'ouvre depuis le pied, qui n'existe qu'une fois un composant analysé : ces gestes précèdent le clic sur
@@ -423,7 +423,7 @@ const PIED_VISIBLE = (repli = null, destination = null) => {
     SELECTION_PRETE,
     { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse, ...vers } },
     repli
-      ? { message: { ...verdict({ code: 'sans-depot', genre: 'component', avertissements: 0, repli }).message, ...vers } }
+      ? { message: { ...verdict({ code: 'sans-depot', genre: 'component', repli }).message, ...vers } }
       : PIED_A_PUBLIER,
   ];
 };
@@ -745,7 +745,7 @@ const ETATS = [
       ...ouverture('connecte'),
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
-      verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0 }),
+      verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG }),
     ],
   },
   /*
@@ -773,7 +773,6 @@ const ETATS = [
         genre: 'component',
         chemin: CHEMIN_STRESSTEST,
         source: SOURCE_CONFIG,
-        avertissements: 0,
       }),
     ],
   },
@@ -852,7 +851,6 @@ const ETATS = [
         genre: 'component',
         chemin: CHEMIN,
         source: SOURCE_CONFIG,
-        avertissements: 0,
         tokens: 'absents',
         demande: TERMES_GITHUB.demande,
       }),
@@ -870,7 +868,7 @@ const ETATS = [
       ...ouverture('connecte'),
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
-      verdict({ code: 'identique', genre: 'component', ou: 'branche main', avertissements: 0 }),
+      verdict({ code: 'identique', genre: 'component', ou: 'branche main' }),
     ],
   },
   {
@@ -890,7 +888,6 @@ const ETATS = [
         code: 'identique',
         genre: 'component',
         ou: `pull request d'export ouverte, branche ${BRANCHE_EN_VOL}`,
-        avertissements: 0,
       }),
     ],
   },
@@ -978,7 +975,7 @@ const ETATS = [
       ...ouverture('non-configure'),
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
-      verdict({ code: 'sans-depot', genre: 'component', avertissements: 0 }),
+      verdict({ code: 'sans-depot', genre: 'component' }),
     ],
   },
   {
@@ -1388,7 +1385,7 @@ const ETATS = [
       ...exportLocal(['github'], 'github'),
       SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse, destination: destinationDe('local') } },
-      { message: { ...verdict({ code: 'sans-depot', genre: 'component', avertissements: 0, repli: 'debranche' }).message, destination: destinationDe('local') } },
+      { message: { ...verdict({ code: 'sans-depot', genre: 'component', repli: 'debranche' }).message, destination: destinationDe('local') } },
       { clic: CLIC_PUBLICATION },
       { message: { type: 'log', text: TEXTES_DE_REPLI.debranche.journal, destination: destinationDe('local') } },
       { message: { type: 'download', filename: 'Button.contract.json', content: '{"contractVersion":"13.0"}', destination: destinationDe('local') } },
@@ -1408,7 +1405,7 @@ const ETATS = [
       ...ouverture('connecte'),
       SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse, destination: destinationDe('github') } },
-      { message: { ...verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0 }).message, destination: destinationDe('github') } },
+      { message: { ...verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG }).message, destination: destinationDe('github') } },
       { clic: CLIC_PUBLICATION },
       listeDe(['github', 'gitlab'], 'gitlab'),
       { message: { type: 'connection', ...etatDeConnexion('connecte', { termes: TERMES_GITLAB, nom: DEPOTS_PUBLICS.gitlab.nom }) } },
@@ -1434,7 +1431,7 @@ const ETATS = [
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       verdict({ code: 'a-publier', genre: 'component', chemin: 'guidelines/components/Button/Button.contract.json',
-        nom: DEPOTS_PUBLICS.gitlab.nom, source: SOURCE_CONFIG, avertissements: 0 }),
+        nom: DEPOTS_PUBLICS.gitlab.nom, source: SOURCE_CONFIG }),
     ],
   },
   {
@@ -1454,7 +1451,6 @@ const ETATS = [
         chemin: 'guidelines/components/Button/Button.contract.json',
         nom: DEPOTS_PUBLICS.gitlab.nom,
         source: SOURCE_CONFIG,
-        avertissements: 0,
         tokens: 'absents',
         demande: TERMES_GITLAB.demande,
       }),
@@ -1478,7 +1474,6 @@ const ETATS = [
         chemin: 'guidelines/components/Button/Button.contract.json',
         nom: DEPOTS_PUBLICS.gitlab.nom,
         source: SOURCE_CONFIG,
-        avertissements: 0,
         tokens: null,
         demande: TERMES_GITLAB.demande,
       }),
@@ -1624,7 +1619,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...PIED_ANALYSE,
-      verdict({ code: 'identique', genre: 'component', ou: 'la branche de base', avertissements: 0 }),
+      verdict({ code: 'identique', genre: 'component', ou: 'la branche de base' }),
     ],
   },
   {
@@ -1653,7 +1648,7 @@ const ETATS = [
       ...ouverture('non-configure'),
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
-      verdict({ code: 'sans-depot', genre: 'component', avertissements: 0, repli: 'aucun-depot' }),
+      verdict({ code: 'sans-depot', genre: 'component', repli: 'aucun-depot' }),
     ],
   },
 ];
@@ -1682,18 +1677,18 @@ ETATS.push(
   ecranComposant('composant-b-local', 'Composant libre en export local', [
     ...ouverture('non-configure'), SELECTION_PRETE,
     { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
-    resumeComposant([], true), verdict({ code: 'sans-depot', genre: 'component', repli: 'debranche', avertissements: 0 }),
+    resumeComposant([], true), verdict({ code: 'sans-depot', genre: 'component', repli: 'debranche' }),
   ], 'Maquette b-local. Carte et constat tenu, aucune bande.'),
   ecranComposant('composant-c-refus', 'Variables absentes du dépôt', [
     ...debutComposant([CONTROLES_COMPOSANT[0], { cle: 'variables', etat: 'bloquant', chemins: ['color/surface/default', 'spacing/200'], texte: `${TEXTES.composant.variablesAbsentes(2)} ${TEXTES.composant.corrigerVariables}` }, CONTROLES_COMPOSANT[2]]),
   ], 'Maquette c-refus. Bande bloquante ouverte, deux bandes tenues et pied grisé.'),
   ecranComposant('composant-c-consigne', 'Tokens en attente de fusion', debutComposant([
-    CONTROLES_COMPOSANT[0], CONTROLES_COMPOSANT[1], { cle: 'tokens', etat: 'verifier', titre: TEXTES.tokens.nonFusionnes, texte: TEXTES.tokens.fusionnerTokens },
+    CONTROLES_COMPOSANT[0], CONTROLES_COMPOSANT[1], { cle: 'tokens', etat: 'verifier', ...ordreDesTokens('en-attente', TERMES_GITHUB.demande) },
   ]), 'Maquette c-consigne. Constat tenu et consigne ouverte.'),
   ecranComposant('composant-s1', 'Merge request ouverte dans le corps', [
     ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB), SELECTION_PRETE,
     { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
-    resumeComposant(), verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0, demande: 'merge request' }),
+    resumeComposant(), verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, demande: 'merge request' }),
     { clic: CLIC_PUBLICATION },
     { message: { type: 'demande', url: URL_MR, libelle: PUBLICATION_GITLAB.lienVers(CHEMIN) } },
     { message: { type: 'status', state: 'success', text: 'Merge request ouverte.' } },
@@ -1711,7 +1706,7 @@ ETATS.push(
     { message: { type: 'phase', texte: TEXTES.tokens.ecritureFichier('Button.contract.json') } },
   ], 'Maquette s-cours. Carte, jauge et étapes avec la dernière en cours.'),
   ecranComposant('composant-s-identique', 'Composant déjà publié', [
-    ...debutComposant(), verdict({ code: 'identique', genre: 'component', ou: 'la branche main', avertissements: 0 }),
+    ...debutComposant(), verdict({ code: 'identique', genre: 'component', ou: 'la branche main' }),
   ], 'Maquette s-identique. Information dans le corps, contrôles et pied grisé.'),
 );
 ETATS.find((etat) => etat.id === 'composant-s1').forge = 'gitlab';

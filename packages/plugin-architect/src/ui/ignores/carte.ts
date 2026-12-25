@@ -147,7 +147,7 @@ export function libelleDeGarde(constat: Pick<Constat, 'code' | 'faits'>): string
 }
 
 /**
- * Le geste « Garder » d'une carte : seulement quand chaque constat qu'elle réunit est `gardable` (couleur liée à un token). Il est le bouton
+ * Le geste « Garder » d'une carte : seulement quand chaque constat qu'elle réunit est `gardable` (`Constat.gardable` du kit dit lesquels). Il est le bouton
  * principal quand la carte n'en a pas d'autre (À faire), un bouton ordinaire à côté de Lier ou d'Appliquer sinon. La structure libre n'écrit
  * aucune clé d'Ignorer : rien à garder.
  */

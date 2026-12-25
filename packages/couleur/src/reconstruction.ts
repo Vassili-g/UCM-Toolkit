@@ -1098,11 +1098,20 @@ const DECIMALES: readonly (readonly [Chemin, number])[] = [
  */
 function nettoyer(c: Cadre, palette: Palette, valider: (p: Palette) => boolean): Palette {
   let courante = purger(palette);
-  const exacte = (p: Palette): boolean => ecartEntre(c, p).somme === 0 && valider(p);
+  // La plupart des essais redonnent une palette déjà jugée : la rampe ne se recalcule qu'une fois par palette distincte.
+  const jugees = new Map<string, boolean>();
+  const exacte = (p: Palette): boolean => {
+    const cle = JSON.stringify(p);
+    const connue = jugees.get(cle);
+    if (connue !== undefined) return connue;
+    const juste = ecartEntre(c, p).somme === 0 && valider(p);
+    jugees.set(cle, juste);
+    return juste;
+  };
   if (!exacte(courante)) courante = palette;
   const tenter = (modifier: (p: Palette) => Palette): void => {
     const essai = purger(modifier(courante));
-    if (essai !== courante && exacte(essai)) courante = essai;
+    if (JSON.stringify(essai) !== JSON.stringify(courante) && exacte(essai)) courante = essai;
   };
   const depart = rgb8VersOklch(lireHexa(courante.originale ?? courante.reference) ?? [0, 0, 0]);
   const tailwind = prereglageTailwind(depart, c.bouts, c.recette.derives);
