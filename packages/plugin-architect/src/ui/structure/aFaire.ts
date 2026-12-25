@@ -22,7 +22,7 @@
  */
 import { grouperLesCouches } from '@ucm-kit/core/controles';
 import { creerCarteDeConstat, figerLesReponses, marquerLaCarteMontree, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
-import { creerCarteAvecJustification, afficherLaJustification } from '../ignores';
+import { creerCarteAvecJustification, afficherLaJustification, remplacerLaCarte } from '../ignores';
 import type { JustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import type { Constat } from '../../messages/commun';
 import { creerSectionGardes } from '../panneau/rendu';
@@ -225,14 +225,7 @@ export function monterAFaire(
     figer(suivantes) {
       if (suivantes === figees) return;
       figees = suivantes;
-      for (const carte of posees) {
-        const bascule = carte.element.querySelector('.carte-constat-bascule');
-        const avaitLeFocus = bascule !== null && bascule === document.activeElement;
-        const element = carte.dessiner();
-        carte.element.replaceWith(element);
-        carte.element = element;
-        if (avaitLeFocus) element.querySelector<HTMLButtonElement>('.carte-constat-bascule')?.focus({ preventScroll: true });
-      }
+      for (const carte of posees) carte.element = remplacerLaCarte(carte.element, carte.dessiner());
     },
     poser(constats, ignores, questions = new Set(), recus = AUCUN_CONSTAT_RECU) {
       justifications = ignores?.justifications ?? {};

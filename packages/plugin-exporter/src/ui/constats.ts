@@ -20,9 +20,12 @@ import type { ReleveDesCollections } from '../tokens/collections';
 
 /** Les points du moteur nomment leurs collections dans le titre ou dans les éléments, sans identifiant de collection. */
 export function collectionsDuPoint(point: PointBloquant | PointAVerifier, releve: ReleveDesCollections): string[] {
+  // « Brand / Dark / bg » revient à la collection « Brand / Dark », le nom le plus long qui ouvre l'élément, et pas à « Brand ».
+  const porteuse = (element: string): string | undefined => releve.collections.map(({ nom }) => nom)
+    .filter(nom => element.startsWith(`${nom} / `)).sort((a, b) => b.length - a.length)[0];
   return releve.collections.filter(({ nom }) =>
     point.titre.includes(`collection « ${nom} »`)
-    || point.elements?.some(element => element.startsWith(`${nom} / `) || element.includes(`collection « ${nom} »`) || element === `Collection « ${nom} »`),
+    || point.elements?.some(element => porteuse(element) === nom || element.includes(`collection « ${nom} »`) || element === `Collection « ${nom} »`),
   ).map(({ id }) => id);
 }
 

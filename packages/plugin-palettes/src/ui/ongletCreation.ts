@@ -113,6 +113,8 @@ import { type Constat } from './textes';
 /** Ce que l'onglet demande au sandbox, par la frontière, et au reste de l'interface. */
 export interface DemandesDeLOnglet {
   ranger(recette: Recette): void;
+  /** La recette du dernier geste terminé, sans la saisie en cours ; `null` tant qu'aucune n'est lue. */
+  recetteRangee(): Recette | null;
   recharger(): void;
   /** Exporte la recette que l'onglet montre, brouillon compris : le geste de sortie d'un conflit (V12.1). */
   exporterLeBrouillon(): void;
@@ -998,7 +1000,15 @@ function construireVues(i18n: Localisation) {
       i18n.lier(erreurHexa, 'textContent', impossible ? hexaInvalide(saisie) : '');
       erreurHexa.hidden = !impossible;
       hexa.setAttribute('aria-invalid', String(impossible));
-      if (!suivante) return;
+      if (!suivante) {
+        // Quitter le champ sur un code impossible termine la saisie : l'aperçu d'un code valide tapé avant s'efface.
+        if (fin && etat.enGeste()) {
+          etat.poserRecette(demandes.recetteRangee() ?? recette);
+          etat.poserGeste(false);
+          rendre();
+        }
+        return;
+      }
       note = null;
       if (fin) {
         // Un code saisi est une nouvelle référence : il retire l'originale, sauf s'il la rend.

@@ -6,22 +6,9 @@ import type { Constat } from '@ucm-kit/core/controles';
 
 import { cartesDeCorrections } from '../src/ui/corrections/modele';
 import { carteDAFaire } from '../src/ui/ignores/modele';
+import { constats, sansValeur } from './outils/reglesManquantes';
 import { statutDe } from './outils/statutDeCarte';
 
-const correction = (propriete: string) => ({
-  id: `regles:ajouter:jeu-Button:${propriete}`, sorte: 'regles' as const, cible: { layer: 'jeu-Button' }, avant: null,
-  apres: { cle: 'regles', nom: 'ajouter' }, aRelire: { regle: 'regles', avant: null },
-});
-
-const sansRegle: Constat = {
-  id: 'regles:C45:sans-regle:disabled', code: 'C45', type: 'corriger', famille: 'regles', variants: [], layers: [],
-  faits: { composant: 'Button', propriete: 'disabled', ecart: 'sans-regle', regles: 1 }, correction: correction('disabled'),
-};
-const sansValeur: Constat = {
-  id: 'regles:C45:sans-valeur:state', code: 'C45', type: 'corriger', famille: 'regles', variants: [], layers: [],
-  faits: { composant: 'Button', propriete: 'state', valeurs: 'hover, focus', ecart: 'sans-valeur', regles: 2 }, correction: correction('state'),
-};
-const constats = [sansRegle, sansValeur];
 const contexte = { composant: 'Button', variants: [], layers: new Map<string, string>(), constats };
 
 test('les constats C45 ajoutables d’un composant font une carte de la section regles, une ligne chacun', () => {

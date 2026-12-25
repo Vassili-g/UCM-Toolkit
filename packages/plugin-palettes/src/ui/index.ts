@@ -211,6 +211,7 @@ export function creerVuesIndex(i18n: Localisation, sections: SectionsDeGestion) 
     ranger: (recette) => frontiere.ranger(recette),
     recharger: () => frontiere.lireLEtat(),
     exporterLeBrouillon: () => demandesDeLaRecette.exporter(),
+    recetteRangee: () => frontiere.recetteSouhaitee(),
     tirer,
     recetteEnFichier: createGestesDeLaRecette(demandesDeLaRecette),
     ouvrirReglages(cible) {

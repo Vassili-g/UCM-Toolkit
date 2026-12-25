@@ -379,6 +379,7 @@ export const TEXTES = {
     styles: 'Styles',
     retrait: (nombre: number) => nombre === 1 ? '1 variable à retirer du dépôt' : nombre + ' variables à retirer du dépôt',
     compte: (nombre: number, retraits: boolean) => retraits ? A_RETIRER : (nombre === 1 ? 'changement' : 'changements'),
+    basePoste: (depot: string, branche: string) => 'Comparé au dernier envoi depuis ce poste vers ' + depot + ', branche ' + branche + '.',
     base: (depot: string, branche: string) => 'Comparé à la dernière publication dans ' + depot + ', branche ' + branche + '.',
   },
 };

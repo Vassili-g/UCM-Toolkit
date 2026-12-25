@@ -106,6 +106,8 @@ export const TEXTES_PREPARATION = {
   preparationSelectionnerLeComposant: (nom: string | undefined) => (nom === undefined ? 'Aucune liaison n’est proposée. Sélectionnez le composant de la préparation.' : `Aucune liaison n’est proposée. Sélectionnez le ${nom} de la préparation.`),
   preparationOuvrirFichierDesTokens: 'Ouvrez le fichier des tokens qui contient theme.',
   preparationVariablesCreees: (nombre: number, nom: string) => `${nombre} variables créées pour ${nom}`,
+  /** Le bouton quand il ne reste que des variables existantes à garder ou à remplacer. */
+  preparationAppliquerLesReponses: (nombre: number) => nombre > 1 ? 'Appliquer les réponses' : 'Appliquer la réponse',
   preparationCreer: (nombre: number) => `Créer ${nombre} variables`,
   preparationAucunToken: 'Préparez les tokens de ce composant.',
   preparationCopieTexte: 'Copier en texte',

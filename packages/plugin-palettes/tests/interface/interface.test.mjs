@@ -3172,6 +3172,23 @@ test('un hexa impossible se signale sous le champ, et l’aperçu ne change pas'
   }
 });
 
+test('quitter le code sur une valeur impossible rend l’aperçu de la référence rangée, même après un code valide', async () => {
+  const page = await ouvrirSur('alertes-seules');
+  try {
+    const nuance = page.locator('[aria-label^="Profil Vivid, nuance 700,"]');
+    const avant = await nuance.getAttribute('aria-label');
+    const hexa = page.locator('#panneau-creation .champ-hexa');
+    await hexa.fill('#1E6FD9');
+    await hexa.press('End');
+    await hexa.press('Backspace');
+    await hexa.press('Tab');
+    assert.equal(await hexa.getAttribute('aria-invalid'), 'true');
+    assert.equal(await nuance.getAttribute('aria-label'), avant);
+  } finally {
+    await page.close();
+  }
+});
+
 test('E13 : le premier focus de la fenêtre ne relit rien, l’état vient d’être lu', async () => {
   const page = await ouvrirSur('alertes-seules');
   try {

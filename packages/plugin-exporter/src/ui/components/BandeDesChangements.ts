@@ -216,7 +216,8 @@ export function createBandeDesChangements({ onActualiser }: { onActualiser: () =
     });
     liste.replaceChildren(...(sections.length ? sections : [creerEtatVide(TEXTES.changements.aucun, false)]));
     pied.textContent = base.depot === null ? TEXTES.changements.source[c.source as 'demande' | 'base' | 'historique' | 'poste']
-      : TEXTES.tokensP49.base(base.depot, base.branche ?? '');
+      // Le dernier envoi depuis ce poste n'est pas une publication du dépôt : le pied le dit.
+      : (c.source === 'poste' ? TEXTES.tokensP49.basePoste : TEXTES.tokensP49.base)(base.depot, base.branche ?? '');
   }
 
   function retraitDe(entree: ChangementDeToken): HTMLElement {

@@ -29,6 +29,24 @@ export function afficherLaJustification(element: HTMLElement, justification?: st
   poserAvantLesActions(element, texte);
 }
 
+/** La justification en cours de saisie de chaque carte dessinée : `reprendre` rouvre le champ avec le texte d'un dessin précédent. */
+const saisiesEnCours = new WeakMap<HTMLElement, { readonly lire: () => { readonly ouvert: boolean; readonly texte: string }; readonly reprendre: (texte: string) => void }>();
+
+/**
+ * Remplace une carte par son dessin à jour. La justification en cours de saisie passe au nouveau dessin, et le focus reste sur la même
+ * case, le même champ ou le même bouton.
+ */
+export function remplacerLaCarte(ancienne: HTMLElement, nouvelle: HTMLElement): HTMLElement {
+  const actif = document.activeElement as HTMLElement | null;
+  const balise = actif !== null && ancienne.contains(actif) ? actif.tagName.toLowerCase() : null;
+  const rang = balise === null ? -1 : Array.from(ancienne.querySelectorAll<HTMLElement>(balise)).indexOf(actif!);
+  const saisie = saisiesEnCours.get(ancienne)?.lire();
+  if (saisie?.ouvert) saisiesEnCours.get(nouvelle)?.reprendre(saisie.texte);
+  ancienne.replaceWith(nouvelle);
+  if (balise !== null && rang >= 0) Array.from(nouvelle.querySelectorAll<HTMLElement>(balise))[rang]?.focus({ preventScroll: true });
+  return nouvelle;
+}
+
 /** L'action d'une carte de composant qui ignore ; la carte de structure en a deux autres, rangées sous « ⋯ ». */
 const ACTIONS_QUI_IGNORENT_PAR_DEFAUT: readonly string[] = ['ignorer'];
 
@@ -93,6 +111,15 @@ export function creerCarteAvecJustification(
   champ.append(titre, saisie, aide, refus);
   poserAvantLesActions(element, champ);
   actualiser();
+  saisiesEnCours.set(element, {
+    lire: () => ({ ouvert: !champ.hidden, texte }),
+    reprendre(precedent) {
+      champ.hidden = false;
+      texte = precedent;
+      saisie.value = precedent;
+      actualiser();
+    },
+  });
   return element;
 }
 

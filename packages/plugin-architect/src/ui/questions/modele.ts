@@ -343,8 +343,11 @@ export interface GroupeDeQuestions {
 /** La réponse qu'une correction tirée traduit : de quoi cocher son radio. `undefined` quand aucun candidat ne la donne (saisie libre). */
 export function reponseDeLaCorrection(carte: CarteDeQuestion, correction: Correction): string | undefined {
   const candidats = carte.constat.question?.candidats ?? [];
-  // C104 et C105 ne tirent une correction que de la réponse qui ne garde pas le contrat.
-  const trouve = estUneQuestionDeModification(carte.constat)
+  // Le choix d'icône (C105) tire une correction de chacune des deux réponses : sa valeur dit laquelle.
+  // Ailleurs, C104 et C105 ne tirent une correction que de la réponse qui ne garde pas le contrat.
+  const trouve = correction.apres.nom === 'choix-icone'
+    ? candidats.find((candidat) => reponseDe(candidat) === (correction.apres.valeur === 'strict' ? REPONSE_FIXE : REPONSE_MODIFIABLE))
+    : estUneQuestionDeModification(carte.constat)
     ? candidats.find((candidat) => !reponseQuiGarde(carte.constat, reponseDe(candidat)))
     : candidats.find((candidat) => (candidat.cle !== undefined ? candidat.cle === correction.apres.cle : candidat.nom === correction.apres.nom));
   return trouve === undefined ? undefined : reponseDe(trouve);

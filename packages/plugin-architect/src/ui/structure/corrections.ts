@@ -21,7 +21,7 @@ import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
 import { marquerLaCarteMontree, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import type { Index } from '../../indexation';
-import { creerCarteAvecJustification } from '../ignores';
+import { creerCarteAvecJustification, remplacerLaCarte } from '../ignores';
 import type { Constat, Correction } from '../../messages/commun';
 import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
 import { TEXTES } from '../textes';
@@ -144,17 +144,8 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
     for (const posee of posees) marquerLaCarteMontree(posee.element, posee.cle === ouverte);
   });
 
-  /** Remplace chaque carte par son dessin à jour ; le focus reste sur la même case ou le même bouton. */
   function redessiner(): void {
-    for (const posee of posees) {
-      const actif = document.activeElement as HTMLElement | null;
-      const balise = actif !== null && posee.element.contains(actif) ? actif.tagName.toLowerCase() : null;
-      const rang = balise === null ? -1 : Array.from(posee.element.querySelectorAll<HTMLElement>(balise)).indexOf(actif!);
-      const suivant = posee.dessiner();
-      posee.element.replaceWith(suivant);
-      posee.element = suivant;
-      if (balise !== null && rang >= 0) Array.from(suivant.querySelectorAll<HTMLElement>(balise))[rang]?.focus();
-    }
+    for (const posee of posees) posee.element = remplacerLaCarte(posee.element, posee.dessiner());
     for (const categorie of CATEGORIES) for (const bouton of Array.from(gestes[categorie].querySelectorAll<HTMLButtonElement>('button'))) bouton.disabled = figees;
   }
 

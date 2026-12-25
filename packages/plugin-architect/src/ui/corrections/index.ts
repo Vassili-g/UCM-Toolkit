@@ -15,7 +15,7 @@
  */
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
-import { creerCarteAvecJustification } from '../ignores';
+import { creerCarteAvecJustification, remplacerLaCarte } from '../ignores';
 import { ACTIONS_DE_CARTE } from '../ignores/carte';
 import { creerAlerte, type TypeDAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
@@ -265,17 +265,8 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
     return element;
   }
 
-  /** Remplace chaque carte par son dessin à jour ; le focus reste sur la même case ou le même bouton. */
   function redessinerLesCartes(): void {
-    for (const posee of cartesPosees) {
-      const actif = document.activeElement as HTMLElement | null;
-      const balise = actif !== null && posee.element.contains(actif) ? actif.tagName.toLowerCase() : null;
-      const rang = balise === null ? -1 : Array.from(posee.element.querySelectorAll<HTMLElement>(balise)).indexOf(actif!);
-      const element = posee.dessiner();
-      posee.element.replaceWith(element);
-      posee.element = element;
-      if (balise !== null && rang >= 0) Array.from(element.querySelectorAll<HTMLElement>(balise))[rang]?.focus();
-    }
+    for (const posee of cartesPosees) posee.element = remplacerLaCarte(posee.element, posee.dessiner());
   }
 
   /** Reflète ce qui est coché dans les cartes et dans le pied. */

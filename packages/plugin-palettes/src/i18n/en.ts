@@ -1497,7 +1497,7 @@ export function lectureImpossible(noms: readonly string[]): Constat {
   return {
     ou: `Could not read frame: ${citer(noms)}`,
     quoi: `Figma cannot read ${noms.length === 1 ? "this frame" : "these frames"}. Generation cancelled to avoid duplicates.`,
-    geste: "Refresh the Palettes tab, then try generating again.",
+    geste: "Sync in the Manage tab, then try generating again.",
   };
 }
 
@@ -2505,7 +2505,7 @@ export function modeDisparu(palette: string, mode: string): Constat {
 }
 
 export function gesteInterrompu(message: string): ConstatIllustre {
-  return { ou: 'Figma interrupted the request', quoi: 'The request did not complete.', geste: 'Sync in Management, then retry.', detail: `Error details: ${message}` };
+  return { ou: 'Figma interrupted the request', quoi: 'The request did not complete.', geste: 'Sync in the Manage tab, then retry.', detail: `Error details: ${message}` };
 }
 
 export function referencesImportees(noms: readonly string[]): Constat {

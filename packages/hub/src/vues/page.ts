@@ -872,6 +872,9 @@ function charger(nouvelle: Recette, nom: string): void {
   nomDeLaRecette = nom;
   etat.roles = devinerRoles(nouvelle);
   etat.masquees = [];
+  // Un cran essayé que la nouvelle recette ne porte pas ne se mesure pas : il revient à celui du kit.
+  const portes = (table: Record<string, CranDeTable> = {}) => Object.fromEntries(Object.entries(table).filter(([, cran]) => cran === 'texteDesBoutons' || nouvelle.crans.includes(cran)));
+  etat.essai = { ...etat.essai, table: Object.fromEntries(MODES.map((mode) => [mode, portes(etat.essai.table[mode] as Record<string, CranDeTable>)])) };
   erreurDeReglage = '';
   rendreReglages();
   plusTard();

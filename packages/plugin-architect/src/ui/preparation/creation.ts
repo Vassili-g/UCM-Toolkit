@@ -59,6 +59,7 @@ export function monterCreation({ coquille, envoyer, nomDuFichier, surCreation }:
   let derniere: VariablesCreees | null = null;
   let collection: string | undefined;
   const reponses: Record<string, string> = {};
+  let actualiserLeLanceur = (): void => {};
   let resultat: HTMLElement | null = null;
 
   const preparationOuverte = (): PreparationVue | undefined => preparations.find((item) => item.id === ouverte);
@@ -108,7 +109,10 @@ export function monterCreation({ coquille, envoyer, nomDuFichier, surCreation }:
         radio.name = `existante:${variable.nom}`;
         radio.value = choix;
         radio.checked = reponses[radio.name] === choix;
-        radio.addEventListener('change', () => { reponses[radio.name] = choix; });
+        radio.addEventListener('change', () => {
+          reponses[radio.name] = choix;
+          actualiserLeLanceur();
+        });
         etiquette.append(radio, document.createTextNode(` ${libelle} `));
         vise.append(etiquette);
       }
@@ -168,9 +172,12 @@ export function monterCreation({ coquille, envoyer, nomDuFichier, surCreation }:
     const abandonner = el('button', 'btn-texte prep-abandonner', T.preparationAbandonner);
     abandonner.type = 'button';
     abandonner.addEventListener('click', () => envoyer({ type: 'abandonner-preparation', preparation: preparation.id }));
-    const lanceur = createButton({ label: T.preparationCreer(restantes.length), onClick: () => creer(preparation) });
+    const divergentes = existantes.filter(({ etat }) => etat === 'existe-divergente');
+    const lanceur = createButton({ label: restantes.length === 0 && divergentes.length > 0 ? T.preparationAppliquerLesReponses(divergentes.length) : T.preparationCreer(restantes.length), onClick: () => creer(preparation) });
     lanceur.setAttribute('data-action', 'preparation-creer');
-    lanceur.disabled = enCours || restantes.length === 0;
+    // La réponse à une variable existante part avec la création, même quand il ne reste rien à créer.
+    actualiserLeLanceur = () => { lanceur.disabled = enCours || (restantes.length === 0 && !divergentes.some(({ nom }) => reponses[`existante:${nom}`] !== undefined)); };
+    actualiserLeLanceur();
     const gauche = el('span');
     gauche.append(abandonner);
     const actions = el('div');

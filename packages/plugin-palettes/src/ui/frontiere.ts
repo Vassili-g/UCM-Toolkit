@@ -259,6 +259,37 @@ export function createFrontiere(
     envoyer({ type: 'ranger-recette', demande: dernierRangement, recette, empreinteLue: empreinte });
   }
 
+  /** Le dessin et les variables qui attendaient la fin d'une écriture de la recette partent, ou s'abandonnent quand la recette n'est pas rangée. */
+  function libererLesAttentes(abandonner: boolean): void {
+    const variables = variablesEnAttente;
+    const dessin = dessinEnAttente;
+    variablesEnAttente = null;
+    dessinEnAttente = null;
+    if (abandonner) {
+      dessin?.surAbandon();
+      variables?.surAbandon();
+      return;
+    }
+    // Les variables partent avant le dessin : « Tout mettre à jour » écrit les tokens, puis les planches.
+    if (variables) envoyerVariables(variables.demande);
+    if (dessin) envoyerDessin(dessin.demande);
+  }
+
+  /** L'issue d'une reprise ou d'une copie, qui rangent toutes deux la recette : `rangee` porte son empreinte, `null` quand rien n'est rangé. */
+  function finirLaReprise(rangee: string | null, conflit: boolean): void {
+    enVol = false;
+    // Un geste arrivé entre-temps portait la recette d'avant : il s'abandonne, et l'état relu rend la recette rangée.
+    enAttente = null;
+    if (rangee !== null) {
+      empreinte = rangee;
+      // Le geste range aussi une liaison ou des variables : reculer le défairait à moitié. La pile repart de l'état relu.
+      confirme = viderLaPile(confirme);
+      poser('range');
+    } else if (conflit) poser('refuse');
+    revenirAuConfirme();
+    libererLesAttentes(courant === 'refuse');
+  }
+
   return {
     lireLEtat(recherche) {
       envoyer(recherche ? { type: 'lire-etat', demande: numeroter(), recherche } : { type: 'lire-etat', demande: numeroter() });
@@ -363,16 +394,7 @@ export function createFrontiere(
     },
     recevoirReprise(message) {
       if (message.demande !== derniereReprise) return false;
-      enVol = false;
-      // Un geste arrivé pendant la reprise portait la recette d'avant : il s'abandonne, et l'état relu rend la recette rangée.
-      enAttente = null;
-      if (message.issue.issue === 'reprise') {
-        empreinte = message.issue.empreinte;
-        // La reprise range aussi la liaison : reculer la défairait à moitié. La pile repart de l'état relu.
-        confirme = viderLaPile(confirme);
-        poser('range');
-      } else if (message.issue.issue === 'modifiee-ailleurs') poser('refuse');
-      revenirAuConfirme();
+      finirLaReprise(message.issue.issue === 'reprise' ? message.issue.empreinte : null, message.issue.issue === 'modifiee-ailleurs');
       return true;
     },
     copier(palette, source) {
@@ -384,14 +406,7 @@ export function createFrontiere(
     },
     recevoirCopie(message) {
       if (message.demande !== derniereCopie) return false;
-      enVol = false;
-      enAttente = null;
-      if (message.issue.issue === 'copiee') {
-        empreinte = message.issue.empreinte;
-        confirme = viderLaPile(confirme);
-        poser('range');
-      } else if (message.issue.issue === 'modifiee-ailleurs') poser('refuse');
-      revenirAuConfirme();
+      finirLaReprise(message.issue.issue === 'copiee' ? message.issue.empreinte : null, message.issue.issue === 'modifiee-ailleurs');
       return true;
     },
     convertirLaReprise(palette) {
@@ -434,25 +449,14 @@ export function createFrontiere(
         if (suivante) envoyerRangement(suivante);
         else {
           poser('range');
-          // Les variables partent avant le dessin : « Tout mettre à jour » écrit les tokens, puis les planches.
-          const variables = variablesEnAttente;
-          variablesEnAttente = null;
-          if (variables) envoyerVariables(variables.demande);
-          const dessin = dessinEnAttente;
-          dessinEnAttente = null;
-          if (dessin) envoyerDessin(dessin.demande);
+          libererLesAttentes(false);
         }
       } else {
         enAttente = null;
         revenirAuConfirme();
-        const abandonne = dessinEnAttente;
-        dessinEnAttente = null;
-        const abandonnees = variablesEnAttente;
-        variablesEnAttente = null;
         if (issue.issue === 'modifiee-ailleurs') poser('refuse');
         else poser('invalide', issue.refus);
-        abandonne?.surAbandon();
-        abandonnees?.surAbandon();
+        libererLesAttentes(true);
       }
     },
     empreinte: () => empreinte,
