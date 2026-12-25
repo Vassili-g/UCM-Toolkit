@@ -90,14 +90,15 @@ function parentDe(changement: ChangementAJournaliser): IdDeNoeud | null {
 export function creerLeJournal({ borne }: { readonly borne: number }): JournalDeChangements {
   let entrees: EntreeDeJournal[] = [];
   let revision = 0;
-  let premierePerdue: number | null = null;
+  /** La perte la plus récente : elle seule dit si un changement postérieur à un curseur manque. */
+  let dernierePerdue: number | null = null;
 
   return {
     enregistrer(changements) {
       for (const changement of changements) {
         revision += 1;
         if (entrees.length >= borne) {
-          premierePerdue ??= revision;
+          dernierePerdue = revision;
           continue;
         }
         entrees.push({
@@ -113,7 +114,7 @@ export function creerLeJournal({ borne }: { readonly borne: number }): JournalDe
     signaler(page, raison) {
       revision += 1;
       if (entrees.length >= borne) {
-        premierePerdue ??= revision;
+        dernierePerdue = revision;
         return;
       }
       entrees.push({ revision, nature: 'interruption', type: 'INTERRUPTION', id: page, page, raison, parent: null });
@@ -121,27 +122,27 @@ export function creerLeJournal({ borne }: { readonly borne: number }): JournalDe
     signalerUneEcriture(origine) {
       revision += 1;
       if (entrees.length >= borne) {
-        premierePerdue ??= revision;
+        dernierePerdue = revision;
         return;
       }
       entrees.push({ revision, nature: 'ecriture', type: 'ECRITURE', id: origine, origine, parent: null });
     },
-    ecritureDepuis: (curseur) => (premierePerdue !== null && premierePerdue > curseur) || entrees.some((entree) => entree.revision > curseur && entree.nature === 'ecriture'),
+    ecritureDepuis: (curseur) => (dernierePerdue !== null && dernierePerdue > curseur) || entrees.some((entree) => entree.revision > curseur && entree.nature === 'ecriture'),
     couvertureDepuis(curseur, pages) {
       const voulues = new Set(pages);
       const raisons = new Set<RaisonDeCouvertureInterrompue>();
       for (const entree of entrees) {
         if (entree.revision > curseur && entree.nature === 'interruption' && entree.page !== undefined && voulues.has(entree.page)) raisons.add(entree.raison!);
       }
-      if (premierePerdue !== null && premierePerdue > curseur) raisons.add('journal-deborde');
+      if (dernierePerdue !== null && dernierePerdue > curseur) raisons.add('journal-deborde');
       return raisons.size === 0 ? { etat: 'continue' } : { etat: 'interrompue', raisons: [...raisons] };
     },
     marquer: () => revision,
     depuis: (curseur) => entrees.filter((entree) => entree.revision > curseur),
-    debordeDepuis: (curseur) => premierePerdue !== null && premierePerdue > curseur,
+    debordeDepuis: (curseur) => dernierePerdue !== null && dernierePerdue > curseur,
     oublierAvant(curseur) {
       entrees = entrees.filter((entree) => entree.revision > curseur);
-      if (premierePerdue !== null && premierePerdue <= curseur) premierePerdue = null;
+      if (dernierePerdue !== null && dernierePerdue <= curseur) dernierePerdue = null;
     },
   };
 }

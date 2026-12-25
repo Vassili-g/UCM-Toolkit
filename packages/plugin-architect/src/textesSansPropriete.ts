@@ -17,6 +17,7 @@
  * L'Exporter en fait une prop de l'hôte seulement si l'instance est exposée ; sinon le contrat ne le donne qu'en exemple. Aucune propriété
  * de l'hôte ne peut s'y relier, et exposer une instance montre toutes ses propriétés : la carte dit le geste, sans question ni correction.
  */
+import { sansSuffixeDePropriete } from '@ucm-kit/core/format';
 import { TEXTES_DES_CONSTATS, calquesDuReleve, calquesPropresDuReleve, estUnePieceInterne, lectureComplete, lectureManquee } from '@ucm-kit/core/controles';
 import type { Constat, Correction, LayerLu, ReleveDeComposant } from '@ucm-kit/core/controles';
 
@@ -79,7 +80,7 @@ function textesDesInstances(proprietaires: ReturnType<typeof calquesPropresDuRel
       constats.push({
         id: `C104:${identifiant}:${chemin.join('/')}:${propriete}`, code: 'C104', type: 'verifier', famille: 'typographie',
         variants: [...new Set(entrees.map(({ variant }) => variant))], layers: entrees.map(({ layer }) => layer.id),
-        faits: { proprietaire, calque: chemin[chemin.length - 1], chemin: chemin.join('/'), texte: entrees[0].valeur, proprieteDInstance: propriete.replace(/#[^#]*$/, '') },
+        faits: { proprietaire, calque: chemin[chemin.length - 1], chemin: chemin.join('/'), texte: entrees[0].valeur, proprieteDInstance: sansSuffixeDePropriete(propriete) },
         gardable: true,
       });
     }

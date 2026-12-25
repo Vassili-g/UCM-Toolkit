@@ -5,7 +5,7 @@
  * Tout est dynamique : aucun nom d'axe ni de composant n'est codé en dur.
  */
 import { normalizePropKey, normalizePropValue } from './parsers';
-import { nomFigmaReconstruit } from '@ucm-kit/core/format';
+import { nomFigmaReconstruit, sansSuffixeDePropriete } from '@ucm-kit/core/format';
 import type { FigmaVariantLabels } from '@ucm-kit/core/format';
 import { VARIANTES_MONTREES_AVANT_LE_RESTE } from '@ucm-kit/core/referentiel';
 import type { FaitsDImbrique } from '@ucm-kit/core/referentiel';
@@ -293,7 +293,7 @@ export function* findMissingVariantCombinationsParEtapes(componentSet: Component
       const normalized = variant[key];
       if (normalized && !valuesByKey.has(normalized)) valuesByKey.set(normalized, normalized);
     }
-    axes.push({ key, name: figmaName.replace(/#.*$/, '').trim(), valuesByKey });
+    axes.push({ key, name: sansSuffixeDePropriete(figmaName).trim(), valuesByKey });
   }
 
   if (axes.length < 2 || axes.some((axis) => axis.valuesByKey.size === 0)) return null;

@@ -541,7 +541,11 @@ function proprietesNonPortees(node: SceneNode, destinations: DestinationsLues = 
     relevees.push(...proprietesDesPeinturesNonUnies(champ, peintures));
   }
 
-  relevees.push(...proprietesDesPeinturesAReglages(node, lues));
+  // Une peinture d'opacité nulle ne peint rien : elle ne perd rien, comme dans une dépendance (`avertissementsDesPeinturesNonUnies`).
+  relevees.push(...proprietesDesPeinturesAReglages(node, {
+    fills: lues.fills && lues.fills.filter(peintureVisible),
+    strokes: lues.strokes && lues.strokes.filter(peintureVisible),
+  }));
 
   const fusion = champDuNoeud(node, 'blendMode');
   if (!FUSIONS_NEUTRES.has(fusion) && fusion !== undefined) {

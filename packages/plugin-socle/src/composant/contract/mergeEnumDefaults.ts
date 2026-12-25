@@ -8,14 +8,24 @@
  */
 import { propByName } from './parsers';
 import { pousserSansNode } from './localisation';
-import type { ContractProp } from '@ucm-kit/core/format';
+import type { ContractProp, StateModel } from '@ucm-kit/core/format';
 
 export function mergeEnumDefaults(
   props: Record<string, ContractProp>,
   enumDefaults: Record<string, string>,
   warnings: string[],
+  stateModel: StateModel | null = null,
 ): void {
   for (const [propName, value] of Object.entries(enumDefaults)) {
+    if (stateModel && propName === stateModel.axis) {
+      pousserSansNode(warnings, `Règle @default « ${propName} »`, {
+        famille: 'regles',
+        manque: 'cette propriété de variante porte les états du composant, qui n’ont pas de valeur par défaut.',
+        impact: 'La règle n’est pas exportée.',
+        action: 'Supprimez cette règle, puis réexportez.',
+      });
+      continue;
+    }
     const prop = propByName(props, propName);
     if (!prop || prop.type !== 'enum') {
       pousserSansNode(warnings, `Règle @default « ${propName} »`, {

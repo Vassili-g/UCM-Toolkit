@@ -2,6 +2,7 @@
 import type { CodeDeConstat, Constat, TypeDAlerte } from '@ucm-kit/core/controles';
 import type { FamilleDePoint } from './famillesDePoint';
 import type { PointACorriger } from './localisation';
+import type { CodeDePerteDePiece, PointDePerteDePiece } from './pertesDesPieces';
 
 export const PREFIXE_DES_CONSTATS_DU_MOTEUR = 'moteur:';
 
@@ -86,4 +87,41 @@ export function constatsIdentifiesDuMoteur(moteur: PointsDuMoteur) {
     const rang = rangDe(base, entree.phrase);
     return { ...entree, id: rang === 1 ? base : `${base}:${rang}` };
   });
+}
+
+/** Les codes de perte viennent des émetteurs du socle, sans reconnaissance du texte du designer. */
+export const CODES_DES_PERTES_DE_PIECE = {
+  UCM_PIECE_SELECTION_NON_UNIQUE: 'C97',
+  'contenu-de-piece': 'C98',
+  'mode-force': 'C99',
+  'valeur-preferee-interne': 'C100',
+  UCM_PIECE_APPARIEMENT_AMBIGU: 'C101',
+  'echange-non-nomme': 'C102',
+  UCM_PORTABLE_PROJECTION_WARNING: 'C103',
+} as const satisfies Record<CodeDePerteDePiece, CodeDeConstat>;
+
+const sousLeCode = (id: string, avant: string, apres: string): string =>
+  id.replace(`${PREFIXE_DES_CONSTATS_DU_MOTEUR}${avant}:`, `${PREFIXE_DES_CONSTATS_DU_MOTEUR}${apres}:`);
+
+/** Les points du moteur et ses pertes de pièces, comme l'analyse les rend. */
+export type PointsEtPertesDuMoteur = PointsDuMoteur & { readonly pertesDesPieces?: readonly PointDePerteDePiece[] };
+
+/**
+ * Les constats du moteur avec l'identifiant qu'Architect range dans le document : un mode forcé prend C99, une perte de pièce son code
+ * C97 à C103. Architect et l'Exporter lisent cette fonction, donc une marque « gardé » se relit chez les deux.
+ */
+export function constatsGardablesDuMoteur(moteur: PointsEtPertesDuMoteur) {
+  const pertes = moteur.pertesDesPieces ?? [];
+  const phrasesDesPertes = new Set(pertes.map(({ phrase }) => phrase));
+  const points = constatsIdentifiesDuMoteur(moteur).filter(({ phrase }) => !phrasesDesPertes.has(phrase)).map((entree) => {
+    const modeForce = entree.point?.propriete === 'explicitVariableModes';
+    return { ...entree, modeForce, id: modeForce ? sousLeCode(entree.id, entree.code, CODES_DES_PERTES_DE_PIECE['mode-force']) : entree.id };
+  });
+  const pertesIdentifiees = pertes.map((perte) => {
+    const { phrase, point, variants, layers } = perte;
+    const [identite] = constatsIdentifiesDuMoteur({ warnings: [phrase], parties: new Map([[phrase, point]]), localisations: new Map([[phrase, [...variants, ...layers]]]) });
+    const code = CODES_DES_PERTES_DE_PIECE[perte.perte];
+    return { ...perte, code, id: sousLeCode(identite.id, identite.code, code) };
+  });
+  return { points, pertes: pertesIdentifiees };
 }

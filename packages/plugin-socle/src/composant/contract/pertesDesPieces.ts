@@ -459,7 +459,9 @@ function pertesDesValeursPreferees(contrat: Contract, proprietaires: readonly Pr
       // Deux valeurs préférées peuvent désigner la même pièce, par deux de ses variantes : une perte par pièce.
       const nommees = new Set<string>();
       for (const preferee of prop.preferredValues ?? []) {
-        const piece = pieces.get(preferee.key);
+        // Une pièce que rien ne pose manque à l'index : le nom résolu dans la valeur la désigne.
+        const piece = pieces.get(preferee.key)
+          ?? (preferee.name !== undefined && estUnePieceInterne(preferee.name) ? preferee.name : undefined);
         if (!piece || nommees.has(piece)) continue;
         nommees.add(piece);
         const point = pointDe(`Propriété de composant « ${nom} »`, {

@@ -28,6 +28,7 @@
  * borné (`lectureComplete` faux) garde chaque constat, sans correction ni saisie, avec `faits.lectureIncomplete` : renommer les homologues lus laisserait
  * l'ancien nom aux variants non lus, donc deux clés pour un même calque.
  */
+import { sansSuffixeDePropriete } from '../format/names.js';
 import { citeParUneRegleDIcone, estUnTraceDeDessin, estUnTypeDeTrace, estUnVariantDeDessin, nomParDefautDeFigma, type NomsDesIcones } from '../referentiel/layers.js';
 import { formeReconnue } from '../referentiel/reconnaissance.js';
 import type { CatalogueDeReference } from './catalogue.js';
@@ -166,8 +167,6 @@ function segmentDElementCommun(layer: LayerLu, parCle: ReadonlyMap<string, Token
   return premier;
 }
 
-const nomDeLaPropriete = (reference: string): string => reference.replace(/#[^#]*$/, '');
-
 /** Ce que C90 et C91 lisent des calques d'un propriétaire : les textes qui suivent leur contenu, et les propriétés qui pilotent des calques de noms différents. */
 interface LectureDuProprietaire {
   readonly c90: { readonly constat: Constat; readonly groupes: GroupeDeCible[] } | null;
@@ -240,7 +239,7 @@ function lireLeProprietaire(releve: ReleveDeComposant, { identifiant, proprietai
     const groupes: GroupeDeCible[] = [];
     for (const { entrees, pluriel } of parReference.values()) {
       const reference = entrees[0].layer.references!.characters!;
-      const candidat = nomDeLaPropriete(reference);
+      const candidat = sansSuffixeDePropriete(reference);
       const regle = `La propriété de texte « ${candidat} » pilote ce calque, dont le nom suit le texte.`;
       for (const groupe of sansDoublonDeVariant(entrees)) groupes.push({ entrees: groupe, candidat, regle, reference, ...(pluriel ? { question: true as const } : {}) });
     }

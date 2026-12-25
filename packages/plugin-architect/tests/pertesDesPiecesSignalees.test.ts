@@ -6,7 +6,8 @@ import { analyserLeComposant } from '../../plugin-socle/src/composant/contract/e
 import { oublierLIndexDuDocument } from '../../plugin-socle/src/composant/contract/composedComponents';
 import { doubleDuDocument } from '../../plugin-socle/tests/generateur/double';
 import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
-import { constatsDuMoteur, CODES_ARCHITECT_DES_PERTES } from '../src/constatsDuMoteur';
+import { constatsDuMoteur } from '../src/constatsDuMoteur';
+import { CODES_DES_PERTES_DE_PIECE } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
 import { phraseDeConstat } from '../../kit/src/controles/phrasesDesConstats';
 import { libelleDeGarde } from '../src/ui/ignores/carte';
 import { moteurAvec, point } from './outils/moteurDeTest';
@@ -15,8 +16,8 @@ import { analyserLeDessin } from '../../plugin-socle/tests/generateur/analyse';
 
 test('chaque code de perte du socle a un code dédié dans Architect', () => {
   for (const perte of CODES_DES_PERTES_DES_PIECES) {
-    assert.ok(CODES_ARCHITECT_DES_PERTES[perte], perte);
-    assert.notEqual(CODES_ARCHITECT_DES_PERTES[perte], 'C42', perte);
+    assert.ok(CODES_DES_PERTES_DE_PIECE[perte], perte);
+    assert.notEqual(CODES_DES_PERTES_DE_PIECE[perte], 'C42', perte);
   }
 });
 

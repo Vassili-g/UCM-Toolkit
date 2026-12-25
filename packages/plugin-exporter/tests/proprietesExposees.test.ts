@@ -269,7 +269,7 @@ for (const manquants of [1, 2]) for (const nombre of [1, 2, 3]) test(`une instan
   const instance = { id: 'i', name: '.Cellule' } as InstanceNode;
   const occurrence = { id: 'o', calque: '.Cellule', composant: 'Cellule', modele: { props: Object.fromEntries(cles.map((c) => [c, { type: 'boolean' }])), origines: cles.map((cle) => ({ cle, figmaName: `${cle.toUpperCase()}#1:0` })), taillesDIcones: new Set() }, parVariant: new Map([['v', instance]]), presentes: new Set(['v']), ambigus: new Set(), identites: new Set() };
   const warnings: string[] = [];
-  poserLesProprietesExposees({}, { variants: manquants === 1 ? [v, autre] : [v, autre, { id: 'z', name: 'Size=Medium' }], occurrences: [occurrence], parInstance: new Map() } as never, new Map([[v, new Map([['i', ['cellule']]])]]) as never, warnings);
+  poserLesProprietesExposees({}, { variants: manquants === 1 ? [v, autre] : [v, autre, { id: 'z', name: 'Size=Medium' }], occurrences: [occurrence], parInstance: new Map() } as never, new Map([[v, new Map([['i', ['cellule']]])]]) as never, warnings).signalerLesPertes(new Set());
   assert.equal(warnings.length, 1);
   assert.deepEqual(localisationsDe(warnings).get(warnings[0]), ['i']);
   const cites = cles.map((c) => `« ${c.toUpperCase()} »`);

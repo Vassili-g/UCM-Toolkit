@@ -628,6 +628,21 @@ function validerDimensionsLaterales(porteur, prefixe, invalides, partiels) {
   ) invalides.push(`${prefixe}.padding`);
 }
 
+/**
+ * Les cibles de visibilité et les typographies des slots hors de la vue de référence, que `lireLeContrat` juge sous `structure`.
+ * Un slot peut n'exister que dans une de ces vues. La vue de référence se lit sur le contrat reçu : la forme canonique ne la nomme plus.
+ */
+function champsInvalidesDesAutresVues(contrat) {
+  const invalides = [];
+  for (const [cle, structure] of Object.entries(estObjet(contrat?.viewStructures) ? contrat.viewStructures : {})) {
+    if (cle === contrat.structure?.view) continue;
+    const prefixe = `viewStructures.${cle}.children`;
+    validerVisibilites(structure?.children, prefixe, invalides);
+    refuserTypographiesDeSlots(structure?.children, prefixe, invalides);
+  }
+  return invalides;
+}
+
 /** La 4.6 retire toute ancienne description typographique portée par un slot. */
 function refuserTypographiesDeSlots(children, prefixe, invalides) {
   for (const [index, child] of (Array.isArray(children) ? children : []).entries()) {
@@ -2569,6 +2584,7 @@ function lireLeContrat(contrat, grammaire, contexte) {
     const invalides = [
       ...champsInvalidesDeLaFormeCanonique(contrat, lecture),
       ...lireLeContrat(formeCanonique(contrat), GRAMMAIRE_PIVOT, lecture),
+      ...champsInvalidesDesAutresVues(contrat),
       ...(avecPieces ? validerLesPieces(contrat, lecture) : []),
     ];
     return [...new Set(invalides)];

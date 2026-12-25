@@ -8,6 +8,7 @@
  * valeur liée remplacée par l'identifiant de sa variable, suffixe `#…` retiré des noms de propriétés de composant.
  */
 import { versOctet } from '../emplois/couleur.js';
+import { sansSuffixeDePropriete } from '../format/names.js';
 import { canoniser, sha256 } from './sceau.js';
 
 /** Une valeur de la projection : ce que `JSON.stringify` représente sans perte. */
@@ -210,11 +211,6 @@ export function arrondirLeNombre(nombre: number): number {
   return Object.is(arrondi, -0) ? 0 : arrondi;
 }
 
-
-/** Le nom d'une propriété de composant sans le suffixe `#12:3` que Figma génère. */
-export function sansSuffixeDePropriete(nom: string): string {
-  return nom.replace(/#\d+:\d+$/, '');
-}
 
 const CLES_A_NOMS_DE_PROPRIETES: ReadonlySet<string> = new Set(['proprietes', 'componentProperties']);
 

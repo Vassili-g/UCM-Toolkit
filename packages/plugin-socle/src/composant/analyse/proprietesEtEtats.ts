@@ -9,7 +9,7 @@
  * node : ils ne consultent donc ni `estUneRacineDeVariant` ni l'identité du
  * canal, et l'ordre de poussée est le seul état qui les relie.
  */
-import { estUneValeurDesactivee, normalizeName, normalizePropValue } from '@ucm-kit/core/format';
+import { estUneValeurDesactivee, normalizeName, normalizePropValue, sansSuffixeDePropriete } from '@ucm-kit/core/format';
 import {
   REGISTRE_ETATS,
   SIZE_VALUES,
@@ -41,9 +41,8 @@ export const DEPENDANCES_DE_PROPRIETES_ET_ETATS = {
 
 /**
  * Les noms, une fois normalisés, d'un axe d'états : `State`, `States`, `État` ou
- * `Etat` dans Figma (`Status` reste une prop). Le registre du kit les possède ; `isStateProperty`
- * en retire l'axe des props et `lireLeModeleDEtats` le publie par la même
- * fonction, donc les deux lectures ne peuvent pas diverger.
+ * `Etat` dans Figma (`Status` reste une prop). Le registre du kit les possède ; `lAxeDEtatsRetenu`
+ * dit à la fois l'axe retiré des props et celui de `stateModel`, donc les deux lectures ne peuvent pas diverger.
  */
 export const STATE_AXIS_NAMES: readonly string[] = AXES_ETAT;
 
@@ -70,11 +69,11 @@ export type PointDEtat = PointSansNode & {
  * @example normalizePropKey('Icon Position#12:3') // → 'iconPosition'
  */
 export function normalizePropKey(name: string): string {
-  const withoutFigmaId = name.replace(/#.*$/, '');
+  const withoutFigmaId = sansSuffixeDePropriete(name);
   // Insère une frontière avant chaque majuscule interne ('iconLeft' → 'icon Left').
   const withCamelBoundaries = withoutFigmaId.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
   const words = normalizeName(withCamelBoundaries)
-    .replace(/\./g, '-')
+    .replace(/[.#]/g, '-')
     .split('-')
     .filter(Boolean);
 
@@ -113,7 +112,7 @@ export function lesValeursDeVariantConfondues(definitions: DefinitionsDePropriet
       parNormalisee.set(normalisee, groupe);
     }
     for (const [normalisee, valeurs] of parNormalisee) {
-      if (valeurs.length > 1) confondues.push({ propriete: nom.replace(/#.*$/, ''), valeurs, normalisee });
+      if (valeurs.length > 1) confondues.push({ propriete: sansSuffixeDePropriete(nom), valeurs, normalisee });
     }
   }
   return confondues;
@@ -230,6 +229,16 @@ export function semanticEnumName(values: string[]): string | null {
   return null;
 }
 
+/**
+ * L'axe que `stateModel` publie à la place des props, ou `undefined`. Le contrat n'a qu'un modèle d'états : quand deux axes portent un
+ * nom d'états (« State » et « États »), le premier qui a une valeur désactivée l'emporte, sinon le premier. L'autre reste une prop.
+ * Les props et le modèle d'états lisent cette fonction, donc `disabled` et `stateModel` décrivent le même axe.
+ */
+function lAxeDEtatsRetenu(axes: ReadonlyArray<{ readonly cle: string; readonly valeurs: ReadonlyArray<string | undefined> }>): string | undefined {
+  const candidats = axes.filter(({ cle }) => isStateProperty(cle));
+  return (candidats.find(({ valeurs }) => valeurs.some(estUneValeurDesactivee)) ?? candidats[0])?.cle;
+}
+
 /** Le modèle d'un jeu : ses props publiques et les correspondances de clés. */
 export type ContractPropertyModel = {
   props: Record<string, ContractProp>;
@@ -273,15 +282,17 @@ export function lireLeModeleDeProprietes(
   // La convention State/Status possède une priorité sémantique : son variant
   // Disable décrit l'état interactif du composant. Réserver cette prop avant
   // de parcourir les BOOLEAN rend la sortie indépendante de leur ordre Figma.
+  const axeDEtats = lAxeDEtatsRetenu(Object.entries(definitions).flatMap(([propertyName, definition]) =>
+    definition.type === 'VARIANT' ? [{ cle: normalizePropKey(propertyName), valeurs: definition.variantOptions ?? [] }] : []));
   const disabledState = Object.entries(definitions).find(([propertyName, definition]) =>
-    isStateProperty(normalizePropKey(propertyName)) &&
     definition.type === 'VARIANT' &&
+    normalizePropKey(propertyName) === axeDEtats &&
     (definition.variantOptions ?? []).some(estUneValeurDesactivee),
   );
   if (disabledState) {
     const [propertyName, definition] = disabledState;
     if (definition.type === 'VARIANT') {
-      const rawFigmaName = propertyName.replace(/#.*$/, '');
+      const rawFigmaName = sansSuffixeDePropriete(propertyName);
       owners.set('disabled', rawFigmaName);
       definePropOn(props, 'disabled', {
         type: 'boolean',
@@ -321,9 +332,9 @@ export function lireLeModeleDeProprietes(
 
   for (const [propertyName, definition] of parPriorite) {
     const key = normalizePropKey(propertyName);
-    const rawFigmaName = propertyName.replace(/#.*$/, '');
+    const rawFigmaName = sansSuffixeDePropriete(propertyName);
 
-    if (isStateProperty(key) && definition.type === 'VARIANT') {
+    if (key === axeDEtats && definition.type === 'VARIANT') {
       publicVariantKeyByRawKey.set(key, key);
       // L'axe d'états ne devient pas une prop, et il détient malgré tout sa clé
       // publique : une BOOLEAN homonyme qui la prendrait publierait sous ce nom
@@ -374,7 +385,7 @@ export function lireLeModeleDeProprietes(
     if (definition.type === 'BOOLEAN') {
       if (key === 'disabled' && disabledState) {
         const [statePropertyName, stateDefinition] = disabledState;
-        const stateFigmaName = statePropertyName.replace(/#.*$/, '');
+        const stateFigmaName = sansSuffixeDePropriete(statePropertyName);
         const disabledStateName = stateDefinition.type === 'VARIANT'
           ? (stateDefinition.variantOptions ?? []).find(estUneValeurDesactivee) ?? 'Disable'
           : 'Disable';
@@ -456,7 +467,7 @@ export function lireLeModeleDEtats(
   axes: readonly string[],
   variantValues: ReadonlyArray<Readonly<Record<string, string>>>,
 ): { modele: StateModel | null; points: readonly PointDEtat[] } {
-  const axis = axes.find((candidate) => isStateProperty(candidate));
+  const axis = lAxeDEtatsRetenu(axes.map((cle) => ({ cle, valeurs: variantValues.map((entry) => entry[cle]) })));
   if (!axis) return { modele: null, points: [] };
 
   const points: PointDEtat[] = [];

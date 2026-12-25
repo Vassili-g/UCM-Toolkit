@@ -25,7 +25,6 @@ import {
   buildContractPropertySurface,
   cheminPublie,
   calculerLesPropsFixes,
-  ciblesFixees,
   finirLesSurfaces,
   instancesExposeesDuVariant,
   lireLesExpositions,
@@ -754,7 +753,7 @@ async function surfaceAvecExpositions(
             break;
           }
         }
-        const exposees = poserLesProprietesExposees(props, expositions, chemins, [], new Map(), ciblesFixees(regles.fixedProps), iconRules, iconSizeRules);
+        const exposees = poserLesProprietesExposees(props, expositions, chemins, []);
         // L'échange exposé qu'une règle `@icons` déclare modifiable porte le glyphe de son icône : `@fixed` ne le retire pas.
         const modifiables = new Set(iconRules.flatMap(({ iconName, policy }) => (policy === 'modifiable' ? [iconName] : [])));
         const portees = new Set(exposees.originesDeRegles.flatMap(({ cle, calque }) => (modifiables.has(calque) && props[cle]?.type === 'instance-swap' ? [cle] : [])));

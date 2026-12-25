@@ -234,7 +234,7 @@ publique du propriétaire ciblé) et la surface exposée suivent la section
 - *Convention State* : un axe `State`, `States`, `État` ou `Etat` décrit des états d'interaction
   dérivés du runtime (hover, focus…), pas des choix d'API, il est donc **exclu
   des props**. Un axe `Status` nomme un résultat (succès, erreur), pas un état d'interaction : il reste une prop enum ; seule sa valeur `Disable` (orthographes `Disable` ou `Disabled`
-  acceptées) devient `disabled: boolean`. Un axe `State` dont une valeur désigne la désactivation (`Disable` ou `Disabled`) publie de la même façon `props.disabled` (boolean, défaut `false`, vrai quand la valeur par défaut de l'axe est cette valeur), tandis que l'axe reste exclu des props. Exclu des props ne veut pas dire
+  acceptées) devient `disabled: boolean`. Un axe `State` dont une valeur désigne la désactivation (`Disable` ou `Disabled`) publie de la même façon `props.disabled` (boolean, défaut `false`, vrai quand la valeur par défaut de l'axe est cette valeur), tandis que l'axe reste exclu des props. Si deux axes portent un nom d'états, `stateModel` publie le premier qui a une valeur désactivée, sinon le premier ; l'autre reste une prop enum. Exclu des props ne veut pas dire
   absent du contrat : `stateModel` le publie avec toutes ses valeurs, et il
   indexe les arbres de variantes. Sa documentation `@prop` est donc rangée là, et
   non dans `props`. La convention porte sur un **axe**, donc sur

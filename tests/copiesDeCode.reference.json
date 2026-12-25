@@ -2105,22 +2105,20 @@
     "raison": "Lâ€™acquisition lit les valeurs scalaires de mise en page et lâ€™arbre reconnaÃ®t les liaisons contractuelles, deux listes de champs de rÃ´les distincts."
   },
   {
-    "empreinte": "36c960bc2f8f",
+    "empreinte": "2c20978ed425",
     "fichiers": [
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
-    "lignes": 19,
-    "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
+    "lignes": 13
   },
   {
-    "empreinte": "56c40389aebb",
+    "empreinte": "3831d32b66d2",
     "fichiers": [
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
-    "lignes": 20,
-    "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
+    "lignes": 7
   },
   {
     "empreinte": "948da817c8bd",
@@ -2150,15 +2148,6 @@
     "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
   },
   {
-    "empreinte": "d1307ada9f64",
-    "fichiers": [
-      "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
-      "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
-    ],
-    "lignes": 21,
-    "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
-  },
-  {
     "empreinte": "d3a1c1fe5397",
     "fichiers": [
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
@@ -2175,6 +2164,14 @@
     ],
     "lignes": 8,
     "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
+  },
+  {
+    "empreinte": "f36848d24f78",
+    "fichiers": [
+      "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
+      "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
+    ],
+    "lignes": 17
   },
   {
     "empreinte": "042543c958e3",

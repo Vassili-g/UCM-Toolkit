@@ -106,3 +106,30 @@ test('une écriture s’inscrit avec son origine ; un débordement la rend invis
   journal.signalerUneEcriture('ecriture');
   assert.equal(journal.ecritureDepuis(plein), true, 'perdue à la borne : on suppose une écriture');
 });
+
+/** Le journal garde « a » et « b », perd « c » avant le curseur et « d » après. */
+function deuxPertes() {
+  const journal = creerLeJournal({ borne: 2 });
+  journal.enregistrer([noeud('a'), noeud('b'), noeud('c')]);
+  const curseur = journal.marquer();
+  journal.enregistrer([noeud('d')]);
+  return { journal, curseur };
+}
+
+test('une seconde perte postérieure au curseur se dit, avant et après l’oubli', () => {
+  const { journal, curseur } = deuxPertes();
+  assert.equal(journal.debordeDepuis(curseur), true, 'la première perte ne masque pas la suivante');
+  journal.oublierAvant(curseur);
+  assert.equal(journal.debordeDepuis(curseur), true);
+  assert.equal(journal.ecritureDepuis(curseur), true);
+  assert.deepEqual(journal.couvertureDepuis(curseur, ['page']), { etat: 'interrompue', raisons: ['journal-deborde'] });
+});
+
+test('oublier toutes les pertes permet de reprendre le journal', () => {
+  const { journal } = deuxPertes();
+  const curseur = journal.marquer();
+  journal.oublierAvant(curseur);
+  journal.enregistrer([noeud('e')]);
+  assert.equal(journal.debordeDepuis(curseur), false);
+  assert.deepEqual(journal.depuis(curseur).map((entree) => entree.id), ['e']);
+});

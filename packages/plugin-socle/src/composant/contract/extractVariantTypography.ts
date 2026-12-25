@@ -157,48 +157,53 @@ function* calculerLesChemins(layoutNode: SceneNode, iconNames: ReadonlySet<strin
 }
 
 /** Lit les liaisons du style lui-même, jamais celles recopiées sur le calque. */
-async function loadTextStyle(
-  textNode: CalqueTexte,
-  resolver: TokenResolver,
-  warnings: string[],
-  loadStyle: TextStyleLoader,
-): Promise<LoadedStyle | null> {
-  const styleId = champDuNoeud(textNode, 'textStyleId');
-  if (typeof styleId !== 'string' || !styleId) {
+/** Un style que le contrat ne peut pas publier. La raison se garde en cache avec le style : chaque layer qui l'applique a son constat. */
+type StyleRefuse = { refus: 'absent' } | { refus: 'introuvable' } | { refus: 'sans-nom'; figmaName: string };
+
+/** Dit au designer, pour ce layer, pourquoi sa typographie ne se publie pas. */
+function signalerLeStyleRefuse(textNode: CalqueTexte, style: StyleRefuse, warnings: string[]): void {
+  if (style.refus === 'absent') {
     pousserLocalise(warnings, 'Layer', textNode, {
       famille: 'styles',
       manque: `aucun style de texte unique n'est appliqué.`,
       impact: `Sa typographie manquera au développeur.`,
       action: `Appliquez un style de texte au layer entier, puis réexportez.`,
     });
-    return null;
+    return;
   }
-
-  const style = await loadStyle(styleId).catch(() => null);
-  if (!style || style.type !== 'TEXT') {
+  if (style.refus === 'introuvable') {
     pousserLocalise(warnings, 'Layer', textNode, {
       famille: 'styles',
       manque: `le style de texte appliqué est introuvable.`,
       impact: `Sa typographie manquera au développeur.`,
       action: `Appliquez de nouveau un style de texte publié, puis réexportez.`,
     });
-    return null;
+    return;
   }
+  pousserSansNode(
+    warnings,
+    `Style de texte « ${style.figmaName} » sur le layer « ${textNode.name} »`,
+    {
+      famille: 'styles',
+      manque: `son nom ne contient que des espaces ou des « / ».`,
+      impact: `Sa typographie manquera au développeur.`,
+      action: `Renommez le style, puis réexportez.`,
+    },
+  );
+}
+
+async function loadTextStyle(
+  styleId: string,
+  resolver: TokenResolver,
+  warnings: string[],
+  loadStyle: TextStyleLoader,
+): Promise<LoadedStyle | StyleRefuse | null> {
+  if (!styleId) return { refus: 'absent' };
+  const style = await loadStyle(styleId).catch(() => null);
+  if (!style || style.type !== 'TEXT') return { refus: 'introuvable' };
 
   const key = normalizeName(style.name);
-  if (!key) {
-    pousserSansNode(
-      warnings,
-      `Style de texte « ${style.name} » sur le layer « ${textNode.name} »`,
-      {
-        famille: 'styles',
-        manque: `son nom ne contient que des espaces ou des « / ».`,
-        impact: `Sa typographie manquera au développeur.`,
-        action: `Renommez le style, puis réexportez.`,
-      },
-    );
-    return null;
-  }
+  if (!key) return { refus: 'sans-nom', figmaName: style.name };
 
   const tokens: TypographyTokens = {};
   let fontWeightCiteFontStyle = false;
@@ -325,7 +330,7 @@ export async function extractVariantTypography(
   const textStyles = new Map<string, TextStyleDefinition>();
   const usagesNonPortes = new Map<string, string[]>();
   const styleIdByKey = new Map<string, string>();
-  const styleCache = new Map<string, Promise<LoadedStyle | null>>();
+  const styleCache = new Map<string, Promise<LoadedStyle | StyleRefuse | null>>();
   const typographyByComponent = new Map<ComponentNode, TextStyleUse[]>();
 
   for (const [rang, entry] of matrix.variants.entries()) {
@@ -338,11 +343,12 @@ export async function extractVariantTypography(
       const styleId = typeof styleIdLu === 'string' ? styleIdLu : '';
       let pending = styleCache.get(styleId);
       if (!pending) {
-        pending = loadTextStyle(textNode, resolver, warnings, loadStyle);
-        if (styleId) styleCache.set(styleId, pending);
+        pending = loadTextStyle(styleId, resolver, warnings, loadStyle);
+        styleCache.set(styleId, pending);
       }
       const loaded = await pending;
-      if (!loaded) {
+      if (loaded === null || 'refus' in loaded) {
+        if (loaded) signalerLeStyleRefuse(textNode, loaded, warnings);
         usagesNonPortes.set(textNode.id, signalerUsagesSansStylePortable(textNode, warnings));
         continue;
       }

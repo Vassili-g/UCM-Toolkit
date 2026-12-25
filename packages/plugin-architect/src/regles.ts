@@ -17,6 +17,7 @@
  */
 import { CALQUES_DU_KIT_DE_REGLES, REGISTRES, estUneIconeCertaine, formeReconnue, nomCompacte, termeReconnu } from '@ucm-kit/core/referentiel';
 import { lectureComplete, TEXTES_DES_CONSTATS, type Constat, type Correction, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import { sansSuffixeDePropriete } from '@ucm-kit/core/format';
 import type { ContractProp } from '@ucm-kit/core/format';
 import type { InventairesDeLaDemande } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
 import { normalizePropKey, normalizePropValue } from 'ucm-plugin-socle/src/composant/analyse/proprietesEtEtats';
@@ -161,7 +162,7 @@ function constatsDuProprietaireExpose(proprietaire: ProprietaireLu, pieces: Read
       id, code: 'C105', type: 'corriger', famille: 'regles', gardable: true,
       variants: [...new Set(origines.map((o) => o.variantId))], layers: [...new Set(origines.map((o) => o.instanceId))],
       faits: { proprietaireId: releve.jeu.id ?? publication.componentSet.id, composant: releve.jeu.nom, calque: layer.nom,
-        propriete: cle, proprieteFigma: premiere.figmaName.replace(/#.*$/, ''), composantDeLInstance: layer.instanceDe.nom, nature,
+        propriete: cle, proprieteFigma: sansSuffixeDePropriete(premiere.figmaName), composantDeLInstance: layer.instanceDe.nom, nature,
         ...(nature !== 'autre' && (nature === 'icone' || moderne) && reglesIcone.length <= 1 ? { editionIcone: 1, regleIcone: regleIcone?.id ?? '', avantTaille: regleIcone?.taille ?? '', avantIcone: regleIcone?.icone ?? '' } : {}),
         ...(nature === 'taille' && !moderne ? { ancienKit: 1 } : {}),
         ...(commune === undefined ? {} : { valeurCommune: commune }), ...(strict ? { strict: 1 } : {}) },

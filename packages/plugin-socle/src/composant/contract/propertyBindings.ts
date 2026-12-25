@@ -4,6 +4,7 @@ import { avecArretAuxPieces, getAllNodesParEtapes, hasAncestorIn } from './expor
 import { pointDe, pousserNote, sujet } from './localisation';
 import { champDuNoeud } from './porteeDAnalyse';
 import type { ComposedInstances } from './exportableNodes';
+import { sansSuffixeDePropriete } from '@ucm-kit/core/format';
 import type { ExtractedPropertyBinding } from '@ucm-kit/core/format';
 
 /**
@@ -127,7 +128,7 @@ export function* extractPropertyBindingsParEtapes(
             // où le designer peut agir. Le clic y mène.
             pousserNote(
               warnings,
-              pointDe(`Propriété de composant « ${figmaPropName.replace(/#.*$/, '')} »`, {
+              pointDe(`Propriété de composant « ${sansSuffixeDePropriete(figmaPropName)} »`, {
                 famille: 'proprietes',
                 manque: `le layer « ${node.name} » s'en sert pour ${USAGE_DE_LA_LIAISON[target]}, `
                   + `mais le contrat ne la publie pas.`,

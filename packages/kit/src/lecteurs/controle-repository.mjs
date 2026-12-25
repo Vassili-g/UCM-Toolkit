@@ -33,7 +33,7 @@ import { genreDeLaDemande, perimetreDeLaDemande } from "./perimetre-rapport.mjs"
 import { indexerTokensDtcg, nomsCssDesTokens, referencesAbsentes } from "./tokens-dtcg.mjs";
 import { erreursTypesTypographiques } from "./typography-token-types.mjs";
 import { trouverContrats } from "./trouver-contrats.mjs";
-import { champsInvalidesDuContrat } from "./validation-contrat.mjs";
+import { champsInvalidesDuContrat, clesRepeteesDuTexte } from "./validation-contrat.mjs";
 import { refusDuGrapheDesContrats, validerGrapheDesContrats } from "./validation-graphe-contrats.mjs";
 import { TEXTES_DES_ETATS, bilanEstBloquant, enteteDuVerdict, verdictDeLaDemande } from "./verdict-bilan.mjs";
 import { VERSION_CONTRAT_MAXIMALE, VERSION_CONTRAT_MINIMALE, verdictDeVersion } from "./version-contrat.mjs";
@@ -107,10 +107,12 @@ function analyser(chemin, contexte, erreursGraphe = []) {
     pariteMesuree: false,
   };
 
+  let texte;
   let contrat;
   try {
     // Un BOM en tête de fichier ferait échouer JSON.parse : on le retire.
-    contrat = lireJsonDuDepot(chemin);
+    texte = sansBom(readFileSync(chemin, "utf8"));
+    contrat = JSON.parse(texte);
   } catch {
     return { ...vide, illisible: true };
   }
@@ -153,6 +155,8 @@ function analyser(chemin, contexte, erreursGraphe = []) {
   } catch {
     champsAbsents = ["structure"];
   }
+  // `JSON.parse` garde le dernier membre d'une clé répétée : seul le texte montre le doublon (point 13 de la validation).
+  champsAbsents = [...clesRepeteesDuTexte(texte).map(({ chemin: cle }) => `${cle} (écrit deux fois)`), ...champsAbsents];
   if (champsAbsents.length > 0) return { ...vide, champsAbsents };
 
   // Un motif sans `{dir}` est relatif au repository : la racine le résout, pas

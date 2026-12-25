@@ -7,6 +7,7 @@ import {
   extractContractPropertyModel,
   normalizePropKey,
 } from '../analyse/proprietesEtEtats';
+import { sansSuffixeDePropriete } from '@ucm-kit/core/format';
 import type { ContractProp } from '@ucm-kit/core/format';
 
 export {
@@ -51,7 +52,7 @@ export function collidingVariantAxes(
   for (const [propertyName, definition] of Object.entries(definitions)) {
     if (definition.type !== 'VARIANT') continue;
     const key = normalizePropKey(propertyName);
-    const rawFigmaName = propertyName.replace(/#.*$/, '');
+    const rawFigmaName = sansSuffixeDePropriete(propertyName);
     const first = figmaNameByKey.get(key);
     if (first !== undefined) return [first, rawFigmaName];
     figmaNameByKey.set(key, rawFigmaName);

@@ -26,23 +26,11 @@ import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/res
 import { fieldLabel } from 'ucm-plugin-socle/src/composant/contract/nodeBindings';
 import { sorteDuPointDeRegles } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { cleDeRegle } from 'ucm-plugin-socle/src/composant/contract/rulesModel';
-import { constatsIdentifiesDuMoteur, titreSansLesNoms } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
-import type { CodeDePerteDePiece } from 'ucm-plugin-socle/src/composant/contract/pertesDesPieces';
+import { CODES_DES_PERTES_DE_PIECE, constatsGardablesDuMoteur, titreSansLesNoms } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
 export { TABLE_DU_MOTEUR } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
 
 import { ACTION_DU_C30_LIBRE } from './ui/textes/stylesEnDur';
 export { ACTION_DU_C30_LIBRE };
-
-/** Les codes de perte viennent des émetteurs du socle, sans reconnaissance du texte du designer. */
-export const CODES_ARCHITECT_DES_PERTES = {
-  UCM_PIECE_SELECTION_NON_UNIQUE: 'C97',
-  'contenu-de-piece': 'C98',
-  'mode-force': 'C99',
-  'valeur-preferee-interne': 'C100',
-  UCM_PIECE_APPARIEMENT_AMBIGU: 'C101',
-  'echange-non-nomme': 'C102',
-  UCM_PORTABLE_PROJECTION_WARNING: 'C103',
-} as const satisfies Record<CodeDePerteDePiece, Constat['code']>;
 
 /** Le champ de texte qu'un titre du moteur nomme avec ses mots, ou null ; `natureDuChamp` décide ensuite de sa nature. */
 function champDeTexteDuTitre(nu: string): string | null {
@@ -73,11 +61,10 @@ function familleDeLaVariable(titre: string): Constat['famille'] {
  * non de leur arrivée.
  */
 export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'parties' | 'localisations' | 'pertesDesPieces'>, variants: ReadonlySet<string> = new Set(), options?: { readonly releve: ReleveDeComposant; readonly architectureUcm: boolean }): Constat[] {
-  const pertes = moteur.pertesDesPieces ?? [];
-  const phrasesDesPertes = new Set(pertes.map(({ phrase }) => phrase));
-  const constats = constatsIdentifiesDuMoteur(moteur).filter(({ phrase }) => !phrasesDesPertes.has(phrase)).map(({ phrase, point, regle, noeuds, code, id }): Constat => {
-    if (point?.propriete === 'explicitVariableModes') {
-      return { id: id.replace(`moteur:${code}:`, 'moteur:C99:'), code: 'C99', type: 'verifier', famille: 'export',
+  const { points, pertes } = constatsGardablesDuMoteur(moteur);
+  const constats = points.map(({ phrase, point, regle, noeuds, code, id, modeForce }): Constat => {
+    if (point && modeForce) {
+      return { id, code: CODES_DES_PERTES_DE_PIECE['mode-force'], type: 'verifier', famille: 'export',
         variants: noeuds.filter((id) => variants.has(id)), layers: noeuds.filter((id) => !variants.has(id)),
         gardable: true, faits: { titre: point.titre, perteDePiece: 1 } };
     }
@@ -95,10 +82,8 @@ export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'par
       ...(regle?.gardable ? { gardable: true as const } : {}),
     };
   });
-  for (const { perte, phrase, point, variants: variantesDeLaPerte, layers } of pertes) {
-    const code = CODES_ARCHITECT_DES_PERTES[perte];
-    const identite = constatsIdentifiesDuMoteur({ warnings: [phrase], parties: new Map([[phrase, point]]), localisations: new Map([[phrase, [...variantesDeLaPerte, ...layers]]]) })[0];
-    constats.push({ id: identite.id.replace(`moteur:${identite.code}:`, `moteur:${code}:`), code,
+  for (const { id, code, point, variants: variantesDeLaPerte, layers } of pertes) {
+    constats.push({ id, code,
       type: 'verifier', famille: 'export', variants: variantesDeLaPerte, layers, gardable: true,
       faits: { titre: point.titre, propriete: point.propriete ?? '', perteDePiece: 1 } });
   }

@@ -89,6 +89,7 @@ export {
   estUneValeurDesactivee,
   nomFigmaReconstruit,
   normalizeName,
+  sansSuffixeDePropriete,
   normalizePropValue,
   sansAccent,
   tokenCssVariable,

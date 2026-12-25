@@ -19,6 +19,11 @@ export function normalizeName(name: string): string {
     .replace(/\.{2,}/g, '.');
 }
 
+/** Le nom d'une propriété de composant sans le suffixe `#12:3` que Figma génère. Un `#` écrit par le designer (« Item #1 ») reste. */
+export function sansSuffixeDePropriete(nom: string): string {
+  return nom.replace(/#\d+:\d+$/, '');
+}
+
 /** Normalise une valeur de variante (minuscules, espaces → tirets) : deux valeurs d'un même axe qui rendent le même texte se confondent dans le contrat. */
 export function normalizePropValue(value: string): string {
   return normalizeName(value).replace(/\./g, '-');

@@ -15,11 +15,13 @@ import {
   isStateProperty,
   lireLeModeleDEtats,
   lireLeModeleDeProprietes,
+  normalizePropKey,
   pousserLesPoints,
   publierLesValeursPreferees,
   remplacerLesRequetesPourLeBanc,
   type DefinitionsDeProprietes,
 } from '../src/composant/analyse/proprietesEtEtats';
+import { collidingVariantAxes } from '../src/composant/contract/parsers';
 import { partiesDe, phraseDe } from '../src/composant/contract/localisation';
 import { modeleDEtatsAvant, modeleDeProprietesAvant } from './aides/cheminAvantLesRequetes';
 
@@ -383,4 +385,39 @@ test('12.3. une clé « __proto__ » reste une prop après le tri', () => {
   const publiees = publierLesValeursPreferees(props);
   assert.deepEqual(Object.keys(publiees), ['__proto__']);
   assert.deepEqual(Object.getOwnPropertyDescriptor(publiees, '__proto__')?.value, { type: 'instance-swap', preferredValuesOmitted: 1 });
+});
+
+test('deux axes VARIANT « Étape #1 » et « Étape #2 » gardent deux clés distinctes', () => {
+  assert.notEqual(normalizePropKey('Étape #1'), normalizePropKey('Étape #2'));
+  const definitions = {
+    'Étape #1': { type: 'VARIANT', defaultValue: 'A', variantOptions: ['A', 'B'] },
+    'Étape #2': { type: 'VARIANT', defaultValue: 'C', variantOptions: ['C', 'D'] },
+  } as unknown as DefinitionsDeProprietes;
+  assert.equal(collidingVariantAxes(definitions), null);
+});
+
+test('deux propriétés TEXT « Item #1#4:5 » et « Item #2#4:6 » sont publiées toutes les deux, sans conflit', () => {
+  const definitions = {
+    'Item #1#4:5': { type: 'TEXT', defaultValue: 'a' },
+    'Item #2#4:6': { type: 'TEXT', defaultValue: 'b' },
+  } as unknown as DefinitionsDeProprietes;
+  const { modele, points } = lireLeModeleDeProprietes(definitions);
+  assert.equal(
+    Object.keys(modele.props).length,
+    2,
+    JSON.stringify({ props: Object.keys(modele.props), points: points.map((p) => p.sujet) }),
+  );
+  assert.deepEqual(points, []);
+});
+
+test('de deux axes d’états, celui qui porte Disabled fait `stateModel` et `disabled` ; l’autre reste une prop', () => {
+  const definitions = {
+    State: { type: 'VARIANT', defaultValue: 'Default', variantOptions: ['Default', 'Hover'] },
+    Etat: { type: 'VARIANT', defaultValue: 'Normal', variantOptions: ['Normal', 'Disabled'] },
+  } as unknown as DefinitionsDeProprietes;
+  const valeurs = ['default', 'hover'].flatMap((state) => ['normal', 'disabled'].map((etat) => ({ state, etat })));
+  const { modele, points } = lireLeModeleDeProprietes(definitions);
+  assert.deepEqual(modele.props, { disabled: { type: 'boolean', default: false }, state: { type: 'enum', values: ['default', 'hover'] } });
+  assert.deepEqual(points, []);
+  assert.equal(lireLeModeleDEtats(['state', 'etat'], valeurs).modele?.axis, 'etat');
 });

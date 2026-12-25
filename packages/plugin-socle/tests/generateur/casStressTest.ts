@@ -164,8 +164,8 @@ export function construireStressTest(numero: number): { document: DocumentGenere
     instancier(doc, { id: `item-${dossier}-pose`, parent: 'v', maitre: item.id, name: '.Item' });
   }
   if (numero === 20) {
-    creer('button', 'COMPONENT', 'Button', 'bibliotheque', { ...racine, key: 'cle-button', componentPropertyDefinitions: { 'Afficher#button:0': { type: 'BOOLEAN', defaultValue: true } } });
-    regles('Button', [], ['Afficher#button:0']);
+    creer('button', 'COMPONENT', 'Button', 'bibliotheque', { ...racine, key: 'cle-button', componentPropertyDefinitions: { 'Afficher#90:0': { type: 'BOOLEAN', defaultValue: true } } });
+    regles('Button', [], ['Afficher#90:0']);
     instancier(doc, { id: 'button-pose', parent: 'v', maitre: 'button', name: 'Button', props: { isExposedInstance: true } });
   }
   if (numero === 21) calqueDe(doc, cellules[0]).props.scaleFactor = 2;

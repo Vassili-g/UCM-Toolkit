@@ -90,3 +90,11 @@ test('un @default ne touche pas une prop qui n’est pas un axe', () => {
   assert.deepEqual(props.label, { type: 'string', default: 'Valider' });
   assert.equal(warnings.length, 1);
 });
+
+// FORMAT.md §1, « Convention State » : l'axe d'états n'est pas une prop, et `stateModel` le publie.
+test('un @default sur l’axe d’états dit que les états n’ont pas de défaut', () => {
+  const warnings: string[] = [];
+  mergeEnumDefaults({}, { state: 'default' }, warnings, { axis: 'state', states: { default: {} }, precedence: ['default'] });
+  assert.deepEqual(warnings, ['Règle @default « state » : cette propriété de variante porte les états du composant, qui n’ont pas de valeur par défaut. '
+    + 'La règle n’est pas exportée. Supprimez cette règle, puis réexportez.']);
+});

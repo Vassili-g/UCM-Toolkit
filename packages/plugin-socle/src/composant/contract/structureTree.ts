@@ -204,9 +204,8 @@ export function calqueDeDessinANommer(
   let courant = node;
   for (let profondeur = 0; profondeur < MAX_STRUCTURE_DEPTH; profondeur += 1) {
     const branches = assignSlots(courant, iconNames, [], composed)
-      .map(({ child }) => child)
-      .filter((child) => !estUnTrace(child));
-    if (branches.length !== 1) return courant;
+      .map(({ child }) => child);
+    if (branches.length !== 1 || estUnTrace(branches[0])) return courant;
     [courant] = branches;
   }
   return courant;

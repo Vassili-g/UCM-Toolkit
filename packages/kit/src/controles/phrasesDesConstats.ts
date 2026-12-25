@@ -16,6 +16,7 @@
  *
  * Après une modification : relancer `npm test` et changer la version du kit.
  */
+import { sansSuffixeDePropriete } from '../format/names.js';
 import { ecrireContraste, ecrireSeuil } from '../emplois/contraste.js';
 import { morceauEmphase, morceauMention, morceauTexte, type Morceau } from '../referentiel/carte.js';
 import { mentionDeComposantImbrique, mentionDeToken, type Mention } from '../referentiel/mentions.js';
@@ -660,7 +661,7 @@ function nomParDefaut(constat: Constat, contexte: Contexte): Contenu | null {
 
 /** C90 : des textes prennent le nom de leur contenu ; la propriété s'écrit sans son suffixe `#…`. */
 function texteQuiSuitSonContenu(constat: Constat, contexte: Contexte): Contenu | null {
-  const textes = lignesDeNom(constat, 'textes', 'texte', 'reference').map(({ nom, suffixe }) => ({ nom: layerCite(constat, contexte, nom, 'TEXT'), propriete: suffixe.replace(/#[^#]*$/, '') }));
+  const textes = lignesDeNom(constat, 'textes', 'texte', 'reference').map(({ nom, suffixe }) => ({ nom: layerCite(constat, contexte, nom, 'TEXT'), propriete: sansSuffixeDePropriete(suffixe) }));
   if (textes.length === 0) return null;
   return {
     phrase: avecLesReglesDIcones(constat, dansLInterne(composantInterne(constat, contexte), T.texteQuiSuitSonContenu(textes), contexte), contexte),
@@ -714,7 +715,7 @@ function texteSansPropriete(constat: Constat, contexte: Contexte): Contenu | nul
 function layerSousPlusieursNoms(constat: Constat, contexte: Contexte): Contenu | null {
   const connus = contexte.variants.map(({ nom }) => nom);
   const phrases = Array.from({ length: nombre(constat.faits.references) ?? 0 }, (_, rang) => {
-    const propriete = (texte(constat.faits[`reference${rang + 1}`]) ?? '').replace(/#[^#]*$/, '');
+    const propriete = sansSuffixeDePropriete(texte(constat.faits[`reference${rang + 1}`]) ?? '');
     const noms = Array.from({ length: nombre(constat.faits[`noms${rang + 1}`]) ?? 0 }, (_, j) => {
       const nom = texte(constat.faits[`nom${rang + 1}-${j + 1}`]);
       if (nom === null) return [];

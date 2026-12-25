@@ -179,6 +179,8 @@ export function mergeIconRules(
   const prises = new Set(rules.map(({ iconName }) => normalizePropKey(iconName)));
   // Les règles déjà décrites : une règle à glyphes multiples n'a aucune définition à sa propre clé.
   const reglesDecrites = new Set<string>();
+  // Les props runtime que cette fonction a posées, et l'icône qui les a demandées : Figma n'en déclare aucune.
+  const iconesParPropPosee = new Map<string, string>();
 
   for (const rule of rules) {
     const key = normalizePropKey(rule.iconName);
@@ -302,6 +304,16 @@ export function mergeIconRules(
     // (pour que « iconLeft » et « iconLeftName » se lisent en paire) et vient
     // sinon du calque lui-même.
     const runtimeProp = `${visibilityProp ?? key}Name`;
+    const dejaPilotee = iconesParPropPosee.get(runtimeProp);
+    if (dejaPilotee !== undefined) {
+      pousserSansNode(warnings, `Icône « ${rule.iconName} » déclarée modifiable`, {
+        famille: 'imbriques',
+        manque: `l’icône « ${dejaPilotee} » a sa visibilité reliée à la même propriété booléenne « ${visibilityProp ?? key} ».`,
+        impact: 'Le développeur ne pourra pas la remplacer.',
+        action: 'Reliez la visibilité de chaque icône à sa propre propriété booléenne, puis réexportez.',
+      });
+      continue;
+    }
     if (propByName(props, runtimeProp)) {
       pousserSansNode(warnings, `Icône « ${rule.iconName} » déclarée modifiable`, {
         famille: 'imbriques',
@@ -318,6 +330,7 @@ export function mergeIconRules(
       ...(visibilityProp ? { visibilityProp } : {}),
     };
     definePropOn(props, runtimeProp, iconProp);
+    iconesParPropPosee.set(runtimeProp, rule.iconName);
     poserLaPropRuntime(runtimeProp);
   }
 

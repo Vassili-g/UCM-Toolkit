@@ -46,7 +46,6 @@ import {
   cleDUneProprieteExposee,
   instancesExposeesDuVariant,
   lireLesExpositions,
-  ciblesFixees,
   calculerLesPropsFixes,
   poserLesProprietesExposees,
   reecrireLesCles,
@@ -1016,10 +1015,9 @@ async function calculerUnProprietaire(
 
       // Les clés des props exposées se décident ici : le préfixe d'une clé est le
       // slot publié de l'instance, que l'extraction vient de rendre.
-      const aFixer = ciblesFixees(rules.fixedProps);
       const reglesDIcones = [...rules.iconRules, ...empruntees.filter(({ iconName }) => !rules.iconRules.some((regle) => regle.iconName === iconName))];
       const taillesDesIcones = [...rules.iconSizeRules, ...taillesEmpruntees.filter(({ iconName }) => !rules.iconSizeRules.some((r) => r.iconName === iconName))];
-      const exposees = poserLesProprietesExposees(props, expositions, extracted.cheminsParVariant, warnings, composed, aFixer, reglesDIcones, taillesDesIcones);
+      const exposees = poserLesProprietesExposees(props, expositions, extracted.cheminsParVariant, warnings, composed);
       propertyBindings = reecrireLesCles(propertyBindings, appliedByVariant, exposees.cles) as typeof propertyBindings;
       markProjectionWarningsSince(warningCursor);
       warningCursor = warnings.length;
@@ -1029,7 +1027,7 @@ async function calculerUnProprietaire(
       mergePropDescriptions(props, stateModel, rules.propDescriptions, warnings,
         { composant: componentSet.name, redigees: rules.ciblesDeProps ?? [] });
       mergeBooleanDescriptions(props, rules.booleanDescriptions, warnings);
-      mergeEnumDefaults(props, rules.enumDefaults, warnings);
+      mergeEnumDefaults(props, rules.enumDefaults, warnings, stateModel);
       // Ces deux fusions ne portent que la documentation des règles.
       warningCursor = warnings.length;
       // Une règle dont le calque vit sous une pièce ne manque pas à ce propriétaire : il ne décrit pas ce calque.
@@ -1060,6 +1058,8 @@ async function calculerUnProprietaire(
       const prisesParUneIcone = new Set([...Object.values(icons), ...Object.values(iconesEn15.icons)].flatMap(({ runtimeProp }) => runtimeProp ? [runtimeProp] : []));
       const decision = calculerLesPropsFixes(props, rules.fixedProps, prisesParUneIcone, reglesDIcones, exposees.originesDeRegles, taillesDesIcones);
       const fixeesDesIcones = exposees.originesDeRegles.filter((o) => decision.retirees.includes(o.cle) && rules.fixedProps.includes(o.cle) && (o.taille || props[o.cle]?.type === 'instance-swap'));
+      exposees.signalerLesPertes(new Set(decision.retirees));
+      markProjectionWarningsSince(warningCursor);
       const retirees = retirerLesPropsFixes(props, rules.fixedProps, prisesParUneIcone, warnings, decision);
       if (retirees.length > 0) {
         propertyBindings = propertyBindings.filter(({ prop }) => !retirees.includes(prop));

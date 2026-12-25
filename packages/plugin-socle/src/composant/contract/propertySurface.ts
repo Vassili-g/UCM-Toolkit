@@ -23,6 +23,7 @@ import type { ContractPropertyModel } from './parsers';
 import { noter, noterLesParties, noterSansNode, phraseDe, pointDe } from './localisation';
 import type { PointACorriger } from './localisation';
 import { champDuNoeud } from './porteeDAnalyse';
+import { sansSuffixeDePropriete } from '@ucm-kit/core/format';
 import type { ContractProp } from '@ucm-kit/core/format';
 import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
 import { CALQUES_DU_KIT_DE_REGLES, estUneIconeCertaine, formeReconnue, NOMS_D_AXES } from '@ucm-kit/core/referentiel';
@@ -383,11 +384,12 @@ export function cleDeLOccurrence(
 
 const copie = <T>(valeur: T): T => JSON.parse(JSON.stringify(valeur));
 
-function pousserUnePerte(canal: string[], point: PointACorriger, instance?: InstanceNode, variant?: ComponentNode): string {
+function pousserUnePerte(canal: string[], point: PointACorriger, instance?: InstanceNode, variant?: ComponentNode): void {
   const message = phraseDe(point);
   canal.push(message);
   noterLesParties(canal, point);
-  return instance ? noter(canal, message, { texte: point.titre, nodeId: instance.id, nodeIdDOrigine: variant?.id, calque: instance.name }) : noterSansNode(canal, message, 'agrege-sur-la-matrice');
+  if (instance) noter(canal, message, { texte: point.titre, nodeId: instance.id, nodeIdDOrigine: variant?.id, calque: instance.name });
+  else noterSansNode(canal, message, 'agrege-sur-la-matrice');
 }
 
 /**
@@ -395,7 +397,7 @@ function pousserUnePerte(canal: string[], point: PointACorriger, instance?: Inst
  * de ses valeurs (`16`, `24`) ; un nom que le registre ne connaît pas se lit à ses valeurs, toutes des tailles (`semanticEnumName`).
  */
 function estUnAxeDeTaille(figmaName: string, valeurs: readonly string[]): boolean {
-  return NOMS_D_AXES.taille.includes(formeReconnue(figmaName.replace(/#.*$/, ''))) || semanticEnumName([...valeurs]) === 'size';
+  return NOMS_D_AXES.taille.includes(formeReconnue(sansSuffixeDePropriete(figmaName))) || semanticEnumName([...valeurs]) === 'size';
 }
 
 /**
@@ -432,17 +434,82 @@ export function cleDUneProprieteExposee(prises: ReadonlySet<string>, slotPath: r
   return finale;
 }
 
+/** Dit au designer ce que le contrat perd quand une instance exposée manque ou bouge dans un variant ; `publiees` sont ses props gardées. */
+function signalerLesPertesDExposition(
+  occurrence: OccurrenceExposee,
+  expositions: ExpositionsLues,
+  { cheminDe, slotPath, instance, reference }: {
+    cheminDe: (occurrence: OccurrenceExposee, variant: ComponentNode) => string[] | undefined;
+    slotPath: readonly string[];
+    instance: InstanceNode | undefined;
+    reference: ComponentNode | undefined;
+  },
+  publiees: ReadonlyArray<{ readonly cle: string; readonly nom: string }>,
+  warnings: string[],
+): void {
+  const sansExposition: string[] = [];
+  const absentes: string[] = [];
+  const deplaces: string[] = [];
+  for (const variant of expositions.variants) {
+    if (occurrence.ambigus.has(variant.id)) { deplaces.push(variant.name); continue; }
+    if (!occurrence.parVariant.has(variant.id)) {
+      (occurrence.presentes.has(variant.id) ? sansExposition : absentes).push(variant.name);
+      continue;
+    }
+    const chemin = cheminDe(occurrence, variant);
+    if (chemin && JSON.stringify(chemin) !== JSON.stringify(slotPath)) deplaces.push(variant.name);
+  }
+  if (absentes.length > 0 && publiees.length > 0) {
+    const cible = absentes.length === 1 ? 'ce variant' : 'ces variants';
+    const noms = entre(publiees.map(({ nom }) => nom));
+    const liste = noms.length === 1 ? noms[0] : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`;
+    const presentes = expositions.variants.filter((variant) => occurrence.presentes.has(variant.id));
+    const manquantes = entre(absentes);
+    const dans = manquantes.length === 1 ? manquantes[0] : `${manquantes.slice(0, -1).join(', ')} et ${manquantes[manquantes.length - 1]}`;
+    pousserUnePerte(warnings, {
+      titre: `« ${occurrence.calque} » n’est que dans ${presentes.length} ${presentes.length === 1 ? 'variant' : 'variants'} sur ${expositions.variants.length} : ${entre(presentes.map((variant) => variant.name)).join(', ')}.`,
+      impact: `Dans ${dans}, ${noms.length === 1 ? 'la propriété exposée' : 'les propriétés exposées'} de « ${occurrence.calque} » (${liste}) ${noms.length === 1 ? 'n’a' : 'n’ont'} donc aucun effet.`,
+      action: `Si c’est un oubli, ajoutez « ${occurrence.calque} » dans ${cible}, puis réexportez.`,
+      famille: 'proprietes',
+      contractPath: `props.${publiees[0].cle}`,
+    }, instance, reference);
+  }
+  for (const { cle } of publiees) {
+    if (sansExposition.length > 0) {
+      pousserUnePerte(warnings, {
+        titre: `L’instance « ${occurrence.calque} » n’est pas exposée dans les variants suivants :`,
+        elements: entre(sansExposition),
+        impact: `La propriété « ${cle} » ne peut pas piloter cette instance dans ces variants.`,
+        action: 'Exposez cette instance dans chaque variant, puis réexportez.',
+        famille: 'proprietes',
+        contractPath: `props.${cle}`,
+      });
+    }
+    if (deplaces.length > 0) {
+      pousserUnePerte(warnings, {
+        titre: `L’instance « ${occurrence.calque} » n’a pas la même place dans les variants suivants :`,
+        elements: entre(deplaces),
+        impact: `La propriété « ${cle} » garde la source du premier variant, qui peut ne pas désigner cette instance dans ces variants.`,
+        action: 'Donnez à cette instance le même nom et la même place dans chaque variant, puis réexportez.',
+        famille: 'proprietes',
+        contractPath: `props.${cle}`,
+      });
+    }
+  }
+}
+
 /**
  * Décide les clés des props exposées et les pose dans `props`, avec leur
- * `source`, puis dit ce que le contrat perd.
+ * `source`. Ce que le contrat perd se dit plus tard, par `signalerLesPertes` : seules les props que `@fixed` retire vraiment n'ont
+ * aucune perte, et ce retrait attend les règles d'icône.
  *
  * Ordre : les props propres (déjà dans `props`), puis chaque occurrence dans
  * l'ordre de l'arbre. Une clé déjà prise reçoit le préfixe du slot de
  * l'instance, puis le plus petit suffixe libre à partir de 2.
  *
- * Rend la clé finale de chaque liaison, indexée par sa clé provisoire, les
- * messages de perte à ranger dans la projection, et pour chaque prop exposée
- * l'instance qui la porte dans chaque variant (`PropExposee`).
+ * Rend la clé finale de chaque liaison, indexée par sa clé provisoire, le
+ * geste qui dit les pertes, et pour chaque prop exposée l'instance qui la
+ * porte dans chaque variant (`PropExposee`).
  */
 export function poserLesProprietesExposees(
   props: Record<string, ContractProp>,
@@ -451,16 +518,12 @@ export function poserLesProprietesExposees(
   warnings: string[],
   // Les dépendances du relevé 14.0 : la source d'une instance exposée qui en est une nomme son contrat (`source.component`, §2.5).
   dependances: ReadonlyMap<string, { component: string }> = new Map(),
-  // Les clés qu'une règle `@fixed` va retirer (`ciblesFixees`) : une prop qui n'existera plus ne reçoit aucune perte d'exposition.
-  fixees: ReadonlySet<string> = new Set(),
-  reglesDIcones: readonly IconRule[] = [],
-  taillesDesIcones: readonly IconRule[] = [],
-): { cles: Map<string, string>; pertes: string[]; posees: PropExposee[]; taillesDIcones: Set<string>; originesDeRegles: OrigineDePropFixe[] } {
+): { cles: Map<string, string>; signalerLesPertes: (retirees: ReadonlySet<string>) => void; posees: PropExposee[]; taillesDIcones: Set<string>; originesDeRegles: OrigineDePropFixe[] } {
   const cles = new Map<string, string>();
   const taillesDIcones = new Set<string>();
   const posees: PropExposee[] = [];
   const originesDeRegles: OrigineDePropFixe[] = [];
-  const pertes: string[] = [];
+  const occurrencesPosees: Array<(retirees: ReadonlySet<string>) => void> = [];
   const prises = new Set(Object.keys(props));
   const cheminDe = (occurrence: OccurrenceExposee, variant: ComponentNode): string[] | undefined => {
     const instance = occurrence.parVariant.get(variant.id);
@@ -471,8 +534,7 @@ export function poserLesProprietesExposees(
     const reference = expositions.variants.find((variant) => cheminDe(occurrence, variant));
     const slotPath = reference ? cheminDe(occurrence, reference) : undefined;
     if (!slotPath) continue;
-    const publiees: string[] = [];
-    const nomsPublies: string[] = [];
+    const exposees: Array<{ cle: string; nom: string }> = [];
     const instanceDeReference = reference ? occurrence.parVariant.get(reference.id) : undefined;
     const component = instanceDeReference ? dependances.get(instanceDeReference.id)?.component : undefined;
     const origines = new Map(occurrence.modele.origines.map((origine) => [origine.cle, origine]));
@@ -498,68 +560,18 @@ export function poserLesProprietesExposees(
       }
       const origine = { cle: finale, calque: occurrence.calque, taille: axeDeTaille || occurrence.modele.taillesDIcones.has(cle) };
       originesDeRegles.push(origine);
-      // Le même calcul que le retrait évite de publier une perte sur une propriété qui va disparaître.
-      if (calculerLesPropsFixes(props, [...fixees], new Set(), reglesDIcones, [origine], taillesDesIcones).retirees.includes(finale)) continue;
-      publiees.push(finale);
-      nomsPublies.push(figmaName.replace(/#.*$/, ''));
+      exposees.push({ cle: finale, nom: sansSuffixeDePropriete(figmaName) });
     }
-
-    const sansExposition: string[] = [];
-    const absentes: string[] = [];
-    const deplaces: string[] = [];
-    for (const variant of expositions.variants) {
-      if (occurrence.ambigus.has(variant.id)) { deplaces.push(variant.name); continue; }
-      if (!occurrence.parVariant.has(variant.id)) {
-        (occurrence.presentes.has(variant.id) ? sansExposition : absentes).push(variant.name);
-        continue;
-      }
-      const chemin = cheminDe(occurrence, variant);
-      if (chemin && JSON.stringify(chemin) !== JSON.stringify(slotPath)) deplaces.push(variant.name);
-    }
-    if (absentes.length > 0 && publiees.length > 0) {
-      const cible = absentes.length === 1 ? 'ce variant' : 'ces variants';
-      const noms = entre(nomsPublies);
-      const liste = noms.length === 1 ? noms[0] : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`;
-      const presentes = expositions.variants.filter((variant) => occurrence.presentes.has(variant.id));
-      const manquantes = entre(absentes);
-      const dans = manquantes.length === 1 ? manquantes[0] : `${manquantes.slice(0, -1).join(', ')} et ${manquantes[manquantes.length - 1]}`;
-      pertes.push(pousserUnePerte(warnings, {
-        titre: `« ${occurrence.calque} » n’est que dans ${presentes.length} ${presentes.length === 1 ? 'variant' : 'variants'} sur ${expositions.variants.length} : ${entre(presentes.map((variant) => variant.name)).join(', ')}.`,
-        impact: `Dans ${dans}, ${noms.length === 1 ? 'la propriété exposée' : 'les propriétés exposées'} de « ${occurrence.calque} » (${liste}) ${noms.length === 1 ? 'n’a' : 'n’ont'} donc aucun effet.`,
-        action: `Si c’est un oubli, ajoutez « ${occurrence.calque} » dans ${cible}, puis réexportez.`,
-        famille: 'proprietes',
-        contractPath: `props.${publiees[0]}`,
-      }, instanceDeReference, reference));
-    }
-    for (const cle of publiees) {
-      if (sansExposition.length > 0) {
-        pertes.push(pousserUnePerte(warnings, {
-          titre: `L’instance « ${occurrence.calque} » n’est pas exposée dans les variants suivants :`,
-          elements: entre(sansExposition),
-          impact: `La propriété « ${cle} » ne peut pas piloter cette instance dans ces variants.`,
-          action: 'Exposez cette instance dans chaque variant, puis réexportez.',
-          famille: 'proprietes',
-          contractPath: `props.${cle}`,
-        }));
-      }
-      if (deplaces.length > 0) {
-        pertes.push(pousserUnePerte(warnings, {
-          titre: `L’instance « ${occurrence.calque} » n’a pas la même place dans les variants suivants :`,
-          elements: entre(deplaces),
-          impact: `La propriété « ${cle} » garde la source du premier variant, qui peut ne pas désigner cette instance dans ces variants.`,
-          action: 'Donnez à cette instance le même nom et la même place dans chaque variant, puis réexportez.',
-          famille: 'proprietes',
-          contractPath: `props.${cle}`,
-        }));
-      }
-    }
+    occurrencesPosees.push((retirees) => {
+      signalerLesPertesDExposition(occurrence, expositions, { cheminDe, slotPath, instance: instanceDeReference, reference },
+        exposees.filter(({ cle }) => !retirees.has(cle)), warnings);
+    });
   }
-  return { cles, pertes, posees, taillesDIcones, originesDeRegles };
-}
-
-/** Les cibles `@fixed` qu'aucune autre règle ne répète : une cible répétée ne retire rien (`retirerLesPropsFixes`). */
-export function ciblesFixees(cibles: readonly string[]): Set<string> {
-  return new Set(cibles.filter((cible) => cibles.indexOf(cible) === cibles.lastIndexOf(cible)));
+  return {
+    cles,
+    signalerLesPertes: (retirees) => { for (const signaler of occurrencesPosees) signaler(retirees); },
+    posees, taillesDIcones, originesDeRegles,
+  };
 }
 
 /** La raison qui interdit de fixer une prop exposée ; `null` désigne la surface commune au retrait et à la question d'Architect. */
