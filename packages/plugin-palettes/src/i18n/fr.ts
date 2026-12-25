@@ -1445,6 +1445,7 @@ const NOMS_DES_CHAMPS: Record<ChampDePalette, string> = {
   originale: 'couleur de référence d’origine',
   // N142 : le champ du format 5.
   reglages: 'teinte, saturation et luminosité',
+  figees: 'couleurs figées',
 };
 
 /** Les valeurs modifiées de chaque palette, palette de base comprise (V12.2, N072). */

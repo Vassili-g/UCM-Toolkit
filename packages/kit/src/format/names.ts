@@ -19,6 +19,11 @@ export function normalizeName(name: string): string {
     .replace(/\.{2,}/g, '.');
 }
 
+/** Normalise une valeur de variante (minuscules, espaces → tirets) : deux valeurs d'un même axe qui rendent le même texte se confondent dans le contrat. */
+export function normalizePropValue(value: string): string {
+  return normalizeName(value).replace(/\./g, '-');
+}
+
 const estTexteNonVide = (valeur: unknown): valeur is string => typeof valeur === 'string' && valeur.trim() !== '';
 
 /**

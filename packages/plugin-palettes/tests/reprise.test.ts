@@ -1142,3 +1142,29 @@ test('[VAR-13] une reprise telle quelle ne fait pas perdre l’alpha d’une nua
   assert.ok(Math.abs(valeur.a - 0.8) < 0.01, `alpha après écriture : ${valeur.a} (état annoncé avant : ${etat})`);
   assert.equal(etat, 'a-jour', 'la reprise telle quelle est annoncée à jour');
 });
+
+for (const mode of ['recalculees', 'telles-quelles'] as const) {
+  test(`[VAR-13] une nuance d’ancrage semi-transparente laisse la palette se reprendre (${mode})`, async () => {
+    const { figma, collection } = fichierAvecSlate();
+    figma.variable('slate/600').setValueForMode(collection.defaultModeId, composantes(SLATE[6], 0.5));
+    const [source] = await duFichier(figma);
+    assert.equal(source.reference, 600);
+    assert.equal(reprendreDuFichier(VIDE, 'p-000000a1', source, mode)?.reference, SLATE[6]);
+  });
+}
+
+test('[VAR-05] un renommage qu’une variable étrangère bloque reste à mettre à jour et nomme le chemin occupé', async () => {
+  const { figma, collection } = fichierAvecSlate();
+  const { recette, palette } = await reprendre(figma, (await duFichier(figma))[0], 'recalculees');
+  const ecrire = () => ecrireLesVariables(api(figma), { palettes: [palette.id], empreinteLue: empreinte(recette), remettre: [] });
+  const etrangere = figma.variables.createVariable('color/slate/50', collection, 'COLOR');
+  assert.equal((await rangerLaDestination(api(figma), { collection: { id: collection.id }, groupe: 'color', themes: 'modes' })).issue, 'rangee');
+  assert.equal((await ecrire()).issue, 'ecrites');
+  assert.equal(figma.variable('slate/50').name, 'slate/50');
+  const bloquee = await tokens(figma, recette, palette);
+  assert.deepEqual([bloquee.etat, bloquee.nomsOccupes], ['a-mettre-a-jour', ['color/slate/50']]);
+  etrangere.name = 'hors-palette/50';
+  assert.equal((await ecrire()).issue, 'ecrites');
+  const libre = await tokens(figma, recette, palette);
+  assert.deepEqual([libre.etat, libre.nomsOccupes, figma.variable('color/slate/50').name], ['a-jour', [], 'color/slate/50']);
+});

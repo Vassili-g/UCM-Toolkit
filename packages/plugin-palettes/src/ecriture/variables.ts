@@ -223,10 +223,10 @@ export async function ecrireLesVariables(figma: FigmaDesVariablesEcrites, demand
           locales.set(variable.id, variable);
           identifiants.set(idSimuleDeLaVariable(id, rang), variable.id);
           variable.scopes = [];
-          if (decision.liaison === 'reprise') {
-            const entree = decision.plan.find((entree, index) => decision.cibles[index].cible === 'creee' && (decision.cibles[index] as { rang: number }).rang === rang)!;
-            for (const mode of collection.modes) variable.setValueForMode(mode.modeId, couleurPourFigma(entree.hexa, profil));
-          }
+          // Un mode que le plan ne vise pas reçoit la première couleur, celle de Light : Figma y laisserait sa valeur initiale.
+          const entree = decision.plan.find((entree, index) => decision.cibles[index].cible === 'creee' && (decision.cibles[index] as { rang: number }).rang === rang)!;
+          const vises = decision.liaison === 'reprise' ? [] : entree.mode === 'unique' ? collection.modes.map(({ modeId }) => modeId) : [modes.light, modes.dark];
+          for (const { modeId } of collection.modes) if (!vises.includes(modeId)) variable.setValueForMode(modeId, couleurPourFigma(entree.hexa, profil));
         }
         for (const [rang, entree] of decision.plan.entries()) {
           const cible = decision.cibles[rang];

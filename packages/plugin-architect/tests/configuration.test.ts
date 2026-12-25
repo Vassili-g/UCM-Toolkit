@@ -9,7 +9,8 @@ import { lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesCompo
 import { creerPortDeRegles } from '../src/ecriture/noms';
 import type { PluginMessage } from '../src/messages';
 import { retenirLesLiaisons } from '../src/sandbox/bibliotheque';
-import { CLE_DU_NIVEAU, librariesDuComposant, libraryDeReference, lireLeNiveau, traiter } from '../src/sandbox/configuration';
+import { librariesDuComposant, libraryDeReference } from '../src/sandbox/bibliotheque';
+import { CLE_DU_NIVEAU, lireLeNiveau, traiter } from '../src/sandbox/configuration';
 import type { Contexte } from '../src/sandbox/contexte';
 import { catalogueDeFigma, commencerUneAnalyse, correctionsDeLAnalyse, curseurDeLAnalyse, journalDesChangements, prendreLaPlaceDUneEcriture, reinitialiserLAnalyse, retenirLesCorrections } from '../src/sandbox/analyse';
 import type { ReleveDeComposant } from '@ucm-kit/core/controles';
@@ -227,8 +228,8 @@ test('5.7-B : les mots se rangent avec les unités, périment et se retirent', a
   assert.deepEqual(lireLesChoixDesComposants(b.figma), []);
   assert.deepEqual(await changements(b, demande), { perimes: 1, entrees: ['configuration'] });
   assert.deepEqual(await changements(b, demande), { perimes: 0, entrees: [] });
-  assert.deepEqual(lireLesChoixDesComposants(b.figma), [{ cle: 'cle-alert', nom: 'Alert', unites: [], mots: { Severity: { success: 'positive' } } }]);
-  assert.deepEqual(lireLeChoixDuComposant(b.figma, 'cle-alert'), []);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma), [{ cle: 'cle-alert', nom: 'Alert', unites: ['Btn'], mots: { Severity: { success: 'positive' } } }]);
+  assert.deepEqual(lireLeChoixDuComposant(b.figma, 'cle-alert'), ['Btn']);
   await traiter({ type: 'ranger-collections', composant: 'cle-alert', nom: 'Alert', noms: ['Tokens/feedback'] }, b.contexte);
   assert.equal(lireLesChoixDesComposants(b.figma)[0].mots?.Severity.success, 'positive');
   await traiter({ ...demande, valeur: 'error', mot: null }, b.contexte);

@@ -120,3 +120,14 @@ test('[MOT-30] C1 : l’écart nomme le Color shift par grandeur, et chaque gran
   assert.equal(natureDeLEcart(ecart).couleurs, true);
   assert.equal(ligneDesValeurs([{ nom: 'Bleu', champs: ecart.champs[BLEU.id] }]), 'Palette à modifier : Bleu (Color shift, saturation).');
 });
+
+test('[REC-08] l’écart nomme les couleurs figées qui changent, et dit que les couleurs changent', () => {
+  const figee = { ...nouvellePalette(VIDE, 'p-0000000d', '#336699', 1)!, nom: 'Figée', crans: [100, 300, 600, 900], figees: { light: ['#FFFFFF', '#CCCCCC', '#336699', '#000000'] } };
+  const actuelle = ajouter(VIDE, figee);
+  const importee: Recette = { ...actuelle, palettes: [{ ...figee, figees: { light: ['#FFFFFF', '#AAAAAA', '#336699', '#000000'] } }] };
+  const lue = lireLImport(jsonCanonique(importee), actuelle);
+  assert.equal(lue.issue, 'prete', JSON.stringify(lue));
+  const ecart = ecartDImport(actuelle, importee);
+  assert.deepEqual(ecart.champs[figee.id], ['figees']);
+  assert.equal(natureDeLEcart(ecart).couleurs, true);
+});

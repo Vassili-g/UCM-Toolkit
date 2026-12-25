@@ -10,7 +10,7 @@
  */
 import type { Correction } from '@ucm-kit/core/controles';
 
-import { lireLesChoixDesComposants, rangerLeChoixDuComposant, type PortDeLibraryChoisie } from './configuration';
+import { lireLeChoixDuComposant, lireLesChoixDesComposants, rangerLeChoixDuComposant, type PortDeLibraryChoisie } from './configuration';
 import type { LiaisonSautee } from './liaisons';
 
 export interface JeuDeMots {
@@ -55,7 +55,7 @@ export async function ecrireLesMotsDeVariantes(corrections: readonly Correction[
       const mots = { ...courant?.mots };
       if (reponse === null) decoratifs.push(mot);
       else mots[reponse.propriete] = { ...mots[reponse.propriete], [reponse.valeur]: mot };
-      const choix = { nom: jeu.name, unites: courant?.unites ?? [], ...(Object.keys(mots).length ? { mots } : {}), decoratifs };
+      const choix = { nom: jeu.name, unites: lireLeChoixDuComposant(api, jeu.key), ...(Object.keys(mots).length ? { mots } : {}), decoratifs };
       if (!rangerLeChoixDuComposant(api, jeu.key, choix)) { sautees.push({ id: correction.id, motif: 'erreur' }); continue; }
       ecrites.push(correction.id);
     } catch {

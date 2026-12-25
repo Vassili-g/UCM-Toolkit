@@ -653,3 +653,17 @@ test('[UI-35] une palette supprimée laisse ses variables : leur nombre et leur 
   await retirerLesVariables(api(figma), { palette: GRIS.id });
   assert.deepEqual(variablesDesPalettesSupprimees(sansGris, await lireLesVariablesDuFichier(api(figma))), []);
 });
+
+test('[VAR-10] un mode hors de Light et Dark reçoit la couleur de Light, pas la valeur initiale de Figma', async () => {
+  const figma = fichier();
+  const collection = figma.variables.createVariableCollection('Tokens');
+  collection.renameMode(collection.defaultModeId, 'Light');
+  const dark = collection.addMode('Dark');
+  const contrast = collection.addMode('Contrast');
+  poserLaDestination(figma, { collection: { id: collection.id }, groupe: 'color', themes: 'modes' });
+  assert.equal((await ecrire(figma, [GRIS]))[0].issue, 'ecrite');
+  const creees = figma.variablesDe(collection);
+  assert.equal(creees.length, 11);
+  for (const { name, valuesByMode } of creees) assert.deepEqual(valuesByMode[contrast], valuesByMode[collection.defaultModeId], name);
+  assert.ok(creees.some(({ valuesByMode }) => JSON.stringify(valuesByMode[dark]) !== JSON.stringify(valuesByMode[contrast])));
+});

@@ -10,7 +10,7 @@
  * exception (`packages/plugin-palettes/invariants/ecriture.md`).
  */
 import { rangerLaMarqueDeNommage } from './ecriture/marque';
-import { choisirLaPage, dessinerLaRecetteRangee, retirerLeCadre } from './ecriture/planche';
+import { choisirLaPage, dessinerLaRecetteRangee, retirerLeCadre, type ResultatDuDessin } from './ecriture/planche';
 import { rangerRecette } from './ecriture/recette';
 import { convertirLaReprise, copierLaPalette, ecrireLesVariables, rangerLaDestination, reprendreLaPalette, retirerLesVariables } from './ecriture/variables';
 import { TAILLE_PAR_DEFAUT, creerRedimensionnement, lireTaille } from './fenetre';
@@ -67,6 +67,17 @@ async function envoyerEtat(demande: number, toutesLesPages: boolean): Promise<vo
   versUi({ type: 'etat', demande, ...lireEtat(figma.root), planche: await lireLaPlanche(figma, toutesLesPages), variables });
 }
 
+const messageDe = (erreur: unknown): string => (erreur instanceof Error ? erreur.message : String(erreur));
+
+/** L'issue du geste, ou celle qu'un refus de Figma lui donne : l'interface attend une réponse à chaque demande. */
+async function repondreAuRefus<T>(geste: () => Promise<T> | T, refus: (message: string) => T): Promise<T> {
+  try {
+    return await geste();
+  } catch (erreur) {
+    return refus(messageDe(erreur));
+  }
+}
+
 async function traiterMessage(message: UiRequest): Promise<void> {
   if (message.type === 'lire-langue') {
     versUi({ type: 'langue', langue: await preferences.lire(), sections: await preferences.lireLesSections() });
@@ -84,30 +95,32 @@ async function traiterMessage(message: UiRequest): Promise<void> {
     try {
       await envoyerEtat(message.demande, message.recherche === 'fichier');
     } catch (erreur) {
-      versUi({ type: 'etat-refuse', demande: message.demande, message: erreur instanceof Error ? erreur.message : String(erreur) });
+      versUi({ type: 'etat-refuse', demande: message.demande, message: messageDe(erreur) });
     }
     return;
   }
 
   if (message.type === 'ranger-recette') {
-    versUi({ type: 'rangement', demande: message.demande, issue: rangerRecette(figma, message.recette, message.empreinteLue) });
+    versUi({ type: 'rangement', demande: message.demande, issue: await repondreAuRefus(() => rangerRecette(figma, message.recette, message.empreinteLue), () => ({ issue: 'invalide', refus: [] })) });
     return;
   }
 
   if (message.type === 'dessiner') {
-    const resultat = await dessinerLaRecetteRangee(figma, message, (fait, total, nom) =>
-      versUi({ type: 'progression', demande: message.demande, fait, total, nom }));
+    const resultat = await repondreAuRefus<ResultatDuDessin>(
+      () => dessinerLaRecetteRangee(figma, message, (fait, total, nom) => versUi({ type: 'progression', demande: message.demande, fait, total, nom })),
+      (texte) => ({ issue: 'interrompue', palette: message.palettes[0] ?? '', message: texte, dessines: 0 }),
+    );
     versUi({ type: 'dessin', demande: message.demande, resultat });
     return;
   }
 
   if (message.type === 'retirer-cadre') {
-    versUi({ type: 'retrait', demande: message.demande, issue: await retirerLeCadre(figma, message) });
+    versUi({ type: 'retrait', demande: message.demande, issue: await repondreAuRefus(() => retirerLeCadre(figma, message), () => ({ issue: 'refuse' })) });
     return;
   }
 
   if (message.type === 'choisir-page') {
-    versUi({ type: 'page-choisie', demande: message.demande, issue: await choisirLaPage(figma, message) });
+    versUi({ type: 'page-choisie', demande: message.demande, issue: await repondreAuRefus(() => choisirLaPage(figma, message), (texte) => ({ issue: 'interrompue', message: texte, deplaces: 0 })) });
     return;
   }
 

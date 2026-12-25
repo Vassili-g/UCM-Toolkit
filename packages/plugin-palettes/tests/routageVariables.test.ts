@@ -52,4 +52,19 @@ test('[VAR-04] les lectures et mutations refusées rendent une réponse numérot
   await recevoir({ type: 'lire-etat', demande: 9 });
   await recevoir({ type: 'lire-etat', demande: 10 });
   assert.deepEqual(messages, ['[UCM Palettes] Nommage ignoré : aucune-ecriture', '[UCM Palettes] Nommage ignoré : collection-exclue']);
+
+  // Un refus de Figma pendant un rangement, un dessin, un retrait ou un choix de page rend aussi sa réponse.
+  reponses.length = 0;
+  t.mock.method(figma.root, 'setSharedPluginData', () => { throw new Error('taille des données de plugin dépassée'); });
+  await recevoir({ type: 'ranger-recette', demande: 11, recette: { ...recette, palettes: [{ ...recette.palettes[0], nom: 'Azur' }] }, empreinteLue: empreinteDuTexte(texte) });
+  t.mock.method(figma.root, 'getSharedPluginData', () => { throw new Error('lecture refusée'); });
+  await recevoir({ type: 'dessiner', demande: 12, palettes: ['p-0000000a'], empreinteLue: empreinteDuTexte(texte), etrangersConfirmes: [] });
+  await recevoir({ type: 'retirer-cadre', demande: 13, palette: 'p-0000000a', cadre: '1:1' });
+  await recevoir({ type: 'choisir-page', demande: 14, page: { nom: 'Planches' } });
+  assert.deepEqual(reponses, [
+    { type: 'rangement', demande: 11, issue: { issue: 'invalide', refus: [] } },
+    { type: 'dessin', demande: 12, resultat: { issue: 'interrompue', palette: 'p-0000000a', message: 'lecture refusée', dessines: 0 } },
+    { type: 'retrait', demande: 13, issue: { issue: 'refuse' } },
+    { type: 'page-choisie', demande: 14, issue: { issue: 'interrompue', message: 'lecture refusée', deplaces: 0 } },
+  ]);
 });

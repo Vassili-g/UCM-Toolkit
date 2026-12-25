@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { rangerLaCleDuFichier } from '../src/ecriture/cleDuFichier';
+import { rangerLaLibrary } from '../src/ecriture/configuration';
 import { IMPORTS_EN_VOL } from '../src/lecture';
 import type { PluginMessage } from '../src/messages';
-import { traiter } from '../src/sandbox/bibliotheque';
+import { retenirLesLiaisons, traiter } from '../src/sandbox/bibliotheque';
 import type { Contexte } from '../src/sandbox/contexte';
-import { portDeTest, variableFigma } from './figmaDeTest';
+import { atelierDEcriture, portDeTest, variableFigma } from './figmaDeTest';
 
 function contexte(figma: object): { contexte: Contexte; envoyes: PluginMessage[] } {
   const envoyes: PluginMessage[] = [];
@@ -50,6 +51,17 @@ test('plusieurs libraries sans liaison connue : aucune n’est choisie', async (
   });
   await traiter({ type: 'lire-bibliotheque', demande: 1 }, c);
   assert.deepEqual(envoyes, [{ type: 'bibliotheque', demande: 1, library: null, collections: [], cleDuFichierDesTokens: null }]);
+});
+
+test('la library rangée dans la Configuration prime sur les liaisons connues, comme dans l’analyse', async (t) => {
+  t.after(() => retenirLesLiaisons(new Map()));
+  const figma = { ...atelierDEcriture().api, teamLibrary: teamLibrary(['L1', 'L2'].map((library) => ({ key: `c-${library}`, name: 'Couleurs', libraryName: library, variables: [{ key: `v-${library}`, name: 'bleu/500', resolvedType: 'COLOR' }] }))) };
+  retenirLesLiaisons(new Map([['v-L1', 3]]));
+  const { contexte: c, envoyes } = contexte(figma);
+  await traiter({ type: 'lire-bibliotheque', demande: 1 }, c);
+  assert.equal(rangerLaLibrary(c.figma, 'L2'), true);
+  await traiter({ type: 'lire-bibliotheque', demande: 2 }, c);
+  assert.deepEqual(envoyes.map((m) => m.type === 'bibliotheque' && m.library?.nom), ['L1', 'L2']);
 });
 
 test('sans permission teamlibrary ou si la lecture lève, la library est illisible avec son motif', async () => {

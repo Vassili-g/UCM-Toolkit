@@ -118,7 +118,7 @@ function couleursFigeesDeLaGroupee(groupee: PaletteGroupee): CouleursDeLaReprise
   });
   return {
     nuances: ancre.nuances,
-    reference: lues[0].light[colorees[ancrage.rang].rang]!,
+    reference: lues[0].light[colorees[ancrage.rang].rang]!.slice(0, 7),
     reglages: { crans: colorees.map(({ nuance }) => nuance), figees: groupee.forme === 'themes-chemin' ? figees[0] : { soft: figees[0], vivid: figees[1] } },
   };
 }
@@ -136,7 +136,7 @@ export function couleursDeLaRepriseGroupee(groupee: PaletteGroupee, mode: ModeDe
   const lues = couleursDeLaReprise(palette);
   const ancre = nuanceDAncrage(lues, palette.reference);
   if (!ancre) return null;
-  return { nuances: lues.nuances, reference: lues.light[ancre.rang]!, reglages: {} };
+  return { nuances: lues.nuances, reference: lues.light[ancre.rang]!.slice(0, 7), reglages: {} };
 }
 
 /**

@@ -89,6 +89,7 @@ export {
   estUneValeurDesactivee,
   nomFigmaReconstruit,
   normalizeName,
+  normalizePropValue,
   sansAccent,
   tokenCssVariable,
 } from './names.js';

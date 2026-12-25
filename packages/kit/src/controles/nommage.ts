@@ -1,5 +1,5 @@
 /** Reconnaissance des tokens du composant et comparaison de leurs noms avec ses axes, en structures UCM et libre. */
-import { normalizeName } from '../format/names.js';
+import { normalizeName, normalizePropValue } from '../format/names.js';
 import { estUneDependance, PREFIXES_DE_PIECE_INTERNE, sorteDeLImbrique } from '../referentiel/composition.js';
 import { reconnaitreLeChemin, type SegmentReconnu } from '../referentiel/grammaire.js';
 import { estLAxeDEtats, formeReconnue, termeLu, termeReconnu } from '../referentiel/reconnaissance.js';
@@ -1184,7 +1184,7 @@ function variantsDeLaValeur(releve: ReleveDeComposant, propriete: string, valeur
 /**
  * Une taille ou une palette de variant s'écrit en toutes lettres, une majuscule à chaque mot (`Small`, `Extra Large`, `Danger`) ; `S`,
  * `sm`, `Middle` et `Error` se corrigent vers ce mot (Q-F5-5, Q-F5-6). C10 pour la taille, C8 pour la palette. La correction renomme la
- * valeur dans le jeu ; elle manque quand le mot entier est déjà une valeur de la propriété, car deux variants prendraient le même nom, ou d'une autre propriété du jeu (D14).
+ * valeur dans le jeu ; elle manque quand le mot entier est déjà une valeur de la propriété, à la casse et aux espaces près, car le contrat confondrait les deux variants, ou d'une autre propriété du jeu (D14).
  * Un terme inconnu, une casse seule (`small`) et un état ne donnent rien.
  */
 function* controlerLEcritureDesValeurs(releve: ReleveDeComposant, axes: Partial<Record<AxeDuComposant, ProprieteDAxe>>): Generator<void, Constat[]> {
@@ -1200,7 +1200,7 @@ function* controlerLEcritureDesValeurs(releve: ReleveDeComposant, axes: Partial<
       const identifiant = `${releve.jeu.cle}:${propriete.nom}:${valeur}`;
       const constat = constatDuComposant(axe === 'taille' ? 'C10' : 'C8', axe === 'taille' ? 'tailles' : 'variants', 'corriger',
         `valeur:${identifiant}`, { jeu: releve.jeu.nom, propriete: propriete.nom, valeur, attendu: ecriture.variant, cote: 'variant' }, variants);
-      const dejaPresente = (propriete.valeurs ?? []).includes(ecriture.variant) || estUneValeurDUnAutreAxe(releve, propriete, ecriture.variant);
+      const dejaPresente = (propriete.valeurs ?? []).some((autre) => autre !== valeur && normalizePropValue(autre) === normalizePropValue(ecriture.variant)) || estUneValeurDUnAutreAxe(releve, propriete, ecriture.variant);
       if (releve.jeu.id && variants.length && !dejaPresente) {
         constat.correction = {
           id: constat.id, sorte: 'nom-de-valeur', cible: { layer: releve.jeu.id, champ: propriete.nom }, avant: valeur,

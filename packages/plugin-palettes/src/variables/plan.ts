@@ -224,8 +224,10 @@ export function planDesVariables(recette: Recette, palette: Palette, destination
         else if (occupant && !origine.suivies.has(occupant.id)) nomsOccupes.push(voulu);
         return;
       }
-      // Une variable garde son nom quand une autre porte déjà celui que le plan lui donne.
-      reprises.push({ ...entree, nom: occupant && occupant.id !== lue.id ? lue.nom : voulu, ...(brut !== voulu ? { brut } : {}) });
+      // Une variable garde son nom quand une autre porte déjà celui que le plan lui donne ; une variable que le plugin ne suit pas se nomme au designer ([VAR-05]).
+      const pris = occupant !== undefined && occupant.id !== lue.id;
+      if (pris && !origine.suivies.has(occupant.id) && !nomsOccupes.includes(voulu)) nomsOccupes.push(voulu);
+      reprises.push({ ...entree, nom: pris ? lue.nom : voulu, ...(brut !== voulu ? { brut } : {}) });
     });
     return avecLAlphaSuivi(reprises, suivie);
   }

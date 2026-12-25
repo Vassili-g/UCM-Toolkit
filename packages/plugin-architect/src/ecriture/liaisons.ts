@@ -400,7 +400,7 @@ export async function ecrireLeLot(corrections: readonly Correction[], options: O
   const liaisons = await ecrireLesLiaisons(corrections, api);
   const deliees = await ecrireLesLiaisonsSansEffet(corrections, api);
   const regles: ResultatDEcritureDesRegles = !reglesPermises ? { ecrites: [], sautees: [] } : await ecrireLesRegles(corrections, options.annoncer, options.modeles, options.portDeRegles);
-  const noms = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesNomsDeValeurs(corrections, api as unknown as ApiDeNomsDeValeurs);
+  const noms = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[], peutAvoirEcrit: undefined } : await ecrireLesNomsDeValeurs(corrections, api as unknown as ApiDeNomsDeValeurs);
   // Un mot de variante (C32, P55) range un choix du composant sans toucher à un token : il vaut dans les deux structures.
   const mots = await ecrireLesMotsDeVariantes(corrections, api as unknown as ApiDeMotsDeVariantes);
   const calques = await ecrireLesNomsDeCalques(corrections, api as unknown as ApiDeNomsDeCalques);
@@ -409,7 +409,7 @@ export async function ecrireLeLot(corrections: readonly Correction[], options: O
   const textes = await ecrireLesTextesModifiables(corrections, api as unknown as ApiDeTextesModifiables);
   const ecrites = [...expositions.ecrites, ...liaisons.ecrites, ...deliees.ecrites, ...regles.ecrites, ...noms.ecrites, ...mots.ecrites, ...calques.ecrites, ...textes.ecrites];
   // Une création de règles interrompue qui a pu laisser un bloc, ou un renommage interrompu, ferme aussi son lot : sans point, le reste partagerait la frontière de l'écriture suivante.
-  if (ecrites.length > 0 || expositions.peutAvoirEcrit || calques.peutAvoirEcrit || regles.peutAvoirEcrit || textes.peutAvoirEcrit) {
+  if (ecrites.length > 0 || expositions.peutAvoirEcrit || noms.peutAvoirEcrit || calques.peutAvoirEcrit || regles.peutAvoirEcrit || textes.peutAvoirEcrit) {
     try {
       api.commitUndo();
     } catch {
@@ -418,6 +418,6 @@ export async function ecrireLeLot(corrections: readonly Correction[], options: O
   }
   return {
     ecrites, sautees: [...visees.map(({ id }) => ({ id, motif: 'non-ucm' as const })), ...liaisons.sautees, ...deliees.sautees, ...regles.sautees, ...noms.sautees, ...mots.sautees, ...calques.sautees, ...expositions.sautees, ...textes.sautees],
-    ...(regles.peutAvoirEcrit || calques.peutAvoirEcrit || expositions.peutAvoirEcrit || textes.peutAvoirEcrit ? { peutAvoirEcrit: true as const } : {}), ...(calques.calques > 0 ? { calques: calques.calques } : {}), ...(regles.blocs === undefined ? {} : { blocs: regles.blocs }),
+    ...(regles.peutAvoirEcrit || noms.peutAvoirEcrit || calques.peutAvoirEcrit || expositions.peutAvoirEcrit || textes.peutAvoirEcrit ? { peutAvoirEcrit: true as const } : {}), ...(calques.calques > 0 ? { calques: calques.calques } : {}), ...(regles.blocs === undefined ? {} : { blocs: regles.blocs }),
   };
 }

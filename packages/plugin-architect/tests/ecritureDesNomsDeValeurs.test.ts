@@ -2,11 +2,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { Correction } from '@ucm-kit/core/controles';
+import type { Constat, Correction } from '@ucm-kit/core/controles';
 import { texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
 import { ecrireLeLot, type ApiDeLiaisons } from '../src/ecriture/liaisons';
 import { ecrireLesNomsDeValeurs, type ApiDeNomsDeValeurs } from '../src/ecriture/noms-de-valeurs';
+import type { PluginMessage } from '../src/messages';
+import { commencerUneAnalyse, reinitialiserLAnalyse, retenirLesCorrections } from '../src/sandbox/analyse';
+import type { Contexte } from '../src/sandbox/contexte';
+import { traiterAvec } from '../src/sandbox/corrections';
 import { atelierDEcriture, type OptionsDeLEcriture } from './figmaDeTest';
 
 const renommage = (id: string, extras: Partial<Correction> = {}): Correction => ({
@@ -72,4 +76,40 @@ test('hors UCM, le lot saute aussi nom-de-valeur', async () => {
   const rendu = await ecrireLeLot([renommage('n1')], {}, a.lot);
   assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'n1', motif: 'non-ucm' }] });
   assert.deepEqual(a.journal, []);
+});
+
+test('une valeur cible qui ne diffère d’une valeur présente que par la casse est refusée : fait-faux', async () => {
+  const a = atelier(['Size=small', 'Size=sm']);
+  const rendu = await ecrireLesNomsDeValeurs([renommage('n1', { avant: 'sm', apres: { nom: 'Small' }, aRelire: { regle: 'valeurs', avant: 'sm' } })], a.noms);
+  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'n1', motif: 'fait-faux' }] });
+  assert.deepEqual(a.journal, []);
+});
+
+test('changer la seule casse de la valeur elle-même reste permis', async () => {
+  const a = atelier(['Size=small']);
+  assert.deepEqual((await ecrireLesNomsDeValeurs([renommage('n1', { avant: 'small', apres: { nom: 'Small' }, aRelire: { regle: 'valeurs', avant: 'small' } })], a.noms)).ecrites, ['n1']);
+});
+
+const TROIS = ['Size=Medium, State=default', 'Size=Medium, State=hover', 'Size=Medium, State=pressed'];
+
+test('un refus avant le premier renommage ne ferme aucun lot', async () => {
+  const a = atelier(TROIS, { refusees: new Set(['jeu-v0']) });
+  const rendu = await ecrireLeLot([renommage('n1')], {}, a.lot);
+  assert.equal(rendu.peutAvoirEcrit, undefined);
+  assert.deepEqual(a.journal, []);
+});
+
+test('un refus au deuxième variant ferme le lot et périme l’analyse : le premier variant est déjà renommé', async () => {
+  reinitialiserLAnalyse();
+  const a = atelier(TROIS, { refusees: new Set(['jeu-v1']) });
+  const envoyes: PluginMessage[] = [];
+  const contexte: Contexte = { figma: {} as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} };
+  const analyse = commencerUneAnalyse('bouton', ['jeu', 'jeu-v0', 'jeu-v1', 'jeu-v2'], contexte);
+  const constat: Constat = { id: 'C12:bouton', code: 'C12', type: 'corriger', famille: 'export', variants: [], layers: [], faits: {}, corrections: [renommage('n1')] };
+  retenirLesCorrections(analyse, [constat]);
+  await traiterAvec({ lot: (corrections) => ecrireLeLot(corrections, {}, a.lot), selectionner: async () => {} })({ type: 'appliquer-corrections', analyse, ids: ['n1'] }, contexte);
+  assert.deepEqual(a.journal, ['nom:jeu-v0:Size=md, State=default', 'commitUndo']);
+  const appliquees = envoyes.find((m) => m.type === 'corrections-appliquees');
+  assert.deepEqual(appliquees?.type === 'corrections-appliquees' && appliquees.sautees, [{ id: 'n1', motif: 'erreur' }]);
+  assert.ok(envoyes.some((m) => m.type === 'perime' && m.cause === 'ecriture'));
 });

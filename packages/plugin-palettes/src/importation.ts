@@ -31,6 +31,7 @@ export const CHAMPS_DE_PALETTE = [
   'crans',
   'originale',
   'reglages',
+  'figees',
 ] as const;
 export type ChampDePalette = (typeof CHAMPS_DE_PALETTE)[number];
 
@@ -76,7 +77,7 @@ export interface NatureDeLEcart {
 // `contenuDesPlanches` ne peint aucune nuance : il ne change que les cadres de la planche.
 const PARAMETRES_DE_COULEUR: readonly ParametreCommun[] = ['crans', 'courbes', 'profils', 'intensiteDesFondsSombres', 'fonds', 'texteDesBoutons', 'derives', 'gamut'];
 // `originale` ne peint rien : la référence porte la couleur, et son champ change avec elle.
-const CHAMPS_DE_COULEUR: readonly ChampDePalette[] = ['reference', 'intensites', 'base', 'parts', 'deriveTeinte', 'deriveSaturation', 'deriveClarte', 'crans', 'reglages'];
+const CHAMPS_DE_COULEUR: readonly ChampDePalette[] = ['reference', 'intensites', 'base', 'parts', 'deriveTeinte', 'deriveSaturation', 'deriveClarte', 'crans', 'reglages', 'figees'];
 
 export function natureDeLEcart(ecart: EcartDImport): NatureDeLEcart {
   const palettesColorees = Object.values(ecart.champs).some((champs) => champs.some((champ) => CHAMPS_DE_COULEUR.includes(champ)));

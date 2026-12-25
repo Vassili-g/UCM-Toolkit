@@ -15,9 +15,14 @@ function fichier(nombre = 500): CatalogueDeReference {
 const regles = [{ source: 'S', cible: 'P', type: 'COLOR' as const }, { source: 'S', cible: 'S', type: 'COLOR' as const }];
 test('2000 variables et cinq modes restent sous 500 ms', () => {
   const catalogue = fichier();
-  const debut = performance.now();
-  const constats = controlerLesAliasAttendus(catalogue, regles);
-  const ms = performance.now() - debut;
+  // Le meilleur de trois passages : une machine chargée ralentit un passage, un calcul devenu lent les ralentit tous.
+  let ms = Infinity;
+  let constats: ReturnType<typeof controlerLesAliasAttendus> = [];
+  for (let passage = 0; passage < 3; passage += 1) {
+    const debut = performance.now();
+    constats = controlerLesAliasAttendus(catalogue, regles);
+    ms = Math.min(ms, performance.now() - debut);
+  }
   console.log('controlerLesAliasAttendus ms', ms);
   assert.equal(constats.length, 500);
   assert.ok(ms < 500, String(ms));

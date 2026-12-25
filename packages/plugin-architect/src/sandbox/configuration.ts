@@ -25,7 +25,7 @@ import { creerPortDeRegles } from '../ecriture/noms';
 import { segmentsDeGroupe } from '../groupes';
 import { annulerLeDernierLotDeStructure, type ApiDeStructure } from '../ecriture/structure';
 import { analyseCourante, releveDeLAnalyse, fichierEnStructureLibre, perimerApresUneEcriture, prendreLaPlaceDUneEcriture } from './analyse';
-import { liaisonsRetenues } from './bibliotheque';
+import { liaisonsRetenues, librariesDuComposant, libraryDeReference } from './bibliotheque';
 import { catalogueParLesLectures, derniereLectureLibre } from './structure';
 import { portDuCalculDistant } from './nomenclature';
 import { creerControlesDistants, type ControlesDistants } from '../nomenclature/controlesDistants';
@@ -44,25 +44,6 @@ export async function lireLeNiveau(figma: PluginAPI): Promise<NiveauDAccessibili
   } catch {
     return 'AA';
   }
-}
-
-/** Les libraries dont au moins une variable est un token du composant selon la reconnaissance libre du kit, avec les collections cochées quand il y en a. */
-export function librariesDuComposant(collections: readonly CollectionDeLibrary[], nomDuJeu: string, choix?: readonly string[]): readonly string[] {
-  const applicable = choixDeCollectionsApplicable(choix, collections.map(({ nom }) => nom));
-  return [...new Set(collections.filter((collection) => variablesDuComposantLibre(collection.nom, collection.variables, nomDuJeu, applicable).length > 0).map(({ library }) => library))];
-}
-
-/** Sans `nomDuJeuLibre`, le choix UCM reste inchangé. En libre, le choix rangé prime, puis les liaisons, puis les tokens du composant, que les collections cochées (`choix`) restreignent. */
-export function libraryDeReference(collections: readonly CollectionDeLibrary[], liaisons: ReadonlyMap<string, number>, rangee: string | null, nomDuJeuLibre?: string, choix?: readonly string[]): string | null {
-  const libraries = [...new Set(collections.map((collection) => collection.library))];
-  if (rangee !== null && libraries.includes(rangee)) return rangee;
-  if (nomDuJeuLibre !== undefined) {
-    const liee = choisirLaLibrary(collections, liaisons).choisie;
-    if (liee !== null) return liee;
-    const candidates = librariesDuComposant(collections, nomDuJeuLibre, choix);
-    return candidates.length === 1 ? candidates[0] : null;
-  }
-  return libraries.length === 1 ? libraries[0] : choisirLaLibrary(collections, liaisons).choisie;
 }
 
 function groupesDesVariables(variables: readonly { readonly nom: string }[]): NonNullable<CollectionConfiguree['groupes']> {
@@ -265,7 +246,7 @@ export const traiterAvec = (controles: (contexte: Contexte) => ControlesDistants
       const valeurs = { ...courant?.mots?.[demande.propriete], [demande.valeur]: demande.mot };
       if (demande.mot === '') delete valeurs[demande.valeur];
       const mots = { ...courant?.mots, [demande.propriete]: valeurs };
-      if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom, unites: courant?.unites ?? [], mots }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
+      if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom, unites: lireLeChoixDuComposant(contexte.figma, demande.composant), mots }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
       await lireLaConfiguration(contexte);
       return;
     }
@@ -276,7 +257,7 @@ export const traiterAvec = (controles: (contexte: Contexte) => ControlesDistants
       const courant = choix.find((c) => c.cle === demande.composant);
       const fonction = fonctionAvecLaReponse(courant?.fonction, demande.champ, demande.reponse) ?? {};
       if (courant !== undefined || Object.keys(fonction).length > 0) {
-        if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom, unites: courant?.unites ?? [], ...(courant?.mots ? { mots: courant.mots } : {}), fonction }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
+        if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom, unites: lireLeChoixDuComposant(contexte.figma, demande.composant), ...(courant?.mots ? { mots: courant.mots } : {}), fonction }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
       }
       await lireLaConfiguration(contexte);
       return;
@@ -288,7 +269,7 @@ export const traiterAvec = (controles: (contexte: Contexte) => ControlesDistants
       const courant = choix.find((c) => c.cle === demande.composant);
       const fonction = fonctionAvecLaCouleur(courant?.fonction, demande.piece, demande.reponse) ?? {};
       if (courant !== undefined || Object.keys(fonction).length > 0) {
-        if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom, unites: courant?.unites ?? [], ...(courant?.mots ? { mots: courant.mots } : {}), fonction }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
+        if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom, unites: lireLeChoixDuComposant(contexte.figma, demande.composant), ...(courant?.mots ? { mots: courant.mots } : {}), fonction }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
       }
       await lireLaConfiguration(contexte);
       return;

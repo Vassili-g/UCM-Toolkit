@@ -6,15 +6,19 @@
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 
-import type { Constat, Correction } from '@ucm-kit/core/controles';
+import type { CatalogueDeReference, Constat, Correction } from '@ucm-kit/core/controles';
 import { texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
 import { ecrireLeLot, type ApiDeLiaisons } from '../src/ecriture/liaisons';
+import { creerPortDeRegles } from '../src/ecriture/noms';
+import { ecrireLaStructure, type ApiDeStructure } from '../src/ecriture/structure';
 import type { PluginMessage } from '../src/messages';
 import { commencerUneAnalyse, reinitialiserLAnalyse, retenirLesCorrections } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { ecrituresDeFigma, traiterAvec } from '../src/sandbox/corrections';
+import { oublierLaLectureGardee, traiterAvec as traiterLaStructureAvec } from '../src/sandbox/structure';
 import { atelierDEcriture, type VariableDEcriture } from './figmaDeTest';
+import { accesDeStructure } from './outils/accesDeStructure';
 
 const couleur: VariableDEcriture = { id: 'V:2', key: 'k-couleur', name: 'carte/accent/fond' };
 
@@ -62,4 +66,60 @@ test('une liaison dont la variable cible est introuvable est sautée comme en st
   a.layer('1:1', 'RECTANGLE', { fills: [{ type: 'SOLID', color: { r: 1, g: 0, b: 0 }, boundVariables: {} }] });
   const rendu = await ecrireLeLot([liaison], {}, a.api as unknown as ApiDeLiaisons);
   assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'l1', motif: 'cible-introuvable' }] });
+});
+
+type Structure = Extract<PluginMessage, { type: 'structure' }>;
+type Appliquee = Extract<PluginMessage, { type: 'structure-appliquee' }>;
+
+function bancDeStructure(atelier: ReturnType<typeof atelierDEcriture>, catalogue: CatalogueDeReference, collection: string, a: string, b: string) {
+  reinitialiserLAnalyse();
+  oublierLaLectureGardee();
+  const options = { api: atelier.api as unknown as ApiDeStructure, stockage: creerPortDeRegles(atelier.api as unknown as PluginAPI) };
+  const messages: PluginMessage[] = [];
+  const contexte: Contexte = { figma: atelier.api as unknown as PluginAPI, envoyer: (m) => { messages.push(m); }, surveillerLeDocument: () => {} };
+  const traiter = traiterLaStructureAvec(accesDeStructure({
+    horsUcm: () => true, catalogueLibre: async () => catalogue, styles: async () => [],
+    choixDePaires: () => [{ collection, a, b, choix: 'comparer', exceptions: [] }],
+    // Comme ACCES_DE_FIGMA.ecrire : les noms lus par l'analyse vont à l'écriture.
+    ecrire: (corrections, nomsLus) => ecrireLaStructure(corrections, { ...options, nomsLus }),
+  }));
+  const derniere = () => messages.filter((m): m is Structure => m.type === 'structure').at(-1)!;
+  const appliquee = () => messages.filter((m): m is Appliquee => m.type === 'structure-appliquee').at(-1)!;
+  return { traiter, contexte, derniere, appliquee };
+}
+
+test('alias-entre-groupes : une variable intacte s’écrit, sans objet-change', async () => {
+  const noms = ['p/a', 'p/x', 'q/a', 'q/x'];
+  const id = (nom: string) => `v-${nom.replace('/', '-')}`;
+  const cle = (nom: string) => `k-${nom.replace('/', '-')}`;
+  const atelier = atelierDEcriture({ declaration: texteDeLArchitectureDuFichier(false), collections: [{ id: 'c', name: 'T', modes: ['m'] }], locales: noms.map((name) => ({
+    id: id(name), key: cle(name), name, collection: 'c', type: 'FLOAT', valuesByMode: { 'c:m': name === 'p/a' ? { type: 'VARIABLE_ALIAS', id: id('q/x') } : 1 },
+  })) });
+  const catalogue: CatalogueDeReference = { version: 1, library: null, architecture: 'libre', collections: [{ cle: 'c', nom: 'T', role: null, etat: 'lue', modes: [{ id: 'c:m', nom: 'm' }] }],
+    variables: noms.map((nom) => ({ cle: cle(nom), nom, collection: 'c', type: 'FLOAT', etat: 'presente', valeurs: { 'c:m': nom === 'p/a' ? { alias: cle('q/x') } : { valeur: 1 } } })) };
+  const b = bancDeStructure(atelier, catalogue, 'T', 'p', 'q');
+  await b.traiter({ type: 'lire-structure', demande: 1 }, b.contexte);
+  const carte = b.derniere().constats.find((c) => c.faits.genre === 'alias-entre-groupes');
+  assert.ok(carte?.corrections?.length, 'la carte alias-entre-groupes porte une correction');
+  await b.traiter({ type: 'appliquer-structure', demande: 2, ids: carte.corrections.map((c) => c.id) }, b.contexte);
+  assert.deepEqual(b.appliquee().sautees, []);
+  assert.equal(b.appliquee().ecrites, carte.corrections.length);
+  assert.deepEqual(atelier.variable(id('p/a'))!.valuesByMode, { 'c:m': { type: 'VARIABLE_ALIAS', id: id('p/x') } });
+});
+
+test('dossier-d-un-seul-cote : la réponse puis Appliquer renomment les variables intactes, sans objet-change', async () => {
+  const noms = ['a', 'b'].flatMap((g) => (g === 'a' ? ['f', 'g'] : ['h', 'j']).flatMap((d) => [0, 1].map((i) => `${g}/p/${d}/n${i}`)));
+  const atelier = atelierDEcriture({ declaration: texteDeLArchitectureDuFichier(false), collections: [{ id: 'c', name: 'Nuage', modes: ['m'] }], locales: noms.map((name, i) => ({ id: `v${i}`, key: `k${i}`, name, collection: 'c', type: 'FLOAT', valuesByMode: { 'c:m': { type: 'VARIABLE_ALIAS', id: 'v0' } } })) });
+  const catalogue: CatalogueDeReference = { version: 1, library: null, architecture: 'libre', collections: [{ cle: 'c', nom: 'Nuage', role: null, etat: 'lue', modes: [{ id: 'c:m', nom: 'm' }] }], variables: noms.map((nom, i) => ({ cle: `k${i}`, nom, collection: 'c', type: 'FLOAT', etat: 'presente' })) };
+  const b = bancDeStructure(atelier, catalogue, 'Nuage', 'a', 'b');
+  await b.traiter({ type: 'lire-structure', demande: 1 }, b.contexte);
+  const carte = b.derniere().constats.find((c) => c.faits.genre === 'dossier-d-un-seul-cote')!;
+  assert.ok(carte.question, 'la carte porte sa question de couple');
+  await b.traiter({ type: 'repondre-au-lien', demande: 2, constat: carte.id, choix: carte.question.candidats[0].cle! }, b.contexte);
+  const corrections = b.derniere().constats.find((c) => c.id === carte.id)!.corrections!;
+  assert.equal(corrections.length, 4);
+  await b.traiter({ type: 'appliquer-structure', demande: 3, ids: corrections.map((c) => c.id) }, b.contexte);
+  assert.deepEqual(b.appliquee().sautees, []);
+  assert.equal(b.appliquee().ecrites, 4);
+  assert.notEqual(atelier.variable('v0')!.name, 'a/p/f/n0');
 });

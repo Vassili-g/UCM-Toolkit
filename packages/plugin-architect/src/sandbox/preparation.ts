@@ -37,9 +37,8 @@ import {
 import {
   correctionsDeLAnalyse, fixerUneCorrection, nomsDesIconesDeLAnalyse, perimerApresUneEcriture, prendreLaPlaceDUneEcriture, releveDeLAnalyse,
 } from './analyse';
-import { liaisonsRetenues } from './bibliotheque';
+import { liaisonsRetenues, libraryDeReference } from './bibliotheque';
 
-import { libraryDeReference } from './configuration';
 import type { Contexte, Traiter } from './contexte';
 import { portDeLecture } from './lectureDeFigma';
 

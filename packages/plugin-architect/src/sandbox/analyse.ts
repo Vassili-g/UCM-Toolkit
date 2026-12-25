@@ -95,9 +95,9 @@ import { capturerSiDemande, PROPRIETES_DE_STYLE } from './capture';
 import { lireLaDeclaration } from './commun';
 import { etablirLeContexte, rechercheRefusee, type HotesRetenus } from './contexteDeLaPiece';
 import { hotesDeLaPiece, portDesHotesDeFigma, type HotesDeLaPiece, type NoeudHote } from './hotesDeLaPiece';
-import { liaisonsRetenues, retenirLesLiaisons } from './bibliotheque';
+import { liaisonsRetenues, librariesDuComposant, libraryDeReference, retenirLesLiaisons } from './bibliotheque';
 import { FAMILLES_DE_CONTROLES, FAMILLES_UCM, PROJECTIONS, type NomDeFamille } from './projectionsDesControles';
-import { librariesDuComposant, libraryDeReference, lireLeNiveau } from './configuration';
+import { lireLeNiveau } from './configuration';
 import type { Contexte, Traiter } from './contexte';
 import { portDeLecture, selectionLue } from './lectureDeFigma';
 

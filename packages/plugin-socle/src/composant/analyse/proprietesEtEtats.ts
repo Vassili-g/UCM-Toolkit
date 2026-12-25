@@ -9,7 +9,7 @@
  * node : ils ne consultent donc ni `estUneRacineDeVariant` ni l'identité du
  * canal, et l'ordre de poussée est le seul état qui les relie.
  */
-import { estUneValeurDesactivee, normalizeName } from '@ucm-kit/core/format';
+import { estUneValeurDesactivee, normalizeName, normalizePropValue } from '@ucm-kit/core/format';
 import {
   REGISTRE_ETATS,
   SIZE_VALUES,
@@ -83,10 +83,7 @@ export function normalizePropKey(name: string): string {
     .join('');
 }
 
-/** Normalise une valeur de variante (minuscules, espaces → tirets). */
-export function normalizePropValue(value: string): string {
-  return normalizeName(value).replace(/\./g, '-');
-}
+export { normalizePropValue };
 
 /** Des valeurs Figma d'un même axe que la normalisation réduit à une seule valeur du contrat. */
 export type ValeursConfondues = {

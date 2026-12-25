@@ -528,7 +528,7 @@ export function reprendreDuFichier(recette: Recette, id: string, source: Palette
   const colorees = lues.nuances.map((nuance, rang) => ({ nuance, rang })).filter(({ rang }) => lues.light[rang] !== null);
   const porteuse = nuanceDAncrage(lues, source.reference);
   if (!porteuse) return null;
-  const neuve = nouvellePalette(recette, id, lues.light[porteuse.rang]!, 1);
+  const neuve = nouvellePalette(recette, id, lues.light[porteuse.rang]!.slice(0, 7), 1);
   if (!neuve) return null;
   const nommee: Palette = { ...neuve, nom: nomDeLaReprise(source) };
   if (mode === 'recalculees') {

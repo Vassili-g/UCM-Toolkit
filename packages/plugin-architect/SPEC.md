@@ -187,7 +187,8 @@ dans une liste JSON de `{ cle, nom, unites, mots?, decoratifs? }`. `cle` reprend
 du jeu de variants ou du composant autonome. Le choix du fichier déjà rangé sous
 `CLES_D_ARCHITECT.collectionsDuComposant` s'applique aux composants sans choix
 propre. Décocher toutes les cases garde un choix propre vide et rétablit la
-recherche par nom. « Retirer ce choix » efface le choix propre et rend le choix du
+recherche par nom. Un mot, une fonction ou une couleur rangés sur un composant sans choix propre y recopient
+le choix du fichier. « Retirer ce choix » efface le choix propre et rend le choix du
 fichier applicable. L'interface écrit seulement les choix propres.
 
 La section « Variantes de {nom} » suit les tokens du composant, avec la même

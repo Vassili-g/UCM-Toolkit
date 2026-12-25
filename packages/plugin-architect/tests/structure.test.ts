@@ -747,3 +747,12 @@ test('Après une écriture de variable, ou sans lecture gardée, Ignorer relit l
   await b.traiter({ type: 'retablir-constat-de-structure', demande: 5, constat: ID_DIVIDER }, b.contexte);
   assert.equal(b.lectures(), 3, 'un nouvel Actualiser périme la lecture gardée');
 });
+
+for (const [nom, declaration] of [['illisible', '{'], ['future', '{"version":2,"ucm":true}']] as const) {
+  test(`déclaration ${nom} : le mode Tokens juge le fichier en UCM, comme l’analyse d’un composant`, async () => {
+    const m = monde({ declaration });
+    const figma = m.a.api as unknown as PluginAPI;
+    assert.equal(ACCES_DE_FIGMA.horsUcm!({ figma } as Contexte), false);
+    assert.notEqual(await ACCES_DE_FIGMA.catalogue({ figma } as Contexte), null);
+  });
+}

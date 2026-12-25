@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
-import { rangerLeChoixDuComposant, lireLesChoixDesComposants } from '../src/ecriture/configuration';
+import { rangerLeChoixDuComposant, lireLeChoixDuComposant, lireLesChoixDesComposants, rangerLesCollections } from '../src/ecriture/configuration';
 import { traiter } from '../src/sandbox/configuration';
 import { commencerUneAnalyse, retenirLesCorrections, reinitialiserLAnalyse } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
@@ -98,4 +98,16 @@ test('libre conserve les listes et montre la description même sans variantes', 
   assert.equal(panneau.children.find(e => e.textContent.includes('Variantes de StressTest'))!.hidden, false);
   b.envoyer({ collections: [], composant: { ...choix, decoratifs: [] }, variantes: [] });
   assert.equal(b.configuration.textContent.includes('Mots de description'), false);
+});
+
+for (const demande of [
+  { type: 'ranger-mot', composant: 'cle-alert', nom: 'Alert', propriete: 'Severity', valeur: 'success', mot: 'positive' },
+  { type: 'ranger-fonction', composant: 'cle-alert', nom: 'Alert', champ: 'proprieteDesEtats', reponse: 'Etat' },
+  { type: 'ranger-couleur-de-piece', composant: 'cle-alert', nom: 'Alert', piece: 'Icone', reponse: 'sienne' },
+] as const) test(`${demande.type} sur un composant sans choix propre garde les collections choisies pour le fichier`, async () => {
+  const b = banc();
+  assert.equal(rangerLesCollections(b.contexte.figma, ['Btn']), true);
+  await traiter(demande, b.contexte);
+  assert.ok(lireLesChoixDesComposants(b.contexte.figma).some(({ cle }) => cle === 'cle-alert'), 'le choix du composant est rangé');
+  assert.deepEqual(lireLeChoixDuComposant(b.contexte.figma, 'cle-alert'), ['Btn']);
 });

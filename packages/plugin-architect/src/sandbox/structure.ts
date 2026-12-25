@@ -49,7 +49,7 @@ import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois'
 import { ajouterUneException, ajouterUneExceptionDeJeu, constatPorteUneProposition, corrigerLaQuestionDAlias, corrigerLaQuestionDeDossier, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, corrigerLaQuestionDeStyle, estUnEcartGarde, GENRE_HORS_DU_GROUPE, signalerLesContrastes, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition } from '@ucm-kit/core/controles';
 import type { CatalogueDeReference, ChoixDePaire, ChoixDesJeux, Constat, Correction, ExceptionDeJeu, ExceptionDeStyle, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
-import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
+import { ESPACE_ARCHITECT, architectureDuDocument, jugeeCommeUcm } from '@ucm-kit/core/referentiel';
 
 import { catalogueDuFichier, fondDeLaPageDuThemeClair } from '../catalogue';
 import { lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDesJeux, rangerLesChoixDePaires } from '../ecriture/configuration';
@@ -160,7 +160,7 @@ export const ACCES_DE_FIGMA: Acces = {
   async catalogue({ figma }, appels = {}, depuisLeReleve = false) {
     // La reprise se prend d'abord : une demande hors UCM la consomme aussi, elle ne reste pas pour la suivante.
     const acquisition = depuisLeReleve ? prendreLAcquisitionPourLaStructure() : null;
-    if (!documentEnUcmComplet(figma.root)) return null;
+    if (!jugeeCommeUcm(architectureDuDocument(figma.root))) return null;
     if (acquisition) return catalogueDuFichier(variablesDuCatalogue(acquisition), 'ucm');
     return catalogueParLesLectures(figma, appels);
   },
@@ -172,7 +172,7 @@ export const ACCES_DE_FIGMA: Acces = {
   ecrire: (corrections, nomsLus) => ecrireLaStructure(corrections, { nomsLus }),
   fusionner: (demande) => fusionnerLesVariables(demande),
   rangement: ({ figma }) => rangementDeFigma(figma as unknown as PortDIgnores),
-  horsUcm: ({ figma }) => !documentEnUcmComplet(figma.root),
+  horsUcm: ({ figma }) => !jugeeCommeUcm(architectureDuDocument(figma.root)),
   fondDeLaRecette: ({ figma }) => fondClairDeLaRecetteDeFigma(figma),
   styles: ({ figma }) => lireLesStylesLocaux(figma as unknown as PortDesStyles),
   catalogueLibre: ({ figma }, appels = {}) => catalogueParLesLectures(figma, appels, 'libre'),
@@ -203,6 +203,8 @@ export const ACCES_DE_FIGMA: Acces = {
 
 /** Les corrections du dernier `structure` envoyé, par identifiant. */
 let retenues: ReadonlyMap<string, Correction> = new Map();
+/** Le catalogue qui a produit le dernier `structure` envoyé : il porte le nom Figma de chaque variable, que les faits d'un constat ne donnent pas toujours. */
+let catalogueEnvoye: CatalogueDeReference | null = null;
 /** Les constats du dernier `structure` envoyé, visibles ou ignorés pour leur palette, par identifiant. */
 let envoyes: ReadonlyMap<string, Constat> = new Map();
 
@@ -262,6 +264,7 @@ export function derniereLectureLibre(): { readonly catalogue: CatalogueDeReferen
 export function oublierLaLectureGardee(): void {
   gardee = null;
   lectureLibre = null;
+  catalogueEnvoye = null;
 }
 
 /**
@@ -324,7 +327,7 @@ function laPageDiffere(acces: Acces, contexte: Contexte, catalogue: CatalogueDeR
 }
 
 /** Sépare les ignorés, retient les corrections et envoie `structure` : la fin commune de la lecture complète et du refiltrage. */
-function rendre(numero: number, contexte: Contexte, tous: readonly Constat[], cles: readonly string[], roles: readonly VariableDuTheme[], echec?: EchecDeLecture, pageDifferente = false): void {
+function rendre(numero: number, contexte: Contexte, catalogue: CatalogueDeReference | null, tous: readonly Constat[], cles: readonly string[], roles: readonly VariableDuTheme[], echec?: EchecDeLecture, pageDifferente = false): void {
   // Les écarts gardés (5.17) ne sont ni à faire ni ignorés : ils se rangent à part, sous les constats à faire. Un constat que la liste d'Ignorer
   // porte avec la marque « gardé » (alias attendu sans correction ni question) les rejoint.
   const separes = separerLesIgnores(tous.filter((constat) => !estUnEcartGarde(constat)), cles);
@@ -347,6 +350,7 @@ function rendre(numero: number, contexte: Contexte, tous: readonly Constat[], cl
     ...(Object.keys(justificationsDesRoles).length ? { justificationsDesRoles } : {}),
   };
   const corrections = constats.flatMap((constat) => (constat.correction ? [constat.correction] : constat.corrections ?? []));
+  catalogueEnvoye = catalogue;
   retenues = new Map(corrections.map((correction) => [correction.id, correction] as const));
   envoyes = new Map([...constats, ...ignores.constats, ...gardes].flatMap((constat) => [[constat.id, constat] as const, ...(constat.corrections ?? []).map((correction) => [correction.id, constat] as const)]));
   contexte.envoyer({ type: 'structure', demande: numero, constats, corrections, ignores, ...(echec ? { echec } : {}), ...(pageDifferente ? { pageDifferente: true as const } : {}),
@@ -375,7 +379,7 @@ async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte,
     let cles: readonly string[] = [];
     if (horsUcm && echec === undefined) { try { cles = (await acces.reglages(contexte)).cles; } catch { /* des clés illisibles n'écartent rien */ } }
     if (lecture !== numeroDeLecture) return;
-    rendre(numero, contexte, libre.constats, cles, [], echec ?? (horsUcm ? undefined : 'catalogue-absent'));
+    rendre(numero, contexte, libre.catalogue, libre.constats, cles, [], echec ?? (horsUcm ? undefined : 'catalogue-absent'));
     return;
   }
   if (cataloguesAvecUnRefus.has(catalogue)) echec = 'refus-de-figma';
@@ -390,7 +394,7 @@ async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte,
   // Une lecture plus récente a commencé pendant les contrôles : elle répond, celle-ci ne touche ni aux corrections retenues ni à la lecture gardée.
   if (lecture !== numeroDeLecture) return;
   if (lus && !cataloguesAvecUnRefus.has(catalogue) && reper === reperDesLectures()) gardee = { catalogue, ecriture: reglages.ecriture, roles, tous, styles, reper, pageDifferente };
-  rendre(numero, contexte, tous, reglages.cles, roles, echec, pageDifferente);
+  rendre(numero, contexte, catalogue, tous, reglages.cles, roles, echec, pageDifferente);
 }
 
 /**
@@ -413,7 +417,7 @@ async function refiltrerLaLectureGardee(numero: number, acces: Acces, contexte: 
     const tous = memeSource ? garde.tous : [...(await controler(numero, acces, contexte, garde.catalogue, reglages.ecriture, roles)), ...garde.styles];
     if (lecture !== numeroDeLecture || garde.reper !== reperDesLectures()) { sansEnvoi = true; return; }
     if (!memeSource) gardee = { ...garde, ecriture: reglages.ecriture, roles, tous };
-    rendre(numero, contexte, tous, reglages.cles, roles, undefined, garde.pageDifferente);
+    rendre(numero, contexte, garde.catalogue, tous, reglages.cles, roles, undefined, garde.pageDifferente);
   });
   return !sansEnvoi;
 }
@@ -601,7 +605,7 @@ async function repondreALAlias(demande: Extract<DemandeDeStructure, { type: 'rep
   lectureLibre = { ...libre, tous };
   let cles: readonly string[] = [];
   try { cles = (await acces.reglages(contexte)).cles; } catch { /* des clés illisibles n'écartent rien */ }
-  rendre(demande.demande, contexte, tous, cles, [], undefined, false);
+  rendre(demande.demande, contexte, libre.catalogue, tous, cles, [], undefined, false);
 }
 
 /** Prépare les corrections de la réponse, sans écrire de variable ; la réponse qui garde la variable liée d'un champ de style range le constat. */
@@ -633,14 +637,15 @@ async function repondreAuLien(demande: Extract<DemandeDeStructure, { type: 'repo
   if (propositions.length === 0) tous.push(constat);
   tous.push(...propositions);
   gardee = { ...lecture, tous };
-  rendre(demande.demande, contexte, tous, cles, lecture.roles, undefined, lecture.pageDifferente);
+  rendre(demande.demande, contexte, lecture.catalogue, tous, cles, lecture.roles, undefined, lecture.pageDifferente);
 }
 
-/** Les noms lus avant les corrections, pour refuser une variable renommée depuis. */
+/** Les noms Figma lus avant les corrections, pour refuser une variable renommée depuis. Sans catalogue gardé, le fait `variable` du constat le donne. */
 function nomsLues(corrections: readonly Correction[]): ReadonlyMap<string, string> {
   const noms = new Map<string, string>();
-  for (const { id } of corrections) {
-    const nom = envoyes.get(id)?.faits.variable;
+  const parCle = new Map(catalogueEnvoye?.variables.map(({ cle, nom }) => [cle, nom] as const));
+  for (const { id, cible } of corrections) {
+    const nom = (cible.variable === undefined ? undefined : parCle.get(cible.variable)) ?? envoyes.get(id)?.faits.variable;
     if (typeof nom === 'string') noms.set(id, nom);
   }
   return noms;

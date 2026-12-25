@@ -132,6 +132,14 @@ const releveLent = (journal: Journal, ms: number): Lecteurs['releve'] => async (
   return jeton.leve ? { statut: 'annule' } : { statut: 'lu', releve: releveLie() };
 };
 
+/** Un relevé qui finit une fois les libraries lues, au plus tard après 5 s : l'ordre ne dépend pas de la charge de la machine. */
+const releveApresLesLibraries = (journal: Journal): Lecteurs['releve'] => async () => {
+  journal.evenements.push('releve:debut');
+  for (let tour = 0; tour < 500 && !journal.evenements.includes('libraries:fin'); tour += 1) await attendre(10);
+  journal.evenements.push('releve:fin');
+  return { statut: 'lu', releve: releveLie() };
+};
+
 for (const ambigue of [false, true]) {
   test(`P46 la prélecture libre ${ambigue ? 's’arrête avant le relevé pour deux candidates' : 'lit le relevé pour une candidate'}`, async () => {
     retenirLesLiaisons(new Map());
@@ -155,7 +163,7 @@ test('les attentes du relevé et des libraries se chevauchent, et la sortie est 
     const journal: Journal = { evenements: [], inventaires: 0, lecturesDeCollection: 0 };
     const figma = figmaAvecLibrary(journal, { delai: 20 });
     const { contexte, envoyes } = contexteDe(figma);
-    const capture = await capturerLAnalyse(() => ({ b: { contexte, envoyes }, lectures: lectures(journal, enAvance, releveLent(journal, 200)) }));
+    const capture = await capturerLAnalyse(() => ({ b: { contexte, envoyes }, lectures: lectures(journal, enAvance, enAvance ? releveApresLesLibraries(journal) : releveLent(journal, 20)) }));
     return { capture, journal };
   };
   const sequence = await sortie(false);
@@ -164,7 +172,7 @@ test('les attentes du relevé et des libraries se chevauchent, et la sortie est 
   assert.equal(parallele.capture.catalogue?.library?.nom, 'Intencial', 'le catalogue vient de la library, pas du repli');
   assert.equal(parallele.journal.inventaires, 1);
   assert.deepEqual(sequence.journal.evenements.slice(0, 2), ['releve:debut', 'releve:fin']);
-  // Les libraries demandent leur inventaire avant que le relevé finisse, et se terminent pendant lui (20 + 20 ms contre 200 ms).
+  // Les libraries demandent leur inventaire avant que le relevé finisse, et se terminent pendant lui.
   assert.deepEqual(parallele.journal.evenements, ['releve:debut', 'libraries:debut', 'libraries:fin', 'releve:fin']);
   const phases = (envoyes: readonly PluginMessage[]) => envoyes
     .flatMap((m) => (m.type === 'analyse-en-cours' && m.progression ? [m.progression.phase] : []))
