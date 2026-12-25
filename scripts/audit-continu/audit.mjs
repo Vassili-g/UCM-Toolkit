@@ -1,9 +1,11 @@
 // Point d'entrée de l'audit continu, sans modèle : `jour` lance la journée jusqu'à la fin des tâches, l'heure d'arrêt réglée ou Ctrl+C.
+// `corriges` rejoue les preuves des constats confirmés et clôt ceux qui passent ; suivi d'identifiants, il clôt ces constats sans rejouer.
 // `etat` affiche la couverture de chaque unité, `carte` compare la carte aux fichiers suivis du clone, `rapport` réécrit la page.
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { ETAT, CLONE } from './lib/chemins.mjs';
+import { CLONE, DEPOT, ETAT } from './lib/chemins.mjs';
 import { inventaire, verifierCouverture } from './lib/carte.mjs';
 import { chargerEtat, calculerEtats, empreintesDeLaCarte, ecrireRapport, creerBoucle } from './lib/boucle.mjs';
 
@@ -56,7 +58,18 @@ async function jour() {
   await boucle.demarrer();
 }
 
-const commandes = { jour, etat, carte: carteCommande, rapport: () => ecrireRapport(ETAT, CLONE).then(() => console.log(`Rapport écrit : ${join(ETAT, 'rapport.html')}`)) };
+async function corriges() {
+  const { clore, relireLesConfirmes } = await import('./lib/corriges.mjs');
+  const commit = execFileSync('git', ['-C', DEPOT, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
+  const ids = process.argv.slice(3);
+  for (const id of ids) await clore(join(ETAT, 'constats', `${id}.json`), { commit });
+  const bilan = ids.length ? { corriges: ids, ouverts: [], sansPreuve: [] } : await relireLesConfirmes({ commit });
+  console.log(`${bilan.corriges.length} corrigé(s), ${bilan.ouverts.length} encore ouvert(s), ${bilan.sansPreuve.length} sans preuve à rejouer.`);
+  for (const [titre, liste] of Object.entries(bilan)) if (liste.length) console.log(`${titre} : ${liste.join(', ')}`);
+  await ecrireRapport(ETAT, CLONE);
+}
+
+const commandes = { jour, etat, corriges, carte: carteCommande, rapport: () => ecrireRapport(ETAT, CLONE).then(() => console.log(`Rapport écrit : ${join(ETAT, 'rapport.html')}`)) };
 const commande = commandes[process.argv[2]];
 if (!commande) { console.error(`Commandes : ${Object.keys(commandes).join(' | ')}`); process.exitCode = 2; }
 else await commande();

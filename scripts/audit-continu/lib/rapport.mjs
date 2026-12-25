@@ -5,11 +5,11 @@ const echapper = valeur => String(valeur ?? '').replace(/[&<>"']/g, c => ({ '&':
 const ancre = id => `constat-${encodeURIComponent(String(id))}`;
 const dernier = constat => constat.jugements?.at(-1) ?? {};
 const champ = (titre, valeur) => `<dt>${titre}</dt><dd>${echapper(valeur || 'Non renseigné.')}</dd>`;
-const statuts = { 'a-juger': 'à juger', 'a-valider': 'à valider', confirme: 'confirmé', 'confirme-sans-test': 'confirmé sans test', 'comportement-voulu': 'comportement voulu', rejete: 'rejeté', question: 'question' };
+const statuts = { 'a-juger': 'à juger', 'a-valider': 'à valider', confirme: 'confirmé', 'confirme-sans-test': 'confirmé sans test', 'comportement-voulu': 'comportement voulu', rejete: 'rejeté', question: 'question', corrige: 'corrigé' };
 const gravites = { bloquant: 0, majeur: 1, mineur: 2 };
 const categories = { 'perte-de-donnees': 'Pertes de données', bug: 'Bugs', 'faux-constat': 'Faux constats', 'regle-dupliquee': 'Règles dupliquées', performance: 'Performance', dette: 'Dette' };
 const rangStatut = { confirme: 0, 'confirme-sans-test': 0, question: 1, 'a-valider': 2, 'a-juger': 3 };
-const ecartes = ['rejete', 'comportement-voulu'];
+const ecartes = ['corrige', 'rejete', 'comportement-voulu'];
 
 export function genererRapport({ carte = { unites: [] }, etats = {}, passes = [], constats = [], pistes = [], genereLe = '' }) {
   const unites = [...carte.unites].sort((a, b) => a.niveau - b.niveau || a.id.localeCompare(b.id, 'fr'));

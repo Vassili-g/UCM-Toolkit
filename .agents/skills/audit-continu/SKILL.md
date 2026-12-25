@@ -55,7 +55,8 @@ Orchestrateur sans modèle : `scripts/audit-continu/`. Il ouvre une session neuv
 
 - `question` : le mainteneur tranche. Une réponse « voulu » s'écrit dans `comportements-voulus.json` (`description`, `source`, `unite` facultative), que les passes suivantes reçoivent.
 - `confirme` : le corriger suit les règles du dépôt. Partir du test de `preuves/<id>.test.ts`, qui devient le test de régression. Les pistes proposées se décident par le mainteneur, jamais par l'audit.
-- `rejete`, `comportement-voulu` : section « Constats écartés ».
+- `corrige` : `npm run audit -- corriges` rejoue sur le dépôt de travail chaque preuve d'un constat confirmé et clôt ceux dont la preuve passe. Suivi d'identifiants, il clôt ces constats sans rejouer : pour un constat sans preuve ou de performance, mesuré à la main. À lancer après chaque lot de corrections.
+- `corrige`, `rejete`, `comportement-voulu` : section « Constats écartés ».
 
 ## Modifier l'outil
 
