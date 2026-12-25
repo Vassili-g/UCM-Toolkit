@@ -18,6 +18,7 @@ import { estUnePieceInterne } from './imbriques';
 import { champDuNoeud } from './porteeDAnalyse';
 import { indexedSlotName, semanticSlotName } from './semantics';
 import { composedSlotDependenciesParEtapes } from './slotRelations';
+import { estUnCalqueTexte } from './textRendering';
 
 /** Un enfant direct du node de layout, et le slot qu'il occupe. */
 export type SlotAssignment = {
@@ -59,7 +60,7 @@ function* baseSlotName(
   let hasIcon = false;
   for (const node of contents) {
     yield;
-    if (node.type === 'TEXT') hasText = true;
+    if (estUnCalqueTexte(node)) hasText = true;
     if (isIconLayer(node, iconNames)) hasIcon = true;
   }
 

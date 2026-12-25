@@ -9,7 +9,7 @@ import { MODES, grilleDe, intensitePorteuse, intensitesDe, rampeDe, rampesDe, ty
 import { segmentsDuGroupe, type Destination } from './destination';
 import { memeNomFigma, segmentDeLaPalette } from './noms';
 import type { OrigineDeLaReprise } from './reprise';
-import type { VariableLue } from './releve';
+import { modeNomme, type ModeLu, type VariableLue } from './releve';
 import type { PaletteSuivie } from './suivi';
 
 /** Le mode qu'une entrée écrit : le seul mode suivi quand les thèmes sont dans le chemin, sinon son thème. */
@@ -23,7 +23,7 @@ export interface EntreeDuPlan {
   /** Dans une reprise, le nom voulu avant les règles de nommage, quand elles le changent. */
   readonly brut?: string;
   readonly mode: ModeDuPlan;
-  /** La couleur que le plugin calcule, en hexa majuscule. */
+  /** La couleur que le plugin calcule, en hexa majuscule ; huit chiffres quand la variable reprise n'est pas opaque. */
   readonly hexa: string;
 }
 
@@ -75,6 +75,14 @@ export function cheminDeLaReprise(destination: Destination, suivie: PaletteSuivi
   return [...(segmentsDuGroupe(groupe) ?? []), nom].join('/');
 }
 
+/** Le moteur calcule des couleurs opaques : une variable reprise avec un alpha garde le sien sous la couleur du plan. */
+function avecLAlphaSuivi(entrees: readonly EntreeDuPlan[], suivie: PaletteSuivie): EntreeDuPlan[] {
+  return entrees.map((entree) => {
+    const alpha = suivie.variables[entree.cle]?.ecrite.slice(7) ?? '';
+    return alpha === '' ? entree : { ...entree, hexa: `${entree.hexa}${alpha}` };
+  });
+}
+
 function suffixeDeNuance(nom: string | undefined, nuance: number): string {
   const dernier = nom?.split('/').at(-1) ?? '';
   const prefixe = `${nuance}-`;
@@ -122,7 +130,8 @@ function cheminSelonLaReprise(nom: string, origine: OrigineDeLaReprise): string 
  * en mode quand le suivi garde un mode Dark, ou quand la destination met les
  * thèmes en modes et que le suivi n'a aucune variable Dark ; sinon dans le
  * mode du thème Light. Une entrée sans variable dont le nom est déjà pris,
- * ou qui vise un alias, sort du plan. `nomsOccupes` reçoit les collisions
+ * ou qui vise un alias, sort du plan ; `modesDeLaCollection` donne le mode
+ * Dark que le suivi ne garde pas encore, pour y voir les alias du designer. `nomsOccupes` reçoit les collisions
  * avec les variables que la palette ne suit pas. `reservesDuLot` donne les
  * noms (en minuscules) que les palettes précédentes du lot tiennent dans la
  * collection de la reprise : une entrée dont le nom, créé ou visé par un
@@ -141,7 +150,7 @@ function cheminSelonLaReprise(nom: string, origine: OrigineDeLaReprise): string 
  * les règles : une variable qui le porte n'est pas à renommer, comme celles
  * d'une palette que le plugin a créée. Le plan reste pur : `nommer` est injecté.
  */
-export function planDesVariables(recette: Recette, palette: Palette, destination: Destination, suivie?: PaletteSuivie, origine?: OrigineDeLaReprise | null, nomsOccupes: string[] = [], nommer?: Nommer, reservesDuLot?: ReadonlyMap<string, string>, nomsReserves: NomReserve[] = []): EntreeDuPlan[] {
+export function planDesVariables(recette: Recette, palette: Palette, destination: Destination, suivie?: PaletteSuivie, origine?: OrigineDeLaReprise | null, nomsOccupes: string[] = [], nommer?: Nommer, reservesDuLot?: ReadonlyMap<string, string>, nomsReserves: NomReserve[] = [], modesDeLaCollection: readonly ModeLu[] = []): EntreeDuPlan[] {
   if (suivie?.liaison === 'reprise') {
     const rampes = rampesDe(recette, palette);
     const nuances = grilleDe(recette, palette).crans;
@@ -160,13 +169,15 @@ export function planDesVariables(recette: Recette, palette: Palette, destination
           });
         }
       }
-      return reprises;
+      return avecLAlphaSuivi(reprises, suivie);
     }
     const darkEnMode = origine.suivies.size === 0
       ? destination.themes === 'modes'
       : suivie.modes.dark !== undefined
         || (destination.themes === 'modes' && !Object.keys(suivie.variables).some((cle) => cle.includes('/dark/')));
     const chemin = cheminDeLaReprise(destination, suivie, recette, palette, origine);
+    // Le même mode que l'écriture vise (`modesDeLaReprise` de `lot.ts`) : celui du suivi, sinon celui que son nom désigne.
+    const modeVise = (mode: ModeDuPlan): string | undefined => suivie.modes[mode] ?? (mode === 'dark' ? modeNomme(modesDeLaCollection, 'dark', suivie.modes.light) : undefined);
     const designee = (cle: string) => {
       const connue = suivie.variables[cle];
       return connue ? origine.suivies.get(connue.id) : undefined;
@@ -185,7 +196,7 @@ export function planDesVariables(recette: Recette, palette: Palette, destination
           const propre = designee(cle);
           // Les deux thèmes d'une nuance en modes écrivent la même variable : la clé de l'autre thème la désigne aussi.
           const lue = propre ?? (darkEnMode ? designee(cleDuPlan(dOrigine ? 'unique' : intensite, mode === 'light' ? 'dark' : 'light', nuance)) : undefined);
-          const cible = suivie.modes[entree.mode];
+          const cible = modeVise(entree.mode);
           if (lue && !propre && cible !== undefined && lue.valeurs[cible] === null) return;
           const voulu = `${[chemin, ...segment, ...(darkEnMode ? [] : [mode]), String(nuance)].filter((partie) => partie !== '').join('/')}${suffixeDeNuance(lue?.nom, nuance)}`;
           candidats.push({ entree, lue, voulu });
@@ -198,7 +209,7 @@ export function planDesVariables(recette: Recette, palette: Palette, destination
       const final = finals[rang];
       const voulu = lue && memeNomFigma(lue.nom, final) ? lue.nom : final;
       const occupant = origine.parNom.get(voulu.toLowerCase());
-      const cible = suivie.modes[entree.mode];
+      const cible = modeVise(entree.mode);
       const reservePar = reservesDuLot?.get(voulu.toLowerCase());
       if (reservePar !== undefined && (!lue || occupant?.id !== lue.id)) {
         // Une palette précédente du lot tient ce nom : la reprise entière est refusée, et l'entrée n'écrit rien.
@@ -216,7 +227,7 @@ export function planDesVariables(recette: Recette, palette: Palette, destination
       // Une variable garde son nom quand une autre porte déjà celui que le plan lui donne.
       reprises.push({ ...entree, nom: occupant && occupant.id !== lue.id ? lue.nom : voulu, ...(brut !== voulu ? { brut } : {}) });
     });
-    return reprises;
+    return avecLAlphaSuivi(reprises, suivie);
   }
   const groupe = segmentsDuGroupe(destination.groupe) ?? [];
   const { segment } = segmentDeLaPalette(recette, palette);

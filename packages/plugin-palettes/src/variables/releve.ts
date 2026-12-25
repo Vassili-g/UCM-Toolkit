@@ -4,11 +4,17 @@
  * envoie à l'interface. `src/lectureDesVariables.ts` le produit ; l'état et
  * la détection le lisent. Pur.
  */
+import { modeDuThemeReconnu, type ModeDuTheme } from '@ucm-kit/core/referentiel';
 import { hexaDeFigma, lireHexa, p3VersRgb8, rgb8VersP3 } from 'ucm-couleur';
 
 export interface ModeLu {
   readonly id: string;
   readonly nom: string;
+}
+
+/** Le mode que son nom désigne comme ce thème, quelle que soit l'écriture ; le fichier ne porte pas encore de vocabulaire ici. */
+export function modeNomme(modes: readonly ModeLu[], theme: ModeDuTheme, exclu?: string): string | undefined {
+  return modes.find((mode) => mode.id !== exclu && modeDuThemeReconnu(mode.nom) === theme)?.id;
 }
 
 export interface CollectionLue {
@@ -58,11 +64,12 @@ export function hexaLu(couleur: { readonly r: number; readonly g: number; readon
 /**
  * Les composantes qu'une variable reçoit pour une couleur du plan : les
  * octets sRGB divisés par 255, ou leurs composantes Display P3 dans un
- * document `DISPLAY_P3`, comme la planche les peint (section 6.7).
+ * document `DISPLAY_P3`, comme la planche les peint (section 6.7). Huit
+ * chiffres portent un alpha ; six donnent une couleur opaque.
  */
 export function couleurPourFigma(hexa: string, profil: Profil): { r: number; g: number; b: number; a: number } {
   const couleur = lireHexa(hexa);
   if (!couleur) throw new Error(`Couleur illisible : ${hexa}.`);
   const [r, g, b] = profil === 'DISPLAY_P3' ? rgb8VersP3(couleur) : [couleur[0] / 255, couleur[1] / 255, couleur[2] / 255];
-  return { r, g, b, a: 1 };
+  return { r, g, b, a: hexa.length === 9 ? parseInt(hexa.slice(7), 16) / 255 : 1 };
 }

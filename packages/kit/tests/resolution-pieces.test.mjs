@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as lecteur from "../src/lecteurs/variant-views.mjs";
+import * as validation from "../src/lecteurs/validation-contrat.mjs";
 import { boite, contratDeBase15, contratImbrique15, contratRiche15, contratSigne15, variante } from "./banc/contrats-15.mjs";
 import { CAS_CONFORMES } from "./banc/cas-conformes.mjs";
 
@@ -118,7 +119,8 @@ test("un calque absent de l'arrivée ne reçoit aucun écart", () => {
   assert.equal(r.donnee.tokens, undefined);
 });
 
-test("le transfert d'un côté ne remplace pas le côté intact d'arrivée", () => {
+/** Un écart posé à gauche, une vue d'arrivée qui change la droite. */
+function contratDuTransfert() {
   const c = contratRiche15();
   c.viewStructures.s.padding = { x: { left: "{c.a}", right: "{c.b}" } };
   c.viewStructures.pose = structuredClone(c.viewStructures.s);
@@ -129,6 +131,11 @@ test("le transfert d'un côté ne remplace pas le côté intact d'arrivée", () 
   c.variantViews.arrivee = { ...c.variantViews.s, structure: "arrivee" };
   c.variants[0].pieces[0].view = "pose";
   c.pieces.Segment.variants[1].view = "arrivee";
+  return c;
+}
+
+test("le transfert d'un côté ne remplace pas le côté intact d'arrivée", () => {
+  const c = contratDuTransfert();
   assert.deepEqual(ouvrir(c, { occurrences: { "1:2": { etat: "hover" } } }).vue.structure.padding.x, { left: "{c.impose}", right: "{c.arrivee}" });
 });
 
@@ -371,4 +378,31 @@ test("une source vers une dépendance posée dans une partie des variantes de la
   assert.equal(lecteur.resoudreSource(c, "motif").nonResolu, "dependance-indisponible");
   assert.equal(lecteur.resoudreSource(c, "motif", { Signe: signe }).contrat, signe);
   assert.equal(lecteur.resoudreSource(c, "motif", { Signe: signe }).prop, "motif");
+});
+
+test("résoudre une occurrence avec un autre état laisse le contrat intact", () => {
+  const c = contratDuTransfert();
+  const avant = structuredClone(c);
+  const r = lecteur.resoudreVueDuVariant(c, c.variants[0], { occurrences: { "1:2": { etat: "hover" } } }).pieces[0].resolution;
+  assert.deepEqual(r.vue.structure.padding.x, { left: "{c.impose}", right: "{c.arrivee}" }, "témoin : la résolution transfère l'écart");
+  assert.deepEqual(c.viewStructures.arrivee.padding.x, { left: "{c.a}", right: "{c.arrivee}" }, "la vue d'arrivée du contrat n'est pas modifiée");
+  assert.deepEqual(c, avant, "le contrat entier reste intact");
+});
+
+test("le calcul des pertes d'état (validation et export du plugin) laisse le contrat intact", () => {
+  const c = contratDuTransfert();
+  const avant = structuredClone(c);
+  validation.pertesDEtatAttendues(c);
+  assert.deepEqual(c.viewStructures.arrivee, avant.viewStructures.arrivee);
+});
+
+test("l'occurrence voisine lit le même padding avant et après la résolution de la première", () => {
+  const c = contratDuTransfert();
+  // La seconde occurrence (1:3, vue « s ») passe à l'état hover : elle arrive sur la vue « arrivee » sans écart à transférer.
+  const voisine = () => lecteur.resoudreVueDuVariant(c, c.variants[0], { occurrences: { "1:3": { etat: "hover" } } })
+    .pieces[1].resolution.vue.structure.padding.x;
+  const premiere = structuredClone(voisine());
+  assert.deepEqual(premiere, { left: "{c.a}", right: "{c.arrivee}" }, "témoin");
+  lecteur.resoudreVueDuVariant(c, c.variants[0], { occurrences: { "1:2": { etat: "hover" } } });
+  assert.deepEqual(voisine(), premiere);
 });

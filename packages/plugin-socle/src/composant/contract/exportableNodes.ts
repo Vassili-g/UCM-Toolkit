@@ -17,6 +17,7 @@ import { champDuNoeud, descendantsBruts, memoriserLeParcoursFiltre, parcoursFilt
 import type { ComposedDependency } from '@ucm-kit/core/format';
 import { noter, phraseDe, pointDe, pousserNote, sujet } from './localisation';
 import type { PointACorriger, Sujet } from './localisation';
+import { estUnCalqueTexte, type CalqueTexte } from './textRendering';
 
 /** Le parent d'un calque, lu une fois par portée : chaque parcours remonte les mêmes ancêtres. */
 const parentDe = (node: BaseNode): BaseNode | null => champDuNoeud<BaseNode | null>(node, 'parent');
@@ -409,9 +410,9 @@ export function textNodes(
   node: SceneNode,
   warnings: string[] = [],
   composed: ComposedInstances = new Map(),
-): TextNode[] {
-  if (node.type === 'TEXT') return [node];
+): CalqueTexte[] {
+  if (estUnCalqueTexte(node)) return [node];
   return getAllNodes(node, warnings, composed).filter(
-    (child): child is TextNode => child.type === 'TEXT',
+    (child): child is CalqueTexte => estUnCalqueTexte(child),
   );
 }

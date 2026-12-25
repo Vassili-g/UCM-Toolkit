@@ -152,7 +152,7 @@ test('[VAR-07] dans une collection que les règles excluent, le plan garde ses n
   const nommeur = creerNommeur(donnees([], exclue))!;
   assert.equal(nommeur.pour({ id: 'c1' }), undefined);
   assert.ok(nommeur.pour({ id: 'c2' }));
-  const plan = planDeLaPalette(nommeur, RECETTE, POPPY, destination('colors'), undefined, null, new Map(), new Map([['c1', 'Primitives']]));
+  const plan = planDeLaPalette(nommeur, RECETTE, POPPY, destination('colors'), undefined, null, new Map(), new Map([['c1', { modes: [] }]]));
   assert.ok(plan.every((entree) => entree.nom.startsWith('colors/Poppy/')));
 });
 

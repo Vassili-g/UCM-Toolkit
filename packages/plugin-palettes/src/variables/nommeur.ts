@@ -18,7 +18,7 @@ import type { Destination } from './destination';
 import { destinationChangee } from './etat';
 import { planDesVariables, type EntreeDuPlan, type Nommer, type NomReserve } from './plan';
 import type { OrigineDeLaReprise } from './reprise';
-import type { VariableLue } from './releve';
+import type { ModeLu, VariableLue } from './releve';
 import type { PaletteSuivie } from './suivi';
 
 /** Une variable locale du fichier, de n'importe quel type, réduite à ce que le calcul lit. */
@@ -170,13 +170,15 @@ export function planDeLaPalette(
   suivie: PaletteSuivie | undefined,
   origine: OrigineDeLaReprise | null | undefined,
   lues: ReadonlyMap<string, VariableLue>,
-  collections: { has(id: string): boolean },
+  collections: { has(id: string): boolean; get(id: string): { readonly modes: readonly ModeLu[] } | undefined },
   nomsOccupes?: string[],
   reservesDuLot?: ReadonlyMap<string, string>,
   nomsReserves?: NomReserve[],
 ): EntreeDuPlan[] {
-  if (!nommeur) return planDesVariables(recette, palette, destination, suivie, origine, nomsOccupes, undefined, reservesDuLot, nomsReserves);
-  if (suivie?.liaison === 'reprise') return planDesVariables(recette, palette, destination, suivie, origine, nomsOccupes, nommeur.pour({ id: suivie.collection }), reservesDuLot, nomsReserves);
+  if (!nommeur || suivie?.liaison === 'reprise') {
+    const modes = suivie ? collections.get(suivie.collection)?.modes : undefined;
+    return planDesVariables(recette, palette, destination, suivie, origine, nomsOccupes, suivie ? nommeur?.pour({ id: suivie.collection }) : undefined, reservesDuLot, nomsReserves, modes);
+  }
   const brut = planDesVariables(recette, palette, destination, suivie, origine);
   const garde = suivie && !destinationChangee(suivie, destination, brut, lues) && collections.has(suivie.collection);
   const visee: CollectionVisee = garde ? { id: suivie.collection } : 'id' in destination.collection ? { id: destination.collection.id } : { nom: destination.collection.nom };

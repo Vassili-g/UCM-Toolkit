@@ -30,17 +30,21 @@ export type NotesDesIgnores = Readonly<Record<string, NoteDUnIgnore>>;
 
 const dateLisible = (valeur: unknown): valeur is string => typeof valeur === 'string' && Number.isFinite(Date.parse(valeur));
 
-/** Les notes rangées, justifications et marques « gardé » ; une entrée mal formée est écartée, une lecture qui lève n'en donne aucune. */
-export function lireLesNotesDesIgnores(api: PortDeLectureDesIgnores): NotesDesIgnores {
+/** Les notes rangées, justifications et marques « gardé » ; une entrée mal formée est écartée, une donnée illisible n'en donne aucune, ou lève avec `refuser`. */
+export function lireLesNotesDesIgnores(api: PortDeLectureDesIgnores, refuser = false): NotesDesIgnores {
   try {
     const brut: unknown = JSON.parse(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.justificationsDesIgnores) || '{}');
-    if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return {};
+    if (!brut || typeof brut !== 'object' || Array.isArray(brut)) {
+      if (refuser) throw new Error('Les justifications rangées dans le fichier sont illisibles.');
+      return {};
+    }
     return Object.fromEntries(Object.entries(brut).flatMap(([cle, valeur]): [string, NoteDUnIgnore][] => {
       if (valeur === null || typeof valeur !== 'object' || !('date' in valeur) || !dateLisible(valeur.date)) return [];
       if ('texte' in valeur && typeof valeur.texte === 'string' && valeur.texte.trim() !== '') return [[cle, { texte: valeur.texte, date: valeur.date }]];
       return 'garde' in valeur && valeur.garde === true ? [[cle, { garde: true, date: valeur.date }]] : [];
     }));
-  } catch {
+  } catch (erreur) {
+    if (refuser) throw erreur;
     return {};
   }
 }

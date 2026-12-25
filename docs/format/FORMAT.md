@@ -630,8 +630,8 @@ aucun usage.
 
 **La descente ne connaît ni profondeur, ni nature de composant.** Un calque est
 un conteneur dès qu'un de ses descendants porte une information qu'une feuille
-ne sait pas exprimer : un calque texte, une icône, une dépendance composée, ou
-n'importe quelle liaison de variable. Une feuille dit son nom, sa taille, ses
+ne sait pas exprimer : un calque texte, une icône, une dépendance composée, un
+effect style ou un effet visible, ou n'importe quelle liaison de variable. Une feuille dit son nom, sa taille, ses
 bornes et sa place dans le flux ; elle ne sait dire ni la disposition interne,
 ni les couleurs, ni les tailles de ce qu'elle contient. Un auto layout dans un
 auto layout dans une grille est donc décrit jusqu'au bout, chaque niveau avec

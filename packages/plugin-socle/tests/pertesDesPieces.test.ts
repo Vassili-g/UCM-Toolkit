@@ -109,5 +109,5 @@ test('le texte sur tracé garde son contenu indicatif et son style de texte', as
   const sample = contrat.samples[variant.sample];
   assert.ok(sample.text.some((t: any) => t.value === 'Texte inventé sur une courbe'));
   const vue = contrat.variantViews[variant.view];
-  assert.ok(contrat.viewTypographies[vue.typography].some((t: any) => t.slotPath.at(-1) === 'texte-sur-tracé'));
+  assert.deepEqual(contrat.viewTypographies[vue.typography].map((t: any) => t.slotPath), [['label'], ['label-2']]);
 });

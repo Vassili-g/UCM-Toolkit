@@ -549,10 +549,11 @@ export function menuDeDimensionnement(
 export function containerSizing(node: SceneNode): ContainerSizing {
   const cssSizing = (sizing: unknown): AxisSizing =>
     sizing === 'HUG' ? 'fit-content' : 'stretch';
-  return {
-    width: cssSizing(champDuNoeud(node, 'layoutSizingHorizontal')),
-    height: cssSizing(champDuNoeud(node, 'layoutSizingVertical')),
-  };
+  // Le menu parle des axes du parent : sous un quart de tour, il se ramène à ceux du calque, comme dans `fixedDimensions`.
+  const { horizontal, vertical } = menuDeDimensionnement(node);
+  return estTourneDUnQuart(node)
+    ? { width: cssSizing(vertical), height: cssSizing(horizontal) }
+    : { width: cssSizing(horizontal), height: cssSizing(vertical) };
 }
 
 /**

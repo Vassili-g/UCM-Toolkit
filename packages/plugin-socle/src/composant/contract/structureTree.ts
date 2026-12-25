@@ -15,6 +15,7 @@
  * slots que `structure.children` ne contient pas.
  */
 import { variableAliases } from '../variables';
+import { porteDesEffets } from './effectStyles';
 import { getAllNodes, getAllNodesParEtapes } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import { estUnTrace, getBinding } from './nodeBindings';
@@ -65,8 +66,8 @@ const CONTRACTUAL_BINDINGS = [
 /**
  * Vrai si ce calque porte, à lui seul, quelque chose que le contrat sait dire.
  *
- * Un texte, une icône désignée par une règle, un composant unifié, ou n'importe
- * quelle liaison de variable : ce sont les quatre façons dont un calque cesse
+ * Un texte, une icône désignée par une règle, un composant unifié, un effet, ou
+ * n'importe quelle liaison de variable : ce sont les cinq façons dont un calque cesse
  * d'être un simple dessin. Le reste (un tracé décoratif, un repère, un cadre
  * vide) n'apporte rien qu'un slot supplémentaire ferait connaître.
  */
@@ -78,6 +79,7 @@ export function carriesContractInformation(
   if (composed.has(node.id)) return true;
   if (estUnCalqueTexte(node)) return true;
   if (isIconLayer(node, iconNames)) return true;
+  if (porteDesEffets(node)) return true;
   return CONTRACTUAL_BINDINGS.some((field) => variableAliases(getBinding(node, field)).length > 0);
 }
 
@@ -122,7 +124,7 @@ export function publishesChildren(
 
 /** Même décision de descente, interruptible dans les descendants et les slots. */
 export function* publishesChildrenParEtapes(node: SceneNode, iconNames: ReadonlySet<string>, composed: ComposedInstances, depth = 0): Generator<void, boolean> {
-  if (composed.has(node.id) || node.type === 'TEXT' || isIconLayer(node, iconNames) || depth >= MAX_STRUCTURE_DEPTH) return false;
+  if (composed.has(node.id) || estUnCalqueTexte(node) || isIconLayer(node, iconNames) || depth >= MAX_STRUCTURE_DEPTH) return false;
   const assignments = yield* assignSlotsParEtapes(node, iconNames, [], composed);
   if (assignments.length === 0) return false;
   if ((yield* composedSlotDependenciesParEtapes(node, composed)).length > 0) {
@@ -178,7 +180,7 @@ export function estUnDessinNonDeclare(
 ): boolean {
   if (composed.has(node.id)) return false;
   const contenu = getAllNodes(node, [], composed);
-  if (contenu.some((n) => n.type === 'TEXT' || isIconLayer(n, iconNames) || composed.has(n.id))) {
+  if (contenu.some((n) => estUnCalqueTexte(n) || isIconLayer(n, iconNames) || composed.has(n.id))) {
     return false;
   }
   return contenu.some(estUnTrace);

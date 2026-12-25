@@ -64,6 +64,18 @@ export type ResultatDIgnorer =
   | { readonly ecrit: true; readonly cles: string[] }
   | { readonly ecrit: false; readonly cles: string[]; readonly motif: 'non-ucm' | 'limite' | 'sans-proposition' | 'justification-vide' | 'non-gardable' | 'erreur' };
 
+const ILLISIBLE: ResultatDIgnorer = { ecrit: false, cles: [], motif: 'erreur' };
+
+/** Les clés à réécrire ; `null` quand la liste ou ses notes sont illisibles : les réécrire effacerait ce que le designer a rangé. */
+function rangeesPourEcrire(api: PortDIgnores): string[] | null {
+  try {
+    lireLesNotesDesIgnores(api, true);
+    return lireLesIgnores(api, true);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Range `constat` (portée `constat`), sa proposition (portée `proposition`) ou
  * le constat gardé tel quel (portée `garde`, sans justification). Rien n'est
@@ -73,7 +85,8 @@ export type ResultatDIgnorer =
  * les règles valent dans les deux structures.
  */
 export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'constat' | 'proposition' | 'garde', justification?: string): ResultatDIgnorer {
-  const rangees = lireLesIgnores(api);
+  const rangees = rangeesPourEcrire(api);
+  if (rangees === null) return ILLISIBLE;
   const refus = (motif: 'non-ucm' | 'limite' | 'sans-proposition' | 'justification-vide' | 'non-gardable'): ResultatDIgnorer => ({ ecrit: false, cles: rangees, motif });
   if (!documentEnUcmComplet(api.root) && !(portee === 'garde' && (GENRES_GARDES_TELS_QUELS.includes(constat.faits.genre) || constat.code === 'C104' || constat.code === 'C105'))) return refus('non-ucm');
   if (constat.limite) return refus('limite');
@@ -91,7 +104,8 @@ export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'c
 
 /** Retire l'identifiant du constat et sa proposition des clés rangées, avec sa note (justification ou marque « gardé ») : le constat revient à la prochaine analyse. */
 export function nePlusIgnorer(api: PortDIgnores, idDuConstat: string): ResultatDIgnorer {
-  const rangees = lireLesIgnores(api);
+  const rangees = rangeesPourEcrire(api);
+  if (rangees === null) return ILLISIBLE;
   const justifications = { ...lireLesNotesDesIgnores(api) };
   // Hors UCM, seul un gardé se retire : il ne peut venir que du Garder d'un genre de `GENRES_GARDES_TELS_QUELS`, d'un C104 ou d'un C105.
   const note = justifications[idDuConstat];
@@ -103,7 +117,8 @@ export function nePlusIgnorer(api: PortDIgnores, idDuConstat: string): ResultatD
 
 /** Range le rôle avec sa justification : C82 ne le cite plus, dans aucune palette. Rien n'est écrit hors UCM ni sans justification. */
 export function ignorerUnRole(api: PortDIgnores, role: VariableDuTheme, justification?: string): ResultatDIgnorer {
-  const rangees = lireLesIgnores(api);
+  const rangees = rangeesPourEcrire(api);
+  if (rangees === null) return ILLISIBLE;
   if (!documentEnUcmComplet(api.root)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
   const texte = typeof justification === 'string' ? justification.trim() : '';
   if (!texte) return { ecrit: false, cles: rangees, motif: 'justification-vide' };
@@ -113,7 +128,8 @@ export function ignorerUnRole(api: PortDIgnores, role: VariableDuTheme, justific
 
 /** Retire le rôle des clés rangées, avec sa justification : C82 le cite de nouveau à la prochaine lecture. */
 export function retablirUnRole(api: PortDIgnores, role: VariableDuTheme): ResultatDIgnorer {
-  const rangees = lireLesIgnores(api);
+  const rangees = rangeesPourEcrire(api);
+  if (rangees === null) return ILLISIBLE;
   if (!documentEnUcmComplet(api.root)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
   const cle = cleDUnRoleIgnore(role);
   const justifications = { ...lireLesNotesDesIgnores(api) };

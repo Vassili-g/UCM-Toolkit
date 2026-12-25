@@ -21,9 +21,9 @@ const NUIT = [...SLATE].reverse();
 
 const api = (figma: FauxFigma) => figma as unknown as FigmaDesVariablesEcrites;
 const empreinte = (recette: Recette): string | null => (recette === VIDE ? null : fnv1a(octetsUtf8(jsonCanonique(recette))));
-const composantes = (hexa: string) => {
+const composantes = (hexa: string, a = 1) => {
   const [r, g, b] = lireHexa(hexa)!;
-  return { r: r / 255, g: g / 255, b: b / 255, a: 1 };
+  return { r: r / 255, g: g / 255, b: b / 255, a };
 };
 
 /** Une collection du fichier qui porte une rampe sous `chemin`, une couleur par nuance et par mode. */
@@ -199,7 +199,8 @@ test('[VAR-13] telle quelle, la palette est figée aux couleurs lues, thème Dar
   assert.deepEqual(reprendreDuFichier(VIDE, 'p-000000a1', (await duFichier(simple))[0], 'telles-quelles')!.figees, { light: SLATE });
 });
 
-test('[VAR-13] une reprise choisit un mode avec des couleurs directes quand Light et Dark ne portent que des alias', async () => {
+/** `Colors/Deep` en trois modes : Light et Dark ne portent que des alias, Marque porte les couleurs. */
+function fichierAvecAliasParMode() {
   const figma = new FauxFigma();
   const collection = figma.variables.createVariableCollection('primitives');
   collection.renameMode(collection.defaultModeId, 'Light');
@@ -211,6 +212,11 @@ test('[VAR-13] une reprise choisit un mode avec des couleurs directes quand Ligh
     variable.setValueForMode(collection.modes[0].modeId, { type: 'VARIABLE_ALIAS', id: variable.id });
     variable.setValueForMode(dark, { type: 'VARIABLE_ALIAS', id: variable.id });
   }
+  return { figma, collection, dark, marque };
+}
+
+test('[VAR-13] une reprise choisit un mode avec des couleurs directes quand Light et Dark ne portent que des alias', async () => {
+  const { figma, collection, marque } = fichierAvecAliasParMode();
   const [source] = await duFichier(figma);
   assert.equal(source.modes.find((mode) => mode.id === marque)?.nom, 'Marque');
   const { recette, palette } = await reprendre(figma, source, 'telles-quelles');
@@ -1107,4 +1113,32 @@ test('[VAR-13] un groupe seul se reprend comme avant : sa source reste un chemin
   const { palette } = await reprendre(figma, source, 'recalculees');
   assert.equal(palette.intensites, 1);
   assert.deepEqual(lireLeSuiviRange(figma.root).palettes[palette.id], suiviDeLaReprise(source));
+});
+
+for (const forme of ['telles-quelles', 'recalculees'] as const) {
+  test(`[VAR-13] reprise ${forme}, Light et Dark en alias, destination en modes : les alias du mode Dark restent`, async () => {
+    const { figma, collection, dark } = fichierAvecAliasParMode();
+    const [source] = await duFichier(figma);
+    const { recette, palette } = await reprendre(figma, source, forme);
+    assert.equal(lireLeSuiviRange(figma.root).palettes[palette.id].modes.dark, undefined, 'la reprise ne suit pas de mode Dark');
+    assert.equal((await rangerLaDestination(api(figma), { collection: { id: collection.id }, groupe: 'Colors', themes: 'modes' })).issue, 'rangee');
+    const resultat = await ecrireLesVariables(api(figma), { palettes: [palette.id], empreinteLue: empreinte(recette), remettre: [] });
+    assert.equal(resultat.issue, 'ecrites');
+    const ecrasees = figma.variablesDe(collection).filter((variable) => (variable.valuesByMode[dark] as { type?: string }).type !== 'VARIABLE_ALIAS').map((variable) => variable.name);
+    assert.deepEqual(ecrasees, [], `alias du mode Dark remplacés par des couleurs : ${JSON.stringify(resultat)}`);
+  });
+}
+
+test('[VAR-13] une reprise telle quelle ne fait pas perdre l’alpha d’une nuance semi-transparente', async () => {
+  const { figma, collection } = fichierAvecSlate();
+  // La nuance 100, loin de l'ancrage 600, est semi-transparente (alpha 0,8).
+  figma.variable('slate/100').setValueForMode(collection.defaultModeId, composantes(SLATE[1], 0.8));
+  const [source] = await duFichier(figma);
+  assert.ok(source, 'la palette est détectée');
+  const { recette, palette } = await reprendre(figma, source, 'telles-quelles');
+  const etat = (await tokens(figma, recette, palette)).etat;
+  await ecrireLesVariables(api(figma), { palettes: [palette.id], empreinteLue: empreinte(recette), remettre: [] });
+  const valeur = figma.variable('slate/100').valuesByMode[collection.defaultModeId] as { a: number };
+  assert.ok(Math.abs(valeur.a - 0.8) < 0.01, `alpha après écriture : ${valeur.a} (état annoncé avant : ${etat})`);
+  assert.equal(etat, 'a-jour', 'la reprise telle quelle est annoncée à jour');
 });

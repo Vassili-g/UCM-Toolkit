@@ -371,7 +371,8 @@ function indexerLaVue(contrat, donnee, vue) {
       .filter(([cle]) => donnee[feuille]?.[cle] !== undefined)
       .map(([cle]) => ({ role: contrat.rendering?.keyRoles?.[cote]?.[cle] ?? cle, valeur: copieDeDonnees(donnee[feuille][cle]) }))
       .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-    const champs = Object.fromEntries(Object.entries(slot).filter(([cle]) => !["slot", "figmaLayer", "children", "piece"].includes(cle)));
+    // Copie profonde : `poserUnChamp` écrit dans les champs imbriqués, que le catalogue du contrat partage.
+    const champs = copieDeDonnees(Object.fromEntries(Object.entries(slot).filter(([cle]) => !["slot", "figmaLayer", "children", "piece"].includes(cle))));
     const donnees = {
       champs, fills: peintures("fills", "tokens"), strokes: peintures("strokes", "strokes"),
       typography: (vue.typography ?? []).filter((x) => meme(x.slotPath, chemin)).map(({ slotPath: _, ...reste }) => reste),

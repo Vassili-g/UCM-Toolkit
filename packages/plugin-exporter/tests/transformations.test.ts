@@ -153,7 +153,7 @@ test('un nœud TEXT_PATH reçoit une perte qui nomme TEXT_PATH, vectorPaths et t
   assert.equal(pertes[0].figma?.property, 'vectorPaths');
   assert.match(pertes[0].message, /^vector paths /);
   assert.doesNotMatch(pertes[0].message, /TEXT_PATH|vectorPaths|textPathStartData/);
-  assert.match(pertes[0].message, /\["enfant"\]/);
+  assert.match(pertes[0].message, /\["label"\]/);
 });
 
 test('un nœud TRANSFORM_GROUP reçoit une perte qui nomme transformModifiers', async () => {

@@ -12,8 +12,7 @@
  * remplace par ceux de Figma. Une palette qui échoue au moment d'écrire fausse
  * l'hypothèse des suivantes, et le geste suivant replanifie.
  */
-import { modeDuThemeReconnu } from '@ucm-kit/core/referentiel';
-import { aUneIntensite, profilPorteur, type ModeDuTheme, type Palette, type Recette } from 'ucm-couleur';
+import { aUneIntensite, profilPorteur, type Palette, type Recette } from 'ucm-couleur';
 
 import type { VariablesDuFichier } from '../lectureDesVariables';
 import type { Destination } from './destination';
@@ -21,7 +20,7 @@ import { etatDesTokens, type EtatDesTokensDUnePalette, type RenommageExecute } f
 import { memeNomFigma } from './noms';
 import { COLLECTION_A_CREER, nommeurDuFichier, planDeLaPalette, type CollectionVisee, type DonneesDeNommage, type VariableNommee } from './nommeur';
 import { cheminDeLaReprise, type EntreeDuPlan, type ModeDuPlan, type NomReserve } from './plan';
-import type { VariableLue } from './releve';
+import { modeNomme, type VariableLue } from './releve';
 import { cheminCommun, origineDeLaReprise, variableDeLEntree, type OrigineDeLaReprise } from './reprise';
 import { sansLesVariables, variablesProtegees, type PaletteSuivie, type VariableSuivie } from './suivi';
 
@@ -166,11 +165,6 @@ function simulerLeDepart(fichier: InventaireDuLot): Simule {
   };
 }
 
-/** Le mode d'une collection que son nom désigne comme ce thème, quelle que soit l'écriture ; le fichier ne porte pas encore de vocabulaire ici. */
-function modeNomme(collection: CollectionSimulee, theme: ModeDuTheme, exclu?: string): string | undefined {
-  return collection.modes.find((mode) => mode.id !== exclu && modeDuThemeReconnu(mode.nom) === theme)?.id;
-}
-
 /** Les modes qu'une palette de la destination écrit ([VAR-10]), trouvés dans la collection ou à créer. */
 function modesDeLaDestination(collection: CollectionSimulee, garde: PaletteSuivie | undefined, themes: Destination['themes'], inventer: () => string): ModesVises {
   const existe = (mode: string | undefined): mode is string => mode !== undefined && collection.modes.some((candidat) => candidat.id === mode);
@@ -178,11 +172,11 @@ function modesDeLaDestination(collection: CollectionSimulee, garde: PaletteSuivi
   if (themes === 'chemin') return { unique: { id: existe(garde?.modes.unique) ? garde!.modes.unique! : parDefaut } };
   // Une collection sans variable et à un seul mode est neuve : son mode se renomme, plutôt que d'en ajouter un.
   const neuve = collection.variables === 0 && collection.modes.length === 1;
-  const lightTrouve = existe(garde?.modes.light) ? garde!.modes.light : modeNomme(collection, 'light');
+  const lightTrouve = existe(garde?.modes.light) ? garde!.modes.light : modeNomme(collection.modes, 'light');
   const light: ModeVise = lightTrouve !== undefined
     ? { id: lightTrouve }
     : neuve ? { id: parDefaut, creer: { nom: 'Light', renommer: true } } : { id: inventer(), creer: { nom: 'Light', renommer: false } };
-  const darkTrouve = existe(garde?.modes.dark) ? garde!.modes.dark : modeNomme(collection, 'dark', light.creer?.renommer ? parDefaut : undefined);
+  const darkTrouve = existe(garde?.modes.dark) ? garde!.modes.dark : modeNomme(collection.modes, 'dark', light.creer?.renommer ? parDefaut : undefined);
   const dark: ModeVise = darkTrouve !== undefined ? { id: darkTrouve } : { id: inventer(), creer: { nom: 'Dark', renommer: false } };
   return { light, dark };
 }
@@ -213,7 +207,7 @@ function modesDeLaReprise(
   }
   const modes: { [M in ModeDuPlan]?: ModeVise } = vises();
   if (ids.dark === undefined && ecritDark) {
-    const nomme = modeNomme(collection, 'dark');
+    const nomme = modeNomme(collection.modes, 'dark');
     modes.dark = nomme !== undefined && nomme !== ids.light ? { id: nomme } : { id: inventer(), creer: { nom: 'Dark', renommer: false } };
   }
   return { modes, disparu: undefined };
