@@ -1,5 +1,5 @@
 /** Génère les unions TypeScript dérivées des contrats d'un repository. */
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
 import { codeIdentifier } from "@ucm-kit/core/format";
@@ -12,6 +12,9 @@ const GLYPHES = Object.fromEntries(TYPES_D_ALERTE.map(({ id, texte }) => [id, te
 
 /** La tête de chaque fichier écrit ici. Elle reconnaît, dans le dossier de sortie, un fichier que ce générateur possède. */
 const TETE = "/**\n * Types dérivés de ";
+
+/** Vrai d'un fichier que ce générateur a écrit, reconnu à son en-tête : lui seul se réécrit ou se supprime. */
+const estGenere = (chemin) => readFileSync(chemin, "utf8").replaceAll("\r\n", "\n").startsWith(TETE);
 
 /** Props enum à valeurs textuelles, dans l'ordre du contrat. */
 function enumsDe(props) {
@@ -87,6 +90,7 @@ export function typesDuContrat(contrat) {
  * tandis que ce générateur ne doit jamais masquer ce rapport par une exception.
  * De deux contrats au même identifiant de code, seul le premier donne son fichier.
  * Un fichier généré que plus aucun contrat ne donne est supprimé, reconnu à son en-tête.
+ * Un fichier du même nom sans cet en-tête appartient au développeur : il reste tel quel, et le contrat est omis.
  * Un contrat illisible garde les siens : rien ne dit quel fichier il donnait.
  */
 export function genererTypes(racine = process.cwd(), { dossierSortie = "src/generated/contracts" } = {}) {
@@ -124,6 +128,10 @@ export function genererTypes(racine = process.cwd(), { dossierSortie = "src/gene
       continue;
     }
     ecrits.add(cible);
+    if (existsSync(cible) && !estGenere(cible)) {
+      omis.push({ chemin, raison: "fichier-existant", cible });
+      continue;
+    }
     writeFileSync(cible, resultat.contenu, "utf8");
     generes.push({ ...resultat, chemin: cible });
   }
@@ -132,7 +140,7 @@ export function genererTypes(racine = process.cwd(), { dossierSortie = "src/gene
   if (!omis.some(({ raison }) => raison === "illisible")) {
     for (const nom of readdirSync(sortie).filter((entree) => entree.endsWith(".ts")).sort()) {
       const chemin = join(sortie, nom);
-      if (ecrits.has(chemin) || !readFileSync(chemin, "utf8").replaceAll("\r\n", "\n").startsWith(TETE)) continue;
+      if (ecrits.has(chemin) || !estGenere(chemin)) continue;
       rmSync(chemin);
       supprimes.push(chemin);
     }
@@ -147,8 +155,10 @@ export function rendreGeneration({ generes, omis, supprimes = [] }) {
     ...generes.map(({ composant, nombreUnions, chemin }) => (
       `${GLYPHES.tenu.brut} ${composant} : ${libelleNombre(nombreUnions, "union")} générée${nombreUnions === 1 ? "" : "s"}. Fichier : ${chemin}`
     )),
-    ...omis.map(({ chemin, raison }) => (raison === "collision"
+    ...omis.map(({ chemin, raison, cible }) => (raison === "collision"
       ? `${GLYPHES.corriger.brut} ${chemin} donne le même identifiant de code qu'un autre contrat : types non générés (lancez « ucm check »).`
+      : raison === "fichier-existant"
+        ? `${GLYPHES.corriger.brut} ${cible} n'a pas été écrit par ucm-typescript et reste tel quel : types de ${basename(chemin)} non générés (choisissez un autre dossier avec « --out »).`
       : `${GLYPHES.corriger.brut} ${basename(chemin)} illisible : types non générés (lancez « ucm check »).`)),
     ...supprimes.map((chemin) => `${GLYPHES.tenu.brut} ${chemin} supprimé : plus aucun contrat ne donne ces types.`),
   ].join("\n");

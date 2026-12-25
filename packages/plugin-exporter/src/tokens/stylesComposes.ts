@@ -228,6 +228,8 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
       continue;
     }
     const degrade = degrades[0];
+    // La copie d'un dégradé que Figma rend incomplet ne garde que son type (`copierUnePeinture`).
+    if (!degrade.gradientStops?.length) { illisible('peinture'); continue; }
     if (degrade.blendMode !== undefined && degrade.blendMode !== 'NORMAL') {
       constater('peinture', `son mode de fusion « ${libelleDeFusion(degrade.blendMode)} » ne peut pas être publié.`,
         'Choisissez le mode de fusion Normal pour ce dégradé dans Figma, puis actualisez dans le plugin.');
@@ -236,7 +238,8 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
     // Le format n'a pas d'opacité de dégradé : la publier sans elle changerait le rendu.
     if (degrade.opacity !== undefined && degrade.opacity !== 1) constater('peinture', 'l’opacité du dégradé ne peut pas être publiée.',
       'Remplacez l’opacité du dégradé par 100 % et portez la transparence dans les couleurs de ses arrêts, puis actualisez dans le plugin.');
-    const arrets = degrade.gradientStops?.map((arret, rang) => {
+    const arrets = degrade.gradientStops.map((arret, rang) => {
+      if (!nombre(arret.position)) illisible(`arrêt ${rang + 1}, position`);
       noterLesChampsEnDur('ombre', { color: arret.color }, arret.boundVariables ?? {}, `arrêt ${rang + 1}, `);
       return { color: couleur(arret.color, arret.boundVariables?.color, `arrêt ${rang + 1}, couleur`), position: arret.position };
     });

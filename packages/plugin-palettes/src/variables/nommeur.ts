@@ -146,12 +146,18 @@ export function creerNommeur(donnees: DonneesDeNommage): Nommeur | undefined {
 }
 
 const nommeurs = new WeakMap<DonneesDeNommage, Nommeur | undefined>();
+let dernier: { readonly texte: string; readonly nommeur: Nommeur | undefined } | null = null;
 
 /** Le nommeur d'un fichier lu : les mêmes données donnent le même nommeur, et le calcul d'un plan se garde. */
 export function nommeurDuFichier(fichier: { readonly nommage?: DonneesDeNommage }): Nommeur | undefined {
   const donnees = fichier.nommage;
   if (!donnees) return undefined;
-  if (!nommeurs.has(donnees)) nommeurs.set(donnees, creerNommeur(donnees));
+  if (!nommeurs.has(donnees)) {
+    // Chaque lecture du fichier apporte un nouvel objet : si son contenu n'a pas changé, les noms déjà calculés servent encore.
+    const texte = JSON.stringify(donnees);
+    if (dernier?.texte !== texte) dernier = { texte, nommeur: creerNommeur(donnees) };
+    nommeurs.set(donnees, dernier.nommeur);
+  }
   return nommeurs.get(donnees);
 }
 

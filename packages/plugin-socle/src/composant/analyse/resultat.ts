@@ -21,7 +21,7 @@ import type { ExtractedRules } from '../contract/extractRules';
 import { avecArretAuxPieces, contientUneInstanceRendueParEtapes, getAllNodes } from '../contract/exportableNodes';
 import { isIconLayer } from '../contract/slotNames';
 import { etape } from '../contract/mesure';
-import { calculerParTranches, champDuNoeud, respirerSiBesoin, ressourcesDesVariables, verifierLAnnulation } from '../contract/porteeDAnalyse';
+import { calculerParTranches, champDuNoeud, maitreDe, respirerSiBesoin, ressourcesDesVariables, verifierLAnnulation } from '../contract/porteeDAnalyse';
 import type { JetonDAnnulation } from '../contract/porteeDAnalyse';
 import { bilanDuBudget, bornerLesVariantsParTranches, creerBudgetDeLayers } from '../contract/budget';
 import type { BilanDeBudget, BudgetDeLayers } from '../contract/budget';
@@ -295,6 +295,9 @@ export type LieuxDesValeursPreferees = {
   composant?: ComponentNode | ComponentSetNode;
 };
 
+/** Les maîtres d'instance lus ensemble : assez pour ne pas attendre chacun, assez peu pour s'arrêter dès que chaque clé a son nom. */
+const MAITRES_PAR_LOT = 50;
+
 /**
  * Les noms des défauts d'INSTANCE_SWAP et des valeurs préférées, indexés par id
  * ou clé de publication. Un variant prend le nom de son jeu.
@@ -336,9 +339,10 @@ export async function nomsDesDefautsDInstanceSwap(
     for (const noeud of lieux.page?.findAllWithCriteria({ types: ['COMPONENT', 'COMPONENT_SET'] }) ?? []) {
       if (cles.has(noeud.key)) ajouter(noeud);
     }
-    for (const instance of lieux.composant?.findAllWithCriteria({ types: ['INSTANCE'] }) ?? []) {
-      if (!resteAResoudre()) break;
-      ajouter(await instance.getMainComponentAsync().catch(() => null));
+    // Chaque maître est un aller-retour : ils se lisent par lots, et la mémoire de la demande les rend ensuite au relevé.
+    const instances = lieux.composant?.findAllWithCriteria({ types: ['INSTANCE'] }) ?? [];
+    for (let debut = 0; debut < instances.length && resteAResoudre(); debut += MAITRES_PAR_LOT) {
+      for (const maitre of await Promise.all(instances.slice(debut, debut + MAITRES_PAR_LOT).map((instance) => maitreDe(instance)))) ajouter(maitre);
     }
   } catch {
     // Un arbre illisible laisse ses valeurs préférées sans nom.

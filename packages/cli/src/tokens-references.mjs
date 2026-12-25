@@ -115,7 +115,21 @@ function litteraux(texte) {
   return trouves;
 }
 
-const ligneDe = (texte, position) => texte.slice(0, position).split("\n").length;
+/** Rend la ligne d'une position du texte, par recherche dans les sauts de ligne relevés une fois. */
+function lecteurDeLignes(texte) {
+  const sauts = [];
+  for (let saut = texte.indexOf("\n"); saut !== -1; saut = texte.indexOf("\n", saut + 1)) sauts.push(saut);
+  return (position) => {
+    let bas = 0;
+    let haut = sauts.length;
+    while (bas < haut) {
+      const milieu = (bas + haut) >> 1;
+      if (sauts[milieu] < position) bas = milieu + 1;
+      else haut = milieu;
+    }
+    return bas + 1;
+  };
+}
 
 /** Les références des valeurs de déclaration, hors commentaires et sélecteurs. */
 function referencesDeFeuille(texte, commentairesDeLigne) {
@@ -182,13 +196,14 @@ function traiter(texte, index, noms, extension) {
   let curseur = 0;
   const remplacees = [];
   const laissees = [];
+  const ligneDe = lecteurDeLignes(texte);
   const feuille = [".css", ".scss", ".less"].includes(extension);
   const candidats = feuille ? referencesDeFeuille(texte, extension !== ".css") : litteraux(texte);
   for (const { debut, fin, guillemet, argument } of candidats) {
     const chaine = texte.slice(debut + guillemet.length, fin + 1 - guillemet.length);
     const repli = guillemet === "`" ? null : REPLI_D_UNE_VARIABLE.exec(chaine);
     const contenu = repli ? repli[2] : chaine;
-    const ligne = ligneDe(texte, debut);
+    const ligne = ligneDe(debut);
     if (guillemet === "`") {
       for (const [reference] of contenu.matchAll(referencesDansUnTexte())) {
         laissees.push({ ligne, reference, raison: "dans un gabarit" });

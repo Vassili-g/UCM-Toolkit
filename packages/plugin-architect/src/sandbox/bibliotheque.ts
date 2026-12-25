@@ -21,8 +21,9 @@ export function liaisonsRetenues(): ReadonlyMap<string, number> { return liaison
 
 /** Les libraries dont au moins une variable est un token du composant selon la reconnaissance libre du kit, avec les collections cochées quand il y en a. */
 export function librariesDuComposant(collections: readonly CollectionDeLibrary[], nomDuJeu: string, choix?: readonly string[]): readonly string[] {
-  const applicable = choixDeCollectionsApplicable(choix, collections.map(({ nom }) => nom));
-  return [...new Set(collections.filter((collection) => variablesDuComposantLibre(collection.nom, collection.variables, nomDuJeu, applicable).length > 0).map(({ library }) => library))];
+  const noms = collections.map(({ nom }) => nom);
+  const applicable = choixDeCollectionsApplicable(choix, noms);
+  return [...new Set(collections.filter((collection) => variablesDuComposantLibre(collection.nom, collection.variables, nomDuJeu, applicable, noms).length > 0).map(({ library }) => library))];
 }
 
 /** Sans `nomDuJeuLibre`, le choix UCM reste inchangé. En libre, le choix rangé prime, puis les liaisons, puis les tokens du composant, que les collections cochées (`choix`) restreignent. */

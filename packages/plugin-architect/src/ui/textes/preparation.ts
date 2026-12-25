@@ -98,7 +98,7 @@ export const TEXTES_PREPARATION = {
   preparationCreationExistante: (nombre: number) => (nombre === 1 ? '1 existe déjà.' : `${nombre} existent déjà.`),
   preparationCreationExistanteVise: 'existe déjà, vise',
   preparationCreationGardee: 'gardée',
-  preparationCreationAfficherAutres: (nombre: number) => `Afficher les ${nombre} autres`,
+  preparationCreationAfficherAutres: (nombre: number) => (nombre === 1 ? 'Afficher l’autre' : `Afficher les ${nombre} autres`),
   preparationCreationHistorique: 'La création se range dans l’Historique.',
   preparationVariablesACreer: (nombre: number, nom: string) => `${nombre} variable${nombre === 1 ? '' : 's'} à créer pour ${nom}.`,
   preparationVariablesACreerSansCompte: (nom: string) => `Variables à créer pour ${nom}.`,

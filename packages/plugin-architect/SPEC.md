@@ -302,7 +302,8 @@ sans autre choix propre ni choix du fichier.
 Le catalogue de l'analyse porte les unités dans `collectionsDuComposant`.
 `variablesDuComposantLibre` applique la reconnaissance à chaque unité. Une unité
 de groupe garde seulement les noms qui commencent par « groupe/ » dans sa
-collection. Une unité garde les variables reconnues et toutes ses variables
+collection. Une unité « Brand/Dark » désigne d'abord la collection de ce nom,
+puis le groupe « Dark » de « Brand » (`collectionDeLUnite`). Une unité garde les variables reconnues et toutes ses variables
 quand aucune ne l'est. Une variable sans groupe relève seulement de sa
 collection. Sans choix, avec un choix illisible, ou quand aucune unité ne désigne
 une collection lue (`choixDeCollectionsApplicable`), la reconnaissance par nom

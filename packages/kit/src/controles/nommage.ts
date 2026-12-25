@@ -153,13 +153,26 @@ export function estUnTokenDuComposantLibre(nom: string, collection: string, nomD
 }
 
 /**
+ * La collection que désigne une unité cochée, « Brand » ou « Brand/groupe ». Un nom de collection peut contenir « / » : l'unité « Brand/Dark »
+ * désigne d'abord la collection de ce nom, puis le groupe « Dark » de la plus longue collection qui la commence. Seule lecture d'une unité.
+ */
+export function collectionDeLUnite(unite: string, collections: Iterable<string>): string | undefined {
+  let trouvee: string | undefined;
+  for (const nom of collections) {
+    if (unite === nom) return nom;
+    if (unite.startsWith(`${nom}/`) && nom.length > (trouvee?.length ?? -1)) trouvee = nom;
+  }
+  return trouvee;
+}
+
+/**
  * Le choix de collections qui vaut pour ces collections lues : `undefined` quand il est absent, vide, ou qu'aucun nom coché ne désigne une
  * collection lue (collection renommée ou supprimée depuis le choix). La règle 1 vaut alors seule. Seule définition du choix périmé.
  */
 export function choixDeCollectionsApplicable(choix: readonly string[] | undefined, collections: Iterable<string>): readonly string[] | undefined {
   if (!choix?.length) return undefined;
-  const lues = new Set(collections);
-  return choix.some((unite) => [...lues].some((nom) => unite === nom || unite.startsWith(`${nom}/`))) ? choix : undefined;
+  const lues = [...new Set(collections)];
+  return choix.some((unite) => collectionDeLUnite(unite, lues) !== undefined) ? choix : undefined;
 }
 
 /** Comment une collection se lit pour un jeu : par la règle 1 (`regle`), toutes ses variables sont des tokens du composant (`toutes`), aucune ne l'est (`aucune`). */
@@ -177,12 +190,15 @@ export function lectureLibreDeLaCollection(collection: string, noms: Iterable<st
   return 'toutes';
 }
 
-/** Les variables d'une collection qui sont des tokens du composant en structure libre, dans leur ordre, selon le choix éventuel du designer. */
-export function variablesDuComposantLibre<V extends { readonly nom: string }>(collection: string, variables: readonly V[], nomDuJeu: string, choix?: readonly string[]): V[] {
+/**
+ * Les variables d'une collection qui sont des tokens du composant en structure libre, dans leur ordre, selon le choix éventuel du designer.
+ * `collections` nomme les collections lues : sans elles, « Brand/Dark » se lit comme un groupe de « Brand » même si une collection porte ce nom.
+ */
+export function variablesDuComposantLibre<V extends { readonly nom: string }>(collection: string, variables: readonly V[], nomDuJeu: string, choix?: readonly string[], collections: readonly string[] = [collection]): V[] {
   if (!choix?.length) return variables.filter(({ nom }) => estUnTokenDuComposantLibre(nom, collection, nomDuJeu));
   const retenues = new Set<V>();
   for (const unite of choix) {
-    if (unite !== collection && !unite.startsWith(`${collection}/`)) continue;
+    if (collectionDeLUnite(unite, collections) !== collection) continue;
     const groupe = unite === collection ? null : `${unite.slice(collection.length + 1)}/`;
     const membres = groupe === null ? variables : variables.filter(({ nom }) => nom.startsWith(groupe));
     const lecture = lectureLibreDeLaCollection(collection, membres.map(({ nom }) => nom), nomDuJeu, [collection]);
@@ -197,12 +213,13 @@ export function variablesDuComposantLibre<V extends { readonly nom: string }>(co
 function lecturesDesCollectionsLibres(catalogue: CatalogueDeReference, nomDuJeu: string): ReadonlyMap<string, ReadonlySet<VariableDuCatalogue>> {
   const choix = choixDeCollectionsApplicable(catalogue.collectionsDuComposant, catalogue.collections.map(({ nom }) => nom));
   if (!choix) return new Map();
+  const noms = catalogue.collections.map(({ nom }) => nom);
   const variables = new Map<string, VariableDuCatalogue[]>();
   for (const variable of catalogue.variables) {
     const liste = variables.get(variable.collection);
     if (liste) liste.push(variable); else variables.set(variable.collection, [variable]);
   }
-  return new Map(catalogue.collections.map((collection) => [collection.cle, new Set(variablesDuComposantLibre(collection.nom, variables.get(collection.cle) ?? [], nomDuJeu, choix))] as const));
+  return new Map(catalogue.collections.map((collection) => [collection.cle, new Set(variablesDuComposantLibre(collection.nom, variables.get(collection.cle) ?? [], nomDuJeu, choix, noms))] as const));
 }
 
 /**
@@ -304,8 +321,9 @@ export function motsInconnusDuToken(releve: ReleveDeComposant, catalogue: Catalo
 
 /** Les listes de Configuration reprennent la reconnaissance libre, sans attribuer un mot au designer. */
 export function variantesLibresAConfigurer(releve: ReleveDeComposant, collections: readonly { readonly nom: string; readonly variables: readonly { readonly nom: string }[] }[], choix?: readonly string[], mots?: MotsDesVariants) {
-  const applicable = choixDeCollectionsApplicable(choix, collections.map(({ nom }) => nom));
-  const tokens = collections.flatMap((c) => variablesDuComposantLibre(c.nom, c.variables, releve.jeu.nom, applicable)).map(({ nom }) => nom.split('/'));
+  const noms = collections.map(({ nom }) => nom);
+  const applicable = choixDeCollectionsApplicable(choix, noms);
+  const tokens = collections.flatMap((c) => variablesDuComposantLibre(c.nom, c.variables, releve.jeu.nom, applicable, noms)).map(({ nom }) => nom.split('/'));
   const proprietes = proprietesDeVariantsLibres(releve);
   const reconnu = (segment: string) => proprietes.some((p) => p.valeurs.some((v) => segmentDeValeurLibre(segment, p.nom, v, mots)));
   return proprietes.map((p) => {

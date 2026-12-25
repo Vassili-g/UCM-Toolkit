@@ -5,7 +5,7 @@
  * recherche dans ce champ, exactement comme si le designer l'avait tapée :
  * aucun autre filtre n'agit sur la table.
  */
-import { REGISTRES } from '@ucm-kit/core/referentiel';
+import { decouperSegment, REGISTRES } from '@ucm-kit/core/referentiel';
 import { dependantsDirects, nomEntier, type Index } from '../../indexation';
 import type { VariableRelevee } from '../../modele';
 
@@ -55,10 +55,18 @@ export function motsDuSegment(segment: string): string[] {
     .map((mot) => mot.toLocaleLowerCase('fr'));
 }
 
-/** Vrai quand un segment du nom est l'une des formes, entier ou par l'un de ses mots. */
+/** Vrai quand un segment du nom, tel que le kit le découpe, écrit à la suite les mots de cette forme (`stress-test` dans `StressTest`). */
+export function ecritLaSuite(nom: string, forme: string): boolean {
+  const mots = (texte: string): string => `-${decouperSegment(texte).join('-').toLowerCase()}-`;
+  const suite = mots(forme);
+  return nom.split('/').some((segment) => mots(segment).includes(suite));
+}
+
+/** Vrai quand un segment du nom est l'une des formes, entier ou par l'un de ses mots, ou écrit à la suite une forme de plusieurs mots. */
 export function emploieUneForme(nom: string, formes: readonly string[]): boolean {
   const retenues = new Set(formes.map((forme) => forme.toLocaleLowerCase('fr')));
-  return nom.split('/').some((segment) => retenues.has(segment.toLocaleLowerCase('fr')) || motsDuSegment(segment).some((mot) => retenues.has(mot)));
+  return nom.split('/').some((segment) => retenues.has(segment.toLocaleLowerCase('fr')) || motsDuSegment(segment).some((mot) => retenues.has(mot)))
+    || formes.some((forme) => motsDuSegment(forme).length > 1 && ecritLaSuite(nom, forme));
 }
 
 /** Les variables qui pointent directement une variable de ce nom, seul ou précédé de sa collection, dans un mode quelconque. */

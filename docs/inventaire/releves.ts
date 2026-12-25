@@ -1121,7 +1121,7 @@ const AVEC_ECHEC = (fichier: string, ou: string, message: string): never => {
 /** Un chemin du dépôt à contrôler : ni un réglage GitHub, ni un chemin d'un autre dépôt, ni un motif. */
 function cheminDuDepot(chemin: string): boolean {
   if (chemin.startsWith('../') || /[*,;:()`]/.test(chemin)) return false;
-  return /^[\w.@ -]+(\/[\w.@ -]+)*(\.[a-z]+|\/)$/i.test(chemin);
+  return /^[\p{L}\p{M}\w.@&'’ -]+(\/[\p{L}\p{M}\w.@&'’ -]+)*(\.[a-z]+|\/)$/iu.test(chemin);
 }
 
 /** La sortie d'une commande Git lancée dans `racine`, ou `null` si elle échoue. */

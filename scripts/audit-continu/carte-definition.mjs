@@ -134,7 +134,7 @@ export const UNITES = [
     fichiers: [`${P}plugin-architect/src/nomenclature/`],
     references: [SPEC_ARCH, `${P}plugin-architect/invariants/nomenclature.md`] },
 
-  // Niveau 3 : interface, textes, galerie, scripts, hub.
+  // Niveau 3 : interface, textes, galerie, scripts. Le hub est abandonné et n'est pas audité.
   { id: 'architect-ui-nomenclature-gestes', niveau: 3, promesse: "L'interface de la nomenclature montre et transmet exactement les renommages à appliquer et à trancher.",
     fichiers: avec(`${P}plugin-architect/src/ui/nomenclature/`, 'aAppliquer', 'aTrancher', 'configuration', 'feuilles', 'coquille', 'frontiere'),
     references: [SPEC_ARCH] },
@@ -169,7 +169,6 @@ export const UNITES = [
     fichiers: [`${P}plugin-palettes/src/i18n/`], references: [`${P}plugin-palettes/invariants/langue.md`] },
   { id: 'socle-interface-et-travailleurs', niveau: 2, promesse: "Les composants d'interface partagés et la file de travailleurs du socle se comportent de la même façon dans les trois plugins.",
     fichiers: [`${P}plugin-socle/src/ui/`, `${P}plugin-socle/src/*`], references: [`${P}plugin-socle/AGENTS.md`] },
-  { id: 'hub', niveau: 3, promesse: "Le hub génère sa page depuis son modèle sans perte.", fichiers: [`${P}hub/src/`], references: [`${P}hub/invariants/hub.md`] },
   { id: 'scripts-du-depot', niveau: 3, promesse: "Les scripts du dépôt (hooks, contrôle de style, sujets, vues, empreinte du kit) font ce que leur en-tête annonce.",
     fichiers: ['scripts/'], references: ['CONTRIBUTING.md'] },
   { id: 'galeries-des-plugins', niveau: 3, promesse: "La galerie montre chaque écran des plugins avec le même code que dans Figma et des données plausibles.",
@@ -181,7 +180,7 @@ export const UNITES = [
   { id: 'scripts-architect', niveau: 3, promesse: "Les autres scripts d'Architect (construction, mesures, rejeux, épreuves) font ce que leur en-tête annonce.",
     reste: `${P}plugin-architect/scripts/`, references: [`${P}plugin-architect/AGENTS.md`] },
   { id: 'scripts-des-paquets', niveau: 3, promesse: "Les scripts de construction, de test et de planche des autres paquets font ce que leur en-tête annonce.",
-    fichiers: [...['adapter-typescript', 'cli', 'couleur', 'hub', 'kit', 'plugin-exporter', 'plugin-palettes'].map((n) => `${P}${n}/scripts/`), `${P}couleur/planche/`, `${P}plugin-exporter/sondes/`, `${P}plugin-socle/build/`, `${P}plugin-socle/lois/`],
+    fichiers: [...['adapter-typescript', 'cli', 'couleur', 'kit', 'plugin-exporter', 'plugin-palettes'].map((n) => `${P}${n}/scripts/`), `${P}couleur/planche/`, `${P}plugin-exporter/sondes/`, `${P}plugin-socle/build/`, `${P}plugin-socle/lois/`],
     references: ['CONTRIBUTING.md'] },
   { id: 'pages-generees', niveau: 3, promesse: "L'inventaire, la chaîne et la page des constats se génèrent depuis leurs sources, sans fait faux ni périmé.",
     fichiers: ['docs/inventaire/', 'docs/marque/'], references: ['CONTRIBUTING.md'] },

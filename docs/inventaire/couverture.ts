@@ -113,7 +113,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Aide de lecture du modèle de composant, des variables ou de la complétude du relevé, appelée par les contrôles.",
-      noms: ["axeDePropriete", "axesDesProprietes", "epaisseurSeVoit", "familleDeChampSansEffet", "champSansEffetDuLayerVivant", "axesDuReleve", "axesDuReleveParEtapes", "candidatsDeModele", "cheminComplet", "cheminDansLaCollection", "cheminDeLaVariable", "canoniqueDuSegment", "clesDesTokensDeCouleurAttendus", "clesDesTokensDeTailleAttendus", "clesDesCandidatsDeRepliDeLAncienneLibrary", "clesDesVariablesDeLayoutDesAliasDeComposant", "remplacantDeLAlias", "collectionDuCatalogue", "collectionsDeReference", "constatsDeModele", "fractionDeLOpacite", "estDuComposant", "estUnTokenDuComposantLibre", "variablesDuComposantLibre", "choixDeCollectionsApplicable", "estUnTokenDuComposantHote", "estUnInterrupteur", "styleADesChampsEnDur", "styleADesLiaisonsAJuger", "grouperLesCouches", "layersVisiblesDuVariant", "lectureComplete", "lectureManquee", "nomDAxeEnAnglais", "nomDansFigma", "peintureVisible", "preparerLesTokens", "proprietesDeComposantDuChamp", "proposerLaPropagation", "proposerLesCorrections", "constatDePieceInterne", "estUnePieceInterne", "contexteEtabli", "couleursDeLaPieceSansHote", "proprietaireDesTokens", "proposerLesCorrectionsParEtapes", "rolesDesProprietes", "sansLaCascadeDesVariants", "segmentDAxe", "tokensDuComposant", "tokensDuComposantParEtapes", "variableDuCatalogue", "modeDuDossier", "variableParCheminComplet", "variablesParCheminComplet"],
+      noms: ["axeDePropriete", "axesDesProprietes", "epaisseurSeVoit", "familleDeChampSansEffet", "champSansEffetDuLayerVivant", "axesDuReleve", "axesDuReleveParEtapes", "candidatsDeModele", "cheminComplet", "cheminDansLaCollection", "cheminDeLaVariable", "canoniqueDuSegment", "clesDesTokensDeCouleurAttendus", "clesDesTokensDeTailleAttendus", "clesDesCandidatsDeRepliDeLAncienneLibrary", "clesDesVariablesDeLayoutDesAliasDeComposant", "remplacantDeLAlias", "collectionDuCatalogue", "collectionsDeReference", "constatsDeModele", "fractionDeLOpacite", "estDuComposant", "estUnTokenDuComposantLibre", "variablesDuComposantLibre", "choixDeCollectionsApplicable", "collectionDeLUnite", "estUnTokenDuComposantHote", "estUnInterrupteur", "styleADesChampsEnDur", "styleADesLiaisonsAJuger", "grouperLesCouches", "layersVisiblesDuVariant", "lectureComplete", "lectureManquee", "nomDAxeEnAnglais", "nomDansFigma", "peintureVisible", "preparerLesTokens", "proprietesDeComposantDuChamp", "proposerLaPropagation", "proposerLesCorrections", "constatDePieceInterne", "estUnePieceInterne", "contexteEtabli", "couleursDeLaPieceSansHote", "proprietaireDesTokens", "proposerLesCorrectionsParEtapes", "rolesDesProprietes", "sansLaCascadeDesVariants", "segmentDAxe", "tokensDuComposant", "tokensDuComposantParEtapes", "variableDuCatalogue", "modeDuDossier", "variableParCheminComplet", "variablesParCheminComplet"],
     },
     {
       motif: "Aide de lecture des layers du relevé, appelée par le catalogue et la prélecture d'Architect.",
@@ -146,6 +146,12 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     {
       motif: "Phrase d'un constat (quoi, conséquence, geste) et textes dont elle se compose, lus par les plugins ; la page montre les constats par leur code, pas leur rédaction.",
       noms: ["FAIT_DE_LA_MENTION_DU_LAYER", "GESTES_DE_STRUCTURE", "MOTIF_DE_CITATION", "SCOPES_DE_FIGMA", "TEXTES_DES_CONSTATS", "TEXTES_DU_VOCABULAIRE", "calqueDe", "champPeint", "citationDeMention", "constatDuGroupe", "duLayerCite", "enListe", "familleDuChamp", "lireLaMentionDuLayer", "morceauxDePhrase", "nomsDesVariants", "phraseDInformation", "phraseDeConstat", "scopeDeFigma", "sorteDuToken"],
+    },
+  ],
+  "dossiers de docs/notes/Recherches/": [
+    {
+      motif: "Le hub est abandonné : la page ne renvoie pas à son sujet de recherche.",
+      noms: ["Hub UCM"],
     },
   ],
 };

@@ -1061,7 +1061,9 @@ Les sections `.rulesSection` qui regroupent les règles servent la lecture dans
 Figma. Aucune n'entre dans le contrat, et le tag d'une règle ne dépend pas de la
 section où elle est rangée. Une instance de `.ruleItem` qui n'écrit ni texte
 ni cible met en page, `divider` par exemple : elle est écartée sans warning,
-puisque rien n'en est perdu.
+puisque rien n'en est perdu. Une instance qui affiche un tag et un texte sans
+venir de `.ruleItem`, ou dont le maître a disparu, n'entre pas dans le contrat
+et produit un warning.
 
 Un texte d'aide commence par `[À compléter]`. Une règle dont un calque lu
 contient ce marqueur n'est pas rédigée : elle n'entre pas dans le contrat, et

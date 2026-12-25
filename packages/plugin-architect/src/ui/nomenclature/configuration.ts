@@ -8,7 +8,7 @@ import { createOnglets } from 'ucm-plugin-socle/src/ui/Onglets';
 import { createInterrupteur } from 'ucm-plugin-socle/src/ui/Interrupteur';
 import { creerRangee } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import { LIMITE_D_IMPORT, type Bilan, type CollectionVue, type ProtectionVue } from '../../messages/nomenclature';
-import type { ChampDeFonction, CouleurDeLaPiece, PiecePlacee } from '@ucm-kit/core/controles';
+import { collectionDeLUnite, type ChampDeFonction, type CouleurDeLaPiece, type PiecePlacee } from '@ucm-kit/core/controles';
 import type { CollectionConfiguree, MessageDeConfiguration } from '../../messages/configuration';
 import type { Coquille } from './coquille';
 import type { MessageAAfficher } from './frontiere';
@@ -452,11 +452,17 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     listeDesVariantes.append(ligne);
   }
 
+  /** Les unités cochées de cette collection : elle-même ou un de ses groupes, jamais une collection dont le nom commence comme le sien. */
+  function unitesDe(collection: CollectionConfiguree): string[] {
+    const noms = (configurationDesTokens?.collections ?? []).map(({ nom }) => nom);
+    return [...choixDesTokens].filter((unite) => collectionDeLUnite(unite, noms) === collection.nom);
+  }
+
   function rangerLesCollectionsCochees(collection: CollectionConfiguree, groupe: string | null, cochee: boolean): void {
     const composant = configurationDesTokens?.composant;
     if (!composant) return;
     if (groupe === null) {
-      for (const unite of choixDesTokens) if (unite === collection.nom || unite.startsWith(`${collection.nom}/`)) choixDesTokens.delete(unite);
+      for (const unite of unitesDe(collection)) choixDesTokens.delete(unite);
       if (cochee) choixDesTokens.add(collection.nom);
     } else {
       if (choixDesTokens.delete(collection.nom)) {
@@ -473,7 +479,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     for (const { collection, ligne, groupes } of lignesDeTokens) {
       const entiere = choixDesTokens.has(collection.nom);
       ligne.case.checked = entiere;
-      ligne.case.indeterminate = !entiere && [...choixDesTokens].some((unite) => unite.startsWith(`${collection.nom}/`));
+      ligne.case.indeterminate = !entiere && unitesDe(collection).length > 0;
       for (const groupe of groupes) groupe.ligne.case.checked = entiere || choixDesTokens.has(`${collection.nom}/${groupe.nom}`);
     }
   }
@@ -511,7 +517,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
         const ligne = creerLigneDeCollection({ id: collection.nom }, () => rangerLesCollectionsCochees(collection, null, ligne.case.checked));
         ligne.ligne.classList.add('config-collection');
         const contenu = document.createElement('div');
-        const ouverte = [...choixDesTokens].some((unite) => unite === collection.nom || unite.startsWith(`${collection.nom}/`));
+        const ouverte = unitesDe(collection).length > 0;
         const depliage = creerDepliage(collection.nom, ouverte, contenu);
         ligne.ligne.insertBefore(depliage, ligne.case);
         poserLaCollection(ligne, collection, false, collection.library ?? TEXTES.collectionDeCeFichier);

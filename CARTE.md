@@ -126,6 +126,7 @@ Les tests du monorepo lui-même.
 - cleDuConstatCommuneALExporter.test.ts : Architect et l'Exporter donnent la même clé à un point du moteur, pour que l'Exporter reconnaisse un point gardé
 - cartes.test.ts : chaque chemin des cartes existe, la section `tests/` liste exactement les tests de `tests/`, et chaque fichier de `scripts/`, skill et définition d'agent y figure
 - agentsDefinis.test.ts : modèles et corps communs des définitions d'agents
+- cheminsDesPistes.test.ts : un point de piste dont le fichier manque fait échouer la page, accents et signes du chemin compris
 - hooksDesAgents.test.mjs : les trois hooks de droits lancés en processus (registre, commandes réservées, état des documents)
 - skillsClaude.test.mjs : `.claude/skills/` suit `.agents/skills/`, sans fichier périmé ni orphelin
 - auditContinu.test.mjs : lance les tests de `scripts/audit-continu/tests/` avec un dossier d'état et un clone temporaires

@@ -129,6 +129,27 @@ test("un nom de prop qui ferme le commentaire n'écrit aucun code dans le fichie
   assert.doesNotMatch(sansCommentaires.replace(/"(?:[^"\\]|\\.)*"/g, ""), /intrus/);
 });
 
+test("un fichier du développeur au nom d'un composant n'est jamais écrasé", () => {
+  const racine = mkdtempSync(join(tmpdir(), "ucm-types-existant-"));
+  try {
+    mkdirSync(join(racine, "components"));
+    mkdirSync(join(racine, "src"));
+    writeFileSync(join(racine, "components", "Button.contract.json"), JSON.stringify(contrat()));
+    writeFileSync(join(racine, "src", "Button.ts"), "export const ecritALaMain = 1;\n");
+    const resultat = genererTypes(racine, { dossierSortie: "src" });
+    assert.equal(readFileSync(join(racine, "src", "Button.ts"), "utf8"), "export const ecritALaMain = 1;\n");
+    assert.deepEqual(resultat.generes, []);
+    assert.deepEqual(resultat.omis.map(({ raison }) => raison), ["fichier-existant"]);
+    assert.match(rendreGeneration(resultat), /Button\.ts n'a pas été écrit par ucm-typescript/);
+
+    rmSync(join(racine, "src", "Button.ts"));
+    assert.equal(genererTypes(racine, { dossierSortie: "src" }).generes.length, 1);
+    assert.equal(genererTypes(racine, { dossierSortie: "src" }).generes.length, 1, "un fichier déjà généré se régénère");
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
 test("un contrat illisible garde les fichiers générés, et un fichier écrit à la main reste", () => {
   const racine = mkdtempSync(join(tmpdir(), "ucm-types-gardes-"));
   try {

@@ -77,8 +77,8 @@ function alertesQuiLaConcernent(recette: Recette, palette: Palette): Alerte[] {
   return alertes;
 }
 
-/** Analyse une palette d'une recette validée. */
-export function analyserPalette(recette: Recette, palette: Palette): AnalyseDePalette {
+/** L'analyse d'une palette sans ses alertes, que la planche ne montre pas : la comparer aux autres palettes coûte plus que tout le reste. */
+export function analyserSansAlertes(recette: Recette, palette: Palette): Omit<AnalyseDePalette, 'alertes'> {
   const promesses = verifierPromesses(recette, palette);
   const rampes = rampesDe(recette, palette);
   return {
@@ -88,11 +88,15 @@ export function analyserPalette(recette: Recette, palette: Palette): AnalyseDePa
     rampes,
     promesses,
     manquees: compterManquees(promesses),
-    alertes: alertesQuiLaConcernent(recette, palette),
     part: partDeLaReference(recette, palette),
     parts: partsDe(recette, palette),
     ancrage: ancrageDe(recette, palette),
     referenceAjustee: referenceAjustee(recette, palette, rampes),
     confusions: confusionsDe(recette, palette),
   };
+}
+
+/** Analyse une palette d'une recette validée. */
+export function analyserPalette(recette: Recette, palette: Palette): AnalyseDePalette {
+  return { ...analyserSansAlertes(recette, palette), alertes: alertesQuiLaConcernent(recette, palette) };
 }

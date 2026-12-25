@@ -16,6 +16,7 @@ test('un compte de 1 s’écrit au singulier', () => {
     [TOUS.preparationTableTitre, '1 variable', '2 variables'],
     [TOUS.preparationCreationCompte, '1 variable à créer.', '2 variables à créer.'],
     [TOUS.preparationCreer, 'Créer 1 variable', 'Créer 2 variables'],
+    [TOUS.preparationCreationAfficherAutres, 'Afficher l’autre', 'Afficher les 2 autres'],
     [(nombre) => TOUS.preparationVariablesACreer(nombre, 'Carte'), '1 variable à créer pour Carte.', '2 variables à créer pour Carte.'],
     [(nombre) => TOUS.preparationVariablesCreees(nombre, 'Carte'), '1 variable créée pour Carte', '2 variables créées pour Carte'],
     [(nombre) => TOUS.preparationPreparees(nombre, 'Carte'), '1 variable préparée pour Carte.', '2 variables préparées pour Carte.'],

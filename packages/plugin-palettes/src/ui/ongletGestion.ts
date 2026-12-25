@@ -1502,6 +1502,12 @@ function construireVues(i18n: Localisation) {
           sectionDuPlugin.element.hidden = true;
           lignes.replaceChildren();
           notices.replaceChildren();
+          // Les cartes des palettes supprimées et les annonces viennent de l'ancienne recette : leurs gestes seraient refusés.
+          variablesAConfirmer = null;
+          for (const zone of [supprimees, annonceDuRetrait, zoneDesVariables]) {
+            zone.replaceChildren();
+            zone.hidden = true;
+          }
           const constat = classement.etat === 'future' ? recetteFuture(classement.version) : recetteIllisible(classement.refus);
           bloquant.replaceChildren(blocDeConstat(constat, 'bloquant'));
           bloquant.hidden = false;

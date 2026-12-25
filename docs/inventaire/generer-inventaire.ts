@@ -458,6 +458,10 @@ export interface Couverture {
 
 const nomme = (page: string, nom: string): boolean => new RegExp(`(?<![\\w-])${nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(page);
 
+/** Vrai quand la page cite le dossier : dans un chemin, encodé ou non, ou seul dans un `<code>`. Un titre du même nom ne suffit pas. */
+const montreLeDossier = (page: string, dossier: string): boolean =>
+  page.includes(`${dossier}/`) || page.includes(`/${encodeURIComponent(dossier)}/`) || page.includes(`<code>${dossier}</code>`);
+
 /** Ce que la page montre de chaque univers que `couverture.ts` contrôle. */
 async function couvertureDeLaPage(page: string, employes: ReadonlySet<string>): Promise<Couverture> {
   const univers: Record<string, UniversDeCouverture> = {};
@@ -481,9 +485,9 @@ async function couvertureDeLaPage(page: string, employes: ReadonlySet<string>): 
   const paquets = releves.dossiersDesWorkspaces();
   univers.paquets = { attendus: paquets, montres: paquets.filter((dossier) => employes.has(`tests:${dossier}`)), aCompleter: 'PAQUETS dans docs/inventaire/releves.ts et le gabarit, ou docs/inventaire/couverture.ts' };
   const dossiersDeDocs = releves.dossiersDe('docs');
-  univers['dossiers de docs/'] = { attendus: dossiersDeDocs, montres: dossiersDeDocs.filter((dossier) => page.includes(`docs/${dossier}`)), aCompleter: 'la section qui montre ce dossier dans docs/inventaire/gabarit.html, ou docs/inventaire/couverture.ts' };
+  univers['dossiers de docs/'] = { attendus: dossiersDeDocs, montres: dossiersDeDocs.filter((dossier) => montreLeDossier(page, `docs/${dossier}`)), aCompleter: 'la section qui montre ce dossier dans docs/inventaire/gabarit.html, ou docs/inventaire/couverture.ts' };
   const recherches = releves.dossiersDe('docs/notes/Recherches');
-  univers['dossiers de docs/notes/Recherches/'] = { attendus: recherches, montres: recherches.filter((dossier) => page.includes(dossier) || page.includes(`/${encodeURIComponent(dossier)}/`)), aCompleter: "la section « Autres sources » de docs/inventaire/gabarit.html, ou docs/inventaire/couverture.ts" };
+  univers['dossiers de docs/notes/Recherches/'] = { attendus: recherches, montres: recherches.filter((dossier) => montreLeDossier(page, dossier)), aCompleter: "la section « Autres sources » de docs/inventaire/gabarit.html, ou docs/inventaire/couverture.ts" };
   const skills = releves.dossiersDeSkills();
   univers.skills = { attendus: skills, montres: skills.filter((nom) => page.includes(`<code>${nom}</code>`)), aCompleter: "l'annexe « Outillage des agents du dépôt » (releves.ts, outillage), ou docs/inventaire/couverture.ts" };
   const commandes = (await releves.commandes()).map((commande) => commande.nom);

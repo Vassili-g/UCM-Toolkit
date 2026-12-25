@@ -1212,6 +1212,16 @@ const CLES_DE_PALETTE: Record<string, string> = {
   clarte: 'luminosité',
   lien: 'synchronisation de Soft et Vivid',
   origine: 'origine du réglage',
+  reglages: 'réglages de la palette',
+  teinte: 'teinte',
+  soft: 'soft',
+  vivid: 'vivid',
+  part: 'intensité de la référence',
+  porteur: 'intensité qui porte la référence',
+  depart: 'couleur de départ',
+  figees: 'couleurs figées',
+  light: 'thème Light',
+  dark: 'thème Dark',
 };
 /** Les mots de la carte de constat que ses données ne portent pas : têtes de gabarit, états, boutons, titres de l'encart de mesure. */
 export const TEXTES_DE_LA_CARTE = {
@@ -1274,10 +1284,10 @@ export function nommerChamp(chemin: string): string {
   if (trouve) return `Palette ${Number(trouve[1]) + 1}, ${rangEcrit(Number(trouve[2]))} nuance`;
   trouve = /^palettes\[(\d+)\]\.derive\.(soft|vivid)\.(clair|sombre)$/.exec(chemin);
   if (trouve) return `Palette ${Number(trouve[1]) + 1}, Color shift, ${trouve[2]}, teinte, ${CLES_DE_PALETTE[trouve[3]]}`;
-  trouve = /^palettes\[(\d+)\]((?:\.\w+)*)$/.exec(chemin);
+  trouve = /^palettes\[(\d+)\]((?:\.\w+)*)(?:\[(\d+)\])?$/.exec(chemin);
   if (trouve) {
     const suite = trouve[2].split('.').filter(Boolean).map((cle) => CLES_DE_PALETTE[cle] ?? cle);
-    return [`Palette ${Number(trouve[1]) + 1}`, ...suite].join(', ');
+    return [`Palette ${Number(trouve[1]) + 1}`, ...suite, ...(trouve[3] ? [`${rangEcrit(Number(trouve[3]))} nuance`] : [])].join(', ');
   }
   const connus: Record<string, string> = {
     crans: 'Numéros des nuances',

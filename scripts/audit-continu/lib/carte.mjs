@@ -4,8 +4,8 @@ import { promisify } from 'node:util';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 const executer = promisify(execFile);
-// Tout le code suivi des paquets, des scripts et des pages générées. Les tests servent de preuve à leur unité, et docs/notes garde des maquettes datées.
-export const dansLePerimetre = c => /^(?:packages\/[^/]+\/|scripts\/|docs\/inventaire\/|docs\/marque\/).*\.(?:ts|tsx|mjs|cjs|js)$/.test(c) && !/(?:^|\/)tests\//.test(c);
+// Tout le code suivi des paquets, des scripts et des pages générées. Les tests servent de preuve à leur unité, et docs/notes garde des maquettes datées. Le hub est abandonné.
+export const dansLePerimetre = c => /^(?:packages\/(?!hub\/)[^/]+\/|scripts\/|docs\/inventaire\/|docs\/marque\/).*\.(?:ts|tsx|mjs|cjs|js)$/.test(c) && !/(?:^|\/)tests\//.test(c);
 // Un fichier généré ou fait seulement de réexports n'a rien à auditer : les agents ne le lisent pas en entier, et sa passe restait partielle.
 export function sansLogique(contenu) {
   if (/^\s*(?:\/\*+[\s*]*|\/\/\s*)Fichier généré par/.test(contenu)) return true;

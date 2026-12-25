@@ -241,16 +241,24 @@ function trouverLaVariable(locales: readonly VariableEcrivable[], cle: string | 
     ?? (importee?.key === cle || importee?.id === cle ? importee : undefined);
 }
 
-/** L'import abonne la cible au fichier ; il ne l'ajoute pas à la liste des variables locales. */
-async function trouverOuImporterLaCible(api: ApiDeStructure, locales: readonly VariableEcrivable[], cle: string | undefined): Promise<VariableEcrivable | undefined> {
+/** Les cibles de library importées par un lot, par clé : chaque import est un aller-retour vers Figma. */
+type CiblesImportees = Map<string, Promise<VariableEcrivable | undefined>>;
+
+/** L'import abonne la cible au fichier ; il ne l'ajoute pas à la liste des variables locales. Une clé s'importe une fois par lot. */
+async function trouverOuImporterLaCible(api: ApiDeStructure, locales: readonly VariableEcrivable[], cle: string | undefined, importees: CiblesImportees): Promise<VariableEcrivable | undefined> {
   const locale = trouverLaVariable(locales, cle);
   if (locale || !cle) return locale;
-  try {
-    const importee = await api.variables.importVariableByKeyAsync(cle);
-    return importee.key === cle ? importee : undefined;
-  } catch {
-    return undefined;
-  }
+  const importer = async (): Promise<VariableEcrivable | undefined> => {
+    try {
+      const importee = await api.variables.importVariableByKeyAsync(cle);
+      return importee.key === cle ? importee : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const connue = importees.get(cle) ?? importer();
+  importees.set(cle, connue);
+  return connue;
 }
 
 /** L'identifiant que le journal prévu garde pour une variable pas encore créée ; il a la forme d'un identifiant de Figma. */
@@ -473,7 +481,7 @@ async function planifierUneLiaisonDeStyle(api: ApiDeStructure, locales: readonly
 export const estUneLiaisonDeStyle = (correction: Correction): boolean => correction.sorte === 'liaison' && correction.cible.style !== undefined;
 
 async function planifier(
-  api: ApiDeStructure, collections: readonly CollectionEcrivable[], locales: readonly VariableEcrivable[], correction: Correction,
+  api: ApiDeStructure, collections: readonly CollectionEcrivable[], locales: readonly VariableEcrivable[], correction: Correction, importees: CiblesImportees,
   nomsLus: ReadonlyMap<string, string> | undefined,
 ): Promise<Plan | MotifDeStructureSaute> {
   if (correction.sorte === 'variable' && correction.creation) return planifierUneCreation(api, collections, locales, correction);
@@ -508,7 +516,7 @@ async function planifier(
   if (correction.aRelire.valeurSaisie !== undefined) {
     const saisie = correction.aRelire.valeurSaisie;
     if (!(mode in variable.valuesByMode) || !memeValeurSaisie(variable.valuesByMode[mode], saisie)) return 'fait-faux';
-    const visee = await trouverOuImporterLaCible(api, locales, correction.apres.cle);
+    const visee = await trouverOuImporterLaCible(api, locales, correction.apres.cle, importees);
     if (!visee || visee.resolvedType !== variable.resolvedType) return 'cible-introuvable';
     const cibleImportee = locales.includes(visee) ? undefined : visee;
     const ligne: LigneDeStructure = { sorte: 'valeur-saisie', variable: variable.id, nom, mode, avant: saisie, apres: visee.id };
@@ -538,7 +546,7 @@ async function planifier(
     const ligne: LigneDeStructure = { sorte: 'valeur-de-mode', variable: variable.id, nom, mode, avant, apres: enDur, ...avecOpacite };
     return { correction, ecrire: (fraiches) => { trouverLaVariable(fraiches, ligne.variable)!.setValueForMode(mode, enDur); return ligne; }, ligne };
   }
-  const cible = await trouverOuImporterLaCible(api, locales, correction.apres.cle);
+  const cible = await trouverOuImporterLaCible(api, locales, correction.apres.cle, importees);
   if (!cible) return 'cible-introuvable';
   const cibleImportee = locales.includes(cible) ? undefined : cible;
   const ligne: LigneDeStructure = { sorte: 'alias-de-mode', variable: variable.id, nom, mode, avant, apres: cible.id, ...avecOpacite };
@@ -562,6 +570,7 @@ export function ecrireLaStructure(corrections: readonly Correction[], options: O
 }
 
 async function ecrireLesCorrections(corrections: readonly Correction[], options: OptionsDeStructure): Promise<ResultatDEcritureDeStructure> {
+  const importees: CiblesImportees = new Map();
   const api = options.api ?? apiDeFigma();
   const deVariables = corrections.filter((correction) => correction.sorte === 'scope' || correction.sorte === 'alias-de-mode' || correction.sorte === 'variable');
   const deStyles = corrections.filter(estUneLiaisonDeStyle);
@@ -611,7 +620,7 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
         correction = { ...correction, creation: { ...correction.creation, alias } };
       }
       let plan: Plan | MotifDeStructureSaute;
-      try { plan = await planifier(api, collections, locales, correction, options.nomsLus); } catch { plan = 'erreur'; }
+      try { plan = await planifier(api, collections, locales, correction, importees, options.nomsLus); } catch { plan = 'erreur'; }
       if (typeof plan === 'string') sautees.push(...ids.map((id) => ({ id, motif: plan as MotifDeStructureSaute })));
       else plans.push({ ...plan, ids });
     }
@@ -975,7 +984,11 @@ interface UsagesDuFichier {
   liees: Set<string> | null;
 }
 
-interface LectureDesUsages { courante: UsagesDuFichier | null }
+interface LectureDesUsages {
+  courante: UsagesDuFichier | null;
+  /** Les variables locales, relues seulement après le retrait d'une variable créée : Figma garde les autres à jour. */
+  locales: readonly VariableEcrivable[] | null;
+}
 
 /** Les variables locales et celles que chacune vise. */
 async function lireLesVariables(api: ApiDeStructure): Promise<UsagesDuFichier> {
@@ -1036,7 +1049,10 @@ async function defaireUneLiaisonDeStyle(api: ApiDeStructure, ligne: Extract<Lign
 }
 
 async function defaireLaLigne(api: ApiDeStructure, ligne: Exclude<LigneDeStructure, { sorte: 'nom' }>, journalCourant: () => boolean, lecture: LectureDesUsages): Promise<SortDeLaLigne> {
-  if (ligne.sorte === 'creation') return defaireUneCreation(api, ligne, journalCourant, lecture);
+  if (ligne.sorte === 'creation') {
+    lecture.locales = null;
+    return defaireUneCreation(api, ligne, journalCourant, lecture);
+  }
   lecture.courante = null;
   if (ligne.sorte === 'valeur-de-style') {
     const style = await api.getStyleByIdAsync?.(ligne.variable);
@@ -1054,7 +1070,7 @@ async function defaireLaLigne(api: ApiDeStructure, ligne: Exclude<LigneDeStructu
   if (ligne.sorte === 'liaison-de-style') return defaireUneLiaisonDeStyle(api, ligne, journalCourant);
   const noeud = ligne.sorte === 'lien-de-layer' ? await api.getNodeByIdAsync?.(ligne.variable) : undefined;
   if (!journalCourant()) return 'objet-change';
-  const locales = await api.variables.getLocalVariablesAsync();
+  const locales = lecture.locales ??= await api.variables.getLocalVariablesAsync();
   if (!journalCourant() || (!estUneLigneDAliasDeMode(ligne) && !documentEnUcmComplet(api.root))) return 'objet-change';
   const variable = locales.find((candidate) => candidate.id === ligne.variable);
   if (ligne.sorte === 'lien-de-layer') {
@@ -1137,7 +1153,7 @@ async function defaireLeDernierLot(options: OptionsDeStructure): Promise<Resulta
   const sautees: LigneDAnnulationSautee[] = [];
   const restantes: LigneDeStructure[] = [];
   let defaites = 0;
-  const lecture: LectureDesUsages = { courante: null };
+  const lecture: LectureDesUsages = { courante: null, locales: null };
   const noms = journal.lignes.filter((ligne): ligne is Extract<LigneDeStructure, { sorte: 'nom' }> => ligne.sorte === 'nom');
   if (noms.length) {
     try {

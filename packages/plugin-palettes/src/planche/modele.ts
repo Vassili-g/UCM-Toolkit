@@ -52,7 +52,7 @@ import {
   type VariableDePalette,
 } from 'ucm-couleur';
 
-import { analyserPalette, type AnalyseDePalette } from '../analyse';
+import { analyserSansAlertes, type AnalyseDePalette } from '../analyse';
 import type { ProfilDuDocument } from '../lecture';
 import { estLaPaletteNeutre } from '../presentation';
 import {
@@ -244,7 +244,7 @@ interface Contexte {
   readonly recette: Recette;
   readonly palette: Palette;
   readonly profil: ProfilDuDocument;
-  readonly analyse: AnalyseDePalette;
+  readonly analyse: Omit<AnalyseDePalette, 'alertes'>;
   readonly peints: { nom: string; hexa: string }[];
 }
 
@@ -677,7 +677,7 @@ function sectionDuTheme(contexte: Contexte, mode: Mode): NoeudCadre {
 }
 
 function construire(recette: Recette, palette: Palette, profil: ProfilDuDocument, peints: { nom: string; hexa: string }[]): NoeudCadre {
-  const analyse = analyserPalette(recette, palette);
+  const analyse = analyserSansAlertes(recette, palette);
   const contexte: Contexte = { recette, palette, profil, analyse, peints };
   const blanc = hexaLu(COULEURS_DE_LA_PLANCHE.fondDuCadre);
   return cadre(nomDeLaPalette(palette), 'VERTICAL', [

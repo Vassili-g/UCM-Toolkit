@@ -2125,6 +2125,20 @@ export function pertesDEtatAttendues(contrat) {
   if (!versionAuMoins(contrat, 15, 0)) return [];
   const { renvois, facade } = indexerLesPieces(contrat);
   const pertes = [];
+  // Les variants de chaque pièce, rangés une fois par leurs valeurs : une pièce se cite dans beaucoup de renvois.
+  const variantsParValeurs = new Map();
+  const rangerLesVariants = (cle, variantes) => {
+    const connus = variantsParValeurs.get(cle);
+    if (connus) return connus;
+    const ranges = new Map();
+    for (const variant of variantes) {
+      const signature = signatureDeValeurs(variant?.values);
+      if (ranges.has(signature)) ranges.get(signature).push(variant);
+      else ranges.set(signature, [variant]);
+    }
+    variantsParValeurs.set(cle, ranges);
+    return ranges;
+  };
   for (const { renvoi, chemin, proprietaire, cle, slot } of renvois) {
     if (!cle || !Array.isArray(renvoi.slotPath)) continue;
     const piece = facade(cle);
@@ -2132,13 +2146,14 @@ export function pertesDEtatAttendues(contrat) {
     const citee = variantes.find((variant) => variant?.nodeId === renvoi.variant);
     if (!citee) continue;
     const depart = estObjet(citee.values) ? citee.values : {};
+    const signatureDeDepart = signatureDeValeurs(depart);
+    const parValeurs = rangerLesVariants(cle, variantes);
     let selection = false;
     let appariement = false;
     for (const demandees of combinaisonsDAxes(axesAtteignables(proprietaire, piece, renvoi.slotPath), depart)) {
-      if (signatureDeValeurs(demandees) === signatureDeValeurs(depart)) continue;
-      const trouvees = variantes.filter((variant) => (
-        signatureDeValeurs(variant?.values) === signatureDeValeurs(demandees)
-      ));
+      const signature = signatureDeValeurs(demandees);
+      if (signature === signatureDeDepart) continue;
+      const trouvees = parValeurs.get(signature) ?? [];
       if (trouvees.length !== 1) {
         selection = true;
       } else if (!appariement) {

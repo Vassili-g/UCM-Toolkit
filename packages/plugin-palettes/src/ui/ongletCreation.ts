@@ -753,7 +753,7 @@ function construireVues(i18n: Localisation) {
 
     /** Les couleurs figées d'une palette sont celles de la recherche : une autre palette, ou des couleurs qui changent, la périment. */
     function perimerLaRecherche(courante: Palette | null): void {
-      if (recherche && (!courante || courante.id !== recherche.id)) interrompreLaRecherche();
+      if (recherche && (!courante || courante.id !== recherche.id || JSON.stringify(courante.figees) !== JSON.stringify(recherche.figees))) interrompreLaRecherche();
       if (!issueDeLaRecherche) return;
       const perimee = !courante || courante.id !== issueDeLaRecherche.id
         || (issueDeLaRecherche.genre === 'retrouvee') === estFigee(courante);

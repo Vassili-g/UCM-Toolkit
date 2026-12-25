@@ -34,16 +34,16 @@ test('une annulation partielle conserve le lot qui remplace son journal', async 
   ] });
   const stockage = stockageDe(atelier);
   rangerLeJournalDeStructure(stockage, { heure: 'h1', lignes: [
-    { sorte: 'scopes', variable: 'absente', nom: 'absente', avant: [], apres: ['FRAME_FILL'] },
+    { sorte: 'lien-de-layer', variable: 'layer', nom: 'Fond', emplacement: 'fills', avant: 'a', apres: 'b' },
     { sorte: 'scopes', variable: 'a', nom: 'Balise/Color/background', avant: ['ALL_SCOPES'], apres: ['FRAME_FILL'] },
   ] }, 'ancien');
-  let lectures = 0;
-  const api = { ...atelier.api, variables: { ...atelier.api.variables, getLocalVariablesAsync: async () => {
-    if (++lectures === 2) rangerLeJournalDeStructure(stockage, { heure: 'h2', lignes: [
+  // La seconde ligne attend son layer : un autre lot remplace le journal pendant cette attente.
+  const api = { ...atelier.api, getNodeByIdAsync: async () => {
+    rangerLeJournalDeStructure(stockage, { heure: 'h2', lignes: [
       { sorte: 'scopes', variable: 'b', nom: 'Balise/Color/foreground', avant: [], apres: ['TEXT_FILL'] },
     ] }, 'nouveau');
-    return atelier.api.variables.getLocalVariablesAsync();
-  } } };
+    return null;
+  } };
   const resultat = await annulerLeDernierLotDeStructure({ api: api as any, stockage });
   assert.equal(resultat.defaites, 1);
   assert.equal(resultat.restantes, 1);

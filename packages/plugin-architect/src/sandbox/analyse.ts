@@ -2346,7 +2346,8 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       compter('tokensDuComposant', tokens.length);
       const cles = new Set(tokens.map(({ variable }) => variable.collection));
       const collections = catalogueLu.collections.filter(({ cle }) => cles.has(cle));
-      const unites = catalogueLu.collectionsDuComposant?.filter((unite) => collections.some((collection) => variablesDuComposantLibre(collection.nom, tokens.filter(({ variable }) => variable.collection === collection.cle).map(({ variable }) => variable), lu.jeu.nom, [unite]).length > 0));
+      const noms = catalogueLu.collections.map(({ nom }) => nom);
+      const unites = catalogueLu.collectionsDuComposant?.filter((unite) => collections.some((collection) => variablesDuComposantLibre(collection.nom, tokens.filter(({ variable }) => variable.collection === collection.cle).map(({ variable }) => variable), lu.jeu.nom, [unite], noms).length > 0));
       return { sansTokens: tokens.length === 0, collections: unites?.length ? [...new Set(unites)] : [...new Set(collections.map(({ nom }) => nom))] };
     };
     const lecture = lireLesTokens(releve);

@@ -72,7 +72,7 @@ async function libraryLue({ figma }: Contexte): Promise<CatalogueDeReference | n
     if (lecture.etat !== 'lue') return null;
     const choisie = libraryDeReference(lecture.collections, liaisonsRetenues(), lireLaLibraryRangee(figma));
     if (choisie === null) return null;
-    const catalogue = await lireLeCatalogueDeLibrary(figma as unknown as PortDeBibliotheque, choisie);
+    const catalogue = await lireLeCatalogueDeLibrary(figma as unknown as PortDeBibliotheque, choisie, lecture);
     return catalogue.etat === 'lu' ? catalogue.catalogue : null;
   } catch {
     return null;

@@ -389,6 +389,50 @@ function nEstPasRedigee(instance: InstanceNode, tag: RuleTag): boolean {
 }
 
 /**
+ * Les instances qui affichent un tag et un texte rédigé sans venir de `.ruleItem`, ou dont le maître ne se lit plus. Leur règle n'entre pas
+ * dans le contrat, donc le designer l'apprend. Une instance qui en contient une autre jugée ici, comme une section, et une instance posée
+ * dans une règle lue ne comptent pas : leur texte est celui de l'autre.
+ */
+function reglesHorsDuKit(ecartees: readonly InstanceNode[], lues: ReadonlySet<BaseNode>): InstanceNode[] {
+  const dansUneAutre = (instance: InstanceNode, autres: ReadonlySet<BaseNode>): boolean => {
+    for (let parent = instance.parent; parent; parent = parent.parent) if (autres.has(parent)) return true;
+    return false;
+  };
+  const candidates = ecartees.filter((instance) => {
+    const tag = ruleTagOf(instance, []);
+    return tag !== null && !nEcritRien(instance) && !nEstPasRedigee(instance, tag) && !dansUneAutre(instance, lues);
+  });
+  const contenants = new Set<BaseNode>();
+  for (const instance of [...candidates, ...lues]) for (let parent = instance.parent; parent; parent = parent.parent) contenants.add(parent);
+  return candidates.filter((instance) => !contenants.has(instance));
+}
+
+/** Une seule ligne pour toutes les règles hors du kit : un clic les sélectionne ensemble. */
+function signalerReglesHorsDuKit(warnings: string[], regles: readonly InstanceNode[]): void {
+  if (regles.length === 0) return;
+  const { regle: maitre } = MAITRES_DU_KIT_DE_REGLES;
+  const sujetDesRegles = sujetNomme('Layer', nomLisible(regles[0]) ?? maitre, regles[0]);
+  const message = pousserNote(
+    warnings,
+    pointDe(sujetDesRegles.texte, regles.length === 1
+      ? {
+        famille: 'regles',
+        manque: `cette règle d’usage ne vient pas du composant « ${maitre} », ou ce composant a été supprimé.`,
+        impact: 'Le développeur ne recevra pas sa documentation.',
+        action: `Recopiez son texte dans une instance de « ${maitre} », supprimez l’ancienne, puis réexportez.`,
+      }
+      : {
+        famille: 'regles',
+        manque: `${regles.length} règles d’usage ne viennent pas du composant « ${maitre} », ou ce composant a été supprimé.`,
+        impact: 'Le développeur ne recevra pas leur documentation.',
+        action: `Recopiez leur texte dans des instances de « ${maitre} », supprimez les anciennes, puis réexportez.`,
+      }),
+    sujetDesRegles,
+  );
+  for (const regle of regles.slice(1)) noter(warnings, message, sujetNomme('Layer', nomLisible(regle) ?? maitre, regle));
+}
+
+/**
  * Une ligne par tag pour les règles encore marquées. Chaque ligne porte toutes
  * les instances de son tag : un clic les sélectionne ensemble, et dix-sept
  * `@prop` ne font pas dix-sept lignes.
@@ -647,8 +691,11 @@ export async function extractRules(
     );
   }
 
+  const ecartees: InstanceNode[] = [];
+  const lues = new Set<BaseNode>();
   for (const instance of instances) {
-    if (!(await isRuleInstance(instance))) continue;
+    if (!(await isRuleInstance(instance))) { ecartees.push(instance); continue; }
+    lues.add(instance);
 
     const tag = ruleTagOf(instance, warnings);
     if (!tag) {
@@ -687,6 +734,7 @@ export async function extractRules(
   }
 
   signalerNonRedigees(warnings, nonRedigees);
+  signalerReglesHorsDuKit(warnings, reglesHorsDuKit(ecartees, lues));
   // Une règle marquée porte un tag : le conteneur n'est pas vide pour autant.
   if (entries.length === 0 && nonRedigees.size === 0) {
     const sujetDuConteneur = sujetNomme('Layer', MAITRES_DU_KIT_DE_REGLES.conteneur, container);

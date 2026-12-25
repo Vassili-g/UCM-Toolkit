@@ -32,8 +32,8 @@ interface VariantDuMonde {
   readonly layers: number;
   /** Les nœuds que seule l'instance contient : ni le relevé ni le moteur ne les comptent (`parcourirLesLayers` s'arrête à l'instance). */
   readonly imbriques?: number;
-  /** La lecture qui lève sur ce variant : `children` pour le relevé et le moteur, `findAll` que plus aucun des deux n'emploie. */
-  readonly leve?: 'parcourir' | 'compter';
+  /** Vrai : la lecture des enfants lève sur ce variant, pour le relevé comme pour le décompte du moteur (`compterLesLayers`). */
+  readonly leve?: boolean;
 }
 
 interface MondeDuBudget {
@@ -57,10 +57,10 @@ function batir(monde: MondeDuBudget): Bati {
     const tous = [...enfants, ...interieur];
     const champs: Record<string, unknown> = {
       name: `Etat=v${rang}`, absoluteBoundingBox: boite,
-      findAll: () => { if (variant.leve === 'compter') throw new Error('Figma refuse le parcours du variant'); return tous; },
+      findAll: () => tous,
     };
-    if (variant.leve === 'parcourir') Object.defineProperty(champs, 'children', { enumerable: true, get() { throw new Error('Figma refuse la lecture des enfants'); } });
-    return a.calque(`v${rang}`, 'COMPONENT', champs, variant.leve === 'parcourir' ? [] : enfants);
+    if (variant.leve) Object.defineProperty(champs, 'children', { enumerable: true, get() { throw new Error('Figma refuse la lecture des enfants'); } });
+    return a.calque(`v${rang}`, 'COMPONENT', champs, variant.leve ? [] : enfants);
   });
   const jeu = a.calque('jeu', 'COMPONENT_SET', {
     name: 'Budget', key: 'cle-budget', defaultVariant: composants[0],
@@ -152,17 +152,23 @@ function ecartsDeLaCoupe(mesure: MesureDuMonde, monde: MondeDuBudget): string[] 
   return messages;
 }
 
-/** Un variant dont la lecture lève est une lecture manquée de ce variant, sans couper les suivants (Q-F89-19) ; le moteur ne s'arrête pas. */
-function ecartsDeLaLectureQuiLeve(mesure: MesureDuMonde, monde: MondeDuBudget, genre: 'parcourir' | 'compter'): string[] {
+/**
+ * Un variant dont les enfants ne se lisent pas est une lecture manquée de ce variant, sans couper les suivants (Q-F89-19). Le relevé et le
+ * moteur gardent les autres jusqu'à la coupe, et le bilan du moteur vaut `inconnu` : le nombre de layers laissés ne se sait plus.
+ */
+function ecartsDeLaLectureQuiLeve(mesure: MesureDuMonde, monde: MondeDuBudget): string[] {
   const messages: string[] = [];
-  const total = monde.variants.length;
-  if (genre === 'parcourir') {
-    if ('echec' in mesure.releve) messages.push(`le relevé échoue : ${mesure.releve.echec}`);
-    else {
-      if (mesure.releve.manquees !== 1) messages.push(`${mesure.releve.manquees} lectures manquées, attendu 1 (le variant dont les enfants ne se lisent pas)`);
-      if (mesure.releve.gardes !== total - 1) messages.push(`le relevé garde ${mesure.releve.gardes} variants sur ${total}, attendu ${total - 1} : seul le variant illisible manque`);
-    }
-  } else if ('echec' in mesure.moteur) messages.push(`le moteur s’arrête pour un décompte qui lève : ${mesure.moteur.echec}`);
+  const attendus = coupeAttendue(monde.variants.filter(({ leve }) => !leve).map(({ layers }) => layers), monde.budget ?? BUDGET).gardes;
+  if ('echec' in mesure.releve) messages.push(`le relevé échoue : ${mesure.releve.echec}`);
+  else {
+    if (mesure.releve.manquees !== 1) messages.push(`${mesure.releve.manquees} lectures manquées, attendu 1 (le variant dont les enfants ne se lisent pas)`);
+    if (mesure.releve.gardes !== attendus) messages.push(`le relevé garde ${mesure.releve.gardes} variants, attendu ${attendus} : seul le variant illisible manque`);
+  }
+  if ('echec' in mesure.moteur) messages.push(`le moteur s’arrête pour un décompte qui lève : ${mesure.moteur.echec}`);
+  else {
+    if (mesure.moteur.gardes !== attendus) messages.push(`le moteur garde ${mesure.moteur.gardes} variants, attendu ${attendus} : seul le variant illisible manque`);
+    if (mesure.moteur.nonLus !== 'inconnu') messages.push(`nonLus du moteur : ${dit(mesure.moteur.nonLus)}, attendu "inconnu"`);
+  }
   return messages;
 }
 
@@ -190,15 +196,15 @@ function bd1(registre: Registre): void {
   ajouter('le premier variant seul pèse 2 500 layers', { variants: [{ layers: 2500 }, ...uniformes(2, 10)] });
   ajouter('216 variants de 12 layers', { variants: uniformes(216, 12) });
   for (const rang of [3, 100, 216]) {
-    const variants = uniformes(216, 5).map((variant, i) => (i === rang - 1 ? { ...variant, leve: 'parcourir' as const } : variant));
+    const variants = uniformes(216, 5).map((variant, i) => (i === rang - 1 ? { ...variant, leve: true } : variant));
     ajouter(`\`parcourir\` lève sur le variant ${rang} de 216`, { variants }, {
-      question: 'Q-F89-19', rattachement: H21, juger: (mesure) => ecartsDeLaLectureQuiLeve(mesure, { variants }, 'parcourir'),
+      question: 'Q-F89-19', rattachement: H21, juger: (mesure) => ecartsDeLaLectureQuiLeve(mesure, { variants }),
     });
   }
   for (const [moment, rang] of [['avant la coupe', 5], ['après la coupe', 190]] as const) {
-    const variants = uniformes(200, 12).map((variant, i) => (i === rang - 1 ? { ...variant, leve: 'compter' as const } : variant));
+    const variants = uniformes(200, 12).map((variant, i) => (i === rang - 1 ? { ...variant, leve: true } : variant));
     ajouter(`\`compterLesLayers\` lève ${moment} (variant ${rang})`, { variants }, {
-      rattachement: H21, juger: (mesure) => ecartsDeLaLectureQuiLeve(mesure, { variants }, 'compter'),
+      rattachement: H21, juger: (mesure) => ecartsDeLaLectureQuiLeve(mesure, { variants }),
     });
   }
   ajouter('un variant de 500 layers au milieu', { variants: [...uniformes(100, 10), { layers: 500 }, ...uniformes(60, 10)] });

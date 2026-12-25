@@ -6,11 +6,10 @@
  * relevé ne connaît plus sort de la désignation : le nom ne le remplace jamais.
  */
 import type { NomPublie } from '@ucm-kit/core/nommage';
-import { decouperSegment } from '@ucm-kit/core/referentiel';
 import { identifiantFigma } from 'ucm-plugin-socle/src/inventaireDeNoms';
 import type { Index } from '../../indexation';
 import type { LigneVue, QuestionVue } from '../../messages/nomenclature';
-import { emploieUneForme } from '../recherche/requete';
+import { ecritLaSuite, emploieUneForme } from '../recherche/requete';
 import { INTROUVABLE, desVariables, presente, reunirLesVariables, unDossier, type Issue } from './designation';
 
 const lesVariables = (index: Index, ids: readonly string[]): Issue =>
@@ -44,14 +43,9 @@ export function designationDesRenommages(lignes: readonly Pick<LigneVue, 'id'>[]
   return collections.size === 1 ? designationDUneCollection([...collections][0]!, index) : INTROUVABLE;
 }
 
-/**
- * Vrai quand le nom écrit un des mots : un segment entier ou un de ses mots (`emploieUneForme`), ou des mots qui se suivent dans un
- * segment tel que le kit le découpe, pour un terme de plusieurs mots (`stress-test` dans `StressTest`).
- */
+/** Vrai quand le nom écrit un des mots : comme la recherche `terme:` (`emploieUneForme`), ou par un mot que le kit sépare dans un nom soudé. */
 function ecritUnMot(nom: string, mots: readonly string[]): boolean {
-  if (emploieUneForme(nom, mots)) return true;
-  const segments = nom.split('/').map((segment) => `-${decouperSegment(segment).join('-').toLowerCase()}-`);
-  return mots.some((mot) => segments.some((segment) => segment.includes(`-${mot.toLowerCase()}-`)));
+  return emploieUneForme(nom, mots) || mots.some((mot) => ecritLaSuite(nom, mot));
 }
 
 /** `analysees` : les collections que Nomenclature analyse (`Bilan.collections`) ; les variables des autres ne comptent pas. */

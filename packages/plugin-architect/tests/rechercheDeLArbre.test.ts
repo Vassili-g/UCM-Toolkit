@@ -32,6 +32,14 @@ test('un nom emploie une forme par un segment entier ou par l’un de ses mots, 
   assert.equal(emploieUneForme('Button/Background/default', ['background']), true);
 });
 
+test('un terme de plusieurs mots se retrouve quelle que soit son écriture, jamais par un seul de ses mots', () => {
+  for (const nom of ['Card/stress-test/default', 'Card/StressTest/fill', 'Card/stress_test/gap', 'Card/stress test/ring', 'Card/stressTest/line']) {
+    assert.equal(emploieUneForme(nom, ['stress-test']), true, nom);
+    assert.equal(segmentsCherches(lireLaRecherche('terme:stress-test'), nom).length, 1, nom);
+  }
+  assert.equal(emploieUneForme('Card/stress/test', ['stress-test']), false);
+});
+
 test('le référentiel donne les formes d’un terme, et le terme seul quand il n’en a pas', () => {
   assert.deepEqual(formesDuReferentiel('background'), ['background', 'bg']);
   assert.deepEqual(formesDuReferentiel('inconnu'), ['inconnu']);
