@@ -236,6 +236,8 @@ export type OptionsDeLaGarde = {
   modesPerdus?: ReadonlySet<string>;
   /** Clés attendues connues par l'appelant, notamment pour une library dont seules les variables atteintes publient. */
   feuillesGardees?: ReadonlySet<string>;
+  /** Les chemins des styles que le choix écarte. L'appelant les lit sur les noms Figma : un chemin ne dit plus où un dossier finit. */
+  stylesEcartes?: ReadonlySet<string>;
 };
 
 /** Ce que l'export complet rend pour chaque feuille et chaque contexte, calculé une fois. */
@@ -373,17 +375,12 @@ export function ecartsAvecLaReference(filtre: Arbre, reference: TableDeReference
     const choix = collectionDuChoix(filtre, chemin);
     const selection = filtre.$extensions?.[EXTENSION_SELECTION_TOKENS] as SelectionDeTokens | undefined;
     const style = chemin.startsWith(`${GROUPE_STYLES_TOKENS}.`);
-    const attendue = options.feuillesGardees?.has(cle) ?? (style ? styleAttendu(selection, chemin) : !selection || (choix?.exportee === true
-      && !choix.dossiers?.includes(chemin.slice(choix.prefixe.length + 1).split('.')[0])));
+    const attendue = options.feuillesGardees?.has(cle) ?? (style ? !options.stylesEcartes?.has(chemin) : !selection || (choix?.exportee === true
+      // Un dossier exclu se lit sur toute sa profondeur, comme le filtre de l'export.
+      && !choix.dossiers?.some((dossier) => chemin.slice(choix.prefixe.length + 1).startsWith(`${dossier}.`))));
     if (attendue) ecarts.push({ cle, chemin, contexte: {}, attendu: feuille, obtenu: undefined, genre: 'feuille-absente' });
   }
   return { ecarts, gains };
-}
-
-function styleAttendu(selection: SelectionDeTokens | undefined, chemin: string): boolean {
-  const [, sorte, ...segments] = chemin.split('.');
-  const choix = selection?.styles?.find((style) => style.sorte === sorte);
-  return !choix || (choix.exportee && !choix.dossiers?.includes(segments.length > 1 ? segments[0] : ''));
 }
 
 function ecartsDesChamps(ecart: Ecart, champ = ''): Ecart[] {

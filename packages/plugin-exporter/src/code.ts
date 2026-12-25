@@ -839,7 +839,11 @@ async function demanderLeDepot(utile: () => boolean = () => true): Promise<Depot
   const forge = instantane.validation.config ? forgeDe(instantane.validation.config) : null;
   // Le réglage des fichiers pour le code est rangé par dépôt ; un stockage illisible le laisse éteint.
   const reglagePlugin = await reglageDesSortiesDuDepot(instantane.validation.config);
-  const depot = lireLeDepot(forge, ARTEFACT_DES_TOKENS, { reglagePlugin });
+  // Un `ucm.config.json` mal écrit refuse la publication, pas l'affichage : les variables se montrent et le dépôt se dit « non lu ».
+  const depot = lireLeDepot(forge, ARTEFACT_DES_TOKENS, { reglagePlugin }).catch((erreur: unknown): EtatDuDepot => {
+    if (erreur instanceof ErreurDeDescription) return { etat: 'non-lu', raison: erreur.message };
+    throw erreur;
+  });
   depot.catch(() => undefined);
   return { instantane, forge, depot };
 }
@@ -1953,9 +1957,10 @@ async function creerRegles(operation: number): Promise<void> {
   const annoncer: Annonce = (etape) => versUi({ type: 'phase', texte: etape, ...provenance });
   try {
     postStatus('loading', 'Création des règles d’usage…', provenance);
-    const composant = getSelectedComponent();
-    const page = figma.currentPage;
-    sujetAffiche ??= { composant: composant.type === 'COMPONENT' ? componentOwner(composant) ?? composant : composant, page };
+    // La carte offre la création pour son sujet : le jeu, même quand le designer a sélectionné une de ses variantes ou un de ses layers.
+    const composant = sujetDeSelection() ?? sujetAffiche?.composant ?? getSelectedComponent();
+    const page = (sujetAffiche?.composant.id === composant.id ? sujetAffiche.page : null) ?? figma.currentPage;
+    sujetAffiche ??= { composant, page };
     annoncer('Lecture de la page…');
     const releve = await avecLaSourceDuDocument((await extractRules(composant, page)).releve);
     const { sources, refus } = await resoudreLesSources(releve);

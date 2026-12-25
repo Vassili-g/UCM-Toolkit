@@ -1716,10 +1716,8 @@ export function ecarterLesEasingsSansCourbe(
     const variable = ctx.variableById.get(id);
     const chemin = ctx.pathById.get(id);
     if (!variable || chemin === undefined) continue;
-    const collection = ctx.collectionById.get(variable.variableCollectionId);
 
-    for (const { modeId, cause } of modes) {
-      const mode = collection?.modes.find((candidat) => candidat.modeId === modeId)?.name ?? '';
+    for (const { mode, cause } of modes) {
       pousserSansNode(warnings, `Variable « ${variable.name} »`, {
         famille: 'fichier',
         manque: manqueDeCourbe(cause, mode),
@@ -2449,17 +2447,17 @@ function sousLeNom(collection: VariableCollection, nom: string): VariableCollect
 }
 
 /**
- * Les variables de library que le fichier publie : celles des libraries cochées que les valeurs exportées atteignent, directement ou
- * par une chaîne qui traverse des variables exclues, de library décochée ou de library cochée. Une library cochée que
- * rien n'atteint ne publie rien. Les collections d'une même `key` se rangent sous le préfixe de la version principale.
+ * Les variables de library que le fichier publie quand les libraries `cochees` le sont : celles que les valeurs exportées et les styles
+ * de la lecture atteignent, directement ou par une chaîne qui traverse des variables exclues, de library décochée ou de library
+ * cochée. Seul calcul, pour le nombre que dit la carte d'une library et pour la publication.
  */
-function bibliothequesAPublier(
+export function variablesDeLibraryAtteintes(
   lecture: LectureDesVariables,
   cochees: ReadonlySet<string>,
-  perimetre: PerimetreDeLExport,
-): BibliothequesPubliees {
+  perimetre: Pick<PerimetreDeLExport, 'collections' | 'variables'>,
+): Set<string> {
   const distantes = lecture.collectionsDistantes.filter((collection) => !estUneExtension(collection) && cochees.has(collection.key));
-  if (distantes.length === 0) return SANS_BIBLIOTHEQUE;
+  if (distantes.length === 0) return new Set();
   const aPublier = new Set(distantes.map(({ id }) => id));
   const racines = new Map(perimetre.collections.map((collection) => [collection.id, collection]));
   const connues = new Map([...lecture.collections, ...lecture.collectionsDistantes].map((collection) => [collection.id, collection]));
@@ -2482,6 +2480,21 @@ function bibliothequesAPublier(
     (_origine, id, variable) => { if (variable && aPublier.has(variable.variableCollectionId)) atteintes.add(id); },
     (variable) => aPublier.has(variable.variableCollectionId),
   );
+  return atteintes;
+}
+
+/**
+ * Les libraries cochées que le fichier publie. Une library cochée que rien n'atteint ne publie rien. Les collections d'une même `key`
+ * se rangent sous le préfixe de la version principale.
+ */
+function bibliothequesAPublier(
+  lecture: LectureDesVariables,
+  cochees: ReadonlySet<string>,
+  perimetre: PerimetreDeLExport,
+): BibliothequesPubliees {
+  const distantes = lecture.collectionsDistantes.filter((collection) => !estUneExtension(collection) && cochees.has(collection.key));
+  if (distantes.length === 0) return SANS_BIBLIOTHEQUE;
+  const atteintes = variablesDeLibraryAtteintes(lecture, cochees, perimetre);
   const publiees = lecture.variablesDistantes.filter(({ id }) => atteintes.has(id));
   const nombreParCollection = new Map<string, number>();
   for (const variable of publiees) nombreParCollection.set(variable.variableCollectionId, (nombreParCollection.get(variable.variableCollectionId) ?? 0) + 1);
@@ -2563,7 +2576,7 @@ const librariesCochees = (choix: EtatDuChoix | undefined): ReadonlySet<string> =
  */
 export function conflitsDePublication(lecture: LectureDesVariables, choix: EtatDuChoix | undefined): ConflitDePublication[] {
   const perimetre = perimetreDeLExport(lecture, choix);
-  const bibliotheques = bibliothequesAPublier(lecture, librariesCochees(choix), perimetre);
+  const bibliotheques = bibliothequesAPublier(stylesChoisis(lecture, choix), librariesCochees(choix), perimetre);
   return conflitsDeLaPublication(localesPubliees(perimetre.collections, perimetre.variables), bibliotheques.parCle);
 }
 

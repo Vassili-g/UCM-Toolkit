@@ -92,8 +92,9 @@ function resumeDesChamps(champs: NonNullable<FeuilleAplatie['c']>[string]): stri
 }
 
 function lireLaValeur(feuille: FeuilleAplatie | undefined, mode: string, champ?: string): ValeurDeChangement | undefined {
-  const couleur = champ === undefined ? feuille?.h?.[mode] : feuille?.c?.[mode]?.[champ]?.h;
-  const texte = champ === undefined ? feuille?.a?.[mode] : feuille?.c?.[mode]?.[champ]?.a;
+  const duChamp = champ === undefined ? undefined : feuille?.c?.[mode]?.[champ] ?? feuille?.r?.[champ];
+  const couleur = champ === undefined ? feuille?.h?.[mode] : duChamp?.h;
+  const texte = champ === undefined ? feuille?.a?.[mode] : duChamp?.a;
   const champs = champ === undefined ? feuille?.c?.[mode] : undefined;
   if (texte === undefined && couleur === undefined && champs) return { texte: resumeDesChamps(champs) };
   if (texte === undefined && couleur === undefined) return undefined;
@@ -106,7 +107,8 @@ function nomDuChamp(champ: string | undefined, type: string | undefined): string
   const noms: Record<string, string> = {
     fontSize: 'taille', lineHeight: 'interligne', letterSpacing: 'espacement des lettres', fontFamily: 'famille de police',
     fontWeight: 'graisse', color: 'couleur', offsetX: 'décalage horizontal', offsetY: 'décalage vertical', blur: 'flou', spread: 'étalement',
-    position: 'position', inset: 'ombre interne',
+    position: 'position', inset: 'ombre interne', textCase: 'casse', textDecoration: 'décoration', leadingTrim: 'rognage vertical',
+    paragraphSpacing: 'espacement des paragraphes', paragraphIndent: 'retrait des paragraphes', fontStyle: 'style de police',
   };
   const segments = champ.split('.');
   const nom = noms[segments.at(-1)!] ?? segments.at(-1)!;

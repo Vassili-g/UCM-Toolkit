@@ -70,6 +70,15 @@ export function textStyle(
   return { id: `style-${name}`, name, type: 'TEXT', boundVariables } as unknown as TextStyle;
 }
 
+/** Un text style inventé, sans variable liée ; `champs` en remplace les champs. */
+export const texteInvente = (champs: Partial<TextStyle> = {}) => ({
+  id: 'style-orbe', key: 'cle-orbe', name: 'Écrans/Corps', description: 'Texte inventé',
+  fontName: { family: 'Orbe', style: 'Regular' }, fontSize: 20,
+  lineHeight: { unit: 'PERCENT', value: 150 }, letterSpacing: { unit: 'PERCENT', value: 0 },
+  textCase: 'ORIGINAL', textDecoration: 'NONE', paragraphSpacing: 0, paragraphIndent: 0,
+  leadingTrim: 'NONE', boundVariables: {}, ...champs,
+} as TextStyle);
+
 /** Une collection dont le mode par défaut est `defaut`, ou le premier mode. */
 export function collection(id: string, name: string, modes: string[], defaut?: string): VariableCollection {
   const modesFigma = modes.map((mode, rang) => ({ modeId: `${id}:${rang}`, name: mode }));

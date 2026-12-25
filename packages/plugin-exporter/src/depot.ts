@@ -102,7 +102,7 @@ export type RepositoryLayout = {
  */
 function withoutExportTimestamp(content: string): string {
   try {
-    const parsed = JSON.parse(content) as { meta?: { exportedAt?: unknown } };
+    const parsed = jsonSansBom(content) as { meta?: { exportedAt?: unknown } };
     if (parsed && typeof parsed === 'object' && parsed.meta && typeof parsed.meta === 'object') {
       delete parsed.meta.exportedAt;
     }
@@ -466,7 +466,7 @@ function refusDeCollision(
   let existant: unknown;
   let candidat: unknown;
   try {
-    existant = JSON.parse(existantBrut);
+    existant = jsonSansBom(existantBrut);
     candidat = JSON.parse(candidatBrut);
   } catch {
     // Un contrat illisible ne dit rien de son identité : c'est le cas
@@ -799,6 +799,7 @@ export async function lireLeDepot(
   try {
     return await lireLeDepotOuLever(forge, artifact, options);
   } catch (erreur) {
+    if (erreur instanceof ErreurDeDescription) throw erreur;
     if (erreur instanceof ErreurDeForge) return { etat: 'non-lu', raison: erreur.message };
     throw erreur;
   }

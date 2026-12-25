@@ -8,7 +8,8 @@ import { phraseDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import { jugerLeDepot } from '../depot';
 import type { EtatDuDepot, LectureDuDepot } from '../depot';
-import { cocherUneLibrary, rapprocherLeChoix } from './choix';
+import { cocherUneLibrary, rapprocherLeChoix, styleChoisi } from './choix';
+import { cheminDuStyle, stylesAConstruire } from './stylesComposes';
 import type { EtatDuChoix } from './choix';
 import { releverLesCollections } from './collections';
 import { TokensExportError, construireLesTokens, construireSansLesPertes, memoireDeLaLecture } from './exportTokens';
@@ -108,9 +109,11 @@ function pointsDanger(sortie: TokensExport): PointACorriger[] {
 }
 
 /** Les points qui refusent la publication au clic : les points `danger`, puis les écarts de la garde avec l'export complet. */
-function bloquantsDeLExport(sortie: TokensExport, complet: TableDeReference): PointACorriger[] {
+function bloquantsDeLExport(sortie: TokensExport, complet: TableDeReference, lecture: LectureDesVariables, choix: EtatDuChoix | undefined): PointACorriger[] {
   const danger = pointsDanger(sortie);
-  const ecarts = garderAvecLaReference(JSON.parse(sortie.content), complet, { modesPerdus: sortie.clesAuxModesPerdus });
+  const stylesEcartes = new Set(stylesAConstruire(lecture).flatMap(([sorte, styles]) => styles
+    .flatMap(({ name }) => styleChoisi(choix, sorte, name) ? [] : [cheminDuStyle(sorte, name)])));
+  const ecarts = garderAvecLaReference(JSON.parse(sortie.content), complet, { modesPerdus: sortie.clesAuxModesPerdus, stylesEcartes });
   return [...danger, ...constatsDeLaGarde(ecarts)];
 }
 
@@ -176,6 +179,6 @@ function calculerLeVerdict(lecture: LectureDesVariables, choix: EtatDuChoix, emp
   if (illisibles.length > 0) return { ok: false, refus: refusDesCibles(illisibles), points: [] };
   // Seul le réglage refusé bloque avec les points de l'export : un token que le kit refuse n'empêche que les fichiers pour le code, et `tokens.json` se publie.
   const sorties = sortiesDuContenu(sortie.content, reglees, undefined, () => releverLesCollections(lecture).collections);
-  const points = [...bloquantsDeLExport(sortie, complet), ...(sorties?.points ?? [])];
+  const points = [...bloquantsDeLExport(sortie, complet, lecture, choix), ...(sorties?.points ?? [])];
   return points.length > 0 ? { ok: false, refus: refusDesPoints(points), points } : { ok: true, contenu: sortie.content, warnings: sortie.warnings };
 }

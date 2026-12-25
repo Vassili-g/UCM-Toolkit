@@ -128,7 +128,8 @@ test('P47 3.6 un style gardé absent est refusé et un dossier décoché reste v
     const filtre = structuredClone(complet);
     delete filtre.styles.typography.atelier.orbe;
     filtre.$extensions['com.ucm.selection'] = { collections: [], libraries: [], styles: [{ sorte: 'typography', exportee: true, dossiers }] };
-    const ecarts = garderLExportFiltre(filtre, complet);
+    const stylesEcartes = new Set(dossiers.length ? ['styles.typography.atelier.orbe'] : []);
+    const ecarts = garderLExportFiltre(filtre, complet, { stylesEcartes });
     assert.equal(ecarts.some((e) => e.genre === 'feuille-absente' && e.chemin === 'styles.typography.atelier.orbe'), dossiers.length === 0);
   }
 });

@@ -881,7 +881,8 @@ finis, et ne borne que les abscisses, à `[0, 1]` : DTCG laisse les ordonnées
 libres, et une courbe à dépassement est valide.
 
 `easingsSansCourbe` (`tokens/mouvement.ts`) relève, avant la construction de
-l'arbre, chaque variable `EASING` qu'un seul de ses modes empêche de publier.
+l'arbre, chaque variable `EASING` qu'un seul de ses modes empêche de publier,
+mode d'une collection étendue compris (« Extension / Mode »).
 Ces variables quittent l'index : elles n'ont pas de feuille, un constat nomme
 chacune et son mode, et un alias qui les vise suit la politique des cibles
 absentes en nommant la variable à corriger.
@@ -1407,6 +1408,9 @@ l'état de chaque fichier et les dépose.
   commit et l'arbre de base. Chaque version fournie doit correspondre au blob
   de ce chemin. Un chemin sans version doit être absent de la base. Un écart
   refuse la publication en nommant le chemin, avant toute création de branche.
+  Un arbre que GitHub dit incomplet (`truncated`) refuse aussi la publication.
+  Un fichier du dépôt qui n'est pas en UTF-8 se range comme un fichier mal
+  écrit (`ErreurDeDescription`), sur les deux forges.
   L'API Git Data crée un arbre depuis `base_tree`, puis un commit dont le parent
   est la tête lue. La branche est créée sur ce commit, puis la pull request est
   ouverte. Un fichier à supprimer porte la version lue et sort de l'arbre par une entrée `sha: null` ;

@@ -4,8 +4,8 @@
  * l'UI.
  */
 import { API_GITHUB } from '@ucm-kit/core/protocoles';
-import { decodeBase64, encodeBase64 } from '../base64';
-import { corpsJsonDeLaReponse, derniereVersionDuFichier, erreurDeBrancheIntrouvable, ErreurDeForge, fetchAvecDelai, testerLeDepotEtSaBranche } from './forge';
+import { encodeBase64 } from '../base64';
+import { corpsJsonDeLaReponse, derniereVersionDuFichier, erreurDeBrancheIntrouvable, ErreurDeForge, fetchAvecDelai, testerLeDepotEtSaBranche, texteDuFichier } from './forge';
 import type { DemandeCreee, DemandeOuverte, EcritureDemandee, FichierListe, FichierLu, Forge, ListeDeFichiers } from './forge';
 import { TERMES_GITHUB } from './termes';
 
@@ -137,7 +137,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
     if (file.encoding === 'none' || typeof file.content !== 'string') {
       throw new ErreurDeForge(`Impossible de lire le fichier ${chemin} sur GitHub.`);
     }
-    return { contenu: decodeBase64(file.content), version: { sha: file.sha } };
+    return { contenu: texteDuFichier(file.content, chemin), version: { sha: file.sha } };
   }
 
   function lireArbre(ref: string) {
@@ -217,6 +217,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
     const commit = await githubRequest<{ tree: { sha: string } }>(`/repos/${repository}/git/commits/${encodeURIComponent(parent)}`);
     if (!commit) throw new ErreurDeForge('GitHub n’a pas fourni le commit de base. Actualisez avant de republier.');
     const arbre = await lireArbre(commit.tree.sha);
+    if (arbre?.truncated === true) throw new ErreurDeForge('GitHub n’a pas rendu tout le contenu du dépôt. Faites vérifier ce dépôt par un développeur.');
     for (const fichier of ecriture.fichiers) {
       const blob = arbre?.tree.find((entree) => entree.path === fichier.chemin);
       if (fichier.version ? blob?.type !== 'blob' || blob.sha !== fichier.version.sha : blob !== undefined) {

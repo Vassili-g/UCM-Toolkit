@@ -6,7 +6,7 @@ import { construireLesTokens, type LectureDesVariables } from '../src/tokens/exp
 import { instantaneDeLaLecture, serialiserLInstantane, rehydraterLInstantane, copierLesStylesDEffet, copierLesStylesDePeinture } from '../src/tokens/instantane';
 import { cocherUneCollection, cocherUneLibrary, rapprocherLeChoix } from '../src/tokens/choix';
 import { releverLesCollections } from '../src/tokens/collections';
-import { alias, collection, collectionDistante, extension, variable, variableDistante, rgba } from './fichierDeVariables';
+import { alias, collection, collectionDistante, extension, variable, variableDistante, rgba, texteInvente as texte } from './fichierDeVariables';
 import { referencesAbsentes, indexerTokensDtcg, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
 import { lectureDuFichier } from './aides/lectureDuFichier';
 import { garderLExportFiltre } from '../src/tokens/garde';
@@ -14,13 +14,6 @@ import { CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
 import { styleADesChampsEnDur, type StyleLocalLu } from '@ucm-kit/core/controles';
 
 const px = (value: number) => ({ value, unit: 'px' });
-const texte = (champs: Partial<TextStyle> = {}) => ({
-  id: 'style-orbe', key: 'cle-orbe', name: 'Écrans/Corps', description: 'Texte inventé',
-  fontName: { family: 'Orbe', style: 'Regular' }, fontSize: 20,
-  lineHeight: { unit: 'PERCENT', value: 150 }, letterSpacing: { unit: 'PERCENT', value: 0 },
-  textCase: 'ORIGINAL', textDecoration: 'NONE', paragraphSpacing: 0, paragraphIndent: 0,
-  leadingTrim: 'NONE', boundVariables: {}, ...champs,
-} as TextStyle);
 const ombre = (champs: Partial<DropShadowEffect | InnerShadowEffect> = {}) => ({
   type: 'DROP_SHADOW', color: rgba(0, 0, 0, 0.3), offset: { x: 1, y: 4 }, radius: 8, spread: 2,
   visible: true, blendMode: 'NORMAL', ...champs,

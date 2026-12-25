@@ -22,8 +22,8 @@ export type GrapheDesVariables = {
   pathById: ReadonlyMap<string, string>;
 };
 
-/** Un mode dont la valeur `EASING` n'a pas de courbe. */
-export type ModeSansCourbe = { modeId: string; cause: CauseSansCourbe };
+/** Un mode dont la valeur `EASING` n'a pas de courbe, nommé pour le designer : « Mode », ou « Extension / Mode » pour une surcharge. */
+export type ModeSansCourbe = { mode: string; cause: CauseSansCourbe };
 
 /**
  * Les variables `EASING` qu'au moins un mode empêche de publier, et les modes
@@ -38,6 +38,8 @@ export type ModeSansCourbe = { modeId: string; cause: CauseSansCourbe };
  */
 export function easingsSansCourbe(graphe: GrapheDesVariables): Map<string, ModeSansCourbe[]> {
   const releve = new Map<string, ModeSansCourbe[]>();
+  const extensions = [...graphe.collectionById.values()].filter((collection) => collection.isExtension === true)
+    .map((collection) => collection as unknown as ExtendedVariableCollection);
 
   for (const id of graphe.pathById.keys()) {
     const variable = graphe.variableById.get(id);
@@ -46,11 +48,17 @@ export function easingsSansCourbe(graphe: GrapheDesVariables): Map<string, ModeS
     if (!collection) continue;
 
     const modes: ModeSansCourbe[] = [];
-    for (const mode of collection.modes) {
-      const valeur = variable.valuesByMode[mode.modeId];
-      if (valeur === undefined || firstVariableAlias(valeur)) continue;
+    const juger = (valeur: VariableValue | undefined, mode: string) => {
+      if (valeur === undefined || firstVariableAlias(valeur)) return;
       const resultat = courbeDeToken(valeur);
-      if ('cause' in resultat) modes.push({ modeId: mode.modeId, cause: resultat.cause });
+      if ('cause' in resultat) modes.push({ mode, cause: resultat.cause });
+    };
+    for (const mode of collection.modes) juger(variable.valuesByMode[mode.modeId], mode.name);
+    // Une surcharge d'extension se publie sur la même feuille : sans courbe, elle l'écarte comme un mode de la collection.
+    for (const extension of extensions) {
+      if (extension.rootVariableCollectionId !== collection.id) continue;
+      const surcharges = extension.variableOverrides[id] ?? {};
+      for (const mode of extension.modes) juger(surcharges[mode.modeId], `${extension.name} / ${mode.name}`);
     }
     if (modes.length > 0) releve.set(id, modes);
   }

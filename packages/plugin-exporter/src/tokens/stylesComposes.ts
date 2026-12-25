@@ -46,6 +46,9 @@ const nombre = (valeur: unknown): valeur is number => typeof valeur === 'number'
 /** Le manque d'un champ en dur en structure libre : la carte de sa sorte de styles le compte en une mention. */
 export const MANQUE_EN_DUR_A_VERIFIER = 'sa valeur est en dur, à vérifier.';
 
+/** Le chemin d'un style dans le fichier de tokens. */
+export const cheminDuStyle = (sorte: string, nom: string): string => joinTokenPath(`${GROUPE_STYLES_TOKENS}/${sorte}`, nom);
+
 export function construireLesStyles(lecture: LectureDesVariables, port: PortDesStyles, warnings: string[]): void {
   type Style = { name: string; description?: string };
   let style: Style;
@@ -91,7 +94,7 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
     const feuille: Feuille = { $type: sorte, $value: valeur };
     if (style.description) feuille.$description = style.description;
     if (Object.keys(extension).length) feuille.$extensions = { [EXTENSION_STYLE_FIGMA]: extension };
-    if (!port.inserer(joinTokenPath(`${GROUPE_STYLES_TOKENS}/${sorte}`, style.name), feuille)) constater('nom',
+    if (!port.inserer(cheminDuStyle(sorte, style.name), feuille)) constater('nom',
       'son chemin normalisé est déjà occupé par un style ou un dossier.',
       'Renommez ce style ou son dossier dans Figma, puis actualisez dans le plugin.');
   };

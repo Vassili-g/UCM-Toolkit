@@ -1559,6 +1559,17 @@ test('une ErreurDeForge garde le dépôt non lu et transmet les collections sans
   assert.equal(h.messages.filter(({ type }) => type === 'collections').length, 1);
   assert.equal(h.messages.some((message) => message.type === 'status' && message.state === 'error'), false);
 });
+
+test('un ucm.config.json mal écrit laisse les tokens affichés et dit le dépôt non lu', async () => {
+  const h = ouvrirModeTokens();
+  h.forge.lireFichier = async (chemin) => chemin === 'ucm.config.json' ? { contenu: '{', version: { commitId: 'c', lastCommitId: 'l' } } : null;
+  await h.envoyer({ type: 'ui-ready' });
+  assert.equal(h.messages.filter(({ type }) => type === 'collections').length, 1);
+  const depot = h.lireModeTokens()?.depot;
+  assert.ok(depot?.etat === 'non-lu');
+  assert.match(depot.raison, /ucm\.config\.json/);
+});
+
 const testsDe = (h: ReturnType<typeof ouvrir>, id: string) => h.messages.flatMap((message) => (
   message.type === 'depot-teste' && message.id === id ? [message] : []
 ));
@@ -2121,6 +2132,45 @@ test('un composant sans règle à rédiger garde le constat de l’absence', asy
 function derniereNote(h: ReturnType<typeof ouvrir>): string | undefined {
   return h.messages.filter((message) => message.type === 'status').at(-1)?.text;
 }
+
+/** La carte montre un jeu dont le designer a sélectionné une variante ou un layer. */
+function ouvrirSurUnJeu() {
+  const h = ouvrir();
+  const jeu: any = { ...selectionDe('jeu'), type: 'COMPONENT_SET', name: 'Button', children: [] as unknown[] };
+  const variante: any = { ...selectionDe('v1', jeu), name: 'Size=Large' };
+  jeu.children.push(variante);
+  h.releve.actuel.conteneurDuComposant = false;
+  const analyses: unknown[] = [];
+  h.exporte.traiter = async (_annoncer: unknown, options: any) => { analyses.push(options?.composant); return resultat('button.contract.json') as any; };
+  return { h, jeu, variante, analyses };
+}
+
+test('une variante sélectionnée : le bloc créé est celui du jeu affiché, à son nom', async () => {
+  const { h, jeu, variante, analyses } = ouvrirSurUnJeu();
+  h.selectionnerNoeuds([variante]);
+  await h.attendreLaSelection();
+  assert.equal(analyses.at(-1), jeu, 'précondition : la carte analyse et affiche le jeu');
+  await h.envoyer({ type: 'creer-regles', operation: 2 });
+  assert.equal(analyses.at(-1), jeu, 'l’analyse de la création porte sur le jeu');
+  const hote = h.appels.cibles[0];
+  assert.ok(hote, 'une cible est posée');
+  assert.equal(hote.composant, jeu, 'la cible de l’hôte est le jeu, pas la variante');
+  assert.equal(hote.modele.nom, 'Button');
+});
+
+test('un layer intérieur sélectionné : la création vise encore le jeu affiché', async () => {
+  const { h, jeu, analyses } = ouvrirSurUnJeu();
+  h.selectionnerNoeuds([jeu]);
+  await h.attendreLaSelection();
+  const calque: any = { ...selectionDe('calque', jeu.children[0]), type: 'FRAME', name: 'Fond' };
+  h.selectionnerNoeuds([calque]);
+  await h.attendreLaSelection();
+  await h.envoyer({ type: 'creer-regles', operation: 3 });
+  const erreurs = h.messages.filter((m: any) => m.type === 'status' && m.state === 'error' && m.operation === 3);
+  assert.deepEqual(erreurs, []);
+  assert.equal(h.appels.cibles[0]?.composant, jeu);
+  assert.equal(analyses.at(-1), jeu);
+});
 
 test('« creer-regles » écrit une fois, et relance le relevé de sélection', async () => {
   const h = ouvrir();

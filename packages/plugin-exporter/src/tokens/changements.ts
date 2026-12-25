@@ -1,7 +1,7 @@
 /** Aplati compact des publications de tokens et comparaison de leurs feuilles, sans lecture de Figma. */
 import {
   EXTENSION_ALIAS_OPACITE_TOKENS, EXTENSION_ID_TOKENS, EXTENSION_MODES_TOKENS,
-  EXTENSION_SELECTION_TOKENS, EXTENSION_SURCHARGES_TOKENS, valeurDuToken,
+  EXTENSION_SELECTION_TOKENS, EXTENSION_STYLE_FIGMA, EXTENSION_SURCHARGES_TOKENS, valeurDuToken,
   type DocumentDeTokens, type SelectionDeTokens, type TokenDeDocument,
 } from '@ucm-kit/core/format';
 import { axesDeTokens, cheminDeReference, indexerTokensDtcg, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
@@ -25,6 +25,11 @@ export interface FeuilleAplatie {
   a?: Record<string, string>;
   /** Champs composés par mode. Absent des aplatis rangés avant P47 3.9. */
   c?: Record<string, Record<string, { v: string; a?: string; h?: string }>>;
+  /**
+   * Les réglages d'un style que `$value` ne porte pas (`com.ucm.figmaStyle` : casse, retrait…), sans mode. Vide pour un style sans
+   * réglage, absent d'un aplati rangé avant ce champ : la comparaison ignore alors les réglages.
+   */
+  r?: NonNullable<FeuilleAplatie['c']>[string];
 }
 
 /** Les feuilles et la sélection du document ; aucune valeur brute n'est conservée. */
@@ -145,16 +150,23 @@ export function aplatirLesTokens(document: DocumentDeTokens): TokensAplatis {
       ...(extensions?.[EXTENSION_SURCHARGES_TOKENS] === undefined ? {} : { e: empreinte(extensions[EXTENSION_SURCHARGES_TOKENS]) }),
       ...(Object.keys(h).length === 0 ? {} : { h }),
       ...(Object.keys(a).length === 0 ? {} : { a }),
-      ...(compose ? { c: Object.fromEntries(Object.entries(valeurs).map(([mode, valeur]) => [mode, champsDuCompose(valeur)])) } : {}),
+      ...(compose ? { c: Object.fromEntries(Object.entries(valeurs).map(([mode, valeur]) => [mode, champsDuCompose(valeur)])), r: champsDuCompose(extensions?.[EXTENSION_STYLE_FIGMA] ?? {}) } : {}),
     });
   }
   const selection = document.$extensions?.[EXTENSION_SELECTION_TOKENS];
   return { f, ...(selection === undefined ? {} : { s: JSON.parse(JSON.stringify(selection)) as SelectionDeTokens }) };
 }
 
+/** Les réglages de style qui diffèrent, ou aucun quand l'un des deux aplatis ne les a pas rangés. */
+function reglagesChanges({ r: avant }: FeuilleAplatie, { r: apres }: FeuilleAplatie): string[] {
+  if (!avant || !apres) return [];
+  return [...new Set([...Object.keys(avant), ...Object.keys(apres)])].filter((champ) => avant[champ]?.v !== apres[champ]?.v);
+}
+
 function ecarts(avant: FeuilleAplatie, apres: FeuilleAplatie): { modifiee: boolean; mode?: string } {
   const modes = [...new Set([...Object.keys(avant.v), ...Object.keys(apres.v)])].filter((mode) => avant.v[mode] !== apres.v[mode]);
-  const autres = avant.t !== apres.t || avant.o !== apres.o || avant.d !== apres.d || avant.e !== apres.e;
+  const autres = avant.t !== apres.t || avant.o !== apres.o || avant.d !== apres.d || avant.e !== apres.e
+    || reglagesChanges(avant, apres).length > 0;
   return {
     modifiee: autres || modes.length > 0,
     ...(!autres && modes.length === 1 && modes[0] !== '' ? { mode: modes[0] } : {}),
@@ -187,16 +199,21 @@ export function comparerLesTokens(ancien: TokensAplatis, nouveau: TokensAplatis)
           }
         }
       }
+      // `$value` et les réglages portent tous deux l'interligne et l'espacement des lettres : une ligne suffit.
+      for (const champ of reglagesChanges(avant, apres)) {
+        if (!lignes.some((ligne) => ligne.champ === champ)) lignes.push({ nature: 'modifiee', avant, apres, champ });
+      }
       changements.push(...(lignes.length ? lignes : [{ nature: 'modifiee' as const, avant, apres, ...changement }]));
     }
   }
   const selection = nouveau.s;
-  const exclues = selection ? [...selection.collections, ...selection.libraries]
-    .filter(({ exportee }) => !exportee).map(({ prefixe }) => prefixe).sort((a, b) => b.length - a.length) : [];
+  // Le préfixe le plus long l'emporte parmi toutes les entrées, cochées ou non, comme pour la garde et les groupes de la liste.
+  const entrees = selection ? [...selection.collections, ...selection.libraries].sort((a, b) => b.prefixe.length - a.prefixe.length) : [];
   const nombres = new Map<string, number>();
   for (const avant of restantes) {
-    const prefixe = exclues.find((exclue) => avant.p.startsWith(`${exclue}.`));
-    if (prefixe === undefined) changements.push({ nature: 'retiree', avant });
+    const entree = entrees.find(({ prefixe }) => avant.p.startsWith(`${prefixe}.`));
+    const prefixe = entree?.prefixe;
+    if (prefixe === undefined || entree?.exportee) changements.push({ nature: 'retiree', avant });
     else nombres.set(prefixe, (nombres.get(prefixe) ?? 0) + 1);
   }
   for (const [prefixe, nombre] of nombres) changements.push({ nature: 'collection-exclue', prefixe, nombre });

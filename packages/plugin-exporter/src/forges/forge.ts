@@ -5,6 +5,7 @@
  * Ce qui ne dépend d'aucune forge vit dans `depot.ts`. Un adaptateur ne décide
  * ni du chemin, ni de l'immobilité, ni de la collision : il transporte.
  */
+import { decodeBase64 } from '../base64';
 import type { TermesDeForge } from './termes';
 
 export type { TermesDeForge } from './termes';
@@ -84,6 +85,16 @@ export class ErreurDeDescription extends ErreurDeForge {
   constructor(message: string) {
     super(message);
     this.name = 'ErreurDeDescription';
+  }
+}
+
+/** Le texte d'un fichier du dépôt. Un fichier qui n'est pas en UTF-8 se range comme un fichier mal écrit, jamais comme une panne de la forge. */
+export function texteDuFichier(base64: string, chemin: string): string {
+  try {
+    return decodeBase64(base64);
+  } catch (erreur) {
+    if (!(erreur instanceof URIError)) throw erreur;
+    throw new ErreurDeDescription(`Le fichier ${chemin} du dépôt n'est pas encodé en UTF-8. Un développeur doit corriger ce fichier.`);
   }
 }
 

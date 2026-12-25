@@ -7,8 +7,7 @@
  * seul segment d'URL : GitLab les lit encodés en entier, barres comprises.
  */
 import { API_GITLAB } from '@ucm-kit/core/protocoles';
-import { decodeBase64 } from '../base64';
-import { corpsJsonDeLaReponse, derniereVersionDuFichier, erreurDeBrancheIntrouvable, ErreurDeForge, fetchAvecDelai, testerLeDepotEtSaBranche } from './forge';
+import { corpsJsonDeLaReponse, derniereVersionDuFichier, erreurDeBrancheIntrouvable, ErreurDeForge, fetchAvecDelai, testerLeDepotEtSaBranche, texteDuFichier } from './forge';
 import type { DemandeCreee, DemandeOuverte, EcritureDemandee, FichierListe, FichierLu, Forge, ListeDeFichiers } from './forge';
 import type { ConfigurationDeForge } from './github';
 import { TERMES_GITLAB } from './termes';
@@ -109,7 +108,7 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
     // Un fichier vide rend `content: ""` : il existe, et se lit vide.
     if (typeof fichier?.content !== 'string') return null;
     return {
-      contenu: decodeBase64(fichier.content),
+      contenu: texteDuFichier(fichier.content, chemin),
       version: { commitId: fichier.commit_id, lastCommitId: fichier.last_commit_id },
     };
   }

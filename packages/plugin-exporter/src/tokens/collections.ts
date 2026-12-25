@@ -4,7 +4,7 @@ import { indexVariables } from 'ucm-plugin-socle/src/composant/variables';
 import { cleDeBibliotheque } from 'ucm-plugin-socle/src/identifiantsDeLibrary';
 import {
   aliasCites, axesDesCollections, commeExtension, ecarterLesEasingsSansCourbe,
-  estUneExtension, parcourirLesChaines, releverLesAliasesManquants, versionPrincipale,
+  estUneExtension, parcourirLesChaines, releverLesAliasesManquants, variablesDeLibraryAtteintes, versionPrincipale,
 } from './exportTokens';
 import type { LectureDesVariables } from './exportTokens';
 import { releverLesStyles, type StylesReleves } from './choix';
@@ -63,11 +63,11 @@ export type ReleveDesCollections = {
  * La version qui porte le plus de variables atteintes donne le nom et les
  * modes ; le compte les additionne.
  */
-function librariesParCle(lecture: LectureDesVariables, atteintes: ReadonlySet<string>): ReleveDesCollections['libraries'] {
+function librariesParCle(lecture: LectureDesVariables, atteintesDe: (cle: string) => ReadonlySet<string>): ReleveDesCollections['libraries'] {
   const parCle = new Map<string, { collection: VariableCollection; atteintes: number }[]>();
   for (const collection of lecture.collectionsDistantes) {
     if (estUneExtension(collection)) continue;
-    const nombre = lecture.variablesDistantes.filter((variable) => variable.variableCollectionId === collection.id && atteintes.has(variable.id)).length;
+    const nombre = lecture.variablesDistantes.filter((variable) => variable.variableCollectionId === collection.id && atteintesDe(collection.key).has(variable.id)).length;
     const versions = parCle.get(collection.key) ?? [];
     versions.push({ collection, atteintes: nombre });
     parCle.set(collection.key, versions);
@@ -123,6 +123,14 @@ export function collectionsRacines(lecture: LectureDesVariables): VariableCollec
 export function releverLesCollections(
   lecture: LectureDesVariables,
   variablesExportees: ReadonlySet<string> = new Set(lecture.variables.map(({ id }) => id)),
+  choisis: {
+    /** Les collections locales avec leurs seuls modes publiés : un mode exclu n'ouvre aucune chaîne. */
+    readonly collections?: VariableCollection[];
+    /** La lecture réduite aux styles choisis. */
+    readonly styles?: LectureDesVariables;
+    /** Les `key` des libraries cochées. Le nombre d'une library décochée est celui qu'elle publierait, toutes les libraries cochées. */
+    readonly cochees?: ReadonlySet<string>;
+  } = {},
 ): ReleveDesCollections {
   const locales = collectionsRacines(lecture);
   const etendues = lecture.collections.filter(estUneExtension).map(commeExtension);
@@ -149,7 +157,13 @@ export function releverLesCollections(
     constats.push({ genre: 'alias-sans-cible', cibleId: cible, bloquant: false, variables: [origineDe(variable)] });
   }
 
-  const atteintes = new Set<string>();
+  const collectionsPubliees = choisis.collections ?? lecture.collections;
+  const perimetre = { collections: collectionsPubliees, variables: lecture.variables.filter(({ id }) => variablesExportees.has(id)) };
+  const lesStyles = choisis.styles ?? lecture;
+  const cochees = choisis.cochees ?? new Set<string>();
+  const atteintes = variablesDeLibraryAtteintes(lesStyles, cochees, perimetre);
+  const toutes = new Set(lecture.collectionsDistantes.map(({ key }) => key));
+  const atteintesSiCochees = [...toutes].every((cle) => cochees.has(cle)) ? atteintes : variablesDeLibraryAtteintes(lesStyles, toutes, perimetre);
   const blocages = new Map<string, ConstatDeCollection>();
   const bloquer = (genre: ConstatDeCollection['genre'], cibleId: string, origine: Variable) => {
     const cle = `${genre}\u0000${cibleId}`;
@@ -161,12 +175,12 @@ export function releverLesCollections(
     if (!constat.variables.some(({ id }) => id === origine.id)) constat.variables.push(origineDe(origine));
   };
 
-  parcourirLesChaines(origines, { racines: collections, connues: collections, variables, axes }, (origine, id, variable) => {
+  const racines = new Map(collectionsPubliees.map((collection) => [collection.id, collection]));
+  parcourirLesChaines(origines, { racines, connues: collections, variables, axes }, (origine, id, variable) => {
     if (!variable) {
       if (cleDeBibliotheque(id) !== null) bloquer('variable-de-library-illisible', id, origine);
       return;
     }
-    if (distantes.has(id)) atteintes.add(id);
     if (!collections.has(variable.variableCollectionId) && distantes.has(id)) bloquer('collection-de-library-illisible', variable.variableCollectionId, origine);
   });
 
@@ -215,7 +229,7 @@ export function releverLesCollections(
         dossiers: [...dossiers.values()],
       };
     }),
-    libraries: librariesParCle(lecture, atteintes),
+    libraries: librariesParCle(lecture, (cle) => (cochees.has(cle) ? atteintes : atteintesSiCochees)),
     ...(styles.length ? { styles } : {}),
     constats: [...constats, ...blocages.values()],
   };

@@ -20,8 +20,12 @@ export type VueDuChoix = {
 };
 
 export function vueDuChoix(lecture: LectureDesVariables, choix: EtatDuChoix): VueDuChoix {
-  const exportees = new Set(perimetreDeLExport(lecture, choix).variables.map(({ id }) => id));
-  const releve = releverLesCollections(lecture, exportees);
+  const perimetre = perimetreDeLExport(lecture, choix);
+  const releve = releverLesCollections(lecture, new Set(perimetre.variables.map(({ id }) => id)), {
+    collections: perimetre.collections,
+    styles: stylesChoisis(lecture, choix),
+    cochees: new Set(choix.libraries.filter(({ exportee }) => exportee).map(({ key }) => key)),
+  });
   return {
     ...(choix.styles?.length ? { styles: dependancesDesStyles(lecture, choix) } : {}),
     libraries: releve.libraries.map(({ key, nombreDeVariables }) => ({ key, nombreDeVariables })),
