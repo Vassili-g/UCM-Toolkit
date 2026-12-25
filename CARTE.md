@@ -152,6 +152,7 @@ Les tests du monorepo lui-même.
 - corpusUcm.test.ts : noms, registres et empreintes du corpus UCM suivent leurs sources
 - manifestsDesPlugins.test.ts : chaque plugin a son propre `id` de manifest
 - nomsDePalettes.test.ts : aller-retour : Nomenclature renomme les palettes que Palettes a écrites, et le plan de Palettes ne renomme plus rien
+- memesNomsQuArchitect.test.ts : Palettes et Architect donnent les mêmes noms, que le fichier déclare la structure UCM, une structure libre ou rien
 - guideDuKitDeRegles.test.ts : guide du kit de règles cite les maîtres, calques, sections et marqueur de la grammaire du kit
 - axesDeModes.test.ts : le socle et l'exporteur appellent `deciderAxesDesCollections` du kit et retiennent les mêmes axes de modes, avant et après un renommage de collection
 - opaciteDeFigma.test.ts : une opacité de variable lue dans Figma se borne à [0, 100] chez l'Exporter, le socle, Architect et le catalogue du kit, et reste stricte dans un `tokens.json` versionné

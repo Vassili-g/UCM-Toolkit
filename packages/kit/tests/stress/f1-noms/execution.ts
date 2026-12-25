@@ -28,7 +28,7 @@ const VIDE: DejaJuge = { distincts: [], plusTard: [], voulus: [], collectionsGar
 const SEUIL_DE_LA_SESSION = 2;
 const MAXIMUM_DE_LA_SESSION = 10;
 
-export const REGLES_FIXES = lireReglesDeNommage([['ecriture', JSON.stringify({ version: 1, groupes: { casse: 'minuscules', separateur: 'tiret' }, variables: { casse: 'minuscules', separateur: 'tiret' } })]])!;
+export const REGLES_FIXES = lireReglesDeNommage([['architecture', JSON.stringify({ version: 1, ucm: true })], ['ecriture', JSON.stringify({ version: 1, groupes: { casse: 'minuscules', separateur: 'tiret' }, variables: { casse: 'minuscules', separateur: 'tiret' } })]])!;
 /** Sans écriture rangée, le calcul prend la convention dominante du fichier : A-09 (E-17) ne s'exerce que par ce choix. */
 export const REGLES_DETECTEES: ReglesPourLeCalcul = { vocabulaire: { personnalises: [], ecartsUcm: [] }, ordinaires: [], collectionsExclues: [] };
 const STRATES_A_ECRITURE_DETECTEE = new Set(['S8', 'S9']);

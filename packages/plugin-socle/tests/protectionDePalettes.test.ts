@@ -172,7 +172,7 @@ test('estProtegee avec palettesLibres est vrai si et seulement si causeDeProtect
 });
 
 test('libres, les variables de Palettes et leurs dossiers suivent les règles ; sinon leurs dossiers gardent leur nom', () => {
-  const regles = lireReglesDeNommage([['ecriture', ECRITURE]])!;
+  const regles = lireReglesDeNommage([['architecture', JSON.stringify({ version: 1, ucm: true })], ['ecriture', ECRITURE]])!;
   const inventaire = inventaireDeLectures(collections, variables, lecteur('courante'));
   const noms = (palettesLibres: boolean): Map<string, string> => {
     const { resultat } = nomsSelonLesReglesSync(inventaire, regles, idsNonRenommables(inventaire, [], { palettesLibres }));

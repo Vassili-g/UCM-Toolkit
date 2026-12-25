@@ -49,14 +49,14 @@ import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois'
 import { ajouterUneException, ajouterUneExceptionDeJeu, constatPorteUneProposition, corrigerLaQuestionDAlias, corrigerLaQuestionDeDossier, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, corrigerLaQuestionDeStyle, estUnEcartGarde, GENRE_HORS_DU_GROUPE, signalerLesContrastes, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition } from '@ucm-kit/core/controles';
 import type { CatalogueDeReference, ChoixDePaire, ChoixDesJeux, Constat, Correction, ExceptionDeJeu, ExceptionDeStyle, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
-import { ESPACE_ARCHITECT, architectureDuDocument, jugeeCommeUcm } from '@ucm-kit/core/referentiel';
+import { ESPACE_ARCHITECT, architectureDuDocument, jugeeCommeUcm, type VocabulaireDuFichier } from '@ucm-kit/core/referentiel';
 
 import { catalogueDuFichier, fondDeLaPageDuThemeClair } from '../catalogue';
 import { lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDesJeux, rangerLesChoixDePaires } from '../ecriture/configuration';
 import { GENRES_GARDES_TELS_QUELS, cleDUnRoleIgnore, ignorerUnConstat, ignorerUnRole, nePlusIgnorer, retablirUnRole, rolesIgnoresDe, separerLesIgnores, type ResultatDIgnorer } from '../ecriture/ignores';
 import { lireLesGardes, lireLesIgnores, lireLesNotesDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { ecrireLaStructure, estUneLiaisonDeStyle, fusionnerLesVariables, type DemandeDeFusion, type ResultatDEcritureDeStructure, type ResultatDeFusion } from '../ecriture/structure';
-import { compterLesAppelsDuPort, idsDesLocales, lireLesVariables, mesurerUnePhaseDeTokens, type AppelsDePhase } from '../lecture';
+import { compterLesAppelsDuPort, idsDesLocales, lireLeVocabulaire, lireLesVariables, mesurerUnePhaseDeTokens, type AppelsDePhase } from '../lecture';
 import { lireLesStylesLocaux, type PortDesStyles } from '../lectureDesStyles';
 import type { DemandeDeStructure, EchecDeLecture, IgnoresDeStructure } from '../messages/structure';
 import { creerControlesDistants, type ControlesDistants } from '../nomenclature/controlesDistants';
@@ -99,8 +99,11 @@ export interface Acces {
    * `lire-structure`, que l'interface envoie après le relevé : le catalogue peut venir de l'acquisition du relevé, sinon Figma est lu.
    */
   catalogue(contexte: Contexte, appels?: AppelsDePhase, depuisLeReleve?: boolean): Promise<CatalogueDeReference | null>;
-  /** L'écriture choisie dans Nomenclature, `null` tant qu'elle n'y est pas rangée, et les clés d'Ignorer du fichier. */
-  reglages(contexte: Contexte): Promise<{ readonly ecriture: EcritureChoisie | null; readonly cles: readonly string[] }>;
+  /**
+   * L'écriture choisie dans Nomenclature, `null` tant qu'elle n'y est pas rangée, le vocabulaire que Nomenclature a rangé, absent sans
+   * règle, et les clés d'Ignorer du fichier.
+   */
+  reglages(contexte: Contexte): Promise<{ readonly ecriture: EcritureChoisie | null; readonly vocabulaire?: VocabulaireDuFichier; readonly cles: readonly string[] }>;
   /** `nomsLus` : le nom que l'analyse a lu sur la variable de chaque correction, par identifiant ; l'écriture saute celle dont la variable a été renommée. */
   ecrire(corrections: readonly Correction[], nomsLus?: ReadonlyMap<string, string>): Promise<ResultatDEcritureDeStructure>;
   rangement(contexte: Contexte): RangementDeStructure;
@@ -167,7 +170,8 @@ export const ACCES_DE_FIGMA: Acces = {
   async reglages({ figma }) {
     const texte = figma.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ECRITURE);
     const brut = texte ? lireEntree(texte) : undefined;
-    return { ecriture: (brut && lireEcriture(brut)) || null, cles: lireLesIgnores(figma) };
+    const vocabulaire = lireLeVocabulaire(figma.root);
+    return { ecriture: (brut && lireEcriture(brut)) || null, ...(vocabulaire ? { vocabulaire } : {}), cles: lireLesIgnores(figma) };
   },
   ecrire: (corrections, nomsLus) => ecrireLaStructure(corrections, { nomsLus }),
   fusionner: (demande) => fusionnerLesVariables(demande),
@@ -226,6 +230,7 @@ async function lire(numero: number, acces: Acces, contexte: Contexte, depuisLeRe
 interface LectureGardee {
   readonly catalogue: CatalogueDeReference;
   readonly ecriture: EcritureChoisie | null;
+  readonly vocabulaire?: VocabulaireDuFichier;
   /** Les rôles ignorés pour lesquels `tous` a été calculé. */
   readonly roles: readonly VariableDuTheme[];
   /** Les constats des deux contrôles avant `separerLesIgnores`, sans doublon. */
@@ -274,12 +279,12 @@ export function oublierLaLectureGardee(): void {
 let numeroDeLecture = 0;
 
 /**
- * Les constats des deux contrôles du kit sur le catalogue, pour les rôles ignorés et l'écriture donnés. Le Worker de l'interface les
+ * Les constats des deux contrôles du kit sur le catalogue, pour les rôles ignorés et les réglages de Nomenclature donnés. Le Worker de l'interface les
  * mène ; l'envoi part avant le premier `await`. Le port note `controler-le-catalogue` et `controler-l-integrite` avec leur voie.
  */
-async function controler(numero: number, acces: Acces, contexte: Contexte, catalogue: CatalogueDeReference, ecriture: EcritureChoisie | null, roles: readonly VariableDuTheme[]): Promise<Constat[]> {
+async function controler(numero: number, acces: Acces, contexte: Contexte, catalogue: CatalogueDeReference, { ecriture, vocabulaire }: Awaited<ReturnType<Acces['reglages']>>, roles: readonly VariableDuTheme[]): Promise<Constat[]> {
   const controles = acces.controles?.(contexte) ?? creerControlesDistants({ port: null });
-  const { constats } = await controles.controler(numero, { catalogue, ecriture, roles });
+  const { constats } = await controles.controler(numero, { catalogue, ecriture, ...(vocabulaire ? { vocabulaire } : {}), roles });
   return sansDoublon([...constats.catalogue, ...constats.integrite]);
 }
 
@@ -388,12 +393,12 @@ async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte,
   try { reglages = await acces.reglages(contexte); } catch { lus = false; /* sans réglages : aucune création, aucun constat écarté */ }
   const roles = rolesIgnoresDe(reglages.cles);
   const pageDifferente = laPageDiffere(acces, contexte, catalogue);
-  const controles = await controler(numero, acces, contexte, catalogue, reglages.ecriture, roles);
+  const controles = await controler(numero, acces, contexte, catalogue, reglages, roles);
   const styles = await constatsDesStyles(acces, contexte, catalogue);
   const tous = [...controles, ...styles];
   // Une lecture plus récente a commencé pendant les contrôles : elle répond, celle-ci ne touche ni aux corrections retenues ni à la lecture gardée.
   if (lecture !== numeroDeLecture) return;
-  if (lus && !cataloguesAvecUnRefus.has(catalogue) && reper === reperDesLectures()) gardee = { catalogue, ecriture: reglages.ecriture, roles, tous, styles, reper, pageDifferente };
+  if (lus && !cataloguesAvecUnRefus.has(catalogue) && reper === reperDesLectures()) gardee = { catalogue, ecriture: reglages.ecriture, vocabulaire: reglages.vocabulaire, roles, tous, styles, reper, pageDifferente };
   rendre(numero, contexte, catalogue, tous, reglages.cles, roles, echec, pageDifferente);
 }
 
@@ -413,10 +418,10 @@ async function refiltrerLaLectureGardee(numero: number, acces: Acces, contexte: 
   await mesurerUnePhaseDeTokens('lire-structure', async () => {
     const roles = rolesIgnoresDe(reglages.cles);
     // Les rôles ignorés (ou l'écriture choisie) ont changé : C82 se recalcule sur le catalogue gardé. Sinon les constats sont ceux de la lecture.
-    const memeSource = roles.join('|') === garde.roles.join('|') && JSON.stringify(reglages.ecriture) === JSON.stringify(garde.ecriture);
-    const tous = memeSource ? garde.tous : [...(await controler(numero, acces, contexte, garde.catalogue, reglages.ecriture, roles)), ...garde.styles];
+    const memeSource = roles.join('|') === garde.roles.join('|') && JSON.stringify([reglages.ecriture, reglages.vocabulaire]) === JSON.stringify([garde.ecriture, garde.vocabulaire]);
+    const tous = memeSource ? garde.tous : [...(await controler(numero, acces, contexte, garde.catalogue, reglages, roles)), ...garde.styles];
     if (lecture !== numeroDeLecture || garde.reper !== reperDesLectures()) { sansEnvoi = true; return; }
-    if (!memeSource) gardee = { ...garde, ecriture: reglages.ecriture, roles, tous };
+    if (!memeSource) gardee = { ...garde, ecriture: reglages.ecriture, vocabulaire: reglages.vocabulaire, roles, tous };
     rendre(numero, contexte, garde.catalogue, tous, reglages.cles, roles, undefined, garde.pageDifferente);
   });
   return !sansEnvoi;

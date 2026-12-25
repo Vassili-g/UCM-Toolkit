@@ -7,7 +7,7 @@ import { classerLaDonnee } from './donnee.js';
 
 export const CLE_DU_SCEAU = CLES_D_ARCHITECT.sceauValidation;
 export const VERSION_DU_SCEAU = 1;
-export const VERSION_DE_L_EMPREINTE = 2;
+export const VERSION_DE_L_EMPREINTE = 3;
 export const VERSION_DU_MOTEUR_DE_VALIDATION = 1;
 
 export interface SceauDeValidation {

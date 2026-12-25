@@ -4,6 +4,7 @@ import { reconnaitreLeChemin } from '../referentiel/grammaire.js';
 import { assembler, decouperSegment, motsAvecCasse } from '../referentiel/ecriture-des-mots.js';
 import { formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
 import { commencerLexique } from '../referentiel/lexique.js';
+import type { VocabulaireDuFichier } from '../referentiel/harmonisation.js';
 import { indexerVocabulaire } from '../referentiel/vocabulaire-du-fichier.js';
 import { detecterLesQuestions } from '../referentiel/questions.js';
 import { REGISTRE_COTES, REGISTRES } from '../referentiel/vocabulaire.js';
@@ -34,7 +35,19 @@ function admisParLesScopes(terme: string, segment: string, scopes: readonly stri
   return scopes.some((scope) => familles[scope].some((base) => terme === `${base}${cote ? `-${cote}` : ''}`));
 }
 
-function motsDejaQuestionnes(catalogue: CatalogueDeReference): Set<string> {
+/** Un fichier sans règle de vocabulaire, ou dont le lecteur ne les connaît pas (`tokens.json`). */
+const SANS_REGLE: VocabulaireDuFichier = { personnalises: [], ecartsUcm: [] };
+
+const memesMots = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((mot, rang) => mot.toLowerCase() === b[rang].toLowerCase());
+
+/** Vrai quand un terme personnalisé du fichier décide de l'écriture du segment : il le garde ou Nomenclature le remplace. */
+function decideParLeFichier(segment: string, { personnalises }: VocabulaireDuFichier): boolean {
+  if (personnalises.length === 0) return false;
+  const mots = decouperSegment(segment);
+  return personnalises.some(({ terme, remplace }) => memesMots(terme, mots) || remplace.some((source) => memesMots(source, mots)));
+}
+
+function motsDejaQuestionnes(catalogue: CatalogueDeReference, vocabulaire: VocabulaireDuFichier): Set<string> {
   const preparation = commencerLexique();
   preparation.ajouter(catalogue.variables.filter(({ distante, etat }) => !distante && etat === 'presente').map(({ cle, nom, collection }) => ({
     id: cle, nom, portee: collection, categorie: 'variables' as const,
@@ -42,12 +55,12 @@ function motsDejaQuestionnes(catalogue: CatalogueDeReference): Set<string> {
   const calcul = preparation.terminer();
   let etape = calcul.next();
   while (!etape.done) etape = calcul.next();
-  const index = indexerVocabulaire({ personnalises: [], ecartsUcm: [] }).index;
+  const index = indexerVocabulaire(vocabulaire).index;
   return new Set(detecterLesQuestions(etape.value, index, { distincts: [], plusTard: [], voulus: [], collectionsGardees: [] }, { seuil: 0, maximum: Infinity })
     .questions.flatMap((question) => question.type === 'ecriture-du-terme' ? [question.terme.mot] : []));
 }
 
-function nomsCandidats(collection: Collection, segments: readonly string[], rang: number, contexte: ContexteDuChemin): { termes: string[]; tolere: boolean } {
+function nomsCandidats(collection: Collection, segments: readonly string[], rang: number, contexte: ContexteDuChemin, ecartes: ReadonlySet<string>): { termes: string[]; tolere: boolean } {
   const lecture = reconnaitreLeChemin(collection, segments, contexte);
   if (!lecture.conforme && lecture.raison === 'ambigu') return { termes: [], tolere: false };
   const registres = [...new Set(FORMES_DES_CHEMINS[collection].flatMap(({ positions }) => positions.map(({ registre }) => registre)))];
@@ -70,6 +83,7 @@ function nomsCandidats(collection: Collection, segments: readonly string[], rang
     // Une écriture seulement lue (`base`) n'est pas une forme à renommer ; un terme connu d'un registre n'est pas un mot inconnu d'un autre.
     if ((connu?.terme || reconnuDansLaCollection) && !terme) continue;
     for (const candidat of terme ? [terme] : registre.extensible ? [] : registre.termes) {
+      if (ecartes.has(candidat.id.toLowerCase())) continue;
       const valide = termeValideALaPosition(candidat, segments, rang);
       const essai = segments.map((segment, i) => i === rang ? valide : segment);
       const reconnu = reconnaitreLeChemin(collection, essai, contexte);
@@ -80,8 +94,12 @@ function nomsCandidats(collection: Collection, segments: readonly string[], rang
   return { termes: [...new Set(toleres.length ? toleres : inconnus)], tolere: toleres.length > 0 };
 }
 
-/** Les variables distantes restent signalées sans proposition ; les fautes et mots collés restent à Nomenclature. */
-export function controlerLeVocabulaireDuCatalogue(catalogue: CatalogueDeReference): Constat[] {
+/**
+ * Les variables distantes restent signalées sans proposition ; les fautes et mots collés restent à Nomenclature. `vocabulaire` porte les
+ * règles du fichier : un terme UCM écarté n'est jamais proposé, et un segment qu'un terme personnalisé décide reste à Nomenclature.
+ */
+export function controlerLeVocabulaireDuCatalogue(catalogue: CatalogueDeReference, vocabulaire: VocabulaireDuFichier = SANS_REGLE): Constat[] {
+  const ecartes = new Set(vocabulaire.ecartsUcm.map((id) => id.toLowerCase()));
   const constats: Constat[] = [];
   let questionnes: Set<string> | undefined;
   for (const variable of catalogue.variables) {
@@ -90,10 +108,10 @@ export function controlerLeVocabulaireDuCatalogue(catalogue: CatalogueDeReferenc
     const segments = cheminDansLaCollection(variable, catalogue);
     const contexte: ContexteDuChemin = { themes: collection.modes.some(({ nom }) => modeDuThemeReconnu(nom) !== undefined) ? 'modes' : 'chemin' };
     for (const [rang, segment] of segments.entries()) {
-      const { termes, tolere } = nomsCandidats(collection.role, segments, rang, contexte);
-      if (termes.length === 0) continue;
+      const { termes, tolere } = nomsCandidats(collection.role, segments, rang, contexte, ecartes);
+      if (termes.length === 0 || decideParLeFichier(segment, vocabulaire)) continue;
       if (!tolere) {
-        questionnes ??= motsDejaQuestionnes(catalogue);
+        questionnes ??= motsDejaQuestionnes(catalogue, vocabulaire);
         const mots = questionnes;
         if ([formeReconnue(segment), ...decouperSegment(segment).map((mot) => mot.toLowerCase())].some((mot) => mots.has(mot))) continue;
       }

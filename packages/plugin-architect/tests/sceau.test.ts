@@ -69,7 +69,7 @@ test('(1) une analyse sans constat ouvert pose le sceau sur le jeu de variants, 
   assert.equal(lu.etat, 'courant');
   if (lu.etat !== 'courant') return;
   assert.equal(lu.sceau.empreinte, await empreinteDuJeu(baliseAction()));
-  assert.equal(lu.sceau.empreinteVersion, 2);
+  assert.equal(lu.sceau.empreinteVersion, 3);
   assert.equal(lu.sceau.empreinteVersion, VERSION_DE_L_EMPREINTE);
   assert.deepEqual(lu.sceau.ignores, [...ignores].sort());
   assert.equal(fichier.demandes[0], calqueDe(baliseAction(), 'jeu').id, 'le sceau se pose sur le jeu, pas sur un variant');
@@ -304,7 +304,7 @@ test('(6.3, c) un sceau d’une autre version d’empreinte est remplacé', asyn
   const lu = lireLeSceau(fichier.sceau());
   assert.equal(lu.etat, 'courant');
   if (lu.etat !== 'courant') return;
-  assert.equal(lu.sceau.empreinteVersion, 2);
+  assert.equal(lu.sceau.empreinteVersion, 3);
   assert.equal(lu.sceau.empreinte, await empreinteDuJeu(doc));
   assert.deepEqual(fichier.journal, [ADRESSE]);
 });

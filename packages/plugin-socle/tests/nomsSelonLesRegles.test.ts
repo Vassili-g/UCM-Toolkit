@@ -31,7 +31,7 @@ function fichier(): VariableLue[] {
 
 const aucunAlias = { cibleAlias: () => undefined, protegee: () => false, palette: () => undefined };
 const ECRITURE = JSON.stringify({ version: 1, groupes: { casse: 'PascalCase', separateur: 'camelCase' }, variables: { casse: 'minuscules', separateur: 'tiret' } });
-const regles = () => lireReglesDeNommage([['ecriture', ECRITURE]])!;
+const regles = () => lireReglesDeNommage([['architecture', JSON.stringify({ version: 1, ucm: true })], ['ecriture', ECRITURE]])!;
 
 /** Calcule sur les noms courants, puis renomme les variables par les renommages rendus. */
 function passer(variables: VariableLue[], nonRenommables: (inventaire: Inventaire) => string[] = () => []) {
@@ -76,7 +76,7 @@ test('un nom non renommable fige les dossiers qui le portent et rien d’autre',
 
 test('une collection exclue n’est ni lue ni renommée', () => {
   const variables = fichier();
-  const exclue = lireReglesDeNommage([['ecriture', ECRITURE], ['exclues', JSON.stringify({ version: 1, ids: ['c1'] })]])!;
+  const exclue = lireReglesDeNommage([['architecture', JSON.stringify({ version: 1, ucm: true })], ['ecriture', ECRITURE], ['exclues', JSON.stringify({ version: 1, ids: ['c1'] })]])!;
   const inventaire = inventaireDeLectures(collections, variables, aucunAlias);
   const { resultat } = nomsSelonLesReglesSync(inventaire, exclue, idsNonRenommables(inventaire, exclue.collectionsExclues));
   const touches = new Set(resultat.renommages.map((renommage) => renommage.portee));
@@ -96,7 +96,7 @@ test('le générateur mené à la main rend le résultat de la version synchrone
 test('le contrôle des chemins publiés retire un renommage qui ferait disparaître un token', () => {
   // `bg/primary` deviendrait `background/primary`, le chemin de `Background/primary`, qui garde son nom.
   const variables = [variable('c2', 'bg/primary'), variable('c2', 'Background/primary')];
-  const minuscules = lireReglesDeNommage([['ecriture', JSON.stringify({ version: 1, groupes: { casse: 'minuscules', separateur: 'tiret' }, variables: { casse: 'minuscules', separateur: 'tiret' } })]])!;
+  const minuscules = lireReglesDeNommage([['architecture', JSON.stringify({ version: 1, ucm: true })], ['ecriture', JSON.stringify({ version: 1, groupes: { casse: 'minuscules', separateur: 'tiret' }, variables: { casse: 'minuscules', separateur: 'tiret' } })]])!;
   const inventaire = inventaireDeLectures(collections, variables, aucunAlias);
   const figee = [JSON.stringify(['variable', variables[1].id])];
   const { brut, resultat } = nomsSelonLesReglesSync(inventaire, minuscules, figee);
@@ -109,6 +109,7 @@ test('le contrôle des chemins publiés retire un renommage qui ferait disparaî
 test('des règles de termes enchaînées se stabilisent au premier calcul', () => {
   const terme = (mots: string[], remplace: string[][]): [string, string] => [`terme:${mots.join(' ')}`, JSON.stringify({ version: 1, terme: mots, remplace })];
   const enchaine = lireReglesDeNommage([
+    ['architecture', JSON.stringify({ version: 1, ucm: true })],
     ['ecriture', JSON.stringify({ version: 1, groupes: { casse: 'minuscules', separateur: 'tiret' }, variables: { casse: 'minuscules', separateur: 'tiret' } })],
     terme(['bar'], [['foo']]), terme(['baz'], [['bar']]), terme(['zed'], [['baz']]),
   ])!;

@@ -24,7 +24,7 @@ import {
 } from './stress/f1-noms/scenarios.js';
 
 const contexte = creerLeContexte(lireLesSystemes(), 7001);
-const REGLES = lireReglesDeNommage([['ecriture', JSON.stringify({ version: 1, groupes: { casse: 'minuscules', separateur: 'tiret' }, variables: { casse: 'minuscules', separateur: 'tiret' } })]])!;
+const REGLES = lireReglesDeNommage([['architecture', JSON.stringify({ version: 1, ucm: true })], ['ecriture', JSON.stringify({ version: 1, groupes: { casse: 'minuscules', separateur: 'tiret' }, variables: { casse: 'minuscules', separateur: 'tiret' } })]])!;
 const vide: DejaJuge = { distincts: [], plusTard: [], voulus: [], collectionsGardees: [] };
 
 test('chaque mutation de M-01 à M-05 est à distance 1 de sa source et hors du vocabulaire', () => {
@@ -185,7 +185,7 @@ test('Slice : toutes les sorties vont sous _local/stress/f1-noms/slice/, que Git
   assert.equal(ignore.status, 0);
 });
 
-const CAMEL = lireReglesDeNommage([['ecriture', JSON.stringify({ version: 1, groupes: { casse: 'camelCase', separateur: 'camelCase' }, variables: { casse: 'camelCase', separateur: 'camelCase' } })]])!;
+const CAMEL = lireReglesDeNommage([['architecture', JSON.stringify({ version: 1, ucm: true })], ['ecriture', JSON.stringify({ version: 1, groupes: { casse: 'camelCase', separateur: 'camelCase' }, variables: { casse: 'camelCase', separateur: 'camelCase' } })]])!;
 const inventaireDe = (noms: string[]) => enInventaire({ id: 'p21', noms: noms.map((nom) => ({ collection: 'theme', nom })) } as Parameters<typeof enInventaire>[0]);
 
 test('P-21 : un second passage ne renomme rien quand un mot ne commence pas par une lettre (N-01)', () => {

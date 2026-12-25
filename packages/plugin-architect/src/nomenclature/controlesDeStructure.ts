@@ -5,7 +5,7 @@
  * (`atelier.ts`) ; le sandbox les exécute lui-même quand le Worker ne répond pas (`controlesDistants.ts`). Les deux voies appellent cette fonction, donc elles
  * rendent les mêmes constats, dans le même ordre.
  *
- * L'entrée est un catalogue de référence, l'écriture choisie dans Nomenclature et les rôles que le fichier ignore : des objets simples, sans
+ * L'entrée est un catalogue de référence, l'écriture et le vocabulaire choisis dans Nomenclature et les rôles que le fichier ignore : des objets simples, sans
  * fonction ni `Map`, que `structuredClone` copie sans perte. Les constats rendus le sont aussi.
  *
  * Le module n'importe ni `figma`, ni le journal `src/lecture.ts`, ni le socle d'interface : il tient dans le bundle du Worker.
@@ -13,11 +13,14 @@
 import { controlerLIntegriteUcm, controlerLeCatalogue, controlerLesAliasDesComposants, sansLesNomsDejaJuges, type CatalogueDeReference, type Constat } from '@ucm-kit/core/controles';
 import type { VariableDuTheme } from '@ucm-kit/core/emplois';
 import type { EcritureChoisie } from '@ucm-kit/core/protocoles';
+import type { VocabulaireDuFichier } from '@ucm-kit/core/referentiel';
 
 export interface EntreeDesControles {
   readonly catalogue: CatalogueDeReference;
   /** L'écriture choisie dans Nomenclature, `null` tant qu'elle n'y est pas rangée : C82 ne propose alors aucune création. */
   readonly ecriture: EcritureChoisie | null;
+  /** Les termes personnalisés et les termes UCM écartés du fichier : C94 ne propose pas ce que Nomenclature écarte. Absent sans règle rangée. */
+  readonly vocabulaire?: VocabulaireDuFichier;
   /** Les rôles du thème que le fichier ignore partout. */
   readonly roles: readonly VariableDuTheme[];
 }
@@ -39,13 +42,14 @@ export interface ConstatsMesures extends ConstatsDeStructure {
 }
 
 /** `controlerLeCatalogue` sert aussi à `ucm check` ; C20 des tokens de `components` ne se juge que dans Architect, où la correction s'écrit. */
-const constatsDuCatalogue = (catalogue: CatalogueDeReference): Constat[] => [...controlerLeCatalogue(catalogue), ...controlerLesAliasDesComposants(catalogue)];
+const constatsDuCatalogue = ({ catalogue, vocabulaire }: EntreeDesControles): Constat[] => [...controlerLeCatalogue(catalogue, vocabulaire), ...controlerLesAliasDesComposants(catalogue)];
 
 /** Les constats des deux contrôles du kit sur `entree`. */
-export function controlerLeCatalogueEtLIntegrite({ catalogue, ecriture, roles }: EntreeDesControles): ConstatsDeStructure {
+export function controlerLeCatalogueEtLIntegrite(entree: EntreeDesControles): ConstatsDeStructure {
+  const { catalogue, ecriture, roles } = entree;
   const integrite = controlerLIntegriteUcm(catalogue, { ecriture, rolesIgnores: [...roles] });
   return {
-    catalogue: sansLesNomsDejaJuges(constatsDuCatalogue(catalogue), integrite),
+    catalogue: sansLesNomsDejaJuges(constatsDuCatalogue(entree), integrite),
     integrite,
   };
 }
@@ -53,7 +57,7 @@ export function controlerLeCatalogueEtLIntegrite({ catalogue, ecriture, roles }:
 /** Les mêmes constats avec les heures de chaque contrôle, lues sur `horloge`. */
 export function controlerEtMesurer(entree: EntreeDesControles, horloge: () => number = Date.now): ConstatsMesures {
   const debutDuCatalogue = horloge();
-  const catalogue = constatsDuCatalogue(entree.catalogue);
+  const catalogue = constatsDuCatalogue(entree);
   const finDuCatalogue = horloge();
   const integrite = controlerLIntegriteUcm(entree.catalogue, { ecriture: entree.ecriture, rolesIgnores: [...entree.roles] });
   const finDeLIntegrite = horloge();

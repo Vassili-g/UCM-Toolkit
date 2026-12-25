@@ -163,7 +163,9 @@ export const CHAMPS_OBJETS_DU_CADRE = ['dashPattern', 'layoutGrids'] as const;
 
 export const CHAMPS_SCALAIRES_DU_TEXTE = [
   'characters', 'textAlignHorizontal', 'textAlignVertical', 'textAutoResize', 'textTruncation', 'textStyleId',
+  'strokeWeight', 'strokeAlign', 'strokeJoin',
 ] as const;
+export const CHAMPS_OBJETS_DU_TEXTE = ['dashPattern'] as const;
 
 /** Lus par plage de texte, avec `fills` et `boundVariables`. */
 export const CHAMPS_DE_SEGMENT_HACHES = [
@@ -177,6 +179,8 @@ export const CHAMPS_SCALAIRES_DE_LA_FORME = [
 export const CHAMPS_OBJETS_DE_LA_FORME = ['dashPattern', 'vectorPaths'] as const;
 
 export const PEINTURES_HACHEES = ['fills', 'strokes'] as const;
+/** Le remplissage d'un texte se lit par plage (`SegmentProjete.fills`) ; son contour vaut pour tout le calque. */
+export const PEINTURES_DU_TEXTE = ['strokes'] as const;
 
 export type FamilleDeCalque = 'cadre' | 'instance' | 'texte' | 'forme' | 'groupe' | 'autre';
 
@@ -193,13 +197,13 @@ export function familleDeCalque(type: string): FamilleDeCalque {
   return Object.prototype.hasOwnProperty.call(FAMILLES, type) ? FAMILLES[type] : 'autre';
 }
 
-/** Les champs que `familleDeCalque` ajoute à ceux de tout calque, hors peintures et segments. */
-export function champsDeLaFamille(famille: FamilleDeCalque): { readonly scalaires: readonly string[]; readonly objets: readonly string[]; readonly peintures: boolean } {
+/** Les champs et les peintures que `familleDeCalque` ajoute à ceux de tout calque, hors segments. */
+export function champsDeLaFamille(famille: FamilleDeCalque): { readonly scalaires: readonly string[]; readonly objets: readonly string[]; readonly peintures: readonly (typeof PEINTURES_HACHEES)[number][] } {
   switch (famille) {
-    case 'cadre': case 'instance': return { scalaires: CHAMPS_SCALAIRES_DU_CADRE, objets: CHAMPS_OBJETS_DU_CADRE, peintures: true };
-    case 'texte': return { scalaires: CHAMPS_SCALAIRES_DU_TEXTE, objets: [], peintures: false };
-    case 'forme': return { scalaires: CHAMPS_SCALAIRES_DE_LA_FORME, objets: CHAMPS_OBJETS_DE_LA_FORME, peintures: true };
-    default: return { scalaires: [], objets: [], peintures: false };
+    case 'cadre': case 'instance': return { scalaires: CHAMPS_SCALAIRES_DU_CADRE, objets: CHAMPS_OBJETS_DU_CADRE, peintures: PEINTURES_HACHEES };
+    case 'texte': return { scalaires: CHAMPS_SCALAIRES_DU_TEXTE, objets: CHAMPS_OBJETS_DU_TEXTE, peintures: PEINTURES_DU_TEXTE };
+    case 'forme': return { scalaires: CHAMPS_SCALAIRES_DE_LA_FORME, objets: CHAMPS_OBJETS_DE_LA_FORME, peintures: PEINTURES_HACHEES };
+    default: return { scalaires: [], objets: [], peintures: [] };
   }
 }
 
@@ -237,10 +241,26 @@ function normaliserLesNomsDePropriete(valeur: unknown): unknown {
     .map(([nom, contenu]) => [sansSuffixeDePropriete(nom), normaliser(contenu)]));
 }
 
+/** Une mesure de texte de Figma (`{ unit, value }`), la valeur résolue de `lineHeight` ou de `letterSpacing`. */
+const estUneMesure = (valeur: unknown): boolean => estUnObjet(valeur) && typeof valeur.unit === 'string';
+
+/** Les champs de `champs` sans la valeur résolue de ceux que `liees` nomme. */
+function sansLesValeursLiees(champs: Record<string, unknown>, liees: readonly string[]): Record<string, unknown> {
+  // Une graisse et un style de police se tiennent : lier l'un fait suivre l'autre.
+  const styleLie = liees.includes('fontStyle') || liees.includes('fontWeight');
+  return Object.fromEntries(Object.entries(champs).flatMap(([champ, valeur]): [string, unknown][] => {
+    if (champ === 'fontName' && estUnObjet(valeur)) {
+      return [[champ, Object.fromEntries(Object.entries(valeur).filter(([partie]) => !(partie === 'family' && liees.includes('fontFamily')) && !(partie === 'style' && styleLie)))]];
+    }
+    const liee = liees.includes(champ) || (champ === 'fontWeight' && styleLie);
+    return liee && (valeur === null || typeof valeur !== 'object' || estUneMesure(valeur)) ? [] : [[champ, valeur]];
+  }));
+}
+
 /**
  * Une valeur liée se hache par l'identifiant de sa variable : `variables` nomme les champs liés, et la valeur résolue ou de
- * repli de chacun sort. Dans un calque ou un segment, la valeur vit dans `champs` et seul un scalaire sort (une liste d'effets
- * ne porte pas la valeur d'un champ lié) ; dans une peinture, un arrêt de dégradé ou un effet, elle est un champ voisin.
+ * repli de chacun sort. Dans un calque ou un segment, la valeur vit dans `champs` : un scalaire, une mesure de texte et la famille
+ * ou le style d'une police sortent (une liste d'effets ne porte pas la valeur d'un champ lié) ; dans une peinture, un arrêt de dégradé ou un effet, elle est un champ voisin.
  */
 function normaliserUnObjet(objet: Record<string, unknown>): Record<string, unknown> {
   const liees = estUnObjet(objet.variables) ? Object.keys(objet.variables) : [];
@@ -250,8 +270,7 @@ function normaliserUnObjet(objet: Record<string, unknown>): Record<string, unkno
     if (contenu === undefined) continue;
     if (!duCalque && liees.includes(cle)) continue;
     if (cle === 'champs' && duCalque) {
-      sortie[cle] = normaliser(Object.fromEntries(Object.entries(contenu as Record<string, unknown>)
-        .filter(([champ, valeur]) => !(liees.includes(champ) && (valeur === null || typeof valeur !== 'object')))));
+      sortie[cle] = normaliser(sansLesValeursLiees(contenu as Record<string, unknown>, liees));
     } else if (cle === 'color' && estUneCouleur(contenu)) sortie[cle] = normaliserLaCouleur(contenu);
     else if (CLES_A_NOMS_DE_PROPRIETES.has(cle)) sortie[cle] = normaliserLesNomsDePropriete(contenu);
     else if (cle === 'references' && estUnObjet(contenu)) {

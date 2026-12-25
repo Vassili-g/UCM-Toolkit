@@ -140,6 +140,18 @@ function espaceDesArrets(arrets, index) {
   return "srgb";
 }
 
+const TYPES_COMPOSES = ["typography", "shadow", "gradient"];
+
+/**
+ * Vrai quand la feuille déclare le nom CSS du token lui-même. Un style de texte se déclare par champ (`--nom-font-size`), et un dégradé en
+ * losange ne se déclare pas : `var(--nom)` n'y trouverait aucune propriété.
+ */
+export function declareSonNom(chemin, index) {
+  const feuille = index.get(chemin);
+  if (!TYPES_COMPOSES.includes(feuille?.$type)) return true;
+  return (proprietesDuStyle(chemin, feuille, () => "", index, []) ?? []).some(([nom]) => nom === tokenCssVariable(chemin));
+}
+
 /** Les propriétés CSS d'un composé gardent les références de chaque champ. */
 function proprietesDuStyle(chemin, feuille, convertir, index, notes) {
   const valeur = feuille.$value;
@@ -588,7 +600,7 @@ export function feuilleDesTokens(document, { axes = [], attributs = new Map(), r
     const axe = proprietaire.get(chemin);
     const nom = tokenCssVariable(chemin);
     if (!axe) {
-      if (["typography", "shadow", "gradient"].includes(feuille.$type)) {
+      if (TYPES_COMPOSES.includes(feuille.$type)) {
         const proprietes = proprietesDuStyle(chemin, feuille, texteDe, index, notes);
         if (proprietes === null) refus.push(`${lieuDeLaValeur(chemin)} porte une valeur que le type « ${feuille.$type} » ne décrit pas.`);
         for (const [nom, valeur] of proprietes ?? []) variables.push({ nom, axe: null, valeur, style: chemin });
@@ -790,16 +802,30 @@ export function memeFichier(chemin, autre) {
 }
 
 /**
- * Le document de `tokens.json`, ou `null` après avoir dit qu'il n'est pas du JSON valide. Un `tokens.json` qui vaut `null` reste
- * un document : l'appelant le juge.
+ * Le document de `tokens.json`, ou `null` après avoir dit qu'il n'est pas du JSON valide, ou que sa version ne se lit pas.
+ * Un `tokens.json` qui vaut `null` reste un document : l'appelant le juge.
  */
 export function lireLesTokens(source, chemin, alerter) {
+  let document;
   try {
-    return { document: lireJsonDuDepot(source) };
+    document = lireJsonDuDepot(source);
   } catch {
     alerter(`${chemin} est illisible : ce n'est pas du JSON valide. Exportez de nouveau les tokens depuis Figma.`);
     return null;
   }
+  const refus = refusDuFormatDeTokens(document, chemin);
+  if (refus === null) return { document };
+  alerter(refus);
+  return null;
+}
+
+/** Le refus d'un `tokens.json` de version future ou illisible, que chaque commande de tokens écrit avant de lire un token ; `null` pour un format lu. */
+export function refusDuFormatDeTokens(document, chemin) {
+  const format = etatDuFormatDeTokens(document);
+  if (format.etat === "future") {
+    return `${chemin} est dans la version ${format.version} du format de tokens, que cette commande ne lit pas. Un développeur doit mettre à jour @ucm-kit/cli.`;
+  }
+  return format.etat === "invalide" ? `${chemin} porte une marque de version illisible. Exportez de nouveau les tokens depuis Figma.` : null;
 }
 
 /**
@@ -878,17 +904,6 @@ export function tokensCss(arguments_, {
   const lu = lireLesTokens(source, configuration.tokens, alerter);
   if (!lu) return 1;
   const { document } = lu;
-
-  const format = etatDuFormatDeTokens(document);
-  if (format.etat === "future") {
-    alerter(`${configuration.tokens} est dans la version ${format.version} du format de tokens, que cette commande ne lit pas. `
-      + "Un développeur doit mettre à jour @ucm-kit/cli.");
-    return 1;
-  }
-  if (format.etat === "invalide") {
-    alerter(`${configuration.tokens} porte une marque de version illisible. Exportez de nouveau les tokens depuis Figma.`);
-    return 1;
-  }
 
   const { etat, axes, constats } = axesDeTokens(document);
   if (etat === "incoherent") {

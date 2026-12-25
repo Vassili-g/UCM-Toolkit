@@ -12,12 +12,12 @@
  */
 import { ESPACE_PARTAGE } from 'ucm-couleur';
 import { couleurComposee } from 'ucm-plugin-socle/src/composant/variables';
-import { estCleDeNommage, lireReglesDeNommage } from '@ucm-kit/core/protocoles';
+import { estCleDesReglesDeNommage, lireReglesDeNommage } from '@ucm-kit/core/protocoles';
 
 import type { ProfilDuDocument } from './lecture';
 import { SANS_BIBLIOTHEQUE, palettesDeLaCollection, type Bibliotheques, type CollectionDeBibliotheque, type VariableDeBibliotheque } from './variables/bibliotheques';
 import { RELEVE_VIDE, hexaLu, type CollectionLue, type ReleveDesVariables, type VariableLue } from './variables/releve';
-import { CLES_PARTAGEES_DE_PALETTES, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
+import { CLE_ARCHITECTURE_DU_FICHIER, CLES_PARTAGEES_DE_PALETTES, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import type { InventaireDuLot } from './variables/lot';
 import type { DonneesDeNommage, VariableNommee } from './variables/nommeur';
 import { SUIVI_VIDE, lireLeSuivi, type SuiviDesVariables } from './variables/suivi';
@@ -105,9 +105,18 @@ export function variableLue(variable: Variable, profil: ProfilDuDocument): Varia
 /** Ce que le calcul des noms lit d'une variable : son alias et sa donnée partagée `palette`. */
 export type LecturesDeNommage = Map<string, { readonly alias?: string; readonly palette?: string }>;
 
-/** Les entrées de nommage rangées dans l'espace d'Architect, y compris sans écriture lisible. */
+/**
+ * Les entrées de nommage rangées dans l'espace d'Architect, y compris sans écriture lisible. Une déclaration d'architecture que Figma
+ * refuse de lire compte comme absente : la structure reste libre.
+ */
 export function lireLesCouplesDeNommage(racine: { getSharedPluginDataKeys(espace: string): string[]; getSharedPluginData(espace: string, cle: string): string }): (readonly [string, string])[] {
-  return racine.getSharedPluginDataKeys(ESPACE_ARCHITECT).filter(estCleDeNommage).map((cle) => [cle, racine.getSharedPluginData(ESPACE_ARCHITECT, cle)] as const);
+  return racine.getSharedPluginDataKeys(ESPACE_ARCHITECT).filter(estCleDesReglesDeNommage).map((cle) => {
+    try { return [cle, racine.getSharedPluginData(ESPACE_ARCHITECT, cle)] as const; }
+    catch (erreur) {
+      if (cle !== CLE_ARCHITECTURE_DU_FICHIER) throw erreur;
+      return [cle, ''] as const;
+    }
+  });
 }
 
 /**

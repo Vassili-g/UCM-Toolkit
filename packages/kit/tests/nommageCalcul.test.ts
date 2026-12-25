@@ -16,7 +16,7 @@ const variable = (id: string, nom: string, protegee = false): EntreeInventaire =
   contexte: { collection: 'primitives' },
   cible: { type: 'variable', variableId: id, collectionId: 'c1' }, renommable: true, protegee,
 });
-const REGLES = lireReglesDeNommage([['ecriture', JSON.stringify({ version: 1, groupes: { casse: 'minuscules', separateur: 'tiret' }, variables: { casse: 'minuscules', separateur: 'tiret' } })]])!;
+const REGLES = lireReglesDeNommage([['architecture', JSON.stringify({ version: 1, ucm: true })], ['ecriture', JSON.stringify({ version: 1, groupes: { casse: 'minuscules', separateur: 'tiret' }, variables: { casse: 'minuscules', separateur: 'tiret' } })]])!;
 
 const inventaire = (noms: readonly string[], protegees: readonly string[] = [], marque?: Inventaire['marque']): Inventaire => ({
   entrees: [collection('c1', 'Primitives'), ...noms.map((nom, rang) => variable(`v${rang}`, nom, protegees.includes(nom)))],

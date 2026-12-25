@@ -135,3 +135,13 @@ test('lot H : un état Unselected dans un chemin de couleur ne reçoit plus de p
   const forme = vocabulaire(catalogue('Cellule/Color/Selected-false/background', [], 'components'))[0];
   assert.equal(forme?.correction?.apres.nom, 'Cellule/Color/Unselected/background');
 });
+
+test('les règles de vocabulaire du fichier retirent les propositions que Nomenclature écarte', () => {
+  const c = catalogue('Cellule/Color/Selected/bg');
+  const avec = (regles?: Parameters<typeof controlerLeCatalogue>[1]) => controlerLeCatalogue(c, regles).filter(({ faits }) => faits.genre === 'vocabulaire-du-nom');
+  assert.equal(avec().length, 1);
+  assert.equal(avec({ personnalises: [], ecartsUcm: [] }).length, 1);
+  assert.deepEqual(avec({ personnalises: [], ecartsUcm: ['background'] }), []);
+  assert.deepEqual(avec({ personnalises: [{ terme: ['bg'], remplace: [] }], ecartsUcm: [] }), []);
+  assert.deepEqual(avec({ personnalises: [{ terme: ['toile'], remplace: [['bg']] }], ecartsUcm: ['background'] }), []);
+});

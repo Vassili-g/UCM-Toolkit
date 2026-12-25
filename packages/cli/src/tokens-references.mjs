@@ -7,7 +7,7 @@
  *
  * Dans le code, seule une chaîne dont tout le contenu est une référence se remplace. Une
  * référence absente de `tokens.json`, prise dans une chaîne plus longue ou un
- * gabarit, ou passée en argument d'un appel reste en place et se nomme : le
+ * gabarit, vers un token sans propriété CSS à son nom (un style de texte), ou passée en argument d'un appel reste en place et se nomme : le
  * code que la commande ne sait pas réécrire sans deviner revient au développeur.
  * Codes : 0 rien à signaler, 1 un cas laissé ou, avec `--verifier`, une
  * référence restante, 2 invocation ou configuration fautive.
@@ -20,6 +20,7 @@ import { cheminDeReference, indexerTokensDtcg, libelleNombre, lireConfiguration,
 
 import { catalogueDesAides } from "./aides.mjs";
 import { conventionsLesPlusProches, lireConventions } from "./conventions.mjs";
+import { declareSonNom, refusDuFormatDeTokens } from "./tokens-css.mjs";
 
 export const USAGE_REFERENCES = "ucm tokens references [--verifier] <fichiers…>";
 
@@ -42,12 +43,32 @@ export function lireArgumentsReferences(arguments_) {
   return { options };
 }
 
+const OUVRANTES = { ")": "(", "]": "[", "}": "{" };
+
+/** Les mots du langage qu'une parenthèse suit sans être un appel. */
+const MOTS_SANS_APPEL = new Set([
+  "if", "for", "while", "switch", "catch", "with", "return", "typeof", "void", "delete", "await", "yield", "in", "of", "instanceof",
+  "case", "do", "else", "throw", "default", "extends", "new", "as", "function",
+]);
+
+/** Vrai quand la parenthèse ouverte après `avant` porte les arguments d'un appel : un nom, un appel, un accès ou un type générique la précède. */
+function ouvreUnAppel(avant) {
+  if (/(?:\)|\]|\?\.|[^=\s]>)$/.test(avant)) return true;
+  const nom = /([\w$\u00C0-\uFFFF]+)$/.exec(avant)?.[1];
+  if (nom === undefined) return false;
+  return !(MOTS_SANS_APPEL.has(nom) && !/\.\s*[\w$]+$/.test(avant)) && !/\bfunction\s*\*?\s*[\w$]+$/.test(avant);
+}
+
 /**
  * Les chaînes littérales d'un texte de code, commentaires exclus. Un guillemet
  * non fermé sur sa ligne n'ouvre rien : une apostrophe de texte ne masque pas la suite du fichier.
+ * `argument` : la chaîne est un argument direct d'un appel, à n'importe quel rang ; une valeur d'objet ou de liste n'en est pas un.
  */
 function litteraux(texte) {
   const trouves = [];
+  /** Les parenthèses, crochets et accolades ouverts ; une parenthèse dit si elle porte les arguments d'un appel. */
+  const ouvertes = [];
+  const argument = () => ouvertes.at(-1)?.appel === true;
   let i = 0;
   while (i < texte.length) {
     const c = texte[i];
@@ -61,7 +82,7 @@ function litteraux(texte) {
       let j = i + 1;
       while (j < texte.length && texte[j] !== c && texte[j] !== "\n") j += texte[j] === "\\" ? 2 : 1;
       if (texte[j] === c) {
-        trouves.push({ debut: i, fin: j, guillemet: c });
+        trouves.push({ debut: i, fin: j, guillemet: c, argument: argument() });
         i = j + 1;
       } else {
         i += 1;
@@ -81,6 +102,13 @@ function litteraux(texte) {
       trouves.push({ debut: i, fin: Math.min(j, texte.length), guillemet: "`" });
       i = j + 1;
     } else {
+      if (c === "(") ouvertes.push({ signe: c, appel: ouvreUnAppel(texte.slice(Math.max(0, i - 200), i).trimEnd()) });
+      else if (c === "[" || c === "{") ouvertes.push({ signe: c });
+      else if (c in OUVRANTES) {
+        // Un signe fermant sans ouvrant (texte JSX, expression régulière) ne ferme rien.
+        const rang = ouvertes.findLastIndex(({ signe }) => signe === OUVRANTES[c]);
+        if (rang !== -1) ouvertes.length = rang;
+      }
       i += 1;
     }
   }
@@ -156,7 +184,7 @@ function traiter(texte, index, noms, extension) {
   const laissees = [];
   const feuille = [".css", ".scss", ".less"].includes(extension);
   const candidats = feuille ? referencesDeFeuille(texte, extension !== ".css") : litteraux(texte);
-  for (const { debut, fin, guillemet } of candidats) {
+  for (const { debut, fin, guillemet, argument } of candidats) {
     const chaine = texte.slice(debut + guillemet.length, fin + 1 - guillemet.length);
     const repli = guillemet === "`" ? null : REPLI_D_UNE_VARIABLE.exec(chaine);
     const contenu = repli ? repli[2] : chaine;
@@ -167,10 +195,12 @@ function traiter(texte, index, noms, extension) {
       }
     } else if (isTokenReference(contenu)) {
       const chemin = cheminDeReference(contenu);
-      if (!feuille && texte.slice(0, debut).trimEnd().endsWith("(")) {
+      if (argument) {
         laissees.push({ ligne, reference: contenu, raison: "passée en argument d'un appel" });
       } else if (!index.has(chemin)) {
         laissees.push({ ligne, reference: contenu, raison: "absente de tokens.json" });
+      } else if (!declareSonNom(chemin, index)) {
+        laissees.push({ ligne, reference: contenu, raison: "sans propriété CSS à ce nom : citez un champ du style, comme sa taille" });
       } else {
         const delimiteur = feuille ? "" : guillemet;
         const valeur = repli ? `${repli[1]}var(${noms.get(chemin)}))` : `var(${noms.get(chemin)})`;
@@ -239,13 +269,19 @@ export function tokensReferences(arguments_, {
     alerter(`${configuration.tokens} est introuvable : exportez les tokens depuis Figma, ou corrigez le chemin tokens de ucm.config.json.`);
     return 2;
   }
-  let index;
+  let document;
   try {
-    index = indexerTokensDtcg(lireJsonDuDepot(source));
+    document = lireJsonDuDepot(source);
   } catch {
     alerter(`${configuration.tokens} est illisible : ce n'est pas du JSON valide.`);
     return 2;
   }
+  const refusDuFormat = refusDuFormatDeTokens(document, configuration.tokens);
+  if (refusDuFormat !== null) {
+    alerter(refusDuFormat);
+    return 2;
+  }
+  const index = indexerTokensDtcg(document);
   const parNom = nomsCssDesTokens(index);
   const collisions = [...parNom].filter(([, chemins]) => chemins.length > 1);
   if (collisions.length > 0) {

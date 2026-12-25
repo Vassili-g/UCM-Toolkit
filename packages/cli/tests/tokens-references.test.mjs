@@ -143,6 +143,41 @@ test("G11 : une référence passée en argument d'un appel reste, nommée avec f
   assert.match(erreur, /a\.ts:2 : \{a\.b\} reste en place, passée en argument d'un appel/);
 });
 
+test("une référence en argument d'un appel reste quel que soit son rang, et une parenthèse sans appel se réécrit", () => {
+  for (const source of ['token("color", "{a.b}");', 'lire(ok ? "{a.b}" : "0");', 'cree<string>(1, "{a.b}");', 'o.if("{a.b}");']) {
+    const { code, erreur, relus } = lancer({ "a.ts": source }, ["a.ts"]);
+    assert.equal(code, 1, source);
+    assert.equal(relus["a.ts"], source);
+    assert.match(erreur, /passée en argument d'un appel/);
+  }
+  for (const [avant, apres] of [
+    ['const y = ("{a.b}");', 'const y = ("var(--a-b)");'],
+    ['const f = () => ("{a.b}");', 'const f = () => ("var(--a-b)");'],
+    ['css({ gap: "{a.b}" });', 'css({ gap: "var(--a-b)" });'],
+    ['token(1);\nconst z = "{a.b}";', 'token(1);\nconst z = "var(--a-b)";'],
+  ]) {
+    const { code, relus } = lancer({ "a.ts": avant }, ["a.ts"]);
+    assert.equal(relus["a.ts"], apres);
+    assert.equal(code, 0);
+  }
+});
+
+test("une référence à un style de texte entier reste en place : la feuille ne déclare que ses champs", () => {
+  const source = 'const t = "{styles.typography.prose}";\n';
+  const { code, erreur, relus } = lancer({ "a.ts": source }, ["a.ts"], { tokens: stylesDeVersion4() });
+  assert.equal(code, 1);
+  assert.equal(relus["a.ts"], source);
+  assert.match(erreur, /\{styles\.typography\.prose\} reste en place, sans propriété CSS à ce nom/);
+});
+
+test("un tokens.json d'une version future ou sans objet n'est pas lu", () => {
+  for (const tokens of [{ ...TOKENS, $extensions: { "com.ucm.formatVersion": 99 } }, null, []]) {
+    const { code, relus } = lancer({ "a.ts": 'const x = "{a.b}";' }, ["a.ts"], { tokens });
+    assert.equal(code, 2);
+    assert.equal(relus["a.ts"], 'const x = "{a.b}";');
+  }
+});
+
 test("une apostrophe de texte ne masque pas les références qui suivent", () => {
   const { code, relus } = lancer({ "a.tsx": "<p>l'état</p>\nconst x = \"{a.b}\";\n" }, ["a.tsx"]);
   assert.equal(code, 0);

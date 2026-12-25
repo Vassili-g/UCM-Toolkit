@@ -162,6 +162,9 @@ export function lireTerme(mots: Mots, brut: Record<string, unknown>): TermePerso
 
 // La lecture des entrées
 
+/** Vrai pour une clé que `lireReglesDeNommage` lit : les entrées de nommage, et l'architecture du fichier, qui change les mêmes noms. */
+export const estCleDesReglesDeNommage = (cle: string): boolean => cle === CLE_ARCHITECTURE_DU_FICHIER || estCleDeNommage(cle);
+
 /** Vrai pour une clé que `lireLesEntreesDeNommage` lit ; les autres règles du fichier ne changent aucun nom. */
 export const estCleDeNommage = (cle: string): boolean =>
   cle === CLE_ECRITURE || cle === CLE_EXCLUES || cle === CLE_CONVENTIONS_V1
@@ -232,6 +235,7 @@ export function vocabulaireDeNommage(regles: Pick<EntreesDeNommage, 'termes' | '
 
 /** Ce que le calcul de renommage lit des règles du fichier. `ecriture` manque tant qu'aucune écriture n'est rangée. */
 export interface ReglesPourLeCalcul {
+  /** `absente` sans déclaration : le calcul lit alors le fichier hors UCM. */
   readonly architecture?: string;
   readonly ecriture?: EcritureChoisie;
   readonly vocabulaire: VocabulaireDuFichier;
@@ -256,5 +260,5 @@ export function lireReglesDeNommage(couples: Iterable<readonly [string, string]>
   const lues = lireLesEntreesDeNommage(entrees);
   if (!lues.ecriture || lues.ecritureDeLaV1) return null;
   if (lues.futures.includes(CLE_ECRITURE) || lues.futures.includes(CLE_EXCLUES)) return null;
-  return { ...(entrees.has(CLE_ARCHITECTURE_DU_FICHIER) ? { architecture: lireLArchitectureDuFichier(entrees.get(CLE_ARCHITECTURE_DU_FICHIER)!) } : {}), ecriture: lues.ecriture, vocabulaire: vocabulaireDeNommage(lues), ordinaires: lues.ordinaires, collectionsExclues: lues.collectionsExclues };
+  return { architecture: lireLArchitectureDuFichier(entrees.get(CLE_ARCHITECTURE_DU_FICHIER) ?? ''), ecriture: lues.ecriture, vocabulaire: vocabulaireDeNommage(lues), ordinaires: lues.ordinaires, collectionsExclues: lues.collectionsExclues };
 }

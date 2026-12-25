@@ -125,7 +125,8 @@ export function* nomsSelonLesRegles(
 
 /**
  * Un nom que la publication change. `propose` est un nom que la publication laisse tel quel et qui garde le même nom CSS :
- * il n'existe que pour la sorte `caracteres`, et seulement s'il est unique dans la collection.
+ * il n'existe que pour la sorte `caracteres`, seulement s'il est unique dans la collection, et jamais quand une lettre
+ * publiée n'a pas d'équivalent dans `[a-z0-9]` (`œ`, une lettre non latine).
  */
 export interface NomPublie { readonly id: string; readonly nom: string; readonly publie: string; readonly sorte: 'caracteres' | 'forme'; readonly propose?: string }
 
@@ -149,7 +150,10 @@ export function nomsChangesALaPublication(inventaire: Inventaire): NomPublie[] {
     const publie = tokenCssVariable(joinTokenPath(collections.get(cible.collectionId) ?? '', nom.nom));
     return tokenCssVariable(chemin) === `--${chemin.toLowerCase()}` ? [] : [{ id: nom.id, nom: nom.nom, collectionId: cible.collectionId, publie, sorte: nom.nom.split('/').some(segment => /[^A-Za-z0-9_-]/.test(segment)) ? 'caracteres' as const : 'forme' as const }];
   });
-  const propositions = changements.map(({ nom, collectionId, sorte }) => sorte === 'caracteres' ? nomCompatible(nom) : undefined);
+  const propositions = changements.map(({ nom, collectionId, publie, sorte }) => {
+    const propose = sorte === 'caracteres' ? nomCompatible(nom) : undefined;
+    return propose !== undefined && tokenCssVariable(joinTokenPath(collections.get(collectionId) ?? '', propose)) === publie ? propose : undefined;
+  });
   const comptes = new Map<string, number>();
   changements.forEach(({ collectionId }, rang) => { const cle = JSON.stringify([collectionId, propositions[rang]]); comptes.set(cle, (comptes.get(cle) ?? 0) + 1); });
   const publies = changements.map(({ collectionId: _, ...nom }, rang): NomPublie => {

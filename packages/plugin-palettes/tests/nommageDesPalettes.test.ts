@@ -34,7 +34,7 @@ const GRIS = ['#F8FAFC', '#F1F5F9', '#E2E8F0', '#CBD5E1', '#94A3B8', '#64748B', 
 
 /** PascalCase pour les groupes, minuscules et tirets pour les variables : l'écriture que les tests d'UCM Architect emploient. */
 const ECRITURE = JSON.stringify({ version: 1, groupes: { casse: 'PascalCase', separateur: 'camelCase' }, variables: { casse: 'minuscules', separateur: 'tiret' } });
-const COUPLES: readonly (readonly [string, string])[] = [['ecriture', ECRITURE]];
+const COUPLES: readonly (readonly [string, string])[] = [['ecriture', ECRITURE], ['architecture', JSON.stringify({ version: 1, ucm: true })]];
 
 const api = (figma: FauxFigma) => figma as unknown as FigmaDesVariablesEcrites;
 const empreinte = (recette: Recette): string => fnv1a(octetsUtf8(jsonCanonique(recette)));
@@ -132,6 +132,7 @@ test('[VAR-07] la raison sans nommeur couvre l’écriture et la seule collectio
 
 test('[VAR-07] aller-retour : Palettes relit l’écriture PascalCase rangée par UCM Architect', async () => {
   const { figma } = fichier({ regles: false });
+  figma.root.setSharedPluginData('ucm_architect', 'architecture', JSON.stringify({ version: 1, ucm: true }));
   const stockage = {
     cles: () => figma.root.getSharedPluginDataKeys('ucm_architect'),
     lire: (cle: string) => figma.root.getSharedPluginData('ucm_architect', cle),
@@ -140,7 +141,7 @@ test('[VAR-07] aller-retour : Palettes relit l’écriture PascalCase rangée pa
   };
   rangerLesEcritures(stockage, [entreeDeNommage({ type: 'ecriture', ecriture: { groupes: { casse: 'PascalCase', separateur: 'camelCase' }, variables: { casse: 'minuscules', separateur: 'tiret' } } })]);
   const lu = await lireLesVariablesDuFichier(api(figma));
-  assert.equal(lu.nommage?.couples[0]?.[0], 'ecriture');
+  assert.ok(lu.nommage?.couples.some(([cle]) => cle === 'ecriture'));
   assert.ok(nommeurDuFichier(lu)?.pour({ id: [...figma.collections.values()][0].id }));
   assert.deepEqual(await ecrire(figma, [POPPY]), [{ palette: POPPY.id, issue: 'ecrite', creees: 44, ecrites: 44 }]);
   assert.ok(noms(figma).includes('Color/Poppy/Vivid/Light/50'));

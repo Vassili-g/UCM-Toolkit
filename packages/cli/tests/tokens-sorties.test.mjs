@@ -141,6 +141,17 @@ test("un fichier de tokens absent ou illisible sort en 1", () => {
   }
 });
 
+test("un tokens.json d'une version future ou sans objet est refusé, et rien n'est écrit", () => {
+  const configuration = { sorties: [COMBINAISONS[3]] };
+  for (const tokens of [{ ...TOKENS, $extensions: { "com.ucm.formatVersion": 99 } }, null, [], 42]) {
+    lancer({ tokens, configuration }, ({ code, erreur, racine }) => {
+      assert.equal(code, 1);
+      assert.match(erreur, /version/);
+      assert.equal(existsSync(join(racine, "sortie")), false);
+    });
+  }
+});
+
 test("ucm tokens sorties est branchée sur la commande ucm", () => {
   const racine = mkdtempSync(join(tmpdir(), "ucm-tokens-sorties-"));
   try {

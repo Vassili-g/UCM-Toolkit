@@ -18,6 +18,7 @@ export function fichierDuLot(palettes: readonly Palette[] = [bleu, autre], neuve
   const collection = neuve ? null : figma.variables.createVariableCollection('Primitives');
   const recette = palettes.reduce(ajouter, vide);
   figma.root.setSharedPluginData('ucm_palettes', 'recette', jsonCanonique(recette));
+  figma.root.setSharedPluginData('ucm_architect', 'architecture', JSON.stringify({ version: 1, ucm: true }));
   figma.root.setSharedPluginData('ucm_architect', 'ecriture', JSON.stringify({ version: 1, groupes: { casse: 'PascalCase', separateur: 'camelCase' }, variables: { casse: 'minuscules', separateur: 'tiret' } }));
   figma.root.setSharedPluginData('ucm_palettes', 'variables', texteDuSuivi({ ...lireLeSuiviRange(figma.root), destination: { collection: collection ? { id: collection.id } : { nom: 'Primitives' }, groupe: 'colors', themes: 'chemin' }, confirmee: true }));
   figma.journal.length = 0;

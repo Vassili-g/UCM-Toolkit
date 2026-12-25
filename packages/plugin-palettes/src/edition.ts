@@ -274,9 +274,12 @@ function versUneIntensite(recette: Recette, palette: Palette): Palette {
   const porteur = profilPorteur(recette, palette);
   const porteuse = palette.derive[porteur];
   const { teinte, clarte, part } = valeursDe(palette);
-  const { base: _base, parts: _parts, ...sansProfil } = palette;
-  const une: Palette = { ...sansProfil, derive: { lien: true, soft: porteuse, vivid: porteuse }, intensites: 1 };
-  return appliquerLesReglages(recette, une, { teinte: { vivid: teinte[porteur] }, clarte: { vivid: clarte[porteur] }, part }, { porteur: 'vivid' });
+  const { base: _base, parts: _parts, reglages, ...sansProfil } = palette;
+  const valeurs = { teinte: { vivid: teinte[porteur] }, clarte: { vivid: clarte[porteur] }, part };
+  // Les réglages, rangés sous `vivid` avant le geste, gardent leur départ : la référence ne change pas.
+  const rangees = reglages ? { reglages: { ...reglages, ...valeurs } } : {};
+  const une: Palette = { ...sansProfil, ...rangees, derive: { lien: true, soft: porteuse, vivid: porteuse }, intensites: 1 };
+  return appliquerLesReglages(recette, une, valeurs, { porteur: 'vivid' });
 }
 
 /** La recette avec la palette ajoutée en dernier. */

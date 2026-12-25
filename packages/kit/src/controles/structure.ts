@@ -14,6 +14,7 @@ import { controlerLesModes } from './theme.js';
 import { constatDuComposant, estLaFamilleCouleur, segmentDAxe, tailleReconnue, tokensDuComposantParEtapes, type TokenDuComposant } from './nommage.js';
 import type { ReleveDeComposant } from './releve.js';
 import { estDistante, libraryDuToken } from './remplacantDAlias.js';
+import type { VocabulaireDuFichier } from '../referentiel/harmonisation.js';
 import { controlerLeVocabulaireDuCatalogue } from './vocabulaireDuCatalogue.js';
 import { controlerLesAliasAttendus, type RegleDAlias } from './aliasEntreCollections.js';
 
@@ -70,15 +71,18 @@ export function controlerLesGenresPhysiques(catalogue: CatalogueDeReference, reg
   ];
 }
 
-/** Les contrôles qui ne lisent que le catalogue : scopes, échelles et alias de mode. Le mode Tokens les lance sans composant. */
-export function controlerLeCatalogue(catalogue: CatalogueDeReference): Constat[] {
+/**
+ * Les contrôles qui ne lisent que le catalogue : scopes, échelles et alias de mode. Le mode Tokens les lance sans composant. `vocabulaire` :
+ * les règles de Nomenclature du fichier, que `tokens.json` ne porte pas ; absent, C94 applique tout le vocabulaire UCM.
+ */
+export function controlerLeCatalogue(catalogue: CatalogueDeReference, vocabulaire?: VocabulaireDuFichier): Constat[] {
   return [
     ...controlerLesGenresPhysiques(catalogue),
     ...controlerLesCouleursSansAlias(catalogue),
     ...controlerLesScopes(catalogue),
     ...controlerLesEchelles(catalogue),
     ...controlerLesModes(catalogue),
-    ...controlerLeVocabulaireDuCatalogue(catalogue),
+    ...controlerLeVocabulaireDuCatalogue(catalogue, vocabulaire),
   ];
 }
 

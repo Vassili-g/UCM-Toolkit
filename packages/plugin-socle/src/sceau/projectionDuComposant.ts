@@ -183,9 +183,11 @@ function lesChamps(noeud: object, famille: ReturnType<typeof familleDeCalque>, p
   const champs: Record<string, ValeurPure> = {};
   const propres = champsDeLaFamille(famille);
   scalaires(noeud, CHAMPS_SCALAIRES_DE_TOUT_CALQUE, champs);
-  const mise = new Set<string>(CHAMPS_DE_MISE_EN_PAGE_HACHES);
+  // Un texte n'a que l'épaisseur de son contour parmi ces champs : elle se lit alors comme un scalaire ordinaire.
+  const parLaTable = propres.scalaires.includes('layoutMode');
+  const mise = new Set<string>(parLaTable ? CHAMPS_DE_MISE_EN_PAGE_HACHES : []);
   scalaires(noeud, propres.scalaires.filter((champ) => !mise.has(champ)), champs);
-  if (propres.scalaires.includes('layoutMode')) {
+  if (parLaTable) {
     const table = copierLaMiseEnPage(noeud, CHAMPS_DE_MISE_EN_PAGE_HACHES);
     for (const champ of CHAMPS_DE_MISE_EN_PAGE_HACHES) {
       const etat = table[champ] as EtatEcrit<unknown> | undefined;
@@ -277,7 +279,9 @@ async function surcharge(instance: object, id: string, champsSurcharges: readonl
     }
   }
   const liees = liaisonsDuNoeud(cible);
-  const variables = liees && Object.fromEntries(Object.entries(liees).filter(([champ]) => champsSurcharges.includes(champ)));
+  const variables = liees && Object.fromEntries(Object.entries(liees).filter(([champ]) => champsSurcharges.includes(champ)
+    // La police se surcharge par `fontName`, et sa variable se lie par sa famille ou son style.
+    || ((champ === 'fontFamily' || champ === 'fontStyle') && champsSurcharges.includes('fontName'))));
   return {
     chemin: cheminDans(instance, cible), champs,
     ...(references ? { references } : {}), ...(fills ? { fills } : {}), ...(strokes ? { strokes } : {}),
@@ -348,8 +352,8 @@ async function projeterUnCalque(noeud: object, parent: object | null, estUneVari
   const references = 'lu' in lues && estUnObjet(lues.lu)
     ? Object.fromEntries(Object.entries(lues.lu).filter((entree): entree is [string, string] => typeof entree[1] === 'string')) : undefined;
   const variables = liaisonsDuNoeud(noeud);
-  const fills = propres.peintures ? await peintures(noeud, 'fills', ctx) : undefined;
-  const strokes = propres.peintures ? await peintures(noeud, 'strokes', ctx) : undefined;
+  const fills = propres.peintures.includes('fills') ? await peintures(noeud, 'fills', ctx) : undefined;
+  const strokes = propres.peintures.includes('strokes') ? await peintures(noeud, 'strokes', ctx) : undefined;
   const segments = famille === 'texte' ? await segmentsDuTexte(noeud, ctx) : undefined;
   const calque: CalqueProjete = {
     type, nom: String(lectureNative(noeud, 'name')), champs,

@@ -4,7 +4,7 @@ import test from 'node:test';
 import { diagnostiquerConnexion, lireLeDepot } from '../src/depot';
 import { forgeGithub } from '../src/forges/github';
 
-// ucm.config.json écrit en UTF-16 LE avec BOM, comme le fait `echo … >` sous PowerShell 5.1.
+// ucm.config.json écrit en UTF-16 petit-boutiste avec BOM, comme le fait `echo … >` sous PowerShell 5.1.
 const UTF16 = Buffer.from('\uFEFF{"components":"design/contrats"}', 'utf16le').toString('base64');
 
 async function avecGithub<T>(travail: () => Promise<T>): Promise<T> {

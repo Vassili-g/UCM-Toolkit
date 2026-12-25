@@ -28,7 +28,7 @@ function balise(surcharge: Partial<CalqueProjete> = {}, champs: Record<string, n
 }
 
 test('la version de l’empreinte est celle de l’empreinte du composant', () => {
-  assert.equal(VERSION_DE_L_EMPREINTE, 2);
+  assert.equal(VERSION_DE_L_EMPREINTE, 3);
 });
 
 test('une valeur à 1296.999755859375 et la même à 1297 donnent la même empreinte', () => {

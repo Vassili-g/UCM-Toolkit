@@ -102,6 +102,7 @@ async function nomenclatureRenomme(figma: FauxFigma): Promise<{ libres: boolean;
 }
 
 function poserLesRegles(figma: FauxFigma, marque: boolean): void {
+  figma.root.setSharedPluginData('ucm_architect', 'architecture', JSON.stringify({ version: 1, ucm: true }));
   figma.root.setSharedPluginData('ucm_architect', 'ecriture', ECRITURE);
   if (marque) rangerLaMarqueDeNommage(figma as never);
 }
@@ -187,6 +188,7 @@ for (const liaison of ['destination', 'reprise'] as const) {
 test('une chaîne de termes personnalisés : Palettes nomme la forme terminale et Nomenclature ne la renomme pas', () => {
   const terme = (mots: string[], remplace: string[][]) => [`terme:${mots.join(' ')}`, JSON.stringify({ version: 1, terme: mots, remplace })] as const;
   const couples = [
+    ['architecture', JSON.stringify({ version: 1, ucm: true })],
     ['ecriture', JSON.stringify({ version: 1, groupes: { casse: 'minuscules', separateur: 'tiret' }, variables: { casse: 'minuscules', separateur: 'tiret' } })],
     terme(['bar'], [['foo']]),
     terme(['baz'], [['bar']]),

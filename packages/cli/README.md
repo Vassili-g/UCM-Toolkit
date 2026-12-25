@@ -16,7 +16,7 @@ matches them.
 Requires Node 22 or later. At the root of the repository:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.199 init
+npx --yes @ucm-kit/cli@0.4.200 init
 ```
 
 1. Commit and push the files `init` wrote.
@@ -27,7 +27,7 @@ npx --yes @ucm-kit/cli@0.4.199 init
 To run the check locally:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.199 check --report ci-report.md
+npx --yes @ucm-kit/cli@0.4.200 check --report ci-report.md
 ```
 
 `--yes` skips the npx confirmation prompt. Pin an exact version, without `^`:
@@ -88,7 +88,7 @@ contract would resolve to the same file. A repository that does not write React
 states its own extension:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.199 init --components Sources/DesignSystem --implementation '{dir}/{id}.swift'
+npx --yes @ucm-kit/cli@0.4.200 init --components Sources/DesignSystem --implementation '{dir}/{id}.swift'
 ```
 
 The three path options act only on a first install. `ucm init` never overwrites
@@ -166,7 +166,7 @@ job runs no code from the repository: it receives the report as an artifact
 and posts it with `ucm rapport-github`, replacing its previous comment:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.199 rapport-github --depot "$GITHUB_REPOSITORY" --demande "$NUMERO" --fichier ci-report.md
+npx --yes @ucm-kit/cli@0.4.200 rapport-github --depot "$GITHUB_REPOSITORY" --demande "$NUMERO" --fichier ci-report.md
 ```
 
 | Option | Effect |
@@ -229,7 +229,7 @@ directory. It writes a minimal report when the check stopped before writing
 one, then posts the report:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.199 rapport-gitlab --projet "$CI_PROJECT_ID" --merge-request "$CI_MERGE_REQUEST_IID" --fichier "$CI_PROJECT_DIR/ci-report.md" --api "$CI_API_V4_URL"
+npx --yes @ucm-kit/cli@0.4.200 rapport-gitlab --projet "$CI_PROJECT_ID" --merge-request "$CI_MERGE_REQUEST_IID" --fichier "$CI_PROJECT_DIR/ci-report.md" --api "$CI_API_V4_URL"
 ```
 
 | Option | Effect |
@@ -377,7 +377,10 @@ npx --no-install ucm tokens references --verifier src/components/Button/Button.t
 
 In code files, the command leaves a reference in place, names it with its file and line, and
 exits with 1 when the reference is absent from the token file, sits in a longer
-string or a template, or is the argument of a call.
+string or a template, or is an argument of a call, whatever its rank.
+A reference to a whole text style also stays: the stylesheet declares one
+property per field, such as `--name-font-size`, and none at the style name.
+A token file in a newer format version stops the command with exit 2.
 An absent reference also stays in place in a stylesheet and exits with 1.
 Two paths that give the same
 CSS name stop the command before any write, with exit 2. A repository whose
@@ -399,8 +402,8 @@ npx --no-install ucm tokens sorties
 
 It computes every file before writing the first. Exit 0: files written, and a
 file whose content did not change is not rewritten. Exit 1: a token is refused
-(the output names its path and the reason) or the token file is missing or
-unreadable; the previous files stay. Exit 2: no `sorties` key, an invalid entry,
+(the output names its path and the reason) or the token file is missing,
+unreadable or in a newer format version; the previous files stay. Exit 2: no `sorties` key, an invalid entry,
 or an unknown option. The command never deletes a file.
 
 ## The token stylesheet
