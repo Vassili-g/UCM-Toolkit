@@ -225,3 +225,20 @@ test('une variable existante, nommée sans la collection, est reconnue identique
   assert.equal(rendu.etats[FOND], 'existe-identique');
   assert.deepEqual([rendu.creees, rendu.gardees], [2, 1]);
 });
+
+test('annuler un lot de créations lit les variables et parcourt les layers une seule fois', async () => {
+  const m = monde();
+  await m.creer();
+  const lectures = { pages: 0, variables: 0, layers: 0 };
+  const api = m.a.api as unknown as ApiDeStructure;
+  const observee = {
+    ...api,
+    commitUndo: () => api.commitUndo(),
+    loadAllPagesAsync: async () => { lectures.pages += 1; await api.loadAllPagesAsync(); },
+    root: Object.assign(Object.create(api.root) as ApiDeStructure['root'], { findAll: (filtre: Parameters<ApiDeStructure['root']['findAll']>[0]) => { lectures.layers += 1; return api.root.findAll(filtre); } }),
+    variables: { ...api.variables, getLocalVariablesAsync: async () => { lectures.variables += 1; return api.variables.getLocalVariablesAsync(); } },
+  } as ApiDeStructure;
+  const rendu = await annulerLeDernierLotDeStructure({ api: observee, stockage: m.stockage });
+  assert.deepEqual([rendu.defaites, rendu.restantes], [3, 0]);
+  assert.deepEqual(lectures, { pages: 1, variables: 1, layers: 1 });
+});

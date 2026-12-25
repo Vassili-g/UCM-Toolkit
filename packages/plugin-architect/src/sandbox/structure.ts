@@ -469,13 +469,17 @@ function ecartDePaireDe(faits: Constat['faits']): { collection: string; a: strin
     ? { collection: faits.collection, a: faits.groupeA, b: faits.groupeB, exception: faits.exception } : null;
 }
 
+/** Les modes que liste un texte à espace, sous leur nom entier : `nomsDesModes` les sépare quand un nom contient lui-même `, `. */
+const nomsDesModes = ({ nomsDesModes: entiers, modes }: Constat['faits']): string[] =>
+  (typeof entiers === 'string' ? entiers.split('\n') : String(modes).split(', ')).filter(Boolean);
+
 /**
  * Les exceptions de jeu que les faits d'un constat de style ou de texte désignent, vides pour tout autre constat. Un texte à espace en désigne
  * une par mode que le constat liste, sous le nom entier de la variable (`chemin`) : Garder range chaque mode, et un constat gardé les retire tous.
  */
 function exceptionsDeJeuDe(faits: Constat['faits']): ExceptionDeJeu[] {
   if (faits.genre === 'style-hors-du-jeu') return typeof faits.style === 'string' && typeof faits.champ === 'string' ? [{ style: faits.style, champ: faits.champ as ExceptionDeStyle['champ'] }] : [];
-  if (faits.genre === 'texte-avec-espace') return typeof faits.chemin === 'string' && typeof faits.modes === 'string' ? faits.modes.split(', ').filter(Boolean).map((mode) => ({ variable: faits.chemin as string, mode })) : [];
+  if (faits.genre === 'texte-avec-espace') return typeof faits.chemin === 'string' && typeof faits.modes === 'string' ? nomsDesModes(faits).map((mode) => ({ variable: faits.chemin as string, mode })) : [];
   return faits.genre === 'couleur-transparente' && typeof faits.variable === 'string' ? [{ transparente: faits.variable }] : [];
 }
 
@@ -622,7 +626,11 @@ async function repondreAuLien(demande: Extract<DemandeDeStructure, { type: 'repo
     return;
   }
   if (['alias-attendu', 'dossier-d-un-seul-cote', GENRE_HORS_DU_GROUPE].includes(String(repondu?.faits.genre))) { await repondreALAlias(demande, acces, contexte); return; }
-  if (!gardee || gardee.reper !== reperDesLectures()) await lire(demande.demande, acces, contexte);
+  if (!gardee || gardee.reper !== reperDesLectures()) {
+    await lire(demande.demande, acces, contexte);
+    // Un catalogue avec un refus ne se garde pas : cette lecture a répondu à la demande, et une seconde rendrait le même message.
+    if (!gardee || gardee.reper !== reperDesLectures()) return;
+  }
   let reglages: Awaited<ReturnType<Acces['reglages']>>;
   try { reglages = await acces.reglages(contexte); } catch { await lire(demande.demande, acces, contexte); return; }
   const lecture = gardee;

@@ -84,7 +84,7 @@ export function* controlerCouchesParEtapes(releve: ReleveDeComposant, catalogue:
         const collection = roleDe(variable);
         if (!collection?.role) continue;
         const nature = natureDuChamp(liaison.champ, variable.type);
-        const lieuDeBase = `${variant.id}:${layer.id}${liaison.surcharge ? `>${liaison.surcharge.id}` : ''}:${liaison.champ}:${liaison.indice ?? ''}`;
+        const lieuDeBase = `${variant.id}:${layer.id}${liaison.surcharge ? `>${liaison.surcharge.id}` : ''}:${liaison.champ}:${liaison.indice ?? ''}${liaison.plage ? `:p${liaison.plage.debut}-${liaison.plage.fin}` : ''}`;
         if (liaisonHorsDuComposant(releve, catalogue, layer, liaison)) {
           // Une épaisseur ou un rayon qui ne dessine rien se retire (C93) : le token qu'il lie ne change aucun rendu.
           if (liaisonSansEffet(releve, layer, liaison)) continue;

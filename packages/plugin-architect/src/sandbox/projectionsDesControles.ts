@@ -41,7 +41,7 @@ const PROPRIETES = sous('releve.proprietes.*', 'nom', 'type', 'valeurs');
  * Les collections et la structure du catalogue : `architecture` change la recherche des tokens du composant (kit, `tokensDuComposant`),
  * et les mots déclarés valent une valeur de variant dans un nom lu librement, dans les deux structures (P55).
  */
-const COLLECTIONS = [...sous('catalogue.collections.*', 'cle', 'nom', 'role'), 'catalogue.architecture', 'catalogue.motsDesVariants'];
+const COLLECTIONS = [...sous('catalogue.collections.*', 'cle', 'nom', 'role'), 'catalogue.architecture', 'catalogue.motsDesVariants', 'catalogue.collectionsDuComposant'];
 /**
  * Les pièces que `tokensDuComposant` lit en structure UCM (P55, 3.2) : un segment du nom qui nomme une pièce de l'hôte ouvre les valeurs de ses propriétés de
  * variante, soit le nom du jeu, le nom, le type et les valeurs déclarées de chaque propriété, puis les valeurs que les variants de la pièce portent.

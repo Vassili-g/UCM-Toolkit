@@ -79,12 +79,13 @@ const GENRES = [
   { genre: "valeur-vide", libelle: "Valeur vide là où les palettes sœurs en ont une" },
   { genre: "couleur-sans-alias", libelle: "Couleur de composant écrite en dur" },
   { genre: "doublon-d-echelle", libelle: "Crans d'une échelle qui valent la même chose", exemple: (f) => `${nomEcrit(f.echelle)}${mode(f)}, ${libelleNombre(f.doublons, "cran")} à ${f.valeur}` },
+  { genre: "vocabulaire-du-nom", libelle: "Nom de variable dont un segment n'emploie pas le terme validé" },
   { genre: "autre", libelle: "Autre écart d'architecture" },
 ];
 
-/** Le genre d'un constat : celui que le contrôle écrit, sinon celui que ses faits désignent. */
+/** Le genre d'un constat : celui que le contrôle écrit s'il est connu du rapport, sinon celui que ses faits désignent. */
 function genreDe({ code, faits }) {
-  if (faits.genre !== undefined) return String(faits.genre);
+  if (faits.genre !== undefined && GENRES.some(({ genre }) => genre === String(faits.genre))) return String(faits.genre);
   if (code === "C60") return "branche-de-mode";
   if (faits.echelle !== undefined) return "doublon-d-echelle";
   if (faits.soeurs !== undefined) return "valeur-vide";

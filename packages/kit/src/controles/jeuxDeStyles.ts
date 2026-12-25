@@ -364,7 +364,7 @@ export function controlerLesEspaces(catalogue: CatalogueDeReference, choix: Choi
       return {
         id, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
         faits: {
-          genre: 'texte-avec-espace', variable: variable.nom, chemin: nom, cle: variable.cle, modes: lus.map(({ mode }) => mode).join(', '), idsDesModes: lus.map(({ modeId }) => modeId).join('\n'), nombreDeModes: lus.length,
+          genre: 'texte-avec-espace', variable: variable.nom, chemin: nom, cle: variable.cle, modes: lus.map(({ mode }) => mode).join(', '), ...(lus.some(({ mode }) => mode.includes(', ')) ? { nomsDesModes: lus.map(({ mode }) => mode).join('\n') } : {}), idsDesModes: lus.map(({ modeId }) => modeId).join('\n'), nombreDeModes: lus.length,
           debut: lus.some(({ texte }) => /^\p{Zs}/u.test(texte)) ? 'oui' : 'non', fin: lus.some(({ texte }) => /\p{Zs}$/u.test(texte)) ? 'oui' : 'non', ...(gardee ? FAIT_GARDE : {}),
         },
         ...(corrections.length === 0 ? {} : { corrections }),

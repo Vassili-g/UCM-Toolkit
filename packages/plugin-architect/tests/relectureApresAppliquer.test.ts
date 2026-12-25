@@ -454,3 +454,40 @@ test('une correction écrite n’est plus rejouée : un second Appliquer des mê
   assert.deepEqual(reponse(f.m).sautees, [{ id: f.scope, motif: 'correction-inconnue' }, { id: f.cran, motif: 'correction-inconnue' }]);
   assert.equal(f.m.ecritures.length, ecritures);
 });
+
+test('une réponse à une question après un refus ne relit le catalogue qu’une fois', async () => {
+  reinitialiserLAnalyse();
+  oublierLAcquisition();
+  oublierLaLectureGardee();
+  const m = monde();
+  // Une collection primitives complète rend la question C82 réelle, sans Worker simulé.
+  const collections = await m.figma.variables.getLocalVariableCollectionsAsync();
+  const primitives = { ...collections[1], id: 'C:primitives', key: 'cle-primitives', name: 'primitives', variableIds: [] as string[] };
+  collections.push(primitives);
+  for (const v of m.variables.filter(v => v.variableCollectionId === 'C:brands')) {
+    const copie = { ...v, id: v.id + '-primitive', key: v.key + '-primitive', name: v.name.replace('primary/', 'color/ambre/'), variableCollectionId: primitives.id };
+    m.variables.push(copie);
+    primitives.variableIds.push(copie.id);
+  }
+
+  const modele = m.variables.find(v => v.variableCollectionId === 'C:utility')!;
+  while (m.variables.length < 500) {
+    const n = m.variables.length;
+    const v = { ...modele, id: 'V:extra-' + n, key: 'extra-' + n, name: 'mesures/extra-' + n };
+    m.variables.push(v);
+    collections.find(c => c.id === v.variableCollectionId)!.variableIds.push(v.id);
+  }
+  m.refusees.add('VariableID:cle-lib/9:9');
+  const traiter = traiterAvec(m.acces);
+  await traiter({ type: 'lire-structure', demande: 1 }, m.contexte);
+  const premier = m.envoyes.filter(x => x.type === 'structure').at(-1)!;
+  assert.equal(premier.echec, 'refus-de-figma');
+  const question = premier.constats.find(c => c.faits.genre === 'palette-a-choisir');
+  assert.ok(question?.question?.candidats.length, 'la lecture réelle doit proposer une palette');
+  const avant = { ...m.appels };
+  await traiter({ type: 'repondre-au-lien', demande: 2, constat: question.id, choix: question.question.candidats[0].nom }, m.contexte);
+  const appels = Object.fromEntries(Object.entries(m.appels).map(([k, v]) => [k, v - (avant[k] ?? 0)]));
+  const messages = m.envoyes.filter(x => x.type === 'structure' && x.demande === 2);
+  assert.equal(appels.getLocalVariablesAsync, 1, 'une réponse doit relire Figma une fois au plus');
+  assert.equal(messages.length, 1, 'une réponse doit envoyer un seul message structure');
+});

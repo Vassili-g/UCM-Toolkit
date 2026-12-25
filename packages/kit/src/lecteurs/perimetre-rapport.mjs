@@ -43,7 +43,7 @@ function normaliserChemin(chemin) {
  * demandes où le rapport doit parler, la seconde parce que lui seul nomme le
  * dossier que le contrôle a cherché.
  */
-export function perimetreDeLaDemande(bilans, cheminsModifies, { motif, tokensModifies = false, cheminTokens } = {}) {
+export function perimetreDeLaDemande(bilans, cheminsModifies, { motif, tokensModifies = false, cheminTokens, sorties } = {}) {
   if (cheminsModifies === undefined) return { bilans, concerne: true, genre: "sans-base" };
 
   const modifies = new Set(
@@ -63,7 +63,16 @@ export function perimetreDeLaDemande(bilans, cheminsModifies, { motif, tokensMod
     || [...modifies].some((chemin) => chemin.endsWith(".contract.json"))
     || retenus.length > 0;
 
-  return { bilans: retenus, concerne, genre: genreDeLaDemande(cheminsModifies, { cheminTokens, tokensModifies }) };
+  return { bilans: retenus, concerne, genre: genreDeLaDemande(cheminsModifies, { cheminTokens, tokensModifies, sorties }) };
+}
+
+/** Un fichier que `fichiersDeSortie` peut écrire : posé directement dans le dossier d'un réglage, avec l'extension de son format. */
+function estUnFichierDeSortie(chemin, sorties) {
+  return (Array.isArray(sorties) ? sorties : []).some(({ dossier, format } = {}) => {
+    if (typeof dossier !== "string") return false;
+    const prefixe = `${normaliserChemin(dossier).replace(/\/+$/, "")}/`;
+    return chemin.startsWith(prefixe) && !chemin.slice(prefixe.length).includes("/") && chemin.endsWith(format === "typescript" ? ".ts" : ".json");
+  });
 }
 
 /**
@@ -82,8 +91,13 @@ export function perimetreDeLaDemande(bilans, cheminsModifies, { motif, tokensMod
  * `cheminTokens` est la source de tokens de `ucm.config.json`. Sans lui, un
  * `tokens.json` modifié compte comme un fichier de code. `tokensModifies`, le
  * relevé de Git, suffit aussi à dire que `tokens.json` a changé.
+ *
+ * `sorties` est la clé du même nom de `ucm.config.json`. L'export des tokens
+ * dépose les fichiers de sortie avec `tokens.json` : ils ne font pas d'une
+ * demande du designer une demande de code. Sans `tokens.json` modifié, un
+ * fichier de sortie changé à la main reste du code.
  */
-export function genreDeLaDemande(cheminsModifies, { cheminTokens, tokensModifies = false } = {}) {
+export function genreDeLaDemande(cheminsModifies, { cheminTokens, tokensModifies = false, sorties = [] } = {}) {
   if (cheminsModifies === undefined) return "sans-base";
 
   const tokens = cheminTokens === undefined ? undefined : normaliserChemin(cheminTokens);
@@ -92,10 +106,11 @@ export function genreDeLaDemande(cheminsModifies, { cheminTokens, tokensModifies
     .map(normaliserChemin)
     .filter(Boolean);
   const contrats = modifies.filter((chemin) => chemin.endsWith(".contract.json"));
-  const autres = modifies.filter((chemin) => !chemin.endsWith(".contract.json") && chemin !== tokens);
+  const tokensTouches = Boolean(tokensModifies) || (tokens !== undefined && modifies.includes(tokens));
+  const autres = modifies.filter((chemin) => !chemin.endsWith(".contract.json") && chemin !== tokens
+    && !(tokensTouches && estUnFichierDeSortie(chemin, sorties)));
 
   if (autres.length > 0) return "code";
   if (contrats.length > 0) return "contrats-et-tokens";
-  const tokensTouches = Boolean(tokensModifies) || (tokens !== undefined && modifies.includes(tokens));
   return tokensTouches ? "tokens-seuls" : "contrats-et-tokens";
 }

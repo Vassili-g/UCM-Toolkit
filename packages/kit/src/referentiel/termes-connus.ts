@@ -2,6 +2,9 @@
 import { REGISTRES_ARCHITECTURE, REGISTRES_COMPOSANTS } from './architecture.js';
 import { ABREVIATIONS, REGISTRES, SYNONYMES_COURANTS } from './vocabulaire.js';
 
+/** Avant la dernière capitale d'un sigle suivie d'un mot (`HTTPServer`), jamais avant le `s` de son pluriel (`APIs`). Se remplace par `$1\0$2`. */
+export const FRONTIERE_D_UN_SIGLE = /(\p{Lu})(\p{Lu}(?!s(?!\p{L}))\p{Ll})/gu;
+
 /** Propriétés CSS usuelles, et `stroke-weight` (terme validé de l'épaisseur du contour) : un segment qui en forme une reste un seul mot. */
 export const TERMES_COMPOSES: readonly string[] = [
   'line-height', 'font-size', 'font-weight', 'font-family', 'font-style', 'letter-spacing', 'border-radius', 'border-width', 'stroke-width', 'stroke-weight',
@@ -280,7 +283,7 @@ export function decouperUnBloc(bloc: string): string[] {
  */
 export function motsDUnNom(nom: string): string[] {
   return nom.split(/[^\p{L}\p{N}]+/u)
-    .flatMap((morceau) => morceau.replace(/(\p{Ll}|\p{N})(\p{Lu})/gu, '$1\0$2').replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1\0$2').split('\0'))
+    .flatMap((morceau) => morceau.replace(/(\p{Ll}|\p{N})(\p{Lu})/gu, '$1\0$2').replace(FRONTIERE_D_UN_SIGLE, '$1\0$2').split('\0'))
     .filter((morceau) => /^\p{L}+$/u.test(morceau))
     .flatMap((morceau) => decouperPourQuestions(morceau.toLowerCase()))
     .flatMap((mot) => mot.split('-'))
@@ -309,6 +312,6 @@ export function decouperPourQuestions(segment: string): string[] {
   const termeCompose = TERMES_COMPOSES.includes(compose) ? compose : composesSoudes.get(compose.replace(/-/g, ''));
   if (termeCompose) return [termeCompose];
   const blocs = segment.split(/[-_\s]+/u).filter(Boolean)
-    .flatMap((bloc) => rassemblerLesTailles(bloc.replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1\0$2').replace(/(\p{L})(\p{N})|(\p{N})(\p{L})/gu, '$1$3\0$2$4').split('\0')));
+    .flatMap((bloc) => rassemblerLesTailles(bloc.replace(FRONTIERE_D_UN_SIGLE, '$1\0$2').replace(/(\p{L})(\p{N})|(\p{N})(\p{L})/gu, '$1$3\0$2$4').split('\0')));
   return blocs.flatMap((bloc) => /\p{N}/u.test(bloc) || !/\p{L}/u.test(bloc) ? [bloc] : decouperUnBloc(bloc));
 }

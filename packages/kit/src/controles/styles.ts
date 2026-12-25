@@ -317,7 +317,8 @@ function variablesParType(catalogue: CatalogueDeReference): VariablesParType {
   const presentes = catalogue.variables.filter((variable) => variable.etat === 'presente' && variable.valeurs !== undefined);
   const index: VariablesParType = {
     longueurs: presentes.filter(({ type }) => type === 'FLOAT').map((variable) => ({ variable, parMode: candidatDeLongueur(catalogue, variable).parMode })),
-    couleurs: presentes.filter(({ type }) => type === 'COLOR').map((variable) => ({ variable, parMode: valeursParMode(catalogue, variable, lireUneCouleur, memeCouleur) })),
+    couleurs: presentes.filter(({ type }) => type === 'COLOR').map((variable) => ({ variable, parMode: valeursParMode(catalogue, variable, lireUneCouleur, memeCouleur, 0, new Set(),
+      (couleur, opacite) => ({ ...couleur, a: (couleur.a ?? 1) * opacite })) })),
     textes: presentes.filter(({ type }) => type === 'STRING').map((variable) => ({ variable, parMode: valeursParMode(catalogue, variable, lireUnTexte, (a, b) => a === b) })),
   };
   indexParCatalogue.set(catalogue, { variables: catalogue.variables, nombre: catalogue.variables.length, index });

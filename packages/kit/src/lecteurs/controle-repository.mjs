@@ -1343,6 +1343,7 @@ const valeurOu = (valeur, parDefaut) => (valeur === undefined ? parDefaut : vale
  * Git donne à la CLI, et chacune a un défaut sûr quand l'appelant ne mesure rien :
  *
  * - `rangs` : `{ tokens, composants: { <id>: { contrat, code, depuis } } }`.
+ *   Deux contrats de même identifiant ont pour clé leur chemin depuis la racine.
  *   Un rang vaut 0 pour un fichier que la demande modifie, puis croît vers le
  *   passé ; `depuis` est la date ISO du changement de contrat, pour l'âge d'un
  *   retard. Sans valeur, le rang vaut 0 pour un fichier que `cheminsModifies` ou
@@ -1373,7 +1374,7 @@ export function controlerRepository(racine, {
   const sourceTokens = configuration.tokens;
   const motif = configuration.implementation;
 
-  const demande = genreDeLaDemande(cheminsModifies, { cheminTokens: sourceTokens, tokensModifies });
+  const demande = genreDeLaDemande(cheminsModifies, { cheminTokens: sourceTokens, tokensModifies, sorties: configuration.sorties });
   // Une copie sans historique complet n'est pas jugée : le contrôle le dit
   // avant de lire un seul contrat.
   const { erreurDInvocation } = verdictDeLaDemande({ demande, historique });
@@ -1556,7 +1557,7 @@ export function controlerRepository(racine, {
   // La validation reste globale. Seuls les états informatifs sont limités à ce
   // que la demande touche, pour qu'un export ne parle pas d'un autre composant.
   const { bilans: bilansDuRapport, concerne: concerneUcm } = perimetreDeLaDemande(bilans, cheminsModifies, {
-    motif, tokensModifies, cheminTokens: sourceTokens,
+    motif, tokensModifies, cheminTokens: sourceTokens, sorties: configuration.sorties,
   });
 
   // `documents` ne garde que les contrats lisibles : on y retrouve l'export par
@@ -1566,8 +1567,8 @@ export function controlerRepository(racine, {
   const rangDeLaDemande = (chemin) => (modifies.has(normaliserChemin(chemin)) ? 0 : 1);
   const composants = contrats.map((chemin, rang) => {
     const id = identifiantDuContrat(chemin);
-    const mesure = rangs.composants?.[id] ?? {};
     const relatif = bilans[rang].relatif;
+    const mesure = rangs.composants?.[normaliserChemin(relatif)] ?? rangs.composants?.[id] ?? {};
     return {
       id,
       bilan: bilans[rang],

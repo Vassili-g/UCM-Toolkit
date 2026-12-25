@@ -10,6 +10,7 @@ import test from "node:test";
 import { CONTRACT_VERSION } from "@ucm-kit/core/format";
 
 import { check, lireArguments, releveDuDiff } from "../src/check.mjs";
+import { mesurerLesRangs } from "../src/rangs.mjs";
 import { executer } from "../src/ucm.mjs";
 import { adaptateurTypeScript } from "../../adapter-typescript/src/index.mjs";
 import { BASES_15 } from "../../kit/tests/banc/contrats-15.mjs";
@@ -637,4 +638,75 @@ test("un adaptateur qui lève sur le tsconfig.json absent : le terminal et le ra
   } finally {
     rmSync(racine, { recursive: true, force: true });
   }
+});
+
+const TOKENS_SANS_CIBLE = { ...stylesDeVersion4(), ...TOKENS, alias: { encre: { $type: "color", $value: "{supprime.encre}" } } };
+
+test("une demande qui ne touche qu'un contrat n'est pas refusée pour un tokens.json qu'elle ne modifie pas", () => {
+  const racine = repoJouet({ tokens: TOKENS_SANS_CIBLE });
+  const git = commandesGit(racine);
+  const reexporter = (exportedAt) => {
+    const document = contrat("Widget");
+    writeFileSync(join(racine, "components", "Widget", "Widget.contract.json"), JSON.stringify({ ...document, meta: { ...document.meta, exportedAt } }));
+  };
+  try {
+    const base = commiterLaBase(git);
+    reexporter("2026-02-02T00:00:00.000Z");
+    git("commit", "-qam", "contrat");
+    const seul = lancer(racine, ["--base", base]);
+    assert.equal(seul.code, 0, seul.tout);
+    assert.match(seul.sortie.warn.join("\n"), /références invalides/);
+
+    writeFileSync(join(racine, "tokens.json"), JSON.stringify({ ...TOKENS_SANS_CIBLE, autre: TOKENS.couleurs }));
+    git("commit", "-qam", "tokens");
+    assert.equal(lancer(racine, ["--base", base]).code, 1);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
+test("le rapport des références invalides cite les noms de tokens en code", () => {
+  const racine = repoJouet({ tokens: { ...TOKENS_SANS_CIBLE, "@icons": { encre: { $type: "color", $value: "{@supprime.encre}" } }, lot: { "#12": { $type: "color", $value: "{lot.#13}" } } } });
+  try {
+    assert.equal(lancer(racine, ["--report", "rapport.md"]).code, 1);
+    const rapport = readFileSync(join(racine, "rapport.md"), "utf8");
+    assert.match(rapport, /`@icons/);
+    assert.doesNotMatch(rapport, /(^|[^\w`])(@icons|#1[23]\b)/m);
+    assert.match(rapport, /Corrigez ces liens entre variables dans Figma/);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
+test("deux contrats de même nom de fichier gardent chacun leur mesure", () => {
+  const racine = repoJouet({ composants: {} });
+  const git = commandesGit(racine);
+  const ecrire = (dossier, document) => {
+    mkdirSync(join(racine, "components", dossier), { recursive: true });
+    writeFileSync(join(racine, "components", dossier, "Button.contract.json"), JSON.stringify(document));
+  };
+  try {
+    const casse = contrat("Button");
+    ecrire("Atomes", JSON.parse(JSON.stringify(casse).replaceAll("{couleurs.texte.principal}", "{absent.encre}")));
+    ecrire("Legacy", contrat("AncienBouton"));
+    const base = commiterLaBase(git);
+    ecrire("Legacy", { ...contrat("AncienBouton"), description: "réexport" });
+    git("commit", "-qam", "contrat");
+    const { code, tout } = lancer(racine, ["--base", base]);
+    assert.equal(code, 0, tout);
+    const { rangs } = mesurerLesRangs(racine, { implementation: "{dir}/{id}.tsx", tokens: "tokens.json" },
+      ["Atomes", "Legacy"].map((dossier) => join(racine, "components", dossier, "Button.contract.json")), { base, modifies: ["components/Legacy/Button.contract.json"] });
+    assert.deepEqual(Object.entries(rangs.composants).map(([cle, { contrat: rang }]) => [cle, rang]),
+      [["components/Atomes/Button.contract.json", 1], ["components/Legacy/Button.contract.json", 0]]);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
+test("la mesure des rangs fixe la langue de git, dont elle lit les messages", () => {
+  const langues = [];
+  mesurerLesRangs(".", { implementation: "{dir}/{id}.tsx", tokens: "tokens.json" }, [], {
+    executer: (_commande, _arguments, { env }) => { langues.push(env.LC_ALL); throw Object.assign(new Error("git"), { stderr: "fatal: not a git repository" }); },
+  });
+  assert.deepEqual(langues, ["C"]);
 });

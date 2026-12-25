@@ -128,31 +128,36 @@ const nomDeCollection = (canonique: string): string =>
   assembler(canonique, motsAvecCasse(decouperSegment(canonique), CONVENTION_DES_COLLECTIONS.casse), CONVENTION_DES_COLLECTIONS.separateur);
 
 /**
- * Ajoute un renommage par collection que le fichier renomme vers une collection UCM. Si une autre collection porte déjà
- * ce nom, après les renommages du kit et ceux déjà ajoutés, les deux forment une collision, comme dans le kit.
+ * Ajoute un renommage par collection que le fichier renomme vers une collection UCM. Quand plusieurs collections finissent sous le même
+ * nom, elles forment une collision et aucune ne se renomme, comme dans le kit. Une collection retenue reprend son ancien nom, qu'une
+ * autre pouvait viser : le calcul recommence jusqu'à ce qu'aucune collision ne reste.
  */
 function avecLesCollectionsRenommees(lexique: Lexique, brut: ResultatDuLexique, regles: ReglesDuFichier): ResultatDuLexique {
   const renommees = Object.entries(regles.collectionsRenommees).filter(([id]) => lexique.noms.get(id)?.categorie === 'collections');
   if (renommees.length === 0) return brut;
-  const noms = new Map<string, string>();
-  for (const nom of lexique.noms.values()) if (nom.categorie === 'collections') noms.set(nom.id, nom.nom);
-  for (const renommage of brut.renommages) if (renommage.categorie === 'collections') noms.set(renommage.id, renommage.nouveauNom);
-  const ajoutes: Renommage[] = [];
-  const collisions: Collision[] = [];
+  const parId = new Map(brut.renommages.map((renommage) => [renommage.id, renommage] as const));
   for (const [id, choisie] of renommees) {
     const cible = nomDeCollection(choisie);
     const ancien = lexique.noms.get(id)!.nom;
-    if (ancien === cible) continue;
-    const occupants = [...noms].filter(([autre, nom]) => autre !== id && nom === cible).map(([autre]) => autre);
-    if (occupants.length > 0) {
-      collisions.push({ categorie: 'collections', portee: 'document', nom: cible, ids: [...occupants, id] });
-      continue;
-    }
-    noms.set(id, cible);
-    ajoutes.push({ id, categorie: 'collections', portee: 'document', ancienNom: ancien, nouveauNom: cible, regles: [`collection:${id}`], termes: [] });
+    if (ancien === cible) parId.delete(id);
+    else parId.set(id, { id, categorie: 'collections', portee: 'document', ancienNom: ancien, nouveauNom: cible, regles: [`collection:${id}`], termes: [] });
   }
-  const ids = new Set(ajoutes.map((renommage) => renommage.id));
-  const parId = new Map([...brut.renommages.filter((renommage) => !ids.has(renommage.id)), ...ajoutes].map((renommage) => [renommage.id, renommage] as const));
+  const collections = [...lexique.noms.values()].filter((nom) => nom.categorie === 'collections');
+  const collisions: Collision[] = [];
+  for (let reste = true; reste;) {
+    reste = false;
+    const parNom = new Map<string, string[]>();
+    for (const { id, nom } of collections) {
+      const final = parId.get(id)?.nouveauNom ?? nom;
+      parNom.set(final, [...(parNom.get(final) ?? []), id]);
+    }
+    for (const [nom, ids] of parNom) {
+      if (ids.length < 2 || !ids.some((id) => parId.has(id))) continue;
+      collisions.push({ categorie: 'collections', portee: 'document', nom, ids });
+      for (const id of ids) parId.delete(id);
+      reste = true;
+    }
+  }
   return { renommages: dansLOrdre(lexique, parId), collisions: [...brut.collisions, ...collisions] };
 }
 

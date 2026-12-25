@@ -340,7 +340,7 @@ export function preparerLesTokens(
   const trouvailles: Trouvaille[] = [];
   /** `cible` : la variable que le token de `components` aliase quand le layer lie déjà une variable hors du composant ; `liee` : la clé de cette liaison. */
   const tailles: { variant: VariantLu; layer: LayerLu; champ: string; valeur: number; attend: string[]; cible?: VariableDuCatalogue; liee?: string }[] = [];
-  const CHAMPS_DE_TAILLE_LIES = ['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom', 'itemSpacing', 'cornerRadius', 'strokeWeight', 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight'];
+  const CHAMPS_DE_TAILLE_LIES = ['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom', 'itemSpacing', 'cornerRadius', 'topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius', 'strokeWeight', 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight'];
   const pieceSeule = estUnePieceInterne(releve);
   // C86 dont le remplaçant de même nom est hors de `components` : le token du composant aliase ce remplaçant, et remplace la variable de l'ancienne library.
   const remplacants = new Map<string, string>();

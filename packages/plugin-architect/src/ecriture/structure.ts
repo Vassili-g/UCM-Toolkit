@@ -214,6 +214,13 @@ function contientUnAlias(valeur: unknown, id: string, profondeur = 0): boolean {
   return Object.values(valeur).some((enfant) => contientUnAlias(enfant, id, profondeur + 1));
 }
 
+/** Ajoute à `ids` chaque variable que `valeur` vise par un alias, à la profondeur que lit `contientUnAlias`. */
+function ajouterLesAlias(valeur: unknown, ids: Set<string>, profondeur = 0): void {
+  if (!estUnObjet(valeur) || profondeur > 8) return;
+  if (valeur.type === 'VARIABLE_ALIAS' && typeof valeur.id === 'string') ids.add(valeur.id);
+  for (const enfant of Object.values(valeur)) ajouterLesAlias(enfant, ids, profondeur + 1);
+}
+
 /** Vrai quand le mode porte encore la valeur que l'analyse y a lue : couleur à l'octet près, nombre, texte ou booléen. */
 function memeValeurSaisie(lue: unknown, saisie: ValeurSaisie): boolean {
   if (typeof saisie !== 'object') return lue === saisie;
@@ -752,11 +759,16 @@ function emplacementsLies(noeud: NoeudDUsage, id: string): string[] {
   return liste;
 }
 
-/** Vrai quand le nœud est lié à la variable `id` en un endroit quelconque : le filtre de `findAll`. */
-function estLieA(noeud: NoeudDUsage, id: string): boolean {
-  if (contientUnAlias(noeud.boundVariables, id) || contientUnAlias(noeud.fills, id) || contientUnAlias(noeud.strokes, id) || contientUnAlias(noeud.effects, id)) return true;
-  if (noeud.type !== 'TEXT' || typeof noeud.getStyledTextSegments !== 'function') return false;
-  return noeud.getStyledTextSegments(['boundVariables', 'fills']).some((segment) => contientUnAlias(segment.boundVariables, id) || contientUnAlias(segment.fills, id));
+/** Les variables que le nœud lie en un endroit quelconque. Chaque champ du nœud se lit une fois, quel que soit le nombre de variables cherchées. */
+function variablesLiees(noeud: NoeudDUsage): Set<string> {
+  const ids = new Set<string>();
+  for (const valeur of [noeud.boundVariables, noeud.fills, noeud.strokes, noeud.effects]) ajouterLesAlias(valeur, ids);
+  if (noeud.type !== 'TEXT' || typeof noeud.getStyledTextSegments !== 'function') return ids;
+  for (const segment of noeud.getStyledTextSegments(['boundVariables', 'fills'])) {
+    ajouterLesAlias(segment.boundVariables, ids);
+    ajouterLesAlias(segment.fills, ids);
+  }
+  return ids;
 }
 
 /** Lie `emplacement` du nœud à `variable`. Lève si Figma refuse ou si le nœud ne sait pas porter cette liaison. */
@@ -841,7 +853,7 @@ async function fusionner(demande: DemandeDeFusion, options: OptionsDeStructure):
 
   let noeuds: readonly NoeudDUsage[];
   try {
-    noeuds = api.root.findAll((noeud) => [...ids].some((id) => estLieA(noeud, id)));
+    noeuds = api.root.findAll((noeud) => [...variablesLiees(noeud)].some((id) => ids.has(id)));
   } catch { return sans('erreur'); }
 
   const etapes: EtapeDeFusion[] = [];
@@ -951,13 +963,61 @@ export interface ResultatDeLAnnulationDeStructure {
 
 type SortDeLaLigne = 'defaite' | 'retablie' | MotifDAnnulationSaute;
 
-/** Vrai quand un layer du fichier est lié à la variable `id`. Lève si le fichier ne se parcourt pas. */
-function unLayerLieA(api: ApiDeStructure, id: string): boolean {
-  return api.root.findAll((noeud) => {
-    if (contientUnAlias(noeud.boundVariables, id) || contientUnAlias(noeud.fills, id) || contientUnAlias(noeud.strokes, id) || contientUnAlias(noeud.effects, id)) return true;
-    if (noeud.type !== 'TEXT' || typeof noeud.getStyledTextSegments !== 'function') return false;
-    return noeud.getStyledTextSegments(['boundVariables', 'fills']).some((segment) => contientUnAlias(segment.boundVariables, id) || contientUnAlias(segment.fills, id));
-  }).length > 0;
+/**
+ * Ce que le retrait d'une variable créée relit du fichier : les variables locales, celles que chacune vise, et les variables liées à un
+ * layer. Des lignes `creation` qui se suivent partagent cette lecture : le retrait de l'une n'ajoute aucun usage aux autres. Toute autre
+ * ligne défaite change les usages, et la lecture suivante recommence.
+ */
+interface UsagesDuFichier {
+  readonly variables: Map<string, VariableEcrivable>;
+  readonly visees: Map<string, Set<string>>;
+  /** `null` tant qu'aucune variable présente n'a demandé le parcours des layers. */
+  liees: Set<string> | null;
+}
+
+interface LectureDesUsages { courante: UsagesDuFichier | null }
+
+/** Les variables locales et celles que chacune vise. */
+async function lireLesVariables(api: ApiDeStructure): Promise<UsagesDuFichier> {
+  const locales = await api.variables.getLocalVariablesAsync();
+  const visees = new Map<string, Set<string>>();
+  for (const variable of locales) {
+    const ids = new Set<string>();
+    for (const valeur of Object.values(variable.valuesByMode)) ajouterLesAlias(valeur, ids);
+    visees.set(variable.id, ids);
+  }
+  return { variables: new Map(locales.map((variable) => [variable.id, variable])), visees, liees: null };
+}
+
+/** Les variables liées à un layer du fichier, en un seul parcours. Lève si le fichier ne se parcourt pas. */
+function lireLesVariablesDesLayers(api: ApiDeStructure): Set<string> {
+  const liees = new Set<string>();
+  api.root.findAll((noeud) => {
+    for (const id of variablesLiees(noeud)) liees.add(id);
+    return false;
+  });
+  return liees;
+}
+
+/** Retire une variable créée que rien n'emploie. */
+async function defaireUneCreation(api: ApiDeStructure, ligne: Extract<LigneDeStructure, { sorte: 'creation' }>, journalCourant: () => boolean, lecture: LectureDesUsages): Promise<SortDeLaLigne> {
+  if (!lecture.courante) {
+    try { await api.loadAllPagesAsync(); } catch { return 'usage-illisible'; }
+    if (!journalCourant()) return 'objet-change';
+    lecture.courante = await lireLesVariables(api);
+  }
+  const usages = lecture.courante;
+  if (!journalCourant() || !documentEnUcmComplet(api.root)) return 'objet-change';
+  const variable = usages.variables.get(ligne.variable);
+  if (!variable) return 'retablie';
+  if (variable.remote || variable.name !== ligne.nom || variable.variableCollectionId !== ligne.collection) return 'objet-change';
+  if ([...usages.visees].some(([id, visees]) => id !== variable.id && visees.has(variable.id))) return 'usage-ajoute';
+  try { usages.liees ??= lireLesVariablesDesLayers(api); } catch { return 'usage-illisible'; }
+  if (usages.liees.has(variable.id)) return 'usage-ajoute';
+  variable.remove();
+  usages.variables.delete(ligne.variable);
+  usages.visees.delete(ligne.variable);
+  return 'defaite';
 }
 
 /** Remet dans le champ du style la variable liée avant ; une autre variable, un style ou une variable disparus laissent la ligne au journal. */
@@ -975,7 +1035,9 @@ async function defaireUneLiaisonDeStyle(api: ApiDeStructure, ligne: Extract<Lign
   return 'defaite';
 }
 
-async function defaireLaLigne(api: ApiDeStructure, ligne: Exclude<LigneDeStructure, { sorte: 'nom' }>, journalCourant: () => boolean): Promise<SortDeLaLigne> {
+async function defaireLaLigne(api: ApiDeStructure, ligne: Exclude<LigneDeStructure, { sorte: 'nom' }>, journalCourant: () => boolean, lecture: LectureDesUsages): Promise<SortDeLaLigne> {
+  if (ligne.sorte === 'creation') return defaireUneCreation(api, ligne, journalCourant, lecture);
+  lecture.courante = null;
   if (ligne.sorte === 'valeur-de-style') {
     const style = await api.getStyleByIdAsync?.(ligne.variable);
     const avant = ligne.avant === null ? null : await api.variables.getVariableByIdAsync(ligne.avant).catch(() => null);
@@ -990,10 +1052,6 @@ async function defaireLaLigne(api: ApiDeStructure, ligne: Exclude<LigneDeStructu
     return 'defaite';
   }
   if (ligne.sorte === 'liaison-de-style') return defaireUneLiaisonDeStyle(api, ligne, journalCourant);
-  if (ligne.sorte === 'creation') {
-    try { await api.loadAllPagesAsync(); } catch { return 'usage-illisible'; }
-    if (!journalCourant()) return 'objet-change';
-  }
   const noeud = ligne.sorte === 'lien-de-layer' ? await api.getNodeByIdAsync?.(ligne.variable) : undefined;
   if (!journalCourant()) return 'objet-change';
   const locales = await api.variables.getLocalVariablesAsync();
@@ -1011,18 +1069,6 @@ async function defaireLaLigne(api: ApiDeStructure, ligne: Exclude<LigneDeStructu
     if (!variable || variable.remote || !variable.getSharedPluginData || !variable.setSharedPluginData) return 'objet-change';
     if (variable.getSharedPluginData(ESPACE_ARCHITECT, CLE_A_RETIRER) === '') return 'retablie';
     variable.setSharedPluginData(ESPACE_ARCHITECT, CLE_A_RETIRER, '');
-    return 'defaite';
-  }
-  if (ligne.sorte === 'creation') {
-    if (!variable) return 'retablie';
-    if (variable.remote || variable.name !== ligne.nom || variable.variableCollectionId !== ligne.collection) return 'objet-change';
-    if (locales.some((autre) => autre.id !== variable.id && Object.values(autre.valuesByMode).some((valeur) => contientUnAlias(valeur, variable.id)))) return 'usage-ajoute';
-    try {
-      if (unLayerLieA(api, variable.id)) return 'usage-ajoute';
-    } catch {
-      return 'usage-illisible';
-    }
-    variable.remove();
     return 'defaite';
   }
   if (!variable || variable.remote) return 'objet-change';
@@ -1091,6 +1137,7 @@ async function defaireLeDernierLot(options: OptionsDeStructure): Promise<Resulta
   const sautees: LigneDAnnulationSautee[] = [];
   const restantes: LigneDeStructure[] = [];
   let defaites = 0;
+  const lecture: LectureDesUsages = { courante: null };
   const noms = journal.lignes.filter((ligne): ligne is Extract<LigneDeStructure, { sorte: 'nom' }> => ligne.sorte === 'nom');
   if (noms.length) {
     try {
@@ -1117,7 +1164,7 @@ async function defaireLeDernierLot(options: OptionsDeStructure): Promise<Resulta
   for (const ligne of [...journal.lignes].reverse()) {
     if (ligne.sorte === 'nom') continue;
     let sort: SortDeLaLigne;
-    try { sort = await defaireLaLigne(api, ligne, journalCourant); } catch { sort = 'erreur'; }
+    try { sort = await defaireLaLigne(api, ligne, journalCourant, lecture); } catch { sort = 'erreur'; }
     if (sort === 'defaite') defaites += 1;
     else if (sort !== 'retablie') {
       sautees.push({ variable: ligne.sorte === 'lien-de-layer' && ligne.nom !== '' ? ligne.nom : ligne.variable, sorte: ligne.sorte, motif: sort });

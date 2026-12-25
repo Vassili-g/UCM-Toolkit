@@ -118,10 +118,10 @@ const DERNIERE_INTENTION: ReadonlySet<DemandeDeNomenclature['type']> = new Set([
 
 /**
  * Ce qu'`appliquer` compare : les règles qui changent les renommages proposés. Les termes ordinaires changent les frontières
- * des termes, et la reprise de l'écriture de la v1 libère les variables de Palettes.
+ * des termes, la reprise de l'écriture de la v1 libère les variables de Palettes, et l'architecture décide si les termes UCM s'appliquent.
  */
 const signatureDuCalcul = (regles: ReglesDuFichier): string =>
-  JSON.stringify([regles.ecriture ?? null, regles.ecritureDeLaV1, regles.termes, regles.ecartsUcm, regles.ordinaires, regles.collectionsExclues, regles.collectionsRenommees]);
+  JSON.stringify([regles.architecture, regles.ecriture ?? null, regles.ecritureDeLaV1, regles.termes, regles.ecartsUcm, regles.ordinaires, regles.collectionsExclues, regles.collectionsRenommees]);
 
 /** Le fichier a déjà reçu une écriture : l'écran s'ouvre sur le travail plutôt que sur l'invitation. */
 export function fichierDejaAnalyse(port: PortDeRegles): boolean {

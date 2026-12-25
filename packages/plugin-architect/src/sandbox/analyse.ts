@@ -43,7 +43,7 @@
  */
 import { lireLesReglesDUsage } from '../ecriture/configuration';
 import { adapterLesExpositionsIcones, lectureComplete, CONSTATS_DES_REGLES_D_USAGE, CONSTATS_DE_LA_STRUCTURE_LIBRE } from '@ucm-kit/core/controles';
-import { documentEnUcmComplet, jugeeCommeUcm, type ArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { jugeeCommeUcm, type ArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import {
   calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLeContrasteDeLaPieceParEtapes, controlerLeNommageDesCalques, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, sansLesConstatsDesIconesCorrigees, clesDesCandidatsDeRepliDeLAncienneLibrary, clesDesTokensDeCouleurAttendus, clesDesVariablesDeLayoutDesAliasDeComposant, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
   type CatalogueDeReference, type Constat, type ContexteDHote, type Correction, type CouleurDePieceJugee, type OccurrenceDeContraste, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
@@ -162,6 +162,8 @@ interface AnalyseCourante {
 
 let generation = 0;
 let courante: AnalyseCourante | null = null;
+/** La page du sujet de la dernière analyse, que le suivi écoute avec la page courante. */
+let pageDuSujet: PageNode | undefined;
 
 /** L'hôte que le designer a choisi pour juger une pièce posée par plusieurs composants, par clé de la pièce : l'analyse suivante le garde tant que l'hôte pose encore la pièce. */
 const hotesChoisis = new Map<string, string>();
@@ -738,6 +740,7 @@ export function commencerUneAnalyse(sujet: string, noeuds: Iterable<string>, con
   generation += 1;
   const identite = { sujet, generation };
   const tous = new Set(noeuds);
+  pageDuSujet = page;
   const nonEcoutees = contexte.surveillerLeDocument(page) ?? [];
   const pages = new Set<string>();
   for (const candidate of [page, contexte.figma.currentPage]) if (typeof candidate?.id === 'string') pages.add(candidate.id);
@@ -1307,10 +1310,9 @@ function librariesActivesDe(lecture: Extract<LectureDesLibraries, { etat: 'lue' 
   };
 }
 
-/** L'architecture du catalogue de la library : une déclaration que Figma refuse de lire ne dit pas que le fichier est libre. */
+/** L'architecture du catalogue : une déclaration illisible, future ou que Figma refuse de lire ne dit pas que le fichier est libre. */
 function architectureLue(figma: PluginAPI): 'ucm' | 'libre' {
-  try { return documentEnUcmComplet(figma.root) ? 'ucm' : 'libre'; }
-  catch { return 'ucm'; }
+  return fichierEnStructureLibre(figma) ? 'libre' : 'ucm';
 }
 
 async function catalogueSansFonds(releve: ReleveDeComposant, jeton: JetonDAnnulation, contexte: Contexte, cooperation?: ContexteCooperatif, libraries?: LibrariesEnAvance, inventaires?: InventairesDeLaDemande, options: OptionsDeCatalogue = {}, retenues: { actives?: LibrariesActives } = {}): Promise<CatalogueDeReference> {
@@ -2378,7 +2380,9 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     if (Number.isFinite(plusAncien)) ouvrirLeJournal().oublierAvant(plusAncien);
     const curseur = ouvrirLeJournal().marquer();
     changementsEnAttente = { noeuds: [], styles: [] };
-    contexte.surveillerLeDocument();
+    // La page du sujet précédent reste écoutée : la nouvelle analyse porte le plus souvent sur le même sujet, et quitter sa page
+    // interromprait sa couverture. `commencerUneAnalyse` la quitte quand le sujet a changé de page.
+    contexte.surveillerLeDocument(pageDuSujet);
     const sujet = await attendrePourLaMesure(() => lecteurs.sujet(contexte).catch(() => null), 'attente', 'sujet');
     // Une prélecture n'a rien à faire sans sujet, ou quand l'entrée du sujet se valide déjà : le clic la reprendra. Un clic arrivé
     // pendant la lecture du sujet l'a prise au premier plan : elle court alors comme une analyse ordinaire.
@@ -2807,6 +2811,7 @@ export function reinitialiserLAnalyse(): void {
   derniereTrace = null;
   hotesChoisis.clear();
   generation = 0;
+  pageDuSujet = undefined;
   entreeDeLaPrelecture = null;
   bilanDeLaPrelecture.clear();
   analysesDuDesigner = 0;

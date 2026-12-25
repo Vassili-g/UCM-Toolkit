@@ -208,3 +208,10 @@ test("un bilan sans code reste retenu par son implémentation", () => {
 
   assert.deepEqual(selection.map((bilan) => bilan.fichier), ["Alert.contract.json"]);
 });
+
+test("les fichiers de sortie déposés avec tokens.json gardent une demande de tokens, seuls ils restent du code", () => {
+  const sorties = [{ format: "typescript", decoupage: "type", resolution: "valeurs", dossier: "./src/generated/" }];
+  assert.equal(genre(`${TOKENS}\nsrc/generated/color.ts`, { sorties }), "tokens-seuls");
+  assert.equal(genre("src/generated/color.ts", { sorties }), "code");
+  for (const autre of ["src/generated/color.tsx", "src/generated/interne/color.ts", "src/generated2/color.ts"]) assert.equal(genre(`${TOKENS}\n${autre}`, { sorties }), "code", autre);
+});

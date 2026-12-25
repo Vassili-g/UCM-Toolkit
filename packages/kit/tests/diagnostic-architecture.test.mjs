@@ -56,9 +56,10 @@ test("un fichier UCM donne ses constats groupés par genre, dans l'ordre du rapp
     "valeur-directe": 2,
     "alias-supprime": 1,
     "doublon-d-echelle": 1,
+    "vocabulaire-du-nom": 1,
   });
-  assert.equal(architecture.total, 10);
-  assert.deepEqual(architecture.groupes.map(({ genre }) => genre), ["variable-absente", "couche", "valeur-directe", "alias-supprime", "doublon-d-echelle"]);
+  assert.equal(architecture.total, 11);
+  assert.deepEqual(architecture.groupes.map(({ genre }) => genre), ["variable-absente", "couche", "valeur-directe", "alias-supprime", "doublon-d-echelle", "vocabulaire-du-nom"]);
 });
 
 test("un genre montre trois exemples au plus et compte le reste", () => {
@@ -73,7 +74,7 @@ test("la section est une information : titre, phrase qui dit ce qui est jugé, g
   const lignes = sectionArchitecture(constatsDeLArchitecture(structuredClone(TOKENS_UCM)));
   const texte = lignes.join("\n");
 
-  assert.equal(lignes[0], "### ℹ️ L'architecture de `tokens.json` s'écarte de celle d'UCM (10 écarts)");
+  assert.equal(lignes[0], "### ℹ️ L'architecture de `tokens.json` s'écarte de celle d'UCM (11 écarts)");
   assert.match(texte, /sont comparés à l'architecture UCM, avec les contrôles d'UCM Architect/);
   assert.match(texte, /^- Crans d'une échelle qui valent la même chose \(1\) : `sizing`, mode `base`, 2 crans à 4$/m);
   assert.match(texte, /^- Couleur écrite en dur là où une variable est attendue \(2\) : `page\/fg`, mode `light` ; `page\/fg`, mode `dark`$/m);
@@ -208,8 +209,8 @@ test("les constats d'architecture n'entrent jamais dans le verdict bloquant", ()
   assert.deepEqual(fautifs, []);
   assert.equal(bilans.some(bilanEstBloquant), false);
   assert.match(rapport, /^## ✅ Aucun blocage détecté$/m);
-  assert.match(rapport, /^### ℹ️ L'architecture de `tokens.json` s'écarte de celle d'UCM \(10 écarts\)$/m);
-  assert.ok(terminal.some(({ texte }) => /10 écarts d'architecture dans tokens\.json/.test(texte) && /ne bloque pas la fusion/.test(texte)));
+  assert.match(rapport, /^### ℹ️ L'architecture de `tokens.json` s'écarte de celle d'UCM \(11 écarts\)$/m);
+  assert.ok(terminal.some(({ texte }) => /11 écarts d'architecture dans tokens\.json/.test(texte) && /ne bloque pas la fusion/.test(texte)));
 });
 
 test("une demande de tokens seuls, sans contrat, reste verte et porte la section", () => {
@@ -217,8 +218,8 @@ test("une demande de tokens seuls, sans contrat, reste verte et porte la section
 
   assert.equal(bloquant, false);
   assert.match(rapport, /^## ✅ Ce repository n'a pas encore reçu d'export$/m);
-  assert.match(rapport, /\(10 écarts\)/);
-  assert.ok(terminal.some(({ texte }) => /10 écarts d'architecture/.test(texte)));
+  assert.match(rapport, /\(11 écarts\)/);
+  assert.ok(terminal.some(({ texte }) => /11 écarts d'architecture/.test(texte)));
 });
 
 test("la section vient après le verdict, sous le marqueur du rapport", () => {

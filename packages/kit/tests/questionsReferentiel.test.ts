@@ -776,3 +776,8 @@ test('G11 : les voisins voulus et les pluriels libres ne sont pas des fautes', (
     assert.equal(r.questions.some(q=>q.type==='ecriture-du-terme' && q.indice==='faute'),false);
   }
 });
+
+test('le mot du signe moins devant un nombre n’est pas un synonyme de danger', () => {
+  assert.deepEqual(paires([nom('a', 'sizing/negative-4'), nom('b', 'sizing/negative-8')]), []);
+  assert.deepEqual(paires([nom('a', 'surface/negative'), nom('b', 'texte/negative')]), ['paire:danger|negative']);
+});

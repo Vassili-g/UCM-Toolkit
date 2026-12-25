@@ -985,3 +985,54 @@ test('G8 : Appliquer renomme la variable libre dans Figma', async () => {
   await b.envoyer({ type: 'appliquer', generation: travail.generation, selection: { groupes: travail.groupes.map(g => g.cle), exclus: [], inclus: [] } });
   assert.equal(b.noms.get('v1'), 'Fond/bg-secondaire');
 });
+
+/** Un fichier en structure libre dont un renommage est proposé, prêt à appliquer. */
+const pretEnStructureLibre = async () => {
+  const b = banc({ collections: [['c1', 'Couleurs']], variables: [['v1', 'Fond/BgSecondaire', 'c1']] });
+  b.stock.set('architecture', JSON.stringify({ version: 1, ucm: false }));
+  await b.envoyer({ type: 'noms-analyser' });
+  await b.envoyer({ type: 'regle', geste: { type: 'ecriture', ecriture: { groupes: { casse: 'inchangee', separateur: 'inchange' }, variables: { casse: 'minuscules', separateur: 'tiret' } } } });
+  const travail = b.dernierBilan();
+  assert.equal(travail.architecture, 'libre');
+  assert.ok(travail.groupes.length > 0, 'des renommages sont proposés');
+  b.vider();
+  const appliquer = () => b.envoyer({ type: 'appliquer', generation: travail.generation, selection: { groupes: travail.groupes.map((g) => g.cle), exclus: [], inclus: [] } });
+  return { b, appliquer };
+};
+
+test('l’architecture passée à UCM pendant ouvrir refuse le lot en regles-modifiees, sans rien écrire', async () => {
+  const { b, appliquer } = await pretEnStructureLibre();
+  b.pendantOuvrir.action = () => { b.stock.set('architecture', JSON.stringify({ version: 1, ucm: true })); };
+  const demande = await appliquer();
+  assert.deepEqual(b.messages, [{ type: 'erreur', demande, code: 'regles-modifiees' }]);
+  assert.equal(b.noms.get('v1'), 'Fond/BgSecondaire');
+});
+
+test('l’architecture passée à UCM après le bilan refuse le lot en regles-modifiees', async () => {
+  const { b, appliquer } = await pretEnStructureLibre();
+  b.stock.set('architecture', JSON.stringify({ version: 1, ucm: true }));
+  const demande = await appliquer();
+  assert.deepEqual(b.messages, [{ type: 'erreur', demande, code: 'regles-modifiees' }]);
+  assert.equal(b.noms.get('v1'), 'Fond/BgSecondaire');
+});
+
+test('deux collections répondues vers la même collection UCM : aucune n’est à la fois proposée et bloquée', async () => {
+  const b = banc({
+    collections: [['c', 'Zorglub'], ['d', 'Machin']],
+    variables: [['v1', 'fill/main', 'c'], ['v2', 'fill/alt', 'c'], ['v3', 'fg/main', 'c'], ['v4', 'border/main', 'd'], ['v5', 'border/alt', 'd'], ['v6', 'shadow/main', 'd']],
+  });
+  await b.envoyer({ type: 'noms-analyser' });
+  await b.envoyer({ type: 'regle', geste: regleEcriture });
+  const questions = b.dernierBilan().questions.filter((q) => q.type === 'collection');
+  const cleC = 'collection:["collection","c"]';
+  const cleD = 'collection:["collection","d"]';
+  assert.deepEqual(questions.map((q) => q.cle).sort(), [cleC, cleD], 'les deux collections sont questionnées');
+  await b.envoyer({ type: 'noms-repondre', question: cleC, reponse: { type: 'collection', cible: 'brands' } });
+  await b.envoyer({ type: 'noms-repondre', question: cleD, reponse: { type: 'collection', cible: 'brands' } });
+  assert.deepEqual(JSON.parse(b.stock.get(cleD)!), { version: 1, cible: 'brands' }, 'la seconde réponse est rangée');
+  const bilan = b.dernierBilan();
+  const proposes = bilan.groupes.filter((g) => g.regle.sorte === 'collection').flatMap((g) => g.apercu.map((l) => l.ancien));
+  const bloques = bilan.bloques.map((x) => x.avant);
+  const lesDeux = proposes.filter((ancien) => bloques.includes(ancien));
+  assert.deepEqual(lesDeux, [], `proposées : ${JSON.stringify(proposes)} ; bloquées : ${JSON.stringify(bilan.bloques)}`);
+});

@@ -22,7 +22,7 @@ import type { ContractProp } from '@ucm-kit/core/format';
 import type { InventairesDeLaDemande } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
 import { normalizePropKey, normalizePropValue } from 'ucm-plugin-socle/src/composant/analyse/proprietesEtEtats';
 import { candidatsDeRegles, extractRules, rulesContainerOwner, textOfLayer } from 'ucm-plugin-socle/src/composant/contract/extractRules';
-import { cleDeRegle } from 'ucm-plugin-socle/src/composant/contract/rulesModel';
+import { cleDeRegle, ruleTagFromLayerName } from 'ucm-plugin-socle/src/composant/contract/rulesModel';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import { elideContract } from 'ucm-plugin-socle/src/composant/contract/elideNeutrals';
 import { extractContractPropertyModel } from 'ucm-plugin-socle/src/composant/contract/parsers';
@@ -42,7 +42,8 @@ export function reglesIconesDuBloc(bloc: InstanceNode): InstanceNode[] {
 
 const reglesDuBloc = (bloc: InstanceNode, tag: string): InstanceNode[] =>
   bloc.findAll((n) => n.type === 'INSTANCE' && n.findOne((c) => {
-    if (c.name !== `@${tag}`) return false;
+    // Le calque de tag se reconnaît comme l'Exporter le lit (`ruleTagFromLayerName`) : casse et espaces autour libres.
+    if (ruleTagFromLayerName(c.name) !== tag) return false;
     let parent = c.parent;
     while (parent && parent !== n && parent.type !== 'INSTANCE') parent = parent.parent;
     return parent === n;

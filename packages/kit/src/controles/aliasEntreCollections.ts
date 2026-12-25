@@ -280,7 +280,7 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee
   const constat: Constat = {
     id, code: 'C63', type: 'corriger', famille: 'liaisons', variants: [], layers: [],
     faits: {
-      genre: 'alias-attendu', variable: variable.nom, cle: variable.cle, collection: regle.source, cibles: regle.cibles.join(', '), nombreDeCibles: regle.cibles.length, ordreDesModes: collection.modes.map(({ nom }) => nom).join(', '), sorte: regle.type === 'COLOR' ? 'couleur' : 'variable',
+      genre: 'alias-attendu', variable: variable.nom, cle: variable.cle, collection: regle.source, cibles: ecrireLesCibles(regle.cibles), nombreDeCibles: regle.cibles.length, ordreDesModes: collection.modes.map(({ nom }) => nom).join(', '), sorte: regle.type === 'COLOR' ? 'couleur' : 'variable',
       modes: saisis.map(({ nom }) => nom).join(', '), nombreDeModes: saisis.length,
       idsDesModes: [...saisis, ...ailleurs].map(({ id }) => id).join('\n'),
       ...(ailleurs.length === 0 ? {} : { modesAilleurs: ailleurs.map(({ nom }) => nom).join(', '), nombreAilleurs: ailleurs.length }),
@@ -411,7 +411,7 @@ export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regle
     const indices = (): IndexDesIndices => index ??= indexerPourLesIndices(catalogue, variablesDeLaCible);
     for (const dossier of dossiers.filter(d => d.choix === undefined)) constats.push({
       id: `C63:dossier-hors-regle:${JSON.stringify([regle.source, regle.type, dossier.dossier])}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
-      faits: { genre: 'dossier-hors-regle', collection: regle.source, cibles: regle.cibles.join(', '), nombreDeCibles: regle.cibles.length,
+      faits: { genre: 'dossier-hors-regle', collection: regle.source, cibles: ecrireLesCibles(regle.cibles), nombreDeCibles: regle.cibles.length,
         sorte: regle.type === 'COLOR' ? 'couleur' : 'variable', dossier: dossier.dossier, nombre: dossier.nombre, cles: dossier.cles.join('\n'), ailleurs: dossier.ailleurs, ailleursSur: dossier.ailleursSur },
     });
     const analyses = variables.flatMap(entree => {
@@ -570,8 +570,18 @@ export function compterLaRegleDAlias(catalogue: CatalogueDeReference, regles: re
 }
 
 
+/**
+ * Les collections admises, dans un seul fait. Un nom de collection peut contenir `, ` : les noms se séparent alors par un retour à la ligne,
+ * que Figma n'admet pas dans un nom, et une cible seule se relit entière par `nombreDeCibles`.
+ */
+const ecrireLesCibles = (cibles: readonly string[]): string => cibles.join(cibles.some((nom) => nom.includes(', ')) ? '\n' : ', ');
+
 /** Les collections admises par le constat, dans l'ordre que la règle regroupée a rangé. */
-export const lireLesCiblesDAlias = (constat: Constat): readonly string[] => typeof constat.faits.cibles === 'string' ? constat.faits.cibles.split(', ').filter(Boolean) : [];
+export function lireLesCiblesDAlias({ faits }: Constat): readonly string[] {
+  if (typeof faits.cibles !== 'string' || faits.cibles === '') return [];
+  if (faits.nombreDeCibles === 1) return [faits.cibles];
+  return faits.cibles.split(faits.cibles.includes('\n') ? '\n' : ', ').filter(Boolean);
+}
 
 /**
  * Le dossier qui sépare chaque candidat d'une question des autres : ses segments jusqu'au premier où les chemins diffèrent. Aucun dossier quand

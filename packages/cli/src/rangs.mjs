@@ -17,10 +17,12 @@ function rangDuCode(fichiers, mesurer) {
  * Sans dépôt Git, rend `historique: aucun`. Un clone superficiel se rend au kit sans rangs pour son diagnostic d'invocation.
  * Avec base, les changements viennent du diff de la demande ; sans base, ils viennent de la copie de travail, index compris.
  * Un fichier absent de la ligne principale reçoit `null`, jamais un rang qui inventerait son ancienneté.
+ * Deux contrats de même nom de fichier ont chacun leur mesure : la clé est alors le chemin du contrat, au lieu de son identifiant.
  * Avec `fichiersDuComposant`, le rang du code d'un composant est le plus petit rang connu de ses fichiers, `null` si aucun n'est connu.
  */
 export function mesurerLesRangs(racine, configuration, contrats, { base = null, modifies = [], executer = execFileSync, maintenant = new Date(), fichiersDuComposant } = {}) {
-  const git = (arguments_) => executer("git", arguments_, { cwd: racine, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  // Les deux replis ci-dessous lisent le message de git : sa langue est fixée.
+  const git = (arguments_) => executer("git", arguments_, { cwd: racine, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, LC_ALL: "C" } });
   try { git(["rev-parse", "--show-toplevel"]); } catch (erreur) {
     if (/not a git repository/i.test(String(erreur?.stderr))) return { historique: "aucun", rangs: {} };
     throw erreur;
@@ -54,11 +56,14 @@ export function mesurerLesRangs(racine, configuration, contrats, { base = null, 
     mesures.set(nom, mesure);
     return mesure;
   };
+  const identifiants = contrats.map(identifiantDuContrat);
+  const estUnique = (id) => identifiants.indexOf(id) === identifiants.lastIndexOf(id);
   const composants = Object.fromEntries(contrats.map((contrat) => {
     const contratMesure = mesurer(contrat);
     const implementation = cheminImplementation(contrat, configuration.implementation);
     const code = fichiersDuComposant ? rangDuCode(fichiersDuComposant(implementation).fichiers, mesurer) : mesurer(implementation).rang;
-    return [identifiantDuContrat(contrat), { contrat: contratMesure.rang, code, depuis: contratMesure.depuis }];
+    const id = identifiantDuContrat(contrat);
+    return [estUnique(id) ? id : relatif(racine, contrat), { contrat: contratMesure.rang, code, depuis: contratMesure.depuis }];
   }));
   return { historique: "complet", rangs: { tokens: mesurer(configuration.tokens).rang, composants } };
 }

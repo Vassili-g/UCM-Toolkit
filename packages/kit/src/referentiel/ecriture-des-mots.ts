@@ -6,11 +6,16 @@ import {
 } from './conventions.js';
 import type { NatureDeSegment } from './natures.js';
 import type { ConventionDetectee } from './normalisation.js';
-import { decouperUnBloc, TERMES_COMPOSES, termeOuVarianteConnu } from './termes-connus.js';
+import { decouperUnBloc, FRONTIERE_D_UN_SIGLE, TERMES_COMPOSES, termeOuVarianteConnu } from './termes-connus.js';
 import { REGISTRE_ETATS, REGISTRE_TAILLES, REGISTRES, TAILLES_DE_VARIANT } from './vocabulaire.js';
 
+/**
+ * Pose un `\0` à chaque passage de casse. Un sigle au pluriel reste un mot (`APIs`, `IDs`), comme une taille écrite en capitales
+ * (`2XL`, `3XS`), que le registre écrit `2xl`.
+ */
 export function frontieres(segment: string): string {
-  return segment.replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1\0$2').replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, '$1\0$2');
+  return segment.replace(FRONTIERE_D_UN_SIGLE, '$1\0$2')
+    .replace(/(\p{Ll}|\p{N}(?!X+[SL](?!\p{L})))(\p{Lu})/gu, '$1\0$2');
 }
 
 const termesDecomposables = [...REGISTRES, ...REGISTRES_ARCHITECTURE].flatMap((registre) => registre.termes).map((terme) => terme.id);
@@ -157,18 +162,35 @@ export function motsAvecCasse(mots: readonly string[], casse: Casse): string[] {
   });
 }
 
+/** Écrit les lettres de `mots` à la place de celles de `segment`, séparateurs gardés ; `undefined` quand un mot a changé, à la casse près. */
+function ecrireSurPlace(segment: string, mots: readonly string[]): string | undefined {
+  const avant = segment.replace(/[-_\s]+/gu, '');
+  const apres = mots.join('');
+  if (avant.length !== apres.length || avant.toLowerCase() !== apres.toLowerCase()) return undefined;
+  let rang = 0;
+  return segment.replace(/[^-_\s]+/gu, (bloc) => apres.slice(rang, (rang += bloc.length)));
+}
+
+/**
+ * Le segment écrit avec `mots` et `separateur`. Un tiret bas de tête marque un élément privé : il ne sépare pas deux mots, et il reste
+ * quel que soit le séparateur.
+ */
 export function assembler(segment: string, mots: readonly string[], separateur: Separateur): string {
+  const tete = /^_+/u.exec(segment)?.[0] ?? '';
   if (separateur === 'inchange') {
     // Le signe moins n'est pas un séparateur : il devient le mot `negative`, séparé du nombre par un tiret, les séparateurs du nombre restent.
     const nombre = nombreNegatif(segment);
     if (nombre !== undefined && mots[0]?.toLowerCase() === MOT_DU_NOMBRE_NEGATIF) return `${mots[0]}-${assembler(nombre, mots.slice(1), 'inchange')}`;
-    // Le nombre de mots change : la jonction reprend le premier séparateur du segment, ou soude les mots s'il n'en a pas.
-    if (frontieres(segment).split(/[-_\s\0]+/u).filter(Boolean).length !== mots.length) return mots.join(/[-_\s]/u.exec(segment)?.[0] ?? '');
+    // Le découpage d'une forme soudée ajoute des mots sans rien remplacer : l'écriture garde les séparateurs du segment. Un remplacement qui
+    // change le nombre de mots reprend le premier séparateur du segment, ou soude les mots s'il n'en a pas.
+    if (frontieres(segment).split(/[-_\s\0]+/u).filter(Boolean).length !== mots.length) {
+      return ecrireSurPlace(segment, mots) ?? tete + mots.join(/[-_\s]/u.exec(segment.slice(tete.length))?.[0] ?? '');
+    }
     let rang = 0;
     return frontieres(segment).replace(/[^-_\s\0]+/gu, () => mots[rang++] ?? '').replace(/\0/g, '');
   }
   const jonction = { tiret: '-', 'tiret-bas': '_', espace: ' ', soude: '', camelCase: '' }[separateur];
-  return mots.join(jonction);
+  return tete + mots.join(jonction);
 }
 
 /** Les rôles dont une valeur de variant a une écriture décidée : la taille, la palette d'un composant et l'état. */

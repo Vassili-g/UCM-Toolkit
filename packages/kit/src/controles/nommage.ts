@@ -910,14 +910,16 @@ export function estDuComposant(nom: string, jeu: string): boolean {
  * la seule définition, que l'Exporter et Architect appellent. `chemin` s'écrit avec `.` (token publié, `components.stresstest.…`) ou `/`
  * (nom de variable, `components/StressTest/…`), dossier compris. L'hôte et le dossier se comparent par `estLeNomDuComposant`, sous leurs
  * deux écritures. `dossier` est le chemin du dossier des composants, `components` dans un fichier UCM, la collection et le dossier que le
- * designer désigne dans un fichier libre. Sans dossier désigné, aucun token n'est du composant (F17).
+ * designer désigne dans un fichier libre. Sans dossier désigné, aucun token n'est du composant (F17). Un nom d'hôte qui contient un point
+ * (`Card v1.2`) occupe autant de segments que le découpage en fait.
  */
 export function estUnTokenDuComposantHote(chemin: string, hote: string, dossier: string | undefined): boolean {
   if (dossier === undefined || hote === '') return false;
   const segments = chemin.split(/[./]/);
   const dossiers = dossier.split(/[./]/);
   if (segments.length <= dossiers.length || dossiers.some((segment, rang) => !estLeNomDuComposant(segments[rang], segment))) return false;
-  return estDuComposant(segments.slice(dossiers.length).join('/'), hote);
+  const segmentsDeLHote = hote.split('.').length;
+  return estLeNomDuComposant(segments.slice(dossiers.length, dossiers.length + segmentsDeLHote).join('.'), hote);
 }
 
 /**

@@ -949,6 +949,7 @@ declare module "@ucm-kit/core/lecteurs" {
        * composant (0 : modifié par la demande), le rang des tokens, et la date ISO
        * du changement du contrat. Défaut : 0 pour un fichier de `cheminsModifies`,
        * 1 pour les autres, donc aucun retard ; `null` : inconnu, aucun retard.
+       * Un composant a pour clé son identifiant, ou le chemin de son contrat quand deux contrats portent le même.
        */
       rangs?: {
         tokens?: number | null;
@@ -1120,7 +1121,7 @@ declare module "@ucm-kit/core/lecteurs" {
   /** Le genre d'une demande d'après les fichiers qu'elle modifie (`undefined` : sans base). */
   export function genreDeLaDemande(
     cheminsModifies: string | undefined,
-    options?: { cheminTokens?: string; tokensModifies?: boolean },
+    options?: { cheminTokens?: string; tokensModifies?: boolean; sorties?: readonly { readonly format: string; readonly dossier: string }[] },
   ): GenreDeDemande;
 
   /**
@@ -1131,7 +1132,7 @@ declare module "@ucm-kit/core/lecteurs" {
   export function perimetreDeLaDemande<T extends { relatif: string }>(
     bilans: readonly T[],
     cheminsModifies: string | undefined,
-    options?: { motif?: string; tokensModifies?: boolean; cheminTokens?: string },
+    options?: { motif?: string; tokensModifies?: boolean; cheminTokens?: string; sorties?: readonly { readonly format: string; readonly dossier: string }[] },
   ): { bilans: readonly T[]; concerne: boolean; genre: GenreDeDemande };
 
   /** Le marqueur qui identifie le commentaire du rapport sur une demande de fusion. */

@@ -81,29 +81,45 @@ test('Historique ne touche pas un mode que le designer a retouché depuis l’é
   assert.deepEqual(Object.values(atelier.variable('v')!.valuesByMode), ['Bold ', 'Heavy', 'Bold ', 'Bold ']);
 });
 
+/** Lit ce catalogue, garde la correction de ce rang du constat d'espace, puis relit. */
+async function garderUneCorrection(lu: CatalogueDeReference, rang: number) {
+  let choix: ChoixDesJeux = { champs: [], espaces: true, exceptions: [] };
+  const gardees: ExceptionDeJeu[] = [];
+  const messages: PluginMessage[] = [];
+  const contexte: Contexte = { figma: {} as PluginAPI, envoyer: (message) => messages.push(message), surveillerLeDocument: () => {} };
+  const traiter = traiterAvec(accesDeStructure({
+    horsUcm: () => true, catalogueLibre: async () => lu, styles: async () => [], choixDesJeux: () => choix,
+    garderUnEcartDeJeu: (_contexte, exception) => { gardees.push(exception); choix = { ...choix, exceptions: [...choix.exceptions, exception] }; return true; },
+  }));
+  await traiter({ type: 'lire-structure', demande: 1 }, contexte);
+  const premiere = messages.filter((m): m is Structure => m.type === 'structure').at(-1)!;
+  const [constat] = premiere.constats.filter(({ faits }) => faits.genre === 'texte-avec-espace');
+  await traiter({ type: 'garder-un-ecart-de-jeu', demande: 2, constat: constat.corrections![rang].id }, contexte);
+  const apres = messages.filter((m): m is Structure => m.type === 'structure').at(-1)!;
+  return { constat, gardees, restants: apres.constats.filter(({ faits }) => faits.genre === 'texte-avec-espace') };
+}
+
 test('la carte offre Garder, et Garder range une exception par mode du constat', async () => {
   const cs = constats();
   const lecture = lireLesCorrections(cs.flatMap(c => c.corrections ?? []), { nom: () => null, cle: () => null }, cs);
   const carte = carteDeModes(lecture.modes[0], { inactif: false, cochees: new Set() });
   assert.deepEqual(carte.actions?.map(({ id, libelle }) => [id, libelle]), [[ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder cette espace']]);
   assert.equal(lecture.modes[0].jeu, true);
-  let choix: ChoixDesJeux = { champs: [], espaces: true, exceptions: [] };
-  const gardees: ExceptionDeJeu[] = [];
-  const messages: PluginMessage[] = [];
-  const contexte: Contexte = { figma: {} as PluginAPI, envoyer: (message) => messages.push(message), surveillerLeDocument: () => {} };
-  const traiter = traiterAvec(accesDeStructure({
-    horsUcm: () => true, catalogueLibre: async () => catalogue, styles: async () => [], choixDesJeux: () => choix,
-    garderUnEcartDeJeu: (_contexte, exception) => { gardees.push(exception); choix = { ...choix, exceptions: [...choix.exceptions, exception] }; return true; },
-  }));
-  await traiter({ type: 'lire-structure', demande: 1 }, contexte);
-  const premiere = messages.filter((m): m is Structure => m.type === 'structure').at(-1)!;
-  const [constat] = premiere.constats.filter(({ faits }) => faits.genre === 'texte-avec-espace');
+  const { constat, gardees, restants } = await garderUneCorrection(catalogue, 2);
   assert.equal(constat.corrections?.length, 4);
-  await traiter({ type: 'garder-un-ecart-de-jeu', demande: 2, constat: constat.corrections![2].id }, contexte);
   assert.deepEqual(gardees.map((exception) => ('mode' in exception ? exception.mode : '')), ['a', 'b', 'c', 'd']);
   assert.deepEqual(gardees[0], { variable: 'Nuancier/graisse/forte', mode: 'a' });
-  const apres = messages.filter((m): m is Structure => m.type === 'structure').at(-1)!;
-  assert.deepEqual(apres.constats.filter(({ faits }) => faits.genre === 'texte-avec-espace'), []);
+  assert.deepEqual(restants, []);
+});
+
+test('Garder range chaque mode sous son nom entier, même quand ce nom contient une virgule', async () => {
+  const lu: CatalogueDeReference = {
+    ...catalogue, collections: [{ ...catalogue.collections[0], modes: [{ id: 'm1', nom: 'Clair, contrasté' }, { id: 'm2', nom: 'Sombre' }] }],
+    variables: [{ ...catalogue.variables[0], valeurs: { m1: { valeur: ' Bold' }, m2: { valeur: ' Bold' } } }],
+  };
+  const { gardees, restants } = await garderUneCorrection(lu, 0);
+  assert.deepEqual(gardees.map((exception) => ('mode' in exception ? exception.mode : '')), ['Clair, contrasté', 'Sombre']);
+  assert.deepEqual(restants, []);
 });
 
 test('un texte fait d’espaces garde sa carte sans correction, avec son bouton Garder', () => {

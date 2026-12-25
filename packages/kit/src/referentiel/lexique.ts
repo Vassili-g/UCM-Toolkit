@@ -91,8 +91,13 @@ type SegmentNormalise = {
   readonly termes: readonly ChangementDeTerme[];
 };
 
+/**
+ * `relisible` : les plages viennent du seul texte du segment, ni d'une nature ni d'un terme ordinaire. Une écriture qui pose un séparateur
+ * coupe alors un nom propre en mots (`inputError` devient `input-error`), que la prochaine lecture jugerait un à un : les remplacements
+ * se cherchent aussitôt dans le texte écrit, pour que le renommage de ses propres sorties ne change rien.
+ */
 function normaliserSegment(segment: string, categorie: CategorieDeNom, conventions: ConventionsParCategorie,
-  index: IndexDuVocabulaire, decoupe: Mots, plages: readonly PlageDeTerme[]): SegmentNormalise {
+  index: IndexDuVocabulaire, decoupe: Mots, plages: readonly PlageDeTerme[], relisible: boolean): SegmentNormalise {
   if (decoupe.length === 0) return { nouveau: segment, regles: [], termes: [] };
   const choix = conventions[categorie] ?? { casse: 'inchangee', separateur: 'inchange' };
   // Un remplacement ne coupe pas un terme : `wrap` ne touche pas `ScaleWrap` (un nom propre), `radius` remplace `Border-radius` en entier.
@@ -112,7 +117,13 @@ function normaliserSegment(segment: string, categorie: CategorieDeNom, conventio
   remplaces.push(...decoupe.slice(curseur));
   const ecritSansTerme = assembler(segment, motsAvecCasse(decoupe, choix.casse), choix.separateur);
   if (ecritSansTerme !== segment) regles.push({ cle: `ecriture:${categorie}`, priorite: 3 });
-  return { nouveau: ecritureStable(segment, assembler(segment, motsAvecCasse(remplaces, choix.casse), choix.separateur), choix), regles, termes };
+  const nouveau = ecritureStable(segment, assembler(segment, motsAvecCasse(remplaces, choix.casse), choix.separateur), choix);
+  if (!relisible || nouveau === segment) return { nouveau, regles, termes };
+  const relu = decouperSegment(nouveau);
+  const plagesRelues = termesDuSegment(nouveau, relu, null);
+  if (plagesRelues.length <= plages.length) return { nouveau, regles, termes };
+  const suite = normaliserSegment(nouveau, categorie, conventions, index, relu, plagesRelues, true);
+  return { nouveau: suite.nouveau, regles: [...regles, ...suite.regles], termes: [...termes, ...suite.termes] };
 }
 
 const ETAPES_MAXIMALES_D_UNE_ECRITURE = 3;
@@ -161,11 +172,13 @@ function proposer(nom: NomLu, lexique: Lexique, conventions: ConventionsParCateg
     const categorie = categorieDuSegment(nom, rang);
     const choix = conventions[categorie];
     const decoupe = lexique.mots.get(segment) ?? decouperSegment(segment);
-    const plages = lexique.termes.get(nom.id)?.[rang] ?? termesDuSegment(segment, decoupe, lexique.natures.get(nom.id)?.[rang] ?? null);
-    const cle = JSON.stringify([segment, categorie, choix?.casse, choix?.separateur, plages]);
+    const nature = lexique.natures.get(nom.id)?.[rang] ?? null;
+    const plages = lexique.termes.get(nom.id)?.[rang] ?? termesDuSegment(segment, decoupe, nature);
+    const relisible = !nature && plages.length === termesDuSegment(segment, decoupe, null).length;
+    const cle = JSON.stringify([segment, categorie, choix?.casse, choix?.separateur, plages, relisible]);
     let resultat = cache.get(cle);
     if (!resultat) {
-      resultat = normaliserSegment(segment, categorie, conventions, index, decoupe, plages);
+      resultat = normaliserSegment(segment, categorie, conventions, index, decoupe, plages, relisible);
       cache.set(cle, resultat);
     }
     regles.push(...resultat.regles);

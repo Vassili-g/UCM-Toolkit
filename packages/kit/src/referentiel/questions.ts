@@ -1,11 +1,11 @@
 /** Questions de nomenclature fondées sur les noms et les alias du lexique. */
 import { COLLECTIONS, FORMES_ANCIENNES_DES_COLLECTIONS, REGISTRES_ARCHITECTURE } from './architecture.js';
-import { categorieDuSegment } from './ecriture-des-mots.js';
+import { categorieDuSegment, MOT_DU_NOMBRE_NEGATIF } from './ecriture-des-mots.js';
 import type { DejaJuge, IndexDuVocabulaire, Lexique, Mots, NomLu, Question, Remplacement, ResultatDesQuestions, TermeEnQuestion, IndiceDePaire } from './harmonisation.js';
 import { motConnu } from './mots-connus.js';
 import { collectionUcmReconnue } from './normalisation.js';
 import { detecterBranchesParalleles } from './branches-paralleles.js';
-import { decouperEnTermesAvecUnTermeDeComposant, decouperEnTermesExacts, decouperPourQuestions, distanceUnOuEchange, opposes, termeAvecSesTirets, termeConnu, termeDeComposant, termeOuFormeConnu, termeSoude, termesADeuxLettres, termesAUneLettre, termesCompose, termesDeDeuxLettresAUneLettre } from './termes-connus.js';
+import { decouperEnTermesAvecUnTermeDeComposant, decouperEnTermesExacts, decouperPourQuestions, distanceUnOuEchange, FRONTIERE_D_UN_SIGLE, opposes, termeAvecSesTirets, termeConnu, termeDeComposant, termeOuFormeConnu, termeSoude, termesADeuxLettres, termesAUneLettre, termesCompose, termesDeDeuxLettresAUneLettre } from './termes-connus.js';
 import { ABREVIATIONS, FORMES_D_UN_MEME_MOT, MOTS_DISTINCTS, REGISTRES, SYNONYMES_COURANTS } from './vocabulaire.js';
 
 const TAILLE_D_UN_LOT = 10;
@@ -85,7 +85,7 @@ function motJuge(mot: string): string {
  * des autres fautes (E15, dès 4 lettres, sauf mot connu). Un morceau à une lettre d'un terme se corrige sans que ses voisins soient connus.
  */
 function morceauxDeCasse(mot: string): string[] {
-  const morceaux = mot.replace(/(\p{Ll}|\p{N})(\p{Lu})/gu, '$1\0$2').replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1\0$2').split('\0');
+  const morceaux = mot.replace(/(\p{Ll}|\p{N})(\p{Lu})/gu, '$1\0$2').replace(FRONTIERE_D_UN_SIGLE, '$1\0$2').split('\0');
   return morceaux.length > 1 ? morceaux : [];
 }
 
@@ -348,12 +348,14 @@ export function* detecterParEtapes(lexique: Lexique, index: IndexDuVocabulaire, 
         dans.set(mot, entree);
       }
       let plat = 0;
-      for (const unite of mots) {
+      for (const [rangDuMot, unite] of mots.entries()) {
         const largeur = unite.split('-').length;
         let couverte = false;
         for (let i = plat; i < plat + largeur; i++) if (positionsCouvertes.has(i)) couverte = true;
         plat += largeur;
         const mot = unite.toLowerCase();
+        // `negative` devant un nombre est l'écriture du signe moins, pas un synonyme de `danger`.
+        if (mot === MOT_DU_NOMBRE_NEGATIF && /^\p{N}/u.test(mots[rangDuMot + 1] ?? '')) continue;
         if (couverte || !lettres.test(mot)) continue;
         observer(mot);
         for (const morceau of morceauxDeCasse(unite)) {

@@ -1853,15 +1853,6 @@
     "raison": "Les catalogues anglais et franÃ§ais gardent leurs clÃ©s et leurs phrases dans deux langues autonomes."
   },
   {
-    "empreinte": "51b8e1c36550",
-    "fichiers": [
-      "packages/plugin-palettes/src/ui/frontiere.ts",
-      "packages/plugin-palettes/src/ui/frontiere.ts"
-    ],
-    "lignes": 6,
-    "raison": "Les rÃ©ponses de reprise et de copie gardent leurs transitions et leurs Ã©tats confirmÃ©s propres."
-  },
-  {
     "empreinte": "015be3a59682",
     "fichiers": [
       "packages/plugin-palettes/src/ui/harmonisation/carteReglages.ts",

@@ -198,11 +198,12 @@ test('la préparation et la normalisation cèdent après au plus deux cents noms
   let appels = 0;
   let pas = normalisation.next();
   while (!pas.done) {
-    assert.ok(remplacements - appels <= 200);
+    // Un nom propre que l'écriture coupe se lit deux fois : une fois tel quel, une fois écrit.
+    assert.ok(remplacements - appels <= 2 * 200);
     appels = remplacements;
     pas = normalisation.next();
   }
-  assert.ok(remplacements - appels <= 200);
+  assert.ok(remplacements - appels <= 2 * 200);
   assert.equal(lexique.detection.variables.total, 450);
 });
 
@@ -328,4 +329,34 @@ test('une forme soudée du registre se coupe aussi jointe à d’autres mots, et
   const noms = [variable('a', 'text/fontfamily-thin/base'), variable('b', 'text/thin-lineheight/base'), variable('c', 'text/font-weight/base')];
   const rendu = normaliserLeLexique(preparer(noms), conventions, indexUcm).renommages.map(({ ancienNom, nouveauNom }) => [ancienNom, nouveauNom]);
   assert.deepEqual(rendu, [['text/fontfamily-thin/base', 'text/font-family-thin/base'], ['text/thin-lineheight/base', 'text/thin-line-height/base']]);
+});
+
+const SANS_CONVENTION: ConventionsParCategorie = {
+  variables: { casse: 'inchangee', separateur: 'inchange' },
+  groupes: { casse: 'inchangee', separateur: 'inchange' },
+};
+const MINUSCULES_ET_TIRETS: ConventionsParCategorie = { variables: { casse: 'minuscules', separateur: 'tiret' } };
+const renommer = (nom: string, choix: ConventionsParCategorie = MINUSCULES_ET_TIRETS): string =>
+  normaliserLeLexique(preparer([variable('x', nom)]), choix, indexUcm).renommages[0]?.nouveauNom ?? nom;
+
+test('sans convention, un mot collé garde son écriture, seul ou à côté d’un tiret', () => {
+  assert.deepEqual(decouperSegment('bordercolor-hover'), ['border', 'color', 'hover']);
+  for (const nom of ['Button/bordercolor', 'Button/bordercolor-hover']) assert.equal(renommer(nom, SANS_CONVENTION), nom);
+});
+
+test('le tiret bas de tête reste quel que soit le séparateur, pour une variable et pour un groupe', () => {
+  assert.equal(renommer('button/_Card'), 'button/_card');
+  assert.equal(renommer('button/_Card', { variables: { casse: 'minuscules', separateur: 'inchange' } }), 'button/_card');
+  assert.equal(renommer('_internal-color/primary'), '_internal-color/primary');
+});
+
+test('une taille en capitales et un sigle au pluriel restent un mot', () => {
+  assert.deepEqual(['2XL', '3XS', 'IDs', 'APIs', 'HTTPServer', '2Columns'].map(decouperSegment), [['2XL'], ['3XS'], ['IDs'], ['APIs'], ['HTTP', 'Server'], ['2', 'Columns']]);
+  assert.equal(renommer('font-size/2XL'), 'font-size/2xl');
+  assert.equal(renommer('icon/APIs'), 'icon/apis');
+});
+
+test('un nom propre que l’écriture coupe reçoit ses termes au premier renommage', () => {
+  assert.equal(renommer('inputError'), 'input-danger');
+  for (const nom of ['inputError', 'cardBgHover', 'errorMsg', 'colorsFoo', 'XyzSizes']) assert.equal(renommer(renommer(nom)), renommer(nom), nom);
 });

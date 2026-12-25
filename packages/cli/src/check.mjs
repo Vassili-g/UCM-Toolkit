@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
-import { axesDeTokens, controlerRepository, lireConfiguration, lireJsonDuDepot } from "@ucm-kit/core/lecteurs";
+import { axesDeTokens, controlerRepository, lireConfiguration, lireJsonDuDepot, rendreDiagnostic } from "@ucm-kit/core/lecteurs";
 import { NOM_CONFIGURATION, etatDuFormatDeTokens } from "@ucm-kit/core/format";
 import { contratsDuDossier } from "./contrats.mjs";
 import { memeFichier, refusDuGrapheDesTokens } from "./tokens-css.mjs";
@@ -182,19 +182,35 @@ export function check(arguments_, {
 
   // Les versions antérieures gardent leur verdict. Le noyau rend déjà les
   // erreurs de lecture du fichier ; ce contrôle ajoute le graphe de version 4.
+  // Une demande qui ne modifie que des contrats ne répond pas d'un tokens.json
+  // qu'elle ne touche pas : le terminal avertit et rien n'est refusé.
   let document;
   try { document = lireJsonDuDepot(resolve(racine, configuration.tokens)); } catch { /* Le verdict porte l'erreur de lecture. */ }
   if (document && etatDuFormatDeTokens(document).version === 4) {
     const refus = refusDuGrapheDesTokens(document, axesDeTokens(document).axes);
     if (refus.length > 0) {
       const texte = [`${configuration.tokens} porte des références invalides :`, ...refus.map((ligne) => `  ${ligne}`)].join("\n");
-      if (!verdict.bloquant) {
-        verdict.terminal = verdict.terminal.filter(({ flux }) => flux !== "log");
-        verdict.rapport = "## Références de tokens invalides";
+      const demande = verdict.verdict?.demande;
+      const enRepond = perimetre.tokensModifies || (demande !== "contrats-et-tokens" && demande !== "tokens-seuls");
+      if (enRepond) {
+        const section = rendreDiagnostic({
+          severity: "error",
+          title: "Des tokens portent des références invalides",
+          count: refus.length,
+          itemSingular: "référence",
+          summary: `Des références de \`${configuration.tokens}\` ne donnent aucune valeur.`,
+          detailsTitle: "Références invalides",
+          details: refus,
+          action: "Corrigez ces liens entre variables dans Figma, puis exportez de nouveau les tokens.",
+          status: "La fusion reste bloquée.",
+        }).join("\n").trimEnd();
+        if (!verdict.bloquant) {
+          verdict.terminal = verdict.terminal.filter(({ flux }) => flux !== "log");
+          verdict.rapport = section;
+        } else verdict.rapport += `\n\n${section}`;
+        verdict.bloquant = true;
       }
-      verdict.bloquant = true;
-      verdict.terminal.push({ flux: "error", texte });
-      verdict.rapport += `\n\n${texte}`;
+      verdict.terminal.push({ flux: enRepond ? "error" : "warn", texte });
     }
   }
 
