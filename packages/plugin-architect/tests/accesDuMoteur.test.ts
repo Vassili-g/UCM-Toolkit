@@ -154,7 +154,7 @@ async function demander(monde: ReturnType<typeof fabriquerLeMondeImbrique>, inte
   assert.ok(final && 'mesure' in final && typeof final.mesure === 'object', 'la demande va jusqu’au bout et rend sa trace');
   const moteur = Object.keys(final.mesure.compteurs).filter((nom) => nom === 'repriseDuMoteur' || nom.startsWith('nonReprise:')).sort();
   const affiche = envoyes
-    .filter(({ type }) => type !== 'analyse-en-cours' && type !== 'analyse-commencee' && type !== 'perime')
+    .filter(({ type }) => type !== 'analyse-en-cours' && type !== 'analyse-commencee' && type !== 'analyse-provisoire' && type !== 'perime')
     .map((message) => { const { mesure, ...reste } = message as PluginMessage & { mesure?: unknown }; return 'analyse' in reste && reste.analyse ? { ...reste, analyse: { sujet: (reste.analyse as { sujet: unknown }).sujet } } : reste; });
   return { moteur, affiche: JSON.stringify(affiche), contexte, compteurs: final.mesure.compteurs };
 }

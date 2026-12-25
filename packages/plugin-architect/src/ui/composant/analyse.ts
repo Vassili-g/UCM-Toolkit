@@ -95,6 +95,8 @@ export interface AnalyseRecue {
   readonly recueA: number;
   /** Du clic sur Analyser au résultat final, horloge de l'interface ; absente sans clic retenu pour cette demande. */
   readonly dureeMs?: number;
+  /** Les constats provisoires sont ceux de la dernière analyse du composant, que l'analyse en cours vérifie. */
+  readonly repris?: true;
   /** Le sujet que la sélection désignait à l'ouverture de l'analyse ; absent d'une analyse ouverte sans sélection connue. */
   readonly selection?: string;
 }
@@ -196,7 +198,7 @@ export function recevoirUneAnalyse(etat: Etat, message: MessageRecuDeLAnalyse): 
     case 'analyse-provisoire':
       // Un seul provisoire par analyse : un second, un tardif après le final et celui d'une analyse périmée sont refusés.
       if (courante.statut !== 'en-cours' || courante.perimee) return;
-      etat.analyse = { ...courante, statut: 'provisoire', constats: visibles(message.constats, message.ignores), tous: message.constats, ignores: message.ignores, variants: message.variants, lecture: message.lecture, ...(message.hotes ? { hotes: message.hotes } : {}) };
+      etat.analyse = { ...courante, statut: 'provisoire', constats: visibles(message.constats, message.ignores, message.propositions), tous: message.constats, ignores: message.ignores, ...(message.propositions ? { propositions: message.propositions } : {}), ...(message.repris ? { repris: true as const } : {}), variants: message.variants, lecture: message.lecture, ...(message.hotes ? { hotes: message.hotes } : {}) };
       return;
     case 'analyse':
       // Une analyse déjà finie ou périmée ne reprend pas un final tardif de la même identité : les constats reçus restent, non applicables.
@@ -249,7 +251,7 @@ export function recevoirUneAnalyse(etat: Etat, message: MessageRecuDeLAnalyse): 
       return;
     case 'library-a-choisir':
       // L'analyse n'a pas lu le composant : l'état en cours qu'`analyse-commencee` a ouvert tombe, et l'écran demande le choix de la library.
-      if (courante.statut === 'en-cours') etat.analyse = null;
+      if (courante.statut === 'en-cours' || courante.statut === 'provisoire') etat.analyse = null;
       return;
     case 'occupe':
       // Un refus de `analyser` (il porte `demande`) laisse l'écriture courir : elle garde son verrou et Appliquer reste inactif. Un refus

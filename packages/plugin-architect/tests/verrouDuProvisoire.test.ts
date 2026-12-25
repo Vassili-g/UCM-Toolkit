@@ -158,6 +158,23 @@ test('pendant le provisoire, cases et boutons d’écriture des modules sont dé
   assert.ok(actions([provisoire.pied]).every((action) => action.disabled), 'Tout appliquer est désactivé');
 });
 
+test('des constats repris restent verrouillés jusqu’au final, sans la proposition que le designer a retirée', () => {
+  const etat = etatInitial();
+  const corrige = constatsAlert.find((constat) => constat.correction)!;
+  recevoirUneAnalyse(etat, { type: 'analyse-commencee', analyse: IDENTITE });
+  recevoirUneAnalyse(etat, { type: 'analyse-provisoire', repris: true, analyse: IDENTITE, constats: constatsAlert, ignores: [], propositions: [corrige.id], lecture: null as never, variants });
+  assert.equal(etat.analyse!.repris, true);
+  assert.equal(analyseApplicable(etat.analyse), false);
+  assert.equal(etat.analyse!.constats.find(({ id }) => id === corrige.id)?.correction, undefined);
+  assert.deepEqual(envoisDe(etat), []);
+});
+
+test('une library à choisir retire les constats repris', () => {
+  const etat = analyseEn('provisoire');
+  recevoirUneAnalyse(etat, { type: 'library-a-choisir', analyse: IDENTITE });
+  assert.equal(etat.analyse, null);
+});
+
 test('après Annuler pendant le provisoire, le final annulé retire les constats provisoires', () => {
   const etat = analyseEn('provisoire');
   assert.ok(etat.analyse!.constats.length > 0);

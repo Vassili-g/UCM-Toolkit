@@ -115,13 +115,13 @@ function lecteursDe(fichier: Fichier, appels: Appels): Lecteurs {
   };
 }
 
-/** Ce que l'interface reçoit et ce que le sandbox retient pour l'analyse affichée, sans la génération ni la progression. */
+/** Ce que l'interface reçoit et ce que le sandbox retient pour l'analyse affichée, sans la génération, la progression ni le provisoire, qu'Analyser tire de l'entrée retenue. */
 function affichage(b: Banc) {
   const identite = analyseCourante();
   assert.ok(identite);
   return {
     messages: b.envoyes
-      .filter(({ type }) => type !== 'analyse-en-cours' && type !== 'analyse-commencee')
+      .filter(({ type }) => type !== 'analyse-en-cours' && type !== 'analyse-commencee' && type !== 'analyse-provisoire')
       .map((message) => ('analyse' in message && message.analyse ? { ...message, analyse: { sujet: message.analyse.sujet } } : message)),
     corrections: [...correctionsDeLAnalyse(identite) ?? []],
     modeles: [...modelesDeLAnalyse()],

@@ -2160,6 +2160,29 @@ export const PAUSE_DISCRETE_MS = 16;
 /** Les réglages de l'analyse que les tests injectent : ceux de la coopération, et la pause du mode discret. */
 export type OptionsDeLAnalyse = Omit<OptionsDeCooperation, 'jeton'> & { readonly pauseDiscrete?: (ms: number) => Promise<void> };
 
+/**
+ * Les constats que l'entrée retenue du sujet permet de montrer au clic, avant toute relecture ; `null` quand l'entrée n'est pas
+ * `utilisable`. Ils partent en provisoire : une valeur de variable changée ne produit aucun événement, donc seul le résultat final
+ * permet d'écrire. Les ignorés se relisent, car Ignorer ne touche pas à l'entrée. Une pièce interne attend la recherche de son hôte.
+ */
+async function constatsRepris(sujet: SujetAAnalyser, identite: IdentiteDAnalyse, lecteurs: Lecteurs, contexte: Contexte, horsUcm: boolean): Promise<Extract<PluginMessage, { type: 'analyse-provisoire' }> | null> {
+  if (etatDeLEntree(sujet.cle).etat !== 'utilisable') return null;
+  const entree = session.entree(sujet.cle);
+  if (!entree || estUnePieceInterne(entree.sorties.releve)) return null;
+  const rangees: unknown = lecteurs.ignores && !horsUcm ? await lecteurs.ignores(contexte).catch((): undefined => undefined) : [];
+  if (!Array.isArray(rangees)) return null;
+  const { releve } = entree.sorties;
+  const tous = entree.requetes.corrections.resultat;
+  const propositions = propositionsRetirees(rangees as readonly string[]);
+  return {
+    type: 'analyse-provisoire', analyse: identite, repris: true,
+    constats: horsUcm ? constatsDeLaStructureLibre(tous, contexte.figma) : tous,
+    ignores: separerLesIgnores(tous, rangees as readonly string[]).ignores,
+    ...(propositions.length > 0 ? { propositions } : {}),
+    lecture: releve.lecture, variants: releve.variants.map(({ id, nom }) => ({ id, nom })),
+  };
+}
+
 async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Extract<DemandeDAnalyse, { type: 'analyser' }>, optionsDeLAnalyse: OptionsDeLAnalyse): Promise<void> {
   let demande = demandeRecue;
   const { pauseDiscrete = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)), ...optionsDeCooperation } = optionsDeLAnalyse;
@@ -2248,6 +2271,16 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
   if (!enPrelecture) ouvrirLaTrace();
   const importsEnregistres = enregistrerLesImports(demande.capturer === true);
   let mesureOuverte = !enPrelecture;
+  // Un seul provisoire par analyse : celui d'une prélecture attend ici le clic qui la prend au premier plan.
+  let provisoire: Omit<Extract<PluginMessage, { type: 'analyse-provisoire' }>, 'demande'> | null = null;
+  let provisoireEnvoye = false;
+  const envoyerLeProvisoire = (): void => {
+    if (discrete || provisoireEnvoye || provisoire === null) return;
+    provisoireEnvoye = true;
+    const envoyee = demande.demande === undefined ? undefined : mesuresEnvoyees.get(demande.demande);
+    if (envoyee && provisoire.constats.length) envoyee.envois['premiers-constats'] = Date.now();
+    emettre({ ...provisoire, ...(demande.demande !== undefined ? { demande: demande.demande } : {}) });
+  };
   const noterLaPrelecture = (nom: Compteur): void => {
     if (mesureOuverte && demande.mesurer) compter(nom);
     else bilanDeLaPrelecture.set(nom, (bilanDeLaPrelecture.get(nom) ?? 0) + 1);
@@ -2400,6 +2433,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
         // L'interface reçoit l'avancement actuel : le message de progression suit celui que l'ordinaire aurait déjà envoyé.
         dernierProgres = '';
         courant.progresser?.(progression.phase, progression.fait, progression.total);
+        envoyerLeProvisoire();
       },
     };
   }
@@ -2447,6 +2481,16 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     courant.progresser('sujet');
     if (courant.jeton.leve) return rendre('annulee', [], null);
     if (!sujet || !sujet.noeud) return rendre('arretee', [bloquant('Aucun composant n’est sélectionné.')], null);
+    if (!discrete && reutilisationPermise(demande)) {
+      const repris = await constatsRepris(sujet, identite, lecteurs, contexte, horsUcm());
+      if (repris && !courant.jeton.leve) {
+        provisoire = repris;
+        envoyerLeProvisoire();
+        // L'interface dessine les constats avant que le relevé occupe le fil que Figma partage avec elle.
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+      if (courant.jeton.leve) return rendre('annulee', [], null);
+    }
     const { jeton } = courant;
     noeudDuSujet = sujet.noeud.id;
 
@@ -2622,15 +2666,14 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     });
     actuelles.set('ignores', rangees);
     if (jeton.leve) return rendre('annulee', [], null);
-    const envoyee = demande.demande === undefined ? undefined : mesuresEnvoyees.get(demande.demande);
-    if (envoyee && controles.length) envoyee.envois['premiers-constats'] = Date.now();
     // Le provisoire précède le jugement de l'hôte : un C66 de couleur d'une pièce attend les verdicts qui retirent les aperçus repeints.
     const provisoires = hotes?.hote ? sansLesCouleursDeLaPieceAJuger(controles) : controles;
-    emettre({
-      type: 'analyse-provisoire', analyse: identite, ...(demande.demande !== undefined ? { demande: demande.demande } : {}),
+    if (!provisoireEnvoye) provisoire = {
+      type: 'analyse-provisoire', analyse: identite,
       constats: horsUcm() ? constatsDeLaStructureLibre(provisoires, contexte.figma) : provisoires, ignores: separerLesIgnores(provisoires, rangees).ignores, lecture: releve.lecture, variants: releve.variants.map(({ id, nom }) => ({ id, nom })),
       ...(hotes ? { hotes: hotes.resume } : {}),
-    });
+    };
+    envoyerLeProvisoire();
     await cooperation.cederSiBesoin();
     if (jeton.leve) return rendre('annulee', [], null);
 

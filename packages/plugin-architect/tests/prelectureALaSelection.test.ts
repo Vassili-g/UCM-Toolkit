@@ -1,5 +1,5 @@
 /**
- * La prélecture à la sélection (lot 16, 16.16) : le moment (silence de 1 s, annulation par tout événement), la relance
+ * La prélecture à la sélection (lot 16, 16.16) : le moment (silence de 200 ms après une sélection, de 1 s après un changement, annulation par tout événement), la relance
  * des libraries toutes les 5 s, et l'absence d'import par clé. Le déroulé de l'analyse discrète, sa promotion et la prise au
  * premier plan par un clic ont leurs cas dans `paritesDeSession.test.ts`, qui les compare à Actualiser.
  */
@@ -13,7 +13,7 @@ import type { PluginMessage } from '../src/messages';
 import { catalogueDeFigma, analysesLanceesParLeDesigner, annulerLaPrelecture, etatDeLEntree, operationEnCours, reinitialiserLAnalyse, sessionDesAnalyses, traiterAvec, type Lecteurs } from '../src/sandbox/analyse';
 import { abandonnerLesLibrariesAnticipees, rafraichirLesLibraries, uneLectureAnticipeeExiste } from '../src/sandbox/anticipation';
 import type { Contexte } from '../src/sandbox/contexte';
-import { BORNE_DE_LA_RELANCE_MS, creerLaPrelecture, RELANCE_DES_LIBRARIES_MS, SILENCE_AVANT_PRELECTURE_MS, type DependancesDeLaPrelecture } from '../src/sandbox/prelecture';
+import { BORNE_DE_LA_RELANCE_MS, creerLaPrelecture, RELANCE_DES_LIBRARIES_MS, SILENCE_APRES_SELECTION_MS, SILENCE_AVANT_PRELECTURE_MS, type DependancesDeLaPrelecture } from '../src/sandbox/prelecture';
 import { collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
 
 beforeEach(() => { reinitialiserLAnalyse(); abandonnerLesLibrariesAnticipees(); });
@@ -64,16 +64,16 @@ function planche(surcharge: Partial<DependancesDeLaPrelecture> = {}) {
   return { prelecture, horloge, compte, etat };
 }
 
-test('la prélecture part après 1 s sans événement : chaque sélection, changement de nœud ou de style relance le silence', () => {
+test('la prélecture part 200 ms après une sélection et 1 s après un changement : chaque événement relance le silence', () => {
   const { prelecture, horloge, compte } = planche();
   prelecture.surSelection();
-  horloge.avancer(SILENCE_AVANT_PRELECTURE_MS - 1);
+  horloge.avancer(SILENCE_APRES_SELECTION_MS - 1);
   assert.equal(compte.lancees, 0);
   prelecture.surChangement();
   horloge.avancer(SILENCE_AVANT_PRELECTURE_MS - 1);
   assert.equal(compte.lancees, 0, 'un changement reprend le silence de zéro');
   prelecture.surSelection();
-  horloge.avancer(SILENCE_AVANT_PRELECTURE_MS - 1);
+  horloge.avancer(SILENCE_APRES_SELECTION_MS - 1);
   assert.equal(compte.lancees, 0, 'une sélection aussi');
   horloge.avancer(1);
   assert.equal(compte.lancees, 1);

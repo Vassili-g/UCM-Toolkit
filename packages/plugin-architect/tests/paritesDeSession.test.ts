@@ -106,13 +106,16 @@ function lecteursDe(fichier: Fichier, appels: { moteur: number }): Lecteurs {
   };
 }
 
-/** Ce que l'interface reçoit et ce que le sandbox retient pour l'analyse affichée, sans la génération ni la progression. */
+/**
+ * Ce que l'interface reçoit et ce que le sandbox retient pour l'analyse affichée, sans la génération, la progression ni le provisoire :
+ * Analyser montre d'abord les constats retenus (`repris`), Actualiser ceux des seuls contrôles du kit. Le final doit être égal.
+ */
 function affichage(b: Banc) {
   const identite = analyseCourante();
   assert.ok(identite);
   return {
     messages: b.envoyes
-      .filter(({ type }) => type !== 'analyse-en-cours' && type !== 'analyse-commencee' && type !== 'perime')
+      .filter(({ type }) => type !== 'analyse-en-cours' && type !== 'analyse-commencee' && type !== 'analyse-provisoire' && type !== 'perime')
       .map((message) => ('analyse' in message && message.analyse ? { ...message, analyse: { sujet: message.analyse.sujet } } : message)),
     corrections: [...correctionsDeLAnalyse(identite) ?? []],
     modeles: [...modelesDeLAnalyse()],
@@ -964,6 +967,82 @@ test('une prélecture finie ne parle pas à l’interface et promeut une entrée
   assert.equal(appels.moteur, 2, 'Actualiser reconstruit');
   assert.equal(clic.affiche, actualisee.affiche);
   assert.equal(actualisee.mesure.compteurs.prelecturesLancees, undefined, 'les compteurs ne se versent qu’une fois');
+});
+
+const provisoiresDe = (b: Banc) => b.envoyes.filter((message): message is Extract<PluginMessage, { type: 'analyse-provisoire' }> => message.type === 'analyse-provisoire');
+const finalDe = (b: Banc) => b.envoyes.find((message): message is Extract<PluginMessage, { type: 'analyse' }> => message.type === 'analyse')!;
+
+test('le clic qui suit une prélecture montre ses constats avant toute relecture du composant, corrections comprises, puis le final les confirme', async () => {
+  const fichier = fichierDeDepart();
+  const appels = { moteur: 0 };
+  await preluire(fichier, appels);
+  const b = banc(fichier);
+  const lecteurs = lecteursDe(fichier, appels);
+  let recusAvantLeReleve: string[] = [];
+  await traiterAvec({ ...lecteurs, releve: async (...args) => { recusAvantLeReleve = typesEnvoyes(b); return lecteurs.releve(...args); } })({ type: 'analyser', demande: 1 }, b.contexte);
+  assert.ok(recusAvantLeReleve.includes('analyse-provisoire'), 'les constats partent avant le relevé');
+  const provisoires = provisoiresDe(b);
+  assert.equal(provisoires.length, 1, 'un seul provisoire par analyse');
+  assert.equal(provisoires[0].repris, true);
+  assert.equal(provisoires[0].demande, 1);
+  assert.ok(provisoires[0].constats.length > 0);
+  assert.deepEqual(provisoires[0].constats, finalDe(b).constats);
+});
+
+test('une valeur changée sans événement après la prélecture : le clic montre les constats retenus, le final porte ceux d’Actualiser', async () => {
+  const fichier = fichierDeDepart();
+  const appels = { moteur: 0 };
+  await preluire(fichier, appels);
+  fichier.niveau = fichier.niveau === 'AA' ? 'AAA' : 'AA';
+  fichier.layers = fichier.layers.map((layer, rang) => (rang === 0 ? { ...layer, liaisons: [] } : layer));
+  const b = banc(fichier);
+  await traiterAvec(lecteursDe(fichier, appels))({ type: 'analyser', demande: 1 }, b.contexte);
+  assert.equal(provisoiresDe(b)[0].repris, true);
+  assert.equal(JSON.stringify(affichage(b)), JSON.stringify(await demander(fichier, appels, 'actualiser')));
+});
+
+test('un changement du composant ou Actualiser ne montre aucun constat retenu', async () => {
+  const fichier = fichierDeDepart();
+  const appels = { moteur: 0 };
+  await preluire(fichier, appels);
+  const actualise = banc(fichier);
+  await traiterAvec(lecteursDe(fichier, appels))({ type: 'analyser', intention: 'actualiser', demande: 1 }, actualise.contexte);
+  assert.deepEqual(provisoiresDe(actualise).map(({ repris }) => repris), [undefined]);
+  surChangementDuDocument([noeud('PROPERTY_CHANGE', 'fond', ['v-Alert', 'jeu-Alert'], ['fills'])], contexteDesEvenements(fichier));
+  const change = banc(fichier);
+  await traiterAvec(lecteursDe(fichier, appels))({ type: 'analyser', demande: 2 }, change.contexte);
+  assert.deepEqual(provisoiresDe(change).map(({ repris }) => repris), [undefined]);
+});
+
+test('un constat ignoré depuis la dernière analyse part ignoré dans les constats repris', async () => {
+  const fichier = fichierDeDepart();
+  fichier.declaration = texteDeLArchitectureDuFichier(true);
+  const appels = { moteur: 0 };
+  await preluire(fichier, appels);
+  const retenus = sessionDesAnalyses().entree('Alert')!.requetes.corrections.resultat;
+  assert.ok(retenus.length > 0);
+  const b = banc(fichier);
+  await traiterAvec({ ...lecteursDe(fichier, appels), ignores: async () => [retenus[0].id] })({ type: 'analyser', demande: 1 }, b.contexte);
+  assert.equal(provisoiresDe(b)[0].repris, true);
+  assert.deepEqual(provisoiresDe(b)[0].ignores, [retenus[0].id]);
+});
+
+test('un clic après les contrôles de la prélecture reçoit aussitôt les constats qu’elle a déjà', async () => {
+  const fichier = fichierDeDepart();
+  const appels = { moteur: 0 };
+  const b = banc(fichier);
+  const lecteurs = lecteursDe(fichier, appels);
+  const arret = portail();
+  const traiter = traiterAvec({ ...lecteurs, regles: async (...args) => { arret.entree(); await arret.ouvert; return lecteurs.regles!(...args); } }, SANS_PAUSE);
+  const prelecture = traiter({ type: 'analyser', origine: 'prelecture' }, b.contexte);
+  await arret.entre;
+  assert.deepEqual(b.envoyes, []);
+  const clic = traiter({ type: 'analyser', intention: 'analyser', demande: 1 }, b.contexte);
+  assert.ok(typesEnvoyes(b).includes('analyse-provisoire'), 'sans attendre la fin de l’analyse');
+  assert.equal(provisoiresDe(b)[0].demande, 1);
+  arret.liberer();
+  await Promise.all([prelecture, clic]);
+  assert.equal(provisoiresDe(b).length, 1);
 });
 
 for (const mutation of MUTATIONS) {

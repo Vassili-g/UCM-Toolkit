@@ -501,7 +501,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
       const { libelle, barre, annuler } = progressionDe(brute.progression);
       const { points, enfants: elements } = montrerLesElements(lecture, brute);
       const etatDeLAnalyse = points > 0 ? `${libelle}, ${TEXTES.elementsDuPanneau.points(points)}` : libelle;
-      return [resume(lecture, etatDeLAnalyse, brute.variants.length), ...alerteDeLHote(brute), barre, annuler, creerAlerte('verifier', { texte: T.provisoire }), ...elements];
+      return [resume(lecture, etatDeLAnalyse, brute.variants.length), ...alerteDeLHote(brute), barre, annuler, brute.repris ? creerAlerte('info', { texte: T.provisoireRepris }) : creerAlerte('verifier', { texte: T.provisoire }), ...elements];
     }
     if ((brute && calculEnCours(brute)) || demandeDAnalyseEnCours(etat) !== null) {
       const { libelle, barre, annuler } = progressionDe(brute && calculEnCours(brute) ? brute.progression : null);

@@ -67,7 +67,7 @@ function surveillerLeDocument(page?: PageNode): readonly string[] {
 
 const contexte: Contexte = { figma, envoyer: versUi, surveillerLeDocument, envoyerLaCapture: (message) => figma.ui.postMessage(message) };
 
-// La prélecture à la sélection (16.16) : un composant sélectionné, puis 1 s sans événement, lance une analyse discrète.
+// La prélecture à la sélection (16.16) : un composant sélectionné, puis un court silence, lance une analyse discrète.
 const prelecture = creerLaPrelecture({
   aUnSujet: () => sujetDeLaSelectionCourante(figma).sujet !== null,
   lancer: () => traiterMessage({ type: 'analyser', origine: 'prelecture' }).catch(() => undefined),
@@ -121,6 +121,8 @@ async function traiterMessage(message: UiRequest): Promise<void> {
     demarrage.noter('interface');
     await ouverture;
     annoncerLOuverture(contexte);
+    // Figma n'émet aucun `selectionchange` pour le composant déjà sélectionné au lancement du plugin.
+    prelecture.surSelection();
   } else if (domaine === 'nomenclature') {
     declarer(contexte);
   }

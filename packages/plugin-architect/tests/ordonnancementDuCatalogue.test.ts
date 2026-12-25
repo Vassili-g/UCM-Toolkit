@@ -162,8 +162,9 @@ test('une entrée qui peut se valider garde le moteur pour après la validation 
   const catalogue = porte();
   const seconde = monter({ fermeture: catalogue.ouverte });
   const analyse = traiterAvec(seconde.lectures)({ type: 'analyser', demande: 2 }, seconde.contexte);
+  for (let essai = 0; essai < 100 && !seconde.ordre.includes('dependances:fin'); essai += 1) await attendre(10);
   await attendre(30);
-  assert.deepEqual(seconde.ordre, ['catalogue:debut', 'dependances', 'dependances:fin'], 'le moteur peut être dispensé de tourner : il ne part pas avec le catalogue');
+  assert.deepEqual(seconde.ordre, ['ignores', 'catalogue:debut', 'dependances', 'dependances:fin'], 'le moteur peut être dispensé de tourner : il ne part pas avec le catalogue');
   catalogue.ouvrir();
   await analyse;
   assert.deepEqual(phasesAnnoncees(seconde.envoyes).slice(0, 5), ['sujet', 'releve', 'catalogue', 'controles', 'imbriques']);

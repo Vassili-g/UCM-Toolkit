@@ -1,10 +1,10 @@
 /**
  * La prélecture à la sélection (lot 16, 16.16) : quand le designer sélectionne un composant et ne touche plus à rien pendant
- * 1 s, le sandbox lance une demande `analyser` d'origine `prelecture`. Elle tourne en mode discret (`analyse.ts`) et promeut son
- * entrée en session : le clic suivant la valide au lieu de tout relire.
+ * 200 ms, ou 1 s après une modification, le sandbox lance une demande `analyser` d'origine `prelecture`. Elle tourne en mode discret (`analyse.ts`) et promeut son
+ * entrée en session : le clic suivant montre ses constats aussitôt et la valide au lieu de tout recalculer.
  *
  * Ce module ne décide que du moment. Chaque `selectionchange`, `currentpagechange`, `stylechange` et `nodechange` lève le jeton
- * de la prélecture en cours et repart d'un silence de 1 s ; il relance aussi la lecture des libraries toutes les 5 s, pour que
+ * de la prélecture en cours et repart d'un silence ; il relance aussi la lecture des libraries toutes les 5 s, pour que
  * la vérification du clic tombe dans la mémoire de Figma (E6), jusqu'à 2 minutes après la sélection, ou jusqu'à la première
  * analyse du designer.
  *
@@ -16,7 +16,9 @@ import { AnalyseAnnulee, creerContexteCooperatif, type JetonDAnnulation } from '
 import { lireLeReleveAcquis, portSansImportParCle, type IssueDeLectureAcquise, type PortDeLecture } from '../lecture';
 import type { EspaceDuReleve } from '../modele';
 
-/** Le silence qui précède une prélecture : le geste d'un designer qui s'est arrêté. */
+/** Le silence après une sélection : assez pour ne pas lancer une lecture par composant traversé au clavier ou au clic. */
+export const SILENCE_APRES_SELECTION_MS = 200;
+/** Le silence après un changement du document : le geste d'un designer qui s'est arrêté de modifier. */
 export const SILENCE_AVANT_PRELECTURE_MS = 1000;
 /** L'intervalle de la relance des libraries : sous les 5 à 10 s que Figma les garde (E6). */
 export const RELANCE_DES_LIBRARIES_MS = 5000;
@@ -61,13 +63,13 @@ export function creerLaPrelecture(dependances: DependancesDeLaPrelecture): Prele
     finDuSilence = null;
   };
 
-  const armer = (): void => {
+  const armer = (silence: number): void => {
     interrompre();
     if (!sujetSelectionne) return;
     finDuSilence = planifier(() => {
       finDuSilence = null;
       void dependances.lancer();
-    }, SILENCE_AVANT_PRELECTURE_MS);
+    }, silence);
   };
 
   const arreterLaRelance = (): void => {
@@ -96,10 +98,10 @@ export function creerLaPrelecture(dependances: DependancesDeLaPrelecture): Prele
     surSelection() {
       sujetSelectionne = dependances.aUnSujet();
       relancer();
-      armer();
+      armer(SILENCE_APRES_SELECTION_MS);
     },
     surChangement() {
-      armer();
+      armer(SILENCE_AVANT_PRELECTURE_MS);
     },
     fermer() {
       interrompre();

@@ -89,9 +89,13 @@ export type MessageDAnalyse =
   | { type: 'analyse-en-cours'; analyse: IdentiteDAnalyse; variantsLus: number; variantsTotal: number; demande?: number; progression?: ProgressionDAnalyse }
   /**
    * Les premiers constats, publiés une fois par analyse avant la fin du calcul. Ce n'est pas un statut de `analyse` : il ne porte ni
-   * `statut`, ni `sansTokens`, ni correction, et l'interface ne le prend jamais pour un résultat final.
+   * `statut`, ni `sansTokens`, et l'interface ne le prend jamais pour un résultat final. `repris` : les constats complets de la dernière
+   * analyse du composant, corrections comprises, montrés au clic pendant que l'analyse les vérifie ; `propositions` les accompagne.
    */
   | { type: 'analyse-provisoire'; analyse: IdentiteDAnalyse; demande?: number; constats: readonly Constat[]; ignores: readonly string[]; lecture: ReleveDeComposant['lecture']; variants: readonly { id: string; nom: string }[];
+      repris?: true;
+      /** Les constats dont le designer a retiré la proposition, comme dans `ignores`. */
+      propositions?: readonly string[];
       /** La recherche d'hôtes d'une pièce interne ; absent d'un composant qui n'est pas une pièce. */
       hotes?: HotesDeLAnalyse }
   | { type: 'analyse'; analyse: IdentiteDAnalyse; statut: StatutDAnalyse; constats: readonly Constat[]; lecture: ReleveDeComposant['lecture'] | null; variants: readonly { id: string; nom: string }[];
