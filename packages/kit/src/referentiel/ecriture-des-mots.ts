@@ -287,9 +287,42 @@ function dominante<T extends string>(comptes: Record<T, number>): T | null {
   return gagnant;
 }
 
+interface VotesDUnSegment {
+  /** Les casses qui rendent le segment tel qu'il est écrit. */
+  readonly casses: ReadonlySet<Casse>;
+  readonly separateurs: readonly Separateur[];
+}
+
+const CASSES_VOTEES: readonly Casse[] = ['minuscules', 'initiale', 'camelCase', 'PascalCase'];
+/** Gardés comme `decoupages` : ils ne dépendent que du segment, et chaque plan d'une palette relit tous les noms du fichier. */
+const votesMemorises = new Map<string, VotesDUnSegment | null>();
+
+/** Ce que le segment dit d'une convention ; `null` sans lettre, ou pour un nombre négatif (`-4px`), dont le tiret est un signe. */
+function votesDuSegment(segment: string): VotesDUnSegment | null {
+  const connus = votesMemorises.get(segment);
+  if (connus !== undefined) return connus;
+  const votes = calculerLesVotes(segment);
+  if (votesMemorises.size >= DECOUPAGES_MEMORISES_MAX) votesMemorises.clear();
+  votesMemorises.set(segment, votes);
+  return votes;
+}
+
+function calculerLesVotes(segment: string): VotesDUnSegment | null {
+  if (!/\p{L}/u.test(segment) || nombreNegatif(segment) !== undefined) return null;
+  const mots = decouperSegment(segment);
+  const avecFrontieres = frontieres(segment);
+  const separateurs: Separateur[] = [];
+  if (segment.includes('-')) separateurs.push('tiret');
+  if (segment.includes('_')) separateurs.push('tiret-bas');
+  if (/\s/u.test(segment)) separateurs.push('espace');
+  if (avecFrontieres.includes('\0')) separateurs.push('camelCase');
+  if (!/[-_\s\0]/u.test(avecFrontieres) && mots.length > 1) separateurs.push('soude');
+  return { casses: new Set(CASSES_VOTEES.filter((casse) => assembler(segment, motsAvecCasse(mots, casse), 'inchange') === segment)), separateurs };
+}
+
 /** Accumule les votes par nom pour que la préparation du lexique puisse céder entre deux lots. */
 export function commencerDetectionDesConventions(): {
-  ajouter(nom: NomANormaliser, mots: ReadonlyMap<string, readonly string[]>): void;
+  ajouter(nom: NomANormaliser): void;
   resultat(): Record<CategorieDeNom, ConventionDetectee>;
 } {
   const comptes = Object.fromEntries(CATEGORIES_DE_NOM.map((categorie) => [categorie, {
@@ -300,7 +333,7 @@ export function commencerDetectionDesConventions(): {
     casse: Record<Casse, number>; separateur: Record<Separateur, number>; total: number;
   }>;
   return {
-    ajouter(nom, mots) {
+    ajouter(nom) {
       const parCategorie = new Map<CategorieDeNom, string[]>();
       nom.nom.split('/').forEach((segment, rang) => {
         const categorie = categorieDuSegment(nom, rang);
@@ -311,21 +344,10 @@ export function commencerDetectionDesConventions(): {
       for (const [categorie, tous] of parCategorie) {
         const compte = comptes[categorie];
         compte.total++;
-        // Un nombre négatif (`-4px`) ne dit rien d'une convention : son tiret est un signe, pas un séparateur.
-        const segments = tous.filter((segment) => /\p{L}/u.test(segment) && nombreNegatif(segment) === undefined);
-        const candidatsCasse: Casse[] = ['minuscules', 'initiale', 'camelCase', 'PascalCase'];
-        const compatibles = candidatsCasse.filter((casse) => segments.every((segment) =>
-          assembler(segment, motsAvecCasse(mots.get(segment) ?? decouperSegment(segment), casse), 'inchange') === segment));
+        const votes = tous.flatMap((segment) => votesDuSegment(segment) ?? []);
+        const compatibles = CASSES_VOTEES.filter((casse) => votes.every(({ casses }) => casses.has(casse)));
         if (compatibles.length === 1) compte.casse[compatibles[0]]++;
-        const separateurs = new Set<Separateur>();
-        for (const segment of segments) {
-          const avecFrontieres = frontieres(segment);
-          if (segment.includes('-')) separateurs.add('tiret');
-          if (segment.includes('_')) separateurs.add('tiret-bas');
-          if (/\s/u.test(segment)) separateurs.add('espace');
-          if (avecFrontieres.includes('\0')) separateurs.add('camelCase');
-          if (!/[-_\s\0]/u.test(avecFrontieres) && (mots.get(segment) ?? decouperSegment(segment)).length > 1) separateurs.add('soude');
-        }
+        const separateurs = new Set(votes.flatMap((vote) => vote.separateurs));
         if (separateurs.size === 1) compte.separateur[[...separateurs][0]]++;
       }
     },

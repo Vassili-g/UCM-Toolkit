@@ -77,7 +77,7 @@ export function commencerLexique(options: { readonly ordinaires?: ReadonlySet<st
           }
         });
         termes.set(nom.id, plagesDuNom);
-        detection.ajouter(nom, mots);
+        detection.ajouter(nom);
         yield;
       }
       return { noms, mots, occurrences, natures, termes, occurrencesDesTermes, portees, detection: detection.resultat() };

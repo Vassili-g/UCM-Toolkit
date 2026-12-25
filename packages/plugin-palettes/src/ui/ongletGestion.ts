@@ -1479,7 +1479,7 @@ function construireVues(i18n: Localisation) {
       if (!recette || !variables || suiviDesVariablesFutur(variables.suivi)) return;
       duFichier = palettesDuFichier(variables.variables, variables.collections, variablesSuivies(variables.suivi, new Set(recette.palettes.map((palette) => palette.id))));
       for (const palette of recette.palettes) tokens.set(palette.id, tokensDeLaPalette(recette, palette, variables));
-      orphelines = variablesDesPalettesSupprimees(recette, variables);
+      orphelines = variablesDesPalettesSupprimees(recette, variables, tokens);
     }
 
     let empreinte: string | null = null;

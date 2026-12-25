@@ -133,10 +133,6 @@ export type ConventionDetectee = {
 /** Compte un vote par nom et par dimension non ambiguë. Les égalités suivent l'ordre des registres. */
 export function detecterLesConventions(noms: readonly NomANormaliser[]): Record<CategorieDeNom, ConventionDetectee> {
   const detection = commencerDetectionDesConventions();
-  const mots = new Map<string, readonly string[]>();
-  for (const nom of noms) {
-    for (const segment of nom.nom.split('/')) if (!mots.has(segment)) mots.set(segment, decouperSegment(segment));
-    detection.ajouter(nom, mots);
-  }
+  for (const nom of noms) detection.ajouter(nom);
   return detection.resultat();
 }

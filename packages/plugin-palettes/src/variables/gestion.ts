@@ -176,12 +176,12 @@ export interface VariablesOrphelines {
  * leurs variables sont encore dans le fichier. Une palette reprise du
  * fichier n'y paraît pas : ses variables d'origine ne sont pas à retirer.
  * Une variable qu'une palette de la recette remplacera n'y compte pas : la
- * fiche de cette palette porte la décision ([VAR-08]).
+ * fiche de cette palette porte la décision ([VAR-08]). `tokens` porte l'état déjà calculé des palettes sur le même fichier.
  */
-export function variablesDesPalettesSupprimees(recette: Recette, fichier: VariablesDuFichier): VariablesOrphelines[] {
+export function variablesDesPalettesSupprimees(recette: Recette, fichier: VariablesDuFichier, tokens?: ReadonlyMap<string, TokensDUnePalette>): VariablesOrphelines[] {
   const presentes = new Set(recette.palettes.map((palette) => palette.id));
   const lues = new Map(fichier.variables.map((variable) => [variable.id, variable]));
-  const aRemplacer = new Set(recette.palettes.flatMap((palette) => tokensDeLaPalette(recette, palette, fichier).variablesExistantes));
+  const aRemplacer = new Set(recette.palettes.flatMap((palette) => (tokens?.get(palette.id) ?? tokensDeLaPalette(recette, palette, fichier)).variablesExistantes));
   const orphelines: VariablesOrphelines[] = [];
   for (const [palette, suivie] of Object.entries(fichier.suivi.palettes)) {
     if (presentes.has(palette) || suivie.liaison !== 'destination') continue;

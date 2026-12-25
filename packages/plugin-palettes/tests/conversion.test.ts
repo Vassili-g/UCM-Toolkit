@@ -85,6 +85,9 @@ test('[VAR-13] une reprise hors de la collection de la destination laisse ses va
   const lu = await lireLesVariablesDuFichier(api(figma));
   assert.equal(tokensDeLaPalette(recette, palette, lu).etat, 'jamais-ecrits');
   assert.deepEqual(variablesDesPalettesSupprimees(recette, lu).map(({ palette: id, ancienne }) => [id, ancienne]), [[`ancienne:${palette.id}:1`, true]]);
+  // L'écran donne les états déjà calculés : une palette qui remplace une variable la retire des orphelines sans nouveau plan.
+  const remplacante = { ...tokensDeLaPalette(recette, palette, lu), variablesExistantes: lu.variables.map(({ id }) => id) };
+  assert.deepEqual(variablesDesPalettesSupprimees(recette, lu, new Map([[palette.id, remplacante]])), []);
 });
 
 test('[VAR-13] un nom du plugin déjà porté par une autre variable refuse la conversion sans rien écrire', async () => {
