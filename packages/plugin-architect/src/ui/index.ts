@@ -306,7 +306,7 @@ branchements = {
     if (demandees.has('barre')) barre.mettreAJour();
     if (demandees.has('barre') || demandees.has('vue')) corpsComposant.mettreAJour();
     if (demandees.has('arbre')) arbre.mettreAJour();
-    if (demandees.has('table') || demandees.has('vue')) table.mettreAJour();
+    if (demandees.has('table')) table.mettreAJour();
     if (demandees.has('fiche')) fiche.mettreAJour();
     rendreAccueil();
     actualisation.rafraichir();

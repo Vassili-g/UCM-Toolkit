@@ -184,8 +184,10 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     liste.replaceChildren();
     cartesCochables.clear();
     alerte = null;
-    bloquants.filter(point => !sortesDuPoint(point).length && collectionsDuPoint(point, releve!).length === 0).forEach((point, rang) => alertes.append(creerCarteDeConstat(carteDePoint(point, `bloquant-export-${rang}`), {}, TEXTES.carteDeConstat)));
-    pointsAVerifier.filter(point => collectionsDuPoint(point, releve!).length === 0).forEach((point, rang) => alertes.append(creerCarteDeConstat(carteDePoint(point, `a-verifier-export-${rang}`), {}, TEXTES.carteDeConstat)));
+    // Une fois par point et par rendu : chaque carte de collection relit ce rattachement.
+    const rattachements = new Map([...bloquants, ...pointsAVerifier].map(point => [point, collectionsDuPoint(point, releve!)] as const));
+    bloquants.filter(point => !sortesDuPoint(point).length && rattachements.get(point)!.length === 0).forEach((point, rang) => alertes.append(creerCarteDeConstat(carteDePoint(point, `bloquant-export-${rang}`), {}, TEXTES.carteDeConstat)));
+    pointsAVerifier.filter(point => rattachements.get(point)!.length === 0).forEach((point, rang) => alertes.append(creerCarteDeConstat(carteDePoint(point, `a-verifier-export-${rang}`), {}, TEXTES.carteDeConstat)));
     (vue?.blocages ?? []).filter(constat => !constat.variables.some(v => releve!.collections.some(c => c.id === v.collectionId))).forEach((constat, rang) => alertes.append(creerCarteDeConstat(carteDeConstatDeCollection(constat, `blocage-${rang}`), {}, TEXTES.carteDeConstat)));
     if (!nonLu && publication) {
       const publie = rapprocherLeChoix(releve, publication);
@@ -213,8 +215,8 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       const meta = ligneGrise(variables, !c.exportee ? TEXTES.tokens.nonPubliee : modes.length === 1 ? TEXTES.tokens.unMode : modes.map(m => m.name).join(', '));
       const constats = (vue ? [...releve.constats.filter(constat => !constat.bloquant), ...vue.blocages] : releve.constats)
         .filter(constat => constat.variables.some(v => v.collectionId === c.id));
-      const points = bloquants.filter(point => !sortesDuPoint(point).length && collectionsDuPoint(point, releve!).includes(c.id));
-      const refus = pointsAVerifier.filter(point => collectionsDuPoint(point, releve!).includes(c.id));
+      const points = bloquants.filter(point => !sortesDuPoint(point).length && rattachements.get(point)!.includes(c.id));
+      const refus = pointsAVerifier.filter(point => rattachements.get(point)!.includes(c.id));
       const constat = document.createDocumentFragment();
       points.forEach((point, rang) => constat.append(creerCarteDeConstat(carteDePoint(point, 'point-' + c.id + '-' + rang), {}, TEXTES.carteDeConstat)));
       refus.forEach((point, rang) => constat.append(creerCarteDeConstat(carteDePoint(point, 'refus-' + c.id + '-' + rang), {}, TEXTES.carteDeConstat)));

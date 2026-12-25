@@ -51,10 +51,11 @@ export function changementsDuContenu(
   contrats?: ContratsCitantLesTokens,
 ): ChangementsDuContenu {
   const cites = contrats?.etat === 'arretee' || (contrats?.etat === 'lu' && Object.keys(contrats.parToken).length > 0) ? { contrats } : {};
-  const historiqueNonLu = rienNeDitLaPublication(depot);
   const posteTropGrand = envoi?.tropGrand === true && envoi.aplati === null;
   const publication = depot.etat === 'lu' ? laDernierePublication(depot) : null;
   const aplatiPublie = publication === null ? null : aplatirLeContenu(publication.contenu);
+  // Une publication qui existe sans se lire (marques de conflit, fichier vide) se dit comme un historique non lu.
+  const historiqueNonLu = rienNeDitLaPublication(depot) || (publication !== null && aplatiPublie === null);
   if (publication !== null && aplatiPublie !== null && !posteEstPlusRecent(publication, envoi)) {
     const entrees = comparerLesTokens(aplatiPublie, nouveau);
     // Seule la demande ouverte et le fichier de la base donnent un jumeau (5.1) : une version de l'historique est une base de comparaison, jamais « rien à publier ».

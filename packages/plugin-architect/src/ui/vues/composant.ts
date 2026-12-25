@@ -917,11 +917,12 @@ export function creerVueComposant(app: Application): VueComposant {
 
   function rendreLePied(lecture: LectureDeComposant, portee: ReadonlySet<string>): void {
     const liaisons = compteDesLiaisons(lecture, portee);
+    const nonLus = lecture.calquesNonLus + new Set(lecture.erreurs.map(({ calque }) => calque)).size;
     const comptes = document.createElement('span');
     comptes.textContent = [
       T.tokens(lignes.length),
       liaisons > lignes.length ? T.liaisons(liaisons) : null,
-      lecture.calquesNonLus > 0 ? T.calquesNonLus(lecture.calquesNonLus) : null,
+      nonLus > 0 ? T.calquesNonLus(nonLus) : null,
       c.ignores > 0 && c.pile.length === 0 ? T.calquesIgnores(c.ignores) : null,
     ].filter((texte): texte is string => texte !== null).join(' · ');
     const directes = lecture.directes.filter((directe) => portee.has(directe.calque)).length;

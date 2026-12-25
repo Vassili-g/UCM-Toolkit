@@ -66,6 +66,29 @@ function monterLesCorrectionsDeTest() {
 
 const casesDe = (hote: HTMLElement): ElementDeTest[] => casesDeLignes(hote);
 
+test('une lecture dessine chaque carte une fois, et une case ne redessine que sa carte', () => {
+  const lecture = lectureDesFixtures();
+  const { corrections, hotes } = monterLesCorrectionsDeTest();
+  const creer = document.createElement;
+  let crees = 0;
+  const compter = (geste: () => void): number => {
+    crees = 0;
+    document.createElement = function (this: Document, ...args: never[]) { crees += 1; return (creer as (...a: never[]) => HTMLElement).apply(this, args); } as typeof creer;
+    try { geste(); } finally { document.createElement = creer; }
+    return crees;
+  };
+  const pose = compter(() => corrections.poser(lecture));
+  // Figer redessine chaque carte posée une fois : la pose ne crée pas plus d'éléments.
+  const redessin = compter(() => corrections.figer(true));
+  corrections.figer(false);
+  assert.ok(pose < 1.5 * redessin, `${pose} éléments à la pose, ${redessin} pour un dessin`);
+  const cartes = [...comme(hotes.scopes).children, ...comme(hotes.crans).children];
+  casesDe(hotes.scopes)[0].clic();
+  const apres = [...comme(hotes.scopes).children, ...comme(hotes.crans).children];
+  assert.equal(corrections.idsCoches().length > 0, true);
+  assert.equal(cartes.filter((carte, rang) => carte !== apres[rang]).length, 1);
+});
+
 test('le renommage de vocabulaire paraît coché dans Rangement', () => {
   const correction: Correction = { id: 'vocabulaire', sorte: 'variable', cible: { variable: 'rayon' }, avant: 'Bouton/Size/rayon',
     apres: { nom: 'Bouton/Size/radius' }, aRelire: { avant: 'Bouton/Size/rayon', regle: 'Le segment emploie le terme validé.' } };

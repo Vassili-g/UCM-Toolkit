@@ -2357,7 +2357,7 @@ export function texteDeLaConversion(
 }
 
 /** Ce que le sandbox a refusé à « Passer au format du plugin » ([VAR-13]). */
-export function conversionRefusee(issue: { readonly issue: 'nom-pris'; readonly nom: string } | { readonly issue: 'refusee' | 'recette-changee' | 'suivi-futur' } | { readonly issue: 'interrompue'; readonly message: string }): string {
+export function conversionRefusee(issue: { readonly issue: 'nom-pris'; readonly nom: string } | { readonly issue: 'refusee' | 'recette-changee' | 'suivi-futur' } | { readonly issue: 'interrompue'; readonly message: string; readonly restes?: readonly { readonly nom: string }[] }): string {
   switch (issue.issue) {
     case 'nom-pris':
       return `The collection already has a variable “${issue.nom}”: nothing changed.`;
@@ -2368,6 +2368,9 @@ export function conversionRefusee(issue: { readonly issue: 'nom-pris'; readonly 
     case 'suivi-futur':
       return "This file was written by a newer version of the plugin: nothing changed.";
     case 'interrompue':
+      if (issue.restes?.length) {
+        return `Figma refused to rename a variable. Some changes could not be undone. ${resteChange(issue.restes.map(({ nom }) => ({ nom, variable: true })))} Press Ctrl+Z in Figma to return to the previous state, then retry. ${issue.message}`;
+      }
       return `Figma refused to rename a variable: nothing changed. ${issue.message}`;
   }
 }

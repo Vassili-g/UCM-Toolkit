@@ -280,14 +280,15 @@ export async function lireLeComposant(port: PortDuComposant, depart: NoeudLu, su
   const usagesDeStyle: Array<{ calque: string; style: string }> = [];
   const directes: Array<{ calque: string; propriete: string; valeur: string }> = [];
 
+  const stylesIllisibles = new Map<string, string>();
   const lireLeStyle = async (id: string): Promise<StyleDeTexte | null> => {
     if (styles.has(id)) return styles.get(id) ?? null;
     let lu: StyleDeTexte | null = null;
     try {
       const style = await port.getStyleByIdAsync(id);
       if (style) lu = { id, nom: style.name, liaisons: liaisonsDuStyle(style).map(({ propriete, variable }) => ({ champ: propriete, variable })) };
-    } catch {
-      lu = null;
+    } catch (erreur) {
+      stylesIllisibles.set(id, messageDErreur(erreur));
     }
     styles.set(id, lu);
     return lu;
@@ -316,6 +317,12 @@ export async function lireLeComposant(port: PortDuComposant, depart: NoeudLu, su
         if (noeud.type === 'TEXT') {
           for (const id of stylesDeTexteDe(noeud)) {
             const style = await lireLeStyle(id);
+            const illisible = stylesIllisibles.get(id);
+            if (illisible !== undefined) {
+              // Le texte suit un style que Figma n'a pas rendu : sa taille n'est pas une valeur sans token.
+              porteUnStyle = true;
+              erreurs.push({ calque: noeud.id, message: illisible });
+            }
             if (!style) continue;
             porteUnStyle = true;
             usagesDeStyle.push({ calque: noeud.id, style: id });

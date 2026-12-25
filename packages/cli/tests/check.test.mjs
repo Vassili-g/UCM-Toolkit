@@ -444,6 +444,27 @@ test("`ucm check` est atteignable depuis l'aiguillage, avec son code de sortie",
   }
 });
 
+for (const [nom, echoue] of [["absent", undefined], ["en chaîne", "true"], ["en nombre", 1]]) {
+  test(`un verdict de tests transmis avec « echoue » ${nom} est refusé comme illisible`, async () => {
+    const racine = repoJouet();
+    try {
+      const alertes = [];
+      const muet = () => {};
+      const code = await executer(["check"], {
+        racine,
+        env: { UCM_ECHECS_DE_TESTS: JSON.stringify({ echoue, echecs: [{ fichier: "a.test.mjs", composant: null, assertion: true, test: "t" }] }) },
+        ecrire: muet,
+        avertir: muet,
+        alerter: (texte) => alertes.push(texte),
+      });
+      assert.equal(code, 2);
+      assert.match(alertes.join("\n"), /UCM_ECHECS_DE_TESTS est illisible/);
+    } finally {
+      rmSync(racine, { recursive: true, force: true });
+    }
+  });
+}
+
 test("un verdict de tests transmis par la stack atteint le rapport", async () => {
   const racine = repoJouet();
   try {

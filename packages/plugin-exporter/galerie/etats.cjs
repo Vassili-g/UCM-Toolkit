@@ -6,10 +6,11 @@ const fs = require('fs');
 const path = require('path');
 
 /**
- * Les textes de connexion sont lus au sandbox, jamais recopiés ici.
+ * Les textes de connexion sont lus au sandbox, jamais recopiés ici. Les fichiers de test tournent en parallèle : chaque processus
+ * compile dans son propre fichier, qu'il efface une fois chargé.
  */
 function chargerSandbox(nom) {
-  const compile = path.resolve(__dirname, `../dist/galerie-${nom.replace(/[^\w-]/g, '-')}.cjs`);
+  const compile = path.resolve(__dirname, `../dist/galerie-${nom.replace(/[^\w-]/g, '-')}.${process.pid}.cjs`);
   require('esbuild').buildSync({
     entryPoints: [path.resolve(__dirname, `../src/${nom}.ts`)],
     outfile: compile,
@@ -17,7 +18,9 @@ function chargerSandbox(nom) {
     format: 'cjs',
     platform: 'node',
   });
-  return require(compile);
+  const module = require(compile);
+  fs.rmSync(compile, { force: true });
+  return module;
 }
 
 const {

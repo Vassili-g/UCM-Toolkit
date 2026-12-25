@@ -17,3 +17,11 @@ test('le point d’une variable de « Brand / Dark » ne compte pas sur « Brand
   } as unknown as PointBloquant;
   assert.deepEqual(collectionsDuPoint(point, releve), ['dark']);
 });
+
+test('le rattachement lit le nom de chaque collection sans dépendre du nombre d’éléments du point', () => {
+  let lectures = 0;
+  const collections = Array.from({ length: 40 }, (_, rang) => Object.defineProperty(collection(`c${rang}`, '', `c${rang}`), 'nom', { get() { lectures += 1; return `Collection ${rang}`; } }));
+  const point = { titre: 'Refus', elements: Array.from({ length: 21 }, (_, rang) => `Collection 7 / token-${rang}`) } as unknown as PointBloquant;
+  assert.deepEqual(collectionsDuPoint(point, { collections } as unknown as ReleveDesCollections), ['c7']);
+  assert.ok(lectures <= 2 * collections.length, `${lectures} lectures`);
+});

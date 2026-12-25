@@ -155,6 +155,9 @@ function constatDeLaPropagation(
   const homologue = layerHomologue(modele, layer, vise);
   if (homologue === 'absent') return undefined;
   const parent = Array.isArray(homologue) ? vise.layers.find(({ id }) => id === homologue[0].parent) : undefined;
+  const plage = Array.isArray(homologue) ? liaison.plage : plageVisee(layer, liaison.plage, homologue);
+  // Aucune plage du texte visé ne répond à celle du modèle : lier les bornes du modèle ne lierait qu'une partie des caractères.
+  if (liaison.plage && !plage) return undefined;
   const indiceDansLId = liaison.plage ? `p${liaison.plage.debut}-${liaison.plage.fin}` : liaison.indice === undefined ? '' : String(liaison.indice);
   const constat: Constat = {
     id: `C24:modele:${vise.id}:${Array.isArray(homologue) ? layer.id : homologue.id}:${liaison.champ}:${indiceDansLId}`,
@@ -162,7 +165,7 @@ function constatDeLaPropagation(
     faits: {
       modele: modele.nom, calque: Array.isArray(homologue) ? layer.nom : homologue.nom, champ: liaison.champ,
       ...(liaison.indice === undefined ? {} : { indice: liaison.indice }),
-      ...(liaison.plage ? { plageDebut: liaison.plage.debut, plageFin: liaison.plage.fin } : {}),
+      ...(plage ? { plageDebut: plage.debut, plageFin: plage.fin } : {}),
       ...(Array.isArray(homologue) ? { homonymes: homologue.length, ...(parent ? { parent: parent.nom } : {}) } : {}),
     },
   };
@@ -173,7 +176,7 @@ function constatDeLaPropagation(
   // La lecture de ce champ a échoué (peinture mixte, refus) : le relevé ne dit pas qu'il est en dur, donc rien ne se propose (P18).
   if (lectureManquee(releve, homologue.id, liaison.champ)) return undefined;
   // Une liaison déjà posée, sur le bon token ou sur un autre, n'est pas une peinture nue : la propagation ne la réécrit pas (Q-F3-6).
-  if (homologue.liaisons.some((entree) => !entree.surcharge && memeChamp(entree, liaison))) return undefined;
+  if (homologue.liaisons.some((entree) => !entree.surcharge && memeChamp(entree, { champ: liaison.champ, indice: liaison.indice, plage }))) return undefined;
   const peinture = liaison.champ === 'fills' || liaison.champ === 'strokes';
   // Le variant visé n'a pas cette peinture : elle est propre au modèle (Q-F3-7). Celle d'une plage de texte vit dans la plage.
   if (peinture && !peintureDuLayer(homologue, liaison.champ, liaison.plage !== undefined, liaison.indice)) return undefined;
@@ -186,12 +189,23 @@ function constatDeLaPropagation(
     id: constat.id, sorte: 'liaison',
     cible: {
       layer: homologue.id, champ: liaison.champ,
-      ...(liaison.indice === undefined ? {} : { indice: liaison.indice }), ...(liaison.plage ? { plage: liaison.plage } : {}),
+      ...(liaison.indice === undefined ? {} : { indice: liaison.indice }), ...(plage ? { plage } : {}),
     },
     avant: null, apres: { cle: candidats[0].cle, nom: candidats[0].nom },
     aRelire: { axes: vise.valeurs, regle: `Le variant modèle ${modele.nom} lie ce champ à ${source.nom} ; les segments d’axe prennent les valeurs de ce variant.`, avant: null },
   };
   return { ...constat, correction };
+}
+
+/**
+ * La plage du texte visé qui répond à `plage` du modèle : celle de mêmes bornes, ou la plage unique d'un texte d'une autre longueur
+ * quand le modèle n'en a qu'une aussi. `undefined` sans réponse sûre.
+ */
+function plageVisee(modele: LayerLu, plage: LiaisonLue['plage'], vise: LayerLu): LiaisonLue['plage'] {
+  if (!plage) return undefined;
+  const plages = vise.texte?.plages;
+  if (!plages || plages.some(({ debut, fin }) => debut === plage.debut && fin === plage.fin)) return plage;
+  return plages.length === 1 && modele.texte?.plages.length === 1 ? { debut: plages[0].debut, fin: plages[0].fin } : undefined;
 }
 
 /** Le layer porte une peinture de ce champ : la sienne, ou celle d'une de ses plages de texte quand la liaison vise une plage. */

@@ -282,3 +282,39 @@ test('une épaisseur de contour ne se recopie que dans un variant visé où le c
   const visible = variant('v', { Severity: 'error', Variant: 'outlined' }, [avecContour('v-1', false)]);
   assert.equal(proposerLaPropagation(releve([modele, visible]), cat, 'm').length, 1);
 });
+
+/* ---------- Un texte lié dont la longueur diffère de celle du modèle ---------- */
+
+const ref = (cle: string, nom: string) => ({ id: cle, cle, nom, collection: 'components', distante: false });
+const peinture = { champ: 'fills' as const, indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL' };
+
+/** Un calque texte uniforme d'une seule plage 0-fin, lié en entier à `lie` (ou nu), avec ou sans la liaison du nœud que Figma expose aussi. */
+function texteDUnePlage(id: string, fin: number, lie: { cle: string; nom: string } | null, avecNoeud: boolean): LayerLu {
+  const plage = { debut: 0, fin };
+  return {
+    id, nom: 'label', type: 'TEXT', parent: null, visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 20, hauteur: 20 },
+    peintures: avecNoeud ? [peinture] : [], valeursEnDur: [],
+    liaisons: lie ? [
+      ...(avecNoeud ? [{ champ: 'fills', indice: 0, porteur: id, variable: ref(lie.cle, lie.nom) }] : []),
+      { champ: 'fills', indice: 0, plage, porteur: id, variable: ref(lie.cle, lie.nom) },
+    ] : [],
+    texte: { style: null, plages: [{ ...plage, fontSize: 14, fontWeight: 500, liaisons: [], peintures: [peinture] }] },
+  };
+}
+
+const modele = (avecNoeud: boolean) => variant('m', { Severity: 'info', Variant: 'standard' }, [texteDUnePlage('m-1', 4, { cle: 'k-info', nom: NOMS.infoStandard }, avecNoeud)]);
+
+test('texte visé 0-6 déjà lié en entier, aucun constat (Q-F3-6)', () => {
+  const constats = proposerLaPropagation(releve([modele(false), VISE([texteDUnePlage('v-1', 6, { cle: 'k-error', nom: NOMS.errorOutlined }, false)])]), CATALOGUE, 'm');
+  assert.deepEqual(constats.map(({ id }) => id), []);
+});
+
+test('forme réelle du relevé (liaison du nœud et de la plage) : texte visé 0-6 déjà lié, aucun constat', () => {
+  const constats = proposerLaPropagation(releve([modele(true), VISE([texteDUnePlage('v-1', 6, { cle: 'k-error', nom: NOMS.errorOutlined }, true)])]), CATALOGUE, 'm');
+  assert.deepEqual(constats.map(({ id }) => id), []);
+});
+
+test('texte visé 0-6 nu : la correction lie sa plage entière', () => {
+  const constats = proposerLaPropagation(releve([modele(false), VISE([texteDUnePlage('v-1', 6, null, false)])]), CATALOGUE, 'm');
+  assert.deepEqual(constats.map(({ correction }) => correction?.cible.plage), [{ debut: 0, fin: 6 }]);
+});

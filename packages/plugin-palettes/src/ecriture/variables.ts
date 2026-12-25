@@ -502,7 +502,8 @@ export interface DemandeDeConversion {
 
 /** L'issue de « Passer au format du plugin » ([VAR-13]). */
 export type IssueDeLaConversion =
-  | { readonly issue: 'interrompue'; readonly message: string }
+  /** Figma a refusé un renommage ; `restes` nomme les variables que Figma refuse aussi de rendre à leur nom d'origine. */
+  | { readonly issue: 'interrompue'; readonly message: string; readonly restes?: readonly { readonly id: string; readonly nom: string }[] }
   /** Le suivi est rangé ; `renommees` variables ont pris le nom de la destination, `enPlace` dit si elles restent celles de la palette. */
   | { readonly issue: 'convertie'; readonly renommees: number; readonly enPlace: boolean }
   /** Une autre variable de la collection porte déjà un nom de la destination : rien n'est écrit. */
@@ -553,14 +554,18 @@ export async function convertirLaReprise(figma: FigmaDesVariablesEcrites, demand
       }
     } catch (erreur) {
       // Un renommage refusé rend leur nom aux variables déjà renommées : le suivi reste celui de la reprise.
+      const restes: { id: string; nom: string }[] = [];
       for (const { variable, de } of faits.reverse()) {
         try {
           variable.name = de;
         } catch {
-          // Une variable que Figma refuse de renommer garde le nom de la destination.
+          restes.push({ id: variable.id, nom: variable.name });
         }
       }
-      return { issue: 'interrompue', message: messageDe(erreur) };
+      if (restes.length === 0) return { issue: 'interrompue', message: messageDe(erreur) };
+      // Un Ctrl+Z du designer rend leur nom aux variables restantes.
+      figma.commitUndo();
+      return { issue: 'interrompue', message: messageDe(erreur), restes };
     }
 
     const palettes: { [id: string]: PaletteSuivie } = { ...rangee.palettes };

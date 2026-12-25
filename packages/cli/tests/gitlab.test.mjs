@@ -269,6 +269,14 @@ for (const page of [null, {}, "texte", [null]]) {
   }));
 }
 
+test("une action rapide en tête de ligne part inerte, accents graves compris", () => avecRapport(async (racine) => {
+  writeFileSync(join(racine, "ci-report.md"), "## Rapport\n/close\n  /assign @x `y`\nvoir a/b\n");
+  const api = gitlabSimule();
+  await lancer(racine, api);
+  const { body } = api.appels.find(({ methode }) => methode === "POST").body;
+  assert.equal(body, `${MARQUEUR_RAPPORT}\n## Rapport\n\`/close\`\n  \`\`/assign @x \`y\`\`\`\nvoir a/b\n`);
+}));
+
 test("sans note du compte, le rapport est créé avec son marqueur", () => avecRapport(async (racine) => {
   const api = gitlabSimule();
   const { code } = await lancer(racine, api);

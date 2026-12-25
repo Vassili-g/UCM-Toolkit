@@ -464,8 +464,8 @@ const MUTATIONS_LOCALES: ReadonlyArray<{ nom: string; mutation: string; rejouees
   { nom: 'peinture', mutation: 'peinture d’un calque', rejouees: ['controle-accessibilite', 'controle-couches', 'controle-mapping', 'controle-typographie', 'corrections', 'projection'] },
   { nom: 'taille du texte', mutation: 'texte d’un calque', rejouees: ['controle-accessibilite', 'corrections', 'projection'] },
   // Depuis E9b (Q-F7-12), l'identifiant d'un constat de contraste ne porte plus la plage de texte : changer sa fin rejoue les corrections (elles lisent le relevé), mais
-  // les constats gardent leurs identifiants et leur résultat égal fait reprendre la projection.
-  { nom: 'contenu du texte', mutation: 'contenu d’un texte', rejouees: ['controle-accessibilite', 'corrections'] },
+  // les constats gardent leurs identifiants et leur résultat égal fait reprendre la projection. La propagation (C24) lit les bornes de la plage visée.
+  { nom: 'contenu du texte', mutation: 'contenu d’un texte', rejouees: ['controle-accessibilite', 'controle-couches', 'corrections'] },
   { nom: 'nom d’un calque', mutation: 'nom d’un calque', rejouees: ['controle-accessibilite', 'controle-couches', 'controle-mapping', 'controle-oublis', 'controle-typographie', 'corrections', 'projection'] },
   { nom: 'ajout d’un calque', mutation: 'ajout d’un calque', rejouees: ['controle-accessibilite', 'controle-couches', 'controle-mapping', 'controle-oublis', 'controle-typographie', 'corrections', 'projection'] },
 ];

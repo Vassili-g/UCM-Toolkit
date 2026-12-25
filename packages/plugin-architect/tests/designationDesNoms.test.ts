@@ -168,3 +168,16 @@ test('une forme tolérée du terme ne compte pas : la question porte sur le mot 
   for (const nom of ['bouton/hover', 'bouton/hovered']) poser(c, 'A', nom, { m: BLEU });
   assert.deepEqual(designationDUneQuestion(ecriture(terme('hover')), lire(c).index, new Set(['A'])), variables(vue('A', 'bouton/hover')));
 });
+
+test('les noms d’un relevé se découpent une fois pour toutes les questions', () => {
+  const { index } = lire(monde());
+  let lectures = 0;
+  const variables = index.releve.variables.map((origine) => Object.defineProperty({ ...origine }, 'nom', { get() { lectures += 1; return origine.nom; } }));
+  const suivi = { ...index, releve: { ...index.releve, variables } };
+  const analysees = toutes(index);
+  assert.deepEqual(designationDUneQuestion(ecriture(terme('absent')), suivi, analysees), INTROUVABLE);
+  const premiere = lectures;
+  assert.ok(premiere > 0);
+  designationDUneQuestion(paire('ailleurs', 'inconnu'), suivi, analysees);
+  assert.equal(lectures, premiere);
+});

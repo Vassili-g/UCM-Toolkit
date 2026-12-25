@@ -103,6 +103,8 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...sous('releve.variants.*', 'id', 'nom', 'valeurs'),
     // C93 et le tri de C80 : ce que `liaisonSansEffet` lit du dessin du layer (contour, remplissage, effet, découpe) et des peintures non lues.
     ...sous(LAYERS, 'id', 'nom', 'parent', 'sorte', 'instanceDe.nom', 'peintures.*.champ', 'peintures.*.indice', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'effetVisible', 'decoupe'),
+    // C81 : la plage du texte visé qui répond à celle du modèle (`plageVisee`).
+    ...sous(LAYERS, 'texte.plages.*.debut', 'texte.plages.*.fin'),
     ...sous(LIAISONS_DU_LAYER, 'champ', 'indice', 'plage', 'provenance', 'illisible', 'surcharge.id', 'surcharge.nom', 'variable.cle', 'variable.nom'),
     // C20 : le remplaçant d'un alias lit la valeur de la primitive visée et de chaque variable de layout, et les libraries activées pour dire si le token est distant.
     ...COLLECTIONS, ...sous('catalogue.collections.*', 'modes', 'etat', 'lectureEnPartie'), 'catalogue.librariesActives', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat', 'distante', 'valeurs'),

@@ -11,7 +11,7 @@ import {
   repositoryLayout,
 } from '../src/depot';
 import type { RepositoryArtifact } from '../src/depot';
-import { forgeGithub } from '../src/forges/github';
+import { forgeGithub, sansLienAutomatiqueGithub } from '../src/forges/github';
 import { forgeGitlab } from '../src/forges/gitlab';
 import { ErreurDeForge } from '../src/forges/forge';
 import type { EcritureDemandee } from '../src/forges/forge';
@@ -1406,6 +1406,10 @@ test('un intitulé Figma reste inerte dans l’en-tête comme dans la liste', ()
   assert.match(corps, /Composant Figma : « `@icons` »/);
   assert.match(corps, /fichier « `#12` Design »/);
   assert.doesNotMatch(corps, /[^`]@icons/);
+});
+
+test('une référence à l’issue d’un autre dépôt reste inerte', () => {
+  assert.equal(sansLienAutomatiqueGithub('Calque icones/menu#12, puis #3.'), 'Calque `icones/menu#12`, puis `#3`.');
 });
 
 test('une origine illisible s’omet au lieu de redire le défaut', () => {

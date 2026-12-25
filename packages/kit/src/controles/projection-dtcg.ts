@@ -27,7 +27,7 @@ export interface BilanDeConversion {
   variablesParType: Record<string, number>;
   jetonsSautes: number;
   jetonsSautesParType: Record<string, number>;
-  /** Les valeurs de mode qui n'ont pas de forme portable (espace colorimétrique autre que sRGB, forme inconnue) : posées à `null`. */
+  /** Les valeurs de mode qui n'ont pas de forme portable (espace colorimétrique autre que sRGB, forme inconnue), ou que la feuille ne porte pas : posées à `null`. */
   valeursSautees: number;
   aliasTotal: number;
   aliasResolus: number;
@@ -150,6 +150,12 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
     return OBJET(declaration) && Array.isArray(declaration.modes) ? declaration.modes.filter((mode): mode is string => typeof mode === 'string') : undefined;
   };
 
+  /** Le mode que porte `$value` : le défaut déclaré, sinon le premier mode de l'axe. */
+  const defautDeAxe = (axe: string): string | undefined => {
+    const declaration = axes[axe];
+    return OBJET(declaration) && typeof declaration.default === 'string' ? declaration.default : modesDeAxe(axe)?.[0];
+  };
+
   const { feuilles, racines, aLaRacine } = collecter(tokens);
   /** La valeur, ou celle du token de premier niveau que l'alias vise. Une boucle entre ces tokens garde l'alias, qui reste non résolu. */
   const sansAliasDePremierNiveau = (valeur: unknown): unknown => {
@@ -170,13 +176,15 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
 
   // Les modes de chaque collection : l'axe de la racine, sinon l'unique axe que ses feuilles nomment.
   const modesParCollection = new Map<string, string[]>();
+  const defautParCollection = new Map<string, string | undefined>();
   for (const racine of racines) {
     const propres = modesDeAxe(racine);
-    if (propres && propres.length > 0) { modesParCollection.set(racine, propres); continue; }
+    if (propres && propres.length > 0) { modesParCollection.set(racine, propres); defautParCollection.set(racine, defautDeAxe(racine)); continue; }
     const nommes = new Set(feuilles.filter((f) => f.collection === racine)
       .flatMap((f) => (OBJET(f.brut.$extensions) && typeof f.brut.$extensions[EXTENSION_AXE_TOKENS] === 'string' ? [f.brut.$extensions[EXTENSION_AXE_TOKENS] as string] : [])));
     const unique = nommes.size === 1 ? modesDeAxe([...nommes][0]) : undefined;
     modesParCollection.set(racine, unique && unique.length > 0 ? unique : [MODE_DE_BASE]);
+    defautParCollection.set(racine, unique && unique.length > 0 ? defautDeAxe([...nommes][0]) : MODE_DE_BASE);
   }
   bilan.collectionsAvecAxes = [...modesParCollection.values()].filter((modes) => !(modes.length === 1 && modes[0] === MODE_DE_BASE)).length;
 
@@ -215,6 +223,7 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
 
   const variables: VariableDuCatalogue[] = portees.map((feuille) => {
     const modes = modesParCollection.get(feuille.collection)!;
+    const parDefaut = defautParCollection.get(feuille.collection);
     const parMode = OBJET(feuille.brut.$extensions) && OBJET(feuille.brut.$extensions[EXTENSION_MODES_TOKENS])
       ? feuille.brut.$extensions[EXTENSION_MODES_TOKENS] as Record<string, unknown> : {};
     bilan.modesHorsAxe += Object.keys(parMode).filter((mode) => !modes.includes(mode)).length;
@@ -226,6 +235,12 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
     // Une feuille qui porte plusieurs modes sans axe (axe écarté) lit `$value` sans entrée, comme `entreeAliasOpacite`.
     const uniqueComposee = modes.length === 1 && modes[0] === MODE_DE_BASE && Object.keys(composees).length === 1 && Object.keys(parMode).length <= 1 ? Object.values(composees)[0] : undefined;
     for (const mode of modes) {
+      // `$value` est la valeur du mode par défaut. Un autre mode absent d'une feuille à modes n'a pas de valeur, comme pour `valeurDansLeContexte`.
+      if (!(mode in parMode) && mode !== parDefaut && Object.keys(parMode).length > 0) {
+        bilan.valeursSautees += 1;
+        valeurs[mode] = { valeur: null };
+        continue;
+      }
       const brut = sansAliasDePremierNiveau(mode in parMode ? parMode[mode] : feuille.brut.$value);
       const composee = mode in composees ? composees[mode] : uniqueComposee;
       if (OBJET(composee)) {

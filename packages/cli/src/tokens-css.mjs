@@ -157,6 +157,13 @@ export function declareSonNom(chemin, index) {
   return (proprietesDuStyle(chemin, feuille, () => "", index, []) ?? []).some(([nom]) => nom === tokenCssVariable(chemin));
 }
 
+/** Vrai pour une référence, ou pour un nombre fini. */
+const nombreOuReference = (valeur) => fini(valeur) || cheminDeReference(valeur) !== null;
+
+/** Vrai pour la matrice de Figma : deux lignes de trois nombres. */
+const estMatrice = (valeur) => Array.isArray(valeur) && valeur.length === 2
+  && valeur.every((ligne) => Array.isArray(ligne) && ligne.length === 3 && ligne.every(fini));
+
 /** Les propriétés CSS d'un composé gardent les références de chaque champ. */
 function proprietesDuStyle(chemin, feuille, convertir, index, notes) {
   const valeur = feuille.$value;
@@ -189,10 +196,12 @@ function proprietesDuStyle(chemin, feuille, convertir, index, notes) {
     if (extension.textCase !== undefined) {
       const casse = extension.textCase;
       if (casse === "SMALL_CAPS" || casse === "SMALL_CAPS_FORCED") champs["font-variant-caps"] = "small-caps";
-      champs["text-transform"] = { UPPER: "uppercase", LOWER: "lowercase", TITLE: "capitalize" }[casse] ?? "none";
+      champs["text-transform"] = new Map([["UPPER", "uppercase"], ["LOWER", "lowercase"], ["TITLE", "capitalize"]]).get(casse) ?? "none";
     }
     if (extension.textDecoration !== undefined) {
-      champs["text-decoration"] = { NONE: "none", UNDERLINE: "underline", STRIKETHROUGH: "line-through" }[extension.textDecoration];
+      const decoration = new Map([["NONE", "none"], ["UNDERLINE", "underline"], ["STRIKETHROUGH", "line-through"]]).get(extension.textDecoration);
+      if (decoration === undefined) return null;
+      champs["text-decoration"] = decoration;
     }
     if (extension.fontStyle !== undefined && cheminDeReference(extension.fontStyle) === null) {
       champs["font-style"] = estStyleItalique(extension.fontStyle) ? "italic" : "normal";
@@ -224,7 +233,7 @@ function proprietesDuStyle(chemin, feuille, convertir, index, notes) {
     }
     return Object.entries(champs).map(([nom, texte]) => [tokenCssVariable(`${chemin}.${nom}`), texte]);
   }
-  if (!Array.isArray(valeur) || valeur.length === 0) return null;
+  if (!Array.isArray(valeur) || valeur.length === 0 || !valeur.every(objet)) return null;
   if (feuille.$type === "shadow") {
     const couches = valeur.map((couche) => [
       ...(cheminDeReference(couche.inset) !== null
@@ -243,6 +252,7 @@ function proprietesDuStyle(chemin, feuille, convertir, index, notes) {
     }
     if (!["GRADIENT_LINEAR", "GRADIENT_RADIAL", "GRADIENT_ANGULAR"].includes(type)) return null;
     const matrice = extension.gradientTransform ?? [[1, 0, 0], [0, 1, 0]];
+    if (!estMatrice(matrice) || !valeur.every((arret) => nombreOuReference(arret.position))) return null;
     const angle = Math.atan2(matrice[0][0], -matrice[0][1]) * 180 / Math.PI;
     let geometrie = `linear-gradient(${angle}deg`;
     if (type === "GRADIENT_RADIAL") {
@@ -506,7 +516,7 @@ export function feuilleDesTokens(document, { axes = [], attributs = new Map(), r
   // CSS ne transforme pas true et false en mot-clé. La projection parallèle
   // suit les mêmes alias, modes et surcharges que le booléen publié.
   const insetLie = [...index.values()].some((feuille) => feuille.$type === "shadow"
-    && Array.isArray(feuille.$value) && feuille.$value.some((couche) => cheminDeReference(couche.inset) !== null));
+    && Array.isArray(feuille.$value) && feuille.$value.some((couche) => cheminDeReference(couche?.inset) !== null));
   if (insetLie) {
     for (const [chemin, feuille] of [...index]) {
       if (feuille.$type !== "boolean") continue;

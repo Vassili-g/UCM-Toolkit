@@ -30,11 +30,11 @@ function echecsDeTestsDepuis(env) {
   if (!env.UCM_ECHECS_DE_TESTS) return { valeur: undefined };
   try {
     const transmis = JSON.parse(env.UCM_ECHECS_DE_TESTS);
-    if (typeof transmis !== "object" || transmis === null || !Array.isArray(transmis.echecs)) {
+    if (typeof transmis !== "object" || transmis === null || typeof transmis.echoue !== "boolean" || !Array.isArray(transmis.echecs)) {
       throw new Error("forme invalide");
     }
     return {
-      valeur: { echoue: transmis.echoue === true, echecs: transmis.echecs },
+      valeur: { echoue: transmis.echoue, echecs: transmis.echecs },
     };
   } catch {
     return {

@@ -104,7 +104,7 @@ const PROTECTION = '\u2060';
 
 /** La part d'étiquette d'une collection : « Theme en Light ». `modesDeLEtiquette` la relit sans perte, quels que soient les deux noms. */
 export function etiquetteDUnMode(collection: string, mode: string): string {
-  const proteger = (nom: string): string => nom.replace(/, /g, `,${PROTECTION} `).replace(/ en(?= )/g, ` ${PROTECTION}en`);
+  const proteger = (nom: string): string => nom.replace(/, /g, `,${PROTECTION} `).replace(/(^| )en(?= )/g, `$1${PROTECTION}en`);
   return `${proteger(collection)} en ${proteger(mode)}`;
 }
 

@@ -268,8 +268,13 @@ function lireUneEntreeRangee(brut: unknown): PreparationRangee | null {
 
 /** Les préparations rangées, les plus récentes d'abord. Une entrée illisible est écartée ; un stockage qui lève rend une liste vide. */
 export async function lireLesPreparations(stockage: PortDeStockage): Promise<PreparationRangee[]> {
+  return await lireLaListe(stockage) ?? [];
+}
+
+/** La liste rangée, `null` quand le stockage lève : une réécriture ne part jamais d'une lecture en échec. */
+async function lireLaListe(stockage: PortDeStockage): Promise<PreparationRangee[] | null> {
   let brut: unknown;
-  try { brut = await stockage.getAsync(CLE_DES_PREPARATIONS); } catch { return []; }
+  try { brut = await stockage.getAsync(CLE_DES_PREPARATIONS); } catch { return null; }
   if (!Array.isArray(brut)) return [];
   const vues = new Set<string>();
   const liste: PreparationRangee[] = [];
@@ -303,10 +308,11 @@ export function ecrireLesPreparations(stockage: PortDeStockage, liste: readonly 
   return mettreEnFile(stockage, () => ecrireLaListe(stockage, liste));
 }
 
-/** Range une préparation : celle de même `id` est remplacée, les autres restent. */
+/** Range une préparation : celle de même `id` est remplacée, les autres restent. `false` sans rien écrire quand la liste ne se lit pas. */
 export function rangerUnePreparation(stockage: PortDeStockage, preparation: PreparationRangee): Promise<boolean> {
   return mettreEnFile(stockage, async () => {
-    const liste = await lireLesPreparations(stockage);
+    const liste = await lireLaListe(stockage);
+    if (liste === null) return false;
     return ecrireLaListe(stockage, [preparation, ...liste.filter((autre) => autre.id !== preparation.id)]);
   });
 }

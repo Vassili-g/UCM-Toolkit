@@ -9,7 +9,7 @@ test('un nom de mode s’affiche tel quel', () => {
 });
 
 test('une étiquette se relit sans perte, quels que soient les noms de la collection et du mode', () => {
-  const noms = ['Theme', 'Couleurs en ligne', 'Dark, compact', 'Clair en veille', 'a en en b', 'fin en', 'en'];
+  const noms = ['Theme', 'Couleurs en ligne', 'Dark, compact', 'Clair en veille', 'a en en b', 'fin en', 'en', 'en ligne', 'en en Light'];
   for (const collection of noms) {
     for (const mode of noms) assert.deepEqual(modesDeLEtiquette(etiquetteDUnMode(collection, mode)), [{ collection, mode }]);
   }

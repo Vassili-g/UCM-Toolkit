@@ -265,7 +265,7 @@ function validerWrap(container, prefixe, invalides, capacites) {
     return;
   }
   if (aWrap && container.wrap !== true) invalides.push(`${prefixe}.wrap`);
-  if (aRowGap && !estTexte(container.rowGap)) invalides.push(`${prefixe}.rowGap`);
+  if (aRowGap && !isTokenReference(container.rowGap)) invalides.push(`${prefixe}.rowGap`);
   // Une grille a des lignes sans passer à la ligne : son `rowGap` les espace, et
   // exiger `wrap` à côté refuserait toute grille correctement tokenisée.
   if (aRowGap && !aWrap && !estGrille(container, capacites)) {
@@ -325,7 +325,7 @@ function validerGrille(container, prefixe, invalides, capacites) {
   if (
     container.columnGap !== undefined
     && container.columnGap !== null
-    && !estTexte(container.columnGap)
+    && !isTokenReference(container.columnGap)
   ) {
     invalides.push(`${prefixe}.columnGap`);
   }
@@ -559,7 +559,7 @@ function validerStructure(children, prefixe, invalides, capacites) {
     if (child.layout !== undefined && !layoutsAcceptes(capacites).has(child.layout)) {
       invalides.push(`${chemin}.layout`);
     }
-    if (child.gap !== undefined && child.gap !== null && !estTexte(child.gap)) {
+    if (child.gap !== undefined && child.gap !== null && !isTokenReference(child.gap)) {
       invalides.push(`${chemin}.gap`);
     }
     validerStructure(child.children, `${chemin}.children`, invalides, capacites);
@@ -974,6 +974,7 @@ function validerStructureDeVariant(structure, prefixe, invalides, capacites, for
   if ((!capacites.pieces150 || structure.layout !== undefined) && !layoutsAcceptes(capacites).has(structure.layout)) {
     invalides.push(`${prefixe}.layout`);
   }
+  if (structure.gap !== undefined && structure.gap !== null && !isTokenReference(structure.gap)) invalides.push(`${prefixe}.gap`);
   validerConteneurFlex(structure, prefixe, invalides, capacites.flex44);
   validerWrap(structure, prefixe, invalides, capacites);
   validerGrille(structure, prefixe, invalides, capacites);
@@ -1437,11 +1438,9 @@ function formeCanonique(contrat) {
   //) lise une élision comme une absence.
   const auxDeuxGroupes = (vue) => (estObjet(vue) ? {
     ...vue,
-    paintPlacements: {
-      fills: {},
-      strokes: {},
-      ...(estObjet(vue.paintPlacements) ? vue.paintPlacements : {}),
-    },
+    paintPlacements: vue.paintPlacements === undefined || estObjet(vue.paintPlacements)
+      ? { fills: {}, strokes: {}, ...vue.paintPlacements }
+      : vue.paintPlacements,
     ...auxEnfants(vue.structure),
   } : vue);
 
@@ -1449,9 +1448,10 @@ function formeCanonique(contrat) {
   // d'information publiable n'a pas de `children`, un `[]` ne s'écrivant pas.
   // Sans ce rétablissement, le validateur 10.3 (qui a le droit de l'exiger)
   // refuserait un contrat parfaitement valide, et le refus porterait sur un
-  // composant qu'aucun contrat existant n'a encore produit.
+  // composant qu'aucun contrat existant n'a encore produit. Une valeur présente
+  // qui n'est pas une liste reste telle quelle : la masquer la ferait accepter.
   const auxEnfants = (structure) => (estObjet(structure)
-    ? { structure: { ...structure, children: Array.isArray(structure.children) ? structure.children : [] } }
+    ? { structure: { ...structure, children: structure.children === undefined ? [] : structure.children } }
     : {});
   const variantViews = Object.fromEntries(
     Object.keys(estObjet(contrat?.variantViews) ? contrat.variantViews : {}).map((view) => [
@@ -1482,11 +1482,9 @@ function formeCanonique(contrat) {
     })),
     structure: {
       ...vueDeReference,
-      children: Array.isArray(vueDeReference?.children) ? vueDeReference.children : [],
+      children: vueDeReference?.children === undefined ? [] : vueDeReference.children,
       ...(estObjet(contrat?.structure?.sizes) ? { sizes: contrat.structure.sizes } : {}),
-      variantAxes: Array.isArray(contrat?.structure?.variantAxes)
-        ? contrat.structure.variantAxes
-        : [],
+      variantAxes: contrat?.structure?.variantAxes === undefined ? [] : contrat.structure.variantAxes,
     },
     stateModel: optionnel("stateModel", null),
     icons: optionnel("icons", {}),
@@ -1678,7 +1676,7 @@ function validerEffet(effet, prefixe, invalides) {
   }
   for (const [champ, valeur] of Object.entries(effet)) {
     if (champ === "type") continue;
-    if (!CHAMPS_D_EFFET[effet.type].has(champ) || !estTexte(valeur)) {
+    if (!CHAMPS_D_EFFET[effet.type].has(champ) || !isTokenReference(valeur)) {
       invalides.push(`${prefixe}.${champ}`);
     }
   }
@@ -1756,7 +1754,7 @@ function validerOpacite140(contrat, invalides) {
 
   const validerOpacite = (valeur, chemin) => {
     if (valeur === undefined) return;
-    if (!opacite140 || !estTexte(valeur)) invalides.push(chemin);
+    if (!opacite140 || !isTokenReference(valeur)) invalides.push(chemin);
   };
 
   const parcourir = (children, prefixe) => {

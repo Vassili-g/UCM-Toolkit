@@ -55,11 +55,13 @@ export function motsDuSegment(segment: string): string[] {
     .map((mot) => mot.toLocaleLowerCase('fr'));
 }
 
+/** Les mots d'un segment, tels que le kit les découpe, entre tirets : une suite de mots s'y cherche entière. */
+export const suiteDeMots = (segment: string): string => `-${decouperSegment(segment).join('-').toLowerCase()}-`;
+
 /** Vrai quand un segment du nom, tel que le kit le découpe, écrit à la suite les mots de cette forme (`stress-test` dans `StressTest`). */
 export function ecritLaSuite(nom: string, forme: string): boolean {
-  const mots = (texte: string): string => `-${decouperSegment(texte).join('-').toLowerCase()}-`;
-  const suite = mots(forme);
-  return nom.split('/').some((segment) => mots(segment).includes(suite));
+  const suite = suiteDeMots(forme);
+  return nom.split('/').some((segment) => suiteDeMots(segment).includes(suite));
 }
 
 /** Vrai quand un segment du nom est l'une des formes, entier ou par l'un de ses mots, ou écrit à la suite une forme de plusieurs mots. */

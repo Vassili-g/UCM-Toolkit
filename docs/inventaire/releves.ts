@@ -1133,7 +1133,35 @@ function git(racine: string, args: string[]): string | null {
   }
 }
 
-const dateDuCommitDans = (racine: string, hash: string): string | null => git(racine, ['show', '-s', '--format=%cs', hash])?.trim() || null;
+/** Ce que Git a déjà rendu à ce processus pour un commit nommé : un commit ne change pas, et deux relevés suivent une génération. */
+const lusDansGit = new Map<string, string>();
+
+/** Comme `git`, pour une demande dont la réponse ne dépend que d'un commit nommé. Un échec se redemande. */
+function gitDUnCommit(racine: string, args: string[]): string | null {
+  const cle = JSON.stringify([racine, args]);
+  const connu = lusDansGit.get(cle);
+  if (connu !== undefined) return connu;
+  const lu = git(racine, args);
+  if (lu !== null) lusDansGit.set(cle, lu);
+  return lu;
+}
+
+const argumentsDeLaDate = (hash: string): string[] => ['show', '-s', '--format=%cs', hash];
+
+const dateDuCommitDans = (racine: string, hash: string): string | null => gitDUnCommit(racine, argumentsDeLaDate(hash))?.trim() || null;
+
+/** Lit en une commande les dates des commits que les plans citent. Un hash que Git ne rend pas se demandera seul. */
+function preparerLesDates(racine: string, hashes: readonly string[]): void {
+  const manquants = [...new Set(hashes)].filter((hash) => !lusDansGit.has(JSON.stringify([racine, argumentsDeLaDate(hash)])));
+  for (let debut = 0; debut < manquants.length; debut += 500) {
+    const lot = manquants.slice(debut, debut + 500);
+    const lignes = git(racine, ['log', '--no-walk=unsorted', '--ignore-missing', '--format=%H %cs', ...lot])?.split('\n').filter(Boolean) ?? [];
+    for (const hash of lot) {
+      const ligne = lignes.find((candidate) => candidate.startsWith(hash.toLowerCase()));
+      if (ligne !== undefined) lusDansGit.set(JSON.stringify([racine, argumentsDeLaDate(hash)]), ligne.split(' ')[1]);
+    }
+  }
+}
 
 /** Les champs que `pistes.json` ne porte plus : chacun a son remplaçant. */
 const CHAMPS_RETIRES: Readonly<Record<string, string>> = {
@@ -1171,7 +1199,7 @@ function validerUnePiste(piste: PisteEcrite, racine: string): void {
   }
   if (piste.archive !== undefined) {
     if (!estUnTexte(piste.archive) || piste.plan === undefined) AVEC_ECHEC(CHEMIN_DES_PISTES, ou('archive'), 'un commit, et la piste garde son champ plan');
-    if (git(racine, ['cat-file', '-e', `${piste.archive}:${piste.plan}`]) === null) AVEC_ECHEC(CHEMIN_DES_PISTES, ou('archive'), `${piste.plan} n'existe pas au commit ${piste.archive}`);
+    if (gitDUnCommit(racine, ['cat-file', '-e', `${piste.archive}:${piste.plan}`]) === null) AVEC_ECHEC(CHEMIN_DES_PISTES, ou('archive'), `${piste.plan} n'existe pas au commit ${piste.archive}`);
     return;
   }
   if (piste.recherche !== undefined && !existsSync(path.join(racine, piste.recherche))) AVEC_ECHEC(CHEMIN_DES_PISTES, ou('recherche'), `${piste.recherche} n'existe pas dans le dépôt`);
@@ -1229,7 +1257,7 @@ const lienDuFichier = (commit: string, chemin: string): string => `${DEPOT_SUR_G
 /** Le texte du plan d'une piste : celui du commit d'archive pour une piste archivée, celui de l'arbre sinon. Un plan sans case est refusé. */
 function lotsDeLaPiste(piste: PisteEcrite, racine: string): Lot[] {
   const texte = piste.archive !== undefined
-    ? git(racine, ['show', `${piste.archive}:${piste.plan}`])
+    ? gitDUnCommit(racine, ['show', `${piste.archive}:${piste.plan}`])
     : readFileSync(path.join(racine, piste.plan!), 'utf8');
   const lots = lireLePlan((texte ?? '').replace(/\r\n/g, '\n'));
   if (lots.length === 0) AVEC_ECHEC(CHEMIN_DES_PISTES, `piste ${piste.id}, champ plan`, `${piste.plan} n'a aucune case à cocher`);
@@ -1284,16 +1312,14 @@ function attentesDeLaPiste(piste: Piste, lots: Lot[] | null): Attente[] {
  */
 export function roadmap(transverses: Regle[], racine: string = RACINE): { pistes: Piste[]; terminees: Terminee[] } {
   const ecrites = pistes(racine);
-  const dates = new Map<string, string | null>();
-  const dateDuCommit = (hash: string): string | null => {
-    if (!dates.has(hash)) dates.set(hash, dateDuCommitDans(racine, hash));
-    return dates.get(hash)!;
-  };
+  const dateDuCommit = (hash: string): string | null => dateDuCommitDans(racine, hash);
   const calculees = ecrites.map((ecrite) => {
     const lots = ecrite.plan === undefined ? null : lotsDeLaPiste(ecrite, racine);
     const livre = lots !== null && etatDuPlan(lots).livre;
     return { ecrite, lots, termine: livre || ecrite.archive !== undefined || ecrite.ecartee !== undefined };
   });
+  preparerLesDates(racine, calculees.flatMap(({ lots }) => lots ?? []).filter(({ fait }) => fait)
+    .flatMap(({ hashes }) => hashes.filter(({ depot }) => depot === null).map(({ hash }) => hash)));
   const terminees = new Set(calculees.filter(({ termine }) => termine).map(({ ecrite }) => ecrite.id));
   const aSuivre = calculees.filter(({ termine }) => !termine);
 

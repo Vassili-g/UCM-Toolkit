@@ -33,11 +33,12 @@ function encodePath(path: string): string {
 
 /**
  * Formes qu'une page GitHub relie d'elle-même : `@nom` vers un compte, `#123`
- * vers une issue. La borne de gauche est capturée faute de lookbehind dans le
- * moteur du plugin ; elle exclut l'accent grave, car ce qui est déjà du code
- * l'est.
+ * vers une issue, `propriétaire/dépôt#123` vers l'issue d'un autre dépôt. La
+ * référence croisée précède la forme courte. La borne de gauche est capturée
+ * faute de lookbehind dans le moteur du plugin ; elle exclut l'accent grave,
+ * car ce qui est déjà du code l'est.
  */
-const FORMES_AUTOLIEES = /(^|[^\w`])(@[A-Za-z0-9][\w-]*|#\d+)/g;
+const FORMES_AUTOLIEES = /(^|[^\w`])([\w.-]+(?:\/[\w.-]+)?#\d+|@[A-Za-z0-9][\w-]*|#\d+)/g;
 
 function codeInerte(texte: string): string {
   const longueur = Math.max(0, ...[...texte.matchAll(/`+/g)].map(([suite]) => suite.length)) + 1;

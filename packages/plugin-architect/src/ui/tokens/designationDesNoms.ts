@@ -9,7 +9,7 @@ import type { NomPublie } from '@ucm-kit/core/nommage';
 import { identifiantFigma } from 'ucm-plugin-socle/src/inventaireDeNoms';
 import type { Index } from '../../indexation';
 import type { LigneVue, QuestionVue } from '../../messages/nomenclature';
-import { ecritLaSuite, emploieUneForme } from '../recherche/requete';
+import { motsDuSegment, suiteDeMots } from '../recherche/requete';
 import { INTROUVABLE, desVariables, presente, reunirLesVariables, unDossier, type Issue } from './designation';
 
 const lesVariables = (index: Index, ids: readonly string[]): Issue =>
@@ -43,9 +43,29 @@ export function designationDesRenommages(lignes: readonly Pick<LigneVue, 'id'>[]
   return collections.size === 1 ? designationDUneCollection([...collections][0]!, index) : INTROUVABLE;
 }
 
-/** Vrai quand le nom écrit un des mots : comme la recherche `terme:` (`emploieUneForme`), ou par un mot que le kit sépare dans un nom soudé. */
-function ecritUnMot(nom: string, mots: readonly string[]): boolean {
-  return emploieUneForme(nom, mots) || mots.some((mot) => ecritLaSuite(nom, mot));
+interface NomDecoupe {
+  readonly id: string;
+  readonly collection: string;
+  /** Chaque segment entier et chacun de ses mots, en minuscules. */
+  readonly mots: ReadonlySet<string>;
+  readonly suites: readonly string[];
+}
+
+/** Les noms des variables locales, découpés une fois par relevé : chaque carte de question les relit. */
+const nomsDesIndex = new WeakMap<Index, readonly NomDecoupe[]>();
+
+function nomsDecoupes(index: Index): readonly NomDecoupe[] {
+  const connus = nomsDesIndex.get(index);
+  if (connus) return connus;
+  const noms = index.releve.variables.filter(({ distante }) => !distante).map(({ id, collection, nom }): NomDecoupe => {
+    const segments = nom.split('/');
+    return {
+      id, collection, suites: segments.map(suiteDeMots),
+      mots: new Set(segments.flatMap((segment) => [segment.toLocaleLowerCase('fr'), ...motsDuSegment(segment)])),
+    };
+  });
+  nomsDesIndex.set(index, noms);
+  return noms;
 }
 
 /** `analysees` : les collections que Nomenclature analyse (`Bilan.collections`) ; les variables des autres ne comptent pas. */
@@ -54,10 +74,11 @@ export function designationDUneQuestion(question: QuestionVue, index: Index, ana
   if (question.type === 'collection') return designationDUneCollection(question.cle.slice('collection:'.length), index);
   const termes = question.type === 'paire' ? question.termes : [question.terme];
   // Le mot exact, sans les formes tolérées de `formesDuTerme` : la carte compte les noms qui écrivent ce mot.
-  const formes = termes.map(({ mot }) => mot);
+  // Un nom l'écrit comme la recherche `terme:` (`emploieUneForme`), ou par un mot que le kit sépare dans un nom soudé.
+  const formes = termes.map(({ mot }) => ({ mot: mot.toLocaleLowerCase('fr'), suite: suiteDeMots(mot) }));
   // Nomenclature ne lit que les variables locales des collections qu'elle analyse.
-  return lesVariables(index, index.releve.variables
-    .filter((variable) => !variable.distante && analysees.has(variable.collection) && ecritUnMot(variable.nom, formes))
+  return lesVariables(index, nomsDecoupes(index)
+    .filter(({ collection, mots, suites }) => analysees.has(collection) && formes.some(({ mot, suite }) => mots.has(mot) || suites.some((ecrite) => ecrite.includes(suite))))
     .map(({ id }) => id));
 }
 

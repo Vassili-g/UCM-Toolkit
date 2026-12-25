@@ -8,6 +8,7 @@
  * Après une modification : relancer `npm test` et changer la version du kit.
  */
 import { sansAccent } from '../format/names.js';
+import { FRONTIERE_D_UN_SIGLE } from './termes-connus.js';
 
 /** Les mots qui disent « icône » dans un nom de layer, de propriété ou de composant. */
 export const MOTS_D_ICONE = ['icon', 'icône', 'glyph', 'pictogram', 'symbol'] as const;
@@ -147,12 +148,15 @@ const NOMS_MEMORISES_MAX = 20_000;
 const MOTS = new Set(MOTS_D_ICONE.map((mot) => sansAccent(mot)));
 const memoire = new Map<string, boolean>();
 
-/** Un mot d'icône entier dans le nom : séparateurs, chiffres et passage de la minuscule à la majuscule coupent les mots. */
+/** Les mots d'un nom : séparateurs, chiffres, passage de la minuscule à la majuscule et fin d'un sigle (`PDFIcon`) les coupent. */
+const motsDuNom = (nom: string): string[] => sansAccent(nom)
+  .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').replace(FRONTIERE_D_UN_SIGLE, '$1 $2').match(/\p{L}+/gu) ?? [];
+
+/** Un mot d'icône entier dans le nom, tel que `motsDuNom` le coupe. */
 export function motDIconeDansLeNom(nom: string): boolean {
   const connu = memoire.get(nom);
   if (connu !== undefined) return connu;
-  const mots = sansAccent(nom).replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').match(/\p{L}+/gu) ?? [];
-  const trouve = mots.some((mot) => MOTS.has(mot.toLowerCase()));
+  const trouve = motsDuNom(nom).some((mot) => MOTS.has(mot.toLowerCase()));
   if (memoire.size >= NOMS_MEMORISES_MAX) memoire.clear();
   memoire.set(nom, trouve);
   return trouve;
@@ -160,7 +164,7 @@ export function motDIconeDansLeNom(nom: string): boolean {
 
 /** Le dernier mot du segment est un mot d'icône : `Icon`, `ChevronIcon`, mais pas `Icon Button`. */
 function finitParUnMotDIcone(segment: string): boolean {
-  const mots = sansAccent(segment).replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').match(/\p{L}+/gu) ?? [];
+  const mots = motsDuNom(segment);
   const final = mots[mots.length - 1];
   return final !== undefined && MOTS.has(final.toLowerCase());
 }

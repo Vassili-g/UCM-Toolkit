@@ -4,7 +4,7 @@
  * catégorie (Variables manquantes, Crans, Modes, Scopes, Textes, Ombres). `./carte.ts` donne les données de chaque carte ; chaque
  * correction est une ligne de son encart, avec sa case. Un alias entre groupes a une case par cible, pour tous ses modes. Seules les
  * lignes `cocheeParDefaut` arrivent cochées (un remplacement qui garde le rendu, une liaison de style aux valeurs égales) ; une ligne qui
- * fait perdre un contraste ne se coche qu'à la main. Le module garde les cases cochées et redessine les cartes à chaque case. Le
+ * fait perdre un contraste ne se coche qu'à la main. Le module garde les cases cochées et redessine la carte de chaque case cochée. Le
  * pied commun (`tokens/cochage.ts`) compte les lignes cochées et envoie leurs identifiants, que le sandbox relit avant d'écrire.
  * « Tout cocher » et « Tout décocher » de chaque catégorie sont rendus ici, et le panneau les pose sous la bande de la section.
  *
@@ -107,6 +107,8 @@ interface CartePosee {
   element: HTMLElement;
   /** La clé que le lien au tableau reconnaît : `correction:<cle>`, ou `style:<cle>`. */
   readonly cle: string;
+  /** Les lignes de la carte : son dessin ne lit que leurs cases. */
+  readonly lignes: ReadonlySet<string>;
   readonly dessiner: () => HTMLElement;
 }
 
@@ -144,18 +146,21 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
     for (const posee of posees) marquerLaCarteMontree(posee.element, posee.cle === ouverte);
   });
 
-  function redessiner(): void {
-    for (const posee of posees) posee.element = remplacerLaCarte(posee.element, posee.dessiner());
+  function redessiner(cartes: readonly CartePosee[]): void {
+    for (const posee of cartes) posee.element = remplacerLaCarte(posee.element, posee.dessiner());
+  }
+
+  function accorderLesGestes(): void {
     for (const categorie of CATEGORIES) for (const bouton of Array.from(gestes[categorie].querySelectorAll<HTMLButtonElement>('button'))) bouton.disabled = figees;
   }
 
-  /** Coche ou décoche ces lignes, redessine les cartes, puis prévient le pied commun. */
+  /** Coche ou décoche ces lignes, redessine leurs cartes, puis prévient le pied commun. */
   function cocherLes(lignes: readonly string[], coche: boolean): void {
     for (const id of lignes) {
       if (coche) cochees.add(id);
       else cochees.delete(id);
     }
-    redessiner();
+    redessiner(posees.filter(({ lignes: deLaCarte }) => lignes.some((id) => deLaCarte.has(id))));
     auChangement();
   }
 
@@ -194,7 +199,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       if (tableau) marquerLaCarteMontree(element, cle === tableau.lien.ouverte());
       return element;
     };
-    const posee: CartePosee = { element: dessiner(), cle, dessiner };
+    const posee: CartePosee = { element: dessiner(), cle, lignes: new Set(deLaCarte), dessiner };
     posees.push(posee);
     return posee.element;
   }
@@ -262,7 +267,6 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       listes.ombres.poser(cartes(stylesDe('ombres'), carteDeStyleLie), true);
       for (const categorie of CATEGORIES) gestes[categorie].hidden = idsParCategorie[categorie].length === 0;
       element.hidden = ids.length === 0 && resultat.hidden;
-      redessiner();
       auChangement();
     },
     nombre: () => ids.length,
@@ -272,7 +276,8 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
     figer(suivantes) {
       if (suivantes === figees) return;
       figees = suivantes;
-      redessiner();
+      redessiner(posees);
+      accorderLesGestes();
     },
     gestes,
     appliquee(envoyees, ecrites, sautees, sansAnnulation) {

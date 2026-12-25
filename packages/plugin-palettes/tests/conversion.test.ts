@@ -109,3 +109,48 @@ test('[VAR-13] une palette du plugin, ou une recette lue avant un changement, ne
   assert.equal((await convertirLaReprise(api(figma), { palette: palette.id, empreinteLue: empreinte(recette) })).issue, 'convertie');
   assert.deepEqual(await convertirLaReprise(api(figma), { palette: palette.id, empreinteLue: empreinte(recette) }), { issue: 'refusee' });
 });
+
+test('une conversion interrompue dont le retour arrière échoue nomme la variable restée sous le nom de la destination', async () => {
+  const { figma } = fichierAvecSlate(true);
+  const { recette, palette } = await reprendreEtEcrire(figma);
+
+  // Le designer renomme ses variables dans Figma : la conversion aura toutes les variables à renommer.
+  const variables = [...figma.locales.values()];
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(variables[0]), 'name')!.set!;
+  const getter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(variables[0]), 'name')!.get!;
+  for (const variable of variables) setter.call(variable, `ancien/${getter.call(variable)}`);
+  const origines = new Map(variables.map((variable) => [variable.id, getter.call(variable) as string]));
+
+  // Figma accepte le premier renommage, refuse le second, puis refuse de rendre son nom à la première variable.
+  let phase: 'aller' | 'retour' = 'aller';
+  let tentatives = 0;
+  let premiere: unknown = null;
+  for (const variable of variables) {
+    Object.defineProperty(variable, 'name', {
+      configurable: true,
+      get() { return getter.call(this); },
+      set(nom: string) {
+        if (phase === 'aller') {
+          tentatives += 1;
+          if (tentatives === 2) { phase = 'retour'; throw new Error('renommage refusé'); }
+          setter.call(this, nom);
+          premiere = this;
+          return;
+        }
+        if (this === premiere) throw new Error('retour refusé');
+        setter.call(this, nom);
+      },
+    });
+  }
+
+  const issue = await convertirLaReprise(api(figma), { palette: palette.id, empreinteLue: empreinte(recette) });
+  assert.equal(issue.issue, 'interrompue');
+  const restee = premiere as { id: string; name: string };
+  assert.ok(restee !== null, 'une variable a été renommée');
+  // Les faits du scénario : la variable garde le nom de la destination, et le suivi dit toujours « reprise ».
+  assert.notEqual(restee.name, origines.get(restee.id));
+  assert.equal(lireLeSuiviRange(figma.root).palettes[palette.id].liaison, 'reprise');
+  // L'issue nomme la variable restée renommée.
+  const restes = (issue as { restes?: readonly { id: string }[] }).restes ?? [];
+  assert.ok(restes.some((reste) => reste.id === restee.id), `issue sans reste : ${JSON.stringify(issue)} ; ${restee.name} garde le nom de la destination`);
+});

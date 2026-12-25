@@ -46,7 +46,7 @@ export function nomFigmaReconstruit(
   valeurs: Readonly<Record<string, string | undefined>>,
 ): string | undefined {
   const propre = <T>(table: Readonly<Record<string, T>> | undefined, cle: string | undefined): T | undefined =>
-    table !== undefined && cle !== undefined && Object.prototype.hasOwnProperty.call(table, cle) ? table[cle] : undefined;
+    table !== undefined && table !== null && cle !== undefined && Object.prototype.hasOwnProperty.call(table, cle) ? table[cle] : undefined;
   const parties: string[] = [];
   for (const axe of axes) {
     const nomDAxe = propre(etiquettes.axes, axe);

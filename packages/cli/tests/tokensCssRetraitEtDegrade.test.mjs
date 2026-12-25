@@ -57,3 +57,20 @@ test("un espacement de paragraphe, sans équivalent CSS, est signalé par une no
   assert.equal(notes.length, 1);
   assert.match(notes[0], /styles\.typography\.corps : l'espacement entre paragraphes n'a pas d'équivalent/);
 });
+
+test("un style composé mal formé est refusé, sans exception et sans NaN dans la feuille", () => {
+  const avec = (valeur, type = "gradient") => ({ styles: { fond: { $type: type, $value: valeur } } });
+  const arret = { color: couleur(0), position: 0 };
+  const fautifs = [
+    ...[true, [], [null, [0, 1, 0]], [[1, 0, "x"], [0, 1, 0]], [[1, 0], [0, 1]]].map((matrice) => degrade(matrice)),
+    avec([null, arret]), avec(["x"]), avec([{ color: couleur(0) }]), avec([{ ...arret, position: "0" }]),
+    avec([null], "shadow"), avec(["x"], "shadow"),
+    texte({ textDecoration: "ONDULE" }), texte({ textDecoration: "__proto__" }),
+  ];
+  for (const document of fautifs) {
+    const { css, refus } = feuilleDesTokens(document);
+    assert.equal(css, "", JSON.stringify(document));
+    assert.match(refus[0], /ne décrit pas/);
+  }
+  assert.match(feuilleDesTokens(texte({ textCase: "__proto__" })).css, /text-transform: none;/);
+});

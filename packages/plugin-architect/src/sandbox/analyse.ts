@@ -373,12 +373,12 @@ const ENTREES_DES_REQUETES: Readonly<Record<NomDeRequete, readonly NomDEntree[]>
  * - `requete` reprend `corrections` ou `projection` quand toutes leurs entrées égalent les valeurs `actuelles`. Une valeur
  *   absente de `actuelles` ne vaut jamais égale. Le résultat de chaque requête s'y inscrit, repris ou recalculé : une requête
  *   amont rejouée dont le résultat reste égal ne rejoue pas celles qui la lisent. `controles` y est le rassemblement des
- *   familles, posé par l'appelant.
+ *   familles, sans la cascade des variants (`sansLaCascadeDesVariants`), posé par l'appelant.
  */
 export function creerLesRequetes(entree: EntreeDeSessionDAnalyse | null, actuelles: Map<NomDEntree, unknown>) {
   const egales = new Map<NomDEntree, boolean>();
   const retenue = (nom: Exclude<NomDEntree, NomDeFamille>): unknown => {
-    if (nom === 'controles') return entree && FAMILLES_DE_CONTROLES.flatMap((famille) => (entree.requetes[famille] as RequeteRetenue<readonly Constat[]> | undefined)?.resultat ?? []);
+    if (nom === 'controles') return entree && sansLaCascadeDesVariants(FAMILLES_DE_CONTROLES.flatMap((famille) => (entree.requetes[famille] as RequeteRetenue<readonly Constat[]> | undefined)?.resultat ?? []));
     return nom === 'corrections' || nom === 'projection' ? entree?.requetes[nom].resultat : entree?.sorties[nom];
   };
   const egale = (nom: Exclude<NomDEntree, NomDeFamille>): boolean => {
