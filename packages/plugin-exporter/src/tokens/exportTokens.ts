@@ -2676,6 +2676,8 @@ const sortiesParLecture = new WeakMap<LectureDesVariables, Map<string, TokensExp
 function opacitesDuGraphe(graphe: Pick<ExportContext, 'variableById' | 'collectionById' | 'pathById'>): Set<string> {
   const opacites = new Set<string>();
   const voisins = new Map<string, Set<string>>();
+  // Les variables dont la valeur par défaut est un alias, rangées par cible : la racine de la chaîne décide de leur type.
+  const entrants = new Map<string, Set<string>>();
   const lire = (variable: Variable, valeur: unknown) => {
     const composee = couleurComposee(valeur);
     if (composee && 'alias' in composee.opacite) opacites.add(composee.opacite.alias.id);
@@ -2688,6 +2690,9 @@ function opacitesDuGraphe(graphe: Pick<ExportContext, 'variableById' | 'collecti
   for (const variable of graphe.variableById.values()) {
     if (variable.resolvedType === 'FLOAT' && groupeSansUnite(graphe.pathById.get(variable.id) ?? '', variable.scopes) === 'opacity') opacites.add(variable.id);
     for (const valeur of Object.values(variable.valuesByMode)) lire(variable, valeur);
+    const parDefaut = graphe.collectionById.get(variable.variableCollectionId)?.defaultModeId;
+    const visee = variable.resolvedType === 'FLOAT' && parDefaut !== undefined ? firstVariableAlias(variable.valuesByMode[parDefaut]) : null;
+    if (visee) entrants.set(visee.id, (entrants.get(visee.id) ?? new Set()).add(variable.id));
   }
   for (const collection of graphe.collectionById.values()) {
     if (!estUneExtension(collection)) continue;
@@ -2696,8 +2701,9 @@ function opacitesDuGraphe(graphe: Pick<ExportContext, 'variableById' | 'collecti
       if (variable) for (const valeur of Object.values(parMode)) lire(variable, valeur);
     }
   }
-  // Les cibles d'une opacité gardent son unité dans tous ses modes ; un alias entrant reste jugé par son propre type.
-  for (const id of opacites) for (const voisin of voisins.get(id) ?? []) opacites.add(voisin);
+  // Les cibles d'une opacité gardent son unité dans tous ses modes, et un alias entrant prend le type de sa racine : un token
+  // `dimension` ne cite jamais un token `number`.
+  for (const id of opacites) for (const voisin of [...voisins.get(id) ?? [], ...entrants.get(id) ?? []]) opacites.add(voisin);
   return opacites;
 }
 

@@ -12,9 +12,20 @@ export interface ModeLu {
   readonly nom: string;
 }
 
-/** Le mode que son nom désigne comme ce thème, quelle que soit l'écriture ; le fichier ne porte pas encore de vocabulaire ici. */
+/** Le thème qu'un mot du nom désigne, « Light mode » ou « theme-dark » ; un nom qui porte les deux n'en désigne aucun. */
+function themeCite(nom: string): ModeDuTheme | undefined {
+  const mots = nom.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/);
+  const cite = (theme: ModeDuTheme): boolean => mots.some((mot) => mot === theme || mot === `${theme}mode` || mot === `${theme}theme`);
+  return cite('light') === cite('dark') ? undefined : cite('light') ? 'light' : 'dark';
+}
+
+/**
+ * Le mode que son nom désigne comme ce thème, quelle que soit l'écriture. Un nom qui est le thème passe avant un nom qui le cite. La
+ * détection, la reprise et l'écriture lisent cette règle : elles visent donc le même mode.
+ */
 export function modeNomme(modes: readonly ModeLu[], theme: ModeDuTheme, exclu?: string): string | undefined {
-  return modes.find((mode) => mode.id !== exclu && modeDuThemeReconnu(mode.nom) === theme)?.id;
+  const admis = modes.filter((mode) => mode.id !== exclu);
+  return (admis.find((mode) => modeDuThemeReconnu(mode.nom) === theme) ?? admis.find((mode) => themeCite(mode.nom) === theme))?.id;
 }
 
 export interface CollectionLue {

@@ -683,7 +683,7 @@ La forme de `tokens.json` est décrite par [Partie 2 : Export
 tokens](../../docs/format/FORMAT.md#partie-2--export-tokens). Ce document garde la
 lecture des variables et des styles Figma, leurs collisions et leurs alias.
 
-L'export reconnaît une opacité par son scope `OPACITY` (ou `COLOR_OPACITY` rendu par l'API), sinon par le repli du segment `opacity` sans scope précis contraire. Une variable citée comme opacité par une couleur composée porte aussi cette unité. Ses maillons d'alias FLOAT gardent cette unité dans chaque mode et surcharge. Un scope précis contraire sur une variable publiée produit un point bloquant qui la nomme. La [forme publiée](../../docs/format/FORMAT.md#partie-2--export-tokens) fixe les fractions et la lecture des fichiers précédents.
+L'export reconnaît une opacité par son scope `OPACITY` (ou `COLOR_OPACITY` rendu par l'API), sinon par le repli du segment `opacity` sans scope précis contraire. Une variable citée comme opacité par une couleur composée porte aussi cette unité. Ses maillons d'alias FLOAT gardent cette unité dans chaque mode et surcharge. Une variable FLOAT dont la valeur par défaut cite une opacité prend aussi cette unité. Un scope précis contraire sur une variable publiée produit un point bloquant qui la nomme. La [forme publiée](../../docs/format/FORMAT.md#partie-2--export-tokens) fixe les fractions et la lecture des fichiers précédents.
 
 La vue Tokens regroupe les collections locales puis les libraries sous Variables.
 Le titre du groupe ne porte aucune case. Chaque collection a sa carte cochable

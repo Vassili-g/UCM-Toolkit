@@ -3479,10 +3479,11 @@ qu'une écriture ferait, pour l'onglet Gestion, sur les règles de l'écriture.
   couleurs du fichier à l'hexa près, et la palette est « À jour » sans
   écriture.
   Son suivi prend la liaison `reprise` : ses clés désignent les variables
-  d'origine, par identifiant. Le thème Light vise le mode dont le nom
-  contient « light », sans casse, s'il porte une couleur directe ; sinon le
-  premier mode qui en porte une. Le thème Dark vise un autre mode dont le nom
-  contient « dark », s'il porte une couleur directe, et ne
+  d'origine, par identifiant. Le thème Light vise le mode que son nom
+  désigne (« Light », « Light mode », jamais « Highlight »), s'il porte une
+  couleur directe ; sinon le premier mode qui en porte une. La détection et
+  l'écriture lisent la même règle. Le thème Dark vise un autre mode que son
+  nom désigne, s'il porte une couleur directe, et ne
   s'écrit pas s'il n'existe pas. Une variable n'est pas suivie dans le thème
   où elle porte un alias. La dernière couleur écrite prend la couleur lue :
   une palette reprise telle quelle est « À jour » sans écriture. Pour une

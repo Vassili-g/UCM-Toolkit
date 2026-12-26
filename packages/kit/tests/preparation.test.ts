@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { couvertureDesEmplacements, emplacementsDuReleve, preparerLesTokens, type CatalogueDeReference, type EmplacementInventorie, type LayerLu, type ReleveDeComposant } from '../src/controles/index.js';
+import { rolesAdmisDuLayer } from '../src/controles/mapping.js';
 import { tokenVautPourLeLayer, type TokenDuComposant } from '../src/controles/nommage.js';
 
 type EntreeDeVariable = { nom: string; collection: 'theme' | 'layout' | 'components'; type?: 'COLOR' | 'FLOAT'; valeur?: number; alias?: string };
@@ -891,3 +892,15 @@ test('P31 3.33 (5) : le contour d’un layer que rien ne reconnaît comme anneau
   assert.equal(ciblesDe(resultat, 'v:r', 'strokes')[0].vise?.nom, 'theme/danger/vivid/surface/border');
   assert.ok(!resultat.variables.some(({ vise }) => vise?.nom.endsWith('/ring')));
 });
+
+for (const type of ['STAR', 'POLYGON', 'LINE']) {
+  test(`${type} hors d’une instance est un aplat : aucune question d’icône, aucun token « icon »`, () => {
+    const releve = alert();
+    (releve.variants[0].layers as LayerLu[]).push(layer('danger:s', 'badge', type, { parent: 'danger:f', peintures: fond() }));
+    assert.ok(!rolesAdmisDuLayer(releve.variants[0].layers.at(-1)!, 'fills')?.includes('icon'));
+    const ouvert = preparerLesTokens(releve, catalogue(...complet('soft')), reponses);
+    assert.ok(!ouvert.questions.some(({ id }) => id === 'icone:badge'));
+    const repondu = preparerLesTokens(releve, catalogue(...complet('soft')), { ...reponses, 'icone:badge': 'icon' });
+    assert.deepEqual(repondu.variables.filter(({ nom }) => nom.endsWith('/icon')), []);
+  });
+}

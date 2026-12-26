@@ -133,6 +133,23 @@ function indexerParNom(documents, erreurs) {
   return parNom;
 }
 
+/** L'arbre exact de chaque variant d'un propriétaire, hôte ou pièce, et les compositions que ce variant déclare. */
+function validerLesArbresExacts(contrat, chemin, prefixe, erreurs) {
+  for (const [index, variant] of (Array.isArray(contrat?.variants) ? contrat.variants : []).entries()) {
+    const vue = vueExacteDuVariant(contrat, variant);
+    const declares = compositionsExactesDuVariant(contrat, variant)
+      .map((dependance) => dependance?.component);
+    const slots = compositionsDesSlots(vue?.structure?.children);
+    if (JSON.stringify(declares) !== JSON.stringify(slots)) {
+      ajouter(
+        erreurs,
+        chemin,
+        `${prefixe}variants[${index}].composes et son arbre exact ne décrivent pas la même séquence de dépendances.`,
+      );
+    }
+  }
+}
+
 /** Vérifie les entrées `composes`, leurs cibles et leur miroir dans les slots. */
 function validerDependances(documents, parNom, erreurs) {
   for (const { chemin, contrat } of documents) {
@@ -181,17 +198,10 @@ function validerDependances(documents, parNom, erreurs) {
 
     const versionExacte = Number.parseInt(String(contrat?.meta?.contractVersion), 10) >= 8;
     if (versionExacte) {
-      for (const [index, variant] of (Array.isArray(contrat?.variants) ? contrat.variants : []).entries()) {
-        const vue = vueExacteDuVariant(contrat, variant);
-        const declares = compositionsExactesDuVariant(contrat, variant)
-          .map((dependance) => dependance?.component);
-        const slots = compositionsDesSlots(vue?.structure?.children);
-        if (JSON.stringify(declares) !== JSON.stringify(slots)) {
-          ajouter(
-            erreurs,
-            chemin,
-            `variants[${index}].composes et son arbre exact ne décrivent pas la même séquence de dépendances.`,
-          );
+      validerLesArbresExacts(contrat, chemin, "", erreurs);
+      if (porteDesPieces(contrat)) {
+        for (const cle of Object.keys(estObjet(contrat.pieces) ? contrat.pieces : {})) {
+          validerLesArbresExacts(contratDeLaPiece(contrat, cle), chemin, `pieces.${cle}.`, erreurs);
         }
       }
     }

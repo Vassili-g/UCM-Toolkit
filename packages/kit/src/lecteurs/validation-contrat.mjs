@@ -529,6 +529,8 @@ function validerStructure(children, prefixe, invalides, capacites) {
     if (capacites.pieces150 && child.figmaLayer !== undefined && typeof child.figmaLayer !== "string") {
       invalides.push(`${chemin}.figmaLayer`);
     }
+    // Une prop absente de `props` reste admise : l'Exporter la range parmi les pertes de portabilité du contrat.
+    if (child.visibilityProp !== undefined && !estTexte(child.visibilityProp)) invalides.push(`${chemin}.visibilityProp`);
     validerItemFlex(child, chemin, invalides, capacites.flex44);
     validerPlacement(child, chemin, invalides, capacites);
     if (child.size !== undefined && !tailleValide(child.size, capacites.dimensionnement)) {
@@ -2575,6 +2577,22 @@ export function refusDesPieces(contrat) {
 }
 
 /**
+ * Le modèle d'états couvre l'axe qu'il nomme : chaque variant porte un état publié, et `precedence` range ces états une fois chacun.
+ * Un état absent laisserait des variants que le code n'a aucun moyen de choisir.
+ */
+function validerLesEtats(lu, invalides) {
+  const etats = lu?.stateModel;
+  if (!estObjet(etats) || !estObjet(etats.states) || !estTexte(etats.axis)) return;
+  const publies = Object.keys(etats.states);
+  for (const [index, variant] of (Array.isArray(lu.variants) ? lu.variants : []).entries()) {
+    const valeur = variant?.values?.[etats.axis];
+    if (valeur !== undefined && !publies.includes(valeur)) invalides.push(`variants[${index}].values.${etats.axis}`);
+  }
+  const rangs = Array.isArray(etats.precedence) ? etats.precedence : [];
+  if (rangs.length !== publies.length || publies.some((etat) => !rangs.includes(etat))) invalides.push("stateModel.precedence");
+}
+
+/**
  * `contexte.refus` reçoit les refus numérotés. `contexte.pieces` dit que le
  * contrat déclare la 15.0 : la grammaire pivot, qui lit une forme canonique
  * déclarée en 10.3, ne le sait plus. `contexte.entree` dit que le contrat lu est
@@ -2642,6 +2660,7 @@ function lireLeContrat(contrat, grammaire, contexte) {
     }
     if (!Array.isArray(etats.precedence) || !etats.precedence.every(estTexte)) invalides.push("stateModel.precedence");
   }
+  if (grammaire !== null || contexte.entree) validerLesEtats(lu, invalides);
   const capacites = {
     ...capacitesDuContrat(lu),
     pieces150: Boolean(contexte.pieces) && !contexte.entree,

@@ -10,25 +10,24 @@ import { MODES, PROFILS, type CouleursFigees, type Intensite, type Mode, type Pa
 import { nuanceDeReference, type GroupeRange, type PaletteDuFichier, type PaletteGroupee } from './detection';
 import { memeNomFigma } from './noms';
 import { cleDuPlan, type EntreeDuPlan } from './plan';
-import type { CollectionLue, ModeLu, VariableLue } from './releve';
+import { modeNomme, type CollectionLue, type ModeLu, type VariableLue } from './releve';
 import type { PaletteSuivie, VariableSuivie } from './suivi';
 
 /**
- * Le mode de la collection que chaque thème vise. Light vise le mode dont le
- * nom contient « light », sans casse, sinon le premier mode qui porte une
- * couleur directe. Dark vise un autre mode dont le nom contient « dark » ;
- * sans lui, le thème Dark ne s'écrit pas.
+ * Le mode de la collection que chaque thème vise. Light vise le mode que son
+ * nom désigne (`modeNomme`), sinon le premier mode qui porte une couleur
+ * directe. Dark vise un autre mode que son nom désigne ; sans lui, le thème
+ * Dark ne s'écrit pas.
  */
 export function modesDeLaReprise(
   modes: readonly ModeLu[],
   couleurs?: { readonly [mode: string]: readonly (string | null)[] },
 ): Readonly<Record<Mode, ModeLu | null>> {
-  const nomme = (mot: string): ModeLu | undefined => modes.find((mode) => mode.nom.toLowerCase().includes(mot));
   const porteUneCouleur = (mode: ModeLu): boolean => couleurs === undefined || (couleurs[mode.id] ?? []).some((couleur) => couleur !== null);
-  const light = (nomme('light') && porteUneCouleur(nomme('light')!))
-    ? nomme('light')!
-    : modes.find(porteUneCouleur) ?? nomme('light') ?? modes[0] ?? null;
-  const dark = modes.find((mode) => mode !== light && mode.nom.toLowerCase().includes('dark') && porteUneCouleur(mode)) ?? null;
+  const parId = (id: string | undefined): ModeLu | undefined => modes.find((mode) => mode.id === id);
+  const lightNomme = parId(modeNomme(modes, 'light'));
+  const light = (lightNomme && porteUneCouleur(lightNomme) ? lightNomme : modes.find(porteUneCouleur)) ?? lightNomme ?? modes[0] ?? null;
+  const dark = parId(modeNomme(modes.filter(porteUneCouleur), 'dark', light?.id)) ?? null;
   return { light, dark };
 }
 

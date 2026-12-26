@@ -7,7 +7,7 @@
  */
 import { SEUIL_DE_PALETTE } from '@ucm-kit/core/referentiel';
 import { MODES, PROFILS, type Mode, type Profil } from 'ucm-couleur';
-import type { CollectionLue, ModeLu, VariableLue } from './releve';
+import { modeNomme, type CollectionLue, type ModeLu, type VariableLue } from './releve';
 
 /** La nuance que « Modifier dans le plugin » prend pour référence, ou la plus proche ([VAR-13]). */
 export const NUANCE_DE_REFERENCE = 600;
@@ -160,8 +160,8 @@ function formeComplete(membres: readonly Candidat[]): FormeGroupee | null {
   if (membres.length === 4 && INTENSITES.every((i) => THEMES.every((t) => nombre(i, t) === 1))) return 'intensites-themes-chemin';
   if (membres.length === 2 && THEMES.every((t) => nombre(null, t) === 1)) return 'themes-chemin';
   if (membres.length === 2 && INTENSITES.every((i) => nombre(i, null) === 1)) {
-    const modes = membres[0].palette.modes.map((mode) => mode.nom.trim().toLowerCase());
-    return modes.includes('light') && modes.includes('dark') ? 'intensites-themes-modes' : null;
+    const { modes } = membres[0].palette;
+    return modeNomme(modes, 'light') !== undefined && modeNomme(modes, 'dark') !== undefined ? 'intensites-themes-modes' : null;
   }
   return null;
 }

@@ -17,6 +17,7 @@ import { proposerLesCorrections, proprietesDeComposantDuChamp } from './correcti
 import type { Correction, Question } from './constat.js';
 import { emplacementDUneIcone } from './couleursDansLesInstances.js';
 import { DOSSIER_DES_COMPOSANTS_UCM } from './couleursDesPieces.js';
+import { FORMES_SIMPLES } from './mapping.js';
 import { axesDuReleve, estUnePieceInterne, estUnTokenDuComposantHote, rolesDesProprietes, type AxeDuComposant, type ProprieteDAxe } from './nommage.js';
 import { validerUnNomDeCalque, type RefusDeNom } from './nommageDesCalques.js';
 import { couvertureDesEmplacements, emplacementsDuReleve, lectureComplete, liaisonsPropres, variantsDuReleve, type CouvertureDesEmplacements, type EmplacementDuReleve, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
@@ -372,7 +373,8 @@ export function preparerLesTokens(
         const attend: string[] = [];
         if (peinture.champ === 'strokes') role = 'border';
         else if (layer.type === 'TEXT') role = 'foreground';
-        else if (TYPES_VECTORIELS.has(layer.type)) {
+        else if (TYPES_VECTORIELS.has(layer.type) && (instanceAncetre(layer) || !FORMES_SIMPLES.has(layer.type))) {
+          // Hors d'une instance, une étoile, un polygone ou une ligne est un aplat, comme un rectangle : `rolesAdmisDuLayer` leur refuse « icon ».
           const instance = instanceAncetre(layer);
           if (instance) { role = 'icon'; unite = instance.id; }
           else {

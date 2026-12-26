@@ -114,7 +114,7 @@ function viseLeRoleDuTheme(catalogue: CatalogueDeReference, variable: VariableDu
 }
 
 /** Les formes que Figma dessine sans chemin libre : leur remplissage est une couleur d'aplat, ou d'ornement, jamais seulement un fond. */
-const FORMES_SIMPLES: ReadonlySet<string> = new Set(['RECTANGLE', 'ELLIPSE', 'POLYGON', 'STAR', 'LINE']);
+export const FORMES_SIMPLES: ReadonlySet<string> = new Set(['RECTANGLE', 'ELLIPSE', 'POLYGON', 'STAR', 'LINE']);
 
 /**
  * Le chemin du calque qu'un constat de liaison désigne : celui de l'identité du layer lu dans son variant (D16), noms écrits dans Figma,
