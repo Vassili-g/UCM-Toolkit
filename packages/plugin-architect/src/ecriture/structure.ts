@@ -856,8 +856,15 @@ async function fusionner(demande: DemandeDeFusion, options: OptionsDeStructure):
   if (aRetirer.some((variable) => variable.id === garde.id || variable.variableCollectionId !== garde.variableCollectionId || variable.resolvedType !== garde.resolvedType)) return sans('objet-change');
   if (!api.variables.setBoundVariableForPaint || !api.variables.setBoundVariableForEffect) return sans('non-pris-en-charge');
   const ids = new Set(aRetirer.map(({ id }) => id));
-  // La gardée qui vise une variable retirée ferait une boucle avec l'alias de la retirée.
-  if (Object.values(garde.valuesByMode).some((valeur) => [cibleDeLaValeur(valeur), opaciteVisee(valeur)].some((vise) => vise !== null && ids.has(vise)))) return sans('fait-faux');
+  // La gardée qui atteint une variable retirée, directement ou par une chaîne d'alias, ferait une boucle avec l'alias de la retirée.
+  const parId = new Map(locales.map((variable) => [variable.id, variable]));
+  const atteintes = new Set([garde.id]);
+  for (const id of atteintes) {
+    for (const valeur of Object.values(parId.get(id)?.valuesByMode ?? {})) {
+      for (const vise of [cibleDeLaValeur(valeur), opaciteVisee(valeur)]) if (vise !== null) atteintes.add(vise);
+    }
+  }
+  if ([...ids].some((id) => atteintes.has(id))) return sans('fait-faux');
   if (aRetirer.some((variable) => Object.values(variable.valuesByMode).some((valeur) => aliasExact(valeur) === null))) return sans('fait-faux');
 
   let noeuds: readonly NoeudDUsage[];

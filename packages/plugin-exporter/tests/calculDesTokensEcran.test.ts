@@ -47,6 +47,22 @@ test('P47 3.7 Publier attend le contenu du Worker après une case de dossier de 
   assert.ok(pied().querySelectorAll('button').some(b => b.textContent === 'Publier' && !b.disabled));
 });
 
+test('Actualiser grise les cases jusqu’à la réponse du Worker : aucun clic ne se perd', () => {
+  const worker = workerDansLeProcessus();
+  const t = monter('tokens', { fabriquer: () => worker.travailleur, planifier: () => () => {} });
+  t.recevoir(reglagesDePublication(t));
+  const c = collection('dimensions', 'Dimensions', ['Base']);
+  const message = messageDeLecture(instantaneDeLaLecture(lectureDuFichier(avecDesCles({ collections: [c], variables: [variable(c, 'large', 'large', 'FLOAT', [8])], textStyles: [] }))));
+  const cases = () => t.vue('tokens').querySelectorAll('.case').map(comme);
+  t.recevoir(message);
+  worker.vider();
+  assert.ok(cases().some((une) => !une.disabled));
+  t.recevoir({ ...message, generation: message.generation + 1 });
+  assert.ok(cases().length > 0 && cases().every((une) => une.disabled));
+  worker.vider();
+  assert.ok(cases().some((une) => !une.disabled));
+});
+
 const json = <T>(valeur: T): T => JSON.parse(JSON.stringify(valeur));
 
 function reglagesDePublication(t: ReturnType<typeof monter>) {

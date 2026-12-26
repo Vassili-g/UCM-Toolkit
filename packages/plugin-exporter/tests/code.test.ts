@@ -4277,6 +4277,17 @@ test('P48 3.1 sélectionner une pièce interne garde le sujet et relit la pièce
   assert.equal(b.h.appels.analyses, 2);
 });
 
+test('une pièce interne sélectionnée laisse « Créer les règles » viser l’hôte affiché', async () => {
+  const b = ouvrirPourRelire();
+  const maitre: any = { ...selectionDe('maitre'), name: '.Maitre', children: [], exportAsync: async () => ({ valeur: 0 }) };
+  Object.assign(b.variantes[0], { children: [{ id: 'pose', type: 'INSTANCE', getMainComponentAsync: async () => maitre }] });
+  await b.analyser();
+  b.selectionner([maitre]);
+  await b.h.attendreLaSelection();
+  await b.h.envoyer({ type: 'creer-regles', operation: 2 });
+  assert.equal(b.h.appels.cibles[0].composant, b.jeu);
+});
+
 for (const variante of [false, true]) {
   test(`sélectionner ${variante ? 'une variante d’un' : 'un'} composant que le sujet utilise lance son analyse et change le nom affiché`, async () => {
     const b = ouvrirPourRelire();

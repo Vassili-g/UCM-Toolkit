@@ -361,6 +361,33 @@ test('[VAR-07] une erreur pendant une mise à jour garde au suivi les valeurs d�
   assert.deepEqual(apres.modifiees, []);
 });
 
+test('[VAR-07] une couleur refusée au second mode rend l’ancienne au premier : rien ne se lit comme changé dans Figma', async () => {
+  for (const restaurationRefusee of [false, true]) {
+    const figma = fichier();
+    const collection = figma.variables.createVariableCollection('primitives');
+    collection.addMode('Mode 2');
+    poserLaDestination(figma, { collection: { id: collection.id }, groupe: 'color', themes: 'chemin' });
+    await ecrire(figma, [BLEU]);
+    const changee = remplacerPalette(RECETTE, changerReference(RECETTE, BLEU, '#22A66F')!);
+    ranger(figma, changee);
+    figma.echouerALaValeur = 1;
+    if (restaurationRefusee) {
+      // Figma refuse aussi l'écriture qui suit la première refusée, donc le retour à l'ancienne couleur.
+      let refus: number | null = 1;
+      let refusees = 2;
+      Object.defineProperty(figma, 'echouerALaValeur', { configurable: true, get: () => refus, set: (valeur: number | null) => { refus = valeur ?? ((refusees -= 1) > 0 ? 0 : null); } });
+    }
+    const [issue] = await ecrire(figma, [BLEU], changee);
+    assert.equal(issue.issue, 'interrompue');
+    const restes = issue.issue === 'interrompue' ? issue.restes ?? [] : [];
+    if (restaurationRefusee) assert.deepEqual(restes.map((reste) => [reste.reste, 'nom' in reste && reste.nom]), [['variable-changee', 'color/Bleu/soft/light/50']]);
+    else {
+      assert.deepEqual(restes, []);
+      assert.deepEqual((await etat(figma, changee.palettes[0], changee)).modifiees, []);
+    }
+  }
+});
+
 test('[VAR-10] thèmes en modes : le mode d’une collection neuve se renomme Light, Dark s’ajoute, et 22 variables portent deux valeurs', async () => {
   const figma = fichier();
   poserLaDestination(figma, { collection: { nom: 'primitives' }, groupe: 'color', themes: 'modes' });

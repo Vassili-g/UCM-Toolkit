@@ -26,9 +26,9 @@ export interface GroupeDeChangements {
   readonly lignes: ChangementDeToken[];
 }
 
-const natureDeFiltre = (entree: ChangementDeToken): Exclude<FiltreDeNature, 'tout'> => (entree.nature === 'collection-exclue' ? 'retiree' : entree.nature);
+const natureDeFiltre = (entree: ChangementDeToken): Exclude<FiltreDeNature, 'tout'> => (entree.nature === 'collection-exclue' ? 'retiree' : entree.nature === 'mode-par-defaut' ? 'modifiee' : entree.nature);
 const poids = (entree: ChangementDeToken): number => (entree.nature === 'collection-exclue' ? entree.nombre ?? 0 : 1);
-const cheminDe = (entree: ChangementDeToken): string => (entree.apres ?? entree.avant)?.p ?? '';
+const cheminDe = (entree: ChangementDeToken): string => (entree.nature === 'mode-par-defaut' ? `${entree.prefixe}.` : (entree.apres ?? entree.avant)?.p ?? '');
 const enSegments = (chemin: string): string => chemin.split('.').join('/');
 const sansPrefixe = (chemin: string, prefixe: string): string => (prefixe !== '' && chemin.startsWith(`${prefixe}.`) ? chemin.slice(prefixe.length + 1) : chemin);
 const SORTES = ['typography', 'shadow', 'gradient'] as const;
@@ -122,6 +122,10 @@ function nomDuChamp(champ: string | undefined, type: string | undefined): string
 
 function ligneDe(entree: ChangementDeToken, prefixe: string, contrats: ChangementsDuContenu['contrats']): HTMLElement {
   const nature = natureDeFiltre(entree);
+  if (entree.defauts) {
+    return creerLigneDeChangement({ nature, signe: 'variable', nom: TEXTES.changements.modeParDefaut,
+      avant: { texte: entree.defauts.avant }, apres: { texte: entree.defauts.apres } });
+  }
   const mode = modeDeLaLigne(entree);
   const ligne = creerLigneDeChangement({
     nature, signe: signeDuType((entree.apres ?? entree.avant)?.t),

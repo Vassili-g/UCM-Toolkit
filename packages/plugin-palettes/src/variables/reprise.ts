@@ -258,7 +258,8 @@ export function origineDeLaReprise(suivie: PaletteSuivie, variables: readonly Va
     if (variable.collection === suivie.collection && !parNom.has(cle)) parNom.set(cle, variable);
   }
   if (origine.length === 0) {
-    return suivie.chemin ? { chemin: suivie.chemin, parNom, suivies } : null;
+    // Un chemin vide désigne la racine de la collection : seul un chemin absent n'est plus connu.
+    return suivie.chemin !== undefined ? { chemin: suivie.chemin, parNom, suivies } : null;
   }
   const cheminRange = suivie.chemin;
   const profondeur = cheminRange ? cheminRange.split('/').length : 0;

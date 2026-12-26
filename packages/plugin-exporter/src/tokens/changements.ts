@@ -36,11 +36,15 @@ export interface FeuilleAplatie {
 export interface TokensAplatis {
   f: FeuilleAplatie[];
   s?: SelectionDeTokens;
+  /** Les modes de chaque collection, celui par défaut en tête. Absent d'un aplati rangé avant ce champ : la comparaison l'ignore alors. */
+  m?: Record<string, string[]>;
 }
 
 /** Une entrée exploitable par la liste des changements, sans texte destiné au designer. */
 export interface ChangementDeToken {
-  nature: 'modifiee' | 'renommee' | 'nouvelle' | 'retiree' | 'collection-exclue';
+  /** `mode-par-defaut` porte la collection dans `prefixe` et les deux modes dans `defauts`. */
+  nature: 'modifiee' | 'renommee' | 'nouvelle' | 'retiree' | 'collection-exclue' | 'mode-par-defaut';
+  defauts?: { avant: string; apres: string };
   avant?: FeuilleAplatie;
   apres?: FeuilleAplatie;
   modifiee?: boolean;
@@ -156,7 +160,8 @@ export function aplatirLesTokens(document: DocumentDeTokens): TokensAplatis {
     });
   }
   const selection = document.$extensions?.[EXTENSION_SELECTION_TOKENS];
-  return { f, ...(selection === undefined ? {} : { s: JSON.parse(JSON.stringify(selection)) as SelectionDeTokens }) };
+  const m = Object.fromEntries(axes.map(({ nom, defaut, modes }) => [nom, [defaut, ...modes.filter((mode) => mode !== defaut)]]));
+  return { f, ...(axes.length === 0 ? {} : { m }), ...(selection === undefined ? {} : { s: JSON.parse(JSON.stringify(selection)) as SelectionDeTokens }) };
 }
 
 /** Les réglages de style qui diffèrent, ou aucun quand l'un des deux aplatis ne les a pas rangés. */
@@ -219,5 +224,10 @@ export function comparerLesTokens(ancien: TokensAplatis, nouveau: TokensAplatis)
     else nombres.set(prefixe, (nombres.get(prefixe) ?? 0) + 1);
   }
   for (const [prefixe, nombre] of nombres) changements.push({ nature: 'collection-exclue', prefixe, nombre });
+  for (const [prefixe, [apres]] of Object.entries(nouveau.m ?? {})) {
+    const modes = ancien.m?.[prefixe];
+    // Un défaut que la publication ne connaissait pas est un mode renommé ou ajouté : ses valeurs le disent déjà.
+    if (modes && modes[0] !== apres && modes.includes(apres)) changements.push({ nature: 'mode-par-defaut', prefixe, defauts: { avant: modes[0], apres } });
+  }
   return changements;
 }

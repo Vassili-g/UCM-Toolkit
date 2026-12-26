@@ -206,6 +206,8 @@ export const TEXTES = {
     replier: 'Replier la collection',
     historiqueNonLu: 'La dernière publication du dépôt n’a pas pu être lue.',
     posteTropGrand: 'Le plugin n’a pas conservé le dernier envoi depuis ce poste à cause de sa taille. Publiez pour enregistrer une nouvelle comparaison.',
+    /** La ligne d'une collection dont le mode par défaut change : ses variables gardent leurs valeurs. */
+    modeParDefaut: 'Mode par défaut',
     /** Le nom d'un mode que la ligne abrège, au survol. */
     modeSeulement: (mode: string) => `Seulement dans le mode ${mode}`,
   },

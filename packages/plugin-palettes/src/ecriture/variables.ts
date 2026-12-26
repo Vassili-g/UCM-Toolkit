@@ -229,6 +229,7 @@ export async function ecrireLesVariables(figma: FigmaDesVariablesEcrites, demand
       const preparees = new Set<string>();
       const creees: Variable[] = [];
       const ecrites: { [cle: string]: VariableSuivie } = {};
+      const nonRendues: Reste[] = [];
       let valeurs = 0;
       const preparer = (variable: Variable): void => {
         if (preparees.has(variable.id) || creees.includes(variable)) return;
@@ -262,7 +263,18 @@ export async function ecrireLesVariables(figma: FigmaDesVariablesEcrites, demand
           if (cible.cible === 'creee' || cible.ecrire) {
             preparer(variable);
             const couleur = couleurPourFigma(entree.hexa, profil);
-            for (const mode of entree.mode === 'unique' ? collection.modes.map((mode) => mode.modeId) : [modes[entree.mode]!]) variable.setValueForMode(mode, couleur);
+            const poses: string[] = [];
+            try {
+              for (const mode of entree.mode === 'unique' ? collection.modes.map((mode) => mode.modeId) : [modes[entree.mode]!]) {
+                variable.setValueForMode(mode, couleur);
+                poses.push(mode);
+              }
+            } catch (erreur) {
+              // La couleur posée dans une partie des modes repart ; si Figma le refuse aussi, le résultat nomme la variable restée changée.
+              const valeursAvant = avant.get(variable.id)?.valeurs;
+              try { if (valeursAvant) for (const mode of poses) variable.setValueForMode(mode, valeursAvant[mode]); } catch { nonRendues.push({ reste: 'variable-changee', id: variable.id, nom: variable.name }); }
+              throw erreur;
+            }
             valeurs += 1;
           }
           ecrites[entree.cle] = { id: variable.id, ecrite: entree.hexa };
@@ -280,7 +292,9 @@ export async function ecrireLesVariables(figma: FigmaDesVariablesEcrites, demand
         return { palette: id, issue: 'ecrite', creees: creees.length, ecrites: valeurs };
       } catch (erreur) {
         unEchec = true;
-        const restes = journal.defaire(id);
+        const defaits = journal.defaire(id);
+        // Une variable créée ou jamais suivie se défait par le journal : seul un reste qu'il ne nomme pas s'ajoute.
+        const restes = [...defaits, ...nonRendues.filter((reste) => 'id' in reste && idsSuivis.has(reste.id))];
         const restees = new Set(restes.filter((reste) => reste.reste === 'variable-creee').map((reste) => 'id' in reste ? reste.id : ''));
         for (const variable of creees) if (!restees.has(variable.id)) locales.delete(variable.id);
         // Les valeurs conservées sur les variables suivies restent suivies, même si la palette s'est arrêtée.

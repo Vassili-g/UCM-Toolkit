@@ -239,3 +239,18 @@ test('l’aplati garde la lecture des valeurs simples et des alias pour la liste
   for (const feuilleAplatie of ancien.f) delete feuilleAplatie.a;
   assert.deepEqual(comparerLesTokens(ancien, aplatirLesTokens(tokens)), []);
 });
+
+test('un mode par défaut remplacé par un autre mode publié donne une ligne par collection, pas une par variable', async () => {
+  const avecAxe = (modes: string[], defaut: string): DocumentDeTokens => ({
+    ...document({ espace: avecModes(8, 16), marge: avecModes(4, 12) }),
+    $extensions: { [EXTENSION_VERSION_TOKENS]: TOKENS_FORMAT_VERSION, [EXTENSION_AXES_TOKENS]: { theme: { modes, default: defaut } } },
+  });
+  assert.deepEqual(await comparer(avecAxe(['clair', 'sombre'], 'clair'), avecAxe(['clair', 'sombre'], 'sombre')),
+    [{ nature: 'mode-par-defaut', prefixe: 'theme', defauts: { avant: 'clair', apres: 'sombre' } }]);
+  // Un défaut renommé n'existait pas dans la publication : ses valeurs disent déjà le renommage.
+  assert.deepEqual(await comparer(avecAxe(['jour', 'sombre'], 'jour'), avecAxe(['clair', 'sombre'], 'clair')), []);
+  // Un envoi rangé avant ce champ ne connaît pas ses modes.
+  const { aplatirLesTokens, comparerLesTokens } = await charger();
+  const { m: _modes, ...ancien } = aplatirLesTokens(avecAxe(['clair', 'sombre'], 'clair'));
+  assert.deepEqual(comparerLesTokens(ancien, aplatirLesTokens(avecAxe(['clair', 'sombre'], 'sombre'))), []);
+});

@@ -232,3 +232,12 @@ test('aucune donnée de la maquette n’est écrite dans src/ui', () => {
     for (const donnee of donnees) assert.equal(contenu.includes(donnee), false, `${fichier} cite « ${donnee} »`);
   }
 });
+
+test('un mode par défaut changé se lit dans sa collection, l’ancien mode puis le nouveau, sous « Modifiées »', () => {
+  const t = ouvrir();
+  envoyer(t, { source: 'base', entrees: [{ nature: 'mode-par-defaut', prefixe: 'theme', defauts: { avant: 'clair', apres: 'sombre' } }] });
+  bande(t).clic();
+  const ligne = comme(document.body.querySelector('.ligne-changement[data-nature="modifiee"]'));
+  assert.match(ligne.textContent, /Mode par défaut.*clair.*sombre/s);
+  assert.equal(document.body.querySelectorAll('.ligne-changement').length, 1);
+});

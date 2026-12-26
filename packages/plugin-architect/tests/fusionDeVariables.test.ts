@@ -186,6 +186,10 @@ test('E4.4 : une gardée qui vise la retirée, ou une retirée à valeur directe
   await refus(monde({ locales: [...locales().filter(({ id }) => id !== 'V:2'), theme('V:2', 'primary/surface/bg', 'V:11', { valuesByMode: { [CLAIR]: alias('V:11'), [SOMBRE]: { r: 1, g: 1, b: 1 } } })] }), 'fait-faux');
 });
 
+test('E4.4 : une gardée qui atteint la retirée par une chaîne d’alias saute fait-faux', async () => {
+  await refus(monde({ locales: [theme('V:1', 'primary/surface/background', 'V:30'), ...locales().slice(1), theme('V:30', 'secondary/surface/background', 'V:2')] }), 'fait-faux');
+});
+
 test('E4.4 : un layer lié à un endroit que la fusion ne sait pas réécrire refuse tout, tokens compris', async () => {
   const m = monde();
   m.a.layer('L9', 'FRAME', { name: 'Composant', boundVariables: { componentProperties: { fond: [alias('V:2')] } } });

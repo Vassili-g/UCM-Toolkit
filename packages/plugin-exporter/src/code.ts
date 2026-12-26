@@ -1959,7 +1959,10 @@ async function creerRegles(operation: number): Promise<void> {
   try {
     postStatus('loading', 'Création des règles d’usage…', provenance);
     // La carte offre la création pour son sujet : le jeu, même quand le designer a sélectionné une de ses variantes ou un de ses layers.
-    const composant = sujetDeSelection() ?? sujetAffiche?.composant ?? getSelectedComponent();
+    // Une pièce interne sélectionnée garde la carte de son hôte affichée : la création vise cet hôte.
+    const selectionne = sujetDeSelection();
+    const pieceDeLaCarte = selectionne !== null && sujetAffiche !== null && estUnePieceInterne(selectionne.name);
+    const composant = (pieceDeLaCarte ? null : selectionne) ?? sujetAffiche?.composant ?? getSelectedComponent();
     const page = (sujetAffiche?.composant.id === composant.id ? sujetAffiche.page : null) ?? figma.currentPage;
     sujetAffiche ??= { composant, page };
     annoncer('Lecture de la page…');

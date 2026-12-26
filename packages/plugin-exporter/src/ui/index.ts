@@ -502,7 +502,14 @@ function traiterLeMessage(message: PluginMessage): void {
     if (lectureEnEchec) effacerLEchecDeLecture();
     circuitDesTokensActif = true;
     lecturePendantPublication = operationEnCours === 'publication';
-    if (operationEnCours !== 'publication') oublier('tokens');
+    if (operationEnCours !== 'publication') {
+      oublier('tokens');
+      // Le relevé d'avant ne reçoit plus aucun geste : les cases attendent grisées, sinon un clic se perdrait sans message.
+      if (tokens.resumeDuChoix() !== null) {
+        relectureDesTokens = true;
+        tokens.attendreLaRelecture();
+      }
+    }
   }
   if (circuitDesTokens.recevoir(message)) return;
 

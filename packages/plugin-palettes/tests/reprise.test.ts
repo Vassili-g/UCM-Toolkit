@@ -279,6 +279,13 @@ test('[VAR-13] une reprise sans variables suivies conserve son chemin et peut cr
   assert.deepEqual(resultatFixe, { issue: 'ecrites', palettes: [{ palette: repriseFixe.palette.id, issue: 'ecrite', creees: 22, ecrites: 22 }] });
 });
 
+test('[VAR-13] une reprise à la racine de sa collection garde un chemin vide, et recrée ses variables après leur suppression', () => {
+  const suivie = { liaison: 'reprise', collection: 'c', chemin: '', modes: { light: 'm' }, variables: { 'unique/light/100': { id: 'disparue', ecrite: '#FFFFFF' } } } as unknown as Parameters<typeof origineDeLaReprise>[0];
+  assert.equal(origineDeLaReprise(suivie, [])?.chemin, '');
+  const { chemin: _chemin, ...sansChemin } = suivie;
+  assert.equal(origineDeLaReprise(sansChemin as typeof suivie, []), null);
+});
+
 test('[VAR-13] la reprise range la recette et la liaison ensemble, sous un seul commitUndo, sans écrire une variable', async () => {
   const { figma } = fichierAvecSlate();
   const [source] = await duFichier(figma);

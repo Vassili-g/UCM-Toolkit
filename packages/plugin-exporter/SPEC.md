@@ -1300,6 +1300,8 @@ Une variable citée ne donne aucune ligne de style tant que la valeur publiée
 du style reste identique. Un style absent de la base apparaît en nouveau,
 même avant le premier envoi des styles. La feuille montre toutes les lignes du filtre.
 Une collection décochée donne une seule ligne qui compte ses variables retirées.
+Une collection dont le mode par défaut change donne une ligne « Mode par défaut »
+avec l'ancien mode et le nouveau (`m` de l'aplati, absent des aplatis rangés avant).
 Le pied de la feuille indique la base comparée, avec le dépôt et la branche
 quand ils sont connus. Sans changement, la bande passe en ton tenu.
 
