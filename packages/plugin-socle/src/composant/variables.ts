@@ -3,7 +3,7 @@
  * commandes du plugin. Principe fondamental : on résout les noms, jamais les
  * valeurs, pour préserver la chaîne d'alias du design system.
  */
-import { fractionDOpaciteDeFigma, joinTokenPath, prefixeDeCollection } from '@ucm-kit/core/format';
+import { fractionDOpaciteDeFigma, isTokenReference, joinTokenPath, prefixeDeCollection } from '@ucm-kit/core/format';
 
 import { creerMemoireDeRessources, type MemoireDeRessources } from './analyse/ressources';
 import type { EtatEcrit } from './analyse/faits';
@@ -99,6 +99,19 @@ export function couleurComposee(value: unknown): CouleurComposee | null {
  * socle : les deux plugins le calculent par la même fonction.
  */
 export { joinTokenPath, prefixeDeCollection };
+
+/**
+ * Le constat d'une variable dont le token n'a qu'un segment, comme `Brand` dans
+ * la collection `Brand`. `tokens.json` l'accepte, mais un contrat ne peut pas
+ * citer `{brand}`. Décision du mainteneur : avertir, sans changer le nom publié.
+ */
+export function constatDuTokenDUnSeulMot(nom: string, chemin: string): { manque: string; action: string } | null {
+  if (isTokenReference(`{${chemin}}`)) return null;
+  return {
+    manque: `son token « ${chemin} » n'a qu'un seul mot, et un composant ne peut pas l'utiliser.`,
+    action: `Ajoutez un mot au nom de la variable, par exemple « ${nom}/default », puis réexportez.`,
+  };
+}
 
 /**
  * Interface minimale dont dépendent les modules d'extraction : résoudre un
@@ -375,7 +388,7 @@ export class VariableNameResolver {
     }
 
     const known = index?.pathById.get(variableId);
-    if (known) return known;
+    if (known) return this.tokenPourLeContrat(index?.variableByPath.get(known)?.name ?? known, known, usage);
 
     const lue = await this.ressources.variable(variableId);
     if (lue.etat.etat !== 'acquis') {
@@ -410,7 +423,23 @@ export class VariableNameResolver {
       }
       return null;
     }
-    return joinTokenPath(collectionName, variableName);
+    return this.tokenPourLeContrat(variableName, joinTokenPath(collectionName, variableName), usage);
+  }
+
+  /** Le chemin, ou null avec un point quand un contrat ne peut pas le citer. */
+  private tokenPourLeContrat(nom: string, chemin: string, usage?: TokenUsage): string | null {
+    const constat = constatDuTokenDUnSeulMot(nom, chemin);
+    if (!constat) return chemin;
+    const { warnings } = this.options;
+    if (warnings) {
+      const location = usage ? ` sur le layer « ${usage.nodeName} » (${usage.field})` : '';
+      pousserSansNode(warnings, `Variable « ${nom} »`, {
+        famille: 'fichier',
+        ...constat,
+        impact: `Le développeur n'aura pas cette valeur${location}.`,
+      });
+    }
+    return null;
   }
 
   /** Nom d'une collection ; null si elle ne se lit pas ou n'a pas de nom. */

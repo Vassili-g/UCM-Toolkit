@@ -1062,6 +1062,12 @@ Il propose d'écrire ce signe avec le mot `negative` (`sizing/-4` devient
 `sizing/negative-4`), par `segmentDeToken` du kit, si ce nom évite les
 collisions dans l'export. Les deux lisent les mêmes refus, par `refusDesNomsCss` du kit.
 
+**Un token d'un seul mot se constate, car un contrat ne peut pas le citer.** Une
+variable `Brand` de la collection `Brand` donne le token `brand`, sans point. Le
+token reste dans `tokens.json` sous ce nom. Le contrat d'un composant qui
+l'utilise omet la valeur. Les deux exports demandent au designer d'ajouter un mot
+au nom de la variable, par `constatDuTokenDUnSeulMot` du socle.
+
 ---
 
 ## Partie 3 — Configuration et dépôt sur une forge

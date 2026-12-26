@@ -60,6 +60,7 @@ import { collectionsDeReference, controlerLesAliasesManquants } from '@ucm-kit/c
 import type { VariableDuCatalogue } from '@ucm-kit/core/controles';
 import {
   collisionWarnings,
+  constatDuTokenDUnSeulMot,
   couleurComposee,
   firstVariableAlias,
   indexVariables,
@@ -1352,6 +1353,20 @@ function constatsDeNomsCss(
           : 'Renommez la variable ou sa collection pour changer le début de ce nom, puis réexportez.',
       });
     }
+  }
+}
+
+/** Nomme les variables exportées dont aucun contrat ne peut citer le token. Les tokens restent dans le fichier. */
+function constatsDeTokensDUnSeulMot(chemins: Iterable<string>, variableByPath: ReadonlyMap<string, Variable>, warnings: string[]): void {
+  for (const chemin of chemins) {
+    const nom = variableByPath.get(chemin)?.name;
+    const constat = nom === undefined ? null : constatDuTokenDUnSeulMot(nom, chemin);
+    if (!constat) continue;
+    pousserSansNode(warnings, `Variable « ${nom} »`, {
+      famille: 'fichier',
+      ...constat,
+      impact: 'Le développeur n’aura pas cette valeur dans les composants qui l’utilisent.',
+    });
   }
 }
 
@@ -2913,6 +2928,7 @@ export function construireSansLesPertes(lecture: LectureDesVariables, choix?: Et
   }
   constatsDeTypesParMode(feuillesAModes, typeParChemin, variableByPath, axes, warnings);
   constatsDeNomsCss([...typeParChemin.keys()], variableByPath, collectionById, warnings);
+  constatsDeTokensDUnSeulMot(typeParChemin.keys(), variableByPath, warnings);
   constaterLesValeursAbsentes(tree, variableByPath, collectionById, warnings);
   const documentDesVariables = { $extensions: { [EXTENSION_VERSION_TOKENS]: TOKENS_FORMAT_VERSION,
     [EXTENSION_AXES_TOKENS]: declarationDesAxes(collections, axes, feuillesAModes) }, ...tree };

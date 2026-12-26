@@ -312,3 +312,22 @@ test('variableAliases accepte les bindings scalaires et multiples', () => {
   assert.equal(firstVariableAlias(undefined), null);
   assert.equal(firstVariableAlias([alias]), alias);
 });
+
+test('une variable du même nom que sa collection reçoit un point et aucune référence, locale ou de library', async () => {
+  const locale = variable('v1', 'Brand', 'c');
+  const distante = variable('v2', 'Brand', 'c');
+  const collections = [collection('c', 'Brand')];
+  const figmaStub = stubFigma([locale, distante], collections);
+  try {
+    const index = indexVariables([locale], new Map([['c', collections[0]]]));
+    const warnings: string[] = [];
+    const resolver = new VariableNameResolver({ index, warnings });
+    for (const [rang, id] of ['v1', 'v2'].entries()) {
+      assert.equal(await resolver.resolve({ type: 'VARIABLE_ALIAS', id } as VariableAlias), null);
+      assert.equal(warnings.length, rang + 1);
+      assert.match(warnings[rang], /« Brand » : son token « brand » n'a qu'un seul mot.*Ajoutez un mot au nom de la variable, par exemple « Brand\/default »/s);
+    }
+  } finally {
+    figmaStub.restaurer();
+  }
+});
