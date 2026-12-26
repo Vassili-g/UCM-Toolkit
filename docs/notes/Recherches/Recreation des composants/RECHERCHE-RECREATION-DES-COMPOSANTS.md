@@ -38,7 +38,8 @@ Trois faits fixent la méthode.
 | Marques | Les marques actives deviennent des modes de l'axe des marques, calculés d'abord par UCM Palettes, avant tout composant. |
 | Installation de la bibliothèque source | Possible : le banc de rendu tourne en local. |
 | Pièces internes | P22 est livrée avant le passage en masse : sans elle, un composant à pièce interne perd des variantes dans son contrat. |
-| Pilote | Tag, Button et Alert. |
+| Pilote | Tag, Button et Alert, sur un écran réel mené jusqu'en production avant le relevé complet. Tag cède sa place si l'écran retenu ne l'emploie pas. |
+| Button et Alert d'UCM-Playground | Ce sont des composants de test pour UCM. Ils éprouvent l'outillage ; les composants de production se dessinent d'après les usages réels des deux applications. |
 | Données du client | Elles restent toutes en local, dans `_local/recreation-composants/`. |
 | Ce qui ne doit pas se perdre | Aucune variante, aucun axe, aucun comportement, générique ou spécifique, que l'application emploie réellement. Le relevé des usages dans les applications consommatrices fixe donc le périmètre de chaque composant, et il est possible. |
 | Versions sources | Tous les composants employés de la v1 et de la v2 passent directement en v3, le travail de P30. |

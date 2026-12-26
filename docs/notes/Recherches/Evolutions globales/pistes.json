@@ -70,7 +70,7 @@
       "sujet": "Bibliothèque de production",
       "resume": "Exporter les trois composants du pilote de P30 (Tag, Button, Alert) dans intencial-library, dans la version du contrat que le plugin publie à ce moment, et rejouer la recette externe. Le CI de la bibliothèque n'épingle plus la CLI 0.1.48.",
       "importance": "critique",
-      "raisonImportance": "Le dépôt n'a aucun dossier `src/components` ni contrat, et aucun contrat 14.0 n'existe nulle part : un module n'aurait rien contre quoi coder ni tester.",
+      "raisonImportance": "intencial-library n'a aucun composant de production. Les contrats d'UCM-Playground sont des composants de test : ils suffisent pour écrire P10 et P20, pas pour livrer une application.",
       "prio": 0,
       "dependances": [],
       "complexite": "m",
@@ -492,9 +492,7 @@
       "importance": "haute",
       "raisonImportance": "Aucun contrôle n'exerce le rendu (VALIDATIONS-MVP.md, « La preuve du rendu reste ciblée ») : sans comparateur, dimensions, typographie et structure ne bloquent jamais.",
       "prio": 2,
-      "dependances": [
-        "P1"
-      ],
+      "dependances": [],
       "complexite": "l",
       "raisonComplexite": "PLAN-CONFORMITE-RENDU.md estime 3 à 4 jours pour le bloc B, sans le format de l'observation, qu'il n'a jamais chiffré.",
       "coutHumain": "Répondre à quatre questions de conception : `data-ucm-slot`, ordre des slots, états, passes de mesure.",
@@ -1547,7 +1545,7 @@
       "dependances": [],
       "complexite": "l",
       "raisonComplexite": "Les gains de précision touchent les règles du kit lues par plusieurs contrôles, la Préparation et un contrôle des couleurs peintes dans les instances ; le mode structure libre change la promesse d'Architect. La construction des variantes, plus lourde, est sortie de la première version.",
-      "coutHumain": "Répondre aux questions de la recherche, valider la note de conception, puis essayer la liaison sur le Button du pilote de P30. Les tours de maquettes viennent après la première vague de P30.",
+      "coutHumain": "Répondre aux questions de la recherche, valider la note de conception, puis essayer la liaison sur le Button de test avant le pilote de P30. Les tours de maquettes viennent après la première vague de P30.",
       "porteur": "mainteneur",
       "promesse": "R",
       "points": [

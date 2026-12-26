@@ -86,7 +86,7 @@ La carte se rejoue après le pilote, avant le passage en masse, et à chaque fai
 
 - M1. Les marques deviennent des modes de l'axe des marques, calculés par UCM Palettes avant tout composant. Décidé.
 - M2. Les développeurs confirment qu'il ne reste que deux marques à gérer, ce qui concorde avec les deux noms des branches vivantes de l'application principale. Leur liste vit dans le code, pas dans les données : une table de domaines vers un nom de thème, que l'API ne renvoie pas. Les 14 thèmes de la v1 et les 8 de la v2 ne passent pas tous dans la v3. Décidé.
-- M3. Les couleurs calculées par Palettes diffèrent de celles du code, et le rendu change sur chaque marque. Le mainteneur valide l'écart de chaque marque sur une planche, avant la case 6.1 du plan (Q-I). Décidé.
+- M3. Les couleurs calculées par Palettes diffèrent de celles du code, et le rendu change sur chaque marque. Le mainteneur valide l'écart de chaque marque sur une planche, avant la publication du paquet (case 6.15 du plan, Q-I). Décidé.
 - M4. Le relevé distingue une couleur qui change avec la marque d'une couleur fixe, en croisant les valeurs relevées avec les thèmes. À outiller.
 - M5. Les espacements, rayons et ombres hors de la grille UCM prennent la valeur la plus proche, avec l'écart affiché, et le designer tranche. À outiller.
 - M6. La règle « aucune supposition de mapping » vaut pour les corrections automatiques d'Architect. Une proposition que le designer tranche ne la viole pas. À confirmer par le mainteneur.
@@ -194,7 +194,7 @@ Le chantier ne fait pas la migration. Il livre aux développeurs de quoi la rend
 ## 14. Pilote et cadence
 
 - T1. Le pilote peut révéler des limites du format ou de la méthode. La case 6.4 du plan rejoue la carte et révise le plan avant le passage en masse. Décidé.
-- T2. Une échéance ou un écran à livrer d'abord changerait l'ordre des composants. À trancher (Q41).
+- T2. L'écran que le mainteneur choisit à la case 6.6 du plan fixe les composants du pilote et leur ordre. À trancher (Q41).
 - T3. Un composant à la fois de bout en bout pendant le pilote, puis chaque étape en lot sur tous les composants. Proposé, à trancher (Q38).
 - T4. Un composant est fini quand le contrôle de couverture passe et que le mainteneur a coché sa liste. Proposé, à trancher (Q39).
 - T5. Au plus deux agents tournent à la fois, et leurs lignes restent « à confirmer » jusqu'à la relecture. Décidé.

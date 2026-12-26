@@ -8,6 +8,9 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
 - Les scripts du relevé, du banc, du contrôle et du registre sont génériques, testés sur des composants inventés, et se suppriment à la fin de la migration des applications.
 - Le chantier livre aux développeurs ce qui rend la migration des applications facile ; les développeurs la font.
 - Aucun lot de code ne commence avant la case 1.4.
+- L'ordre du document est l'ordre d'exécution. Les cases gardent leur numéro d'origine, que d'autres documents citent : l'étape 6 suit donc l'étape 1.
+- Les étapes 2, 4 et 5, puis 7 et 8, attendent le bilan du pilote (6.4). Seul le sous-lot 8.1a se fait avant, en 6.7.
+- Aucun push, aucune branche et aucune demande de fusion d'un agent dans les dépôts des applications ni dans celui de la bibliothèque existante.
 
 ## Étape 1. Cadrage
 
@@ -16,7 +19,7 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
 - [x] 1.2 (mainteneur). Obtenir des développeurs la liste des marques actives. Deux marques. (30f60c0d)
 - [x] 1.3 Vérifier dans les dépôts les points « à vérifier » de la carte (passe 4). (0f0b6f51)
 - [x] 1.4 Écrire les lots d'implémentation des étapes 2, 4, 5 et 8 et leurs cas de test. (d0fbf132)
-- [ ] 1.4b Réviser les sous-lots d'après la [solution révisée](../Construction%20des%20composants/SOLUTION-REVISEE.md) et la section 5 de l'[analyse des pistes](../Construction%20des%20composants/ANALYSE-DES-PISTES.md) : reporter 2.1g et 2.2b à l'étape 8, 2.3b et 2.6c après le pilote, 4.3b au passage en masse ; couper 2.3c et 2.3d ; écrire la description du pilote à la main. Dépend de : 1.5.
+- [ ] 1.4b Réviser les sous-lots d'après la [solution révisée](../Construction%20des%20composants/SOLUTION-REVISEE.md) et la section 5 de l'[analyse des pistes](../Construction%20des%20composants/ANALYSE-DES-PISTES.md) : reporter 2.1g et 2.2b à l'étape 8, 2.3b et 2.6c après le pilote, 4.3b au passage en masse ; couper 2.3c et 2.3d ; écrire la description du pilote à la main. Cette révision attend le bilan du pilote, qui dit quels scripts servent. Dépend de : 1.5, 6.4.
   - Révisions de la critique croisée de P30 et P31, une par ligne, avec l'identifiant de la remarque (rapports dans `_local/recreation-composants/critiques/`) et les décisions du mainteneur de la recherche :
     - 2.1c compte un `styled` exporté comme composant, résout `& any` et porte l'origine de chaque ligne, v1, v2, antd ou application (V12, V17, V20).
     - 2.1d lit les fonctions qui rendent un objet de tokens d'Ant Design depuis un état React, les props transitoires et les fonctions de style par appel (O1, V16).
@@ -44,6 +47,67 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
 - [x] 1.6 Relever les écrans où chaque composant paraît, par un graphe d'imports depuis les routes des deux applications, et l'ajouter au calcul de la priorité. Script local `occurrences/ecrans.cjs` : la portée de `priorite.cjs` devient mesurée, et `PORTEE_CORRIGEE` la remplace pour un nom.
 - [x] 1.7 Proposer le nom v3 de chaque composant retenu, en un seul passage sur toute la vague pour que les noms se tranchent les uns contre les autres (Tag, Chip et Badge ; Modal, Dialog et Popup ; Switch et Toggle). Pour chaque composant, l'agent part de ce que le composant fait vraiment (fiche, usages, correspondance de sa page Figma) et compare les noms de huit design systems publics au moins, avec leurs sources. Il garde le nom actuel quand il vaut le nom du marché, parce qu'un renommage coûte un codemod, et donne le nombre d'appels à renommer. Il respecte l'écriture des mots du référentiel (`packages/kit/src/referentiel/ecriture-des-mots.ts`) et signale toute collision. Sortie : une table dans `_local/recreation-composants/`, avec nom actuel, nom proposé, deux autres noms possibles, sources et appels touchés. Dépend de : 1.5. Agent : `chercheur`. Faite sur 12 design systems, table dans `_local/recreation-composants/NOMS-V3.md`.
 - [x] 1.8 (mainteneur). Valider les noms v3. Le nom retenu entre dans la fiche, nomme le composant Figma, ses tokens et son contrat, et donne une règle de renommage du composant et de son import à la table de correspondances de l'étape 8. Dépend de : 1.7. Choix dans la colonne « Retenu » de `NOMS-V3.md` : quatre renommages et une fusion.
+
+## Étape 6. Pilote, en tranche verticale
+
+Le pilote éprouve toute la chaîne sur un seul écran réel : Figma, Architect, Exporter, contrat, code, mesure du rendu (P10 et P20), Storybook (P9), application. Il passe avant le relevé complet et le banc, parce que la chaîne entière n'a jamais servi un écran de production.
+
+Le Button et l'Alert d'UCM-Playground sont des composants de test. Ils éprouvent l'outillage et n'entrent pas dans intencial-library. Le relevé de décembre les confronte aux deux applications : il manque au Button une couleur neutre et le chargement, et à l'Alert le neutre, la progression et un contenu riche. Plusieurs de leurs variantes n'ont aucun usage.
+
+### A. Le périmètre et la chaîne
+
+- [ ] 6.5 Proposer deux ou trois écrans pour le pilote, depuis le relevé de la case 1.6 : peu de composants différents, un Button et une Alert au moins, et l'effort de chaque écran (composants, props et valeurs employés). Conversation principale. Dépend de : 1.6.
+- [ ] 6.6 (mainteneur). Choisir l'écran, son application et le développeur qui fusionnera la demande. Tag reste dans le pilote si l'écran l'emploie ; sinon, un composant de l'écran le remplace. Dépend de : 6.5.
+- [ ] 6.7 Préparer intencial-library à livrer un composant : le sous-lot 8.1a, fait maintenant et coché du même hash, puis la construction du paquet que l'application installera. La plage de React suit la recommandation de Q61, 18 ou 19, parce que les deux applications sont en React 18.
+- [ ] 6.8 (attend P20). Mesurer le rendu d'Icon et du Button de test, dans UCM-Playground : aucun écart sur le code conforme, et chaque défaut posé signalé. P10 et P20 s'écrivent sur ces contrats de test, sans attendre un composant de production.
+- [ ] 6.9 Monter le Button de test dans une copie locale de l'application retenue, sans push : feuille des tokens, polices, styles existants d'Ant Design et de styled-components, React 18. Noter chaque conflit. Dépend de : 6.6, 6.7.
+
+### B. Le système
+
+- [ ] 6.0e Régénérer la planche HTML du système dans `_local/recreation-composants/planche-systeme/` sur les tokens actuels : la version de décembre cite encore les anciens noms de collections. Elle montre Button, Input, Select, Tag et Checkbox côte à côte dans leurs tailles, leurs états, leurs styles et les deux marques, avec deux ou trois options par décision encore ouverte (D13, D20). Le kit tranche déjà la grille de 4, les rayons, les 15 styles de texte, les dossiers du thème, l'anneau de 2 + 2 px et les contrastes C49 à C53. Agent.
+- [ ] 6.0f (mainteneur). Prendre les décisions de système sur la planche, dix au plus, et les écrire dans `_local/recreation-composants/SYSTEME.md` (section A.2 de `_local/recreation-composants/critiques/PROPOSITION-TOUR-5.md`). Le fichier tient aussi la table des dossiers par style et par état, d'où le mainteneur répond aux questions de la Préparation, l'axe de sélection croisé avec l'état (F2) et la table globale des traductions de props (V27, Q-D). Dépend de : 6.0e.
+- [ ] 6.0g (mainteneur). Vérifier dans le fichier des tokens les variables de `layout` et de `typography` et les styles de texte tokenisés, que le dernier export contient déjà, et créer à la main ceux que les décisions de 6.0f demandent en plus (Q-H, Q-E, M7 de la carte). Dépend de : 6.0f.
+
+### C. La façon de créer dans Figma
+
+Aucune durée de création n'est mesurée. Le choix se fait sur un même composant, avant de concevoir les autres. Le script local, le connecteur Figma de Claude et le dessin à la main restent possibles jusqu'à la case 6.11.
+
+- [ ] 6.10 Écrire la description d'un petit composant du pilote (axes, propriétés, layers, tokens par état) et un script fixe qui le crée dans Figma depuis cette description, variantes et liaisons comprises. Le script se teste hors de Figma sur des doubles, vit dans `_local/`, et peut s'exécuter dans un plugin local ou par le connecteur. Dépend de : 6.6.
+- [x] 6.0a Plugin jetable de duplication dans `_local/` : il clone la variante dessinée en dur sur chaque combinaison retenue et la nomme, sans rien lier. Plugin local `_local/recreation-composants/dupliquer-variantes/`, 13 tests de sa logique ; jamais lancé dans Figma.
+- [ ] 6.0i (mainteneur). Essai E1 : dessiner une variante du même composant, puis lancer le plugin jetable de 6.0a, en chronométrant, 20 minutes. Dépend de : 6.0a, 6.6.
+- [ ] 6.11 (mainteneur). Lancer le script de 6.10 dans un brouillon, chronométrer la retouche, passer Architect, puis comparer à l'essai 6.0i et à la recette 3.3 de P31. Choisir la façon de créer du pilote et l'écrire dans la recherche. Dépend de : 6.10, 6.0i.
+
+Les cases 6.0h, 6.0j, 6.0k et 6.0l servent le dessin à la main. Si 6.11 retient le script, elles se ferment avec cette raison.
+
+- [ ] 6.0h (mainteneur). Dessiner un gabarit Figma par sorte de composant : ossature de layers, nommage, cadre `Ring` de l'hôte plutôt qu'une pièce (D6), icônes en instances d'Icon, et taille dans un wrapper propre à l'hôte quand l'hôte a déjà beaucoup de variantes (Q-L). Un élément d'illustration (contenu d'exemple, comportement dessiné, annotation, rendu de la plateforme) suit la section 6 de la recherche. L'essai E3 est retiré par Q-L. Dépend de : 6.0f, 6.0g, 6.11.
+- [ ] 6.0j (mainteneur). Essai E2 : dessiner Tag aux valeurs de l'échelle, avec une hauteur fixe de cadre, lancer la Préparation, puis comparer une liste attendue des dimensions et de leurs liaisons au relevé après Lier et au contrat exporté, 10 minutes (R2). Tant que le lot A de P31 ne relève pas la hauteur fixe, sa liaison se compte comme un geste à la main. Dépend de : 6.0g, 6.11.
+- [ ] 6.0k (mainteneur). Essai E4 : dessiner le Button depuis le gabarit, en chronométrant le poste de la variante modèle, 30 minutes. Dépend de : 6.0h.
+- [ ] 6.0l (mainteneur). Essai E5 : préparer Tag et Button, puis créer leurs variables et publier en une seule visite au fichier des tokens, 10 minutes (D14). Dépend de : 6.0j, 6.0k.
+
+### D. Les composants de production
+
+- [ ] 6.12 Relever les usages réels des composants de l'écran dans les deux applications : props, valeurs, couples de valeurs, contenus, styles posés à la main. Écrire pour chacun une fiche courte : besoins couverts, besoins absents, variantes sans usage. Button et Alert sont relevés dans `_local/recreation-composants/USAGES-BUTTON-ALERT.md` ; il reste à lire leurs couleurs posées en `style`. Dépend de : 6.6.
+- [ ] 6.1 (mainteneur). Valider la fiche de chaque composant du pilote, Button et Alert compris : ce qui se dessine, ce qui reste au code, ce qui disparaît. La fiche courte remplace le cahier de l'étape 5 pour le pilote. Le menu du Button n'a aucun usage relevé : il sort de la première version, et Q62 ne bloque plus le pilote. Dépend de : 6.12, 6.0f, 1.8.
+- [ ] 6.2 Créer les composants de production, un par un et jusqu'au code : créer ou reconcevoir dans Figma, contrôler dans Architect, exporter dans intencial-library, reconstruire par `ucm-implementer`. Le mainteneur dessine et exporte, l'agent écrit le code. Un composant se termine avant que le suivant commence. Le temps du designer se note par composant en dix postes, conception et dessin séparés, dans `_local/recreation-composants/chronos.md` (Q50, D2, X17). Après chaque création de variables, l'action « Exporter les tokens » livre `tokens.json` au dépôt avant la reconstruction, et `ucm check` vérifie les références des contrats (R3). Dépend de : 6.1, 6.7, 6.11, 6.0g.
+  - [ ] 6.2a Icon, avec les icônes de P32 que l'écran emploie.
+  - [ ] 6.2b Button, redessiné d'après la fiche de 6.12.
+  - [ ] 6.2c Alert, redessinée d'après la fiche de 6.12. Progress se dessine à part et l'Alert le pose (Q-J), seulement si l'écran montre un chargement.
+  - [ ] 6.2d Tag, ou le composant qui le remplace en 6.6. Tooltip se dessine à part et le Tag le pose (Q-J), seulement si l'écran le montre.
+- [ ] 6.13 (attend P20). Mesurer le rendu de chaque composant de 6.2 contre son contrat, dès que son code existe, et corriger jusqu'à zéro écart. Dépend de : 6.2.
+- [ ] 6.14 (attend P9). Montrer les composants du pilote dans le Storybook généré d'intencial-library. Cette case ne retient pas la mise en production. Dépend de : 6.2.
+
+## Étape 3. Marques
+
+- [ ] 3.1 (mainteneur, attend 1.2). Poser les marques actives dans intencial-library, en trois gestes : UCM Palettes calcule et écrit les primitives de chaque marque, seul périmètre que `CONCEPT.md` lui donne ; Architect pose les alias de `brands` ; le mainteneur valide l'écart de rendu de chaque marque sur une planche (M3 de la carte, Q-I). Le fichier de P30 lie le thème écrit par le kit (M8, Q-G). Cette case se finit avant la publication du paquet (6.15). Les composants citent les tokens de `theme` : les valeurs des marques peuvent changer après leur création sans les retoucher.
+
+## Étape 6, suite. Mise en production et bilan
+
+- [ ] 6.15 (mainteneur). Choisir avec les développeurs le registre où le paquet se publie, puis publier la première version. Dépend de : 6.13, 3.1.
+- [ ] 6.16 (mainteneur). Faire remplacer les composants de l'écran retenu par un développeur, dans une demande de fusion qu'il écrit et fusionne. Le chantier lui remet la correspondance des props de cet écran et ne pousse rien dans l'application. Dépend de : 6.15, 6.9.
+- [ ] 6.17 (mainteneur). Changer la valeur d'un token dans Figma et suivre ce changement jusqu'à l'écran de l'application, sans retoucher le code d'un composant. Dépend de : 6.16.
+- [ ] 6.18 Refaire la boucle de 6.12 à 6.13 sur Input, le composant le plus employé après le Button, la fenêtre modale mise à part. Le chrono d'Input se compare à celui du Button. Dépend de : 6.13.
+- [ ] 6.0b (attend P31, mainteneur). Essai P2 de la solution révisée : sur Button et Input, dupliquer par le plugin jetable, préparer et lier par Architect après les lots A à D de P31, en chronométrant les dix postes. Le chrono décide la case 4.1 de P31. L'essai attend, dans l'ordre, la case 1.3 de P31, ses lots A à D, dont l'écriture dans l'instance (case 8.4 de P22), puis leur recette minimale dans Figma. Cet essai ne se fait que si 6.11 retient le dessin à la main. Dépend de : 6.0a, 6.11.
+- [ ] 6.4 Faire le bilan du pilote : temps par composant, écarts trouvés, gestes inutiles. Rejouer la critique de la carte (passes 3 et 5), décider quels sous-lots des étapes 2, 4, 5 et 8 gardent leur utilité, et trancher la déclinaison par script (Q30). Dépend de : 6.16, 6.17, 6.18.
 
 ## Étape 2. Relevé
 
@@ -197,10 +261,6 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
     - Fin : les six cas passent.
     - Dépend de : 2.6a. Agent : `implementeur`.
 
-## Étape 3. Marques
-
-- [ ] 3.1 (mainteneur, attend 1.2). Poser les marques actives dans intencial-library, en trois gestes : UCM Palettes calcule et écrit les primitives de chaque marque, seul périmètre que `CONCEPT.md` lui donne ; Architect pose les alias de `brands` ; le mainteneur valide l'écart de rendu de chaque marque sur une planche (M3 de la carte, Q-I). Le fichier de P30 lie le thème écrit par le kit (M8, Q-G).
-
 ## Étape 4. Banc de rendu
 
 - [ ] 4.1 Installer la v1 et la v2 en local et lancer leurs Storybook.
@@ -345,26 +405,10 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
     - Fin : les cinq cas passent.
     - Dépend de : 5.3a. Agent : `implementeur`.
 
-## Étape 6. Pilote
-
-- [x] 6.0a Plugin jetable de duplication dans `_local/` : il clone la variante dessinée en dur sur chaque combinaison retenue et la nomme, sans rien lier. Plugin local `_local/recreation-composants/dupliquer-variantes/`, 13 tests de sa logique ; jamais lancé dans Figma.
-- [ ] 6.0b (attend P31, mainteneur). Essai P2 de la solution révisée : sur Button et Input, dupliquer par le plugin jetable, préparer et lier par Architect après les lots A à D de P31, en chronométrant les dix postes. Le chrono décide la case 4.1 de P31. L'essai attend, dans l'ordre, la case 1.3 de P31, ses lots A à D, dont l'écriture dans l'instance (case 8.4 de P22), puis leur recette minimale dans Figma. Dépend de : 6.0a.
-- [ ] 6.0e Préparer la planche HTML du système dans `_local/recreation-composants/`, aux tokens du kit (feuille de `ucm tokens css`) : Button, Input, Select, Tag et Checkbox côte à côte dans leurs tailles, leurs états, leurs styles et les deux marques, avec deux ou trois options par décision encore ouverte (D13, D20). Le kit tranche déjà la grille de 4, les rayons, les 15 styles de texte, les dossiers du thème, l'anneau de 2 + 2 px et les contrastes C49 à C53. Agent.
-- [ ] 6.0f (mainteneur). Prendre les décisions de système sur la planche, dix au plus, et les écrire dans `_local/recreation-composants/SYSTEME.md` (section A.2 de `_local/recreation-composants/critiques/PROPOSITION-TOUR-5.md`). Le fichier tient aussi la table des dossiers par style et par état, d'où le mainteneur répond aux questions de la Préparation, l'axe de sélection croisé avec l'état (F2) et la table globale des traductions de props (V27, Q-D). Dépend de : 6.0e.
-- [ ] 6.0g (mainteneur). Créer à la main, avant tout dessin, les variables de `layout` et de `typography` du kit et les styles de texte tokenisés dans le fichier des tokens, en 45 minutes environ (Q-H, Q-E, M7 de la carte).
-- [ ] 6.0h (mainteneur). Dessiner un gabarit Figma par sorte de composant : ossature de layers, nommage, cadre `Ring` de l'hôte plutôt qu'une pièce (D6), icônes en instances d'Icon, et taille dans un wrapper propre à l'hôte quand l'hôte a déjà beaucoup de variantes (Q-L). Un élément d'illustration (contenu d'exemple, comportement dessiné, annotation, rendu de la plateforme) suit la section 6 de la recherche. L'essai E3 est retiré par Q-L. Dépend de : 6.0f, 6.0g.
-- [ ] 6.0i (mainteneur). Essai E1 : lancer le plugin jetable de 6.0a sur Tag, 20 minutes. Dépend de : 6.0a.
-- [ ] 6.0j (mainteneur). Essai E2 : dessiner Tag aux valeurs de l'échelle, avec une hauteur fixe de cadre, lancer la Préparation, puis comparer une liste attendue des dimensions et de leurs liaisons au relevé après Lier et au contrat exporté, 10 minutes (R2). Tant que le lot A de P31 ne relève pas la hauteur fixe, sa liaison se compte comme un geste à la main. Dépend de : 6.0g.
-- [ ] 6.0k (mainteneur). Essai E4 : dessiner le Button depuis le gabarit, en chronométrant le poste de la variante modèle, 30 minutes. Dépend de : 6.0h.
-- [ ] 6.0l (mainteneur). Essai E5 : préparer Tag et Button, puis créer leurs variables et publier en une seule visite au fichier des tokens, 10 minutes (D14). Dépend de : 6.0j, 6.0k.
-- [ ] 6.1 (mainteneur). Valider le cahier de Progress, Tooltip, Tag, Button et Alert. Dépend de : 5.2, 3.1, 6.0f, 6.0h, 1.8.
-- [ ] 6.2 (mainteneur). Reconcevoir dans Figma, des pièces vers les composés, Progress et Tooltip, dessinés comme composants à part (Q-J), puis Tag, Button et Alert, qui les posent, et les exporter dans intencial-library. Chronométrer chaque composant en dix postes, conception et dessin séparés, dans `_local/recreation-composants/chronos.md` (Q50, D2, X17). Après chaque lot de créations ou de changements d'alias, l'action « Exporter les tokens » livre `tokens.json` au dépôt avant le contrôle 5.3 et la reconstruction, et `ucm check` vérifie les références des contrats (R3). Les icônes viennent de P32, et la liaison de P31 s'essaie sur le Button. Q62 se tranche avant le dessin du menu du Button : les parties de la primitive retenue fixent la structure d'un composant à calque. L'export attend la forme du mode Composant que P23 fixe pour l'Exporter, ou une version épinglée de l'Exporter. Dépend de : 6.1, 6.0i, 6.0j, 6.0k, 6.0l.
-- [ ] 6.3 Passer le contrôle de couverture sur les trois contrats, corriger la méthode, et décider la déclinaison par script (Q30). Dépend de : 6.2, 5.3.
-- [ ] 6.4 Rejouer la critique de la carte (passes 3 et 5) et réviser le plan avant le passage en masse. Dépend de : 6.3.
-
 ## Étape 7. Passage en masse
 
-- [ ] 7.1 Relever, cahier, reconcevoir, exporter et contrôler chaque composant retenu, dans l'ordre du graphe de composition : les pièces et les dépendances avant les composés qui les posent (D8). Les variables se créent et se publient par lots de 3 à 5 composants, et chaque lot finit par l'export des tokens (D14, R3).
+- [ ] 6.3 Passer le contrôle de couverture sur les contrats du pilote, et corriger la méthode avant la masse. Dépend de : 6.2, 5.3.
+- [ ] 7.1 Relever, cahier, reconcevoir, exporter et contrôler chaque composant retenu, dans l'ordre du graphe de composition : les pièces et les dépendances avant les composés qui les posent (D8). Les variables se créent et se publient par lots de 3 à 5 composants, et chaque lot finit par l'export des tokens (D14, R3). Dépend de : 6.3, 6.4.
 
 ## Étape 8. Code et migration
 
@@ -372,7 +416,7 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
   - Objectif : préparer intencial-library, donner à `ucm-implementer` un dossier complet, et contrôler le code reconstruit. Les sous-lots tiennent C8, R1, R2, R5 à R9, X4, M9 et M10. Le code lui-même s'écrit composant par composant, avec la skill `ucm-implementer`, et chaque composant à calque attend Q62 et chaque composant à dépendance de rendu attend Q65.
   - Dépend de : 6.3.
   - [ ] 8.1a Accueil dans intencial-library (R1, R2, R6, X4).
-    - Objectif : préparer le dépôt à recevoir le premier composant. Il lui faut `tsc --noEmit` dans le job `contrats` (case 3 du plan de P18), un lanceur de tests de composants, le chargement des polices libres et des icônes, la plage de versions de React. Le sous-lot n'attend aucun contrat et peut se faire dès la fin de 5.3.
+    - Objectif : préparer le dépôt à recevoir le premier composant. Il lui faut `tsc --noEmit` dans le job `contrats` (case 3 du plan de P18), un lanceur de tests de composants, le chargement des polices libres et des icônes, la plage de versions de React. Le sous-lot n'attend aucun contrat : la case 6.7 le fait au début du pilote.
     - Fichiers, dans le repository intencial-library, sur une branche dont le mainteneur fusionne la demande de fusion : `.github/workflows/ucm.yml`, `package.json`, `package-lock.json`, `tsconfig.json`, la configuration de Vitest avec Testing Library, `src/polices.ts` (polices libres par paquets `@fontsource`, choix par marque plus tard), la déclaration de FontAwesome Pro avec le jeton lu dans une variable d'environnement.
     - Test d'abord, dans le dépôt : (1) `npm ci` puis `npx tsc --noEmit` passent ; (2) un test de fumée rend un `div` sous React 18 et sous React 19 (Q61) ; (3) le job `contrats` lance `tsc` ; (4) aucun `.npmrc` ni `.yarnrc.yml` ne contient de jeton en clair, et un test échoue sur `_authToken=` suivi d'une valeur littérale (S17) ; (5) aucune police commerciale n'est déclarée (M9) ; (6) `npx ucm check` passe encore.
     - Commandes : dans intencial-library, `npm ci`, `npx tsc --noEmit`, `npm test`, `npx ucm check`.
