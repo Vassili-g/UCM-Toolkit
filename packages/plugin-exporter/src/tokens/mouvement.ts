@@ -14,6 +14,7 @@ import { courbeDeToken } from '@ucm-kit/core/format';
 import type { CauseSansCourbe } from '@ucm-kit/core/format';
 
 import { firstVariableAlias } from 'ucm-plugin-socle/src/composant/variables';
+import { remonteeVersLaRacine } from './modesDExtension';
 
 /** Ce que la décision lit : l'index des variables exportées, et leurs collections. */
 export type GrapheDesVariables = {
@@ -55,10 +56,12 @@ export function easingsSansCourbe(graphe: GrapheDesVariables): Map<string, ModeS
     };
     for (const mode of collection.modes) juger(variable.valuesByMode[mode.modeId], mode.name);
     // Une surcharge d'extension se publie sur la même feuille : sans courbe, elle l'écarte comme un mode de la collection.
-    for (const extension of extensions) {
-      if (extension.rootVariableCollectionId !== collection.id) continue;
+    // La surcharge d'un mode que le choix écarte ne se publie pas : elle ne juge rien.
+    const siennes = extensions.filter((extension) => extension.rootVariableCollectionId === collection.id);
+    const versRacine = remonteeVersLaRacine(collection, siennes);
+    for (const extension of siennes) {
       const surcharges = extension.variableOverrides[id] ?? {};
-      for (const mode of extension.modes) juger(surcharges[mode.modeId], `${extension.name} / ${mode.name}`);
+      for (const mode of extension.modes) if (versRacine(mode.modeId) !== undefined) juger(surcharges[mode.modeId], `${extension.name} / ${mode.name}`);
     }
     if (modes.length > 0) releve.set(id, modes);
   }

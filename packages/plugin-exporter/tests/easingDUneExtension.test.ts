@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { cocherUnMode, rapprocherLeChoix } from '../src/tokens/choix';
+import { releverLesCollections } from '../src/tokens/collections';
 import { construireLesTokens } from '../src/tokens/exportTokens';
 import { collection, extension, variable } from './fichierDeVariables';
 import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
 
-function exporter(valeur: { type: string; easingFunctionSpring?: { mass: number; stiffness: number; damping: number } }, racineInvalide = false) {
+function exporter(valeur: { type: string; easingFunctionSpring?: { mass: number; stiffness: number; damping: number } }, racineInvalide = false, sansSombre = false) {
   const base = collection('mouvement', 'Mouvement', ['Clair', 'Sombre']);
   const courbe = variable(base, 'courbe', 'courbe', 'EASING', [
     { type: 'LINEAR' } as any,
@@ -13,7 +15,10 @@ function exporter(valeur: { type: string; easingFunctionSpring?: { mass: number;
   const duree = variable(base, 'duree', 'duree', 'TIMING', [0.2, 0.3]);
   const marque = extension('marque', 'Marque', base, base, { courbe: { '1': valeur as any } });
   const fichier = avecDesCles({ collections: [base, marque], variables: [courbe, duree], textStyles: [] });
-  const sortie = construireLesTokens(lectureDuFichier(fichier));
+  const lecture = lectureDuFichier(fichier);
+  const releve = releverLesCollections(lecture);
+  const choix = rapprocherLeChoix(releve, null);
+  const sortie = construireLesTokens(lecture, sansSombre ? cocherUnMode(choix, 'mouvement', 'Sombre', false, releve) : choix);
   return { arbre: JSON.parse(sortie.content), warnings: sortie.warnings,
     bloquants: [...sortie.parties.values()].filter((point) => point.severite === 'danger') };
 }
@@ -49,3 +54,9 @@ for (const [nom, valeur, cause] of [
     assert.match(diagnostic, /Marque/i);
   });
 }
+
+test('la surcharge sans courbe d’un mode décoché n’écarte pas la variable', () => {
+  const { arbre, warnings } = exporter({ type: 'HOLD' }, false, true);
+  assert.deepEqual(arbre.mouvement.courbe.$value, [0, 0, 1, 1]);
+  assert.equal(warnings.some((phrase) => phrase.includes('Sombre')), false);
+});

@@ -131,6 +131,8 @@ export type RenvoiDePiece = {
   pertes: PerteDeRenvoi[];
   /** Les valeurs que l'occurrence change sans que le contrat les publie, contour d'abord, puis modes forcés (`modesForces.ts`). */
   pertesDeValeur: PerteDeValeur[];
+  /** Les noms d'icône qui arrêtent la vue de l'occurrence : son échantillon s'arrête aux mêmes calques. */
+  nomsDIcone: ReadonlySet<string>;
   /** L'instance de l'occurrence, dont l'échantillon se lit après l'analyse de la pièce citée. */
   instance: SceneNode;
   /** Les propriétés `TEXT` posées sur l'instance et sur ses instances exposées, par identifiant d'instance puis par nom Figma. */
@@ -600,6 +602,7 @@ async function releverUneOccurrence(
     proprietes: releverLesProprietes(instance, contexte.maitres),
     pertes: pertesDesSlotsRemplis(instance, piece, remplis, chemins),
     pertesDeValeur,
+    nomsDIcone: iconNames,
     instance,
     textes: releverLesTextes(instance, contexte.maitres),
     typographie: typographie.typographyByComponent.get(racine) ?? [],

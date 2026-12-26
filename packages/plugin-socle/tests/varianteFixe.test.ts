@@ -114,3 +114,32 @@ test('seul l’axe qui porte le tag change de valeur ; deux axes possibles ne cr
   await assert.rejects(ajouterLesRegles(b.conteneur, modele('signe-size'), b.sources, () => {}), /la library des règles n’a pas de variante @fixed/);
   assert.equal(b.copies(), 0);
 });
+
+const textes = (a: any): string[] => {
+  const vus: string[] = [];
+  const parcourir = (n: any) => {
+    if (n.removed) return;
+    if (n.type === 'TEXT' && n.name === 'prop') vus.push(n.characters);
+    for (const enfant of n.children ?? []) parcourir(enfant);
+  };
+  parcourir(a.conteneur.children[1]);
+  return vus;
+};
+
+test('prop et fixed ajoutés ensemble conservent tone.doux et ajoutent les deux règles', async (t) => {
+  const a = installer(t);
+  a.poser('default', 'tone.doux');
+  const modele: any = { nom: 'Astre', sections: [
+    { tag: 'prop', elements: [{ genre: 'regle', tag: 'prop', cible: 'tone.vif' }] },
+    { tag: 'fixed', elements: [{ genre: 'regle', tag: 'fixed', cible: 'signe-size' }] },
+  ] };
+  let erreur: unknown = null;
+  try {
+    await ajouterLesRegles(a.conteneur, modele, a.sources, () => {});
+  } catch (e) { erreur = e; }
+  const restes = textes(a);
+  assert.ok(restes.includes('tone.doux'), `tone.doux perdu ; erreur : ${erreur instanceof Error ? erreur.message : erreur} ; restes : ${JSON.stringify(restes)}`);
+  assert.equal(erreur, null);
+  assert.ok(restes.includes('tone.vif'));
+  assert.ok(restes.includes('signe-size'));
+});

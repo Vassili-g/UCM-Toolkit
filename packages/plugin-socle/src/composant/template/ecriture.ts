@@ -879,13 +879,20 @@ export async function ajouterLesRegles(
     for (const manquante of manquantes.sections) {
       const enfants = (await slotFrais(conteneur, SLOT_DES_SECTIONS)).children;
       const { existante } = await placeDeLaSection(enfants, manquante.tag, sources);
-      const relus = existante >= 0 ? await relireLaSection(conteneur, existante, manquante.tag) : [];
+      // Deux tags peuvent partager un maître de section : le second complète la section que le premier prépare, sinon les deux copies remplaceraient la même.
+      const partagee = existante >= 0 ? aPreparer.find((prevue) => prevue.existante === existante) : undefined;
+      const relus = partagee ? partagee.section.elements : existante >= 0 ? await relireLaSection(conteneur, existante, manquante.tag) : [];
       const presentes = new Set(relus.flatMap((element) =>
         element.genre === 'regle' && (element.icone ?? element.cible) !== undefined ? [identiteDeRegle(element.tag, (element.icone ?? element.cible)!)] : []));
       const modeleRelu = reglesManquantes({ nom: manquantes.nom, sections: [manquante] }, presentes);
       const ajoutees = nombreDeRegles(modeleRelu);
       if (ajoutees === 0) continue;
       const section = modeleRelu.sections[0];
+      if (partagee) {
+        partagee.section = { ...partagee.section, elements: completerLaSection(relus, section).elements };
+        partagee.ajoutees += ajoutees;
+        continue;
+      }
       aPreparer.push(existante >= 0
         ? {
             section: completerLaSection(relus, section),

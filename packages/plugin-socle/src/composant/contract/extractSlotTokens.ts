@@ -144,6 +144,13 @@ function signatureDeLaPeinture(paint: PeintureLue, alias: VariableAlias | null):
   return `libre:${arrondi(r)},${arrondi(g)},${arrondi(b)}@${arrondi(paint.opacity ?? 1)}`;
 }
 
+/** Les couleurs sans variable des deux lectures, dans l'ordre ; une lecture absente ne prouve aucun écart. */
+function memesCouleursLibres(posees: readonly PeintureLue[] | undefined, attendues: readonly PeintureLue[] | undefined): boolean {
+  if (!posees || !attendues) return true;
+  const libres = (lues: readonly PeintureLue[]) => lues.filter((paint) => peint(paint) && !aliasDuPaint(paint)).map((paint) => signatureDeLaPeinture(paint, null)).join('|');
+  return libres(posees) === libres(attendues);
+}
+
 /** Les comptes du parcours qui a produit cette feuille ; vides pour une feuille construite à la main. */
 export function observationDeLaFeuille(feuille: VariantTokenLeaves): ObservationDeFeuille {
   return observations.get(feuille) ?? { libres: 0, nonLues: 0, visibles: 0 };
@@ -783,7 +790,7 @@ export async function couleursDesDependances(
             attendue.lues.map((paint, indice) => peintureDuKit(paint, champ, indice, contrepartie.id)), origines,
           ) === origines) attendue = deLOrigine;
         }
-        const differe = !memesIdentifiants(posee.aliases, attendue.aliases) || posee.libres !== attendue.libres;
+        const differe = !memesIdentifiants(posee.aliases, attendue.aliases) || posee.libres !== attendue.libres || !memesCouleursLibres(posee.lues, attendue.lues);
         // Le relevé garde chaque peinture lue du calque, changée ou non : le jugement des pièces les compare à celles de chaque occurrence.
         if (posee.lues) {
           lus.add(`${noeud.id}|${champ}`);

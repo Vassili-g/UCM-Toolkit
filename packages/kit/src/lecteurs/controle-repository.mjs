@@ -835,6 +835,8 @@ function listeDeProps(props) {
  * état du code.
  */
 function etatDuCodeDansLeTerminal(jugement) {
+  // Un contrat invalide arrête le jugement avant le code : ses écarts ne sont pas dits, et « conforme » serait faux.
+  if (jugement.etat === "contrat-invalide") return "code non jugé tant que le contrat est invalide";
   const retardDuCode = jugement.ecartsEnRetardSurLesTokens.length > 0;
   const etat = ["ecart", "code-non-verifie", "en-retard-sur-son-contrat", "en-retard-sur-les-tokens", "deroge-a-valider"]
     .find((candidat) => jugement.constats.includes(candidat) && (candidat !== "en-retard-sur-les-tokens" || retardDuCode));

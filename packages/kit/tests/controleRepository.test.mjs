@@ -248,7 +248,9 @@ test("une collection `usage` ne se juge plus : un usage posé sur un autre suppo
     usage: { neutral: { solid: { default: { $type: "color", $value: "{theme.neutral.900}" } } } },
     components: { widget: { texte: { $type: "color", $value: "{usage.neutral.solid.default}" } } },
   };
-  const { bloquant, rapport, terminal } = verdict({ composants: { Widget: { contrat: document, tsx: TSX } }, tokens });
+  const { bloquant, rapport, terminal } = verdict({
+    composants: { Widget: { contrat: document, tsx: TSX } }, tokens, adaptateur: adaptateurDeParite({}),
+  });
 
   assert.equal(bloquant, false);
   assert.doesNotMatch(rapport, /table des emplois/);
@@ -1153,11 +1155,16 @@ test("un mode qui cite un autre type sous un text style bloque, et le rapport no
       },
     },
   };
-  const { bloquant, rapport } = verdict({ composants: { Widget: { contrat: document, tsx: TSX } }, tokens });
+  const { bloquant, rapport, terminal } = verdict({
+    composants: { Widget: { contrat: document, tsx: TSX } }, tokens, adaptateur: adaptateurDeParite({}),
+  });
 
   assert.equal(bloquant, true);
   assert.match(rapport, /dont la feuille `typo\.ligne` cite un token de type `number` dans le mode `dense`\. Type attendu/);
   assert.match(rapport, /Un designer doit lier dans Figma une variable du même type/);
+  const fil = terminal.map(({ texte }) => texte).join("\n");
+  assert.match(fil, /✗ Widget\.contract\.json : .*code non jugé tant que le contrat est invalide/);
+  assert.doesNotMatch(fil, /code conforme/);
 
   tokens.typo.ligne.$extensions = {
     "com.ucm.modes": { confort: "{typo.base}" },

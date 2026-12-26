@@ -148,11 +148,11 @@ async function poserUn(renvoi: RenvoiDePiece, proprietaire: Analyse, source: Ana
   const base = cite ? await baseDe(renvoi.variant, contexte) : null;
   if (!cite || !base) return;
 
-  const { mainByInstanceId, swapDefaults, propertySurfaces, extracted } = source.pourLaPublication;
+  const { mainByInstanceId, swapDefaults, propertySurfaces } = source.pourLaPublication;
   const occurrence = await calculerParTranches(extractVariantSampleParEtapes(
     { component: renvoi.instance as InstanceNode, paths: renvoi.chemins },
     undefined,
-    extracted.targetedLayers,
+    renvoi.nomsDIcone,
     avecLeContenuCoupe(sansLArretDe(arretDe(source, contexte), renvoi.nodeId), new Map(renvoi.pertes.map(({ nodeId, slot }) => [nodeId, slot]))),
     mainByInstanceId,
     swapDefaults,

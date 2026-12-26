@@ -45,6 +45,7 @@ import { cheminDeReference, entreeAliasOpacite, indexerTokensDtcg, refusDesNomsC
 import { famillesDeTokens } from './familles';
 import type { LiaisonsDeTextStyles } from './familles';
 import { graissesNumeriques } from './graisses';
+import { remonteeVersLaRacine } from './modesDExtension';
 import { easingsSansCourbe } from './mouvement';
 import { rangerLeChoix, stylesChoisis } from './choix';
 import type { EtatDuChoix } from './choix';
@@ -1088,20 +1089,8 @@ function extensionsDeLaCollection(
   }
   if (ecartees) return [];
 
-  // Un mode d'extension désigne le mode de sa parente, qui peut être lui-même un
-  // mode d'extension : la remontée s'arrête au mode de la collection racine.
-  const parentDuMode = new Map<string, string>();
-  for (const collection of etendues) for (const mode of collection.modes) parentDuMode.set(mode.modeId, mode.parentModeId);
   const nomRacine = new Map(racine.modes.map((mode) => [mode.modeId, normalizeName(mode.name)]));
-  const versRacine = (modeId: string): string | undefined => {
-    const vus = new Set<string>();
-    let courant = modeId;
-    while (!nomRacine.has(courant) && parentDuMode.has(courant) && !vus.has(courant)) {
-      vus.add(courant);
-      courant = parentDuMode.get(courant) as string;
-    }
-    return nomRacine.get(courant);
-  };
+  const versRacine = remonteeVersLaRacine(racine, etendues);
 
   return etendues.map((collection) => ({
     nom: nomDExtension(collection),
@@ -1110,7 +1099,7 @@ function extensionsDeLaCollection(
       : nomDExtension(parId.get(collection.parentVariableCollectionId) as ExtendedVariableCollection),
     collection,
     modeRacine: new Map(collection.modes.flatMap((mode) => {
-      const nom = versRacine(mode.modeId);
+      const nom = nomRacine.get(versRacine(mode.modeId) ?? '');
       return nom === undefined ? [] : [[mode.modeId, nom] as [string, string]];
     })),
   }));
@@ -2274,7 +2263,8 @@ function constaterLesValeursAbsentes(
     const modes = new Set<string>();
     const parMode = feuille.$extensions?.[EXTENSION_MODES_TOKENS] as Record<string, unknown> | undefined;
     if (parMode) Object.entries(parMode).forEach(([nom, valeur]) => { if (valeur === null) modes.add(nomFigma(nom)); });
-    else if (feuille.$value === null) modes.add(collection.modes.find((mode) => mode.modeId === collection.defaultModeId)?.name ?? '');
+    // Deux modes au même nom normalisé ne gardent que le premier dans la table : `$value` peut manquer sans qu'elle le dise.
+    if (feuille.$value === null) modes.add(collection.modes.find((mode) => mode.modeId === collection.defaultModeId)?.name ?? '');
     for (const [extension, valeurs] of Object.entries((feuille.$extensions?.[EXTENSION_SURCHARGES_TOKENS] ?? {}) as Record<string, Record<string, unknown>>)) {
       Object.entries(valeurs).forEach(([nom, valeur]) => { if (valeur === null) modes.add(`${extension}, ${nomFigma(nom)}`); });
     }
