@@ -514,7 +514,7 @@ Hors UCM, sans réglage. Une collection à plusieurs modes a des alias vers une 
 
 ### Contraste perdu par une correction d'alias
 
-Hors UCM, chaque correction de couleur d'alias qui change le rendu est comparée aux autres couleurs opaques du même dossier, dans chaque mode, avant puis avec toutes les corrections de la même carte (`lisibilite.ts`). Une paire à 4,5 ou plus avant et à moins de 3 après marque la ligne (fait `contrastes`) : la ligne cite la pire paire, arrive décochée, et « Tout cocher », de la carte comme de l'écran, la laisse décochée.
+Hors UCM, chaque correction de couleur d'alias qui change le rendu est comparée aux autres couleurs opaques du même dossier, dans chaque mode, avant puis avec toutes les corrections de la même carte (`lisibilite.ts`). Une paire à 4,5 ou plus avant et à moins de 3 après marque la ligne (fait `contrastes`) : la ligne cite la pire paire, arrive décochée, et « Tout cocher », de la carte comme de l'écran, la laisse décochée. Une ligne déjà cochée se décoche quand une relecture la marque pour la première fois.
 
 ### Jeux de styles et textes des variables (C63, genres `style-hors-du-jeu` et `texte-avec-espace`)
 

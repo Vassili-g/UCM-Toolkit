@@ -15,6 +15,7 @@ export type OmbreNonDessinee = 'autour-des-enfants' | 'absente' | 'sans-spread';
 
 const CADRES: ReadonlySet<string> = new Set(['FRAME', 'COMPONENT', 'INSTANCE']);
 const DEMI_PIXEL = 0.5;
+const COINS = ['topLeftRadius', 'topRightRadius', 'bottomRightRadius', 'bottomLeftRadius'] as const;
 
 /** Vrai ou faux quand le champ se lit ; `null` sinon. Un cadre de Figma porte toujours les deux champs : leur absence ne prouve rien. */
 function peintUn(node: SceneNode, champ: 'fills' | 'strokes'): boolean | null {
@@ -28,8 +29,11 @@ function unEnfantPrendLaPlaceDuCadre(node: SceneNode, enfants: readonly SceneNod
     const [a, b] = [champDuNoeud(node, champ), champDuNoeud(enfant, champ)];
     return typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= marge;
   };
+  // Des coins différents rendent `cornerRadius` à `figma.mixed` : le même contour se lit alors coin par coin.
+  const memesCoins = (enfant: SceneNode): boolean => memes(enfant, 'cornerRadius', 0)
+    || COINS.every((coin) => memes(enfant, coin, 0));
   return enfants.some((enfant) => peintUn(enfant, 'fills') === true
-    && memes(enfant, 'width', DEMI_PIXEL) && memes(enfant, 'height', DEMI_PIXEL) && memes(enfant, 'cornerRadius', 0));
+    && memes(enfant, 'width', DEMI_PIXEL) && memes(enfant, 'height', DEMI_PIXEL) && memesCoins(enfant));
 }
 
 /** Ce que Figma ne dessine pas de l'ombre de ce calque ; `null` quand il la dessine, ou que rien ne le dit. */

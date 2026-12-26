@@ -130,6 +130,25 @@ function estAttributDeMode(valeur: unknown): boolean {
 }
 
 /**
+ * Un repli dont chaque chaîne CSS se ferme et qui ne finit pas sur une barre
+ * inverse : une chaîne ouverte avale le `;` jusqu'à la fin de ligne, une barre
+ * inverse finale l'échappe, et la déclaration suivante y passe sans message.
+ */
+function repliFerme(valeur: string): boolean {
+  let guillemet: string | null = null;
+  for (let i = 0; i < valeur.length; i++) {
+    const c = valeur[i];
+    if (c === '\\') {
+      i++;
+      if (i >= valeur.length) return false;
+    } else if (guillemet !== null) {
+      if (c === guillemet) guillemet = null;
+    } else if (c === '"' || c === "'") guillemet = c;
+  }
+  return guillemet === null;
+}
+
+/**
  * Les champs absents ou mal formés d'une configuration.
  *
  * Même forme de réponse que `champsInvalidesDuContrat` (une liste de chemins,
@@ -172,7 +191,8 @@ export function champsInvalidesDeLaConfiguration(configuration: unknown): string
     if (!estObjet(css)) invalides.push('css');
     else if (
       declare(css, 'fontFamilyFallback')
-      && (!estTexteNonVide(css.fontFamilyFallback) || /[;{}\r\n]|\/\*/.test(css.fontFamilyFallback as string))
+      && (!estTexteNonVide(css.fontFamilyFallback) || /[;{}\r\n]|\/\*/.test(css.fontFamilyFallback as string)
+        || !repliFerme(css.fontFamilyFallback as string))
     ) {
       invalides.push('css.fontFamilyFallback');
     }

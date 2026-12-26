@@ -251,3 +251,48 @@ test("un alias non résolu est une limite, distincte d'un écart", () => {
   ]);
   assert.equal(ecarts.typesIncorrects.some(({ prop }) => /inconnu/i.test(prop)), false);
 });
+
+/** Écrit un fichier `<nom>.tsx` éphémère dans le paquet, dont les types se résolvent, et rend son relevé. */
+function releveDuCode(nom, lignes) {
+  const dossier = mkdtempSync(join(racinePaquet, "tests", "tmp-parite-"));
+  try {
+    const fichier = join(dossier, `${nom}.tsx`);
+    writeFileSync(join(dossier, "Button.tsx"), "export function Button() { return <button />; }");
+    writeFileSync(fichier, lignes.join("\n"));
+    return lireApiPublique([fichier], racinePaquet, new Map([[fichier, nom]])).get(fichier);
+  } finally {
+    rmSync(dossier, { recursive: true, force: true });
+  }
+}
+
+test("des props passées entières à un hook ne sont pas déclarées sans effet", () => {
+  const releve = releveDuCode("Alert", [
+    'function useAlertStyles(p: AlertProps): string { return p.type + " " + p.variant; }',
+    'export interface AlertProps { type: "info" | "error"; variant: "filled" | "outlined"; title?: string }',
+    "export function Alert(props: AlertProps) {",
+    "  const cls = useAlertStyles(props);",
+    "  return <div className={cls}>{props.title && <b />}</div>;",
+    "}",
+  ]);
+  const props = { type: { type: "enum", values: ["info", "error"] }, variant: { type: "enum", values: ["filled", "outlined"] } };
+  assert.deepEqual(ecartsDeParite({ name: "Alert", props }, releve, "AlertProps").enumsSansEffet, []);
+});
+
+test("une prop nommée comme un membre d'Object.prototype manque si l'interface ne la déclare pas", () => {
+  const releve = releveDuCode("Prototype", ["export interface PrototypeProps {}", "export function Prototype(_props: PrototypeProps) { return <div />; }"]);
+  const props = { toString: { type: "string" }, constructor: { type: "boolean" }, libelle: { type: "string" } };
+  assert.deepEqual(ecartsDeParite({ name: "Prototype", props }, releve, "PrototypeProps").manquantes, ["constructor", "libelle", "toString"]);
+});
+
+for (const alias of ["Étiquette", "_Button"]) {
+  test(`un import de Button renommé ${alias} compte comme une occurrence de Button`, () => {
+    const releve = releveDuCode("Hote", [
+      `import { Button as ${alias} } from "./Button";`,
+      "export interface HoteProps {}",
+      `export function Hote(_props: HoteProps) { return <${alias} />; }`,
+    ]);
+    assert.equal(releve.composants.get("Button"), 1);
+    const contratHote = { name: "Hote", props: {}, composes: [{ component: "Button" }] };
+    assert.deepEqual(ecartsDeParite(contratHote, releve, "HoteProps").compositionsIncorrectes, []);
+  });
+}

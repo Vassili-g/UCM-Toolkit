@@ -182,14 +182,15 @@ async function poserLesModesDesVariantes(
   const montrees = matrix.variants;
   if (montrees.length === 0) return;
   const arret = avecArretAuxPieces(composed);
-  const candidats = montrees.map(({ component }) => component as unknown as SceneNode);
   const canal: string[] = [];
   for (const { component } of montrees) {
     const base = component as unknown as SceneNode;
     for (const noeud of getAllNodes(base, [], arret)) {
       await respirerSiBesoin();
       if (modesForcesDe(noeud).length === 0 || composed.piecesInternes?.has(noeud.id)) continue;
-      if (!await modeEfficace(noeud, base, candidats, collectionDe)) continue;
+      // Le mode d'un calque de variante ne vaut que pour cette variante : seule une variable liée sous lui le rend efficace.
+      // L'extension aux variantes atteintes reste propre à l'occurrence (§2.12, étape 6).
+      if (!await modeEfficace(noeud, base, [], collectionDe)) continue;
       pousserLocalise(canal, 'Layer', noeud, {
         famille: 'variables',
         propriete: 'explicitVariableModes',

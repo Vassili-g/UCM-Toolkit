@@ -77,7 +77,7 @@ export const AIDES_A_MARQUER: Readonly<Partial<Record<RuleTag, CalqueDuKitDeRegl
  * ne désignent pas deux composants ou propriétés distincts pour une règle d'usage.
  */
 export function nomCompacte(nom: string): string {
-  return nom.replace(/#\d+:\d+/g, '').replace(/[\s_-]+/g, '').toLowerCase();
+  return nom.normalize('NFC').replace(/#\d+:\d+/g, '').replace(/[\s_-]+/g, '').toLowerCase();
 }
 
 /** Les noms compactés des maîtres, dérivés de `MAITRES_DU_KIT_DE_REGLES`. */

@@ -183,6 +183,15 @@ function propsConsommees(fonction, nomsProps, verificateur) {
     ) {
       for (const nom of nomsProps) consommees.add(nom);
     } else if (
+      (ts.isCallExpression(noeud) || ts.isNewExpression(noeud))
+      && noeud.expression.kind !== ts.SyntaxKind.SuperKeyword
+      && (noeud.arguments ?? []).some(estLeParametre)
+    ) {
+      // Des props passées entières à une fonction ou un hook : l'adaptateur ne
+      // suit pas cet usage, il ne peut donc accuser aucune prop d'être sans effet.
+      // `super(props)` est obligatoire dans une classe et n'en lit aucune.
+      for (const nom of nomsProps) consommees.add(nom);
+    } else if (
       ts.isVariableDeclaration(noeud)
       && ts.isObjectBindingPattern(noeud.name)
       && noeud.initializer
@@ -257,7 +266,8 @@ function composantsRendus(fonction, verificateur, nomsDePieces = new Set(), piec
   };
 
   const releverBalise = (balise) => {
-    if (!ts.isIdentifier(balise) || !/^[A-Z]/.test(balise.text)) return new Map();
+    // Même règle que TypeScript : une balise est intrinsèque si elle commence par a-z ou contient un tiret.
+    if (!ts.isIdentifier(balise) || /^[a-z]/.test(balise.text) || balise.text.includes("-")) return new Map();
     const symbole = verificateur.getSymbolAtLocation(balise);
     const alias = Boolean(symbole && symbole.flags & ts.SymbolFlags.Alias);
     const cible = alias ? verificateur.getAliasedSymbol(symbole) : symbole;
@@ -584,11 +594,11 @@ function comparerLesProps(proprietes, props, prefixe = "") {
   const manquantes = declarees
     .filter(([, prop]) => prop?.type !== "enum" || prop.values?.length !== 1)
     .map(([nom]) => nom)
-    .filter((nom) => !(nom in props))
+    .filter((nom) => !Object.hasOwn(props, nom))
     .sort()
     .map((nom) => `${prefixe}${nom}`);
   const verdictsDeType = declarees.flatMap(([nom, prop]) => {
-    if (!(nom in props)) return [];
+    if (!Object.hasOwn(props, nom)) return [];
     const verdict = verdictDeType(prop, props[nom]);
     return verdict ? [{ verdict, prop: `${prefixe}${nom}`, attendu: prop.type, recu: props[nom].typescript }] : [];
   });
@@ -603,7 +613,7 @@ function comparerLesProps(proprietes, props, prefixe = "") {
     .sort(parProp);
   const booleensNonUtilises = declarees
     .filter(([nom, prop]) => (
-      nom in props
+      Object.hasOwn(props, nom)
       && prop?.type === "boolean"
       && props[nom].type === "boolean"
       && props[nom].utilisee !== true
@@ -611,7 +621,7 @@ function comparerLesProps(proprietes, props, prefixe = "") {
     .map(([nom]) => `${prefixe}${nom}`)
     .sort();
   const enums = declarees.filter(([nom, prop]) => (
-    nom in props && prop?.type === "enum" && Array.isArray(prop.values)
+    Object.hasOwn(props, nom) && prop?.type === "enum" && Array.isArray(prop.values)
   ));
   const facultativesSansDefaut = enums
     .filter(([nom, prop]) => axeSansDefaut(prop) && props[nom].facultative === true)

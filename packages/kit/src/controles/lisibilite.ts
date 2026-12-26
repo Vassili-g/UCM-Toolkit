@@ -8,7 +8,7 @@
  */
 import { contraste, contrasteTronque } from '../emplois/contraste.js';
 import { PROFONDEUR_D_ALIAS, versOctet, versRgb8 } from '../emplois/couleur.js';
-import { collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type ValeurDeMode, type VariableDuCatalogue } from './catalogue.js';
+import { collectionParCle, fractionDeLOpacite, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type ValeurDeMode, type VariableDuCatalogue } from './catalogue.js';
 import { regrouperLesCartesDAlias } from './cartesDAlias.js';
 import type { Constat, Correction } from './constat.js';
 import { modeDuDossier } from './modeDuDossier.js';
@@ -52,7 +52,7 @@ function couleurResolue(catalogue: CatalogueDeReference, variable: VariableDuCat
   const entree: ValeurDeMode | undefined = cibleEcrite === undefined ? lue
     : { alias: cibleEcrite, ...(lue && 'alias' in lue && lue.opacite ? { opacite: lue.opacite } : {}) };
   if (!entree) return undefined;
-  const opacite = entree.opacite === undefined ? 1 : 'fraction' in entree.opacite ? entree.opacite.fraction : undefined;
+  const opacite = entree.opacite === undefined ? 1 : fractionDeLOpacite(catalogue, entree.opacite, (autre) => contexte.get(autre.cle) ?? autre.modeParDefaut) ?? undefined;
   if (opacite === undefined) return undefined;
   if ('valeur' in entree) return lireUneCouleur(entree.valeur, opacite);
   const cible = variableParCle(catalogue, entree.alias);

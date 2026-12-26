@@ -7,7 +7,7 @@
  * par défaut dans Figma ne produit rien. Les fonctions sont pures : elles ne
  * lisent qu'un objet Figma.
  */
-import { estStyleItalique } from '@ucm-kit/core/format';
+import { casseEnCss, estStyleItalique } from '@ucm-kit/core/format';
 import type { TextStyleLiterals, TextStyleUse } from '@ucm-kit/core/format';
 
 type Litteral<Champ extends keyof TextStyleLiterals> = NonNullable<TextStyleLiterals[Champ]>;
@@ -21,20 +21,6 @@ export type CalqueTexte = TextNode | TextPathNode;
 export function estUnCalqueTexte(node: SceneNode): node is CalqueTexte {
   return node.type === 'TEXT' || node.type === 'TEXT_PATH';
 }
-
-const TEXT_TRANSFORM_PAR_TEXT_CASE: Partial<Record<TextCase, Litteral<'textTransform'>>> = {
-  UPPER: 'uppercase',
-  LOWER: 'lowercase',
-  TITLE: 'capitalize',
-};
-
-// `SMALL_CAPS` rend des petites capitales. `text-transform: uppercase` rendrait
-// des capitales de taille normale : ces deux valeurs de `textCase` vont donc
-// dans `font-variant-caps`.
-const FONT_VARIANT_CAPS_PAR_TEXT_CASE: Partial<Record<TextCase, Litteral<'fontVariantCaps'>>> = {
-  SMALL_CAPS: 'small-caps',
-  SMALL_CAPS_FORCED: 'all-small-caps',
-};
 
 const TEXT_DECORATION_LINE_PAR_TEXT_DECORATION: Partial<Record<
   TextDecoration,
@@ -92,11 +78,7 @@ export function litterauxDuStyle(
   style: TextStyle,
   fontWeightCiteFontStyle: boolean,
 ): TextStyleLiterals {
-  const literals: TextStyleLiterals = {};
-  const textTransform = TEXT_TRANSFORM_PAR_TEXT_CASE[style.textCase];
-  if (textTransform) literals.textTransform = textTransform;
-  const fontVariantCaps = FONT_VARIANT_CAPS_PAR_TEXT_CASE[style.textCase];
-  if (fontVariantCaps) literals.fontVariantCaps = fontVariantCaps;
+  const literals: TextStyleLiterals = casseEnCss(style.textCase);
   const textDecorationLine = TEXT_DECORATION_LINE_PAR_TEXT_DECORATION[style.textDecoration];
   if (textDecorationLine) literals.textDecorationLine = textDecorationLine;
   if (!fontWeightCiteFontStyle && estStyleItalique(style.fontName?.style)) {

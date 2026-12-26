@@ -1779,3 +1779,18 @@ test("V-30b : les valeurs non jugées se disent par genre, avec un exemple et l'
   assert.match(sortie, /1 nom de variable CSS construit par le code\. Exemple : `var\(--` dans `src\/components\/Widget\/Widget\.tsx` ligne 4\. Écrivez le nom en entier/);
   assert.match(sortie, /ucm aides resolution-token/);
 });
+
+test("version non lue avec une composition : aucune erreur de graphe ne s'ajoute au verdict de version", () => {
+  const compose = (version) => {
+    const document = { ...contrat(), composes: [{ component: "Autre", figmaLayer: "x" }] };
+    if (version) document.meta.contractVersion = version;
+    return verdict({ composants: { Widget: { contrat: document, tsx: TSX } } });
+  };
+  assert.match(compose().rapport, /contrat invalide/, "témoin : la version lue porte l'erreur de graphe");
+  for (const version of ["99.0", "1.0"]) {
+    const { bloquant, rapport } = compose(version);
+    assert.equal(bloquant, true);
+    assert.match(rapport, /^## ❌ 1 contrat dans une version que ce repository ne lit pas$/m);
+    assert.doesNotMatch(rapport, /contrat invalide|composition du contrat est incohérente/i);
+  }
+});

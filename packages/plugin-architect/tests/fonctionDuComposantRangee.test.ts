@@ -276,3 +276,17 @@ test('une entrée de forme future ne se remplace pas, mais se retire', async () 
   reinitialiserLAnalyse();
   assert.equal(b.donnees.get(CLE_COLLECTIONS), '');
 });
+
+test('un composant autonome sans propriété VARIANT reçoit la fonction à configurer', async () => {
+  reinitialiserLAnalyse();
+  const b = banc();
+  const autonome = {
+    version: 1, jeu: { cle: 'bouton', id: 'bouton', nom: 'Bouton' }, proprietes: [],
+    variants: [{ id: 'bouton', nom: 'Bouton', valeurs: {}, layers: [layer('a1', 'Bouton', null), layer('a2', 'contour', 'a1')], modesEffectifs: {} }],
+  } as unknown as ReleveDeComposant;
+  const identite = commencerUneAnalyse('bouton', [], b.contexte); retenirLesCorrections(identite, [], autonome);
+  await traiter({ type: 'lire-configuration' }, b.contexte);
+  assert.equal(b.derniere().composant?.nom, 'Bouton');
+  assert.deepEqual(b.derniere().fonction?.proprietes, []);
+  reinitialiserLAnalyse();
+});

@@ -211,3 +211,19 @@ test('les modes croisés se réunissent par dossier', () => {
   const croise = (nom: string) => constatDeCarte(nom, { genre: 'mode-croise', collection: 'Ambiance', cibles: 'Teintes', variable: nom });
   assert.deepEqual(reunis(['bloc/a', 'bloc/b', 'menu/a'].map(croise)), [['bloc/a', 'bloc/b'], ['menu/a']]);
 });
+
+test('une opacité aliasée vers 100 % se compare comme une opacité écrite à 1', () => {
+  const contrastes = (opacite: { fraction: number } | { alias: string }) => {
+    const fichier = fichierDeContraste(false);
+    const avecOpacite = catalogue([...fichier.collections, collection('Opa')] as ReturnType<typeof collection>[], [
+      variable('Opa', 'plein', { m: valeur(100) }),
+      ...fichier.variables.map((entree) => entree.nom === 'nuit/bouton/texte'
+        ? variable('Teinte', entree.nom, { m: { alias: 'Teinte/jour/ton/craie', opacite } as ValeurDeMode }, 'COLOR') : entree),
+    ]);
+    const constats = aliasEntreGroupes(avecOpacite);
+    signalerLesContrastes(avecOpacite, constats);
+    return constats.flatMap((constat) => Object.values(lireLesContrastes(constat)));
+  };
+  assert.deepEqual(contrastes({ fraction: 1 }), [{ cle: 'Teinte/nuit/bouton/fond', avant: 21, apres: 1, mode: 'm' }]);
+  assert.deepEqual(contrastes({ alias: 'Opa/plein' }), contrastes({ fraction: 1 }));
+});

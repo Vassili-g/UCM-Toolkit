@@ -230,6 +230,8 @@ async function loadTextStyle(
       tokens[contractField] = toRef(token);
       continue;
     }
+    // Une variable reliée mais introuvable a déjà son message, écrit par le résolveur (comme `traduire` dans effectStyles.ts).
+    if (figmaFields.some((field) => firstVariableAlias(style.boundVariables?.[field]))) continue;
     const champDuKit = CHAMPS_DES_STYLES.texte.find(({ liaisons }) => liaisons.some(liaison => figmaFields.some(champ => champ === liaison)));
     if (!champDuKit || champsEnDurDuStyle('texte', { [champDuKit.champ]: valeurDuChamp(champDuKit.champ) }, []).length === 0) continue;
     pousserSansNode(warnings, `Style de texte « ${style.name} »`, {

@@ -94,7 +94,7 @@ export {
   sansAccent,
   tokenCssVariable,
 } from './names.js';
-export { chasseDuStyle, estStyleItalique, nomsDeGraisseConnus, poidsDeGraisse } from './typography.js';
+export { casseEnCss, chasseDuStyle, estStyleItalique, nomsDeGraisseConnus, poidsDeGraisse } from './typography.js';
 export {
   identifiantsDeRoles,
   kindDeNature,

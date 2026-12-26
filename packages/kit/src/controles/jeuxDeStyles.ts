@@ -106,7 +106,7 @@ export function jeuxDeStyles(styles: readonly StyleLocalLu[]): JeuDeStyles[] {
       jeu.dossiers.push(segments[rang]);
       jeu.styles.push(style);
     }
-    const jeux = [...parCle].filter(([, jeu]) => jeu.styles.length >= 2).map(([nom, jeu]): JeuDeStyles => ({ nom, rang, dossiers: jeu.dossiers, styles: jeu.styles }));
+    const jeux = [...parCle].filter(([, jeu]) => new Set(jeu.dossiers).size >= 2).map(([nom, jeu]): JeuDeStyles => ({ nom, rang, dossiers: jeu.dossiers, styles: jeu.styles }));
     const couvre = jeux.reduce((somme, jeu) => somme + jeu.styles.length, 0);
     if (couvre > couverture) { retenus = jeux; couverture = couvre; }
   }

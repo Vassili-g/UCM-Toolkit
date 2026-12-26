@@ -16,8 +16,8 @@ poserLeDom();
 
 const NOMS: Noms = { nom: () => null, cle: () => null };
 
-/** Deux variables d'une même règle, dont la correction de la première fait perdre un contraste. */
-function aliasAvertis(): Constat[] {
+/** Deux variables d'une même règle, dont la correction de la première fait perdre un contraste, sauf si `avertir` est faux. */
+function aliasAvertis(avertir = true): Constat[] {
   return ['titre', 'texte'].map((nom, rang): Constat => {
     const id = `C63:${nom}:alias-attendu`;
     const correction: Correction = {
@@ -28,7 +28,7 @@ function aliasAvertis(): Constat[] {
       id, code: 'C63', type: 'corriger', famille: 'liaisons', variants: [], layers: [], corrections: [correction],
       faits: {
         genre: 'alias-attendu', collection: 'Ambiance', sorte: 'couleur', cibles: 'Couleurs', variable: `bloc/${nom}`, cle: nom, modes: 'clair', modesAilleurs: '', renduIdentique: 'oui',
-        ...(rang === 0 ? { contrastes: JSON.stringify({ [correction.id]: { cle: 'fond', avant: 14, apres: 1.2, mode: 'clair' } }) } : {}),
+        ...(avertir && rang === 0 ? { contrastes: JSON.stringify({ [correction.id]: { cle: 'fond', avant: 14, apres: 1.2, mode: 'clair' } }) } : {}),
       },
     };
   });
@@ -51,6 +51,15 @@ test('la ligne qui fait perdre un contraste le dit et arrive décochée, sa vois
   assert.doesNotMatch(aplatirLesMorceaux(carte.encart.lignes[1].apres), /Le contraste/);
   const { rendu } = monter(constats);
   assert.deepEqual(rendu.idsCoches(), [constats[1].corrections![0].id]);
+});
+
+test('une ligne cochée par défaut se décoche quand une relecture l’avertit d’un contraste perdu', () => {
+  const { rendu } = monter(aliasAvertis(false));
+  const [titre, texte] = aliasAvertis().map((constat) => constat.corrections![0].id);
+  assert.deepEqual(rendu.idsCoches(), [titre, texte]);
+  const constats = aliasAvertis();
+  rendu.poser(lireLesCorrections(constats.flatMap((constat) => constat.corrections!), NOMS, constats, true));
+  assert.deepEqual(rendu.idsCoches(), [texte]);
 });
 
 test('« Tout cocher », de l’écran et de la carte, laisse la ligne avertie décochée ; le designer la coche à la main', () => {

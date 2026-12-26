@@ -2,8 +2,10 @@
  * Traduit le style de police Figma (`fontName.style`, « SemiBold », « Bold
  * Italic ») en valeurs CSS, au niveau du format pour que toutes les cibles
  * partagent la table. La comparaison ignore casse et séparateurs. Un nom
- * inconnu n'est pas fautif : `poidsDeGraisse` rend `null`.
+ * inconnu n'est pas fautif : `poidsDeGraisse` rend `null`. La casse du texte
+ * (`textCase`) se traduit ici pour la même raison.
  */
+import type { TextStyleLiterals } from './types.js';
 
 /** Noms de graisse connus → poids CSS, clés déjà normalisées. */
 const POIDS_PAR_NOM: Readonly<Record<string, number>> = {
@@ -105,6 +107,24 @@ export function estStyleItalique(nom: unknown): boolean {
   if (typeof nom !== 'string') return false;
   const cle = cleDeGraisse(nom);
   return MOTS_ITALIQUES.some((mot) => cle.includes(mot));
+}
+
+const TEXT_TRANSFORM_PAR_CASSE: ReadonlyMap<unknown, NonNullable<TextStyleLiterals['textTransform']>> = new Map([
+  ['UPPER', 'uppercase'], ['LOWER', 'lowercase'], ['TITLE', 'capitalize'],
+] as const);
+
+// `SMALL_CAPS` rend des petites capitales. `text-transform: uppercase` rendrait
+// des capitales de taille normale : ces deux valeurs de `textCase` vont donc
+// dans `font-variant-caps`.
+const FONT_VARIANT_CAPS_PAR_CASSE: ReadonlyMap<unknown, NonNullable<TextStyleLiterals['fontVariantCaps']>> = new Map([
+  ['SMALL_CAPS', 'small-caps'], ['SMALL_CAPS_FORCED', 'all-small-caps'],
+] as const);
+
+/** Les propriétés CSS d'un `textCase` Figma. Une casse sans équivalent, `ORIGINAL` ou un mot inconnu, n'en rend aucune. */
+export function casseEnCss(textCase: unknown): Pick<TextStyleLiterals, 'textTransform' | 'fontVariantCaps'> {
+  const textTransform = TEXT_TRANSFORM_PAR_CASSE.get(textCase);
+  const fontVariantCaps = FONT_VARIANT_CAPS_PAR_CASSE.get(textCase);
+  return { ...(textTransform && { textTransform }), ...(fontVariantCaps && { fontVariantCaps }) };
 }
 
 /** Les noms de graisse que cette table sait traduire, forme normalisée. */

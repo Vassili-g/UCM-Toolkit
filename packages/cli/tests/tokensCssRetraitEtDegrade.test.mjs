@@ -74,3 +74,10 @@ test("un style composé mal formé est refusé, sans exception et sans NaN dans 
   }
   assert.match(feuilleDesTokens(texte({ textCase: "__proto__" })).css, /text-transform: none;/);
 });
+
+test("chaque sorte de petites capitales garde la sienne dans la feuille", () => {
+  const capitales = (textCase) => feuilleDesTokens(texte({ textCase })).css.match(/font-variant-caps: ([^;]+);/)?.[1];
+  assert.equal(capitales("SMALL_CAPS"), "small-caps");
+  assert.equal(capitales("SMALL_CAPS_FORCED"), "all-small-caps");
+  assert.equal(capitales("UPPER"), undefined);
+});

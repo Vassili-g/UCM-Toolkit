@@ -45,7 +45,7 @@ export function unEnfantDeborde(n: Calque): boolean {
   return enfantsVisibles(n).some((enfant) => {
     const { width, height } = enfant;
     const place = placeDe(enfant);
-    if (!place || !nombre(width) || !nombre(height)) return false;
+    if (!place || enfant.opacity === 0 || !nombre(width) || !nombre(height)) return false;
     return [[0, 0], [width, 0], [width, height], [0, height]].some(([cx, cy]) => {
       const [x, y] = point(place, cx, cy);
       return x < -BRUIT || y < -BRUIT || x > largeur + BRUIT || y > hauteur + BRUIT;

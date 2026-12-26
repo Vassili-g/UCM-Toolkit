@@ -151,6 +151,7 @@ const EXCEPTIONS: readonly Exception[] = [
   {"fichier":"src/composant/contract/structureTree.ts","entree":"?","mot":"cornerRadius"},
   // Champ de lecture, clé de diagnostic ou type de nœud de l’API, jamais un libellé affiché.
   {"fichier":"src/composant/contract/structureTree.ts","entree":"?","mot":"strokeWeight"},
+  {"fichier":"src/composant/contract/unsupportedProperties.ts","entree":"?","mot":"strokeWeight"},
   // Champ de lecture, clé de diagnostic ou type de nœud de l’API, jamais un libellé affiché.
   {"fichier":"src/composant/contract/unsupportedProperties.ts","entree":"propriete","mot":"strokeCap"},
   // Champ de lecture, clé de diagnostic ou type de nœud de l’API, jamais un libellé affiché.

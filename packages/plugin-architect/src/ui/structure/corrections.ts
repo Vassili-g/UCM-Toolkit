@@ -225,7 +225,10 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
           if ((ligne.cocheeParDefaut ?? carte.cocheeParDefaut) && ligne.avertissement === undefined && !precedents.has(ligne.id)) cochees.add(ligne.id);
         }
       }
+      const dejaAverties = averties;
       averties = new Set(modes.flatMap((carte) => carte.lignes.flatMap((ligne) => (ligne.avertissement === undefined ? [] : [ligne.id]))));
+      // Une ligne que la relecture avertit perd sa case : seul le designer la coche, après avoir vu l'avertissement.
+      for (const id of averties) if (!dejaAverties.has(id)) cochees.delete(id);
       for (const carte of styles) {
         for (const ligne of carte.lignes) if (ligne.cocheeParDefaut && !precedents.has(ligne.id)) cochees.add(ligne.id);
       }

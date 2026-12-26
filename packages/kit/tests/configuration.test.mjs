@@ -187,7 +187,9 @@ test("un attribut de mode commence par data- et ne porte que minuscules, chiffre
 test("un repli de famille qui fermerait la déclaration CSS est refusé", () => {
   // Le repli est recopié tel quel après les familles : un `;` ou une accolade
   // y terminait la déclaration et cassait la suite de la feuille sans message.
-  for (const repli of ["sans-serif; color: red", "sans-serif }", "{ sans-serif", "sans-serif\n"]) {
+  // Une chaîne laissée ouverte ou une barre inverse finale mange le `;` que la feuille ajoute.
+  for (const repli of ["sans-serif; color: red", "sans-serif }", "{ sans-serif", "sans-serif\n",
+    '"Helvetica Neue, sans-serif', "'Segoe UI, sans-serif", "sans-serif\\"]) {
     assert.deepEqual(
       champsInvalidesDeLaConfiguration({ css: { fontFamilyFallback: repli } }),
       ["css.fontFamilyFallback"],

@@ -604,7 +604,8 @@ function proprietesNonPortees(node: SceneNode, destinations: DestinationsLues = 
   }
 
   // Ces réglages ne changent rien sans stroke visible ; le lissage des angles vaut pour le calque seul.
-  const aUnContour = contour === null || contour.length > 0;
+  const aUnContour = (contour === null || contour.some((paint) => peintureVisible(paint)))
+    && champDuNoeud(node, 'strokeWeight') !== 0;
   for (const reglage of REGLAGES_DE_CONTOUR) {
     if (reglage.surContour && !aUnContour) continue;
     if (!reglage.nonNeutre(champDuNoeud(node, reglage.propriete))) continue;

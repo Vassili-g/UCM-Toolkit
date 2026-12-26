@@ -31,6 +31,7 @@ import {
   valeurDuToken,
   referencesDtcgDansValeur,
   resoudreReferencesDtcg,
+  casseEnCss,
   chasseDuStyle,
   estStyleItalique,
 } from "@ucm-kit/core/format";
@@ -194,9 +195,9 @@ function proprietesDuStyle(chemin, feuille, convertir, index, notes) {
       "letter-spacing": champ("dimension", valeur?.letterSpacing),
     };
     if (extension.textCase !== undefined) {
-      const casse = extension.textCase;
-      if (casse === "SMALL_CAPS" || casse === "SMALL_CAPS_FORCED") champs["font-variant-caps"] = "small-caps";
-      champs["text-transform"] = new Map([["UPPER", "uppercase"], ["LOWER", "lowercase"], ["TITLE", "capitalize"]]).get(casse) ?? "none";
+      const { fontVariantCaps, textTransform } = casseEnCss(extension.textCase);
+      if (fontVariantCaps) champs["font-variant-caps"] = fontVariantCaps;
+      champs["text-transform"] = textTransform ?? "none";
     }
     if (extension.textDecoration !== undefined) {
       const decoration = new Map([["NONE", "none"], ["UNDERLINE", "underline"], ["STRIKETHROUGH", "line-through"]]).get(extension.textDecoration);

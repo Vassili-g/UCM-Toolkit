@@ -86,7 +86,7 @@ async function collectionsAChoisir(figma: PluginAPI, library: string | null, lue
   return {
     collections: [...locales, ...distantes].map((collection) => ({ ...collection, cochee: rangees.has(collection.nom) })),
     ...(releve?.proprietes.some((p) => p.type === 'VARIANT') ? { variantes: variantesLibresAConfigurer(releve, noms, [...rangees], mots) } : {}),
-    ...(releve?.proprietes.some((p) => p.type === 'VARIANT') ? { fonction: fonctionAConfigurer(releve, choix?.fonction) } : {}),
+    ...(releve ? { fonction: fonctionAConfigurer(releve, choix?.fonction) } : {}),
   };
 }
 

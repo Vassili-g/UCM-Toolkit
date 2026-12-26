@@ -143,7 +143,9 @@ function analyser(chemin, contexte, erreursGraphe = []) {
   // fenêtre, que ce validateur n'a de toute façon pas le droit de dresser pour
   // une grammaire qu'il ne lit pas.
   if (versionIncompatible && version !== null) {
-    return { ...vide, version: versionIncompatible };
+    // Le graphe a été jugé sur tous les documents lus : ses erreurs portent sur
+    // une grammaire non lue ici, et le verdict de version doit rester seul.
+    return { ...vide, graphe: [], version: versionIncompatible };
   }
 
   // Le garde-fou vérifie ensuite qu'il a bien de quoi travailler. Sans ce
