@@ -41,8 +41,8 @@ function champDeTexteDuTitre(nu: string): string | null {
 }
 
 /** La famille de ce qu'un point de variable lie, lue sur son titre sans les noms entre « ». */
-function familleDeLaVariable(titre: string): Constat['famille'] {
-  const nu = titreSansLesNoms(titre);
+function familleDeLaVariable(titre: string, calque?: string): Constat['famille'] {
+  const nu = titreSansLesNoms(titre, calque);
   if (/\b(?:opacity|opacité)\b|effet|effect/i.test(nu)) return 'tokens';
   if (natureDuChamp(champDeTexteDuTitre(nu) ?? '', 'FLOAT') === 'typographie') return 'typographie';
   if (/padding|\bgap\b|radius|stroke ?weight|(?:min|max)(?:width|height)|\bwidth\b|\bheight\b|spacing/i.test(nu)) return 'tailles';
@@ -75,7 +75,7 @@ export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'par
       id,
       code,
       type: point?.severite === 'danger' ? 'bloquant' : regle?.type ?? 'verifier',
-      famille: point && (code === 'C30' || code === 'C41') ? familleDeLaVariable(point.titre) : regle?.famille ?? 'export',
+      famille: point && (code === 'C30' || code === 'C41') ? familleDeLaVariable(point.titre, point.calque) : regle?.famille ?? 'export',
       variants: noeuds.filter((id) => variants.has(id)),
       layers: noeuds.filter((id) => !variants.has(id)),
       faits,
@@ -110,9 +110,12 @@ export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'par
   return [...libres.filter(({ code }) => code !== 'C41'), ...suppressions];
 }
 
+/** Le nom du layer que le point désigne, s'il en désigne un. */
+const calqueDuPoint = ({ faits }: Constat): string | undefined => (typeof faits.calque === 'string' ? faits.calque : undefined);
+
 /** Les champs Figma qu'un point de variable nomme dans son titre, sans les noms entre « ». */
-function champsDuPoint(titre: string): Set<string> {
-  const nu = titreSansLesNoms(titre);
+function champsDuPoint(titre: string, calque?: string): Set<string> {
+  const nu = titreSansLesNoms(titre, calque);
   const champs = new Set<string>();
   const ajouter = (motif: RegExp, ...noms: string[]): void => { if (motif.test(nu)) for (const nom of noms) champs.add(nom); };
   ajouter(/\bfills?\b/, 'fills');
@@ -156,7 +159,7 @@ export function sansLesDoublonsDuMoteur(constats: readonly Constat[]): Constat[]
       return !(sorte === 'prop-sans-propriete' && reglesDitesParC45.has(cleDeRegle(/«\s*(.*?)\s*»/.exec(titre)?.[1] ?? '')));
     }
     if (constat.code !== 'C30') return true;
-    const champs = champsDuPoint(String(constat.faits.titre ?? constat.faits.message ?? ''));
+    const champs = champsDuPoint(String(constat.faits.titre ?? constat.faits.message ?? ''), calqueDuPoint(constat));
     // La racine d'un variant est un layer pour le kit et un variant pour le moteur : le point la nomme dans `variants`.
     const memeCalque = (kit: Constat): boolean => kit.layers.some((layer) => constat.layers.includes(layer) || constat.variants.includes(layer));
     // Une copie du calque dans une occurrence se nomme `I<instance>;<identifiant du calque du maître>`. Un point regroupe les pertes de même
@@ -177,6 +180,6 @@ export function sansLesDoublonsDuMoteur(constats: readonly Constat[]): Constat[]
 export function sansLesPointsDUnProprietaire(constats: readonly Constat[]): Constat[] {
   return constats.filter((constat) => {
     if (constat.code === 'C44') return false;
-    return !(constat.code === 'C42' && constat.faits.geste === 'proprietes' && /aucune propriété de composant/.test(titreSansLesNoms(String(constat.faits.titre ?? ''))));
+    return !(constat.code === 'C42' && constat.faits.geste === 'proprietes' && /aucune propriété de composant/.test(titreSansLesNoms(String(constat.faits.titre ?? ''), calqueDuPoint(constat))));
   });
 }

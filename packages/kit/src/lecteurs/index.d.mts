@@ -1134,6 +1134,9 @@ declare module "@ucm-kit/core/lecteurs" {
   /** Le marqueur qui identifie le commentaire du rapport sur une demande de fusion. */
   export const MARQUEUR_RAPPORT: string;
 
+  /** Un rapport et une section de plus, sous le marqueur et la borne d'un commentaire. Sans `rapport`, la section est seule. */
+  export function rapportAvecSection(rapport: string | null, section: string): string;
+
   /** Le marqueur d'un rapport sans geste : il remplace un commentaire, il n'en crée jamais. */
   export const MARQUEUR_SANS_OBJET: string;
 

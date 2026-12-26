@@ -40,13 +40,14 @@ export const TABLE_DU_MOTEUR: readonly Regle[] = [
   { code: 'C44', famille: 'regles', type: 'corriger', depuis: 'regles' },
 ];
 
-/** Le titre d'un point sans les noms que le designer a écrits entre « et ». */
-export const titreSansLesNoms = (titre: string): string => titre.replace(/«[^»]*»/g, '');
+/** Le titre d'un point sans les noms que le designer a écrits entre « et ». `calque`, le nom du sujet, se retire en entier même s'il contient un ». */
+export const titreSansLesNoms = (titre: string, calque?: string): string =>
+  (calque ? titre.split(`« ${calque} »`).join('') : titre).replace(/«[^»]*»/g, '');
 
 const CODE_DU_POINT_INCONNU: CodeDuMoteur = 'C42';
 
 function regleDe(point: PointACorriger): Regle | null {
-  const titre = titreSansLesNoms(point.titre);
+  const titre = titreSansLesNoms(point.titre, point.calque);
   const elements = (point.elements ?? []).join(' ');
   return TABLE_DU_MOTEUR.find((regle) => regle.depuis === point.famille
     && ((!regle.titre && !regle.elements) || regle.titre?.test(titre) || regle.elements?.test(elements))) ?? null;

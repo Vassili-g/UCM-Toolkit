@@ -279,6 +279,18 @@ function finaliserRapport(rapport, { sansObjet = false } = {}) {
 }
 
 /**
+ * Un rapport déjà coiffé, plus une section qu'un appelant ajoute après le verdict du noyau. Sans `rapport`, la section
+ * est seule. Le résultat garde le marqueur en tête et la borne du commentaire ; un rapport long laisse à la section
+ * jusqu'à la moitié de la place, pour que son refus reste lisible.
+ */
+export function rapportAvecSection(rapport, section) {
+  if (!rapport) return finaliserRapport(section);
+  const corps = rapport.startsWith(`${MARQUEUR_RAPPORT}\n`) ? rapport.slice(MARQUEUR_RAPPORT.length + 1) : rapport;
+  const place = Math.min(section.length + 2, LIMITE_COMMENTAIRE_GITHUB / 2);
+  return finaliserRapport(`${bornerAuCommentaire(corps, MARQUEUR_RAPPORT.length + 2 + place)}\n\n${section}`);
+}
+
+/**
  * Le rapport d'une demande de fusion qui ne touche rien d'UCM.
  *
  * Il ne demande aucun geste, et la règle du projet veut qu'un message sans

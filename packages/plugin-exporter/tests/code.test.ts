@@ -174,7 +174,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
     },
   };
   /** Ce que la lecture des règles conclut du conteneur ; le test le choisit. */
-  const regles = { exploitables: true, aRediger: 0, lectureNative: false, conteneurPendantLAnalyse: null as unknown };
+  const regles = { exploitables: true, aRediger: 0, lectureNative: false, conteneurPendantLAnalyse: null as unknown, homonymes: [] as string[] };
   /** Le test de connexion, par configuration reçue. */
   const connexionDe = { traiter: async (_config: { projet: string; jeton: string }): Promise<Diagnostic> => ({ cause: 'connecte', layout: null }) };
   /** Les données partagées de la racine, par `espace|clé` : sans entrée, le fichier ne déclare rien. */
@@ -235,7 +235,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
     },
     'ucm-plugin-socle/src/composant/contract/extractRules': {
       extractRules: async (...entree: Parameters<typeof extractRules>) => regles.lectureNative
-        ? extractRules(...entree) : { releve: releve.actuel, aRediger: regles.aRediger },
+        ? extractRules(...entree) : { releve: releve.actuel, aRediger: regles.aRediger, homonymes: regles.homonymes },
       hasUsableRules: () => regles.exploitables,
       conteneurSansAttendre: () => regles.conteneurPendantLAnalyse,
     },
@@ -1145,6 +1145,15 @@ for (const geste of ['telecharger-tokens', 'publier'] as const) test(`« ${geste
   assert.equal(terminaux.length, 1, 'l’opération 2 reste sans réponse : l’interface reste occupée');
   const { destination: _destination, ...statut } = terminaux[0] as PluginMessage & { destination?: string };
   assert.deepEqual(statut, { type: 'status', state: 'error', text: TEXTES.publication.raisons.lectureRelue, operation: 2 });
+});
+
+test('deux composants au même nom compacté arrêtent la création des règles, qu’aucun des deux ne lirait', async () => {
+  const h = ouvrir();
+  h.regles.homonymes = ['exemple'];
+  await h.envoyer({ type: 'creer-regles', operation: 1 });
+  const terminaux = terminauxDeLOperation(h.messages, 1);
+  assert.deepEqual(terminaux.map((terminal) => ({ ...terminal })), [{ type: 'status', state: 'error', text: connexion.nomDejaPris(['exemple']), operation: 1 }]);
+  assert.equal(h.appels.cibles.length, 0);
 });
 
 test('une création de règles sans cible se termine par un statut qui libère l’interface', async () => {

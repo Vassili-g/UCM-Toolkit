@@ -104,6 +104,7 @@ import {
   OPERATION_DEJA_EN_COURS,
   REGLES_DEJA_POSEES,
   CIBLE_DES_REGLES_CHANGEE,
+  nomDejaPris,
   TEXTES_DE_REPLI,
   TOKENS_DESACTIVES,
 } from './connexion';
@@ -1966,7 +1967,13 @@ async function creerRegles(operation: number): Promise<void> {
     const page = (sujetAffiche?.composant.id === composant.id ? sujetAffiche.page : null) ?? figma.currentPage;
     sujetAffiche ??= { composant, page };
     annoncer('Lecture de la page…');
-    const releve = await avecLaSourceDuDocument((await extractRules(composant, page)).releve);
+    const lues = await extractRules(composant, page);
+    // Un conteneur créé pour l'un de deux homonymes ne serait lu par aucun.
+    if (lues.homonymes?.length) {
+      postStatus('error', nomDejaPris(lues.homonymes), provenance);
+      return;
+    }
+    const releve = await avecLaSourceDuDocument(lues.releve);
     const { sources, refus } = await resoudreLesSources(releve);
     if (!sources) {
       postStatus('error', refus ?? ECHEC_GENERIQUE, provenance);

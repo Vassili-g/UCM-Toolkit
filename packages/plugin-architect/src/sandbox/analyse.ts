@@ -1147,7 +1147,7 @@ export interface SujetAAnalyser {
   readonly noeud: NoeudLu;
   /** Le jeu, ses variants et leurs calques. */
   readonly noeuds: readonly string[];
-  /** Le jeu et ses variants : une sélection d'un autre nœud, calque ou composant imbriqué, périme l'analyse. Absent : `noeuds`. */
+  /** Le jeu, ses variants et l'instance sélectionnée au départ : une sélection d'un autre nœud, calque ou composant imbriqué, périme l'analyse. Absent : `noeuds`. */
   readonly admis?: readonly string[];
   /** La couverture de `noeuds` ; absente, elle est inconnue et l'analyse doit être relue avant toute réutilisation. */
   readonly couverture?: Couverture;
@@ -1211,7 +1211,9 @@ async function sujetDeFigma(contexte: Contexte): Promise<SujetAAnalyser | null> 
   const parents = new Map<string, string>();
   for (const noeud of Object.values(topologie.topologie)) if (noeud.parent !== null) parents.set(noeud.id, noeud.parent);
   const cle = (jeu as unknown as { key?: unknown }).key;
-  return { cle: typeof cle === 'string' && cle !== '' ? cle : jeu.id, noeud: jeu, noeuds: inventaire.noeuds, admis: inventaire.admis, couverture: inventaire.couverture, parents };
+  return { cle: typeof cle === 'string' && cle !== '' ? cle : jeu.id, noeud: jeu, noeuds: inventaire.noeuds, couverture: inventaire.couverture, parents,
+    // L'instance d'où part l'analyse désigne le même composant : la resélectionner ne périme rien.
+    admis: trouve.sujet.type === 'INSTANCE' ? [...inventaire.admis, trouve.sujet.id] : inventaire.admis };
 }
 
 function portDuComposant({ figma }: Contexte): PortDuComposant {

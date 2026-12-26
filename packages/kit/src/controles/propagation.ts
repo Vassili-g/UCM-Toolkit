@@ -7,7 +7,7 @@
  * catalogue ; sinon le constat porte une question sans réponse cochée. Une liaison que C93 retire (`liaisonARetirer`) ne sert pas de modèle.
  */
 import { natureDuChamp } from '../referentiel/architecture.js';
-import { variableParCle, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { variableParCle, variableRetireeDeLibrary, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
 import { axesDuReleve, constatDuComposant, estUnePieceInterne, nomLibrePourLaVariante, segmentEcritPourLaValeur, tokensDuComposant, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { champSansEffet, lecturesDesPeintures, liaisonARetirer } from './liaisonsSansEffet.js';
@@ -58,7 +58,7 @@ function propositions(releve: ReleveDeComposant, catalogue: CatalogueDeReference
     for (const liaison of liaisonsPropres(layer)) {
       if (liaisonARetirer(releve, layer, liaison)) continue;
       const source = variableParCle(catalogue, liaison.variable.cle);
-      if (!source || source.etat !== 'presente') continue;
+      if (!source || source.etat !== 'presente' || variableRetireeDeLibrary(catalogue.librariesActives, source)) continue;
       const token = tokens.find((entree) => entree.variable.cle === source.cle);
       if (!token || (token.valeursLibres ? !token.valeursLibres.length : token.lecture.length === 0)) continue;
       if (token.valeursLibres && varianteSansTokenLibre(modele, token.motsLibres)) continue;
@@ -183,7 +183,8 @@ function constatDeLaPropagation(
   // Une épaisseur ou un rayon qui ne se voit pas dans le variant visé (aucun contour visible) ne reçoit pas la liaison : C93 la retirerait.
   if (!estUnePieceInterne(releve) && champSansEffet(homologue, liaison.champ, lecturesDesPeintures(releve.lecture.manquees, homologue.id))) return undefined;
   const nom = nomVise(source.nom, token, axes, vise, tokensDuComposant(releve, catalogue));
-  const candidats = catalogue.variables.filter((variable) => variable.nom === nom && variable.collection === source.collection && variable.etat === 'presente');
+  const candidats = catalogue.variables.filter((variable) => variable.nom === nom && variable.collection === source.collection && variable.etat === 'presente'
+    && !variableRetireeDeLibrary(catalogue.librariesActives, variable));
   if (candidats.length !== 1) return question(candidats);
   const correction: Correction = {
     id: constat.id, sorte: 'liaison',

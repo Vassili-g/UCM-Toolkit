@@ -1119,6 +1119,10 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
           if (nonLues.length > 0) layer.nonLuSousInstance = nonLues;
         }
         if (lecteur.maitresDeWrappersLus.has(instance.natif.id)) noterLExposition(noeud, instance.natif, lecteur, manquees);
+      } else {
+        // Sans son composant, rien n'a été comparé sous l'instance : la couverture des emplacements la nomme avec sa cause.
+        const manquee = manquees.find(({ layer: refuse, champ }) => refuse === noeud.id && champ === 'instanceDe');
+        layer.nonLuSousInstance = [{ cause: 'maitre-illisible', calque: noeud.id, motif: manquee?.motif ?? 'composant illisible' }];
       }
     }
   } catch (erreur) {

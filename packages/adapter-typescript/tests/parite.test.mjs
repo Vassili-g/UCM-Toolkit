@@ -296,3 +296,19 @@ for (const alias of ["Étiquette", "_Button"]) {
     assert.deepEqual(ecartsDeParite(contratHote, releve, "HoteProps").compositionsIncorrectes, []);
   });
 }
+
+for (const [forme, corps, attendu] of [
+  ["un if et la suite", 'if (props.a) { return <p><Button /></p>; } return <Button />;', 1],
+  ["un if et son else", "let x; if (props.a) { x = <Button />; } else { x = <Button />; } return x;", 1],
+  ["un switch", 'switch (props.a) { case "x": return <Button />; default: return <p><Button /></p>; }', 1],
+  ["un switch à break", 'let x; switch (props.a) { case "x": x = <Button />; break; default: x = <Button />; } return <p>{x}<Button /></p>;', 2],
+  ["un if sans sortie, puis la suite", "let x; if (props.a) { x = <Button />; } return <p>{x}<Button /></p>;", 2],
+  ["une vue locale déclarée après la sortie", "return <p><Button /></p>; function Vue() { return <Button />; }", 2],
+]) {
+  test(`${forme} : les branches qui s'excluent gardent leur maximum`, () => {
+    const releve = releveDuCode("Hote", [
+      'import { Button } from "./Button";', "export interface HoteProps { a?: string }", `export function Hote(props: HoteProps) { ${corps} }`,
+    ]);
+    assert.equal(releve.composants.get("Button"), attendu);
+  });
+}

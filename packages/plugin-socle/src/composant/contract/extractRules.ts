@@ -797,7 +797,7 @@ export function sorteDuPointDeRegles(
   return null;
 }
 
-/** Même propriétaire que la lecture des règles, sans lecture asynchrone avant la pose. */
+/** Même propriétaire que la lecture des règles, homonymes compris, sans lecture asynchrone avant la pose. */
 export function conteneurSansAttendre(composant: ComponentNode | ComponentSetNode, page: PageNode): InstanceNode | null {
   const porteurs = new Set<string>();
   for (const texte of page.findAll((node) => node.type === 'TEXT')) {
@@ -806,6 +806,10 @@ export function conteneurSansAttendre(composant: ComponentNode | ComponentSetNod
       if (parent.type === 'INSTANCE') porteurs.add(parent.id);
     }
   }
-  return page.findAll((node) => node.type === 'INSTANCE').find((node) =>
-    porteurs.has(node.id) && rulesContainerOwner(node as InstanceNode) === nomCompacte(composant.name)) as InstanceNode | undefined ?? null;
+  const proprietaire = nomCompacte(composant.name);
+  const conteneur = page.findAll((node) => node.type === 'INSTANCE').find((node) =>
+    porteurs.has(node.id) && rulesContainerOwner(node as InstanceNode) === proprietaire) as InstanceNode | undefined;
+  if (!conteneur) return null;
+  const composants = page.findAll((node) => node.type === 'COMPONENT' || node.type === 'COMPONENT_SET');
+  return homonymesDe(composants, composant, proprietaire).length > 0 ? null : conteneur;
 }

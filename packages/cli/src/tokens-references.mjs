@@ -232,15 +232,13 @@ function traiter(texte, index, noms, extension) {
   return { texte: sortie + texte.slice(curseur), remplacees, laissees };
 }
 
-/** Le fichier de conventions qui répond `## resolution-token` pour l'un des fichiers, ou `null`. */
+/** Pour chaque fichier, son fichier de conventions s'il répond `## resolution-token`, sinon `null`. */
 function conventionsQuiRepondent(racine, fichiers) {
   const aides = catalogueDesAides();
-  for (const fichier of fichiers) {
+  return fichiers.map((fichier) => {
     const chemin = conventionsLesPlusProches(resolve(fichier, ".."), racine);
-    if (chemin === null) continue;
-    if (lireConventions(readFileSync(chemin, "utf8"), aides).sections.has(SECTION_DU_REPOSITORY)) return chemin;
-  }
-  return null;
+    return chemin !== null && lireConventions(readFileSync(chemin, "utf8"), aides).sections.has(SECTION_DU_REPOSITORY) ? chemin : null;
+  });
 }
 
 /** La commande `ucm tokens references`, et son code de sortie. */
@@ -268,12 +266,18 @@ export function tokensReferences(arguments_, {
     return 2;
   }
 
-  const conventions = conventionsQuiRepondent(racine, fichiers);
-  if (conventions !== null) {
+  // Les conventions d'un sous-dossier ne valent que pour ses fichiers : les autres fichiers du lot se vérifient.
+  const conventionsParFichier = conventionsQuiRepondent(racine, fichiers);
+  for (const conventions of new Set(conventionsParFichier.filter((chemin) => chemin !== null))) {
     const message = `${relative(racine, conventions)} porte une section « ## ${SECTION_DU_REPOSITORY} » : ce repository garde sa propre écriture.`;
     if (options.verifier) {
-      ecrire(`${message} Rien à vérifier.`);
-      return 0;
+      if (conventionsParFichier.every((chemin) => chemin !== null)) {
+        ecrire(`${message} Rien à vérifier.`);
+        return 0;
+      }
+      const gardes = options.fichiers.filter((_, rang) => conventionsParFichier[rang] === conventions);
+      ecrire(`${message} Non vérifié : ${gardes.join(", ")}.`);
+      continue;
     }
     alerter(`${message} Rien n'est écrit.`);
     return 2;
@@ -311,6 +315,7 @@ export function tokensReferences(arguments_, {
   let aSignaler = 0;
   let remplaceesAuTotal = 0;
   for (const [rang, fichier] of fichiers.entries()) {
+    if (conventionsParFichier[rang] !== null) continue;
     const nom = options.fichiers[rang];
     const original = readFileSync(fichier, "utf8");
     const resultat = traiter(original, index, noms, extname(fichier));

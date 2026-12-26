@@ -145,6 +145,7 @@ export {
   MARQUEUR_RAPPORT,
   MARQUEUR_SANS_OBJET,
   controlerRepository,
+  rapportAvecSection,
 } from "./controle-repository.mjs";
 
 /** Quel commentaire d'une demande de fusion le rapport remplace, et si ce rapport ne demande aucun geste. */

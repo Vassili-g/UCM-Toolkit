@@ -205,6 +205,16 @@ function propsConsommees(fonction, nomsProps, verificateur) {
   return consommees;
 }
 
+/** Vrai si une instruction quitte toujours la fonction : ce qui la suit ne se rend pas avec elle. */
+function quitteLaFonction(instruction) {
+  if (ts.isReturnStatement(instruction) || ts.isThrowStatement(instruction)) return true;
+  if (ts.isBlock(instruction)) return instruction.statements.some(quitteLaFonction);
+  if (ts.isIfStatement(instruction)) {
+    return Boolean(instruction.elseStatement) && quitteLaFonction(instruction.thenStatement) && quitteLaFonction(instruction.elseStatement);
+  }
+  return false;
+}
+
 /** Additionne des occurrences rendues ensemble. */
 function additionnerRendus(...releves) {
   const somme = new Map();
@@ -292,7 +302,53 @@ function composantsRendus(fonction, verificateur, nomsDePieces = new Set(), piec
     return new Map([[nom, 1]]);
   };
 
+  /**
+   * Les rendus d'une suite d'instructions. Les branches d'un `if` et les cas d'un `switch` s'excluent, et une branche qui
+   * quitte la fonction exclut aussi la suite : `if (a) return <X />; return <Y />;` se compte comme `a ? <X /> : <Y />`.
+   */
+  function releverLaSuite(instructions) {
+    if (instructions.length === 0) return new Map();
+    const [premiere, ...reste] = instructions;
+    if (ts.isIfStatement(premiere)) {
+      const suite = releverLaSuite(reste);
+      const branche = (instruction) => {
+        if (!instruction) return suite;
+        const rendus = releverLaSuite([instruction]);
+        return quitteLaFonction(instruction) ? rendus : additionnerRendus(rendus, suite);
+      };
+      return additionnerRendus(
+        releverNoeud(premiere.expression),
+        maximumRendus(branche(premiere.thenStatement), branche(premiere.elseStatement)),
+      );
+    }
+    if (ts.isSwitchStatement(premiere)) {
+      const suite = releverLaSuite(reste);
+      const { clauses } = premiere.caseBlock;
+      // Un cas court jusqu'à son `break`, sa sortie de la fonction ou la fin du bloc.
+      const chemins = clauses.map((_, rang) => {
+        const executees = [];
+        for (const instruction of clauses.slice(rang).flatMap((clause) => [...clause.statements])) {
+          if (ts.isBreakStatement(instruction)) break;
+          executees.push(instruction);
+          if (quitteLaFonction(instruction)) return releverLaSuite(executees);
+        }
+        return additionnerRendus(releverLaSuite(executees), suite);
+      });
+      if (!clauses.some(ts.isDefaultClause)) chemins.push(suite);
+      return additionnerRendus(releverNoeud(premiere.expression), maximumRendus(...chemins));
+    }
+    if (ts.isBlock(premiere)) {
+      const rendus = releverLaSuite([...premiere.statements]);
+      return quitteLaFonction(premiere) ? rendus : additionnerRendus(rendus, releverLaSuite(reste));
+    }
+    // Rien ne s'exécute après la sortie ; une fonction déclarée plus bas reste écrite dans le composant.
+    const suivantes = quitteLaFonction(premiere) ? reste.filter(ts.isFunctionDeclaration) : reste;
+    return additionnerRendus(releverNoeud(premiere), releverLaSuite(suivantes));
+  }
+
   function releverNoeud(noeud) {
+    if (ts.isBlock(noeud)) return releverLaSuite([...noeud.statements]);
+    if (ts.isIfStatement(noeud) || ts.isSwitchStatement(noeud)) return releverLaSuite([noeud]);
     if (ts.isConditionalExpression(noeud)) {
       return maximumRendus(releverNoeud(noeud.whenTrue), releverNoeud(noeud.whenFalse));
     }

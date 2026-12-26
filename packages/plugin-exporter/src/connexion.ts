@@ -446,6 +446,10 @@ export const OPERATION_DEJA_EN_COURS =
 export const REGLES_DEJA_POSEES =
   'Les règles d’usage de ce composant sont déjà posées. Actualisez dans le plugin pour voir l’état à jour.';
 
+/** La création s'arrête : les règles d'un composant se trouvent par son nom, et deux composants de la page donnent le même. */
+export const nomDejaPris = (homonymes: readonly string[]): string =>
+  `Un autre composant de cette page, « ${homonymes[0]} », porte le même nom une fois les espaces, tirets et soulignés retirés. Renommez l’un des deux, puis relancez la création.`;
+
 /** Un composant a reçu un bloc, changé de nom ou disparu entre le clic et la pose de ses règles. */
 export const CIBLE_DES_REGLES_CHANGEE = 'Un composant ou ses règles d’usage ont changé pendant la création. Relancez la création.';
 

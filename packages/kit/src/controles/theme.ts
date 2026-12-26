@@ -10,7 +10,7 @@ import { fondsPeintsSousParEtapes, type NiveauWcag } from './accessibilite.js';
 import { gardeLeDessin } from './gardeDuDessin.js';
 import { estDuComposant, estUnePieceInterne, tenueParLaDependance } from './nommage.js';
 import { lesJumelles, lesPrefixes, lireLeSens, type ModeLu, type SensLu } from './integrite.js';
-import type { LayerLu, LiaisonLue, ReleveDeComposant, VariantLu } from './releve.js';
+import { peintureVisible, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 /**
  * Détecte un texte lié à `surface/foreground` sans fond de surface dans un composant (Q-F3-9, Q-F3-10). La liaison est celle d'un token de
@@ -102,7 +102,7 @@ function* aUnFondDeSurface(variant: VariantLu, layer: LayerLu, catalogue: Catalo
     yield;
     for (const peinture of fond.peintures) {
       yield;
-      if (peinture.champ !== 'fills' || !peinture.visible) continue;
+      if (peinture.champ !== 'fills' || !peintureVisible(peinture)) continue;
       for (const liaison of fond.liaisons) {
         yield;
         if (liaison.surcharge || liaison.champ !== 'fills' || liaison.indice !== peinture.indice) continue;

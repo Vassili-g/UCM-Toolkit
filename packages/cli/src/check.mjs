@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
-import { CHEMIN_DES_DEROGATIONS, axesDeTokens, controlerRepository, lireConfiguration, lireJsonDuDepot, rendreDiagnostic } from "@ucm-kit/core/lecteurs";
+import { CHEMIN_DES_DEROGATIONS, axesDeTokens, controlerRepository, lireConfiguration, lireJsonDuDepot, rapportAvecSection, rendreDiagnostic } from "@ucm-kit/core/lecteurs";
 import { NOM_CONFIGURATION, etatDuFormatDeTokens } from "@ucm-kit/core/format";
 import { contratsDuDossier } from "./contrats.mjs";
 import { memeFichier, refusDuGrapheDesTokens } from "./tokens-css.mjs";
@@ -207,8 +207,8 @@ export function check(arguments_, {
         }).join("\n").trimEnd();
         if (!verdict.bloquant) {
           verdict.terminal = verdict.terminal.filter(({ flux }) => flux !== "log");
-          verdict.rapport = section;
-        } else verdict.rapport += `\n\n${section}`;
+          verdict.rapport = rapportAvecSection(null, section);
+        } else verdict.rapport = rapportAvecSection(verdict.rapport, section);
         verdict.bloquant = true;
       }
       verdict.terminal.push({ flux: enRepond ? "error" : "warn", texte });

@@ -38,19 +38,29 @@ function composer(m: Matrice, n: Matrice): Matrice {
   return [ligne(0), ligne(1)];
 }
 
-/** Vrai si un enfant visible sort des bornes du cadre, d'au moins un centième de pixel. */
+/**
+ * Vrai si un enfant visible sort des bornes du cadre, d'au moins un centième de pixel. Un cadre intérieur qui ne rogne pas laisse
+ * sortir ses propres enfants : ceux qui portent une peinture comptent aussi.
+ */
 export function unEnfantDeborde(n: Calque): boolean {
   const { width: largeur, height: hauteur } = n;
   if (!nombre(largeur) || !nombre(hauteur)) return false;
-  return enfantsVisibles(n).some((enfant) => {
+  const sort = (enfant: Calque, repere: Matrice): boolean => {
     const { width, height } = enfant;
-    const place = placeDe(enfant);
-    if (!place || enfant.opacity === 0 || !nombre(width) || !nombre(height)) return false;
-    return [[0, 0], [width, 0], [width, height], [0, height]].some(([cx, cy]) => {
-      const [x, y] = point(place, cx, cy);
+    return nombre(width) && nombre(height) && [[0, 0], [width, 0], [width, height], [0, height]].some(([cx, cy]) => {
+      const [x, y] = point(repere, cx, cy);
       return x < -BRUIT || y < -BRUIT || x > largeur + BRUIT || y > hauteur + BRUIT;
     });
+  };
+  const deborde = (parent: Calque, repere: Matrice, direct: boolean): boolean => enfantsVisibles(parent).some((enfant) => {
+    const place = placeDe(enfant);
+    if (!place || enfant.opacity === 0) return false;
+    const dansLeCadre = composer(repere, place);
+    if ((direct || aUnePeinture(enfant)) && sort(enfant, dansLeCadre)) return true;
+    // La boîte d'un groupe contient déjà ses enfants ; un cadre qui rogne dit sa propre perte.
+    return enfant.type !== 'GROUP' && enfant.clipsContent !== true && deborde(enfant, dansLeCadre, false);
   });
+  return deborde(n, [[1, 0, 0], [0, 1, 0]], true);
 }
 
 /** Les quatre rayons dessinés, du coin haut gauche au coin bas gauche. Deux rayons trop grands pour un côté se réduisent ensemble. */
