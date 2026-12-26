@@ -1160,3 +1160,22 @@ test('le relevé d’un maître s’arrête sur les dépendances qu’il embarqu
 
   assert.deepEqual(Array.from(defauts.keys()), []);
 });
+
+test('une dépendance dont les variantes sont en conflit laisse l’hôte se publier, avec un point qui la nomme', async () => {
+  const jeu = { type: 'COMPONENT_SET', id: 'jeu', name: 'Button', remote: false, children: [] as unknown[],
+    get componentPropertyDefinitions() { throw new Error('Component set has existing errors'); } };
+  const maitre = { type: 'COMPONENT', id: 'maitre', name: 'Variant=Primary', remote: false, parent: jeu, children: [], findAll: () => [] };
+  jeu.children.push(maitre);
+  const instance = { type: 'INSTANCE', id: 'action', name: 'Action', visible: true, boundVariables: {}, componentProperties: {}, children: [],
+    getMainComponentAsync: async () => maitre, findAll: () => [], parent: null as unknown };
+  const variant = { type: 'COMPONENT', id: 'alerte', name: 'Type=Info', layoutMode: 'HORIZONTAL', boundVariables: {}, children: [instance],
+    findAll: (predicat: (n: unknown) => boolean) => [instance].filter(predicat) } as unknown as ComponentNode;
+  instance.parent = variant;
+
+  const { composed, warnings } = await scanComposedMatrix([variant], variant, new Set(['button']));
+
+  assert.deepEqual([...composed.values()].map(({ component }) => component), ['Button']);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /Composant « Button »/);
+  assert.match(warnings[0], /Corrigez les variantes que Figma signale sur « Button »/);
+});

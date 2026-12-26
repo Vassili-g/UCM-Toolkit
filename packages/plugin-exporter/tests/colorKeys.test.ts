@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolveColorKeys, tokenKey } from 'ucm-plugin-socle/src/composant/contract/colorKeys';
+import { clesDesFeuilles, resolveColorKeys, tokenKey } from 'ucm-plugin-socle/src/composant/contract/colorKeys';
 
 test('tokenKey lit le dernier segment', () => {
   assert.equal(tokenKey('components.button.colors.primary.default.background'), 'background');
@@ -199,4 +199,20 @@ test('plus de seize profondeurs candidates utilisent le calcul borné', () => {
 
   assert.ok(Date.now() - debut < 1000);
   assert.notEqual(cles.get(gauche), cles.get(droite));
+});
+
+test('deux tokens de même dernier segment et de rôles différents reçoivent deux clés sans cohabiter', () => {
+  const feuille = (token: string, role: string) => ({ paints: [{ token, role }], strokes: [] });
+  const cles = clesDesFeuilles([feuille('badge.filled.accent', 'background'), feuille('badge.outline.accent', 'foreground')]);
+  assert.notEqual(cles.get('badge.filled.accent'), cles.get('badge.outline.accent'));
+});
+
+test('un même rôle, ou deux rôles de part et d’autre des peintures et des contours, garde la clé courte', () => {
+  const memeRole = clesDesFeuilles([
+    { paints: [{ token: 'badge.filled.accent', role: 'background' }], strokes: [] },
+    { paints: [{ token: 'badge.outline.accent', role: 'background' }], strokes: [] },
+  ]);
+  assert.deepEqual([...memeRole.values()], ['accent', 'accent']);
+  const deuxCotes = clesDesFeuilles([{ paints: [{ token: 'a.fond.accent', role: 'background' }], strokes: [{ token: 'a.trait.accent', role: 'border' }] }]);
+  assert.deepEqual([...deuxCotes.values()], ['accent', 'accent']);
 });

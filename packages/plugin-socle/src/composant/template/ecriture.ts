@@ -523,9 +523,17 @@ export type ResultatDuGeste = {
  * les règles écrites ailleurs.
  */
 export async function creerLesReglesEnUnGeste(
-  cibles: readonly CibleDeCreation[],
+  demandees: readonly CibleDeCreation[],
   annoncer: Annonce,
 ): Promise<ResultatDuGeste> {
+  // L'hôte et ses pièces lisent la même page et y voient le même conteneur vierge : la première cible le remplit, les autres en créent un.
+  const pris = new Set<string>();
+  const cibles = demandees.map((cible) => {
+    const vierge = cible.sources.aRemplir;
+    if (vierge && pris.has(vierge.id)) return { ...cible, sources: { ...cible.sources, aRemplir: null } };
+    if (vierge) pris.add(vierge.id);
+    return cible;
+  });
   const total = cibles.reduce((somme, { modele }) => somme + nombreDeRegles(modele), 0);
   const enAttente = new Set<SceneNode>();
   const crees: InstanceNode[] = [];

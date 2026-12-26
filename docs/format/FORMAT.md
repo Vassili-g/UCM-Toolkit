@@ -360,7 +360,9 @@ au plus seize profondeurs candidates, le moteur retient exactement la sélection
 qui produit **le moins de clés distinctes**. Au-delà, il emploie une sélection
 gloutonne déterministe puis retire les profondeurs inutiles : le coût reste
 borné au lieu d'explorer `2^n` combinaisons. Dans les deux cas, seules les
-couleurs **cohabitant dans une même feuille** doivent être séparées. C'est ce
+couleurs **cohabitant dans une même feuille** doivent être séparées, et celles
+que leurs calques peignent dans des rôles différents : une clé n'a qu'un rôle.
+C'est ce
 qui garde une coordonnée de variant hors de la clé : trente couleurs
 `…<color>.<variant>.<state>.background` qui ne se côtoient jamais gardent une
 seule et même clé, et seule une surface qui les côtoie vraiment s'en détache.

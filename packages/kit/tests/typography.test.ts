@@ -88,3 +88,7 @@ test('chasseDuStyle donne le mot-clé CSS de font-stretch', () => {
   ];
   for (const [nom, chasse] of attendus) assert.equal(chasseDuStyle(nom), chasse, String(nom));
 });
+
+test('un nom que tout objet JavaScript porte n’est pas une graisse', () => {
+  for (const nom of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']) assert.equal(poidsDeGraisse(nom), null, nom);
+});

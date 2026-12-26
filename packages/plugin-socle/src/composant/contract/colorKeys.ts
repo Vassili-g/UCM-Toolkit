@@ -10,6 +10,9 @@
  * system les nomme déjà distinctement (`…userinput.colors.background` et
  * `…divider.colors.background`) et tronquer au dernier segment faisait perdre
  * une couleur pour de bon.
+ *
+ * Deux couleurs de même dernier segment dont les calques n'ont pas le même rôle
+ * s'allongent aussi, même sans cohabiter : une clé n'a qu'un rôle publié.
  */
 
 /** Clé de base : le dernier segment du nom de la variable. */
@@ -190,9 +193,12 @@ function distinguish(
  *
  * La table est calculée une seule fois pour le composant : la clé d'un token
  * est ainsi la même dans toutes les feuilles où il apparaît.
+ *
+ * `aSeparer` ajoute des paires de tokens qui ne peuvent pas partager une clé sans se côtoyer.
  */
 export function resolveColorKeys(
   sheets: ReadonlyArray<ReadonlyArray<string>>,
+  aSeparer: ReadonlyArray<readonly [string, string]> = [],
 ): Map<string, string> {
   // Les clés viennent de Figma. Une `Map` n'a aucune clé héritée, là où un objet
   // littéral ferait passer « constructor » pour une base déjà occupée.
@@ -217,6 +223,11 @@ export function resolveColorKeys(
         cohabitations.set(base, pairs);
       }
     }
+  }
+
+  for (const paire of aSeparer) {
+    const base = tokenKey(paire[0]);
+    cohabitations.set(base, [...(cohabitations.get(base) ?? []), paire]);
   }
 
   const keys = new Map<string, string>();
@@ -248,10 +259,32 @@ export type FeuilleDeCouleurs = {
  */
 export function clesDesFeuilles(feuilles: Iterable<FeuilleDeCouleurs>): Map<string, string> {
   const listes: string[][] = [];
+  const roles = { paints: new Map<string, Set<string>>(), strokes: new Map<string, Set<string>>() };
   for (const feuille of feuilles) {
-    listes.push(feuille.paints.map((couleur) => couleur.token), feuille.strokes.map((couleur) => couleur.token));
+    for (const cote of ['paints', 'strokes'] as const) {
+      listes.push(feuille[cote].map((couleur) => couleur.token));
+      for (const { token, role } of feuille[cote]) {
+        const connus = roles[cote].get(token);
+        if (connus) connus.add(role);
+        else roles[cote].set(token, new Set([role]));
+      }
+    }
   }
-  return resolveColorKeys(listes);
+  return resolveColorKeys(listes, [...pairesDeRolesDifferents(roles.paints), ...pairesDeRolesDifferents(roles.strokes)]);
+}
+
+/** Les paires de tokens de même base que leurs calques peignent dans des rôles différents, d'un seul côté. */
+function pairesDeRolesDifferents(rolesParToken: ReadonlyMap<string, ReadonlySet<string>>): Array<readonly [string, string]> {
+  const parBase = new Map<string, Array<{ token: string; signature: string }>>();
+  for (const [token, roles] of rolesParToken) {
+    const base = tokenKey(token);
+    const entree = { token, signature: [...roles].sort().join(' ') };
+    const groupe = parBase.get(base);
+    if (groupe) groupe.push(entree);
+    else parBase.set(base, [entree]);
+  }
+  return [...parBase.values()].flatMap((groupe) => groupe.flatMap((gauche, rang) =>
+    groupe.slice(rang + 1).filter((droite) => droite.signature !== gauche.signature).map((droite) => [gauche.token, droite.token] as const)));
 }
 
 /** Le rôle de rendu de chaque clé qui n'en porte pas le nom, un côté par arbre publié. */

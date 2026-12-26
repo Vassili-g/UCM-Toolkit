@@ -421,3 +421,13 @@ test('de deux axes d’états, celui qui porte Disabled fait `stateModel` et `di
   assert.deepEqual(points, []);
   assert.equal(lireLeModeleDEtats(['state', 'etat'], valeurs).modele?.axis, 'etat');
 });
+
+test('deux axes de tailles se publient tous les deux : le premier sous « size », le second sous sa clé brute, sans point', () => {
+  const { modele, points } = lireLeModeleDeProprietes(definitions({
+    'Avatar size#1:1': { type: 'VARIANT', defaultValue: 'Small', variantOptions: ['Small', 'Medium', 'Large'] },
+    'Badge size#1:2': { type: 'VARIANT', defaultValue: 'Small', variantOptions: ['Small', 'Large'] },
+  }));
+  assert.deepEqual([...modele.publicVariantKeyByRawKey], [['avatarSize', 'size'], ['badgeSize', 'badgeSize']]);
+  assert.deepEqual(modele.props.badgeSize, { type: 'enum', values: ['small', 'large'] });
+  assert.deepEqual(points, []);
+});

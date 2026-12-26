@@ -378,7 +378,8 @@ export function lireLeModeleDeProprietes(
           },
         });
       }
-      const publicKey = semantic && !taken ? semantic : key;
+      // Un premier axe de tailles qui tient déjà ce nom laisse au suivant sa clé brute : les deux se publient, donc sans constat.
+      const publicKey = semantic && !taken && !owners.has(semantic) ? semantic : key;
       // Aucun `default` ici, et c'est la règle : le `defaultValue` d'une
       // variant property est le variant de première position du component set,
       // donc un effet de bord de la mise en page. Le défaut d'un axe se déclare

@@ -36,7 +36,7 @@ import type { ContractPropertySurface, ModeleDeSurface, PropExposee, SurfaceEnAt
 import type { PublishedNodePaths } from './extractLayout';
 import { codeIdentifier } from '@ucm-kit/core/format';
 import type { ComposedDependency, ContractProp } from '@ucm-kit/core/format';
-import { pousserLocalise, reporterLocalisations } from './localisation';
+import { pousserLocalise, pousserSansNode, reporterLocalisations } from './localisation';
 import { avancer, compter } from './mesure';
 import { calculerParTranches, champDuNoeud, maitreDe, respirerSiBesoin } from './porteeDAnalyse';
 import type { LecteurDeChamp } from '../analyse/acquisition';
@@ -615,6 +615,7 @@ export function estContracte(owner: Proprietaire, noms: ContractedNames, main: P
  */
 async function indexDependencyPropertySurfaces(
   mains: readonly ComponentNode[],
+  warnings: string[],
 ): Promise<Map<string, DependencyPropertySurface>> {
   const representatives = new Map<string, ComponentNode | ComponentSetNode>();
   for (const main of mains) {
@@ -625,8 +626,18 @@ async function indexDependencyPropertySurfaces(
   }
 
   const entries = Array.from(representatives, ([ownerId, owner]) => {
-    const surface = buildContractPropertySurface(champDuNoeud<ComponentPropertyDefinitions | undefined>(owner, 'componentPropertyDefinitions') ?? {});
-    return [ownerId, surface] as const;
+    let definitions: ComponentPropertyDefinitions = {};
+    try { definitions = champDuNoeud<ComponentPropertyDefinitions | undefined>(owner, 'componentPropertyDefinitions') ?? {}; } catch {
+      // Figma lève sur un jeu dont des variantes sont en conflit. Seul ce composant est à corriger : l'hôte se publie sans ses réglages.
+      const nom = champDuNoeud<string>(owner, 'name');
+      pousserSansNode(warnings, `Composant « ${nom} »`, {
+        famille: 'imbriques',
+        manque: 'des variantes sont en conflit, et Figma ne donne pas ses propriétés.',
+        impact: `Le développeur n'aura pas les réglages de « ${nom} » dans ce composant.`,
+        action: `Corrigez les variantes que Figma signale sur « ${nom} », puis réexportez.`,
+      });
+    }
+    return [ownerId, buildContractPropertySurface(definitions)] as const;
   });
   return new Map(entries);
 }
@@ -979,9 +990,6 @@ export async function scanComposedMatrix(
     ] as const),
   );
   const swapDefaults = new Map(relevesMaitres);
-  const propertySurfaces = await indexDependencyPropertySurfaces(
-    Array.from(maitres.values()),
-  );
 
   // Une instance orpheline vit dans tous les variants du set, et chaque scan la
   // relève avec le même texte. Le message porte le nom du layer, jamais celui
@@ -989,6 +997,7 @@ export async function scanComposedMatrix(
   // ce constat garde l'instance de chaque variant.
   const warnings = Array.from(new Set(scans.flatMap((scan) => scan.warnings)));
   for (const scan of scans) reporterLocalisations(scan.warnings, warnings);
+  const propertySurfaces = await indexDependencyPropertySurfaces(Array.from(maitres.values()), warnings);
 
   return {
     composes: scans[0]?.composes ?? [],

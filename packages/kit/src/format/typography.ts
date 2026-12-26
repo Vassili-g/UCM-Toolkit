@@ -70,7 +70,8 @@ export function poidsDeGraisse(nom: unknown): number | null {
   if (sansItalique === '') return cle === '' ? null : POIDS_PAR_NOM.regular;
   // Un nom fait des seuls mots de chasse, « Condensed », ne nomme aucune graisse : il reste inconnu.
   const graisse = MOTS_DE_CHASSE.reduce((reste, mot) => reste.split(mot).join(''), sansItalique);
-  return graisse === '' ? null : POIDS_PAR_NOM[graisse] ?? null;
+  // Clés propres seulement : « constructor » ou « toString » viendraient d'Object.prototype.
+  return Object.prototype.hasOwnProperty.call(POIDS_PAR_NOM, graisse) ? POIDS_PAR_NOM[graisse] : null;
 }
 
 /** Chaque mot de chasse, forme normalisée, et le mot-clé CSS de `font-stretch` qu'il nomme. */

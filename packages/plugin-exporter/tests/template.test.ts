@@ -836,3 +836,14 @@ test('P22 10.4e un conteneur du geste que Figma refuse de supprimer reste, et le
   );
   assert.equal(m.pageHote.children.filter((n: any) => n.name === '.componentRules').length, 1);
 });
+
+test('un seul conteneur collé, vu par l’hôte et par sa pièce, sert à l’hôte et la pièce reçoit un conteneur neuf', async (t) => {
+  const m = monterLeGeste(t);
+  const hote = m.composant('Lanternon', m.pageHote, 0);
+  const coque = m.composant('.Coque', m.pageHote, 500);
+  const colle = m.vierge();
+  const { conteneurs } = await creerLesReglesEnUnGeste([m.cible(hote, colle), m.cible(coque, colle)], () => undefined);
+  assert.equal(conteneurs[0], colle);
+  assert.notEqual(conteneurs[1], colle);
+  assert.deepEqual(conteneurs.map((conteneur) => m.noms(conteneur)), [['Lanternon'], ['.Coque']]);
+});
