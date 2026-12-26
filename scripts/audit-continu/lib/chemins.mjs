@@ -22,6 +22,10 @@ export const LENTILLES = Object.freeze(['parcours', 'conformite', 'cas-limites',
 export const LENTILLES_EN_PAUSE = Object.freeze(['regles-dupliquees', 'dette']);
 /** Lentilles que Codex relit seul sur une unité critique déjà lue par Claude : celles qui ont donné le plus de défauts. */
 export const LENTILLES_CROISEES = Object.freeze(['cas-limites', 'conformite', 'ecriture', 'lecteurs-multiples']);
+/** Méthodes d'une relecture approfondie par Opus, sur chaque unité critique ; `epreuve` et `variantes` n'existent que là. */
+export const LENTILLES_APPROFONDIES = Object.freeze(['cas-limites', 'epreuve', 'variantes', 'lecteurs-multiples', 'conformite', 'ecriture']);
+/** Défauts prouvés ailleurs que la lentille `variantes` donne en modèles. */
+export const MODELES_DE_DEFAUTS = 40;
 /** Un constat d'une relecture croisée à cette distance d'un constat ouvert du même fichier est le même défaut. */
 export const LIGNES_DU_MEME_DEFAUT = 15;
 /** Une lentille citée ici ne passe que sur ces unités ; les autres passent partout. */

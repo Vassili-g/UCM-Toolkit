@@ -92,7 +92,7 @@ export async function integrerPassage(tache, brut, { dossier = ETAT, commit, emp
     }
     const avant = dejaLus(passesUtiles(await lirePasses({ dossier }), tache), unite.id, tache.lentille, empreintes ?? {});
     const lus = unite.fichiers.filter(c => avant.includes(c) || json.fichiers_lus.includes(c));
-    const passe = { tache: tache.id, unite: unite.id, lentille: tache.lentille, moteur, modele, commit, empreintes, constats: ids, ...(tache.croisee ? { croisee: true, retrouves } : {}), debut, fin,
+    const passe = { tache: tache.id, unite: unite.id, lentille: tache.lentille, moteur, modele, commit, empreintes, constats: ids, ...(tache.croisee ? { croisee: true, retrouves } : {}), ...(tache.approfondie ? { approfondie: true } : {}), debut, fin,
       lus, statut: lus.length === unite.fichiers.length ? 'complet' : 'partiel' };
     await ajouterPasse(passe, { dossier });
     // Sans ce compte, une passe qui n'avance pas serait relancée sans fin.

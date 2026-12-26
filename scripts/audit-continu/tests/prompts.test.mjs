@@ -115,3 +115,10 @@ test('une relecture croisée ne montre pas les constats ouverts et fournit tout 
   const { prompt, fournis } = preparerPrompt({ ...passage, id: 'relecture:u1:conformite', croisee: true }, c);
   assert.doesNotMatch(prompt, /u1-001/); assert.deepEqual(fournis, ['a.ts']);
 });
+test('la méthode approfondie et les défauts prouvés ailleurs ne vont qu’aux relectures qui les demandent', async t => {
+  const c = await contexte(t, { constats: [constat('u2-001', 'corrige', { unite: 'u2', lieu: 'b.ts:9' }), constat('u2-002', 'rejete', { unite: 'u2', lieu: 'c.ts:9' }), constat('u1-001', 'confirme')] });
+  const texte = construirePrompt({ ...passage, id: 'approfondie:u1:variantes', lentille: 'variantes', moteur: 'claude', modele: 'opus', croisee: true, approfondie: true }, c);
+  assert.match(texte, /## Relecture approfondie/); assert.match(texte, /b\.ts:9 : y Effet : effet u2-001/);
+  assert.doesNotMatch(texte, /c\.ts:9/); assert.doesNotMatch(texte, /effet u1-001/);
+  assert.doesNotMatch(construirePrompt(passage, c), /Relecture approfondie|b\.ts:9/);
+});

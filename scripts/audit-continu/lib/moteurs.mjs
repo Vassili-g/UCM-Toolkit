@@ -92,7 +92,7 @@ export function commande(tache, { clone, teamclaude, dossier = ETAT }) {
   }
   return {
     exe: teamclaude.claudePath,
-    args: ['-p', '--output-format', 'json', '--model', tache.modele, '--max-turns', '200', ...ALLEGEE, '--permission-mode', 'dontAsk', '--allowedTools', ...AUTORISES, '--disallowedTools', ...REFUSES],
+    args: ['-p', '--output-format', 'json', '--model', tache.modele, '--max-turns', '200', ...(tache.approfondie ? ['--effort', 'high'] : []), ...ALLEGEE, '--permission-mode', 'dontAsk', '--allowedTools', ...AUTORISES, '--disallowedTools', ...REFUSES],
     env: { ...base, ANTHROPIC_BASE_URL: teamclaude.url, ANTHROPIC_API_KEY: teamclaude.key || 'teamclaude-local', CLAUDE_CONFIG_DIR: teamclaude.configDir, CLAUDECODE: '', ELECTRON_RUN_AS_NODE: '' },
     cwd: clone,
   };

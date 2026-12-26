@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { ETAT, CLONE, CODE_FOURNI_MAX } from './chemins.mjs';
+import { ETAT, CLONE, CODE_FOURNI_MAX, MODELES_DE_DEFAUTS } from './chemins.mjs';
 import { constatsDe as constatsDeLaTache } from './choix.mjs';
 import { dejaLus, passesUtiles } from './registre.mjs';
 
@@ -77,6 +77,12 @@ function fournirLesExtraits(clone, lieux, marge = 80) {
 }
 const resume = c => { const j = c.jugements?.at(-1) ?? {}; return { id: c.id, unite: c.unite, categorie: c.categorie, statut: c.statut, lieu: c.lieu, gravite: j.gravite, effet: j.effet ?? c.effet, raison: j.raison?.slice(0, 500), question: c.question }; };
 
+const PROUVES = ['perte-de-donnees', 'bug', 'faux-constat'];
+/** Les défauts prouvés par un test dans les autres unités, les plus récents d'abord. */
+const modelesDeDefauts = (constats, unite) => puces(constats.filter(c => c.unite !== unite && PROUVES.includes(c.categorie) && ['confirme', 'corrige'].includes(c.statut))
+  .sort((a, b) => String(b.trouve?.date).localeCompare(String(a.trouve?.date))).slice(0, MODELES_DE_DEFAUTS)
+  .map(c => `${c.lieu} : ${String(c.scenario?.observe ?? '').replace(/\s+/g, ' ').slice(0, 350)} Effet : ${c.effet}`));
+
 // Un marqueur sans valeur lève une erreur : un prompt à trou ne part jamais.
 export const construirePrompt = (tache, contexte) => preparerPrompt(tache, contexte).prompt;
 /** Le prompt d'une tâche, et les fichiers qu'il fournit en entier : la session n'a pas à les ouvrir. */
@@ -112,7 +118,8 @@ export function preparerPrompt(tache, contexte = {}) {
     tests: puces(unite.tests ?? []),
     references: puces(unite.references ?? []),
     lentille: tache.lentille ?? '',
-    definition_lentille: lentilles[tache.lentille] ?? '',
+    definition_lentille: (lentilles[tache.lentille] ?? '') + (tache.lentille === 'variantes' ? `\n\nDéfauts prouvés dans d'autres unités :\n${modelesDeDefauts(constats, tache.unite)}` : ''),
+    consigne_approfondie: tache.approfondie ? readFileSync(join(PROMPTS, 'approfondie.md'), 'utf8').trim() : '',
     constats_ouverts: tache.croisee ? 'Liste absente : une autre session a déjà lu cette unité, et cette relecture se fait sans ses résultats. Relève chaque défaut trouvé, même s\'il est peut-être connu.' : puces(constats.filter(c => c.unite === tache.unite && OUVERTS.includes(c.statut))
       .map(c => `${c.id}, ${c.categorie}, ${c.lieu} : ${c.effet}`)),
     comportements_voulus: puces(voulus.map(c => `${c.description} (${c.source})`)),

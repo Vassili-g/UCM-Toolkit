@@ -29,6 +29,8 @@ Tu es une session autonome de l'audit continu du dépôt UCM. Personne ne te ré
 
 Reste sur cette lentille. Un défaut grave vu hors lentille (bug, perte de données) se relève aussi, dans la limite des 5 constats.
 
+{{consigne_approfondie}}
+
 ## Ce qui est déjà connu
 
 Constats ouverts sur l'unité ; ne les relève pas une seconde fois :

@@ -22,10 +22,10 @@ test('lireReglages rend les réglages du dossier, ou rien', async () => {
 });
 test('chaque lentille a sa définition, et chaque unité réservée existe dans la carte', async () => {
   const { readFile } = await import('node:fs/promises');
-  const { LENTILLES, lentillesDe } = await import('../lib/chemins.mjs');
+  const { LENTILLES, LENTILLES_APPROFONDIES, lentillesDe } = await import('../lib/chemins.mjs');
   const { UNITES } = await import('../carte-definition.mjs');
   const definitions = JSON.parse(await readFile(new URL('../prompts/lentilles.json', import.meta.url), 'utf8'));
-  assert.deepEqual([...LENTILLES].sort(), Object.keys(definitions).sort());
+  assert.deepEqual([...new Set([...LENTILLES, ...LENTILLES_APPROFONDIES])].sort(), Object.keys(definitions).sort());
   const avec = l => UNITES.filter(u => lentillesDe(u.id).includes(l)).length;
   assert.deepEqual([avec('securite'), avec('anciens-fichiers'), avec('parcours')], [6, 14, 8]);
 });

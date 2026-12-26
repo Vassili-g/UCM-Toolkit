@@ -66,6 +66,9 @@ test('commande Claude', async t => {
   for (const a of ['Bash(mkdir:*)', 'Bash(ls:*)', 'Bash(wc:*)', 'Bash(cat:*)']) assert.ok(c.args.includes(a), a);
   assert.ok(c.args.includes('--bare'));
   assert.ok(!c.args.includes('bypassPermissions'));
+  assert.ok(!c.args.includes('--effort'));
+  const profonde = commande({ moteur: 'claude', modele: 'opus', approfondie: true }, { clone: 'C:/clone', teamclaude: TC, dossier: d }).args;
+  assert.equal(profonde[profonde.indexOf('--effort') + 1], 'high');
   assert.equal(c.env.ANTHROPIC_BASE_URL, TC.url); assert.equal(c.env.ANTHROPIC_API_KEY, 'k');
   assert.equal(c.env.CLAUDE_CONFIG_DIR, TC.configDir);
   assert.equal(c.env.GH_TOKEN, ''); assert.equal(c.env.GITLAB_TOKEN, ''); assert.equal(c.env.GIT_TERMINAL_PROMPT, '0');

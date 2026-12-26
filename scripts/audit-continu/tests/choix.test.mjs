@@ -107,8 +107,21 @@ test('choisirTache fait relire par Codex, sans passe neuve à faire, ce que Clau
   const options = { passes, relireInchange: false };
   const t = await choisir(options);
   assert.equal(t.id, `relecture:u:${LENTILLES_CROISEES[0]}`); assert.equal(t.croisee, true); assert.equal(t.type, 'passage');
-  assert.equal(await choisir({ ...options, moteur: 'claude' }), null);
   assert.equal(await choisir({ ...options, carte: { unites: [u('u', 3)] } }), null);
   assert.equal(await choisir({ ...options, passes: [...passes, ...LENTILLES_CROISEES.map(l => ({ ...p('u', l), moteur: 'codex' }))] }), null);
   assert.equal((await choisir({ ...options, reservations: { [t.id]: { ...t, debut: '2026-01-02T09:00:00Z' } } })).croisee, true, 'une relecture coupée reste une relecture');
+});
+test('choisirTache fait relire par Opus chaque unité critique, une lentille après l’autre, puis s’arrête', async () => {
+  const { lentillesDe, LENTILLES_APPROFONDIES } = await import('../lib/chemins.mjs');
+  const passes = lentillesDe('u').map(l => ({ ...p('u', l), moteur: 'claude' }));
+  const options = { moteur: 'claude', relireInchange: false };
+  assert.equal((await choisir({ ...options, passes: passes.slice(1) })).modele, 'sonnet', 'une passe neuve passe avant');
+  for (const lentille of LENTILLES_APPROFONDIES) {
+    const t = await choisir({ ...options, passes });
+    assert.deepEqual([t.id, t.lentille, t.modele, t.croisee, t.approfondie], [`approfondie:u:${lentille}`, lentille, 'opus', true, true]);
+    assert.equal((await choisir({ ...options, passes, reservations: { [t.id]: { ...t, debut: '2026-01-02T09:00:00Z' } } })).approfondie, true, 'une relecture coupée reste approfondie');
+    passes.push({ ...p('u', lentille), moteur: 'claude', croisee: true, approfondie: true });
+  }
+  assert.equal(await choisir({ ...options, passes }), null);
+  assert.equal(await choisir({ ...options, carte: { unites: [u('u', 3)] }, passes: passes.slice(0, 1) }), null);
 });

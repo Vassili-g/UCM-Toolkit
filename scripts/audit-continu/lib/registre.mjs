@@ -21,8 +21,8 @@ export async function empreintes(clone, chemins) {
     catch (e) { if (e.code === 'ENOENT') return [chemin, null]; throw e; }
   })));
 }
-/** Une relecture croisée ne compte pas les lectures des autres passes : elle relit tout elle-même. */
-export const passesUtiles = (passes, tache) => (tache.croisee ? passes.filter(p => p.croisee) : passes);
+/** Une relecture croisée ne reprend que sa propre passe partielle : elle relit tout elle-même. */
+export const passesUtiles = (passes, tache) => (tache.croisee ? passes.filter(p => p.croisee && p.moteur === tache.moteur && p.lentille === tache.lentille) : passes);
 /**
  * Les fichiers qu'une passe n'a pas à relire, tant qu'ils n'ont pas changé : ceux de la passe partielle qu'elle complète,
  * sinon ceux de la dernière passe complète de l'unité. Liste vide quand rien n'a changé depuis : la passe relit alors tout sous une autre lentille.
