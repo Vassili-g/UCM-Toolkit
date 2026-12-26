@@ -181,12 +181,20 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
   async function demandesOuvertes(): Promise<DemandeOuverte[]> {
     const demandes: DemandeOuverte[] = [];
     for (let page = 1; ; page += 1) {
-      const ouvertes = await githubRequest<{ head: { ref: string }; html_url?: unknown; created_at?: unknown }[]>(
+      const ouvertes = await githubRequest<{
+        head: { ref: string; repo?: { full_name?: unknown } | null };
+        base?: { repo?: { full_name?: unknown } | null };
+        html_url?: unknown;
+        created_at?: unknown;
+      }[]>(
         `/repos/${repository}/pulls?state=open&base=${encodeURIComponent(config.baseBranch)}&per_page=100${page === 1 ? '' : `&page=${page}`}`,
       );
       if (!ouvertes) break;
+      // Une pull request venue d'une fourche porte une branche d'un autre dépôt,
+      // que la lecture de fichier confondrait avec une branche homonyme de celui-ci.
       demandes.push(...ouvertes
-        .filter((pull) => typeof pull.head?.ref === 'string')
+        .filter((pull) => typeof pull.head?.ref === 'string'
+          && pull.head.repo?.full_name === pull.base?.repo?.full_name)
         .map((pull) => ({
           branche: pull.head.ref,
           url: typeof pull.html_url === 'string' ? pull.html_url : null,

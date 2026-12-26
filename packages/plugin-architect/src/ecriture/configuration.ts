@@ -145,37 +145,54 @@ export function rangerLeChoixDesJeux(api: PortDeLibraryChoisie, choix: ChoixDesJ
 export function lireLesChoixDesComposants(api: PortDeLibraryChoisie): ChoixDeComposant[] {
   try {
     const brut: unknown = JSON.parse(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsParComposant));
-    if (!Array.isArray(brut)) return [];
-    return brut.flatMap((choix: unknown) => {
-      if (!choix || typeof choix !== 'object') return [];
-      const { cle, nom, unites, mots, decoratifs, fonction } = choix as Record<string, unknown>;
-      const motsLus = lireLesMots(mots);
-      const decoratifsLus = lireLesDecoratifs(decoratifs);
-      const fonctionLue = lireLaFonction(fonction);
-      return typeof cle === 'string' && cle !== '' && typeof nom === 'string' && Array.isArray(unites) && unites.every((unite) => typeof unite === 'string')
-        ? [{ cle, nom, unites: normaliserLesCollections(unites), ...(motsLus ? { mots: motsLus } : {}), ...(decoratifsLus ? { decoratifs: decoratifsLus } : {}), ...(fonctionLue ? { fonction: fonctionLue } : {}) }] : [];
-    });
+    return Array.isArray(brut) ? brut.flatMap(lireUnChoixDeComposant) : [];
   } catch { return []; }
 }
+
+function lireUnChoixDeComposant(choix: unknown): ChoixDeComposant[] {
+  if (!choix || typeof choix !== 'object') return [];
+  const { cle, nom, unites, mots, decoratifs, fonction } = choix as Record<string, unknown>;
+  const motsLus = lireLesMots(mots);
+  const decoratifsLus = lireLesDecoratifs(decoratifs);
+  const fonctionLue = lireLaFonction(fonction);
+  return typeof cle === 'string' && cle !== '' && typeof nom === 'string' && Array.isArray(unites) && unites.every((unite) => typeof unite === 'string')
+    ? [{ cle, nom, unites: normaliserLesCollections(unites), ...(motsLus ? { mots: motsLus } : {}), ...(decoratifsLus ? { decoratifs: decoratifsLus } : {}), ...(fonctionLue ? { fonction: fonctionLue } : {}) }] : [];
+}
+
+const cleBrute = (choix: unknown): string => {
+  const cle = choix && typeof choix === 'object' ? (choix as Record<string, unknown>).cle : undefined;
+  return typeof cle === 'string' ? cle : '';
+};
 
 /** La clé est celle de `ReleveDeComposant.jeu.cle`, commune aux variants du jeu. */
 export function lireLeChoixDuComposant(api: PortDeLibraryChoisie, cle: string): readonly string[] {
   return lireLesChoixDesComposants(api).find((choix) => choix.cle === cle)?.unites ?? lireLesCollectionsRangees(api);
 }
 
-/** `null` retire le choix propre et rétablit le choix du fichier. */
+/**
+ * `null` retire le choix propre et rétablit le choix du fichier. Les entrées des autres composants restent telles qu'elles sont rangées, même
+ * illisibles. Rend `false` sans écrire quand la liste, ou l'entrée à remplacer, ne se lit pas : une version plus récente a pu l'écrire.
+ */
 export function rangerLeChoixDuComposant(api: PortDeLibraryChoisie, cle: string, choix: Omit<ChoixDeComposant, 'cle'> | null): boolean {
   try {
-    const choixRange = lireLesChoixDesComposants(api).filter((autre) => autre.cle !== cle);
+    const texteRange = api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsParComposant);
+    const brut: unknown = texteRange === '' ? [] : JSON.parse(texteRange);
+    if (!Array.isArray(brut)) return false;
+    const propreBrut: unknown = brut.find((autre) => cleBrute(autre) === cle);
+    const propre = propreBrut === undefined ? undefined : lireUnChoixDeComposant(propreBrut)[0];
+    if (choix !== null && propreBrut !== undefined && propre === undefined) return false;
+    const choixRange: unknown[] = brut.filter((autre) => cleBrute(autre) !== cle);
     const mots = choix && lireLesMots(choix.mots);
     // Un choix sans `decoratifs` garde ceux déjà rangés (ranger-collections et ranger-mot ne les connaissent pas) ; une liste vide les efface.
-    const decoratifs = choix && lireLesDecoratifs(choix.decoratifs === undefined ? lireLesChoixDesComposants(api).find((autre) => autre.cle === cle)?.decoratifs : choix.decoratifs);
+    const decoratifs = choix && lireLesDecoratifs(choix.decoratifs === undefined ? propre?.decoratifs : choix.decoratifs);
     // La fonction suit la règle des décoratifs : un choix sans `fonction` garde celle déjà rangée, un champ vide l'efface.
-    const fonction = choix && lireLaFonction(choix.fonction === undefined ? lireLesChoixDesComposants(api).find((autre) => autre.cle === cle)?.fonction : choix.fonction);
-    if (choix !== null) choixRange.push({ cle, nom: choix.nom, unites: normaliserLesCollections(choix.unites), ...(mots ? { mots } : {}), ...(decoratifs ? { decoratifs } : {}), ...(fonction ? { fonction } : {}) });
-    choixRange.sort((a, b) => a.cle.localeCompare(b.cle));
+    const fonction = choix && lireLaFonction(choix.fonction === undefined ? propre?.fonction : choix.fonction);
+    // Les champs que cette version ne connaît pas suivent ceux qu'elle écrit.
+    const { cle: _cle, nom: _nom, unites: _unites, mots: _mots, decoratifs: _decoratifs, fonction: _fonction, ...inconnus } = (propreBrut ?? {}) as Record<string, unknown>;
+    if (choix !== null) choixRange.push({ cle, nom: choix.nom, unites: normaliserLesCollections(choix.unites), ...(mots ? { mots } : {}), ...(decoratifs ? { decoratifs } : {}), ...(fonction ? { fonction } : {}), ...inconnus });
+    choixRange.sort((a, b) => cleBrute(a).localeCompare(cleBrute(b)));
     const texte = choixRange.length === 0 ? '' : JSON.stringify(choixRange);
-    if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsParComposant) !== texte) api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsParComposant, texte);
+    if (texteRange !== texte) api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsParComposant, texte);
     return true;
   } catch { return false; }
 }

@@ -268,18 +268,31 @@ function lireUneEntreeRangee(brut: unknown): PreparationRangee | null {
 
 /** Les préparations rangées, les plus récentes d'abord. Une entrée illisible est écartée ; un stockage qui lève rend une liste vide. */
 export async function lireLesPreparations(stockage: PortDeStockage): Promise<PreparationRangee[]> {
-  return await lireLaListe(stockage) ?? [];
+  return preparationsLues(await lireLesEntrees(stockage) ?? []);
 }
 
-/** La liste rangée, `null` quand le stockage lève : une réécriture ne part jamais d'une lecture en échec. */
-async function lireLaListe(stockage: PortDeStockage): Promise<PreparationRangee[] | null> {
+/** Une entrée telle qu'elle est rangée, et sa lecture ; `lue` est nul pour une entrée illisible ou d'une version plus récente. */
+interface EntreeRangee {
+  readonly brut: unknown;
+  readonly lue: PreparationRangee | null;
+}
+
+/**
+ * Les entrées rangées, `null` quand le stockage lève ou ne tient pas une liste : une réécriture ne part jamais d'une lecture en échec.
+ * Une réécriture remet chaque `brut` qu'elle ne change pas, sinon elle effacerait l'entrée d'une version plus récente.
+ */
+async function lireLesEntrees(stockage: PortDeStockage): Promise<EntreeRangee[] | null> {
   let brut: unknown;
   try { brut = await stockage.getAsync(CLE_DES_PREPARATIONS); } catch { return null; }
-  if (!Array.isArray(brut)) return [];
+  if (brut === undefined || brut === null) return [];
+  return Array.isArray(brut) ? brut.map((entree: unknown) => ({ brut: entree, lue: lireUneEntreeRangee(entree) })) : null;
+}
+
+/** Les préparations lisibles, sans doublon d'`id`, les plus récentes d'abord. */
+function preparationsLues(entrees: readonly EntreeRangee[]): PreparationRangee[] {
   const vues = new Set<string>();
   const liste: PreparationRangee[] = [];
-  for (const entree of brut) {
-    const preparation = lireUneEntreeRangee(entree);
+  for (const { lue: preparation } of entrees) {
     if (preparation && !vues.has(preparation.id)) { vues.add(preparation.id); liste.push(preparation); }
   }
   return liste.sort((a, b) => Date.parse(b.creeLe) - Date.parse(a.creeLe));
@@ -294,9 +307,9 @@ function mettreEnFile(stockage: PortDeStockage, mutation: () => Promise<boolean>
   return suivante;
 }
 
-async function ecrireLaListe(stockage: PortDeStockage, liste: readonly PreparationRangee[]): Promise<boolean> {
+async function ecrireLaListe(stockage: PortDeStockage, liste: readonly unknown[]): Promise<boolean> {
   try {
-    await stockage.setAsync(CLE_DES_PREPARATIONS, liste.map((preparation) => ({ ...preparation })));
+    await stockage.setAsync(CLE_DES_PREPARATIONS, liste.map((entree) => (estObjet(entree) ? { ...entree } : entree)));
     return true;
   } catch {
     return false;
@@ -311,28 +324,28 @@ export function ecrireLesPreparations(stockage: PortDeStockage, liste: readonly 
 /** Range une préparation : celle de même `id` est remplacée, les autres restent. `false` sans rien écrire quand la liste ne se lit pas. */
 export function rangerUnePreparation(stockage: PortDeStockage, preparation: PreparationRangee): Promise<boolean> {
   return mettreEnFile(stockage, async () => {
-    const liste = await lireLaListe(stockage);
-    if (liste === null) return false;
-    return ecrireLaListe(stockage, [preparation, ...liste.filter((autre) => autre.id !== preparation.id)]);
+    const entrees = await lireLesEntrees(stockage);
+    if (entrees === null) return false;
+    return ecrireLaListe(stockage, [preparation, ...entrees.filter(({ lue }) => lue?.id !== preparation.id).map(({ brut }) => brut)]);
   });
 }
 
 /** Range les états seulement si la préparation relue est encore celle de la création. */
 export function rangerLesEtatsDePreparation(stockage: PortDeStockage, avant: PreparationRangee, etats: PreparationRangee['etats']): Promise<boolean> {
   return mettreEnFile(stockage, async () => {
-    const liste = await lireLesPreparations(stockage);
-    const courante = liste.find((preparation) => preparation.id === avant.id);
+    const entrees = await lireLesEntrees(stockage) ?? [];
+    const courante = preparationsLues(entrees).find((preparation) => preparation.id === avant.id);
     if (!courante || JSON.stringify(courante) !== JSON.stringify(avant)) return false;
-    return ecrireLaListe(stockage, liste.map((preparation) => preparation.id === avant.id ? { ...preparation, etats } : preparation));
+    return ecrireLaListe(stockage, entrees.map(({ brut, lue }) => lue?.id === avant.id ? { ...(brut as object), etats } : brut));
   });
 }
 
 /** Retire la préparation `id` ; `false` quand elle n'est pas rangée ou que le stockage refuse. */
 export function retirerUnePreparation(stockage: PortDeStockage, id: string): Promise<boolean> {
   return mettreEnFile(stockage, async () => {
-    const liste = await lireLesPreparations(stockage);
-    if (!liste.some((preparation) => preparation.id === id)) return false;
-    return ecrireLaListe(stockage, liste.filter((preparation) => preparation.id !== id));
+    const entrees = await lireLesEntrees(stockage) ?? [];
+    if (!entrees.some(({ lue }) => lue?.id === id)) return false;
+    return ecrireLaListe(stockage, entrees.filter(({ lue }) => lue?.id !== id).map(({ brut }) => brut));
   });
 }
 

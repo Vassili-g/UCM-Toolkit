@@ -230,6 +230,13 @@ test("json : chaque fichier relu égal à l'export TypeScript, sans en-tête", (
   assert.deepEqual(unTs, exportsTs);
 });
 
+test("typescript : un token nommé __proto__ reste une clé de l'objet exporté", () => {
+  const document = JSON.parse('{"$extensions":{"com.ucm.formatVersion":3},"theme":{"__proto__":{"$type":"number","$value":7},"normal":{"$type":"number","$value":3}}}');
+  const { number } = exportsDe(fichiersDe(fichiersDeSortie(document, REGLAGE))[0].contenu);
+  assert.deepEqual(Object.keys(number.theme), ["__proto__", "normal"]);
+  assert.equal(Object.getOwnPropertyDescriptor(number.theme, "__proto__").value, 7);
+});
+
 test("json : l'ordre des clés est celui de l'arbre, même pour des clés numériques", () => {
   const [, dimensions] = fichiersDe(fichiersDeSortie(DOCUMENT, reglageDe("json", "type")));
   assert.equal(dimensions.contenu, `{

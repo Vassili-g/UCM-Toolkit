@@ -124,12 +124,14 @@ function lancer(racine, arguments_ = [], adaptateur = undefined) {
   return { code, sortie, tout: [...sortie.log, ...sortie.warn, ...sortie.error].join("\n") };
 }
 
-for (const chemin of ['tokens.json', 'ucm.config.json', 'components/Widget/Widget.contract.json']) {
+for (const chemin of ['tokens.json', 'ucm.config.json', '.ucm/derogations.json', 'components/Widget/Widget.contract.json']) {
   for (const lien of [false, true]) {
     test(`--report préserve son entrée ${chemin}${lien ? ' même sous un autre nom' : ''}`, () => {
       const racine = repoJouet();
       try {
         writeFileSync(join(racine, 'ucm.config.json'), '{}');
+        mkdirSync(join(racine, '.ucm'), { recursive: true });
+        writeFileSync(join(racine, '.ucm/derogations.json'), '{"derogations":[]}');
         const avant = readFileSync(join(racine, chemin), 'utf8');
         const destination = lien ? 'rapport.md' : chemin;
         if (lien) linkSync(join(racine, chemin), join(racine, destination));

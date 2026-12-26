@@ -31,7 +31,8 @@ class Feuille {
   }
 }
 
-const cle = (nom) => (IDENTIFIANT.test(nom) ? nom : JSON.stringify(nom));
+// Dans un littéral, `__proto__: x` fixe le prototype, même entre guillemets ; la forme calculée crée une clé.
+const cle = (nom) => (nom === "__proto__" ? '["__proto__"]' : IDENTIFIANT.test(nom) ? nom : JSON.stringify(nom));
 
 /** Une valeur sur une ligne : scalaire, tableau ou objet, clés écrites comme l'arbre. */
 function litteral(valeur) {

@@ -1454,8 +1454,8 @@ base un fichier qui n'y est pas encore. Un contenu différent pendant qu'une
 demande d'export est ouverte n'est pas bloqué pour autant, réexporter après
 correction étant le geste normal. Git signale le reste : deux branches qui
 modifient le même fichier depuis la même base entrent en conflit à la seconde
-fusion. Sur GitLab, une merge request venue d'une fourche n'est pas lue : sa
-branche appartient à un autre projet.
+fusion. Une demande venue d'une fourche n'est pas lue : sa branche appartient à
+un autre projet.
 
 **Le corps de la demande a deux zones, et la frontière compte.** L'en-tête dit
 l'identité de ce qui est déposé : le chemin du fichier, puis le numéro de forme

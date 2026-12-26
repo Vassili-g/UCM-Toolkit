@@ -238,3 +238,41 @@ test('5.15-F2 : le catalogue de l’analyse porte les réponses du composant ana
   assert.equal((await catalogueDeFigma(autre, { leve: false }, b.contexte)).fonctionDuComposant, undefined);
   reinitialiserLAnalyse();
 });
+
+test('une entrée de forme future (Card) survit au rangement des collections de Button', async () => {
+  const brut = JSON.stringify([
+    { cle: '1:1', nom: 'Button', unites: ['a'] },
+    { cle: '2:2', nom: 'Card', unites: { parCollection: ['b'] }, version: 2 },
+  ]);
+  const b = banc(new Map([[CLE_COLLECTIONS, brut]]));
+  await traiter({ type: 'ranger-collections', composant: '1:1', nom: 'Button', noms: ['z'] }, b.contexte);
+  const apres = b.donnees.get(CLE_COLLECTIONS) ?? '';
+  reinitialiserLAnalyse();
+  assert.ok(apres.includes('"2:2"'), `l'entrée de Card a disparu : ${apres}`);
+});
+
+test('un contenu tronqué n\'est pas remplacé par le seul choix du nouveau composant', async () => {
+  const brut = '[{"cle":"1:1","nom":"Button","unites":["a"]},{"cle":"2:2","nom":"Ca';
+  const b = banc(new Map([[CLE_COLLECTIONS, brut]]));
+  await traiter({ type: 'ranger-collections', composant: '3:3', nom: 'Chip', noms: ['c'] }, b.contexte);
+  const apres = b.donnees.get(CLE_COLLECTIONS) ?? '';
+  reinitialiserLAnalyse();
+  assert.ok(apres.includes('"1:1"'), `les choix de Button ont disparu : ${apres}`);
+});
+
+test('un champ inconnu de Button survit au rangement de ses propres collections', async () => {
+  const b = banc(new Map([[CLE_COLLECTIONS, JSON.stringify([{ cle: '1:1', nom: 'Button', unites: ['a'], nouveau: { z: 1 } }])]]));
+  await traiter({ type: 'ranger-collections', composant: '1:1', nom: 'Button', noms: ['z'] }, b.contexte);
+  reinitialiserLAnalyse();
+  assert.deepEqual(JSON.parse(b.donnees.get(CLE_COLLECTIONS) ?? ''), [{ cle: '1:1', nom: 'Button', unites: ['z'], nouveau: { z: 1 } }]);
+});
+
+test('une entrée de forme future ne se remplace pas, mais se retire', async () => {
+  const brut = JSON.stringify([{ cle: '2:2', nom: 'Card', unites: { parCollection: ['b'] }, version: 2 }]);
+  const b = banc(new Map([[CLE_COLLECTIONS, brut]]));
+  await traiter({ type: 'ranger-collections', composant: '2:2', nom: 'Card', noms: ['z'] }, b.contexte);
+  assert.equal(b.donnees.get(CLE_COLLECTIONS), brut);
+  await traiter({ type: 'retirer-choix-composant', composant: '2:2' }, b.contexte);
+  reinitialiserLAnalyse();
+  assert.equal(b.donnees.get(CLE_COLLECTIONS), '');
+});
