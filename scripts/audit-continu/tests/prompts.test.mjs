@@ -107,3 +107,11 @@ test('un lot de jugements porte chaque constat et un seul extrait pour deux lieu
   assert.equal(texte.match(/<extrait /g).length, 1);
   assert.match(texte, /<extrait chemin="a\.ts" lignes="1-4">\n1\tun\n2\tdeux/);
 });
+test('une relecture croisée ne montre pas les constats ouverts et fournit tout le code', async t => {
+  const c = await contexte(t, { constats: [constat('u1-001', 'confirme')] });
+  const empreinte = createHash('sha1').update('un\ndeux\ntrois\n').digest('hex');
+  await writeFile(join(c.dossier, 'registre.jsonl'), `${JSON.stringify({ unite: 'u1', lentille: 'conformite', statut: 'partiel', lus: ['a.ts'], empreintes: { 'a.ts': empreinte } })}\n`);
+  assert.match(construirePrompt(passage, c), /u1-001/);
+  const { prompt, fournis } = preparerPrompt({ ...passage, id: 'relecture:u1:conformite', croisee: true }, c);
+  assert.doesNotMatch(prompt, /u1-001/); assert.deepEqual(fournis, ['a.ts']);
+});

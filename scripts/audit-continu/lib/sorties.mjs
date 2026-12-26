@@ -1,9 +1,9 @@
 // Valide et intègre ce qu'une session écrit : passage.json, jugement.json ou synthese.json.
 import { readdir, copyFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ETAT, CONSTATS_MAX } from './chemins.mjs';
+import { ETAT, CONSTATS_MAX, LIGNES_DU_MEME_DEFAUT } from './chemins.mjs';
 import { avecVerrou, ecrireJsonAtomique, lireJson, journal } from './etat.mjs';
-import { ajouterPasse, lirePasses, dejaLus } from './registre.mjs';
+import { ajouterPasse, lirePasses, dejaLus, passesUtiles } from './registre.mjs';
 const categories = ['bug', 'perte-de-donnees', 'faux-constat', 'regle-dupliquee', 'dette', 'performance'];
 const statuts = ['a-valider', 'confirme', 'confirme-sans-test', 'comportement-voulu', 'rejete', 'question'];
 const objet = valeur => valeur !== null && typeof valeur === 'object' && !Array.isArray(valeur);
@@ -19,7 +19,11 @@ export function normaliser(valeur) {
   if (!objet(valeur)) return valeur;
   return Object.fromEntries(Object.keys(valeur).map(c => [c, normaliser(valeur[c])]));
 }
-export function validerPassage(json, unite) {
+const OUVERTS = ['a-juger', 'a-valider', 'confirme', 'confirme-sans-test', 'question'];
+const lireLieu = lieu => { const m = typeof lieu === 'string' && /^(.*?):([1-9]\d*)(?:-[1-9]\d*)?$/.exec(lieu); return m ? { fichier: m[1], ligne: Number(m[2]) } : null; };
+const memeDefaut = (a, b) => { const x = lireLieu(a), y = lireLieu(b); return x && y && x.fichier === y.fichier && Math.abs(x.ligne - y.ligne) <= LIGNES_DU_MEME_DEFAUT; };
+/** `lieux` : les fichiers où un constat peut se situer ; un parcours traverse toute la carte. */
+export function validerPassage(json, unite, lieux = unite.fichiers) {
   const erreurs = [];
   if (!objet(json)) return { ok: false, erreurs: ['Le passage doit être un objet.'] };
   if (!Array.isArray(json.fichiers_lus) || !json.fichiers_lus.every(c => typeof c === 'string')) erreurs.push('fichiers_lus doit être une liste de chemins.');
@@ -29,8 +33,8 @@ export function validerPassage(json, unite) {
     json.constats.forEach((c, i) => {
       if (!objet(c)) { erreurs.push(`Constat ${i + 1} invalide.`); return; }
       if (!categories.includes(c.categorie)) erreurs.push(`Catégorie inconnue au constat ${i + 1}.`);
-      const lieu = typeof c.lieu === 'string' && /^(.*?):([1-9]\d*)(?:-[1-9]\d*)?$/.exec(c.lieu);
-      if (!lieu || !unite.fichiers.includes(lieu[1])) erreurs.push(`Lieu hors unité au constat ${i + 1}.`);
+      const lieu = lireLieu(c.lieu);
+      if (!lieu || !lieux.includes(lieu.fichier)) erreurs.push(`Lieu hors unité au constat ${i + 1}.`);
       if (!objet(c.scenario) || !['entree', 'observe', 'attendu'].every(k => texte(c.scenario[k]))) erreurs.push(`Scénario incomplet au constat ${i + 1}.`);
       if (!texte(c.effet)) erreurs.push(`Effet absent au constat ${i + 1}.`);
     });
@@ -59,26 +63,36 @@ export async function integrerPassage(tache, brut, { dossier = ETAT, commit, emp
     const unite = carte.unites.find(u => u.id === tache.unite);
     if (!unite || !identifiant(unite.id)) return rejeter(tache, ['Unité inconnue ou identifiant invalide.'], dossier);
     const json = normaliser(brut);
-    const validation = validerPassage(json, unite);
+    const parcours = tache.lentille === 'parcours';
+    const validation = validerPassage(json, unite, parcours ? carte.unites.flatMap(u => u.fichiers) : unite.fichiers);
     if (!validation.ok) return rejeter(tache, validation.erreurs, dossier);
-    let numero = 0;
-    for (const nom of await nomsConstats(dossier)) {
-      const prefixe = `${unite.id}-`;
-      if (nom.startsWith(prefixe) && /^\d+\.json$/.test(nom.slice(prefixe.length))) numero = Math.max(numero, Number(nom.slice(prefixe.length, -5)));
-    }
-    const ids = [];
+    const noms = await nomsConstats(dossier);
+    const numeros = {};
+    const suivant = id => {
+      const prefixe = `${id}-`;
+      numeros[id] ??= Math.max(0, ...noms.filter(n => n.startsWith(prefixe) && /^\d+\.json$/.test(n.slice(prefixe.length))).map(n => Number(n.slice(prefixe.length, -5))));
+      return `${prefixe}${String(++numeros[id]).padStart(3, '0')}`;
+    };
+    const connus = tache.croisee
+      ? (await Promise.all(noms.filter(n => n.startsWith(`${unite.id}-`)).map(n => lireJson(join(dossier, 'constats', n))))).filter(c => c.unite === unite.id && OUVERTS.includes(c.statut))
+      : [];
+    const ids = [], retrouves = [];
     for (const brut of json.constats) {
-      const id = `${unite.id}-${String(++numero).padStart(3, '0')}`;
       const { categorie, lieu, scenario, effet } = brut;
+      const connu = connus.find(c => memeDefaut(c.lieu, lieu));
+      if (connu) { retrouves.push({ id: connu.id, categorie, lieu, effet }); continue; }
+      // Un parcours range son constat dans l'unité du fichier fautif, que le juge lira.
+      const proprietaire = parcours && !unite.fichiers.includes(lireLieu(lieu).fichier) ? carte.unites.find(u => u.fichiers.includes(lireLieu(lieu).fichier)) : unite;
+      const id = suivant(proprietaire.id);
       await ecrireJsonAtomique(join(dossier, 'constats', `${id}.json`), {
-        id, unite: unite.id, lentille: tache.lentille, categorie, lieu, scenario, effet,
+        id, unite: proprietaire.id, lentille: tache.lentille, categorie, lieu, scenario, effet,
         trouve: { moteur, modele, tache: tache.id, date: fin }, statut: 'a-juger', jugements: [],
       });
       ids.push(id);
     }
-    const avant = dejaLus(await lirePasses({ dossier }), unite.id, tache.lentille, empreintes ?? {});
+    const avant = dejaLus(passesUtiles(await lirePasses({ dossier }), tache), unite.id, tache.lentille, empreintes ?? {});
     const lus = unite.fichiers.filter(c => avant.includes(c) || json.fichiers_lus.includes(c));
-    const passe = { tache: tache.id, unite: unite.id, lentille: tache.lentille, moteur, modele, commit, empreintes, constats: ids, debut, fin,
+    const passe = { tache: tache.id, unite: unite.id, lentille: tache.lentille, moteur, modele, commit, empreintes, constats: ids, ...(tache.croisee ? { croisee: true, retrouves } : {}), debut, fin,
       lus, statut: lus.length === unite.fichiers.length ? 'complet' : 'partiel' };
     await ajouterPasse(passe, { dossier });
     // Sans ce compte, une passe qui n'avance pas serait relancée sans fin.

@@ -1,5 +1,5 @@
 // Choix de la tâche suivante d'un moteur : sa réservation expirée, puis un défaut critique à juger, puis en alternance une passe critique et un autre lot à juger.
-import { lentillesDe, NIVEAU_CRITIQUE, EXPIRATION_RESERVATION_MS, ECHECS_MAX, LOT_DE_JUGEMENTS } from './chemins.mjs';
+import { lentillesDe, LENTILLES_CROISEES, NIVEAU_CRITIQUE, EXPIRATION_RESERVATION_MS, ECHECS_MAX, LOT_DE_JUGEMENTS } from './chemins.mjs';
 import { etatUnite } from './registre.mjs';
 // Un niveau revient plus souvent que le suivant : une passe compte 1/4 en N1, 1/2 en N2, 1 en N3.
 // Toute unité jamais lue passe avant une seconde passe, dans l'ordre des niveaux.
@@ -32,8 +32,8 @@ export function choisirTache({ carte, passes, constats, reservations, echecs, em
   const disponible = id => (echecs[id] ?? 0) < ECHECS_MAX;
   for (const [id, r] of Object.entries(reservations)) {
     if (r.moteur === moteur && disponible(id) && new Date(maintenant) - new Date(r.debut) > EXPIRATION_RESERVATION_MS) {
-      const { type, unite, lentille, modele } = r;
-      return { id, type, unite, ...(lentille !== undefined ? { lentille } : {}), ...(type === 'jugement' ? { constats: constatsDe(r) } : {}), moteur, modele };
+      const { type, unite, lentille, modele, croisee } = r;
+      return { id, type, unite, ...(lentille !== undefined ? { lentille } : {}), ...(croisee ? { croisee } : {}), ...(type === 'jugement' ? { constats: constatsDe(r) } : {}), moteur, modele };
     }
   }
   const reserves = new Set(Object.values(reservations).flatMap(constatsDe));
@@ -53,7 +53,18 @@ export function choisirTache({ carte, passes, constats, reservations, echecs, em
     return { id: `jugement:${lot[0].id}`, type: 'jugement', unite, constats: lot.map(c => c.id), moteur,
       modele: lot.some(c => sonPropre(c, moteur)) ? 'opus' : modele(moteur, unites.get(unite).niveau, true) };
   }
-  return passage();
+  return passage() ?? choisirRelecture({ carte, passes, reservations, moteur, disponible });
+}
+/** Codex relit une unité critique que Claude seul a lue sous cette lentille, le niveau 1 et la lentille la plus rentable d'abord. */
+function choisirRelecture({ carte, passes, reservations, moteur, disponible }) {
+  if (moteur !== 'codex') return null;
+  const lue = (u, l, m) => passes.some(p => p.unite === u.id && p.lentille === l && p.moteur === m && p.statut === 'complet');
+  const libres = carte.unites.filter(u => critique(u) && !Object.values(reservations).some(r => r.unite === u.id)).sort((a, b) => a.niveau - b.niveau);
+  for (const lentille of LENTILLES_CROISEES) for (const u of libres) {
+    const id = `relecture:${u.id}:${lentille}`;
+    if (lue(u, lentille, 'claude') && !lue(u, lentille, 'codex') && disponible(id)) return { id, type: 'passage', croisee: true, unite: u.id, lentille, moteur, modele: modele(moteur, u.niveau) };
+  }
+  return null;
 }
 const critique = u => u.niveau <= NIVEAU_CRITIQUE;
 const plusTard = dates => dates.map(String).sort().at(-1) ?? '';

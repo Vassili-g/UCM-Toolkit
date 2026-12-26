@@ -65,7 +65,7 @@ test('l’activité agrège les passes et chaque jugement par jour et moteur', a
 });
 test('les compteurs et les lentilles distinctes utilisent les états', async () => {
   const html = await rendre();
-  for (const t of ['1 / 2', '4</strong> constats confirmés', '1</strong> questions ouvertes', '1</strong> passes complètes', '1 / 8']) assert.ok(html.includes(t), t);
+  for (const t of ['1 / 2', '4</strong> constats confirmés', '1</strong> questions ouvertes', '1</strong> passes complètes', '1 / 6']) assert.ok(html.includes(t), t);
 });
 test('les chemins de preuve et patch sont locaux et fondés sur l’identifiant', async () => {
   const html = await rendre();

@@ -101,3 +101,14 @@ test('elaguer retire d’une réservation les constats déjà jugés', async () 
   assert.deepEqual(elaguer({ a: r, b: { ...r, constats: ['u-002'] }, c: reservation, d: { type: 'jugement', unite: 'u', moteur: 'claude', constat: 'u-001' } }, constats),
     { a: { ...r, constats: ['u-001'] }, c: reservation, d: { type: 'jugement', unite: 'u', moteur: 'claude', constats: ['u-001'] } });
 });
+test('choisirTache fait relire par Codex, sans passe neuve à faire, ce que Claude seul a lu', async () => {
+  const { lentillesDe, LENTILLES_CROISEES } = await import('../lib/chemins.mjs');
+  const passes = lentillesDe('u').map(l => ({ ...p('u', l), moteur: 'claude' }));
+  const options = { passes, relireInchange: false };
+  const t = await choisir(options);
+  assert.equal(t.id, `relecture:u:${LENTILLES_CROISEES[0]}`); assert.equal(t.croisee, true); assert.equal(t.type, 'passage');
+  assert.equal(await choisir({ ...options, moteur: 'claude' }), null);
+  assert.equal(await choisir({ ...options, carte: { unites: [u('u', 3)] } }), null);
+  assert.equal(await choisir({ ...options, passes: [...passes, ...LENTILLES_CROISEES.map(l => ({ ...p('u', l), moteur: 'codex' }))] }), null);
+  assert.equal((await choisir({ ...options, reservations: { [t.id]: { ...t, debut: '2026-01-02T09:00:00Z' } } })).croisee, true, 'une relecture coupée reste une relecture');
+});

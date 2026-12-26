@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { ETAT, CLONE, CODE_FOURNI_MAX } from './chemins.mjs';
 import { constatsDe as constatsDeLaTache } from './choix.mjs';
-import { dejaLus } from './registre.mjs';
+import { dejaLus, passesUtiles } from './registre.mjs';
 
 const PROMPTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'prompts');
 const MODELES = { passage: 'trouveur.md', jugement: 'juge.md', synthese: 'synthese.md' };
@@ -94,7 +94,7 @@ export function preparerPrompt(tache, contexte = {}) {
   const lot = tache.type === 'jugement' ? constatsDeLaTache(tache).map(id => constats.find(c => c.id === id) ?? (() => { throw new Error(`Constat inconnu : ${id}`); })()) : [];
   const pistes = contexte.pistes ?? lireOu(join(dossier, 'pistes.json'), []);
   const lus = tache.type === 'passage'
-    ? dejaLus(passesDe(dossier), tache.unite, tache.lentille, Object.fromEntries((unite.fichiers ?? []).map(f => [f, empreinteDe(clone, f)])))
+    ? dejaLus(passesUtiles(passesDe(dossier), tache), tache.unite, tache.lentille, Object.fromEntries((unite.fichiers ?? []).map(f => [f, empreinteDe(clone, f)])))
     : [];
   const aLire = tache.type === 'passage' ? (unite.fichiers ?? []).filter(f => !lus.includes(f)) : [];
   const { fournis, texte: codeDesFichiers } = fournirLesFichiers(clone, aLire);
@@ -113,7 +113,7 @@ export function preparerPrompt(tache, contexte = {}) {
     references: puces(unite.references ?? []),
     lentille: tache.lentille ?? '',
     definition_lentille: lentilles[tache.lentille] ?? '',
-    constats_ouverts: puces(constats.filter(c => c.unite === tache.unite && OUVERTS.includes(c.statut))
+    constats_ouverts: tache.croisee ? 'Liste absente : une autre session a déjà lu cette unité, et cette relecture se fait sans ses résultats. Relève chaque défaut trouvé, même s\'il est peut-être connu.' : puces(constats.filter(c => c.unite === tache.unite && OUVERTS.includes(c.statut))
       .map(c => `${c.id}, ${c.categorie}, ${c.lieu} : ${c.effet}`)),
     comportements_voulus: puces(voulus.map(c => `${c.description} (${c.source})`)),
     progression: progression

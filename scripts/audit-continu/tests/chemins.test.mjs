@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 test('chemins expose les constantes du plan', async () => {
   const c = await import('../lib/chemins.mjs');
-  assert.equal(c.LENTILLES.length, 10);
-  assert.equal(c.lentillesDe('controles-couleurs-et-mapping').length, 8);
+  assert.equal(c.LENTILLES.length, 11);
+  assert.equal(c.lentillesDe('controles-couleurs-et-mapping').length, 6);
   assert.ok(c.lentillesDe('exporter-publication-forges').includes('securite'));
+  assert.ok(!c.lentillesDe('exporter-publication-forges').some(l => c.LENTILLES_EN_PAUSE.includes(l)));
   assert.equal(c.DUREE_SESSION_MS, 90 * 60_000);
   assert.equal(c.EXPIRATION_RESERVATION_MS, 2 * 3600_000);
   assert.equal(c.ECHECS_MAX, 2);
@@ -26,5 +27,5 @@ test('chaque lentille a sa définition, et chaque unité réservée existe dans 
   const definitions = JSON.parse(await readFile(new URL('../prompts/lentilles.json', import.meta.url), 'utf8'));
   assert.deepEqual([...LENTILLES].sort(), Object.keys(definitions).sort());
   const avec = l => UNITES.filter(u => lentillesDe(u.id).includes(l)).length;
-  assert.deepEqual([avec('securite'), avec('anciens-fichiers')], [6, 14]);
+  assert.deepEqual([avec('securite'), avec('anciens-fichiers'), avec('parcours')], [6, 14, 8]);
 });

@@ -32,6 +32,11 @@ async function etat() {
   const parStatut = {};
   for (const c of constats) parStatut[c.statut] = (parStatut[c.statut] ?? 0) + 1;
   console.log(`Constats : ${constats.length ? Object.entries(parStatut).map(([s, n]) => `${n} ${s}`).join(', ') : 'aucun'}.`);
+  const croisees = passes.filter(p => p.croisee);
+  if (croisees.length) {
+    const nouveaux = croisees.flatMap(p => p.constats), confirmes = constats.filter(c => nouveaux.includes(c.id) && ['confirme', 'corrige'].includes(c.statut));
+    console.log(`Relectures croisées par Codex : ${croisees.length}, ${croisees.flatMap(p => p.retrouves ?? []).length} constat(s) déjà ouvert(s) retrouvé(s), ${nouveaux.length} nouveau(x) dont ${confirmes.length} confirmé(s) par un test.`);
+  }
   for (const l of await quotas()) console.log(l);
 }
 

@@ -107,3 +107,20 @@ for (const [resultat, categorie, statut] of [['echoue', 'bug', 'confirme'], ['pa
     const c = await integrerJugement({ id: 'jugement:u-001', constat: 'u-001' }, { statut: 'confirme', raison: 'prouvé' }, { ...ctx, dossierSortie: ctx.dossier, eprouver: async () => resultat });
     assert.equal(c.statut, statut);
   });
+test('integrerPassage d’une relecture croisée note le défaut déjà ouvert et ne garde que le nouveau', async t => {
+  const { integrerPassage } = await import('../lib/sorties.mjs'); const { lirePasses } = await import('../lib/registre.mjs'); const ctx = await contexte(t);
+  await integrerPassage(tache, passage(), { ...ctx, moteur: 'claude' });
+  const relecture = { ...tache, id: 'relecture:u:conformite', croisee: true };
+  await integrerPassage(relecture, { ...passage(), constats: [{ ...brut, lieu: 'a.ts:16' }, { ...brut, lieu: 'a.ts:17' }, { ...brut, lieu: 'b.ts:1' }] }, ctx);
+  const passe = (await lirePasses(ctx))[1];
+  assert.deepEqual(passe.retrouves.map(r => r.id), ['u-001']); assert.deepEqual(passe.constats, ['u-002', 'u-003']); assert.equal(passe.statut, 'complet');
+});
+test('integrerPassage range le constat d’un parcours dans l’unité du fichier fautif', async t => {
+  const { integrerPassage } = await import('../lib/sorties.mjs'); const ctx = await contexte(t);
+  await writeFile(join(ctx.dossier, 'carte.json'), JSON.stringify({ unites: [unite, { id: 'v', fichiers: ['c.ts'] }] }));
+  const constats = [{ ...brut, lieu: 'c.ts:4' }, brut];
+  const passe = await integrerPassage({ ...tache, id: 'passage:u:parcours', lentille: 'parcours' }, { ...passage(), constats }, ctx);
+  assert.deepEqual(passe.constats, ['v-001', 'u-001']);
+  assert.equal(JSON.parse(await readFile(join(ctx.dossier, 'constats/v-001.json'), 'utf8')).unite, 'v');
+  await assert.rejects(integrerPassage(tache, { ...passage(), constats }, ctx), 'une autre lentille reste dans son unité');
+});
