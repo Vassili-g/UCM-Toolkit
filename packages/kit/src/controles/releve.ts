@@ -138,7 +138,8 @@ export interface LayerLu {
   rayonsIllisibles?: true;
   peintures: PeintureLue[];
   /**
-   * Les modes que le calque pose lui-même (`explicitVariableModes`), par nom de collection comme `modesEffectifs`. Absent : le calque
+   * Les modes que le calque pose lui-même (`explicitVariableModes`), par nom de collection comme `modesEffectifs`, ou
+   * par identifiant quand deux collections portent ce nom. Absent : le calque
    * n'en pose aucun, ou la lecture a levé ; il suit alors le variant. Un mode posé sur un ancêtre s'hérite : C49 remonte la chaîne
    * des `parent`, sans la racine du variant, dont les modes sont `modesEffectifs` (D18).
    */

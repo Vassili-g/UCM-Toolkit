@@ -2,7 +2,7 @@
 import { natureDuChamp } from '../referentiel/architecture.js';
 import { formeReconnue } from '../referentiel/reconnaissance.js';
 import type { CatalogueDeReference } from './catalogue.js';
-import type { Constat, Question } from './constat.js';
+import { ecrireLesNoms, type Constat, type Question } from './constat.js';
 import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estLaFamilleTaille, estUnePieceInterne, estUneProprieteDePiece, formesARemplacerDuToken, memeValeurDAxe, motsInconnusDuToken, piecesDeLHote, proprietesDeVariantsLibres, roleDesTokensPourLesValeurs, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { lectureComplete, type LiaisonLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from './releve.js';
 import { enListe } from './textesDesConstats.js';
@@ -85,7 +85,7 @@ function* constatsDesAxesNonExposes(releve: ReleveDeComposant, axes: ReturnType<
       }
     }
     constats.push(constatDuComposant('C83', 'variants', 'verifier', wrapper.id, {
-      wrapper: wrapper.nom, proprietes: absents.join(', '), composant: releve.jeu.nom,
+      wrapper: wrapper.nom, proprietes: ecrireLesNoms(absents), nombreDeProprietes: absents.length, composant: releve.jeu.nom,
     }, variants, layers));
   }
 }

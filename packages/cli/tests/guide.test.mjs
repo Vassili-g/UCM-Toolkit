@@ -323,6 +323,15 @@ test("une dépendance manquante ou un cycle de composition rendent 1 ; une versi
   const future = lancer({ ...DEUX_CONTRATS, [CARTE]: contrat("Carte", { dependances: ["Badge"], version: "99.0" }) });
   assert.equal(future.code, 2);
   assert.match(future.erreur, /Un développeur doit mettre à jour @ucm-kit\/cli/);
+
+  const deDependance = (version) => lancer({ ...DEUX_CONTRATS, [BADGE]: contrat("Badge", { version }) }, [CARTE]);
+  const recente = deDependance("99.0");
+  assert.equal(recente.code, 2);
+  assert.equal(recente.sortie, "");
+  assert.match(recente.erreur, /Badge\.contract\.json est en version 99\.0.* Un développeur doit mettre à jour @ucm-kit\/cli/);
+  const ancienne = deDependance("1.0");
+  assert.equal(ancienne.code, 2);
+  assert.match(ancienne.erreur, /Badge\.contract\.json est en version 1\.0.* Un designer doit réexporter/);
 });
 
 test("un fichier de tokens aux modes incohérents rend 1", () => {

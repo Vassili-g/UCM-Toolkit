@@ -37,18 +37,18 @@ const racine = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PIN = /@ucm-kit\/[a-z-]+@[\w.-]+/g;
 
 /**
- * Documents du dépôt, hors dépendances et hors fixtures.
+ * Documents du dépôt, hors dépendances, hors fixtures et hors notes locales (`_local/`).
  *
  * `tests/fixtures/` porte des documents figés, cités par un test et par lui
  * seul : les juger ici ferait rougir une publication sur un numéro que
  * personne n'installe.
  */
-function documents(dossier = racine) {
+export function documents(dossier = racine) {
   const trouves = [];
   const dansTests = dossier.endsWith(`${sep}tests`);
   for (const entree of readdirSync(dossier, { withFileTypes: true })) {
     const nom = entree.name;
-    if (nom === "node_modules" || nom === ".git" || nom === "dist") continue;
+    if (nom === "node_modules" || nom === ".git" || nom === "dist" || nom === "_local") continue;
     if (nom === "fixtures" && dansTests) continue;
     const complet = join(dossier, nom);
     if (entree.isDirectory()) trouves.push(...documents(complet));

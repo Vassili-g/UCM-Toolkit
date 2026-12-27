@@ -909,6 +909,34 @@ test('D18 : le relevé range sur le layer les modes qu’il pose, par nom de col
   assert.deepEqual(issue.releve.variants[0].modesEffectifs, { Thème: 'Light' });
 });
 
+test('D18 : deux collections homonymes gardent chacune leur mode, rangé par identifiant', async () => {
+  const a = atelierDeCalques();
+  const deux = a.calque('deux', 'RECTANGLE', { explicitVariableModes: { c0: 'c0:dark', c1: 'c1:light' } });
+  const seul = a.calque('seul', 'RECTANGLE', { explicitVariableModes: { c1: 'c1:dark' } });
+  const jeu = a.calque('variant', 'COMPONENT', { resolvedVariableModes: { c0: 'c0:dark', c1: 'c1:light' } }, [deux, seul]);
+  const collection = (id: string) => ({
+    ...collectionFigma(id, 'Theme', [], []), modes: [{ modeId: `${id}:light`, name: 'Light' }, { modeId: `${id}:dark`, name: 'Dark' }], defaultModeId: `${id}:light`,
+  });
+  const issue = await lireLeReleve(a.port(portDeTest([collection('c0'), collection('c1')], []).port), jeu);
+  assert.equal(issue.statut, 'lu');
+  if (issue.statut !== 'lu') return;
+  const [variant] = issue.releve.variants;
+  assert.deepEqual(variant.modesEffectifs, { c0: 'Dark', c1: 'Light' });
+  assert.deepEqual(variant.layers.slice(1).map(({ modesExplicites }) => modesExplicites), [{ c0: 'Dark', c1: 'Light' }, { c1: 'Dark' }]);
+});
+
+test('D18 : une collection nommée __proto__ garde le mode lu', async () => {
+  const a = atelierDeCalques();
+  const fond = a.calque('fond', 'RECTANGLE', { explicitVariableModes: { t: 'm1' } });
+  const jeu = a.calque('variant', 'COMPONENT', { resolvedVariableModes: { t: 'm1' } }, [fond]);
+  const collection = { ...collectionFigma('t', '__proto__', [], []), modes: [{ modeId: 'm0', name: 'Light' }, { modeId: 'm1', name: 'Dark' }], defaultModeId: 'm0' };
+  const issue = await lireLeReleve(a.port(portDeTest([collection], []).port), jeu);
+  assert.equal(issue.statut, 'lu');
+  if (issue.statut !== 'lu') return;
+  assert.deepEqual(Object.entries(issue.releve.variants[0].modesEffectifs), [['__proto__', 'Dark']]);
+  assert.deepEqual(Object.entries(issue.releve.variants[0].layers[1].modesExplicites ?? {}), [['__proto__', 'Dark']]);
+});
+
 test('D18 : une lecture des modes explicites qui lève laisse le champ absent et se consigne', async () => {
   const a = atelierDeCalques();
   const fond = a.calque('fond', 'RECTANGLE', { get explicitVariableModes() { throw new Error('modes refusés'); } });

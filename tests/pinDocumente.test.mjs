@@ -3,11 +3,12 @@
  * écrit à la main dérive.
  */
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { documents } from "../scripts/pins-servis.mjs";
 
 const racine = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -22,17 +23,6 @@ const PAQUETS = ["@ucm-kit/cli", "@ucm-kit/adapter-typescript"];
  * garde-fou.
  */
 const RECETTE = "docs/guides/RECETTE.md";
-
-function documents(dossier = racine) {
-  const trouves = [];
-  for (const entree of readdirSync(dossier, { withFileTypes: true })) {
-    if (entree.name === "node_modules" || entree.name === ".git" || entree.name === "_local") continue;
-    const complet = join(dossier, entree.name);
-    if (entree.isDirectory()) trouves.push(...documents(complet));
-    else if (entree.name.endsWith(".md")) trouves.push(complet);
-  }
-  return trouves;
-}
 
 function versionDe(paquet) {
   const dossier = paquet === "@ucm-kit/cli" ? "cli" : "adapter-typescript";

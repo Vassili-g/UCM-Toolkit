@@ -134,14 +134,15 @@ export function estUnTraceDeDessin<T extends LayerPourLeDessin>(
  * Un variant dont tous les descendants visibles de la racine sont des tracés, ou des groupes et des cadres sans auto layout qui n'en
  * contiennent que, est un dessin entier : un composant d'icône. C89 ne juge pas ses tracés (`estUnTypeDeTrace`), que la racine seule ne
  * couvre pas (`estUnTraceDeDessin` exclut la racine) ; les autres calques du variant, masqués compris, restent jugés. `layers` est le
- * variant entier, racine comprise ; sans descendant visible, ce n'est pas un dessin.
+ * variant entier, racine comprise ; sans tracé visible à l'écran, ce n'est pas un dessin.
  */
 export function estUnVariantDeDessin<T extends LayerPourLeDessin>(layers: readonly T[], avecAutoLayout: (layer: T) => boolean): boolean {
   const { enfantsDe } = arbreDe(layers);
   const racine = layers.find((autre) => autre.parent === null);
   if (racine === undefined) return false;
   const visibles = (enfantsDe.get(racine.id) ?? []).filter((enfant) => enfant.visible);
-  return layers.some((autre) => autre.visible && TRACES.has(autre.type)) && visibles.every((enfant) => TRACES.has(enfant.type) || estUnDessin(enfant, enfantsDe, avecAutoLayout));
+  const montreUnTrace = (layer: T): boolean => layer.visible && (TRACES.has(layer.type) || (enfantsDe.get(layer.id) ?? []).some(montreUnTrace));
+  return visibles.some(montreUnTrace) && visibles.every((enfant) => TRACES.has(enfant.type) || estUnDessin(enfant, enfantsDe, avecAutoLayout));
 }
 
 const NOMS_MEMORISES_MAX = 20_000;

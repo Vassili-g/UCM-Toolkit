@@ -156,6 +156,8 @@ const CHAMPS_DE_COULEUR_D_INSTANCE: Readonly<Record<string, string>> = {
 /** Le rôle que les tokens donnent à une position, en mots simples et après « à la place » (C84) : « le style » s'élide en « du style ». */
 const ROLES_DES_AXES: Readonly<Record<string, string>> = { palette: 'de la couleur', style: 'du style', taille: 'de la taille', etat: 'de l’état' };
 
+const minusculeInitiale = (sujet: string): string => sujet.charAt(0).toLowerCase() + sujet.slice(1);
+
 /** Des tokens cités dans une phrase : `a`, `b` et `c`. */
 const tokensEnPhrase = (tokens: readonly string[]): string => {
   const cites = tokens.map((token) => `\`${token}\``);
@@ -196,11 +198,11 @@ export const TEXTES_DES_CONSTATS = {
     },
     contrasteBloqueParAlias: (variable: string): string =>
       `Contraste non mesuré. \`${variable}\` est liée à une variable que le plugin ne peut pas lire. Vérifiez ce lien dans la fenêtre Variables.`,
-    contrasteBloqueParFond: (champ: string, layer: string | null, raison: string, fond: string | null, structureLibre = false): string | null => {
+    contrasteBloqueParFond: (champ: string, layer: string | null, raison: string, fond: string | null, structureLibre = false, usage: string | null = null): string | null => {
       const cible = layer === null ? '' : ` de ${layer}`;
       const debut = `Le contraste du ${CHAMPS_DE_CONTRASTE[champ] ?? 'fill'}${cible} reste inconnu.`;
       if (raison === 'fond-sans-opacite') return structureLibre
-        ? 'Le fond de cette variante est transparent : le texte prend le fond de l’endroit où le composant est posé. Vérifiez le contraste dans Figma sur ce fond.'
+        ? `Le fond de cette variante est transparent : ${minusculeInitiale(SUJETS_DE_CONTRASTE[usage ?? 'texte'] ?? 'Le texte')} prend le fond de l’endroit où le composant est posé. Vérifiez le contraste dans Figma sur ce fond.`
         : `${debut} Le plugin n’a pas trouvé de fond opaque. Vérifiez le contraste dans Figma sur le fond de destination.`;
       const obstacle = RAISONS_DE_FOND[raison];
       return fond !== null && obstacle ? `${debut} Le layer de fond ${fond} ${obstacle}. Vérifiez le contraste dans Figma.` : null;

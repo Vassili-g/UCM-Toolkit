@@ -25,7 +25,7 @@ import {
 } from '../referentiel/mentions-de-noms.js';
 import { sorteDeLImbrique } from '../referentiel/composition.js';
 import type { SorteDeModele } from './propagation.js';
-import type { Constat } from './constat.js';
+import { lireLesNoms, type Constat } from './constat.js';
 import { proprietesDeComposantDuChamp } from './corrections.js';
 import { familleDeChampSansEffet } from './liaisonsSansEffet.js';
 import { citationDeMention, GESTES_DE_STRUCTURE, MOTIF_DE_CITATION, scopeDeFigma, TEXTES_DES_CONSTATS, TEXTES_DU_VOCABULAIRE } from './textesDesConstats.js';
@@ -534,7 +534,7 @@ function precise(constat: Constat, contexte: Contexte, groupe: readonly Constat[
     case 'C83': {
       const wrapper = texte(faits.wrapper);
       if (wrapper === null) return null;
-      const proprietes = (texte(faits.proprietes) ?? '').split(', ').filter(Boolean);
+      const proprietes = lireLesNoms(faits.proprietes, faits.nombreDeProprietes);
       return {
         phrase: T.axeNonExpose(proprietes, wrapper, texte(faits.composant) ?? contexte.composant),
         lieu: duConstat({ sansLayer: true }),
@@ -994,7 +994,7 @@ function structure(constat: Constat, contexte: Contexte): Contenu | null {
         lieu: sectionTokens, geste: TC.tailleSelonLeModeStatut(contexte.citer(mentionDeToken(sansPrefixe(variable, contexte.composant)))),
       };
     case 'deux-axes-de-style':
-      return { phrase: TC.deuxAxesDeStyle((texte(faits.axes) ?? '').split(', ')), lieu: fixe(T.sectionVariants), geste: TC.deuxAxesDeStyleStatut };
+      return { phrase: TC.deuxAxesDeStyle(lireLesNoms(faits.axes)), lieu: fixe(T.sectionVariants), geste: TC.deuxAxesDeStyleStatut };
     case 'style-et-dossier':
       return { phrase: TC.styleEtDossier(texte(faits.style) ?? '', texte(faits.dossier) ?? ''), lieu: sectionTokens, geste: TC.styleEtDossierStatut(texte(faits.attendu) ?? '') };
     case undefined: {
@@ -1143,7 +1143,7 @@ function contenuDInformation(constat: Constat, contexte: Contexte): { readonly p
       if (variableLiee !== null) return sansLayer(TI.contrasteBloqueParAlias(variableLiee));
     }
     if (cause === 'fond-indetermine') {
-      const phrase = TI.contrasteBloqueParFond(champ, calque, raison, texte(faits.calqueDeFond) === null ? null : layer(texte(faits.calqueDeFond)!), faits[FAIT_DE_LA_STRUCTURE_LIBRE] !== undefined);
+      const phrase = TI.contrasteBloqueParFond(champ, calque, raison, texte(faits.calqueDeFond) === null ? null : layer(texte(faits.calqueDeFond)!), faits[FAIT_DE_LA_STRUCTURE_LIBRE] !== undefined, texte(faits.usage));
       if (phrase !== null) return sansLayer(phrase);
     }
     if (cause !== null) return sansLayer(TI.contrasteNonMesure(champ, calque, cause));

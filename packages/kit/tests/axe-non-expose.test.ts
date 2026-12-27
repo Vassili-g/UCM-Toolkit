@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { controlerOublis, type CatalogueDeReference, type LayerLu, type ReleveDeComposant, type WrapperLu } from '../src/controles/index.js';
+import { controlerOublis, phraseDeConstat, type CatalogueDeReference, type LayerLu, type ReleveDeComposant, type WrapperLu } from '../src/controles/index.js';
 
 const dimensions = { x: 0, y: 0, largeur: 125, hauteur: 44 };
 const instanceDuWrapper = (id: string): LayerLu => ({
@@ -36,14 +36,15 @@ function bouton(wrappers: WrapperLu[], proprietesDeLHote: string[] = ['Color', '
   };
 }
 const catalogue: CatalogueDeReference = { version: 1, library: null, collections: [], variables: [] };
-const c83 = (releve: ReleveDeComposant) => controlerOublis(releve, catalogue).filter(({ code }) => code === 'C83');
+const LIBRE: CatalogueDeReference = { ...catalogue, architecture: 'libre' };
+const c83 = (releve: ReleveDeComposant, reference = catalogue) => controlerOublis(releve, reference).filter(({ code }) => code === 'C83');
 
 test('C83 : un wrapper non exposé qui porte Size, absent de l’hôte, donne un constat avec ses instances', () => {
   const constats = c83(bouton([wrapper(false)]));
   assert.equal(constats.length, 1);
   const [constat] = constats;
   assert.deepEqual([constat.type, constat.famille], ['verifier', 'variants']);
-  assert.deepEqual(constat.faits, { wrapper: '.sizeWrapperButton', proprietes: 'Size', composant: 'Button' });
+  assert.deepEqual(constat.faits, { wrapper: '.sizeWrapperButton', proprietes: 'Size', nombreDeProprietes: 1, composant: 'Button' });
   assert.deepEqual(constat.variants, ['v0', 'v1']);
   assert.deepEqual(constat.layers, ['wrapper-0', 'wrapper-1']);
 });
@@ -51,6 +52,13 @@ test('C83 : un wrapper non exposé qui porte Size, absent de l’hôte, donne un
 test('C83 : plusieurs axes absents de l’hôte se joignent dans faits.proprietes', () => {
   const [constat] = c83(bouton([wrapper(false, ['Size', 'Variant'])]));
   assert.equal(constat.faits.proprietes, 'Size, Variant');
+});
+
+test('C83 : un axe dont le nom contient une virgule reste une seule propriété dans la phrase', () => {
+  const contexte = { composant: 'Button', variants: [], layers: new Map(), citer: () => '' } as unknown as Parameters<typeof phraseDeConstat>[1];
+  const phrase = (axes: string[]): string => JSON.stringify(phraseDeConstat(c83(bouton([wrapper(false, axes)], ['Etat']), LIBRE)[0], contexte)!.quoi);
+  assert.match(phrase(['Teinte, intensite']), /"La propriété "\},\{"emphase":"Teinte, intensite"\}/);
+  assert.match(phrase(['Teinte, intensite', 'Forme']), /"emphase":"Teinte, intensite"\}.*"emphase":"Forme"/);
 });
 
 test('C83 : un wrapper exposé dans un variant ne donne rien', () => {

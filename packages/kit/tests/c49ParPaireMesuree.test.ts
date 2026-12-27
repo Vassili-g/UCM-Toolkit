@@ -59,6 +59,16 @@ test('la structure UCM garde une carte au pire rapport', () => {
   assert.equal(cartes[0].faits.rapport, Math.min(...mesures().map((c) => Number(c.faits.rapport))));
 });
 
+test('le fond transparent nomme l’élément mesuré : un anneau de focus n’est pas un texte', () => {
+  const contexte = { composant: 'Pastille', variants: [], layers: new Map(), citer: (m: unknown) => JSON.stringify(m) } as unknown as Parameters<typeof phraseDInformation>[1];
+  const limite = controlerLAccessibilite(releve(true), catalogue(true), { niveau: 'AA' }).find((c) => c.code === 'C49' && c.faits.raison === 'fond-sans-opacite');
+  assert.ok(limite);
+  const phrase = (usage: string): string => JSON.stringify(phraseDInformation({ ...limite, faits: { ...limite.faits, usage } }, contexte));
+  assert.match(phrase('anneau'), /: l’anneau de focus prend le fond/);
+  assert.match(phrase('icone'), /: l’icône prend le fond/);
+  assert.match(phrase('stroke'), /: le stroke prend le fond/);
+});
+
 test('le fond transparent vient du parent seulement en structure libre', () => {
   const contexte = { composant: 'Pastille', variants: [], layers: new Map(), citer: (m: unknown) => JSON.stringify(m) } as unknown as Parameters<typeof phraseDInformation>[1];
   for (const libre of [true, false]) {

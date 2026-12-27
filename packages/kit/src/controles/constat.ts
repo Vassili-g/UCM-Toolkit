@@ -125,3 +125,16 @@ export const constatPorteUneProposition = (constat: Constat): boolean => constat
 
 /** Le constat sans sa proposition (`correction`, `corrections` et `question`), tel que « Ne plus proposer » le laisse : il reste à faire dans Figma. */
 export const sansLaProposition = (constat: Constat): Constat => ({ ...constat, correction: undefined, corrections: undefined, question: undefined });
+
+/**
+ * Plusieurs noms dans un seul fait. Un nom Figma peut contenir `, ` : les noms se séparent alors par un retour à la ligne, que Figma
+ * n'admet pas dans un nom. Un nom seul se relit entier par le fait voisin qui compte les noms.
+ */
+export const ecrireLesNoms = (noms: readonly string[]): string => noms.join(noms.some((nom) => nom.includes(', ')) ? '\n' : ', ');
+
+/** Les noms qu'`ecrireLesNoms` a rangés, dans leur ordre ; `nombre` est le fait qui les compte. */
+export function lireLesNoms(fait: string | number | undefined, nombre?: string | number): string[] {
+  if (typeof fait !== 'string' || fait === '') return [];
+  if (nombre === 1) return [fait];
+  return fait.split(fait.includes('\n') ? '\n' : ', ').filter(Boolean);
+}

@@ -13,7 +13,7 @@ import {
 import { REGISTRE_ETATS, REGISTRE_GROUPES, REGISTRE_ROLES, REGISTRE_TAILLES } from '../referentiel/vocabulaire.js';
 import { cheminDansLaCollection, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type MotsDesVariants, type VariableDuCatalogue } from './catalogue.js';
 import type { CodeDeConstat } from './codes.js';
-import type { Constat } from './constat.js';
+import { ecrireLesNoms, type Constat } from './constat.js';
 import type { LayerLu, LiaisonLue, ReleveDeComposant } from './releve.js';
 
 export type AxeDuComposant = RoleDAxe;
@@ -1259,7 +1259,7 @@ function* controlerLesAxesDeStyle(
   const styles = releve.proprietes.filter((propriete) => roles.get(propriete) === 'style');
   if (styles.length > 1) {
     constats.push(constatDuComposant('C63', 'variants', 'corriger', `${releve.jeu.cle}:deux-axes-de-style`, {
-      genre: 'deux-axes-de-style', jeu: releve.jeu.nom, axes: styles.map(({ nom }) => nom).join(', '),
+      genre: 'deux-axes-de-style', jeu: releve.jeu.nom, axes: ecrireLesNoms(styles.map(({ nom }) => nom)),
     }));
   }
   for (const token of tokens) {

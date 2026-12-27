@@ -82,6 +82,17 @@ test('C89 : le contenu par défaut d un SLOT de l hôte compte, le contenu posé
   assert.deepEqual(constats[0].layers, ['sf']);
 });
 
+test('C89 : un tracé sous un cadre masqué ne fait pas du variant un dessin ; le tracé masqué de la racine garde son constat', () => {
+  const [constat, ...autres] = c89(releve([variant('a', [
+    layer('r', null, 'Root', 'COMPONENT', { autoLayout: false }),
+    layer('c', 'r', 'Contenu', 'FRAME', { visible: false, autoLayout: true }),
+    layer('v2', 'r', 'Vector 2', 'VECTOR', { visible: false }),
+    layer('g', 'c', 'Glyphe', 'VECTOR'),
+  ])]));
+  assert.equal(autres.length, 0);
+  assert.deepEqual(constat?.layers, ['v2']);
+});
+
 const texte = (id: string, nom: string, over: Partial<LayerLu> = {}, autoRename: boolean | 'non lu' = true): LayerLu =>
   layer(id, 'r', nom, 'TEXT', { texte: { style: null, plages: [], ...(autoRename === 'non lu' ? {} : { autoRename }) }, ...over });
 const c90 = (r: ReleveDeComposant) => controlerLeNommageDesCalques(r).filter((c) => c.code === 'C90');

@@ -274,7 +274,7 @@ test('L3 : sur le relevé de Button, un wrapper non exposé qui porte Size rend 
   const catalogue: CatalogueDeReference = { version: 1, library: null, collections: [], variables: [] };
   const constatsDe = async (options: OptionsDuBouton) => controlerOublis((await relever(options)).releve, catalogue).filter(({ code }) => code === 'C83');
   const [constat] = await constatsDe({ exposees: [false, false] });
-  assert.deepEqual(constat.faits, { wrapper: '.sizeWrapperButton', proprietes: 'Size', composant: 'Button' });
+  assert.deepEqual(constat.faits, { wrapper: '.sizeWrapperButton', proprietes: 'Size', nombreDeProprietes: 1, composant: 'Button' });
   assert.deepEqual(constat.layers, ['I3:152-Default', 'I3:152-Hover']);
   assert.deepEqual(await constatsDe({ exposees: [false, true] }), []);
   assert.deepEqual(await constatsDe({}), []);

@@ -19,7 +19,7 @@ import { versRgb8, versOctet } from '../emplois/couleur.js';
 import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { candidatDeLongueur } from './candidatsDeLongueur.js';
 import { cheminComplet, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
-import type { Constat, Correction, ValeurSaisie } from './constat.js';
+import { ecrireLesNoms, lireLesNoms, type Constat, type Correction, type ValeurSaisie } from './constat.js';
 import { lireUneCouleur, valeursParMode } from './styles.js';
 import { indexerPourLesIndices, indiceDuMode, type ContexteDesIndices, type IndexDesIndices } from './indicesDAlias.js';
 import { modeDuDossier } from './modeDuDossier.js';
@@ -328,7 +328,7 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee
   const constat: Constat = {
     id, code: 'C63', type: 'corriger', famille: 'liaisons', variants: [], layers: [],
     faits: {
-      genre: 'alias-attendu', variable: variable.nom, cle: variable.cle, collection: regle.source, cibles: ecrireLesCibles(regle.cibles), nombreDeCibles: regle.cibles.length, ordreDesModes: collection.modes.map(({ nom }) => nom).join(', '), sorte: regle.type === 'COLOR' ? 'couleur' : 'variable',
+      genre: 'alias-attendu', variable: variable.nom, cle: variable.cle, collection: regle.source, cibles: ecrireLesNoms(regle.cibles), nombreDeCibles: regle.cibles.length, ordreDesModes: collection.modes.map(({ nom }) => nom).join(', '), sorte: regle.type === 'COLOR' ? 'couleur' : 'variable',
       modes: saisis.map(({ nom }) => nom).join(', '), nombreDeModes: saisis.length,
       idsDesModes: [...saisis, ...ailleurs].map(({ id }) => id).join('\n'),
       ...(ailleurs.length === 0 ? {} : { modesAilleurs: ailleurs.map(({ nom }) => nom).join(', '), nombreAilleurs: ailleurs.length }),
@@ -461,7 +461,7 @@ export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regle
     const indices = (): IndexDesIndices => index ??= indexerPourLesIndices(catalogue, variablesDeLaCible);
     for (const dossier of dossiers.filter(d => d.choix === undefined)) constats.push({
       id: `C63:dossier-hors-regle:${JSON.stringify([regle.source, regle.type, dossier.dossier])}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
-      faits: { genre: 'dossier-hors-regle', collection: regle.source, cibles: ecrireLesCibles(regle.cibles), nombreDeCibles: regle.cibles.length,
+      faits: { genre: 'dossier-hors-regle', collection: regle.source, cibles: ecrireLesNoms(regle.cibles), nombreDeCibles: regle.cibles.length,
         sorte: regle.type === 'COLOR' ? 'couleur' : 'variable', dossier: dossier.dossier, nombre: dossier.nombre, cles: dossier.cles.join('\n'), ailleurs: dossier.ailleurs, ailleursSur: dossier.ailleursSur },
     });
     const analyses = variables.flatMap(entree => {
@@ -608,17 +608,9 @@ export function corrigerLaQuestionDAlias(catalogue: CatalogueDeReference, consta
 
 
 
-/**
- * Les collections admises, dans un seul fait. Un nom de collection peut contenir `, ` : les noms se séparent alors par un retour à la ligne,
- * que Figma n'admet pas dans un nom, et une cible seule se relit entière par `nombreDeCibles`.
- */
-const ecrireLesCibles = (cibles: readonly string[]): string => cibles.join(cibles.some((nom) => nom.includes(', ')) ? '\n' : ', ');
-
 /** Les collections admises par le constat, dans l'ordre que la règle regroupée a rangé. */
 export function lireLesCiblesDAlias({ faits }: Constat): readonly string[] {
-  if (typeof faits.cibles !== 'string' || faits.cibles === '') return [];
-  if (faits.nombreDeCibles === 1) return [faits.cibles];
-  return faits.cibles.split(faits.cibles.includes('\n') ? '\n' : ', ').filter(Boolean);
+  return lireLesNoms(faits.cibles, faits.nombreDeCibles);
 }
 
 /**

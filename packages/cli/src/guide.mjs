@@ -452,6 +452,16 @@ function documentsDuRepository(racine, configuration, cible) {
   return documents;
 }
 
+/** La phrase qui refuse un contrat dont la version n'est pas lue, ou `null`. */
+function refusDeLaVersion(chemin, contrat) {
+  const version = contrat?.meta?.contractVersion;
+  const verdict = verdictDeVersion(version);
+  if (verdict === "ok") return null;
+  return verdict === "recent"
+    ? `${chemin} est en version ${version}, que cette CLI ne lit pas encore. Un développeur doit mettre à jour @ucm-kit/cli.`
+    : `${chemin} est en version ${version}, que cette CLI ne lit plus. Un designer doit réexporter le composant depuis Figma.`;
+}
+
 function indexParNom(documents) {
   const parNom = new Map();
   for (const { contrat } of documents) {
@@ -497,11 +507,9 @@ export function guide(arguments_, {
     alerter(`${options.contrat} n'est pas un contrat : sa racine n'est pas un objet.`);
     return 2;
   }
-  const verdict = verdictDeVersion(contrat.meta?.contractVersion);
-  if (verdict !== "ok") {
-    alerter(verdict === "recent"
-      ? `${options.contrat} est en version ${contrat.meta?.contractVersion}, que cette CLI ne lit pas encore. Un développeur doit mettre à jour @ucm-kit/cli.`
-      : `${options.contrat} est en version ${contrat.meta?.contractVersion}, que cette CLI ne lit plus. Un designer doit réexporter le composant depuis Figma.`);
+  const refusDeVersion = refusDeLaVersion(options.contrat, contrat);
+  if (refusDeVersion !== null) {
+    alerter(refusDeVersion);
     return 2;
   }
   const champs = champsInvalidesDuContrat(contrat);
@@ -512,10 +520,21 @@ export function guide(arguments_, {
   }
 
   const documents = documentsDuRepository(racine, configuration, cible);
+  const chemins = cheminsDuGraphe(cible, documents);
+  // Le guide imprime aussi les props d'une dépendance : une version que cette
+  // CLI ne lit pas y est refusée comme celle du contrat visé.
+  const versionsRefusees = documents
+    .filter(({ chemin }) => chemin !== cible && chemins.includes(chemin))
+    .map(({ chemin, contrat: dependance }) => refusDeLaVersion(enSlash(relative(racine, chemin)), dependance))
+    .filter((refus) => refus !== null);
+  if (versionsRefusees.length > 0) {
+    alerter(versionsRefusees.join("\n"));
+    return 2;
+  }
   // Une faute d'une dépendance, même indirecte, empêche de conclure sur ce
   // contrat ; celle d'un contrat sans rapport ne le concerne pas.
   const erreursDuGraphe = validerGrapheDesContrats(documents);
-  const fautes = cheminsDuGraphe(cible, documents).flatMap((chemin) => (erreursDuGraphe.get(chemin) ?? [])
+  const fautes = chemins.flatMap((chemin) => (erreursDuGraphe.get(chemin) ?? [])
     .map((faute) => (chemin === cible ? faute : `${enSlash(relative(racine, chemin))} : ${faute}`)));
   if (fautes.length > 0) {
     alerter([`${options.contrat} ne forme pas un graphe de composition cohérent :`, ...fautes.map((faute) => `  ${faute}`)].join("\n"));

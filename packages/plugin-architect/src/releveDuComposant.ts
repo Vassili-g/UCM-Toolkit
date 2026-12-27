@@ -575,8 +575,16 @@ class Lecteur implements LecteurDePeintures {
     return this.nommerLesModes(explicites as Readonly<Record<string, string>>);
   }
 
+  /** Premier identifiant de collection lu sous chaque nom : un second identifiant prouve deux collections homonymes. */
+  private readonly collectionParNom = new Map<string, string>();
+  private readonly nomsDeCollectionPartages = new Set<string>();
+
+  /**
+   * Les modes par nom de collection. Deux collections homonymes se rangent par identifiant, et par clé publiée pour une collection de
+   * library : le nom commun ne désigne aucune des deux. Un nom peut être `__proto__` : chaque entrée est une propriété propre.
+   */
   private async nommerLesModes(effectifs: Readonly<Record<string, string>>): Promise<Record<string, string>> {
-    const modes: Record<string, string> = {};
+    const lus: Array<{ id: string; nom: string; mode: string }> = [];
     for (const idDeCollection of Object.keys(effectifs)) {
       await this.cooperation.cederSiBesoin();
       const idDeMode = effectifs[idDeCollection];
@@ -584,7 +592,16 @@ class Lecteur implements LecteurDePeintures {
       if (!collection) continue;
       let nom: string | undefined;
       for (let rang = collection.modes.length - 1; rang >= 0 && nom === undefined; rang -= 1) if (collection.modes[rang].modeId === idDeMode) nom = collection.modes[rang].name;
-      modes[collection.nom] = nom ?? idDeMode;
+      const connue = this.collectionParNom.get(collection.nom);
+      if (connue === undefined) this.collectionParNom.set(collection.nom, idDeCollection);
+      else if (connue !== idDeCollection) this.nomsDeCollectionPartages.add(collection.nom);
+      lus.push({ id: idDeCollection, nom: collection.nom, mode: nom ?? idDeMode });
+    }
+    const modes: Record<string, string> = {};
+    for (const { id, nom, mode } of lus) {
+      const cle = cleDeCollectionDeBibliotheque(id);
+      const cles = !this.nomsDeCollectionPartages.has(nom) ? [nom] : cle === null ? [id] : [id, cle];
+      for (const entree of cles) Object.defineProperty(modes, entree, { value: mode, enumerable: true, configurable: true, writable: true });
     }
     return modes;
   }
@@ -1373,12 +1390,14 @@ async function lireLesVariants(
       variantsNonLus.push(composant.name);
       continue;
     }
+    // Les modes du variant se lisent avant ses layers : deux collections homonymes sont alors connues quand un layer force l'une d'elles.
+    const modesEffectifs = await lecteur.modes(composant);
     const layers: LayerLu[] = [];
     for (const etape of etapes) {
       await cooperation.cederSiBesoin();
       layers.push(await lireLeLayer(port, lecteur, etape, manquees));
     }
-    const variant: VariantLu = { id: composant.id, nom: composant.name, valeurs: await valeursDuVariant(composant, cooperation, lire), layers, modesEffectifs: await lecteur.modes(composant) };
+    const variant: VariantLu = { id: composant.id, nom: composant.name, valeurs: await valeursDuVariant(composant, cooperation, lire), layers, modesEffectifs };
     const dansInstances = await lireLesCalquesSousLesInstances(port, lecteur, etapes, variant, manquees);
     if (dansInstances.length > 0) variant.dansInstances = dansInstances;
     variants.push(variant);

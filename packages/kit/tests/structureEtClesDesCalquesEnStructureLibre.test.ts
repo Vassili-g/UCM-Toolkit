@@ -75,7 +75,7 @@ const hoteAvecPiece = (axesDeLHote: string[], axesDeLaPiece: string[]): ReleveDe
 
 test('C83 : en structure libre, un axe de la pièce dont le nom manque à l’hôte donne un constat, même hors des axes que UCM reconnaît', () => {
   const [constat] = controlerOublis(hoteAvecPiece(['Ton'], ['Teinte']), catalogue(true)).filter(({ code }) => code === 'C83');
-  assert.deepEqual(constat.faits, { wrapper: '.Pastille interne', proprietes: 'Teinte', composant: 'Badge' });
+  assert.deepEqual(constat.faits, { wrapper: '.Pastille interne', proprietes: 'Teinte', nombreDeProprietes: 1, composant: 'Badge' });
   assert.equal(constat.correction, undefined);
   assert.equal(constat.question, undefined);
   assert.deepEqual(constat.layers, ['a-piece', 'b-piece']);
