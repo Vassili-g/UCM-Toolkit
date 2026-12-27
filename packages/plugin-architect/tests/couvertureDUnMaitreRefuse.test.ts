@@ -9,7 +9,7 @@ import { atelierDeCalques, collectionFigma, portDeTest } from './figmaDeTest';
 const boite = { x: 0, y: 0, width: 24, height: 24 };
 const ROUGE = [{ type: 'SOLID', color: { r: 1, g: 0, b: 0 } }];
 
-async function relever(maitreRefuse: boolean): Promise<ReleveDeComposant> {
+async function relever(maitreRefuse: boolean, preparerLeMaitre?: () => Promise<void>): Promise<ReleveDeComposant> {
   const atelier = atelierDeCalques({ recherches: true });
   const port = atelier.port(portDeTest([collectionFigma('c', 'components', ['Valeur'], [])], []).port);
   const rect = atelier.calque('rect', 'RECTANGLE', { name: 'Fond', fills: ROUGE, absoluteBoundingBox: boite });
@@ -23,7 +23,7 @@ async function relever(maitreRefuse: boolean): Promise<ReleveDeComposant> {
   const jeu = atelier.calque('hote', 'COMPONENT_SET', { name: 'Hote', key: 'cle-hote' }, [
     atelier.calque('hote-0', 'COMPONENT', { name: 'State=Default', absoluteBoundingBox: boite }, [instance]),
   ]);
-  const issue = await lireLeReleve(port, jeu, { champs: creerMemoireDeChamps(), reglesTrouvees: () => false });
+  const issue = await lireLeReleve(port, jeu, { champs: creerMemoireDeChamps(), reglesTrouvees: () => false, ...(preparerLeMaitre ? { preparerLeMaitre } : {}) });
   assert.equal(issue.statut, 'lu');
   if (issue.statut !== 'lu') throw new Error('relevé attendu');
   return issue.releve;
@@ -41,4 +41,10 @@ test('maître refusé sous une instance de l hôte : la manquée existe, la couv
   const couverture = couvertureDesEmplacements(releve);
   assert.notEqual(couverture.etat, 'complete', 'couverture dite complète malgré un maître refusé');
   assert.ok(couverture.nonLues.some((n) => n.causes.some((c) => c.cause === 'maitre-illisible')));
+});
+
+test('la page du maître refuse de se charger : la couverture nomme l’instance avec sa cause', async () => {
+  const couverture = couvertureDesEmplacements(await relever(false, async () => { throw new Error('page illisible'); }));
+  assert.equal(couverture.etat, 'partielle');
+  assert.ok(couverture.nonLues.some(({ causes }) => causes.some(({ cause, motif }) => cause === 'maitre-illisible' && motif === 'page illisible')));
 });

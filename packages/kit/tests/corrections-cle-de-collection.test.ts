@@ -47,3 +47,12 @@ test('D24 : une liaison dont la variable manque au catalogue n’a aucun candida
   const resultat = proposerLesCorrections(releve, sansLaVariable, [constat('C17', { attendu: 'icon', token: 'alert/color/info/background', champ: 'fills', indice: 0 })]);
   assert.deepEqual(resultat.find(({ code }) => code === 'C24')?.question?.candidats, []);
 });
+
+test('un token frère d’un autre type que la variable liée n’est pas un candidat, pour un axe comme pour un rôle', () => {
+  const enNombre: CatalogueDeReference = { ...catalogue, variables: catalogue.variables.map((variable) => (variable.cle === 'old' ? variable : { ...variable, type: 'FLOAT' })) };
+  const faits = { token: 'alert/color/info/background', champ: 'fills', indice: 0 };
+  for (const [lu, code] of [[constat('C15', { ...faits, axe: 'Severity', valeur: 'success' }), 'C22'], [constat('C17', { ...faits, attendu: 'icon' }), 'C24']] as const) {
+    const trouve = proposerLesCorrections(releve, enNombre, [lu]).find((candidat) => candidat.code === code);
+    assert.deepEqual([trouve?.correction, trouve?.question?.candidats], [undefined, []], code);
+  }
+});

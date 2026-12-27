@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { documents } from "../scripts/pins-servis.mjs";
+import { bilanSansRefus, documents } from "../scripts/pins-servis.mjs";
 
 const racine = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -85,4 +85,10 @@ test("chaque pin montré par la documentation est celui que ce dépôt porte", (
   assert.ok(exemptes > 0, `${RECETTE} ne montre plus aucune commande épinglée`);
 
   assert.deepEqual(fautes, [], fautes.join("\n"));
+});
+
+test("le bilan ne dit servies que les versions que le registre a confirmées", () => {
+  assert.match(bilanSansRefus(6, 0), /^Les 6 versions .* sont servies\.$/);
+  assert.match(bilanSansRefus(6, 2), /confirmées : 4 sur 6\.$/);
+  assert.doesNotMatch(bilanSansRefus(6, 6), /servies|confirmées/);
 });

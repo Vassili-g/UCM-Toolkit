@@ -514,6 +514,20 @@ test('composes se dérive de l’arbre : deux dépendances d’un même cadre y 
   }
 });
 
+test('une dépendance de chaque variant est décrite, quand le variant par défaut n’est pas le premier', async () => {
+  const figmaFaux = monterFigmaDeDeuxLiens();
+  const { componentSet } = figmaFaux;
+  componentSet.componentPropertyDefinitions.Variant.defaultValue = 'Outlined';
+  componentSet.defaultVariant = componentSet.children[1];
+  try {
+    const { content, warnings } = await handleExportComponent();
+    assert.equal(JSON.parse(content).composes.length, 2);
+    assert.deepEqual(warnings.filter((message) => message.includes('ne décrit ce layer nulle part')), []);
+  } finally {
+    figmaFaux.restaurer();
+  }
+});
+
 test('une cible explicite garde ses règles après un changement de sélection et de page', async () => {
   const montage = monterFigma();
   try {

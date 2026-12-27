@@ -11,12 +11,19 @@ import { dessinerLaboratoire, peintureLaboratoire } from './generateur/dessinsLa
 import { surcharger } from './generateur/capacites';
 import { alias } from './generateur/modele';
 
-const dessin = (repeint: boolean) => {
-  const doc: any = dessinerLaboratoire('icones-bouton');
+const propre = () => ({ type: 'SOLID', visible: true, opacity: 1, blendMode: 'NORMAL', color: { r: 0.4, g: 0.4, b: 0.4 }, boundVariables: { color: alias('signe-icon') } });
+
+/** Le laboratoire où le maître de l'icône et chaque calque de `icones` portent la couleur `Signe/color/icon`. */
+const avecLaCouleurDuSigne = (laboratoire: Parameters<typeof dessinerLaboratoire>[0], icones: RegExp) => {
+  const doc: any = dessinerLaboratoire(laboratoire);
   for (const v of doc.variables) v.name = v.name.replace(/^Laboratoire\//, 'Lanternon/');
   doc.variables.push({ id: 'signe-icon', key: 'cle-signe-icon', name: 'Signe/color/icon', variableCollectionId: 'c', resolvedType: 'COLOR', scopes: ['ALL_FILLS'], valuesByMode: { 'c:Valeur': { r: 0.4, g: 0.4, b: 0.4, a: 1 } } });
-  const propre = { type: 'SOLID', visible: true, opacity: 1, blendMode: 'NORMAL', color: { r: 0.4, g: 0.4, b: 0.4 }, boundVariables: { color: alias('signe-icon') } };
-  for (const n of doc.noeuds) if (/(^|;)(signe-[01]|icone-gauche|icone-droite)$/.test(n.id)) { n.props.fills = [structuredClone(propre)]; n.props.boundVariables = {}; }
+  for (const n of doc.noeuds) if (icones.test(n.id)) { n.props.fills = [propre()]; n.props.boundVariables = {}; }
+  return doc;
+};
+
+const dessin = (repeint: boolean) => {
+  const doc = avecLaCouleurDuSigne('icones-bouton', /(^|;)(signe-[01]|icone-gauche|icone-droite)$/);
   if (repeint) for (const n of doc.noeuds.filter((x: any) => /^Ipose(-bis)?;icone-gauche$/.test(x.id))) surcharger(doc, n.id.startsWith('Ipose-bis;') ? 'pose-bis' : 'pose', n.id, 'fills', [peintureLaboratoire('impose')]);
   return doc;
 };
@@ -43,3 +50,19 @@ test('E-5 : sans repeint, la couleur tenue n’est pas un aperçu ; elle n’ent
     assert.equal(feuille?.paints.some(({ token }) => token.includes('Signe')), false, 'la feuille ne publie pas la couleur tenue');
   }
 });
+
+for (const [cas, peintures] of [
+  ['la suite de la sienne', () => [propre(), peintureLaboratoire('impose')]],
+  ['la suite de la sienne et d’une copie masquée', () => [propre(), { ...propre(), visible: false }, peintureLaboratoire('impose')]],
+] as const) {
+  test(`une couleur que l’hôte ajoute sur une icône, à ${cas}, se publie sans la couleur de l’icône`, async () => {
+    const doc = avecLaCouleurDuSigne('icone-hote', /^(signe-[01]|icone-v|icone-v-bis)$/);
+    surcharger(doc, 'icone-v', 'icone-v', 'fills', peintures());
+    const { interne, contrat } = await analyserLeDessin(doc);
+    const { matrix, extracted } = interne.pourLaPublication;
+    const tokens = matrix.variants.flatMap(({ component }) => extracted.vuesParVariant.get(component)?.feuille?.paints.map(({ token }) => token) ?? []);
+    assert.ok(tokens.some((token) => token.includes('impose')), JSON.stringify(tokens));
+    assert.ok(!tokens.some((token) => token.includes('signe')), JSON.stringify(tokens));
+    assert.ok(!JSON.stringify(contrat).includes('signe.color.icon'));
+  });
+}

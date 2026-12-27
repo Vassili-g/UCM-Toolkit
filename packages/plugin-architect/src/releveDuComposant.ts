@@ -1150,6 +1150,8 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
   } catch (erreur) {
     if (erreur instanceof AnalyseAnnulee) throw erreur;
     manquees.push({ layer: noeud.id, champ: 'liaisons', motif: messageDErreur(erreur) });
+    // La comparaison au maître s'est arrêtée : la couverture des emplacements ne se dit pas complète.
+    if (!dansInstance && frontiere) layer.nonLuSousInstance = [...(layer.nonLuSousInstance ?? []), { cause: 'maitre-illisible', calque: noeud.id, motif: messageDErreur(erreur) }];
   }
   if (dansInstance) {
     if (FORMES_A_RAYONS.has(type)) poserLesRayons(noeud, layer, manquees);

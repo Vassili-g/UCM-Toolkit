@@ -810,6 +810,9 @@ export async function couleursDesDependances(
           ) === origines) attendue = deLOrigine;
         }
         const differe = !memesIdentifiants(posee.aliases, attendue.aliases) || posee.libres !== attendue.libres || !memesCouleursLibres(posee.lues, attendue.lues);
+        // Les variables des peintures que le maître porte au même indice, et celles des peintures que l'hôte pose : seules les secondes se publient.
+        const tenues = new Set<string>();
+        const changees = new Set<string>();
         // Le relevé garde chaque peinture lue du calque, changée ou non : le jugement des pièces les compare à celles de chaque occurrence.
         if (posee.lues) {
           lus.add(`${noeud.id}|${champ}`);
@@ -825,6 +828,7 @@ export async function couleursDesDependances(
             const heritee = duMaitre
               ? etatDeLaPeintureDInstance(peintureDuKit(paint, champ, indice, noeud.id), peintureDuKit(duMaitre, champ, indice, contrepartie.id)) === 'inchangee'
               : paint.type === 'SOLID' && !differe;
+            if (alias && peint(paint)) (heritee ? tenues : changees).add(alias.id);
             peintures.push({
               nodeId: noeud.id, champ, indice, visible, libre, signature,
               ...(alias ? { variable: alias.id } : {}),
@@ -845,6 +849,7 @@ export async function couleursDesDependances(
         }
         if (posee.libres > 0) perdre(noeud, champ);
         for (const alias of posee.aliases) {
+          if (tenues.has(alias.id) && !changees.has(alias.id)) continue;
           const token = await resolver.resolve(alias, { nodeName: noeud.name, nodeId: noeud.id, field: fieldLabel(champ) });
           if (!token) continue;
           tokensResolus.set(`${noeud.id}|${champ}|${alias.id}`, token);

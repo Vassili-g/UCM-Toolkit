@@ -135,6 +135,17 @@ test('un token du composant non chargé ou inaccessible : recherche incomplète 
   assert.equal(autreComposant.faits.recherche, undefined);
 });
 
+test('un token du composant dont l’alias vise une variable inaccessible : recherche incomplète, sans correction vers l’autre token', () => {
+  const vers = (cran: CatalogueDeReference['variables'][number]) => c29Avec(avecComposants([composants, { cle: 'layout', nom: 'layout', role: 'layout', modes: [], etat: 'lue' }], [
+    taille('a', 'alert/size/padding-x', 8),
+    { cle: 'b', nom: 'alert/size/padding-left', collection: 'components', type: 'FLOAT', etat: 'presente', valeurs: { Light: { alias: 'cran' } } }, cran,
+  ]))[0];
+  assert.deepEqual(vers(taille('cran', 'layout/sizing/8', 8, 'layout')).question?.candidats.map(({ cle }) => cle), ['a', 'b']);
+  const illisible = vers({ cle: 'cran', nom: 'layout/sizing/8', collection: 'layout', type: 'FLOAT', etat: 'inaccessible' });
+  assert.equal(illisible.faits.recherche, 'incomplete');
+  assert.equal(illisible.correction, undefined);
+});
+
 test('une recherche complète sans candidat laisse le constat seul : ni correction ni question', () => {
   const [constat] = c29Avec(catalogue);
   assert.equal(constat.faits.recherche, undefined);

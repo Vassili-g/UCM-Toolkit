@@ -928,7 +928,8 @@ async function calculerUnProprietaire(
   // trouvailles : celui-ci dépend de l'ordonnancement des `await`, et deux
   // cadres frères pourraient se doubler sans qu'aucun design ait changé.
   const composesPlacees = await mergeVariantDependencies(extracted.variants);
-  const placees = new Set(composesPlacees);
+  // L'union garde les objets du premier variant qui les porte ; le relevé de composition rend ceux de la référence.
+  const placees = new Set(extracted.variants.flatMap(({ composes }) => composes));
   // Le relevé de composition descend dans les pièces, la vue de l'hôte s'y arrête : une dépendance que seule une pièce contient
   // est décrite par la pièce, pas par l'hôte.
   const atteintes = new Set<ComposedDependency>();

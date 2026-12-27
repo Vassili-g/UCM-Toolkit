@@ -93,6 +93,13 @@ function servi(pin) {
   }
 }
 
+/** La phrase de fin quand le registre n'a refusé aucune version : elle ne compte que celles qu'il a confirmées. */
+export function bilanSansRefus(total, indecis) {
+  if (indecis === 0) return `Les ${total} versions épinglées par la documentation sont servies.`;
+  if (indecis === total) return "Aucune version épinglée par la documentation n'a pu être vérifiée.";
+  return `Versions épinglées par la documentation que le registre a confirmées : ${total - indecis} sur ${total}.`;
+}
+
 function principal() {
   const releves = pinsDocumentes();
 
@@ -117,7 +124,7 @@ function principal() {
   }
 
   if (morts.length === 0) {
-    console.log(`\nLes ${releves.size} versions épinglées par la documentation sont servies.`);
+    console.log(`\n${bilanSansRefus(releves.size, indecis.length)}`);
     return 0;
   }
 

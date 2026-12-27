@@ -254,8 +254,8 @@ interface IndexDeCorrection {
   readonly layers: ReadonlyMap<string, readonly LayerLu[]>;
   readonly variants: ReadonlyMap<string, { variant: VariantLu; rang: number }>;
   readonly variablesParNom: ReadonlyMap<string, readonly VariableDuCatalogue[]>;
-  /** La clé de la collection que le catalogue donne à la variable de la liaison : `liaison.variable.collection` porte un nom, jamais une clé (D24). */
-  cleDeCollection(liaison: LiaisonLue): string | undefined;
+  /** La variable du catalogue que la liaison lie, avec la clé de sa collection : `liaison.variable.collection` porte un nom, jamais une clé (D24). */
+  variableLiee(liaison: LiaisonLue): VariableDuCatalogue | undefined;
   /** Les valeurs que le layer donne aux propriétés qu'un nom de token lit : celles du variant, et celles de l'instance de la pièce qu'il pose (`variantDuCalque`). */
   vue(variant: VariantLu, layer: LayerLu): { readonly valeurs: Readonly<Record<string, string>> };
   axes(): ReturnType<typeof axesDuReleve>;
@@ -292,9 +292,9 @@ function* indexerLeReleve(releve: ReleveDeComposant, catalogue: CatalogueDeRefer
   let lus: boolean | undefined;
   return {
     libre, niveau, layers, variants, variablesParNom, candidatsDeCouleur: new Map(),
-    cleDeCollection: (liaison) => {
+    variableLiee: (liaison) => {
       const variable = variableDuCatalogue(catalogue, liaison.variable.cle);
-      return variable === 'absente' ? undefined : variable.collection;
+      return variable === 'absente' ? undefined : variable;
     },
     vue: (variant, layer) => variantDuCalque(releve, variant, layer),
     axes: () => (axes ??= axesDuReleve(releve, catalogue)),
@@ -307,12 +307,12 @@ function* indexerLeReleve(releve: ReleveDeComposant, catalogue: CatalogueDeRefer
   };
 }
 
-/** Les variables de ce nom, dans la collection de la variable que la liaison lie, présentes ou non chargées, dans l'ordre du catalogue. */
+/** Les variables de ce nom et du type de la variable que la liaison lie, dans sa collection, présentes ou non chargées, dans l'ordre du catalogue. */
 function presentesDeLaCollection(index: IndexDeCorrection, nom: string, liaison: LiaisonLue): VariableDuCatalogue[] {
-  const collection = index.cleDeCollection(liaison);
-  if (collection === undefined) return [];
+  const liee = index.variableLiee(liaison);
+  if (liee === undefined) return [];
   // Une variable non chargée existe : la correction la relie par sa clé, sans lire ses valeurs (le token de Success qu'aucun layer ne lie encore).
-  return (index.variablesParNom.get(nom) ?? []).filter((variable) => variable.collection === collection && (variable.etat === 'presente' || variable.etat === 'non-chargee'));
+  return (index.variablesParNom.get(nom) ?? []).filter((variable) => variable.collection === liee.collection && variable.type === liee.type && (variable.etat === 'presente' || variable.etat === 'non-chargee'));
 }
 
 /**
@@ -671,7 +671,7 @@ function* corrigerAxe(constat: Constat, releve: ReleveDeComposant, catalogue: Ca
     const vue = index.vue(variant, layer);
     if (varianteSansTokenLibre(vue, token.motsLibres)) return undefined;
     const nom = nomLibrePourLaVariante(token, vue, tokens, nomAxe);
-    const candidats = presentesDeLaCollection(index, nom, liaison).filter((v) => v.type === token.variable.type && v.cle !== token.variable.cle);
+    const candidats = presentesDeLaCollection(index, nom, liaison).filter((v) => v.cle !== token.variable.cle);
     if (candidats.length === 0 && nomAxe !== undefined && estUneProprieteDePiece(releve, nomAxe)) return undefined;
     if (candidats.length !== 1) return { ...question(constat, candidats), ...(index.libre && candidats.length === 0 ? { faits: { ...constat.faits, attendu: nom } } : {}) };
     return { correction: correctionDeLiaison(constat, layer, liaison, candidats[0], `Le token reprend la valeur ${nomAxe} du variant.`, variant.valeurs) };
@@ -940,7 +940,11 @@ function* tokenDeTailleDuComposant(
   const candidats: CandidatDeLongueur[] = [];
   if (!libre || liaison) for (const { variable } of possibles) {
     yield;
-    candidats.push(yield* candidatDeLongueurParEtapes(catalogue, variable));
+    const candidat = yield* candidatDeLongueurParEtapes(catalogue, variable);
+    // Un alias vers une variable illisible laisse le token sans valeur : il pourrait porter la même longueur, donc rien ne prouve l'unicité.
+    const valeurs = Object.values(candidat.parMode);
+    if (valeurs.length === 0 || valeurs.includes(undefined)) return liaison ? undefined : { faits: { ...constat.faits, recherche: 'incomplete' } };
+    candidats.push(candidat);
   }
   const libres = libre && !liaison ? yield* taillesExactesLibres(index, catalogue, variantDuConstat(constat, index)!, layer, champ, valeur, possibles) : undefined;
   const { exacts, proches } = libres ? { exacts: libres.exacts, proches: [] } : yield* classerLesCandidatsParEtapes(candidats, valeur);

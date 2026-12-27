@@ -1032,7 +1032,8 @@ s'importent pas pour C29, qui ne les propose jamais.
 Une cible hors de ces collections se lit par son identifiant, sinon par sa clé,
 et entre au catalogue avec sa collection et ses modes. Si `components` reste
 illisible, ou si un token du composant dont la propriété sert le champ n'est pas
-chargé, C29 le dit (`faits.recherche = 'incomplete'`) au lieu de conclure.
+chargé ou n'a pas de valeur lisible, C29 le dit (`faits.recherche = 'incomplete'`)
+au lieu de conclure.
 
 Deux longueurs égales à 1e-6 px près sont la même longueur : Figma stocke des
 flottants 32 bits, donc `0,1 + 0,2` et `0,3` se valent. Un token dont les modes
