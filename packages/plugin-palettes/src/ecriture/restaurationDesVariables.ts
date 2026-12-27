@@ -41,9 +41,15 @@ export interface AppelsDeRestauration {
   renommerLeMode(collection: VariableCollection, mode: string, nom: string): void;
 }
 
+/**
+ * Une mutation notée, avec les identifiants relevés tout de suite : Figma ne laisse plus lire un objet retiré. `collectionId` est la collection
+ * de la variable ou du mode, ou la collection créée elle-même.
+ */
+type MutationNotee = Mutation & { active: boolean; readonly collectionId: string; readonly variableId?: string };
+
 /** Une restauration réussie quitte le journal ; les refus restent décrits pour le résultat du geste. */
 export function journalDesVariables(appels: AppelsDeRestauration) {
-  const mutations: (Mutation & { active: boolean })[] = [];
+  const mutations: MutationNotee[] = [];
   const resteDe = (mutation: Mutation): Reste => {
     switch (mutation.faite) {
       case 'creation': return { reste: 'variable-creee', id: mutation.variable.id, nom: mutation.variable.name };
@@ -73,7 +79,11 @@ export function journalDesVariables(appels: AppelsDeRestauration) {
     }
   }
   return {
-    ajouter(mutation: Mutation): void { mutations.push({ ...mutation, active: true }); },
+    ajouter(mutation: Mutation): void {
+      mutations.push('variable' in mutation
+        ? { ...mutation, active: true, collectionId: mutation.variable.variableCollectionId, variableId: mutation.variable.id }
+        : { ...mutation, active: true, collectionId: mutation.collection.id });
+    },
     aDesMutations: () => mutations.some((mutation) => mutation.active),
     /** Le nombre de mutations déjà notées : `defaire` s'y arrête quand on le lui passe en `depuis`. */
     etape: () => mutations.length,
@@ -84,17 +94,16 @@ export function journalDesVariables(appels: AppelsDeRestauration) {
         if (!mutation.active) continue;
         if (palette !== undefined && (!('palette' in mutation) || mutation.palette !== palette || (mutation.faite === 'modification' && mutation.suivieAvant))) continue;
         try {
+          const nomDeLaCollection = mutation.faite === 'collection' ? mutation.collection.name : null;
           defaire(mutation);
           mutation.active = false;
           // Une collection retirée emporte les variables et modes dont le retrait avait échoué.
           if (mutation.faite === 'collection') {
-            for (const autre of mutations) {
-              const collection = 'variable' in autre ? autre.variable.variableCollectionId : autre.collection.id;
-              if (collection === mutation.collection.id) autre.active = false;
-            }
+            const emportees = mutations.filter((autre) => autre.collectionId === mutation.collectionId);
+            for (const autre of emportees) autre.active = false;
             for (let rang = restes.length - 1; rang >= 0; rang -= 1) {
               const reste = restes[rang];
-              if (reste.reste === 'mode' ? reste.collection === mutation.collection.name : mutations.some((autre) => 'variable' in autre && autre.variable.id === reste.id && autre.variable.variableCollectionId === mutation.collection.id)) restes.splice(rang, 1);
+              if (reste.reste === 'mode' ? reste.collection === nomDeLaCollection : emportees.some((autre) => autre.variableId === reste.id)) restes.splice(rang, 1);
             }
           }
         } catch {

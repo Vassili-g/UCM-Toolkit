@@ -5,6 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { genererTypes, rendreGeneration, typesDuContrat } from "../src/index.mjs";
+import { readdirSync } from "node:fs";
 
 function contrat() {
   return {
@@ -165,6 +166,35 @@ test("un contrat illisible garde les fichiers générés, et un fichier écrit �
     assert.deepEqual(resultat.supprimes, [join(racine, "generated", "Button.ts")]);
     assert.match(rendreGeneration(resultat), /Button\.ts supprimé/);
     assert.match(readFileSync(join(racine, "generated", "main.ts"), "utf8"), /Main/);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
+test("deux contrats dont les identifiants ne diffèrent que par la casse ne s'écrasent pas en silence", () => {
+  const racine = mkdtempSync(join(tmpdir(), "ucm-casse-"));
+  try {
+    const a = { name: "Button A", props: { size: { type: "enum", values: ["sm", "lg"] } } };
+    const b = { name: "Buttona", props: { size: { type: "enum", values: ["xs", "xl"] } } };
+    assert.equal(typesDuContrat(a)?.composant, "ButtonA");
+    assert.equal(typesDuContrat(b)?.composant, "Buttona");
+
+    writeFileSync(join(racine, "ucm.config.json"), JSON.stringify({ components: "design" }), "utf8");
+    mkdirSync(join(racine, "design", "A"), { recursive: true });
+    mkdirSync(join(racine, "design", "B"), { recursive: true });
+    writeFileSync(join(racine, "design", "A", "ButtonA.contract.json"), JSON.stringify(a), "utf8");
+    writeFileSync(join(racine, "design", "B", "Buttona.contract.json"), JSON.stringify(b), "utf8");
+
+    const resultat = genererTypes(racine, { dossierSortie: "generated" });
+    assert.deepEqual(readdirSync(join(racine, "generated")), ["ButtonA.ts"]);
+    assert.deepEqual(resultat.omis.map(({ raison }) => raison), ["collision-de-casse"]);
+    assert.match(rendreGeneration(resultat), /Buttona\.contract\.json donne un fichier de types que seule la casse distingue/);
+
+    // Le premier contrat retiré, le second donne son fichier, sous son propre nom.
+    rmSync(join(racine, "design", "A"), { recursive: true });
+    assert.deepEqual(genererTypes(racine, { dossierSortie: "generated" }).omis, []);
+    assert.deepEqual(readdirSync(join(racine, "generated")), ["Buttona.ts"]);
+    assert.match(readFileSync(join(racine, "generated", "Buttona.ts"), "utf8"), /"xs"/);
   } finally {
     rmSync(racine, { recursive: true, force: true });
   }

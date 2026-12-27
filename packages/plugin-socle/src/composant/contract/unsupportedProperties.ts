@@ -930,14 +930,15 @@ const CHAMPS_DE_PLAGE_DU_MOTEUR = ['listOptions', 'textStyleOverrides'] as const
  *
  * `getStyledTextSegments` manque sur un node qui n'est pas un texte, et peut
  * lever : la lecture rend alors une liste vide. Dans une portée d'analyse, les
- * deux champs se lisent par un seul appel (`plagesDuNoeud`) ; les deux lecteurs
- * n'en tirent que l'ensemble des valeurs d'un champ.
+ * champs de `CHAMPS_DE_PLAGE_DU_MOTEUR` se lisent par un seul appel
+ * (`plagesDuNoeud`) ; leurs lecteurs n'en tirent que l'ensemble des valeurs d'un
+ * champ. `textStyleId` se lit à part, car seul un style changé le demande.
  */
 export function valeursParPlage(
   node: SceneNode,
-  champ: 'listOptions' | 'textStyleOverrides',
+  champ: (typeof CHAMPS_DE_PLAGE_DU_MOTEUR)[number] | 'textStyleId',
 ): unknown[] {
-  const lues = plagesDuNoeud(node, [champ], CHAMPS_DE_PLAGE_DU_MOTEUR);
+  const lues = plagesDuNoeud(node, [champ], champ === 'textStyleId' ? [champ] : CHAMPS_DE_PLAGE_DU_MOTEUR);
   return lues.etat === 'acquis' ? lues.valeur.map((plage) => plage.valeurs[champ]) : [];
 }
 

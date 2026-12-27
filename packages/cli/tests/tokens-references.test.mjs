@@ -104,6 +104,19 @@ test("G7 : deux chemins au même nom CSS arrêtent la commande avant toute écri
   assert.equal(relus["a.ts"], source);
 });
 
+test("un préfixe réservé ou un chemin sans nom CSS arrête la commande avant toute écriture, comme ucm tokens css", () => {
+  for (const [tokens, reference, message] of [
+    [{ ucm: { x: { fond: { $type: "number", $value: 1 } } } }, "{ucm.x.fond}", /préfixe --ucm-x- est réservé/],
+    [{ "✦": { "🙂": { $type: "number", $value: 1 } } }, "{✦.🙂}", /ne donne aucun nom CSS/],
+  ]) {
+    const source = `const x = "${reference}";\n`;
+    const { code, erreur, relus } = lancer({ "a.ts": source }, ["a.ts"], { tokens: { $extensions: { "com.ucm.formatVersion": 2 }, ...tokens } });
+    assert.equal(code, 2);
+    assert.match(erreur, message);
+    assert.equal(relus["a.ts"], source);
+  }
+});
+
 test("G8 : un second passage ne change rien, et --verifier sort en 0 puis en 1 sur un reste", () => {
   const premier = lancer({ "a.ts": "const x = \"{a.b}\";\n" }, ["a.ts"]);
   const apres = premier.relus["a.ts"];

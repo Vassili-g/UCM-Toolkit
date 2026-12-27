@@ -301,7 +301,7 @@ export function donneesDesPalettes() {
 // ---------- Les codes de constat ----------
 
 /** La section du panneau d'Architect qui range les constats de la vue Tokens : aucun élément du composant ne les porte. */
-const CODES_DE_LA_VUE_TOKENS: readonly string[] = ['C60', 'C63', 'C82'];
+const CODES_DE_LA_VUE_TOKENS: readonly string[] = ['C60', 'C63', 'C82', 'C94', 'C95', 'C96'];
 
 /** Un code, sa section, son sens et ses types, dans l'ordre des sections du panneau puis du catalogue. */
 export function codesDesConstats(): [string, string, string, readonly string[]][] {

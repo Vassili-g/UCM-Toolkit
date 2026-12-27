@@ -726,9 +726,9 @@ export async function* correspondancesDeLaDependance<N extends { readonly id: st
 
 /** Une retouche de texte se dit sur le calque lui-même, dans le canal que l'Exporter et Architect lisent : le designer y rétablit le style. */
 function signalerLaRetouche(noeud: SceneNode, dependance: string, retouche: RetoucheDuTexte, warnings: string[]): void {
-  pousserLocalise(warnings, 'Layer', noeud, retouche === 'style' ? {
+  pousserLocalise(warnings, 'Layer', noeud, typeof retouche === 'string' ? {
     famille: 'styles',
-    manque: `son style de texte a été retiré dans le composant référencé « ${dependance} ».`,
+    manque: `son style de texte a été ${retouche === 'style' ? 'retiré' : 'remplacé'} dans le composant référencé « ${dependance} ».`,
     impact: `Le développeur rendra ce texte avec son style de texte d’origine.`,
     action: `Rétablissez le style de texte du composant principal, puis réexportez.`,
   } : {

@@ -299,10 +299,10 @@ function dossierAdmis(api: ApiDeStructure, regle: string | undefined): boolean {
 }
 
 /** La dernière relecture suit les attentes de Figma ; la validation et l'écriture du plan ne se séparent par aucune attente. */
-function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[], collections: readonly CollectionEcrivable[], api: ApiDeStructure): Plan | MotifDeStructureSaute {
+function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[], collections: readonly CollectionEcrivable[], api: ApiDeStructure, policesDuLot: PolicesParStyle): Plan | MotifDeStructureSaute {
   const { ligne } = plan;
   if (ligne.sorte === 'liaison-de-style' || ligne.sorte === 'valeur-de-style') {
-    if (plan.police && !memePolice(plan.style?.fontName, plan.police)) return 'fait-faux';
+    if (plan.police && !memePolice(plan.style?.fontName, policesDuLot.get(ligne.variable) ?? plan.police)) return 'fait-faux';
     const relu = plan.style === undefined ? 'objet-change' : relireUneLiaisonDeStyle(plan.style, locales, plan.correction);
     return typeof relu === 'string' ? relu : plan;
   }
@@ -381,13 +381,23 @@ type ValeurDeStyleEcrite = NonNullable<Correction['apres']['valeurDeStyle']>;
 
 const memePolice = (a: StyleEcrivable['fontName'], b: StyleEcrivable['fontName']): boolean => a?.family === b?.family && a?.style === b?.style;
 
-/** Les chargements précèdent la dernière relecture ; le nom de police est gardé pour refuser un changement pendant cette attente. */
-async function chargerLaPoliceDuStyle(api: ApiDeStructure, style: StyleEcrivable, champ: string, valeur?: ValeurDeStyleEcrite): Promise<StyleEcrivable['fontName']> {
+/** La police d'un style après les corrections déjà passées du même lot, par identifiant de style. */
+type PolicesParStyle = Map<string, NonNullable<StyleEcrivable['fontName']>>;
+
+const estUnChampDePolice = (champ: string | undefined): boolean => champ === 'fontFamily' || champ === 'fontStyle' || champ === 'fontWeight';
+
+/**
+ * Les chargements précèdent la dernière relecture ; le nom de police est gardé pour refuser un changement pendant cette attente. `prevues`
+ * porte la police que les corrections précédentes du lot donnent au style : la famille puis la graisse d'un même style chargent la police finale.
+ */
+async function chargerLaPoliceDuStyle(api: ApiDeStructure, style: StyleEcrivable, champ: string, valeur?: ValeurDeStyleEcrite, prevues?: PolicesParStyle): Promise<StyleEcrivable['fontName']> {
   if (!style.fontName) return undefined;
   const police = { ...style.fontName };
   await api.loadFontAsync(police);
-  if (typeof valeur === 'string' && (champ === 'fontFamily' || champ === 'fontStyle' || champ === 'fontWeight')) {
-    await api.loadFontAsync({ ...police, [champ === 'fontFamily' ? 'family' : 'style']: valeur });
+  if (typeof valeur === 'string' && estUnChampDePolice(champ)) {
+    const visee = { ...(prevues?.get(style.id) ?? police), [champ === 'fontFamily' ? 'family' : 'style']: valeur };
+    await api.loadFontAsync(visee);
+    prevues?.set(style.id, visee);
   }
   return police;
 }
@@ -405,7 +415,7 @@ function memeValeurDeStyle(a: unknown, b: unknown): boolean {
 }
 
 function ecrireLaValeurDuStyle(style: StyleEcrivable, champ: string, valeur: ValeurDeStyleEcrite): void {
-  if (champ === 'fontFamily' || champ === 'fontStyle' || champ === 'fontWeight') {
+  if (estUnChampDePolice(champ)) {
     if (!style.fontName || typeof valeur !== 'string') throw new Error('Style illisible');
     style.fontName = { ...style.fontName, [champ === 'fontFamily' ? 'family' : 'style']: valeur };
   } else if (champ === 'fontSize' || champ === 'paragraphSpacing' || champ === 'paragraphIndent') {
@@ -463,7 +473,7 @@ function lierLeChampDeStyle(api: ApiDeStructure, style: StyleEcrivable, champ: s
   style.effects = copie;
 }
 
-async function planifierUneLiaisonDeStyle(api: ApiDeStructure, locales: readonly VariableEcrivable[], correction: Correction): Promise<Plan | MotifDeStructureSaute> {
+async function planifierUneLiaisonDeStyle(api: ApiDeStructure, locales: readonly VariableEcrivable[], correction: Correction, prevues: PolicesParStyle): Promise<Plan | MotifDeStructureSaute> {
   const { style: id, champ, indice } = correction.cible;
   if (!id || !champ) return 'objet-change';
   const style = api.getStyleByIdAsync ? await api.getStyleByIdAsync(id) : null;
@@ -472,7 +482,7 @@ async function planifierUneLiaisonDeStyle(api: ApiDeStructure, locales: readonly
   if (typeof variable === 'string') return variable;
   const base = { variable: style.id, nom: style.name, champ, avant: correction.aRelire.avant, ...(correction.aRelire.valeurDeStyle === undefined ? {} : { valeurAvant: correction.aRelire.valeurDeStyle }) };
   const valeur = correction.apres.valeurDeStyle;
-  const police = await chargerLaPoliceDuStyle(api, style, champ, valeur);
+  const police = await chargerLaPoliceDuStyle(api, style, champ, valeur, prevues);
   const ligne: LigneDeStructure = valeur === undefined
     ? { ...base, sorte: 'liaison-de-style', ...(indice === undefined ? {} : { indice }), apres: variable!.id }
     : { ...base, sorte: 'valeur-de-style', apres: valeur };
@@ -636,9 +646,11 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
       if (typeof plan === 'string') sautees.push(...ids.map((id) => ({ id, motif: plan as MotifDeStructureSaute })));
       else plans.push({ ...plan, ids });
     }
-    for (const correction of deStyles) {
+    // La police change en dernier : taille et interligne s'écrivent sous la police déjà chargée du style.
+    const prevues: PolicesParStyle = new Map();
+    for (const correction of [...deStyles].sort((a, b) => Number(estUnChampDePolice(a.cible.champ)) - Number(estUnChampDePolice(b.cible.champ)))) {
       let plan: Plan | MotifDeStructureSaute;
-      try { plan = await planifierUneLiaisonDeStyle(api, locales, correction); } catch { plan = 'erreur'; }
+      try { plan = await planifierUneLiaisonDeStyle(api, locales, correction, prevues); } catch { plan = 'erreur'; }
       if (typeof plan === 'string') sautees.push({ id: correction.id, motif: plan });
       else plans.push({ ...plan, ids: [correction.id] });
     }
@@ -657,15 +669,17 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
   if (!prevu) return { ecrites, sautees: [...sautees, ...plans.flatMap(({ correction, ids }) => (ids ?? [correction.id]).map((id) => ({ id, motif: 'journal-impossible' as const })))], sansAnnulation: [] };
 
   const faites: LigneDeStructure[] = [];
+  const policesDuLot: PolicesParStyle = new Map();
   for (const plan of plans) {
     if (plan.ligne.sorte === 'nom') continue;
     try {
-      const relu = relireSansAttendre(plan, locales, collections, api);
+      const relu = relireSansAttendre(plan, locales, collections, api, policesDuLot);
       if (typeof relu === 'string') {
         sautees.push(...(plan.ids ?? [plan.correction.id]).map((id) => ({ id, motif: relu })));
         continue;
       }
       const ligne = relu.ecrire(locales);
+      if (relu.style?.fontName) policesDuLot.set(relu.style.id, { ...relu.style.fontName });
       ecrites.push(...(plan.ids ?? [plan.correction.id]));
       faites.push(ligne);
     } catch {

@@ -943,3 +943,23 @@ test('un dessin interne de pièce garde son constat C30 après extraction', asyn
   const constats = constatsDuMoteur({ warnings, localisations: localisationsDe(warnings), parties: partiesDe(warnings) });
   assert.ok(constats.some((constat) => constat.code === 'C30' && constat.layers.includes('piece')));
 });
+
+test('un getter absoluteBoundingBox qui lève : manquée consignée, relevé partiel conservé', async () => {
+  const a = atelierDeCalques();
+  const fond = a.calque('fond', 'RECTANGLE', {
+    fills: [],
+    get absoluteBoundingBox(): never { throw new Error('lecture refusée de absoluteBoundingBox'); },
+  });
+  const racine = a.calque('racine', 'COMPONENT', {
+    name: 'Button',
+    absoluteBoundingBox: { x: 0, y: 0, width: 120, height: 40 },
+  }, [fond]);
+  const issue = await lireLeReleve(a.port(portDeTest([], []).port), racine);
+  assert.equal(issue.statut, 'lu');
+  if (issue.statut !== 'lu') return;
+  const manquees = issue.releve.lecture.manquees.filter((m) => m.champ === 'dimensions' && m.layer === 'fond');
+  assert.equal(manquees.length, 1);
+  const layer = issue.releve.variants[0].layers.find((l) => l.id === 'fond');
+  assert.ok(layer);
+  assert.deepEqual(layer.valeursEnDur.filter((v) => v.champ === 'width' || v.champ === 'height'), []);
+});

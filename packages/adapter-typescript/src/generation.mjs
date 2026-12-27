@@ -1,6 +1,6 @@
 /** Génère les unions TypeScript dérivées des contrats d'un repository. */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 import { codeIdentifier } from "@ucm-kit/core/format";
 import { libelleNombre, lireConfiguration, lireJsonDuDepot, trouverContrats } from "@ucm-kit/core/lecteurs";
@@ -83,12 +83,19 @@ export function typesDuContrat(contrat) {
   };
 }
 
+/** Le nom que le disque garde pour ce fichier : sans l'entrée exacte, celle qui n'en diffère que par la casse. */
+function nomSurLeDisque(chemin) {
+  const entrees = readdirSync(dirname(chemin));
+  const nom = basename(chemin);
+  return entrees.includes(nom) ? nom : entrees.find((entree) => entree.toLowerCase() === nom.toLowerCase()) ?? null;
+}
+
 /**
  * Génère tous les fichiers et rend un compte rendu structuré.
  *
  * Un contrat illisible est omis : `ucm check` en possède le diagnostic précis,
  * tandis que ce générateur ne doit jamais masquer ce rapport par une exception.
- * De deux contrats au même identifiant de code, seul le premier donne son fichier.
+ * De deux contrats au même identifiant de code, à la casse près, seul le premier donne son fichier.
  * Un fichier généré que plus aucun contrat ne donne est supprimé, reconnu à son en-tête.
  * Un fichier du même nom sans cet en-tête appartient au développeur : il reste tel quel, et le contrat est omis.
  * Un contrat illisible garde les siens : rien ne dit quel fichier il donnait.
@@ -112,6 +119,8 @@ export function genererTypes(racine = process.cwd(), { dossierSortie = "src/gene
   }
 
   const ecrits = new Set();
+  // Windows et macOS confondent `ButtonA.ts` et `Buttona.ts` : la collision se juge sans la casse.
+  const sansCasse = new Set();
   for (const chemin of contrats) {
     let contrat;
     try {
@@ -128,15 +137,19 @@ export function genererTypes(racine = process.cwd(), { dossierSortie = "src/gene
     const resultat = typesDuContrat(contrat);
     if (!resultat) continue;
     const cible = join(sortie, `${resultat.composant}.ts`);
-    if (ecrits.has(cible)) {
-      omis.push({ chemin, raison: "collision" });
+    if (sansCasse.has(cible.toLowerCase())) {
+      omis.push({ chemin, raison: ecrits.has(cible) ? "collision" : "collision-de-casse" });
       continue;
     }
     ecrits.add(cible);
+    sansCasse.add(cible.toLowerCase());
     if (existsSync(cible) && !estGenere(cible)) {
       omis.push({ chemin, raison: "fichier-existant", cible });
       continue;
     }
+    // Un fichier déjà là sous une autre casse garderait son ancien nom : il laisse la place au nouveau.
+    const ancien = existsSync(cible) ? nomSurLeDisque(cible) : null;
+    if (ancien !== null && ancien !== basename(cible)) rmSync(cible);
     writeFileSync(cible, resultat.contenu, "utf8");
     generes.push({ ...resultat, chemin: cible });
   }
@@ -162,6 +175,8 @@ export function rendreGeneration({ generes, omis, supprimes = [] }) {
     )),
     ...omis.map(({ chemin, raison, cible }) => (raison === "collision"
       ? `${GLYPHES.corriger.brut} ${chemin} donne le même identifiant de code qu'un autre contrat : types non générés (lancez « ucm check »).`
+      : raison === "collision-de-casse"
+        ? `${GLYPHES.corriger.brut} ${chemin} donne un fichier de types que seule la casse distingue de celui d'un autre contrat : types non générés (renommez un des deux composants).`
       : raison === "fichier-existant"
         ? `${GLYPHES.corriger.brut} ${cible} n'a pas été écrit par ucm-typescript et reste tel quel : types de ${basename(chemin)} non générés (choisissez un autre dossier avec « --out »).`
       : `${GLYPHES.corriger.brut} ${basename(chemin)} illisible : types non générés (lancez « ucm check »).`)),

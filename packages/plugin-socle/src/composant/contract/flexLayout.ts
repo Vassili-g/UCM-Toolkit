@@ -576,7 +576,8 @@ export function containerSizing(node: SceneNode): ContainerSizing {
  *
  * Sous un quart de tour, le menu horizontal décide de la hauteur du calque et le
  * menu vertical de sa largeur : `Fill` sur la largeur du parent étire la hauteur
- * du calque (mesuré).
+ * du calque (mesuré). Les contraintes ne s'échangent pas : `left` et `right` d'`inset` se lisent sur la boîte droite et fixent la largeur
+ * du calque. `estEtireDeTravers` nomme ce cas, que le contrat ne sait pas étirer.
  *
  * Le parent décide de la lecture (`menuDeDimensionnement`) ; la racine du
  * composant n'en passe pas.
@@ -592,9 +593,22 @@ export function fixedDimensions(
   const figee = (sizing: unknown) => sizing !== 'HUG' && sizing !== 'FILL';
   const accrocheAuxDeuxBords = (ancrage: string | undefined) =>
     ancrage === 'stretch' || ancrage === 'scale';
-  const horizontal = figee(menu.horizontal) && !accrocheAuxDeuxBords(contraintes?.horizontal);
-  const vertical = figee(menu.vertical) && !accrocheAuxDeuxBords(contraintes?.vertical);
-  return estTourneDUnQuart(node) ? { width: vertical, height: horizontal } : { width: horizontal, height: vertical };
+  const tourne = estTourneDUnQuart(node);
+  return {
+    width: figee(tourne ? menu.vertical : menu.horizontal) && !accrocheAuxDeuxBords(contraintes?.horizontal),
+    height: figee(tourne ? menu.horizontal : menu.vertical) && !accrocheAuxDeuxBords(contraintes?.vertical),
+  };
+}
+
+/**
+ * Vrai quand un calque placé par ses contraintes est tourné d'un quart de tour et étiré par son parent sur un axe. Figma étire alors la
+ * hauteur du calque avec la largeur du parent, ou l'inverse. `inset` et `rotation` ne le disent pas : les deux côtés d'`inset` se lisent
+ * sur la boîte droite, avant la rotation.
+ */
+export function estEtireDeTravers(node: SceneNode, parent: SceneNode | undefined): boolean {
+  if (!parent || !estTourneDUnQuart(node) || !estPlaceParSesContraintes(parent, node)) return false;
+  const contraintes = layoutConstraints(node);
+  return contraintes !== null && [contraintes.horizontal, contraintes.vertical].some((ancrage) => ancrage === 'stretch' || ancrage === 'scale');
 }
 
 /**

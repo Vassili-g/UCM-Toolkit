@@ -26,7 +26,7 @@ import { champDuNoeud } from './porteeDAnalyse';
 import { sansSuffixeDePropriete } from '@ucm-kit/core/format';
 import type { ContractProp } from '@ucm-kit/core/format';
 import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
-import { CALQUES_DU_KIT_DE_REGLES, estUneIconeCertaine, formeReconnue, nomDIcone, NOMS_D_AXES } from '@ucm-kit/core/referentiel';
+import { CALQUES_DU_KIT_DE_REGLES, estUneIconeCertaine, formeReconnue, nomDIcone, NOMS_D_AXES, NOMS_D_AXES_FRANCAIS } from '@ucm-kit/core/referentiel';
 import type { LayerPourLesDefinitions } from '@ucm-kit/core/referentiel';
 import { semanticEnumName } from '../analyse/proprietesEtEtats';
 import type { IconRule } from './rulesModel';
@@ -393,11 +393,14 @@ function pousserUnePerte(canal: string[], point: PointACorriger, instance?: Inst
 }
 
 /**
- * Un axe est la taille de l'icône quand son nom est celui d'un axe de taille (`Size`, `NOMS_D_AXES.taille`), quelle que soit l'écriture
- * de ses valeurs (`16`, `24`) ; un nom que le registre ne connaît pas se lit à ses valeurs, toutes des tailles (`semanticEnumName`).
+ * Un axe est la taille de l'icône quand son nom est celui d'un axe de taille (`Size`, `NOMS_D_AXES.taille`, ou son nom français
+ * `Taille` par `NOMS_D_AXES_FRANCAIS`, comme le lit le kit), quelle que soit l'écriture de ses valeurs (`16`, `24`) ; un nom que le
+ * registre ne connaît pas se lit à ses valeurs, toutes des tailles (`semanticEnumName`).
  */
 function estUnAxeDeTaille(figmaName: string, valeurs: readonly string[]): boolean {
-  return NOMS_D_AXES.taille.includes(formeReconnue(sansSuffixeDePropriete(figmaName))) || semanticEnumName([...valeurs]) === 'size';
+  const forme = formeReconnue(sansSuffixeDePropriete(figmaName));
+  const nom = Object.prototype.hasOwnProperty.call(NOMS_D_AXES_FRANCAIS, forme) ? formeReconnue(NOMS_D_AXES_FRANCAIS[forme]) : forme;
+  return NOMS_D_AXES.taille.includes(nom) || semanticEnumName([...valeurs]) === 'size';
 }
 
 /**

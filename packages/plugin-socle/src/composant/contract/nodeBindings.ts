@@ -13,6 +13,7 @@ import { firstVariableAlias } from '../variables';
 import type { TokenResolver } from '../variables';
 import {
   containerSizing,
+  estEtireDeTravers,
   fixedDimensions,
   gridCellSizedAxes,
   gridHugAxes,
@@ -28,7 +29,7 @@ import type {
   SizeDimensions,
   SlotSize,
 } from '@ucm-kit/core/format';
-import { estUneRacineDeVariant, pousserPourLesVariants, pousserSurLeMaitre } from './localisation';
+import { estUneRacineDeVariant, pousserLocalise, pousserPourLesVariants, pousserSurLeMaitre } from './localisation';
 import type { Constat, PointACorriger } from './localisation';
 
 /** Une liste d'alternatives ; tous les champs d'une alternative sont requis. */
@@ -973,6 +974,16 @@ export async function resolveSlotSize(
   // Un texte posé sur un tracé (`TEXT_PATH`) a la boîte de sa courbe, et Figma
   // ne lui offre aucun redimensionnement du texte.
   const trace = estUnTrace(node) || node.type === 'TEXT_PATH';
+  // Le constat demande un seul geste : aucune variable ne se réclame en plus, et une liaison posée reste publiée.
+  const deTravers = estEtireDeTravers(node, parent);
+  if (deTravers && !trace) {
+    pousserLocalise(warnings, 'Layer', node, {
+      famille: 'disposition',
+      manque: `il est tourné à 90° et ses contraintes l’étirent avec son parent.`,
+      impact: `Le développeur ne pourra pas étirer ce layer comme dans Figma.`,
+      action: `Remplacez-le par un layer dessiné sans rotation, puis réexportez.`,
+    });
+  }
   const axe = (field: 'width' | 'height'): Promise<string | null> | null => {
     if (!fixed[field]) return null;
     // Sur un axe que la cellule décide, une dimension citant une variable reste
@@ -980,7 +991,7 @@ export async function resolveSlotSize(
     // son absence ne se réclame pas : la piste et l'étendue disent déjà la place.
     // Un tracé suit la même règle, pour une raison voisine : sa boîte est celle
     // de son dessin, pas une décision du design system.
-    if (cellule[field] || trace) return resolveBoundAxis(node, field, resolver, warnings);
+    if (cellule[field] || trace || deTravers) return resolveBoundAxis(node, field, resolver, warnings);
     return resolveField(node, BINDING_PATTERNS[field], field, resolver, warnings);
   };
   const [width, height] = await Promise.all([axe('width'), axe('height')]);

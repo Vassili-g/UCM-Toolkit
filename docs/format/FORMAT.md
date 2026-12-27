@@ -891,6 +891,11 @@ Sous un quart de tour, `flexGrow` et `alignSelf` parlent des axes du parent, et
 `size` parle de ceux du layer. Un layer qui remplit la largeur de son parent y
 étire sa hauteur, et `size.width` porte sa largeur fixe.
 
+Un layer placé par ses contraintes, tourné d'un quart de tour et étiré par son
+parent, n'a pas d'équivalent. `left` et `right` d'`inset` se lisent sur la boîte
+droite et étirent la largeur du layer, alors que Figma étire sa hauteur. L'export
+le signale et demande un layer dessiné sans rotation.
+
 #### Opacité
 
 `opacity` cite le token qui porte l'opacité du layer, sur le composant comme

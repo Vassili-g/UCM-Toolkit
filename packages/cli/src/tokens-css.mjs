@@ -474,6 +474,17 @@ export function refusDuGrapheDesTokens(document, axes = []) {
   return refus;
 }
 
+/** Une phrase par chemin dont la feuille refuse le nom CSS (`refusDesNomsCss`). `ucm tokens references` dit les mêmes. */
+export function phrasesDesNomsRefuses(chemins) {
+  return refusDesNomsCss(chemins).flatMap(({ genre, nom, chemins: memes }) => {
+    if (genre === "vide") return memes.map((chemin) => `La feuille « ${chemin} » ne donne aucun nom CSS.`);
+    if (genre === "prefixe-reserve") {
+      return memes.map((chemin) => `La feuille « ${chemin} » donne la propriété « ${nom} », dont le préfixe ${PREFIXE_DES_INTERMEDIAIRES} est réservé aux collections étendues.`);
+    }
+    return memes.slice(1).map((chemin) => `Les feuilles « ${memes[0]} » et « ${chemin} » donnent la même propriété CSS « ${nom} ».`);
+  });
+}
+
 /**
  * La feuille d'un document de tokens déjà lu, sans en-tête ni écriture.
  *
@@ -536,19 +547,7 @@ export function feuilleDesTokens(document, { axes = [], attributs = new Map(), r
     }
   }
 
-  for (const { genre, nom, chemins } of refusDesNomsCss(index.keys())) {
-    if (genre === "vide") {
-      for (const chemin of chemins) refus.push(`La feuille « ${chemin} » ne donne aucun nom CSS.`);
-    } else if (genre === "prefixe-reserve") {
-      for (const chemin of chemins) {
-        refus.push(`La feuille « ${chemin} » donne la propriété « ${nom} », dont le préfixe ${PREFIXE_DES_INTERMEDIAIRES} est réservé aux collections étendues.`);
-      }
-    } else {
-      for (const chemin of chemins.slice(1)) {
-        refus.push(`Les feuilles « ${chemins[0]} » et « ${chemin} » donnent la même propriété CSS « ${nom} ».`);
-      }
-    }
-  }
+  refus.push(...phrasesDesNomsRefuses(index.keys()));
 
   // Une valeur citée par `opacityReference` est un pourcentage avant la version 3, une fraction ensuite.
   const versionDuFormat = etatDuFormatDeTokens(document).version;

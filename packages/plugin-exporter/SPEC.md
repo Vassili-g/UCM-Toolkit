@@ -379,11 +379,11 @@ variable, les deux diffèrent sans qu'aucune surcharge existe.
 Le texte d'une dépendance se compare au même calque du maître du composant
 placé (`retouchesDuTexte`, sur `correspondancesDeLaDependance`). Un warning
 nomme le layer quand l'hôte lui a retiré son style de texte (Figma le détache
-dès qu'une taille, une police, un interligne ou un espacement change), ou quand
-il a changé un des réglages ci-dessus sous le même style. Le contrat ne publie
-pas ce rendu : le développeur garde celui du composant posé. Un autre style de
-texte appliqué ne donne aucun warning, et un texte déjà sans style dans le
-maître se dit chez son propriétaire.
+dès qu'une taille, une police, un interligne ou un espacement change), quand il
+lui a appliqué un autre style de texte, ou quand il a changé un des réglages
+ci-dessus sous le même style. Le contrat ne publie pas ce rendu : le développeur
+garde celui du composant posé. Un texte déjà sans style dans le maître se dit
+chez son propriétaire.
 
 Une troncature sans `maxLines` avertit quand elle agit : sous `textAutoResize`
 `NONE` ou `TRUNCATE`, ou sous un `maxHeight`. Sous `HEIGHT` ou

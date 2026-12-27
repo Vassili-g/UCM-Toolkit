@@ -142,3 +142,13 @@ test('un suivi et des retraits refusés rendent les restes et un seul commitUndo
   assert.equal(resultat.restes.filter((reste) => reste.reste === 'variable-creee').length, 44);
   assert.equal(commits(figma), 1);
 });
+
+test('un mode refusé sur une collection neuve se dit et retire la collection', async () => {
+  const { figma, recette } = fichierDuLot([bleu], true);
+  const suivi = lireLeSuiviRange(figma.root);
+  figma.root.setSharedPluginData('ucm_palettes', 'variables', texteDuSuivi({ ...suivi, destination: { ...suivi.destination, themes: 'modes' } }));
+  figma.limiteDeModes = 1;
+  const resultat = await ecrire(figma, recette);
+  assert.deepEqual(resultat, { issue: 'ecrites', palettes: [{ palette: bleu.id, issue: 'modes-refuses', message: 'in addMode: Limited to 1 modes only' }] });
+  assert.equal(figma.collections.size, 0);
+});

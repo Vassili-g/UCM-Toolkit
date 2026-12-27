@@ -18,6 +18,7 @@ import { sectionDe } from '../docs/inventaire/extraire';
 import { CHEMIN_DE_LA_CHAINE, CHEMIN_DE_L_INVENTAIRE, genererChaine, genererInventaireEtCouverture } from '../docs/inventaire/generer-inventaire';
 import { etapesEnCours, lireLePlan, lotEstPret, lotsEnCours } from '../docs/inventaire/plans';
 import { CHEMIN_DES_DECISIONS, CHEMIN_DES_PISTES, DEPOT_SUR_GITHUB, lotAffiche, outillage, pistes, referencePourLePanneau, roadmap, type PisteEcrite, type Regle } from '../docs/inventaire/releves';
+import { codesDesConstats } from '../docs/inventaire/releves';
 
 const racine = path.resolve(__dirname, '..');
 const sansRetourChariot = (texte: string): string => texte.replace(/\r\n/g, '\n');
@@ -515,4 +516,15 @@ test('le job de publication montre ses commandes écrites dans un bloc', () => {
   const publication = outillage().jobs.filter(({ fichier }) => fichier === 'publish.yml').flatMap(({ lances }) => lances);
   assert.ok(publication.some((commande) => commande.startsWith('npm publish --workspace')), publication.join(' | '));
   assert.ok(publication.includes('npm test'));
+});
+
+// C94 (controlerLeVocabulaireDuCatalogue, via controlerLeCatalogue), C95 et C96 (controlerLesStyles) ne sortent que des
+// contrôles du mode Tokens : l'analyse du composant n'appelle ni l'un ni l'autre. La section « Vue Tokens » range les
+// constats qu'aucun élément du composant ne porte.
+test('C94, C95 et C96 sont rangés sous « Vue Tokens », comme C60, C63 et C82', () => {
+  const sections = new Map(codesDesConstats().map(([code, section]) => [code, section]));
+  for (const code of ['C60', 'C82']) assert.equal(sections.get(code), 'Vue Tokens', `${code} sert de témoin`);
+  for (const code of ['C94', 'C95', 'C96']) {
+    assert.equal(sections.get(code), 'Vue Tokens', `${code} est rangé sous « ${sections.get(code)} »`);
+  }
 });

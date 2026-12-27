@@ -20,7 +20,7 @@ import { cheminDeReference, indexerTokensDtcg, libelleNombre, lireConfiguration,
 
 import { catalogueDesAides } from "./aides.mjs";
 import { conventionsLesPlusProches, lireConventions } from "./conventions.mjs";
-import { declareSonNom, refusDuFormatDeTokens } from "./tokens-css.mjs";
+import { declareSonNom, phrasesDesNomsRefuses, refusDuFormatDeTokens } from "./tokens-css.mjs";
 
 export const USAGE_REFERENCES = "ucm tokens references [--verifier] <fichiers…>";
 
@@ -347,16 +347,16 @@ export function tokensReferences(arguments_, {
     return 2;
   }
   const index = indexerTokensDtcg(document);
-  const parNom = nomsCssDesTokens(index);
-  const collisions = [...parNom].filter(([, chemins]) => chemins.length > 1);
-  if (collisions.length > 0) {
+  // Les refus de `ucm tokens css` : une référence ne pointe jamais vers une propriété que la feuille refuse.
+  const refusDesNoms = phrasesDesNomsRefuses(index.keys());
+  if (refusDesNoms.length > 0) {
     alerter([
-      "Deux chemins de tokens donnent le même nom CSS, et une référence deviendrait ambiguë. Rien n'est écrit :",
-      ...collisions.map(([nom, chemins]) => `  ${nom} : ${chemins.map((chemin) => `« ${chemin} »`).join(", ")}`),
+      `${configuration.tokens} donne un nom CSS que « ucm tokens css » refuse. Rien n'est écrit :`,
+      ...refusDesNoms.map((phrase) => `  ${phrase}`),
     ].join("\n"));
     return 2;
   }
-  const noms = nomsParChemin(parNom);
+  const noms = nomsParChemin(nomsCssDesTokens(index));
 
   let aSignaler = 0;
   let remplaceesAuTotal = 0;

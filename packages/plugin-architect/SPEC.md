@@ -543,7 +543,7 @@ Appliquer réutilise l'écriture C96 pour relier le champ à leur variable, depu
 
 Le bouton « Garder cette différence » des corrections de jeu envoie `garder-un-ecart-de-jeu`. Le sandbox range l'exception de style et de champ, puis la relecture retire la carte. Le rappel des paires reste distinct.
 
-Avant toute écriture d'un style de texte, la planification charge sa police par `loadFontAsync`. Une valeur saisie de famille ou de style de police charge aussi la police proposée. Les chargements précèdent la dernière relecture sans attente. Une police changée pendant la planification saute `fait-faux`, un chargement refusé saute `erreur`. L'Historique recharge les polices avant de vérifier l'état courant et de rétablir la valeur ou la liaison ; un refus conserve la ligne avec le motif `erreur`.
+Avant toute écriture d'un style de texte, la planification charge sa police par `loadFontAsync`. Une valeur saisie de famille ou de style de police charge aussi la police proposée. Les chargements précèdent la dernière relecture sans attente. Dans un lot, la famille et la graisse d'un style s'écrivent après ses autres champs, et la police finale se charge avec les autres. Une police changée hors du lot pendant la planification saute `fait-faux`, un chargement refusé saute `erreur`. L'Historique recharge les polices avant de vérifier l'état courant et de rétablir la valeur ou la liaison ; un refus conserve la ligne avec le motif `erreur`.
 
 ### Couleurs transparentes (C63, genre `couleur-transparente`)
 

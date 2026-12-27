@@ -212,6 +212,11 @@ class Porteur {
 type ValeurDeVariable = { r: number; g: number; b: number; a: number } | { type: 'VARIABLE_ALIAS'; id: string };
 
 /** Une collection locale de variables : ses modes, dans leur ordre, et ses variables. */
+/** Un objet retiré ne se lit plus : Figma lève dès qu'on lui demande son identifiant ou son nom. */
+function rendreIllisible(objet: object, champs: readonly string[]): void {
+  for (const champ of champs) Object.defineProperty(objet, champ, { configurable: true, get: () => { throw new Error(`objet retiré : ${champ}`); } });
+}
+
 export class FausseCollection extends Porteur {
   readonly id = `VariableCollectionId:${(compteur += 1)}:0`;
   /** Vrai pour une collection de bibliothèque : elle n'est pas locale, et ses variables ne s'écrivent pas. */
@@ -258,10 +263,11 @@ export class FausseCollection extends Porteur {
   /** Retire la collection et ses variables, comme Figma. */
   remove(): void {
     if (this.figma.retraitsRefuses) throw new Error('retrait refusé');
-    for (const variable of this.figma.variablesDe(this)) this.figma.locales.delete(variable.id);
+    for (const variable of this.figma.variablesDe(this)) { this.figma.locales.delete(variable.id); rendreIllisible(variable, ['id', 'name', 'valuesByMode', 'variableCollectionId']); }
     this.variableIds = [];
     this.figma.collections.delete(this.id);
     this.figma.journal.push(`retirer collection ${this.name}`);
+    rendreIllisible(this, ['id', 'name', 'modes']);
   }
 }
 
@@ -322,6 +328,7 @@ export class FausseVariable extends Porteur {
     this.figma.locales.delete(this.id);
     this.collection.variableIds = this.collection.variableIds.filter((id) => id !== this.id);
     this.figma.journal.push(`retirer variable ${this.nom}`);
+    rendreIllisible(this, ['id', 'name', 'valuesByMode', 'variableCollectionId']);
   }
 }
 

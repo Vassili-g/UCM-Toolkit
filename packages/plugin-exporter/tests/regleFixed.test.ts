@@ -22,6 +22,8 @@ import { calqueDe, echanger, poserUnCalque } from '../../plugin-socle/tests/gene
 import { ref } from '../../plugin-socle/tests/generateur/modele';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import { assemblerLeDocument as assemblerLeDocumentBrut } from './aides/documentDuBanc';
+import { poserLesProprietesExposees } from '../../plugin-socle/src/composant/contract/propertySurface';
+import type { ExpositionsLues, OccurrenceExposee } from '../../plugin-socle/src/composant/contract/propertySurface';
 
 type Assemble = { contrat: Contract; contrat15: Contract; interne: ResultatInterne };
 const assemblerLeDocument = (doc: DocumentGenere): Promise<Assemble> => assemblerLeDocumentBrut(doc) as unknown as Promise<Assemble>;
@@ -338,4 +340,43 @@ test('les règles de la pièce et celles de l’hôte suivent les instances d’
       assert.deepEqual(resultat.interne.warnings.filter((message) => /Règle @/.test(message)), []);
     });
   }
+});
+
+function poser(nomDAxe: string) {
+  const variant = { id: '1:1', name: 'State=Default', type: 'COMPONENT' } as unknown as ComponentNode;
+  const instance = { id: '1:2', name: 'Icon', type: 'INSTANCE', componentPropertyReferences: {} } as unknown as InstanceNode;
+  const occurrence: OccurrenceExposee = {
+    id: 'occ',
+    calque: 'Icon',
+    composant: 'Icon',
+    modele: {
+      props: { taille: { type: 'enum', values: ['16', '24'] } as never },
+      origines: [{ cle: 'taille', figmaName: nomDAxe }],
+      taillesDIcones: new Set(),
+    },
+    parVariant: new Map([[variant.id, instance]]),
+    presentes: new Set([variant.id]),
+    ambigus: new Set(),
+    identites: new Set(['icon']),
+  };
+  const expositions: ExpositionsLues = { variants: [variant], occurrences: [occurrence], parInstance: new Map([[instance.id, occurrence]]) };
+  const chemins = new Map([[variant, new Map([[instance.id, ['icon']]])]]);
+  const props: Record<string, never> = {};
+  const pose = poserLesProprietesExposees(props as never, expositions, chemins, []);
+  const cle = [...pose.cles.values()][0];
+  const origine = pose.originesDeRegles.find((o) => o.cle === cle)!;
+  const decision = calculerLesPropsFixes(props as never, [], new Set(), [], pose.originesDeRegles, [{ iconName: origine.calque, policy: 'strict' }]);
+  return { cle, origine, decision };
+}
+
+test('témoin : l’axe « Size » à valeurs 16 et 24 est une taille, size-strict retire la prop', () => {
+  const { cle, origine, decision } = poser('Size');
+  assert.equal(origine.taille, true);
+  assert.deepEqual(decision.retirees, [cle]);
+});
+
+test('l’axe « Taille » à valeurs 16 et 24 se lit comme « Size » : size-strict retire la prop', () => {
+  const { cle, origine, decision } = poser('Taille');
+  assert.equal(origine.taille, true, 'l’axe français « Taille » devrait être reconnu comme taille');
+  assert.deepEqual(decision.retirees, [cle]);
 });

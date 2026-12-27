@@ -142,3 +142,23 @@ test('le kit rend une phrase pour les codes que l’instantané couvre, et l’i
   ];
   for (const code of attendus) assert.ok(rendus.has(code), `${code} n’est pas dans l’instantané`);
 });
+
+for (const [champ, libelle] of [
+  ['fontStyle', 'font style'],
+  ['paragraphSpacing', 'paragraph spacing'],
+  ['paragraphIndent', 'paragraph indent'],
+] as const) {
+  test(`C65 nomme ${champ} sans identifiant API dans la phrase`, () => {
+    const phrase = phraseDeConstat({
+      id: `C65:${champ}`, code: 'C65', type: 'verifier', famille: 'typographie',
+      variants: ['v1'], layers: ['l1'],
+      faits: { champ, motif: 'sans-liaison-comme-les-autres' },
+    }, {
+      composant: 'Bouton', variants: [{ id: 'v1', nom: 'State=Default' }],
+      layers: new Map([['l1', 'label']]),
+    });
+    assert.ok(phrase);
+    assert.equal(aplatirLesMorceaux(phrase.quoi),
+      `Le ${libelle} du layer label n’a pas de variable, contrairement aux autres variantes.`);
+  });
+}

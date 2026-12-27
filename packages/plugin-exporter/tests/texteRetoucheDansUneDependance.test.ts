@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { constatsGardablesDuMoteur } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
+import { retouchesDuTexte } from 'ucm-plugin-socle/src/composant/contract/extractVariantTypography';
 import { analyserLeDessin } from '../../plugin-socle/tests/generateur/analyse';
 import { calqueDe, idDeCopie } from '../../plugin-socle/tests/generateur/capacites';
 import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
@@ -24,7 +25,7 @@ function dessin(retouche?: Retouche): any {
   return doc;
 }
 
-const DU_TEXTE = /(style de texte a été retiré|réglage a été modifié) dans le composant référencé/;
+const DU_TEXTE = /(style de texte a été (?:retiré|remplacé)|réglage a été modifié) dans le composant référencé/;
 
 async function constats(retouche?: Retouche): Promise<{ publies: string[]; dArchitect: string[] }> {
   const { contrat } = await exporterLeDocument(dessin(retouche)) as any;
@@ -50,6 +51,25 @@ test('un texte qui garde le style du composant posé ne reçoit aucun constat', 
 test('une taille changée à la main dans le composant posé est signalée par l\'Exporter et par Architect', async () => {
   const attendu = ['Layer « Texte » : son style de texte a été retiré dans le composant référencé « Cellule ». Le développeur rendra ce texte avec son style de texte d’origine. Rétablissez le style de texte du composant principal, puis réexportez.'];
   assert.deepEqual(await constats(detacher), { publies: attendu, dArchitect: attendu });
+});
+
+test('un autre style de texte appliqué dans le composant posé est signalé par l\'Exporter et par Architect', async () => {
+  const attendu = ['Layer « Texte » : son style de texte a été remplacé dans le composant référencé « Cellule ». Le développeur rendra ce texte avec son style de texte d’origine. Rétablissez le style de texte du composant principal, puis réexportez.'];
+  const remplacer = (props: any): void => {
+    props.textStyleId = 'S:autre';
+    for (const plage of props.segments ?? []) plage.textStyleId = 'S:autre';
+  };
+  assert.deepEqual(await constats(remplacer), { publies: attendu, dArchitect: attendu });
+});
+
+test('un texte à deux styles se dit remplacé, et retiré dès qu\'une plage n\'a plus de style', () => {
+  const texte = (textStyleId: unknown, plages: readonly string[]): any => ({
+    type: 'TEXT', id: 't', textStyleId, getStyledTextSegments: () => plages.map((id) => ({ textStyleId: id })),
+  });
+  const maitre = texte('S:corps', ['S:corps']);
+  const melange = Symbol('figma.mixed');
+  assert.deepEqual(retouchesDuTexte(texte(melange, ['S:corps', 'S:autre']), maitre), ['autre-style']);
+  assert.deepEqual(retouchesDuTexte(texte(melange, ['S:corps', '']), maitre), ['style']);
 });
 
 test('un réglage changé sous le même style est signalé avec son nom', async () => {

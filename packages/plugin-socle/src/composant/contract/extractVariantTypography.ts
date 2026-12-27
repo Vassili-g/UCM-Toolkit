@@ -264,23 +264,22 @@ const SURCHARGES_SEMANTIQUES = [
 const typesSemantiques = (textNode: CalqueTexte): Set<unknown> => new Set(valeursParPlage(textNode, 'textStyleOverrides').flatMap((surcharges) =>
   (Array.isArray(surcharges) ? surcharges : []).map((surcharge) => surcharge?.type)));
 
-/** `style` : le style de texte n'est plus appliqué. `reglage` : le libellé Figma d'un réglage changé sous le même style. */
-export type RetoucheDuTexte = 'style' | { reglage: string };
+/** `style` : le style de texte n'est plus appliqué. `autre-style` : un autre style de texte est appliqué. `reglage` : le libellé Figma d'un réglage changé sous le même style. */
+export type RetoucheDuTexte = 'style' | 'autre-style' | { reglage: string };
 
 /**
  * Ce qu'un composant a retouché à la main sur un texte d'une dépendance, face au même calque du maître de celle-ci. `style` : le maître
  * applique un style de texte unique et l'occurrence n'en a plus, car Figma détache le style dès qu'une taille, une police, un interligne ou un
  * espacement change. Sinon, chaque réglage de `PROPRIETES_LITTERALES` et chaque gras ou italique ajouté sous le même style. Un maître sans
- * style unique a son propre constat dans le composant qui le possède. Un autre style de texte appliqué garde ses tokens : ce n'est pas une
- * retouche.
+ * style unique a son propre constat dans le composant qui le possède. `autre-style` : le calque, ou une de ses plages, applique un autre
+ * style de texte. Ses tokens existent, mais le contrat publie seulement ceux de la dépendance.
  */
 export function retouchesDuTexte(noeud: SceneNode, contrepartie: SceneNode): RetoucheDuTexte[] {
   if (!estUnCalqueTexte(noeud) || !estUnCalqueTexte(contrepartie)) return [];
   const attendu = champDuNoeud<unknown>(contrepartie, 'textStyleId');
   if (typeof attendu !== 'string' || attendu === '') return [];
   const pose = champDuNoeud<unknown>(noeud, 'textStyleId');
-  if (typeof pose !== 'string' || pose === '') return ['style'];
-  if (pose !== attendu) return [];
+  if (pose !== attendu) return [pose, ...valeursParPlage(noeud, 'textStyleId')].includes('') ? ['style'] : ['autre-style'];
   const [types, typesAttendus] = [typesSemantiques(noeud), typesSemantiques(contrepartie)];
   return [
     ...PROPRIETES_LITTERALES.filter(({ propriete }) => champDuNoeud<unknown>(noeud, propriete) !== champDuNoeud<unknown>(contrepartie, propriete)),

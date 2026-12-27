@@ -226,12 +226,17 @@ async function valeursEnDur(noeud: NoeudLu, liaisons: readonly LiaisonLue[], dim
 
 /** `null` quand la boîte ne se lit pas : la manquée est consignée, le layer garde des dimensions nulles. */
 function dimensionsDe(noeud: NoeudLu, manquees: Manquee[]): LayerLu['dimensions'] | null {
-  const boite = noeud.absoluteBoundingBox;
-  if (boite) return { x: boite.x, y: boite.y, largeur: boite.width, hauteur: boite.height };
-  if ([champLu(noeud, 'x'), champLu(noeud, 'y'), champLu(noeud, 'width'), champLu(noeud, 'height')].every(estUnNombre)) {
-    return { x: champLu(noeud, 'x') as number, y: champLu(noeud, 'y') as number, largeur: champLu(noeud, 'width') as number, hauteur: champLu(noeud, 'height') as number };
+  let motif = 'boîte illisible';
+  try {
+    const boite = noeud.absoluteBoundingBox;
+    if (boite) return { x: boite.x, y: boite.y, largeur: boite.width, hauteur: boite.height };
+    const [x, y, largeur, hauteur] = ['x', 'y', 'width', 'height'].map((champ) => champLu(noeud, champ));
+    if (estUnNombre(x) && estUnNombre(y) && estUnNombre(largeur) && estUnNombre(hauteur)) return { x, y, largeur, hauteur };
+  } catch (erreur) {
+    if (erreur instanceof AnalyseAnnulee) throw erreur;
+    motif = messageDErreur(erreur);
   }
-  manquees.push({ layer: noeud.id, champ: 'dimensions', motif: 'boîte illisible' });
+  manquees.push({ layer: noeud.id, champ: 'dimensions', motif });
   return null;
 }
 

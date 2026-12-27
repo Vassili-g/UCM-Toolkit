@@ -176,10 +176,11 @@ test('[VAR-07] une variable suivie qui a disparu se recrée, sous son nom', asyn
   const figma = fichier();
   await ecrire(figma, [BLEU]);
   const disparue = figma.variable('color/Bleu/vivid/dark/950');
+  const idDisparu = disparue.id;
   disparue.remove();
   assert.equal((await etat(figma, BLEU)).etat, 'introuvables');
   assert.deepEqual(await ecrire(figma, [BLEU]), [{ palette: BLEU.id, issue: 'ecrite', creees: 1, ecrites: 1 }]);
-  assert.notEqual(figma.variable('color/Bleu/vivid/dark/950').id, disparue.id);
+  assert.notEqual(figma.variable('color/Bleu/vivid/dark/950').id, idDisparu);
   assert.equal((await etat(figma, BLEU)).etat, 'a-jour');
 });
 

@@ -228,6 +228,8 @@ export async function ecrireLesVariables(figma: FigmaDesVariablesEcrites, demand
       const idsSuivis = new Set(Object.values(suivieAvant?.variables ?? {}).map((variable) => variable.id));
       const preparees = new Set<string>();
       const creees: Variable[] = [];
+      // Relevés à la création : l'identifiant d'une variable retirée lèverait dans Figma.
+      const idsCrees: string[] = [];
       const ecrites: { [cle: string]: VariableSuivie } = {};
       const nonRendues: Reste[] = [];
       let valeurs = 0;
@@ -248,6 +250,7 @@ export async function ecrireLesVariables(figma: FigmaDesVariablesEcrites, demand
           const variable = figma.variables.createVariable(creation.nom, collection, 'COLOR');
           journal.ajouter({ faite: 'creation', variable, palette: id });
           creees.push(variable);
+          idsCrees.push(variable.id);
           locales.set(variable.id, variable);
           identifiants.set(idSimuleDeLaVariable(id, rang), variable.id);
           variable.scopes = [];
@@ -296,7 +299,7 @@ export async function ecrireLesVariables(figma: FigmaDesVariablesEcrites, demand
         // Une variable créée ou jamais suivie se défait par le journal : seul un reste qu'il ne nomme pas s'ajoute.
         const restes = [...defaits, ...nonRendues.filter((reste) => 'id' in reste && idsSuivis.has(reste.id))];
         const restees = new Set(restes.filter((reste) => reste.reste === 'variable-creee').map((reste) => 'id' in reste ? reste.id : ''));
-        for (const variable of creees) if (!restees.has(variable.id)) locales.delete(variable.id);
+        for (const cree of idsCrees) if (!restees.has(cree)) locales.delete(cree);
         // Les valeurs conservées sur les variables suivies restent suivies, même si la palette s'est arrêtée.
         const gardees = Object.fromEntries(Object.entries(ecrites).filter(([, variable]) => idsSuivis.has(variable.id)));
         if (suivieAvant && (Object.keys(gardees).length > 0 || decision.liaison === 'reprise')) suivies[id] = { ...suivieAvant, modes, variables: { ...suivieAvant.variables, ...gardees } };

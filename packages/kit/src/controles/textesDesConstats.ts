@@ -133,7 +133,8 @@ const PROPRIETES_DE_FIGMA: Readonly<Record<string, string>> = {
   topRightRadius: 'top right radius', bottomLeftRadius: 'bottom left radius', bottomRightRadius: 'bottom right radius', strokeWeight: 'stroke weight', strokeTopWeight: 'stroke weight', strokeRightWeight: 'stroke weight',
   strokeBottomWeight: 'stroke weight', strokeLeftWeight: 'stroke weight', width: 'width',
   height: 'height', minWidth: 'min width', maxWidth: 'max width', minHeight: 'min height', maxHeight: 'max height',
-  fontSize: 'font size', fontWeight: 'font weight', fontFamily: 'font family', lineHeight: 'line height', letterSpacing: 'letter spacing',
+  fontSize: 'font size', fontStyle: 'font style', fontWeight: 'font weight', fontFamily: 'font family', lineHeight: 'line height', letterSpacing: 'letter spacing',
+  paragraphSpacing: 'paragraph spacing', paragraphIndent: 'paragraph indent',
 };
 
 /** Le coin ou le côté qu'un champ de rayon ou d'épaisseur de contour désigne, quand une carte ne nomme qu'une partie d'entre eux. */
