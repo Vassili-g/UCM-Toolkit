@@ -1,7 +1,7 @@
 /**
  * Les textes des cartes d'alias en structure libre (P58, étape 11) : ce qu'une correction change à l'écran, puis ce que le designer choisit.
  * La règle du fichier se dit une fois en tête de section (`regle`), sans supposer que le lecteur l'a choisie. Chaque phrase est au singulier
- * ou au pluriel selon le nombre de variables. Une phrase marquée `TODO(texte)` attend la relecture du mainteneur.
+ * ou au pluriel selon le nombre de variables.
  */
 import { enListe } from '@ucm-kit/core/controles';
 
@@ -47,7 +47,6 @@ export const TEXTES_ALIAS = {
     identique: (nombre: number, couleur: boolean): string => (couleur ? pl(nombre, 'La couleur reste identique à l’écran.', 'Les couleurs restent identiques à l’écran.') : pl(nombre, 'La valeur reste identique.', 'Les valeurs restent identiques.')),
     decocheesParDossier: (nombre: number, dossier: string | null): string =>
       `${pl(nombre, '1 ligne arrive décochée', `${nombre} lignes arrivent décochées`)} : plusieurs variables ont cette couleur.${dossier === null ? '' : ` Architect propose celle du dossier ${dossier}.`}`,
-    // TODO(texte)
     decocheesSansVoisine: (nombre: number, destination: string): string => `${pl(nombre, 'Une correction est décochée', `${nombre} corrections sont décochées`)} : aucune autre variable du même dossier n’est liée à ${destination}.`,
   },
 
@@ -67,15 +66,12 @@ export const TEXTES_ALIAS = {
 
   /** La recherche d'une variable dans la carte, quand Architect n'en propose aucune. */
   choix: {
-    // TODO(texte)
     choisir: 'Choisir une variable',
-    // TODO(texte)
     description: (cibles: readonly string[], restantes: number): string => `Choisissez la variable de ${ou(cibles)} à relier.${restantes > 1 ? ` ${restantes} variables restent à relier.` : ''}`,
     titre: (cibles: readonly string[]): string => `Variables de ${ou(cibles)}`,
     rechercher: (cibles: readonly string[]): string => `Rechercher une variable dans ${ou(cibles)}`,
     vide: 'Aucune variable ne correspond à cette recherche.',
     differente: (nom: string, couleur: boolean): string => `${couleur ? 'La couleur' : 'La valeur'} de ${nom} est différente.`,
-    // TODO(texte)
     passer: 'Passer cette variable',
     annuler: 'Annuler',
   },
@@ -83,7 +79,6 @@ export const TEXTES_ALIAS = {
   /** La même réponse pour les autres composants dans le même cas. */
   memeReponse: {
     titre: (nombre: number): string => `La même réponse pour ${pl(nombre, 'un autre composant', `${nombre} autres composants`)}`,
-    // TODO(texte) : la phrase validée ne rappelle pas la réponse donnée.
     description: (nombre: number, nom: string, reponse: string): string => `${pl(nombre, 'Ce composant présente', `Ces ${nombre} composants présentent`)} le même cas que ${nom}. La réponse était « ${reponse} ».`,
     appliquer: (nombre: number): string => `Appliquer ${pl(nombre, 'à l’autre composant', `aux ${nombre} autres composants`)}`,
     ici: 'Garder cette réponse ici',
@@ -113,10 +108,8 @@ export const TEXTES_ALIAS = {
 
   contrastes: {
     pertes: (geste: string): string => `${geste} rendrait des textes illisibles`,
-    // TODO(texte) : la maquette validée dit « en Dark dans 3 marques », que le kit ne sait pas nommer.
     gains: (blancSurBlanc: boolean, modes: readonly string[]): string => `${blancSurBlanc ? 'Texte blanc sur blanc' : 'Texte illisible'} ${dansModes(modes)}`,
     sensInconnu: (encre: string, fond: string): string => `Architect compare ${encre} et ${fond}. Il ne sait pas si vos maquettes les posent ensemble.`,
-    // TODO(texte) : la phrase validée ne nomme que deux couleurs.
     sensInconnuPluriel: 'Architect compare ces couleurs deux à deux. Il ne sait pas si vos maquettes les posent ensemble.',
   },
 

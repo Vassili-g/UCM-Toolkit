@@ -37,15 +37,12 @@ export const TEXTES_STYLES_LIES = {
   parEcran: {
     titre: (noms: readonly string[], deTaille: boolean): string => `${deTaille ? 'Les tailles' : 'Les propriétés'} ${noms.length === 1 ? `du style ${noms[0]}` : `de ${noms.length} styles`} sont écrites sans variable`,
     description: (dossiers: readonly string[]): string => `Chaque style existe en ${enListe(dossiers)}. Des variables ont les mêmes valeurs dans les modes correspondants.`,
-    // TODO(texte) : la maquette validée dit « dans un frame sans mode » sur chaque ligne.
     sansMode: (modes: readonly string[]): string => `Sans mode sur le frame, un style lié prend la valeur du mode par défaut ${modes.length === 1 ? modes[0] : 'de sa collection'}.`,
     lier: 'Lier les styles aux variables',
     garder: 'Garder les valeurs actuelles',
-    // TODO(texte)
     sansVariable: (styles: number, champs: readonly string[]): string => `Pour ${styles === 1 ? 'un style' : `${styles} styles`}, aucune variable n’a la même valeur (${enListe(champs)}). Ces valeurs restent identiques.`,
   },
   // Un nom de style dont un champ a plusieurs variables possibles.
-  // TODO(texte)
   titreDuJeu: (noms: readonly string[]): string => (noms.length === 1 ? `Plusieurs variables ont la même valeur que le style ${noms[0]}` : `Pour chacun des ${noms.length} styles, plusieurs variables ont la même valeur`),
   consequenceDuMode: 'Le mode du cadre détermine la valeur après le lien à une variable.',
   sansVariable: 'Aucune variable ne correspond à cette valeur.',
