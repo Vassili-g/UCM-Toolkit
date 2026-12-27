@@ -69,6 +69,8 @@ export interface SurchargeProjetee {
   readonly fills?: PeinturesProjetees;
   readonly strokes?: PeinturesProjetees;
   readonly variables?: LiaisonsProjetees;
+  /** Les plages d'un texte dont un champ surchargé vaut `figma.mixed` : ces champs seuls. Absentes ailleurs. */
+  readonly segments?: readonly SegmentProjete[] | ChampIllisible;
 }
 
 export interface ProprieteDInstanceProjetee {

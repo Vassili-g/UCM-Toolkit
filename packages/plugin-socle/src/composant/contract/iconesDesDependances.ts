@@ -11,6 +11,7 @@
  * première, d'après son maître effectif, échange compris.
  */
 import type { ContractProp, IconDefinition } from '@ucm-kit/core/format';
+import { nomDIcone } from '@ucm-kit/core/referentiel';
 import type { VariantMatrix } from './componentTree';
 import { estUnArret, getAllNodes } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
@@ -57,7 +58,7 @@ async function glypheDe(dependance: SceneNode, composed: ComposedInstances, mait
 
 /** L'instance de dépendance qu'une règle `@icons` désigne par son nom : le seul prédicat de ce que `extractDependencyIconLayers` relève. */
 export function estUneDependanceNommee(noeud: SceneNode, composed: ComposedInstances, noms: ReadonlySet<string>): boolean {
-  return noeud.type === 'INSTANCE' && composed.has(noeud.id) && !estUnArret(composed, noeud.id) && noms.has(champDuNoeud<string>(noeud, 'name'));
+  return noeud.type === 'INSTANCE' && composed.has(noeud.id) && !estUnArret(composed, noeud.id) && noms.has(nomDIcone(champDuNoeud<string>(noeud, 'name')));
 }
 
 /** Les noms, parmi ceux demandés, qu'une instance de dépendance de la matrice porte : ceux que le relevé des dépendances décrit. */
@@ -65,7 +66,7 @@ export function nomsDesDependancesLues(matrix: VariantMatrix, noms: ReadonlySet<
   const lus = new Set<string>();
   for (const entree of matrix.variants) {
     for (const noeud of getAllNodes(entree.component, [], composed)) {
-      if (estUneDependanceNommee(noeud, composed, noms)) lus.add(champDuNoeud<string>(noeud, 'name'));
+      if (estUneDependanceNommee(noeud, composed, noms)) lus.add(nomDIcone(champDuNoeud<string>(noeud, 'name')));
     }
   }
   return lus;
@@ -89,7 +90,7 @@ export async function extractDependencyIconLayers(
     const noeuds = getAllNodes(entree.component, [], composed).filter((noeud) => estUneDependanceNommee(noeud, composed, noms));
     for (const noeud of noeuds) {
       await respirerSiBesoin();
-      const nom = champDuNoeud<string>(noeud, 'name');
+      const nom = nomDIcone(champDuNoeud<string>(noeud, 'name'));
       occurrences.set(nom, (occurrences.get(nom) ?? 0) + 1);
       const resume = resumes.get(nom) ?? { figmaLayer: nom, visibilityProps: [], swapProps: [], maximumOccurrences: 0, slots: [], sizes: [null], variants: [], variantNodeIds: [], totalVariants: matrix.variants.length, glyphesLus: [] };
       resumes.set(nom, resume);

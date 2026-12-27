@@ -26,7 +26,7 @@ import { champDuNoeud } from './porteeDAnalyse';
 import { sansSuffixeDePropriete } from '@ucm-kit/core/format';
 import type { ContractProp } from '@ucm-kit/core/format';
 import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
-import { CALQUES_DU_KIT_DE_REGLES, estUneIconeCertaine, formeReconnue, NOMS_D_AXES } from '@ucm-kit/core/referentiel';
+import { CALQUES_DU_KIT_DE_REGLES, estUneIconeCertaine, formeReconnue, nomDIcone, NOMS_D_AXES } from '@ucm-kit/core/referentiel';
 import type { LayerPourLesDefinitions } from '@ucm-kit/core/referentiel';
 import { semanticEnumName } from '../analyse/proprietesEtEtats';
 import type { IconRule } from './rulesModel';
@@ -558,7 +558,7 @@ export function poserLesProprietesExposees(
           });
         }
       }
-      const origine = { cle: finale, calque: occurrence.calque, taille: axeDeTaille || occurrence.modele.taillesDIcones.has(cle) };
+      const origine = { cle: finale, calque: nomDIcone(occurrence.calque), taille: axeDeTaille || occurrence.modele.taillesDIcones.has(cle) };
       originesDeRegles.push(origine);
       exposees.push({ cle: finale, nom: sansSuffixeDePropriete(figmaName) });
     }

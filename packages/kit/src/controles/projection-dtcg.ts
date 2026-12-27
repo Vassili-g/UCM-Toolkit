@@ -2,7 +2,8 @@
  * Conversion d'un export DTCG de tokens (`tokens.json`) en `CatalogueDeReference`, pour passer les deux contrôles du mode Tokens
  * (`controlerLIntegriteUcm`, `controlerLeCatalogue`) sur un fichier : `ucm check` et le rejeu des fichiers réels s'en servent.
  * Chaque racine sans `$` est une collection ; ses modes viennent de `com.ucm.axes[collection]` dans l'ordre, sinon un seul mode
- * `MODE_DE_BASE`. Chaque feuille (objet à `$value`) est une variable de nom `chemin/joint` et de clé `collection|nom`. Le bilan
+ * `MODE_DE_BASE`. Quand des feuilles d'une racine nomment un autre axe que le sien (`Color/Brand` et `Color/Neutral` sous `color`),
+ * chaque axe est une collection à son préfixe (`color.brand`), avec ses modes. Chaque feuille (objet à `$value`) est une variable de nom `chemin/joint` et de clé `collection|nom`. Le bilan
  * saute et compte les types composés, que Figma ne porte pas en variable.
  *
  * Un alias entier `{a.b.c}` vise la clé de la feuille de ce chemin complet. Une cible absente garde l'alias vers la clé que le chemin
@@ -161,7 +162,31 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
     return OBJET(declaration) && typeof declaration.default === 'string' ? declaration.default : modesDeAxe(axe)?.[0];
   };
 
-  const { feuilles, racines, aLaRacine } = collecter(tokens);
+  const { feuilles, racines: premiersSegments, aLaRacine } = collecter(tokens);
+  /** L'axe déclaré, avec ses modes, que la feuille nomme. */
+  const axeDeLaFeuille = ({ brut }: Feuille): string | undefined => {
+    const axe = OBJET(brut.$extensions) ? brut.$extensions[EXTENSION_AXE_TOKENS] : undefined;
+    return typeof axe === 'string' && (modesDeAxe(axe)?.length ?? 0) > 0 ? axe : undefined;
+  };
+  /** L'axe d'un premier segment : celui qui porte son nom, sinon l'unique axe que ses feuilles nomment. */
+  const axeDuSegment = new Map<string, string | undefined>();
+  for (const segment of premiersSegments) {
+    const nommes = new Set(feuilles.filter((f) => f.collection === segment).flatMap((f) => axeDeLaFeuille(f) ?? []));
+    axeDuSegment.set(segment, (modesDeAxe(segment)?.length ?? 0) > 0 ? segment : nommes.size === 1 ? [...nommes][0] : undefined);
+  }
+  for (const feuille of feuilles) {
+    const axe = axeDeLaFeuille(feuille);
+    if (axe === undefined || axe === axeDuSegment.get(feuille.collection)) continue;
+    const complet = [feuille.collection, ...feuille.chemin];
+    const segments = axe.split('.');
+    if (segments.length >= complet.length || segments.some((segment, rang) => segment !== complet[rang])) continue;
+    feuille.collection = axe;
+    feuille.chemin = complet.slice(segments.length);
+    axeDuSegment.set(axe, axe);
+  }
+  // Un premier segment dont chaque feuille est passée à la collection de son axe n'est plus une collection.
+  const racines = [...premiersSegments, ...[...axeDuSegment.keys()].filter((cle) => !premiersSegments.includes(cle))]
+    .filter((cle) => !premiersSegments.includes(cle) || !feuilles.some((f) => f.collection.startsWith(`${cle}.`)) || feuilles.some((f) => f.collection === cle));
   /** La valeur, ou celle du token de premier niveau que l'alias vise. Une boucle entre ces tokens garde l'alias, qui reste non résolu. */
   const sansAliasDePremierNiveau = (valeur: unknown): unknown => {
     const suivis = new Set<string>();
@@ -179,17 +204,13 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
     aliasTotal: 0, aliasResolus: 0, aliasNonResolus: 0, aliasVersJetonSaute: 0, modesHorsAxe: 0, collectionsAvecAxes: 0,
   };
 
-  // Les modes de chaque collection : l'axe de la racine, sinon l'unique axe que ses feuilles nomment.
+  // Les modes de chaque collection : ceux de son axe (`axeDuSegment`), sinon le mode de base.
   const modesParCollection = new Map<string, string[]>();
   const defautParCollection = new Map<string, string | undefined>();
   for (const racine of racines) {
-    const propres = modesDeAxe(racine);
-    if (propres && propres.length > 0) { modesParCollection.set(racine, propres); defautParCollection.set(racine, defautDeAxe(racine)); continue; }
-    const nommes = new Set(feuilles.filter((f) => f.collection === racine)
-      .flatMap((f) => (OBJET(f.brut.$extensions) && typeof f.brut.$extensions[EXTENSION_AXE_TOKENS] === 'string' ? [f.brut.$extensions[EXTENSION_AXE_TOKENS] as string] : [])));
-    const unique = nommes.size === 1 ? modesDeAxe([...nommes][0]) : undefined;
-    modesParCollection.set(racine, unique && unique.length > 0 ? unique : [MODE_DE_BASE]);
-    defautParCollection.set(racine, unique && unique.length > 0 ? defautDeAxe([...nommes][0]) : MODE_DE_BASE);
+    const axe = axeDuSegment.get(racine);
+    modesParCollection.set(racine, axe === undefined ? [MODE_DE_BASE] : modesDeAxe(axe)!);
+    defautParCollection.set(racine, axe === undefined ? MODE_DE_BASE : defautDeAxe(axe));
   }
   bilan.collectionsAvecAxes = [...modesParCollection.values()].filter((modes) => !(modes.length === 1 && modes[0] === MODE_DE_BASE)).length;
 
@@ -222,7 +243,10 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
     if (cle) { bilan.aliasResolus += 1; return cle; }
     bilan.aliasNonResolus += 1;
     if (sautes.has(cible)) bilan.aliasVersJetonSaute += 1;
-    const [racine, ...reste] = cible.split('.');
+    const segments = cible.split('.');
+    const longueur = Math.max(1, ...racines.filter((cle) => cible.startsWith(`${cle}.`)).map((cle) => cle.split('.').length));
+    const racine = segments.slice(0, longueur).join('.');
+    const reste = segments.slice(longueur);
     return `${racine}|${reste.join('/')}`;
   };
 

@@ -131,7 +131,7 @@ type Proprietaire = {
   /** Les définitions d'icône que ses vues placent, par clé. */
   iconesPlacees: Set<string>;
   /** Les phrases des tokens qui peignent deux rôles dans ses couleurs publiées. */
-  conflitsDeRole: string[];
+  conflitsDeRole: { message: string; token: string }[];
 };
 
 /**
@@ -362,13 +362,13 @@ export async function assemblerEn15(
     const cles = clesDesFeuilles(feuilles);
     const roles = rolesParCleVides();
     // Un token qui peint deux rôles se dit une fois par propriétaire, sur ses seules couleurs publiées.
-    const conflitsDeRole: string[] = [];
+    const conflitsDeRole: Proprietaire['conflitsDeRole'] = [];
     const dits = new Set<string>();
     for (const feuille of feuilles) {
       releverLesRoles(feuille, cles, roles, (cote, cleDeLaCouleur, couleur, connu) => {
         if (dits.has(`${cote}.${cleDeLaCouleur}`)) return;
         dits.add(`${cote}.${cleDeLaCouleur}`);
-        conflitsDeRole.push(phraseDe(pointDe(`Token ${toRef(couleur.token)}`, constatDeConflitDeRole(couleur.token, connu, couleur.role))));
+        conflitsDeRole.push({ message: phraseDe(pointDe(`Token ${toRef(couleur.token)}`, constatDeConflitDeRole(couleur.token, connu, couleur.role))), token: couleur.token });
       });
     }
     proprietaires.push({ cle, analyse, feuilles, cles, roles, iconesPlacees: new Set(), conflitsDeRole });

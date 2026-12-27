@@ -115,6 +115,12 @@ function liaisonsDe(brutes: unknown): LiaisonsProjetees | undefined {
   return Object.keys(liaisons).length ? liaisons : undefined;
 }
 
+/** Les liaisons des seuls champs qu'une surcharge change : la police se surcharge par `fontName`, et sa variable se lie par sa famille ou son style. */
+function liaisonsSurchargees(liees: LiaisonsProjetees | undefined, surcharge: (champ: string) => boolean): LiaisonsProjetees | undefined {
+  if (!liees) return undefined;
+  return Object.fromEntries(Object.entries(liees).filter(([champ]) => surcharge(champ) || ((champ === 'fontFamily' || champ === 'fontStyle') && surcharge('fontName'))));
+}
+
 function liaisonsDuNoeud(noeud: object): LiaisonsProjetees | undefined {
   const brut = lire(noeud, 'boundVariables');
   return 'lu' in brut ? liaisonsDe(brut.lu) : undefined;
@@ -206,17 +212,20 @@ function lesChamps(noeud: object, famille: ReturnType<typeof familleDeCalque>, p
   return champs;
 }
 
-async function segmentsDuTexte(noeud: object, ctx: Contexte): Promise<readonly SegmentProjete[] | ChampIllisible | undefined> {
+/** Les plages d'un texte ; `gardes` limite les champs rendus à ceux qu'une surcharge change. */
+async function segmentsDuTexte(noeud: object, ctx: Contexte, gardes?: ReadonlySet<string>): Promise<readonly SegmentProjete[] | ChampIllisible | undefined> {
   const etat = await lireLesSegmentsCooperatif(noeud, CHAMPS_DE_SEGMENT_LUS, ctx.cession);
   if (etat.etat === 'refuse') return etat.raison === 'absent' ? undefined : ILLISIBLE;
   return etat.valeur.map((plage): SegmentProjete => {
     const champs: Record<string, ValeurPure> = {};
     for (const champ of CHAMPS_DE_SEGMENT_HACHES) {
+      if (gardes && !gardes.has(champ)) continue;
       const valeur = versUneValeur((plage.valeurs as Brut)[champ]);
       if (valeur !== undefined) champs[champ] = valeur;
     }
-    const fills = peinturesDeLEtat(copierLesPeintures((plage.valeurs as Brut).fills));
-    const variables = liaisonsDe((plage.valeurs as Brut).boundVariables);
+    const fills = gardes && !gardes.has('fills') ? undefined : peinturesDeLEtat(copierLesPeintures((plage.valeurs as Brut).fills));
+    const liees = liaisonsDe((plage.valeurs as Brut).boundVariables);
+    const variables = gardes ? liaisonsSurchargees(liees, (champ) => gardes.has(champ)) : liees;
     return { debut: plage.debut, fin: plage.fin, champs, ...(fills ? { fills } : {}), ...(variables ? { variables } : {}) };
   });
 }
@@ -278,14 +287,14 @@ async function surcharge(instance: object, id: string, champsSurcharges: readonl
       if (lu !== undefined) champs[champ] = champ === 'vectorPaths' ? trace(lu)! : lu;
     }
   }
-  const liees = liaisonsDuNoeud(cible);
-  const variables = liees && Object.fromEntries(Object.entries(liees).filter(([champ]) => champsSurcharges.includes(champ)
-    // La police se surcharge par `fontName`, et sa variable se lie par sa famille ou son style.
-    || ((champ === 'fontFamily' || champ === 'fontStyle') && champsSurcharges.includes('fontName'))));
+  const variables = liaisonsSurchargees(liaisonsDuNoeud(cible), (champ) => champsSurcharges.includes(champ));
+  // `figma.mixed` ne dit pas ce que chaque plage porte : une plage retouchée de 12 à 14 px garderait la même empreinte.
+  const mixtes = new Set([...Object.entries(champs), ['fills', fills] as const].filter(([, valeur]) => estUnObjet(valeur) && 'mixte' in valeur).map(([champ]) => champ));
+  const segments = mixtes.size > 0 && lectureNative(cible, 'type') === 'TEXT' ? await segmentsDuTexte(cible, ctx, mixtes) : undefined;
   return {
     chemin: cheminDans(instance, cible), champs,
     ...(references ? { references } : {}), ...(fills ? { fills } : {}), ...(strokes ? { strokes } : {}),
-    ...(variables && Object.keys(variables).length ? { variables } : {}),
+    ...(variables && Object.keys(variables).length ? { variables } : {}), ...(segments ? { segments } : {}),
   };
 }
 

@@ -8,7 +8,7 @@
  */
 import { CHAMPS_DE_TYPOGRAPHIE } from '../referentiel/architecture.js';
 import { collectionDuChampDeTypographie } from '../referentiel/reference.js';
-import { estUneIconeCertaine, estUneInstanceDIcone, motDIconeCertainDansLeNom } from '../referentiel/layers.js';
+import { estUneIconeCertaine, estUneInstanceDIcone, motDIconeCertainDansLeNom, nomDIcone } from '../referentiel/layers.js';
 import { formeReconnue } from '../referentiel/reconnaissance.js';
 import type { CatalogueDeReference } from './catalogue.js';
 import { collectionDuCatalogue, variableDuCatalogue } from './catalogue.js';
@@ -32,7 +32,7 @@ export function adapterLesExpositionsIcones(releve: ReleveDeComposant, constats:
   const icones = new Map<string, Source[]>();
   for (const variant of releve.variants) {
     for (const layer of layersVisiblesDuVariant(variant)) {
-      if (!noms.has(layer.nom)) continue;
+      if (!noms.has(nomDIcone(layer.nom))) continue;
       const liste = icones.get(layer.nom) ?? [];
       liste.push({ variant, layer });
       icones.set(layer.nom, liste);
@@ -42,10 +42,10 @@ export function adapterLesExpositionsIcones(releve: ReleveDeComposant, constats:
   const calcul = controlerLesReglesIcones(icones, releve);
   let etape = calcul.next();
   while (!etape.done) etape = calcul.next();
-  const avecLesRegles = [...constats.filter((constat) => constat.code !== 'C67' || !noms.has(String(constat.faits.calque))), ...etape.value];
+  const avecLesRegles = [...constats.filter((constat) => constat.code !== 'C67' || !noms.has(nomDIcone(String(constat.faits.calque)))), ...etape.value];
   return avecLesRegles.flatMap((constat) => {
     if (constat.code !== 'C67') return [constat];
-    const politiques = new Set(regles.filter((regle) => regle.iconName === constat.faits.calque).map((regle) => regle.policy));
+    const politiques = new Set(regles.filter((regle) => regle.iconName === nomDIcone(String(constat.faits.calque))).map((regle) => regle.policy));
     if (politiques.size !== 1) return [constat];
     if (politiques.has('strict') && constat.faits.cause !== undefined) return [];
     if (!politiques.has('modifiable') || constat.faits.cause !== 'exposition-manquante') return [constat];

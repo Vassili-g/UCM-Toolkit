@@ -8,7 +8,7 @@ import { pousserSansNode } from './localisation';
 import { normalizePropKey, normalizePropValue } from './parsers';
 import type { IconPolicy, Intent } from '@ucm-kit/core/format';
 
-import { TAGS_DES_REGLES, type RuleTag } from '@ucm-kit/core/referentiel';
+import { nomDIcone, TAGS_DES_REGLES, type RuleTag } from '@ucm-kit/core/referentiel';
 export { TAGS_D_INTENTION, type RuleTag } from '@ucm-kit/core/referentiel';
 
 const tagDeValeur = new RegExp(`^@?(${TAGS_DES_REGLES.join('|')})$`, 'i');
@@ -189,7 +189,7 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
       }
       fixedProps.push(propName);
     } else if (entry.tag === 'icons') {
-      const iconName = entry.iconName?.trim() ?? '';
+      const iconName = nomDIcone(entry.iconName ?? '');
       if (iconName && entry.iconSizePolicy && !iconSizeRules.some((r) => normalizePropKey(r.iconName) === normalizePropKey(iconName))) iconSizeRules.push({ iconName, policy: entry.iconSizePolicy });
       if (!iconName) {
         pousserSansNode(warnings, 'Règle @icons', {

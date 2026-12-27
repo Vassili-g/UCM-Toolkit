@@ -13,6 +13,7 @@ import {
   constatDesCombinaisonsManquantes,
   findMissingVariantCombinationsParEtapes,
 } from '../contract/componentTree';
+import { nomDIcone } from '@ucm-kit/core/referentiel';
 import type { VariantMatrix } from '../contract/componentTree';
 import { ajouterLesExpositions, componentOwner, indexContractedNames, pageDe, scanComposedMatrix } from '../contract/composedComponents';
 import type { ComposedMatrixScan, OptionsDeLIndex, SurfacesDesDependances } from '../contract/composedComponents';
@@ -263,7 +264,7 @@ export async function iconPaths(children: readonly ChildStructure[], figmaName: 
     for (const entry of entries) {
       await respirerSiBesoin();
       const path = [...parent, entry.slot];
-      if (entry.figmaLayer === figmaName || (!entry.figmaLayer && entry.slot === figmaName)) {
+      if ((entry.figmaLayer !== undefined && nomDIcone(entry.figmaLayer) === figmaName) || (!entry.figmaLayer && entry.slot === figmaName)) {
         paths.push(path);
       }
       if (entry.children) await visit(entry.children, path);
@@ -627,7 +628,7 @@ async function nomsDesCalquesSousLesPieces(
     const propres = new Set(getAllNodes(component, [], arret).map((noeud) => noeud.id));
     for (const noeud of getAllNodes(component, [], composed)) {
       await respirerSiBesoin();
-      if (!propres.has(noeud.id) && isIconLayer(noeud, demandes)) noms.add(champDuNoeud<string>(noeud, 'name'));
+      if (!propres.has(noeud.id) && isIconLayer(noeud, demandes)) noms.add(nomDIcone(champDuNoeud<string>(noeud, 'name')));
     }
   }
   return noms;

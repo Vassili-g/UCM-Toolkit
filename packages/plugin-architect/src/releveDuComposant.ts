@@ -844,7 +844,7 @@ async function liaisonsDeStylePourLeCalque(lecteur: Lecteur, style: string, laye
 
 async function taillesDesSurcharges(port: PortDuComposant, instance: NoeudLu, surcharges: readonly { id: string; overriddenFields: readonly string[] }[], lecteur: Lecteur, manquees: Manquee[]): Promise<NonNullable<LayerLu['taillesDInstance']>> {
   const tailles: NonNullable<LayerLu['taillesDInstance']> = [];
-  const admis = new Set<string>([...CHAMPS_NUMERIQUES, ...RAYONS, 'cornerRadius', 'strokeWeight', 'width', 'height', 'fontSize']);
+  const admis = new Set<string>([...CHAMPS_NUMERIQUES, ...RAYONS, 'cornerRadius', 'strokeWeight', 'width', 'height']);
   const vues = new Set<string>();
   for (const surcharge of surcharges) {
     await lecteur.cooperation.cederSiBesoin();

@@ -15,7 +15,7 @@
  * Les modèles des corrections sont retenus ici, par identifiant de correction :
  * l'écriture (`ecriture/regles.ts`) les relit au moment d'appliquer.
  */
-import { CALQUES_DU_KIT_DE_REGLES, REGISTRES, estUneIconeCertaine, formeReconnue, nomCompacte, termeReconnu } from '@ucm-kit/core/referentiel';
+import { CALQUES_DU_KIT_DE_REGLES, REGISTRES, estUneIconeCertaine, formeReconnue, nomCompacte, nomDIcone, termeReconnu } from '@ucm-kit/core/referentiel';
 import { lectureComplete, TEXTES_DES_CONSTATS, type Constat, type Correction, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import { sansSuffixeDePropriete } from '@ucm-kit/core/format';
 import type { ContractProp } from '@ucm-kit/core/format';
@@ -72,7 +72,7 @@ export async function lireLesEditionsDesIcones(interne: ResultatInterne, inventa
           (sources ? sources.regles.get('icons') ?? varianteDuCatalogue(sources.regles, 'icons') ?? undefined : undefined)).catch(() => undefined));
       }
       const variante = await variantes.get(active);
-      const icones = (bloc ? reglesIconesDuBloc(bloc) : []).map((r) => ({ nom: textOfLayer(r, CALQUES_DU_KIT_DE_REGLES.icone), id: r.id, taille: etatDuChoixIcone(r, 'taille'), icone: etatDuChoixIcone(r, 'icone'), tailles: aLesTailles(r) }));
+      const icones = (bloc ? reglesIconesDuBloc(bloc) : []).map((r) => ({ nom: nomDIcone(textOfLayer(r, CALQUES_DU_KIT_DE_REGLES.icone)), id: r.id, taille: etatDuChoixIcone(r, 'taille'), icone: etatDuChoixIcone(r, 'icone'), tailles: aLesTailles(r) }));
       const fixes = (bloc ? reglesDuBloc(bloc, 'fixed') : []).map((r) => ({ id: r.id, cible: cleDeRegle(textOfLayer(r, CALQUES_DU_KIT_DE_REGLES.cible)) }));
       editions.set(composant.id, { tailles: !!variante && aLesTailles(variante), icones, fixes });
     } catch { editions.set(composant.id, { tailles: false, icones: [], fixes: [] }); }
@@ -144,7 +144,7 @@ function constatsDuProprietaireExpose(proprietaire: ProprietaireLu, pieces: Read
     if (!layer?.instanceDe || origines.length === 0) continue;
     const estUneIcone = estUneIconeCertaine({ nom: layer.nom, type: layer.type, instanceDe: layer.instanceDe });
     const nature = interne.taillesDIconesExposees.includes(cle) ? 'taille' : prop.type === 'instance-swap' && estUneIcone ? 'icone' : 'autre';
-    const reglesIcone = edition?.icones.filter((r) => r.nom === layer.nom) ?? [];
+    const reglesIcone = edition?.icones.filter((r) => r.nom === nomDIcone(layer.nom)) ?? [];
     const regleIcone = reglesIcone[0];
     const moderne = regleIcone ? regleIcone.tailles : edition?.tailles === true;
     const valeurs = releve.variants.map((v) => {
@@ -156,7 +156,7 @@ function constatsDuProprietaireExpose(proprietaire: ProprietaireLu, pieces: Read
     const piece = pieces.get(layer.instanceDe.cle);
     if (piece && laPieceRepond(piece, prop, valeurs.flatMap((v) => typeof v === 'string' ? [normalizePropValue(v)] : []))) continue;
     const commune = valeurs.length > 0 && valeurs.every((v) => v !== undefined && v === valeurs[0]) ? String(valeurs[0]) : undefined;
-    const strict = estUneIcone && interne.rules.iconRules.some((r) => r.iconName === layer.nom && r.policy === 'strict');
+    const strict = estUneIcone && interne.rules.iconRules.some((r) => r.iconName === nomDIcone(layer.nom) && r.policy === 'strict');
     const id = `C105:${releve.jeu.id}:${cle}`;
     const reponses = TEXTES_DES_CONSTATS.aFaireDuComposant.proprieteExposee[nature];
     constats.push({

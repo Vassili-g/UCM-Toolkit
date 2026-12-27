@@ -86,7 +86,7 @@ export type ProprietaireDePertes = {
   cle?: string;
   analyse: Analyse;
   /** Un token qui peint deux rôles dans ses couleurs publiées, avec la phrase de son constat. */
-  conflitsDeRole: readonly string[];
+  conflitsDeRole: readonly { readonly message: string; readonly token: string }[];
 };
 
 export type EntreesDesPertes = {
@@ -277,7 +277,7 @@ function releverLesConstats(
       ...(point?.contractPath ? { contractPath: point.contractPath } : {}),
     });
   }
-  for (const message of proprietaire.conflitsDeRole) constats.push({ message, code: PERTE, cellules: [] });
+  for (const { message } of proprietaire.conflitsDeRole) constats.push({ message, code: PERTE, cellules: [] });
   // Les couleurs posées dans une dépendance que la feuille ne publie pas : une perte par calque de la variante qui les pose.
   for (const [rang, { component }] of matrix.variants.entries()) {
     for (const perte of extracted.vuesParVariant.get(component)?.pertesDePeinture ?? []) {
@@ -579,12 +579,18 @@ export function pertesDuContrat(entrees: EntreesDesPertes): { diagnostics: Contr
   return { diagnostics, partiel: diagnostics.some(({ code }) => code !== NOTE), points: pointsDesPertes(diagnostics, entrees) };
 }
 
-/** Localise les pertes déjà calculées. Les contrôles dédiés du moteur gardent leur constat. */
+/**
+ * Localise les pertes déjà calculées. Les contrôles dédiés du moteur gardent leur constat. Un token qui peint deux rôles dans une pièce n'a
+ * son constat que dans l'analyse de la pièce, qu'aucune carte ne montre : sa perte en donne une par pièce, et aucune quand l'hôte dit déjà
+ * ce conflit, car le même geste corrige toutes ses occurrences.
+ */
 function pointsDesPertes(diagnostics: readonly ContractDiagnostic[], entrees: EntreesDesPertes): PointDePerteDePiece[] {
   const { contrat, proprietaires } = entrees;
   const renvois = renvoisParChemin(contrat, proprietaires);
   const existants = new Map(proprietaires.map(({ analyse }) => [analyse, new Map(constatsIdentifiesDuMoteur(analyse).map((entree) => [entree.phrase, entree]))]));
   const points: PointDePerteDePiece[] = [];
+  const deLHote = existants.get(proprietaires.find(({ cle }) => cle === undefined)?.analyse as Analyse);
+  const conflitsDits = new Set([...(deLHote?.values() ?? [])].flatMap(({ point }) => point?.conflitDeRole ?? []));
   const parAdresse = new Map<ReadonlyMap<string, readonly string[]>, Map<string, string[]>>();
   const calquesALAdresse = (table: ReadonlyMap<string, readonly string[]>, adresse: string): readonly string[] => {
     let index = parAdresse.get(table);
@@ -603,14 +609,21 @@ function pointsDesPertes(diagnostics: readonly ContractDiagnostic[], entrees: En
   for (const diagnostic of diagnostics) {
     if (diagnostic.code === NOTE) continue;
     const chemin = diagnostic.contractPath ?? '';
-    const proprietaire = proprietaires.find(({ cle }) => cle ? chemin.startsWith(`pieces.${cle}.`) : !chemin.startsWith('pieces.'));
+    const proprietaire = proprietaires.find(({ cle }) => cle ? chemin === `pieces.${cle}` || chemin.startsWith(`pieces.${cle}.`) : !chemin.startsWith('pieces.'));
     if (!proprietaire) continue;
     const { analyse } = proprietaire;
     const origine = origineDesPertes.get(diagnostic);
     const perte: CodeDePerteDePiece = diagnostic.code === CODE_SELECTION_NON_UNIQUE || diagnostic.code === CODE_APPARIEMENT_AMBIGU
       ? diagnostic.code : origine?.perte ?? PERTES_DES_PROPRIETES[diagnostic.figma?.property ?? ''] ?? PERTE;
     const existant = existants.get(analyse)?.get(diagnostic.message);
-    if (existant && existant.code !== 'C42' && perte !== CODE_MODE_FORCE) continue;
+    const token = proprietaire.cle === undefined ? undefined
+      : existant?.point?.conflitDeRole ?? proprietaire.conflitsDeRole.find(({ message }) => message === diagnostic.message)?.token;
+    if (token === undefined) {
+      if (existant && existant.code !== 'C42' && perte !== CODE_MODE_FORCE) continue;
+    } else {
+      if (conflitsDits.has(token) || conflitsDits.has(`${proprietaire.cle}|${token}`)) continue;
+      conflitsDits.add(`${proprietaire.cle}|${token}`);
+    }
     const renvoi = renvois.get(chemin);
     // Les pertes propres à l’hôte gardent leurs points. Ce raccord couvre les pièces, leurs occurrences et leurs choix d’échange.
     if (proprietaire.cle === undefined && !renvoi && !origine && perte === PERTE) continue;

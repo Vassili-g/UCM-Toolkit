@@ -219,13 +219,19 @@ function estUneInstanceMontreeParUneIcone(layer: LayerPourLesDefinitions): boole
 export type NomsDesIcones = readonly string[] | 'inconnus';
 
 /**
- * Le calque qu'une règle `@icons` cite : son nom est un nom de la règle, et un texte ou un composant ne peut pas l'être, car la règle
+ * Le nom sous lequel une règle `@icons` et son calque se comparent, sans les espaces du début et de la fin : Figma les garde dans un nom
+ * de calque, et rien à l'écran ne les montre au designer. Chaque lecteur qui rapproche un calque d'une règle passe par ici.
+ */
+export const nomDIcone = (nom: string): string => nom.trim();
+
+/**
+ * Le calque qu'une règle `@icons` cite : son nom est un nom de la règle (`nomDIcone`), et un texte ou un composant ne peut pas l'être, car la règle
  * désigne le dessin à rendre. Seule définition du kit, lue par C89, C90, C91, la Préparation et `isIconLayer` du socle : un calque cité
  * ne se renomme pas, l'export perdrait l'icône. Avec `'inconnus'`, tout calque d'un type que la règle peut viser est cité.
  */
 export function citeParUneRegleDIcone(layer: Pick<LayerPourLesDefinitions, 'nom' | 'type'>, noms: ReadonlySet<string> | 'inconnus'): boolean {
   if (layer.type === 'TEXT' || layer.type === 'COMPONENT' || layer.type === 'COMPONENT_SET') return false;
-  return noms === 'inconnus' || noms.has(layer.nom);
+  return noms === 'inconnus' || noms.has(nomDIcone(layer.nom));
 }
 
 /**

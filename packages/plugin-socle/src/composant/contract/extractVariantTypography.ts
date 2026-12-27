@@ -260,6 +260,34 @@ const SURCHARGES_SEMANTIQUES = [
   { type: 'SEMANTIC_WEIGHT', libelle: 'font weight', ajout: 'du gras' },
 ] as const;
 
+/** Les types de surcharge sémantique que portent les plages d'un texte. */
+const typesSemantiques = (textNode: CalqueTexte): Set<unknown> => new Set(valeursParPlage(textNode, 'textStyleOverrides').flatMap((surcharges) =>
+  (Array.isArray(surcharges) ? surcharges : []).map((surcharge) => surcharge?.type)));
+
+/** `style` : le style de texte n'est plus appliqué. `reglage` : le libellé Figma d'un réglage changé sous le même style. */
+export type RetoucheDuTexte = 'style' | { reglage: string };
+
+/**
+ * Ce qu'un composant a retouché à la main sur un texte d'une dépendance, face au même calque du maître de celle-ci. `style` : le maître
+ * applique un style de texte unique et l'occurrence n'en a plus, car Figma détache le style dès qu'une taille, une police, un interligne ou un
+ * espacement change. Sinon, chaque réglage de `PROPRIETES_LITTERALES` et chaque gras ou italique ajouté sous le même style. Un maître sans
+ * style unique a son propre constat dans le composant qui le possède. Un autre style de texte appliqué garde ses tokens : ce n'est pas une
+ * retouche.
+ */
+export function retouchesDuTexte(noeud: SceneNode, contrepartie: SceneNode): RetoucheDuTexte[] {
+  if (!estUnCalqueTexte(noeud) || !estUnCalqueTexte(contrepartie)) return [];
+  const attendu = champDuNoeud<unknown>(contrepartie, 'textStyleId');
+  if (typeof attendu !== 'string' || attendu === '') return [];
+  const pose = champDuNoeud<unknown>(noeud, 'textStyleId');
+  if (typeof pose !== 'string' || pose === '') return ['style'];
+  if (pose !== attendu) return [];
+  const [types, typesAttendus] = [typesSemantiques(noeud), typesSemantiques(contrepartie)];
+  return [
+    ...PROPRIETES_LITTERALES.filter(({ propriete }) => champDuNoeud<unknown>(noeud, propriete) !== champDuNoeud<unknown>(contrepartie, propriete)),
+    ...SURCHARGES_SEMANTIQUES.filter(({ type }) => types.has(type) && !typesAttendus.has(type)),
+  ].map(({ libelle }) => ({ reglage: libelle }));
+}
+
 /**
  * Avertit quand le calque s'écarte de son style sans le détacher.
  *
@@ -289,8 +317,7 @@ function signalerSurcharges(textNode: CalqueTexte, style: TextStyle, warnings: s
     });
   }
 
-  const types = new Set(valeursParPlage(textNode, 'textStyleOverrides').flatMap((surcharges) =>
-    (Array.isArray(surcharges) ? surcharges : []).map((surcharge) => surcharge?.type)));
+  const types = typesSemantiques(textNode);
   for (const { type, libelle, ajout } of SURCHARGES_SEMANTIQUES) {
     if (!types.has(type)) continue;
     pousserLocalise(warnings, 'Layer', textNode, {

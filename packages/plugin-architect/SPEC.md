@@ -318,7 +318,8 @@ lue dans `peinturesDInstance`. Le type du calque interne fixe le scope admis.
 Le mode se lit sur l'instance. La correction vise le calque interne et garde
 l'instance dans `aRelire.occurrence` et le variant hôte dans `aRelire.proprietaire`.
 L'écriture refuse un calque qui a quitté cet emplacement. C29 juge les tailles
-internes sans liaison citées par les surcharges dans `LayerLu.taillesDInstance`.
+internes sans liaison citées par les surcharges dans `LayerLu.taillesDInstance`,
+sans celles d'un texte : le moteur dit le texte qui a perdu son style.
 Le relevé garde l'identifiant, le nom, le type et le dessin du calque avec chaque
 champ et sa valeur. Un champ absent reste non lu. Les gardes du calque hôte
 écartent zéro, l'épaisseur sans contour visible et le rayon sans effet.

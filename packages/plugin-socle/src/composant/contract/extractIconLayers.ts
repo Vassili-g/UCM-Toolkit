@@ -21,6 +21,7 @@ import type { VariantLayoutNodes } from './layoutNodes';
 import { BINDING_PATTERNS, resolveField } from './nodeBindings';
 import { normalizePropKey, normalizePropValue } from './parsers';
 import { champDuNoeud, maitreDansLIndex } from './porteeDAnalyse';
+import { nomDIcone } from '@ucm-kit/core/referentiel';
 import { assignSlots, iconSlotsByLayer, isIconLayer } from './slotNames';
 
 /** Ce que la matrice complète apprend sur un nom de calque graphique. */
@@ -137,7 +138,7 @@ export async function extractIconLayers(
     const occurrences = new Map<string, number>();
     const glyphesDeLEntree = new Map<string, string | null>();
     for (const node of layers) {
-      const nom = champDuNoeud<string>(node, 'name');
+      const nom = nomDIcone(champDuNoeud<string>(node, 'name'));
       occurrences.set(nom, (occurrences.get(nom) ?? 0) + 1);
       const summary = summaries.get(nom) ?? newAccumulator();
       summaries.set(nom, summary);

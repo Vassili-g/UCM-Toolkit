@@ -28,6 +28,8 @@ import {
 import { paintSiteRole, roleKind } from './semantics';
 import { isIconLayer } from './slotNames';
 import { estUnCalqueTexte } from './textRendering';
+import { retouchesDuTexte } from './extractVariantTypography';
+import type { RetoucheDuTexte } from './extractVariantTypography';
 import { opacitesDesVariables, sansLOpaciteDeLaVariable } from './opacitesDesVariables';
 import type { StrokeAlignment, StrokeWidth } from '@ucm-kit/core/format';
 import { calqueDansSaVariante, estUneRacineDeVariant, phraseDe, pointDe, pousserLocalise, pousserNote, pousserPourLesVariants, sujet, sujetDuChamp, sujetSansNode } from './localisation';
@@ -722,8 +724,25 @@ export async function* correspondancesDeLaDependance<N extends { readonly id: st
   }
 }
 
+/** Une retouche de texte se dit sur le calque lui-même, dans le canal que l'Exporter et Architect lisent : le designer y rétablit le style. */
+function signalerLaRetouche(noeud: SceneNode, dependance: string, retouche: RetoucheDuTexte, warnings: string[]): void {
+  pousserLocalise(warnings, 'Layer', noeud, retouche === 'style' ? {
+    famille: 'styles',
+    manque: `son style de texte a été retiré dans le composant référencé « ${dependance} ».`,
+    impact: `Le développeur rendra ce texte avec son style de texte d’origine.`,
+    action: `Rétablissez le style de texte du composant principal, puis réexportez.`,
+  } : {
+    famille: 'styles',
+    champ: retouche.reglage,
+    manque: `ce réglage a été modifié dans le composant référencé « ${dependance} ».`,
+    impact: `Le développeur rendra ce texte avec son réglage d’origine.`,
+    action: `Rétablissez le réglage du composant principal, puis réexportez.`,
+  });
+}
+
 /**
- * Les couleurs qu'un composant pose dans les dépendances qu'il contient (forme 15.0, §2.8, D3 ; F19, F20).
+ * Les couleurs qu'un composant pose dans les dépendances qu'il contient (forme 15.0, §2.8, D3 ; F19, F20), et les textes de ces
+ * dépendances dont il a retouché la typographie à la main (`retouchesDuTexte`).
  *
  * Chaque calque d'une instance de dépendance se compare à sa contrepartie (`correspondancesDeLaDependance`) : un glyphe échangé se
  * compare au maître de son nouveau composant, et sa couleur propre n'est pas une couleur posée. Quand chaque liaison du calque est celle que le
@@ -778,6 +797,7 @@ export async function couleursDesDependances(
     const maitre = await maitreDansLIndex(dependance, maitres);
     if (!maitre) continue;
     for await (const { noeud, contrepartie, origine } of correspondancesDeLaDependance(dependance, maitre, lecteurs)) {
+      for (const retouche of retouchesDuTexte(noeud, contrepartie)) signalerLaRetouche(noeud, nom, retouche, warnings);
       for (const champ of BOUND_FIELDS) {
         const posee = await lirePeintures(noeud, champ);
         let attendue = await lirePeintures(contrepartie, champ);

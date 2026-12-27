@@ -1120,7 +1120,7 @@ Chaque tag remplit un champ :
   aussi publiée, avec un warning qui demande d'accorder les deux règles.
 - `@icons` → politique d'icône dans `icons` :
   - **Déclaration**, la variante de règle contient un calque texte `icon`
-    (nom exact du calque graphique du composant), plus les calques
+    (nom du calque graphique du composant), plus les calques
     `modifiable`, `OR`, `strict`, `size-modifiable`, `size-OR` et `size-strict`.
     Les calques `OR` et `size-OR` servent au dessin et ne sont pas lus ;
   - **Politique**, exactement un des calques `modifiable` / `strict` doit
@@ -1136,8 +1136,9 @@ Chaque tag remplit un champ :
     propriété. Une icône sans prop exposée ne retire rien. Les règles de la
     pièce et celles que l'hôte lui prête suivent le même retrait avant la
     remontée des props chez l'exposant ;
-  - **Rapprochement**, uniquement par égalité exacte de nom avec un calque
-    graphique de l'un des variants ; aucun rôle de position n'est deviné. Les
+  - **Rapprochement**, uniquement par égalité de nom avec un calque
+    graphique de l'un des variants, sans les espaces du début et de la fin des
+    deux noms ; aucun rôle de position n'est deviné. Les
     occurrences répétées d'un même calque à travers la matrice sont résumées,
     tandis que plusieurs occurrences dans un même variant ou des liaisons de
     visibilité contradictoires produisent un warning ;
@@ -1410,7 +1411,9 @@ d'une dépendance, et ce que `overrides` publie n'en est pas :
 opposition à ce que le composant fournit, et un texte que le parent a saisi dans
 une dépendance n'est écrit nulle part ailleurs. Deux champs seulement sont
 retenus, `characters` et `visible` ; toute autre surcharge décrit du rendu et
-signale plutôt un manque du contrat normatif de la dépendance. Une surcharge de
+signale plutôt un manque du contrat normatif de la dépendance. Un texte dont le
+parent a retiré le style de texte reçoit donc une perte dans
+`meta.diagnostics`, et le contrat ne porte pas sa typographie. Une surcharge de
 peinture y est particulièrement trompeuse : remplacer une icône fait rapporter
 par Figma les `fills` des `Vector` du nouveau tracé, et rien ne distingue ce
 relevé d'une couleur posée à la main. `swaps` est le seul champ qui décrive ce

@@ -188,3 +188,32 @@ test('une cible non publiée : `reference: null` garde `$value` sans alias, une 
   assert.equal(catalogue.variables.some((v) => v.cle === sansOpacite.opacite.alias), false);
   assert.deepEqual([bilan.aliasTotal, bilan.aliasResolus, bilan.aliasNonResolus], [2, 1, 1]);
 });
+
+const feuilleDAxe = (axe: string, valeurs: Record<string, unknown>) => ({
+  $type: 'number', $value: Object.values(valeurs)[0], $extensions: { 'com.ucm.axis': axe, 'com.ucm.modes': valeurs },
+});
+
+test('deux axes sous le même premier segment (`Color/Brand`, `Color/Neutral`) donnent deux collections avec toutes leurs valeurs', () => {
+  const { catalogue, bilan } = catalogueDepuisTokens({
+    $extensions: { 'com.ucm.axes': { 'color.brand': { modes: ['acme', 'zen'], default: 'acme' }, 'color.neutral': { modes: ['clair', 'sombre'], default: 'clair' } } },
+    color: {
+      brand: { bg: feuilleDAxe('color.brand', { acme: 1, zen: '{color.neutral.n}' }) },
+      neutral: { n: feuilleDAxe('color.neutral', { clair: 3, sombre: '{color.neutral.absent}' }) },
+    },
+  });
+  assert.deepEqual(catalogue.collections.map((c) => [c.cle, c.modes.map((m) => m.nom)]), [['color.brand', ['acme', 'zen']], ['color.neutral', ['clair', 'sombre']]]);
+  assert.deepEqual(catalogue.variables.map((v) => [v.cle, v.collection, v.valeurs]), [
+    ['color.brand|bg', 'color.brand', { acme: { valeur: 1 }, zen: { alias: 'color.neutral|n' } }],
+    ['color.neutral|n', 'color.neutral', { clair: { valeur: 3 }, sombre: { alias: 'color.neutral|absent' } }],
+  ]);
+  assert.deepEqual([bilan.collections, bilan.modesHorsAxe, bilan.aliasNonResolus], [2, 0, 1]);
+});
+
+test('un axe imbriqué sous une collection qui a le sien garde ses modes, et le reste de la racine garde les siens', () => {
+  const { catalogue, bilan } = catalogueDepuisTokens({
+    $extensions: { 'com.ucm.axes': { color: { modes: ['a', 'b'], default: 'a' }, 'color.brand': { modes: ['c', 'd'], default: 'c' } } },
+    color: { x: feuilleDAxe('color', { a: 1, b: 2 }), brand: { y: feuilleDAxe('color.brand', { c: 3, d: 4 }) } },
+  });
+  assert.deepEqual(catalogue.variables.map((v) => [v.cle, Object.keys(v.valeurs ?? {})]), [['color|x', ['a', 'b']], ['color.brand|y', ['c', 'd']]]);
+  assert.equal(bilan.modesHorsAxe, 0);
+});

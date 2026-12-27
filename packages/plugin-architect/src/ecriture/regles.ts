@@ -30,7 +30,7 @@
  */
 import { lireLesReglesDUsage } from './configuration';
 import type { Correction } from '@ucm-kit/core/controles';
-import { CALQUES_DU_KIT_DE_REGLES, TAGS_DES_REGLES, nomCompacte, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
+import { CALQUES_DU_KIT_DE_REGLES, TAGS_DES_REGLES, nomCompacte, nomDIcone, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import { conteneurSansAttendre, extractRules, orphelinsDeLaPage } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
@@ -224,7 +224,7 @@ export async function ecrireLesRegles(
         validerLeChoix();
         const nature = correction.cible.champ === 'taille' ? 'taille' : 'icone';
         const reponse = correction.apres.valeur === 'strict' ? 'strict' : 'modifiable';
-        const trouver = (): InstanceNode[] => reglesIconesDuBloc(conteneur).filter((r) => textOfLayer(r, CALQUES_DU_KIT_DE_REGLES.icone) === correction.apres.cle);
+        const trouver = (): InstanceNode[] => reglesIconesDuBloc(conteneur).filter((r) => nomDIcone(textOfLayer(r, CALQUES_DU_KIT_DE_REGLES.icone)) === nomDIcone(correction.apres.cle ?? ''));
         const cle = `${composant.id}:${correction.apres.cle}`;
         const candidates = trouver();
         const regle = candidates[0];
