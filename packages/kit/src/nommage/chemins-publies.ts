@@ -84,10 +84,15 @@ export function inventairePublie(inventaire: Inventaire, cle: (entree: EntreeInv
 }
 
 /** Deux chemins en conflit : égaux, l'un est le groupe de l'autre, ou ils donnent la même variable CSS. Un chemin vide ne se publie pas. */
-const enConflit = (a: string, b: string): boolean => a !== '' && b !== '' && (a === b || a.startsWith(`${b}.`) || b.startsWith(`${a}.`) || tokenCssVariable(a) === tokenCssVariable(b));
+const enConflit = (a: string, b: string): boolean => perdUnToken(a, b) || (a !== '' && b !== '' && tokenCssVariable(a) === tokenCssVariable(b));
+/** Deux chemins qui ne tiennent pas ensemble dans `tokens.json` : égaux, ou l'un est le groupe de l'autre. L'export y perd un token. */
+const perdUnToken = (a: string, b: string): boolean => a !== '' && b !== '' && (a === b || a.startsWith(`${b}.`) || b.startsWith(`${a}.`));
 
-/** Deux variables, désignées par leur identifiant dans l'inventaire publié, dont les chemins sont en conflit. L'ordre est sans effet. */
-export type PaireEnConflit = readonly [string, string];
+/**
+ * Deux variables, désignées par leur identifiant dans l'inventaire publié, dont les chemins sont en conflit. L'ordre des deux est sans
+ * effet. `nom-css` marque une paire que seul son nom CSS réunit : elle n'excuse pas un renommage qui ferait perdre un token.
+ */
+export type PaireEnConflit = readonly [string, string, 'nom-css'?];
 const clePaire = (a: string, b: string): string => (a < b ? JSON.stringify([a, b]) : JSON.stringify([b, a]));
 
 /** Un chemin vers ses variables, et chaque groupe d'un chemin vers les variables qu'il contient. */
@@ -145,7 +150,7 @@ const cleDeConflitDAxes = ({ motif, a, b }: ConflitDAxes): string => JSON.string
 export function cheminsEnConflit(inventaire: InventairePublie, renommages: ReadonlyMap<string, string>, dejaEnConflit: readonly PaireEnConflit[] = []): CheminEnConflit[] {
   const nomsDesCollections = new Map(inventaire.collections.map((collection) => [collection.id, collection.nom]));
   const avant = new Map(inventaire.variables.map((variable) => [variable.id, joinTokenPath(nomsDesCollections.get(variable.collection) ?? '', variable.nom)]));
-  const anciennes = new Set(dejaEnConflit.map(([a, b]) => clePaire(a, b)));
+  const anciennes = new Map(dejaEnConflit.map(([a, b, limite]) => [clePaire(a, b), limite]));
   const axesAvant = new Set(axesPrevus(inventaire.collections, (collection) => collection.nom).conflits.map(cleDeConflitDAxes));
   const actifs = new Map(renommages);
   const causes: CheminEnConflit[] = [];
@@ -174,7 +179,8 @@ export function pairesDejaEnConflit(inventaire: InventairePublie, touches: Reado
     for (let point = chemin.indexOf('.'); point !== -1; point = chemin.indexOf('.', point + 1)) autres.push(...(parChemin.get(chemin.slice(0, point)) ?? []));
     for (const autre of autres) {
       if (autre.id === variable.id) continue;
-      paires.set(clePaire(variable.id, autre.id), variable.id < autre.id ? [variable.id, autre.id] : [autre.id, variable.id]);
+      const [a, b] = variable.id < autre.id ? [variable.id, autre.id] : [autre.id, variable.id];
+      paires.set(clePaire(a, b), perdUnToken(chemin, chemins.get(autre.id)!) ? [a, b] : [a, b, 'nom-css']);
     }
   }
   return [...paires.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, paire]) => paire);
@@ -185,7 +191,7 @@ function unTour(
   collections: ReadonlyMap<string, string>,
   avant: ReadonlyMap<string, string>,
   actifs: ReadonlyMap<string, string>,
-  anciennes: ReadonlySet<string>,
+  anciennes: ReadonlyMap<string, 'nom-css' | undefined>,
   axesAvant: ReadonlySet<string>,
 ): CheminEnConflit[] {
   const nomDeCollection = (id: string): string => actifs.get(id) ?? collections.get(id) ?? '';
@@ -202,13 +208,19 @@ function unTour(
   /** Le premier objet dont le chemin entre en conflit avec `chemin` sans que les deux l'aient été avant. */
   const nouveauConflit = (variable: VariablePubliee, chemin: string): { readonly motif: MotifDeChemin; readonly apres: VariablePubliee; readonly autre: VariablePubliee } | undefined => {
     if (chemin === '') return undefined;
-    const nouveau = (autre: VariablePubliee): boolean => autre.id !== variable.id && !enConflit(avant.get(variable.id)!, avant.get(autre.id)!) && (anciennes.size === 0 || !anciennes.has(clePaire(variable.id, autre.id)));
+    // Un simple doublon de nom CSS n'excuse que le même motif : un token perdu de `tokens.json` est un conflit plus grave, donc nouveau.
+    const nouveau = (autre: VariablePubliee, dejaLa = perdUnToken): boolean => {
+      if (autre.id === variable.id || dejaLa(avant.get(variable.id)!, avant.get(autre.id)!)) return false;
+      if (anciennes.size === 0) return true;
+      const cle = clePaire(variable.id, autre.id);
+      return !anciennes.has(cle) || (dejaLa === perdUnToken && anciennes.get(cle) === 'nom-css');
+    };
     for (const autre of parChemin.get(chemin) ?? []) if (nouveau(autre)) return { motif: 'meme-token', apres: variable, autre };
     for (let point = chemin.indexOf('.'); point !== -1; point = chemin.indexOf('.', point + 1)) {
       for (const groupe of parChemin.get(chemin.slice(0, point)) ?? []) if (nouveau(groupe)) return { motif: 'token-et-groupe', apres: groupe, autre: variable };
     }
     for (const contenu of parGroupe.get(chemin) ?? []) if (nouveau(contenu)) return { motif: 'token-et-groupe', apres: variable, autre: contenu };
-    for (const memeNom of parNomCss.get(tokenCssVariable(chemin)) ?? []) if (nouveau(memeNom)) return { motif: 'meme-nom-css', apres: variable, autre: memeNom };
+    for (const memeNom of parNomCss.get(tokenCssVariable(chemin)) ?? []) if (nouveau(memeNom, enConflit)) return { motif: 'meme-nom-css', apres: variable, autre: memeNom };
     return undefined;
   };
 

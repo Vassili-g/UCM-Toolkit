@@ -216,7 +216,7 @@ test('des fills « mixed » sont signalés : le contrat n’en décrit qu’un j
 test('un blend mode et un pointillé sont signalés, leurs valeurs neutres non', () => {
   assert.equal(avertissementsDe(frameParDefaut({ blendMode: 'MULTIPLY' })).length, 1);
   assert.deepEqual(avertissementsDe(frameParDefaut({ blendMode: 'NORMAL' })), []);
-  assert.equal(avertissementsDe(frameParDefaut({ dashPattern: [4, 4] })).length, 1);
+  assert.equal(avertissementsDe(frameParDefaut({ dashPattern: [4, 4], strokes: [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }], strokeWeight: 1 })).length, 1);
 });
 
 test('textAlignHorizontal, textAlignVertical, textCase, textDecoration et textTruncation n’avertissent pas : le contrat les écrit', () => {
@@ -328,6 +328,8 @@ test('deux propriétés du même layer donnent deux messages : deux gestes diff�
   const cumul = frameParDefaut({
     blendMode: 'MULTIPLY',
     dashPattern: [4, 2],
+    strokes: [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }],
+    strokeWeight: 1,
   });
   const avertissements = avertissementsDe(cumul);
   assert.equal(avertissements.length, 2);

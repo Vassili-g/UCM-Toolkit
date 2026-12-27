@@ -43,7 +43,7 @@ test('C1 : un nom CSS déjà partagé avant le renommage ne le bloque pas', () =
   const doc = document(['v1', 'button/bg/hover'], ['v2', 'button/bg hover'], ['v3', 'button/gap']);
   assert.deepEqual(cheminsEnConflit(doc, new Map([['v2', 'button/Bg Hover'], ['v3', 'button/space']])), []);
   const dejaLa = pairesDejaEnConflit(doc, new Set(['v2']));
-  assert.deepEqual(dejaLa, [['v1', 'v2']]);
+  assert.deepEqual(dejaLa, [['v1', 'v2', 'nom-css']]);
   assert.deepEqual(cheminsEnConflit(doc, new Map([['v2', 'button/bg  hover']]), dejaLa), []);
 });
 

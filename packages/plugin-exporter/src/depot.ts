@@ -38,7 +38,7 @@ import { utf8ByteLength } from './base64';
 import { causeDeLErreur } from './connexion';
 import type { CauseConnexion } from './connexion';
 import { dateDeCreation, ErreurDeDescription, ErreurDeForge } from './forges/forge';
-import type { Forge, VersionDeFichier, VersionPubliee } from './forges/forge';
+import type { DemandeOuverte, Forge, VersionDeFichier, VersionPubliee } from './forges/forge';
 import type { ObjetDeRefus } from './messages';
 import {
   REGLAGE_DU_PLUGIN_PAR_DEFAUT, calculerLesSorties, cheminsProduits, estCandidat, reglageEffectif,
@@ -143,6 +143,11 @@ export function exportBranchName(kind: ArtifactKind, date = new Date()): string 
 function prefixeDeBranche(kind: ArtifactKind): string {
   return `ucm-exporter/export-${kind}-`;
 }
+
+const DEBUT_DU_TITRE = 'UCM Exporter: export ';
+
+/** Le titre de la demande qui dépose ce fichier. `exportsEnVol` le relit : il dit quel fichier une demande écrit. */
+const titreDeLExport = (fichier: string): string => `${DEBUT_DU_TITRE}${fichier}`;
 
 /**
  * Où écrire, demandé au repository lui-même.
@@ -533,13 +538,20 @@ const LECTURES_SIMULTANEES = 6;
  * Ils ferment les collisions de contrats et les doublons avant fusion. Un seul
  * appel liste les demandes, puis seules les branches au préfixe d'export sont
  * lues ; un échec de lecture n'est jamais assimilé à une liste vide.
+ *
+ * La demande d'un autre composant part de la base et porte donc les contrats que la base avait : elle ne publie pas celui-ci. Son
+ * titre nomme le fichier qu'elle écrit. Un titre réécrit à la main ne dit rien : un contenu égal à celui de la base passe alors pour hérité.
  */
-async function exportsEnVol(forge: Forge, kind: ArtifactKind, path: string): Promise<ExportEnVol[]> {
+async function exportsEnVol(forge: Forge, kind: ArtifactKind, path: string, base: string | null = null): Promise<ExportEnVol[]> {
   const prefixe = prefixeDeBranche(kind);
-  const demandes = (await forge.demandesOuvertes()).filter(({ branche }) => branche.indexOf(prefixe) === 0);
+  const titreAttendu = kind === 'component' ? titreDeLExport(path.slice(path.lastIndexOf('/') + 1)) : null;
+  const titreDUnExport = ({ titre }: DemandeOuverte): boolean => titre !== undefined && titre.indexOf(DEBUT_DU_TITRE) === 0;
+  const demandes = (await forge.demandesOuvertes()).filter((demande) => demande.branche.indexOf(prefixe) === 0
+    && (titreAttendu === null || !titreDUnExport(demande) || demande.titre === titreAttendu));
   // Les branches se lisent à plusieurs, et les exports gardent l'ordre des demandes : le premier jumeau trouvé est celui qui se cite.
   const { resultats } = await executerAuPlus(demandes, async (demande): Promise<ExportEnVol | null> => {
     const fichier = await forge.lireFichier(path, demande.branche);
+    if (fichier && titreAttendu !== null && !titreDUnExport(demande) && base !== null && sameContent(fichier.contenu, base)) return null;
     return fichier && {
       contenu: fichier.contenu,
       ou: `${forge.termes.demande} d'export ouverte, branche ${demande.branche}`,
@@ -777,7 +789,7 @@ async function lireLeDepotOuLever(
   const layout = await repositoryLayout(forge);
   const path = artifactPath({ ...artifact, content: '', warnings: [] }, layout);
   const surLaBase = await forge.lireFichier(path);
-  const enVol = [...await exportsEnVol(forge, artifact.kind, path)]
+  const enVol = [...await exportsEnVol(forge, artifact.kind, path, surLaBase?.contenu ?? null)]
     .sort((gauche, droite) => dateDeCreation(droite) - dateDeCreation(gauche));
   const historique = artifact.kind === 'tokens' ? await lireHistorique(forge, path) : null;
   const sorties = artifact.kind === 'tokens' ? await lireLesSorties(forge, layout, reglagePlugin) : undefined;
@@ -959,7 +971,7 @@ export async function publishArtifact(
   if (refus) throw new ErreurDeForge(refus);
 
   const branch = exportBranchName(artifact.kind, date);
-  const titre = `UCM Exporter: export ${artifact.filename}`;
+  const titre = titreDeLExport(artifact.filename);
   annoncer?.(TEXTES.tokens.ecritureFichier(artifact.filename));
   const retraits = modifiees.filter(({ etat }) => etat === 'retrait');
   // Avec des sorties à écrire, un `tokens.json` que la base a déjà ne s'écrit pas : la forge n'a rien à y changer.

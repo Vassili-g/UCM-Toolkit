@@ -186,6 +186,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
         base?: { repo?: { full_name?: unknown } | null };
         html_url?: unknown;
         created_at?: unknown;
+        title?: unknown;
       }[]>(
         `/repos/${repository}/pulls?state=open&base=${encodeURIComponent(config.baseBranch)}&per_page=100${page === 1 ? '' : `&page=${page}`}`,
       );
@@ -199,6 +200,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
           branche: pull.head.ref,
           url: typeof pull.html_url === 'string' ? pull.html_url : null,
           creeeLe: typeof pull.created_at === 'string' ? pull.created_at : null,
+          ...(typeof pull.title === 'string' ? { titre: pull.title } : {}),
         })));
       if (ouvertes.length < 100) break;
     }

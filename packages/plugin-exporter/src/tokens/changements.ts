@@ -94,10 +94,11 @@ const LONGUEUR_MAXIMALE_D_UNE_LECTURE = 24;
 /** La valeur d'un token comme la liste la lit : un alias en `@chemin`, un nombre, un mot, une dimension sans `px` ; `undefined` sinon. */
 function lectureDeLaValeur(valeur: unknown): string | undefined {
   const reference = cheminDeReference(valeur);
+  // Un alias garde son chemin entier : deux chemins longs qui commencent pareil se liraient sinon de la même façon.
+  if (reference !== null) return `@${reference}`;
   let lecture: string | undefined;
-  if (reference !== null) lecture = `@${reference}`;
   // Un texte qui commence par « @ » double ce signe : la bande le lirait sinon comme un alias.
-  else if (typeof valeur === 'string' && valeur.startsWith('@')) lecture = `@${valeur}`;
+  if (typeof valeur === 'string' && valeur.startsWith('@')) lecture = `@${valeur}`;
   else if (typeof valeur === 'number' || typeof valeur === 'boolean' || typeof valeur === 'string') lecture = String(valeur);
   else if (valeur !== null && typeof valeur === 'object' && 'value' in valeur && 'unit' in valeur) {
     const { value, unit } = valeur as { value: unknown; unit: unknown };

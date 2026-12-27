@@ -308,7 +308,7 @@ function resultat(execution: Execution, annulable: boolean, erreur: boolean): Re
 const PREFIXE_DE_VARIABLE = 'variable:';
 /** Les paires du journal portent des identifiants Figma ; le contrôle des chemins nomme les variables par `cleDObjet`. */
 const paireDeLInventaire = ([a, b]: PaireEnConflit): PaireEnConflit => [cleDObjet('variable', a), cleDObjet('variable', b)];
-const paireDuJournal = ([a, b]: PaireEnConflit): PaireEnConflit => [a.slice(PREFIXE_DE_VARIABLE.length), b.slice(PREFIXE_DE_VARIABLE.length)];
+const paireDuJournal = ([a, b]: PaireEnConflit): readonly [string, string] => [a.slice(PREFIXE_DE_VARIABLE.length), b.slice(PREFIXE_DE_VARIABLE.length)];
 
 /**
  * Les paires de variables que le document relu avait déjà en conflit de chemin, pour les objets du lot (une collection compte

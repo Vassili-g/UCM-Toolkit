@@ -153,6 +153,7 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
         source_branch?: unknown;
         web_url?: unknown;
         created_at?: unknown;
+        title?: unknown;
         project_id?: unknown;
         source_project_id?: unknown;
       }[]>(
@@ -168,6 +169,7 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
           branche: demande.source_branch as string,
           url: typeof demande.web_url === 'string' ? demande.web_url : null,
           creeeLe: typeof demande.created_at === 'string' ? demande.created_at : null,
+          ...(typeof demande.title === 'string' ? { titre: demande.title } : {}),
         })));
       if (ouvertes.length < 100) break;
     }

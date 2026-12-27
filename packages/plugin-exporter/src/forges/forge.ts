@@ -152,8 +152,8 @@ export async function derniereVersionDuFichier(
 }
 
 /** Une demande ouverte vers la branche de base. `url` manque quand la forge ne l'a pas rendue. */
-/** `creeeLe` : date de création de la demande, en ISO 8601, `null` quand la forge ne la rend pas. */
-export type DemandeOuverte = { branche: string; url: string | null; creeeLe: string | null };
+/** `creeeLe` : date de création de la demande, en ISO 8601, `null` quand la forge ne la rend pas. `titre` : celui de la demande, quand la forge le rend. */
+export type DemandeOuverte = { branche: string; url: string | null; creeeLe: string | null; titre?: string };
 
 export type FichierAEcrire = {
   chemin: string;

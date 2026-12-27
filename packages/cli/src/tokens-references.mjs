@@ -12,7 +12,7 @@
  * Codes : 0 rien à signaler, 1 un cas laissé ou, avec `--verifier`, une
  * référence restante, 2 invocation ou configuration fautive.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, relative, resolve } from "node:path";
 
 import { isTokenReference, referencesDansUnTexte } from "@ucm-kit/core/format";
@@ -265,6 +265,12 @@ export function tokensReferences(arguments_, {
     alerter(`${options.fichiers[rangAbsent]} est introuvable.`);
     return 2;
   }
+  // `src/*` désigne aussi les sous-dossiers : le lot se refuse avant la première écriture, jamais au milieu.
+  const rangDossier = fichiers.findIndex((fichier) => !statSync(fichier).isFile());
+  if (rangDossier !== -1) {
+    alerter(`${options.fichiers[rangDossier]} n'est pas un fichier. Rien n'est écrit : passez seulement des fichiers, par exemple \`src/**/*.css\`.`);
+    return 2;
+  }
 
   // Les conventions d'un sous-dossier ne valent que pour ses fichiers : les autres fichiers du lot se vérifient.
   const conventionsParFichier = conventionsQuiRepondent(racine, fichiers);
@@ -314,10 +320,18 @@ export function tokensReferences(arguments_, {
 
   let aSignaler = 0;
   let remplaceesAuTotal = 0;
+  // Tout le lot se lit avant la première écriture : un fichier illisible ne laisse aucun fichier réécrit.
+  const lus = [];
   for (const [rang, fichier] of fichiers.entries()) {
     if (conventionsParFichier[rang] !== null) continue;
-    const nom = options.fichiers[rang];
-    const original = readFileSync(fichier, "utf8");
+    try {
+      lus.push({ fichier, nom: options.fichiers[rang], original: readFileSync(fichier, "utf8") });
+    } catch {
+      alerter(`${options.fichiers[rang]} est illisible. Rien n'est écrit.`);
+      return 2;
+    }
+  }
+  for (const { fichier, nom, original } of lus) {
     const resultat = traiter(original, index, noms, extname(fichier));
     for (const { ligne, reference, raison } of resultat.laissees) alerter(`${nom}:${ligne} : ${reference} reste en place, ${raison}.`);
     aSignaler += resultat.laissees.length;

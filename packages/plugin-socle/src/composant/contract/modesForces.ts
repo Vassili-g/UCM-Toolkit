@@ -14,7 +14,7 @@
  * La perte se range alors dans `warnings` et `projectionWarnings` de l'analyse : l'interface la montre, et le contrat la publie.
  */
 import type { ResultatInterne } from '../analyse/resultat';
-import { avecArretAuxPieces, getAllNodes, sansLArretDe } from './exportableNodes';
+import { avecArretAuxPieces, getAllNodes, isStaticallyHidden, sansLArretDe } from './exportableNodes';
 import { variantesAtteintes } from './jugementDesCouleurs';
 import { localisationsDe, partiesDe, phraseDe, pointDe, pousserLocalise, sujetSansNode } from './localisation';
 import type { PointACorriger } from './localisation';
@@ -121,7 +121,8 @@ async function collectionsLieesSous(
       const modes = { ...champDuNoeud<Modes | undefined>(noeud, 'resolvedVariableModes'), ...imposes };
       for (const collection of await collectionDe(id, modes)) collections.add(collection);
     }
-    pile.push(...enfantsDe(noeud));
+    // Un sous-arbre toujours masqué n'entre pas dans le contrat : le mode n'y change aucun rendu.
+    pile.push(...enfantsDe(noeud).filter((enfant) => !isStaticallyHidden(enfant)));
   }
   return collections;
 }

@@ -1466,6 +1466,11 @@ modifient le même fichier depuis la même base entrent en conflit à la seconde
 fusion. Une demande venue d'une fourche n'est pas lue : sa branche appartient à
 un autre projet.
 
+La demande d'un autre composant porte les contrats que la base avait à sa création.
+Elle ne compte pas comme une publication de ce composant : le titre d'une demande
+d'export nomme le fichier qu'elle écrit. Quand ce titre a été réécrit à la main, un
+contrat égal à celui de la base passe pour hérité.
+
 **Le corps de la demande a deux zones, et la frontière compte.** L'en-tête dit
 l'identité de ce qui est déposé : le chemin du fichier, puis le numéro de forme
 qu'il porte, le schéma pour un contrat et la version du format de tokens pour

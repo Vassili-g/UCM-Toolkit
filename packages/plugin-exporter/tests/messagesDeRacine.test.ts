@@ -199,7 +199,7 @@ const PROPRIETES_SANS_CHAMP: Array<[string, Record<string, unknown>, {
     action: 'Si ce découpage est nécessaire, signalez cette limite au mainteneur du plugin. '
       + 'Sinon, désactivez les masks concernés, puis réexportez.',
   }],
-  ['dash', { dashPattern: [4, 2] }, {
+  ['dash', { dashPattern: [4, 2], strokes: [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }], strokeWeight: 1 }, {
     titre: 'stroke : le pointillé n’est pas pris en charge.',
     impact: 'Le contrat ne transmettra pas le motif de pointillé de ces strokes.',
     action: 'Si le pointillé est nécessaire, signalez cette limite au mainteneur du plugin. '
