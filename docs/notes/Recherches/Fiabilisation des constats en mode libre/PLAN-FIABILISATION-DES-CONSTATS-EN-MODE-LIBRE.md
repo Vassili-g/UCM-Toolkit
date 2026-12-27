@@ -171,7 +171,7 @@ Mesures L1 à L8 et décisions L-D1 à L-D9 : section « Constats lisibles par u
 - [x] 11.8 (2cac7bd5b) Panneau : catégories et filtre Questions inchangés, règle du fichier en tête de section (L-D9), pied qui dit l'effet. Un test rejoue la réponse jusqu'à l'écriture sur un double de Figma, puis Historique l'annule. Dépend de : 11.2, 11.5, 11.7.
 - [x] 11.9 (2cac7bd5b) Question des dossiers de composants, posée une fois par fichier et modifiable dans la Configuration. Sans réponse, aucune carte de composant. Dépend de : 11.1.
 - [x] 11.10 (2cac7bd5b) Même réponse pour les cartes dans le même cas (L-D5). Choix d'une variable depuis la carte quand aucune correction n'est exacte, sans variable proposée d'avance. Dépend de : 11.8.
-- [ ] 11.11 Rejeu du rapport, suites, versions, publication, `npm run build:plugin -- architect`. Dépend de : 11.2, 11.6, 11.8, 11.9, 11.10.
+- [x] 11.11 (2cac7bd5b) Rejeu du rapport, suites, versions, publication, `npm run build:plugin -- architect`. Dépend de : 11.2, 11.6, 11.8, 11.9, 11.10.
 - [ ] 11.12 (mainteneur) Recette dans Figma sur la library de référence. Dépend de : 11.11.
 - [x] 11.13 (2cac7bd5b) Audit continu : l'unité `constats-d-alias-lisibles`, de niveau 1, avec la lentille `parcours` (`scripts/audit-continu/carte-definition.mjs`).
 - [ ] 11.14 Premier passage de l'audit continu sur cette unité, et correction des constats confirmés. L'audit lit `main`. Dépend de : 11.11.
