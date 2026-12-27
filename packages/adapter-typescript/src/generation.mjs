@@ -120,6 +120,11 @@ export function genererTypes(racine = process.cwd(), { dossierSortie = "src/gene
       omis.push({ chemin, raison: "illisible" });
       continue;
     }
+    // Un JSON valide qui n'est pas un objet ne dit pas quel fichier il donnait : il garde les siens.
+    if (contrat === null || typeof contrat !== "object" || Array.isArray(contrat)) {
+      omis.push({ chemin, raison: "illisible" });
+      continue;
+    }
     const resultat = typesDuContrat(contrat);
     if (!resultat) continue;
     const cible = join(sortie, `${resultat.composant}.ts`);

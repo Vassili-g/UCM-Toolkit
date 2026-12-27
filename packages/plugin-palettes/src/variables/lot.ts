@@ -25,7 +25,7 @@ import { cheminCommun, origineDeLaReprise, variableDeLEntree, type OrigineDeLaRe
 import { sansLesVariables, variablesProtegees, type PaletteSuivie, type VariableSuivie } from './suivi';
 
 /** Ce que le plan d'un lot lit du fichier : le relevé, le suivi et les données de nommage, tels que la lecture les rend. */
-export type InventaireDuLot = Pick<VariablesDuFichier, 'collections' | 'variables' | 'suivi' | 'nommage'>;
+export type InventaireDuLot = Pick<VariablesDuFichier, 'collections' | 'variables' | 'suivi' | 'nommage' | 'autres'>;
 
 export interface DemandeDuLot {
   /** Les palettes demandées. Le lot suit l'ordre de la recette, puis celles qu'elle ne porte pas. */
@@ -240,7 +240,7 @@ export function planDuLot(recette: Recette, fichier: InventaireDuLot, demande: D
     const palette = recette.palettes.find((candidate) => candidate.id === id);
     if (!palette) return { palette: id, decision: 'absente' };
     const suivie = etat.suivies[id];
-    const origine = suivie?.liaison === 'reprise' ? origineDeLaReprise(suivie, [...etat.variables.values()]) : null;
+    const origine = suivie?.liaison === 'reprise' ? origineDeLaReprise(suivie, [...etat.variables.values(), ...(fichier.autres ?? []).map((variable) => ({ ...variable, valeurs: {} }))]) : null;
     const nomsOccupes: string[] = [];
     const nomsReserves: NomReserve[] = [];
     // Les noms du plan sont les noms finaux des règles de nommage du fichier, quand il en a ; sinon les noms bruts.
@@ -377,10 +377,14 @@ export function planDuLot(recette: Recette, fichier: InventaireDuLot, demande: D
       const cle = variable.nom.toLowerCase();
       if (variable.collection === collectionId && !dansLaCollection.has(cle)) dansLaCollection.set(cle, variable);
     }
+    // Une variable d'un autre type ne devient pas une couleur : son nom reste pris, même avec le remplacement confirmé.
+    const dUnAutreType = new Map((fichier.autres ?? []).filter((variable) => variable.collection === collectionId).map((variable) => [variable.nom.toLowerCase(), variable]));
     const protegees = variablesProtegees({ palettes: etat.suivies }, new Set(recette.palettes.map((palette) => palette.id)), id);
     const remplacements: { id: string; de: string; vers: string }[] = [];
     let refus: { nom: string; occupant: OccupantDuNom } | undefined;
     for (const nom of sansVariable) {
+      const autre = dUnAutreType.get(nom.toLowerCase());
+      if (autre) refus ??= { nom, occupant: { par: 'tiers', id: autre.id, nom: autre.nom } };
       const occupante = dansLaCollection.get(nom.toLowerCase());
       if (!occupante) continue;
       const duLot = etat.appartenance.get(occupante.id);
@@ -494,6 +498,7 @@ export function planDuLot(recette: Recette, fichier: InventaireDuLot, demande: D
     inventaireApres: {
       collections: [...etat.collections.values()].map((collection) => ({ id: collection.id, nom: collection.nom, modes: collection.modes, variables: collection.variables })),
       variables: [...etat.variables.values()],
+      ...(fichier.autres ? { autres: fichier.autres } : {}),
       suivi: { ...fichier.suivi, palettes: etat.suivies },
       ...(etat.donnees ? { nommage: etat.donnees } : {}),
     },

@@ -14,7 +14,7 @@ import { memeNomFigma } from './noms';
 import type { Destination } from './destination';
 import { nommeurDuFichier } from './nommeur';
 import { nommerLePlan, planDesVariables, type Nommer } from './plan';
-import type { VariableLue } from './releve';
+import type { ReleveDesVariables } from './releve';
 import type { PaletteSuivie, VariableSuivie } from './suivi';
 
 export interface ConversionDeLaReprise {
@@ -40,7 +40,7 @@ export function conversionDeLaReprise(
   palette: Palette,
   suivie: PaletteSuivie,
   destination: Destination,
-  variables: readonly VariableLue[],
+  { variables, autres = [] }: Pick<ReleveDesVariables, 'variables' | 'autres'>,
   nommer?: Nommer,
 ): ConversionDeLaReprise {
   const deuxIntensites = !intensitesDe(palette).includes('unique');
@@ -70,7 +70,7 @@ export function conversionDeLaReprise(
     if (lue && !memeNomFigma(lue.nom, entree.nom) && !aRenommer.has(lue.id)) aRenommer.set(lue.id, { id: lue.id, de: lue.nom, vers: entree.nom });
   }
   const propres = new Set(Object.values(cles).map((variable) => variable.id));
-  const prises = new Set(variables.filter((variable) => variable.collection === suivie.collection && !propres.has(variable.id)).map((variable) => variable.nom.toLowerCase()));
+  const prises = new Set([...variables, ...autres].filter((variable) => variable.collection === suivie.collection && !propres.has(variable.id)).map((variable) => variable.nom.toLowerCase()));
   const occupe = [...aRenommer.values()].find(({ vers }) => prises.has(vers.toLowerCase()))?.vers ?? null;
   return { suivie: { ...base, groupe: destination.groupe }, enPlace: true, aRenommer: [...aRenommer.values()], occupe };
 }
@@ -84,8 +84,8 @@ export function annonceDeLaConversion(
   recette: Recette,
   palette: Palette,
   suivie: PaletteSuivie,
-  fichier: Pick<VariablesDuFichier, 'nommage' | 'suivi' | 'variables'>,
+  fichier: Pick<VariablesDuFichier, 'nommage' | 'suivi' | 'variables' | 'autres'>,
 ): ConversionDeLaReprise {
   const nommer = nommeurDuFichier(fichier)?.pour({ id: suivie.collection });
-  return conversionDeLaReprise(recette, palette, suivie, fichier.suivi.destination, fichier.variables, nommer);
+  return conversionDeLaReprise(recette, palette, suivie, fichier.suivi.destination, fichier, nommer);
 }

@@ -16,7 +16,7 @@ import { estCleDesReglesDeNommage, lireReglesDeNommage } from '@ucm-kit/core/pro
 
 import type { ProfilDuDocument } from './lecture';
 import { SANS_BIBLIOTHEQUE, palettesDeLaCollection, type Bibliotheques, type CollectionDeBibliotheque, type VariableDeBibliotheque } from './variables/bibliotheques';
-import { RELEVE_VIDE, hexaLu, type CollectionLue, type ReleveDesVariables, type VariableLue } from './variables/releve';
+import { RELEVE_VIDE, hexaLu, type CollectionLue, type ReleveDesVariables, type VariableDUnAutreType, type VariableLue } from './variables/releve';
 import { CLE_ARCHITECTURE_DU_FICHIER, CLES_PARTAGEES_DE_PALETTES, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import type { InventaireDuLot } from './variables/lot';
 import type { DonneesDeNommage, VariableNommee } from './variables/nommeur';
@@ -159,10 +159,18 @@ async function lireLesObjets(figma: FigmaDesVariables): Promise<{ collections: V
   return { collections, variables };
 }
 
-const releveDe = (collections: readonly VariableCollection[], variables: readonly Variable[], profil: ProfilDuDocument): ReleveDesVariables => ({
-  collections: collections.map(collectionLue),
-  variables: variables.filter((variable) => variable.resolvedType === 'COLOR').map((variable) => variableLue(variable, profil)),
-});
+/** Les variables qui ne sont pas des couleurs : le contrôle des noms pris les compte aussi. */
+export const variablesDUnAutreType = (variables: readonly Variable[]): VariableDUnAutreType[] => variables
+  .filter((variable) => variable.resolvedType !== 'COLOR').map((variable) => ({ id: variable.id, nom: variable.name, collection: variable.variableCollectionId }));
+
+function releveDe(collections: readonly VariableCollection[], variables: readonly Variable[], profil: ProfilDuDocument): ReleveDesVariables {
+  const autres = variablesDUnAutreType(variables);
+  return {
+    collections: collections.map(collectionLue),
+    variables: variables.filter((variable) => variable.resolvedType === 'COLOR').map((variable) => variableLue(variable, profil)),
+    ...(autres.length > 0 ? { autres } : {}),
+  };
+}
 
 /** Le relevé du fichier : ses collections locales et ses variables locales de couleur, lues ensemble. */
 export async function lireLesVariables(figma: FigmaDesVariables, profil: ProfilDuDocument): Promise<ReleveDesVariables> {

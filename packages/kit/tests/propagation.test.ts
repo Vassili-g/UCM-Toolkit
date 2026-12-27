@@ -115,6 +115,15 @@ test('deux layers homonymes dans le variant visé donnent une question qui les n
   assert.equal(constat.faits.homonymes, 2);
 });
 
+for (const [cas, homonyme] of [
+  ['déjà liés', (id: string) => layer(id, 'container', null, { cle: 'k-error', nom: NOMS.errorOutlined })],
+  ['sans la peinture du modèle', (id: string) => ({ ...layer(id, 'container', null), peintures: [] })],
+] as const) {
+  test(`deux homonymes du variant visé ${cas} ne donnent aucune question (Q-F3-7)`, () => {
+    assert.deepEqual(proposerLaPropagation(releve([MODELE, VISE([homonyme('v-1'), homonyme('v-2')])]), CATALOGUE, 'm'), []);
+  });
+}
+
 test('la question des homonymes nomme leur parent dans le variant visé', () => {
   const modele = variant('m', { Severity: 'info', Variant: 'standard' }, [
     layer('m-0', 'racine', null), layer('m-parent', 'contenu', 'm-0'),

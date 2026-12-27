@@ -289,3 +289,41 @@ test("ucm tokens references garde l'expression régulière /\"{a.b}\"/", () => {
     rmSync(racine, { recursive: true, force: true });
   }
 });
+
+for (const [extension, signe] of [["scss", "$"], ["less", "@"]]) {
+  test(`${extension} : la valeur d'une variable se remplace à la racine, dans un bloc et en argument nommé`, () => {
+    const source = `// ${signe}note: {a.b};\n${signe}gap: {a.b};\n.x { ${signe}local: "{a.c}"; margin: {a.b}; }\n@include boite(${signe}marge: {a.b}, ${signe}bord: {a.c});\na:hover { top: 0 }\n`;
+    const verifie = lancer({ [`a.${extension}`]: source }, ["--verifier", `a.${extension}`]);
+    assert.equal(verifie.code, 1);
+    for (const ligne of [2, 3, 4]) assert.match(verifie.erreur, new RegExp(`a\\.${extension}:${ligne}`));
+    const { code, relus, erreur } = lancer({ [`a.${extension}`]: source }, [`a.${extension}`]);
+    assert.equal(code, 0, erreur);
+    assert.equal(relus[`a.${extension}`], source.replace(`${signe}gap: {a.b}`, `${signe}gap: var(--a-b)`).replace('"{a.c}"', "var(--a-c)").replace("margin: {a.b}", "margin: var(--a-b)")
+      .replace(`${signe}marge: {a.b}`, `${signe}marge: var(--a-b)`).replace(`${signe}bord: {a.c}`, `${signe}bord: var(--a-c)`));
+  });
+}
+
+test("une référence hors de la valeur d'une déclaration reste en place et se nomme", () => {
+  const source = '.x { @include boite({a.b}); }\n@include texte("{a.c}");\n';
+  const { code, relus, erreur } = lancer({ "a.scss": source }, ["a.scss"]);
+  assert.equal(code, 1);
+  assert.equal(relus["a.scss"], source);
+  assert.match(erreur, /a\.scss:1.*\{a\.b\} reste en place, hors de la valeur d'une déclaration/);
+  assert.match(erreur, /a\.scss:2.*\{a\.c\} reste en place/);
+});
+
+test("une accolade qui ouvre un bloc ou une interpolation n'est pas une référence", () => {
+  const source = '.#{a.b} { top: 0 }\n.x{b.absente}\n';
+  const { code, relus, erreur } = lancer({ "a.scss": source }, ["a.scss"]);
+  assert.equal(code, 0, erreur);
+  assert.equal(relus["a.scss"], source);
+});
+
+test("un dégradé en losange ne conseille pas de citer un champ", () => {
+  const tokens = stylesDeVersion4();
+  tokens.styles.gradient = { losange: { $type: "gradient", $value: [{ color: "#ffffff", position: 0 }, { color: "#000000", position: 1 }], $extensions: { "com.ucm.figmaStyle": { gradientType: "GRADIENT_DIAMOND" } } } };
+  const { code, erreur } = lancer({ "a.ts": 'const g = "{styles.gradient.losange}";' }, ["a.ts"], { tokens });
+  assert.equal(code, 1);
+  assert.match(erreur, /\{styles\.gradient\.losange\} reste en place, la feuille de tokens n'écrit aucune propriété pour ce style/);
+  assert.doesNotMatch(erreur, /citez/);
+});

@@ -221,7 +221,7 @@ export function suiviDeLaRepriseGroupee(groupee: PaletteGroupee): PaletteSuivie 
 export interface OrigineDeLaReprise {
   /** Le chemin commun des variables d'origine à la reprise, sans leur nuance : celui que le suivi garde, sinon celui de leurs noms. */
   readonly chemin: string;
-  /** Les variables de couleur de la collection, par nom en minuscules : un nom pris l'est sans casse, comme à l'écriture d'une destination. */
+  /** Les variables de la collection, de tous types, par nom en minuscules : un nom pris l'est sans casse, comme à l'écriture d'une destination. */
   readonly parNom: ReadonlyMap<string, VariableLue>;
   /** Les variables que le suivi de la palette désigne et que le fichier porte encore, par identifiant. */
   readonly suivies: ReadonlyMap<string, VariableLue>;

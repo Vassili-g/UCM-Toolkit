@@ -54,7 +54,11 @@ export interface VariableLue {
 export interface ReleveDesVariables {
   readonly collections: readonly CollectionLue[];
   readonly variables: readonly VariableLue[];
+  /** Les variables locales qui ne sont pas des couleurs : Figma refuse leur nom à une couleur de la même collection. Absent sans aucune. */
+  readonly autres?: readonly VariableDUnAutreType[];
 }
+
+export type VariableDUnAutreType = Pick<VariableLue, 'id' | 'nom' | 'collection'>;
 
 export const RELEVE_VIDE: ReleveDesVariables = { collections: [], variables: [] };
 

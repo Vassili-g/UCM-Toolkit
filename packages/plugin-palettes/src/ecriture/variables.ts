@@ -22,7 +22,7 @@ import { CLES_PARTAGEES_DE_PALETTES, COUCHES_SANS_PALETTES, SEUIL_DE_PALETTE, co
 
 import { CLE_RECETTE, ESPACE_PARTAGE, empreinteDuTexte, lireEtat } from '../lecture';
 import { ajouter, nomDeLaReprise, nouvellePalette, reprendreDuFichier } from '../edition';
-import { collectionLue, inventaireLu, lireLeSuiviRange, lireLesDonneesDeNommage, variableLue, variablesDeLaBibliotheque, type FigmaDesBibliotheques } from '../lectureDesVariables';
+import { collectionLue, inventaireLu, lireLeSuiviRange, lireLesDonneesDeNommage, variableLue, variablesDUnAutreType, variablesDeLaBibliotheque, type FigmaDesBibliotheques } from '../lectureDesVariables';
 import { variablesDeLaRampe } from '../variables/bibliotheques';
 import { memeNomFigma } from '../variables/noms';
 import { conversionDeLaReprise } from '../variables/conversion';
@@ -582,7 +582,7 @@ export async function convertirLaReprise(figma: FigmaDesVariablesEcrites, demand
     // Les variables prennent les noms que l'écriture leur donnerait : ceux des règles de nommage du fichier, quand il en a.
     const donnees = lireLesDonneesDeNommage(figma.root, collections, toutes);
     const nommer = (donnees ? creerNommeur(donnees) : undefined)?.pour({ id: suivie.collection });
-    const conversion = conversionDeLaReprise(recette, palette, suivie, rangee.destination, locales.map((variable) => variableLue(variable, profil)), nommer);
+    const conversion = conversionDeLaReprise(recette, palette, suivie, rangee.destination, { variables: locales.map((variable) => variableLue(variable, profil)), autres: variablesDUnAutreType(toutes) }, nommer);
     if (conversion.occupe !== null) return { issue: 'nom-pris', nom: conversion.occupe };
 
     const palettes: { [id: string]: PaletteSuivie } = { ...rangee.palettes };

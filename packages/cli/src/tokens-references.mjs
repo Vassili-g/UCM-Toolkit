@@ -152,13 +152,18 @@ function lecteurDeLignes(texte) {
   };
 }
 
-/** Les références des valeurs de déclaration, hors commentaires et sélecteurs. */
-function referencesDeFeuille(texte, commentairesDeLigne) {
+/** Le nom d'une variable `.scss` ou `.less` juste avant son `:`, à la racine, dans un bloc ou en argument nommé. */
+const VARIABLE_DE_FEUILLE = /(?:^|[;{}(,\s/])[$@][\w-]+\s*$/;
+
+/** Les références hors commentaires. Celle qui n'est pas dans la valeur d'une déclaration porte `horsValeur`. */
+function referencesDeFeuille(texte, scssOuLess) {
   const references = new Map([...texte.matchAll(referencesDansUnTexte())].map((match) => [match.index, match[0]]));
   const trouvees = [];
   let profondeur = 0;
   let parentheses = 0;
   let valeur = false;
+  /** Le rang de la parenthèse qui contient un argument nommé : sa valeur finit avec elle. */
+  let argumentDans = 0;
   let i = 0;
   while (i < texte.length) {
     const c = texte[i];
@@ -167,7 +172,7 @@ function referencesDeFeuille(texte, commentairesDeLigne) {
       i = fin === -1 ? texte.length : fin + 2;
       continue;
     }
-    if (commentairesDeLigne && c === "/" && texte[i + 1] === "/") {
+    if (scssOuLess && c === "/" && texte[i + 1] === "/") {
       const fin = texte.indexOf("\n", i);
       i = fin === -1 ? texte.length : fin;
       continue;
@@ -176,16 +181,23 @@ function referencesDeFeuille(texte, commentairesDeLigne) {
       const debut = i;
       i += 1;
       while (i < texte.length && texte[i] !== c) i += texte[i] === "\\" ? 2 : 1;
-      if (valeur && texte[i] === c) trouvees.push({ debut, fin: i, guillemet: c });
-    } else if (valeur && references.has(i)) {
+      if (texte[i] === c) trouvees.push({ debut, fin: i, guillemet: c, horsValeur: !valeur });
+    } else if (references.has(i) && (valeur || !"#@".includes(texte[i - 1] ?? " "))) {
       const reference = references.get(i);
-      trouvees.push({ debut: i, fin: i + reference.length - 1, guillemet: "" });
+      trouvees.push({ debut: i, fin: i + reference.length - 1, guillemet: "", horsValeur: !valeur });
       i += reference.length;
       continue;
     } else if (c === "(") {
       parentheses += 1;
     } else if (c === ")") {
+      if (argumentDans > 0 && parentheses === argumentDans) {
+        valeur = false;
+        argumentDans = 0;
+      }
       parentheses = Math.max(0, parentheses - 1);
+    } else if (scssOuLess && c === ":" && !valeur && VARIABLE_DE_FEUILLE.test(texte.slice(Math.max(0, i - 200), i))) {
+      valeur = true;
+      argumentDans = parentheses;
     } else if (parentheses === 0) {
       if (c === "{") {
         profondeur += 1;
@@ -220,12 +232,17 @@ function traiter(texte, index, noms, extension) {
   const ligneDe = lecteurDeLignes(texte);
   const feuille = [".css", ".scss", ".less"].includes(extension);
   const candidats = feuille ? referencesDeFeuille(texte, extension !== ".css") : litteraux(texte);
-  for (const { debut, fin, guillemet, argument } of candidats) {
+  for (const { debut, fin, guillemet, argument, horsValeur } of candidats) {
     const chaine = texte.slice(debut + guillemet.length, fin + 1 - guillemet.length);
     const repli = guillemet === "`" ? null : REPLI_D_UNE_VARIABLE.exec(chaine);
     const contenu = repli ? repli[2] : chaine;
     const ligne = ligneDe(debut);
-    if (guillemet === "`") {
+    if (horsValeur) {
+      // Hors d'une valeur, une accolade peut ouvrir un bloc : seul un chemin de tokens.json y est une référence.
+      for (const [reference] of contenu.matchAll(referencesDansUnTexte())) {
+        if (index.has(cheminDeReference(reference))) laissees.push({ ligne, reference, raison: "hors de la valeur d'une déclaration" });
+      }
+    } else if (guillemet === "`") {
       for (const [reference] of contenu.matchAll(referencesDansUnTexte())) {
         laissees.push({ ligne, reference, raison: "dans un gabarit" });
       }
@@ -236,7 +253,9 @@ function traiter(texte, index, noms, extension) {
       } else if (!index.has(chemin)) {
         laissees.push({ ligne, reference: contenu, raison: "absente de tokens.json" });
       } else if (!declareSonNom(chemin, index)) {
-        laissees.push({ ligne, reference: contenu, raison: "sans propriété CSS à ce nom : citez un champ du style, comme sa taille" });
+        laissees.push({ ligne, reference: contenu, raison: index.get(chemin).$type === "typography"
+          ? "sans propriété CSS à ce nom : citez un champ du style, comme sa taille"
+          : "la feuille de tokens n'écrit aucune propriété pour ce style" });
       } else {
         const delimiteur = feuille ? "" : guillemet;
         const valeur = repli ? `${repli[1]}var(${noms.get(chemin)}))` : `var(${noms.get(chemin)})`;

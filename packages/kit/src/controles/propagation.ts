@@ -172,16 +172,20 @@ function constatDeLaPropagation(
   const question = (candidats: readonly VariableDuCatalogue[]): Constat => ({
     ...constat, question: { id: constat.id, candidats: candidats.map(({ cle, nom }) => ({ cle, nom })) },
   });
-  if (Array.isArray(homologue)) return question([]);
-  // La lecture de ce champ a échoué (peinture mixte, refus) : le relevé ne dit pas qu'il est en dur, donc rien ne se propose (P18).
-  if (lectureManquee(releve, homologue.id, liaison.champ)) return undefined;
-  // Une liaison déjà posée, sur le bon token ou sur un autre, n'est pas une peinture nue : la propagation ne la réécrit pas (Q-F3-6).
-  if (homologue.liaisons.some((entree) => !entree.surcharge && memeChamp(entree, { champ: liaison.champ, indice: liaison.indice, plage }))) return undefined;
-  const peinture = liaison.champ === 'fills' || liaison.champ === 'strokes';
-  // Le variant visé n'a pas cette peinture : elle est propre au modèle (Q-F3-7). Celle d'une plage de texte vit dans la plage.
-  if (peinture && !peintureDuLayer(homologue, liaison.champ, liaison.plage !== undefined, liaison.indice)) return undefined;
-  // Une épaisseur ou un rayon qui ne se voit pas dans le variant visé (aucun contour visible) ne reçoit pas la liaison : C93 la retirerait.
-  if (!estUnePieceInterne(releve) && champSansEffet(homologue, liaison.champ, lecturesDesPeintures(releve.lecture.manquees, homologue.id))) return undefined;
+  const recoit = (cible: LayerLu): boolean => {
+    // La lecture de ce champ a échoué (peinture mixte, refus) : le relevé ne dit pas qu'il est en dur, donc rien ne se propose (P18).
+    if (lectureManquee(releve, cible.id, liaison.champ)) return false;
+    // Une liaison déjà posée, sur le bon token ou sur un autre, n'est pas une peinture nue : la propagation ne la réécrit pas (Q-F3-6).
+    if (cible.liaisons.some((entree) => !entree.surcharge && memeChamp(entree, { champ: liaison.champ, indice: liaison.indice, plage }))) return false;
+    const peinture = liaison.champ === 'fills' || liaison.champ === 'strokes';
+    // Le variant visé n'a pas cette peinture : elle est propre au modèle (Q-F3-7). Celle d'une plage de texte vit dans la plage.
+    if (peinture && !peintureDuLayer(cible, liaison.champ, liaison.plage !== undefined, liaison.indice)) return false;
+    // Une épaisseur ou un rayon qui ne se voit pas dans le variant visé (aucun contour visible) ne reçoit pas la liaison : C93 la retirerait.
+    return estUnePieceInterne(releve) || !champSansEffet(cible, liaison.champ, lecturesDesPeintures(releve.lecture.manquees, cible.id));
+  };
+  // Des homonymes ne posent la question que si l'un d'eux au moins recevrait la liaison.
+  if (Array.isArray(homologue)) return homologue.some(recoit) ? question([]) : undefined;
+  if (!recoit(homologue)) return undefined;
   const nom = nomVise(source.nom, token, axes, vise, tokensDuComposant(releve, catalogue));
   const candidats = catalogue.variables.filter((variable) => variable.nom === nom && variable.collection === source.collection && variable.etat === 'presente'
     && !variableRetireeDeLibrary(catalogue.librariesActives, variable));

@@ -373,7 +373,7 @@ test('[VAR-13] « Passer au format du plugin » annonce et donne aux variables r
   figma.root.setSharedPluginData('ucm_palettes', 'variables', texteDuSuivi({ ...suivi, destination: { collection: { id: collection.id }, groupe: 'colors', themes: 'chemin' }, confirmee: true }));
   // L'annonce de l'onglet Création se calcule sur le fichier lu, comme `rendreLaConversion`.
   const lu = await lireLesVariablesDuFichier(api(figma));
-  const annonce = conversionDeLaReprise(recette, palette, lu.suivi.palettes[palette.id], lu.suivi.destination, lu.variables, nommeurDuFichier(lu)?.pour({ id: collection.id }));
+  const annonce = conversionDeLaReprise(recette, palette, lu.suivi.palettes[palette.id], lu.suivi.destination, lu, nommeurDuFichier(lu)?.pour({ id: collection.id }));
   assert.deepEqual(annonce.aRenommer[0] && { de: annonce.aRenommer[0].de, vers: annonce.aRenommer[0].vers }, { de: 'colors/Azur/50', vers: 'Color/Azur/Light/50' });
   const issue = await convertirLaReprise(api(figma), { palette: palette.id, empreinteLue: empreinte(recette) });
   assert.deepEqual(issue, { issue: 'convertie', renommees: 11, enPlace: true });

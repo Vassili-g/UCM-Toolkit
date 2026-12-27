@@ -4,9 +4,10 @@ import test from 'node:test';
 
 import { fnv1a, jsonCanonique, lireHexa, octetsUtf8, recetteParDefaut, type Palette, type Recette } from 'ucm-couleur';
 
-import { ajouter, remplacerPalette, reprendreDuFichier } from '../src/edition';
+import { ajouter, nouvellePalette, remplacerPalette, reprendreDuFichier } from '../src/edition';
 import { convertirLaReprise, ecrireLesVariables, reprendreLaPalette, type FigmaDesVariablesEcrites } from '../src/ecriture/variables';
 import { lireLesVariablesDuFichier, lireLeSuiviRange } from '../src/lectureDesVariables';
+import { annonceDeLaConversion } from '../src/variables/conversion';
 import { palettesDuFichier } from '../src/variables/detection';
 import { tokensDeLaPalette, variablesDesPalettesSupprimees } from '../src/variables/gestion';
 import { planDesVariables } from '../src/variables/plan';
@@ -177,3 +178,44 @@ test('[VAR-13] une conversion dont le suivi ne se range pas rend leur nom aux va
   assert.equal(lireLeSuiviRange(figma.root).palettes[palette.id].liaison, 'reprise');
   assert.equal(figma.journal.filter((ligne) => ligne === 'commitUndo').length, 0);
 });
+
+test('[VAR-13] une variable FLOAT tierce qui porte un nom de la destination refuse la conversion, et l’annonce le dit', async () => {
+  const { figma, collection } = fichierAvecSlate(true);
+  const { recette: reprise, palette: reprisee } = await reprendreEtEcrire(figma);
+  const palette = { ...reprisee, nom: 'Ardoise' };
+  const recette = remplacerPalette(reprise, palette);
+  figma.root.setSharedPluginData('ucm_palettes', 'recette', jsonCanonique(recette));
+  const plan = planDesVariables(recette, palette, lireLeSuiviRange(figma.root).destination);
+  // Une variable du plan autre que la première, pour qu'un renommage précède le conflit.
+  const cible = plan[1];
+  const tierce = figma.variables.createVariable(cible.nom, collection, 'COLOR');
+  Object.defineProperty(tierce, 'resolvedType', { value: 'FLOAT' });
+  assert.equal(tierce.resolvedType, 'FLOAT');
+
+  // L'annonce que l'écran montre.
+  const lu = await lireLesVariablesDuFichier(api(figma));
+  const annonce = annonceDeLaConversion(recette, palette, lu.suivi.palettes[palette.id], lu);
+  const avant = figma.root.getSharedPluginData('ucm_palettes', 'variables');
+  figma.journal.length = 0;
+  const issue = await convertirLaReprise(api(figma), { palette: palette.id, empreinteLue: empreinte(recette) });
+  const renommages = figma.journal.filter((ligne) => /^renommer/.test(ligne));
+
+  assert.deepEqual({ annonce: annonce.occupe, issue }, { annonce: cible.nom, issue: { issue: 'nom-pris', nom: cible.nom } }, `journal : ${renommages.join(' | ')}`);
+  assert.equal(figma.root.getSharedPluginData('ucm_palettes', 'variables'), avant);
+  assert.deepEqual(renommages, []);
+});
+
+for (const remplacer of [false, true]) {
+  test(`[VAR-13] l’écriture d’une palette refuse aussi ce nom avant de créer, remplacement confirmé ${remplacer}`, async () => {
+    const { figma, collection } = fichierAvecSlate(true);
+    const palette = { ...nouvellePalette(VIDE, 'p-000000a2', '#1E6FD9', 1)!, nom: 'Bleu' };
+    const recette = ajouter(VIDE, palette);
+    figma.root.setSharedPluginData('ucm_palettes', 'recette', jsonCanonique(recette));
+    const nom = planDesVariables(recette, palette, lireLeSuiviRange(figma.root).destination)[1].nom;
+    Object.defineProperty(figma.variables.createVariable(nom, collection, 'COLOR'), 'resolvedType', { value: 'FLOAT' });
+    figma.journal.length = 0;
+    const ecrite = await ecrireLesVariables(api(figma), { palettes: [palette.id], empreinteLue: empreinte(recette), remettre: [], ...(remplacer ? { remplacer: [palette.id] } : {}) });
+    assert.deepEqual(ecrite.issue === 'ecrites' && ecrite.palettes, [{ palette: palette.id, issue: 'nom-pris', nom }]);
+    assert.deepEqual(figma.journal.filter((ligne) => ligne !== 'lire variables'), []);
+  });
+}
