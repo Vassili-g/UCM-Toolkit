@@ -41,6 +41,7 @@ const library = {
     { source: 'Mise en page', type: null, variables: 12, aCocher: [regle('Mise en page', 'Tailles', null)] },
   ],
   dossiersDesAlias: [{ ...regle('Mode', 'Couleurs'), dossiers: ['atelier', 'boreal'], associations: [{ dossier: 'atelier', mode: 'm1' }, { dossier: 'boreal', mode: 'm2' }] }],
+  dossiersDeComposants: { choisis: [{ collection: 'Mode', dossier: 'clair/pieces' }], proposes: [{ collection: 'Mode', dossier: 'clair/pieces', sousDossiers: 26 }, { collection: 'Mise en page', dossier: 'gabarits', sousDossiers: 17 }] },
   dossiersHorsRegle: [{ source: 'Mise en page', type: null, dossier: 'texte', nombre: 24, ailleurs: 150, ailleursSur: 162 }],
   collectionsDesModes: [
     { cle: 'mode', nom: 'Mode', modes: [{ id: 'm1', nom: 'Atelier' }, { id: 'm2', nom: 'Boreal' }] },

@@ -89,7 +89,7 @@ test('une taille en dur rend trois variables de même valeur puis un repli qui c
   assert.equal(champ.candidates.length, 3);
   assert.equal(champ.suite?.candidates.length, 1);
   assert.equal(champ.suite?.titre, 'Voir 1 autre variable');
-  assert.equal(aplatirLesMorceaux(champ.ligne), 'Taille, 27 px en dur.');
+  assert.equal(aplatirLesMorceaux(champ.ligne), 'Taille : 27 px');
   assert.equal(carte.actions, undefined);
 });
 
@@ -106,7 +106,7 @@ test('un espacement des lettres en pourcentage garde son pourcentage et dit sa m
   const [constat] = constatsDe([style({ taille: 20, espacement: { unite: 'PERCENT', valeur: 5 }, liees: ['fontFamily', 'fontStyle', 'lineHeight', 'fontSize'] })], catalogue([egale('un', 'lettres/un', 1)]));
   const carte = carteDeStyle(constat);
   const [champ] = carte.encart?.forme === 'champs' ? carte.encart.champs : [];
-  assert.equal(aplatirLesMorceaux(champ.ligne), 'Espacement des lettres, 5 % (1 px) en dur.');
+  assert.equal(aplatirLesMorceaux(champ.ligne), 'Espacement des lettres : 5 % (1 px)');
   assert.equal(champ.candidates.length, 1);
 });
 
@@ -115,8 +115,9 @@ test('une ombre dont seule la couleur est en dur rend ce seul champ', () => {
   const [constat] = constatsDe([ombre], catalogue([]));
   const carte = carteDeStyle(constat);
   assert.equal(carte.encart?.forme === 'champs' ? carte.encart.champs.length : 0, 1);
-  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Une propriété de ce style est en dur.');
-  assert.match(texteDeCarte(constat), /Couleur, #24364A en dur/);
+  assert.equal(aplatirLesMorceaux(carte.titre ?? []), 'Ce style a une couleur sans variable');
+  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Aucune variable n’a cette valeur.');
+  assert.match(texteDeCarte(constat), /Couleur : #24364A/);
 });
 
 test('chaque variable de même valeur montre sa collection et ses modes', () => {
@@ -136,8 +137,8 @@ test('en structure UCM la carte dit que la publication sera refusée, en structu
   const libre = constatsDe([style()], catalogue([]), 'libre');
   assert.equal(ucm.length, 1);
   assert.equal(libre.length, 1);
-  assert.equal(aplatirLesMorceaux(carteDeStyle(ucm[0]).consequence ?? []), 'UCM Exporter refusera de publier ce style tant qu’une propriété reste en dur.');
-  assert.equal(aplatirLesMorceaux(carteDeStyle(libre[0]).consequence ?? []), 'UCM Exporter peut publier ce style avec ses valeurs en dur.');
+  assert.equal(aplatirLesMorceaux(carteDeStyle(ucm[0]).consequence ?? []), 'UCM Exporter refusera de publier ce style tant qu’une propriété est sans variable.');
+  assert.equal(aplatirLesMorceaux(carteDeStyle(libre[0]).quoi ?? []), 'Aucune variable n’a cette valeur. UCM Exporter peut publier ce style ainsi.');
 });
 
 test('un style entièrement lié ne rend aucun constat ni aucune carte', () => {

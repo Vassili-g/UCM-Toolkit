@@ -46,19 +46,19 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { ajouterUneException, ajouterUneExceptionDeJeu, constatPorteUneProposition, corrigerLaQuestionDAlias, corrigerLaQuestionDeDossier, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, corrigerLaQuestionDeStyle, estUnEcartGarde, GENRE_HORS_DU_GROUPE, signalerLesContrastes, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition } from '@ucm-kit/core/controles';
-import type { CatalogueDeReference, ChoixDePaire, ChoixDesJeux, Constat, Correction, ExceptionDeJeu, ExceptionDeStyle, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
+import { ajouterUneException, ajouterUneExceptionDeJeu, constatPorteUneProposition, corrigerLaQuestionDAlias, corrigerVersUneVariable, corrigerLaQuestionDeDossier, corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, corrigerLaQuestionDeStyle, estUnEcartGarde, GENRE_HORS_DU_GROUPE, poserLesEffetsDAlias, retirerUneException, retirerUneExceptionDeJeu, sansLaProposition } from '@ucm-kit/core/controles';
+import type { CatalogueDeReference, ChoixDePaire, ChoixDesJeux, Constat, Correction, DossierDeComposants, DossierDeComposantsPropose, ExceptionDeJeu, ExceptionDeStyle, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, architectureDuDocument, jugeeCommeUcm, type VocabulaireDuFichier } from '@ucm-kit/core/referentiel';
 
 import { catalogueDuFichier, fondDeLaPageDuThemeClair } from '../catalogue';
-import { lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDesJeux, rangerLesChoixDePaires } from '../ecriture/configuration';
+import { lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesDossiersDeComposantsRanges, lireLesReglesRangees, rangerLeChoixDesJeux, rangerLesChoixDePaires, rangerLesDossiersDeComposants } from '../ecriture/configuration';
 import { GENRES_GARDES_TELS_QUELS, cleDUnRoleIgnore, ignorerUnConstat, ignorerUnRole, nePlusIgnorer, retablirUnRole, rolesIgnoresDe, separerLesIgnores, type ResultatDIgnorer } from '../ecriture/ignores';
 import { lireLesGardes, lireLesIgnores, lireLesNotesDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { ecrireLaStructure, estUneLiaisonDeStyle, fusionnerLesVariables, type DemandeDeFusion, type ResultatDEcritureDeStructure, type ResultatDeFusion } from '../ecriture/structure';
 import { compterLesAppelsDuPort, idsDesLocales, lireLeVocabulaire, lireLesVariables, mesurerUnePhaseDeTokens, type AppelsDePhase } from '../lecture';
 import { lireLesStylesLocaux, type PortDesStyles } from '../lectureDesStyles';
-import type { DemandeDeStructure, EchecDeLecture, IgnoresDeStructure } from '../messages/structure';
+import type { DemandeDeStructure, DossiersDeComposantsLus, EchecDeLecture, IgnoresDeStructure } from '../messages/structure';
 import { creerControlesDistants, type ControlesDistants } from '../nomenclature/controlesDistants';
 import { constatsDesStylesLus } from '../nomenclature/controlesHorsUcm';
 import { fondClairDeLaRecetteDeFigma } from '../nomenclature/lectureFigma';
@@ -70,7 +70,7 @@ import { portDeLecture } from './lectureDeFigma';
 import { portDuCalculDistant } from './nomenclature';
 
 export const TYPES: readonly DemandeDeStructure['type'][] = [
-  'lire-structure', 'repondre-au-lien', 'appliquer-structure', 'fusionner-variables', 'ignorer-constat-de-structure', 'retablir-constat-de-structure', 'ignorer-role', 'retablir-role', 'garder-un-ecart-de-paire', 'garder-un-ecart-de-jeu', 'ne-plus-garder-un-ecart',
+  'lire-structure', 'repondre-au-lien', 'appliquer-structure', 'fusionner-variables', 'ignorer-constat-de-structure', 'retablir-constat-de-structure', 'ignorer-role', 'retablir-role', 'garder-un-ecart-de-paire', 'garder-les-constats', 'repondre-aux-dossiers', 'garder-un-ecart-de-jeu', 'ne-plus-garder-un-ecart',
 ];
 
 /** Les clés d'Ignorer du document : le sandbox donne celles de Figma, les tests des doubles. */
@@ -121,6 +121,10 @@ export interface Acces {
   reglesDAlias?(contexte: Contexte): readonly RegleDAlias[];
   /** Les choix du designer sur les paires de groupes (5.7-D) ; vide hors structure libre. Absent, aucune paire ne se juge. */
   choixDePaires?(contexte: Contexte): readonly ChoixDePaire[];
+  /** Les dossiers de composants que le designer a cochés, `null` sans réponse (P58, 11.9). Absent, aucune question ne se pose. */
+  dossiersDeComposants?(contexte: Contexte): readonly DossierDeComposants[] | null;
+  /** Range les dossiers cochés ; rend `false` quand l'écriture lève. */
+  rangerLesDossiers?(contexte: Contexte, dossiers: readonly DossierDeComposants[]): boolean;
   /** Range l'exception d'une paire à « Comparer » (5.7-D) ; rend `false` quand la paire n'est plus rangée ou que l'écriture lève. Absent, la demande ne range rien. */
   garderUnEcart?(contexte: Contexte, ecart: { readonly collection: string; readonly a: string; readonly b: string; readonly exception: string }): boolean;
   /** Les choix du designer sur les jeux de styles et les textes des variables (5.14) ; vides hors structure libre. Absent, ni jeu ni texte ne se juge. */
@@ -182,6 +186,8 @@ export const ACCES_DE_FIGMA: Acces = {
   catalogueLibre: ({ figma }, appels = {}) => catalogueParLesLectures(figma, appels, 'libre'),
   reglesDAlias: ({ figma }) => lireLesReglesRangees(figma),
   choixDePaires: ({ figma }) => lireLesChoixDePairesRanges(figma),
+  dossiersDeComposants: ({ figma }) => lireLesDossiersDeComposantsRanges(figma),
+  rangerLesDossiers: ({ figma }, dossiers) => rangerLesDossiersDeComposants(figma, dossiers),
   garderUnEcart: ({ figma }, { collection, a, b, exception }) => {
     const rangees = lireLesChoixDePairesRanges(figma);
     const apres = ajouterUneException(rangees, collection, a, b, exception);
@@ -253,7 +259,16 @@ let gardee: LectureGardee | null = null;
  * et ses constats. Elle suit les mêmes règles que `gardee` (une lecture, une écriture ou un Actualiser l'efface, et un autre repère la périme),
  * mais ne sert ni à Ignorer ni aux autres questions, que le catalogue d'un fichier UCM porte.
  */
-let lectureLibre: { readonly catalogue: CatalogueDeReference; readonly tous: readonly Constat[]; readonly reper: string } | null = null;
+let lectureLibre: LectureLibre | null = null;
+
+interface LectureLibre {
+  readonly catalogue: CatalogueDeReference;
+  readonly tous: readonly Constat[];
+  readonly dossiersProposes: readonly DossierDeComposantsPropose[];
+  /** Les réponses déjà préparées, par constat : un nouveau jugement de la même lecture les reprend. */
+  readonly reponses: ReadonlyMap<string, string>;
+  readonly reper: string;
+}
 
 /** Le catalogue de la dernière lecture hors UCM, celui qui a produit les constats affichés ; `null` s'il est absent ou périmé (autre repère). Le rapport s'en sert pour ne pas relire Figma. */
 export function catalogueDeLaDerniereLectureLibre(): CatalogueDeReference | null {
@@ -306,11 +321,12 @@ async function constatsDesStyles(acces: Acces, contexte: Contexte, catalogue: Ca
  * Les constats d'un fichier hors UCM : le sandbox lit le catalogue, les styles, les règles d'alias et les choix rangés dans le fichier, puis le Worker de
  * l'interface les juge (`controlesDistants.ts`, `controlesHorsUcm.ts` : les genres physiques de C63, les alias attendus, les couleurs transparentes,
  * les paires, C95 et C96, les jeux et les espaces). Sans Worker, ou quand il se replie, le sandbox mène les mêmes contrôles lui-même. Un catalogue
- * illisible ou refusé ne rend aucun genre de C63 et laisse les styles se juger sans catalogue.
+ * illisible ou refusé ne rend aucun genre de C63 et laisse les styles se juger sans catalogue. `dejaLu` est le catalogue de la dernière
+ * lecture : le jugement reprend sur lui après un choix qui ne change aucune variable.
  */
-async function constatsHorsUcm(numero: number, acces: Acces, contexte: Contexte): Promise<{ readonly constats: readonly Constat[]; readonly catalogue: CatalogueDeReference | null }> {
-  let catalogue: CatalogueDeReference | null = null;
-  try { catalogue = (await mesurerUnePhaseDeTokens('structure-catalogue', () => acces.catalogueLibre?.(contexte))) ?? null; } catch { catalogue = null; }
+async function constatsHorsUcm(numero: number, acces: Acces, contexte: Contexte, dejaLu: CatalogueDeReference | null = null): Promise<{ readonly constats: readonly Constat[]; readonly catalogue: CatalogueDeReference | null; readonly dossiersProposes: readonly DossierDeComposantsPropose[] }> {
+  let catalogue: CatalogueDeReference | null = dejaLu;
+  if (catalogue === null) { try { catalogue = (await mesurerUnePhaseDeTokens('structure-catalogue', () => acces.catalogueLibre?.(contexte))) ?? null; } catch { catalogue = null; } }
   let regles: readonly RegleDAlias[] = [];
   try { regles = acces.reglesDAlias?.(contexte) ?? []; } catch { /* des règles illisibles ne jugent rien */ }
   let paires: readonly ChoixDePaire[] = [];
@@ -319,8 +335,13 @@ async function constatsHorsUcm(numero: number, acces: Acces, contexte: Contexte)
   try { jeux = acces.choixDesJeux?.(contexte) ?? null; } catch { /* un choix illisible ne juge rien */ }
   const styles = await mesurerUnePhaseDeTokens('structure-styles', () => lireLesStyles(acces, contexte));
   const controles = acces.controles?.(contexte) ?? creerControlesDistants({ port: null });
-  const { constats } = await controles.controlerHorsUcm(numero, { catalogue, regles, paires, jeux, styles });
-  return { constats, catalogue };
+  const { constats, dossiersProposes } = await controles.controlerHorsUcm(numero, { catalogue, regles, paires, jeux, styles, dossiers: dossiersChoisis(acces, contexte) ?? [] });
+  return { constats, catalogue, dossiersProposes };
+}
+
+/** Les dossiers de composants rangés ; `null` sans réponse ou quand ils ne se lisent pas. */
+function dossiersChoisis(acces: Acces, contexte: Contexte): readonly DossierDeComposants[] | null {
+  try { return acces.dossiersDeComposants?.(contexte) ?? null; } catch { return null; }
 }
 
 /** Vrai quand la page du fichier et le fond de la recette de Palettes diffèrent ; faux sans recette lue ou sans fond Light lu dans le thème. */
@@ -332,7 +353,7 @@ function laPageDiffere(acces: Acces, contexte: Contexte, catalogue: CatalogueDeR
 }
 
 /** Sépare les ignorés, retient les corrections et envoie `structure` : la fin commune de la lecture complète et du refiltrage. */
-function rendre(numero: number, contexte: Contexte, catalogue: CatalogueDeReference | null, tous: readonly Constat[], cles: readonly string[], roles: readonly VariableDuTheme[], echec?: EchecDeLecture, pageDifferente = false): void {
+function rendre(numero: number, contexte: Contexte, catalogue: CatalogueDeReference | null, tous: readonly Constat[], cles: readonly string[], roles: readonly VariableDuTheme[], echec?: EchecDeLecture, pageDifferente = false, dossiersDeComposants?: DossiersDeComposantsLus): void {
   // Les écarts gardés (5.17) ne sont ni à faire ni ignorés : ils se rangent à part, sous les constats à faire. Un constat que la liste d'Ignorer
   // porte avec la marque « gardé » (alias attendu sans correction ni question) les rejoint.
   const separes = separerLesIgnores(tous.filter((constat) => !estUnEcartGarde(constat)), cles);
@@ -359,7 +380,8 @@ function rendre(numero: number, contexte: Contexte, catalogue: CatalogueDeRefere
   retenues = new Map(corrections.map((correction) => [correction.id, correction] as const));
   envoyes = new Map([...constats, ...ignores.constats, ...gardes].flatMap((constat) => [[constat.id, constat] as const, ...(constat.corrections ?? []).map((correction) => [correction.id, constat] as const)]));
   contexte.envoyer({ type: 'structure', demande: numero, constats, corrections, ignores, ...(echec ? { echec } : {}), ...(pageDifferente ? { pageDifferente: true as const } : {}),
-    ...(constats.some(({ faits }) => faits.genre === 'dossier-hors-regle') ? { reglesDAlias: lireLesReglesRangees(contexte.figma) } : {}) });
+    // La section Alias dit combien de règles s'appliquent, et la réponse à un dossier hors règle s'ajoute à elles.
+    ...(dossiersDeComposants ? { reglesDAlias: lireLesReglesRangees(contexte.figma), dossiersDeComposants } : {}) });
 }
 
 async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte, appels: AppelsDePhase, depuisLeReleve: boolean): Promise<void> {
@@ -377,14 +399,14 @@ async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte,
     let horsUcm = false;
     try { horsUcm = acces.horsUcm?.(contexte) ?? false; } catch { /* une déclaration illisible ne rend pas le fichier hors UCM */ }
     // Hors UCM, le fichier se juge quand même : les styles cherchent leurs variables de même valeur dans les variables du fichier.
-    const libre = horsUcm && echec === undefined ? await constatsHorsUcm(numero, acces, contexte) : { constats: [] as readonly Constat[], catalogue: null };
+    const libre = horsUcm && echec === undefined ? await constatsHorsUcm(numero, acces, contexte) : { constats: [] as readonly Constat[], catalogue: null, dossiersProposes: [] };
     if (lecture !== numeroDeLecture) return;
-    if (libre.catalogue && reper === reperDesLectures()) lectureLibre = { catalogue: libre.catalogue, tous: libre.constats, reper };
+    if (libre.catalogue && reper === reperDesLectures()) lectureLibre = { catalogue: libre.catalogue, tous: libre.constats, dossiersProposes: libre.dossiersProposes, reponses: new Map(), reper };
     // Hors UCM, seules les clés d'Ignorer se lisent : Garder tel quel y range un alias attendu ; aucun rôle ne s'ignore.
     let cles: readonly string[] = [];
     if (horsUcm && echec === undefined) { try { cles = (await acces.reglages(contexte)).cles; } catch { /* des clés illisibles n'écartent rien */ } }
     if (lecture !== numeroDeLecture) return;
-    rendre(numero, contexte, libre.catalogue, libre.constats, cles, [], echec ?? (horsUcm ? undefined : 'catalogue-absent'));
+    rendre(numero, contexte, libre.catalogue, libre.constats, cles, [], echec ?? (horsUcm ? undefined : 'catalogue-absent'), false, libre.catalogue ? { choisis: dossiersChoisis(acces, contexte), proposes: libre.dossiersProposes } : undefined);
     return;
   }
   if (cataloguesAvecUnRefus.has(catalogue)) echec = 'refus-de-figma';
@@ -409,6 +431,7 @@ async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte,
  */
 async function refiltrerLaLectureGardee(numero: number, acces: Acces, contexte: Contexte): Promise<boolean> {
   const lecture = ++numeroDeLecture;
+  if (lectureLibre && lectureLibre.reper === reperDesLectures()) { await rendreLaLectureLibre(numero, acces, contexte, lectureLibre); return true; }
   const garde = gardee;
   if (!garde || garde.reper !== reperDesLectures()) return false;
   let reglages: Awaited<ReturnType<Acces['reglages']>>;
@@ -427,7 +450,67 @@ async function refiltrerLaLectureGardee(numero: number, acces: Acces, contexte: 
   return !sansEnvoi;
 }
 
-type DemandeDIgnorerDeStructure = Exclude<DemandeDeStructure, { type: 'lire-structure' | 'appliquer-structure' | 'fusionner-variables' | 'garder-un-ecart-de-jeu' | 'ne-plus-garder-un-ecart' }>;
+/** Envoie la lecture libre gardée avec les clés d'Ignorer relues, sans rien juger de nouveau. */
+async function rendreLaLectureLibre(numero: number, acces: Acces, contexte: Contexte, libre: LectureLibre): Promise<void> {
+  let cles: readonly string[] = [];
+  try { cles = (await acces.reglages(contexte)).cles; } catch { /* des clés illisibles n'écartent rien */ }
+  rendre(numero, contexte, libre.catalogue, libre.tous, cles, [], undefined, false, { choisis: dossiersChoisis(acces, contexte), proposes: libre.dossiersProposes });
+}
+
+/**
+ * Juge de nouveau le catalogue de la dernière lecture libre, après un choix qui ne change aucune variable, et reprend les réponses déjà
+ * préparées. Sans lecture fraîche, la structure se relit.
+ */
+async function rejugerLaLectureLibre(numero: number, acces: Acces, contexte: Contexte): Promise<void> {
+  const avant = lectureLibre;
+  if (!avant || avant.reper !== reperDesLectures()) { await lire(numero, acces, contexte); return; }
+  const lecture = ++numeroDeLecture;
+  const { constats, dossiersProposes } = await mesurerUnePhaseDeTokens('lire-structure', () => constatsHorsUcm(numero, acces, contexte, avant.catalogue));
+  if (lecture !== numeroDeLecture) return;
+  if (avant.reper !== reperDesLectures()) { await lire(numero, acces, contexte); return; }
+  let libre: LectureLibre = { ...avant, tous: constats, dossiersProposes };
+  for (const [constat, choix] of avant.reponses) libre = avecLaReponse(libre, constat, choix, acces, contexte);
+  lectureLibre = libre;
+  await rendreLaLectureLibre(numero, acces, contexte, libre);
+}
+
+/** Les constats qu'une réponse garde alors qu'ils proposent une correction. */
+const GENRES_D_UNE_REPONSE: readonly unknown[] = ['alias-attendu', 'mode-croise', 'style-du-mode'];
+
+/** Garde un constat : l'exception de sa paire, ou sa clé dans la liste d'Ignorer. Rend vrai quand la configuration a changé. */
+function garderUnConstat(constat: Constat | undefined, acces: Acces, contexte: Contexte): boolean {
+  if (constat === undefined) return false;
+  const ecart = ecartDePaireDe(constat.faits);
+  if (ecart !== null) return acces.garderUnEcart?.(contexte, ecart) === true;
+  if (constat.question === undefined && GENRES_D_UNE_REPONSE.includes(constat.faits.genre)) acces.rangement(contexte).garderUnConstat?.(constat);
+  return false;
+}
+
+/** Garde les constats d'un défaut en une écriture, puis juge de nouveau la lecture : aucune variable n'a changé. */
+async function garderLesConstats(demande: Extract<DemandeDeStructure, { type: 'garder-les-constats' }>, acces: Acces, contexte: Contexte): Promise<void> {
+  fermerLaReprise();
+  const place = await prendreLaPlaceDUneEcriture({ sujet: 'structure', generation: 0 });
+  if (!('occupe' in place)) {
+    try {
+      let change = false;
+      for (const id of new Set(demande.constats)) change = garderUnConstat(envoyes.get(id), acces, contexte) || change;
+      if (change) perimerApresUneEcriture(contexte, 'configuration');
+    } catch {
+      /* le rangement a levé : le nouveau jugement dit ce qui est resté */
+    } finally {
+      place.liberer();
+    }
+  }
+  await rejugerLaLectureLibre(demande.demande, acces, contexte);
+}
+
+/** Range les dossiers de composants, prévient la Configuration, puis juge de nouveau la lecture : seuls le rangement et les effets changent. */
+async function repondreAuxDossiers(demande: Extract<DemandeDeStructure, { type: 'repondre-aux-dossiers' }>, acces: Acces, contexte: Contexte): Promise<void> {
+  if (acces.rangerLesDossiers?.(contexte, demande.dossiers)) contexte.envoyer({ type: 'regles-d-alias', rangees: lireLesReglesRangees(contexte.figma), dossiersDeComposants: { choisis: dossiersChoisis(acces, contexte) } });
+  await rejugerLaLectureLibre(demande.demande, acces, contexte);
+}
+
+type DemandeDIgnorerDeStructure = Exclude<DemandeDeStructure, { type: 'lire-structure' | 'garder-les-constats' | 'repondre-aux-dossiers' | 'appliquer-structure' | 'fusionner-variables' | 'garder-un-ecart-de-jeu' | 'ne-plus-garder-un-ecart' }>;
 
 /**
  * Vrai quand Garder range le constat dans la liste d'Ignorer : une carte sans correction ni question (un alias attendu, un C95 « à vérifier »
@@ -438,6 +521,12 @@ const estUnConstatAGarderTelQuel = (constat: Constat | undefined): constat is Co
   constat !== undefined && GENRES_GARDES_TELS_QUELS.includes(constat.faits.genre)
   && (constat.faits.genre === GENRE_HORS_DU_GROUPE ? constat.question !== undefined : !constatPorteUneProposition(constat))
   && (constat.faits.genre !== 'style-en-dur' || constat.type === 'verifier');
+
+/** Les constats que « Ne plus garder » ou « Ne plus ignorer » rend : une réponse gardée sur les styles par écran vaut pour tous, sous une seule carte. */
+function rendusAvec(constat: Constat, figma: Contexte['figma']): string[] {
+  const gardes = constat.faits.genre === 'style-du-mode' ? lireLesGardes(figma) : [];
+  return gardes.includes(constat.id) ? gardes.filter((id) => envoyes.get(id)?.faits.genre === 'style-du-mode') : [constat.id];
+}
 
 /** Range ou retire la clé que la demande désigne, puis refiltre la lecture gardée ou relit la structure. */
 async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contexte: Contexte): Promise<void> {
@@ -451,7 +540,7 @@ async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contex
       if (demande.type === 'ignorer-role' && role) rangement.ignorerUnRole(role, demande.justification);
       else if (demande.type === 'retablir-role' && role) rangement.retablirUnRole(role);
       else if (demande.type === 'ignorer-constat-de-structure' && constat) rangement.ignorerUnConstat(constat, demande.justification);
-      else if (demande.type === 'retablir-constat-de-structure' && constat) rangement.nePlusIgnorer(constat.id);
+      else if (demande.type === 'retablir-constat-de-structure' && constat) for (const id of rendusAvec(constat, contexte.figma)) rangement.nePlusIgnorer(id);
       else if (demande.type === 'garder-un-ecart-de-paire' && estUnConstatAGarderTelQuel(constat)) rangement.garderUnConstat?.(constat);
     } catch {
       /* le rangement a levé : la relecture dit ce qui est resté */
@@ -579,10 +668,25 @@ export function traiterAvec(acces: Acces): Traiter<DemandeDeStructure> {
       gardesDePaires = gardesDePaires.then(garder, garder);
       await gardesDePaires;
     }
+    else if (demande.type === 'garder-les-constats') await garderLesConstats(demande, acces, contexte);
+    else if (demande.type === 'repondre-aux-dossiers') await repondreAuxDossiers(demande, acces, contexte);
     else if (demande.type === 'garder-un-ecart-de-jeu') await garderUnEcartDeJeu(demande, acces, contexte);
     else if (demande.type === 'ne-plus-garder-un-ecart') await nePlusGarderUnEcart(demande, acces, contexte);
     else await ignorer(demande, acces, contexte);
   };
+}
+
+/** La lecture où le constat répondu a ses corrections à la place de sa question. Ce que la réponse change à l'écran se calcule avec les corrections du même défaut. */
+function avecLaReponse(libre: LectureLibre, id: string, choix: string, acces: Acces, contexte: Contexte): LectureLibre {
+  const constat = libre.tous.find((autre) => autre.id === id);
+  if (!constat) return libre;
+  let paires: readonly ChoixDePaire[] = [];
+  try { paires = acces.choixDePaires?.(contexte) ?? []; } catch { /* des choix illisibles ne jugent rien */ }
+  const reponse = preparerLaReponse(libre.catalogue, constat, choix, paires);
+  if (reponse === constat) return libre;
+  const tous = libre.tous.map((autre) => (autre === constat ? reponse : autre));
+  poserLesEffetsDAlias(libre.catalogue, tous, dossiersChoisis(acces, contexte) ?? [], id);
+  return { ...libre, tous, reponses: new Map([...libre.reponses, [id, choix]]) };
 }
 
 /** Le constat sans sa question, avec les corrections que la réponse désigne ; tel quel pour une réponse qui n'en désigne aucune. */
@@ -592,10 +696,7 @@ function preparerLaReponse(catalogue: CatalogueDeReference, constat: Constat, ch
     return correction === null ? constat : { ...constat, question: undefined, correction };
   }
   const corrections = constat.faits.genre === 'dossier-d-un-seul-cote' ? corrigerLaQuestionDeDossier(catalogue, constat, choix) : corrigerLaQuestionDAlias(catalogue, constat, choix, paires);
-  if (corrections.length === 0) return constat;
-  const reponse: Constat = { ...constat, question: undefined, corrections };
-  signalerLesContrastes(catalogue, [reponse]);
-  return reponse;
+  return corrections.length === 0 ? constat : { ...constat, question: undefined, corrections };
 }
 
 /**
@@ -607,14 +708,8 @@ async function repondreALAlias(demande: Extract<DemandeDeStructure, { type: 'rep
   const constat = envoyes.get(demande.constat);
   const libre = lectureLibre;
   if (!constat || !libre || libre.reper !== reperDesLectures()) { await lire(demande.demande, acces, contexte); return; }
-  let paires: readonly ChoixDePaire[] = [];
-  try { paires = acces.choixDePaires?.(contexte) ?? []; } catch { /* des choix illisibles ne jugent rien */ }
-  const reponse = preparerLaReponse(libre.catalogue, constat, demande.choix, paires);
-  const tous = libre.tous.map((autre) => (autre.id === constat.id ? reponse : autre));
-  lectureLibre = { ...libre, tous };
-  let cles: readonly string[] = [];
-  try { cles = (await acces.reglages(contexte)).cles; } catch { /* des clés illisibles n'écartent rien */ }
-  rendre(demande.demande, contexte, libre.catalogue, tous, cles, [], undefined, false);
+  lectureLibre = avecLaReponse(libre, constat.id, demande.choix, acces, contexte);
+  await rendreLaLectureLibre(demande.demande, acces, contexte, lectureLibre);
 }
 
 /** Prépare les corrections de la réponse, sans écrire de variable ; la réponse qui garde la variable liée d'un champ de style range le constat. */
@@ -664,9 +759,21 @@ function nomsLues(corrections: readonly Correction[]): ReadonlyMap<string, strin
   return noms;
 }
 
+/** Les corrections de la variable que le designer choisit pour un `alias-attendu` ; aucune quand la lecture ou la question n'est plus celle du choix. */
+function correctionsDeLaReponse({ constat: id, choix }: { readonly constat: string; readonly choix: string }, acces: Acces, contexte: Contexte): readonly Correction[] {
+  const constat = envoyes.get(id);
+  const libre = lectureLibre;
+  if (constat?.faits.genre !== 'alias-attendu' || !libre || libre.reper !== reperDesLectures()) return [];
+  let paires: readonly ChoixDePaire[] = [];
+  try { paires = acces.choixDePaires?.(contexte) ?? []; } catch { /* des choix illisibles ne jugent rien */ }
+  return constat.question === undefined ? corrigerVersUneVariable(libre.catalogue, constat, choix) : corrigerLaQuestionDAlias(libre.catalogue, constat, choix, paires);
+}
+
 async function appliquer(demande: Extract<DemandeDeStructure, { type: 'appliquer-structure' }>, acces: Acces, contexte: Contexte): Promise<void> {
   fermerLaReprise();
-  const ids = [...new Set(demande.ids)];
+  const deLaReponse = demande.reponse ? correctionsDeLaReponse(demande.reponse, acces, contexte) : [];
+  if (deLaReponse.length > 0) retenues = new Map([...retenues, ...deLaReponse.map((correction) => [correction.id, correction] as const)]);
+  const ids = [...new Set([...demande.ids, ...(demande.reponse && deLaReponse.length === 0 ? [demande.reponse.constat] : []), ...deLaReponse.map(({ id }) => id)])];
   const place = await prendreLaPlaceDUneEcriture({ sujet: 'structure', generation: 0 });
   if ('occupe' in place) {
     contexte.envoyer({ type: 'structure-appliquee', demande: demande.demande, ecrites: 0, sautees: ids.map((id) => ({ id, motif: 'occupe' })), sansAnnulation: [] });
@@ -681,6 +788,10 @@ async function appliquer(demande: Extract<DemandeDeStructure, { type: 'appliquer
       else if (estDeStructure(correction)) aEcrire.push(correction);
       else sautees.push({ id, motif: 'non-pris-en-charge' });
     }
+    // Les liens gardés se rangent d'abord : la relecture qui suit l'écriture les écarte déjà.
+    let gardesRanges = false;
+    for (const id of new Set(demande.garder ?? [])) gardesRanges = garderUnConstat(envoyes.get(id), acces, contexte) || gardesRanges;
+    if (gardesRanges) perimerApresUneEcriture(contexte, 'configuration');
     let ecrit = false;
     let ecrites = 0;
     let sansAnnulation: readonly string[] = [];

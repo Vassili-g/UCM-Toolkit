@@ -19,11 +19,11 @@ import { versRgb8, versOctet } from '../emplois/couleur.js';
 import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { candidatDeLongueur } from './candidatsDeLongueur.js';
 import { cheminComplet, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
-import { ecrireLesNoms, lireLesNoms, type Constat, type Correction, type ValeurSaisie } from './constat.js';
+import { constatPorteUneProposition, ecrireLesNoms, lireLesNoms, type Constat, type Correction, type ValeurSaisie } from './constat.js';
 import { lireUneCouleur, valeursParMode } from './styles.js';
 import { indexerPourLesIndices, indiceDuMode, type ContexteDesIndices, type IndexDesIndices } from './indicesDAlias.js';
 import { modeDuDossier } from './modeDuDossier.js';
-import { appliquerLOpaciteDAlias, candidatDeLaPaire, memeRenduDAlias, memeNombreDAlias, type ChoixDePaire } from './pairesDeGroupes.js';
+import { appliquerLOpaciteDAlias, candidatDeLaPaire, fermeraitUneBoucle, memeRenduDAlias, memeNombreDAlias, type ChoixDePaire } from './pairesDeGroupes.js';
 import { dossierDeLaVariable, releverLesDossiers, regrouperLesReglesDAlias, type RegleDAlias, type VariableJugee } from './reglesDAlias.js';
 export { choisirUnDossier, lireLesReglesDAlias, regrouperLesReglesDAlias, texteDesReglesDAlias, type RegleDAlias } from './reglesDAlias.js';
 
@@ -320,6 +320,15 @@ function aUneVoisineEnRegle(catalogue: CatalogueDeReference, variable: VariableD
   return uneAutre(parDossier.get(dossier(variable)), variable.cle);
 }
 
+/** Les collections des variables que ces modes citent, une par ligne. */
+function collectionsCitees(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, modes: VariableJugee['ailleurs']): string {
+  return [...new Set(modes.flatMap(({ id }) => {
+    const entree = variable.valeurs?.[id];
+    const citee = entree && 'alias' in entree ? variableParCle(catalogue, entree.alias) : undefined;
+    return (citee && collectionParCle(catalogue, citee.collection)?.nom) ?? [];
+  }))].join('\n');
+}
+
 /** Le détail du constat partage la lecture des modes avec le compte et conserve les candidats du premier passage. */
 function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee, { variable, saisis, ailleurs }: VariableJugee, indices: () => IndexDesIndices, cibles: ReadonlySet<string>, partielle: boolean, chercher: ChercherLesCandidats, paires: readonly ChoixDePaire[]) {
   if (saisis.length === 0 && ailleurs.length === 0) return null;
@@ -331,7 +340,7 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee
       genre: 'alias-attendu', variable: variable.nom, cle: variable.cle, collection: regle.source, cibles: ecrireLesNoms(regle.cibles), nombreDeCibles: regle.cibles.length, ordreDesModes: collection.modes.map(({ nom }) => nom).join(', '), sorte: regle.type === 'COLOR' ? 'couleur' : 'variable',
       modes: saisis.map(({ nom }) => nom).join(', '), nombreDeModes: saisis.length,
       idsDesModes: [...saisis, ...ailleurs].map(({ id }) => id).join('\n'),
-      ...(ailleurs.length === 0 ? {} : { modesAilleurs: ailleurs.map(({ nom }) => nom).join(', '), nombreAilleurs: ailleurs.length }),
+      ...(ailleurs.length === 0 ? {} : { modesAilleurs: ailleurs.map(({ nom }) => nom).join(', '), nombreAilleurs: ailleurs.length, collectionsCitees: collectionsCitees(catalogue, variable, ailleurs) }),
     },
   };
   const trouvees = saisis.map(({ id: mode }) => candidatsDuBas(catalogue, variable, mode, cibles, chercher(variable, mode)));
@@ -459,7 +468,7 @@ export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regle
     // Les index des indices se construisent à la première variable qui les demande.
     let index: IndexDesIndices | undefined;
     const indices = (): IndexDesIndices => index ??= indexerPourLesIndices(catalogue, variablesDeLaCible);
-    for (const dossier of dossiers.filter(d => d.choix === undefined)) constats.push({
+    for (const dossier of dossiers.filter(d => d.choix === undefined && uneVariableALier(catalogue, variables, d.cles, cibles, chercher))) constats.push({
       id: `C63:dossier-hors-regle:${JSON.stringify([regle.source, regle.type, dossier.dossier])}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
       faits: { genre: 'dossier-hors-regle', collection: regle.source, cibles: ecrireLesNoms(regle.cibles), nombreDeCibles: regle.cibles.length,
         sorte: regle.type === 'COLOR' ? 'couleur' : 'variable', dossier: dossier.dossier, nombre: dossier.nombre, cles: dossier.cles.join('\n'), ailleurs: dossier.ailleurs, ailleursSur: dossier.ailleursSur },
@@ -476,6 +485,11 @@ export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regle
   retirerLesBoucles(catalogue, constats);
   return constats;
 }
+
+/** Vrai quand une variable du dossier peut suivre la règle dans tous ses modes, par une variable de même valeur ou de même alias dans la collection visée. Sans elle, la question du dossier n'a pas de suite, et la Configuration garde le dossier (P58, 11.6). */
+const uneVariableALier = (catalogue: CatalogueDeReference, variables: readonly VariableJugee[], cles: readonly string[], cibles: ReadonlySet<string>, chercher: ChercherLesCandidats): boolean =>
+  variables.some(({ variable, saisis, ailleurs }) => cles.includes(variable.cle) && saisis.length + ailleurs.length > 0
+    && saisis.every(({ id }) => (chercher(variable, id)?.length ?? 0) > 0) && ailleurs.every(({ id }) => intermediaires(catalogue, variable, id, cibles).length > 0));
 
 /** Les dossiers candidats et déjà répondus par source et type, sans chercher de variable de même valeur. */
 export function dossiersHorsRegle(catalogue: CatalogueDeReference, regles: readonly RegleDAlias[]) {
@@ -604,6 +618,24 @@ export function corrigerLaQuestionDAlias(catalogue: CatalogueDeReference, consta
     if (entree !== undefined && (modesDeLaQuestion.length ? modesDeLaQuestion.includes(id) : 'valeur' in entree && entree.valeur !== null)) retenues.set(id, visee);
   }
   return correctionsVers(catalogue, constat, variable, modes, retenues);
+}
+
+/**
+ * Les corrections vers une variable que le designer cherche lui-même, quand Architect n'en propose aucune : `choix` est la clé d'une variable
+ * du même type, dans une collection que la règle demande. Chaque mode en écart prend l'alias. Un constat qui porte une question ou une
+ * correction, une variable d'une autre collection ou un alias qui fermerait une boucle ne rend rien.
+ */
+export function corrigerVersUneVariable(catalogue: CatalogueDeReference, constat: Constat, choix: string): Correction[] {
+  if (constat.faits.genre !== 'alias-attendu' || constatPorteUneProposition(constat)) return [];
+  const variable = variableParCle(catalogue, String(constat.faits.cle));
+  const visee = variableParCle(catalogue, choix);
+  if (!variable || !visee || variable.etat !== 'presente' || visee.etat !== 'presente' || visee.type !== variable.type || visee.cle === variable.cle) return [];
+  if (!lireLesCiblesDAlias(constat).some((nom) => collectionsLues(catalogue, nom).some(({ cle }) => cle === visee.collection))) return [];
+  const enEcart = new Set(String(constat.faits.idsDesModes).split('\n'));
+  const modes = (collectionParCle(catalogue, variable.collection)?.modes ?? []).filter(({ id }) => enEcart.has(id));
+  if (modes.some(({ id }) => fermeraitUneBoucle(catalogue, variable, visee, id))) return [];
+  // La copie reçoit les faits que `correctionsVers` écrit : le constat envoyé à l'écran ne change pas.
+  return correctionsVers(catalogue, { ...constat, faits: { ...constat.faits } }, variable, modes, new Map(modes.map(({ id }) => [id, visee])));
 }
 
 

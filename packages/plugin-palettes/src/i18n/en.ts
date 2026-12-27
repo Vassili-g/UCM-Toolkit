@@ -1208,6 +1208,7 @@ export const TEXTES_DE_LA_CARTE = {
   gravites: { bloquant: 'Blocking', corriger: 'To fix', verifier: 'To check', info: 'Information', tenu: 'Met' },
   mesureParIntensite: { gauche: 'Intensity', apercu: 'Preview', contraste: 'Contrast', seuil: 'Threshold' },
   exempleDeBouton: 'Button',
+  exempleDeTexte: 'Text',
   seuilTenu: 'threshold met',
   sousLeSeuil: 'below the threshold',
   toutCocher: 'Check all',

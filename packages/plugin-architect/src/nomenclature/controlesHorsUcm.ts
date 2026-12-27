@@ -1,7 +1,7 @@
 /**
  * Les contrôles d'un fichier hors UCM comme fonction pure d'une entrée sérialisable : les genres physiques de C63, les alias que les règles
  * de la Configuration attendent, les couleurs transparentes, les paires de groupes, les modes croisés, C95 et C96 des styles, les jeux de
- * styles et les espaces, dans cet ordre ; puis les corrections de couleur qui font perdre un contraste sont signalées. Le Worker de l'interface les exécute (`atelier.ts`) ; le sandbox les exécute lui-même quand le Worker ne répond pas
+ * styles et les espaces, dans cet ordre ; puis ce que les corrections d'alias changent à l'écran et les dossiers de composants à proposer. Le Worker de l'interface les exécute (`atelier.ts`) ; le sandbox les exécute lui-même quand le Worker ne répond pas
  * (`controlesDistants.ts`). Les deux voies appellent `controlerHorsUcm`, donc elles rendent les mêmes constats, dans le même ordre.
  *
  * Le sandbox garde ce qui lit Figma (le catalogue, les styles, les règles et les choix rangés dans le fichier) et passe le résultat ici. Les
@@ -14,8 +14,8 @@
  */
 import {
   controlerLesAliasAttendus, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesModesCroises,
-  controlerLesPairesDeGroupes, controlerLesStyles, signalerLesContrastes, styleADesChampsEnDur, styleADesLiaisonsAJuger,
-  type CatalogueDeReference, type ChoixDePaire, type ChoixDesJeux, type Constat, type RegleDAlias, type StyleLocalLu,
+  controlerLesPairesDeGroupes, controlerLesStyles, dossiersDeComposantsAProposer, poserLesEffetsDAlias, styleADesChampsEnDur, styleADesLiaisonsAJuger,
+  type CatalogueDeReference, type ChoixDePaire, type ChoixDesJeux, type Constat, type DossierDeComposants, type DossierDeComposantsPropose, type RegleDAlias, type StyleLocalLu,
 } from '@ucm-kit/core/controles';
 
 export interface EntreeHorsUcm {
@@ -29,6 +29,8 @@ export interface EntreeHorsUcm {
   readonly jeux: ChoixDesJeux | null;
   /** Les styles locaux de texte et d'effet, lus une fois pour les jeux et pour C95 et C96. */
   readonly styles: readonly StyleLocalLu[];
+  /** Les dossiers de composants que le designer a cochés : leurs défauts se réunissent dans une carte. Absents ou vides, aucun composant. */
+  readonly dossiers?: readonly DossierDeComposants[];
 }
 
 /** Les phases du journal que ces contrôles remplissent : les noms que 3.6 a donnés aux étapes de `lire-structure`. */
@@ -45,6 +47,8 @@ export interface ConstatsHorsUcm {
   readonly constats: readonly Constat[];
   /** Une entrée par étape menée, dans l'ordre : une étape sans objet (pas de catalogue, pas de choix de jeux) n'y figure pas. */
   readonly heures: readonly EtapeMesuree[];
+  /** Les dossiers que le designer peut cocher comme dossiers de composants. */
+  readonly dossiersProposes: readonly DossierDeComposantsPropose[];
 }
 
 /** C95 et C96 des styles `styles` ; aucun constat quand aucun style n'a de champ en dur ni de liaison à juger. */
@@ -55,7 +59,7 @@ export function constatsDesStylesLus(styles: readonly StyleLocalLu[], catalogue:
 
 /** Les constats d'un fichier hors UCM sur `entree`, avec les heures de chaque étape lues sur `horloge`. */
 export function controlerHorsUcm(entree: EntreeHorsUcm, horloge: () => number = Date.now): ConstatsHorsUcm {
-  const { catalogue, regles, paires, jeux, styles } = entree;
+  const { catalogue, regles, paires, jeux, styles, dossiers = [] } = entree;
   const heures: EtapeMesuree[] = [];
   const mesurer = <T>(phase: PhaseHorsUcm, travail: () => T): T => {
     const debut = horloge();
@@ -77,7 +81,7 @@ export function controlerHorsUcm(entree: EntreeHorsUcm, horloge: () => number = 
     ...(jeux === null ? [] : mesurer('structure-jeux', () => controlerLesJeuxDeStyles(styles, jeux, 'libre', { gardes: true, catalogue }))),
     ...(jeux === null || catalogue === null ? [] : mesurer('structure-jeux', () => controlerLesEspaces(catalogue, jeux, { gardes: true }))),
   ];
-  // Le signalement compare les corrections d'une même carte : il passe après tous les contrôles.
-  if (catalogue) signalerLesContrastes(catalogue, constats);
-  return { constats, heures };
+  // Les effets se calculent avec les corrections d'un même défaut appliquées ensemble : ils passent après tous les contrôles.
+  if (catalogue) mesurer('structure-alias', () => poserLesEffetsDAlias(catalogue, constats, dossiers));
+  return { constats, heures, dossiersProposes: catalogue ? dossiersDeComposantsAProposer(catalogue) : [] };
 }

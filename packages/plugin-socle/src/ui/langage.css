@@ -1312,6 +1312,11 @@ button.tete-bouton {
 /* Les réponses d'une question : la valeur d'aujourd'hui, puis une ligne par réponse, la choisie mise en avant. */
 .carte-constat-actuel { display: flex; align-items: center; gap: var(--espace-controle); }
 .carte-constat-saisie { width: 100%; min-width: 0; box-sizing: border-box; }
+/* Les réponses d'une recherche défilent dans la carte, sans pousser les boutons hors de l'écran. */
+.carte-constat-reponses { display: grid; max-height: 220px; overflow-y: auto; }
+.carte-constat-reponses .carte-constat-reponse[hidden] { display: none; }
+.carte-constat-recherche-vide { margin: 0; color: var(--texte-second); }
+.carte-constat-recherche-vide[hidden] { display: none; }
 .carte-constat-reponse { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: var(--espace-controle); padding: var(--espace-serre) 6px; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
 .carte-constat-reponse.carte-constat-avec-apercu { grid-template-columns: 14px auto minmax(0, 1fr) auto; }
 .carte-constat-reponse.carte-constat-choisi { border-color: var(--bordure); background: color-mix(in srgb, var(--texte) 6%, var(--fond-encart)); }
@@ -1401,3 +1406,54 @@ details.brut[open] .chevron-svg.replie { transform: rotate(0deg); }
 .carte-constat-suite summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; }
 .carte-constat-suite summary::-webkit-details-marker { display: none; }
 .carte-constat-suite[open] .chevron-svg.replie { transform: rotate(0deg); }
+
+/* ---------- Le titre, le lieu, les objets et la note ---------- */
+.carte-constat-titre { font-size: 13px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.carte-constat-titree .carte-constat-phrase { line-height: 18px; }
+.carte-constat-ou .carte-constat-signe-du-lieu { display: inline-flex; top: 0; margin: 0; color: var(--teinte-variants); }
+.carte-constat-note { margin: 0; color: var(--texte-second); font-size: var(--corps); line-height: var(--corps-interligne); }
+.carte-constat > .carte-constat-note { margin-top: var(--espace-controle); }
+/* Une ligne par variable : le nom, avant, la flèche, après. Sans aucun « après », la valeur ferme la ligne. */
+.carte-constat-encart.carte-constat-objets { gap: 0; padding: 2px 10px; }
+.carte-constat-objet { display: grid; grid-template-columns: minmax(0, 1fr) 88px 12px 88px; gap: var(--espace-serre) var(--espace-controle); align-items: center; min-width: 0; padding: 6px 0; }
+.carte-constat-objets > * + .carte-constat-objet { border-top: 1px solid var(--filet); }
+.carte-constat-objets-sans-apres .carte-constat-objet { grid-template-columns: minmax(0, 1fr) auto; }
+.carte-constat-objet-valeurs { display: contents; }
+.carte-constat-objets .carte-constat-objet-cochable { grid-template-columns: 16px minmax(0, 1fr) auto; cursor: pointer; }
+.carte-constat-objet-cochable .carte-constat-objet-valeurs { display: flex; align-items: center; gap: var(--espace-controle); }
+.carte-constat-objet-nom { min-width: 0; overflow-wrap: anywhere; }
+.carte-constat-objet-detail { display: block; color: var(--texte-second); font-size: 10px; line-height: 14px; }
+.carte-constat-valeur { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--espace-serre) 6px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.carte-constat-exemple { padding: 3px 7px; border-radius: 4px; font-style: normal; font-weight: 600; }
+.carte-constat-objets-ensemble { color: var(--texte-second); }
+.carte-constat-objets-suite { align-self: flex-start; }
+/* Sous 360 px d'encart, avant et après passent sous le nom. */
+@container (max-width: 360px) {
+  .carte-constat-objets .carte-constat-objet { grid-template-columns: minmax(0, 1fr); }
+  .carte-constat-objets .carte-constat-objet.carte-constat-objet-cochable { grid-template-columns: 16px minmax(0, 1fr); }
+  .carte-constat-objets .carte-constat-objet .carte-constat-objet-valeurs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-controle); min-width: 0; }
+  .carte-constat-objets .carte-constat-objet-cochable .carte-constat-objet-valeurs { grid-column: 2; }
+}
+
+/* ---------- La carte de composant ----------
+   Un en-tête violet, puis un point par défaut. La carte ne coupe pas ce qui dépasse : le menu « ⋯ » d'un point sort de son cadre. */
+.carte-composant { min-width: 0; border: 1px solid var(--bordure-encart); border-radius: 8px; background: var(--surface-carte); color: var(--texte); font-size: var(--libelle); line-height: 18px; }
+.carte-composant.carte-constat-montree { border-color: var(--texte-marque); box-shadow: 0 0 0 1px var(--texte-marque); }
+.carte-composant-tete { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--bordure-encart); border-radius: 7px 7px 0 0; background: color-mix(in srgb, var(--teinte-variants) 13%, var(--fond-encart)); }
+.carte-composant-identite { min-width: 0; }
+.carte-composant-genre { display: block; color: var(--texte-second); font-size: var(--corps); line-height: 14px; overflow-wrap: anywhere; }
+.carte-composant-nom { margin: 0; font-size: 15px; line-height: 20px; font-weight: 700; overflow-wrap: anywhere; }
+.carte-composant-point { min-width: 0; border: 0 solid var(--filet); }
+.carte-composant-point + .carte-composant-point { border-top-width: 1px; }
+.carte-composant-point-tete { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--espace-controle); align-items: center; padding: 0 12px 0 16px; }
+.carte-composant-marque { display: flex; align-items: center; justify-content: center; }
+.carte-composant-bouton { display: grid; grid-template-columns: minmax(0, 1fr) auto 14px; gap: 10px; align-items: center; width: 100%; min-width: 0; height: auto; padding: 10px 0; border: 0; background: none; color: var(--texte); cursor: pointer; font: inherit; text-align: left; }
+.carte-composant-bouton:focus-visible { outline: 2px solid var(--bordure-marque); outline-offset: -2px; }
+.carte-composant-titre { min-width: 0; font-size: var(--libelle); line-height: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.carte-composant-resume { display: block; color: var(--texte-second); font-size: var(--corps); font-weight: 400; }
+.carte-composant-droite { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--corps); white-space: nowrap; }
+.carte-composant-mot { color: var(--texte); }
+.carte-composant-mot-teinte { color: var(--ton); }
+.carte-composant-corps { min-width: 0; padding: 0 12px 14px 40px; }
+.carte-composant-corps > * + * { margin-top: 10px; }
+.carte-composant-corps > .carte-constat-note { margin-top: 10px; }

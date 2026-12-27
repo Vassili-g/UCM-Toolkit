@@ -34,6 +34,7 @@ import { creerHoteDeCartes, type CarteDeSection } from '../virtualisation';
 import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure, carteDuConstatGarde, carteDuConstatIgnore, carteDuRoleIgnore, choixDeLaReponse, cibleDuChoix, creerIntertitre, sEcrit } from './carte';
 import { GROUPES_DES_CARTES, type ConstatAFaire, type GroupeDeCarte, type GroupeDeConstat } from './lecture';
 import { estUnConstatDeStyle } from './stylesEnDur';
+import { estUnStyleParEcran } from './stylesParEcran';
 
 /** Les actions d'une carte à faire qui ignorent : le champ Justification les précède toutes. */
 const ACTIONS_QUI_IGNORENT: readonly string[] = ['ignorer', ACTIONS_DE_STRUCTURE.ignorerPourLaPalette, ACTIONS_DE_STRUCTURE.ignorerDansLeFichier];
@@ -57,13 +58,14 @@ export interface ConstatsRecus {
 
 const AUCUN_CONSTAT_RECU: ConstatsRecus = { constats: [], ignores: [], gardes: [] };
 
-/** Les constats d'origine d'une carte : ceux qu'elle réunit, ceux de son groupe de couches, sinon le sien. La table se bâtit à la première demande. */
+/** Les constats d'origine d'une carte : ceux de son groupe de couches, tous les styles rangés par écran, sinon le sien. La table se bâtit à la première demande. */
 function originesDe(recus: readonly Constat[]): (carte: ConstatAFaire) => readonly Constat[] {
   let parId: Map<string, readonly Constat[]> | null = null;
   return (carte) => {
-    if (carte.constatsDePaire) return carte.constatsDePaire;
     if (parId === null) {
       parId = new Map(recus.map((constat) => [constat.id, [constat]]));
+      const parEcran = recus.filter(estUnStyleParEcran);
+      for (const { id } of parEcran) parId.set(id, parEcran);
       for (const groupe of grouperLesCouches(recus)) parId.set(groupe.id, groupe.constats.flatMap((id) => parId!.get(id) ?? []));
     }
     return parId.get(carte.id) ?? [];
@@ -89,6 +91,7 @@ export interface GestesDIgnorer {
 }
 
 export interface AFaire {
+  /** Les cartes d'Alias dont `alias.ts` ne fait pas la carte : `index.ts` les range avec les siennes. */
   cartesDAlias(): readonly CarteDeSection[];
   /**
    * Range les constats reçus dans le conteneur de leur groupe, et ceux qui sont ignorés dans le conteneur des Ignorés ; `null` tant
@@ -107,7 +110,7 @@ interface CartePosee {
 }
 
 export function monterAFaire(
-  hotes: Readonly<Record<GroupeDeConstat, HTMLElement>> & { readonly textes?: HTMLElement; readonly ombres?: HTMLElement },
+  hotes: Readonly<Record<Exclude<GroupeDeConstat, 'alias'>, HTMLElement>> & { readonly textes?: HTMLElement; readonly ombres?: HTMLElement },
   hoteDesIgnores: HTMLElement,
   /** `null` : aucune carte n'a de bouton vers le tableau. */
   tableau: AccesAuTableau | null,
@@ -117,7 +120,6 @@ export function monterAFaire(
   /** Les couleurs d'une palette de `primitives`, pour l'aperçu de ses réponses. */
   rampe?: (palette: string) => readonly string[] | null,
   horsUcm: () => boolean = () => false,
-  aliasARegrouper = false,
 ): AFaire {
   let justifications: JustificationsDesIgnores = {};
   let justificationsDesRoles: Readonly<Record<string, string>> = {};
@@ -131,7 +133,10 @@ export function monterAFaire(
     const rang = cible === undefined ? -1 : constat.choix.findIndex((choix) => cibleDuChoix(choix) === cible);
     return rang < 0 ? undefined : `r${rang}`;
   };
-  const lignes = Object.fromEntries(GROUPES_DES_CARTES.flatMap((groupe) => (hotes[groupe] === undefined ? [] : [[groupe, creerHoteDeCartes(hotes[groupe], questionsSeules)]]))) as Partial<Record<GroupeDeCarte, ReturnType<typeof creerHoteDeCartes>>>;
+  const lignes = Object.fromEntries(GROUPES_DES_CARTES.flatMap((groupe) => {
+    const hote = groupe === 'alias' ? undefined : hotes[groupe];
+    return hote === undefined ? [] : [[groupe, creerHoteDeCartes(hote, questionsSeules)]];
+  })) as Partial<Record<GroupeDeCarte, ReturnType<typeof creerHoteDeCartes>>>;
   const hoteDesCartesIgnorees = document.createElement('div');
   const ligneDesIgnores = creerHoteDeCartes(hoteDesIgnores);
   const ligneAvecGardes = creerHoteDeCartes(hoteDesCartesIgnorees);
@@ -158,7 +163,7 @@ export function monterAFaire(
   function montrerDe(constat: ConstatAFaire, origines: (carte: ConstatAFaire) => readonly Constat[]): ReturnType<typeof relierUneCarte> {
     return relierUneCarte(tableau, cleDe(constat), (index) => {
       const constats = origines(constat);
-      return constats.some(estUnConstatDeStyle) ? designationDuStyle(constats, index) : designationDesConstats(constats, index);
+      return constats.some((origine) => estUnConstatDeStyle(origine) || estUnStyleParEcran(origine)) ? designationDuStyle(constats, index) : designationDesConstats(constats, index);
     });
   }
 
@@ -176,7 +181,7 @@ export function monterAFaire(
         if (id === ACTION_VOIR) montrer.basculer();
         else if (id === ACTIONS_DE_STRUCTURE.garderUnEcart && !figees) {
           const garder = constat.ecart === 'jeu' || constat.ecart === 'espace' || constat.ecart === 'transparente' ? gestes.garderUnEcartDeJeu : gestes.garderUnEcart;
-          for (const membre of constat.constatsDePaire ?? [constat]) garder?.(membre.id);
+          garder?.(constat.id);
         }
         else if (id === ACTIONS_DE_STRUCTURE.choisir) {
           const choix = choixDeLaReponse(constat, reponseChoisie(constat));
@@ -248,10 +253,10 @@ export function monterAFaire(
         question: questions.has(constat.id),
         creer: () => suivre(cleDe(constat), () => dessinerLaCarte(constat, questions.has(constat.id), aFaire)),
       });
-      alias = (constats ?? []).filter((c) => c.aliasAttendu === true).map(carteAFaire);
       for (const groupe of GROUPES_DES_CARTES) {
-        const duGroupe = (constats ?? []).filter((constat) => constat.groupe === groupe && (!aliasARegrouper || constat.aliasAttendu !== true));
-        lignes[groupe]?.poser(duGroupe.map(carteAFaire), true);
+        const cartes = (constats ?? []).filter((constat) => constat.groupe === groupe).map(carteAFaire);
+        if (groupe === 'alias') alias = cartes;
+        else lignes[groupe]?.poser(cartes, true);
       }
       const gardes = ignores?.gardes ?? [];
       const ignoresPosees = ignores !== undefined && (ignores.roles.length > 0 || ignores.constats.length > 0);

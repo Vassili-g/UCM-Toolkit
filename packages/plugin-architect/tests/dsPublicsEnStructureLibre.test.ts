@@ -112,8 +112,8 @@ const ATTENDUS: Record<string, {
   primer: {
     collections: 6, variables: 1711,
     sans: { 'C63:couleur-transparente': 2 },
-    // Le dossier `shadow` n'a aucun alias quand 899 des 919 autres variables en ont : ses 18 constats sont une seule question (P58, Q1).
-    avec: { 'C63:alias-attendu': 41, 'C63:dossier-hors-regle': 1, 'C63:couleur-transparente': 2 },
+    // Le dossier `shadow` n'a aucun alias, et aucune cible n'a une de ses valeurs : il ne pose pas de question (P58, L-D4).
+    avec: { 'C63:alias-attendu': 41, 'C63:couleur-transparente': 2 },
     candidatsAvec: 1,
   },
   spectrum: {

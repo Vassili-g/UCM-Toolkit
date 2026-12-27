@@ -113,6 +113,10 @@ export const TEXTES = {
   rienARegler: 'Architect ne trouve rien à régler dans cette library.',
   phraseHistorique: 'Annulez la dernière écriture de chaque sorte sur les variables.',
 
+  // TODO(texte)
+  dossiersDeComposants: 'Dossiers de composants',
+  dossiersDeComposantsAide: 'Cochez les dossiers qui contiennent les variables de vos composants. Architect réunit les défauts d’un même composant dans une carte.',
+
   aliasEntreCollections: 'Alias entre collections',
   aliasEntreCollectionsAide: 'Un alias prend la valeur d’une autre variable. Une couleur ou une taille saisie à la main n’a pas d’alias.',
   /** Les morceaux d'une vérification : « Signaler les couleurs de », la source, « sans alias vers », la cible ou les collections cochées. */

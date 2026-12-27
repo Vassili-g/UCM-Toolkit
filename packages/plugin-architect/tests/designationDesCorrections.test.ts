@@ -10,9 +10,11 @@ import {
   type CatalogueDeReference, type Constat, type Correction, type StyleDeTexteLu, type StyleLocalLu,
 } from '@ucm-kit/core/controles';
 import type { Index } from '../src/indexation';
+import { lireLesCartesDAlias } from '../src/ui/structure/alias';
 import { grouperLesStylesEnDur } from '../src/ui/structure/stylesEnDur';
+import { lireLesStylesParEcran } from '../src/ui/structure/stylesParEcran';
 import { lireLesCorrections, type CorrectionsLues } from '../src/ui/structure/lecture';
-import type { Issue } from '../src/ui/tokens/designation';
+import { designationDesConstats, type Issue } from '../src/ui/tokens/designation';
 import { designationDesCorrections, designationDuStyle } from '../src/ui/tokens/designationDesCorrections';
 import { BLEU, CRANS, ECRITURE, aucune, horsDuGroupe, lire, neuve, poser, variables, vue, type Monde } from './aides/designations';
 import { controlesLibres, controlesUcm, correctionsDe, libre, ucm, unSeulRole } from './aides/mondesDesCorrections';
@@ -69,20 +71,21 @@ function stylesLus(lus: readonly StyleLocalLu[], c = typo()): { index: Index; co
 
 /** Les constats d'une carte de style, retrouvés comme `lireLesStylesLies` les réunit. */
 function constatsDeLaCarte(carte: CorrectionsLues['styles'][number], constats: readonly Constat[]): Constat[] {
-  if (carte.modesDuJeu) return duGenre(constats, 'style-du-mode').filter(({ faits }) => carte.modesDuJeu!.styles.includes(String(faits.style)));
   return constats.filter(({ id }) => id === carte.cle || id.startsWith(`${carte.cle}:`));
 }
 
 /** Chaque carte que `lireLesCorrections` rend, avec sa désignation. */
 function designations(index: Index, constats: readonly Constat[]): { sorte: string; issue: Issue }[] {
   const corrections = correctionsDe(constats);
-  const lues = lireLesCorrections(corrections, NOMS, constats, true);
+  const lues = lireLesCorrections(corrections, NOMS, constats);
   const parId = new Map(corrections.map((correction) => [correction.id, correction]));
   const aCocher = [...lues.variables, ...lues.crans, ...lues.modes, ...lues.scopes].map((carte) => ({
     sorte: carte.sorte,
     issue: designationDesCorrections(carte.lignes.map(({ id }) => parId.get(id)!), index),
   }));
-  return [...aCocher, ...lues.styles.map((carte) => ({ sorte: 'styles', issue: designationDuStyle(constatsDeLaCarte(carte, constats), index) }))];
+  const alias = lireLesCartesDAlias(constats, [], NOMS).map((carte) => ({ sorte: 'alias', issue: designationDesConstats(carte.constats, index) }));
+  const parEcran = lireLesStylesParEcran(constats).map((carte) => ({ sorte: 'styles-par-ecran', issue: designationDuStyle(carte.constats, index) }));
+  return [...aCocher, ...alias, ...parEcran, ...lues.styles.map((carte) => ({ sorte: 'styles', issue: designationDuStyle(constatsDeLaCarte(carte, constats), index) }))];
 }
 
 function sansDesignationVide(index: Index, constats: readonly Constat[]): Set<string> {
@@ -108,7 +111,7 @@ test('aucune carte à cocher ni carte de style ne désigne rien', () => {
   for (const { index, constats } of [stylesLus([perime]), stylesLus(PAR_ECRAN)]) {
     for (const sorte of sansDesignationVide(index, constats)) sortes.add(sorte);
   }
-  assert.deepEqual([...sortes].sort(), ['crans', 'modes', 'scopes', 'styles', 'variables']);
+  assert.deepEqual([...sortes].sort(), ['alias', 'crans', 'modes', 'scopes', 'styles', 'styles-par-ecran', 'variables']);
 });
 
 // ---------- Une désignation par sorte de correction ----------

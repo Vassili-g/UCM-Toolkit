@@ -1,17 +1,18 @@
-/** R6 sur un double de Figma, de la carte du jeu à l'annulation de sa liaison. */
+/** R6 sur un double de Figma, de la question des styles par écran à l'annulation d'une liaison. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { controlerLesStyles, type CatalogueDeReference, type StyleDeTexteLu } from '@ucm-kit/core/controles';
-import { erreursDeCarte, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { aplatirLesMorceaux, erreursDeCarte, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import { ecrireLaStructure, annulerLeDernierLotDeStructure, type ApiDeStructure } from '../src/ecriture/structure';
 import { creerPortDeRegles } from '../src/ecriture/noms';
+import { carteDeDefaut } from '../src/ui/structure/alias';
 import { lireLesStylesLies } from '../src/ui/structure/stylesLies';
+import { lireLesStylesParEcran } from '../src/ui/structure/stylesParEcran';
 import { carteDeStyleLie } from '../src/ui/structure/carte';
 import { monterLesCorrections } from '../src/ui/structure/corrections';
 import { lireLesCorrections } from '../src/ui/structure/lecture';
 import { controlerHorsUcm } from '../src/nomenclature/controlesHorsUcm';
 import { atelierDEcriture } from './figmaDeTest';
-import { casesDeLignes } from './outils/casesDeLignes';
 import { bancDeLaConfiguration, envoyes } from './outils/configurationDeTest';
 
 const modes = ['petit', 'moyen', 'grand'];
@@ -24,23 +25,20 @@ const catalogue: CatalogueDeReference = { version: 1, architecture: 'libre', lib
 const choixDesJeux = { champs: [], espaces: false, exceptions: [], modesDesDossiers: dossiers.map((dossier, i) => ({ dossier, collection: 'c', mode: modes[i] })) };
 const constats = () => controlerLesStyles({ styles, catalogue, architecture: 'libre', choixDesJeux });
 
-test('R6 rend une carte par jeu, une case par champ décochée, et coche les trois corrections', () => {
-  const cartes = lireLesStylesLies(constats());
-  assert.equal(cartes.length, 1);
-  assert.equal(cartes[0].champs.length, 1);
-  assert.deepEqual(cartes[0].lignes.map(l => l.cocheeParDefaut), [false, false, false]);
-  const carte = carteDeStyleLie(cartes[0], { cochees: new Set(), inactif: false });
-  assert.deepEqual(erreursDeCarte(carte), []);
-  assert.equal(carte.ou?.length, 3);
+test('R6 rend une seule question pour les trois styles, sans case', () => {
+  const [carte] = lireLesStylesParEcran(constats());
+  assert.equal(carte.constats.length, 3);
+  const rendue = carteDeDefaut(carte.defauts[0], { cochees: new Set(), choisies: new Map(), inactif: false });
+  assert.deepEqual(erreursDeCarte(rendue), []);
+  assert.equal(rendue.tete.gabarit, 'question');
+  assert.deepEqual(lireLesStylesLies(constats()), []);
   const element = () => document.createElement('div');
   const hotes = { manquantes: element(), crans: element(), modes: element(), scopes: element(), textes: element(), ombres: element() };
   const rendu = monterLesCorrections({ element: element(), hotes, auChangement() {} });
   rendu.poser(lireLesCorrections(constats().flatMap(c => c.correction ? [c.correction] : []), { nom: () => null, cle: () => null }, constats()));
-  const cases = casesDeLignes(hotes.textes);
-  assert.equal(cases.length, 1);
   assert.deepEqual(rendu.idsCoches(), []);
-  cases[0].checked = true; cases[0].dispatchEvent(new Event('change'));
-  assert.equal(rendu.idsCoches().length, 3);
+  rendu.toutCocher();
+  assert.deepEqual(rendu.idsCoches(), [], '« Tout cocher » ne répond pas à une question');
 });
 
 test('R6 lie une taille après chargement de police et Historique remet sa valeur en dur', async () => {
@@ -102,6 +100,9 @@ test('R6 garde les champs sans candidat et liste les variables ambiguës dans la
   const carte = carteDeStyleLie(cartes[0], { cochees: new Set(), inactif: false });
   assert.equal(carte.tete.gabarit, 'question');
   assert.deepEqual(erreursDeCarte(carte), []);
+  assert.equal(aplatirLesMorceaux(carte.titre ?? []), 'Plusieurs variables ont la même valeur que le style Titre/Grand');
+  assert.deepEqual(cartes[0].lignes, [], 'aucune case : le choix se fait dans Figma');
+  assert.deepEqual(lireLesStylesParEcran(constats), [], 'rien à lier sans choisir');
 });
 
 test('R6 Configuration associe un dossier à un mode sans égard à la casse, et choisit la collection qui nomme le plus de dossiers', async () => {

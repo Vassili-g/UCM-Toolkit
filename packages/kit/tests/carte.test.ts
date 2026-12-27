@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   TYPES_D_ALERTE,
   erreursDeCarte,
+  erreursDeCarteDeComposant,
   mentionDeChamp,
   mentionDeCollection,
   mentionDeLayer,
@@ -17,7 +18,9 @@ import {
   morceauMention,
   morceauTexte,
   objetsRepetes,
+  type CarteDeComposant,
   type CarteDeConstat,
+  type EncartDObjets,
   type JeuDeMention,
   type Mention,
   type Morceau,
@@ -483,4 +486,68 @@ test('l’encart d’une réponse tirée entre dans la validation de la carte et
   assert.deepEqual(erreursDeCarte({ ...choix, encart: { ...choix.encart as Extract<CarteDeConstat['encart'], { forme: 'choix' }>, effet: { ...effet, lignes: [ligne, ligne] } } }), ['encart valeurs : l’identifiant « a » est employé deux fois']);
   const saisie: CarteDeConstat = { id: 's', tete: { gabarit: 'question' }, ou: [], encart: { forme: 'saisie', titre: 'N', nomAccessible: 'N', valeur: 'contour', action: 'lier', effet } };
   assert.deepEqual(erreursDeCarte(saisie), [], 'répondue, une saisie n’a plus son action de réponse');
+});
+
+// Les objets d'un défaut et la carte de composant.
+
+const OBJETS: EncartDObjets = {
+  forme: 'objets',
+  lignes: [
+    { id: 'fond', nom: [morceauMention(mentionDeToken('banniere/fond'))], nomAccessible: 'banniere fond', avant: { couleur: '#ffffff' }, apres: { couleur: '#00000080' } },
+    { id: 'texte', nom: [morceauMention(mentionDeToken('banniere/texte'))], nomAccessible: 'banniere texte', avant: { exemple: { encre: '#1a1a1a', fond: '#ffffff', contraste: '17:1' } }, apres: { texte: 'Teinte/100' } },
+  ],
+};
+
+test('une liste à recherche défile : elle refuse « suite »', () => {
+  const recherche = { valeur: '', nomAccessible: 'Rechercher une variable', vide: 'Aucune variable ne correspond à cette recherche.' };
+  const carte: CarteDeConstat = { id: 'recherche', tete: { gabarit: 'question' }, ou: [], encart: { forme: 'choix', titre: 'Variables', recherche, reponses: [{ id: 'a', texte: [mots('A')] }, { id: 'b', texte: [mots('B')] }] } };
+  assert.deepEqual(erreursDeCarte(carte), []);
+  assert.match(erreursDeCarte({ ...carte, encart: { ...carte.encart!, visibles: 1, suite: 'Voir les autres' } as CarteDeConstat['encart'] }).join(' | '), /recherche défile, sans « suite »/);
+});
+
+const AVEC_OBJETS: CarteDeConstat = { id: 'objets', tete: { gabarit: 'question' }, ou: [], objets: OBJETS };
+
+test('les objets d’une carte refusent un identifiant en double, une couleur illisible et une suite absente ou sans rang', () => {
+  assert.deepEqual(erreursDeCarte(AVEC_OBJETS), []);
+  assert.deepEqual(erreursDeCarte({ ...AVEC_OBJETS, objets: undefined, encart: OBJETS }), []);
+  const avec = (objets: EncartDObjets): string => erreursDeCarte({ ...AVEC_OBJETS, objets }).join(' | ');
+  assert.match(avec({ ...OBJETS, lignes: [OBJETS.lignes[0]!, OBJETS.lignes[0]!] }), /encart objets.*« fond » est employé deux fois/);
+  assert.match(avec({ ...OBJETS, lignes: [{ ...OBJETS.lignes[0]!, avant: { couleur: 'blanc' } }] }), /« blanc » n’est pas une couleur/);
+  assert.match(avec({ ...OBJETS, lignes: [{ ...OBJETS.lignes[1]!, avant: { exemple: { encre: '#fff', fond: '#ffffff', contraste: '1:1' } } }] }), /« #fff » n’est pas une couleur/);
+  assert.match(avec({ ...OBJETS, visibles: 1 }), /« suite » manque/);
+  assert.equal(avec({ ...OBJETS, visibles: 1, suite: 'Voir l’autre' }), '');
+  assert.equal(avec({ ...OBJETS, visibles: 2 }), '');
+  assert.match(avec({ ...OBJETS, visibles: 0, suite: 'Voir les autres' }), /« visibles » vaut 0/);
+});
+
+test('une carte n’a qu’une liste à cases, pour que les gestes d’une case la désignent', () => {
+  const effet = { forme: 'valeurs', titreAvant: 'Aujourd’hui', titreApres: 'Après', cases: true, lignes: [{ id: 'a', avant: [], apres: [] }] } as const;
+  const choix = { forme: 'choix', titre: 'Quoi ?', reponses: [{ id: 'oui', texte: [] }], effet } as const;
+  assert.deepEqual(erreursDeCarte({ ...AVEC_OBJETS, encart: choix }), []);
+  assert.match(erreursDeCarte({ ...AVEC_OBJETS, objets: { ...OBJETS, cases: true }, encart: choix }).join(' '), /une seule liste à cases par carte, 2 trouvées/);
+});
+
+test('un objet cité par le titre ou par une ligne compte comme cité par la carte', () => {
+  const fond = morceauMention(mentionDeToken('banniere/fond'));
+  assert.deepEqual(objetsRepetes(AVEC_OBJETS), []);
+  assert.deepEqual(textesDe(objetsRepetes({ ...AVEC_OBJETS, titre: [fond] })), ['banniere/fond']);
+  assert.deepEqual(textesDe(objetsRepetes({ ...AVEC_OBJETS, quoi: [fond] })), ['banniere/fond']);
+  assert.deepEqual(textesDe(objetsRepetes({ ...AVEC_OBJETS, objets: undefined, encart: OBJETS, titre: [fond] })), ['banniere/fond']);
+});
+
+const point = (id: string, extra: Partial<CarteDeConstat> = {}): { carte: CarteDeConstat } => ({ carte: { id, tete: { gabarit: 'correction' }, ou: [], titre: [mots(`Défaut ${id}`)], ...extra } });
+const COMPOSANT: CarteDeComposant = { id: 'composant:banniere', genre: 'Composant dans Theme', nom: 'banniere', points: [point('a'), point('b')] };
+
+test('une carte de composant refuse moins de deux points, un identifiant en double, un point sans titre ou avec une ligne Où, et une bascule sans enfoncee', () => {
+  const erreurs = (carte: Partial<CarteDeComposant>): string => erreursDeCarteDeComposant({ ...COMPOSANT, ...carte }).join(' | ');
+  assert.equal(erreurs({}), '');
+  assert.equal(erreurs({ bascule: { id: 'voir', libelle: 'Voir', enfoncee: false } }), '');
+  assert.match(erreurs({ points: [point('a')] }), /au moins deux, 1 trouvé/);
+  assert.match(erreurs({ points: [point('a'), point('a')] }), /« a » est employé deux fois/);
+  assert.match(erreurs({ points: [point('a'), point('b', { titre: undefined })] }), /point « b » : le titre manque/);
+  assert.match(erreurs({ points: [point('a'), point('b', { titre: [] })] }), /point « b » : le titre manque/);
+  assert.match(erreurs({ points: [point('a'), point('b', { ou: [mentionDeCollection('Theme')] })] }), /point « b » : un point n’a pas de ligne Où/);
+  assert.match(erreurs({ points: [point('a'), point('b', { actions: [{ id: 'voir', libelle: 'Voir', enfoncee: false }] })] }), /point « b » : un point n’a pas de bascule/);
+  assert.match(erreurs({ bascule: { id: 'voir', libelle: 'Voir' } }), /« voir » n’a pas « enfoncee »/);
+  assert.match(erreurs({ points: [point('a'), point('b', { actions: [{ id: 'x', libelle: 'X', principale: true, rare: true }] })] }), /point « b » : actions : « x » est principale et rare/);
 });

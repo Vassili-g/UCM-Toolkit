@@ -25,21 +25,15 @@ import {
   type JeuDeMention,
   type Mention,
 } from '@ucm-kit/core/referentiel';
+import { TEXTES_DE_CARTE_FR } from '../src/ui/textesDeCarte';
 import { boutonsDAction, creerCarteDeConstat, figerLesReponses, marquerLaCarteMontree, poserAvantLesActions, poserLaBascule, type GestesDeCarte, type TextesDeCarte } from '../src/ui/CarteDeConstat';
 import { feuilleDuLangage } from '../lois/styles';
 import { comme, poserLeDom, textes, type ElementDeTest } from './aides/domDeTest';
 
 poserLeDom();
 
-const TEXTES: TextesDeCarte = {
-  gabarits: { correction: 'Correction', modele: 'Correction par modèle', question: 'Question' },
-  etats: { appliquee: 'Appliquée', annulee: 'Annulée dans Figma', 'plus-tard': 'Plus tard', perimee: 'à relire', ignoree: 'Ignoré dans ce fichier', gardee: 'Gardé tel quel' },
-  plusDActions: 'Plus d’actions',
-  toutCocher: 'Tout cocher',
-  seuilTenu: 'seuil tenu',
-  sousLeSeuil: 'sous le seuil',
-  exempleDeBouton: 'Bouton',
-};
+/** Les mots français du socle, sauf l'état périmé, écrit sans majuscule dans ce test. */
+const TEXTES: TextesDeCarte = { ...TEXTES_DE_CARTE_FR, etats: { ...TEXTES_DE_CARTE_FR.etats, perimee: 'à relire' } };
 
 test('la saisie commune attend un nom et envoie par Entrée ou par son action', () => {
   const saisies: string[] = [];
@@ -437,6 +431,38 @@ const REPONSES: CarteDeConstat = {
   },
   actions: [{ id: 'lier', libelle: 'Lier', principale: true }],
 };
+
+test('une liste à recherche filtre sans accents ni casse, garde la réponse choisie et dit quand rien ne correspond', () => {
+  const saisies: string[] = [];
+  const recherche = { valeur: '', nomAccessible: 'Rechercher une variable', vide: 'Aucune variable ne correspond à cette recherche.' };
+  const reponses = ['Été/bleu/100', 'Été/bleu/200', 'Hiver/gris/100'].map((nom) => ({ id: nom, texte: [mots(nom)] }));
+  const carte: CarteDeConstat = { id: 'r', tete: { gabarit: 'question' }, ou: [UNE], encart: { forme: 'choix', titre: 'Variables', recherche, reponses } };
+  const vues = (racine: ElementDeTest) => racine.querySelectorAll('.carte-constat-reponse').filter(({ hidden }) => !hidden).map(({ textContent }) => textContent);
+  const chercher = (racine: ElementDeTest, texte: string) => { const champ = racine.querySelector('.carte-constat-saisie')!; champ.value = texte; champ.dispatchEvent(new Event('input')); };
+  const racine = creer(carte, { saisieChangee: (valeur) => saisies.push(valeur) });
+  const vide = racine.querySelector('.carte-constat-recherche-vide')!;
+  assert.equal(racine.querySelector('.carte-constat-saisie')!.getAttribute('aria-label'), 'Rechercher une variable');
+  assert.equal(vues(racine).length, 3);
+  assert.equal(vide.hidden, true);
+  chercher(racine, '100 ETE');
+  assert.deepEqual(vues(racine), ['Été/bleu/100']);
+  chercher(racine, 'rouge');
+  assert.deepEqual(vues(racine), []);
+  assert.equal(vide.hidden, false);
+  assert.deepEqual(saisies, ['100 ETE', 'rouge']);
+  // Dessinée de nouveau, la carte garde le texte tapé, et la réponse choisie reste visible.
+  const reprise = creer({ ...carte, encart: { ...carte.encart!, recherche: { ...recherche, valeur: 'été' }, propose: 'Hiver/gris/100' } as CarteDeConstat['encart'] });
+  assert.deepEqual(vues(reprise), ['Été/bleu/100', 'Été/bleu/200', 'Hiver/gris/100']);
+});
+
+test('au-delà de `visibles`, les autres réponses attendent derrière la suite, sauf celle qui est choisie', () => {
+  const reponses = ['a', 'b', 'c', 'd'].map((id) => ({ id, texte: [mots(id)] }));
+  const racine = creer({ id: 's', tete: { gabarit: 'question' }, ou: [UNE], encart: { forme: 'choix', titre: 'Variables', reponses, visibles: 2, suite: 'Voir les autres', propose: 'd' } });
+  const vues = () => racine.querySelectorAll('.carte-constat-reponse').filter(({ hidden }) => !hidden).map(({ textContent }) => textContent);
+  assert.deepEqual(vues(), ['a', 'b', 'd']);
+  racine.querySelectorAll('button').find(({ textContent }) => textContent.includes('Voir les autres'))!.clic();
+  assert.deepEqual(vues(), ['a', 'b', 'c', 'd']);
+});
 
 test('une question montre la valeur d’aujourd’hui, puis une réponse par ligne, la proposée choisie d’avance', () => {
   const encart = creer(REPONSES).querySelector('.carte-constat-encart')!;

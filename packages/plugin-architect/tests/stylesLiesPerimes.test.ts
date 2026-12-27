@@ -117,7 +117,7 @@ test('la carte nomme le style, le champ, la variable liée et la variable propos
   assert.deepEqual(erreursDeCarte(carte), []);
   const dit = JSON.stringify(carte);
   assert.match(dit, /Libelle \/ Grand/);
-  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), '3 propriétés de ce style sont liées à des variables qui ne sont pas dans les collections du fichier.');
+  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), '3 propriétés de ce style sont liées à des variables absentes des collections du fichier.');
   assert.match(dit, /Taille/);
   assert.match(dit, /Même valeur\./);
   assert.match(dit, /24 px/);

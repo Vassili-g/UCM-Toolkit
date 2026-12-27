@@ -1,5 +1,5 @@
 /**
- * P58 8.8 : une carte pour les noms de style qui visent les mêmes variables, une carte pour les ombres en dur sur les mêmes champs, et
+ * P58, 11.6 et 8.8 : une seule question pour les styles rangés par écran, une carte pour les ombres sans variable sur les mêmes champs, et
  * leurs gestes jusqu'à l'écriture et au rangement. Styles et variables inventés.
  */
 import assert from 'node:assert/strict';
@@ -11,20 +11,20 @@ import { aplatirLesMorceaux, erreursDeCarte, texteDeLArchitectureDuFichier } fro
 import { comme, poserLeDom } from '../../plugin-socle/tests/aides/domDeTest';
 import { lireLesIgnores } from '../src/ecriture/ignores';
 import { creerPortDeRegles } from '../src/ecriture/noms';
-import { ecrireLaStructure, type ApiDeStructure } from '../src/ecriture/structure';
+import { annulerLeDernierLotDeStructure, ecrireLaStructure, type ApiDeStructure } from '../src/ecriture/structure';
 import type { PluginMessage } from '../src/messages';
 import type { Constat } from '../src/messages/commun';
 import { reinitialiserLAnalyse } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
-import { oublierLaLectureGardee, rangementDeFigma, traiterAvec, type Acces } from '../src/sandbox/structure';
+import { oublierLaLectureGardee, rangementDeFigma, traiterAvec } from '../src/sandbox/structure';
+import { carteDeDefaut, type DefautLu } from '../src/ui/structure/alias';
 import { carteDeStyleLie } from '../src/ui/structure/carte';
-import { monterLesCorrections } from '../src/ui/structure/corrections';
-import { lireLesCorrections } from '../src/ui/structure/lecture';
 import { carteDesStylesEnDur, grouperLesStylesEnDur, monterLesStylesEnDur } from '../src/ui/structure/stylesEnDur';
 import { lireLesStylesLies } from '../src/ui/structure/stylesLies';
+import { lireLesStylesParEcran } from '../src/ui/structure/stylesParEcran';
 import { atelierDEcriture } from './figmaDeTest';
 import { accesDeStructure } from './outils/accesDeStructure';
-import { casesDeLignes } from './outils/casesDeLignes';
+import { modeTokensDuFichier } from './outils/ecranDesAlias';
 
 poserLeDom();
 beforeEach(() => { reinitialiserLAnalyse(); oublierLaLectureGardee(); });
@@ -55,68 +55,64 @@ const derniere = (messages: readonly PluginMessage[]) => messages.filter((m): m 
 const texteDe = (element: HTMLElement): string => comme(element).textContent ?? '';
 const INTERDITS = /(?<![\p{L}])(jeux?|champs?)(?![\p{L}])/iu;
 
-function monter(constats: readonly Constat[]) {
-  const element = () => document.createElement('div');
-  const hotes = { manquantes: element(), crans: element(), modes: element(), scopes: element(), textes: element(), ombres: element() };
-  const rendu = monterLesCorrections({ element: element(), hotes, auChangement() {} });
-  rendu.poser(lireLesCorrections(constats.flatMap(c => c.correction ? [c.correction] : []), { nom: () => null, cle: () => null }, constats));
-  return { rendu, hotes };
-}
+const seule = (constats: readonly Constat[]): DefautLu => { const [carte] = lireLesStylesParEcran(constats); assert.equal(carte.defauts.length, 1); return carte.defauts[0]; };
+const carteDe = (constats: readonly Constat[]) => carteDeDefaut(seule(constats), { cochees: new Set(), choisies: new Map(), inactif: false });
 
-test('deux noms de style sur les mêmes variables font une carte, un autre nom en fait une seconde', () => {
-  const cartes = lireLesStylesLies(constatsDe([...GRAND, ...MOYEN, ...CORPS]));
-  assert.equal(cartes.length, 2);
-  const [titres, corps] = cartes;
-  assert.deepEqual(titres.modesDuJeu!.styles, [...GRAND, ...MOYEN].map(({ nom }) => nom).sort((a, b) => titres.modesDuJeu!.styles.indexOf(a) - titres.modesDuJeu!.styles.indexOf(b)));
-  assert.equal(titres.modesDuJeu!.styles.length, 6);
-  assert.equal(corps.modesDuJeu!.styles.length, 3);
-  assert.equal(titres.champs.length, 2);
-  assert.equal(titres.lignes.length, 12);
-  assert.deepEqual(titres.lignes.map(({ cocheeParDefaut }) => cocheeParDefaut), Array(12).fill(false));
-  assert.equal(new Set(cartes.map(({ cle }) => cle)).size, 2);
-});
-
-test('la carte réunie nomme ses styles, montre une fois chaque propriété avec ses valeurs par mode, sans « jeu » ni « champ »', () => {
-  const [titres] = lireLesStylesLies(constatsDe([...GRAND, ...MOYEN]));
-  const carte = carteDeStyleLie(titres, { cochees: new Set(), inactif: false });
+test('tous les noms de style font une seule question, qui dit les écrans et la valeur dans un cadre sans mode', () => {
+  const constats = constatsDe([...GRAND, ...MOYEN, ...CORPS]);
+  assert.equal(lireLesStylesParEcran(constats).length, 1);
+  assert.deepEqual(lireLesStylesLies(constats), [], 'aucune carte par style');
+  const carte = carteDe(constats);
   assert.deepEqual(erreursDeCarte(carte), []);
-  assert.equal(carte.ou?.length, 6);
-  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Les 6 styles nommés Titre/Grand et Titre/Moyen ont 2 propriétés sans variable. Une variable de Mise en page correspond à ces valeurs dans les modes indiqués.');
-  assert.equal(titres.champs[0].saisieAvant, '14 px, mode Mobile ; 16 px, mode Tablette ; 18 px, mode Bureau');
-  const { hotes } = monter(constatsDe([...GRAND, ...MOYEN]));
-  assert.doesNotMatch(texteDe(hotes.textes), INTERDITS);
-  assert.match(texteDe(hotes.textes), /Propriété/);
+  assert.equal(aplatirLesMorceaux(carte.titre ?? []), 'Les tailles de 3 styles sont écrites sans variable');
+  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Chaque style existe en Mobile, Tablette et Bureau. Des variables ont les mêmes valeurs dans les modes correspondants. Sans mode sur le frame, un style lié prend la valeur du mode par défaut Mobile.');
+  assert.deepEqual(carte.encart?.forme === 'choix' ? carte.encart.reponses.map(({ texte }) => aplatirLesMorceaux(texte)) : [], ['Lier les styles aux variables', 'Garder les valeurs actuelles']);
+  assert.deepEqual(carte.actions?.map(({ libelle, inactive }) => [libelle, inactive]), [['Valider', true]]);
+  assert.doesNotMatch(JSON.stringify([carte.titre, carte.quoi, carte.objets?.lignes.map(({ detail }) => detail)]), INTERDITS);
 });
 
-test('une case de la carte réunie coche les corrections de tous ses styles', () => {
-  const { rendu, hotes } = monter(constatsDe([...GRAND, ...MOYEN]));
-  const cases = casesDeLignes(hotes.textes);
-  assert.equal(cases.length, 2);
-  assert.deepEqual(rendu.idsCoches(), []);
-  cases[0].checked = true; cases[0].dispatchEvent(new Event('change'));
-  assert.deepEqual([...rendu.idsCoches()].sort(), [...GRAND, ...MOYEN].map(({ id }) => `C63:${id}:style-du-mode:taille`).sort());
+test('les lignes montrent les seules valeurs qui changent dans un cadre sans mode : la taille d’abord, le plus grand écart en tête', () => {
+  const lignes = seule(constatsDe([...GRAND, ...CORPS])).lignes('apres');
+  assert.deepEqual(lignes.map(({ nomAccessible, avant, apres }) => [nomAccessible, avant, apres]).slice(0, 3), [
+    ['Bureau/Titre/Grand, taille', { texte: '18 px' }, { texte: '14 px' }],
+    ['Tablette/Titre/Grand, taille', { texte: '16 px' }, { texte: '14 px' }],
+    ['Bureau/Corps/Texte, taille', { texte: '13 px' }, { texte: '11 px' }],
+  ]);
+  assert.equal(lignes.some(({ nomAccessible }) => nomAccessible.startsWith('Mobile/')), false, 'le mode par défaut ne change rien');
+  assert.ok(seule(constatsDe(GRAND)).lignes('garder').every(({ apres }) => apres === undefined));
 });
 
-test('une propriété sans variable le dit sur sa ligne, dans la même carte, et aucun C95 ne reste', () => {
+test('un seul nom de style se nomme ; une propriété autre que la taille change le titre', () => {
+  assert.equal(seule(constatsDe(GRAND)).titre, 'Les tailles du style Titre/Grand sont écrites sans variable');
+  const avecEspacement: CatalogueDeReference = { ...catalogue, variables: [...catalogue.variables, variable('e-titre', 'Titre/espacement', [1, 2, 3], 'LETTER_SPACING')] };
+  const espaces = GRAND.map((style, i): StyleDeTexteLu => ({ ...style, espacement: { unite: 'PIXELS', valeur: i + 1 } }));
+  assert.equal(seule(constatsDe(espaces, avecEspacement)).titre, 'Les propriétés du style Titre/Grand sont écrites sans variable');
+});
+
+test('une propriété sans variable de même valeur reste comptée dans la question, et Garder la garde aussi', () => {
   const espacees = textes('Titre/Grand', [14, 16, 18], [20, 24, 28], { espacement: { unite: 'PIXELS', valeur: 3 } });
   const constats = constatsDe([...espacees, ...MOYEN]);
   assert.equal(constats.filter(c => c.code === 'C95').length, 0);
-  const cartes = lireLesStylesLies(constats);
-  assert.equal(cartes.length, 1);
-  assert.equal(cartes[0].champs.length, 3);
-  assert.equal(cartes[0].champs.find(c => c.proposee === undefined)!.saisieApres, 'Aucune variable ne correspond à cette valeur.');
-  assert.equal(cartes[0].lignes.length, 12);
+  assert.deepEqual(lireLesStylesLies(constats), []);
+  const defaut = seule(constats);
+  assert.equal(defaut.note, 'Pour 3 styles, aucune variable n’a la même valeur (espacement des lettres). Ces valeurs restent identiques.');
+  const [lier, garder] = defaut.reponses.map(({ geste }) => geste);
+  assert.equal(lier.sorte === 'ecrire' && lier.ids.length, 12);
+  assert.equal(garder.sorte === 'garder' && garder.constats.length, 15);
 });
 
-test('deux valeurs d’un même mode se distinguent par les noms des styles', () => {
-  const a = textes('Titre/Grand', [14, 16, 18], [20, 24, 28], { espacement: { unite: 'PIXELS', valeur: 3 } });
-  const b = textes('Titre/Moyen', [14, 16, 18], [20, 24, 28], { espacement: { unite: 'PIXELS', valeur: 4 } });
-  const [carte] = lireLesStylesLies(constatsDe([...a, ...b]));
-  assert.equal(carte.champs.find(c => c.proposee === undefined)!.saisieAvant, `3 px (${a.map(({ nom }) => nom).join(', ')}) ; 4 px (${b.map(({ nom }) => nom).join(', ')})`);
+test('un style dont un champ a plusieurs variables garde sa carte à lui, à côté de la question', () => {
+  const double: CatalogueDeReference = { ...catalogue, variables: [...catalogue.variables, variable('t-bis', 'Titre/autre taille', [14, 16, 18], 'FONT_SIZE')] };
+  const constats = constatsDe([...GRAND, ...CORPS], double);
+  const [carte, ...autres] = lireLesStylesLies(constats);
+  assert.equal(autres.length, 0);
+  assert.deepEqual(carte.modesDuJeu?.styles, GRAND.map(({ nom }) => nom));
+  assert.equal(carteDeStyleLie(carte, { cochees: new Set(), inactif: false }).tete.gabarit, 'question');
+  assert.equal(seule(constats).titre, 'Les tailles de 2 styles sont écrites sans variable');
 });
 
-test('cocher la carte réunie puis Appliquer lie chaque style, vérifié sur les écritures de Figma', async () => {
-  const styles = [...GRAND, ...MOYEN];
+/** Les styles du fichier, l'écran relié au sandbox, et ce que Figma a reçu. */
+async function fichierDeStyles(styles: readonly StyleDeTexteLu[]) {
   const a = atelierDEcriture({
     declaration: texteDeLArchitectureDuFichier(false),
     locales: catalogue.variables.map(v => ({ id: `V:${v.cle}`, key: v.cle, name: v.nom, type: 'FLOAT', collection: 'c', scopes: v.scopes, valuesByMode: {} })),
@@ -126,28 +122,51 @@ test('cocher la carte réunie puis Appliquer lie chaque style, vérifié sur les
   const duFichier = new Map(styles.map(style => [style.id, {
     id: style.id, name: style.nom, fontSize: style.taille, lineHeight: { unit: 'PIXELS', value: style.interligne!.valeur },
     fontName: { family: 'Inter', style: 'Regular' }, boundVariables: {} as Record<string, unknown>,
-    setBoundVariable(champ: string, lue: { id: string } | null) { ecritures.push(`${style.id}:${champ}:${lue?.id}`); this.boundVariables[champ] = { type: 'VARIABLE_ALIAS', id: lue?.id }; },
+    setBoundVariable(champ: string, lue: { id: string } | null) {
+      ecritures.push(`${style.id}:${champ}:${lue?.id}`);
+      if (lue) this.boundVariables[champ] = { type: 'VARIABLE_ALIAS', id: lue.id }; else delete this.boundVariables[champ];
+    },
   }]));
   const api = { ...a.api, getStyleByIdAsync: async (id: string) => duFichier.get(id) ?? null } as unknown as ApiDeStructure;
   const stockage = creerPortDeRegles(a.api as unknown as PluginAPI);
-  const acces: Acces = accesDeStructure({
-    horsUcm: () => true, catalogueLibre: async () => catalogue, styles: async () => styles,
-    choixDesJeux: () => ({ champs: [], espaces: false, exceptions: [] }),
+  const lie = (style: StyleDeTexteLu, champ: string): boolean => duFichier.get(style.id)!.boundVariables[champ] !== undefined;
+  const b = await modeTokensDuFichier(catalogue, { acces: {
+    catalogueLibre: async () => catalogue, choixDesJeux: () => ({ champs: [], espaces: false, exceptions: [] }),
+    // Un champ lié n'a plus de valeur à lier : le style relu ne le rend plus.
+    styles: async () => styles.map(style => ({ ...style, liees: ['fontSize', 'lineHeight'].filter(champ => lie(style, champ)) })),
     ecrire: (corrections, nomsLus) => ecrireLaStructure(corrections, { api, stockage, nomsLus }),
-  });
-  const messages: PluginMessage[] = [];
-  const contexte = { figma: a.api, envoyer: (m: PluginMessage) => messages.push(m), surveillerLeDocument() {} } as unknown as Contexte;
-  const traiter = traiterAvec(acces);
-  await traiter({ type: 'lire-structure', demande: 1 }, contexte);
-  const lue = derniere(messages);
-  const { rendu, hotes } = monter(lue.constats);
-  const cases = casesDeLignes(hotes.textes);
-  cases[0].checked = true; cases[0].dispatchEvent(new Event('change'));
-  await traiter({ type: 'appliquer-structure', demande: 2, ids: [...rendu.idsCoches()] }, contexte);
-  const bilan = messages.filter((m): m is Extract<PluginMessage, { type: 'structure-appliquee' }> => m.type === 'structure-appliquee').at(-1)!;
-  assert.equal(bilan.ecrites, 6);
-  assert.deepEqual(bilan.sautees, []);
-  assert.deepEqual([...ecritures].sort(), styles.map(({ id }) => `${id}:fontSize:V:t-titre`).sort());
+  } });
+  return { ...b, ecritures, annuler: () => annulerLeDernierLotDeStructure({ api, stockage }) };
+}
+
+test('Valider lie chaque style dans Figma, et l’Historique retire les liaisons', async () => {
+  const b = await fichierDeStyles([...GRAND, ...MOYEN]);
+  const [carte] = b.cartes('textes');
+  b.repondre(carte, 'Lier les styles aux variables');
+  b.bouton(b.cartes('textes')[0], 'Valider').clic();
+  await b.repartir();
+  const bilan = b.messages.filter((m): m is Extract<PluginMessage, { type: 'structure-appliquee' }> => m.type === 'structure-appliquee').at(-1)!;
+  assert.deepEqual([bilan.ecrites, bilan.sautees], [12, []]);
+  assert.deepEqual([...b.ecritures].sort(), [...GRAND, ...MOYEN].flatMap(({ id }) => [`${id}:fontSize:V:t-titre`, `${id}:lineHeight:V:i-titre`]).sort());
+  assert.equal(b.cartes('textes').length, 0);
+  assert.equal((await b.annuler()).defaites, 12);
+});
+
+test('Garder range tous les styles en une fois, sous une seule carte gardée, que Ne plus garder rend entière', async () => {
+  const b = await fichierDeStyles([...GRAND, ...MOYEN]);
+  b.repondre(b.cartes('textes')[0], 'Garder les valeurs actuelles');
+  b.bouton(b.cartes('textes')[0], 'Valider').clic();
+  await b.repartir();
+  assert.deepEqual(b.envoyes.map(({ type }) => type), ['garder-les-constats']);
+  assert.equal(b.cartes('textes').length, 0);
+  assert.deepEqual(b.ecritures, []);
+  const gardes = comme(b.tokens.ignores);
+  comme(gardes.querySelector('.bande-element')).clic();
+  assert.deepEqual(gardes.querySelectorAll('.carte-constat-quoi').map(({ textContent }) => textContent), ['Les tailles de 2 styles sont écrites sans variable']);
+  b.bouton(gardes, 'Ne plus garder').clic();
+  await b.repartir();
+  assert.equal(b.cartes('textes').length, 1);
+  assert.equal(b.derniere().ignores.gardes, undefined);
 });
 
 // ---------- Les ombres en dur ----------
@@ -164,10 +183,9 @@ test('les ombres en dur sur la même propriété font une carte, qui les nomme a
   assert.deepEqual(groupes.map(groupe => groupe.map(c => c.faits.style)), [['Ombre/Douce', 'Ombre/Forte', 'Ombre/Claire'], ['Ombre/Portee']]);
   const carte = carteDesStylesEnDur(groupes[0]);
   assert.deepEqual(erreursDeCarte(carte), []);
-  assert.equal(carte.ou?.length, 3);
-  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Ces 3 styles ont une propriété en dur.');
-  assert.ok(carte.encart?.forme === 'champs');
-  assert.equal(aplatirLesMorceaux(carte.encart.champs[0].ligne), 'Couleur en dur : #000000 (Ombre/Douce, Ombre/Forte) ; #FFFFFF (Ombre/Claire).');
+  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Aucune variable n’a ces couleurs. UCM Exporter peut publier ces styles ainsi.');
+  assert.equal(aplatirLesMorceaux(carte.titre ?? []), '3 styles d’ombre ont une couleur sans variable');
+  assert.deepEqual(carte.objets?.lignes.map(({ nom, avant }) => [aplatirLesMorceaux(nom), avant]), [['Ombre/Douce', { couleur: '#000000' }], ['Ombre/Forte', { couleur: '#000000' }], ['Ombre/Claire', { couleur: '#FFFFFF' }]]);
   for (const autre of groupes) {
     const element = document.createElement('div');
     monterLesStylesEnDur({ textes: document.createElement('div'), ombres: element }).poser(autre);
@@ -181,7 +199,7 @@ test('un texte en dur garde sa carte à lui', () => {
   assert.equal(grouperLesStylesEnDur(constats).length, 2);
 });
 
-test('« Garder tel quel » sur la carte réunie range chacun de ses styles', async () => {
+test('« Garder les valeurs » sur la carte réunie range chacun de ses styles', async () => {
   const a = atelierDEcriture();
   const messages: PluginMessage[] = [];
   const contexte = { figma: a.api, envoyer: (m: PluginMessage) => messages.push(m), surveillerLeDocument() {} } as unknown as Contexte;

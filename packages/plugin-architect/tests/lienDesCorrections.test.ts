@@ -130,7 +130,7 @@ const ATTENDUES: readonly [string, () => string[], string[]][] = [
   ['scopes', () => duGenre(scopes(), 'ucm', (catalogue) => controlerLIntegriteUcm(catalogue), 'scopes'), UN('P/color/cobalt/light/500')],
   ['texte avec espace', () => duGenre(libre(), 'libre', controlesLibres, 'texte-avec-espace'), UN('X/envoyer [Fr,En]')],
   ['dossier d’un seul côté', () => duGenre(libre(), 'libre', controlesLibres, 'dossier-d-un-seul-cote'), ['Voir les 2 variables | correction | M/clair/bouton/a ; M/clair/bouton/b']],
-  ['alias entre groupes', () => duGenre(libre(), 'libre', controlesLibres, 'alias-entre-groupes'), UN('M/clair/texte [Light,Dark]')],
+  ['alias entre groupes', () => duGenre(libre(), 'libre', controlesLibres, 'alias-entre-groupes'), ['Voir la variable | alias | M/clair/fond', 'Voir la variable | alias | M/clair/texte [Light,Dark]']],
 ];
 
 for (const [nom, rendre, attendu] of ATTENDUES) {
@@ -262,7 +262,7 @@ test('un style lié à une variable absente (C96) ouvre la variable locale propo
 test('un style associé à un mode ouvre les variables proposées', () => {
   const constats = stylesLus(DOSSIERS.map((dossier, i) => style(`${dossier}/Titre`, { taille: [14, 18][i] })));
   const m = monter(typo(), constats.filter(({ faits }) => faits.genre === 'style-du-mode'));
-  assert.deepEqual(ouvertures(m), ['Voir la variable | style | Y/titre/taille [Mobile,Bureau]']);
+  assert.deepEqual(ouvertures(m), ['Voir la variable | styles | Y/titre/taille [Mobile,Bureau]']);
 });
 
 test('un champ hors du groupe, sa correction choisie, ouvre la variable liée et la proposée', () => {

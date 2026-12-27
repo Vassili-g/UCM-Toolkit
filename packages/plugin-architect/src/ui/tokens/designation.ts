@@ -222,6 +222,13 @@ const laVariable: Designateur = (constat, index) => {
   return id === undefined ? INTROUVABLE : desVariables([presente(index, id)]);
 };
 
+/** La variable dans les modes que ses corrections écrivent ; sans correction, la variable seule. */
+const laVariableAuxModesCorriges: Designateur = (constat, index) => {
+  const id = variableDuConstat(index, constat);
+  const modes = new Set((constat.corrections ?? []).flatMap(({ cible }) => (cible.mode === undefined ? [] : [cible.mode])));
+  return id === undefined ? INTROUVABLE : desVariables([presente(index, id, modesDansLOrdre(index, index.variables.get(id)!.collection, modes))]);
+};
+
 /** Les variables que ces clés nomment, chacune avec les modes que `modesDe` lui donne ; une variable supprimée depuis n'y est pas. */
 export function desCles(index: Index, cles: readonly string[], modesDe: (id: string) => readonly string[] = () => []): Issue {
   return desVariables(cles.flatMap((cle) => {
@@ -388,7 +395,7 @@ const DESIGNATIONS: Readonly<Record<GenreDeConstat, Designateur>> = {
   'vocabulaire-du-nom': laVariable,
   'couleur-transparente': laVariable,
   'nom-d-un-seul-cote': laVariable,
-  'alias-entre-groupes': laVariable,
+  'alias-entre-groupes': laVariableAuxModesCorriges,
   doublons: lesCandidats,
   'role-en-double': lesCandidats,
   'cible-inaccessible': lesAliasIllisibles,

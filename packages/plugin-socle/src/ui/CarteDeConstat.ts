@@ -3,16 +3,17 @@
  * (`CarteDeConstat`, `referentiel/carte.ts`) ; ce fichier les dessine, et aucun plugin ne pose lui-même une tête, une ligne Où, un
  * encart ou une rangée d'actions. Les classes `carte-constat-*` viennent de `langage.css`.
  *
- * Six places, dans cet ordre : la tête, la ligne Où (le contexte), le quoi et la conséquence, l'encart, le geste, les actions. Une place
- * sans donnée n'est pas posée et ne laisse aucun écart. Les écarts sont ceux du socle (`langage.css`). Une action qui porte `enfoncee`
- * est une bascule : elle se pose dans la tête.
+ * Sept places, dans cet ordre : la tête, la ligne Où (le contexte), le quoi et la conséquence (sous le titre), les objets, l'encart, le
+ * geste, les actions ; une note précède les actions. Une place sans donnée n'est pas posée et ne laisse aucun écart. Les écarts sont ceux
+ * du socle (`langage.css`). Une action qui porte `enfoncee` est une bascule : elle se pose dans la tête. `CarteDeComposant.ts` reprend
+ * la tête et les places sous la ligne Où pour chacun de ses points.
  *
  * La carte n'a pas d'état à elle : une case, un choix ou une action rappellent le plugin par `GestesDeCarte`, qui range l'état et
  * redessine. Seul l'état d'affichage suit sur place : la case d'en-tête d'un encart, partielle quand les lignes diffèrent, et la
  * réponse mise en avant. Aucun mot n'est écrit ici : ceux de la carte sont des données, ceux du rendu arrivent par `TextesDeCarte`.
  */
 import type { ActionDeCarte, CarteDeConstat, EtatDeCarte, GabaritDeCarte, TypeDAlerte } from '@ucm-kit/core/referentiel';
-import { creerGravite, marquerDuTon, poserTon } from './Alerte';
+import { creerGravite, creerIcone, libelleDuType, marquerDuTon, poserTon } from './Alerte';
 import { createButton } from './Button';
 import { creerEncartsDeCarte, tientEnColonnes, type MesureDeEncart } from './EncartDeCarte';
 import { creerListeDeMention, creerMention, creerSigneDeMention } from './Mention';
@@ -50,6 +51,8 @@ export interface TextesDeCarte {
   readonly sousLeSeuil: string;
   /** Le mot posé sur le bouton d'aperçu d'une réponse à exemple. */
   readonly exempleDeBouton: string;
+  /** Le mot posé sur son fond dans une ligne d'objet à exemple. */
+  readonly exempleDeTexte: string;
 }
 
 const SIGNE_DE_LETAT: Readonly<Record<'appliquee' | 'annulee' | 'plus-tard' | 'gardee', string>> = {
@@ -87,18 +90,40 @@ export function marquerLaCarteMontree(carte: HTMLElement, montree: boolean): voi
   carte.querySelector('.carte-constat-bascule')?.setAttribute('aria-pressed', String(montree));
 }
 
+/** Ce que la tête d'une carte dit : un mot, et soit une gravité du kit (icône et couleur), soit un signe neutre (gabarit ou état). */
+export type MotDeTete = { readonly mot: string; readonly ton?: TypeDAlerte } & ({ readonly gravite: TypeDAlerte; readonly signe?: never } | { readonly signe: string; readonly gravite?: never });
+
+/** Un état remplace la gravité ou le gabarit. Sa couleur est `tenu` pour une carte appliquée ou gardée. */
+export function motDeLaTete(carte: CarteDeConstat, textes: TextesDeCarte): MotDeTete {
+  const etat = carte.etat;
+  if (etat === 'appliquee' || etat === 'gardee' || etat === 'annulee' || etat === 'plus-tard') {
+    return { mot: textes.etats[etat], signe: SIGNE_DE_LETAT[etat], ton: etat === 'appliquee' || etat === 'gardee' ? 'tenu' : undefined };
+  }
+  const { gravite, gabarit } = carte.tete;
+  if (gravite !== undefined) return { mot: textes.gravites?.[gravite] ?? libelleDuType(gravite), gravite, ton: gravite };
+  return { mot: textes.gabarits[gabarit!], signe: gabarit! };
+}
+
+/** Le signe de la tête, décoratif : le mot qui l'accompagne porte le sens. */
+export function creerSigneDeTete(tete: MotDeTete): HTMLElement {
+  if (tete.gravite !== undefined) return creerIcone(tete.gravite);
+  const dessin = creerSigneDeMention(tete.signe);
+  dessin.setAttribute('aria-hidden', 'true');
+  return dessin;
+}
+
 /** Le mot neutre de la tête : le signe, puis le mot, à l'encre du texte. */
-function creerMotNeutre(signe: string, mot: string): HTMLElement {
+function creerMotNeutre(tete: MotDeTete): HTMLElement {
   const element = document.createElement('span');
   element.className = 'gravite';
   element.classList.add('carte-constat-mot-neutre');
-  const dessin = creerSigneDeMention(signe);
-  dessin.setAttribute('aria-hidden', 'true');
-  element.append(dessin, mot);
+  element.append(creerSigneDeTete(tete), tete.mot);
+  if (tete.ton !== undefined) poserTon(element, tete.ton);
   return element;
 }
 
-function creerMeta(carte: CarteDeConstat, textes: TextesDeCarte): HTMLElement | null {
+/** Ce qui suit le mot de la tête : `meta`, sinon le mot d'une carte périmée ou ignorée. */
+export function creerMeta(carte: CarteDeConstat, textes: TextesDeCarte): HTMLElement | null {
   const etat = carte.etat;
   const motDEtat = etat === 'perimee' || etat === 'ignoree' ? textes.etats[etat] : undefined;
   const mot = carte.meta ?? motDEtat;
@@ -114,23 +139,11 @@ function creerMeta(carte: CarteDeConstat, textes: TextesDeCarte): HTMLElement | 
   return meta;
 }
 
-/** Le type d'alerte de la tête quand la carte n'a pas de gabarit ni d'état qui le remplace. */
-function graviteDe(carte: CarteDeConstat): TypeDAlerte | null {
-  return carte.tete.gravite ?? null;
-}
-
 function creerTete(carte: CarteDeConstat, gestes: GestesDeCarte, textes: TextesDeCarte): HTMLElement {
   const tete = document.createElement('div');
   tete.className = 'carte-constat-tete';
-  const etat = carte.etat;
-  if (etat === 'appliquee' || etat === 'gardee' || etat === 'annulee' || etat === 'plus-tard') {
-    const mot = creerMotNeutre(SIGNE_DE_LETAT[etat], textes.etats[etat]);
-    if (etat === 'appliquee' || etat === 'gardee') poserTon(mot, 'tenu');
-    tete.append(mot);
-  } else {
-    const gravite = graviteDe(carte);
-    tete.append(gravite !== null ? creerGravite(gravite, textes.gravites?.[gravite]) : creerMotNeutre(carte.tete.gabarit as GabaritDeCarte, textes.gabarits[carte.tete.gabarit as GabaritDeCarte]));
-  }
+  const mot = motDeLaTete(carte, textes);
+  tete.append(mot.gravite !== undefined ? creerGravite(mot.gravite, mot.mot) : creerMotNeutre(mot));
   const meta = creerMeta(carte, textes);
   if (meta !== null) tete.append(meta);
   const bascule = carte.actions?.find(estUneBascule);
@@ -156,6 +169,12 @@ function creerContexte(carte: CarteDeConstat, gestes: GestesDeCarte, textes: Tex
   const ligne = document.createElement('div');
   ligne.className = 'carte-constat-ou';
   const listes: HTMLElement[] = [];
+  if (carte.signeDuLieu === 'component') {
+    const signe = creerSigneDeMention('component');
+    signe.classList.add('carte-constat-signe-du-lieu');
+    signe.setAttribute('aria-hidden', 'true');
+    ligne.append(signe);
+  }
   carte.ou.forEach((mention, rang) => {
     if (rang > 0) {
       const chevron = document.createElement('span');
@@ -172,12 +191,21 @@ function creerContexte(carte: CarteDeConstat, gestes: GestesDeCarte, textes: Tex
   return contexte;
 }
 
-function creerQuoi(carte: CarteDeConstat): HTMLElement | null {
+/** Le titre, le quoi et la conséquence. Dans un point, le titre est sur le bouton et ne se redit pas. */
+function creerQuoi(carte: CarteDeConstat, dansUnPoint: boolean): HTMLElement | null {
+  const aTitre = carte.titre !== undefined && carte.titre.length > 0;
   const aQuoi = carte.quoi !== undefined && carte.quoi.length > 0;
   const aConsequence = carte.consequence !== undefined && carte.consequence.length > 0;
-  if (!aQuoi && !aConsequence) return null;
+  if (!(aTitre && !dansUnPoint) && !aQuoi && !aConsequence) return null;
   const quoi = document.createElement('div');
   quoi.className = 'carte-constat-quoi';
+  if (aTitre) quoi.classList.add('carte-constat-titree');
+  if (aTitre && !dansUnPoint) {
+    const titre = document.createElement('p');
+    titre.className = 'carte-constat-titre';
+    titre.append(...rendreLesMorceaux(carte.titre!));
+    quoi.append(titre);
+  }
   if (aQuoi) {
     const phrase = document.createElement('p');
     phrase.className = 'carte-constat-phrase';
@@ -290,11 +318,10 @@ function creerActions(carte: CarteDeConstat, gestes: GestesDeCarte, textes: Text
 }
 
 /**
- * La carte d'un constat, d'une correction ou d'une question. `mesure` choisit la disposition de l'encart de valeurs ; la mesure du
- * navigateur est la valeur par défaut, un test sans mise en page en donne une autre.
+ * Pose dans `racine` les places sous la ligne Où : quoi, objets, encart, geste, note, actions. Un point de carte de composant
+ * (`dansUnPoint`) ne redit pas le titre et n'a pas de case d'ensemble dans ses objets.
  */
-export function creerCarteDeConstat(carte: CarteDeConstat, gestes: GestesDeCarte, textes: TextesDeCarte, mesure: MesureDeEncart = tientEnColonnes): HTMLElement {
-  const racine = document.createElement('div');
+export function poserLeCorpsDeCarte(racine: HTMLElement, carte: CarteDeConstat, gestes: GestesDeCarte, textes: TextesDeCarte, { mesure = tientEnColonnes, dansUnPoint = false }: { readonly mesure?: MesureDeEncart; readonly dansUnPoint?: boolean } = {}): void {
   const saisie = carte.encart?.forme === 'saisie' ? carte.encart : undefined;
   let valeurSaisie = saisie?.valeur ?? '';
   const saisieInvalide = (): boolean => saisie !== undefined && (saisie.inactive === true || valeurSaisie.trim() === '' || carte.actions?.find((action) => action.id === saisie.action)?.inactive === true);
@@ -314,20 +341,41 @@ export function creerCarteDeConstat(carte: CarteDeConstat, gestes: GestesDeCarte
       gestes.action?.(id);
     },
   };
-  racine.className = 'carte-constat';
-  poserLeLisere(racine, carte);
-  if (carte.etat === 'plus-tard' || carte.etat === 'ignoree') racine.classList.add('carte-constat-muette');
-  if (carte.etat === 'perimee') racine.classList.add('carte-constat-perimee');
-
-  racine.append(creerContexte(carte, gestesDuRendu, textes));
-  const quoi = creerQuoi(carte);
+  const quoi = creerQuoi(carte, dansUnPoint);
   if (quoi !== null) racine.append(quoi);
-  if (carte.encart !== undefined) racine.append(...creerEncartsDeCarte(carte.encart, gestesDuRendu, textes, mesure));
+  for (const encart of [carte.objets, carte.encart]) {
+    if (encart !== undefined) racine.append(...creerEncartsDeCarte(encart, gestesDuRendu, textes, mesure, !dansUnPoint));
+  }
   const geste = creerGeste(carte);
   if (geste !== null) racine.append(geste);
+  if (carte.note !== undefined) {
+    const note = document.createElement('p');
+    note.className = 'carte-constat-note';
+    note.textContent = carte.note;
+    racine.append(note);
+  }
   const actions = creerActions(carte, gestesDuRendu, textes);
   if (actions !== null) racine.append(actions);
   poserLaValidite();
+}
+
+/** Les classes d'une carte remise à plus tard, ignorée ou périmée : elle s'éteint, ou grise ce qu'elle décrit. */
+export function poserLExtinction(racine: HTMLElement, carte: CarteDeConstat): void {
+  if (carte.etat === 'plus-tard' || carte.etat === 'ignoree') racine.classList.add('carte-constat-muette');
+  if (carte.etat === 'perimee') racine.classList.add('carte-constat-perimee');
+}
+
+/**
+ * La carte d'un constat, d'une correction ou d'une question. `mesure` choisit la disposition de l'encart de valeurs ; la mesure du
+ * navigateur est la valeur par défaut, un test sans mise en page en donne une autre.
+ */
+export function creerCarteDeConstat(carte: CarteDeConstat, gestes: GestesDeCarte, textes: TextesDeCarte, mesure: MesureDeEncart = tientEnColonnes): HTMLElement {
+  const racine = document.createElement('div');
+  racine.className = 'carte-constat';
+  poserLeLisere(racine, carte);
+  poserLExtinction(racine, carte);
+  racine.append(creerContexte(carte, gestes, textes));
+  poserLeCorpsDeCarte(racine, carte, gestes, textes, { mesure });
   if (carte.actions?.some((action) => action.enfoncee === true)) marquerLaCarteMontree(racine, true);
   return racine;
 }
@@ -353,6 +401,15 @@ export function creerLigneDeReponse(): HTMLLabelElement {
   const ligne = document.createElement('label');
   ligne.className = 'carte-constat-reponse';
   return ligne;
+}
+
+/** Lit où le designer a fait défiler la liste d'une recherche ; la fonction rendue le remet sur la carte dessinée de nouveau, une fois posée. */
+export function garderLeDefilement(ancienne: HTMLElement): (nouvelle: HTMLElement) => void {
+  const defilement = ancienne.querySelector('.carte-constat-reponses')?.scrollTop ?? 0;
+  return (nouvelle) => {
+    const liste = nouvelle.querySelector('.carte-constat-reponses');
+    if (liste && defilement > 0) liste.scrollTop = defilement;
+  };
 }
 
 /** Pose `noeud` juste avant la rangée d'actions de la carte, ou en dernier quand elle n'en a pas. */

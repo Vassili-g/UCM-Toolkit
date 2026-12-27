@@ -16,10 +16,12 @@ import { commencerUneAnalyse, curseurDeLAnalyse, journalDesChangements, reinitia
 import { traiter } from './outils/configurationSansWorker';
 import type { Contexte } from '../src/sandbox/contexte';
 import { oublierLaLectureGardee, rangementDeFigma, traiterAvec, type Acces } from '../src/sandbox/structure';
-import { carteDeConstatDeStructure, carteDeStyleLie } from '../src/ui/structure/carte';
+import { carteDeDefaut, lireLesCartesDAlias } from '../src/ui/structure/alias';
+import { carteDeConstatDeStructure } from '../src/ui/structure/carte';
 import { monterLesCorrections } from '../src/ui/structure/corrections';
 import { lireLesConstats, lireLesCorrections } from '../src/ui/structure/lecture';
 import { lireLesStylesLies } from '../src/ui/structure/stylesLies';
+import { lireLesStylesParEcran } from '../src/ui/structure/stylesParEcran';
 import { TEXTES_STRUCTURE as TEXTES } from '../src/ui/textes/structure';
 import { lireLesCategories } from '../src/ui/tokens/categories';
 import { atelierDEcriture, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
@@ -92,34 +94,33 @@ test('le message de la structure porte la question du dossier et les règles ran
   assert.deepEqual(message.reglesDAlias, [REGLE]);
 });
 
-test('la carte du dossier est une question avec ses deux réponses, Choisir inactif, sans Ignorer ni fiche', async () => {
+test('la carte du dossier est une question avec ses deux réponses, Valider inactif, sans Ignorer ni fiche', async () => {
   const message = (await lire(fichier())).derniere();
-  const [constat] = lireLesConstats(message.constats, NOMS);
-  const carte = carteDeConstatDeStructure(constat, { inactif: false, question: true });
-  assert.deepEqual(erreursDeCarte(carte), []);
-  assert.equal(carte.tete.gabarit, 'question');
-  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Les 3 variables du dossier `texte` n’ont aucun alias vers `Tailles`. Dans les autres dossiers, 9 variables sur 9 en ont un.');
-  assert.deepEqual(carte.encart?.forme === 'choix' ? carte.encart.reponses.map(({ texte }) => aplatirLesMorceaux(texte)) : null, ['C’est voulu, ne pas les signaler', 'Signaler les 3 variables']);
-  assert.equal(aplatirLesMorceaux(carte.geste ?? []), 'Choisissez une réponse');
-  assert.deepEqual(carte.actions?.map(({ libelle, inactive }) => [libelle, inactive]), [['Choisir', true]]);
+  const [carte] = lireLesCartesDAlias(message.constats, [], NOMS);
+  const rendue = carteDeDefaut(carte.defauts[0], { cochees: new Set(), choisies: new Map(), inactif: false }, carte.ou);
+  assert.deepEqual(erreursDeCarte(rendue), []);
+  assert.equal(rendue.tete.gabarit, 'question');
+  assert.equal(aplatirLesMorceaux(rendue.titre ?? []), 'Le dossier texte n’est pas lié à Tailles');
+  assert.deepEqual(rendue.encart?.forme === 'choix' ? rendue.encart.reponses.map(({ texte }) => aplatirLesMorceaux(texte)) : null, ['Ne plus signaler ce dossier', 'Contrôler les 3 variables']);
+  assert.deepEqual(rendue.actions?.map(({ libelle, inactive }) => [libelle, inactive]), [['Valider', true]]);
   const categories = lireLesCategories({ nomenclature: null, constats: message.constats, corrections: [], noms: NOMS, partielle: false, horsUcm: true });
   assert.deepEqual(categories.find(({ id }) => id === 'alias')!.cartes.map(({ estUneQuestion }) => estUneQuestion), [true]);
 });
 
 for (const [rang, choix, cartes] of [[0, 'voulu', 0], [1, 'signaler', 1]] as const) {
-  test(`Choisir « ${choix} » range la réponse par ranger-regles-d-alias, périme, et la nouvelle analyse ne pose plus la question`, async () => {
+  test(`Valider « ${choix} » range la réponse par ranger-regles-d-alias, périme, et la nouvelle analyse ne pose plus la question`, async () => {
     const b = fichier();
     const identite = commencerUneAnalyse('jeu', ['n'], b.contexte);
     const ecran = await monter(b);
-    const boutonChoisir = () => ecran.alias().querySelectorAll('button').find((bouton) => bouton.textContent === 'Choisir')!;
-    assert.equal(boutonChoisir().disabled, true);
+    const boutonValider = () => ecran.alias().querySelectorAll('button').find((bouton) => bouton.textContent === 'Valider')!;
+    assert.equal(boutonValider().disabled, true);
     const reponses = ecran.alias().querySelectorAll('input');
     assert.equal(reponses.length, 2);
     reponses[rang].checked = true;
     reponses[rang].dispatchEvent(new Event('change', { bubbles: true }));
-    assert.equal(boutonChoisir().disabled, false);
+    assert.equal(boutonValider().disabled, false);
     const curseur = curseurDeLAnalyse(identite) as number;
-    boutonChoisir().clic();
+    boutonValider().clic();
     await Promise.all(ecran.demandes);
     const [rangement, relecture] = ecran.envoyes.slice(-2);
     assert.deepEqual(rangement, { type: 'ranger-regles-d-alias', regles: [{ ...REGLE, dossiers: [{ dossier: 'texte', choix }] }] });
@@ -141,9 +142,9 @@ test('des dossiers de styles identiques disent leurs styles, puis la conséquenc
   const [constat] = lireLesConstats([jeux('Mobile\nTablette\nBureau')], NOMS);
   const carte = carteDeConstatDeStructure(constat, { inactif: false, question: false });
   assert.deepEqual(erreursDeCarte(carte), []);
-  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Les dossiers Mobile, Tablette et Bureau contiennent des styles liés aux mêmes variables. Ces styles ont les mêmes valeurs.');
+  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Les styles de Mobile, Tablette et Bureau sont liés aux mêmes variables. Ces styles ont les mêmes valeurs.');
   assert.equal(aplatirLesMorceaux(carte.consequence ?? []), 'Le mode du cadre détermine la valeur des variables.');
-  assert.equal(aplatirLesMorceaux(carte.geste ?? []), 'Gardez les styles du dossier Mobile. Remplacez les styles des autres dossiers dans vos maquettes avant de les supprimer.');
+  assert.equal(aplatirLesMorceaux(carte.geste ?? []), 'Gardez les styles de Mobile. Remplacez les autres dans vos maquettes avant de les supprimer.');
 });
 
 test('un style différent des autres dit leur valeur ou leur désaccord, sans « jeu »', () => {
@@ -153,13 +154,13 @@ test('un style différent des autres dit leur valeur ou leur désaccord, sans «
   });
   const dire = (constat: Constat) => { const [lu] = lireLesConstats([constat], NOMS); return { phrase: lu.phrase.join(''), statut: lu.statut }; };
   assert.deepEqual(dire(ecart('oui')), {
-    phrase: 'La police de ce style est Arial. Les autres styles nommés Titre/Grand ont la police Inter. Vous avez choisi de comparer la police entre dossiers.',
-    statut: 'Changez la police du style dans Figma. Pour conserver cette différence, cliquez sur « Garder cette différence ».',
+    phrase: 'La police de ce style est Arial. Les autres styles nommés Titre/Grand ont la police Inter.',
+    statut: 'Changez la police du style dans Figma ou gardez la valeur actuelle.',
   });
-  assert.equal(dire(ecart('non')).phrase, 'La police de ce style est Arial. Les styles nommés Titre/Grand n’ont pas la même police. Vous avez choisi de comparer la police entre dossiers.');
+  assert.equal(dire(ecart('non')).phrase, 'La police de ce style est Arial. Les styles nommés Titre/Grand n’ont pas la même police.');
 });
 
-// ---------- Une carte réunie : la ligne sautée nomme son style ----------
+// ---------- La question des styles par écran : la ligne sautée nomme son style ----------
 
 const DOSSIERS = ['Mobile', 'Bureau'];
 const MODES = DOSSIERS.map((nom) => ({ id: nom, nom }));
@@ -167,18 +168,17 @@ const variable = (cle: string, valeurs: readonly number[]): VariableDuCatalogue 
   cle, nom: `Titre/${cle}`, collection: 'c', type: 'FLOAT', etat: 'presente', scopes: ['FONT_SIZE'], valeurs: Object.fromEntries(MODES.map(({ id }, i) => [id, { valeur: valeurs[i] }])),
 });
 
-test('quand Appliquer saute une ligne d’une carte réunie, le message cite le style sauté et lui seul', async () => {
+test('quand Valider saute une ligne de la question des styles, le message cite le style sauté et lui seul', async () => {
   const { controlerLesStyles } = await import('@ucm-kit/core/controles');
   const catalogue: CatalogueDeReference = { version: 1, architecture: 'libre', library: null, collections: [{ cle: 'c', nom: 'Mise en page', role: null, etat: 'lue', modes: MODES }], variables: [variable('taille', [14, 18])] };
   const styles: StyleLocalLu[] = ['Titre/Grand', 'Titre/Moyen'].flatMap((nom) => DOSSIERS.map((dossier, i): StyleLocalLu => ({ sorte: 'texte', id: `${dossier}/${nom}`, nom: `${dossier}/${nom}`, taille: [14, 18][i], liees: [] })));
   const constats = controlerLesStyles({ styles, catalogue, architecture: 'libre', choixDesJeux: { champs: [], espaces: false, exceptions: [] } });
   const element = () => document.createElement('div');
   const resultat = element();
-  const rendu = monterLesCorrections({ element: resultat, hotes: { manquantes: element(), crans: element(), modes: element(), scopes: element(), rangement: element(), alias: element(), textes: element(), ombres: element() }, auChangement() {} });
+  const rendu = monterLesCorrections({ element: resultat, hotes: { manquantes: element(), crans: element(), modes: element(), scopes: element(), rangement: element(), textes: element(), ombres: element() }, auChangement() {} });
   const lues = lireLesCorrections(constats.flatMap((c) => c.correction ? [c.correction] : []), NOMS, constats);
-  assert.equal(lireLesStylesLies(constats).length, 1);
-  assert.deepEqual(erreursDeCarte(carteDeStyleLie(lireLesStylesLies(constats)[0], { cochees: new Set(), inactif: false })), []);
-  rendu.poser(lues);
+  assert.deepEqual([lireLesStylesParEcran(constats).length, lireLesStylesLies(constats).length], [1, 0]);
+  rendu.poser(lues, { constats, corrections: constats.flatMap((c) => c.correction ? [c.correction] : []) });
   const sautee = constats.find((c) => c.faits.style === 'Bureau/Titre/Moyen' && c.correction)!;
   rendu.appliquee([sautee.correction!.id], 0, [{ id: sautee.correction!.id, motif: 'fait-faux' }], []);
   const texte = comme(resultat).textContent;
@@ -192,7 +192,7 @@ test('quand Appliquer saute une ligne d’une carte réunie, le message cite le 
 const NOIR = { r: 0, g: 0, b: 0, a: 1 };
 const ombre = (nom: string): StyleDOmbreLu => ({ sorte: 'ombre', id: nom, nom: `Ombre/${nom}`, effets: [{ type: 'DROP_SHADOW', couleur: NOIR, x: 0, y: 4, flou: 8, etalement: 0, liees: ['offsetX', 'offsetY', 'radius', 'spread'] }] });
 
-test('« Garder tel quel » sur la carte de trois ombres, par ses vrais boutons : les trois se rangent, sans refus « occupé »', async () => {
+test('« Garder la valeur » sur la carte de trois ombres, par ses vrais boutons : les trois se rangent, sans refus « occupé »', async () => {
   const a = atelierDEcriture();
   const messages: PluginMessage[] = [];
   const contexte = { figma: a.api, envoyer: (m: PluginMessage) => messages.push(m), surveillerLeDocument() {} } as unknown as Contexte;

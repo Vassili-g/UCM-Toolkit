@@ -26,6 +26,11 @@ test('R6 propose une liaison par style et retire les C95 couverts', () => {
   assert.equal(constats.filter(c => c.code === 'C95').length, 0);
   assert.ok(constats.every(c => c.correction?.apres.cle === 'v' && c.correction.aRelire.avant === null));
 });
+test('chaque liaison dit la valeur que prend un cadre sans mode, et ce mode', () => {
+  assert.deepEqual(analyser().map(({ faits }) => [faits.parDefaut, faits.modeParDefaut]), [['14px', 'petit'], ['14px', 'petit'], ['14px', 'petit']]);
+  const autre = { ...catalogue, collections: catalogue.collections.map((c) => ({ ...c, modeParDefaut: 'grand' })) };
+  assert.deepEqual(analyser({ catalogue: autre }).map(({ faits }) => [faits.parDefaut, faits.modeParDefaut]), [['18px', 'grand'], ['18px', 'grand'], ['18px', 'grand']]);
+});
 test('R6 liste deux variables compatibles et écarte un scope incompatible', () => {
   const double = { ...catalogue, variables: [...catalogue.variables, { ...catalogue.variables[0], cle: 'w' }] };
   const constats = analyser({ catalogue: double });

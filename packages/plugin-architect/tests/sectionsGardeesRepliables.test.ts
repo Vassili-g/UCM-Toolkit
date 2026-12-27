@@ -37,7 +37,7 @@ test('Structure, deux gardés repliés puis ouverts après lecture', () => {
   const racine = document.createElement('div');
   const hotes = Object.fromEntries(GROUPES.map(g => [g, document.createElement('div')])) as never;
   const panneau = monterAFaire(hotes, racine, null, { ignorerPourLaPalette() {}, ignorerDansLeFichier() {}, nePlusIgnorerLeConstat() {}, nePlusIgnorerLeRole() {} });
-  const lus = lireLesConstats(gardes, { nom: () => null, cle: () => null });
+  const lus = lireLesConstats(gardes, { nom: () => null, cle: () => null }, true);
   const poser = () => panneau.poser(lireLesConstats([constat('a1')], { nom: () => null, cle: () => null }), { constats: [], roles: [], gardes: lus });
   poser();
   verifier(comme(racine), poser);

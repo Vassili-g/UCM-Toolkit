@@ -30,7 +30,7 @@ export const TEXTES_IGNORES = {
     // Garder : le constat devine une intention (oubli ou choix voulu) ; le designer dit qu'il garde la couleur, sans rien écrire.
     gardes: 'Gardés tels quels',
     garderCetteCouleur: 'Garder cette couleur',
-    garderTelQuel: TEXTES_STRUCTURE.aliasAttendu.garderTelQuel,
+    garderTelQuel: 'Garder tel quel',
     cEstVoulu: 'C’est voulu',
     siCEstVoulu: 'Si c’est voulu, cliquez sur « C’est voulu ».',
     garderLaCouleurDuComposantInterne: 'Garder la couleur du composant interne',

@@ -113,7 +113,7 @@ test('une lecture plus récente répond seule et garde ses corrections retenues'
       await new Promise<void>((fin) => { liberations.push(fin); });
       return { constats: controlerLeCatalogueEtLIntegrite(entree), voie: 'worker' };
     },
-    async controlerHorsUcm() { return { constats: [], voie: 'worker' }; },
+    async controlerHorsUcm() { return { constats: [], dossiersProposes: [], voie: 'worker' }; },
     async calculerLaLibrary() { return null; },
   });
   const { contexte, envoyes, structures } = contexteDeTest();

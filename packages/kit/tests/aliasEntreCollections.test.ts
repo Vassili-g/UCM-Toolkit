@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  PROFONDEUR_D_ALIAS, lireLesCiblesDAlias, controlerLesGenresPhysiques, corrigerLaQuestionDAlias, lireLesReglesDAlias, reglesDAliasProposees, texteDesReglesDAlias,
+  PROFONDEUR_D_ALIAS, constatPorteUneProposition, lireLesCiblesDAlias, controlerLesGenresPhysiques, corrigerLaQuestionDAlias, corrigerVersUneVariable, lireLesReglesDAlias, reglesDAliasProposees, texteDesReglesDAlias,
   type CatalogueDeReference, type RegleDAlias, type VariableDuCatalogue,
 } from '../src/controles/index.js';
 
@@ -303,6 +303,7 @@ test('un alias vers une troisième collection donne la carte, sans correction', 
   const constats = alias(c, [regle]);
   assert.equal(constats.length, 1);
   assert.deepEqual([constats[0].faits.modes, constats[0].faits.modesAilleurs, constats[0].faits.nombreAilleurs], ['', 'clair', 1]);
+  assert.equal(constats[0].faits.collectionsCitees, 'Autre', 'la collection que la variable cite aujourd’hui');
   assert.equal(constats[0].corrections, undefined);
 });
 
@@ -392,6 +393,22 @@ test('répondre à la question rend une correction par mode saisi, de la forme d
   const [exacte] = alias(interface_(accent({ clair: { valeur: GRIS }, sombre: { valeur: GRIS } })), [reglePourInterface]);
   assert.deepEqual(Object.keys(reponse[0]).sort(), Object.keys(exacte.corrections![0]).sort());
   assert.deepEqual(Object.keys(reponse[0].aRelire!).sort(), Object.keys(exacte.corrections![0].aRelire!).sort());
+});
+
+test('sans variable proposée, celle que le designer cherche corrige chaque mode en écart', () => {
+  const VERT = { r: 0, g: 1, b: 0, a: 1 };
+  const c = interface_(accent({ clair: { valeur: VERT }, sombre: { valeur: VERT } }));
+  c.collections.push(collection('Autre'));
+  c.variables.push(variable('ailleurs', 'ailleurs', 'Autre', { m: { valeur: VERT } }), { ...variable('mesure', 'mesure', 'Teintes', { m: { valeur: 4 } }), type: 'FLOAT' }, variable('boucle', 'boucle', 'Teintes', { m: { alias: 'accent' } }));
+  const [constat] = alias(c, [reglePourInterface]);
+  assert.equal(constatPorteUneProposition(constat), false);
+  const avant = JSON.stringify(constat);
+  assert.deepEqual(corrigerVersUneVariable(c, constat, 'azur').map(({ cible, apres }) => [cible.mode, apres.cle, apres.nom]), [['clair', 'azur', 'Teintes/azur/500'], ['sombre', 'azur', 'Teintes/azur/500']]);
+  assert.equal(JSON.stringify(constat), avant, 'le constat envoyé ne change pas');
+  // Une collection que la règle ne demande pas, un autre type, une boucle, une variable inconnue, elle-même.
+  for (const refusee of ['ailleurs', 'mesure', 'boucle', 'inconnue', 'accent']) assert.deepEqual(corrigerVersUneVariable(c, constat, refusee), [], refusee);
+  const [question] = alias(interface_(accent()), [reglePourInterface]);
+  assert.deepEqual(corrigerVersUneVariable(interface_(accent()), question, 'azur'), [], 'une question se répond par ses variables');
 });
 
 test('un choix hors de la question, ou un autre constat, ne rend aucune correction', () => {

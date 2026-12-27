@@ -1,7 +1,7 @@
 /**
- * L'encart de la carte de constat : la zone bordée des valeurs, des réponses, d'une mesure, d'une liste ou d'une rampe. Le kit donne la
- * forme (`EncartDeCarte`) ; ce fichier la dessine, avec les classes `carte-constat-*` de `langage.css`. `CarteDeConstat.ts` est le seul
- * appelant : aucune autre fonction ne pose d'encart.
+ * L'encart de la carte de constat : la zone bordée des valeurs, des réponses, d'une mesure, d'une liste, d'une rampe ou des objets. Le kit
+ * donne la forme (`EncartDeCarte`) ; ce fichier la dessine, avec les classes `carte-constat-*` de `langage.css`. `CarteDeConstat.ts` est
+ * le seul appelant des encarts : aucune autre fonction n'en pose. `CarteDeComposant.ts` reprend la case d'ensemble.
  *
  * Les valeurs se posent en colonnes quand chacune tient sur sa ligne, sinon en pile (aujourd'hui, puis la flèche et après). Les lignes
  * sont toutes des enfants directs de la grille de l'encart (`display: contents`) : leurs colonnes s'alignent d'une ligne à l'autre sans
@@ -10,9 +10,10 @@
  * La forme de l'encart se lit dans `data-forme`. Chaque classe s'écrit en toutes lettres, dans une affectation de `className` ou un `classList.add` : la loi des styles ne lit
  * que les classes littérales.
  */
-import type { ChampDeCarte, EncartDeCarte, EncartDeChamps, EncartDeChoix, EncartDeListe, EncartDeMesure, EncartDeRampe, EncartDeSaisie, EncartDeValeurs, ReponseDeChoix } from '@ucm-kit/core/referentiel';
+import type { ChampDeCarte, EncartDeCarte, EncartDeChamps, EncartDeChoix, EncartDeListe, EncartDeMesure, EncartDeRampe, EncartDeSaisie, EncartDeValeurs, EncartDObjets, LigneDObjet, ReponseDeChoix, ValeurDeLigne } from '@ucm-kit/core/referentiel';
 import { creerAlerte, texteDuType } from './Alerte';
 import { creerCaseACocher } from './CarteCochable';
+import { creerPastilleDeCouleur } from './Chemin';
 import { creerChevron } from './Chevron';
 import type { GestesDeCarte, TextesDeCarte } from './CarteDeConstat';
 import { creerMention } from './Mention';
@@ -67,6 +68,22 @@ function colonne(texte: string): HTMLElement {
   return titre;
 }
 
+/** La case qui coche toutes les lignes d'une liste : partielle quand elles diffèrent. `cases` est relu à chaque fois. */
+export function creerCaseDEnsemble(libelle: string, cases: () => readonly HTMLInputElement[], auChangement: (cochee: boolean) => void): { element: HTMLInputElement; synchroniser: () => void } {
+  const ensemble = creerCaseACocher(libelle, (cochee) => {
+    ensemble.indeterminate = false;
+    for (const c of cases()) c.checked = cochee;
+    auChangement(cochee);
+  });
+  const synchroniser = (): void => {
+    const toutes = cases();
+    const cochees = toutes.filter((c) => c.checked).length;
+    ensemble.checked = cochees === toutes.length;
+    ensemble.indeterminate = cochees > 0 && cochees < toutes.length;
+  };
+  return { element: ensemble, synchroniser };
+}
+
 // ---------- Les valeurs : aujourd'hui, puis après ----------
 
 function colonnesDesValeurs(avecCases: boolean, avecQui: boolean): { colonnes: string; pile: string } {
@@ -89,13 +106,7 @@ function creerEncartDeValeurs(encart: EncartDeValeurs, gestes: GestesDeCarte, te
   racine.style.setProperty('--cols-etroit', pile);
 
   const cases: HTMLInputElement[] = [];
-  let entete: HTMLInputElement | null = null;
-  const synchroniserEnTete = (): void => {
-    if (entete === null) return;
-    const cochees = cases.filter((c) => c.checked).length;
-    entete.checked = cochees === cases.length;
-    entete.indeterminate = cochees > 0 && cochees < cases.length;
-  };
+  let ensemble: ReturnType<typeof creerCaseDEnsemble> | null = null;
 
   /** Une ligne : la case, le « qui » et la paire avant, flèche, après, dans les mêmes cellules que toutes les autres. */
   const ligne = (titres: boolean, caseDeLigne: Node | null, qui: Node[], avant: Node[], fleche: string, apres: Node[]): HTMLElement => {
@@ -127,20 +138,16 @@ function creerEncartDeValeurs(encart: EncartDeValeurs, gestes: GestesDeCarte, te
   const texte = (valeur: string): Node[] => [document.createTextNode(valeur)];
 
   if (avecCases && encart.lignes.filter((donnee) => donnee.sansCase !== true).length > 1) {
-    entete = creerCaseACocher(textes.toutCocher, (cochee) => {
-      entete!.indeterminate = false;
-      for (const c of cases) c.checked = cochee;
-      gestes.toutesCochees?.(cochee);
-    });
-    entete.disabled = encart.casesInactives === true;
+    ensemble = creerCaseDEnsemble(textes.toutCocher, () => cases, (cochee) => gestes.toutesCochees?.(cochee));
+    ensemble.element.disabled = encart.casesInactives === true;
   }
-  racine.append(ligne(true, entete, encart.titreQui === undefined ? [] : texte(encart.titreQui), texte(encart.titreAvant), '', texte(encart.titreApres)));
+  racine.append(ligne(true, ensemble?.element ?? null, encart.titreQui === undefined ? [] : texte(encart.titreQui), texte(encart.titreAvant), '', texte(encart.titreApres)));
 
   for (const donnee of encart.lignes) {
     let caseDeLigne: HTMLInputElement | null = null;
     if (avecCases && donnee.sansCase !== true) {
       caseDeLigne = creerCaseACocher(texteDesMorceaux(donnee.qui ?? donnee.avant), (cochee) => {
-        synchroniserEnTete();
+        ensemble?.synchroniser();
         gestes.ligneCochee?.(donnee.id, cochee);
       });
       caseDeLigne.checked = donnee.cochee !== false;
@@ -149,9 +156,120 @@ function creerEncartDeValeurs(encart: EncartDeValeurs, gestes: GestesDeCarte, te
     }
     racine.append(ligne(false, caseDeLigne, rendreLesMorceaux(donnee.qui ?? []), rendreLesMorceaux(donnee.avant), glypheDe('avant-apres'), rendreLesMorceaux(donnee.apres)));
   }
-  synchroniserEnTete();
+  ensemble?.synchroniser();
   suivreLaLargeur(racine, mesure);
   return racine;
+}
+
+// ---------- Les objets : les variables d'un défaut ----------
+
+/** La valeur d'une colonne : la pastille puis le code d'une couleur, un texte, ou le mot posé sur son fond puis le contraste. */
+function creerValeurDeLigne(valeur: ValeurDeLigne, textes: TextesDeCarte): HTMLElement {
+  const racine = element('span');
+  racine.className = 'carte-constat-valeur';
+  if ('couleur' in valeur) racine.append(creerPastilleDeCouleur(valeur.couleur), valeur.couleur);
+  else if ('texte' in valeur) racine.append(valeur.texte);
+  else {
+    const exemple = element('i', textes.exempleDeTexte);
+    exemple.className = 'carte-constat-exemple';
+    exemple.style.color = valeur.exemple.encre;
+    exemple.style.background = valeur.exemple.fond;
+    racine.append(exemple, valeur.exemple.contraste);
+  }
+  return racine;
+}
+
+/** Le nom et son détail, puis avant, flèche et après. La feuille les range en colonnes, ou sous le nom quand l'encart est étroit. */
+function creerContenuDObjet(donnee: LigneDObjet, textes: TextesDeCarte): HTMLElement[] {
+  const nom = element('span', ...rendreLesMorceaux(donnee.nom));
+  nom.className = 'carte-constat-objet-nom';
+  if (donnee.detail !== undefined) {
+    const detail = element('small', donnee.detail);
+    detail.className = 'carte-constat-objet-detail';
+    nom.append(detail);
+  }
+  if (donnee.avant === undefined && donnee.apres === undefined) return [nom];
+  const avant = element('span', ...(donnee.avant === undefined ? [] : [creerValeurDeLigne(donnee.avant, textes)]));
+  avant.className = 'carte-constat-avant';
+  const valeurs = element('span', avant);
+  valeurs.className = 'carte-constat-objet-valeurs';
+  if (donnee.apres !== undefined) {
+    const fleche = element('span', glypheDe('avant-apres'));
+    fleche.className = 'carte-constat-fleche';
+    const apres = element('span', creerValeurDeLigne(donnee.apres, textes));
+    apres.className = 'carte-constat-apres';
+    valeurs.append(fleche, apres);
+  }
+  return [nom, valeurs];
+}
+
+/** La case d'une ligne d'objet et ses deux classes : la ligne est un `label`, un clic n'importe où coche. */
+function celluleDeCase(caseACocher: HTMLInputElement): HTMLElement {
+  const cellule = element('span', caseACocher);
+  cellule.className = 'carte-constat-case';
+  return cellule;
+}
+
+/** `caseDEnsemble` faux : la liste est dans un point d'une carte de composant, dont la case coche toutes les lignes. */
+function creerEncartDObjets(encart: EncartDObjets, gestes: GestesDeCarte, textes: TextesDeCarte, caseDEnsemble: boolean): HTMLElement {
+  const avecCases = encart.cases === true;
+  const inactives = encart.casesInactives === true;
+  const racine = element('div');
+  racine.className = 'carte-constat-encart carte-constat-objets';
+  racine.dataset.forme = 'objets';
+  if (!encart.lignes.some((ligne) => ligne.apres !== undefined)) racine.classList.add('carte-constat-objets-sans-apres');
+
+  const cases: HTMLInputElement[] = [];
+  let ensemble: ReturnType<typeof creerCaseDEnsemble> | null = null;
+  if (avecCases && caseDEnsemble && encart.lignes.length > 1) {
+    ensemble = creerCaseDEnsemble(textes.toutCocher, () => cases, (cochee) => gestes.toutesCochees?.(cochee));
+    ensemble.element.disabled = inactives;
+    const mot = element('span', textes.toutCocher);
+    const tete = element('label', celluleDeCase(ensemble.element), mot);
+    tete.className = 'carte-constat-objet carte-constat-objet-cochable carte-constat-objets-ensemble';
+    racine.append(tete);
+  }
+
+  const cachees: HTMLElement[] = [];
+  encart.lignes.forEach((donnee, rang) => {
+    const ligne = element(avecCases ? 'label' : 'div');
+    ligne.className = 'carte-constat-objet';
+    if (avecCases) {
+      const caseDeLigne = creerCaseACocher(donnee.nomAccessible, (cochee) => {
+        ensemble?.synchroniser();
+        gestes.ligneCochee?.(donnee.id, cochee);
+      });
+      caseDeLigne.checked = donnee.cochee !== false;
+      caseDeLigne.disabled = inactives;
+      cases.push(caseDeLigne);
+      ligne.classList.add('carte-constat-objet-cochable');
+      ligne.append(celluleDeCase(caseDeLigne));
+    }
+    ligne.append(...creerContenuDObjet(donnee, textes));
+    if (encart.visibles !== undefined && rang >= encart.visibles) {
+      ligne.hidden = true;
+      cachees.push(ligne);
+    }
+    racine.append(ligne);
+  });
+  ensemble?.synchroniser();
+
+  if (cachees.length > 0 && encart.suite !== undefined) racine.append(creerSuite(encart.suite, cachees));
+  return racine;
+}
+
+/** Le bouton qui découvre sur place les lignes au-delà des premières. */
+function creerSuite(libelle: string, cachees: readonly HTMLElement[]): HTMLElement {
+  const suite = element('button', libelle);
+  suite.type = 'button';
+  suite.className = 'btn-texte carte-constat-objets-suite';
+  suite.addEventListener('click', () => {
+    for (const ligne of cachees) ligne.hidden = false;
+    suite.remove();
+    // Le bouton disparaît avec le focus : la première ligne découverte le reprend quand elle a une case.
+    cachees[0]!.querySelector('input')?.focus();
+  });
+  return suite;
 }
 
 // ---------- Les réponses d'une question ----------
@@ -186,6 +304,35 @@ function ajouterLeTexteEtLaMeta(ligne: HTMLElement, reponse: Pick<ReponseDeChoix
   }
 }
 
+const pourChercher = (texte: string): string => texte.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Le champ, la liste qui défile et la phrase d'une recherche vide. Le filtre se fait sur place : le champ garde son curseur. Une réponse choisie reste visible. */
+function creerRechercheDeReponses(recherche: NonNullable<EncartDeChoix['recherche']>, liste: HTMLElement, lignes: readonly { radio: HTMLInputElement; ligne: HTMLElement }[], gestes: GestesDeCarte): HTMLElement[] {
+  const champ = element('input');
+  champ.type = 'search';
+  champ.className = 'input carte-constat-saisie';
+  champ.value = recherche.valeur;
+  champ.placeholder = recherche.nomAccessible;
+  champ.setAttribute('aria-label', recherche.nomAccessible);
+  const vide = element('p', recherche.vide);
+  vide.className = 'carte-constat-recherche-vide';
+  vide.setAttribute('role', 'status');
+  const textes = lignes.map(({ ligne }) => pourChercher(ligne.textContent ?? ''));
+  const filtrer = (): void => {
+    const mots = pourChercher(champ.value).split(/\s+/).filter(Boolean);
+    let trouvees = 0;
+    lignes.forEach(({ radio, ligne }, rang) => {
+      const trouvee = mots.every((mot) => textes[rang]!.includes(mot));
+      if (trouvee) trouvees += 1;
+      ligne.hidden = !trouvee && !radio.checked;
+    });
+    vide.hidden = trouvees > 0;
+  };
+  champ.addEventListener('input', () => { filtrer(); gestes.saisieChangee?.(champ.value); });
+  filtrer();
+  return [champ, liste, vide];
+}
+
 function creerEncartDeChoix(encart: EncartDeChoix, gestes: GestesDeCarte, textes: TextesDeCarte): HTMLElement {
   rangDeGroupe += 1;
   const nom = `carte-constat-groupe-${rangDeGroupe}`;
@@ -201,6 +348,7 @@ function creerEncartDeChoix(encart: EncartDeChoix, gestes: GestesDeCarte, textes
   }
   racine.append(colonne(encart.titre));
   const lignes: { radio: HTMLInputElement; ligne: HTMLElement }[] = [];
+  const hote = encart.recherche === undefined ? racine : element('div');
   for (const reponse of encart.reponses) {
     const radio = element('input');
     radio.type = 'radio';
@@ -227,8 +375,16 @@ function creerEncartDeChoix(encart: EncartDeChoix, gestes: GestesDeCarte, textes
       if (radio.checked) gestes.reponseChoisie?.(reponse.id);
     });
     lignes.push({ radio, ligne });
-    racine.append(ligne);
+    ligne.hidden = encart.suite !== undefined && encart.visibles !== undefined && lignes.length > encart.visibles && !radio.checked;
+    hote.append(ligne);
   }
+  if (encart.recherche !== undefined) {
+    hote.className = 'carte-constat-reponses';
+    racine.append(...creerRechercheDeReponses(encart.recherche, hote, lignes, gestes));
+    return racine;
+  }
+  const cachees = lignes.flatMap(({ ligne }) => (ligne.hidden ? [ligne] : []));
+  if (cachees.length > 0) racine.append(creerSuite(encart.suite!, cachees));
   return racine;
 }
 
@@ -379,13 +535,14 @@ function creerEncartDeChamps(encart: EncartDeChamps): HTMLElement {
  * Les encarts d'une carte : celui de sa forme, puis l'effet d'une réponse tirée (`effet`), l'encart de valeurs d'une correction sous les
  * réponses ou sous le champ.
  */
-export function creerEncartsDeCarte(encart: EncartDeCarte, gestes: GestesDeCarte, textes: TextesDeCarte, mesure: MesureDeEncart): HTMLElement[] {
+export function creerEncartsDeCarte(encart: EncartDeCarte, gestes: GestesDeCarte, textes: TextesDeCarte, mesure: MesureDeEncart, caseDEnsemble = true): HTMLElement[] {
   const effet = encart.forme === 'choix' || encart.forme === 'saisie' ? encart.effet : undefined;
-  return [creerEncartDeForme(encart, gestes, textes, mesure), ...(effet === undefined ? [] : [creerEncartDeValeurs(effet, gestes, textes, mesure)])];
+  return [creerEncartDeForme(encart, gestes, textes, mesure, caseDEnsemble), ...(effet === undefined ? [] : [creerEncartDeValeurs(effet, gestes, textes, mesure)])];
 }
 
-function creerEncartDeForme(encart: EncartDeCarte, gestes: GestesDeCarte, textes: TextesDeCarte, mesure: MesureDeEncart): HTMLElement {
+function creerEncartDeForme(encart: EncartDeCarte, gestes: GestesDeCarte, textes: TextesDeCarte, mesure: MesureDeEncart, caseDEnsemble: boolean): HTMLElement {
   switch (encart.forme) {
+    case 'objets': return creerEncartDObjets(encart, gestes, textes, caseDEnsemble);
     case 'valeurs': return creerEncartDeValeurs(encart, gestes, textes, mesure);
     case 'choix': return creerEncartDeChoix(encart, gestes, textes);
     case 'saisie': return creerEncartDeSaisie(encart, gestes);

@@ -242,7 +242,9 @@ test('un dossier hors règle publie les clés de ses variables, une par ligne, d
   const texte = ['un', 'deux', 'trois'].map((nom) => variable(`texte-${nom}`, `texte/${nom}`, 'Mode', partout('Mode', { valeur: { r: 0.1, g: 0.2, b: 0.3, a: 1 } })));
   const reliees = Array.from({ length: 9 }, (_, rang) => variable(`lie-${rang}`, `lien/${rang}`, 'Mode', partout('Mode', { alias: 'bleu' })));
   const lu = catalogue([collection('Couleurs', null, ['Valeur']), collection('Mode', null)],
-    [variable('bleu', 'bleu/500', 'Couleurs', { 'Couleurs:Valeur': { valeur: { r: 0, g: 0, b: 1, a: 1 } } }), ...texte, ...reliees], { architecture: 'libre' });
+    [variable('bleu', 'bleu/500', 'Couleurs', { 'Couleurs:Valeur': { valeur: { r: 0, g: 0, b: 1, a: 1 } } }),
+      // Sans une couleur de même valeur à relier, le dossier ne pose aucune question.
+      variable('encre', 'encre/900', 'Couleurs', { 'Couleurs:Valeur': { valeur: { r: 0.1, g: 0.2, b: 0.3, a: 1 } } }), ...texte, ...reliees], { architecture: 'libre' });
   const [question] = controlerLesAliasAttendus(lu, [{ source: 'Mode', cible: 'Couleurs', type: 'COLOR' }]).filter(({ faits }) => faits.genre === 'dossier-hors-regle');
   assert.deepEqual([question.faits.cles, question.faits.nombre, question.faits.variable], ['texte-un\ntexte-deux\ntexte-trois', 3, undefined]);
 });

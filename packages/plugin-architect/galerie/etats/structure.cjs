@@ -339,7 +339,7 @@ ETATS.push(
 const enLibre = require('../structure/libre.cjs');
 ETATS.push({
   id: 't-alias-libre', titre: 'Tokens, alias en structure libre', quand: 'Le designer ouvre Constats sur un fichier libre : un composant aux couleurs saisies, une variable qui cite l’autre mode, une valeur que 13 teintes portent.',
-  regarder: 'Dans Alias, une seule carte pour les deux dossiers de bouton, aux lignes cochées ; la carte de lien dit le mode sombre, le dossier clair cité et la part des alias qui suivent leur mode ; la ligne de lien/texte dit le contraste perdu avec lien/fond et arrive décochée ; la carte du séparateur dit « 13 variables de teintes » sans les lister et n’a aucun radio.',
+  regarder: 'Les questions viennent d’abord, puis À corriger, puis les corrections. La question de lien montre le texte sur son fond, avant et après, sans réponse choisie. La carte du séparateur dit « 13 variables ont la couleur de trait » et offre Choisir une variable. Les variables de bouton font une carte de correction, aux lignes cochées. Le pied dit que rien ne change à l’écran.',
   existe: true,
   atteinte: [
     preferences(), releve(enLibre.releveLibre()),
@@ -347,6 +347,39 @@ ETATS.push({
     { message: enLibre.reponse, attendre: '#panneau-a-appliquer .structure-liste .carte-constat' },
   ],
 });
+
+/* P58, étape 11 : la question des dossiers, la carte d'un composant, le choix d'une variable et la même réponse. */
+const ouvrirLesPieces = (options) => [
+  preferences(), releve(enLibre.releveDesPieces()),
+  { message: { type: 'declaration', architecture: 'libre' } }, { message: messages.initial(true) }, { message: messages.bilan(1, { ...bilans.rienAFaire, architecture: 'libre' }) },
+  { message: enLibre.reponseDesPieces(options), attendre: '#panneau-a-appliquer [data-element="alias"] .carte-constat' },
+];
+const DANS_ALIAS = '#panneau-a-appliquer [data-element="alias"]';
+ETATS.push(
+  {
+    id: 't-alias-dossiers', titre: 'Tokens, dossiers de composants à cocher', quand: 'Le designer ouvre Constats pour la première fois sur un fichier libre qui range ses composants dans des dossiers.',
+    regarder: 'La question « Quels dossiers contiennent vos composants ? » est en tête d’Alias, sans case cochée. Valider est grisé, Ne pas réunir par composant est actif. La règle du fichier précède les cartes. Aucune carte n’a de bande violette.',
+    existe: true, atteinte: ouvrirLesPieces({ choisis: null }),
+  },
+  {
+    id: 't-alias-composants', titre: 'Tokens, cartes de composants', quand: 'Le designer a coché le dossier pieces ; carton a trois défauts, les trois autres composants en ont un.',
+    regarder: 'carton a une bande violette, « Composant dans ambiance » et trois lignes : Question ouverte, À corriger et Correction fermées. badge, onglet et puce gardent une carte simple, au signe de composant devant leur chemin.',
+    existe: true, atteinte: ouvrirLesPieces(),
+  },
+  {
+    id: 't-alias-choisir', titre: 'Tokens, choisir une variable dans la carte', quand: 'Deux couleurs n’ont aucune variable de même valeur ; le designer clique sur Choisir une variable.',
+    regarder: 'La carte montre une seule couleur, le champ de recherche et les variables de teintes, chacune avec sa couleur. Aucune n’est choisie et Valider est grisé. La liste défile sans pousser les boutons.',
+    existe: true, atteinte: [...ouvrirLesPieces({ choisis: [] }), { clic: `${DANS_ALIAS} .carte-constat[data-constat*="ombre"] .carte-constat-actions > button:last-child`, attendre: '.carte-constat-reponses' }],
+  },
+  {
+    id: 't-alias-meme-reponse', titre: 'Tokens, la même réponse pour les autres composants', quand: 'Le designer a gardé le lien de badge ; onglet et puce posent la même question.',
+    regarder: 'La première carte d’Alias dit « La même réponse pour 2 autres composants », rappelle la réponse donnée et liste onglet et puce. carton n’y figure pas.',
+    existe: true, atteinte: [
+      ...ouvrirLesPieces(), { clic: `${DANS_ALIAS} .constat-question[data-constat*="badge"] .carte-constat-reponse:last-child input` }, { clic: `${DANS_ALIAS} .constat-question[data-constat*="badge"] [data-action="valider"]` },
+      { message: enLibre.reponseDesPieces({ demande: 2, sans: 'badge' }) },
+    ],
+  },
+);
 
 /*
  * Lots E4b et E4c. Une lecture qui n'aboutit pas le dit ; chaque motif de saut a sa phrase ; un constat de scopes sans sa proposition

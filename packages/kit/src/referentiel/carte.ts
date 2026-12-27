@@ -6,7 +6,8 @@
  * plugin, qui est bilingue (Palettes). Seule la gravité garde sa source, `TYPES_D_ALERTE` de `signaux.ts` (son identifiant et son libellé,
  * `tenu` compris). Les objets cités sont des `Mention` de `mentions.ts`, jamais des chaînes.
  *
- * Six places, dans cet ordre : tête, ligne Où, quoi et conséquence, encart, geste, actions. Une place absente disparaît.
+ * Sept places, dans cet ordre : tête, ligne Où, quoi et conséquence (sous le titre), objets, encart, geste, actions. Une note précède les
+ * actions. Une place absente disparaît. `CarteDeComposant` réunit les défauts d'un composant : un point par carte.
  *
  * Après une modification : relancer `npm test` et changer la version du kit.
  */
@@ -85,6 +86,11 @@ export interface EncartDeChoix {
   actuel?: { titre: string; valeur: readonly Morceau[] };
   reponses: readonly ReponseDeChoix[];
   propose?: string;
+  /** Au-delà de `visibles` réponses, `suite` ouvre les autres sur place ; une réponse choisie reste visible. */
+  visibles?: number;
+  suite?: string;
+  /** Un champ filtre les réponses, qui défilent dans la carte : `valeur` est le texte déjà tapé, `vide` ce que dit une recherche sans réponse. */
+  recherche?: { valeur: string; nomAccessible: string; vide: string };
   /** Ce que la réponse tirée écrira : un encart de valeurs, dessiné sous les réponses. Absent tant qu'aucune réponse n'est tirée. */
   effet?: EncartDeValeurs;
 }
@@ -158,7 +164,19 @@ export interface EncartDeChamps {
   champs: readonly ChampDeCarte[];
 }
 
-export type EncartDeCarte = EncartDeChamps | EncartDeValeurs | EncartDeChoix | EncartDeSaisie | EncartDeMesure | EncartDeListe | EncartDeRampe;
+/** Ce qu'une colonne d'une ligne d'encart montre : une couleur `#rrggbb` ou `#rrggbbaa`, un texte court, ou un texte posé sur son fond avec son contraste. */
+export type ValeurDeLigne =
+  | { couleur: string }
+  | { texte: string }
+  | { exemple: { encre: string; fond: string; contraste: string } };
+
+/** Une variable d'un défaut. `detail` dit ses modes, en petit. Sans `apres`, la ligne n'a pas de flèche. `cochee` absente : cochée. */
+export interface LigneDObjet { id: string; nom: readonly Morceau[]; nomAccessible: string; detail?: string; avant?: ValeurDeLigne; apres?: ValeurDeLigne; cochee?: boolean }
+
+/** Les variables d'un défaut. Au-delà de `visibles` lignes, `suite` ouvre les autres sur place. */
+export interface EncartDObjets { forme: 'objets'; cases?: boolean; casesInactives?: boolean; visibles?: number; suite?: string; lignes: readonly LigneDObjet[] }
+
+export type EncartDeCarte = EncartDeChamps | EncartDeValeurs | EncartDeChoix | EncartDeSaisie | EncartDeMesure | EncartDeListe | EncartDeRampe | EncartDObjets;
 
 /**
  * `principale` : le bouton bordé, au plus un par carte. `rare` : la rangée sous « ⋯ ». `enfoncee`, `true` ou `false`, fait de l’action une
@@ -186,12 +204,24 @@ export interface CarteDeConstat {
   meta?: string;
   /** La ligne Où, du plus large au plus précis. Le panneau d'une mention à plusieurs variantes vient de `mention.liste`. */
   ou: readonly Mention[];
+  /** La petite icône du composant, au début de la ligne Où. */
+  signeDuLieu?: 'component';
+  /** Le constat en une phrase courte, en gras, au-dessus de `quoi`. */
+  titre?: readonly Morceau[];
   quoi?: readonly Morceau[];
   consequence?: readonly Morceau[];
+  /** Les variables du défaut, avant `encart` : une question les montre avant ses réponses. */
+  objets?: EncartDObjets;
   encart?: EncartDeCarte;
   geste?: readonly Morceau[];
+  /** Un texte gris, juste avant les actions. */
+  note?: string;
   actions?: readonly ActionDeCarte[];
 }
+
+/** Les défauts d'un composant dans une catégorie (deux au moins). Chaque point est une carte sans ligne Où ; `resume` se lit sous son titre, que le point soit fermé ou ouvert. */
+export interface PointDeComposant { carte: CarteDeConstat; resume?: string }
+export interface CarteDeComposant { id: string; genre: string; nom: string; bascule?: ActionDeCarte; points: readonly PointDeComposant[] }
 
 /** Le champ de Figma et le rôle de token sont des mots, pas des objets qu'on sélectionne : leur répétition ne gêne pas. */
 const SORTES_SANS_UNICITE: ReadonlySet<SorteDeMention> = new Set<SorteDeMention>(['champ', 'role']);
@@ -216,6 +246,8 @@ function mentionsDeLEncart(encart: EncartDeCarte | undefined): Mention[] {
     case 'rampe': return mentionsDesMorceaux(encart.legende);
     case 'mesure': return [];
     case 'saisie': return mentionsDeLEncart(encart.effet);
+    // Chaque ligne est une variable distincte : la colonne des noms compte un nom une fois, comme une colonne de valeurs.
+    case 'objets': return uneParCle(encart.lignes.flatMap((l) => mentionsDesMorceaux(l.nom)));
   }
 }
 
@@ -229,8 +261,10 @@ const cleDeMention = (mention: Mention): string => `${mention.sorte}\u0000${ment
 export function objetsRepetes(carte: CarteDeConstat): Mention[] {
   const cites = [
     ...carte.ou,
+    ...mentionsDesMorceaux(carte.titre),
     ...mentionsDesMorceaux(carte.quoi),
     ...mentionsDesMorceaux(carte.consequence),
+    ...mentionsDeLEncart(carte.objets),
     ...mentionsDeLEncart(carte.encart),
     ...mentionsDesMorceaux(carte.geste),
   ].filter((m) => !SORTES_SANS_UNICITE.has(m.sorte));
@@ -246,10 +280,27 @@ export function objetsRepetes(carte: CarteDeConstat): Mention[] {
 
 const identifiantsEnDouble = (ids: readonly string[]): string[] => [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
 
+const COULEUR = /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+function erreursDesObjets(encart: EncartDObjets): string[] {
+  const erreurs: string[] = [];
+  for (const id of identifiantsEnDouble(encart.lignes.map((l) => l.id))) erreurs.push(`encart objets : l’identifiant « ${id} » est employé deux fois`);
+  for (const valeur of encart.lignes.flatMap((l) => [l.avant, l.apres])) {
+    if (valeur === undefined || 'texte' in valeur) continue;
+    const couleurs = 'couleur' in valeur ? [valeur.couleur] : [valeur.exemple.encre, valeur.exemple.fond];
+    for (const couleur of couleurs) if (!COULEUR.test(couleur)) erreurs.push(`encart objets : « ${couleur} » n’est pas une couleur #rrggbb ou #rrggbbaa`);
+  }
+  const { visibles, suite, lignes } = encart;
+  if (visibles !== undefined && !(Number.isInteger(visibles) && visibles > 0)) erreurs.push(`encart objets : « visibles » vaut ${visibles}, un entier positif est attendu`);
+  else if (visibles !== undefined && lignes.length > visibles && suite === undefined) erreurs.push('encart objets : « suite » manque pour ouvrir les autres lignes');
+  return erreurs;
+}
+
 /**
  * Les écarts d'une carte aux règles que le type ne dit pas : un seul bouton principal, jamais principal et rare, une seule bascule, ni
  * principale ni rare, un signe qui existe, des identifiants distincts, une réponse proposée qui existe, une seule ligne courante, des rangs
- * de rampe dans la rampe. Vide : la carte est valide.
+ * de rampe dans la rampe, des couleurs d'objets lisibles, et une seule liste à cases : les gestes d'une case ne disent pas la liste.
+ * Vide : la carte est valide.
  */
 export function erreursDeCarte(carte: CarteDeConstat): string[] {
   const erreurs: string[] = [];
@@ -266,11 +317,16 @@ export function erreursDeCarte(carte: CarteDeConstat): string[] {
   const encart = carte.encart;
   const valeurs = encart?.forme === 'valeurs' ? encart : encart?.forme === 'choix' || encart?.forme === 'saisie' ? encart.effet : undefined;
   for (const id of identifiantsEnDouble(valeurs?.lignes.map((l) => l.id) ?? [])) erreurs.push(`encart valeurs : l’identifiant « ${id} » est employé deux fois`);
+  const objets = [carte.objets, encart?.forme === 'objets' ? encart : undefined].filter((liste) => liste !== undefined);
+  for (const liste of objets) erreurs.push(...erreursDesObjets(liste));
+  const aCases = [...objets, valeurs].filter((liste) => liste?.cases === true).length;
+  if (aCases > 1) erreurs.push(`cases : une seule liste à cases par carte, ${aCases} trouvées`);
   if (encart?.forme === 'choix') {
     for (const id of identifiantsEnDouble(encart.reponses.map((r) => r.id))) erreurs.push(`encart choix : l’identifiant « ${id} » est employé deux fois`);
     if (encart.propose !== undefined && !encart.reponses.some((r) => r.id === encart.propose)) {
       erreurs.push(`encart choix : la réponse proposée « ${encart.propose} » n’existe pas`);
     }
+    if (encart.recherche !== undefined && encart.suite !== undefined) erreurs.push('encart choix : une liste à recherche défile, sans « suite »');
   } else if (encart?.forme === 'saisie') {
     if (encart.effet === undefined && !actions.some((action) => action.id === encart.action && action.principale === true)) erreurs.push(`encart saisie : l’action « ${encart.action} » doit être principale`);
   } else if (encart?.forme === 'mesure') {
@@ -285,6 +341,27 @@ export function erreursDeCarte(carte: CarteDeConstat): string[] {
     const dehors = (rang: number | undefined): boolean => rang !== undefined && !(Number.isInteger(rang) && rang >= 0 && rang < encart.couleurs.length);
     if (dehors(encart.manque)) erreurs.push(`encart rampe : le rang manquant ${encart.manque} sort de la rampe`);
     if (dehors(encart.cible)) erreurs.push(`encart rampe : le rang cible ${encart.cible} sort de la rampe`);
+  }
+  return erreurs;
+}
+
+/**
+ * Les écarts d'une carte de composant : deux points au moins, aux identifiants distincts, chacun avec un titre, sans ligne Où ni bascule
+ * (le corps d'un point n'a pas de tête où la poser), une bascule d'en-tête qui a `enfoncee`, puis les écarts de chaque point.
+ */
+export function erreursDeCarteDeComposant(carte: CarteDeComposant): string[] {
+  const erreurs: string[] = [];
+  if (carte.points.length < 2) erreurs.push(`points : au moins deux, ${carte.points.length} trouvé`);
+  for (const id of identifiantsEnDouble(carte.points.map((p) => p.carte.id))) erreurs.push(`points : l’identifiant « ${id} » est employé deux fois`);
+  if (carte.bascule !== undefined && carte.bascule.enfoncee === undefined) erreurs.push(`bascule : « ${carte.bascule.id} » n’a pas « enfoncee »`);
+  for (const { carte: point } of carte.points) {
+    const ecarts = [
+      ...(point.titre === undefined || point.titre.length === 0 ? ['le titre manque'] : []),
+      ...(point.ou.length > 0 ? ['un point n’a pas de ligne Où'] : []),
+      ...(point.actions?.some((a) => a.enfoncee !== undefined) ? ['un point n’a pas de bascule'] : []),
+      ...erreursDeCarte(point),
+    ];
+    erreurs.push(...ecarts.map((ecart) => `point « ${point.id} » : ${ecart}`));
   }
   return erreurs;
 }

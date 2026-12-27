@@ -5,8 +5,9 @@
  */
 import { creerBascule } from 'ucm-plugin-socle/src/ui/Bascule';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
-import { choisirUnDossier, enListe, modesDesDossiersProposes, type AssociationDeMode, type ChampDeJeu, type ChoixDeLaPaire, type ChoixDePaire, type ChoixDesJeux, type CompteDeChamp, type JeuPropose, type RegleDAlias, type RegleProposee } from '@ucm-kit/core/controles';
+import { choisirUnDossier, enListe, modesDesDossiersProposes, type AssociationDeMode, type ChampDeJeu, type ChoixDeLaPaire, type ChoixDePaire, type ChoixDesJeux, type CompteDeChamp, type DossierDeComposants, type DossierDeComposantsPropose, type JeuPropose, type RegleDAlias, type RegleProposee } from '@ucm-kit/core/controles';
 import type { DossierAVoir, DossiersDesNuances, ExempleDeStyles, MessageDeConfiguration, PaireAVoir, VerificationDAlias } from '../../messages/configuration';
+import { TEXTES_ALIAS } from '../textes/alias';
 import { TEXTES } from '../textes/nomenclature';
 import { TEXTES_STYLES_LIES } from '../textes/stylesLies';
 import { versSandbox } from '../pont';
@@ -156,8 +157,11 @@ export function monterLibrary(): LibraryMontee {
   const sectionDesStyles = creerSection(creerIntertitre(TEXTES.stylesParEcran), aideDesStyles, listeDesModes, aideDesChamps, listeDesChamps);
   const listeDesEspaces = liste();
   const sectionDesTextes = creerSection(creerIntertitre(TEXTES.textesDesVariables), listeDesEspaces);
-  for (const section of [sectionDesAlias, sectionDesPaires, sectionDesStyles, sectionDesTextes]) section.hidden = true;
-  panneau.append(sectionDesAlias, sectionDesPaires, sectionDesStyles, sectionDesTextes);
+  const listeDesComposants = liste();
+  const sectionDesComposants = creerSection(creerIntertitre(TEXTES.dossiersDeComposants), aide(TEXTES.dossiersDeComposantsAide), listeDesComposants);
+  const sections = [sectionDesAlias, sectionDesPaires, sectionDesComposants, sectionDesStyles, sectionDesTextes];
+  for (const section of sections) section.hidden = true;
+  panneau.append(...sections);
 
   // Ce que les messages ont livré : un message qui suit un rangement peut taire une liste, la page garde alors la précédente.
   let reglesProposees: readonly RegleProposee[] | null = null;
@@ -173,6 +177,8 @@ export function monterLibrary(): LibraryMontee {
   let espaces: number | null = null;
   let choixDesJeux: ChoixDesJeux = { champs: [], espaces: false, exceptions: [] };
   let collectionsDesModes: readonly CollectionDeModes[] = [];
+  let dossiersProposes: readonly DossierDeComposantsPropose[] | null = null;
+  let dossiersCoches: readonly DossierDeComposants[] = [];
   let lectureEchouee = false;
   /** La collection des variables que le designer a prise dans la liste, tant qu'aucune association rangée ne la dit. */
   let collectionChoisie = '';
@@ -393,6 +399,25 @@ export function monterLibrary(): LibraryMontee {
     }));
   }
 
+  /** Les dossiers proposés, puis ceux que le designer a cochés et qui ne se proposent plus. */
+  function poserLesComposants(): void {
+    const meme = (a: DossierDeComposants, b: DossierDeComposants): boolean => a.collection === b.collection && a.dossier === b.dossier;
+    const proposes = dossiersProposes ?? [];
+    const lignes: readonly (DossierDeComposants & Partial<DossierDeComposantsPropose>)[] = [...proposes, ...dossiersCoches.filter((coche) => !proposes.some((propose) => meme(propose, coche)))];
+    sectionDesComposants.hidden = lignes.length === 0;
+    listeDesComposants.replaceChildren(...lignes.map(({ collection, dossier, sousDossiers }) => {
+      const ligne = element('label');
+      ligne.className = 'config-ligne';
+      const phrase = phraseDeLigne();
+      phrase.append(nomEnCode(`${collection}/${dossier}`));
+      ligne.append(caseACocher(dossiersCoches.some((coche) => meme(coche, { collection, dossier })), (cochee) => {
+        dossiersCoches = [...dossiersCoches.filter((coche) => !meme(coche, { collection, dossier })), ...(cochee ? [{ collection, dossier }] : [])];
+        versSandbox({ type: 'ranger-dossiers-de-composants', dossiers: dossiersCoches });
+      }), phrase, detailDeLigne(sousDossiers === undefined ? '' : TEXTES_ALIAS.dossiersDeComposants.nombre(sousDossiers)));
+      return ligne;
+    }));
+  }
+
   function poserLesTextes(): void {
     sectionDesTextes.hidden = !espaces;
     if (!espaces) return void listeDesEspaces.replaceChildren();
@@ -420,14 +445,19 @@ export function monterLibrary(): LibraryMontee {
     espaces = message.espaces ?? espaces;
     choixDesJeux = message.choixDesJeux ?? choixDesJeux;
     collectionsDesModes = message.collectionsDesModes ?? collectionsDesModes;
+    if (message.dossiersDeComposants) {
+      dossiersCoches = message.dossiersDeComposants.choisis ?? [];
+      dossiersProposes = message.dossiersDeComposants.proposes ?? dossiersProposes;
+    }
     if (message.proposees !== undefined) lectureEchouee = message.lectureEchouee === true;
     poserLesAlias();
     poserLesPaires();
+    poserLesComposants();
     poserLesStyles();
     poserLesTextes();
   }
 
-  const rienARegler = (): boolean => !lectureEchouee && reglesProposees?.length === 0 && paires?.length === 0 && jeux?.length === 0 && espaces === 0;
+  const rienARegler = (): boolean => !lectureEchouee && reglesProposees?.length === 0 && paires?.length === 0 && jeux?.length === 0 && espaces === 0 && sectionDesComposants.hidden;
 
   return { panneau, recevoir, phrase: () => (rienARegler() ? TEXTES.rienARegler : TEXTES.phraseLibrary) };
 }

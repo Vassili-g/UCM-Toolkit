@@ -23,6 +23,8 @@ export interface NomenclatureMontee {
   noterLeLotDeVariables(nombre: number): void;
   /** Ouvre l'onglet Composants de la Configuration sur la section des tokens ; sans effet sur l'écran affiché. */
   montrerLesCollectionsDesTokens(): void;
+  /** Ouvre l'onglet Library de la Configuration. */
+  montrerLaPageLibrary(): void;
   /** Pose les règles que le mode Composant a préparées, en tête de Questions. */
   poserLesReglesRecues(regles: readonly RegleRecue[]): void;
 }
@@ -49,5 +51,5 @@ export function monterNomenclature(hote: HTMLElement, envoyer: (message: UiMessa
   const configuration = monterConfiguration(coquille, () => { coquille.fermerLaConfiguration(); collerUnePreparation(); });
   monterFeuilles(coquille, monterRegles(coquille));
   return { coquille, renommages, recevoir: (message) => coquille.frontiere.recevoir(message), recevoirConfiguration: configuration.recevoirConfiguration,
-    noterLaCreation: configuration.noterLaCreation, noterLeLotDeVariables: configuration.noterLeLotDeVariables, montrerLesCollectionsDesTokens: configuration.montrerLesCollectionsDesTokens, poserLesReglesRecues: aTrancher.poserLesReglesRecues };
+    noterLaCreation: configuration.noterLaCreation, noterLeLotDeVariables: configuration.noterLeLotDeVariables, montrerLesCollectionsDesTokens: configuration.montrerLesCollectionsDesTokens, montrerLaPageLibrary: configuration.montrerLaPageLibrary, poserLesReglesRecues: aTrancher.poserLesReglesRecues };
 }

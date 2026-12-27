@@ -38,7 +38,7 @@ test('Valeurs paraît avec la carte, sa phrase, son geste et son bouton', async 
   assert.ok(!lireLesCategories({ ...options, constats: [] }).some(c => c.id === 'valeurs'));
   const lue = lireLesConstats(b.premiere.constats, noms).find(c => c.groupe === 'valeurs')!;
   const carte = carteDeConstatDeStructure(lue, { inactif: false, question: false, horsUcm: true });
-  assert.match(JSON.stringify(carte), /Cette couleur est transparente dans les quatre modes/);
-  assert.match(JSON.stringify(carte), /Donnez-lui une opacité/);
-  assert.deepEqual(carte.actions!.map(a => a.libelle), ['Garder cette couleur']);
+  assert.match(JSON.stringify(carte), /Cette couleur est transparente dans les 4 modes/);
+  assert.match(JSON.stringify(carte), /Donnez-lui une opacité dans Figma ou gardez la transparence\./);
+  assert.deepEqual(carte.actions!.map(a => a.libelle), ['Garder la transparence']);
 });

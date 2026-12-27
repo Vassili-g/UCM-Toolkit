@@ -10,9 +10,9 @@
  * le socle d'interface : il tient dans le bundle du Worker.
  */
 import {
-  compterLesChamps, compterLesEspaces, compterLesVariablesSignalees, controlerLesPairesDeGroupes, dossiersDesQuestionsDAlias, dossiersHorsRegle,
+  compterLesChamps, compterLesEspaces, compterLesVariablesSignalees, controlerLesPairesDeGroupes, dossiersDeComposantsAProposer, dossiersDesQuestionsDAlias, dossiersHorsRegle,
   estUnEcartGarde, jeuxDeStyles, jeuxProposes, pairesDeGroupesAProposer, reglesDAliasProposees, regrouperLesReglesDAlias,
-  type CatalogueDeReference, type ChoixDePaire, type ChoixDesJeux, type Constat, type PaireProposee, type RegleDAlias, type RegleProposee, type StyleLocalLu,
+  type CatalogueDeReference, type ChoixDePaire, type ChoixDesJeux, type Constat, type DossierDeComposants, type PaireProposee, type RegleDAlias, type RegleProposee, type StyleLocalLu,
 } from '@ucm-kit/core/controles';
 import type { ExempleDeStyles, MessageDeConfiguration, PaireAVoir, VerificationDAlias } from '../messages/configuration';
 
@@ -27,6 +27,8 @@ export interface EntreeDeLaPageLibrary {
   readonly rangees: readonly RegleDAlias[];
   readonly choixDePaires: readonly ChoixDePaire[];
   readonly choixDesJeux: ChoixDesJeux;
+  /** Les dossiers de composants cochés ; `null` ou absents sans réponse. */
+  readonly dossiersDeComposants?: readonly DossierDeComposants[] | null;
   /** La dernière lecture libre encore fraîche, quand elle porte des alias attendus : leurs candidats donnent les dossiers des nuances. */
   readonly derniere: { readonly catalogue: CatalogueDeReference; readonly aliasAttendus: readonly Constat[] } | null;
 }
@@ -60,7 +62,7 @@ function exempleDeStyles(jeux: ReturnType<typeof jeuxDeStyles>): ExempleDeStyles
   return exemple === null ? null : { nom: exemple.nom, dossiers: exemple.dossiers, styles: exemple.styles.map(({ nom }) => nom) };
 }
 
-export function calculerLaPageLibrary({ catalogue, noms, styles, stylesIllisibles, rangees, choixDePaires, choixDesJeux, derniere }: EntreeDeLaPageLibrary): MessageDeLaPageLibrary {
+export function calculerLaPageLibrary({ catalogue, noms, styles, stylesIllisibles, rangees, choixDePaires, choixDesJeux, dossiersDeComposants = null, derniere }: EntreeDeLaPageLibrary): MessageDeLaPageLibrary {
   const jeux = jeuxDeStyles(styles);
   const lues = new Set(noms);
   const proposees = catalogue ? reglesDAliasProposees(catalogue, lues) : [];
@@ -73,6 +75,7 @@ export function calculerLaPageLibrary({ catalogue, noms, styles, stylesIllisible
     collectionsDesModes: catalogue?.collections.filter((c) => c.etat === 'lue').map(({ cle, nom, modes }) => ({ cle, nom, modes })) ?? [],
     paires: catalogue ? differencesDesPaires(catalogue, pairesDeGroupesAProposer(catalogue, lues, choixDePaires), choixDePaires) : [], choixDePaires,
     jeux: jeuxProposes(jeux, choixDesJeux), champsDesJeux: compterLesChamps(jeux), exempleDeStyles: exempleDeStyles(jeux),
+    dossiersDeComposants: { choisis: dossiersDeComposants, proposes: catalogue ? dossiersDeComposantsAProposer(catalogue) : [] },
     espaces: catalogue ? compterLesEspaces(catalogue) : 0, choixDesJeux,
     ...(catalogue === null || stylesIllisibles ? { lectureEchouee: true as const } : {}),
   };

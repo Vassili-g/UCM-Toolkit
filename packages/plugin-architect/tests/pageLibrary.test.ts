@@ -355,3 +355,46 @@ test('la page ne dit aucun « jeu » : aucun texte affiché d’Architect ne l�
   }
   assert.deepEqual(trouves, []);
 });
+
+// ---------- Les dossiers de composants ----------
+
+const PIECES = { collection: 'Mode', dossier: 'clair/pieces' };
+const GABARITS = { collection: 'Mise en page', dossier: 'gabarits' };
+
+test('« Dossiers de composants » montre les dossiers proposés et ceux que le designer a cochés, et range chaque case', async () => {
+  const b = await page({ ...TOUT, dossiersDeComposants: { choisis: [{ collection: 'Mode', dossier: 'ancien' }], proposes: [{ ...PIECES, sousDossiers: 26 }, { ...GABARITS, sousDossiers: 1 }] } });
+  assert.ok(titres(b).includes('Dossiers de composants'));
+  const vue = () => lignes(b).filter(({ textContent }) => /pieces|gabarits|ancien/.test(textContent)).map((l) => [phraseDe(l), detailDe(l), l.querySelector('input')!.checked]);
+  assert.deepEqual(vue(), [['Mode/clair/pieces', '26 dossiers', false], ['Mise en page/gabarits', '1 dossier', false], ['Mode/ancien', '', true]]);
+  const cocher = (motif: string, coche: boolean) => { const case_ = ligne(b, motif).querySelector('input')!; case_.checked = coche; case_.dispatchEvent(new Event('change')); };
+  cocher('clair/pieces', true);
+  assert.deepEqual(dernier(), { type: 'ranger-dossiers-de-composants', dossiers: [{ collection: 'Mode', dossier: 'ancien' }, PIECES] });
+  cocher('ancien', false);
+  assert.deepEqual(dernier(), { type: 'ranger-dossiers-de-composants', dossiers: [PIECES] });
+  // La réponse du sandbox ne redonne que les choix : les dossiers proposés restent, l'ancien part.
+  b.recevoir({ dossiersDeComposants: { choisis: [PIECES] } });
+  assert.deepEqual(vue(), [['Mode/clair/pieces', '26 dossiers', true], ['Mise en page/gabarits', '1 dossier', false]]);
+});
+
+test('sans dossier proposé ni coché, « Dossiers de composants » disparaît', async () => {
+  const b = await page({ ...TOUT, dossiersDeComposants: { choisis: null, proposes: [] } });
+  assert.ok(!titres(b).includes('Dossiers de composants'));
+});
+
+test('le sandbox range les dossiers cochés en structure libre, et rend le choix rangé', async () => {
+  const b = fichier();
+  await traiter({ type: 'lire-regles-d-alias' }, b.contexte);
+  assert.equal(b.derniere().dossiersDeComposants?.choisis, null, 'aucune réponse au départ');
+  await traiter({ type: 'ranger-dossiers-de-composants', dossiers: [GABARITS] }, b.contexte);
+  assert.deepEqual(b.derniere().dossiersDeComposants, { choisis: [GABARITS] });
+  await traiter({ type: 'ranger-dossiers-de-composants', dossiers: [] }, b.contexte);
+  assert.deepEqual(b.derniere().dossiersDeComposants, { choisis: [] }, 'une réponse vide reste une réponse');
+});
+
+test('en mode Tokens, aucun texte ne prête un choix au lecteur : un autre designer a pu le faire', () => {
+  // Les phrases du mode Composant (`analyse.ts`, `corrections.ts`) rappellent le choix d'une carte : ce lot ne les juge pas.
+  const DU_MODE_COMPOSANT = ['analyse.ts', 'corrections.ts'];
+  const dossier = join(__dirname, '../src/ui/textes');
+  const trouves = readdirSync(dossier).filter((nom) => nom.endsWith('.ts') && !DU_MODE_COMPOSANT.includes(nom) && /vous avez (?:choisi|coch[ée])/i.test(readFileSync(join(dossier, nom), 'utf8')));
+  assert.deepEqual(trouves, []);
+});

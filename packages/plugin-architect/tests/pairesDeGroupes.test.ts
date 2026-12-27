@@ -164,7 +164,7 @@ test('de bout en bout, Garder se range dans la paire du document, qui compte la 
   assert.deepEqual(lue.choixDePaires, [{ ...comparer, exceptions: ['nom:sombre/extra'] }]);
 });
 
-test('les deux cartes du mode Tokens ont leur phrase, leur geste et leur bouton Garder, sans pastille', async () => {
+test('la carte d’un nom absent a son titre, sa phrase, son geste et son bouton Garder, sans pastille', async () => {
   const { message } = await lire({ choixDePaires: () => [comparer] });
   const lus = lireLesConstats(message.constats.map(c => ({ ...c, correction: undefined, corrections: undefined })), { nom: () => null, cle: () => null });
   const rendue = (genre: string, cle: string) => {
@@ -172,15 +172,11 @@ test('les deux cartes du mode Tokens ont leur phrase, leur geste et leur bouton 
     const carte = carteDeConstatDeStructure(lus.find(({ id }) => id === constat.id)!, { inactif: false, question: false, horsUcm: true });
     return { carte, texte: JSON.stringify(carte) };
   };
-  const lien = rendue('alias-entre-groupes', 's-debut');
-  for (const phrase of ['Cette variable du groupe sombre est un alias de ', '. Vous avez choisi de comparer les groupes clair et sombre.', 'Choisissez une variable du groupe sombre pour cet alias ou cliquez sur « Garder ce lien » si ce lien est voulu']) assert.ok(lien.texte.includes(phrase), phrase);
-  assert.deepEqual(lien.carte.actions!.map(({ id, libelle }) => [id, libelle]), [[ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder ce lien']]);
   const nom = rendue('nom-d-un-seul-cote', 's-puce');
-  for (const phrase of ['Le groupe clair ne contient pas de variable nommée puce/inactive.', 'Le nom le plus proche est ', 'Donnez le même nom aux deux variables si elles ont le même rôle ou cliquez sur « Garder cette différence »']) assert.ok(nom.texte.includes(phrase), phrase);
-  assert.deepEqual(nom.carte.actions!.map(({ id, libelle }) => [id, libelle]), [[ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder cette différence']]);
-  for (const { texte } of [lien, nom]) assert.equal(/"signe":"(theme|primitives|brands|utility|components|layout)"/u.test(texte), false);
-  assert.equal(lien.carte.actions!.some(({ id }) => id === 'ignorer'), false);
-  assert.equal(lus.find(({ id }) => id === message.constats.find(({ faits }) => faits.cle === 's-debut')!.id)!.groupe, 'alias');
+  for (const phrase of ['La variable inactive manque dans clair', ' de sombre n’a pas de variable du même nom dans clair.', ' Le nom le plus proche dans clair est ', 'Donnez le même nom aux deux variables si elles ont le même rôle ou gardez les noms actuels.']) assert.ok(nom.texte.includes(phrase), phrase);
+  assert.deepEqual(nom.carte.actions!.map(({ id, libelle }) => [id, libelle]), [[ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder les noms actuels']]);
+  assert.equal(/"signe":"(theme|primitives|brands|utility|components|layout)"/u.test(nom.texte), false);
+  assert.equal(nom.carte.actions!.some(({ id }) => id === 'ignorer'), false);
   assert.equal(lus.find(({ id }) => id === message.constats.find(({ faits }) => faits.cle === 's-puce')!.id)!.groupe, 'modes');
 });
 

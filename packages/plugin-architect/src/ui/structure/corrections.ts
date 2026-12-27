@@ -1,10 +1,10 @@
 /**
  * Les corrections de structure : une carte commune du socle (`creerCarteDeConstat`) par rôle de variable manquante, par rôle et par mode
- * de cran, par variable d'une règle d'alias cochée dans la Configuration, par correction de mode, par dossier de scopes et par style lié à une variable absente (C96), rangées dans le conteneur de leur
+ * de cran, par correction de mode, par dossier de scopes et par style lié à une variable absente (C96), rangées dans le conteneur de leur
  * catégorie (Variables manquantes, Crans, Modes, Scopes, Textes, Ombres). `./carte.ts` donne les données de chaque carte ; chaque
- * correction est une ligne de son encart, avec sa case. Un alias entre groupes a une case par cible, pour tous ses modes. Seules les
- * lignes `cocheeParDefaut` arrivent cochées (un remplacement qui garde le rendu, une liaison de style aux valeurs égales) ; une ligne qui
- * fait perdre un contraste ne se coche qu'à la main. Le module garde les cases cochées et redessine la carte de chaque case cochée. Le
+ * correction est une ligne de son encart, avec sa case. Seules les lignes `cocheeParDefaut` arrivent cochées (un remplacement qui garde le
+ * rendu, une liaison de style aux valeurs égales). Le module garde les cases cochées et redessine la carte de chaque case cochée ; il garde
+ * aussi celles des cartes d'alias (`monterLesAlias.ts`), qui se dessinent elles-mêmes (`auCochageDesAlias`). Le
  * pied commun (`tokens/cochage.ts`) compte les lignes cochées et envoie leurs identifiants, que le sandbox relit avant d'écrire.
  * « Tout cocher » et « Tout décocher » de chaque catégorie sont rendus ici, et le panneau les pose sous la bande de la section.
  *
@@ -57,10 +57,22 @@ function aLaDemande<V>(entrees: () => Iterable<readonly [string, V]>): (ids: rea
   };
 }
 
+/** Une correction d'alias que la lecture propose avec une case : `monterLesAlias.ts` en dessine la carte. */
+export interface CaseDAlias {
+  readonly id: string;
+  /** Le nom entier de la variable, pour la ligne d'une correction sautée. */
+  readonly variable: string;
+  readonly cocheeParDefaut: boolean;
+}
+
 export interface CorrectionsDeStructure {
-  cartesDAlias(): readonly CarteDeSection[];
+  readonly cochees: ReadonlySet<string>;
+  /** Range les cases d'une carte d'alias, qui s'est déjà redessinée. */
+  cocherLesAlias(ids: readonly string[], cochee: boolean): void;
+  /** Vrai quand aucune correction cochée ne change une valeur : le pied le dit. */
+  sansEffet(): boolean;
   /** Montre les corrections reçues ; `null` tant que le sandbox n'a pas répondu. Une ligne nouvelle arrive décochée. */
-  poser(lecture: CorrectionsLues | null, recues?: CorrectionsRecues): void;
+  poser(lecture: CorrectionsLues | null, recues?: CorrectionsRecues, alias?: readonly CaseDAlias[]): void;
   /** Le nombre de lignes de correction que la lecture propose, cochées ou non. */
   nombre(): number;
   /** Les identifiants des lignes cochées, dans l'ordre de la lecture. */
@@ -85,14 +97,15 @@ export interface CorrectionsDeStructure {
 }
 
 export interface OptionsDeCorrections {
-  readonly aliasARegrouper?: boolean;
   readonly ignorer?: (constats: readonly Constat[], justification: string) => void;
   readonly garderUnEcart?: (constat: string) => void;
   readonly garderUnEcartDeJeu?: (constat: string) => void;
+  /** « Tout cocher » et « Tout décocher » ont changé ces cases d'alias. */
+  readonly auCochageDesAlias?: (ids: readonly string[]) => void;
   /** Là où la ligne verte du résultat se pose ; masqué tant qu'il n'y a rien à dire. */
   readonly element: HTMLElement;
   /** Le conteneur des cartes de chaque catégorie. */
-  readonly hotes: Readonly<Record<Exclude<CategorieDeCorrection, 'rangement' | 'alias'>, HTMLElement> & { rangement?: HTMLElement; alias?: HTMLElement; textes?: HTMLElement; ombres?: HTMLElement }>;
+  readonly hotes: Readonly<Record<Exclude<CategorieDeCorrection, 'rangement' | 'alias'>, HTMLElement> & { rangement?: HTMLElement; textes?: HTMLElement; ombres?: HTMLElement }>;
   /** Appelée quand les lignes ou les cases changent : le pied commun se recompte. */
   readonly auChangement: () => void;
   /** Vrai quand la puce Questions du sommaire isole les cartes qui posent une question : aucune correction n'en est une. */
@@ -102,6 +115,8 @@ export interface OptionsDeCorrections {
 }
 
 const CATEGORIES: readonly CategorieAvecCases[] = ['manquantes', 'crans', 'modes', 'scopes', 'rangement', 'alias', 'textes', 'ombres'];
+/** Celles dont ce module pose les cartes. */
+const CATEGORIES_POSEES = CATEGORIES.filter((categorie): categorie is Exclude<CategorieAvecCases, 'alias'> => categorie !== 'alias');
 
 interface CartePosee {
   element: HTMLElement;
@@ -112,7 +127,7 @@ interface CartePosee {
   readonly dessiner: () => HTMLElement;
 }
 
-export function monterLesCorrections({ element, hotes, auChangement, questionsSeules, ignorer, garderUnEcart, garderUnEcartDeJeu, aliasARegrouper = false, tableau = null }: OptionsDeCorrections): CorrectionsDeStructure {
+export function monterLesCorrections({ element, hotes, auChangement, questionsSeules, ignorer, garderUnEcart, garderUnEcartDeJeu, auCochageDesAlias, tableau = null }: OptionsDeCorrections): CorrectionsDeStructure {
   element.hidden = true;
   const resultat = document.createElement('div');
   resultat.hidden = true;
@@ -127,14 +142,13 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
   let designations = new Map<string, string>();
   /** Les lignes cochées : une ligne qui n'y est pas est décochée, donc toute ligne arrive décochée, relecture comprise. */
   const cochees = new Set<string>();
-  /** Les lignes qui font perdre un contraste (P58, 9.2) : seul le designer les coche, à la main. */
-  let averties = new Set<string>();
+  /** Les lignes dont la valeur reste la même, une fois écrites. */
+  let sansEffet = new Set<string>();
   let figees = false;
   let posees: CartePosee[] = [];
-  let alias: CarteDeSection[] = [];
-  const listes = Object.fromEntries(CATEGORIES.map((categorie) => [categorie, creerHoteDeCartes(hotes[categorie] ?? element, questionsSeules)])) as Record<CategorieAvecCases, HoteDeCartes>;
+  const listes = Object.fromEntries(CATEGORIES_POSEES.map((categorie) => [categorie, creerHoteDeCartes(hotes[categorie] ?? element, questionsSeules)])) as Record<Exclude<CategorieAvecCases, 'alias'>, HoteDeCartes>;
   const gestes = Object.fromEntries(CATEGORIES.map((categorie) => {
-    const deLaCategorie = creerLesGestesDeSection(() => cocherEnBloc(idsParCategorie[categorie]), () => cocherLes(idsParCategorie[categorie], false));
+    const deLaCategorie = creerLesGestesDeSection(() => cocherLes(idsParCategorie[categorie], true), () => cocherLes(idsParCategorie[categorie], false));
     deLaCategorie.hidden = true;
     return [categorie, deLaCategorie];
   })) as Record<CategorieAvecCases, HTMLElement>;
@@ -154,36 +168,33 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
     for (const categorie of CATEGORIES) for (const bouton of Array.from(gestes[categorie].querySelectorAll<HTMLButtonElement>('button'))) bouton.disabled = figees;
   }
 
-  /** Coche ou décoche ces lignes, redessine leurs cartes, puis prévient le pied commun. */
-  function cocherLes(lignes: readonly string[], coche: boolean): void {
+  function rangerLesCases(lignes: readonly string[], coche: boolean): void {
     for (const id of lignes) {
       if (coche) cochees.add(id);
       else cochees.delete(id);
     }
+  }
+
+  /** Coche ou décoche ces lignes, redessine leurs cartes, puis prévient le pied commun. */
+  function cocherLes(lignes: readonly string[], coche: boolean): void {
+    rangerLesCases(lignes, coche);
     redessiner(posees.filter(({ lignes: deLaCarte }) => lignes.some((id) => deLaCarte.has(id))));
+    const deLaCategorie = new Set(idsParCategorie.alias);
+    const alias = lignes.filter((id) => deLaCategorie.has(id));
+    if (alias.length > 0) auCochageDesAlias?.(alias);
     auChangement();
   }
 
-  /** « Tout cocher » : une ligne avertie garde sa case. */
-  function cocherEnBloc(lignes: readonly string[]): void {
-    cocherLes(lignes.filter((id) => !averties.has(id)), true);
-  }
-
   /** Une carte dessinée d'après ce qui est coché maintenant ; ses cases cochent les lignes de la carte. */
-  function suivre(cle: string, designer: (index: Index) => Issue, lignes: readonly { readonly id: string; readonly groupe?: string }[], donnees: () => CarteDeConstat, constats: readonly Constat[] = [], aliasEntreGroupes: readonly Constat[] = [], jeu?: true, dossier?: Constat): HTMLElement {
+  function suivre(cle: string, designer: (index: Index) => Issue, lignes: readonly { readonly id: string; readonly groupe?: string }[], donnees: () => CarteDeConstat, constats: readonly Constat[] = [], jeu?: true, dossier?: Constat): HTMLElement {
     const deLaCarte = lignes.map(({ id }) => id);
     const montrer = relierUneCarte(tableau, cle, designer);
     const gestesDeLaCarte: GestesDeCarte = {
       ligneCochee: (id, coche) => cocherLes(lignes.filter(ligne => (ligne.groupe ?? ligne.id) === id).map(ligne => ligne.id), coche),
-      // La case de tête coche les lignes sans avertissement ; quand elles le sont déjà, elle décoche la carte.
-      toutesCochees(coche) {
-        if (coche && deLaCarte.some((id) => !averties.has(id) && !cochees.has(id))) cocherEnBloc(deLaCarte);
-        else cocherLes(deLaCarte, false);
-      },
+      toutesCochees: (coche) => cocherLes(deLaCarte, coche),
       action(id) {
         if (id === ACTION_VOIR) montrer.basculer();
         else if (id === ACTIONS_DE_STRUCTURE.garderUnEcart && !figees) {
-          for (const constat of aliasEntreGroupes) garderUnEcart?.(constat.id);
           if (dossier) garderUnEcart?.(dossier.id);
           // Les lignes d'une carte de jeu sont les corrections d'un même constat : le sandbox range tous ses modes sur l'une d'elles.
           if (jeu && lignes[0]) garderUnEcartDeJeu?.(lignes[0].id);
@@ -206,8 +217,13 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
   }
 
   return {
-    cartesDAlias: () => alias,
-    poser(lecture, recues = RIEN_DE_RECU) {
+    cochees,
+    cocherLesAlias(lignes, cochee) {
+      rangerLesCases(lignes, cochee);
+      auChangement();
+    },
+    sansEffet: () => cochees.size > 0 && [...cochees].every((id) => sansEffet.has(id)),
+    poser(lecture, recues = RIEN_DE_RECU, alias = []) {
       const correctionsDe = aLaDemande(() => recues.corrections.map((correction) => [correction.id, correction] as const));
       const constatsDe = aLaDemande(() => recues.constats.flatMap((constat) => [constat, constat.correction, ...(constat.corrections ?? [])]
         .flatMap((porteur) => (porteur ? [[porteur.id, constat] as const] : []))));
@@ -219,27 +235,36 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       const styles = lecture?.styles ?? [];
       const stylesDe = (categorie: CategorieDeStyle) => styles.filter((carte) => carte.categorie === categorie);
       const idsDe = (cartes: readonly { readonly lignes: readonly { readonly id: string }[] }[]): string[] => cartes.flatMap((carte) => carte.lignes.map(({ id }) => id));
-      idsParCategorie = { manquantes: [...idsDe(variables), ...idsDe(modes.filter(({ groupe }) => groupe === 'manquantes'))], crans: [...idsDe(crans), ...idsDe(modes.filter(({ groupe }) => groupe === 'crans'))], modes: idsDe(modes.filter(({ groupe }) => !groupe)), scopes: idsDe(scopes), rangement: idsDe(modes.filter(({ groupe }) => groupe === 'rangement')), alias: idsDe(modes.filter(({ groupe }) => groupe === 'alias')), textes: [...idsDe(stylesDe('textes')), ...idsDe(modes.filter(({ groupe }) => groupe === 'textes'))], ombres: idsDe(stylesDe('ombres')) };
+      idsParCategorie = { manquantes: [...idsDe(variables), ...idsDe(modes.filter(({ groupe }) => groupe === 'manquantes'))], crans: [...idsDe(crans), ...idsDe(modes.filter(({ groupe }) => groupe === 'crans'))], modes: idsDe(modes.filter(({ groupe }) => !groupe)), scopes: idsDe(scopes), rangement: idsDe(modes.filter(({ groupe }) => groupe === 'rangement')), alias: alias.map(({ id }) => id), textes: [...idsDe(stylesDe('textes')), ...idsDe(modes.filter(({ groupe }) => groupe === 'textes'))], ombres: idsDe(stylesDe('ombres')) };
       ids = CATEGORIES.flatMap((categorie) => idsParCategorie[categorie]);
       for (const carte of modes) {
         for (const ligne of carte.lignes) {
-          if ((ligne.cocheeParDefaut ?? carte.cocheeParDefaut) && ligne.avertissement === undefined && !precedents.has(ligne.id)) cochees.add(ligne.id);
+          if (carte.cocheeParDefaut && !precedents.has(ligne.id)) cochees.add(ligne.id);
         }
       }
-      const dejaAverties = averties;
-      averties = new Set(modes.flatMap((carte) => carte.lignes.flatMap((ligne) => (ligne.avertissement === undefined ? [] : [ligne.id]))));
-      // Une ligne que la relecture avertit perd sa case : seul le designer la coche, après avoir vu l'avertissement.
-      for (const id of averties) if (!dejaAverties.has(id)) cochees.delete(id);
+      for (const { id, cocheeParDefaut } of alias) if (cocheeParDefaut && !precedents.has(id)) cochees.add(id);
+      sansEffet = new Set([
+        ...alias.map(({ id }) => id),
+        ...idsDe(modes.filter((carte) => carte.cocheeParDefaut && carte.retraitDEspace === undefined)),
+        ...styles.flatMap((carte) => carte.lignes.flatMap(({ id, cocheeParDefaut }) => (cocheeParDefaut ? [id] : []))),
+      ]);
       for (const carte of styles) {
         for (const ligne of carte.lignes) if (ligne.cocheeParDefaut && !precedents.has(ligne.id)) cochees.add(ligne.id);
       }
       creations = new Map(variables.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.nom] as const)));
+      // Une question s'écrit sans case : ses lignes prennent le nom de leur constat.
+      const sansCase = recues.constats.flatMap(({ correction, corrections, faits }) => {
+        const nom = faits.variable ?? faits.style;
+        return typeof nom === 'string' ? [correction, ...(corrections ?? [])].flatMap((ecrite) => (ecrite ? [[ecrite.id, nom] as const] : [])) : [];
+      });
       designations = new Map([
+        ...sansCase,
         ...creations,
         ...crans.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.variable] as const)),
-        ...modes.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.variable ?? carte.variable] as const)),
+        ...modes.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, carte.variable] as const)),
+        ...alias.map(({ id, variable }) => [id, variable] as const),
         ...scopes.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.avant] as const)),
-        ...styles.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.style ?? carte.style] as const)),
+        ...styles.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, carte.style] as const)),
       ]);
       posees = [];
       for (const id of [...cochees]) if (!ids.includes(id)) cochees.delete(id);
@@ -252,20 +277,18 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
           designer: (index: Index): Issue => (style ? designationDuStyle(constatsDe(ids), index) : designationDesCorrections(correctionsDe(ids), index)),
         };
       };
-      const cartes = <Carte extends { readonly sorte: string; readonly champs?: readonly { readonly id: string }[]; readonly cle: string; readonly lignes: readonly { readonly id: string }[]; readonly constats?: readonly Constat[]; readonly aliasEntreGroupes?: { readonly constats: readonly Constat[] }; readonly jeu?: true; readonly dossierDePaire?: Constat }>(liste: readonly Carte[], donnees: (carte: Carte, avec: OptionsDeCorrection) => CarteDeConstat): CarteDeSection[] =>
+      const cartes = <Carte extends { readonly sorte: string; readonly champs?: readonly { readonly id: string }[]; readonly cle: string; readonly lignes: readonly { readonly id: string }[]; readonly constats?: readonly Constat[]; readonly jeu?: true; readonly dossierDePaire?: Constat }>(liste: readonly Carte[], donnees: (carte: Carte, avec: OptionsDeCorrection) => CarteDeConstat): CarteDeSection[] =>
         liste.map((carte) => ({
           cle: carte.cle,
           creer: () => {
             const { cle, designer } = relier(carte);
-            return suivre(cle, designer, carte.lignes, () => donnees(carte, options()), carte.constats, carte.aliasEntreGroupes?.constats, carte.jeu, carte.dossierDePaire);
+            return suivre(cle, designer, carte.lignes, () => donnees(carte, options()), carte.constats, carte.jeu, carte.dossierDePaire);
           },
         }));
       listes.manquantes.poser([...cartes(variables, carteDeVariablesManquantes), ...cartes(modes.filter(({ groupe }) => groupe === 'manquantes'), carteDeModes)], true);
       listes.crans.poser([...cartes(crans, carteDeCrans), ...cartes(modes.filter(({ groupe }) => groupe === 'crans'), carteDeModes)], true);
       listes.modes.poser(cartes(modes.filter(({ groupe }) => !groupe), carteDeModes), true);
       listes.rangement.poser(cartes(modes.filter(({ groupe }) => groupe === 'rangement'), carteDeModes), true);
-      alias = cartes(modes.filter((carte) => carte.aliasAttendu), carteDeModes);
-      listes.alias.poser(cartes(modes.filter((carte) => carte.groupe === 'alias' && (!aliasARegrouper || !carte.aliasAttendu)), carteDeModes), true);
       listes.scopes.poser(cartes(scopes, carteDeScopes), true);
       listes.textes.poser([...cartes(stylesDe('textes'), carteDeStyleLie), ...cartes(modes.filter(({ groupe }) => groupe === 'textes'), carteDeModes)], true);
       listes.ombres.poser(cartes(stylesDe('ombres'), carteDeStyleLie), true);
@@ -275,7 +298,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
     },
     nombre: () => ids.length,
     idsCoches: () => ids.filter((id) => cochees.has(id)),
-    toutCocher: (categorie) => cocherEnBloc(categorie ? idsParCategorie[categorie] : ids),
+    toutCocher: (categorie) => cocherLes(categorie ? idsParCategorie[categorie] : ids, true),
     toutDecocher: (categorie) => cocherLes(categorie ? idsParCategorie[categorie] : ids, false),
     figer(suivantes) {
       if (suivantes === figees) return;

@@ -49,6 +49,17 @@ test('voulu retire la question et signaler restaure les 36 constats', () => {
     assert.deepEqual(alias.choisirUnDossier(regles, regle.source, null, 'texte', null), [regle]);
   }
 });
+test('un dossier sans variable de même valeur dans la cible ne pose aucune question et reste dans la Configuration', () => {
+  const catalogue = fichier();
+  catalogue.variables.filter(v => v.nom.startsWith('texte/')).forEach(v => { v.valeurs = { a: { valeur: 13 }, b: { valeur: 13 } }; });
+  assert.equal(verifier(catalogue).questions.length, 0);
+  assert.deepEqual(alias.dossiersHorsRegle(catalogue, [regle]).map(d => [d.dossier, d.choix]), [['texte', undefined]]);
+  // Une valeur commune dans un seul des deux modes ne suffit pas : la variable ne suivrait pas la règle partout.
+  catalogue.variables.find(v => v.cle === 'texte0')!.valeurs = { a: { valeur: 12 }, b: { valeur: 13 } };
+  assert.equal(verifier(catalogue).questions.length, 0);
+  catalogue.variables.find(v => v.cle === 'texte0')!.valeurs = { a: { valeur: 12 }, b: { valeur: 12 } };
+  assert.equal(verifier(catalogue).questions.length, 1);
+});
 test('le seuil porte sur trois variables et trois quarts ailleurs', () => {
   assert.equal(verifier(fichier(2, 75, 100)).questions.length, 0);
   assert.equal(verifier(fichier(3, 74, 100)).questions.length, 0);

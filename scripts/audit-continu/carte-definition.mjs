@@ -93,9 +93,15 @@ export const UNITES = [
     fichiers: [`${P}adapter-typescript/src/`],
     references: [FORMAT, `${P}adapter-typescript/AGENTS.md`] },
 
+  { id: 'constats-d-alias-lisibles', niveau: 1, promesse: "En structure libre, une carte d'alias dit le défaut réel et ses effets, réunit les seuls défauts d'un même composant, et chaque réponse écrit les variables annoncées et seulement elles.",
+    fichiers: [...avec(`${P}kit/src/controles/`, 'cartesDAlias', 'lisibilite', 'dossiersDeComposants'),
+      ...avec(`${P}plugin-architect/src/ui/structure/`, 'alias', 'monterLesAlias', 'choixDUneVariable', 'memeReponse', 'dossiersDeComposants', 'regleDuFichier', 'stylesParEcran'),
+      `${P}plugin-architect/src/ui/textes/alias`, `${P}plugin-socle/src/ui/CarteDeComposant`],
+    references: [`${P}kit/invariants/referentiel.md`, SPEC_ARCH, `${P}plugin-architect/invariants/explorateur.md`] },
+
   // Niveau 2 : ce qui juge faux de façon visible.
   { id: 'controles-couleurs-et-mapping', niveau: 2, promesse: "Les contrôles de couleur, d'accessibilité, de thème et d'alias signalent chaque vrai défaut et seulement eux.",
-    fichiers: avec(`${P}kit/src/controles/`, 'mapping', 'couleursDansLesInstances', 'couleursDesPieces', 'contrasteDesPieces', 'accessibilite', 'theme', 'liaisonsSansEffet', 'remplacantDAlias', 'aliasEntreCollections', 'cartesDAlias', 'indicesDAlias', 'reglesDAlias', 'modesCroises', 'modeDuDossier', 'lisibilite'),
+    fichiers: avec(`${P}kit/src/controles/`, 'mapping', 'couleursDansLesInstances', 'couleursDesPieces', 'contrasteDesPieces', 'accessibilite', 'theme', 'liaisonsSansEffet', 'remplacantDAlias', 'aliasEntreCollections', 'indicesDAlias', 'reglesDAlias', 'modesCroises', 'modeDuDossier'),
     references: [`${P}kit/invariants/referentiel.md`, SPEC_ARCH] },
   { id: 'controles-nommage-et-styles', niveau: 2, promesse: "Les contrôles de nommage, d'oubli, de typographie et de styles signalent chaque vrai défaut et seulement eux.",
     fichiers: avec(`${P}kit/src/controles/`, 'nommage', 'nommageDesCalques', 'vocabulaireDuCatalogue', 'catalogue', 'oublis', 'pairesDeGroupes', 'fonctionDuComposant', 'candidatsDeLongueur', 'typographie', 'styles', 'jeuxDeStyles'),

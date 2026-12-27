@@ -19,7 +19,7 @@ import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-k
 import { choisirPourUnePaire, choixDeCollectionsApplicable, cocherLesEspaces, cocherUnChamp, compterLesChamps, fonctionAConfigurer, fonctionAvecLaCouleur, fonctionAvecLaReponse, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
 import { choisirLaLibrary, lireLesLibraries, type CollectionDeLibrary, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 
-import { lireLesReglesDUsage, rangerLesReglesDUsage, lireLaLibraryRangee, lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants, lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDuComposant, rangerLaLibrary, rangerLeChoixDesJeux, rangerLesChoixDePaires, rangerLesCollections, rangerLesRegles } from '../ecriture/configuration';
+import { lireLesReglesDUsage, rangerLesReglesDUsage, lireLaLibraryRangee, lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants, lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesDossiersDeComposantsRanges, lireLesReglesRangees, rangerLeChoixDuComposant, rangerLaLibrary, rangerLeChoixDesJeux, rangerLesChoixDePaires, rangerLesCollections, rangerLesDossiersDeComposants, rangerLesRegles } from '../ecriture/configuration';
 import { lireLesStylesLocaux, type PortDesStyles } from '../lectureDesStyles';
 import { creerPortDeRegles } from '../ecriture/noms';
 import { segmentsDeGroupe } from '../groupes';
@@ -33,7 +33,7 @@ import { creerControlesDistants, type ControlesDistants } from '../nomenclature/
 import type { CollectionConfiguree, DemandeDeConfiguration, LibraryConfiguree, NiveauDAccessibilite } from '../messages/configuration';
 import type { Contexte, Traiter } from './contexte';
 
-export const TYPES: readonly DemandeDeConfiguration['type'][] = ['ranger-modes-des-jeux', 'ranger-regles-d-usage', 'lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'ranger-fonction', 'ranger-couleur-de-piece', 'retirer-mot-decoratif', 'retirer-choix-composant', 'ranger-niveau', 'lire-regles-d-alias', 'ranger-regles-d-alias', 'ranger-choix-de-paire', 'ranger-champ-de-jeu', 'ranger-regle-des-espaces', 'annuler-structure'];
+export const TYPES: readonly DemandeDeConfiguration['type'][] = ['ranger-modes-des-jeux', 'ranger-regles-d-usage', 'lire-configuration', 'ranger-library', 'ranger-collections', 'ranger-mot', 'ranger-fonction', 'ranger-couleur-de-piece', 'retirer-mot-decoratif', 'retirer-choix-composant', 'ranger-niveau', 'lire-regles-d-alias', 'ranger-regles-d-alias', 'ranger-choix-de-paire', 'ranger-dossiers-de-composants', 'ranger-champ-de-jeu', 'ranger-regle-des-espaces', 'annuler-structure'];
 
 export const CLE_DU_NIVEAU = `${ESPACE_ARCHITECT}.${CLES_D_ARCHITECT.niveauDeContraste}`;
 
@@ -147,7 +147,7 @@ const parLeWorker = (contexte: Contexte): ControlesDistants => creerControlesDis
 let numeroDeLaPage = 0;
 
 /** Les choix rangés que la page rend, et dont ses comptes dépendent. */
-const choixRanges = (figma: PluginAPI) => ({ rangees: lireLesReglesRangees(figma), choixDePaires: lireLesChoixDePairesRanges(figma), choixDesJeux: lireLeChoixDesJeuxRange(figma) });
+const choixRanges = (figma: PluginAPI) => ({ rangees: lireLesReglesRangees(figma), choixDePaires: lireLesChoixDePairesRanges(figma), choixDesJeux: lireLeChoixDesJeuxRange(figma), dossiersDeComposants: lireLesDossiersDeComposantsRanges(figma) });
 
 /**
  * La page Library : le sandbox lit le catalogue, les noms, les styles et les choix, puis le Worker calcule (`nomenclature/pageLibrary.ts`).
@@ -305,6 +305,12 @@ export const traiterAvec = (controles: (contexte: Contexte) => ControlesDistants
       const avant = lireLesChoixDePairesRanges(contexte.figma);
       if (fichierEnStructureLibre(contexte.figma) && rangerLesChoixDePaires(contexte.figma, choisirPourUnePaire(avant, demande.collection, demande.a, demande.b, demande.choix)) && JSON.stringify(avant) !== JSON.stringify(lireLesChoixDePairesRanges(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
       contexte.envoyer({ type: 'regles-d-alias', rangees: lireLesReglesRangees(contexte.figma), choixDePaires: lireLesChoixDePairesRanges(contexte.figma) });
+      return;
+    }
+    case 'ranger-dossiers-de-composants': {
+      // Le choix ne change que le rangement des constats du mode Tokens : l'analyse d'un composant reste valable.
+      if (fichierEnStructureLibre(contexte.figma)) rangerLesDossiersDeComposants(contexte.figma, demande.dossiers);
+      contexte.envoyer({ type: 'regles-d-alias', rangees: lireLesReglesRangees(contexte.figma), dossiersDeComposants: { choisis: lireLesDossiersDeComposantsRanges(contexte.figma) } });
       return;
     }
     case 'ranger-modes-des-jeux':

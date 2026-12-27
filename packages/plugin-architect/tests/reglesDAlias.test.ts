@@ -19,9 +19,6 @@ import { commencerUneAnalyse, journalDesChangements, curseurDeLAnalyse, reinitia
 import { traiter } from './outils/configurationSansWorker';
 import type { Contexte } from '../src/sandbox/contexte';
 import { oublierLaLectureGardee, traiterAvec, type Acces } from '../src/sandbox/structure';
-import { carteDeModes } from '../src/ui/structure/carte';
-import { lireLesConstats } from '../src/ui/structure/lecture';
-import { lireLesCategories } from '../src/ui/tokens/categories';
 import { atelierDEcriture, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
 import { collection, modes, variable } from './outils/cataloguesDAlias';
 import { doubleADeuxCandidates } from './outils/doubleADeuxCandidates';
@@ -134,54 +131,6 @@ test('Appliquer écrit les deux alias hors UCM par le sandbox, et saute une corr
   assert.equal(appliquee.ecrites, 2);
   assert.deepEqual(lus, [ids.map((id) => `${id}|lien/visite`)]);
 });
-
-test('la carte du mode Tokens a la phrase, le geste et les lignes de la correction, sans pastille', async () => {
-  const { message } = await lire({ reglesDAlias: () => [regle] });
-  const categories = lireLesCategories({ nomenclature: null, constats: message.constats, corrections: message.corrections, noms: { nom: () => null, cle: () => null }, partielle: false, horsUcm: true });
-  const alias_ = categories.find(({ id }) => id === 'alias')!;
-  assert.equal(alias_.cartes.length, 1);
-  const [{ sorte, ...carte }] = alias_.cartes as unknown as [{ sorte: string; correction: Parameters<typeof carteDeModes>[0] }];
-  assert.equal(sorte, 'correction');
-  const rendue = carteDeModes(carte.correction, { cochees: new Set(), inactif: false });
-  const texte = JSON.stringify(rendue);
-  for (const phrase of ['Cette couleur a une valeur saisie directement dans les modes clair et sombre.', 'Vous avez choisi que chaque couleur de ', ' soit un alias d’une variable de ', 'Remplacez la valeur par un alias de Couleurs dans chacun de ces deux modes']) assert.ok(texte.includes(phrase), phrase);
-  assert.equal(carte.correction.lignes.length, 2);
-  assert.deepEqual(carte.correction.lignes.map(({ mode, avant, apres }) => [mode, avant, apres]), [['clair', '#3366CC', 'Couleurs/bleu/500'], ['sombre', '#3366CC', 'Couleurs/bleu/500']]);
-  assert.equal(texte.includes('"cochee":false'), true, 'la carte rendue sans case cochée porte chaque ligne décochée ; l’arrivée cochée se prouve dans sortiesDesAliasAttendus.test.ts');
-  assert.equal(/"signe":"(theme|primitives|brands|utility|components|layout)"/u.test(texte), false);
-});
-
-test('sans correction, la carte à faire garde la phrase et le geste ; un alias vers une troisième collection la garde aussi', async () => {
-  const c = catalogue();
-  c.collections.push(collection('Autre'));
-  c.variables.push(variable('x', 'x', 'Autre', { m: { valeur: BLEU } }));
-  c.variables.find(({ cle }) => cle === 'visite')!.valeurs = { clair: { alias: 'x' }, sombre: { alias: 'b500' } };
-  const { message } = await lire({ reglesDAlias: () => [regle], catalogueLibre: async () => c });
-  assert.deepEqual(message.corrections, []);
-  const categories = lireLesCategories({ nomenclature: null, constats: message.constats, corrections: message.corrections, noms: { nom: () => null, cle: () => null }, partielle: false, horsUcm: true });
-  const [{ constat }] = categories.find(({ id }) => id === 'alias')!.cartes as unknown as [{ constat: { phrase: unknown[]; statut: string } }];
-  const texte = JSON.stringify(constat.phrase);
-  assert.ok(texte.includes('est un alias d’une variable hors de '));
-  assert.ok(texte.includes('dans le mode clair.'));
-  assert.ok(texte.includes('Vous avez choisi que chaque couleur de '));
-  assert.ok(texte.includes('"chemin":"Couleurs"'));
-  assert.equal(constat.statut, 'Remplacez l’alias par un alias de Couleurs dans ce mode ou cliquez sur « Garder tel quel » si cette valeur est voulue');
-});
-
-test('un alias interne hors des collections choisies nomme toutes les cibles sans valeur saisie', async () => {
-  const c = catalogue();
-  c.variables.find(({ cle }) => cle === 'fond')!.valeurs = { clair: { valeur: BLEU }, sombre: { valeur: BLEU } };
-  c.variables.find(({ cle }) => cle === 'visite')!.valeurs = { clair: { alias: 'fond' }, sombre: { alias: 'b500' } };
-  const { message } = await lire({ reglesDAlias: () => [regle], catalogueLibre: async () => c });
-  const [constat] = attendus(message);
-  assert.ok(constat);
-  const [carte] = lireLesConstats([{ ...constat, faits: { ...constat.faits, cibles: 'Azur, Ocre', nombreDeCibles: 2 } }], { nom: () => null, cle: () => null });
-  const texte = carte.phrase.map((morceau) => typeof morceau === 'string' ? morceau : morceau.chemin).join('');
-  assert.ok(texte.includes('Cette couleur est un alias d’une variable hors de Azur et Ocre dans le mode clair.'), texte);
-  assert.ok(texte.includes('Vous avez choisi que chaque couleur de Mode soit un alias d’une variable de Azur ou de Ocre.'), texte);
-  assert.equal(texte.includes('valeur saisie'), false);
-});
-
 
 // ---------- L'écriture : l'alias dans le bon mode, au journal ----------
 
@@ -368,17 +317,6 @@ test('L8 la Configuration groupe trois cibles et garde la source à cible unique
   assert.ok(lignes[4].textContent.includes('Signaler les variables de Btn sans alias vers Mode'));
 });
 
-test('L7 les cartes avec et sans correction partagent les groupes de modes', async () => {
-  const { grouperLesAliasAttendus } = await import('../src/ui/structure/carte');
-  const modes = ['marque-a', 'marque-b', 'marque-c', 'marque-d'];
-  const cartes = ['marque-b, marque-c', 'marque-d', 'marque-d'].map((modesSaisis, i) => ({
-    constat: { id: String(i), faits: { genre: 'alias-attendu', collection: 'Mode', modes: modesSaisis, ordreDesModes: modes.join(', ') } } as unknown as Constat,
-    carte: { cle: String(i), creer: () => document.createElement('div') },
-  }));
-  const groupes = grouperLesAliasAttendus(cartes);
-  assert.deepEqual(groupes.filter((carte) => carte.intertitre).map((carte) => carte.creer().textContent), ['Saisies dans marque-d (2 variables)', 'Saisies dans marque-b et marque-c (1 variable)']);
-});
-
 
 test('L8 cocher la source retient les cibles les plus suivies, retirer la dernière décoche la source', async () => {
   const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
@@ -391,13 +329,4 @@ test('L8 cocher la source retient les cibles les plus suivies, retirer la derni�
   cases[1].clic();
   assert.equal(cases[0].checked, false);
   assert.deepEqual(envoyes.at(-1), { type: 'ranger-regles-d-alias', regles: [] });
-});
-
-test('L7 les groupes de même effectif suivent l’ordre des modes de la collection', async () => {
-  const { grouperLesAliasAttendus } = await import('../src/ui/structure/carte');
-  const cartes = ['marque-d', 'marque-b, marque-c'].map((modes, i) => ({
-    constat: { id: String(i), faits: { genre: 'alias-attendu', collection: 'Mode', modes, ordreDesModes: 'marque-a, marque-b, marque-c, marque-d' } } as unknown as Constat,
-    carte: { cle: String(i), creer: () => document.createElement('div') },
-  }));
-  assert.deepEqual(grouperLesAliasAttendus(cartes).filter((carte) => carte.intertitre).map((carte) => carte.creer().textContent), ['Saisies dans marque-b et marque-c (1 variable)', 'Saisies dans marque-d (1 variable)']);
 });

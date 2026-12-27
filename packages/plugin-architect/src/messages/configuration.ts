@@ -1,6 +1,6 @@
 /** Les messages de la configuration : la Library choisie, les collections de tokens de composant en structure libre, le niveau d'accessibilité et l'annulation de la structure. L'Historique de Nomenclature garde ses messages dans `nomenclature.ts`. */
 import type { LigneDAnnulationSautee } from '../ecriture/structure';
-import type { ChampDeFonction, ChampDeJeu, CouleurDeLaPiece, ChoixDeLaPaire, ChoixDePaire, ChoixDesJeux, CompteDeChamp, FonctionDuComposant, JeuPropose, MotsDesVariants, PaireProposee, RegleDAlias, RegleProposee, fonctionAConfigurer, variantesLibresAConfigurer } from '@ucm-kit/core/controles';
+import type { ChampDeFonction, ChampDeJeu, CouleurDeLaPiece, ChoixDeLaPaire, ChoixDePaire, ChoixDesJeux, CompteDeChamp, DossierDeComposants, DossierDeComposantsPropose, FonctionDuComposant, JeuPropose, MotsDesVariants, PaireProposee, RegleDAlias, RegleProposee, fonctionAConfigurer, variantesLibresAConfigurer } from '@ucm-kit/core/controles';
 
 export type NiveauDAccessibilite = 'AA' | 'AAA';
 
@@ -47,6 +47,8 @@ export type DemandeDeConfiguration =
   | { type: 'lire-regles-d-alias' }
   /** Remplace les règles d'alias cochées : la liste vide les efface. */
   | { type: 'ranger-regles-d-alias'; regles: readonly RegleDAlias[] }
+  /** Range les dossiers de composants cochés (P58, 11.9). */
+  | { type: 'ranger-dossiers-de-composants'; dossiers: readonly DossierDeComposants[] }
   /** Range le choix du designer pour une paire de groupes (5.7-D) ; les écarts déjà gardés de la paire restent. */
   | { type: 'ranger-choix-de-paire'; collection: string; a: string; b: string; choix: ChoixDeLaPaire }
   /** Coche ou décoche un champ identique dans chaque jeu de styles (5.14) ; les exceptions déjà gardées restent. */
@@ -95,6 +97,8 @@ export type MessageDeConfiguration =
     /** Vrai quand le catalogue ou les styles ne se sont pas lus : des listes vides ne disent alors pas « rien à régler ». */
     lectureEchouee?: true;
     collectionsDesModes?: readonly { cle: string; nom: string; modes: readonly { id: string; nom: string }[] }[];
+    /** Les dossiers de composants : la réponse rangée, `null` sans réponse, et les dossiers à proposer quand le catalogue vient d'être lu. */
+    dossiersDeComposants?: { readonly choisis: readonly DossierDeComposants[] | null; readonly proposes?: readonly DossierDeComposantsPropose[] };
     /** Les choix rangés sur les jeux et les textes (5.14) ; présents après chaque lecture et chaque rangement. */
     choixDesJeux?: ChoixDesJeux }
   /**

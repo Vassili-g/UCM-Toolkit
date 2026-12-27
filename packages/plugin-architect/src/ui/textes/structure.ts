@@ -2,7 +2,6 @@
 
 import type { ObjetDeVue } from '../lignesDuTableau';
 import { ARTICLES, nombreLisible, TEXTES_ARBRE } from './arbre';
-import { TEXTES } from './nomenclature';
 import { enListe as liste, GESTES_DE_STRUCTURE, INDICE_CRAN_SANS_SENS, SCOPES_DE_FIGMA, scopeDeFigma } from '@ucm-kit/core/controles';
 
 const variables = (nombre: number): string => (nombre === 1 ? '1 variable' : `${nombre} variables`);
@@ -25,9 +24,6 @@ const dansLesModes = (modes: readonly string[]): string => (modes.length === 1 ?
 
 const NOMBRES_EN_LETTRES = ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix'];
 
-/** « dans ce mode », « dans chacun de ces deux modes ». */
-const dansChacunDe = (nombre: number): string => (nombre === 1 ? 'dans ce mode' : `dans chacun de ces ${NOMBRES_EN_LETTRES[nombre] || nombre} modes`);
-
 /** Un champ de style tel qu'une phrase le nomme, par son nom dans Figma, et s'il est féminin. */
 const CHAMPS_DITS: Readonly<Record<string, readonly [string, boolean?]>> = {
   fontFamily: ['la famille de police', true], fontStyle: ['le style de police'], fontWeight: ['le style de police'], fontSize: ['la taille', true],
@@ -43,11 +39,17 @@ interface SujetDeStyle { readonly champ: string; readonly sorte: 'texte' | 'ombr
 const champDuStyle = ({ champ, sorte, ombre }: SujetDeStyle): string =>
   `${champDit(champ)[0]} ${sorte === 'texte' ? 'de ce style' : ombre === undefined ? 'de cette ombre' : `de l’ombre ${ombre} de ce style`}`;
 
+/** Où le texte porte l'espace. */
+const quandLEspace = (debut: boolean, fin: boolean): string => (debut && fin ? 'commence et finit' : debut ? 'commence' : 'finit');
+
 const enTeteDePhrase = (texte: string): string => `${texte.charAt(0).toLocaleUpperCase('fr')}${texte.slice(1)}`;
 
 export const TEXTES_STRUCTURE = {
   // La question d'un champ de style lié au même chemin dans le groupe voisin de celui des autres champs (C63 style-hors-du-groupe)
   champHorsDuGroupe: {
+    /** `certain` : la correction garde la valeur. */
+    titre: (champ: string, groupe: string, certain: boolean): string => (certain ? `${enTeteDePhrase(champDit(champ)[0].replace(/^(?:l’|le |la |les )/u, ''))} à relier à ${groupe}` : `${enTeteDePhrase(champDit(champ)[0])} suit un autre dossier`),
+    valeurIdentique: 'La valeur reste identique à l’écran.',
     /** `tous` : chacun des autres champs comparés est lié sous `groupe`. */
     phrase: (sujet: SujetDeStyle, variable: string, groupe: string, autres: number, tous: boolean): readonly (string | { readonly chemin: string })[] => {
       const nombre = NOMBRES_EN_LETTRES[autres] || String(autres);
@@ -63,18 +65,11 @@ export const TEXTES_STRUCTURE = {
     geste: (sujet: SujetDeStyle): string => `Choisissez la variable que ${champDuStyle(sujet)} doit suivre`,
   },
   jeuxIdentiques: {
-    phrase: (dossiers: readonly string[]): string => `Les dossiers ${liste(dossiers)} contiennent des styles liés aux mêmes variables. Ces styles ont les mêmes valeurs.`,
+    titre: (dossiers: readonly string[]): string => (dossiers.length === 2 ? `${liste(dossiers)} utilisent les mêmes variables` : 'Ces dossiers utilisent les mêmes variables'),
+    phrase: (dossiers: readonly string[]): string => `Les styles de ${liste(dossiers)} sont liés aux mêmes variables. Ces styles ont les mêmes valeurs.`,
     consequence: 'Le mode du cadre détermine la valeur des variables.',
-    geste: (aGarder: string): string => `Gardez les styles du dossier ${aGarder}. Remplacez les styles des autres dossiers dans vos maquettes avant de les supprimer.`,
-  },
-  // La question d'un dossier où aucune variable ne suit une règle d'alias cochée (C63 dossier-hors-regle, P58 8.9).
-  dossierHorsRegle: {
-    variables: TEXTES.variablesDuDossier,
-    collectionsCochees: TEXTES.collectionsCochees,
-    ailleurs: (ailleurs: number, sur: number): string => `. ${TEXTES.dansLesAutresDossiers(ailleurs, sur)}`,
-    voulu: (nombre: number): string => (nombre === 1 ? 'C’est voulu, ne pas la signaler' : 'C’est voulu, ne pas les signaler'),
-    signaler: (nombre: number): string => (nombre === 1 ? 'Signaler la variable' : `Signaler les ${nombre} variables`),
-    geste: 'Choisissez une réponse',
+    geste: (aGarder: string): string => `Gardez les styles de ${aGarder}. Remplacez les autres dans vos maquettes avant de les supprimer.`,
+    garder: (nombre: number): string => (nombre === 2 ? 'Garder les deux dossiers' : `Garder les ${nombre} dossiers`),
   },
   // Onglet : une lecture qui n'a pas abouti ne dit jamais que rien n'est à régler (E4.2)
   lectureDeStructureEchouee: {
@@ -117,93 +112,32 @@ export const TEXTES_STRUCTURE = {
   valeurVide: 'Cette variable n’a pas de valeur. Les autres variables de ce groupe en ont une.',
   crans: (nombre: number, valeur: string): string => `${nombre === 2 ? 'Deux' : nombre} variables de cette échelle valent ${valeur} px. Vérifiez si ces variables doivent avoir la même valeur. Sinon, donnez-leur des valeurs différentes dans la fenêtre Variables.`,
   couleurSansAlias: 'Cette couleur du thème n’est liée à aucune variable.',
-  // Les règles d'alias entre collections de la Configuration (P46, 5.7-C) : une phrase pour la valeur saisie, une pour l'alias d'une autre collection, une pour la règle choisie.
-  aliasAttendu: {
-    intertitre: (saisis: readonly string[], ailleurs: readonly string[], nombre: number): string => {
-      return `${[...(saisis.length ? [`Saisies dans ${liste(saisis)}`] : []), ...(ailleurs.length ? [`Alias ailleurs dans ${liste(ailleurs)}`] : [])].join(', ')} (${nombre} variable${nombre > 1 ? 's' : ''})`;
-    },
-    saisie: (couleur: boolean, modes: readonly string[]): string => `${couleur ? 'Cette couleur' : 'Cette variable'} a une valeur saisie directement ${dansLesModes(modes)}.`,
-    ailleurs: (couleur: boolean, modes: readonly string[], cibles: readonly string[]): string => `${couleur ? 'Cette couleur' : 'Cette variable'} est un alias d’une variable hors de ${liste(cibles.map((cible) => `\`${cible}\``))} ${dansLesModes(modes)}.`,
-    regle: (couleur: boolean): { readonly debut: string; readonly milieu: string; readonly fin: string } => ({
-      debut: `Vous avez choisi que ${couleur ? 'chaque couleur' : 'chaque variable'} de `, milieu: ' soit un alias d’une variable de ', fin: '.',
-    }),
-    gesteSaisie: (collection: string, nombre: number): string => `Remplacez la valeur par un alias de ${collection} ${dansChacunDe(nombre)}`,
-    gesteAilleurs: (collection: string, nombre: number): string => `Remplacez l’alias par un alias de ${collection} ${dansChacunDe(nombre)}`,
-    // Une carte qui réunit les variables d'une même règle et des mêmes modes (P58, 3.9) : la phrase du constat au pluriel, avec le nombre de variables.
-    saisiePlurielle: (couleur: boolean, nombre: number, modes: readonly string[]): string => `Ces ${nombre} ${couleur ? 'couleurs ont' : 'variables ont'} une valeur saisie directement ${dansLesModes(modes)}.`,
-    ailleursPlurielle: (couleur: boolean, nombre: number, modes: readonly string[], cibles: readonly string[]): string => `Ces ${nombre} ${couleur ? 'couleurs sont des alias' : 'variables sont des alias'} de variables hors de ${liste(cibles.map((cible) => `\`${cible}\``))} ${dansLesModes(modes)}.`,
-    gesteSaisiePluriel: (collection: string, nombre: number): string => `Remplacez chaque valeur par un alias de ${collection} ${dansChacunDe(nombre)}`,
-    gesteAilleursPluriel: (collection: string, nombre: number): string => `Remplacez chaque alias par un alias de ${collection} ${dansChacunDe(nombre)}`,
-    ouGarderPluriel: ' ou cliquez sur « Garder tel quel » si ces valeurs sont voulues',
-    garderPluriel: 'Cliquez sur « Garder tel quel » si ces valeurs sont voulues',
-    garderTelQuelLesVariables: (nombre: number): string => `Garder tel quel : ${variables(nombre)}`,
-    colonneVariableEtMode: 'Variable et mode',
-    // Une carte qui réunit les variables d'un dossier dont les modes en écart diffèrent (P58, 9.5).
-    modesVaries: (couleur: boolean, nombre: number, cibles: readonly string[]): string => `Ces ${nombre} ${couleur ? 'couleurs' : 'variables'} n’ont pas d’alias de ${liste(cibles.map((cible) => `\`${cible}\``))} dans certains de leurs modes.`,
-    gesteModesVaries: (collection: string): string => `Donnez-leur un alias de ${collection} dans ces modes`,
-    // Une question sans indice et à plus de 12 candidates ne les liste pas (P58, 9.4) : la phrase dit leur nombre et la valeur.
-    sansListe: (nombre: number, valeur: string | null): { readonly debut: string; readonly fin: string } => ({ debut: `${variables(nombre)} de `, fin: valeur === null ? ' ont la valeur saisie.' : ` ont la valeur ${valeur}.` }),
-    // Garder tel quel (P58, 3.3) : la carte sans correction ni question. Textes proposés, à valider.
-    garderTelQuel: 'Garder tel quel',
-    garderTelQuelPour: (nom: string): string => `Garder tel quel : ${nom}`,
-    ouGarder: ' ou cliquez sur « Garder tel quel » si cette valeur est voulue',
-    garder: 'Cliquez sur « Garder tel quel » si cette valeur est voulue',
-    // La question (5.17) : plusieurs variables de la collection visée ont la valeur saisie. Textes proposés, à valider.
-    plusieurs: { debut: 'Plusieurs variables de ', fin: ' ont cette valeur.' },
-    gesteQuestion: (collection: string, couleur: boolean): string => `Choisissez la variable de ${collection} que ${couleur ? 'cette couleur' : 'cette variable'} doit viser`,
-    colonneMode: 'Mode',
-  },
-  // Les paires de groupes à comparer de la Configuration (P46, 5.7-D) : l'alias qui passe d'un groupe à l'autre, le nom présent d'un seul côté.
+  /** Un geste qui garde l'écart, avec ce qu'il garde. */
+  garderPour: (geste: string, nom: string): string => `${geste} : ${nom}`,
+  // Les paires de dossiers à comparer de la Configuration (P46, 5.7-D) : un dossier ou un nom que l'autre n'a pas.
   paireDeGroupes: {
-    dossiersARenommer: (groupe: string, autre: string, n: number): string => (n === 1 ? `Ce dossier du groupe ${groupe} n’existe pas dans le groupe ${autre}.` : `Ces ${n} dossiers du groupe ${groupe} n’existent pas dans le groupe ${autre}.`),
-    choisirLeRenommage: 'Choisissez le dossier à renommer ou cliquez sur « Garder cette différence »',
-    effetDuRenommage: 'Les variables gardent leurs liaisons. Leur nom publié change.',
+    dossierManquant: (noms: readonly string[], autre: string): string => (noms.length === 1 ? `Le dossier ${noms[0]} manque dans ${autre}` : `${noms.length} dossiers manquent dans ${autre}`),
+    debut: (dossiers: number): string => (dossiers === 1 ? 'Le dossier ' : 'Les dossiers '),
+    fin: (dossiers: number, groupe: string, autre: string, nombre: number): string =>
+      ` de ${groupe} ${dossiers === 1 ? 'n’existe pas' : 'n’existent pas'} dans ${autre}. ${nombre === 1 ? `${dossiers === 1 ? 'Sa' : 'Leur'} seule variable n’y a pas de variable du même nom.` : `Aucune de ${dossiers === 1 ? 'ses' : 'leurs'} ${nombre} variables n’y a de variable du même nom.`}`,
+    memePlace: (candidats: number, autre: string): string => ` ${candidats === 1 ? `Ce dossier de ${autre} occupe` : `Ces ${candidats} dossiers de ${autre} occupent`} la même place`,
     choixDuDossier: (couple: string): string => `Renommer ${couple}`,
+    gesteDuDossier: (nom: string, autre: string): string => `Donnez le nom ${nom} au dossier de ${autre} qui a le même rôle ou gardez les noms actuels.`,
+    gesteDesDossiers: 'Donnez les mêmes noms aux dossiers qui ont le même rôle ou gardez les noms actuels.',
+    effetDuRenommage: 'Les liens restent identiques. Le nom publié change.',
     nombreDeVariables: (n: number): string => variables(n),
-    dossierDebut: 'Le dossier ',
-    dossierFin: (groupe: string, autre: string, n: string): string => ` du groupe ${groupe} n’existe pas dans le groupe ${autre} : ses ${n} variables n’y ont pas de nom identique.`,
-    dossiersCandidats: (autre: string): string => ` Dossiers du groupe ${autre} placés au même endroit : `,
-    gesteDuDossier: 'Renommez le dossier d’un côté pour que les deux groupes portent le même nom, ou cliquez sur « Garder cette différence »',
-    dossiersDebut: 'Les dossiers ',
-    dossiersFin: (groupe: string, autre: string, n: string): string => ` du groupe ${groupe} n’existent pas dans le groupe ${autre} : leurs ${n} variables n’y ont pas de nom identique.`,
-    aliasDebut: (groupe: string): string => `Cette variable du groupe ${groupe} est un alias de `,
-    aliasPluriel: (groupe: string, nombre: number): string => `Ces ${nombre} variables du groupe ${groupe} sont des alias de `,
-    citerLeMemeChemin: (groupe: string): string => `Citer le même chemin dans ${groupe}`,
-    variablesDuGroupe: (groupe: string): string => `variables du groupe ${groupe}`,
-    aliasFin: (autre: string, groupe: string): string => `. Vous avez choisi de comparer les groupes ${autre} et ${groupe}.`,
-    gesteDuLien: (groupe: string): string => `Choisissez une variable du groupe ${groupe} pour cet alias ou cliquez sur « Garder ce lien » si ce lien est voulu`,
-    nomAbsent: (autre: string, nom: string): string => `Le groupe ${autre} ne contient pas de variable nommée ${nom}.`,
-    nomProche: 'Le nom le plus proche est ',
-    gesteDeLaDifference: 'Donnez le même nom aux deux variables si elles ont le même rôle ou cliquez sur « Garder cette différence »',
-    garderCeLien: 'Garder ce lien',
-    garderCetteDifference: 'Garder cette différence',
-    garderCeLienPour: (nom: string): string => `Garder ce lien : ${nom}`,
-    garderCetteDifferencePour: (nom: string): string => `Garder cette différence : ${nom}`,
+    variableManquante: (nom: string, autre: string): string => `La variable ${nom} manque dans ${autre}`,
+    nomAbsent: (groupe: string, autre: string): readonly [string, string] => ['La variable ', ` de ${groupe} n’a pas de variable du même nom dans ${autre}.`],
+    nomProche: (autre: string): string => ` Le nom le plus proche dans ${autre} est `,
+    gesteDuNom: 'Donnez le même nom aux deux variables si elles ont le même rôle ou gardez les noms actuels.',
+    garderLesNoms: 'Garder les noms actuels',
   },
-  // Une variable qui, dans un mode, cite le dossier d'un autre mode (P58, 9.3).
-  modeCroise: {
-    cite: (nombre: number, modes: readonly string[] | null, dossier: string | null): string => {
-      const vise = dossier === null ? 'le dossier d’un autre mode' : `le dossier ${dossier}`;
-      if (modes === null) return `Ces ${nombre} variables citent, dans certains de leurs modes, ${vise}.`;
-      const ou = dansLesModes(modes);
-      return `${ou.charAt(0).toUpperCase()}${ou.slice(1)}, ${nombre === 1 ? 'cette variable cite' : `ces ${nombre} variables citent`} ${vise}.`;
-    },
-    suivi: (suivent: number, sur: number): string => `${suivent} alias sur ${sur} de cette collection citent le dossier de leur mode.`,
-    geste: 'Remplacez l’alias par une variable du dossier de son mode ou cliquez sur « Garder tel quel » si ce lien est voulu',
-    gestePluriel: 'Remplacez chaque alias par une variable du dossier de son mode ou cliquez sur « Garder tel quel » si ces liens sont voulus',
-    consequence: 'Citer le même chemin dans le dossier de son mode',
-  },
-  // Une correction d'alias qui rend deux couleurs d'un dossier illisibles ensemble (P58, 9.2) : sa ligne le dit.
-  contrastePerdu: {
-    debut: 'Le contraste avec ',
-    fin: (avant: number, apres: number, mode: string): string => ` passe de ${String(avant).replace('.', ',')} à ${String(apres).replace('.', ',')} (${mode}).`,
-  },
-  // Les jeux de styles et les textes des variables de la Configuration (P46, 5.14) : le style dont un champ coché diffère, le texte avec une espace au bord.
+  // Les couleurs transparentes, les styles et les textes des variables (P46, 5.14).
   couleurTransparente: {
-    phrase: (nombre: number, citee = 0): string => `Cette couleur est transparente ${nombre === 1 ? 'dans son mode' : `dans les ${NOMBRES_EN_LETTRES[nombre] || nombre} modes`}. Un fill ou un stroke lié à cette variable ne se voit pas.${citee > 0 ? ` ${citee} ${citee === 1 ? 'variable la cite' : 'variables la citent'}, directement ou par une chaîne de variables.` : ''}`,
-    geste: 'Donnez-lui une opacité dans la fenêtre Variables ou cliquez sur « Garder cette couleur » si elle est voulue',
-    garder: 'Garder cette couleur',
-    garderPour: (nom: string): string => `Garder cette couleur : ${nom}`,
+    titre: (modes: number): string => `Cette couleur est transparente${modes === 1 ? '' : ` dans les ${modes} modes`}`,
+    phrase: (citee: number): string => `Un fill ou un stroke lié à cette couleur ne se voit pas.${citee > 0 ? ` ${citee === 1 ? '1 variable est liée' : `${citee} variables sont liées`} à cette couleur, directement ou par une autre variable.` : ''}`,
+    geste: 'Donnez-lui une opacité dans Figma ou gardez la transparence.',
+    garder: 'Garder la transparence',
   },
   jeuDeStyles: {
     /** Pour chaque champ : sujet de la phrase, complément, « le même » et participe de « lié à ». */
@@ -216,22 +150,21 @@ export const TEXTES_STRUCTURE = {
       'espacement-des-paragraphes': { sujet: 'L’espacement des paragraphes', complement: 'l’espacement des paragraphes', meme: 'le même espacement des paragraphes', lie: 'lié à ' },
       'retrait-des-paragraphes': { sujet: 'Le retrait des paragraphes', complement: 'le retrait des paragraphes', meme: 'le même retrait des paragraphes', lie: 'lié à ' },
     } as Readonly<Record<string, { readonly sujet: string; readonly complement: string; readonly meme: string; readonly lie: string }>>,
+    titre: (sujet: string, style: string): string => `${sujet} de ${style} diffère`,
     automatique: 'automatique',
     debut: (sujet: string): string => `${sujet} de ce style est `,
     autresDAccord: (nom: string, complement: string): string => `. Les autres styles nommés ${nom} ont ${complement} `,
     autresEnDesaccord: (nom: string, meme: string): string => `. Les styles nommés ${nom} n’ont pas ${meme}.`,
-    choix: (complement: string): string => ` Vous avez choisi de comparer ${complement} entre dossiers.`,
-    geste: (complement: string): string => `Changez ${complement} du style dans Figma. Pour conserver cette différence, cliquez sur « Garder cette différence ».`,
+    geste: (complement: string): string => `Changez ${complement} du style dans Figma ou gardez la valeur actuelle.`,
+    garder: 'Garder la valeur actuelle',
     espace: {
-      quand: (debut: boolean, fin: boolean): string => (debut && fin ? 'commence et finit' : debut ? 'commence' : 'finit'),
-      phrase: (quand: string, modes: readonly string[]): string => `Le texte de cette variable ${quand} par une espace ${dansLesModes(modes)}. Vous avez choisi des textes sans espace au début ni à la fin.`,
-      geste: 'Retirez l’espace dans la fenêtre Variables ou cliquez sur « Garder cette espace » si elle est voulue',
-      // Le retrait d’une espace (P58, 4.3) : la carte à corrections arrive cochée. Textes proposés, à valider.
-      gesteDuRetrait: 'Cochez les modes où retirer l’espace, puis cliquez sur Appliquer, ou cliquez sur « Garder cette espace » si elle est voulue',
+      titre: (debut: boolean, fin: boolean): string => `Ce texte ${quandLEspace(debut, fin)} par une espace`,
+      phrase: (debut: boolean, fin: boolean, modes: readonly string[]): string => `Le texte de cette variable ${quandLEspace(debut, fin)} par une espace ${dansLesModes(modes)}.`,
+      geste: 'Retirez l’espace dans Figma ou gardez-la.',
+      effet: (debut: boolean, fin: boolean): string => (debut && fin ? 'La correction retire les espaces du début et de la fin.' : `La correction retire l’espace ${debut ? 'du début' : 'finale'}.`),
       valeur: (texte: string): string => `« ${texte} »`,
       colonneMode: 'Mode',
-      garderCetteEspace: 'Garder cette espace',
-      garderCetteEspacePour: (nom: string): string => `Garder cette espace : ${nom}`,
+      garder: 'Garder cette espace',
     },
   },
   paletteSansLeRole: { debut: 'Cette palette n’a pas ', fin: '.' },
@@ -354,6 +287,8 @@ export const TEXTES_STRUCTURE = {
     return rang < 0 ? SCOPES_DE_FIGMA.length : rang;
   },
   // Pied et application
+  /** Le pied quand toutes les corrections cochées gardent les valeurs d'aujourd'hui. */
+  correctionsSansEffet: (nombre: number): { readonly nombre: string; readonly fin: string } => (nombre > 1 ? { nombre: `${nombre} corrections`, fin: ' cochées. Rien ne change à l’écran.' } : { nombre: '1 correction', fin: ' cochée. Rien ne change à l’écran.' }),
   appliquerEcrit: (nombre: number): { readonly debut: string; readonly nombre: string; readonly fin: string } => ({ debut: 'Appliquer écrit ', nombre: corrections(nombre), fin: ' de structure.' }),
   appliquer: 'Appliquer',
   caseDeCorrection: (nom: string): string => `Corriger ${nom}`,

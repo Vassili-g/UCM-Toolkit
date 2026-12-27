@@ -9,4 +9,5 @@ export const TEXTES_DE_CARTE_FR: TextesDeCarte = {
   seuilTenu: 'seuil tenu',
   sousLeSeuil: 'sous le seuil',
   exempleDeBouton: 'Bouton',
+  exempleDeTexte: 'Texte',
 };

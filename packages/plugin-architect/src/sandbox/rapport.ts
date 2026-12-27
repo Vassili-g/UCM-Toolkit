@@ -15,7 +15,7 @@ import { pageDuNoeud, traceDeLaDerniereAnalyse } from './analyse';
 import { capturerLeComposant, mesuresDuModeTokens } from './capture';
 import type { Contexte, Traiter } from './contexte';
 import { lireLesIgnores, lireLesJustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
-import type { CatalogueDeReference, ChoixDePaire, ChoixDesJeux, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
+import type { CatalogueDeReference, ChoixDePaire, ChoixDesJeux, DossierDeComposants, RegleDAlias, StyleLocalLu } from '@ucm-kit/core/controles';
 import { ACCES_DE_FIGMA, catalogueDeLaDerniereLectureLibre, type Acces } from './structure';
 
 export const TYPES: readonly DemandeDeRapport['type'][] = ['preparer-le-rapport', 'preparer-le-rapport-de-tokens'];
@@ -47,6 +47,8 @@ export interface DeclarationsDuRapport {
   readonly reglesDAlias: readonly RegleDAlias[] | null;
   readonly choixDePaires: readonly ChoixDePaire[] | null;
   readonly choixDesJeux: ChoixDesJeux | null;
+  /** Les dossiers de composants cochés ; absent sans réponse. */
+  readonly dossiersDeComposants?: readonly DossierDeComposants[];
   readonly raisons?: Record<string, string>;
 }
 
@@ -93,11 +95,14 @@ export async function lireLesDonneesDuRapport(acces: Acces, contexte: Contexte, 
     if (styles === null) stylesRaison = 'absente';
   } catch (erreur) { stylesRaison = raisonDe(erreur); }
   const architecture = lire<'ucm' | 'libre'>('architecture', acces.horsUcm ? () => (acces.horsUcm!(contexte) ? 'libre' : 'ucm') : undefined);
+  let dossiersDeComposants: readonly DossierDeComposants[] | null = null;
+  try { dossiersDeComposants = acces.dossiersDeComposants?.(contexte) ?? null; } catch (erreur) { raisons.dossiersDeComposants = raisonDe(erreur); }
   const declarations: DeclarationsDuRapport = {
     architecture,
     reglesDAlias: lire('reglesDAlias', acces.reglesDAlias && (() => acces.reglesDAlias!(contexte))),
     choixDePaires: lire('choixDePaires', acces.choixDePaires && (() => acces.choixDePaires!(contexte))),
     choixDesJeux: lire('choixDesJeux', acces.choixDesJeux && (() => acces.choixDesJeux!(contexte))),
+    ...(dossiersDeComposants === null ? {} : { dossiersDeComposants }),
     ...(Object.keys(raisons).length ? { raisons } : {}),
   };
   return { catalogue, ...(catalogueSource ? { catalogueSource } : {}), ...(catalogueRaison ? { catalogueRaison } : {}), declarations, styles, ...(stylesRaison ? { stylesRaison } : {}) };

@@ -1,9 +1,9 @@
 /**
  * Les textes du constat C96 : un champ de style local de texte ou d'ombre lié à une variable que les collections du fichier ne portent
  * pas (P53, 2.1). Les catégories Textes et Ombres, le nom d'un champ à l'ombre et les valeurs en pixels sont ceux de C95
- * (`stylesEnDur.ts`) ; ce fichier ne dit que ce que C96 ajoute. Chaque phrase est à valider par le mainteneur.
+ * (`stylesEnDur.ts`) ; ce fichier ne dit que ce que C96 ajoute, et les styles rangés par écran (C63 `style-du-mode`).
  */
-import type { ChampDeJeu } from '@ucm-kit/core/controles';
+import { enListe, type ChampDeJeu } from '@ucm-kit/core/controles';
 
 import { TEXTES_STYLES } from './stylesEnDur';
 
@@ -33,22 +33,32 @@ export const TEXTES_STYLES_LIES = {
   pourLeMode: ' pour le mode ',
   sansMode: ' sans mode',
   aucunMode: 'Aucun mode',
-  /** `noms` : le nom de style de la carte, ou ses noms réunis. */
-  champsDuJeu: (styles: number, noms: string, proprietes: number, collection: string, plusieurs: boolean): string => `${styles === 1 ? `Le style nommé ${noms} a` : `Les ${styles} styles nommés ${noms} ont`} ${proprietes} ${proprietes === 1 ? 'propriété' : 'propriétés'} sans variable. ${plusieurs ? `Plusieurs variables de ${collection} correspondent` : `Une variable de ${collection} correspond`} à ces valeurs dans les modes indiqués.`,
+  /** La question unique des styles rangés par écran dont une seule variable a les valeurs (P58, 11.6). */
+  parEcran: {
+    titre: (noms: readonly string[], deTaille: boolean): string => `${deTaille ? 'Les tailles' : 'Les propriétés'} ${noms.length === 1 ? `du style ${noms[0]}` : `de ${noms.length} styles`} sont écrites sans variable`,
+    description: (dossiers: readonly string[]): string => `Chaque style existe en ${enListe(dossiers)}. Des variables ont les mêmes valeurs dans les modes correspondants.`,
+    // TODO(texte) : la maquette validée dit « dans un frame sans mode » sur chaque ligne.
+    sansMode: (modes: readonly string[]): string => `Sans mode sur le frame, un style lié prend la valeur du mode par défaut ${modes.length === 1 ? modes[0] : 'de sa collection'}.`,
+    lier: 'Lier les styles aux variables',
+    garder: 'Garder les valeurs actuelles',
+    // TODO(texte)
+    sansVariable: (styles: number, champs: readonly string[]): string => `Pour ${styles === 1 ? 'un style' : `${styles} styles`}, aucune variable n’a la même valeur (${enListe(champs)}). Ces valeurs restent identiques.`,
+  },
+  // Un nom de style dont un champ a plusieurs variables possibles.
+  // TODO(texte)
+  titreDuJeu: (noms: readonly string[]): string => (noms.length === 1 ? `Plusieurs variables ont la même valeur que le style ${noms[0]}` : `Pour chacun des ${noms.length} styles, plusieurs variables ont la même valeur`),
   consequenceDuMode: 'Le mode du cadre détermine la valeur après le lien à une variable.',
-  appliquerLesChamps: 'Cochez les propriétés à lier. Cliquez sur Appliquer.',
-  memesValeurs: 'Cette variable correspond aux valeurs des styles dans chaque mode.',
   sansVariable: 'Aucune variable ne correspond à cette valeur.',
   choisirLaVariable: 'Choisissez la variable dans le panneau du style de Figma.',
   valeurEtStyles: (valeur: string, styles: readonly string[]): string => `${valeur} (${styles.join(', ')})`,
   valeurs: (valeurs: readonly string[]): string => valeurs.join(' ; '),
-  differeDesAutres: (cle: ChampDeJeu, nom: string): string => `${PROPRIETES[cle][0]} de ce style diffère de ${PROPRIETES[cle][1]} des autres styles nommés ${nom}. Appliquez leur valeur ou leur variable.`,
+  differeDesAutres: (cle: ChampDeJeu, nom: string): string => `${PROPRIETES[cle][0]} de ce style diffère de ${PROPRIETES[cle][1]} des autres styles nommés ${nom}.`,
   automatique: 'Automatique',
   nomDuChamp,
+  titre: (style: string): string => `UCM Exporter ne peut pas publier ${style}`,
   quoi: (champs: number): string => (champs === 1
-    ? 'Une propriété de ce style est liée à une variable qui n’est pas dans les collections du fichier.'
-    : `${champs} propriétés de ce style sont liées à des variables qui ne sont pas dans les collections du fichier.`),
-  consequence: 'UCM Exporter refusera de publier ce style tant qu’il vise ces variables.',
+    ? 'Une propriété de ce style est liée à une variable absente des collections du fichier.'
+    : `${champs} propriétés de ce style sont liées à des variables absentes des collections du fichier.`),
   titreDuChamp: 'Propriété',
   variableIllisible: 'Variable illisible.',
   aucuneProposition: 'Aucune proposition.',

@@ -1,22 +1,15 @@
-/** Les cartes d’alias entre groupes réunissent les variables qui citent la même cible et leurs gestes. */
+/** Un alias vers l'autre groupe d'une paire : sa correction s'écrit, et ses gestes de garde rangent leurs exceptions. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Constat, Correction } from '../src/messages/commun';
 import type { CatalogueDeReference, ChoixDePaire, VariableDuCatalogue } from '@ucm-kit/core/controles';
-import type { DemandeDeStructure } from '../src/messages/structure';
-import type { Coquille } from '../src/ui/nomenclature/coquille';
-import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
-import { monterLePanneauDesTokens } from '../src/ui/tokens/panneau';
-import { SANS_RENOMMAGES } from '../src/ui/tokens/cochage';
-import { monterStructure } from '../src/ui/structure';
-import { lireLesConstats, lireLesCorrections } from '../src/ui/structure/lecture';
+import { lireLesConstats } from '../src/ui/structure/lecture';
 import { ecrireLaStructure, type ApiDeStructure } from '../src/ecriture/structure';
 import { creerPortDeRegles } from '../src/ecriture/noms';
 import { atelierDEcriture } from './figmaDeTest';
 import { traiterAvec, oublierLaLectureGardee } from '../src/sandbox/structure';
 import { accesDeStructure } from './outils/accesDeStructure';
 
-poserLeDom();
 const noms = { nom: (cle: string) => `Thème/${cle}`, cle: () => null };
 function constat(nom: string, cible = 'clair/texte/principal'): Constat {
   const id = `C63:${nom}:paire`;
@@ -32,62 +25,10 @@ function constat(nom: string, cible = 'clair/texte/principal'): Constat {
 }
 const constats = () => ['sombre/texte/a', 'sombre/texte/b', 'sombre/texte/c'].map(nom => constat(nom))
   .concat(constat('sombre/fond/carte', 'clair/fond/surface'));
-function ecran(liste = constats()) {
-  const element = () => document.createElement('div');
-  const racine = element();
-  const tokens = monterLePanneauDesTokens({ racine, nomenclature: { questions: element(), renommages: element(), remises: element() }, auChangement() {} });
-  const envoyes: DemandeDeStructure[] = [];
-  const structure = monterStructure({ pied: element(), tokens, renommages: () => SANS_RENOMMAGES } as unknown as Coquille,
-    { envoyer: message => envoyes.push(message), noms, horsUcm: () => true });
-  structure.demander();
-  structure.recevoir({ type: 'structure', demande: 1, constats: liste, corrections: liste.flatMap(c => c.corrections ?? []), ignores: { constats: [], roles: [] } });
-  envoyes.length = 0;
-  const cartes = () => comme(tokens.hote('alias')).querySelectorAll('.carte-constat');
-  return { racine: comme(racine), tokens, envoyes, cartes };
-}
-
-test('quatre variables de deux composants donnent deux cartes, une ligne et une case par variable', () => {
-  const b = ecran();
-  assert.equal(b.cartes().length, 2);
-  const premiere = b.cartes()[0];
-  for (const nom of ['a', 'b', 'c']) assert.ok(premiere.textContent.includes(nom));
-  const lecture = lireLesCorrections(constats().flatMap(c => c.corrections!), noms, constats());
-  assert.equal(lecture.modes.length, 2);
-  assert.deepEqual(lecture.modes[0].aliasEntreGroupes?.constats.map(c => c.faits.variable), ['Thème/sombre/texte/a', 'Thème/sombre/texte/b', 'Thème/sombre/texte/c']);
-  assert.equal(lecture.modes[0].aliasEntreGroupes?.dossier, 'Thème/sombre/texte');
-  assert.equal(lireLesConstats(constats(), noms).length, 0, 'les corrections ne doublent pas les constats');
-});
-
-test('la case de tête d’une carte arrive décochée et coche tous les modes de ses lignes, sans cocher l’autre composant', () => {
-  const b = ecran();
-  const cases = b.cartes()[0].querySelectorAll('input');
-  assert.equal(cases.length, 4, 'la case de tête, puis une par ligne');
-  assert.deepEqual(Array.from(cases, c => c.checked), [false, false, false, false]);
-  cases[0].clic();
-  comme(tokensBoutonAppliquer(b.tokens.pied)).clic();
-  const application = b.envoyes.find(m => m.type === 'appliquer-structure');
-  assert.ok(application && application.type === 'appliquer-structure');
-  assert.deepEqual(application.ids, constats().slice(0, 3).flatMap(c => c.corrections!.map(({ id }) => id)));
-});
-
-test('une ligne arrive cochée quand son rendu ne change pas, et sa voisine non', () => {
-  const liste = constats().slice(0, 2).map((c, rang) => ({ ...c, faits: { ...c.faits, renduIdentique: rang === 0 ? 'oui' : 'non' } }));
-  const b = ecran(liste);
-  assert.deepEqual(Array.from(b.cartes()[0].querySelectorAll('input'), c => c.checked), [false, true, false]);
-});
-const tokensBoutonAppliquer = (pied: HTMLElement) => comme(pied).querySelectorAll('button').find(b => b.classList.contains('btn-primary'))!;
-
-test('les écarts déjà gardés conservent leur carte individuelle et leur geste de rétablissement', () => {
+test('chaque lien gardé garde sa carte, et une lecture sans gardés n’en rend aucune', () => {
   const gardes = constats().slice(0, 3).map(c => ({ ...c, corrections: undefined, faits: { ...c.faits, garde: 'oui' } }));
-  assert.equal(lireLesConstats(gardes, noms).length, 3);
-});
-
-for (const corrigeable of [true, false]) test(`Garder ce lien envoie un geste pour chacune des trois variables, avec corrections ${corrigeable}`, () => {
-  const b = ecran(constats().map(c => corrigeable ? c : { ...c, corrections: undefined }));
-  const garder = b.cartes()[0].querySelectorAll('button').find(bouton => bouton.textContent === 'Garder ce lien');
-  assert.ok(garder);
-  garder.clic();
-  assert.deepEqual(b.envoyes.filter(m => m.type === 'garder-un-ecart-de-paire').map(m => m.constat), constats().slice(0, 3).map(c => c.id));
+  assert.equal(lireLesConstats(gardes, noms, true).length, 3);
+  assert.equal(lireLesConstats(constats(), noms).length, 0, 'les cartes d’alias sont dans alias.ts');
 });
 
 test('Appliquer remplace un alias existant hors UCM par le chemin jumeau', async () => {

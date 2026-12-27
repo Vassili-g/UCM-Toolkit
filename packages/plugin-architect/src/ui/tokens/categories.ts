@@ -1,12 +1,16 @@
 /** Les cartes du mode Tokens, classées sans DOM dans les douze catégories du sommaire. */
 import type { Bilan, GroupeVue, QuestionVue } from '../../messages/nomenclature';
+import { rangerLesAlias } from '@ucm-kit/core/controles';
 import type { Constat, Correction } from '../../messages/commun';
+import type { DossiersDeComposantsLus } from '../../messages/structure';
+import { demandeLesDossiers } from '../structure/dossiersDeComposants';
 import {
   GROUPES, lireLesConstats, lireLesCorrections,
   type CarteDeCrans, type CarteDeModes, type CarteDeScopes, type CarteDeVariables,
   type ConstatAFaire, type GroupeDeCarte, type GroupeDeConstat, type Noms, estUneQuestionDeStructure } from '../structure/lecture';
 import { TEXTES } from '../textes';
 import { TEXTES_TOKENS } from '../textes/tokens';
+import { lireLesStylesParEcran } from '../structure/stylesParEcran';
 import { TEXTES_STYLES } from '../textes/stylesEnDur';
 import { categorieDuStyle, grouperLesStylesEnDur, type CategorieDeStyle } from '../structure/stylesEnDur';
 import type { CarteDeStyleLie } from '../structure/stylesLies';
@@ -20,6 +24,12 @@ export type CarteDeCategorie =
   | { readonly sorte: 'question-de-nom'; readonly question: QuestionVue; readonly estUneQuestion: true }
   | { readonly sorte: 'constat'; readonly constat: ConstatAFaire; readonly estUneQuestion: boolean }
   | { readonly sorte: 'correction'; readonly correction: CorrectionDeStructure; readonly estUneQuestion: false }
+  /** La question des dossiers de composants, une fois par fichier. */
+  | { readonly sorte: 'dossiers-de-composants'; readonly estUneQuestion: true }
+  /** Une carte d'alias d'un fichier en structure libre : un défaut, ou ceux d'un composant. */
+  | { readonly sorte: 'alias'; readonly id: string; readonly estUneQuestion: boolean }
+  /** La question unique des styles de texte rangés par écran. */
+  | { readonly sorte: 'styles-par-ecran'; readonly estUneQuestion: true }
   /** Un style local dont des champs sont en dur (C95) : sa carte vient du constat. */
   | { readonly sorte: 'style'; readonly constat: Constat; readonly estUneQuestion: false };
 
@@ -80,13 +90,15 @@ export interface DonneesDesCategories {
   readonly partielle: boolean;
   /** Vrai hors UCM : le sommaire ne garde que les catégories que les constats de ce fichier remplissent. */
   readonly horsUcm?: boolean;
+  /** Les dossiers de composants d'un fichier en structure libre : sans réponse, ils posent leur question. */
+  readonly dossiersDeComposants?: DossiersDeComposantsLus;
 }
 
 /**
  * Reprend les cartes et regroupements des lecteurs existants, sans changer les objets reçus.
  * Les questions précèdent les autres cartes de leur catégorie. Une lecture partielle ne déclare aucune catégorie tenue.
  */
-export function lireLesCategories({ nomenclature, constats, corrections, noms, partielle, horsUcm = false }: DonneesDesCategories): readonly CategorieDeTokens[] {
+export function lireLesCategories({ nomenclature, constats, corrections, noms, partielle, horsUcm = false, dossiersDeComposants }: DonneesDesCategories): readonly CategorieDeTokens[] {
   const parCategorie = new Map<IdDeCategorie, CarteDeCategorie[]>(CATEGORIES.map(({ id }) => [id, []]));
   const ajouter = (id: IdDeCategorie, carte: CarteDeCategorie): void => { parCategorie.get(id)!.push(carte); };
   for (const question of nomenclature?.questions ?? []) ajouter('noms', { sorte: 'question-de-nom', question, estUneQuestion: true });
@@ -95,10 +107,13 @@ export function lireLesCategories({ nomenclature, constats, corrections, noms, p
 
   const questions = new Set(constats.filter(estUneQuestionDeStructure).map(({ id }) => id));
   for (const [constat] of grouperLesStylesEnDur(constats)) ajouter(categorieDuStyle(constat), { sorte: 'style', constat, estUneQuestion: false });
-  for (const constat of lireLesConstats(constats, noms, true)) {
+  for (const _question of lireLesStylesParEcran(constats)) ajouter('textes', { sorte: 'styles-par-ecran', estUneQuestion: true });
+  if (demandeLesDossiers(dossiersDeComposants)) ajouter('alias', { sorte: 'dossiers-de-composants', estUneQuestion: true });
+  for (const { id, defauts } of rangerLesAlias(constats, dossiersDeComposants?.choisis ?? [])) ajouter('alias', { sorte: 'alias', id, estUneQuestion: defauts.some(({ etat }) => etat === 'question') });
+  for (const constat of lireLesConstats(constats, noms)) {
     ajouter(constat.groupe, { sorte: 'constat', constat, estUneQuestion: questions.has(constat.id) });
   }
-  const lues = lireLesCorrections(corrections, noms, constats, true);
+  const lues = lireLesCorrections(corrections, noms, constats);
   for (const correction of lues.variables) ajouter('manquantes', { sorte: 'correction', correction, estUneQuestion: false });
   for (const correction of lues.crans) ajouter('crans', { sorte: 'correction', correction, estUneQuestion: false });
   for (const correction of lues.modes) ajouter(correction.groupe ?? 'modes', { sorte: 'correction', correction, estUneQuestion: false });

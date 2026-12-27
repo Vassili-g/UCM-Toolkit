@@ -167,14 +167,14 @@ test('D1 cliquer Garder sur la correction range le jeu dans Figma et retire sa c
   ecran.demander();
   await Promise.all(demandes);
   ecran.recevoir(lecture.derniere());
-  const bouton = comme(tokens.hote('textes')).querySelectorAll('button').find(b => b.textContent === 'Garder cette différence');
+  const bouton = comme(tokens.hote('textes')).querySelectorAll('button').find(b => b.textContent === 'Garder la valeur actuelle');
   assert.ok(bouton);
   bouton.clic();
   await Promise.all(demandes);
   assert.deepEqual(lireLeChoixDesJeuxRange(b.figma).exceptions, [{ style: 'Tablette/Titre/Grand', champ: 'graisse' }]);
   assert.equal(ecarts(lecture.derniere()).length, 0);
   ecran.recevoir(lecture.derniere());
-  assert.equal(comme(tokens.hote('textes')).querySelectorAll('button').some(b => b.textContent === 'Garder cette différence'), false);
+  assert.equal(comme(tokens.hote('textes')).querySelectorAll('button').some(b => b.textContent === 'Garder la valeur actuelle'), false);
 });
 
 test('sans case cochée, le mode Tokens ne dit rien ; cochées, seul le style reçoit une correction', async () => {
@@ -270,11 +270,11 @@ test('sans proposition retenue, la carte du style garde sa phrase et son bouton 
   const constat = { ...ecarts(message)[0], correction: undefined };
   const { lue, carte, texte } = await carteDe(constat, [constat]);
   assert.equal(lue.groupe, 'textes');
-  for (const phrase of ['La graisse de ce style est ', 'Regular', '. Les autres styles nommés Titre/Grand ont la graisse ', 'Bold', '. Vous avez choisi de comparer la graisse entre dossiers.', 'Changez la graisse du style dans Figma. Pour conserver cette différence, cliquez sur « Garder cette différence ».']) {
+  for (const phrase of ['La graisse de ce style est ', 'Regular', '. Les autres styles nommés Titre/Grand ont la graisse ', 'Bold', 'La graisse de Tablette/Titre/Grand diffère', 'Changez la graisse du style dans Figma ou gardez la valeur actuelle.']) {
     assert.ok(texte.includes(phrase), phrase);
   }
   assert.ok(texte.includes('Tablette / Titre / Grand'));
-  assert.deepEqual(carte.actions!.map(({ id, libelle }) => [id, libelle]), [[ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder cette différence']]);
+  assert.deepEqual(carte.actions!.map(({ id, libelle }) => [id, libelle]), [[ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder la valeur actuelle']]);
   assert.equal(/"signe":"(theme|primitives|brands|utility|components|layout)"/u.test(texte), false);
   assert.equal(carte.actions!.some(({ id }) => id === 'ignorer'), false);
   assert.equal(lue.constat, undefined);
@@ -288,7 +288,7 @@ test('une graisse liée se dit par sa variable, trois valeurs différentes ne d�
   const { message } = await lire({ choixDesJeux: () => ({ ...choisi, espaces: false }), styles: async () => styles });
   assert.equal(ecarts(message).length, 3);
   const premiere = await carteDe(ecarts(message)[0], message.constats);
-  for (const phrase of ['La graisse de ce style est ', 'liée à ', 'Texte/graisse/bold', '. Les styles nommés Titre/Grand n’ont pas la même graisse. Vous avez choisi de comparer la graisse entre dossiers.']) assert.ok(premiere.texte.includes(phrase), phrase);
+  for (const phrase of ['La graisse de ce style est ', 'liée à ', 'Texte/graisse/bold', '. Les styles nommés Titre/Grand n’ont pas la même graisse.']) assert.ok(premiere.texte.includes(phrase), phrase);
   assert.equal(premiere.texte.includes('Les autres styles'), false);
 });
 
@@ -302,7 +302,7 @@ test('la carte du texte a sa phrase, son geste, sa ligne cochée et son bouton G
   assert.equal(lue.variable, 'Textes/Contenu/bouton/envoyer');
   const carte = carteDeModes(lue, { inactif: false, cochees: new Set(lue.lignes.map(({ id }) => id)) });
   const texte = JSON.stringify(carte);
-  for (const phrase of ['Le texte de cette variable finit par une espace dans le mode Clair. Vous avez choisi des textes sans espace au début ni à la fin.', 'Cochez les modes où retirer l’espace, puis cliquez sur Appliquer, ou cliquez sur « Garder cette espace » si elle est voulue', '« Envoyer   »', '« Envoyer »']) assert.ok(texte.includes(phrase), phrase);
+  for (const phrase of ['Ce texte finit par une espace', 'La correction retire l’espace finale.', '« Envoyer   »', '« Envoyer »']) assert.ok(texte.includes(phrase), phrase);
   assert.deepEqual(carte.actions!.map(({ id, libelle }) => [id, libelle]), [[ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder cette espace']]);
   assert.equal(/"signe":"(theme|primitives|brands|utility|components|layout)"/u.test(texte), false);
   assert.deepEqual(erreursDeCarte(carte), []);

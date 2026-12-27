@@ -1,7 +1,7 @@
 /**
  * P58, lot 3.3 : les sorties d'une carte `alias-attendu`. Une correction exacte vers une variable de même valeur arrive cochée, car le rendu ne
- * change pas ; une carte sans correction ni question offre « Garder tel quel », qui range le constat dans la liste d'Ignorer avec la marque
- * « gardé » et le rend sous « Gardés tels quels ». Collections, variables et couleurs inventées.
+ * change pas ; garder un constat sans correction ni question le range dans la liste d'Ignorer avec la marque « gardé » et le rend sous
+ * « Gardés tels quels ». Collections, variables et couleurs inventées.
  */
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
@@ -15,7 +15,7 @@ import { reinitialiserLAnalyse } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { rangementDeFigma } from '../src/sandbox/ignores';
 import { rangementDeFigma as rangementDeStructure, oublierLaLectureGardee, traiterAvec, type Acces } from '../src/sandbox/structure';
-import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure } from '../src/ui/structure/carte';
+import { casesDesAlias, lireLesCartesDAlias } from '../src/ui/structure/alias';
 import { monterLesCorrections } from '../src/ui/structure/corrections';
 import { lireLesConstats, lireLesCorrections, type Noms } from '../src/ui/structure/lecture';
 import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
@@ -80,7 +80,14 @@ function documentEtAcces() {
 
 function hotesDesCorrections() {
   const hote = () => document.createElement('div');
-  return { manquantes: hote(), crans: hote(), modes: hote(), scopes: hote(), rangement: hote(), alias: hote(), textes: hote(), ombres: hote() };
+  return { manquantes: hote(), crans: hote(), modes: hote(), scopes: hote(), rangement: hote(), textes: hote(), ombres: hote() };
+}
+
+/** Les corrections de la lecture, avec les cases des cartes d'alias. */
+function poserLesCorrections(message: Structure) {
+  const rendu = monterLesCorrections({ element: document.createElement('div'), hotes: hotesDesCorrections(), auChangement() {} });
+  rendu.poser(lireLesCorrections(message.corrections, NOMS, message.constats), message, casesDesAlias(lireLesCartesDAlias(message.constats, [], NOMS), NOMS));
+  return rendu;
 }
 
 // ---------- Une correction exacte arrive cochée ----------
@@ -88,11 +95,9 @@ function hotesDesCorrections() {
 test('la correction exacte d’un alias attendu arrive cochée, et Appliquer l’écrit sans clic du designer', async () => {
   const ecrites: string[][] = [];
   const { premiere, traiter } = await lire({ ecrire: async (corrections) => { ecrites.push(corrections.map(({ id }) => id)); return { ecrites: corrections.map(({ id }) => id), sautees: [], sansAnnulation: [] }; } });
-  const lues = lireLesCorrections(premiere.corrections, NOMS, premiere.constats);
-  const [carte] = lues.modes.filter((candidate) => candidate.aliasAttendu);
-  assert.equal(carte.cocheeParDefaut, true);
-  const rendu = monterLesCorrections({ element: document.createElement('div'), hotes: hotesDesCorrections(), auChangement() {}, aliasARegrouper: true });
-  rendu.poser(lues);
+  const cases = casesDesAlias(lireLesCartesDAlias(premiere.constats, [], NOMS), NOMS);
+  assert.deepEqual(cases.map(({ cocheeParDefaut }) => cocheeParDefaut), [true, true]);
+  const rendu = poserLesCorrections(premiere);
   const ids = premiere.corrections.map(({ id }) => id);
   assert.equal(ids.length, 2);
   assert.deepEqual(rendu.idsCoches(), ids, 'une ligne par mode, toutes cochées');
@@ -106,36 +111,11 @@ test('une correction née de la réponse à la question arrive cochée, comme ce
   assert.equal(constat.question?.candidats.length, 2);
   const apres = await traiter({ type: 'repondre-au-lien', demande: 2, constat: constat.id, choix: 'bleu' });
   assert.equal(attendus(apres.constats)[0].corrections?.length, 2);
-  const lues = lireLesCorrections(apres.corrections, NOMS, apres.constats);
-  const rendu = monterLesCorrections({ element: document.createElement('div'), hotes: hotesDesCorrections(), auChangement() {}, aliasARegrouper: true });
-  rendu.poser(lues);
+  const rendu = poserLesCorrections(apres);
   assert.deepEqual(rendu.idsCoches(), apres.corrections.map(({ id }) => id));
 });
 
 // ---------- Garder tel quel ----------
-
-test('une carte sans correction ni question offre « Garder tel quel » en action principale, avec la phrase du geste', async () => {
-  const { premiere } = await lire({});
-  const constat = deLaVariable(premiere.constats, 'fond/libre');
-  assert.equal(constat.correction, undefined);
-  assert.equal(constat.question, undefined);
-  const [lue] = lireLesConstats([constat], NOMS);
-  const carte = carteDeConstatDeStructure(lue, { inactif: false, question: false, horsUcm: true });
-  const garder = carte.actions!.find(({ id }) => id === ACTIONS_DE_STRUCTURE.garderUnEcart)!;
-  assert.equal(garder.libelle, 'Garder tel quel');
-  assert.equal(garder.principale, true);
-  assert.equal(garder.nomAccessible, 'Garder tel quel : fond/libre');
-  assert.deepEqual(carte.actions!.filter(({ principale }) => principale === true).map(({ id }) => id), [ACTIONS_DE_STRUCTURE.garderUnEcart], 'une seule action principale');
-  assert.match(lue.statut ?? '', /^Remplacez la valeur par un alias de Couleurs dans chacun de ces deux modes ou cliquez sur « Garder tel quel » si cette valeur est voulue$/);
-});
-
-test('une carte qui pose une question n’a pas « Garder tel quel »', async () => {
-  const { premiere } = await lire({}, {}, catalogueAvecQuestion);
-  const [lue] = lireLesConstats(attendus(premiere.constats), NOMS);
-  const carte = carteDeConstatDeStructure(lue, { inactif: false, question: true, horsUcm: true });
-  assert.equal(carte.actions!.some(({ id }) => id === ACTIONS_DE_STRUCTURE.garderUnEcart), false);
-  assert.equal((lue.statut ?? '').includes('Garder tel quel'), false);
-});
 
 test('Garder tel quel range le constat dans la liste d’Ignorer avec la marque « gardé », le rend sous les gardés, et Ne plus garder le rend', async () => {
   const { a, api, acces } = documentEtAcces();
@@ -186,7 +166,7 @@ test('la section Gardés montre la carte gardée avec « Ne plus garder », et l
   const gardee = await traiter({ type: 'garder-un-ecart-de-paire', demande: 2, constat: constat.id });
   assert.deepEqual(lireLesIgnores(api), [constat.id]);
   const { aFaire, panneau, demandes } = monterLePanneauAFaire();
-  aFaire.poser([], { constats: [], roles: [], gardes: lireLesConstats(gardee.ignores.gardes ?? [], NOMS) });
+  aFaire.poser([], { constats: [], roles: [], gardes: lireLesConstats(gardee.ignores.gardes ?? [], NOMS, true) });
   const section = comme(panneau.ignores);
   comme(section.querySelector('.bande-element')).clic();
   assert.equal(comme(section.querySelector('.carte-constat-tete')).textContent, 'Gardé tel quel');

@@ -10,9 +10,8 @@
  * Un champ hors du groupe des autres (C63 `style-hors-du-groupe`, P58 5.4) n'a de correction qu'après la réponse à sa question : sa carte
  * garde la phrase de la question, et arrive cochée quand les deux variables valent la même chose dans chaque mode.
  *
- * Les styles rangés par écran (C63 `style-du-mode`, P58 8.8) se réunissent par noms : les noms de style qui reçoivent les mêmes variables
- * pour les mêmes champs partagent une carte, avec une case par champ qui retient les corrections de tous ses styles, décochées. Les
- * corrections gardent leur identifiant et leur relecture par style.
+ * Les styles rangés par écran (C63 `style-du-mode`) ont une seule question (`stylesParEcran.ts`). Ici, les noms de style dont un champ a
+ * plusieurs variables possibles : ceux qui reçoivent les mêmes partagent une carte, sans case.
  */
 import { enListe, GENRE_HORS_DU_GROUPE, type ChampDeJeu } from '@ucm-kit/core/controles';
 import { CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
@@ -21,6 +20,7 @@ import type { Constat } from '../../messages/commun';
 import { TEXTES } from '../textes';
 import { TEXTES_STYLES } from '../textes/stylesEnDur';
 import { TEXTES_STYLES_LIES as T } from '../textes/stylesLies';
+import { constatsParEcran } from './stylesParEcran';
 import { categorieDuStyle, texteDeLaValeur, type CategorieDeStyle } from './stylesEnDur';
 
 export const GENRE_DE_C96 = 'style-lie-a-une-variable-perimee';
@@ -45,9 +45,11 @@ export interface ChampDeStyleLie {
 }
 
 export interface CarteDeStyleLie {
+  /** Le titre d'une carte qui ne dit pas une variable absente du fichier. */
+  readonly titre?: string;
   /** La phrase de la carte d'un champ hors du groupe des autres ; absente, la carte dit les variables absentes du fichier. */
   readonly phrase?: readonly (string | { readonly chemin: string })[];
-  readonly modesDuJeu?: { readonly nom: string; readonly styles: readonly string[]; readonly collection: string };
+  readonly modesDuJeu?: { readonly styles: readonly string[] };
   readonly jeu?: true;
   readonly sorte: 'styles';
   /** `C96:<identifiant du style>` : une carte par style. */
@@ -58,8 +60,7 @@ export interface CarteDeStyleLie {
   readonly type: Constat['type'];
   readonly champs: readonly ChampDeStyleLie[];
   /** Les champs qui portent une correction, donc une case : le pied commun compte ceux-là. */
-  /** `style` : le style de la ligne, sur une carte qui en réunit plusieurs. */
-  readonly lignes: readonly { readonly id: string; readonly cocheeParDefaut: boolean; readonly groupe?: string; readonly style?: string }[];
+  readonly lignes: readonly { readonly id: string; readonly cocheeParDefaut: boolean }[];
 }
 
 /** L'identifiant du style dans `C96:<style>:<champ>[:<effet>]` : l'identifiant d'un style de Figma contient lui-même des deux-points. */
@@ -80,6 +81,10 @@ export function phraseDuChampHorsDuGroupe(constat: Constat): readonly (string | 
   return TEXTES.champHorsDuGroupe.phrase(sujetDuStyle(constat), String(variable), String(groupe), Number(autres), Number(autres) === Number(compares) - 1);
 }
 
+/** Le titre d'un champ hors du groupe des autres : la variable à relier quand la valeur reste la même. */
+export const titreDuChampHorsDuGroupe = ({ faits }: Constat): string =>
+  TEXTES.champHorsDuGroupe.titre(String(faits.champ), String(faits.groupe).split('/').at(-1)!, faits.valeurs === 'egales');
+
 /** Une valeur du kit (`24px`, `150%`, `#24364A`, `Bold`) dite comme celle de C95 (`24 px`, `150 %`). */
 export function valeurDite(valeur: unknown): string | undefined {
   if (typeof valeur !== 'string') return undefined;
@@ -87,7 +92,7 @@ export function valeurDite(valeur: unknown): string | undefined {
   return mesure ? texteDeLaValeur({ nombre: Number(mesure[1]), unite: mesure[2] as 'px' | '%' }) : valeur;
 }
 
-function libelleDuChamp(sorte: 'texte' | 'ombre', champ: string): string {
+export function libelleDuChamp(sorte: 'texte' | 'ombre', champ: string): string {
   const definitions: readonly { readonly libelle: string; readonly liaisons: readonly string[] }[] = CHAMPS_DES_STYLES[sorte];
   return definitions.find(({ liaisons }) => liaisons.includes(champ))?.libelle ?? champ;
 }
@@ -167,6 +172,7 @@ export function lireLesStylesLies(constats: readonly Constat[]): CarteDeStyleLie
     const dit = (nature: unknown, valeur: unknown): string => nature === 'auto' ? T.automatique : `${String(valeur)}${nature === '%' ? ' %' : nature === 'px' ? ' px' : ''}`;
     cartes.push({
       sorte: 'styles', cle: constat.id, categorie: 'textes', style: String(faits.style), estUneOmbre: false, type: constat.type, jeu: true,
+      titre: TEXTES.jeuDeStyles.titre(TEXTES.jeuDeStyles.champs[String(faits.champ)].sujet, String(faits.style)),
       phrase: [T.differeDesAutres(faits.champ as ChampDeJeu, String(faits.jeu))],
       champs: [{ id: constat.id, nom: T.nomDuChamp(libelleDuChamp('texte', correction.cible.champ ?? '')), candidats: 1,
         liee: faits.nature === 'lie' ? { nom: String(faits.valeur), collection: '' } : null,
@@ -184,14 +190,14 @@ export function lireLesStylesLies(constats: readonly Constat[]): CarteDeStyleLie
     const collection = correction.apres.collection ?? '';
     cartes.push({
       sorte: 'styles', cle: constat.id, categorie: categorieDuStyle(constat), style: String(faits.style), estUneOmbre: sorte === 'ombre', type: constat.type,
-      phrase: phraseDuChampHorsDuGroupe(constat),
+      titre: titreDuChampHorsDuGroupe(constat), phrase: egale ? [TEXTES.champHorsDuGroupe.valeurIdentique] : phraseDuChampHorsDuGroupe(constat),
       champs: [{ id: constat.id, nom: T.nomDuChamp(libelleDuChamp(sorte, String(faits.champ)), typeof faits.ombre === 'number' ? faits.ombre : undefined), candidats: 1,
         liee: { nom: correction.avant ?? '', collection }, valeur: valeurDite(faits.avant),
         proposee: { nom: correction.apres.nom, collection, egale, valeur: valeurDite(faits.apres) },
       }], lignes: [{ id: correction.id, cocheeParDefaut: egale }],
     });
   }
-  for (const { noms, constats: duGroupe } of grouperParVariables(constats.filter(c => c.faits.genre === 'style-du-mode'))) {
+  for (const { noms, constats: duGroupe } of grouperParVariables(constatsParEcran(constats).autres)) {
     const styles = [...new Set(duGroupe.map(c => String(c.faits.style)))];
     const parChamp = new Map<string, Constat[]>();
     for (const constat of duGroupe) {
@@ -200,13 +206,12 @@ export function lireLesStylesLies(constats: readonly Constat[]): CarteDeStyleLie
     }
     cartes.push({
       sorte: 'styles', cle: `C63:jeu-mode:${noms[0]}`, categorie: 'textes', style: enListe(noms), estUneOmbre: false, type: 'verifier',
-      modesDuJeu: { nom: enListe(noms), styles, collection: String(duGroupe[0].faits.collection) },
+      titre: T.titreDuJeu(noms), modesDuJeu: { styles },
       champs: [...parChamp].map(([champ, duChamp]) => { const c = duChamp[0]; return { id: c.id, nom: libelleDuChamp('texte', champ),
         liee: null, saisieAvant: valeursSaisies(duChamp), candidats: Number(c.faits.candidats),
-        ...(c.correction ? { proposee: { nom: c.correction.apres.nom, collection: c.correction.apres.collection ?? '', egale: false } }
-          : { saisieApres: c.champsDeStyle?.[0]?.candidats.map(v => `${v.collection}/${v.nom}`).join(', ') || T.sansVariable }),
+        saisieApres: c.champsDeStyle?.[0]?.candidats.map(v => `${v.collection}/${v.nom}`).join(', ') || T.sansVariable,
       }; }),
-      lignes: [...parChamp.values()].flatMap(duChamp => duChamp.flatMap(c => c.correction ? [{ id: c.id, groupe: duChamp[0].id, cocheeParDefaut: false, style: String(c.faits.style) }] : [])),
+      lignes: [],
     });
   }
   return cartes;

@@ -20,7 +20,7 @@ import { noterUnPassageDeTokens, type PassageANoter, type VoieDuCalcul } from '.
 import type { Constat } from '@ucm-kit/core/controles';
 import type { CauseDeRepli, ResultatDuTravail, TravailDesNoms } from '../messages/calculDesNoms';
 import { controlerEtMesurer, type ConstatsDeStructure, type EntreeDesControles, type HeuresDesControles } from './controlesDeStructure';
-import { controlerHorsUcm, type EntreeHorsUcm, type EtapeMesuree } from './controlesHorsUcm';
+import { controlerHorsUcm, type ConstatsHorsUcm, type EntreeHorsUcm, type EtapeMesuree } from './controlesHorsUcm';
 import type { PortDeCalculDistant } from './distant';
 import { calculerLaPageLibrary, type EntreeDeLaPageLibrary, type MessageDeLaPageLibrary } from './pageLibrary';
 
@@ -45,6 +45,7 @@ export interface IssueDesControles {
 
 export interface IssueDesControlesHorsUcm {
   readonly constats: readonly Constat[];
+  readonly dossiersProposes: ConstatsHorsUcm['dossiersProposes'];
   /** Qui a mené les contrôles. */
   readonly voie: VoieDuCalcul;
   /** Pourquoi le sandbox les a menés quand le Worker avait été tenté. */
@@ -137,11 +138,11 @@ export function creerControlesDistants(options: OptionsDesControlesDistants): Co
     },
     async controlerHorsUcm(demande, entree) {
       const tentative = await confier(demande, { sorte: 'controler-hors-ucm', entree }, 'constats-hors-ucm', (resultat) => noterLesEtapes(demande, resultat.heures, 'worker'));
-      if ('resultat' in tentative) return { constats: tentative.resultat.constats, voie: 'worker' };
+      if ('resultat' in tentative) return { constats: tentative.resultat.constats, dossiersProposes: tentative.resultat.dossiersProposes, voie: 'worker' };
       const { repli } = tentative;
-      const { constats, heures } = controlerHorsUcm(entree, maintenant);
+      const { constats, heures, dossiersProposes } = controlerHorsUcm(entree, maintenant);
       noterLesEtapes(demande, heures, 'sandbox', repli);
-      return { constats, voie: 'sandbox', ...(repli ? { repli } : {}) };
+      return { constats, dossiersProposes, voie: 'sandbox', ...(repli ? { repli } : {}) };
     },
     async calculerLaLibrary(numero, entree, remplacee = () => false) {
       const tentative = await confier(numero, { sorte: 'calculer-la-library', entree }, 'page-library', () => {}, DEMANDES_DE_LIBRARY);

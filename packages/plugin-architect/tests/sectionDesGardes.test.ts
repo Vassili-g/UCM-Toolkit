@@ -41,7 +41,7 @@ function monter() {
 test('la section Gardés montre chaque écart gardé avec la tête « Gardé tel quel » et la seule action « Ne plus garder »', () => {
   demandes.length = 0;
   const { panneau, aFaire } = monter();
-  const gardes = lireLesConstats([alias(true), nom(true), style(true), espace(true)], SANS_NOMS);
+  const gardes = lireLesConstats([alias(true), nom(true), style(true), espace(true)], SANS_NOMS, true);
   aFaire.poser([], { constats: [], roles: [], gardes });
   assert.equal(panneau.ignores.hidden, false);
   const section = comme(panneau.ignores);
@@ -60,7 +60,7 @@ test('la section Gardés montre chaque écart gardé avec la tête « Gardé tel
 
 test('les Gardés viennent sous les constats à faire et avant les Ignorés, dans le conteneur des ignorés de Tout', () => {
   const { racine, panneau, aFaire } = monter();
-  const [gardee] = lireLesConstats([alias(true)], SANS_NOMS);
+  const [gardee] = lireLesConstats([alias(true)], SANS_NOMS, true);
   const [ignoree] = lireLesConstats([nom()], SANS_NOMS);
   aFaire.poser([], { constats: [ignoree], roles: ['surface/subtle'], gardes: [gardee] });
   panneau.poserLaStructure({ constats: [], corrections: [], noms: SANS_NOMS });
@@ -80,20 +80,20 @@ test('sans écart gardé ni ignoré, la section reste cachée', () => {
 test('les cartes gardées ne comptent pas dans le total des constats, comme les gardés du mode Composant', () => {
   const { panneau, aFaire } = monter();
   const aFaireIci = lireLesConstats([nom()], SANS_NOMS);
-  const gardes = lireLesConstats([alias(true)], SANS_NOMS);
+  const gardes = lireLesConstats([alias(true)], SANS_NOMS, true);
   aFaire.poser(aFaireIci, { constats: [], roles: [], gardes });
   panneau.poserLaStructure({ constats: [nom()], corrections: [], noms: SANS_NOMS });
   assert.equal(panneau.total(), 1);
 });
 
-test('le bouton Garder d’une carte de paire ou de jeu est son action principale, avec le nom accessible d’avant', () => {
+test('le bouton Garder d’une carte de paire ou de jeu est son action principale, dont le nom accessible dit ce qu’il garde', () => {
   const rendue = (constat: Constat) => carteDeConstatDeStructure(lireLesConstats([constat], SANS_NOMS)[0], { inactif: false, question: false, horsUcm: true });
-  for (const [constat, libelle] of [[alias(), 'Garder ce lien'], [nom(), 'Garder cette différence'], [style(), 'Garder cette différence'], [espace(), 'Garder cette espace']] as const) {
+  for (const [constat, libelle] of [[nom(), 'Garder les noms actuels'], [style(), 'Garder la valeur actuelle'], [espace(), 'Garder cette espace']] as const) {
     const carte = rendue(constat);
     const garder = carte.actions!.find(({ id }) => id === ACTIONS_DE_STRUCTURE.garderUnEcart)!;
     assert.equal(garder.libelle, libelle);
     assert.equal(garder.principale, true, libelle);
-    assert.ok(garder.nomAccessible!.startsWith(libelle), 'le nom accessible garde sa forme');
+    assert.ok(garder.nomAccessible!.startsWith(`${libelle} : `), garder.nomAccessible);
     assert.deepEqual(carte.actions!.filter(({ principale }) => principale === true).map(({ id }) => id), [ACTIONS_DE_STRUCTURE.garderUnEcart], 'une seule action principale');
   }
 });

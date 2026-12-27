@@ -40,7 +40,7 @@ export const LIGNES_DU_MEME_DEFAUT = 15;
 const LENTILLES_RESERVEES = {
   parcours: ['contrat-assemblage-publication', 'exporter-tokens-calcul', 'exporter-publication-forges', 'validation-du-contrat', 'ucm-check-et-controle-du-code', 'adaptateur-typescript', 'architect-ecriture', 'palettes-ecriture-variables',
     'contrat-liaisons-couleurs', 'contrat-proprietes-variants', 'contrat-pieces-et-echantillons', 'tokens-dtcg-du-kit', 'exporter-tokens-changements', 'exporter-orchestration', 'architect-gestes-sandbox', 'palettes-lecture-edition',
-    'cli-init-et-sorties', 'cli-check-et-rapports'],
+    'cli-init-et-sorties', 'cli-check-et-rapports', 'constats-d-alias-lisibles'],
   securite: ['exporter-publication-forges', 'exporter-orchestration', 'noms-et-protocoles', 'cli-init-et-sorties', 'cli-check-et-rapports', 'exporter-interface'],
   'anciens-fichiers': ['format-du-contrat', 'validation-du-contrat', 'tokens-dtcg-du-kit', 'noms-et-protocoles', 'exporter-tokens-changements', 'exporter-orchestration', 'palettes-ecriture-variables', 'palettes-lecture-edition',
     'architect-ecriture', 'architect-gestes-sandbox', 'architect-analyse-sandbox', 'architect-nomenclature', 'cli-init-et-sorties', 'ucm-check-et-controle-du-code',

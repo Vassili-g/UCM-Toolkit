@@ -188,6 +188,10 @@ const structure = monterStructure(nomenclature.coquille, {
   surLotDeVariables: nomenclature.noterLeLotDeVariables,
   envoyer: versSandbox, rangerLesRegles: (regles) => versSandbox({ type: 'ranger-regles-d-alias', regles }), noms, tableau, preparerLeRapport: (auRetour) => app.preparerLeRapportDeTokens((mesures) => auRetour(mesures === null ? null : joindreLesReperes(mesures, actualisation.reperes()))),
   horsUcm: () => estHorsUcm(etat.architecture),
+  ouvrirLesRegles() {
+    nomenclature.coquille.ouvrirLaConfiguration();
+    nomenclature.montrerLaPageLibrary();
+  },
   apresLaStructure: () => { actualisation.noter('structure-rendue'); actualisation.recevoir('structure'); },
 });
 
@@ -505,8 +509,11 @@ function recevoir(message: PluginMessage): void {
       app.rendre(['barre']);
       return;
     case 'structure-annulee':
+      nomenclature.recevoirConfiguration(message);
+      return;
     case 'regles-d-alias':
       nomenclature.recevoirConfiguration(message);
+      if (message.dossiersDeComposants) structure.recevoirLesDossiers(message.dossiersDeComposants.choisis);
       return;
     case 'rapport-pret':
     case 'rapport-de-tokens-pret':

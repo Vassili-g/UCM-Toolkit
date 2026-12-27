@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bancDeLaConfiguration, envoyes } from './outils/configurationDeTest';
-import { lireLesCorrections } from '../src/ui/structure/lecture';
+import { casesDesAlias, lireLesCartesDAlias } from '../src/ui/structure/alias';
 import { controlerLesAliasAttendus, type CatalogueDeReference } from '@ucm-kit/core/controles';
 test('Configuration montre les dossiers et range le mode choisi', async () => {
   const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
@@ -21,8 +21,9 @@ test('une correction par dossier arrive décochée, une correction exacte reste 
     variables: ['s', 'x', 'y'].map(cle => ({ cle, nom: `p/${cle}/500`, collection: cle === 's' ? 'S' : 'C', type: 'FLOAT', etat: 'presente', valeurs: { m: { valeur: 12 } } })),
   };
   const constats = controlerLesAliasAttendus(catalogue, [{ source: 'S', cible: 'C', type: null, modesDesDossiers: [{ dossier: 'p/x', mode: 'm' }] }]);
+  constats[0].faits.renduIdentique = 'oui';
   const noms = { nom: () => null, cle: () => null };
-  const lire = () => lireLesCorrections(constats.flatMap(c => c.corrections ?? []), noms, constats).modes[0].cocheeParDefaut;
+  const lire = () => casesDesAlias(lireLesCartesDAlias(constats, [], noms), noms)[0].cocheeParDefaut;
   assert.equal(lire(), false);
   delete constats[0].faits.parDossierDeMode;
   assert.equal(lire(), true);

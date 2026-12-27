@@ -171,6 +171,7 @@ export async function lancerLaChaine(parametres: ParametresDeChaine): Promise<Ch
       choix: () => 'tout',
       attente: () => ({ structure: false, noms: false }),
       surAttente: () => () => {},
+      poserLaRegle: () => {},
       poserLesGestes: (id: string, element: unknown) => { if (element === null) gestes.delete(id); else gestes.set(id, comme(element)); },
     },
     pied: new ElementDeTest('DIV'),

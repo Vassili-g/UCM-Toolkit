@@ -1,6 +1,6 @@
 /**
  * Les cartes de la galerie de la carte de constat, en données pures : les archétypes A1 à A18 de la maquette v2 de P43, les têtes, les
- * états et les épreuves à 340 px. Chaque carte est une `CarteDeConstat` du kit, construite avec les fonctions de mention du kit ; la
+ * états, les épreuves à 340 px, les cartes enrichies et la carte de composant. Chaque carte est une `CarteDeConstat` du kit, construite avec les fonctions de mention du kit ; la
  * galerie les rend par `creerCarteDeConstat`. Les phrases sont celles de la maquette, provisoires : Codex les réécrit à l'étape 7 de P43.
  *
  * Ce fichier n'a pas de DOM : un test le lit pour vérifier que chaque carte est valide.
@@ -9,7 +9,7 @@ import {
   mentionDeChamp, mentionDeCollection, mentionDeLayer, mentionDeMode, mentionDePalette, mentionDeRole, mentionDeScope, mentionDeToken,
   mentionDeValeurEnDur, mentionDeVariable, mentionDeVariantes,
   morceauEmphase, morceauMention, morceauTexte,
-  type CarteDeConstat, type ChampDeFigma, type EncartDeCarte, type JeuDeMention, type MarquesDeChemin, type Mention, type Morceau, type ReponseDeChoix,
+  type CarteDeComposant, type CarteDeConstat, type ChampDeFigma, type EncartDeCarte, type EncartDObjets, type JeuDeMention, type MarquesDeChemin, type Mention, type Morceau, type ReponseDeChoix,
 } from '@ucm-kit/core/referentiel';
 import type { LayerLu, ReleveDeComposant } from '@ucm-kit/core/controles';
 
@@ -28,6 +28,7 @@ export interface CarteDeGalerie {
 const JEUX: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   Pastille: { Severity: ['info', 'success', 'warning', 'error'], Variant: ['standard', 'outlined'], State: ['default', 'hover', 'disabled'] },
   Jauge: { Size: ['Small', 'Medium', 'Large', 'Extra Large'] },
+  banniere: { Teinte: ['info', 'alerte', 'succes'] },
   'Champ de saisie': {
     Size: ['Small', 'Medium', 'Extra Large'],
     State: ['default', 'focus visible', 'disabled'],
@@ -473,3 +474,107 @@ export const EPREUVES: readonly CarteDeGalerie[] = [
     },
   },
 ];
+
+// ---------- Les cartes enrichies et la carte de composant ----------
+
+const exemple = (encre: string, fond: string, contraste: string) => ({ exemple: { encre, fond, contraste } });
+
+/** Les textes posés sur leurs fonds : la question montre ses variables avant ses réponses. */
+const TEXTES_SUR_FOND: EncartDObjets = {
+  forme: 'objets',
+  lignes: [
+    { id: 'info', nom: [m(token('banniere/info/texte'))], nomAccessible: 'banniere info texte', detail: 'Light et Dark', avant: exemple('#8ab4f8', '#e8f0fe', '1,9:1') },
+    { id: 'alerte', nom: [m(token('banniere/alerte/texte'))], nomAccessible: 'banniere alerte texte', detail: 'Light', avant: exemple('#f4b400', '#fef7e0', '1,7:1') },
+  ],
+};
+
+const REPONSES_DE_TEXTE: EncartDeCarte = {
+  forme: 'choix',
+  titre: 'Quel texte écrire ?',
+  reponses: [
+    reponse('fonce', [t('Le texte foncé')], { meta: '7,2:1' }),
+    reponse('garder', [t('Garder les textes')]),
+  ],
+  propose: 'fonce',
+};
+
+const FONDS_EN_DUR: EncartDObjets = {
+  forme: 'objets',
+  cases: true,
+  visibles: 2,
+  suite: 'Voir les 2 autres',
+  lignes: ['info', 'alerte', 'succes', 'survol'].map((nom, rang) => ({
+    id: nom,
+    nom: [m(token(`banniere/${nom}/fond`))],
+    nomAccessible: `banniere ${nom} fond`,
+    detail: 'Light',
+    avant: { couleur: ['#e8f0fe', '#fef7e0', '#e6f4ea', '#1a73e833'][rang]! },
+    apres: { texte: `Teinte/${nom}/100` },
+    cochee: rang !== 1,
+  })),
+};
+
+/** Les cartes qui portent un titre, le signe du composant, des objets et une note. */
+export const ENRICHIES: readonly CarteDeGalerie[] = [
+  {
+    id: 'c-question', titre: 'Question qui montre ses variables', source: 'P58, lot 11.7',
+    carte: {
+      id: 'c-question', tete: { gabarit: 'question' }, signeDuLieu: 'component', ou: [variante('banniere'), collection('Theme')],
+      titre: phrase('Deux textes se lisent mal sur leur fond.'),
+      quoi: phrase('Le texte ne suit pas la couleur du fond.'),
+      objets: TEXTES_SUR_FOND,
+      encart: REPONSES_DE_TEXTE,
+      note: 'La réponse vaut pour les deux textes.',
+      actions: actions('Appliquer', 'Plus tard'),
+    },
+  },
+  {
+    id: 'c-cases', titre: 'Correction à cases, avec une suite', source: 'P58, lot 11.7',
+    carte: {
+      id: 'c-cases', tete: { gabarit: 'correction' }, signeDuLieu: 'component', ou: [variante('banniere')],
+      titre: phrase('Quatre fonds ont une couleur écrite à la main.'),
+      objets: FONDS_EN_DUR,
+      actions: actions('Appliquer', 'Sélectionner'),
+    },
+  },
+];
+
+export const COMPOSANT: CarteDeComposant = {
+  id: 'composant:banniere',
+  genre: 'Composant dans Theme',
+  nom: 'banniere',
+  bascule: { id: 'voir', libelle: 'Voir', signe: 'voir-dans-le-tableau', enfoncee: false },
+  points: [
+    {
+      resume: '2 variables',
+      carte: {
+        id: 'p-question', tete: { gabarit: 'question' }, ou: [],
+        titre: phrase('Deux textes se lisent mal sur leur fond.'),
+        objets: TEXTES_SUR_FOND,
+        encart: REPONSES_DE_TEXTE,
+        actions: actions('Appliquer', 'Plus tard'),
+      },
+    },
+    {
+      resume: '1 variable',
+      carte: {
+        id: 'p-corriger', tete: { gravite: 'corriger' }, ou: [],
+        titre: phrase('La bordure reprend la couleur du fond.'),
+        quoi: phrase('La bordure ne se voit pas.'),
+        objets: { forme: 'objets', lignes: [{ id: 'bordure', nom: [m(token('banniere/info/bordure'))], nomAccessible: 'banniere info bordure', avant: { couleur: '#e8f0fe' }, apres: { couleur: '#1a73e8' } }] },
+        geste: phrase('Choisissez une bordure plus foncée.'),
+        actions: actions('Sélectionner', 'Ignorer'),
+      },
+    },
+    {
+      resume: '4 variables',
+      carte: {
+        id: 'p-cases', tete: { gabarit: 'correction' }, ou: [],
+        titre: phrase('Quatre fonds ont une couleur écrite à la main.'),
+        objets: FONDS_EN_DUR,
+        note: 'Les couleurs ne changent pas à l’écran.',
+        actions: actions('Appliquer', 'Sélectionner'),
+      },
+    },
+  ],
+};

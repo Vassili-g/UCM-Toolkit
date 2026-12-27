@@ -26,14 +26,15 @@ function preparer(declaration = texteDeLArchitectureDuFichier(false), ambigu = f
   const nomsLus = { nom: (cle: string) => catalogue.variables.find(v => v.cle === cle)?.nom ?? null, cle: () => null };
   return { atelier, catalogue, constat, options, nomsLus };
 }
-test('la carte de dossier arrive décochée avec Garder cette différence', () => {
+test('la carte de dossier arrive décochée avec Garder les noms actuels', () => {
   const { constat, nomsLus } = preparer();
   const [carte] = lireLesCorrections(constat.corrections!, nomsLus, [constat]).modes;
   assert.equal(carte.cocheeParDefaut, false);
   const rendue = carteDeModes(carte, { cochees: new Set(), inactif: false });
-  assert.ok(rendue.actions?.some(a => a.libelle === 'Garder cette différence'));
-  assert.equal(rendue.quoi!.map((m: any) => m.texte).join(''), 'Ce dossier du groupe a n’existe pas dans le groupe b.');
-  assert.equal(rendue.actions!.find(a => a.libelle === 'Garder cette différence')!.nomAccessible, 'Garder cette différence : Nuage/a/p/f');
+  assert.ok(rendue.actions?.some(a => a.libelle === 'Garder les noms actuels'));
+  assert.equal(rendue.quoi!.map((m: any) => m.texte).join(''), 'Les liens restent identiques. Le nom publié change.');
+  assert.equal(rendue.titre!.map((m: any) => m.texte).join(''), 'Le dossier f manque dans b');
+  assert.equal(rendue.actions!.find(a => a.libelle === 'Garder les noms actuels')!.nomAccessible, 'Garder les noms actuels : Nuage/a/p/f');
   assert.equal((rendue.encart as any).lignes.length, 1);
   assert.equal((rendue.encart as any).lignes[0].cochee, false);
 });
@@ -41,7 +42,7 @@ test('la question expose quatre couples pour repondre-au-lien', () => {
   const { constat, nomsLus } = preparer(undefined, true);
   const [carte] = lireLesConstats([constat], nomsLus);
   assert.equal(carte.choix.length, 4);
-  assert.equal(carte.statut, 'Choisissez le dossier à renommer ou cliquez sur « Garder cette différence »');
+  assert.equal(carte.statut, 'Les liens restent identiques. Le nom publié change.');
   assert.ok(carte.choix.every(c => c.lien?.constat === constat.id && c.lien.choix));
 });
 test('la réponse puis Appliquer et Historique conservent identifiants et alias', async () => {

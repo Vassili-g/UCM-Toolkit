@@ -67,11 +67,11 @@ test('Tokens rend la carte des jeux identiques dans Textes, puis Garder et Ne pl
   assert.equal(lecture.groupe, 'textes');
   const carte = carteDeConstatDeStructure(lecture, { inactif: false, question: false, horsUcm: true });
   assert.equal(carte.tete?.gravite, 'verifier');
-  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Les dossiers petit, moyen et grand contiennent des styles liés aux mêmes variables. Ces styles ont les mêmes valeurs.');
+  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Les styles de petit, moyen et grand sont liés aux mêmes variables. Ces styles ont les mêmes valeurs.');
   assert.equal(aplatirLesMorceaux(carte.consequence ?? []), 'Le mode du cadre détermine la valeur des variables.');
-  assert.equal(aplatirLesMorceaux(carte.geste ?? []), 'Gardez les styles du dossier moyen. Remplacez les styles des autres dossiers dans vos maquettes avant de les supprimer.');
+  assert.equal(aplatirLesMorceaux(carte.geste ?? []), 'Gardez les styles de moyen. Remplacez les autres dans vos maquettes avant de les supprimer.');
   assert.deepEqual(carte.actions?.map(a => [a.id, a.libelle, a.principale, a.nomAccessible]), [
-    [ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder tel quel', true, 'Garder tel quel : petit, moyen et grand'],
+    [ACTIONS_DE_STRUCTURE.garderUnEcart, 'Garder les 3 dossiers', true, 'Garder les 3 dossiers : petit, moyen et grand'],
   ]);
   await traiter({ type: 'garder-un-ecart-de-paire', demande: 2, constat: constat.id }, contexte);
   assert.deepEqual(lireLesIgnores(api as never), [constat.id]);

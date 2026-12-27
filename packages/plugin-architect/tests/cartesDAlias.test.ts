@@ -1,0 +1,181 @@
+/**
+ * Les cartes d'alias d'un fichier en structure libre (P58, étape 11) : ce que chaque défaut dit, montre et propose, sans DOM. Les constats
+ * sortent des vrais contrôles du kit, sur des collections et des noms inventés.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import type { CatalogueDeReference, ChoixDePaire, RegleDAlias, VariableDuCatalogue } from '@ucm-kit/core/controles';
+import { aplatirLesMorceaux, erreursDeCarte, type CarteDeConstat } from '@ucm-kit/core/referentiel';
+
+import { ACTIONS_D_ALIAS, carteDeDefaut, carteDuComposant, casesDesAlias, lireLesCartesDAlias, type CarteLue, type DefautLu, type EtatDesCartes } from '../src/ui/structure/alias';
+import { collection, modes, variable } from './outils/cataloguesDAlias';
+import { constatsDAlias, nomsDuCatalogue } from './outils/ecranDesAlias';
+
+const teinte = (hexa: string) => ({ r: parseInt(hexa.slice(1, 3), 16) / 255, g: parseInt(hexa.slice(3, 5), 16) / 255, b: parseInt(hexa.slice(5, 7), 16) / 255, a: 1 });
+const brute = (cle: string, hexa: string): VariableDuCatalogue => variable(cle, cle, 'Teintes', { m: { valeur: teinte(hexa) } });
+/** Une valeur saisie (`#…`) ou un lien vers la variable de cette clé. */
+const entree = (texte: string) => (texte.startsWith('#') ? { valeur: teinte(texte) } : { alias: texte });
+const deuxModes = (nom: string, clair: string, sombre = clair): VariableDuCatalogue => variable(nom, nom, 'Ambiance', { clair: entree(clair), sombre: entree(sombre) });
+const regle: RegleDAlias = { source: 'Ambiance', cible: 'Teintes', type: 'COLOR' };
+const catalogueDe = (...variables: VariableDuCatalogue[]): CatalogueDeReference => ({ version: 1, architecture: 'libre', library: null, collections: [collection('Teintes'), collection('Ambiance', modes)], variables });
+const etat = (choisies: Record<string, string> = {}, cochees: readonly string[] = [], inactif = false): EtatDesCartes => ({ cochees: new Set(cochees), choisies: new Map(Object.entries(choisies)), inactif });
+
+function lire(catalogue: CatalogueDeReference, { regles = [regle], paires = [] as ChoixDePaire[], dossiers = [] as { collection: string; dossier: string }[] } = {}): CarteLue[] {
+  return lireLesCartesDAlias(constatsDAlias(catalogue, regles, paires, dossiers), dossiers, nomsDuCatalogue(catalogue));
+}
+const seule = <V>(liste: readonly V[]): V => { assert.equal(liste.length, 1, `${liste.length} au lieu de 1`); return liste[0]; };
+const dit = (morceaux: CarteDeConstat['quoi']): string => aplatirLesMorceaux(morceaux ?? []);
+const reponses = (defaut: DefautLu): string[] => defaut.reponses.map(({ texte }) => aplatirLesMorceaux(texte));
+const valide = (carte: CarteDeConstat): CarteDeConstat => { assert.deepEqual(erreursDeCarte(carte), []); return carte; };
+
+// ---------- Une correction, une ligne par variable ----------
+
+test('des corrections de même valeur font une carte à cases, une par variable, et le disent', () => {
+  const catalogue = catalogueDe(brute('ton/bleu', '#1f63e0'), brute('ton/vert', '#1f8040'), deuxModes('lien/a', '#1f63e0'), deuxModes('lien/b', '#1f8040'));
+  const lues = lire(catalogue);
+  const carte = seule(lues);
+  assert.equal(carte.question, false);
+  const cases = casesDesAlias(lues, nomsDuCatalogue(catalogue));
+  assert.deepEqual(cases.map(({ variable: nom, cocheeParDefaut }) => [nom, cocheeParDefaut]), [['Ambiance/lien/a', true], ['Ambiance/lien/a', true], ['Ambiance/lien/b', true], ['Ambiance/lien/b', true]], 'une correction par mode');
+  const [premiere, ...autres] = cases.map(({ id }) => id);
+  const rendue = valide(carteDeDefaut(seule(carte.defauts), etat({}, [premiere, ...autres.slice(1)]), carte.ou));
+  assert.equal(dit(rendue.titre), '2 couleurs à relier à Teintes');
+  assert.equal(dit(rendue.quoi), 'Les couleurs restent identiques à l’écran.');
+  assert.deepEqual(rendue.objets?.lignes.map(({ cochee }) => cochee), [false, true], 'une variable dont un mode est décoché n’est pas cochée');
+  assert.deepEqual(rendue.objets?.lignes.map(({ nomAccessible }) => nomAccessible), ['a, clair et sombre → Teintes/ton/bleu', 'b, clair et sombre → Teintes/ton/vert']);
+  assert.equal(rendue.actions, undefined);
+});
+
+test('une variable départagée par son dossier arrive décochée, et la note dit pourquoi', () => {
+  const catalogue = catalogueDe(brute('ton/bleu', '#1f63e0'), brute('jour/rose', '#e04080'), brute('nuit/rose', '#e04080'), deuxModes('lien/a', '#1f63e0'), deuxModes('lien/b', '#e04080'));
+  const lues = lire(catalogue, { regles: [{ ...regle, modesDesDossiers: [{ dossier: 'jour', mode: 'clair' }, { dossier: 'nuit', mode: 'sombre' }] }] });
+  assert.deepEqual(casesDesAlias(lues, nomsDuCatalogue(catalogue)).map(({ cocheeParDefaut }) => cocheeParDefaut), [true, true, false, false]);
+  const defaut = lues.flatMap(({ defauts }) => defauts).find(({ note }) => note !== undefined)!;
+  assert.match(defaut.note!, /^1 ligne arrive décochée : plusieurs variables ont cette couleur\./);
+});
+
+// ---------- Ce qui se corrige dans Figma ----------
+
+test('des couleurs sans variable de même valeur font une carte, dont le bouton garde toutes les valeurs', () => {
+  const catalogue = catalogueDe(brute('ton/bleu', '#1f63e0'), deuxModes('fond/a', '#e04080'), deuxModes('fond/b', '#e04081'), deuxModes('fond/c', '#e04082'), deuxModes('fond/d', '#e04083'));
+  const carte = seule(lire(catalogue));
+  const defaut = seule(carte.defauts);
+  const rendue = valide(carteDeDefaut(defaut, etat(), carte.ou));
+  assert.equal(rendue.tete.gravite, 'corriger');
+  assert.equal(dit(rendue.titre), '4 couleurs absentes de Teintes');
+  assert.equal(dit(rendue.quoi), 'Ces couleurs sont écrites en hexadécimal. Créez les variables dans Figma ou gardez ces valeurs.');
+  assert.equal(rendue.objets?.lignes.length, 4);
+  assert.deepEqual([rendue.objets?.visibles, rendue.objets?.suite], [3, 'Voir l’autre']);
+  assert.deepEqual(rendue.actions?.map(({ id, libelle, principale }) => [id, libelle, principale]), [[ACTIONS_D_ALIAS.garder, 'Garder les valeurs', true]]);
+  assert.deepEqual(defaut.garder?.geste, { sorte: 'garder', constats: carte.constats.map(({ id }) => id) });
+});
+
+test('plus de 12 variables de même couleur : la carte dit leur nombre sans les lister', () => {
+  const catalogue = catalogueDe(...Array.from({ length: 13 }, (_, rang) => brute(`gris/${rang}`, '#777777')), deuxModes('trait/bord', '#777777'));
+  const defaut = seule(seule(lire(catalogue)).defauts);
+  assert.equal(defaut.titre, '13 variables ont la couleur de bord');
+  assert.equal(defaut.description, 'La règle du fichier demande un lien vers Teintes. Choisissez la variable ou gardez la valeur.');
+  assert.deepEqual(defaut.reponses, []);
+});
+
+test('deux règles de la même collection font un seul défaut, qui nomme les deux collections visées', () => {
+  const catalogue = catalogueDe(brute('ton/bleu', '#1f63e0'), deuxModes('fond/a', '#e04080'));
+  catalogue.collections.push(collection('Encres'));
+  catalogue.variables.push(variable('noir', 'noir', 'Encres', { m: { valeur: teinte('#101010') } }));
+  const cartes = lire(catalogue, { regles: [regle, { ...regle, cible: 'Encres' }] });
+  assert.deepEqual(cartes.flatMap(({ defauts }) => defauts.map(({ titre }) => titre)), ['1 couleur absente de Encres ou Teintes']);
+});
+
+// ---------- Les questions ----------
+
+test('deux variables de même couleur : chaque réponse est une variable, et Valider attend un choix', () => {
+  const catalogue = catalogueDe(brute('jour/rose', '#e04080'), brute('nuit/rose', '#e04080'), deuxModes('accent/fond', '#e04080'));
+  const carte = seule(lire(catalogue));
+  const defaut = seule(carte.defauts);
+  const rendue = valide(carteDeDefaut(defaut, etat(), carte.ou));
+  assert.equal(rendue.tete.gabarit, 'question');
+  assert.equal(dit(rendue.titre), '2 variables ont la couleur de fond');
+  assert.deepEqual(reponses(defaut), ['jour/rose', 'nuit/rose']);
+  assert.deepEqual(rendue.actions?.map(({ libelle, inactive }) => [libelle, inactive]), [['Valider', true]]);
+  assert.equal(rendue.encart?.forme === 'choix' ? rendue.encart.propose : 'autre', undefined, 'aucune réponse n’est cochée d’avance');
+  assert.equal(carteDeDefaut(defaut, etat({ [defaut.id]: 'jour/rose' })).actions?.[0].inactive, false);
+  assert.equal(carteDeDefaut(defaut, etat({ [defaut.id]: 'jour/rose' }, [], true)).actions?.[0].inactive, true, 'une lecture périmée n’écrit rien');
+  assert.deepEqual(defaut.reponses[1].geste, { sorte: 'choisir', constat: carte.constats[0].id, choix: 'nuit/rose' });
+});
+
+/** Onze liens qui suivent leur mode, sauf dans `sombre` ceux dont le nom est donné, qui citent le dossier `clair`. */
+function modesCroises(croises: Readonly<Record<string, string>>): CatalogueDeReference {
+  const nuances = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k'];
+  return catalogueDe(
+    ...nuances.flatMap((nuance, rang) => [brute(`clair/ton/${nuance}`, `#${(0x90 + rang * 8).toString(16)}b0f0`), brute(`sombre/ton/${nuance}`, `#0${rang.toString(16)}2040`)]),
+    ...nuances.map((nuance) => deuxModes(`bloc/${nuance}`, `clair/ton/${nuance}`, `sombre/ton/${nuance}`)),
+    ...Object.entries(croises).map(([nom, vise]) => deuxModes(nom, `clair/ton/${vise}`, `clair/ton/${vise}`)),
+  );
+}
+
+test('un lien au dossier d’un autre mode : la question montre la couleur avant et après, et Garder n’a pas d’après', () => {
+  const catalogue = modesCroises({ 'carte/bord': 'a' });
+  const carte = seule(lire(catalogue));
+  const defaut = seule(carte.defauts);
+  assert.equal(defaut.titre, '1 couleur liée à clair dans sombre');
+  assert.equal(defaut.description, 'Une variable du même nom existe dans sombre.');
+  assert.deepEqual(reponses(defaut), ['Relier à sombre', 'Garder le lien vers clair']);
+  const [ligne] = valide(carteDeDefaut(defaut, etat(), carte.ou)).objets!.lignes;
+  assert.deepEqual([ligne.avant, ligne.apres, ligne.detail], [{ couleur: '#90B0F0' }, { couleur: '#002040' }, 'sombre']);
+  const garde = carteDeDefaut(defaut, etat({ [defaut.id]: 'garder' })).objets!.lignes[0];
+  assert.equal(garde.apres, undefined);
+  assert.deepEqual(defaut.reponses.map(({ geste }) => geste), [
+    { sorte: 'ecrire', ids: carte.constats[0].corrections!.map(({ id }) => id), garder: [] },
+    { sorte: 'garder', constats: [carte.constats[0].id] },
+  ]);
+  assert.deepEqual(casesDesAlias([carte], nomsDuCatalogue(catalogue)), [], 'une question n’a pas de case');
+});
+
+test('une correction qui rend un texte illisible devient une question, dont Garder vient en premier, avec le contraste avant et après', () => {
+  const catalogue = modesCroises({});
+  // Le texte cite le dossier de l'autre mode, ce qui le rend lisible sur son fond : le relier à son mode efface le contraste.
+  catalogue.variables.push(deuxModes('carte/fond', 'clair/ton/k', 'sombre/ton/a'), deuxModes('carte/texte', 'sombre/ton/a', 'clair/ton/a'));
+  const cartes = lire(catalogue);
+  const defaut = cartes.flatMap(({ defauts }) => defauts).find(({ constats }) => constats.some(({ faits }) => String(faits.variable).endsWith('carte/texte')))!;
+  assert.match(defaut.titre, /illisibles?$/);
+  assert.equal(reponses(defaut)[0].startsWith('Garder'), true, reponses(defaut).join(' | '));
+  const lignes = defaut.lignes('apres');
+  const perte = lignes.find(({ avant, apres }) => avant && apres && 'exemple' in avant && 'exemple' in apres)!;
+  assert.ok(perte, 'une ligne montre le texte sur son fond');
+  const lu = (valeur: unknown): number => Number((valeur as { exemple: { contraste: string } }).exemple.contraste.replace(',', '.'));
+  assert.ok(lu(perte.avant) > lu(perte.apres));
+});
+
+test('un dossier sans aucun lien se demande une fois : ne plus le signaler, ou contrôler ses variables', () => {
+  const reliees = Array.from({ length: 9 }, (_, rang) => deuxModes(`espace/${rang}`, 'ton/bleu'));
+  const catalogue = catalogueDe(brute('ton/bleu', '#1f63e0'), ...reliees, deuxModes('reserve/x', '#1f63e0'), deuxModes('reserve/y', '#1f63e0'), deuxModes('reserve/z', '#1f63e0'));
+  const defaut = seule(seule(lire(catalogue)).defauts);
+  assert.equal(defaut.titre, 'Le dossier reserve n’est pas lié à Teintes');
+  assert.equal(defaut.description, 'Aucune de ses 3 variables n’y est liée. Dans les autres dossiers, 9 variables sur 9 le sont.');
+  assert.deepEqual(reponses(defaut), ['Ne plus signaler ce dossier', 'Contrôler les 3 variables']);
+});
+
+// ---------- Une carte de composant ----------
+
+const DOSSIERS = [{ collection: 'Ambiance', dossier: 'composants' }];
+
+test('un composant à deux défauts a une seule carte, la question en premier ; un composant à un défaut garde une carte simple', () => {
+  const catalogue = catalogueDe(
+    brute('ton/bleu', '#1f63e0'), brute('jour/rose', '#e04080'), brute('nuit/rose', '#e04080'),
+    deuxModes('composants/bouton/fond', '#1f63e0'), deuxModes('composants/bouton/trait', '#e04080'),
+    deuxModes('composants/puce/fond', '#1f63e0'),
+  );
+  const cartes = lire(catalogue, { dossiers: DOSSIERS });
+  const bouton = cartes.find(({ composant }) => composant?.nom === 'bouton')!;
+  assert.deepEqual(bouton.defauts.map(({ etat: lu }) => lu), ['question', 'correction']);
+  const rendue = carteDuComposant(bouton, etat(), null);
+  assert.equal(rendue.genre, 'Composant dans Ambiance');
+  assert.equal(rendue.nom, 'bouton');
+  assert.equal(rendue.points[1].resume, 'La couleur reste identique à l’écran.');
+  for (const { carte } of rendue.points) valide(carte);
+  const puce = cartes.find(({ composant }) => composant?.nom === 'puce')!;
+  assert.equal(puce.defauts.length, 1);
+  assert.equal(carteDeDefaut(puce.defauts[0], etat(), puce.ou, true).signeDuLieu, 'component');
+  assert.equal(lire(catalogue).some(({ composant }) => composant), false, 'sans dossier choisi, aucune carte de composant');
+});

@@ -228,6 +228,22 @@ function ouvrir(styles, architecture, declaration = architecture, physiques = fa
   ];
 }
 
+/** Deux noms de style rangés par écran, dont les tailles suivent des variables, et quatre ombres dont aucune variable n'a la couleur. */
+function ouvrirParEcran() {
+  const unStyle = (dossier, nom, taille) => ({ ...titre, id: `ecran:${dossier}/${nom}`, nom: `${dossier}/${nom}`, taille, interligne: undefined, espacement: undefined, liees: ['fontFamily', 'fontStyle'] });
+  const uneOmbre = (nom, a) => ({ ...ombre, id: `ecran:${nom}`, nom, effets: [{ ...ombre.effets[0], couleur: { r: 0, g: 0, b: 0, a } }] });
+  const lu = { ...catalogue, variables: catalogue.variables.filter(({ nom }) => nom === 'texte/titre-taille' || nom === 'texte/corps-taille') };
+  const styles = [
+    unStyle('Bureau', 'Titre/Grand', 27), unStyle('Tablette', 'Titre/Grand', 25), unStyle('Bureau', 'Corps/Normal', 19), unStyle('Tablette', 'Corps/Normal', 17),
+    uneOmbre('Carte', 0.12), uneOmbre('Menu', 0.16), uneOmbre('Panneau', 0.16), uneOmbre('Fenetre', 0.25),
+  ];
+  const constats = controlerLesStyles({ styles, catalogue: lu, architecture: 'libre', choixDesJeux: { champs: [], espaces: false, exceptions: [] } });
+  return [
+    preferences(), releve(donneesDuReleve(lu)), { message: { type: 'declaration', architecture: 'libre' } }, { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
+    { message: { type: 'structure', demande: 1, constats, corrections: constats.flatMap((constat) => (constat.correction ? [constat.correction] : [])), ignores: { constats: [], roles: [] } }, attendre: '#panneau-a-appliquer [data-element="textes"] .carte-constat' },
+  ];
+}
+
 const modesTransparents = ['marque-a', 'marque-b', 'marque-c', 'marque-d'];
 const catalogueTransparent = { version: 1, library: null, architecture: 'libre',
   collections: [{ cle: 'mode-transparent', nom: 'Mode', role: null, etat: 'lue', modes: modesTransparents.map(id => ({ id, nom: id })) }],
@@ -271,32 +287,32 @@ const ETATS = [
   },
   {
     id: 't-regle-d-alias-deux-cibles', titre: 'Règle d’alias, deux cibles et deux groupes de modes', quand: 'Mode admet Couleurs et Mode. Trois variables gardent des valeurs saisies.',
-    regarder: 'Alias montre Saisies dans marque-d (2 variables) puis Saisies dans marque-b et marque-c (1 variable). Le premier groupe contient une correction décochée et une carte sans correction. Les phrases et les gestes citent Couleurs ou Mode.',
+    regarder: 'Alias range les questions, puis À corriger, puis les corrections. La règle du fichier se dit une fois en tête de section. Les titres et les réponses citent Couleurs ou Mode.',
     existe: true, atteinte: ouvrirUneRegle(catalogueDeuxCibles, [REGLE, { ...REGLE, cible: 'Mode' }]),
   },
   {
     id: 't-regle-d-alias-hors-ucm', titre: 'Règle d’alias cochée, valeur saisie dans deux modes', quand: 'La règle « Chaque couleur de Mode est un alias d’une variable de Couleurs » est cochée ; lien/visite garde la valeur de bleu/500 dans clair et sombre.',
-    regarder: 'Sous « Saisies dans clair et sombre (1 variable) », Alias compte une carte à corriger sur Mode/lien/visite : « Cette couleur a une valeur saisie directement dans les modes clair et sombre. Vous avez choisi que chaque couleur de Mode soit un alias d’une variable de Couleurs. » et le geste « Remplacez la valeur par un alias de Couleurs dans chacun de ces deux modes ». Deux lignes décochées, une par mode, montrent #3366CC puis Couleurs/bleu/500. Aucune pastille de collection ni de rôle, aucun bouton Ignorer.',
+    regarder: 'Alias compte une carte de correction, « 1 couleur à relier à Couleurs », avec « La couleur reste identique à l’écran. » et une ligne cochée pour lien/visite. En tête de section, « Une règle d’alias s’applique dans ce fichier. » et Modifier. Aucun bouton Ignorer.',
     existe: true, atteinte: ouvrirUneRegle(catalogueDeRegle),
   },
   {
     id: 't-paires-de-groupes-hors-ucm', titre: 'Paire de groupes comparée, alias et noms d’un seul côté', quand: 'Mode/clair et Mode/sombre sont à Comparer ; sombre/degrade/debut est un alias de clair/primaire, puce/inactive et puce/non-choisie n’ont pas d’homologue.',
-    regarder: 'Alias compte une carte à vérifier sur Mode/sombre/degrade/debut : « Cette variable du groupe sombre est un alias de Mode/clair/primaire. Vous avez choisi de comparer les groupes clair et sombre. », le geste avec « Garder ce lien » et le bouton Garder ce lien, sous « Voir la variable » en tête. Modes compte deux cartes à vérifier, une par nom, par exemple « Le groupe clair ne contient pas de variable nommée puce/inactive. Le nom le plus proche est Mode/clair/puce/non-choisie. » avec le bouton Garder cette différence, sous « Voir la variable » en tête. Aucune pastille de collection ni de rôle, aucun bouton Ignorer, aucune case.',
+    regarder: 'Alias compte une carte sur le lien de sombre/degrade/debut vers clair, sans parler d’un choix du lecteur. Modes compte deux cartes, une par nom absent d’un groupe, avec Garder les noms actuels ou le geste équivalent. Aucun bouton Ignorer.',
     existe: true, atteinte: ouvrirDesPaires([COMPARER]),
   },
   {
     id: 't-jeux-de-styles-hors-ucm', titre: 'Jeu de styles et texte avec une espace, à vérifier', quand: 'Graisse est cochée pour les jeux de styles, la règle des espaces est cochée ; Tablette/Titre/Grand est en Regular, Bureau et Mobile en Bold ; Contenu/bouton/envoyer finit par une espace en mode Clair.',
-    regarder: 'Textes compte deux cartes à vérifier. La première nomme Tablette / Titre / Grand : « La graisse de ce style est Regular. Les autres styles nommés Titre/Grand ont la graisse Bold. Vous avez choisi de comparer la graisse entre dossiers. », le geste « Changez la graisse du style dans Figma. Pour conserver cette différence, cliquez sur « Garder cette différence ». » et le seul bouton Garder cette différence. La seconde nomme la variable Contenu / bouton / envoyer : « Le texte de cette variable finit par une espace dans le mode Clair. Vous avez choisi des textes sans espace au début ni à la fin. », le geste « Retirez l’espace dans la fenêtre Variables ou cliquez sur « Garder cette espace » si elle est voulue » et le bouton Garder cette espace, sous « Voir la variable » en tête. Aucune pastille de collection ni de rôle, aucun bouton Ignorer, aucune case.',
+    regarder: 'Textes compte deux cartes à vérifier. La première nomme Tablette / Titre / Grand : « La graisse de ce style est Regular. Les autres styles nommés Titre/Grand ont la graisse Bold. », le geste « Changez la graisse du style dans Figma. Pour conserver cette différence, cliquez sur « Garder cette différence ». » et le seul bouton Garder cette différence. La seconde nomme la variable Contenu / bouton / envoyer : « Le texte de cette variable finit par une espace dans le mode Clair. », le geste « Retirez l’espace dans la fenêtre Variables ou cliquez sur « Garder cette espace » si elle est voulue » et le bouton Garder cette espace, sous « Voir la variable » en tête. Aucune pastille de collection ni de rôle, aucun bouton Ignorer, aucune case.',
     existe: true, atteinte: ouvrirDesJeux(),
   },
   {
     id: 't-regle-d-alias-plusieurs-candidates', titre: 'Règle d’alias cochée, deux variables de même valeur', quand: 'lien/visite garde la valeur de bleu/500 dans clair et sombre, et azur/500 a la même valeur dans Couleurs.',
-    regarder: 'Alias compte une carte question sur Mode/lien/visite, à tête de question : « Cette couleur a une valeur saisie directement dans les modes clair et sombre. Vous avez choisi que chaque couleur de Mode soit un alias d’une variable de Couleurs. Plusieurs variables de Couleurs ont cette valeur. », le geste « Choisissez la variable de Couleurs que cette couleur doit viser » et deux réponses, Viser Couleurs/azur/500 et Viser Couleurs/bleu/500, sans aucune cochée. Choisir est grisé tant qu’aucune réponse n’est choisie. Aucun bouton Ignorer, aucune case.',
+    regarder: 'Alias compte une question, « 2 variables ont la couleur de visite », avec « Choisissez la variable à relier. La couleur reste identique. » et deux réponses, azur/500 et bleu/500, sans aucune cochée. Valider est grisé tant qu’aucune réponse n’est choisie.',
     existe: true, atteinte: ouvrirUneRegle(avecDeuxBleus),
   },
   {
     id: 't-dossier-hors-regle', titre: 'Dossier sans aucun alias, à trancher', quand: 'La règle Mise en page vers Tailles est cochée ; les 24 variables du dossier texte n’ont aucun alias vers Tailles, 150 des 162 autres en ont un.',
-    regarder: 'Alias compte une carte question, à tête de question, sur Mise en page/texte : « Les 24 variables du dossier `texte` n’ont aucun alias vers `Tailles`. Dans les autres dossiers, 150 variables sur 162 en ont un. », deux réponses, C’est voulu, ne pas les signaler et Signaler les 24 variables, sans aucune cochée, puis le geste « Choisissez une réponse » et le seul bouton Choisir. Les douze autres variables sans alias ont leurs cartes à part.',
+    regarder: 'Alias compte une question, « Le dossier texte n’est pas lié à Tailles », avec deux réponses, Ne plus signaler ce dossier et Contrôler les 24 variables, sans aucune cochée, et Valider grisé. Les douze autres variables sans lien ont leur carte à part.',
     existe: true, atteinte: ouvrirUnDossierHorsRegle(),
   },
   {
@@ -314,13 +330,18 @@ const ETATS = [
   },
   {
     id: 't-regle-d-alias-sans-correction', titre: 'Règle d’alias cochée, valeur sans variable de même valeur', quand: 'lien/visite garde une couleur qu’aucune variable de Couleurs n’a.',
-    regarder: 'La carte d’Alias dit la même phrase et le même geste, sans encart ni case : Figma seul peut donner l’alias.',
+    regarder: 'La carte est À corriger : « 1 couleur absente de Couleurs », avec Garder la valeur et Choisir une variable.',
     existe: true, atteinte: ouvrirUneRegle(sansBleu),
   },
   {
     id: 't-style-sans-candidat', titre: 'Styles, champ sans variable de même valeur', quand: 'Seul l’espacement des lettres du titre reste en dur.',
-    regarder: 'L’encart Espacement des lettres, 0,7 px en dur dit Aucune variable de même valeur. Aucune case ni action de liaison ne paraît.',
+    regarder: 'La carte dit « Aucune variable n’a cette valeur. UCM Exporter peut publier ce style ainsi. », liste la seule valeur 0,7 px et offre Garder la valeur.',
     existe: true, atteinte: ouvrir([{ ...titre, liees: [...titre.liees, 'fontSize', 'lineHeight'] }], 'libre'),
+  },
+  {
+    id: 't-styles-par-ecran', titre: 'Styles, une question pour les styles rangés par écran', quand: 'Deux noms de style existent dans Bureau et Tablette, et des variables ont leurs tailles dans les modes de même nom.',
+    regarder: 'Textes compte une seule question, « Les tailles de 2 styles sont écrites sans variable », sans réponse choisie. Les lignes montrent les valeurs qui changent dans un cadre sans mode. Ombres liste les quatre couleurs sans variable, une ligne par style.',
+    existe: true, atteinte: ouvrirParEcran(),
   },
   {
     id: 't-style-lie-perime', titre: 'Styles, champs liés à des variables absentes du fichier', quand: 'Trois champs de Bureau/Titre/Grand lient des variables de l’ancienne library ; le fichier porte deux variables de même nom lu, en minuscules.',

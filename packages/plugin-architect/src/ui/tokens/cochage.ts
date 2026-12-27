@@ -62,6 +62,8 @@ export interface SourceDeStructure {
   /** Le nombre de lignes de correction, cochées ou non. */
   lignes(): number;
   toutCocher(): void;
+  /** Vrai quand aucune correction cochée ne change une valeur ; absent, jamais. */
+  sansEffet?(): boolean;
   /** Envoie les corrections ; le pied reste occupé jusqu'à `structureRevenue`. */
   ecrire(ids: readonly string[]): void;
   /** Demande une nouvelle lecture de la structure, sans rien écrire. */
@@ -112,13 +114,17 @@ function enGras(texte: string): HTMLElement {
 
 /**
  * Ce que le pied dit des cases cochées. Une seule sorte de case garde la phrase de son domaine ; les deux ensemble disent l'ordre
- * des écritures. Un filtre qui charge ses noms ne laisse rien dire de plus : le compte n'est pas connu.
+ * des écritures. Des corrections qui ne changent aucune valeur (`sansEffet`) le disent. Un filtre qui charge ses noms ne laisse rien dire de plus : le compte n'est pas connu.
  */
-export function resumeDuPied(noms: CompteDesRenommages, corrections: number): (string | HTMLElement)[] {
+export function resumeDuPied(noms: CompteDesRenommages, corrections: number, sansEffet = false): (string | HTMLElement)[] {
   if (noms.etat === 'chargement') return [TEXTES_DES_NOMS.chargementDesNoms];
   const nombreDeNoms = noms.etat === 'pret' ? noms.variables + noms.collections : 0;
   if (nombreDeNoms === 0 && corrections === 0) return [noms.etat === 'regles-futures' ? TEXTES_DES_NOMS.reglesFutures : TEXTES.correctionsDuComposant.aucuneCochee];
   if (noms.etat !== 'pret' || nombreDeNoms === 0) {
+    if (sansEffet) {
+      const cochees = TEXTES.correctionsSansEffet(corrections);
+      return [enGras(cochees.nombre), cochees.fin];
+    }
     const ecrit = TEXTES.appliquerEcrit(corrections);
     return [ecrit.debut, enGras(ecrit.nombre), ecrit.fin];
   }
@@ -156,7 +162,7 @@ export function monterLePied({ hote, renommages, structure, analyseEnCours = () 
     const corrections = structure.idsCoches().length;
     const nombreDeNoms = noms.etat === 'pret' ? noms.variables + noms.collections : 0;
     element.hidden = renommages.groupes() === 0 && structure.lignes() === 0;
-    resume.replaceChildren(...resumeDuPied(noms, corrections));
+    resume.replaceChildren(...resumeDuPied(noms, corrections, structure.sansEffet?.() ?? false));
     const analyse = analyseEnCours();
     toutCocher.disabled = enCours || analyse;
     appliquer.disabled = enCours || analyse || renommages.occupe() || noms.etat === 'chargement' || nombreDeNoms + corrections === 0;

@@ -5,11 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { SIGNES, TYPES_D_ALERTE, erreursDeCarte, objetsRepetes } from '@ucm-kit/core/referentiel';
+import { SIGNES, TYPES_D_ALERTE, erreursDeCarte, erreursDeCarteDeComposant, objetsRepetes } from '@ucm-kit/core/referentiel';
 // L'import de type met la source de la planche sous le contrôle de `npm run typecheck`.
 import type { montrerLaPlanche } from '../galerie/planche/contenu';
 import type { montrerLesCartes } from '../galerie/planche/cartes';
-import { ARCHETYPES, BASCULES, EPREUVES, ETATS, TETES } from '../galerie/planche/archetypes';
+import { ARCHETYPES, BASCULES, COMPOSANT, ENRICHIES, EPREUVES, ETATS, TETES } from '../galerie/planche/archetypes';
 
 const { construirePlanche } = require('../galerie/planche.cjs') as { construirePlanche: (racine: string) => void };
 
@@ -61,5 +61,13 @@ test('la galerie des cartes montre A1 à A18, les têtes, les états et les épr
   for (const { id, carte } of toutes) {
     assert.deepEqual(erreursDeCarte(carte), [], id);
     assert.deepEqual(objetsRepetes(carte).map((mention) => mention.segments.map((segment) => segment.texte).join(' ')), [], `${id} : un objet paraît une fois par carte`);
+  }
+});
+
+test('les cartes enrichies et la carte de composant de la galerie sont valides, sans objet cité deux fois', () => {
+  assert.deepEqual(erreursDeCarteDeComposant(COMPOSANT), []);
+  for (const carte of [...ENRICHIES.map((c) => c.carte), ...COMPOSANT.points.map((p) => p.carte)]) {
+    assert.deepEqual(erreursDeCarte(carte), [], carte.id);
+    assert.deepEqual(objetsRepetes(carte).map((mention) => mention.segments.map((segment) => segment.texte).join(' ')), [], carte.id);
   }
 });

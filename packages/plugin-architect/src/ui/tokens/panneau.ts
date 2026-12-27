@@ -44,7 +44,7 @@ export type CategorieDeStructure = Exclude<IdDeCategorie, 'noms'>;
  * Ce que le domaine structure rend à la lecture : les constats et corrections reçus, et les noms qui les écrivent. `partielle` est vrai
  * quand la lecture n'a pas abouti : une catégorie sans carte n'a pas été lue, elle ne se dit pas tenue.
  */
-export type StructureLue = Pick<DonneesDesCategories, 'constats' | 'corrections' | 'noms' | 'horsUcm'> & { readonly partielle?: boolean };
+export type StructureLue = Pick<DonneesDesCategories, 'constats' | 'corrections' | 'noms' | 'horsUcm' | 'dossiersDeComposants'> & { readonly partielle?: boolean };
 
 /** Les trois conteneurs que Nomenclature remplit : le panneau les attache dans la section Noms. */
 export interface HotesDeNomenclature {
@@ -99,6 +99,8 @@ export interface PanneauDesTokens {
    * Questions. L'élément dure autant que le panneau ; son module le masque quand la section n'a aucune case.
    */
   poserLesGestes(id: IdDeCategorie, gestes: HTMLElement | null): void;
+  /** La règle du fichier que suit une section : le panneau la pose sous sa bande, avant ses gestes. */
+  poserLaRegle(id: IdDeCategorie, regle: HTMLElement | null): void;
   /** Donne aux cartes des noms publiés, que le panneau dessine lui-même, leur bouton vers le tableau des variables. */
   lierLeTableau(tableau: AccesAuTableau): void;
   /** Le conteneur des constats ignorés, en fin de liste sous « Tout ». */
@@ -208,6 +210,7 @@ export function monterLePanneauDesTokens({ racine, nomenclature, auChangement }:
   };
 
   const gestes = new Map<IdDeCategorie, HTMLElement>();
+  const regles = new Map<IdDeCategorie, HTMLElement>();
   let tableau: AccesAuTableau | null = null;
   /** Les boutons des noms publiés du dessin courant. */
   let publies: BasculeDeCarte[] = [];
@@ -332,6 +335,8 @@ export function monterLePanneauDesTokens({ racine, nomenclature, auChangement }:
       ouverte: ouverte || seule,
     }, (suite) => basculer(vue.id, suite)));
     if (ouverte || seule) {
+      const regle = regles.get(vue.id);
+      if (regle) section.append(regle);
       const gestesDeLaSection = seulementLesQuestions ? undefined : gestes.get(vue.id);
       if (gestesDeLaSection) section.append(gestesDeLaSection);
       section.append(...(vue.id === 'noms' ? corpsDeNoms(seulementLesQuestions) : [hote(vue.id)]));
@@ -418,6 +423,10 @@ export function monterLePanneauDesTokens({ racine, nomenclature, auChangement }:
       if (element === null) gestes.delete(id);
       else gestes.set(id, element);
     },
+    poserLaRegle(id, regle) {
+      if (regle === null) regles.delete(id);
+      else regles.set(id, regle);
+    },
     lierLeTableau(acces) {
       tableau = acces;
       acces.lien.surChangement(() => {
@@ -499,7 +508,7 @@ export function monterLePanneauDesTokens({ racine, nomenclature, auChangement }:
     },
     poserLaStructure(suivante) {
       if (suivante === null && structure === null) return;
-      if (suivante && structure && suivante.constats === structure.constats && suivante.corrections === structure.corrections && suivante.noms === structure.noms && suivante.partielle === structure.partielle && suivante.horsUcm === structure.horsUcm) return;
+      if (suivante && structure && suivante.constats === structure.constats && suivante.corrections === structure.corrections && suivante.noms === structure.noms && suivante.partielle === structure.partielle && suivante.horsUcm === structure.horsUcm && suivante.dossiersDeComposants === structure.dossiersDeComposants) return;
       structure = suivante;
       recalculer();
       rendre();

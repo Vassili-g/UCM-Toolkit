@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { atteintLeSeuil, contraste, ecrireContraste } from '../src/emplois/contraste.js';
 import { SEUILS_PAR_USAGE } from '../src/referentiel/contraste.js';
-import { controlerLesPairesDeGroupes, lireLesContrastes, signalerLesContrastes, type CatalogueDeReference, type ChoixDePaire, type ValeurDeMode, type VariableDuCatalogue } from '../src/controles/index.js';
+import { controlerLesPairesDeGroupes, lireLesContrastes, poserLesEffetsDAlias, type CatalogueDeReference, type ChoixDePaire, type ValeurDeMode, type VariableDuCatalogue } from '../src/controles/index.js';
 
 const rgb = (r: number, g: number, b: number) => ({ r: r / 255, g: g / 255, b: b / 255, a: 1 });
 const BLEU = rgb(38, 113, 229);
@@ -33,8 +33,8 @@ function fichier(craieDuJour: unknown): CatalogueDeReference {
 
 function lignes(cat: CatalogueDeReference) {
   const constats = controlerLesPairesDeGroupes(cat, [paire]).filter(({ faits }) => faits.genre === 'alias-entre-groupes');
-  signalerLesContrastes(cat, constats);
-  return { nombre: constats.length, lignes: constats.flatMap((constat) => Object.values(lireLesContrastes(constat))) };
+  poserLesEffetsDAlias(cat, constats);
+  return { nombre: constats.length, lignes: constats.flatMap(lireLesContrastes) };
 }
 
 test('la paire bleu sur brun atteint le seuil AA du texte selon la règle du kit', () => {
@@ -48,11 +48,11 @@ test('le témoin blanc sur brun marque la ligne', () => {
   const { nombre, lignes: vues } = lignes(fichier(BLANC));
   assert.equal(nombre, 1);
   assert.equal(vues.length, 1);
-  assert.equal(vues[0].cle, 'Teinte/nuit/bouton/fond');
+  assert.deepEqual([vues[0].encre, vues[0].fond], ['Teinte/nuit/bouton/texte', 'Teinte/nuit/bouton/fond']);
 });
 
 test('une paire affichée 4,50 avant et 1 après marque la ligne comme une paire à 4,5 exact', () => {
   const { nombre, lignes: vues } = lignes(fichier(BLEU));
   assert.equal(nombre, 1);
-  assert.deepEqual(vues, [{ cle: 'Teinte/nuit/bouton/fond', avant: 4.5, apres: 1, mode: 'm' }]);
+  assert.deepEqual(vues[0].lignes.map(({ mode, etat, avant, apres }) => [mode, etat, avant.contraste, apres.contraste]), [['m', 'perte', 4.5, 1]]);
 });

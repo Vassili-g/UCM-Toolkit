@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  CANDIDATES_LISTEES_AU_PLUS, controlerLesAliasAttendus, controlerLesModesCroises, controlerLesPairesDeGroupes, lireLesContrastes, regrouperLesCartesDAlias, signalerLesContrastes,
+  CANDIDATES_LISTEES_AU_PLUS, controlerLesAliasAttendus, controlerLesModesCroises, controlerLesPairesDeGroupes, lireLesContrastes, poserLesEffetsDAlias, rangerLesAlias,
   type CatalogueDeReference, type ChoixDePaire, type Constat, type RegleDAlias, type ValeurDeMode, type VariableDuCatalogue,
 } from '../src/controles/index.js';
 
@@ -63,19 +63,21 @@ function fichierDeContraste(fondAussi: boolean): CatalogueDeReference {
 }
 const aliasEntreGroupes = (fichier: CatalogueDeReference) => controlerLesPairesDeGroupes(fichier, [paire]).filter(({ faits }) => faits.genre === 'alias-entre-groupes');
 
-test('une correction qui fait tomber une paire de 4,5 ou plus sous 3 porte la pire paire', () => {
+test('une correction qui fait tomber une paire de 4,5 ou plus sous 3 porte la paire et ses couleurs', () => {
   const fichier = fichierDeContraste(false);
   const [constat] = aliasEntreGroupes(fichier);
-  signalerLesContrastes(fichier, [constat]);
-  assert.deepEqual(lireLesContrastes(constat), { [constat.corrections![0].id]: { cle: 'Teinte/nuit/bouton/fond', avant: 21, apres: 1, mode: 'm' } });
+  poserLesEffetsDAlias(fichier, [constat]);
+  assert.deepEqual(lireLesContrastes(constat), [{ encre: 'Teinte/nuit/bouton/texte', fond: 'Teinte/nuit/bouton/fond', lignes: [
+    { mode: 'm', etat: 'perte', avant: { encre: '#FFFFFF', fond: '#000000', contraste: 21 }, apres: { encre: '#000000', fond: '#000000', contraste: 1 } },
+  ] }]);
 });
 
-test('les corrections d’une même carte s’appliquent ensemble avant de comparer', () => {
+test('les corrections d’un même défaut s’appliquent ensemble avant de comparer', () => {
   const fichier = fichierDeContraste(true);
   const constats = aliasEntreGroupes(fichier);
   assert.equal(constats.length, 2);
-  signalerLesContrastes(fichier, constats);
-  assert.deepEqual(constats.map(lireLesContrastes), [{}, {}]);
+  poserLesEffetsDAlias(fichier, constats);
+  assert.deepEqual(constats.map(lireLesContrastes), [[], []]);
 });
 
 // ---------- 9.3 ----------
@@ -201,7 +203,7 @@ test('une question sans indice liste ses candidates jusqu’à 12, puis dit seul
 
 const constatDeCarte = (id: string, faits: Constat['faits'], plus: Partial<Constat> = {}): Constat =>
   ({ id, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [], faits, ...plus });
-const reunis = (constats: Constat[]) => [...new Set(regrouperLesCartesDAlias(constats).values())].map((membres) => membres.map(({ id }) => id));
+const reunis = (constats: Constat[]) => rangerLesAlias(constats).map(({ defauts: [{ constats: membres }] }) => membres.map(({ id }) => id));
 
 test('les alias entre groupes se réunissent par composant', () => {
   const entre = (chemin: string) => constatDeCarte(chemin, { genre: 'alias-entre-groupes', collection: 'Teinte', groupeA: 'jour', groupeB: 'nuit', variable: `Teinte/nuit/${chemin}`, exception: `alias:${chemin}` });
@@ -211,7 +213,7 @@ test('les alias entre groupes se réunissent par composant', () => {
 
 test('les alias d’un dossier que seuls les modes ou la case séparent font une carte ; une question garde la sienne', () => {
   const attendu = (id: string, nom: string, modes: string, plus: Partial<Constat> = {}) =>
-    constatDeCarte(id, { genre: 'alias-attendu', collection: 'Ambiance', sorte: 'couleur', cibles: 'Teintes', variable: nom, modes, renduIdentique: 'non' }, plus);
+    constatDeCarte(id, { genre: 'alias-attendu', collection: 'Ambiance', sorte: 'couleur', cibles: 'Teintes', variable: nom, modes, renduIdentique: 'oui' }, plus);
   const question = { question: { id: 'q', candidats: [] } };
   assert.deepEqual(reunis([attendu('a', 'gris/1', 'Jour'), attendu('b', 'gris/2', 'Jour, Nuit'), attendu('c', 'gris/3', 'Jour', question), attendu('d', 'bleu/1', 'Soir')]),
     [['c'], ['a', 'b'], ['d']]);
@@ -231,9 +233,23 @@ test('une opacité aliasée vers 100 % se compare comme une opacité écrite à 
         ? variable('Teinte', entree.nom, { m: { alias: 'Teinte/jour/ton/craie', opacite } as ValeurDeMode }, 'COLOR') : entree),
     ]);
     const constats = aliasEntreGroupes(avecOpacite);
-    signalerLesContrastes(avecOpacite, constats);
-    return constats.flatMap((constat) => Object.values(lireLesContrastes(constat)));
+    poserLesEffetsDAlias(avecOpacite, constats);
+    return constats.flatMap(lireLesContrastes);
   };
-  assert.deepEqual(contrastes({ fraction: 1 }), [{ cle: 'Teinte/nuit/bouton/fond', avant: 21, apres: 1, mode: 'm' }]);
+  assert.deepEqual(contrastes({ fraction: 1 }).flatMap(({ lignes }) => lignes.map(({ etat, avant, apres }) => [etat, avant.contraste, apres.contraste])), [['perte', 21, 1]]);
   assert.deepEqual(contrastes({ alias: 'Opa/plein' }), contrastes({ fraction: 1 }));
+});
+
+// ---------- 11 : ce qu'une carte dit d'un alias vers l'autre mode ----------
+
+test('un mode croisé dit le dossier cité, le dossier attendu et la collection citée', () => {
+  const nuances = Array.from({ length: 12 }, (_, rang) => String(rang + 1));
+  const fichier = catalogue([collection('Ambiance', ['Jour', 'Nuit']), collection('Teinte')], [
+    ...['jour', 'nuit'].flatMap((cote) => nuances.map((n) => variable('Teinte', `${cote}/ton/${n}`, { m: valeur(4) }))),
+    ...nuances.map((n) => variable('Ambiance', `fond/${n}`, { Jour: alias(`Teinte/jour/ton/${n}`), Nuit: alias(`Teinte/nuit/ton/${n}`) })),
+    variable('Ambiance', 'lien/fond', { Jour: alias('Teinte/jour/ton/1'), Nuit: alias('Teinte/jour/ton/1') }),
+  ]);
+  const [{ faits }, ...autres] = controlerLesModesCroises(fichier);
+  assert.equal(autres.length, 0);
+  assert.deepEqual([faits.modes, faits.cibles, faits.dossiersAttendus], ['Nuit', 'Teinte', 'nuit']);
 });

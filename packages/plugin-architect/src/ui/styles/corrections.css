@@ -38,6 +38,13 @@
   gap: var(--espace-serre);
 }
 
+/* La règle du fichier que suit une section, en gris sous sa bande. */
+.section-regle {
+  margin: 0;
+  font-size: 11px;
+  color: var(--texte-second);
+}
+
 .corrections-resume b {
   color: var(--texte);
   font-weight: 600;

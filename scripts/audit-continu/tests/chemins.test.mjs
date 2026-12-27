@@ -31,7 +31,7 @@ test('chaque lentille a sa définition, et chaque unité réservée existe dans 
   const definitions = JSON.parse(await readFile(new URL('../prompts/lentilles.json', import.meta.url), 'utf8'));
   assert.deepEqual([...new Set([...LENTILLES, ...LENTILLES_APPROFONDIES])].sort(), Object.keys(definitions).sort());
   const avec = l => UNITES.filter(u => lentillesDe(u.id).includes(l)).length;
-  assert.deepEqual([avec('securite'), avec('anciens-fichiers'), avec('parcours')], [6, 19, 18]);
+  assert.deepEqual([avec('securite'), avec('anciens-fichiers'), avec('parcours')], [6, 19, 19]);
 });
 
 test('un reglages.json absent donne des réglages vides, un reglages.json illisible se dit', () => {

@@ -1,49 +1,72 @@
 /**
- * Ce qu'une correction d'alias de couleur fait perdre de contraste (P58, 9.2). Pour chaque correction qui change le rendu, la variable se
- * compare aux autres couleurs opaques de son dossier, dans chaque mode, avec les valeurs d'aujourd'hui puis avec toutes les corrections de la
- * même carte (`cartesDAlias.ts`). Une paire à 4,5 ou plus avant et à moins de 3 après marque la ligne : elle arrive décochée et « Tout
- * cocher » la laisse décochée.
+ * Ce qu'une correction d'alias change à l'écran (P58, 9.2 et étape 11). Une correction qui change le rendu est une question
+ * (`cartesDAlias.ts`) : ce fichier lui donne les valeurs de chaque mode, avant et après, et les contrastes qu'elle fait gagner ou perdre.
  *
- * Le fait `contrastes` du constat est le JSON `{ <identifiant de la correction>: LigneMoinsLisible }`, avec la pire paire de la ligne.
+ * Les contrastes comparent les couleurs opaques d'un même dossier, dans chaque combinaison de modes, avec les corrections du défaut
+ * appliquées ensemble. Le kit ne sait pas quelles couleurs vos maquettes posent l'une sur l'autre : il garde une paire quand elle atteint
+ * 4,5 dans la majorité des modes, avant ou après. Les scopes de Figma l'écartent quand ils disent qu'aucune des deux n'est un texte sur un fond.
+ *
+ * Quand une paire devient illisible, le kit cherche les corrections à retirer pour qu'aucune ne le devienne : c'est la réponse partielle.
+ *
+ * Quatre faits portent ces résultats, en JSON pour les deux premiers : `rendus` (par correction), `contrastes` (sur le premier constat
+ * du défaut) et `partielle` (`relier` ou `garder`, sur chaque constat d'un défaut qui a une réponse partielle) et `apercu` (la valeur d'aujourd'hui de chaque variable).
  */
 import { atteintLeSeuil, contraste, contrasteTronque } from '../emplois/contraste.js';
 import { SEUILS_PAR_USAGE } from '../referentiel/contraste.js';
-import { PROFONDEUR_D_ALIAS, versOctet, versRgb8 } from '../emplois/couleur.js';
+import { PROFONDEUR_D_ALIAS, hexaDeFigma, versOctet, versRgb8 } from '../emplois/couleur.js';
 import { collectionParCle, fractionDeLOpacite, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type ValeurDeMode, type VariableDuCatalogue } from './catalogue.js';
-import { regrouperLesCartesDAlias } from './cartesDAlias.js';
-import type { Constat, Correction } from './constat.js';
+import { rangerLesAlias } from './cartesDAlias.js';
+import type { Constat } from './constat.js';
+import type { DossierDeComposants } from './dossiersDeComposants.js';
 import { modeDuDossier } from './modeDuDossier.js';
-import { memeRenduDAlias } from './pairesDeGroupes.js';
+import { porteeCompatible } from './portees.js';
 import { lireUneCouleur, type CouleurDeStyle } from './styles.js';
 
-/** Une paire sous ce contraste après la correction, alors qu'elle atteignait `CONTRASTE_LISIBLE` avant, marque la ligne. */
+/** Une paire sous ce contraste après la correction, alors qu'elle atteignait `CONTRASTE_LISIBLE` avant, est une perte ; l'inverse est un gain. */
 export const CONTRASTE_PERDU = SEUILS_PAR_USAGE.nonTexte;
 export const CONTRASTE_LISIBLE = SEUILS_PAR_USAGE.texte;
 
-export interface LigneMoinsLisible {
-  /** La clé de l'autre variable de la pire paire. */
-  readonly cle: string;
-  readonly avant: number;
-  readonly apres: number;
-  /** Le mode de la paire ; les modes d'une autre collection qui changent son rendu le suivent. */
+/** La valeur d'une variable dans un mode, avant et après : une couleur en `#RRGGBB`, ou un texte. */
+export interface RenduDeMode { readonly mode: string; readonly avant: string; readonly apres: string }
+
+/** Les deux couleurs d'une paire dans un mode, et leur contraste tronqué à une décimale. */
+export interface PaireVue { readonly encre: string; readonly fond: string; readonly contraste: number }
+
+export interface LigneDeContraste {
   readonly mode: string;
+  /** `perte` : la correction rend la paire illisible. `gain` : elle la rend lisible. `illisible` : elle l'était et le reste. */
+  readonly etat: 'perte' | 'gain' | 'illisible';
+  readonly avant: PaireVue;
+  readonly apres: PaireVue;
+  /** Avec la réponse partielle ; absent quand le défaut n'en a pas. */
+  readonly partielle?: PaireVue;
 }
 
-const GENRES: readonly unknown[] = ['alias-attendu', 'alias-entre-groupes', 'mode-croise'];
-
-/** Les lignes moins lisibles que le fait `contrastes` porte, par identifiant de correction. */
-export function lireLesContrastes(constat: Constat): Readonly<Record<string, LigneMoinsLisible>> {
-  return typeof constat.faits.contrastes === 'string' ? JSON.parse(constat.faits.contrastes) as Record<string, LigneMoinsLisible> : {};
+export interface PaireComparee {
+  /** Les clés des deux variables. */
+  readonly encre: string;
+  readonly fond: string;
+  /** Vrai quand les scopes de Figma disent laquelle est le texte et laquelle est le fond. */
+  readonly sensConnu?: true;
+  readonly lignes: readonly LigneDeContraste[];
 }
+
+const lireLeFait = <T>(constat: Constat, cle: string, vide: T): T => (typeof constat.faits[cle] === 'string' ? JSON.parse(constat.faits[cle] as string) as T : vide);
+
+/** Les valeurs qui changent, par identifiant de correction. */
+export const lireLesRendus = (constat: Constat): Readonly<Record<string, readonly RenduDeMode[]>> => lireLeFait(constat, 'rendus', {});
+/** Les paires dont la lisibilité change, que porte le premier constat du défaut. */
+export const lireLesContrastes = (constat: Constat): readonly PaireComparee[] => lireLeFait(constat, 'contrastes', []);
 
 /** Les modes de chaque collection qu'une résolution lit ; une collection absente de la table n'a qu'un mode. */
 type Contexte = ReadonlyMap<string, string>;
-/** Les cibles que les corrections d'une carte écrivent, par `variable\nmode`. */
+/** Les cibles que les corrections écrivent, par `variable\nmode`. */
 type Ecrites = ReadonlyMap<string, string>;
 
 const cleDeLigne = (variable: string, mode: string): string => `${variable}\n${mode}`;
 
-function couleurResolue(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, contexte: Contexte, ecrites: Ecrites, profondeur = 0): CouleurDeStyle | undefined {
+/** La valeur au bout des alias, avec les opacités traversées. */
+function valeurResolue(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, contexte: Contexte, ecrites: Ecrites, profondeur = 0): { valeur: unknown; opacite: number } | undefined {
   if (profondeur > PROFONDEUR_D_ALIAS) return undefined;
   const collection = collectionParCle(catalogue, variable.collection);
   const mode = contexte.get(variable.collection) ?? collection?.modeParDefaut ?? collection?.modes[0]?.id;
@@ -55,10 +78,24 @@ function couleurResolue(catalogue: CatalogueDeReference, variable: VariableDuCat
   if (!entree) return undefined;
   const opacite = entree.opacite === undefined ? 1 : fractionDeLOpacite(catalogue, entree.opacite, (autre) => contexte.get(autre.cle) ?? autre.modeParDefaut) ?? undefined;
   if (opacite === undefined) return undefined;
-  if ('valeur' in entree) return lireUneCouleur(entree.valeur, opacite);
+  if ('valeur' in entree) return { valeur: entree.valeur, opacite };
   const cible = variableParCle(catalogue, entree.alias);
-  const couleur = cible && couleurResolue(catalogue, cible, contexte, ecrites, profondeur + 1);
-  return couleur && { ...couleur, a: (couleur.a ?? 1) * opacite };
+  const bout = cible && valeurResolue(catalogue, cible, contexte, ecrites, profondeur + 1);
+  return bout && { valeur: bout.valeur, opacite: bout.opacite * opacite };
+}
+
+function couleurResolue(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, contexte: Contexte, ecrites: Ecrites): CouleurDeStyle | undefined {
+  const bout = valeurResolue(catalogue, variable, contexte, ecrites);
+  return bout && lireUneCouleur(bout.valeur, bout.opacite);
+}
+
+function valeurEcrite(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, contexte: Contexte, ecrites: Ecrites): string | undefined {
+  if (variable.type === 'COLOR') {
+    const couleur = couleurResolue(catalogue, variable, contexte, ecrites);
+    return couleur && hexaDeFigma(couleur, { alpha: true });
+  }
+  const bout = valeurResolue(catalogue, variable, contexte, ecrites);
+  return bout === undefined || bout.valeur === null || typeof bout.valeur === 'object' ? undefined : String(bout.valeur);
 }
 
 const opaque = (couleur: CouleurDeStyle | undefined): couleur is CouleurDeStyle => couleur !== undefined && versOctet(couleur.a ?? 1) === 255;
@@ -97,62 +134,195 @@ function contextesDuMode(collection: CollectionDuCatalogue, mode: { id: string; 
 
 const dossierDe = (variable: VariableDuCatalogue): string => variable.nom.split('/').slice(0, -1).join('/');
 
-/** La pire paire de la ligne ; `undefined` quand aucune paire lisible avant ne passe sous le seuil. */
-function pirePaire(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, mode: string, voisines: readonly VariableDuCatalogue[], ecrites: Ecrites): LigneMoinsLisible | undefined {
-  const collection = collectionParCle(catalogue, variable.collection);
-  const lu = collection?.modes.find(({ id }) => id === mode);
-  if (!collection || !lu) return undefined;
-  const autres = collectionsAtteintes(catalogue, [variable, ...voisines], ecrites);
-  let pire: (LigneMoinsLisible & { exact: number }) | undefined;
-  for (const { contexte, etiquette } of contextesDuMode(collection, lu, autres)) {
-    const avant = couleurResolue(catalogue, variable, contexte, new Map());
-    const apres = couleurResolue(catalogue, variable, contexte, ecrites);
-    if (!opaque(avant) || !opaque(apres)) continue;
-    for (const voisine of voisines) {
-      const autreAvant = couleurResolue(catalogue, voisine, contexte, new Map());
-      const autreApres = couleurResolue(catalogue, voisine, contexte, ecrites);
-      if (!opaque(autreAvant) || !opaque(autreApres)) continue;
-      const lisible = contraste(versRgb8(avant), versRgb8(autreAvant));
-      const perdu = contraste(versRgb8(apres), versRgb8(autreApres));
-      if (atteintLeSeuil(lisible, CONTRASTE_LISIBLE) && !atteintLeSeuil(perdu, CONTRASTE_PERDU) && (!pire || perdu < pire.exact)) {
-        pire = { cle: voisine.cle, avant: contrasteTronque(lisible, 1), apres: contrasteTronque(perdu, 1), mode: etiquette, exact: perdu };
-      }
-    }
-  }
-  if (!pire) return undefined;
-  const { exact: _exact, ...ligne } = pire;
-  return ligne;
+/** Ce que les scopes de Figma permettent à une paire : l'ordre donné, l'ordre inverse, les deux, ou aucun. Une variable sans scope réglé convient partout. */
+function sensDeLaPaire(a: VariableDuCatalogue, b: VariableDuCatalogue): 'direct' | 'inverse' | 'inconnu' | null {
+  const admet = ({ scopes }: VariableDuCatalogue, ...attendues: string[]): boolean => !scopes?.length || attendues.some((attendue) => porteeCompatible(scopes, attendue));
+  const sur = (encre: VariableDuCatalogue, fond: VariableDuCatalogue): boolean => admet(encre, 'TEXT_FILL') && admet(fond, 'FRAME_FILL', 'SHAPE_FILL');
+  const [direct, inverse] = [sur(a, b), sur(b, a)];
+  if (!direct && !inverse) return null;
+  return direct && inverse ? 'inconnu' : direct ? 'direct' : 'inverse';
 }
 
-/** Pose le fait `contrastes` des constats d'alias dont une correction fait perdre un contraste. Les autres n'en portent aucun. */
-export function signalerLesContrastes(catalogue: CatalogueDeReference, constats: readonly Constat[]): void {
+interface PaireDeDossier {
+  readonly encre: VariableDuCatalogue;
+  readonly fond: VariableDuCatalogue;
+  readonly sensConnu: boolean;
+  /** Les combinaisons de modes que les corrections touchent. */
+  readonly contextes: readonly ContexteNomme[];
+  /** Toutes celles de la collection : elles disent si la paire est un texte sur son fond. */
+  readonly tous: readonly ContexteNomme[];
+}
+interface ContexteNomme { readonly contexte: Contexte; readonly etiquette: string }
+
+/** La résolution d'une couleur dans un contexte pour un même lot de corrections, gardée d'une paire à l'autre. */
+function lecteurDeCouleurs(catalogue: CatalogueDeReference, ecrites: Ecrites): (variable: VariableDuCatalogue, contexte: Contexte) => CouleurDeStyle | undefined {
+  const lues = new Map<Contexte, Map<string, CouleurDeStyle | undefined>>();
+  return (variable, contexte) => {
+    const duContexte = lues.get(contexte) ?? new Map<string, CouleurDeStyle | undefined>();
+    lues.set(contexte, duContexte);
+    if (!duContexte.has(variable.cle)) duContexte.set(variable.cle, couleurResolue(catalogue, variable, contexte, ecrites));
+    return duContexte.get(variable.cle);
+  };
+}
+type Lecteur = ReturnType<typeof lecteurDeCouleurs>;
+
+/** Le contraste exact d'une paire dans un contexte ; `undefined` quand une des couleurs manque ou laisse voir ce qu'elle couvre. */
+function contrasteDe(lire: Lecteur, { encre, fond }: PaireDeDossier, contexte: Contexte): { exact: number; vue: PaireVue } | undefined {
+  const [dessus, dessous] = [lire(encre, contexte), lire(fond, contexte)];
+  if (!opaque(dessus) || !opaque(dessous)) return undefined;
+  const exact = contraste(versRgb8(dessus), versRgb8(dessous));
+  return { exact, vue: { encre: hexaDeFigma(dessus), fond: hexaDeFigma(dessous), contraste: contrasteTronque(exact, 1) } };
+}
+
+const estLisible = (exact: number): boolean => atteintLeSeuil(exact, CONTRASTE_LISIBLE);
+const estIllisible = (exact: number): boolean => !atteintLeSeuil(exact, CONTRASTE_PERDU);
+
+/** Les pertes et les gains d'un lot de corrections, et le nombre de pertes où entre chaque variable. */
+function bilan(paires: readonly PaireDeDossier[], avant: Lecteur, apres: Lecteur): { pertes: number; gains: number; parVariable: Map<string, number> } {
+  let [pertes, gains] = [0, 0];
+  const parVariable = new Map<string, number>();
+  for (const paire of paires) for (const { contexte } of paire.contextes) {
+    const [a, b] = [contrasteDe(avant, paire, contexte), contrasteDe(apres, paire, contexte)];
+    if (!a || !b) continue;
+    if (estIllisible(a.exact) && estLisible(b.exact)) gains += 1;
+    if (!estLisible(a.exact) || !estIllisible(b.exact)) continue;
+    pertes += 1;
+    for (const { cle } of [paire.encre, paire.fond]) parVariable.set(cle, (parVariable.get(cle) ?? 0) + 1);
+  }
+  return { pertes, gains, parVariable };
+}
+
+/** Au-delà, la recherche d'une réponse partielle ne se fait pas : chaque retrait recalcule toutes les paires. */
+const VARIABLES_A_ESSAYER = 16;
+
+/**
+ * Les variables que la réponse partielle relie : le kit retire une à une celles qui laissent le moins de pertes, puis le plus de gains,
+ * jusqu'à ce qu'aucune paire ne devienne illisible. `null` sans perte, ou quand il ne reste rien à relier.
+ */
+function chercherLaReponsePartielle(paires: readonly PaireDeDossier[], reliees: readonly string[], avant: Lecteur, lecteurAvec: (cles: ReadonlySet<string>) => Lecteur): ReadonlySet<string> | null {
+  let retenues = new Set(reliees);
+  let etat = bilan(paires, avant, lecteurAvec(retenues));
+  if (etat.pertes === 0) return null;
+  while (etat.pertes > 0) {
+    const essais = [...retenues].filter((cle) => etat.parVariable.has(cle)).sort((a, b) => etat.parVariable.get(b)! - etat.parVariable.get(a)!).slice(0, VARIABLES_A_ESSAYER)
+      .map((cle) => { const reste = new Set([...retenues].filter((autre) => autre !== cle)); return { reste, etat: bilan(paires, avant, lecteurAvec(reste)) }; });
+    if (essais.length === 0) return null;
+    const meilleur = essais.reduce((a, b) => (b.etat.pertes < a.etat.pertes || (b.etat.pertes === a.etat.pertes && b.etat.gains > a.etat.gains) ? b : a));
+    ({ reste: retenues, etat } = meilleur);
+  }
+  return retenues.size === 0 ? null : retenues;
+}
+
+const EFFETS = ['rendus', 'contrastes', 'partielle', 'apercu'] as const;
+
+/** Pose `apercu` : la valeur que la variable a aujourd'hui dans le premier mode jugé, que les cartes montrent à côté de son nom. */
+function poserLApercu(catalogue: CatalogueDeReference, constat: Constat): void {
+  const variable = variableParCle(catalogue, String(constat.faits.cle));
+  const collection = variable && collectionParCle(catalogue, variable.collection);
+  if (!variable || !collection) return;
+  const juge = constat.corrections?.[0]?.cible.mode ?? String(constat.faits.idsDesModes ?? '').split('\n')[0];
+  const mode = collection.modes.find(({ id }) => id === juge) ?? collection.modes[0];
+  if (!mode) return;
+  const [{ contexte }] = contextesDuMode(collection, mode, collectionsAtteintes(catalogue, [variable], new Map()));
+  const valeur = valeurEcrite(catalogue, variable, contexte, new Map());
+  if (valeur !== undefined) constat.faits.apercu = valeur;
+}
+
+/** Pose les effets d'un défaut sur ses constats. */
+function poserLesEffetsDuDefaut(catalogue: CatalogueDeReference, constats: readonly Constat[], voisinesDe: (variable: VariableDuCatalogue) => readonly VariableDuCatalogue[]): void {
+  const liens = constats.flatMap((constat) => (constat.corrections ?? []).flatMap((correction) => {
+    const variable = variableParCle(catalogue, String(correction.cible.variable));
+    const { mode } = correction.cible;
+    const cible = correction.apres.cle;
+    return variable && mode !== undefined && cible !== undefined ? [{ constat, correction, variable, mode, cible }] : [];
+  }));
+  const ecritesPour = (cles?: ReadonlySet<string>): Ecrites => new Map(liens.flatMap(({ variable, mode, cible }) => (cles === undefined || cles.has(variable.cle) ? [[cleDeLigne(variable.cle, mode), cible] as const] : [])));
+  const ecrites = ecritesPour();
+  const rendus = new Map<Constat, Record<string, RenduDeMode[]>>();
+  // Les contextes d'un dossier de couleurs se lisent une fois pour toutes ses paires.
+  const dossiers = new Map<readonly VariableDuCatalogue[], Set<string>>();
+  for (const { constat, correction, variable, mode } of liens) {
+    const collection = collectionParCle(catalogue, variable.collection);
+    const lu = collection?.modes.find(({ id }) => id === mode);
+    if (!collection || !lu) continue;
+    const vus = contextesDuMode(collection, lu, collectionsAtteintes(catalogue, [variable], ecrites)).flatMap(({ contexte, etiquette }): RenduDeMode[] => {
+      const [avant, apres] = [valeurEcrite(catalogue, variable, contexte, new Map()), valeurEcrite(catalogue, variable, contexte, ecrites)];
+      return avant === undefined || apres === undefined ? [] : [{ mode: etiquette, avant, apres }];
+    });
+    const changes = vus.filter(({ avant, apres }) => avant !== apres);
+    if (vus.length > 0) rendus.set(constat, { ...rendus.get(constat), [correction.id]: changes.length > 0 ? changes : vus.slice(0, 1) });
+    if (variable.type === 'COLOR') { const voisines = voisinesDe(variable); dossiers.set(voisines, (dossiers.get(voisines) ?? new Set()).add(mode)); }
+  }
+  for (const [constat, lus] of rendus) constat.faits.rendus = JSON.stringify(lus);
+
+  const corrigees = new Set(liens.map(({ variable }) => variable.cle));
+  const paires: PaireDeDossier[] = [];
+  for (const [variables, modes] of dossiers) {
+    const collection = collectionParCle(catalogue, variables[0].collection)!;
+    const autres = collectionsAtteintes(catalogue, variables, ecrites);
+    const parMode = collection.modes.map((mode) => ({ touche: modes.has(mode.id), contextes: contextesDuMode(collection, mode, autres) }));
+    const tous = parMode.flatMap(({ contextes }) => contextes);
+    const touches = parMode.flatMap(({ touche, contextes }) => (touche ? contextes : []));
+    variables.forEach((a, rang) => {
+      for (const b of variables.slice(rang + 1)) {
+        if (!corrigees.has(a.cle) && !corrigees.has(b.cle)) continue;
+        const sens = sensDeLaPaire(a, b);
+        if (sens !== null) paires.push({ encre: sens === 'inverse' ? b : a, fond: sens === 'inverse' ? a : b, sensConnu: sens !== 'inconnu', contextes: touches, tous });
+      }
+    });
+  }
+  const avant = lecteurDeCouleurs(catalogue, new Map());
+  const apres = lecteurDeCouleurs(catalogue, ecrites);
+  // Deux textes, ou deux fonds, n'atteignent 4,5 que par hasard, dans peu de modes.
+  const lisibles = paires.filter((paire) => [avant, apres].some((lire) => {
+    const lus = paire.tous.flatMap(({ contexte }) => contrasteDe(lire, paire, contexte) ?? []);
+    return lus.filter(({ exact }) => estLisible(exact)).length * 2 > lus.length;
+  }));
+  const lecteurAvec = (cles: ReadonlySet<string>): Lecteur => lecteurDeCouleurs(catalogue, ecritesPour(cles));
+  const partielle = chercherLaReponsePartielle(lisibles, [...corrigees], avant, lecteurAvec);
+  const enPartie = partielle && lecteurAvec(partielle);
+  // Sans scope, le fond d'une paire est la variable que le plus de couleurs du dossier rendent lisible.
+  const partenaires = new Map<string, number>();
+  for (const { encre, fond } of lisibles) for (const { cle } of [encre, fond]) partenaires.set(cle, (partenaires.get(cle) ?? 0) + 1);
+  const comparees = lisibles.flatMap((lue): PaireComparee[] => {
+    const inverser = !lue.sensConnu && partenaires.get(lue.encre.cle)! > partenaires.get(lue.fond.cle)!;
+    const paire = inverser ? { ...lue, encre: lue.fond, fond: lue.encre } : lue;
+    const lignes = paire.contextes.flatMap(({ contexte, etiquette }): LigneDeContraste[] => {
+      const [a, b] = [contrasteDe(avant, paire, contexte), contrasteDe(apres, paire, contexte)];
+      if (!a || !b) return [];
+      const etat = estIllisible(a.exact) && estLisible(b.exact) ? 'gain' : estLisible(a.exact) && estIllisible(b.exact) ? 'perte' : estIllisible(a.exact) && estIllisible(b.exact) ? 'illisible' : null;
+      const milieu = enPartie && contrasteDe(enPartie, paire, contexte);
+      return etat === null ? [] : [{ mode: etiquette, etat, avant: a.vue, apres: b.vue, ...(milieu ? { partielle: milieu.vue } : {}) }];
+    });
+    const change = lignes.some(({ etat }) => etat !== 'illisible');
+    return lignes.length === 0 || (!change && !paire.sensConnu) ? [] : [{ encre: paire.encre.cle, fond: paire.fond.cle, ...(paire.sensConnu ? { sensConnu: true as const } : {}), lignes }];
+  });
+  if (comparees.length > 0) constats[0].faits.contrastes = JSON.stringify(comparees);
+  if (partielle) for (const constat of constats) constat.faits.partielle = (constat.corrections ?? []).some(({ cible }) => partielle.has(String(cible.variable))) ? 'relier' : 'garder';
+}
+
+/**
+ * Pose les effets des questions d'alias que leurs corrections portent. `dossiers` donne les composants du fichier, dont le rangement dépend.
+ * `seulement` limite le calcul au défaut d'un constat, après une réponse du designer.
+ */
+export function poserLesEffetsDAlias(catalogue: CatalogueDeReference, constats: readonly Constat[], dossiers: readonly DossierDeComposants[] = [], seulement?: string): void {
   if (catalogue.architecture !== 'libre') return;
-  const cartes = new Set(regrouperLesCartesDAlias(constats.filter((constat) => GENRES.includes(constat.faits.genre))).values());
-  const dossiers = new Map<string, VariableDuCatalogue[]>();
-  const cleDeDossier = (variable: VariableDuCatalogue): string => JSON.stringify([variable.collection, dossierDe(variable)]);
+  const parDossier = new Map<string, VariableDuCatalogue[]>();
+  const cleDuDossier = (variable: VariableDuCatalogue): string => JSON.stringify([variable.collection, dossierDe(variable)]);
   for (const variable of catalogue.variables) {
     if (variable.etat !== 'presente' || variable.type !== 'COLOR') continue;
-    const cle = cleDeDossier(variable);
-    const dossier = dossiers.get(cle);
-    if (dossier) dossier.push(variable); else dossiers.set(cle, [variable]);
+    const cle = cleDuDossier(variable);
+    const dossier = parDossier.get(cle);
+    if (dossier) dossier.push(variable); else parDossier.set(cle, [variable]);
   }
-  for (const carte of cartes) {
-    const corrections = carte.flatMap((constat) => (constat.corrections ?? []).map((correction) => ({ constat, correction })));
-    const ecrites = new Map(corrections.flatMap(({ correction }: { correction: Correction }) => (correction.cible.variable && correction.cible.mode && correction.apres.cle
-      ? [[cleDeLigne(correction.cible.variable, correction.cible.mode), correction.apres.cle] as const] : [])));
-    for (const constat of carte) {
-      delete constat.faits.contrastes;
-      const lignes: Record<string, LigneMoinsLisible> = {};
-      for (const correction of constat.corrections ?? []) {
-        const variable = variableParCle(catalogue, String(correction.cible.variable));
-        const cible = variableParCle(catalogue, String(correction.apres.cle));
-        const mode = correction.cible.mode;
-        if (!variable || !cible || mode === undefined || variable.type !== 'COLOR' || memeRenduDAlias(catalogue, variable, mode, cible)) continue;
-        const voisines = (dossiers.get(cleDeDossier(variable)) ?? []).filter((voisine) => voisine.cle !== variable.cle);
-        const ligne = pirePaire(catalogue, variable, mode, voisines, ecrites);
-        if (ligne) lignes[correction.id] = ligne;
-      }
-      if (Object.keys(lignes).length > 0) constat.faits.contrastes = JSON.stringify(lignes);
+  for (const { etat, constats: membres } of rangerLesAlias(constats, dossiers).flatMap(({ defauts }) => defauts)) {
+    if (seulement !== undefined && !membres.some(({ id }) => id === seulement)) continue;
+    for (const constat of membres) {
+      for (const effet of EFFETS) delete constat.faits[effet];
+      poserLApercu(catalogue, constat);
     }
+    // Une question qui propose des variables attend sa réponse : ses corrections ne s'écrivent pas encore.
+    if (etat !== 'question' || membres.some(({ question }) => question !== undefined)) continue;
+    poserLesEffetsDuDefaut(catalogue, membres, (variable) => parDossier.get(cleDuDossier(variable)) ?? [variable]);
   }
 }

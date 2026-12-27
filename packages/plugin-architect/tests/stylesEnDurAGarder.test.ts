@@ -11,7 +11,6 @@ import { aplatirLesMorceaux } from '@ucm-kit/core/referentiel';
 import { lireLesGardes } from 'ucm-plugin-socle/src/sceau/ignores';
 
 import { comme, poserLeDom } from '../../plugin-socle/tests/aides/domDeTest';
-import { ACTION_DU_C30_LIBRE } from '../src/constatsDuMoteur';
 import { lireLesIgnores } from '../src/ecriture/ignores';
 import type { PluginMessage } from '../src/messages';
 import type { Constat } from '../src/messages/commun';
@@ -140,25 +139,26 @@ test('le geste ne s’ouvre pas à un constat inconnu', async () => {
 
 // ---------- La carte ----------
 
-test('la carte d’un C95 à vérifier offre « Garder tel quel » en action principale, avec son nom accessible, et dit que la valeur peut rester', async () => {
+test('la carte d’un C95 à vérifier offre « Garder la valeur » en action principale, avec son nom accessible, et dit que la valeur peut rester', async () => {
   const { premiere } = await lire([texte()], sansCandidat);
   const carte = carteDeStyle(stylesDe(premiere.constats)[0]);
   const garder = carte.actions!.find(({ id }) => id === ACTIONS_DE_STRUCTURE.garderUnEcart)!;
-  assert.equal(garder.libelle, 'Garder tel quel');
+  assert.equal(garder.libelle, 'Garder la valeur');
   assert.equal(garder.principale, true);
-  assert.equal(garder.nomAccessible, 'Garder tel quel : Bureau/Titre/Grand');
+  assert.equal(garder.nomAccessible, 'Garder la valeur : Bureau/Titre/Grand');
   assert.equal(carte.tete?.gravite, 'verifier');
-  assert.equal(aplatirLesMorceaux(carte.geste ?? []), ACTION_DU_C30_LIBRE);
+  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Aucune variable n’a cette valeur. UCM Exporter peut publier ce style ainsi.');
+  assert.deepEqual(carte.objets?.lignes.map(({ nomAccessible, avant }) => [nomAccessible, avant]), [['Bureau/Titre/Grand, Taille', { texte: '27 px' }]]);
 });
 
 test('la carte d’un C95 à corriger garde son geste et n’a aucune action', async () => {
   const { premiere } = await lire([texte()], avecCandidat);
   const carte = carteDeStyle(stylesDe(premiere.constats)[0]);
   assert.equal(carte.actions, undefined);
-  assert.match(aplatirLesMorceaux(carte.geste ?? []), /^Reliez chaque propriété en dur à une variable dans Figma\./);
+  assert.match(aplatirLesMorceaux(carte.geste ?? []), /^Reliez chaque propriété à une variable dans Figma\./);
 });
 
-test('le clic sur « Garder tel quel » envoie la demande du constat, et une lecture périmée grise le bouton', async () => {
+test('le clic sur « Garder la valeur » envoie la demande du constat, et une lecture périmée grise le bouton', async () => {
   const { premiere } = await lire([texte()], sansCandidat);
   const [c95] = stylesDe(premiere.constats);
   const demandes: string[] = [];
@@ -167,7 +167,7 @@ test('le clic sur « Garder tel quel » envoie la demande du constat, et une lec
   const montage = monterLesStylesEnDur(hotes, () => false, { garder: (id) => demandes.push(id) });
   montage.poser([c95]);
   const bouton = comme(hotes.textes.querySelector('.carte-constat button'));
-  assert.equal(bouton.textContent, 'Garder tel quel');
+  assert.equal(bouton.textContent, 'Garder la valeur');
   bouton.clic();
   assert.deepEqual(demandes, [c95.id]);
   montage.figer(true);

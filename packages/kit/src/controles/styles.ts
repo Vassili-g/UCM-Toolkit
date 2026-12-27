@@ -624,7 +624,10 @@ function departagerParLeDossier(parChamp: readonly CandidatesDUnChamp[]): Candid
   return parChamp.map(champ => dossier === null || !departages.includes(champ) ? champ : { cle: champ.cle, candidats: champ.candidats.filter(c => dossierDe(c) === dossier) });
 }
 
-/** R6 compare les valeurs dans les seuls modes associés, puis filtre les scopes sans lire les noms. */
+/**
+ * R6 compare les valeurs dans les seuls modes associés, puis filtre les scopes sans lire les noms. Une fois lié, un style posé dans un cadre
+ * sans mode prend la valeur du mode par défaut : la correction porte cette valeur (`parDefaut`) et ce mode (`modeParDefaut`).
+ */
 function constatsDesModes(styles: readonly StyleLocalLu[], catalogue: CatalogueDeReference, choix: ChoixDesJeux): Constat[] {
   const jeux = jeuxDeStyles(styles);
   const enVigueur = associationsEnVigueur(catalogue, jeux, choix);
@@ -650,12 +653,15 @@ function constatsDesModes(styles: readonly StyleLocalLu[], catalogue: CatalogueD
       const avant = valeurDuChamp(style, cle);
       const cible = candidats.length === 1 ? candidats[0] : undefined;
       const correction = cible && avant ? correctionDuJeu(id, style, style, cle, avant, { nature: 'lie', cle: cible.cle, valeur: cible.nom }) : undefined;
+      const lue = collectionParCle(catalogue, collection)!;
+      const modeParDefaut = lue.modes.find((mode) => mode.id === (lue.modeParDefaut ?? lue.modes[0]?.id));
+      const parDefaut = correction && valeurDuCandidat(catalogue, variableParCle(catalogue, cible!.cle)!, modeParDefaut?.id, champ);
       if (correction && cle === 'graisse' && variableParCle(catalogue, cible!.cle)?.type === 'FLOAT') correction.cible.champ = 'fontWeight';
       return {
         id, code: 'C63', type: candidats.length === 1 ? 'corriger' : 'verifier', famille: 'tokens', variants: [], layers: [],
         faits: { genre: 'style-du-mode', jeu: jeu.nom, style: style.nom, styleId: style.id, sorte: 'texte', champ: CHAMPS_DE_JEU.find(c => c.cle === cle)!.champ,
           collection: collectionParCle(catalogue, collection)!.nom, mode: collectionParCle(catalogue, collection)!.modes.find(m => m.id === associations[i]!.mode)!.nom, avant: valeurLisible(champ.valeur), candidats: candidats.length,
-          variables: candidats.map(c => c.nom).join(', ') },
+          variables: candidats.map(c => c.nom).join(', '), ...(parDefaut === undefined ? {} : { parDefaut: valeurLisible(parDefaut), modeParDefaut: modeParDefaut!.nom }) },
         champsDeStyle: [{ cle: champ.cle, valeur: champ.valeur, candidats: [...candidats] }],
         ...(candidats.length > 1 ? { question: { id, candidats: candidats.map(({ cle, nom, collection }) => ({ cle, nom, collection })) } } : {}),
         ...(correction && cible ? { correction: { ...correction, apres: { cle: cible.cle, nom: cible.nom, collection: cible.collection } } } : {}),

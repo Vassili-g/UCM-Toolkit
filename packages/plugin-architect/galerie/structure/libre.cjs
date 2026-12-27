@@ -5,7 +5,7 @@
  */
 const { compiler, constructeur, alias, couleur } = require('../etats/aide.cjs');
 
-const { controlerLesAliasAttendus, controlerLesModesCroises, signalerLesContrastes } =
+const { controlerLesAliasAttendus, controlerLesModesCroises, poserLesEffetsDAlias } =
   compiler(require('path').resolve(__dirname, '../../../kit/src/controles/index.ts'), 'galerie-structure-libre');
 
 const MODES = [['ambiance:clair', 'clair'], ['ambiance:sombre', 'sombre']];
@@ -39,6 +39,19 @@ const AMBIANCE = [
   // Treize teintes portent cette valeur, et aucune voisine ne les départage.
   variable('ambiance', 'separateur/trait', vers('#777777', '#777777')),
 ];
+/** Les composants d'un fichier dont le designer a coché le dossier `pieces` : trois ont le même fond du mauvais mode, « carton » a trois défauts. */
+const PIECES = [
+  ...['fond', 'ligne', 'signe'].flatMap((usage) => NUANCES.map((nuance) => variable('ambiance', `${usage}/${nuance}`, vers(`clair/bleu/${nuance}`, `sombre/bleu/${nuance}`)))),
+  ...['badge', 'onglet', 'puce'].map((nom) => variable('ambiance', `pieces/${nom}/fond`, vers('clair/bleu/200', 'clair/bleu/200'))),
+  variable('ambiance', 'pieces/carton/fond', vers('clair/bleu/300', 'clair/bleu/300')),
+  variable('ambiance', 'pieces/carton/texte', vers('#123f94', '#c9dcff')),
+  variable('ambiance', 'pieces/carton/trait', vers('#1f63e0', '#6f9cec')),
+  variable('ambiance', 'pieces/carton/ombre', vers('#3b2a5c', '#a58fd0')),
+  variable('ambiance', 'pieces/carton/reflet', vers('#5c2a3b', '#d08fa5')),
+];
+const DOSSIER_DES_PIECES = { collection: 'ambiance', dossier: 'pieces' };
+const DOSSIERS_PROPOSES = [{ ...DOSSIER_DES_PIECES, sousDossiers: 4 }, { collection: 'mesures', dossier: 'gabarits', sousDossiers: 4 }];
+
 const catalogue = {
   version: 1, architecture: 'libre', library: null,
   collections: [
@@ -48,26 +61,36 @@ const catalogue = {
   variables: [...TEINTES, ...AMBIANCE],
 };
 
-const constats = [
-  ...controlerLesModesCroises(catalogue),
-  ...controlerLesAliasAttendus(catalogue, [{ source: 'ambiance', cible: 'teintes', type: 'COLOR' }]),
-];
-signalerLesContrastes(catalogue, constats);
+const REGLE = { source: 'ambiance', cible: 'teintes', type: 'COLOR' };
+function constatsDe(lu, dossiers = []) {
+  const constats = [...controlerLesModesCroises(lu), ...controlerLesAliasAttendus(lu, [REGLE])];
+  poserLesEffetsDAlias(lu, constats, dossiers);
+  return constats;
+}
 
 /** Le relevé de l'explorateur : les mêmes variables, dont les valeurs se rangent par nom de mode. */
-function releveLibre() {
+function releveLibre(lu = catalogue) {
   const c = constructeur('Projet libre');
   c.collection('teintes', 'teintes', ['valeur']);
   c.collection('ambiance', 'ambiance', MODES.map(([, nom]) => nom));
   const nomDuMode = Object.fromEntries([['teintes:v', 'valeur'], ...MODES]);
   const enHex = (teinteLue) => `#${['r', 'g', 'b'].map((canal) => Math.round(teinteLue[canal] * 255).toString(16).padStart(2, '0')).join('')}`;
-  for (const { cle, nom, collection, valeurs } of catalogue.variables) {
-    c.variable(cle, collection, nom, 'COLOR', Object.fromEntries(Object.entries(valeurs).map(([mode, entree]) => [nomDuMode[mode], entree.alias === undefined ? couleur(enHex(entree.valeur)) : alias(entree.alias)])));
+  for (const { cle, nom, collection, valeurs } of lu.variables) {
+    c.variable(cle, collection, nom, 'COLOR', Object.fromEntries(Object.entries(valeurs).map(([mode, entree]) => [nomDuMode[mode], entree.alias === undefined ? couleur(enHex(entree.valeur)) : alias(entree.alias)])), { cle });
   }
   return { ...c.releve(), luA: new Date(2026, 0, 1, 14, 0).getTime() };
 }
 
 /** Ce que le sandbox répond : ces constats, et les corrections de chacun. */
-const reponse = { type: 'structure', demande: 1, constats, corrections: constats.flatMap((constat) => constat.corrections ?? []), ignores: { constats: [], roles: [] } };
+const reponseDe = (constats, plus = {}) => ({ type: 'structure', demande: 1, constats, corrections: constats.flatMap((constat) => constat.corrections ?? []), ignores: { constats: [], roles: [] }, ...plus });
+const reponse = reponseDe(constatsDe(catalogue));
 
-module.exports = { releveLibre, reponse };
+/** Le fichier à composants : `choisis` est la réponse à la question des dossiers, `null` avant elle ; `sans` retire les constats d'un composant déjà répondu. */
+const cataloguePieces = { ...catalogue, variables: [...TEINTES, ...PIECES] };
+const releveDesPieces = () => releveLibre(cataloguePieces);
+function reponseDesPieces({ choisis = [DOSSIER_DES_PIECES], demande = 1, sans } = {}) {
+  const constats = constatsDe(cataloguePieces, choisis ?? []).filter(({ faits }) => sans === undefined || !String(faits.variable).startsWith(`pieces/${sans}/`));
+  return reponseDe(constats, { demande, reglesDAlias: [REGLE], dossiersDeComposants: { choisis, proposes: DOSSIERS_PROPOSES } });
+}
+
+module.exports = { releveLibre, reponse, releveDesPieces, reponseDesPieces };

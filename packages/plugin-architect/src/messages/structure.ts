@@ -1,7 +1,7 @@
 /** Les messages de la structure et des scopes : les constats sur les variables et leur correction. */
 import type { Constat, Correction } from './commun';
 import type { JustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
-import type { RegleDAlias } from '@ucm-kit/core/controles';
+import type { DossierDeComposants, DossierDeComposantsPropose, RegleDAlias } from '@ucm-kit/core/controles';
 
 /**
  * Les demandes d'Ignorer répondent comme `lire-structure`, sous leur propre numéro : le sandbox range la clé, puis relit la
@@ -10,7 +10,15 @@ import type { RegleDAlias } from '@ucm-kit/core/controles';
 export type DemandeDeStructure =
   | { type: 'lire-structure'; demande: number }
   | { type: 'repondre-au-lien'; demande: number; constat: string; choix: string }
-  | { type: 'appliquer-structure'; demande: number; ids: readonly string[] }
+  /**
+   * `garder` : les constats que la même réponse garde tels quels (une réponse partielle relie des variables et garde les autres liens, P58 11.4).
+   * `reponse` : la variable choisie pour un `alias-attendu` à plusieurs candidates ; ses corrections s'écrivent avec les autres.
+   */
+  | { type: 'appliquer-structure'; demande: number; ids: readonly string[]; garder?: readonly string[]; reponse?: { readonly constat: string; readonly choix: string } }
+  /** Garde tous ces constats en une fois (alias, styles rangés par écran), puis juge de nouveau la dernière lecture sans relire Figma (P58, 11.8). */
+  | { type: 'garder-les-constats'; demande: number; constats: readonly string[] }
+  /** Range les dossiers de composants cochés, vides quand le designer ne réunit pas par composant, puis juge de nouveau la dernière lecture (P58, 11.9). */
+  | { type: 'repondre-aux-dossiers'; demande: number; dossiers: readonly DossierDeComposants[] }
   /** Fusionne les variables du constat `role-en-double` (E4.4) dans celle que `garder` désigne par sa clé ; la réponse est `structure-appliquee`. */
   | { type: 'fusionner-variables'; demande: number; constat: string; garder: string }
   | { type: 'ignorer-constat-de-structure'; demande: number; constat: string; justification?: string }
@@ -35,6 +43,11 @@ export interface IgnoresDeStructure {
   readonly justificationsDesRoles?: Readonly<Record<string, string>>;
 }
 
+export interface DossiersDeComposantsLus {
+  readonly choisis: readonly DossierDeComposants[] | null;
+  readonly proposes: readonly DossierDeComposantsPropose[];
+}
+
 /**
  * Pourquoi la lecture de la structure n'a pas abouti : le plugin n'a pas pu lire (`lecture-levee`), le catalogue d'un fichier UCM
  * manque (`catalogue-absent`), ou Figma a refusé la lecture des variables (`refus-de-figma`). Absent, la lecture est complète.
@@ -48,7 +61,9 @@ export type MessageDeStructure =
     /** Vrai quand `elevation/page` du mode Light n'a pas la couleur du fond de la recette de Palettes ; absent sans recette lue ou sans écart. */
     pageDifferente?: true;
     /** Les règles d'alias rangées, quand un constat demande sa réponse sur un dossier : la carte range sa réponse parmi elles. */
-    reglesDAlias?: readonly RegleDAlias[] }
+    reglesDAlias?: readonly RegleDAlias[];
+    /** Les dossiers de composants d'un fichier en structure libre : la réponse rangée, `null` sans réponse, et ceux que la question propose. */
+    dossiersDeComposants?: DossiersDeComposantsLus }
   | { type: 'structure-appliquee'; demande: number; ecrites: number; sautees: readonly { id: string; motif: string }[];
     /** Les noms des variables créées que l'Historique ne pourra pas annuler ; vide sinon. */
     sansAnnulation: readonly string[] };

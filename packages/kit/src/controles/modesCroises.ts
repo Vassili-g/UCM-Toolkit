@@ -121,9 +121,10 @@ function constatDUneVariable(catalogue: CatalogueDeReference, releve: Releve, ec
   return {
     id, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
     faits: {
-      genre: 'mode-croise', variable: variable.nom, cle: variable.cle, collection: collection.nom,
+      genre: 'mode-croise', sorte: variable.type === 'COLOR' ? 'couleur' : 'variable', variable: variable.nom, cle: variable.cle, collection: collection.nom,
       cibles: collectionParCle(catalogue, tries[0].cible.collection)!.nom,
       modes: tries.map(({ mode }) => mode.nom).join(', '), idsDesModes: tries.map(({ mode }) => mode.id).join('\n'),
+      dossiersAttendus: tries.map((ecart) => memeCheminDansLeDossierDuMode(catalogue, ecart)?.nom.split('/')[ecart.rang] ?? ecart.mode.nom).join('\n'),
       citations: tries.map(({ mode, dossier }) => `${mode.nom}\t${dossier}`).join('\n'),
       suivent: releve.suivent, sur: releve.total, renduIdentique: identique ? 'oui' : 'non',
     },

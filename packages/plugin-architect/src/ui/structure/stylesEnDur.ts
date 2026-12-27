@@ -1,29 +1,33 @@
 /**
  * La carte de C95 : un style local dont des champs sont en dur, avec les variables de même valeur (P47, 3.10). Le kit rend le constat
- * (`controlerLesStyles`), ce fichier en fait la `CarteDeConstat` que le socle dessine : le nom du style, la phrase, la conséquence pour
+ * (`controlerLesStyles`), ce fichier en fait la `CarteDeConstat` que le socle dessine : le nom du style, le titre, la conséquence pour
  * UCM Exporter, un encart par champ (une ligne par variable de même valeur, sans case ni bouton, les trois premières visibles et le reste
  * en repli), puis le geste dans Figma. La carte « à corriger » ne porte aucune action : la liaison se fait dans Figma, aucune correction n'est
- * proposée. Un C95 « à vérifier » (structure libre, un champ sans variable de même valeur, P58 4.5) dit que la valeur peut rester en dur et offre
- * « Garder tel quel », qui le range dans la liste d'Ignorer avec la marque « gardé » (le sandbox) ; la carte gardée passe sous « Gardés tels quels ».
+ * proposée. Un C95 « à vérifier » (structure libre, un champ sans variable de même valeur, P58 4.5) offre de garder ses valeurs : le sandbox le
+ * range dans la liste d'Ignorer avec la marque « gardé », et la carte gardée passe sous « Gardés tels quels ».
  *
- * Les styles d'ombre en dur sur les mêmes champs partagent une carte (P58 8.8) : elle les nomme, et son geste vaut pour chacun.
+ * Les styles d'ombre en dur sur les mêmes champs partagent une carte (P58 8.8) : son geste vaut pour chacun. Sans aucune variable de même
+ * valeur, la carte à garder liste seulement les valeurs, une ligne par style et par champ (P58, étape 11).
  *
  * Une carte qui propose une variable porte en tête la bascule du tableau (P60, `tokens/lienVersLeTableau.ts`) : ce n'est pas un geste sur
  * le fichier, elle reste active quand `figer` grise Garder tel quel, et la carte montrée se marque sans se redessiner.
  */
-import { mentionDeVariable, morceauTexte, type ActionDeCarte, type CarteDeConstat, type ChampDeCarte, type Morceau, type Mention, type ReponseDeChoix } from '@ucm-kit/core/referentiel';
+import { mentionDeVariable, morceauTexte, type ActionDeCarte, type CarteDeConstat, type ChampDeCarte, type Morceau, type LigneDObjet, type Mention, type ReponseDeChoix } from '@ucm-kit/core/referentiel';
 import { enListe, type CandidatDeStyle, type ChampDeStyleEnDur, type ValeurDeStyle } from '@ucm-kit/core/controles';
 import { creerCarteDeConstat, marquerLaCarteMontree } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 
 import type { Constat } from '../../messages/commun';
 import { TEXTES } from '../textes';
-import { ACTION_DU_C30_LIBRE, TEXTES_STYLES as T } from '../textes/stylesEnDur';
+import { TEXTES_ALIAS } from '../textes/alias';
+import { TEXTES_STYLES as T } from '../textes/stylesEnDur';
 import { designationDuStyle } from '../tokens/designationDesCorrections';
 import { ACTION_VOIR, relierUneCarte, type AccesAuTableau } from '../tokens/lienVersLeTableau';
 import { creerHoteDeCartes } from '../virtualisation';
 import { ACTIONS_DE_STRUCTURE } from './carte';
 import type { ConstatAFaire } from './lecture';
 
+/** Les valeurs montrées avant « Voir les N autres ». */
+const VALEURS_MONTREES = 4;
 /** Le nombre de variables montrées avant le repli. */
 export const VARIABLES_MONTREES = 3;
 
@@ -99,23 +103,46 @@ export function grouperLesStylesEnDur(constats: readonly Constat[]): Constat[][]
   return [...groupes.values()];
 }
 
+const titreDesStyles = (constats: readonly Constat[]): string =>
+  T.titre((constats[0].champsDeStyle ?? []).map(({ cle }) => cle), constats.length, categorieDuStyle(constats[0]) === 'ombres' ? 'ombre' : 'texte');
+
+/** La valeur d'un champ que le designer peut garder : la ligne nomme le style quand la carte en réunit plusieurs, et le champ quand elle en a plusieurs. */
+function ligneDUneValeur(constat: Constat, champ: ChampDeStyleEnDur, plusieursStyles: boolean, plusieursChamps: boolean): LigneDObjet {
+  const style = String(constat.faits.style ?? '');
+  const nom = T.nomDuChamp(champ.cle, champ.effet);
+  const valeur = texteDeLaValeur(champ.valeur, champ.mesure);
+  return {
+    id: `${constat.id}:${cleDuChamp(champ)}`, nom: [morceauTexte(plusieursStyles ? style : nom)], nomAccessible: `${style}, ${nom}`, ...(plusieursStyles && plusieursChamps ? { detail: nom } : {}),
+    avant: 'couleur' in champ.valeur ? { couleur: valeur } : { texte: valeur },
+  };
+}
+
 export function carteDesStylesEnDur(constats: readonly Constat[], options: { readonly inactif?: boolean; readonly voir?: ActionDeCarte | null } = {}): CarteDeConstat {
   const [premier] = constats;
   const champs = premier.champsDeStyle ?? [];
   const noms = constats.map((constat) => String(constat.faits.style ?? ''));
   const garder = estAGarderTelQuel(premier);
-  // Une valeur en dur sans variable de même valeur peut rester ainsi : le texte est celui du C30 en structure libre.
-  const geste: Morceau[] = [morceauTexte(garder ? ACTION_DU_C30_LIBRE : `${T.geste} ${T.aideDuMode}`)];
-  const A = TEXTES.aliasAttendu;
+  const valeurs = champs.length * constats.length;
+  const trouvees = constats.flatMap(({ champsDeStyle }) => champsDeStyle ?? []).filter(({ candidats }) => candidats.length > 0).length;
+  const geste: Morceau[] = [morceauTexte(garder ? T.creerOuGarder(valeurs) : `${T.geste} ${T.aideDuMode}`)];
   const actions: ActionDeCarte[] = [
-    ...(garder ? [{ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: A.garderTelQuel, principale: true, inactive: options.inactif === true, nomAccessible: A.garderTelQuelPour(enListe(noms)) }] : []),
+    ...(garder ? [{ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: T.garder(valeurs), principale: true, inactive: options.inactif === true, nomAccessible: TEXTES.garderPour(T.garder(valeurs), enListe(noms)) }] : []),
     ...(options.voir ? [options.voir] : []),
   ];
+  const commun = { id: premier.id, tete: { gravite: premier.type }, titre: [morceauTexte(titreDesStyles(constats))] };
+  if (garder && trouvees === 0) {
+    const lignes = constats.flatMap((constat) => (constat.champsDeStyle ?? []).map((champ) => ligneDUneValeur(constat, champ, constats.length > 1, champs.length > 1)));
+    return {
+      ...commun, ou: constats.length === 1 ? [mentionDuStyle(premier)] : [],
+      quoi: [morceauTexte(`${T.variables(valeurs, 0, champs.every(({ valeur }) => 'couleur' in valeur))} ${T.publicationPossible(constats.length)}`)],
+      objets: { forme: 'objets', visibles: VALEURS_MONTREES, ...(lignes.length > VALEURS_MONTREES ? { suite: TEXTES_ALIAS.voirLesAutres(lignes.length - VALEURS_MONTREES) } : {}), lignes },
+      ...(actions.length > 0 ? { actions } : {}),
+    };
+  }
   return {
-    id: premier.id,
-    tete: { gravite: premier.type },
+    ...commun,
     ou: constats.map(mentionDuStyle),
-    quoi: [morceauTexte(T.quoi(champs.length, constats.length))],
+    quoi: [morceauTexte(T.variables(valeurs, trouvees))],
     consequence: [morceauTexte(refuse(premier) ? T.publicationRefusee(constats.length) : T.publicationPossible(constats.length))],
     encart: {
       forme: 'champs',
@@ -130,13 +157,13 @@ export function carteDesStylesEnDur(constats: readonly Constat[], options: { rea
 
 export const carteDeStyle = (constat: Constat, options: { readonly inactif?: boolean } = {}): CarteDeConstat => carteDesStylesEnDur([constat], options);
 
-/** La carte gardée d'un C95 : son style en Où, son nombre de champs en dur en Quoi. Le sandbox envoie le constat sans proposition ; `lireLesConstats` ne lit pas C95. */
+/** La carte gardée d'un C95 : son style en Où, ses champs sans variable en Quoi. Le sandbox envoie le constat sans proposition ; `lireLesConstats` ne lit pas C95. */
 export function lireLesStylesGardes(constats: readonly Constat[]): readonly ConstatAFaire[] {
   return constats.filter(estUnConstatDeStyle).map((constat): ConstatAFaire => ({
     id: constat.id,
     type: constat.type,
     groupe: 'textes',
-    phrase: [T.quoi((constat.champsDeStyle ?? []).length)],
+    phrase: [titreDesStyles([constat])],
     lieu: [{ style: String(constat.faits.style ?? ''), ...(constat.faits.sorte === 'ombre' ? { sorte: 'ombre' as const } : {}) }],
     statut: null,
     faits: [],

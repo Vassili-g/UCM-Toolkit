@@ -11,8 +11,8 @@
  * Appliquer l'est tant que l'analyse n'est pas finie, noms compris.
  * Le lien « Télécharger le rapport d'analyse » est au pied des onglets (`rapport.ts`) ; il joint la durée du rendu mesurée ici.
  */
-import { choisirUnDossier, type RegleDAlias } from '@ucm-kit/core/controles';
-import type { DemandeDeStructure, EchecDeLecture, IgnoresDeStructure, MessageDeStructure } from '../../messages/structure';
+import { choisirUnDossier, type DossierDeComposants, type RegleDAlias } from '@ucm-kit/core/controles';
+import type { DemandeDeStructure, DossiersDeComposantsLus, EchecDeLecture, IgnoresDeStructure, MessageDeStructure } from '../../messages/structure';
 import type { Constat, Correction } from '../../messages/commun';
 import type { Coquille } from '../nomenclature/coquille';
 import { QUESTIONS } from '../tokens/panneau';
@@ -22,12 +22,18 @@ import { monterLePied } from '../tokens/cochage';
 import type { AccesAuTableau } from '../tokens/lienVersLeTableau';
 import { monterAFaire } from './aFaire';
 import { rendreLesMorceaux } from 'ucm-plugin-socle/src/ui/Morceaux';
-import { entreesDAliasAttendus, enMorceaux, grouperLesAliasAttendus } from './carte';
+import type { GesteDAlias } from './alias';
+import { enMorceaux } from './carte';
 import { creerHoteDeCartes } from '../virtualisation';
 import { monterLesCorrections } from './corrections';
+import { monterLaQuestionDesDossiers } from './dossiersDeComposants';
+import { monterLesAlias } from './monterLesAlias';
+import { creerLaRegleDuFichier } from './regleDuFichier';
 import { estUneQuestionDeStructure, GROUPES_DES_CARTES, lireLInformationDuTheme, lireLesConstats, lireLesCorrections, type GroupeDeConstat, type Noms } from './lecture';
 import { creerLesMesuresDuPanneau, monterLeRapportDeTokens } from './rapport';
 import { lireLesStylesGardes, monterLesStylesEnDur } from './stylesEnDur';
+import { gardeDesStylesParEcran, lireLesStylesParEcran } from './stylesParEcran';
+import { designationDuStyle } from '../tokens/designationDesCorrections';
 
 export interface OptionsDeStructure {
   readonly envoyer: (message: DemandeDeStructure) => void;
@@ -49,6 +55,8 @@ export interface OptionsDeStructure {
   /** Reçoit les constats des styles (C95) pour ouvrir les onglets en structure libre. */
   readonly surLesStyles?: (constats: readonly Constat[]) => void;
   readonly horsUcm?: () => boolean;
+  /** Ouvre la Configuration sur l'onglet Library, où les règles d'alias se changent ; absent, la règle du fichier n'a pas de bouton. */
+  readonly ouvrirLesRegles?: () => void;
   /** Appelée après le rendu de chaque réponse `structure` retenue, que ce soit la lecture d'un Actualiser ou celle d'un Ignorer. */
   readonly apresLaStructure?: () => void;
   /** Rend le dernier lot écrit accessible dans l'Historique. */
@@ -63,9 +71,11 @@ export interface Structure {
   /** Demande une nouvelle lecture ; la réponse d'une demande plus ancienne est ignorée. */
   demander(): void;
   recevoir(message: MessageDeStructure): void;
+  /** La Configuration a rangé des dossiers de composants : les cartes d'alias se rangent de nouveau. */
+  recevoirLesDossiers(choisis: readonly DossierDeComposants[] | null): void;
 }
 
-export function monterStructure(coquille: Coquille, { envoyer, relireLesVariables, rangerLesRegles, noms, tableau, preparerLeRapport, telecharger, maintenant, apresLaStructure, surLesStyles, horsUcm, surLotDeVariables, horloge = () => globalThis.performance?.now() ?? Date.now() }: OptionsDeStructure): Structure {
+export function monterStructure(coquille: Coquille, { envoyer, relireLesVariables, rangerLesRegles, noms, tableau, preparerLeRapport, telecharger, maintenant, apresLaStructure, surLesStyles, horsUcm, ouvrirLesRegles, surLotDeVariables, horloge = () => globalThis.performance?.now() ?? Date.now() }: OptionsDeStructure): Structure {
   const mesures = creerLesMesuresDuPanneau();
   let derniereStructure: Extract<MessageDeStructure, { type: 'structure' }> | null = null;
   const rapport = preparerLeRapport
@@ -79,7 +89,9 @@ export function monterStructure(coquille: Coquille, { envoyer, relireLesVariable
   let demandeDApplication: number | null = null;
   /** Les lignes du dernier lot envoyé : la ligne verte du résultat en tire la demande de publier la library. */
   let envoyees: readonly string[] = [];
-  let recu: { readonly constats: readonly Constat[]; readonly corrections: readonly Correction[]; readonly ignores: IgnoresDeStructure; readonly echec?: EchecDeLecture; readonly pageDifferente?: true; readonly reglesDAlias?: readonly RegleDAlias[] } | null = null;
+  let recu: { readonly constats: readonly Constat[]; readonly corrections: readonly Correction[]; readonly ignores: IgnoresDeStructure; readonly echec?: EchecDeLecture; readonly pageDifferente?: true; readonly reglesDAlias?: readonly RegleDAlias[]; readonly dossiersDeComposants?: DossiersDeComposantsLus } | null = null;
+  /** La dernière réponse envoyée ou reçue : un même choix ne se redemande pas. */
+  let dossiersConnus = 'null';
 
   /** Un geste d'Ignorer prend un numéro neuf : la réponse est la relecture de la structure, et celle d'une lecture plus ancienne est laissée. */
   const demanderAvec = (message: (numero: number) => DemandeDeStructure): void => {
@@ -87,6 +99,8 @@ export function monterStructure(coquille: Coquille, { envoyer, relireLesVariable
     envoyer(message(demande));
   };
   const { tokens } = coquille;
+  /** Les listes longues ne gardent que les cartes à question sous la puce Questions du sommaire. */
+  const questionsSeules = (): boolean => tokens.choix() === QUESTIONS;
   /**
    * Chaque catégorie a un conteneur que le panneau attache dans sa section ; dedans, un sous-conteneur par module (`display: contents`),
    * les corrections d'abord. Les modules y remplacent leurs cartes sans toucher à celles de l'autre.
@@ -97,10 +111,12 @@ export function monterStructure(coquille: Coquille, { envoyer, relireLesVariable
     tokens.hote(categorie).append(sous);
     return sous;
   };
-  const hotesDeCorrections = { manquantes: sousHote('manquantes'), crans: sousHote('crans'), modes: sousHote('modes'), scopes: sousHote('scopes'), rangement: sousHote('rangement'), alias: sousHote('alias'), textes: sousHote('textes'), ombres: sousHote('ombres') };
-  const hotesDAFaire = Object.fromEntries(GROUPES_DES_CARTES.map((groupe) => [groupe, sousHote(groupe)])) as Record<GroupeDeConstat, HTMLElement> & { textes: HTMLElement; ombres: HTMLElement };
-  /** Les listes longues ne gardent que les cartes à question sous la puce Questions du sommaire. */
-  const questionsSeules = (): boolean => tokens.choix() === QUESTIONS;
+  // La question des styles rangés par écran précède les autres cartes de Textes.
+  const hoteDesStylesParEcran = creerHoteDeCartes(sousHote('textes'), questionsSeules);
+  // Une correction se pose après ce qui reste à décider dans la même catégorie.
+  const hotesDesStylesEnDur = { textes: sousHote('textes'), ombres: sousHote('ombres') };
+  const hotesDeCorrections = { manquantes: sousHote('manquantes'), crans: sousHote('crans'), modes: sousHote('modes'), scopes: sousHote('scopes'), rangement: sousHote('rangement'), textes: sousHote('textes'), ombres: sousHote('ombres') };
+  const hotesDAFaire = Object.fromEntries(GROUPES_DES_CARTES.flatMap((groupe) => (groupe === 'alias' ? [] : [[groupe, sousHote(groupe)]]))) as Record<Exclude<GroupeDeConstat, 'alias'>, HTMLElement> & { textes: HTMLElement; ombres: HTMLElement };
   const garderUnEcart = (constat: string): void => demanderAvec(numero => ({ type: 'garder-un-ecart-de-paire', demande: numero, constat }));
   /**
    * La réponse à une question. Celle d'un dossier hors règle est un réglage : elle se range comme dans la Configuration, puis la structure se
@@ -117,7 +133,7 @@ export function monterStructure(coquille: Coquille, { envoyer, relireLesVariable
     demander();
   }
   const garderUnEcartDeJeu = (constat: string): void => demanderAvec(numero => ({ type: 'garder-un-ecart-de-jeu', demande: numero, constat }));
-  const stylesEnDur = monterLesStylesEnDur({ textes: sousHote('textes'), ombres: sousHote('ombres') }, questionsSeules, { garder: garderUnEcart }, tableau ?? null);
+  const stylesEnDur = monterLesStylesEnDur(hotesDesStylesEnDur, questionsSeules, { garder: garderUnEcart }, tableau ?? null);
   const aFaire = monterAFaire(hotesDAFaire, tokens.ignores, tableau ?? null, {
     ignorerPourLaPalette: (constat, justification) => demanderAvec((numero) => ({ type: 'ignorer-constat-de-structure', demande: numero, constat, justification })),
     ignorerDansLeFichier: (role, justification) => demanderAvec((numero) => ({ type: 'ignorer-role', demande: numero, role, justification })),
@@ -132,18 +148,39 @@ export function monterStructure(coquille: Coquille, { envoyer, relireLesVariable
       demandeDApplication = nouvelleDemande();
       envoyer({ type: 'fusionner-variables', demande: demandeDApplication, constat, garder });
     },
-  }, questionsSeules, noms.rampe, horsUcm, true);
-  const aliasGroupes = creerHoteDeCartes(sousHote('alias'), questionsSeules);
+  }, questionsSeules, noms.rampe, horsUcm);
   const hoteDuResultat = document.createElement('div');
   hoteDuResultat.className = 'page-stack';
   let recompter = (): void => {};
-  const corrections = monterLesCorrections({ aliasARegrouper: true, element: hoteDuResultat, hotes: hotesDeCorrections, auChangement: () => recompter(), questionsSeules, tableau,
+  const corrections = monterLesCorrections({ auCochageDesAlias: (ids) => alias.redessiner(ids), element: hoteDuResultat, hotes: hotesDeCorrections, auChangement: () => recompter(), questionsSeules, tableau,
     garderUnEcart,
     garderUnEcartDeJeu,
     ignorer(constats, justification) {
       for (const constat of constats) demanderAvec((numero) => ({ type: 'ignorer-constat-de-structure', demande: numero, constat: constat.id, justification }));
     },
   });
+  /** Envoie des corrections, avec les constats que la même réponse garde ou la variable qu'elle choisit. */
+  function ecrire(ids: readonly string[], avec: Pick<Extract<DemandeDeStructure, { type: 'appliquer-structure' }>, 'garder' | 'reponse'> = {}): void {
+    envoyees = ids;
+    demandeDApplication = nouvelleDemande();
+    envoyer({ type: 'appliquer-structure', demande: demandeDApplication, ids, ...avec });
+  }
+  function repondreAUnAlias(geste: GesteDAlias): void {
+    if (geste.sorte === 'ecrire') ecrire(geste.ids, geste.garder.length > 0 ? { garder: geste.garder } : {});
+    else if (geste.sorte === 'choisir') ecrire([], { reponse: { constat: geste.constat, choix: geste.choix } });
+    else if (geste.sorte === 'garder') demanderAvec((numero) => ({ type: 'garder-les-constats', demande: numero, constats: geste.constats }));
+    else repondreAuLien(geste.constat, geste.choix);
+  }
+  function rangerLesDossiers(dossiers: readonly DossierDeComposants[]): void {
+    dossiersConnus = JSON.stringify(dossiers);
+    demanderAvec((numero) => ({ type: 'repondre-aux-dossiers', demande: numero, dossiers }));
+  }
+  /** Les cartes d'Alias viennent de trois lectures : un seul conteneur garde leur ordre et leur virtualisation. */
+  const hoteDAlias = creerHoteDeCartes(sousHote('alias'), questionsSeules);
+  const questionDesDossiers = monterLaQuestionDesDossiers(rangerLesDossiers);
+  const alias = monterLesAlias({ noms, tableau: tableau ?? null, cochees: () => corrections.cochees, cocher: corrections.cocherLesAlias, repondre: repondreAUnAlias, ranger: () => rendre() });
+  const stylesParEcran = monterLesAlias({ lecture: { prefixe: 'styles', lire: lireLesStylesParEcran, designer: designationDuStyle }, noms, tableau: tableau ?? null, cochees: () => corrections.cochees, cocher: corrections.cocherLesAlias, repondre: repondreAUnAlias });
+  tokens.poserLesGestes('alias', corrections.gestes.alias);
   for (const categorie of Object.keys(hotesDeCorrections) as (keyof typeof hotesDeCorrections)[]) tokens.poserLesGestes(categorie, corrections.gestes[categorie]);
   /** L'information de QV-4 : en tête du mode Tokens, avant la ligne verte du résultat. */
   const hoteDeLInformation = document.createElement('div');
@@ -166,11 +203,8 @@ export function monterStructure(coquille: Coquille, { envoyer, relireLesVariable
       lignes: corrections.nombre,
       toutCocher: () => corrections.toutCocher(),
       relire: relireApresUneEcriture,
-      ecrire(ids) {
-        envoyees = ids;
-        demandeDApplication = nouvelleDemande();
-        envoyer({ type: 'appliquer-structure', demande: demandeDApplication, ids });
-      },
+      sansEffet: corrections.sansEffet,
+      ecrire: (ids) => ecrire(ids),
     },
   });
   recompter = pied.recompter;
@@ -178,19 +212,30 @@ export function monterStructure(coquille: Coquille, { envoyer, relireLesVariable
     const perimee = tokens.attente().structure;
     corrections.figer(perimee);
     aFaire.figer(perimee);
+    alias.figer(perimee);
+    stylesParEcran.figer(perimee);
+    questionDesDossiers.figer(perimee);
     stylesEnDur.figer(perimee);
     pied.recompter();
   });
 
   function rendre(): void {
-    const constats = recu ? lireLesConstats(recu.constats, noms, true) : null;
+    const constats = recu ? lireLesConstats(recu.constats, noms) : null;
     const questions = new Set(recu?.constats.filter(estUneQuestionDeStructure).map(({ id }) => id));
-    aFaire.poser(constats, recu ? { constats: lireLesConstats(recu.ignores.constats, noms), roles: recu.ignores.roles, gardes: [...lireLesConstats(recu.ignores.gardes ?? [], noms), ...lireLesStylesGardes(recu.ignores.gardes ?? [])], justifications: recu.ignores.justifications, justificationsDesRoles: recu.ignores.justificationsDesRoles } : undefined, questions,
+    aFaire.poser(constats, recu ? { constats: lireLesConstats(recu.ignores.constats, noms, true), roles: recu.ignores.roles, gardes: [...lireLesConstats(recu.ignores.gardes ?? [], noms, true), ...lireLesStylesGardes(recu.ignores.gardes ?? []), ...gardeDesStylesParEcran(recu.ignores.gardes ?? [])], justifications: recu.ignores.justifications, justificationsDesRoles: recu.ignores.justificationsDesRoles } : undefined, questions,
       recu ? { constats: recu.constats, ignores: recu.ignores.constats, gardes: recu.ignores.gardes ?? [] } : undefined);
     stylesEnDur.poser(recu?.constats ?? []);
     surLesStyles?.(recu?.constats ?? []);
-    corrections.poser(recu ? lireLesCorrections(recu.corrections, noms, recu.constats, true) : null, recu ?? undefined);
-    aliasGroupes.poser(grouperLesAliasAttendus(entreesDAliasAttendus(recu?.constats ?? [], [...aFaire.cartesDAlias(), ...corrections.cartesDAlias()])), true);
+    const { cartes, cases } = alias.lire(recu?.constats ?? [], recu?.dossiersDeComposants?.choisis ?? []);
+    corrections.poser(recu ? lireLesCorrections(recu.corrections, noms, recu.constats) : null, recu ?? undefined, cases);
+    hoteDesStylesParEcran.poser(stylesParEcran.lire(recu?.constats ?? [], []).cartes.map(({ carte }) => carte), true);
+    const autres = aFaire.cartesDAlias();
+    hoteDAlias.poser([
+      ...questionDesDossiers.cartes(recu?.dossiersDeComposants),
+      ...cartes.filter(({ etat }) => etat === 'question').map(({ carte }) => carte), ...autres.filter(({ question }) => question),
+      ...autres.filter(({ question }) => !question), ...cartes.filter(({ etat }) => etat !== 'question').map(({ carte }) => carte),
+    ], true);
+    tokens.poserLaRegle('alias', recu?.reglesDAlias?.length ? creerLaRegleDuFichier(recu.reglesDAlias.length, ouvrirLesRegles) : null);
     const information = recu ? lireLInformationDuTheme(recu.constats) : null;
     hoteDeLInformation.hidden = information === null;
     if (information === null) hoteDeLInformation.replaceChildren();
@@ -207,7 +252,7 @@ export function monterStructure(coquille: Coquille, { envoyer, relireLesVariable
     hoteDeLEchec.hidden = echec === undefined;
     if (echec === undefined) hoteDeLEchec.replaceChildren();
     else hoteDeLEchec.replaceChildren(creerAlerte('verifier', { texte: TEXTES.lectureDeStructureEchouee[echec] }));
-    tokens.poserLaStructure(recu ? { constats: recu.constats, corrections: recu.corrections, noms, partielle: echec !== undefined, horsUcm: horsUcm?.() } : null);
+    tokens.poserLaStructure(recu ? { constats: recu.constats, corrections: recu.corrections, noms, partielle: echec !== undefined, horsUcm: horsUcm?.(), ...(recu.dossiersDeComposants ? { dossiersDeComposants: recu.dossiersDeComposants } : {}) } : null);
   }
 
   function demander(): void {
@@ -224,13 +269,17 @@ export function monterStructure(coquille: Coquille, { envoyer, relireLesVariable
   return {
     noterLaTaille: (message, octets) => mesures.noterLaTaille(message, octets),
     demander,
+    recevoirLesDossiers(choisis) {
+      if (choisis !== null && recu?.dossiersDeComposants !== undefined && JSON.stringify(choisis) !== dossiersConnus) rangerLesDossiers(choisis);
+    },
     recevoir(message) {
       if (message.type === 'structure') {
         if (message.demande !== demande) return;
         derniereStructure = message;
         mesures.noterLaTaille('structure', JSON.stringify(message).length);
         const debut = horloge();
-        recu = { constats: message.constats, corrections: message.corrections, ignores: message.ignores, ...(message.echec ? { echec: message.echec } : {}), ...(message.pageDifferente ? { pageDifferente: true as const } : {}), ...(message.reglesDAlias ? { reglesDAlias: message.reglesDAlias } : {}) };
+        recu = { constats: message.constats, corrections: message.corrections, ignores: message.ignores, ...(message.echec ? { echec: message.echec } : {}), ...(message.pageDifferente ? { pageDifferente: true as const } : {}), ...(message.reglesDAlias ? { reglesDAlias: message.reglesDAlias } : {}), ...(message.dossiersDeComposants ? { dossiersDeComposants: message.dossiersDeComposants } : {}) };
+        dossiersConnus = JSON.stringify(recu.dossiersDeComposants?.choisis ?? null);
         rendre();
         mesures.noterLeRendu(horloge() - debut);
         rapport?.poser(true);

@@ -1,7 +1,7 @@
 /** Les propositions K2 passent par la carte, Appliquer, l'écriture et l'annulation. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { controlerLesAliasAttendus, corrigerLaQuestionDAlias, regrouperLesCartesDAlias, type CatalogueDeReference, type ChoixDePaire, type Constat, type RegleDAlias } from '@ucm-kit/core/controles';
+import { controlerLesAliasAttendus, corrigerLaQuestionDAlias, type CatalogueDeReference, type ChoixDePaire, type Constat, type RegleDAlias } from '@ucm-kit/core/controles';
 import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 import { atelierDEcriture } from './figmaDeTest';
 import { collection, variable } from './outils/cataloguesDAlias';
@@ -9,7 +9,7 @@ import { accesDeStructure } from './outils/accesDeStructure';
 import { oublierLaLectureGardee, traiterAvec } from '../src/sandbox/structure';
 import { ecrireLaStructure, annulerLeDernierLotDeStructure, type ApiDeStructure } from '../src/ecriture/structure';
 import { creerPortDeRegles } from '../src/ecriture/noms';
-import { lireLesConstats, lireLesCorrections } from '../src/ui/structure/lecture';
+import { casesDesAlias, lireLesCartesDAlias } from '../src/ui/structure/alias';
 import { monterLePanneauDesTokens } from '../src/ui/tokens/panneau';
 import { monterStructure } from '../src/ui/structure';
 import { SANS_RENOMMAGES } from '../src/ui/tokens/cochage';
@@ -81,13 +81,13 @@ test('le cochage sépare les rendus différents, les scopes incertains et les do
   const correction = { id: 'k', sorte: 'alias-de-mode' as const, cible: { variable: 'x', mode: 'u' }, avant: null, apres: { cle: 'a', nom: 'a' }, aRelire: { regle: 'r', avant: null } };
   const constat: Constat = { id: 'c', code: 'C63', type: 'corriger', famille: 'liaisons', layers: [], variants: [], corrections: [correction], faits: { genre: 'alias-attendu', collection: 'S', renduIdentique: 'oui' } };
   const liste = [constat, ...['renduIdentique', 'sansVoisineEnRegle', 'parDossierDeMode'].map((fait, i) => ({ ...constat, id: `c${i}`, corrections: [{ ...correction, id: `k${i}` }], faits: { ...constat.faits, [fait]: fait === 'renduIdentique' ? 'non' : 'oui' } }))];
-  const cartes = lireLesCorrections(liste.flatMap(c => c.corrections ?? []), { nom: () => null, cle: () => null }, liste, true).modes;
-  // Les quatre constats tiennent dans un dossier et ne diffèrent que par leur case : une carte, et chaque ligne garde la sienne (P58, 9.5).
-  assert.equal(cartes.length, 1);
-  assert.deepEqual(cartes[0].lignes.map(l => l.cocheeParDefaut), [true, false, false, false]);
-  assert.equal(regrouperLesCartesDAlias(liste).get('c')!.length, 4);
+  const noms = { nom: () => null, cle: () => null };
+  const cartes = lireLesCartesDAlias(liste, [], noms);
+  // La correction qui change la couleur est une question ; les trois autres ne diffèrent que par leur case.
+  assert.deepEqual(cartes.map(({ etat, constats }) => [etat, constats.length]), [['question', 1], ['correction', 3]]);
+  assert.deepEqual(casesDesAlias(cartes, noms).map(l => l.cocheeParDefaut), [true, false, false]);
   const sansPreuve = { ...constat, faits: { genre: 'alias-attendu' } };
-  assert.equal(lireLesCorrections([correction], { nom: () => null, cle: () => null }, [sansPreuve]).modes[0].cocheeParDefaut, false);
+  assert.deepEqual(lireLesCartesDAlias([sansPreuve], [], noms).map(({ etat }) => etat), ['question'], 'sans preuve d’une couleur identique, le designer choisit');
 });
 
 test('C reçoit les mêmes choix et rend les mêmes constats par le Worker et le sandbox', async () => {
@@ -111,11 +111,12 @@ test('B garde sa question visible quand un autre mode possède déjà sa correct
   const constat = controlerLesAliasAttendus(cat, regles).find(c => c.faits.cle === 'x')!;
   const noms = { nom: () => null, cle: () => null };
   assert.equal(constat.corrections?.length, 1);
-  assert.equal(lireLesConstats([constat], noms, true)[0]?.choix?.length, 2);
-  assert.equal(lireLesCorrections(constat.corrections!, noms, [constat], true).modes.length, 0);
+  const [carte] = lireLesCartesDAlias([constat], [], noms);
+  assert.equal(carte.defauts[0].reponses.length, 2);
+  assert.deepEqual(casesDesAlias([carte], noms), [], 'la correction de l’autre mode attend la réponse');
   const reponse = { ...constat, question: undefined, corrections: corrigerLaQuestionDAlias(cat, constat, 'b') };
   assert.equal(reponse.corrections.length, 2);
-  assert.equal(lireLesCorrections(reponse.corrections, noms, [reponse], true).modes[0].lignes.length, 2);
+  assert.deepEqual(lireLesCartesDAlias([reponse], [], noms).map(({ constats }) => constats.length), [1], 'une variable, une ligne');
 });
 
 test('répondre à la question garde la correction du mode qui suit la paire déclarée', async () => {

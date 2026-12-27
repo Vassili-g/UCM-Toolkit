@@ -1,0 +1,66 @@
+/** P58, 11.5 : une carte réunit les défauts d'un composant quand il en a au moins deux ; les autres constats gardent leur regroupement. Noms inventés. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { rangerLesAlias, type Constat } from '../src/controles/index.js';
+
+const CORRECTION = { corrections: [{ id: 'k', sorte: 'alias-de-mode' as const, cible: {}, avant: null, apres: { nom: 'x' }, aRelire: { regle: '', avant: null } }] };
+const constat = (id: string, faits: Constat['faits'], plus: Partial<Constat> = {}): Constat => ({ id, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [], faits, ...plus });
+const attendu = (variable: string, faits: Constat['faits'] = {}, plus: Partial<Constat> = {}) =>
+  constat(`attendu ${variable}`, { genre: 'alias-attendu', collection: 'Ambiance', sorte: 'couleur', cibles: 'Teintes', variable, modes: 'Jour', ...faits }, plus);
+const entre = (chemin: string, faits: Constat['faits'] = {}) =>
+  constat(`entre ${chemin}`, { genre: 'alias-entre-groupes', collection: 'Teinte', groupeA: 'jour', groupeB: 'nuit', groupe: 'nuit', autreGroupe: 'jour', sorte: 'couleur', variable: `Teinte/${chemin}`, exception: `alias:${chemin}`, renduIdentique: 'non', ...faits }, CORRECTION);
+const DOSSIERS = [{ collection: 'Ambiance', dossier: 'pieces' }, { collection: 'Teinte', dossier: 'nuit/pieces' }];
+const forme = (constats: Constat[], dossiers = DOSSIERS) => rangerLesAlias(constats, dossiers)
+  .map(({ composant, defauts }) => [composant?.nom ?? null, ...defauts.map(({ etat, constats: membres }) => `${etat} ${membres.length}`)]);
+
+test('un composant à deux défauts a une carte, question d’abord, puis à corriger, puis correction', () => {
+  const constats = [
+    attendu('pieces/banniere/fond', { renduIdentique: 'oui' }, CORRECTION), attendu('pieces/banniere/trait'), entre('nuit/pieces/banniere/texte'), entre('nuit/pieces/Banniere/signe'),
+  ];
+  assert.deepEqual(forme(constats), [['banniere', 'question 2', 'corriger 1', 'correction 1']]);
+  assert.deepEqual(rangerLesAlias(constats, DOSSIERS)[0].composant!.collections, ['Ambiance', 'Teinte']);
+});
+
+test('sans dossier coché, aucune carte ne nomme de composant et chacune a un seul défaut', () => {
+  const cartes = rangerLesAlias([attendu('pieces/banniere/fond', { renduIdentique: 'oui' }, CORRECTION), attendu('pieces/banniere/trait'), entre('nuit/pieces/banniere/texte')]);
+  assert.equal(cartes.length, 3);
+  assert.ok(cartes.every(({ composant, defauts }) => composant === undefined && defauts.length === 1));
+});
+
+test('les composants dont le seul défaut n’a pas de correction rejoignent la carte de leur règle', () => {
+  assert.deepEqual(forme([attendu('pieces/banniere/fond'), attendu('pieces/puce/fond'), attendu('gris/fond')]), [[null, 'corriger 3']]);
+  assert.deepEqual(forme([attendu('pieces/banniere/fond'), attendu('pieces/banniere/trait')]), [['banniere', 'corriger 2']]);
+});
+
+test('un composant à un seul défaut avec réponse garde une carte à son nom', () => {
+  assert.deepEqual(forme([entre('nuit/pieces/banniere/texte'), entre('nuit/pieces/banniere/fond'), entre('nuit/pieces/puce/fond')]), [['banniere', 'question 2'], ['puce', 'question 1']]);
+});
+
+test('une variable posée dans le dossier coché n’est d’aucun composant', () => {
+  assert.deepEqual(forme([attendu('pieces/commun'), attendu('pieces/banniere/fond', { renduIdentique: 'oui' }, CORRECTION)]), [[null, 'corriger 1'], ['banniere', 'correction 1']]);
+});
+
+test('le dossier hors règle d’un composant est un de ses défauts', () => {
+  const dossier = constat('dossier', { genre: 'dossier-hors-regle', collection: 'Ambiance', cibles: 'Teintes', dossier: 'pieces/banniere/marge' });
+  assert.deepEqual(forme([dossier, attendu('pieces/banniere/fond')]), [['banniere', 'question 1', 'corriger 1']]);
+});
+
+test('reprendre les liens des autres modes est une seule question, avec les variables dont la couleur ne change pas', () => {
+  const reprise = { memeQueLesAutresModes: 'oui' };
+  const constats = [
+    attendu('pieces/puce/a', { ...reprise, renduIdentique: 'oui' }, CORRECTION), attendu('pieces/puce/b', { ...reprise, renduIdentique: 'non' }, CORRECTION),
+    attendu('pieces/puce/c', { ...reprise, renduIdentique: 'oui', modes: 'Nuit' }, CORRECTION),
+  ];
+  assert.deepEqual(forme(constats), [['puce', 'question 2', 'correction 1']]);
+});
+
+test('hors composant, une correction qui change l’écran ne partage pas la carte de celles qui ne changent rien', () => {
+  const constats = [attendu('gris/a', { renduIdentique: 'oui' }, CORRECTION), attendu('gris/b', { renduIdentique: 'non' }, CORRECTION), attendu('gris/c', { renduIdentique: 'oui', parDossierDeMode: 'oui' }, CORRECTION)];
+  assert.deepEqual(forme(constats), [[null, 'question 1'], [null, 'correction 2']]);
+});
+
+test('chaque constat est dans une carte et une seule ; un écart gardé n’y est pas', () => {
+  const constats = [attendu('pieces/banniere/fond'), attendu('gris/a'), entre('nuit/pieces/banniere/texte'), entre('nuit/pieces/banniere/voile', { garde: 'oui' }), attendu('gris/b', {}, { question: { id: 'q', candidats: [] } })];
+  const ranges = rangerLesAlias(constats, DOSSIERS).flatMap(({ defauts }) => defauts.flatMap(({ constats: membres }) => membres.map(({ id }) => id)));
+  assert.deepEqual([...ranges].sort(), constats.map(({ id }) => id).filter((id) => !id.includes('voile')).sort());
+});

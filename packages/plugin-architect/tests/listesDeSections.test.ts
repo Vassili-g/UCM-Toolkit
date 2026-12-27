@@ -348,7 +348,7 @@ function monterLesRenommages(groupes: Bilan['groupes'], filtre: { id: string; no
   const coquille = {
     frontiere,
     panneaux: { aAppliquer: { contenu } },
-    tokens: { poserLesGestes() {} },
+    tokens: { poserLesGestes() {}, poserLaRegle() {} },
     filtre: () => filtre,
     enleverLeFiltre,
     abonner: (fonction: (message: MessageAAfficher) => void) => { ecouteur = fonction; return () => {}; },

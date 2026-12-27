@@ -92,7 +92,7 @@ test('R10 montre la valeur et son unité dans une carte avec une case décochée
     cases[0].checked = true;
     cases[0].dispatchEvent(new Event('change'));
     assert.deepEqual(rendu.idsCoches(), [m.constat.id]);
-    const garder = comme(hotes.textes).querySelectorAll('button').find(b => b.textContent === 'Garder cette différence');
+    const garder = comme(hotes.textes).querySelectorAll('button').find(b => b.textContent === 'Garder la valeur actuelle');
     assert.ok(garder);
     garder.dispatchEvent(new Event('click'));
     assert.deepEqual(gardes, [m.constat.id]);

@@ -27,6 +27,8 @@ export interface ConfigurationMontee {
   noterLeLotDeVariables(nombre: number): void;
   /** Passe à l'onglet Composants et amène la section des tokens dans la vue dès sa réception. */
   montrerLesCollectionsDesTokens(): void;
+  /** Passe à l'onglet Library dès que la Configuration est lue. */
+  montrerLaPageLibrary(): void;
 }
 
 interface LigneDeCollection {
@@ -492,7 +494,8 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     ongletComposants.hidden = collections === undefined && !motsRetenus;
     onglets.definirDisponible('library', collections !== undefined);
     ongletLibrary.hidden = collections === undefined;
-    if (collections !== undefined && onglets.actif() === 'library') versSandbox({ type: 'lire-regles-d-alias' });
+    if (collections !== undefined && libraryAMontrer) montrerLaPageLibrary();
+    else if (collections !== undefined && onglets.actif() === 'library') versSandbox({ type: 'lire-regles-d-alias' });
     sansComposant.hidden = collections === undefined || composant != null;
     titreDesCollectionsDeTokens.textContent = composant ? TEXTES.tokensDuComposant(composant.nom) : '';
     aideDesCollectionsDeTokens.textContent = composant ? TEXTES.tokensDuComposantAide(composant.nom) : '';
@@ -572,6 +575,13 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     collectionsAMontrer = false;
     titreDesCollectionsDeTokens.focus({ preventScroll: true });
     titreDesCollectionsDeTokens.scrollIntoView({ block: 'start' });
+  }
+
+  let libraryAMontrer = false;
+  function montrerLaPageLibrary(): void {
+    if (ongletLibrary.hidden) { libraryAMontrer = true; return; }
+    libraryAMontrer = false;
+    onglets.selectionner('library');
   }
 
   function montrerLesCollectionsDesTokens(): void {
@@ -828,5 +838,5 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     montrerLeLot(TEXTES.lotDeVariablesHistorique(nombre, TEXTES.quandLeLot(maintenant.toISOString(), maintenant)), true);
   }
 
-  return { recevoirConfiguration, noterLaCreation, noterLeLotDeVariables, montrerLesCollectionsDesTokens };
+  return { recevoirConfiguration, noterLaCreation, noterLeLotDeVariables, montrerLesCollectionsDesTokens, montrerLaPageLibrary };
 }

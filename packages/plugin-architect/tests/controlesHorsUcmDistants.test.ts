@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  controlerLesAliasAttendus, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, controlerLesStyles, styleADesChampsEnDur, styleADesLiaisonsAJuger,
+  controlerLesAliasAttendus, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, poserLesEffetsDAlias, controlerLesStyles, styleADesChampsEnDur, styleADesLiaisonsAJuger,
   type CatalogueDeReference, type ChoixDePaire, type ChoixDesJeux, type Constat, type RegleDAlias, type StyleLocalLu, type VariableDuCatalogue,
 } from '@ucm-kit/core/controles';
 
@@ -91,9 +91,9 @@ const JEUX: ChoixDesJeux = { champs: ['graisse'], espaces: true, exceptions: [] 
 const ENTREE: EntreeHorsUcm = { catalogue: LIBRARY, regles: REGLES, paires: PAIRES, jeux: JEUX, styles: STYLES };
 const SANS_CATALOGUE: EntreeHorsUcm = { catalogue: null, regles: [], paires: [], jeux: null, styles: STYLES };
 
-/** La référence : les fonctions du kit appelées une à une, dans l'ordre où `constatsHorsUcm` les appelait avant 3.7. */
+/** La référence : les fonctions du kit appelées une à une, dans l'ordre où `constatsHorsUcm` les appelait avant 3.7, puis les effets des alias. */
 function direct({ catalogue, regles, paires, jeux, styles }: EntreeHorsUcm): Constat[] {
-  return [
+  const constats = [
     ...(catalogue ? controlerLesGenresPhysiques(catalogue) : []),
     ...(catalogue ? controlerLesAliasAttendus(catalogue, regles) : []),
     ...(catalogue ? controlerLesCouleursTransparentes(catalogue, jeux ?? undefined, { gardes: true }) : []),
@@ -102,6 +102,8 @@ function direct({ catalogue, regles, paires, jeux, styles }: EntreeHorsUcm): Con
     ...(jeux === null ? [] : controlerLesJeuxDeStyles(styles, jeux, 'libre', { gardes: true })),
     ...(jeux === null || catalogue === null ? [] : controlerLesEspaces(catalogue, jeux, { gardes: true })),
   ];
+  if (catalogue) poserLesEffetsDAlias(catalogue, constats);
+  return constats;
 }
 
 const genres = (constats: readonly Constat[]): string[] => constats.map(({ code, faits }) => (faits.genre === undefined ? code : String(faits.genre)));
@@ -132,7 +134,7 @@ test('le module pur rend les constats du kit dans leur ordre', () => {
 test('chaque étape menée a ses heures, dans l\'ordre ; une étape sans objet n\'y figure pas', () => {
   const horloge = (() => { let t = 100; return () => (t += 5); })();
   assert.deepEqual(controlerHorsUcm(ENTREE, horloge).heures.map(({ phase, debut, fin }) => [phase, fin - debut]), [
-    ['structure-genres', 5], ['structure-alias', 5], ['structure-jeux', 5], ['structure-paires', 5], ['structure-styles', 5], ['structure-jeux', 5], ['structure-jeux', 5],
+    ['structure-genres', 5], ['structure-alias', 5], ['structure-jeux', 5], ['structure-paires', 5], ['structure-styles', 5], ['structure-jeux', 5], ['structure-jeux', 5], ['structure-alias', 5],
   ]);
   assert.deepEqual(controlerHorsUcm(SANS_CATALOGUE).heures.map(({ phase }) => phase), ['structure-styles']);
 });
@@ -160,7 +162,7 @@ test('le journal des contrôles par le Worker note le transfert, le démarrage, 
   assert.deepEqual(passages.map((p) => [p.phase, p.voie ?? null, p.demande]), [
     ['worker-transfert', null, 6], ['worker-demarrage', null, 6],
     ['structure-genres', 'worker', 6], ['structure-alias', 'worker', 6], ['structure-jeux', 'worker', 6], ['structure-paires', 'worker', 6],
-    ['structure-styles', 'worker', 6], ['structure-jeux', 'worker', 6], ['structure-jeux', 'worker', 6], ['worker-retour', null, 6],
+    ['structure-styles', 'worker', 6], ['structure-jeux', 'worker', 6], ['structure-jeux', 'worker', 6], ['structure-alias', 'worker', 6], ['worker-retour', null, 6],
   ]);
   for (const p of passages) assert.ok(p.fin >= p.debut, `${p.phase} : la fin suit le début`);
 });

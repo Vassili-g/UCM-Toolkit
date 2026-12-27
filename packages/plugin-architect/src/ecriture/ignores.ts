@@ -25,7 +25,7 @@ const PREFIXE = 'proposition:';
 const PREFIXE_DU_ROLE = 'role-ucm:';
 
 /** Les genres que Garder tel quel peut ranger hors UCM dans la liste d'Ignorer. */
-export const GENRES_GARDES_TELS_QUELS: readonly unknown[] = ['alias-attendu', 'mode-croise', 'style-en-dur', 'jeux-identiques', GENRE_HORS_DU_GROUPE];
+export const GENRES_GARDES_TELS_QUELS: readonly unknown[] = ['alias-attendu', 'mode-croise', 'style-en-dur', 'jeux-identiques', 'style-du-mode', GENRE_HORS_DU_GROUPE];
 
 /** La clé qui retire la proposition d'un constat sans l'ignorer. */
 export const cleDeLaProposition = (idDuConstat: string): string => `${PREFIXE}${idDuConstat}`;

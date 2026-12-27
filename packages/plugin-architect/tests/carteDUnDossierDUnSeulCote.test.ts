@@ -12,7 +12,7 @@ test('le dossier rend sa phrase, ses chemins et le geste de différence', () => 
  assert.match(JSON.stringify(carte), /"chemin":"Thème\/clair\/second"/);
  assert.equal(carte.ecart, 'difference');
  assert.match(JSON.stringify(carte), /leurs 2 variables/);
- assert.match(JSON.stringify(carte), /Renommez le dossier/);
+ assert.match(JSON.stringify(carte), /Donnez les mêmes noms aux dossiers/);
  assert.match(JSON.stringify(carte), /"chemin":"Thème\/sombre\/autre"/);
 });
 test('Garder range le dossier et conserve ses variables absorbées', async () => {

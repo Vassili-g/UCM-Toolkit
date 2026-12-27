@@ -3,7 +3,7 @@
  * document pour toute l'équipe du fichier : données partagées du nœud racine, sous `ESPACE_ARCHITECT`. Ce sont les seules écritures de
  * la configuration dans le document ; le niveau d'accessibilité, lui, est une préférence personnelle et reste dans `clientStorage`.
  */
-import { lireLaFonction, lireLeChoixDesJeux, lireLesChoixDePaires, lireLesReglesDAlias, texteDesChoixDePaires, texteDesReglesDAlias, texteDuChoixDesJeux, type ChoixDePaire, type ChoixDesJeux, type RegleDAlias } from '@ucm-kit/core/controles';
+import { lireLaFonction, lireLeChoixDesJeux, lireLesChoixDePaires, lireLesDossiersDeComposants, lireLesReglesDAlias, texteDesChoixDePaires, texteDesDossiersDeComposants, texteDesReglesDAlias, texteDuChoixDesJeux, type ChoixDePaire, type ChoixDesJeux, type DossierDeComposants, type RegleDAlias } from '@ucm-kit/core/controles';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import type { ChoixDeComposant } from '../messages/configuration';
 export type { ChoixDeComposant } from '../messages/configuration';
@@ -134,6 +134,24 @@ export function rangerLeChoixDesJeux(api: PortDeLibraryChoisie, choix: ChoixDesJ
     const texte = texteDuChoixDesJeux(choix);
     if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.jeuxDeStyles) !== texte) {
       api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.jeuxDeStyles, texte);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Les dossiers de composants que le designer a cochés (P58, 11.9) ; `null` sans réponse, ou quand la lecture lève. */
+export function lireLesDossiersDeComposantsRanges(api: PortDeLibraryChoisie): DossierDeComposants[] | null {
+  try { return lireLesDossiersDeComposants(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.dossiersDeComposants)); } catch { return null; }
+}
+
+/** Range la réponse et rend `true` ; rend `false` quand l'écriture lève. Une réponse déjà rangée n'est pas réécrite. */
+export function rangerLesDossiersDeComposants(api: PortDeLibraryChoisie, dossiers: readonly DossierDeComposants[]): boolean {
+  try {
+    const texte = texteDesDossiersDeComposants(dossiers);
+    if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.dossiersDeComposants) !== texte) {
+      api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.dossiersDeComposants, texte);
     }
     return true;
   } catch {
