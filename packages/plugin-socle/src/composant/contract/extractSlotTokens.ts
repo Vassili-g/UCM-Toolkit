@@ -572,15 +572,14 @@ export async function getSlotTokens(
           action: 'Reliez ces usages à deux variables distinctes, puis réexportez.',
         });
       }
+      // Le calque porte ce token : il figure sous sa clé (FORMAT.md, `paintPlacements`), même rendu avec la géométrie du premier.
+      if (binding.node.id && !known.value.nodeIds?.includes(binding.node.id)) {
+        known.value.nodeIds = [...(known.value.nodeIds ?? []), binding.node.id];
+      }
       // Même token, géométrie différente : la feuille n'a qu'une entrée par
       // token, ce cas reste réellement irreprésentable.
       if (memeLargeur(known.value.width, value.width) && known.value.align === value.align
-        && known.value.inLayout === value.inLayout) {
-        if (binding.node.id && !known.value.nodeIds?.includes(binding.node.id)) {
-          known.value.nodeIds = [...(known.value.nodeIds ?? []), binding.node.id];
-        }
-        continue;
-      }
+        && known.value.inLayout === value.inLayout) continue;
       // TODO(texte) Valider le cas d'un même stroke compté dans la mise en page sur un seul des deux layers.
       const cible = await sujetDuChamp(binding.node, [...BINDING_PATTERNS.strokeWidth.flat(), 'strokeAlign', 'strokesIncludedInLayout'], true);
       pousserNote(warnings, pointDe(cible.texte, {

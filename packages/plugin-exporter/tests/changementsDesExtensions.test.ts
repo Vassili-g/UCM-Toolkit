@@ -1,0 +1,70 @@
+/** Les changements d'une collection étendue : ses surcharges, valeur héritée comprise, et sa parente. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { comme } from '../../plugin-socle/tests/aides/domDeTest';
+import { changementsDuContenu } from '../src/tokens/baseDesChangements';
+import { aplatirLesTokens, comparerLesTokens, type TokensAplatis } from '../src/tokens/changements';
+import { createBandeDesChangements } from '../src/ui/components/BandeDesChangements';
+import { monter } from './aides/interfaceMontee';
+import { collection, exporterLeFichier, extension, rgba, variable } from './fichierDeVariables';
+
+const ROSE = rgba(1, 0.5, 0.5, 1);
+const VERT = rgba(0, 1, 0, 1);
+
+/** `corail` et `ocre` : leurs surcharges de `fond`, par rang de mode ; `null` retire la collection étendue. */
+async function aplati({ corail = {}, ocre = null, ocreSousMarque = false }: {
+  corail?: Record<number, ReturnType<typeof rgba>>; ocre?: Record<number, ReturnType<typeof rgba>> | null; ocreSousMarque?: boolean;
+}): Promise<TokensAplatis> {
+  const marque = collection('marque', 'Marque', ['Clair', 'Sombre']);
+  const etendue = extension('corail', 'Corail', marque, marque, { fond: corail });
+  const collections = [marque, etendue, ...(ocre === null ? [] : [extension('ocre', 'Ocre', ocreSousMarque ? marque : etendue, marque, { fond: ocre })])];
+  const variables = [variable(marque, 'fond', 'fond', 'COLOR', [rgba(1, 0, 0, 1), rgba(0, 0, 1, 1)])];
+  return aplatirLesTokens(JSON.parse((await exporterLeFichier({ fichier: { collections, variables, textStyles: [] } })).content));
+}
+
+/** Le texte de chaque ligne de la feuille que la bande ouvre. */
+function lignesAffichees(avant: TokensAplatis, apres: TokensAplatis): string[] {
+  monter();
+  const ui = createBandeDesChangements({ onActualiser() {} });
+  document.body.append(ui.element);
+  ui.mettre(changementsDuContenu(apres, { etat: 'non-lu', raison: 'Dépôt non choisi' }, null, { aplati: avant } as Parameters<typeof changementsDuContenu>[3]), []);
+  comme(ui.element.querySelector('.bande-element')).clic();
+  return Array.from(document.body.querySelectorAll('.ligne-changement')).map((ligne) => comme(ligne).textContent);
+}
+
+test('une surcharge changée montre sa collection étendue, son mode, la couleur publiée et celle à publier', async () => {
+  const lignes = lignesAffichees(await aplati({ corail: { 0: ROSE } }), await aplati({ corail: { 0: VERT } }));
+  assert.equal(lignes.length, 1);
+  assert.match(lignes[0], /corail · clair.*#FF8080.*#00FF00/s);
+});
+
+test('une surcharge ajoutée ou retirée montre la valeur héritée de l’autre côté, celle de la parente la plus proche', async () => {
+  const sans = await aplati({ corail: { 0: ROSE }, ocre: {} });
+  const avec = await aplati({ corail: { 0: ROSE }, ocre: { 0: VERT, 1: VERT } });
+  assert.deepEqual(comparerLesTokens(sans, avec).map(({ extension: nom, mode, lectures }) => [nom, mode, lectures?.avant.h, lectures?.apres.h]), [
+    ['ocre', 'clair', '#FF8080FF', '#00FF00FF'], ['ocre', 'sombre', '#0000FFFF', '#00FF00FF'],
+  ]);
+  assert.deepEqual(comparerLesTokens(avec, sans).map(({ mode, lectures }) => [mode, lectures?.avant.h, lectures?.apres.h]), [
+    ['clair', '#00FF00FF', '#FF8080FF'], ['sombre', '#00FF00FF', '#0000FFFF'],
+  ]);
+});
+
+test('une collection étendue rattachée à une autre parente donne une ligne, ajoutée ou retirée aussi', async () => {
+  const sousCorail = await aplati({ corail: { 1: ROSE }, ocre: { 0: VERT } });
+  const sousMarque = await aplati({ corail: { 1: ROSE }, ocre: { 0: VERT }, ocreSousMarque: true });
+  const lignes = lignesAffichees(sousCorail, sousMarque);
+  assert.equal(lignes.length, 1);
+  assert.match(lignes[0], /Collection parente de ocre.*corail.*marque/s);
+  assert.deepEqual(comparerLesTokens(await aplati({}), await aplati({ ocre: {} })), [
+    { nature: 'collection-parente', prefixe: 'marque', extension: 'ocre', defauts: { apres: 'corail' } },
+  ]);
+  assert.deepEqual(comparerLesTokens(sousCorail, sousCorail), []);
+});
+
+test('un envoi rangé avant ces champs garde une seule ligne pour la variable, et aucune parente inventée', async () => {
+  const ancien = await aplati({ corail: { 0: ROSE }, ocre: {} });
+  delete ancien.n;
+  for (const feuille of ancien.f) delete feuille.x;
+  const entrees = comparerLesTokens(ancien, await aplati({ corail: { 0: VERT }, ocre: {}, ocreSousMarque: true }));
+  assert.deepEqual(entrees.map(({ nature, extension: nom }) => [nature, nom]), [['modifiee', undefined]]);
+});

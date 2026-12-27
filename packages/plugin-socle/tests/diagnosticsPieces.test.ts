@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { calquesDePublication, declarerLesRacinesDeVariants, localisationsDe, partiesDe, reporterLocalisations } from '../src/composant/contract/localisation';
-import { cadre, occurrence, pointsDuContour } from './aides/calquesDePiece';
+import { cadre, feuilleDuContour, occurrence, pointsDuContour } from './aides/calquesDePiece';
 
 test('2.3a, les épaisseurs par côté sans variable ont leur texte', async () => {
   const warnings = await pointsDuContour([cadre()]);
@@ -99,3 +99,15 @@ test('2.3c, le conflit cite les deux variantes sans changer l’impact ni l’ac
   assert.equal(point?.impact, "Le contrat ne garde que celui de « Cadre » : la stroke weight et l'alignement de ce layer manqueront au développeur.");
   assert.equal(point?.action, 'Réglez les deux strokes de la même façon, ou reliez-les à deux variables différentes, puis réexportez.');
 });
+
+for (const [ecart, geometrie] of [
+  ['un autre alignement', { strokeAlign: 'CENTER' }],
+  ['une autre place dans la mise en page', { strokesIncludedInLayout: true }],
+  ['une autre épaisseur', { strokeWeight: 2, strokeTopWeight: 2, strokeRightWeight: 2, strokeBottomWeight: 2, strokeLeftWeight: 2 }],
+] as const) {
+  test(`un second layer du même token avec ${ecart} figure sous la clé du contour`, async () => {
+    const noeuds = [cadre('1:2', [1, 1, 1, 1]), Object.assign(cadre('1:3', [1, 1, 1, 1]), geometrie)];
+    const { strokes } = await feuilleDuContour(noeuds);
+    assert.deepEqual(strokes.map(({ nodeIds }) => nodeIds), [['1:2', '1:3']]);
+  });
+}

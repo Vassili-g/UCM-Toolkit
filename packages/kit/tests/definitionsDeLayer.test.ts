@@ -76,7 +76,7 @@ test('E1.3 : un FRAME ou un TEXT n\'est jamais une icône, ni un RECTANGLE ou un
 });
 
 test('E1.4 : un anneau est nommé Ring ou Focus ring (focus-ring toléré, point ou tiret bas en tête), ou lié à un token de rôle ring', () => {
-  for (const nom of ['Ring', 'ring', 'Focus ring', 'Focus Ring', 'focus-ring', 'focus_ring', '.Ring', '_ring']) assert.equal(estUnNomDAnneau(nom), true, nom);
+  for (const nom of ['Ring', 'ring', 'Focus ring', 'Focus Ring', 'focus-ring', 'focus_ring', '.Ring', '_ring', 'Ring ', ' Focus ring ', '.Ring ']) assert.equal(estUnNomDAnneau(nom), true, nom);
   for (const nom of ['Focus', 'outline', 'Ring Wrapper', 'Ringtone', 'Spring', 'Divider']) assert.equal(estUnNomDAnneau(nom), false, nom);
   assert.equal(estUnAnneau({ nom: 'Outline' }, ['ring']), true);
   assert.equal(estUnAnneau({ nom: 'Focus ring' }, ['border']), true);
@@ -92,11 +92,12 @@ test('E1.5 : trois rôles désignent un layer, divider, ring et icon, et les aut
 });
 
 test('E1.5 : le rôle qu\'un layer désigne par son nom ou par son instance', () => {
-  for (const nom of ['Divider', 'divider', 'Separator', '.Divider']) assert.equal(estUnNomDeSeparateur(nom), true, nom);
+  for (const nom of ['Divider', 'divider', 'Separator', '.Divider', 'Divider ', ' Separator']) assert.equal(estUnNomDeSeparateur(nom), true, nom);
   for (const nom of ['Line', 'Dividers', 'Divider wrapper', 'Ring']) assert.equal(estUnNomDeSeparateur(nom), false, nom);
   assert.equal(roleQueLeLayerDesigne({ nom: 'Divider', type: 'RECTANGLE' }), 'divider');
   assert.equal(roleQueLeLayerDesigne({ nom: 'Separator', type: 'LINE' }), 'divider');
   assert.equal(roleQueLeLayerDesigne({ nom: 'Focus ring', type: 'FRAME' }), 'ring');
+  assert.equal(roleQueLeLayerDesigne({ nom: 'Ring ', type: 'FRAME' }), 'ring');
   assert.equal(roleQueLeLayerDesigne(instance('Leading', 'Icon')), 'icon');
   assert.equal(roleQueLeLayerDesigne({ nom: 'Container', type: 'FRAME' }), undefined);
   assert.equal(roleQueLeLayerDesigne({ nom: 'Icon', type: 'FRAME' }), undefined, 'le nom Icon d\'un FRAME ne désigne pas le rôle icon');

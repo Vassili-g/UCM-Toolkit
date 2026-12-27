@@ -1,7 +1,7 @@
 /** Aplati compact des publications de tokens et comparaison de leurs feuilles, sans lecture de Figma. */
 import {
-  EXTENSION_ALIAS_OPACITE_TOKENS, EXTENSION_ID_TOKENS, EXTENSION_MODES_TOKENS,
-  EXTENSION_SELECTION_TOKENS, EXTENSION_STYLE_FIGMA, EXTENSION_SURCHARGES_TOKENS, valeurDuToken,
+  axeDesExtensions, EXTENSION_ALIAS_OPACITE_TOKENS, EXTENSION_AXE_TOKENS, EXTENSION_ID_TOKENS, EXTENSION_MODES_TOKENS,
+  EXTENSION_SELECTION_TOKENS, EXTENSION_STYLE_FIGMA, EXTENSION_SURCHARGES_TOKENS, MODE_DE_BASE, valeurDuToken,
   type DocumentDeTokens, type SelectionDeTokens, type TokenDeDocument,
 } from '@ucm-kit/core/format';
 import { axesDeTokens, cheminDeReference, indexerTokensDtcg, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
@@ -30,7 +30,12 @@ export interface FeuilleAplatie {
    * réglage, absent d'un aplati rangé avant ce champ : la comparaison ignore alors les réglages.
    */
   r?: NonNullable<FeuilleAplatie['c']>[string];
+  /** Les surcharges de chaque collection étendue, par mode : empreinte et lecture. Absent d'un aplati rangé avant ce champ, où `e` les compare seul. */
+  x?: Record<string, Record<string, { v: string } & LectureDeValeur>>;
 }
+
+/** Une valeur telle que la bande l'écrit : `a` et `h` d'une feuille, pour un seul mode. */
+export interface LectureDeValeur { a?: string; h?: string }
 
 /** Les feuilles et la sélection du document ; aucune valeur brute n'est conservée. */
 export interface TokensAplatis {
@@ -38,13 +43,21 @@ export interface TokensAplatis {
   s?: SelectionDeTokens;
   /** Les modes de chaque collection, celui par défaut en tête. Absent d'un aplati rangé avant ce champ : la comparaison l'ignore alors. */
   m?: Record<string, string[]>;
+  /** Par collection, la parente de chaque collection étendue, `base` pour la collection elle-même. Absent d'un aplati rangé avant ce champ. */
+  n?: Record<string, Record<string, string>>;
 }
 
 /** Une entrée exploitable par la liste des changements, sans texte destiné au designer. */
 export interface ChangementDeToken {
-  /** `mode-par-defaut` porte la collection dans `prefixe` et les deux modes dans `defauts`. */
-  nature: 'modifiee' | 'renommee' | 'nouvelle' | 'retiree' | 'collection-exclue' | 'mode-par-defaut';
-  defauts?: { avant: string; apres: string };
+  /**
+   * `mode-par-defaut` porte la collection dans `prefixe` et les deux modes dans `defauts`. `collection-parente` porte la collection
+   * étendue dans `extension` et ses deux parentes dans `defauts` ; une parente absente dit une collection étendue ajoutée ou retirée.
+   */
+  nature: 'modifiee' | 'renommee' | 'nouvelle' | 'retiree' | 'collection-exclue' | 'mode-par-defaut' | 'collection-parente';
+  defauts?: { avant?: string; apres?: string };
+  /** La collection étendue dont la surcharge change dans `mode` ; `lectures` donne ce qu'elle rend, valeur héritée comprise. */
+  extension?: string;
+  lectures?: { avant: LectureDeValeur; apres: LectureDeValeur };
   avant?: FeuilleAplatie;
   apres?: FeuilleAplatie;
   modifiee?: boolean;
@@ -125,6 +138,21 @@ function champsDuCompose(valeur: unknown): NonNullable<FeuilleAplatie['c']>[stri
   return champs;
 }
 
+const propre = <T>(objet: Readonly<Record<string, T>> | undefined, cle: string): T | undefined => (
+  objet !== undefined && Object.prototype.hasOwnProperty.call(objet, cle) ? objet[cle] : undefined);
+
+/** Les surcharges d'une feuille par collection étendue et par mode ; une couleur se résout dans l'extension qui la porte. */
+function surchargesDe(document: DocumentDeTokens, feuille: TokenDeDocument): FeuilleAplatie['x'] {
+  const axe = feuille.$extensions?.[EXTENSION_AXE_TOKENS];
+  const surcharges = Object.entries(feuille.$extensions?.[EXTENSION_SURCHARGES_TOKENS] ?? {});
+  return Object.fromEntries(surcharges.map(([extension, parMode]) => [extension, Object.fromEntries(Object.entries(parMode).map(([mode, valeur]) => {
+    const couleur = feuille.$type === 'color';
+    const a = couleur && cheminDeReference(valeur) === null ? undefined : lectureDeLaValeur(valeur);
+    const h = couleur ? hexadecimal(document, valeur, axe === undefined ? {} : { [axe]: mode, [axeDesExtensions(axe)]: extension }) : undefined;
+    return [mode, { v: empreinte(valeur), ...lecture(a, h) }];
+  }))]));
+}
+
 /** Aplatit un document publié ; les empreintes lisent les références brutes et les pastilles seules les résolvent. */
 export function aplatirLesTokens(document: DocumentDeTokens): TokensAplatis {
   const axes = axesDeTokens(document).axes;
@@ -155,7 +183,7 @@ export function aplatirLesTokens(document: DocumentDeTokens): TokensAplatis {
       v: Object.fromEntries(Object.entries(valeurs).map(([mode, valeur]) => [mode, empreinte(valeur)])),
       ...(extensions?.[EXTENSION_ALIAS_OPACITE_TOKENS] === undefined ? {} : { o: empreinte(extensions[EXTENSION_ALIAS_OPACITE_TOKENS]) }),
       ...(feuille.$description === undefined ? {} : { d: empreinte(feuille.$description) }),
-      ...(extensions?.[EXTENSION_SURCHARGES_TOKENS] === undefined ? {} : { e: empreinte(extensions[EXTENSION_SURCHARGES_TOKENS]) }),
+      ...(extensions?.[EXTENSION_SURCHARGES_TOKENS] === undefined ? {} : { e: empreinte(extensions[EXTENSION_SURCHARGES_TOKENS]), x: surchargesDe(document, feuille) }),
       ...(Object.keys(h).length === 0 ? {} : { h }),
       ...(Object.keys(a).length === 0 ? {} : { a }),
       ...(compose ? { c: Object.fromEntries(Object.entries(valeurs).map(([mode, valeur]) => [mode, champsDuCompose(valeur)])), r: champsDuCompose(extensions?.[EXTENSION_STYLE_FIGMA] ?? {}) } : {}),
@@ -163,7 +191,9 @@ export function aplatirLesTokens(document: DocumentDeTokens): TokensAplatis {
   }
   const selection = document.$extensions?.[EXTENSION_SELECTION_TOKENS];
   const m = Object.fromEntries(axes.map(({ nom, defaut, modes }) => [nom, [defaut, ...modes.filter((mode) => mode !== defaut)]]));
-  return { f, ...(axes.length === 0 ? {} : { m }), ...(selection === undefined ? {} : { s: JSON.parse(JSON.stringify(selection)) as SelectionDeTokens }) };
+  const n = Object.fromEntries(axes.map(({ nom, extensions }) => [nom, Object.fromEntries(Object.entries(extensions ?? {}).map(([extension, { parent }]) => [extension, parent]))] as const)
+    .filter(([, parentes]) => Object.keys(parentes).length > 0));
+  return { f, ...(axes.length === 0 ? {} : { m, n }), ...(selection === undefined ? {} : { s: JSON.parse(JSON.stringify(selection)) as SelectionDeTokens }) };
 }
 
 /** Les réglages de style qui diffèrent, ou aucun quand l'un des deux aplatis ne les a pas rangés. */
@@ -180,6 +210,51 @@ function ecarts(avant: FeuilleAplatie, apres: FeuilleAplatie): { modifiee: boole
     modifiee: autres || modes.length > 0,
     ...(!autres && modes.length === 1 && modes[0] !== '' ? { mode: modes[0] } : {}),
   };
+}
+
+/** Une lecture sans clé vide : le Worker la rend par JSON, qui retirerait une clé `undefined`. */
+const lecture = (a: string | undefined, h: string | undefined): LectureDeValeur => ({ ...(a === undefined ? {} : { a }), ...(h === undefined ? {} : { h }) });
+
+/** Ce qu'une collection étendue rend pour un mode : sa surcharge, sinon celle de sa parente la plus proche, sinon la valeur de la collection. */
+function lectureDansLExtension({ n }: TokensAplatis, feuille: FeuilleAplatie, extension: string, mode: string): LectureDeValeur {
+  const axe = Object.keys(n ?? {}).filter((nom) => feuille.p.startsWith(`${nom}.`)).sort((a, b) => b.length - a.length)[0];
+  const parentes = axe === undefined ? undefined : n![axe];
+  const vues = new Set<string>();
+  for (let courante: string | undefined = extension; courante !== undefined && courante !== MODE_DE_BASE && !vues.has(courante); courante = propre(parentes, courante)) {
+    vues.add(courante);
+    const surcharge = propre(propre(feuille.x, courante), mode);
+    if (surcharge) return lecture(surcharge.a, surcharge.h);
+  }
+  return lecture(propre(feuille.a, mode), propre(feuille.h, mode));
+}
+
+/** Une ligne par surcharge ajoutée, changée ou retirée ; aucune quand l'un des deux aplatis ne porte que l'empreinte `e`. */
+function lignesDesSurcharges(ancien: TokensAplatis, nouveau: TokensAplatis, avant: FeuilleAplatie, apres: FeuilleAplatie): ChangementDeToken[] {
+  if (avant.e === apres.e || [avant, apres].some(({ e, x }) => e !== undefined && x === undefined)) return [];
+  const lignes: ChangementDeToken[] = [];
+  for (const extension of new Set([...Object.keys(avant.x ?? {}), ...Object.keys(apres.x ?? {})])) {
+    const [a, n] = [propre(avant.x, extension) ?? {}, propre(apres.x, extension) ?? {}];
+    for (const mode of new Set([...Object.keys(a), ...Object.keys(n)])) {
+      if (propre(a, mode)?.v === propre(n, mode)?.v) continue;
+      lignes.push({ nature: 'modifiee', avant, apres, modifiee: true, extension, mode,
+        lectures: { avant: lectureDansLExtension(ancien, avant, extension, mode), apres: lectureDansLExtension(nouveau, apres, extension, mode) } });
+    }
+  }
+  return lignes;
+}
+
+/** Les collections étendues ajoutées, retirées ou rattachées à une autre parente : leurs valeurs héritées changent sans qu'aucune feuille ne change. */
+function changementsDesParentes(ancien: TokensAplatis, nouveau: TokensAplatis): ChangementDeToken[] {
+  if (!ancien.n || !nouveau.n) return [];
+  return [...new Set([...Object.keys(ancien.n), ...Object.keys(nouveau.n)])].flatMap((prefixe) => {
+    // Une collection absente d'un côté se dit déjà par ses variables.
+    if (!propre(ancien.m, prefixe) || !propre(nouveau.m, prefixe)) return [];
+    const [a, n] = [propre(ancien.n, prefixe), propre(nouveau.n, prefixe)];
+    return [...new Set([...Object.keys(a ?? {}), ...Object.keys(n ?? {})])].flatMap((extension): ChangementDeToken[] => {
+      const [avant, apres] = [propre(a, extension), propre(n, extension)];
+      return avant === apres ? [] : [{ nature: 'collection-parente', prefixe, extension, defauts: { ...(avant === undefined ? {} : { avant }), ...(apres === undefined ? {} : { apres }) } }];
+    });
+  });
 }
 
 /** Apparie par identifiant, puis par chemin pour les anciennes feuilles sans identifiant ; regroupe les collections exclues. */
@@ -212,7 +287,12 @@ export function comparerLesTokens(ancien: TokensAplatis, nouveau: TokensAplatis)
       for (const champ of reglagesChanges(avant, apres)) {
         if (!lignes.some((ligne) => ligne.champ === champ)) lignes.push({ nature: 'modifiee', avant, apres, champ });
       }
-      changements.push(...(lignes.length ? lignes : [{ nature: 'modifiee' as const, avant, apres, ...changement }]));
+      const surcharges = lignesDesSurcharges(ancien, nouveau, avant, apres);
+      // Les surcharges ont leurs lignes : la ligne de la variable ne reste que si autre chose change.
+      const horsSurcharges = surcharges.length ? ecarts({ ...avant, e: undefined }, { ...apres, e: undefined }) : changement;
+      if (lignes.length) changements.push(...lignes);
+      else if (horsSurcharges.modifiee) changements.push({ nature: 'modifiee', avant, apres, ...horsSurcharges });
+      changements.push(...surcharges);
     }
   }
   const selection = nouveau.s;
@@ -232,5 +312,6 @@ export function comparerLesTokens(ancien: TokensAplatis, nouveau: TokensAplatis)
     // Un défaut que la publication ne connaissait pas est un mode renommé ou ajouté : ses valeurs le disent déjà.
     if (modes && modes[0] !== apres && modes.includes(apres)) changements.push({ nature: 'mode-par-defaut', prefixe, defauts: { avant: modes[0], apres } });
   }
+  changements.push(...changementsDesParentes(ancien, nouveau));
   return changements;
 }

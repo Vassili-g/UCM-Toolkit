@@ -1,4 +1,5 @@
 /** La bande ouvre la feuille haute du socle. Les filtres et la tête du tableau restent fixes pendant le défilement des collections. */
+import { MODE_DE_BASE } from '@ucm-kit/core/format';
 import { CHAMPS_DE_TYPOGRAPHIE } from '@ucm-kit/core/referentiel';
 import { creerAlerte, creerIcone, libelleDuType } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerBande, creerBandeTenue, creerGroupeDePuces, creerPuce } from 'ucm-plugin-socle/src/ui/Bande';
@@ -8,7 +9,7 @@ import { creerGroupeDeChangements, creerLigneDeChangement, creerListeDeChangemen
 import { createFeuille, type FeuilleUi } from 'ucm-plugin-socle/src/ui/Feuille';
 import { creerEtatVide } from 'ucm-plugin-socle/src/ui/EtatVide';
 import type { ChangementsDuContenu } from '../../tokens/baseDesChangements';
-import type { ChangementDeToken, FeuilleAplatie } from '../../tokens/changements';
+import type { ChangementDeToken, FeuilleAplatie, LectureDeValeur } from '../../tokens/changements';
 import { TEXTES } from '../textes';
 
 /** Les cinq puces de la bande : `tout`, puis une par nature. Une collection décochée compte comme retirée. */
@@ -26,9 +27,9 @@ export interface GroupeDeChangements {
   readonly lignes: ChangementDeToken[];
 }
 
-const natureDeFiltre = (entree: ChangementDeToken): Exclude<FiltreDeNature, 'tout'> => (entree.nature === 'collection-exclue' ? 'retiree' : entree.nature === 'mode-par-defaut' ? 'modifiee' : entree.nature);
+const natureDeFiltre = (entree: ChangementDeToken): Exclude<FiltreDeNature, 'tout'> => (entree.nature === 'collection-exclue' ? 'retiree' : entree.nature === 'mode-par-defaut' || entree.nature === 'collection-parente' ? 'modifiee' : entree.nature);
 const poids = (entree: ChangementDeToken): number => (entree.nature === 'collection-exclue' ? entree.nombre ?? 0 : 1);
-const cheminDe = (entree: ChangementDeToken): string => (entree.nature === 'mode-par-defaut' ? `${entree.prefixe}.` : (entree.apres ?? entree.avant)?.p ?? '');
+const cheminDe = (entree: ChangementDeToken): string => (entree.defauts ? `${entree.prefixe}.` : (entree.apres ?? entree.avant)?.p ?? '');
 const enSegments = (chemin: string): string => chemin.split('.').join('/');
 const sansPrefixe = (chemin: string, prefixe: string): string => (prefixe !== '' && chemin.startsWith(`${prefixe}.`) ? chemin.slice(prefixe.length + 1) : chemin);
 const SORTES = ['typography', 'shadow', 'gradient'] as const;
@@ -95,15 +96,20 @@ function resumeDesChamps(champs: NonNullable<FeuilleAplatie['c']>[string]): stri
     .map(([, { a, h }]) => (a === undefined ? h : texteDeLecture(a))).filter(texte => texte !== undefined).join(' · ');
 }
 
+/** La valeur d'une lecture : son texte, et sa couleur sans l'opacité quand elle est pleine. */
+function valeurLue({ a: texte, h: couleur }: LectureDeValeur): ValeurDeChangement | undefined {
+  if (texte === undefined && couleur === undefined) return undefined;
+  const lisible = couleur?.length === 9 && couleur.toUpperCase().endsWith('FF') ? couleur.slice(0, 7) : couleur;
+  return { texte: texte === undefined ? lisible! : texteDeLecture(texte), couleur };
+}
+
 function lireLaValeur(feuille: FeuilleAplatie | undefined, mode: string, champ?: string): ValeurDeChangement | undefined {
   const duChamp = champ === undefined ? undefined : feuille?.c?.[mode]?.[champ] ?? feuille?.r?.[champ];
   const couleur = champ === undefined ? feuille?.h?.[mode] : duChamp?.h;
   const texte = champ === undefined ? feuille?.a?.[mode] : duChamp?.a;
   const champs = champ === undefined ? feuille?.c?.[mode] : undefined;
   if (texte === undefined && couleur === undefined && champs) return { texte: resumeDesChamps(champs) };
-  if (texte === undefined && couleur === undefined) return undefined;
-  const lisible = couleur?.length === 9 && couleur.toUpperCase().endsWith('FF') ? couleur.slice(0, 7) : couleur;
-  return { texte: texte === undefined ? lisible! : texteDeLecture(texte), couleur };
+  return valeurLue({ a: texte, h: couleur });
 }
 
 function nomDuChamp(champ: string | undefined, type: string | undefined): string | undefined {
@@ -123,15 +129,21 @@ function nomDuChamp(champ: string | undefined, type: string | undefined): string
 function ligneDe(entree: ChangementDeToken, prefixe: string, contrats: ChangementsDuContenu['contrats']): HTMLElement {
   const nature = natureDeFiltre(entree);
   if (entree.defauts) {
-    return creerLigneDeChangement({ nature, signe: 'variable', nom: TEXTES.changements.modeParDefaut,
-      avant: { texte: entree.defauts.avant }, apres: { texte: entree.defauts.apres } });
+    // `base` désigne la collection elle-même, que la ligne nomme.
+    const valeur = (nom: string | undefined): ValeurDeChangement | undefined =>
+      (nom === undefined ? undefined : { texte: entree.extension !== undefined && nom === MODE_DE_BASE ? entree.prefixe ?? nom : nom });
+    return creerLigneDeChangement({ nature, signe: 'variable',
+      nom: entree.extension === undefined ? TEXTES.changements.modeParDefaut : TEXTES.changements.collectionParente(entree.extension),
+      avant: valeur(entree.defauts.avant), apres: valeur(entree.defauts.apres) });
   }
   const mode = modeDeLaLigne(entree);
   const ligne = creerLigneDeChangement({
     nature, signe: signeDuType((entree.apres ?? entree.avant)?.t),
     nom: enSegments(sansPrefixe(cheminDe(entree), prefixe)),
     ancienNom: entree.avant ? enSegments(sansPrefixe(entree.avant.p, prefixe)) : undefined,
-    avant: lireLaValeur(entree.avant, mode, entree.champ), apres: lireLaValeur(entree.apres, mode, entree.champ), mode: entree.mode,
+    avant: entree.lectures ? valeurLue(entree.lectures.avant) : lireLaValeur(entree.avant, mode, entree.champ),
+    apres: entree.lectures ? valeurLue(entree.lectures.apres) : lireLaValeur(entree.apres, mode, entree.champ),
+    mode: entree.extension === undefined ? entree.mode : `${entree.extension} · ${entree.mode}`,
     champ: nomDuChamp(entree.champ, (entree.apres ?? entree.avant)?.t),
   });
   const cites = contrats?.etat === 'lu' && (nature === 'retiree' || nature === 'renommee') ? contrats.parToken[entree.avant!.p] : undefined;

@@ -165,7 +165,8 @@ function dossierCite(contexte: ContexteDesIndices, voisine: VariableDuCatalogue,
   const entree = voisine.valeurs?.[mode];
   const cible = entree && 'alias' in entree ? variableParCle(contexte.catalogue, entree.alias) : undefined;
   if (!cible || !contexte.cibles.has(cible.collection) || dernierDe(cible.nom) !== dernierDe(voisine.nom)) return undefined;
-  return cleDeNom(cible.collection, `${dossierDe(cible.nom)}/`);
+  const dossier = dossierDe(cible.nom);
+  return cleDeNom(cible.collection, dossier === '' ? '' : `${dossier}/`);
 }
 
 /** Les dossiers que les variables d'un dossier citent dans ce mode, avec leur nombre de citations. */

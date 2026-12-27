@@ -296,16 +296,19 @@ export function estUnTraceDeLIcone(layer: Pick<LayerPourLesDefinitions, 'type'>,
   return dansUneIcone && (layer.type === 'VECTOR' || layer.type === 'BOOLEAN_OPERATION');
 }
 
-/** `Ring`, `Focus ring` ou `focus-ring` ; un point ou un tiret bas en tête, la marque Figma d'un layer privé (`.Ring`), ne change pas le nom. */
+/**
+ * `Ring`, `Focus ring` ou `focus-ring` ; un point ou un tiret bas en tête, la marque Figma d'un layer privé (`.Ring`), ne change pas le nom.
+ * Les espaces de bord non plus : Figma les garde, et rien ne les montre au designer.
+ */
 const NOM_D_ANNEAU = /^[._]?(focus[-_ ]?)?ring$/i;
 const NOM_DE_SEPARATEUR = /^[._]?(divider|separator)$/i;
 
 export function estUnNomDAnneau(nom: string): boolean {
-  return NOM_D_ANNEAU.test(nom);
+  return NOM_D_ANNEAU.test(nom.trim());
 }
 
 export function estUnNomDeSeparateur(nom: string): boolean {
-  return NOM_DE_SEPARATEUR.test(nom);
+  return NOM_DE_SEPARATEUR.test(nom.trim());
 }
 
 /**

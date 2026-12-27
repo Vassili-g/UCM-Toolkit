@@ -120,8 +120,8 @@ test('un mode que juge un autre genre d’alias garde un seul constat', () => {
 // ---------- 9.4 ----------
 
 const regle: RegleDAlias[] = [{ source: 'Source', cible: 'Cible', type: null }];
-const juger = (variables: VariableDuCatalogue[], modes = ['jour', 'nuit'], plus: { lectureEnPartie?: true } = {}) =>
-  controlerLesAliasAttendus(catalogue([collection('Source', modes), collection('Cible', ['m'], plus)], variables), regle).find(({ faits }) => faits.variable === 'zone/fort')!;
+const juger = (variables: VariableDuCatalogue[], modes = ['jour', 'nuit'], plus: { lectureEnPartie?: true } = {}, nom = 'zone/fort') =>
+  controlerLesAliasAttendus(catalogue([collection('Source', modes), collection('Cible', ['m'], plus)], variables), regle).find(({ faits }) => faits.variable === nom)!;
 const visee = (nom: string, n = 8) => variable('Cible', nom, { m: valeur(n) });
 const vises = (constat: Constat) => constat.corrections?.map(({ cible, apres }) => [cible.mode, apres.cle]);
 
@@ -156,6 +156,16 @@ test('le dossier que les voisines citent désigne la variable de même segment e
     assert.equal(constat.question, undefined);
     assert.deepEqual(vises(constat), [['Source:jour', 'Cible/chaud/fort']]);
   }
+});
+
+test('la racine de la collection est un dossier comme un autre pour les voisines', () => {
+  const constat = juger([
+    variable('Source', 'fort', { jour: valeur(8) }),
+    ...['doux', 'pale'].map((nom) => variable('Source', nom, { jour: alias(`Cible/${nom}`) })),
+    visee('doux'), visee('pale'), visee('fort'), visee('froid/fort'),
+  ], ['jour'], {}, 'fort');
+  assert.equal(constat.question, undefined);
+  assert.deepEqual(vises(constat), [['Source:jour', 'Cible/fort']]);
 });
 
 test('à valeur égale, la variable de la même collection que les autres modes citent passe devant une primitive, à rendu identique', () => {

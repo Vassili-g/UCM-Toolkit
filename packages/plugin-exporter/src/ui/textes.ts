@@ -208,6 +208,8 @@ export const TEXTES = {
     posteTropGrand: 'Le plugin n’a pas conservé le dernier envoi depuis ce poste à cause de sa taille. Publiez pour enregistrer une nouvelle comparaison.',
     /** La ligne d'une collection dont le mode par défaut change : ses variables gardent leurs valeurs. */
     modeParDefaut: 'Mode par défaut',
+    /** La ligne d'une collection étendue ajoutée, retirée ou rattachée à une autre collection. */
+    collectionParente: (extension: string) => `Collection parente de ${extension}`,
     /** Le nom d'un mode que la ligne abrège, au survol. */
     modeSeulement: (mode: string) => `Seulement dans le mode ${mode}`,
   },

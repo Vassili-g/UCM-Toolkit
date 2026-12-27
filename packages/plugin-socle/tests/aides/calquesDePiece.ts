@@ -27,9 +27,13 @@ export function occurrence(rang = 1, options: { variante?: string; surcharges?: 
   return Object.assign(cadre(`I20:${rang};1:2`), { parent: instance });
 }
 
-export async function pointsDuContour(noeuds: SceneNode[], warnings: string[] = []): Promise<string[]> {
+export function feuilleDuContour(noeuds: SceneNode[], warnings: string[] = []): ReturnType<typeof getSlotTokens> {
   const racine = { id: '30:0', name: 'BaliseAction', type: 'COMPONENT', children: noeuds,
     boundVariables: {}, findAll: (predicat: (node: SceneNode) => boolean) => noeuds.filter(predicat) } as unknown as SceneNode;
-  await getSlotTokens(racine, resolver, warnings);
+  return getSlotTokens(racine, resolver, warnings);
+}
+
+export async function pointsDuContour(noeuds: SceneNode[], warnings: string[] = []): Promise<string[]> {
+  await feuilleDuContour(noeuds, warnings);
   return warnings;
 }
