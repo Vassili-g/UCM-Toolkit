@@ -418,8 +418,10 @@ export function cheminsRefusesDesEchantillonsDePieces(contrat, index) {
         const cetteDependance = `${ici}.composes[${position}]`;
         if (!estObjet(dependance)) refuser(cetteDependance);
         else if (!Array.isArray(dependance.slotPath)) refuser(`${cetteDependance}.slotPath`);
-        else if (entree?.vue && slotDuChemin(racine, dependance.slotPath).erreur !== undefined) {
-          refuser(`${cetteDependance}.slotPath`);
+        else if (entree?.vue) {
+          // Le slot doit exister et composer la dépendance que l'écart règle, comme pour un échantillon de l'hôte.
+          const { slot, erreur } = slotDuChemin(racine, dependance.slotPath);
+          if (erreur !== undefined || slot?.composes !== dependance.component) refuser(`${cetteDependance}.slotPath`);
         }
       }
       if (ecart.pieces !== undefined) juger(ecart.pieces, renvoi, `${ici}.pieces`);

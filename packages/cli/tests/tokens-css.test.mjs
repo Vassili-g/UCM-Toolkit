@@ -13,6 +13,7 @@ import { attributsDesAxes, tokensCss } from "../src/tokens-css.mjs";
 import { executer } from "../src/ucm.mjs";
 import { DEUX_AXES, TROIS_AXES, avecOrdreDesAxes } from "./cascade/documents.mjs";
 import { stylesDeVersion4 } from "./styles-tokens.mjs";
+import { feuilleDesTokens } from "../src/tokens-css.mjs";
 
 test("P47 : chaque champ de typographie donne sa propriété CSS", () => {
   const { code, css, erreur } = lancer({ tokens: stylesDeVersion4() });
@@ -743,3 +744,36 @@ for (const [version, opacite] of [[2, 70], [3, 0.7]]) {
     assert.match(resultat.css, new RegExp(`--tokens-opacity: ${opacite};`));
   });
 }
+
+function document(longueur) {
+  const couleurs = {};
+  for (const [nom, composantes] of [["rouge", [1, 0, 0]], ["bleu", [0, 0, 1]]]) {
+    for (let i = 0; i < longueur; i += 1) {
+      couleurs[`${nom}${i}`] = i === longueur - 1
+        ? { $type: "color", $value: { colorSpace: "display-p3", components: composantes, alpha: 1 } }
+        : { $type: "color", $value: `{${nom}${i + 1}}` };
+    }
+  }
+  return {
+    $extensions: { "com.ucm.formatVersion": 4 },
+    ...couleurs,
+    fond: {
+      $type: "gradient",
+      $value: [{ color: "{rouge0}", position: 0 }, { color: "{bleu0}", position: 1 }],
+    },
+  };
+}
+
+const ligne = (css) => css.split("\n").find((l) => l.includes("--fond:")) ?? "";
+
+test("témoin : 32 feuilles par chaîne donnent in display-p3", () => {
+  const { css } = feuilleDesTokens(document(32));
+  assert.match(ligne(css), /in display-p3/);
+});
+
+test("33 feuilles par chaîne gardent in display-p3", () => {
+  const { css, refus, notes } = feuilleDesTokens(document(33));
+  assert.deepEqual(refus ?? [], []);
+  assert.deepEqual(notes ?? [], []);
+  assert.match(ligne(css), /in display-p3/, ligne(css));
+});

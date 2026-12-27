@@ -38,7 +38,8 @@ export function deciderAxesDesCollections<C extends CollectionPourAxe>(
   const porteurs = new Map<string, C>();
   const conflits: ConflitDAxes<C>[] = [];
   for (const [cle, partageant] of parCle) {
-    if (cle === '') { options.refuser?.('prefixe-vide', partageant, cle); continue; }
+    // Un nom sans lettre ni chiffre (« 🌗 ») ne donne aucun nom CSS : son attribut de mode serait vide.
+    if (tokenCssVariable(cle) === '--') { options.refuser?.('prefixe-vide', partageant, cle); continue; }
     if (partageant.length > 1) {
       options.refuser?.('meme-axe', partageant, cle);
       const triees = [...partageant].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);

@@ -1,7 +1,7 @@
 /** Les corrections R10 sur des styles inventés hors UCM, avec relecture et annulation par le journal. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { controlerLesJeuxDeStyles, type ChampDeJeu, type StyleDeTexteLu } from '@ucm-kit/core/controles';
+import { controlerLesJeuxDeStyles, type ChampDeJeu, type StyleDeTexteLu, controlerLesEspaces } from '@ucm-kit/core/controles';
 import { erreursDeCarte, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import { creerPortDeRegles } from '../src/ecriture/noms';
 import { lireLeJournalDeStructure } from '../src/ecriture/journal';
@@ -214,3 +214,22 @@ for (const forme of [1, 2, 3, 4] as const) {
     assert.deepEqual(m.ecritures, []);
   });
 }
+
+test('« Garder cette espace » envoie une seule demande pour une carte de quatre modes', async () => {
+  poserLeDom();
+  const { lireLesCorrections } = await import('../src/ui/structure/lecture');
+  const { monterLesCorrections } = await import('../src/ui/structure/corrections');
+  const valeurs = Object.fromEntries(['a', 'b', 'c', 'd'].map(mode => [mode, { valeur: 'Bold ' }]));
+  const constats = controlerLesEspaces({
+    version: 1, library: null, architecture: 'libre',
+    collections: [{ cle: 'c', nom: 'Nuancier', role: null, etat: 'lue', modes: Object.keys(valeurs).map(id => ({ id, nom: id })) }],
+    variables: [{ cle: 'v', nom: 'graisse/forte', collection: 'c', type: 'STRING', etat: 'presente', valeurs }],
+  }, { champs: [], espaces: true, exceptions: [] });
+  const element = () => document.createElement('div');
+  const hotes = { manquantes: element(), crans: element(), modes: element(), scopes: element(), textes: element(), ombres: element() };
+  const gardes: string[] = [];
+  const rendu = monterLesCorrections({ element: element(), hotes, auChangement() {}, garderUnEcartDeJeu: id => gardes.push(id) });
+  rendu.poser(lireLesCorrections(constats.flatMap(c => c.corrections ?? []), { nom: () => null, cle: () => null }, constats));
+  comme(hotes.textes).querySelectorAll('button').find(b => b.textContent === 'Garder cette espace')!.dispatchEvent(new Event('click'));
+  assert.equal(gardes.length, 1);
+});

@@ -120,11 +120,11 @@ const declare = (objet: Record<string, unknown>, cle: string): boolean =>
 
 /**
  * Un attribut de mode : `data-` suivi de lettres minuscules, de chiffres ou de
- * tirets, avec au moins une lettre ou un chiffre. Une lettre sans casse passe,
- * puisque `attributDeMode` la garde.
+ * tirets, avec au moins une lettre ou un chiffre. Une lettre sans casse et une
+ * marque combinante passent, puisque `tokenCssVariable` les garde.
  */
 function estAttributDeMode(valeur: unknown): boolean {
-  if (typeof valeur !== 'string' || !/^data-[\p{L}\p{N}-]+$/u.test(valeur)) return false;
+  if (typeof valeur !== 'string' || !/^data-[\p{L}\p{M}\p{N}-]+$/u.test(valeur)) return false;
   const suite = valeur.slice('data-'.length);
   return suite === suite.toLowerCase() && /[\p{L}\p{N}]/u.test(suite);
 }

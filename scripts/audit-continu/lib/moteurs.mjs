@@ -2,7 +2,7 @@
 // et lecture de l'épuisement du quota dans le seul message d'erreur final.
 import { execFile, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { closeSync, mkdirSync, openSync, writeFileSync, existsSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { ETAT, DUREE_SESSION_MS } from './chemins.mjs';
@@ -158,6 +158,8 @@ export function lancer(tache, prompt, { clone, dossier = ETAT, teamclaude, duree
   const dossierSessions = join(dossier, 'sessions');
   mkdirSync(dossierSessions, { recursive: true });
   const chemin = join(dossierSessions, `${String(tache.id).replace(/:/g, '__')}.log`);
+  // Le journal garde les sessions passées de la même tâche : seule la part écrite par cette session est lue.
+  const debutJournal = existsSync(chemin) ? statSync(chemin).size : 0;
   const fichier = openSync(chemin, 'a');
   const processus = spawn(c.exe, c.args, { cwd: c.cwd, env: c.env, windowsHide: true, stdio: ['pipe', fichier, fichier] });
   let depassement = false;
@@ -171,7 +173,7 @@ export function lancer(tache, prompt, { clone, dossier = ETAT, teamclaude, duree
       clearTimeout(minuteur);
       if (depassement) await arreter(processus);
       closeSync(fichier);
-      const journalSession = await readFile(chemin, 'utf8').catch(() => '');
+      const journalSession = await readFile(chemin).then(b => b.subarray(debutJournal).toString('utf8')).catch(() => '');
       const sortie = journalSession.slice(-TAILLE_SORTIE);
       resolve({ code, sortie, epuisement: detecterEpuisement(texteDErreur(journalSession, code), maintenant()), depassement });
     };

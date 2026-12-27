@@ -833,7 +833,9 @@ function jobsDuFichier(fichier: string) {
   const parties = corps.split(/^ {2}(?=\w[\w-]*:\n)/m).filter((partie) => /^\w[\w-]*:\n/.test(partie));
   return parties.map((partie) => {
     const id = partie.match(/^(\w[\w-]*):/)![1];
-    const commandesDuJob = [...partie.matchAll(/^\s+(?:- )?run: (.+)$/gm)].map((trouve) => trouve[1].trim()).filter((commande) => commande !== '|');
+    // Une étape écrit sa commande sur sa ligne, ou plusieurs dans un bloc `run: |` ; du bloc, seules les commandes du dépôt se relèvent.
+    const commandesDuJob = [...partie.matchAll(/^( +)(- )?run: (.+)\n((?:(?:\1 .*)?\n)*)/gm)].flatMap(([, , , commande, bloc]) => (commande.trim() !== '|' ? [commande.trim()]
+      : bloc.split('\n').map((ligne) => ligne.trim()).filter((ligne) => /^(?:npm|npx|node|gh) /.test(ligne))));
     const lances = commandesDuJob.filter((commande) => !/^npm install -g|^npm ci$|^npx playwright install|^npm -v/.test(commande));
     return { fichier, id, declencheurs, branches, lances };
   });

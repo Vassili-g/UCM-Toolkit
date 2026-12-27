@@ -403,6 +403,7 @@ function designationDeLEcart({ genre, ...coordonnees }) {
     case "prop-absente": return `la propriété ${prop} n'existe pas dans le code.`;
     case "type-incorrect": return `le type de la propriété ${prop} ne suit pas le contrat.`;
     case "valeur-non-implementee": return `la variante ${valeur} de ${prop} n'est pas implémentée.`;
+    case "facultative-sans-defaut": return `la propriété ${prop} n'a pas de valeur par défaut dans le design.`;
     case "booleen-sans-effet":
     case "enum-sans-effet": return `la propriété ${prop} n'a aucun effet dans le code.`;
     case "composition-non-rendue": return `le composant \`${coordonnees.composant}\` n'est pas rendu.`;
@@ -923,6 +924,9 @@ function terminalDesBilans(bilans, entrees) {
     for (const { prop, valeurs } of bilan.parite.valeursNonImplementees ?? []) {
       fil.push(ligneDEcart(`${bilan.fichier} : valeurs du contrat absentes de l'union du code → ${prop} : ${valeurs.join(", ")}`));
     }
+    for (const prop of bilan.parite.facultativesSansDefaut ?? []) {
+      fil.push(ligneDEcart(`${bilan.fichier} : prop facultative dans le code, sans valeur par défaut dans le design → ${prop} doit être obligatoire`));
+    }
     for (const { prop } of bilan.parite.enumsSansEffet ?? []) {
       fil.push(ligneDEcart(`${bilan.fichier} : prop enum déclarée mais non utilisée par le composant → ${prop}`));
     }
@@ -1213,10 +1217,16 @@ function demarrage({ dossierDeclare, dossierAbsent, sourceTokens, tokensAbsents,
 
   const terminal = [{
     flux: "log",
-    texte: `${GLYPHES.tenu.brut} Aucun contrat dans ${dossierDeclare} : ce repository n'a pas encore reçu d'export. Rien à contrôler.`,
+    texte: echecsDeTests.echoue
+      ? `Aucun contrat dans ${dossierDeclare} : ce repository n'a pas encore reçu d'export.`
+      : `${GLYPHES.tenu.brut} Aucun contrat dans ${dossierDeclare} : ce repository n'a pas encore reçu d'export. Rien à contrôler.`,
   }];
   const resumeArchitecture = resumeTerminalArchitecture(architecture);
   if (resumeArchitecture) terminal.push({ flux: "log", texte: `\n${resumeArchitecture}` });
+  // Comme sur le chemin principal : le dernier mot du terminal dit la même chose que le rapport.
+  for (const ligne of resumeTerminalEchecsDeTests(echecsDeTests)) {
+    terminal.push({ flux: "error", texte: ligne });
+  }
 
   return {
     bilans: [],

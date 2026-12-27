@@ -343,7 +343,7 @@ export function preparerLesTokens(
   const trouvailles: Trouvaille[] = [];
   /** `cible` : la variable que le token de `components` aliase quand le layer lie déjà une variable hors du composant ; `liee` : la clé de cette liaison. */
   const tailles: { variant: VariantLu; layer: LayerLu; champ: string; valeur: number; attend: string[]; cible?: VariableDuCatalogue; liee?: string }[] = [];
-  const CHAMPS_DE_TAILLE_LIES = ['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom', 'itemSpacing', 'cornerRadius', 'topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius', 'strokeWeight', 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight'];
+  const CHAMPS_DE_TAILLE = ['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom', 'itemSpacing', 'cornerRadius', 'topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius', 'strokeWeight', 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight'];
   const pieceSeule = estUnePieceInterne(releve);
   // C86 dont le remplaçant de même nom est hors de `components` : le token du composant aliase ce remplaçant, et remplace la variable de l'ancienne library.
   const remplacants = new Map<string, string>();
@@ -361,11 +361,14 @@ export function preparerLesTokens(
       return undefined;
     };
     for (const layer of variant.layers) {
+      const liees = liaisonsPropres(layer).filter((liaison) => !liaison.plage);
+      const peinturesNonLiees = layer.peintures.filter((peinture) => !liees.some((liaison) => liaison.champ === peinture.champ && (liaison.indice ?? 0) === peinture.indice)).map((peinture) => ({ peinture, plage: undefined }));
+      // Les remplissages d'un texte se lisent par plage ; son contour vaut pour le layer entier.
       const nonLiees = layer.type === 'TEXT'
-        ? (layer.texte?.plages ?? []).flatMap((plage, _, plages) => plage.peintures
+        ? [...(layer.texte?.plages ?? []).flatMap((plage, _, plages) => plage.peintures
           .filter((peinture) => !plage.liaisons.some((liaison) => liaison.champ === 'fills' && (liaison.indice ?? 0) === peinture.indice))
-          .map((peinture) => ({ peinture, plage: plages.length > 1 ? { debut: plage.debut, fin: plage.fin } : undefined })))
-        : layer.peintures.filter((peinture) => !liaisonsPropres(layer).some((liaison) => !liaison.plage && liaison.champ === peinture.champ && (liaison.indice ?? 0) === peinture.indice)).map((peinture) => ({ peinture, plage: undefined }));
+          .map((peinture) => ({ peinture, plage: plages.length > 1 ? { debut: plage.debut, fin: plage.fin } : undefined }))), ...peinturesNonLiees.filter(({ peinture }) => peinture.champ === 'strokes')]
+        : peinturesNonLiees;
       for (const { peinture, plage } of nonLiees) {
         if (!peinture.visible || peinture.type !== 'SOLID') continue;
         let role: Role;
@@ -391,13 +394,13 @@ export function preparerLesTokens(
         trouvailles.push({ variant, layer, peinture, plage, role, unite, attend });
       }
       for (const { champ, valeur } of layer.valeursEnDur) {
-        if (valeur !== 0 && ['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom', 'itemSpacing', 'cornerRadius', 'strokeWeight'].includes(champ)) {
+        if (valeur !== 0 && CHAMPS_DE_TAILLE.includes(champ)) {
           tailles.push({ variant, layer, champ, valeur, attend: [] });
         }
       }
       // Une taille liée hors de `components` (C80) ou à un ancien remplaçant qui en sort (C86) : un token du composant aliase la variable de `layout`.
       for (const liaison of pieceSeule ? [] : layer.liaisons) {
-        if (!CHAMPS_DE_TAILLE_LIES.includes(liaison.champ) || liaison.plage) continue;
+        if (!CHAMPS_DE_TAILLE.includes(liaison.champ) || liaison.plage) continue;
         const hors = liaisonHorsDuComposant(releve, catalogue, layer, liaison);
         const remplacant = remplacants.get(`${variant.id}\u0000${layer.id}\u0000${liaison.champ}\u0000${liaison.variable.cle}`);
         const cible = hors ? (hors.sansEffet || hors.nature !== 'dimension' || hors.variable.type !== 'FLOAT' ? undefined : hors.variable)

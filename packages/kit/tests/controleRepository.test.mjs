@@ -1794,3 +1794,19 @@ test("version non lue avec une composition : aucune erreur de graphe ne s'ajoute
     assert.doesNotMatch(rapport, /contrat invalide|composition du contrat est incohérente/i);
   }
 });
+
+test("une propriété facultative sans valeur par défaut se nomme dans le terminal et dans une dérogation tombée", () => {
+  assert.match(ligneDeWidget({ facultativesSansDefaut: ["color"] }), /prop facultative dans le code, sans valeur par défaut dans le design → color doit être obligatoire/);
+  const derogation = derogationDeLaVariante({ ecart: { genre: "facultative-sans-defaut", prop: "color" }, motif: "Choix du produit.", export: "2025-06-01T00:00:00.000Z" });
+  const { rapport } = verdict({
+    ...DEMANDE_DE_CONTRAT, adaptateur: adaptateurDeParite({ facultativesSansDefaut: ["color"] }), casser: ecrireDerogations({ derogations: [derogation] }),
+  });
+  assert.match(rapport, /Widget : la propriété `color` n'a pas de valeur par défaut dans le design\. Motif : Choix du produit\./);
+});
+
+test("sans contrat, des tests en échec se nomment dans le terminal, qui ne finit pas sur « Rien à contrôler »", () => {
+  const { bloquant, terminal } = verdict({ composants: {}, echecsDeTests: { echoue: true, echecs: [{ fichier: "a.test.mjs", test: "garde-fou" }] } });
+  assert.equal(bloquant, true);
+  assert.ok(terminal.some(({ flux, texte }) => flux === "error" && texte.includes("a.test.mjs : garde-fou")));
+  assert.doesNotMatch(terminal.at(-1).texte, /^✓|Rien à contrôler/);
+});

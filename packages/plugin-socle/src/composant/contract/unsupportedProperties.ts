@@ -185,7 +185,8 @@ const estIdentite = (m: unknown): boolean => Array.isArray(m)
 
 /**
  * Vrai si le sous-champ change le rendu. Défauts de Figma : `scaleMode` à `FILL`, filtres à zéro, `opacity` à 1, `blendMode` à
- * `NORMAL`, rotation à 0, transformation identité. `scalingFactor` d'une image ou d'une vidéo ne sert qu'en `TILE`.
+ * `NORMAL`, rotation à 0, transformation identité. `scalingFactor` d'une image ou d'une vidéo ne sert qu'en `TILE`. Un motif part en
+ * `RECTANGULAR`, échelle 1, sans espacement, aligné à `START`.
  */
 function reglageDePeintureActif(type: string, champ: string, valeur: unknown, reglages: Readonly<Record<string, unknown>>): boolean {
   if (valeur === undefined || (CONTENUS_DE_PEINTURE as readonly string[]).includes(champ)) return false;
@@ -194,7 +195,13 @@ function reglageDePeintureActif(type: string, champ: string, valeur: unknown, re
   if (champ === 'blendMode') return valeur !== 'NORMAL';
   if (champ === 'rotation') return valeur !== 0;
   if (champ === 'imageTransform' || champ === 'videoTransform') return !estIdentite(valeur);
-  if (champ === 'scalingFactor' && type !== 'PATTERN') return reglages.scaleMode === 'TILE';
+  if (type === 'PATTERN') {
+    if (champ === 'tileType') return valeur !== 'RECTANGULAR';
+    if (champ === 'scalingFactor') return valeur !== 1;
+    if (champ === 'horizontalAlignment') return valeur !== 'START';
+    if (champ === 'spacing' && valeur && typeof valeur === 'object') return Object.values(valeur).some(v => v !== 0);
+  }
+  if (champ === 'scalingFactor') return reglages.scaleMode === 'TILE';
   if (champ === 'filters' && valeur && typeof valeur === 'object') return Object.values(valeur).some(v => v !== 0);
   return true;
 }

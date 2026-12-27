@@ -10,6 +10,7 @@ import test from "node:test";
 
 import { executer } from "../src/ucm.mjs";
 import { stylesDeVersion4 } from "./styles-tokens.mjs";
+import { tokensReferences } from "../src/tokens-references.mjs";
 
 test("P47 : une référence imbriquée dans un composé devient var(--nom)", () => {
   const tokens = stylesDeVersion4();
@@ -263,4 +264,28 @@ test("P22 CSS : un fichier TSX garde les guillemets de sa référence", () => {
 test("sans fichier, ou avec un fichier introuvable, la commande sort en 2", () => {
   assert.equal(lancer({}, []).code, 2);
   assert.equal(lancer({}, ["absent.ts"]).code, 2);
+});
+
+test("ucm tokens references garde l'expression régulière /\"{a.b}\"/", () => {
+  const racine = mkdtempSync(join(tmpdir(), "ucm-references-"));
+  try {
+    writeFileSync(join(racine, "ucm.config.json"), "{}");
+    writeFileSync(join(racine, "tokens.json"), JSON.stringify({
+      $extensions: { "com.ucm.formatVersion": 2 },
+      a: { b: { $type: "number", $value: 1 } },
+    }));
+    // Une division ne cache pas la chaîne qui la suit ; une expression régulière garde la sienne.
+    const original = "const motif = /\"{a.b}\"/;\nconst moitie = (largeur / 2) / rapport;\n";
+    writeFileSync(join(racine, "regex.ts"), original);
+    const messages = [];
+    const code = tokensReferences(["regex.ts"], {
+      racine,
+      ecrire: (m) => messages.push(m),
+      alerter: (m) => messages.push(m),
+    });
+    const apres = readFileSync(join(racine, "regex.ts"), "utf8");
+    assert.equal(apres, original, `code ${code}, ${messages.join(" | ")}`);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
 });

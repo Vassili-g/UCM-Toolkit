@@ -67,12 +67,6 @@ export function gridTrackCounts(node: SceneNode): { columns?: number; rows?: num
 }
 
 /**
- * Taille de chaque piste d'une grille, dans le vocabulaire de `grid-template-*`.
- * `FLEX` devient `1fr`, `HUG` `fit-content(100%)` et `FIXED` des pixels. Un
- * runtime sans ces champs ne publie rien ; une piste présente mais illisible
- * avertit. Une valeur fixe entièrement publiée ne demande aucun diagnostic.
- */
-/**
  * Le constat d'une piste dont Figma ne rend pas la taille, écrit une seule fois.
  *
  * Deux branches de `gridTrackSizes` y mènent (la piste n'est pas un objet, ou
@@ -108,6 +102,12 @@ function signalerPisteIllisible(
   pousserLocalise(warnings, 'Layer', node, pisteIllisible(nom, index));
 }
 
+/**
+ * Taille de chaque piste d'une grille, dans le vocabulaire de `grid-template-*`.
+ * `FLEX` devient `1fr`, `HUG` `fit-content(100%)` et `FIXED` des pixels. Un
+ * runtime sans ces champs ne publie rien ; une piste présente mais illisible
+ * avertit. Une valeur fixe entièrement publiée ne demande aucun diagnostic.
+ */
 export function gridTrackSizes(
   node: SceneNode,
   warnings: string[] = [],

@@ -263,3 +263,26 @@ test('W7.6 : un pas sombre sur #16A34A donne #0DA047, zéro pas rend l’origina
   assert.equal(pasDepuisLOriginale(originale, lireHexa('#0DA047')!, 'srgb'), -1);
   assert.equal(pasDepuisLOriginale(originale, lireHexa('#0DA048')!, 'srgb'), null, 'un code saisi à la main n’est pas une proposition');
 });
+
+function onzeReglee() {
+  const recette = copie(recetteParDefaut());
+  recette.courbes.light[10] = 0.002;
+  return recette;
+}
+
+test('la recette de départ, 950 à 0,002, est valide', () => {
+  const resultat = validerRecette(copie(onzeReglee()));
+  assert.ok('recette' in resultat, JSON.stringify(resultat));
+});
+
+test('le préréglage treize nuances garde une courbe claire strictement décroissante et une recette valide', () => {
+  const onze = onzeReglee();
+  const grille = grilleAuPrereglage(onze, 13);
+  const light = grille.courbes.light;
+  const fin = light.slice(-3);
+  light.forEach((valeur, rang) => {
+    if (rang > 0) assert.ok(valeur < light[rang - 1], `light[${rang}] = ${valeur} >= light[${rang - 1}] = ${light[rang - 1]} ; fin = ${JSON.stringify(fin)}`);
+  });
+  const resultat = validerRecette(copie({ ...onze, ...grille }));
+  assert.ok('recette' in resultat, JSON.stringify(resultat));
+});

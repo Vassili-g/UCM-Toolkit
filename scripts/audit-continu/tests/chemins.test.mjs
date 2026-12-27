@@ -1,5 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { lireReglages } from '../lib/chemins.mjs';
 test('chemins expose les constantes du plan', async () => {
   const c = await import('../lib/chemins.mjs');
   assert.equal(c.LENTILLES.length, 11);
@@ -28,4 +32,15 @@ test('chaque lentille a sa définition, et chaque unité réservée existe dans 
   assert.deepEqual([...new Set([...LENTILLES, ...LENTILLES_APPROFONDIES])].sort(), Object.keys(definitions).sort());
   const avec = l => UNITES.filter(u => lentillesDe(u.id).includes(l)).length;
   assert.deepEqual([avec('securite'), avec('anciens-fichiers'), avec('parcours')], [6, 19, 18]);
+});
+
+test('un reglages.json absent donne des réglages vides, un reglages.json illisible se dit', () => {
+  const dossier = mkdtempSync(join(tmpdir(), 'ucm-reglages-'));
+  try {
+    assert.deepEqual(lireReglages(dossier), {});
+    writeFileSync(join(dossier, 'reglages.json'), '{ "clone": "D:/autre-clone", }');
+    assert.throws(() => lireReglages(dossier), /Corrigez .*reglages\.json : le JSON est illisible/);
+  } finally {
+    rmSync(dossier, { recursive: true, force: true });
+  }
 });

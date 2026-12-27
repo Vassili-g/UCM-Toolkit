@@ -46,6 +46,7 @@ const CAS: [RegleRecette, string, (r: any) => void][] = [
   ['cle-inconnue', 'planche', (r) => { r.planche = { page: '', cadres: {} }; }],
   ['cle-inconnue', 'palettes[1].couleur', (r) => { r.palettes[1].couleur = '#000000'; }],
   ['crans-croissants', 'crans[3]', (r) => { r.crans[3] = 150; }],
+  ['crans-croissants', 'crans[0]', (r) => { r.crans[0] = -50; }],
   ['courbes-longueur', 'courbes.light', (r) => { r.courbes.light.pop(); }],
   ['courbes-bornes', 'courbes.dark[10]', (r) => { r.courbes.dark[10] = 1.2; }],
   ['courbe-claire-decroissante', 'courbes.light[5]', (r) => { r.courbes.light[5] = 0.8; }],

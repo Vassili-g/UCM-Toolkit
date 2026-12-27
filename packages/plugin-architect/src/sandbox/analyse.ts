@@ -2325,7 +2325,8 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     const choix = demande.hote ?? hotesChoisis.get(sujetAnalyse.cle);
     const retenus = etablirLeContexte(trouves, choix, architectureUcm);
     if (retenus.resume.statut === 'choisi' && choix !== undefined) hotesChoisis.set(sujetAnalyse.cle, choix);
-    else hotesChoisis.delete(sujetAnalyse.cle);
+    // Une recherche arrêtée (borne, annulation, lecture refusée) ne dit pas que l'hôte choisi ne pose plus la pièce.
+    else if (trouves.statut !== 'incomplet') hotesChoisis.delete(sujetAnalyse.cle);
     return retenus;
   };
   // Les lectures lancées avant d'être attendues : leur issue se range sans rejet, et l'analyse les reprend à leur place d'avant.

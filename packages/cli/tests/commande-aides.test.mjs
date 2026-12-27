@@ -223,3 +223,22 @@ test("Q4 : --personnaliser d'un ancrage écrit la question dans le commentaire d
     rmSync(racine, { recursive: true, force: true });
   }
 });
+
+test("ecritures-par-defaut: non : la liste n'attribue pas à UCM l'écriture de focus-clavier", () => {
+  const racine = mkdtempSync(join(tmpdir(), "ucm-aides-"));
+  try {
+    writeFileSync(join(racine, "ucm.config.json"), "{}");
+    mkdirSync(join(racine, ".ucm"), { recursive: true });
+    writeFileSync(join(racine, ".ucm", "conventions.md"), "ecritures-par-defaut: non\n\nStack : Swift.\n");
+    const log = [];
+    const code = aides([], { racine, ecrire: (t) => log.push(t), alerter: (t) => log.push(t) });
+    const sortie = log.join("\n");
+    assert.equal(code, 0);
+    for (const nom of ["focus-clavier", "attributs-natifs", "chargement-feuilles", "controles", "portee-mode"]) {
+      const ligne = sortie.split("\n").find((l) => l.trimStart().startsWith(`${nom} `)) ?? "";
+      assert.doesNotMatch(ligne, /\sUCM$/, `ligne rendue : « ${ligne.trim()} »`);
+    }
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});

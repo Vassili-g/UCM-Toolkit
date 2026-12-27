@@ -6,7 +6,8 @@
  *
  * Le fait `contrastes` du constat est le JSON `{ <identifiant de la correction>: LigneMoinsLisible }`, avec la pire paire de la ligne.
  */
-import { contraste, contrasteTronque } from '../emplois/contraste.js';
+import { atteintLeSeuil, contraste, contrasteTronque } from '../emplois/contraste.js';
+import { SEUILS_PAR_USAGE } from '../referentiel/contraste.js';
 import { PROFONDEUR_D_ALIAS, versOctet, versRgb8 } from '../emplois/couleur.js';
 import { collectionParCle, fractionDeLOpacite, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type ValeurDeMode, type VariableDuCatalogue } from './catalogue.js';
 import { regrouperLesCartesDAlias } from './cartesDAlias.js';
@@ -16,8 +17,8 @@ import { memeRenduDAlias } from './pairesDeGroupes.js';
 import { lireUneCouleur, type CouleurDeStyle } from './styles.js';
 
 /** Une paire sous ce contraste après la correction, alors qu'elle atteignait `CONTRASTE_LISIBLE` avant, marque la ligne. */
-export const CONTRASTE_PERDU = 3;
-export const CONTRASTE_LISIBLE = 4.5;
+export const CONTRASTE_PERDU = SEUILS_PAR_USAGE.nonTexte;
+export const CONTRASTE_LISIBLE = SEUILS_PAR_USAGE.texte;
 
 export interface LigneMoinsLisible {
   /** La clé de l'autre variable de la pire paire. */
@@ -113,7 +114,7 @@ function pirePaire(catalogue: CatalogueDeReference, variable: VariableDuCatalogu
       if (!opaque(autreAvant) || !opaque(autreApres)) continue;
       const lisible = contraste(versRgb8(avant), versRgb8(autreAvant));
       const perdu = contraste(versRgb8(apres), versRgb8(autreApres));
-      if (lisible >= CONTRASTE_LISIBLE && perdu < CONTRASTE_PERDU && (!pire || perdu < pire.exact)) {
+      if (atteintLeSeuil(lisible, CONTRASTE_LISIBLE) && !atteintLeSeuil(perdu, CONTRASTE_PERDU) && (!pire || perdu < pire.exact)) {
         pire = { cle: voisine.cle, avant: contrasteTronque(lisible, 1), apres: contrasteTronque(perdu, 1), mode: etiquette, exact: perdu };
       }
     }

@@ -185,7 +185,8 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
         else if (id === ACTIONS_DE_STRUCTURE.garderUnEcart && !figees) {
           for (const constat of aliasEntreGroupes) garderUnEcart?.(constat.id);
           if (dossier) garderUnEcart?.(dossier.id);
-          if (jeu) for (const ligne of lignes) garderUnEcartDeJeu?.(ligne.id);
+          // Les lignes d'une carte de jeu sont les corrections d'un même constat : le sandbox range tous ses modes sur l'une d'elles.
+          if (jeu && lignes[0]) garderUnEcartDeJeu?.(lignes[0].id);
         }
       },
     };

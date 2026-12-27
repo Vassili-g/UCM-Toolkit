@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { lancer } from '../lib/moteurs.mjs';
 async function temporaire(t) { const d = await mkdtemp(join(tmpdir(), 'audit-')); t.after(() => rm(d, { recursive: true, force: true })); return d; }
 const local = (a, m, j, h, mi) => new Date(a, m - 1, j, h, mi, 0, 0);
 const MAINTENANT = local(2026, 12, 21, 10, 0);
@@ -175,4 +177,28 @@ test('eprouver distingue un test qui échoue, qui passe, absent ou illisible', a
     await writeFile(join(d, 'casse.test.ts'), "import './rien'; import test from 'node:test'; test('x', () => {});");
     assert.deepEqual(await Promise.all(['non', 'oui', 'casse', 'rien'].map(n => eprouver(DEPOT, join(d, `${n}.test.ts`)))), ['echoue', 'passe', 'illisible', 'absent']);
   } finally { await rm(d, { recursive: true, force: true }); }
+});
+
+const tache = { id: 'passage:x:y', moteur: 'claude', modele: 'sonnet' };
+
+function faux(script) {
+  return () => ({ exe: process.execPath, args: ['-e', script], env: process.env, cwd: process.cwd() });
+}
+
+test('une session dépassée ne reprend pas l’épuisement du quota de la session précédente', async () => {
+  const dossier = mkdtempSync(join(tmpdir(), 'ucm-moteurs-'));
+  try {
+    const maintenant = () => new Date('2026-12-26T10:00:00Z');
+    const ligne = JSON.stringify({ type: 'result', is_error: true, result: 'You have hit your usage limit, try again in 2 hours' });
+    const premier = lancer(tache, '', { clone: process.cwd(), dossier, teamclaude: {}, dureeMs: 30_000, maintenant, commande: faux(`console.log(${JSON.stringify(ligne)})`) });
+    const r1 = await premier.fin;
+    assert.ok(r1.epuisement instanceof Date, 'la première session est bien limitée');
+
+    const second = lancer(tache, '', { clone: process.cwd(), dossier, teamclaude: {}, dureeMs: 800, maintenant, commande: faux('setTimeout(() => {}, 60000)') });
+    const r2 = await second.fin;
+    assert.equal(r2.depassement, true);
+    assert.equal(r2.epuisement, null, `épuisement hérité de la session précédente : ${r2.epuisement}`);
+  } finally {
+    rmSync(dossier, { recursive: true, force: true });
+  }
 });

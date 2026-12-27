@@ -351,7 +351,8 @@ function validerCrans(releve: Releve, crans: unknown): number[] | null {
   if (!releve.nombres(crans, 'crans')) return null;
   if (crans.length < 2) releve.refuser('crans-croissants', 'crans');
   crans.forEach((cran, rang) => {
-    if (!Number.isInteger(cran) || (rang > 0 && cran <= crans[rang - 1])) {
+    // Un numéro de nuance est positif : un nom qui finit par « -50 » ne se lit pas comme une variable de palette.
+    if (!Number.isInteger(cran) || cran < 1 || (rang > 0 && cran <= crans[rang - 1])) {
       releve.refuser('crans-croissants', `crans[${rang}]`, cran);
     }
   });

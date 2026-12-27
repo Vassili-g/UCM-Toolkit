@@ -39,7 +39,7 @@ import {
   vueExacteDuVariant,
 } from "@ucm-kit/core/lecteurs";
 
-import { avertissements, catalogueDesAides } from "./aides.mjs";
+import { attendUneReponse, avertissements, catalogueDesAides } from "./aides.mjs";
 import { contratsDuDossier } from "./contrats.mjs";
 import { conventionsLesPlusProches, lireConventions } from "./conventions.mjs";
 import { FICHIERS_EPINGLES } from "./fichiers-du-consommateur.mjs";
@@ -246,8 +246,7 @@ function aidesDuContrat(caracteristiques, catalogue, conventions) {
     const section = conventions?.sections.get(aide.nom);
     // Hors de TypeScript et CSS, le repository écrit `ecritures-par-defaut: non` :
     // la question d'une aide lui revient, et `resolution-token` lui rend son sens.
-    const sansReponse = aide.ancrage || (!ecrituresParDefaut && (aide.question !== "" || aide.nom === "resolution-token"));
-    if (sansReponse && !(section && section.texte !== "")) {
+    if (attendUneReponse(aide, conventions) && !(section && section.texte !== "")) {
       nonTranches.push(`- **${aide.nom}** : ${(aide.question || aide.sens).replace(/\s*\n\s*/g, " ")}`);
       continue;
     }

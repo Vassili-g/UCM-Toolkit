@@ -43,6 +43,10 @@ export interface NoeudLu {
   readonly bottomLeftRadius?: unknown;
   readonly bottomRightRadius?: unknown;
   readonly strokeWeight?: unknown;
+  readonly strokeTopWeight?: unknown;
+  readonly strokeRightWeight?: unknown;
+  readonly strokeBottomWeight?: unknown;
+  readonly strokeLeftWeight?: unknown;
   readonly layoutMode?: unknown;
   readonly itemSpacing?: unknown;
   readonly paddingLeft?: unknown;

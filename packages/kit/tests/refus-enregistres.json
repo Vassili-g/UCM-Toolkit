@@ -2801,8 +2801,8 @@
   },
   "fabrique/13.0": {
     "mutations": 168,
-    "refusees": 115,
-    "muettes": 53,
+    "refusees": 116,
+    "muettes": 52,
     "controlesDeclenches": [
       "composes",
       "icons",
@@ -2871,12 +2871,12 @@
       "viewTypographies.ty1[].textAlign",
       "viewTypographies.ty1[].textOverflow"
     ],
-    "empreinte": "307d905b1648658eda77ab34d27317531608ccebb852c99978807cfacc0d6738"
+    "empreinte": "3217d4db401386707eab515f059fba97aa4ec79c187ad8358aa7f51e96f1043e"
   },
   "fabrique/14.0": {
     "mutations": 232,
-    "refusees": 139,
-    "muettes": 93,
+    "refusees": 140,
+    "muettes": 92,
     "controlesDeclenches": [
       "composes",
       "effectStyles",
@@ -2954,7 +2954,7 @@
       "viewTypographies.ty1[].textAlign",
       "viewTypographies.ty1[].textOverflow"
     ],
-    "empreinte": "63d7e34f8921153664eb5f6ea8bf2fe69d8e3136433eb40567665901e6a3fdaf"
+    "empreinte": "9ce96855e9b8f9e80f96e714578ffa05448649e6342023699b2374e59fa8ae72"
   },
   "fabrique/15.0": {
     "mutations": 468,

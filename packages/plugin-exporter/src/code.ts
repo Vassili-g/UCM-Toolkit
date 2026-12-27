@@ -2053,6 +2053,8 @@ async function creerRegles(operation: number): Promise<void> {
     operationEnCours = null;
     // Le bouton disparaît une fois le conteneur posé : le relevé le dit.
     await reportSelectionState();
+    // La sélection retenue pendant la création, déjà prête, n'a plus de délai pour la lancer.
+    void analyserLaSelectionEnAttente().catch(signalerEchec);
   }
 }
 

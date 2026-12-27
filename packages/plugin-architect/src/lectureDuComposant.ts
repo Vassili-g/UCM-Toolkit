@@ -175,7 +175,7 @@ function hexaDePeinture(peinture: Record<string, unknown>): string {
 }
 
 const RAYONS = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius'] as const;
-const EPAISSEURS = ['strokeWeight', 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight'];
+const COTES_DU_CONTOUR = ['strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight'] as const;
 const ESPACEMENTS = ['itemSpacing', 'paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom'] as const;
 
 /**
@@ -205,8 +205,16 @@ function valeursSansToken(noeud: NoeudLu, liaisons: ReadonlyArray<{ propriete: s
       if (estUnNombre(rayon) && rayon !== 0 && !liee(coin, 'cornerRadius')) directes.push({ propriete: coin, valeur: String(rayon) });
     }
   }
-  if (estUnNombre(noeud.strokeWeight) && noeud.strokeWeight !== 0 && contours.some(aplatVisible) && !liee(...EPAISSEURS)) {
-    directes.push({ propriete: 'strokeWeight', valeur: String(noeud.strokeWeight) });
+  // Un contour de n'importe quel type montre son épaisseur, comme dans le relevé de l'analyse ; des côtés différents se jugent un par un.
+  if (contours.some((peinture) => estUnObjet(peinture) && peintureVisible(peinture as { visible?: boolean; opacity?: number }))) {
+    if (estUnNombre(noeud.strokeWeight)) {
+      if (!liee('strokeWeight', ...COTES_DU_CONTOUR)) directes.push({ propriete: 'strokeWeight', valeur: String(noeud.strokeWeight) });
+    } else {
+      for (const cote of COTES_DU_CONTOUR) {
+        const epaisseur = noeud[cote];
+        if (estUnNombre(epaisseur) && epaisseur !== 0 && !liee(cote, 'strokeWeight')) directes.push({ propriete: cote, valeur: String(epaisseur) });
+      }
+    }
   }
   if (distribueSesEnfants(noeud.layoutMode)) {
     for (const champ of ESPACEMENTS) {
@@ -286,7 +294,8 @@ export async function lireLeComposant(port: PortDuComposant, depart: NoeudLu, su
     let lu: StyleDeTexte | null = null;
     try {
       const style = await port.getStyleByIdAsync(id);
-      if (style) lu = { id, nom: style.name, liaisons: liaisonsDuStyle(style).map(({ propriete, variable }) => ({ champ: propriete, variable })) };
+      if (!style) stylesIllisibles.set(id, 'Figma ne trouve pas le style de ce texte.');
+      else lu = { id, nom: style.name, liaisons: liaisonsDuStyle(style).map(({ propriete, variable }) => ({ champ: propriete, variable })) };
     } catch (erreur) {
       stylesIllisibles.set(id, messageDErreur(erreur));
     }

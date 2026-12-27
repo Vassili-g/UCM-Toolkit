@@ -278,9 +278,19 @@ function lignesDIdentite(artifact: RepositoryArtifact, forge: Forge): string[] {
 function lignesDesTokens(artifact: RepositoryArtifact, forge: Forge, ajouteLesIdentifiants: boolean, sorties: SortiesDeLaDemande | null): string[] {
   const lignes: string[] = [];
   // La lecture de `com.ucm.selection` est celle du kit : collections et libraries décochées.
-  const exclues = collectionsExclues([artifact.content]).map((prefixe) => `\`${forge.sansLienAutomatique(prefixe)}\``);
+  const toutes = collectionsExclues([artifact.content]).map((prefixe) => `\`${forge.sansLienAutomatique(prefixe)}\``);
+  // La liste est bornée : le corps doit rester sous la limite de la forge (SPEC.md, « Le corps s'arrête avant la limite de la forge »).
+  const exclues: string[] = [];
+  let place = 8_000;
+  for (const nom of toutes) {
+    if (utf8ByteLength(nom) + 2 > place) break;
+    exclues.push(nom);
+    place -= utf8ByteLength(nom) + 2;
+  }
+  const omises = toutes.length - exclues.length;
+  if (omises > 0) exclues.push(`et ${omises} autre${omises === 1 ? '' : 's'}`);
   if (exclues.length > 0) {
-    lignes.push(`Collection${exclues.length === 1 ? ' exclue' : 's exclues'} de cet export : ${exclues.join(', ')}.`);
+    lignes.push(`Collection${toutes.length === 1 ? ' exclue' : 's exclues'} de cet export : ${exclues.join(', ')}.`);
   }
   if (ajouteLesIdentifiants) {
     lignes.push('Cette publication ajoute `com.ucm.id` à chaque variable. Chaque feuille du fichier change.');

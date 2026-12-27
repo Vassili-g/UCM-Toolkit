@@ -80,7 +80,7 @@ const memeLongueur = (a: number, b: number): boolean => Math.abs(a - b) <= EGALI
  * Le mode de la collection de `cible` qui répond au mode source d'un alias : le mode de même identifiant (même collection), sinon celui de même nom.
  * `undefined` quand aucun ne répond : l'appelant choisit alors (`valeurDeLEchelle` prend le premier mode, comme la fenêtre Variables de Figma).
  */
-export function modeDeLaCible(catalogue: CatalogueDeReference, cible: VariableDuCatalogue, idDuMode: string, nomDuMode: string): { id: string; nom: string } | undefined {
+export function modeDeLaCible(catalogue: CatalogueDeReference, cible: Pick<VariableDuCatalogue, 'collection'>, idDuMode: string, nomDuMode: string): { id: string; nom: string } | undefined {
   const modes = collectionParCle(catalogue, cible.collection)?.modes ?? [];
   return modes.find((mode) => mode.id === idDuMode) ?? modes.find((mode) => formeReconnue(mode.nom) === formeReconnue(nomDuMode));
 }

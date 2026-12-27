@@ -170,8 +170,8 @@ const monotone = (courbe: readonly number[], mode: Mode): boolean =>
  * luminosité, réglée ou non. Un numéro ajouté prend celle du préréglage quand
  * la courbe reste strictement monotone ; sinon, parce que le designer a réglé
  * ses voisines, chaque numéro ajouté prend celle que `luminositeAuNumero`
- * donne sur la grille courante, monotone par construction, au millième : la
- * précision d'une luminosité rangée.
+ * donne sur la grille courante, monotone par construction, au millième, ou
+ * plus finement quand deux luminosités voisines s'y confondraient.
  */
 export function grilleAuPrereglage(grille: Grille, nombre: NombreDeNuances): Grille {
   const cible = PREREGLAGES[nombre];
@@ -181,9 +181,10 @@ export function grilleAuPrereglage(grille: Grille, nombre: NombreDeNuances): Gri
       return garde >= 0 ? grille.courbes[mode][garde] : ajoute(numero, rang);
     };
     const parDefaut = cible.crans.map((numero, rang) => valeur(numero, rang, (_, ici) => cible.courbes[mode][ici]));
-    return monotone(parDefaut, mode)
-      ? parDefaut
-      : cible.crans.map((numero, rang) => valeur(numero, rang, (ajoute) => Math.round(luminositeAuNumero(grille, mode, ajoute) * 1000) / 1000));
+    if (monotone(parDefaut, mode)) return parDefaut;
+    const lues = cible.crans.map((numero, rang) => valeur(numero, rang, (ajoute) => luminositeAuNumero(grille, mode, ajoute)));
+    const arrondies = [3, 4, 5, 6].map((decimales) => cible.crans.map((numero, rang) => valeur(numero, rang, () => Number(lues[rang].toFixed(decimales)))));
+    return arrondies.find((candidate) => monotone(candidate, mode)) ?? lues;
   };
   return { crans: cible.crans, courbes: { light: courbe('light'), dark: courbe('dark') } };
 }

@@ -98,6 +98,14 @@ export function avertissements(conventions, chemin, racine, catalogue) {
   ];
 }
 
+/**
+ * Vrai quand UCM n'écrit pas cette aide : un ancrage, ou, avec `ecritures-par-defaut: non` (un repository hors de TypeScript et CSS), une
+ * aide qui porte une question et `resolution-token`. Sans section qui réponde, le guide la range sous « Non tranché ».
+ */
+export function attendUneReponse(aide, conventions) {
+  return aide.ancrage || (conventions?.ecrituresParDefaut === false && (aide.question !== "" || aide.nom === "resolution-token"));
+}
+
 function origine(aide, conventions) {
   const section = conventions?.sections.get(aide.nom);
   if (aide.ancrage) {
@@ -105,6 +113,7 @@ function origine(aide, conventions) {
     return conventions && conventions.tete !== "" ? "ancrage sans réponse ; le texte de tête ne répond pas" : "ancrage sans réponse";
   }
   if (aide.nom === "composant") return conventions && conventions.tete !== "" ? "conventions, texte de tête" : "UCM";
+  if (attendUneReponse(aide, conventions) && !(section && section.texte !== "")) return "sans réponse";
   return section ? "conventions" : "UCM";
 }
 

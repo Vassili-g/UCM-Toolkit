@@ -21,6 +21,13 @@ import { valeurDeSortie } from "./valeurs-de-sortie.mjs";
 
 const ENTETE = "// Fichier généré par UCM depuis tokens.json. Ne pas le modifier à la main.";
 const IDENTIFIANT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+// Les mots qu'un module (mode strict) refuse comme nom de `const`, même s'ils ont la forme d'un identifiant.
+const MOTS_RESERVES = new Set([
+  "await", "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do", "else", "enum",
+  "export", "extends", "false", "finally", "for", "function", "if", "implements", "import", "in", "instanceof", "interface",
+  "let", "new", "null", "package", "private", "protected", "public", "return", "static", "super", "switch", "this", "throw",
+  "true", "try", "typeof", "var", "void", "while", "with", "yield", "arguments", "eval",
+]);
 const ETATS_REFUSES = new Set(["incoherent", "anterieur", "axe-ecarte"]);
 
 /** Une feuille de l'arbre : sa valeur écrite en TypeScript (`texte`) et en JSON (`valeur`, une Map pour les modes). */
@@ -113,7 +120,7 @@ export function fichiersDeSortie(document, reglage) {
       continue;
     }
     // Le type nomme la constante exportée et le fichier : `../x` écrirait hors du dossier réglé.
-    if (!IDENTIFIANT.test(token.type)) {
+    if (!IDENTIFIANT.test(token.type) || MOTS_RESERVES.has(token.type)) {
       refuser(pointe, "type-illisible", `« ${pointe} » a le $type « ${token.type} », qui ne peut nommer ni un fichier ni une constante.`);
       continue;
     }

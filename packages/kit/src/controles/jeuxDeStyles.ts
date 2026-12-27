@@ -225,7 +225,7 @@ export function compterLesChamps(jeux: readonly JeuDeStyles[]): CompteDeChamp[] 
   return CHAMPS_DE_JEU.map(({ cle }) => {
     const lues = jeux.flatMap((jeu) => { const valeurs = valeursDuJeu(jeu, cle); return valeurs === null ? [] : [valeurs]; });
     const identiques = lues.filter(tousPareils).length;
-    return { cle, identiques, differents: lues.length - identiques, sur: jeux.length };
+    return { cle, identiques, differents: lues.length - identiques, sur: lues.length };
   });
 }
 

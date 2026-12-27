@@ -181,7 +181,7 @@ test('la lecture de la vue Composant lit ces champs dans cet ordre et en tire ce
     COMPONENT: ['type', 'children', 'id', 'name', 'absoluteBoundingBox', 'explicitVariableModes', 'resolvedVariableModes', 'boundVariables', 'fills', 'strokes', 'effects', 'layoutGrids', 'strokeWeight', 'cornerRadius', 'layoutMode', 'itemSpacing', 'primaryAxisAlignItems', 'paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom', 'parent'],
     TEXT: ['type', 'children', 'id', 'name', 'absoluteBoundingBox', 'explicitVariableModes', 'resolvedVariableModes', 'boundVariables', 'fills', 'strokes', 'effects', 'layoutGrids', 'getStyledTextSegments(boundVariables,fills)', 'textStyleId', 'strokeWeight', 'cornerRadius', 'topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius', 'layoutMode', 'fontSize'],
     INSTANCE: ['type', 'id', 'name', 'absoluteBoundingBox', 'explicitVariableModes', 'resolvedVariableModes', 'getMainComponentAsync()', 'overrides'],
-    FRAME: ['type', 'children', 'id', 'name', 'absoluteBoundingBox', 'explicitVariableModes', 'resolvedVariableModes', 'boundVariables', 'fills', 'strokes', 'effects', 'layoutGrids', 'cornerRadius', 'topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius', 'strokeWeight', 'layoutMode'],
+    FRAME: ['type', 'children', 'id', 'name', 'absoluteBoundingBox', 'explicitVariableModes', 'resolvedVariableModes', 'boundVariables', 'fills', 'strokes', 'effects', 'layoutGrids', 'cornerRadius', 'topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius', 'layoutMode'],
     RECTANGLE: ['type', 'boundVariables', 'fills', 'strokes', 'effects', 'layoutGrids'],
     STYLE: ['name', 'paints', 'effects', 'layoutGrids', 'boundVariables'],
   });

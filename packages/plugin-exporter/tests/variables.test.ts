@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { localisationsDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import {
   collisionWarnings,
   firstVariableAlias,
@@ -329,5 +330,29 @@ test('une variable du même nom que sa collection reçoit un point et aucune ré
     }
   } finally {
     figmaStub.restaurer();
+  }
+});
+
+test('chaque refus du résolveur qui nomme un layer mène à ce layer', async () => {
+  const collections = [collection('c', 'Brand')];
+  const cas: { nom: string; variables: Variable[]; collections: VariableCollection[]; visee: string }[] = [
+    { nom: 'variable introuvable', variables: [], collections: [], visee: 'absente' },
+    { nom: 'deux variables du même chemin', variables: [variable('v1', 'Foo Bar', 'c'), variable('v2', 'foo-bar', 'c')], collections, visee: 'v2' },
+    { nom: 'collection introuvable', variables: [variable('v3', 'Primary/default', 'collection-absente')], collections: [], visee: 'v3' },
+    { nom: 'token d’un seul mot', variables: [variable('v4', 'Brand', 'c')], collections, visee: 'v4' },
+  ];
+  for (const { nom, variables, collections: lues, visee } of cas) {
+    const { restaurer } = stubFigma(variables, lues);
+    try {
+      const warnings: string[] = [];
+      const index = lues.length ? { index: indexVariables(variables, new Map(lues.map((lue) => [lue.id, lue]))) } : {};
+      const resolu = await new VariableNameResolver({ ...index, warnings }).resolve({ type: 'VARIABLE_ALIAS', id: visee } as VariableAlias, { nodeName: 'Fond', nodeId: '1:2', field: 'fill' });
+      assert.equal(resolu, null, nom);
+      assert.equal(warnings.length, 1, nom);
+      assert.match(warnings[0], /« Fond »/, nom);
+      assert.deepEqual(localisationsDe(warnings).get(warnings[0]), ['1:2'], nom);
+    } finally {
+      restaurer();
+    }
   }
 });

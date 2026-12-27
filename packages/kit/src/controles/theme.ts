@@ -66,7 +66,7 @@ export function* controlerLeThemeParEtapes(releve: ReleveDeComposant, catalogue:
         for (const entree of catalogue.variables) {
           parcourues += 1;
           if (parcourues % 256 === 0) yield;
-          if (entree.collection !== variable.collection || entree.etat !== 'presente' || !estDuComposant(entree.nom, releve.jeu.nom)) continue;
+          if (entree.collection !== variable.collection || entree.etat !== 'presente' || !estDuComposant(cheminDansLaCollection(entree, catalogue).join('/'), releve.jeu.nom)) continue;
           const vise = vers(catalogue, entree);
           if (vise && vise !== 'inconnue' && vise.collection === themeVise.collection && formeDuChemin(vise.nom) === cibleForme) candidats.push(entree);
         }

@@ -9,7 +9,7 @@
 import { natureDuChamp } from '../referentiel/architecture.js';
 import { variableParCle, variableRetireeDeLibrary, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
-import { axesDuReleve, constatDuComposant, estUnePieceInterne, nomLibrePourLaVariante, segmentEcritPourLaValeur, tokensDuComposant, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
+import { axesDuReleve, constatDuComposant, estUnePieceInterne, nomDuTokenAvec, nomLibrePourLaVariante, segmentEcritPourLaValeur, tokensDuComposant, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { champSansEffet, lecturesDesPeintures, liaisonARetirer } from './liaisonsSansEffet.js';
 import { varianteSansTokenLibre } from './nommage.js';
 import { identiteDuCalque, lectureManquee, liaisonsPropres, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
@@ -44,7 +44,7 @@ function nomVise(nom: string, token: TokenDuComposant | undefined, axes: Partial
     const valeur = vise.valeurs[propriete.nom];
     if (rang >= 0 && rang < segments.length && valeur) segments[rang] = segmentEcritPourLaValeur(tokens, rang, axe, valeur);
   }
-  return segments.join('/');
+  return nomDuTokenAvec(token, segments);
 }
 
 interface Proposition { layer: LayerLu; liaison: LiaisonLue; constat: Constat }

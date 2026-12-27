@@ -59,6 +59,10 @@ export const SCOPES_DE_FIGMA: ReadonlyArray<readonly [string, string]> = [
   ['TEXT_FILL', 'Text fill'],
   ['STROKE_COLOR', 'Stroke'],
   ['EFFECT_COLOR', 'Effects'],
+  ['CORNER_RADIUS', 'Corner radius'],
+  ['WIDTH_HEIGHT', 'Width and height'],
+  ['GAP', 'Gap'],
+  ['STROKE_FLOAT', 'Stroke weight'],
 ];
 
 export const scopeDeFigma = (identifiant: string): string => SCOPES_DE_FIGMA.find(([cle]) => cle === identifiant)?.[1] ?? identifiant;

@@ -101,7 +101,7 @@ export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'par
     const champ = fieldLabel(liaison.champ);
     return [{
       id: `C41:${JSON.stringify([variant.id, cible.id, liaison.champ, liaison.indice, liaison.plage, liaison.variable.id])}`,
-      code: 'C41', type: 'bloquant', famille: familleDeLaVariable(champ), variants: [variant.id], layers: [cible.id],
+      code: 'C41', type: 'bloquant', famille: natureDuChamp(liaison.champ, 'FLOAT') === 'typographie' ? 'typographie' : familleDeLaVariable(champ), variants: [variant.id], layers: [cible.id],
       faits: { variable: liaison.variable.id, champ: liaison.champ, issue: liaison.lecture, calque: cible.nom,
         titre: `Layer « ${cible.nom} », ${champ} : la variable liée a été supprimée.`,
         action: 'Remplacez la variable liée dans Figma.' },

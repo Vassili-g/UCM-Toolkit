@@ -32,7 +32,7 @@ import { poidsDeGraisse } from '../format/typography.js';
 import { hexaDeFigma, PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { CHAMPS_DES_STYLES, champsEnDurDuStyle } from '../referentiel/architecture.js';
 import { nomSansCasseNiFamille } from './ancienneLibrary.js';
-import { cheminDansLaCollection, cheminDeLaVariable, collectionParCle, variableDuCatalogue, variableParCle, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { cheminDansLaCollection, cheminDeLaVariable, collectionParCle, fractionDeLOpacite, variableDuCatalogue, variableParCle, type CatalogueDeReference, type OpaciteDeValeur, type VariableDuCatalogue } from './catalogue.js';
 import { rangDeLaPorteeDeStyle } from './portees.js';
 import { associationsEnVigueur, CHAMPS_DE_JEU, correctionDuJeu, jeuxDeStyles, valeurDuChamp, type ChampDeJeu, type ChoixDesJeux } from './jeuxDeStyles.js';
 import { candidatDeLongueur, EGALITE_EN_PIXELS, modeDeLaCible } from './candidatsDeLongueur.js';
@@ -276,6 +276,25 @@ interface VariablesParType {
 const indexParCatalogue = new WeakMap<CatalogueDeReference, { variables: readonly VariableDuCatalogue[]; nombre: number; index: VariablesParType }>();
 
 /**
+ * La fraction d'une opacité dans le mode d'une variable. Une opacité aliasée se lit dans le mode de même identifiant ou de même nom ;
+ * quand la collection visée n'a pas ce mode, tous ses modes doivent donner la même fraction.
+ */
+function fractionDansLeMode(catalogue: CatalogueDeReference, opacite: OpaciteDeValeur, mode: string, nomDuMode: string): number | undefined {
+  const sansReponse = new Set<string>();
+  const lire = (choisis: ReadonlyMap<string, string>): number | null => fractionDeLOpacite(catalogue, opacite, (collection) => {
+    const repond = modeDeLaCible(catalogue, { collection: collection.cle }, mode, nomDuMode);
+    if (!repond && collection.modes.length > 1) sansReponse.add(collection.cle);
+    return repond?.id ?? choisis.get(collection.cle);
+  });
+  const premiere = lire(new Map());
+  if (premiere === null) return undefined;
+  for (const cle of sansReponse) {
+    for (const { id } of collectionParCle(catalogue, cle)?.modes ?? []) if (lire(new Map([[cle, id]])) !== premiere) return undefined;
+  }
+  return premiere;
+}
+
+/**
  * La valeur d'une variable dans chaque mode, alias suivis. Un alias se lit dans le mode de la collection visée qui lui répond
  * (`modeDeLaCible`), sinon la cible doit avoir la même valeur dans tous ses modes. Une valeur qui n'est pas du type attendu est
  * `undefined`. La résolution des longueurs, elle, est celle de `candidatDeLongueur`.
@@ -288,13 +307,13 @@ export function valeursParMode<T>(
   if (profondeur > PROFONDEUR_D_ALIAS || vus.has(variable.cle)) return resultat;
   const suivis = new Set(vus).add(variable.cle);
   for (const [mode, entree] of Object.entries(variable.valeurs ?? {})) {
-    const opacite = entree.opacite === undefined ? 1 : 'fraction' in entree.opacite ? entree.opacite.fraction : Number.NaN;
-    if (Number.isNaN(opacite)) { resultat[mode] = undefined; continue; }
+    const nomDuMode = collectionParCle(catalogue, variable.collection)?.modes.find((candidat) => candidat.id === mode)?.nom ?? mode;
+    const opacite = entree.opacite === undefined ? 1 : fractionDansLeMode(catalogue, entree.opacite, mode, nomDuMode);
+    if (opacite === undefined) { resultat[mode] = undefined; continue; }
     if ('valeur' in entree) { resultat[mode] = lire(entree.valeur, opacite); continue; }
     const cible = variableDuCatalogue(catalogue, entree.alias);
     if (cible === undefined || cible === 'absente') { resultat[mode] = undefined; continue; }
     const valeursCibles = valeursParMode(catalogue, cible, lire, egal, profondeur + 1, suivis, appliquerOpacite);
-    const nomDuMode = collectionParCle(catalogue, variable.collection)?.modes.find((candidat) => candidat.id === mode)?.nom ?? mode;
     const modeCible = modeDeLaCible(catalogue, cible, mode, nomDuMode);
     if (modeCible && modeCible.id in valeursCibles) { resultat[mode] = valeursCibles[modeCible.id] === undefined ? undefined : appliquerOpacite(valeursCibles[modeCible.id]!, opacite); continue; }
     const valeurs = Object.values(valeursCibles).map((valeur) => valeur === undefined ? undefined : appliquerOpacite(valeur, opacite));

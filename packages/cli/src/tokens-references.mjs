@@ -60,7 +60,25 @@ function ouvreUnAppel(avant) {
 }
 
 /**
- * Les chaînes littérales d'un texte de code, commentaires exclus. Un guillemet
+ * La position qui suit l'expression régulière ouverte à `debut`, ou -1 quand ce `/` est une division ou une balise. Une expression
+ * régulière ne suit jamais une valeur (`a / b`, `f() / 2`), et elle se ferme sur sa ligne. `<` et `>` hors d'une flèche ouvrent du JSX.
+ */
+function finDeLExpressionReguliere(texte, debut) {
+  const avant = texte.slice(Math.max(0, debut - 200), debut).trimEnd();
+  const mot = /(?<!\.\s*)(?<![\w$\u00C0-\uFFFF])([\w$\u00C0-\uFFFF]+)$/.exec(avant)?.[1];
+  if (mot !== undefined ? !MOTS_SANS_APPEL.has(mot) : /[)\]}"'`<\w$\u00C0-\uFFFF]$|(?<!=)>$/.test(avant)) return -1;
+  let classe = false;
+  for (let i = debut + 1; i < texte.length && texte[i] !== "\n"; i += 1) {
+    if (texte[i] === "\\") i += 1;
+    else if (texte[i] === "[") classe = true;
+    else if (texte[i] === "]") classe = false;
+    else if (texte[i] === "/" && !classe) return i + 1;
+  }
+  return -1;
+}
+
+/**
+ * Les chaînes littérales d'un texte de code, commentaires et expressions régulières exclus. Un guillemet
  * non fermé sur sa ligne n'ouvre rien : une apostrophe de texte ne masque pas la suite du fichier.
  * `argument` : la chaîne est un argument direct d'un appel, à n'importe quel rang ; une valeur d'objet ou de liste n'en est pas un.
  */
@@ -78,6 +96,9 @@ function litteraux(texte) {
     } else if (c === "/" && texte[i + 1] === "*") {
       const fin = texte.indexOf("*/", i + 2);
       i = fin === -1 ? texte.length : fin + 2;
+    } else if (c === "/") {
+      const fin = finDeLExpressionReguliere(texte, i);
+      i = fin === -1 ? i + 1 : fin;
     } else if (c === "\"" || c === "'") {
       let j = i + 1;
       while (j < texte.length && texte[j] !== c && texte[j] !== "\n") j += texte[j] === "\\" ? 2 : 1;

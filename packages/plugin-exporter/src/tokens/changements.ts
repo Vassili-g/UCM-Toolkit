@@ -139,13 +139,14 @@ export function aplatirLesTokens(document: DocumentDeTokens): TokensAplatis {
     for (const [mode, valeur] of Object.entries(valeurs)) {
       // Une couleur écrite en dur se lit par sa pastille : seul son alias a un nom à dire.
       const lecture = feuille.$type === 'color' && cheminDeReference(valeur) === null ? undefined : lectureDeLaValeur(valeur);
-      if (lecture !== undefined) a[mode] = lecture;
+      // Une clé propre même pour un mode nommé « __proto__ ».
+      if (lecture !== undefined) Object.defineProperty(a, mode, { value: lecture, enumerable: true, writable: true, configurable: true });
     }
     if (feuille.$type === 'color') {
       for (const [mode, valeur] of Object.entries(valeurs)) {
         const contexte = Object.fromEntries(axes.filter((axe) => axe.modes.includes(mode)).map((axe) => [axe.nom, mode]));
         const hexa = hexadecimal(document, valeur, contexte);
-        if (hexa !== undefined) h[mode] = hexa;
+        if (hexa !== undefined) Object.defineProperty(h, mode, { value: hexa, enumerable: true, writable: true, configurable: true });
       }
     }
     f.push({

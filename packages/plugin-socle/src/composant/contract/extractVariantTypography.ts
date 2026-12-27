@@ -156,7 +156,6 @@ function* calculerLesChemins(layoutNode: SceneNode, iconNames: ReadonlySet<strin
   return resultat;
 }
 
-/** Lit les liaisons du style lui-même, jamais celles recopiées sur le calque. */
 /** Un style que le contrat ne peut pas publier. La raison se garde en cache avec le style : chaque layer qui l'applique a son constat. */
 type StyleRefuse = { refus: 'absent' } | { refus: 'introuvable' } | { refus: 'sans-nom'; figmaName: string };
 
@@ -192,6 +191,7 @@ function signalerLeStyleRefuse(textNode: CalqueTexte, style: StyleRefuse, warnin
   );
 }
 
+/** Lit les liaisons du style lui-même, jamais celles recopiées sur le calque. */
 async function loadTextStyle(
   styleId: string,
   resolver: TokenResolver,

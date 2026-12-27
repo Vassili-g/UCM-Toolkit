@@ -14,7 +14,6 @@ import {
   phraseDe,
   pointDe,
   pousserNote,
-  pousserSansNode,
   sujet,
 } from './contract/localisation';
 import type { PointACorriger } from './contract/localisation';
@@ -367,7 +366,7 @@ export class VariableNameResolver {
     const ambiguous = index?.ambiguous.get(variableId);
     if (ambiguous) {
       if (warnings) {
-        pousserSansNode(warnings, `Variable « ${ambiguous.name} »`, ambiguous.kind === 'same-path'
+        pousserVersLeCalque(pointDe(`Variable « ${ambiguous.name} »`, ambiguous.kind === 'same-path'
           ? {
             famille: 'fichier',
             manque: `son nom donne le même token « ${ambiguous.path} » que la variable `
@@ -382,7 +381,7 @@ export class VariableNameResolver {
               + `à l'autre.`,
             impact: `Le développeur n'aura pas cette valeur${location}.`,
             action: `Dans la fenêtre Variables de Figma, renommez une des deux variables ou déplacez-la dans un autre dossier. Actualisez ensuite dans le plugin.`,
-          });
+          }), usage, warnings);
       }
       return null;
     }
@@ -414,12 +413,12 @@ export class VariableNameResolver {
     const collectionName = await this.getCollectionName(collectionId);
     if (!collectionName) {
       if (warnings) {
-        pousserSansNode(warnings, `Variable « ${variableName} »${location}`, {
+        pousserVersLeCalque(pointDe(`Variable « ${variableName} »${location}`, {
           famille: 'variables',
           manque: `sa collection est introuvable.`,
           impact: `Le développeur n'aura pas cette valeur.`,
           action: `Republiez la library ou reliez une variable locale, puis réexportez.`,
-        });
+        }), usage, warnings);
       }
       return null;
     }
@@ -433,11 +432,11 @@ export class VariableNameResolver {
     const { warnings } = this.options;
     if (warnings) {
       const location = usage ? ` sur le layer « ${usage.nodeName} » (${usage.field})` : '';
-      pousserSansNode(warnings, `Variable « ${nom} »`, {
+      pousserVersLeCalque(pointDe(`Variable « ${nom} »`, {
         famille: 'fichier',
         ...constat,
         impact: `Le développeur n'aura pas cette valeur${location}.`,
-      });
+      }), usage, warnings);
     }
     return null;
   }

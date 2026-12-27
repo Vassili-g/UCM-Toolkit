@@ -151,7 +151,7 @@ function visibles(tous: readonly Constat[], ignores: readonly string[], proposit
  * layer. La correction retirée par « Ne plus proposer », ou son constat ignoré, rend la carte du token.
  */
 export function sansLesTokensQueRelieUneCorrection(constats: readonly Constat[]): Constat[] {
-  const relies = new Set(constats.flatMap(({ correction }) => (correction?.sorte === 'liaison' ? [correction.apres.nom, ...(correction.apres.cle ? [`cle:${correction.apres.cle}`] : [])] : [])));
+  const relies = new Set(constats.flatMap(({ correction }) => (correction?.sorte === 'liaison' ? [correction.apres.cle ? `cle:${correction.apres.cle}` : correction.apres.nom] : [])));
   return constats.filter(({ code, id, faits }) => !(code === 'C32' && faits.motif === 'inutilise' && (relies.has(`cle:${id.slice('C32:'.length)}`) || relies.has(String(faits.token)))));
 }
 

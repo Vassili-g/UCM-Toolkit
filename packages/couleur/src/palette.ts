@@ -211,14 +211,19 @@ export function couleursFigeesDe(figees: NonNullable<Palette['figees']>, intensi
   return figees[intensite === 'vivid' ? 'vivid' : 'soft'];
 }
 
+/** Vrai quand deux hexas lisibles désignent les mêmes octets, quelle que soit leur écriture (`#f00`, `#FF0000`). */
+const memesOctets = (a: string, b: string): boolean => {
+  const [lu, cherche] = [lireHexa(a), lireHexa(b)];
+  return lu !== null && cherche !== null && ecrireHexa(lu) === ecrireHexa(cherche);
+};
+
 /**
  * Le profil d'une palette figée à deux intensités qui porte la couleur de la
  * référence : le premier dont la rampe Light la contient, sinon `soft`. La
  * reprise ancre la référence à une couleur de Soft en Light.
  */
 function porteurDeLaFigee(figees: CouleursFigeesParIntensite, reference: string): Profil {
-  const cherchee = reference.toUpperCase();
-  return figees.soft.light.some((hexa) => hexa.toUpperCase() === cherchee) || !figees.vivid.light.some((hexa) => hexa.toUpperCase() === cherchee) ? 'soft' : 'vivid';
+  return figees.soft.light.some((hexa) => memesOctets(hexa, reference)) || !figees.vivid.light.some((hexa) => memesOctets(hexa, reference)) ? 'soft' : 'vivid';
 }
 
 /**
@@ -309,7 +314,7 @@ function ancrageDeLaGrille(recette: Recette, palette: Palette): Ancrage {
   if (estFigee(palette)) {
     // Une palette figée ne calcule rien : la référence est la nuance qui en porte la couleur, dans l'intensité porteuse, la première de sa liste sinon.
     const profil = intensitePorteuse(recette, palette);
-    const rang = Math.max(0, couleursFigeesDe(palette.figees, profil).light.findIndex((hexa) => hexa.toUpperCase() === palette.reference.toUpperCase()));
+    const rang = Math.max(0, couleursFigeesDe(palette.figees, profil).light.findIndex((hexa) => memesOctets(hexa, palette.reference)));
     return { profil, rangs: { light: rang, dark: rang }, crans: { light: palette.crans[rang], dark: palette.crans[rang] } };
   }
   // Le départ, fixe pendant les gestes : la luminosité du porteur translate sa rampe sans changer la nuance du ◆ (Z10.5).

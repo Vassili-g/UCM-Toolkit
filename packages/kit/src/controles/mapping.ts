@@ -3,7 +3,7 @@ import { estUneIcone, estUneIconeCertaineParSurcharge, roleQueLeLayerDesigne } f
 import { formeDuChemin, formeReconnue } from '../referentiel/reconnaissance.js';
 import { variableDuThemeReconnue } from '../referentiel/theme.js';
 import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
-import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { cheminDansLaCollection, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import { porteeAttendue, porteeCompatible } from './portees.js';
 import type { Constat } from './constat.js';
 import { familleDeChampSansEffet, liaisonARetirer } from './liaisonsSansEffet.js';
@@ -391,7 +391,7 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
       const collection = collectionParCle(catalogue, variable.collection);
       // Une liaison que l'instance tient sans changement de son composant principal n'est pas celle de l'hôte (Q-F3-8).
       if (collection?.role === 'components' && liaison.provenance !== 'composant-principal' && liaison.provenance !== 'style'
-        && !estDuComposant(variable.nom, releve.jeu.nom) && !tenueParLaDependance(layer, liaison, variable.nom)) {
+        && !estDuComposant(cheminDansLaCollection(variable, catalogue).join('/'), releve.jeu.nom) && !tenueParLaDependance(layer, liaison, variable.nom)) {
         constats.push(constatDuComposant('C19', 'liaisons', 'corriger', lieu, { token: variable.nom, composant: releve.jeu.nom }, [variant.id], [layer.id]));
       }
     }

@@ -557,7 +557,8 @@ function traiterLeMessage(message: PluginMessage): void {
   if (message.type === 'sorties-du-plugin') configurationPage.recevoirLeReglageDesFichiers(message);
 
   if (message.type === 'settings') {
-    const depot = message.settings.depots.find(depot => depot.id === message.settings.destination);
+    const { exportLocal, actif } = message.settings;
+    const depot = exportLocal ? undefined : message.settings.depots.find(depot => depot.id === actif);
     tokens.recevoirBase(depot?.projet ?? null, depot?.baseBranch);
   }
 

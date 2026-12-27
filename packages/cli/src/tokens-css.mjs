@@ -139,7 +139,12 @@ function nomsDeStyleAtteints(reference, index, vus = new Set()) {
 function espaceDesArrets(arrets, index) {
   for (const arret of arrets) {
     let couleur = arret?.color;
-    for (let pas = 0; pas < 32 && cheminDeReference(couleur) !== null; pas += 1) couleur = index.get(cheminDeReference(couleur))?.$value;
+    // Les chemins vus arrêtent un cycle ; une chaîne d'alias se suit jusqu'au bout, comme la résolution des valeurs.
+    const vus = new Set();
+    for (let chemin = cheminDeReference(couleur); chemin !== null && !vus.has(chemin); chemin = cheminDeReference(couleur)) {
+      vus.add(chemin);
+      couleur = index.get(chemin)?.$value;
+    }
     if (couleur?.colorSpace === "display-p3") return "display-p3";
     if (couleur?.colorSpace === "srgb") return "srgb";
   }

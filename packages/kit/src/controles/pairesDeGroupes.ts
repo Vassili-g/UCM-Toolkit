@@ -428,15 +428,44 @@ export function candidatDeLaPaire(catalogue: CatalogueDeReference, source: Varia
   return candidats.size === 1 ? [...candidats.values()][0] : undefined;
 }
 
-/** Une cible en boucle ne reçoit pas de nouvel alias. Hors de la collection source, Figma lit le mode par défaut. */
-export function fermeraitUneBoucle(catalogue: CatalogueDeReference, source: VariableDuCatalogue, cible: VariableDuCatalogue, mode: string): boolean {
+/** Les alias que les corrections déjà proposées écrivent, par variable et mode : le designer en applique une partie ou la totalité. */
+export type AliasProposes = Map<string, string>;
+const cleDAliasPropose = (variable: string, mode: string): string => JSON.stringify([variable, mode]);
+
+/** Range l'alias qu'une correction écrit, pour que les propositions suivantes ne ferment pas de boucle avec elle. */
+export function noterLAliasPropose(proposes: AliasProposes, { sorte, cible, apres }: Correction): void {
+  if (sorte === 'alias-de-mode' && cible.variable !== undefined && cible.mode !== undefined && apres.cle != null) proposes.set(cleDAliasPropose(cible.variable, cible.mode), apres.cle);
+}
+
+/**
+ * Une cible en boucle ne reçoit pas de nouvel alias. Hors de la collection source, Figma lit le mode par défaut. `proposes` porte les
+ * alias des corrections déjà proposées : la cible est refusée quand elle revient à la source par l'alias rangé ou par l'alias proposé.
+ */
+export function fermeraitUneBoucle(catalogue: CatalogueDeReference, source: VariableDuCatalogue, cible: VariableDuCatalogue, mode: string, proposes: AliasProposes = new Map()): boolean {
+  const modeLu = (variable: VariableDuCatalogue): string | undefined => {
+    const collection = collectionParCle(catalogue, variable.collection);
+    return variable.collection === source.collection ? mode : collection?.modeParDefaut ?? collection?.modes[0]?.id;
+  };
+  const aVoir = [cible.cle];
+  const vues = new Set<string>();
+  while (aVoir.length > 0) {
+    const cle = aVoir.pop()!;
+    if (cle === source.cle) return true;
+    const variable = vues.has(cle) ? undefined : variableParCle(catalogue, cle);
+    vues.add(cle);
+    const id = variable && modeLu(variable);
+    if (variable === undefined || id === undefined) continue;
+    const entree = variable.valeurs?.[id];
+    if (entree && 'alias' in entree) aVoir.push(entree.alias);
+    const propose = proposes.get(cleDAliasPropose(cle, id));
+    if (propose !== undefined) aVoir.push(propose);
+  }
   const visites = new Set<string>();
   let courante: VariableDuCatalogue | undefined = cible;
   while (courante !== undefined) {
-    if (courante.cle === source.cle || visites.has(courante.cle)) return true;
+    if (visites.has(courante.cle)) return true;
     visites.add(courante.cle);
-    const collection = collectionParCle(catalogue, courante.collection);
-    const id: string | undefined = courante.collection === source.collection ? mode : collection?.modeParDefaut ?? collection?.modes[0]?.id;
+    const id = modeLu(courante);
     const valeur: ValeurDeMode | undefined = id === undefined ? undefined : courante.valeurs?.[id];
     courante = valeur && 'alias' in valeur ? variableParCle(catalogue, valeur.alias) : undefined;
   }
@@ -468,7 +497,7 @@ function dossiersSeuls(ici: NomsDuGroupe, la: NomsDuGroupe): string[] {
 }
 
 function constatsDuCote(
-  catalogue: CatalogueDeReference, choix: ChoixDePaire, ici: CoteDeLaPaire, la: CoteDeLaPaire, clesDeLaCollection: ReadonlySet<string>, avecLesGardes: boolean, dossiers: readonly string[], autresDossiers: readonly string[], dejaCandidats: Set<string>, second: boolean,
+  catalogue: CatalogueDeReference, choix: ChoixDePaire, ici: CoteDeLaPaire, la: CoteDeLaPaire, clesDeLaCollection: ReadonlySet<string>, avecLesGardes: boolean, dossiers: readonly string[], autresDossiers: readonly string[], dejaCandidats: Set<string>, second: boolean, proposes: AliasProposes,
 ): Constat[] {
   const constats: Constat[] = [];
   const identite = JSON.stringify([choix.collection, choix.a, choix.b]);
@@ -534,12 +563,14 @@ function constatsDuCote(
           faits: { genre: 'alias-entre-groupes', variable: cheminDe(catalogue, variable), cle: variable.cle, cible: cheminDe(catalogue, cible), exception, ...enTete, ...(gardee ? FAIT_GARDE : {}) },
         } satisfies Constat;
         const jumeau = jumeauUnique(catalogue, variable, ici.groupe, segments.slice(tete.length).join('/'));
-        if (!gardee && jumeau?.collection === variable.collection && jumeau.type === variable.type && !fermeraitUneBoucle(catalogue, variable, jumeau, mode)) {
-          (constat.corrections ??= []).push({
+        if (!gardee && jumeau?.collection === variable.collection && jumeau.type === variable.type && !fermeraitUneBoucle(catalogue, variable, jumeau, mode, proposes)) {
+          const correction: Correction = {
             id: `${constat.id}:${mode}`, sorte: 'alias-de-mode', cible: { variable: variable.cle, mode }, avant: cible.cle,
             apres: { cle: jumeau.cle, nom: cheminDe(catalogue, jumeau), collection: choix.collection },
             aRelire: { axes: { mode: nomDuMode }, regle: 'Citer le même chemin dans son groupe.', avant: cible.cle },
-          });
+          };
+          (constat.corrections ??= []).push(correction);
+          noterLAliasPropose(proposes, correction);
         }
       }
     }
@@ -574,6 +605,7 @@ function constatsDuCote(
 export function controlerLesPairesDeGroupes(catalogue: CatalogueDeReference, choix: readonly ChoixDePaire[], options: { readonly gardes?: boolean } = {}): Constat[] {
   if (catalogue.architecture !== 'libre') return [];
   const constats: Constat[] = [];
+  const proposes: AliasProposes = new Map();
   for (const paire of choix) {
     if (paire.choix !== 'comparer') continue;
     const collections = collectionsLues(catalogue, paire.collection);
@@ -586,7 +618,7 @@ export function controlerLesPairesDeGroupes(catalogue: CatalogueDeReference, cho
     const dossiersA = dossiersSeuls(a.noms, b.noms);
     const dossiersB = dossiersSeuls(b.noms, a.noms);
     const candidats = new Set<string>();
-    constats.push(...constatsDuCote(catalogue, paire, a, b, cles, options.gardes === true, dossiersA, dossiersB, candidats, false), ...constatsDuCote(catalogue, paire, b, a, cles, options.gardes === true, dossiersB, dossiersA, candidats, true));
+    constats.push(...constatsDuCote(catalogue, paire, a, b, cles, options.gardes === true, dossiersA, dossiersB, candidats, false, proposes), ...constatsDuCote(catalogue, paire, b, a, cles, options.gardes === true, dossiersB, dossiersA, candidats, true, proposes));
   }
   return constats;
 }

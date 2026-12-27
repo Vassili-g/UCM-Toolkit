@@ -11,7 +11,7 @@ import {
   FAMILLES_PRIMITIVES, FORMES_DES_CHEMINS, INTERRUPTEURS, NOMS_D_AXES, NOMS_D_AXES_FRANCAIS, NOMS_D_AXES_GENERIQUES, REGISTRE_PALETTES_COMPOSANT, REGISTRE_PROPRIETES_COMPOSANT, REGISTRE_STYLES_COMPOSANT, type RoleDAxe,
 } from '../referentiel/architecture.js';
 import { REGISTRE_ETATS, REGISTRE_GROUPES, REGISTRE_ROLES, REGISTRE_TAILLES } from '../referentiel/vocabulaire.js';
-import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type MotsDesVariants, type VariableDuCatalogue } from './catalogue.js';
+import { cheminDansLaCollection, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type MotsDesVariants, type VariableDuCatalogue } from './catalogue.js';
 import type { CodeDeConstat } from './codes.js';
 import type { Constat } from './constat.js';
 import type { LayerLu, LiaisonLue, ReleveDeComposant } from './releve.js';
@@ -90,6 +90,7 @@ export function laPieceNEstPasLue(releve: Pick<ReleveDeComposant, 'wrappers'>, t
 }
 export interface TokenDuComposant {
   variable: VariableDuCatalogue;
+  /** Les segments du nom, sans un premier segment qui redit la collection (`cheminDansLaCollection`). */
   segments: string[];
   lecture: readonly SegmentReconnu[];
   valeursLibres?: readonly { rang: number; proprietes: readonly string[] }[];
@@ -130,6 +131,12 @@ export function* candidatsLibresParEtapes(tokens: readonly TokenDuComposant[], t
   return retenus;
 }
 
+/** Le nom Figma du token avec ces segments : un premier segment qui redit la collection reste en tête. */
+export function nomDuTokenAvec({ variable, segments: lus }: Pick<TokenDuComposant, 'variable' | 'segments'>, segments: readonly string[]): string {
+  const ecrits = variable.nom.split('/');
+  return [...ecrits.slice(0, ecrits.length - lus.length), ...segments].join('/');
+}
+
 /** Remplace les valeurs libres par celles de la variante visée, avec l'écriture d'un token du composant au même rang quand elle existe. */
 export function nomLibrePourLaVariante(token: TokenDuComposant, variant: { readonly valeurs: Readonly<Record<string, string>> }, tokens: readonly TokenDuComposant[], propriete?: string): string {
   const segments = [...token.segments];
@@ -143,7 +150,7 @@ export function nomLibrePourLaVariante(token: TokenDuComposant, variant: { reado
       ?? possibles.find((autre) => segmentDeValeurLibre(autre.segments[rang], nom!, valeur, token.motsLibres));
     segments[rang] = ecriture?.segments[rang] ?? mot ?? valeur;
   }
-  return segments.join('/');
+  return nomDuTokenAvec(token, segments);
 }
 
 /** Un segment du nom ou le nom de collection vaut celui du jeu par `formeReconnue`. */
@@ -495,8 +502,9 @@ function roleDeLaPosition(valeurs: readonly string[], contexte: ContexteDesAxes,
   const { catalogue, releve } = contexte;
   const nomDuJeu = releve.jeu.nom;
   const tokens = catalogue.variables
-    .filter((variable) => collectionParCle(catalogue, variable.collection)?.role === 'components' && estDuComposant(variable.nom, nomDuJeu))
-    .map((variable) => variable.nom.split('/'));
+    .filter((variable) => collectionParCle(catalogue, variable.collection)?.role === 'components')
+    .map((variable) => cheminDansLaCollection(variable, catalogue))
+    .filter((segments) => estDuComposant(segments.join('/'), nomDuJeu));
   // Les axes déjà lus ancrent la lecture : une valeur qu'ils reconnaissent ne se lit pas à la place de celle qu'on cherche.
   const axesPris = Object.fromEntries([...pris].map(([role, valeursPrises]) => [role, valeursPrises.flatMap((valeur) => [valeur, segmentDeToken(valeur, undefined)])]));
   const ecrites = valeurs.flatMap((valeur) => [valeur, segmentDeToken(valeur, undefined)]);
@@ -703,10 +711,9 @@ function* calculerLesTokensParEtapes(releve: ReleveDeComposant, catalogue: Catal
     if (parcourues % 256 === 0) yield;
     if (types && !types.includes(variable.type)) continue;
     if (collectionParCle(catalogue, variable.collection)?.role !== 'components') continue;
-    const nom = variable.nom;
-    if (!estDuComposant(nom, nomDuJeu)) continue;
+    const segments = cheminDansLaCollection(variable, catalogue);
+    if (!estDuComposant(segments.join('/'), nomDuJeu)) continue;
     yield;
-    const segments = nom.split('/');
     const pourLaGrammaire = segmentsPourLaGrammaire(segments);
     const lire = (axesSupplementaires: Record<string, readonly string[]> = {}) => reconnaitreLeChemin('components', pourLaGrammaire, {
       themes: 'chemin',
@@ -779,7 +786,7 @@ export function formesARemplacerDuToken(token: TokenDuComposant): { segment: str
     if (formeReconnue(segment) === formeReconnue(attendu)) return [];
     const nom = [...token.segments];
     nom[rang] = attendu;
-    return [{ segment, terme: lu.terme, nomPropose: nom.join('/') }];
+    return [{ segment, terme: lu.terme, nomPropose: nomDuTokenAvec(token, nom) }];
   });
 }
 

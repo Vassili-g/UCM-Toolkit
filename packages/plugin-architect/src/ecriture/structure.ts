@@ -769,7 +769,13 @@ function emplacementsLies(noeud: NoeudDUsage, id: string): string[] {
     });
   }
   if (noeud.type === 'TEXT' && typeof noeud.getStyledTextSegments === 'function') {
-    for (const segment of noeud.getStyledTextSegments(['fills'])) {
+    for (const segment of noeud.getStyledTextSegments(['boundVariables', 'fills'])) {
+      // Un champ de plage (taille, police…) lié à la variable ne se réécrit pas : la fusion entière se refuse.
+      if (estUnObjet(segment.boundVariables)) {
+        for (const [champ, valeur] of Object.entries(segment.boundVariables)) {
+          if (contientUnAlias(valeur, id)) liste.push(`autre:plage:${segment.start}-${segment.end}:${champ}`);
+        }
+      }
       if (!Array.isArray(segment.fills)) continue;
       segment.fills.forEach((peinture, rang) => {
         if (peintureLiee(peinture) === id) liste.push(`plage:${segment.start}-${segment.end}:${rang}`);

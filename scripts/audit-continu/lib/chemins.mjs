@@ -8,7 +8,15 @@ export const DEPOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..'
 export const ETAT = process.env.AUDIT_ETAT || join(DEPOT, '_local', 'audit-continu');
 
 export function lireReglages(dossier = ETAT) {
-  try { return JSON.parse(readFileSync(join(dossier, 'reglages.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { return {}; }
+  const chemin = join(dossier, 'reglages.json');
+  let texte;
+  try { texte = readFileSync(chemin, 'utf8'); } catch (erreur) {
+    if (erreur.code === 'ENOENT') return {};
+    throw erreur;
+  }
+  try { return JSON.parse(texte.replace(/^\uFEFF/, '')); } catch (erreur) {
+    throw new Error(`Corrigez ${chemin} : le JSON est illisible (${erreur.message}).`);
+  }
 }
 const reglages = lireReglages();
 const heure = v => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null);

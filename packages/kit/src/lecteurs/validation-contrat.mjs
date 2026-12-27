@@ -1124,6 +1124,15 @@ function validerEchantillons(contrat, invalides, capacites) {
   for (const [cle, echantillon] of Object.entries(contrat.samples)) {
     if (capacites.pieces150 && !estObjet(echantillon)) invalides.push(`samples.${cle}`);
     validerRemplacements(echantillon?.composes, `samples.${cle}.composes`, invalides);
+    // Les écarts des pièces, à toute profondeur : chacun règle aussi des dépendances.
+    const ecarts = [{ pieces: echantillon?.pieces, base: `samples.${cle}.pieces` }];
+    while (capacites.pieces150 && ecarts.length > 0) {
+      const { pieces, base } = ecarts.pop();
+      for (const [rang, piece] of (Array.isArray(pieces) ? pieces : []).entries()) {
+        validerRemplacements(piece?.composes, `${base}[${rang}].composes`, invalides);
+        ecarts.push({ pieces: piece?.pieces, base: `${base}[${rang}].pieces` });
+      }
+    }
   }
 }
 
@@ -1140,9 +1149,19 @@ function validerEchantillons(contrat, invalides, capacites) {
  * contrat de la dépendance, donc ailleurs.
  */
 function validerRemplacements(composes, prefixe, invalides) {
-  for (const [index, instance] of (Array.isArray(composes) ? composes : []).entries()) {
+  // Le parcours tient sa pile lui-même, dans l'ordre de la récursion d'origine :
+  // un échantillon imbriqué 10 000 fois épuisait la pile de Node.
+  const empiler = (pile, liste, base) => {
+    const instances = Array.isArray(liste) ? liste : [];
+    for (let index = instances.length - 1; index >= 0; index -= 1) {
+      pile.push({ instance: instances[index], chemin: `${base}[${index}]` });
+    }
+  };
+  const pile = [];
+  empiler(pile, composes, prefixe);
+  while (pile.length > 0) {
+    const { instance, chemin } = pile.pop();
     if (!estObjet(instance)) continue;
-    const chemin = `${prefixe}[${index}]`;
     if (instance.swaps !== undefined) {
       const malForme = (
         !Array.isArray(instance.swaps)
@@ -1156,7 +1175,7 @@ function validerRemplacements(composes, prefixe, invalides) {
       );
       if (malForme) invalides.push(`${chemin}.swaps`);
     }
-    validerRemplacements(instance.composes, `${chemin}.composes`, invalides);
+    empiler(pile, instance.composes, `${chemin}.composes`);
   }
 }
 
@@ -1658,6 +1677,8 @@ function validerTypographie130(contrat, invalides) {
       if (usage.lineClamp !== undefined && (
         !typographie130 || !Number.isInteger(usage.lineClamp) || usage.lineClamp < 1
       )) invalides.push(`${prefixe}.lineClamp`);
+      // FORMAT.md, champs d'usage : `textOverflow` se publie seulement avec `lineClamp`.
+      if (usage.textOverflow !== undefined && usage.lineClamp === undefined) invalides.push(`${prefixe}.textOverflow`);
     }
   }
 }

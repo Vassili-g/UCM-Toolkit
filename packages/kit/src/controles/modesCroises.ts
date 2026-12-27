@@ -9,7 +9,7 @@
 import { cheminComplet, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
 import { modeDuDossier } from './modeDuDossier.js';
-import { fermeraitUneBoucle, memeRenduDAlias } from './pairesDeGroupes.js';
+import { fermeraitUneBoucle, memeRenduDAlias, noterLAliasPropose, type AliasProposes } from './pairesDeGroupes.js';
 
 /** La part des alias d'un rang qui citent le dossier de leur mode, et leur nombre, pour qu'un écart se juge. */
 export const PART_DES_MODES_SUIVIS = 0.9;
@@ -93,10 +93,12 @@ export function controlerLesModesCroises(catalogue: CatalogueDeReference, dejaJu
       if (!entree.ecarts.some(({ mode }) => mode.id === ecart.mode.id)) entree.ecarts.push(ecart);
     }
   }
-  return [...parVariable.values()].map(({ releve, ecarts }) => constatDUneVariable(catalogue, releve, ecarts));
+  const proposes: AliasProposes = new Map();
+  for (const { correction, corrections } of dejaJuges) for (const faite of corrections ?? (correction ? [correction] : [])) noterLAliasPropose(proposes, faite);
+  return [...parVariable.values()].map(({ releve, ecarts }) => constatDUneVariable(catalogue, releve, ecarts, proposes));
 }
 
-function constatDUneVariable(catalogue: CatalogueDeReference, releve: Releve, ecarts: readonly Ecart[]): Constat {
+function constatDUneVariable(catalogue: CatalogueDeReference, releve: Releve, ecarts: readonly Ecart[], proposes: AliasProposes): Constat {
   const { variable } = ecarts[0];
   const collection = collectionParCle(catalogue, variable.collection)!;
   const tries = [...ecarts].sort((a, b) => collection.modes.findIndex(({ id }) => id === a.mode.id) - collection.modes.findIndex(({ id }) => id === b.mode.id));
@@ -105,14 +107,16 @@ function constatDUneVariable(catalogue: CatalogueDeReference, releve: Releve, ec
   const corrections = tries.flatMap((ecart): Correction[] => {
     const { mode, cible } = ecart;
     const attendue = memeCheminDansLeDossierDuMode(catalogue, ecart);
-    if (!attendue || fermeraitUneBoucle(catalogue, variable, attendue, mode.id)) { identique = false; return []; }
+    if (!attendue || fermeraitUneBoucle(catalogue, variable, attendue, mode.id, proposes)) { identique = false; return []; }
     identique &&= memeRenduDAlias(catalogue, variable, mode.id, attendue);
     const visee = collectionParCle(catalogue, attendue.collection)!;
-    return [{
+    const correction: Correction = {
       id: `${id}:${mode.id}`, sorte: 'alias-de-mode', cible: { variable: variable.cle, mode: mode.id }, avant: cible.cle,
       apres: { cle: attendue.cle, nom: cheminComplet(attendue.nom, visee), collection: visee.nom },
       aRelire: { axes: { mode: mode.nom }, regle: 'Citer le même chemin dans le dossier de son mode.', avant: cible.cle },
-    }];
+    };
+    noterLAliasPropose(proposes, correction);
+    return [correction];
   });
   return {
     id, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],

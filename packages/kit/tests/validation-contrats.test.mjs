@@ -2169,3 +2169,9 @@ test("des diagnostics qui ne sont pas une liste sont refusés, avant et après l
     assert.deepEqual(champsInvalidesDuContrat(valeur), ["meta.diagnostics"], fabrique.name);
   }
 });
+
+test("`textOverflow` sans `lineClamp` est refusé : une troncature se publie avec son nombre de lignes", () => {
+  const casse = contrat130();
+  delete casse.viewTypographies.ty1[0].lineClamp;
+  assert.deepEqual(champsInvalidesDuContrat(casse), ["viewTypographies.ty1[0].textOverflow"]);
+});

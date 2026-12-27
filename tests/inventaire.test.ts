@@ -17,7 +17,7 @@ import { EXCLUSIONS } from '../docs/inventaire/couverture';
 import { sectionDe } from '../docs/inventaire/extraire';
 import { CHEMIN_DE_LA_CHAINE, CHEMIN_DE_L_INVENTAIRE, genererChaine, genererInventaireEtCouverture } from '../docs/inventaire/generer-inventaire';
 import { etapesEnCours, lireLePlan, lotEstPret, lotsEnCours } from '../docs/inventaire/plans';
-import { CHEMIN_DES_DECISIONS, CHEMIN_DES_PISTES, DEPOT_SUR_GITHUB, lotAffiche, pistes, referencePourLePanneau, roadmap, type PisteEcrite, type Regle } from '../docs/inventaire/releves';
+import { CHEMIN_DES_DECISIONS, CHEMIN_DES_PISTES, DEPOT_SUR_GITHUB, lotAffiche, outillage, pistes, referencePourLePanneau, roadmap, type PisteEcrite, type Regle } from '../docs/inventaire/releves';
 
 const racine = path.resolve(__dirname, '..');
 const sansRetourChariot = (texte: string): string => texte.replace(/\r\n/g, '\n');
@@ -509,4 +509,10 @@ test("une règle transverse va dans la fiche de chaque piste à suivre qu'elle n
   const { pistes: aSuivre } = roadmap([regle], base);
   assert.deepEqual(aSuivre.find(({ id }) => id === 'P1')!.transverses, [{ id: 'T1', titre: 'Sujet', texte: 'Texte.', pistes: ['P1'] }]);
   assert.deepEqual(aSuivre.find(({ id }) => id === 'P2')!.transverses, []);
+});
+
+test('le job de publication montre ses commandes écrites dans un bloc', () => {
+  const publication = outillage().jobs.filter(({ fichier }) => fichier === 'publish.yml').flatMap(({ lances }) => lances);
+  assert.ok(publication.some((commande) => commande.startsWith('npm publish --workspace')), publication.join(' | '));
+  assert.ok(publication.includes('npm test'));
 });

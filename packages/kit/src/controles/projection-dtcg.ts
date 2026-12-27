@@ -77,32 +77,37 @@ function canal(valeur: unknown): number | undefined {
   return typeof valeur === 'number' && Number.isFinite(valeur) ? valeur : undefined;
 }
 
+const porte = (objet: object, cle: string): boolean => Object.prototype.hasOwnProperty.call(objet, cle);
+
+/** Une valeur que le catalogue ne porte pas. Un symbole : aucun texte du designer ne lui est égal. */
+const SAUTEE: unique symbol = Symbol('sautee');
+
 /** Une couleur que le catalogue sait porter : la forme du format, en sRGB. `display-p3` n'a pas de forme portable ici. */
-function couleurDepuis(valeur: unknown): { r: number; g: number; b: number; a: number } | 'sautee' {
+function couleurDepuis(valeur: unknown): { r: number; g: number; b: number; a: number } | typeof SAUTEE {
   const lue = valeurDuToken('color', valeur);
-  if ('refus' in lue || lue.valeur.colorSpace !== 'srgb') return 'sautee';
+  if ('refus' in lue || lue.valeur.colorSpace !== 'srgb') return SAUTEE;
   const [r, g, b] = lue.valeur.components;
   return { r, g, b, a: lue.valeur.alpha };
 }
 
-/** La valeur littérale d'un type porté ; `'sautee'` quand la forme n'est pas portable. */
+/** La valeur littérale d'un type porté ; `SAUTEE` quand la forme n'est pas portable. */
 function litteral(type: string, valeur: unknown): unknown {
   if (valeur === null) return null;
   switch (type) {
     case 'color': return couleurDepuis(valeur);
     case 'dimension': {
       const lue = valeurDuToken('dimension', valeur);
-      return 'refus' in lue ? 'sautee' : lue.valeur.value;
+      return 'refus' in lue ? SAUTEE : lue.valeur.value;
     }
     case 'duration': {
       const lue = valeurDuToken('duration', valeur);
-      return 'refus' in lue ? 'sautee' : lue.valeur.value;
+      return 'refus' in lue ? SAUTEE : lue.valeur.value;
     }
-    case 'number': case 'fontWeight': return canal(valeur) ?? (typeof valeur === 'string' ? valeur : 'sautee');
-    case 'fontFamily': return typeof valeur === 'string' ? valeur : Array.isArray(valeur) ? valeur.join(', ') : 'sautee';
-    case 'string': return typeof valeur === 'string' ? valeur : 'sautee';
-    case 'boolean': return typeof valeur === 'boolean' ? valeur : 'sautee';
-    default: return 'sautee';
+    case 'number': case 'fontWeight': return canal(valeur) ?? (typeof valeur === 'string' ? valeur : SAUTEE);
+    case 'fontFamily': return typeof valeur === 'string' ? valeur : Array.isArray(valeur) ? valeur.join(', ') : SAUTEE;
+    case 'string': return typeof valeur === 'string' ? valeur : SAUTEE;
+    case 'boolean': return typeof valeur === 'boolean' ? valeur : SAUTEE;
+    default: return SAUTEE;
   }
 }
 
@@ -228,7 +233,8 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
       ? feuille.brut.$extensions[EXTENSION_MODES_TOKENS] as Record<string, unknown> : {};
     bilan.modesHorsAxe += Object.keys(parMode).filter((mode) => !modes.includes(mode)).length;
     const typeDtcg = feuille.typeDtcg;
-    const valeurs: Record<string, ValeurDeMode> = {};
+    // Une `Map`, puis des propriétés propres : un mode nommé `__proto__` est un mode comme un autre.
+    const valeurs = new Map<string, ValeurDeMode>();
     const composees = OBJET(feuille.brut.$extensions) && OBJET(feuille.brut.$extensions[EXTENSION_ALIAS_OPACITE_TOKENS])
       ? feuille.brut.$extensions[EXTENSION_ALIAS_OPACITE_TOKENS] as Record<string, unknown> : {};
     // Une collection sans axe lit son unique mode sous `base`, alors que l'extension le nomme par son nom Figma.
@@ -236,32 +242,32 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
     const uniqueComposee = modes.length === 1 && modes[0] === MODE_DE_BASE && Object.keys(composees).length === 1 && Object.keys(parMode).length <= 1 ? Object.values(composees)[0] : undefined;
     for (const mode of modes) {
       // `$value` est la valeur du mode par défaut. Un autre mode absent d'une feuille à modes n'a pas de valeur, comme pour `valeurDansLeContexte`.
-      if (!(mode in parMode) && mode !== parDefaut && Object.keys(parMode).length > 0) {
+      if (!porte(parMode, mode) && mode !== parDefaut && Object.keys(parMode).length > 0) {
         bilan.valeursSautees += 1;
-        valeurs[mode] = { valeur: null };
+        valeurs.set(mode, { valeur: null });
         continue;
       }
-      const brut = sansAliasDePremierNiveau(mode in parMode ? parMode[mode] : feuille.brut.$value);
-      const composee = mode in composees ? composees[mode] : uniqueComposee;
+      const brut = sansAliasDePremierNiveau(porte(parMode, mode) ? parMode[mode] : feuille.brut.$value);
+      const composee = porte(composees, mode) ? composees[mode] : uniqueComposee;
       if (OBJET(composee)) {
         const reference = composee.reference === undefined ? undefined : cheminDeReference(composee.reference);
         // `reference: null` : la couleur visée n'est pas publiée, `$value` est `null`.
         const couleur = litteral(typeDtcg, brut);
         const opacite = reference === null ? undefined : opaciteDe(composee, aliasVers, feuille.collection);
-        if (reference === null) { valeurs[mode] = { valeur: couleur === 'sautee' ? null : couleur }; continue; }
-        if (reference !== undefined) { valeurs[mode] = { alias: aliasVers(reference), opacite: opacite! }; continue; }
-        if (couleur === 'sautee') { bilan.valeursSautees += 1; valeurs[mode] = { valeur: null }; continue; }
-        valeurs[mode] = { valeur: sansLOpacite(couleur, composee.opacity), opacite: opacite! };
+        if (reference === null) { valeurs.set(mode, { valeur: couleur === SAUTEE ? null : couleur }); continue; }
+        if (reference !== undefined) { valeurs.set(mode, { alias: aliasVers(reference), opacite: opacite! }); continue; }
+        if (couleur === SAUTEE) { bilan.valeursSautees += 1; valeurs.set(mode, { valeur: null }); continue; }
+        valeurs.set(mode, { valeur: sansLOpacite(couleur, composee.opacity), opacite: opacite! });
         continue;
       }
       const cible = cheminDeReference(brut);
-      if (cible !== null) { valeurs[mode] = { alias: aliasVers(cible) }; continue; }
+      if (cible !== null) { valeurs.set(mode, { alias: aliasVers(cible) }); continue; }
       const valeur = litteral(typeDtcg, brut);
-      if (valeur === 'sautee') { bilan.valeursSautees += 1; valeurs[mode] = { valeur: null }; } else valeurs[mode] = { valeur };
+      if (valeur === SAUTEE) { bilan.valeursSautees += 1; valeurs.set(mode, { valeur: null }); } else valeurs.set(mode, { valeur });
     }
     const scopes = OBJET(feuille.brut.$extensions) ? feuille.brut.$extensions['com.figma.scopes'] : undefined;
     return {
-      cle: feuille.cle, nom: feuille.nom, collection: feuille.collection, type: feuille.type, etat: 'presente' as const, valeurs,
+      cle: feuille.cle, nom: feuille.nom, collection: feuille.collection, type: feuille.type, etat: 'presente' as const, valeurs: Object.fromEntries(valeurs),
       ...(Array.isArray(scopes) ? { scopes: scopes.filter((scope): scope is string => typeof scope === 'string') } : {}),
     };
   });

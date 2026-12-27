@@ -743,6 +743,9 @@ async function resolveGroup<K extends string>(
         });
       }
       if (Object.keys(detail).length > 0) return detail;
+      // Hors racine, le point des côtés clairsemés vient d'être posé : la suite redirait la même cause et accuserait les côtés
+      // neutres que IMPLICIT_DEFAULTS vient d'écarter.
+      if (!estUneRacineDeVariant(warnings, node)) return null;
     }
   }
 

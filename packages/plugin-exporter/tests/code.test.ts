@@ -145,7 +145,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
     return lireFichier(chemin, ref);
   };
   forge.demandesOuvertes = async () => { lecturesDuMode.demandes += 1; return []; };
-  const appels = { ecrituresPartagees: 0, verdictsDeSceau: 0, analyses: 0, ecritures: 0, pagesOubliees: [] as unknown[], publications: 0, forges: 0, lectures: 0, connexions: 0, constructions: [] as unknown[], avecTokens: [] as boolean[], jetons: [] as string[], relevesDeProps: [] as string[][], modeles: [] as ModeleDeRegles[], cibles: [] as CibleVue[], cadrages: [] as unknown[][] };
+  const appels = { ecrituresPartagees: 0, verdictsDeSceau: 0, analyses: 0, ecritures: 0, pagesOubliees: [] as unknown[], publications: 0, forges: 0, lectures: 0, connexions: 0, constructions: [] as unknown[], avecTokens: [] as boolean[], jetons: [] as string[], relevesDeProps: [] as string[][], modeles: [] as ModeleDeRegles[], cibles: [] as CibleVue[], cadrages: [] as unknown[][], composantsAnalyses: [] as unknown[] };
   /** Une altération de l'export complet que la garde compare au filtré : le moteur seul n'en produit jamais. */
   const alteration: { complet: ((contenu: string) => string) | null } = { complet: null };
   const construireAltere: typeof construireLesTokens = (lecture, etat) => {
@@ -216,8 +216,9 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
   (globalThis as unknown as { figma: unknown }).figma = runtime;
   /** Le banc tait les pauses de la signature ; `reelles` garde celles du sandbox, qui lisent l'annulation. */
   const pauses = { reelles: false };
-  const handler = async (annoncer: unknown, options: { respirer: () => Promise<void> }) => {
+  const handler = async (annoncer: unknown, options: { respirer: () => Promise<void>; composant?: ReturnType<typeof selectionDe> }) => {
     appels.analyses += 1;
+    appels.composantsAnalyses.push(options?.composant);
     return exporte.traiter(annoncer, options);
   };
   const modules: Record<string, unknown> = {
@@ -4730,4 +4731,34 @@ test('P62 : le parcours des sources attend que les variables soient montrées', 
   await ouverture;
   await reprendre();
   assert.equal(pagesChargees, 1);
+});
+
+test('un composant B sélectionné pendant une création refusée est analysé après la fin de la création', async () => {
+  const a: any = { ...selectionDe('a'), name: 'Alerte' };
+  const b: any = { ...selectionDe('b'), name: 'Badge' };
+  const h = ouvrir([a]);
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  assert.equal(h.appels.analyses, 1);
+  assert.equal(h.appels.composantsAnalyses.at(-1), a, 'précondition : la carte montre A');
+
+  // Le maître de l'instance source ne contient aucun exemple : la résolution, asynchrone, refuse.
+  const resolution = differe<{ sources: unknown; refus: string | null }>();
+  h.resolution.traiter = () => resolution.promesse;
+  const creation = h.envoyer({ type: 'creer-regles', operation: 2 });
+  for (let tour = 0; tour < 5; tour++) await tourner();
+
+  h.selectionnerNoeuds([b]);
+  await h.attendreLaSelection(); // Les 200 ms passent pendant la lecture du maître.
+  assert.equal(h.appels.analyses, 1, 'précondition : la création en cours retient l’analyse de B');
+
+  resolution.resoudre({ sources: null, refus: 'Le maître ne contient aucun exemple de règle.' });
+  await creation;
+  const refus = h.messages.filter((m: any) => m.type === 'status' && m.state === 'error' && m.operation === 2);
+  assert.equal(refus.length, 1, 'précondition : la création est refusée');
+
+  // Toute temporisation de sélection reposée après la création part, et le routeur avance.
+  for (let tour = 0; tour < 10; tour++) {
+    await h.attendreLaSelection();
+  }
+  assert.equal(h.appels.composantsAnalyses.at(-1), b, 'B, sélectionné, doit être analysé une fois la création finie');
 });
