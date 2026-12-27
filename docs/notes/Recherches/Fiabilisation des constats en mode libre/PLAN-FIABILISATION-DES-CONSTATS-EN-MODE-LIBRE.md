@@ -161,15 +161,15 @@ Décision du mainteneur, 22 décembre. `@icons` dit si le glyphe est modifiable,
 
 Mesures L1 à L8 et décisions L-D1 à L-D9 : section « Constats lisibles par un designer débutant » de la recherche. Une correction qui change le rendu devient une question, au lieu d'arriver décochée.
 
-- [ ] 11.1 (mainteneur) Valider la carte par objet, son ouverture et la question des dossiers de composants. Maquette : `_local/constats-clairs/CARTE-PAR-OBJET.html`.
+- [ ] 11.1 (mainteneur) Valider le panneau : catégories actuelles, carte de composant à partir de deux défauts, question des dossiers de composants. Maquette : `_local/constats-clairs/PANNEAU-CONSTATS.html`.
 - [ ] 11.2 Textes. Ranger les textes validés dans les catalogues, avec leur singulier et leur pluriel. Un test refuse « Vous avez choisi » dans les textes du mode Tokens. Sources : `_local/constats-clairs/codex/TEXTES-CODEX.md` et `TEXTES-CODEX-2.md`. Dépend de : 11.1.
 - [ ] 11.3 Contraste marque par marque (L-D6, L-D7) : gains, pertes et textes encore illisibles, avec les deux couleurs nommées. Fichier : `packages/kit/src/controles/lisibilite.ts`. Dépend de : rien.
 - [ ] 11.4 Une correction d'alias qui change le rendu devient une question (L-D2, L-D3). Le kit calcule une réponse partielle : il retire les lignes qui font perdre un contraste, puis refait le calcul dans toutes les marques. Un composant sans lien dans une marque reprend les liens des autres marques en une réponse. Dépend de : 11.3.
-- [ ] 11.5 Une carte par objet (L-D1) : le kit réunit les constats de tous les genres d'un même objet et rend ses points dans l'ordre À décider, À faire dans Figma, Prêt. Fichier : `packages/kit/src/controles/cartesDAlias.ts`. Dépend de : 11.1, 11.4.
+- [ ] 11.5 Carte de composant (L-D1) : le kit réunit les constats d'un même composant et d'une même catégorie quand ils portent au moins deux défauts différents. Il rend les lignes dans l'ordre Question, À corriger, Correction. Les autres constats gardent leur regroupement. Fichier : `packages/kit/src/controles/cartesDAlias.ts`. Dépend de : 11.1, 11.4.
 - [ ] 11.6 Styles de texte (L-D8) : une question, avec les valeurs du mode par défaut quand elles diffèrent. Dossier hors règle sans variable de même valeur (L-D4) : une ligne dans la Configuration. Dépend de : rien.
-- [ ] 11.7 Carte du socle : en-tête de l'objet, points qui s'ouvrent, aperçu du texte sur son fond. Un état de galerie par type d'objet et par état de point. Dépend de : 11.1.
-- [ ] 11.8 Panneau : sections Composants, Groupes de variables, Styles de texte et Ombres, filtre « À décider », règle du fichier en tête de section (L-D9), pied qui dit l'effet. Un test rejoue la réponse jusqu'à l'écriture sur un double de Figma, puis Historique l'annule. Dépend de : 11.2, 11.5, 11.7.
-- [ ] 11.9 Configuration : question des dossiers de composants, posée une fois par fichier. Dépend de : 11.1.
+- [ ] 11.7 Carte du socle : en-tête du composant, lignes qui s'ouvrent, aperçu du texte sur son fond, icône du composant devant le chemin d'une carte simple. Un état de galerie par forme de carte et par sorte de ligne. Dépend de : 11.1.
+- [ ] 11.8 Panneau : catégories et filtre Questions inchangés, règle du fichier en tête de section (L-D9), pied qui dit l'effet. Un test rejoue la réponse jusqu'à l'écriture sur un double de Figma, puis Historique l'annule. Dépend de : 11.2, 11.5, 11.7.
+- [ ] 11.9 Question des dossiers de composants, posée une fois par fichier et modifiable dans la Configuration. Sans réponse, aucune carte de composant. Dépend de : 11.1.
 - [ ] 11.10 Même réponse pour les cartes dans le même cas (L-D5). Choix d'une variable depuis la carte quand aucune correction n'est exacte, sans variable proposée d'avance. Dépend de : 11.8.
 - [ ] 11.11 Rejeu du rapport, suites, versions, publication, `npm run build:plugin -- architect`. Dépend de : 11.6, 11.8, 11.9, 11.10.
 - [ ] 11.12 (mainteneur) Recette dans Figma sur la library de référence. Dépend de : 11.11.

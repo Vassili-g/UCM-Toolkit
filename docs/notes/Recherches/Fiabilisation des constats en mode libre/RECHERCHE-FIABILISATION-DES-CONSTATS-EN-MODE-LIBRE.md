@@ -155,7 +155,7 @@ Le mainteneur demande des constats qu'un designer comprend et corrige sans conna
 | L5 | 64 styles de texte sur 108 changent de taille ou d'interligne dans un frame sans mode, une fois liés. La carte ne donne pas les valeurs, et 13 cartes posent la même question. |
 | L6 | 69 cases arrivent cochées. Aucune ne change l'apparence, et le plugin ne le dit pas. |
 | L7 | « Vous avez choisi » revient 34 fois. Un collègue a souvent fait ce réglage. |
-| L8 | Une carte par objet donne 38 cartes : 19 composants, 14 groupes de variables, 1 carte de styles de texte et 4 styles d'ombre. Une carte de variables porte entre un et quatre points. |
+| L8 | 19 composants ont un constat d'alias. 8 d'entre eux ont au moins deux défauts différents. Un même composant occupe jusqu'à 5 cartes de la catégorie Alias. |
 
 ### Décisions du mainteneur
 
@@ -171,11 +171,15 @@ Le mainteneur demande des constats qu'un designer comprend et corrige sans conna
 | L-D8 | Les styles de texte qui ont le même défaut donnent une seule question, avec les valeurs d'un frame sans mode. |
 | L-D9 | La règle du fichier s'affiche une fois par section, avec « Modifier la règle ». |
 
-### Carte proposée
+### Panneau proposé
 
-La carte porte un objet : un composant, un groupe de variables, un style ou un ensemble de styles. L'en-tête donne le type de l'objet, son nom et sa collection. Chaque défaut est une ligne qui s'ouvre, avec un état : À décider, À faire dans Figma ou Prêt. Les lignes gardent cet ordre. Une ligne Prêt porte une case pour le lot et une case par variable. Les renommages de la rubrique Noms et les erreurs de lecture gardent leur forme actuelle.
+Le mainteneur garde les catégories actuelles et refuse une carte par objet pour tous les constats. Les catégories restent Alias, Modes, Valeurs, Textes et Ombres, avec le filtre Questions.
 
-Trois points attendent le mainteneur : la carte par objet, l'ouverture d'un seul point à l'arrivée et la question « Quels dossiers contiennent vos composants ? ». Le plugin ne lit pas le mot « components ». Sans réponse à cette question, la carte dit « Groupe de variables ».
+Une carte de composant paraît quand un composant a au moins deux défauts différents dans une même catégorie. Son en-tête donne le nom et la collection. Chaque défaut est une ligne qui s'ouvre, avec le mot des cartes simples : Question, À corriger ou Correction. Les lignes gardent cet ordre et la première est ouverte. Tous les autres constats gardent une carte simple. Une carte simple qui parle d'un composant porte l'icône des composants devant son chemin.
+
+Le rejeu du rapport dans cette forme donne 39 cartes au lieu de 59, sur 14 800 px : 34 dans Alias, dont 8 cartes de composant, 1 dans Modes, 1 dans Valeurs, 1 dans Textes et 2 dans Ombres.
+
+Le plugin ne lit pas le mot « components ». Il demande une fois par fichier quels dossiers contiennent les composants, et propose ceux dont les sous-dossiers se retrouvent dans une autre collection. Sans réponse, le panneau garde seulement des cartes simples.
 
 ## Hors de P58
 
