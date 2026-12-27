@@ -33,7 +33,7 @@ import { couleurComposee } from 'ucm-plugin-socle/src/composant/variables';
 import { pendantUneEcriture } from '../sandbox/acquisition';
 import { COUCHE_DES_COMPOSANTS, COUCHE_DES_COULEURS, COUCHE_DES_TAILLES, type EtatDeVariable, type PreparationRangee, type VariablePreparee } from '../preparations';
 import {
-  identifiantDeLot, journaliserLesCreations, nettoyerLeJournalDeStructure, rangerLeJournalDeStructure,
+  identifiantDeLot, journaliserLesCreations, nettoyerLeJournalDeStructure, rangerLeJournalDeStructure, valeursParMode,
   type CreationJournal, type LigneDeStructure, type OpaciteDeJournal, type OptionsDuJournal, type PortDeRegles,
 } from './journal';
 import { creerPortDeRegles } from './noms';
@@ -277,7 +277,7 @@ async function creerLesVariablesDeLaPreparation(preparation: PreparationRangee, 
     try {
       const creee = creerUneVariableAliasee(api, destination, nomDansFigma(entree.nom), Object.fromEntries(visees), undefined, entree.type);
       locales.push(creee);
-      creations.push({ variable: creee.id, nom: creee.name, collection: destination.id });
+      creations.push({ variable: creee.id, nom: creee.name, collection: destination.id, valeurs: valeursParMode(creee) });
       etats[entree.nom] = 'creee';
     } catch {
       // Une variable à moitié écrite ne reste pas : la reprise la crée de nouveau.
@@ -292,7 +292,7 @@ async function creerLesVariablesDeLaPreparation(preparation: PreparationRangee, 
       journal = journaliserLesCreations(stockage, creations, options);
     } else {
       const heure = (options.heure ?? ((): string => new Date().toISOString()))();
-      const lignes: LigneDeStructure[] = [...creations.map(({ variable, nom, collection }): LigneDeStructure => ({ sorte: 'creation', variable, nom, collection })), ...remplacements];
+      const lignes: LigneDeStructure[] = [...creations.map((creation): LigneDeStructure => ({ sorte: 'creation', ...creation })), ...remplacements];
       const lot = rangerLeJournalDeStructure(stockage, { heure, lignes }, (options.lot ?? identifiantDeLot)());
       journal = lot !== undefined;
       if (lot) nettoyerLeJournalDeStructure(stockage, lot.cles);

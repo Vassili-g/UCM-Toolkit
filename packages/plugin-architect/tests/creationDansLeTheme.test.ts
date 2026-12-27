@@ -79,9 +79,10 @@ test('deux corrections créent deux variables : un alias par mode, les scopes de
     'creer:primary/surface/divider', `mode:V:neuve-2:${CLAIR}:V:b1`, `mode:V:neuve-2:${SOMBRE}:V:b2`, 'scopes:V:neuve-2:FRAME_FILL,SHAPE_FILL',
   ]);
   assert.equal(m.points(), 1);
+  const valeurs = { [CLAIR]: '{"id":"V:b1","type":"VARIABLE_ALIAS"}', [SOMBRE]: '{"id":"V:b2","type":"VARIABLE_ALIAS"}' };
   assert.deepEqual(lireLeJournalDeStructure(m.port)?.lignes, [
-    { sorte: 'creation', variable: 'V:neuve-1', nom: 'primary/surface/subtle', collection: THEME },
-    { sorte: 'creation', variable: 'V:neuve-2', nom: 'primary/surface/divider', collection: THEME },
+    { sorte: 'creation', variable: 'V:neuve-1', nom: 'primary/surface/subtle', collection: THEME, valeurs },
+    { sorte: 'creation', variable: 'V:neuve-2', nom: 'primary/surface/divider', collection: THEME, valeurs },
   ]);
 });
 
@@ -213,4 +214,25 @@ test('une variable créée puis liée à un layer n’est pas supprimée par l�
   assert.ok(m.a.variable('V:neuve-1'));
   assert.equal(m.a.variable('V:neuve-2'), undefined);
   assert.equal(lireLeJournalDeStructure(m.port)?.lignes.length, 1);
+});
+
+for (const [cas, mode, valeur] of [['une valeur saisie', CLAIR, { r: 1, g: 0, b: 0 }], ['un autre alias', SOMBRE, alias('V:b1')], ['une couleur dans un mode ajouté depuis', 'm:ajoute', { r: 1, g: 0, b: 0 }]] as const) {
+  test(`une variable créée qui a reçu ${cas} n’est pas supprimée par l’annulation : objet-change`, async () => {
+    const m = monde();
+    await m.ecrire([subtle(), divider()]);
+    m.a.variable('V:neuve-1')!.setValueForMode(mode, valeur);
+    const rendu = await m.annuler();
+    assert.deepEqual(rendu.sautees, [{ variable: 'V:neuve-1', sorte: 'creation', motif: 'objet-change' }]);
+    assert.equal(rendu.defaites, 1);
+    assert.ok(m.a.variable('V:neuve-1'));
+    assert.equal(lireLeJournalDeStructure(m.port)?.lignes.length, 1);
+  });
+}
+
+test('un mode ajouté depuis, qui copie la valeur d’un autre mode, n’empêche pas l’annulation', async () => {
+  const m = monde();
+  await m.ecrire([subtle()]);
+  m.a.variable('V:neuve-1')!.setValueForMode('m:ajoute', alias('V:b1'));
+  assert.equal((await m.annuler()).defaites, 1);
+  assert.equal(m.a.variable('V:neuve-1'), undefined);
 });

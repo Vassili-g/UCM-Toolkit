@@ -660,7 +660,8 @@ export function reglagesVisuelsNonPortes(node: SceneNode, opacites: OpacitesDesV
     valeur: propriete === 'textDecoration'
       ? ['textDecorationStyle', 'textDecorationOffset', 'textDecorationThickness', 'textDecorationColor', 'textDecorationSkipInk'].map(cle => champDuNoeud(node, cle))
       : propriete === 'opacity' || propriete === 'blendMode'
-        ? [champDuNoeud(node, propriete), ...(['fills', 'strokes'] as const).map(champ => peinturesVisibles(node, champ)?.map(p => propriete === 'opacity' ? opaciteDuDesigner(p, opacites) : p.blendMode))]
+        // L'opacité du calque est écrite par le contrat (resolveOpacity) : seul le blend mode du calque est une perte.
+        ? [propriete === 'blendMode' ? champDuNoeud(node, propriete) : undefined, ...(['fills', 'strokes'] as const).map(champ => peinturesVisibles(node, champ)?.map(p => propriete === 'opacity' ? opaciteDuDesigner(p, opacites) : p.blendMode))]
         : PERTES_DE_PEINTURE[propriete]
           ? reglagesDesPeinturesNonPortees(node).filter(p => p.propriete === propriete).map(p => p.valeur)
           : champDuNoeud(node, propriete),

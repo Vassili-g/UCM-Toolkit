@@ -20,7 +20,7 @@ import { localisationsDe, partiesDe, phraseDe, pointDe, pousserLocalise, sujetSa
 import type { PointACorriger } from './localisation';
 import { enfantsDe, champDuNoeud, respirerSiBesoin, ressourcesDesVariables } from './porteeDAnalyse';
 import { lireUneFoisParIdentifiant, type LectureNative } from '../analyse/ressources';
-import type { PerteDeValeur, RenvoiDePiece } from './renvoisDesPieces';
+import { calqueDeLaVariante, type PerteDeValeur, type RenvoiDePiece } from './renvoisDesPieces';
 
 type Analyse = ResultatInterne;
 type Modes = Readonly<Record<string, string>>;
@@ -138,16 +138,9 @@ function cheminDeNoms(instance: SceneNode, noeud: SceneNode): string[] | null {
   return courant ? noms : null;
 }
 
-/** Le calque de ce chemin de noms sous une variante, ou `undefined` quand un nom manque ou se répète. */
-function parNoms(racine: SceneNode, noms: readonly string[]): SceneNode | undefined {
-  let cible: SceneNode | undefined = racine;
-  for (const nom of noms) {
-    const candidats: readonly SceneNode[] = cible ? enfantsDe(cible).filter((enfant) => enfant.name === nom) : [];
-    if (candidats.length !== 1) return undefined;
-    cible = candidats[0];
-  }
-  return cible;
-}
+/** Les calques de ce chemin de noms sous une variante. Un nom répété en rend plusieurs : rien ne dit lequel reçoit le mode. */
+const parNoms = (racine: SceneNode, noms: readonly string[]): readonly SceneNode[] =>
+  noms.reduce<readonly SceneNode[]>((cibles, nom) => cibles.flatMap((cible) => enfantsDe(cible).filter((enfant) => enfant.name === nom)), [racine]);
 
 /** Vrai quand la résolution d'une variable liée sous ce calque ou sous son équivalent d'une variante atteinte traverse la collection forcée. */
 async function modeEfficace(
@@ -163,10 +156,10 @@ async function modeEfficace(
   const chemin = cheminDeNoms(base, noeud);
   if (!chemin) return false;
   for (const candidat of candidats) {
-    const equivalent = parNoms(candidat, chemin);
-    if (!equivalent) continue;
-    const lieesLa = await collectionsLieesSous(equivalent, collectionDe, imposes);
-    if (forcees.some((collection) => lieesLa.has(collection))) return true;
+    for (const equivalent of parNoms(candidat, chemin)) {
+      const lieesLa = await collectionsLieesSous(equivalent, collectionDe, imposes);
+      if (forcees.some((collection) => lieesLa.has(collection))) return true;
+    }
   }
   return false;
 }
@@ -230,12 +223,11 @@ async function pertesDeModeDe(
     .filter(({ component }) => atteintes.has(component.id))
     .map(({ component }) => component as unknown as SceneNode);
   const pertes: PerteDeValeur[] = [];
+  const citee = cible.pourLaPublication.matrix.variants.find(({ component }) => component.id === renvoi.variant)?.component;
   for (const noeud of forcants) {
     await respirerSiBesoin();
     // Le mode que la variante citée force déjà au même calque, à la même valeur, n'est pas un changement de l'occurrence.
-    const citee = cible.pourLaPublication.matrix.variants.find(({ component }) => component.id === renvoi.variant)?.component as unknown as SceneNode | undefined;
-    const chemin = cheminDeNoms(renvoi.instance, noeud);
-    const equivalent = citee && chemin ? parNoms(citee, chemin) : undefined;
+    const equivalent = citee && await calqueDeLaVariante(renvoi.instance, citee, noeud);
     const deLaVariante = equivalent ? modesDe(equivalent) : {};
     const poses = Object.entries(modesDe(noeud)).filter(([collection, mode]) => deLaVariante[collection] !== mode).map(([collection]) => collection);
     if (poses.length === 0 || !await modeEfficace(noeud, renvoi.instance, candidats, collectionDe, poses)) continue;

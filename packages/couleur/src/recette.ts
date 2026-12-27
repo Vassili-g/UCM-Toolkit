@@ -930,7 +930,7 @@ function avecLesCransAjoutes(objet: Objet, ajoutes: readonly number[]): Objet {
     const rang = grille.crans.indexOf(cran);
     return rang >= 0 ? grille.courbes[mode][rang] : Math.round(luminositeAuNumero(grille, mode, cran) * 1000) / 1000;
   });
-  return { ...objet, crans, courbes: { light: courbe('light'), dark: courbe('dark') } };
+  return { ...objet, crans, courbes: { ...(objet.courbes as Objet), light: courbe('light'), dark: courbe('dark') } };
 }
 
 /**

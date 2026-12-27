@@ -432,7 +432,7 @@ async function pertesDEffet(
 }
 
 /** Le calque de la variante citée qui correspond à ce calque de l'occurrence ; absent si Figma refuse sa lecture. */
-async function calqueDeLaVariante(instance: SceneNode, maitre: ComponentNode, node: SceneNode): Promise<SceneNode | null> {
+export async function calqueDeLaVariante(instance: SceneNode, maitre: ComponentNode, node: SceneNode): Promise<SceneNode | null> {
   if (node.id === instance.id) return maitre;
   const id = idDansLeMaitre(instance, node);
   return id === undefined ? null : await figma.getNodeByIdAsync(id).then((original) => original as SceneNode | null).catch(() => null);

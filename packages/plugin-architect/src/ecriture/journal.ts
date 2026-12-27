@@ -11,6 +11,7 @@ import type { Correction, ValeurSaisie } from '@ucm-kit/core/controles';
 
 type ValeurDeStyleEcrite = NonNullable<Correction['apres']['valeurDeStyle']>;
 import { VERSION_DES_REGLES } from '@ucm-kit/core/protocoles';
+import { jsonCanonique } from 'ucm-couleur';
 import {
   CLE_JOURNAL, budgetDUneEntree, effacerLeJournal, octetsUtf8, preparerJournal,
   type Ecriture, type Journal, type JournalPrepare,
@@ -99,7 +100,8 @@ export type LigneDeStructure =
   | { readonly sorte: 'valeur-saisie'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: ValeurSaisie; readonly apres: string }
   // L'opacité aliasée d'une couleur composée, retargetée par une fusion : `avant` et `apres` sont les variables FLOAT visées ; la couleur reste celle que le mode porte.
   | { readonly sorte: 'opacite-de-mode'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: string; readonly apres: string }
-  | { readonly sorte: 'creation'; readonly variable: string; readonly nom: string; readonly collection: string }
+  // `valeurs` est la valeur de chaque mode juste après la création : une valeur changée depuis garde la variable. Un journal d'une version précédente ne la porte pas.
+  | { readonly sorte: 'creation'; readonly variable: string; readonly nom: string; readonly collection: string; readonly valeurs?: ValeursParMode }
   // Une fusion (E4.4) : `variable` est la variable retirée, que `marque` signale à retirer ; `lien-de-layer` relie un emplacement du layer
   // `variable` à la variable gardée (`apres`) au lieu de la retirée (`avant`) ; les alias des tokens et de la variable retirée sont des lignes `alias-de-mode`.
   | { readonly sorte: 'marque'; readonly variable: string; readonly nom: string }
@@ -108,6 +110,18 @@ export type LigneDeStructure =
   // l'effet à partir de 1 pour une ombre) ; `avant` et `apres` sont les identifiants des variables liées avant et après.
   | { readonly sorte: 'liaison-de-style'; readonly variable: string; readonly nom: string; readonly champ: string; readonly indice?: number; readonly avant: string | null; readonly valeurAvant?: ValeurDeStyleEcrite; readonly apres: string }
   | { readonly sorte: 'valeur-de-style'; readonly variable: string; readonly nom: string; readonly champ: string; readonly avant: string | null; readonly valeurAvant?: ValeurDeStyleEcrite; readonly apres: ValeurDeStyleEcrite };
+
+/** Par mode, la forme canonique de la valeur que Figma range. */
+export type ValeursParMode = Readonly<Record<string, string>>;
+
+export const valeursParMode = (variable: { readonly valuesByMode: Readonly<Record<string, unknown>> }): ValeursParMode =>
+  Object.fromEntries(Object.entries(variable.valuesByMode).map(([mode, valeur]) => [mode, jsonCanonique(valeur)]));
+
+/** Vrai quand chaque mode porte encore sa valeur d'origine. Un mode ajouté depuis reçoit de Figma une copie d'un autre : il doit encore en être une. */
+export function gardeSesValeurs(variable: { readonly valuesByMode: Readonly<Record<string, unknown>> }, creees: ValeursParMode): boolean {
+  const connues = new Set(Object.values(creees));
+  return Object.entries(valeursParMode(variable)).every(([mode, valeur]) => (Object.prototype.hasOwnProperty.call(creees, mode) ? creees[mode] === valeur : connues.has(valeur)));
+}
 
 /** L'opacité d'une couleur composée : le nombre de 0 à 100 tel que Figma le range, ou l'identifiant de la variable FLOAT qu'elle vise. */
 export type OpaciteDeJournal = number | { readonly alias: string };
@@ -156,7 +170,11 @@ function lireUneLigne(brut: unknown): LigneDeStructure | undefined {
       return estTexte(brut.mode) && estTexte(brut.apres) && estUneValeurSaisie(brut.avant) ? { sorte: 'valeur-saisie', variable, nom, mode: brut.mode, avant: brut.avant, apres: brut.apres } : undefined;
     case 'opacite-de-mode':
       return estTexte(brut.mode) && estTexte(brut.avant) && estTexte(brut.apres) ? { sorte: 'opacite-de-mode', variable, nom, mode: brut.mode, avant: brut.avant, apres: brut.apres } : undefined;
-    case 'creation': return estTexte(brut.collection) ? { sorte: 'creation', variable, nom, collection: brut.collection } : undefined;
+    case 'creation': {
+      const { valeurs } = brut;
+      if (!estTexte(brut.collection) || (valeurs !== undefined && !(estObjet(valeurs) && Object.values(valeurs).every(estTexte)))) return undefined;
+      return { sorte: 'creation', variable, nom, collection: brut.collection, ...(valeurs === undefined ? {} : { valeurs: valeurs as ValeursParMode }) };
+    }
     case 'marque': return { sorte: 'marque', variable, nom };
     case 'lien-de-layer':
       return estTexte(brut.emplacement) && estTexte(brut.avant) && estTexte(brut.apres) ? { sorte: 'lien-de-layer', variable, nom, emplacement: brut.emplacement, avant: brut.avant, apres: brut.apres } : undefined;
@@ -245,8 +263,8 @@ export interface OptionsDuJournal {
   readonly lot?: () => string;
 }
 
-/** Une variable que le plugin vient de créer : son identifiant Figma, son nom et l'identifiant de sa collection. */
-export interface CreationJournal { readonly variable: string; readonly nom: string; readonly collection: string }
+/** Une variable que le plugin vient de créer : son identifiant Figma, son nom, l'identifiant de sa collection et ses valeurs. */
+export type CreationJournal = Omit<Extract<LigneDeStructure, { sorte: 'creation' }>, 'sorte'>;
 
 /**
  * Journalise des variables créées, pour que l'Historique puisse les défaire : le journal de structure est remplacé par un lot de
@@ -256,7 +274,7 @@ export interface CreationJournal { readonly variable: string; readonly nom: stri
 export function journaliserLesCreations(stockage: PortDeRegles, creations: readonly CreationJournal[], options: OptionsDuJournal = {}): boolean {
   if (creations.length === 0) return true;
   const heure = (options.heure ?? ((): string => new Date().toISOString()))();
-  const lot = rangerLeJournalDeStructure(stockage, { heure, lignes: creations.map(({ variable, nom, collection }) => ({ sorte: 'creation', variable, nom, collection })) }, (options.lot ?? identifiantDeLot)());
+  const lot = rangerLeJournalDeStructure(stockage, { heure, lignes: creations.map((creation) => ({ sorte: 'creation', ...creation })) }, (options.lot ?? identifiantDeLot)());
   if (!lot) return false;
   nettoyerLeJournalDeStructure(stockage, lot.cles);
   return true;

@@ -56,6 +56,12 @@ async function glypheDe(dependance: SceneNode, composed: ComposedInstances, mait
   return choisie ? glypheDeLInstance(choisie, maitres) : undefined;
 }
 
+/** Le glyphe qu'un calque d'icône affiche : celui de la dépendance qu'il est, sinon celui de l'instance même. */
+export async function glypheDuCalque(calque: SceneNode, composed: ComposedInstances, maitres: ReadonlyMap<string, ComponentNode>): Promise<string | undefined> {
+  if (calque.type !== 'INSTANCE') return undefined;
+  return composed.has(calque.id) ? glypheDe(calque, composed, maitres) : glypheDeLInstance(calque, maitres);
+}
+
 /** L'instance de dépendance qu'une règle `@icons` désigne par son nom : le seul prédicat de ce que `extractDependencyIconLayers` relève. */
 export function estUneDependanceNommee(noeud: SceneNode, composed: ComposedInstances, noms: ReadonlySet<string>): boolean {
   return noeud.type === 'INSTANCE' && composed.has(noeud.id) && !estUnArret(composed, noeud.id) && noms.has(nomDIcone(champDuNoeud<string>(noeud, 'name')));

@@ -227,7 +227,8 @@ export function comparerLesTokens(ancien: TokensAplatis, nouveau: TokensAplatis)
   }
   for (const [prefixe, nombre] of nombres) changements.push({ nature: 'collection-exclue', prefixe, nombre });
   for (const [prefixe, [apres]] of Object.entries(nouveau.m ?? {})) {
-    const modes = ancien.m?.[prefixe];
+    // Une clé propre : une collection nommée « constructor » ne lit pas Object.prototype.
+    const modes = ancien.m && Object.prototype.hasOwnProperty.call(ancien.m, prefixe) ? ancien.m[prefixe] : undefined;
     // Un défaut que la publication ne connaissait pas est un mode renommé ou ajouté : ses valeurs le disent déjà.
     if (modes && modes[0] !== apres && modes.includes(apres)) changements.push({ nature: 'mode-par-defaut', prefixe, defauts: { avant: modes[0], apres } });
   }

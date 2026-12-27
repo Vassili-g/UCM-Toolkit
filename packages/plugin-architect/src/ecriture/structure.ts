@@ -25,8 +25,8 @@
  * précédent reste. Un lot pose un seul point d'annulation, après toutes les écritures.
  *
  * L'annulation remet les noms par un lot synchrone et les autres lignes dans l'ordre inverse de leur écriture. Une ligne dont l'objet a
- * changé depuis est sautée et reste au journal. Une variable créée n'est supprimée que si aucune autre variable du fichier ne la vise
- * en alias et qu'aucun layer ni aucun style du fichier ne lui est lié ; les usages des autres fichiers échappent au plugin (`LIMITE_DES_USAGES`).
+ * changé depuis est sautée et reste au journal. Une variable créée n'est supprimée que si elle garde les valeurs de sa création, si aucune autre variable
+ * du fichier ne la vise en alias et qu'aucun layer ni aucun style du fichier ne lui est lié ; les usages des autres fichiers échappent au plugin (`LIMITE_DES_USAGES`).
  * Une cible importée reste abonnée au fichier après annulation ; le journal garde le remplacement de l'alias, sans ligne de création pour cet import.
  *
  * Une fusion (E4.4, `fusionnerLesVariables`) réunit des variables du même rôle dans une palette : chaque token et chaque layer du fichier
@@ -60,7 +60,7 @@ import { CIBLES_DES_COLLECTIONS, COLLECTIONS_SANS_PORTEE, ESPACE_ARCHITECT, arch
 import { COUCHE_DES_COULEURS } from '../preparations';
 import { pendantUneEcriture } from '../sandbox/acquisition';
 import {
-  CLE_JOURNAL_DE_STRUCTURE, estLeJournalDeStructureCourant, identifiantDeLot, lireLeJournalDeStructure, nettoyerLeJournalDeStructure, rangerLeJournalDeStructure, retirer,
+  CLE_JOURNAL_DE_STRUCTURE, estLeJournalDeStructureCourant, gardeSesValeurs, identifiantDeLot, lireLeJournalDeStructure, nettoyerLeJournalDeStructure, rangerLeJournalDeStructure, retirer, valeursParMode,
   type LigneDeStructure, type OpaciteDeJournal, type PortDeRegles,
 } from './journal';
 import { creerPortDeRegles, renommerLesVariablesLocales } from './noms';
@@ -364,7 +364,7 @@ function planifierUneCreation(
     correction,
     ecrire: () => {
       const creee = creerUneVariableAliasee(api, collection, creation.nom, visees, creation.scopes);
-      return { sorte: 'creation', variable: creee.id, nom: creee.name, collection: collection.id };
+      return { sorte: 'creation', variable: creee.id, nom: creee.name, collection: collection.id, valeurs: valeursParMode(creee) };
     },
     ligne: { sorte: 'creation', variable: ID_A_CREER, nom: creation.nom, collection: collection.id },
   };
@@ -1017,18 +1017,22 @@ interface LectureDesUsages {
   locales: readonly VariableEcrivable[] | null;
 }
 
-/** Les variables qu'un style local de peinture, de texte, d'effet ou de grille lie. Lève si une famille de styles ne se lit pas. */
-async function lireLesVariablesDesStyles(api: ApiDeStructure): Promise<Set<string>> {
-  const familles = await Promise.all([api.getLocalPaintStylesAsync?.(), api.getLocalTextStylesAsync?.(), api.getLocalEffectStylesAsync?.(), api.getLocalGridStylesAsync?.()]);
+/** Les styles locaux de peinture, de texte, d'effet et de grille. Lève si une famille ne se lit pas. */
+const lireLesStyles = async (api: ApiDeStructure) => (await Promise.all([
+  api.getLocalPaintStylesAsync?.(), api.getLocalTextStylesAsync?.(), api.getLocalEffectStylesAsync?.(), api.getLocalGridStylesAsync?.(),
+])).flatMap((famille) => famille ?? []);
+
+/** Les variables que ces styles lient maintenant. */
+function variablesDesStyles(styles: Awaited<ReturnType<typeof lireLesStyles>>): Set<string> {
   const liees = new Set<string>();
-  for (const style of familles.flatMap((famille) => famille ?? [])) {
+  for (const style of styles) {
     for (const valeur of [style.boundVariables, style.paints, style.effects, style.layoutGrids]) ajouterLesAlias(valeur, liees);
   }
   return liees;
 }
 
-/** Les variables locales, celles que chacune vise et celles que les styles lient. */
-async function lireLesVariables(api: ApiDeStructure, styles: ReadonlySet<string>): Promise<UsagesDuFichier> {
+/** Les variables locales, celles que chacune vise et celles que les styles lient. Les liaisons des styles se lisent après la dernière attente. */
+async function lireLesVariables(api: ApiDeStructure, styles: Awaited<ReturnType<typeof lireLesStyles>>): Promise<UsagesDuFichier> {
   const locales = await api.variables.getLocalVariablesAsync();
   const visees = new Map<string, Set<string>>();
   for (const variable of locales) {
@@ -1036,7 +1040,7 @@ async function lireLesVariables(api: ApiDeStructure, styles: ReadonlySet<string>
     for (const valeur of Object.values(variable.valuesByMode)) ajouterLesAlias(valeur, ids);
     visees.set(variable.id, ids);
   }
-  return { variables: new Map(locales.map((variable) => [variable.id, variable])), visees, styles, liees: null };
+  return { variables: new Map(locales.map((variable) => [variable.id, variable])), visees, styles: variablesDesStyles(styles), liees: null };
 }
 
 /** Les variables liées à un layer du fichier, en un seul parcours. Lève si le fichier ne se parcourt pas. */
@@ -1052,10 +1056,10 @@ function lireLesVariablesDesLayers(api: ApiDeStructure): Set<string> {
 /** Retire une variable créée que rien n'emploie. */
 async function defaireUneCreation(api: ApiDeStructure, ligne: Extract<LigneDeStructure, { sorte: 'creation' }>, journalCourant: () => boolean, lecture: LectureDesUsages): Promise<SortDeLaLigne> {
   if (!lecture.courante) {
-    let styles: ReadonlySet<string>;
+    let styles: Awaited<ReturnType<typeof lireLesStyles>>;
     try {
       await api.loadAllPagesAsync();
-      styles = await lireLesVariablesDesStyles(api);
+      styles = await lireLesStyles(api);
     } catch { return 'usage-illisible'; }
     if (!journalCourant()) return 'objet-change';
     lecture.courante = await lireLesVariables(api, styles);
@@ -1065,6 +1069,7 @@ async function defaireUneCreation(api: ApiDeStructure, ligne: Extract<LigneDeStr
   const variable = usages.variables.get(ligne.variable);
   if (!variable) return 'retablie';
   if (variable.remote || variable.name !== ligne.nom || variable.variableCollectionId !== ligne.collection) return 'objet-change';
+  if (ligne.valeurs && !gardeSesValeurs(variable, ligne.valeurs)) return 'objet-change';
   if ([...usages.visees].some(([id, visees]) => id !== variable.id && visees.has(variable.id))) return 'usage-ajoute';
   if (usages.styles.has(variable.id)) return 'usage-ajoute';
   try { usages.liees ??= lireLesVariablesDesLayers(api); } catch { return 'usage-illisible'; }

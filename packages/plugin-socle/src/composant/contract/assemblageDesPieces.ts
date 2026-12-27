@@ -24,7 +24,7 @@
  *
  * Ce que le lot laisse à d'autres : les règles de la pièce (5.6).
  */
-import { aplatir } from './renvoisDesPieces';
+import { aplatir, calqueDeLaVariante } from './renvoisDesPieces';
 import { toRef } from '@ucm-kit/core/format';
 import type {
   Contract,
@@ -61,7 +61,8 @@ import { clesDesFeuilles, releverLesRoles, rolesParCleVides } from './colorKeys'
 import { pertesDuContrat } from './pertesDesPieces';
 import type { ProprietaireDePertes } from './pertesDesPieces';
 import { CATALOGUES_DE_VUES, elideContractParEtapes, elideNeutralsParEtapes } from './elideNeutrals';
-import { avecArretAuxPieces } from './exportableNodes';
+import { avecArretAuxPieces, getAllNodes, sansLArretDe } from './exportableNodes';
+import { glypheDuCalque } from './iconesDesDependances';
 import { constatDeConflitDeRole, paintLeaf, placementNodeIds, strokeLeaf } from './extractVariantTokens';
 import { phraseDe, pointDe } from './localisation';
 import { jugerLesCouleursDesPieces } from './jugementDesCouleurs';
@@ -185,14 +186,51 @@ type Contexte = {
   verifier: () => void;
 };
 
+/**
+ * Les icônes d'une occurrence, au glyphe qu'elle affiche. L'hôte peut échanger le glyphe d'une icône que la définition de la pièce nomme :
+ * la vue place alors la définition du même calque à ce glyphe, sinon la même définition avec ce glyphe pour `figmaName`. Une définition
+ * qui garde le nom de son calque ne change pas.
+ */
+async function iconesDeLOccurrence(renvoi: RenvoiDePiece, poseur: Analyse, cible: Proprietaire): Promise<Record<string, VariantIconPlacement>> {
+  const placees = new Set<string>();
+  const icones = await placerLesIcones(cible.analyse, renvoi.structure, placees, renvoi.variant);
+  const { matrix, composed, mainByInstanceId } = cible.analyse.pourLaPublication;
+  const citee = matrix.variants.find(({ component }) => component.id === renvoi.variant)?.component;
+  const { definitions, calques } = iconesDe(cible.analyse);
+  const calquesParChemin = new Map<string, SceneNode>();
+  if (citee && placees.size > 0) {
+    const arret = sansLArretDe(avecArretAuxPieces(poseur.pourLaPublication.composed), renvoi.instance.id);
+    for (const noeud of getAllNodes(renvoi.instance, [], arret)) {
+      const chemin = renvoi.chemins.get(noeud.id);
+      if (chemin && noeud.type === 'INSTANCE') calquesParChemin.set(JSON.stringify(chemin), noeud);
+    }
+  }
+  const rendues: Record<string, VariantIconPlacement> = {};
+  for (const [cle, placement] of Object.entries(icones)) {
+    const calque = calquesParChemin.get(JSON.stringify(placement.slotPath));
+    const affiche = calque && await glypheDuCalque(calque, poseur.pourLaPublication.composed, poseur.pourLaPublication.mainByInstanceId);
+    let [clePlacee, figmaName] = [cle, placement.figmaName];
+    if (citee && calque && affiche && affiche !== figmaName) {
+      const original = await calqueDeLaVariante(renvoi.instance, citee, calque);
+      if (original && await glypheDuCalque(original, composed, mainByInstanceId) === figmaName) {
+        figmaName = affiche;
+        clePlacee = Object.keys(definitions).find((autre) => definitions[autre].figmaName === affiche && calques.get(autre) === calques.get(cle)) ?? cle;
+      }
+    }
+    Object.defineProperty(rendues, clePlacee, { value: { figmaName, slotPath: placement.slotPath }, enumerable: true, writable: true, configurable: true });
+    cible.iconesPlacees.add(clePlacee);
+  }
+  return rendues;
+}
+
 /** Le renvoi d'une occurrence tel que le contrat le publie : sa vue rangée dans les catalogues, ses couleurs aux clés de la pièce. */
-async function publierUnRenvoi(renvoi: RenvoiDePiece, contexte: Contexte): Promise<PieceReference | null> {
+async function publierUnRenvoi(renvoi: RenvoiDePiece, poseur: Analyse, contexte: Contexte): Promise<PieceReference | null> {
   const cible = contexte.proprietaireDe.get(renvoi.variant);
   if (!cible?.cle) return null;
   const feuille = renvoi.feuille;
   const tokens = paintLeaf(feuille.paints, cible.cles);
   const strokes = strokeLeaf(feuille.strokes, cible.cles);
-  const icones = await placerLesIcones(cible.analyse, renvoi.structure, cible.iconesPlacees, renvoi.variant);
+  const icones = await iconesDeLOccurrence(renvoi, poseur, cible);
   const textes = reunir(contexte.textes, renvoi.stylesDeTexte);
   const effets = reunir(contexte.effets, renvoi.stylesDEffet);
   const view = await calculerParTranches(rangerUneVue(contexte.tables, {
@@ -205,7 +243,7 @@ async function publierUnRenvoi(renvoi: RenvoiDePiece, contexte: Contexte): Promi
   }));
   const interieurs: PieceReference[] = [];
   for (const interieur of renvoi.pieces) {
-    const publie = await publierUnRenvoi(interieur, contexte);
+    const publie = await publierUnRenvoi(interieur, poseur, contexte);
     if (publie) interieurs.push(publie);
   }
   return {
@@ -398,7 +436,7 @@ export async function assemblerEn15(
       const component = matrix.variants.find((entree) => entree.component.id === variant.nodeId)?.component as ComponentNode;
       const renvois: PieceReference[] = [];
       for (const renvoi of renvoisDesPieces.get(component) ?? []) {
-        const publie = await publierUnRenvoi(renvoi, contexte);
+        const publie = await publierUnRenvoi(renvoi, proprietaire.analyse, contexte);
         if (publie) renvois.push(publie);
       }
       if (renvois.length > 0) rangs[rang].pieces = renvois;

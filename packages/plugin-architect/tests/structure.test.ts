@@ -320,6 +320,17 @@ for (const [nom, lecture, style] of [
   assert.ok(m.a.variable('V:20'));
 });
 
+test('annuler une création : un style lié pendant la lecture des variables conserve la variable', async () => {
+  const m = monde({ locales: [defaut(), creee()] });
+  const style = { boundVariables: {} };
+  const lire = m.a.api.variables.getLocalVariablesAsync;
+  Object.assign(m.a.api, { getLocalTextStylesAsync: async () => [style] });
+  Object.assign(m.a.api.variables, { getLocalVariablesAsync: async () => { style.boundVariables = { fontSize: [alias('V:20')] }; return lire(); } });
+  journaliserLesCreations(m.port, [creation]);
+  assert.deepEqual((await m.annuler()).sautees.map(({ motif }) => motif), ['usage-ajoute']);
+  assert.ok(m.a.variable('V:20'));
+});
+
 test('annuler une création : des styles illisibles conservent la variable', async () => {
   const m = monde({ locales: [defaut(), creee()] });
   Object.assign(m.a.api, { getLocalPaintStylesAsync: async () => { throw new Error('styles illisibles'); } });
